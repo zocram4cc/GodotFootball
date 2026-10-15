@@ -324,22 +324,21 @@ TEST(PesBallContact, RollingDecelerationIsAboutTwoMetresPerSecondSquared) {
 
 // --- the 10 ms conversion ---
 
-TEST(PesBallConversion, KeepFactorMapsOntoTheGfTick) {
-  // PES applies K once per 1/54 s; GF ticks every 10 ms. One GF tick is 0.54 of
-  // a PES tick, so the per-GF-tick factor is K^0.54 - and 54 of them is not
-  // K^54 but K^(54*0.54) = K^(54*0.54).
+TEST(PesBallConversion, KeepFactorIsItselfOnTheSimsOwnTick) {
+  // PES applies K once per 1/54 s, and the sim's tick is PES's own 1/54 s
+  // (Milestone A1), so the per-tick factor is K itself: a second of ticks is
+  // exactly 54 applications of K.
   const float perPesTick = 0.981f;
   const float perGfTick = pesball::KeepFactorPerStep(perPesTick, pesball::kGfTick_s);
-  EXPECT_NEAR(perGfTick, std::pow(perPesTick, 0.01f / (1.0f / 54.0f)), 1e-6);
-  EXPECT_LT(perGfTick, 1.0f);
-  EXPECT_GT(perGfTick, perPesTick) << "a shorter step loses less";
-  // A second of GF ticks now equals a second of PES ticks to within float
-  // precision: 0.01*100 ticks of K^(0.54) == 0.0185*54 ticks of K.
+  EXPECT_NEAR(perGfTick, perPesTick, 1e-6);
+  EXPECT_NEAR(perGfTick, std::pow(perPesTick, 1.0f), 1e-6);
   float gf = 1.0f, pes = 1.0f;
-  for (int i = 0; i < 100; ++i) gf *= perGfTick;
+  for (int i = 0; i < 54; ++i) gf *= perGfTick;
   for (int i = 0; i < 54; ++i) pes *= perPesTick;
-  // 100 GF ticks and 54 PES ticks are both one second of sim time.
-  EXPECT_NEAR(gf, pes, 1e-3);
+  EXPECT_FLOAT_EQ(gf, pes);
+  // A step of any other length still converts exactly, so the render side's own
+  // sub-tick would stay PES.
+  EXPECT_NEAR(pesball::KeepFactorPerStep(perPesTick, 0.01f), std::pow(perPesTick, 0.54f), 1e-6);
 }
 
 TEST(PesBallConversion, FlightTickUsesTheGfStep) {
