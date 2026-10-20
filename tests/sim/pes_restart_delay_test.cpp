@@ -715,11 +715,10 @@ TEST(PesRestartDelay, DISABLED_LooseEpisodeMetric) {
          classExcess[kApproach], classExcess[kFar], classExcess[kNearNoPresser], classExcess[kSlide], classExcess[kContact]);
 }
 
-// The stand-up re-slide (seed 42's cycle at frame 20372, 42/20372): a defender who gets up from the back slides again
-// straight out of the get-up clip, every 118 frames. A get-up clip starts from a lay state (incoming_special_state), so
-// no slide may start from one. The run stops at frame 22000, past the cycle.
-TEST(PesRestartDelay, ADefenderDoesNotSlideStraightOutOfAStandUp) {
-  constexpr unsigned long kCycleEndFrame = 22000;
+// The stand-up re-slide: a defender who gets up from the back slides again straight out of the get-up clip, every 118 frames.
+// A get-up clip starts from a lay state (incoming_special_state), so no slide may start from one. Counts the slides that start
+// on the tick after a get-up clip, up to endFrame.
+unsigned long CountSlidesOutOfStandUps(unsigned int seed, unsigned long endFrame) {
   unsigned long slidesOutOfStandUp = 0;
   std::map<int, bool> wasSliding, wasGettingUp;  // by player id: the state at the last tick
   RunMatchWithinTheBound(
@@ -738,6 +737,19 @@ TEST(PesRestartDelay, ADefenderDoesNotSlideStraightOutOfAStandUp) {
           }
         }
       },
-      kMaxSimTicks, [](Match& match) { return match.GetSimFrame() >= kCycleEndFrame; }, 42u);
-  EXPECT_EQ(slidesOutOfStandUp, 0ul) << slidesOutOfStandUp << " slides started straight out of a get-up clip";
+      kMaxSimTicks, [endFrame](Match& match) { return match.GetSimFrame() >= endFrame; }, seed);
+  return slidesOutOfStandUp;
+}
+
+// Seed 42's cycle at frame 20372 (42/20372); the run stops at frame 22000, past it.
+TEST(PesRestartDelay, ADefenderDoesNotSlideStraightOutOfAStandUp) {
+  const unsigned long n = CountSlidesOutOfStandUps(42u, 22000ul);
+  EXPECT_EQ(n, 0ul) << n << " slides started straight out of a get-up clip";
+}
+
+// Seed 11's row 11/23840 (a 584-tick loose episode in base): defender 25 gets up and slides again on the same 72 + 46 frame
+// cycle, from frame 23521 to 24380. The run stops at frame 24460, the episode's end.
+TEST(PesRestartDelay, ADefenderDoesNotSlideStraightOutOfAStandUpOnSeedEleven) {
+  const unsigned long n = CountSlidesOutOfStandUps(11u, 24460ul);
+  EXPECT_EQ(n, 0ul) << n << " slides started straight out of a get-up clip";
 }
