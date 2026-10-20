@@ -319,10 +319,11 @@ bool ForcedFall(const ContactConstants& k, const ContactInput& in, int tableLeve
     return true;
   const float bar = IsTackling(in.selfAction) ? k.forcedFallDisplacementTackling_m
                                               : k.forcedFallDisplacement_m;
-  // ponytail: rigid body. The hip uses its 2D distance here (PES: 3D, FUN_140842BE0 k=0). Feet and head share the rigid
-  // offset, tested against the 0.5 constant DAT_142565600. Removal sites: the tracked-part writer (P+0x508, undecoded; lag
-  // and rate open until a live watch) and FUN_140843E30's feet test (2*(0.23-0) < rec+0x2C with rec+0x4C-1 > 5). The hip bar
-  // (0.5, 0.6 or 0.8 by condition) and the feet bar (0.5 or 0.8, by the record's +8 mapping) are unverified: read them live.
+  // ponytail: rigid body. The hip uses its 2D distance here (PES: 3D, FUN_140842BE0 k=0) against this bar, 0.5 in
+  // plain play. PES's live hip bar is 0.8 (S1Watch, in play; which case takes the 0.6 or 0.8 candidates is open).
+  // Feet and head share the rigid offset: PES's live feet bar is 0.5 (persistence rec+0x4C-1 > 5 not modelled),
+  // and the head's is DAT_142565600 = 0.5. Removal sites: the tracked-part writer (P+0x508, undecoded; lag and
+  // rate open) and FUN_140843E30's feet test (single caller 0x1408448C4; docs/re/pes-re-contact.md section 1.5).
   return in.displacement_m > bar || in.displacementLegs_m > k.forcedFallPart3_m;
 }
 
