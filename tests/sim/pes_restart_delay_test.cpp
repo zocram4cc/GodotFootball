@@ -98,7 +98,8 @@ void RunMatchWithinTheBound(bool pesLoop, int minutes, const std::function<void(
 
   if (judgeEnd) {
     EXPECT_FALSE(watch.Stalled()) << "a stoppage ran past " << watch.LimitTicks()
-                                  << " ticks without a restart (longest " << watch.LongestTicks() << ")";
+                                  << " ticks without a restart (longest "
+                                  << watch.LongestTicks() << ")";
     EXPECT_TRUE(match.IsGameOver()) << "the match did not reach full time";
     EXPECT_GT(watch.MeasuredStoppages(), 0ul) << "no stoppage was measured";
     EXPECT_LE(watch.LongestTicks(), watch.LimitTicks());
@@ -764,10 +765,10 @@ TEST(PesRestartDelay, DISABLED_LooseEpisodeMetric) {
   bool inEpisode = false;
   unsigned long episodeTicks = 0, episodeStart = 0, episodes = 0, over = 0, excess = 0;
   std::vector<std::pair<unsigned long, unsigned long>> longEpisodes;  // (ticks, start frame)
-  // Each loose tick has a class. A defender on a slide or a get-up clip is `slide`; otherwise a loose presser more than
-  // kPresserNear_m from the ball is `approach`, and one within it is `contact`; with no presser, the nearest man beyond
-  // kFarBall_m is `far`, and a nearer one `near-nopresser`. An over-bound episode takes its most frequent tick class, and
-  // its excess is charged to that class.
+  // Each loose tick has a class. A tick with any man (either team, anywhere) on a slide or a get-up clip is `slide`;
+  // otherwise a loose presser more than kPresserNear_m from the ball is `approach`, and one within it is `contact`; with
+  // no presser, the nearest man beyond kFarBall_m is `far`, and a nearer one `near-nopresser`. An over-bound episode takes
+  // its most frequent tick class, and its excess is charged to that class.
   enum : int { kApproach, kFar, kNearNoPresser, kSlide, kContact, kClassCount };
   const char* const kClassNames[kClassCount] = {"approach", "far", "near-nopresser", "slide", "contact"};
   constexpr float kPresserNear_m = 1.5f;
@@ -831,4 +832,31 @@ TEST(PesRestartDelay, DISABLED_LooseEpisodeMetric) {
            longEpisodes[i].first);
   printf("[loose-classes] seed=%u approach=%lu far=%lu near-nopresser=%lu slide=%lu contact=%lu\n", SEED,
          classExcess[kApproach], classExcess[kFar], classExcess[kNearNoPresser], classExcess[kSlide], classExcess[kContact]);
+}
+
+// The stand-up re-slide (seed 42's cycle at frame 20372, 42/20372): a defender who gets up from the back slides again
+// straight out of the get-up clip, every 118 frames. A get-up clip starts from a lay state (incoming_special_state), so
+// no slide may start from one. The run stops at frame 22000, past the cycle.
+TEST(PesRestartDelay, ADefenderDoesNotSlideStraightOutOfAStandUp) {
+  constexpr unsigned long kCycleEndFrame = 22000;
+  unsigned long slidesOutOfStandUp = 0;
+  std::map<int, bool> wasSliding, wasGettingUp;  // by player id: the state at the last tick
+  RunMatchWithinTheBound(
+      true, MINUTES,
+      [&](Match& match) {
+        for (int t = 0; t < 2; ++t) {
+          std::vector<Player*> active;
+          match.GetActiveTeamPlayers(t, active);
+          for (Player* p : active) {
+            const bool sliding = p->GetCurrentFunctionType() == e_FunctionType_Sliding;
+            const auto* anim = p->GetCurrentAnim()->anim;
+            const bool gettingUp = anim && anim->GetVariable("incoming_special_state") != "";
+            if (sliding && !wasSliding[p->GetID()] && wasGettingUp[p->GetID()]) ++slidesOutOfStandUp;
+            wasSliding[p->GetID()] = sliding;
+            wasGettingUp[p->GetID()] = gettingUp;
+          }
+        }
+      },
+      kMaxSimTicks, [](Match& match) { return match.GetSimFrame() >= kCycleEndFrame; }, 42u);
+  EXPECT_EQ(slidesOutOfStandUp, 0ul) << slidesOutOfStandUp << " slides started straight out of a get-up clip";
 }

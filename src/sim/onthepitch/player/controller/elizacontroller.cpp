@@ -1248,6 +1248,21 @@ bool ElizaController::_SlideCandidate(const pes::DefenderDecisionConstants& k) {
   const float slideBearing = BearingDeg(CastPlayer()->GetPosition(), ballAhead.Get2D());
   if (!pes::SlideDirectionWindow(k, slideBearing, heading)) return false;
   if (!pes::SlideEngageWindow(k, slideBearing, heading)) return false;
+  // ponytail: stand-in. The release from a stand-up is not PES's frame test. S1Watch's live capture (not yet in
+  // docs/re) shows Stagger 16 -> FallDown 17 for 80 frames, the phase byte (anime+0x245C) constant at 1, then action
+  // 80 (InplayDemoContact) -> Move 2. The frame test (FUN_14072E360, docs/re/pes-re-getup-recovery.md section 4)
+  // refuses a requeue whose frames exceed the current clip's frames left. PES's remaining field is unconfirmed: the
+  // table value is elapsed clip time, and remaining-at-switch is unread. Until the release is decoded, this refuses
+  // slides only (not movement) while he is on a get-up clip, and on the first clip after one. Remove it when the
+  // release is ported and the boundary test holds without it.
+  if (match->PesLoop()) {
+    const auto* anim = CastPlayer()->GetCurrentAnim()->anim;
+    if (anim && anim->GetVariable("incoming_special_state") != "") return false;
+    // The first clip after a get-up is recovery too: the controller pass can switch him off the get-up before this check
+    // runs (seed 42, player 25, frame 229), so the clip it replaced is the previous anim while the new one has just started.
+    const auto* prev = CastPlayer()->GetPreviousAnim()->anim;
+    if (prev && prev->GetVariable("incoming_special_state") != "" && CastPlayer()->GetCurrentFrame() <= 1) return false;
+  }
   // Ponytail: the anime layer decides whether he is still recovering from a
   // slide; the engine's own current animation is the nearest readable gate.
   const e_FunctionType current = CastPlayer()->GetCurrentFunctionType();
