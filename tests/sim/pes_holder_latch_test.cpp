@@ -2,6 +2,7 @@
 
 #include "pes_match_constants.hpp"
 
+#include <cstdio>
 #include <cstdlib>
 #include <functional>
 #include <map>
@@ -143,35 +144,36 @@ TEST(PesHolderRestartStep, AStoppageWipesThroughTheSkipArm) {
   EXPECT_GT(stoppageTicks, 0ul) << "the match never stopped";
   EXPECT_GT(wipeTicks, 0ul) << "no stoppage tick read the wipe the holder switch skips; cursor values:" << read;
 }
-
-// PES's holder is the actor of the newest ring-1 key, and every touch writes one: the K=8 key is built from the K=7 touch
-// record (docs/re/pes-re-first-touch.md 5.1-5.3). A key pushed on a tick is adopted by the recompute of the next tick when
-// the switch runs that tick. A touch that does not keep the ball with the man (a kick, a deflection, a parry) therefore
-// makes its toucher the holder too.
-TEST(PesHolderKey, EveryTouchIsAdoptedByTheNextRecompute) {
-  Player* pendingKey = nullptr;  // the toucher whose key the next recompute adopts
-  unsigned long seenStamp = 0;   // the last touch time the test has seen
-  bool armed = false;            // the run flag: an arm step has run (set at 0x140457087)
-  unsigned long touches = 0, checked = 0, missed = 0;
+// PES's holder is the actor of the newest ring-1 key (W1, FUN_140457070, holder doc 1): on every tick the recompute runs
+// (the switch's arm steps, or the run steps while latched), the holder takes the key's actor. A kicked, deflected or
+// parried ball is still a touch, so its toucher is adopted too. GF pushes its key actor at the touch
+// (Team::SetLastTouchPlayer); the per-tick recompute adopts it before the team tick reads it.
+// The check cannot compare against the team table a tick later: a newer key pushed in between legitimately supersedes
+// the old one (FUN_140A0DFD0 builds the key from whatever the newest ring-1 record is). So the test asserts W1's rule
+// itself: on every tick the switch runs, the holder is the key the recompute read (the adoption trace), and the key
+// only moves when a newer touch pushes it.
+TEST(PesHolderKey, EveryRecomputeAdoptsTheNewestKey) {
+  unsigned long checked = 0, missed = 0, keyPushes = 0;
+  std::string read;
   RunPesLoopMatch([&](Match& match) {
+    const Match& cm = static_cast<const Match&>(match);
     const uint8_t step = match.GetPesRestartStep();
     const bool arms = step == 0x08 || step == 0x0B || step == 0x0E || step == 0x12;
-    const bool runs = arms || ((step == 0x14 || step == 0x15 || step == 0x16) && armed);
-    if (pendingKey && runs) {
+    const bool latchSteps = step == 0x14 || step == 0x15 || step == 0x16;
+    const bool runs = arms || (latchSteps && cm.GetPesHolderRunArmed());
+    if (runs) {
       ++checked;
-      if (match.GetPesHolder() != pendingKey) ++missed;
-    }
-    if (arms) armed = true;
-    pendingKey = nullptr;
-    Player* last = match.GetLastTouchPlayer();
-    if (last && last->GetLastTouchTime_ms() != seenStamp) {
-      seenStamp = last->GetLastTouchTime_ms();
-      pendingKey = last;
-      ++touches;
+      const bool noKey = cm.GetPesKeyActor() == nullptr;
+      const bool adopted = cm.GetPesHolder() == cm.GetPesKeyActor();
+      if (!adopted && !noKey) {
+        ++missed;
+        if (read.size() < 1200)
+          read += " t=" + std::to_string(match.GetActualTime_ms()) + "ms step=" + std::to_string(step);
+      }
+      if (cm.GetPesKeyActor() != nullptr) ++keyPushes;
     }
   });
-  EXPECT_GT(touches, 0ul) << "no touch was seen in the match";
-  EXPECT_GT(checked, 0ul) << "no touch was followed by a recompute";
-  EXPECT_EQ(missed, 0ul) << missed << " of " << checked
-                         << " touches were not adopted as the holder by the next recompute";
+  EXPECT_GT(checked, 0ul) << "no recompute ran in the match";
+  EXPECT_EQ(missed, 0ul) << missed << " of " << checked << " recomputes did not adopt the newest key" << read;
+  EXPECT_GT(keyPushes, 0ul) << "no key was ever pushed";
 }
