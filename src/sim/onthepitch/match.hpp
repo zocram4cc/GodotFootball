@@ -230,11 +230,12 @@ public:
   Player* GetPesHolder() const { return pesHolder; }
   // PES's restart-step cursor MI+0x11B0 as GF stands it this tick (set in Match::Process; the ponytail is there).
   uint8_t GetPesRestartStep() const { return pesRestartStep; }
-  // The newest ring-1 touch key's actor, W1's input: pushed by a touch that keeps the ball with the man and by
-  // the keeper's catch (humanoid.cpp), adopted as the holder by the per-tick recompute below (which reads the
-  // field directly).
+  // The newest ring-1 touch key's actor, W1's input: pushed by every touch record (a kick, a deflection, a parry; the
+  // keeper's catch path pushes it too), adopted as the holder by the per-tick recompute below (which reads the field).
   void SetPesKeyActor(Player* keyActor) { pesKeyActor = keyActor; }
+  const Player* GetPesKeyActor() const { return pesKeyActor; }
   // W1's per-tick recompute (0x14045725A, MOV [RBP+0x2601C],EDI in FUN_140457070) behind the step switch
+  bool GetPesHolderRunArmed() const { return pesHolderRunArmed; }
   // FUN_140458880 (checker 0x140458912; docs/re/pes-re-restart-step.md 3): the arm-and-run steps
   // 8/0xB/0xE/0x12 latch the run flag (set at 0x140457087/098, never cleared) and run the recompute;
   // 0x14/0x15/0x16 run it only while the flag is latched; any other step skips it. The holder adopts the
