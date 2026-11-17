@@ -11,6 +11,7 @@
 #include "../../AIsupport/AIfunctions.hpp"
 #include "../../match.hpp"
 #include "../playerbase.hpp"
+#include "../player.hpp"
 #include "humanoid.hpp"
 #include "humanoid_utils.hpp"
 #include "utils/animationextensions/footballanimationextension.hpp"
@@ -486,9 +487,12 @@ float HumanoidBase::ClipFramesPerTick() const {
 bool HumanoidBase::PlayIssuedClip(int motion, float playback, bool mirror, pes::PesClipFamily family) {
   const bool onLocomotion = OnPesLocomotion();
   const bool onFamily = family == pes::PesClipFamily::kTrap ? OnPesTrap() : onLocomotion;
-  // The body takes an issued clip where GF's own selection would let a movement clip take it: an AI movement clip, or a PES clip
-  // already on the body (a trap's clip takes over a locomotion clip, as PES's action switch does). A ball action keeps the body.
-  if (currentAnim->functionType != e_FunctionType_Movement && !onLocomotion && !OnPesTrap()) return false;
+  // The body takes an issued locomotion clip where GF's own selection would let a movement clip take it: an AI movement clip, or a PES
+  // clip already on the body. A ball action keeps the body. A trap clip is not refused here: PES's reaction gate 4a (the Trap action's
+  // slot +0x10, PlayerController::_ReceiveCandidate) decided from the man's PES action whether he may take the trap, and PES's action
+  // switch then replaces whatever clip he was in.
+  if (family != pes::PesClipFamily::kTrap && currentAnim->functionType != e_FunctionType_Movement && !onLocomotion && !OnPesTrap())
+    return false;
   // The same motion plays on: a re-issue changes its rate only, while the clip has frames left. A clip at its last frame
   // starts again from its first (PES's issue is a restart, movestep.hpp IssuedClip), because the body's own Switch at the
   // last frame is held in STOP and ACCELERATE (PesPoseHeld), so a re-issue is the only way that clip moves on.
@@ -558,6 +562,10 @@ bool HumanoidBase::PlayIssuedClip(int motion, float playback, bool mirror, pes::
 
 void HumanoidBase::ResetPosition(const Vector3& newPos, const Vector3& focusPos) {
   ++placementCount;
+  // PES's reset (FUN_1406ee6a0: exit the current action) and the MOVE entry after it (FUN_1406eb440 clears the phase) start MOVESTEP in
+  // INIT, whose handler issues the man's first clip. The body stands on GF's idle clip after a placement, and a record left in IDLE with
+  // its live kind set issued nothing, so the man kept GF's clip for good (docs/ports/pes-port-ClipOwner.md). Officials have no record.
+  if (Player* placed = dynamic_cast<Player*>(player)) placed->GetMoveStep().EnterInit();
   startPos = newPos;
   startAngle = FixAngle((focusPos - newPos).GetNormalized(Vector3(0, -1, 0)).GetAngle2D());
   nextStartPos = startPos;
