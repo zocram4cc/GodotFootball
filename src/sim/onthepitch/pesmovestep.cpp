@@ -438,13 +438,16 @@ class MoveHostAdapter final : public pes::MoveHost {
 
   // movestep.hpp's CurrentMotion: the PES motion the body plays, -1 when the AI's own clip plays.
   int CurrentMotion() const override { return pesmovestep::CurrentMotionOf(player_); }
-  int CurrentClipFrames() const override { return player_.GetFrameNum(); }
+  // The anime interface's vt+0x38 (FUN_1406E6960 -> FUN_1406E68C0): the elapsed ticks of the playing motion, not GF's frame number.
+  int CurrentClipFrames() const override { return pesmovestep::ElapsedTicksOf(player_, TicksPerSecond(), c_.run.half); }
   int AnimeState() const override {
     // ponytail: PES's action byte P+0xAC9 is maintained by TrapFactsOf/AnimeActionOfClip on TrapContact; read it after the BJ+BK merge.
-    // Until then vt+0x28 answers this 0/2 stand-in: 2 (MOVE) for a movement-like function, else 0 (never the 0x4a replay action).
+    // Until then vt+0x28 answers this 0/2 stand-in: 2 (MOVE) for a movement-like function or a locomotion clip MOVESTEP issued (a
+    // Special clip of the PES locomotion family: the body is in MOVE), else 0 (never the 0x4a replay action).
     // The table (origin/TrapAdmit pestrapactor.cpp 13-60) disagrees on Trap (7), carrier BallControl (4), ShortPass (9), LongPass
     // and HighPass (8), Header and Shot (0xA), Sliding (0xB), Trip, Interfere and tackle (0xD), Catch (0x38), Deflect (0x3A), dodge
     // (0x15) and the locomotion Special (2). Those rows are exactly what the stand-in gets wrong until the merge.
+    if (player_.CastHumanoid()->OnPesLocomotion()) return 2;
     switch (player_.GetCurrentFunctionType()) {
       case e_FunctionType_Movement:
       case e_FunctionType_BallControl:
@@ -680,9 +683,14 @@ void ProcessMoveStep(Player& player, Match& match) {
   // FUN_1406eebb0's stores at action entry, where AnimeState changes (a new action, P+0xac8): the speed class
   // (P+0x245a, FUN_14081e340 of the command's speed at the turn) and the foot band (P+0x245b, anime vt+0x78).
   // GF has no foot sensor; the band stands at the side of the last displacement against the facing.
+  // The action entry also calls FUN_1406eb440, which clears the phase (P+0x245d = P+0x245c; P+0x245c = 0, docs/re/pes-re-gaps-anime.md
+  // 387): the MOVE action starts in INIT, whose handler issues the first clip. (A placement is the same entry for the record:
+  // HumanoidBase::ResetPosition drops it to INIT, PES's reset FUN_1406ee6a0.)
   const int anime = host.AnimeState();
   if (anime != rec.actionAnime) {
+    const bool intoMove = anime == 2;
     rec.actionAnime = anime;
+    if (intoMove) rec.EnterInit();
     host.StoreSpeedClass(host.CommandSpeedKmh(), host.DisplacementTurnDeg());
     host.StoreFootBand(host.DisplacementTurnDeg());
   }
@@ -756,6 +764,15 @@ int CurrentMotionOf(Player& player) {
   const int family = std::atoi(anim->anim->GetVariable("specialvar1").c_str());
   if (!pes::IsPesClipFamily(family) && !pes::IsPesLocomotionFamily(family) && !pes::IsPesTrapFamily(family)) return -1;
   return std::atoi(anim->anim->GetVariable("specialvar2").c_str());
+}
+
+int ElapsedTicksOf(Player& player, float tickRate, float half) {
+  // FUN_1406E68C0(P, motion): a motion below 0x1125 that is in the table P+0x354 answers (int)(tickRate * seconds + 0.5), else 0
+  // (0x1406E68C0..: the loop over the table's count, the entry's seconds at +0x8, FUN_141E532D0 the tick rate, DAT_142565600 the 0.5).
+  const int motion = CurrentMotionOf(player);
+  if (motion < 0) return 0;
+  const float seconds = static_cast<float>(player.GetFrameNum()) * pes::kGfAnimFrame_s;
+  return static_cast<int>(tickRate * seconds + half);
 }
 
 // MOVESTEP's decision: the first queued command that is movement (pes-re-decision-read.md 1 and 3). The keeper's Deflect carries
