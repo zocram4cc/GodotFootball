@@ -306,22 +306,25 @@ void Humanoid::Process() {
     }
   */
 
-  // IDLE holds a clip PES's anime player loops: its handler issues a clip only when the request changes (it compares the live kind
-  // first and leaves the clip running, `Idle` in movestep_group_a.cpp; pes-re-anim-blend.md 5.2, "loop clips the player holds"), so
-  // the motion the FSM issued is still playing when its last frame passes. GF's end-of-clip switch put one of GF's own clips on the
-  // body there, the FSM's live kind still named the idle it had issued, nothing issued again, and the man stayed on GF clips for good:
-  // 142,501 of 872,388 man-ticks of the seed-7 match were a man in IDLE on a GF idle clip. The motion starts again from its first
-  // frame, as PlayIssuedClip's re-issue of a finished clip does (an idle clip has no root travel to lose). The running, turning and
-  // stopping states keep GF's switch: a run loop restarted at frame 0 replays the clip's start (the kick-off taker stopped 0.02 m short
-  // of PES's 0.65 m reach and the RUN_LOOP jostle test lost its style change), and the turn and stop handlers end their clip
-  // themselves (cancel points, FUN_1406C14C0 and the others) once their exits are complete (docs/ports/pes-port-ClipOwner.md).
+  // IDLE, RUN_LOOP and STEP_LOOP hold a clip PES's anime player loops: their handlers issue a clip only when the request changes (the
+  // IDLE handler compares the live kind first and leaves the clip running, `Idle` in movestep_group_a.cpp; pes-re-anim-blend.md 5.2,
+  // "loop clips the player holds"), so the motion the FSM issued is still playing when its last frame passes. GF's end-of-clip switch
+  // put one of GF's own clips on the body there, the FSM's live kind still named the idle it had issued, nothing issued again, and the
+  // man stayed on GF clips for good: 142,501 of 872,388 man-ticks of the seed-7 match were a man in IDLE on a GF idle clip. The motion
+  // starts again from its first frame, as PlayIssuedClip's re-issue of a finished clip does. ClipOwner looped IDLE alone (a run loop
+  // restarted at frame 0 left its kick-off taker 0.02 m short of PES's 0.65 m reach and lost the RUN_LOOP jostle test's style change);
+  // with MoveStepCell's MOVESTEP both of those pass with the run loops looping, and IDLE alone handed a set-piece walker's run loop to
+  // GF's switch, which left him commanded to stand (SetKickStand.AFarSetPieceWalkerIsCommandedAtTheWalkDownSpeed: 15 of 40 far ticks
+  // at 0 m/s; MergeBK bisect, docs/ports/pes-port-ClipOwner.md). The turn and stop handlers end their clip themselves (cancel points,
+  // FUN_1406C14C0 and the others) and keep GF's switch until their exits are complete.
   // OPEN: PES loops through the clip's blend tail (Animation.bin blend_start); GF restarts at frame 0.
   // Holding the last frame in the other states (no switch, the handlers reading the elapsed ticks, ElapsedTicksOf) was tried and stalled
   // the seed-7 match: the exits of RUN_LOOP after ACCELERATE's clip (idle_0_3_run_*), IDLE_TURN, STEP_LOOP, RUN_TURN_RUN and GOTO_RUN
   // never fire on a clip that has ended (PesStall.NoMovestepClipHoldsItsLastFrameForASecond; docs/ports/pes-port-ClipOwner.md section 8).
   if (currentAnim->frameNum == currentAnim->anim->GetFrameCount() - 1 && interruptAnim == e_InterruptAnim_None &&
       !PesPoseHeld(CastPlayer())) {
-    const bool loops = CastPlayer()->GetMoveStep().state == pes::MoveState::kIdle;
+    const pes::MoveState state = CastPlayer()->GetMoveStep().state;
+    const bool loops = state == pes::MoveState::kIdle || state == pes::MoveState::kRunLoop || state == pes::MoveState::kStepLoop;
     if (match->PesLoop() && OnPesLocomotion() && loops) {
       PlayIssuedClip(std::atoi(currentAnim->anim->GetVariable("specialvar2").c_str()), currentAnim->playbackRate,
                      CastPlayer()->GetIssuedClip().request.mirror);

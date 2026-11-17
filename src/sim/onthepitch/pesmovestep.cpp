@@ -442,12 +442,12 @@ class MoveHostAdapter final : public pes::MoveHost {
   int CurrentClipFrames() const override { return pesmovestep::ElapsedTicksOf(player_, TicksPerSecond(), c_.run.half); }
   int AnimeState() const override {
     // ponytail: PES's action byte P+0xAC9 is maintained by TrapFactsOf/AnimeActionOfClip on TrapContact; read it after the BJ+BK merge.
-    // Until then vt+0x28 answers this 0/2 stand-in: 2 (MOVE) for a movement-like function or a locomotion clip MOVESTEP issued (a
-    // Special clip of the PES locomotion family: the body is in MOVE), else 0 (never the 0x4a replay action).
+    // Until then vt+0x28 answers this 0/2 stand-in: 2 (MOVE) for a movement-like function, else 0 (never the 0x4a replay action).
+    // ClipOwner also answered MOVE for a MOVESTEP locomotion clip; with MoveStepCell's goalkeeper requeue that left the shootout keeper
+    // with no save (MoveStepWire.AShootoutKeeperSavesAKickInTheShootoutOnlyRun, 0 saves; MergeBK bisect), so the merge leaves it out.
     // The table (origin/TrapAdmit pestrapactor.cpp 13-60) disagrees on Trap (7), carrier BallControl (4), ShortPass (9), LongPass
     // and HighPass (8), Header and Shot (0xA), Sliding (0xB), Trip, Interfere and tackle (0xD), Catch (0x38), Deflect (0x3A), dodge
     // (0x15) and the locomotion Special (2). Those rows are exactly what the stand-in gets wrong until the merge.
-    if (player_.CastHumanoid()->OnPesLocomotion()) return 2;
     switch (player_.GetCurrentFunctionType()) {
       case e_FunctionType_Movement:
       case e_FunctionType_BallControl:
