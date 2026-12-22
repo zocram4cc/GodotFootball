@@ -8,6 +8,8 @@
 // `target hits first_frame caller_offset`. first_frame is the logic frame (pes_survey_set_frame) at the first hit;
 // caller_offset is the return address into the calling function, relative to the executable's load bias: `nm -n` of the
 // same executable names the function. The process exits with kPesSurveyExitCode, so a survey run never passes as a smoke.
+// A survey run also lists every access to memory no region holds (PesMem::miss), one line per code site and 4 KiB page:
+// `miss read|write address width hits first_frame caller_offset`, the address and width of the first one.
 // ponytail: a skipped call changes what runs after it, so later hits are a lower bound for that run: survey several seeds.
 // ponytail: no locking; the sim's tick runs on one thread.
 #pragma once
@@ -16,8 +18,10 @@
 #include <cstdlib>
 #include <link.h>
 #include <map>
+#include <tuple>
 
 #include "pes_dispatch.hpp"
+#include "pes_state.hpp"
 
 // Distinct from abort (134), timeout (124) and the ctest skip (77).
 inline constexpr int kPesSurveyExitCode = 79;
@@ -30,11 +34,19 @@ struct Hit {
   uintptr_t firstCallerOffset = 0;
 };
 
+struct Miss : Hit {
+  uint64_t addr = 0;
+  unsigned n = 0;
+};
+
+inline constexpr unsigned kMissPageBits = 12;
+
 struct State {
   const char* path = nullptr;    // GF_PES_SURVEY; null when the survey is off
   uintptr_t exeBase = 0;         // load bias of the executable (dl_iterate_phdr's first object)
   uint64_t frame = 0;            // the sim's logic frame (pes_survey_set_frame)
   std::map<uint64_t, Hit> hits;  // by target VA, so the list is stable
+  std::map<std::tuple<uintptr_t, uint64_t, bool>, Miss> misses;  // by code site, page and direction (true: a write)
 };
 
 inline void WriteList(const State& s) {
@@ -49,8 +61,15 @@ inline void WriteList(const State& s) {
     std::fprintf(f, "%#llx %llu %llu %#llx\n", static_cast<unsigned long long>(target),
                  static_cast<unsigned long long>(h.hits), static_cast<unsigned long long>(h.firstFrame),
                  static_cast<unsigned long long>(h.firstCallerOffset));
+  std::fprintf(f, "# miss read|write address width hits first_frame caller_offset\n");
+  for (const auto& [key, m] : s.misses)
+    std::fprintf(f, "miss %s %#llx %u %llu %llu %#llx\n", std::get<bool>(key) ? "write" : "read",
+                 static_cast<unsigned long long>(m.addr), m.n, static_cast<unsigned long long>(m.hits),
+                 static_cast<unsigned long long>(m.firstFrame), static_cast<unsigned long long>(m.firstCallerOffset));
   std::fclose(f);
 }
+
+inline void NoteMiss(uint64_t addr, unsigned n, bool write, const void* site);
 
 // The call a survey makes in place of an untranslated indirect target: nothing.
 inline void NoOpCall(PesState&) {}
@@ -68,6 +87,7 @@ inline State& Get() {
             return 1;  // the executable is the first object
           },
           &st->exeBase);
+      PesMem::miss = &NoteMiss;
       std::atexit([] {
         WriteList(Get());
         std::fflush(nullptr);
@@ -77,6 +97,22 @@ inline State& Get() {
     return *st;
   }();
   return s;
+}
+
+inline void NoteMiss(uint64_t addr, unsigned n, bool write, const void* site) {
+  State& s = Get();
+  const uintptr_t at = reinterpret_cast<uintptr_t>(site) - s.exeBase;
+  auto [it, fresh] = s.misses.try_emplace({at, addr >> kMissPageBits, write});
+  Miss& m = it->second;
+  if (fresh) {
+    m.firstFrame = s.frame;
+    m.firstCallerOffset = at;
+    m.addr = addr;
+    m.n = n;
+  }
+  ++m.hits;
+  // A run that dies still leaves a list: written at each doubling, and at exit.
+  if (fresh && (s.misses.size() & (s.misses.size() - 1)) == 0) WriteList(s);
 }
 
 // Every translation unit that includes this header arms the survey at startup (Get is idempotent).

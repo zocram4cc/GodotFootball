@@ -108,10 +108,10 @@ class ReadMissLog {
  public:
   ReadMissLog() {
     active_ = this;
-    PesMem::read_miss = &ReadMissLog::Record;
+    PesMem::miss = &ReadMissLog::Record;
   }
   ~ReadMissLog() {
-    PesMem::read_miss = nullptr;
+    PesMem::miss = nullptr;
     active_ = nullptr;
   }
   ReadMissLog(const ReadMissLog&) = delete;
@@ -119,7 +119,9 @@ class ReadMissLog {
   const std::vector<std::pair<uint64_t, unsigned>>& Misses() const { return misses_; }
 
  private:
-  static void Record(uint64_t addr, unsigned n) { active_->misses_.push_back({addr, n}); }
+  static void Record(uint64_t addr, unsigned n, bool write, const void*) {
+    if (!write) active_->misses_.push_back({addr, n});
+  }
   static inline ReadMissLog* active_ = nullptr;
   std::vector<std::pair<uint64_t, unsigned>> misses_;
 };
