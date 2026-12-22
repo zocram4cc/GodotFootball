@@ -9,34 +9,22 @@
 #include <cstdlib>
 
 
-void pes_fn_1408464C0(PesState& s);
-
 void pes_fn_1408464C0(PesState& s) {
   s.gpr[2] = (uint64_t)(s.rd(((s.gpr[1])), 8));
-  { uint64_t _r = ((uint64_t)(s.gpr[2]) & (uint64_t)(s.gpr[2])) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = false; s.of = false; }
+  { uint64_t _r = (uint64_t)(s.gpr[2]) & (uint64_t)(s.gpr[2]); s.zf = (_r == 0); }
   if (s.cond("z")) {
     s.gpr[0] = (uint64_t)(uint32_t)((3045ULL));
     return;
   } else {
     s.gpr[1] = (uint64_t)((((int64_t)(((uint64_t)(s.rd(((s.gpr[1]) + (0x8ULL)), 4)) << 32))) >> 32));
-    { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[1])), _b = (uint64_t)(s.rd(((s.gpr[2])), 4)), _r = (_a - _b) & 0xFFFFFFFFULL;
-      s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-      s.cf = (_a & 0xFFFFFFFFULL) < (_b & 0xFFFFFFFFULL);
-      s.of = (((_a ^ _b) & (_a ^ _r)) >> 31) & 1; }
+    { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[1])), _b = (uint64_t)(s.rd(((s.gpr[2])), 4)), _r = (_a - _b) & 0xFFFFFFFFULL; s.sf = ((_r >> 31) & 1); s.of = (((_a ^ _b) & (_a ^ _r)) >> 31) & 1; }
     s.gpr[0] = (s.gpr[0] & 0xFFFFFFFFFFFFFF00ULL) | ((uint64_t)(uint8_t)((s.cond("l") ? 1ULL : 0ULL)));
-    { uint64_t _r = ((uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))) & (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0)))) & 0xFFULL;
-      s.zf = (_r == 0); s.sf = ((_r >> 7) & 1);
-      s.cf = false; s.of = false; }
+    { uint64_t _r = (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))) & (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))); s.zf = (_r == 0); }
     if (s.cond("z")) {
       s.gpr[0] = (uint64_t)(uint32_t)((3045ULL));
       return;
     } else {
-      { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[1])), _b = (uint64_t)(s.rd(((s.gpr[2])), 4)), _r = (_a - _b) & 0xFFFFFFFFULL;
-        s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-        s.cf = (_a & 0xFFFFFFFFULL) < (_b & 0xFFFFFFFFULL);
-        s.of = (((_a ^ _b) & (_a ^ _r)) >> 31) & 1; }
+      { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[1])), _b = (uint64_t)(s.rd(((s.gpr[2])), 4)), _r = (_a - _b) & 0xFFFFFFFFULL; s.sf = ((_r >> 31) & 1); s.of = (((_a ^ _b) & (_a ^ _r)) >> 31) & 1; }
       if (s.cond("ge")) {
         s.gpr[0] = (uint64_t)(uint32_t)((3045ULL));
         return;

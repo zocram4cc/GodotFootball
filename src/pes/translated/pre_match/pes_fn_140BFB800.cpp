@@ -8,13 +8,8 @@
 #include <cstdlib>
 
 
-void pes_fn_140BFB800(PesState& s);
-
 void pes_fn_140BFB800(PesState& s) {
-  { uint64_t _a = (uint64_t)(s.rd(((s.gpr[1]) + (0x90ULL)), 1)), _b = (uint64_t)((1ULL)), _r = (_a - _b) & 0xFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 7) & 1);
-    s.cf = (_a & 0xFFULL) < (_b & 0xFFULL);
-    s.of = (((_a ^ _b) & (_a ^ _r)) >> 7) & 1; }
+  { uint64_t _a = (uint64_t)(s.rd(((s.gpr[1]) + (0x90ULL)), 1)), _b = 1ULL, _r = (_a - _b) & 0xFFULL; s.zf = (_r == 0); }
   if (!s.cond("nz")) {
     s.wr(((s.gpr[1]) + (0x90ULL)), (uint64_t)((2ULL)), 1);
   }

@@ -7,22 +7,20 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x14256AE34 (4 bytes)
-static constexpr uint32_t k_c14256AE34_w = 0x447A0000U;
-static constexpr float k_c14256AE34_f = 1000.0f; // 1000.0;
-
-void pes_fn_14089DC60(PesState& s);
 
 void pes_fn_14089DC60(PesState& s) {
-  s.set_x_f32(0, k_c14256AE34_f); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
+  // image constant @ 0x14256AE34 (4 bytes)
+  static constexpr uint32_t k_c14256AE34_w = 0x447A0000U;
+  static constexpr float k_c14256AE34_f = 1000.0f; // 1000.0;
+  s.xmm[0][0] = (uint64_t)(k_c14256AE34_w); s.xmm[0][1] = 0;
   s.xmm[2][0] = 0; s.xmm[2][1] = 0;
-  s.cmp_ss((float)(s.x_f32(1)), (float)(s.x_f32(0)));
+  s.cmp_ss(s.x_f32(1), s.x_f32(0));
   if (!s.cond("a")) {
-    s.xmm[0][0] = s.xmm[2][0]; s.xmm[0][1] = s.xmm[2][1];
-    s.set_x_f32(0, (float)(((s.x_f32(0)) > (s.x_f32(1))) ? (s.x_f32(0)) : (s.x_f32(1))));
+    s.setv(0, s.v(2));
+    s.setv(0, PES_SSE("maxss", s.v(0), s.v(1)));
   }
-  s.cmp_ss((float)(s.x_f32(0)), (float)(s.x_f32(2)));
-  s.wrf(((s.gpr[1]) + (0x1910ULL)), s.x_f32(0));
+  s.cmp_ss(s.x_f32(0), s.x_f32(2));
+  s.wr(((s.gpr[1]) + (0x1910ULL)), s.xmm[0][0], 4);
   if (s.cond("p")) {
     s.wr(((s.gpr[1]) + (0x1900ULL)), (uint64_t)((1053609165ULL)), 4);
     s.wr(((s.gpr[1]) + (0x1920ULL)), (uint64_t)((1065353216ULL)), 4);

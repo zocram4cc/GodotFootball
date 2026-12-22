@@ -8,19 +8,10 @@
 #include <cstdlib>
 
 
-void pes_fn_1419C0750(PesState& s);
-
 void pes_fn_1419C0750(PesState& s) {
-  { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])), _b = (uint64_t)((3ULL)), _r = (_a - _b) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = (_a & 0xFFFFFFFFULL) < (_b & 0xFFFFFFFFULL);
-    s.of = (((_a ^ _b) & (_a ^ _r)) >> 31) & 1; }
+  { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])), _b = 3ULL, _r = (_a - _b) & 0xFFFFFFFFULL; s.sf = ((_r >> 31) & 1); s.of = (((_a ^ _b) & (_a ^ _r)) >> 31) & 1; }
   if (!s.cond("ge")) {
-    { uint64_t _r = ((uint64_t)(s.rd(((s.gpr[1]) + (0x10ULL)), 4)) | (uint64_t)((2ULL))) & 0xFFFFFFFFULL;
-      s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-      s.cf = false; s.of = false;
-      s.wr(((s.gpr[1]) + (0x10ULL)), (uint64_t)(_r), 4);
-    }
+    { uint64_t _r = (uint64_t)(s.rd(((s.gpr[1]) + (0x10ULL)), 4)) | 2ULL; s.wr(((s.gpr[1]) + (0x10ULL)), (uint64_t)(_r), 4); }
     s.wr(((s.gpr[1]) + (0x18ULL)), (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])), 4);
   }
   return;

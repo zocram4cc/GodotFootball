@@ -9,26 +9,18 @@
 #include <cstdlib>
 
 
-void pes_fn_14FB982A2(PesState& s);
-
 void pes_fn_14FB982A2(PesState& s) {
   const uint64_t _entry_rsp = s.gpr[4];
   s.gpr[7] = (uint64_t)(s.rd(((s.gpr[4])), 8));
   s.gpr[4] = (uint64_t)(((s.gpr[4]) + (0x8ULL)));
   s.gpr[0] = (uint64_t)(s.rd(((s.gpr[4])), 8));
-  s.gpr[4] -= 8;
-  s.wr(s.gpr[4], (uint64_t)(s.gpr[6]), 8);
+  s.push(s.gpr[6]);
   s.gpr[6] = (uint64_t)(((s.gpr[4]) + (0x8ULL)));
-  { uint64_t _a = (uint64_t)(s.gpr[6]), _b = (uint64_t)((0ULL - 1501738754ULL)), _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = (_r < (_a & 0xFFFFFFFFFFFFFFFFULL));
-    s.of = (((_a ^ ~_b) & (_a ^ _r)) >> 63) & 1;
-    s.gpr[6] = (uint64_t)(_r);
-  }
+  { uint64_t _a = (uint64_t)(s.gpr[6]), _b = 18446744072207812862ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.zf = (_r == 0); s.sf = ((_r >> 63) & 1); s.cf = (_r < _a); s.of = (((_a ^ ~_b) & (_a ^ _r)) >> 63) & 1; s.pf = !__builtin_parityll(_r & 0xFF); s.gpr[6] = (uint64_t)(_r); }
   s.wr(((s.gpr[6]) + (0x5982B702ULL)), (uint64_t)(s.gpr[12]), 8);
-  s.gpr[6] = (uint64_t)(s.rd(s.gpr[4], 8)); s.gpr[4] += 8;
+  s.gpr[6] = (uint64_t)(s.pop());
   s.gpr[12] = (uint64_t)(((0x146FD2707ULL)));
-  { uint64_t _t = s.rd(((s.gpr[4])), 8); s.wr(((s.gpr[4])), (uint64_t)(s.gpr[12]), 8); s.gpr[12] = (uint64_t)(_t); }
+  { uint64_t _t = (uint64_t)(s.rd(((s.gpr[4])), 8)); s.wr(((s.gpr[4])), (uint64_t)(s.gpr[12]), 8); s.gpr[12] = (uint64_t)(_t); }
   { uint64_t _t = s.rd(s.gpr[4], 8);
     if (s.gpr[4] != _entry_rsp && _t != 0) { s.gpr[4] += 8; PesDispatch _d = pes_dispatch_lookup(_t);
       if (_d.fn == 0) pes_dispatch_missing(_t);

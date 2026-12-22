@@ -8,35 +8,33 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x14256AE1C (4 bytes)
-static constexpr uint32_t k_c14256AE1C_w = 0x3F800000U;
-static constexpr float k_c14256AE1C_f = 1.0f; // 1.0;
-
-void pes_fn_1423C36C0(PesState& s);
 
 void pes_fn_1423C36C0(PesState& s) {
-  s.set_x_f32(1, (float)((s.x_f32(1)) + ((s.rdf(((s.gpr[1]) + (0x38ULL)))))));
-  s.set_x_f32(3, s.rdf(((s.gpr[1]) + (0x34ULL)))); s.xmm[3][0] &= 0xFFFFFFFFull; s.xmm[3][1] = 0;
+  // image constant @ 0x14256AE1C (4 bytes)
+  static constexpr uint32_t k_c14256AE1C_w = 0x3F800000U;
+  static constexpr float k_c14256AE1C_f = 1.0f; // 1.0;
+  s.setv(1, PES_SSE("addss", s.v(1), PesState::vec32(s.rd(((s.gpr[1]) + (0x38ULL)), 4))));
+  s.xmm[3][0] = (uint64_t)(s.rd(((s.gpr[1]) + (0x34ULL)), 4)); s.xmm[3][1] = 0;
   s.xmm[2][0] = 0; s.xmm[2][1] = 0;
-  s.xmm[0][0] = s.xmm[3][0]; s.xmm[0][1] = s.xmm[3][1];
-  s.set_x_f32(0, (float)((s.x_f32(0)) - (s.x_f32(1))));
-  s.cmp_ss((float)(s.x_f32(0)), (float)(s.x_f32(2)));
+  s.setv(0, s.v(3));
+  s.setv(0, PES_SSE("subss", s.v(0), s.v(1)));
+  s.cmp_ss(s.x_f32(0), s.x_f32(2));
   if (!s.cond("nc")) {
-    s.xmm[1][0] = s.xmm[3][0]; s.xmm[1][1] = s.xmm[3][1];
+    s.setv(1, s.v(3));
   }
-  s.xmm[0][0] = s.xmm[1][0]; s.xmm[0][1] = s.xmm[1][1];
-  s.wrf(((s.gpr[1]) + (0x38ULL)), s.x_f32(1));
-  s.set_x_f32(0, (float)((s.x_f32(0)) / (s.x_f32(3))));
-  s.cmp_ss((float)(s.x_f32(0)), (float)(s.x_f32(2)));
+  s.setv(0, s.v(1));
+  s.wr(((s.gpr[1]) + (0x38ULL)), s.xmm[1][0], 4);
+  s.setv(0, PES_SSE("divss", s.v(0), s.v(3)));
+  s.cmp_ss(s.x_f32(0), s.x_f32(2));
   if (!s.cond("nc")) {
-    s.xmm[0][0] = s.xmm[2][0]; s.xmm[0][1] = s.xmm[2][1];
+    s.setv(0, s.v(2));
   }
-  s.set_x_f32(3, k_c14256AE1C_f); s.xmm[3][0] &= 0xFFFFFFFFull; s.xmm[3][1] = 0;
-  s.xmm[1][0] = s.xmm[3][0]; s.xmm[1][1] = s.xmm[3][1];
-  s.set_x_f32(1, (float)((s.x_f32(1)) - (s.x_f32(0))));
-  s.cmp_ss((float)(s.x_f32(1)), (float)(s.x_f32(2)));
+  s.xmm[3][0] = (uint64_t)(k_c14256AE1C_w); s.xmm[3][1] = 0;
+  s.setv(1, s.v(3));
+  s.setv(1, PES_SSE("subss", s.v(1), s.v(0)));
+  s.cmp_ss(s.x_f32(1), s.x_f32(2));
   if (!s.cond("nc")) {
-    s.xmm[0][0] = s.xmm[3][0]; s.xmm[0][1] = s.xmm[3][1];
+    s.setv(0, s.v(3));
   }
   return;
 }

@@ -8,16 +8,12 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-
-void pes_fn_141EAD540(PesState& s);
 void pes_fn_141EAE0F0(PesState& s);
 
 void pes_fn_141EAD540(PesState& s) {
   s.gpr[0] = (uint64_t)((((int64_t)(((uint64_t)(((uint64_t)(uint32_t)s.gpr[2])) << 32))) >> 32));
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[1]) + ((s.gpr[0])*8ULL) + (0x1D8ULL)), 8));
-  { uint64_t _r = ((uint64_t)(s.gpr[1]) & (uint64_t)(s.gpr[1])) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = false; s.of = false; }
+  { uint64_t _r = (uint64_t)(s.gpr[1]) & (uint64_t)(s.gpr[1]); s.zf = (_r == 0); }
   if (s.cond("z")) goto L_141EAD559;
   s.gpr[2] = (uint64_t)(uint32_t)(((uint64_t)(uint8_t)(s.gpr[8] >> 0)));
   { pes_fn_141EAE0F0(s); return; }

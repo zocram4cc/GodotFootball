@@ -7,24 +7,22 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x1425CA314 (4 bytes)
-static constexpr uint32_t k_c1425CA314_w = 0x43800000U;
-static constexpr float k_c1425CA314_f = 256.0f; // 256.0;
-
-void pes_fn_141EBFC20(PesState& s);
 
 void pes_fn_141EBFC20(PesState& s) {
-  s.set_x_f32(0, s.rdf(((s.gpr[2])))); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
-  s.set_x_f32(1, s.rdf(((s.gpr[2]) + (0x8ULL)))); s.xmm[1][0] &= 0xFFFFFFFFull; s.xmm[1][1] = 0;
-  s.set_x_f32(2, k_c1425CA314_f); s.xmm[2][0] &= 0xFFFFFFFFull; s.xmm[2][1] = 0;
-  s.set_x_f32(0, (float)((s.x_f32(0)) * (s.x_f32(2))));
-  s.set_x_f32(1, (float)((s.x_f32(1)) * (s.x_f32(2))));
-  s.gpr[9] = (uint64_t)(uint32_t)(([](float _f){ if (__builtin_isnan(_f) || _f >= 2147483648.0f || _f < -2147483648.0f) return (int32_t)INT32_MIN; return (int32_t)_f; }(s.x_f32(0))));
-  s.set_x_f32(0, s.rdf(((s.gpr[2]) + (0x4ULL)))); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
-  s.set_x_f32(0, (float)((s.x_f32(0)) * (s.x_f32(2))));
+  // image constant @ 0x1425CA314 (4 bytes)
+  static constexpr uint32_t k_c1425CA314_w = 0x43800000U;
+  static constexpr float k_c1425CA314_f = 256.0f; // 256.0;
+  s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[2])), 4)); s.xmm[0][1] = 0;
+  s.xmm[1][0] = (uint64_t)(s.rd(((s.gpr[2]) + (0x8ULL)), 4)); s.xmm[1][1] = 0;
+  s.xmm[2][0] = (uint64_t)(k_c1425CA314_w); s.xmm[2][1] = 0;
+  s.setv(0, PES_SSE("mulss", s.v(0), s.v(2)));
+  s.setv(1, PES_SSE("mulss", s.v(1), s.v(2)));
+  s.gpr[9] = (uint64_t)(uint32_t)(PES_SSE_G(uint32_t, "cvttss2si", s.v(0)));
+  s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[2]) + (0x4ULL)), 4)); s.xmm[0][1] = 0;
+  s.setv(0, PES_SSE("mulss", s.v(0), s.v(2)));
   s.wr(((s.gpr[1]) + (0x80ULL)), (uint64_t)(((uint64_t)(uint16_t)s.gpr[9])), 2);
-  s.gpr[0] = (uint64_t)(uint32_t)(([](float _f){ if (__builtin_isnan(_f) || _f >= 2147483648.0f || _f < -2147483648.0f) return (int32_t)INT32_MIN; return (int32_t)_f; }(s.x_f32(1))));
-  s.gpr[8] = (uint64_t)(uint32_t)(([](float _f){ if (__builtin_isnan(_f) || _f >= 2147483648.0f || _f < -2147483648.0f) return (int32_t)INT32_MIN; return (int32_t)_f; }(s.x_f32(0))));
+  s.gpr[0] = (uint64_t)(uint32_t)(PES_SSE_G(uint32_t, "cvttss2si", s.v(1)));
+  s.gpr[8] = (uint64_t)(uint32_t)(PES_SSE_G(uint32_t, "cvttss2si", s.v(0)));
   s.wr(((s.gpr[1]) + (0x84ULL)), (uint64_t)(((uint64_t)(uint16_t)s.gpr[0])), 2);
   s.wr(((s.gpr[1]) + (0x82ULL)), (uint64_t)(((uint64_t)(uint16_t)s.gpr[8])), 2);
   return;

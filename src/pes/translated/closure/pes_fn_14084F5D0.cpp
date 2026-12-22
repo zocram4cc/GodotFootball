@@ -8,23 +8,21 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x14259858C (4 bytes)
-static constexpr uint32_t k_c14259858C_w = 0x43B40000U;
-static constexpr float k_c14259858C_f = 360.0f; // 360.0;
-// image constant @ 0x142598598 (4 bytes)
-static constexpr uint32_t k_c142598598_w = 0xC3B40000U;
-static constexpr float k_c142598598_f = -360.0f; // -360.0;
-
-void pes_fn_14084F5D0(PesState& s);
 
 void pes_fn_14084F5D0(PesState& s) {
-  s.set_x_f32(1, k_c142598598_f); s.xmm[1][0] &= 0xFFFFFFFFull; s.xmm[1][1] = 0;
-  s.cmp_ss((float)(s.x_f32(1)), (float)(s.x_f32(0)));
+  // image constant @ 0x14259858C (4 bytes)
+  static constexpr uint32_t k_c14259858C_w = 0x43B40000U;
+  static constexpr float k_c14259858C_f = 360.0f; // 360.0;
+  // image constant @ 0x142598598 (4 bytes)
+  static constexpr uint32_t k_c142598598_w = 0xC3B40000U;
+  static constexpr float k_c142598598_f = -360.0f; // -360.0;
+  s.xmm[1][0] = (uint64_t)(k_c142598598_w); s.xmm[1][1] = 0;
+  s.cmp_ss(s.x_f32(1), s.x_f32(0));
   if (s.cond("be")) goto L_14084F5EE;
-  s.set_x_f32(2, k_c14259858C_f); s.xmm[2][0] &= 0xFFFFFFFFull; s.xmm[2][1] = 0;
+  s.xmm[2][0] = (uint64_t)(k_c14259858C_w); s.xmm[2][1] = 0;
   L_14084F5E5:;
-  s.set_x_f32(0, (float)((s.x_f32(0)) + (s.x_f32(2))));
-  s.cmp_ss((float)(s.x_f32(1)), (float)(s.x_f32(0)));
+  s.setv(0, PES_SSE("addss", s.v(0), s.v(2)));
+  s.cmp_ss(s.x_f32(1), s.x_f32(0));
   if (s.cond("a")) goto L_14084F5E5;
   L_14084F5EE:;
   return;

@@ -9,8 +9,6 @@
 #include <cstdlib>
 
 
-void pes_fn_140380F70(PesState& s);
-
 void pes_fn_140380F70(PesState& s) {
   pes_service_packer_lua_setallocf(s);
   return;

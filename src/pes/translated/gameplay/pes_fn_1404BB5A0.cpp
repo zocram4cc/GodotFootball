@@ -8,15 +8,9 @@
 #include <cstdlib>
 
 
-void pes_fn_1404BB5A0(PesState& s);
-
 void pes_fn_1404BB5A0(PesState& s) {
   s.gpr[0] = (uint64_t)(uint32_t)(s.rd(((s.gpr[1]) + (0x4ULL)), 4));
   s.wr(((s.gpr[1]) + ((s.gpr[0])*4ULL) + (0x8ULL)), (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])), 4);
-  { uint64_t _a = (uint64_t)(s.rd(((s.gpr[1]) + (0x4ULL)), 4)), _r = (_a + 1) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.of = (_a == 0xFFFFFFFFULL);
-    s.wr(((s.gpr[1]) + (0x4ULL)), (uint64_t)(_r), 4);
-  }
+  { uint64_t _a = (uint64_t)(s.rd(((s.gpr[1]) + (0x4ULL)), 4)), _r = (_a + 1) & 0xFFFFFFFFULL; s.wr(((s.gpr[1]) + (0x4ULL)), (uint64_t)(_r), 4); }
   return;
 }

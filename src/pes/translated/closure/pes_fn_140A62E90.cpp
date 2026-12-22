@@ -8,14 +8,10 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-
-void pes_fn_140A62E90(PesState& s);
 void pes_fn_140A3B320(PesState& s);
 
 void pes_fn_140A62E90(PesState& s) {
-  { uint64_t _r = ((uint64_t)(s.gpr[1]) & (uint64_t)(s.gpr[1])) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = false; s.of = false; }
+  { uint64_t _r = (uint64_t)(s.gpr[1]) & (uint64_t)(s.gpr[1]); s.zf = (_r == 0); }
   if (s.cond("nz")) goto L_140A62E9B;
   s.gpr[0] = (uint64_t)(uint32_t)((255ULL));
   return;

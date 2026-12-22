@@ -8,13 +8,11 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x142ABDB20 (16 bytes)
-static constexpr unsigned __int128 k_c142ABDB20 = ((unsigned __int128)0x00000000420E0000ULL << 64) | 0x4248000042523D71ULL;
-
-void pes_fn_140214260(PesState& s);
 
 void pes_fn_140214260(PesState& s) {
-  { unsigned __int128 _v = (k_c142ABDB20); s.xmm[0][0] = (uint64_t)_v; s.xmm[0][1] = (uint64_t)(_v >> 64); }
-  s.wr128(((0x1437CF4F0ULL)), ((unsigned __int128)s.xmm[0][1] << 64) | s.xmm[0][0]);
+  // image constant @ 0x142ABDB20 (16 bytes)
+  static constexpr unsigned __int128 k_c142ABDB20 = ((unsigned __int128)0x00000000420E0000ULL << 64) | 0x4248000042523D71ULL;
+  s.setv(0, PesState::vec((k_c142ABDB20)));
+  s.wrv(0x1437CF4F0ULL, s.v(0));
   return;
 }

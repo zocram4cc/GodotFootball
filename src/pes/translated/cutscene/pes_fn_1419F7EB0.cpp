@@ -8,13 +8,11 @@
 #include <cstdlib>
 
 
-void pes_fn_1419F7EB0(PesState& s);
-
 void pes_fn_1419F7EB0(PesState& s) {
-  s.set_x_f32(0, s.rdf(((s.gpr[4]) + (0x28ULL)))); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
-  s.wrf(((s.gpr[1]) + (0x68ULL)), s.x_f32(0));
-  s.wrf(((s.gpr[1]) + (0x5CULL)), s.x_f32(1));
-  s.wrf(((s.gpr[1]) + (0x60ULL)), s.x_f32(2));
-  s.wrf(((s.gpr[1]) + (0x64ULL)), s.x_f32(3));
+  s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[4]) + (0x28ULL)), 4)); s.xmm[0][1] = 0;
+  s.wr(((s.gpr[1]) + (0x68ULL)), s.xmm[0][0], 4);
+  s.wr(((s.gpr[1]) + (0x5CULL)), s.xmm[1][0], 4);
+  s.wr(((s.gpr[1]) + (0x60ULL)), s.xmm[2][0], 4);
+  s.wr(((s.gpr[1]) + (0x64ULL)), s.xmm[3][0], 4);
   return;
 }

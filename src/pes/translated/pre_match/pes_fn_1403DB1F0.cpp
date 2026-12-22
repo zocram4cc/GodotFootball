@@ -8,29 +8,15 @@
 #include <cstdlib>
 
 
-void pes_fn_1403DB1F0(PesState& s);
-
 void pes_fn_1403DB1F0(PesState& s) {
   s.gpr[0] = (uint64_t)(uint32_t)(s.rd(((s.gpr[1])), 4));
   L_1403DB1F2:;
   s.gpr[8] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[0]));
   s.gpr[9] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[0]));
-  { uint64_t _r = ((uint64_t)(((uint64_t)(uint32_t)s.gpr[8])) & (uint64_t)(((uint64_t)(uint32_t)s.gpr[2]))) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = false; s.of = false;
-    s.gpr[8] = (uint64_t)(uint32_t)(_r);
-  }
-  { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) & 0xFFFFFFFFULL, _d = (uint64_t)(s.rd(((s.gpr[1])), 4)) & 0xFFFFFFFFULL, _s = (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])) & 0xFFFFFFFFULL;
-    uint64_t _r = (_a - _d) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1) != 0;
-    s.cf = _a < _d; s.of = ((((_a ^ _d) & (_a ^ _r)) >> 31) & 1) != 0;
-    if (_r == 0) {
-      s.wr(((s.gpr[1])), (uint64_t)(_s), 4);
-    } else { s.gpr[0] = (uint64_t)(uint32_t)(_d); } }
-  { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[9])), _b = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])), _r = (_a - _b) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = (_a & 0xFFFFFFFFULL) < (_b & 0xFFFFFFFFULL);
-    s.of = (((_a ^ _b) & (_a ^ _r)) >> 31) & 1; }
+  { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])) & (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])); s.gpr[8] = (uint64_t)(uint32_t)(_r); }
+  { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])), _d = (uint64_t)(s.rd(((s.gpr[1])), 4)), _s = (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])), _r = (_a - _d) & 0xFFFFFFFFULL;
+    if (_r == 0) { s.wr(((s.gpr[1])), (uint64_t)(_s), 4); } else { s.gpr[0] = (uint64_t)(uint32_t)(_d); } }
+  { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[9])), _b = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])), _r = (_a - _b) & 0xFFFFFFFFULL; s.zf = (_r == 0); }
   if (s.cond("nz")) goto L_1403DB1F2;
   s.gpr[0] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[9]));
   return;

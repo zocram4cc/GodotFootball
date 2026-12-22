@@ -7,22 +7,17 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x14257AB60 (8 bytes)
-static constexpr uint64_t k_c14257AB60_q = 0x3F50624DD2F1A9FCULL;
-static constexpr double k_c14257AB60_d = 0.001; // 0.001
-
-void pes_fn_1403E8870(PesState& s);
 
 void pes_fn_1403E8870(PesState& s) {
-  { uint64_t _a = (uint64_t)(s.rd(0x1436EDE58ULL, 8)), _b = (uint64_t)((0ULL)), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = (_a & 0xFFFFFFFFFFFFFFFFULL) < (_b & 0xFFFFFFFFFFFFFFFFULL);
-    s.of = (((_a ^ _b) & (_a ^ _r)) >> 63) & 1; }
+  // image constant @ 0x14257AB60 (8 bytes)
+  static constexpr uint64_t k_c14257AB60_q = 0x3F50624DD2F1A9FCULL;
+  static constexpr double k_c14257AB60_d = 0.001; // 0.001
+  { uint64_t _a = (uint64_t)(s.rd(0x1436EDE58ULL, 8)), _b = 0ULL, _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.zf = (_r == 0); }
   if (s.cond("nz")) {
-    s.xmm[0][0] = s.rd(0x1436EDE60ULL, 8); s.xmm[0][1] = 0;
+    s.xmm[0][0] = (uint64_t)(s.rd(0x1436EDE60ULL, 8)); s.xmm[0][1] = 0;
     return;
   } else {
-    s.xmm[0][0] = k_c14257AB60_q; s.xmm[0][1] = 0;
+    s.xmm[0][0] = (uint64_t)(k_c14257AB60_q); s.xmm[0][1] = 0;
     return;
   }
 }

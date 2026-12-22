@@ -8,25 +8,21 @@
 #include <cstdlib>
 
 
-void pes_fn_1408CB320(PesState& s);
-
 void pes_fn_1408CB320(PesState& s) {
   s.gpr[10] = (uint64_t)(uint32_t)(s.rd(((s.gpr[1]) + (0x230ULL)), 4));
   s.gpr[9] = (uint64_t)(s.gpr[1]);
   s.xmm[0][0] = 0; s.xmm[0][1] = 0;
-  { uint64_t _r = ((uint64_t)(((uint64_t)(uint32_t)s.gpr[10])) & (uint64_t)(((uint64_t)(uint32_t)s.gpr[10]))) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = false; s.of = false; }
+  { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[10])) & (uint64_t)(((uint64_t)(uint32_t)s.gpr[10])); s.zf = (_r == 0); }
   if (!s.cond("z")) {
     s.gpr[0] = (uint64_t)(uint32_t)(((uint64_t)(uint8_t)(s.gpr[2] >> 0)));
     s.xmm[1][0] = 0; s.xmm[1][1] = 0;
-    s.set_x_f32(1, (float)(((int64_t)(s.gpr[10]))));
+    s.setv(1, PES_SSE_XG("cvtsi2ssq", s.v(1), (uint64_t)(s.gpr[10])));
     s.gpr[1] = (uint64_t)(((s.gpr[0]) + ((s.gpr[0])*4ULL)));
     s.gpr[0] = (uint64_t)(uint32_t)(((uint64_t)(uint8_t)(s.gpr[8] >> 0)));
     s.gpr[1] = (uint64_t)(((s.gpr[0]) + ((s.gpr[1])*2ULL)));
     s.gpr[0] = (uint64_t)(uint32_t)(s.rd(((s.gpr[9]) + ((s.gpr[1])*4ULL)), 4));
-    s.set_x_f32(0, (float)(((int64_t)(s.gpr[0]))));
-    s.set_x_f32(0, (float)((s.x_f32(0)) / (s.x_f32(1))));
+    s.setv(0, PES_SSE_XG("cvtsi2ssq", s.v(0), (uint64_t)(s.gpr[0])));
+    s.setv(0, PES_SSE("divss", s.v(0), s.v(1)));
   }
   return;
 }

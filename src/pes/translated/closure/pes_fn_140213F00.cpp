@@ -8,17 +8,15 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x142AB7030 (16 bytes)
-static constexpr unsigned __int128 k_c142AB7030 = ((unsigned __int128)0x3D2000003D200000ULL << 64) | 0x3F1380003F160000ULL;
-// image constant @ 0x142AB7060 (16 bytes)
-static constexpr unsigned __int128 k_c142AB7060 = ((unsigned __int128)0x3D3400003D340000ULL << 64) | 0x3F6EC0003F624000ULL;
-
-void pes_fn_140213F00(PesState& s);
 
 void pes_fn_140213F00(PesState& s) {
-  { unsigned __int128 _v = (k_c142AB7030); s.xmm[0][0] = (uint64_t)_v; s.xmm[0][1] = (uint64_t)(_v >> 64); }
-  { unsigned __int128 _v = (k_c142AB7060); s.xmm[1][0] = (uint64_t)_v; s.xmm[1][1] = (uint64_t)(_v >> 64); }
-  s.wr128(((0x1437CE930ULL)), ((unsigned __int128)s.xmm[0][1] << 64) | s.xmm[0][0]);
-  s.wr128(((0x1437CE940ULL)), ((unsigned __int128)s.xmm[1][1] << 64) | s.xmm[1][0]);
+  // image constant @ 0x142AB7030 (16 bytes)
+  static constexpr unsigned __int128 k_c142AB7030 = ((unsigned __int128)0x3D2000003D200000ULL << 64) | 0x3F1380003F160000ULL;
+  // image constant @ 0x142AB7060 (16 bytes)
+  static constexpr unsigned __int128 k_c142AB7060 = ((unsigned __int128)0x3D3400003D340000ULL << 64) | 0x3F6EC0003F624000ULL;
+  s.setv(0, PesState::vec((k_c142AB7030)));
+  s.setv(1, PesState::vec((k_c142AB7060)));
+  s.wrv(0x1437CE930ULL, s.v(0));
+  s.wrv(0x1437CE940ULL, s.v(1));
   return;
 }

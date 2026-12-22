@@ -8,16 +8,13 @@
 #include <cstdlib>
 
 
-void pes_fn_140934B20(PesState& s);
-
 void pes_fn_140934B20(PesState& s) {
-  s.wrf(((s.gpr[1])), s.x_f32(1));
-  s.set_x_f32(1, (float)((s.x_f32(1)) - (s.x_f32(2))));
-  s.xmm[0][0] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[9])); s.xmm[0][1] = 0;
-  { uint32_t _l0 = PesState::bits((float)(int32_t)(uint32_t)(s.xmm[0][0] >> 0)), _l1 = PesState::bits((float)(int32_t)(uint32_t)(s.xmm[0][0] >> 32)), _l2 = PesState::bits((float)(int32_t)(uint32_t)(s.xmm[0][1] >> 0)), _l3 = PesState::bits((float)(int32_t)(uint32_t)(s.xmm[0][1] >> 32));
-    s.xmm[0][0] = ((uint64_t)_l1 << 32) | _l0; s.xmm[0][1] = ((uint64_t)_l3 << 32) | _l2; }
-  s.wrf(((s.gpr[1]) + (0x8ULL)), s.x_f32(2));
-  s.set_x_f32(1, (float)((s.x_f32(1)) / (s.x_f32(0))));
-  s.wrf(((s.gpr[1]) + (0x4ULL)), s.x_f32(1));
+  s.wr(((s.gpr[1])), s.xmm[1][0], 4);
+  s.setv(1, PES_SSE("subss", s.v(1), s.v(2)));
+  s.xmm[0][0] = (uint64_t)(((uint64_t)(uint32_t)s.gpr[9])); s.xmm[0][1] = 0;
+  s.setv(0, PES_SSE("cvtdq2ps", s.v(0), s.v(0)));
+  s.wr(((s.gpr[1]) + (0x8ULL)), s.xmm[2][0], 4);
+  s.setv(1, PES_SSE("divss", s.v(1), s.v(0)));
+  s.wr(((s.gpr[1]) + (0x4ULL)), s.xmm[1][0], 4);
   return;
 }

@@ -8,14 +8,12 @@
 #include <cstdlib>
 
 
-void pes_fn_1422FECE8(PesState& s);
-
 void pes_fn_1422FECE8(PesState& s) {
-  { unsigned __int128 _v = s.rd128(0x143AAC020ULL); s.xmm[0][0] = (uint64_t)_v; s.xmm[0][1] = (uint64_t)(_v >> 64); }
-  s.wr128(((s.gpr[1])), ((unsigned __int128)s.xmm[0][1] << 64) | s.xmm[0][0]);
-  { unsigned __int128 _v = s.rd128(0x143AAC030ULL); s.xmm[1][0] = (uint64_t)_v; s.xmm[1][1] = (uint64_t)(_v >> 64); }
-  s.wr128(((s.gpr[1]) + (0x10ULL)), ((unsigned __int128)s.xmm[1][1] << 64) | s.xmm[1][0]);
-  { unsigned __int128 _v = s.rd128(0x143AAC040ULL); s.xmm[0][0] = (uint64_t)_v; s.xmm[0][1] = (uint64_t)(_v >> 64); }
-  s.wr128(((s.gpr[1]) + (0x20ULL)), ((unsigned __int128)s.xmm[0][1] << 64) | s.xmm[0][0]);
+  s.setv(0, PesState::vec(s.rd128(0x143AAC020ULL)));
+  s.wrv(((s.gpr[1])), s.v(0));
+  s.setv(1, PesState::vec(s.rd128(0x143AAC030ULL)));
+  s.wrv(((s.gpr[1]) + (0x10ULL)), s.v(1));
+  s.setv(0, PesState::vec(s.rd128(0x143AAC040ULL)));
+  s.wrv(((s.gpr[1]) + (0x20ULL)), s.v(0));
   return;
 }

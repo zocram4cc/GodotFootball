@@ -8,16 +8,9 @@
 #include <cstdlib>
 
 
-void pes_fn_1403DB210(PesState& s);
-
 void pes_fn_1403DB210(PesState& s) {
   s.gpr[0] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[2]));
-  { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) & 0xFFFFFFFFULL, _d = (uint64_t)(s.rd(((s.gpr[1])), 4)) & 0xFFFFFFFFULL, _s = (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])) & 0xFFFFFFFFULL;
-    uint64_t _r = (_a - _d) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1) != 0;
-    s.cf = _a < _d; s.of = ((((_a ^ _d) & (_a ^ _r)) >> 31) & 1) != 0;
-    if (_r == 0) {
-      s.wr(((s.gpr[1])), (uint64_t)(_s), 4);
-    } else { s.gpr[0] = (uint64_t)(uint32_t)(_d); } }
+  { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])), _d = (uint64_t)(s.rd(((s.gpr[1])), 4)), _s = (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])), _r = (_a - _d) & 0xFFFFFFFFULL;
+    if (_r == 0) { s.wr(((s.gpr[1])), (uint64_t)(_s), 4); } else { s.gpr[0] = (uint64_t)(uint32_t)(_d); } }
   return;
 }

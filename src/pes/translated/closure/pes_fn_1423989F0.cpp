@@ -8,34 +8,32 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x14256AE1C (4 bytes)
-static constexpr uint32_t k_c14256AE1C_w = 0x3F800000U;
-static constexpr float k_c14256AE1C_f = 1.0f; // 1.0;
-
-void pes_fn_1423989F0(PesState& s);
 
 void pes_fn_1423989F0(PesState& s) {
-  s.set_x_f32(4, k_c14256AE1C_f); s.xmm[4][0] &= 0xFFFFFFFFull; s.xmm[4][1] = 0;
-  s.xmm[2][0] = s.xmm[1][0]; s.xmm[2][1] = s.xmm[1][1];
-  s.set_x_f32(2, (float)((s.x_f32(2)) * ((s.rdf(((s.gpr[1]) + (0xCULL)))))));
+  // image constant @ 0x14256AE1C (4 bytes)
+  static constexpr uint32_t k_c14256AE1C_w = 0x3F800000U;
+  static constexpr float k_c14256AE1C_f = 1.0f; // 1.0;
+  s.xmm[4][0] = (uint64_t)(k_c14256AE1C_w); s.xmm[4][1] = 0;
+  s.setv(2, s.v(1));
+  s.setv(2, PES_SSE("mulss", s.v(2), PesState::vec32(s.rd(((s.gpr[1]) + (0xCULL)), 4))));
   s.xmm[3][0] = 0; s.xmm[3][1] = 0;
-  s.set_x_f32(2, (float)((s.x_f32(2)) + ((s.rdf(((s.gpr[1]) + (0x8ULL)))))));
-  s.xmm[0][0] = s.xmm[2][0]; s.xmm[0][1] = s.xmm[2][1];
-  s.wrf(((s.gpr[1]) + (0x8ULL)), s.x_f32(2));
-  s.set_x_f32(0, (float)((s.x_f32(0)) - (s.x_f32(4))));
-  s.cmp_ss((float)(s.x_f32(0)), (float)(s.x_f32(3)));
+  s.setv(2, PES_SSE("addss", s.v(2), PesState::vec32(s.rd(((s.gpr[1]) + (0x8ULL)), 4))));
+  s.setv(0, s.v(2));
+  s.wr(((s.gpr[1]) + (0x8ULL)), s.xmm[2][0], 4);
+  s.setv(0, PES_SSE("subss", s.v(0), s.v(4)));
+  s.cmp_ss(s.x_f32(0), s.x_f32(3));
   if (!s.cond("nc")) {
-    s.xmm[4][0] = s.xmm[2][0]; s.xmm[4][1] = s.xmm[2][1];
+    s.setv(4, s.v(2));
   }
-  s.set_x_f32(0, s.rdf(((s.gpr[1]) + (0x4ULL)))); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
-  s.set_x_f32(0, (float)((s.x_f32(0)) - (s.x_f32(1))));
-  s.wrf(((s.gpr[1]) + (0x8ULL)), s.x_f32(4));
-  s.cmp_ss((float)(s.x_f32(0)), (float)(s.x_f32(3)));
+  s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[1]) + (0x4ULL)), 4)); s.xmm[0][1] = 0;
+  s.setv(0, PES_SSE("subss", s.v(0), s.v(1)));
+  s.wr(((s.gpr[1]) + (0x8ULL)), s.xmm[4][0], 4);
+  s.cmp_ss(s.x_f32(0), s.x_f32(3));
   if (s.cond("c")) {
-    s.wrf(((s.gpr[1]) + (0x4ULL)), s.x_f32(3));
+    s.wr(((s.gpr[1]) + (0x4ULL)), s.xmm[3][0], 4);
     return;
   } else {
-    s.wrf(((s.gpr[1]) + (0x4ULL)), s.x_f32(0));
+    s.wr(((s.gpr[1]) + (0x4ULL)), s.xmm[0][0], 4);
     return;
   }
 }

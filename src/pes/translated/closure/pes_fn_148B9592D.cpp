@@ -9,8 +9,6 @@
 #include <cstdlib>
 
 
-void pes_fn_148B9592D(PesState& s);
-
 void pes_fn_148B9592D(PesState& s) {
   const uint64_t _entry_rsp = s.gpr[4];
   s.gpr[5] = (uint64_t)(s.rd(((s.gpr[4])), 8));
@@ -19,7 +17,7 @@ void pes_fn_148B9592D(PesState& s) {
   s.wr(((s.gpr[12]) + (0ULL - 0x2EE44898ULL)), (uint64_t)(s.gpr[8]), 8);
   s.gpr[8] = (uint64_t)(((0x14E18E1F9ULL)));
   s.gpr[8] = (uint64_t)(((s.gpr[8]) + (0ULL - 0x1006C19ULL)));
-  { uint64_t _t = s.rd(((s.gpr[4])), 8); s.wr(((s.gpr[4])), (uint64_t)(s.gpr[8]), 8); s.gpr[8] = (uint64_t)(_t); }
+  { uint64_t _t = (uint64_t)(s.rd(((s.gpr[4])), 8)); s.wr(((s.gpr[4])), (uint64_t)(s.gpr[8]), 8); s.gpr[8] = (uint64_t)(_t); }
   { uint64_t _t = s.rd(s.gpr[4], 8);
     if (s.gpr[4] != _entry_rsp && _t != 0) { s.gpr[4] += 8; PesDispatch _d = pes_dispatch_lookup(_t);
       if (_d.fn == 0) pes_dispatch_missing(_t);

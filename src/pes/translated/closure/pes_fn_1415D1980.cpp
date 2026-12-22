@@ -8,13 +8,11 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x14252F1C0 (8 bytes)
-static constexpr uint64_t k_c14252F1C0_q = 0x00006FFFFF9D0E74ULL;
-static constexpr double k_c14252F1C0_d = 6.0841860114855e-310; // 6.0841860114855e-310
-
-void pes_fn_1415D1980(PesState& s);
 
 void pes_fn_1415D1980(PesState& s) {
+  // image constant @ 0x14252F1C0 (8 bytes)
+  static constexpr uint64_t k_c14252F1C0_q = 0x00006FFFFF9D0E74ULL;
+  static constexpr double k_c14252F1C0_d = 6.0841860114855e-310; // 6.0841860114855e-310
   { uint64_t _t = (uint64_t)(k_c14252F1C0_q); PesDispatch _d = pes_dispatch_lookup(_t);
     if (_d.fn == 0) pes_dispatch_missing(_t);
     _d.fn(s); }

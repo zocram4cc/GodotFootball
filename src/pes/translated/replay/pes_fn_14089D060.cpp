@@ -8,16 +8,10 @@
 #include <cstdlib>
 
 
-void pes_fn_14089D060(PesState& s);
-
 void pes_fn_14089D060(PesState& s) {
-  { uint64_t _r = ((uint64_t)(s.rd(((s.gpr[1]) + (0x18F3ULL)), 1)) | (uint64_t)((11ULL))) & 0xFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 7) & 1);
-    s.cf = false; s.of = false;
-    s.wr(((s.gpr[1]) + (0x18F3ULL)), (uint64_t)(_r), 1);
-  }
+  { uint64_t _r = (uint64_t)(s.rd(((s.gpr[1]) + (0x18F3ULL)), 1)) | 11ULL; s.wr(((s.gpr[1]) + (0x18F3ULL)), (uint64_t)(_r), 1); }
   s.xmm[0][0] = 0; s.xmm[0][1] = 0;
-  s.set_x_f32(1, (float)(((s.x_f32(1)) > (s.x_f32(0))) ? (s.x_f32(1)) : (s.x_f32(0))));
-  s.wrf(((s.gpr[1]) + (0x1930ULL)), s.x_f32(1));
+  s.setv(1, PES_SSE("maxss", s.v(1), s.v(0)));
+  s.wr(((s.gpr[1]) + (0x1930ULL)), s.xmm[1][0], 4);
   return;
 }

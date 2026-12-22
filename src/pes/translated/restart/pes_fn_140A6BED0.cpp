@@ -7,24 +7,20 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x142647C64 (4 bytes)
-static constexpr uint32_t k_c142647C64_w = 0x4752F000U;
-static constexpr float k_c142647C64_f = 54000.0f; // 54000.0;
-// image constant @ 0x142647C68 (4 bytes)
-static constexpr uint32_t k_c142647C68_w = 0x481E3400U;
-static constexpr float k_c142647C68_f = 162000.0f; // 162000.0;
-
-void pes_fn_140A6BED0(PesState& s);
 
 void pes_fn_140A6BED0(PesState& s) {
-  { uint64_t _r = ((uint64_t)(((uint64_t)(uint8_t)(s.gpr[1] >> 0))) & (uint64_t)(((uint64_t)(uint8_t)(s.gpr[1] >> 0)))) & 0xFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 7) & 1);
-    s.cf = false; s.of = false; }
+  // image constant @ 0x142647C64 (4 bytes)
+  static constexpr uint32_t k_c142647C64_w = 0x4752F000U;
+  static constexpr float k_c142647C64_f = 54000.0f; // 54000.0;
+  // image constant @ 0x142647C68 (4 bytes)
+  static constexpr uint32_t k_c142647C68_w = 0x481E3400U;
+  static constexpr float k_c142647C68_f = 162000.0f; // 162000.0;
+  { uint64_t _r = (uint64_t)(((uint64_t)(uint8_t)(s.gpr[1] >> 0))) & (uint64_t)(((uint64_t)(uint8_t)(s.gpr[1] >> 0))); s.zf = (_r == 0); }
   if (s.cond("nz")) {
-    s.set_x_f32(0, k_c142647C64_f); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
+    s.xmm[0][0] = (uint64_t)(k_c142647C64_w); s.xmm[0][1] = 0;
     return;
   } else {
-    s.set_x_f32(0, k_c142647C68_f); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
+    s.xmm[0][0] = (uint64_t)(k_c142647C68_w); s.xmm[0][1] = 0;
     return;
   }
 }

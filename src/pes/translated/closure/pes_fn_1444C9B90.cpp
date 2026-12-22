@@ -8,27 +8,17 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x14810F536 (4 bytes)
-static constexpr uint32_t k_c14810F536_w = 0xC3241C87U;
-static constexpr float k_c14810F536_f = -164.11143493652344f; // -164.11143493652344;
-
-void pes_fn_1444C9B90(PesState& s);
 
 void pes_fn_1444C9B90(PesState& s) {
+  // image constant @ 0x14810F536 (4 bytes)
+  static constexpr uint32_t k_c14810F536_w = 0xC3241C87U;
+  static constexpr float k_c14810F536_f = -164.11143493652344f; // -164.11143493652344;
   const uint64_t _entry_rsp = s.gpr[4];
-  { uint64_t _r = ((uint64_t)(((uint64_t)(uint32_t)s.gpr[2])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[2]))) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = false; s.of = false;
-    s.gpr[2] = (uint64_t)(uint32_t)(_r);
-  }
+  { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])); s.gpr[2] = (uint64_t)(uint32_t)(_r); }
   s.gpr[9] = (uint64_t)(((0x1427DCBC8ULL)));
   s.wr(((s.gpr[1])), (uint64_t)(s.gpr[9]), 8);
   s.gpr[8] = (uint64_t)(uint32_t)(k_c14810F536_w);
-  { uint64_t _r = ((uint64_t)(((uint64_t)(uint32_t)s.gpr[8])) ^ (uint64_t)((3273974648ULL))) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = false; s.of = false;
-    s.gpr[8] = (uint64_t)(uint32_t)(_r);
-  }
+  { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])) ^ 3273974648ULL; s.zf = (_r == 0); s.sf = ((_r >> 31) & 1); s.cf = false; s.of = false; s.pf = !__builtin_parityll(_r & 0xFF); s.gpr[8] = (uint64_t)(uint32_t)(_r); }
   s.gpr[0] = (uint64_t)(uint32_t)(s.rd(0x14351AE44ULL, 4));
   s.wr(((s.gpr[1]) + (0x8ULL)), (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])), 4);
   s.gpr[0] = (uint64_t)(s.rd(0x14351AE30ULL, 8));

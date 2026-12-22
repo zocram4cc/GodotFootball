@@ -7,13 +7,11 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x14260AAB0 (4 bytes)
-static constexpr uint32_t k_c14260AAB0_w = 0x406AC000U;
-static constexpr float k_c14260AAB0_f = 3.66796875f; // 3.66796875;
-
-void pes_fn_14088ABF0(PesState& s);
 
 void pes_fn_14088ABF0(PesState& s) {
-  s.set_x_f32(0, k_c14260AAB0_f); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
+  // image constant @ 0x14260AAB0 (4 bytes)
+  static constexpr uint32_t k_c14260AAB0_w = 0x406AC000U;
+  static constexpr float k_c14260AAB0_f = 3.66796875f; // 3.66796875;
+  s.xmm[0][0] = (uint64_t)(k_c14260AAB0_w); s.xmm[0][1] = 0;
   return;
 }

@@ -9,15 +9,13 @@
 #include <cstdlib>
 
 
-void pes_fn_1423BB870(PesState& s);
-
 void pes_fn_1423BB870(PesState& s) {
-  s.xmm[0][0] = s.xmm[2][0]; s.xmm[0][1] = s.xmm[2][1];
-  s.set_x_f32(0, (float)((s.x_f32(0)) + ((s.rdf(((s.gpr[1]) + (0x18ULL)))))));
-  s.set_x_f32(2, (float)((s.x_f32(2)) + ((s.rdf(((s.gpr[1]) + (0xCULL)))))));
-  s.cmp_ss((float)(s.x_f32(0)), (float)(s.x_f32(1)));
-  s.wrf(((s.gpr[1]) + (0x18ULL)), s.x_f32(0));
-  s.wrf(((s.gpr[1]) + (0xCULL)), s.x_f32(2));
+  s.setv(0, s.v(2));
+  s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(s.rd(((s.gpr[1]) + (0x18ULL)), 4))));
+  s.setv(2, PES_SSE("addss", s.v(2), PesState::vec32(s.rd(((s.gpr[1]) + (0xCULL)), 4))));
+  s.cmp_ss(s.x_f32(0), s.x_f32(1));
+  s.wr(((s.gpr[1]) + (0x18ULL)), s.xmm[0][0], 4);
+  s.wr(((s.gpr[1]) + (0xCULL)), s.xmm[2][0], 4);
   s.gpr[0] = (s.gpr[0] & 0xFFFFFFFFFFFFFF00ULL) | ((uint64_t)(uint8_t)((s.cond("nc") ? 1ULL : 0ULL)));
   return;
 }

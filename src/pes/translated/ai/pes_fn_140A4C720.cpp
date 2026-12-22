@@ -8,26 +8,19 @@
 #include <cstdlib>
 
 
-void pes_fn_140A4C720(PesState& s);
-
 void pes_fn_140A4C720(PesState& s) {
-  { uint64_t _r = ((uint64_t)(((uint64_t)(uint8_t)(s.gpr[1] >> 0))) ^ (uint64_t)(((uint64_t)(uint8_t)(s.gpr[1] >> 0)))) & 0xFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 7) & 1);
-    s.cf = false; s.of = false;
-    s.gpr[1] = (s.gpr[1] & 0xFFFFFFFFFFFFFF00ULL) | ((uint64_t)(uint8_t)(_r));
-  }
+  { uint64_t _r = (uint64_t)(((uint64_t)(uint8_t)(s.gpr[1] >> 0))) ^ (uint64_t)(((uint64_t)(uint8_t)(s.gpr[1] >> 0))); s.gpr[1] = (s.gpr[1] & 0xFFFFFFFFFFFFFF00ULL) | ((uint64_t)(uint8_t)(_r)); }
   s.gpr[0] = (uint64_t)(uint32_t)((((int64_t)(((uint64_t)(((uint64_t)(uint8_t)(s.gpr[8] >> 0))) << 56))) >> 56));
-  s.xmm[4][0] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[0])); s.xmm[4][1] = 0;
-  { uint32_t _l0 = PesState::bits((float)(int32_t)(uint32_t)(s.xmm[4][0] >> 0)), _l1 = PesState::bits((float)(int32_t)(uint32_t)(s.xmm[4][0] >> 32)), _l2 = PesState::bits((float)(int32_t)(uint32_t)(s.xmm[4][1] >> 0)), _l3 = PesState::bits((float)(int32_t)(uint32_t)(s.xmm[4][1] >> 32));
-    s.xmm[4][0] = ((uint64_t)_l1 << 32) | _l0; s.xmm[4][1] = ((uint64_t)_l3 << 32) | _l2; }
+  s.xmm[4][0] = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.xmm[4][1] = 0;
+  s.setv(4, PES_SSE("cvtdq2ps", s.v(4), s.v(4)));
   s.gpr[0] = (uint64_t)(uint32_t)(((uint64_t)(uint8_t)(s.gpr[1] >> 0)));
   s.gpr[1] = (uint64_t)(uint32_t)((1ULL));
-  s.xmm[2][0] = s.xmm[4][0]; s.xmm[2][1] = s.xmm[4][1];
-  s.set_x_f32(2, (float)((s.x_f32(2)) * (s.x_f32(3))));
-  s.set_x_f32(2, (float)((s.x_f32(2)) + (s.x_f32(0))));
-  s.set_x_f32(2, (float)((s.x_f32(2)) * (s.x_f32(4))));
-  s.set_x_f32(4, (float)((s.x_f32(4)) * (s.x_f32(1))));
-  s.cmp_ss((float)(s.x_f32(4)), (float)(s.x_f32(2)));
+  s.setv(2, s.v(4));
+  s.setv(2, PES_SSE("mulss", s.v(2), s.v(3)));
+  s.setv(2, PES_SSE("addss", s.v(2), s.v(0)));
+  s.setv(2, PES_SSE("mulss", s.v(2), s.v(4)));
+  s.setv(4, PES_SSE("mulss", s.v(4), s.v(1)));
+  s.cmp_ss(s.x_f32(4), s.x_f32(2));
   s.gpr[0] = (uint64_t)(uint32_t)(((s.cond("a")) ? (uint64_t)(((uint64_t)(uint32_t)s.gpr[1])) : (uint64_t)(((uint64_t)(uint32_t)s.gpr[0]))));
   return;
 }

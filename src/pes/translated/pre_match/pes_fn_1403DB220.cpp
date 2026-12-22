@@ -8,16 +8,9 @@
 #include <cstdlib>
 
 
-void pes_fn_1403DB220(PesState& s);
-
 void pes_fn_1403DB220(PesState& s) {
   s.gpr[0] = (uint64_t)(s.gpr[2]);
-  { uint64_t _a = (uint64_t)(s.gpr[0]) & 0xFFFFFFFFFFFFFFFFULL, _d = (uint64_t)(s.rd(((s.gpr[1])), 8)) & 0xFFFFFFFFFFFFFFFFULL, _s = (uint64_t)(s.gpr[8]) & 0xFFFFFFFFFFFFFFFFULL;
-    uint64_t _r = (_a - _d) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1) != 0;
-    s.cf = _a < _d; s.of = ((((_a ^ _d) & (_a ^ _r)) >> 63) & 1) != 0;
-    if (_r == 0) {
-      s.wr(((s.gpr[1])), (uint64_t)(_s), 8);
-    } else { s.gpr[0] = (uint64_t)(_d); } }
+  { uint64_t _a = (uint64_t)(s.gpr[0]), _d = (uint64_t)(s.rd(((s.gpr[1])), 8)), _s = (uint64_t)(s.gpr[8]), _r = (_a - _d) & 0xFFFFFFFFFFFFFFFFULL;
+    if (_r == 0) { s.wr(((s.gpr[1])), (uint64_t)(_s), 8); } else { s.gpr[0] = (uint64_t)(_d); } }
   return;
 }

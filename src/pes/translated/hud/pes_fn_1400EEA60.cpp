@@ -8,20 +8,18 @@
 #include <cstdlib>
 
 
-void pes_fn_1400EEA60(PesState& s);
-
 void pes_fn_1400EEA60(PesState& s) {
-  s.set_x_f32(0, s.rdf(((s.gpr[8])))); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
-  s.set_x_f32(1, s.rdf(((s.gpr[8]) + (0x4ULL)))); s.xmm[1][0] &= 0xFFFFFFFFull; s.xmm[1][1] = 0;
-  s.set_x_f32(2, s.rdf(((s.gpr[8]) + (0x8ULL)))); s.xmm[2][0] &= 0xFFFFFFFFull; s.xmm[2][1] = 0;
-  s.set_x_f32(3, s.rdf(((s.gpr[8]) + (0xCULL)))); s.xmm[3][0] &= 0xFFFFFFFFull; s.xmm[3][1] = 0;
-  s.set_x_f32(0, (float)(((s.x_f32(0)) > ((s.rdf(((s.gpr[2])))))) ? (s.x_f32(0)) : ((s.rdf(((s.gpr[2])))))));
-  s.set_x_f32(1, (float)(((s.x_f32(1)) < ((s.rdf(((s.gpr[2]) + (0x4ULL)))))) ? (s.x_f32(1)) : ((s.rdf(((s.gpr[2]) + (0x4ULL)))))));
-  s.set_x_f32(2, (float)(((s.x_f32(2)) > ((s.rdf(((s.gpr[2]) + (0x8ULL)))))) ? (s.x_f32(2)) : ((s.rdf(((s.gpr[2]) + (0x8ULL)))))));
-  s.set_x_f32(3, (float)(((s.x_f32(3)) < ((s.rdf(((s.gpr[2]) + (0xCULL)))))) ? (s.x_f32(3)) : ((s.rdf(((s.gpr[2]) + (0xCULL)))))));
-  s.wrf(((s.gpr[1])), s.x_f32(0));
-  s.wrf(((s.gpr[1]) + (0x4ULL)), s.x_f32(1));
-  s.wrf(((s.gpr[1]) + (0x8ULL)), s.x_f32(2));
-  s.wrf(((s.gpr[1]) + (0xCULL)), s.x_f32(3));
+  s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[8])), 4)); s.xmm[0][1] = 0;
+  s.xmm[1][0] = (uint64_t)(s.rd(((s.gpr[8]) + (0x4ULL)), 4)); s.xmm[1][1] = 0;
+  s.xmm[2][0] = (uint64_t)(s.rd(((s.gpr[8]) + (0x8ULL)), 4)); s.xmm[2][1] = 0;
+  s.xmm[3][0] = (uint64_t)(s.rd(((s.gpr[8]) + (0xCULL)), 4)); s.xmm[3][1] = 0;
+  s.setv(0, PES_SSE("maxss", s.v(0), PesState::vec32(s.rd(((s.gpr[2])), 4))));
+  s.setv(1, PES_SSE("minss", s.v(1), PesState::vec32(s.rd(((s.gpr[2]) + (0x4ULL)), 4))));
+  s.setv(2, PES_SSE("maxss", s.v(2), PesState::vec32(s.rd(((s.gpr[2]) + (0x8ULL)), 4))));
+  s.setv(3, PES_SSE("minss", s.v(3), PesState::vec32(s.rd(((s.gpr[2]) + (0xCULL)), 4))));
+  s.wr(((s.gpr[1])), s.xmm[0][0], 4);
+  s.wr(((s.gpr[1]) + (0x4ULL)), s.xmm[1][0], 4);
+  s.wr(((s.gpr[1]) + (0x8ULL)), s.xmm[2][0], 4);
+  s.wr(((s.gpr[1]) + (0xCULL)), s.xmm[3][0], 4);
   return;
 }
