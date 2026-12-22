@@ -23,6 +23,7 @@ A committed function whose first three lines contain "hand-refined" is not
 compared: its bit-exact proof is the harness check, not this regeneration.
 """
 import argparse
+import functools
 import glob
 import json
 import os
@@ -100,44 +101,59 @@ def spec_dir(name):
     return os.path.join(driver.REPO, "tools", "dev", "diffharness", "specs", name)
 
 
-def records():
-    """[(VA, set name, diffed, failure class)] for every record, in set order."""
+@functools.lru_cache(maxsize=None)
+def rows():
+    """((set name, record), ...) for every record, in set order. Each results file is parsed once per process: the
+    layer has thousands of roots, and every one of them asks for its row, the recorded set and the bounded set."""
     out = []
     for fname, name in SETS:
         with open(os.path.join(HERE, fname)) as f:
-            for r in json.load(f)["results"]:
-                out.append((r["va"], name, bool(r.get("diffed")), r.get("failure_class")))
+            out += [(name, r) for r in json.load(f)["results"]]
+    return tuple(out)
+
+
+def records():
+    """[(VA, set name, diffed, failure class)] for every record, in set order."""
+    return [(r["va"], name, bool(r.get("diffed")), r.get("failure_class")) for name, r in rows()]
+
+
+@functools.lru_cache(maxsize=None)
+def closure_files():
+    """{VA: closure_file} of the first record of each VA that has one."""
+    out = {}
+    for _, r in rows():
+        if r.get("closure_file"):
+            out.setdefault(r["va"], r["closure_file"])
     return out
 
 
+@functools.lru_cache(maxsize=None)
 def closure_members(va):
     """The functions a snapdiff-proven record built beyond its direct callees (closure_file: the indirect targets its
     replays reached, vtable methods that no direct CALL names), so the layer holds what the proof ran. A record without
     the field has none."""
-    for fname, _ in SETS:
-        with open(os.path.join(HERE, fname)) as f:
-            for r in json.load(f)["results"]:
-                if r["va"] == va and r.get("closure_file"):
-                    with open(os.path.join(HERE, r["closure_file"])) as g:
-                        return set(json.load(g)["members"])
-    return set()
+    if va not in closure_files():
+        return frozenset()
+    with open(os.path.join(HERE, closure_files()[va])) as g:
+        return frozenset(json.load(g)["members"])
 
 
+@functools.lru_cache(maxsize=None)
 def bounded_roots():
     """The records proven by a capture-bounded closure (snapdiff --bounded; results field `bounded`): a call or tail jump the
     replays never entered stays a loud abort there, so neither the tail-target walk nor the silent-tail lint applies to them."""
-    out = set()
-    for fname, _ in SETS:
-        with open(os.path.join(HERE, fname)) as f:
-            out |= {r["va"] for r in json.load(f)["results"] if r.get("bounded")}
-    return out
+    return frozenset(r["va"] for _, r in rows() if r.get("bounded"))
 
 
+@functools.lru_cache(maxsize=None)
 def recorded_vas():
     """Every VA a results set records bit-exact (diffed): proven standalone, so any layer function may link it (owner
     ruling 01-11-26, Main: a callee recorded in a proven set is not an OUT-OF-SET gap, whichever set the caller was proven
     in). A callee only a closure holds (never recorded) stays a gap: it was never proven standalone."""
-    return {va for va, _, diffed, _ in records() if diffed}
+    return frozenset(va for va, _, diffed, _ in records() if diffed)
+
+
+universe_of = functools.lru_cache(maxsize=None)(driver.universe_of)
 
 
 def link_universe(universe, members):
@@ -153,17 +169,45 @@ def context(name, va, image):
     if spec is None:
         raise SystemExit("gen_translated: no spec for %s in %s" % (va, name))
     stubs = driver.MODEL_MAP
-    base = driver.universe_of(sdir)
+    base = universe_of(sdir)
     tails = None if va in bounded_roots() else base
     universe = base | set(driver.runnable_extra(spec, image, universe=tails)[0])
     return spec, stubs, universe
 
 
+class Asked:
+    """A universe that remembers which callees the translator asked it for."""
+
+    def __init__(self, universe):
+        self.universe, self.asked = universe, set()
+
+    def __contains__(self, va):
+        self.asked.add(va)
+        return va in self.universe
+
+
+_TRANSLATED = {}  # VA -> (the callees its translation asks for, {the ones the universe holds: text})
+
+
 def translate(va, image, stubs, universe):
-    src, _ = driver.translate_one(va, "", image, universe, stubs=stubs)
+    """The text of va under universe. The translator reads the universe only as `callee in universe`, for the callees the
+    function's own instructions name, so two universes that hold the same ones give the same text: a closure member shared
+    by hundreds of roots is translated once per distinct answer, not once per root. (stubs is one table: driver.MODEL_MAP.)"""
+    if va in _TRANSLATED:
+        asked, texts = _TRANSLATED[va]
+        text = texts.get(asked & universe)
+        if text is not None:
+            return text
+    seen = Asked(universe)
+    src, _ = driver.translate_one(va, "", image, seen, stubs=stubs)
     if src is None:
         raise SystemExit("gen_translated: %s does not translate" % va)
-    return "\n".join(src) + "\n"
+    text = "\n".join(src) + "\n"
+    asked, texts = _TRANSLATED.setdefault(va, (frozenset(seen.asked), {}))
+    if asked != seen.asked:
+        raise SystemExit("gen_translated: %s asks for different callees under different universes" % va)
+    texts[asked & universe] = text
+    return text
 
 # Markers the translator emits where a callee is outside the set's universe (not the runtime-dispatch fallback,
 # which every indirect call carries).
@@ -241,12 +285,7 @@ def subsystem_of(spec, name):
 def ponytails():
     """{VA: (parent VA, note)} for the closure members that a results row proves through its parent's snapdiff (the row field
     `parent`, the note in `ponytail`). They are not recorded bit-exact on their own: the parent's replay ran them."""
-    out = {}
-    for fname, _ in SETS:
-        with open(os.path.join(HERE, fname)) as f:
-            for r in json.load(f)["results"]:
-                if r.get("parent"):
-                    out[r["va"]] = (r["parent"], r.get("ponytail", ""))
+    out = {r["va"]: (r["parent"], r.get("ponytail", "")) for _, r in rows() if r.get("parent")}
     for va, (parent, _) in out.items():
         if va not in closure_members(parent):
             raise SystemExit("gen_translated: %s is not in the closure of its parent %s" % (va, parent))

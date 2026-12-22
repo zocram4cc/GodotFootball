@@ -31,6 +31,7 @@ FAILURE_CLASSES: engine call | live state | GPU | translator bug |
 """
 import argparse
 import concurrent.futures
+import functools
 import json
 import os
 import re
@@ -271,12 +272,33 @@ def reached_roots(image, reached):
 EXTRA_CAP = 2000
 
 
+@functools.lru_cache(maxsize=None)
+def direct_transfers(image, va):
+    """((mnemonic, target, the target is an instruction of va's own body), ...) for every CALL and JMP of va to a plain
+    address, in address order; None when va does not decode. The walks of a run ask for the same functions once per root."""
+    import xlate
+    try:
+        lines = xlate.capstone_decode(image, int(va, 16))
+    except Exception:
+        return None
+    addrs = {a for a, _, _ in lines}
+    out = []
+    for _, mn, ops in lines:
+        if mn not in ("CALL", "JMP") or not ops or "[" in ops[0]:
+            continue
+        try:
+            t = int(ops[0].strip(), 16)
+        except ValueError:
+            continue
+        out.append((mn, t, t in addrs))
+    return tuple(out)
+
+
 def tail_rows(spec, image, universe):
     """Out-of-set rows for the tail jumps of the spec's function and of every universe member it reaches: a `jmp t`
     past a function's own body to a t the universe lacks. xlate would emit an abort there (never a silent return);
     the walk pulls t into the build instead, like an out-of-set callee. A CALL or tail jump into the universe is
     followed (that member's own tails matter), a model is left to its model."""
-    import xlate
     rows, seen = [], set()
     todo = [spec["va"]] if spec.get("va") else []
     while todo:
@@ -284,20 +306,9 @@ def tail_rows(spec, image, universe):
         if cur in seen:
             continue
         seen.add(cur)
-        try:
-            lines = xlate.capstone_decode(image, int(cur, 16))
-        except Exception:
-            continue
-        addrs = {a for a, _, _ in lines}
-        for _, mn, ops in lines:
-            if mn not in ("CALL", "JMP") or not ops or "[" in ops[0]:
-                continue
-            try:
-                t = int(ops[0].strip(), 16)
-            except ValueError:
-                continue
+        for mn, t, own in direct_transfers(image, cur) or ():
             tv = "0x%X" % t
-            if t in addrs or tv in MODEL_MAP:
+            if own or tv in MODEL_MAP:
                 continue
             if tv in universe:
                 todo.append(tv)
@@ -315,7 +326,6 @@ def runnable_extra(spec, image, depth_cap=80, universe=None, seeds_in=()):
     With `universe` (the set the build translates into), the tail jumps of the spec's
     function and its universe callees past their bodies join the seeds (tail_rows).
     `seeds_in` are extra walk roots (the harness-reached indirect targets of build_and_diff)."""
-    import xlate
     harness = spec.get("harness") or {}
     seeds = list(seeds_in)
     unseeded = {}  # unmodellable out-of-set callees the build cannot run: named, not dropped
@@ -343,23 +353,10 @@ def runnable_extra(spec, image, depth_cap=80, universe=None, seeds_in=()):
     blocked = dict(unseeded)  # a case that enters a blocked callee is excluded by run.py, never run silently
     seen = set()
     def direct_calls(va):
-        try:
-            lines = xlate.capstone_decode(image, int(va, 16))
-        except Exception:
-            return None
-        out = []
-        addrs = {a for a, _, _ in lines}
-        for _, mn, ops in lines:
-            # A CALL, or a JMP past the function's own body (a tail call: xlate emits `pes_fn_X(s); return;` when X is in
-            # the universe and a silent `return` when it is not), to a plain address.
-            if mn in ("CALL", "JMP") and ops and "[" not in ops[0]:
-                try:
-                    t = int(ops[0].strip(), 16)
-                except ValueError:
-                    continue
-                if mn == "CALL" or t not in addrs:
-                    out.append("0x%X" % t)
-        return out
+        # A CALL, or a JMP past the function's own body (a tail call: xlate emits `pes_fn_X(s); return;` when X is in
+        # the universe and a silent `return` when it is not), to a plain address.
+        found = direct_transfers(image, va)
+        return None if found is None else ["0x%X" % t for mn, t, own in found if mn == "CALL" or not own]
     stack = [(v, 0, [v]) for v in seeds]
     while stack:
         if len(extra) + len(stack) > EXTRA_CAP:
