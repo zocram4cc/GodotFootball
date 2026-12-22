@@ -8,26 +8,19 @@
 #include <cstdlib>
 
 
-void pes_fn_140A4C6E0(PesState& s);
-
 void pes_fn_140A4C6E0(PesState& s) {
   s.gpr[0] = (uint64_t)(uint32_t)((((int64_t)(((uint64_t)(((uint64_t)(uint8_t)(s.gpr[8] >> 0))) << 56))) >> 56));
-  { uint64_t _r = ((uint64_t)(((uint64_t)(uint8_t)(s.gpr[9] >> 0))) ^ (uint64_t)(((uint64_t)(uint8_t)(s.gpr[9] >> 0)))) & 0xFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 7) & 1);
-    s.cf = false; s.of = false;
-    s.gpr[9] = (s.gpr[9] & 0xFFFFFFFFFFFFFF00ULL) | ((uint64_t)(uint8_t)(_r));
-  }
-  s.xmm[1][0] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[0])); s.xmm[1][1] = 0;
-  { uint32_t _l0 = PesState::bits((float)(int32_t)(uint32_t)(s.xmm[1][0] >> 0)), _l1 = PesState::bits((float)(int32_t)(uint32_t)(s.xmm[1][0] >> 32)), _l2 = PesState::bits((float)(int32_t)(uint32_t)(s.xmm[1][1] >> 0)), _l3 = PesState::bits((float)(int32_t)(uint32_t)(s.xmm[1][1] >> 32));
-    s.xmm[1][0] = ((uint64_t)_l1 << 32) | _l0; s.xmm[1][1] = ((uint64_t)_l3 << 32) | _l2; }
+  { uint64_t _r = (uint64_t)(((uint64_t)(uint8_t)(s.gpr[9] >> 0))) ^ (uint64_t)(((uint64_t)(uint8_t)(s.gpr[9] >> 0))); s.gpr[9] = (s.gpr[9] & 0xFFFFFFFFFFFFFF00ULL) | ((uint64_t)(uint8_t)(_r)); }
+  s.xmm[1][0] = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.xmm[1][1] = 0;
+  s.setv(1, PES_SSE("cvtdq2ps", s.v(1), s.v(1)));
   s.gpr[0] = (uint64_t)(uint32_t)(((uint64_t)(uint8_t)(s.gpr[9] >> 0)));
-  s.xmm[0][0] = s.xmm[1][0]; s.xmm[0][1] = s.xmm[1][1];
-  s.set_x_f32(0, (float)((s.x_f32(0)) * (s.x_f32(3))));
-  s.set_x_f32(0, (float)((s.x_f32(0)) + ((s.rdf(((s.gpr[1])))))));
+  s.setv(0, s.v(1));
+  s.setv(0, PES_SSE("mulss", s.v(0), s.v(3)));
+  s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(s.rd(((s.gpr[1])), 4))));
   s.gpr[1] = (uint64_t)(uint32_t)((1ULL));
-  s.set_x_f32(0, (float)((s.x_f32(0)) * (s.x_f32(1))));
-  s.set_x_f32(1, (float)((s.x_f32(1)) * ((s.rdf(((s.gpr[2])))))));
-  s.cmp_ss((float)(s.x_f32(1)), (float)(s.x_f32(0)));
+  s.setv(0, PES_SSE("mulss", s.v(0), s.v(1)));
+  s.setv(1, PES_SSE("mulss", s.v(1), PesState::vec32(s.rd(((s.gpr[2])), 4))));
+  s.cmp_ss(s.x_f32(1), s.x_f32(0));
   s.gpr[0] = (uint64_t)(uint32_t)(((s.cond("a")) ? (uint64_t)(((uint64_t)(uint32_t)s.gpr[1])) : (uint64_t)(((uint64_t)(uint32_t)s.gpr[0]))));
   return;
 }

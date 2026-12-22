@@ -8,19 +8,17 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x142530130 (8 bytes)
-static constexpr uint64_t k_c142530130_q = 0x00006FFFFEC69120ULL;
-static constexpr double k_c142530130_d = 6.0841853169879e-310; // 6.0841853169879e-310
-// image constant @ 0x142530138 (8 bytes)
-static constexpr uint64_t k_c142530138_q = 0x00006FFFFEC6A890ULL;
-static constexpr double k_c142530138_d = 6.0841853172843e-310; // 6.0841853172843e-310
-// image constant @ 0x142530360 (8 bytes)
-static constexpr uint64_t k_c142530360_q = 0x00006FFFFECC9010ULL;
-static constexpr double k_c142530360_d = 6.0841853364019e-310; // 6.0841853364019e-310
-
-void pes_fn_1415A18FA(PesState& s);
 
 void pes_fn_1415A18FA(PesState& s) {
+  // image constant @ 0x142530130 (8 bytes)
+  static constexpr uint64_t k_c142530130_q = 0x00006FFFFEC69120ULL;
+  static constexpr double k_c142530130_d = 6.0841853169879e-310; // 6.0841853169879e-310
+  // image constant @ 0x142530138 (8 bytes)
+  static constexpr uint64_t k_c142530138_q = 0x00006FFFFEC6A890ULL;
+  static constexpr double k_c142530138_d = 6.0841853172843e-310; // 6.0841853172843e-310
+  // image constant @ 0x142530360 (8 bytes)
+  static constexpr uint64_t k_c142530360_q = 0x00006FFFFECC9010ULL;
+  static constexpr double k_c142530360_d = 6.0841853364019e-310; // 6.0841853364019e-310
   {  s.gpr[0] = 0ULL; }
   return;
 }

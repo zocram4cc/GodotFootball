@@ -8,19 +8,12 @@
 #include <cstdlib>
 
 
-void pes_fn_1408CB510(PesState& s);
-
 void pes_fn_1408CB510(PesState& s) {
-  { uint64_t _r = ((uint64_t)(((uint64_t)(uint32_t)s.gpr[2])) & (uint64_t)(((uint64_t)(uint32_t)s.gpr[2]))) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = false; s.of = false; }
+  { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])) & (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])); s.sf = ((_r >> 31) & 1); }
   if (s.cond("s")) {
     return;
   } else {
-    { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])), _b = (uint64_t)((54ULL)), _r = (_a - _b) & 0xFFFFFFFFULL;
-      s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-      s.cf = (_a & 0xFFFFFFFFULL) < (_b & 0xFFFFFFFFULL);
-      s.of = (((_a ^ _b) & (_a ^ _r)) >> 31) & 1; }
+    { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])), _b = 54ULL, _r = (_a - _b) & 0xFFFFFFFFULL; s.cf = (_a < _b); }
     if (s.cond("nc")) {
       return;
     } else {
@@ -28,16 +21,8 @@ void pes_fn_1408CB510(PesState& s) {
       s.gpr[10] = (uint64_t)(uint32_t)((4294967295ULL));
       s.gpr[0] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[8]));
       s.gpr[2] = (uint64_t)(uint32_t)(s.rd(((s.gpr[1]) + ((s.gpr[9])*4ULL) + (0x28CULL)), 4));
-      { uint64_t _a = (uint64_t)(s.gpr[0]), _b = (uint64_t)(s.gpr[2]), _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL;
-        s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-        s.cf = (_r < (_a & 0xFFFFFFFFFFFFFFFFULL));
-        s.of = (((_a ^ ~_b) & (_a ^ _r)) >> 63) & 1;
-        s.gpr[0] = (uint64_t)(_r);
-      }
-      { uint64_t _a = (uint64_t)(s.gpr[0]), _b = (uint64_t)(s.gpr[10]), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL;
-        s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-        s.cf = (_a & 0xFFFFFFFFFFFFFFFFULL) < (_b & 0xFFFFFFFFFFFFFFFFULL);
-        s.of = (((_a ^ _b) & (_a ^ _r)) >> 63) & 1; }
+      { uint64_t _a = (uint64_t)(s.gpr[0]), _b = (uint64_t)(s.gpr[2]), _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[0] = (uint64_t)(_r); }
+      { uint64_t _a = (uint64_t)(s.gpr[0]), _b = (uint64_t)(s.gpr[10]), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.zf = (_r == 0); s.cf = (_a < _b); }
       if (s.cond("be")) {
         s.gpr[0] = (uint64_t)(uint32_t)(((s.gpr[2]) + ((s.gpr[8])*1ULL)));
         s.wr(((s.gpr[1]) + ((s.gpr[9])*4ULL) + (0x3884ULL)), (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])), 4);

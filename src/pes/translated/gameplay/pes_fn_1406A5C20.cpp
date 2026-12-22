@@ -8,23 +8,15 @@
 #include <cstdlib>
 
 
-void pes_fn_1406A5C20(PesState& s);
-
 void pes_fn_1406A5C20(PesState& s) {
-  { uint64_t _a = (uint64_t)(s.rd(((s.gpr[1])), 4)), _b = (uint64_t)((1ULL)), _r = (_a - _b) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = (_a & 0xFFFFFFFFULL) < (_b & 0xFFFFFFFFULL);
-    s.of = (((_a ^ _b) & (_a ^ _r)) >> 31) & 1; }
+  { uint64_t _a = (uint64_t)(s.rd(((s.gpr[1])), 4)), _b = 1ULL, _r = (_a - _b) & 0xFFFFFFFFULL; s.zf = (_r == 0); }
   s.gpr[0] = (uint64_t)(s.gpr[1]);
   if (!s.cond("nz")) {
-    { uint64_t _a = (uint64_t)(s.rd(((s.gpr[2])), 4)), _b = (uint64_t)((1ULL)), _r = (_a - _b) & 0xFFFFFFFFULL;
-      s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-      s.cf = (_a & 0xFFFFFFFFULL) < (_b & 0xFFFFFFFFULL);
-      s.of = (((_a ^ _b) & (_a ^ _r)) >> 31) & 1; }
+    { uint64_t _a = (uint64_t)(s.rd(((s.gpr[2])), 4)), _b = 1ULL, _r = (_a - _b) & 0xFFFFFFFFULL; s.zf = (_r == 0); }
     if (!s.cond("nz")) {
-      s.set_x_f32(0, s.rdf(((s.gpr[1]) + (0x4ULL)))); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
-      s.set_x_f32(0, (float)((s.x_f32(0)) / ((s.rdf(((s.gpr[2]) + (0x4ULL)))))));
-      s.wrf(((s.gpr[1]) + (0x4ULL)), s.x_f32(0));
+      s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[1]) + (0x4ULL)), 4)); s.xmm[0][1] = 0;
+      s.setv(0, PES_SSE("divss", s.v(0), PesState::vec32(s.rd(((s.gpr[2]) + (0x4ULL)), 4))));
+      s.wr(((s.gpr[1]) + (0x4ULL)), s.xmm[0][0], 4);
     }
   }
   return;

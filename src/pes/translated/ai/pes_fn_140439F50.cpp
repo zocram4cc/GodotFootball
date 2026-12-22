@@ -7,32 +7,30 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x142598580 (4 bytes)
-static constexpr uint32_t k_c142598580_w = 0x43340000U;
-static constexpr float k_c142598580_f = 180.0f; // 180.0;
-// image constant @ 0x14259858C (4 bytes)
-static constexpr uint32_t k_c14259858C_w = 0x43B40000U;
-static constexpr float k_c14259858C_f = 360.0f; // 360.0;
-// image constant @ 0x142598598 (4 bytes)
-static constexpr uint32_t k_c142598598_w = 0xC3B40000U;
-static constexpr float k_c142598598_f = -360.0f; // -360.0;
-
-void pes_fn_140439F50(PesState& s);
 
 void pes_fn_140439F50(PesState& s) {
+  // image constant @ 0x142598580 (4 bytes)
+  static constexpr uint32_t k_c142598580_w = 0x43340000U;
+  static constexpr float k_c142598580_f = 180.0f; // 180.0;
+  // image constant @ 0x14259858C (4 bytes)
+  static constexpr uint32_t k_c14259858C_w = 0x43B40000U;
+  static constexpr float k_c14259858C_f = 360.0f; // 360.0;
+  // image constant @ 0x142598598 (4 bytes)
+  static constexpr uint32_t k_c142598598_w = 0xC3B40000U;
+  static constexpr float k_c142598598_f = -360.0f; // -360.0;
   s.gpr[0] = (uint64_t)((((int64_t)(((uint64_t)(((uint64_t)(uint32_t)s.gpr[2])) << 32))) >> 32));
   s.xmm[1][0] = 0; s.xmm[1][1] = 0;
-  s.set_x_f32(0, s.rdf(((s.gpr[1]) + ((s.gpr[0])*4ULL) + (0x247D4ULL)))); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
-  s.set_x_f32(0, (float)((s.x_f32(0)) + ((k_c142598580_f))));
-  s.cmp_ss((float)(s.x_f32(1)), (float)(s.x_f32(0)));
+  s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[1]) + ((s.gpr[0])*4ULL) + (0x247D4ULL)), 4)); s.xmm[0][1] = 0;
+  s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(k_c142598580_w)));
+  s.cmp_ss(s.x_f32(1), s.x_f32(0));
   if (s.cond("be")) {
-    s.cmp_ss((float)(s.x_f32(0)), (float)((k_c14259858C_f)));
+    s.cmp_ss(s.x_f32(0), k_c14259858C_f);
     if (!s.cond("c")) {
-      s.set_x_f32(0, (float)((s.x_f32(0)) + ((k_c142598598_f))));
+      s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(k_c142598598_w)));
     }
     return;
   } else {
-    s.set_x_f32(0, (float)((s.x_f32(0)) + ((k_c14259858C_f))));
+    s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(k_c14259858C_w)));
     return;
   }
 }

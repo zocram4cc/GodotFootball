@@ -9,17 +9,10 @@
 #include <cstdlib>
 
 
-void pes_fn_1406B2DE0(PesState& s);
-
 void pes_fn_1406B2DE0(PesState& s) {
   s.gpr[9] = (uint64_t)((((int64_t)(((uint64_t)(s.rd(((s.gpr[2])), 4)) << 32))) >> 32));
   s.gpr[2] = (uint64_t)(s.rd(((s.gpr[1])), 8));
-  { uint64_t _a = (uint64_t)(s.gpr[9]), _b = (uint64_t)(s.gpr[9]), _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = (_r < (_a & 0xFFFFFFFFFFFFFFFFULL));
-    s.of = (((_a ^ ~_b) & (_a ^ _r)) >> 63) & 1;
-    s.gpr[9] = (uint64_t)(_r);
-  }
+  { uint64_t _a = (uint64_t)(s.gpr[9]), _b = (uint64_t)(s.gpr[9]), _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[9] = (uint64_t)(_r); }
   s.gpr[0] = (uint64_t)((((int64_t)(((uint64_t)(((uint64_t)(uint16_t)s.gpr[8])) << 48))) >> 48));
   s.gpr[1] = (uint64_t)(((s.gpr[0]) + ((s.gpr[0])*2ULL)));
   s.gpr[0] = (uint64_t)(s.rd(((s.gpr[2]) + ((s.gpr[9])*8ULL) + (0x8ULL)), 8));

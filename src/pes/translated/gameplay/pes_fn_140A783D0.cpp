@@ -7,23 +7,21 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x1425CB308 (4 bytes)
-static constexpr uint32_t k_c1425CB308_w = 0x42D00000U;
-static constexpr float k_c1425CB308_f = 104.0f; // 104.0;
-// image constant @ 0x1425CF878 (4 bytes)
-static constexpr uint32_t k_c1425CF878_w = 0x42880000U;
-static constexpr float k_c1425CF878_f = 68.0f; // 68.0;
-
-void pes_fn_140A783D0(PesState& s);
 
 void pes_fn_140A783D0(PesState& s) {
-  s.wrf(((s.gpr[1])), s.x_f32(1));
-  s.set_x_f32(1, (float)((s.x_f32(1)) + (s.x_f32(1))));
-  s.wrf(((s.gpr[1]) + (0x4ULL)), s.x_f32(2));
-  s.set_x_f32(2, (float)((s.x_f32(2)) + (s.x_f32(2))));
-  s.set_x_f32(1, (float)((s.x_f32(1)) / ((k_c1425CB308_f))));
-  s.set_x_f32(2, (float)((s.x_f32(2)) / ((k_c1425CF878_f))));
-  s.wrf(((s.gpr[1]) + (0x8ULL)), s.x_f32(1));
-  s.wrf(((s.gpr[1]) + (0xCULL)), s.x_f32(2));
+  // image constant @ 0x1425CB308 (4 bytes)
+  static constexpr uint32_t k_c1425CB308_w = 0x42D00000U;
+  static constexpr float k_c1425CB308_f = 104.0f; // 104.0;
+  // image constant @ 0x1425CF878 (4 bytes)
+  static constexpr uint32_t k_c1425CF878_w = 0x42880000U;
+  static constexpr float k_c1425CF878_f = 68.0f; // 68.0;
+  s.wr(((s.gpr[1])), s.xmm[1][0], 4);
+  s.setv(1, PES_SSE("addss", s.v(1), s.v(1)));
+  s.wr(((s.gpr[1]) + (0x4ULL)), s.xmm[2][0], 4);
+  s.setv(2, PES_SSE("addss", s.v(2), s.v(2)));
+  s.setv(1, PES_SSE("divss", s.v(1), PesState::vec32(k_c1425CB308_w)));
+  s.setv(2, PES_SSE("divss", s.v(2), PesState::vec32(k_c1425CF878_w)));
+  s.wr(((s.gpr[1]) + (0x8ULL)), s.xmm[1][0], 4);
+  s.wr(((s.gpr[1]) + (0xCULL)), s.xmm[2][0], 4);
   return;
 }

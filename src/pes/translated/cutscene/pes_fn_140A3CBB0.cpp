@@ -8,9 +8,7 @@
 #include <cstdlib>
 
 
-void pes_fn_140A3CBB0(PesState& s);
-
 void pes_fn_140A3CBB0(PesState& s) {
-  s.wrf(((s.gpr[1]) + (0x8ULL)), s.x_f32(1));
+  s.wr(((s.gpr[1]) + (0x8ULL)), s.xmm[1][0], 4);
   return;
 }

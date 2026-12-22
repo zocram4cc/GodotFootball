@@ -2226,21 +2226,16 @@ def translate_one(image_path, asm_text, va, pilot, capstone_fallback=True,
             '#include "pes_stubs.hpp"',
             '#include <cstdlib>',
             ""]
-    head.extend(const_decls(em))
-    head.extend(ro_decls(em))
-    head.append("")
-    head.append("void pes_fn_%s(PesState& s);" % va[2:])
-    for sib in sorted(em.siblings):
-        if sib != va:
-            head.append("void pes_fn_%s(PesState& s);" % sib[2:])
-    for (tva, n), blob in sorted(em.consts.items()):
-        pass
+    head.extend("void pes_fn_%s(PesState& s);" % sib[2:] for sib in sorted(em.siblings) if sib != va)
     # Structured control flow where the CFG allows it (flow.py). Loops and unmodelled forms keep their gotos.
     flat = [l for b in out for l in b.split("\n")]
     body = flow.structure_lines(["  " + l for l in flat])
     if body is None:
         body = ["  " + l for l in flat]
-    entry = ["  const uint64_t _entry_rsp = s.gpr[4];"] if any("_entry_rsp" in l for l in body) else []
+    # The constants are the function's own, so any number of these files can be compiled as one unit (CMake UNITY_BUILD).
+    entry = ["  " + l for l in const_decls(em) + ro_decls(em)]
+    if any("_entry_rsp" in l for l in body):
+        entry.append("  const uint64_t _entry_rsp = s.gpr[4];")
     src = head + ["", "void pes_fn_%s(PesState& s) {" % va[2:]] + entry + body + ["}"]
     return src, []
 

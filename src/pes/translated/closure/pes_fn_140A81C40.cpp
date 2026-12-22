@@ -9,11 +9,9 @@
 #include <cstdlib>
 
 
-void pes_fn_140A81C40(PesState& s);
-
 void pes_fn_140A81C40(PesState& s) {
   s.gpr[0] = (uint64_t)((((int64_t)(((uint64_t)(((uint64_t)(uint32_t)s.gpr[2])) << 32))) >> 32));
-  s.gpr[2] = (uint64_t)((uint64_t)((__int128)(int64_t)(s.gpr[0]) * (int64_t)((44ULL))));
+  { __int128 _p = (__int128)(int64_t)(s.gpr[0]) * (int64_t)((44ULL)); s.gpr[2] = (uint64_t)((uint64_t)_p); }
   s.wr(((s.gpr[2]) + ((s.gpr[1])*1ULL) + (0x4ULL)), (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])), 4);
   return;
 }

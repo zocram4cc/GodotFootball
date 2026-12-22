@@ -9,8 +9,6 @@
 #include <cstdlib>
 
 
-void pes_fn_1407ADFC4(PesState& s);
-
 void pes_fn_1407ADFC4(PesState& s) {
   __builtin_trap();
   __builtin_trap();

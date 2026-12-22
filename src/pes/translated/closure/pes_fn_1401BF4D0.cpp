@@ -9,18 +9,8 @@
 #include <cstdlib>
 
 
-void pes_fn_1401BF4D0(PesState& s);
-
 void pes_fn_1401BF4D0(PesState& s) {
-  { uint64_t _r = ((uint64_t)(s.rd(0x1436F25A0ULL, 4)) & (uint64_t)((4278190080ULL))) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = false; s.of = false;
-    s.wr(0x1436F25A0ULL, (uint64_t)(_r), 4);
-  }
-  { uint64_t _r = ((uint64_t)(s.rd(0x1436F25A4ULL, 4)) & (uint64_t)((4294966272ULL))) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = false; s.of = false;
-    s.wr(0x1436F25A4ULL, (uint64_t)(_r), 4);
-  }
+  { uint64_t _r = s.rd(0x1436F25A0ULL, 4) & 4278190080ULL; s.wr(0x1436F25A0ULL, (uint64_t)(_r), 4); }
+  { uint64_t _r = s.rd(0x1436F25A4ULL, 4) & 4294966272ULL; s.wr(0x1436F25A4ULL, (uint64_t)(_r), 4); }
   return;
 }

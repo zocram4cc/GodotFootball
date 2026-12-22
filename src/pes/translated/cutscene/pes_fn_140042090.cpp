@@ -8,8 +8,6 @@
 #include <cstdlib>
 
 
-void pes_fn_140042090(PesState& s);
-
 void pes_fn_140042090(PesState& s) {
   s.gpr[10] = (uint64_t)(uint32_t)((64ULL));
   s.gpr[11] = (uint64_t)(s.rd(0x14372D2E0ULL, 8));
@@ -22,12 +20,7 @@ void pes_fn_140042090(PesState& s) {
   s.wr(((s.gpr[11]) + ((s.gpr[10])*1ULL) + (0ULL - 0x10ULL)), (uint64_t)(s.gpr[2]), 8);
   s.wr(((s.gpr[11]) + ((s.gpr[10])*1ULL) + (0ULL - 0x18ULL)), (uint64_t)(s.gpr[8]), 8);
   s.wr(((s.gpr[11]) + ((s.gpr[10])*1ULL) + (0ULL - 0x20ULL)), (uint64_t)(s.gpr[9]), 8);
-  { uint64_t _a = (uint64_t)(s.gpr[10]), _b = (uint64_t)((32ULL)), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = ((_a & 0xFFFFFFFFFFFFFFFFULL) < (_b & 0xFFFFFFFFFFFFFFFFULL));
-    s.of = (((_a ^ _b) & (_a ^ _r)) >> 63) & 1;
-    s.gpr[10] = (uint64_t)(_r);
-  }
+  { uint64_t _a = (uint64_t)(s.gpr[10]), _b = 32ULL, _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.zf = (_r == 0); s.gpr[10] = (uint64_t)(_r); }
   if (s.cond("nz")) goto L_14004209D;
   return;
 }

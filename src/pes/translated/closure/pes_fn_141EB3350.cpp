@@ -9,13 +9,8 @@
 #include <cstdlib>
 
 
-void pes_fn_141EB3350(PesState& s);
-
 void pes_fn_141EB3350(PesState& s) {
-  { uint64_t _a = (uint64_t)(s.rd(((s.gpr[1]) + (0x6DULL)), 1)), _b = (uint64_t)((3ULL)), _r = (_a - _b) & 0xFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 7) & 1);
-    s.cf = (_a & 0xFFULL) < (_b & 0xFFULL);
-    s.of = (((_a ^ _b) & (_a ^ _r)) >> 7) & 1; }
+  { uint64_t _a = (uint64_t)(s.rd(((s.gpr[1]) + (0x6DULL)), 1)), _b = 3ULL, _r = (_a - _b) & 0xFFULL; s.zf = (_r == 0); }
   s.gpr[0] = (s.gpr[0] & 0xFFFFFFFFFFFFFF00ULL) | ((uint64_t)(uint8_t)((s.cond("z") ? 1ULL : 0ULL)));
   return;
 }

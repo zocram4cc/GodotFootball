@@ -9,8 +9,6 @@
 #include <cstdlib>
 
 
-void pes_fn_1403D2170(PesState& s);
-
 void pes_fn_1403D2170(PesState& s) {
   s.wr(((s.gpr[4]) + (0x20ULL)), (uint64_t)(s.gpr[9]), 8);
   s.gpr[0] = (uint64_t)(s.gpr[1]);

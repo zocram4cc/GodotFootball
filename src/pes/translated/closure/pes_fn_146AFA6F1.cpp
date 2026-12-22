@@ -8,34 +8,21 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x15B2D7134 (8 bytes)
-static constexpr uint64_t k_c15B2D7134_q = 0x000000014CEA86BAULL;
-static constexpr double k_c15B2D7134_d = 2.759557038e-314; // 2.759557038e-314
-
-void pes_fn_146AFA6F1(PesState& s);
 
 void pes_fn_146AFA6F1(PesState& s) {
+  // image constant @ 0x15B2D7134 (8 bytes)
+  static constexpr uint64_t k_c15B2D7134_q = 0x000000014CEA86BAULL;
+  static constexpr double k_c15B2D7134_d = 2.759557038e-314; // 2.759557038e-314
   const uint64_t _entry_rsp = s.gpr[4];
   s.gpr[8] = (uint64_t)(s.rd(((s.gpr[4])), 8));
   s.wr(((s.gpr[4])), (uint64_t)(s.gpr[0]), 8);
-  { uint64_t _r = (~(uint64_t)(s.gpr[0])) & 0xFFFFFFFFFFFFFFFFULL;
-    s.gpr[0] = (uint64_t)(_r);
-  }
-  { uint64_t _r = ((uint64_t)(s.rd(((s.gpr[4])), 8)) & (uint64_t)(s.gpr[0])) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = false; s.of = false;
-    s.wr(((s.gpr[4])), (uint64_t)(_r), 8);
-  }
-  s.gpr[0] = (uint64_t)(s.rd(s.gpr[4], 8)); s.gpr[4] += 8;
-  { uint64_t _a = (uint64_t)(s.gpr[0]), _b = (uint64_t)(s.rd(((s.gpr[4])), 8)), _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = (_r < (_a & 0xFFFFFFFFFFFFFFFFULL));
-    s.of = (((_a ^ ~_b) & (_a ^ _r)) >> 63) & 1;
-    s.gpr[0] = (uint64_t)(_r);
-  }
+  { uint64_t _r = ~(uint64_t)(s.gpr[0]) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[0] = (uint64_t)(_r); }
+  { uint64_t _r = (uint64_t)(s.rd(((s.gpr[4])), 8)) & (uint64_t)(s.gpr[0]); s.wr(((s.gpr[4])), (uint64_t)(_r), 8); }
+  s.gpr[0] = (uint64_t)(s.pop());
+  { uint64_t _a = (uint64_t)(s.gpr[0]), _b = (uint64_t)(s.rd(((s.gpr[4])), 8)), _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.zf = (_r == 0); s.sf = ((_r >> 63) & 1); s.cf = (_r < _a); s.of = (((_a ^ ~_b) & (_a ^ _r)) >> 63) & 1; s.pf = !__builtin_parityll(_r & 0xFF); s.gpr[0] = (uint64_t)(_r); }
   s.wr(((s.gpr[4])), (uint64_t)(s.gpr[13]), 8);
   s.gpr[13] = (uint64_t)(k_c15B2D7134_q);
-  { uint64_t _t = s.rd(((s.gpr[4])), 8); s.wr(((s.gpr[4])), (uint64_t)(s.gpr[13]), 8); s.gpr[13] = (uint64_t)(_t); }
+  { uint64_t _t = (uint64_t)(s.rd(((s.gpr[4])), 8)); s.wr(((s.gpr[4])), (uint64_t)(s.gpr[13]), 8); s.gpr[13] = (uint64_t)(_t); }
   { uint64_t _t = s.rd(s.gpr[4], 8);
     if (s.gpr[4] != _entry_rsp && _t != 0) { s.gpr[4] += 8; PesDispatch _d = pes_dispatch_lookup(_t);
       if (_d.fn == 0) pes_dispatch_missing(_t);

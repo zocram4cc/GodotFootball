@@ -8,37 +8,24 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x14257DF00 (8 bytes)
-static constexpr uint64_t k_c14257DF00_q = 0x3F91DF46A2529D39ULL;
-static constexpr double k_c14257DF00_d = 0.017453292519943295; // 0.017453292519943295
-
-void pes_fn_1403A05B0(PesState& s);
 void pes_fn_140380B80(PesState& s);
 void pes_fn_140381C30(PesState& s);
 
 void pes_fn_1403A05B0(PesState& s) {
-  s.gpr[4] -= 8;
-  s.wr(s.gpr[4], (uint64_t)(s.gpr[3]), 8);
-  { uint64_t _a = (uint64_t)(s.gpr[4]), _b = (uint64_t)((32ULL)), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = ((_a & 0xFFFFFFFFFFFFFFFFULL) < (_b & 0xFFFFFFFFFFFFFFFFULL));
-    s.of = (((_a ^ _b) & (_a ^ _r)) >> 63) & 1;
-    s.gpr[4] = (uint64_t)(_r);
-  }
+  // image constant @ 0x14257DF00 (8 bytes)
+  static constexpr uint64_t k_c14257DF00_q = 0x3F91DF46A2529D39ULL;
+  static constexpr double k_c14257DF00_d = 0.017453292519943295; // 0.017453292519943295
+  s.push(s.gpr[3]);
+  { uint64_t _a = (uint64_t)(s.gpr[4]), _b = 32ULL, _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[4] = (uint64_t)(_r); }
   s.gpr[2] = (uint64_t)(uint32_t)((1ULL));
   s.gpr[3] = (uint64_t)(s.gpr[1]);
   { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140381C30(s); s.gpr[4] += 8; }
-  s.set_x_f64(0, s.x_f64(0) * PesState::f64((uint64_t)(k_c14257DF00_q)));
+  s.setv(0, PES_SSE("mulsd", s.v(0), PesState::vec64(k_c14257DF00_q)));
   s.gpr[1] = (uint64_t)(s.gpr[3]);
-  s.xmm[1][0] = s.xmm[0][0]; s.xmm[1][1] = s.xmm[0][1];
+  s.setv(1, s.v(0));
   { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140380B80(s); s.gpr[4] += 8; }
   s.gpr[0] = (uint64_t)(uint32_t)((1ULL));
-  { uint64_t _a = (uint64_t)(s.gpr[4]), _b = (uint64_t)((32ULL)), _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = (_r < (_a & 0xFFFFFFFFFFFFFFFFULL));
-    s.of = (((_a ^ ~_b) & (_a ^ _r)) >> 63) & 1;
-    s.gpr[4] = (uint64_t)(_r);
-  }
-  s.gpr[3] = (uint64_t)(s.rd(s.gpr[4], 8)); s.gpr[4] += 8;
+  { uint64_t _a = (uint64_t)(s.gpr[4]), _b = 32ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[4] = (uint64_t)(_r); }
+  s.gpr[3] = (uint64_t)(s.pop());
   return;
 }

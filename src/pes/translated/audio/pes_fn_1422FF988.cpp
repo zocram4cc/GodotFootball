@@ -7,33 +7,31 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x142565600 (4 bytes)
-static constexpr uint32_t k_c142565600_w = 0x3F000000U;
-static constexpr float k_c142565600_f = 0.5f; // 0.5;
-// image constant @ 0x142598580 (4 bytes)
-static constexpr uint32_t k_c142598580_w = 0x43340000U;
-static constexpr float k_c142598580_f = 180.0f; // 180.0;
-// image constant @ 0x1425A0C48 (4 bytes)
-static constexpr uint32_t k_c1425A0C48_w = 0x3C8EFA35U;
-static constexpr float k_c1425A0C48_f = 0.01745329238474369f; // 0.01745329238474369;
-
-void pes_fn_1422FF988(PesState& s);
 
 void pes_fn_1422FF988(PesState& s) {
-  s.set_x_f32(2, (float)((s.x_f32(2)) * ((k_c142565600_f))));
-  s.set_x_f32(3, (float)((s.x_f32(3)) * ((k_c142565600_f))));
-  s.cmp_ss((float)(s.x_f32(2)), (float)(s.x_f32(3)));
+  // image constant @ 0x142565600 (4 bytes)
+  static constexpr uint32_t k_c142565600_w = 0x3F000000U;
+  static constexpr float k_c142565600_f = 0.5f; // 0.5;
+  // image constant @ 0x142598580 (4 bytes)
+  static constexpr uint32_t k_c142598580_w = 0x43340000U;
+  static constexpr float k_c142598580_f = 180.0f; // 180.0;
+  // image constant @ 0x1425A0C48 (4 bytes)
+  static constexpr uint32_t k_c1425A0C48_w = 0x3C8EFA35U;
+  static constexpr float k_c1425A0C48_f = 0.01745329238474369f; // 0.01745329238474369;
+  s.setv(2, PES_SSE("mulss", s.v(2), PesState::vec32(k_c142565600_w)));
+  s.setv(3, PES_SSE("mulss", s.v(3), PesState::vec32(k_c142565600_w)));
+  s.cmp_ss(s.x_f32(2), s.x_f32(3));
   if (!s.cond("c")) {
-    s.xmm[2][0] = s.xmm[3][0]; s.xmm[2][1] = s.xmm[3][1];
+    s.setv(2, s.v(3));
   }
-  s.set_x_f32(0, k_c142598580_f); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
-  s.cmp_ss((float)(s.x_f32(3)), (float)(s.x_f32(0)));
+  s.xmm[0][0] = (uint64_t)(k_c142598580_w); s.xmm[0][1] = 0;
+  s.cmp_ss(s.x_f32(3), s.x_f32(0));
   if (!s.cond("c")) {
-    s.xmm[3][0] = s.xmm[0][0]; s.xmm[3][1] = s.xmm[0][1];
+    s.setv(3, s.v(0));
   }
-  s.set_x_f32(2, (float)((s.x_f32(2)) * ((k_c1425A0C48_f))));
-  s.set_x_f32(3, (float)((s.x_f32(3)) * ((k_c1425A0C48_f))));
-  s.wrf(((s.gpr[1])), s.x_f32(2));
-  s.wrf(((s.gpr[2])), s.x_f32(3));
+  s.setv(2, PES_SSE("mulss", s.v(2), PesState::vec32(k_c1425A0C48_w)));
+  s.setv(3, PES_SSE("mulss", s.v(3), PesState::vec32(k_c1425A0C48_w)));
+  s.wr(((s.gpr[1])), s.xmm[2][0], 4);
+  s.wr(((s.gpr[2])), s.xmm[3][0], 4);
   return;
 }

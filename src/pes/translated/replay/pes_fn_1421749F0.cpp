@@ -8,10 +8,8 @@
 #include <cstdlib>
 
 
-void pes_fn_1421749F0(PesState& s);
-
 void pes_fn_1421749F0(PesState& s) {
-  { unsigned __int128 _v = s.rd128(((s.gpr[1]) + (0x30ULL))); s.xmm[0][0] = (uint64_t)_v; s.xmm[0][1] = (uint64_t)(_v >> 64); }
-  s.wr128(((s.gpr[2])), ((unsigned __int128)s.xmm[0][1] << 64) | s.xmm[0][0]);
+  s.setv(0, PesState::vec(s.rd128(((s.gpr[1]) + (0x30ULL)))));
+  s.wrv(((s.gpr[2])), s.v(0));
   return;
 }

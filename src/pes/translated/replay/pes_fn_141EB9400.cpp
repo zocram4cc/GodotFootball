@@ -8,19 +8,17 @@
 #include <cstdlib>
 
 
-void pes_fn_141EB9400(PesState& s);
-
 void pes_fn_141EB9400(PesState& s) {
-  s.xmm[0][0] = s.xmm[1][0]; s.xmm[0][1] = s.xmm[1][1];
-  s.xmm[2][0] = s.xmm[1][0]; s.xmm[2][1] = s.xmm[1][1];
-  s.set_x_f32(0, (float)((s.x_f32(0)) * ((s.rdf(((s.gpr[1]) + (0x68ULL)))))));
-  s.set_x_f32(2, (float)((s.x_f32(2)) * ((s.rdf(((s.gpr[1]) + (0x6CULL)))))));
-  s.wrf(((s.gpr[1]) + (0x68ULL)), s.x_f32(0));
-  s.xmm[0][0] = s.xmm[1][0]; s.xmm[0][1] = s.xmm[1][1];
-  s.set_x_f32(0, (float)((s.x_f32(0)) * ((s.rdf(((s.gpr[1]) + (0x70ULL)))))));
-  s.set_x_f32(1, (float)((s.x_f32(1)) * ((s.rdf(((s.gpr[1]) + (0x74ULL)))))));
-  s.wrf(((s.gpr[1]) + (0x70ULL)), s.x_f32(0));
-  s.wrf(((s.gpr[1]) + (0x6CULL)), s.x_f32(2));
-  s.wrf(((s.gpr[1]) + (0x74ULL)), s.x_f32(1));
+  s.setv(0, s.v(1));
+  s.setv(2, s.v(1));
+  s.setv(0, PES_SSE("mulss", s.v(0), PesState::vec32(s.rd(((s.gpr[1]) + (0x68ULL)), 4))));
+  s.setv(2, PES_SSE("mulss", s.v(2), PesState::vec32(s.rd(((s.gpr[1]) + (0x6CULL)), 4))));
+  s.wr(((s.gpr[1]) + (0x68ULL)), s.xmm[0][0], 4);
+  s.setv(0, s.v(1));
+  s.setv(0, PES_SSE("mulss", s.v(0), PesState::vec32(s.rd(((s.gpr[1]) + (0x70ULL)), 4))));
+  s.setv(1, PES_SSE("mulss", s.v(1), PesState::vec32(s.rd(((s.gpr[1]) + (0x74ULL)), 4))));
+  s.wr(((s.gpr[1]) + (0x70ULL)), s.xmm[0][0], 4);
+  s.wr(((s.gpr[1]) + (0x6CULL)), s.xmm[2][0], 4);
+  s.wr(((s.gpr[1]) + (0x74ULL)), s.xmm[1][0], 4);
   return;
 }

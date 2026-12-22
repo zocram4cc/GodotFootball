@@ -8,9 +8,7 @@
 #include <cstdlib>
 
 
-void pes_fn_140A3F510(PesState& s);
-
 void pes_fn_140A3F510(PesState& s) {
-  s.gpr[0] = (uint64_t)(([](float _f){ if (__builtin_isnan(_f) || _f >= 9.223372036854776e18f || _f < -9.223372036854776e18f) return (int64_t)INT64_MIN; return (int64_t)_f; }((s.rdf(((s.gpr[1]) + (0x58ULL)))))));
+  s.gpr[0] = (uint64_t)(PES_SSE_G(uint64_t, "cvttss2si", PesState::vec32(s.rd(((s.gpr[1]) + (0x58ULL)), 4))));
   return;
 }

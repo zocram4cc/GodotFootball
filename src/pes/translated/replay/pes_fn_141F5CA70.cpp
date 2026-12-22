@@ -8,17 +8,13 @@
 #include <cstdlib>
 
 
-void pes_fn_141F5CA70(PesState& s);
-
 void pes_fn_141F5CA70(PesState& s) {
   s.gpr[0] = (uint64_t)(s.rd(((s.gpr[1]) + (0xE0ULL)), 8));
-  s.wrf(((s.gpr[1]) + (0xECULL)), s.x_f32(1));
-  { uint64_t _r = ((uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0])) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = false; s.of = false; }
+  s.wr(((s.gpr[1]) + (0xECULL)), s.xmm[1][0], 4);
+  { uint64_t _r = (uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0]); s.zf = (_r == 0); }
   if (!s.cond("z")) {
-    s.set_x_f32(1, (float)((s.x_f32(1)) * ((s.rdf(((s.gpr[0]) + (0xAACULL)))))));
-    s.wrf(((s.gpr[0]) + (0xAA8ULL)), s.x_f32(1));
+    s.setv(1, PES_SSE("mulss", s.v(1), PesState::vec32(s.rd(((s.gpr[0]) + (0xAACULL)), 4))));
+    s.wr(((s.gpr[0]) + (0xAA8ULL)), s.xmm[1][0], 4);
   }
   return;
 }

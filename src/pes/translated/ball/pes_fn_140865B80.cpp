@@ -8,8 +8,6 @@
 #include <cstdlib>
 
 
-void pes_fn_140865B80(PesState& s);
-
 void pes_fn_140865B80(PesState& s) {
   s.wr(((s.gpr[1])), (uint64_t)(s.gpr[8]), 8);
   s.wr(((s.gpr[1]) + (0x8ULL)), (uint64_t)(s.gpr[9]), 8);

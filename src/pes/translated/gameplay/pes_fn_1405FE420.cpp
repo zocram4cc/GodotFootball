@@ -8,14 +8,8 @@
 #include <cstdlib>
 
 
-void pes_fn_1405FE420(PesState& s);
-
 void pes_fn_1405FE420(PesState& s) {
-  { uint64_t _r = ((uint64_t)(s.gpr[0]) | (uint64_t)((18446744073709551615ULL))) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = false; s.of = false;
-    s.gpr[0] = (uint64_t)(_r);
-  }
+  { uint64_t _r = (uint64_t)(s.gpr[0]) | 18446744073709551615ULL; s.gpr[0] = (uint64_t)(_r); }
   s.wr(((s.gpr[1])), (uint64_t)((0ULL)), 4);
   s.wr(((s.gpr[1]) + (0x2CULL)), (uint64_t)(s.gpr[0]), 8);
   s.wr(((s.gpr[1]) + (0x34ULL)), (uint64_t)(((uint64_t)(uint16_t)s.gpr[0])), 2);

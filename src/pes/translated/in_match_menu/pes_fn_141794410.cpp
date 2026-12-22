@@ -8,8 +8,6 @@
 #include <cstdlib>
 
 
-void pes_fn_141794410(PesState& s);
-
 void pes_fn_141794410(PesState& s) {
   return;
 }

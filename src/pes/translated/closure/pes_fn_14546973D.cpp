@@ -9,31 +9,22 @@
 #include <cstdlib>
 
 
-void pes_fn_14546973D(PesState& s);
-
 void pes_fn_14546973D(PesState& s) {
   const uint64_t _entry_rsp = s.gpr[4];
   s.gpr[6] = (uint64_t)(((s.gpr[4])));
   s.gpr[9] = (uint64_t)(s.rd(((s.gpr[6])), 8));
   s.gpr[4] = (uint64_t)(((s.gpr[4]) + (0x8ULL)));
   s.gpr[6] = (uint64_t)(s.rd(((s.gpr[4])), 8));
-  s.gpr[4] -= 8;
-  s.wr(s.gpr[4], 0x202ULL | (s.cf ? 1ULL : 0ULL) | (s.pf ? 4ULL : 0ULL) | (s.zf ? 0x40ULL : 0ULL) | (s.sf ? 0x80ULL : 0ULL) | (s.of ? 0x800ULL : 0ULL), 8);
-  s.gpr[4] -= 8;
-  s.wr(s.gpr[4], (uint64_t)(s.gpr[9]), 8);
+  s.push(0x202ULL | (s.cf ? 1ULL : 0ULL) | (s.pf ? 4ULL : 0ULL) | (s.zf ? 0x40ULL : 0ULL) | (s.sf ? 0x80ULL : 0ULL) | (s.of ? 0x800ULL : 0ULL));
+  s.push(s.gpr[9]);
   s.gpr[9] = (uint64_t)(((s.gpr[4]) + (0x10ULL)));
-  { uint64_t _a = (uint64_t)(s.gpr[9]), _b = (uint64_t)((1571095734ULL)), _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = (_r < (_a & 0xFFFFFFFFFFFFFFFFULL));
-    s.of = (((_a ^ ~_b) & (_a ^ _r)) >> 63) & 1;
-    s.gpr[9] = (uint64_t)(_r);
-  }
+  { uint64_t _a = (uint64_t)(s.gpr[9]), _b = 1571095734ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[9] = (uint64_t)(_r); }
   s.wr(((s.gpr[9]) + (0ULL - 0x5DA504B6ULL)), (uint64_t)(s.gpr[11]), 8);
   s.gpr[11] = (uint64_t)(((0x14FD48DFAULL)));
-  s.gpr[9] = (uint64_t)(s.rd(s.gpr[4], 8)); s.gpr[4] += 8;
-  { uint64_t _f = s.rd(s.gpr[4], 8); s.gpr[4] += 8; s.cf = (_f & 1) != 0; s.pf = (_f & 4) != 0; s.zf = (_f & 0x40) != 0; s.sf = (_f & 0x80) != 0; s.of = (_f & 0x800) != 0; }
+  s.gpr[9] = (uint64_t)(s.pop());
+  { uint64_t _f = s.pop(); s.cf = (_f & 1) != 0; s.pf = (_f & 4) != 0; s.zf = (_f & 0x40) != 0; s.sf = (_f & 0x80) != 0; s.of = (_f & 0x800) != 0; }
   s.gpr[11] = (uint64_t)(((s.gpr[11]) + (0ULL - 0x568471AULL)));
-  { uint64_t _t = s.rd(((s.gpr[4])), 8); s.wr(((s.gpr[4])), (uint64_t)(s.gpr[11]), 8); s.gpr[11] = (uint64_t)(_t); }
+  { uint64_t _t = (uint64_t)(s.rd(((s.gpr[4])), 8)); s.wr(((s.gpr[4])), (uint64_t)(s.gpr[11]), 8); s.gpr[11] = (uint64_t)(_t); }
   { uint64_t _t = s.rd(s.gpr[4], 8);
     if (s.gpr[4] != _entry_rsp && _t != 0) { s.gpr[4] += 8; PesDispatch _d = pes_dispatch_lookup(_t);
       if (_d.fn == 0) pes_dispatch_missing(_t);

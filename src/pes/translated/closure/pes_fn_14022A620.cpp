@@ -8,8 +8,6 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-
-void pes_fn_14022A620(PesState& s);
 void pes_fn_140227B60(PesState& s);
 
 void pes_fn_14022A620(PesState& s) {

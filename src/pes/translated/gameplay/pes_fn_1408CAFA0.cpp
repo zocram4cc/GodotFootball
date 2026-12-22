@@ -7,31 +7,17 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image window @ 0x1408CB048 (56 bytes, read-only)
-static constexpr uint8_t k_t1408CB048_38[56] = {0xC3, 0xAF, 0x8C, 0x00, 0xCD, 0xAF, 0x8C, 0x00, 0xD7, 0xAF, 0x8C, 0x00, 0xE1, 0xAF, 0x8C, 0x00, 0xEB, 0xAF, 0x8C, 0x00, 0xF5, 0xAF, 0x8C, 0x00, 0xFF, 0xAF, 0x8C, 0x00, 0x09, 0xB0, 0x8C, 0x00, 0x13, 0xB0, 0x8C, 0x00, 0x1D, 0xB0, 0x8C, 0x00, 0x27, 0xB0, 0x8C, 0x00, 0x31, 0xB0, 0x8C, 0x00, 0x3B, 0xB0, 0x8C, 0x00, 0xCC, 0xCC, 0xCC, 0xCC};
-
-void pes_fn_1408CAFA0(PesState& s);
 
 void pes_fn_1408CAFA0(PesState& s) {
-  { uint64_t _r = ((uint64_t)(((uint64_t)(uint8_t)(s.gpr[8] >> 0))) ^ (uint64_t)(((uint64_t)(uint8_t)(s.gpr[8] >> 0)))) & 0xFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 7) & 1);
-    s.cf = false; s.of = false;
-    s.gpr[8] = (s.gpr[8] & 0xFFFFFFFFFFFFFF00ULL) | ((uint64_t)(uint8_t)(_r));
-  }
-  { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])), _b = (uint64_t)((12ULL)), _r = (_a - _b) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = (_a & 0xFFFFFFFFULL) < (_b & 0xFFFFFFFFULL);
-    s.of = (((_a ^ _b) & (_a ^ _r)) >> 31) & 1; }
+  // image window @ 0x1408CB048 (56 bytes, read-only)
+  static constexpr uint8_t k_t1408CB048_38[56] = {0xC3, 0xAF, 0x8C, 0x00, 0xCD, 0xAF, 0x8C, 0x00, 0xD7, 0xAF, 0x8C, 0x00, 0xE1, 0xAF, 0x8C, 0x00, 0xEB, 0xAF, 0x8C, 0x00, 0xF5, 0xAF, 0x8C, 0x00, 0xFF, 0xAF, 0x8C, 0x00, 0x09, 0xB0, 0x8C, 0x00, 0x13, 0xB0, 0x8C, 0x00, 0x1D, 0xB0, 0x8C, 0x00, 0x27, 0xB0, 0x8C, 0x00, 0x31, 0xB0, 0x8C, 0x00, 0x3B, 0xB0, 0x8C, 0x00, 0xCC, 0xCC, 0xCC, 0xCC};
+  { uint64_t _r = (uint64_t)(((uint64_t)(uint8_t)(s.gpr[8] >> 0))) ^ (uint64_t)(((uint64_t)(uint8_t)(s.gpr[8] >> 0))); s.gpr[8] = (s.gpr[8] & 0xFFFFFFFFFFFFFF00ULL) | ((uint64_t)(uint8_t)(_r)); }
+  { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])), _b = 12ULL, _r = (_a - _b) & 0xFFFFFFFFULL; s.zf = (_r == 0); s.cf = (_a < _b); }
   if (s.cond("a")) goto L_1408CB040;
   s.gpr[0] = (uint64_t)((((int64_t)(((uint64_t)(((uint64_t)(uint32_t)s.gpr[2])) << 32))) >> 32));
   s.gpr[9] = (uint64_t)(((0x140000000ULL)));
   s.gpr[2] = (uint64_t)(uint32_t)(ro_rd(k_t1408CB048_38, 56, (uint64_t)(s.gpr[0]) * 4ULL, 4));
-  { uint64_t _a = (uint64_t)(s.gpr[2]), _b = (uint64_t)(s.gpr[9]), _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = (_r < (_a & 0xFFFFFFFFFFFFFFFFULL));
-    s.of = (((_a ^ ~_b) & (_a ^ _r)) >> 63) & 1;
-    s.gpr[2] = (uint64_t)(_r);
-  }
+  { uint64_t _a = (uint64_t)(s.gpr[2]), _b = (uint64_t)(s.gpr[9]), _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[2] = (uint64_t)(_r); }
   { uint32_t _i = (uint32_t)(s.gpr[2] - 0x140000000ULL); switch (_i) {
     case 9220035U: goto L_1408CAFC3;
     case 9220045U: goto L_1408CAFCD;

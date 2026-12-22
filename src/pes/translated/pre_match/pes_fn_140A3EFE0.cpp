@@ -8,15 +8,9 @@
 #include <cstdlib>
 
 
-void pes_fn_140A3EFE0(PesState& s);
-
 void pes_fn_140A3EFE0(PesState& s) {
   s.wr(((s.gpr[1]) + (0x8ULL)), (uint64_t)((255ULL)), 4);
-  { uint64_t _r = ((uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[0]))) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = false; s.of = false;
-    s.gpr[0] = (uint64_t)(uint32_t)(_r);
-  }
+  { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.gpr[0] = (uint64_t)(uint32_t)(_r); }
   s.wr(((s.gpr[1]) + (0x4ULL)), (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])), 4);
   s.wr(((s.gpr[1]) + (0xCULL)), (uint64_t)((255ULL)), 8);
   s.wr(((s.gpr[1]) + (0x14ULL)), (uint64_t)((255ULL)), 4);

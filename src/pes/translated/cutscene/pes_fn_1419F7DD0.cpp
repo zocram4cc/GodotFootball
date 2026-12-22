@@ -8,21 +8,19 @@
 #include <cstdlib>
 
 
-void pes_fn_1419F7DD0(PesState& s);
-
 void pes_fn_1419F7DD0(PesState& s) {
-  s.set_x_f32(0, s.rdf(((s.gpr[4]) + (0x28ULL)))); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
-  s.set_x_f32(1, s.rdf(((s.gpr[4]) + (0x30ULL)))); s.xmm[1][0] &= 0xFFFFFFFFull; s.xmm[1][1] = 0;
-  s.wrf(((s.gpr[1]) + (0xA0ULL)), s.x_f32(0));
-  s.set_x_f32(0, s.rdf(((s.gpr[4]) + (0x38ULL)))); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
-  s.wrf(((s.gpr[1]) + (0xA4ULL)), s.x_f32(1));
-  s.set_x_f32(1, s.rdf(((s.gpr[4]) + (0x40ULL)))); s.xmm[1][0] &= 0xFFFFFFFFull; s.xmm[1][1] = 0;
-  s.wrf(((s.gpr[1]) + (0xA8ULL)), s.x_f32(0));
-  s.set_x_f32(0, s.rdf(((s.gpr[4]) + (0x48ULL)))); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
-  s.wrf(((s.gpr[1]) + (0xACULL)), s.x_f32(1));
-  s.set_x_f32(1, s.rdf(((s.gpr[4]) + (0x50ULL)))); s.xmm[1][0] &= 0xFFFFFFFFull; s.xmm[1][1] = 0;
-  s.wrf(((s.gpr[1]) + (0xB0ULL)), s.x_f32(0));
-  s.wrf(((s.gpr[1]) + (0xB4ULL)), s.x_f32(1));
+  s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[4]) + (0x28ULL)), 4)); s.xmm[0][1] = 0;
+  s.xmm[1][0] = (uint64_t)(s.rd(((s.gpr[4]) + (0x30ULL)), 4)); s.xmm[1][1] = 0;
+  s.wr(((s.gpr[1]) + (0xA0ULL)), s.xmm[0][0], 4);
+  s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[4]) + (0x38ULL)), 4)); s.xmm[0][1] = 0;
+  s.wr(((s.gpr[1]) + (0xA4ULL)), s.xmm[1][0], 4);
+  s.xmm[1][0] = (uint64_t)(s.rd(((s.gpr[4]) + (0x40ULL)), 4)); s.xmm[1][1] = 0;
+  s.wr(((s.gpr[1]) + (0xA8ULL)), s.xmm[0][0], 4);
+  s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[4]) + (0x48ULL)), 4)); s.xmm[0][1] = 0;
+  s.wr(((s.gpr[1]) + (0xACULL)), s.xmm[1][0], 4);
+  s.xmm[1][0] = (uint64_t)(s.rd(((s.gpr[4]) + (0x50ULL)), 4)); s.xmm[1][1] = 0;
+  s.wr(((s.gpr[1]) + (0xB0ULL)), s.xmm[0][0], 4);
+  s.wr(((s.gpr[1]) + (0xB4ULL)), s.xmm[1][0], 4);
   s.wr(((s.gpr[1]) + (0x98ULL)), (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])), 4);
   s.wr(((s.gpr[1]) + (0x9CULL)), (uint64_t)(((uint64_t)(uint8_t)(s.gpr[8] >> 0))), 1);
   s.wr(((s.gpr[1]) + (0x9DULL)), (uint64_t)(((uint64_t)(uint8_t)(s.gpr[9] >> 0))), 1);

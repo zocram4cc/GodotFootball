@@ -8,9 +8,7 @@
 #include <cstdlib>
 
 
-void pes_fn_14195C530(PesState& s);
-
 void pes_fn_14195C530(PesState& s) {
-  s.set_x_f32(0, s.rdf(((s.gpr[1]) + (0x10ULL)))); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
+  s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[1]) + (0x10ULL)), 4)); s.xmm[0][1] = 0;
   return;
 }

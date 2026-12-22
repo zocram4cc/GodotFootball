@@ -8,8 +8,6 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-
-void pes_fn_1401E6EE0(PesState& s);
 void pes_fn_14159F6C0(PesState& s);
 
 void pes_fn_1401E6EE0(PesState& s) {
@@ -17,11 +15,7 @@ void pes_fn_1401E6EE0(PesState& s) {
   s.gpr[1] = (uint64_t)(((0x142526230ULL)));
   s.wr(0x143706538ULL, (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])), 4);
   s.wr(0x14370653CULL, (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])), 4);
-  { uint64_t _r = ((uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[0]))) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = false; s.of = false;
-    s.gpr[0] = (uint64_t)(uint32_t)(_r);
-  }
+  { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.gpr[0] = (uint64_t)(uint32_t)(_r); }
   s.wr(0x143706542ULL, (uint64_t)(((uint64_t)(uint16_t)s.gpr[0])), 2);
   { pes_fn_14159F6C0(s); return; }
 }

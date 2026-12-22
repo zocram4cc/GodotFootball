@@ -9,8 +9,6 @@
 #include <cstdlib>
 
 
-void pes_fn_140EC2190(PesState& s);
-
 void pes_fn_140EC2190(PesState& s) {
   pes_service_packer_array_ctor_a(s);
   return;

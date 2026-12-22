@@ -8,35 +8,15 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-
-void pes_fn_1403CF740(PesState& s);
 void pes_fn_14037FDA0(PesState& s);
 
 void pes_fn_1403CF740(PesState& s) {
   s.gpr[9] = (uint64_t)(s.gpr[2]);
   s.gpr[0] = (uint64_t)(uint32_t)((4294967264ULL));
-  { uint64_t _a = (uint64_t)(s.gpr[2]), _r = (_a - 1) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.of = (_a == 0);
-    s.gpr[2] = (uint64_t)(_r);
-  }
-  { uint64_t _r = ((uint64_t)(s.gpr[9]) & (uint64_t)(s.gpr[0])) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = false; s.of = false;
-    s.gpr[9] = (uint64_t)(_r);
-  }
-  { uint64_t _r = ((uint64_t)(s.gpr[9]) | (uint64_t)((16ULL))) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = false; s.of = false;
-    s.gpr[9] = (uint64_t)(_r);
-  }
-  { uint64_t _r = (~(uint64_t)(s.gpr[2])) & 0xFFFFFFFFFFFFFFFFULL;
-    s.gpr[2] = (uint64_t)(_r);
-  }
-  { uint64_t _r = ((uint64_t)(s.gpr[2]) & (uint64_t)(s.gpr[9])) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = false; s.of = false;
-    s.gpr[2] = (uint64_t)(_r);
-  }
+  { uint64_t _a = (uint64_t)(s.gpr[2]), _r = (_a - 1) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[2] = (uint64_t)(_r); }
+  { uint64_t _r = (uint64_t)(s.gpr[9]) & (uint64_t)(s.gpr[0]); s.gpr[9] = (uint64_t)(_r); }
+  { uint64_t _r = (uint64_t)(s.gpr[9]) | 16ULL; s.gpr[9] = (uint64_t)(_r); }
+  { uint64_t _r = ~(uint64_t)(s.gpr[2]) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[2] = (uint64_t)(_r); }
+  { uint64_t _r = (uint64_t)(s.gpr[2]) & (uint64_t)(s.gpr[9]); s.gpr[2] = (uint64_t)(_r); }
   { pes_fn_14037FDA0(s); return; }
 }

@@ -9,13 +9,11 @@
 #include <cstdlib>
 
 
-void pes_fn_140895890(PesState& s);
-
 void pes_fn_140895890(PesState& s) {
   s.gpr[0] = (uint64_t)((((int64_t)(((uint64_t)(((uint64_t)(uint32_t)s.gpr[8])) << 32))) >> 32));
   s.gpr[8] = (uint64_t)(((s.gpr[0]) + ((s.gpr[0])*2ULL)));
-  s.set_x_f32(0, s.rdf(((s.gpr[2]) + ((s.gpr[8])*4ULL)))); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
-  s.cmp_ss((float)(s.x_f32(0)), (float)((s.rdf(((s.gpr[1]))))));
+  s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[2]) + ((s.gpr[8])*4ULL)), 4)); s.xmm[0][1] = 0;
+  s.cmp_ss(s.x_f32(0), s.rdf(((s.gpr[1]))));
   s.gpr[0] = (s.gpr[0] & 0xFFFFFFFFFFFFFF00ULL) | ((uint64_t)(uint8_t)((s.cond("a") ? 1ULL : 0ULL)));
   return;
 }

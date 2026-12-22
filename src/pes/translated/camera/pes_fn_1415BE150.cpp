@@ -8,8 +8,6 @@
 #include <cstdlib>
 
 
-void pes_fn_1415BE150(PesState& s);
-
 void pes_fn_1415BE150(PesState& s) {
   s.xmm[0][0] = 0; s.xmm[0][1] = 0;
   return;

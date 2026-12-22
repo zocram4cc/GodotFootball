@@ -9,19 +9,12 @@
 #include <cstdlib>
 
 
-void pes_fn_140380AB0(PesState& s);
-
 void pes_fn_140380AB0(PesState& s) {
   s.gpr[0] = (uint64_t)(s.rd(((s.gpr[1]) + (0x10ULL)), 8));
   s.xmm[0][0] = 0; s.xmm[0][1] = 0;
-  s.set_x_f64(0, (double)(int64_t)(s.gpr[2]));
+  s.setv(0, PES_SSE_XG("cvtsi2sdq", s.v(0), (uint64_t)(s.gpr[2])));
   s.wr(((s.gpr[0]) + (0x8ULL)), (uint64_t)((3ULL)), 4);
   s.wr(((s.gpr[0])), s.xmm[0][0], 8);
-  { uint64_t _a = (uint64_t)(s.rd(((s.gpr[1]) + (0x10ULL)), 8)), _b = (uint64_t)((16ULL)), _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = (_r < (_a & 0xFFFFFFFFFFFFFFFFULL));
-    s.of = (((_a ^ ~_b) & (_a ^ _r)) >> 63) & 1;
-    s.wr(((s.gpr[1]) + (0x10ULL)), (uint64_t)(_r), 8);
-  }
+  { uint64_t _a = (uint64_t)(s.rd(((s.gpr[1]) + (0x10ULL)), 8)), _b = 16ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.wr(((s.gpr[1]) + (0x10ULL)), (uint64_t)(_r), 8); }
   return;
 }

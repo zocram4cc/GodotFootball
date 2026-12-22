@@ -7,26 +7,16 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image window @ 0x14211CAD4 (44 bytes, read-only)
-static constexpr uint8_t k_t14211CAD4_2C[44] = {0xCF, 0xCA, 0x11, 0x02, 0x9C, 0xCA, 0x11, 0x02, 0xA1, 0xCA, 0x11, 0x02, 0xA6, 0xCA, 0x11, 0x02, 0xB0, 0xCA, 0x11, 0x02, 0xAB, 0xCA, 0x11, 0x02, 0xB5, 0xCA, 0x11, 0x02, 0xBA, 0xCA, 0x11, 0x02, 0xBF, 0xCA, 0x11, 0x02, 0xC7, 0xCA, 0x11, 0x02, 0xCC, 0xCC, 0xCC, 0xCC};
-
-void pes_fn_14211CA80(PesState& s);
 
 void pes_fn_14211CA80(PesState& s) {
-  { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])), _b = (uint64_t)((9ULL)), _r = (_a - _b) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = (_a & 0xFFFFFFFFULL) < (_b & 0xFFFFFFFFULL);
-    s.of = (((_a ^ _b) & (_a ^ _r)) >> 31) & 1; }
+  // image window @ 0x14211CAD4 (44 bytes, read-only)
+  static constexpr uint8_t k_t14211CAD4_2C[44] = {0xCF, 0xCA, 0x11, 0x02, 0x9C, 0xCA, 0x11, 0x02, 0xA1, 0xCA, 0x11, 0x02, 0xA6, 0xCA, 0x11, 0x02, 0xB0, 0xCA, 0x11, 0x02, 0xAB, 0xCA, 0x11, 0x02, 0xB5, 0xCA, 0x11, 0x02, 0xBA, 0xCA, 0x11, 0x02, 0xBF, 0xCA, 0x11, 0x02, 0xC7, 0xCA, 0x11, 0x02, 0xCC, 0xCC, 0xCC, 0xCC};
+  { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])), _b = 9ULL, _r = (_a - _b) & 0xFFFFFFFFULL; s.zf = (_r == 0); s.cf = (_a < _b); }
   if (s.cond("a")) goto L_14211CACF;
   s.gpr[0] = (uint64_t)((((int64_t)(((uint64_t)(((uint64_t)(uint32_t)s.gpr[2])) << 32))) >> 32));
   s.gpr[8] = (uint64_t)(((0x140000000ULL)));
   s.gpr[2] = (uint64_t)(uint32_t)(ro_rd(k_t14211CAD4_2C, 44, (uint64_t)(s.gpr[0]) * 4ULL, 4));
-  { uint64_t _a = (uint64_t)(s.gpr[2]), _b = (uint64_t)(s.gpr[8]), _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 63) & 1);
-    s.cf = (_r < (_a & 0xFFFFFFFFFFFFFFFFULL));
-    s.of = (((_a ^ ~_b) & (_a ^ _r)) >> 63) & 1;
-    s.gpr[2] = (uint64_t)(_r);
-  }
+  { uint64_t _a = (uint64_t)(s.gpr[2]), _b = (uint64_t)(s.gpr[8]), _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[2] = (uint64_t)(_r); }
   { uint32_t _i = (uint32_t)(s.gpr[2] - 0x140000000ULL); switch (_i) {
     case 34720412U: goto L_14211CA9C;
     case 34720417U: goto L_14211CAA1;

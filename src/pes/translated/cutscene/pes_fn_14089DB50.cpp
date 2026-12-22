@@ -8,13 +8,11 @@
 #include <cstdlib>
 
 
-void pes_fn_14089DB50(PesState& s);
-
 void pes_fn_14089DB50(PesState& s) {
   s.xmm[0][0] = 0; s.xmm[0][1] = 0;
-  s.set_x_f32(0, (float)(((s.x_f32(0)) > (s.x_f32(1))) ? (s.x_f32(0)) : (s.x_f32(1))));
-  s.wrf(((s.gpr[1]) + (0x18ULL)), s.x_f32(0));
-  s.set_x_f32(0, (float)((s.x_f32(0)) / ((s.rdf(((s.gpr[1]) + (0x14ULL)))))));
-  s.wrf(((s.gpr[1]) + (0x1CULL)), s.x_f32(0));
+  s.setv(0, PES_SSE("maxss", s.v(0), s.v(1)));
+  s.wr(((s.gpr[1]) + (0x18ULL)), s.xmm[0][0], 4);
+  s.setv(0, PES_SSE("divss", s.v(0), PesState::vec32(s.rd(((s.gpr[1]) + (0x14ULL)), 4))));
+  s.wr(((s.gpr[1]) + (0x1CULL)), s.xmm[0][0], 4);
   return;
 }

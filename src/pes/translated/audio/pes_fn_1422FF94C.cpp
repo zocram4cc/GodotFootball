@@ -7,30 +7,28 @@
 #include "pes_stubs.hpp"
 #include <cstdlib>
 
-// image constant @ 0x1425795E4 (4 bytes)
-static constexpr uint32_t k_c1425795E4_w = 0x40C90FDBU;
-static constexpr float k_c1425795E4_f = 6.2831854820251465f; // 6.2831854820251465;
-// image constant @ 0x14259BE40 (4 bytes)
-static constexpr uint32_t k_c14259BE40_w = 0x42652EE0U;
-static constexpr float k_c14259BE40_f = 57.2957763671875f; // 57.2957763671875;
-
-void pes_fn_1422FF94C(PesState& s);
 
 void pes_fn_1422FF94C(PesState& s) {
-  s.set_x_f32(2, (float)((s.x_f32(2)) + (s.x_f32(2))));
-  s.set_x_f32(3, (float)((s.x_f32(3)) + (s.x_f32(3))));
-  s.cmp_ss((float)(s.x_f32(2)), (float)(s.x_f32(3)));
+  // image constant @ 0x1425795E4 (4 bytes)
+  static constexpr uint32_t k_c1425795E4_w = 0x40C90FDBU;
+  static constexpr float k_c1425795E4_f = 6.2831854820251465f; // 6.2831854820251465;
+  // image constant @ 0x14259BE40 (4 bytes)
+  static constexpr uint32_t k_c14259BE40_w = 0x42652EE0U;
+  static constexpr float k_c14259BE40_f = 57.2957763671875f; // 57.2957763671875;
+  s.setv(2, PES_SSE("addss", s.v(2), s.v(2)));
+  s.setv(3, PES_SSE("addss", s.v(3), s.v(3)));
+  s.cmp_ss(s.x_f32(2), s.x_f32(3));
   if (!s.cond("c")) {
-    s.xmm[2][0] = s.xmm[3][0]; s.xmm[2][1] = s.xmm[3][1];
+    s.setv(2, s.v(3));
   }
-  s.set_x_f32(0, k_c1425795E4_f); s.xmm[0][0] &= 0xFFFFFFFFull; s.xmm[0][1] = 0;
-  s.cmp_ss((float)(s.x_f32(3)), (float)(s.x_f32(0)));
+  s.xmm[0][0] = (uint64_t)(k_c1425795E4_w); s.xmm[0][1] = 0;
+  s.cmp_ss(s.x_f32(3), s.x_f32(0));
   if (!s.cond("c")) {
-    s.xmm[3][0] = s.xmm[0][0]; s.xmm[3][1] = s.xmm[0][1];
+    s.setv(3, s.v(0));
   }
-  s.set_x_f32(2, (float)((s.x_f32(2)) * ((k_c14259BE40_f))));
-  s.set_x_f32(3, (float)((s.x_f32(3)) * ((k_c14259BE40_f))));
-  s.wrf(((s.gpr[1])), s.x_f32(2));
-  s.wrf(((s.gpr[2])), s.x_f32(3));
+  s.setv(2, PES_SSE("mulss", s.v(2), PesState::vec32(k_c14259BE40_w)));
+  s.setv(3, PES_SSE("mulss", s.v(3), PesState::vec32(k_c14259BE40_w)));
+  s.wr(((s.gpr[1])), s.xmm[2][0], 4);
+  s.wr(((s.gpr[2])), s.xmm[3][0], 4);
   return;
 }

@@ -8,21 +8,16 @@
 #include <cstdlib>
 
 
-void pes_fn_14022A900(PesState& s);
-
 void pes_fn_14022A900(PesState& s) {
-  { uint64_t _a = (uint64_t)(s.rd(((s.gpr[1])), 4)), _b = (uint64_t)((15ULL)), _r = (_a - _b) & 0xFFFFFFFFULL;
-    s.zf = (_r == 0); s.sf = ((_r >> 31) & 1);
-    s.cf = (_a & 0xFFFFFFFFULL) < (_b & 0xFFFFFFFFULL);
-    s.of = (((_a ^ _b) & (_a ^ _r)) >> 31) & 1; }
+  { uint64_t _a = (uint64_t)(s.rd(((s.gpr[1])), 4)), _b = 15ULL, _r = (_a - _b) & 0xFFFFFFFFULL; s.zf = (_r == 0); }
   s.gpr[0] = (uint64_t)(s.gpr[2]);
   if (s.cond("nz")) {
     s.xmm[0][0] = 0; s.xmm[0][1] = 0;
-    s.wr128(((s.gpr[2])), ((unsigned __int128)s.xmm[0][1] << 64) | s.xmm[0][0]);
+    s.wrv(((s.gpr[2])), s.v(0));
     return;
   } else {
-    { unsigned __int128 _v = s.rd128(((s.gpr[1]) + (0x10ULL))); s.xmm[0][0] = (uint64_t)_v; s.xmm[0][1] = (uint64_t)(_v >> 64); }
-    s.wr128(((s.gpr[2])), ((unsigned __int128)s.xmm[0][1] << 64) | s.xmm[0][0]);
+    s.setv(0, PesState::vec(s.rd128(((s.gpr[1]) + (0x10ULL)))));
+    s.wrv(((s.gpr[2])), s.v(0));
     return;
   }
 }
