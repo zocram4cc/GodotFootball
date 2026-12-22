@@ -253,7 +253,9 @@ uint8_t* PesMemory::AddWindow(uint64_t va, uint64_t bytes) {
 }
 
 PesState PesMemory::NewCall() {
+  static constexpr std::size_t kCallWindows = 8;  // the heap's two, the four below and the caller's own: one allocation a call
   PesState s;
+  s.mem.services.reserve(kCallWindows);
   s.mem.flat = image_.data();
   s.mem.flat_base = kImageBase;
   s.mem.flat_size = image_.bytes();

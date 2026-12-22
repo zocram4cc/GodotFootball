@@ -6,7 +6,7 @@ Branch `EngineFixture`, pushed: `7b7f7cdff5f52567da356aaae7b8344cafc209f8` (ls-r
 
 T1, engine-memory fixture:
 - `tools/dev/translate/readset.py --windows OUT` (additive). Per call: the replayed read and write set, clustered per source into windows, one TSV per capture. Sources: `os_arena` (the VirtualAlloc model arena, `import_stubs.json`), `teb`, `stack` (within 1 MiB of entry rsp), `match` (the rest of the capture).
-- `src/pes/translated/pes_state.hpp`: test seam `PesMem::read_miss`. A read that finds no region still returns zero; the seam is called only on that path. Null in production.
+- `src/pes/translated/pes_state.hpp`: test seam `PesMem::miss` (reads and writes; `read_miss` before 22-12-26). A read that finds no region still returns zero; the seam is called only on that path. Null in production, set by a `GF_PES_SURVEY` run.
 - `tests/pes_engine_fixture.hpp`: window-file reader, the standard-source check with a named failure, and `ReadMissLog`.
 - `tests/pes_engine_fixture_test.cpp`: self tests, and the 72 kind-0 captures run through the fixture with the arena lent and withheld. Target `pes_engine_fixture_test` (in tests/CMakeLists.txt).
 - `pes_trap_oracle_test` is not touched and not migrated.

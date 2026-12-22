@@ -86,6 +86,7 @@ void PesHeap::Attach(PesState& s) {
   CopyPesGlobals(s);
   services.push_back({kPageVa, kPageBytes, nullptr, page_});
   services.push_back({kArenaVa, arenaBytes_, nullptr, arena_});
+  s.mem.Forget();
 }
 
 // The page's words GF models are the failure slot, the table slot, the init count and the pool table; every other word is PES's

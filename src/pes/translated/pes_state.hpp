@@ -180,17 +180,89 @@ struct PesMem {
         std::memset(p, c, k);
         if (wlog)
           for (uint64_t i = 0; i < k; ++i) wlog->push_back({addr + i, c});
+      } else if (miss) {
+        miss(addr, static_cast<unsigned>(k), true, __builtin_return_address(0));
       }
       addr += k;
       n -= k;
     }
   }
-  // Test seam (tests/pes_engine_fixture.hpp): called with (addr, n) for every read that finds no region. Such a read returns zero, as
-  // it always has; the seam only lets a test see it. Null in production: a miss costs one branch.
-  static inline void (*read_miss)(uint64_t addr, unsigned n) = nullptr;
-  uint64_t rd(uint64_t addr, unsigned n) const {
+  // An access no region holds: a read returns zero and a write is dropped. PES's own memory has no such hole, so each one is a piece of
+  // state GF has not built. Null: silent. Set: called with the address, the width, the direction and the return address into the code
+  // that made the access. A GF_PES_SURVEY run lists them (pes_survey.hpp); tests log them (tests/pes_engine_fixture.hpp).
+  static inline void (*miss)(uint64_t addr, unsigned n, bool write, const void* site) = nullptr;
+
+  // Remembered spans, one per slot of the address's high bits: PES's regions lie in different 4 GiB ranges (GF's VAs: the image 0x1,
+  // the match window 0x20, the heap 0x24, the stack 0x26, the OS arena 0x30), so a call's accesses find their region with one compare.
+  // Only a service and the flat image are remembered: their host bytes do not move while the state lives (a Seg's vector may). A region
+  // added on top of a span already used needs Forget().
+  static constexpr unsigned kWidestAccess = 16;
+  static constexpr unsigned kSpanSlots = 8;
+  struct Span { uint64_t lo = 0, n = 0; uint8_t* host = nullptr; };  // n: the starts from which the widest access still fits
+  mutable Span spans[kSpanSlots];
+  static unsigned SpanSlot(uint64_t addr) { return ((addr >> 32) ^ (addr >> 35)) % kSpanSlots; }
+  uint8_t* Near(uint64_t addr) const {
+    const Span& p = spans[SpanSlot(addr)];
+    const uint64_t at = addr - p.lo;
+    return at < p.n ? p.host + at : nullptr;
+  }
+  void Forget() { for (Span& p : spans) p = {}; }
+  // Remembers the region that answers addr, cut to the addresses no region before it in the lookup order holds.
+  void Remember(uint64_t addr) const {
+    if (snap || !img.empty()) return;
+    uint64_t lo = 0, hi = ~0ULL;
+    const auto keep = [&](uint64_t base, uint64_t size, uint8_t* host) {
+      lo = std::max(lo, base);
+      hi = std::min(hi, base + size);
+      if (hi - lo >= kWidestAccess) spans[SpanSlot(addr)] = {lo, hi - lo - (kWidestAccess - 1), host + (lo - base)};
+    };
+    const auto cut = [&](uint64_t base, uint64_t size) {  // false: this region holds addr itself
+      if (base > addr) hi = std::min(hi, base);
+      else if (base + size <= addr) lo = std::max(lo, base + size);
+      else return false;
+      return true;
+    };
+    for (const Window& w : services) {
+      if (!w.rw) continue;
+      if (!cut(w.base, w.size)) return keep(w.base, w.size, w.rw);
+    }
+    if ((window.ro || window.rw) && !cut(window.base, window.size)) return;
+    for (const Seg& s : segs)
+      if (!cut(s.base, s.bytes.size())) return;
+    if (flat && flat_base <= addr && addr - flat_base < flat_size) keep(flat_base, flat_size, flat);
+  }
+  bool InFlat(const uint8_t* p) const { return flat && (uint64_t)(p - flat) < flat_size; }
+
+  // One function per width, called and not inlined: the check in line at each of the layer's 362,000 accesses made the layer
+  // 71 MB (42 MB before) and its build 518 s of CPU (210 s before). `site` is the access's return address, for a miss.
+  template <unsigned N>
+  [[gnu::noinline]] uint64_t Read(uint64_t addr) const {
+    if (const uint8_t* p = Near(addr); p && !readLog) [[likely]] {
+      uint64_t v = 0;
+      std::memcpy(&v, p, N);
+      return v;
+    }
+    return ReadAnywhere(addr, N, __builtin_return_address(0));
+  }
+  template <unsigned N>
+  [[gnu::noinline]] void Write(uint64_t addr, uint64_t v) {
+    if (uint8_t* p = Near(addr); p && !wlog) [[likely]] {
+      std::memcpy(p, &v, N);
+      return;
+    }
+    WriteAnywhere(addr, v, N, __builtin_return_address(0));
+  }
+  [[gnu::always_inline]] uint64_t rd(uint64_t addr, unsigned n) const {
+    return n == 8 ? Read<8>(addr) : n == 4 ? Read<4>(addr) : n == 1 ? Read<1>(addr) : n == 2 ? Read<2>(addr) : ReadAnywhere(addr, n, Here());
+  }
+  [[gnu::always_inline]] void wr(uint64_t addr, uint64_t v, unsigned n) {
+    n == 8 ? Write<8>(addr, v) : n == 4 ? Write<4>(addr, v) : n == 1 ? Write<1>(addr, v) : n == 2 ? Write<2>(addr, v) : WriteAnywhere(addr, v, n, Here());
+  }
+  [[gnu::noinline]] static const void* Here() { return __builtin_return_address(0); }
+  [[gnu::noinline]] uint64_t ReadAnywhere(uint64_t addr, unsigned n, const void* site) const {
     if (readLog) readLog->push_back({addr, n});
     if (const uint8_t* p = service_at(addr, n)) {
+      Remember(addr);
       uint64_t v = 0;
       std::memcpy(&v, p, n);
       return v;
@@ -203,12 +275,17 @@ struct PesMem {
     }
     const uint8_t* p = find(addr, n);
     uint64_t v = 0;
-    if (p) std::memcpy(&v, p, n);
-    else if (read_miss) read_miss(addr, n);
+    if (p) {
+      std::memcpy(&v, p, n);
+      if (InFlat(p)) Remember(addr);
+    } else if (miss) {
+      miss(addr, n, false, site);
+    }
     return v;
   }
-  void wr(uint64_t addr, uint64_t v, unsigned n) {
+  [[gnu::noinline]] void WriteAnywhere(uint64_t addr, uint64_t v, unsigned n, const void* site) {
     if (uint8_t* p = service_at(addr, n)) {
+      Remember(addr);
       std::memcpy(p, &v, n);
       log_bytes(addr, v, n);
       return;
@@ -224,6 +301,9 @@ struct PesMem {
     if (uint8_t* p = wfind(addr, n)) {
       std::memcpy(p, &v, n);
       log_bytes(addr, v, n);
+      if (InFlat(p)) Remember(addr);
+    } else if (miss) {
+      miss(addr, n, true, site);
     }
   }
   float rdf(uint64_t addr) const {
@@ -284,18 +364,30 @@ struct PesState {
   void wrf(uint64_t a, float f) { mem.wrf(a, f); }
   double rdd(uint64_t a) const { return mem.rdd(a); }
   void wrd(uint64_t a, double d) { mem.wrd(a, d); }
-  unsigned __int128 rd128(uint64_t a) const {
-    return ((unsigned __int128)mem.rd(a + 8, 8) << 64) | mem.rd(a, 8);
+  // One lookup when a remembered span holds all 16 bytes; otherwise the two halves, each looked up on its own.
+  [[gnu::noinline]] unsigned __int128 rd128(uint64_t a) const {
+    if (const uint8_t* p = mem.Near(a); p && !mem.readLog) [[likely]] {
+      unsigned __int128 v;
+      std::memcpy(&v, p, sizeof v);
+      return v;
+    }
+    const void* site = __builtin_return_address(0);
+    return ((unsigned __int128)mem.ReadAnywhere(a + 8, 8, site) << 64) | mem.ReadAnywhere(a, 8, site);
   }
-  void wr128(uint64_t a, unsigned __int128 v) {
-    mem.wr(a, (uint64_t)v, 8);
-    mem.wr(a + 8, (uint64_t)(v >> 64), 8);
+  [[gnu::noinline]] void wr128(uint64_t a, unsigned __int128 v) {
+    if (uint8_t* p = mem.Near(a); p && !mem.wlog) [[likely]] {
+      std::memcpy(p, &v, sizeof v);
+      return;
+    }
+    const void* site = __builtin_return_address(0);
+    mem.WriteAnywhere(a, (uint64_t)v, 8, site);
+    mem.WriteAnywhere(a + 8, (uint64_t)(v >> 64), 8, site);
   }
   void push(uint64_t v) { gpr[4] -= 8; wr(gpr[4], v, 8); }
   uint64_t pop() { const uint64_t v = rd(gpr[4], 8); gpr[4] += 8; return v; }
   __m128i v(int x) const { return _mm_loadu_si128((const __m128i*)xmm[x]); }
   void setv(int x, __m128i value) { _mm_storeu_si128((__m128i*)xmm[x], value); }
-  void wrv(uint64_t a, __m128i value) { wr(a, (uint64_t)value[0], 8); wr(a + 8, (uint64_t)value[1], 8); }
+  void wrv(uint64_t a, __m128i value) { wr128(a, (unsigned __int128)value); }
   static __m128i vec(unsigned __int128 value) { return _mm_set_epi64x((long long)(value >> 64), (long long)value); }
   static __m128i vec64(uint64_t value) { return _mm_set_epi64x(0, (long long)value); }
   static __m128i vec32(uint64_t value) { return _mm_set_epi64x(0, (long long)(uint32_t)value); }

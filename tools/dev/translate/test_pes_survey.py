@@ -20,6 +20,7 @@ sys.path.insert(0, HERE)
 import gen_dispatch  # noqa: E402
 
 DIRECT_A, DIRECT_B, INDIRECT_C = 0x1234, 0x5678, 0x9ABC
+MAPPED, HOLE = 0x2400000000, 0x2700000010  # a mapped region and an address no region holds
 PROBE_FRAME = 7
 SURVEY_EXIT = 79  # kPesSurveyExitCode in pes_survey.hpp
 
@@ -41,6 +42,16 @@ int main(int argc, char** argv) {
   pes_survey_set_frame(%(frame)d);
   if (recover) pes_dispatch_missing_handler = &Recover;
   PesState s;
+  if (std::strcmp(mode, "miss") == 0) {
+    static uint8_t mapped[64];
+    s.mem.services.push_back({%(mapped)#xULL, sizeof mapped, nullptr, mapped});
+    for (int i = 0; i < 3; ++i) s.wr(%(mapped)#xULL + 8 * i, 5, 8);
+    uint64_t sum = s.rd(%(mapped)#xULL + 8, 8);
+    for (int i = 0; i < 2; ++i) sum += s.rd(%(hole)#xULL + 8 * i, 4);
+    s.wr(%(hole)#xULL, 9, 2);
+    std::printf("sum %%d\n", (int)sum);
+    return 0;
+  }
   if (!clean) {
     for (uint64_t t : {%(a)#xULL, %(b)#xULL, %(a)#xULL}) {
       try {
@@ -62,14 +73,14 @@ int main(int argc, char** argv) {
   std::printf("done\n");
   return 0;
 }
-""" % {"frame": PROBE_FRAME, "a": DIRECT_A, "b": DIRECT_B, "c": INDIRECT_C}
+""" % {"frame": PROBE_FRAME, "a": DIRECT_A, "b": DIRECT_B, "c": INDIRECT_C, "mapped": MAPPED, "hole": HOLE}
 
 
 def read_list(path):
     rows = {}
     with open(path) as f:
         for line in f:
-            if line.startswith("#") or not line.strip():
+            if line.startswith(("#", "miss ")) or not line.strip():
                 continue
             target, hits, frame, caller = line.split()
             rows[int(target, 16)] = (int(hits), int(frame), int(caller, 16))
@@ -139,6 +150,18 @@ class PesSurveyTest(unittest.TestCase):
                                             "recovered", "0x9abc", "done"])
         rows = self.list_rows("recover.txt")
         self.assertEqual({t: rows[t][0] for t in rows}, {DIRECT_A: 2, DIRECT_B: 1, INDIRECT_C: 1})
+
+    def test_an_access_no_region_holds_reads_zero_and_the_survey_lists_it(self):
+        r = self.run_probe("miss")
+        self.assertEqual((r.returncode, r.stdout.split()), (0, ["sum", "5"]), r.stderr)
+        r = self.run_probe("miss", survey="miss.txt")
+        self.assertEqual((r.returncode, r.stdout.split()), (SURVEY_EXIT, ["sum", "5"]), r.stderr)
+        with open(os.path.join(self.dir.name, "miss.txt")) as f:
+            rows = [line.split()[1:] for line in f if line.startswith("miss ")]
+        reads = [w for w in rows if w[0] == "read"]
+        self.assertEqual(sum(int(w[3]) for w in reads), 2)
+        self.assertEqual((reads[0][1:3], reads[0][4]), (["0x%x" % HOLE, "4"], str(PROBE_FRAME)))
+        self.assertEqual([w[1:5] for w in rows if w[0] == "write"], [["0x%x" % HOLE, "2", "1", str(PROBE_FRAME)]])
 
     def test_a_survey_run_with_no_hit_still_exits_with_the_survey_status(self):
         r = self.run_probe("clean", survey="clean.txt")

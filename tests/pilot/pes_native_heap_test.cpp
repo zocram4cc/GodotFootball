@@ -12,7 +12,10 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
+#include <cstring>
+#include <random>
 #include <vector>
 
 #include "pes_native.hpp"
@@ -251,6 +254,79 @@ TEST(NativeSpinLockDeathTest, AMinusOneWordIsAWaitTheSingleThreadCannotEnd) {
 }
 
 // PES's own words in the page survive the attach: the packer's spin word is PES's; the table and the init count are GF's.
+// PesMem answers most accesses from a remembered span (one compare). Random regions of every kind, close together and overlapping, and
+// random accesses at their edges: what is read, where a write lands and what counts as a miss are those of the lookup order (services,
+// window, segments, image) worked out here region by region.
+TEST(PesMemSpans, EveryAccessIsAnsweredByTheRegionTheLookupOrderNames) {
+  static int misses;
+  constexpr uint64_t kBase = 0x140000000ULL, kRange = 0x400;
+  constexpr int kLayouts = 400, kAccesses = 400, kServices = 3, kSegs = 2;
+  std::mt19937_64 rng(20261222);
+  PesMem::miss = [](uint64_t, unsigned, bool, const void*) { ++misses; };
+  for (int layout = 0; layout < kLayouts; ++layout) {
+    struct Region { uint64_t base; std::vector<uint8_t> model; };
+    std::vector<Region> order;  // in lookup order, with the bytes each must hold
+    std::vector<std::vector<uint8_t>> host;
+    host.reserve(kServices + 2);
+    PesState s;
+    const auto region = [&](uint64_t base, uint64_t size) {
+      std::vector<uint8_t> bytes(size);
+      for (uint8_t& b : bytes) b = static_cast<uint8_t>(rng());
+      order.push_back({base, bytes});
+      return bytes;
+    };
+    for (int i = 0; i < kServices; ++i) {
+      host.push_back(region(kBase + rng() % kRange, 1 + rng() % 200));
+      s.mem.services.push_back({order.back().base, host.back().size(), nullptr, host.back().data()});
+    }
+    host.push_back(region(kBase + rng() % kRange, 1 + rng() % 100));
+    s.mem.window = {order.back().base, host.back().size(), nullptr, host.back().data()};
+    for (int i = 0; i < kSegs; ++i) {
+      std::vector<uint8_t> bytes = region(kBase + rng() % kRange, 1 + rng() % 100);
+      s.mem.segs.push_back({order.back().base, std::move(bytes)});
+    }
+    host.push_back(region(kBase, kRange));
+    s.mem.flat = host.back().data();
+    s.mem.flat_base = kBase;
+    s.mem.flat_size = kRange;
+
+    const auto holder = [&](uint64_t addr, unsigned n) -> uint8_t* {
+      for (Region& r : order)
+        if (r.base <= addr && addr + n <= r.base + r.model.size()) return r.model.data() + (addr - r.base);
+      return nullptr;
+    };
+    for (int access = 0; access < kAccesses; ++access) {
+      const uint64_t addr = kBase - 32 + rng() % (kRange + 300);
+      const unsigned widths[] = {1, 2, 4, 8, 16}, n = widths[rng() % 5];
+      const bool write = rng() % 2 != 0;
+      const unsigned __int128 value = (static_cast<unsigned __int128>(rng()) << 64) | rng();
+      unsigned __int128 want = 0;
+      int wantMisses = 0;
+      misses = 0;
+      for (unsigned part = 0; part < n; part += 8) {  // 16 bytes are two accesses of 8
+        const unsigned bytes = std::min(n, 8u);
+        const uint64_t half = static_cast<uint64_t>(value >> (8 * part));
+        uint8_t* p = holder(addr + part, bytes);
+        if (p == nullptr) { ++wantMisses; continue; }
+        uint64_t read = 0;
+        if (write) std::memcpy(p, &half, bytes);
+        else std::memcpy(&read, p, bytes);
+        want |= static_cast<unsigned __int128>(read) << (8 * part);
+      }
+      unsigned __int128 got = 0;
+      if (write && n == 16) s.wr128(addr, value);
+      else if (write) s.wr(addr, static_cast<uint64_t>(value), n);
+      else got = n == 16 ? s.rd128(addr) : s.rd(addr, n);
+      ASSERT_TRUE(got == want) << "layout " << layout << " read of " << n << " at +0x" << std::hex << addr - kBase;
+      ASSERT_EQ(misses, wantMisses) << "layout " << layout << " access of " << n << " at +0x" << std::hex << addr - kBase;
+    }
+    // Every byte every region holds, so that a write that landed elsewhere shows.
+    const std::vector<std::vector<uint8_t>*> held = {&host[0], &host[1], &host[2], &host[3], &s.mem.segs[0].bytes, &s.mem.segs[1].bytes, &host[4]};
+    for (std::size_t r = 0; r < order.size(); ++r) ASSERT_EQ(*held[r], order[r].model) << "layout " << layout << " region " << r;
+  }
+  PesMem::miss = nullptr;
+}
+
 TEST(NativeHeapPage, AttachCopiesPesWordsAndKeepsTheModelledSlots) {
   PesState s;
   s.mem.img.push_back({PesHeap::kPageVa + 0x2B0, {0x02, 0x00, 0x00, 0x80}});

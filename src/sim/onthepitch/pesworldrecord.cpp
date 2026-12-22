@@ -366,6 +366,7 @@ static std::size_t LendExternals(PesState& s, PesTrapExternals& ext) {
   const std::size_t lent = s.mem.segs.size();
   for (PesTrapSegment& seg : ext.segments) s.mem.segs.push_back(PesMem::Seg{seg.va, std::move(seg.bytes)});
   for (const PesMem::Window& w : ext.borrowed) s.mem.services.push_back(w);
+  s.mem.Forget();
   for (const auto& [va, value] : ext.globals) s.mem.wr(va, value, 8);
   return lent;
 }
@@ -1323,6 +1324,7 @@ bool PesWorld::Involved(int official) {
 
 void PesWorld::AttachImageTables(::PesState& s) const {
   for (const PesTrapSegment& seg : imageTables_.segments) s.mem.segs.push_back(PesMem::Seg{seg.va, seg.bytes});
+  s.mem.Forget();
 }
 
 bool PesWorld::RunPassTarget(int side, uint32_t playState, std::vector<std::pair<uint64_t, uint8_t>>* writeLog) {
