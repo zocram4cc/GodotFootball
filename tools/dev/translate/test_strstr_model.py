@@ -346,7 +346,7 @@ class StartupOsModels(unittest.TestCase):
         self.assertEqual(raw[2 * n + 2:], b"\xAB" * (0x40 - 2 * n - 2))
 
     def test_current_directory_length_query_writes_nothing_and_returns_the_required_size(self):
-        # PES asks for the length first: GetCurrentDirectoryW(0, NULL) returns the required size with the terminator (4 for "C:\"),
+        # PES asks for the length first: GetCurrentDirectoryW(0, NULL) returns the required size with the terminator (4 for the root of drive C),
         # and a buffer smaller than that is never written (Win32 contract). The model stored through rdx = NULL before this fix.
         mu = self.run_model(("kernel32.dll", "GetCurrentDirectoryW"), 0, 0)
         self.assertEqual(mu.reg_read(UC_X86_REG_RAX), 4)

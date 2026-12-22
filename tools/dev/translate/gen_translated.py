@@ -37,6 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import driver  # noqa: E402  (the universe, stub map and translator the diff runs use)
 import gen_dispatch  # noqa: E402
+import pdata  # noqa: E402
 import xlate  # noqa: E402
 
 # stubs.json native_services: GF-native implementations the dispatch table sends these VAs to. Never translated, and never walked
@@ -389,18 +390,35 @@ def whole(image):
     native_replay.py can check them against PES and a run finds every missing piece of state at once, not one function at a time."""
     with open(os.path.join(driver.REPO, "tools", "dev", "ledger", "universe.json")) as f:
         universe = json.load(f)["functions"]
+    # A function's entry may only jump to its body, which the packer moved to its own section.
+    spans = [(driver.CODE_LO, driver.CODE_HI)] + xlate.COMPUTED_RET_RANGES
+    entries = xlate.pdata_of(image)
     todo = [va for va in recorded_vas()] + ["0x" + va.upper() for va, row in universe.items() if row.get("scope") == "in"]
-    held, undecoded = set(), set()
+    held, undecoded, called, split = set(), set(), set(), set()
     while todo:
-        va = todo.pop()
-        if va in held or va in undecoded or va in NEVER_TRANSLATED:
-            continue
-        calls = driver.direct_transfers(image, va)
-        if not calls and not xlate.capstone_decode(image, int(va, 16)):
-            undecoded.add(va)  # an address that starts no function: a bad universe row, or a jump into data behind a dead end
-            continue
-        held.add(va)
-        todo += ["0x%X" % t for mnemonic, t, own in calls if (mnemonic == "CALL" or not own) and driver.CODE_LO <= t < driver.CODE_HI]
+        while todo:
+            va = todo.pop()
+            if va in held or va in undecoded or va in NEVER_TRANSLATED:
+                continue
+            calls = (driver.direct_transfers.__wrapped__ if va in split else driver.direct_transfers)(image, va)
+            if not calls and not xlate.capstone_decode(image, int(va, 16)):
+                undecoded.add(va)  # an address that starts no function: a bad universe row, or a jump into data behind a dead end
+                continue
+            held.add(va)
+            for mnemonic, t, own in calls:
+                if (mnemonic == "CALL" or not own) and any(lo <= t < hi for lo, hi in spans):
+                    todo.append("0x%X" % t)
+                    if mnemonic == "CALL":
+                        called.add("0x%X" % t)
+        # A call's target starts a function, whatever the code before it looks like (pdata joins an entry to the one its padding runs
+        # into, unless the start is known): the function it was joined to and the target itself are walked again with the start known.
+        starts = {int(va, 16) for va in undecoded & called} & set(entries.ends) - pdata.known_starts()
+        split = {"0x%X" % va for start in starts for va in (start, entries.containing(start))}
+        pdata.KNOWN = pdata.known_starts() | starts
+        entries.forget_joins()
+        held -= split
+        undecoded -= split
+        todo = sorted(split)
     members, failed = {}, {}
     for va in sorted(held):
         try:

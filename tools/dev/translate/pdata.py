@@ -92,6 +92,10 @@ class Pdata:
         for b, e in entries.items():
             self.by_end.setdefault(e, []).append(b)
         self._md = None
+        self.forget_joins()
+
+    def forget_joins(self):
+        """Drops what was worked out from the known starts (after KNOWN changed)."""
         self._fall, self._head_of, self._extent = {}, {}, {}
 
     @staticmethod

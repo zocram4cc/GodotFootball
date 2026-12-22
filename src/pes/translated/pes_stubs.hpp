@@ -32,8 +32,10 @@ static inline float pes_model_floorf(float x) { return std::floor(x); }
 
 // sinf / cosf / tanf / asinf / atan2f (xmm0, xmm1 for atan2f): the host C library, reached through the thunks 0x1415A1792 /
 // 0x1415A178C / 0x1415A17D4 / 0x1415A179E / 0x1415A17A4.
-// ponytail: an ordinary argument can differ from ucrtbase's bits by one ulp; the removal is ucrtbase's own algorithm read
-// from the user's ucrtbase module (not measured here). Special values follow C99 Annex F.
+// ponytail: an ordinary argument can differ from ucrtbase's bits by one ulp: against Microsoft's ucrtbase, over a million arguments
+// each, sinf 1.4%, cosf 1.2%, acosf 2.0%, asinf 6.5%, tanf 0.02%, atanf and atan2f under 0.001%. Wine's ucrtbase, which the captures
+// ran, agrees with Microsoft's on sinf and cosf (under 0.001%) and not on tanf (14%), atanf (4%) and atan2f (16%). The removal is
+// Microsoft's algorithm; every record that reaches a thunk is then proven again. Special values follow C99 Annex F.
 static inline float pes_model_sinf(float x) { return std::sin(x); }
 static inline float pes_model_cosf(float x) { return std::cos(x); }
 static inline float pes_model_tanf(float x) { return std::tan(x); }

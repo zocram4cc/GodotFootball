@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests of the capture-set registry: validation, the per-action refusals (slim, delete, pack), the standard run file, gone
-marking, the broken-link check and the oracle manifests. Small fixture trees under GF_SCRATCH (default ~/.cache): no PES data.
+marking, the broken-link check and the oracle manifests. Small fixture trees under GF_SCRATCH (default: the user's cache directory): no PES data.
 """
 import json
 import os
@@ -23,7 +23,7 @@ HOOK = "trapopen_14079A470"
 
 
 def scratch_root():
-    root = os.environ.get("GF_SCRATCH") or os.path.expanduser("~/.cache/gf-capsets-test")
+    root = os.environ.get("GF_SCRATCH") or os.path.join(os.path.expanduser("~"), ".cache", "gf-capsets-test")
     os.makedirs(root, exist_ok=True)
     return root
 
