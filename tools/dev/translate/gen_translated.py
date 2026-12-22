@@ -380,7 +380,7 @@ def build(image):
 
 
 OPEN_JUMP = re.compile(r"UNRESOLVED JMP|target is not an instruction of this body")
-MODELLED = frozenset(driver.MODEL_MAP)
+NEVER_TRANSLATED = frozenset(driver.MODEL_MAP) | NATIVE_VAS  # answered by a model or by GF's own service
 
 
 def whole(image):
@@ -393,7 +393,7 @@ def whole(image):
     held, undecoded = set(), set()
     while todo:
         va = todo.pop()
-        if va in held or va in undecoded or va in MODELLED:
+        if va in held or va in undecoded or va in NEVER_TRANSLATED:
             continue
         calls = driver.direct_transfers(image, va)
         if not calls and not xlate.capstone_decode(image, int(va, 16)):
