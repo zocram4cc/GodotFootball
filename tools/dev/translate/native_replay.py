@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""native_replay.py: check the translated layer against PES's own code, running natively on a capture's memory.
+
+A rendezvous capture holds the whole process, so its pages are mapped at their own addresses and the captured thread carries on from
+its recorded registers: PES's real machine code on the real CPU (native_replay.cpp). `check` steps through that run once and tests every
+function of the layer it enters, from the exact state PES gave it. One capture of a frame's root therefore tests its whole subtree; the
+emulator proofs (snapdiff.py) replayed one function at a time, with import models, at about 0.4 s a call.
+
+Usage: native_replay.py check   CAPTURE --lib LIBPESTRANSLATED [--per N] [--job]   test each entered function N times
+       native_replay.py run     CAPTURE [--job]                                     run the call, write native_writes.txt
+       native_replay.py stack   CAPTURE                                             the captured thread's frames
+  CAPTURE: a live2/pid*/seq* directory; a packed or archived one is unpacked into --work (sparse, about 2 GB) and removed afterwards.
+  --job: run on to the end of the frame job that made the call (FRAME_JOB's return), not only to the call's own return.
+Results of `check` (--out, JSON): per function its entries, comparisons, first difference and block coverage; and the functions the run
+entered that the layer does not hold. A run may end at a system call (`STOP`): the thread went to wait, and what ran before it counts.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import driver  # noqa: E402
+import frame_trace as ft  # noqa: E402
+import full_snapshot as fs  # noqa: E402
+import xlate  # noqa: E402
+
+RUNNER_CPP = os.path.join(HERE, "native_replay.cpp")
+PAGE = 0x1000
+# Every per-frame object (match::Player, match::Sub, the referee, the analyze and replay listeners) is stepped by a job of the worker
+# loop 0x141B376D0, which calls the listener dispatch 0x141B4F930. This is the return address of the listener call in it: the job is done.
+FRAME_JOB = 0x141B4FA71
+# RtlEnterCriticalSection and RtlLeaveCriticalSection behind PES's lock wrappers: the layer's models leave the lock's own words alone
+# (import_stubs.json: one thread, nothing waits), so these two differ from the system's by design.
+LOCK_WRAPPERS = {"0x1403FF430", "0x1403FF490"}
+
+
+def unpack(capture, work):
+    """The directory holding CAPTURE's index, call and memory, in full; a packed mem.bin is unpacked under work."""
+    full = os.path.join(capture, "mem.bin")
+    index = json.load(open(os.path.join(capture, "index.json")))
+    if os.path.exists(full) and "slim" not in index:
+        return capture, False
+    os.makedirs(work, exist_ok=True)
+    for name in ("call.bin", "index.json"):
+        shutil.copy(os.path.join(capture, name), work)
+    subprocess.run(["zstd", "-q", "-d", "-T1", "--sparse", "-f", "-o", os.path.join(work, "mem.bin"),
+                    os.path.realpath(full + ".zst")], check=True)
+    return work, True
+
+
+def hooks_of(capture):
+    for d in (capture, os.path.dirname(os.path.realpath(capture)), os.path.dirname(os.path.abspath(capture))):
+        if os.path.exists(os.path.join(d, "hooks.cfg")):
+            return ft.hook_bytes(os.path.join(d, "hooks.cfg"))
+    return {}
+
+
+def write_inputs(d, image):
+    """native_maps.txt (the pages: from the capture, or the game's code from the image file, which holds no hook patches) and
+    native_ctx.bin (the call's registers)."""
+    sm = fs.SnapMem(d, image=image)
+    runs = []
+    for m in sorted(sm.index["mappings"], key=lambda m: m["va"]):
+        for page in range(m["va"], m["va"] + m["size"], PAGE):
+            rva = page - fs.IMAGE_BASE
+            if 0 <= rva < sm.image.size_of_image and rva not in fs.UNSERVABLE_RVA and sm.image.is_code(rva):
+                src, off = 1, rva
+            elif sm._captured_page(page):
+                src, off = 0, m["off"] + page - m["va"]
+            elif sm._served(page):
+                src, off = 1, rva
+            else:
+                continue
+            if runs and runs[-1][3] == src and runs[-1][0] + runs[-1][1] == page and runs[-1][2] + runs[-1][1] == off:
+                runs[-1][1] += PAGE
+            else:
+                runs.append([page, PAGE, off, src])
+    with open(os.path.join(d, "native_maps.txt"), "w") as f:
+        f.writelines("%x %x %x %d\n" % tuple(r) for r in runs)
+    c = ft.load_recorded_call(d)
+    with open(os.path.join(d, "native_ctx.bin"), "wb") as f:
+        f.write(struct.pack("<5Q", c["entry"], c["ret"], c["teb"], c["flags"], c["mxcsr"]))
+        f.write(struct.pack("<16Q", *[c["gpr"][r] for r in ft.GPR_ORDER]) + b"".join(x.to_bytes(16, "little") for x in c["xmm"]))
+    return sm, c
+
+
+def frames(sm, call, image):
+    """[(stack slot, return address, function)] of the captured thread, innermost first: the words a CALL precedes."""
+    pd, out = xlate.pdata_of(image), []
+    base = sm.u64(call["teb"] + 8)
+    for slot in range(call["gpr"]["rsp"], base, 8):
+        va = sm.u64(slot)
+        if va is None or not (driver.CODE_LO <= va < driver.CODE_HI or xlate.COMPUTED_RET_RANGES[0][0] <= va < xlate.COMPUTED_RET_RANGES[0][1]):
+            continue
+        b = sm.read(va - 7, 7)
+        if b and (b[2] == 0xE8 or any(b[7 - n:][k] == 0xFF and (b[7 - n:][k + 1] >> 3) & 7 == 2 for n in (2, 3, 4, 6, 7)
+                                      for k in (0, 1) if len(b[7 - n:]) > k + 1 and (k == 0 or b[7 - n:][0] & 0xF0 == 0x40))):
+            out.append((slot, va, pd.containing(va)))
+    return out
+
+
+def build_runner(lib, out_dir, cxx):
+    """The runner linked with the translated library, rebuilt when either changed."""
+    os.makedirs(out_dir, exist_ok=True)
+    exe = os.path.join(out_dir, "native_replay")
+    newest = max(os.path.getmtime(p) for p in (RUNNER_CPP, lib))
+    if not os.path.exists(exe) or os.path.getmtime(exe) < newest:
+        subprocess.run([cxx, "-std=c++20", "-O1", "-static-pie", "-fPIE", "-I", driver.TRANSLATED_DIR, "-o", exe, RUNNER_CPP,
+                        "-Wl,--wrap=_Z19pes_dispatch_lookupm", lib], check=True)
+    return exe
+
+
+def read_check(d, image):
+    """The runner's native_check.txt as {"functions": {VA: {...}}, "absent": [VA, ...]}, with the blocks the run executed."""
+    functions, absent, ran = {}, [], []
+    with open(os.path.join(d, "native_check.txt")) as f:
+        for line in f:
+            p = line.rstrip("\n").split(" ", 6)
+            if p[0] == "F":
+                functions["0x%X" % int(p[1], 16)] = {"entered": int(p[2]), "checked": int(p[3]), "same": int(p[4]), "scratch": int(p[5]),
+                                                     "difference": p[6]}
+            elif p[0] == "A":
+                absent.append("0x%X" % int(p[1], 16))
+            else:
+                ran.append("0x%X" % int(p[1], 16))
+    for va, rt in driver.block_coverage(image, list(functions), ran).items():
+        if isinstance(rt, tuple):
+            functions[va]["blocks"] = list(rt)
+    return {"functions": functions, "absent": absent}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("mode", choices=("check", "run", "stack"))
+    ap.add_argument("capture")
+    ap.add_argument("--image", default=os.environ.get("PES_EXE"))
+    ap.add_argument("--lib", help="libpestranslated.a of the build to check")
+    ap.add_argument("--per", type=int, default=2, help="comparisons per function")
+    ap.add_argument("--job", action="store_true")
+    ap.add_argument("--work", default=None, help="scratch directory for a packed capture (default: OUT's directory)")
+    ap.add_argument("--out", default="native_check.json")
+    ap.add_argument("--cxx", default="g++")
+    a = ap.parse_args()
+    if not a.image:
+        ap.error("--image or PES_EXE")
+    if a.mode != "stack" and not a.lib:
+        ap.error("--lib")
+    out_dir = os.path.dirname(os.path.abspath(a.out))
+    d, unpacked = unpack(a.capture, a.work or os.path.join(out_dir, "native_capture"))
+    try:
+        sm, call = write_inputs(d, a.image)
+        chain = frames(sm, call, a.image)
+        if a.mode == "stack":
+            for slot, va, fn in chain:
+                print("%#x  returns to %#x in %s" % (slot, va, "%#x" % fn if isinstance(fn, int) else fn))
+            return 0
+        slot = 0
+        if a.job:
+            slot = next((s for s, va, _ in chain if va == FRAME_JOB), None)
+            if slot is None:
+                raise SystemExit("native_replay: the captured call was not made by a frame job")
+        with open(os.path.join(d, "native_starts.txt"), "w") as f:
+            f.writelines("%x\n" % va for va in sorted(set(xlate.pdata_of(a.image).ends) | {int(v[7:-4], 16) for _, _, fs_ in os.walk(driver.TRANSLATED_DIR)
+                                                                                        for v in fs_ if re.match(r"pes_fn_[0-9A-F]+\.cpp$", v)}))
+        exe = build_runner(a.lib, os.path.join(out_dir, "native_build"), a.cxx)
+        # -R: a fixed layout, so the program never lands on a snapshot range
+        ran = subprocess.run(["setarch", "-R", exe, d, a.image, a.mode, "%x" % slot, str(a.per)], capture_output=True, text=True)
+        print(ran.stdout + ran.stderr, end="")
+        if a.mode == "run" or ran.returncode:
+            return ran.returncode
+        doc = read_check(d, a.image)
+        doc["capture"] = "/".join(os.path.normpath(a.capture).split(os.sep)[-2:])
+        doc["run"] = ran.stdout.splitlines()[0]
+        with open(a.out, "w") as f:
+            json.dump(doc, f, indent=1)
+        bad = {va: r for va, r in doc["functions"].items() if r["checked"] != r["same"] and va not in LOCK_WRAPPERS}
+        for va, r in sorted(bad.items()):
+            print("DIFFERS %s %d of %d: %s" % (va, r["checked"] - r["same"], r["checked"], r["difference"]))
+        blocks = [r["blocks"] for r in doc["functions"].values() if r["checked"] and r["checked"] == r["same"] and "blocks" in r]
+        print("%s: %d functions identical (%d of %d blocks run; %d leave another value in an unused rax or xmm0), %d differ, "
+              "%d entered but not in the layer %s"
+              % (doc["capture"], len(blocks), sum(b[0] for b in blocks), sum(b[1] for b in blocks),
+                 sum(bool(r["scratch"]) for r in doc["functions"].values()), len(bad), len(doc["absent"]), " ".join(doc["absent"][:6])))
+        return 1 if bad else 0
+    finally:
+        if unpacked:
+            shutil.rmtree(d)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

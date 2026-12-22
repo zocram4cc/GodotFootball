@@ -125,7 +125,7 @@ class StandInForCallee:
 
 class FootprintSlim(unittest.TestCase):
     def setUp(self):
-        os.environ.pop("PES_EXE", None)  # SnapMem reads the game image from PES_EXE; these captures carry their own
+        os.environ["PES_EXE"] = ""  # no game image: these captures carry their own code
         self.tmp = tempfile.mkdtemp(prefix="slim_footprint_")
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.hooks = os.path.join(self.tmp, "hooks.cfg")

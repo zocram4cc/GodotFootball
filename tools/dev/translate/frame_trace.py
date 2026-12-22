@@ -823,11 +823,11 @@ def recorded_main(argv):
     ap.add_argument("--budget", type=int, default=INSTR_BUDGET)
     ap.add_argument("--out", default=None, help="trace directory: record the callees and deltas (needs --hooks)")
     ap.add_argument("--spec-dir", default=os.path.join(DIFF, "specs", "impure"))
-    ap.add_argument("--image", default=os.environ.get("PES_EXE"), help="the game image (flat pes_full.bin): required, the code the replay runs")
+    ap.add_argument("--image", default=os.environ.get("PES_EXE"), help="the game image (flat pes_full.bin), the code the replay runs: required; '' for a capture that carries its own code")
     ap.add_argument("--no-stubs", action="store_true",
                     help="footprint: every callee runs PES's image bytes; GF stand-ins (stubs.json) are not installed")
     a = ap.parse_args(argv)
-    if not a.image:
+    if a.image is None:
         ap.error("--image or PES_EXE")
     if a.out and not a.hooks:
         ap.error("--out needs --hooks: every hook entry must run its original bytes in the trace")

@@ -1,0 +1,543 @@
+// pes_native: runs a captured PES thread natively and checks the translated layer against it, function by function.
+//
+// The snapshot's pages are mapped (private, copy-on-write) at the addresses they had in the game, so PES's own machine code runs
+// on the CPU over its own memory, with no emulator, no import models and no relocation. Two modes, chosen by native_replay.py:
+//   run     the captured call to its return, with the pages it changed
+//   check   the call single-stepped once: every executed address is recorded, and at the first --per entries of every function the
+//           layer holds, two forked children run that function from that exact instant, PES's bytes in one and the translated C++
+//           in the other. The registers the ABI preserves and every byte written outside the dead stack must agree. RAX and XMM0
+//           are compared too, but a difference there alone is counted apart (`scratch`): a function that returns nothing leaves
+//           whatever the C runtime left, and one whose result is used shows in its caller's memory, which the same run compares.
+// So one capture tests every function under its frame, each on the real state PES gave it.
+//
+// Nothing the game's code does can reach the machine: a seccomp filter kills any system call whose instruction is not this
+// program's own, and the mappings are private.
+#include "pes_dispatch.hpp"
+#include "pes_native.hpp"
+#include "pes_state.hpp"
+#include <asm/prctl.h>
+#include <fcntl.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
+#include <map>
+#include <set>
+#include <stddef.h>
+#include <string>
+#include <sys/mman.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <ucontext.h>
+#include <setjmp.h>
+#include <signal.h>
+
+namespace {
+constexpr uint64_t kPage = 0x1000;
+constexpr uint64_t kCodeLo = 0x140001000, kCodeHi = 0x14252E800;        // PES's plain code (driver.CODE_LO, CODE_HI)
+constexpr uint64_t kPackedLo = 0x143D14000, kPackedHi = 0x15B952000;    // the packer's relocated code (.impdata)
+constexpr uint64_t kTebStackBase = 0x08, kTebStackLimit = 0x10;         // NT_TIB: the thread's stack range
+constexpr uint64_t kHomeSpace = 0x20;                                    // Windows x64: four slots above the return address
+constexpr uint64_t kTrapFlag = 0x100;                                    // RFLAGS.TF: a trap after every instruction
+constexpr uint64_t kPagePresent = 1ULL << 63, kPageFile = 1ULL << 61, kPageExclusive = 1ULL << 56;  // /proc/self/pagemap bits
+constexpr size_t kResultPages = 8192;  // pages one function may change and still be compared (32 MiB)
+constexpr unsigned kChildLimit_s = 20;  // a function that runs longer than this never returns
+constexpr size_t kPagemapChunk = 65536;
+
+struct Cpu {
+  uint64_t gpr[16];
+  uint64_t xmm[16][2];
+};
+struct Context {
+  uint64_t entry, ret, teb, flags, mxcsr;
+  Cpu cpu;
+};
+struct Run {
+  uint64_t va, size, offset;
+  int source;  // 0: mem.bin, 1: the game image
+};
+}  // namespace
+
+extern "C" {
+Cpu g_in, g_out;
+uint64_t g_target, g_flags, g_host_rsp;
+uint32_t g_host_mxcsr, g_game_mxcsr;
+void native_enter();
+void native_leave();
+extern char __executable_start, etext;
+}
+
+// native_enter loads g_in and jumps to g_target; the return slot holds native_leave, which stores the registers and comes back.
+asm(R"(
+.text
+.globl native_enter
+native_enter:
+  push %rbx; push %rbp; push %r12; push %r13; push %r14; push %r15
+  mov %rsp, g_host_rsp(%rip)
+  stmxcsr g_host_mxcsr(%rip)
+  ldmxcsr g_game_mxcsr(%rip)
+  lea g_in(%rip), %rax
+  movups 128(%rax), %xmm0;  movups 144(%rax), %xmm1;  movups 160(%rax), %xmm2;  movups 176(%rax), %xmm3
+  movups 192(%rax), %xmm4;  movups 208(%rax), %xmm5;  movups 224(%rax), %xmm6;  movups 240(%rax), %xmm7
+  movups 256(%rax), %xmm8;  movups 272(%rax), %xmm9;  movups 288(%rax), %xmm10; movups 304(%rax), %xmm11
+  movups 320(%rax), %xmm12; movups 336(%rax), %xmm13; movups 352(%rax), %xmm14; movups 368(%rax), %xmm15
+  mov 8(%rax), %rcx;   mov 16(%rax), %rdx;  mov 24(%rax), %rbx;  mov 32(%rax), %rsp
+  mov 40(%rax), %rbp;  mov 48(%rax), %rsi;  mov 56(%rax), %rdi;  mov 64(%rax), %r8
+  mov 72(%rax), %r9;   mov 80(%rax), %r10;  mov 88(%rax), %r11;  mov 96(%rax), %r12
+  mov 104(%rax), %r13; mov 112(%rax), %r14; mov 120(%rax), %r15
+  mov 0(%rax), %rax
+  push g_flags(%rip)
+  popfq
+  jmp *g_target(%rip)
+.globl native_leave
+native_leave:
+  mov %rax, g_out(%rip);      mov %rcx, g_out+8(%rip);   mov %rdx, g_out+16(%rip);  mov %rbx, g_out+24(%rip)
+  mov %rsp, g_out+32(%rip);   mov %rbp, g_out+40(%rip);  mov %rsi, g_out+48(%rip);  mov %rdi, g_out+56(%rip)
+  mov %r8, g_out+64(%rip);    mov %r9, g_out+72(%rip);   mov %r10, g_out+80(%rip);  mov %r11, g_out+88(%rip)
+  mov %r12, g_out+96(%rip);   mov %r13, g_out+104(%rip); mov %r14, g_out+112(%rip); mov %r15, g_out+120(%rip)
+  mov g_host_rsp(%rip), %rsp
+  pushq $0x202
+  popfq
+  movups %xmm0, g_out+128(%rip);  movups %xmm1, g_out+144(%rip);  movups %xmm2, g_out+160(%rip);  movups %xmm3, g_out+176(%rip)
+  movups %xmm4, g_out+192(%rip);  movups %xmm5, g_out+208(%rip);  movups %xmm6, g_out+224(%rip);  movups %xmm7, g_out+240(%rip)
+  movups %xmm8, g_out+256(%rip);  movups %xmm9, g_out+272(%rip);  movups %xmm10, g_out+288(%rip); movups %xmm11, g_out+304(%rip)
+  movups %xmm12, g_out+320(%rip); movups %xmm13, g_out+336(%rip); movups %xmm14, g_out+352(%rip); movups %xmm15, g_out+368(%rip)
+  ldmxcsr g_host_mxcsr(%rip)
+  pop %r15; pop %r14; pop %r13; pop %r12; pop %rbp; pop %rbx
+  ret
+)");
+
+namespace {
+
+Context g_ctx;
+std::vector<Run> g_runs;
+int g_mem_fd, g_image_fd, g_pagemap_fd;
+uint64_t g_stack_limit;
+sigjmp_buf g_stop;
+volatile sig_atomic_t g_guarded = 0;
+char g_why[256];  // why a run stopped
+
+double Now() {
+  timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
+}
+
+[[noreturn]] void Die(const char* what) {
+  dprintf(2, "pes_native: %s\n", what);
+  _exit(2);
+}
+
+template <class T>
+void ReadAll(const std::string& path, T& out) {
+  const int fd = open(path.c_str(), O_RDONLY);
+  if (fd < 0 || read(fd, &out, sizeof out) != (ssize_t)sizeof out) Die(("cannot read " + path).c_str());
+  close(fd);
+}
+
+void MapSnapshot(const std::string& dir) {
+  FILE* f = fopen((dir + "/native_maps.txt").c_str(), "r");
+  if (!f) Die("no native_maps.txt: run native_replay.py");
+  Run r;
+  while (fscanf(f, "%lx %lx %lx %d", &r.va, &r.size, &r.offset, &r.source) == 4) g_runs.push_back(r);
+  fclose(f);
+  for (const Run& m : g_runs)
+    if (mmap((void*)m.va, m.size, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_FIXED_NOREPLACE | MAP_NORESERVE,
+             m.source ? g_image_fd : g_mem_fd, (off_t)m.offset) != (void*)m.va) Die("a snapshot range is taken in this process");
+  // Windows commits a stack on demand: back the reserve the game's thread has not touched yet.
+  const uint64_t base = *(uint64_t*)(g_ctx.teb + kTebStackBase);
+  g_stack_limit = *(uint64_t*)(g_ctx.teb + kTebStackLimit) & ~(kPage - 1);
+  for (uint64_t p = g_stack_limit; p < base; p += kPage)
+    mmap((void*)p, kPage, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+}
+
+// Only this program's own instructions may enter the kernel.
+void ForbidGameSyscalls() {
+  const uint64_t lo = (uint64_t)&__executable_start, hi = (uint64_t)&etext;
+  if (lo >> 32 != hi >> 32) Die("the program straddles 4 GiB");
+  constexpr unsigned kIp = offsetof(seccomp_data, instruction_pointer);
+  sock_filter code[] = {
+      BPF_STMT(BPF_LD | BPF_W | BPF_ABS, kIp + 4),
+      BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (uint32_t)(lo >> 32), 0, 3),
+      BPF_STMT(BPF_LD | BPF_W | BPF_ABS, kIp),
+      BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)lo, 0, 1),
+      BPF_JUMP(BPF_JMP | BPF_JGT | BPF_K, (uint32_t)hi, 0, 1),
+      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRAP),
+      BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+  };
+  sock_fprog prog{sizeof code / sizeof *code, code};
+  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) || prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &prog)) Die("seccomp refused");
+}
+
+const char* Where(uint64_t rip, char (&buf)[64]) {
+  snprintf(buf, sizeof buf, "%#llx%s", (unsigned long long)rip,
+           rip >= (uint64_t)&__executable_start && rip < (uint64_t)&etext ? " (the translation)" : "");
+  return buf;
+}
+
+void OnFault(int sig, siginfo_t* info, void* v) {
+  const greg_t* g = ((ucontext_t*)v)->uc_mcontext.gregs;
+  char at[64];
+  if (!g_guarded) {
+    dprintf(2, "pes_native: signal %d outside a run at %s, address %p\n", sig, Where((uint64_t)g[REG_RIP], at), info->si_addr);
+    _exit(3);
+  }
+  const char* kind = sig == SIGSYS ? "a system call" : sig == SIGALRM ? "no return" : sig == SIGABRT ? "abort" : sig == SIGILL || sig == SIGTRAP ? "a trap"
+                     : sig == SIGFPE ? "a divide error" : "an unmapped address";
+  if (!g_why[0]) snprintf(g_why, sizeof g_why, "%s at %s (address %p)", kind, Where((uint64_t)g[REG_RIP], at), info->si_addr);
+  g_guarded = 0;
+  siglongjmp(g_stop, 1);
+}
+
+// The pages this process changed since it was forked (exclusive to it), or since the snapshot was mapped (no longer file pages).
+template <class F>
+void EachDirtyPage(bool since_fork, F&& f) {
+  static uint64_t e[kPagemapChunk];
+  const uint64_t want = kPagePresent | (since_fork ? kPageExclusive : 0);
+  const auto scan = [&](uint64_t va, uint64_t size) {
+    for (uint64_t o = 0; o < size;) {
+      const uint64_t n = std::min<uint64_t>((size - o) / kPage, kPagemapChunk);
+      const ssize_t got = pread(g_pagemap_fd, e, n * 8, (off_t)((va + o) / kPage * 8));
+      if (got <= 0) Die("pagemap");
+      for (uint64_t i = 0; i < (uint64_t)got / 8; ++i)
+        if ((e[i] & (want | kPageFile)) == want) f(va + o + i * kPage);
+      o += (uint64_t)got / 8 * kPage;
+    }
+  };
+  for (const Run& r : g_runs) scan(r.va, r.size);
+  scan(g_stack_limit, *(uint64_t*)(g_ctx.teb + kTebStackBase) - g_stack_limit);
+}
+
+bool Native(const Cpu& in, uint64_t target, uint64_t flags) {
+  g_in = in;
+  g_target = target;
+  g_flags = flags;
+  *(uint64_t*)in.gpr[4] = (uint64_t)native_leave;
+  g_why[0] = 0;
+  if (sigsetjmp(g_stop, 1)) return false;
+  g_guarded = 1;
+  native_enter();
+  g_guarded = 0;
+  if (g_out.gpr[4] != in.gpr[4] + 8) { snprintf(g_why, sizeof g_why, "returned with rsp off by %lld", (long long)(g_out.gpr[4] - in.gpr[4] - 8)); return false; }
+  return true;
+}
+
+// ---- the translated side ----
+PesState g_state;
+uint64_t g_missing = 0;
+
+bool Translated(const Cpu& in, uint64_t target) {
+  std::memcpy(g_state.gpr, in.gpr, sizeof g_state.gpr);
+  std::memcpy(g_state.xmm, in.xmm, sizeof g_state.xmm);
+  g_state.gs_base = g_ctx.teb;
+  g_why[0] = 0;
+  g_missing = 0;
+  if (sigsetjmp(g_stop, 1)) return false;
+  g_guarded = 1;
+  *(uint64_t*)in.gpr[4] = 0;  // the translated CALL pushes 0 where the CPU pushes the return address
+  pes_dispatch_lookup(target).fn(g_state);
+  g_guarded = 0;
+  return true;
+}
+
+void OnMissing(uint64_t t) {
+  g_missing = t;
+  snprintf(g_why, sizeof g_why, "reaches %#llx, which the layer does not hold", (unsigned long long)t);
+  g_guarded = 0;
+  siglongjmp(g_stop, 1);
+}
+
+// GF's own services replace PES's allocator and registry in production. Here the call must do what PES does, on PES's memory: it
+// runs PES's bytes at the address the dispatch asked for.
+uint64_t g_service_va = 0;
+void PesOwnService(PesState& s) {
+  sigjmp_buf outer;
+  std::memcpy(&outer, &g_stop, sizeof outer);
+  Cpu in;
+  std::memcpy(in.gpr, s.gpr, sizeof in.gpr);
+  std::memcpy(in.xmm, s.xmm, sizeof in.xmm);
+  const uint64_t slot = in.gpr[4];
+  const bool ok = Native(in, g_service_va, g_ctx.flags);
+  std::memcpy(&g_stop, &outer, sizeof outer);
+  if (!ok) siglongjmp(g_stop, 1);
+  g_guarded = 1;
+  *(uint64_t*)slot = 0;
+  std::memcpy(s.gpr, g_out.gpr, sizeof s.gpr);
+  std::memcpy(s.xmm, g_out.xmm, sizeof s.xmm);
+  s.gpr[4] = slot;
+}
+
+}  // namespace
+
+PesDispatch __real__Z19pes_dispatch_lookupm(uint64_t) __asm__("__real__Z19pes_dispatch_lookupm");
+PesDispatch __wrap__Z19pes_dispatch_lookupm(uint64_t t) __asm__("__wrap__Z19pes_dispatch_lookupm");
+PesDispatch __wrap__Z19pes_dispatch_lookupm(uint64_t t) {
+  const PesDispatch d = __real__Z19pes_dispatch_lookupm(t);
+  for (auto service : {pes_native_heap_alloc, pes_native_heap_free, pes_native_heap_owns, pes_native_heap_trim})
+    if (d.fn == service) {
+      g_service_va = t;
+      return {PesOwnService};
+    }
+  return d;
+}
+
+namespace {
+
+// ---- check: one stepped run, two children per tested entry ----
+struct Result {  // in shared memory, written by one child
+  bool ran, ok;
+  char why[sizeof g_why];
+  uint64_t missing;
+  Cpu out;
+  size_t pages;
+  uint64_t va[kResultPages];
+  uint8_t bytes[kResultPages][kPage];
+};
+struct Function {
+  int entered = 0, checked = 0, same = 0, scratch = 0;
+  std::string problem;  // the first difference; a scratch one only while there is no other
+  bool scratch_only = true;
+};
+Result *g_native, *g_translated;
+std::map<uint64_t, Function> g_functions;  // the functions the layer holds, by address
+std::set<uint64_t> g_absent;                // function starts entered that it does not hold
+std::set<uint64_t> g_starts;
+std::vector<bool> g_ran;  // by address - kCodeLo: executed (the plain code only)
+int g_per = 1;
+uint64_t g_prev = 0, g_steps = 0, g_until_rsp = 0;
+
+void Child(bool translated, const Cpu& in, uint64_t va, uint64_t flags) {
+  Result& r = *(translated ? g_translated : g_native);
+  alarm(kChildLimit_s);
+  r.ok = translated ? Translated(in, va) : Native(in, va, flags);
+  std::memcpy(r.why, g_why, sizeof r.why);
+  r.missing = g_missing;
+  if (translated) {
+    std::memcpy(r.out.gpr, g_state.gpr, sizeof r.out.gpr);
+    std::memcpy(r.out.xmm, g_state.xmm, sizeof r.out.xmm);
+  } else r.out = g_out;
+  r.pages = 0;
+  if (r.ok) EachDirtyPage(true, [&](uint64_t page) {
+      if (r.pages == kResultPages) { r.ok = false; snprintf(r.why, sizeof r.why, "changes more than %zu pages", kResultPages); return; }
+      if (r.pages > kResultPages) return;
+      r.va[r.pages] = page;
+      std::memcpy(r.bytes[r.pages++], (void*)page, kPage);
+    });
+  r.ran = true;
+  _exit(0);
+}
+
+const uint8_t* PageOf(const Result& r, uint64_t va) {
+  const uint64_t* e = r.va + r.pages;
+  const uint64_t* p = std::lower_bound(r.va, e, va);
+  return p != e && *p == va ? r.bytes[p - r.va] : (const uint8_t*)va;  // unchanged there: what this process still holds
+}
+
+constexpr const char* kRegisters[] = {"rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"};
+
+std::string RegistersDiffer(std::initializer_list<int> gprs, std::initializer_list<int> xmms) {
+  const Cpu &n = g_native->out, &t = g_translated->out;
+  char b[200];
+  for (int r : gprs)
+    if (n.gpr[r] != t.gpr[r]) {
+      snprintf(b, sizeof b, "%s %#llx, PES %#llx", kRegisters[r], (unsigned long long)t.gpr[r], (unsigned long long)n.gpr[r]);
+      return b;
+    }
+  for (int x : xmms)
+    if (std::memcmp(n.xmm[x], t.xmm[x], 16)) {
+      snprintf(b, sizeof b, "xmm%d %016llx%016llx, PES %016llx%016llx", x, (unsigned long long)t.xmm[x][1], (unsigned long long)t.xmm[x][0],
+               (unsigned long long)n.xmm[x][1], (unsigned long long)n.xmm[x][0]);
+      return b;
+    }
+  return "";
+}
+
+std::string Compare(const Cpu& in) {
+  const Result &n = *g_native, &t = *g_translated;
+  char b[200];
+  // The registers the Windows x64 ABI preserves over a call.
+  if (std::string kept = RegistersDiffer({3, 5, 6, 7, 12, 13, 14, 15}, {6, 7, 8, 9, 10, 11, 12, 13, 14, 15}); !kept.empty()) return kept;
+  std::set<uint64_t> pages(n.va, n.va + n.pages);
+  pages.insert(t.va, t.va + t.pages);
+  // Below the caller's frame, gone once the function returned; and the return slot with the home space above it, which the ABI
+  // gives to the callee as scratch.
+  const uint64_t dead_lo = g_stack_limit, dead_hi = in.gpr[4] + 8 + kHomeSpace;
+  for (uint64_t page : pages) {
+    const uint8_t *a = PageOf(n, page), *c = PageOf(t, page);
+    if (!std::memcmp(a, c, kPage)) continue;
+    for (uint64_t i = 0; i < kPage; ++i)
+      if (a[i] != c[i] && !(page + i >= dead_lo && page + i < dead_hi)) {
+        snprintf(b, sizeof b, "byte %#llx is %02x, PES writes %02x", (unsigned long long)(page + i), c[i], a[i]);
+        return b;
+      }
+  }
+  return "";
+}
+
+void CheckEntry(uint64_t va, const Cpu& in, uint64_t flags) {
+  Function& f = g_functions[va];
+  g_native->ran = g_translated->ran = false;
+  for (bool translated : {false, true}) {
+    const pid_t pid = (pid_t)syscall(SYS_fork);
+    if (pid == 0) Child(translated, in, va, flags);
+    int st;
+    waitpid(pid, &st, 0);
+    if (!translated && (!g_native->ran || !g_native->ok)) return;  // PES itself does not come back from here in one thread
+  }
+  ++f.checked;
+  std::string why = !g_translated->ran ? "the translation killed its process" : !g_translated->ok ? g_translated->why : Compare(in);
+  if (!why.empty()) {
+    if (f.problem.empty() || f.scratch_only) f.problem = why;
+    f.scratch_only = false;
+    return;
+  }
+  ++f.same;
+  if (std::string left = RegistersDiffer({0}, {0}); !left.empty()) {
+    ++f.scratch;
+    if (f.problem.empty()) f.problem = left;
+  }
+}
+
+bool AfterCallOrJump(uint64_t prev) {
+  const uint8_t* p = (const uint8_t*)prev;
+  if (*p == 0xF2 || *p == 0xF3) ++p;
+  if ((*p & 0xF0) == 0x40) ++p;
+  return *p == 0xE8 || *p == 0xE9 || *p == 0xEB || (*p == 0xFF && ((p[1] >> 3 & 7) == 2 || (p[1] >> 3 & 7) == 4)) || (*p & 0xF0) == 0x70 ||
+         (*p == 0x0F && (p[1] & 0xF0) == 0x80);
+}
+
+// After every instruction of the stepped run.
+void OnStep(int, siginfo_t*, void* v) {
+  ucontext_t* uc = (ucontext_t*)v;
+  greg_t* g = uc->uc_mcontext.gregs;
+  const uint64_t rip = (uint64_t)g[REG_RIP];
+  ++g_steps;
+  if (rip == (uint64_t)native_leave) {
+    g[REG_EFL] &= ~(greg_t)kTrapFlag;
+    return;
+  }
+  const bool plain = rip >= kCodeLo && rip < kCodeHi;
+  if (plain) g_ran[rip - kCodeLo] = true;
+  if ((plain || (rip >= kPackedLo && rip < kPackedHi)) && g_starts.count(rip) && (!g_prev || AfterCallOrJump(g_prev))) {
+    const auto it = g_functions.find(rip);
+    if (it == g_functions.end()) g_absent.insert(rip);
+    else if (it->second.entered++ < g_per) {
+      static constexpr int kOrder[] = {REG_RAX, REG_RCX, REG_RDX, REG_RBX, REG_RSP, REG_RBP, REG_RSI, REG_RDI,
+                                       REG_R8, REG_R9, REG_R10, REG_R11, REG_R12, REG_R13, REG_R14, REG_R15};
+      Cpu in;
+      for (int i = 0; i < 16; ++i) in.gpr[i] = (uint64_t)g[kOrder[i]];
+      std::memcpy(in.xmm, uc->uc_mcontext.fpregs->_xmm, sizeof in.xmm);
+      CheckEntry(rip, in, (uint64_t)g[REG_EFL] & ~kTrapFlag);
+    }
+  }
+  g_prev = (plain || rip >= kPackedLo) ? rip : 0;
+}
+
+void WriteChanges(const std::string& path, uint64_t slot) {
+  FILE* f = fopen(path.c_str(), "w");
+  long pages = 0, bytes = 0;
+  uint8_t before[kPage];
+  EachDirtyPage(false, [&](uint64_t page) {
+    ++pages;
+    const auto r = std::upper_bound(g_runs.begin(), g_runs.end(), page, [](uint64_t a, const Run& m) { return a < m.va; }) - 1;
+    if (r < g_runs.begin() || page >= r->va + r->size) std::memset(before, 0, kPage);
+    else if (pread(r->source ? g_image_fd : g_mem_fd, before, kPage, (off_t)(r->offset + page - r->va)) != (ssize_t)kPage) Die("snapshot page");
+    for (uint64_t i = 0; i < kPage; ++i) {
+      const uint8_t now = ((const uint8_t*)page)[i];
+      if (now != before[i] && !(page + i >= g_stack_limit && page + i < slot + 8)) { fprintf(f, "%llx %02x\n", (unsigned long long)(page + i), now); ++bytes; }
+    }
+  });
+  fclose(f);
+  printf("%ld pages touched, %ld live bytes changed\n", pages, bytes);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  if (argc < 5) Die("usage: native_replay SNAPSHOT_DIR IMAGE run|check RETURN_SLOT(hex, 0: the call's own) [N]");
+  const std::string dir = argv[1], mode = argv[3];
+  const int n = argc > 5 ? atoi(argv[5]) : 1;
+  ReadAll(dir + "/native_ctx.bin", g_ctx);
+  g_mem_fd = open((dir + "/mem.bin").c_str(), O_RDONLY);
+  g_image_fd = open(argv[2], O_RDONLY);
+  g_pagemap_fd = open("/proc/self/pagemap", O_RDONLY);
+  if (g_mem_fd < 0 || g_image_fd < 0 || g_pagemap_fd < 0) Die("cannot open the snapshot, the image or the pagemap");
+  constexpr size_t kAltStack = 1 << 20;
+  stack_t ss{};
+  ss.ss_sp = mmap(nullptr, kAltStack, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  ss.ss_size = kAltStack;
+  g_native = (Result*)mmap(nullptr, 2 * sizeof(Result), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+  g_translated = g_native + 1;
+  if (mode == "check") {
+    g_ran.resize(kCodeHi - kCodeLo);
+    FILE* f = fopen((dir + "/native_starts.txt").c_str(), "r");
+    if (!f) Die("no native_starts.txt");
+    unsigned long long va;
+    while (fscanf(f, "%llx", &va) == 1) {
+      g_starts.insert(va);
+      if (__real__Z19pes_dispatch_lookupm(va).fn) g_functions[va];
+    }
+    fclose(f);
+  }
+  MapSnapshot(dir);
+  sigaltstack(&ss, nullptr);
+  struct sigaction sa{};
+  sa.sa_sigaction = OnFault;
+  sa.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_NODEFER;
+  for (int sig : {SIGSEGV, SIGILL, SIGBUS, SIGFPE, SIGTRAP, SIGABRT, SIGALRM, SIGSYS}) sigaction(sig, &sa, nullptr);
+  syscall(SYS_arch_prctl, ARCH_SET_GS, g_ctx.teb);
+  g_game_mxcsr = (uint32_t)g_ctx.mxcsr;
+  g_state.mem.flat = (uint8_t*)1;  // every address is itself: the translated code works on the mapped snapshot
+  g_state.mem.flat_base = 1;
+  g_state.mem.flat_size = ~0ULL >> 1;
+  pes_dispatch_missing_handler = OnMissing;
+  ForbidGameSyscalls();
+
+  const uint64_t asked = strtoull(argv[4], nullptr, 16);
+  const uint64_t slot = asked ? asked : g_ctx.cpu.gpr[4];
+  Cpu in = g_ctx.cpu;
+  // The run ends when the frame holding `slot` returns: that return address, not the call's own, is replaced.
+  const uint64_t own = *(uint64_t*)in.gpr[4];
+  g_in = in;
+  g_target = g_ctx.entry;
+  g_flags = g_ctx.flags;
+  *(uint64_t*)slot = (uint64_t)native_leave;
+  if (slot != in.gpr[4] && own != g_ctx.ret) Die("the captured return address is not the snapshot's");
+
+  if (mode == "check") {
+    g_per = n;
+    sa.sa_sigaction = OnStep;
+    sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
+    sigaction(SIGTRAP, &sa, nullptr);
+    g_flags |= kTrapFlag;
+  }
+  const double t0 = Now();
+  if (sigsetjmp(g_stop, 1)) {
+    printf("STOP %s after %llu steps\n", g_why, (unsigned long long)g_steps);
+    if (mode != "check") return 1;
+  } else {
+    g_guarded = 1;
+    native_enter();
+    g_guarded = 0;
+    printf("returned rax %016llx xmm0 %016llx%016llx rsp %+lld in %.1f us\n", (unsigned long long)g_out.gpr[0], (unsigned long long)g_out.xmm[0][1],
+           (unsigned long long)g_out.xmm[0][0], (long long)(g_out.gpr[4] - slot), (Now() - t0) * 1e6);
+  }
+  if (mode == "run") WriteChanges(dir + "/native_writes.txt", slot);
+  if (mode == "check") {
+    FILE* f = fopen((dir + "/native_check.txt").c_str(), "w");
+    long checked = 0, same = 0;
+    for (const auto& [va, fn] : g_functions)
+      if (fn.entered) {
+        fprintf(f, "F %llx %d %d %d %d %s\n", (unsigned long long)va, fn.entered, fn.checked, fn.same, fn.scratch, fn.problem.c_str());
+        checked += fn.checked > 0;
+        same += fn.checked && fn.checked == fn.same;
+      }
+    for (uint64_t va : g_absent) fprintf(f, "A %llx\n", (unsigned long long)va);
+    for (uint64_t i = 0; i < g_ran.size(); ++i)
+      if (g_ran[i]) fprintf(f, "X %llx\n", (unsigned long long)(kCodeLo + i));
+    fclose(f);
+    printf("%llu instructions, %zu functions entered that the layer lacks, %ld checked, %ld identical, %.1f s\n", (unsigned long long)g_steps,
+           g_absent.size(), checked, same, Now() - t0);
+  }
+  return 0;
+}
