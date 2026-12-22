@@ -76,6 +76,28 @@ CCMAP = {
 }
 
 
+FLAG_BIT = {"cf": 1, "zf": 2, "sf": 4, "of": 8, "pf": 16}
+ALL_FLAGS = 31
+CC_FLAGS = {"z": 2, "nz": 2, "c": 1, "nc": 1, "a": 3, "be": 3, "l": 12, "ge": 12, "le": 14, "g": 14, "s": 4, "ns": 4, "p": 16, "np": 16,
+            "o": 8, "no": 8}  # the flags each condition reads, as FLAG_BIT masks
+
+# SSE instructions `op xmm, xmm/mem[, imm]` whose result is the instruction's own (emit_sse), and those that answer in a general register.
+SSE_OPS = frozenset("""
+    ADDPS ADDPD ADDSS ADDSD SUBPS SUBPD SUBSS SUBSD MULPS MULPD MULSS MULSD DIVPS DIVPD DIVSS DIVSD MINPS MINPD MINSS MINSD MAXPS MAXPD
+    MAXSS MAXSD SQRTPS SQRTPD SQRTSS SQRTSD RCPPS RCPSS RSQRTPS RSQRTSS HADDPS HADDPD UNPCKLPS UNPCKHPS UNPCKLPD UNPCKHPD SHUFPS SHUFPD
+    PSHUFD PSHUFLW PSHUFHW PSHUFB PUNPCKLBW PUNPCKLWD PUNPCKLDQ PUNPCKLQDQ PUNPCKHBW PUNPCKHWD PUNPCKHDQ PUNPCKHQDQ PACKSSWB PACKSSDW
+    PACKUSWB PACKUSDW PADDB PADDW PADDD PADDQ PSUBB PSUBW PSUBD PSUBQ PMULLW PMULHW PMULHUW PMULLD PMULUDQ PMULDQ PMADDWD PCMPEQB PCMPEQW
+    PCMPEQD PCMPGTB PCMPGTW PCMPGTD PMINUB PMAXUB PMINSW PMAXSW PMINSD PMAXSD PMINUD PMAXUD PAVGB PAVGW PSADBW PSLLW PSLLD PSLLQ PSRLW
+    PSRLD PSRLQ PSRAW PSRAD PSLLDQ PSRLDQ PALIGNR PMOVSXBW PMOVSXBD PMOVSXWD PMOVSXDQ PMOVZXBW PMOVZXBD PMOVZXWD PMOVZXDQ MOVHLPS MOVLHPS
+    MOVSHDUP MOVSLDUP MOVDDUP CVTPS2PD CVTPD2PS CVTDQ2PS CVTDQ2PD CVTPS2DQ CVTTPS2DQ CVTPD2DQ CVTTPD2DQ CVTSS2SD CVTSD2SS PINSRW ROUNDSS
+    ROUNDSD ROUNDPS ROUNDPD""".split())
+SSE_COMPARE = re.compile(r"^CMP(EQ|LT|LE|UNORD|NEQ|NLT|NLE|ORD)(PS|PD|SS|SD)$")
+SSE_TO_GPR = frozenset("CVTSS2SI CVTTSS2SI CVTSD2SI CVTTSD2SI MOVMSKPS MOVMSKPD PMOVMSKB PEXTRW".split())
+SSE_BITWISE = frozenset("ANDPS ANDPD PAND ORPS ORPD POR XORPS XORPD PXOR ANDNPS ANDNPD PANDN".split())
+SSE_MOVES = frozenset("""MOVSS MOVSD MOVD MOVQ MOVAPS MOVUPS MOVAPD MOVUPD MOVDQA MOVDQU MOVHPS MOVHPD MOVLPS MOVLPD
+    COMISS UCOMISS COMISD UCOMISD CVTSI2SS CVTSI2SD""".split())
+
+
 def cc_of(mnem):
     m = mnem.upper()
     if m.startswith("J"):
@@ -357,6 +379,70 @@ def reaching_defs(lines, jmpreg):
                 before[j] = new
                 work.append(j)
     return before
+
+
+def flag_use(m, ops):
+    """(read, killed) FLAG_BIT masks of one instruction. A flag it may leave as it was (a shift or rotate by CL, whose count can be
+    zero) or leaves undefined is not killed: the earlier value stays live through it."""
+    if m.startswith("LOCK "):
+        m = m[5:]
+    if m in ("ADD", "SUB", "CMP", "TEST", "AND", "OR", "XOR", "NEG", "XADD", "CMPXCHG", "COMISS", "UCOMISS", "COMISD", "UCOMISD", "POPFQ"):
+        return 0, ALL_FLAGS
+    if m in ("ADC", "SBB"):
+        return FLAG_BIT["cf"], ALL_FLAGS
+    if m in ("INC", "DEC"):
+        return 0, ALL_FLAGS & ~FLAG_BIT["cf"]
+    if m in ("SHL", "SHR", "SAR"):
+        fixed = len(ops) == 1 or (is_imm(ops[1]) and imm_val(ops[1]) & 31)
+        return 0, ALL_FLAGS if fixed else 0
+    if m in ("IMUL", "MUL"):
+        return 0, FLAG_BIT["cf"] | FLAG_BIT["of"]
+    if m in ("STC", "CLC", "BT", "BTC", "BTR", "BTS"):
+        return 0, FLAG_BIT["cf"]
+    if m in ("RCL", "RCR", "CMC"):
+        return FLAG_BIT["cf"], 0
+    if m == "PUSHFQ":
+        return ALL_FLAGS, 0
+    cc = cc_of(m)
+    return (CC_FLAGS[cc] if cc else 0), 0
+
+
+def live_flags(lines, jmpreg, at_exit=0):
+    """Per instruction, the flags some path after it reads before writing them again (a backward may-analysis over the CFG).
+    at_exit: the flags live where control leaves the function. The ABI passes none; the packer's code is not bound by it."""
+    at = {a: i for i, (a, _, _) in enumerate(lines)}
+    succ, use = [], []
+    for i, (a, m, ops) in enumerate(lines):
+        info, out, leaves = jmpreg.get(a), [], False
+        if m == "JMP":
+            if info and info.get("words"):
+                out = [info["base"] + w for w in info["words"]] + [info["default"]]
+            else:
+                out = [imm_val(ops[0])] if ops and is_imm(ops[0]) else [None]
+        elif m == "RET":
+            out = [None]
+        else:
+            out = [lines[i + 1][0]] if i + 1 < len(lines) else [None]
+            if (m.startswith("J") or m == "LOOP") and ops and is_imm(ops[0]):
+                out.append(imm_val(ops[0]))
+        leaves = any(t not in at for t in out)
+        succ.append((tuple(at[t] for t in out if t in at), at_exit if leaves else 0))
+        use.append(flag_use(m, ops))
+    before = [0] * len(lines)
+    after = [0] * len(lines)
+    changed = True
+    while changed:
+        changed = False
+        for i in range(len(lines) - 1, -1, -1):
+            live = succ[i][1]
+            for j in succ[i][0]:
+                live |= before[j]
+            after[i] = live
+            new = use[i][0] | (live & ~use[i][1])
+            if new != before[i]:
+                before[i] = new
+                changed = True
+    return after
 
 
 def image_value(em, d):
@@ -861,6 +947,7 @@ class Emitter:
         self.ro_tabs = {}  # (window VA, span) -> bytes of baked table windows
         self.sw_tabs = {}  # window VA -> span: the byte map / dword table of each resolved JMP-reg switch (prepass)
         self.live_ro = set()  # (site VA, read VA): live reads of a read-only image address no bake served (lint, LIVE_RO)
+        self.live = None  # live_flags(): per instruction, the flags a later one may read. None: all of them
 
     def note_live_ro(self, mp):
         """The read emitted live below goes through a base or index register that may hold an image VA (image_origins)
@@ -1057,15 +1144,17 @@ class Emitter:
         return "s.wr(%s, (uint64_t)(%s), %d);" % (a, expr, width // 8)
 
     # ---- integer ALU ----
-    def flag_zn(self, expr, width):
-        m = {8: "0xFF", 16: "0xFFFF", 32: "0xFFFFFFFF",
-             64: "0xFFFFFFFFFFFFFFFF"}[width]
-        return ["s.zf = (((uint64_t)(%s) & %sULL) == 0);" % (expr, m),
-                "s.sf = ((((uint64_t)(%s)) >> %d) & 1) != 0);" % (expr,
-                                                                  width - 1)]
+    def flags(self, **exprs):
+        """The statements setting the flags this instruction writes, for those a later instruction may read (live_flags)."""
+        live = ALL_FLAGS if self.live is None else self.live[self.cur]
+        return "".join(" s.%s = %s;" % (f, exprs[f]) for f in ("zf", "sf", "cf", "of", "pf") if f in exprs and FLAG_BIT[f] & live)
+
+    def result_flags(self, w, **more):
+        """flags() with ZF, SF and PF taken from the w-bit result _r."""
+        return self.flags(zf="(_r == 0)", sf="((_r >> %d) & 1)" % (w - 1), pf="!__builtin_parityll(_r & 0xFF)", **more)
 
     def emit_alu(self, mnem, ops):
-        """Integer ALU. Returns [str] or None to fall through."""
+        """Integer instructions. Returns [str], or None to fall through."""
         m = mnem.upper()
         if m in ("MOV", "MOVABS"):
             return self.do_mov(ops, 0)
@@ -1077,8 +1166,7 @@ class Emitter:
             return self.do_lea(ops)
         if m == "XCHG":
             return self.do_xchg(ops)
-        if m in ("ADD", "SUB", "CMP", "TEST", "AND", "OR", "XOR", "ADC",
-                 "SBB"):
+        if m in ("ADD", "SUB", "CMP", "TEST", "AND", "OR", "XOR", "ADC", "SBB"):
             return self.do_logical(m, ops)
         if m in ("INC", "DEC", "NEG", "NOT"):
             return self.do_unary(m, ops)
@@ -1094,11 +1182,10 @@ class Emitter:
             return ["s.cf = %s;" % {"STC": "true", "CLC": "false", "CMC": "!s.cf"}[m]]
         if m == "PUSHFQ":
             # RFLAGS as the flags the translator tracks (CF, PF, ZF, SF, OF) plus the always-set bit 1 and IF (user mode); AF, DF, TF read 0.
-            return ["s.gpr[4] -= 8;",
-                    "s.wr(s.gpr[4], 0x202ULL | (s.cf ? 1ULL : 0ULL) | (s.pf ? 4ULL : 0ULL) | (s.zf ? 0x40ULL : 0ULL)"
-                    " | (s.sf ? 0x80ULL : 0ULL) | (s.of ? 0x800ULL : 0ULL), 8);"]
+            return ["s.push(0x202ULL | (s.cf ? 1ULL : 0ULL) | (s.pf ? 4ULL : 0ULL) | (s.zf ? 0x40ULL : 0ULL)"
+                    " | (s.sf ? 0x80ULL : 0ULL) | (s.of ? 0x800ULL : 0ULL));"]
         if m == "POPFQ":
-            return ["{ uint64_t _f = s.rd(s.gpr[4], 8); s.gpr[4] += 8; s.cf = (_f & 1) != 0; s.pf = (_f & 4) != 0;"
+            return ["{ uint64_t _f = s.pop(); s.cf = (_f & 1) != 0; s.pf = (_f & 4) != 0;"
                     " s.zf = (_f & 0x40) != 0; s.sf = (_f & 0x80) != 0; s.of = (_f & 0x800) != 0; }"]
         if m in ("XADD", "CMPXCHG"):
             return self.do_xadd(m, ops)
@@ -1113,12 +1200,12 @@ class Emitter:
             return self.do_bit(m, ops)
         if m in ("CDQE", "CDQ", "CQO", "CWD", "CBW", "CWDE"):
             return self.do_extend(m)
-        if m in ("PUSH", "POP"):
-            return self.do_stack(m, ops)
+        if m == "PUSH":
+            return ["s.push(%s);" % self.val_of(ops[0], 64)]  # the operand is read before RSP moves (`push [rsp]`)
+        if m == "POP":
+            return [self.write(ops[0], "s.pop()", 64)]  # RSP moves before the value is written (`pop rsp`, `pop [rsp + 8]`)
         if m == "LEAVE":
-            return ["s.gpr[4] = s.gpr[5];",
-                    "s.gpr[5] = s.rd(s.gpr[4], 8);",
-                    "s.gpr[4] += 8;"]
+            return ["s.gpr[4] = s.gpr[5]; s.gpr[5] = s.pop();"]
         if m == "NOP":
             return ["(void)0;"]
         return None
@@ -1162,479 +1249,180 @@ class Emitter:
         # memory
         return self.mem_val(o, width, None)
 
+    def arg(self, op, w, written=False):
+        """val_of(op) as a value of w bits (a negative immediate is cut to them). written: the instruction also writes op, so an
+        absolute memory operand is read from live memory, never from the baked image."""
+        o = op.strip()
+        if is_imm(o):
+            return "%dULL" % (imm_val(o) & ((1 << w) - 1))
+        if written and "[" in o:
+            mp = parse_mem(o[o.find("[") + 1:o.rfind("]")])
+            if mp is not None and mp["absolute"] is not None:
+                return "s.rd(0x%XULL, %d)" % (mp["absolute"], w // 8)
+        return "(uint64_t)(%s)" % self.val_of(o, w)
+
+    def write(self, dst, expr, w):
+        """The statement storing the w-bit expr in a register or memory operand."""
+        return self.mem_store(dst[dst.find("["):], expr, w, None) if "[" in dst else reg_write(dst, expr)
+
     def do_mov(self, ops, ext):
         dst, src = ops[0], ops[1]
         w = self.op_width(dst, src)
         if "xmm" in dst.lower() or "xmm" in src.lower():
             return None  # vector path handles these
-        if w == 128:
-            # integer xmmword transfer (MOVAPS/MOVUPS on int data)
-            return self.do_mov128(dst, src)
         if "[" in dst:
-            inner = dst[dst.find("["):]
-            if ext == "sx" or ext == "zx":
-                v = self.val_of(src, w)
-                return [self.mem_store(inner, v, w, None)]
-            v = self.val_of(src, w)
-            return [self.mem_store(inner, v, w, None)]
-        if "[" in src:
-            inner = src[src.find("["):]
-            # MOVZX/MOVSX load as wide as the SOURCE operand (MOVZX eax, byte
-            # ptr [..] reads one byte); MOVSXD reads a dword.
-            sw = self.op_width(src) if ext else w
-            if ext == "sx" and sw == 64:
-                sw = 32
-            v = self.mem_val(inner, sw, None)
-            if ext == "sx":
-                v = sext(v, sw)
-            return [reg_write(dst, v)]
-        v = self.val_of(src, w)
-        if ext == "sx":
-            sw = self.op_width(src)
-            v = sext(v, sw)
-        return [reg_write(dst, v)]
-
-    def do_mov128(self, dst, src):
-        if "[" in dst:
-            inner = dst[dst.find("["):]
-            if "xmm" in src.lower():
-                x = int(src.lower()[3:])
-                return ["s.wr128(%s, s.xmm[%d][0] | "
-                        "((unsigned __int128)s.xmm[%d][1] << 64));"
-                        % (self.addr_expr(parse_mem(inner[1:-1])), x, x)]
-            return [self.mem_store(inner, self.val_of(src, 128), 128,
-                                   None)]
-        if "[" in src:
-            inner = src[src.find("["):]
-            x = int(dst.lower()[3:])
-            return ["{ unsigned __int128 _v = %s; s.xmm[%d][0] = "
-                    "(uint64_t)_v; s.xmm[%d][1] = (uint64_t)(_v >> 64); }"
-                    % (self.mem_val(inner, 128, None), x, x)]
-        xs, xd = int(src.lower()[3:]), int(dst.lower()[3:])
-        return ["s.xmm[%d][0] = s.xmm[%d][0]; s.xmm[%d][1] = s.xmm[%d][1];"
-                % (xd, xs, xd, xs)]
+            return [self.write(dst, self.val_of(src, w), w)]
+        # MOVZX/MOVSX read as many bytes as the SOURCE operand has (MOVZX eax, byte ptr [..] reads one); MOVSXD reads a dword.
+        sw = self.op_width(src) if ext else w
+        if ext == "sx" and "[" in src and sw == 64:
+            sw = 32
+        v = self.val_of(src, sw)
+        return [reg_write(dst, sext(v, sw) if ext == "sx" else v)]
 
     def do_lea(self, ops):
         dst, src = ops[0], ops[1]
-        inner = src[src.find("["):]
-        mp = parse_mem(inner[1:-1])
-        return [reg_write(dst, self.addr_expr(mp))]
+        mp = parse_mem(src[src.find("[") + 1:src.rfind("]")])
+        return [reg_write(dst, self.addr_expr(dict(mp, seg=None)))]  # an effective address leaves the segment base out
 
     def do_xchg(self, ops):
         a, b = ops[0], ops[1]
         w = self.op_width(a)
-        ta, tb = self.val_of(a, w), self.val_of(b, w)
-        out = []
-        if "[" in a:
-            out.append("{ uint64_t _t = %s; %s; %s; }" % (
-                ta, self.mem_store(a[a.find("["):], tb, w, None).rstrip(";"),
-                reg_write(b, "_t").rstrip(";")))
-        else:
-            out.append("{ uint64_t _t = %s; %s %s }" % (
-                ta, reg_write(a, tb).rstrip(";") + ";",
-                reg_write(b, "_t").rstrip(";") + ";"))
-        return out
+        return ["{ uint64_t _t = %s; %s %s }" % (self.arg(a, w, written=True), self.write(a, self.val_of(b, w), w), self.write(b, "_t", w))]
+
     def do_logical(self, m, ops):
         dst = ops[0]
         w = self.op_width(dst, ops[1] if len(ops) > 1 else None)
         if w == 128:
             return None
-        mm = {8: "0xFF", 16: "0xFFFF", 32: "0xFFFFFFFF",
-              64: "0xFFFFFFFFFFFFFFFF"}[w]
-        a = self.val_of(dst, w)
-        out = []
-        if m in ("CMP", "TEST"):
-            b = self.val_of(ops[1], w)
-            if m == "CMP":
-                # r = a - b; CF = a<b unsigned; OF = signed overflow
-                out.append("{ uint64_t _a = (uint64_t)(%s), _b = "
-                           "(uint64_t)(%s), _r = (_a - _b) & %sULL;"
-                           % (a, b, mm))
-                out.append("  s.zf = (_r == 0); s.sf = ((_r >> %d) & 1);"
-                           % (w - 1))
-                out.append("  s.cf = (_a & %sULL) < (_b & %sULL);"
-                           % (mm, mm))
-                out.append("  s.of = (((_a ^ _b) & (_a ^ _r)) >> %d) & 1; }"
-                           % (w - 1))
-            else:
-                out.append("{ uint64_t _r = ((uint64_t)(%s) & "
-                           "(uint64_t)(%s)) & %sULL;"
-                           % (a, b, mm))
-                out.append("  s.zf = (_r == 0); s.sf = ((_r >> %d) & 1);"
-                           % (w - 1))
-                out.append("  s.cf = false; s.of = false; }")
-            return out
-        if len(ops) > 1 and m in ("ADC", "SBB"):
-            b = self.val_of(ops[1], w)
-            c = "s.cf ? 1ULL : 0ULL"
-            if m == "ADC":
-                out.append("{ uint64_t _a = (uint64_t)(%s), _b = "
-                           "(uint64_t)(%s), _c = %s, _r = "
-                           "(_a + _b + _c) & %sULL;" % (a, b, c, mm))
-                out.append("  s.zf = (_r == 0); s.sf = ((_r >> %d) & 1);"
-                           % (w - 1))
-                out.append("  s.cf = (_r < (_a & %sULL)) || "
-                           "(_c && _r == (_a & %sULL));" % (mm, mm))
-                out.append("  s.of = (((_a ^ ~_b) & (_a ^ _r)) >> %d) & 1;"
-                           % (w - 1))
-            else:
-                out.append("{ uint64_t _a = (uint64_t)(%s), _b = "
-                           "(uint64_t)(%s), _c = %s, _r = "
-                           "(_a - _b - _c) & %sULL;" % (a, b, c, mm))
-                out.append("  s.zf = (_r == 0); s.sf = ((_r >> %d) & 1);"
-                           % (w - 1))
-                out.append("  s.cf = ((_a & %sULL) < "
-                           "(((_b + _c)) & %sULL));" % (mm, mm))
-                out.append("  s.of = (((_a ^ _b) & (_a ^ _r)) >> %d) & 1;"
-                           % (w - 1))
-        elif len(ops) > 1:
-            b = self.val_of(ops[1], w)
-            op = {"ADD": "+", "SUB": "-", "AND": "&", "OR": "|",
-                  "XOR": "^"}[m]
-            if m in ("AND", "OR", "XOR"):
-                out.append("{ uint64_t _r = ((uint64_t)(%s) %s "
-                           "(uint64_t)(%s)) & %sULL;" % (a, op, b, mm))
-                out.append("  s.zf = (_r == 0); s.sf = ((_r >> %d) & 1);"
-                           % (w - 1))
-                out.append("  s.cf = false; s.of = false;")
-            elif m == "ADD":
-                out.append("{ uint64_t _a = (uint64_t)(%s), _b = "
-                           "(uint64_t)(%s), _r = (_a + _b) & %sULL;"
-                           % (a, b, mm))
-                out.append("  s.zf = (_r == 0); s.sf = ((_r >> %d) & 1);"
-                           % (w - 1))
-                out.append("  s.cf = (_r < (_a & %sULL));" % mm)
-                out.append("  s.of = (((_a ^ ~_b) & (_a ^ _r)) >> %d) & 1;"
-                           % (w - 1))
-            else:  # SUB
-                out.append("{ uint64_t _a = (uint64_t)(%s), _b = "
-                           "(uint64_t)(%s), _r = (_a - _b) & %sULL;"
-                           % (a, b, mm))
-                out.append("  s.zf = (_r == 0); s.sf = ((_r >> %d) & 1);"
-                           % (w - 1))
-                out.append("  s.cf = ((_a & %sULL) < (_b & %sULL));" % (mm,
-                                                                        mm))
-                out.append("  s.of = (((_a ^ _b) & (_a ^ _r)) >> %d) & 1;"
-                           % (w - 1))
-        if m not in ("CMP", "TEST"):
-            if "[" in dst:
-                inner = dst[dst.find("["):]
-                out.append("  " + self.mem_store(inner, "_r", w, None))
-            else:
-                out.append("  " + reg_write(dst, "_r"))
-            out.append("}")
+        mm = "0x%XULL" % ((1 << w) - 1)
+        stores = m not in ("CMP", "TEST")
+        a, b = self.arg(dst, w, written=stores), self.arg(ops[1], w)
+        store = " " + self.write(dst, "_r", w) if stores else ""
+        if m in ("AND", "OR", "XOR", "TEST"):
+            fl = self.result_flags(w, cf="false", of="false")
+            if not fl and not store:
+                return ["(void)0;"]
+            op = {"AND": "&", "TEST": "&", "OR": "|", "XOR": "^"}[m]
+            return ["{ uint64_t _r = %s %s %s;%s%s }" % (a, op, b, fl, store)]
+        add = m in ("ADD", "ADC")
+        carry = " %s (uint64_t)s.cf" % ("+" if add else "-") if m in ("ADC", "SBB") else ""
+        # OF: both operands agree in sign and the result does not (add), or they differ and the result has b's sign (subtract).
+        of = "(((_a ^ %s_b) & (_a ^ _r)) >> %d) & 1" % ("~" if add else "", w - 1)
+        if carry:
+            cf = "(_r < _a || (s.cf && _r == _a))" if add else "(_a < _b || (s.cf && _a == _b))"
         else:
-            out.append("}")
-        return out
+            cf = "(_r < _a)" if add else "(_a < _b)"
+        fl = self.result_flags(w, cf=cf, of=of)
+        if not fl and not store:
+            return ["(void)0;"]
+        return ["{ uint64_t _a = %s, _b = %s, _r = (_a %s _b%s) & %s;%s%s }" % (a, b, "+" if add else "-", carry, mm, fl, store)]
+
     def do_unary(self, m, ops):
         dst = ops[0]
         w = self.op_width(dst)
-        mm = {8: "0xFF", 16: "0xFFFF", 32: "0xFFFFFFFF",
-              64: "0xFFFFFFFFFFFFFFFF"}[w]
-        a = self.val_of(dst, w)
-        if m == "INC":
-            out = ["{ uint64_t _a = (uint64_t)(%s), _r = (_a + 1) & %sULL;"
-                   % (a, mm),
-                   "  s.zf = (_r == 0); s.sf = ((_r >> %d) & 1);" % (w - 1),
-                   "  s.of = (_a == %sULL);" % (mm,)]
-        elif m == "DEC":
-            out = ["{ uint64_t _a = (uint64_t)(%s), _r = (_a - 1) & %sULL;"
-                   % (a, mm),
-                   "  s.zf = (_r == 0); s.sf = ((_r >> %d) & 1);" % (w - 1),
-                   "  s.of = (_a == 0);"]
-        elif m == "NEG":
-            out = ["{ uint64_t _a = (uint64_t)(%s), _r = (0ULL - _a) & %sULL;"
-                   % (a, mm),
-                   "  s.zf = (_r == 0); s.sf = ((_r >> %d) & 1);" % (w - 1),
-                   "  s.cf = (_a != 0);",
-                   "  s.of = (_a == (1ULL << %d));" % (w - 1)]
-        else:  # NOT: no flags
-            out = ["{ uint64_t _r = (~(uint64_t)(%s)) & %sULL;" % (a, mm)]
-        if "[" in dst:
-            out.append("  " + self.mem_store(dst[dst.find("["):], "_r", w,
-                                              None))
+        mm, top = "0x%XULL" % ((1 << w) - 1), "0x%XULL" % (1 << (w - 1))
+        a, store = self.arg(dst, w, written=True), self.write(dst, "_r", w)
+        if m == "NOT":
+            return ["{ uint64_t _r = ~%s & %s; %s }" % (a, mm, store)]
+        if m == "NEG":
+            r, fl = "(0ULL - _a)", self.result_flags(w, cf="(_a != 0)", of="(_a == %s)" % top)
+        elif m == "INC":  # CF is untouched; OF: the largest positive value became the smallest negative one
+            r, fl = "(_a + 1)", self.result_flags(w, of="(_r == %s)" % top)
         else:
-            out.append("  " + reg_write(dst, "_r"))
-        out.append("}")
-        return out
+            r, fl = "(_a - 1)", self.result_flags(w, of="(_a == %s)" % top)
+        return ["{ uint64_t _a = %s, _r = %s & %s;%s %s }" % (a, r, mm, fl, store)]
 
     def do_shift(self, m, ops):
+        """SHL, SHR, SAR. x86 masks the count to 5 bits (6 for 64-bit operands), so a byte or word shifted by 8 to 31 is zeroed
+        (SHL, SHR) or sign-filled (SAR). A zero count changes no flag; OF is defined for a count of 1 only."""
         dst = ops[0]
         w = self.op_width(dst)
-        mm = {8: "0xFF", 16: "0xFFFF", 32: "0xFFFFFFFF",
-              64: "0xFFFFFFFFFFFFFFFF"}[w]
-        a = self.val_of(dst, w)
-        c = self.val_of(ops[1], 8) if len(ops) > 1 else "1ULL"
-        # x86 masks a count to 5 bits (6 for 64-bit operands). A byte or word shifted by 8 to 31 is zeroed (SHL, SHR) or
-        # sign-filled (SAR), so the count is never reduced to the operand width.
+        mm, cmask = "0x%XULL" % ((1 << w) - 1), 63 if w == 64 else 31
+        a, store = self.arg(dst, w, written=True), self.write(dst, "_r", w)
+        c = ops[1].strip() if len(ops) > 1 else "1"
+        n = "%d" % (imm_val(c) & cmask) if is_imm(c) else "_n"
+        if n == "0":
+            return ["{ uint64_t _r = %s; %s }" % (a, store)] if w == 32 and "[" not in dst else ["(void)0;"]
         if m == "SHL":
-            r = "((_a << (_c & %d)) & %sULL)" % (0x1F if w < 64 else 0x3F,
-                                                 mm)
+            r, cf, of = "(_a << %s) & %s" % (n, mm), "(%s <= %d && ((_a >> (%d - %s)) & 1))" % (n, w, w, n), \
+                "((_r ^ _a) >> %d) & 1" % (w - 1)
         elif m == "SHR":
-            r = "((_a & %sULL) >> (_c & %d))" % (mm,
-                                                 0x1F if w < 64 else 0x3F)
+            r, cf, of = "_a >> %s" % n, "(_a >> (%s - 1)) & 1" % n, "(_a >> %d) & 1" % (w - 1)
         else:
-            # SAR: sign-extend the w-bit value to 64 first (arithmetic
-            # shift of the signed value), then shift right arithmetically.
-            r = "((uint64_t)((((int64_t)((uint64_t)(_a) << %d)) >> %d) >> " \
-                "(_c & %d)) & %sULL)" % (64 - w, 64 - w,
-                                         0x1F if w < 64 else 0x3F, mm)
-        out = ["{ uint64_t _a = (uint64_t)(%s), _c = (uint64_t)(%s) & 0xFF;"
-               % (a, c),
-               "  uint64_t _r = %s;" % r,
-               "  s.zf = (_r == 0); s.sf = ((_r >> %d) & 1);" % (w - 1),
-               "  s.cf = false; s.of = false;"]
-        if "[" in dst:
-            out.append("  " + self.mem_store(dst[dst.find("["):], "_r", w,
-                                              None))
-        else:
-            out.append("  " + reg_write(dst, "_r"))
-        out.append("}")
-        return out
+            a = "(uint64_t)%s" % sext(a, w)
+            r, cf, of = "(uint64_t)((int64_t)_a >> %s) & %s" % (n, mm), "((int64_t)_a >> (%s - 1)) & 1" % n, "false"
+        if n != "_n":
+            return ["{ uint64_t _a = %s, _r = %s;%s %s }" % (a, r, self.result_flags(w, cf=cf, of=of), store)]
+        fl = self.result_flags(w, cf=cf, of="(%s)" % of)
+        return ["{ uint64_t _n = s.gpr[1] & %d, _a = %s, _r = %s;%s %s }" % (cmask, a, r, " if (_n) {%s }" % fl if fl else "", store)]
 
     def do_rotate(self, m, ops):
         dst = ops[0]
         w = self.op_width(dst)
-        mm = {8: "0xFF", 16: "0xFFFF", 32: "0xFFFFFFFF",
-              64: "0xFFFFFFFFFFFFFFFF"}[w]
-        a = self.val_of(dst, w)
-        c = self.val_of(ops[1], 8) if len(ops) > 1 else "1ULL"
+        mm = "0x%XULL" % ((1 << w) - 1)
         # Count masked to 5 bits (6 for 64-bit), then taken modulo the width.
-        cmask = 63 if w == 64 else 31
-        if m == "ROR":
-            rot = "(((_a >> _k) | (_a << (%d - _k))) & %sULL)" % (w, mm)
-        else:
-            rot = "(((_a << _k) | (_a >> (%d - _k))) & %sULL)" % (w, mm)
-        out = ["{ uint64_t _a = (uint64_t)(%s) & %sULL, _n = (uint64_t)(%s) & %dULL;"
-               % (a, mm, c, cmask),
-               "  uint64_t _k = _n %% %d;" % w,
-               "  uint64_t _r = _k ? %s : _a;" % rot]
-        msb = "((_r >> %d) & 1)" % (w - 1)
-        if m == "ROR":
-            out.append("  if (_n) { s.cf = %s != 0;" % msb)
-            out.append("    if (_n == 1) s.of = (%s ^ ((_r >> %d) & 1)) != 0; }"
-                       % (msb, w - 2))
-        else:
-            out.append("  if (_n) { s.cf = (_r & 1) != 0;")
-            out.append("    if (_n == 1) s.of = (%s ^ (_r & 1)) != 0; }" % msb)
-        if "[" in dst:
-            out.append("  " + self.mem_store(dst[dst.find("["):], "_r", w, None))
-        else:
-            out.append("  " + reg_write(dst, "_r"))
-        out.append("}")
-        return out
+        c = self.arg(ops[1], 8) if len(ops) > 1 else "1ULL"
+        r = "((_a >> _k) | (_a << (%d - _k)))" % w if m == "ROR" else "((_a << _k) | (_a >> (%d - _k)))" % w
+        top = "((_r >> %d) & 1)" % (w - 1)
+        cf, of = (top, "(%s ^ ((_r >> %d) & 1))" % (top, w - 2)) if m == "ROR" else ("(_r & 1)", "(%s ^ (_r & 1))" % top)
+        cfl, ofl = self.flags(cf=cf), self.flags(of=of)
+        fl = (" if (_n) {%s }" % cfl if cfl else "") + (" if (_n == 1) {%s }" % ofl if ofl else "")
+        return ["{ uint64_t _a = %s, _n = %s & %dULL, _k = _n %% %d, _r = _k ? %s & %s : _a;%s %s }"
+                % (self.arg(dst, w, written=True), c, 63 if w == 64 else 31, w, r, mm, fl, self.write(dst, "_r", w))]
 
     def do_double_shift(self, m, ops):
         # SHLD/SHRD dst, src, count: the count is masked to 5 bits (6 for 64-bit operands); a zero count changes nothing. SHRD shifts dst right
-        # and fills from src's low bits (CF = the last bit out of dst); SHLD shifts left and fills from src's high bits. ZF/SF from the result;
-        # OF (count 1) = the sign changed. AF and PF are not tracked.
+        # and fills from src's low bits (CF = the last bit out of dst); SHLD shifts left and fills from src's high bits.
         dst, src = ops[0], ops[1]
         w = self.op_width(dst)
-        mm = {16: "0xFFFF", 32: "0xFFFFFFFF", 64: "0xFFFFFFFFFFFFFFFF"}[w]
-        a, b = self.val_of(dst, w), self.val_of(src, w)
-        c = self.val_of(ops[2], 8)
+        mm = "0x%XULL" % ((1 << w) - 1)
         if m == "SHRD":
-            r, cf = "((_a >> _n) | (_b << (%d - _n))) & %sULL" % (w, mm), "((_a >> (_n - 1)) & 1) != 0"
+            r, cf = "((_a >> _n) | (_b << (%d - _n))) & %s" % (w, mm), "((_a >> (_n - 1)) & 1)"
         else:
-            r, cf = "((_a << _n) | (_b >> (%d - _n))) & %sULL" % (w, mm), "((_a >> (%d - _n)) & 1) != 0" % w
-        out = ["{ uint64_t _a = (uint64_t)(%s) & %sULL, _b = (uint64_t)(%s) & %sULL, _n = (uint64_t)(%s) & %dULL;"
-               % (a, mm, b, mm, c, 63 if w == 64 else 31),
-               "  if (_n != 0 && _n <= %d) {" % w,
-               "    uint64_t _r = %s;" % r,
-               "    s.cf = %s; s.zf = (_r == 0); s.sf = ((_r >> %d) & 1) != 0;" % (cf, w - 1),
-               "    if (_n == 1) s.of = (((_r ^ _a) >> %d) & 1) != 0;" % (w - 1)]
-        out.append("    " + (self.mem_store(dst[dst.find("["):], "_r", w, None) if "[" in dst else reg_write(dst, "_r")))
-        out += ["  }", "}"]
-        return out
+            r, cf = "((_a << _n) | (_b >> (%d - _n))) & %s" % (w, mm), "((_a >> (%d - _n)) & 1)" % w
+        ofl = self.flags(of="((_r ^ _a) >> %d) & 1" % (w - 1))
+        return ["{ uint64_t _a = %s, _b = %s, _n = %s & %dULL;" % (self.arg(dst, w, written=True), self.arg(src, w), self.arg(ops[2], 8),
+                                                                  63 if w == 64 else 31),
+                "  if (_n != 0 && _n <= %d) { uint64_t _r = _n == %d ? _b : %s;%s%s %s } }"
+                % (w, w, r, self.result_flags(w, cf=cf), " if (_n == 1) {%s }" % ofl if ofl else "", self.write(dst, "_r", w))]
 
     def do_rotate_carry(self, m, ops):
         # RCL/RCR dst, count: a rotate through CF, so a (width + 1)-bit rotate by count mod (width + 1) (count masked to 5 bits, 6 for 64-bit).
         # CF = the bit rotated out; for count 1, OF = RCL: new MSB xor new CF, RCR: the two top bits of the result xor.
         dst = ops[0]
         w = self.op_width(dst)
-        mm = {8: "0xFF", 16: "0xFFFF", 32: "0xFFFFFFFF", 64: "0xFFFFFFFFFFFFFFFF"}[w]
-        a = self.val_of(dst, w)
-        c = self.val_of(ops[1], 8) if len(ops) > 1 else "1ULL"
+        c = self.arg(ops[1], 8) if len(ops) > 1 else "1ULL"
         if m == "RCR":
             rot = "((_v >> _k) | (_v << (%d - _k))) & _m" % (w + 1)
             of = "(((_r >> %d) ^ (_r >> %d)) & 1) != 0" % (w - 1, w - 2)
         else:
             rot = "((_v << _k) | (_v >> (%d - _k))) & _m" % (w + 1)
             of = "(((_r >> %d) & 1) ^ (_cf ? 1 : 0)) != 0" % (w - 1)
-        out = ["{ uint64_t _a = (uint64_t)(%s) & %sULL, _n = (uint64_t)(%s) & %dULL;"
-               % (a, mm, c, 63 if w == 64 else 31),
-               "  uint64_t _k = _n %% %d;" % (w + 1),
-               "  if (_k != 0) {",
-               "    unsigned __int128 _v = ((unsigned __int128)(s.cf ? 1 : 0) << %d) | _a;" % w,
-               "    unsigned __int128 _m = (((unsigned __int128)1) << %d) - 1;" % (w + 1),
-               "    _v = %s;" % rot,
-               "    uint64_t _r = (uint64_t)_v & %sULL; bool _cf = ((_v >> %d) & 1) != 0;" % (mm, w),
-               "    s.cf = _cf;",
-               "    if (_n == 1) s.of = %s;" % of]
-        out.append("    " + (self.mem_store(dst[dst.find("["):], "_r", w, None) if "[" in dst else reg_write(dst, "_r")))
-        out += ["  }", "}"]
-        return out
+        return ["{ uint64_t _a = %s, _n = %s & %dULL, _k = _n %% %d;" % (self.arg(dst, w, written=True), c, 63 if w == 64 else 31, w + 1),
+                "  if (_k != 0) {",
+                "    unsigned __int128 _v = ((unsigned __int128)(s.cf ? 1 : 0) << %d) | _a;" % w,
+                "    unsigned __int128 _m = (((unsigned __int128)1) << %d) - 1;" % (w + 1),
+                "    _v = %s;" % rot,
+                "    uint64_t _r = (uint64_t)_v & 0x%XULL; bool _cf = ((_v >> %d) & 1) != 0;" % ((1 << w) - 1, w),
+                "    s.cf = _cf;",
+                "    if (_n == 1) s.of = %s;" % of,
+                "    " + self.write(dst, "_r", w),
+                "  }", "}"]
 
     def do_xadd(self, m, ops):
         # LOCK is dropped by emit_function (single-threaded harness).
         dst, src = ops[0], ops[1]
         w = self.op_width(dst, src)
-        mm = {8: "0xFF", 16: "0xFFFF", 32: "0xFFFFFFFF",
-              64: "0xFFFFFFFFFFFFFFFF"}[w]
-        d, sv = self.val_of(dst, w), self.val_of(src, w)
-        msb = w - 1
-        if m == "XADD":
-            # tmp = dst + src; src = old dst; dst = tmp. Flags as ADD.
-            out = ["{ uint64_t _a = (uint64_t)(%s) & %sULL, _b = (uint64_t)(%s) & %sULL;"
-                   % (d, mm, sv, mm),
-                   "  uint64_t _r = (_a + _b) & %sULL;" % mm,
-                   "  s.zf = (_r == 0); s.sf = ((_r >> %d) & 1) != 0;" % msb,
-                   "  s.cf = _r < _a; s.of = ((((~(_a ^ _b)) & (_a ^ _r)) >> %d) & 1) != 0;" % msb,
-                   "  " + reg_write(src, "_a")]
-            if "[" in dst:
-                out.append("  " + self.mem_store(dst[dst.find("["):], "_r", w, None))
-            else:
-                out.append("  " + reg_write(dst, "_r"))
-            out.append("}")
-            return out
+        mm = "0x%XULL" % ((1 << w) - 1)
+        d, sv = self.arg(dst, w, written=True), self.arg(src, w)
+        if m == "XADD":  # tmp = dst + src; src = old dst; dst = tmp. Flags as ADD.
+            fl = self.result_flags(w, cf="(_r < _a)", of="((~(_a ^ _b) & (_a ^ _r)) >> %d) & 1" % (w - 1))
+            return ["{ uint64_t _a = %s, _b = %s, _r = (_a + _b) & %s;%s %s %s }" % (d, sv, mm, fl, reg_write(src, "_a"), self.write(dst, "_r", w))]
         # CMPXCHG: flags as CMP(accumulator, dst); equal: dst = src, else accumulator = dst.
         acc = {8: "al", 16: "ax", 32: "eax", 64: "rax"}[w]
-        out = ["{ uint64_t _a = (uint64_t)(%s) & %sULL, _d = (uint64_t)(%s) & %sULL, _s = (uint64_t)(%s) & %sULL;"
-               % (self.val_of(acc, w), mm, d, mm, sv, mm),
-               "  uint64_t _r = (_a - _d) & %sULL;" % mm,
-               "  s.zf = (_r == 0); s.sf = ((_r >> %d) & 1) != 0;" % msb,
-               "  s.cf = _a < _d; s.of = ((((_a ^ _d) & (_a ^ _r)) >> %d) & 1) != 0;" % msb,
-               "  if (_r == 0) {"]
-        if "[" in dst:
-            out.append("    " + self.mem_store(dst[dst.find("["):], "_s", w, None))
-        else:
-            out.append("    " + reg_write(dst, "_s"))
-        out.append("  } else { " + reg_write(acc, "_d") + " } }")
-        return out
-
-    def src128(self, op):
-        """C u128 of an xmm or 128-bit memory source operand."""
-        o = op.strip().lower()
-        if o.startswith("xmm") and "[" not in o:
-            y = int(o[3:])
-            return ("((unsigned __int128)s.xmm[%d][0] | "
-                    "((unsigned __int128)s.xmm[%d][1] << 64))" % (y, y))
-        return "(%s)" % self.mem_val(op[op.find("["):], 128, None)
-
-    def sd_src(self, op):
-        """C u64 bits of a scalar double source: xmm lane 0 or a 64-bit memory operand."""
-        o = op.strip().lower()
-        if o.startswith("xmm") and "[" not in o:
-            return "s.xmm[%d][0]" % int(o[3:])
-        return "(uint64_t)(%s)" % self.mem_val(op[op.find("["):], 64, None)
-
-    def do_packed_int(self, m, ops, x, d):
-        """Integer SSE forms with their own lane shapes: PMULLD (low 32 bits of each 32x32 product), PMOVSXBD (the low
-        four source bytes sign-extended to dwords; a memory source reads 4 bytes), PUNPCKLBW / PUNPCKLWD (interleave the
-        low eight bytes / four words of destination and source, destination first). SDM vol. 2 pages for each."""
-        if m == "PMOVSXBD":
-            o = ops[1].strip().lower()
-            src = ("(uint64_t)(%s)" % self.mem_val(ops[1][ops[1].find("["):], 32, None)
-                   if "[" in o else "(uint64_t)(%s)" % self.src128(ops[1]))
-            body = ("{ uint64_t _s = %s; unsigned __int128 _o = 0; "
-                    "for (int _i = 0; _i < 4; ++_i) _o = PesState::put_u32(_o, _i, (uint32_t)(int32_t)(int8_t)(_s >> (8 * _i))); "
-                    % src)
-        elif m == "PMULLD":
-            body = ("{ unsigned __int128 _d = %s, _s = %s, _o = 0; "
-                    "for (int _i = 0; _i < 4; ++_i) _o = PesState::put_u32(_o, _i, PesState::lane_u32(_d, _i) * PesState::lane_u32(_s, _i)); "
-                    % (d, self.src128(ops[1])))
-        else:
-            n, bits = (8, 8) if m == "PUNPCKLBW" else (4, 16)
-            ty = "uint%d_t" % bits
-            body = ("{ unsigned __int128 _d = %s, _s = %s, _o = 0; "
-                    "for (int _i = 0; _i < %d; ++_i) { "
-                    "_o |= (unsigned __int128)(%s)(_d >> (%d * _i)) << (%d * _i); "
-                    "_o |= (unsigned __int128)(%s)(_s >> (%d * _i)) << (%d * _i + %d); } "
-                    % (d, self.src128(ops[1]), n, ty, bits, 2 * bits, ty, bits, 2 * bits, bits))
-        return [body + "s.xmm[%d][0] = (uint64_t)_o; s.xmm[%d][1] = (uint64_t)(_o >> 64); }" % (x, x)]
-
-    def do_packed(self, m, ops):
-        """Packed 32-bit-lane SSE on the 128-bit value (PesState::lane_u32 / put_u32)."""
-        dst = ops[0].strip().lower()
-        if not (dst.startswith("xmm") and "[" not in dst):
-            return ["/*UNHANDLED %s %s*/(void)0;" % (m, ops)]
-        x = int(dst[3:])
-        d = ("((unsigned __int128)s.xmm[%d][0] | "
-             "((unsigned __int128)s.xmm[%d][1] << 64))" % (x, x))
-        if m in ("PMULLD", "PMOVSXBD", "PUNPCKLBW", "PUNPCKLWD"):
-            return self.do_packed_int(m, ops, x, d)
-        if m in ("PSLLD", "PSRLD"):
-            n = imm_val(ops[1]) & 0xFF
-            sh = "<<" if m == "PSLLD" else ">>"
-            ex = [("(PesState::lane_u32(_d, %d) %s %d)" % (i, sh, n)) if n < 32 else "0u"
-                  for i in range(4)]
-            return ["{ unsigned __int128 _d = %s, _o = 0; %s "
-                    "s.xmm[%d][0] = (uint64_t)_o; s.xmm[%d][1] = (uint64_t)(_o >> 64); }"
-                    % (d, " ".join("_o = PesState::put_u32(_o, %d, %s);" % (i, e)
-                                   for i, e in enumerate(ex)), x, x)]
-        if m == "PSRLDQ":
-            n = imm_val(ops[1]) & 0xFF
-            o = "0" if n >= 16 else "(_d >> %d)" % (8 * n)
-            return ["{ unsigned __int128 _d = %s, _o = %s; "
-                    "s.xmm[%d][0] = (uint64_t)_o; s.xmm[%d][1] = (uint64_t)(_o >> 64); }"
-                    % (d, o, x, x)]
-        if m in ("ADDPS", "SUBPS", "MULPS", "DIVPS"):
-            op = {"ADDPS": "+", "SUBPS": "-", "MULPS": "*", "DIVPS": "/"}[m]
-            ex = ["PesState::bits(PesState::lane_f32(_d, %d) %s PesState::lane_f32(_s, %d))"
-                  % (i, op, i) for i in range(4)]
-        elif m in ("PADDD", "PSUBD"):
-            op = "+" if m == "PADDD" else "-"
-            ex = ["PesState::lane_u32(_d, %d) %s PesState::lane_u32(_s, %d)" % (i, op, i)
-                  for i in range(4)]
-        elif m == "PCMPEQD":
-            ex = ["(PesState::lane_u32(_d, %d) == PesState::lane_u32(_s, %d) ? 0xFFFFFFFFu : 0u)"
-                  % (i, i) for i in range(4)]
-        elif m == "PSHUFD":
-            imm = imm_val(ops[2]) & 0xFF
-            ex = ["PesState::lane_u32(_s, %d)" % ((imm >> (2 * i)) & 3) for i in range(4)]
-        elif m == "SHUFPS":
-            imm = imm_val(ops[2]) & 0xFF
-            pick = [("_d", imm & 3), ("_d", (imm >> 2) & 3),
-                    ("_s", (imm >> 4) & 3), ("_s", (imm >> 6) & 3)]
-            ex = ["PesState::lane_u32(%s, %d)" % p for p in pick]
-        elif m in ("UNPCKLPS", "PUNPCKLDQ"):
-            ex = ["PesState::lane_u32(%s, %d)" % p
-                  for p in [("_d", 0), ("_s", 0), ("_d", 1), ("_s", 1)]]
-        elif m == "CVTTPS2DQ":
-            ex = ["(uint32_t)PesState::cvtt_i32((double)PesState::lane_f32(_s, %d))" % i
-                  for i in range(4)]
-        elif m in ("MINPS", "MAXPS"):
-            op = "<" if m == "MINPS" else ">"
-            ex = ["PesState::bits(PesState::lane_f32(_d, %d) %s PesState::lane_f32(_s, %d) ? "
-                  "PesState::lane_f32(_d, %d) : PesState::lane_f32(_s, %d))" % (i, op, i, i, i)
-                  for i in range(4)]
-        elif m == "HADDPS":
-            ex = ["PesState::bits(PesState::lane_f32(_d, 0) + PesState::lane_f32(_d, 1))",
-                  "PesState::bits(PesState::lane_f32(_d, 2) + PesState::lane_f32(_d, 3))",
-                  "PesState::bits(PesState::lane_f32(_s, 0) + PesState::lane_f32(_s, 1))",
-                  "PesState::bits(PesState::lane_f32(_s, 2) + PesState::lane_f32(_s, 3))"]
-        elif m in ("SQRTPS", "RCPPS", "RSQRTPS"):
-            # Unary, per lane of the source: IEEE single precision (the diff harness checks the bits).
-            f = {"SQRTPS": "__builtin_sqrtf(%s)", "RCPPS": "1.0f / %s",
-                 "RSQRTPS": "1.0f / __builtin_sqrtf(%s)"}[m]
-            ex = ["PesState::bits(%s)" % (f % ("PesState::lane_f32(_s, %d)" % i)) for i in range(4)]
-        elif m in ("CMPEQPS", "CMPLTPS", "CMPLEPS", "CMPUNORDPS", "CMPNEQPS", "CMPNLTPS", "CMPNLEPS", "CMPORDPS"):
-            # CMPccPS: a lane becomes all ones when the predicate holds on its two floats; NaN follows the SDM table.
-            pred = {"CMPEQPS": "{a} == {b}", "CMPLTPS": "{a} < {b}", "CMPLEPS": "{a} <= {b}",
-                    "CMPUNORDPS": "__builtin_isnan({a}) || __builtin_isnan({b})",
-                    "CMPNEQPS": "!({a} == {b})", "CMPNLTPS": "!({a} < {b})", "CMPNLEPS": "!({a} <= {b})",
-                    "CMPORDPS": "!__builtin_isnan({a}) && !__builtin_isnan({b})"}[m]
-            ex = ["((%s) ? 0xFFFFFFFFu : 0u)" % pred.format(a="PesState::lane_f32(_d, %d)" % i,
-                                                          b="PesState::lane_f32(_s, %d)" % i)
-                  for i in range(4)]
-        else:  # UNPCKHPS
-            ex = ["PesState::lane_u32(%s, %d)" % p
-                  for p in [("_d", 2), ("_s", 2), ("_d", 3), ("_s", 3)]]
-        body = " ".join("_o = PesState::put_u32(_o, %d, %s);" % (i, e)
-                        for i, e in enumerate(ex))
-        return ["{ unsigned __int128 _d = %s, _s = %s, _o = 0; %s "
-                "s.xmm[%d][0] = (uint64_t)_o; s.xmm[%d][1] = (uint64_t)(_o >> 64); }"
-                % (d, self.src128(ops[1]), body, x, x)]
+        fl = self.result_flags(w, cf="(_a < _d)", of="(((_a ^ _d) & (_a ^ _r)) >> %d) & 1" % (w - 1))
+        return ["{ uint64_t _a = %s, _d = %s, _s = %s, _r = (_a - _d) & %s;%s" % (self.arg(acc, w), d, sv, mm, fl),
+                "  if (_r == 0) { %s } else { %s } }" % (self.write(dst, "_s", w), reg_write(acc, "_d"))]
 
     def do_div(self, m, ops):
         """DIV / IDIV of 8, 16, 32 or 64 bits. The dividend is AX, DX:AX, EDX:EAX or RDX:RAX; the quotient and the
@@ -1675,527 +1463,165 @@ class Emitter:
         return ["{ %s %s %s }" % (head, body, write)]
 
     def do_string(self, m, rep):
-        """STOS and MOVS, REP-prefixed or single. The direction flag is clear (the ABI): RDI and RSI step up by the
+        """STOS and MOVS, REP-prefixed or single, and LODS. The direction flag is clear (the ABI): RDI and RSI step up by the
         element size. A REP count runs in RCX and leaves it at zero. Flags are untouched."""
         n = {"B": 1, "W": 2, "D": 4, "Q": 8}[m[-1]]
         if m.startswith("STOS"):
             val = {1: "0xFFULL", 2: "0xFFFFULL", 4: "0xFFFFFFFFULL", 8: "0xFFFFFFFFFFFFFFFFULL"}[n]
             step = "s.wr(s.gpr[7], s.gpr[0] & %s, %d); s.gpr[7] += %d;" % (val, n, n)
+        elif m.startswith("LODS"):
+            step = "%s s.gpr[6] += %d;" % (reg_write({1: "al", 2: "ax", 4: "eax", 8: "rax"}[n], "s.rd(s.gpr[6], %d)" % n), n)
         else:
             step = "s.wr(s.gpr[7], s.rd(s.gpr[6], %d), %d); s.gpr[6] += %d; s.gpr[7] += %d;" % (n, n, n, n)
         if rep:
             return ["{ uint64_t _c = s.gpr[1]; while (_c != 0) { %s --_c; } s.gpr[1] = 0; }" % step]
         return ["{ %s }" % step]
 
-    def do_qword(self, m, ops):
-        """Qword lanes of an xmm pair (MOVHLPS, MOVLHPS, PUNPCKLQDQ, PUNPCKHQDQ, PADDQ); lane 0 is the low qword."""
-        d, s = ops[0].strip().lower(), ops[1].strip().lower()
-        if not (d.startswith("xmm") and "[" not in d and s.startswith("xmm") and "[" not in s):
-            return ["/*UNHANDLED %s %s*/(void)0;" % (m, ops)]
-        x, y = int(d[3:]), int(s[3:])
-        if m == "MOVHLPS":
-            return ["s.xmm[%d][0] = s.xmm[%d][1];" % (x, y)]
-        if m in ("MOVLHPS", "PUNPCKLQDQ"):
-            return ["s.xmm[%d][1] = s.xmm[%d][0];" % (x, y)]
-        if m == "PUNPCKHQDQ":
-            return ["{ uint64_t _dh = s.xmm[%d][1], _sh = s.xmm[%d][1]; s.xmm[%d][0] = _dh; s.xmm[%d][1] = _sh; }"
-                    % (x, y, x, x)]
-        return ["{ uint64_t _s0 = s.xmm[%d][0], _s1 = s.xmm[%d][1]; s.xmm[%d][0] += _s0; s.xmm[%d][1] += _s1; }"
-                % (y, y, x, x)]
-
-    def do_movq_gpr(self, ops):
-        """MOVQ between a 64-bit GPR and an xmm register; a GPR loaded into xmm zeroes the upper qword."""
-        d, s = ops[0].strip().lower(), ops[1].strip().lower()
-        if d.startswith("xmm"):
-            x = int(d[3:])
-            return ["s.xmm[%d][0] = %s; s.xmm[%d][1] = 0;" % (x, reg_read(s), x)]
-        return [reg_write(d, "s.xmm[%d][0]" % int(s[3:]))]
-
-    def do_cmpss(self, ops):
-        """CMPNLTSS (CMPSS predicate 5): lane 0 becomes all ones when dst is not less than src, NaN included."""
-        x = int(ops[0].strip().lower()[3:])
-        return ["{ float _a = %s, _b = %s; uint32_t _m = !(_a < _b) ? 0xFFFFFFFFu : 0u; "
-                "s.xmm[%d][0] = (s.xmm[%d][0] & 0xFFFFFFFF00000000ULL) | _m; }"
-                % (self.x_lane(ops[0]), self.x_lane(ops[1]), x, x)]
-
-    def do_sd_arith(self, m, ops):
-        dst = ops[0].strip().lower()
-        if not (dst.startswith("xmm") and "[" not in dst):
-            return ["/*UNHANDLED %s %s*/(void)0;" % (m, ops)]
-        x = int(dst[3:])
-        if m in ("MAXSD", "MINSD"):
-            # Intel MAXSD/MINSD as MAXSS/MINSS: the destination is kept only when dst > src (MAXSD) / dst < src (MINSD);
-            # equal values and NaN take the SOURCE.
-            cmp_ = ">" if m == "MAXSD" else "<"
-            return ["{ double _a = s.x_f64(%d), _b = PesState::f64(%s); s.set_x_f64(%d, (_a %s _b) ? _a : _b); }"
-                    % (x, self.sd_src(ops[1]), x, cmp_)]
-        op = {"ADDSD": "+", "SUBSD": "-", "MULSD": "*", "DIVSD": "/"}[m]
-        return ["s.set_x_f64(%d, s.x_f64(%d) %s PesState::f64(%s));"
-                % (x, x, op, self.sd_src(ops[1]))]
-
-    def do_comisd(self, ops):
-        x = int(ops[0].strip().lower()[3:])
-        return ["s.cmp_sd(s.x_f64(%d), PesState::f64(%s));" % (x, self.sd_src(ops[1]))]
-
-    def do_cvt_sd(self, m, ops):
-        dst, src = ops[0], ops[1]
-        if m == "CVTTSD2SI":
-            fn = "PesState::cvtt_i32" if self.op_width(dst) == 32 else "PesState::cvtt_i64"
-            return [reg_write(dst, "(uint64_t)%s(PesState::f64(%s))" % (fn, self.sd_src(src)))]
-        # CVTSI2SD: lane 0 becomes the double, upper lane kept.
-        sw = self.op_width(src)
-        v = self.val_of(src, sw, sx=True)
-        if "[" in src and sw < 64:
-            v = sext(v, sw)
-        return ["s.set_x_f64(%d, (double)(int64_t)(%s));" % (int(dst.strip().lower()[3:]), v)]
     def do_bitscan(self, m, ops):
         """BSF / BSR r, r/m (16, 32 or 64 bits). ZF = (source == 0). A zero source leaves the destination
         unchanged (SDM: undefined; the hardware and the harness both keep it). Otherwise the destination
         gets the index of the lowest (BSF) or highest (BSR) set bit."""
         dst, src = ops[0], ops[1]
-        w = self.op_width(dst)
-        mask = {16: "0xFFFFULL", 32: "0xFFFFFFFFULL", 64: "0xFFFFFFFFFFFFFFFFULL"}[w]
         idx = "__builtin_ctzll(_s)" if m == "BSF" else "(63 - __builtin_clzll(_s))"
-        return ["{ uint64_t _s = (uint64_t)(%s) & %s; s.zf = (_s == 0);" % (self.val_of(src, w), mask),
-                "  if (_s) { %s } }" % reg_write(dst, "(uint64_t)(%s)" % idx)]
+        return ["{ uint64_t _s = %s;%s if (_s) { %s } }" % (self.arg(src, self.op_width(dst)), self.flags(zf="(_s == 0)"),
+                                                          reg_write(dst, "(uint64_t)(%s)" % idx))]
 
     def do_mul(self, m, ops):
-        if m == "MUL" and len(ops) == 1:
-            # unsigned: AL*r8->AX, AX*r16->DX:AX, EAX*r32->EDX:EAX, RAX*r64->RDX:RAX. A 32-bit
-            # destination zero-extends RAX and RDX (SDM); the 8- and 16-bit forms keep the other bits.
-            o = ops[0]
-            w = self.op_width(o)
-            b = self.val_of(o, w)
-            if w == 8:
-                return ["{ uint64_t _p = (uint64_t)(uint8_t)s.gpr[0] * (uint64_t)(uint8_t)(%s);" % b,
-                        "  s.gpr[0] = (s.gpr[0] & 0xFFFFFFFFFFFF0000ULL) | (_p & 0xFFFFULL);",
-                        "  s.cf = s.of = ((_p >> 8) != 0); }"]
-            if w == 16:
-                return ["{ uint64_t _p = (uint64_t)(uint16_t)s.gpr[0] * (uint64_t)(uint16_t)(%s);" % b,
-                        "  s.gpr[0] = (s.gpr[0] & 0xFFFFFFFFFFFF0000ULL) | (_p & 0xFFFFULL);",
-                        "  s.gpr[2] = (s.gpr[2] & 0xFFFFFFFFFFFF0000ULL) | ((_p >> 16) & 0xFFFFULL);",
-                        "  s.cf = s.of = ((_p >> 16) != 0); }"]
-            if w == 32:
-                return ["{ uint64_t _p = (uint64_t)(uint32_t)s.gpr[0] * (uint64_t)(uint32_t)(%s);" % b,
-                        "  s.gpr[0] = (uint64_t)(uint32_t)_p;",
-                        "  s.gpr[2] = (uint64_t)(uint32_t)(_p >> 32);",
-                        "  s.cf = s.of = ((_p >> 32) != 0); }"]
-            return ["{ unsigned __int128 _p = (unsigned __int128)s.gpr[0] * "
-                    "(uint64_t)(%s);" % b,
-                    "  s.gpr[0] = (uint64_t)_p; s.gpr[2] = "
-                    "(uint64_t)(_p >> 64);",
-                    "  s.cf = s.of = ((_p >> 64) != 0); }"]
-        if m == "IMUL" and len(ops) == 1:
-            # signed: the same widths and writes; CF = OF = the product does not fit the low part (SDM).
-            o = ops[0]
-            w = self.op_width(o)
-            b = self.val_of(o, w)
-            if w == 8:
-                return ["{ int16_t _p = (int16_t)((int8_t)s.gpr[0]) * (int16_t)((int8_t)(%s));" % b,
-                        "  s.gpr[0] = (s.gpr[0] & 0xFFFFFFFFFFFF0000ULL) | ((uint16_t)_p);",
-                        "  s.cf = s.of = ((int16_t)(int8_t)_p != _p); }"]
-            if w == 16:
-                return ["{ int32_t _p = (int32_t)((int16_t)s.gpr[0]) * (int32_t)((int16_t)(%s));" % b,
-                        "  s.gpr[0] = (s.gpr[0] & 0xFFFFFFFFFFFF0000ULL) | ((uint16_t)_p);",
-                        "  s.gpr[2] = (s.gpr[2] & 0xFFFFFFFFFFFF0000ULL) | ((uint16_t)((uint32_t)_p >> 16));",
-                        "  s.cf = s.of = ((int32_t)(int16_t)_p != _p); }"]
-            if w == 32:
-                return ["{ int64_t _p = (int64_t)((int32_t)s.gpr[0]) * (int64_t)((int32_t)(%s));" % b,
-                        "  s.gpr[0] = (uint64_t)(uint32_t)_p;",
-                        "  s.gpr[2] = (uint64_t)(uint32_t)((uint64_t)_p >> 32);",
-                        "  s.cf = s.of = ((int64_t)(int32_t)_p != _p); }"]
-            return ["{ __int128 _p = (__int128)(int64_t)s.gpr[0] * (int64_t)(%s);" % b,
-                    "  s.gpr[0] = (uint64_t)_p; s.gpr[2] = (uint64_t)(_p >> 64);",
-                    "  s.cf = s.of = ((int64_t)(uint64_t)_p != _p); }"]
-        if m == "IMUL" and len(ops) == 3:
-            dst = ops[0]
-            w = self.op_width(dst)
-            mm = {16: "0xFFFF", 32: "0xFFFFFFFF",
-                  64: "0xFFFFFFFFFFFFFFFF"}[w]
-            a = self.val_of(ops[1], w)
-            b = self.val_of(ops[2], w)
-            if w == 64:
-                e = "(uint64_t)((__int128)(int64_t)(%s) * " \
-                    "(int64_t)(%s))" % (a, b)
-            elif w == 32:
-                e = "(uint64_t)(uint32_t)((int64_t)(int32_t)(%s) * " \
-                    "(int64_t)(int32_t)(%s))" % (a, b)
-            else:
-                e = "(uint64_t)(uint16_t)((int64_t)(int16_t)(%s) * " \
-                    "(int64_t)(int16_t)(%s))" % (a, b)
-            if "[" in dst:
-                return [self.mem_store(dst[dst.find("["):], e, w, None)]
-            return [reg_write(dst, e)]
-        if m == "IMUL" and len(ops) == 2:
-            dst = ops[0]
-            w = self.op_width(dst)
-            a = self.val_of(ops[0], w)
-            b = self.val_of(ops[1], w)
-            if w == 64:
-                e = "(uint64_t)((__int128)(int64_t)(%s) * " \
-                    "(int64_t)(%s))" % (a, b)
-            elif w == 32:
-                e = "(uint64_t)(uint32_t)((int64_t)(int32_t)(%s) * " \
-                    "(int64_t)(int32_t)(%s))" % (a, b)
-            else:
-                e = "(uint64_t)(uint16_t)((int64_t)(int16_t)(%s) * " \
-                    "(int64_t)(int16_t)(%s))" % (a, b)
-            if "[" in dst:
-                return [self.mem_store(dst[dst.find("["):], e, w, None)]
-            return [reg_write(dst, e)]
-        return ["/*UNHANDLED %s %s*/(void)0;" % (m, ops)]
+        if len(ops) == 1:
+            # One operand: AL*r8->AX, AX*r16->DX:AX, EAX*r32->EDX:EAX, RAX*r64->RDX:RAX. A 32-bit destination zero-extends RAX and RDX;
+            # the 8- and 16-bit forms keep the other bits. CF = OF = the product does not fit the low half (sign-extended for IMUL).
+            w = self.op_width(ops[0])
+            ty = "%sint%d_t" % ("u" if m == "MUL" else "", w)
+            wide = "%s__int128" % ("unsigned " if m == "MUL" else "")
+            write = {8: "s.gpr[0] = (s.gpr[0] & ~0xFFFFULL) | (uint16_t)_p;",
+                     16: "s.gpr[0] = (s.gpr[0] & ~0xFFFFULL) | (uint16_t)_p; s.gpr[2] = (s.gpr[2] & ~0xFFFFULL) | (uint16_t)(_p >> 16);",
+                     32: "s.gpr[0] = (uint32_t)_p; s.gpr[2] = (uint32_t)(_p >> 32);",
+                     64: "s.gpr[0] = (uint64_t)_p; s.gpr[2] = (uint64_t)(_p >> 64);"}[w]
+            over = "((%s)(%s)_p != _p)" % (wide, ty)
+            return ["{ %s _p = (%s)(%s)s.gpr[0] * (%s)(%s)(%s);%s %s }"
+                    % (wide, wide, ty, wide, ty, self.val_of(ops[0], w), self.flags(cf=over, of=over), write)]
+        # IMUL r, r/m and IMUL r, r/m, imm: the low half; CF = OF = the full product does not fit it.
+        dst, a, b = ops[0], ops[-2], ops[-1]
+        w = self.op_width(dst)
+        over = "((__int128)(int%d_t)_p != _p)" % w
+        return ["{ __int128 _p = (__int128)(int%d_t)(%s) * (int%d_t)(%s);%s %s }"
+                % (w, self.val_of(a, w), w, self.val_of(b, w), self.flags(cf=over, of=over), reg_write(dst, "(uint64_t)_p"))]
 
     def do_bit(self, m, ops):
         dst = ops[0]
         w = self.op_width(dst)
-        a = self.val_of(dst, w)
-        b = self.val_of(ops[1], 8)
-        out = ["{ uint64_t _a = (uint64_t)(%s), _b = (uint64_t)(%s) & %d;"
-               % (a, b, w - 1),
-               "  s.cf = ((_a >> _b) & 1);"]
-        if m == "BTC":
-            out.append("  uint64_t _r = _a ^ (1ULL << _b);")
-        elif m == "BTR":
-            out.append("  uint64_t _r = _a & ~(1ULL << _b);")
-        elif m == "BTS":
-            out.append("  uint64_t _r = _a | (1ULL << _b);")
-        else:
-            out.append("  uint64_t _r = _a;")
-        if m != "BT":
-            if "[" in dst:
-                out.append("  " + self.mem_store(dst[dst.find("["):],
-                                                  "_r", w, None) + " }")
-            else:
-                out.append("  " + reg_write(dst, "_r") + " }")
-        else:
-            out.append("}")
-        return [" ".join(out)]
+        if "[" in dst and not is_imm(ops[1]):
+            return ["/*UNHANDLED %s %s*/(void)0;" % (m, ops)]  # a register bit offset reaches past the operand: no such code in scope
+        store = "" if m == "BT" else " " + self.write(dst, {"BTC": "_a ^ (1ULL << _b)", "BTR": "_a & ~(1ULL << _b)", "BTS": "_a | (1ULL << _b)"}[m], w)
+        return ["{ uint64_t _a = %s, _b = %s & %d;%s%s }"
+                % (self.arg(dst, w, written=m != "BT"), self.arg(ops[1], 8), w - 1, self.flags(cf="((_a >> _b) & 1)"), store)]
 
     def do_extend(self, m):
-        if m == "CDQE":
-            return ["s.gpr[0] = (uint64_t)(int64_t)(int32_t)s.gpr[0];"]
-        if m == "CDQ":
-            return ["s.gpr[2] = ((int64_t)(int32_t)s.gpr[0] < 0) ? "
-                    "0xFFFFFFFFFFFFFFFFULL : 0ULL;"]
-        if m == "CQO":
-            return ["s.gpr[2] = ((int64_t)s.gpr[0] < 0) ? "
-                    "0xFFFFFFFFFFFFFFFFULL : 0ULL;"]
-        if m == "CWD":
-            return ["s.gpr[2] = (s.gpr[2] & 0xFFFFFFFFFFFF0000ULL) | "
-                    "(((int16_t)s.gpr[0] < 0) ? 0xFFFFULL : 0ULL;"]
-        if m in ("CBW", "CWDE"):
-            return ["s.gpr[0] = (uint64_t)(int64_t)(int16_t)s.gpr[0];"]
-        return ["/*UNHANDLED %s*/(void)0;" % m]
+        return ["s.gpr[%d] = %s;" % {
+            "CBW": (0, "(s.gpr[0] & ~0xFFFFULL) | (uint16_t)(int8_t)s.gpr[0]"),
+            "CWDE": (0, "(uint32_t)(int16_t)s.gpr[0]"),
+            "CDQE": (0, "(uint64_t)(int32_t)s.gpr[0]"),
+            "CWD": (2, "(s.gpr[2] & ~0xFFFFULL) | (uint16_t)((int16_t)s.gpr[0] >> 15)"),
+            "CDQ": (2, "(uint32_t)((int32_t)s.gpr[0] >> 31)"),
+            "CQO": (2, "(uint64_t)((int64_t)s.gpr[0] >> 63)")}[m]]
 
-    def do_stack(self, m, ops):
-        if m == "PUSH":
-            v = self.val_of(ops[0], 64)
-            return ["s.gpr[4] -= 8;", "s.wr(s.gpr[4], (uint64_t)(%s), 8);"
-                    % v]
-        v = ops[0]
-        if "[" in v:
-            return ["{ uint64_t _v = s.rd(s.gpr[4], 8); s.gpr[4] += 8; %s }"
-                    % self.mem_store(v[v.find("["):], "_v", 64, None)]
-        return [reg_write(v, "s.rd(s.gpr[4], 8)").rstrip(";") +
-                "; s.gpr[4] += 8;"]
+    # ---- SSE: the instruction itself runs on its operands' values (PES_SSE_* in pes_state.hpp), so the result is the CPU's:
+    # NaN payloads, the RCPPS and RSQRTPS approximations and the rounding included. Only moves, bitwise logic and the
+    # compares that set flags are written as C++. ----
+    @staticmethod
+    def xmm(op):
+        """The register number of a bare xmm operand, else None."""
+        o = op.strip().lower()
+        return int(o[3:]) if o.startswith("xmm") and "[" not in o else None
 
-    # ---- SSE scalar (lane 0; upper lanes preserved) ----
+    def vec(self, op):
+        """__m128i expression of an xmm or memory operand; a 32- or 64-bit memory operand fills the low lanes."""
+        x = self.xmm(op)
+        if x is not None:
+            return "s.v(%d)" % x
+        w = self.op_width(op)
+        return "PesState::vec%s(%s)" % ("" if w == 128 else w, self.mem_val(op[op.find("["):], w, None))
+
     def emit_sse(self, mnem, ops):
         m = mnem.upper()
-        if m in ("MOVSS", "MOVSD", "MOVD"):
+        op = m.lower()
+        x = self.xmm(ops[0])
+        if m in SSE_OPS or SSE_COMPARE.match(m):
+            if x is None:
+                return None
+            if len(ops) == 2 and is_imm(ops[1]):
+                return ["s.setv(%d, PES_SSE_K(\"%s\", s.v(%d), %d));" % (x, op, x, imm_val(ops[1]) & 0xFF)]
+            if len(ops) == 3:
+                if self.xmm(ops[1]) is None and "[" not in ops[1]:  # PINSRW xmm, r32, imm
+                    return ["s.setv(%d, PES_SSE_XGI(\"%s\", s.v(%d), (uint32_t)%s, %d));" % (x, op, x, reg_read(ops[1]), imm_val(ops[2]) & 0xFF)]
+                return ["s.setv(%d, PES_SSE_I(\"%s\", s.v(%d), %s, %d));" % (x, op, x, self.vec(ops[1]), imm_val(ops[2]) & 0xFF)]
+            return ["s.setv(%d, PES_SSE(\"%s\", s.v(%d), %s));" % (x, op, x, self.vec(ops[1]))]
+        if m in SSE_TO_GPR:
+            ty = "uint%d_t" % (64 if self.op_width(ops[0]) == 64 else 32)
+            if len(ops) == 3:
+                return [reg_write(ops[0], "PES_SSE_GI(%s, \"%s\", %s, %d)" % (ty, op, self.vec(ops[1]), imm_val(ops[2]) & 0xFF))]
+            return [reg_write(ops[0], "PES_SSE_G(%s, \"%s\", %s)" % (ty, op, self.vec(ops[1])))]
+        if m in ("CVTSI2SS", "CVTSI2SD"):
+            w = self.op_width(ops[1])
+            return ["s.setv(%d, PES_SSE_XG(\"%s%s\", s.v(%d), (uint%d_t)(%s)));" % (x, op, "q" if w == 64 else "l", x, w, self.val_of(ops[1], w))]
+        if m in ("COMISS", "UCOMISS", "COMISD", "UCOMISD"):
+            return self.do_compare(m, ops)
+        if m in ("MOVSS", "MOVSD", "MOVD", "MOVQ"):
             return self.do_movs(m, ops)
-        if m in ("ADDSS", "SUBSS", "MULSS", "DIVSS", "MAXSS", "MINSS"):
-            return self.do_ssarith(m, ops)
-        if m in ("COMISS", "UCOMISS"):
-            return self.do_comiss(ops)
-        if m in ("CVTTSS2SI", "CVTSI2SS", "CVTSS2SI", "CVTSS2SD",
-                 "CVTSD2SS"):
-            return self.do_cvt1(m, ops)
-        if m == "MOVQ" and (ops[0].strip().lower() in GPR or ops[1].strip().lower() in GPR):
-            return self.do_movq_gpr(ops)
-        if m in ("MOVAPS", "MOVUPS", "MOVAPD", "MOVUPD", "MOVDQA", "MOVDQ", "MOVDQU",
-                 "MOVQ"):
-            return self.do_mov128v(ops)
-        if m in ("ANDPS", "ORPS", "XORPS", "ANDPD", "ORPD", "XORPD",
-                 "PXOR", "PAND", "POR", "PANDN",
-                 "ANDNPS", "ANDNPD"):
+        if m in ("MOVHPS", "MOVHPD", "MOVLPS", "MOVLPD"):
+            half = 1 if m[3] == "H" else 0
+            if x is not None:
+                return ["s.xmm[%d][%d] = %s;" % (x, half, self.mem_val(ops[1][ops[1].find("["):], 64, None))]
+            return [self.mem_store(ops[0][ops[0].find("["):], "s.xmm[%d][%d]" % (self.xmm(ops[1]), half), 64, None)]
+        if m in ("MOVAPS", "MOVUPS", "MOVAPD", "MOVUPD", "MOVDQA", "MOVDQU"):
+            if x is not None:
+                return ["s.setv(%d, %s);" % (x, self.vec(ops[1]))]
+            return ["s.wrv(%s, s.v(%d));" % (self.store_addr(ops[0]), self.xmm(ops[1]))]
+        if m in SSE_BITWISE:
             return self.do_bit128(m, ops)
-        if m in ("CVTPS2PD", "CVTPD2PS", "CVTDQ2PS", "CVTPS2DQ",
-                 "CVTPD2DQ", "CVTDQ2PD"):
-            return self.do_cvtv(m, ops)
-        if m in ("ADDPS", "SUBPS", "MULPS", "DIVPS", "PADDD", "PSUBD", "PCMPEQD",
-                 "PSHUFD", "PSRLDQ", "SHUFPS", "UNPCKLPS", "UNPCKHPS", "PSLLD", "PSRLD",
-                 "PUNPCKLDQ", "PUNPCKHDQ", "CVTTPS2DQ", "MINPS", "MAXPS", "HADDPS",
-                 "SQRTPS", "RCPPS", "RSQRTPS", "CMPEQPS", "CMPLTPS", "CMPLEPS", "CMPUNORDPS",
-                 "CMPNEQPS", "CMPNLTPS", "CMPNLEPS", "CMPORDPS"):
-            return self.do_packed(m, ops)
-        if m in ("ADDSD", "SUBSD", "MULSD", "DIVSD", "MAXSD", "MINSD"):
-            return self.do_sd_arith(m, ops)
-        if m in ("COMISD", "UCOMISD"):
-            return self.do_comisd(ops)
-        if m in ("CVTTSD2SI", "CVTSI2SD"):
-            return self.do_cvt_sd(m, ops)
-        if m in ("PMULLD", "PMOVSXBD", "PUNPCKLBW", "PUNPCKLWD"):
-            return self.do_packed(m, ops)
-        if m in ("MOVHLPS", "MOVLHPS", "PUNPCKLQDQ", "PUNPCKHQDQ", "PADDQ"):
-            return self.do_qword(m, ops)
-        if m == "CMPNLTSS":
-            return self.do_cmpss(ops)
         return None
 
-    def x_lane(self, op):
-        o = op.strip().lower()
-        if o in GPR or o in SUB:
-            # Integer register as float source (MOVD/MOVSS reg): the low
-            # 32 bits are IEEE-754 bits, not an integer value.
-            return "(PesState::f32((uint32_t)(%s)))" % reg_read(o)
-        if o.startswith("xmm") and "[" not in o:
-            return "s.x_f32(%d)" % int(o[3:])
-        inner = o[o.find("["):] if "[" in o else o
-        return "(%s)" % self.mem_val(inner, 32, "f32")
+    def store_addr(self, op):
+        """The address expression of a memory destination."""
+        mp = parse_mem(op[op.find("[") + 1:op.rfind("]")])
+        return "0x%XULL" % mp["absolute"] if mp["absolute"] is not None else self.addr_expr(mp)
 
-    def set_lane(self, op, expr):
-        o = op.strip().lower()
-        if o.startswith("xmm") and "[" not in o:
-            return "s.set_x_f32(%d, (float)(%s));" % (int(o[3:]), expr)
-        inner = o[o.find("["):] if "[" in o else o
-        return self.mem_store(inner, expr, 32, "f32")
+    def do_compare(self, m, ops):
+        """COMISS, UCOMISS, COMISD, UCOMISD: ZF PF CF from the compare (all three set when either side is a NaN), OF SF cleared."""
+        double = m.endswith("SD")
+        lane = []
+        for op in ops:
+            x = self.xmm(op)
+            lane.append(("s.x_f%d(%d)" % (64 if double else 32, x)) if x is not None
+                        else self.mem_val(op[op.find("["):], 64 if double else 32, "f64" if double else "f32"))
+        return ["s.cmp_%s(%s, %s);" % ("sd" if double else "ss", lane[0], lane[1])]
 
     def do_movs(self, m, ops):
-        dst, src = ops[0], ops[1]
-        d, s = dst.strip().lower(), src.strip().lower()
-        if m == "MOVD":
-            # int<->lane0 bit transfer
-            if d.startswith("xmm") and "[" not in d:
-                x = int(d[3:])
-                # MOVD xmm, r/m32 zero-extends to 128 bits (SDM): bits 32-127 are cleared.
-                if s in GPR or s in SUB:
-                    return ["s.xmm[%d][0] = (uint64_t)(uint32_t)(%s); s.xmm[%d][1] = 0;"
-                            % (x, reg_read(s), x)]
-                inner = src[src.find("["):]
-                return ["s.xmm[%d][0] = (uint64_t)(uint32_t)(%s); s.xmm[%d][1] = 0;"
-                        % (x, self.mem_val(inner, 32, None), x)]
-            v = self.val_of(src, 32)
-            if "[" in dst:
-                return [self.mem_store(dst[dst.find("["):], v, 32, None)]
-            return [reg_write(dst, v)]
-        if m == "MOVSD":
-            # full 64-bit transfer (low quad), upper quad preserved
-            if d.startswith("xmm") and "[" not in d:
-                x = int(d[3:])
-                if s.startswith("xmm") and "[" not in s:
-                    return ["s.xmm[%d][0] = s.xmm[%d][0];"
-                            % (x, int(s[3:]))]
-                inner = src[src.find("["):]
-                # A memory source zeroes bits 64-127 (SDM: MOVSD xmm, m64); a register source keeps them.
-                return ["s.xmm[%d][0] = %s; s.xmm[%d][1] = 0;"
-                        % (x, self.mem_val(inner, 64, None), x)]
-            inner = dst[dst.find("["):]
-            x = int(s[3:])
-            return ["s.wr(%s, s.xmm[%d][0], 8);"
-                    % (self.addr_expr(parse_mem(inner[1:-1])), x)]
-        # MOVSS: lane-0 float, upper preserved; mem forms transfer 32 bits
-        if d.startswith("xmm") and "[" not in d:
-            x = int(d[3:])
-            if s.startswith("xmm") and "[" not in s:
-                return ["s.set_x_f32(%d, s.x_f32(%d));"
-                        % (x, int(s[3:]))]
-            inner = src[src.find("["):]
-            # A memory source zeroes bits 32-127 (SDM: MOVSS xmm, m32); a register source keeps them.
-            return ["s.set_x_f32(%d, %s); s.xmm[%d][0] &= 0xFFFFFFFFull; s.xmm[%d][1] = 0;"
-                    % (x, self.mem_val(inner, 32, "f32"), x, x)]
-        inner = dst[dst.find("["):]
-        return ["s.wrf(%s, s.x_f32(%d));"
-                % (self.addr_expr(parse_mem(inner[1:-1])), int(s[3:]))]
-
-    def do_ssarith(self, m, ops):
-        dst = ops[0]
-        d = dst.strip().lower()
-        if not (d.startswith("xmm") and "[" not in d):
-            return ["/*UNHANDLED %s %s*/(void)0;" % (m, ops)]
-        x = int(d[3:])
-        a = "s.x_f32(%d)" % x
-        b = self.x_lane(ops[1])
-        op = {"ADDSS": "+", "SUBSS": "-", "MULSS": "*",
-              "DIVSS": "/"}[m] if m in ("ADDSS", "SUBSS", "MULSS",
-                                        "DIVSS") else None
-        if op:
-            return ["s.set_x_f32(%d, (float)((%s) %s (%s)));" % (x, a, op,
-                                                                  b)]
-        # Intel MAXSS/MINSS: the destination is kept only when dst > src (MAXSS) or dst < src (MINSS). Equal values
-        # (-0.0 and +0.0 compare equal) and NaN take the SOURCE. 1408A40F0: maxss of -0.0 with +0.0 returned -0.0.
-        if m == "MAXSS":
-            return ["s.set_x_f32(%d, (float)(((%s) > (%s)) ? (%s) : (%s)));" % (x, a, b, a, b)]
-        return ["s.set_x_f32(%d, (float)(((%s) < (%s)) ? (%s) : (%s)));" % (x, a, b, a, b)]
-
-    def do_comiss(self, ops):
-        return ["s.cmp_ss((float)(%s), (float)(%s));"
-                % (self.x_lane(ops[0]), self.x_lane(ops[1]))]
-
-    def do_cvt1(self, m, ops):
-        dst, src = ops[0], ops[1]
-        d, s = dst.strip().lower(), src.strip().lower()
-        if m == "CVTTSS2SI":
-            # x86 truncation with out-of-range saturation (0x80000000).
-            # width from dst reg.
-            w = 64 if d in GPR else SUB.get(d, (None, 32, 0))[1]
-            e = self.x_lane(src)
-            if w == 64:
-                cv = ("([](float _f){ if (__builtin_isnan(_f) || _f >= "
-                      "9.223372036854776e18f || _f < -9.223372036854776e18f)"
-                      " return (int64_t)INT64_MIN; return (int64_t)_f; }(%s))")
-            else:
-                cv = ("([](float _f){ if (__builtin_isnan(_f) || _f >= "
-                      "2147483648.0f || _f < -2147483648.0f) return "
-                      "(int32_t)INT32_MIN; return (int32_t)_f; }(%s))")
-            if "[" in dst:
-                inner = dst[dst.find("["):]
-                sw = self.op_width(dst)
-                return [self.mem_store(inner, cv % e, sw, None)]
-            return [reg_write(dst, cv % e)]
-        if m == "CVTSI2SS":
-            x = int(d[3:])
-            sw = self.op_width(src)
-            se = "((int64_t)(%s))" % self.val_of(src, 64) if sw == 64 else \
-                "((int32_t)(%s))" % self.val_of(src, 32)
-            return ["s.set_x_f32(%d, (float)(%s));" % (x, se)]
-        if m == "CVTSS2SD":
-            x = int(d[3:])
-            return ["s.set_x_f64(%d, (double)(%s));" % (x,
-                                                        self.x_lane(src))]
-        # CVTSD2SS: lane double -> lane float
-        x = int(d[3:])
-        if s.startswith("xmm") and "[" not in s:
-            return ["s.set_x_f32(%d, (float)s.x_f64(%d));"
-                    % (x, int(s[3:]))]
-        inner = src[src.find("["):]
-        return ["s.set_x_f32(%d, (float)%s);"
-                % (x, self.mem_val(inner, 64, "f64"))]
-
-    def do_mov128v(self, ops):
-        dst, src = ops[0], ops[1]
-        d, s = dst.strip().lower(), src.strip().lower()
-        dx, sx = d.startswith("xmm") and "[" not in d, \
-            s.startswith("xmm") and "[" not in s
-        if dx:
-            x = int(d[3:])
-            if sx:
-                y = int(s[3:])
-                return ["s.xmm[%d][0] = s.xmm[%d][0]; "
-                        "s.xmm[%d][1] = s.xmm[%d][1];" % (x, y, x, y)]
-            inner = src[src.find("["):]
-            return ["{ unsigned __int128 _v = %s; s.xmm[%d][0] = "
-                    "(uint64_t)_v; s.xmm[%d][1] = (uint64_t)(_v >> 64); }"
-                    % (self.mem_val(inner, 128, None), x, x)]
-        inner = dst[dst.find("["):]
-        y = int(s[3:])
-        return ["s.wr128(%s, ((unsigned __int128)s.xmm[%d][1] << 64) | "
-                "s.xmm[%d][0]);" % (self.addr_expr(
-                    parse_mem(inner[1:-1])), y, y)]
+        """MOVSS, MOVSD, MOVD, MOVQ: a load clears the rest of the register, as do MOVD and MOVQ from any source; MOVSS and MOVSD between
+        registers keep it."""
+        x, y = self.xmm(ops[0]), self.xmm(ops[1])
+        w = 32 if m in ("MOVSS", "MOVD") else 64
+        if x is None:  # to memory or a general register
+            low = "s.xmm[%d][0]" % y
+            if "[" in ops[0]:
+                return ["s.wr(%s, %s, %d);" % (self.store_addr(ops[0]), low, w // 8)]
+            return [reg_write(ops[0], low)]
+        if y is not None and m == "MOVSS":
+            return ["s.xmm[%d][0] = (s.xmm[%d][0] & 0xFFFFFFFF00000000ULL) | (uint32_t)s.xmm[%d][0];" % (x, x, y)]
+        if y is not None and m == "MOVSD":
+            return ["s.xmm[%d][0] = s.xmm[%d][0];" % (x, y)]
+        value = "s.xmm[%d][0]" % y if y is not None else self.arg(ops[1], w)
+        return ["s.xmm[%d][0] = %s; s.xmm[%d][1] = 0;" % (x, value, x)]
 
     def do_bit128(self, m, ops):
-        dst = ops[0]
-        d = dst.strip().lower()
-        if not (d.startswith("xmm") and "[" not in d):
-            return ["/*UNHANDLED %s %s*/(void)0;" % (m, ops)]
-        x = int(d[3:])
-        s = ops[1].strip().lower()
-        if s.startswith("xmm") and "[" not in s and int(s[3:]) == x:
-            if m in ("XORPS", "XORPD", "PXOR"):
-                return ["s.xmm[%d][0] = 0; s.xmm[%d][1] = 0;" % (x, x)]
-            if m in ("ORPS", "ORPD", "ANDPS", "ANDPD", "POR", "PAND"):
-                return ["(void)0;  // %s self-reg identity" % m]
-        if s.startswith("xmm") and "[" not in s:
-            y = int(s[3:])
-            e = "(s.xmm[%d][0] | ((unsigned __int128)s.xmm[%d][1] << 64))" \
-                % (y, y)
-        else:
-            inner = ops[1][ops[1].find("["):]
-            e = "(%s)" % self.mem_val(inner, 128, None)
-        op = {"ANDPS": "&", "ANDPD": "&", "PAND": "&", "ORPS": "|", "ORPD": "|", "POR": "|",
-              "XORPS": "^", "XORPD": "^", "PXOR": "^", "ANDNPS": "&", "ANDNPD": "&", "PANDN": "&"}[m]
-        if m in ("ANDNPS", "ANDNPD", "PANDN"):
-            e = "(~((unsigned __int128)s.xmm[%d][0] | " \
-                "((unsigned __int128)s.xmm[%d][1] << 64)) & %s)" % (x, x,
-                                                                     e)
-            op = "&"
-            cur = "(~(unsigned __int128)0)"
-        else:
-            cur = ("((unsigned __int128)s.xmm[%d][0] | "
-                   "((unsigned __int128)s.xmm[%d][1] << 64))") % (x, x)
-        return ["{ unsigned __int128 _v = (%s) %s (%s); s.xmm[%d][0] = "
-                "(uint64_t)_v; s.xmm[%d][1] = (uint64_t)(_v >> 64); }"
-                % (cur, op, e, x, x)]
-
-    def do_cvtv(self, m, ops):
-        dst, src = ops[0], ops[1]
-        x = int(dst.strip().lower()[3:])
-        s = src.strip().lower()
-        if m == "CVTPS2PD":
-            if s.startswith("xmm") and "[" not in s:
-                y = int(s[3:])
-                lan0 = "s.xmm[%d][0]" % y
-            else:
-                inner = src[src.find("["):]
-                lan0 = "(%s)" % self.mem_val(inner, 64, None)
-            lo = "(double)PesState::f32((uint32_t)%s)" % lan0
-            hi = "(double)PesState::f32((uint32_t)(%s >> 32))" % lan0
-            return ["{ double _lo = %s, _hi = %s; uint64_t _u0, _u1;"
-                    % (lo, hi),
-                    "  memcpy(&_u0, &_lo, 8); memcpy(&_u1, &_hi, 8);",
-                    "  s.xmm[%d][0] = _u0; s.xmm[%d][1] = _u1; }" % (x, x)]
-        if m == "CVTPD2PS":
-            if s.startswith("xmm") and "[" not in s:
-                y = int(s[3:])
-                lo = "(float)s.x_f64(%d)" % y
-                hi = ("(float)([&](){ double _d; uint64_t _u = s.xmm[%d][1];"
-                      " memcpy(&_d, &_u, 8); return _d; }())" % y)
-            else:
-                inner = src[src.find("["):]
-                e = self.mem_val(inner, 128, None)
-                lo = ("(float)([&](){ double _d; uint64_t _u = "
-                      "(uint64_t)(%s); memcpy(&_d, &_u, 8); return _d; }())"
-                      % e)
-                hi = ("(float)([&](){ double _d; uint64_t _u = "
-                      "(uint64_t)((%s) >> 64); memcpy(&_d, &_u, 8); "
-                      "return _d; }())" % e)
-            return ["{ uint32_t _lo = PesState::bits(%s), "
-                    "_hi = PesState::bits(%s);" % (lo, hi),
-                    "  s.xmm[%d][0] = ((uint64_t)_hi << 32) | _lo; "
-                    "s.xmm[%d][1] = 0; }" % (x, x)]
-        if m == "CVTDQ2PS":
-            if s.startswith("xmm") and "[" not in s:
-                y = int(s[3:])
-                lanes = ["(float)(int32_t)(uint32_t)(s.xmm[%d][%d] >> %d)"
-                         % (y, (i // 2), (i % 2) * 32) for i in range(4)]
-            else:
-                inner = src[src.find("["):]
-                e = self.mem_val(inner, 128, None)
-                lanes = ["(float)(int32_t)(uint32_t)((%s) >> %d)"
-                         % (e, i * 32) for i in range(4)]
-            return ["{ uint32_t _l0 = PesState::bits(%s), _l1 = "
-                    "PesState::bits(%s), _l2 = PesState::bits(%s), _l3 = "
-                    "PesState::bits(%s);" % tuple(lanes),
-                    "  s.xmm[%d][0] = ((uint64_t)_l1 << 32) | _l0; "
-                    "s.xmm[%d][1] = ((uint64_t)_l3 << 32) | _l2; }"
-                    % (x, x)]
-        if m == "CVTDQ2PD":
-            # Two signed dwords (low quad of the source: xmm or m64) become two doubles.
-            return ["{ uint64_t _q = (uint64_t)(%s); double _lo = (double)(int32_t)(uint32_t)_q, _hi = (double)(int32_t)(uint32_t)(_q >> 32);"
-                    % self.sd_src(src),
-                    "  memcpy(&s.xmm[%d][0], &_lo, 8); memcpy(&s.xmm[%d][1], &_hi, 8); }" % (x, x)]
-        if m == "CVTPS2DQ":
-            # Four floats to four signed dwords, rounded in the current mode (MXCSR default: nearest-even; PesState::cvt_i32).
-            if s.startswith("xmm") and "[" not in s:
-                y = int(s[3:])
-                lanes = ["PesState::cvt_i32((double)PesState::f32((uint32_t)(s.xmm[%d][%d] >> %d)))" % (y, i // 2, (i % 2) * 32)
-                         for i in range(4)]
-            else:
-                e = self.mem_val(src[src.find("["):], 128, None)
-                lanes = ["PesState::cvt_i32((double)PesState::lane_f32(%s, %d))" % (e, i) for i in range(4)]
-            return ["{ uint32_t _l0 = (uint32_t)%s, _l1 = (uint32_t)%s, _l2 = (uint32_t)%s, _l3 = (uint32_t)%s;" % tuple(lanes),
-                    "  s.xmm[%d][0] = ((uint64_t)_l1 << 32) | _l0; s.xmm[%d][1] = ((uint64_t)_l3 << 32) | _l2; }" % (x, x)]
-        return ["/*UNHANDLED-VEC %s %s*/(void)0;" % (m, ops)]
+        x, y = self.xmm(ops[0]), self.xmm(ops[1])
+        if x is None:
+            return None
+        if x == y and m in ("XORPS", "XORPD", "PXOR"):
+            return ["s.xmm[%d][0] = 0; s.xmm[%d][1] = 0;" % (x, x)]
+        op = {"A": "&", "O": "|", "X": "^"}[m.lstrip("P")[0]]
+        inv = "~" if "ANDN" in m else ""
+        return ["s.setv(%d, (__m128i)(%s(__v2du)s.v(%d) %s (__v2du)%s));" % (x, inv, x, op, self.vec(ops[1]))]
 
     # ---- branches ----
     def emit_branch(self, mnem, ops, addr, ctx):
@@ -2420,6 +1846,16 @@ def capstone_decode(image_path, va):
             for i in pdata_of(image_path).decode(md, va) or []]
 
 
+def rip_operand(op, next_addr):
+    """op with its [rip + disp] as the absolute [0x..] VA; next_addr is the address after the instruction."""
+    m = re.search(r"rip\s*([+-])\s*(0x[0-9a-f]+|\d+)", op.lower())
+    if not m:
+        return op
+    tgt = next_addr + (-1 if m.group(1) == "-" else 1) * int(m.group(2), 0)
+    op = re.sub(r"\[rip\s*[+-]\s*[^]]+\]", "[0x%X]" % tgt, op, flags=re.I)
+    return re.sub(r"\brip\b", "0x%X" % next_addr, op, flags=re.I)
+
+
 def resolve_rip(lines, image_path, va):
     """Rewrite [rip + disp] operands to absolute [0x..] VAs.
 
@@ -2446,23 +1882,7 @@ def resolve_rip(lines, image_path, va):
     fixed = []
     for addr, mnem, ops in lines:
         size = sizes.get(addr, 0)
-        new_ops = []
-        for op in ops:
-            lo = op.lower()
-            if "rip" in lo:
-                m = re.search(r"rip\s*([+-])\s*(0x[0-9a-f]+|\d+)", lo)
-                if m and size:
-                    sign = -1 if m.group(1) == "-" else 1
-                    mag = m.group(2)
-                    disp = sign * (int(mag, 16) if "0x" in mag
-                                   else int(mag))
-                    tgt = addr + size + disp
-                    op = re.sub(r"\[rip\s*[+-]\s*[^]]+\]",
-                                "[0x%X]" % tgt, op, flags=re.I)
-                    op = re.sub(r"\brip\b", "0x%X" % (addr + size), op,
-                                flags=re.I)
-            new_ops.append(op)
-        fixed.append((addr, mnem, new_ops))
+        fixed.append((addr, mnem, [rip_operand(op, addr + size) for op in ops] if size else list(ops)))
     return fixed
 
 
@@ -2664,6 +2084,9 @@ def emit_function(em, va, lines, labels, jmpreg, pilot, stubs=None):
     for info in jmpreg.values():
         em.sw_tabs.update(info.get("tabs", {}))
     em.defs = reaching_defs(lines, jmpreg)
+    if len(lines) > 1 and not trace_pc:  # one instruction alone (insn_check.py) and a lockstep trace show every flag
+        packed = any(lo <= lines[0][0] < hi for lo, hi in COMPUTED_RET_RANGES)
+        em.live = live_flags(lines, jmpreg, ALL_FLAGS if packed else 0)
     for idx, (addr, mnem, ops) in enumerate(lines):
         em.cur = idx
         if addr in labels:
@@ -2681,28 +2104,14 @@ def emit_function(em, va, lines, labels, jmpreg, pilot, stubs=None):
                  "MUL", "BT", "BTC", "BTR", "BTS", "CDQE", "CDQ", "CQO",
                  "CWD", "CBW", "CWDE", "PUSH", "POP", "LEAVE", "NOP", "SHLD", "SHRD", "RCL", "RCR", "PUSHFQ", "POPFQ", "STC", "CLC", "CMC"):
             out = em.emit_alu(m, ops)
-        elif m in ("MOVSS", "MOVSD", "MOVD", "ADDSS", "SUBSS", "MULSS",
-                   "DIVSS", "MAXSS", "MINSS", "COMISS", "UCOMISS",
-                   "CVTTSS2SI", "CVTSI2SS", "CVTSS2SI", "CVTSS2SD",
-                   "CVTSD2SS", "MOVAPS", "MOVUPS", "MOVAPD", "MOVUPD",
-                   "ANDPS", "ORPS", "XORPS", "ANDPD", "ORPD", "XORPD",
-                   "PXOR", "PAND", "POR", "PANDN", "MOVDQA", "MOVDQU",
-                   "ANDNPS", "ANDNPD", "CVTPS2PD", "CVTPD2PS", "CVTDQ2PS",
-                   "ADDPS", "SUBPS", "MULPS", "DIVPS", "PADDD", "PSUBD", "PCMPEQD",
-                   "PSHUFD", "PSRLDQ", "SHUFPS", "UNPCKLPS", "UNPCKHPS",
-                   "PSLLD", "PSRLD", "PUNPCKLDQ", "PUNPCKHDQ", "CVTTPS2DQ",
-                   "ADDSD", "SUBSD", "MULSD", "DIVSD", "COMISD", "UCOMISD",
-                   "CVTTSD2SI", "CVTSI2SD",
-                   "CVTPS2DQ", "CVTPD2DQ", "CVTDQ2PD", "MOVQ", "MOVHLPS", "MOVLHPS",
-                   "PUNPCKLQDQ", "PUNPCKHQDQ", "PADDQ", "MINPS", "MAXPS", "HADDPS",
-                  "SQRTPS", "RCPPS", "RSQRTPS", "CMPNLTSS", "CMPEQPS", "CMPLTPS", "CMPLEPS",
-                  "CMPUNORDPS", "CMPNEQPS", "CMPNLTPS", "CMPNLEPS", "CMPORDPS",
-                  "PMULLD", "PMOVSXBD", "PUNPCKLBW", "PUNPCKLWD", "MAXSD", "MINSD"):
+        elif m in SSE_TO_GPR or ((m in SSE_OPS or m in SSE_BITWISE or m in SSE_MOVES or SSE_COMPARE.match(m)) and
+                                 any(em.xmm(o) is not None for o in ops)):  # a MOVSD of two memory operands is the string instruction
             out = em.emit_sse(m, ops)
         elif m.startswith("REP ") and m[4:] in ("STOSB", "STOSW", "STOSD", "STOSQ",
                                                   "MOVSB", "MOVSW", "MOVSD", "MOVSQ"):
             out = em.do_string(m[4:], rep=True)
-        elif m in ("STOSB", "STOSW", "STOSD", "STOSQ", "MOVSB", "MOVSW", "MOVSQ"):
+        elif m in ("STOSB", "STOSW", "STOSD", "STOSQ", "MOVSB", "MOVSW", "MOVSD", "MOVSQ", "LODSB", "LODSW", "LODSD", "LODSQ") and \
+                not any(":" in o for o in ops):  # a segment override on one is decode noise: Windows x64 code has none
             out = em.do_string(m, rep=False)
         elif m == "INT3":
             # A trap: the harness stops (and excludes) any case that reaches one, so reaching it here is a loud abort.

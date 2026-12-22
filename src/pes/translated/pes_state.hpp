@@ -10,8 +10,20 @@
 #include <cstring>
 #include <vector>
 #include <algorithm>
+#include <emmintrin.h>
 #include <unistd.h>
 #include <utility>
+
+// One SSE instruction on its operands' values (xlate.py emit_sse). The CPU computes the result, so NaN payloads, the RCPPS and
+// RSQRTPS approximations and the rounding are the ones PES gets on this machine, which a C++ expression does not promise.
+// _K: an immediate alone; _I: a source and an immediate; _G, _GI: the result in a general register; _XG, _XGI: the source in one.
+#define PES_SSE(op, d, src) __extension__({ __m128i _x = (d); __asm__(op " %1, %0" : "+x"(_x) : "x"(src)); _x; })
+#define PES_SSE_K(op, d, imm) __extension__({ __m128i _x = (d); __asm__(op " %1, %0" : "+x"(_x) : "i"(imm)); _x; })
+#define PES_SSE_I(op, d, src, imm) __extension__({ __m128i _x = (d); __asm__(op " %2, %1, %0" : "+x"(_x) : "x"(src), "i"(imm)); _x; })
+#define PES_SSE_G(type, op, src) __extension__({ type _g; __asm__(op " %1, %0" : "=r"(_g) : "x"(src)); _g; })
+#define PES_SSE_GI(type, op, src, imm) __extension__({ type _g; __asm__(op " %2, %1, %0" : "=r"(_g) : "x"(src), "i"(imm)); _g; })
+#define PES_SSE_XG(op, d, src) __extension__({ __m128i _x = (d); __asm__(op " %1, %0" : "+x"(_x) : "r"(src)); _x; })
+#define PES_SSE_XGI(op, d, src, imm) __extension__({ __m128i _x = (d); __asm__(op " %2, %1, %0" : "+x"(_x) : "r"(src), "i"(imm)); _x; })
 
 // Snapshot pages for the diff main's snapshot mode. A run is a readable VA range of the snapshot
 // with its file offset in mem.bin (maps.txt). A page is copied in 256 KiB blocks on first touch;
@@ -279,6 +291,14 @@ struct PesState {
     mem.wr(a, (uint64_t)v, 8);
     mem.wr(a + 8, (uint64_t)(v >> 64), 8);
   }
+  void push(uint64_t v) { gpr[4] -= 8; wr(gpr[4], v, 8); }
+  uint64_t pop() { const uint64_t v = rd(gpr[4], 8); gpr[4] += 8; return v; }
+  __m128i v(int x) const { return _mm_loadu_si128((const __m128i*)xmm[x]); }
+  void setv(int x, __m128i value) { _mm_storeu_si128((__m128i*)xmm[x], value); }
+  void wrv(uint64_t a, __m128i value) { wr(a, (uint64_t)value[0], 8); wr(a + 8, (uint64_t)value[1], 8); }
+  static __m128i vec(unsigned __int128 value) { return _mm_set_epi64x((long long)(value >> 64), (long long)value); }
+  static __m128i vec64(uint64_t value) { return _mm_set_epi64x(0, (long long)value); }
+  static __m128i vec32(uint64_t value) { return _mm_set_epi64x(0, (long long)(uint32_t)value); }
   static float f32(uint32_t b) {
     float f;
     std::memcpy(&f, &b, 4);
