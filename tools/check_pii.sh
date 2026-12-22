@@ -12,7 +12,7 @@ hit() { echo "PII: $1"; fail=1; }
 
 path_patterns=(
   '/hom[e]/' '/mn[t]/' '/run/medi[a]/' '/User[s]/'
-  '\.claud[e]' 'claude-[0-9]'
+  '\.claud[e]' 'claude-[0-9]' '[~]/' '<hom[e]>/' 'ghidra-project[s]' '\.om[p]/' 'Dat[i] III'
 )
 # A Windows drive path is a machine path. The two translator files below quote PES's own OS answers (the image's executable
 # path, in JSON-escaped or plain form, and the root directory its code reads back); those exact strings are removed from a
