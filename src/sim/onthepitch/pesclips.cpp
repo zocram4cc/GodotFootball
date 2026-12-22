@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <set>
 #include <string_view>
 
@@ -12,6 +11,7 @@
 #include "pes/strcode.hpp"
 #include "rig/clip_pose.hpp"
 #include "rig/rig_names.hpp"
+#include "utils/animation.hpp"
 
 namespace pes {
 namespace {
@@ -81,6 +81,10 @@ Quat MapQuat(const Quat& q) {
   const float s = n > 0.0f ? 1.0f / n : 1.0f;
   return {q.x * s, -q.z * s, q.y * s, q.w * s};
 }
+
+// A key is stored to six decimals, as the .anim files hold them.
+constexpr double kKeyDecimals = 1e6;
+float KeyValue(float v) { return static_cast<float>(std::nearbyint(double(v) * kKeyDecimals) / kKeyDecimals); }
 
 }  // namespace
 
@@ -160,37 +164,34 @@ std::optional<PesClipSet> LoadPesClips(const PeImage& exe, const PesVfs& vfs, st
   return set;
 }
 
-std::string PesClipAnimText(const PesClip& clip, const pesrig::Rig& rig) {
+void LoadPesClip(blunted::Animation& animation, const PesClip& clip, const pesrig::Rig& rig) {
   const pesrig::ClipSampler sampler(clip.gani, rig);
   const int frames = std::max(kMinFrames, int(std::lround(sampler.LengthSeconds() / kGfFrame_s)));
   const int joints = std::min<int>(pesrig::BODY_NODE_COUNT, int(rig.bones.size()));
   const Vec3 bodyBind = MapVec(rig.bones[0].animGlobalPos);
 
-  std::string player = "player";
-  std::vector<std::string> lines(joints);
-  for (int j = 0; j < joints; ++j) lines[j] = rig.bones[j].gfName;
+  std::vector<pesrig::ClipPose> poses;
+  poses.reserve(frames + 1);
+  for (int f = 0; f <= frames; ++f)
+    poses.push_back(sampler.Sample(std::min(f * kGfFrame_s / pesrig::PES_FRAME_S, double(clip.gani.frameCount))));
+
+  // The player line is the root's travel from its first frame; every joint after it is a local rotation.
   float originX = 0.0f, originY = 0.0f;
-  char buf[160];
   for (int f = 0; f <= frames; ++f) {
-    const double t = std::min(f * kGfFrame_s / pesrig::PES_FRAME_S, double(clip.gani.frameCount));
-    const pesrig::ClipPose pose = sampler.Sample(t);
-    const Vec3 p = MapVec(pose.bodyPosition);
+    const Vec3 p = MapVec(poses[f].bodyPosition);
     const Vec3 root{p.x - bodyBind.x, p.y - bodyBind.y, p.z - bodyBind.z};
     if (f == 0) originX = root.x, originY = root.y;
-    std::snprintf(buf, sizeof buf, ",%d,%f,%f,%f", f, root.x - originX, root.y - originY, root.z);
-    player += buf;
-    for (int j = 0; j < joints; ++j) {
-      const Quat q = MapQuat(j == 0 ? pose.bodyRotation : pose.local[j]);
-      std::snprintf(buf, sizeof buf, ",%d,%f,%f,%f,%f", f, q.x, q.y, q.z, q.w);
-      lines[j] += buf;
-    }
+    animation.SetKeyFrame("player", f, blunted::Quaternion(blunted::QUATERNION_IDENTITY),
+                          blunted::Vector3(KeyValue(root.x - originX), KeyValue(root.y - originY), KeyValue(root.z)));
   }
-  std::string text = player + "\n";
-  for (const auto& l : lines) text += l + "\n";
-  text += "<specialvar1>\n\t" + std::to_string(int(clip.family)) + "\n</specialvar1>\n";
-  text += "<specialvar2>\n\t" + std::to_string(clip.motionNo) + "\n</specialvar2>\n";
-  text += "<type>\n\tspecial\n</type>\n<tpose_rig>\n\t1\n</tpose_rig>\n";
-  return text;
+  for (int j = 0; j < joints; ++j)
+    for (int f = 0; f <= frames; ++f) {
+      const Quat q = MapQuat(j == 0 ? poses[f].bodyRotation : poses[f].local[j]);
+      animation.SetKeyFrame(rig.bones[j].gfName, f, blunted::Quaternion(KeyValue(q.x), KeyValue(q.y), KeyValue(q.z), KeyValue(q.w)));
+    }
+  // The rest of a clip's file: its variables, which the loader also derives the clip's type and facing from.
+  animation.LoadText(clip.name, "<specialvar1>\n\t" + std::to_string(int(clip.family)) + "\n</specialvar1>\n<specialvar2>\n\t" +
+                                    std::to_string(clip.motionNo) + "\n</specialvar2>\n<type>\n\tspecial\n</type>\n<tpose_rig>\n\t1\n</tpose_rig>\n");
 }
 
 int PesTouchAnimFrame(int hitFrame) {

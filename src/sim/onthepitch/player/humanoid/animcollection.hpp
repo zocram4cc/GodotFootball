@@ -144,6 +144,8 @@ public:
   // PES clips converted from the install (pesclips.hpp): each joins as a
   // special animation, authored and mirrored, prepared like a loaded file.
   void AddPesClips(const pes::PesClipSet& clips, const pes::Mbinfo& mbinfo);
+  // The animations AddPesClips made of a family's motion, the authored one first, then its mirror. Empty: no such clip.
+  const std::vector<int>& PesClipIDs(pes::PesClipFamily family, int motion) const;
 
   const std::vector<Animation*>& GetAnimations() const;
 
@@ -175,6 +177,7 @@ protected:
   const pesrig::Rig& rig;
 
   std::vector<Animation*> animations;
+  std::map<std::pair<pes::PesClipFamily, int>, std::vector<int>> pesClipIDs;  // PesClipIDs
   std::vector<Quadrant> quadrants;
 
   std::string defString[e_DefString_Size];
