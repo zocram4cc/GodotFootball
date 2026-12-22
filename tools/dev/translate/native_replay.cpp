@@ -15,6 +15,7 @@
 #include "pes_dispatch.hpp"
 #include "pes_native.hpp"
 #include "pes_state.hpp"
+#include "pes_stubs.hpp"
 #include <asm/prctl.h>
 #include <fcntl.h>
 #include <linux/filter.h>
@@ -149,6 +150,29 @@ void MapSnapshot(const std::string& dir) {
   g_stack_limit = *(uint64_t*)(g_ctx.teb + kTebStackLimit) & ~(kPage - 1);
   for (uint64_t p = g_stack_limit; p < base; p += kPage)
     mmap((void*)p, kPage, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+}
+
+// The C runtime's float functions, as PES's `jmp [slot]` thunks reach them. The capture's library is Wine's ucrtbase, which is neither
+// Microsoft's nor the host's: their last bits differ (atan2f: Wine from Microsoft in 16% of calls, the host from Microsoft in 0.0002%;
+// sinf: the host from both in 1.4%). The layer models them with the host's (pes_stubs.hpp), so in a check PES's bytes call the
+// same functions: what differs then is the translation.
+#define PES_FLOAT_1(name) [](float x) __attribute__((ms_abi)) -> float { return pes_model_##name(x); }
+#define PES_FLOAT_2(name) [](float x, float y) __attribute__((ms_abi)) -> float { return pes_model_##name(x, y); }
+void ShareTheFloatLibrary() {
+  using One = float(__attribute__((ms_abi)) *)(float);
+  using Two = float(__attribute__((ms_abi)) *)(float, float);
+  static const struct { uint64_t thunk; One one; Two two; } kThunks[] = {
+      {0x1415A178C, PES_FLOAT_1(cosf), nullptr}, {0x1415A1792, PES_FLOAT_1(sinf), nullptr}, {0x1415A1798, PES_FLOAT_1(acosf), nullptr},
+      {0x1415A179E, PES_FLOAT_1(asinf), nullptr}, {0x1415A17AA, PES_FLOAT_1(atanf), nullptr}, {0x1415A17C8, PES_FLOAT_1(logf), nullptr},
+      {0x1415A17D4, PES_FLOAT_1(tanf), nullptr}, {0x1415A17A4, nullptr, PES_FLOAT_2(atan2f)}, {0x1415A17CE, nullptr, PES_FLOAT_2(powf)}};
+  constexpr uint64_t kJumpBytes = 6;  // FF 25 disp32
+  for (const auto& t : kThunks) {
+    const uint8_t* code = (const uint8_t*)t.thunk;
+    if (code[0] != 0xFF || code[1] != 0x25) Die("a float thunk is not `jmp [slot]`");
+    int32_t disp;
+    memcpy(&disp, code + 2, sizeof disp);
+    *(uint64_t*)(t.thunk + kJumpBytes + disp) = t.one ? (uint64_t)t.one : (uint64_t)t.two;
+  }
 }
 
 // Only this program's own instructions may enter the kernel.
@@ -505,6 +529,7 @@ int main(int argc, char** argv) {
   if (slot != in.gpr[4] && own != g_ctx.ret) Die("the captured return address is not the snapshot's");
 
   if (mode == "check") {
+    ShareTheFloatLibrary();
     g_per = n;
     sa.sa_sigaction = OnStep;
     sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
