@@ -70,7 +70,7 @@ TEST(PesClips, ConvertsVerbatimOntoTheEngineBasis) {
   clip.gani.units[9].segments = {QuatTrack({0, h, 0, h}, {0, h, 0, h}, frames)};
 
   Animation anim;
-  anim.LoadText(clip.name, pes::PesClipAnimText(clip, rig));
+  pes::LoadPesClip(anim, clip, rig);
   // 0.1 s at 10 ms: frames 0..10.
   EXPECT_EQ(anim.GetFrameCount(), 11);
   Quaternion q;
@@ -120,7 +120,7 @@ TEST(PesClipsInstall, EveryDodgeClipConvertsAndLoads) {
     EXPECT_TRUE(dodgeFamily || tackleFamily || locomotionFamily || trapFamily || dribbleFamily) << clip.name;
     if (tackleFamily) continue;  // the tackle family has its own test below
     Animation anim;
-    anim.LoadText(clip.name, pes::PesClipAnimText(clip, *rig));
+    pes::LoadPesClip(anim, clip, *rig);
     const pesrig::ClipSampler sampler(clip.gani, *rig);
     EXPECT_NEAR(anim.GetFrameCount() - 1, sampler.LengthSeconds() / 0.01, 1.0) << clip.name;
     Quaternion q;
@@ -152,7 +152,7 @@ TEST(PesClipsInstall, EveryTackleClipConvertsAndLoads) {
     if (clip.family != pes::PesClipFamily::kTackle) continue;
     ++tackled;
     Animation anim;
-    anim.LoadText(clip.name, pes::PesClipAnimText(clip, *rig));
+    pes::LoadPesClip(anim, clip, *rig);
     const pesrig::ClipSampler sampler(clip.gani, *rig);
     EXPECT_NEAR(anim.GetFrameCount() - 1, sampler.LengthSeconds() / 0.01, 1.0) << clip.name;
     Quaternion q;
@@ -486,11 +486,21 @@ TEST(PesClipsInstall, RebuiltKeysEqualAFreshLoadOfTheMotion) {
       Animation* got = made[2 * i + side];
       ReadKeys(*got);
       Animation fresh;
-      fresh.LoadText(clips.clips[i].name, pes::PesClipAnimText(clips.clips[i], *rig));
+      pes::LoadPesClip(fresh, clips.clips[i], *rig);
       if (side == 1) fresh.Mirror();
       ExpectSameKeys(*got, fresh, clips.clips[i].name + (side == 1 ? " (mirror)" : ""));
     }
+    // The issue path's index names what the selection query for the same family and motion finds, in its order.
+    CrudeSelectionQuery query;
+    query.byFunctionType = true;
+    query.functionType = e_FunctionType_Special;
+    query.properties.Set("specialvar1", static_cast<int>(clips.clips[i].family));
+    query.properties.Set("specialvar2", clips.clips[i].motionNo);
+    DataSet found;
+    anims.CrudeSelection(found, query);
+    EXPECT_EQ(anims.PesClipIDs(clips.clips[i].family, clips.clips[i].motionNo), std::vector<int>(found.begin(), found.end())) << clips.clips[i].name;
   }
+  EXPECT_TRUE(anims.PesClipIDs(pes::PesClipFamily::kTrap, -1).empty());
 }
 
 TEST(PesClipsInstall, RebuiltKeysDoNotDependOnAccessOrder) {

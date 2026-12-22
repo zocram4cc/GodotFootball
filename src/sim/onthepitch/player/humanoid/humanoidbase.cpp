@@ -480,18 +480,9 @@ bool HumanoidBase::OnPesClip() const {
 }
 
 float HumanoidBase::PesClipNaturalSpeed(int motion) {
-  CrudeSelectionQuery query;
-  query.byFunctionType = true;
-  query.functionType = e_FunctionType_Special;
-  query.byIncomingVelocity = false;
-  query.byIncomingBodyDirection = false;
-  query.bySide = false;
-  query.properties.Set("specialvar1", static_cast<int>(pes::PesClipFamily::kLocomotion));
-  query.properties.Set("specialvar2", motion);
-  DataSet dataSet;
-  anims->CrudeSelection(dataSet, query);
-  if (dataSet.empty()) return 0.0f;
-  Animation* anim = anims->GetAnim(*dataSet.begin());
+  const std::vector<int>& ids = anims->PesClipIDs(pes::PesClipFamily::kLocomotion, motion);
+  if (ids.empty()) return 0.0f;
+  Animation* anim = anims->GetAnim(ids.front());
   const int frames = static_cast<int>(anim->GetFrameCount());
   if (frames < 2) return 0.0f;
   const std::vector<Vector3>& positions = match->GetAnimPositionCache(anim);
@@ -538,20 +529,9 @@ bool HumanoidBase::PlayIssuedClip(int motion, float playback, bool mirror, pes::
     currentAnim->playbackRate = playback;
     return true;
   }
-  CrudeSelectionQuery query;
-  query.byFunctionType = true;
-  query.functionType = e_FunctionType_Special;
-  query.byIncomingVelocity = false;
-  query.byIncomingBodyDirection = false;
-  query.bySide = false;
-  query.properties.Set("specialvar1", static_cast<int>(family));
-  query.properties.Set("specialvar2", motion);
-  DataSet dataSet;
-  anims->CrudeSelection(dataSet, query);
-  if (dataSet.empty()) return false;
-  // An authored clip and its mirror are both in the set, the authored one first.
-  const std::vector<int> ids(dataSet.begin(), dataSet.end());
-  const int chosen = ids[mirror && ids.size() > 1 ? 1 : 0];
+  const std::vector<int>& ids = anims->PesClipIDs(family, motion);
+  if (ids.empty()) return false;
+  const int chosen = ids[mirror ? 1 : 0];
   *previousAnim = *currentAnim;
   currentAnim->anim = anims->GetAnim(chosen);
   currentAnim->id = chosen;

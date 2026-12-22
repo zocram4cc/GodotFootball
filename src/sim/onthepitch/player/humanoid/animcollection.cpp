@@ -581,13 +581,13 @@ void AnimCollection::Load(std::filesystem::path directory) {
   Log(e_Notice, "AnimCollection", "Load", "Ready");
 }
 
-// The keys of one side of a PES clip, rebuilt from the motion's text exactly as AddPesClips loaded them (the mirrored side
+// The keys of one side of a PES clip, rebuilt from the motion exactly as AddPesClips loaded them (the mirrored side
 // reflects the clip, as AddPesClips made it). The clip and the rig outlive the collection: the clip belongs to the install's
 // PesClipSet, which the match holds for its whole life.
 static Animation::KeyReloader ClipKeyReloader(const pes::PesClip& clip, const pesrig::Rig& rig, bool mirrored) {
   return [&clip, &rig, mirrored](const std::vector<NodeAnimation*>& nodes) {
     Animation rebuilt;
-    rebuilt.LoadText(clip.name, pes::PesClipAnimText(clip, rig));
+    pes::LoadPesClip(rebuilt, clip, rig);
     if (mirrored) rebuilt.Mirror();
     const std::vector<NodeAnimation*>& fresh = rebuilt.GetNodeAnimations();
     assert(fresh.size() == nodes.size());
@@ -604,12 +604,15 @@ void AnimCollection::AddPesClips(const pes::PesClipSet& clips, const pes::Mbinfo
   for (const pes::PesClip& clip : clips.clips) {
     Animation* animation = new Animation();
     animation->AddExtension("football", std::make_shared<FootballAnimationExtension>(animation));
-    animation->LoadText(clip.name, pes::PesClipAnimText(clip, rig));
+    pes::LoadPesClip(*animation, clip, rig);
     animation->SetVariable("imported", "true");
     Animation* mirrored = new Animation(*animation);
     mirrored->AddExtension("football", std::make_shared<FootballAnimationExtension>(mirrored));
     mirrored->Mirror();
+    std::vector<int>& ids = pesClipIDs[{clip.family, clip.motionNo}];
+    ids.push_back(static_cast<int>(animations.size()));
     _PrepareAnim(animation, playerNode, bodyParts, nodeMap, false);
+    ids.push_back(static_cast<int>(animations.size()));
     _PrepareAnim(mirrored, playerNode, bodyParts, nodeMap, false);
     // A trap's touch is its contact frame: the clip's first HitData record, at the engine's 10 ms. The frame
     // survives mirroring. Other PES families keep GF's -1 until their touch is ported.
@@ -628,6 +631,12 @@ void AnimCollection::AddPesClips(const pes::PesClipSet& clips, const pes::Mbinfo
     mirrored->ReleaseKeys();
   }
   playerNode->Exit();
+}
+
+const std::vector<int>& AnimCollection::PesClipIDs(pes::PesClipFamily family, int motion) const {
+  static const std::vector<int> none;
+  const auto it = pesClipIDs.find({family, motion});
+  return it == pesClipIDs.end() ? none : it->second;
 }
 
 bool AnimCollection::HasSpecial(int specialVar1, int specialVar2) const {
