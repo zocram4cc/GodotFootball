@@ -139,6 +139,10 @@ set_tests_properties(translate_buildcache PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT
 
 # Drift: regenerating every committed translated function from the image must reproduce the committed files.
 # Hand-refined functions are skipped by the check (their bit-exact proof is the harness check above).
+# Every instruction form of the in-scope code, as xlate translates it, against the CPU running the same instruction from the same state.
+add_test(NAME translate_insn_check
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] && [ -n \"$PES_EXE\" ] || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/insn_check.py' --image \"$PES_EXE\" --out-dir '${CMAKE_BINARY_DIR}/insn-check'")
+set_tests_properties(translate_insn_check PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800)
 add_test(NAME diff_translated_drift
   COMMAND bash -c "[ -n \"$PES_EXE\" ] && [ -f \"$PES_EXE\" ] && [ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
 \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/gen_translated.py' --check --image \"$PES_EXE\"")

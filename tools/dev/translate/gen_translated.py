@@ -18,6 +18,8 @@ Output:
 Usage:
   gen_translated.py --image IMG [--root DIR]     regenerate the layer
   gen_translated.py --image IMG --check          exit 1 on any drift
+  gen_translated.py --image IMG --whole DIR      every in-scope function of the ledger's universe, and all they call, in one pass
+                                                 (not committed: DIR is build-tree scratch), with a report of what is left open
 
 A committed function whose first three lines contain "hand-refined" is not
 compared: its bit-exact proof is the harness check, not this regeneration.
@@ -377,6 +379,48 @@ def build(image):
     return members
 
 
+OPEN_JUMP = re.compile(r"UNRESOLVED JMP|target is not an instruction of this body")
+MODELLED = frozenset(driver.MODEL_MAP)
+
+
+def whole(image):
+    """({VA: member}, report lines) for the ledger's in-scope functions and everything they reach by a direct call or a tail jump,
+    translated under one universe that holds all of them. No proof is implied: these are the functions a frame can reach, so that
+    native_replay.py can check them against PES and a run finds every missing piece of state at once, not one function at a time."""
+    with open(os.path.join(driver.REPO, "tools", "dev", "ledger", "universe.json")) as f:
+        universe = json.load(f)["functions"]
+    todo = [va for va in recorded_vas()] + ["0x" + va.upper() for va, row in universe.items() if row.get("scope") == "in"]
+    held, undecoded = set(), set()
+    while todo:
+        va = todo.pop()
+        if va in held or va in undecoded or va in MODELLED:
+            continue
+        calls = driver.direct_transfers(image, va)
+        if not calls and not xlate.capstone_decode(image, int(va, 16)):
+            undecoded.add(va)  # an address that starts no function: a bad universe row, or a jump into data behind a dead end
+            continue
+        held.add(va)
+        todo += ["0x%X" % t for mnemonic, t, own in calls if (mnemonic == "CALL" or not own) and driver.CODE_LO <= t < driver.CODE_HI]
+    members, failed = {}, {}
+    for va in sorted(held):
+        try:
+            members[va] = {"raw": translate(va, image, driver.MODEL_MAP, held), "recorded": False,
+                           "sub": subsystem_of(universe.get(va[2:]) or {}, "reached"), "status": "whole-scope pass", "ponytail": ""}
+        except Exception as e:  # noqa: BLE001 - one function's failure is a line of the report
+            failed[va] = repr(e)[:160]
+    texts = {va: m["raw"] for va, m in members.items()}
+    gaps = {t for text in texts.values() for t in re.findall(r"OUT-OF-(?:RANGE (?:JMP|JCC)|SET CALL) (0x[0-9A-F]+)", text)}
+    reads = xlate.live_reads({va: r for va, r in xlate.LIVE_RO.items() if va in members})
+    report = ["%d functions translated (%d recorded bit-exact), %d failed, %d addresses that start no function"
+              % (len(members), len(recorded_vas() & set(members)), len(failed), len(undecoded)),
+              "%d with an instruction that has no semantics" % sum("/*UNHANDLED" in t for t in texts.values()),
+              "%d with a jump the switch analysis could not resolve" % sum(bool(OPEN_JUMP.search(t)) for t in texts.values()),
+              "%d call or jump targets outside plain code: %s" % (len(gaps), " ".join(sorted(gaps)[:12])),
+              "%d reads of a read-only image table no bake serves, in %d functions" % (len(reads), len({f for f, _, _ in reads})),
+              "%d indirect call or jump sites answered by the dispatch table at run time" % sum(t.count("pes_dispatch_lookup(_t)") for t in texts.values())]
+    return members, report + ["FAILED %s %s" % x for x in sorted(failed.items())[:20]]
+
+
 def lint(members):
     """Fail loudly on a committed function that reads a read-only image address live: the GF runtime maps no image there,
     so the read returns 0, while the harness maps the image flat and its diffs stay bit-exact. The translator must bake
@@ -467,7 +511,13 @@ def main():
     ap.add_argument("--root", default=ROOT)
     ap.add_argument("--check", action="store_true",
                     help="regenerate in memory and fail on any drift from the committed layer")
+    ap.add_argument("--whole", metavar="DIR", help="translate everything in scope into DIR and report what is left open")
     args = ap.parse_args()
+    if args.whole:
+        members, report = whole(args.image)
+        write_layer(args.whole, layer_files(members))
+        print("\n".join(report))
+        return 0
     members = build(args.image)
     lint(members)
     files = layer_files(members)
