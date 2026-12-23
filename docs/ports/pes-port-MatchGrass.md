@@ -22,6 +22,10 @@ own (TurfFins 1.2); the mowing stripes are in `pitch_grain_alp` R and G and reac
 Not ported: the runtime mask (t1, taken as empty), PES's planar shadow (t5, Godot's shadows instead), the drop of tiles
 in a nearly unseen disc (the camera's planes do it).
 
+**Known fault:** the blades cover paint on the pitch. In GF the green ring of stadium 29's centre circle disappears inside the
+disc; in PES's close frame of the same stadium the painted marks show with the grass over them. PES's way is not decoded;
+the candidates are the runtime mask (its blue channel sinks the blades) and `pes3ddf_turf3d_2020_Decal`.
+
 Frame time, 1920x1080, RX 6900 XT, 300 frames, one run each on a shared machine (`--frame-stats`, `--no-grass`):
 
 | Camera | GPU without | GPU with | Tiles |
