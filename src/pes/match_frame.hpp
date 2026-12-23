@@ -52,6 +52,17 @@ struct MatchPeople {
   uint8_t look[kMatchPlayers][kLookBytes] = {};
 };
 
+// The camera PES draws this frame through, whichever of its cameras that is: in play, kick-off, a scene's, the replay's.
+struct MatchCamera {
+  float eye[3] = {};
+  float target[3] = {};
+  float up[3] = {};
+  float fov_rad = 0;  // the picture's height at 16:9; 0: PES has no camera
+  float near_m = 0, far_m = 0;
+  uint32_t moved = 0;  // 1: it moved here from the last frame's place; 0: a cut
+  float kept = 0;      // how much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not
+};
+
 // What PES's sound reads of one frame's match records (docs/ports/pes-port-MatchAudio.md).
 inline constexpr int kSoundTouches = 4;  // records of one frame the frame carries
 struct SoundTouch {                      // a ball touch record (kind 7): PES's own numbers, src/pes/sound_rules.cpp names them
@@ -75,6 +86,7 @@ struct MatchFrame {
   MatchMan men[kMatchMen];
   MatchHud hud;
   MatchPeople people;
+  MatchCamera camera;
   MatchSound sound;
 };
 

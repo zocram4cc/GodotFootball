@@ -1,0 +1,141 @@
+#include "pes/audience.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <numbers>
+
+namespace pes {
+namespace {
+
+// File layout (0x141ad0630): two u32, one u32 block offset per (side, tier); a block is u16 id,
+// u16 count, count u32 offsets; a sub-block is 6 f32 bounds, u32 records, then the records.
+constexpr size_t kSlotsOffset = 8, kBoundsBytes = 24, kRecordBytes = 96;
+constexpr float kRowsPerUnit = 10.0f;      // 0x142588210
+constexpr float kSeatWidth_m = 0.55f;      // xmm9 at 0x141a3b61e
+constexpr float kSink_m = 0.1f;            // the crowd vertex shader draws a man 10 cm below his seat
+constexpr float kStandingRows = 1.2f;      // 0x141a3b781
+constexpr float kStandingJitter = 0.05f;   // 0x1429f9120, times rand % 10, towards the row behind
+constexpr float kHomeFrom = 0.6f, kAwayUpTo = 0.4f;  // 0x141a3ad17, 0x141a3b7f1
+constexpr float kShareScale = 250.0f;      // support value -> percent, 0x141a3b7d9
+constexpr float kShareCurve = 4.0f, kShareTop = 0.8f;  // 0x1425656c0, 0x142572348 (0x141a3e430)
+
+struct Reader {
+  std::span<const uint8_t> b;
+  bool ok = true;
+  template <typename T>
+  T At(size_t off) {
+    T v{};
+    if (off + sizeof(T) > b.size())
+      ok = false;
+    else
+      std::memcpy(&v, b.data() + off, sizeof(T));
+    return v;
+  }
+};
+
+// PES's generator (xorshift, AudienceImpl +0x1CC).
+struct Rng {
+  uint32_t x;
+  uint32_t Next() {
+    x ^= x << 13;
+    x ^= x >> 7;
+    x ^= x << 5;
+    return x;
+  }
+};
+
+Vec3 Lerp(const Vec3& a, const Vec3& b, float t) { return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t}; }
+float Distance(const Vec3& a, const Vec3& b) { return std::hypot(a.x - b.x, a.y - b.y, a.z - b.z); }
+
+}  // namespace
+
+std::optional<std::vector<AudienceRow>> ParseAudienceArea(std::span<const uint8_t> blob, std::string* error) {
+  Reader r{blob};
+  std::vector<AudienceRow> rows;
+  int block = 0;
+  for (int slot = 0; slot < kAudienceSides * kAudienceTiers && r.ok; ++slot) {
+    const uint32_t at = r.At<uint32_t>(kSlotsOffset + 4 * slot);
+    const int subBlocks = r.At<uint16_t>(at + 2);
+    for (int i = 0; i < subBlocks && r.ok; ++i, ++block) {
+      const uint32_t sub = r.At<uint32_t>(at + 4 + 4 * i);
+      const uint32_t count = r.At<uint32_t>(sub + kBoundsBytes);
+      for (uint32_t k = 0; k < count && r.ok; ++k) {
+        const size_t rec = sub + kBoundsBytes + 4 + k * kRecordBytes;
+        AudienceRow row;
+        row.side = slot / kAudienceTiers;
+        row.block = block;
+        row.tenRows = r.At<float>(rec + 4);
+        row.share[0] = r.At<float>(rec + 8);
+        row.share[1] = r.At<float>(rec + 12);
+        for (int c = 0; c < 4; ++c) row.corner[c] = r.At<Vec3>(rec + 16 + 12 * c);
+        rows.push_back(row);
+      }
+    }
+  }
+  if (!r.ok) {
+    if (error) *error = "audiarea.bin ends inside its own tables";
+    return std::nullopt;
+  }
+  return rows;
+}
+
+std::vector<AudienceSeat> AudienceSeatsOf(std::span<const AudienceRow> rows, int layout, int models) {
+  // Facing per side as PES sets it (0x141ad09e6): towards the pitch.
+  constexpr float pi = std::numbers::pi_v<float>;
+  constexpr float kYaw[kAudienceSides] = {pi, 0.0f, pi / 2, -pi / 2};
+  std::vector<AudienceSeat> seats;
+  Rng rng{0x2545F491u};  // PES's seed is the clock's; any non-zero one gives the same kind of crowd
+  int lastModel = -1;
+  for (const AudienceRow& row : rows) {
+    // The integer part of the support value marks a standing quad (0x141a3b707..0x141a3b781).
+    const float raw = std::trunc(row.share[layout & 1] * 1000.0f) / 1000.0f;
+    const bool standing = raw >= 2.0f && raw < 4.0f;
+    const float v = raw >= 4.0f ? raw - 4.0f : raw >= 2.0f ? raw - 2.0f : raw;
+    const bool home = v >= kHomeFrom;
+    const float percent = home ? std::trunc((v - kHomeFrom) * kShareScale) : v <= kAwayUpTo ? std::trunc((kAwayUpTo - v) * kShareScale) : 0.0f;
+    const float share = std::clamp((std::exp(percent / 100.0f * kShareCurve) - 1.0f) / (std::exp(kShareCurve) - 1.0f), 0.0f, 1.0f);
+    const auto supporters = uint32_t(share * kShareTop * 100.0f);
+
+    int count = uint8_t(row.tenRows * kRowsPerUnit);
+    if (standing) count = int(float(count) * kStandingRows);
+    const Vec3 &A = row.corner[0], &B = row.corner[1], &C = row.corner[2], &D = row.corner[3];
+    for (int i = 0; i < count; ++i) {
+      const float t = float(i) / float(count), next = float(i + 1) / float(count);
+      const Vec3 from = Lerp(D, C, t), to = Lerp(A, B, t);
+      const Vec3 fromNext = Lerp(D, C, next), toNext = Lerp(A, B, next);
+      const int n = int(Distance(from, to) / kSeatWidth_m);
+      const float offset = standing && (i & 1) ? 1.0f : 0.5f;  // standing rows are staggered
+      for (int s = 0; s < n; ++s) {
+        AudienceSeat seat;
+        seat.pos = Lerp(from, to, (offset + float(s)) / float(n));
+        if (standing) seat.pos = Lerp(seat.pos, Lerp(fromNext, toNext, (offset + float(s)) / float(n)), float(rng.Next() % 10) * kStandingJitter);
+        seat.pos.y -= kSink_m;
+        seat.yaw = kYaw[row.side];
+        seat.block = row.block;
+
+        int model = models > 0 ? int(rng.Next() % uint32_t(models)) : 0;
+        if (model == lastModel && models > 1) model = (model + 1) % models;  // never the same twice in a row
+        seat.model = uint8_t(lastModel = model);
+        // 0x141a3e430 with the match's default settings: skin group, face, then whether he supports.
+        const int skin = rng.Next() % 100 < 51 ? 0 : int(rng.Next() & 3);
+        int face = int(rng.Next() & 7);
+        if (face >= 4) ++face;
+        seat.face = uint8_t(std::max(skin - 1, 0) * 10 + face);
+        seat.clothes = uint8_t(rng.Next() & 0x3f);
+        seat.colour = uint8_t(rng.Next() & 0x7f);
+        seat.away = home ? 0 : 1;
+        if (rng.Next() % 100 < supporters) {
+          if (rng.Next() % 100 < 50)
+            seat.shirt = 1;
+          else
+            seat.teamColour = uint8_t((rng.Next() % 100 < 11 ? 2 : 1) + (home ? 0 : 2));
+        }
+        seats.push_back(seat);
+      }
+    }
+  }
+  return seats;
+}
+
+}  // namespace pes
