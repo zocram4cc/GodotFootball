@@ -58,7 +58,6 @@ constexpr unsigned kFrameLimit_s = 20;  // a frame takes milliseconds, the first
 constexpr uint64_t kReadFile = 0x1414A9280, kUnpackFile = 0x1414A8F10;  // rcx: the handle
 constexpr uint64_t kFileState = 0x08;                                   // a byte: 2 to be read, 5 to be unpacked, 3 and 4 on the way
 constexpr uint8_t kToRead = 2, kToUnpack = 5;                          // 0: made, not submitted yet, which may take some frames
-constexpr uint64_t kFileHandle = 0x14296D150;                          // its vtable
 constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a goal's scene reaches: a camera key between two others
 constexpr char kCpkPrefix[] = "cpk_dat/";  // 0x1414A22E0 takes it off before it asks for the file
 enum { RAX, RCX, RDX, RBX, RSP, RBP, RSI, RDI };
@@ -236,12 +235,13 @@ class GameFiles : public PesFileSource {
   void Queue(uint64_t handle, const char* path) {
     if (!std::strncmp(path, kCpkPrefix, sizeof kCpkPrefix - 1)) path += sizeof kCpkPrefix - 1;
     if (!mounted_) return;
-    std::erase(waiting_, handle);  // the address may have been another file's
-    if (vfs_.Exists(path)) waiting_.push_back(handle);
+    std::erase_if(waiting_, [&](const Waiting& w) { return w.handle == handle; });  // the address may have been another file's
+    if (vfs_.Exists(path)) waiting_.push_back({handle, 0});
     else std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
   }
-  std::vector<uint64_t> Take() { return std::exchange(waiting_, {}); }
-  void Wait(uint64_t handle) { waiting_.push_back(handle); }
+  struct Waiting { uint64_t handle, vtable; };  // the vtable the finished object has: another one there later means it was given back
+  std::vector<Waiting> Take() { return std::exchange(waiting_, {}); }
+  void Wait(const Waiting& file) { waiting_.push_back(file); }
 
   int64_t Size(const char* path) override { return Load(path) ? int64_t(bytes_.size()) : -1; }
   int64_t Read(const char* path, uint64_t offset, uint8_t* dst, uint64_t n) override {
@@ -263,7 +263,7 @@ class GameFiles : public PesFileSource {
   }
   pes::PesVfs vfs_;
   bool mounted_ = false;
-  std::vector<uint64_t> waiting_;
+  std::vector<Waiting> waiting_;
   std::string loaded_;
   std::vector<uint8_t> bytes_;
 } g_files;
@@ -483,12 +483,14 @@ void Run(const Call& call) {
 }
 
 void ReadFiles() {
-  for (uint64_t handle : g_files.Take()) {
-    if (At<uint64_t>(handle) != kFileHandle) continue;  // given back before it was submitted
+  for (auto file : g_files.Take()) {
+    const uint64_t handle = file.handle, vtable = At<uint64_t>(handle);
+    if (file.vtable && file.vtable != vtable) continue;  // given back before it was submitted
+    file.vtable = vtable;
     const uint8_t state = At<uint8_t>(handle + kFileState);
     if (state == kToRead) Run({kReadFile, handle, 0});
     if (state == kToUnpack) Run({kUnpackFile, handle, 0});
-    if (state <= kToUnpack) g_files.Wait(handle);
+    if (state <= kToUnpack) g_files.Wait(file);
   }
 }
 
