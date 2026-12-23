@@ -496,7 +496,7 @@
    "failure_class": null,
    "icount_max": 0,
    "nonreturn": 0,
-   "note": "proof snapdiff --bounded: every replayed call bit-exact, 12 of 12. REAL calls of <workspace>/gf-Rendezvous-scratch/live2/pid407792/seq021 (a live capture; no register or byte chosen). ",
+   "note": "proof snapdiff --bounded: every replayed call bit-exact, 12 of 12. REAL calls of live2/pid407792/seq021 (a live capture; no register or byte chosen). ",
    "proof": "snapdiff",
    "requested": 0,
    "snapdiff": {
