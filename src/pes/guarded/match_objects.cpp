@@ -87,6 +87,22 @@ PES_GUARDED(140A57160) { At<uint64_t>(s.gpr[RCX] + 0x10DC) = At<uint64_t>(s.gpr[
 PES_GUARDED(1414C4810) { At<uint32_t>(s.gpr[RCX] + 0x148) = At<uint32_t>(s.gpr[RDX]); }
 PES_GUARDED(1414C4750) { At<uint16_t>(s.gpr[RCX] + 0x1B90) = uint16_t(s.gpr[RDX]); }
 
+// Constructor of the seconds at +0x48 of the object app::sound::Match's constructor makes (0x14144C810): its owner, whose lock the methods take, as in the
+// sibling 0x14144C1A0, and a float the methods add to (0x141453F40), read (0x141453F90) and set (0x141453FE0): 0, as in the captured match.
+PES_GUARDED(141453F30) {
+  At<uint64_t>(s.gpr[RCX]) = s.gpr[RDX];
+  At<float>(s.gpr[RCX] + 8) = 0.0f;
+  s.gpr[RAX] = s.gpr[RCX];
+}
+
+// Constructor of the number at +0x58 of the same object: owner, and a word the methods read (0x14144C340) and set (0x14144C380). INF: 0, which hardly
+// matters: 0x14143BC90 sets it when the match has stadium announcements, whose scripts are the ones that ask for it.
+PES_GUARDED(14144C330) {
+  At<uint64_t>(s.gpr[RCX]) = s.gpr[RDX];
+  At<uint32_t>(s.gpr[RCX] + 8) = 0;
+  s.gpr[RAX] = s.gpr[RCX];
+}
+
 // Constructor of ten entries of 0x18 bytes in the application's state (+0x35780): number, four words "none", a switch; then the count and the entry last
 // found. The readable Clear 0x1414D4E10 writes the entries and the count so, the readable search 0x1414D4EC0 sets "none found" to -1, and the captured
 // one has nine untouched entries with these values.
