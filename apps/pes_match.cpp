@@ -7,6 +7,7 @@
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
 //   tick ADDRESS        a screen fade PES's drawing advances, hex
 //   at FRAME ADDRESS VALUE   a 4-byte word set before that frame (decimal, from 1)
+//   call FIRST LAST FUNCTION RCX   a function of PES's called before each of these frames
 // IMAGE is the unpacked game image.
 //
 // The memory sits at the addresses it had in the game, which only a process of its own can promise. No page of it is executable: every
@@ -375,7 +376,11 @@ void Isspace(PesState& s) { s.gpr[RAX] = Char(s) == ' ' || (Char(s) >= '\t' && C
 void Strchr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strchr(Text(s.gpr[RCX]), int(uint32_t(s.gpr[RDX])))); }
 void Strrchr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strrchr(Text(s.gpr[RCX]), int(uint32_t(s.gpr[RDX])))); }
 void Strstr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strstr(Text(s.gpr[RCX]), Text(s.gpr[RDX]))); }
+void Swap16(PesState& s) { s.gpr[RAX] = __builtin_bswap16(uint16_t(s.gpr[RCX])); }
+void Swap32(PesState& s) { s.gpr[RAX] = __builtin_bswap32(uint32_t(s.gpr[RCX])); }
+void Swap64(PesState& s) { s.gpr[RAX] = __builtin_bswap64(s.gpr[RCX]); }
 constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
+    {0x142530708, Swap16}, {0x142530700, Swap32}, {0x142530710, Swap64},  // the big-endian menu movies
     {0x142530118, Malloc}, {0x142530148, Calloc}, {0x142530110, Realloc}, {0x142530120, AlignedMalloc}, {0x142530108, FreeBlock},
     {0x142530128, FreeBlock}, {0x142530268, Fmod}, {0x142530190, Single<std::round>}, {0x1425301B0, Single<std::log10>},
     {0x142530258, Single<std::exp>}, {0x1425302C0, Real<std::log10>}, {0x1425302C8, Real<std::exp>}, {0x1425302E8, Real<std::log>},
@@ -1021,6 +1026,8 @@ int main(int argc, char** argv) {
   if (!start) Die("the state has no start.txt");
   struct Later { int frame; uint64_t va; uint32_t value; };
   std::vector<Later> later;
+  struct Repeated { int first, last; Call call; };
+  std::vector<Repeated> repeated;
   char what[8];
   unsigned long long at, value;
   int frame_number;
@@ -1029,13 +1036,17 @@ int main(int argc, char** argv) {
       later.push_back({frame_number, at, uint32_t(value)});
       continue;
     }
+    if (int last; !std::strcmp(what, "call") && std::fscanf(start, "%d %d %llx %llx", &frame_number, &last, &at, &value) == 4) {
+      repeated.push_back({frame_number, last, {at, value, 0}});
+      continue;
+    }
     if (std::fscanf(start, "%llx", &at) != 1) Die("start.txt: a line has no address");
     if (!std::strcmp(what, "tick")) g_fades.push_back(at);
     else if (!std::strcmp(what, "frame")) g_frame = int(at);  // of a saved state, in hex like every value: the frame it was saved after
     else if (!std::strcmp(what, "set") && std::fscanf(start, "%llx", &value) == 1) {
       const uint32_t word = uint32_t(value);
       std::memcpy(reinterpret_cast<void*>(at), &word, sizeof word);
-    } else Die("start.txt: a line is neither `set ADDRESS VALUE` nor `tick ADDRESS`", at);
+    } else Die("start.txt: a line is none of the ones above", at);
   }
   std::fclose(start);
 
@@ -1053,6 +1064,8 @@ int main(int argc, char** argv) {
     const auto began = std::chrono::steady_clock::now();
     for (const Later& l : later)
       if (l.frame == g_frame) std::memcpy(reinterpret_cast<void*>(l.va), &l.value, sizeof l.value);
+    for (const Repeated& r : repeated)
+      if (r.first <= g_frame && g_frame <= r.last) Run(r.call);
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
     AnswerLightPackages();
     ReadFiles();

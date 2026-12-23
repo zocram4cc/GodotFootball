@@ -121,3 +121,30 @@ Mechanics (C):
 
 `Event` waits while the scoreboard is hidden or a scene stands. The big score at a kick-off is taken away by PES 72 frames after the whistle (19148 and 19220 of the longer run), when the ball already rolls.
 Added time is the scoreboard's own panel (1; seen from frame 17854 of the longer run, "+1"), offside a line in the world (`ModelOffside`, not drawn).
+
+## 8. The titles before the match, and why the match's UI stood over the entrance (UNFINISHED, 23-12-26)
+
+**What hides the UI (C, instructions).** The Manager's update 0x1420C5330 computes scoreboard, radar and plates anew each frame. With play state `MI+0x116C` 0 or 2 it
+takes the path that hides them; a state pushed into the entrance from the middle of a half keeps 1 ("in play"), so PES's own code shows them. Our reader is right, the
+state is wrong. MatchInfo at `0x297D4608` is a copy of a copy (`0x297D6980`); the first one lies at `0x329CFD98` (INF the director's), so the word to set is `0x329D0F04`.
+That setting has not been seen to work yet: the only run with it ended at frame 30.
+
+**The titles (C).** 0x1420C4D10 turns the scene's title number (`D+0x44`) into the request `S+0x18DC` (on), `+0x18E0` (kind), `+0x18E4` (side):
+
+| number | kind | screen | in the entrance pushed into seq28042 |
+|---|---|---|---|
+| 1 | 1 | match card, `DemoMatchCard` `S+0x1110` | frames 306 to 517 |
+| 2 | 2 | commentators, `DemoCommentary` `S+0x1108`; only with the setting `+0x1301C` | not asked for |
+| 3 | 3 | line-up, `DemoMemberFormation` `S+0x1218` (side 0) | 4347 to 4995 |
+| 4 | 5 | line-up, `S+0x1220` (side 1) | 5107 to 5755 |
+
+- The four screens are made once a match (0x1420C1BD0) when the byte `S+0x10C4` is 1, and destroyed with their files after the entrance (0x1420C1C70). A state from the
+  middle of a match has neither. Set the byte and PES makes them again; without the files their movies stay empty.
+- Files: `common/menu/general/game2dEnter.bin` (path at 0x142BD58F8) and `common/menu/licence/game2d<X>Enter.bin` (England 0x142BD4FA8). 0x140E31330(path) asks for a
+  file and says when it is ready; the update has to call it every frame until then.
+- `start.txt` has a line for that: `call FIRST LAST FUNCTION RCX`. The start used, beside the lines of the captured state (addresses of seq28042):
+  `call 1 29 140e31330 142bd58f8`, `call 1 29 140e31330 142bd4fa8`, `at 30 3219c78 e`, `at 30 3219d44 0`, `at 30 2017ebe4 83000001`, `at 30 329d0f04 0`,
+  `at 6359 329d0f04 1` (6359: the entrance's end in that run).
+
+**Next:** the run stops at frame 30 at 0x1400FFF50, which the layer lacks: run this start with `pes_match_grow` and commit the grown address list. Then name the two
+`Enter` files as sources in `pes_match_hud.gd`, see whether `kPopupFields` (48) holds a line-up, and look at the pictures.
