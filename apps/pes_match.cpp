@@ -7,6 +7,7 @@
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
 //   tick ADDRESS        a screen fade PES's drawing advances, hex
 //   at FRAME ADDRESS VALUE   a 4-byte word set before that frame (decimal, from 1)
+//   post FRAME MESSAGE  a message PES's menus send into the match, sent in that frame
 // IMAGE is the unpacked game image.
 //
 // The memory sits at the addresses it had in the game, which only a process of its own can promise. No page of it is executable: every
@@ -585,6 +586,17 @@ void PressContinue() {
   else if (++shown == kBreakShown_frames) *reinterpret_cast<uint8_t*>(owner + kOwnerCommand) = kContinue;
 }
 
+#ifdef PES_GROW
+void TraceOwner() {  // every change of the owner's state and step, and of the match's load step
+  constexpr uint64_t kMatchLoadStep = 0x08;  // match::Match, a u32: 0 to 0x1C it loads, 0x1D it plays (docs/ports/pes-port-MatchLife.md 2)
+  static uint32_t last = ~0u;
+  const uint64_t owner = At<uint64_t>(kMatchOwner), match = At<uint64_t>(kMatchSlot);
+  const uint32_t now = uint32_t(owner ? At<uint16_t>(owner + kOwnerState) : 0xFFFF) << 16 | (match ? At<uint16_t>(match + kMatchLoadStep) : 0xFFFFu);
+  if (now != last) std::fprintf(stderr, "pes_match: frame %d: owner %x step %x, match step %x\n", g_frame, now >> 16 & 0xFF, now >> 24, now & 0xFFFF);
+  last = now;
+}
+#endif
+
 // PES_SAVE="FRAME DIR": writes the state after that frame into DIR, as Map and main read one (only while no file and no answer is on its way).
 void Save() {
   static const char* wish = std::getenv("PES_SAVE");
@@ -952,8 +964,17 @@ void Write(const pes::MatchFrame& frame) {
   }
 }
 
+// The owner can take the match down (state 0x15) and build another one (0 to 0xD). PES shows its loading screen then: there is nothing to draw.
+constexpr uint8_t kEntrance = 0x0E, kTakesDown = 0x15;
+bool MatchStands() {
+  const uint8_t state = At<uint8_t>(At<uint64_t>(kMatchOwner) + kOwnerState);
+  const uint64_t match = At<uint64_t>(kMatchSlot);
+  return state >= kEntrance && state < kTakesDown && match && At<uint64_t>(match + kMatchBallNeighbour) && At<uint64_t>(kMenSlots);
+}
+
 void Send(int number) {
   static pes::MatchFrame frame;
+  if (!MatchStands()) return;
   frame.number = uint32_t(number);
   frame.stadium = At<uint32_t>(At<uint64_t>(kPreReadStadium) + kStadiumId);
   ReadHud(frame.hud);
@@ -1033,12 +1054,17 @@ int main(int argc, char** argv) {
   if (!start) Die("the state has no start.txt");
   struct Later { int frame; uint64_t va; uint32_t value; };
   std::vector<Later> later;
+  std::vector<std::pair<int, uint32_t>> posts;  // frame, message
   char what[8];
   unsigned long long at, value;
   int frame_number;
   while (std::fscanf(start, "%7s", what) == 1) {
     if (!std::strcmp(what, "at") && std::fscanf(start, "%d %llx %llx", &frame_number, &at, &value) == 3) {
       later.push_back({frame_number, at, uint32_t(value)});
+      continue;
+    }
+    if (!std::strcmp(what, "post") && std::fscanf(start, "%d %llx", &frame_number, &value) == 2) {
+      posts.emplace_back(frame_number, uint32_t(value));
       continue;
     }
     if (std::fscanf(start, "%llx", &at) != 1) Die("start.txt: a line has no address");
@@ -1065,6 +1091,8 @@ int main(int argc, char** argv) {
     const auto began = std::chrono::steady_clock::now();
     for (const Later& l : later)
       if (l.frame == g_frame) std::memcpy(reinterpret_cast<void*>(l.va), &l.value, sizeof l.value);
+    for (const auto& [when, message] : posts)
+      if (when == g_frame) g_answers.push_back(message);
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
     AnswerLightPackages();
     ReadFiles();
@@ -1076,6 +1104,9 @@ int main(int argc, char** argv) {
     Save();
     g_frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
     alarm(0);  // waiting for the reader is not looping
+#ifdef PES_GROW
+    TraceOwner();
+#endif
     Send(g_frame);
   }
 }
