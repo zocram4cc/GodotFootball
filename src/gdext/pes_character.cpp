@@ -51,8 +51,9 @@ constexpr const char* REFEREE_SLEEVE_MATERIAL = "uni_referee_sleeve";
 constexpr const char* COMMON_TEXTURE_DIR = "Asset/model/character/common/sourceimages/#windx11/";
 constexpr const char* UNIFORM_SHADER = "res://shaders/pes_uniform.gdshader";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
+constexpr const char* LINEAR_BASE_ROLE = "Base_Tex_LIN";  // the *_Constant_NDR techniques: not decoded
+constexpr const char* KIT_PLACEHOLDER = "dummy_kit";      // a whole body's Suit (boots pack) wears the team's kit atlas
 constexpr const char* PRESET_PARAM = "MatParamIndex_0";
-constexpr const char* LINEAR_BASE_ROLE = "Base_Tex_LIN";  // fox3DFW_Constant_NDR
 constexpr const char* CONSTANT_SHADER = "res://shaders/pes_constant.gdshader";
 constexpr const char* CONSTANT_BLEND_SHADER = "res://shaders/pes_constant_blend.gdshader";
 // The cloth presets PES writes over the fmdl's (0x141A87F50) for a kit whose fabric number is 0.
@@ -235,6 +236,9 @@ Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot) {
   for (const auto& [role, ti] : fm.textures)
     if (role == BASE_ROLE && ti >= 0 && ti < int(m.textures.size()) && !pes::IsPlaceholderTexture(Lower(TextureStem(m.textures[ti].filename))))
       skin.clear();
+  for (const auto& [role, ti] : fm.textures)
+    if (wholeBody_ && role == BASE_ROLE && ti >= 0 && ti < int(m.textures.size()) && Lower(TextureStem(m.textures[ti].filename)) == KIT_PLACEHOLDER)
+      skin = kitAtlasPath_;
   if (Ref<Material> pes = MakeTechniqueMaterial(m, fm, skin); pes.is_valid()) return pes;
   if (!skin.empty())
     if (const CachedTexture* tex = LoadTexturePath(skin)) mat->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, tex->gpu);
@@ -242,11 +246,6 @@ Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot) {
     if (texIndex < 0 || texIndex >= int(m.textures.size())) continue;
     const std::string stem = Lower(TextureStem(m.textures[texIndex].filename));
     const bool base = role.find("Base_Tex") != std::string::npos || EndsWith(role, "_SRGB");
-    // A whole body's Suit (the boots pack's dummy_kit placeholder) wears the team's kit atlas.
-    if (base && wholeBody_ && stem == "dummy_kit") {
-      if (const CachedTexture* kit = LoadTexturePath(kitAtlasPath_)) mat->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, kit->gpu);
-      continue;
-    }
     if ((base && !skin.empty()) || pes::IsPlaceholderTexture(stem)) continue;  // dummy_nrm / dummy_srm
     const bool normal = role.find("NormalMap") != std::string::npos || EndsWith(stem, "_nrm");
     const bool spec = role.find("SpecularMap") != std::string::npos || EndsWith(stem, "_srm");
@@ -319,7 +318,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
     if (name == PRESET_PARAM) SetMaterialPreset(vfs_, mat.ptr(), int(v.x));
   for (const auto& [role, ti] : fm.textures) {
     if (ti < 0 || ti >= int(m.textures.size())) continue;
-    const bool base = role == BASE_ROLE;
+    const bool base = role == BASE_ROLE || role == LINEAR_BASE_ROLE;
     std::string path = base && !baseOverride.empty() ? baseOverride : "";
     if (path.empty()) {
       if (pes::IsPlaceholderTexture(Lower(TextureStem(m.textures[ti].filename)))) continue;  // dummy stand-ins

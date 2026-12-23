@@ -1,5 +1,6 @@
 #include "gdext/pes_audio.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <godot_cpp/core/class_db.hpp>
@@ -81,10 +82,30 @@ Error PesAudio::load(const Ref<PesLibrary>& library) {
 // The cue's streams; `volumes` gets each one's linear level on PES's mixer.
 Array PesAudio::Waves(const std::string& cue, bool loop, PackedFloat32Array* volumes) {
   Array out;
+  Gather(cue, loop, 0, pes::SoundRoute(), 0, &out, volumes);
+  return out;
+}
+
+// Adds one play of `cue`, taken `delay_ms` late along `outer`; a cue may hand on to a cue of another bank.
+void PesAudio::Gather(const std::string& cue, bool loop, int delay_ms, const pes::SoundRoute& outer, int depth, Array* out,
+                      PackedFloat32Array* volumes) {
+  if (depth > 4) return;
+  const int before = out->size();
   for (size_t b = 0; b < banks_.size(); ++b) {
     if (!banks_[b].Has(cue)) continue;
     for (const pes::SoundBank::Wave& wave : banks_[b].Cue(cue, picks_++)) {
-      Ref<AudioStreamWAV>& stream = streams_[{b, wave.id, wave.delay_ms, loop}];
+      pes::SoundRoute route = wave.route;
+      route.volume *= outer.volume;
+      for (const uint32_t id : outer.categories)
+        if (std::find(route.categories.begin(), route.categories.end(), id) == route.categories.end())
+          route.categories.push_back(id);
+      if (route.sends.empty()) route.sends = outer.sends;
+      const int delay = delay_ms + wave.delay_ms;
+      if (!wave.link.empty()) {
+        Gather(wave.link, loop, delay, route, depth + 1, out, volumes);
+        continue;
+      }
+      Ref<AudioStreamWAV>& stream = streams_[{b, wave.id, delay, loop}];
       if (stream.is_null()) {
         std::string error;
         const auto pcm = pes::DecodeHca(wave.hca, &error);
@@ -92,7 +113,7 @@ Array PesAudio::Waves(const std::string& cue, bool loop, PackedFloat32Array* vol
           UtilityFunctions::push_warning(String("PES's sounds: ") + cue.c_str() + ": " + error.c_str());
           continue;
         }
-        const size_t lead = size_t(pcm->rate) * size_t(wave.delay_ms) / 1000 * size_t(pcm->channels);  // the cue's own delay, as silence
+        const size_t lead = size_t(pcm->rate) * size_t(delay) / 1000 * size_t(pcm->channels);  // the cue's own delay, as silence
         PackedByteArray data;
         data.resize(int64_t((lead + pcm->samples.size()) * sizeof(int16_t)));
         data.fill(0);
@@ -108,12 +129,11 @@ Array PesAudio::Waves(const std::string& cue, bool loop, PackedFloat32Array* vol
           stream->set_loop_end(int(pcm->loop_end ? pcm->loop_end : pcm->samples.size() / size_t(pcm->channels)));
         }
       }
-      out.push_back(stream);
-      if (volumes) volumes->push_back(mix_.Gain(wave.route));
+      out->push_back(stream);
+      if (volumes) volumes->push_back(mix_.Gain(route));
     }
-    if (!out.is_empty()) break;  // several banks name a cue; some only with silence
+    if (out->size() != before) break;  // several banks name a cue; some only with silence
   }
-  return out;
 }
 
 Dictionary PesAudio::Sound(const std::string& cue, const Variant& position) {
