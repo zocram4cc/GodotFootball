@@ -22,6 +22,7 @@ The match that runs today ([../architecture.md](../architecture.md)).
 |[`pes-port-MatchGround.md`](pes-port-MatchGround.md)|the pitch's colour and textures|current|
 |[`pes-port-Lighting.md`](pes-port-Lighting.md)|PES's light on every material|current; open: shade too dark, no occlusion, sky|
 |[`pes-port-MatchLife.md`](pes-port-MatchLife.md)|a match's life run offline: loading, replay, whole frames|study; starting a match through PES's loading is open|
+|[`pes-port-KickOff.md`](pes-port-KickOff.md)|a match PES loads itself: the menus' messages, the owner's way down and up|unfinished: waits for a movie in state 0x15, step 0xA|
 |[`pes-port-TranslatorGaps.md`](pes-port-TranslatorGaps.md)|what translating a whole frame still left out|history: the layer is now built from an address list (LayerBuild)|
 |[`pes-port-FrameLoop.md`](pes-port-FrameLoop.md)|PES's frame above the per-object jobs|study for running PES's frame inside the older simulation; pes_match runs the frame on captured memory instead|
 |[`pes-port-FramePlayer.md`](pes-port-FramePlayer.md)|PES's per-player frame job on the older simulation's memory|study, as FrameLoop|
