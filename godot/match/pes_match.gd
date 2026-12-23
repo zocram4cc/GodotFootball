@@ -82,46 +82,41 @@ func _process(delta: float) -> void:
 				pes_match = null
 				return
 		_accumulator -= TICK_S
-		_sound.logic_frame()
+		_audience_cues(_sound.logic_frame())
 	_show_frame(_accumulator / TICK_S)
 	_update_audience(delta)
 	if _hud:
 		_hud.update(delta)
 
-# PES's crowd on the stadium's seats; its colours are the two kits', and a goal gets the scorer's side up.
-const GOAL_HALF_WIDTH_M := 3.66
-const GOAL_HEIGHT_M := 2.44
-var _crowd: ShaderMaterial
+# PES's crowd on the stadium's seats; its colours are the two kits', and PES's goal gets both sides reacting.
+var _crowd: PesAudienceBuilder
 var _crowd_clock := 0.0
-var _ball_in_goal := false
 
 func _add_audience() -> void:
 	var sides: Array = pes_match.hud()["sides"]
 	var colours := PackedColorArray([sides[0]["first_colour"], sides[0]["second_colour"],
 			sides[1]["first_colour"], sides[1]["second_colour"]])
-	var crowd: Node3D = PesAudienceBuilder.new().build(library, _stadium_id(), colours)
+	_crowd = PesAudienceBuilder.new()
+	var crowd: Node3D = _crowd.build(library, _stadium_id(), colours)
 	if crowd == null:
 		push_warning("no PES crowd for stadium %d" % _stadium_id())
+		_crowd = null
 		return
-	_crowd = crowd.get_meta("material")
 	print("crowd: %d people" % crowd.get_meta("people"))
 	add_child(crowd)
 
-# The HUD's score only changes when PES shows it, seconds later: the goal is read off the ball crossing
-# the line, and the keeper standing by that goal is the side that let it in.
 func _update_audience(delta: float) -> void:
-	if _crowd == null or pes_match == null:
+	if _crowd == null:
 		return
 	_crowd_clock += delta
-	_crowd.set_shader_parameter("clock", _crowd_clock)
-	var at: Vector3 = pes_match.ball_position(1.0)
-	var inside := absf(at.x) > PITCH_HALF_LENGTH_M and absf(at.z) < GOAL_HALF_WIDTH_M and at.y < GOAL_HEIGHT_M
-	if inside and not _ball_in_goal:
-		var home_let_it_in: bool = pes_match.man_position(0, 1.0).x * at.x > 0.0
-		_crowd.set_shader_parameter("goal_at", _crowd_clock)
-		_crowd.set_shader_parameter("goal_away", float(home_let_it_in))
-		print("crowd: goal at frame %d for the %s side" % [pes_match.frame_number(), "away" if home_let_it_in else "home"])
-	_ball_in_goal = inside
+	_crowd.update(_crowd_clock)
+
+# The sound cues of one logic frame: PES's crowd animation is set off by the same names.
+func _audience_cues(cues: PackedStringArray) -> void:
+	if _crowd == null:
+		return
+	for cue in cues:
+		_crowd.cue(cue)
 
 func _add_hud() -> void:
 	_hud = PesMatchHud.new()
