@@ -7,6 +7,7 @@ another one, so every reader compares it (check_image).
 Usage: layer_list.py --exe PES_EXE LAYER_DIR...   adds every LAYER_DIR/*/pes_fn_<VA>.cpp (more.py's and gen_translated.py --whole's output)
 """
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -66,20 +67,31 @@ def read(path=LIST):
     return made_for[1], lines
 
 
+def add(exe, addresses, path=LIST):
+    """Adds the addresses to the list (one made for exe, or none yet) and returns how many it lacked. One writer at a time."""
+    folder = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY)
+    try:
+        fcntl.flock(folder, fcntl.LOCK_EX)
+        made_for, held = read(path) if os.path.exists(path) else (None, [])
+        made_for = check_image(exe, made_for)
+        whole = sorted(set(held) | set(addresses))
+        with open(path + ".new", "w") as f:
+            f.write("\n".join(["# image " + made_for] + whole) + "\n")
+        os.replace(path + ".new", path)
+    finally:
+        os.close(folder)
+    return len(whole) - len(held)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--exe", required=True, help="the image the layers were translated from")
     ap.add_argument("--list", default=LIST)
     ap.add_argument("layers", nargs="+", metavar="LAYER_DIR")
     args = ap.parse_args()
-    made_for, held = read(args.list) if os.path.exists(args.list) else (None, [])
-    made_for = check_image(args.exe, made_for)
     found = {m[1] for layer in args.layers for _, _, names in os.walk(layer) for m in map(FUNCTION_FILE.fullmatch, names) if m}
-    addresses = sorted(found | set(held))
-    with open(args.list + ".new", "w") as f:
-        f.write("\n".join(["# image " + made_for] + addresses) + "\n")
-    os.replace(args.list + ".new", args.list)
-    print("%d addresses, %d of them new" % (len(addresses), len(addresses) - len(held)))
+    new = add(args.exe, found, args.list)
+    print("%d addresses, %d of them new" % (len(read(args.list)[1]), new))
 
 
 if __name__ == "__main__":

@@ -3,15 +3,50 @@
 
 A function pes_match puts its own in front of (`--wrap` in CMakeLists.txt) is a unit of its own: the linker redirects only calls from
 other objects, so a caller compiled with it calls PES's function past pes_match's (a goal's scene then never loaded its files).
-A new address changes the unit it falls in and no other. Exit 0 green, 1 red.
+A new address changes the unit it falls in and no other. A program's own definition of any function takes the place of PES's, for callers of
+the same unit too (needs clang++ and g++). Exit 0 green, 1 red.
 """
 import os
+import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import build_layer  # noqa: E402
 import layer_list  # noqa: E402
+
+
+STATE = "struct PesState { unsigned long gpr[3]; };\n"
+UNIT = STATE + """
+void pes_fn_140001000(PesState& s) {
+}
+void pes_fn_140001010(PesState& s) {
+  s.gpr[1] = 7;
+}
+void pes_fn_140001020(PesState& s) {
+  pes_fn_140001000(s); pes_fn_140001010(s);
+}
+"""
+PROGRAM = STATE + """
+#include <cstdio>
+void pes_fn_140001000(PesState&) { std::puts("the program's 1000"); }
+void pes_fn_140001010(PesState&) { std::puts("the program's 1010"); }
+void pes_fn_140001020(PesState& s);
+int main() { PesState s{}; pes_fn_140001020(s); }
+"""
+
+
+def replaced():
+    """What a program prints that defines two functions the unit holds and calls a third, which calls them."""
+    with tempfile.TemporaryDirectory() as d:
+        for name, text in (("unit.cc", build_layer.replaceable(UNIT)), ("program.cc", PROGRAM)):
+            with open(os.path.join(d, name), "w") as f:
+                f.write(text)
+        subprocess.run([*build_layer.COMPILE, "unit.cc"], cwd=d, check=True)
+        subprocess.run(["ar", "rcs", "unit.a", "unit.o"], cwd=d, check=True)
+        subprocess.run(["g++", "program.cc", "unit.a", "-o", "program"], cwd=d, check=True)
+        return subprocess.run([os.path.join(d, "program")], capture_output=True, text=True, check=True).stdout.split("\n")[:-1]
 
 
 def main():
@@ -31,6 +66,7 @@ def main():
     middle = addresses[len(addresses) // 2]
     without = list(build_layer.groups([va for va in addresses if va != middle], wrapped))
     check("one address more changes two units at most", len({tuple(u) for u in units} - {tuple(u) for u in without}) <= 2)
+    check("a program's own function takes the place of PES's", replaced() == ["the program's 1000", "the program's 1010"])
     return 1 if failed else 0
 
 

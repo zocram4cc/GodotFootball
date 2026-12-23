@@ -45,10 +45,19 @@ def contents(paths):
     return out
 
 
-def wrapped_functions():
-    """The functions pes_match puts its own in front of (the linker's --wrap)."""
+def headers():
+    """What the generated code includes."""
+    return glob.glob(os.path.join(RUNTIME, "pes_*.hpp")) + glob.glob(os.path.join(RUNTIME, "*.inl"))
+
+
+def wraps():
+    """The symbols pes_match puts its own in front of (the linker's --wrap)."""
     with open(os.path.join(REPO, "CMakeLists.txt")) as f:
-        return frozenset(re.findall(r"--wrap=_Z16pes_fn_([0-9A-F]{9})R8PesState", f.read()))
+        return sorted(set(re.findall(r"LINKER:--wrap=(\w+)", f.read())))
+
+
+def wrapped_functions():
+    return frozenset(m[1] for m in map(re.compile(r"_Z16pes_fn_([0-9A-F]{9})R8PesState").fullmatch, wraps()) if m)
 
 
 def groups(addresses, wrapped):
@@ -69,6 +78,15 @@ def groups(addresses, wrapped):
             run = []
     if run:
         yield run
+
+
+DEFINITION = re.compile(r"^void (pes_fn_[0-9A-F]+\(PesState& s\) \{)", re.M)
+
+
+def replaceable(text):
+    """text with every function a weak symbol: a program that defines one itself has its own everywhere. Weak from the compiler on, not by
+    objcopy afterwards: clang++ would have inlined it into its callers in the unit, or dropped a call it saw does nothing."""
+    return DEFINITION.sub(r"[[gnu::weak]] void \1", text)
 
 
 def load_translator(exe, held):
@@ -121,7 +139,7 @@ def translated_units(exe, image, addresses, out, jobs):
     with concurrent.futures.ProcessPoolExecutor(jobs, initializer=load_translator, initargs=(exe, held)) as pool:
         for result in pool.map(translate_run, groups(addresses, wrapped)):
             failed += [why for _, why in result if why]
-            unit("".join(text for text, _ in result if text))
+            unit(replaceable("".join(text for text, _ in result if text)))
             done += len(result)
             if len(units) % 50 == 0:
                 print("translated %d of %d functions" % (done, len(addresses)), flush=True)
@@ -153,8 +171,7 @@ def main():
     put(os.path.join(out, "units", units[-1] + ".cc"), native)
 
     compiler = subprocess.run([COMPILE[0], "--version"], capture_output=True, text=True, check=True).stdout
-    headers = contents(glob.glob(os.path.join(RUNTIME, "pes_*.hpp")) + glob.glob(os.path.join(RUNTIME, "*.inl")))
-    built_with = digest(compiler, *COMPILE[1:5], *headers)
+    built_with = digest(compiler, *COMPILE[1:5], *contents(headers()))
     objects = {u: "%s-%s.o" % (u, built_with) for u in units}
     todo = [u for u in units if not os.path.exists(os.path.join(out, "obj", objects[u]))]
 

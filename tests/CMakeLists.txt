@@ -495,6 +495,12 @@ add_test(NAME translate_build_layer_image_test
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_build_layer_image.py)
 add_test(NAME translate_build_layer_units_test
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_build_layer_units.py)
+# The callee closure of a new address (grow_layer.py), from the user's image.
+if(DEFINED ENV{GF_DIFF_PYTHON} AND DEFINED ENV{PES_EXE})
+  add_test(NAME translate_grow_layer_test
+    COMMAND $ENV{GF_DIFF_PYTHON} ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_grow_layer.py)
+  set_tests_properties(translate_grow_layer_test PROPERTIES TIMEOUT 120)
+endif()
 set_tests_properties(translate_layer_list_test translate_build_layer_image_test translate_build_layer_units_test PROPERTIES TIMEOUT 60)
 
 # Adding one translated function must not recompile the layer: no pes_fn TU includes translated.hpp or the dispatch
