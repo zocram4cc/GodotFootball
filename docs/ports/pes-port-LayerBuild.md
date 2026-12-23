@@ -105,3 +105,19 @@ stack. The build refuses such a list and names the function (`outside_calls`). C
 Not checked: a second user's dump. 42 listed functions begin in pages of `.impdata` that hold state words and differ between launches; the
 hash does not cover those pages, so their text could differ there. The hand-made library of 19:32 held some functions twice and linked only with
 `--allow-multiple-definition`.
+
+## Next by hand: the referee (read, nothing written yet)
+
+What the instructions say; not run or compared. Meaning and names: `docs/re/pes-re-duels-fouls.md`.
+
+- PES calls in at 0x14050E4A0 (match events: 0xA ball out, 0xF contact, 0x14), 0x14050B490 (each frame), 0x14050DE50 (late card). The whistle
+  0x14050E770 has other callers too, so it stays replaceable by itself. About 35 functions, 6,500 instructions.
+- The contact decision is 0x1405B7470 (judge, victim, fouler). Points = angle (0x143F738A0) + speed (0x143FA8420) + action (0x1405B6D40), as a byte.
+- Thresholds, written by 0x143FA8760: foul 40, card 80, red 110; foul 60 in the penalty area. 0x143F71690 makes the level: 0 none, 1 foul, 2 foul
+  above the middle of foul and card (kept as a warning), 3 yellow, 4 red. A warning not older than 45 minutes adds a third of its points.
+- Speed: 2 to 30 km/h between the two men gives 0 to 30. Action: slide, late kick or block 35, pull 30, tackle 5, 15 or 25; more when the victim falls.
+- 0x143F738A0 also swaps a byte at 0x14494F328 (the packer's, no meaning): a check has to leave it out.
+- Calling back into PES: push a return address that stands behind a CALL (the one at entry does), call `pes_fn_<VA>(s)`, add 8 to rsp. Objects that
+  PES fills lie on PES's stack, below the entry's rsp. First use: the replay snapshot in 0x1405B8000.
+- First step: `src/pes/pes_check.cpp` has to keep the old bytes beside the store log and undo all PES's function wrote before ours runs. Today it
+  restores only the `written` ranges, so what a call back writes would be there twice. Then `src/pes/referee/`, the contact decision first.
