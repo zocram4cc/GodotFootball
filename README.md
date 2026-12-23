@@ -1,6 +1,6 @@
 # GodotFootball
 
-An AI-vs-AI football match engine built on Godot 4.7 and a C++ GDExtension.
+An AI-vs-AI football match engine built on Godot 4.8 and a C++ GDExtension.
 
 - The match simulation and tactics come from GameplayFootball, built here as a
   deterministic headless library (`src/sim`).
@@ -11,7 +11,7 @@ An AI-vs-AI football match engine built on Godot 4.7 and a C++ GDExtension.
 ## Build
 
 Requirements: CMake ≥ 3.24, Ninja, a C++20 compiler, zlib, SQLite 3 and Boost
-headers. Godot 4.7.2 is downloaded and checksum-verified on first use by
+headers. Godot 4.8 is downloaded and checksum-verified on first use by
 `tools/fetch_godot.sh`.
 
 ```bash
