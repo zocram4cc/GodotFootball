@@ -86,6 +86,15 @@ PES_GUARDED(140A57160) { At<uint64_t>(s.gpr[RCX] + 0x10DC) = At<uint64_t>(s.gpr[
 // value of +0x148, and a word whose "none" is 0xFFFF; the readable getters 0x1414C33D0 and 0x1414C3170 are called together for the same pair.
 PES_GUARDED(1414C4810) { At<uint32_t>(s.gpr[RCX] + 0x148) = At<uint32_t>(s.gpr[RDX]); }
 PES_GUARDED(1414C4750) { At<uint16_t>(s.gpr[RCX] + 0x1B90) = uint16_t(s.gpr[RDX]); }
+// One of three men's numbers in the team record of the application's data (+0x1836AB8), by index, written to rdx as its neighbour 0x1414D8550 does with
+// the ten at +0xD68. INF: that it is the three at +0xD5C, the only numbers of the record no readable function returns. All men's numbers there are "none"
+// (-1) in the captured match, which has no saved team of the user's, so another place among them would give the same.
+PES_GUARDED(1414D8600) {
+  constexpr uint32_t kMen = 3, kNone = ~0u;
+  const uint32_t man = uint32_t(s.gpr[R8]);
+  At<uint32_t>(s.gpr[RDX]) = man < kMen ? At<uint32_t>(s.gpr[RCX] + 0xD5C + man * 4) : kNone;
+  s.gpr[RAX] = s.gpr[RDX];
+}
 // Constructor of one side's eleven shirt places in those settings (the first two members, 0x2C bytes each): 0x19 for "no man" in all eleven, as the
 // readable 0x141FD9D80 sets both sides before it fills them, and as the captured object has them.
 PES_GUARDED(1414C2D30) {
