@@ -41,12 +41,12 @@ def build_image(path):
     struct.pack_into("<I", img, 0x3C, 0x80)
     img[0x80:0x84] = b"PE\0\0"
     struct.pack_into("<HHIIIHH", img, 0x84, 0x8664, 0, 0, 0, 0, 240, 0)
-    root_u, c1_u, c2_u = 0x600, 0x610, 0x630
+    root_u, c1_u, c2_u, framed_u = 0x600, 0x610, 0x630, 0x650
     entries = [(0x1200, 0x1218, root_u), (0x1230, 0x1235, c1_u), (0x1235, 0x123A, c2_u), (0x1300, 0x1304, root_u),
                (0x1400, 0x1405, root_u), (0x1405, 0x140B, root_u), (0x1440, 0x1445, root_u), (0x1445, 0x1446, root_u),
                (0x1460, 0x1462, root_u), (0x1462, 0x1463, root_u), (0x1480, 0x1486, root_u), (0x14A0, 0x14A6, root_u),
                (0x14C0, 0x14C5, root_u), (0x14E0, 0x14E1, root_u), (0x1500, 0x150A, root_u), (0x1600, 0x1630, root_u),
-               (0x11520, 0x11521, root_u)]
+               (0x1700, 0x170A, root_u), (0x170A, 0x170F, framed_u), (0x11520, 0x11521, root_u)]
     struct.pack_into("<II", img, 0x98 + 112 + 24, 0x400, 12 * len(entries))
     for i, e in enumerate(entries):
         struct.pack_into("<III", img, 0x400 + 12 * i, *e)
@@ -55,8 +55,11 @@ def build_image(path):
     struct.pack_into("<III", img, c1_u + 4, 0x1200, 0x1218, root_u)   # the parent RUNTIME_FUNCTION follows the codes
     img[c2_u:c2_u + 4] = bytes([0x21, 0, 0, 0])
     struct.pack_into("<III", img, c2_u + 4, 0x1230, 0x1235, c1_u)
+    img[framed_u:framed_u + 6] = bytes([0x01, 0, 1, 0, 0, 0x42])  # one code, at offset 0: a stack allocation of 0x28 bytes
     for off in range(0x1000, 0x1500):
         img[off] = 0xCC
+    # sub rsp,0x28 ; call G ; nop | add rsp,0x28 ; ret: the second entry starts with the frame (0x140024FAB)
+    img[0x1700:0x170F] = bytes.fromhex("4883ec28") + b"\xe8" + struct.pack("<i", 0x1300 - 0x1709) + bytes.fromhex("90" "4883c428" "c3")
     img[0x1200:0x120C] = bytes.fromhex("4885c0" "752b" "c3" "b802000000" "c3")
     img[0x120C:0x1211] = b"\xe9" + struct.pack("<i", 0x1301 - 0x1211)
     img[0x1230:0x1235] = bytes.fromhex("b801000000")
@@ -121,6 +124,12 @@ class SyntheticExtent(unittest.TestCase):
         self.assertEqual([m for _, m, _ in lines], ["TEST", "JNE", "RET", "MOV", "RET", "MOV", "JMP"])
         self.assertEqual(addrs(lines), [H, H + 3, H + 5, H_ISLAND, H + 0xB, C1, C2])
         self.assertFalse(set(addrs(lines)) & set(GAP))
+
+    def test_an_entry_that_starts_with_a_frame_continues_the_call_before_it(self):
+        self.assertEqual(self.p.extent(BASE + 0x1700), [(BASE + 0x1700, BASE + 0x170F)])
+        self.assertFalse(self.p.is_boundary(BASE + 0x170A))
+        self.assertEqual([m for _, m, _ in xlate.capstone_decode(self.image, BASE + 0x1700)], ["SUB", "CALL", "NOP", "ADD", "RET"])
+        self.assertTrue(self.p.is_boundary(BASE + 0x1445))  # after a call too, but without a frame: the call may not return
 
     def test_code_reached_only_from_a_chunk_is_decoded(self):
         self.assertIn(H_ISLAND, addrs(xlate.capstone_decode(self.image, H)))

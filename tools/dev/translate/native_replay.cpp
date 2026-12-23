@@ -354,6 +354,10 @@ bool Translated(const Cpu& in, uint64_t target) {
   *(uint64_t*)in.gpr[4] = 0;  // the translated CALL pushes 0 where the CPU pushes the return address
   pes_dispatch_lookup(target).fn(g_state);
   g_guarded = 0;
+  if (g_state.gpr[4] != in.gpr[4]) {  // the translated CALL pops the return address
+    snprintf(g_why, sizeof g_why, "returned with rsp off by %lld", (long long)(g_state.gpr[4] - in.gpr[4]));
+    return false;
+  }
   return true;
 }
 
@@ -500,12 +504,13 @@ void ProveTheComparison(uint64_t written) {
 
 constexpr const char* kRegisters[] = {"rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"};
 
-std::string RegistersDiffer(std::initializer_list<int> gprs, std::initializer_list<int> xmms) {
+std::string RegistersDiffer(std::initializer_list<int> gprs, std::initializer_list<int> xmms, const Cpu* in = nullptr) {
   const Cpu &n = g_native->out, &t = g_translated->out;
   char b[200];
   for (int r : gprs)
     if (n.gpr[r] != t.gpr[r]) {
-      snprintf(b, sizeof b, "%s %#llx, PES %#llx", kRegisters[r], (unsigned long long)t.gpr[r], (unsigned long long)n.gpr[r]);
+      const int n_ = snprintf(b, sizeof b, "%s %#llx, PES %#llx", kRegisters[r], (unsigned long long)t.gpr[r], (unsigned long long)n.gpr[r]);
+      if (in) snprintf(b + n_, sizeof b - (size_t)n_, ", at entry %#llx, rsp %#llx", (unsigned long long)in->gpr[r], (unsigned long long)in->gpr[4]);
       return b;
     }
   for (int x : xmms)
@@ -521,7 +526,7 @@ std::string Compare(const Cpu& in) {
   const Result &n = *g_native, &t = *g_translated;
   char b[200];
   // The registers the Windows x64 ABI preserves over a call.
-  if (std::string kept = RegistersDiffer({3, 5, 6, 7, 12, 13, 14, 15}, {6, 7, 8, 9, 10, 11, 12, 13, 14, 15}); !kept.empty()) return kept;
+  if (std::string kept = RegistersDiffer({3, 5, 6, 7, 12, 13, 14, 15}, {6, 7, 8, 9, 10, 11, 12, 13, 14, 15}, &in); !kept.empty()) return kept;
   std::set<uint64_t> pages;
   for (const Result* r : {&n, &t})
     for (size_t i = 0; i < r->pages; ++i) pages.insert(r->index[i].va);
@@ -582,7 +587,7 @@ bool AfterCallOrJump(uint64_t prev) {
 
 struct Watched { uint64_t va, value; };
 std::vector<Watched> g_watched;
-int g_watch_from = 1;  // watch: the first stepped frame
+int g_watch_from = 1;  // watch, check: the first stepped frame (check steps no other)
 uint64_t g_at;  // the instruction that has just run
 
 struct Later { int frame; uint64_t va; uint32_t value; };
@@ -727,7 +732,7 @@ void OnStep(int, siginfo_t*, void* v) {
   if ((plain || (rip >= kPackedLo && rip < kPackedHi)) && g_starts.count(rip) && (!g_prev || AfterCallOrJump(g_prev))) {
     const auto it = g_functions.find(rip);
     if (it == g_functions.end()) g_absent.insert(rip);
-    else if (it->second.entered++ < g_per) {
+    else if (it->second.entered++ < g_per && (g_hooks.empty() || g_hooks.count(rip))) {
       static constexpr int kOrder[] = {REG_RAX, REG_RCX, REG_RDX, REG_RBX, REG_RSP, REG_RBP, REG_RSI, REG_RDI,
                                        REG_R8, REG_R9, REG_R10, REG_R11, REG_R12, REG_R13, REG_R14, REG_R15};
       Cpu in;
@@ -858,9 +863,8 @@ int main(int argc, char** argv) {
     sa.sa_sigaction = OnStep;
     sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
     sigaction(SIGTRAP, &sa, nullptr);
-    g_flags |= kTrapFlag;
   }
-  if (mode != "check") AnswerTheSystem();
+  if (mode != "check" || g_watch_from > 1) AnswerTheSystem();
   const bool cpp = mode == "cpp";
   if (cpp || mode == "model") ShareTheFloatLibrary();  // the two sides of a comparison call the same float functions
   if (cpp) g_lent = true;
@@ -880,7 +884,7 @@ int main(int argc, char** argv) {
       *(uint8_t*)va = kInt3;
     }
   }
-  const int times = mode == "check" ? 1 : n;  // the same call again on what it left: a frame after a frame
+  const int times = mode == "check" ? g_watch_from : n;  // the same call again on what it left: a frame after a frame
   const auto call = [&](uint64_t va, uint64_t rcx, float time = 0) {  // one PES function on the frame's thread, between two frames
     g_in = in;
     g_in.gpr[1] = rcx;
@@ -904,7 +908,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < times; ++i) {
       g_in = in;
       g_frame = i + 1;
-      if (mode == "watch" && g_frame >= g_watch_from) g_flags |= kTrapFlag;
+      if ((mode == "watch" || mode == "check") && g_frame >= g_watch_from) g_flags |= kTrapFlag;
       if (mode == "watch" && g_frame == g_watch_from)
         for (Watched& w : g_watched) w.value = *(const uint64_t*)w.va;
       if (mode == "run" || cpp) alarm(kFrameLimit_s);
@@ -951,7 +955,7 @@ int main(int argc, char** argv) {
            (unsigned long long)g_out.xmm[0][0], (long long)(g_out.gpr[4] - slot), (Now() - t0) * 1e6);
   }
   alarm(0);
-  for (const auto& [va, hook] : g_hooks) {
+  if (mode == "run") for (const auto& [va, hook] : g_hooks) {
     *(uint8_t*)va = hook.byte;
     printf("HOOK %#llx %llu calls\n", (unsigned long long)va, (unsigned long long)hook.hits);
   }

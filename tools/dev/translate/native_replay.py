@@ -226,13 +226,15 @@ def main():
     ap.add_argument("--next", help="frame: the capture N frames later; what the replay leaves is compared with it")
     ap.add_argument("--frames", type=int, default=1, help="run, frame, watch: how often the captured call runs, each on what the last one left")
     ap.add_argument("--word", nargs="*", default=[], help="watch, run: addresses of 8-byte words, hex; run prints them after each frame that changed them")
-    ap.add_argument("--from", dest="first", type=int, default=1, help="watch: the first frame that is stepped; the ones before it run at full speed")
+    ap.add_argument("--from", dest="first", type=int, default=1, help="watch, check: the first frame that is stepped (check: the only one); the ones before it "
+                                                                        "run at full speed")
     ap.add_argument("--set", nargs="*", default=[], help="ADDRESS=VALUE, both hex; FRAME@ADDRESS=VALUE sets it before that frame (decimal, from 1)")
     ap.add_argument("--call", nargs="*", default=[], help="FRAME>FUNCTION,RCX[,XMM1] (or ,*ADDRESS): a call made before that frame (0: before "
                                                           "every one), for what PES does outside it; XMM1 is a float")
     ap.add_argument("--files", help="run: a directory that holds the game's files under their own paths (pesfmt_dump cat PATH writes one); "
                                     "without it PES's file requests are never answered")
-    ap.add_argument("--hook", nargs="*", default=[], help="run: functions to break on: every call is counted, the first 12 are printed with their arguments (!VA: every one)")
+    ap.add_argument("--hook", nargs="*", default=[], help="run: functions to break on: every call is counted, the first 12 are printed with their arguments (!VA: every "
+                                                          "one); check: the only functions compared")
     ap.add_argument("--image", default=os.environ.get("PES_EXE"))
     ap.add_argument("--lib", help="libpestranslated.a of the build to check")
     ap.add_argument("--per", type=int, default=2, help="comparisons per function")

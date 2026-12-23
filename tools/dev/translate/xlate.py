@@ -331,7 +331,7 @@ def bounded_index(em, p, ia):
 
 
 # Instructions that write registers their operand list does not name; a CALL clobbers the caller-saved set.
-IMPLICIT_WRITERS = {"MUL", "DIV", "IDIV", "CDQ", "CQO", "CWD", "CDQE", "CBW", "CWDE", "CPUID", "RDTSC", "LEAVE", "MOVSB",
+IMPLICIT_WRITERS = {"MUL", "DIV", "IDIV", "CDQ", "CQO", "CWD", "CDQE", "CBW", "CWDE", "CPUID", "RDTSC", "RDTSCP", "LEAVE", "MOVSB",
                     "MOVSW", "MOVSD", "MOVSQ", "STOSB", "STOSW", "STOSD", "STOSQ", "LODSB", "LODSW", "LODSD", "LODSQ",
                     "SCASB", "CMPSB", "SYSCALL"}
 NO_REG_WRITE = {"CMP", "TEST", "PUSH", "UCOMISS", "COMISS", "UCOMISD", "COMISD", "BT", "NOP", "RET"}
@@ -490,6 +490,9 @@ def image_pointer(em, breg, ia):
 # The origin set's poison element: a conditional move chooses between an image table and a value no image holds (a caller's pointer).
 # Such a base is an ordinary memory read: the window and the bake apply only when every candidate is an image table.
 MIXED = "mixed"
+# The other poison: a runtime address less an image address (140388EA0: `sub r8, r12`, r12 = "true"). What is added back to it is the runtime
+# address again, so no image table is read.
+DIFFERENCE = "difference"
 
 
 def image_origins(em, breg, ia, seen=None):
@@ -525,6 +528,12 @@ def image_origins(em, breg, ia, seen=None):
                 out |= c
             continue
         disp = 0
+        if m == "SUB" and PARENT.get(ops[1].strip().lower()) in GPR:
+            less = image_origins(em, PARENT[ops[1].strip().lower()], d, set(seen))
+            if less and MIXED not in less:
+                if not image_origins(em, PARENT[ops[0].strip().lower()], d, set(seen)):
+                    out.add(DIFFERENCE)
+                continue  # two image addresses: their distance, an integer
         if m in ("ADD", "SUB", "INC", "DEC", "AND"):
             regs = [ops[0]] + (ops[1:2] if m == "ADD" else [])
         elif m == "MOV":
@@ -539,7 +548,7 @@ def image_origins(em, breg, ia, seen=None):
         for r in regs:
             p = PARENT.get(r.strip().lower())
             if p in GPR:
-                out |= {o if o is MIXED else o + disp for o in image_origins(em, p, d, seen)}
+                out |= {o if o in (MIXED, DIFFERENCE) else o + disp for o in image_origins(em, p, d, seen)}
     return out
 
 
@@ -1000,11 +1009,15 @@ class Emitter:
         gen_translated's lint, unless a runtime binding serves it (a `bound` table in RO_TABLES)."""
         if self.cur is None or mp.get("seg"):
             return
-        for reg in (mp["base"], mp["index"]):
-            for o in (x for x in image_origins(self, PARENT.get(reg, reg), self.cur) if x != MIXED) if reg else ():
-                v = o + mp["disp"]
-                if not self.img.writable(v) and not any(lo <= v < hi and bound for lo, hi, bound in ro_windows()):
-                    self.live_ro.add((self.lines[self.cur][0], v))
+        origins = [o for reg in (mp["base"], mp["index"]) if reg for o in image_origins(self, PARENT.get(reg, reg), self.cur)]
+        if DIFFERENCE in origins:
+            return
+        for o in origins:
+            if o == MIXED:
+                continue
+            v = o + mp["disp"]
+            if not self.img.writable(v) and not any(lo <= v < hi and bound for lo, hi, bound in ro_windows()):
+                self.live_ro.add((self.lines[self.cur][0], v))
 
     def bake(self, va, n):
         if (va, n) not in self.consts:
@@ -1034,7 +1047,7 @@ class Emitter:
         if self.cur is None or width == 128 or mp.get("seg"):
             return None
         origins = [o for reg in (mp["base"], mp["index"]) if reg for o in image_origins(self, PARENT.get(reg, reg), self.cur)]
-        if MIXED in origins:  # a candidate that no image holds: an ordinary memory read
+        if MIXED in origins or DIFFERENCE in origins:  # a candidate that no image holds: an ordinary memory read
             return None
         starts = {o + mp["disp"] for o in origins}
         if not starts or any(self.img.writable(v) for v in starts):
@@ -1903,21 +1916,21 @@ def pdata_of(image_path):
     return cache[image_path]
 
 
-def capstone_decode(image_path, va):
+def capstone_decode(image_path, va, label=None):
     """The instructions of the function at va: its .pdata range plus the chunks chained to it, or a leaf's bytes to
-    the next .pdata start (pdata.Pdata.decode). Empty if va is not a function boundary."""
+    the next .pdata start (pdata.Pdata.decode, label included). Empty if va is not a function boundary."""
     from capstone import Cs, CS_ARCH_X86, CS_MODE_64
     md = Cs(CS_ARCH_X86, CS_MODE_64)
     md.detail = False
     return [(i.address, i.mnemonic.upper(), split_ops(i.op_str))
-            for i in pdata_of(image_path).decode(md, va) or []]
+            for i in pdata_of(image_path).decode(md, va, label) or []]
 
 
 def body_holding(image_path, va):
     """capstone_decode of the function that holds va past its entry: a jump into the middle of a body (a 64-bit jump table, a
     jump across the chunks of a split function). [] if va is no instruction of one."""
     start = pdata_of(image_path).containing(va)
-    lines = capstone_decode(image_path, start) if start and start != va else []
+    lines = capstone_decode(image_path, start, va) if start and start != va else []
     return lines if any(a == va for a, _, _ in lines) else []
 
 
@@ -2241,6 +2254,8 @@ def emit_function(em, va, lines, labels, jmpreg, pilot, stubs=None):
                    " s.gpr[0] = _a; s.gpr[3] = _b; s.gpr[1] = _c; s.gpr[2] = _d; }"]
         elif m == "RDTSC":
             out = ["{ uint64_t _t = __builtin_ia32_rdtsc(); s.gpr[0] = (uint32_t)_t; s.gpr[2] = _t >> 32; }"]
+        elif m == "RDTSCP":
+            out = ["{ unsigned _c; uint64_t _t = __builtin_ia32_rdtscp(&_c); s.gpr[0] = (uint32_t)_t; s.gpr[2] = _t >> 32; s.gpr[1] = _c; }"]
         elif m == "STMXCSR":
             # The thread's own MXCSR: the translated float code runs under it, as PES's does.
             out = [em.mem_store(ops[0], "_mm_getcsr()", 32, None)]
@@ -2255,6 +2270,10 @@ def emit_function(em, va, lines, labels, jmpreg, pilot, stubs=None):
         if out is None:
             out = ["/*UNHANDLED %s %s*/(void)0;" % (m, ", ".join(ops))]
         body.extend(loud_unhandled(l) for l in out)
+    if len(lines) > 1 and lines[-1][1].upper() not in ("RET", "JMP", "INT3", "UD2"):
+        # Code that runs off the decoded body: PES continues in an entry the decode does not hold, or a call never returns. Returning
+        # here would leave the caller's stack pointer in the callee's frame (0x140023B40, before pdata joined its epilogue).
+        body.append("__builtin_trap();")
     return body
 
 

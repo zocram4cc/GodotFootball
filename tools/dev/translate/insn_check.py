@@ -31,7 +31,7 @@ import xlate  # noqa: E402
 UNIVERSE = os.path.join(driver.REPO, "tools", "dev", "ledger", "universe.json")
 MAIN_CPP = os.path.join(HERE, "insn_check_main.cpp")
 # Control flow and system instructions: no register-level effect a straight-line comparison can show, or not repeatable.
-NOT_COMPARED = re.compile(r"^(j\w+|call|ret|loop\w*|int3|int|hlt|rdtsc|ud2|syscall|pause|prefetch(?!w)\w+|xgetbv|in|out\w*|"
+NOT_COMPARED = re.compile(r"^(j\w+|call|ret|loop\w*|int3|int|hlt|rdtscp?|ud2|syscall|pause|prefetch(?!w)\w+|xgetbv|in|out\w*|"
                           r"ins\w*|iretd?|retf\w*|wait|f\w+)$")
 # Functions outside the ledger that a frame reaches and that hold forms no in-scope function has (CPUID, STMXCSR, LDMXCSR).
 EXTRA_VAS = ["0x14016C140", "0x1422D2470", "0x1422D272C"]
