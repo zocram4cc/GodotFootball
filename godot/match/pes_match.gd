@@ -3,15 +3,12 @@ extends "res://match/match.gd"
 ## men play comes from the match too: a PES player number is his team's number times 100 plus his own.
 ## Args (after `--`): --pes21-root DIR --pes-state DIR [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
 ## [--home-kit N --away-kit N] [--edit-save FILE] [--ball ID] [--stadium N] [--follow PLAYER_INDEX] [--camera-pose ...] as match.gd.
-## ponytail: the officials are not drawn (no builder for their models yet) and neither are PES's own cameras.
+## ponytail: the officials are not drawn (no builder for their models yet).
 
 const DEFAULT_PROGRAM := "res://../build/apps/pes_match"
 const TEAM_ID_FACTOR := 100
 const PLAYERS := 22
 const SIDE := 11
-# PES's FieldInfo +0x00 and +0x08 (docs/ports/pes-port-MatchInfo.md, G+0x2AA8): the lines' outer edges.
-const PITCH_HALF_LENGTH_M := 52.56
-const PITCH_HALF_WIDTH_M := 34.06
 const MAX_LAG_TICKS := 3  # a slower machine plays slower; it does not try to catch up
 
 var pes_match: PesMatch
@@ -43,12 +40,10 @@ func _ready() -> void:
 	_camera = $Camera3D
 	_set_fixed_camera()
 	_setup_lighting()
-	_broadcast = PesBroadcastCamera.new()
-	if _broadcast.load(library, PITCH_HALF_WIDTH_M, PITCH_HALF_LENGTH_M) != OK or not _build_ball():
+	if not _build_ball():
 		get_tree().quit(1)
 		return
-	_broadcast.reset(pes_match.ball_position(1.0))
-	_show_frame(0.0, 0.0)
+	_show_frame(0.0)
 
 func _process(delta: float) -> void:
 	if pes_match == null:
@@ -60,9 +55,9 @@ func _process(delta: float) -> void:
 			pes_match = null
 			return
 		_accumulator -= TICK_S
-	_show_frame(_accumulator / TICK_S, delta)
+	_show_frame(_accumulator / TICK_S)
 
-func _show_frame(alpha: float, delta: float) -> void:
+func _show_frame(alpha: float) -> void:
 	for i in PLAYERS:
 		if pes_match.man_id(i) != _ids[i]:
 			_replace_player(i)
@@ -71,13 +66,16 @@ func _show_frame(alpha: float, delta: float) -> void:
 		players[i].rotation.y = pes_match.man_heading(i, alpha)
 		pes_match.pose(i, _skeletons[i], alpha)
 	ball.global_position = pes_match.ball_position(alpha)
+	_show_camera(alpha)
+
+func _show_camera(alpha: float) -> void:
 	if _fixed_pose:
 		return
 	if args.has("follow"):
 		var p: Vector3 = players[int(args["follow"])].global_position
 		_camera.look_at_from_position(p + FOLLOW_OFFSET, p + Vector3.UP * FOLLOW_TARGET_HEIGHT_M)
 	else:
-		_broadcast.update(_camera, ball.global_position, delta)
+		pes_match.place_camera(_camera, alpha)
 
 func _build_players() -> void:
 	for i in PLAYERS:
