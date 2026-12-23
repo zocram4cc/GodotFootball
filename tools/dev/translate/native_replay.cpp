@@ -641,7 +641,7 @@ constexpr uint8_t kInt3 = 0xCC;
 // the two stages a worker thread would run for a queued handle, run between frames.
 std::string g_files;
 std::vector<uint64_t> g_handles;
-constexpr uint64_t kQueueFile = 0x1414A89E0, kReadStage = 0x1414A9280, kDecodeStage = 0x1414A8F10;  // rcx: the handle
+constexpr uint64_t kQueueFile = 0x1414A8790, kReadStage = 0x1414A9280, kDecodeStage = 0x1414A8F10;  // rcx: the handle
 constexpr uint64_t kHandleState = 8;  // u8: 2 waits for the read stage, 5 for the decode stage, 3 and 4 between them
 constexpr uint8_t kWaitsRead = 2, kWaitsDecode = 5;
 constexpr uint64_t kOpBytes = 0x160, kOpStatus = 0x1C, kOpCallback = 0x148, kOpArgument = 0x150;  // the loader operation's fields
