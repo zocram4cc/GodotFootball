@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="GodotFootball"
-config/features=PackedStringArray("4.7", "Forward Plus")
+config/features=PackedStringArray("4.8", "Forward Plus")
 
 [physics]
 
@@ -16,3 +16,19 @@ common/physics_ticks_per_second=100
 renderer/rendering_method="forward_plus"
 ; The rig's sun lux and floodlight lumens need physical units (§7.2).
 lights_and_shadows/use_physical_light_units=true
+
+[shader_globals]
+
+; PES's sky light (cb7), set by PesLighting.
+pes_ambient_r={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+pes_ambient_g={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+pes_ambient_b={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}

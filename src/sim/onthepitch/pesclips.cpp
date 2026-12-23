@@ -92,11 +92,12 @@ std::optional<PesClipSet> LoadPesClips(const PeImage& exe, const PesVfs& vfs, st
   auto names = MotionNames(exe, vfs, error);
   if (!names) return std::nullopt;
   PesClipSet set;
+  BodyClips archives(vfs);
   for (size_t m = 0; m < names->size(); ++m) {
     const std::string& name = (*names)[m];
     for (const auto& f : kFamilies) {
       if (!name.starts_with(f.prefix)) continue;
-      auto blob = FindBodyClip(vfs, StrCode32(name), error);
+      auto blob = archives.Find(StrCode32(name), error);
       if (!blob) return std::nullopt;
       auto gani = ParseGani(*blob, error);
       if (!gani) return std::nullopt;
@@ -129,7 +130,7 @@ std::optional<PesClipSet> LoadPesClips(const PeImage& exe, const PesVfs& vfs, st
       *error = "pes clips: the blend table names motion " + std::to_string(member.motionNo) + " past the motion table";
       return std::nullopt;
     }
-    auto blob = FindBodyClip(vfs, StrCode32(*name), error);
+    auto blob = archives.Find(StrCode32(*name), error);
     if (!blob) return std::nullopt;
     auto gani = ParseGani(*blob, error);
     if (!gani) return std::nullopt;
@@ -151,7 +152,7 @@ std::optional<PesClipSet> LoadPesClips(const PeImage& exe, const PesVfs& vfs, st
       return std::nullopt;
     }
     const std::string& name = (*names)[m];
-    auto blob = FindBodyClip(vfs, StrCode32(name), error);
+    auto blob = archives.Find(StrCode32(name), error);
     if (!blob) return std::nullopt;
     auto gani = ParseGani(*blob, error);
     if (!gani) return std::nullopt;

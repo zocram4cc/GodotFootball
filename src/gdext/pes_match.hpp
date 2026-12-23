@@ -1,0 +1,77 @@
+#pragma once
+
+#include <sys/types.h>
+
+#include <array>
+#include <godot_cpp/classes/camera3d.hpp>
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/skeleton3d.hpp>
+
+#include "gdext/pes_library.hpp"
+#include "pes/match_frame.hpp"
+#include "rig/joint_pose.hpp"
+
+namespace godot {
+
+// PES's own match (apps/pes_match, a process of its own): each step takes one finished logic frame, and the drawing asks for the men and the
+// ball between the last two (alpha 0: the previous one, 1: the last). Fox space is Godot's: y up, metres.
+class PesMatch : public RefCounted {
+  GDCLASS(PesMatch, RefCounted)
+
+ public:
+  ~PesMatch() override;
+
+  // program: apps/pes_match; state: the directory the match starts from; image: PES's unpacked image. Waits for the first frame.
+  Error start(const Ref<PesLibrary>& library, const String& program, const String& state, const String& image);
+  // The next logic frame (1/54 s of play). ERR_FILE_EOF when the match has ended; its program has said why on the standard error output.
+  Error step();
+  int frame_number() const { return int(now_.number); }
+
+  int man_count() const { return pes::kMatchMen; }  // 11 home, 11 away, the referee, his assistants
+  bool man_present(int index) const;
+  int man_id(int index) const;  // PES's player number; it changes when another man takes the place
+  Vector3 man_position(int index, double alpha) const;
+  double man_heading(int index, double alpha) const;  // radians about y, 0 faces +z
+  void pose(int index, Skeleton3D* skeleton, double alpha) const;
+  // Rests the fingers in PES's default hand pose. ponytail: PES's match plays a hand sequence per clip (PesAnimation::ApplyHands does for a known
+  // clip); the frame does not carry the clip yet.
+  void rest_hands(Skeleton3D* skeleton, bool holds_flag = false) const;
+  // PES's dress of a man: his uniform slot's kit (0 = 1st, team in man_id), whether that is a keeper's, his shirt number and name,
+  // and his appearance record for PesLibrary.set_appearance. The officials share one kit config (a VFS path).
+  int man_kit(int index) const;
+  bool man_keeper(int index) const;
+  int man_number(int index) const;
+  String man_name(int index) const;
+  PackedByteArray man_look(int index) const;
+  String official_kit() const { return String::utf8(now_.people.official_kit); }
+  Vector3 ball_position(double alpha) const;
+  Dictionary hud() const;  // what PES's HUD shows after this frame (pes::MatchHud), the clock as its scoreboard's time
+  Dictionary debug() const;  // pes::MatchDebug, for the debug overlay
+  // PES's own camera: place, direction, field of view, near and far. Before a cut there is no way between: the camera stands behind it at once.
+  void place_camera(Camera3D* camera, double alpha) const;
+  // How much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not.
+  double kept_picture() const { return now_.camera.kept; }
+  // The side (0 home, 1 away) that PES's referee gave a goal on this logic frame, else -1.
+  int goal_scorer() const;
+  const pes::MatchFrame& frame() const { return now_; }  // for the native readers of the frame (PesAudio)
+
+ protected:
+  static void _bind_methods();
+
+ private:
+  using Poses = std::array<pesrig::LocalPose, pes::kMatchMen>;
+  bool Known(int index) const { return index >= 0 && index < pes::kMatchMen; }
+  // False across a jump (a restart, another man in the place): the drawing then shows the last frame, not a slide between the two.
+  bool Continuous(int index) const;
+  void Stop();
+
+  Ref<PesLibrary> library_;  // keeps the rig alive
+  pid_t child_ = -1;
+  int pipe_ = -1;
+  pes::MatchFrame before_, now_;
+  Poses posesBefore_, posesNow_;
+  using Fingers = std::array<std::array<std::array<pesrig::Quat, pes::kFingerJoints>, 2>, pes::kMatchMen>;  // man, left and right, joint
+  Fingers fingersBefore_, fingersNow_;
+};
+
+}  // namespace godot

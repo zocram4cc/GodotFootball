@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -173,10 +174,13 @@ std::string LightRigPath(int stadiumId, bool rain);
 std::optional<LightRig> LoadLightRig(const PesVfs& vfs, int stadiumId, bool rain,
                                      std::string* error);
 
-// The sun in Fox space (Y up): to-sun from the NOAA fit (report §3.3), unit,
+// The sun in Fox space (Y up), unit: PES's own astronomy (docs/ports/pes-port-Lighting.md),
 // from the atmosphere's date with the span's hour:minute (or the merged
 // settings' dateTime when overrideDateTime). `lightDir = -toSun`.
 Vec3 SunToDirection(const Atmosphere& atmo, int hour, int minute);
+// Towards the light that PES puts on the pitch: the sun, or when that is below the horizon PES's moon, which is the
+// opposite point of the sky (0x1419543E0 negates the sun, 0x1419558C0 chooses).
+Vec3 KeyLightToDirection(const Atmosphere& atmo, int hour, int minute);
 // Sun below-horizon fade × 1 (report Part B §10): I_sun = sunLux * fadeSun.
 double SunHorizonFade(const Vec3& lightDir);
 
@@ -191,12 +195,11 @@ struct AtshTable {
   Vec3 light[2][40];             // [weather][time]
 };
 std::optional<AtshTable> ParseAtsh(std::span<const uint8_t> blob, std::string* error);
-// The nearest-time entry's direct-light colour for the rig weather slot.
+// The direct light (lux) for the rig weather slot, between the two entries around the time.
 Vec3 AtshSunColor(const AtshTable& atsh, bool cloudy, int hour, int minute);
-// The direct sun's colour (sun-radiance §1.2-§1.6): the .atsh chromaticity at unit length, times
-// π·skyColorSunScale (PES's cb3[1] has magnitude I·π·S; the intensity sunLux·fade stays with the
-// light). A null atsh (the install ships none) is white.
-Vec3 SunColour(const Atmosphere& atmo, const AtshTable* atsh, bool cloudy, int hour, int minute);
+// The sun on the pitch, PES's cb3[1]: the .atsh light times the span's skyLightSunScale, over π. Without an .atsh, white at
+// sunLux. (sunLux·π·skyColorSunScale is the sky's sun, not this one.)
+Vec3 SunColour(const LightSettings& settings, const AtshTable* atsh, bool cloudy, int hour, int minute);
 // The sky shader's radiance scales (sun-radiance §1.2, §1.6; pes-re-lighting Part B §10): the sun's
 // sunLux·sunFade·π·S and the moon/airglow moonLux·π·S, with S = TppAtmosphere.skyColorSunScale.
 // skyLightSunScale is not part of them.
@@ -205,8 +208,13 @@ struct SkyIntensities {
   double star = 0;
 };
 SkyIntensities SkyRadianceScales(const LightSettings& s, const Atmosphere& atmo, double sunFade);
-// The nearest-time SH9 row for the rig weather slot.
-const Vec3 (*AtshSkySh(const AtshTable& atsh, bool cloudy, int hour, int minute))[9];
+// The SH9 row for the rig weather slot, between the two entries around the time. PES's live matrices (capture seq28042,
+// 17:30) are 5/6 of the 17:24 entry and 1/6 of the 18:00 one.
+std::array<Vec3, 9> AtshSkySh(const AtshTable& atsh, bool cloudy, int hour, int minute);
+// PES's cb7: the sky's irradiance for the normal n is v^T M v with v = (-n.x, -n.z, n.y, 1), one symmetric matrix a
+// channel. The .atsh rows are irradiance already: no cosine convolution. `scale` is daySkyAmbientScale * skyLightLuminanceScale.
+using SkyMatrix = std::array<std::array<float, 4>, 4>;
+std::array<SkyMatrix, 3> SkyIrradiance(const std::array<Vec3, 9>& sh, double scale);
 // Reads `memberSuffix` (e.g. an .atsh) from an .fpk already in memory.
 std::optional<std::vector<uint8_t>> FpkMember(std::span<const uint8_t> fpkBlob,
                                               std::string_view memberSuffix, std::string* error);

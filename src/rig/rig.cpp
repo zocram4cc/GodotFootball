@@ -132,6 +132,7 @@ std::optional<Rig> BuildRig(pes::PesVfs& vfs, std::string* error) {
   auto pkg = pes::FpkArchive::Parse(*pkgBytes, error);
   if (!pkg) return std::nullopt;
   std::unordered_map<std::string, D3> bodyRender, handRender;
+  std::unordered_map<std::string, std::array<float, 9>> bodyRot;
   for (const char* suffix : {"/body.skl", "/hand_l.skl", "/hand_r.skl"}) {
     const std::string sfx = suffix;
     const pes::FpkEntry* found = nullptr;
@@ -145,6 +146,8 @@ std::optional<Rig> BuildRig(pes::PesVfs& vfs, std::string* error) {
     if (!skl) return std::nullopt;
     auto& dest = sfx == "/body.skl" ? bodyRender : handRender;
     for (const auto& b : *skl) dest[b.name] = ToD(b.Position());
+    if (&dest == &bodyRender)
+      for (const auto& b : *skl) bodyRot[b.name] = {b.matrix[0], b.matrix[1], b.matrix[2], b.matrix[4], b.matrix[5], b.matrix[6], b.matrix[8], b.matrix[9], b.matrix[10]};
   }
 
   const auto& names = RigNodeNames();
@@ -223,6 +226,7 @@ std::optional<Rig> BuildRig(pes::PesVfs& vfs, std::string* error) {
     b.animGlobalPos = ToF(global);
     b.animLocalPos = ToF(b.parent < 0 ? global : global - animPos[rig.bones[b.parent].pesBone]);
     b.renderGlobalPos = ToF(renderOf(n.pesBone));
+    if (const auto r = bodyRot.find(n.pesBone); r != bodyRot.end()) b.renderGlobalRot = r->second;
     const DQ w = align.at(n.pesBone);
     b.align = {float(w.x), float(w.y), float(w.z), float(w.w)};
     idOf[n.gfName] = int(rig.bones.size());

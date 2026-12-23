@@ -1,0 +1,77 @@
+# MatchHud: PES's own HUD over its match in Godot (23-12-26)
+
+Tags: C = read in the capture, in the instructions or in the native run; INF = inferred; OPEN. Capture: `live2/pid1916686/seq28042`.
+
+`PesMatch.hud()` hands over what PES's HUD shows (`pes::MatchHud`, the last member of `MatchFrame`); `PesHud` (`src/gdext/pes_hud`) plays PES's
+own movies with it; `godot/match/hud/pes_match_hud.gd` is the wiring. Nothing is counted by us and no position is ours.
+
+## 1. Where the values are (C)
+
+PES's 2D screens run inside the match's frame, so their record is always current.
+
+| what | where |
+|---|---|
+| screens | `*(*0x1436F9B38 + 0x58)` = `match2D::Screen::Manager` S; Time (the scoreboard) at `S+0x1118`, the two NamePlates at `S+0x11A8`, Radar at `S+0x10A0` |
+| their record R | `S + 0x1818` (each screen holds it at `+0x38`) |
+| scoreboard shown | `R+0x9C` (0x1420F0D60); `R+0x9D` leaves with the short animation |
+| score, clock | `R+0x9E`, `+0x9F`; `R+0xA0` float, in 1/60 s of play since the period began, up to its full time |
+| past full time | flag `R+0xA4`, its own clock `R+0x11C`; added time announced: flag `R+0x114`, amount `R+0x118` |
+| cards | `R+0xB0`, `+0xB1` |
+| radar shown | `R+0x00` (short: `+0x01`) |
+| name plate of side k | shown when `R+0x4F0+0x3C k` is 1 and `R+0x858+0x44 k`, `+0x859` are 0 (0x1420E7F10); card `R+0x508+0x3C k`; attack level `R+0x57C+0x10 k`; four tactics `R+0x598+0x128 k+0x48 t` |
+| man in control | NamePlate `+0xB0` his shirt number, `+0xB8` his name (`std::string`) |
+| short team names | `*0x1436F9B38 + 0x90`, `+0xB0` (`std::string`); the long ones at `+0xD0`, `+0xF0` |
+| period | `*(*0x1436F3DC8 + 0x268) + 0x10` -> block; MatchInfo = block + 8; period `+0x1168`. The slot `G+0x270` is bound only while a frame runs |
+| kit colours | team data `*(*0x143705E10 + 0x50) + 0x35960`: chosen kit `+0x120+4k`, ten entries of 8 bytes at `+0x138+0x690k+0x5D8` (0x1414C3A80) |
+| radar colours | the user's choice (1 to 9) at `*(*0x143705E10 + 0x50) + 0x1300E + k`, table `0x1437065E0` (0x1420BE290) |
+
+`0x1437F965C` is **not** the half, as `pes-re-hud-ui.md` 4.1 had it: it is the scoreboard's licence (0x1420C1FF0 picks the files `game2d<X>.bin`
+by it): 1 UCL, 2 England, 3 France, 4 Italy, 5 Spain, 6 Brazil, 7 and 8 EURO, else PES's own. `0x1437F968A` asks for PES's own whatever the licence. It reads 2 in
+the captured match, whose period is 1.
+
+## 2. Proof
+
+- The shown time and score of `ShownClockOf` against the ones PES's Time screen holds (`+0x12C`, `+0x130`, `+0x120`, `+0x124`), all 11,558 frames of `pes_match`:
+  equal in every frame in which the scoreboard is shown. They differ only where it is hidden and PES's screen no longer updates (the replays).
+- The goal of that run goes in at frame 1423: there the radar and both plates leave. PES's scoreboard record takes the new score at **frame 1693**, 5 s later, once
+  (0-0 to 0-1, no other change). The scoreboard leaves for the replay at 3057 and is back at 4617, the radar at 4618.
+- The clock advances 10 units a frame in play and 0.5 in a stoppage: PES's clock slows down in a dead ball, it does not stand still.
+
+## 3. The files (C)
+
+`common/menu/general/game2d.bin` (plates, radar) and `common/menu/licence/game2d<X>.bin` (scoreboard, banners) are Konami AFP containers, the format of the
+public-domain project bemaniutils: `{u32 1, 8, offset, size, ...}` + `TXP2`, big-endian: LZ-packed texture sheets, regions in half pixels, a movie (`AP2`, version 11)
+per screen, the rectangles (`GE2D`). `src/pes/afp` reads them.
+
+- `game2dLayout.bin` and `game2d<X>Layout.bin` hold the **layout**: a movie of 1920 x 1080 in which a rectangle named after each screen marks its place. This closes
+  9.3 of `pes-re-hud-ui.md`. Scoreboard (97, 49), plates (100, 886) and (1220, 886), radar (825, 810.1) (the live one; PES can also put it left or right).
+- The clips' scripts only stop: on the first frame, on the one before each label and on the last (every `frameN` of the scripts of the movies used is one of these).
+- Pictures are drawn at their region's size. Plain rectangles are not painted (alpha 0): they mark the place of a text, a crest or a gauge.
+- The radar's half sizes are those of the rectangle `field_xywh` (132 x 78): x = half * place / half length, y = half * place / half width (0x1420D1530).
+- A pack's texture may carry a wrong length in its header; width, height and format decide.
+
+## 4. The font
+
+`common/menu/font/*_fnt.bin` (`WFNT`): 16 grey steps a pixel; a record of 16 bytes a character: its UTF-8 bytes, cell, width, height, left, top above the base line,
+advance, offset. The live text nodes (`NodeRectText`, style at `+0x98`, text at `+0xA8`) give scale 0.688 for the scoreboard and 0.5 for the plates, both in font 21.
+Its zero is 17.9 wide at 0.688 and 13 at 0.5, which `matchBold` gives at half its size and `match`, `plname`, `pes`, `numMatch` do not (`LPsm` has the same widths:
+that it is `matchBold` is INF by its name). A text wider than its box is narrowed ("PISSTIANO PENALDO": 231.8 into 204).
+
+## 5. OPEN
+
+1. The goal and card banners, the substitution banner and the statistics: their movies load with this reader (`game2d_player`, `game2d_card`, ...), their data and
+   triggers are not decoded.
+2. The stamina gauges of the plates are not drawn: PES colours them somewhere not found yet.
+3. The text's vertical place in its box (centred here), its colour (white here) and shadow are INF.
+4. The height is kept for a window that is not 16:9: the stage keeps its shape in the middle. How PES does it is not decoded.
+5. The licence 0 (PES's own scoreboard) takes `game2dPes.bin`; only England's was seen.
+
+## 6. The debug overlay (ours, not PES's)
+
+F3 or `--debug`: `godot/match/hud/pes_debug_overlay.gd`, from `pes::MatchDebug`, which `apps/pes_match_debug.cpp` fills. Its sources, all C:
+
+- match owner `*0x1437F89E0`: state byte `+0x28` (0x10 play, 0x11 replay), step `+0x29`, `match::Replay` `+0x138`.
+- replay: state byte `+0x08`; the angle is the byte **`+0x0C`** (0, 1, 2 over a goal's three angles, at frames 2038, 2687 and 3333); `+0x0F` stays 1.
+- a scene, the match's `*(*0x1436F3F88 + 0x1E0)` or a replay's own `*(replay + 0x350)`: loading step `+0x1D8` (2 loading, 4 ready, 6 playing). The replay's names its
+  file at `+0x2B0`; the match's does not, so the overlay shows the last `.fdc` PES asked for.
+- the commit is the one the sources were at when `pes_match` was built, `+` when they were changed since; the library's follows when it is another.

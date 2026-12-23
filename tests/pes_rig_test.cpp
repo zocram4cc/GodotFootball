@@ -301,3 +301,17 @@ TEST(PesRig, HandAlignmentCarriesRenderFingersOntoTheirJoints) {
     }
   }
 }
+
+// A prop hangs in the hand's own rest frame: a pure rotation whose x axis runs along the arm (the flag's pole depends on it).
+TEST(PesRig, TheHandsRestFrameRunsAlongTheArm) {
+  REQUIRE_RIG();
+  const auto &elbow = Bone(*rig, "left_elbow"), &hand = Bone(*rig, "left_hand");
+  const auto& r = hand.renderGlobalRot;
+  const pes::Vec3 x{r[0], r[3], r[6]}, y{r[1], r[4], r[7]};
+  const pes::Vec3 arm{hand.renderGlobalPos.x - elbow.renderGlobalPos.x, hand.renderGlobalPos.y - elbow.renderGlobalPos.y,
+                      hand.renderGlobalPos.z - elbow.renderGlobalPos.z};
+  auto dot = [](const auto& a, const auto& b) { return a.x * b.x + a.y * b.y + a.z * b.z; };
+  EXPECT_NEAR(dot(x, x), 1.0f, 1e-3f);
+  EXPECT_NEAR(dot(x, y), 0.0f, 1e-3f);
+  EXPECT_GT(dot(x, arm) / std::sqrt(dot(arm, arm)), 0.9f);
+}

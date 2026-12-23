@@ -15,6 +15,8 @@
 // shading-model-3 light needs travel in BACKLIGHT: .r = translucency T (GB1.T),
 // .g = the specular scale (GB2.y). ROUGHNESS is readable there and is used as is.
 shader_type spatial;
+#define PES_ID3
+#include "res://shaders/pes_light.gdshaderinc"
 
 // ---- material params, by the fmdl's names (values read from st002) ----------
 uniform vec4 AOParamX = vec4(1.0);
@@ -43,8 +45,9 @@ uniform vec4 EmissiveParam1 = vec4(0.1);
 uniform vec4 EmissiveParam2 = vec4(17.094);
 
 // ---- textures: the PS's slots (report 3.2), by the fmdl's role names --------
-// The *_SRGB roles are sRGB-encoded colour (hardware-decoded in PES), so their
-// RGB is decoded here by srgb_to_linear and their alpha is read raw.
+// PES reads every texture as UNORM, the *_SRGB roles too (docs/ports/pes-port-MatchGround.md):
+// the PS works on sRGB-encoded colour, and the lighting decodes GB0 when it reads it. So
+// nothing is decoded here before ALBEDO.
 uniform sampler2D Base_Tex_SRGB : filter_linear_mipmap_anisotropic;                  // t0 pitch_alp, untiled
 uniform sampler2D NormalMap_Tex_NRM : filter_linear_mipmap_anisotropic, repeat_enable; // t1 turf_nrm, tiled
 uniform sampler2D Base_Tex_2_SRGB : filter_nearest_mipmap, repeat_enable;            // t3 turf_bsm, tiled, point (s3)
@@ -54,9 +57,6 @@ uniform sampler2D Mask_Tex_SRGB : hint_default_black, filter_nearest_mipmap, rep
 uniform sampler2D Grain_Tex_LIN : filter_nearest_mipmap, repeat_enable;              // t7 pitch_grain_alp, untiled, point (s7)
 
 // ---- constants the PS hard-codes ------------------------------------------
-// SSLighting's shading-model-3 tint and F0 (pes-re-shaders.md 2.3; metalness 0).
-const vec3 ID3_TINT = vec3(0.9, 1.0, 0.8);
-const float ID3_F0 = 0.04;
 // [DEVIATION 4] PES discards where pitch_alp.B < t15.w * cb0[0].w (both open,
 // pes-re-shaders.md 8.1). B is 0 or 255 on 97% of st002's texels (the border
 // band and the playable area), so any threshold between them decides only the
@@ -90,13 +90,10 @@ void vertex() {
 	              clamp(dot(V7_W_POLY, hp) + 0.5, 0.0, 1.0) - 0.5);
 }
 
-vec3 srgb_to_linear(vec3 c) {
-	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
-}
 
 void fragment() {
 	vec4 raw0 = texture(Base_Tex_SRGB, UV);
-	vec3 pitchRgb = srgb_to_linear(raw0.rgb);
+	vec3 pitchRgb = raw0.rgb;
 	if (pitchRgb.b < VISIBILITY_THRESHOLD) {
 		discard;  // outside the playable area (B channel mask, see DEVIATION 4)
 	}
@@ -120,8 +117,8 @@ void fragment() {
 	float pw = exp2(h * EmissiveParam0.x);                        // asm 77-78
 	vec2 tiled = UV * vec2(URepeat_UV.x, VRepeat_UV.x);           // asm 80
 	vec4 turf = texture(Base_Tex_2_SRGB, tiled);                  // t3 (asm 81)
-	vec3 base = srgb_to_linear(turf.rgb);
-	float lin = pow(turf.a, 1.0 / 2.2);                           // asm 83-85: alpha is linear in the sRGB format
+	vec3 base = turf.rgb;
+	float lin = pow(turf.a, 1.0 / 2.2);                           // asm 83-85
 	float v = lin * pitchRgb.r;                                   // asm 86
 	float vlog = log2(max(v, 1e-30));                             // asm 87
 	float aoy = exp2(vlog * AOParamY.x);                          // asm 88
@@ -133,7 +130,7 @@ void fragment() {
 	float spend = 1.0 - slope.g * match;                          // asm 96
 
 	// ---- mask (t6, untiled; zero in st002) ----------------------------------
-	vec3 maskRgb = srgb_to_linear(texture(Mask_Tex_SRGB, UV).rgb);   // asm 104-105
+	vec3 maskRgb = texture(Mask_Tex_SRGB, UV).rgb;                   // asm 104-105
 	float m2 = 1.0 - clamp(maskRgb.b * 0.1, 0.0, 1.0);               // asm 108-109
 	float m3 = 1.0 - clamp(maskRgb.b * 0.5, 0.0, 1.0);
 	float m4 = 1.0 - clamp(maskRgb.b, 0.0, 1.0);
@@ -151,7 +148,7 @@ void fragment() {
 	vec3 n = c * y;                                                           // asm 107
 	vec3 tOut = n * m2;                                                       // asm 110
 	vec3 uOut = vec3(0.8) - tOut;                                             // asm 111
-	ALBEDO = clamp(ao * uOut + tOut, 0.0, 1.0);                               // asm 112
+	ALBEDO = srgb_to_linear(clamp(ao * uOut + tOut, 0.0, 1.0));               // asm 112; GB0 is read as sRGB
 
 	// ---- normal (asm 114-152) -----------------------------------------------
 	// n1 is the turf normal, tiled (asm 114-121); g is the flattened grain normal
@@ -179,38 +176,11 @@ void fragment() {
 	float tr = clamp(lin * SrmParameter2.x + SrmParameter5.x, 0.0, 1.0);     // asm 164
 	float specScale = m4 * slope.r * match * (s0 + pes_v7.x);                 // GB2.y (asm 166, 176-178)
 	ROUGHNESS = s1 + pes_v7.y;                                                // GB2.x (asm 166, 177)
-	SPECULAR = specScale;                                                    // Godot's own ambient reflection
+	SPECULAR = pes_specular(specScale);                                      // Godot's own ambient reflection
 	METALLIC = 0.0;                                                          // GB2.z (asm 179)
-	BACKLIGHT = vec3(m3 * tr, specScale, 0.0);                               // read by light() below
+	BACKLIGHT = vec3(m3 * tr, specScale, 0.0);                               // for light()
+	IRRADIANCE = pes_sky_light(NORMAL, INV_VIEW_MATRIX);
 	// [DEVIATION 3] GB3/GB4 (velocity) are not ported: Godot's motion vectors replace them.
 	// [DEVIATION 5] MatParamIndex_0 (205 on st002) is read by no instruction of the
 	// PS (report 5.1), so no preset is applied and the parameter is not declared.
-}
-
-// Shading model 3 (pes-re-shaders.md 2.3, SSLighting_Sun_NoShadow): the diffuse is
-// max(sat(NdotL + T(1-NdotL^2)), T) with wrapW = 1; the specular is GGX with
-// Schlick Fresnel at F0 = 0.04, scaled by GB2.y and tinted (0.9, 1, 0.8).
-// [DEVIATION 6] PES's Fresnel comes from a LUT (g_lut1) that is not found; Schlick
-// stands in for it. [DEVIATION 7] The GGX term has no 1/pi, as the report writes
-// it; that absolute level is not checked against a PES frame.
-void light() {
-	float NdotL = dot(NORMAL, LIGHT);
-	float sNdotL = clamp(NdotL, 0.0, 1.0);
-	float NdotV = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	vec3 H = normalize(LIGHT + VIEW);
-	float NdotH = clamp(dot(NORMAL, H), 0.0, 1.0);
-
-	float T = BACKLIGHT.r;
-	float specScale = BACKLIGHT.g;
-	DIFFUSE_LIGHT = max(clamp(NdotL + T * (1.0 - NdotL * NdotL), 0.0, 1.0), T) * LIGHT_COLOR * ATTENUATION;
-
-	float r = max(ROUGHNESS, 0.02);
-	float a = r * r;
-	float a2 = a * a;
-	float D = a2 / pow(NdotH * NdotH * (a2 - 1.0) + 1.0, 2.0);
-	float k = a * 0.5;
-	float vis = 1.0 / ((sNdotL * (1.0 - k) + k) * (NdotV * (1.0 - k) + k));
-	float F = ID3_F0 + (1.0 - ID3_F0) * pow(1.0 - clamp(dot(H, LIGHT), 0.0, 1.0), 5.0);
-	SPECULAR_LIGHT = min(LIGHT_COLOR * F * D * vis * sNdotL * 0.25 * specScale * ID3_TINT * ATTENUATION,
-	                     vec3(1e4));
 }

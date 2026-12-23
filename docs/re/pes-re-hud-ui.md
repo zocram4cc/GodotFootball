@@ -178,6 +178,9 @@ stamina gauge, target marker, offside line, PK helper, card icon, shadow, coachi
 
 ### 4.1 The one gate that controls most of the HUD
 
+_Corrected 23-12-26 from `docs/ports/pes-port-MatchHud.md` 1: `0x1437F965C` is the licence of the scoreboard, not the half, so the table below tells the licensed
+scoreboards apart, not the periods; what shows and hides each screen is in its record. The layout and the container of 9.3 are decoded there too._
+
 `GetHalfKind()` = `FUN_1420BD500` → `mov eax,[0x1437F965C]; ret` (the cached half/phase from
 `*(gMatchContext+0x270)+0x1168`, same global the tactics-clock report uses). The **replay/demo
 flag** is the byte at **`0x1437F968A`**: when non-zero, `GetHalfKind()`'s result is forced to 0 in

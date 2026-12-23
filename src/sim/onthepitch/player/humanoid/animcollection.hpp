@@ -164,6 +164,7 @@ public:
   int GetQuadrantID(Animation* animation, const Vector3& movement, radian angle) const;
 
 protected:
+  std::shared_ptr<const pes::PreparedPesClips> PreparePesClips(const pes::PesClipSet& clips);
   void _PrepareAnim(Animation* animation, boost::intrusive_ptr<Node> playerNode,
                     const std::list<boost::intrusive_ptr<Object>>& bodyParts,
                     const std::map<const std::string, boost::intrusive_ptr<Node>>& nodeMap,

@@ -2,13 +2,14 @@
 // Deferred_Decal). Blin family, shading model 0. Ported from
 // docs/re/pes-re-pitch-grass.md section 4 (fox3ddf_blin_decal.ps.asm): the albedo
 // is unmodified, the decal weight is base.a, roughness is f(sqrt(srm.g^2 + sigma^2)),
-// specular is srm.r. The light is Godot's own, as in pes_blin.gdshader.
+// specular is srm.r. The light is pes_light.gdshaderinc: the sun is set for a light() without 1/pi
+// (pes_lighting.cpp), as the pitch and the grass under the paint have it.
 //
 // [DEVIATION 1] As pes_ggx_decal.gdshader: the dither coverage is open
 // (pes-re-shaders.md 8.1), so the decal is its alpha blend alone.
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, shadows_disabled;
-#include "res://shaders/pes_common.gdshaderinc"
+#include "res://shaders/pes_light.gdshaderinc"
 
 uniform sampler2D Base_Tex_SRGB : filter_linear_mipmap_anisotropic;      // scratch colour: RGB sRGB, A coverage
 uniform sampler2D NormalMap_Tex_NRM : filter_linear_mipmap_anisotropic;  // scratch normal
@@ -18,9 +19,6 @@ uniform sampler2D SpecularMap_Tex_LIN : hint_default_black, filter_linear_mipmap
 // PES's specular anti-aliasing clamp (asm 104: min(..., 0.30001)).
 const float SPECULAR_AA_MAX = 0.30001;
 
-vec3 srgb_to_linear(vec3 c) {
-	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
-}
 
 void fragment() {
 	vec4 base = texture(Base_Tex_SRGB, UV);
@@ -36,6 +34,8 @@ void fragment() {
 	float s = min(0.5 * (length(dFdx(nw)) + length(dFdy(nw))), SPECULAR_AA_MAX);
 	ROUGHNESS = pes_f(sqrt(srm.g * srm.g + 2.0 * s * s));
 	SPECULAR = pes_specular(srm.r);
+	BACKLIGHT = vec3(0.0, srm.r, 0.0);  // for light()
+	IRRADIANCE = pes_sky_light(nw, INV_VIEW_MATRIX);
 	if (has_NormalMap_Tex_NRM) {
 		NORMAL_MAP = n * 0.5 + 0.5;
 	}

@@ -15,8 +15,12 @@ namespace pes {
 // DBG-pack hider peaks at alpha 2; the nearest real art sits at 38).
 inline constexpr int HIDER_MAX_ALPHA = 8;
 
-std::string FacePackPath(int faceId);
-std::string FaceTextureDir(int faceId);  // the face folder's sourceimages/#windx11/
+std::string PlayerFaceFolder(int faceId);
+std::string OfficialFaceFolder(int officialId);  // "referee%03d" (FUN_141ec53d0)
+std::string FacePackPath(const std::string& faceFolder);
+std::string FaceTextureDir(const std::string& faceFolder);  // the face folder's sourceimages/#windx11/
+inline std::string FacePackPath(int faceId) { return FacePackPath(PlayerFaceFolder(faceId)); }
+inline std::string FaceTextureDir(int faceId) { return FaceTextureDir(PlayerFaceFolder(faceId)); }
 std::string TextureStem(const std::string& file);  // file name without directory or extension
 
 // Extra passes PES draws (antiblur, outline shell), matched on whole words.
@@ -31,12 +35,13 @@ bool IsPlaceholderTexture(const std::string& stem);  // dummy*
 // as PES does, rather than borrowing another pack's file of the same stem.
 class TextureResolver {
  public:
-  TextureResolver(const PesVfs& vfs, int faceId) : vfs_(vfs), faceId_(faceId) {}
+  TextureResolver(const PesVfs& vfs, std::string faceFolder) : vfs_(vfs), faceFolder_(std::move(faceFolder)) {}
+  TextureResolver(const PesVfs& vfs, int faceId) : TextureResolver(vfs, PlayerFaceFolder(faceId)) {}
   std::string Resolve(const FmdlTexture& texture);
 
  private:
   const PesVfs& vfs_;
-  int faceId_;
+  std::string faceFolder_;
 };
 
 }  // namespace pes
