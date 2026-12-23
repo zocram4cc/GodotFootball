@@ -1,7 +1,7 @@
 # KickOff: a match that PES loads itself (23-12-26, OpeningWhistle)
 
-Tags: C = seen in a run or read in the instructions; INF = inferred; OPEN. **Unfinished: PES takes the captured match down to its last wait; no new match is
-loaded yet.** Owner = `game_mode::MatchListener` (`*0x1437F89E0`), state `+0x28`, step `+0x29`. Its states: `pes-port-MatchLife.md` 3.
+Tags: C = seen in a run or read in the instructions; INF = inferred; OPEN. **PES loads a new match and walks both teams out; the
+kick-off itself is next.** Owner = `game_mode::MatchListener` (`*0x1437F89E0`), state `+0x28`, step `+0x29`. Its states: `pes-port-MatchLife.md` 3.
 
 ## 1. How PES starts a match (C)
 
@@ -19,22 +19,31 @@ Other texts of `0x1030009`: `match_enable`, `match_disable`, `rematch`, `match_d
 The way of a rematch: 0x15 (down) > 0 > 2 > 3 > 4 > 5 > 6 > 8 (makes the match) > 0xC (its world) > 7 > 9 > 0xA > 0xB > 0xD > 0xE (the entrance, when the setting
 `+0x6D` is 1; it is 1 in this capture) > 0xF > 0x10, which sends `0x1050001` and `0x1050003`: play.
 
-## 2. How far it gets (C, run of 21:48)
+## 2. How far it gets (C, run of 23:12)
 
-| frame | state 0x15, step | |
+PES takes the captured match down, loads the new one and walks both teams out. It falls over in state 0x10, step 2, frame 6471.
+
+| frame | state, step | what happens |
 |---|---|---|
-| 3 to 18 | 1 | the screen fades out |
-| 19, 20 | 2 to 5 | HUD, camera, listeners go (message 8, mask `0x4020000`) |
-| 21 | 6 | match, replay deleted; `*0x1436F3F78` = 0 from frame 22 |
-| 23 to 80 | 8 | counts `+0xEC` down |
-| 81 on | **0xA** | **waits for ever** |
+| 3 to 21 | 0x15, 1 to 6 | the screen fades out; HUD, camera, listeners, match and replay go; `*0x1436F3F78` = 0 from frame 22 |
+| 23 to 80 | 0x15, 8 | counts `+0xEC` down |
+| 81 to 126 | 0x15, 0xA > 0, 2, 3, 4, 8, 0xC, 7 | both teams set up, the match object and its world made |
+| 127 to 132 | 9, 0xA, 0xB | kits, faces, stadium; step 3 waits for the file threads |
+| 134 to 137 | 0xD | the sound loads |
+| 139 to 205 | 0xE, 0 to 5 | match steps 0 to 0x1D: cutscene tables, 22 men and three officials, the entrance's files |
+| 206 to 6465 | 0xE, 7 | the entrance (104 s) |
+| 6467 to | 0xF, 0x10 | the kick-off's state |
 
-**Step 0xA waits for `0x14149D1D0(*0x143704EA8)`**: every movie of `sys::MovieManager` (list at `+8`) must have `+0x3C` = 4, or 0 with `+0x10` = 0. The capture
-has one `MovieManager::Movie` (vtable `0x142969C88`) in state 2. INF: it is the movie of the screen wipe, and nothing in `pes_match` plays or closes movies. The list
-in the stopped run itself was not read.
+What PES waited for that is not here, and what answers it now (`apps/pes_match.cpp`):
 
-**Next:** read who moves a `Movie`'s `+0x3C` (its methods `0x14149C940`, `0x14149D400`, `0x14149C9B0`; users of the manager `0x141F16920`, `0x141F16E90`,
-`0x141F17110`, `0x141EAB080`), and give the manager its tick, or an ending for a movie nobody plays. Then states 0 and 2 to 0xF.
+| place | wait | answer |
+|---|---|---|
+| 0x15 step 0xA (`0x14149D1D0`) | every movie closed | `StopMovies`: a movie asked to stop says it did |
+| 0xB step 3 (`0x14149ACB0`) | the lists of `sys::FileReadProcessThread` (`*0x143705DC8`) and `sys::FilePostProcessThread` (`*0x143705DD0`) empty | a file read or unpacked is taken out with PES's own `0x1414B0DE0` |
+| 0xD step 3 | the sound's `0x10B0002` (`0x14147F3D0`), asked for with `0x10B0001` | `Sound`, in the place of the listener `0x14147F6D0` |
+| 0xE step 1, match step 1 (`0x141F5EF60`) | `fixdemo::DataManager`'s bodies loaded | `0x141F42060`, the last step of PES's main loop (`0x1404019B0`), once per frame |
+
+`0x14195C270` (a packet for the renderer, frame 132) is left out: the renderer's allocator has no memory for it here.
 
 ## 3. Functions hidden behind the packer's check
 
