@@ -57,6 +57,8 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("official_kit"), &PesMatch::official_kit);
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
   ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);
+  ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
+  ClassDB::bind_method(D_METHOD("kept_picture"), &PesMatch::kept_picture);
 }
 
 PesMatch::~PesMatch() { Stop(); }
@@ -80,8 +82,8 @@ Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, con
   library_ = library;
   int ends[2];
   if (pipe2(ends, O_CLOEXEC) != 0) return ERR_CANT_CREATE;
-  std::string path = FromGd(program), from = FromGd(state), exe = FromGd(image);
-  char* argv[] = {path.data(), from.data(), exe.data(), nullptr};
+  std::string path = FromGd(program), from = FromGd(state), exe = FromGd(image), root = library->vfs().Root();
+  char* argv[] = {path.data(), from.data(), exe.data(), root.data(), nullptr};
   posix_spawn_file_actions_t files;
   posix_spawn_file_actions_init(&files);
   posix_spawn_file_actions_adddup2(&files, ends[1], STDOUT_FILENO);
@@ -232,6 +234,16 @@ Dictionary PesMatch::hud() const {
   d["score_shown"] = h.score_shown != 0;
   d["radar_shown"] = h.radar_shown != 0;
   return d;
+}
+
+void PesMatch::place_camera(Camera3D* camera, double alpha) const {
+  const pes::MatchCamera& to = now_.camera;
+  if (!camera || to.fov_rad == 0) return;
+  // PES's drawing goes from the last frame's values to this one's the same way, and only while the camera moves.
+  const pes::MatchCamera& from = to.moved ? before_.camera : to;
+  const real_t t = real_t(alpha);
+  camera->look_at_from_position(V(from.eye).lerp(V(to.eye), t), V(from.target).lerp(V(to.target), t), V(from.up).lerp(V(to.up), t));
+  camera->set_perspective(Math::rad_to_deg(Math::lerp(from.fov_rad, to.fov_rad, float(t))), to.near_m, to.far_m);
 }
 
 }  // namespace godot

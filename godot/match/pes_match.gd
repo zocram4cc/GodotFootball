@@ -3,7 +3,6 @@ extends "res://match/match.gd"
 ## men play comes from the match too: a PES player number is his team's number times 100 plus his own.
 ## Args (after `--`): --pes21-root DIR --pes-state DIR [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
 ## [--home-kit N --away-kit N] [--edit-save FILE] [--ball ID] [--stadium N] [--follow MAN (0-24)] [--follow-scale S] [--camera-pose ...] as match.gd.
-## ponytail: PES's own cameras are not here yet.
 
 const DEFAULT_PROGRAM := "res://../build/apps/pes_match"
 const TEAM_ID_FACTOR := 100
@@ -18,6 +17,7 @@ const MAX_LAG_TICKS := 3  # a slower machine plays slower; it does not try to ca
 var pes_match: PesMatch
 var _ids := PackedInt32Array()
 var _hud: PesMatchHud
+var _kept: TextureRect  # the picture PES keeps on the screen while it changes the scene
 
 func _ready() -> void:
 	if args.is_empty():
@@ -33,9 +33,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	pes_match = PesMatch.new()
-	var program := String(args.get("pes-program", ProjectSettings.globalize_path(DEFAULT_PROGRAM)))
-	if pes_match.start(library, program, args["pes-state"], image) != OK:
-		push_error("PES's match did not start")
+	if not _start_match():
 		get_tree().quit(1)
 		return
 	args["home-team"] = pes_match.man_id(0) / TEAM_ID_FACTOR
@@ -46,13 +44,19 @@ func _ready() -> void:
 	_camera = $Camera3D
 	_set_fixed_camera()
 	_setup_lighting()
-	_broadcast = PesBroadcastCamera.new()
-	if _broadcast.load(library, PITCH_HALF_WIDTH_M, PITCH_HALF_LENGTH_M) != OK or not _build_ball():
+	if not _build_ball():
 		get_tree().quit(1)
 		return
-	_broadcast.reset(pes_match.ball_position(1.0))
 	_add_hud()
-	_show_frame(0.0, 0.0)
+	_show_frame(0.0)
+
+func _start_match() -> bool:
+	var program := String(args.get("pes-program", ProjectSettings.globalize_path(DEFAULT_PROGRAM)))
+	var image := String(args.get("pes-image", OS.get_environment("PES_EXE")))
+	if pes_match.start(library, program, args["pes-state"], image) == OK:
+		return true
+	push_error("PES's match did not start")
+	return false
 
 func _process(delta: float) -> void:
 	if pes_match == null:
@@ -60,11 +64,13 @@ func _process(delta: float) -> void:
 	_accumulator = minf(_accumulator + delta, MAX_LAG_TICKS * TICK_S)
 	while _accumulator >= TICK_S:
 		if pes_match.step() != OK:
-			push_error("PES's match ended after frame %d" % pes_match.frame_number())
-			pes_match = null
-			return
+			# ponytail: the translated code still lacks parts of PES, and the program stops where it meets one; until it does not, the match starts over.
+			push_error("PES's match ended after frame %d; starting over" % pes_match.frame_number())
+			if not _start_match():
+				pes_match = null
+				return
 		_accumulator -= TICK_S
-	_show_frame(_accumulator / TICK_S, delta)
+	_show_frame(_accumulator / TICK_S)
 	if _hud:
 		_hud.update(delta)
 
@@ -76,7 +82,7 @@ func _add_hud() -> void:
 		_hud.queue_free()
 		_hud = null
 
-func _show_frame(alpha: float, delta: float) -> void:
+func _show_frame(alpha: float) -> void:
 	for i in pes_match.man_count():
 		if pes_match.man_id(i) != _ids[i]:
 			_replace_player(i)
@@ -85,13 +91,33 @@ func _show_frame(alpha: float, delta: float) -> void:
 		players[i].rotation.y = pes_match.man_heading(i, alpha)
 		pes_match.pose(i, _skeletons[i], alpha)
 	ball.global_position = pes_match.ball_position(alpha)
+	_show_camera(alpha)
+
+func _show_camera(alpha: float) -> void:
 	if _fixed_pose:
 		return
 	if args.has("follow"):
 		var p: Vector3 = players[int(args["follow"])].global_position
 		_camera.look_at_from_position(p + FOLLOW_OFFSET * float(args.get("follow-scale", 1.0)), p + Vector3.UP * FOLLOW_TARGET_HEIGHT_M)
 	else:
-		_broadcast.update(_camera, ball.global_position, delta)
+		pes_match.place_camera(_camera, alpha)
+		_show_kept_picture(pes_match.kept_picture())
+
+func _show_kept_picture(amount: float) -> void:
+	if _kept == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 0  # below the score and the clock
+		_kept = TextureRect.new()
+		_kept.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_kept.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_kept.visible = false
+		add_child(layer)
+		layer.add_child(_kept)
+	if amount > 0.0 and not _kept.visible:
+		# The viewport still holds the last drawn frame, the one from before the change.
+		_kept.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	_kept.visible = amount > 0.0
+	_kept.modulate.a = amount
 
 func _build_players() -> void:
 	for i in pes_match.man_count():
