@@ -61,6 +61,13 @@ constexpr uint64_t kViews = 0x1437F4A08, kViewCount = 0x1437F4A10;            //
 constexpr uint64_t kNodeBefore = 0x08, kNodeView = 0x10, kViewCamera = 0x10;  // view: its cobra::rc::camera::CameraImpl
 constexpr uint64_t kCameraEye = 0x10, kCameraTarget = 0x1C, kCameraUp = 0x28, kCameraNear = 0x34, kCameraFar = 0x38, kCameraFov = 0x40;
 constexpr uint64_t kCameraMoved = 0x58;  // a byte, by 0x141EAF630: 0 when the eye went 4 m or more in this frame, or its owner says it cut
+// The replay (docs/ports/pes-port-MatchCamera.md): its people and ball are objects of its own, played from the recorder's buffer.
+constexpr uint64_t kMatchOwner = 0x1437F89E0, kOwnerReplay = 0x138;                    // game_mode::MatchListener; its match::Replay while there is one
+constexpr uint64_t kReplayView = 0x20, kReplayBall = 0x170, kReplayMen = 0x178;        // match::ReplayBall, 25 match::ReplayHuman in the men's order
+constexpr uint64_t kReplayBallPosition = 0x20;
+constexpr uint64_t kReplayManPosition = 0x2C, kReplayManHeading = 0x44, kReplayManId = 0x54, kReplayManBones = 0x1D0;
+constexpr uint64_t kBonesJoints = 0x10;                  // CharacterBonesRotTrans: a rotation and a position, 16 bytes each, for every joint but the body
+constexpr int kBodyJoint = 0, kMiddleJoint = 8;          // the body has no bone; it is where the middle joint is
 constexpr uint64_t kBallVtable = 0x14259AF10, kBallPosition = 0xBC;             // sample 0 of the ball's predicted path: where it is now
 
 [[noreturn]] void Die(const char* what, unsigned long long at = 0) {
@@ -262,11 +269,39 @@ void ReadMan(int index, pes::MatchMan& out) {
   }
 }
 
+void ReadReplayMan(uint64_t man, pes::MatchMan& out) {
+  out = {};
+  const uint64_t bones = At<uint64_t>(man + kReplayManBones);
+  if (!bones) return;
+  out.present = 1;
+  out.id = At<uint32_t>(man + kReplayManId);
+  std::memcpy(out.position, reinterpret_cast<const void*>(man + kReplayManPosition), sizeof out.position);
+  out.heading_rad = At<float>(man + kReplayManHeading);
+  uint64_t at = At<uint64_t>(bones + kBonesJoints);
+  for (int j = kBodyJoint + 1; j < pes::kMatchJoints; ++j, at += 2 * kJointStride) {
+    std::memcpy(out.rotation[j], reinterpret_cast<const void*>(at), sizeof out.rotation[j]);
+    std::memcpy(out.joint[j], reinterpret_cast<const void*>(at + kJointStride), sizeof out.joint[j]);
+  }
+  std::memcpy(out.joint[kBodyJoint], out.joint[kMiddleJoint], sizeof out.joint[kBodyJoint]);
+  out.rotation[kBodyJoint][3] = 1;
+}
+
+uint64_t ViewOnScreen() {
+  return At<uint64_t>(kViewCount) ? At<uint64_t>(At<uint64_t>(At<uint64_t>(kViews) + kNodeBefore) + kNodeView) : 0;
+}
+
+// The replay whose picture is on the screen, or 0.
+uint64_t ReplayOnScreen() {
+  const uint64_t owner = At<uint64_t>(kMatchOwner), replay = owner ? At<uint64_t>(owner + kOwnerReplay) : 0;
+  return replay && At<uint64_t>(replay + kReplayView) == ViewOnScreen() ? replay : 0;
+}
+
 void ReadCamera(pes::MatchCamera& out) {
   static uint64_t last = 0;
   out = {};
-  if (!At<uint64_t>(kViewCount)) return;
-  const uint64_t view = At<uint64_t>(At<uint64_t>(At<uint64_t>(kViews) + kNodeBefore) + kNodeView), camera = At<uint64_t>(view + kViewCamera);
+  const uint64_t view = ViewOnScreen();
+  if (!view) return;
+  const uint64_t camera = At<uint64_t>(view + kViewCamera);
   std::memcpy(out.eye, reinterpret_cast<const void*>(camera + kCameraEye), sizeof out.eye);
   std::memcpy(out.target, reinterpret_cast<const void*>(camera + kCameraTarget), sizeof out.target);
   std::memcpy(out.up, reinterpret_cast<const void*>(camera + kCameraUp), sizeof out.up);
@@ -277,14 +312,7 @@ void ReadCamera(pes::MatchCamera& out) {
   last = camera;
 }
 
-void Send(int number) {
-  static pes::MatchFrame frame;
-  frame.number = uint32_t(number);
-  const uint64_t ball = At<uint64_t>(At<uint64_t>(kMatchSlot) + kMatchBallNeighbour) - kBallBeforeNeighbour;
-  if (At<uint64_t>(ball) != kBallVtable) Die("the ball is not where it was", ball);
-  std::memcpy(frame.ball, reinterpret_cast<const void*>(ball + kBallPosition), sizeof frame.ball);
-  for (int i = 0; i < pes::kMatchMen; ++i) ReadMan(i, frame.men[i]);
-  ReadCamera(frame.camera);
+void Write(const pes::MatchFrame& frame) {
   const char* p = reinterpret_cast<const char*>(&frame);
   for (size_t left = sizeof frame; left > 0;) {
     const ssize_t n = write(STDOUT_FILENO, p, left);
@@ -292,6 +320,28 @@ void Send(int number) {
     p += n;
     left -= size_t(n);
   }
+}
+
+void Send(int number) {
+  static pes::MatchFrame frame;
+  frame.number = uint32_t(number);
+  const uint64_t replay = ReplayOnScreen();
+  // The replay's view is up one frame before its camera and people hold a picture; PES's wipe covers that frame. The last one stays.
+  if (replay && !At<uint64_t>(At<uint64_t>(replay + kReplayMen) + kReplayManBones)) {
+    frame.camera.moved = 1;
+    return Write(frame);
+  }
+  if (replay) {
+    std::memcpy(frame.ball, reinterpret_cast<const void*>(At<uint64_t>(replay + kReplayBall) + kReplayBallPosition), sizeof frame.ball);
+    for (int i = 0; i < pes::kMatchMen; ++i) ReadReplayMan(At<uint64_t>(replay + kReplayMen + 8 * uint64_t(i)), frame.men[i]);
+  } else {
+    const uint64_t ball = At<uint64_t>(At<uint64_t>(kMatchSlot) + kMatchBallNeighbour) - kBallBeforeNeighbour;
+    if (At<uint64_t>(ball) != kBallVtable) Die("the ball is not where it was", ball);
+    std::memcpy(frame.ball, reinterpret_cast<const void*>(ball + kBallPosition), sizeof frame.ball);
+    for (int i = 0; i < pes::kMatchMen; ++i) ReadMan(i, frame.men[i]);
+  }
+  ReadCamera(frame.camera);
+  Write(frame);
 }
 
 void OnFault(int sig, siginfo_t* info, void*) {
