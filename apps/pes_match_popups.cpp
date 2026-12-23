@@ -19,9 +19,9 @@ constexpr uint32_t kComing = 2, kGoing = 4;
 // menusystem's nodes. NodeRoot and NodeDuplicate hold their named children in maps by kind (std::map<std::string, Node*>): of the nine at
 // +0xA0, the eighth has the texts and pictures and the ninth the duplicates; the others hold other things.
 constexpr uint64_t kRootType = 0x1427BAE88, kDuplicateType = 0x1427CBE98, kTextType = 0x1427B5260, kEmblemType = 0x1427CF6E8;
-// A root's direct children, a vector of Node* (0x140E8DE20 looks a name up in it). Some movies keep everything in one NodeWindow there, with maps
-// of its own: the scoreboard, the match card, the line-up.
-constexpr uint64_t kWindowType = 0x1427B6490, kChildren = 0x170, kChildrenEnd = 0x178;
+// More containers: a node's children lie in a vector of Node* (0x140E8DE20 looks a name up in it). The scoreboard, the match card and the line-up
+// keep everything in one window; the line-up's men are choices on two pages. Texts, pictures and duplicates are in each one's own maps.
+constexpr uint64_t kWindowType = 0x1427B6490, kPageType = 0x1427B8D60, kChoiceType = 0x1427CB508, kChildren = 0x170, kChildrenEnd = 0x178;
 constexpr uint64_t kNodeName = 0x18, kFieldMap = 0x110, kDuplicateMap = 0x120;
 constexpr uint64_t kLeft = 0x0, kParent = 0x8, kRight = 0x10, kIsNil = 0x19, kValue = 0x40;  // MSVC's tree
 constexpr uint64_t kTextStyle = 0x98, kTextDrawn = 0xA8, kStyleScale = 0x04, kStyleFont = 0x10, kStyleAlign = 0x14, kDrawnText = 0x38,
@@ -74,12 +74,16 @@ void Record(uint64_t root, const std::string& in, const char* label) {
   played.labels.push_back(now);
 }
 
-std::vector<uint64_t> WindowsOf(uint64_t root) {
+std::vector<uint64_t> ContainersIn(uint64_t holder) {
   std::vector<uint64_t> found;
-  for (uint64_t at = At<uint64_t>(root + kChildren); at < At<uint64_t>(root + kChildrenEnd); at += 8)
-    if (const uint64_t node = At<uint64_t>(at); node && At<uint64_t>(node) == kWindowType) found.push_back(node);
+  for (uint64_t at = At<uint64_t>(holder + kChildren); at < At<uint64_t>(holder + kChildrenEnd); at += 8)
+    if (const uint64_t node = At<uint64_t>(at))
+      if (const uint64_t type = At<uint64_t>(node); type == kWindowType || type == kPageType || type == kChoiceType) found.push_back(node);
   return found;
 }
+
+// The clip a container's texts and labels lie in: a window's are the movie's own.
+std::string ClipOf(uint64_t node) { return At<uint64_t>(node) == kWindowType ? "" : String(node + kNodeName); }
 
 class Reader {
  public:
@@ -88,6 +92,8 @@ class Reader {
   void Read(int screen, uint64_t holder, const std::string& in) {
     for (const uint64_t map : {kFieldMap, kDuplicateMap})
       if (const uint64_t head = At<uint64_t>(holder + map)) Walk(screen, At<uint64_t>(head + kParent), in);
+    if (At<uint64_t>(holder) == kDuplicateType) return;
+    for (const uint64_t node : ContainersIn(holder)) Read(screen, node, ClipOf(node));
   }
 
  private:
@@ -142,13 +148,17 @@ class Reader {
 
 void SetPopupFrame(int frame) { g_frame = frame; }
 
-// NodeRoot's, NodeDuplicate's and NodeWindow's play(label, run).
+// play(label, run) of a root, a duplicate, a window, a page and a choice.
 void __real_play(PesState& s) __asm__("__real__Z16pes_fn_140E5A870R8PesState");
 void __wrap_play(PesState& s) __asm__("__wrap__Z16pes_fn_140E5A870R8PesState");
 void __real_play_in(PesState& s) __asm__("__real__Z16pes_fn_140E8FAF0R8PesState");
 void __wrap_play_in(PesState& s) __asm__("__wrap__Z16pes_fn_140E8FAF0R8PesState");
 void __real_play_window(PesState& s) __asm__("__real__Z16pes_fn_140E508C0R8PesState");
 void __wrap_play_window(PesState& s) __asm__("__wrap__Z16pes_fn_140E508C0R8PesState");
+void __real_play_page(PesState& s) __asm__("__real__Z16pes_fn_140E534E0R8PesState");
+void __wrap_play_page(PesState& s) __asm__("__wrap__Z16pes_fn_140E534E0R8PesState");
+void __real_play_choice(PesState& s) __asm__("__real__Z16pes_fn_140E8E920R8PesState");
+void __wrap_play_choice(PesState& s) __asm__("__wrap__Z16pes_fn_140E8E920R8PesState");
 void __wrap_play(PesState& s) {
   Record(s.gpr[RCX], "", reinterpret_cast<const char*>(s.gpr[RDX]));
   __real_play(s);
@@ -165,7 +175,11 @@ bool HoldsBelow(uint64_t at, uint64_t wanted) {
 }
 bool Holds(uint64_t holder, uint64_t wanted) {
   const uint64_t head = At<uint64_t>(holder + kDuplicateMap);
-  return head && HoldsBelow(At<uint64_t>(head + kParent), wanted);
+  if (head && HoldsBelow(At<uint64_t>(head + kParent), wanted)) return true;
+  if (At<uint64_t>(holder) == kDuplicateType) return false;
+  for (const uint64_t node : ContainersIn(holder))
+    if (node == wanted || Holds(node, wanted)) return true;
+  return false;
 }
 
 struct Shown { uint32_t state; uint64_t root; };
@@ -182,22 +196,15 @@ std::vector<Shown> Popups() {
 }
 }  // namespace
 
-void __wrap_play_in(PesState& s) {
+void RecordIn(PesState& s) {
   const uint64_t node = s.gpr[RCX];
   for (const Shown& popup : Popups())
-    if (const auto windows = WindowsOf(popup.root);
-        Holds(popup.root, node) || std::any_of(windows.begin(), windows.end(), [&](uint64_t window) { return Holds(window, node); }))
-      Record(popup.root, String(node + kNodeName), reinterpret_cast<const char*>(s.gpr[RDX]));
-  __real_play_in(s);
+    if (Holds(popup.root, node)) Record(popup.root, ClipOf(node), reinterpret_cast<const char*>(s.gpr[RDX]));
 }
-
-void __wrap_play_window(PesState& s) {
-  const uint64_t node = s.gpr[RCX];
-  for (const Shown& popup : Popups())
-    for (const uint64_t window : WindowsOf(popup.root))
-      if (window == node) Record(popup.root, "", reinterpret_cast<const char*>(s.gpr[RDX]));
-  __real_play_window(s);
-}
+void __wrap_play_in(PesState& s) { RecordIn(s), __real_play_in(s); }
+void __wrap_play_window(PesState& s) { RecordIn(s), __real_play_window(s); }
+void __wrap_play_page(PesState& s) { RecordIn(s), __real_play_page(s); }
+void __wrap_play_choice(PesState& s) { RecordIn(s), __real_play_choice(s); }
 
 void ReadPopups(pes::MatchPopups& out) {
   out = {};
@@ -211,7 +218,6 @@ void ReadPopups(pes::MatchPopups& out) {
     if (const auto played = g_played.find(popup.root); played != g_played.end())
       for (const pes::PopupLabel& label : played->second.labels) screen.label[screen.labels++] = label;
     reader.Read(out.screens, popup.root, "");
-    for (const uint64_t window : WindowsOf(popup.root)) reader.Read(out.screens, window, "");
     ++out.screens;
   }
 }
