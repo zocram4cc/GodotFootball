@@ -90,8 +90,8 @@ constexpr uint64_t kModelShown = 0x25;                        // CharacterImpl: 
 constexpr uint64_t kRingOf = 0x08, kRingSets = 0x08, kRingSetsEnd = 0x10, kRingNext = 0x20;  // manager: its ring; the ring's sets, the next to be written
 constexpr uint64_t kManFaceHands = 0x938, kSceneManFaceHands = 0x58, kReplayManFaceHands = 0x118;  // what moves his face and fingers
 constexpr uint64_t kFaceHandsHands = 0x48;  // its ring of hands: the left and the right one after the other
-// A goal's scene: the director's fixdemo::FixDemoMatch, the FixDemoMain it plays, and that one's list of FixDemoHuman.
-constexpr uint64_t kDirector = 0x1436F3F88, kDirectorScene = 0x1E0, kSceneMain = 0xE0, kMainMen = 0xC70, kMainMenEnd = 0xC78;
+// A goal's scene: the director's FixDemoMatch, or the FixDemoReplay a replay ends with; the FixDemoMain it plays; that one's list of FixDemoHuman, with gaps.
+constexpr uint64_t kDirector = 0x1436F3F88, kDirectorScene = 0x1E0, kReplayScene = 0x350, kSceneMain = 0xE0, kMainMen = 0xC70, kMainMenEnd = 0xC78;
 constexpr uint64_t kSceneManPosition = 0x08, kSceneManHeading_deg = 0x14, kSceneManId = 0x374, kSceneManPlays = 0x41A;
 constexpr float kRadPerDegree = 3.14159265f / 180;
 constexpr uint64_t kReplayBallPosition = 0x20;
@@ -701,7 +701,9 @@ void ReadHands(uint64_t face_hands, int index, pes::MatchHands& out) {
 
 // The men a goal's scene moves: they take their players' models over from the match, which goes on with the others.
 void ReadScene(pes::MatchFrame& frame) {
-  const uint64_t director = At<uint64_t>(kDirector), scene = director ? At<uint64_t>(director + kDirectorScene) : 0;
+  const uint64_t director = At<uint64_t>(kDirector), owner = At<uint64_t>(kMatchOwner), replay = owner ? At<uint64_t>(owner + kOwnerReplay) : 0;
+  uint64_t scene = director ? At<uint64_t>(director + kDirectorScene) : 0;
+  if (!scene && replay) scene = At<uint64_t>(replay + kReplayScene);
   const uint64_t main = scene ? At<uint64_t>(scene + kSceneMain) : 0;
   if (!main) return;
   for (uint64_t at = At<uint64_t>(main + kMainMen); at < At<uint64_t>(main + kMainMenEnd); at += 8) {
@@ -714,6 +716,7 @@ void ReadScene(pes::MatchFrame& frame) {
       std::memcpy(out.position, reinterpret_cast<const void*>(man + kSceneManPosition), sizeof out.position);
       out.heading_rad = At<float>(man + kSceneManHeading_deg) * kRadPerDegree;
       ReadBones(bones, out);
+      out.present = Shown(human);
       ReadHands(At<uint64_t>(man + kSceneManFaceHands), i, frame.hands);
     }
   }
