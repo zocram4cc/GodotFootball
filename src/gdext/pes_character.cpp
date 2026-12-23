@@ -2,6 +2,7 @@
 #include "gdext/pes_mesh.hpp"
 
 #include <godot_cpp/classes/array_mesh.hpp>
+#include <godot_cpp/classes/cubemap.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
@@ -54,6 +55,9 @@ constexpr const char* SLEEVE_MATERIAL = "uni_sleeve";  // badges, not markings
 constexpr const char* SLEEVE_INNER_MATERIAL = "uni_sleeve_inner";  // pes3DDF_SleeveInner_NrmUV_NC, no weave
 constexpr const char* REFEREE_SLEEVE_MATERIAL = "uni_referee_sleeve";
 constexpr const char* COMMON_TEXTURE_DIR = "Asset/model/character/common/sourceimages/#windx11/";
+constexpr const char* CUBE_ROLE = "CubeMap_Tex_LIN";
+constexpr const char* HAIR_SHADER = "res://shaders/pes_hair.gdshader";
+constexpr const char* HAIR_BLEND_SHADER = "res://shaders/pes_hair_blend.gdshader";  // its second pass
 constexpr const char* UNIFORM_SHADER = "res://shaders/pes_uniform.gdshader";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
 constexpr const char* LINEAR_BASE_ROLE = "Base_Tex_LIN";  // the *_Constant_NDR techniques: not decoded
@@ -328,7 +332,11 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"pes3DDF_Skin_Face", "res://shaders/pes_skin.gdshader", true},
       {"fox3DDF_Blin", "res://shaders/pes_blin.gdshader", false},
       {"pes3DDF_Eye", "res://shaders/pes_eye.gdshader", false},
-      {"pes3DDF_Hair2", "res://shaders/pes_hair.gdshader", false},
+      {"fox3DDF_Blin_Translucent", "res://shaders/pes_blin.gdshader", false},
+      {"fox3DDC_Blin", "res://shaders/pes_blin_decal.gdshader", false},
+      {"pes3DDC_Wet", "res://shaders/pes_wet.gdshader", false},
+      {"pes3DDF_Hair2", HAIR_SHADER, false},
+      {"pes3DDF_Hair2_NrmUV", HAIR_SHADER, false},
       {"fox3DFW_Constant_NDR", CONSTANT_BLEND_SHADER, false},
       {"fox3DFW_ConstantSRGB_NDR", CONSTANT_BLEND_SHADER, false},
       {"fox3DFW_ConstantSRGB_NDR_Solid", CONSTANT_SHADER, false},
@@ -358,6 +366,8 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
     }
     Ref<Texture> t = LayeredTexture(path);
     if (t.is_null()) continue;
+    // PES's own head_wet_cbm is a flat black texture on a cube's slot: it reads as nothing.
+    if (role == CUBE_ROLE && !Object::cast_to<Cubemap>(*t)) continue;
     mat->set_shader_parameter(ToGd(role), t);
     mat->set_shader_parameter(ToGd("has_" + role), true);
     if (base || role == LINEAR_BASE_ROLE)
@@ -370,6 +380,11 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
   }
   // The engine-bound skin replaces a Base role the fmdl may not even name.
   if (!baseOverride.empty()) mat->set_shader_parameter(BASE_ROLE, LayeredTexture(baseOverride));
+  if (ts->shader == HAIR_SHADER) {
+    Ref<ShaderMaterial> thin = mat->duplicate();
+    thin->set_shader(ResourceLoader::get_singleton()->load(HAIR_BLEND_SHADER));
+    mat->set_next_pass(thin);
+  }
   return mat;
 }
 
@@ -618,7 +633,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     auto& mat = materials[mesh.materialIndex * 2 + (twoSided ? 1 : 0)];
     if (mat.is_null()) {
       mat = MakeMaterial(*model, mesh.materialIndex, kitSlot);
-      if (Ref<ShaderMaterial> sm = mat; sm.is_valid()) sm->set_shader_parameter("two_sided", twoSided);
+      for (Ref<ShaderMaterial> sm = mat; sm.is_valid(); sm = sm->get_next_pass()) sm->set_shader_parameter("two_sided", twoSided);
     }
     Ref<ArrayMesh> am = MakeMesh(mesh, jointOfBone, &unbound_);
     am->surface_set_material(0, mat);
