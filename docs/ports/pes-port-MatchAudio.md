@@ -90,6 +90,9 @@ level (`0x141456930`, +0x24A0C), the excitement (`0x1414574F0`, +0x25C58) and th
 the object PES's sound listener fills, which does not run here. Next: port that listener's writers of these three; then the trees can
 be walked whole, and the excitement cues (`SE_x_EXCITE_*`, `CHANCE_FAILED_*`: the crowd standing for a chance) with them.
 
+A synth item of kind 5 is an outside link: `OutsideLinkTable` names a cue of another bank (`region_yeh_mid`, ...), which the card,
+foul, save and miss cues hand on to; it plays with the outer cue's volumes, and its own sends if it has any.
+
 In the banks a track may start its note with command 2003 (note and number) instead of 2000, and several banks name the same cue,
 some with silence only: the first that gives a wave plays.
 - The side that scored is the one whose opponents' keeper is near the ball; a touch's keeper is the nearest man of its side (slots 0 and 11).
