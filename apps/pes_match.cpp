@@ -340,6 +340,14 @@ void CreateLocale(PesState& s) {
 }
 void FreeLocale(PesState&) {}
 void Sleep(PesState&) {}  // one thread: nobody to wait for
+// Windows' locks: with one thread nobody ever waits, only the record is made as Windows makes it (nobody in it: count -1).
+void InitializeLock(PesState& s) {
+  constexpr uint64_t kRecordBytes = 0x28, kLockCount = 8;
+  std::memset(reinterpret_cast<void*>(s.gpr[RCX]), 0, kRecordBytes);
+  s.wr(s.gpr[RCX] + kLockCount, uint32_t(-1), 4);
+  s.gpr[RAX] = 1;
+}
+void Yes(PesState& s) { s.gpr[RAX] = 1; }
 void Chkstk(PesState&) {}  // touches the stack's pages below rsp, changes no register
 // The layer copies in place where PES calls these; here a jump of the packer's enters them.
 void Memcpy(PesState& s) {
@@ -390,7 +398,7 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x142530070, Atol},   {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
     {0x142530198, Fmodf},  {0x1425301E0, Pow},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
     {0x1425305B0, Isdigit}, {0x1425305B8, Isalpha}, {0x142530608, Iscntrl},
-    {0x14252F390, Sleep},  {0x15B960E20, Sleep}, {0x15B960F00, Chkstk}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
+    {0x14252F390, Sleep},  {0x15B960E20, Sleep}, {0x15B960F00, Chkstk}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
 std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: the state's import, or the one the layer was built from
 
 void ReadRuntimeSlots(const char* image) {
@@ -558,6 +566,9 @@ void __wrap_rec(PesState& s) {
 }
 // Functions whose body the packer hides behind a check outside PES's image. That check is not run: what the function does is written out here. The
 // library's functions are weak symbols, so these stand in for them everywhere.
+// 0x14195C270 copies two arrays into a packet for PES's renderer and returns. The renderer is not here and its allocator answers "no memory"
+// (tools/dev/translate/stubs.json, 141957C50), which PES does not expect in this place: it writes into the packet all the same.
+void pes_fn_14195C270(PesState& s) {}
 void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);
