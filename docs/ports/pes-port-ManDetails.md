@@ -42,3 +42,31 @@ as it did for the bodies (`0x14195D010`). With the period word forced to 9 in a 
 same bytes with and without it.
 
 OPEN: a real shoot-out was not run. With the word forced, PES's choice reached its controls but the poses it handed over stayed at rest. Next: a state saved in a shoot-out.
+
+## 3. The faces (C)
+
+**No man of this match has a face made from edit data.** All 25 heads in the capture carry PES's real-face flag (`HeadProperty+0x68` = 1, `pes-re-face.md` 2.1), 74908 and 74910
+too: they wear the packs of other players, 114624 and 7511. The number is in the 72-byte appearance record at `+0x08` (`MatchPeople.look`), 0 for a man who wears his own.
+
+`0x141EC4560` puts that id in place of the man's own for
+
+- the face pack: `face/real/<id & 0x800BFFFF>/#Win/face.fpk`, if the file is there (`0x141EC4762`, `0x141EC53D0`), with the pack's `arm_bsm`;
+- the boots list, when the record names no boots (`0x141EC48F1`).
+
+`pes::WornId` is that rule. Bit 18 of the id, or no pack, means a face from edit data (section 4).
+
+A face pack made by PES brings the collar's shade on the neck (`collar_ao`, a decal) with a dummy texture. PES binds `collar_%03d_alp` of the worn collar (`0x141960A70`); GF
+drew the dummy, a white neck.
+
+## 4. A face from edit data: not built, the plan
+
+A man without a pack still gets a team mate's. The files and the recipe are in `pes-re-face.md` 3; the record's fields in its section 4. Steps, each to be looked at by itself:
+
+1. `common/facial.fmdl`, `neck.fmdl`, `eye.fmdl` and `mouth.fmdl` on the head, no shape: base texture `montage/face_skin/FaceSKIN<colour><type>Montage.ftex`.
+2. The shape: `Skin_<colour>_<type>.bin` and the seven `FaceParts*.bin`, chosen by the record's types (request fields `+0x20` to `+0x44`, `0x14198ED30`), laid over the
+   1,600 vertices through `parts.bin`. The blend is INF: check it against a head PES built.
+3. The lattice `skull.bin` with the 27 sliders (table `0x143516EE8`, `0x1419D9B50`): OPEN how a slider becomes a movement.
+4. Hair `face/edithair/model/<name>`: OPEN how the record becomes the name. Next: who writes `HeadProperty+0x30`.
+5. Eyebrows, beard, wrinkles: blended on the GPU (`FacialTextureBlender`), not decoded.
+
+What is missing first is a reference: no capture holds a head with the real-face flag 0. One of a match with such a man answers 2, 3 and 4 at once.
