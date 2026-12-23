@@ -1,5 +1,6 @@
 #pragma once
 
+#include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/classes/audio_stream_wav.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <map>
@@ -23,21 +24,24 @@ class PesAudio : public RefCounted {
   // Call once after every step: the sounds are the frame's events.
   Array frame(const Ref<PesMatch>& match);
   // The crowd that is always there: its waves loop.
-  Array bed();
+  Dictionary bed();
 
  protected:
   static void _bind_methods();
 
  private:
-  Array Waves(const std::string& cue, bool loop);
+  Array Waves(const std::string& cue, bool loop, PackedFloat32Array* volumes);
   Dictionary Sound(const std::string& cue, const Variant& position);
   void Crowd(const PesMatch& match, Array* out);
 
   std::vector<pes::SoundBank> banks_;
   pes::SoundRules rules_;
   std::map<std::tuple<size_t, uint32_t, int, bool>, Ref<AudioStreamWAV>> streams_;  // bank, wave, delay, loop
+  pes::SoundMix mix_;
   uint32_t picks_ = 0;  // chooses among a cue's variants
   int side_ = -1, kind_ = 0;  // the last player's touch
+  float shot_kmh_ = 0;        // of the last shot
+  int status_ = 0;             // what last stopped play, 0 while it goes on
 };
 
 }  // namespace godot
