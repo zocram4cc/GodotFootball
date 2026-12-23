@@ -369,6 +369,35 @@ void Frexp(PesState& s) {  // (x, where the exponent goes): the mantissa
   s.set_x_f64(0, std::frexp(s.x_f64(0), &exponent));
   s.wr(s.gpr[RDX], uint32_t(exponent), 4);
 }
+// strncpy_s and strncat_s (to, room, from, count), strcpy_s's cousins: the text and its end fit, or the target becomes empty; count -1 cuts to what fits.
+void Append(PesState& s, size_t held, uint64_t count) {
+  constexpr uint64_t kTruncate = ~0ull;
+  constexpr uint32_t kRange = 34, kCut = 80;  // ERANGE, STRUNCATE
+  char* to = reinterpret_cast<char*>(s.gpr[RCX]);
+  const char* from = Text(s.gpr[8]);
+  const uint64_t room = s.gpr[RDX];
+  uint64_t size = ::strnlen(from, count == kTruncate ? room : count);
+  s.gpr[RAX] = 0;
+  if (held + size >= room) {
+    s.gpr[RAX] = count == kTruncate ? kCut : kRange;
+    if (count != kTruncate) return void(to[0] = 0);
+    size = room - held - 1;
+  }
+  std::memcpy(to + held, from, size);
+  to[held + size] = 0;
+}
+void StrncpyS(PesState& s) { Append(s, 0, s.gpr[9]); }
+void StrncatS(PesState& s) { Append(s, ::strnlen(Text(s.gpr[RCX]), s.gpr[RDX]), s.gpr[9]); }
+void StrcatS(PesState& s) { Append(s, ::strnlen(Text(s.gpr[RCX]), s.gpr[RDX]), ~0ull - 1); }
+void Strncpy(PesState& s) { std::strncpy(reinterpret_cast<char*>(s.gpr[RCX]), Text(s.gpr[RDX]), s.gpr[8]), s.gpr[RAX] = s.gpr[RCX]; }
+void Strncat(PesState& s) { std::strncat(reinterpret_cast<char*>(s.gpr[RCX]), Text(s.gpr[RDX]), s.gpr[8]), s.gpr[RAX] = s.gpr[RCX]; }
+void Strnlen(PesState& s) { s.gpr[RAX] = ::strnlen(Text(s.gpr[RCX]), s.gpr[RDX]); }
+void Strspn(PesState& s) { s.gpr[RAX] = std::strspn(Text(s.gpr[RCX]), Text(s.gpr[RDX])); }
+void Strcspn(PesState& s) { s.gpr[RAX] = std::strcspn(Text(s.gpr[RCX]), Text(s.gpr[RDX])); }
+void Strpbrk(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strpbrk(Text(s.gpr[RCX]), Text(s.gpr[RDX]))); }
+void Stricmp(PesState& s) { s.gpr[RAX] = uint32_t(::strcasecmp(Text(s.gpr[RCX]), Text(s.gpr[RDX]))); }
+void Strnicmp(PesState& s) { s.gpr[RAX] = uint32_t(::strncasecmp(Text(s.gpr[RCX]), Text(s.gpr[RDX]), s.gpr[8])); }
+void Wcslen(PesState& s) { s.gpr[RAX] = std::char_traits<char16_t>::length(reinterpret_cast<const char16_t*>(s.gpr[RCX])); }
 // qsort(base, count, width, compare), compare a function of PES's. ucrtbase's own steps (a quicksort around the middle of three, short stretches by choosing
 // the greatest), because the order in which equal entries end up depends on them.
 struct Sorter {
@@ -493,7 +522,9 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x1425305B0, Isdigit}, {0x1425305B8, Isalpha}, {0x142530608, Iscntrl},
     {0x14252F390, Sleep},  {0x15B960E20, Sleep}, {0x15B960F00, Chkstk}, 
     {0x142530250, Modf}, {0x15B960300, Modf}, {0x142530210, Frexp}, {0x15B9602D0, Frexp}, {0x142530220, Ldexp}, {0x15B9602D8, Ldexp}, {0x142530188, OfFloat<::cbrtf>}, {0x15B960268, OfFloat<::cbrtf>}, {0x1425301F8, OfFloat<::tanf>}, {0x15B960350, OfFloat<::tanf>}, {0x142530208, OfFloat<::cosf>}, {0x15B960288, OfFloat<::cosf>}, {0x142530218, OfFloat<::sinf>}, {0x15B960328, OfFloat<::sinf>}, {0x142530228, OfFloat<::acosf>}, {0x15B960230, OfFloat<::acosf>}, {0x142530230, OfFloat<::asinf>}, {0x15B960240, OfFloat<::asinf>}, {0x142530240, OfFloat<::atanf>}, {0x15B960260, OfFloat<::atanf>}, {0x142530278, OfFloat<::logf>}, {0x15B9602F8, OfFloat<::logf>}, {0x142530238, OfFloats<::atan2f>}, {0x15B960258, OfFloats<::atan2f>}, {0x142530290, OfFloats<::powf>}, {0x15B960310, OfFloats<::powf>}, {0x1425301A0, OfDouble<::fabs>}, {0x15B9602A8, OfDouble<::fabs>}, {0x142530270, OfDouble<::acos>}, {0x15B960228, OfDouble<::acos>}, {0x142530280, OfDouble<::asin>}, {0x15B960238, OfDouble<::asin>}, {0x142530288, OfDouble<::atan>}, {0x15B960248, OfDouble<::atan>}, {0x142530298, OfDouble<::tanh>}, {0x15B960358, OfDouble<::tanh>}, {0x1425302B0, OfDouble<::sinh>}, {0x15B960330, OfDouble<::sinh>}, {0x1425302D0, OfDouble<::cosh>}, {0x15B960290, OfDouble<::cosh>},
-    {0x1425306F8, Qsort}, {0x15B960768, Qsort}, {0x14252F418, LocalTime}, {0x15B960B20, LocalTime}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
+    {0x1425306F8, Qsort}, {0x15B960768, Qsort}, 
+    {0x1425305C8, StrncpyS}, {0x15B9606A0, StrncpyS}, {0x1425305D0, StrncatS}, {0x15B960688, StrncatS}, {0x142530658, StrcatS}, {0x15B960650, StrcatS}, {0x142530630, Strncpy}, {0x15B960698, Strncpy}, {0x142530668, Strncat}, {0x15B960680, Strncat}, {0x142530648, Strnlen}, {0x15B9606A8, Strnlen}, {0x142530678, Strspn}, {0x15B9606B8, Strspn}, {0x142530640, Strcspn}, {0x15B960670, Strcspn}, {0x142530618, Strpbrk}, {0x15B9606B0, Strpbrk}, {0x142530588, Stricmp}, {0x15B9605E0, Stricmp}, {0x142530590, Strnicmp}, {0x15B9605E8, Strnicmp}, {0x142530680, Wcslen}, {0x15B9606E0, Wcslen},
+    {0x14252F418, LocalTime}, {0x15B960B20, LocalTime}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
 std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: the state's import, or the one the layer was built from
 
 void ReadRuntimeSlots(const char* image) {
@@ -743,6 +774,11 @@ uint64_t CallPes(uint64_t va, std::initializer_list<uint64_t> arguments) {  // o
 constexpr uint64_t kQueuesHeld = 0x1437F4898, kDestroyQueue = 0x141EA8880, kLoadQueue = 0x141EA8430;
 // PES's main loop ends every tick (0x1404019B0) with the step of fixdemo::DataManager: it takes the cutscenes' tables and clips from "read" to "in use".
 constexpr uint64_t kCutsceneData = 0x141F42060;
+// The teams' crests (menusystem::utility::Symbol) load in steps of their own (0x140E5E570) that the menus' tick calls; a match with other teams waits for them.
+// The first step reads the match's settings, which the owner makes in its state 8.
+constexpr uint64_t kCrests = 0x1436F9B38, kCrestsStep = 0x2B4, kStepCrests = 0x140E5E570;
+constexpr uint32_t kCrestsThere = 5;
+constexpr uint64_t kSettings = 0x58;  // of the data slot
 
 // The owner's state 0x13 is the break between two periods; in its step 2 the scene runs behind the menu until somebody presses "continue".
 constexpr uint64_t kOwnerState = 0x28, kOwnerStep = 0x29, kOwnerCommand = 0x2C;
@@ -836,6 +872,7 @@ bool TakeFromList(uint64_t thread, uint64_t file) {
 void ReadFiles() {
   if (!At<uint8_t>(kQueuesHeld)) Run({kDestroyQueue, 0, 0}), Run({kLoadQueue, 0, 0});
   Run({kCutsceneData, 0, 0});
+  if (const uint64_t crests = At<uint64_t>(kCrests); crests && At<uint32_t>(crests + kCrestsStep) != kCrestsThere && At<uint64_t>(At<uint64_t>(kDataSlot) + kSettings)) Run({kStepCrests, crests, 0});
   for (GameFiles::Asked& file : g_files.Take()) {
     const uint64_t handle = file.handle, vtable = At<uint64_t>(handle);
     if (file.vtable && file.vtable != vtable) continue;  // given back before it was submitted
