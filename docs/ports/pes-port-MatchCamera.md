@@ -40,6 +40,16 @@ Checked: the replay at frame 3300 shows frame 1222 of the match: all 25 numbers 
 `+0x10` elapsed. A cross-fade's copy goes with 1 - elapsed / seconds (`0x141F162D0`). `MatchCamera.kept` is that amount; the scene draws the last picture with it.
 A wipe uncovers with a film: section 11.
 
+**Who ends it (C, instructions; the run is INF).** Fades lie in the manager `*0x1437F5CA8`, three channels. 0x141F15F00(manager, seconds, channel, force) lets the kept picture of a
+channel go. Among its 21 callers are functions of the match's director (0x140448E50 and 0x1404491D0, called by its script 0x14044C880; 0x1404489D0), the replay (0x1420B2F95) and the
+owner (0x141FD2520). INF: after a walk-out it is the director's, which needs the match to play: owner state 0x10. State 0x0F (0x141FD5613) passes on when `owner+0xD6` is 0 and the match's load stands at step 29
+(0x1D). The two other tests there: 0x1420CA690 says whether the models of the 2D screens are loaded (`+0x110` above 1; it is not the titles' sequencer), and `call [rax+0x88]`
+belongs to a branch for `owner+0xD4`, which is 0 in the captured match.
+A walk-out pushed into seq28042 stays in 0x0F for ever because that state has `owner+0xD6` = 1 (address 0x3219D26), so nobody releases the wipe. In a match PES loads itself 0x0F
+lasts one frame.
+
+The kept picture is the 3D one alone: `pes_match.gd` draws the last scene once more without its 2D layers and keeps that.
+
 ## 4. The scenes of the recording `match_11558.bin` (C)
 
 |frames|what PES plays|camera|
