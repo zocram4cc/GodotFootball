@@ -49,8 +49,8 @@ Snapshots and the hook config contain PES bytes: they stay outside the repo.
    `rendezvous: N hook(s) installed`; `rendezvous/run/rv_dll.log` shows `rv_init: N of N hooks installed`.
    A bot that watches for frozen frames needs to tolerate the pauses (rigbot: `RIGBOT_ALLOW_FROZEN_FRAMES=1`).
 7. **Replay** a capture: each `SNAP_DIR/seqNNN/` holds `mem.bin`, `index.json` (its `rv` record names the
-   hook) and `call.bin` (the registers); `frame_trace.py recorded SNAP_DIR/seqNNN` (on branch `Rendezvous`
-   until it lands with its harness changes) runs the call from its real entry state.
+   hook) and `call.bin` (the registers); `tools/dev/translate/frame_trace.py recorded SNAP_DIR/seqNNN` runs the call
+   from its real entry state.
 
 Pauses take about 1-7 s each on a 4 GB process. The DLL releases the thread on its own after the module's
 `TIMEOUT_MS` (60 s) if no watcher answers; the watcher aborts a read that passes its 60 s pause cap and
