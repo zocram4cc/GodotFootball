@@ -170,9 +170,9 @@ Error PesHud::set_picture(const String& movie, const String& clip, const String&
   std::copy(file->begin(), file->end(), bytes.ptrw());
   Ref<Image> image;
   image.instantiate();
-  const Error err = image->load_png_from_buffer(bytes);
+  const Error err = path.ends_with(".dds") ? image->load_dds_from_buffer(bytes) : image->load_png_from_buffer(bytes);
   if (err != OK) return err;
-  image->generate_mipmaps();
+  if (!image->is_compressed() && !image->has_mipmaps()) image->generate_mipmaps();
   const Ref<ImageTexture> texture = ImageTexture::create_from_image(image);
   files_[FromGd(path)] = texture;
   s->pictures[KeyOf(in, clip)] = texture;
