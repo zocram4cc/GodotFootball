@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <zlib.h>
 
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -530,6 +531,34 @@ TEST(FmdlInstall, UniformMeshesCarryUv1) {
   for (const auto& mesh : m->meshes) {
     ASSERT_EQ(mesh.uv1.size(), mesh.pos.size());
     EXPECT_NE(mesh.uv1, mesh.uv0) << "UV1 is its own set, not a copy of UV0";
+  }
+}
+
+// The goal nets store a record per triangle with its three corners inside; an index names a corner.
+TEST(FmdlInstall, TheGoalNetsTrianglesNameItsOwnCorners) {
+  REQUIRE_INSTALL();
+  std::string err;
+  for (const char* pack : {"goalnet_l", "goalnet_r"}) {
+    auto blob = vfs->Read("Asset/model/bg/common/goal/#Win/" + std::string(pack) + ".fpk", &err);
+    ASSERT_TRUE(blob) << err;
+    auto fpk = pes::FpkArchive::Parse(*blob, &err);
+    ASSERT_TRUE(fpk) << err;
+    auto net = std::find_if(fpk->entries.begin(), fpk->entries.end(), [](const pes::FpkEntry& e) { return e.path.ends_with(".fmdl"); });
+    ASSERT_NE(net, fpk->entries.end()) << pack;
+    auto m = pes::ParseFmdl({blob->data() + net->offset, net->size}, &err);
+    ASSERT_TRUE(m) << err;
+    ASSERT_EQ(m->meshes.size(), 1u);
+    const pes::FmdlMesh& mesh = m->meshes[0];
+    ASSERT_EQ(mesh.pos.size(), mesh.indices.size());
+    EXPECT_EQ(mesh.uv0.size(), mesh.pos.size());
+    EXPECT_EQ(mesh.nrm.size(), mesh.pos.size());
+    EXPECT_LT(*std::max_element(mesh.indices.begin(), mesh.indices.end()), mesh.pos.size());
+    constexpr float kLongestSide_m = 1.5f;  // the net is a fine sheet: a triangle across it is a wrong corner
+    for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3)
+      for (int c = 0; c < 3; ++c) {
+        const pes::Vec3 &a = mesh.pos[mesh.indices[i + c]], &b = mesh.pos[mesh.indices[i + (c + 1) % 3]];
+        ASSERT_LT(std::hypot(a.x - b.x, a.y - b.y, a.z - b.z), kLongestSide_m) << pack << " triangle " << i / 3;
+      }
   }
 }
 
