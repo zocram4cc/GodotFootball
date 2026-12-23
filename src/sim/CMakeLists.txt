@@ -18,6 +18,9 @@ target_link_libraries(gfsim PUBLIC pesrig pesmovestepcore pestranslated SQLite3:
 # the same archive and inherits it.
 include(CheckIPOSupported)
 check_ipo_supported(RESULT gfsim_ipo_supported OUTPUT gfsim_ipo_error)
+# Fat objects hold the ordinary code beside it: tests/ links that (-fno-lto), or each of its 100 programs optimises the whole sim anew
+# (about 6,000 s of a full build, 23-12-26). Same results bit for bit; gfsim_run takes 12% less CPU with it.
 if(gfsim_ipo_supported)
+  target_compile_options(gfsim PRIVATE $<$<AND:$<CONFIG:Release>,$<CXX_COMPILER_ID:GNU>>:-ffat-lto-objects>)
   set_property(TARGET gfsim PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
 endif()

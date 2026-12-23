@@ -200,6 +200,31 @@ const char* Where(uint64_t rip, char (&buf)[64]) {
   return buf;
 }
 
+uint64_t g_fault_rsp;
+// The return addresses into the game's code above the faulting stack pointer: words that follow a CALL. Wine runs a system call on a
+// stack of its own; the game's is then found through the pointers into it that lie there.
+void PrintCallers() {
+  constexpr int kShown = 16, kWords = 1024, kSaved = 64;
+  const uint64_t base = *(uint64_t*)(g_ctx.teb + kTebStackBase);
+  uint64_t top = g_fault_rsp & ~7ULL;
+  if (top < g_stack_limit || top >= base) {
+    const uint64_t* words = (const uint64_t*)top;
+    top = base;
+    for (int i = 0; i < kSaved; ++i)
+      if (words[i] >= g_stack_limit && words[i] < top) top = words[i] & ~7ULL;
+  }
+  int shown = 0;
+  for (uint64_t at = top; at < base && at < top + 8 * kWords && shown < kShown; at += 8) {
+    const uint64_t va = *(uint64_t*)at;
+    if (va < kCodeLo + 8 || va >= kCodeHi) continue;
+    const uint8_t* p = (const uint8_t*)va;
+    if (p[-5] == 0xE8 || (p[-6] == 0xFF && p[-5] == 0x15) || (p[-2] == 0xFF && (p[-1] >> 3 & 7) == 2) || (p[-3] == 0xFF && (p[-2] >> 3 & 7) == 2)) {
+      printf("  returns to %#llx\n", (unsigned long long)va);
+      ++shown;
+    }
+  }
+}
+
 void OnFault(int sig, siginfo_t* info, void* v) {
   const greg_t* g = ((ucontext_t*)v)->uc_mcontext.gregs;
   char at[64];
@@ -210,6 +235,7 @@ void OnFault(int sig, siginfo_t* info, void* v) {
   const char* kind = sig == SIGSYS ? "a system call" : sig == SIGALRM ? "no return" : sig == SIGABRT ? "abort" : sig == SIGILL || sig == SIGTRAP ? "a trap"
                      : sig == SIGFPE ? "a divide error" : "an unmapped address";
   if (!g_why[0]) snprintf(g_why, sizeof g_why, "%s at %s (address %p)", kind, Where((uint64_t)g[REG_RIP], at), info->si_addr);
+  g_fault_rsp = (uint64_t)g[REG_RSP];
   g_guarded = 0;
   siglongjmp(g_stop, 1);
 }
@@ -519,7 +545,7 @@ void WriteChanges(const std::string& path, uint64_t slot) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc < 5) Die("usage: native_replay SNAPSHOT_DIR IMAGE run|check RETURN_SLOT(hex, 0: the call's own) [N]");
+  if (argc < 5) Die("usage: native_replay SNAPSHOT_DIR IMAGE run|check RETURN_SLOT(hex, 0: the call's own) [N [ADDRESS=VALUE...]]");
   const std::string dir = argv[1], mode = argv[3];
   const int n = argc > 5 ? atoi(argv[5]) : 1;
   ReadAll(dir + "/native_ctx.bin", g_ctx);
@@ -544,6 +570,12 @@ int main(int argc, char** argv) {
     fclose(f);
   }
   MapSnapshot(dir);
+  for (int i = 6; i < argc; ++i) {  // a 4-byte word the capture did not hold
+    char* value;
+    const uint64_t at = strtoull(argv[i], &value, 16);
+    if (*value != '=') Die("ADDRESS=VALUE, both hex");
+    *(uint32_t*)at = (uint32_t)strtoul(value + 1, nullptr, 16);
+  }
   sigaltstack(&ss, nullptr);
   struct sigaction sa{};
   sa.sa_sigaction = OnFault;
@@ -580,6 +612,7 @@ int main(int argc, char** argv) {
   const double t0 = Now();
   if (sigsetjmp(g_stop, 1)) {
     printf("STOP %s after %llu steps\n", g_why, (unsigned long long)g_steps);
+    PrintCallers();
     if (mode != "check") return 1;
   } else {
     g_guarded = 1;
