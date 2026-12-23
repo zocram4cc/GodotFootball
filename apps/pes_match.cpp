@@ -447,6 +447,8 @@ void __wrap_missing(uint64_t va) __asm__("__wrap__Z20pes_dispatch_missingm");
 void __wrap_alloc(PesState& s) __asm__("__wrap__Z21pes_native_heap_allocR8PesState");
 void __wrap_free(PesState& s) __asm__("__wrap__Z20pes_native_heap_freeR8PesState");
 void __real_pose(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
+void __real_pose_now(PesState& s) __asm__("__real__Z16pes_fn_14195D080R8PesState");
+void __wrap_pose_now(PesState& s) __asm__("__wrap__Z16pes_fn_14195D080R8PesState");
 void __real_rec(PesState& s) __asm__("__real__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_rec(PesState& s) __asm__("__wrap__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
@@ -493,11 +495,19 @@ void __wrap_free(PesState& s) {
   g_heap.Free(s.gpr[RDX]);
   s.gpr[RAX] = 1;
 }
-// 0x14195D010 waits until the renderer has read a pose buffer (its reader count at +0x2C). Godot reads a copy, so the count is taken to 0 first.
-void __wrap_pose(PesState& s) {
+// Both hand out the next buffer of a ring of poses, but only when the renderer has read it (its reader count at +0x2C is 0): 0x14195D010 waits
+// for that (the bodies), 0x14195D080 goes without (hands and faces). Godot reads a copy, so the count is taken to 0 first.
+void ReleasePose(PesState& s) {
   const uint64_t ring = s.rd(s.gpr[RCX] + 8, 8), first = s.rd(ring + 8, 8);
   if (first != s.rd(ring + 0x10, 8)) s.wr(s.rd(first + 8 * s.rd(ring + 0x20, 4), 8) + 0x2C, 0, 4);
+}
+void __wrap_pose(PesState& s) {
+  ReleasePose(s);
   __real_pose(s);
+}
+void __wrap_pose_now(PesState& s) {
+  ReleasePose(s);
+  __real_pose_now(s);
 }
 void __wrap_rec(PesState& s) {
   KeepEvent(s.gpr[RDX]);

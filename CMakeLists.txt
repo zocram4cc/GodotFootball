@@ -106,7 +106,7 @@ if(GF_PES_FRAME_LAYER)
   target_link_libraries(pes_match PRIVATE ${GF_PES_FRAME_LAYER})
   target_link_options(pes_match PRIVATE -static-pie LINKER:--wrap=_Z19pes_dispatch_lookupm LINKER:--wrap=_Z20pes_dispatch_missingm LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState
-                      LINKER:--wrap=_Z16pes_fn_140A3DC40R8PesState
+                      LINKER:--wrap=_Z16pes_fn_14195D080R8PesState LINKER:--wrap=_Z16pes_fn_140A3DC40R8PesState
                       LINKER:--wrap=_Z16pes_fn_140E5A870R8PesState LINKER:--wrap=_Z16pes_fn_140E8FAF0R8PesState
                       LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState
                       LINKER:--wrap=_Z16pes_fn_141B4B560R8PesState
