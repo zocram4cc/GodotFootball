@@ -8,6 +8,7 @@
 #include <asm/prctl.h>
 #include <fcntl.h>
 #include <map>
+#include <sched.h>
 #include <setjmp.h>
 #include <signal.h>
 #include <string>
@@ -59,7 +60,7 @@ struct Cpu {
 extern "C" {
 Cpu g_in, g_out;
 uint64_t g_target, g_host_rsp;
-uint32_t g_host_mxcsr, g_case_mxcsr = kMxcsr;
+uint32_t g_host_mxcsr, g_case_mxcsr = kMxcsr, g_out_mxcsr;
 void insn_enter();
 void insn_leave();
 }
@@ -101,6 +102,7 @@ insn_leave:
   movups %xmm4, g_out+192(%rip);  movups %xmm5, g_out+208(%rip);  movups %xmm6, g_out+224(%rip);  movups %xmm7, g_out+240(%rip)
   movups %xmm8, g_out+256(%rip);  movups %xmm9, g_out+272(%rip);  movups %xmm10, g_out+288(%rip); movups %xmm11, g_out+304(%rip)
   movups %xmm12, g_out+320(%rip); movups %xmm13, g_out+336(%rip); movups %xmm14, g_out+352(%rip); movups %xmm15, g_out+368(%rip)
+  stmxcsr g_out_mxcsr(%rip)
   ldmxcsr g_host_mxcsr(%rip)
   pop %r15; pop %r14; pop %r13; pop %r12; pop %rbp; pop %rbx
   ret
@@ -202,6 +204,10 @@ int main(int argc, char** argv) {
   s.mem.flat_base = 1;
   s.mem.flat_size = ~0ULL >> 1;
   s.gs_base = (uint64_t)gs;
+  cpu_set_t cpu;  // CPUID names the core it runs on: both sides must run on one
+  CPU_ZERO(&cpu);
+  CPU_SET(sched_getcpu(), &cpu);
+  sched_setaffinity(0, sizeof cpu, &cpu);
 
   std::map<std::string, std::string> bad, untested;
   std::map<std::string, long> compared;
@@ -253,6 +259,13 @@ int main(int argc, char** argv) {
         } else if (c.base >= 0) g_in.gpr[c.base] = want;
         else g_in.gpr[c.index] = want / c.scale;
       }
+      const bool mxcsr = std::strstr(c.text, "mxcsr");
+      if (std::strstr(c.text, "ldmxcsr")) {  // every exception masked, no reserved bit: the rest (FTZ, DAZ, rounding, flags) varies
+        const uint32_t v = (uint32_t)(Rnd() & 0xE07F) | 0x1F80;
+        uint64_t at = c.absolute;
+        if (!at) at = c.disp + (c.base >= 0 ? g_in.gpr[c.base] : 0) + (c.index >= 0 ? g_in.gpr[c.index] * c.scale : 0);
+        std::memcpy((void*)at, &v, 4);
+      }
       uint8_t outside_before[16], outside_native[16];
       if (outside) std::memcpy(outside_before, outside, 16);
       std::memcpy(before, scratch, kScratchSize);
@@ -276,12 +289,17 @@ int main(int argc, char** argv) {
       if (int sig = sigsetjmp(g_fault, 1)) why = "the translation stopped with signal " + std::to_string(sig);
       else {
         g_under_test = 1;
+        const uint32_t host = __builtin_ia32_stmxcsr();
+        if (mxcsr) __builtin_ia32_ldmxcsr(g_case_mxcsr);
         c.run(s);
+        if (mxcsr) g_host_mxcsr = __builtin_ia32_stmxcsr();  // what the translation left, until the next insn_enter
+        __builtin_ia32_ldmxcsr(host);
         g_under_test = 0;
       }
       ++runs;
       char line[160];
       const auto note = [&](const char* fmt, auto... v) { std::snprintf(line, sizeof line, fmt, v...); why += line; };
+      if (mxcsr && g_host_mxcsr != g_out_mxcsr) note(" mxcsr %x != %x", g_host_mxcsr, g_out_mxcsr);
       for (int r = 0; r < 16; ++r)
         if (s.gpr[r] != g_out.gpr[r]) note(" gpr%d %llx != %llx", r, (long long)s.gpr[r], (long long)g_out.gpr[r]);
       for (int x = 0; x < 16; ++x)

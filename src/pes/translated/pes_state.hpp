@@ -4,6 +4,7 @@
 // construction: integer ops are width-tagged, float ops are SSE-semantic,
 // comparisons set flags like COMISS/UCOMISS (NaN -> ZF=PF=CF=1).
 #pragma once
+#include <cpuid.h>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>

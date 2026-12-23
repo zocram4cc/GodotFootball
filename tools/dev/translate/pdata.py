@@ -264,7 +264,9 @@ class Pdata:
             return None
         out, data = {}, []  # data: the switch tables' spans inside the extent (bytes the walk never decodes as code)
         self._walk_ranges(md, ranges, out, set(), set(), data)
-        return [out[a] for a in sorted(out)]
+        # A range that starts inside a switch table is that table, not code (1409182F4, a chunk chained to 1440D2670).
+        tables = [(b, e) for b, e in ranges if any(lo <= b < hi for lo, hi in data)]
+        return [out[a] for a in sorted(out) if not any(b <= a < e for b, e in tables)]
 
     def _switch_targets(self, out, jmp, data):
         """The case targets of the switch dispatch that ends in `jmp reg`, read from its table; [] when the pattern is not
