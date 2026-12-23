@@ -80,13 +80,22 @@ def groups(addresses, wrapped):
         yield run
 
 
-DEFINITION = re.compile(r"^void (pes_fn_[0-9A-F]+\(PesState& s\) \{)", re.M)
+OWN_FUNCTION = re.compile(r"^(?:void pes_fn_([0-9A-F]{9})\(PesState& \w*\) \{|PES_REPLACE\(([0-9A-F]{9}),)", re.M)
 
 
-def replaceable(text):
-    """text with every function a weak symbol: a program that defines one itself has its own everywhere. Weak from the compiler on, not by
+def replaced_functions():
+    """The functions pes_match defines itself: in its own files, and by PES_REPLACE (src/pes/pes_replace.hpp) in a directory's pes_adapter.cpp."""
+    out = set()
+    for path in glob.glob(os.path.join(REPO, "apps", "*.cpp")) + glob.glob(os.path.join(REPO, "src", "pes", "*", "pes_adapter.cpp")):
+        with open(path) as f:
+            out |= {a or b for a, b in OWN_FUNCTION.findall(f.read())}
+    return frozenset(out)
+
+
+def replaceable(text, replaced):
+    """text with the functions of replaced weak symbols: the program's own definition is then everybody's. Weak from the compiler on, not by
     objcopy afterwards: clang++ would have inlined it into its callers in the unit, or dropped a call it saw does nothing."""
-    return DEFINITION.sub(r"[[gnu::weak]] void \1", text)
+    return re.sub(r"^void (?=pes_fn_(%s)\(PesState& s\) \{)" % "|".join(sorted(replaced)), "[[gnu::weak]] void ", text, flags=re.M) if replaced else text
 
 
 def load_translator(exe, held):
@@ -117,8 +126,11 @@ def translated_units(exe, image, addresses, out, jobs):
     """The names of the units of the listed functions and their dispatch table; translates unless `units.txt` was made from the same input."""
     sources = [p for p in glob.glob(os.path.join(HERE, "*.py")) + glob.glob(os.path.join(HERE, "*.json"))
                if not os.path.basename(p).startswith(("test_", "results"))]
-    wrapped = wrapped_functions()
-    key = digest(image, *addresses, *sorted(wrapped), *contents(sources + [LEDGER]))
+    wrapped, replaced = wrapped_functions(), replaced_functions()
+    unknown = replaced - set(addresses)
+    if unknown:
+        raise SystemExit("pes_match replaces functions that are not in the address list: %s" % " ".join(sorted(unknown)))
+    key = digest(image, *addresses, *sorted(wrapped), " ".join(sorted(replaced)), *contents(sources + [LEDGER]))
     listing = os.path.join(out, "units.txt")
     if os.path.exists(listing):
         with open(listing) as f:
@@ -126,7 +138,7 @@ def translated_units(exe, image, addresses, out, jobs):
         if made_from == key and all(os.path.exists(os.path.join(out, "units", u + ".cc")) for u in units):
             return units
     import gen_dispatch
-    units, failed, done = [], [], 0
+    units, failed, done, originals = [], [], 0, []
 
     def unit(text):
         units.append(digest(text))
@@ -137,14 +149,18 @@ def translated_units(exe, image, addresses, out, jobs):
     unit(gen_dispatch.text(addresses, gen_dispatch.natives()))  # first: it takes longest to compile
     held = frozenset("0x" + va for va in addresses)
     with concurrent.futures.ProcessPoolExecutor(jobs, initializer=load_translator, initargs=(exe, held)) as pool:
-        for result in pool.map(translate_run, groups(addresses, wrapped)):
+        runs = list(groups(addresses, wrapped))
+        for run, result in zip(runs, pool.map(translate_run, runs)):
             failed += [why for _, why in result if why]
-            unit(replaceable("".join(text for text, _ in result if text)))
+            unit(replaceable("".join(text for text, _ in result if text), replaced))
+            originals += [text.replace("\nvoid pes_fn_%s(PesState& s) {" % va, "\nvoid pes_generated_%s(PesState& s) {" % va)
+                          for va, (text, _) in zip(run, result) if va in replaced and text]
             done += len(result)
             if len(units) % 50 == 0:
                 print("translated %d of %d functions" % (done, len(addresses)), flush=True)
     if failed:
         raise SystemExit("%d listed addresses do not translate:\n%s" % (len(failed), "\n".join(failed[:20])))
+    unit("".join(originals))  # PES's side of the check build (pes_replace.hpp)
     put(listing, "\n".join([key] + units) + "\n")
     print("translated %d functions into %d units" % (len(addresses), len(units)), flush=True)
     return units
