@@ -27,6 +27,15 @@ struct AudienceRow {
 
 std::optional<std::vector<AudienceRow>> ParseAudienceArea(std::span<const uint8_t> blob, std::string* error);
 
+// The crowd's Havok skeleton (mob_high_skeletons.hkx): its bones in the order of a crowd motion's units,
+// with the reference pose the motions' rotations are turns of (arms out, legs straight).
+struct HavokBone {
+  std::string name;
+  int parent = -1;  // earlier in the list
+  Quat rotation;    // local
+};
+std::optional<std::vector<HavokBone>> ParseHavokSkeleton(std::span<const uint8_t> blob, std::string* error);
+
 struct AudienceSeat {
   Vec3 pos;           // the spectator's feet, Fox space (metres)
   float yaw = 0;      // about +Y; the models face +z
