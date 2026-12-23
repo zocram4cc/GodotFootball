@@ -16,7 +16,6 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import gen_dispatch  # noqa: E402
 import pdata  # noqa: E402
 import test_extent as TE  # noqa: E402
 import xlate  # noqa: E402
@@ -35,7 +34,6 @@ static void entered(PesState& s) { s.gpr[0] = 0x77; }
 PesDispatch pes_dispatch_lookup(uint64_t t) { return t == 0x1234560ULL ? PesDispatch{entered} : PesDispatch{nullptr}; }
 void pes_dispatch_missing(uint64_t t) { std::printf("missing %%llx\n", (unsigned long long)t); std::exit(3); }
 void (*pes_dispatch_missing_handler)(uint64_t) = nullptr;
-%(ret_jumps)s
 int main() {
   PesState s;
   s.mem.segs.push_back({0x10000, std::vector<uint8_t>(0x100, 0)});
@@ -68,7 +66,7 @@ def run(ranges, code=CODE, stale=0):
             va = "0x%X" % F
             src, _ = xlate.translate_one(img, "", va, set())
             open(os.path.join(d, "f.cpp"), "w").write("\n".join(src) + "\n")
-            open(os.path.join(d, "m.cpp"), "w").write(MAIN % {"va": va[2:], "stale": "0x%XULL" % stale, "ret_jumps": gen_dispatch.RET_JUMPS})
+            open(os.path.join(d, "m.cpp"), "w").write(MAIN % {"va": va[2:], "stale": "0x%XULL" % stale})
             exe = os.path.join(d, "t")
             r = subprocess.run(["g++", "-std=c++20", "-I", RT, "-o", exe, os.path.join(d, "m.cpp"), os.path.join(d, "f.cpp")],
                                capture_output=True, text=True)

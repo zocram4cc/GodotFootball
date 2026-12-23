@@ -1687,18 +1687,8 @@ class Emitter:
         m = mnem.upper()
         if m == "RET":
             if any(lo <= addr < hi for lo, hi in COMPUTED_RET_RANGES):
-                # The packer's obfuscated code (.impdata) uses `push target; ... ret` as a jump: the word at [rsp] is the target, not the caller's
-                # return slot. The return slot is the one rsp had at the function's entry (_entry_rsp): a `ret` at any other depth pops a word
-                # the function pushed, which is entered through the dispatch table (an untranslated target is the loud abort naming its VA); the
-                # entered function returns to the slot below it, which is the caller's, so this function then returns too (a tail jump). A
-                # `ret` at the entry depth is an ordinary return whatever the slot holds (a root call from GF leaves a stale word there), except
-                # in a function that starts in the middle of PES's own (the far half of a hidden jump): its entry depth is not the caller's
-                # return slot. pes_ret_jumps (pes_dispatch_gen.cpp) decides: a word behind a call instruction is a return address.
-                return ["{ uint64_t _t = s.rd(s.gpr[4], 8);",
-                        "  if (pes_ret_jumps(s, _t, s.gpr[4] == _entry_rsp)) { s.gpr[4] += 8; PesDispatch _d = pes_dispatch_lookup(_t);",
-                        "    if (_d.fn == 0) pes_dispatch_missing(_t);",
-                        "    else _d.fn(s); } }",
-                        "return;"]
+                # The packer's obfuscated code (.impdata) uses `push target; ... ret` as a jump and as a call: pes_packed_ret (pes_dispatch.hpp).
+                return ["pes_packed_ret(s, _entry_rsp);", "return;"]
             return ["return;"]
         if m == "CALL":
             if not is_imm(ops[0].strip()):
