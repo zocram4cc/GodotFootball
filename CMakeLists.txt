@@ -110,9 +110,10 @@ if(NOT _pes_frame_layer AND PES_EXE)
 endif()
 if(_pes_frame_layer)
   # What stands in the place of translated functions, written by hand (src/pes/pes_replace.hpp). Bit for bit PES's arithmetic: no fused steps.
-  set(_pes_by_hand src/pes/ball_flight/flight.cpp src/pes/ball_flight/ground.cpp src/pes/ball_flight/track.cpp src/pes/ball_flight/pes_adapter.cpp)
+  set(_pes_by_hand src/pes/ball_flight/flight.cpp src/pes/ball_flight/ground.cpp src/pes/ball_flight/track.cpp src/pes/ball_flight/pes_adapter.cpp
+      src/pes/guarded/guarded.cpp src/pes/guarded/match_env.cpp src/pes/guarded/match_objects.cpp src/pes/guarded/registry.cpp src/pes/guarded/stadium.cpp)
   set_source_files_properties(${_pes_by_hand} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-  add_executable(pes_match apps/pes_match.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_popups.cpp src/pes/vfs.cpp src/pes/cpk.cpp
+  add_executable(pes_match apps/pes_match.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_objects.cpp apps/pes_match_popups.cpp src/pes/vfs.cpp src/pes/cpk.cpp
                  ${_pes_by_hand})
   if(TARGET pes_layer)
     set_target_properties(pes_match PROPERTIES EXCLUDE_FROM_ALL ON)
@@ -123,31 +124,41 @@ if(_pes_frame_layer)
   target_link_libraries(pes_match PRIVATE ${_pes_frame_layer})
   target_link_options(pes_match PRIVATE -static-pie LINKER:--wrap=_Z19pes_dispatch_lookupm LINKER:--wrap=_Z20pes_dispatch_missingm LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState
-                      LINKER:--wrap=_Z16pes_fn_140A3DC40R8PesState LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState
+                      LINKER:--wrap=_Z16pes_fn_14195D080R8PesState LINKER:--wrap=_Z16pes_fn_140A3DC40R8PesState
+                      LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState
                       LINKER:--wrap=_Z16pes_fn_140E5A870R8PesState LINKER:--wrap=_Z16pes_fn_140E8FAF0R8PesState
                       LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState
                       LINKER:--wrap=_Z24pes_service_fs_op_createR8PesState LINKER:--wrap=_Z25pes_service_fs_op_destroyR8PesState)
   set_target_properties(pes_match PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
 endif()
 # Two development builds of it.
-# pes_match_grow: where its match reaches a function the layer lacks, it is translated, listed and loaded, and the match goes on.
+# pes_match_emulate: what the layer lacks runs in a CPU emulator, and PES_FOUND names the file its addresses go to. Needs unicorn (pip install
+# unicorn for GF_DIFF_PYTHON, or the system's package); without it there is no such target.
 # pes_match_check: every function written by hand runs beside PES's on the same state, and what they leave is compared.
 if(TARGET pes_layer)
-  file(WRITE ${CMAKE_BINARY_DIR}/pes_layer/grow.sh "exec \"\${GF_DIFF_PYTHON:-python3}\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/grow_layer.py' --exe '${PES_EXE}' --layer '${CMAKE_BINARY_DIR}/pes_layer' \"$1\"\n")
   get_target_property(_sources pes_match SOURCES)
   get_target_property(_link_options pes_match LINK_OPTIONS)
   add_executable(pes_match_check EXCLUDE_FROM_ALL ${_sources} src/pes/pes_check.cpp)
   target_compile_definitions(pes_match_check PRIVATE PES_CHECK)
   target_link_options(pes_match_check PRIVATE ${_link_options})
-  list(REMOVE_ITEM _link_options -static-pie)
-  add_executable(pes_match_grow EXCLUDE_FROM_ALL ${_sources})
-  target_compile_definitions(pes_match_grow PRIVATE "PES_GROW=\"exec bash '${CMAKE_BINARY_DIR}/pes_layer/grow.sh'\"")
-  target_link_options(pes_match_grow PRIVATE -rdynamic ${_link_options})
-  target_link_libraries(pes_match_grow PRIVATE ${CMAKE_DL_LIBS})
+  if(DEFINED ENV{GF_DIFF_PYTHON})
+    execute_process(COMMAND $ENV{GF_DIFF_PYTHON} -c "import os, unicorn; print(os.path.dirname(unicorn.__file__))"
+                    OUTPUT_VARIABLE _unicorn OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  endif()
+  find_path(UNICORN_INCLUDE_DIR unicorn/unicorn.h HINTS ${_unicorn}/include)
+  find_library(UNICORN_LIBRARY NAMES libunicorn.a unicorn HINTS ${_unicorn}/lib)
+  if(UNICORN_INCLUDE_DIR AND UNICORN_LIBRARY)
+    add_executable(pes_match_emulate EXCLUDE_FROM_ALL ${_sources} apps/pes_match_emulate.cpp)
+    target_compile_definitions(pes_match_emulate PRIVATE PES_EMULATE)
+    target_include_directories(pes_match_emulate PRIVATE ${UNICORN_INCLUDE_DIR})
+    target_link_options(pes_match_emulate PRIVATE ${_link_options})
+    target_link_libraries(pes_match_emulate PRIVATE ${UNICORN_LIBRARY})
+    set(_pes_match_emulate pes_match_emulate)
+  endif()
   # The same check on random balls, without a match: pes_ball_flight_check "$PES_EXE".
   add_executable(pes_ball_flight_check EXCLUDE_FROM_ALL tests/pes_ball_flight_check.cpp ${_pes_by_hand} src/pes/pes_check.cpp)
   target_compile_definitions(pes_ball_flight_check PRIVATE PES_CHECK)
-  foreach(_program pes_match_check pes_match_grow pes_ball_flight_check)
+  foreach(_program pes_match_check ${_pes_match_emulate} pes_ball_flight_check)
     target_include_directories(${_program} PRIVATE src src/pes/translated ${CMAKE_BINARY_DIR}/commit)
     add_dependencies(${_program} build_commit pes_layer)
     target_link_libraries(${_program} PRIVATE ${_pes_frame_layer})

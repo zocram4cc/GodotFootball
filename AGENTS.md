@@ -14,7 +14,8 @@ enough for our rig" is the wrong direction.
 - **Hand anim skeleton**: `Hand/CharacterAssets/hand_anim_skel.ask` (ask v2,
   left hand, positions only). The 162 hand ganis are authored on it; the right
   hand is its mirror in x. The fingers' anim pose is this file, not a
-  derivation.
+  derivation. It lies in the hand bone's own frame (x along the hand), not in
+  the T-pose's: `Rig::handSkeletonTurn` leads from one to the other.
 - **Render skeleton**: `body.skl`, `hand_l.skl`, `hand_r.skl` (common_package).
   A relaxed pose with full bind matrices. Most meshes and skin weights are
   authored in it. A pack that ships its own `.skl` says which pose it was
@@ -23,11 +24,14 @@ enough for our rig" is the wrong direction.
 Meshes cross from render pose to anim pose exactly once, through the per-bone
 world rotation `W` built in `src/rig/rig.cpp`. Never "calibrate" a bind offset
 to fix a pose: a wrong pose means a wrong rest pose or mixed bind tables.
-`W(hand)` is the exact rotation from `hand_*.skl` onto the hand anim skeleton
-(0.004 mm residual). GF's "palm down" convention sat 112 degrees off it.
+The joints of a limb share one axis of rotation in both poses (PES's joint
+frames, `docs/re/pes-re-collision.md` 4; every body clip bends the elbow about
+it alone). `W` keeps it, so a limb has no twist at the elbow, wrist or knee.
+Until 23-12-26 the hand skeleton was read as lying in the T-pose, which turned
+forearms and hands a quarter turn about the arm.
 
 Health check: the viewer with no clip must show a perfect T-pose: arms dead
-horizontal, hands in the hand skeleton's rest (palm forward, fingers spread),
+horizontal, hands in the hand skeleton's rest (palm down, fingers spread),
 wrists continuous with the forearms. Any droop, tear or twist is a rig defect.
 
 ## Visual claims need an examined frame

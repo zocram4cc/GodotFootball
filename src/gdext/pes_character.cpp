@@ -2,6 +2,7 @@
 #include "gdext/pes_mesh.hpp"
 
 #include <godot_cpp/classes/array_mesh.hpp>
+#include <godot_cpp/classes/cubemap.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
@@ -43,12 +44,22 @@ constexpr const char* ARM_MATERIAL = "arm_mat";
 constexpr const char* KIT_TEXTURE_DIR = "Asset/model/character/uniform/texture/#windx11/";
 constexpr const char* FACE_ARM_SKIN = "arm_bsm.ftex";  // a face folder's own arm skin
 constexpr const char* THIGH_MATERIAL = "thigh_mat";
+// The lids' shade on the eyeball: unlit, under the exposure like the lit scene, blended by its alpha (pes-re-shaders.md 3.10). ponytail: PES
+// lightens it to 0.64 at closing lids (vertex colour, which the fmdl reader skips); matters when the eyelids move.
+constexpr const char* EYE_SHADE_TECHNIQUE = "pes3DFW_EyeOcclusion";
+constexpr const char* COLLAR_SHADE_TECHNIQUE = "pes3DDC_Adjust";  // a face pack's collar_ao: the collar's shade on the neck
+constexpr const char* COLLAR_SHADE_TEXTURE = "Asset/model/character/uniform/nocloth/#windx11/collar_%03d_alp.ftex";  // 0x141960A70
 constexpr const char* SOCKS_MATERIAL = "uni_socks";
 constexpr const char* PANTS_MATERIAL_PREFIX = "uni_pants";
 constexpr const char* SLEEVE_MATERIAL = "uni_sleeve";  // badges, not markings
 constexpr const char* SLEEVE_INNER_MATERIAL = "uni_sleeve_inner";  // pes3DDF_SleeveInner_NrmUV_NC, no weave
 constexpr const char* REFEREE_SLEEVE_MATERIAL = "uni_referee_sleeve";
 constexpr const char* COMMON_TEXTURE_DIR = "Asset/model/character/common/sourceimages/#windx11/";
+constexpr const char* FACE_TECHNIQUE = "pes3DDF_Skin_Face";
+constexpr const char* BOOTS_TECHNIQUE = "pes3DDF_Boots";
+constexpr const char* CUBE_ROLE = "CubeMap_Tex_LIN";
+constexpr const char* HAIR_SHADER = "res://shaders/pes_hair.gdshader";
+constexpr const char* HAIR_BLEND_SHADER = "res://shaders/pes_hair_blend.gdshader";  // its second pass
 constexpr const char* UNIFORM_SHADER = "res://shaders/pes_uniform.gdshader";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
 constexpr const char* LINEAR_BASE_ROLE = "Base_Tex_LIN";  // the *_Constant_NDR techniques: not decoded
@@ -63,6 +74,11 @@ constexpr int SHIRT_PRESET = 150, PANTS_PRESET = 157, SOCKS_PRESET = 147;
 constexpr const char* TEXTURE_EXT = ".ftex";
 constexpr const char* KIT_SRM_SUFFIX = "_srm.ftex";
 // The officials' props (pes-re-officials-ball.md 3.5), members of common_package.fpk.
+constexpr const char* FACE_DIFF = "/face_diff.bin";
+constexpr const char* FACE_SKELETON = "/common/face.skl";
+constexpr const char* COMMON_EYES = "eye_new";
+constexpr const char* COMMON_MOUTH = "mouth";
+constexpr const char* OWN_MOUTH = "oral";  // a face pack's, in place of the common one (0x141A7B020)
 constexpr const char* WATCH_PROP = "/common/referee_prop.fmdl";
 constexpr const char* FLAG_PROP = "/referee_flag/scenes/referee_flag.fmdl";
 constexpr const char* FLAG_BONE = "sk_hand_l";
@@ -118,10 +134,11 @@ class Build {
   Node3D* Finish();
   const CachedTexture* LoadTexture(const pes::FmdlTexture& t);
   const CachedTexture* LoadTexturePath(const std::string& path);
-  Ref<Material> MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot);
+  Ref<Material> MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot, uint8_t alphaFlags);
   Ref<Material> MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMaterial& fm);
-  Ref<Material> MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMaterial& fm, const std::string& baseOverride);
+  Ref<Material> MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMaterial& fm, const std::string& baseOverride, uint8_t alphaFlags);
   Ref<Texture> LayeredTexture(const std::string& path);
+  Ref<Material> MakeCollarShade();
   bool FacesSampleOpaque(const pes::FmdlMesh& mesh, const CachedTexture& tex) const;
   Ref<ArrayMesh> MakeMesh(const pes::FmdlMesh& mesh, const std::vector<int>& jointOfBone, int* unbound);
 
@@ -137,7 +154,7 @@ class Build {
   std::unordered_map<std::string, std::optional<CachedTexture>> textures_;  // by VFS path
   std::unordered_map<std::string, std::string> resolved_;             // fmdl reference -> VFS path
   int unresolved_ = 0;
-  std::string kitAtlasPath_, armSkinPath_, thighSkinPath_;  // Player mode overrides
+  std::string kitAtlasPath_, armSkinPath_, thighSkinPath_, collarShadePath_;  // Player mode overrides
   int kitPattern_ = 0;
   bool wholeBody_ = false;  // RunPlayer: the player's body is a whole body from its boots pack
   int number_ = -1;
@@ -149,6 +166,9 @@ class Build {
   std::unordered_map<std::string, Ref<Texture>> layered_;  // shader textures by VFS path
   Node3D* root_ = nullptr;
   Skeleton3D* skeleton_ = nullptr;
+  std::optional<pes::FaceDiff> faceDiff_;
+  std::vector<pes::SklBone> faceSkeleton_;
+  bool ownMouth_ = false;  // the face pack brings one
   Ref<Skin> skin_;      // parts authored on the render pose (body.skl): aligned by W
   Ref<Skin> animSkin_;  // parts authored on the anim pose (some boots.skl): no alignment
   std::unordered_set<std::string> packBones_;  // the skeleton of the pack being added; empty when it brings none
@@ -209,18 +229,20 @@ bool Build::FacesSampleOpaque(const pes::FmdlMesh& mesh, const CachedTexture& te
   return false;
 }
 
-Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot) {
+Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot, uint8_t alphaFlags) {
   Ref<StandardMaterial3D> mat;
   mat.instantiate();
   if (index < 0 || index >= int(m.materials.size())) return mat;
   const auto& fm = m.materials[index];
   mat->set_name(ToGd(fm.name));
-  if (Lower(fm.shader).find(FOX_UNLIT_SHADER_MARK) != std::string::npos)
+  const bool eyeShade = fm.technique == EYE_SHADE_TECHNIQUE;
+  if (eyeShade || Lower(fm.shader).find(FOX_UNLIT_SHADER_MARK) != std::string::npos)
     mat->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
   if (kitSlot) {
     mat->set_albedo(kKitPlaceholderAlbedo);
     return mat;
   }
+  if (fm.technique.starts_with(COLLAR_SHADE_TECHNIQUE)) return MakeCollarShade();
   // Player mode, as bound live: the engine binds the uniform's kit maps at run
   // time (the fmdl carries only Pattern_Tex_LIN), and a face folder's arm_bsm
   // replaces the arm skin. Arm and thigh fmdls carry a dummy Base or none; the
@@ -239,7 +261,7 @@ Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot) {
   for (const auto& [role, ti] : fm.textures)
     if (wholeBody_ && role == BASE_ROLE && ti >= 0 && ti < int(m.textures.size()) && Lower(TextureStem(m.textures[ti].filename)) == KIT_PLACEHOLDER)
       skin = kitAtlasPath_;
-  if (Ref<Material> pes = MakeTechniqueMaterial(m, fm, skin); pes.is_valid()) return pes;
+  if (Ref<Material> pes = MakeTechniqueMaterial(m, fm, skin, alphaFlags); pes.is_valid()) return pes;
   if (!skin.empty())
     if (const CachedTexture* tex = LoadTexturePath(skin)) mat->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, tex->gpu);
   for (const auto& [role, texIndex] : fm.textures) {
@@ -255,7 +277,7 @@ Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot) {
     if (base) {
       mat->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, tex->gpu);
       if (tex->hasAlpha) {
-        mat->set_transparency(BaseMaterial3D::TRANSPARENCY_ALPHA_SCISSOR);
+        mat->set_transparency(eyeShade ? BaseMaterial3D::TRANSPARENCY_ALPHA : BaseMaterial3D::TRANSPARENCY_ALPHA_SCISSOR);
         mat->set_alpha_scissor_threshold(kAlphaScissorThreshold);
       }
     } else if (normal) {
@@ -267,6 +289,19 @@ Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot) {
       mat->set_roughness_texture_channel(BaseMaterial3D::TEXTURE_CHANNEL_GREEN);
     }
   }
+  return mat;
+}
+
+// A decal in PES: its colour goes over the neck's by its alpha, before the light (pes-re-shaders.md 3.11). The pack names a dummy texture;
+// the kit's collar brings the real one. Without it nothing is drawn.
+Ref<Material> Build::MakeCollarShade() {
+  Ref<StandardMaterial3D> mat;
+  mat.instantiate();
+  mat->set_name(COLLAR_SHADE_TECHNIQUE);
+  mat->set_transparency(BaseMaterial3D::TRANSPARENCY_ALPHA);
+  const CachedTexture* tex = collarShadePath_.empty() ? nullptr : LoadTexturePath(collarShadePath_);
+  if (tex) mat->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, tex->gpu);
+  else mat->set_albedo(Color(0, 0, 0, 0));
   return mat;
 }
 
@@ -291,18 +326,35 @@ Ref<Texture> Build::LayeredTexture(const std::string& path) {
 // Character techniques drawn with their own Godot shader (godot/shaders/*),
 // per docs/re/pes-re-shaders.md 3.4-3.9. Uniforms carry PES's own names: every
 // fmdl param and texture role binds by name; `has_<role>` marks bound maps.
-Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMaterial& fm, const std::string& baseOverride) {
-  struct TechniqueShader { const char* technique; const char* shader; bool face; };
+Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMaterial& fm, const std::string& baseOverride, uint8_t alphaFlags) {
+  // twoSided: the shader's twin without culling, for meshes with that flag; where there is none the shader reads the flag itself.
+  struct TechniqueShader { const char* technique; const char* shader; const char* twoSided = nullptr; };
+  static constexpr const char *SKIN = "res://shaders/pes_skin.gdshader", *SKIN_TWO_SIDED = "res://shaders/pes_skin_two_sided.gdshader",
+                              *BLIN = "res://shaders/pes_blin.gdshader", *BLIN_TWO_SIDED = "res://shaders/pes_blin_two_sided.gdshader",
+                              *GGX = "res://shaders/pes_ggx.gdshader", *GGX_TWO_SIDED = "res://shaders/pes_ggx_two_sided.gdshader";
   static constexpr TechniqueShader SHADERS[] = {
-      {"pes3DDF_Skin_Occ", "res://shaders/pes_skin.gdshader", false},
-      {"pes3DDF_Skin", "res://shaders/pes_skin.gdshader", false},
-      {"pes3DDF_Skin_Face", "res://shaders/pes_skin.gdshader", true},
-      {"fox3DDF_Blin", "res://shaders/pes_blin.gdshader", false},
-      {"pes3DDF_Eye", "res://shaders/pes_eye.gdshader", false},
-      {"pes3DDF_Hair2", "res://shaders/pes_hair.gdshader", false},
-      {"fox3DFW_Constant_NDR", CONSTANT_BLEND_SHADER, false},
-      {"fox3DFW_ConstantSRGB_NDR", CONSTANT_BLEND_SHADER, false},
-      {"fox3DFW_ConstantSRGB_NDR_Solid", CONSTANT_SHADER, false},
+      {"pes3DDF_Skin_Occ", SKIN, SKIN_TWO_SIDED},
+      {"pes3DDF_Skin", SKIN, SKIN_TWO_SIDED},
+      {FACE_TECHNIQUE, SKIN, SKIN_TWO_SIDED},
+      {"fox3DDF_Blin", BLIN, BLIN_TWO_SIDED},
+      {"fox3DDF_Blin_Fuzzblock", BLIN, BLIN_TWO_SIDED},  // the same instructions as fox3ddf_blin
+      // ponytail: its fine second normal map (SubNormalMap, URepeat_UV) is not drawn.
+      {"fox3DDF_Blin_MicroRoughness_SubNorm_LNM", BLIN, BLIN_TWO_SIDED},
+      {"fox3DDF_Blin_Translucent", BLIN, BLIN_TWO_SIDED},
+      {"pes3DDF_Boots", BLIN, BLIN_TWO_SIDED},
+      {"pes3DDF_Boots_LNM", BLIN, BLIN_TWO_SIDED},
+      {"pes3DDF_Boots_GGX", GGX, GGX_TWO_SIDED},
+      {"pes3DDF_Boots_GGX_LNM", GGX, GGX_TWO_SIDED},
+      {"fox3DDF_GGX", GGX, GGX_TWO_SIDED},
+      {"fox3DDF_GGX_LNM", GGX, GGX_TWO_SIDED},
+      {"fox3DDC_Blin", "res://shaders/pes_blin_decal.gdshader"},
+      {"pes3DDC_Wet", "res://shaders/pes_wet.gdshader"},
+      {"pes3DDF_Eye", "res://shaders/pes_eye.gdshader"},
+      {"pes3DDF_Hair2", HAIR_SHADER},
+      {"pes3DDF_Hair2_NrmUV", HAIR_SHADER},
+      {"fox3DFW_Constant_NDR", CONSTANT_BLEND_SHADER},
+      {"fox3DFW_ConstantSRGB_NDR", CONSTANT_BLEND_SHADER},
+      {"fox3DFW_ConstantSRGB_NDR_Solid", CONSTANT_SHADER},
   };
   const TechniqueShader* ts = nullptr;
   for (const auto& t : SHADERS)
@@ -311,8 +363,10 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
   Ref<ShaderMaterial> mat;
   mat.instantiate();
   mat->set_name(ToGd(fm.name));
-  mat->set_shader(ResourceLoader::get_singleton()->load(ts->shader));  // cached by the loader
-  mat->set_shader_parameter("is_face", ts->face);
+  const bool twoSided = ts->twoSided && (alphaFlags & pes::FmdlMesh::TWO_SIDED);
+  mat->set_shader(ResourceLoader::get_singleton()->load(twoSided ? ts->twoSided : ts->shader));  // cached by the loader
+  mat->set_shader_parameter("is_face", fm.technique == FACE_TECHNIQUE);
+  mat->set_shader_parameter("raw_roughness", fm.technique.starts_with(BOOTS_TECHNIQUE));
   for (const auto& [name, v] : fm.params) mat->set_shader_parameter(ToGd(name), Vector4(v.x, v.y, v.z, v.w));
   for (const auto& [name, v] : fm.params)
     if (name == PRESET_PARAM) SetMaterialPreset(vfs_, mat.ptr(), int(v.x));
@@ -321,7 +375,8 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
     const bool base = role == BASE_ROLE || role == LINEAR_BASE_ROLE;
     std::string path = base && !baseOverride.empty() ? baseOverride : "";
     if (path.empty()) {
-      if (pes::IsPlaceholderTexture(Lower(TextureStem(m.textures[ti].filename)))) continue;  // dummy stand-ins
+      // A colour the engine binds itself. The other dummies are what PES draws with: dummy_srm is a specular of 0.2 at a roughness of 0.78.
+      if (base && pes::IsPlaceholderTexture(Lower(TextureStem(m.textures[ti].filename)))) continue;
       const std::string key = Lower(m.textures[ti].directory + m.textures[ti].filename);
       auto it = resolved_.find(key);
       if (it == resolved_.end()) it = resolved_.emplace(key, resolver_.Resolve(m.textures[ti])).first;
@@ -329,11 +384,15 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
     }
     Ref<Texture> t = LayeredTexture(path);
     if (t.is_null()) continue;
+    // PES's own head_wet_cbm is a flat black texture on a cube's slot: it reads as nothing.
+    if (role == CUBE_ROLE && !Object::cast_to<Cubemap>(*t)) continue;
     mat->set_shader_parameter(ToGd(role), t);
     mat->set_shader_parameter(ToGd("has_" + role), true);
     if (base || role == LINEAR_BASE_ROLE)
       if (const CachedTexture* c = LoadTexturePath(path)) {
-        mat->set_shader_parameter("alpha_tested", c->hasAlpha);
+        // The unlit shaders blend by alpha whatever the flag says; the lit ones write no alpha and test it where the mesh asks for it.
+        const bool unlit = ts->shader == CONSTANT_SHADER || ts->shader == CONSTANT_BLEND_SHADER;
+        mat->set_shader_parameter("alpha_tested", c->hasAlpha && (unlit || (alphaFlags & pes::FmdlMesh::ALPHA_TESTED)));
         // Nothing to blend: drawn solid, so that the parts of the body hide each other by depth.
         if (!c->hasAlpha && ts->shader == CONSTANT_BLEND_SHADER)
           mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_SHADER));
@@ -341,6 +400,11 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
   }
   // The engine-bound skin replaces a Base role the fmdl may not even name.
   if (!baseOverride.empty()) mat->set_shader_parameter(BASE_ROLE, LayeredTexture(baseOverride));
+  if (ts->shader == HAIR_SHADER) {
+    Ref<ShaderMaterial> thin = mat->duplicate();
+    thin->set_shader(ResourceLoader::get_singleton()->load(HAIR_BLEND_SHADER));
+    mat->set_next_pass(thin);
+  }
   return mat;
 }
 
@@ -501,6 +565,10 @@ bool Build::AddPack(const std::string& packPath) {
   // authored on (boots: 883 render pose, 65 anim pose in this install).
   Ref<Skin> skin = skin_;
   packBones_.clear();
+  for (const auto& entry : fpk->entries) {
+    if (EndsWith("/" + entry.path, FACE_DIFF)) faceDiff_ = pes::ParseFaceDiff(std::span(*pack).subspan(entry.offset, entry.size));
+    if (TextureStem(entry.path) == OWN_MOUTH) ownMouth_ = true;
+  }
   for (const auto& entry : fpk->entries)
     if (EndsWith(Lower(entry.path), ".skl")) {
       auto skl = pes::ParseSkl(std::span(*pack).subspan(entry.offset, entry.size), &err);
@@ -544,6 +612,8 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     return;
   }
   const std::string part = TextureStem(entryPath);
+  if (faceDiff_ && part == COMMON_EYES) pes::FitEyes(*model, *faceDiff_, faceSkeleton_);
+  if (faceDiff_ && (part == COMMON_MOUTH || part == OWN_MOUTH)) pes::FitMouth(*model, *faceDiff_);
   std::vector<int> jointOfBone;
   for (const auto& bone : model->bones) {
     auto id = onHand ? std::optional<int>(0) : pesrig::ResolveBone(rig_, bone.name, &bone.worldPos);
@@ -578,12 +648,12 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
       ++dropped_;
       continue;
     }
-    // Two meshes of one material may differ in the two-sided flag, which PES's unlit shader follows.
+    // Two meshes of one material may differ in their flags.
     const bool twoSided = mesh.alphaFlags & pes::FmdlMesh::TWO_SIDED;
-    auto& mat = materials[mesh.materialIndex * 2 + (twoSided ? 1 : 0)];
+    auto& mat = materials[(mesh.materialIndex << 8) | mesh.alphaFlags];
     if (mat.is_null()) {
-      mat = MakeMaterial(*model, mesh.materialIndex, kitSlot);
-      if (Ref<ShaderMaterial> sm = mat; sm.is_valid()) sm->set_shader_parameter("two_sided", twoSided);
+      mat = MakeMaterial(*model, mesh.materialIndex, kitSlot, mesh.alphaFlags);
+      for (Ref<ShaderMaterial> sm = mat; sm.is_valid(); sm = sm->get_next_pass()) sm->set_shader_parameter("two_sided", twoSided);
     }
     Ref<ArrayMesh> am = MakeMesh(mesh, jointOfBone, &unbound_);
     am->surface_set_material(0, mat);
@@ -678,8 +748,14 @@ bool Build::LoadCommonPackage() {
   std::string err;
   common_ = vfs_.Read(pes::kCommonPackagePath, &err);
   commonFpk_ = common_ ? pes::FpkArchive::Parse(*common_, &err) : std::nullopt;
-  if (!commonFpk_) UtilityFunctions::push_error("PES common package unreadable: ", ToGd(err));
-  return commonFpk_.has_value();
+  if (!commonFpk_) {
+    UtilityFunctions::push_error("PES common package unreadable: ", ToGd(err));
+    return false;
+  }
+  for (const auto& e : commonFpk_->entries)
+    if (EndsWith("/" + e.path, FACE_SKELETON))
+      if (auto skeleton = pes::ParseSkl(std::span(*common_).subspan(e.offset, e.size), &err)) faceSkeleton_ = std::move(*skeleton);
+  return true;
 }
 
 void Build::AddCommonModel(const std::string& suffix, const Ref<Skin>& skin, bool onHand) {
@@ -711,9 +787,12 @@ Node3D* Build::Assemble(const pes::KitConfig& kit, const pes::PlayerLook& look) 
   const std::string faceArm = pes::FaceTextureDir(faceFolder_) + FACE_ARM_SKIN;
   armSkinPath_ = vfs_.Exists(faceArm) ? faceArm : pes::ArmSkinPath(look.skin);
   thighSkinPath_ = pes::ThighSkinPath(look.skin);
+  char collarShade[96];
+  std::snprintf(collarShade, sizeof collarShade, COLLAR_SHADE_TEXTURE, look.longSleeves ? kit.winterCollar : kit.collar);  // the worn collar's
+  collarShadePath_ = collarShade;
   auto bootsBlob = vfs_.Read(pes::kBootsListPath, &err);
   auto bootsList = bootsBlob ? pes::ParseBootsList(*bootsBlob, &err) : std::nullopt;
-  const int bootsId = pes::ResolveBootsId(look.bootsId, faceId_, bootsList ? *bootsList : pes::BootsList{});
+  const int bootsId = pes::ResolveBootsId(look.bootsId, pes::WornId(appearances_, faceId_), bootsList ? *bootsList : pes::BootsList{});
 
   if (!LoadCommonPackage()) return nullptr;
   // A whole body in the boots pack (pes-re-whole-body-uniform.md 3) is drawn
@@ -732,6 +811,7 @@ Node3D* Build::Assemble(const pes::KitConfig& kit, const pes::PlayerLook& look) 
     return nullptr;
   }
   for (const auto& part : pes::SelectUniformParts(kit, look)) {
+    if (part.inCommonPackage && ownMouth_ && TextureStem(part.path) == COMMON_MOUTH) continue;
     if (part.inCommonPackage) {
       AddCommonModel("/" + part.path, skin_);
     } else if (auto blob = vfs_.Read(part.path, &err)) {
@@ -775,7 +855,8 @@ Node3D* PesCharacterBuilder::build_player(const Ref<PesLibrary>& library, int te
     UtilityFunctions::push_error("PesCharacterBuilder: library is not open");
     return nullptr;
   }
-  Build build(library->vfs(), *library->rig(), library->appearances(), face_id, Mode::Player);
+  Build build(library->vfs(), *library->rig(), library->appearances(), face_id, Mode::Player,
+              pes::PlayerFaceFolder(pes::WornId(library->appearances(), face_id)));
   build.SetMarkings(number, FromGd(name), library->marking_fonts());
   return build.RunPlayer(team_id, kit_index, goalkeeper);
 }

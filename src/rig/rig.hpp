@@ -31,6 +31,8 @@ struct RigBone {
 // Bones in joint-ID order (20 body nodes, then 38 finger nodes).
 struct Rig {
   std::vector<RigBone> bones;
+  // From the axes of PES's hand animation skeleton (the hand's own frame) to the anim pose's: left, right. Finger turns go through it.
+  std::array<Quat, 2> handSkeletonTurn{};
 };
 
 std::optional<Rig> BuildRig(pes::PesVfs& vfs, std::string* error);

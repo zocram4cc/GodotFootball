@@ -11,18 +11,21 @@ The match that runs today ([../architecture.md](../architecture.md)).
 
 |report|covers|state|
 |---|---|---|
-|[`pes-port-MatchInGf.md`](pes-port-MatchInGf.md)|the match program, the pipe and the Godot scene|current; capture still needed; fingers, spin and faces: see MatchCamera, MatchPeople|
+|[`pes-port-MatchInGf.md`](pes-port-MatchInGf.md)|the match program, the pipe and the Godot scene|current; capture still needed; fingers, spin and faces: see ManDetails|
 |[`pes-port-LayerBuild.md`](pes-port-LayerBuild.md)|building the whole-frame layer from your image with one command|current|
 |[`pes-port-MatchCamera.md`](pes-port-MatchCamera.md)|PES's cameras, replay, goal scenes, wipes, hands, the entrance|current; open: faces, end of the wipe, replay banner, depth of field, net shake|
 |[`pes-port-MatchHud.md`](pes-port-MatchHud.md)|PES's HUD, popup screens, names, debug overlay|current; open: parts of the popups, power gauge|
 |[`pes-port-CoachMode.md`](pes-port-CoachMode.md)|the two coaches' orders: tactics, changes, game plan; keys; the log that repeats a match|current; open: PES's game-plan screen, set-piece tactics|
 |[`pes-port-MatchPeople.md`](pes-port-MatchPeople.md)|how the 25 men are dressed|current; open: flag cloth, captain's armband, accessories|
+|[`pes-port-ManDetails.md`](pes-port-ManDetails.md)|the ball's turn, a man's face pack and boots, eyes and mouth, the hands|current; hands corrected by HandsAndHair|
+|[`pes-port-HandsAndHair.md`](pes-port-HandsAndHair.md)|the turn of hands and forearms, hair, beards, boots and metal|current; open: the hair's blur, glass|
 |[`pes-port-MatchAudience.md`](pes-port-MatchAudience.md)|the crowd|current; open: choice of pose groups, other crowd animations, chairs and flags|
 |[`pes-port-MatchAudio.md`](pes-port-MatchAudio.md)|PES's sounds in its match|current; open: footsteps, voices, chants, announcer|
 |[`pes-port-MatchGrass.md`](pes-port-MatchGrass.md)|3D grass and corner flags|current|
 |[`pes-port-MatchGround.md`](pes-port-MatchGround.md)|the pitch's colour and textures|current|
 |[`pes-port-Lighting.md`](pes-port-Lighting.md)|PES's light on every material|current; open: shade too dark, no occlusion, sky|
 |[`pes-port-MatchLife.md`](pes-port-MatchLife.md)|a match's life run offline: loading, replay, whole frames|study; starting a match through PES's loading is open|
+|[`pes-port-KickOff.md`](pes-port-KickOff.md)|a match PES loads itself: the menus' messages, the owner's way down and up|unfinished: waits for a movie in state 0x15, step 0xA|
 |[`pes-port-TranslatorGaps.md`](pes-port-TranslatorGaps.md)|what translating a whole frame still left out|history: the layer is now built from an address list (LayerBuild)|
 |[`pes-port-FrameLoop.md`](pes-port-FrameLoop.md)|PES's frame above the per-object jobs|study for running PES's frame inside the older simulation; pes_match runs the frame on captured memory instead|
 |[`pes-port-FramePlayer.md`](pes-port-FramePlayer.md)|PES's per-player frame job on the older simulation's memory|study, as FrameLoop|
