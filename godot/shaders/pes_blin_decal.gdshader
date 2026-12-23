@@ -1,4 +1,4 @@
-// PES fox3DDC_Blin: the pitch_scratch re-turf patch (fox3ddf_blin_decal, a
+// PES fox3DDC_Blin: the pitch_scratch re-turf patch and the eyelashes (fox3ddf_blin_decal, a
 // Deferred_Decal). Blin family, shading model 0. Ported from
 // docs/re/pes-re-pitch-grass.md section 4 (fox3ddf_blin_decal.ps.asm): the albedo
 // is unmodified, the decal weight is base.a, roughness is f(sqrt(srm.g^2 + sigma^2)),
@@ -8,7 +8,7 @@
 // [DEVIATION 1] As pes_ggx_decal.gdshader: the dither coverage is open
 // (pes-re-shaders.md 8.1), so the decal is its alpha blend alone.
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, shadows_disabled;
+render_mode blend_mix, depth_draw_never, shadows_disabled, cull_disabled;
 #include "res://shaders/pes_light.gdshaderinc"
 
 uniform sampler2D Base_Tex_SRGB : filter_linear_mipmap_anisotropic;      // scratch colour: RGB sRGB, A coverage
@@ -18,9 +18,13 @@ uniform sampler2D SpecularMap_Tex_LIN : hint_default_black, filter_linear_mipmap
 
 // PES's specular anti-aliasing clamp (asm 104: min(..., 0.30001)).
 const float SPECULAR_AA_MAX = 0.30001;
+uniform bool two_sided = false;  // the mesh's flag (pes::FmdlMesh::TWO_SIDED)
 
 
 void fragment() {
+	if (!two_sided && !FRONT_FACING) {
+		discard;
+	}
 	vec4 base = texture(Base_Tex_SRGB, UV);
 	ALBEDO = srgb_to_linear(base.rgb);
 	ALPHA = base.a;  // decal weight: GB2.w = base.a (report 4, line 422)

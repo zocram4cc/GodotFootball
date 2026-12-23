@@ -59,6 +59,9 @@ std::vector<int> MirrorPartners(const Rig& rig);
 // and the root moves to -x.
 ClipPose MirrorPose(const ClipPose& pose, const std::vector<int>& partners);
 
+// A finger's turn in the axes of PES's hand animation skeleton (the right hand already mirrored), in those of the rig's anim pose.
+Quat OnTheHand(const Rig& rig, bool right, const Quat& q);
+
 // The 162 hand poses: single-frame ganis on the left hand animation skeleton,
 // unit u driving its bone u - 1 (HumanHand.frig; docs/re/pes-re-collision.md).
 struct HandPoseLibrary {
