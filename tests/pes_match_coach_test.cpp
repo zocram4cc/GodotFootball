@@ -53,7 +53,8 @@ const bool g_log = [] {
   return written;
 }();
 
-constexpr uint64_t kGamePage = 0x1436F3000, kGameSlot = 0x1436F3DC8, kPlanSlot = 0x1436F38A0, kOwnerPage = 0x1437F8000, kOwnerSlot = 0x1437F89E0;
+constexpr uint64_t kGamePage = 0x1436F3000, kGameSlot = 0x1436F3DC8, kPlanSlot = 0x1436F38A0, kOwnerPage = 0x1437F8000, kOwnerSlot = 0x1437F89E0,
+                   kDataPage = 0x143705000, kDataSlot = 0x143705E10, kShown = 0x35960 + 0x1308 + 0x38, kShownStride = 0x188;
 constexpr uint64_t kPads = 0x74, kCommands = 0xB4, kMan = 0x128;
 
 // Two sides in PES's memory: pads 0 and 1 are their coaches'; man number n of a squad wears shirt n + 1, but stands at place n ^ 1.
@@ -61,12 +62,13 @@ class Coach : public testing::Test {
  protected:
   void SetUp() override {
     ASSERT_TRUE(g_log);
-    for (uint64_t page : {kGamePage, kOwnerPage})
+    for (uint64_t page : {kGamePage, kOwnerPage, kDataPage})
       ASSERT_EQ(mmap(reinterpret_cast<void*>(page), 0x1000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0),
                 reinterpret_cast<void*>(page));
     game_ = New(0x2000), pads_ = New(24 * kPads), commands_ = New(24 * kCommands), owner_ = New(0x200), plan_ = New(0x1200), stack_ = New(0x400);
     Word<uint64_t>(kGameSlot) = game_, Word<uint64_t>(kOwnerSlot) = owner_, Word<uint64_t>(kPlanSlot) = plan_;
     Word<uint64_t>(game_ + 0x180) = pads_;
+    shown_ = New(kShown + 80 * kShownStride), Word<uint64_t>(kDataSlot) = New(0x58), Word<uint64_t>(Word<uint64_t>(kDataSlot) + 0x50) = shown_;
     for (uint64_t side = 0; side < 2; ++side) {
       Word<uint8_t>(pads_ + kPads * side) = uint8_t(2 * side), Word<uint8_t>(pads_ + kPads * side + 6) = 1;
       squad_[side] = Entry(0x1978 + 0x28 * side, 8, 0x3000), team_[side] = Entry(0x1928 + 0x28 * side, 4, 0xC200);
@@ -81,7 +83,7 @@ class Coach : public testing::Test {
     g_seen.clear(), g_queued.clear();
   }
   void TearDown() override {
-    for (uint64_t page : {kGamePage, kOwnerPage}) munmap(reinterpret_cast<void*>(page), 0x1000);
+    for (uint64_t page : {kGamePage, kOwnerPage, kDataPage}) munmap(reinterpret_cast<void*>(page), 0x1000);
   }
   uint64_t New(size_t bytes) { return reinterpret_cast<uint64_t>(blocks_.emplace_back(bytes / 8 + 1).data()); }
   // A registry entry: its Copy, whose data begin `head` bytes in, and the reference beside it, bound as while a frame runs.
@@ -102,7 +104,7 @@ class Coach : public testing::Test {
     EXPECT_EQ(s.gpr[RSP], stack_ + 0x300);
   }
   std::deque<std::vector<uint64_t>> blocks_;
-  uint64_t game_, pads_, commands_, owner_, plan_, stack_, squad_[2], team_[2];
+  uint64_t game_, pads_, commands_, owner_, plan_, stack_, shown_, squad_[2], team_[2];
 };
 
 TEST_F(Coach, OneTickOfHisSideSeesAnOrder) {
@@ -130,11 +132,16 @@ TEST_F(Coach, AChangeIsAskedByTheMensNumbers) {
   Word<uint8_t>(team_[0] + 0x8D) = 1;
   ask(24);  // as many wait as the side has left
   EXPECT_EQ(g_queued.size(), 1u);
+  std::strcpy(reinterpret_cast<char*>(shown_ + kShown + 20 * kShownStride), "NEW MAN");
   pes::MatchCoach board[2];
   ReadCoachBoard(board);
   EXPECT_EQ(board[0].waiting, 1);
   EXPECT_EQ(board[0].man[board[0].off[0]].shirt, 7);
   EXPECT_EQ(board[0].man[board[0].on[0]].shirt, 21);
+  EXPECT_STREQ(board[0].man[board[0].on[0]].name, "NEW MAN");
+  Word<uint64_t>(game_ + 0x1928 - 8) = 0;  // a match being made
+  ReadCoachBoard(board);
+  EXPECT_EQ(board[0].men, 0);
 }
 
 TEST_F(Coach, AnEditGoesThroughPesGamePlan) {
