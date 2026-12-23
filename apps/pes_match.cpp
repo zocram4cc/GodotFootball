@@ -383,6 +383,7 @@ void ReturnZero(PesState& s) { s.gpr[RAX] = 0; }
 extern "C++" {
 PesDispatch __real_lookup(uint64_t va) __asm__("__real__Z19pes_dispatch_lookupm");
 PesDispatch __wrap_lookup(uint64_t va) __asm__("__wrap__Z19pes_dispatch_lookupm");
+void __wrap_missing(uint64_t va) __asm__("__wrap__Z20pes_dispatch_missingm");
 void __wrap_alloc(PesState& s) __asm__("__wrap__Z21pes_native_heap_allocR8PesState");
 void __wrap_free(PesState& s) __asm__("__wrap__Z20pes_native_heap_freeR8PesState");
 void __real_pose(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
@@ -423,6 +424,8 @@ PesDispatch __wrap_lookup(uint64_t va) {
                static_cast<const char*>(__builtin_return_address(0)) - &__executable_start);
   Die("untranslated", va);
 }
+// A jump the caller's text calls missing: its target may have been translated after the caller.
+void __wrap_missing(uint64_t va) { __wrap_lookup(va).fn(g_state); }
 void __wrap_alloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RDX], s.gpr[8]); }
 void __wrap_free(PesState& s) {
   g_heap.Free(s.gpr[RDX]);
@@ -820,7 +823,6 @@ void OnFault(int sig, siginfo_t* info, void*) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  pes_dispatch_state = &g_state;
   if (argc != 3 && argc != 4) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT]");
   if (const int now = personality(0xFFFFFFFF); !(now & ADDR_NO_RANDOMIZE)) {  // a fixed layout: this program never lands on the state's ranges
     if (personality((unsigned long)(now) | ADDR_NO_RANDOMIZE) == -1) Die("cannot fix the address layout");
