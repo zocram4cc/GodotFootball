@@ -130,6 +130,10 @@ set_tests_properties(translate_finish_coverage PROPERTIES TIMEOUT 120)
 add_test(NAME translate_traced_cov
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_traced_cov.py)
 set_tests_properties(translate_traced_cov PROPERTIES TIMEOUT 120)
+# What the whole pass takes from a pointer table in data (gen_translated.pointer_run, guard_count): functions only, up to the table's end.
+add_test(NAME translate_data_tables
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_data_tables.py'")
+set_tests_properties(translate_data_tables PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 # The driver's two caches (buildcache.py): the object and corpus keys, the corpus record's validity and its output fidelity
 # (a sys.exit text and a traceback print as a direct run prints them). The record runs run.py's harness, so it needs the
 # harness Python (GF_DIFF_PYTHON); without it the test skips (77).
