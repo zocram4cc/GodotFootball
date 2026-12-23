@@ -32,7 +32,8 @@ struct MatchHud {
   uint8_t score_shown = 0, radar_shown = 0;
   uint8_t score[2] = {}, cards[2] = {};
   uint8_t team_colour[2][2][3] = {};  // home, away; the kit's first and second colour; r g b
-  uint8_t plate_shown[2] = {}, plate_card[2] = {};
+  uint8_t plate_team[2] = {0, 1};     // whose man the left and the right plate show: PES exchanges them with the ends (0x1420BD980)
+  uint8_t plate_shown[2] = {}, plate_card[2] = {};  // from here on by team, home and away
   uint8_t attack_level[2] = {}, tactics[2] = {};  // 0 to 4; a bit for each of the four tactics that is on, in the order up, down, left, right
   uint8_t stamina[2] = {}, stamina_colour[2][4] = {};  // the man in control's, in percent; r g b a
   uint8_t tag_shown[2] = {};          // his name over his head
@@ -110,6 +111,7 @@ struct PopupField {
   uint8_t screen = 0, kind = kText;
   uint8_t font = 0, align = 0;  // PES's font number (0 pes_fnt, 21 matchBold_fnt); 0 left, 1 centre, 2 right
   float scale = 1;
+  uint8_t colour[4] = {255, 255, 255, 255};  // r g b a
   char in[24] = {}, name[32] = {};  // the clip, and the repeated clip it lies in ("" for none)
   char text[64] = {};               // UTF-8, or the picture's name in common/render/symbol/flag
 };

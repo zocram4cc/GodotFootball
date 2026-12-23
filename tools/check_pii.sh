@@ -11,8 +11,8 @@ fail=0
 hit() { echo "PII: $1"; fail=1; }
 
 path_patterns=(
-  '/hom[e]/' '/mn[t]/' '/run/medi[a]/' '/User[s]/'
-  '\.claud[e]' 'claude-[0-9]' '[~]/' '<hom[e]>/' 'ghidra-project[s]' '\.om[p]/' 'Dat[i] III'
+  '/hom[e]/' '(^|[^A-Za-z0-9_])mn[t]/' '/run/medi[a]/' '/User[s]/'
+  '\.claud[e]' 'claude-[0-9]' '[~]/' '<hom[e]>/' 'ghidra-project[s]' '\.om[p]/'
 )
 # A Windows drive path is a machine path. The two translator files below quote PES's own OS answers (the image's executable
 # path, in JSON-escaped or plain form, and the root directory its code reads back); those exact strings are removed from a
@@ -25,6 +25,11 @@ user_patterns=()
 [ -n "${USER:-}" ] && user_patterns+=("/${USER}/" "-${USER}-")
 host=$(hostname 2>/dev/null || true)
 [ -n "$host" ] && user_patterns+=("$host")
+# The names of this machine's drives and mount directories.
+# ponytail: only names of 5 or more with a digit or a space, so that ordinary words do not hit; a one-word label is missed.
+while IFS= read -r name; do
+  [[ ${#name} -ge 5 && "$name" =~ [0-9\ ] ]] && user_patterns+=("$name")
+done < <({ lsblk -nlo LABEL 2>/dev/null; for d in /mn[t]/* /run/medi[a]/*/*; do [ -d "$d" ] && basename -- "$d"; done; } | sort -u)
 email='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
 pes_ext='\.(cpk|fpk|fpkd|fmdl|ftex|gani|mtar|ask|skl|frig|dds)$'
 

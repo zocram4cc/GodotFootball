@@ -162,7 +162,7 @@ Retired scripts and their spec form:
 
 | check | what it proves | cost |
 |---|---|---|
-| `translate/insn_check.py --image PES_EXE` (ctest `translate_insn_check`) | every instruction form of the in-scope code, as `xlate.py` translates it, gives the registers, flags and memory the CPU gives | 20 s, no capture |
+| `translate/insn_check.py --image PES_EXE --out-dir DIR` (ctest `translate_insn_check`) | every instruction form of the in-scope code, as `xlate.py` translates it, gives the registers, flags and memory the CPU gives | 20 s, no capture |
 | `translate/native_replay.py check CAPTURE --lib libpestranslated.a [--job]` | every function one captured call reaches, run as PES's bytes and as the translated C++ from the same state, on the paths that call took | 20 s for 764 functions |
 | `translate/snapdiff.py`, `driver.py` | one function per capture, in the emulator, with import models | 0.4 s a call |
 
