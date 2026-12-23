@@ -83,6 +83,17 @@ constexpr int32_t kFadeKeeps = 2, kFadeGoes = 3;
 // The replay (docs/ports/pes-port-MatchCamera.md): its people and ball are objects of its own, played from the recorder's buffer.
 constexpr uint64_t kMatchOwner = 0x1437F89E0, kOwnerReplay = 0x138;                    // game_mode::MatchListener; its match::Replay while there is one
 constexpr uint64_t kReplayView = 0x20, kReplayBall = 0x170, kReplayMen = 0x178;        // match::ReplayBall, 25 match::ReplayHuman in the men's order
+// Whoever PES draws, a man of the match, of a scene or of a replay, is a draw::util::Human on one shared model per player.
+constexpr uint64_t kManHuman = 0x7D0, kReplayManHuman = 0x48, kSceneManHuman = 0x48;
+constexpr uint64_t kHumanModel = 0x148, kHumanBones = 0x150;  // cobra::rc::scene::CharacterImpl; the ring of his finished poses
+constexpr uint64_t kModelShown = 0x25;                        // CharacterImpl: a byte
+constexpr uint64_t kRingOf = 0x08, kRingSets = 0x08, kRingSetsEnd = 0x10, kRingNext = 0x20;  // manager: its ring; the ring's sets, the next to be written
+constexpr uint64_t kManFaceHands = 0x938, kSceneManFaceHands = 0x58, kReplayManFaceHands = 0x118;  // what moves his face and fingers
+constexpr uint64_t kFaceHandsHands = 0x48;  // its ring of hands: the left and the right one after the other
+// A goal's scene: the director's fixdemo::FixDemoMatch, the FixDemoMain it plays, and that one's list of FixDemoHuman.
+constexpr uint64_t kDirector = 0x1436F3F88, kDirectorScene = 0x1E0, kSceneMain = 0xE0, kMainMen = 0xC70, kMainMenEnd = 0xC78;
+constexpr uint64_t kSceneManPosition = 0x08, kSceneManHeading_deg = 0x14, kSceneManId = 0x374, kSceneManPlays = 0x41A;
+constexpr float kRadPerDegree = 3.14159265f / 180;
 constexpr uint64_t kReplayBallPosition = 0x20;
 constexpr uint64_t kReplayManPosition = 0x2C, kReplayManHeading = 0x44, kReplayManId = 0x54, kReplayManBones = 0x1D0;
 constexpr uint64_t kBonesJoints = 0x10;                  // CharacterBonesRotTrans: a rotation and a position, 16 bytes each, for every joint but the body
@@ -639,6 +650,25 @@ void ReadSound(const pes::MatchFrame& frame, pes::MatchSound& out) {
   g_events.touches = g_events.bounce = g_events.restart_ready = g_events.status = 0;
 }
 
+// The set of a ring of poses that was finished last, `back` sets before the next one to be written.
+uint64_t FinishedSet(uint64_t manager, uint64_t back) {
+  const uint64_t ring = manager ? At<uint64_t>(manager + kRingOf) : 0, sets = ring ? At<uint64_t>(ring + kRingSets) : 0;
+  if (!sets) return 0;
+  const uint64_t count = (At<uint64_t>(ring + kRingSetsEnd) - sets) / 8;
+  return At<uint64_t>(sets + 8 * ((At<uint32_t>(ring + kRingNext) + count - back) % count));
+}
+
+void ReadBones(uint64_t bones, pes::MatchMan& out) {
+  uint64_t at = At<uint64_t>(bones + kBonesJoints);
+  for (int j = kBodyJoint + 1; j < pes::kMatchJoints; ++j, at += 2 * kJointStride) {
+    std::memcpy(out.rotation[j], reinterpret_cast<const void*>(at), sizeof out.rotation[j]);
+    std::memcpy(out.joint[j], reinterpret_cast<const void*>(at + kJointStride), sizeof out.joint[j]);
+  }
+  std::memcpy(out.joint[kBodyJoint], out.joint[kMiddleJoint], sizeof out.joint[kBodyJoint]);
+  out.rotation[kBodyJoint][0] = out.rotation[kBodyJoint][1] = out.rotation[kBodyJoint][2] = 0;
+  out.rotation[kBodyJoint][3] = 1;
+}
+
 void ReadReplayMan(uint64_t man, pes::MatchMan& out) {
   out = {};
   const uint64_t bones = At<uint64_t>(man + kReplayManBones);
@@ -647,13 +677,46 @@ void ReadReplayMan(uint64_t man, pes::MatchMan& out) {
   out.id = At<uint32_t>(man + kReplayManId);
   std::memcpy(out.position, reinterpret_cast<const void*>(man + kReplayManPosition), sizeof out.position);
   out.heading_rad = At<float>(man + kReplayManHeading);
-  uint64_t at = At<uint64_t>(bones + kBonesJoints);
-  for (int j = kBodyJoint + 1; j < pes::kMatchJoints; ++j, at += 2 * kJointStride) {
-    std::memcpy(out.rotation[j], reinterpret_cast<const void*>(at), sizeof out.rotation[j]);
-    std::memcpy(out.joint[j], reinterpret_cast<const void*>(at + kJointStride), sizeof out.joint[j]);
+  ReadBones(bones, out);
+}
+
+bool Shown(uint64_t human) {
+  const uint64_t model = human ? At<uint64_t>(human + kHumanModel) : 0;
+  return model && At<uint8_t>(model + kModelShown);
+}
+
+void ReadHands(uint64_t face_hands, int index, pes::MatchHands& out) {
+  out.known[index] = 0;
+  const uint64_t manager = face_hands ? At<uint64_t>(face_hands + kFaceHandsHands) : 0;
+  const uint64_t hands[2] = {FinishedSet(manager, 2), FinishedSet(manager, 1)};
+  if (!hands[0] || !hands[1]) return;
+  for (int side = 0; side < 2; ++side) {
+    const uint64_t wrist = At<uint64_t>(hands[side] + kBonesJoints);
+    if (At<float>(wrist + 12) != 1) return;  // not written yet: the wrist is the identity in every finished set
+    for (uint64_t j = 0; j < uint64_t(pes::kFingerJoints); ++j)
+      std::memcpy(out.finger[index][side][j], reinterpret_cast<const void*>(wrist + 2 * kJointStride * (j + 1)), sizeof out.finger[index][side][j]);
   }
-  std::memcpy(out.joint[kBodyJoint], out.joint[kMiddleJoint], sizeof out.joint[kBodyJoint]);
-  out.rotation[kBodyJoint][3] = 1;
+  out.known[index] = 1;
+}
+
+// The men a goal's scene moves: they take their players' models over from the match, which goes on with the others.
+void ReadScene(pes::MatchFrame& frame) {
+  const uint64_t director = At<uint64_t>(kDirector), scene = director ? At<uint64_t>(director + kDirectorScene) : 0;
+  const uint64_t main = scene ? At<uint64_t>(scene + kSceneMain) : 0;
+  if (!main) return;
+  for (uint64_t at = At<uint64_t>(main + kMainMen); at < At<uint64_t>(main + kMainMenEnd); at += 8) {
+    const uint64_t man = At<uint64_t>(at), human = man ? At<uint64_t>(man + kSceneManHuman) : 0;
+    const uint64_t bones = human && At<uint8_t>(man + kSceneManPlays) ? FinishedSet(At<uint64_t>(human + kHumanBones), 1) : 0;
+    if (!bones || At<uint64_t>(bones + kBonesJoints) == 0) continue;
+    for (int i = 0; i < pes::kMatchMen; ++i) {
+      pes::MatchMan& out = frame.men[i];
+      if (out.id != At<uint32_t>(man + kSceneManId)) continue;
+      std::memcpy(out.position, reinterpret_cast<const void*>(man + kSceneManPosition), sizeof out.position);
+      out.heading_rad = At<float>(man + kSceneManHeading_deg) * kRadPerDegree;
+      ReadBones(bones, out);
+      ReadHands(At<uint64_t>(man + kSceneManFaceHands), i, frame.hands);
+    }
+  }
 }
 
 uint64_t ViewOnScreen() {
@@ -721,12 +784,23 @@ void Send(int number) {
   }
   if (replay) {
     std::memcpy(frame.ball, reinterpret_cast<const void*>(At<uint64_t>(replay + kReplayBall) + kReplayBallPosition), sizeof frame.ball);
-    for (int i = 0; i < pes::kMatchMen; ++i) ReadReplayMan(At<uint64_t>(replay + kReplayMen + 8 * uint64_t(i)), frame.men[i]);
+    for (int i = 0; i < pes::kMatchMen; ++i) {
+      const uint64_t man = At<uint64_t>(replay + kReplayMen + 8 * uint64_t(i));
+      ReadReplayMan(man, frame.men[i]);
+      frame.men[i].present &= Shown(At<uint64_t>(man + kReplayManHuman));
+      ReadHands(At<uint64_t>(man + kReplayManFaceHands), i, frame.hands);
+    }
   } else {
     const uint64_t ball = At<uint64_t>(At<uint64_t>(kMatchSlot) + kMatchBallNeighbour) - kBallBeforeNeighbour;
     if (At<uint64_t>(ball) != kBallVtable) Die("the ball is not where it was", ball);
     std::memcpy(frame.ball, reinterpret_cast<const void*>(ball + kBallPosition), sizeof frame.ball);
-    for (int i = 0; i < pes::kMatchMen; ++i) ReadMan(i, frame.men[i]);
+    for (int i = 0; i < pes::kMatchMen; ++i) {
+      const uint64_t man = At<uint64_t>(kMenSlots + 8 * uint64_t(i));
+      ReadMan(i, frame.men[i]);
+      frame.men[i].present &= man && Shown(At<uint64_t>(man + kManHuman));
+      ReadHands(man ? At<uint64_t>(man + kManFaceHands) : 0, i, frame.hands);
+    }
+    ReadScene(frame);
   }
   ReadPeople(frame, frame.people);
   ReadCamera(frame.camera);

@@ -1,7 +1,9 @@
 // A pose in the layout of PES's anime engine, put on the rig.
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <string>
 
 #include "rig/joint_pose.hpp"
 #include "rig/rig_names.hpp"
@@ -89,6 +91,31 @@ TEST(PesJointPose, TheBonesPointAwayFromTheirParents) {
   EXPECT_GT(Rotate(pesrig::BoneFrameOf(13), along).x, 0.99f);   // the left arm to +x, the right to -x
   EXPECT_LT(Rotate(pesrig::BoneFrameOf(17), along).x, -0.99f);
   EXPECT_LT(Rotate(pesrig::BoneFrameOf(16), along).x, -0.99f);
+}
+
+// Turning the whole hand turns each finger's first joint only, and the right hand mirrors the left one in x.
+TEST(PesJointPose, FingersHangOnTheirParents) {
+  const auto unit = [](Quat q) {
+    const float n = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    return Quat{q.x / n, q.y / n, q.z / n, q.w / n};
+  };
+  const Quat turn = unit({0.2f, -0.5f, 0.1f, 0.8f});
+  float still[pes::kFingerJoints][4], turned[pes::kFingerJoints][4];
+  for (int j = 0; j < pes::kFingerJoints; ++j) {
+    const Quat q = unit({0.02f * float(j), -0.05f * float(j), 0.1f, 0.9f}), r = Mul(turn, q);
+    const float a[4] = {q.x, q.y, q.z, q.w}, b[4] = {r.x, r.y, r.z, r.w};
+    std::copy(a, a + 4, still[j]);
+    std::copy(b, b + 4, turned[j]);
+  }
+  const auto left = pesrig::LocalFingersOf(still, false), moved = pesrig::LocalFingersOf(turned, false), right = pesrig::LocalFingersOf(still, true);
+  for (int j = 0; j < pes::kFingerJoints; ++j) {
+    const std::string& name = pesrig::RigNodeNames()[size_t(pes::kMatchJoints + j)].gfName;
+    const bool first = name.ends_with("_mata");
+    const Quat want = first ? Mul(turn, left[size_t(j)]) : left[size_t(j)], &got = moved[size_t(j)];
+    EXPECT_NEAR(std::fabs(want.x * got.x + want.y * got.y + want.z * got.z + want.w * got.w), 1.0f, 1e-5f) << name;
+    EXPECT_FLOAT_EQ(right[size_t(j)].x, left[size_t(j)].x) << name;
+    EXPECT_FLOAT_EQ(right[size_t(j)].y, -left[size_t(j)].y) << name;
+  }
 }
 
 }  // namespace

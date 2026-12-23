@@ -87,10 +87,45 @@ The goal at 1425 then asks for `goal_celebrate_0130_{mayaL0x,base}.fdc`, `goal_c
   an eye height of 19.00, 18.77, 19.61 and 19.41 m (live 19.13, 18.67, 18.85, 18.94).
 - With the files, 5,529 frames through goal, scene, replay and kick-off: the camera is again PES's bit for bit, but frame 2043 (the replay's first, as above).
 
-## 7. OPEN
+## 7. Who is drawn, and how (C)
 
-1. The scene's own people: 24 `FixDemoHuman` (`0x142BB1048`). The match's men are drawn in their place; whether PES hides them there is not read.
-2. A wipe's movie, `fade::ColorFade` (not used in this recording), depth of field, the net's shake in a replay, the replay's banner.
-3. The match ends 16 frames after a corner's ball is placed (frame 11559 without scenes, 5530 with them): the layer reaches PES's virtualised code
-   (`0x14415D4B5`, then `0x159FE15BE`). Not a matter of the camera.
-4. The officials' records in a replay are in `MatchFrame.men` 22 to 24; the scene draws them when it draws officials.
+Every man PES draws, of the match, a scene or a replay, is a `draw::util::Human` (`0x142612F98`): match man `+0x7D0`, `FixDemoHuman` and `ReplayHuman` `+0x48`.
+All that stand for one player share one model, `Human+0x148` = `CharacterImpl`; its byte `+0x25` says whether PES shows it.
+
+- **A goal's scene takes its men's models over from the match; the match goes on with the others.** Director `*0x1436F3F88` `+0x1E0` = `FixDemoMatch` (0 when no
+  scene plays), `+0xE0` = `FixDemoMain`, `+0xC70` to `+0xC78` = its list of `FixDemoHuman`: 5 men in the scene at 1651. The other 19 `FixDemoHuman` stand idle.
+- `FixDemoHuman`: position `+0x08`, heading in degrees `+0x14`, player number `+0x374`, plays `+0x41A`.
+- Finished poses: `Human+0x150`, manager, `+8` = a ring of 7 sets (sets `+8` to `+0x10`, the next to be written `+0x20`; the newest is the one before it). A set is a
+  `CharacterBonesRotTrans` as in section 2.
+- Hidden: the officials from 1652 to 2034, the beaten keeper from 1651 to 1884, the scene's men in 2032 to 2034, everybody in 2039 to 2043.
+
+`MatchMan.present` is that byte in play, scene and replay; the scene's men stand in their players' places in `MatchFrame.men`.
+
+## 8. Hands and faces (C)
+
+What moves a man's face and fingers hangs at match man `+0x938`, `FixDemoHuman+0x58`, `ReplayHuman+0x118`: `+0x40` a ring of 7 faces (31 bones, the order of
+`face_render_skel.ask`), `+0x48` a ring of 14 hands, the left then the right one of each frame (an assistant's flag grip `hatanigiri` is in the first). A hand has 20 bones
+in the order of `hand_anim_skel.ask`, against the wrist; the right hand is stored as a left one.
+
+`MatchHands` carries the fingers. Their bone frames follow from the resting hands in memory, which are the clip `normal2` (`joint_pose.cpp`). With them the referee's
+hands are `normal2` within 0.15 degrees, an assistant's left hand `hatanigiri` within 2.8, four of the five scene men's `relax` or `soft_amanigiri` within 5.1. GF
+rested all hands in `normal3`.
+
+## 9. Proof of 7 and 8
+
+- `pes_match` at frame 1800 against PES's native run with the same files: the hips of all five scene men, put into the world with their place and heading, equal
+  PES's own world joints (`FixDemoHuman+0x7C`) to the millimetre.
+- `pes_joint_pose_test`: fingers hang on their parents, the right hand mirrors the left.
+- The scene starts at 1651 in both, 226 frames after the goal. Files are read between two frames, so none is lost to reading. INF: PES itself waits as long; no live
+  goal was timed.
+
+## 10. OPEN, with the next step
+
+1. **Faces.** The bones are found, not sent: GF's characters have no face bones (`skf_*` is bound to the head). Next: 31 bones under the head in `pes_character.cpp`, and
+   their bind frames, as for the fingers, from a face at rest.
+2. **The wipe's movie.** `fade::Wipe`: `0x141F17110` draws it, its file handle is at `+0x28`, its movie at `+0x30`, `0x141F176C0` makes the path. Next: hook `0x1414A8790` at a wipe's start
+   to read the path. Until then the kept picture goes at once.
+3. **`fade::ColorFade`** did not run in the recordings: amount as `0x141F162D0`; the colour's field is not read. **The replay's banner** is not looked for.
+4. One scene man (74910) has a hand no single clip explains (22 degrees): INF a blend of two.
+5. The other shots: only 1651 to 1900 was looked at in pictures. Scene objects (`FixDemoObject`), depth of field and the net's shake are not drawn.
+6. The match ended 16 frames after a corner's ball was placed with the layer of 23-12-26 16:11; not tried again with a newer one.
