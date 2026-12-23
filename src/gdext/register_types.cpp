@@ -15,6 +15,7 @@
 #include "gdext/pes_character.hpp"
 #include "gdext/pes_effects.hpp"
 #include "gdext/pes_library.hpp"
+#include "gdext/pes_movie.hpp"
 #include "gdext/pes_motion.hpp"
 #include "gdext/pes_model.hpp"
 #include "gdext/pes_turf.hpp"
@@ -50,6 +51,7 @@ static void initialize_module(ModuleInitializationLevel level) {
   GDREGISTER_CLASS(PesEffects);
   GDREGISTER_CLASS(PesHud);
   GDREGISTER_CLASS(PesAudio);
+  GDREGISTER_CLASS(PesMovie);
 }
 
 static void uninitialize_module(ModuleInitializationLevel) {}
