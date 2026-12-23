@@ -77,4 +77,40 @@ LocalPose LocalPoseOf(const Rig& rig, const pes::MatchMan& man) {
   return out;
 }
 
+std::array<Quat, pes::kFingerJoints> LocalFingersOf(const float (&finger)[pes::kFingerJoints][4], bool right) {
+  // From a finger joint's bone frame (x along the bone) to the hand skeleton's: PES's resting hands in memory against the clip they rest in,
+  // Hand/Animations/normal2.gani (docs/ports/pes-port-MatchCamera.md 8). A finger's joints share one frame, as straight bones must.
+  static constexpr Quat kFrame[pes::kFingerJoints] = {
+      {-0.0905f, -0.2528f, 0.3477f, 0.8984f},
+      {0.4830f, 0.1220f, 0.3135f, 0.8084f},
+      {0.4830f, 0.1220f, 0.3135f, 0.8084f},
+      {-0.0546f, -0.0967f, 0.2709f, 0.9562f},
+      {-0.0232f, -0.0985f, 0.1098f, 0.9888f},
+      {-0.0236f, -0.0990f, 0.1103f, 0.9887f},
+      {-0.0233f, -0.0986f, 0.1098f, 0.9888f},
+      {0.0003f, -0.0785f, 0.0043f, 0.9969f},
+      {-0.0279f, -0.0808f, -0.0100f, 0.9963f},
+      {-0.0380f, -0.0806f, -0.0218f, 0.9958f},
+      {-0.0495f, -0.0806f, -0.0257f, 0.9952f},
+      {0.0040f, -0.0202f, -0.1842f, 0.9827f},
+      {0.0167f, -0.0823f, -0.1901f, 0.9782f},
+      {0.0169f, -0.0826f, -0.1910f, 0.9780f},
+      {0.0168f, -0.0824f, -0.1904f, 0.9781f},
+      {-0.0023f, -0.1111f, -0.2186f, 0.9695f},
+      {-0.0014f, -0.0782f, -0.0984f, 0.9921f},
+      {-0.0062f, -0.0779f, -0.1020f, 0.9917f},
+      {-0.0096f, -0.0776f, -0.1021f, 0.9917f},
+  };
+  // Thumb, index, middle, little and ring finger: the thumb has no fourth joint.
+  static constexpr int kParent[pes::kFingerJoints] = {-1, 0, 1, -1, 3, 4, 5, -1, 7, 8, 9, -1, 11, 12, 13, -1, 15, 16, 17};
+  std::array<Quat, pes::kFingerJoints> hand, local;
+  for (int j = 0; j < pes::kFingerJoints; ++j) {
+    const float* q = finger[j];
+    hand[j] = Normalized(Mul({q[0], q[1], q[2], q[3]}, Inverse(kFrame[j])));
+    const Quat l = kParent[j] < 0 ? hand[j] : Mul(Inverse(hand[kParent[j]]), hand[j]);
+    local[j] = right ? Quat{l.x, -l.y, -l.z, l.w} : l;
+  }
+  return local;
+}
+
 }  // namespace pesrig

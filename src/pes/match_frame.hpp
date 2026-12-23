@@ -12,7 +12,7 @@ inline constexpr int kMatchPlayers = 22;
 inline constexpr int kMatchJoints = 20;                   // the anim skeleton's body joints, in the rig's joint order
 
 struct MatchMan {
-  uint32_t present = 0;
+  uint32_t present = 0;  // PES draws him in this frame
   uint32_t id = 0;  // PES's player number (a player's team is id / 100); an official's own number
   float position[3] = {};
   float heading_rad = 0;  // 0 faces +z
@@ -63,6 +63,14 @@ struct MatchCamera {
   float kept = 0;      // how much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not
 };
 
+// The men's hands as PES's renderer gets them (docs/ports/pes-port-MatchCamera.md 8): each finger joint's rotation (x, y, z, w) against the
+// hand, in PES's bone frames, thumb to ring finger in the hand skeleton's order. Both hands are left ones: the right is its mirror image.
+inline constexpr int kFingerJoints = 19;
+struct MatchHands {
+  uint32_t known[kMatchMen] = {};
+  float finger[kMatchMen][2][kFingerJoints][4] = {};  // left, right
+};
+
 struct MatchFrame {
   uint32_t magic = kMatchFrameMagic;
   uint32_t number = 0;  // from 1
@@ -71,6 +79,7 @@ struct MatchFrame {
   MatchHud hud;
   MatchPeople people;
   MatchCamera camera;
+  MatchHands hands;
 };
 
 }  // namespace pes
