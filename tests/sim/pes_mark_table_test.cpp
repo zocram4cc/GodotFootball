@@ -23,12 +23,10 @@
 #include "onthepitch/team.hpp"
 #include "onthepitch/pesscorerows.hpp"
 #include "onthepitch/teamAIcontroller.hpp"
-#include "pes/vfs.hpp"
 #include "simcontext.hpp"
 #include "utils/database.hpp"
-#include "rig/rig.hpp"
 
-#include "pes_match_constants.hpp"
+#include "pes_shared_match.hpp"
 
 #ifndef GF_SOURCE_DIR
 #define GF_SOURCE_DIR "."
@@ -96,36 +94,12 @@ Facts PassingFacts() {
   f.candidates[0] = c;
   return f;
 }
-// RED (step 1): the team tick must rebuild marks on the PES path (T7a
-// FUN_1404F61E0 at team-tick `0x1404F76AC`), so that the readers (R1/R2/R3)
-// see live marks instead of a zeroed table. A live PES-loop match must show a
-// marked slot on some tick (the pre-wiring run left every mark zero; a live
-// table proves the builder call is wired to the run world).
-TEST(MarkTableTick, LiveMatchTickSetsAMark) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the tick feed runs a live match";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto rig = pesrig::BuildRig(vfs, &err);
-  ASSERT_TRUE(rig) << err;
-  blunted::Database db;
-  ASSERT_TRUE(db.LoadSqlScript(std::string(GF_SOURCE_DIR) + "/assets/fixtures/teams.sql"));
-  SetDB(&db);
-  auto setup = std::make_unique<MatchSetup>();
-  setup->homeTeamDbId = 1;
-  setup->awayTeamDbId = 2;
-  setup->seed = 7;
-  setup->durationMinutes = 2;
-  setup->animationDir = std::string(GF_SOURCE_DIR) + "/assets/gf_anims";
-  setup->rig = &*rig;
-  ASSERT_TRUE(pestest::FillMissingPesConstants(setup.get())) << "install constants unavailable";
-  Properties config;
-  config.SetBool("pes_loop", true);
-  Match match(new MatchData(1, 2), *setup, config);
+// The two live cases watch the two-minute seed-7 PES-loop match that the restart tests play (pes_shared_match.hpp).
+class MarkSetProbe : public pestest::Probe {
+ public:
+  MarkSetProbe() : Probe("MarkTableSet", {true, 2, 7}, 6ul * 60ul * 54ul, false, false) {}
   bool marked = false;
-  for (unsigned long t = 0; !match.IsGameOver() && t < 6ul * 60ul * 54ul && !marked; ++t) {
-    match.Process();
+  void OnTick(Match& match) override {
     for (int team = 0; team < 2 && !marked; ++team) {
       std::vector<Player*> players;
       match.GetTeam(team)->GetActivePlayers(players);
@@ -137,7 +111,53 @@ TEST(MarkTableTick, LiveMatchTickSetsAMark) {
       }
     }
   }
-  EXPECT_TRUE(marked);
+  bool Done(Match&) override { return marked; }
+};
+MarkSetProbe markSet;
+
+class ScoreRowsProbe : public pestest::Probe {
+ public:
+  ScoreRowsProbe() : Probe("MarkTableRows", {true, 2, 7}, 2ul * 60ul * 54ul, false, false) {}
+  int compared = 0;
+  void OnStart(Match& match) override { stopped_ = !match.IsInPlay(); }
+  void OnTick(Match& match) override {
+    const bool stopped = stopped_;
+    stopped_ = !match.IsInPlay();
+    if (!stopped || match.IsInPlay()) return;
+    const unsigned long t = static_cast<unsigned long>(match.GetSimFrame());
+    // Lanes: a side's own players at 0..10, the enemy's at 11..21 (TickScoreRows).
+    const pes::ScoreRows& home = match.GetTeam(0)->GetController()->Rows();
+    const pes::ScoreRows& away = match.GetTeam(1)->GetController()->Rows();
+    for (int i = 0; i < 11; ++i) {
+      for (int j = 0; j < 11; ++j) {
+        const float fromHome = home.nearest[i].ValueOf(11 + j);  // home's writer: home i, away j
+        const float fromAway = away.nearest[j].ValueOf(11 + i);  // away's writer: away j, home i
+        if (std::isnan(fromHome) || std::isnan(fromAway)) continue;  // not listed: off the pitch
+        const float bound = 1e-3f * (fromHome > 1.0f ? fromHome : 1.0f);
+        EXPECT_NEAR(fromHome, fromAway, bound) << "frame " << t << ": home " << i << " against away " << j;
+        failed_ |= !(std::fabs(fromHome - fromAway) <= bound);
+        ++compared;
+      }
+    }
+  }
+  bool Done(Match&) override { return compared >= 2000 || failed_; }
+
+ private:
+  bool stopped_ = false, failed_ = false;
+};
+ScoreRowsProbe scoreRows;
+
+// RED (step 1): the team tick must rebuild marks on the PES path (T7a
+// FUN_1404F61E0 at team-tick `0x1404F76AC`), so that the readers (R1/R2/R3)
+// see live marks instead of a zeroed table. A live PES-loop match must show a
+// marked slot on some tick (the pre-wiring run left every mark zero; a live
+// table proves the builder call is wired to the run world).
+TEST(MarkTableTick, LiveMatchTickSetsAMark) {
+  pestest::Run(markSet);
+  if (markSet.skipped) GTEST_SKIP() << "PES21_ROOT not set: the tick feed runs a live match";
+  ASSERT_TRUE(markSet.setupError.empty()) << markSet.setupError;
+  pestest::Settle(markSet);
+  EXPECT_TRUE(markSet.marked);
 }
 
 TEST(MarkTable, ZeroedOnEntry) {
@@ -400,48 +420,11 @@ TEST(MarkTableInstall, LoadsTheInstallConstants) {
 // 1's writer after team 0's players had moved in the same tick, so the two rows disagreed. Checked on frames not in
 // play at either end, where both writers rewrite every block.
 TEST(MarkTableTick, BothSidesRowsAgreeOnTheFrameSnapshot) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the tick feed runs a live match";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto rig = pesrig::BuildRig(vfs, &err);
-  ASSERT_TRUE(rig) << err;
-  blunted::Database db;
-  ASSERT_TRUE(db.LoadSqlScript(std::string(GF_SOURCE_DIR) + "/assets/fixtures/teams.sql"));
-  SetDB(&db);
-  auto setup = std::make_unique<MatchSetup>();
-  setup->homeTeamDbId = 1;
-  setup->awayTeamDbId = 2;
-  setup->seed = 7;
-  setup->durationMinutes = 2;
-  setup->animationDir = std::string(GF_SOURCE_DIR) + "/assets/gf_anims";
-  setup->rig = &*rig;
-  ASSERT_TRUE(pestest::FillMissingPesConstants(setup.get())) << "install constants unavailable";
-  Properties config;
-  config.SetBool("pes_loop", true);
-  Match match(new MatchData(1, 2), *setup, config);
-  int compared = 0;
-  for (unsigned long t = 0; !match.IsGameOver() && t < 2ul * 60ul * 54ul && compared < 2000; ++t) {
-    const bool stopped = !match.IsInPlay();
-    match.Process();
-    if (!stopped || match.IsInPlay()) continue;
-    // Lanes: a side's own players at 0..10, the enemy's at 11..21 (TickScoreRows).
-    const pes::ScoreRows& home = match.GetTeam(0)->GetController()->Rows();
-    const pes::ScoreRows& away = match.GetTeam(1)->GetController()->Rows();
-    for (int i = 0; i < 11; ++i) {
-      for (int j = 0; j < 11; ++j) {
-        const float fromHome = home.nearest[i].ValueOf(11 + j);  // home's writer: home i, away j
-        const float fromAway = away.nearest[j].ValueOf(11 + i);  // away's writer: away j, home i
-        if (std::isnan(fromHome) || std::isnan(fromAway)) continue;  // not listed: off the pitch
-        EXPECT_NEAR(fromHome, fromAway, 1e-3f * (fromHome > 1.0f ? fromHome : 1.0f))
-            << "tick " << t << ": home " << i << " against away " << j;
-        ++compared;
-      }
-    }
-    if (testing::Test::HasFailure()) break;
-  }
-  EXPECT_GT(compared, 0);
+  pestest::Run(scoreRows);
+  if (scoreRows.skipped) GTEST_SKIP() << "PES21_ROOT not set: the tick feed runs a live match";
+  ASSERT_TRUE(scoreRows.setupError.empty()) << scoreRows.setupError;
+  pestest::Settle(scoreRows);
+  EXPECT_GT(scoreRows.compared, 0);
 }
 
 }  // namespace
