@@ -21,7 +21,8 @@ constexpr uint32_t kComing = 2, kGoing = 4;
 constexpr uint64_t kRootType = 0x1427BAE88, kDuplicateType = 0x1427CBE98, kTextType = 0x1427B5260, kEmblemType = 0x1427CF6E8;
 constexpr uint64_t kNodeName = 0x18, kFieldMap = 0x110, kDuplicateMap = 0x120;
 constexpr uint64_t kLeft = 0x0, kParent = 0x8, kRight = 0x10, kIsNil = 0x19, kValue = 0x40;  // MSVC's tree
-constexpr uint64_t kTextStyle = 0x98, kTextDrawn = 0xA8, kStyleScale = 0x04, kStyleFont = 0x10, kStyleAlign = 0x14, kDrawnText = 0x38;
+constexpr uint64_t kTextStyle = 0x98, kTextDrawn = 0xA8, kStyleScale = 0x04, kStyleFont = 0x10, kStyleAlign = 0x14, kDrawnText = 0x38,
+                   kDrawnColour = 0xAC;
 constexpr uint64_t kEmblemPicture = 0xE8;                             // std::string: the picture's file name, without its extension
 
 enum { RCX = 1, RDX = 2 };  // PesState::gpr, in the CPU's order
@@ -95,6 +96,7 @@ class Reader {
       field.kind = pes::PopupField::kText;
       field.scale = At<float>(style + kStyleScale);
       field.font = uint8_t(At<uint32_t>(style + kStyleFont));
+      std::memcpy(field.colour, reinterpret_cast<const void*>(drawn + kDrawnColour), sizeof field.colour);
       field.align = uint8_t(At<uint32_t>(style + kStyleAlign));
     } else if (type == kEmblemType) {
       text = String(node + kEmblemPicture);

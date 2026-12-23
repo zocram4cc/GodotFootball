@@ -57,6 +57,7 @@ class Popups : public testing::Test {
     const uint64_t node = Holder(0x1427B5260, name), style = New(0x40), drawn = New(0x110);
     Set(node + 0x98, style), Set(node + 0xA8, drawn);
     Set(drawn + 0x38, reinterpret_cast<uint64_t>(Keep(text)));
+    std::memcpy(reinterpret_cast<void*>(drawn + 0xAC), "\x0A\xF0\xFF\xFF", 4);
     return node;
   }
   // The only entry of a map: its head's parent, with the head as both children.
@@ -93,6 +94,7 @@ TEST_F(Popups, ATextInARepeatedClipSaysWhichOne) {
   EXPECT_STREQ(out_.field[1].in, "d_scoreAway");
   EXPECT_STREQ(out_.field[1].name, "scorePlayer_str");
   EXPECT_STREQ(out_.field[1].text, "MESSI");
+  EXPECT_EQ(std::vector<uint8_t>(out_.field[1].colour, out_.field[1].colour + 4), (std::vector<uint8_t>{0x0A, 0xF0, 0xFF, 0xFF}));
 }
 
 TEST_F(Popups, AScreenThatIsOffIsNotSent) {
