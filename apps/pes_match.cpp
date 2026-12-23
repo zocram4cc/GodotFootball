@@ -1,7 +1,8 @@
 // pes_match: PES's own match, run by the translated C++, one pes::MatchFrame per logic frame on the standard output.
 //
-//   pes_match STATE_DIR IMAGE
+//   pes_match STATE_DIR IMAGE [PES_ROOT]
 //
+// PES_ROOT: the game's directory, for the files the match reads while it plays (a goal's scenes). Without it PES waits for them and goes on.
 // STATE_DIR holds the match's memory: native_maps.txt and native_ctx.bin (native_replay.py writes both), mem.bin, and start.txt, whose lines are
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
 //   tick ADDRESS        a screen fade PES's drawing advances, hex
@@ -25,14 +26,17 @@
 #include <cstring>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "pes/match_frame.hpp"
+#include "pes/vfs.hpp"
 #include "pes_dispatch.hpp"
 #include "pes_native.hpp"
 #include "pes_state.hpp"
 
 void pes_fn_14195D010(PesState& s);
+void pes_fn_1414A8790(PesState& s);
 
 namespace {
 
@@ -45,6 +49,12 @@ constexpr uint64_t kFadeTick = 0x141F16540;                              // (fad
 constexpr float kFadeStep_s = 1.0f / 60.0f;                              // PES draws at 60 Hz
 constexpr uint64_t kOsArena = 0x3000000000, kOsArenaBytes = 0x100000000;  // import_stubs.json os_arena: what the VirtualAlloc model hands out
 constexpr unsigned kFrameLimit_s = 20;  // a frame takes milliseconds, the first one reads its pages from the disk: one that takes this long loops
+// PES's file reader: 0x1414A8790 makes a handle for a path; a worker thread reads and unpacks it, which here happens between two frames.
+constexpr uint64_t kReadFile = 0x1414A9280, kUnpackFile = 0x1414A8F10;  // rcx: the handle
+constexpr uint64_t kFileState = 0x08;                                   // a byte: 2 to be read, 5 to be unpacked, 3 and 4 on the way
+constexpr uint8_t kToRead = 2, kToUnpack = 5;
+constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a goal's scene reaches: a camera key between two others
+constexpr char kCpkPrefix[] = "cpk_dat/";  // 0x1414A22E0 takes it off before it asks for the file
 enum { RAX, RCX, RDX, RBX, RSP, RBP, RSI, RDI };
 
 // The match in PES's memory (docs/ports/pes-port-MatchInGf.md).
@@ -162,6 +172,49 @@ class Heap {
   std::map<uint64_t, std::vector<uint64_t>> free_;
 } g_heap;
 
+// ---- the game's files ----
+
+class GameFiles : public PesFileSource {
+ public:
+  void Mount(const char* root) {
+    std::string error;
+    if (!vfs_.Mount(root, &error)) Die(("the game's files: " + error).c_str());
+    pes_service_set_file_source(this);
+    mounted_ = true;
+  }
+  // A file the install lacks is never read: PES waits for it as long as it would for a slow disk, and goes on without it.
+  void Queue(uint64_t handle, const char* path) {
+    if (!std::strncmp(path, kCpkPrefix, sizeof kCpkPrefix - 1)) path += sizeof kCpkPrefix - 1;
+    if (mounted_ && vfs_.Exists(path)) waiting_.push_back(handle);
+  }
+  std::vector<uint64_t> Take() { return std::exchange(waiting_, {}); }
+  void Wait(uint64_t handle) { waiting_.push_back(handle); }
+
+  int64_t Size(const char* path) override { return Load(path) ? int64_t(bytes_.size()) : -1; }
+  int64_t Read(const char* path, uint64_t offset, uint8_t* dst, uint64_t n) override {
+    if (!Load(path) || offset > bytes_.size()) return -1;
+    n = std::min<uint64_t>(n, bytes_.size() - offset);
+    std::memcpy(dst, bytes_.data() + offset, n);
+    return int64_t(n);
+  }
+
+ private:
+  bool Load(const char* path) {
+    if (path == loaded_) return true;
+    std::string error;
+    auto bytes = vfs_.Read(path, &error);
+    if (!bytes) return false;
+    bytes_ = std::move(*bytes);
+    loaded_ = path;
+    return true;
+  }
+  pes::PesVfs vfs_;
+  bool mounted_ = false;
+  std::vector<uint64_t> waiting_;
+  std::string loaded_;
+  std::vector<uint8_t> bytes_;
+} g_files;
+
 // ---- the C runtime calls the layer has no model for: rcx, rdx or xmm0, xmm1 in, rax or xmm0 out ----
 
 const char* Text(uint64_t va) { return reinterpret_cast<const char*>(va); }
@@ -215,6 +268,10 @@ void __wrap_alloc(PesState& s) __asm__("__wrap__Z21pes_native_heap_allocR8PesSta
 void __wrap_free(PesState& s) __asm__("__wrap__Z20pes_native_heap_freeR8PesState");
 void __real_pose(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
 void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
+void __real_file(PesState& s) __asm__("__real__Z16pes_fn_1414A8790R8PesState");
+void __wrap_file(PesState& s) __asm__("__wrap__Z16pes_fn_1414A8790R8PesState");
+void __wrap_op_create(PesState& s) __asm__("__wrap__Z24pes_service_fs_op_createR8PesState");
+void __wrap_op_destroy(PesState& s) __asm__("__wrap__Z25pes_service_fs_op_destroyR8PesState");
 }
 
 PesDispatch __wrap_lookup(uint64_t va) {
@@ -238,6 +295,17 @@ void __wrap_pose(PesState& s) {
   if (first != s.rd(ring + 0x10, 8)) s.wr(s.rd(first + 8 * s.rd(ring + 0x20, 4), 8) + 0x2C, 0, 4);
   __real_pose(s);
 }
+void __wrap_file(PesState& s) {
+  g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
+  __real_file(s);
+}
+// The reader's operation object: the layer's own service takes it from a heap this program does not attach.
+void __wrap_op_create(PesState& s) {
+  constexpr uint64_t kOperationBytes = 0x160;
+  s.wr(s.gpr[RCX], g_heap.Alloc(kOperationBytes, PesHeap::kMinAlign), 8);
+  s.gpr[RAX] = 0;
+}
+void __wrap_op_destroy(PesState& s) { g_heap.Free(s.gpr[RCX]); }
 
 namespace {
 
@@ -254,6 +322,15 @@ void Run(const Call& call) {
   std::memcpy(reinterpret_cast<void*>(rsp), &no_return, sizeof no_return);  // where the CPU would push the return address
   pes_dispatch_lookup(call.va).fn(g_state);
   if (g_state.gpr[RSP] != rsp) Die("a call returned with another stack pointer", call.va);
+}
+
+void ReadFiles() {
+  for (uint64_t handle : g_files.Take()) {
+    const uint8_t state = At<uint8_t>(handle + kFileState);
+    if (state == kToRead) Run({kReadFile, handle, 0});
+    if (state == kToUnpack) Run({kUnpackFile, handle, 0});
+    if (state >= kToRead && state <= kToUnpack) g_files.Wait(handle);
+  }
 }
 
 void ReadMan(int index, pes::MatchMan& out) {
@@ -375,7 +452,7 @@ void OnFault(int sig, siginfo_t* info, void*) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 3) Die("usage: pes_match STATE_DIR IMAGE");
+  if (argc != 3 && argc != 4) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT]");
   if (const int now = personality(0xFFFFFFFF); !(now & ADDR_NO_RANDOMIZE)) {  // a fixed layout: this program never lands on the state's ranges
     if (personality((unsigned long)(now) | ADDR_NO_RANDOMIZE) == -1) Die("cannot fix the address layout");
     execv("/proc/self/exe", argv);
@@ -390,6 +467,10 @@ int main(int argc, char** argv) {
   Map(dir, argv[2]);
   g_heap.Reserve();
   ReadRuntimeSlots(argv[2]);
+  if (argc == 4) {  // a layer without the scenes' functions plays on without their files
+    if (__real_lookup(kSceneCameraKey).fn) g_files.Mount(argv[3]);
+    else std::fprintf(stderr, "pes_match: the layer holds no goal scenes; they are not played\n");
+  }
   FILE* start = std::fopen((dir + "/start.txt").c_str(), "r");
   if (!start) Die("the state has no start.txt");
   char what[8];
@@ -413,6 +494,7 @@ int main(int argc, char** argv) {
   for (g_frame = 1;; ++g_frame) {
     alarm(kFrameLimit_s);
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
+    ReadFiles();
     const uint32_t alone = 0;
     std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
     Run(frame);
