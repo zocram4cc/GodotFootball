@@ -141,21 +141,43 @@ capture holds `audiarea_st033`, `light_st033` and `hit/stadium/st033`. In stadiu
 
 ## 11. The entrance: PES's scenes before the match
 
-C, from the native run of `seq28042` with the owner put into state 14 before frame 30 (`+0x28` = 14, `+0x29` = 0, `+0xF4` = 0):
+C, from the native run of `seq28042` with the owner put into state 14 before frame 30; our C++ plays it to its end (7,000 frames). The
+camera equals the native run's bit for bit on the 2,024 frames compared.
 
-- State 13 of the owner decides: byte `+0x6D` of `0x14041B640(owner+0x1AE20)` = 1 goes to 14, else to 15. State 14 is `0x141FD0320`, its step
+- **To start it:** three words at one frame: owner `+0x28` = 14 (byte, `+0x29` = 0 with it), `+0xF4` = 0. As lines of `start.txt`:
+  `at 30 3219c78 e` and `at 30 3219d44 0`. It needs nothing of states 0 to 13 but a match at step 6 or later.
+- State 13 decides in PES: byte `+0x6D` of `0x14041B640(owner+0x1AE20)` = 1 goes to 14, else to 15. State 14 is `0x141FD0320`, its step
   the byte `+0x29`: 1 waits for match step 6; 2 builds `FixDemoEntrance` (`0x142C701F8`) at owner `+0x18F38`; 3 starts it and waits until
   it is loaded (scene `+0x1D8` = 4); 4 waits for the screen fade and shows it; 5 and 7 play it (5 while the match's load has not reached
   step 29); 8 ends it. Then 15, 17, 16: play.
-- It needs nothing of states 0 to 13 but a match at step 6 or later.
-- Shots seen: the stadium from outside (`ent_001_view_st000_cam1`) at frames 64 and 226, then the passage (`passage_01`) from 548, with the
-  walk-in's clips (`dml_ent_aisle*`, `dml_ent_entering01_*`). The rest of the list is not run yet.
-- A cut starts when all its files are loaded (`0x141F5B6E0`); after 3,600 frames of waiting the scene gives up and the match goes on.
+
+| native frame | files (`ent_*`) | what |
+|---|---|---|
+| 64, 226 | `001_view_st000` | the stadium: corner flag, long view |
+| 548, 683, 818 | `007_passage01`, `obj_passage01` | both teams in the tunnel |
+| 983, 1091 | `009_st033_cmn` | the walk-out behind the officials; the stadium |
+| 1253 | `011_st033` | wide view |
+| 1418, 1745, 2072 | `016_club_home`, `016_club_away`, `018_cmn_all` | the rows |
+| 2072 to 3966 | `017_cmn_home` | team pictures |
+| 3966, 4293, 5053 | `020_order*`, `022` | spreading out, the teams from above |
+| 5813 to 6248 | `023` | faces, the kickers at the ball |
+| 6359 | | play |
+
+- **The cut waits for all its files** (`0x141F5B6E0`); after 3,600 frames the scene gives up and the match goes on.
 - **The drawing loads a cut's lights.** `light_config.xml` becomes a `LightPackage`; a render command starts its load and the drawing steps
   it (`0x1419C9450`), so `LoadLightTask` never ended here. `apps/pes_match_drawing.cpp` answers "loaded", as PES does for a package without
-  data (`0x1419C95BF`). The lights themselves are not drawn.
+  data (`0x1419C95BF`). The lights themselves are not drawn: the tunnel has the stadium's light.
 - Two more render commands write through the block the graphics allocator refuses (`0x1419C8CB0`, `0x1419C9380`): added to `stubs.json`
-  `141957C50`; the frame layer has to be generated again for them.
+  `141957C50`; the frame layer has to hold these two translated again, or the entrance stops at its first tunnel cut.
+- **Objects** (`apps/pes_match_objects.cpp`): `FixDemoMain` `+0x10` is the cut's `FixDemoCutFile`, its `+0x48` a map slot -> `ObjectData`
+  (`+0x38` the `FixDemoObject`: `+0x08` place, `+0x14` rotation); the records with model and skeleton are in the map at `FixDemoMain`
+  `+0xB48`. Those without a skeleton are drawn: the tunnel, staff that stands still. Those with one are not: flags, camera crews, press.
+- **The set replaces the stadium.** The Env records (map at `FixDemoMain` `+0xAF8`) begin their flags with `stadiumDisp`: 0 in the
+  tunnel's file, 1 in all the others.
+- An object without a model and of kind 2 (record `+0x1A8`) is a ball: it owns a `draw::Ball` (`+0xC8`). A still one replaces the match's
+  ball. The last shot's moves with the kicker (`dml_ent_kickoff02_center05_passer_ball`, parent: a man); there the match's ball is drawn.
+- Textures of these objects: `/Assets/pes16/demo/...` in a model is `common/demo/...` in the install.
+- The match's clock runs on under it, because this capture is in the middle of a half.
 
 ## 12. Unlit materials (C)
 
@@ -173,5 +195,7 @@ at alpha 0.5 where PES blends (its depth state is not read).
    and `0x14149CBF0` (which picture) of a player nothing drives here. What waits for the end (recording, step 0x14044B5F0) starts 1.7 s early. Next: answer the three from a clock.
 3. **`fade::ColorFade`** did not run in the recordings: amount as `0x141F162D0`; the colour's field is not read. **The replay's banner** is not looked for.
 4. One scene man (74910) has a hand no single clip explains (22 degrees): INF a blend of two.
-5. The goal at 1425 was looked at from the ball in the net to the kick-off at 3630; no film of live PES with these men exists to lay beside it. Scene objects (`FixDemoObject`), depth of field and the net's shake are not drawn.
-6. The match ended 16 frames after a corner's ball was placed with the layer of 23-12-26 16:11; not tried again with a newer one.
+5. The goal at 1425 was looked at from the ball in the net to the kick-off at 3630; no film of live PES with these men exists to lay beside it. Depth of field and the net's shake are not drawn.
+6. **The entrance's moving objects** (flags, camera crews, press; records with a skeleton) and the tunnel's own lights are not drawn. Next: the
+   finished pose of a `draw::DemoObject` (`FixDemoObject` `+0xB8`), as for the men.
+7. The entrance starts from a capture in the middle of a half: clock and score run on under it. In a match loaded from its start it needs state 13.

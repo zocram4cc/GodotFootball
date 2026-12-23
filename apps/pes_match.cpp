@@ -36,6 +36,7 @@
 #include "pes_match_debug.hpp"
 #include "pes_match_drawing.hpp"
 #include "pes_match_emulate.hpp"
+#include "pes_match_objects.hpp"
 #include "pes_match_popups.hpp"
 #include "pes/vfs.hpp"
 #include "pes_dispatch.hpp"
@@ -874,6 +875,7 @@ void ReadScene(pes::MatchFrame& frame) {
   if (!scene && replay) scene = At<uint64_t>(replay + kReplayScene);
   if (!scene && owner) scene = At<uint64_t>(owner + kOwnerEntrance);
   const uint64_t main = scene ? At<uint64_t>(scene + kSceneMain) : 0;
+  ReadObjects(main, frame);
   if (!main) return;
   for (uint64_t at = At<uint64_t>(main + kMainMen); at < At<uint64_t>(main + kMainMenEnd); at += 8) {
     const uint64_t man = At<uint64_t>(at), human = man ? At<uint64_t>(man + kSceneManHuman) : 0;
@@ -945,6 +947,7 @@ void Write(const pes::MatchFrame& frame) {
 void Send(int number) {
   static pes::MatchFrame frame;
   frame.number = uint32_t(number);
+  frame.objects.no_stadium = frame.objects.count = 0;
   frame.stadium = At<uint32_t>(At<uint64_t>(kPreReadStadium) + kStadiumId);
   ReadHud(frame.hud);
   ReadPopups(frame.popups);
