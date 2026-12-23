@@ -14,6 +14,9 @@
 // few frames ahead of its reader, on a core of its own, and ends with it.
 //
 // ponytail: the match starts from a captured state. PES's own loading (docs/ports/pes-port-MatchLife.md 2, 3) replaces STATE_DIR.
+#ifdef PES_GROW
+#include <dlfcn.h>
+#endif
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/mman.h>
@@ -351,6 +354,23 @@ PesDispatch __wrap_lookup(uint64_t va) {
   if (d.fn) return d;
   const auto runtime = g_runtime.find(va);
   if (runtime != g_runtime.end()) return {runtime->second};
+#ifdef PES_GROW  // a development build: the script PES_GROW names translates what is missing into a library, and the match goes on
+  char symbol[32], command[256];
+  std::snprintf(symbol, sizeof symbol, "_Z16pes_fn_%09llXR8PesState", static_cast<unsigned long long>(va));
+  void* f = dlsym(RTLD_DEFAULT, symbol);
+  if (!f) {
+    std::snprintf(command, sizeof command, PES_GROW " %llX %d", static_cast<unsigned long long>(va), g_frame);
+    char library[256] = {};
+    const unsigned limit = alarm(0);
+    if (FILE* p = popen(command, "r")) {
+      if (std::fscanf(p, "%255s", library) == 1 && !dlopen(library, RTLD_LAZY | RTLD_GLOBAL)) std::fprintf(stderr, "%s\n", dlerror());
+      pclose(p);
+    }
+    alarm(limit);
+    f = dlsym(RTLD_DEFAULT, symbol);
+  }
+  if (f) return {reinterpret_cast<void (*)(PesState&)>(f)};
+#endif
   std::fprintf(stderr, "pes_match: frame %d reaches a function the layer does not hold, from pes_match+%#tx (nm -n names it)\n", g_frame,
                static_cast<const char*>(__builtin_return_address(0)) - &__executable_start);
   Die("untranslated", va);
@@ -648,6 +668,7 @@ void OnFault(int sig, siginfo_t* info, void*) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  pes_dispatch_state = &g_state;
   if (argc != 3 && argc != 4) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT]");
   if (const int now = personality(0xFFFFFFFF); !(now & ADDR_NO_RANDOMIZE)) {  // a fixed layout: this program never lands on the state's ranges
     if (personality((unsigned long)(now) | ADDR_NO_RANDOMIZE) == -1) Die("cannot fix the address layout");
