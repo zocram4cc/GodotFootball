@@ -73,8 +73,7 @@ func _process(delta: float) -> void:
 				pes_match = null
 				return
 		_accumulator -= TICK_S
-		_sound.logic_frame()
-		_audience_logic_frame()
+		_audience_cues(_sound.logic_frame())
 	_show_frame(_accumulator / TICK_S)
 	_update_audience(delta)
 	if _hud:
@@ -103,13 +102,12 @@ func _update_audience(delta: float) -> void:
 	_crowd_clock += delta
 	_crowd.update(_crowd_clock)
 
-# Once a logic frame: the goal PES's referee gives.
-func _audience_logic_frame() -> void:
-	var scorer: int = pes_match.goal_scorer()
-	if _crowd == null or scorer < 0:
+# The sound cues of one logic frame: PES's crowd animation is set off by the same names.
+func _audience_cues(cues: PackedStringArray) -> void:
+	if _crowd == null:
 		return
-	_crowd.goal(scorer)
-	print("crowd: goal at frame %d for the %s side" % [pes_match.frame_number(), "away" if scorer == 1 else "home"])
+	for cue in cues:
+		_crowd.cue(cue)
 
 func _add_hud() -> void:
 	_hud = PesMatchHud.new()

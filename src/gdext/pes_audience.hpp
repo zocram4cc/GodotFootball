@@ -5,6 +5,7 @@
 #include <godot_cpp/variant/color.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
+#include <array>
 #include <map>
 #include <string>
 #include <vector>
@@ -25,14 +26,14 @@ class PesAudienceBuilder : public RefCounted {
   Node3D* build(const Ref<PesLibrary>& library, int stadium_id, const PackedColorArray& team_colours);
   // Once a frame, `seconds` on the match's clock.
   void update(double seconds);
-  // PES's goal: the scorer's side (0 home, 1 away) plays get_goal_level3, the other lost_goal_level3, then idole again.
-  void goal(int scorer);
+  // A sound cue of the match: common/mob/control/mob_anime_control.xml names the anime set each side takes up
+  // for it (nothing for most cues).
+  void cue(const String& name);
 
  protected:
   static void _bind_methods();
 
  private:
-  enum Set { kIdle, kCheer, kLost, kSets };
   struct Graph {
     std::vector<pes::AnimeNode> nodes;
     std::vector<int> clips;  // by node, -1 none
@@ -41,10 +42,11 @@ class PesAudienceBuilder : public RefCounted {
   struct Slot {
     pes::AnimePlayer player;
     int order = 0;
-    Set set = kIdle, wanted = kIdle;
+    const std::vector<Graph>*set = nullptr, *wanted = nullptr;
     double due = 0;  // motion frame the wanted set is taken up
   };
-  std::vector<Graph> sets_[kSets];  // by order
+  std::map<std::string, std::vector<Graph>> sets_;  // by name, its graphs by order
+  std::map<std::string, std::array<std::string, 2>> control_;  // cue -> home and away set
   std::vector<Slot> slots_;
   std::vector<int> lengths_, first_;  // by clip: frames, first row (its mirror image follows it)
   Ref<ShaderMaterial> material_;
