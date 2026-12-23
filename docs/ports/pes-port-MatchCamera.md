@@ -157,7 +157,15 @@ C, from the native run of `seq28042` with the owner put into state 14 before fra
 - Two more render commands write through the block the graphics allocator refuses (`0x1419C8CB0`, `0x1419C9380`): added to `stubs.json`
   `141957C50`; the frame layer has to be generated again for them.
 
-## 12. OPEN, with the next step
+## 12. Unlit materials (C)
+
+PES's `fox3DFW_Constant_NDR` and `ConstantSRGB_NDR` pixel shaders (`fox3dfw_constant_ndr.ps`) add the texture to the picture without the
+exposure every lit shader gets. Here the post chain exposes the whole picture (2^-14 to 2^-7), so they came out black: a man's wings, halo
+and robe (boots pack `k0602`), a stadium's shells. `PesPostEffect` now hands the inverse of its exposure to `pes_constant.gdshaderinc`
+(`pes_unlit_scale`), a frame or two late. `_LIN` textures are taken undecoded. PES's fog on them is not drawn; on people they are cut out
+at alpha 0.5 where PES blends (its depth state is not read).
+
+## 13. OPEN, with the next step
 
 1. **Faces.** The bones are found, not sent: GF's characters have no face bones (`skf_*` is bound to the head). Next: 31 bones under the head in `pes_character.cpp`, and
    their bind frames, as for the fingers, from a face at rest.
