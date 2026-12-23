@@ -24,7 +24,7 @@ Godot Engine (MIT License)
 godot-cpp (MIT License)
   Copyright (c) 2017-present Godot Engine contributors.
 
-PL_MPEG (MIT License), extern/pl_mpeg/pl_mpeg.h
+PL_MPEG (MIT License), src/third_party/pl_mpeg/pl_mpeg.h
   Copyright (c) 2019 Dominic Szablewski.
 
 No file from Pro Evolution Soccer 2021, or derived from one, is distributed
