@@ -25,6 +25,9 @@ below his seat. A side faces the pitch as one (`0x141ad09e6`), corner quads too.
 Who he is (`0x141a3e430`): share = (e^4p − 1)/(e^4 − 1) x 0.8, p = 2.5 x (value − 0.6) for home, 2.5 x (0.4 − value) for away.
 A supporter wears the shirt (half) or clothes in the team's colours.
 
+Seats, people and colours are read from the code and the shader, not compared with PES's per-instance buffer (no copy of it was
+found in the capture): inferred, where the motions below are proven. Next: hook the job that fills it (`CrowdInstanceUpdateJob`).
+
 ## Look (`Crowd_InstancingModelDeferred_High`, `PesShaders_dx11.fsop`)
 
 Face atlas `au_h_face_bsm` (5 x 8), clothes mask `au_h_mask_nomip_rgba32` (8 x 8 cells; R/G/B name palette rows 0–3/4–7/8–11 and the
@@ -36,19 +39,39 @@ choreography card and is left out.
 
 ## Motion
 
-`common/mob/audience_BB/motion/audi_G4_{sit_idle,stand_goal}NN_loop.gani`, baked to a texture and skinned in the vertex shader on
-`au00.skl`. Unit 1 is the hip's position (x 1/20480, the factor fitted for the player motions), units 2–17 the 16 rotations in model
-space. Their bone order is read off the clips (mirrored pairs, the sitting pose): inferred, not from PES's rig file.
+`common/mob/audience_BB/motion/audi_G4_*.gani` (the same clips as in `audi_motion.bin`), baked to a texture and skinned in the vertex
+shader on `au00.skl`. Proven against PES's posed bone buffers in the capture (157 instances of 16 x 3 x 4 floats, three copies
+each; the pointer table of stride 0x70 lists them in model order):
 
-## Not PES, or not read yet
+- A motion's units are the bones of `skeleton/mob_high_skeletons.hkx` in its order (0 root, 1 hip, 2 dsk_hip, 3 belly, ...); unit 1
+  also carries the hip's place, absolute, 1/16384 m a unit.
+- A bone's model-space rotation is `unit's quaternion x (Havok reference rotation x inverse au00 bind rotation)`: the Havok pose has
+  the arms out and legs straight, au00's bind has them at 45 degrees. Every joint hangs on its parent by au00's bind offset.
+- The baked matrices of `sit_idle01_loop` frame 71 differ from PES's buffer by at most 0.08 degrees and 1.3 mm; 29 of the 58
+  distinct poses in the capture match one clip frame within 0.5 degrees, 47 within 2 (the rest are cross-fades between clips).
 
-- Layout: the builder picks the support column from a match setting (`AudienceImpl +0x1D0`, 0 in the captured exhibition match, where
-  every quad of st029 leans home). Column 1 is used so there is an away section (+x stand).
-- The team shirt is PES's composite of the kit (`AudienceTextureCompositor`); here the kit's first colour.
-- PES's `au_Low` mesh, its impostor, its switch distances (here 30 m), its random seed, chairs, stand flags, normal maps and the
-  per-model cloth flags are not ported.
-- The goal reaction: PES starts it from a sound event (`mob_anime_control.xml`); here the ball crossing the goal line, 25 s long,
-  for the side whose keeper is at the other end.
+How PES shares these poses (read from the capture, not ported): a person is one of 157 crowd models, and everybody of one model is
+in the same pose. Groups of models: four of 25 (seated quads) and four of 14 (standing quads), picked by the quad's support value
+(`0x141a3ea30`: home or away, loyal or not), then one of 3 small ones. Seated idle plays `sit_idle*` from the `idole.xml` anime set
+(`animeSet/audi_animeset.bin`: 16 orders, each a graph in `transitionTable/audi_transition.bin` with loop counts and 30-60 frame
+cross-fades), about half of them mirrored (left and right swapped).
+
+## Open, with the next step for each
+
+- Idle like PES: give each person a slot of his group's 25 (14 standing), walk the order's transition graph into a per-slot timeline,
+  mirror half. Today each person loops one `sit_idle` clip from his own phase, standing quads sit too, and no clip is mirrored.
+- Frame rate of the motions: 60 a second is assumed. Next: read the frame counter of one instance's player across two captures.
+- Goal reaction: PES starts it from the sound event (`mob_anime_control.xml`: `SE_H_GL_*`/`SE_A_GL_*` -> `get_goal_level3` /
+  `lost_goal_level3`); ours still starts when the ball crosses the line, so it fires again in a replay and for a disallowed goal.
+  Next: take the goal's frame from branch MatchAudio (`MatchFrame::sound.status_changed != 0 && sound.status == 3`, PES's
+  MATCH_STATUS record), then play the `get_goal_level3` orders instead of the `stand_goal` loops.
+- Light on the crowd is flat: no normal map, no shading between body parts, no roof shadow, and the colour maths is on linear
+  values. Next: port what `Crowd_InstancingModelDeferred_High` writes (normal from `au_h_nrm`, SRM) and decode the finished colour
+  as docs/ports/pes-port-MatchGround.md does.
+- Far crowd: `au_Low` and PES's switch distance (ours is 30 m). Next: read `CrowdRenderingSettings`.
+- Layout: the area file has two support columns; the captured exhibition match used column 0 (no away section), as here.
+- The team shirt is PES's composite of the kit (`AudienceTextureCompositor`); here the kit's first colour. Next: port the composite.
+- Not ported: chairs, stand flags, choreography cards, PES's random seed, the per-model cloth flags.
 
 ## Cost (RX 6900 XT, 1920x1080, 45,506 people)
 

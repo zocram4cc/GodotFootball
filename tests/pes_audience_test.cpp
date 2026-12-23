@@ -91,4 +91,64 @@ TEST(PesAudience, SeatsFillTheSlopeAndTheLayoutPicksTheSide) {
   EXPECT_NEAR(float(home.size()) / 5.0f, 11.0f / 0.55f, 1.0f);
 }
 
+// A packfile with one skeleton of two bones, "a" and its child "b".
+Blob Skeleton() {
+  Blob f;
+  const auto pad = [&](size_t to) { f.b.resize(to); };
+  f.Put(uint32_t(0x57E0E057));
+  pad(0x10);
+  f.Put(uint8_t(8));
+  pad(0x14);
+  f.Put(uint32_t(2));  // sections; no predicate bytes, so their headers start at 0x40
+  pad(0x40);
+  const size_t names = 0xC0, data = 0x100;
+  const auto section = [&](const char* name, std::initializer_list<uint32_t> words) {
+    const size_t at = f.b.size();
+    pad(at + 0x40);
+    std::memcpy(f.b.data() + at, name, std::strlen(name));
+    size_t w = at + 0x14;
+    for (const uint32_t v : words) f.Set(w, v), w += 4;
+  };
+  // data: object at 0 (0x70 bytes), parents at 0x70, bones at 0x80, pose at 0xA0, names at 0x100
+  const uint32_t fixups = 0x110, classes = fixups + 5 * 8;
+  section("__classnames__", {uint32_t(names)});
+  section("__data__", {uint32_t(data), fixups, classes, classes, classes + 12});
+  pad(names);
+  for (const char c : std::string("hkaSkeleton")) f.Put(c);
+  pad(data + 0x30);
+  f.Put(uint32_t(2));  // bone count
+  pad(data + 0x70);
+  f.Put(int16_t(-1));
+  f.Put(int16_t(0));
+  pad(data + 0xA0 + 16);
+  f.Put(pes::Quat{0, 0, 0, 1});
+  pad(data + 0xA0 + 48 + 16);
+  f.Put(pes::Quat{0, 0, 1, 0});
+  pad(data + 0x100);
+  f.Put('a');
+  f.Put('\0');
+  f.Put('b');
+  pad(data + fixups);
+  for (const auto& [from, to] : {std::pair<uint32_t, uint32_t>{0x18, 0x70}, {0x28, 0x80}, {0x38, 0xA0}, {0x80, 0x100}, {0x90, 0x102}}) {
+    f.Put(from);
+    f.Put(to);
+  }
+  f.Put(uint32_t(0));  // the object at data + 0, its class name at the start of the names
+  f.Put(uint32_t(0));
+  f.Put(uint32_t(0));
+  return f;
+}
+
+TEST(PesAudience, TheHavokSkeletonNamesItsBonesAndTheirPose) {
+  std::string err;
+  const auto bones = pes::ParseHavokSkeleton(Skeleton().b, &err);
+  ASSERT_TRUE(bones) << err;
+  ASSERT_EQ(bones->size(), 2u);
+  EXPECT_EQ((*bones)[1].name, "b");
+  EXPECT_EQ((*bones)[1].parent, 0);
+  EXPECT_EQ((*bones)[1].rotation.z, 1.0f);
+  const Blob f = Skeleton();
+  EXPECT_FALSE(pes::ParseHavokSkeleton(std::span(f.b).first(0x150), &err));
+}
+
 }  // namespace
