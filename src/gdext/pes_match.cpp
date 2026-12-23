@@ -1,5 +1,7 @@
 #include "gdext/pes_match.hpp"
 
+#include <cmath>
+
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
@@ -57,6 +59,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("official_kit"), &PesMatch::official_kit);
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
   ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);
+  ClassDB::bind_method(D_METHOD("goal_scorer"), &PesMatch::goal_scorer);
   ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
   ClassDB::bind_method(D_METHOD("kept_picture"), &PesMatch::kept_picture);
 }
@@ -214,6 +217,20 @@ void PesMatch::rest_hands(Skeleton3D* skeleton, bool holds_flag) const {
 Vector3 PesMatch::ball_position(double alpha) const {
   const Vector3 from = V(before_.ball), to = V(now_.ball);
   return from.distance_squared_to(to) < kJump_m * kJump_m ? from.lerp(to, real_t(alpha)) : to;
+}
+
+int PesMatch::goal_scorer() const {
+  constexpr int kStatusGoal = 3, kKeeper[2] = {0, 11};
+  // PES records a change both when play stops and when it goes on, the status still "goal" at the
+  // kick-off: only the first finds the ball behind a goal line (PES's half length, FieldInfo +0).
+  constexpr float kHalfLength_m = 52.5f;
+  if (!now_.sound.status_changed || now_.sound.status != kStatusGoal || std::abs(now_.ball[0]) < kHalfLength_m) return -1;
+  // The side whose keeper is farther from the ball scored.
+  const auto from_ball = [&](int side) {
+    const float* p = now_.men[kKeeper[side]].position;
+    return std::hypot(p[0] - now_.ball[0], p[2] - now_.ball[2]);
+  };
+  return from_ball(0) < from_ball(1) ? 1 : 0;
 }
 
 Dictionary PesMatch::hud() const {

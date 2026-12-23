@@ -57,7 +57,7 @@ constexpr unsigned kFrameLimit_s = 20;  // a frame takes milliseconds, the first
 // PES's file reader: 0x1414A8790 makes a handle for a path; a worker thread reads and unpacks it, which here happens between two frames.
 constexpr uint64_t kReadFile = 0x1414A9280, kUnpackFile = 0x1414A8F10;  // rcx: the handle
 constexpr uint64_t kFileState = 0x08;                                   // a byte: 2 to be read, 5 to be unpacked, 3 and 4 on the way
-constexpr uint8_t kToRead = 2, kToUnpack = 5;
+constexpr uint8_t kToRead = 2, kToUnpack = 5;                          // 0: made, not submitted yet, which may take some frames
 constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a goal's scene reaches: a camera key between two others
 constexpr char kCpkPrefix[] = "cpk_dat/";  // 0x1414A22E0 takes it off before it asks for the file
 enum { RAX, RCX, RDX, RBX, RSP, RBP, RSI, RDI };
@@ -234,10 +234,14 @@ class GameFiles : public PesFileSource {
   // A file the install lacks is never read: PES waits for it as long as it would for a slow disk, and goes on without it.
   void Queue(uint64_t handle, const char* path) {
     if (!std::strncmp(path, kCpkPrefix, sizeof kCpkPrefix - 1)) path += sizeof kCpkPrefix - 1;
-    if (mounted_ && vfs_.Exists(path)) waiting_.push_back(handle);
+    if (!mounted_) return;
+    std::erase_if(waiting_, [&](const Waiting& w) { return w.handle == handle; });  // the address may have been another file's
+    if (vfs_.Exists(path)) waiting_.push_back({handle, 0});
+    else std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
   }
-  std::vector<uint64_t> Take() { return std::exchange(waiting_, {}); }
-  void Wait(uint64_t handle) { waiting_.push_back(handle); }
+  struct Waiting { uint64_t handle, vtable; };  // the vtable the finished object has: another one there later means it was given back
+  std::vector<Waiting> Take() { return std::exchange(waiting_, {}); }
+  void Wait(const Waiting& file) { waiting_.push_back(file); }
 
   int64_t Size(const char* path) override { return Load(path) ? int64_t(bytes_.size()) : -1; }
   int64_t Read(const char* path, uint64_t offset, uint8_t* dst, uint64_t n) override {
@@ -259,7 +263,7 @@ class GameFiles : public PesFileSource {
   }
   pes::PesVfs vfs_;
   bool mounted_ = false;
-  std::vector<uint64_t> waiting_;
+  std::vector<Waiting> waiting_;
   std::string loaded_;
   std::vector<uint8_t> bytes_;
 } g_files;
@@ -289,6 +293,16 @@ void CreateLocale(PesState& s) {
 }
 void FreeLocale(PesState&) {}
 void Sleep(PesState&) {}  // one thread: nobody to wait for
+void Chkstk(PesState&) {}  // touches the stack's pages below rsp, changes no register
+// The layer copies in place where PES calls these; here a jump of the packer's enters them.
+void Memcpy(PesState& s) {
+  std::memmove(reinterpret_cast<void*>(s.gpr[RCX]), reinterpret_cast<const void*>(s.gpr[RDX]), s.gpr[8]);
+  s.gpr[RAX] = s.gpr[RCX];
+}
+void Memset(PesState& s) {
+  std::memset(reinterpret_cast<void*>(s.gpr[RCX]), int(uint8_t(s.gpr[RDX])), s.gpr[8]);
+  s.gpr[RAX] = s.gpr[RCX];
+}
 void Malloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RCX], PesHeap::kMinAlign); }
 void Calloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RCX] * s.gpr[RDX], PesHeap::kMinAlign); }
 void Realloc(PesState& s) { s.gpr[RAX] = g_heap.Resize(s.gpr[RCX], s.gpr[RDX]); }
@@ -325,7 +339,7 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x142530070, Atol},   {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
     {0x142530198, Fmodf},  {0x1425301E0, Pow},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
     {0x1425305B0, Isdigit}, {0x1425305B8, Isalpha}, {0x142530608, Iscntrl},
-    {0x14252F390, Sleep},  {0x15B960E20, Sleep}};  // the table and the packer's copy of it
+    {0x14252F390, Sleep},  {0x15B960E20, Sleep}, {0x15B960F00, Chkstk}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
 std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: the state's import, or the one the layer was built from
 
 void ReadRuntimeSlots(const char* image) {
@@ -381,6 +395,7 @@ void ReturnZero(PesState& s) { s.gpr[RAX] = 0; }
 extern "C++" {
 PesDispatch __real_lookup(uint64_t va) __asm__("__real__Z19pes_dispatch_lookupm");
 PesDispatch __wrap_lookup(uint64_t va) __asm__("__wrap__Z19pes_dispatch_lookupm");
+void __wrap_missing(uint64_t va) __asm__("__wrap__Z20pes_dispatch_missingm");
 void __wrap_alloc(PesState& s) __asm__("__wrap__Z21pes_native_heap_allocR8PesState");
 void __wrap_free(PesState& s) __asm__("__wrap__Z20pes_native_heap_freeR8PesState");
 void __real_pose(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
@@ -421,6 +436,8 @@ PesDispatch __wrap_lookup(uint64_t va) {
                static_cast<const char*>(__builtin_return_address(0)) - &__executable_start);
   Die("untranslated", va);
 }
+// A jump the caller's text calls missing: its target may have been translated after the caller.
+void __wrap_missing(uint64_t va) { __wrap_lookup(va).fn(g_state); }
 void __wrap_alloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RDX], s.gpr[8]); }
 void __wrap_free(PesState& s) {
   g_heap.Free(s.gpr[RDX]);
@@ -466,11 +483,14 @@ void Run(const Call& call) {
 }
 
 void ReadFiles() {
-  for (uint64_t handle : g_files.Take()) {
+  for (auto file : g_files.Take()) {
+    const uint64_t handle = file.handle, vtable = At<uint64_t>(handle);
+    if (file.vtable && file.vtable != vtable) continue;  // given back before it was submitted
+    file.vtable = vtable;
     const uint8_t state = At<uint8_t>(handle + kFileState);
     if (state == kToRead) Run({kReadFile, handle, 0});
     if (state == kToUnpack) Run({kUnpackFile, handle, 0});
-    if (state >= kToRead && state <= kToUnpack) g_files.Wait(handle);
+    if (state <= kToUnpack) g_files.Wait(file);
   }
 }
 
@@ -821,7 +841,6 @@ void OnFault(int sig, siginfo_t* info, void*) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  pes_dispatch_state = &g_state;
   if (argc != 3 && argc != 4) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT]");
   if (const int now = personality(0xFFFFFFFF); !(now & ADDR_NO_RANDOMIZE)) {  // a fixed layout: this program never lands on the state's ranges
     if (personality((unsigned long)(now) | ADDR_NO_RANDOMIZE) == -1) Die("cannot fix the address layout");

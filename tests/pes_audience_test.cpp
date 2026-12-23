@@ -151,4 +151,35 @@ TEST(PesAudience, TheHavokSkeletonNamesItsBonesAndTheirPose) {
   EXPECT_FALSE(pes::ParseHavokSkeleton(std::span(f.b).first(0x150), &err));
 }
 
+TEST(PesAudience, ASlotWalksItsGraphFadingFromClipToClipUntilTheEnd) {
+  const auto graph = pes::ParseTransition(R"(<Transition Name="t"><Nodes Num="4">
+    <Node Id="7"><Connectors Num="1"><Connector End="9"/></Connectors></Node>
+    <Node Id="9"><Connectors Num="1"><Connector End="3"/></Connectors><Anime BlendFrame="10" LoopMax="2" LoopMin="2" Name="a"/></Node>
+    <Node Id="3"><Connectors Num="1"><Connector End="5"/></Connectors><Anime BlendFrame="20" LoopMax="1" LoopMin="1" Name="b"/></Node>
+    <Node Id="5"></Node></Nodes></Transition>)");
+  ASSERT_EQ(graph.size(), 4u);
+  EXPECT_EQ(graph[2].clip, "b");
+  const std::vector<int> clips = {-1, 0, 1, -1}, lengths = {100, 50};
+  pes::AnimePlayer p;
+  p.Play(graph, clips, lengths, 0, 5);
+  EXPECT_EQ(p.clip, 0);
+  EXPECT_EQ(p.blend, 5);  // taken up from elsewhere: the order's fade
+  EXPECT_TRUE(p.Advance(clips, lengths, 199));
+  EXPECT_EQ(p.clip, 0);  // two loops of 100 frames
+  EXPECT_TRUE(p.Advance(clips, lengths, 210));
+  EXPECT_EQ(p.clip, 1);
+  EXPECT_EQ(p.from, 0);
+  EXPECT_EQ(p.start, 200);
+  EXPECT_EQ(p.blend, 20);
+  EXPECT_FALSE(p.Advance(clips, lengths, 251));  // the end node
+}
+
+TEST(PesAudience, AnAnimeSetOrdersItsGraphsByModel) {
+  const auto orders = pes::ParseAnimeSet(
+      R"(<AnimeSet><Orders Num="2"><Order BlendFrame="15" Model="1" Transition="b"/><Order BlendFrame="90" Model="0" Transition="a"/></Orders></AnimeSet>)");
+  ASSERT_EQ(orders.size(), 2u);
+  EXPECT_EQ(orders[0].transition, "a");
+  EXPECT_EQ(orders[1].blendFrames, 15);
+}
+
 }  // namespace
