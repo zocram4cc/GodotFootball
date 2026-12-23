@@ -34,7 +34,6 @@ constexpr int HOME_TEAM = 1, AWAY_TEAM = 2;
 
 struct Reality {
   std::unique_ptr<blunted::Database> db;
-  std::unique_ptr<pes::PesVfs> vfs;
   std::optional<pesrig::Rig> rig;
   std::unique_ptr<MatchSetup> setup;
   std::unique_ptr<Match> match;
@@ -45,9 +44,7 @@ struct Reality {
     if (!root) return false;
     std::string err;
     vfs_holder();
-    vfs = std::make_unique<pes::PesVfs>();
-    if (!vfs->Mount(root, &err)) return false;
-    rig = pesrig::BuildRig(*vfs, &err);
+    rig = pestest::SharedRig(&err);
     if (!rig) return false;
     db = std::make_unique<blunted::Database>();
     if (!db->LoadSqlScript(std::string(GF_SOURCE_DIR) + "/assets/fixtures/teams.sql")) return false;

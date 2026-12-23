@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "pes_match_constants.hpp"
+#include "pes_shared_match.hpp"
 
 #include <cstdlib>
 #include <functional>
@@ -16,8 +16,6 @@
 #include "onthepitch/matchsetup.hpp"
 #include "onthepitch/player/player.hpp"
 #include "onthepitch/teamAIcontroller.hpp"
-#include "pes/vfs.hpp"
-#include "rig/rig.hpp"
 #include "simcontext.hpp"
 
 #ifndef GF_SOURCE_DIR
@@ -26,42 +24,31 @@
 
 namespace {
 
-constexpr int HOME_TEAM = 1, AWAY_TEAM = 2;
 constexpr unsigned int kSeed = 7;
 constexpr int kMinutes = 2;
 // The two-minute match with its stoppages, counted in the 54 Hz logic frames the sim ticks in, with headroom.
 constexpr unsigned long kMaxTicks = 6ul * 60ul * Match::kFramesPerSecond;
 
-// One PES-loop match on seed 7, `onTick` after each tick, until full time or `kMaxTicks`.
-void RunPesLoopMatch(const std::function<void(Match&)>& onTick) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto rig = pesrig::BuildRig(vfs, &err);
-  ASSERT_TRUE(rig) << err;
-  blunted::Database db;
-  ASSERT_TRUE(db.LoadSqlScript(std::string(GF_SOURCE_DIR) + "/assets/fixtures/teams.sql"));
-  SetDB(&db);
+}  // namespace
 
-  auto setup = std::make_unique<MatchSetup>();
-  setup->homeTeamDbId = HOME_TEAM;
-  setup->awayTeamDbId = AWAY_TEAM;
-  setup->seed = kSeed;
-  setup->durationMinutes = kMinutes;
-  setup->animationDir = std::string(GF_SOURCE_DIR) + "/assets/gf_anims";
-  setup->rig = &*rig;
-  ASSERT_TRUE(pestest::FillMissingPesConstants(setup.get())) << "install constants unavailable";
+namespace {
 
-  Properties config;
-  config.SetBool("pes_loop", true);
-  Match match(new MatchData(HOME_TEAM, AWAY_TEAM), *setup, config);
-  for (unsigned long t = 0; !match.IsGameOver() && t < kMaxTicks; ++t) {
-    match.Process();
-    onTick(match);
+struct LoosePresser {
+  unsigned long steered = 0, unnamed = 0;
+  void operator()(Match& match) {
+    if (!match.IsInPlay() || match.IsInSetPiece()) return;
+    for (int t = 0; t < 2; ++t) {
+      Team* team = match.GetTeam(t);
+      Player* presser = team->GetController()->GetLoosePressMan();
+      if (!presser || presser->HasPossession() || team->PassGetReceiver() == presser) continue;
+      const std::optional<PlayerCommand>& command = presser->GetPesDecision().command;
+      if (!command || command->desiredFunctionType != e_FunctionType_Movement) continue;
+      ++steered;
+      if (!command->useDesiredTarget) ++unnamed;
+    }
   }
-}
+};
+pestest::Watcher<LoosePresser> loosePresserProbe("PesPressApproach.ALoosePresserCommandNamesTheActionPressTarget", {true, kMinutes, kSeed}, kMaxTicks);
 
 }  // namespace
 
@@ -73,32 +60,22 @@ void RunPesLoopMatch(const std::function<void(Match&)>& onTick) {
 // all), who does not hold the ball and is not the PASS_GET receiver (ActionPassGet's approach is another PES action, not this
 // port's), with a movement decision.
 TEST(PesPressApproach, ALoosePresserCommandNamesTheActionPressTarget) {
-  unsigned long steered = 0, unnamed = 0;
-  RunPesLoopMatch([&](Match& match) {
-    if (!match.IsInPlay() || match.IsInSetPiece()) return;
-    for (int t = 0; t < 2; ++t) {
-      Team* team = match.GetTeam(t);
-      Player* presser = team->GetController()->GetLoosePressMan();
-      if (!presser || presser->HasPossession() || team->PassGetReceiver() == presser) continue;
-      const std::optional<PlayerCommand>& command = presser->GetPesDecision().command;
-      if (!command || command->desiredFunctionType != e_FunctionType_Movement) continue;
-      ++steered;
-      if (!command->useDesiredTarget) ++unnamed;
-    }
-  });
+  pestest::Run(loosePresserProbe);
+  if (loosePresserProbe.skipped) GTEST_SKIP() << "PES21_ROOT not set";
+  ASSERT_TRUE(loosePresserProbe.setupError.empty()) << loosePresserProbe.setupError;
+  pestest::Settle(loosePresserProbe);
+  const auto steered = loosePresserProbe.seen.steered;
+  const auto unnamed = loosePresserProbe.seen.unnamed;
   EXPECT_GT(steered, 0ul) << "no PRESS man was steered in the match";
   EXPECT_EQ(unnamed, 0ul) << unnamed << " of " << steered << " PRESS-man movement commands named no target";
 }
 
-// A loose ball at rest with no PES holder is approached by its designated man when he is within reach of it: PES's ActionPress
-// names a target (the ball, or his base when the base is nearer the ball's sample), in reach as well as out of it. Scope: an
-// outfield designated man within 2 m (the band the stall census measured the men in, pes-port-StallLive13 section 3) whose decision
-// is a movement or none; a keeper plays PES's KP actions (pes-re-goalkeeper.md), and a slide or special is a reaction action, not
-// the approach. A movement with no target is the failure.
-TEST(PesPressApproach, ADesignatedManWithNoHolderIsCommandedToTheRestingBall) {
-  constexpr float kReach_m = 2.0f;
+namespace {
+
+struct RestingBallApproach {
+  static constexpr float kReach_m = 2.0f;
   unsigned long chased = 0, unnamed = 0;
-  RunPesLoopMatch([&](Match& match) {
+  void operator()(Match& match) {
     const bool loose = match.IsInPlay() && !match.IsInSetPiece() && !match.GetBallRetainer() && !match.GetPesHolder() &&
                        match.GetBall()->GetMovement().GetLength() <= GameplayTuning::kStalemateBallSpeed_ms;
     if (!loose) return;
@@ -112,17 +89,33 @@ TEST(PesPressApproach, ADesignatedManWithNoHolderIsCommandedToTheRestingBall) {
     if (command && command->desiredFunctionType != e_FunctionType_Movement) return;
     ++chased;
     if (!command || !command->useDesiredTarget) ++unnamed;
-  });
+  }
+};
+pestest::Watcher<RestingBallApproach> restingBallApproachProbe("PesPressApproach.ADesignatedManWithNoHolderIsCommandedToTheRestingBall", {true, kMinutes, kSeed}, kMaxTicks);
+
+}  // namespace
+
+// A loose ball at rest with no PES holder is approached by its designated man when he is within reach of it: PES's ActionPress
+// names a target (the ball, or his base when the base is nearer the ball's sample), in reach as well as out of it. Scope: an
+// outfield designated man within 2 m (the band the stall census measured the men in, pes-port-StallLive13 section 3) whose decision
+// is a movement or none; a keeper plays PES's KP actions (pes-re-goalkeeper.md), and a slide or special is a reaction action, not
+// the approach. A movement with no target is the failure.
+TEST(PesPressApproach, ADesignatedManWithNoHolderIsCommandedToTheRestingBall) {
+  pestest::Run(restingBallApproachProbe);
+  if (restingBallApproachProbe.skipped) GTEST_SKIP() << "PES21_ROOT not set";
+  ASSERT_TRUE(restingBallApproachProbe.setupError.empty()) << restingBallApproachProbe.setupError;
+  pestest::Settle(restingBallApproachProbe);
+  const auto chased = restingBallApproachProbe.seen.chased;
+  const auto unnamed = restingBallApproachProbe.seen.unnamed;
   EXPECT_GT(chased, 0ul) << "no loose ball at rest with a designated man in reach was seen in the match";
   EXPECT_EQ(unnamed, 0ul) << unnamed << " of " << chased << " designated-man movement ticks in reach named no target";
 }
 
-// The carrier's dribble (BallControl) is the decision only for the man who holds the ball: PES's ball control belongs to its holder
-// (MA+0x2601C, GetPesHolder), the same man the controller's carrier brain reads. A man whom GF's reach-based possession puts beside a
-// ball that nobody holds must not take the dribble as his decision.
-TEST(PesPressApproach, ANoManWhoDoesNotHoldTheBallIsDecidedByTheDribble) {
+namespace {
+
+struct DribbleDecisions {
   unsigned long dribbled = 0;
-  RunPesLoopMatch([&](Match& match) {
+  void operator()(Match& match) {
     for (int t = 0; t < 2; ++t) {
       for (const auto& player : match.GetTeam(t)->GetAllPlayers()) {
         const std::optional<PlayerCommand>& command = player->GetPesDecision().command;
@@ -131,6 +124,20 @@ TEST(PesPressApproach, ANoManWhoDoesNotHoldTheBallIsDecidedByTheDribble) {
         ++dribbled;
       }
     }
-  });
+  }
+};
+pestest::Watcher<DribbleDecisions> dribbleDecisionsProbe("PesPressApproach.ANoManWhoDoesNotHoldTheBallIsDecidedByTheDribble", {true, kMinutes, kSeed}, kMaxTicks);
+
+}  // namespace
+
+// The carrier's dribble (BallControl) is the decision only for the man who holds the ball: PES's ball control belongs to its holder
+// (MA+0x2601C, GetPesHolder), the same man the controller's carrier brain reads. A man whom GF's reach-based possession puts beside a
+// ball that nobody holds must not take the dribble as his decision.
+TEST(PesPressApproach, ANoManWhoDoesNotHoldTheBallIsDecidedByTheDribble) {
+  pestest::Run(dribbleDecisionsProbe);
+  if (dribbleDecisionsProbe.skipped) GTEST_SKIP() << "PES21_ROOT not set";
+  ASSERT_TRUE(dribbleDecisionsProbe.setupError.empty()) << dribbleDecisionsProbe.setupError;
+  pestest::Settle(dribbleDecisionsProbe);
+  const auto dribbled = dribbleDecisionsProbe.seen.dribbled;
   EXPECT_EQ(dribbled, 0ul) << dribbled << " dribble decisions were taken by men who do not hold the ball";
 }

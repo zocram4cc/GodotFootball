@@ -110,7 +110,7 @@ export GF_DIFF_CACHE=${GF_DIFF_CACHE:-$HOME/.cache/gf-diff-cache}
 inner="$(declare -f smoke)"'
   echo "GATE sim slots held: ${GF_SIM_HELD:-none}"
   smoke off & smoke pesloop --pes-loop &
-  nice -n 19 ctest --test-dir "$build" -j "$jobs" --timeout 2400 ${ctest_exclude:+-E "$ctest_exclude"} ${ctest_include:+-I "$ctest_include"} > "$build/gate.ctest.log" 2>&1
+  nice -n 19 ctest --test-dir "$build" -j "$jobs" --timeout 2400 --output-on-failure --test-output-size-failed 8000000 --test-output-truncation head ${ctest_exclude:+-E "$ctest_exclude"} ${ctest_include:+-I "$ctest_include"} > "$build/gate.ctest.log" 2>&1
   echo "ctest rc=$?"
   wait'
 "$repo/tools/dev/simslot.sh" bash -c "$inner"
@@ -121,6 +121,9 @@ done
 echo "== ctest"; grep -E "tests passed|Total Test time" "$build/gate.ctest.log" || echo "(ctest printed no summary: see $build/gate.ctest.log)"
 failed=$(sed -n '/The following tests FAILED/,$p' "$build/gate.ctest.log" | grep -E "^\s+[0-9]+ - " || true)
 [ -z "$failed" ] || echo "$failed"
+# A ctest entry can hold a whole file's cases (tests/sim/CMakeLists.txt): name the failing cases from its output.
+cases=$(sed -nE 's/^\[  FAILED  \] ([A-Za-z0-9_\/]+\.[A-Za-z0-9_\/]+).*/\1/p' "$build/gate.ctest.log" | sort -u)
+[ -z "$cases" ] || printf 'failed case: %s\n' $cases
 if [ "$tier" != full ]; then
   echo "== recorded re-check, selected per set (base ${base:0:12})"; grep -E "recorded selected" "$build/gate.select.log" || true
 fi
@@ -159,6 +162,7 @@ if [ "$green" = 1 ]; then echo "GATE $tier: GREEN"
 else
   why=$(sed -E 's/^\s+[0-9]+ - ([^ ]+).*/\1/' <<< "$failed" | tr '\n' ' ')
   [ -n "$why" ] || why="(ctest listed no failed test: see $build/gate.ctest.log) "
+  [ -z "$cases" ] || why="$why(cases: $(tr '\n' ' ' <<< "$cases")) "
   why="$ran_note$why"
   for tag in off pesloop; do grep -q "sim ticks to full time" "$build/gate.smoke-$tag.log" || why="$why(smoke-$tag did not reach full time) "; done
   echo "GATE $tier: RED $why"; exit 1
