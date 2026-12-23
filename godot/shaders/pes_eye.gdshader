@@ -1,10 +1,10 @@
 // PES pes3DDF_Eye, per docs/re/pes-re-shaders.md 3.9: sclera base, parallax
 // iris from the lens height map, catch-light cube masked by the lens alpha.
 shader_type spatial;
-#include "res://shaders/pes_common.gdshaderinc"
+#include "res://shaders/pes_light.gdshaderinc"
 
-uniform sampler2D Base_Tex_SRGB : source_color, filter_linear_mipmap;
-uniform sampler2D Base_Tex2_SRGB : source_color, filter_linear_mipmap;  // iris colour
+uniform sampler2D Base_Tex_SRGB : filter_linear_mipmap;
+uniform sampler2D Base_Tex2_SRGB : filter_linear_mipmap;  // iris colour
 uniform sampler2D NormalMap_Tex_NRM : hint_normal, filter_linear_mipmap;
 uniform sampler2D NormalMap2_Tex_NRM : hint_normal, filter_linear_mipmap;  // reflection only
 uniform sampler2D SpecularMap_Tex_LIN : hint_default_black, filter_linear_mipmap;
@@ -30,9 +30,12 @@ void fragment() {
 		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, nw), 0.0)).xyz;
 		alb += texture(CubeMap_Tex_LIN, r).rgb * AlbedoCubeScale.x * trm.a;
 	}
-	ALBEDO = alb;
+	ALBEDO = srgb_to_linear(clamp(alb, 0.0, 1.0));
 	vec4 srm = texture(SpecularMap_Tex_LIN, UV);
 	ROUGHNESS = pes_f(srm.g);
 	SPECULAR = pes_specular(srm.r);
-	NORMAL_MAP = pes_normal(texture(NormalMap_Tex_NRM, UV)) * 0.5 + 0.5;
+	vec3 nt = pes_normal(texture(NormalMap_Tex_NRM, UV));
+	NORMAL_MAP = nt * 0.5 + 0.5;
+	BACKLIGHT = vec3(round(trm.g * 63.0) / 63.0, srm.r, 0.0);
+	IRRADIANCE = pes_sky_light(normalize(TANGENT * nt.x + BINORMAL * nt.y + NORMAL * nt.z), INV_VIEW_MATRIX);
 }

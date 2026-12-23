@@ -704,8 +704,36 @@ SkyIntensities SkyRadianceScales(const LightSettings& s, const Atmosphere& atmo,
   return {s.sunLux * sunFade * kPi * atmo.skyColorSunScale, s.moonLux * kPi * atmo.skyColorSunScale};
 }
 
-const Vec3 (*AtshSkySh(const AtshTable& atsh, bool cloudy, int hour, int minute))[9] {
-  return &atsh.sh[cloudy ? 1 : 0][AtshSlot(atsh, hour, minute)];
+std::array<Vec3, 9> AtshSkySh(const AtshTable& atsh, bool cloudy, int hour, int minute) {
+  constexpr int ENTRIES = 40;
+  constexpr float DAY_S = 86400;
+  const uint32_t s = uint32_t(hour * 3600 + minute * 60);
+  int k = 0;
+  while (k + 1 < ENTRIES && atsh.times[k + 1] <= s) ++k;
+  const int next = (k + 1) % ENTRIES;
+  const float span = next ? float(atsh.times[next]) - float(atsh.times[k]) : DAY_S - float(atsh.times[k]);
+  const float w = span > 0 ? (float(s) - float(atsh.times[k])) / span : 0;
+  const auto& rows = atsh.sh[cloudy ? 1 : 0];
+  std::array<Vec3, 9> out;
+  for (int i = 0; i < 9; ++i) {
+    const Vec3 &a = rows[k][i], &b = rows[next][i];
+    out[i] = {a.x + (b.x - a.x) * w, a.y + (b.y - a.y) * w, a.z + (b.z - a.z) * w};
+  }
+  return out;
+}
+
+std::array<SkyMatrix, 3> SkyIrradiance(const std::array<Vec3, 9>& sh, double scale) {
+  // The SH basis constants at 0x142A26568-0x142A26580.
+  constexpr float Y00 = 0.282094806f, Y20 = 0.315391570f, Y1 = 0.488602519f, Y22 = 0.546274245f, Y2X = 1.09254849f;
+  std::array<SkyMatrix, 3> out;
+  for (int c = 0; c < 3; ++c) {
+    float l[9];
+    for (int i = 0; i < 9; ++i) l[i] = float(scale) * (c == 0 ? sh[i].x : c == 1 ? sh[i].y : sh[i].z);
+    const float xy = Y2X * l[4] / 2, yz = Y2X * l[5] / 2, xz = Y2X * l[7] / 2, xx = Y22 * l[8];
+    const float x = Y1 * l[3] / 2, y = Y1 * l[1] / 2, z = Y1 * l[2] / 2;
+    out[c] = {{{xx, xy, xz, x}, {xy, -xx, yz, y}, {xz, yz, 3 * Y20 * l[6], z}, {x, y, z, Y00 * l[0] - Y20 * l[6]}}};
+  }
+  return out;
 }
 
 std::optional<std::vector<uint8_t>> FpkMember(std::span<const uint8_t> fpkBlob,

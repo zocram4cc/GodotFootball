@@ -50,6 +50,11 @@ constexpr const char* REFEREE_SLEEVE_MATERIAL = "uni_referee_sleeve";
 constexpr const char* COMMON_TEXTURE_DIR = "Asset/model/character/common/sourceimages/#windx11/";
 constexpr const char* UNIFORM_SHADER = "res://shaders/pes_uniform.gdshader";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
+constexpr const char* PRESET_PARAM = "MatParamIndex_0";
+// The cloth presets PES writes over the fmdl's (0x141A87F50) for a kit whose fabric number is 0.
+// ponytail: that number ([unit+0xcc]) is not read, so every kit has these; the others differ by at most 0.016 in F0
+// and in the wrap weight of the pants.
+constexpr int SHIRT_PRESET = 150, PANTS_PRESET = 157, SOCKS_PRESET = 147;
 constexpr const char* TEXTURE_EXT = ".ftex";
 constexpr const char* KIT_SRM_SUFFIX = "_srm.ftex";
 // The officials' props (pes-re-officials-ball.md 3.5), members of common_package.fpk.
@@ -302,6 +307,8 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
   mat->set_shader(ResourceLoader::get_singleton()->load(ts->shader));  // cached by the loader
   mat->set_shader_parameter("is_face", ts->face);
   for (const auto& [name, v] : fm.params) mat->set_shader_parameter(ToGd(name), Vector4(v.x, v.y, v.z, v.w));
+  for (const auto& [name, v] : fm.params)
+    if (name == PRESET_PARAM) SetMaterialPreset(vfs_, mat.ptr(), int(v.x));
   for (const auto& [role, ti] : fm.textures) {
     if (ti < 0 || ti >= int(m.textures.size())) continue;
     const bool base = role == BASE_ROLE;
@@ -355,6 +362,9 @@ Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMate
   const pes::ClothPart part = socks ? pes::ClothPart::Socks
                               : fm.name.rfind(PANTS_MATERIAL_PREFIX, 0) == 0 ? pes::ClothPart::Pants
                                                                         : pes::ClothPart::ShirtFamily;
+  SetMaterialPreset(vfs_, mat.ptr(), part == pes::ClothPart::Socks   ? SOCKS_PRESET
+                                     : part == pes::ClothPart::Pants ? PANTS_PRESET
+                                                                     : SHIRT_PRESET);
   const Vector4 fmdlRepetition = param("RepetitionParam", Vector4());
   const pes::Vec4 rep = pes::ClothRepetition(
       part, kitPattern_, {fmdlRepetition.x, fmdlRepetition.y, fmdlRepetition.z, fmdlRepetition.w});

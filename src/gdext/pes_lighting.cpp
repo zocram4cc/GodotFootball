@@ -14,6 +14,7 @@
 #include <godot_cpp/classes/environment.hpp>
 #include <godot_cpp/classes/omni_light3d.hpp>
 #include <godot_cpp/classes/reflection_probe.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -241,9 +242,16 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
       // sky's AT_CUBEMAP pass (pes_sky.gdshader), so Godot's sky ambient is its convolution.
       skyMat->set_shader_parameter("ambient_scale", float(a.skyLightLuminanceScale));
       if (atsh) {
-        const pes::Vec3 (*row)[9] = pes::AtshSkySh(*atsh, rain, useHour, useMinute);
+        const auto row = pes::AtshSkySh(*atsh, rain, useHour, useMinute);
+        const auto m = pes::SkyIrradiance(row, a.daySkyAmbientScale * a.skyLightLuminanceScale);
+        const char* const NAMES[] = {"pes_ambient_r", "pes_ambient_g", "pes_ambient_b"};
+        for (int c = 0; c < 3; ++c) {
+          Projection p;
+          for (int i = 0; i < 4; ++i) p.columns[i] = Vector4(m[c][i][0], m[c][i][1], m[c][i][2], m[c][i][3]);
+          RenderingServer::get_singleton()->global_shader_parameter_set(NAMES[c], p);
+        }
         for (int k = 0; k < 9; ++k) {
-          const pes::Vec3& c = (*row)[k];
+          const pes::Vec3& c = row[k];
           skyMat->set_shader_parameter(godot::String("ambient_sh9_") + godot::String::num_int64(k),
                                        Vector3(c.x, c.y, c.z));
         }
@@ -263,11 +271,8 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
       // The sky feeds the diffuse ambient only: PES's SH sky light is diffuse (Part B §5), and its reflections come
       // from the probes built above (Part B §6), not from the sky. So the environment's reflection source is off.
       env->set_reflection_source(Environment::REFLECTION_SOURCE_DISABLED);
-      // ponytail: the ambient energy is daySkyAmbientScale, and the cubemap scale is skyLightLuminanceScale;
-      // neither is decoded. PES's diffuse sky light is SH_SphereMap's cb7 matrices, and their CPU writer is
-      // not found, so the normalisation is open. Bound at the 15:00 span: this energy gives 0.064 of the
-      // sun-lit grass luminance; the candidate PES normalisations give 0.108 to 0.269. Remove when cb7's
-      // writer is decoded.
+      // Only for materials without PES's light (pes_light.gdshaderinc has its own from cb7): Godot convolves the
+      // rows once more, so their directional part is weaker than PES's here.
       env->set_ambient_light_energy(float(a.daySkyAmbientScale));
       // Global height fog (§7.5): density/1000, height scale/1000.
       env->set_fog_enabled(s.globalFogEnabled);
