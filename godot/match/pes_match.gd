@@ -143,6 +143,7 @@ func _show_frame(alpha: float) -> void:
 		players[i].rotation.y = pes_match.man_heading(i, alpha)
 		pes_match.pose(i, _skeletons[i], alpha)
 	ball.global_position = pes_match.ball_position(alpha)
+	ball.quaternion = pes_match.ball_rotation(alpha)
 	_show_camera(alpha)
 
 func _show_camera(alpha: float) -> void:
