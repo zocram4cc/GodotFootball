@@ -78,7 +78,9 @@ constexpr uint64_t kBodyRotations = 0x20, kBodyControl = 0x88, kBodyPlacement = 
 constexpr uint64_t kControlPositions = 0x50;
 constexpr uint64_t kPlacementForward = 0xC0, kPlacementPosition = 0xD0;  // the world matrix: its z row (the way he faces), his place
 constexpr uint64_t kJointStride = 16;
-constexpr uint64_t kMatchCameraListener = 0x7A0, kListenerBall = 0x238;  // match::CameraListener*, and the ball it follows
+// match::CameraListener* and its references to match::registry's records: a table that names the record's type, a switch, the record. Which place the
+// ball's has differs from match to match (+0x228 in the captured one, +0x1C8 in one loaded here), so it is found by its type.
+constexpr uint64_t kMatchCameraListener = 0x7A0, kListenerReferences_bytes = 0x400, kBallReferenceVtable = 0x14259AFB0, kReferenceRecord = 0x10;
 // The camera (docs/ports/pes-port-MatchCamera.md): a list of views, the last one is on the screen (0x141EAFDD0).
 constexpr uint64_t kViews = 0x1437F4A08, kViewCount = 0x1437F4A10;            // the list's end node (its +8: the last node), and its length
 constexpr uint64_t kNodeBefore = 0x08, kNodeView = 0x10, kViewCamera = 0x10;  // view: its cobra::rc::camera::CameraImpl
@@ -885,7 +887,10 @@ void ReadPeople(const pes::MatchFrame& frame, pes::MatchPeople& out) {
 
 uint64_t Ball() {
   const uint64_t match = At<uint64_t>(kMatchSlot), listener = match ? At<uint64_t>(match + kMatchCameraListener) : 0;
-  return listener ? At<uint64_t>(listener + kListenerBall) : 0;
+  if (!listener) return 0;
+  for (uint64_t at = listener; at < listener + kListenerReferences_bytes; at += sizeof(uint64_t))
+    if (At<uint64_t>(at) == kBallReferenceVtable) return At<uint64_t>(at + kReferenceRecord);
+  return 0;
 }
 
 void ReadSound(const pes::MatchFrame& frame, pes::MatchSound& out) {
