@@ -19,6 +19,11 @@ lights_and_shadows/use_physical_light_units=true
 
 [shader_globals]
 
+; The inverse of the exposure, set by PesPostEffect; 1 without it.
+pes_unlit_scale={
+"type": "float",
+"value": 1.0
+}
 ; PES's sky light (cb7), set by PesLighting.
 pes_ambient_r={
 "type": "mat4",

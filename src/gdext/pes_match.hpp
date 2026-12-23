@@ -41,6 +41,7 @@ class PesMatch : public RefCounted {
   int man_kit(int index) const;
   bool man_keeper(int index) const;
   int man_number(int index) const;
+  int stadium() const { return int(now_.stadium); }  // PES's number of the stadium the match is played in
   String man_name(int index) const;
   PackedByteArray man_look(int index) const;
   String official_kit() const { return String::utf8(now_.people.official_kit); }
