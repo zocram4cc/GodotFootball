@@ -1,7 +1,8 @@
 // pes_match: PES's own match, run by the translated C++, one pes::MatchFrame per logic frame on the standard output.
 //
-//   pes_match STATE_DIR IMAGE [PES_ROOT]
+//   pes_match STATE_DIR IMAGE [PES_ROOT] [--home TEAM --away TEAM]
 //
+// --home, --away: PES's numbers of two teams of the install. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
 // PES_ROOT: the game's directory, for the files the match reads while it plays (a goal's scenes). Without it PES waits for them and goes on.
 // STATE_DIR holds the match's memory: native_maps.txt and native_ctx.bin (native_replay.py writes both), mem.bin, and start.txt, whose lines are
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
@@ -15,7 +16,7 @@
 // few frames ahead of its reader, on a core of its own, and ends with it.
 //
 // ponytail: the match starts from a captured state. PES's own loading (docs/ports/pes-port-MatchLife.md 2, 3) replaces STATE_DIR.
-#ifdef PES_GROW
+#if defined PES_GROW || defined PES_EMULATE
 #include <dlfcn.h>
 #endif
 #include <fcntl.h>
@@ -41,6 +42,7 @@
 #include "pes_match_drawing.hpp"
 #include "pes_match_emulate.hpp"
 #include "pes_match_popups.hpp"
+#include "pes_match_teams.hpp"
 #include "pes/vfs.hpp"
 #include "pes_dispatch.hpp"
 #include "pes_native.hpp"
@@ -570,6 +572,21 @@ void Run(const Call& call) {
   if (g_state.gpr[RSP] != rsp) Die("a call returned with another stack pointer", call.va);
 }
 
+constexpr uint32_t kLeaveMatch = 0x1050005;  // what the menus send when a match is over for them: its owner takes it down
+
+uint64_t CallPes(uint64_t va, std::initializer_list<uint64_t> arguments) {  // of integer arguments, at most four
+  constexpr int kInRegister[] = {RCX, RDX, 8, 9};
+  std::memcpy(g_state.gpr, g_start.gpr, sizeof g_start.gpr);
+  std::memcpy(g_state.xmm, g_start.xmm, sizeof g_start.xmm);
+  size_t n = 0;
+  for (uint64_t argument : arguments) g_state.gpr[kInRegister[n++]] = argument;
+  const uint64_t rsp = g_state.gpr[RSP], no_return = 0;
+  std::memcpy(reinterpret_cast<void*>(rsp), &no_return, sizeof no_return);
+  pes_dispatch_lookup(va).fn(g_state);
+  if (g_state.gpr[RSP] != rsp) Die("a call returned with another stack pointer", va);
+  return g_state.gpr[RAX];
+}
+
 // The engine's load queue (0x1437F48A8). PES's ProcessManager (0x140E98B10), outside the match's frame, works it off at every tick. The match's
 // physics listener does too, but not while its switch 0x1436F09C2 is off: in a replay, whose scenes then waited for their clips for ever.
 constexpr uint64_t kLoadQueue = 0x141EA8430;
@@ -586,7 +603,7 @@ void PressContinue() {
   else if (++shown == kBreakShown_frames) *reinterpret_cast<uint8_t*>(owner + kOwnerCommand) = kContinue;
 }
 
-#ifdef PES_GROW
+#if defined PES_GROW || defined PES_EMULATE
 void TraceOwner() {  // every change of the owner's state and step, and of the match's load step
   constexpr uint64_t kMatchLoadStep = 0x08;  // match::Match, a u32: 0 to 0x1C it loads, 0x1D it plays (docs/ports/pes-port-MatchLife.md 2)
   static uint32_t last = ~0u;
@@ -1024,7 +1041,15 @@ void OnFault(int sig, siginfo_t* info, void*) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 3 && argc != 4) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT]");
+  uint32_t home = 0, away = 0;
+  int plain = argc;  // the arguments before the first option
+  for (int i = 1; i < argc; ++i) {
+    const bool is_home = !std::strcmp(argv[i], "--home");
+    if (!is_home && std::strcmp(argv[i], "--away")) continue;
+    plain = std::min(plain, i);
+    if (++i < argc) (is_home ? home : away) = uint32_t(std::strtoul(argv[i], nullptr, 10));
+  }
+  if ((plain != 3 && plain != 4) || !home != !away) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--home TEAM --away TEAM]");
   if (const int now = personality(0xFFFFFFFF); !(now & ADDR_NO_RANDOMIZE)) {  // a fixed layout: this program never lands on the state's ranges
     if (personality((unsigned long)(now) | ADDR_NO_RANDOMIZE) == -1) Die("cannot fix the address layout");
     execv("/proc/self/exe", argv);
@@ -1046,7 +1071,7 @@ int main(int argc, char** argv) {
     std::fclose(heap);
   }
   ReadRuntimeSlots(argv[2]);
-  if (argc == 4) {  // a layer without the scenes' functions plays on without their files
+  if (plain == 4) {  // a layer without the scenes' functions plays on without their files
     if (__real_lookup(kSceneCameraKey).fn) g_files.Mount(argv[3]);
     else std::fprintf(stderr, "pes_match: the layer holds no goal scenes; they are not played\n");
   }
@@ -1085,6 +1110,8 @@ int main(int argc, char** argv) {
   const uint64_t graph = g_start.gpr[RCX];
   const Call whole_frame = {kKernelFrame, g_start.gpr[RBX], g_start.gpr[RDI]};  // its two arguments, which it held there when it called the graph
   Call frame = g_frame ? whole_frame : Call{kGraphRun, graph, g_start.gpr[RDX]};  // the capture was taken inside a frame, a saved state after one
+  bool teams_wait = home != 0;
+  if (teams_wait) g_answers.push_back(kLeaveMatch);
   for (++g_frame;; ++g_frame) {
     alarm(kFrameLimit_s);
     SetPopupFrame(g_frame);
@@ -1094,6 +1121,11 @@ int main(int argc, char** argv) {
     for (const auto& [when, message] : posts)
       if (when == g_frame) g_answers.push_back(message);
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
+    if (teams_wait && NoMatchStands()) {
+      if (!PutTeams(CallPes, home, away)) Die("the install lacks a team, or both");
+      StartMatch(CallPes);
+      teams_wait = false;
+    }
     AnswerLightPackages();
     ReadFiles();
     const uint32_t alone = 0;
@@ -1104,7 +1136,7 @@ int main(int argc, char** argv) {
     Save();
     g_frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
     alarm(0);  // waiting for the reader is not looping
-#ifdef PES_GROW
+#if defined PES_GROW || defined PES_EMULATE
     TraceOwner();
 #endif
     Send(g_frame);
