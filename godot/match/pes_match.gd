@@ -92,6 +92,10 @@ func _process(delta: float) -> void:
 	if _hud:
 		_hud.update(delta)
 
+# PES's own stadium for this match; --stadium N draws another one, in which PES's scene cameras stand wrong.
+func _stadium_id() -> int:
+	return int(args.get("stadium", pes_match.stadium()))
+
 # PES's crowd on the stadium's seats; its colours are the two kits', and PES's goal gets both sides reacting.
 var _crowd: PesAudienceBuilder
 var _crowd_clock := 0.0

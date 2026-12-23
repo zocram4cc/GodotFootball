@@ -132,7 +132,32 @@ rested all hands in `normal3`.
   pictures the mean difference is 1.5 of 255 (the two colour conversions round differently).
 - `MatchCamera.kept` falling from 1 to 0 at once is a wipe that starts to go; a cross-fade passes what lies between.
 
-## 10. OPEN, with the next step
+## 10. The stadium (C)
+
+PES's scene cameras stand on the stadium's own stands, so the match has to be drawn in PES's stadium. Its number: `sys::PreReadStadium`
+(RTTI) at `[0x1437050C8]`, `+0x08` (u32); `pes-re-stadium-cloth-vfx-opens.md` 1.5 took that object for a team slot. Here it is 33, and the
+capture holds `audiarea_st033`, `light_st033` and `hit/stadium/st033`. In stadium 29 the shot of the crowd after the second goal (eye -92.4,
+16.8, -12.8, looking outwards) stands under the seats: a black picture. `pes_match.gd` builds PES's stadium unless `--stadium N` is given.
+
+## 11. The entrance: PES's scenes before the match
+
+C, from the native run of `seq28042` with the owner put into state 14 before frame 30 (`+0x28` = 14, `+0x29` = 0, `+0xF4` = 0):
+
+- State 13 of the owner decides: byte `+0x6D` of `0x14041B640(owner+0x1AE20)` = 1 goes to 14, else to 15. State 14 is `0x141FD0320`, its step
+  the byte `+0x29`: 1 waits for match step 6; 2 builds `FixDemoEntrance` (`0x142C701F8`) at owner `+0x18F38`; 3 starts it and waits until
+  it is loaded (scene `+0x1D8` = 4); 4 waits for the screen fade and shows it; 5 and 7 play it (5 while the match's load has not reached
+  step 29); 8 ends it. Then 15, 17, 16: play.
+- It needs nothing of states 0 to 13 but a match at step 6 or later.
+- Shots seen: the stadium from outside (`ent_001_view_st000_cam1`) at frames 64 and 226, then the passage (`passage_01`) from 548, with the
+  walk-in's clips (`dml_ent_aisle*`, `dml_ent_entering01_*`). The rest of the list is not run yet.
+- A cut starts when all its files are loaded (`0x141F5B6E0`); after 3,600 frames of waiting the scene gives up and the match goes on.
+- **The drawing loads a cut's lights.** `light_config.xml` becomes a `LightPackage`; a render command starts its load and the drawing steps
+  it (`0x1419C9450`), so `LoadLightTask` never ended here. `apps/pes_match_drawing.cpp` answers "loaded", as PES does for a package without
+  data (`0x1419C95BF`). The lights themselves are not drawn.
+- Two more render commands write through the block the graphics allocator refuses (`0x1419C8CB0`, `0x1419C9380`): added to `stubs.json`
+  `141957C50`; the frame layer has to be generated again for them.
+
+## 12. OPEN, with the next step
 
 1. **Faces.** The bones are found, not sent: GF's characters have no face bones (`skf_*` is bound to the head). Next: 31 bones under the head in `pes_character.cpp`, and
    their bind frames, as for the fingers, from a face at rest.

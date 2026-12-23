@@ -111,6 +111,7 @@ struct MatchFrame {
   MatchSound sound;
   MatchHands hands;
   MatchDebug debug;
+  uint32_t stadium = 0;  // where PES plays the match: its scenes' cameras stand on this stadium's stands
 };
 
 }  // namespace pes
