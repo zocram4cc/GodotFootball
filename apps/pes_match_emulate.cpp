@@ -110,7 +110,9 @@ void Found(uint64_t va) {
 
 // Runs from g_entry until the code returns to C++: like a translated function it leaves the return address on top of the stack.
 void Emulate(PesState& s) {
-  uint64_t pc = g_entry;
+  const uint64_t entered = g_entry;
+  uint64_t pc = entered;
+  const uint64_t entry_rsp = s.gpr[RSP];  // a return to C++ pops this slot or, out of a function's middle, one above it: words below are the code's own
   Found(pc);
   Run run, *const outer = g_run;
   for (;;) {
@@ -137,7 +139,7 @@ void Emulate(PesState& s) {
           pc = at;
           break;
         }
-        if (at == 0 || (InCode(at) && pes_behind_call(s, at))) {
+        if (slot >= entry_rsp && (at == 0 || (InCode(at) && pes_behind_call(s, at)))) {
           s.gpr[RSP] = slot;
           g_run = outer;
           return;
@@ -146,6 +148,11 @@ void Emulate(PesState& s) {
       }
       const auto held = g_held(at);
       if (!held) {
+        if (!InCode(at)) {
+          std::fprintf(stderr, "pes_match: emulator: the code entered at %#llx leaves PES's image for %#llx\n", static_cast<unsigned long long>(entered),
+                       static_cast<unsigned long long>(at));
+          std::abort();
+        }
         Found(at);
         if (call && !jump) run.calls.push_back(s.gpr[RSP]);
         pc = at;

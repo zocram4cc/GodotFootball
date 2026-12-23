@@ -501,7 +501,8 @@ PesDispatch Known(uint64_t va) {
 PesDispatch __wrap_lookup(uint64_t va) {
   if (const PesDispatch d = Known(va); d.fn) return d;
 #ifdef PES_EMULATE
-  if (const auto f = PesEmulate(va, [](uint64_t a) { return Known(a).fn; })) return {f};
+  if (va >= kPesCodeLow && va < kPesCodeHigh)  // elsewhere is a system call nobody models, or no address at all
+    if (const auto f = PesEmulate(va, [](uint64_t a) { return Known(a).fn; })) return {f};
 #endif
 #ifdef PES_GROW  // a development build: the script PES_GROW names translates what is missing into a library, and the match goes on
   char symbol[32], command[256];
@@ -540,6 +541,17 @@ void __wrap_pose(PesState& s) {
 void __wrap_rec(PesState& s) {
   KeepEvent(s.gpr[RDX]);
   __real_rec(s);
+}
+// Functions whose body the packer hides behind a check outside PES's image. That check is not run: what the function does is written out here. The
+// library's functions are weak symbols, so these stand in for them everywhere.
+// 0x1404AB5B0: the destructor of match::Analyze's records at +0x40 (constructor 0x1404AAFC0): plain values, and three objects without anything
+// of their own (their destructors 0x140456FD0, 0x140456FA0, 0x140457000 only set a base class's table). Nothing to give back.
+void pes_fn_1404AB5B0(PesState&) {}
+// 0x14041C8F0(match, rematch), called right after a match::Match is made and right before it goes: 7 bytes long, the length of `mov [rcx+disp32], dl; ret`,
+// and +0x7BC is the one byte the class reads (0x1404134EB: keep the data of both teams; 0x14041AC65: load all men at once) and nobody else sets.
+void pes_fn_14041C8F0(PesState& s) {
+  constexpr uint64_t kMatchIsRematch = 0x7BC;
+  s.wr(s.gpr[RCX] + kMatchIsRematch, uint8_t(s.gpr[RDX]), 1);
 }
 void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
@@ -586,7 +598,7 @@ void PressContinue() {
   else if (++shown == kBreakShown_frames) *reinterpret_cast<uint8_t*>(owner + kOwnerCommand) = kContinue;
 }
 
-#ifdef PES_GROW
+#ifdef PES_EMULATE
 void TraceOwner() {  // every change of the owner's state and step, and of the match's load step
   constexpr uint64_t kMatchLoadStep = 0x08;  // match::Match, a u32: 0 to 0x1C it loads, 0x1D it plays (docs/ports/pes-port-MatchLife.md 2)
   static uint32_t last = ~0u;
@@ -1104,7 +1116,7 @@ int main(int argc, char** argv) {
     Save();
     g_frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
     alarm(0);  // waiting for the reader is not looping
-#ifdef PES_GROW
+#ifdef PES_EMULATE
     TraceOwner();
 #endif
     Send(g_frame);
