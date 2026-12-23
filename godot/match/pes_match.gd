@@ -3,7 +3,8 @@ extends "res://match/match.gd"
 ## men play comes from the match too: a PES player number is his team's number times 100 plus his own.
 ## Args (after `--`): --pes21-root DIR --pes-state DIR [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
 ## [--home-kit N --away-kit N] [--edit-save FILE] [--ball ID] [--stadium N] [--follow MAN (0-24)] [--follow-scale S] [--camera-pose ...] as match.gd.
-## --debug: the debug overlay from the start (F3 switches it).
+## --debug: the debug overlay from the start (F3 switches it). F1: the coaches' keys. --coach-log FILE: where the match writes the coaches' orders
+## (else user://coach_orders.txt); --coach-play FILE: gives such a file's orders again.
 
 const DEFAULT_PROGRAM := "res://../build/apps/pes_match"
 const TEAM_ID_FACTOR := 100
@@ -13,6 +14,7 @@ const SIDE := 11
 # PES's FieldInfo +0x00 and +0x08 (docs/ports/pes-port-MatchInfo.md, G+0x2AA8): the lines' outer edges.
 const PITCH_HALF_LENGTH_M := 52.56
 const PITCH_HALF_WIDTH_M := 34.06
+const COACH_LOG := "user://coach_orders.txt"
 const MAX_LAG_TICKS := 3  # a slower machine plays slower; it does not try to catch up
 
 var pes_match: PesMatch
@@ -46,6 +48,10 @@ func _ready() -> void:
 			or (args.has("edit-save") and library.load_edit_save(args["edit-save"]) != OK):
 		get_tree().quit(1)
 		return
+	# The program inherits them (apps/pes_match_coach.hpp).
+	OS.set_environment("PES_COACH_LOG", String(args.get("coach-log", ProjectSettings.globalize_path(COACH_LOG))))
+	if args.has("coach-play"):
+		OS.set_environment("PES_COACH_PLAY", String(args["coach-play"]))
 	pes_match = PesMatch.new()
 	if not _start_match():
 		get_tree().quit(1)
@@ -72,6 +78,9 @@ func _ready() -> void:
 	var overlay := preload("res://match/hud/pes_debug_overlay.gd").new()
 	add_child(overlay)
 	overlay.setup(pes_match, args.has("debug"))
+	var coach := preload("res://match/hud/pes_coach.gd").new()
+	add_child(coach)
+	coach.setup(pes_match)
 	_sound.start(self)
 	_add_kept_picture()
 	_show_frame(0.0)
