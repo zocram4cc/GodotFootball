@@ -78,6 +78,14 @@ PES_GUARDED(1404896A0) {
 PES_GUARDED(140454100) { GetSecondCopy(s, 0xBC); }  // DemoInfo
 PES_GUARDED(14042AFF0) { GetSecondCopy(s, 0x10); }  // ESports
 PES_GUARDED(141A0BE50) { GetSecondCopy(s, 0x20); }  // RandomInfo
+// Setter of the 8-byte value at +0x10DC of a match record, handed over by address: the readable getter 0x140A556A0 gives it back the same way, and the
+// caller 0x141FB9040 reads it with that one further on.
+PES_GUARDED(140A57160) { At<uint64_t>(s.gpr[RCX] + 0x10DC) = At<uint64_t>(s.gpr[RDX]); }
+
+// Two setters of the match settings object (constructor 0x1414C2D60). 0x141FE20A0 hands over a number, by address, whose "none" is the constructor's
+// value of +0x148, and a word whose "none" is 0xFFFF; the readable getters 0x1414C33D0 and 0x1414C3170 are called together for the same pair.
+PES_GUARDED(1414C4810) { At<uint32_t>(s.gpr[RCX] + 0x148) = At<uint32_t>(s.gpr[RDX]); }
+PES_GUARDED(1414C4750) { At<uint16_t>(s.gpr[RCX] + 0x1B90) = uint16_t(s.gpr[RDX]); }
 
 // match::RecordListener's setter of the match::BallControl the caller hands over (match::Match +0x7B0). The captured listener has it at +0x48; its
 // neighbour 0x14042BC10 has set +0x40 (match::RecordControl) by then.
