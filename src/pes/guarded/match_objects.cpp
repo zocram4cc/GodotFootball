@@ -18,6 +18,7 @@ enum SoundParts : uint64_t {
   kSoundPartsBytes = 0x14,
 };
 void GetSwitch(PesState& s, uint64_t offset) { s.gpr[RAX] = At<uint8_t>(s.gpr[RCX] + offset); }
+void GetSecondCopy(PesState& s, uint64_t offset) { s.gpr[RAX] = At<uint64_t>(s.gpr[RCX] + 0x10) + offset; }
 
 // One observer of match::record::ObserverMatchStatus: its table, then its own words from +8 on. The tables are those of the captured match's object.
 void MakeObserver(PesState& s, uint64_t table, std::initializer_list<uint32_t> words) {
@@ -51,6 +52,68 @@ PES_GUARDED(14143C4C0) {
   uint32_t commentary = 0;
   while (commentary < std::size(kLanguageOfCommentary) && kLanguageOfCommentary[commentary] != uint32_t(s.gpr[RCX])) ++commentary;
   s.gpr[RAX] = commentary;
+}
+
+// Clear of ai::match::SubConceptSideChangeToWeakSide: step 0, three men 0xFF, time 0: what the method 0x1405654B0 sets back itself when the change is
+// given up, what the sibling's Clear 0x14056C470 does, and what both captured objects have.
+PES_GUARDED(140564660) {
+  const uint64_t concept_ = s.gpr[RCX];
+  At<uint32_t>(concept_ + 0x18) = 0;
+  for (const uint64_t man : {0x1C, 0x20, 0x24}) At<uint32_t>(concept_ + man) = 0xFF;
+  At<uint32_t>(concept_ + 0x28) = 0;
+}
+// Clear of the record the match's step object keeps at +0x7D0: the plain fields as its constructor 0x1404895F0 leaves them (the methods 0x14048AD20 and
+// 0x14048B2B0 write them afterwards). INF: that it leaves the random numbers at +8 and the reference at +0x40 alone, which own no plain value.
+PES_GUARDED(1404896A0) {
+  const uint64_t record = s.gpr[RCX];
+  At<uint32_t>(record) = 0;
+  At<uint8_t>(record + 0x30) = 0;
+  At<uint32_t>(record + 0x34) = 0;
+  At<uint16_t>(record + 0x38) = 0;
+}
+
+// match::registry::Copy<T> keeps a counter and two of its T at +0x10; the second entry of its table returns the second T. Where that starts is where the
+// readable commit function of the same class copies from: DemoInfo 0x140451010, RandomInfo 0x140435C50; ESports is destroyed (0x14042AEE0) as two of 12
+// bytes, and the captured one holds the same three words twice. The readable 0x1404540F0 is CameraSettings' own.
+PES_GUARDED(140454100) { GetSecondCopy(s, 0xBC); }  // DemoInfo
+PES_GUARDED(14042AFF0) { GetSecondCopy(s, 0x10); }  // ESports
+PES_GUARDED(141A0BE50) { GetSecondCopy(s, 0x20); }  // RandomInfo
+// Setter of the 8-byte value at +0x10DC of a match record, handed over by address: the readable getter 0x140A556A0 gives it back the same way, and the
+// caller 0x141FB9040 reads it with that one further on.
+PES_GUARDED(140A57160) { At<uint64_t>(s.gpr[RCX] + 0x10DC) = At<uint64_t>(s.gpr[RDX]); }
+
+// Two setters of the match settings object (constructor 0x1414C2D60). 0x141FE20A0 hands over a number, by address, whose "none" is the constructor's
+// value of +0x148, and a word whose "none" is 0xFFFF; the readable getters 0x1414C33D0 and 0x1414C3170 are called together for the same pair.
+PES_GUARDED(1414C4810) { At<uint32_t>(s.gpr[RCX] + 0x148) = At<uint32_t>(s.gpr[RDX]); }
+PES_GUARDED(1414C4750) { At<uint16_t>(s.gpr[RCX] + 0x1B90) = uint16_t(s.gpr[RDX]); }
+
+// Constructor of the seconds at +0x48 of the object app::sound::Match's constructor makes (0x14144C810): its owner, whose lock the methods take, as in the
+// sibling 0x14144C1A0, and a float the methods add to (0x141453F40), read (0x141453F90) and set (0x141453FE0): 0, as in the captured match.
+PES_GUARDED(141453F30) {
+  At<uint64_t>(s.gpr[RCX]) = s.gpr[RDX];
+  At<float>(s.gpr[RCX] + 8) = 0.0f;
+  s.gpr[RAX] = s.gpr[RCX];
+}
+
+// Constructor of the number at +0x58 of the same object: owner, and a word the methods read (0x14144C340) and set (0x14144C380). INF: 0, which hardly
+// matters: 0x14143BC90 sets it when the match has stadium announcements, whose scripts are the ones that ask for it.
+PES_GUARDED(14144C330) {
+  At<uint64_t>(s.gpr[RCX]) = s.gpr[RDX];
+  At<uint32_t>(s.gpr[RCX] + 8) = 0;
+  s.gpr[RAX] = s.gpr[RCX];
+}
+
+// Constructor of ten entries of 0x18 bytes in the application's state (+0x35780): number, four words "none", a switch; then the count and the entry last
+// found. The readable Clear 0x1414D4E10 writes the entries and the count so, the readable search 0x1414D4EC0 sets "none found" to -1, and the captured
+// one has nine untouched entries with these values.
+PES_GUARDED(1414D4DF0) {
+  constexpr uint64_t kEntries = 10, kEntryBytes = 0x18;
+  constexpr uint32_t kEntry[] = {0, ~0u, ~0u, ~0u, ~0u, 0};
+  const uint64_t list = s.gpr[RCX];
+  for (uint64_t i = 0; i < kEntries; ++i) std::memcpy(reinterpret_cast<void*>(list + i * kEntryBytes), kEntry, sizeof kEntry);
+  At<uint32_t>(list + 0xF0) = 0;
+  At<uint32_t>(list + 0xF4) = ~0u;
+  s.gpr[RAX] = list;
 }
 
 // match::RecordListener's setter of the match::BallControl the caller hands over (match::Match +0x7B0). The captured listener has it at +0x48; its
