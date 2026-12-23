@@ -189,33 +189,43 @@ std::optional<Rig> BuildRig(pes::PesVfs& vfs, std::string* error) {
       align[bone] = MinArc({0, 1, 0}, highLocal["tip_sk_head"]);
     }
   }
-  // Hands: the rotation that carries the render-pose fingers (hand_*.skl) onto
-  // PES's hand animation skeleton. The two are rigidly related (0.004 mm
-  // residual), so two direction pairs give it exactly. GF's palm convention
-  // (back of the hand +Y) sat 112 degrees from it.
-  for (const std::string side : {"_l", "_r"}) {
-    const std::string hand = "sk_hand" + side, tip = "skh_middle_dip" + side;
-    const std::string index = "skh_index_mata" + side, pinky = "skh_pinky_mata" + side;
-    align[hand] = FrameAlign(handRender[tip] - renderOf(hand), handAnimOffset(tip),
-                             handRender[index] - handRender[pinky], handAnimOffset(index) - handAnimOffset(pinky));
-  }
-  // Forearms inherit the hand's twist, corrected by the minimal arc that keeps
-  // their own position constraint exact.
-  for (const char* side : {"_l", "_r"}) {
-    const std::string forearm = std::string("sk_forearm") + side, hand = std::string("sk_hand") + side;
-    const D3 a = renderOf(hand) - renderOf(forearm), t = animPos[hand] - animPos[forearm];
-    align[forearm] = Mul(MinArc(Rot(align[hand], a), t), align[hand]);
-  }
+  // The joints of a limb turn about one shared axis, the z axis of their binds (equal to 1e-6 in body.skl), and it stays shared in the
+  // anim pose: PES's own joint frames there say so (docs/re/pes-re-collision.md 4) and every body clip bends the elbow about it alone.
+  // The minimal arcs above leave the turn about the bone open; this axis settles it. The hand points at its Fox tip helper.
+  auto bindAxis = [&](const std::string& bone, size_t axis) {
+    const auto& r = bodyRot.at(bone);
+    return D3{r[axis], r[axis + 3], r[axis + 6]};
+  };
+  for (const std::string side : {"_l", "_r"})
+    for (const auto& [limb, middle, end] : {std::array<std::string, 3>{"sk_thigh", "sk_leg", "sk_foot"}, {"sk_upperarm", "sk_forearm", "sk_hand"}}) {
+      const D3 hinge = Rot(align.at(limb + side), bindAxis(limb + side, 2));
+      for (const std::string& bone : {middle + side, end + side}) {
+        const bool hand = end == "sk_hand" && bone == end + side;
+        const D3 along = bindAxis(bone, 0);
+        align[bone] = FrameAlign(along, hand ? highLocal["tip_sk_hand" + side] : Rot(align[bone], along), bindAxis(bone, 2), hinge);
+      }
+    }
 
-  // Fingers sit on the hand animation skeleton and turn with the hand.
+  // Fingers turn with the hand. PES authored their skeleton in the hand's own frame, not in the T-pose's: `toSkeleton` carries the
+  // render-pose fingers onto it exactly (0.004 mm residual), and the hand's W leads from there to the anim pose, palm down.
+  // The right hand mirrors the left one in x.
+  const std::string tip = "skh_middle_dip_l", index = "skh_index_mata_l", pinky = "skh_pinky_mata_l";
+  const DQ toSkeleton = FrameAlign(handRender[tip] - renderOf("sk_hand_l"), handAnimOffset(tip),
+                                   handRender[index] - handRender[pinky], handAnimOffset(index) - handAnimOffset(pinky));
+  const DQ left = Mul(align["sk_hand_l"], {-toSkeleton.x, -toSkeleton.y, -toSkeleton.z, toSkeleton.w});
+  const DQ turns[2] = {left, {left.x, -left.y, -left.z, left.w}};
   for (const auto& n : names) {
     if (n.pesBone.rfind("skh_", 0) != 0) continue;
-    const std::string hand = n.pesBone.back() == 'l' ? "sk_hand_l" : "sk_hand_r";
+    const bool right = n.pesBone.back() == 'r';
+    const std::string hand = right ? "sk_hand_r" : "sk_hand_l";
     align[n.pesBone] = align[hand];
-    animPos[n.pesBone] = animPos[hand] + handAnimOffset(n.pesBone);
+    animPos[n.pesBone] = animPos[hand] + Rot(turns[right], handAnimOffset(n.pesBone));
   }
 
   Rig rig;
+  for (const bool right : {false, true})
+    rig.handSkeletonTurn[right] = {float(turns[right].x), float(turns[right].y), float(turns[right].z), float(turns[right].w)};
+
   std::unordered_map<std::string, int> idOf;
   for (const auto& n : names) {
     RigBone b;

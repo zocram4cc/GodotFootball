@@ -16,7 +16,8 @@ The match that runs today ([../architecture.md](../architecture.md)).
 |[`pes-port-MatchCamera.md`](pes-port-MatchCamera.md)|PES's cameras, replay, goal scenes, wipes, hands, the entrance|current; open: faces, end of the wipe, replay banner, depth of field, net shake|
 |[`pes-port-MatchHud.md`](pes-port-MatchHud.md)|PES's HUD, popup screens, names, debug overlay|current; open: parts of the popups, power gauge|
 |[`pes-port-MatchPeople.md`](pes-port-MatchPeople.md)|how the 25 men are dressed|current; open: flag cloth, captain's armband, accessories|
-|[`pes-port-ManDetails.md`](pes-port-ManDetails.md)|the ball's turn, a man's face pack and boots, eyes and mouth, the hands|current; open: bright rim on some eyelids|
+|[`pes-port-ManDetails.md`](pes-port-ManDetails.md)|the ball's turn, a man's face pack and boots, eyes and mouth, the hands|current; hands corrected by HandsAndHair|
+|[`pes-port-HandsAndHair.md`](pes-port-HandsAndHair.md)|the turn of hands and forearms, hair, beards, boots and metal|current; open: the hair's blur, glass|
 |[`pes-port-MatchAudience.md`](pes-port-MatchAudience.md)|the crowd|current; open: choice of pose groups, other crowd animations, chairs and flags|
 |[`pes-port-MatchAudio.md`](pes-port-MatchAudio.md)|PES's sounds in its match|current; open: footsteps, voices, chants, announcer|
 |[`pes-port-MatchGrass.md`](pes-port-MatchGrass.md)|3D grass and corner flags|current|
