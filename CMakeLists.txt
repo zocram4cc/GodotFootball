@@ -112,7 +112,7 @@ if(_pes_frame_layer)
   # What stands in the place of translated functions, written by hand (src/pes/pes_replace.hpp). Bit for bit PES's arithmetic: no fused steps.
   set(_pes_by_hand src/pes/ball_flight/flight.cpp src/pes/ball_flight/ground.cpp src/pes/ball_flight/track.cpp src/pes/ball_flight/pes_adapter.cpp)
   set_source_files_properties(${_pes_by_hand} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-  add_executable(pes_match apps/pes_match.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_popups.cpp src/pes/vfs.cpp src/pes/cpk.cpp
+  add_executable(pes_match apps/pes_match.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_popups.cpp src/pes/vfs.cpp src/pes/cpk.cpp
                  ${_pes_by_hand})
   if(TARGET pes_layer)
     set_target_properties(pes_match PROPERTIES EXCLUDE_FROM_ALL ON)
@@ -123,7 +123,7 @@ if(_pes_frame_layer)
   target_link_libraries(pes_match PRIVATE ${_pes_frame_layer})
   target_link_options(pes_match PRIVATE -static-pie LINKER:--wrap=_Z19pes_dispatch_lookupm LINKER:--wrap=_Z20pes_dispatch_missingm LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState
-                      LINKER:--wrap=_Z16pes_fn_140A3DC40R8PesState
+                      LINKER:--wrap=_Z16pes_fn_140A3DC40R8PesState LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState
                       LINKER:--wrap=_Z16pes_fn_140E5A870R8PesState LINKER:--wrap=_Z16pes_fn_140E8FAF0R8PesState
                       LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState
                       LINKER:--wrap=_Z24pes_service_fs_op_createR8PesState LINKER:--wrap=_Z25pes_service_fs_op_destroyR8PesState)

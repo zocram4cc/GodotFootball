@@ -36,6 +36,7 @@
 #include <vector>
 
 #include "pes/match_frame.hpp"
+#include "pes_match_coach.hpp"
 #include "pes_match_debug.hpp"
 #include "pes_match_drawing.hpp"
 #include "pes_match_emulate.hpp"
@@ -1065,6 +1066,7 @@ int main(int argc, char** argv) {
     const auto began = std::chrono::steady_clock::now();
     for (const Later& l : later)
       if (l.frame == g_frame) std::memcpy(reinterpret_cast<void*>(l.va), &l.value, sizeof l.value);
+    ReadCoach(g_frame);
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
     AnswerLightPackages();
     ReadFiles();
