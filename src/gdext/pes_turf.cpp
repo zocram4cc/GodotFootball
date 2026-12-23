@@ -24,6 +24,9 @@ constexpr const char* TILE_MODEL = "Asset/model/bg/common/turf3d/#Win/turf3dtexl
 constexpr const char* FIN_TEXTURE = "Asset/model/bg/common/turf3d/sourceimages/#windx11/grassfin_bsm_alp.ftex";
 constexpr const char* TURF_SHADER = "res://shaders/pes_turf3d.gdshader";
 constexpr const char* PITCH_SHADER = "res://shaders/pes_pitch.gdshader";
+constexpr const char* DECAL_SHADER = "res://shaders/pes_blin_decal.gdshader";
+constexpr const char* PAINT_MATERIAL = "pitch_scratch";  // the decal with a pitch's painted marks
+constexpr float PAINT_UV_TOLERANCE = 1e-3f;
 constexpr const char* PITCH_ROLES[] = {"Base_Tex_SRGB", "NormalMap_Tex_NRM", "Base_Tex_2_SRGB", "SlopeTable_Tex_LIN",
                                        "Grain_Tex_LIN"};
 constexpr int INSTANCE_FLOATS = 12;            // a 3x4 transform
@@ -31,16 +34,49 @@ constexpr float TILE_REACH_M = 0.45f;          // the fin tile's corner (0.319, 
 constexpr int GRID_X = 281, GRID_Z = 159;      // 0x141A34860: slots of the turn table over the turf
 constexpr int GRID_MID_X = 140, GRID_MID_Z = 79;
 
-Ref<ShaderMaterial> FindPitchMaterial(Node* node) {
+struct Surface {
+  Ref<Mesh> mesh;
+  int index = 0;
+  Ref<ShaderMaterial> material;
+};
+
+// The first surface drawn with this shader (and this material name, when given).
+Surface FindSurface(Node* node, const String& shader, const String& name = String()) {
   if (auto* mi = Object::cast_to<MeshInstance3D>(node); mi && mi->get_mesh().is_valid()) {
     for (int s = 0; s < mi->get_mesh()->get_surface_count(); ++s) {
       Ref<ShaderMaterial> m = mi->get_mesh()->surface_get_material(s);
-      if (m.is_valid() && m->get_shader().is_valid() && m->get_shader()->get_path() == String(PITCH_SHADER)) return m;
+      if (m.is_valid() && m->get_shader().is_valid() && m->get_shader()->get_path() == shader &&
+          (name.is_empty() || m->get_name() == name))
+        return {mi->get_mesh(), s, m};
     }
   }
   for (int i = 0; i < node->get_child_count(); ++i)
-    if (Ref<ShaderMaterial> m = FindPitchMaterial(node->get_child(i)); m.is_valid()) return m;
+    if (Surface s = FindSurface(node->get_child(i), shader, name); s.material.is_valid()) return s;
   return {};
+}
+
+// A flat decal's texture coordinate as a function of the ground: u = x * r.x + r.y, v = z * r.z + r.w. Nothing when
+// the mesh is not laid out that way.
+std::optional<Vector4> GroundToUv(const Surface& decal) {
+  const Array arrays = decal.mesh->surface_get_arrays(decal.index);
+  const PackedVector3Array pos = arrays[Mesh::ARRAY_VERTEX];
+  const PackedVector2Array uv = arrays[Mesh::ARRAY_TEX_UV];
+  if (pos.is_empty() || uv.size() != pos.size()) return std::nullopt;
+  int x0 = 0, x1 = 0, z0 = 0, z1 = 0;
+  for (int i = 0; i < pos.size(); ++i) {
+    if (pos[i].x < pos[x0].x) x0 = i;
+    if (pos[i].x > pos[x1].x) x1 = i;
+    if (pos[i].z < pos[z0].z) z0 = i;
+    if (pos[i].z > pos[z1].z) z1 = i;
+  }
+  if (pos[x0].x == pos[x1].x || pos[z0].z == pos[z1].z) return std::nullopt;
+  const float su = (uv[x1].x - uv[x0].x) / (pos[x1].x - pos[x0].x), sv = (uv[z1].y - uv[z0].y) / (pos[z1].z - pos[z0].z);
+  const Vector4 r(su, uv[x0].x - pos[x0].x * su, sv, uv[z0].y - pos[z0].z * sv);
+  for (int i = 0; i < pos.size(); ++i)
+    if (std::fabs(pos[i].x * r.x + r.y - uv[i].x) > PAINT_UV_TOLERANCE ||
+        std::fabs(pos[i].z * r.z + r.w - uv[i].y) > PAINT_UV_TOLERANCE)
+      return std::nullopt;
+  return r;
 }
 
 float SnapToTile(float v) { return std::floor(2.0f * v + pes::TURF_TILE_M) * pes::TURF_TILE_M; }  // 0x141A3725A
@@ -51,7 +87,7 @@ pes::Vec3 ToPes(const Vector3& v) { return {float(v.x), float(v.y), float(v.z)};
 
 Error PesTurf::build(const Ref<PesLibrary>& library, Node* stadium) {
   if (library.is_null() || stadium == nullptr) return ERR_INVALID_PARAMETER;
-  const Ref<ShaderMaterial> pitch = FindPitchMaterial(stadium);
+  const Ref<ShaderMaterial> pitch = FindSurface(stadium, PITCH_SHADER).material;
   if (pitch.is_null()) return ERR_DOES_NOT_EXIST;
   std::string err;
   const auto blob = library->vfs().Read(TILE_MODEL, &err);
@@ -86,6 +122,14 @@ Error PesTurf::build(const Ref<PesLibrary>& library, Node* stadium) {
   mat->set_shader(ResourceLoader::get_singleton()->load(TURF_SHADER));
   for (const char* role : PITCH_ROLES) mat->set_shader_parameter(role, pitch->get_shader_parameter(role));
   mat->set_shader_parameter("Grass_DiffuseMap_Tex_SRGB", fin);
+  if (const Surface paint = FindSurface(stadium, DECAL_SHADER, PAINT_MATERIAL); paint.material.is_valid()) {
+    if (const auto toUv = GroundToUv(paint)) {
+      mat->set_shader_parameter("paint", paint.material->get_shader_parameter("Base_Tex_SRGB"));
+      mat->set_shader_parameter("paint_uv", *toUv);
+    } else {
+      UtilityFunctions::push_warning("PES pitch paint is not laid flat over the ground: the grass stays unpainted");
+    }
+  }
   mesh->surface_set_material(0, mat);
 
   Ref<MultiMesh> mm;
