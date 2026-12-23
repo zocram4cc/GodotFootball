@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""layer_list.py: layer_addresses.txt, the functions the library of a whole PES frame holds (tools/build_pes_layer.sh builds it).
+
+One address a line (hex, sorted, each once) after a `# image` line: the hash of the image the addresses are of. They are no use for
+another one, so every reader compares it (check_image).
+
+Usage: layer_list.py --exe PES_EXE LAYER_DIR...   adds every LAYER_DIR/*/pes_fn_<VA>.cpp (more.py's and gen_translated.py --whole's output)
+"""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import re
+import struct
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+IMPORT_DIR = os.path.join(HERE, "..", "..", "pes21_import")
+sys.path[:0] = [HERE, IMPORT_DIR]
+import full_snapshot  # noqa: E402
+import verify_image  # noqa: E402
+
+LIST = os.path.join(HERE, "layer_addresses.txt")
+FUNCTION_FILE = re.compile(r"pes_fn_([0-9A-F]+)\.cpp")
+PAGE = full_snapshot.PAGE
+
+
+def image_id(exe):
+    """The hash of what every dump of the same game holds alike: all sections but .data (the game's variables), the sites the game
+    patches in itself taken as zero (image_hashes.json's masks, .impdata's volatile pages)."""
+    with open(os.path.join(IMPORT_DIR, "image_hashes.json")) as f:
+        masks = {name: [(int(va, 16), size) for va, size in s.get("mask", ())] for name, s in json.load(f)["sections"].items()}
+    masks[full_snapshot.IMPDATA.decode()] = [(verify_image.BASE + rva, PAGE) for rva in full_snapshot.IMPDATA_VOLATILE_RVA]
+    whole = hashlib.sha256()
+    for name, va, size in verify_image.section_bounds(exe):
+        if name != ".data":
+            whole.update(("%s %x %x %s\n" % (name, va, size, verify_image.hash_range(exe, va, size, masks.get(name, ())))).encode())
+    return whole.hexdigest()
+
+
+def check_image(exe, made_for):
+    """Ends the program with one sentence unless exe is the image whose image_id is made_for; made_for None takes any image. Returns its id."""
+    if not os.path.isfile(exe):
+        raise SystemExit("there is no file %s: --exe takes the dump of the running game (tools/pes21_import/README.md)" % exe)
+    try:
+        found = image_id(exe)
+    except (SystemExit, struct.error):  # verify_image's words for a file that is short or has no PE header
+        raise SystemExit("%s is not an image of the running game: make one with tools/pes21_import/dump_image.py" % exe) from None
+    if made_for not in (None, found):
+        raise SystemExit("%s is another image than the one the address list was made for: its hash is %s, the list's is %s" % (exe, found, made_for))
+    return found
+
+
+def read(path=LIST):
+    """(the image_id the list was made for, its addresses in order)."""
+    with open(path) as f:
+        head, *lines = f.read().splitlines()
+    made_for = re.fullmatch(r"# image ([0-9a-f]{64})", head)
+    if not made_for:
+        raise SystemExit("%s does not begin with the `# image` line" % path)
+    before = ""
+    for line in lines:
+        if not re.fullmatch(r"1[0-9A-F]{8}", line) or line <= before:
+            raise SystemExit("%s: %r is no address, or not above the one before it (%s)" % (path, line, before))
+        before = line
+    return made_for[1], lines
+
+
+def add(exe, addresses, path=LIST):
+    """Adds the addresses to the list (one made for exe, or none yet) and returns how many it lacked. One writer at a time."""
+    folder = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY)
+    try:
+        fcntl.flock(folder, fcntl.LOCK_EX)
+        made_for, held = read(path) if os.path.exists(path) else (None, [])
+        made_for = check_image(exe, made_for)
+        whole = sorted(set(held) | set(addresses))
+        with open(path + ".new", "w") as f:
+            f.write("\n".join(["# image " + made_for] + whole) + "\n")
+        os.replace(path + ".new", path)
+    finally:
+        os.close(folder)
+    return len(whole) - len(held)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--exe", required=True, help="the image the layers were translated from")
+    ap.add_argument("--list", default=LIST)
+    ap.add_argument("layers", nargs="+", metavar="LAYER_DIR")
+    args = ap.parse_args()
+    found = {m[1] for layer in args.layers for _, _, names in os.walk(layer) for m in map(FUNCTION_FILE.fullmatch, names) if m}
+    new = add(args.exe, found, args.list)
+    print("%d addresses, %d of them new" % (len(read(args.list)[1]), new))
+
+
+if __name__ == "__main__":
+    main()

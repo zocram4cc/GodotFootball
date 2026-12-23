@@ -33,24 +33,54 @@ The old formula, `sunLux` x pi x `skyColorSunScale`, is the sun of the sky pictu
 At the captured moment (stadium 33, PES's camera, first frame) GF's metered luminance is 191.5, PES's 193.7 (0.1422 at EV -10.41): GF would
 settle at EV -10.39. One moment only. The law is slow near its target, in PES as in GF, so single frames can differ by some tenths of an EV.
 
-## Measured (linear, same cameras as `pes-port-MatchGround.md`, stands full, 60 frames, so not quite settled)
+## Measured (linear, same cameras as `pes-port-MatchGround.md`, stands full, 240 frames, so settled)
 
-| | PES st029 | before the sun | after | PES st021 | before the sun | after |
-|---|---|---|---|---|---|---|
-| Grass G | 0.127 | 0.150 | 0.125 | 0.146 | 0.250 | 0.162 |
-| Grass R/G | 0.54 | 0.58 | 0.51 | 0.60 | 0.61 | 0.65 |
-| Grass B/G | 0.08 | 0.10 | 0.12 | 0.07 | 0.03 | 0.07 |
-| Line / grass, G | 7.7 | 5.4 | 4.5 | 6.9 | 4.0 | 6.0 |
-| Stripe contrast, G | 0.055 | 0.079 | 0.086 | 0.068 | 0.094 | 0.076 |
-| Shaded / lit grass, R G B | no shade in view | | | 0.36 0.49 0.59 | not measured | 0.48 0.59 0.50 |
+| | PES st029 | GF | PES st021 | GF before the unlit materials | GF now |
+|---|---|---|---|---|---|
+| Grass G | 0.127 | 0.095 | 0.146 | 0.147 | 0.122 |
+| Grass R/G | 0.54 | 0.43 | 0.60 | 0.65 | 0.64 |
+| Line / grass, G | 7.7 | 6.4 | 6.9 | 6.0 | 5.9 |
+| Stripe contrast, G | 0.055 | 0.095 | 0.068 | 0.079 | 0.086 |
+| Shaded / lit grass, G | no edge in view | | 0.49 | | 0.36 |
+| Shadow edge, width | | | 0.5 m | | 0.5 m (4.25 m before) |
+| Shadow edge, z | | | -29.75 | | -28.75 |
 
-- The shade on stadium 21 is a slope over 5 m in GF and a sharp edge in PES, so GF's darkest strip is not full shade. The values alone predict
-  0.31 0.42 0.66.
-- PES's stadium 29 frame has other paint (dashes) than the installed pitch, so its line ratio may come from another texture.
+- Stadium 21 fell from 0.147 to 0.122 because its sky box, now as bright as PES makes it, shows through the strip where PES has the ad boards.
+  GF does not draw those, so the exposure closes.
+- On stadium 29 GF has the whole view in the end stand's shade. Whether PES's frame has it too cannot be seen in the picture.
+
+## Shadows
+
+- **Edge.** PES's filter is 8 taps within two texels, or the precomputed map (`SSLighting_Sun_PrecomputeShadow`); neither widens with distance, and the
+  disk of the sun row, cb3[1].w, is 0 in the capture. GF had given the sun a 2 degree disk.
+- **Who casts.** The first two bytes of an fmdl mesh record are flags. Read off 38,000 meshes of the install: shadow bit 0x01 is on painted shadows, eye
+  occlusion, head shells and sky boxes, so it means "casts none"; alpha bit 0x20 two-sided, 0x80 alpha test, 0x10 blended.
+- Stands are one-sided and still stop the sun from behind. Inferred: drawn so, GF's shadow on stadium 21 is PES's solid band; otherwise it has holes.
+
+## Unlit materials (`fox3DFW_*_NDR`)
+
+`fox3dfw_constant` multiplies its colour by the exposure (cb2[23].z), the `_NDR` shaders do not: they write display values. `fox3DFW_Constant_NDR`
+also uses its texture (`Base_Tex_LIN`) without the sRGB decode. GF exposes the frame later, so `pes_constant.gdshaderinc` divides by the exposure, which
+`PesPostEffect` publishes as the global `pes_exposure`. Before, they came out black: the wings and panel of man 72110 (boots pack k0602), the club
+discs of 74902 and 74906, sky boxes.
+
+Those parts hang on bones that neither PES's skeleton nor the pack's has (`props_bone`, `dsk_markerp`). They stay at the man's place, as PES's stadium 29
+frame shows; GF had put them on the nearest joint.
+
+## Stadium 33, the stadium of the captured match
+
+- The white and blue area behind the far touchline is the mod's own water: mesh `Water` of `st033_center1.fmdl`, texture `st033/.../water.ftex`, a pale
+  blue pattern with white veins. The trees are `leaves.ftex` and `brush.ftex`, nearly pure green.
+- The pitch is olive because of the light: 17:30 on 6 March, red 1.4 times green. Its R/G is 0.59 to 0.62; PES's own frame of stadium 21, under the
+  same light, has 0.60.
+- The capture holds no picture: every GPU mapping is a hole in it. So stadium 33 is compared by numbers only.
 
 ## Open, the largest first
 
-1. **Occlusion** (t13) multiplies the whole sum in PES; GF has none. Next: decode the SSAO passes.
-2. **Shadow edge of the near stand.** PES filters a precomputed shadow map for the stadium (`SSLighting_Sun_PrecomputeShadow`, only its start read); GF's
-   edge is 5 m wide (light_angular_distance 2 degrees and a blur of 2.5). Next: read the filter's taps and radius there.
-3. Not started: the selected man's ring under the blades; the black wedge beside the goal line.
+1. **Shade is too dark**: 0.36 of the lit grass, PES 0.49. The sun and sky values alone give 0.42. Not explained. Next: the floor cb3[7].x (0.25 in the
+   capture), which the sun pass applies to its specular only, and light bounced from the stands.
+2. **Occlusion** (t13) multiplies the whole sum in PES; GF has none. Next: decode the SSAO passes.
+3. **The sky where the sun is down** (19 rigs at latitude 45, longitude 90): PES gives the sky only `moonLux`, GF a full sun. Done alone, that would turn
+   the sky black wherever the stadium brings no sky of its own, because GF does not draw PES's sky dome. Next: draw `sky_dome.fmdl`, then correct it.
+4. **Ad boards** are not drawn; see stadium 21 above.
+5. The stripes; the black wedge beside the goal line.
