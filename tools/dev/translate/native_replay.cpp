@@ -206,6 +206,20 @@ void AnswerTheSystem() {
     std::memset(section + 8, 0xFF, 4);  // LockCount: free
     return 1;
   };
+  static const auto spin_lock = [](uint8_t* section, uint32_t spins) __attribute__((ms_abi)) -> uint32_t {
+    constexpr uint64_t kSpinCount = 0x20;
+    lock(section);
+    *(uint64_t*)(section + kSpinCount) = spins;
+    return 1;
+  };
+  // The clocks and the thread's number: the values of the layer's models. A clock that differs moves what PES times, and all that follows.
+  static const auto counter = [](uint64_t* count) __attribute__((ms_abi)) -> uint32_t { *count = 0; return 1; };
+  static const auto thread = []() __attribute__((ms_abi)) -> uint32_t { return 36; };
+  static const auto seconds = [](uint64_t* out) __attribute__((ms_abi)) -> uint64_t {
+    constexpr uint64_t kTime = 1794205125;
+    if (out) *out = kTime;
+    return kTime;
+  };
   static const auto alloc = [](uint8_t* at, uint64_t size, uint32_t type, uint32_t) __attribute__((ms_abi)) -> void* {
     if (type & kMemReset) return at;
     if (at && !(type & kMemReserve)) return at;  // commits a part of a reserve, which is backed already
@@ -220,6 +234,14 @@ void AnswerTheSystem() {
   using Alloc = void*(__attribute__((ms_abi)) *)(uint8_t*, uint64_t, uint32_t, uint32_t);
   using Yes = uint32_t(__attribute__((ms_abi)) *)(void*);
   for (uint64_t slot : {0x14252F210, 0x14252F338, 0x14252F440, 0x14252FDD8, 0x15B960C40, 0x15B960C30, 0x15B960C38, 0x15B961838}) *(Any*)slot = (Any)(Lock)lock;
+  using SpinLock = uint32_t(__attribute__((ms_abi)) *)(uint8_t*, uint32_t);
+  using Counter = uint32_t(__attribute__((ms_abi)) *)(uint64_t*);
+  using Thread = uint32_t(__attribute__((ms_abi)) *)();
+  using Seconds = uint64_t(__attribute__((ms_abi)) *)(uint64_t*);
+  for (uint64_t slot : {0x14252F440, 0x15B960C38}) *(Any*)slot = (Any)(SpinLock)spin_lock;
+  for (uint64_t slot : {0x14252F430, 0x15B960D08}) *(Any*)slot = (Any)(Counter)counter;
+  for (uint64_t slot : {0x14252F388, 0x15B960A98}) *(Any*)slot = (Any)(Thread)thread;
+  for (uint64_t slot : {0x142530698, 0x15B960738}) *(Any*)slot = (Any)(Seconds)seconds;
   for (uint64_t slot : {0x14252F6D8, 0x15B960EA8}) *(Any*)slot = (Any)(Alloc)alloc;
   for (uint64_t slot : {0x14252F6D0, 0x15B960EB0, 0x14252F368, 0x15B9609D8}) *(Any*)slot = (Any)(Yes)yes;  // VirtualFree, DeleteCriticalSection
   // One thread: a new handle is a number, a signal succeeds, a wait that may end by itself does (WAIT_TIMEOUT), an endless one is done.
