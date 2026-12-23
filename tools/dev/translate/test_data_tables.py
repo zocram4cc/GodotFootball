@@ -112,7 +112,7 @@ class DataTables(unittest.TestCase):
             def return_va(self):
                 return self.ret
         stub = driver.MODEL_MAP["0x141957C50"]
-        self.assertEqual(len(stub["blocks"]), 5)
+        self.assertEqual(len(stub["blocks"]), 7)
         call = lambda ret: g.xlate.Emitter.emit_branch(Body(ret), "CALL", ["0x141957c50"], ret - 5, {"stubs": {"0x141957C50": stub}})
         self.assertIn("pes_service_gfx_device_block(s);", call(0x1419C9332))
         self.assertIn("pes_service_gfx_device_alloc(s);", call(0x14195BD65))

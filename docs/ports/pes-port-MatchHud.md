@@ -146,5 +146,6 @@ That setting has not been seen to work yet: the only run with it ended at frame 
   `call 1 29 140e31330 142bd58f8`, `call 1 29 140e31330 142bd4fa8`, `at 30 3219c78 e`, `at 30 3219d44 0`, `at 30 2017ebe4 83000001`, `at 30 329d0f04 0`,
   `at 6359 329d0f04 1` (6359: the entrance's end in that run).
 
-**Next:** the run stops at frame 30 at 0x1400FFF50, which the layer lacks: run this start with `pes_match_grow` and commit the grown address list. Then name the two
+**Next:** with the functions this start reaches in the layer's list, the run plays the entrance and stops at frame 6358, at its end, with `untranslated (0x40e828244c8d4830)`: no
+function, a call through a bad pointer. The entrance without these lines ([MatchCamera](pes-port-MatchCamera.md) 11) runs on. Find that call, name the two
 `Enter` files as sources in `pes_match_hud.gd`, see whether `kPopupFields` (48) holds a line-up, and look at the pictures.
