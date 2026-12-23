@@ -87,6 +87,19 @@ PES_GUARDED(140A57160) { At<uint64_t>(s.gpr[RCX] + 0x10DC) = At<uint64_t>(s.gpr[
 PES_GUARDED(1414C4810) { At<uint32_t>(s.gpr[RCX] + 0x148) = At<uint32_t>(s.gpr[RDX]); }
 PES_GUARDED(1414C4750) { At<uint16_t>(s.gpr[RCX] + 0x1B90) = uint16_t(s.gpr[RDX]); }
 
+// Constructor of ten entries of 0x18 bytes in the application's state (+0x35780): number, four words "none", a switch; then the count and the entry last
+// found. The readable Clear 0x1414D4E10 writes the entries and the count so, the readable search 0x1414D4EC0 sets "none found" to -1, and the captured
+// one has nine untouched entries with these values.
+PES_GUARDED(1414D4DF0) {
+  constexpr uint64_t kEntries = 10, kEntryBytes = 0x18;
+  constexpr uint32_t kEntry[] = {0, ~0u, ~0u, ~0u, ~0u, 0};
+  const uint64_t list = s.gpr[RCX];
+  for (uint64_t i = 0; i < kEntries; ++i) std::memcpy(reinterpret_cast<void*>(list + i * kEntryBytes), kEntry, sizeof kEntry);
+  At<uint32_t>(list + 0xF0) = 0;
+  At<uint32_t>(list + 0xF4) = ~0u;
+  s.gpr[RAX] = list;
+}
+
 // match::RecordListener's setter of the match::BallControl the caller hands over (match::Match +0x7B0). The captured listener has it at +0x48; its
 // neighbour 0x14042BC10 has set +0x40 (match::RecordControl) by then.
 PES_GUARDED(14042BBF0) { At<uint64_t>(s.gpr[RCX] + 0x48) = s.gpr[RDX]; }
