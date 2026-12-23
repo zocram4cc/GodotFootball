@@ -12,6 +12,7 @@ import concurrent.futures
 import glob
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -21,7 +22,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import layer_list  # noqa: E402
 
-RUNTIME = os.path.join(HERE, "..", "..", "..", "src", "pes", "translated")  # the headers the generated code includes, and pes_native.cpp
+REPO = os.path.join(HERE, "..", "..", "..")
+RUNTIME = os.path.join(REPO, "src", "pes", "translated")  # the headers the generated code includes, and pes_native.cpp
 LEDGER = os.path.join(HERE, "..", "ledger", "universe.json")  # pdata.py's function starts
 COMPILE = ["clang++", "-std=c++20", "-O1", "-fPIE", "-w", "-I" + RUNTIME, "-c"]
 UNIT_FUNCTIONS, UNIT_MAX = 64, 256
@@ -43,11 +45,24 @@ def contents(paths):
     return out
 
 
-def groups(addresses):
+def wrapped_functions():
+    """The functions pes_match puts its own in front of (the linker's --wrap)."""
+    with open(os.path.join(REPO, "CMakeLists.txt")) as f:
+        return frozenset(re.findall(r"--wrap=_Z16pes_fn_([0-9A-F]{9})R8PesState", f.read()))
+
+
+def groups(addresses, wrapped):
     """The addresses in runs of about UNIT_FUNCTIONS. An address's own value says whether a run ends with it, so a new address changes the
-    run it falls in and no other (counted runs would all shift behind it)."""
+    run it falls in and no other (counted runs would all shift behind it). A wrapped function is a run of its own: --wrap redirects only
+    the calls that come from other objects."""
     run = []
     for va in addresses:
+        if va in wrapped:
+            if run:
+                yield run
+            yield [va]
+            run = []
+            continue
         run.append(va)
         if zlib.crc32(va.encode()) % UNIT_FUNCTIONS == 0 or len(run) == UNIT_MAX:
             yield run
@@ -84,7 +99,8 @@ def translated_units(exe, image, addresses, out, jobs):
     """The names of the units of the listed functions and their dispatch table; translates unless `units.txt` was made from the same input."""
     sources = [p for p in glob.glob(os.path.join(HERE, "*.py")) + glob.glob(os.path.join(HERE, "*.json"))
                if not os.path.basename(p).startswith(("test_", "results"))]
-    key = digest(image, *addresses, *contents(sources + [LEDGER]))
+    wrapped = wrapped_functions()
+    key = digest(image, *addresses, *sorted(wrapped), *contents(sources + [LEDGER]))
     listing = os.path.join(out, "units.txt")
     if os.path.exists(listing):
         with open(listing) as f:
@@ -100,9 +116,10 @@ def translated_units(exe, image, addresses, out, jobs):
         if not os.path.exists(path):
             put(path, text)
 
+    unit(gen_dispatch.text(addresses, gen_dispatch.natives()))  # first: it takes longest to compile
     held = frozenset("0x" + va for va in addresses)
     with concurrent.futures.ProcessPoolExecutor(jobs, initializer=load_translator, initargs=(exe, held)) as pool:
-        for result in pool.map(translate_run, groups(addresses)):
+        for result in pool.map(translate_run, groups(addresses, wrapped)):
             failed += [why for _, why in result if why]
             unit("".join(text for text, _ in result if text))
             done += len(result)
@@ -110,7 +127,6 @@ def translated_units(exe, image, addresses, out, jobs):
                 print("translated %d of %d functions" % (done, len(addresses)), flush=True)
     if failed:
         raise SystemExit("%d listed addresses do not translate:\n%s" % (len(failed), "\n".join(failed[:20])))
-    unit(gen_dispatch.text(addresses, gen_dispatch.natives()))
     put(listing, "\n".join([key] + units) + "\n")
     print("translated %d functions into %d units" % (len(addresses), len(units)), flush=True)
     return units
