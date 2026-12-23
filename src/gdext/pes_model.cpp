@@ -30,6 +30,8 @@ constexpr const char* CONSTANT_BLEND_SHADER = "res://shaders/pes_constant_blend.
 constexpr const char* PITCH_SHADER = "res://shaders/pes_pitch.gdshader";
 constexpr const char* GGX_DECAL_SHADER = "res://shaders/pes_ggx_decal.gdshader";
 constexpr const char* BLIN_DECAL_SHADER = "res://shaders/pes_blin_decal.gdshader";
+constexpr const char* TEXANIM_SHADER = "res://shaders/pes_texanim.gdshader";
+constexpr const char* TEXANIM_TECHNIQUE = "fox3DDF_GGX_TexAnim_NC";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
 constexpr int NO_FACE = 0;  // static models have no face folder to fall back on
 
@@ -43,12 +45,26 @@ const char* ShaderFor(const std::string& technique) {
   if (technique == "fox3DDC_GGX") return GGX_DECAL_SHADER;
   if (technique == "fox3DDC_Blin") return BLIN_DECAL_SHADER;
   if (technique == "fox3DFW_ConstantSRGB_NDR") return CONSTANT_BLEND_SHADER;
+  if (technique == TEXANIM_TECHNIQUE) return TEXANIM_SHADER;
   if (technique.rfind("fox3DD", 0) == 0) return BLIN_SHADER;
   return nullptr;
 }
 
 bool EndsWith(std::string_view s, std::string_view tail) {
   return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
+}
+
+// A baked-cloth mesh: each vertex's joint goes into UV2.x for the shader, and the bounds take in the whole motion.
+void AddTexAnim(const pes::FmdlMesh& mesh, const pes::FmdlMaterial& fm, Array* arrays, AABB* bounds) {
+  constexpr float JOINT_REACH_M = 0.1f;  // a vertex from its joint
+  PackedVector2Array joints;
+  for (const auto& j : mesh.joints) joints.push_back(Vector2(j[0], 0));
+  (*arrays)[Mesh::ARRAY_TEX_UV2] = joints;
+  for (const auto& [name, v] : fm.params) {
+    if (name == "PositionBase") bounds->position = Vector3(v.x, v.y, v.z);
+    if (name == "PositionScale") bounds->size = Vector3(v.x, v.y, v.z);
+  }
+  *bounds = bounds->grow(JOINT_REACH_M);
 }
 
 class StaticBuild {
@@ -139,7 +155,14 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
       if (mesh.indices.empty()) continue;
       Ref<ArrayMesh> am;
       am.instantiate();
-      am->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, FmdlSurfaceArrays(mesh));
+      Array arrays = FmdlSurfaceArrays(mesh);
+      if (mesh.materialIndex >= 0 && mesh.materialIndex < int(m->materials.size()) && mesh.joints.size() == mesh.pos.size() &&
+          m->materials[mesh.materialIndex].technique == TEXANIM_TECHNIQUE) {
+        AABB bounds;
+        AddTexAnim(mesh, m->materials[mesh.materialIndex], &arrays, &bounds);
+        am->set_custom_aabb(bounds);
+      }
+      am->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
       if (mesh.materialIndex >= 0 && mesh.materialIndex < int(materials.size()))
         am->surface_set_material(0, materials[mesh.materialIndex]);
       MeshInstance3D* mi = memnew(MeshInstance3D);
