@@ -65,7 +65,7 @@ A character's key is its UTF-8 bytes with the last one lowest. A text wider than
 1. Popups (7): clips PES moves, hides or labels one by one (0x141F8DDE0, 0x141F8D7A0, 0x141F8DB80) are not followed; the statistics screens use them.
    Card, injury, substitution and message boxes are read from the instructions; none came up in the captured match.
 2. The power gauge under a plate (`gaugeLower`, `R+0x50C`, its kind `+0x510`) is only there for a side a pad plays, which no captured match has. Not drawn.
-3. The text's vertical place in its box (centred here), its colour (white here) and shadow are INF.
+3. The text's vertical place in its box (centred here), its shadow are INF; the scoreboard's and plates' texts are white in the capture.
 4. The height is kept for a window that is not 16:9: the stage keeps its shape in the middle. How PES does it is not decoded.
 5. The licence 0 (PES's own scoreboard) takes `game2dPes.bin`; only England's was seen.
 
@@ -100,7 +100,8 @@ Mechanics (C):
 - The Manager S keeps a pointer for each screen from `S+0x1118` to `S+0x1220`. A screen (`match2D::Screen::Base`): state `+0x08` (0 made, 1 off, 2 coming, 3 on,
   4 going), movie `+0x10` (`menusystem::NodeRoot`, its name at `+0x18`), record R `+0x38`.
 - A root and a `NodeDuplicate` hold named children in maps (`std::map<std::string, Node*>`): texts and crests at `+0x110`, duplicates (repeated clips) at `+0x120`.
-  Text node: style at `+0x98` (scale `+4`, font `+0x10`, alignment `+0x14`), the text at `*(node+0xA8) + 0x38`. Crest: `std::string` at `+0xE8`, a PNG of
+  Text node: style at `+0x98` (scale `+4`, font `+0x10`, alignment `+0x14`), the text at `*(node+0xA8) + 0x38`,
+  its colour at `+0xAC` (r g b a, from palette `0x1434C08D0` by the style's `+0x0C`, 0x140E488E0). Crest: `std::string` at `+0xE8`, a PNG of
   `common/render/symbol/flag`.
 - Labels: `play(label, run)`, 0x140E5A870 of a root and 0x140E8FAF0 of a duplicate.
 - Place: the screen's function at vtable `+0x48` gives the row of PES's place table (licence `0x143540F80`: 0 pkScore, 2 matchCard, 4 commentary, 5 compeWinner,
