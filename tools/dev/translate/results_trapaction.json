@@ -4008,6 +4008,80 @@
    "stubs": [],
    "translated": true,
    "va": "0x1419CB300"
+  },
+  {
+   "aborted": 0,
+   "bounded": true,
+   "capped": 0,
+   "cases": 0,
+   "closure_file": "closure_contact.json",
+   "coverage": {
+    "0x1408C31C0": {
+     "reached": 15,
+     "total": 150,
+     "fraction": 0.1
+    }
+   },
+   "dead_blocks": {},
+   "diffed": true,
+   "failed": 0,
+   "failure_class": null,
+   "icount_max": 0,
+   "nonreturn": 0,
+   "note": "proof snapdiff --bounded: every replayed call bit-exact, 6 of 6: 6 REAL captured call(s); the closure is capture-bounded (the functions the replays entered), every other call aborts loudly. SepLane1 gather; the six captures are kick-off frames with empty contact lists",
+   "proof": "snapdiff",
+   "requested": 0,
+   "snapdiff": {
+    "calls": 6,
+    "mismatches": 0,
+    "own_block": {
+     "reached": 15,
+     "total": 150,
+     "fraction": 0.1
+    },
+    "replayed": 6,
+    "source": "tools/dev/translate/results_trapaction.json"
+   },
+   "stubs": [],
+   "translated": true,
+   "va": "0x1408C31C0"
+  },
+  {
+   "aborted": 0,
+   "bounded": true,
+   "capped": 0,
+   "cases": 0,
+   "closure_file": "closure_contactpush.json",
+   "coverage": {
+    "0x1408C48C0": {
+     "reached": 35,
+     "total": 69,
+     "fraction": 0.5072
+    }
+   },
+   "dead_blocks": {},
+   "diffed": true,
+   "failed": 0,
+   "failure_class": null,
+   "icount_max": 0,
+   "nonreturn": 0,
+   "note": "proof snapdiff --bounded: every replayed call bit-exact, 12 of 12: 12 REAL captured call(s); the closure is capture-bounded (the functions the replays entered), every other call aborts loudly. SepLane1 push, per man (callers 0x1409F1640 players, 0x140A367C0 officials); kick-off frames, no contact in any capture",
+   "proof": "snapdiff",
+   "requested": 0,
+   "snapdiff": {
+    "calls": 12,
+    "mismatches": 0,
+    "own_block": {
+     "reached": 35,
+     "total": 69,
+     "fraction": 0.5072
+    },
+    "replayed": 12,
+    "source": "tools/dev/translate/results_trapaction.json"
+   },
+   "stubs": [],
+   "translated": true,
+   "va": "0x1408C48C0"
   }
  ]
 }
