@@ -1,6 +1,7 @@
 #pragma once
 
 #include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/texture.hpp>
 #include <string>
 #include <vector>
@@ -19,5 +20,8 @@ std::vector<Ref<Image>> LoadPesImages(const pes::PesVfs& vfs, const std::string&
 Ref<Image> LoadPesImage(const pes::PesVfs& vfs, const std::string& path, std::string* error);
 // The matching Godot texture: ImageTexture, Cubemap or Texture2DArray.
 Ref<Texture> LoadPesTexture(const pes::PesVfs& vfs, const std::string& path, std::string* error);
+
+// Gives a material drawn with pes_light.gdshaderinc its row of PES's preset table (MatParamIndex_0).
+void SetMaterialPreset(const pes::PesVfs& vfs, ShaderMaterial* material, int index);
 
 }  // namespace godot

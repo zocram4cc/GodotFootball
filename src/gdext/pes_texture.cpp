@@ -1,5 +1,6 @@
 #include "gdext/pes_texture.hpp"
 
+#include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/classes/cubemap.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/texture2d_array.hpp>
@@ -176,6 +177,22 @@ Ref<Texture> LoadPesTexture(const pes::PesVfs& vfs, const std::string& path, std
   array.instantiate();
   if (array->create_from_images(layers) != OK) { *error = "Godot rejected array slices: " + path; return {}; }
   return array;
+}
+
+void SetMaterialPreset(const pes::PesVfs& vfs, ShaderMaterial* material, int index) {
+  // 256 presets of two float4 (docs/re/pes-re-shaders.md 2.2): A.x is F0, B the specular tint and the wrap weight.
+  constexpr const char* TABLE = "Fox/Asset/#Win/material_params.fmtt";
+  constexpr size_t PRESETS = 256, PRESET_FLOATS = 8;
+  std::string err;
+  const auto blob = vfs.Read(TABLE, &err);
+  if (!blob || blob->size() < PRESETS * PRESET_FLOATS * sizeof(float) || index < 0 || index >= int(PRESETS)) {
+    UtilityFunctions::push_warning("PES material preset ", index, " unreadable: ", String(err.c_str()));
+    return;
+  }
+  float p[PRESET_FLOATS];
+  std::memcpy(p, blob->data() + index * sizeof p, sizeof p);
+  material->set_shader_parameter("preset_f0", p[0]);
+  material->set_shader_parameter("preset_tint", Vector4(p[4], p[5], p[6], p[7]));
 }
 
 }  // namespace godot
