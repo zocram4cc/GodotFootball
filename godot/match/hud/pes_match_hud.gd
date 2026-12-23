@@ -17,6 +17,8 @@ const SCORE := "game2d_score"
 const RADAR := "game2d_rader"
 const RADAR_PLACE := "game2d_rader_bottom"  # where the radar of the captured match lies; PES's user can choose the left or the right
 const PLATES: Array[String] = ["game2d_namePlateLeft", "game2d_namePlateRight"]
+const LEFT_PLATE := 0
+const RIGHT_PLATE := 1
 const SIDES: Array[String] = ["home", "away"]
 const LEFT := 0
 const CENTRE := 1
@@ -75,7 +77,6 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 	add_child(_canvas)
 	for i in PLATES.size():
 		_hud.play(PLATES[i], "tacticsBalloon_off")
-		_hud.set_picture(PLATES[i], "emblem", CREST % (of.man_id(i * MEN / SIDES.size()) / TEAM_ID_FACTOR))
 	update(0.0)
 	for movie: String in [SCORE, RADAR] + PLATES:
 		_hud.finish(movie)
@@ -89,6 +90,8 @@ func update(delta: float, alpha := 1.0) -> void:
 	_update_clock(now)
 	for i in SIDES.size():
 		_update_side(i, now["sides"][i])
+	_update_plate(LEFT_PLATE, now["left_team"], now["sides"])
+	_update_plate(RIGHT_PLATE, now["right_team"], now["sides"])
 	_update_radar(now["sides"])
 	for i in SIDES.size():
 		var side: Dictionary = now["sides"][i]
@@ -133,11 +136,20 @@ func _update_side(i: int, side: Dictionary) -> void:
 	_hud.set_colour(SCORE, "firstTeamColor_" + name, side["first_colour"])
 	_hud.set_colour(SCORE, "secondTeamColor_" + name, side["second_colour"])
 	_play_once(SCORE, "cardNum_" + name, "cardNum_%s%d" % [name, mini(side["cards"], MAX_CARDS)])
-	var plate := PLATES[i]
+
+# team: whose man the plate shows. PES exchanges the plates with the ends.
+func _update_plate(place: int, team: int, sides: Array) -> void:
+	var plate := PLATES[place]
+	var side: Dictionary = sides[team]
+	if _shown.get(plate + "team") != team:
+		_shown[plate + "team"] = team
+		_shown.erase(plate + "level")
+		_shown.erase(plate + "tactics")
+		_hud.set_picture(plate, "emblem", CREST % (_match.man_id(team * MEN / SIDES.size()) / TEAM_ID_FACTOR))
 	_show(plate, side["plate_shown"])
 	var number: int = side["man_number"]
 	_hud.set_text(plate, "uniformNumber", str(number) if number >= 0 else "", CENTRE, PLATE_TEXT_SCALE)
-	_hud.set_text(plate, "playerName", side["man_name"], LEFT if i == 0 else RIGHT, PLATE_TEXT_SCALE)
+	_hud.set_text(plate, "playerName", side["man_name"], LEFT if place == LEFT_PLATE else RIGHT, PLATE_TEXT_SCALE)
 	_hud.set_gauge(plate, "gaugeUpper", side["stamina"], side["stamina_colour"])
 	_play_once(plate, "yellowCard", "yellowCard_on" if side["plate_card"] else "yellowCard_off")
 	_update_tactics(plate, side)

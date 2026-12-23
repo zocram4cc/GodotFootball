@@ -38,6 +38,7 @@
 #include "pes/match_frame.hpp"
 #include "pes_match_debug.hpp"
 #include "pes_match_drawing.hpp"
+#include "pes_match_emulate.hpp"
 #include "pes_match_objects.hpp"
 #include "pes_match_popups.hpp"
 #include "pes/vfs.hpp"
@@ -121,7 +122,7 @@ constexpr uint32_t kStaminaLow = 0x10, kColourLow = 0x3B, kColourHigh = 0x3E;
 // The name over the man in control (0x1420DD3E0, 0x1420DC6A0): model2D::ModelCursorName and its node for each side.
 constexpr uint64_t kScreenCursorName = 0x1248, kCursorNameNodes = 0x100, kNodeMiddle = 0x2C, kControlShown = 0x4B0, kControlStride = 0x20;
 constexpr uint64_t kInfoSceneStands = 0x177F, kInfoNoNames = 0x1777, kNamesOff = 0x13016;
-constexpr uint64_t kPlateNumber = 0xB0, kPlateName = 0xB8;  // match2D::NamePlate: what it shows; the name is a std::string
+constexpr uint64_t kPlateTeam = 0x50, kPlateNumber = 0xB0, kPlateName = 0xB8;  // match2D::NamePlate: what it shows; the name is a std::string
 constexpr uint64_t kLicence = 0x1437F965C, kPesOwnScoreboard = 0x1437F968A;
 constexpr uint64_t kDataSlot = 0x143705E10, kDataTeams = 0x50, kTeams = 0x35960;  // the match's team data: two teams follow the chosen kits
 constexpr uint64_t kTeamsKits = 0x120, kTeamsFirst = 0x138, kTeamStride = 0x690, kTeamKitColours = 0x5D8;
@@ -483,14 +484,25 @@ void ModeController(PesState& s) {  // (listener, context, message)
   }
   s.gpr[RAX] = 0;
 }
-PesDispatch __wrap_lookup(uint64_t va) {
+PesDispatch Known(uint64_t va) {
   if (va == kModeController) return {ModeController};
   for (uint64_t skipped : kSkippedListeners)
     if (va == skipped) return {ReturnZero};
+#ifdef PES_EMULATE  // PES_FORGET=ADDRESS: the emulator's own check, functions from there on count as missing
+  static const uint64_t forgotten = std::getenv("PES_FORGET") ? std::strtoull(std::getenv("PES_FORGET"), nullptr, 16) : UINT64_MAX;
+  if (va >= forgotten && va < kPesCodeHigh) return {nullptr};
+#endif
   const PesDispatch d = __real_lookup(va);
   if (d.fn) return d;
   const auto runtime = g_runtime.find(va);
   if (runtime != g_runtime.end()) return {runtime->second};
+  return {nullptr};
+}
+PesDispatch __wrap_lookup(uint64_t va) {
+  if (const PesDispatch d = Known(va); d.fn) return d;
+#ifdef PES_EMULATE
+  if (const auto f = PesEmulate(va, [](uint64_t a) { return Known(a).fn; })) return {f};
+#endif
 #ifdef PES_GROW  // a development build: the script PES_GROW names translates what is missing into a library, and the match goes on
   char symbol[32], command[256];
   std::snprintf(symbol, sizeof symbol, "_Z16pes_fn_%09llXR8PesState", static_cast<unsigned long long>(va));
@@ -695,7 +707,7 @@ void ReadHud(pes::MatchHud& out) {
       std::memcpy(out.radar_colour[side], reinterpret_cast<const void*>(kRadarColours + 16 * uint64_t(choice)), sizeof out.radar_colour[side]);
     else  // ponytail: PES's 0x1415146D0 may choose another of the kit's colours when the two teams' are alike
       for (int c = 0; c < 4; ++c) out.radar_colour[side][c] = c < 3 ? float(out.team_colour[side][0][c]) / 255.0f : 1.0f;
-    const uint64_t plate = At<uint64_t>(screens + kScreenPlates + 8 * s), state = record + kPlateState + kPlateStride * s,
+    const uint64_t state = record + kPlateState + kPlateStride * s,
                    blocks = record + kPlateBlocks + kPlateBlockStride * s;
     out.plate_shown[side] = At<uint8_t>(state) == 1 && !At<uint8_t>(blocks) && !At<uint8_t>(blocks + 1);  // 0x1420E7F10
     out.plate_card[side] = At<uint8_t>(state + kPlateCard);
@@ -707,9 +719,14 @@ void ReadHud(pes::MatchHud& out) {
       out.tag_shown[side] = 1;
       std::memcpy(out.tag_place[side], reinterpret_cast<const void*>(node + kNodeMiddle), sizeof out.tag_place[side]);
     }
+  }
+  for (uint64_t p = 0; p < 2; ++p) {  // the plates themselves go by their place on the screen
+    const uint64_t plate = At<uint64_t>(screens + kScreenPlates + 8 * p);
     if (!plate) continue;
-    out.plate_number[side] = At<int32_t>(plate + kPlateNumber);
-    CopyText(plate + kPlateName, out.plate_name[side], sizeof out.plate_name[side]);
+    const uint32_t team = At<uint32_t>(plate + kPlateTeam) & 1;
+    out.plate_team[p] = uint8_t(team);
+    out.plate_number[team] = At<int32_t>(plate + kPlateNumber);
+    CopyText(plate + kPlateName, out.plate_name[team], sizeof out.plate_name[team]);
   }
 }
 
