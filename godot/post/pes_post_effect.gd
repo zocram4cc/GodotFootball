@@ -47,6 +47,7 @@ func configure(post: Dictionary) -> void:
 	_params = post["params"]
 	_params_dirty = true
 	_initial_ev = float(post["initial_ev"])
+	RenderingServer.global_shader_parameter_set(&"pes_exposure", pow(2.0, _initial_ev))
 	_ev_dirty = true
 
 
@@ -92,6 +93,12 @@ func _run(size: Vector2i) -> void:
 	_pass(list, "compose", work_groups, slots, ext)
 	_rd.compute_list_end()
 	_ev_read = ev_write
+	# Unlit materials need the exposure (pes_constant.gdshaderinc). It arrives some frames late; it moves slowly.
+	_rd.buffer_get_data_async(_ev, _publish_exposure.bind(ev_write))
+
+
+func _publish_exposure(evs: PackedByteArray, slot: int) -> void:
+	RenderingServer.global_shader_parameter_set.call_deferred(&"pes_exposure", pow(2.0, evs.decode_float(slot * 4)))
 
 
 func _pass(list: int, pass_name: String, groups: Vector3i, slots: Vector2, ext: Vector2) -> void:
