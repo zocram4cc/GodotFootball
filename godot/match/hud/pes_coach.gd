@@ -58,6 +58,7 @@ class Bench:
 var _match: Object  # PesMatch, or a test's stand-in
 var _sides: Array[Bench] = [Bench.new(), Bench.new()]
 var _help := Label.new()
+var _help_on := false
 
 func setup(of: Object) -> void:
 	_match = of
@@ -91,7 +92,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or _match == null:
 		return
 	if key.physical_keycode == KEY_F1 and not key.echo:
-		_help.visible = not _help.visible
+		_help_on = not _help_on
 	for side in KEYS.size():
 		if KEYS[side].has(key.physical_keycode):
 			press(side, KEYS[side][key.physical_keycode])
@@ -185,9 +186,10 @@ func _process(_delta: float) -> void:
 		return
 	var coach: Array = _match.coach()
 	var sides: Array = _match.hud()["sides"]
+	_help.visible = _help_on and _sides.all(func(s: Bench) -> bool: return s.list == List.NONE)  # there is no room for both
 	for side in _sides.size():
 		var s := _sides[side]
-		s.label.visible = _help.visible or s.list != List.NONE
+		s.label.visible = s.list != List.NONE
 		if s.label.visible:
 			s.label.text = "\n".join(lines(s, side, coach[side], sides[side]))
 

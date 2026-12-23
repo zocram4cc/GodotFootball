@@ -68,7 +68,7 @@ of 8 bytes `+0x6C` (number, whose at `+4`); five sliders `+0x8C`. Which slider i
 ## 4. Changes of men (C)
 
 The squad: `registry::OrderInfo` (`+0x1978 + 0x28 k` of the game slot): the men by place at `+4` (0 to 10 on the pitch, then the bench), records of 0x128 bytes at `+0xA8`:
-player number `+0x34`, may play `+0x8C`, stamina in percent `+0x8D`, shirt `+0xB6`, name `+0xCC`, took part in a change `+0x120`. Changes left: team `+0x8D` (3 here); waiting:
+player number `+0x34`, may play `+0x8C`, stamina in percent `+0x8D`, shirt `+0xB6`, name on the shirt `+0xCC` (the one PES shows: match data `+0x35960 + 0x1308 + 0x188 (40 k + number) + 0x38`), took part in a change `+0x120`. Changes left: team `+0x8D` (3 here); waiting:
 team `+0x90`, a count and up to six {kind, off, on}.
 
 PES takes them at the next stoppage that suits it, all that wait at once, with its own scene and box (`game2d_memberChangeDemo`), exchanges the two places in the squad,
@@ -86,7 +86,7 @@ The frame carries both squads and tactics (`pes::MatchCoach`, `PesMatch.coach()`
 
 ## 6. Keys
 
-By place on the keyboard, whatever its layout prints there. `F1` shows them with both teams' boards.
+By place on the keyboard, whatever its layout prints there. `F1` shows them. A team's list also says its level, preset tactics, instructions, changes left and waiting.
 
 | | team 1 | team 2 |
 |---|---|---|

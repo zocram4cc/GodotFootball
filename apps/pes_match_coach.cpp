@@ -52,7 +52,9 @@ std::deque<Order> g_orders[2];  // the team tick takes one a frame, as from a pa
 
 // registry::OrderInfo, a side's squad: the places' men (0 to 10 on the pitch, then the bench) as numbers of its player records.
 constexpr uint64_t kSquads = 0x1978, kReferenceStride = 0x28, kSquadPlaces = 0x04, kSquadMen = 0xA8, kManStride = 0x128, kManShirt = 0xB6, kSquadSize = 0x2EE8;
-constexpr uint64_t kManAvailable = 0x8C, kManStamina = 0x8D, kManName = 0xCC, kManChanged = 0x120;  // the last: went off or came on
+constexpr uint64_t kManAvailable = 0x8C, kManStamina = 0x8D, kManId = 0x34, kManChanged = 0x120;  // the last: went off or came on
+// The names PES's HUD and menus show (0x1414C2170, 0x1414C0280); the squad's own are the ones on the shirts.
+constexpr uint64_t kDataSlot = 0x143705E10, kDataTeams = 0x50, kTeamsShown = 0x35960 + 0x1308, kShownStride = 0x188, kShownName = 0x38;
 constexpr uint32_t kOnPitch = 11, kSquadMost = 40;
 constexpr uint64_t kCopyData = 0x10, kSquadHead = 8, kTeamHead = 4;
 // registry::TeamAIInfo: how many changes the side has left, and the ones waiting for the next stoppage, at most six (0x140A3EFA0).
@@ -278,6 +280,7 @@ void ReadCoachBoard(pes::MatchCoach (&out)[2]) {
     pes::MatchCoach& board = out[side];
     board = {};
     const uint64_t team = Between(kTeams, side) + kTeamHead, squad = Between(kSquads, side) + kSquadHead, sheet = team + kSheet;
+    const uint64_t shown = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams) + kTeamsShown + kShownStride * kSquadMost * uint64_t(side);
     board.changes_left = At<uint8_t>(team + kChangesLeft);
     board.plan = uint8_t(std::min<uint32_t>(At<uint32_t>(sheet), kPlans - 1));
     const uint64_t plan = board.plan;
@@ -296,7 +299,8 @@ void ReadCoachBoard(pes::MatchCoach (&out)[2]) {
       pes::CoachMan& man = board.man[board.men++];
       man.shirt = At<uint8_t>(from + kManShirt), man.stamina = At<uint8_t>(from + kManStamina), man.may_play = place < kOnPitch || MayComeOn(from);
       if (place < kOnPitch) man.position = At<uint8_t>(sheet + kSheetPositions + 4 * kPhases * (kOnPitch * plan + place));
-      std::strncpy(man.name, reinterpret_cast<const char*>(from + kManName), sizeof man.name - 1);
+      man.id = At<uint32_t>(from + kManId);
+      std::strncpy(man.name, reinterpret_cast<const char*>(shown + kShownStride * number + kShownName), sizeof man.name - 1);
     }
     for (uint64_t i = 0; i < std::min<uint64_t>(At<uint32_t>(team + kChanges), pes::kChangesWaiting); ++i) {
       const uint64_t change = team + kChanges + 4 + kChangeStride * i;

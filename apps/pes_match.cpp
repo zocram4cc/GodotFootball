@@ -787,6 +787,8 @@ void ReadPeople(const pes::MatchFrame& frame, pes::MatchPeople& out) {
     if (!frame.men[i].present || id == known[i]) continue;
     known[i] = id;
     out.number[i] = At<uint32_t>(At<uint64_t>(kMenSlots + 8 * uint64_t(i)) + kManNumber);
+    for (const pes::CoachMan& man : frame.coach[i / pes::kOnPitch].man)  // a man who comes on is in a scene before he is in the match
+      if (man.id == id) out.number[i] = man.shirt;
     std::memset(out.name[i], 0, sizeof out.name[i]);
     std::memset(out.look[i], 0, sizeof out.look[i]);
     if (const uint64_t player = Record(At<uint64_t>(database + kDatabasePlayers) + kPlayersTable, kPlayerStride, id))
@@ -881,6 +883,22 @@ void ReadHands(uint64_t face_hands, int index, pes::MatchHands& out) {
   out.known[index] = 1;
 }
 
+// Whose place in the frame a man of a scene takes who is no man of the match yet, one who comes on: that of the man he comes on for, if that one is
+// not in the scene himself, else another's of his side. -1: he is not in the squads.
+int PlaceForScene(const pes::MatchFrame& frame, uint32_t id, const bool (&taken)[pes::kMatchMen]) {
+  for (int side = 0; side < 2; ++side) {
+    const pes::MatchCoach& coach = frame.coach[side];
+    const int first = side * pes::kOnPitch;
+    for (int i = 0; i < coach.waiting; ++i)
+      if (coach.man[coach.on[i]].id == id && coach.off[i] < pes::kOnPitch && !taken[first + coach.off[i]]) return first + coach.off[i];
+    for (int i = 0; i < coach.men; ++i)
+      if (coach.man[i].id == id)
+        for (int place = 1; place < pes::kOnPitch; ++place)
+          if (!taken[first + place]) return first + place;
+  }
+  return -1;
+}
+
 // The men a goal's scene moves: they take their players' models over from the match, which goes on with the others.
 void ReadScene(pes::MatchFrame& frame) {
   const uint64_t director = At<uint64_t>(kDirector), owner = At<uint64_t>(kMatchOwner), replay = owner ? At<uint64_t>(owner + kOwnerReplay) : 0;
@@ -889,20 +907,26 @@ void ReadScene(pes::MatchFrame& frame) {
   if (!scene && owner) scene = At<uint64_t>(owner + kOwnerEntrance);
   const uint64_t main = scene ? At<uint64_t>(scene + kSceneMain) : 0;
   if (!main) return;
-  for (uint64_t at = At<uint64_t>(main + kMainMen); at < At<uint64_t>(main + kMainMenEnd); at += 8) {
-    const uint64_t man = At<uint64_t>(at), human = man ? At<uint64_t>(man + kSceneManHuman) : 0;
-    const uint64_t bones = human && At<uint8_t>(man + kSceneManPlays) ? FinishedSet(At<uint64_t>(human + kHumanBones), 1) : 0;
-    if (!bones || At<uint64_t>(bones + kBonesJoints) == 0) continue;
-    for (int i = 0; i < pes::kMatchMen; ++i) {
+  bool taken[pes::kMatchMen] = {};
+  for (const bool of_the_match : {true, false})
+    for (uint64_t at = At<uint64_t>(main + kMainMen); at < At<uint64_t>(main + kMainMenEnd); at += 8) {
+      const uint64_t man = At<uint64_t>(at), human = man ? At<uint64_t>(man + kSceneManHuman) : 0;
+      const uint64_t bones = human && At<uint8_t>(man + kSceneManPlays) ? FinishedSet(At<uint64_t>(human + kHumanBones), 1) : 0;
+      if (!bones || At<uint64_t>(bones + kBonesJoints) == 0) continue;
+      const uint32_t id = At<uint32_t>(man + kSceneManId);
+      int i = 0;
+      while (i < pes::kMatchMen && frame.men[i].id != id) ++i;
+      if ((i < pes::kMatchMen) != of_the_match) continue;
+      if (!of_the_match && (i = PlaceForScene(frame, id, taken)) < 0) continue;
+      taken[i] = true;
       pes::MatchMan& out = frame.men[i];
-      if (out.id != At<uint32_t>(man + kSceneManId)) continue;
+      out.id = id;
       std::memcpy(out.position, reinterpret_cast<const void*>(man + kSceneManPosition), sizeof out.position);
       out.heading_rad = At<float>(man + kSceneManHeading_deg) * kRadPerDegree;
       ReadBones(bones, out);
       out.present = Shown(human);
       ReadHands(At<uint64_t>(man + kSceneManFaceHands), i, frame.hands);
     }
-  }
 }
 
 uint64_t ViewOnScreen() {
