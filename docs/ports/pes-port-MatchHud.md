@@ -65,3 +65,13 @@ that it is `matchBold` is INF by its name). A text wider than its box is narrowe
 3. The text's vertical place in its box (centred here), its colour (white here) and shadow are INF.
 4. The height is kept for a window that is not 16:9: the stage keeps its shape in the middle. How PES does it is not decoded.
 5. The licence 0 (PES's own scoreboard) takes `game2dPes.bin`; only England's was seen.
+
+## 6. The debug overlay (ours, not PES's)
+
+F3 or `--debug`: `godot/match/hud/pes_debug_overlay.gd`, from `pes::MatchDebug`, which `apps/pes_match_debug.cpp` fills. Its sources, all C:
+
+- match owner `*0x1437F89E0`: state byte `+0x28` (0x10 play, 0x11 replay), step `+0x29`, `match::Replay` `+0x138`.
+- replay: state byte `+0x08`; the angle is the byte **`+0x0C`** (0, 1, 2 over a goal's three angles, at frames 2038, 2687 and 3333); `+0x0F` stays 1.
+- a scene, the match's `*(*0x1436F3F88 + 0x1E0)` or a replay's own `*(replay + 0x350)`: loading step `+0x1D8` (2 loading, 4 ready, 6 playing). The replay's names its
+  file at `+0x2B0`; the match's does not, so the overlay shows the last `.fdc` PES asked for.
+- the commit is the one the sources were at when `pes_match` was built, `+` when they were changed since; the library's follows when it is another.
