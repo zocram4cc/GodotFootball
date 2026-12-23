@@ -115,3 +115,5 @@ has as an immediate. A match PES loads itself has other objects in them, and the
 
 None of these is looked for by its place among a listener's references, which does differ from match to match (as the ball's did).
 What a match must bring along: a pad slot with the coach's byte for each side (1). If there is none, `pes_match` says so and drops the order.
+C: a match PES loaded itself (state of frame 6,470, before its kick-off) has both; level, instruction, slider and preset orders worked in it, twice bit-equal
+over 1,500 frames. (It was loaded as PES's rematch of the captured match; whether a load for two other teams sets the slots is OPEN.)
