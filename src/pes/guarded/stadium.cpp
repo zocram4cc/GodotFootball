@@ -23,3 +23,15 @@ PES_GUARDED(141EADC50) {                                     // draw::GoalNet, o
   Construct(s, 0x142B66E28, 0x20);
   At<uint32_t>(s.gpr[RCX] + kState) = kAsCaptured;
 }
+
+// draw::load::Data<T>, a part of the stadium that loads: three questions about its flags, one function per T. All are "bit N of the flags' word" (0x141E94400 to
+// 0x141E945F0); where the word lies is what the same class's other questions read (AudienceImpl 0x141E943E0, BillImpl 0x141E94400, GoalnetImpl 0x141E94420).
+namespace {
+constexpr uint64_t kAudienceFlags = 0xD0, kBillFlags = 0x110, kGoalnetFlags = 0x78;
+constexpr int kMayGo = 0, kThird = 2;  // bit 0: it may be taken down (0x141E8A893); bit 2 is not named yet
+void Flag(PesState& s, uint64_t flags, int bit) { s.gpr[RAX] = s.rd(s.gpr[RCX] + flags, 4) >> bit & 1; }
+}  // namespace
+PES_GUARDED(141E94560) { Flag(s, kAudienceFlags, kMayGo); }
+PES_GUARDED(141E94590) { Flag(s, kBillFlags, kMayGo); }
+PES_GUARDED(141E945B0) { Flag(s, kGoalnetFlags, kMayGo); }
+PES_GUARDED(141E944A0) { Flag(s, kAudienceFlags, kThird); }
