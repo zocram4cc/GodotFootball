@@ -92,6 +92,32 @@ struct MatchHands {
 };
 
 // For the debug overlay (apps/pes_match_debug.cpp): what PES is doing, and how the program that runs it fares.
+// PES's popup screens (goal, title, big score, card, injury, substitution, statistics, message), as PES plays and fills their movies
+// (docs/ports/pes-port-MatchHud.md 7): the screens that are up, the labels played in them and what stands in their named clips.
+inline constexpr int kPopupScreens = 4, kPopupLabels = 10, kPopupFields = 48;
+struct PopupLabel {
+  uint32_t frame = 0;     // the logic frame PES played it in
+  char in[24] = {};       // only inside the clip of this name; empty: the whole movie
+  char label[36] = {};
+};
+struct PopupScreen {
+  char movie[32] = {};
+  uint32_t labels = 0;
+  PopupLabel label[kPopupLabels];  // each once, the last played last
+};
+struct PopupField {
+  enum Kind : uint8_t { kText, kPicture };
+  uint8_t screen = 0, kind = kText;
+  uint8_t font = 0, align = 0;  // PES's font number (0 pes_fnt, 21 matchBold_fnt); 0 left, 1 centre, 2 right
+  float scale = 1;
+  char in[24] = {}, name[32] = {};  // the clip, and the repeated clip it lies in ("" for none)
+  char text[64] = {};               // UTF-8, or the picture's name in common/render/symbol/flag
+};
+struct MatchPopups {
+  int32_t screens = 0, fields = 0;
+  PopupScreen screen[kPopupScreens];
+  PopupField field[kPopupFields];
+};
 struct MatchDebug {
   uint8_t owner_state = 0, owner_step = 0;                      // PES's match owner: 0x10 play, 0x11 replay
   uint8_t replay = 0, replay_state = 0, replay_angle = 0;       // replay: there is one; the angles from 0
@@ -113,6 +139,7 @@ struct MatchFrame {
   MatchCamera camera;
   MatchSound sound;
   MatchHands hands;
+  MatchPopups popups;
   MatchDebug debug;
 };
 

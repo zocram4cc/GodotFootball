@@ -36,6 +36,7 @@
 
 #include "pes/match_frame.hpp"
 #include "pes_match_debug.hpp"
+#include "pes_match_popups.hpp"
 #include "pes/vfs.hpp"
 #include "pes_dispatch.hpp"
 #include "pes_native.hpp"
@@ -831,6 +832,7 @@ void Send(int number) {
   static pes::MatchFrame frame;
   frame.number = uint32_t(number);
   ReadHud(frame.hud);
+  ReadPopups(frame.popups);
   ReadDebug(g_files.Report(), frame.debug);
   const uint64_t replay = ReplayOnScreen();
   // The replay's view is up one frame before its camera and people hold a picture; PES's wipe covers that frame. The last one stays.
@@ -925,6 +927,7 @@ int main(int argc, char** argv) {
   Call frame = {kGraphRun, graph, g_start.gpr[RDX]};
   for (g_frame = 1;; ++g_frame) {
     alarm(kFrameLimit_s);
+    SetPopupFrame(g_frame);
     const auto began = std::chrono::steady_clock::now();
     for (const Later& l : later)
       if (l.frame == g_frame) std::memcpy(reinterpret_cast<void*>(l.va), &l.value, sizeof l.value);
