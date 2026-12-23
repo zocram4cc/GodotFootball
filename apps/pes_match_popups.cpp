@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <string>
@@ -20,6 +19,9 @@ constexpr uint32_t kComing = 2, kGoing = 4;
 // menusystem's nodes. NodeRoot and NodeDuplicate hold their named children in maps by kind (std::map<std::string, Node*>): of the nine at
 // +0xA0, the eighth has the texts and pictures and the ninth the duplicates; the others hold other things.
 constexpr uint64_t kRootType = 0x1427BAE88, kDuplicateType = 0x1427CBE98, kTextType = 0x1427B5260, kEmblemType = 0x1427CF6E8;
+// A root's direct children, a vector of Node* (0x140E8DE20 looks a name up in it). Some movies keep everything in one NodeWindow there, with maps
+// of its own: the scoreboard, the match card, the line-up.
+constexpr uint64_t kWindowType = 0x1427B6490, kChildren = 0x170, kChildrenEnd = 0x178;
 constexpr uint64_t kNodeName = 0x18, kFieldMap = 0x110, kDuplicateMap = 0x120;
 constexpr uint64_t kLeft = 0x0, kParent = 0x8, kRight = 0x10, kIsNil = 0x19, kValue = 0x40;  // MSVC's tree
 constexpr uint64_t kTextStyle = 0x98, kTextDrawn = 0xA8, kStyleScale = 0x04, kStyleFont = 0x10, kStyleAlign = 0x14, kDrawnText = 0x38,
@@ -27,7 +29,7 @@ constexpr uint64_t kTextStyle = 0x98, kTextDrawn = 0xA8, kStyleScale = 0x04, kSt
 // The nodes that load any other picture (NodeRectPlayerImage, NodeRectEmblemCompe, NodeRectLoaderTex): the request they keep at +0x140 has the
 // path at +0x28 (0x140E5D130, 0x140E5B510).
 constexpr uint64_t kPlayerImageType = 0x1427BFFB8, kCompetitionType = 0x1427C2858, kLoaderType = 0x1427C2AF8, kLoadedPicture = 0x168;
-constexpr char kPictures[] = "cpk_dat/common/render/";
+constexpr char kPictures[] = "cpk_dat/common/render/", kCompetitionCrests[] = "symbol/emblemLc/";
 constexpr uint64_t kEmblemPicture = 0xE8;                             // std::string: the picture's file name, without its extension
 
 enum { RCX = 1, RDX = 2 };  // PesState::gpr, in the CPU's order
@@ -72,6 +74,13 @@ void Record(uint64_t root, const std::string& in, const char* label) {
   played.labels.push_back(now);
 }
 
+std::vector<uint64_t> WindowsOf(uint64_t root) {
+  std::vector<uint64_t> found;
+  for (uint64_t at = At<uint64_t>(root + kChildren); at < At<uint64_t>(root + kChildrenEnd); at += 8)
+    if (const uint64_t node = At<uint64_t>(at); node && At<uint64_t>(node) == kWindowType) found.push_back(node);
+  return found;
+}
+
 class Reader {
  public:
   explicit Reader(pes::MatchPopups& out) : out_(out) {}
@@ -109,8 +118,9 @@ class Reader {
     } else if (type == kPlayerImageType || type == kCompetitionType || type == kLoaderType) {
       text = String(node + kLoadedPicture);
       if (text.starts_with(kPictures)) text.erase(0, sizeof kPictures - 1);
+      if (type == kCompetitionType && !text.empty()) text = kCompetitionCrests + text + ".png";
       field.kind = pes::PopupField::kFile;
-    } else if (std::getenv("PES_NODES")) std::fprintf(stderr, "NODE %s/%s type %llx\n", in.c_str(), String(node + kNodeName).c_str(), (unsigned long long)type);
+    }
     if (text.empty() || text == " ") return;  // PES blanks a text with a space
     if (out_.fields == pes::kPopupFields) {
       static bool told = false;
@@ -132,11 +142,13 @@ class Reader {
 
 void SetPopupFrame(int frame) { g_frame = frame; }
 
-// NodeRoot's and NodeDuplicate's play(label, run).
+// NodeRoot's, NodeDuplicate's and NodeWindow's play(label, run).
 void __real_play(PesState& s) __asm__("__real__Z16pes_fn_140E5A870R8PesState");
 void __wrap_play(PesState& s) __asm__("__wrap__Z16pes_fn_140E5A870R8PesState");
 void __real_play_in(PesState& s) __asm__("__real__Z16pes_fn_140E8FAF0R8PesState");
 void __wrap_play_in(PesState& s) __asm__("__wrap__Z16pes_fn_140E8FAF0R8PesState");
+void __real_play_window(PesState& s) __asm__("__real__Z16pes_fn_140E508C0R8PesState");
+void __wrap_play_window(PesState& s) __asm__("__wrap__Z16pes_fn_140E508C0R8PesState");
 void __wrap_play(PesState& s) {
   Record(s.gpr[RCX], "", reinterpret_cast<const char*>(s.gpr[RDX]));
   __real_play(s);
@@ -173,8 +185,18 @@ std::vector<Shown> Popups() {
 void __wrap_play_in(PesState& s) {
   const uint64_t node = s.gpr[RCX];
   for (const Shown& popup : Popups())
-    if (Holds(popup.root, node)) Record(popup.root, String(node + kNodeName), reinterpret_cast<const char*>(s.gpr[RDX]));
+    if (const auto windows = WindowsOf(popup.root);
+        Holds(popup.root, node) || std::any_of(windows.begin(), windows.end(), [&](uint64_t window) { return Holds(window, node); }))
+      Record(popup.root, String(node + kNodeName), reinterpret_cast<const char*>(s.gpr[RDX]));
   __real_play_in(s);
+}
+
+void __wrap_play_window(PesState& s) {
+  const uint64_t node = s.gpr[RCX];
+  for (const Shown& popup : Popups())
+    for (const uint64_t window : WindowsOf(popup.root))
+      if (window == node) Record(popup.root, "", reinterpret_cast<const char*>(s.gpr[RDX]));
+  __real_play_window(s);
 }
 
 void ReadPopups(pes::MatchPopups& out) {
@@ -188,6 +210,8 @@ void ReadPopups(pes::MatchPopups& out) {
     Put(screen.movie, String(popup.root + kNodeName));
     if (const auto played = g_played.find(popup.root); played != g_played.end())
       for (const pes::PopupLabel& label : played->second.labels) screen.label[screen.labels++] = label;
-    reader.Read(out.screens++, popup.root, "");
+    reader.Read(out.screens, popup.root, "");
+    for (const uint64_t window : WindowsOf(popup.root)) reader.Read(out.screens, window, "");
+    ++out.screens;
   }
 }
