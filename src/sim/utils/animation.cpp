@@ -73,7 +73,9 @@ Animation::Animation() {
 }
 
 Animation::Animation(const Animation& src) {
-  src.EnsureKeys();
+  // A released clip's copy is released too, and rebuilds the same keys.
+  keyReloader = src.keyReloader;
+  keysReleased = src.keysReleased;
   int animSize = src.nodeAnimations.size();
   for (int i = 0; i < animSize; i++) {
     nodeAnimations.push_back(new NodeAnimation(*src.nodeAnimations.at(i)));
