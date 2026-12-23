@@ -109,7 +109,6 @@ if(GF_PES_FRAME_LAYER)
                       LINKER:--wrap=_Z16pes_fn_140A3DC40R8PesState
                       LINKER:--wrap=_Z16pes_fn_140E5A870R8PesState LINKER:--wrap=_Z16pes_fn_140E8FAF0R8PesState
                       LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState
-                      LINKER:--wrap=_Z16pes_fn_141B4B560R8PesState
                       LINKER:--wrap=_Z24pes_service_fs_op_createR8PesState LINKER:--wrap=_Z25pes_service_fs_op_destroyR8PesState)
   set_target_properties(pes_match PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
 endif()

@@ -47,6 +47,7 @@
 void pes_fn_14195D010(PesState& s);
 extern "C" const char __executable_start;
 void pes_fn_1414A8790(PesState& s);
+void pes_fn_141B4B560(PesState& s);
 
 namespace {
 
@@ -433,8 +434,8 @@ void KeepEvent(uint64_t record) {
   }
 }
 
-// Listeners of the frame that talk to the system and hold no part of the match: online client, sound, task manager.
-constexpr uint64_t kSkippedListeners[] = {0x141217400, 0x14147F6D0, 0x14149B870};
+// Listeners of the frame that talk to the system and hold no part of the match: online client, sound.
+constexpr uint64_t kSkippedListeners[] = {0x141217400, 0x14147F6D0};
 void ReturnZero(PesState& s) { s.gpr[RAX] = 0; }
 
 }  // namespace
@@ -450,15 +451,39 @@ void __real_pose(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
 void __real_rec(PesState& s) __asm__("__real__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_rec(PesState& s) __asm__("__wrap__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
-void __real_send(PesState& s) __asm__("__real__Z16pes_fn_141B4B560R8PesState");
-void __wrap_send(PesState& s) __asm__("__wrap__Z16pes_fn_141B4B560R8PesState");
 void __real_file(PesState& s) __asm__("__real__Z16pes_fn_1414A8790R8PesState");
 void __wrap_file(PesState& s) __asm__("__wrap__Z16pes_fn_1414A8790R8PesState");
 void __wrap_op_create(PesState& s) __asm__("__wrap__Z24pes_service_fs_op_createR8PesState");
 void __wrap_op_destroy(PesState& s) __asm__("__wrap__Z25pes_service_fs_op_destroyR8PesState");
 }
 
+// PES's menus are not here, so this program gives their answers, in the place of the mode controller (a listener of the frame): it hears what the
+// match's owner asks (the word a 0x1060001 carries) and sends the answer at its next tick. Before a restart the owner asks for the game plan
+// (0x105001C; 0x105001E is the plan, left as it is), then reports "ready" (0x105001F), which the menu 0x1412F7660 answers with "go" (0x1050020).
+constexpr uint64_t kModeController = 0x14149B870, kMessageData = 0x10, kContextQueue = 8;
+constexpr uint32_t kTick = 2, kRelayed = 0x1060001;
+constexpr struct { uint32_t asked, answer; } kMenuAnswers[] = {{0x105001C, 0x105001E}, {0x105001F, 0x1050020}};
+std::vector<uint32_t> g_answers;
+void ModeController(PesState& s) {  // (listener, context, message)
+  static const char kNoText[1] = "";
+  constexpr uint64_t kCall_bytes = 0x40, kData = 0x28, kDataSize = 0x30;  // the callee's fifth and sixth argument, above its return address
+  const uint64_t queue = At<uint64_t>(s.gpr[RDX] + kContextQueue), message = s.gpr[8];
+  if (At<uint32_t>(message) == kRelayed) {
+    for (const auto& a : kMenuAnswers)
+      if (At<uint32_t>(message + kMessageData) == a.asked) g_answers.push_back(a.answer);
+  } else if (At<uint32_t>(message) == kTick) {
+    s.gpr[RSP] -= kCall_bytes;
+    for (uint32_t answer : std::exchange(g_answers, {})) {
+      s.gpr[RCX] = queue, s.gpr[RDX] = answer, s.gpr[8] = s.gpr[9] = 0;
+      s.wr(s.gpr[RSP], 0, 8), s.wr(s.gpr[RSP] + kData, reinterpret_cast<uint64_t>(kNoText), 8), s.wr(s.gpr[RSP] + kDataSize, sizeof kNoText, 8);
+      pes_fn_141B4B560(s);
+    }
+    s.gpr[RSP] += kCall_bytes;
+  }
+  s.gpr[RAX] = 0;
+}
 PesDispatch __wrap_lookup(uint64_t va) {
+  if (va == kModeController) return {ModeController};
   for (uint64_t skipped : kSkippedListeners)
     if (va == skipped) return {ReturnZero};
   const PesDispatch d = __real_lookup(va);
@@ -507,18 +532,6 @@ void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);
 }
-// PES's menus are not here, so this program gives their answers. The owner reports "the restart is ready" (0x105001F, as the word a 0x1060001
-// carries); the listener of the menu (0x1412F7660) answers with 0x1050020, which the director's step 0x24 waits for.
-constexpr uint32_t kRelayed = 0x1060001, kRestartReady = 0x105001F, kRestartGo = 0x1050020;
-void __wrap_send(PesState& s) {
-  const uint64_t to = s.gpr[RCX], carried = At<uint64_t>(s.gpr[RSP] + 0x28);
-  const bool ready = uint32_t(s.gpr[RDX]) == kRelayed && carried && At<uint32_t>(carried) == kRestartReady;
-  __real_send(s);
-  if (!ready) return;
-  s.gpr[RCX] = to, s.gpr[RDX] = kRestartGo, s.gpr[8] = s.gpr[9] = 0;
-  s.wr(s.gpr[RSP] + 0x28, 0, 8), s.wr(s.gpr[RSP] + 0x30, 0, 8);
-  __real_send(s);
-}
 // The reader's operation object: the layer's own service takes it from a heap this program does not attach.
 void __wrap_op_create(PesState& s) {
   constexpr uint64_t kOperationBytes = 0x160;
@@ -560,14 +573,14 @@ void PressContinue() {
   else if (++shown == kBreakShown_frames) *reinterpret_cast<uint8_t*>(owner + kOwnerCommand) = kContinue;
 }
 
-// PES_SAVE="FRAME DIR": writes the state after that frame into DIR, as Map and main read one (only while no file is on its way).
+// PES_SAVE="FRAME DIR": writes the state after that frame into DIR, as Map and main read one (only while no file and no answer is on its way).
 void Save() {
   static const char* wish = std::getenv("PES_SAVE");
   static char dir[512];
   static int frame = 0;
   if (!wish) return;
   if (!frame && std::sscanf(wish, "%d %511s", &frame, dir) != 2) Die("PES_SAVE is not FRAME DIR");
-  if (g_frame < frame || !g_files.Report().waiting.empty()) return;
+  if (g_frame < frame || !g_files.Report().waiting.empty() || !g_answers.empty()) return;
   wish = nullptr;
   const std::string to = dir;
   mkdir(dir, 0755);
