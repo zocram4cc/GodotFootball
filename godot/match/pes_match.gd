@@ -18,7 +18,16 @@ var pes_match: PesMatch
 var _ids := PackedInt32Array()
 var _hud: PesMatchHud
 var _sound := preload("res://match/audio/pes_audio.gd").new()
+# PES's wipe (fade::Wipe, docs/ports/pes-port-MatchCamera.md 11). ponytail: a cup has a film of its own there; this is PES's default one.
+const WIPE_FILM := "movie/fade/WEPESwipe_hd.usm"
+const WIPE_FILM_FPS := 60.0
+const WIPE_COVERS_FROM := 6  # the film's picture from which the kept one goes: *(*0x1437F5CF8 + 0x10) + 0x24
+const WIPE_GOES_S := 0.5  # what a replay asks for (0x1420B2B70); ponytail: the kick-off asks for 1.0, and the frame does not say
 var _kept: TextureRect  # the picture PES keeps on the screen while it changes the scene
+var _kept_amount := 0.0
+var _wipe: TextureRect
+var _wipe_film: PesMovie
+var _wipe_start_s := 0.0
 
 func _ready() -> void:
 	if args.is_empty():
@@ -136,9 +145,9 @@ func _show_camera(alpha: float) -> void:
 		_camera.look_at_from_position(p + FOLLOW_OFFSET * float(args.get("follow-scale", 1.0)), p + Vector3.UP * FOLLOW_TARGET_HEIGHT_M)
 	else:
 		pes_match.place_camera(_camera, alpha)
-		_show_kept_picture(pes_match.kept_picture())
+		_show_kept_picture(pes_match.kept_picture(), alpha)
 
-func _show_kept_picture(amount: float) -> void:
+func _show_kept_picture(amount: float, alpha: float) -> void:
 	if _kept == null:
 		var layer := CanvasLayer.new()
 		layer.layer = 0  # below the score and the clock
@@ -148,9 +157,31 @@ func _show_kept_picture(amount: float) -> void:
 		_kept.visible = false
 		add_child(layer)
 		layer.add_child(_kept)
-	if amount > 0.0 and not _kept.visible:
+		_wipe = TextureRect.new()
+		_wipe.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_wipe.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_wipe.visible = false
+		layer.add_child(_wipe)
+		_wipe_film = PesMovie.new()
+		if _wipe_film.open(library, WIPE_FILM) == OK:
+			_wipe.texture = _wipe_film.texture()
+		else:
+			_wipe_film = null
+	if amount > 0.0 and _kept_amount == 0.0:
+		_wipe.visible = false
 		# The viewport still holds the last drawn frame, the one from before the change.
 		_kept.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	var now_s: float = (pes_match.frame_number() + alpha) * TICK_S
+	if amount == 0.0 and _kept_amount == 1.0 and _wipe_film:  # a cross-fade passes what lies between; a wipe hands over to its film
+		_wipe_film.rewind()
+		_wipe_start_s = now_s
+		_wipe.visible = true
+	_kept_amount = amount
+	if _wipe.visible:
+		var film_s := now_s - _wipe_start_s
+		_wipe.visible = film_s >= 0.0 and _wipe_film.show(int(film_s * WIPE_FILM_FPS))
+		if film_s >= 0.0:
+			amount = clampf(1.0 - (film_s - WIPE_COVERS_FROM / WIPE_FILM_FPS) / WIPE_GOES_S, 0.0, 1.0)
 	_kept.visible = amount > 0.0
 	_kept.modulate.a = amount
 
