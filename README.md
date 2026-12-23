@@ -1,68 +1,112 @@
 # GodotFootball
 
-An AI-vs-AI football match engine built on Godot 4.8 and a C++ GDExtension.
+PES 2021's football match, running on Linux and drawn by the Godot engine.
 
-- The match simulation and tactics come from GameplayFootball, built here as a
-  deterministic headless library (`src/sim`).
-- Models, textures, skeletons and animations are read directly from your own
-  Pro Evolution Soccer 2021 installation (`src/pes`). There is no conversion
-  step, and no PES file is shipped with this repository.
+The match itself (players, ball, referee, team tactics, cameras) is PES's own code, translated from your copy of the game into C++ and run as a
+program of its own. Godot reads each frame from that program and draws it with PES's models, textures, animations and sounds, read straight from your
+PES install. No PES file is in this repository. It does hold C++ translated from PES functions (`src/pes/translated`) and reverse-engineering reports
+that quote PES values (`docs/re/`).
 
-## Build
+**This is a developer build, not a game.** A match starts from memory captured in a running PES, and so far only the project's own capture setup has
+made such a capture. You can build everything, but without a capture you cannot start a match yet.
 
-Requirements: CMake ≥ 3.24, Ninja, a C++20 compiler, zlib, SQLite 3 and Boost
-headers. Godot 4.8 is downloaded and checksum-verified on first use by
-`tools/fetch_godot.sh`.
+## What works (23-12-26)
 
-```bash
-git submodule update --init
-cmake -S . -B build -G Ninja
-cmake --build build
-ctest --test-dir build --output-on-failure
-```
+- One run from minute 11 of a captured match through half-time into the second half: both goals with their goal scenes and replays, the half-time
+  scene, the change of ends and the kick-off. The run was ended by its frame limit at about minute 73.
+- Men, joints and ball equal PES's own, bit for bit, at frames 1,420 and 9,800 of that capture.
+- Drawn and played: the 22 players in their kits, the officials, ball, stadium, 3D grass and corner flags, crowd, PES's HUD and popup screens, its
+  cameras, replays and wipes, ball and crowd sounds.
 
-## Point it at your PES 2021 install
+## What does not work yet
 
-Every tool takes the install folder at runtime, either from the `PES21_ROOT`
-environment variable or from `--pes21-root DIR`. Nothing records the path.
+- **Starting a match.** Always the captured moment, teams and stadium. Kick-off from the start and a choice of teams are not done.
+- Full time has not been reached. Extra time, penalties, cards, injuries and substitutions have not been run.
+- Nobody can play: both sides are PES's AI; there is no pause or tactics menu.
+- Where the translation still lacks a PES function, the match program stops and the scene starts the match over.
+- Picture: the walk-out has none of PES's titles; shaded grass is darker than PES's and there is no ambient occlusion; the ball does not spin; faces
+  do not move; players without a face pack wear a team mate's head; a black wedge shows beside the goal line.
+- Sound: footsteps, chants, announcer, commentary and player voices are missing; five special-cheer sound banks do not load; the foul, offside,
+  half-time and full-time whistles are connected but have not been heard.
+- The translated code is correct but not readable. Only the ball's flight has been rewritten by hand (`src/pes/ball_flight`).
+- Some tests of the older simulation (below) fail.
+
+## What you need
+
+- Linux x86_64 and a GPU with Vulkan.
+- Your own PES 2021 (PC) install. The match needs the same build of `PES2021.exe` that the project's address list was made from; another is refused.
+- PES running once on this machine (Wine or Proton), to dump its program image.
+- CMake ≥ 3.24, Ninja, a C++20 compiler, `clang++` and `ar`, zlib, SQLite 3, Boost headers, Python 3 with `capstone`, git, curl, unzip.
+  Godot 4.8 is downloaded and checksum-verified on first use (`tools/fetch_godot.sh`).
+
+## From checkout to a running match
+
+These steps have not been tried on a second machine or a second copy of PES.
+
+1. `git submodule update --init`
+2. Dump the image. Start PES, go to the main menu, then (the script only reads the game's memory, which needs root):
+
+   ```bash
+   sudo python3 tools/pes21_import/dump_image.py /path/to/pes_full.bin
+   ```
+
+3. Build. `PES_EXE` is that dump; `GF_DIFF_PYTHON` names a Python with `capstone` (leave it out if `python3` has it). Set `PES_EXE` before the
+   first `cmake` run; later, pass `-DPES_EXE=...`.
+
+   ```bash
+   export PES_EXE=/path/to/pes_full.bin GF_DIFF_PYTHON=/path/to/python
+   cmake -S . -B build -G Ninja
+   cmake --build build                                                  # tools and the Godot extension
+   CMAKE_BUILD_PARALLEL_LEVEL=5 cmake --build build --target pes_match  # translates about 68,000 functions; about 1 GB in build/pes_layer
+   ```
+
+4. Get a start state: a directory with the captured memory of a match. See [the start state](docs/architecture.md#the-start-state).
+5. Run it (absolute paths):
+
+   ```bash
+   tools/godot.sh res://match/pes_match.tscn -- --pes21-root /path/to/PES2021 --pes-state /path/to/state --debug
+   ```
+
+   `F3` switches the debug overlay. The scene expects the match program at `build/apps/pes_match`; `--pes-program FILE` names another.
+
+## Without a start state
 
 ```bash
 export PES21_ROOT=/path/to/PES2021
-build/apps/pesfmt_dump mounts --pes21-root "$PES21_ROOT"
-tools/capture_viewer.sh --face <face id>
-build/apps/gfsim_run --db-sql assets/fixtures/teams.sql --home 1 --away 2 --pes21-root "$PES21_ROOT"
+build/apps/pesfmt_dump mounts --pes21-root "$PES21_ROOT"    # what the install holds
+tools/capture_viewer.sh --face <player id> -- --team <team id>   # render one player into captures/ (needs gamescope)
 ```
 
-A match (`gfsim_run`, the Godot extension) also needs `PES_EXE`, the memory dump of your running game that
-`tools/pes21_import/dump_image.py` writes (`tools/pes21_import/README.md`, "A match needs the image"):
+**The older match simulation.** Before PES's own match ran here, the project simulated matches with
+[GameplayFootball](https://github.com/BazkieBumpercar/GameplayFootball) (`src/sim`), with parts of PES ported into it. It is still in the tree and
+still builds, but is not developed further. It needs `PES_EXE` too:
 
 ```bash
-export PES_EXE=/path/to/pes_full.bin
+build/apps/gfsim_run --db-sql assets/fixtures/teams.sql --home 1 --away 2 --pes21-root "$PES21_ROOT"
+tools/godot.sh res://match/match.tscn -- --pes21-root "$PES21_ROOT" --home-team <team id> --away-team <team id> --pes-loop
 ```
 
-The file system mounts PES's own archives in the order the game uses: `Data/`,
-then `download/` in `DpFileList.bin` order, then sider live-cpk roots from
-`sider.ini`. Later sources override earlier ones.
+## How the install is read
 
-Players wear the appearance your own game shows them in (sleeves, socks,
-shirt tail, skin, boots, gloves) when you also give it your EDIT save,
-`EDIT00000000` in PES's `save` folder. It is read, never written:
+The install folder is given at run time (`PES21_ROOT` for the command-line tools and tests, `--pes21-root DIR` for the tools and Godot scenes) and
+is never written to the repository. Archives are read in the order the game uses them: `Data/`, then `download/` in `DpFileList.bin` order, then
+sider's live-cpk folders from `sider.ini`. Later sources override earlier ones.
+
+With your EDIT save (`EDIT00000000` in PES's `save` folder; read, never written) players wear what your game shows them in:
 
 ```bash
 tools/capture_viewer.sh --face <player id> -- --team <team id> --kit 0 --edit-save /path/to/EDIT00000000
 ```
 
-Without the save, players fall back to `PlayerAppearance.bin`, as in the game.
-Tests read it from `PES21_EDIT_SAVE` and skip those checks when it is unset.
+Without it they use `PlayerAppearance.bin`, as the game does. Tests read the save from `PES21_EDIT_SAVE` and skip those checks when it is unset.
 
-## How PES does it: `docs/re/`
+## Read on
 
-The reverse-engineering reports behind every format reader and assembly rule
-here. They cover kit and body assembly, the EDIT save, shaders and materials,
-textures, animation selection and the hand rig, physique, markings, collision,
-stadium and camera, lighting, cutscenes, match logic, faces, and officials and
-the ball. Each claim is tagged OBS (observed, and how) or INF (inferred), with
-killed hypotheses recorded. Start at `docs/re/README.md`.
+| page | for |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | how PES's match gets from your executable to the picture |
+| [docs/developing.md](docs/developing.md) | changing code: where things live, replacing PES functions, finding why a match stops, tests |
+| [docs/README.md](docs/README.md) | all documentation: port reports, reverse-engineering reports, plans |
 
 ## Licence
 

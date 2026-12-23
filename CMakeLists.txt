@@ -96,14 +96,31 @@ target_link_libraries(gfsim_run PRIVATE gfsim)
 target_link_libraries(gfsim_run PRIVATE pesfmt pesmovestepcore)
 set_target_properties(gfsim_run PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
 
-# PES's own match in a process of its own (src/gdext/pes_match.hpp reads it). It needs the translated layer of the whole frame, which is not
-# committed yet: name its libpestranslated.a here. Static and position-independent: its addresses must stay clear of the match's.
-set(GF_PES_FRAME_LAYER "" CACHE FILEPATH "libpestranslated.a holding every function of a PES frame (tools/dev/translate)")
-if(GF_PES_FRAME_LAYER)
-  add_executable(pes_match apps/pes_match.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_popups.cpp src/pes/vfs.cpp src/pes/cpk.cpp)
+# PES's own match in a process of its own (src/gdext/pes_match.hpp reads it). It needs the translated layer of the whole frame, which is made
+# from the user's own image (PES_EXE) by tools/build_pes_layer.sh: `cmake --build build --target pes_match` runs that first (the first time
+# takes long, so neither is part of a plain build). GF_PES_FRAME_LAYER names a library that is already made instead.
+# Static and position-independent: its addresses must stay clear of the match's.
+set(GF_PES_FRAME_LAYER "" CACHE FILEPATH "libpestranslated.a holding every function of a PES frame (empty: pes_layer builds it from PES_EXE)")
+set(PES_EXE "$ENV{PES_EXE}" CACHE FILEPATH "the dump of the running game (tools/pes21_import/README.md)")
+set(_pes_frame_layer "${GF_PES_FRAME_LAYER}")
+if(NOT _pes_frame_layer AND PES_EXE)
+  set(_pes_frame_layer ${CMAKE_BINARY_DIR}/pes_layer/libpestranslated.a)
+  add_custom_target(pes_layer COMMAND ${CMAKE_SOURCE_DIR}/tools/build_pes_layer.sh --exe ${PES_EXE} --out ${CMAKE_BINARY_DIR}/pes_layer
+                    BYPRODUCTS ${_pes_frame_layer} USES_TERMINAL VERBATIM)
+endif()
+if(_pes_frame_layer)
+  # What stands in the place of translated functions, written by hand (src/pes/pes_replace.hpp). Bit for bit PES's arithmetic: no fused steps.
+  set(_pes_by_hand src/pes/ball_flight/flight.cpp src/pes/ball_flight/ground.cpp src/pes/ball_flight/track.cpp src/pes/ball_flight/pes_adapter.cpp)
+  set_source_files_properties(${_pes_by_hand} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+  add_executable(pes_match apps/pes_match.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_popups.cpp src/pes/vfs.cpp src/pes/cpk.cpp
+                 ${_pes_by_hand})
+  if(TARGET pes_layer)
+    set_target_properties(pes_match PROPERTIES EXCLUDE_FROM_ALL ON)
+    add_dependencies(pes_match pes_layer)
+  endif()
   target_include_directories(pes_match PRIVATE src src/pes/translated ${CMAKE_BINARY_DIR}/commit)
   add_dependencies(pes_match build_commit)
-  target_link_libraries(pes_match PRIVATE ${GF_PES_FRAME_LAYER})
+  target_link_libraries(pes_match PRIVATE ${_pes_frame_layer})
   target_link_options(pes_match PRIVATE -static-pie LINKER:--wrap=_Z19pes_dispatch_lookupm LINKER:--wrap=_Z20pes_dispatch_missingm LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState
                       LINKER:--wrap=_Z16pes_fn_140A3DC40R8PesState
@@ -111,6 +128,31 @@ if(GF_PES_FRAME_LAYER)
                       LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState
                       LINKER:--wrap=_Z24pes_service_fs_op_createR8PesState LINKER:--wrap=_Z25pes_service_fs_op_destroyR8PesState)
   set_target_properties(pes_match PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
+endif()
+# Two development builds of it.
+# pes_match_grow: where its match reaches a function the layer lacks, it is translated, listed and loaded, and the match goes on.
+# pes_match_check: every function written by hand runs beside PES's on the same state, and what they leave is compared.
+if(TARGET pes_layer)
+  file(WRITE ${CMAKE_BINARY_DIR}/pes_layer/grow.sh "exec \"\${GF_DIFF_PYTHON:-python3}\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/grow_layer.py' --exe '${PES_EXE}' --layer '${CMAKE_BINARY_DIR}/pes_layer' \"$1\"\n")
+  get_target_property(_sources pes_match SOURCES)
+  get_target_property(_link_options pes_match LINK_OPTIONS)
+  add_executable(pes_match_check EXCLUDE_FROM_ALL ${_sources} src/pes/pes_check.cpp)
+  target_compile_definitions(pes_match_check PRIVATE PES_CHECK)
+  target_link_options(pes_match_check PRIVATE ${_link_options})
+  list(REMOVE_ITEM _link_options -static-pie)
+  add_executable(pes_match_grow EXCLUDE_FROM_ALL ${_sources})
+  target_compile_definitions(pes_match_grow PRIVATE "PES_GROW=\"exec bash '${CMAKE_BINARY_DIR}/pes_layer/grow.sh'\"")
+  target_link_options(pes_match_grow PRIVATE -rdynamic ${_link_options})
+  target_link_libraries(pes_match_grow PRIVATE ${CMAKE_DL_LIBS})
+  # The same check on random balls, without a match: pes_ball_flight_check "$PES_EXE".
+  add_executable(pes_ball_flight_check EXCLUDE_FROM_ALL tests/pes_ball_flight_check.cpp ${_pes_by_hand} src/pes/pes_check.cpp)
+  target_compile_definitions(pes_ball_flight_check PRIVATE PES_CHECK)
+  foreach(_program pes_match_check pes_match_grow pes_ball_flight_check)
+    target_include_directories(${_program} PRIVATE src src/pes/translated ${CMAKE_BINARY_DIR}/commit)
+    add_dependencies(${_program} build_commit pes_layer)
+    target_link_libraries(${_program} PRIVATE ${_pes_frame_layer})
+    set_target_properties(${_program} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
+  endforeach()
 endif()
 
 enable_testing()
