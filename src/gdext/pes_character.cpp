@@ -56,6 +56,7 @@ constexpr const char* KIT_SRM_SUFFIX = "_srm.ftex";
 constexpr const char* WATCH_PROP = "/common/referee_prop.fmdl";
 constexpr const char* FLAG_PROP = "/referee_flag/scenes/referee_flag.fmdl";
 constexpr const char* FLAG_BONE = "sk_hand_l";
+constexpr const char* STATIC_BONE = "static";  // the render skeleton's root: at the man's feet, never animated
 constexpr int MAX_INFLUENCES = 4;  // PES and Godot both skin with four
 
 std::string Lower(std::string s) {
@@ -490,6 +491,21 @@ bool Build::AddPack(const std::string& packPath) {
   return true;
 }
 
+// True when the mesh moves with the man's place alone (the ring this install's officials wear as their watch).
+static bool OnStaticBone(const pes::Fmdl& m, const pes::FmdlMesh& mesh) {
+  if (mesh.pos.empty() || mesh.joints.size() != mesh.pos.size() || mesh.weights.size() != mesh.pos.size()) return false;
+  for (size_t i = 0; i < mesh.pos.size(); ++i) {
+    const float w[MAX_INFLUENCES] = {mesh.weights[i].x, mesh.weights[i].y, mesh.weights[i].z, mesh.weights[i].w};
+    for (int k = 0; k < MAX_INFLUENCES; ++k) {
+      if (w[k] <= 0) continue;
+      const size_t local = mesh.joints[i][k];
+      if (local >= mesh.boneGroup.size() || size_t(mesh.boneGroup[local]) >= m.bones.size() || m.bones[mesh.boneGroup[local]].name != STATIC_BONE)
+        return false;
+    }
+  }
+  return true;
+}
+
 void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath, const Ref<Skin>& skin, bool onHand) {
   std::string err;
   auto model = pes::ParseFmdl(blob, &err);
@@ -540,9 +556,10 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     mi3d->set_name(ToGd("mesh_" + part + "_" + std::to_string(mi)));
     mi3d->set_meta("part", ToGd(part));
     mi3d->set_mesh(am);
-    mi3d->set_skin(skin);
     skeleton_->add_child(mi3d);
-    mi3d->set_skeleton_path(NodePath(".."));
+    const bool still = !onHand && OnStaticBone(*model, mesh);
+    if (!still) mi3d->set_skin(skin);
+    mi3d->set_skeleton_path(still ? NodePath() : NodePath(".."));
     UtilityFunctions::print("  keep ", ToGd(label), ": ", int64_t(mesh.pos.size()), " vertices");
     ++kept_;
   }

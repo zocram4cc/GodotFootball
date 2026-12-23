@@ -27,7 +27,8 @@ whose stored name has 2 bytes has an empty one live (OPEN).
 - Kit: 0x141EA2160 names `referee_<category>_<n>.bin`; n is 0x14152B2C0's pick (the colours of `RefereeColor.bin` against both teams' shirts). PES
   keeps no copy of n, so `pes_match` calls the translated 0x14152B2C0 once. Its answer is DEF_2, and `referee_2` is the only officials' texture loaded
   in the capture. It needs `pow` (import slot 0x1425301E0). 3,000 frames after it equal the recording made without it.
-- Watch: `common/referee_prop.fmdl`, all three.
+- Watch: `common/referee_prop.fmdl`, all three. A mod can make anything of it: here it is a ring on the ground, its vertices on the bone `static`,
+  the render skeleton's root at the man's feet (INF: never animated).
 - Flag: each assistant has four `CharacterClothPropUnit`s (open and closed, left and right); `+0xB4` = visible, 1 only for the open flag in the left hand.
   Its world matrix is the left hand's skinning matrix times the hand's rest rotation in `body.skl`, its bones rest as in `referee_flag.skl`.
   The left hand's finger pose is `hatanigiri` (`pes-re-animselect.md` 11).
