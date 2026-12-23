@@ -25,7 +25,8 @@ How PES itself does something: [re/README.md](re/README.md). What was built here
 
 A function written by hand takes the translated one's place for every caller. The build makes exactly those translated functions *weak*, so your
 definition wins at link time. `src/pes/ball_flight` (gravity, drag, spin, bounce, roll) is the worked example; its
-[README](../src/pes/ball_flight/README.md) says which number changes what.
+[README](../src/pes/ball_flight/README.md) says which number changes what, and
+[ports/pes-port-LayerBuild.md](ports/pes-port-LayerBuild.md) how to choose and cut the next subsystem.
 
 1. The function's VA must be in `tools/dev/translate/layer_addresses.txt`, or the layer build refuses.
 2. Write the behaviour in plain C++ under `src/pes/<topic>/`, taking structs and numbers, not registers.
@@ -44,9 +45,14 @@ definition wins at link time. `src/pes/ball_flight` (gravity, drag, spin, bounce
    only with `float` and the same order of operations.
 5. `cmake --build build --target pes_match` (the set of replaced functions changed, so the layer is translated again). Do not link a library made
    before the change with `GF_PES_FRAME_LAYER`.
-6. Prove it equals PES's before you change behaviour: `cmake --build build --target pes_match_check`, then run the scene with
-   `--pes-program "$PWD/build/apps/pes_match_check"`. It runs PES's function and yours on the same state, prints where memory or registers differ,
-   and the call counts when the match is closed. After a wanted change it differs, of course.
+6. Prove it equals PES's before you change behaviour. Both check builds run PES's function and yours on the same state and print where memory or
+   registers differ:
+   - on random states, without a match: `tests/pes_ball_flight_check.cpp` is the pattern
+     (`cmake --build build --target pes_ball_flight_check && build/apps/pes_ball_flight_check "$PES_EXE"`, seconds);
+   - in a match: `cmake --build build --target pes_match_check`, then run the scene with
+     `--pes-program "$PWD/build/apps/pes_match_check"`; the call counts come when the match is closed.
+
+   After a wanted change they differ, of course.
 
 ## Add functions the layer lacks
 
@@ -96,7 +102,7 @@ without `PES21_ROOT` / `PES_EXE`.
 | Godot classes and scenes | `ctest --test-dir build -R '^godot_'` (none of them runs `pes_match.tscn`: look at it) |
 | layer build | `ctest --test-dir build -R '^translate_(layer_list\|build_layer\|grow_layer)'` |
 | translator | `ctest --test-dir build -R '^translate_'`; some tests are not registered with ctest, e.g. `$GF_DIFF_PYTHON tools/dev/translate/test_computed_ret.py` |
-| hand-written PES functions | `pes_match_check` (above) |
+| hand-written PES functions | `pes_ball_flight_check`, `pes_match_check` (above) |
 | every commit | `ctest --test-dir build -R repo_pii_scan` (no personal data, no machine paths, no PES files) |
 
 The whole suite (`ctest --test-dir build`) takes hours; the landing gate and its cheaper tiers are in [tools/dev/README.md](../tools/dev/README.md).

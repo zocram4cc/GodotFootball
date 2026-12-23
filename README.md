@@ -24,9 +24,8 @@ made such a capture. You can build everything, but without a capture you cannot 
 - Full time has not been reached. Extra time, penalties, cards, injuries and substitutions have not been run.
 - Nobody can play: both sides are PES's AI; there is no pause or tactics menu.
 - Where the translation still lacks a PES function, the match program stops and the scene starts the match over.
-- Picture: player names are swapped between the teams after the change of ends; the walk-out has none of PES's titles; shaded grass is darker than
-  PES's and there is no ambient occlusion; the ball does not spin; faces do not move; players without a face pack wear a team mate's head; a black
-  wedge shows beside the goal line.
+- Picture: the walk-out has none of PES's titles; shaded grass is darker than PES's and there is no ambient occlusion; the ball does not spin; faces
+  do not move; players without a face pack wear a team mate's head; a black wedge shows beside the goal line.
 - Sound: footsteps, chants, announcer, commentary and player voices are missing; five special-cheer sound banks do not load; the foul, offside,
   half-time and full-time whistles are connected but have not been heard.
 - The translated code is correct but not readable. Only the ball's flight has been rewritten by hand (`src/pes/ball_flight`).
