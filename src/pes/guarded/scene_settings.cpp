@@ -96,21 +96,17 @@ PES_GUARDED(1419E8D00) { At<uint32_t>(At<uint64_t>(s.gpr[RCX] + 0x18) + 8) = uin
 PES_GUARDED(141A13BD0) { SetWord(s, 0x08), SetWord(s, 0x0C, R8), SetWord(s, 0x10, R9); }
 PES_GUARDED(141A12D60) { SetWord(s, 0x14); }
 
-// draw::load::Data<...>: its load state. Readable for the other classes (0x141E98E50, 0x141E98E20): the third entry of the table sets bit 0 and clears bit
-// 1, the fourth returns bit 0, the fifth sets bit 1 and clears bit 0. Where the word is, each class's readable second entry shows ("nothing yet").
+// draw::load::Data<...>: two bits. Readable for the other classes (0x141E98E50, 0x141E98CE0, 0x141E98E20): the third entry of the table sets bit 0 ("it may
+// be taken down": the fourth, in stadium.cpp) and clears bit 1, the fifth the other way round. Where the word is shows each class's readable second entry.
 namespace {
-void SetLoaded(PesState& s, uint64_t offset) {
+void SetMayGo(PesState& s, uint64_t offset) {
   uint32_t& state = At<uint32_t>(s.gpr[RCX] + offset);
   state = (state & ~2u) | 1u;
 }
-void IsLoaded(PesState& s, uint64_t offset) { s.gpr[RAX] = At<uint8_t>(s.gpr[RCX] + offset) & 1; }
-constexpr uint64_t kGoalnetState = 0x78, kAudienceState = 0xD0, kBillState = 0x110;  // 0x141E94660, 0x141E94620, 0x141E94640
+constexpr uint64_t kAudienceState = 0xD0, kBillState = 0x110;  // 0x141E94620, 0x141E94640
 }  // namespace
-PES_GUARDED(141E98DF0) { SetLoaded(s, kAudienceState); }
-PES_GUARDED(141E94560) { IsLoaded(s, kAudienceState); }
-PES_GUARDED(141E945B0) { IsLoaded(s, kGoalnetState); }
-PES_GUARDED(141E98E10) { SetLoaded(s, kBillState); }
-PES_GUARDED(141E94590) { IsLoaded(s, kBillState); }
+PES_GUARDED(141E98DF0) { SetMayGo(s, kAudienceState); }
+PES_GUARDED(141E98E10) { SetMayGo(s, kBillState); }
 PES_GUARDED(141E98CA0) {
   uint32_t& state = At<uint32_t>(s.gpr[RCX] + kBillState);
   state = (state & ~1u) | 2u;
