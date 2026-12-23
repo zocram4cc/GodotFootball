@@ -9,6 +9,7 @@ or compiler differ. The generated text holds constants of the user's image: DIR 
 """
 import argparse
 import concurrent.futures
+import functools
 import glob
 import hashlib
 import os
@@ -111,8 +112,27 @@ def load_translator(exe, held):
         return ("\n".join(lines) + "\n", None) if lines else (None, "%s: %s" % (va, " ".join(why)))
 
 
-def translate_run(run):
-    return [translate("0x" + va) for va in run]
+OUTSIDE_CALL = re.compile(r"/\*OUT-OF-SET CALL (0x[0-9A-F]+)\*/")
+
+
+def outside_calls(exe, text):
+    """The functions text calls that its set lacks. Such a call is written without its return address, so where a match grows the function at
+    run time it goes on with a shifted stack. A target that is no code is a call in the packer's decoys, and stays the abort it is."""
+    import driver
+    import xlate
+    spans = [(driver.CODE_LO, driver.CODE_HI), *xlate.COMPUTED_RET_RANGES]
+    return sorted(t for t in set(OUTSIDE_CALL.findall(text)) if any(lo <= int(t, 16) < hi for lo, hi in spans)
+                  and (xlate.capstone_decode(exe, int(t, 16)) or xlate.body_holding(exe, int(t, 16))))
+
+
+def translate_run(exe, run):
+    out = []
+    for va in run:
+        text, why = translate("0x" + va)
+        outside = outside_calls(exe, text) if text else []
+        out.append((None, "0x%s calls %s, not in the list: grow_layer.py --exe PES_EXE %s adds it" % (va, " ".join(outside), " ".join(outside)))
+                   if outside else (text, why))
+    return out
 
 
 def put(path, text):
@@ -150,7 +170,7 @@ def translated_units(exe, image, addresses, out, jobs):
     held = frozenset("0x" + va for va in addresses)
     with concurrent.futures.ProcessPoolExecutor(jobs, initializer=load_translator, initargs=(exe, held)) as pool:
         runs = list(groups(addresses, wrapped))
-        for run, result in zip(runs, pool.map(translate_run, runs)):
+        for run, result in zip(runs, pool.map(functools.partial(translate_run, exe), runs)):
             failed += [why for _, why in result if why]
             unit(replaceable("".join(text for text, _ in result if text), replaced))
             originals += [text.replace("\nvoid pes_fn_%s(PesState& s) {" % va, "\nvoid pes_generated_%s(PesState& s) {" % va)
@@ -159,7 +179,7 @@ def translated_units(exe, image, addresses, out, jobs):
             if len(units) % 50 == 0:
                 print("translated %d of %d functions" % (done, len(addresses)), flush=True)
     if failed:
-        raise SystemExit("%d listed addresses do not translate:\n%s" % (len(failed), "\n".join(failed[:20])))
+        raise SystemExit("%d listed functions cannot be in the layer:\n%s" % (len(failed), "\n".join(failed[:20])))
     unit("".join(originals))  # PES's side of the check build (pes_replace.hpp)
     put(listing, "\n".join([key] + units) + "\n")
     print("translated %d functions into %d units" % (len(addresses), len(units)), flush=True)

@@ -2230,6 +2230,9 @@ def loud_unhandled(line):
     return line.rstrip()[:-len("(void)0;")] + "__builtin_trap();"
 
 
+SEGMENT_REGISTERS = frozenset(("cs", "ds", "es", "fs", "gs", "ss"))
+
+
 def emit_function(em, va, lines, labels, jmpreg, pilot, stubs=None):
     addrs = {a for a, _, _ in lines}
     ctx = {"jmpreg": jmpreg, "addrs": addrs, "stubs": stubs or {}}
@@ -2252,7 +2255,9 @@ def emit_function(em, va, lines, labels, jmpreg, pilot, stubs=None):
         if m.startswith("LOCK "):
             m = m[5:]  # single-threaded harness: LOCK changes atomicity only
         out = None
-        if m in ("MOV", "MOVABS", "MOVSX", "MOVSXD", "MOVZX", "LEA", "XCHG", "ADD",
+        if SEGMENT_REGISTERS.intersection(ops):
+            pass  # data behind one of the packer's hidden rets: PES's code moves no segment register. A trap, below
+        elif m in ("MOV", "MOVABS", "MOVSX", "MOVSXD", "MOVZX", "LEA", "XCHG", "ADD",
                  "SUB", "CMP", "TEST", "AND", "OR", "XOR", "ADC", "SBB",
                  "INC", "DEC", "NEG", "NOT", "SHL", "SHR", "SAR", "IMUL",
                  "ROR", "ROL", "XADD", "CMPXCHG", "BSF", "BSR", "BSWAP",
