@@ -42,6 +42,9 @@ constexpr const char* ARM_MATERIAL = "arm_mat";
 constexpr const char* KIT_TEXTURE_DIR = "Asset/model/character/uniform/texture/#windx11/";
 constexpr const char* FACE_ARM_SKIN = "arm_bsm.ftex";  // a face folder's own arm skin
 constexpr const char* THIGH_MATERIAL = "thigh_mat";
+// The lids' shade on the eyeball: unlit, under the exposure like the lit scene, blended by its alpha (pes-re-shaders.md 3.10). ponytail: PES
+// lightens it to 0.64 at closing lids (vertex colour, which the fmdl reader skips); matters when the eyelids move.
+constexpr const char* EYE_SHADE_TECHNIQUE = "pes3DFW_EyeOcclusion";
 constexpr const char* COLLAR_SHADE_TECHNIQUE = "pes3DDC_Adjust";  // a face pack's collar_ao: the collar's shade on the neck
 constexpr const char* COLLAR_SHADE_TEXTURE = "Asset/model/character/uniform/nocloth/#windx11/collar_%03d_alp.ftex";  // 0x141960A70
 constexpr const char* SOCKS_MATERIAL = "uni_socks";
@@ -64,6 +67,11 @@ constexpr int SHIRT_PRESET = 150, PANTS_PRESET = 157, SOCKS_PRESET = 147;
 constexpr const char* TEXTURE_EXT = ".ftex";
 constexpr const char* KIT_SRM_SUFFIX = "_srm.ftex";
 // The officials' props (pes-re-officials-ball.md 3.5), members of common_package.fpk.
+constexpr const char* FACE_DIFF = "/face_diff.bin";
+constexpr const char* FACE_SKELETON = "/common/face.skl";
+constexpr const char* COMMON_EYES = "eye_new";
+constexpr const char* COMMON_MOUTH = "mouth";
+constexpr const char* OWN_MOUTH = "oral";  // a face pack's, in place of the common one (0x141A7B020)
 constexpr const char* WATCH_PROP = "/common/referee_prop.fmdl";
 constexpr const char* FLAG_PROP = "/referee_flag/scenes/referee_flag.fmdl";
 constexpr const char* FLAG_BONE = "sk_hand_l";
@@ -151,6 +159,9 @@ class Build {
   std::unordered_map<std::string, Ref<Texture>> layered_;  // shader textures by VFS path
   Node3D* root_ = nullptr;
   Skeleton3D* skeleton_ = nullptr;
+  std::optional<pes::FaceDiff> faceDiff_;
+  std::vector<pes::SklBone> faceSkeleton_;
+  bool ownMouth_ = false;  // the face pack brings one
   Ref<Skin> skin_;      // parts authored on the render pose (body.skl): aligned by W
   Ref<Skin> animSkin_;  // parts authored on the anim pose (some boots.skl): no alignment
   int kept_ = 0, dropped_ = 0, unbound_ = 0;
@@ -216,7 +227,8 @@ Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot) {
   if (index < 0 || index >= int(m.materials.size())) return mat;
   const auto& fm = m.materials[index];
   mat->set_name(ToGd(fm.name));
-  if (Lower(fm.shader).find(FOX_UNLIT_SHADER_MARK) != std::string::npos)
+  const bool eyeShade = fm.technique == EYE_SHADE_TECHNIQUE;
+  if (eyeShade || Lower(fm.shader).find(FOX_UNLIT_SHADER_MARK) != std::string::npos)
     mat->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
   if (kitSlot) {
     mat->set_albedo(kKitPlaceholderAlbedo);
@@ -257,7 +269,7 @@ Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot) {
     if (base) {
       mat->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, tex->gpu);
       if (tex->hasAlpha) {
-        mat->set_transparency(BaseMaterial3D::TRANSPARENCY_ALPHA_SCISSOR);
+        mat->set_transparency(eyeShade ? BaseMaterial3D::TRANSPARENCY_ALPHA : BaseMaterial3D::TRANSPARENCY_ALPHA_SCISSOR);
         mat->set_alpha_scissor_threshold(kAlphaScissorThreshold);
       }
     } else if (normal) {
@@ -515,6 +527,10 @@ bool Build::AddPack(const std::string& packPath) {
   // A pack that ships its own skeleton says which PES skeleton its meshes were
   // authored on (boots: 883 render pose, 65 anim pose in this install).
   Ref<Skin> skin = skin_;
+  for (const auto& entry : fpk->entries) {
+    if (EndsWith("/" + entry.path, FACE_DIFF)) faceDiff_ = pes::ParseFaceDiff(std::span(*pack).subspan(entry.offset, entry.size));
+    if (TextureStem(entry.path) == OWN_MOUTH) ownMouth_ = true;
+  }
   for (const auto& entry : fpk->entries)
     if (EndsWith(Lower(entry.path), ".skl")) {
       auto skl = pes::ParseSkl(std::span(*pack).subspan(entry.offset, entry.size), &err);
@@ -551,6 +567,8 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     return;
   }
   const std::string part = TextureStem(entryPath);
+  if (faceDiff_ && part == COMMON_EYES) pes::FitEyes(*model, *faceDiff_, faceSkeleton_);
+  if (faceDiff_ && (part == COMMON_MOUTH || part == OWN_MOUTH)) pes::FitMouth(*model, *faceDiff_);
   std::vector<int> jointOfBone;
   for (const auto& bone : model->bones) {
     auto id = onHand ? std::optional<int>(0) : pesrig::ResolveBone(rig_, bone.name, &bone.worldPos);
@@ -685,8 +703,14 @@ bool Build::LoadCommonPackage() {
   std::string err;
   common_ = vfs_.Read(pes::kCommonPackagePath, &err);
   commonFpk_ = common_ ? pes::FpkArchive::Parse(*common_, &err) : std::nullopt;
-  if (!commonFpk_) UtilityFunctions::push_error("PES common package unreadable: ", ToGd(err));
-  return commonFpk_.has_value();
+  if (!commonFpk_) {
+    UtilityFunctions::push_error("PES common package unreadable: ", ToGd(err));
+    return false;
+  }
+  for (const auto& e : commonFpk_->entries)
+    if (EndsWith("/" + e.path, FACE_SKELETON))
+      if (auto skeleton = pes::ParseSkl(std::span(*common_).subspan(e.offset, e.size), &err)) faceSkeleton_ = std::move(*skeleton);
+  return true;
 }
 
 void Build::AddCommonModel(const std::string& suffix, const Ref<Skin>& skin, bool onHand) {
@@ -742,6 +766,7 @@ Node3D* Build::Assemble(const pes::KitConfig& kit, const pes::PlayerLook& look) 
     return nullptr;
   }
   for (const auto& part : pes::SelectUniformParts(kit, look)) {
+    if (part.inCommonPackage && ownMouth_ && TextureStem(part.path) == COMMON_MOUTH) continue;
     if (part.inCommonPackage) {
       AddCommonModel("/" + part.path, skin_);
     } else if (auto blob = vfs_.Read(part.path, &err)) {
