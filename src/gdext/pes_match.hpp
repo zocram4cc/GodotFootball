@@ -1,0 +1,57 @@
+#pragma once
+
+#include <sys/types.h>
+
+#include <array>
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/skeleton3d.hpp>
+
+#include "gdext/pes_library.hpp"
+#include "pes/match_frame.hpp"
+#include "rig/joint_pose.hpp"
+
+namespace godot {
+
+// PES's own match (apps/pes_match, a process of its own): each step takes one finished logic frame, and the drawing asks for the men and the
+// ball between the last two (alpha 0: the previous one, 1: the last). Fox space is Godot's: y up, metres.
+class PesMatch : public RefCounted {
+  GDCLASS(PesMatch, RefCounted)
+
+ public:
+  ~PesMatch() override;
+
+  // program: apps/pes_match; state: the directory the match starts from; image: PES's unpacked image. Waits for the first frame.
+  Error start(const Ref<PesLibrary>& library, const String& program, const String& state, const String& image);
+  // The next logic frame (1/54 s of play). ERR_FILE_EOF when the match has ended; its program has said why on the standard error output.
+  Error step();
+  int frame_number() const { return int(now_.number); }
+
+  int man_count() const { return pes::kMatchMen; }  // 11 home, 11 away, the referee, his assistants
+  bool man_present(int index) const;
+  int man_id(int index) const;  // PES's player number; it changes when another man takes the place
+  Vector3 man_position(int index, double alpha) const;
+  double man_heading(int index, double alpha) const;  // radians about y, 0 faces +z
+  void pose(int index, Skeleton3D* skeleton, double alpha) const;
+  // Rests the fingers in PES's default hand pose. ponytail: PES's match plays a hand sequence per clip (PesAnimation::ApplyHands does for a known
+  // clip); the frame does not carry the clip yet.
+  void rest_hands(Skeleton3D* skeleton) const;
+  Vector3 ball_position(double alpha) const;
+
+ protected:
+  static void _bind_methods();
+
+ private:
+  using Poses = std::array<pesrig::LocalPose, pes::kMatchMen>;
+  bool Known(int index) const { return index >= 0 && index < pes::kMatchMen; }
+  // False across a jump (a restart, another man in the place): the drawing then shows the last frame, not a slide between the two.
+  bool Continuous(int index) const;
+  void Stop();
+
+  Ref<PesLibrary> library_;  // keeps the rig alive
+  pid_t child_ = -1;
+  int pipe_ = -1;
+  pes::MatchFrame before_, now_;
+  Poses posesBefore_, posesNow_;
+};
+
+}  // namespace godot
