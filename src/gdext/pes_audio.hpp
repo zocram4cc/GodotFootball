@@ -31,6 +31,8 @@ class PesAudio : public RefCounted {
 
  private:
   Array Waves(const std::string& cue, bool loop, PackedFloat32Array* volumes);
+  void Gather(const std::string& cue, bool loop, int delay_ms, const pes::SoundRoute& outer, int depth, Array* out,
+              PackedFloat32Array* volumes);
   Dictionary Sound(const std::string& cue, const Variant& position);
   void Crowd(const PesMatch& match, Array* out);
 

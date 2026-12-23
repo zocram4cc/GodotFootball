@@ -39,6 +39,7 @@ class SoundBank {
     uint32_t id;                // unique in this bank
     std::span<const uint8_t> hca;
     SoundRoute route;
+    std::string link;  // instead of a wave: a cue of another bank (an outside link)
   };
   // What one play of the cue sounds: every track of a layered cue, one of a random or sequential one (pick chooses it).
   std::vector<Wave> Cue(const std::string& name, uint32_t pick) const;
@@ -64,6 +65,7 @@ class SoundBank {
   std::vector<uint8_t> acb_, awb_;
   Table cue_, synth_, sequence_, track_, event_, wave_, strings_, synthCommands_, sequenceCommands_, trackCommands_;
   Archive memory_, stream_;
+  Table links_;
   std::unordered_map<std::string, uint32_t> cues_;  // name -> row of the cue table
 };
 

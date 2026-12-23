@@ -30,6 +30,11 @@ struct FmdlMaterial {
 
 struct FmdlMesh {
   int materialIndex = -1;
+  // The first two bytes of the mesh's record. Their meaning is read off 38,000 meshes of the install
+  // (docs/ports/pes-port-Lighting.md); bits without a name here are not used.
+  static constexpr uint8_t BLENDED = 0x10, TWO_SIDED = 0x20, ALPHA_TESTED = 0x80;  // alphaFlags
+  static constexpr uint8_t CASTS_NO_SHADOW = 0x01;                                 // shadowFlags
+  uint8_t alphaFlags = 0, shadowFlags = 0;
   std::vector<int> boneGroup;  // local joint index -> fmdl bone index
   std::vector<Vec3> pos, nrm;
   std::vector<Vec4> tan;
