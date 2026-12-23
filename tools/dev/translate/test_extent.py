@@ -154,6 +154,21 @@ class SyntheticExtent(unittest.TestCase):
         self.assertIsNone(self.p.extent(F2))
         self.assertEqual([m for _, m, _ in xlate.capstone_decode(self.image, F)], ["TEST", "JE", "MOV", "RET"])
 
+    def test_an_entry_learned_to_be_a_function_leaves_the_one_that_runs_into_it(self):
+        # What gen_translated --whole does when a call reaches such an entry: 0x140003A20, behind a `mov rsi, rsi` of padding.
+        before, entry = BASE + 0x1400, BASE + 0x1405
+        p = self.p
+        self.assertEqual((p.is_boundary(entry), p.containing(entry)), (False, before))
+        known = pdata.KNOWN
+        try:
+            pdata.KNOWN = pdata.known_starts() | {entry}
+            p.forget_joins()
+            self.assertEqual((p.is_boundary(entry), p.containing(entry)), (True, entry))
+        finally:
+            pdata.KNOWN = known
+            p.forget_joins()
+        self.assertFalse(p.is_boundary(entry))
+
     def test_an_entry_after_a_call_or_a_return_is_its_own_function(self):
         # A range ending in a call may end in a noreturn call, one ending in padding after a ret ends there.
         K, L, M, N = BASE + 0x1440, BASE + 0x1445, BASE + 0x1460, BASE + 0x1462

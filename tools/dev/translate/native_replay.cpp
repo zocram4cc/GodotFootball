@@ -112,7 +112,7 @@ namespace {
 
 Context g_ctx;
 std::vector<Run> g_runs;
-int g_mem_fd, g_image_fd, g_pagemap_fd;
+int g_mem_fd, g_image_fd;
 uint64_t g_stack_limit;
 sigjmp_buf g_stop;
 volatile sig_atomic_t g_guarded = 0;
@@ -194,8 +194,9 @@ void ForbidGameSyscalls() {
 }
 
 const char* Where(uint64_t rip, char (&buf)[64]) {
-  snprintf(buf, sizeof buf, "%#llx%s", (unsigned long long)rip,
-           rip >= (uint64_t)&__executable_start && rip < (uint64_t)&etext ? " (the translation)" : "");
+  const uint64_t base = (uint64_t)&__executable_start;
+  const bool ours = rip >= base && rip < (uint64_t)&etext;  // `nm -C` of the runner names the function that holds the offset
+  snprintf(buf, sizeof buf, ours ? "the translation, runner+%#llx" : "%#llx", (unsigned long long)(ours ? rip - base : rip));
   return buf;
 }
 
@@ -213,15 +214,18 @@ void OnFault(int sig, siginfo_t* info, void* v) {
   siglongjmp(g_stop, 1);
 }
 
-// The pages this process changed since it was forked (exclusive to it), or since the snapshot was mapped (no longer file pages).
+// The pages this process changed since it was forked (exclusive to it), or since the snapshot was mapped (no longer file pages). The
+// pagemap is opened here, by the process that asks: a descriptor inherited over the fork shows the parent's pages, not the child's.
 template <class F>
 void EachDirtyPage(bool since_fork, F&& f) {
+  const int map = open("/proc/self/pagemap", O_RDONLY);
+  if (map < 0) Die("cannot open the pagemap");
   static uint64_t e[kPagemapChunk];
   const uint64_t want = kPagePresent | (since_fork ? kPageExclusive : 0);
   const auto scan = [&](uint64_t va, uint64_t size) {
     for (uint64_t o = 0; o < size;) {
       const uint64_t n = std::min<uint64_t>((size - o) / kPage, kPagemapChunk);
-      const ssize_t got = pread(g_pagemap_fd, e, n * 8, (off_t)((va + o) / kPage * 8));
+      const ssize_t got = pread(map, e, n * 8, (off_t)((va + o) / kPage * 8));
       if (got <= 0) Die("pagemap");
       for (uint64_t i = 0; i < (uint64_t)got / 8; ++i)
         if ((e[i] & (want | kPageFile)) == want) f(va + o + i * kPage);
@@ -230,6 +234,7 @@ void EachDirtyPage(bool since_fork, F&& f) {
   };
   for (const Run& r : g_runs) scan(r.va, r.size);
   scan(g_stack_limit, *(uint64_t*)(g_ctx.teb + kTebStackBase) - g_stack_limit);
+  close(map);
 }
 
 bool Native(const Cpu& in, uint64_t target, uint64_t flags) {
@@ -314,7 +319,7 @@ struct Result {  // in shared memory, written by one child
   uint64_t missing;
   Cpu out;
   size_t pages;
-  uint64_t va[kResultPages];
+  struct { uint64_t va; uint32_t at; } index[kResultPages];  // by va; at: the page's place in bytes
   uint8_t bytes[kResultPages][kPage];
 };
 struct Function {
@@ -330,6 +335,18 @@ std::vector<bool> g_ran;  // by address - kCodeLo: executed (the plain code only
 int g_per = 1;
 uint64_t g_prev = 0, g_steps = 0, g_until_rsp = 0;
 
+// In a child: keeps the pages it changed for the process that compares.
+void KeepPages(Result& r) {
+  r.pages = 0;
+  EachDirtyPage(true, [&](uint64_t page) {
+    if (r.pages == kResultPages) { r.ok = false; snprintf(r.why, sizeof r.why, "changes more than %zu pages", kResultPages); return; }
+    if (!r.ok) return;
+    r.index[r.pages] = {page, (uint32_t)r.pages};
+    std::memcpy(r.bytes[r.pages++], (void*)page, kPage);
+  });
+  std::sort(r.index, r.index + r.pages, [](const auto& a, const auto& b) { return a.va < b.va; });
+}
+
 void Child(bool translated, const Cpu& in, uint64_t va, uint64_t flags) {
   Result& r = *(translated ? g_translated : g_native);
   alarm(kChildLimit_s);
@@ -340,21 +357,36 @@ void Child(bool translated, const Cpu& in, uint64_t va, uint64_t flags) {
     std::memcpy(r.out.gpr, g_state.gpr, sizeof r.out.gpr);
     std::memcpy(r.out.xmm, g_state.xmm, sizeof r.out.xmm);
   } else r.out = g_out;
-  r.pages = 0;
-  if (r.ok) EachDirtyPage(true, [&](uint64_t page) {
-      if (r.pages == kResultPages) { r.ok = false; snprintf(r.why, sizeof r.why, "changes more than %zu pages", kResultPages); return; }
-      if (r.pages > kResultPages) return;
-      r.va[r.pages] = page;
-      std::memcpy(r.bytes[r.pages++], (void*)page, kPage);
-    });
+  if (r.ok) KeepPages(r);
   r.ran = true;
   _exit(0);
 }
 
 const uint8_t* PageOf(const Result& r, uint64_t va) {
-  const uint64_t* e = r.va + r.pages;
-  const uint64_t* p = std::lower_bound(r.va, e, va);
-  return p != e && *p == va ? r.bytes[p - r.va] : (const uint8_t*)va;  // unchanged there: what this process still holds
+  const auto* e = r.index + r.pages;
+  const auto* p = std::lower_bound(r.index, e, va, [](const auto& i, uint64_t want) { return i.va < want; });
+  return p != e && p->va == va ? r.bytes[p->at] : (const uint8_t*)va;  // unchanged there: what this process still holds
+}
+
+// A child changes the last page of every memory run it can (most of them pages nobody has touched), a page this process has written and
+// one of the stack, and this process must see every change through what the child kept: a check that loses changed pages reports
+// agreement, or a difference that is not there.
+void ProveTheComparison(uint64_t written) {
+  std::vector<uint64_t> changed = {written & ~(kPage - 1), g_stack_limit};
+  for (const Run& r : g_runs)
+    if (changed.size() < kResultPages / 2) changed.push_back(r.va + r.size - kPage);
+  const pid_t pid = (pid_t)syscall(SYS_fork);
+  if (pid == 0) {
+    for (uint64_t page : std::set<uint64_t>(changed.begin(), changed.end())) *(volatile uint8_t*)page = *(volatile uint8_t*)page ^ 1;
+    g_native->ok = true;
+    KeepPages(*g_native);
+    _exit(g_native->ok ? 0 : 1);
+  }
+  int st;
+  waitpid(pid, &st, 0);
+  if (!WIFEXITED(st) || WEXITSTATUS(st)) Die("the page scan fails");
+  for (uint64_t page : changed)
+    if (PageOf(*g_native, page)[0] != (*(const uint8_t*)page ^ 1)) Die("the comparison loses changed pages");
 }
 
 constexpr const char* kRegisters[] = {"rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"};
@@ -381,21 +413,30 @@ std::string Compare(const Cpu& in) {
   char b[200];
   // The registers the Windows x64 ABI preserves over a call.
   if (std::string kept = RegistersDiffer({3, 5, 6, 7, 12, 13, 14, 15}, {6, 7, 8, 9, 10, 11, 12, 13, 14, 15}); !kept.empty()) return kept;
-  std::set<uint64_t> pages(n.va, n.va + n.pages);
-  pages.insert(t.va, t.va + t.pages);
+  std::set<uint64_t> pages;
+  for (const Result* r : {&n, &t})
+    for (size_t i = 0; i < r->pages; ++i) pages.insert(r->index[i].va);
   // Below the caller's frame, gone once the function returned; and the return slot with the home space above it, which the ABI
   // gives to the callee as scratch.
   const uint64_t dead_lo = g_stack_limit, dead_hi = in.gpr[4] + 8 + kHomeSpace;
+  constexpr int kShown = 3;
+  int words = 0;
+  std::string first;
   for (uint64_t page : pages) {
     const uint8_t *a = PageOf(n, page), *c = PageOf(t, page);
     if (!std::memcmp(a, c, kPage)) continue;
-    for (uint64_t i = 0; i < kPage; ++i)
-      if (a[i] != c[i] && !(page + i >= dead_lo && page + i < dead_hi)) {
-        snprintf(b, sizeof b, "byte %#llx is %02x, PES writes %02x", (unsigned long long)(page + i), c[i], a[i]);
-        return b;
-      }
+    for (uint64_t i = 0; i < kPage; i += 8) {
+      if (!std::memcmp(a + i, c + i, 8) || (page + i >= dead_lo && page + i < dead_hi)) continue;
+      if (++words > kShown) continue;
+      uint64_t pes, ours;
+      std::memcpy(&pes, a + i, 8);
+      std::memcpy(&ours, c + i, 8);
+      snprintf(b, sizeof b, "%s[%#llx] is %#llx, PES writes %#llx", first.empty() ? "" : "; ", (unsigned long long)(page + i),
+               (unsigned long long)ours, (unsigned long long)pes);
+      first += b;
+    }
   }
-  return "";
+  return words > kShown ? first + "; " + std::to_string(words) + " words in all" : first;
 }
 
 void CheckEntry(uint64_t va, const Cpu& in, uint64_t flags) {
@@ -484,8 +525,7 @@ int main(int argc, char** argv) {
   ReadAll(dir + "/native_ctx.bin", g_ctx);
   g_mem_fd = open((dir + "/mem.bin").c_str(), O_RDONLY);
   g_image_fd = open(argv[2], O_RDONLY);
-  g_pagemap_fd = open("/proc/self/pagemap", O_RDONLY);
-  if (g_mem_fd < 0 || g_image_fd < 0 || g_pagemap_fd < 0) Die("cannot open the snapshot, the image or the pagemap");
+  if (g_mem_fd < 0 || g_image_fd < 0) Die("cannot open the snapshot or the image");
   constexpr size_t kAltStack = 1 << 20;
   stack_t ss{};
   ss.ss_sp = mmap(nullptr, kAltStack, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -529,6 +569,7 @@ int main(int argc, char** argv) {
   if (slot != in.gpr[4] && own != g_ctx.ret) Die("the captured return address is not the snapshot's");
 
   if (mode == "check") {
+    ProveTheComparison(slot);
     ShareTheFloatLibrary();
     g_per = n;
     sa.sa_sigaction = OnStep;
