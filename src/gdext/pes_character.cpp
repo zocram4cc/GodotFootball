@@ -52,6 +52,11 @@ constexpr const char* UNIFORM_SHADER = "res://shaders/pes_uniform.gdshader";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
 constexpr const char* TEXTURE_EXT = ".ftex";
 constexpr const char* KIT_SRM_SUFFIX = "_srm.ftex";
+// The officials' props (pes-re-officials-ball.md 3.5), members of common_package.fpk.
+constexpr const char* WATCH_PROP = "/common/referee_prop.fmdl";
+constexpr const char* FLAG_PROP = "/referee_flag/scenes/referee_flag.fmdl";
+constexpr const char* FLAG_BONE = "sk_hand_l";
+constexpr const char* STATIC_BONE = "static";  // the render skeleton's root: at the man's feet, never animated
 constexpr int MAX_INFLUENCES = 4;  // PES and Godot both skin with four
 
 std::string Lower(std::string s) {
@@ -78,11 +83,14 @@ enum class Mode { FaceOnly, Player };
 
 class Build {
  public:
-  Build(const pes::PesVfs& vfs, const pesrig::Rig& rig, const pes::AppearanceTable& appearances, int faceId, Mode mode)
-      : vfs_(vfs), rig_(rig), appearances_(appearances), faceId_(faceId), mode_(mode), resolver_(vfs, faceId) {}
+  Build(const pes::PesVfs& vfs, const pesrig::Rig& rig, const pes::AppearanceTable& appearances, int faceId, Mode mode,
+        std::string faceFolder = {})
+      : vfs_(vfs), rig_(rig), appearances_(appearances), faceId_(faceId), mode_(mode),
+        faceFolder_(faceFolder.empty() ? pes::PlayerFaceFolder(faceId) : std::move(faceFolder)), resolver_(vfs, faceFolder_) {}
 
   Node3D* RunFace();
-  Node3D* RunPlayer(int teamId, int kitIndex);
+  Node3D* RunPlayer(int teamId, int kitIndex, bool goalkeeper);
+  Node3D* RunOfficial(const std::string& kitConfig, bool assistant);
   void SetMarkings(int number, std::string name, const MarkingFonts* fonts) {
     number_ = number, name_ = std::move(name), fonts_ = fonts;
   }
@@ -90,7 +98,13 @@ class Build {
  private:
   void Begin();
   bool AddPack(const std::string& packPath);
-  void AddModel(std::span<const uint8_t> blob, const std::string& entryPath, const Ref<Skin>& skin);
+  // onHand: a prop with a skeleton of its own; every vertex follows bind 0 of `skin`.
+  void AddModel(std::span<const uint8_t> blob, const std::string& entryPath, const Ref<Skin>& skin, bool onHand = false);
+  std::optional<pes::UniformTable> LoadUniformTable();
+  Node3D* Assemble(const pes::KitConfig& kit, const pes::PlayerLook& look);
+  bool LoadCommonPackage();
+  void AddCommonModel(const std::string& suffix, const Ref<Skin>& skin, bool onHand = false);
+  Ref<Skin> HandPropSkin(const char* bone);
   Node3D* Finish();
   const CachedTexture* LoadTexture(const pes::FmdlTexture& t);
   const CachedTexture* LoadTexturePath(const std::string& path);
@@ -106,6 +120,9 @@ class Build {
   const pes::AppearanceTable& appearances_;
   int faceId_;
   Mode mode_;
+  std::string faceFolder_;
+  std::optional<std::vector<uint8_t>> common_;  // common_package.fpk
+  std::optional<pes::FpkArchive> commonFpk_;
   pes::TextureResolver resolver_;
   std::unordered_map<std::string, std::optional<CachedTexture>> textures_;  // by VFS path
   std::unordered_map<std::string, std::string> resolved_;             // fmdl reference -> VFS path
@@ -204,6 +221,10 @@ Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot) {
   std::string skin;
   if (mode_ == Mode::Player && fm.name.starts_with(ARM_MATERIAL)) skin = armSkinPath_;
   else if (mode_ == Mode::Player && fm.name.starts_with(THIGH_MATERIAL)) skin = thighSkinPath_;
+  // A pack whose arm_mat names a texture of its own keeps it: the officials' live gloves bind theirs, not the arm skin.
+  for (const auto& [role, ti] : fm.textures)
+    if (role == BASE_ROLE && ti >= 0 && ti < int(m.textures.size()) && !pes::IsPlaceholderTexture(Lower(TextureStem(m.textures[ti].filename))))
+      skin.clear();
   if (Ref<Material> pes = MakeTechniqueMaterial(m, fm, skin); pes.is_valid()) return pes;
   if (!skin.empty())
     if (const CachedTexture* tex = LoadTexturePath(skin)) mat->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, tex->gpu);
@@ -470,7 +491,22 @@ bool Build::AddPack(const std::string& packPath) {
   return true;
 }
 
-void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath, const Ref<Skin>& skin) {
+// True when the mesh moves with the man's place alone (the ring this install's officials wear as their watch).
+static bool OnStaticBone(const pes::Fmdl& m, const pes::FmdlMesh& mesh) {
+  if (mesh.pos.empty() || mesh.joints.size() != mesh.pos.size() || mesh.weights.size() != mesh.pos.size()) return false;
+  for (size_t i = 0; i < mesh.pos.size(); ++i) {
+    const float w[MAX_INFLUENCES] = {mesh.weights[i].x, mesh.weights[i].y, mesh.weights[i].z, mesh.weights[i].w};
+    for (int k = 0; k < MAX_INFLUENCES; ++k) {
+      if (w[k] <= 0) continue;
+      const size_t local = mesh.joints[i][k];
+      if (local >= mesh.boneGroup.size() || size_t(mesh.boneGroup[local]) >= m.bones.size() || m.bones[mesh.boneGroup[local]].name != STATIC_BONE)
+        return false;
+    }
+  }
+  return true;
+}
+
+void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath, const Ref<Skin>& skin, bool onHand) {
   std::string err;
   auto model = pes::ParseFmdl(blob, &err);
   if (!model) {
@@ -480,7 +516,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
   const std::string part = TextureStem(entryPath);
   std::vector<int> jointOfBone;
   for (const auto& bone : model->bones) {
-    auto id = pesrig::ResolveBone(rig_, bone.name, &bone.worldPos);
+    auto id = onHand ? std::optional<int>(0) : pesrig::ResolveBone(rig_, bone.name, &bone.worldPos);
     jointOfBone.push_back(id ? *id : -1);
   }
   std::unordered_map<int, Ref<Material>> materials;
@@ -520,9 +556,10 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     mi3d->set_name(ToGd("mesh_" + part + "_" + std::to_string(mi)));
     mi3d->set_meta("part", ToGd(part));
     mi3d->set_mesh(am);
-    mi3d->set_skin(skin);
     skeleton_->add_child(mi3d);
-    mi3d->set_skeleton_path(NodePath(".."));
+    const bool still = !onHand && OnStaticBone(*model, mesh);
+    if (!still) mi3d->set_skin(skin);
+    mi3d->set_skeleton_path(still ? NodePath() : NodePath(".."));
     UtilityFunctions::print("  keep ", ToGd(label), ": ", int64_t(mesh.pos.size()), " vertices");
     ++kept_;
   }
@@ -536,7 +573,7 @@ Node3D* Build::Finish() {
 
 Node3D* Build::RunFace() {
   Begin();
-  if (!AddPack(pes::FacePackPath(faceId_))) {
+  if (!AddPack(pes::FacePackPath(faceFolder_))) {
     memdelete(root_);
     return nullptr;
   }
@@ -549,27 +586,19 @@ Node3D* Build::RunFace() {
 // same name, then the 96-byte edit-mode kit, then the default team's kit
 // (FUN_141ea29c0, team 0). ResolveKitConfig walks that exact chain, so a team
 // the install's table does not cover still wears its own kit instead of failing.
-Node3D* Build::RunPlayer(int teamId, int kitIndex) {
+Node3D* Build::RunPlayer(int teamId, int kitIndex, bool goalkeeper) {
   std::string err;
-  auto table = vfs_.Read(pes::kUniformParameterPath, &err);
-  std::optional<pes::UniformTable> uniforms;
-  if (table) uniforms = pes::ParseUniformTable(*table, &err);
-  if (!uniforms) {
-    UtilityFunctions::push_error("PES kit table unreadable: ", ToGd(err));
-    return nullptr;
-  }
-  auto resolved = pes::ResolveKitConfig(vfs_, *uniforms, teamId, kitIndex, false, &err);
+  const std::optional<pes::UniformTable> uniforms = LoadUniformTable();
+  if (!uniforms) return nullptr;
+  auto resolved = pes::ResolveKitConfig(vfs_, *uniforms, teamId, kitIndex, goalkeeper, &err);
   if (!resolved) {
-    UtilityFunctions::push_error("PES kit config missing: ", ToGd(pes::RealUniName(teamId, kitIndex, false)), " (",
+    UtilityFunctions::push_error("PES kit config missing: ", ToGd(pes::RealUniName(teamId, kitIndex, goalkeeper)), " (",
                                  ToGd(err), ")");
     return nullptr;
   }
   if (!resolved->fromUniformTable)
     UtilityFunctions::print("  kit ", ToGd(resolved->source), ": not in UniformParameter.bin, loaded from the VFS");
   const pes::KitConfig* kit = &resolved->kit;
-  kitAtlasPath_ = std::string(KIT_TEXTURE_DIR) + kit->kitFile + TEXTURE_EXT;
-  kitPattern_ = kit->shirtPattern;
-  kit_ = *kit;
   if (fonts_ || number_ > 0) {
     static const MarkingFonts NO_FONTS;
     if (Ref<Image> m = ComposeMarking(vfs_, *kit, fonts_ ? *fonts_ : NO_FONTS, number_, fonts_ ? name_ : "", &nameWidthSum_); m.is_valid())
@@ -580,19 +609,76 @@ Node3D* Build::RunPlayer(int teamId, int kitIndex) {
   // players' ids equal their face ids (pes-kit-assembly.md 7.1).
   auto appearance = appearances_.find(uint32_t(faceId_));
   const pes::PlayerLook look = appearance != appearances_.end() ? pes::DecodeLook(appearance->second) : pes::PlayerLook{};
-  const std::string faceArm = pes::FaceTextureDir(faceId_) + FACE_ARM_SKIN;
+  return Assemble(*kit, look);
+}
+
+std::optional<pes::UniformTable> Build::LoadUniformTable() {
+  std::string err;
+  const auto table = vfs_.Read(pes::kUniformParameterPath, &err);
+  auto uniforms = table ? pes::ParseUniformTable(*table, &err) : std::nullopt;
+  if (!uniforms) UtilityFunctions::push_error("PES kit table unreadable: ", ToGd(err));
+  return uniforms;
+}
+
+Node3D* Build::RunOfficial(const std::string& kitConfig, bool assistant) {
+  std::string err;
+  const std::optional<pes::UniformTable> uniforms = LoadUniformTable();
+  if (!uniforms) return nullptr;
+  const auto kit = pes::ReadKitConfig(vfs_, *uniforms, kitConfig, &err);
+  if (!kit) {
+    UtilityFunctions::push_error("PES officials' kit missing: ", ToGd(kitConfig), " (", ToGd(err), ")");
+    return nullptr;
+  }
+  Node3D* body = Assemble(*kit, pes::OfficialLook(faceId_));
+  if (!body) return nullptr;
+  AddCommonModel(WATCH_PROP, skin_);
+  // ponytail: the cloth of the flag keeps its rest shape; PES simulates it (CharacterClothProp, 0x142AB71D0).
+  if (assistant) AddCommonModel(FLAG_PROP, HandPropSkin(FLAG_BONE), true);
+  return body;
+}
+
+bool Build::LoadCommonPackage() {
+  std::string err;
+  common_ = vfs_.Read(pes::kCommonPackagePath, &err);
+  commonFpk_ = common_ ? pes::FpkArchive::Parse(*common_, &err) : std::nullopt;
+  if (!commonFpk_) UtilityFunctions::push_error("PES common package unreadable: ", ToGd(err));
+  return commonFpk_.has_value();
+}
+
+void Build::AddCommonModel(const std::string& suffix, const Ref<Skin>& skin, bool onHand) {
+  for (const auto& e : commonFpk_->entries)
+    if (e.path.ends_with(suffix)) return AddModel(std::span(*common_).subspan(e.offset, e.size), e.path, skin, onHand);
+  UtilityFunctions::push_warning("PES part missing from common package: ", ToGd(suffix));
+}
+
+// A prop's own skeleton rests in the frame of the bone that holds it, and that frame is the bone's own (.skl) one, not the model's: in
+// the capture the flag's world matrix is the hand's skinning matrix times the hand's rest rotation, for both assistants.
+Ref<Skin> Build::HandPropSkin(const char* bone) {
+  Ref<Skin> skin;
+  skin.instantiate();
+  if (const auto id = pesrig::ResolveBone(rig_, bone, nullptr)) {
+    const auto& b = rig_.bones[size_t(*id)];
+    const auto& r = b.renderGlobalRot;
+    const Basis rest(Vector3(r[0], r[3], r[6]), Vector3(r[1], r[4], r[7]), Vector3(r[2], r[5], r[8]));  // from its columns
+    skin->add_bind(*id, Transform3D(Basis(Quaternion(b.align.x, b.align.y, b.align.z, b.align.w)) * rest, Vector3()));
+  }
+  return skin;
+}
+
+// The parts every man on the pitch is put together from.
+Node3D* Build::Assemble(const pes::KitConfig& kit, const pes::PlayerLook& look) {
+  std::string err;
+  kitAtlasPath_ = std::string(KIT_TEXTURE_DIR) + kit.kitFile + TEXTURE_EXT;
+  kitPattern_ = kit.shirtPattern;
+  kit_ = kit;
+  const std::string faceArm = pes::FaceTextureDir(faceFolder_) + FACE_ARM_SKIN;
   armSkinPath_ = vfs_.Exists(faceArm) ? faceArm : pes::ArmSkinPath(look.skin);
   thighSkinPath_ = pes::ThighSkinPath(look.skin);
   auto bootsBlob = vfs_.Read(pes::kBootsListPath, &err);
   auto bootsList = bootsBlob ? pes::ParseBootsList(*bootsBlob, &err) : std::nullopt;
   const int bootsId = pes::ResolveBootsId(look.bootsId, faceId_, bootsList ? *bootsList : pes::BootsList{});
 
-  auto common = vfs_.Read(pes::kCommonPackagePath, &err);
-  auto commonFpk = common ? pes::FpkArchive::Parse(*common, &err) : std::nullopt;
-  if (!commonFpk) {
-    UtilityFunctions::push_error("PES common package unreadable: ", ToGd(err));
-    return nullptr;
-  }
+  if (!LoadCommonPackage()) return nullptr;
   // A whole body in the boots pack (pes-re-whole-body-uniform.md 3) is drawn
   // through the boots unit beside the uniform: PES builds the uniform parts
   // for every outfield player (FUN_141a89120 reads kit+appearance only, no
@@ -604,19 +690,13 @@ Node3D* Build::RunPlayer(int teamId, int kitIndex) {
   Begin();
   // The face pack is the head, and it is kept for a whole body too: its hair_high is the
   // monitor head that team 760's players wear in PES (the 0.6 x 0.4 m box of that pack).
-  if (!AddPack(pes::FacePackPath(faceId_))) {
+  if (!AddPack(pes::FacePackPath(faceFolder_))) {
     memdelete(root_);
     return nullptr;
   }
-  for (const auto& part : pes::SelectUniformParts(*kit, look)) {
+  for (const auto& part : pes::SelectUniformParts(kit, look)) {
     if (part.inCommonPackage) {
-      auto it = std::find_if(commonFpk->entries.begin(), commonFpk->entries.end(),
-                             [&](const pes::FpkEntry& e) { return e.path.ends_with("/" + part.path); });
-      if (it == commonFpk->entries.end()) {
-        UtilityFunctions::push_warning("PES part missing from common package: ", ToGd(part.path));
-        continue;
-      }
-      AddModel(std::span(*common).subspan(it->offset, it->size), it->path, skin_);
+      AddCommonModel("/" + part.path, skin_);
     } else if (auto blob = vfs_.Read(part.path, &err)) {
       AddModel(*blob, part.path, skin_);
     } else {
@@ -626,7 +706,7 @@ Node3D* Build::RunPlayer(int teamId, int kitIndex) {
   }
   // A missing boots or glove folder leaves the slot empty (pes-kit-assembly.md 8.4).
   std::vector<std::string> packs{bootsPack};
-  if (!wholeBody_ && look.gloveId) packs.push_back(pes::GlovePackPath(look.gloveId));
+  if (look.gloveId) packs.push_back(pes::GlovePackPath(look.gloveId));
   for (const std::string& pack : packs) {
     if (vfs_.Exists(pack)) AddPack(pack);
     else UtilityFunctions::print("  empty slot, no pack: ", ToGd(pack));
@@ -638,8 +718,10 @@ Node3D* Build::RunPlayer(int teamId, int kitIndex) {
 
 void PesCharacterBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build_face_model", "library", "face_id"), &PesCharacterBuilder::build_face_model);
-  ClassDB::bind_method(D_METHOD("build_player", "library", "team_id", "kit_index", "face_id", "number", "name"),
-                       &PesCharacterBuilder::build_player, DEFVAL(-1), DEFVAL(String()));
+  ClassDB::bind_method(D_METHOD("build_player", "library", "team_id", "kit_index", "face_id", "number", "name", "goalkeeper"),
+                       &PesCharacterBuilder::build_player, DEFVAL(-1), DEFVAL(String()), DEFVAL(false));
+  ClassDB::bind_method(D_METHOD("build_official", "library", "official_id", "kit_config", "assistant"),
+                       &PesCharacterBuilder::build_official);
 }
 
 Node3D* PesCharacterBuilder::build_face_model(const Ref<PesLibrary>& library, int face_id) {
@@ -651,14 +733,23 @@ Node3D* PesCharacterBuilder::build_face_model(const Ref<PesLibrary>& library, in
 }
 
 Node3D* PesCharacterBuilder::build_player(const Ref<PesLibrary>& library, int team_id, int kit_index, int face_id,
-                                          int number, const String& name) {
+                                          int number, const String& name, bool goalkeeper) {
   if (library.is_null() || !library->rig()) {
     UtilityFunctions::push_error("PesCharacterBuilder: library is not open");
     return nullptr;
   }
   Build build(library->vfs(), *library->rig(), library->appearances(), face_id, Mode::Player);
   build.SetMarkings(number, FromGd(name), library->marking_fonts());
-  return build.RunPlayer(team_id, kit_index);
+  return build.RunPlayer(team_id, kit_index, goalkeeper);
+}
+
+Node3D* PesCharacterBuilder::build_official(const Ref<PesLibrary>& library, int official_id, const String& kit_config, bool assistant) {
+  if (library.is_null() || !library->rig()) {
+    UtilityFunctions::push_error("PesCharacterBuilder: library is not open");
+    return nullptr;
+  }
+  return Build(library->vfs(), *library->rig(), library->appearances(), official_id, Mode::Player, pes::OfficialFaceFolder(official_id))
+      .RunOfficial(FromGd(kit_config), assistant);
 }
 
 }  // namespace godot

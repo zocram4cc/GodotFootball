@@ -106,6 +106,10 @@ class PesVfs;
 std::optional<ResolvedKit> ResolveKitConfig(const PesVfs& vfs, const UniformTable& table, int teamId, int kitIndex,
                                            bool goalkeeper, std::string* error);
 
+// An official's kit: `path` is the config file PES's own pick names (FUN_141ea2160), looked up as a team's kit is: the
+// UniformParameter.bin entry of that file name, else the loose file.
+std::optional<KitConfig> ReadKitConfig(const PesVfs& vfs, const UniformTable& table, const std::string& path, std::string* error);
+
 // Per-player appearance the part choice depends on. Defaults are the record
 // every 4cc player carries in PlayerAppearance.bin (short sleeves, socks 0,
 // shirt out); the real values live in the user's EDIT save.
@@ -116,7 +120,13 @@ struct PlayerLook {
   int gloveId = 0;  // glove/g%04d, 0 = none
   int bootsId = 0;  // boots/k%04d, 0 = look the player up in BootsList.bin
   int skin = 1;     // 1..6, arm_N_bsm / thigh_N_bsm
+  bool official = false;  // UniformUnit +0xB8 is 1 or 2: referee_collar_%03d, no shirt part (FUN_141a89120)
 };
+
+// An official's appearance, as PES's three live UniformUnits hold it: long sleeves, short socks, shirt in, and his number plus 9900
+// for boots and gloves (character kinds 4 and 5, pes-re-officials-ball.md 3.3).
+inline constexpr int kOfficialPackBase = 9900;
+PlayerLook OfficialLook(int officialId);
 
 // One body part model: a loose fmdl in the VFS, or a member of
 // common_package.fpk (kCommonPackagePath).
