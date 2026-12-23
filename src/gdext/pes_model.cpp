@@ -170,6 +170,10 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
         am->surface_set_material(0, materials[mesh.materialIndex]);
       MeshInstance3D* mi = memnew(MeshInstance3D);
       mi->set_mesh(am);
+      // Stands and roofs are one-sided and still stop the sun from behind (PES's stadium 21 frame).
+      mi->set_cast_shadows_setting(mesh.shadowFlags & pes::FmdlMesh::CASTS_NO_SHADOW
+                                       ? GeometryInstance3D::SHADOW_CASTING_SETTING_OFF
+                                       : GeometryInstance3D::SHADOW_CASTING_SETTING_DOUBLE_SIDED);
       group->add_child(mi);
       built = true;
     }
