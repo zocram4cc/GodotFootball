@@ -26,7 +26,7 @@ import os
 import struct
 
 IMAGE_BASE = 0x140000000
-MAX_RANGE = 0x10000  # bytes of one range decoded (1405DC350 spans > 0x2000); an entry over MAX_FN is corrupt
+MAX_RANGE = 0x10000  # how far apart a function and its chunks or switch cases lie at most; an entry over MAX_FN is corrupt
 HEADER_BYTES = 0x1000  # the image's headers, below its first section: no table lies there
 MAX_UNCHECKED_CASES = 256
 MAX_FN = 0x100000
@@ -161,7 +161,7 @@ class Pdata:
         """True if the walk of entry b reaches its end without a ret or jump (a last instruction that is no
         terminator); after_call: a call, with its padding `nop`, falls through too."""
         out = {}
-        if self._walk(self._md_get(), b, min(self.entries[b], b + MAX_RANGE), out, set(), set(), []):
+        if self._walk(self._md_get(), b, self.entries[b], out, set(), set(), []):
             return True
         if not after_call or not out:
             return False
@@ -291,7 +291,7 @@ class Pdata:
         if not self.is_boundary(va):
             return None
         nxt = self.next_start(va)
-        return [(va, va + MAX_RANGE if nxt is None else min(va + MAX_RANGE, nxt))]
+        return [(va, va + MAX_FN if nxt is None else min(va + MAX_FN, nxt))]  # not MAX_RANGE: 0x1401E7130 is a leaf of over 64 KB
 
     def decode(self, md, va, label=None):
         """The capstone instructions of the function at va, sorted by address; None if va is not a function boundary.
@@ -390,7 +390,7 @@ class Pdata:
                 continue
             tried.add(b)
             r = next(r for r in ranges if r[0] <= b < r[1])
-            self._walk(md, b, min(r[1], b + MAX_RANGE), out, targets, cond, data)
+            self._walk(md, b, min(r[1], b + MAX_FN), out, targets, cond, data)
             todo.extend(t for t in sorted(targets) if t not in out and any(x <= t < y for x, y in ranges))
 
     def _walk(self, md, begin, end, out, targets, cond, data):
