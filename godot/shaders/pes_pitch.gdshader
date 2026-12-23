@@ -43,8 +43,9 @@ uniform vec4 EmissiveParam1 = vec4(0.1);
 uniform vec4 EmissiveParam2 = vec4(17.094);
 
 // ---- textures: the PS's slots (report 3.2), by the fmdl's role names --------
-// The *_SRGB roles are sRGB-encoded colour (hardware-decoded in PES), so their
-// RGB is decoded here by srgb_to_linear and their alpha is read raw.
+// PES reads every texture as UNORM, the *_SRGB roles too (docs/ports/pes-port-MatchGround.md):
+// the PS works on sRGB-encoded colour, and the lighting decodes GB0 when it reads it. So
+// nothing is decoded here before ALBEDO.
 uniform sampler2D Base_Tex_SRGB : filter_linear_mipmap_anisotropic;                  // t0 pitch_alp, untiled
 uniform sampler2D NormalMap_Tex_NRM : filter_linear_mipmap_anisotropic, repeat_enable; // t1 turf_nrm, tiled
 uniform sampler2D Base_Tex_2_SRGB : filter_nearest_mipmap, repeat_enable;            // t3 turf_bsm, tiled, point (s3)
@@ -96,7 +97,7 @@ vec3 srgb_to_linear(vec3 c) {
 
 void fragment() {
 	vec4 raw0 = texture(Base_Tex_SRGB, UV);
-	vec3 pitchRgb = srgb_to_linear(raw0.rgb);
+	vec3 pitchRgb = raw0.rgb;
 	if (pitchRgb.b < VISIBILITY_THRESHOLD) {
 		discard;  // outside the playable area (B channel mask, see DEVIATION 4)
 	}
@@ -120,8 +121,8 @@ void fragment() {
 	float pw = exp2(h * EmissiveParam0.x);                        // asm 77-78
 	vec2 tiled = UV * vec2(URepeat_UV.x, VRepeat_UV.x);           // asm 80
 	vec4 turf = texture(Base_Tex_2_SRGB, tiled);                  // t3 (asm 81)
-	vec3 base = srgb_to_linear(turf.rgb);
-	float lin = pow(turf.a, 1.0 / 2.2);                           // asm 83-85: alpha is linear in the sRGB format
+	vec3 base = turf.rgb;
+	float lin = pow(turf.a, 1.0 / 2.2);                           // asm 83-85
 	float v = lin * pitchRgb.r;                                   // asm 86
 	float vlog = log2(max(v, 1e-30));                             // asm 87
 	float aoy = exp2(vlog * AOParamY.x);                          // asm 88
@@ -133,7 +134,7 @@ void fragment() {
 	float spend = 1.0 - slope.g * match;                          // asm 96
 
 	// ---- mask (t6, untiled; zero in st002) ----------------------------------
-	vec3 maskRgb = srgb_to_linear(texture(Mask_Tex_SRGB, UV).rgb);   // asm 104-105
+	vec3 maskRgb = texture(Mask_Tex_SRGB, UV).rgb;                   // asm 104-105
 	float m2 = 1.0 - clamp(maskRgb.b * 0.1, 0.0, 1.0);               // asm 108-109
 	float m3 = 1.0 - clamp(maskRgb.b * 0.5, 0.0, 1.0);
 	float m4 = 1.0 - clamp(maskRgb.b, 0.0, 1.0);
@@ -151,7 +152,7 @@ void fragment() {
 	vec3 n = c * y;                                                           // asm 107
 	vec3 tOut = n * m2;                                                       // asm 110
 	vec3 uOut = vec3(0.8) - tOut;                                             // asm 111
-	ALBEDO = clamp(ao * uOut + tOut, 0.0, 1.0);                               // asm 112
+	ALBEDO = srgb_to_linear(clamp(ao * uOut + tOut, 0.0, 1.0));               // asm 112; GB0 is read as sRGB
 
 	// ---- normal (asm 114-152) -----------------------------------------------
 	// n1 is the turf normal, tiled (asm 114-121); g is the flattened grain normal
