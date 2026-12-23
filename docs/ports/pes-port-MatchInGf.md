@@ -37,7 +37,7 @@ Checked on 25 men: every offset is the rig's rest offset times the man's height 
 
 1. The match starts from the capture, so it always starts at the same moment with the same teams. PES's loading replaces that (`pes-port-MatchLife.md` 2, 3).
 2. The layer of the whole frame (about 49,600 functions) is not committed; `GF_PES_FRAME_LAYER` names it.
-3. Not drawn: officials, the ball's spin, fingers of the clip, faces, PES's own cameras, the replay, score and clock.
+3. Not drawn: officials, the ball's spin, fingers of the clip, faces, score and clock. Cameras, replay and scenes: `pes-port-MatchCamera.md`.
 4. GF's heap instead of PES's: blocks get other addresses than in PES's run. Whether anything in the match depends on addresses is not tested.
 
 ## 5. Run

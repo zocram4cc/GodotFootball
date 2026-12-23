@@ -65,8 +65,8 @@ Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, con
   library_ = library;
   int ends[2];
   if (pipe2(ends, O_CLOEXEC) != 0) return ERR_CANT_CREATE;
-  std::string path = FromGd(program), from = FromGd(state), exe = FromGd(image);
-  char* argv[] = {path.data(), from.data(), exe.data(), nullptr};
+  std::string path = FromGd(program), from = FromGd(state), exe = FromGd(image), root = library->vfs().Root();
+  char* argv[] = {path.data(), from.data(), exe.data(), root.data(), nullptr};
   posix_spawn_file_actions_t files;
   posix_spawn_file_actions_init(&files);
   posix_spawn_file_actions_adddup2(&files, ends[1], STDOUT_FILENO);
