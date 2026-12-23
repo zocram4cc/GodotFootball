@@ -40,6 +40,7 @@ func _ready() -> void:
 	args["away-team"] = pes_match.man_id(SIDE) / TEAM_ID_FACTOR
 	_build_players()
 	_build_stadium()
+	preload("res://match/pes_grass.gd").new().start(self)
 	_camera = $Camera3D
 	_set_fixed_camera()
 	_setup_lighting()
