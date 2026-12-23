@@ -25,7 +25,7 @@ void pes_fn_14037F2B0(PesState& s) {
   s.gpr[14] = (uint64_t)((((s.gpr[0])*8ULL)));
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])); s.gpr[2] = (uint64_t)(uint32_t)(_r); }
   s.gpr[1] = (uint64_t)(s.gpr[14]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14037FD90(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14037F2E7ULL, 8); pes_fn_14037FD90(s); s.gpr[4] += 8; }
   s.gpr[7] = (uint64_t)(s.gpr[0]);
   s.wr(((s.gpr[4]) + (0x50ULL)), (uint64_t)(s.gpr[0]), 8);
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.gpr[0] = (uint64_t)(uint32_t)(_r); }
@@ -36,7 +36,7 @@ void pes_fn_14037F2B0(PesState& s) {
   s.gpr[8] = (uint64_t)(s.gpr[7]);
   s.gpr[2] = (uint64_t)(s.rd(((s.gpr[3]) + (0x8ULL)), 8));
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[3])), 8));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14037E6E0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14037F312ULL, 8); pes_fn_14037E6E0(s); s.gpr[4] += 8; }
   (void)0;
   s.gpr[11] = (uint64_t)(s.rd(((s.gpr[3]) + (0x8ULL)), 8));
   s.gpr[10] = (uint64_t)(s.rd(((s.gpr[3])), 8));
@@ -55,10 +55,10 @@ void pes_fn_14037F2B0(PesState& s) {
     s.gpr[8] = (uint64_t)(s.gpr[3]);
     s.gpr[2] = (uint64_t)(s.gpr[11]);
     s.gpr[1] = (uint64_t)(s.gpr[10]);
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14037E660(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14037F357ULL, 8); pes_fn_14037E660(s); s.gpr[4] += 8; }
     { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])); s.gpr[2] = (uint64_t)(uint32_t)(_r); }
     s.gpr[1] = (uint64_t)(s.rd(((s.gpr[3])), 8));
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14037FDB0(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14037F361ULL, 8); pes_fn_14037FDB0(s); s.gpr[4] += 8; }
   }
   s.gpr[0] = (uint64_t)(((s.gpr[14]) + ((s.gpr[7])*1ULL)));
   s.wr(((s.gpr[3]) + (0x10ULL)), (uint64_t)(s.gpr[0]), 8);

@@ -104,7 +104,7 @@ void pes_fn_141F31F00(PesState& s) {
   if (s.cond("z")) goto L_141F32052;
   { uint64_t _a = (uint64_t)(s.gpr[1]), _b = 296ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[1] = (uint64_t)(_r); }
   s.gpr[2] = (uint64_t)(uint32_t)((100ULL));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141F7A150(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x141F32043ULL, 8); pes_fn_141F7A150(s); s.gpr[4] += 8; }
   s.xmm[0][0] = 0; s.xmm[0][1] = 0;
   s.gpr[0] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[0]));
   s.setv(0, PES_SSE_XG("cvtsi2ssq", s.v(0), (uint64_t)(s.gpr[0])));

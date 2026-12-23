@@ -28,7 +28,7 @@ void pes_fn_1415BBAC0(PesState& s) {
   s.gpr[1] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[12]));
   L_1415BBAE3:;
   s.gpr[2] = (uint64_t)(uint32_t)((3337172921ULL));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14036EDE0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1415BBAEDULL, 8); pes_fn_14036EDE0(s); s.gpr[4] += 8; }
   s.gpr[1] = (uint64_t)(uint32_t)(s.rd(((s.gpr[0]) + (0xCULL)), 4));
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[1])) & (uint64_t)(((uint64_t)(uint32_t)s.gpr[1])); s.zf = (_r == 0); }
   if (s.cond("z")) goto L_1415BBAF9;
@@ -58,7 +58,7 @@ void pes_fn_1415BBAC0(PesState& s) {
   s.gpr[2] = (uint64_t)(uint32_t)((371357229ULL));
   s.wr(((s.gpr[4]) + (0x88ULL)), (uint64_t)(s.gpr[7]), 8);
   s.wr(((s.gpr[4]) + (0x50ULL)), (uint64_t)(s.gpr[14]), 8);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14036EDE0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1415BBB44ULL, 8); pes_fn_14036EDE0(s); s.gpr[4] += 8; }
   { uint64_t _r = (uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0]); s.zf = (_r == 0); }
   if (s.cond("z")) goto L_1415BBBC5;
   { uint64_t _a = (uint64_t)(s.rd(((s.gpr[0]) + (0x8ULL)), 4)), _b = 3ULL, _r = (_a - _b) & 0xFFFFFFFFULL; s.zf = (_r == 0); }
@@ -92,10 +92,10 @@ void pes_fn_1415BBAC0(PesState& s) {
   s.wr(((s.gpr[4]) + (0x20ULL)), (uint64_t)(s.gpr[0]), 8);
   s.gpr[8] = (uint64_t)(uint32_t)(((uint64_t)(uint8_t)(s.gpr[5] >> 0)));
   s.gpr[2] = (uint64_t)(s.gpr[3]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1415BEDF0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1415BBBA6ULL, 8); pes_fn_1415BEDF0(s); s.gpr[4] += 8; }
   s.gpr[1] = (uint64_t)(uint32_t)(s.rd(((s.gpr[3])), 4));
   s.gpr[2] = (uint64_t)(((s.gpr[4]) + (0x30ULL)));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1415BA560(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1415BBBB2ULL, 8); pes_fn_1415BA560(s); s.gpr[4] += 8; }
   { uint64_t _r = (uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0]); s.zf = (_r == 0); }
   if (s.cond("nz")) goto L_1415BBBC7;
   s.gpr[1] = (uint64_t)(uint32_t)((((int64_t)(((uint64_t)(s.rd(((s.gpr[6]) + (0x4ULL)), 2)) << 48))) >> 48));

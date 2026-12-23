@@ -32,7 +32,7 @@ void pes_fn_14039EB30(PesState& s) {
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[1]) + (0x10ULL)), 8));
   s.gpr[2] = (uint64_t)(uint32_t)((3ULL));
   s.gpr[14] = (uint64_t)(s.gpr[9]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140381390(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14039EB67ULL, 8); pes_fn_140381390(s); s.gpr[4] += 8; }
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[7])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[7])); s.gpr[7] = (uint64_t)(uint32_t)(_r); }
   s.gpr[5] = (uint64_t)(s.gpr[0]);
   { uint64_t _a = (uint64_t)(s.rd(((s.gpr[4]) + (0x40ULL)), 8)), _b = (uint64_t)(s.gpr[7]), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.zf = (_r == 0); s.cf = (_a < _b); }
@@ -44,7 +44,7 @@ void pes_fn_14039EB30(PesState& s) {
   { uint64_t _a = (uint64_t)(s.rd(((s.gpr[3])), 8)), _b = (uint64_t)(s.gpr[1]), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.cf = (_a < _b); }
   if (s.cond("c")) goto L_14039EBC5;
   s.gpr[1] = (uint64_t)(s.gpr[3]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140382B00(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14039EB91ULL, 8); pes_fn_140382B00(s); s.gpr[4] += 8; }
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[3])), 8));
   s.gpr[0] = (uint64_t)(uint32_t)(s.rd(((s.gpr[7]) + ((s.gpr[5])*1ULL)), 1));
   s.wr(((s.gpr[1])), (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))), 1);
@@ -55,7 +55,7 @@ void pes_fn_14039EB30(PesState& s) {
   { uint64_t _a = (uint64_t)(s.gpr[7]), _r = (_a + 1) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[7] = (uint64_t)(_r); }
   { uint64_t _t = (uint64_t)(k_c1425305B0_q); PesDispatch _d = pes_dispatch_lookup(_t);
     if (_d.fn == 0) pes_dispatch_missing(_t);
-    s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); _d.fn(s);
+    s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14039EBADULL, 8); _d.fn(s);
     s.gpr[4] += 8; }
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) & (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.zf = (_r == 0); }
   if (s.cond("nz")) goto L_14039EBD3;
@@ -63,7 +63,7 @@ void pes_fn_14039EB30(PesState& s) {
   { uint64_t _a = (uint64_t)(s.rd(((s.gpr[3])), 8)), _b = (uint64_t)(s.gpr[0]), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.cf = (_a < _b); }
   if (s.cond("c")) goto L_14039EBC5;
   s.gpr[1] = (uint64_t)(s.gpr[3]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140382B00(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14039EBC5ULL, 8); pes_fn_140382B00(s); s.gpr[4] += 8; }
   L_14039EBC5:;
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[3])), 8));
   s.gpr[0] = (uint64_t)(uint32_t)(s.rd(((s.gpr[7]) + ((s.gpr[5])*1ULL)), 1));
@@ -78,7 +78,7 @@ void pes_fn_14039EB30(PesState& s) {
   s.gpr[2] = (uint64_t)(s.gpr[6]);
   { uint64_t _a = (uint64_t)(s.gpr[8]), _b = (uint64_t)(s.gpr[6]), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[8] = (uint64_t)(_r); }
   s.gpr[1] = (uint64_t)(s.gpr[3]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140381820(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14039EBECULL, 8); pes_fn_140381820(s); s.gpr[4] += 8; }
   goto L_14039EC0A;
   L_14039EBEE:;
   s.gpr[2] = (uint64_t)(uint32_t)((((int64_t)(((uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))) << 56))) >> 56));
@@ -86,9 +86,9 @@ void pes_fn_14039EB30(PesState& s) {
   { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])), _b = 49ULL, _r = (_a - _b) & 0xFFFFFFFFULL; s.gpr[2] = (uint64_t)(uint32_t)(_r); }
   s.gpr[8] = (uint64_t)(s.gpr[6]);
   s.gpr[1] = (uint64_t)(s.gpr[15]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14039FCA0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14039EC02ULL, 8); pes_fn_14039FCA0(s); s.gpr[4] += 8; }
   s.gpr[1] = (uint64_t)(s.gpr[3]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403818C0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14039EC0AULL, 8); pes_fn_1403818C0(s); s.gpr[4] += 8; }
   L_14039EC0A:;
   { uint64_t _a = (uint64_t)(s.gpr[7]), _r = (_a + 1) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[7] = (uint64_t)(_r); }
   { uint64_t _a = (uint64_t)(s.gpr[7]), _b = (uint64_t)(s.rd(((s.gpr[4]) + (0x40ULL)), 8)), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.cf = (_a < _b); }

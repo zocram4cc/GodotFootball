@@ -50,7 +50,7 @@ void pes_fn_1404404F0(PesState& s) {
               { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[7])), _b = (uint64_t)(s.rd(((s.gpr[0]) + ((s.gpr[3])*4ULL) + (0x4E0ULL)), 4)), _r = (_a - _b) & 0xFFFFFFFFULL; s.gpr[7] = (uint64_t)(uint32_t)(_r); }
               { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[7])), _b = 1ULL, _r = (_a - _b) & 0xFFFFFFFFULL; s.zf = (_r == 0); s.cf = (_a < _b); }
               if (!s.cond("be")) {
-                { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141E532D0(s); s.gpr[4] += 8; }
+                { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14044058AULL, 8); pes_fn_141E532D0(s); s.gpr[4] += 8; }
                 s.setv(0, PES_SSE("mulss", s.v(0), PesState::vec32(k_c142590D98_w)));
                 s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(k_c142565600_w)));
                 s.gpr[0] = (uint64_t)(PES_SSE_G(uint64_t, "cvttss2si", s.v(0)));

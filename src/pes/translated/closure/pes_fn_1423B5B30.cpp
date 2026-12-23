@@ -64,7 +64,7 @@ void pes_fn_1423B5B30(PesState& s) {
   s.gpr[2] = (uint64_t)(s.gpr[3]);
   /*OUT-OF-SET CALL 0x1423A0A00*/ pes_dispatch_missing(0x1423A0A00);
   s.gpr[1] = (uint64_t)(s.gpr[7]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1423B3950(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1423B5BE8ULL, 8); pes_fn_1423B3950(s); s.gpr[4] += 8; }
   s.gpr[2] = (uint64_t)(s.gpr[0]);
   { uint64_t _r = (uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0]); s.zf = (_r == 0); }
   if (s.cond("z")) goto L_1423B5C54;

@@ -30,7 +30,7 @@ void pes_fn_14195CA70(PesState& s) {
   { uint64_t _a = (uint64_t)(s.rd(((s.gpr[1]) + (0x40ULL)), 1)), _b = 0ULL, _r = (_a - _b) & 0xFFULL; s.zf = (_r == 0); }
   s.gpr[3] = (uint64_t)(s.gpr[1]);
   if (s.cond("z")) {
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14195C4B0(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14195CA92ULL, 8); pes_fn_14195C4B0(s); s.gpr[4] += 8; }
     s.xmm[3][0] = 0; s.xmm[3][1] = 0;
     s.cmp_ss(s.x_f32(3), s.x_f32(0));
     if (s.cond("be")) {

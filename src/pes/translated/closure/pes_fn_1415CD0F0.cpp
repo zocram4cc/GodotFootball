@@ -614,6 +614,7 @@ void pes_fn_1415CD0F0(PesState& s) {
   }
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[5]) + (0ULL - 0x60ULL)), 8));
   { uint64_t _r = (uint64_t)(s.gpr[1]) ^ (uint64_t)(s.gpr[4]); s.gpr[1] = (uint64_t)(_r); }
+  s.wr(s.gpr[4] - 8, 0x1415CD7DEULL, 8);
   /* stub: engine-noop, no effect on the success path */
   s.setv(6, PesState::vec(s.rd128(((s.gpr[4]) + (0x60ULL)))));
   s.setv(7, PesState::vec(s.rd128(((s.gpr[4]) + (0x50ULL)))));

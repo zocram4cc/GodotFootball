@@ -8,6 +8,7 @@ camera engine's replays of live2/pid3234533). Three rules, on a synthetic PE ima
   1. a target in the build is called, then the function returns (a condition that is false falls through);
   2. a target outside the build is a loud abort naming the VA, with the OUT-OF-RANGE JCC marker snapdiff's closure walk reads;
   3. closure.py counts the Jcc target as a callee of the function (the crawl pulls it in).
+A call pushes the address after it, as the CPU does (22-12-26): PES reads old return addresses left in its frames (0x1409322D0).
 Usage: GF_DIFF_PYTHON=<venv python> python3 test_cond_tail_call.py
 """
 import os
@@ -26,16 +27,18 @@ import xlate  # noqa: E402
 
 BASE = pdata.IMAGE_BASE
 FN, TARGET = BASE + 0x1000, BASE + 0x1000 + 2 * pdata.MAX_RANGE  # pdata.extent absorbs a Jcc target only within MAX_RANGE
+CALLER = BASE + 0x1100
 UNWIND = 0x600
 
 
 def build_image(path):
-    """FN: test ecx,ecx ; jnz TARGET ; ret.  TARGET: xor edx,edx ; ret.  Two .pdata entries: a jump between them is a tail call."""
+    """FN: test ecx,ecx ; jnz TARGET ; ret.  TARGET: xor edx,edx ; ret.  Two .pdata entries: a jump between them is a tail call.
+    CALLER: call TARGET ; call [rax+8] ; ret."""
     img = bytearray(0x40000)
     struct.pack_into("<I", img, 0x3C, 0x80)
     img[0x80:0x84] = b"PE\0\0"
     struct.pack_into("<HHIIIHH", img, 0x84, 0x8664, 0, 0, 0, 0, 240, 0)
-    entries = [(FN, 9), (TARGET, 3)]
+    entries = [(FN, 9), (CALLER, 9), (TARGET, 3)]
     struct.pack_into("<II", img, 0x98 + 112 + 24, 0x400, 12 * len(entries))
     for i, (va, n) in enumerate(entries):  # one UNWIND_INFO each: entries that share one are chained chunks of one function
         struct.pack_into("<III", img, 0x400 + 12 * i, va - BASE, va - BASE + n, UNWIND + 8 * i)
@@ -43,7 +46,8 @@ def build_image(path):
     for off in range(0x1000, 0x1200):
         img[off] = 0xCC
     jnz = b"\x0f\x85" + ((TARGET - (FN + 2 + 6)) & 0xFFFFFFFF).to_bytes(4, "little")
-    code = {FN: b"\x85\xc9" + jnz + b"\xc3", TARGET: b"\x31\xd2\xc3"}
+    call = b"\xe8" + (TARGET - (CALLER + 5)).to_bytes(4, "little")
+    code = {FN: b"\x85\xc9" + jnz + b"\xc3", CALLER: call + b"\xff\x50\x08" + b"\xc3", TARGET: b"\x31\xd2\xc3"}
     for va, b in code.items():
         img[va - BASE:va - BASE + len(b)] = b
     with open(path, "wb") as f:
@@ -55,8 +59,8 @@ _IMAGE = os.path.join(_DIR.name, "img.bin")
 build_image(_IMAGE)
 
 
-def translate(pilot):
-    src, _ = xlate.translate_one(_IMAGE, "", "0x%X" % FN, {"0x%X" % v for v in pilot})
+def translate(pilot, va=FN):
+    src, _ = xlate.translate_one(_IMAGE, "", "0x%X" % va, {"0x%X" % v for v in pilot})
     return "\n".join(src)
 
 
@@ -71,6 +75,11 @@ class CondTailCall(unittest.TestCase):
         self.assertRegex(text, r'if \(s\.cond\("nz"\)\) \{ /\*OUT-OF-RANGE JCC 0x%X\*/ pes_dispatch_missing\(0x%X\); return; \}'
                          % (TARGET, TARGET))
         self.assertNotIn("__builtin_trap", text)
+
+    def test_a_call_pushes_the_address_after_it(self):
+        text = translate([CALLER, TARGET], CALLER)
+        self.assertRegex(text, r"s\.wr\(s\.gpr\[4\], 0x%XULL, 8\); pes_fn_%X\(s\);" % (CALLER + 5, TARGET))
+        self.assertRegex(text, r"s\.wr\(s\.gpr\[4\], 0x%XULL, 8\); _d\.fn\(s\);" % (CALLER + 8))
 
     def test_closure_crawl_counts_the_jcc_target_as_a_callee(self):
         with open(_IMAGE, "rb") as img:

@@ -38,11 +38,11 @@ void pes_fn_14084B650(PesState& s) {
   s.xmm[7][0] = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])); s.xmm[7][1] = 0;
   s.setv(7, PES_SSE("cvtdq2ps", s.v(7), s.v(7)));
   s.wr(((s.gpr[4]) + (0x50ULL)), (uint64_t)(s.gpr[3]), 8);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141E532D0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14084B678ULL, 8); pes_fn_141E532D0(s); s.gpr[4] += 8; }
   s.gpr[1] = (uint64_t)(s.rd(0x1437F4808ULL, 8));
   s.gpr[2] = (uint64_t)(uint32_t)((62ULL));
   s.setv(7, PES_SSE("divss", s.v(7), s.v(0)));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141E5CA20(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14084B68DULL, 8); pes_fn_141E5CA20(s); s.gpr[4] += 8; }
   s.gpr[6] = (uint64_t)(s.gpr[0]);
   { uint64_t _a = (uint64_t)(s.rd(((s.gpr[0]) + (0x18ULL)), 1)), _b = 0ULL, _r = (_a - _b) & 0xFFULL; s.zf = (_r == 0); }
   if (s.cond("z")) {
@@ -52,13 +52,13 @@ void pes_fn_14084B650(PesState& s) {
   }
   s.gpr[2] = (uint64_t)(uint32_t)(s.rd(((s.gpr[7]) + (0x24ULL)), 4));
   s.gpr[1] = (uint64_t)(((s.gpr[7]) + (0x1CULL)));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14084B310(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14084B6B1ULL, 8); pes_fn_14084B310(s); s.gpr[4] += 8; }
   s.gpr[3] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[0]));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1406B0ED0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14084B6B8ULL, 8); pes_fn_1406B0ED0(s); s.gpr[4] += 8; }
   s.gpr[8] = (uint64_t)(uint32_t)((4ULL));
   s.gpr[2] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[3]));
   s.gpr[1] = (uint64_t)(s.gpr[0]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1406AFBC0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14084B6C8ULL, 8); pes_fn_1406AFBC0(s); s.gpr[4] += 8; }
   s.gpr[3] = (uint64_t)(s.rd(((s.gpr[4]) + (0x50ULL)), 8));
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) & (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.zf = (_r == 0); }
   if (s.cond("nz")) {

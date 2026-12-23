@@ -24,11 +24,11 @@ void pes_fn_141EC7AD0(PesState& s) {
   if (s.cond("c")) goto L_141EC7B0A;
   s.gpr[2] = (uint64_t)(s.rd(((s.gpr[4]) + (0x58ULL)), 8));
   s.gpr[1] = (uint64_t)(s.gpr[10]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141EC9230(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x141EC7AFCULL, 8); pes_fn_141EC9230(s); s.gpr[4] += 8; }
   s.gpr[1] = (uint64_t)(((0x1425495A8ULL)));
   { uint64_t _t = (uint64_t)(k_c14252FA28_q); PesDispatch _d = pes_dispatch_lookup(_t);
     if (_d.fn == 0) pes_dispatch_missing(_t);
-    s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); _d.fn(s);
+    s.gpr[4] -= 8; s.wr(s.gpr[4], 0x141EC7B09ULL, 8); _d.fn(s);
     s.gpr[4] += 8; }
   __builtin_trap();
   L_141EC7B0A:;

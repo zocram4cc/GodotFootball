@@ -42,7 +42,7 @@ void pes_fn_141AEEE50(PesState& s) {
           { uint64_t _r = (uint64_t)(s.rd(((s.gpr[3]) + (0x50ULL)), 4)) & 4294967039ULL; s.wr(((s.gpr[3]) + (0x50ULL)), (uint64_t)(_r), 4); }
         } else {
           { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])); s.gpr[2] = (uint64_t)(uint32_t)(_r); }
-          { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1423A25E0(s); s.gpr[4] += 8; }
+          { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x141AEEEE4ULL, 8); pes_fn_1423A25E0(s); s.gpr[4] += 8; }
           { uint64_t _r = (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))) & (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))); s.zf = (_r == 0); }
           if (s.cond("nz")) {
             { uint64_t _r = (uint64_t)(s.rd(((s.gpr[3]) + (0x50ULL)), 4)) & 4294967039ULL; s.wr(((s.gpr[3]) + (0x50ULL)), (uint64_t)(_r), 4); }
@@ -52,7 +52,7 @@ void pes_fn_141AEEE50(PesState& s) {
             if (s.cond("z")) {
               s.gpr[7] = (s.gpr[7] & 0xFFFFFFFFFFFFFF00ULL) | ((uint64_t)(uint8_t)((1ULL)));
             } else {
-              { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141B186F0(s); s.gpr[4] += 8; }
+              { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x141AEEEF9ULL, 8); pes_fn_141B186F0(s); s.gpr[4] += 8; }
               { uint64_t _r = (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))) & (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))); s.zf = (_r == 0); }
               if (s.cond("z")) {
                 s.gpr[7] = (s.gpr[7] & 0xFFFFFFFFFFFFFF00ULL) | ((uint64_t)(uint8_t)((1ULL)));
@@ -96,7 +96,7 @@ void pes_fn_141AEEE50(PesState& s) {
         s.gpr[3] = (uint64_t)(s.pop());
         return;
       } else {
-        { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141B17450(s); s.gpr[4] += 8; }
+        { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x141AEEF3FULL, 8); pes_fn_141B17450(s); s.gpr[4] += 8; }
         { uint64_t _r = (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))) & (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))); s.zf = (_r == 0); }
         if (s.cond("z")) {
           { uint64_t _r = (uint64_t)(((uint64_t)(uint8_t)(s.gpr[7] >> 0))) & (uint64_t)(((uint64_t)(uint8_t)(s.gpr[7] >> 0))); s.zf = (_r == 0); }

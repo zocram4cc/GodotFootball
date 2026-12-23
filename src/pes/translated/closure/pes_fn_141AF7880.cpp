@@ -36,7 +36,7 @@ void pes_fn_141AF7880(PesState& s) {
   s.wrv(((s.gpr[0]) + (0xD0ULL)), s.v(1));
   { uint64_t _a = (uint64_t)(s.rd(((s.gpr[4]) + (0x80ULL)), 1)), _b = (uint64_t)(((uint64_t)(uint8_t)(s.gpr[1] >> 0))), _r = (_a - _b) & 0xFFULL; s.zf = (_r == 0); }
   if (!s.cond("z")) {
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141AEBC10(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x141AF78F0ULL, 8); pes_fn_141AEBC10(s); s.gpr[4] += 8; }
     { uint64_t _r = (uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0]); s.zf = (_r == 0); }
     if (!s.cond("z")) {
       s.gpr[1] = (uint64_t)(s.rd(((s.gpr[3]) + (0x138ULL)), 8));
@@ -52,6 +52,7 @@ void pes_fn_141AF7880(PesState& s) {
   }
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[4]) + (0x30ULL)), 8));
   { uint64_t _r = (uint64_t)(s.gpr[1]) ^ (uint64_t)(s.gpr[4]); s.gpr[1] = (uint64_t)(_r); }
+  s.wr(s.gpr[4] - 8, 0x141AF7925ULL, 8);
   /* stub: engine-noop, no effect on the success path */
   s.setv(6, PesState::vec(s.rd128(((s.gpr[4]) + (0x40ULL)))));
   { uint64_t _a = (uint64_t)(s.gpr[4]), _b = 80ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[4] = (uint64_t)(_r); }

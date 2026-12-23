@@ -49,7 +49,7 @@ void pes_fn_140A6C360(PesState& s) {
   s.setv(2, PES_SSE("mulss", s.v(2), s.v(3)));
   s.wr(((s.gpr[4]) + (0x40ULL)), s.xmm[0][0], 4);
   s.wr(((s.gpr[4]) + (0x48ULL)), s.xmm[2][0], 4);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A93070(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140A6C3EFULL, 8); pes_fn_140A93070(s); s.gpr[4] += 8; }
   s.gpr[1] = (uint64_t)(((s.gpr[4]) + (0x40ULL)));
   { uint64_t _a = (uint64_t)(s.gpr[1]), _b = (uint64_t)(s.gpr[0]), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.zf = (_r == 0); }
   if (s.cond("z")) {

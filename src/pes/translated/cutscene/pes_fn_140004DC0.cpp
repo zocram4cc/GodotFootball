@@ -32,7 +32,7 @@ void pes_fn_140004DC0(PesState& s) {
   s.wr(((s.gpr[4]) + (0x2CULL)), (uint64_t)(((uint64_t)(uint32_t)s.gpr[10])), 4);
   s.setv(0, PES_SSE("subss", s.v(0), PesState::vec32(s.rd(((s.gpr[7]) + (0x8ULL)), 4))));
   s.wr(((s.gpr[4]) + (0x28ULL)), s.xmm[0][0], 4);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14002A8A0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140004E29ULL, 8); pes_fn_14002A8A0(s); s.gpr[4] += 8; }
   s.xmm[4][0] = (uint64_t)(s.rd(0x14372D17CULL, 4)); s.xmm[4][1] = 0;
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.gpr[0] = (uint64_t)(uint32_t)(_r); }
   s.xmm[13][0] = (uint64_t)(s.rd(0x14372D178ULL, 4)); s.xmm[13][1] = 0;

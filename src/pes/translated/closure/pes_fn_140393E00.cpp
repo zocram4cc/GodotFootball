@@ -40,7 +40,7 @@ void pes_fn_140393E00(PesState& s) {
       s.gpr[2] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[14]));
       s.gpr[1] = (uint64_t)(s.gpr[6]);
       s.gpr[8] = (uint64_t)(s.rd(((s.gpr[8]) + ((s.gpr[12])*1ULL)), 8));
-      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140395F30(s); s.gpr[4] += 8; }
+      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140393E5AULL, 8); pes_fn_140395F30(s); s.gpr[4] += 8; }
       s.gpr[5] = (uint64_t)(s.gpr[0]);
       { uint64_t _r = (uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0]); s.zf = (_r == 0); }
       if (s.cond("z")) {
@@ -60,14 +60,14 @@ void pes_fn_140393E00(PesState& s) {
               s.gpr[2] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[14]));
               s.gpr[1] = (uint64_t)(s.gpr[3]);
               s.gpr[8] = (uint64_t)(s.rd(((s.gpr[8]) + ((s.gpr[12])*1ULL)), 8));
-              { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140395F30(s); s.gpr[4] += 8; }
+              { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140393E85ULL, 8); pes_fn_140395F30(s); s.gpr[4] += 8; }
               { uint64_t _r = (uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0]); s.zf = (_r == 0); }
               if (s.cond("z")) {
                 { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.gpr[0] = (uint64_t)(uint32_t)(_r); }
               } else {
                 s.gpr[2] = (uint64_t)(s.gpr[0]);
                 s.gpr[1] = (uint64_t)(s.gpr[5]);
-                { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14038F9D0(s); s.gpr[4] += 8; }
+                { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140393E95ULL, 8); pes_fn_14038F9D0(s); s.gpr[4] += 8; }
                 { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[1])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[1])); s.gpr[1] = (uint64_t)(uint32_t)(_r); }
                 { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) & (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.zf = (_r == 0); }
                 s.gpr[1] = (uint64_t)(((s.cond("nz")) ? (uint64_t)(s.gpr[5]) : (uint64_t)(s.gpr[1])));

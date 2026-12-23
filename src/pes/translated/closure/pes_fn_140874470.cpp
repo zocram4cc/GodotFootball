@@ -77,6 +77,7 @@ void pes_fn_140874470(PesState& s) {
     s.wrv(((s.gpr[11]) + (0ULL - 0x48ULL)), s.v(9));
     s.wrv(((s.gpr[11]) + (0ULL - 0x68ULL)), s.v(11));
     s.wrv(((s.gpr[11]) + (0ULL - 0x78ULL)), s.v(12));
+    s.wr(s.gpr[4] - 8, 0x1408744EDULL, 8);
     s.set_x_f32(0, pes_model_sqrtf(s.x_f32(0)));
     s.gpr[8] = (uint64_t)(uint32_t)(s.rd(((s.gpr[3]) + (0x74ULL)), 1));
     s.setv(6, s.v(0));

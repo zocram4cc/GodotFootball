@@ -277,6 +277,7 @@ void pes_fn_1405F8430(PesState& s) {
   if (s.cond("nz")) goto L_1405F8828;
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[5]) + (0x47ULL)), 8));
   { uint64_t _r = (uint64_t)(s.gpr[1]) ^ (uint64_t)(s.gpr[4]); s.gpr[1] = (uint64_t)(_r); }
+  s.wr(s.gpr[4] - 8, 0x1405F8867ULL, 8);
   /* stub: engine-noop, no effect on the success path */
   s.gpr[11] = (uint64_t)(((s.gpr[4]) + (0xA0ULL)));
   s.gpr[3] = (uint64_t)(s.rd(((s.gpr[11]) + (0x20ULL)), 8));

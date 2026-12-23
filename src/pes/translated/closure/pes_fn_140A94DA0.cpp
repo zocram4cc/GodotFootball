@@ -36,6 +36,7 @@ void pes_fn_140A94DA0(PesState& s) {
       s.setv(0, PES_SSE("mulss", s.v(0), s.v(0)));
       s.setv(1, PES_SSE("mulss", s.v(1), s.v(1)));
       s.setv(0, PES_SSE("addss", s.v(0), s.v(1)));
+      s.wr(s.gpr[4] - 8, 0x140A94E15ULL, 8);
       s.set_x_f32(0, pes_model_sqrtf(s.x_f32(0)));
       s.wr(((s.gpr[7]) + ((s.gpr[3])*4ULL) + (0x18ULL)), s.xmm[0][0], 4);
       s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(s.rd(((s.gpr[7]) + (0x2D0ULL)), 4))));

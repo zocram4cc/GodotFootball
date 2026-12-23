@@ -16,25 +16,37 @@ void pes_fn_140389340(PesState& s) {
   if (s.cond("nz")) goto L_14038934D;
   return;
   L_14038934D:;
-  __builtin_trap(); /* UNRESOLVED JMP rax */
+  { uint64_t _t = (uint64_t)(s.gpr[0]); PesDispatch _d = pes_dispatch_lookup(_t);
+    if (_d.fn == 0) pes_dispatch_missing(_t);
+    _d.fn(s); }
+  return;
   s.gpr[0] = (uint64_t)(s.rd(0x1436DCE68ULL, 8));
   { uint64_t _r = (uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0]); s.zf = (_r == 0); }
   if (s.cond("nz")) goto L_14038935D;
   return;
   L_14038935D:;
-  __builtin_trap(); /* UNRESOLVED JMP rax */
+  { uint64_t _t = (uint64_t)(s.gpr[0]); PesDispatch _d = pes_dispatch_lookup(_t);
+    if (_d.fn == 0) pes_dispatch_missing(_t);
+    _d.fn(s); }
+  return;
   s.gpr[0] = (uint64_t)(s.rd(0x1436DCE58ULL, 8));
   { uint64_t _r = (uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0]); s.zf = (_r == 0); }
   if (s.cond("nz")) goto L_14038936D;
   return;
   L_14038936D:;
-  __builtin_trap(); /* UNRESOLVED JMP rax */
+  { uint64_t _t = (uint64_t)(s.gpr[0]); PesDispatch _d = pes_dispatch_lookup(_t);
+    if (_d.fn == 0) pes_dispatch_missing(_t);
+    _d.fn(s); }
+  return;
   s.gpr[0] = (uint64_t)(s.rd(0x1436DCE78ULL, 8));
   { uint64_t _r = (uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0]); s.zf = (_r == 0); }
   if (s.cond("nz")) goto L_14038937D;
   return;
   L_14038937D:;
-  __builtin_trap(); /* UNRESOLVED JMP rax */
+  { uint64_t _t = (uint64_t)(s.gpr[0]); PesDispatch _d = pes_dispatch_lookup(_t);
+    if (_d.fn == 0) pes_dispatch_missing(_t);
+    _d.fn(s); }
+  return;
   { uint64_t _a = (uint64_t)(s.rd(0x1436DCE78ULL, 8)), _b = 0ULL, _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.zf = (_r == 0); }
   if (s.cond("nz")) goto L_14038938D;
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.gpr[0] = (uint64_t)(uint32_t)(_r); }
@@ -61,6 +73,9 @@ void pes_fn_140389340(PesState& s) {
   if (s.cond("nz")) goto L_1403893AD;
   return;
   L_1403893AD:;
-  __builtin_trap(); /* UNRESOLVED JMP rax */
+  { uint64_t _t = (uint64_t)(s.gpr[0]); PesDispatch _d = pes_dispatch_lookup(_t);
+    if (_d.fn == 0) pes_dispatch_missing(_t);
+    _d.fn(s); }
+  return;
   { pes_fn_143E00FF0(s); return; }
 }

@@ -52,10 +52,10 @@ void pes_fn_140A53DF0(PesState& s) {
       s.gpr[1] = (uint64_t)(s.gpr[8]);
       s.xmm[6][0] = (uint64_t)(s.rd(((s.gpr[4]) + (0x70ULL)), 4)); s.xmm[6][1] = 0;
       s.setv(6, PES_SSE("mulss", s.v(6), PesState::vec32(k_c142565600_w)));
-      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140439EF0(s); s.gpr[4] += 8; }
+      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140A53E5CULL, 8); pes_fn_140439EF0(s); s.gpr[4] += 8; }
       s.setv(1, s.v(0));
       s.setv(0, s.v(7));
-      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14043A0A0(s); s.gpr[4] += 8; }
+      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140A53E67ULL, 8); pes_fn_14043A0A0(s); s.gpr[4] += 8; }
       s.xmm[1][0] = 0; s.xmm[1][1] = 0;
       s.gpr[0] = (uint64_t)(uint32_t)(((uint64_t)(uint8_t)(s.gpr[3] >> 0)));
       s.setv(1, PES_SSE("cvtss2sd", s.v(1), s.v(0)));

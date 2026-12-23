@@ -199,6 +199,7 @@ void pes_fn_1403B5380(PesState& s) {
   L_1403B55F9:;
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[4]) + (0x800ULL)), 8));
   { uint64_t _r = (uint64_t)(s.gpr[1]) ^ (uint64_t)(s.gpr[4]); s.gpr[1] = (uint64_t)(_r); }
+  s.wr(s.gpr[4] - 8, 0x1403B5609ULL, 8);
   /* stub: engine-noop, no effect on the success path */
   s.gpr[3] = (uint64_t)(s.rd(((s.gpr[4]) + (0x838ULL)), 8));
   { uint64_t _a = (uint64_t)(s.gpr[4]), _b = 2064ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[4] = (uint64_t)(_r); }

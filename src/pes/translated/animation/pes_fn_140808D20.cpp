@@ -33,7 +33,7 @@ void pes_fn_140808D20(PesState& s) {
   s.gpr[5] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[8]));
   s.gpr[3] = (uint64_t)(s.gpr[1]);
   s.gpr[1] = (uint64_t)(s.rd(0x1436F3DC8ULL, 8));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A48A10(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808D54ULL, 8); pes_fn_140A48A10(s); s.gpr[4] += 8; }
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[3]) + (0x18ULL)), 8));
   s.gpr[3] = (uint64_t)(s.rd(((s.gpr[4]) + (0x80ULL)), 8));
   s.gpr[7] = (uint64_t)(((s.gpr[0]) + (0x55CULL)));
@@ -45,7 +45,7 @@ void pes_fn_140808D20(PesState& s) {
   if (s.cond("p")) {
     s.setv(1, PES_SSE("subss", s.v(1), s.v(3)));
     s.setv(0, PES_SSE("subss", s.v(0), s.v(2)));
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808DA3ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
     s.setv(7, s.v(0));
     s.xmm[6][0] = 0; s.xmm[6][1] = 0;
     s.cmp_ss(s.x_f32(6), s.x_f32(7));
@@ -57,7 +57,7 @@ void pes_fn_140808D20(PesState& s) {
     if (s.cond("nz")) {
       s.setv(1, PES_SSE("subss", s.v(1), s.v(3)));
       s.setv(0, PES_SSE("subss", s.v(0), s.v(2)));
-      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
+      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808DA3ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
       s.setv(7, s.v(0));
       s.xmm[6][0] = 0; s.xmm[6][1] = 0;
       s.cmp_ss(s.x_f32(6), s.x_f32(7));
@@ -70,7 +70,7 @@ void pes_fn_140808D20(PesState& s) {
       if (s.cond("p")) {
         s.setv(1, PES_SSE("subss", s.v(1), s.v(3)));
         s.setv(0, PES_SSE("subss", s.v(0), s.v(2)));
-        { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
+        { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808DA3ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
         s.setv(7, s.v(0));
         s.xmm[6][0] = 0; s.xmm[6][1] = 0;
         s.cmp_ss(s.x_f32(6), s.x_f32(7));
@@ -82,7 +82,7 @@ void pes_fn_140808D20(PesState& s) {
         if (s.cond("nz")) {
           s.setv(1, PES_SSE("subss", s.v(1), s.v(3)));
           s.setv(0, PES_SSE("subss", s.v(0), s.v(2)));
-          { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
+          { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808DA3ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
           s.setv(7, s.v(0));
           s.xmm[6][0] = 0; s.xmm[6][1] = 0;
           s.cmp_ss(s.x_f32(6), s.x_f32(7));
@@ -107,7 +107,7 @@ void pes_fn_140808D20(PesState& s) {
     if (s.cond("p")) {
       s.setv(1, PES_SSE("subss", s.v(1), s.v(3)));
       s.setv(0, PES_SSE("subss", s.v(0), s.v(2)));
-      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
+      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808EADULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
       s.cmp_ss(s.x_f32(6), s.x_f32(0));
       if (!s.cond("be")) {
         s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(k_c1425795E4_w)));
@@ -117,7 +117,7 @@ void pes_fn_140808D20(PesState& s) {
       if (s.cond("nz")) {
         s.setv(1, PES_SSE("subss", s.v(1), s.v(3)));
         s.setv(0, PES_SSE("subss", s.v(0), s.v(2)));
-        { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
+        { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808EADULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
         s.cmp_ss(s.x_f32(6), s.x_f32(0));
         if (!s.cond("be")) {
           s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(k_c1425795E4_w)));
@@ -128,7 +128,7 @@ void pes_fn_140808D20(PesState& s) {
         if (s.cond("p")) {
           s.setv(1, PES_SSE("subss", s.v(1), s.v(3)));
           s.setv(0, PES_SSE("subss", s.v(0), s.v(2)));
-          { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
+          { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808EADULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
           s.cmp_ss(s.x_f32(6), s.x_f32(0));
           if (!s.cond("be")) {
             s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(k_c1425795E4_w)));
@@ -138,7 +138,7 @@ void pes_fn_140808D20(PesState& s) {
           if (s.cond("nz")) {
             s.setv(1, PES_SSE("subss", s.v(1), s.v(3)));
             s.setv(0, PES_SSE("subss", s.v(0), s.v(2)));
-            { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
+            { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808EADULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
             s.cmp_ss(s.x_f32(6), s.x_f32(0));
             if (!s.cond("be")) {
               s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(k_c1425795E4_w)));
@@ -151,24 +151,24 @@ void pes_fn_140808D20(PesState& s) {
       }
     }
     s.setv(1, s.v(7));
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14043A0A0(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808ECAULL, 8); pes_fn_14043A0A0(s); s.gpr[4] += 8; }
   } else {
     s.wrv(((s.gpr[4]) + (0x40ULL)), s.v(8));
     s.gpr[1] = (uint64_t)(((s.gpr[6]) + (0x68ULL)));
     s.wrv(((s.gpr[4]) + (0x30ULL)), s.v(9));
     s.setv(8, s.v(6));
     s.setv(9, s.v(6));
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A6E6B0(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808DE5ULL, 8); pes_fn_140A6E6B0(s); s.gpr[4] += 8; }
     { uint64_t _r = (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))) & (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))); s.zf = (_r == 0); }
     if (s.cond("z")) {
       s.gpr[1] = (uint64_t)(s.rd(0x1436F3DC8ULL, 8));
       s.gpr[2] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[5]));
-      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A48A10(s); s.gpr[4] += 8; }
+      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808DFDULL, 8); pes_fn_140A48A10(s); s.gpr[4] += 8; }
       s.gpr[1] = (uint64_t)(s.gpr[0]);
     } else {
       s.gpr[1] = (uint64_t)(((s.gpr[6]) + (0x68ULL)));
     }
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A76240(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808E05ULL, 8); pes_fn_140A76240(s); s.gpr[4] += 8; }
     s.gpr[1] = (uint64_t)(((s.gpr[4]) + (0x20ULL)));
     { uint64_t _a = (uint64_t)(s.gpr[1]), _b = (uint64_t)(s.gpr[0]), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.zf = (_r == 0); }
     if (!s.cond("z")) {
@@ -183,7 +183,7 @@ void pes_fn_140808D20(PesState& s) {
       s.setv(8, PES_SSE("subss", s.v(8), s.v(0)));
       s.setv(1, s.v(9));
       s.setv(0, s.v(8));
-      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
+      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808E4FULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
       s.cmp_ss(s.x_f32(6), s.x_f32(0));
       if (!s.cond("be")) {
         s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(k_c1425795E4_w)));
@@ -195,7 +195,7 @@ void pes_fn_140808D20(PesState& s) {
         s.setv(8, PES_SSE("subss", s.v(8), s.v(0)));
         s.setv(1, s.v(9));
         s.setv(0, s.v(8));
-        { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
+        { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808E4FULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
         s.cmp_ss(s.x_f32(6), s.x_f32(0));
         if (!s.cond("be")) {
           s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(k_c1425795E4_w)));
@@ -208,7 +208,7 @@ void pes_fn_140808D20(PesState& s) {
           s.setv(8, PES_SSE("subss", s.v(8), s.v(0)));
           s.setv(1, s.v(9));
           s.setv(0, s.v(8));
-          { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
+          { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808E4FULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
           s.cmp_ss(s.x_f32(6), s.x_f32(0));
           if (!s.cond("be")) {
             s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(k_c1425795E4_w)));
@@ -220,7 +220,7 @@ void pes_fn_140808D20(PesState& s) {
             s.setv(8, PES_SSE("subss", s.v(8), s.v(0)));
             s.setv(1, s.v(9));
             s.setv(0, s.v(8));
-            { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
+            { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808E4FULL, 8); pes_fn_140A92D40(s); s.gpr[4] += 8; }
             s.cmp_ss(s.x_f32(6), s.x_f32(0));
             if (!s.cond("be")) {
               s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(k_c1425795E4_w)));
@@ -233,7 +233,7 @@ void pes_fn_140808D20(PesState& s) {
       }
     }
     s.setv(1, s.v(7));
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14043A0A0(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140808E6CULL, 8); pes_fn_14043A0A0(s); s.gpr[4] += 8; }
     s.setv(9, PesState::vec(s.rd128(((s.gpr[4]) + (0x30ULL)))));
     s.setv(8, PesState::vec(s.rd128(((s.gpr[4]) + (0x40ULL)))));
   }

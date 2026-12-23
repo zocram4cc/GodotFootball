@@ -187,7 +187,7 @@ void pes_fn_140683DB0(PesState& s) {
   s.gpr[1] = (uint64_t)(((s.gpr[2]) + (0x50ULL)));
   s.gpr[3] = (uint64_t)(uint32_t)(s.rd(((s.gpr[12])), 1));
   s.gpr[2] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[7]));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1405CD4F0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140684039ULL, 8); pes_fn_1405CD4F0(s); s.gpr[4] += 8; }
   { uint64_t _a = (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))), _b = 2ULL, _r = (_a - _b) & 0xFFULL; s.cf = (_a < _b); }
   if (s.cond("c")) goto L_1406842F8;
   s.cmp_ss(s.x_f32(6), s.x_f32(10));
@@ -331,7 +331,7 @@ void pes_fn_140683DB0(PesState& s) {
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])); s.gpr[2] = (uint64_t)(uint32_t)(_r); }
   L_140684206:;
   s.gpr[1] = (uint64_t)(s.gpr[13]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1406881F0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14068420EULL, 8); pes_fn_1406881F0(s); s.gpr[4] += 8; }
   s.setv(5, s.v(11));
   s.setv(5, PES_SSE("subss", s.v(5), s.v(0)));
   s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[4]) + (0x28ULL)), 4)); s.xmm[0][1] = 0;
@@ -358,7 +358,7 @@ void pes_fn_140683DB0(PesState& s) {
   s.setv(6, PES_SSE("mulss", s.v(6), PesState::vec32(k_c14259BE5C_w)));
   s.setv(1, s.v(11));
   s.setv(0, s.v(6));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92C80(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14068426AULL, 8); pes_fn_140A92C80(s); s.gpr[4] += 8; }
   s.xmm[4][0] = (uint64_t)(s.rd(((s.gpr[14])), 4)); s.xmm[4][1] = 0;
   s.setv(3, s.v(8));
   s.setv(7, PES_SSE("mulss", s.v(7), s.v(9)));
@@ -416,6 +416,7 @@ void pes_fn_140683DB0(PesState& s) {
   s.gpr[3] = (uint64_t)(s.rd(((s.gpr[4]) + (0x168ULL)), 8));
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[4]) + (0x60ULL)), 8));
   { uint64_t _r = (uint64_t)(s.gpr[1]) ^ (uint64_t)(s.gpr[4]); s.gpr[1] = (uint64_t)(_r); }
+  s.wr(s.gpr[4] - 8, 0x140684347ULL, 8);
   /* stub: engine-noop, no effect on the success path */
   s.gpr[11] = (uint64_t)(((s.gpr[4]) + (0x110ULL)));
   s.setv(6, PesState::vec(s.rd128(((s.gpr[11]) + (0ULL - 0x10ULL)))));

@@ -22,7 +22,7 @@ void pes_fn_14089A520(PesState& s) {
     if (s.cond("nz")) {
       /*OUT-OF-SET CALL 0x14089A790*/ pes_dispatch_missing(0x14089A790);
     } else {
-      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14089A5C0(s); s.gpr[4] += 8; }
+      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14089A57FULL, 8); pes_fn_14089A5C0(s); s.gpr[4] += 8; }
     }
     s.setv(0, PesState::vec(s.rd128(((s.gpr[7])))));
     s.wrv(((s.gpr[3]) + (0x1B7CULL)), s.v(0));

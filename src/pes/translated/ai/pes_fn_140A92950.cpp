@@ -27,7 +27,7 @@ void pes_fn_140A92950(PesState& s) {
   s.setv(6, s.v(0));
   s.wrv(((s.gpr[4]) + (0x20ULL)), s.v(7));
   s.setv(7, s.v(2));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14043A0A0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140A92969ULL, 8); pes_fn_14043A0A0(s); s.gpr[4] += 8; }
   s.xmm[4][0] = 0; s.xmm[4][1] = 0;
   s.cmp_ss(s.x_f32(4), s.x_f32(0));
   if (s.cond("be")) {

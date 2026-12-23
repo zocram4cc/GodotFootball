@@ -33,11 +33,11 @@ void pes_fn_14084CEE0(PesState& s) {
     s.gpr[3] = (uint64_t)(s.gpr[1]);
     s.gpr[7] = (uint64_t)(s.gpr[2]);
     s.gpr[1] = (uint64_t)(s.gpr[8]);
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A57710(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14084CF01ULL, 8); pes_fn_140A57710(s); s.gpr[4] += 8; }
     s.xmm[2][0] = (uint64_t)(k_c142598580_w); s.xmm[2][1] = 0;
     s.gpr[2] = (uint64_t)(((s.gpr[4]) + (0x40ULL)));
     s.gpr[1] = (uint64_t)(s.gpr[0]);
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140470D60(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14084CF16ULL, 8); pes_fn_140470D60(s); s.gpr[4] += 8; }
     s.xmm[1][0] = (uint64_t)(s.rd(((s.gpr[0])), 4)); s.xmm[1][1] = 0;
     s.setv(1, PES_SSE("subss", s.v(1), PesState::vec32(s.rd(((s.gpr[7])), 4))));
     s.setv(0, PES_SSE("cvtps2pd", s.v(0), s.v(1)));

@@ -22,7 +22,7 @@ void pes_fn_14037CA20(PesState& s) {
     s.gpr[2] = (uint64_t)(uint32_t)((1ULL));
     { uint64_t _t = (uint64_t)(s.rd(((s.gpr[0])), 8)); PesDispatch _d = pes_dispatch_lookup(_t);
       if (_d.fn == 0) pes_dispatch_missing(_t);
-      s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); _d.fn(s);
+      s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14037CA46ULL, 8); _d.fn(s);
       s.gpr[4] += 8; }
   }
   s.wr(((s.gpr[3]) + (0x8ULL)), (uint64_t)((0ULL)), 8);

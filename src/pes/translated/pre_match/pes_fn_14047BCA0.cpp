@@ -33,7 +33,7 @@ void pes_fn_14047BCA0(PesState& s) {
   s.gpr[1] = (uint64_t)(((0x142544DD0ULL)));
   { uint64_t _t = (uint64_t)(k_c14252FA28_q); PesDispatch _d = pes_dispatch_lookup(_t);
     if (_d.fn == 0) pes_dispatch_missing(_t);
-    s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); _d.fn(s);
+    s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14047BCEAULL, 8); _d.fn(s);
     s.gpr[4] += 8; }
   __builtin_trap();
   L_14047BCEB:;

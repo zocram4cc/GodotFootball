@@ -25,6 +25,7 @@ import struct
 import threading
 import sys
 import flow
+import pdata
 import stubs as stub_table
 
 NATIVE_TARGETS = frozenset("0x%X" % v for v in stub_table.natives())
@@ -68,6 +69,7 @@ for _r in REGSET:
 # The packer's section of relocated and obfuscated code (.impdata: 0x143D14000 up to .reloc at 0x15B952000, the image's section table): its `ret`
 # may be a computed jump (emit_branch). A list so a test can name its synthetic function's range.
 COMPUTED_RET_RANGES = [(0x143D14000, 0x15B952000)]
+MAX_INSN_BYTES = 15  # the x86 limit
 
 CCMAP = {
     "JZ": "z", "JE": "z", "JNZ": "nz", "JNE": "nz",
@@ -608,10 +610,16 @@ def absolute_slot(op):
     return int(m.group(1), 16) if m else None
 
 
-def import_model_lines(op, jump):
+def push_return(va):
+    """C++ for the word a CALL pushes: the address after it. The translation returns as C++ does and never reads it, but PES's code does:
+    its frames reuse the slot without clearing it (0x1409322D0 copies a struct whose padding holds half of an old one)."""
+    return "s.gpr[4] -= 8; s.wr(s.gpr[4], 0x%XULL, 8);" % va
+
+
+def import_model_lines(op, jump, ret=0):
     """C++ for a CALL (jump=False) or JMP (jump=True) through an absolute slot that names a modelled export, or
     None (not a named import). The model runs exactly as the harness runs it. A call pushes its return address
-    (0, as an indirect call records) and the model returns to it. A jump has no return address of its own: the
+    (ret) and the model returns to it. A jump has no return address of its own: the
     model's ret returns to the caller, so the translated function returns after it."""
     slot_va = absolute_slot(op)
     if slot_va is None:
@@ -623,7 +631,7 @@ def import_model_lines(op, jump):
     e = models.get((slot["module"].lower(), slot["export"]))
     if e is None or "do" not in e:  # no translator mirror (a harness-only code_hex model): the call stays on the dispatch path
         return None
-    push_ret = "" if jump else "s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8);"
+    push_ret = "" if jump else push_return(ret)
     pop_ret = "" if jump else " s.gpr[4] += 8;"
     if e["do"] == "return":
         value = int(str(e["value"]), 0) & 0xFFFFFFFFFFFFFFFF
@@ -965,6 +973,11 @@ class Emitter:
         self.sw_tabs = {}  # window VA -> span: the byte map / dword table of each resolved JMP-reg switch (prepass)
         self.live_ro = set()  # (site VA, read VA): live reads of a read-only image address no bake served (lint, LIVE_RO)
         self.live = None  # live_flags(): per instruction, the flags a later one may read. None: all of them
+
+    def return_va(self):
+        """The address after the CALL being emitted. 0: the body ends with it (it does not return), or it is emitted alone."""
+        after = self.lines[self.cur + 1][0] - self.lines[self.cur][0] if self.cur is not None and self.cur + 1 < len(self.lines) else 0
+        return self.lines[self.cur + 1][0] if 0 < after <= MAX_INSN_BYTES else 0
 
     def note_live_ro(self, mp):
         """The read emitted live below goes through a base or index register that may hold an image VA (image_origins)
@@ -1660,7 +1673,7 @@ class Emitter:
             if not is_imm(ops[0].strip()):
                 # A call through a named import slot (import_slots.json) runs the slot's model
                 # (import_stubs.json), as the snapshot harness runs it: the export is modelled, not translated.
-                model = import_model_lines(ops[0], jump=False)
+                model = import_model_lines(ops[0], jump=False, ret=self.return_va())
                 if model is not None:
                     return model
                 # Indirect call (vtable / register / memory): emit the exact
@@ -1675,24 +1688,23 @@ class Emitter:
                 return ["{ uint64_t _t = (uint64_t)(%s); PesDispatch _d = pes_dispatch_lookup(_t);"
                         % tgt,
                         "  if (_d.fn == 0) pes_dispatch_missing(_t);",
-                        "  s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); _d.fn(s);",
+                        "  %s _d.fn(s);" % push_return(self.return_va()),
                         "  s.gpr[4] += 8; }"]
             tgt = "0x%X" % imm_val(ops[0])
             stub = (ctx.get("stubs") or {}).get(tgt)
             if stub is not None and stub.get("do") != "unmodellable":
                 # Stubbed callee: its modelled effect on the caller (stubs.py),
                 # then the call returns, as the harness pops the return.
-                return stub_lines(stub["do"])
+                return ["s.wr(s.gpr[4] - 8, 0x%XULL, 8);" % self.return_va()] + stub_lines(stub["do"])
             if tgt in self.pilot and tgt not in NATIVE_TARGETS:
                 self.siblings.add(tgt)
                 fn = "pes_fn_%s" % tgt[2:]
-                return ["{ s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); %s(s); "
-                        "s.gpr[4] += 8; }" % fn]
+                return ["{ %s %s(s); s.gpr[4] += 8; }" % (push_return(self.return_va()), fn)]
             if tgt in NATIVE_TARGETS:
                 # stubs.json native_services: a direct call to a GF-native service goes through the dispatch table, as a computed
                 # call does (the committed table routes it to pes_native_<op>; the harness tables have no such entry and abort as before).
-                return ["{ PesDispatch _d = pes_dispatch_lookup(%sULL); s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); _d.fn(s); "
-                        "s.gpr[4] += 8; }" % tgt]
+                return ["{ PesDispatch _d = pes_dispatch_lookup(%sULL); %s _d.fn(s); "
+                        "s.gpr[4] += 8; }" % (tgt, push_return(self.return_va()))]
             return ["/*OUT-OF-SET CALL %s*/ pes_dispatch_missing(0x%X);" % (tgt, imm_val(ops[0]))]
         if m == "JMP":
             o = ops[0].strip()
@@ -1743,7 +1755,8 @@ class Emitter:
                     tgt = info["base"] + w
                     if tgt in self.labels:
                         lines.append("  case %uU: goto L_%X;" % (w, tgt))
-                lines.append("  default: goto L_%X;" % info["default"])
+                lines.append("  default: goto L_%X;" % info["default"] if info["default"] is not None else
+                             "  default: pes_dispatch_missing(0x%XULL + _i); return;" % info["base"])
                 lines.append("  } }")
                 return lines
             tgt = info.get("tail") if info else None
@@ -1759,9 +1772,15 @@ class Emitter:
                         "  if (_d.fn == 0) pes_dispatch_missing(_t);",
                         "  _d.fn(s); }",
                         "return;"]
-            # Loud, like an untaken out-of-body Jcc: a jump the prepass could not resolve trapped when reached, never a
-            # silent return (the silent return hid a switch dispatch in 141F5F330 until lockstep found it).
-            return ["__builtin_trap(); /* UNRESOLVED JMP %s */" % o]
+            # JMP reg with no table: a tail call through a pointer the code loaded or was given (`mov rax,[p]; test rax,rax; je; jmp rax`,
+            # 0x140E372B0), dispatched like the memory form. A switch the prepass could not resolve lands here too, marked: its target is
+            # a case of this body, which the table does not hold, so it aborts naming the VA, never a silent return (the silent return
+            # hid a switch dispatch in 141F5F330 until lockstep found it).
+            mark = "/* UNRESOLVED JMP %s */ " % o if info is None or info.get("switch") else ""
+            return ["{ %suint64_t _t = (uint64_t)(%s); PesDispatch _d = pes_dispatch_lookup(_t);" % (mark, reg_read(o)),
+                    "  if (_d.fn == 0) pes_dispatch_missing(_t);",
+                    "  _d.fn(s); }",
+                    "return;"]
         if m == "LOOP":
             # LOOP rel8 (64-bit mode): RCX counts down, and the jump is taken while RCX != 0; flags are untouched.
             tgt = imm_val(ops[0])
@@ -1984,6 +2003,11 @@ def prepass(lines, img):
                 if mp and mp["absolute"] is not None:
                     baseva = mp["absolute"]
             break
+        # The nearest write above can belong to another path (0x142399F40: `movsxd r8, edx` in a block that jumps away). The compiler's
+        # tables are all relative to the image base: that is the base then, when every entry it gives is an instruction of this body.
+        guessed = baseva is None and basep is not None and tdisp is not None and pdata.HEADER_BYTES <= tdisp < img.size
+        if guessed:
+            baseva = BASE
         # 48: a second switch under the same bounds check sits past 20 instructions (FUN_141B16140's second JMP rcx).
         for j in range(i - 1, max(-1, i - 48), -1):
             mn2, ops2 = byaddr[order[j]]
@@ -2005,7 +2029,11 @@ def prepass(lines, img):
                                 count = imm_val(ops4[1]) + 1
                             break
                 break
-        if baseva is not None and tdisp is not None and count is not None:
+        if baseva is not None and tdisp is not None and count is None:
+            count = pdata.table_run(lambda k: img.read(baseva + tdisp + 4 * k, 4) if tdisp + 4 * k + 4 <= img.size else b"",
+                                    lambda w: baseva + w in addrs)
+            default = None  # a `ja` that is not this table's
+        if baseva is not None and tdisp is not None and count:
             tva = baseva + tdisp
             # Two-level dispatch (only 140A40050 in the set): a byte map
             # [base + idx] feeds the dword table index (MOVZX/MOVSX with a
@@ -2023,10 +2051,10 @@ def prepass(lines, img):
                     mp = parse_mem(inner)
                     # The byte map is [table base + idx]: its base register must be the one the LEA loaded,
                     # else an unrelated scale-1 load (e.g. [rcx+rax-1]) reads as a map below the image.
-                    if mp and mp["base"] is not None and \
+                    if mp and mp["base"] is not None and mp["index"] is not None and \
                             mp["scale"] == 1 and \
-                            mp["absolute"] is None and \
-                            PARENT.get(mp["base"].lower(), mp["base"].lower()) == basep:
+                            mp["absolute"] is None and default is not None and \
+                            basep in [PARENT.get(mp[k].lower(), mp[k].lower()) for k in ("base", "index")]:
                         bmap = baseva + mp["disp"]
                         break
             # The windows the switch itself reads (byte map, dword table): the loads that feed the JMP register are baked
@@ -2043,6 +2071,9 @@ def prepass(lines, img):
                 raw = img.read(tva, count * 4)
                 words = list(struct.unpack("<%dI" % count, raw))
                 tabs = {tva: count * 4}
+            if guessed and not all(baseva + w in addrs for w in words):
+                jmpreg[addr] = {"table": None, "tail": None, "switch": True}
+                continue
             jmpreg[addr] = {"table": tva, "words": words, "base": baseva,
                             "default": default, "tabs": tabs}
             for w in words:
@@ -2051,7 +2082,7 @@ def prepass(lines, img):
             if default in addrs:
                 labels.add(default)
         else:
-            jmpreg[addr] = {"table": None, "tail": None}
+            jmpreg[addr] = {"table": None, "tail": None, "switch": tdisp is not None}
     return labels, jmpreg
 
 def stub_lines(do):

@@ -45,7 +45,7 @@ void pes_fn_140537AC0(PesState& s) {
             /*OUT-OF-SET CALL 0x140537BF0*/ pes_dispatch_missing(0x140537BF0);
             s.gpr[1] = (uint64_t)(s.rd(0x1436F3DC8ULL, 8));
             s.gpr[2] = (uint64_t)(uint32_t)(s.rd(((s.gpr[0])), 4));
-            { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A48A10(s); s.gpr[4] += 8; }
+            { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140537B42ULL, 8); pes_fn_140A48A10(s); s.gpr[4] += 8; }
             { uint64_t _a = (uint64_t)(s.rd(((s.gpr[0]) + (0x5D0ULL)), 4)), _b = 30ULL, _r = (_a - _b) & 0xFFFFFFFFULL; s.zf = (_r == 0); }
             if (!s.cond("z")) {
               s.gpr[1] = (uint64_t)(s.gpr[3]);
@@ -73,7 +73,7 @@ void pes_fn_140537AC0(PesState& s) {
               s.wr(((s.gpr[4]) + (0x30ULL)), (uint64_t)((65792ULL)), 4);
               s.wrv(((s.gpr[4]) + (0x20ULL)), s.v(0));
               s.wr(((s.gpr[4]) + (0x34ULL)), (uint64_t)((65793ULL)), 4);
-              { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A429A0(s); s.gpr[4] += 8; }
+              { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140537BABULL, 8); pes_fn_140A429A0(s); s.gpr[4] += 8; }
               s.gpr[1] = (uint64_t)(s.gpr[3]);
               /*OUT-OF-SET CALL 0x140537BF0*/ pes_dispatch_missing(0x140537BF0);
               s.gpr[1] = (uint64_t)(uint32_t)(s.rd(((s.gpr[0])), 4));
@@ -81,7 +81,7 @@ void pes_fn_140537AC0(PesState& s) {
             }
             s.gpr[2] = (uint64_t)(uint32_t)(s.rd(((s.gpr[7]) + (0x130ULL)), 4));
             s.gpr[1] = (uint64_t)(s.rd(0x1436F3DC8ULL, 8));
-            { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A48A10(s); s.gpr[4] += 8; }
+            { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140537BCDULL, 8); pes_fn_140A48A10(s); s.gpr[4] += 8; }
           }
         }
       }
@@ -89,6 +89,7 @@ void pes_fn_140537AC0(PesState& s) {
   }
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[4]) + (0x40ULL)), 8));
   { uint64_t _r = (uint64_t)(s.gpr[1]) ^ (uint64_t)(s.gpr[4]); s.gpr[1] = (uint64_t)(_r); }
+  s.wr(s.gpr[4] - 8, 0x140537BDAULL, 8);
   /* stub: engine-noop, no effect on the success path */
   s.gpr[3] = (uint64_t)(s.rd(((s.gpr[4]) + (0x60ULL)), 8));
   { uint64_t _a = (uint64_t)(s.gpr[4]), _b = 80ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[4] = (uint64_t)(_r); }

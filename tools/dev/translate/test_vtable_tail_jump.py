@@ -3,8 +3,8 @@
 
 141F61CC0 ends with `jmp [rax+0x18]` (the virtual 141F616F0): xlate emitted `__builtin_trap(); /* UNRESOLVED JMP */`, so
 the translated radius 0x141F5EC60 died with SIGILL where PES entered the target. The jump reads the target and looks it
-up in the dispatch table like an indirect CALL (an untranslated target aborts naming its VA), then returns; `jmp rax`
-(no memory operand, no resolved table) stays a loud trap. Synthetic image (test_extent.build_image + one .pdata entry).
+up in the dispatch table like an indirect CALL (an untranslated target aborts naming its VA), then returns; so does `jmp rax`
+with no table load before it (0x140E372B0). Synthetic image (test_extent.build_image + one .pdata entry).
 Usage: GF_DIFF_PYTHON=<venv python> python3 test_vtable_tail_jump.py
 """
 import os
@@ -49,9 +49,17 @@ class VtableTailJump(unittest.TestCase):
         self.assertIn("pes_dispatch_lookup", text)
         self.assertIn("pes_dispatch_missing(_t)", text)  # an untranslated target is loud
 
-    def test_jmp_register_stays_loud(self):
-        text = self.translate(bytes([0xFF, 0xE0]))  # jmp rax: the prepass cannot resolve it, so it traps
+    def test_jmp_register_is_a_dispatched_tail_call(self):
+        text = self.translate(bytes([0xFF, 0xE0]))  # jmp rax
+        self.assertNotIn("UNRESOLVED", text)
+        self.assertIn("(uint64_t)(s.gpr[0]); PesDispatch _d = pes_dispatch_lookup(_t);", text)
+        self.assertIn("pes_dispatch_missing(_t)", text)
+
+    def test_an_unresolved_switch_is_marked_and_loud(self):
+        # mov ecx,[r8+rax*4+0x1900] ; add rcx,r8 ; jmp rcx, with no bounds check: a table of unknown length
+        text = self.translate(bytes.fromhex("418b8c8000190000" "4c01c1" "ffe1"))
         self.assertIn("UNRESOLVED JMP", text)
+        self.assertIn("pes_dispatch_missing(_t)", text)
 
 
 if __name__ == "__main__":

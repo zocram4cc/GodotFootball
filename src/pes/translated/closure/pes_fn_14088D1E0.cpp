@@ -35,6 +35,7 @@ void pes_fn_14088D1E0(PesState& s) {
   if (s.cond("be")) {
     s.wr(((s.gpr[1]) + (0x30ULL)), (uint64_t)((0ULL)), 4);
   } else {
+    s.wr(s.gpr[4] - 8, 0x14088D244ULL, 8);
     s.set_x_f32(0, pes_model_sqrtf(s.x_f32(0)));
     s.gpr[0] = (uint64_t)(((s.gpr[3]) + (0x24ULL)));
     s.wr(((s.gpr[3]) + (0x30ULL)), s.xmm[0][0], 4);

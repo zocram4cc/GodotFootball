@@ -52,7 +52,7 @@ void pes_fn_1404C4A10(PesState& s) {
   L_1404C4A70:;
   s.gpr[2] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[3]));
   s.gpr[1] = (uint64_t)(s.gpr[6]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A6CF70(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1404C4A7AULL, 8); pes_fn_140A6CF70(s); s.gpr[4] += 8; }
   s.xmm[0][0] = 0; s.xmm[0][1] = 0;
   s.setv(2, PesState::vec(s.rd128(((s.gpr[0])))));
   s.wrv(((s.gpr[4]) + (0x20ULL)), s.v(2));

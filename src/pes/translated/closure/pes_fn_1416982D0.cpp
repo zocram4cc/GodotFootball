@@ -53,7 +53,7 @@ void pes_fn_1416982D0(PesState& s) {
   { uint64_t _r = (uint64_t)(s.gpr[1]) & (uint64_t)(s.gpr[1]); s.zf = (_r == 0); }
   if (!s.cond("z")) {
     s.gpr[8] = (uint64_t)(((s.gpr[3]) + (0x80ULL)));
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14172D220(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x141698377ULL, 8); pes_fn_14172D220(s); s.gpr[4] += 8; }
   }
   s.setv(2, PesState::vec(s.rd128(((s.gpr[3]) + (0x60ULL)))));
   s.setv(2, PES_SSE("mulps", s.v(2), s.v(2)));

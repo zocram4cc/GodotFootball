@@ -55,7 +55,7 @@ void pes_fn_140A4FA80(PesState& s) {
   if (s.cond("z")) goto L_140A4FB83;
   s.gpr[1] = (uint64_t)(s.rd(0x1436F3DC8ULL, 8));
   s.gpr[2] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[3]));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A48A10(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140A4FB34ULL, 8); pes_fn_140A48A10(s); s.gpr[4] += 8; }
   s.setv(1, s.v(10));
   s.setv(0, s.v(7));
   s.setv(1, PES_SSE("mulss", s.v(1), s.v(8)));

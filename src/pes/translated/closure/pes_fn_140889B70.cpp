@@ -26,9 +26,11 @@ void pes_fn_140889B70(PesState& s) {
   s.setv(9, s.v(2));
   s.wrv(((s.gpr[4]) + (0x20ULL)), s.v(10));
   s.setv(10, s.v(3));
+  s.wr(s.gpr[4] - 8, 0x140889BB1ULL, 8);
   s.set_x_f32(0, pes_model_cosf(s.x_f32(0)));
   s.setv(8, s.v(0));
   s.setv(0, s.v(6));
+  s.wr(s.gpr[4] - 8, 0x140889BBDULL, 8);
   s.set_x_f32(0, pes_model_sinf(s.x_f32(0)));
   s.xmm[6][0] = (uint64_t)(k_c14256AE1C_w); s.xmm[6][1] = 0;
   s.setv(5, s.v(0));
