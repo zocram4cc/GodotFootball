@@ -36,6 +36,7 @@
 
 #include "pes/match_frame.hpp"
 #include "pes_match_debug.hpp"
+#include "pes_match_drawing.hpp"
 #include "pes/vfs.hpp"
 #include "pes_dispatch.hpp"
 #include "pes_native.hpp"
@@ -93,7 +94,8 @@ constexpr uint64_t kRingOf = 0x08, kRingSets = 0x08, kRingSetsEnd = 0x10, kRingN
 constexpr uint64_t kManFaceHands = 0x938, kSceneManFaceHands = 0x58, kReplayManFaceHands = 0x118;  // what moves his face and fingers
 constexpr uint64_t kFaceHandsHands = 0x48;  // its ring of hands: the left and the right one after the other
 // A goal's scene: the director's FixDemoMatch, or the FixDemoReplay a replay ends with; the FixDemoMain it plays; that one's list of FixDemoHuman, with gaps.
-constexpr uint64_t kDirector = 0x1436F3F88, kDirectorScene = 0x1E0, kReplayScene = 0x350, kSceneMain = 0xE0, kMainMen = 0xC70, kMainMenEnd = 0xC78;
+constexpr uint64_t kPreReadStadium = 0x1437050C8, kStadiumId = 0x08;    // sys::PreReadStadium*; the stadium's number, u32
+constexpr uint64_t kDirector = 0x1436F3F88, kDirectorScene = 0x1E0, kReplayScene = 0x350, kOwnerEntrance = 0x18F38, kSceneMain = 0xE0, kMainMen = 0xC70, kMainMenEnd = 0xC78;
 constexpr uint64_t kSceneManPosition = 0x08, kSceneManHeading_deg = 0x14, kSceneManId = 0x374, kSceneManPlays = 0x41A;
 constexpr float kRadPerDegree = 3.14159265f / 180;
 constexpr uint64_t kReplayBallPosition = 0x20;
@@ -744,6 +746,7 @@ void ReadScene(pes::MatchFrame& frame) {
   const uint64_t director = At<uint64_t>(kDirector), owner = At<uint64_t>(kMatchOwner), replay = owner ? At<uint64_t>(owner + kOwnerReplay) : 0;
   uint64_t scene = director ? At<uint64_t>(director + kDirectorScene) : 0;
   if (!scene && replay) scene = At<uint64_t>(replay + kReplayScene);
+  if (!scene && owner) scene = At<uint64_t>(owner + kOwnerEntrance);
   const uint64_t main = scene ? At<uint64_t>(scene + kSceneMain) : 0;
   if (!main) return;
   for (uint64_t at = At<uint64_t>(main + kMainMen); at < At<uint64_t>(main + kMainMenEnd); at += 8) {
@@ -816,6 +819,7 @@ void Write(const pes::MatchFrame& frame) {
 void Send(int number) {
   static pes::MatchFrame frame;
   frame.number = uint32_t(number);
+  frame.stadium = At<uint32_t>(At<uint64_t>(kPreReadStadium) + kStadiumId);
   ReadHud(frame.hud);
   ReadDebug(g_files.Report(), frame.debug);
   const uint64_t replay = ReplayOnScreen();
@@ -915,6 +919,7 @@ int main(int argc, char** argv) {
     for (const Later& l : later)
       if (l.frame == g_frame) std::memcpy(reinterpret_cast<void*>(l.va), &l.value, sizeof l.value);
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
+    AnswerLightPackages();
     ReadFiles();
     const uint32_t alone = 0;
     std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
