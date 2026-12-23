@@ -188,4 +188,8 @@ std::optional<AppearanceTable> ParsePlayerAppearanceFile(std::span<const uint8_t
 // The fields of a 72-byte appearance record the part choice uses.
 PlayerLook DecodeLook(const AppearanceRecord& record);
 
+// Whose face pack a player wears, and whose entry of the boots list: the id at +0x08 of his record, his own when that is 0 (0x141EC4560,
+// face pack test at 0x141EC4762, boots at 0x141EC48F1). Bit 18 set means a face made from the edit data, and no pack has such a number.
+int WornId(const AppearanceTable& table, int playerId);
+
 }  // namespace pes
