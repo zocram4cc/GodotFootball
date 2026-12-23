@@ -591,3 +591,4 @@ What each agent changed in GF, how it was tested, and what it left open. The dec
 |`pes-port-MatchGrass.md`|MatchGrass: PES's 3D grass disc and its on/off rule, the corner flags' baked cloth|
 |`pes-port-MatchGround.md`|MatchGround: PES reads every texture raw and decodes the finished albedo; the corrected PES colour values; the rim and the paint of the grass disc|
 |`pes-port-MatchAudience.md`|MatchAudience: PES's crowd on the seats of `pes_match` (45,506 on st029): `audiarea.bin` and the seat builder `0x141ad2180`, the crowd shader's atlases and palette, idle and goal motions skinned on the GPU; what is not PES's yet|
+|`pes-port-MatchAudio.md`|MatchAudio: PES's sounds in `pes_match`: its cue banks and HCA waves, its `se_config.bin` condition trees over the match's event records (`0x140A3DC40`), onsets measured; crowd reactions and mix levels open|

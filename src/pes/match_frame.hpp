@@ -63,6 +63,22 @@ struct MatchCamera {
   float kept = 0;      // how much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not
 };
 
+// What PES's sound reads of one frame's match records (docs/ports/pes-port-MatchAudio.md).
+inline constexpr int kSoundTouches = 4;  // records of one frame the frame carries
+struct SoundTouch {                      // a ball touch record (kind 7): PES's own numbers, src/pes/sound_rules.cpp names them
+  int32_t kind = 0, side = 0, object = 0, part = 0, foot = 0, restart = 0;
+  uint32_t keeper = 0;  // the man nearest the ball on the touching side is its keeper
+  float speed_kmh = 0, prev_kmh = 0;  // the ball's, after the touch and before the one before
+};
+struct MatchSound {
+  uint32_t touches = 0;
+  SoundTouch touch[kSoundTouches];
+  float bounce_kmh = 0;  // the ball bounced this frame: its upward speed
+  uint32_t restart_ready = 0, status_changed = 0;  // a restart is ready; play stopped or went on
+  int32_t status = 0, restart = 0, period = 0;     // what stopped play, the restart's kind, the period
+  int32_t foul_kind = 0, foul_judge = 0;           // the last foul's
+};
+
 struct MatchFrame {
   uint32_t magic = kMatchFrameMagic;
   uint32_t number = 0;  // from 1
@@ -71,6 +87,7 @@ struct MatchFrame {
   MatchHud hud;
   MatchPeople people;
   MatchCamera camera;
+  MatchSound sound;
 };
 
 }  // namespace pes
