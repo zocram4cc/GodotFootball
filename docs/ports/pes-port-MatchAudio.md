@@ -58,12 +58,31 @@ crowd's level was lowered after these runs; run 1380-2000 taken again gave the s
 
 ## Inferred or designed
 
-- **Crowd reactions are not PES's trees.** `su_config.bin` is not decoded. `PesAudio::Crowd` plays cues those trees name: `SE_H/A_GL_01` (or `_OWN`)
-  at the goal, `SF_HITBAR_01` on post or bar, `SF_SAVED_CATCH/PUNCH_01` when a keeper takes a shot. Only the goal has been heard in a capture.
+- **Crowd reactions follow PES's supporter trees only in part.** `su_config.bin` is read now (format below); `PesAudio::Crowd` names
+  the cue a tree would for the events the frame carries (goal, ball out to corner, goal kick or throw, shot wide, save, post or bar,
+  foul, card, restart ready, kick-off). Where the tree weighs a chance or a shot's result, the tree's fallback leaf (`_GENE`,
+  `ConditionNone`) is taken; the side fouled is the one that last had the ball. The same cue drives the crowd's animation through
+  `common/mob/control/mob_anime_control.xml`.
+
+### `su_config.bin`
+
+WESYS, then `u32 n`, n x 12-byte section headers {hash, offset, size}; sections in pairs (a tree's shape, its records), then a table
+and the cue name pool. Shape: `str name, u32 count`, per node `str type, str id, u32 children`, per child `u32, str id` - a link node
+(`L`) instead `str tree, str node` (empty tree: a node of this one). `R` root, `C` condition, `L` condition with links, `D` a cue:
+its record starts with the name's offset in the pool. 151 trees' worth of conditions read about a hundred kinds of state; the chance
+level (`0x141456930`, +0x24A0C), the excitement (`0x1414574F0`, +0x25C58) and the shot's result (`0x14145D0A0`, +0x24FAC) come from
+the object PES's sound listener fills, which does not run here. Next: port that listener's writers of these three; then the trees can
+be walked whole, and the excitement cues (`SE_x_EXCITE_*`, `CHANCE_FAILED_*`: the crowd standing for a chance) with them.
+
+In the banks a track may start its note with command 2003 (note and number) instead of 2000, and several banks name the same cue,
+some with silence only: the first that gives a wave plays.
 - The side that scored is the one whose opponents' keeper is near the ball; a touch's keeper is the nearest man of its side (slots 0 and 11).
 - The crowd's bed is `SE_AMBIENT_NORM`; which ambience PES's `CrowdNoise` starts, and its excitement AISAC, are not read.
-- Levels: PES's buses, cue volume commands and ducking (`PES2021.acf`) are not decoded. Effects fall off with distance from the camera (30 m full
-  level); the crowd is at -9 dB, which keeps the goal from clipping.
+- Levels are PES's: each wave's volume commands on its synth, sequence and track (87, hundredths), times the volumes of the
+  categories it names (65; `PES2021.acf` `CategoryTable` -> `CommandTable`), times its loudest send (111: bus, ten-thousandths) down
+  the first bus setting's `BusTable`/`BusLinkTable` to the master. The unit of 87 is inferred from its range and the category
+  values. Not run: the buses' effects, the categories' AISACs and ducking (`ReactTable`), the user's volume options (full), random
+  volume commands. The distance fade is still ours (30 m full level): PES sets its 3D source distances from code, not read.
 - Referee pack A always (the frame does not say which referee). `CheckProcessingSide USER` is false (nobody plays), so corner kicks use the foot
   cues. Selector labels are fixed at `Normal` and `Fine`.
 
@@ -76,7 +95,7 @@ crowd's level was lowered after these runs; run 1380-2000 taken again gave the s
 | Tackles, jostles, falls (`SE_05`) | Find which records set the `MYSET_01..04` targets (kind 5 PLAYER_CONTACT is the candidate) |
 | Footsteps, keeper shouts, player voices, chants, announcements | Not looked at |
 | The bounce at frame 379 is found 80 ms before its contact (the other onsets lie within 60 ms after or before theirs) | Capture 370-390 with the crowd bed off and read where the wave starts: a wrong variant in the match, or an earlier sound |
-| Mix levels | Decode the acb's `SeqCommandTable` / `TrackCommandTable` volume commands and the ACF's category volumes |
+| Ducking, bus effects, 3D source distances | Read `ReactTable`; find PES's calls that set a source's min/max distance |
 
 ## Seeing it
 

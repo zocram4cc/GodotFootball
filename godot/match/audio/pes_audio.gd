@@ -4,10 +4,6 @@ extends Node
 
 ## The camera is the listener. A sound this far off is heard at its own level; it falls with the distance from there.
 const FULL_LEVEL_M := 30.0
-## The crowd's waves are recorded near full scale and PES mixes them down on its own buses (PES2021.acf), whose levels are not
-## decoded: this much keeps the goal's roar over the ambience from clipping.
-const CROWD_LEVEL_DB := -9.0
-
 var _audio := PesAudio.new()
 var _match: PesMatch
 var _log := false
@@ -18,29 +14,38 @@ func start(scene: Node) -> void:
 	_match = scene.pes_match
 	_log = scene.args.has("sound-log")
 	scene.add_child(self)
-	for wave: AudioStreamWAV in _audio.bed():
-		_play(wave, null)
+	_play_all(_audio.bed(), null)
 
-func logic_frame() -> void:
+## Returns the names of the cues of this logic frame: PES's crowd animation answers them too.
+func logic_frame() -> PackedStringArray:
+	var cues := PackedStringArray()
 	if _match == null:
-		return
+		return cues
 	for sound: Dictionary in _audio.frame(_match):
-		for wave: AudioStreamWAV in sound.waves:
-			_play(wave, sound.position)
+		cues.append(sound.cue)
+		_play_all(sound, sound.position)
 		if _log:
-			print("SOUND frame %d cue %s waves %d drawn %d" % [_match.frame_number(), sound.cue, sound.waves.size(), Engine.get_process_frames()])
+			print("SOUND frame %d cue %s waves %d drawn %d volumes %s" % [_match.frame_number(), sound.cue, sound.waves.size(), Engine.get_process_frames(), sound.volumes])
+	return cues
+
+## Every wave of a sound at the level PES's mixer gives it.
+func _play_all(sound: Dictionary, position: Variant) -> void:
+	for i in sound.waves.size():
+		if sound.volumes[i] > 0.0:
+			_play(sound.waves[i], sound.volumes[i], position)
 
 ## A position of null is the crowd all around.
-func _play(wave: AudioStreamWAV, position: Variant) -> void:
+func _play(wave: AudioStreamWAV, volume: float, position: Variant) -> void:
 	var player: Node
 	if position == null:
 		var around := AudioStreamPlayer.new()
-		around.volume_db = CROWD_LEVEL_DB
+		around.volume_db = linear_to_db(volume)
 		player = around
 	else:
 		var at := AudioStreamPlayer3D.new()
 		at.unit_size = FULL_LEVEL_M
 		at.attenuation_filter_cutoff_hz = 20500.0  # no muffling with distance: PES's cues carry their own sound
+		at.volume_db = linear_to_db(volume)
 		at.position = position
 		player = at
 	player.stream = wave
