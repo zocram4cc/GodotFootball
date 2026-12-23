@@ -9,6 +9,7 @@ emulator proofs (snapdiff.py) replayed one function at a time, with import model
 Usage: native_replay.py check   CAPTURE --lib LIBPESTRANSLATED [--per N] [--job]   test each entered function N times
        native_replay.py run     CAPTURE [--job]                                     run the call, write native_writes.txt
        native_replay.py frame   CAPTURE --next LATER [--frames N]                   run N frames, compare with the capture N frames later
+       native_replay.py cpp     CAPTURE [--frames N]                                run N frames as PES's code and as the layer, compare all memory
        native_replay.py watch   CAPTURE --word VA...                                name the instructions that write these words
        native_replay.py stack   CAPTURE                                             the captured thread's frames
   --set VA=VALUE... (run, frame, watch): 4-byte words changed before the run, for a state no capture holds.
@@ -47,6 +48,9 @@ FRAME_JOB = 0x141B4FA71
 GRAPH_RUN, GRAPH_WORKERS = 0x141B4F730, 0x78
 THREAD_SIGNALS = (0x1423D90E0, 0x141B38A10, 0x141B37E50)  # wait, signal, signal
 RETURN_ZERO = 0x90C3C031  # xor eax, eax; ret; nop
+# 0x14195D010 waits until the renderer has read a pose buffer (its reader count at +0x2C). No renderer runs here: its first test
+# (0x14195D043, `je` past the loop) always jumps.
+POSE_IS_READ = (0x14195D043, 0x0F661EEB)
 # Listeners of the frame that talk to the system and hold no part of the match (step3-frame registry): online client, sound, task
 # manager. Their jobs return at once in a replayed frame.
 SKIPPED_LISTENERS = (0x141217400, 0x14147F6D0, 0x14149B870)
@@ -168,6 +172,32 @@ def compare_frames(d, first, second, stack):
     return tally, examples
 
 
+def compare_layer(d, sm, commands, out):
+    """The same frames as PES's code and as the layer: every byte either left changed. Differences go to `out` by 8-byte word."""
+    changes = []
+    for command, name in zip(commands, ("native_writes.txt", "native_cpp.txt")):
+        path = os.path.join(d, name)
+        if os.path.exists(path):
+            os.remove(path)
+        ran = subprocess.run(command, capture_output=True, text=True)
+        print(ran.stdout + ran.stderr, end="")
+        if not os.path.exists(path):
+            return ran.returncode or 1
+        with open(path) as f:
+            changes.append(dict((int(at, 16), value) for at, value in map(str.split, f)))
+    pes, ours = changes
+    words = {}
+    for at in pes.keys() | ours.keys():
+        word = words.setdefault(at & ~7, True)
+        if word and pes.get(at) != ours.get(at):
+            words[at & ~7] = False
+    differ = sorted(at for at, same in words.items() if not same)
+    with open(out, "w") as f:
+        json.dump({"words": len(words), "differ": ["%#x" % at for at in differ]}, f)
+    print("words changed: %d, the layer leaves %d of them as PES does, %d differ" % (len(words), len(words) - len(differ), len(differ)))
+    return 1 if differ else 0
+
+
 def read_check(d, image):
     """The runner's native_check.txt as {"functions": {VA: {...}}, "absent": [VA, ...]}, with the blocks the run executed."""
     functions, absent, ran = {}, [], []
@@ -191,14 +221,18 @@ def read_check(d, image):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=("check", "run", "stack", "frame", "watch"))
+    ap.add_argument("mode", choices=("check", "run", "stack", "frame", "watch", "cpp"))
     ap.add_argument("capture")
     ap.add_argument("--next", help="frame: the capture N frames later; what the replay leaves is compared with it")
     ap.add_argument("--frames", type=int, default=1, help="run, frame, watch: how often the captured call runs, each on what the last one left")
     ap.add_argument("--word", nargs="*", default=[], help="watch, run: addresses of 8-byte words, hex; run prints them after each frame that changed them")
+    ap.add_argument("--from", dest="first", type=int, default=1, help="watch: the first frame that is stepped; the ones before it run at full speed")
     ap.add_argument("--set", nargs="*", default=[], help="ADDRESS=VALUE, both hex; FRAME@ADDRESS=VALUE sets it before that frame (decimal, from 1)")
-    ap.add_argument("--call", nargs="*", default=[], help="FRAME>FUNCTION,RCX (or ,*ADDRESS): a call made before that frame, for what PES does outside it")
-    ap.add_argument("--hook", nargs="*", default=[], help="run: functions to break on: every call is counted, the first ones are printed with their arguments")
+    ap.add_argument("--call", nargs="*", default=[], help="FRAME>FUNCTION,RCX[,XMM1] (or ,*ADDRESS): a call made before that frame (0: before "
+                                                          "every one), for what PES does outside it; XMM1 is a float")
+    ap.add_argument("--files", help="run: a directory that holds the game's files under their own paths (pesfmt_dump cat PATH writes one); "
+                                    "without it PES's file requests are never answered")
+    ap.add_argument("--hook", nargs="*", default=[], help="run: functions to break on: every call is counted, the first 12 are printed with their arguments (!VA: every one)")
     ap.add_argument("--image", default=os.environ.get("PES_EXE"))
     ap.add_argument("--lib", help="libpestranslated.a of the build to check")
     ap.add_argument("--per", type=int, default=2, help="comparisons per function")
@@ -232,10 +266,13 @@ def main():
                                                                                         for v in fs_ if re.match(r"pes_fn_[0-9A-F]+\.cpp$", v)}))
         exe = build_runner(a.lib, os.path.join(out_dir, "native_build"), a.cxx)
         # -R: a fixed layout, so the program never lands on a snapshot range
-        poke = ["%x=0" % (call["gpr"]["rcx"] + GRAPH_WORKERS)] + ["%x=%x" % (va, RETURN_ZERO) for va in THREAD_SIGNALS + SKIPPED_LISTENERS] \
+        poke = ["%x=0" % (call["gpr"]["rcx"] + GRAPH_WORKERS)] + ["%x=%x" % (va, RETURN_ZERO) for va in THREAD_SIGNALS + SKIPPED_LISTENERS] + ["%x=%x" % POSE_IS_READ] \
             if call["entry"] == GRAPH_RUN else []
+        if a.mode == "cpp":
+            return compare_layer(d, sm, [["setarch", "-R", exe, d, a.image, m, "%x" % slot, str(a.frames)] + poke + a.set for m in ("model", "cpp")], a.out)
         ran = subprocess.run(["setarch", "-R", exe, d, a.image, "run" if a.mode == "frame" else a.mode, "%x" % slot,
-                              str(a.per if a.mode == "check" else a.frames)] + poke + a.set + ["?" + w for w in a.word] + ["!" + h for h in a.hook] + a.call, capture_output=True, text=True)
+                              str(a.per if a.mode == "check" else a.frames)] + poke + a.set + ["?" + w for w in a.word] + ["!" + h for h in a.hook] + a.call
+                             + (["FILES=" + os.path.abspath(a.files)] if a.files else []) + ["FROM=%d" % a.first], capture_output=True, text=True)
         print(ran.stdout + ran.stderr, end="")
         if a.mode == "frame" and ran.returncode == 0:
             tally, examples = compare_frames(d, sm, fs.SnapMem(a.next, image=a.image), (sm.u64(call["teb"] + 16), sm.u64(call["teb"] + 8)))

@@ -47,19 +47,40 @@ pre-match. The match's destructor is `0x1404133C0`. States 4 to 11 load files.
 **GF should run this listener, not fill records.** The next test is the same thing whole: destroy, then state 8 on, which needs files. `run --files DIR`
 answers them (the six CRI calls and the reader's two worker stages); written, not yet compiled.
 
-## 4. The replay system's open questions, answered (C)
+## 4. The replay, from the recorder to the playback (C)
 
-| question (`pes-re-replay-system.md` §9, ReplayRecorder4 §5) | answer |
+Seen in one offline run: goal at frame 6976, replay at 8603, 25 recorded people read from the buffer at 8607.
+
+**Recording** is part of the frame. `RecordListener` (`0x14042E120`) writes one frame of unit 0 (`0x140A8D190` moves the cursor, modulo 660;
+`0x141EB1310` the total) while the director's flag `+0x27DF` is 1 (copied to `MI+0x11B7`). `0x14044B5F0` decides it each frame:
+- on, when no screen fade runs and play is 1; `0x14044BFB0` also begins a take at a restart (`0x140A8ED70`);
+- off, when a fade runs, or 4 s (`0x141E532E0` x 4: INF seconds) into a stoppage.
+
+**The clip** of a goal is kept by `0x140A8B6A0(manager, 6, 0, 0)`, 271 frames after it.
+
+**The director** `0x14044C880` (`*0x1436F3F88`) runs a script of step numbers (`+0x878`, the current one at `+0x8F0`): step > byte table 0x14044CD50 >
+address table 0x14044CCC4. The scripts seen:
+
+| stoppage | script |
 |---|---|
-| who records | `RecordListener` (`0x14042B9F0`, `0x14042E120`), in every frame: node "analyze" of the frame plan |
-| the cursor | `0x140A8D190` (+1 modulo 660), after `0x141EB1310` counts the frame total |
-| when it stops | from the ball going out to the restart; `0x140A8ED70` (from `0x14042E120`) begins a new take at each restart |
-| what keeps the goal | `0x140A8B6A0(manager, 6, 0, 0)` from `0x140464B9F`, 271 frames after the goal: unit 0 into unit 6 |
-| what starts the scenes | `0x14044C880` > `0x140446390` > `0x140446B20` > `0x14047C830` > `0x141F59050` > `0x141F59380` > `0x141F420B0` > `0x141F2F450` |
-| what they need | `cpk_dat/common/demo/fixdemo/goal/cut_data/`: `goal_celebrate_0077_{base,mayaL0x,mayaL1x,outH10,outH11}.fdc`, then `goal_celebrate_0118_{base,mayaL0x}.fdc`, `goal_A_flag_sniper00_RB.fdc` |
+| goal | 3 4 45 **1d** 3 11 8 23 16 12 13 14 15 e 34 19 1a |
+| ball out | 3 b 45 1e 10 23 16 12 13 14 15 d 34 19 1a |
+| ball out, with a replay (`live2/pid1267009/seq53249`, the capture older notes call the goal replay) | 3 b 45 a 11 **1d** 23 16 12 13 14 15 e 34 19 1a |
 
-Without those files the scenes time out (`0x141F2F340` polls each frame), and none of the playback functions (`0x142174140`, `0x142175540`,
-`0x14217DEF0`, state 7) ran. Next: answer the file requests from the user's install, then see whether a goal reaches them.
+3 to b, 8: scenes (`0x140446390` > `0x14047C830` > the FixDemo manager `0x141F59050`); 45: recording off; **1d: replay**.
+
+**The start.** Step 1d (`0x14044B1D0`): if the last two frames of unit 0 hold people (`0x140A8D4C0`), sends `0x1050004` and **`0x105000B`**, else goes on.
+The match owner (`0x141FBF060`) sets the replay's kind (1, `+0x2D`) and state 17; its first step sends `0x105000D` (`0x14042F000`: the recorder closes the clip
+and answers `0x105000E`), which starts mode 4 (`+0x2B`): `0x141FDB520` > `0x1420B2B70` > the playback `0x142174140` > `0x142175540` > `0x14217DEF0` for
+each person. The end (`0x141FDB440`) sets state 16 and sends `0x1050003`. Other kinds: `0x105000A` 0, `0x105000C` 4 to 6, `0x1050038` 3.
+
+**What it needs from outside the frame:**
+1. The screen fades' time step (`0x141F16540(fade, seconds)`, run by PES when it draws them). Without it the first stoppage's fade never ends and
+   nothing is recorded again: step 1d then finds no clip.
+2. The renderer's release of a pose buffer (`0x14195D010` waits for it).
+3. Files. The goal scenes ask for `cpk_dat/common/demo/fixdemo/goal/cut_data/goal_celebrate_0077_{base,mayaL0x,mayaL1x,outH10,outH11}.fdc`, then
+   `goal_celebrate_0118_{base,mayaL0x}.fdc` and `goal_A_flag_sniper00_RB.fdc`; without them they time out. The playback stays in one state after its
+   first frame. INF: it waits for the people's models.
 
 ## 5. The frame in our C++ (C, unfinished)
 
