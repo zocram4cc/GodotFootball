@@ -163,7 +163,7 @@ Retired scripts and their spec form:
 | check | what it proves | cost |
 |---|---|---|
 | `translate/insn_check.py --image PES_EXE` (ctest `translate_insn_check`) | every instruction form of the in-scope code, as `xlate.py` translates it, gives the registers, flags and memory the CPU gives | 20 s, no capture |
-| `translate/native_replay.py check CAPTURE --lib libpestranslated.a [--job]` | every function one captured call reaches, run as PES's bytes and as the translated C++ from the same state | 16 s for 764 functions |
+| `translate/native_replay.py check CAPTURE --lib libpestranslated.a [--job]` | every function one captured call reaches, run as PES's bytes and as the translated C++ from the same state, on the paths that call took | 20 s for 764 functions |
 | `translate/snapdiff.py`, `driver.py` | one function per capture, in the emulator, with import models | 0.4 s a call |
 
 - `insn_check` comes first for a change to `xlate.py`: a wrong instruction there is wrong in every function, and neither the emulator
@@ -171,9 +171,13 @@ Retired scripts and their spec form:
 - `native_replay` maps the capture at its own addresses and lets the captured thread carry on, on the CPU. `--job` runs to the end of
   the frame job the capture lies in, not only to the captured call's return. A run that reaches a system call stops there (`STOP`);
   what ran before it counts. `rax` and `xmm0` are compared but counted apart: a function that returns nothing leaves anything there.
+- Both sides call the layer's own float functions: the captures ran Wine's, whose last bits differ (`pes_stubs.hpp`). Expected
+  differences: the lock wrappers, the clock and the thread id, and whatever reaches a GF service (`stubs.json`: the graphics allocator).
+- Before each check the runner changes 2,600 pages in a child and refuses to go on unless its own comparison sees every one. To doubt a
+  result, run PES against itself (both children native): it must be all identical.
 - A function "entered but not in the layer" is work left, not a failure. `gen_translated.py --image PES_EXE --whole DIR` translates
-  everything in scope and all it calls into DIR in one pass (about 200 s of CPU, nothing committed) and reports what is left open; a
-  library built from DIR gives `native_replay` a layer without holes.
+  everything in scope and all it reaches into DIR in one pass (about 220 s of CPU, nothing committed) and reports what is left open; a
+  library built from DIR gives `native_replay` a layer without holes. Its `OBSERVED` takes what a run still names.
 
 ## Untranslated callees: survey, lister, hooks
 

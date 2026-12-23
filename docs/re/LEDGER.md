@@ -1,4 +1,4 @@
-<!-- LEDGER-STAMP 2649ebb9b1d96a5f -->
+<!-- LEDGER-STAMP 8fcaf3899654a99e -->
 # Match-path ledger (generated — do not edit by hand)
 
 Regenerate: `python3 tools/dev/ledger.py`. Enforced by `tools/dev/gate.sh`. Inputs: `tools/dev/ledger/` (`universe.py` + `universe.json` (bridge crawl with the image, run under the capstone venv), `joins.py` + `joins.json` (no flags: reads docs, src and every results set; `--funclist` replaces the bridge's function list), `hand.json`, `offpath_allow.json`, `history.csv` (one row per regeneration that changes the counts)).
@@ -13,34 +13,34 @@ Subsystem: each row carries the tag of its nearest root (BFS distance). `how` sa
 
 | status | in scope | out of scope | all |
 |---|---|---|---|
-| total | 28912 | 18869 | 47781 |
+| total | 28917 | 18869 | 47786 |
 | ported | 338 | 0 | 338 |
 | diffed | 4156 | 0 | 4156 |
 | translated | 6756 | 0 | 6756 |
 | stand-in | 61 | 0 | 61 |
 | decoded | 1182 | 0 | 1182 |
-| leaf accessor | 978 | 0 | 978 |
+| leaf accessor | 979 | 0 | 979 |
 | engine | 1536 | 0 | 1536 |
-| undecoded | 13904 | 0 | 13904 |
+| undecoded | 13908 | 0 | 13908 |
 | inert | 1 | 0 | 1 |
 | out of scope | 0 | 18869 | 18869 |
 
-In scope with a verdict (CONFIRMED/OBS/DOC/INF): 3491 of 28912 (12.1%). Implemented (ported, diffed or translated): 11250 of 28912 (38.9%).
+In scope with a verdict (CONFIRMED/OBS/DOC/INF): 3491 of 28917 (12.1%). Implemented (ported, diffed or translated): 11250 of 28917 (38.9%).
 
 Proof behind the in-scope rows: diffed real 4093, diffed synthetic 63; translated record 0, translated closure 6756.
 
 Change since the previous regeneration (in scope, one line per status):
 
-- in_total: 28912 -> 28912 (+0) since 624dc9c7dc (2026-11-24)
-- ported: 383 -> 338 (-45) since 624dc9c7dc (2026-11-24)
-- diffed: 4156 -> 4156 (+0) since 624dc9c7dc (2026-11-24)
-- translated: 6565 -> 6756 (+191) since 624dc9c7dc (2026-11-24)
-- stand-in: 65 -> 61 (-4) since 624dc9c7dc (2026-11-24)
-- decoded: 1231 -> 1182 (-49) since 624dc9c7dc (2026-11-24)
-- leaf accessor: 978 -> 978 (+0) since 624dc9c7dc (2026-11-24)
-- engine: 1538 -> 1536 (-2) since 624dc9c7dc (2026-11-24)
-- undecoded: 13995 -> 13904 (-91) since 624dc9c7dc (2026-11-24)
-- inert: 1 -> 1 (+0) since 624dc9c7dc (2026-11-24)
+- in_total: 28912 -> 28917 (+5) since a6176775c8 (2026-11-25)
+- ported: 338 -> 338 (+0) since a6176775c8 (2026-11-25)
+- diffed: 4156 -> 4156 (+0) since a6176775c8 (2026-11-25)
+- translated: 6756 -> 6756 (+0) since a6176775c8 (2026-11-25)
+- stand-in: 61 -> 61 (+0) since a6176775c8 (2026-11-25)
+- decoded: 1182 -> 1182 (+0) since a6176775c8 (2026-11-25)
+- leaf accessor: 978 -> 979 (+1) since a6176775c8 (2026-11-25)
+- engine: 1536 -> 1536 (+0) since a6176775c8 (2026-11-25)
+- undecoded: 13904 -> 13908 (+4) since a6176775c8 (2026-11-25)
+- inert: 1 -> 1 (+0) since a6176775c8 (2026-11-25)
 
 ## Scope rules
 
@@ -198,6 +198,7 @@ Rows per subsystem and status:
 | animelayer9n | 374 | 0 | 0 | 374 | 0 | 0 | 0 | 0 | 0 | 0 |
 | boot | 30 | 5 | 3 | 12 | 10 | 0 | 0 | 0 | 0 | 0 |
 | cardlevel | 3 | 0 | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| cdbw | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 |
 | cutbaf | 4 | 0 | 1 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
 | cutbc40 | 4 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 2 | 0 |
 | cutlib | 4 | 0 | 3 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -207,6 +208,7 @@ Rows per subsystem and status:
 | kick | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | kind8 | 9 | 0 | 4 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
 | kind8ballsync | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| pdrv | 2 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 | 0 |
 | pressback | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | pressctor | 18 | 0 | 0 | 18 | 0 | 0 | 0 | 0 | 0 | 0 |
 | pressreg2 | 2 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -220,7 +222,7 @@ Rows per subsystem and status:
 | trapdribble | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | trapscan | 2 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | world | 5 | 3 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| total | 28912 | 338 | 4156 | 6756 | 61 | 1182 | 978 | 1536 | 13904 | 1 |
+| total | 28917 | 338 | 4156 | 6756 | 61 | 1182 | 979 | 1536 | 13908 | 1 |
 
 Pure computation (call graph, see `pure_rows`) and GF ports per subsystem:
 
@@ -265,6 +267,7 @@ Pure computation (call graph, see `pure_rows`) and GF ports per subsystem:
 | animelayer9n | 374 | 14 | 0 | 0 | 0 | 0 | 0 |
 | boot | 30 | 0 | 18 | 0 | 0 | 0 | 0 |
 | cardlevel | 3 | 3 | 2 | 2 | 0 | 0 | 0 |
+| cdbw | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
 | cutbaf | 4 | 1 | 1 | 0 | 0 | 0 | 0 |
 | cutbc40 | 4 | 0 | 1 | 0 | 0 | 0 | 0 |
 | cutlib | 4 | 1 | 3 | 1 | 0 | 0 | 0 |
@@ -274,6 +277,7 @@ Pure computation (call graph, see `pure_rows`) and GF ports per subsystem:
 | kick | 2 | 0 | 2 | 0 | 0 | 0 | 0 |
 | kind8 | 9 | 5 | 4 | 2 | 0 | 0 | 0 |
 | kind8ballsync | 2 | 2 | 1 | 1 | 0 | 0 | 0 |
+| pdrv | 2 | 1 | 0 | 0 | 0 | 0 | 0 |
 | pressback | 2 | 1 | 1 | 0 | 0 | 0 | 0 |
 | pressctor | 18 | 3 | 0 | 0 | 0 | 0 | 0 |
 | pressreg2 | 2 | 1 | 1 | 0 | 0 | 0 | 0 |
@@ -287,7 +291,7 @@ Pure computation (call graph, see `pure_rows`) and GF ports per subsystem:
 | trapdribble | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
 | trapscan | 2 | 1 | 1 | 1 | 0 | 0 | 0 |
 | world | 5 | 0 | 5 | 0 | 0 | 0 | 0 |
-| total | 28912 | 8073 | 4555 | 3828 | 17208 | 8528 | 297 |
+| total | 28917 | 8074 | 4555 | 3828 | 17208 | 8528 | 297 |
 
 ## Roots
 
@@ -530,7 +534,7 @@ Not found (owner's list):
 
 | unwalked | rows | note |
 |---|---|---|
-| leaf accessor | 978 | walked; trivially read by the port, counted apart from the gap |
+| leaf accessor | 979 | walked; trivially read by the port, counted apart from the gap |
 | unresolved (bridge has no body, no capstone decode) | 482 | 481 in the protected import area (.impdata, no code on the bridge) |
 
 ## Gap list: top 10 undecoded / stand-in by callers, then size (in scope)
@@ -2253,9 +2257,9 @@ Not found (owner's list):
 | 0x1419B7210 | FUN_1419b7210 | engine | - | - | - | - | 2 | 29 | - | doc | 14195EA30>1419B6570>1419B7210 |
 | 0x1419B72D0 | FUN_1419b72d0 | engine | - | - | - | - | 2 | 46 | - | doc | 1419B6570>1419B65D0>1419B72D0 |
 | 0x1419B7380 | FUN_1419b7380 | translated | closure | - | - | - | 1 | 38 | - | doc | 1419B65D0>1419B6B80>1419B7380 |
-| 0x1419B7930 | FUN_1419b7930 | engine | - | - | - | - | 2 | 2 | - | doc | 14195EA30>1419B6570>1419B7930 |
+| 0x1419B7930 | FUN_1419b7930 | engine | - | - | - | - | 3 | 2 | - | doc | 14195EA30>1419B6570>1419B7930 |
 | 0x1419B7C00 | FUN_1419b7c00 | engine | - | - | - | - | 2 | 2 | - | doc | 1419B6570>1419B65D0>1419B7C00 |
-| 0x1419B7CD0 | FUN_1419b7cd0 | translated | closure | - | - | - | 4 | 2 | - | doc | 14195EA30>1419B6570>1419B7CD0 |
+| 0x1419B7CD0 | FUN_1419b7cd0 | translated | closure | - | - | - | 5 | 2 | - | doc | 14195EA30>1419B6570>1419B7CD0 |
 | 0x1419B7E70 | FUN_1419b7e70 | engine | - | - | - | - | 2 | 10 | - | doc | 1419B6570>1419B65D0>1419B7E70 |
 | 0x1419B7E90 | FUN_1419b7e90 | translated | closure | - | - | - | 1 | 327 | - | doc | 1419B6B80>1419B8DE0>1419B7E90 |
 | 0x1419B8DE0 | FUN_1419b8de0 | translated | closure | - | - | - | 1 | 142 | - | doc | 1419B65D0>1419B6B80>1419B8DE0 |
@@ -4572,7 +4576,7 @@ Not found (owner's list):
 | 0x1406EC1F0 | FUN_1406ec1f0 | diffed | real | - | - | - | 1 | 4 | y | doc | 140926890>14092F320>1406EC1F0 |
 | 0x1406EE3D0 | FUN_1406ee3d0 | undecoded | - | - | - | - | 1 | 130 | - | doc | 140925750>1408BF090>1406EE3D0 |
 | 0x1406EE640 | FUN_1406ee640 | translated | closure | CONFIRMED | pes-re-record-ids.md | - | 12 | 23 | y | doc | 1408BF090>1406EE3D0>1406EE640 |
-| 0x1406EE6A0 | FUN_1406ee6a0 | decoded | - | CONFIRMED | pes-re-a3helpers.md | - | 1 | 133 | - | doc | 140926C90>1409232C0>1406EE6A0 |
+| 0x1406EE6A0 | FUN_1406ee6a0 | decoded | - | CONFIRMED | pes-re-a3helpers.md | - | 2 | 133 | - | doc | 140926C90>1409232C0>1406EE6A0 |
 | 0x1406EE960 | FUN_1406ee960 | undecoded | - | - | - | - | 2 | 52 | - | doc | 1409232C0>1406EE6A0>1406EE960 |
 | 0x1406F6B90 | FUN_1406f6b90 | undecoded | - | - | - | - | 1 | 54 | - | doc | 1408BFAA0>1406EB210>1406F6B90 |
 | 0x1406F9350 | FUN_1406f9350 | decoded | - | CONFIRMED | pes-re-runturn-picks.md | - | 1 | 366 | - | doc | 1408BF090>1406EE3D0>1406F9350 |
@@ -13917,7 +13921,7 @@ Not found (owner's list):
 | 0x1414A61E0 | FUN_1414a61e0 | diffed | real | - | - | - | 11 | 2 | y | doc | 140445E90>14044A5E0>1414A61E0 |
 | 0x1414DAB90 | FUN_1414dab90 | diffed | real | OBS | pes-re-defender-decisions.md | src/sim/onthepitch/player/controller/elizacontroller.cpp | 118 | 2 | y | doc | 140422030>1414DAB90 |
 | 0x141587AA0 | FUN_141587aa0 | diffed | real | CONFIRMED | pes-re-Dribble-inventory.md | - | 45 | 2 | y | doc | 14044C880>140451FD0>141587AA0 |
-| 0x1415A1708 | FUN_1415a1708 | translated | closure | OBS | pes-re-chainx-select.md | src/sim/onthepitch/pestrapdata.cpp | 761 | 1 | - | doc | 14044C880>141B4B560>1415A1708 |
+| 0x1415A1708 | FUN_1415a1708 | translated | closure | OBS | pes-re-chainx-select.md | src/sim/onthepitch/pestrapdata.cpp | 763 | 1 | - | doc | 14044C880>141B4B560>1415A1708 |
 | 0x1419F69F0 | FUN_1419f69f0 | undecoded | - | - | - | - | 1 | 16 | - | doc | 14044A2A0>141EB1260>1419F69F0 |
 | 0x141B4B560 | FUN_141b4b560 | decoded | - | OBS | pes-re-tactics-clock.md | - | 39 | 35 | - | doc | 14044C880>141B4B560 |
 | 0x141B55730 | FUN_141b55730 | translated | closure | OBS | pes-re-leftovers-2.md | src/sim/onthepitch/pesboot.hpp;src/pes/fixdemo_select.cpp | 104 | 72 | - | doc | 140445E90>141B55730 |
@@ -29553,6 +29557,14 @@ Not found (owner's list):
 | 0x140A81910 | FUN_140a81910 | diffed | real | - | - | - | 0 | 9 | y | closure |  |
 | 0x143FA8760 | FUN_143fa8760 | diffed | real | OBS | pes-re-duels-fouls.md | - | 1 | 54 | y | closure |  |
 
+## cdbw (3)
+
+| VA | name | status | proof | decode | cite | port | callers | size | pure | how | path |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0x1419B7940 | FUN_1419b7940 | undecoded | - | - | - | - | 0 | 196 | - | closure |  |
+| 0x1419CB300 | FUN_1419cb300 | undecoded | - | - | - | - | 0 | 15 | - | closure |  |
+| 0x1419CB340 | FUN_1419cb340 | undecoded | - | - | - | - | 1 | 318 | - | closure |  |
+
 ## cutbaf (4)
 
 | VA | name | status | proof | decode | cite | port | callers | size | pure | how | path |
@@ -29640,6 +29652,13 @@ Not found (owner's list):
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 0x140430C30 | FUN_140430c30 | diffed | real | CONFIRMED | pes-re-27a0-inputs.md | src/sim/onthepitch/pesworldrecord.hpp | 0 | 120 | y | closure |  |
 | 0x140430E20 | FUN_140430e20 | translated | closure | - | - | - | 1 | 350 | y | closure |  |
+
+## pdrv (2)
+
+| VA | name | status | proof | decode | cite | port | callers | size | pure | how | path |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0x1406EE950 | FUN_1406ee950 | undecoded | - | - | - | - | 1 | 2 | - | closure |  |
+| 0x141880860 | FUN_141880860 | leaf accessor | - | - | - | - | 1 | 57 | y | closure |  |
 
 ## pressback (2)
 

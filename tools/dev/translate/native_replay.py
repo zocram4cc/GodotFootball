@@ -15,6 +15,8 @@ Results of `check` (--out, JSON): per function its entries, comparisons, first d
 entered that the layer does not hold. A run may end at a system call (`STOP`): the thread went to wait, and what ran before it counts.
 """
 import argparse
+import glob
+import hashlib
 import json
 import os
 import re
@@ -106,11 +108,15 @@ def frames(sm, call, image):
 
 
 def build_runner(lib, out_dir, cxx):
-    """The runner linked with the translated library, rebuilt when either changed."""
+    """The runner linked with the translated library. Its name holds which library, runner and headers it was built from, so a run never
+    uses one built from others (a file older than the program is not the file the program was built from)."""
     os.makedirs(out_dir, exist_ok=True)
-    exe = os.path.join(out_dir, "native_replay")
-    newest = max(os.path.getmtime(p) for p in (RUNNER_CPP, lib))
-    if not os.path.exists(exe) or os.path.getmtime(exe) < newest:
+    inputs = [lib, RUNNER_CPP] + sorted(glob.glob(os.path.join(driver.TRANSLATED_DIR, "pes_*.[hi]*")))
+    stats = [(os.path.realpath(p), os.stat(p).st_mtime_ns, os.stat(p).st_size) for p in inputs]
+    exe = os.path.join(out_dir, "native_replay-" + hashlib.sha1(repr((cxx, stats)).encode()).hexdigest()[:12])
+    if not os.path.exists(exe):
+        for old in glob.glob(os.path.join(out_dir, "native_replay-*")):
+            os.remove(old)
         subprocess.run([cxx, "-std=c++20", "-O1", "-static-pie", "-fPIE", "-I", driver.TRANSLATED_DIR, "-o", exe, RUNNER_CPP,
                         "-Wl,--wrap=_Z19pes_dispatch_lookupm", lib], check=True)
     return exe
@@ -126,7 +132,9 @@ def read_check(d, image):
                 functions["0x%X" % int(p[1], 16)] = {"entered": int(p[2]), "checked": int(p[3]), "same": int(p[4]), "scratch": int(p[5]),
                                                      "difference": p[6]}
             elif p[0] == "A":
-                absent.append("0x%X" % int(p[1], 16))
+                va = "0x%X" % int(p[1], 16)
+                if va not in driver.MODEL_MAP:  # a model answers it
+                    absent.append(va)
             else:
                 ran.append("0x%X" % int(p[1], 16))
     for va, rt in driver.block_coverage(image, list(functions), ran).items():

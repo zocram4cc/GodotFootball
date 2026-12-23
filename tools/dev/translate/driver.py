@@ -273,9 +273,9 @@ EXTRA_CAP = 2000
 
 
 @functools.lru_cache(maxsize=None)
-def direct_transfers(image, va):
-    """((mnemonic, target, the target is an instruction of va's own body), ...) for every CALL and JMP of va to a plain
-    address, in address order; None when va does not decode. The walks of a run ask for the same functions once per root."""
+def direct_transfers(image, va, conditional=False):
+    """((mnemonic, target, the target is an instruction of va's own body), ...) for every CALL and JMP (conditional: and Jcc) of va to a
+    plain address, in address order; None when va does not decode. The walks of a run ask for the same functions once per root."""
     import xlate
     try:
         lines = xlate.capstone_decode(image, int(va, 16))
@@ -284,7 +284,7 @@ def direct_transfers(image, va):
     addrs = {a for a, _, _ in lines}
     out = []
     for _, mn, ops in lines:
-        if mn not in ("CALL", "JMP") or not ops or "[" in ops[0]:
+        if not (mn in ("CALL", "JMP") or conditional and mn in xlate.CCMAP) or not ops or "[" in ops[0]:
             continue
         try:
             t = int(ops[0].strip(), 16)

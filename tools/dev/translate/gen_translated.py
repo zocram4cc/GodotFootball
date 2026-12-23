@@ -384,23 +384,61 @@ OPEN_JUMP = re.compile(r"UNRESOLVED JMP|target is not an instruction of this bod
 NEVER_TRANSLATED = frozenset(driver.MODEL_MAP) | NATIVE_VAS  # answered by a model or by GF's own service
 
 
+LEA_RIP = re.compile(rb"[\x48\x4c]\x8d[\x05\x0d\x15\x1d\x25\x2d\x35\x3d]")  # lea r64, [rip + disp32]
+
+
+def taken_functions(image, va):
+    """The functions whose address va's code takes: a `lea` of a function, or of a table of them (a vtable: its run of code addresses).
+    They are what its indirect calls, and those of the objects it builds, can reach. The bytes are matched, not decoded: a match inside
+    another instruction at worst names one function more."""
+    img, entries, out = xlate.Image(image), xlate.pdata_of(image), set()
+    for begin, end in entries.ranges_of(va) or []:
+        code = bytes(img.read(begin, end - begin))
+        for m in LEA_RIP.finditer(code, 0, len(code) - 4):
+            at = begin + m.end() + 4
+            target = at + int.from_bytes(code[m.end():m.end() + 4], "little", signed=True)
+            if driver.CODE_LO <= target < driver.CODE_HI:
+                if entries.is_boundary(target):  # a leaf has no .pdata entry (0x1406479C0, passed as a comparator)
+                    out.add(target)
+            while driver.CODE_HI <= target <= xlate.BASE + img.size - 8 and target % 8 == 0:
+                entry = int.from_bytes(img.read(target, 8), "little")
+                if not driver.CODE_LO <= entry < driver.CODE_HI:
+                    break
+                out.add(entry)
+                target += 8
+    return out
+
+
+# Functions a captured frame entered that no held code takes the address of: methods of objects built by code outside the scope.
+OBSERVED = ("0x141AEBC50",)  # slot 1 of the vtable 0x142AB9188 (clippush pid2108145/seq5017, ringw2 pid861979/seq7321)
+
+
 def whole(image):
-    """({VA: member}, report lines) for the ledger's in-scope functions and everything they reach by a direct call or a tail jump,
-    translated under one universe that holds all of them. No proof is implied: these are the functions a frame can reach, so that
+    """({VA: member}, report lines) for the committed layer, the ledger's in-scope functions, everything they reach by a direct call or a
+    tail jump, the functions whose address all of those take, and what these reach, translated under one universe that holds all of them.
+    ponytail: a taken address is followed once, not from the functions it adds: without that limit the engine's own classes come in
+    (14,000 more). native_replay.py names what a run reaches past it: add it to OBSERVED.
+    No proof is implied: these are the functions a frame can reach, so that
     native_replay.py can check them against PES and a run finds every missing piece of state at once, not one function at a time."""
     with open(os.path.join(driver.REPO, "tools", "dev", "ledger", "universe.json")) as f:
         universe = json.load(f)["functions"]
     # A function's entry may only jump to its body, which the packer moved to its own section.
     spans = [(driver.CODE_LO, driver.CODE_HI)] + xlate.COMPUTED_RET_RANGES
     entries = xlate.pdata_of(image)
-    todo = [va for va in recorded_vas()] + ["0x" + va.upper() for va, row in universe.items() if row.get("scope") == "in"]
-    held, undecoded, called, split = set(), set(), set(), set()
+    todo = ["0x" + f[-len("140000000.cpp"):-len(".cpp")] for f in glob.glob(os.path.join(ROOT, "*", "pes_fn_*.cpp"))]
+    todo += ["0x" + va.upper() for va, row in universe.items() if row.get("scope") == "in"]
+    called = set(OBSERVED)
+    todo += called
+    held, undecoded, split = set(), set(), set()
+    followed = False
     while todo:
         while todo:
             va = todo.pop()
             if va in held or va in undecoded or va in NEVER_TRANSLATED:
                 continue
-            calls = (driver.direct_transfers.__wrapped__ if va in split else driver.direct_transfers)(image, va)
+            # Conditional tail jumps count in the plain code only: the packer's bodies are full of opaque branches into data.
+            plain = int(va, 16) < driver.CODE_HI
+            calls = (driver.direct_transfers.__wrapped__ if va in split else driver.direct_transfers)(image, va, conditional=plain)
             if not calls and not xlate.capstone_decode(image, int(va, 16)):
                 undecoded.add(va)  # an address that starts no function: a bad universe row, or a jump into data behind a dead end
                 continue
@@ -410,8 +448,8 @@ def whole(image):
                     todo.append("0x%X" % t)
                     if mnemonic == "CALL":
                         called.add("0x%X" % t)
-        # A call's target starts a function, whatever the code before it looks like (pdata joins an entry to the one its padding runs
-        # into, unless the start is known): the function it was joined to and the target itself are walked again with the start known.
+        # What a call names, or a table of functions, starts a function, whatever the code before it looks like (pdata joins an entry to
+        # the one its padding runs into, unless the start is known): both are walked again with the start known.
         starts = {int(va, 16) for va in undecoded & called} & set(entries.ends) - pdata.known_starts()
         split = {"0x%X" % va for start in starts for va in (start, entries.containing(start))}
         pdata.KNOWN = pdata.known_starts() | starts
@@ -419,6 +457,10 @@ def whole(image):
         held -= split
         undecoded -= split
         todo = sorted(split)
+        if not todo and not followed:
+            followed = True
+            called |= {"0x%X" % t for va in held for t in taken_functions(image, int(va, 16))}
+            todo = sorted(called - held)
     members, failed = {}, {}
     for va in sorted(held):
         try:
