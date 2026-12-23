@@ -39,6 +39,8 @@ class PesMatch : public RefCounted {
   Vector3 ball_position(double alpha) const;
   // PES's own camera: place, direction, field of view, near and far. Before a cut there is no way between: the camera stands behind it at once.
   void place_camera(Camera3D* camera, double alpha) const;
+  // How much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not.
+  double kept_picture() const { return now_.camera.kept; }
 
  protected:
   static void _bind_methods();

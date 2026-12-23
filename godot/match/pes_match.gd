@@ -13,6 +13,7 @@ const MAX_LAG_TICKS := 3  # a slower machine plays slower; it does not try to ca
 
 var pes_match: PesMatch
 var _ids := PackedInt32Array()
+var _kept: TextureRect  # the picture PES keeps on the screen while it changes the scene
 
 func _ready() -> void:
 	if args.is_empty():
@@ -76,6 +77,23 @@ func _show_camera(alpha: float) -> void:
 		_camera.look_at_from_position(p + FOLLOW_OFFSET, p + Vector3.UP * FOLLOW_TARGET_HEIGHT_M)
 	else:
 		pes_match.place_camera(_camera, alpha)
+		_show_kept_picture(pes_match.kept_picture())
+
+func _show_kept_picture(amount: float) -> void:
+	if _kept == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 0  # below the score and the clock
+		_kept = TextureRect.new()
+		_kept.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_kept.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_kept.visible = false
+		add_child(layer)
+		layer.add_child(_kept)
+	if amount > 0.0 and not _kept.visible:
+		# The viewport still holds the last drawn frame, the one from before the change.
+		_kept.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	_kept.visible = amount > 0.0
+	_kept.modulate.a = amount
 
 func _build_players() -> void:
 	for i in PLAYERS:

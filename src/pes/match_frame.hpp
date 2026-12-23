@@ -29,6 +29,7 @@ struct MatchCamera {
   float fov_rad = 0;  // the picture's height at 16:9; 0: PES has no camera
   float near_m = 0, far_m = 0;
   uint32_t moved = 0;  // 1: it moved here from the last frame's place; 0: a cut
+  float kept = 0;      // how much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not
 };
 
 struct MatchFrame {

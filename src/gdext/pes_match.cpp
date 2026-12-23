@@ -41,6 +41,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("rest_hands", "skeleton"), &PesMatch::rest_hands);
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
   ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
+  ClassDB::bind_method(D_METHOD("kept_picture"), &PesMatch::kept_picture);
 }
 
 PesMatch::~PesMatch() { Stop(); }
