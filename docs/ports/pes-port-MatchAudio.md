@@ -78,8 +78,11 @@ In the banks a track may start its note with command 2003 (note and number) inst
 some with silence only: the first that gives a wave plays.
 - The side that scored is the one whose opponents' keeper is near the ball; a touch's keeper is the nearest man of its side (slots 0 and 11).
 - The crowd's bed is `SE_AMBIENT_NORM`; which ambience PES's `CrowdNoise` starts, and its excitement AISAC, are not read.
-- Levels: PES's buses, cue volume commands and ducking (`PES2021.acf`) are not decoded. Effects fall off with distance from the camera (30 m full
-  level); the crowd is at -9 dB, which keeps the goal from clipping.
+- Levels are PES's: each wave's volume commands on its synth, sequence and track (87, hundredths), times the volumes of the
+  categories it names (65; `PES2021.acf` `CategoryTable` -> `CommandTable`), times its loudest send (111: bus, ten-thousandths) down
+  the first bus setting's `BusTable`/`BusLinkTable` to the master. The unit of 87 is inferred from its range and the category
+  values. Not run: the buses' effects, the categories' AISACs and ducking (`ReactTable`), the user's volume options (full), random
+  volume commands. The distance fade is still ours (30 m full level): PES sets its 3D source distances from code, not read.
 - Referee pack A always (the frame does not say which referee). `CheckProcessingSide USER` is false (nobody plays), so corner kicks use the foot
   cues. Selector labels are fixed at `Normal` and `Fine`.
 
@@ -92,7 +95,7 @@ some with silence only: the first that gives a wave plays.
 | Tackles, jostles, falls (`SE_05`) | Find which records set the `MYSET_01..04` targets (kind 5 PLAYER_CONTACT is the candidate) |
 | Footsteps, keeper shouts, player voices, chants, announcements | Not looked at |
 | The bounce at frame 379 is found 80 ms before its contact (the other onsets lie within 60 ms after or before theirs) | Capture 370-390 with the crowd bed off and read where the wave starts: a wrong variant in the match, or an earlier sound |
-| Mix levels | Decode the acb's `SeqCommandTable` / `TrackCommandTable` volume commands and the ACF's category volumes |
+| Ducking, bus effects, 3D source distances | Read `ReactTable`; find PES's calls that set a source's min/max distance |
 
 ## Seeing it
 

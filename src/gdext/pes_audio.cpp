@@ -38,6 +38,7 @@ constexpr BankFile kBanks[] = {
     {"common/sound/match/acb/cheers/SE_Cheers_CZ_Common.acb", "common/sound/match/awb/cheers/SE_Cheers_CZ_Common.awb"},
 };
 constexpr const char* kRules = "common/sound/config/Se/se_config.bin";
+constexpr const char* kMixer = "common/sound/menu/PES2021.acf";
 constexpr const char* kBed = "SE_AMBIENT_NORM";  // the crowd zone's ambience
 constexpr int kReferee = 22, kObjectTouch = 14, kShoot = 5, kCatch = 8, kPunch = 9, kPost = 1, kCrossbar = 2;
 // PES's numbers for what stopped play (MI+0x1574), the restarts and the judgements (src/pes/sound_rules.cpp).
@@ -68,11 +69,17 @@ Error PesAudio::load(const Ref<PesLibrary>& library) {
     banks_.push_back(std::move(bank));
   }
   // The long crowd waves are decoded now, not at the goal they are for.
-  for (const char* cue : {"SE_H_GL_01", "SE_A_GL_01"}) Waves(cue, false);
+  for (const char* cue : {"SE_H_GL_01", "SE_A_GL_01"}) Waves(cue, false, nullptr);
+  const auto acf = read(kMixer);
+  if (!acf || !mix_.Open(*acf, &error)) {
+    UtilityFunctions::push_error(String("PES's sounds: ") + String::utf8(error.c_str()));
+    return ERR_FILE_CORRUPT;
+  }
   return OK;
 }
 
-Array PesAudio::Waves(const std::string& cue, bool loop) {
+// The cue's streams; `volumes` gets each one's linear level on PES's mixer.
+Array PesAudio::Waves(const std::string& cue, bool loop, PackedFloat32Array* volumes) {
   Array out;
   for (size_t b = 0; b < banks_.size(); ++b) {
     if (!banks_[b].Has(cue)) continue;
@@ -102,6 +109,7 @@ Array PesAudio::Waves(const std::string& cue, bool loop) {
         }
       }
       out.push_back(stream);
+      if (volumes) volumes->push_back(mix_.Gain(wave.route));
     }
     if (!out.is_empty()) break;  // several banks name a cue; some only with silence
   }
@@ -112,7 +120,9 @@ Dictionary PesAudio::Sound(const std::string& cue, const Variant& position) {
   Dictionary d;
   d["cue"] = String(cue.c_str());
   d["position"] = position;
-  d["waves"] = Waves(cue, false);
+  PackedFloat32Array volumes;
+  d["waves"] = Waves(cue, false, &volumes);
+  d["volumes"] = volumes;
   return d;
 }
 
@@ -179,7 +189,13 @@ Array PesAudio::frame(const Ref<PesMatch>& match) {
   return out;
 }
 
-Array PesAudio::bed() { return Waves(kBed, true); }
+Dictionary PesAudio::bed() {
+  Dictionary d;
+  PackedFloat32Array volumes;
+  d["waves"] = Waves(kBed, true, &volumes);
+  d["volumes"] = volumes;
+  return d;
+}
 
 void PesAudio::_bind_methods() {
   ClassDB::bind_method(D_METHOD("load", "library"), &PesAudio::load);
