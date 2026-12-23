@@ -159,7 +159,8 @@ its first pictures: "PES shows game2d_matchCard, which the HUD's files do not pl
 
 **Where the texts hang (C, a state saved at frame 500).** The scoreboard, the match card and the line-up keep everything in one `NodeWindow` ("window", type 0x1427B6490) among the
 root's direct children, the vector at root `+0x170` (0x140E8DE20 looks a name up in it). It has the maps of a root at the same places and plays its labels by 0x140E508C0. The
-reader steps through it. A picture's request lies at node `+0x140`, its path at `+0x168` (0x140E5D130, 0x140E5B510): `NodeRectPlayerImage`, `NodeRectEmblemCompe` (a name in
+reader steps through it. In the line-up's window lie two `NodePage` (0x1427B8D60, play 0x140E534E0), `p_formation` and `p_member_sub`, and in those a `NodeChoice` (0x1427CB508,
+play 0x140E8E920) for each man, with his texts in its own map at `+0x110`. All of them keep their containers in the vector at `+0x170`. A picture's request lies at node `+0x140`, its path at `+0x168` (0x140E5D130, 0x140E5B510): `NodeRectPlayerImage`, `NodeRectEmblemCompe` (a name in
 `common/render/symbol/emblemLc`), `NodeRectLoaderTex`.
 
 **The UI's switch (C, a run of 22,637 frames).** 0x1420C5487 reads `MI+0x116C`: 0 or 2 goes to 0x1420C5538, which clears the flags for what is shown. In a match PES loads itself
@@ -173,3 +174,6 @@ The last kept picture of the walk-out stands from 6464 to 6562.
 | 6571 to 6724 | `game2d_scoreDemo` |
 
 The commentators' screen was not asked for.
+
+OPEN: the men of the line-up stand about 400 units too far left of the drawn half pitch, over the substitutes; the movie never moves their group (`groupFormation`). OPEN: the shirts
+have the movie's own light blue, PES colours them by the kit (0x1420D9700, "setColor").

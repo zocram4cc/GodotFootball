@@ -96,8 +96,8 @@ struct MatchHands {
 // PES's popup screens (match card, line-up, goal, title, big score, card, injury, substitution, statistics, message), as PES plays and fills
 // their movies (docs/ports/pes-port-MatchHud.md 7 and 8): the screens that are up, the labels played in them and what stands in their clips.
 // The line-up (0x1420D9A90) is the largest: 52 texts and pictures (11 men with number, name and picture, 12 substitutes, 7 of the team),
-// and a label for each of its 23 men beside 6 of its own.
-inline constexpr int kPopupScreens = 4, kPopupLabels = 32, kPopupFields = 64;
+// and up to two labels for each of its men.
+inline constexpr int kPopupScreens = 4, kPopupLabels = 48, kPopupFields = 64;
 struct PopupLabel {
   uint32_t frame = 0;     // the logic frame PES played it in
   char in[24] = {};       // only inside the clip of this name; empty: the whole movie
