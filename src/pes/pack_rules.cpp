@@ -13,6 +13,7 @@ constexpr const char* FACE_PACK_FILE = "/#Win/face.fpk";
 constexpr const char* FACE_TEXTURE_DIR = "/sourceimages/#windx11/";
 constexpr const char* FOX_ASSET_PREFIX = "/Assets/pes16/";  // as stored in fmdl texture paths
 constexpr const char* VFS_ASSET_PREFIX = "Asset/";
+constexpr const char* VFS_COMMON_PREFIX = "common/";  // the scenes' objects (/Assets/pes16/demo/) lie here
 constexpr const char* TEXTURE_PLATFORM_DIR = "#windx11/";
 constexpr const char* TEXTURE_EXT = ".ftex";
 
@@ -76,9 +77,9 @@ bool IsPlaceholderTexture(const std::string& stem) { return Lower(stem).rfind(PL
 std::string TextureResolver::Resolve(const FmdlTexture& texture) {
   const std::string stem = TextureStem(texture.filename);
   if (texture.directory.rfind(FOX_ASSET_PREFIX, 0) == 0) {
-    const std::string p = VFS_ASSET_PREFIX + texture.directory.substr(std::string(FOX_ASSET_PREFIX).size()) +
-                          TEXTURE_PLATFORM_DIR + stem + TEXTURE_EXT;
-    if (vfs_.Exists(p)) return p;
+    const std::string rest = texture.directory.substr(std::string(FOX_ASSET_PREFIX).size()) + TEXTURE_PLATFORM_DIR + stem + TEXTURE_EXT;
+    for (const char* prefix : {VFS_ASSET_PREFIX, VFS_COMMON_PREFIX})
+      if (const std::string p = prefix + rest; vfs_.Exists(p)) return p;
   }
   const std::string local = FaceTextureDir(faceFolder_) + stem + TEXTURE_EXT;
   if (vfs_.Exists(local)) return local;

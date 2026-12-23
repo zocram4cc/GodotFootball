@@ -13,6 +13,8 @@ constexpr uint64_t kObjects = 0x48;  // cut file: the std::map slot -> ObjectDat
 constexpr uint64_t kRight = 0x10, kParent = 0x08, kIsEnd = 0x19, kKey = 0x20, kValue = 0x28;
 // An object's record in its node (docs/re/pes-re-cutscenes.md 3.3, type 5): shown at all, u16; model and skeleton, char[128].
 constexpr uint64_t kRecordShown = 0x32, kRecordModel = 0x50, kRecordSkeleton = 0xD0;
+constexpr uint64_t kRecordKind = 0x1D8;  // u8: 2 is a ball (its object owns a draw::Ball at +0xC8)
+constexpr uint8_t kBall = 2;
 constexpr uint64_t kDataObject = 0x38;                         // ObjectData: FixDemoObject* (0x142BB13F0) once it is loaded
 constexpr uint64_t kObjectPosition = 0x08, kObjectRotation = 0x14;  // FixDemoObject: metres; quaternion x, y, z, w
 
@@ -35,22 +37,29 @@ uint64_t Find(uint64_t head, uint32_t slot) {
   return 0;
 }
 
-void Read(uint64_t node, uint64_t records, pes::MatchObjects& out) {
+void Read(uint64_t node, uint64_t records, pes::MatchFrame& frame) {
+  pes::MatchObjects& out = frame.objects;
   if (IsEnd(node)) return;
-  Read(At<uint64_t>(node), records, out);
+  Read(At<uint64_t>(node), records, frame);
   const uint64_t record = Find(records, At<uint16_t>(node + kKey)), object = At<uint64_t>(At<uint64_t>(node + kValue) + kDataObject);
-  if (record && object && out.count < uint32_t(pes::kMatchObjects) && At<uint16_t>(record + kRecordShown) && !At<char>(record + kRecordSkeleton)) {
+  // ponytail: with a skeleton it moves, and its pose is not read; a moving ball leaves the match's own in place, which lies there too.
+  const bool shown = record && object && At<uint16_t>(record + kRecordShown) && !At<char>(record + kRecordSkeleton);
+  if (shown && !At<char>(record + kRecordModel)) {
+    if (At<uint8_t>(record + kRecordKind) == kBall)
+      std::memcpy(frame.ball, reinterpret_cast<const void*>(object + kObjectPosition), sizeof frame.ball);
+  } else if (shown && out.count < uint32_t(pes::kMatchObjects)) {
     pes::MatchObject& to = out.object[out.count++];
     std::memcpy(to.model, reinterpret_cast<const void*>(record + kRecordModel), sizeof to.model - 1);
     std::memcpy(to.position, reinterpret_cast<const void*>(object + kObjectPosition), sizeof to.position);
     std::memcpy(to.rotation, reinterpret_cast<const void*>(object + kObjectRotation), sizeof to.rotation);
   }
-  Read(At<uint64_t>(node + kRight), records, out);
+  Read(At<uint64_t>(node + kRight), records, frame);
 }
 
 }  // namespace
 
-void ReadObjects(uint64_t player, pes::MatchObjects& out) {
+void ReadObjects(uint64_t player, pes::MatchFrame& frame) {
+  pes::MatchObjects& out = frame.objects;
   out = {};
   const uint64_t file = player ? At<uint64_t>(player + kCutFile) : 0, objects = file ? At<uint64_t>(file + kObjects) : 0;
   const uint64_t records = player ? At<uint64_t>(player + kRecords) : 0;
@@ -58,5 +67,5 @@ void ReadObjects(uint64_t player, pes::MatchObjects& out) {
     const uint64_t first = At<uint64_t>(environments);  // the lowest: a cut's later ones change its lens, none the stadium
     out.no_stadium = first != environments && !At<uint8_t>(first + kStadiumShown);
   }
-  if (objects && records) Read(At<uint64_t>(objects + kParent), records, out);
+  if (objects && records) Read(At<uint64_t>(objects + kParent), records, frame);
 }

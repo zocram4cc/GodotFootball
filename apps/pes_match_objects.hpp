@@ -4,5 +4,5 @@
 
 #include "pes/match_frame.hpp"
 
-// `player`: the FixDemoMain of the scene's running cut, 0 for none.
-void ReadObjects(uint64_t player, pes::MatchObjects& out);
+// `player`: the FixDemoMain of the scene's running cut, 0 for none. Puts the ball where the scene has one of its own.
+void ReadObjects(uint64_t player, pes::MatchFrame& frame);

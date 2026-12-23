@@ -154,6 +154,7 @@ func _show_frame(alpha: float) -> void:
 	_scene_objects.show_frame(pes_match.scene_objects())
 	for part in _stadium_parts:
 		part.visible = pes_match.stadium_shown()
+	ball.visible = pes_match.stadium_shown()
 	_show_camera(alpha)
 
 func _show_camera(alpha: float) -> void:
