@@ -481,7 +481,7 @@ OBSERVED = (
     # the four wrappers of the listener dispatch: no pointer to them is in the image
     "0x141B4F930", "0x141B4C770", "0x141B4CEA0", "0x141B500F0",
     "0x140435EF0", "0x140435B30",  # no pointer to them is in the image
-    "0x1400C18C0",  # slot 0x1429B9E00, which no code addresses
+    "0x1400C15B0", "0x1400C1660", "0x1400C18C0",  # slots 0x1429B9DB8..0x1429B9E00, which no code addresses
     # labels inside split bodies (1400BD5C0, 1400BCB66, 14008D680), entered through pointers
     "0x1400BD605", "0x1400BCBC8", "0x1400BCB66", "0x1400BCC0F", "0x14008D6AA",
     # the vtables of 140A14280 140A141C0 140A13FA0 140A13D20 140A13BC0 140A13A00 140A13750 (reached from 140A0D190)
