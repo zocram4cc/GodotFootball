@@ -24,10 +24,21 @@ void pes_dispatch_missing(uint64_t t);
 // chose. A word behind a call instruction (E8 rel32, or FF /2 of 2 to 7 bytes) is the return address of a translated CALL.
 inline constexpr uint64_t kPesCodeLow = 0x140001000, kPesCodeHigh = 0x15B952000;  // .text to the end of .impdata
 
+// The bytes before a return address are a CALL that ends exactly there: E8 to an address in PES's code, or FF /2 of that length.
 inline bool pes_behind_call(const PesState& s, uint64_t t) {
-  if (s.rd(t - 5, 1) == 0xE8) return true;
-  for (int n = 2; n <= 7; ++n)
-    if (s.rd(t - n, 1) == 0xFF && (s.rd(t - n + 1, 1) >> 3 & 7) == 2) return true;
+  if (s.rd(t - 5, 1) == 0xE8) {
+    const uint64_t to = t + int64_t(int32_t(uint32_t(s.rd(t - 4, 4))));
+    if (to >= kPesCodeLow && to < kPesCodeHigh) return true;
+  }
+  for (unsigned n = 2; n <= 7; ++n) {
+    if (s.rd(t - n, 1) != 0xFF) continue;
+    const unsigned modrm = unsigned(s.rd(t - n + 1, 1)), mod = modrm >> 6, rm = modrm & 7;
+    if ((modrm >> 3 & 7) != 2) continue;
+    const bool sib = mod != 3 && rm == 4;
+    const unsigned base = sib ? unsigned(s.rd(t - n + 2, 1)) & 7 : rm;
+    const unsigned displacement = mod == 1 ? 1 : mod == 2 || (mod == 0 && base == 5) ? 4 : 0;
+    if (n == 2 + sib + displacement) return true;
+  }
   return false;
 }
 // Runs what such a `ret` enters, and what that returns to in turn, until the return address of a translated CALL (or, at the entry depth, a
