@@ -53,6 +53,7 @@
 void pes_fn_14195D010(PesState& s);
 extern "C" const char __executable_start;
 void pes_fn_1414A8790(PesState& s);
+void pes_fn_1415A756C(PesState& s);
 void pes_fn_141B4B560(PesState& s);
 
 namespace {
@@ -697,8 +698,17 @@ void __wrap_file(PesState& s) {
   __real_file(s);
 }
 // The reader's operation object: the layer's own service takes it from a heap this program does not attach.
+// The sound's stream reader (0x1422A7840, made when a match loads) writes into the loader it gets, so it gets PES's own: 0x1415A6CA8 is
+// 0x1415A756C(where, 0), which takes one from the pool of the captured memory.
 void __wrap_op_create(PesState& s) {
-  constexpr uint64_t kOperationBytes = 0x160;
+  constexpr uint64_t kOperationBytes = 0x160, kSoundReturn = 0x1422A78D3;
+  if (s.rd(s.gpr[RSP] - 8, 8) == kSoundReturn) {
+    s.gpr[RDX] = 0;
+    s.gpr[RSP] -= 8;
+    pes_fn_1415A756C(s);
+    s.gpr[RSP] += 8;
+    return;
+  }
   s.wr(s.gpr[RCX], g_heap.Alloc(kOperationBytes, PesHeap::kMinAlign), 8);
   s.gpr[RAX] = 0;
 }
