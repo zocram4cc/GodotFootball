@@ -34,6 +34,7 @@ sys.path.insert(0, HERE)
 import driver  # noqa: E402
 import frame_trace as ft  # noqa: E402
 import full_snapshot as fs  # noqa: E402
+import stubs  # noqa: E402
 import xlate  # noqa: E402
 
 RUNNER_CPP = os.path.join(HERE, "native_replay.cpp")
@@ -48,9 +49,10 @@ FRAME_JOB = 0x141B4FA71
 GRAPH_RUN, GRAPH_WORKERS = 0x141B4F730, 0x78
 THREAD_SIGNALS = (0x1423D90E0, 0x141B38A10, 0x141B37E50)  # wait, signal, signal
 RETURN_ZERO = 0x90C3C031  # xor eax, eax; ret; nop
-# 0x14195D010 waits until the renderer has read a pose buffer (its reader count at +0x2C). No renderer runs here: its first test
-# (0x14195D043, `je` past the loop) always jumps.
-POSE_IS_READ = (0x14195D043, 0x0F661EEB)
+# 0x14195D010 waits until the renderer has read a pose buffer (its reader count at +0x2C). No renderer runs here, so the count is taken to 0
+# where the renderer would have: `and dword [rbx+0x2C], 0; jmp 0x14195D063`. native_replay.cpp does the same before the layer's own copy.
+POSE_IS_READ = ((0x14195D03E, 0x002C6383), (0x14195D042, 0x661E1FEB))
+GFX_ALLOCATOR = 0x141957C50
 # Listeners of the frame that talk to the system and hold no part of the match (step3-frame registry): online client, sound, task
 # manager. Their jobs return at once in a replayed frame.
 SKIPPED_LISTENERS = (0x141217400, 0x14147F6D0, 0x14149B870)
@@ -135,7 +137,7 @@ def build_runner(lib, out_dir, cxx):
         for old in glob.glob(os.path.join(out_dir, "native_replay-*")):
             os.remove(old)
         subprocess.run([cxx, "-std=c++20", "-O1", "-static-pie", "-fPIE", "-I", driver.TRANSLATED_DIR, "-o", exe, RUNNER_CPP,
-                        "-Wl,--wrap=_Z19pes_dispatch_lookupm", lib], check=True)
+                        "-Wl,--wrap=_Z19pes_dispatch_lookupm", "-Wl,--wrap=_Z16pes_fn_14195D010R8PesState", lib], check=True)
     return exe
 
 
@@ -268,8 +270,9 @@ def main():
                                                                                         for v in fs_ if re.match(r"pes_fn_[0-9A-F]+\.cpp$", v)}))
         exe = build_runner(a.lib, os.path.join(out_dir, "native_build"), a.cxx)
         # -R: a fixed layout, so the program never lands on a snapshot range
-        poke = ["%x=0" % (call["gpr"]["rcx"] + GRAPH_WORKERS)] + ["%x=%x" % (va, RETURN_ZERO) for va in THREAD_SIGNALS + SKIPPED_LISTENERS] + ["%x=%x" % POSE_IS_READ] \
+        poke = ["%x=0" % (call["gpr"]["rcx"] + GRAPH_WORKERS)] + ["%x=%x" % (va, RETURN_ZERO) for va in THREAD_SIGNALS + SKIPPED_LISTENERS] + ["%x=%x" % p for p in POSE_IS_READ] \
             if call["entry"] == GRAPH_RUN else []
+        poke += ["BLOCK=%x" % va for va in sorted(stubs.load()[GFX_ALLOCATOR]["blocks"])]
         if a.mode == "cpp":
             return compare_layer(d, sm, [["setarch", "-R", exe, d, a.image, m, "%x" % slot, str(a.frames)] + poke + a.set for m in ("model", "cpp")], a.out)
         ran = subprocess.run(["setarch", "-R", exe, d, a.image, "run" if a.mode == "frame" else a.mode, "%x" % slot,
@@ -296,6 +299,10 @@ def main():
         bad = {va: r for va, r in doc["functions"].items() if r["checked"] != r["same"] and va not in LOCK_WRAPPERS}
         for va, r in sorted(bad.items()):
             print("DIFFERS %s %d of %d: %s" % (va, r["checked"] - r["same"], r["checked"], r["difference"]))
+        # A wrong return value looks like this too (0x1400BC7F0: -4 for an id), and nothing here knows whether a caller reads it.
+        for va, r in sorted(doc["functions"].items()):
+            if r["scratch"] and r["difference"].startswith("rax") and va not in bad:
+                print("RETURNS %s %d of %d: %s" % (va, r["scratch"], r["checked"], r["difference"]))
         blocks = [r["blocks"] for r in doc["functions"].values() if r["checked"] and r["checked"] == r["same"] and "blocks" in r]
         print("%s: %d functions identical (%d of %d blocks run; %d leave another value in an unused rax or xmm0), %d differ, "
               "%d entered but not in the layer %s"

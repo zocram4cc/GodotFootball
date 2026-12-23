@@ -3990,4 +3990,5 @@ void pes_fn_1404F0E50(PesState& s) {
   s.wr(((s.gpr[6]) + (0x6D00ULL)), (uint64_t)(((uint64_t)(uint32_t)s.gpr[14])), 4);
   goto L_1404F3B92;
   (void)0;
+  __builtin_trap();
 }

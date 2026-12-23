@@ -74,6 +74,8 @@ def load(path=DEFAULT):
                              % (e["va"], e["kind"], op))
         table[va] = {"va": "0x%X" % va, "do": do, "kind": e["kind"],
                      "why": "; ".join(e.get("why") or [])}
+        if (e.get("model") or {}).get("blocks"):  # the return addresses of the calls a service answers with a block
+            table[va]["blocks"] = frozenset(int(x, 16) for x in e["model"]["blocks"])
     return table
 
 # The do values the translator and the harness both emit: the one set every spec set models the same way.

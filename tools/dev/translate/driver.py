@@ -276,6 +276,7 @@ EXTRA_CAP = 2000
 def direct_transfers(image, va, conditional=False):
     """((mnemonic, target, the target is an instruction of va's own body), ...) for every CALL and JMP (conditional: and Jcc) of va to a
     plain address, in address order; None when va does not decode. The walks of a run ask for the same functions once per root."""
+    import pdata
     import xlate
     try:
         lines = xlate.capstone_decode(image, int(va, 16))
@@ -291,6 +292,9 @@ def direct_transfers(image, va, conditional=False):
         except ValueError:
             continue
         out.append((mn, t, t in addrs))
+    # a chunk's last branch, not taken, goes on in another entry (xlate.with_falls): a tail jump
+    out.extend(("JMP", to, to in addrs) for a, to in pdata.falls(xlate.decoded(image, int(va, 16))).items()
+               if to not in addrs and not any(b == a and m in ("CALL", "NOP") for b, m, _ in lines))
     return tuple(out)
 
 

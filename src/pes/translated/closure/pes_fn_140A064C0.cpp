@@ -483,4 +483,5 @@ void pes_fn_140A064C0(PesState& s) {
   s.wr(((s.gpr[5]) + (0x14ULL)), (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])), 4);
   goto L_140A0692F;
   (void)0;
+  __builtin_trap();
 }

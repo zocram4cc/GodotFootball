@@ -7410,5 +7410,6 @@ void pes_fn_1401E7130(PesState& s) {
   s.wr(0x143507208ULL, (uint64_t)((5ULL)), 4);
   s.gpr[0] = (uint64_t)(((0x14297DCD8ULL)));
   s.wr(0x143507210ULL, (uint64_t)(s.gpr[0]), 8);
+  __builtin_trap();
   return;
 }

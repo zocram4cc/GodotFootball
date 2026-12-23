@@ -268,3 +268,7 @@ void pes_service_packer_array_ctor_a(PesState& s);   // 0x1444CE440: 16 objects 
 void pes_service_packer_array_ctor_b(PesState& s);   // 0x1444C7960: 20 objects at the array in rcx
 // 0x141957C60: no graphics device, the allocation fails (rax = 0). Inline: the proof builds (snapdiff, prove_bounded) link no pes_native.cpp, and the GF side uses this same definition.
 inline void pes_service_gfx_device_alloc(PesState& s) { s.gpr[0] = 0; }
+// The same call from the five places that write into the answer whatever it is (stubs.json "blocks"): a block in the OS arena's first page,
+// past its next-address word and below its first chunk. Nothing reads it.
+inline constexpr uint64_t kPesGfxBlockVa = 0x3000001000ULL;
+inline void pes_service_gfx_device_block(PesState& s) { s.gpr[0] = kPesGfxBlockVa; }

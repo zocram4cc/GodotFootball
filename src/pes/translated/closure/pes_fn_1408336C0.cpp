@@ -410,4 +410,5 @@ void pes_fn_1408336C0(PesState& s) {
   s.gpr[0] = (uint64_t)(uint32_t)(PES_SSE_G(uint32_t, "cvttss2si", s.v(0)));
   goto L_140833810;
   (void)0;
+  __builtin_trap();
 }

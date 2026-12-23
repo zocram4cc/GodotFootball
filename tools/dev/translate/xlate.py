@@ -437,7 +437,8 @@ def live_flags(lines, jmpreg, at_exit=0):
             if (m.startswith("J") or m == "LOOP") and ops and is_imm(ops[0]):
                 out.append(imm_val(ops[0]))
         leaves = any(t not in at for t in out)
-        succ.append((tuple(at[t] for t in out if t in at), at_exit if leaves else 0))
+        exits = ALL_FLAGS if a >= FALL_LINE else at_exit  # the rest of a split function reads the flags its first part left
+        succ.append((tuple(at[t] for t in out if t in at), exits if leaves else 0))
         use.append(flag_use(m, ops))
     before = [0] * len(lines)
     after = [0] * len(lines)
@@ -1723,7 +1724,8 @@ class Emitter:
             if stub is not None and stub.get("do") != "unmodellable":
                 # Stubbed callee: its modelled effect on the caller (stubs.py),
                 # then the call returns, as the harness pops the return.
-                return ["s.wr(s.gpr[4] - 8, 0x%XULL, 8);" % self.return_va()] + stub_lines(stub["do"])
+                return ["s.wr(s.gpr[4] - 8, 0x%XULL, 8);" % self.return_va()] + stub_lines(
+                    stub["do"] if self.return_va() not in stub.get("blocks", ()) else "service_gfx_device_block")
             if tgt in self.pilot and tgt not in NATIVE_TARGETS:
                 self.siblings.add(tgt)
                 fn = "pes_fn_%s" % tgt[2:]
@@ -1916,14 +1918,39 @@ def pdata_of(image_path):
     return cache[image_path]
 
 
+def decoded(image_path, va, label=None):
+    """pdata.Pdata.decode of the function at va; the last one is kept (a function's lines and its falls are asked for in turn)."""
+    from capstone import Cs, CS_ARCH_X86, CS_MODE_64
+    key = (image_path, va, label)
+    if getattr(_PDATA, "last", (None,))[0] != key:
+        md = Cs(CS_ARCH_X86, CS_MODE_64)
+        md.detail = False
+        _PDATA.last = (key, pdata_of(image_path).decode(md, va, label) or [])
+    return _PDATA.last[1]
+
+
 def capstone_decode(image_path, va, label=None):
     """The instructions of the function at va: its .pdata range plus the chunks chained to it, or a leaf's bytes to
     the next .pdata start (pdata.Pdata.decode, label included). Empty if va is not a function boundary."""
-    from capstone import Cs, CS_ARCH_X86, CS_MODE_64
-    md = Cs(CS_ARCH_X86, CS_MODE_64)
-    md.detail = False
-    return [(i.address, i.mnemonic.upper(), split_ops(i.op_str))
-            for i in pdata_of(image_path).decode(md, va, label) or []]
+    return [(i.address, i.mnemonic.upper(), split_ops(i.op_str)) for i in decoded(image_path, va, label)]
+
+
+# The line with_falls adds after an instruction has that instruction's address plus this: no address of any image.
+FALL_LINE = 1 << 48
+
+
+def with_falls(lines, falls):
+    """lines with a jump after every instruction whose next one is not the next line (pdata.falls): the C++ would run on into whatever
+    line comes next. After a call or padding that is a trap: the call does not return, and nothing runs the padding."""
+    if not falls:
+        return lines
+    held, out = {a for a, _, _ in lines}, []
+    for a, m, ops in lines:
+        out.append((a, m, ops))
+        to = falls.get(a)
+        if to is not None:
+            out.append((a + FALL_LINE, "INT3", []) if to not in held and m in ("CALL", "NOP") else (a + FALL_LINE, "JMP", ["0x%x" % to]))
+    return out
 
 
 def body_holding(image_path, va):
@@ -2334,6 +2361,9 @@ def translate_one(image_path, asm_text, va, pilot, capstone_fallback=True,
     if not lines:
         return None, ["// EMPTY: no instructions at %s" % va]
     lines = resolve_rip(lines, image_path, start)
+    if capstone_fallback and not asm_text:
+        import pdata
+        lines = with_falls(lines, pdata.falls(decoded(image_path, start, v if start != v else None)))
     labels, jmpreg = prepass(lines, img)
     # The body is emitted in address order: an entry that is not its lowest address (a chunk below the function, a label) is
     # jumped to (1440D2670's switch table is a chained chunk below it, so the body began with the table's bytes).

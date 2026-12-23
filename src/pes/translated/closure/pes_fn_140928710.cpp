@@ -639,4 +639,5 @@ void pes_fn_140928710(PesState& s) {
   s.gpr[0] = (s.gpr[0] & 0xFFFFFFFFFFFFFF00ULL) | ((uint64_t)(uint8_t)((s.cond("z") ? 1ULL : 0ULL)));
   goto L_140928E4B;
   (void)0;
+  __builtin_trap();
 }

@@ -803,4 +803,5 @@ void pes_fn_1405EC600(PesState& s) {
   s.wr(((s.gpr[3]) + (0x8ULL)), s.xmm[1][0], 4);
   goto L_1405ED02B;
   (void)0;
+  __builtin_trap();
 }

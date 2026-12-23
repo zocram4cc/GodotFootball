@@ -164,6 +164,8 @@ void MapSnapshot(const std::string& dir) {
 // same functions: what differs then is the translation.
 #define PES_FLOAT_1(name) [](float x) __attribute__((ms_abi)) -> float { return pes_model_##name(x); }
 #define PES_FLOAT_2(name) [](float x, float y) __attribute__((ms_abi)) -> float { return pes_model_##name(x, y); }
+std::set<uint64_t> g_gfx_blocks;  // the calls of the graphics allocator that get a block (stubs.json "blocks"), by return address
+__attribute__((ms_abi, noinline)) uint64_t GfxAllocate(uint32_t) { return g_gfx_blocks.count((uint64_t)__builtin_return_address(0)) ? kPesGfxBlockVa : 0; }
 void ShareTheFloatLibrary() {
   using One = float(__attribute__((ms_abi)) *)(float);
   using Two = float(__attribute__((ms_abi)) *)(float, float);
@@ -177,8 +179,10 @@ void ShareTheFloatLibrary() {
   // GF has no graphics device: the layer answers 0 for its command memory (stubs.json 0x141957C50). PES's side gets the same answer, or it
   // books commands, takes references and moves every later heap block.
   constexpr uint64_t kDeviceAlloc = 0x141957C50;
-  constexpr uint8_t kReturnZero[] = {0x31, 0xC0, 0xC3};  // xor eax, eax; ret
-  memcpy((void*)kDeviceAlloc, kReturnZero, sizeof kReturnZero);
+  uint8_t jump[12] = {0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xE0};  // mov rax, imm64; jmp rax
+  const uint64_t to = (uint64_t)GfxAllocate;
+  memcpy(jump + 2, &to, sizeof to);
+  memcpy((void*)kDeviceAlloc, jump, sizeof jump);
   constexpr uint64_t kJumpBytes = 6;  // FF 25 disp32
   for (const auto& t : kThunks) {
     const uint8_t* code = (const uint8_t*)t.thunk;
@@ -427,6 +431,14 @@ void PesOwnService(PesState& s) {
 
 PesDispatch __real__Z19pes_dispatch_lookupm(uint64_t) __asm__("__real__Z19pes_dispatch_lookupm");
 PesDispatch __wrap__Z19pes_dispatch_lookupm(uint64_t t) __asm__("__wrap__Z19pes_dispatch_lookupm");
+void __real__Z16pes_fn_14195D010R8PesState(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
+void __wrap__Z16pes_fn_14195D010R8PesState(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
+// The pose buffer it waits for has been read (native_replay.py POSE_IS_READ).
+void __wrap__Z16pes_fn_14195D010R8PesState(PesState& s) {
+  const uint64_t ring = s.rd(s.gpr[1] + 8, 8), first = s.rd(ring + 8, 8);
+  if (first != s.rd(ring + 0x10, 8)) s.wr(s.rd(first + 8 * s.rd(ring + 0x20, 4), 8) + 0x2C, 0, 4);
+  __real__Z16pes_fn_14195D010R8PesState(s);
+}
 PesDispatch __wrap__Z19pes_dispatch_lookupm(uint64_t t) {
   const PesDispatch d = __real__Z19pes_dispatch_lookupm(t);
   for (auto service : {pes_native_heap_alloc, pes_native_heap_free, pes_native_heap_owns, pes_native_heap_trim})
@@ -816,6 +828,10 @@ int main(int argc, char** argv) {
     char* value;
     if (!strncmp(argv[i], "FROM=", 5)) {
       g_watch_from = atoi(argv[i] + 5);
+      continue;
+    }
+    if (!strncmp(argv[i], "BLOCK=", 6)) {
+      g_gfx_blocks.insert(strtoull(argv[i] + 6, nullptr, 16));
       continue;
     }
     if (!strncmp(argv[i], "FILES=", 6)) {
