@@ -282,8 +282,9 @@ std::optional<Container> LoadContainer(std::span<const uint8_t> file, std::strin
   for (size_t i = 0; i < sheets.first; ++i) out.sheets.push_back(ReadSheet(Lz(f, f.u32(sheets.second + 12 * i + 8))));
   const std::vector<std::string> names = regions.first ? ReadNames(f, region_names) : std::vector<std::string>();
   for (size_t i = 0; i < regions.first && i < names.size(); ++i) {
-    const size_t at = regions.second + 10 * i;  // left, top, right, bottom in half pixels
-    const Region r{f.u16(at), float(f.u16(at + 2)) / 2, float(f.u16(at + 4)) / 2, float(f.u16(at + 6)) / 2, float(f.u16(at + 8)) / 2};
+    const size_t at = regions.second + 10 * i;  // the centres of its first and last pixels, in half pixels: left, top, right, bottom
+    const auto edge = [&](size_t k, float out) { return float(f.u16(at + k)) / 2 + out; };
+    const Region r{f.u16(at), edge(2, -0.5f), edge(4, -0.5f), edge(6, 0.5f), edge(8, 0.5f)};
     if (size_t(r.sheet) < out.sheets.size()) out.regions[RegionName(names[i])] = r;
   }
   for (size_t i = 0; i < movies.first; ++i) {

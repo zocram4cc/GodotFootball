@@ -40,7 +40,7 @@ the captured match, whose period is 1.
 ## 3. The files (C)
 
 `common/menu/general/game2d.bin` (plates, radar) and `common/menu/licence/game2d<X>.bin` (scoreboard, banners) are Konami AFP containers, the format of the
-public-domain project bemaniutils: `{u32 1, 8, offset, size, ...}` + `TXP2`, big-endian: LZ-packed texture sheets, regions in half pixels, a movie (`AP2`, version 11)
+public-domain project bemaniutils: `{u32 1, 8, offset, size, ...}` + `TXP2`, big-endian: LZ-packed texture sheets, regions given by the centres of their first and last pixels in half pixels (the radar quarter reads 137 x 83 and is placed as 138 x 84), a movie (`AP2`, version 11)
 per screen, the rectangles (`GE2D`). `src/pes/afp` reads them.
 
 - `game2dLayout.bin` and `game2d<X>Layout.bin` hold the **layout**: a movie of 1920 x 1080 in which a rectangle named after each screen marks its place. This closes
@@ -61,10 +61,21 @@ that it is `matchBold` is INF by its name). A text wider than its box is narrowe
 
 1. The goal and card banners, the substitution banner and the statistics: their movies load with this reader (`game2d_player`, `game2d_card`, ...), their data and
    triggers are not decoded.
-2. The stamina gauges of the plates are not drawn: PES colours them somewhere not found yet.
+2. The power gauge under a plate (`gaugeLower`, `R+0x50C`, its kind `+0x510`) is only there for a side a pad plays, which no captured match has. Not drawn.
 3. The text's vertical place in its box (centred here), its colour (white here) and shadow are INF.
 4. The height is kept for a window that is not 16:9: the stage keeps its shape in the middle. How PES does it is not decoded.
 5. The licence 0 (PES's own scoreboard) takes `game2dPes.bin`; only England's was seen.
+
+## 5a. The plates and the names over the men (C)
+
+Compared with a picture of PES's own HUD between the same two teams: crest, number, name, stamina, attack level, tactics cross, plate in one piece.
+
+- Stamina of the man in control: percent, a byte at `R+0x509+0x3C k` (0x1420E0C90). `model2D::ModelPlate` paints it over the clip `gaugeUpper`: black, and from the left
+  the colour of 0x1420E1610: above 16 % palette 0x3E (0, 255, 0), else 0x3B (255, 0, 0); palette `0x1434C08D0`, r g b a.
+- Name over the man in control: `model2D::ModelCursorName` (`S+0x1248`), a node a side at `+0x100`; the middle of the name in a picture of 1280 x 720 at node `+0x2C`.
+  Shown (0x1420DD3E0) when `R+0x4B0+0x20 k` is set, MatchInfo `+0x177F` and `+0x1777` are 0 and the setting `*(*0x143705E10 + 0x50) + 0x13016` is not 1.
+  PES draws it into a texture of 256 x 42 (a longer one 512) and shows that at 162 x 26 of 1920 x 1080. The dark edge is taken from the picture (INF).
+- One 4cc match has names in gold and silver on the plates, over the men and in the goal box. Nothing in this match's data carries a colour. OPEN.
 
 ## 6. The debug overlay (ours, not PES's)
 

@@ -41,6 +41,8 @@ void PesHud::_bind_methods() {
   ClassDB::bind_method(D_METHOD("set_image", "movie", "clip", "image"), &PesHud::set_image);
   ClassDB::bind_method(D_METHOD("set_picture", "movie", "clip", "path"), &PesHud::set_picture);
   ClassDB::bind_method(D_METHOD("set_colour", "movie", "clip", "colour"), &PesHud::set_colour);
+  ClassDB::bind_method(D_METHOD("set_gauge", "movie", "clip", "part", "colour"), &PesHud::set_gauge);
+  ClassDB::bind_method(D_METHOD("set_tag", "name", "text", "middle", "scale"), &PesHud::set_tag);
   ClassDB::bind_method(D_METHOD("set_dots", "movie", "places", "colours", "ball"), &PesHud::set_dots);
   ClassDB::bind_method(D_METHOD("draw", "canvas_item", "stage"), &PesHud::draw);
 }
@@ -135,6 +137,13 @@ Error PesHud::set_picture(const String& movie, const String& clip, const String&
   return OK;
 }
 void PesHud::set_colour(const String& movie, const String& clip, const Color& colour) { if (Screen* s = Find(movie)) s->colours[FromGd(clip)] = colour; }
+void PesHud::set_gauge(const String& movie, const String& clip, double part, const Color& colour) {
+  if (Screen* s = Find(movie)) s->gauges[FromGd(clip)] = {CLAMP(part, 0.0, 1.0), colour};
+}
+void PesHud::set_tag(const String& name, const String& text, const Vector2& middle, double scale) {
+  if (text.is_empty()) tags_.erase(FromGd(name));
+  else tags_[FromGd(name)] = {{text, 1, scale}, middle};
+}
 void PesHud::set_dots(const String& movie, const PackedVector2Array& places, const PackedColorArray& colours, const Vector2& ball) {
   Screen* s = Find(movie);
   if (!s || places.size() != colours.size()) return;
@@ -211,6 +220,14 @@ void PesHud::draw(const RID& item, const Transform2D& stage) const {
       }
       if (!d.image) {
         const Vector2 size(d.width, d.height);
+        if (const auto gauge = d.path.empty() ? screen->gauges.end() : screen->gauges.find(*d.path.back()); gauge != screen->gauges.end()) {
+          RenderingServer* server = RenderingServer::get_singleton();
+          const auto& [part, fill] = gauge->second;
+          server->canvas_item_add_set_transform(item, at);
+          server->canvas_item_add_rect(item, Rect2(Point2(), size), Color(0, 0, 0, colour.a));
+          server->canvas_item_add_rect(item, Rect2(Point2(), Size2(real_t(size.x * part), size.y)), fill * colour);
+          continue;
+        }
         const auto picture = d.path.empty() ? screen->pictures.end() : screen->pictures.find(*d.path.back());
         if (picture != screen->pictures.end()) {
           RenderingServer::get_singleton()->canvas_item_add_set_transform(item, at);
@@ -243,6 +260,13 @@ void PesHud::draw(const RID& item, const Transform2D& stage) const {
       }
       if (!image->empty()) DrawImage(item, at, *screen->from, *image, colour);
     }
+  }
+  for (const auto& [name, tag] : tags_) {
+    const Size2 box(real_t(font_->Width(FromGd(tag.text.text)) * tag.text.scale * kFontUnit), 0);
+    const Vector2 corner = tag.middle - box / 2;
+    for (const Vector2& edge : {Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)})
+      DrawText(item, stage * Transform2D(0, corner + edge), box, tag.text, Color(0, 0, 0, 0.5));
+    DrawText(item, stage * Transform2D(0, corner), box, tag.text, Color(1, 1, 1));
   }
   RenderingServer::get_singleton()->canvas_item_add_set_transform(item, Transform2D());
 }
