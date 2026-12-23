@@ -15,7 +15,8 @@
 // shading-model-3 light needs travel in BACKLIGHT: .r = translucency T (GB1.T),
 // .g = the specular scale (GB2.y). ROUGHNESS is readable there and is used as is.
 shader_type spatial;
-#include "res://shaders/pes_common.gdshaderinc"
+#define PES_ID3
+#include "res://shaders/pes_light.gdshaderinc"
 
 // ---- material params, by the fmdl's names (values read from st002) ----------
 uniform vec4 AOParamX = vec4(1.0);
@@ -56,9 +57,6 @@ uniform sampler2D Mask_Tex_SRGB : hint_default_black, filter_nearest_mipmap, rep
 uniform sampler2D Grain_Tex_LIN : filter_nearest_mipmap, repeat_enable;              // t7 pitch_grain_alp, untiled, point (s7)
 
 // ---- constants the PS hard-codes ------------------------------------------
-// SSLighting's shading-model-3 tint and F0 (pes-re-shaders.md 2.3; metalness 0).
-const vec3 ID3_TINT = vec3(0.9, 1.0, 0.8);
-const float ID3_F0 = 0.04;
 // [DEVIATION 4] PES discards where pitch_alp.B < t15.w * cb0[0].w (both open,
 // pes-re-shaders.md 8.1). B is 0 or 255 on 97% of st002's texels (the border
 // band and the playable area), so any threshold between them decides only the
@@ -92,9 +90,6 @@ void vertex() {
 	              clamp(dot(V7_W_POLY, hp) + 0.5, 0.0, 1.0) - 0.5);
 }
 
-vec3 srgb_to_linear(vec3 c) {
-	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
-}
 
 void fragment() {
 	vec4 raw0 = texture(Base_Tex_SRGB, UV);
@@ -183,36 +178,9 @@ void fragment() {
 	ROUGHNESS = s1 + pes_v7.y;                                                // GB2.x (asm 166, 177)
 	SPECULAR = pes_specular(specScale);                                      // Godot's own ambient reflection
 	METALLIC = 0.0;                                                          // GB2.z (asm 179)
-	BACKLIGHT = vec3(m3 * tr, specScale, 0.0);                               // read by light() below
+	BACKLIGHT = vec3(m3 * tr, specScale, 0.0);                               // for light()
+	IRRADIANCE = pes_sky_light(NORMAL, INV_VIEW_MATRIX);
 	// [DEVIATION 3] GB3/GB4 (velocity) are not ported: Godot's motion vectors replace them.
 	// [DEVIATION 5] MatParamIndex_0 (205 on st002) is read by no instruction of the
 	// PS (report 5.1), so no preset is applied and the parameter is not declared.
-}
-
-// Shading model 3 (pes-re-shaders.md 2.3, SSLighting_Sun_NoShadow): the diffuse is
-// max(sat(NdotL + T(1-NdotL^2)), T) with wrapW = 1; the specular is GGX with
-// Schlick Fresnel at F0 = 0.04, scaled by GB2.y and tinted (0.9, 1, 0.8).
-// [DEVIATION 6] PES's Fresnel comes from a LUT (g_lut1) that is not found; Schlick
-// stands in for it. [DEVIATION 7] The GGX term has no 1/pi, as the report writes
-// it; that absolute level is not checked against a PES frame.
-void light() {
-	float NdotL = dot(NORMAL, LIGHT);
-	float sNdotL = clamp(NdotL, 0.0, 1.0);
-	float NdotV = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	vec3 H = normalize(LIGHT + VIEW);
-	float NdotH = clamp(dot(NORMAL, H), 0.0, 1.0);
-
-	float T = BACKLIGHT.r;
-	float specScale = BACKLIGHT.g;
-	DIFFUSE_LIGHT = max(clamp(NdotL + T * (1.0 - NdotL * NdotL), 0.0, 1.0), T) * LIGHT_COLOR * ATTENUATION;
-
-	float r = max(ROUGHNESS, 0.02);
-	float a = r * r;
-	float a2 = a * a;
-	float D = a2 / pow(NdotH * NdotH * (a2 - 1.0) + 1.0, 2.0);
-	float k = a * 0.5;
-	float vis = 1.0 / ((sNdotL * (1.0 - k) + k) * (NdotV * (1.0 - k) + k));
-	float F = ID3_F0 + (1.0 - ID3_F0) * pow(1.0 - clamp(dot(H, LIGHT), 0.0, 1.0), 5.0);
-	SPECULAR_LIGHT = min(LIGHT_COLOR * F * D * vis * sNdotL * 0.25 * specScale * ID3_TINT * ATTENUATION,
-	                     vec3(1e4));
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -205,8 +206,13 @@ struct SkyIntensities {
   double star = 0;
 };
 SkyIntensities SkyRadianceScales(const LightSettings& s, const Atmosphere& atmo, double sunFade);
-// The nearest-time SH9 row for the rig weather slot.
-const Vec3 (*AtshSkySh(const AtshTable& atsh, bool cloudy, int hour, int minute))[9];
+// The SH9 row for the rig weather slot, between the two entries around the time. PES's live matrices (capture seq28042,
+// 17:30) are 5/6 of the 17:24 entry and 1/6 of the 18:00 one.
+std::array<Vec3, 9> AtshSkySh(const AtshTable& atsh, bool cloudy, int hour, int minute);
+// PES's cb7: the sky's irradiance for the normal n is v^T M v with v = (-n.x, -n.z, n.y, 1), one symmetric matrix a
+// channel. The .atsh rows are irradiance already: no cosine convolution. `scale` is daySkyAmbientScale * skyLightLuminanceScale.
+using SkyMatrix = std::array<std::array<float, 4>, 4>;
+std::array<SkyMatrix, 3> SkyIrradiance(const std::array<Vec3, 9>& sh, double scale);
 // Reads `memberSuffix` (e.g. an .atsh) from an .fpk already in memory.
 std::optional<std::vector<uint8_t>> FpkMember(std::span<const uint8_t> fpkBlob,
                                               std::string_view memberSuffix, std::string* error);

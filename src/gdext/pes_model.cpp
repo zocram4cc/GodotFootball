@@ -33,6 +33,7 @@ constexpr const char* BLIN_DECAL_SHADER = "res://shaders/pes_blin_decal.gdshader
 constexpr const char* TEXANIM_SHADER = "res://shaders/pes_texanim.gdshader";
 constexpr const char* TEXANIM_TECHNIQUE = "fox3DDF_GGX_TexAnim_NC";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
+constexpr const char* PRESET_PARAM = "MatParamIndex_0";
 constexpr int NO_FACE = 0;  // static models have no face folder to fall back on
 
 // Fox technique -> shader. ConstantSRGB is unlit; "_Solid" is the opaque
@@ -82,6 +83,8 @@ class StaticBuild {
     mat->set_name(ToGd(fm.name));
     mat->set_shader(ResourceLoader::get_singleton()->load(shaderPath));  // cached by the loader
     for (const auto& [name, v] : fm.params) mat->set_shader_parameter(ToGd(name), Vector4(v.x, v.y, v.z, v.w));
+    for (const auto& [name, v] : fm.params)
+      if (name == PRESET_PARAM) SetMaterialPreset(vfs_, mat.ptr(), int(v.x));
     for (const auto& [role, ti] : fm.textures) {
       if (ti < 0 || ti >= int(m.textures.size())) continue;
       const auto* t = Texture(m.textures[ti]);

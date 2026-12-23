@@ -18,6 +18,10 @@ float pes_specular(float srm_r) {
 	return sqrt(max(srm_r, 0.0)) * 0.5;
 }
 
+vec3 srgb_to_linear(vec3 c) {
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
+
 // Match atmosphere (docs/re/pes-re-lighting.md Part B §1-2): Bruneton
 // analytic single scatter in km (Rg 6360, Rt 6420). Optical depth integrates
 // the exponential density along the view ray (8 march steps from the camera

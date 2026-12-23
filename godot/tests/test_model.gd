@@ -79,6 +79,21 @@ func _initialize() -> void:
 		# pitch_scratch is fox3DDC_Blin (fox3ddf_blin_decal). Both are decals, not opaque Blin.
 		check(shaders.has("res://shaders/pes_ggx_decal.gdshader"), "lines draw as the GGX decal (%s)" % str(shaders.keys()))
 		check(shaders.has("res://shaders/pes_blin_decal.gdshader"), "pitch_scratch draws as the Blin decal (%s)" % str(shaders.keys()))
+		var turf := PesTurf.new()
+		check(turf.build(library, pitch) == OK, "the 3D grass builds on the pitch")
+		var to_uv: Variant = turf.multimesh.mesh.surface_get_material(0).get_shader_parameter("paint_uv")
+		check(to_uv != null, "the grass has the pitch's paint")
+		for m in meshes_of(pitch):
+			var arrays: Array = m.mesh.surface_get_arrays(0)
+			if to_uv == null or m.mesh.surface_get_material(0).resource_name != "pitch_scratch":
+				continue
+			var worst := 0.0
+			for i in arrays[Mesh.ARRAY_VERTEX].size():
+				var v: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
+				var uv := Vector2(v.x * to_uv.x + to_uv.y, v.z * to_uv.z + to_uv.w)
+				worst = maxf(worst, uv.distance_to(arrays[Mesh.ARRAY_TEX_UV][i]))
+			check(worst < 0.002, "a blade takes the paint it stands on (%f)" % worst)
+		turf.free()
 
 	check(builder.build_model(library, "Asset/model/none/#Win/none.fpk", "") == null, "a missing pack builds nothing")
 	quit(1 if failures > 0 else 0)

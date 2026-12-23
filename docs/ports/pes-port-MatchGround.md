@@ -33,7 +33,7 @@ The OBS frames of stadiums 29 and 21 are sRGB-encoded twice. The scoreboard show
 Open:
 - The mowing stripes are now stronger than PES's. On stadium 29 they were 0.063 with the pitch's specular and ambient reflection switched off, so
   the specular (Fresnel table not found, level never checked) is the first suspect.
-- The grass is 1.4 (st029) and 1.7 (st021) times brighter than PES's. Exposure is the suspect (GF's stands were empty); not tested.
+- The grass is too bright, and most likely the stripes too, because of the sun: `pes-port-Lighting.md`.
 
 ## The grass disc
 
