@@ -21,11 +21,31 @@ struct MatchMan {
   float rotation[kMatchJoints][4] = {};
 };
 
+// What PES's in-match HUD shows (docs/ports/pes-port-MatchHud.md): its own record, read after each frame. Times are in 1/60 s of play.
+struct MatchHud {
+  uint32_t licence = 0;  // whose scoreboard: 0 PES's own, 1 UCL, 2 England, 3 France, 4 Italy, 5 Spain, 6 Brazil, 7 and 8 EURO
+  uint32_t period = 0;   // 1 and 3 the halves, 5 and 7 extra time, the even ones the breaks
+  float clock = 0;       // since the period began, up to its full time
+  float over = 0;        // past the period's full time, when `is_over`
+  float added = 0;       // the added time the referee announced, when `added_shown`
+  uint8_t is_over = 0, added_shown = 0, long_extra_time = 0;
+  uint8_t score_shown = 0, radar_shown = 0;
+  uint8_t score[2] = {}, cards[2] = {};
+  uint8_t team_colour[2][2][3] = {};  // home, away; the kit's first and second colour; r g b
+  uint8_t plate_shown[2] = {}, plate_card[2] = {};
+  uint8_t attack_level[2] = {}, tactics[2] = {};  // 0 to 4; a bit for each of the four tactics that is on, in the order up, down, left, right
+  int32_t plate_number[2] = {};       // the man in control on each side: his shirt number, -1 for none
+  float radar_colour[2][4] = {};
+  char plate_name[2][48] = {};        // UTF-8
+  char team_name[2][16] = {};         // the scoreboard's short names
+};
+
 struct MatchFrame {
   uint32_t magic = kMatchFrameMagic;
   uint32_t number = 0;  // from 1
   float ball[3] = {};
   MatchMan men[kMatchMen];
+  MatchHud hud;
 };
 
 }  // namespace pes

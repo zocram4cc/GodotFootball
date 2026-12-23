@@ -1,0 +1,167 @@
+class_name PesMatchHud
+extends CanvasLayer
+## PES's in-match HUD over PES's own match: the scoreboard, the two name plates and the radar, from PES's own movies, font and layout
+## (PesHud), fed with what PES's HUD shows (PesMatch.hud()). docs/ports/pes-port-MatchHud.md.
+
+const STAGE := Vector2(1920, 1080)  # the size PES lays its HUD out for
+const MOVIE_HZ := 60.0
+const FONT := "common/menu/font/matchBold_fnt.bin"
+const GENERAL := "common/menu/general/game2d%s.bin"
+const LICENCE := "common/menu/licence/game2d%s%s.bin"
+# PES's scoreboards, by its number for them (0x1420C1FF0). 0 is its own.
+const LICENCES: Array[String] = ["Pes", "Ucl", "England", "France", "Italy", "Spain", "Brazil", "Euro", "Euro2"]
+const EURO2 := 8  # it shares the layout of EURO
+const SCORE := "game2d_score"
+const RADAR := "game2d_rader"
+const RADAR_PLACE := "game2d_rader_bottom"  # where the radar of the captured match lies; PES's user can choose the left or the right
+const PLATES: Array[String] = ["game2d_namePlateLeft", "game2d_namePlateRight"]
+const SIDES: Array[String] = ["home", "away"]
+const LEFT := 0
+const CENTRE := 1
+const RIGHT := 2
+const SCORE_TEXT_SCALE := 0.688  # the movies' own settings for their texts, read from PES's live text nodes
+const PLATE_TEXT_SCALE := 0.5
+const DIGIT := "MatchPlate_texFont_digit%d"
+const MAX_CARDS := 4
+const TACTICS: Array[String] = ["d_tactics_up", "d_tactics_down", "d_tactics_left", "d_tactics_right"]
+const CREST := "common/render/symbol/flag/e_%06d_r.png"
+const TEAM_ID_FACTOR := 100  # a player's number is his team's number times this plus his own
+const MEN := 22
+
+var _match: PesMatch
+var _hud := PesHud.new()
+var _half_pitch: Vector2
+var _canvas := Node2D.new()
+var _frames := 0.0
+var _shown := {}
+var _digits := -1
+var _is_over := false
+
+## half_pitch: half the pitch's length and width in metres.
+func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
+	_match = of
+	_half_pitch = half_pitch
+	var licence: int = of.hud()["licence"]
+	var layout := LICENCE % [LICENCES[7 if licence == EURO2 else licence], "Layout"]
+	var general := GENERAL % ""
+	var general_layout := GENERAL % "Layout"
+	var err := _hud.open(library, FONT)
+	if err == OK:
+		err = _hud.add_screen(general, RADAR, general_layout, RADAR_PLACE)
+	for plate in PLATES:
+		if err == OK:
+			err = _hud.add_screen(general, plate, general_layout, plate)
+	if err == OK:
+		err = _hud.add_screen(LICENCE % [LICENCES[licence], ""], SCORE, layout, SCORE)
+	if err != OK:
+		return err
+	_hud.play(SCORE, "title_pes")
+	_hud.play(SCORE, "scoreTime_losstime_off")
+	_hud.play(SCORE, "scoreTime_aggregate_off")
+	_hud.play(SCORE, "scoreTime_time_show")
+	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_canvas.draw.connect(_draw_hud)
+	add_child(_canvas)
+	for i in PLATES.size():
+		_hud.play(PLATES[i], "tacticsBalloon_off")
+		_hud.set_picture(PLATES[i], "emblem", CREST % (of.man_id(i * MEN / SIDES.size()) / TEAM_ID_FACTOR))
+	update(0.0)
+	for movie: String in [SCORE, RADAR] + PLATES:
+		_hud.finish(movie)
+	return OK
+
+func update(delta: float) -> void:
+	var now := _match.hud()
+	_show(SCORE, now["score_shown"])
+	_show(RADAR, now["radar_shown"])
+	_update_clock(now)
+	for i in SIDES.size():
+		_update_side(i, now["sides"][i])
+	_update_radar(now["sides"])
+	_frames = minf(_frames + delta * MOVIE_HZ, MOVIE_HZ)
+	_hud.advance(int(_frames))
+	_frames -= int(_frames)
+	_canvas.queue_redraw()
+
+func _show(movie: String, on: bool) -> void:
+	if not _shown.has(movie):  # a movie rests on its first frame, where everything is there
+		_hud.play(movie, "show" if on else "off")
+	elif on != _shown[movie]:
+		_hud.play(movie, "show" if on else "hide")
+	_shown[movie] = on
+
+func _update_clock(now: Dictionary) -> void:
+	var minute: int = now["minute"]
+	var second: int = now["second"]
+	var digits := 3 if minute >= 100 else 2 if minute >= 10 else 1
+	if digits != _digits:
+		_digits = digits
+		_hud.play(SCORE, "time_disit_%d" % digits)
+		_hud.play(SCORE, "lossTime_disit_%d" % digits)
+	if now["over"] != _is_over:
+		_is_over = now["over"]
+		_hud.play(SCORE, "scoreTime_losstime_show" if _is_over else "scoreTime_losstime_shortHide")
+		_hud.play(SCORE, "scoreTime_time_hide" if _is_over else "scoreTime_time_show")
+	var shown := [minute / 100, minute / 10 % 10, minute % 10, second / 10, second % 10]
+	const OVER_CLIPS := ["losstime_min_02", "losstime_min_01", "losstime_min_00", "losstime_sec_01", "losstime_sec_00"]
+	for i in shown.size():
+		var image: String = "" if i < 3 - digits else DIGIT % shown[i]
+		_hud.set_image(SCORE, "numbers_%d" % i, image)
+		_hud.set_image(SCORE, OVER_CLIPS[i], image)
+	_hud.set_text(SCORE, "losstime", "+%d" % now["added_min"] if _is_over else "", CENTRE, 1.0)
+
+func _update_side(i: int, side: Dictionary) -> void:
+	var name := SIDES[i]
+	_hud.set_text(SCORE, "teamScore_" + name, str(side["score"]), CENTRE, SCORE_TEXT_SCALE)
+	_hud.set_text(SCORE, "teamName_" + name, side["team"], CENTRE, SCORE_TEXT_SCALE)
+	_hud.set_colour(SCORE, "firstTeamColor_" + name, side["first_colour"])
+	_hud.set_colour(SCORE, "secondTeamColor_" + name, side["second_colour"])
+	_play_once(SCORE, "cardNum_" + name, "cardNum_%s%d" % [name, mini(side["cards"], MAX_CARDS)])
+	var plate := PLATES[i]
+	_show(plate, side["plate_shown"])
+	var number: int = side["man_number"]
+	_hud.set_text(plate, "uniformNumber", str(number) if number >= 0 else "", CENTRE, PLATE_TEXT_SCALE)
+	_hud.set_text(plate, "playerName", side["man_name"], LEFT if i == 0 else RIGHT, PLATE_TEXT_SCALE)
+	_play_once(plate, "yellowCard", "yellowCard_on" if side["plate_card"] else "yellowCard_off")
+	_update_tactics(plate, side)
+
+# As 0x1420FBF20 and 0x1420FBFD0: a change runs its transition and lights the plate once.
+func _update_tactics(plate: String, side: Dictionary) -> void:
+	var level: int = side["attack_level"]
+	var was: int = _shown.get(plate + "level", level)
+	if was != level or not _shown.has(plate + "level"):
+		_shown[plate + "level"] = level
+		_hud.play(plate, "attackDefenceLevel_%d" % level if was == level else "attackDefenceLevel_%d_%d" % [was, level])
+		_hud.play(plate, "attackDefenceLevelChange_off" if was == level else "attackDefenceLevelChange_show")
+	var on: int = side["tactics"]
+	var had: int = _shown.get(plate + "tactics", on)
+	if had != on or not _shown.has(plate + "tactics"):
+		_shown[plate + "tactics"] = on
+		for t in TACTICS.size():
+			var now := on >> t & 1
+			var label := ("on" if now else "off") if now == had >> t & 1 else "show" if now else "hide"
+			_hud.play(plate, "tactics_" + label, TACTICS[t])
+		_hud.play(plate, "tacticsChange_off" if had == on else "tacticsChange_show")
+
+# A label is played when it changes, not while it stays.
+func _play_once(movie: String, what: String, label: String) -> void:
+	if _shown.get(movie + what) != label:
+		_shown[movie + what] = label
+		_hud.play(movie, label)
+
+func _update_radar(sides: Array) -> void:
+	var places := PackedVector2Array()
+	var colours := PackedColorArray()
+	for man in MEN:
+		if _match.man_present(man):
+			places.append(_on_radar(_match.man_position(man, 1.0)))
+			colours.append(sides[man * SIDES.size() / MEN]["radar_colour"])
+	_hud.set_dots(RADAR, places, colours, _on_radar(_match.ball_position(1.0)))
+
+func _on_radar(place: Vector3) -> Vector2:
+	return Vector2(place.x, place.z) / _half_pitch
+
+func _draw_hud() -> void:
+	var window := _canvas.get_viewport_rect().size
+	var scale := minf(window.x / STAGE.x, window.y / STAGE.y)
+	_hud.draw(_canvas.get_canvas_item(), Transform2D(0.0, Vector2(scale, scale), 0.0, (window - STAGE * scale) / 2.0))
