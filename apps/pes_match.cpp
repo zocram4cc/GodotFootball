@@ -57,7 +57,8 @@ constexpr unsigned kFrameLimit_s = 20;  // a frame takes milliseconds, the first
 // PES's file reader: 0x1414A8790 makes a handle for a path; a worker thread reads and unpacks it, which here happens between two frames.
 constexpr uint64_t kReadFile = 0x1414A9280, kUnpackFile = 0x1414A8F10;  // rcx: the handle
 constexpr uint64_t kFileState = 0x08;                                   // a byte: 2 to be read, 5 to be unpacked, 3 and 4 on the way
-constexpr uint8_t kToRead = 2, kToUnpack = 5;
+constexpr uint8_t kToRead = 2, kToUnpack = 5;                          // 0: made, not submitted yet, which may take some frames
+constexpr uint64_t kFileHandle = 0x14296D150;                          // its vtable
 constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a goal's scene reaches: a camera key between two others
 constexpr char kCpkPrefix[] = "cpk_dat/";  // 0x1414A22E0 takes it off before it asks for the file
 enum { RAX, RCX, RDX, RBX, RSP, RBP, RSI, RDI };
@@ -235,6 +236,7 @@ class GameFiles : public PesFileSource {
   void Queue(uint64_t handle, const char* path) {
     if (!std::strncmp(path, kCpkPrefix, sizeof kCpkPrefix - 1)) path += sizeof kCpkPrefix - 1;
     if (!mounted_) return;
+    std::erase(waiting_, handle);  // the address may have been another file's
     if (vfs_.Exists(path)) waiting_.push_back(handle);
     else std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
   }
@@ -291,6 +293,16 @@ void CreateLocale(PesState& s) {
 }
 void FreeLocale(PesState&) {}
 void Sleep(PesState&) {}  // one thread: nobody to wait for
+void Chkstk(PesState&) {}  // touches the stack's pages below rsp, changes no register
+// The layer copies in place where PES calls these; here a jump of the packer's enters them.
+void Memcpy(PesState& s) {
+  std::memmove(reinterpret_cast<void*>(s.gpr[RCX]), reinterpret_cast<const void*>(s.gpr[RDX]), s.gpr[8]);
+  s.gpr[RAX] = s.gpr[RCX];
+}
+void Memset(PesState& s) {
+  std::memset(reinterpret_cast<void*>(s.gpr[RCX]), int(uint8_t(s.gpr[RDX])), s.gpr[8]);
+  s.gpr[RAX] = s.gpr[RCX];
+}
 void Malloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RCX], PesHeap::kMinAlign); }
 void Calloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RCX] * s.gpr[RDX], PesHeap::kMinAlign); }
 void Realloc(PesState& s) { s.gpr[RAX] = g_heap.Resize(s.gpr[RCX], s.gpr[RDX]); }
@@ -327,7 +339,7 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x142530070, Atol},   {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
     {0x142530198, Fmodf},  {0x1425301E0, Pow},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
     {0x1425305B0, Isdigit}, {0x1425305B8, Isalpha}, {0x142530608, Iscntrl},
-    {0x14252F390, Sleep},  {0x15B960E20, Sleep}};  // the table and the packer's copy of it
+    {0x14252F390, Sleep},  {0x15B960E20, Sleep}, {0x15B960F00, Chkstk}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
 std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: the state's import, or the one the layer was built from
 
 void ReadRuntimeSlots(const char* image) {
@@ -472,10 +484,11 @@ void Run(const Call& call) {
 
 void ReadFiles() {
   for (uint64_t handle : g_files.Take()) {
+    if (At<uint64_t>(handle) != kFileHandle) continue;  // given back before it was submitted
     const uint8_t state = At<uint8_t>(handle + kFileState);
     if (state == kToRead) Run({kReadFile, handle, 0});
     if (state == kToUnpack) Run({kUnpackFile, handle, 0});
-    if (state >= kToRead && state <= kToUnpack) g_files.Wait(handle);
+    if (state <= kToUnpack) g_files.Wait(handle);
   }
 }
 
