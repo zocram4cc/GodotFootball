@@ -47,6 +47,7 @@ class PesMatch : public RefCounted {
   String official_kit() const { return String::utf8(now_.people.official_kit); }
   Vector3 ball_position(double alpha) const;
   Quaternion ball_rotation(double alpha) const;
+  bool ball_known() const;  // false until PES's record of the ball is filled: a match being loaded, the walk-out before it
   Dictionary hud() const;  // what PES's HUD shows after this frame (pes::MatchHud), the clock as its scoreboard's time
   // Where the name over the man in control stands, as parts of the picture; side 0 home, 1 away. Only when hud() says it is shown.
   Vector2 tag_place(int side, double alpha) const;

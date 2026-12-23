@@ -319,7 +319,7 @@ Matrix operator*(const Matrix& o, const Matrix& i) {
 bool Clip::StopsAt(int frame) const {
   if (frame + 1 == int(frames.size())) return !labels.empty() || frames.size() == 1;
   for (const auto& [name, at] : labels)
-    if (at == frame + 1) return true;
+    if (at == frame + 1 && !(frame == 0 && name.starts_with('_'))) return true;
   return false;
 }
 
