@@ -113,7 +113,7 @@ if(_pes_frame_layer)
   set(_pes_by_hand src/pes/ball_flight/flight.cpp src/pes/ball_flight/ground.cpp src/pes/ball_flight/track.cpp src/pes/ball_flight/pes_adapter.cpp
       src/pes/guarded/guarded.cpp src/pes/guarded/match_env.cpp src/pes/guarded/match_objects.cpp src/pes/guarded/registry.cpp src/pes/guarded/stadium.cpp)
   set_source_files_properties(${_pes_by_hand} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-  add_executable(pes_match apps/pes_match.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_objects.cpp apps/pes_match_popups.cpp src/pes/vfs.cpp src/pes/cpk.cpp
+  add_executable(pes_match apps/pes_match.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_objects.cpp apps/pes_match_popups.cpp apps/pes_match_teams.cpp src/pes/vfs.cpp src/pes/cpk.cpp
                  ${_pes_by_hand})
   if(TARGET pes_layer)
     set_target_properties(pes_match PROPERTIES EXCLUDE_FROM_ALL ON)
