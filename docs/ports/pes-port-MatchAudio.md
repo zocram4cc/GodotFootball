@@ -75,6 +75,7 @@ crowd's level was lowered after these runs; run 1380-2000 taken again gave the s
 | Crowd reactions from PES's trees | Parse the failing sections of `su_config.bin` (`SU_00`, `SU_01`, ...: their node lists differ) and decompile their condition functions from the table at `0x142953A00` |
 | Tackles, jostles, falls (`SE_05`) | Find which records set the `MYSET_01..04` targets (kind 5 PLAYER_CONTACT is the candidate) |
 | Footsteps, keeper shouts, player voices, chants, announcements | Not looked at |
+| The bounce at frame 379 is found 80 ms before its contact (the other onsets lie within 60 ms after or before theirs) | Capture 370-390 with the crowd bed off and read where the wave starts: a wrong variant in the match, or an earlier sound |
 | Mix levels | Decode the acb's `SeqCommandTable` / `TrackCommandTable` volume commands and the ACF's category volumes |
 
 ## Seeing it
