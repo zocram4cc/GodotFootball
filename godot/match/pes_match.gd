@@ -2,12 +2,13 @@ extends "res://match/match.gd"
 ## PES's own match: every man, his pose and the ball come from PES's code (PesMatch, apps/pes_match), and this scene draws them. Which 22
 ## men play comes from the match too: a PES player number is his team's number times 100 plus his own.
 ## Args (after `--`): --pes21-root DIR --pes-state DIR [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
-## [--home-kit N --away-kit N] [--edit-save FILE] [--ball ID] [--stadium N] [--follow PLAYER_INDEX] [--camera-pose ...] as match.gd.
-## ponytail: the officials are not drawn (no builder for their models yet) and neither are PES's own cameras.
+## [--home-kit N --away-kit N] [--edit-save FILE] [--ball ID] [--stadium N] [--follow MAN (0-24)] [--follow-scale S] [--camera-pose ...] as match.gd.
+## ponytail: PES's own cameras are not here yet.
 
 const DEFAULT_PROGRAM := "res://../build/apps/pes_match"
 const TEAM_ID_FACTOR := 100
-const PLAYERS := 22
+const PLAYERS := 22  # then the referee and his two assistants
+const REFEREE := 22
 const SIDE := 11
 # PES's FieldInfo +0x00 and +0x08 (docs/ports/pes-port-MatchInfo.md, G+0x2AA8): the lines' outer edges.
 const PITCH_HALF_LENGTH_M := 52.56
@@ -63,7 +64,7 @@ func _process(delta: float) -> void:
 	_show_frame(_accumulator / TICK_S, delta)
 
 func _show_frame(alpha: float, delta: float) -> void:
-	for i in PLAYERS:
+	for i in pes_match.man_count():
 		if pes_match.man_id(i) != _ids[i]:
 			_replace_player(i)
 		players[i].visible = pes_match.man_present(i)
@@ -75,12 +76,12 @@ func _show_frame(alpha: float, delta: float) -> void:
 		return
 	if args.has("follow"):
 		var p: Vector3 = players[int(args["follow"])].global_position
-		_camera.look_at_from_position(p + FOLLOW_OFFSET, p + Vector3.UP * FOLLOW_TARGET_HEIGHT_M)
+		_camera.look_at_from_position(p + FOLLOW_OFFSET * float(args.get("follow-scale", 1.0)), p + Vector3.UP * FOLLOW_TARGET_HEIGHT_M)
 	else:
 		_broadcast.update(_camera, ball.global_position, delta)
 
 func _build_players() -> void:
-	for i in PLAYERS:
+	for i in pes_match.man_count():
 		_ids.append(pes_match.man_id(i))
 		_add_player(i)
 
@@ -91,23 +92,35 @@ func _replace_player(i: int) -> void:
 	_add_player(i)
 
 func _add_player(i: int) -> void:
-	var kit := int(args.get("home-kit", 0)) if i < SIDE else int(args.get("away-kit", 1))
-	var team := _ids[i] / TEAM_ID_FACTOR
-	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, _ids[i])
+	var body := _build_official(i) if i >= PLAYERS else _build_player(i)
 	if body == null:
-		# ponytail: PES makes this man's face from his edit data, which has no builder yet; a team mate's stands in for it.
-		var mates := _team_faces(team)
-		if not mates.is_empty():
-			body = PesCharacterBuilder.new().build_player(library, team, kit, mates[i % mates.size()])
-	if body == null:
-		push_error("player %d failed to build" % _ids[i])
+		push_error("man %d failed to build" % _ids[i])
 		body = Node3D.new()
 	add_child(body)
 	var skeleton: Skeleton3D = body.get_node_or_null("Skeleton")
-	pes_match.rest_hands(skeleton)
+	pes_match.rest_hands(skeleton, i > REFEREE)
 	if i < players.size():
 		players[i] = body
 		_skeletons[i] = skeleton
 	else:
 		players.append(body)
 		_skeletons.append(skeleton)
+
+func _build_official(i: int) -> Node3D:
+	return PesCharacterBuilder.new().build_official(library, _ids[i], pes_match.official_kit(), i != REFEREE)
+
+# Kit, looks, number and name as PES's match holds them.
+func _build_player(i: int) -> Node3D:
+	var kit := int(args.get("home-kit" if i < SIDE else "away-kit", pes_match.man_kit(i)))
+	var team := _ids[i] / TEAM_ID_FACTOR
+	var number := pes_match.man_number(i)
+	var print_name := pes_match.man_name(i)
+	var keeper := pes_match.man_keeper(i)
+	library.set_appearance(pes_match.man_look(i))
+	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, _ids[i], number, print_name, keeper)
+	if body == null:
+		# ponytail: PES makes this man's face from his edit data, which has no builder yet; a team mate's stands in for it.
+		var mates := _team_faces(team)
+		if not mates.is_empty():
+			body = PesCharacterBuilder.new().build_player(library, team, kit, mates[i % mates.size()], number, print_name, keeper)
+	return body

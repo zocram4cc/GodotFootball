@@ -189,6 +189,23 @@ std::optional<ResolvedKit> ResolveKitConfig(const PesVfs& vfs, const UniformTabl
   return std::nullopt;
 }
 
+std::optional<KitConfig> ReadKitConfig(const PesVfs& vfs, const UniformTable& table, const std::string& path, std::string* error) {
+  if (const auto entry = table.Find(path.substr(path.rfind('/') + 1))) return ParseRealUni(*entry, error);
+  const auto loose = vfs.Read(path, error);
+  return loose ? ParseRealUni(*loose, error) : std::nullopt;
+}
+
+PlayerLook OfficialLook(int officialId) {
+  constexpr int SHORT_SOCKS = 2;
+  PlayerLook look;
+  look.longSleeves = true;
+  look.socks = SHORT_SOCKS;
+  look.shirtTailOut = false;
+  look.gloveId = look.bootsId = kOfficialPackBase + officialId;
+  look.official = true;
+  return look;
+}
+
 std::string SleeveModelName(SleeveCode code, bool glove, bool cap, bool tight) {
   static constexpr const char* TYPE_SUFFIX[] = {"_short", "_long", "_half", "_inner"};
   enum { SHORT = 0, LONG = 1, HALF = 2, INNER = 3 };
@@ -225,14 +242,14 @@ std::vector<UniformPart> SelectUniformParts(const KitConfig& kit, const PlayerLo
   const std::string tight = kit.tight ? "_tight" : "";
   std::vector<UniformPart> parts = {
       loose(numbered("pants", kit.shortsModel)),
-      loose(numbered("collar", look.longSleeves ? kit.winterCollar : kit.collar)),
-      loose((look.shirtTailOut ? "shirt_out" : "shirt_in") + tight),
+      loose(numbered(look.official ? "referee_collar" : "collar", look.longSleeves ? kit.winterCollar : kit.collar)),
       loose(SleeveModelName(sleeve, look.gloveId != 0, false, kit.tight)),
       common(SOCKS[look.socks & 3]),
       common(THIGHS[look.socks & 3]),
       common("eye_new"),
       common("mouth"),
   };
+  if (!look.official) parts.push_back(loose((look.shirtTailOut ? "shirt_out" : "shirt_in") + tight));
   // The sub-shorts pair is mutually exclusive by tail: PES hides pants_out_sub
   // when the tail is in (+0xBC == 0) and pants_in_sub when it is out
   // (FUN_141a89120; kit-assembly 8.4). GF builds only the drawn one.

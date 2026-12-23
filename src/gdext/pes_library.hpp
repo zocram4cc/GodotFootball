@@ -67,6 +67,8 @@ class PesLibrary : public RefCounted {
   // The boots id a player wears: the save/file appearance's id, or its
   // BootsList entry when that is 0 (pes::ResolveBootsId, FUN_1414e03c0).
   int boots_id_of(int face_id) const;
+  // Takes one of PES's 72-byte appearance records (pes::AppearanceRecord) over the save's and the file's; an empty one changes nothing.
+  void set_appearance(const PackedByteArray& record);
   // The glove id a player wears: the save/file appearance's glove, 0 for none
   // (pes::DecodeLook; FUN_141a80010 reads the same field, pes-kit-assembly.md 8.3).
   int glove_id_of(int face_id) const;
