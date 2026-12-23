@@ -37,6 +37,7 @@ void pes_fn_14089D0D0(PesState& s) {
   s.setv(2, PES_SSE("mulss", s.v(2), s.v(8)));
   s.setv(0, PES_SSE("addss", s.v(0), s.v(1)));
   s.setv(0, PES_SSE("addss", s.v(0), s.v(2)));
+  s.wr(s.gpr[4] - 8, 0x14089D146ULL, 8);
   s.set_x_f32(0, pes_model_sqrtf(s.x_f32(0)));
   s.xmm[1][0] = 0; s.xmm[1][1] = 0;
   s.cmp_ss(s.x_f32(0), s.x_f32(1));

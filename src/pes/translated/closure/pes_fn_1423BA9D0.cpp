@@ -321,6 +321,7 @@ void pes_fn_1423BA9D0(PesState& s) {
   }
   s.setv(7, PES_SSE("mulss", s.v(7), PesState::vec32(k_c142565600_w)));
   s.setv(0, s.v(7));
+  s.wr(s.gpr[4] - 8, 0x1423BADC0ULL, 8);
   s.set_x_f32(0, pes_model_sinf(s.x_f32(0)));
   s.setv(0, PES_SSE("mulss", s.v(0), s.v(8)));
   s.setv(6, PES_SSE("mulps", s.v(6), s.v(9)));
@@ -329,12 +330,14 @@ void pes_fn_1423BA9D0(PesState& s) {
   s.setv(1, PES_SSE_I("shufps", s.v(1), s.v(1), 0));
   s.setv(1, PES_SSE("mulps", s.v(1), s.v(6)));
   s.wrv(((s.gpr[4]) + (0x20ULL)), s.v(1));
+  s.wr(s.gpr[4] - 8, 0x1423BADE0ULL, 8);
   s.set_x_f32(0, pes_model_cosf(s.x_f32(0)));
   s.wr(((s.gpr[4]) + (0x2CULL)), s.xmm[0][0], 4);
   s.setv(0, PesState::vec(s.rd128(((s.gpr[4]) + (0x20ULL)))));
   s.wrv(((s.gpr[15])), s.v(0));
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[4]) + (0x30ULL)), 8));
   { uint64_t _r = (uint64_t)(s.gpr[1]) ^ (uint64_t)(s.gpr[4]); s.gpr[1] = (uint64_t)(_r); }
+  s.wr(s.gpr[4] - 8, 0x1423BADFCULL, 8);
   /* stub: engine-noop, no effect on the success path */
   s.setv(6, PesState::vec(s.rd128(((s.gpr[4]) + (0x70ULL)))));
   s.setv(7, PesState::vec(s.rd128(((s.gpr[4]) + (0x60ULL)))));

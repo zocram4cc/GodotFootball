@@ -21,11 +21,11 @@ void pes_fn_1403C5620(PesState& s) {
     s.gpr[3] = (uint64_t)(s.gpr[1]);
     if (!s.cond("z")) {
       { uint64_t _a = (uint64_t)(s.gpr[1]), _b = 40ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[1] = (uint64_t)(_r); }
-      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403D0100(s); s.gpr[4] += 8; }
+      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1403C563CULL, 8); pes_fn_1403D0100(s); s.gpr[4] += 8; }
       s.gpr[1] = (uint64_t)(s.gpr[3]);
-      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14037F160(s); s.gpr[4] += 8; }
+      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1403C5644ULL, 8); pes_fn_14037F160(s); s.gpr[4] += 8; }
       s.gpr[1] = (uint64_t)(s.gpr[3]);
-      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14037F290(s); s.gpr[4] += 8; }
+      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1403C564CULL, 8); pes_fn_14037F290(s); s.gpr[4] += 8; }
     }
     { uint64_t _a = (uint64_t)(s.gpr[4]), _b = 32ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[4] = (uint64_t)(_r); }
     s.gpr[3] = (uint64_t)(s.pop());

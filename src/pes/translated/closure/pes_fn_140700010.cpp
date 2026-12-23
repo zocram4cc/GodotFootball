@@ -64,7 +64,7 @@ void pes_fn_140700010(PesState& s) {
   L_140700097:;
   s.xmm[1][0] = (uint64_t)(s.rd(((s.gpr[2]) + (0x64ULL)), 4)); s.xmm[1][1] = 0;
   s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[2]) + (0x40ULL)), 4)); s.xmm[0][1] = 0;
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14043A0A0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1407000A6ULL, 8); pes_fn_14043A0A0(s); s.gpr[4] += 8; }
   s.xmm[1][0] = 0; s.xmm[1][1] = 0;
   s.setv(3, s.v(0));
   s.setv(1, PES_SSE("cvtss2sd", s.v(1), s.v(3)));
@@ -131,7 +131,7 @@ void pes_fn_140700010(PesState& s) {
   s.gpr[0] = (uint64_t)(s.rd(((s.gpr[4]) + (0x58ULL)), 8));
   s.xmm[1][0] = (uint64_t)(s.rd(((s.gpr[5]) + (0x40ULL)), 4)); s.xmm[1][1] = 0;
   s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[0])), 4)); s.xmm[0][1] = 0;
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14043A0A0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14070016DULL, 8); pes_fn_14043A0A0(s); s.gpr[4] += 8; }
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[5]) + (0x8ULL)), 8));
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[9])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[9])); s.gpr[9] = (uint64_t)(uint32_t)(_r); }
   s.setv(1, s.v(0));
@@ -139,11 +139,11 @@ void pes_fn_140700010(PesState& s) {
   s.gpr[8] = (uint64_t)(uint32_t)(((s.gpr[9]) + (0xAULL)));
   { uint64_t _t = (uint64_t)(s.rd(((s.gpr[0]) + (0x60ULL)), 8)); PesDispatch _d = pes_dispatch_lookup(_t);
     if (_d.fn == 0) pes_dispatch_missing(_t);
-    s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); _d.fn(s);
+    s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140700181ULL, 8); _d.fn(s);
     s.gpr[4] += 8; }
   s.gpr[2] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[0]));
   s.gpr[1] = (uint64_t)(s.gpr[7]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140701D60(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14070018BULL, 8); pes_fn_140701D60(s); s.gpr[4] += 8; }
   s.xmm[1][0] = 0; s.xmm[1][1] = 0;
   s.setv(1, PES_SSE("cvtss2sd", s.v(1), s.v(0)));
   s.setv(1, (__m128i)((__v2du)s.v(1) & (__v2du)PesState::vec((k_c142565D30))));

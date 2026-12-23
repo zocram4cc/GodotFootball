@@ -58,6 +58,7 @@ void pes_fn_1405BC7F0(PesState& s) {
     s.xmm[7][0] = (uint64_t)(s.rd(((s.gpr[4]) + (0xB8ULL)), 4)); s.xmm[7][1] = 0;
     s.setv(6, s.v(7));
     s.setv(6, PES_SSE("addss", s.v(6), PesState::vec32(k_c14259222C_w)));
+    s.wr(s.gpr[4] - 8, 0x1405BC8AAULL, 8);
     s.set_x_f32(0, pes_model_sqrtf(s.x_f32(0)));
     s.cmp_ss(s.x_f32(0), s.x_f32(6));
     s.setv(6, PesState::vec(s.rd128(((s.gpr[4]) + (0x60ULL)))));

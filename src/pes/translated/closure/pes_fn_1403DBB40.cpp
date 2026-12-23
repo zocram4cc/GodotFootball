@@ -25,7 +25,7 @@ void pes_fn_1403DBB40(PesState& s) {
   s.wr(((s.gpr[4]) + (0x50ULL)), (uint64_t)((0ULL)), 4);
   L_1403DBB63:;
   s.gpr[1] = (uint64_t)(((s.gpr[14]) + (0x8ULL)));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141F17660(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1403DBB6CULL, 8); pes_fn_141F17660(s); s.gpr[4] += 8; }
   s.gpr[8] = (uint64_t)(s.gpr[0]);
   s.gpr[3] = (uint64_t)(s.gpr[0]);
   { uint64_t _a = (uint64_t)(s.gpr[8]), _r = _a >> 32; s.gpr[8] = (uint64_t)(_r); }
@@ -51,7 +51,7 @@ void pes_fn_1403DBB40(PesState& s) {
   s.gpr[1] = (uint64_t)(((s.gpr[14]) + (0x8ULL)));
   s.gpr[8] = (uint64_t)(s.rd(((s.gpr[4]) + (0x60ULL)), 8));
   s.gpr[2] = (uint64_t)(s.gpr[3]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403DB220(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1403DBBC8ULL, 8); pes_fn_1403DB220(s); s.gpr[4] += 8; }
   { uint64_t _a = (uint64_t)(s.gpr[0]), _b = (uint64_t)(s.gpr[3]), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.zf = (_r == 0); }
   if (s.cond("nz")) goto L_1403DBB63;
   { uint64_t _r = (uint64_t)(s.rd(((s.gpr[4])), 4)) | 0ULL; s.wr(((s.gpr[4])), (uint64_t)(_r), 4); }
@@ -62,7 +62,7 @@ void pes_fn_1403DBB40(PesState& s) {
   s.gpr[8] = (uint64_t)(s.gpr[5]);
   s.gpr[2] = (uint64_t)(s.gpr[7]);
   s.gpr[1] = (uint64_t)(s.gpr[6]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403DB220(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1403DBBF1ULL, 8); pes_fn_1403DB220(s); s.gpr[4] += 8; }
   { uint64_t _a = (uint64_t)(s.gpr[0]), _b = (uint64_t)(s.gpr[7]), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.zf = (_r == 0); }
   if (s.cond("nz")) goto L_1403DBBE0;
   s.wr(((s.gpr[15])), (uint64_t)(s.gpr[3]), 8);
@@ -70,7 +70,7 @@ void pes_fn_1403DBB40(PesState& s) {
   goto L_1403DBC0F;
   L_1403DBBFE:;
   s.gpr[1] = (uint64_t)(((s.gpr[4]) + (0x50ULL)));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1415D1980(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1403DBC08ULL, 8); pes_fn_1415D1980(s); s.gpr[4] += 8; }
   goto L_1403DBB63;
   L_1403DBC0D:;
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.gpr[0] = (uint64_t)(uint32_t)(_r); }

@@ -20,7 +20,7 @@ void pes_fn_14041F2F0(PesState& s) {
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])); s.gpr[8] = (uint64_t)(uint32_t)(_r); }
   s.gpr[2] = (uint64_t)(uint32_t)(((s.gpr[8]) + (0x20ULL)));
   s.gpr[1] = (uint64_t)(((s.gpr[4]) + (0x40ULL)));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403FB410(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14041F31DULL, 8); pes_fn_1403FB410(s); s.gpr[4] += 8; }
   s.gpr[3] = (uint64_t)(s.gpr[0]);
   { uint64_t _r = (uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0]); s.zf = (_r == 0); }
   if (s.cond("z")) {
@@ -43,7 +43,7 @@ void pes_fn_14041F2F0(PesState& s) {
         if (!s.cond("z")) {
           s.wr(((s.gpr[4]) + (0x48ULL)), (uint64_t)((6ULL)), 4);
           s.gpr[1] = (uint64_t)(((s.gpr[4]) + (0x48ULL)));
-          { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403FB5B0(s); s.gpr[4] += 8; }
+          { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14041F366ULL, 8); pes_fn_1403FB5B0(s); s.gpr[4] += 8; }
           (void)0;
         }
       }
@@ -52,12 +52,12 @@ void pes_fn_14041F2F0(PesState& s) {
     { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])); s.gpr[8] = (uint64_t)(uint32_t)(_r); }
     s.gpr[2] = (uint64_t)(uint32_t)((9004ULL));
     s.gpr[1] = (uint64_t)(((s.gpr[4]) + (0x50ULL)));
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403FB410(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14041F381ULL, 8); pes_fn_1403FB410(s); s.gpr[4] += 8; }
     s.wr(((s.gpr[4]) + (0x40ULL)), (uint64_t)(s.gpr[0]), 8);
     { uint64_t _r = (uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0]); s.zf = (_r == 0); }
     if (!s.cond("z")) {
       s.gpr[1] = (uint64_t)(s.gpr[0]);
-      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14041F8E0(s); s.gpr[4] += 8; }
+      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14041F393ULL, 8); pes_fn_14041F8E0(s); s.gpr[4] += 8; }
       s.gpr[7] = (uint64_t)(s.gpr[0]);
     }
     s.wr(((s.gpr[3]) + (0x10ULL)), (uint64_t)(s.gpr[7]), 8);

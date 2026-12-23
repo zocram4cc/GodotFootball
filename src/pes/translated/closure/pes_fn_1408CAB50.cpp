@@ -19,7 +19,7 @@ void pes_fn_1408CAB50(PesState& s) {
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])); s.gpr[2] = (uint64_t)(uint32_t)(_r); }
   s.gpr[8] = (uint64_t)(uint32_t)((8500ULL));
   s.gpr[7] = (uint64_t)(s.gpr[1]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1415A1720(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1408CAB6FULL, 8); pes_fn_1415A1720(s); s.gpr[4] += 8; }
   s.gpr[0] = (uint64_t)(s.rd(0x14351AE30ULL, 8));
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[6])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[6])); s.gpr[6] = (uint64_t)(uint32_t)(_r); }
   s.wr(((s.gpr[7])), (uint64_t)(s.gpr[0]), 8);
@@ -59,7 +59,7 @@ void pes_fn_1408CAB50(PesState& s) {
   s.wr(((s.gpr[7]) + (0x191CULL)), (uint64_t)(s.gpr[6]), 8);
   s.wr(((s.gpr[7]) + (0x1924ULL)), (uint64_t)(s.gpr[6]), 8);
   s.wr(((s.gpr[7]) + (0x192CULL)), (uint64_t)(((uint64_t)(uint32_t)s.gpr[6])), 4);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1415A1720(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1408CAC3DULL, 8); pes_fn_1415A1720(s); s.gpr[4] += 8; }
   s.wr(((s.gpr[7]) + (0x1B68ULL)), (uint64_t)(s.gpr[6]), 8);
   s.gpr[0] = (uint64_t)(((s.gpr[7]) + (0x1C28ULL)));
   s.wr(((s.gpr[7]) + (0x1B8CULL)), (uint64_t)(s.gpr[6]), 8);
@@ -123,7 +123,7 @@ void pes_fn_1408CAB50(PesState& s) {
   s.wr(((s.gpr[4]) + (0x30ULL)), (uint64_t)((24ULL)), 4);
   s.gpr[2] = (uint64_t)(uint32_t)((16992ULL));
   s.gpr[1] = (uint64_t)(((s.gpr[4]) + (0x30ULL)));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403FB410(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1408CADEEULL, 8); pes_fn_1403FB410(s); s.gpr[4] += 8; }
   s.wr(((s.gpr[4]) + (0x30ULL)), (uint64_t)(s.gpr[0]), 8);
   { uint64_t _r = (uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0]); s.zf = (_r == 0); }
   if (s.cond("z")) goto L_1408CAE3A;

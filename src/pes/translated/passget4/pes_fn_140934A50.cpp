@@ -24,6 +24,7 @@ void pes_fn_140934A50(PesState& s) {
   s.setv(1, PES_SSE("mulss", s.v(1), s.v(1)));
   s.setv(0, PES_SSE("mulss", s.v(0), s.v(0)));
   s.setv(0, PES_SSE("addss", s.v(0), s.v(1)));
+  s.wr(s.gpr[4] - 8, 0x140934A89ULL, 8);
   s.set_x_f32(0, pes_model_sqrtf(s.x_f32(0)));
   s.setv(0, PES_SSE("divss", s.v(0), s.v(6)));
   s.setv(6, PesState::vec(s.rd128(((s.gpr[4]) + (0x30ULL)))));

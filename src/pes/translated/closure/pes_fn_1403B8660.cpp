@@ -24,7 +24,7 @@ void pes_fn_1403B8660(PesState& s) {
   s.gpr[6] = (uint64_t)(((0x1436ED438ULL)));
   s.wr(((s.gpr[4]) + (0x70ULL)), (uint64_t)(s.gpr[6]), 8);
   s.gpr[1] = (uint64_t)(s.gpr[6]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403DB2C0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1403B868BULL, 8); pes_fn_1403DB2C0(s); s.gpr[4] += 8; }
   (void)0;
   s.gpr[2] = (uint64_t)(s.rd(((s.gpr[3])), 8));
   s.gpr[0] = (uint64_t)((281474976710655ULL));
@@ -36,7 +36,7 @@ void pes_fn_1403B8660(PesState& s) {
   s.gpr[9] = (uint64_t)(((s.gpr[4]) + (0x60ULL)));
   s.gpr[8] = (uint64_t)(((s.gpr[4]) + (0x68ULL)));
   s.gpr[1] = (uint64_t)(s.gpr[3]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403E2080(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1403B86C6ULL, 8); pes_fn_1403E2080(s); s.gpr[4] += 8; }
   { uint64_t _r = (uint64_t)(s.gpr[0]) & (uint64_t)(s.gpr[0]); s.zf = (_r == 0); }
   if (!s.cond("z")) {
     { uint64_t _a = (uint64_t)(s.gpr[0]), _b = 18446744073709551592ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[0] = (uint64_t)(_r); }
@@ -61,11 +61,11 @@ void pes_fn_1403B8660(PesState& s) {
     s.gpr[1] = (uint64_t)(s.rd(((s.gpr[1]) + (0x10ULL)), 8));
     s.wr(((s.gpr[7])), (uint64_t)(s.gpr[1]), 8);
     { uint64_t _a = (uint64_t)(s.gpr[1]), _b = 12ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[1] = (uint64_t)(_r); }
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403DB250(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1403B871BULL, 8); pes_fn_1403DB250(s); s.gpr[4] += 8; }
     s.gpr[3] = (s.gpr[3] & 0xFFFFFFFFFFFFFF00ULL) | ((uint64_t)(uint8_t)((1ULL)));
   }
   s.gpr[1] = (uint64_t)(s.gpr[6]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403DB410(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1403B8729ULL, 8); pes_fn_1403DB410(s); s.gpr[4] += 8; }
   (void)0;
   s.gpr[0] = (uint64_t)(uint32_t)(((uint64_t)(uint8_t)(s.gpr[3] >> 0)));
   { uint64_t _a = (uint64_t)(s.gpr[4]), _b = 64ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[4] = (uint64_t)(_r); }

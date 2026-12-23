@@ -55,7 +55,7 @@ void pes_fn_141EB30C0(PesState& s) {
   s.setv(7, PES_SSE("subss", s.v(7), s.v(1)));
   s.setv(10, PES_SSE("mulss", s.v(10), s.v(0)));
   s.setv(9, PES_SSE("mulss", s.v(9), s.v(0)));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141EB3220(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x141EB3182ULL, 8); pes_fn_141EB3220(s); s.gpr[4] += 8; }
   s.setv(0, PES_SSE("subss", s.v(0), PesState::vec32(k_c142565600_w)));
   s.gpr[0] = (uint64_t)(uint32_t)(((s.gpr[11]) + (0ULL - 0x1ULL)));
   s.gpr[11] = (uint64_t)(((s.gpr[4]) + (0x90ULL)));

@@ -29,11 +29,11 @@ void pes_fn_140591A10(PesState& s) {
   s.xmm[8][0] = (uint64_t)(s.rd(((s.gpr[1]) + (0x8ULL)), 4)); s.xmm[8][1] = 0;
   s.wrv(((s.gpr[4]) + (0x20ULL)), s.v(9));
   s.xmm[9][0] = (uint64_t)(s.rd(((s.gpr[1])), 4)); s.xmm[9][1] = 0;
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92C80(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140591A55ULL, 8); pes_fn_140A92C80(s); s.gpr[4] += 8; }
   s.xmm[1][0] = (uint64_t)(k_c14256AE1C_w); s.xmm[1][1] = 0;
   s.setv(7, s.v(0));
   s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[3])), 4)); s.xmm[0][1] = 0;
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92C80(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140591A69ULL, 8); pes_fn_140A92C80(s); s.gpr[4] += 8; }
   s.gpr[3] = (uint64_t)(s.rd(((s.gpr[4]) + (0x60ULL)), 8));
   s.setv(1, s.v(7));
   s.setv(7, PES_SSE("mulss", s.v(7), s.v(8)));

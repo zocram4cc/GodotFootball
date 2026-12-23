@@ -40,7 +40,7 @@ void pes_fn_14080EBA0(PesState& s) {
   s.wrv(((s.gpr[4]) + (0x20ULL)), s.v(9));
   s.setv(8, s.v(2));
   s.setv(7, s.v(3));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141E5CA20(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14080EBDEULL, 8); pes_fn_141E5CA20(s); s.gpr[4] += 8; }
   s.xmm[1][0] = (uint64_t)(k_c142598578_w); s.xmm[1][1] = 0;
   s.gpr[7] = (uint64_t)(s.gpr[0]);
   s.cmp_ss(s.x_f32(1), s.x_f32(8));
@@ -60,6 +60,7 @@ void pes_fn_14080EBA0(PesState& s) {
   s.xmm[1][0] = (uint64_t)(s.rd(((s.gpr[0]) + (0x64ULL)), 4)); s.xmm[1][1] = 0;
   s.setv(1, PES_SSE("addss", s.v(1), s.v(0)));
   s.setv(0, s.v(8));
+  s.wr(s.gpr[4] - 8, 0x14080EC2DULL, 8);
   s.set_x_f32(0, pes_model_powf(s.x_f32(0), s.x_f32(1)));
   s.cmp_ss(s.x_f32(9), s.x_f32(7));
   s.setv(2, s.v(0));
@@ -89,7 +90,7 @@ void pes_fn_14080EBA0(PesState& s) {
   }
   s.gpr[2] = (uint64_t)(((s.gpr[4]) + (0x80ULL)));
   s.gpr[1] = (uint64_t)(s.gpr[3]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A8F7C0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14080ECB6ULL, 8); pes_fn_140A8F7C0(s); s.gpr[4] += 8; }
   s.gpr[6] = (uint64_t)(s.rd(((s.gpr[4]) + (0x68ULL)), 8));
   s.gpr[0] = (uint64_t)(s.gpr[3]);
   s.gpr[3] = (uint64_t)(s.rd(((s.gpr[4]) + (0x60ULL)), 8));

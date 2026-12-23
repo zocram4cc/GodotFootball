@@ -17,7 +17,7 @@ void pes_fn_1405082A0(PesState& s) {
   static constexpr uint32_t k_c14259BDEC_w = 0x40C00000U;
   static constexpr float k_c14259BDEC_f = 6.0f; // 6.0;
   { uint64_t _a = (uint64_t)(s.gpr[4]), _b = 40ULL, _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[4] = (uint64_t)(_r); }
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141E532D0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1405082A9ULL, 8); pes_fn_141E532D0(s); s.gpr[4] += 8; }
   s.setv(0, PES_SSE("divss", s.v(0), PesState::vec32(k_c14259BDEC_w)));
   s.setv(0, PES_SSE("subss", s.v(0), PesState::vec32(k_c14256AE1C_w)));
   s.gpr[0] = (uint64_t)(PES_SSE_G(uint64_t, "cvttss2si", s.v(0)));

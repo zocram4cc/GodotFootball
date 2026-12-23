@@ -42,7 +42,7 @@ void pes_fn_14038BA80(PesState& s) {
   s.wr(((s.gpr[8]) + (0x18ULL)), (uint64_t)(s.gpr[0]), 8);
   s.wr(((s.gpr[8]) + (0x20ULL)), (uint64_t)(s.gpr[2]), 8);
   s.gpr[8] = (uint64_t)(uint32_t)(((s.gpr[9]) + (0x3CULL)));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14038F3A0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14038BAE4ULL, 8); pes_fn_14038F3A0(s); s.gpr[4] += 8; }
   s.gpr[0] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[6]));
   s.wr(((s.gpr[7]) + (0x2CULL)), (uint64_t)(((uint64_t)(uint32_t)s.gpr[14])), 4);
   { uint64_t _a = (uint64_t)(s.gpr[4]), _b = 32ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[4] = (uint64_t)(_r); }
@@ -83,14 +83,14 @@ void pes_fn_14038BA80(PesState& s) {
   L_14038BB46:;
   s.gpr[2] = (uint64_t)(s.gpr[14]);
   s.gpr[1] = (uint64_t)(s.gpr[7]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14038BE40(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14038BB51ULL, 8); pes_fn_14038BE40(s); s.gpr[4] += 8; }
   goto L_14038BBA7;
   L_14038BB53:;
   { uint64_t _r = (uint64_t)(s.gpr[5]) & (uint64_t)(s.gpr[5]); s.zf = (_r == 0); }
   if (s.cond("z")) goto L_14038BB68;
   s.gpr[2] = (uint64_t)(s.gpr[5]);
   s.gpr[1] = (uint64_t)(s.gpr[15]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14038BD40(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14038BB63ULL, 8); pes_fn_14038BD40(s); s.gpr[4] += 8; }
   s.wr(((s.gpr[7]) + (0x28ULL)), (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])), 4);
   goto L_14038BBA7;
   L_14038BB68:;
@@ -107,7 +107,7 @@ void pes_fn_14038BA80(PesState& s) {
   s.gpr[8] = (uint64_t)(((s.gpr[7]) + (0x8ULL)));
   s.gpr[2] = (uint64_t)(s.gpr[5]);
   s.gpr[1] = (uint64_t)(s.gpr[15]);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14038BEC0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14038BB8EULL, 8); pes_fn_14038BEC0(s); s.gpr[4] += 8; }
   goto L_14038BB92;
   L_14038BB90:;
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.gpr[0] = (uint64_t)(uint32_t)(_r); }

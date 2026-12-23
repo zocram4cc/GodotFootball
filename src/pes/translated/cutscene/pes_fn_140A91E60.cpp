@@ -37,11 +37,11 @@ void pes_fn_140A91E60(PesState& s) {
   s.wrv(((s.gpr[4]) + (0x20ULL)), s.v(11));
   s.setv(10, s.v(2));
   s.setv(11, s.v(3));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92C80(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140A91EC7ULL, 8); pes_fn_140A92C80(s); s.gpr[4] += 8; }
   s.setv(8, s.v(0));
   s.setv(1, s.v(9));
   s.setv(0, s.v(6));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A92C80(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140A91ED7ULL, 8); pes_fn_140A92C80(s); s.gpr[4] += 8; }
   s.setv(6, PesState::vec(s.rd128(((s.gpr[4]) + (0x70ULL)))));
   s.setv(9, PES_SSE("subss", s.v(9), s.v(8)));
   s.setv(5, s.v(0));

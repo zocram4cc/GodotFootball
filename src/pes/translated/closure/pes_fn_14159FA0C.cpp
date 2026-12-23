@@ -36,11 +36,12 @@ void pes_fn_14159FA0C(PesState& s) {
   { uint64_t _a = (uint64_t)(s.gpr[7]), _b = (uint64_t)(s.gpr[14]), _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[7] = (uint64_t)(_r); }
   s.wr(((s.gpr[4]) + (0x60ULL)), (uint64_t)(s.gpr[7]), 8);
   s.gpr[1] = (uint64_t)(s.gpr[6]);
+  s.wr(s.gpr[4] - 8, 0x14159FA5FULL, 8);
   /* stub: engine-noop, no effect on the success path */
   s.gpr[1] = (uint64_t)(s.gpr[7]);
   { uint64_t _t = (uint64_t)(s.gpr[6]); PesDispatch _d = pes_dispatch_lookup(_t);
     if (_d.fn == 0) pes_dispatch_missing(_t);
-    s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); _d.fn(s);
+    s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14159FA64ULL, 8); _d.fn(s);
     s.gpr[4] += 8; }
   goto L_14159FA3F;
   L_14159FA66:;

@@ -80,7 +80,7 @@ void pes_fn_1423B90E0(PesState& s) {
   s.wrv(((s.gpr[4]) + (0x50ULL)), s.v(14));
   s.wrv(((s.gpr[4]) + (0x40ULL)), s.v(15));
   s.wr(((s.gpr[4]) + (0x20ULL)), s.xmm[0][0], 4);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1423B9030(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1423B9130ULL, 8); pes_fn_1423B9030(s); s.gpr[4] += 8; }
   s.setv(9, PesState::vec((k_c142552690)));
   s.xmm[13][0] = 0; s.xmm[13][1] = 0;
   s.setv(15, PesState::vec(s.rd128(((s.gpr[3]) + (0x30ULL)))));

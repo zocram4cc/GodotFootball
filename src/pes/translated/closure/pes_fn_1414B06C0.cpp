@@ -25,13 +25,13 @@ void pes_fn_1414B06C0(PesState& s) {
   { uint64_t _a = (uint64_t)(s.gpr[4]), _b = 32ULL, _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[4] = (uint64_t)(_r); }
   s.gpr[7] = (uint64_t)(s.gpr[1]);
   { uint64_t _a = (uint64_t)(s.gpr[1]), _b = 88ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[1] = (uint64_t)(_r); }
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403FF430(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1414B06E5ULL, 8); pes_fn_1403FF430(s); s.gpr[4] += 8; }
   s.gpr[6] = (uint64_t)(s.rd(((s.gpr[7]) + (0x48ULL)), 8));
   s.gpr[9] = (uint64_t)(((s.gpr[4]) + (0x38ULL)));
   s.gpr[2] = (uint64_t)(s.gpr[6]);
   s.gpr[1] = (uint64_t)(((s.gpr[7]) + (0x48ULL)));
   s.gpr[8] = (uint64_t)(s.rd(((s.gpr[6]) + (0x8ULL)), 8));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14149A5A0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1414B06FEULL, 8); pes_fn_14149A5A0(s); s.gpr[4] += 8; }
   s.gpr[2] = (uint64_t)(s.gpr[0]);
   s.gpr[1] = (uint64_t)((768614336404564649ULL));
   s.gpr[0] = (uint64_t)(s.rd(((s.gpr[7]) + (0x50ULL)), 8));
@@ -41,7 +41,7 @@ void pes_fn_1414B06C0(PesState& s) {
   s.gpr[1] = (uint64_t)(((0x142546738ULL)));
   { uint64_t _t = (uint64_t)(k_c14252FA28_q); PesDispatch _d = pes_dispatch_lookup(_t);
     if (_d.fn == 0) pes_dispatch_missing(_t);
-    s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); _d.fn(s);
+    s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1414B0725ULL, 8); _d.fn(s);
     s.gpr[4] += 8; }
   __builtin_trap();
   L_1414B0726:;
@@ -51,7 +51,7 @@ void pes_fn_1414B06C0(PesState& s) {
   s.wr(((s.gpr[6]) + (0x8ULL)), (uint64_t)(s.gpr[2]), 8);
   s.gpr[0] = (uint64_t)(s.rd(((s.gpr[2]) + (0x8ULL)), 8));
   s.wr(((s.gpr[0])), (uint64_t)(s.gpr[2]), 8);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403FF490(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1414B0741ULL, 8); pes_fn_1403FF490(s); s.gpr[4] += 8; }
   s.gpr[1] = (uint64_t)(((s.gpr[7]) + (0x88ULL)));
   s.gpr[3] = (uint64_t)(s.rd(((s.gpr[4]) + (0x30ULL)), 8));
   s.gpr[5] = (uint64_t)(s.rd(((s.gpr[4]) + (0x40ULL)), 8));

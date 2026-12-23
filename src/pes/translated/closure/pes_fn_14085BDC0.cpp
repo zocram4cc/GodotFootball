@@ -43,7 +43,7 @@ void pes_fn_14085BDC0(PesState& s) {
   if (s.cond("be")) {
     s.wrv(((s.gpr[4]) + (0x30ULL)), s.v(6));
     s.xmm[6][0] = (uint64_t)(s.rd(((s.gpr[2])), 4)); s.xmm[6][1] = 0;
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141E532D0(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14085BE17ULL, 8); pes_fn_141E532D0(s); s.gpr[4] += 8; }
     s.setv(0, PES_SSE("mulss", s.v(0), PesState::vec32(k_c14259A764_w)));
     s.xmm[1][0] = 0; s.xmm[1][1] = 0;
     s.setv(0, PES_SSE("mulss", s.v(0), PesState::vec32(k_c14259A764_w)));

@@ -36,6 +36,7 @@ void pes_fn_14088D7C0(PesState& s) {
     s.setv(7, PES_SSE("mulss", s.v(7), PesState::vec32(k_c142609F68_w)));
     s.setv(7, PES_SSE("addss", s.v(7), PesState::vec32(k_c142565600_w)));
     s.setv(0, s.v(7));
+    s.wr(s.gpr[4] - 8, 0x14088D7FFULL, 8);
     s.set_x_f32(0, pes_model_floorf(s.x_f32(0)));
     s.setv(7, PES_SSE("subss", s.v(7), s.v(0)));
     s.setv(7, PES_SSE("subss", s.v(7), PesState::vec32(k_c142565600_w)));
@@ -46,6 +47,7 @@ void pes_fn_14088D7C0(PesState& s) {
       s.setv(7, PES_SSE("mulss", s.v(7), PesState::vec32(k_c142609F68_w)));
       s.setv(7, PES_SSE("addss", s.v(7), PesState::vec32(k_c142565600_w)));
       s.setv(0, s.v(7));
+      s.wr(s.gpr[4] - 8, 0x14088D7FFULL, 8);
       s.set_x_f32(0, pes_model_floorf(s.x_f32(0)));
       s.setv(7, PES_SSE("subss", s.v(7), s.v(0)));
       s.setv(7, PES_SSE("subss", s.v(7), PesState::vec32(k_c142565600_w)));

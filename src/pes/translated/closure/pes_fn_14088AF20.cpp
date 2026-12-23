@@ -44,9 +44,11 @@ void pes_fn_14088AF20(PesState& s) {
       s.cmp_ss(s.x_f32(0), s.x_f32(1));
       if (s.cond("c")) {
         s.setv(0, s.v(1));
+        s.wr(s.gpr[4] - 8, 0x14088AFA5ULL, 8);
         s.set_x_f32(0, pes_model_asinf(s.x_f32(0)));
         s.setv(0, (__m128i)((__v2du)s.v(0) ^ (__v2du)PesState::vec((k_c1425656D0))));
         s.wr(((s.gpr[3]) + (0x34ULL)), s.xmm[0][0], 4);
+        s.wr(s.gpr[4] - 8, 0x14088AFB6ULL, 8);
         s.set_x_f32(0, pes_model_cosf(s.x_f32(0)));
         s.cmp_ss(s.x_f32(0), k_c14260AAE0_f);
         s.wr(((s.gpr[3]) + (0x40ULL)), s.xmm[0][0], 4);

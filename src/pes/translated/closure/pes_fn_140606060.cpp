@@ -338,7 +338,7 @@ void pes_fn_140606060(PesState& s) {
                 } else {
                   s.gpr[2] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[7]));
                   s.gpr[1] = (uint64_t)(s.gpr[14]);
-                  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1406065B0(s); s.gpr[4] += 8; }
+                  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140606327ULL, 8); pes_fn_1406065B0(s); s.gpr[4] += 8; }
                   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.gpr[0] = (uint64_t)(uint32_t)(_r); }
                   s.setv(6, s.v(0));
                   s.wr(((s.gpr[5]) + (0ULL - 0x20ULL)), (uint64_t)(s.gpr[0]), 8);
@@ -547,7 +547,7 @@ void pes_fn_140606060(PesState& s) {
       s.wr(((s.gpr[5]) + (0ULL - 0x24ULL)), (uint64_t)(((uint64_t)(uint32_t)s.gpr[3])), 4);
       s.wr(((s.gpr[5]) + (0ULL - 0x20ULL)), (uint64_t)((65792ULL)), 4);
       s.wr(((s.gpr[5]) + (0ULL - 0x1CULL)), (uint64_t)((65793ULL)), 8);
-      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140609970(s); s.gpr[4] += 8; }
+      { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140606118ULL, 8); pes_fn_140609970(s); s.gpr[4] += 8; }
       { uint64_t _r = (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))) & (uint64_t)(((uint64_t)(uint8_t)(s.gpr[0] >> 0))); s.zf = (_r == 0); }
       s.gpr[1] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[3]));
       s.gpr[2] = (uint64_t)(uint32_t)((2ULL));
@@ -572,7 +572,7 @@ void pes_fn_140606060(PesState& s) {
     }
     s.gpr[1] = (uint64_t)(s.rd(0x1436F3DC8ULL, 8));
     s.gpr[2] = (uint64_t)(uint32_t)(((uint64_t)(uint32_t)s.gpr[7]));
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A48A10(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14060656AULL, 8); pes_fn_140A48A10(s); s.gpr[4] += 8; }
     s.gpr[1] = (uint64_t)(s.rd(((s.gpr[14]) + (0x8ULL)), 8));
     s.gpr[2] = (uint64_t)(uint32_t)((((int64_t)(((uint64_t)(s.rd(((s.gpr[1]) + (0x254ULL)), 1)) << 56))) >> 56));
     s.xmm[0][0] = (uint64_t)(((uint64_t)(uint32_t)s.gpr[2])); s.xmm[0][1] = 0;

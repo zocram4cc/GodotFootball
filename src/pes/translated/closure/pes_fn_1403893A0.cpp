@@ -16,6 +16,9 @@ void pes_fn_1403893A0(PesState& s) {
   if (s.cond("nz")) goto L_1403893AD;
   return;
   L_1403893AD:;
-  __builtin_trap(); /* UNRESOLVED JMP rax */
+  { uint64_t _t = (uint64_t)(s.gpr[0]); PesDispatch _d = pes_dispatch_lookup(_t);
+    if (_d.fn == 0) pes_dispatch_missing(_t);
+    _d.fn(s); }
+  return;
   { pes_fn_143E00FF0(s); return; }
 }

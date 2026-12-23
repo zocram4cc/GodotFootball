@@ -125,6 +125,7 @@ void pes_fn_1423ABB80(PesState& s) {
   s.wrv(((s.gpr[0]) + ((s.gpr[1])*8ULL)), s.v(7));
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[4]) + (0x20ULL)), 8));
   { uint64_t _r = (uint64_t)(s.gpr[1]) ^ (uint64_t)(s.gpr[4]); s.gpr[1] = (uint64_t)(_r); }
+  s.wr(s.gpr[4] - 8, 0x1423ABCFAULL, 8);
   /* stub: engine-noop, no effect on the success path */
   s.gpr[6] = (uint64_t)(s.rd(((s.gpr[4]) + (0x70ULL)), 8));
   s.setv(6, PesState::vec(s.rd128(((s.gpr[4]) + (0x40ULL)))));

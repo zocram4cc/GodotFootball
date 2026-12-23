@@ -31,7 +31,7 @@ void pes_fn_1406AFF30(PesState& s) {
   }
   s.cmp_ss(s.x_f32(0), s.x_f32(2));
   if (!s.cond("c")) {
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141E532D0(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1406AFF5AULL, 8); pes_fn_141E532D0(s); s.gpr[4] += 8; }
     s.setv(2, s.v(0));
   }
   s.setv(2, PES_SSE("divss", s.v(2), PesState::vec32(k_c14259A764_w)));

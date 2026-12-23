@@ -28,6 +28,7 @@ void pes_fn_140898D30(PesState& s) {
   } else {
     s.xmm[0][0] = (uint64_t)(s.rd(((s.gpr[1]) + (0x10ULL)), 4)); s.xmm[0][1] = 0;
     s.setv(0, PES_SSE("mulss", s.v(0), PesState::vec32(k_c142565600_w)));
+    s.wr(s.gpr[4] - 8, 0x140898D58ULL, 8);
     s.set_x_f32(0, pes_model_tanf(s.x_f32(0)));
     { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[7])) | 1ULL; s.gpr[7] = (uint64_t)(uint32_t)(_r); }
     s.wr(((s.gpr[3]) + (0x14ULL)), s.xmm[0][0], 4);

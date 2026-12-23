@@ -30,6 +30,7 @@ void pes_fn_1404BAE20(PesState& s) {
     s.setv(0, PES_SSE("addss", s.v(0), PesState::vec32(k_c14259858C_w)));
   }
   s.setv(0, PES_SSE("mulss", s.v(0), PesState::vec32(k_c1425A0C48_w)));
+  s.wr(s.gpr[4] - 8, 0x1404BAE5CULL, 8);
   s.set_x_f32(0, pes_model_tanf(s.x_f32(0)));
   s.setv(0, PES_SSE("mulss", s.v(0), s.v(6)));
   s.setv(6, PesState::vec(s.rd128(((s.gpr[4]) + (0x20ULL)))));

@@ -25,7 +25,7 @@ void pes_fn_140289FA0(PesState& s) {
   s.gpr[1] = (uint64_t)(((0x1436CF8C0ULL)));
   s.wr(((s.gpr[0]) + (0ULL - 0x40ULL)), (uint64_t)(s.gpr[1]), 8);
   s.gpr[2] = (uint64_t)(((s.gpr[0]) + (0ULL - 0x38ULL)));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403DC850(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140289FD5ULL, 8); pes_fn_1403DC850(s); s.gpr[4] += 8; }
   (void)0;
   s.wr(((s.gpr[4]) + (0x48ULL)), (uint64_t)(s.gpr[6]), 8);
   s.wr(((s.gpr[4]) + (0x50ULL)), (uint64_t)(s.gpr[3]), 8);
@@ -35,7 +35,7 @@ void pes_fn_140289FA0(PesState& s) {
   s.gpr[9] = (uint64_t)(((s.gpr[4]) + (0x48ULL)));
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])); s.gpr[8] = (uint64_t)(uint32_t)(_r); }
   s.gpr[2] = (uint64_t)(((s.gpr[4]) + (0x58ULL)));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1402873A0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14028A002ULL, 8); pes_fn_1402873A0(s); s.gpr[4] += 8; }
   { uint64_t _a = (uint64_t)(s.rd(((s.gpr[7]) + (0x40ULL)), 4)), _b = 2ULL, _r = (_a - _b) & 0xFFFFFFFFULL; s.zf = (_r == 0); }
   if (!s.cond("nz")) {
     s.wr(((s.gpr[4]) + (0x48ULL)), (uint64_t)(s.gpr[6]), 8);
@@ -45,7 +45,7 @@ void pes_fn_140289FA0(PesState& s) {
     s.gpr[1] = (uint64_t)(s.gpr[3]);
     { uint64_t _t = (uint64_t)(s.rd(((s.gpr[0]) + (0x10ULL)), 8)); PesDispatch _d = pes_dispatch_lookup(_t);
       if (_d.fn == 0) pes_dispatch_missing(_t);
-      s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); _d.fn(s);
+      s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14028A020ULL, 8); _d.fn(s);
       s.gpr[4] += 8; }
     s.wr(((s.gpr[3]) + (0x8ULL)), (uint64_t)((1ULL)), 1);
   }
@@ -53,7 +53,7 @@ void pes_fn_140289FA0(PesState& s) {
   if (!s.cond("l")) {
     s.gpr[2] = (uint64_t)(((s.gpr[4]) + (0x80ULL)));
     s.gpr[1] = (uint64_t)(s.rd(((s.gpr[4]) + (0x38ULL)), 8));
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_1403DC890(s); s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14028A03DULL, 8); pes_fn_1403DC890(s); s.gpr[4] += 8; }
     (void)0;
   }
   s.gpr[11] = (uint64_t)(((s.gpr[4]) + (0x70ULL)));

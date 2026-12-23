@@ -59,7 +59,7 @@ void pes_fn_14089DB70(PesState& s) {
   s.setv(3, s.v(2));
   s.setv(9, PES_SSE("maxss", s.v(9), s.v(8)));
   s.setv(2, s.v(9));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14089DCD0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14089DBF8ULL, 8); pes_fn_14089DCD0(s); s.gpr[4] += 8; }
   s.cmp_ss(s.x_f32(8), s.x_f32(6));
   if (!s.cond("a")) {
     s.setv(6, s.v(7));

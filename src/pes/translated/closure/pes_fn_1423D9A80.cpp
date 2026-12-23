@@ -13,7 +13,7 @@ void pes_fn_1423D9A80(PesState& s) {
   { uint64_t _a = (uint64_t)(s.gpr[4]), _b = 40ULL, _r = (_a - _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[4] = (uint64_t)(_r); }
   { uint64_t _a = (uint64_t)(s.rd(((s.gpr[1]) + (0x8ULL)), 1)), _b = 0ULL, _r = (_a - _b) & 0xFFULL; s.zf = (_r == 0); }
   if (s.cond("nz")) {
-    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); const uint64_t _R = s.gpr[4], _l = s.gpr[1]; s.wr(_R - 8, s.gpr[6], 8); s.wr(_R - 16, s.gpr[3], 8); const uint32_t _b = (uint32_t)s.rd(_l, 4); if ((_b & 1u) == 0 || (_b & 0xFFFEu) != 0) __builtin_trap(); const uint32_t _e = _b & 0xFFFEu; s.wr(_l, (uint64_t)_e, 4); s.gpr[0] = _b; s.gpr[2] = _e; s.gpr[4] += 8; }
+    { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1423D9A9AULL, 8); const uint64_t _R = s.gpr[4], _l = s.gpr[1]; s.wr(_R - 8, s.gpr[6], 8); s.wr(_R - 16, s.gpr[3], 8); const uint32_t _b = (uint32_t)s.rd(_l, 4); if ((_b & 1u) == 0 || (_b & 0xFFFEu) != 0) __builtin_trap(); const uint32_t _e = _b & 0xFFFEu; s.wr(_l, (uint64_t)_e, 4); s.gpr[0] = _b; s.gpr[2] = _e; s.gpr[4] += 8; }
     { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[0])); s.gpr[0] = (uint64_t)(uint32_t)(_r); }
     { uint64_t _a = (uint64_t)(s.gpr[4]), _b = 40ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[4] = (uint64_t)(_r); }
     return;

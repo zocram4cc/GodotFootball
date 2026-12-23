@@ -53,7 +53,7 @@ void pes_fn_14172D4F0(PesState& s) {
   s.setv(5, PES_SSE("addps", s.v(5), PesState::vec(s.rd128(((s.gpr[2]) + (0x30ULL))))));
   s.gpr[2] = (uint64_t)(((s.gpr[0]) + (0ULL - 0x68ULL)));
   s.wrv(((s.gpr[0]) + (0ULL - 0x68ULL)), s.v(5));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14172D230(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x14172D59CULL, 8); pes_fn_14172D230(s); s.gpr[4] += 8; }
   s.setv(6, PesState::vec(s.rd128(((s.gpr[4]) + (0x70ULL)))));
   s.setv(7, PesState::vec(s.rd128(((s.gpr[4]) + (0x60ULL)))));
   s.setv(8, PesState::vec(s.rd128(((s.gpr[4]) + (0x50ULL)))));

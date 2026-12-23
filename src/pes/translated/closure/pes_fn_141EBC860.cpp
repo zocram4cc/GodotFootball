@@ -57,6 +57,7 @@ void pes_fn_141EBC860(PesState& s) {
   if (s.cond("l")) goto L_141EBC8E0;
   s.gpr[1] = (uint64_t)(s.rd(((s.gpr[4]) + (0x10ULL)), 8));
   { uint64_t _r = (uint64_t)(s.gpr[1]) ^ (uint64_t)(s.gpr[4]); s.gpr[1] = (uint64_t)(_r); }
+  s.wr(s.gpr[4] - 8, 0x141EBC921ULL, 8);
   /* stub: engine-noop, no effect on the success path */
   s.setv(6, PesState::vec(s.rd128(((s.gpr[4]) + (0x30ULL)))));
   s.setv(7, PesState::vec(s.rd128(((s.gpr[4]) + (0x20ULL)))));

@@ -76,7 +76,7 @@ void pes_fn_140723DE0(PesState& s) {
   if (s.cond("a")) goto L_140723EA3;
   s.setv(1, s.v(6));
   s.setv(0, s.v(8));
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_14043A0A0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140723E51ULL, 8); pes_fn_14043A0A0(s); s.gpr[4] += 8; }
   s.xmm[1][0] = 0; s.xmm[1][1] = 0;
   s.cmp_ss(s.x_f32(8), s.x_f32(1));
   if (s.cond("be")) goto L_140723EEB;

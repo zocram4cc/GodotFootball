@@ -40,7 +40,7 @@ void pes_fn_1406EC2A0(PesState& s) {
   s.gpr[0] = (uint64_t)(s.rd(((s.gpr[1])), 8));
   { uint64_t _t = (uint64_t)(s.rd(((s.gpr[0]) + (0x18ULL)), 8)); PesDispatch _d = pes_dispatch_lookup(_t);
     if (_d.fn == 0) pes_dispatch_missing(_t);
-    s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); _d.fn(s);
+    s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1406EC2E1ULL, 8); _d.fn(s);
     s.gpr[4] += 8; }
   s.gpr[3] = (uint64_t)(uint32_t)((10ULL));
   s.gpr[9] = (uint64_t)(uint32_t)(s.rd(((s.gpr[0])), 2));
@@ -73,7 +73,7 @@ void pes_fn_1406EC2A0(PesState& s) {
   s.setv(7, PES_SSE("mulss", s.v(7), PesState::vec32(k_c1425A8A28_w)));
   if (s.cond("p")) goto L_1406EC35F;
   if (s.cond("nz")) goto L_1406EC35F;
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_141E532D0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1406EC35BULL, 8); pes_fn_141E532D0(s); s.gpr[4] += 8; }
   s.setv(8, s.v(0));
   L_1406EC35F:;
   s.gpr[0] = (uint64_t)(uint32_t)(s.rd(((s.gpr[7]) + (0x420ULL)), 4));

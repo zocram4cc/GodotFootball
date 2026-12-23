@@ -24,6 +24,8 @@ import struct
 
 IMAGE_BASE = 0x140000000
 MAX_RANGE = 0x10000  # bytes of one range decoded (1405DC350 spans > 0x2000); an entry over MAX_FN is corrupt
+HEADER_BYTES = 0x1000  # the image's headers, below its first section: no table lies there
+MAX_UNCHECKED_CASES = 256
 MAX_FN = 0x100000
 UNW_FLAG_CHAININFO = 0x20  # flag 4 in the high five bits of the UNWIND_INFO's first byte
 # A range whose last instruction is one of these does not fall into the entry after it. A call may be a noreturn call
@@ -52,6 +54,18 @@ def known_starts():
         with open(LEDGER, encoding="utf8") as f:
             KNOWN = frozenset(int(k, 16) for k in json.load(f)["functions"])
     return KNOWN
+
+
+def table_run(word_bytes, is_case):
+    """The length of a switch's dword table that no bounds check gives (an index masked with `and`, or checked by another branch): its
+    entries as long as they name a case. An entry too many is harmless: the emitted switch compares the entry, not the index."""
+    n = 0
+    while n < MAX_UNCHECKED_CASES:
+        raw = word_bytes(n)
+        if len(raw) < 4 or not is_case(struct.unpack("<I", raw)[0]):
+            break
+        n += 1
+    return n
 
 
 class Pdata:
@@ -285,22 +299,36 @@ class Pdata:
                     except ValueError:
                         pass
                 break
-        if base_va is None or load is None or count is None:
+        if load is None or base is None:
             return []
         disp = int(load.group(5), 16) * (-1 if load.group(4) == "-" else 1) if load.group(5) else 0
+        # The nearest write above can belong to another path, or the `lea` sit past the window (0x142399F40). The compiler's tables are
+        # all relative to the image base, so that is the base then, when every entry it gives lies near the jump.
+        guessed = base_va is None
+        if guessed:
+            base_va = IMAGE_BASE
+            if disp < HEADER_BYTES:
+                return []
         n = count
         map_va = None
-        for i in prev[:16]:  # a byte map feeds the dword table index: the table holds max(map) + 1 words
+        for i in prev[:16] if count is not None else ():  # a byte map feeds the dword table index: the table holds max(map) + 1 words
             m = _IDX_MEM.search(i.op_str) if i.mnemonic in ("movzx", "movsx", "movsxd") else None
-            if m and not m.group(3) and _PARENT.get(m.group(1)) == base and m.group(5):
+            if m and not m.group(3) and base in (_PARENT.get(m.group(1)), _PARENT.get(m.group(2))) and m.group(5):
                 map_va = base_va + int(m.group(5), 16) * (-1 if m.group(4) == "-" else 1)
                 n = max(self.read(map_va, count)) + 1
                 break
+        if n is None:
+            n = table_run(lambda k: self.read(base_va + disp + 4 * k, 4), lambda w: abs(base_va + w - jmp.address) < MAX_RANGE)
+        raw = self.read(base_va + disp, 4 * n)
+        if n == 0 or len(raw) < 4 * n:
+            return []
+        targets = [base_va + w for w in struct.unpack("<%dI" % n, raw)]
+        if guessed and not all(abs(t - jmp.address) < MAX_RANGE for t in targets):
+            return []
         if map_va is not None:
             data.append((map_va, map_va + count))  # the byte map: count bytes, data
         data.append((base_va + disp, base_va + disp + 4 * n))  # the dword table: n words, data
-        words = struct.unpack("<%dI" % n, self.read(base_va + disp, 4 * n))
-        return [base_va + w for w in words]
+        return targets
 
     def _md_get(self):
         if self._md is None:

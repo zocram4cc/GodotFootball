@@ -21,7 +21,7 @@ void pes_fn_140A92360(PesState& s) {
   s.wr(((s.gpr[4]) + (0x24ULL)), s.xmm[2][0], 4);
   s.wr(((s.gpr[4]) + (0x28ULL)), s.xmm[3][0], 4);
   s.wr(((s.gpr[1]) + (0x3CULL)), (uint64_t)((1065353216ULL)), 4);
-  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0ULL, 8); pes_fn_140A91FE0(s); s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x140A92397ULL, 8); pes_fn_140A91FE0(s); s.gpr[4] += 8; }
   { uint64_t _a = (uint64_t)(s.gpr[4]), _b = 56ULL, _r = (_a + _b) & 0xFFFFFFFFFFFFFFFFULL; s.gpr[4] = (uint64_t)(_r); }
   return;
 }
