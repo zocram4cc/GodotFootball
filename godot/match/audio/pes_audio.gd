@@ -21,14 +21,18 @@ func start(scene: Node) -> void:
 	for wave: AudioStreamWAV in _audio.bed():
 		_play(wave, null)
 
-func logic_frame() -> void:
+## Returns the names of the cues of this logic frame: PES's crowd animation answers them too.
+func logic_frame() -> PackedStringArray:
+	var cues := PackedStringArray()
 	if _match == null:
-		return
+		return cues
 	for sound: Dictionary in _audio.frame(_match):
+		cues.append(sound.cue)
 		for wave: AudioStreamWAV in sound.waves:
 			_play(wave, sound.position)
 		if _log:
 			print("SOUND frame %d cue %s waves %d drawn %d" % [_match.frame_number(), sound.cue, sound.waves.size(), Engine.get_process_frames()])
+	return cues
 
 ## A position of null is the crowd all around.
 func _play(wave: AudioStreamWAV, position: Variant) -> void:

@@ -30,7 +30,7 @@ constexpr uint32_t kRefWave = 1, kRefSynth = 2, kRefSequence = 3, kRefRegion = 7
 constexpr uint32_t kPlayAll = 0, kPlayInTurn = 1, kPlayRandomNoRepeat = 4, kPlaySelected = 7;
 // The selector labels of an ordinary match (PES2021.acf SelectorTable: Match_Cheer, Weather).
 constexpr const char* kSelected[] = {"Normal", "Fine"};
-constexpr uint32_t kNoteOn = 2000, kWait = 2001, kEnd = 0;
+constexpr uint32_t kNoteOn = 2000, kWait = 2001, kNoteOnWithNo = 2003, kEnd = 0;  // 2003: the note and its number
 
 constexpr int kSubframes = 8, kBands = 128, kBlockSamples = kSubframes * kBands;
 
@@ -400,7 +400,7 @@ void SoundBank::Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms,
         const uint32_t code = Be(&commands[i], 2), size = commands[i + 2];
         if (code == kEnd || i + 3 + size > commands.size()) break;
         if (code == kWait && size == 4) delay += int(Be(&commands[i + 3], 4));
-        if (code == kNoteOn && size == 4) {
+        if ((code == kNoteOn && size == 4) || (code == kNoteOnWithNo && size == 6)) {
           children.push_back({Be(&commands[i + 3], 2), Be(&commands[i + 5], 2), delay});
           break;  // ponytail: one note a track, which is all this game's effect banks write
         }
