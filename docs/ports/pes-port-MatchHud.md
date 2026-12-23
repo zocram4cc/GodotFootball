@@ -40,7 +40,7 @@ the captured match, whose period is 1.
 ## 3. The files (C)
 
 `common/menu/general/game2d.bin` (plates, radar) and `common/menu/licence/game2d<X>.bin` (scoreboard, banners) are Konami AFP containers, the format of the
-public-domain project bemaniutils: `{u32 1, 8, offset, size, ...}` + `TXP2`, big-endian: LZ-packed texture sheets, regions in half pixels, a movie (`AP2`, version 11)
+public-domain project bemaniutils: `{u32 1, 8, offset, size, ...}` + `TXP2`, big-endian: LZ-packed texture sheets, regions given by the centres of their first and last pixels in half pixels (the radar quarter reads 137 x 83 and is placed as 138 x 84), a movie (`AP2`, version 11)
 per screen, the rectangles (`GE2D`). `src/pes/afp` reads them.
 
 - `game2dLayout.bin` and `game2d<X>Layout.bin` hold the **layout**: a movie of 1920 x 1080 in which a rectangle named after each screen marks its place. This closes
@@ -48,6 +48,7 @@ per screen, the rectangles (`GE2D`). `src/pes/afp` reads them.
 - The clips' scripts only stop: on the first frame, on the one before each label and on the last (every `frameN` of the scripts of the movies used is one of these).
 - Pictures are drawn at their region's size. Plain rectangles are not painted (alpha 0): they mark the place of a text, a crest or a gauge.
 - The radar's half sizes are those of the rectangle `field_xywh` (132 x 78): x = half * place / half length, y = half * place / half width (0x1420D1530).
+- `common/menu/licence/licenceTexture<X>.bin` holds pictures the licence's movies share (the big score's plate, waves, cards, logos); EURO's two share one.
 - A pack's texture may carry a wrong length in its header; width, height and format decide.
 
 ## 4. The font
@@ -55,16 +56,29 @@ per screen, the rectangles (`GE2D`). `src/pes/afp` reads them.
 `common/menu/font/*_fnt.bin` (`WFNT`): 16 grey steps a pixel; a record of 16 bytes a character: its UTF-8 bytes, cell, width, height, left, top above the base line,
 advance, offset. The live text nodes (`NodeRectText`, style at `+0x98`, text at `+0xA8`) give scale 0.688 for the scoreboard and 0.5 for the plates, both in font 21.
 Its zero is 17.9 wide at 0.688 and 13 at 0.5, which `matchBold` gives at half its size and `match`, `plname`, `pes`, `numMatch` do not (`LPsm` has the same widths:
-that it is `matchBold` is INF by its name). A text wider than its box is narrowed ("PISSTIANO PENALDO": 231.8 into 204).
+that it is `matchBold` is INF by its name). Font 0, which the popups use, is `pes`: "4chan Cup Main" is 189 wide, 0.499 of its advances
+(`match` 0.491, `matchBold` 0.277). Font 29, the big score's digits: a zero 49 wide, `numMatch` (`numXl` has the same digits).
+A character's key is its UTF-8 bytes with the last one lowest. A text wider than its box is narrowed ("PISSTIANO PENALDO": 231.8 into 204).
 
 ## 5. OPEN
 
-1. The goal and card banners, the substitution banner and the statistics: their movies load with this reader (`game2d_player`, `game2d_card`, ...), their data and
-   triggers are not decoded.
-2. The stamina gauges of the plates are not drawn: PES colours them somewhere not found yet.
+1. Popups (7): clips PES moves, hides or labels one by one (0x141F8DDE0, 0x141F8D7A0, 0x141F8DB80) are not followed; the statistics screens use them.
+   Card, injury, substitution and message boxes are read from the instructions; none came up in the captured match.
+2. The power gauge under a plate (`gaugeLower`, `R+0x50C`, its kind `+0x510`) is only there for a side a pad plays, which no captured match has. Not drawn.
 3. The text's vertical place in its box (centred here), its colour (white here) and shadow are INF.
 4. The height is kept for a window that is not 16:9: the stage keeps its shape in the middle. How PES does it is not decoded.
 5. The licence 0 (PES's own scoreboard) takes `game2dPes.bin`; only England's was seen.
+
+## 5a. The plates and the names over the men (C)
+
+Compared with a picture of PES's own HUD between the same two teams: crest, number, name, stamina, attack level, tactics cross, plate in one piece.
+
+- Stamina of the man in control: percent, a byte at `R+0x509+0x3C k` (0x1420E0C90). `model2D::ModelPlate` paints it over the clip `gaugeUpper`: black, and from the left
+  the colour of 0x1420E1610: above 16 % palette 0x3E (0, 255, 0), else 0x3B (255, 0, 0); palette `0x1434C08D0`, r g b a.
+- Name over the man in control: `model2D::ModelCursorName` (`S+0x1248`), a node a side at `+0x100`; the middle of the name in a picture of 1280 x 720 at node `+0x2C`.
+  Shown (0x1420DD3E0) when `R+0x4B0+0x20 k` is set, MatchInfo `+0x177F` and `+0x1777` are 0 and the setting `*(*0x143705E10 + 0x50) + 0x13016` is not 1.
+  PES draws it into a texture of 256 x 42 (a longer one 512) and shows that at 162 x 26 of 1920 x 1080. The dark edge is taken from the picture (INF).
+- One 4cc match has names in gold and silver on the plates, over the men and in the goal box. Nothing in this match's data carries a colour. OPEN.
 
 ## 6. The debug overlay (ours, not PES's)
 
@@ -75,3 +89,31 @@ F3 or `--debug`: `godot/match/hud/pes_debug_overlay.gd`, from `pes::MatchDebug`,
 - a scene, the match's `*(*0x1436F3F88 + 0x1E0)` or a replay's own `*(replay + 0x350)`: loading step `+0x1D8` (2 loading, 4 ready, 6 playing). The replay's names its
   file at `+0x2B0`; the match's does not, so the overlay shows the last `.fdc` PES asked for.
 - the commit is the one the sources were at when `pes_match` was built, `+` when they were changed since; the library's follows when it is another.
+
+## 7. The popups
+
+They are mirrored, not rebuilt: `apps/pes_match_popups.cpp` reads which of PES's popup screens are up, the labels PES plays in them and what stands in their
+texts and crests (`pes::MatchPopups`); `pes_match_popups.gd` keeps `PesHud`'s movies the same. PES's code decides when, how long and with what words.
+
+Mechanics (C):
+
+- The Manager S keeps a pointer for each screen from `S+0x1118` to `S+0x1220`. A screen (`match2D::Screen::Base`): state `+0x08` (0 made, 1 off, 2 coming, 3 on,
+  4 going), movie `+0x10` (`menusystem::NodeRoot`, its name at `+0x18`), record R `+0x38`.
+- A root and a `NodeDuplicate` hold named children in maps (`std::map<std::string, Node*>`): texts and crests at `+0x110`, duplicates (repeated clips) at `+0x120`.
+  Text node: style at `+0x98` (scale `+4`, font `+0x10`, alignment `+0x14`), the text at `*(node+0xA8) + 0x38`. Crest: `std::string` at `+0xE8`, a PNG of
+  `common/render/symbol/flag`.
+- Labels: `play(label, run)`, 0x140E5A870 of a root and 0x140E8FAF0 of a duplicate.
+- Place: the screen's function at vtable `+0x48` gives the row of PES's place table (licence `0x143540F80`: 0 pkScore, 2 matchCard, 4 commentary, 5 compeWinner,
+  6 score, 7 stats, 8 demoTitle, 9 scoreDemo, 10 player, 11 memberChangeDemo), `+0x50` says whether it is the licence's table. The goal box is in row 7 (0x1420F29A0).
+
+| screen | movie | raised by | seen at (frames of the run of 23-12-26) |
+|---|---|---|---|
+| `DemoGoalAssist` `S+0x1130` | `game2d_goal` | goal: scorer, his goals today | 1696-2046, 8375-8762 |
+| `Title` `S+0x1138` | `game2d_demoTitle` | the start of a scene or replay | 2047-3584, 9530 |
+| `DemoScoreVersus` `S+0x1148` | `game2d_scoreDemo` | after the goal's scenes: score, scorers with minutes, competition | 3687-3840 |
+| `Event` `S+0x1160` | `game2d_stats` | the queue `R+0x158` (0x24 bytes each, 0x1420E4330): possession and others | 5604-5752 |
+| same | `game2d_card` | yellow, second yellow, red (`status_penalty_*`, 0x1420E4440); injury (`info_injured`, 0x1420E49B0) | not in this match |
+| same | `game2d_memberChange` | substitution (0x1420E4D90) | not in this match |
+| `Message`, `SetplayTactics`, `Strategy`, `TacticsIconPlate` | `game2d_message` ... | a user's calls | made, not raised |
+
+`Event` waits while the scoreboard is hidden or a scene stands. Added time is the scoreboard's own panel (1), offside a line in the world (`ModelOffside`, not drawn).

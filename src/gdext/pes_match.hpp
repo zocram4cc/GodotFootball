@@ -47,6 +47,9 @@ class PesMatch : public RefCounted {
   String official_kit() const { return String::utf8(now_.people.official_kit); }
   Vector3 ball_position(double alpha) const;
   Dictionary hud() const;  // what PES's HUD shows after this frame (pes::MatchHud), the clock as its scoreboard's time
+  // Where the name over the man in control stands, as parts of the picture; side 0 home, 1 away. Only when hud() says it is shown.
+  Vector2 tag_place(int side, double alpha) const;
+  Array popups() const;    // pes::MatchPopups: a dictionary for each screen that is up
   Dictionary debug() const;  // pes::MatchDebug, for the debug overlay
   // PES's own camera: place, direction, field of view, near and far. Before a cut there is no way between: the camera stands behind it at once.
   void place_camera(Camera3D* camera, double alpha) const;

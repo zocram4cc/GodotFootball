@@ -53,7 +53,6 @@ constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
 constexpr const char* LINEAR_BASE_ROLE = "Base_Tex_LIN";  // the *_Constant_NDR techniques: not decoded
 constexpr const char* KIT_PLACEHOLDER = "dummy_kit";      // a whole body's Suit (boots pack) wears the team's kit atlas
 constexpr const char* PRESET_PARAM = "MatParamIndex_0";
-constexpr const char* LINEAR_BASE_ROLE = "Base_Tex_LIN";  // fox3DFW_Constant_NDR
 constexpr const char* CONSTANT_SHADER = "res://shaders/pes_constant.gdshader";
 constexpr const char* CONSTANT_BLEND_SHADER = "res://shaders/pes_constant_blend.gdshader";
 // The cloth presets PES writes over the fmdl's (0x141A87F50) for a kit whose fabric number is 0.

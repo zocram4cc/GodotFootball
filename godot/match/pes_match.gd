@@ -90,7 +90,7 @@ func _process(delta: float) -> void:
 	_show_frame(_accumulator / TICK_S)
 	_update_audience(delta)
 	if _hud:
-		_hud.update(delta)
+		_hud.update(delta, _accumulator / TICK_S)
 
 # PES's own stadium for this match; --stadium N draws another one, in which PES's scene cameras stand wrong.
 func _stadium_id() -> int:
