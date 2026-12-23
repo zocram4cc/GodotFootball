@@ -25,7 +25,7 @@ uint64_t g_entry;
 void (*(*g_held)(uint64_t))(PesState&);
 
 // Where the running code just arrived: the block's start, and the end of the block before it.
-struct Run { uint64_t at = 0, left = 0; std::vector<uint64_t> calls; bool started = false; };  // calls: stack slots of calls the emulator made
+struct Run { const Run* outer = nullptr; uint64_t entry = 0, from = 0, at = 0, left = 0; std::vector<uint64_t> calls; bool started = false; };  // calls: stack slots of calls the emulator made
 Run* g_run;
 
 bool InCode(uint64_t va) { return va >= kPesCodeLow && va < kPesCodeHigh; }
@@ -62,15 +62,19 @@ void Store(PesState& s) {
 
 bool Map(uc_engine* uc, uint64_t at, uint64_t bytes) {
   static unsigned char present[kChunk / kPage];
-  return mincore(reinterpret_cast<void*>(at), bytes, present) == 0 &&  // fails where this process has no memory
-         uc_mem_map_ptr(uc, at, bytes, UC_PROT_ALL, reinterpret_cast<void*>(at)) == UC_ERR_OK;
+  if (mincore(reinterpret_cast<void*>(at), bytes, present) != 0) return false;  // this process has no memory there
+  const uc_err e = uc_mem_map_ptr(uc, at, bytes, UC_PROT_ALL, reinterpret_cast<void*>(at));
+  return e == UC_ERR_OK || (e == UC_ERR_MAP && bytes == kPage);  // the first page of an access over two may be mapped already
 }
 
 // Memory is mapped at its own address when first touched; what this process does not have is PES's own fault.
+struct Fault { uint64_t address = 0, by = 0; } g_fault;  // the last access without memory, and the instruction that made it
 bool OnUnmapped(uc_engine* uc, uc_mem_type type, uint64_t address, int size, int64_t, void*) {
   if (type == UC_MEM_FETCH_UNMAPPED && !InCode(address)) return false;
   for (uint64_t page = address & ~(kPage - 1); page <= ((address + (size > 0 ? size : 1) - 1) & ~(kPage - 1)); page += kPage) {
-    if (!Map(uc, page & ~(kChunk - 1), kChunk) && !Map(uc, page, kPage)) return false;
+    if (Map(uc, page & ~(kChunk - 1), kChunk) || Map(uc, page, kPage)) continue;
+    g_fault = {address, Reg(UC_X86_REG_RIP)};
+    return false;
   }
   return true;
 }
@@ -108,6 +112,15 @@ void Found(uint64_t va) {
   std::fflush(g_found);
 }
 
+// The code being emulated, the outermost entry last: who asked for it, and from which return address.
+void PrintEntries() {
+  std::vector<const Run*> runs;
+  for (const Run* r = g_run; r; r = r->outer) runs.push_back(r);
+  constexpr size_t kShown = 8;
+  for (size_t i = runs.size() > kShown ? runs.size() - kShown : 0; i < runs.size(); ++i)
+    std::fprintf(stderr, "  emulated: %#llx, to return to %#llx\n", static_cast<unsigned long long>(runs[i]->entry), static_cast<unsigned long long>(runs[i]->from));
+}
+
 // Runs from g_entry until the code returns to C++: like a translated function it leaves the return address on top of the stack.
 void Emulate(PesState& s) {
   const uint64_t entered = g_entry;
@@ -115,6 +128,7 @@ void Emulate(PesState& s) {
   const uint64_t entry_rsp = s.gpr[RSP];  // a return to C++ pops this slot or, out of a function's middle, one above it: words below are the code's own
   Found(pc);
   Run run, *const outer = g_run;
+  run.outer = outer, run.entry = pc, run.from = Word(s.gpr[RSP]);
   for (;;) {
     g_run = &run;
     run.started = false, run.at = 0;
@@ -126,6 +140,11 @@ void Emulate(PesState& s) {
     else if (e != UC_ERR_OK) {
       std::fprintf(stderr, "pes_match: emulator: %s at %#llx, entered at %#llx\n", uc_strerror(e), static_cast<unsigned long long>(Reg(UC_X86_REG_RIP)),
                    static_cast<unsigned long long>(pc));
+      std::fprintf(stderr, "  no memory at %#llx for the instruction at %#llx\n", static_cast<unsigned long long>(g_fault.address),
+                   static_cast<unsigned long long>(g_fault.by));
+      static const char* const kNames[16] = {"rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"};
+      for (int i = 0; i < 16; ++i) std::fprintf(stderr, "  %s %llx%s", kNames[i], static_cast<unsigned long long>(s.gpr[i]), i % 8 == 7 ? "\n" : "");
+      PrintEntries();
       std::abort();
     }
     // A return first: to a call of the emulator's, to C++, or no return but the packer's jump.
@@ -151,6 +170,7 @@ void Emulate(PesState& s) {
         if (!InCode(at)) {
           std::fprintf(stderr, "pes_match: emulator: the code entered at %#llx leaves PES's image for %#llx\n", static_cast<unsigned long long>(entered),
                        static_cast<unsigned long long>(at));
+          PrintEntries();
           std::abort();
         }
         Found(at);
