@@ -53,6 +53,12 @@ Registers RegistersOf(const PesState& s) {
 
 }  // namespace
 
+uint64_t ReplacedDiffer() {
+  uint64_t n = 0;
+  for (const auto& [name, t] : g_tally) n += t.differ;
+  return n;
+}
+
 void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written) {
   static bool inside = false;
   if (inside) return theirs(s);  // called by PES's side of a check

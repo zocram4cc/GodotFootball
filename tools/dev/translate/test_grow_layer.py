@@ -2,8 +2,8 @@
 """test_grow_layer.py: grow_layer.py finds what a new address needs, from the user's image (PES_EXE; exit 77 without it).
 
 The committed list is closed: a function taken out of it together with everything it calls comes back whole from that one address, a label
-inside a body with the body, and what the list still holds is not named again. An address that is no code, or that does not translate, is
-refused by name.
+inside a body with the body, and what the list still holds is not named again. An address that is no code is refused by name, and
+a call to a function outside the list is found.
 Exit 0 green, 1 red.
 """
 import os
@@ -45,11 +45,11 @@ def main():
         check("an address of data is refused", False)
     except SystemExit as e:
         check("an address of data is refused: %s" % e, "142600000" in str(e))
-    try:
-        grow_layer.closure(exe, ["0x15A00E447"], held)  # `mov ss`: the translator lacks it
-        check("code that does not translate is refused", False)
-    except SystemExit as e:
-        check("code that does not translate is refused: %s" % e, "15A00E447" in str(e))
+    caller, called = "0x15B695901", "0x15AE36205"
+    text = "/*OUT-OF-SET CALL 0x%s*/ /*OUT-OF-SET CALL 0x15AE36205*/ /*OUT-OF-SET CALL 0x14B7C9B95*/" % "1AF4C36C4"
+    check("a call out of the list is found where it is a function: not one of data, or past the code",
+          grow_layer.build_layer.outside_calls(exe, text) == [called])
+    check("and comes with its caller", called in grow_layer.closure(exe, [caller], held - {caller, called}))
     return 1 if failed else 0
 
 

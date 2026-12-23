@@ -330,6 +330,8 @@ Dictionary PesMatch::hud() const {
   }
   Dictionary d;
   d["sides"] = sides;
+  d["left_team"] = h.plate_team[0];
+  d["right_team"] = h.plate_team[1];
   d["licence"] = h.licence;
   d["minute"] = clock.minute;
   d["second"] = clock.second;
