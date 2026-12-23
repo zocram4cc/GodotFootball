@@ -355,7 +355,8 @@ void ReadRuntimeSlots(const char* image) {
 // ---- the sound (docs/ports/pes-port-MatchAudio.md): PES's sound listener reads the match's event records, which are taken as they are made ----
 
 constexpr uint64_t kEventBytes = 0x320, kEventPayload = 0x14;  // what 0x140A3DC40 records: its kind, then the payload the sound reads
-constexpr uint32_t kEventStatus = 0, kEventTouch = 7, kEventBounce = 9, kEventRestartReady = 16, kEventFoul = 30;  // names at 0x1434A6250
+constexpr uint32_t kEventStatus = 0, kEventTouch = 7, kEventBounce = 9, kEventRestartReady = 16, kEventFoul = 30;
+constexpr uint32_t kEventContact = 5, kEventFall = 15, kEventSliding = 28;  // names at 0x1434A6250
 constexpr uint64_t kTouchKind = 0x00, kTouchSide = 0x04, kTouchRestart = 0x1C, kTouchPart = 0x20, kTouchFoot = 0x24, kTouchObject = 0x38,
                    kTouchVelocityBefore = 0x5C, kFoulKindAt = 0x18, kFoulJudgeAt = 0x1C;
 constexpr float kVelocityUnit_ms = 0.0625f;  // of the int16 velocity 0x140A6CBD0 unpacks
@@ -364,7 +365,7 @@ constexpr uint64_t kBallSampleStride = 0x28;  // the predicted path's samples, a
 constexpr float kFramesPerSecond = 54.0f, kKmhPerMs = 3.6f;
 
 struct Events {
-  uint32_t touches = 0, bounce = 0, restart_ready = 0, status = 0;
+  uint32_t touches = 0, bounce = 0, restart_ready = 0, status = 0, fell = 0, slid = 0, jostled = 0;
   uint8_t touch[pes::kSoundTouches][kTouchVelocityBefore + 6] = {};
   int32_t foul_kind = 0, foul_judge = 0;
 } g_events;  // of the frame being run
@@ -379,6 +380,9 @@ void KeepEvent(uint64_t record) {
   else if (kind == kEventBounce) g_events.bounce = 1;
   else if (kind == kEventRestartReady) g_events.restart_ready = 1;
   else if (kind == kEventStatus) g_events.status = 1;
+  else if (kind == kEventFall) g_events.fell = 1;
+  else if (kind == kEventSliding) g_events.slid = 1;
+  else if (kind == kEventContact) g_events.jostled = 1;
   else if (kind == kEventFoul) {
     std::memcpy(&g_events.foul_kind, payload + kFoulKindAt, 4);
     std::memcpy(&g_events.foul_judge, payload + kFoulJudgeAt, 4);
@@ -670,9 +674,10 @@ void ReadSound(const pes::MatchFrame& frame, pes::MatchSound& out) {
   if (g_events.bounce) out.bounce_kmh = std::max(0.0f, kKmhPerMs * kFramesPerSecond * (sample(2, 1) - sample(1, 1)));
   const uint64_t state = At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kStateOwner) + kStateBlock) + kStateHead;
   out.restart_ready = g_events.restart_ready, out.status_changed = g_events.status;
+  out.fell = g_events.fell, out.slid = g_events.slid, out.jostled = g_events.jostled;
   out.status = At<int32_t>(state + kStatusKind), out.restart = At<int32_t>(state + kRestartKind), out.period = At<int32_t>(state + kPeriod);
   out.foul_kind = g_events.foul_kind, out.foul_judge = g_events.foul_judge;
-  g_events.touches = g_events.bounce = g_events.restart_ready = g_events.status = 0;
+  g_events.touches = g_events.bounce = g_events.restart_ready = g_events.status = g_events.fell = g_events.slid = g_events.jostled = 0;
 }
 
 // The set of a ring of poses that was finished last, `back` sets before the next one to be written.
