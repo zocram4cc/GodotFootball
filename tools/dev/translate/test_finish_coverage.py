@@ -25,7 +25,7 @@ NO_GEN_DIR = os.path.join(HERE, "no-gen-dir")  # never created: finish_one reads
 class FinishOneCoverage(unittest.TestCase):
     def test_undecodable_callee_is_skipped_and_the_decodable_one_recorded(self):
         cov = {TOP_VA: (3, 4), CALLEE_VA: None}
-        args = argparse.Namespace(image="unused", out_dir=NO_GEN_DIR, spec_dir="unused")
+        args = argparse.Namespace(image="unused", out_dir=NO_GEN_DIR, spec_dir="unused", layer=None)
         stubs = {
             "run_one": mock.Mock(return_value={"translated": True, "failure_class": None, "cases": 0,
                                                "requested": 0, "note": ""}),

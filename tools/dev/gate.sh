@@ -23,7 +23,7 @@ set -euo pipefail
 tier=${GATE_TIER:-fast}
 case "$tier" in fast | branch | full) ;; *) echo "GATE_TIER must be fast, branch or full, not '$tier'"; exit 2 ;; esac
 repo=$(git rev-parse --show-toplevel)
-build=${1:-$repo/build}
+build=$(realpath -m "${1:-$repo/build}")  # absolute: ctest runs the checks from their own directories
 if [ -n "${GATE_JOBS:-}" ]; then jobs=$GATE_JOBS
 else jobs=$(awk -v n="$(nproc)" '{j = int(n - $1); print (j < 2 ? 2 : j)}' /proc/loadavg); fi
 # Diff jobs: the driver's --jobs in each diff_*_recorded check (one VA is a g++ build and a unicorn run, about 1 GB at its

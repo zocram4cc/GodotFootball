@@ -722,15 +722,17 @@ def verdict(spec, args, rc, out, err):
 
 
 LAYER_BATCH = 48  # diff mains to a translation unit of the layer check
+NO_HEAP = "PES_NATIVE_HEAP: native allocator call with no heap attached"  # pes_native.cpp's message
 
 
 def layer_check(results, args, pool):
     """--layer: one program holds the diff main of every VA in results that has a corpus, linked against the built layer, and runs once
-    per VA. It judges the committed code itself, and nothing but the diff mains is compiled."""
+    per VA. It judges the committed code itself, and nothing but the diff mains is compiled. Returns the VAs it cannot judge: those that
+    reach PES's allocator, which the layer runs natively on a heap (pes_native.hpp) and the harness answered with its model."""
     import diffmain
     rows = [r for r in results if r["failure_class"] is None and r["cases"]]
     if not rows:
-        return
+        return []
     gen = os.path.join(args.out_dir, "gen", "layer")
     os.makedirs(gen, exist_ok=True)
     for h in ("pes_state.hpp", "pes_cond.inl", "diffparse.hpp"):
@@ -778,7 +780,8 @@ def layer_check(results, args, pool):
         r["diffed"], r["note"], r["failure_class"] = verdict(specs[va], args, rc, out, err)
         if r["requested"]:
             r["note"] += "; " + skip_note(r)
-    list(pool.map(run, rows))
+        return va if NO_HEAP in err else None
+    return [va for va in pool.map(run, rows) if va]
 
 
 def build_and_diff(va, spec, args, pilot, nlines):
@@ -1213,7 +1216,9 @@ def main():
                 finish_one("0x" + f[:-5].upper(), args, pilot))
     if args.layer:
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs or 1)) as ex:
-            layer_check(results, args, ex)
+            alone = set(layer_check(results, args, ex))
+        args.layer = None  # these with the harness's models, each on its own
+        results = [finish_one(r["va"], args, pilot) if r["va"] in alone else r for r in results]
     for r in results:
         print("%s translated=%s diffed=%s cases=%s aborted=%s class=%s %s" % (
             r["va"], r["translated"], r["diffed"], r["cases"], r.get("aborted", 0),

@@ -37,6 +37,16 @@ PAGE = 0x1000
 # Every per-frame object (match::Player, match::Sub, the referee, the analyze and replay listeners) is stepped by a job of the worker
 # loop 0x141B376D0, which calls the listener dispatch 0x141B4F930. This is the return address of the listener call in it: the job is done.
 FRAME_JOB = 0x141B4FA71
+# PES's whole frame (cobra::kernel's job graph, "run one frame"): called once a frame by the logic driver thread with the workers asleep.
+# rcx is the graph. Its word at +0x78 is the graph's own single-thread switch: 0 makes the calling thread drain every job itself
+# (0x141B66DB0 with ebp = 0). It still signals the workers and waits for the drained graph: those three wrappers of the system's
+# events and semaphores answer "done" (0, their success) here, where no other thread exists.
+GRAPH_RUN, GRAPH_WORKERS = 0x141B4F730, 0x78
+THREAD_SIGNALS = (0x1423D90E0, 0x141B38A10, 0x141B37E50)  # wait, signal, signal
+RETURN_ZERO = 0x90C3C031  # xor eax, eax; ret; nop
+# Listeners of the frame that talk to the system and hold no part of the match (step3-frame registry): online client, sound, task
+# manager. Their jobs return at once in a replayed frame.
+SKIPPED_LISTENERS = (0x141217400, 0x14147F6D0, 0x14149B870)
 # RtlEnterCriticalSection and RtlLeaveCriticalSection behind PES's lock wrappers: the layer's models leave the lock's own words alone
 # (import_stubs.json: one thread, nothing waits), so these two differ from the system's by design.
 LOCK_WRAPPERS = {"0x1403FF430", "0x1403FF490"}
@@ -122,6 +132,39 @@ def build_runner(lib, out_dir, cxx):
     return exe
 
 
+def compare_frames(d, first, second, stack):
+    """What the replayed frame left (native_writes.txt under d) against PES's next frame. `first` and `second` are the two captures'
+    memories, `stack` the replayed thread's stack range. Every byte the replay or PES changed is counted once, by 8-byte word:
+    [words both changed to the same value, both changed and differ, only PES changed, only the replay changed], per mapping."""
+    ours = {}
+    with open(os.path.join(d, "native_writes.txt")) as f:
+        for line in f:
+            at, value = line.split()
+            at = int(at, 16)
+            ours.setdefault(at & ~(PAGE - 1), []).append((at & (PAGE - 1), int(value, 16)))
+    tally, examples = {}, []
+    for m in first.index["mappings"]:
+        if "w" not in m["perm"] or m["va"] < stack[1] and stack[0] < m["va"] + m["size"]:
+            continue
+        for at in range(m["va"], m["va"] + m["size"], PAGE):
+            mine = ours.get(at)
+            a, b = first.read(at, PAGE), second.read(at, PAGE)
+            if a is None or b is None or (a == b and mine is None):
+                continue
+            left = bytearray(a)
+            for off, value in mine or ():
+                left[off] = value
+            row = tally.setdefault(m["va"], [0, 0, 0, 0])
+            for i, (before, pes, ran) in enumerate(zip(memoryview(a).cast("Q"), memoryview(b).cast("Q"), memoryview(left).cast("Q"))):
+                if before == pes == ran:
+                    continue
+                k = 2 if ran == before else 3 if pes == before else 0 if pes == ran else 1
+                row[k] += 1
+                if k in (1, 3):
+                    examples.append((at + 8 * i, before, pes, ran))
+    return tally, examples
+
+
 def read_check(d, image):
     """The runner's native_check.txt as {"functions": {VA: {...}}, "absent": [VA, ...]}, with the blocks the run executed."""
     functions, absent, ran = {}, [], []
@@ -145,8 +188,9 @@ def read_check(d, image):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=("check", "run", "stack"))
+    ap.add_argument("mode", choices=("check", "run", "stack", "frame"))
     ap.add_argument("capture")
+    ap.add_argument("--next", help="frame: the capture of the following frame; what the replay leaves is compared with it")
     ap.add_argument("--image", default=os.environ.get("PES_EXE"))
     ap.add_argument("--lib", help="libpestranslated.a of the build to check")
     ap.add_argument("--per", type=int, default=2, help="comparisons per function")
@@ -159,6 +203,8 @@ def main():
         ap.error("--image or PES_EXE")
     if a.mode != "stack" and not a.lib:
         ap.error("--lib")
+    if (a.mode == "frame") != bool(a.next):
+        ap.error("frame takes --next, and only frame does")
     out_dir = os.path.dirname(os.path.abspath(a.out))
     d, unpacked = unpack(a.capture, a.work or os.path.join(out_dir, "native_capture"))
     try:
@@ -178,8 +224,21 @@ def main():
                                                                                         for v in fs_ if re.match(r"pes_fn_[0-9A-F]+\.cpp$", v)}))
         exe = build_runner(a.lib, os.path.join(out_dir, "native_build"), a.cxx)
         # -R: a fixed layout, so the program never lands on a snapshot range
-        ran = subprocess.run(["setarch", "-R", exe, d, a.image, a.mode, "%x" % slot, str(a.per)], capture_output=True, text=True)
+        poke = ["%x=0" % (call["gpr"]["rcx"] + GRAPH_WORKERS)] + ["%x=%x" % (va, RETURN_ZERO) for va in THREAD_SIGNALS + SKIPPED_LISTENERS] \
+            if call["entry"] == GRAPH_RUN else []
+        ran = subprocess.run(["setarch", "-R", exe, d, a.image, "run" if a.mode == "frame" else a.mode, "%x" % slot, str(a.per)] + poke,
+                             capture_output=True, text=True)
         print(ran.stdout + ran.stderr, end="")
+        if a.mode == "frame" and ran.returncode == 0:
+            tally, examples = compare_frames(d, sm, fs.SnapMem(a.next, image=a.image), (sm.u64(call["teb"] + 16), sm.u64(call["teb"] + 8)))
+            for va, row in sorted(tally.items(), key=lambda kv: -sum(kv[1])):
+                print("%#14x  same %8d  differ %8d  only PES %8d  only the replay %8d" % ((va,) + tuple(row)))
+            with open(a.out, "w") as f:
+                json.dump({"mappings": {"%#x" % va: row for va, row in tally.items()},
+                           "differ": [["%#x" % v for v in e] for e in examples]}, f)
+            same, differ, pes, ours = (sum(row[k] for row in tally.values()) for k in range(4))
+            print("words both changed: %d the same, %d differ; %d only PES changed, %d only the replay" % (same, differ, pes, ours))
+            return 0
         if a.mode == "run" or ran.returncode:
             return ran.returncode
         doc = read_check(d, a.image)

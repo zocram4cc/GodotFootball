@@ -66,6 +66,10 @@ CLOSURE = "closure"
 # over direct `pes_fn_` calls cannot see: caller -> the one target the table resolves to in PES. 0x141F61CC0 ends in the
 # FixDemo list's virtual expand (vtable 0x142BA67D0 slot 3 = 0x141F616F0); a layer without it aborts there at run time.
 INDIRECT_EDGES = {
+    # 0x1405E4460 calls one of the functions of three tables in .data (0x143449DB0, 0x143449E10, 0x143449E40, read at 0x1405E4597,
+    # 0x1405E458D and 0x1405E45A5). Its recorded cases reach 0x1405D60B0, the team AI job of 23-12-26 (seq1587) 0x1405D3E70.
+    "0x1405E4460": ("0x1405D3E70", "0x1405D7DF0", "0x1405D6840", "0x1405D4380", "0x1405D4750", "0x1405D7170", "0x1405D60B0", "0x1405D8300",
+                    "0x1405D5030", "0x1405D56B0", "0x1405D5BC0", "0x1405D71B0"),
     "0x141F61CC0": ("0x141F616F0",),
     # 0x141F616F0's `__ehvec_dtor` callbacks (0x140400F50, 0x140400DF0, 0x140B28910) are called through a function pointer.
     "0x141F616F0": ("0x140400F50", "0x140400DF0", "0x140B28910"),
