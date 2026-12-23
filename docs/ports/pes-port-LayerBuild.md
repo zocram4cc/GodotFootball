@@ -1,6 +1,6 @@
 # The library of a whole PES frame, from one command
 
-`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (68,057 on 23-12-26),
+`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (68,201 on 23-12-26),
 translated to C++ from the user's own image and compiled. The library and the C++ hold constants of that image: they stay in a build directory.
 
 ```
@@ -66,8 +66,8 @@ A run that reaches a function the layer lacks ends with `untranslated` and the a
 Addresses are only added; one that is wrong is deleted by hand. A piece that does not translate (a decoy of the packer, or an instruction the
 translator lacks) is named and left out.
 
-Known limit: a direct call to a function outside the set is written without its return address, so a match that grows one there runs on with a
-shifted stack. In a list closed over calls, as these tools keep it, no such call exists; deleting a called function from the list makes one.
+A call to a function outside the list would be written without its return address, and a match that grew one there would run on with a shifted
+stack. The build refuses such a list and names the function (`outside_calls`). Calls inside the packer's decoys, whose targets are no code, stay aborts.
 
 ## Code by hand in the place of PES's
 
