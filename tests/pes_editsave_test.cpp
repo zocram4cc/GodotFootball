@@ -193,6 +193,20 @@ TEST(Appearance, DecodesTheLookFields) {
   EXPECT_EQ(look.gloveId, 12);
 }
 
+// Under a long-sleeved top (body +0x08 bits 8-9) the shirt's own sleeves are short (0x141AD9810).
+TEST(Appearance, AnInnerTopShortensTheSleeves) {
+  auto longSleeves = [](uint32_t sleeves, uint32_t inner) {
+    std::array<uint8_t, pes::kAppearanceRecordBytes> rec{};
+    const uint32_t body08 = (sleeves << 6) | (inner << 8);
+    std::memcpy(&rec[0xC + 0x08], &body08, 4);
+    return pes::DecodeLook(rec).longSleeves;
+  };
+  EXPECT_TRUE(longSleeves(2, 0));
+  EXPECT_FALSE(longSleeves(2, 1));
+  EXPECT_FALSE(longSleeves(2, 2));
+  EXPECT_FALSE(longSleeves(1, 0));
+}
+
 // The user's own save, given at run time only. The game checks a SHA-512 of
 // every block against the decrypted header but loads the block anyway when
 // the file's flag bit for it is set (FUN_14140f470); so does the reader. This

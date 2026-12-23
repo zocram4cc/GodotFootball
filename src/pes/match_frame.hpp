@@ -40,12 +40,25 @@ struct MatchHud {
   char team_name[2][16] = {};         // the scoreboard's short names
 };
 
+// How PES dresses the men (docs/ports/pes-port-MatchPeople.md).
+inline constexpr int kUniformSlots = 4;      // home, home keeper, away, away keeper
+inline constexpr int kLookBytes = 72;        // PES's appearance record (pes::AppearanceRecord)
+inline constexpr int kPrintNameBytes = 64;   // PES keeps 61
+struct MatchPeople {
+  uint32_t kit[kUniformSlots] = {};          // PES's kit ids: team << 14 | keeper << 7 | index
+  char official_kit[128] = {};               // the officials' kit config, a VFS path
+  uint32_t number[kMatchPlayers] = {};       // shirt number
+  char name[kMatchPlayers][kPrintNameBytes] = {};  // print name, UTF-8
+  uint8_t look[kMatchPlayers][kLookBytes] = {};
+};
+
 struct MatchFrame {
   uint32_t magic = kMatchFrameMagic;
   uint32_t number = 0;  // from 1
   float ball[3] = {};
   MatchMan men[kMatchMen];
   MatchHud hud;
+  MatchPeople people;
 };
 
 }  // namespace pes

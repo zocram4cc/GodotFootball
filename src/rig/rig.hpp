@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -23,6 +24,7 @@ struct RigBone {
   Vec3 animLocalPos;    // anim (T-pose) bind, relative to parent
   Vec3 animGlobalPos;   // anim bind, model space
   Vec3 renderGlobalPos; // render (.skl) bind, model space
+  std::array<float, 9> renderGlobalRot{1, 0, 0, 0, 1, 0, 0, 0, 1};  // its rotation, row-major (body.skl's bones only): a prop hangs in this frame
   Quat align;           // W: world rotation carrying render pose to anim pose
 };
 

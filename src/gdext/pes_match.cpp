@@ -21,6 +21,15 @@ extern char** environ;
 namespace godot {
 namespace {
 
+constexpr uint32_t kKitIndexMask = 0x7F, kKitKeeperBit = 0x80;  // PES's kit id (FUN_141ea2400)
+
+// The uniform slot of a player: each side's first man is its keeper.
+int UniformSlot(int player) {
+  constexpr int SIDE = pes::kMatchPlayers / 2;
+  return player / SIDE * 2 + (player % SIDE == 0);
+}
+bool IsPlayer(int index) { return index >= 0 && index < pes::kMatchPlayers; }
+
 constexpr float kJump_m = 2.0f;  // further than anything moves in 1/54 s (a shot of 60 m/s: 1.1 m): a restart placed it
 
 Vector3 V(const float* p) { return Vector3(p[0], p[1], p[2]); }
@@ -39,7 +48,13 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("man_position", "index", "alpha"), &PesMatch::man_position);
   ClassDB::bind_method(D_METHOD("man_heading", "index", "alpha"), &PesMatch::man_heading);
   ClassDB::bind_method(D_METHOD("pose", "index", "skeleton", "alpha"), &PesMatch::pose);
-  ClassDB::bind_method(D_METHOD("rest_hands", "skeleton"), &PesMatch::rest_hands);
+  ClassDB::bind_method(D_METHOD("rest_hands", "skeleton", "holds_flag"), &PesMatch::rest_hands, DEFVAL(false));
+  ClassDB::bind_method(D_METHOD("man_kit", "index"), &PesMatch::man_kit);
+  ClassDB::bind_method(D_METHOD("man_keeper", "index"), &PesMatch::man_keeper);
+  ClassDB::bind_method(D_METHOD("man_number", "index"), &PesMatch::man_number);
+  ClassDB::bind_method(D_METHOD("man_name", "index"), &PesMatch::man_name);
+  ClassDB::bind_method(D_METHOD("man_look", "index"), &PesMatch::man_look);
+  ClassDB::bind_method(D_METHOD("official_kit"), &PesMatch::official_kit);
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
   ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);
 }
@@ -131,6 +146,18 @@ bool PesMatch::Continuous(int index) const {
 bool PesMatch::man_present(int index) const { return Known(index) && now_.men[index].present; }
 int PesMatch::man_id(int index) const { return Known(index) ? int(now_.men[index].id) : 0; }
 
+int PesMatch::man_kit(int index) const { return IsPlayer(index) ? int(now_.people.kit[UniformSlot(index)] & kKitIndexMask) : 0; }
+bool PesMatch::man_keeper(int index) const { return IsPlayer(index) && now_.people.kit[UniformSlot(index)] & kKitKeeperBit; }
+int PesMatch::man_number(int index) const { return IsPlayer(index) ? int(now_.people.number[index]) : 0; }
+String PesMatch::man_name(int index) const { return IsPlayer(index) ? String::utf8(now_.people.name[index]) : String(); }
+PackedByteArray PesMatch::man_look(int index) const {
+  PackedByteArray look;
+  if (!IsPlayer(index)) return look;
+  look.resize(pes::kLookBytes);
+  std::memcpy(look.ptrw(), now_.people.look[index], pes::kLookBytes);
+  return look;
+}
+
 Vector3 PesMatch::man_position(int index, double alpha) const {
   if (!Known(index)) return Vector3();
   const Vector3 to = V(now_.men[index].position);
@@ -153,16 +180,18 @@ void PesMatch::pose(int index, Skeleton3D* skeleton, double alpha) const {
   }
 }
 
-void PesMatch::rest_hands(Skeleton3D* skeleton) const {
+void PesMatch::rest_hands(Skeleton3D* skeleton, bool holds_flag) const {
   if (!skeleton || library_.is_null() || !library_->hand_sequences() || !library_->hand_poses()) return;
   static constexpr const char* DEFAULT_HAND_POSE = "normal3";  // the engine's track default (FUN_141eb6840)
   const auto& names = library_->hand_sequences()->poses;
-  const auto at = std::find(names.begin(), names.end(), DEFAULT_HAND_POSE);
-  if (at == names.end()) return;
+  static constexpr const char* FLAG_HAND_POSE = "hatanigiri";  // an assistant's left hand in the live game (pes-re-animselect.md 11)
   const auto& bones = library_->rig()->bones;
   std::vector<pesrig::Quat> local(bones.size());
-  for (const bool right : {false, true})
+  for (const bool right : {false, true}) {
+    const auto at = std::find(names.begin(), names.end(), holds_flag && !right ? FLAG_HAND_POSE : DEFAULT_HAND_POSE);
+    if (at == names.end()) return;
     pesrig::ApplyHandPose(*library_->rig(), *library_->hand_poses(), {{int(at - names.begin()), 1.0f}}, right, local);
+  }
   for (int j = pes::kMatchJoints; j < std::min<int>(int(bones.size()), skeleton->get_bone_count()); ++j)
     skeleton->set_bone_pose_rotation(j, Q(local[size_t(j)]));
 }

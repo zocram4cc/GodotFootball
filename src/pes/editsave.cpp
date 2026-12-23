@@ -241,7 +241,8 @@ PlayerLook DecodeLook(const AppearanceRecord& r) {
   const uint32_t x = Load<uint32_t>(&r[X]), look = Load<uint32_t>(&r[LOOK_WORD]), skin = Load<uint32_t>(&r[SKIN_WORD]);
   PlayerLook out;
   const uint32_t sleeves = (look >> 6) & 3;  // 0 = the caller's default (short), else value - 1
-  out.longSleeves = sleeves == 2;
+  const bool inner = (look >> 8) & 3;        // accessory slots 8 and 9: a long-sleeved top under the shirt
+  out.longSleeves = sleeves == 2 && !inner;  // over it the shirt's sleeves are short (0x141AD9810)
   out.socks = int((look >> 10) & 3);
   out.shirtTailOut = (look >> 14) & 1;
   out.skin = int((skin >> 8) & 7);

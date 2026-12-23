@@ -285,5 +285,32 @@ func _init() -> void:
 			check(look_parts.keys().any(func(p): return p.begins_with("sleeve_long") or p == "sleeve_glove"),
 					"player %d wears a long sleeve: %s" % [look_face, look_parts.keys()])
 			check(not look_parts.has("arm"), "player %d shows no bare arm" % look_face)
+		# A gloved look wears the glove pack's hands and no bare hand: the hand slot
+		# takes the glove id (pes-kit-assembly.md 8.4; FUN_141a1e6e0 -> FUN_141a8e8d0).
+		# A whole body does too: its glove does not come from its boots pack.
+		var glove: int = library.glove_id_of(look_face)
+		if glove != 0:
+			check(not look_parts.has("hand_l") and not look_parts.has("hand_r"),
+					"player %d (glove %d) draws no bare hand: %s" % [look_face, glove, look_parts.keys()])
+			if not library.list("Asset/model/character/glove/g%04d/" % glove).is_empty():
+				check(look_parts.has("glove_l") and look_parts.has("glove_r"),
+						"player %d (glove %d) wears its glove hands: %s" % [look_face, glove, look_parts.keys()])
 		long_sleeved.free()
+	# An official: his number's own face and packs, the watch, and for an assistant the open flag on the left hand alone.
+	const OFFICIAL_KIT := "common/character0/model/character/uniform/team/referee/referee_DEF_1.bin"
+	for assistant in [false, true]:
+		var official: Node3D = PesCharacterBuilder.new().build_official(library, 1, OFFICIAL_KIT, assistant)
+		check(official != null, "official 1 builds")
+		if official == null:
+			continue
+		var frame: Skeleton3D = official.get_node("Skeleton")
+		var official_parts := {}
+		for mesh in frame.get_children():
+			official_parts[mesh.get_meta("part")] = mesh
+		check(official_parts.has("referee_prop"), "the official wears his watch")
+		check(official_parts.has("referee_flag") == assistant, "only an assistant carries the flag")
+		if assistant and official_parts.has("referee_flag"):
+			var skin: Skin = official_parts["referee_flag"].skin
+			check(skin.get_bind_count() == 1 and frame.get_bone_name(skin.get_bind_bone(0)) == "left_hand", "the flag follows the left hand")
+		official.free()
 	quit(1 if failures > 0 else 0)
