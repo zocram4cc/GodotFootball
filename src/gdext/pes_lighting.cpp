@@ -136,7 +136,8 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   const float peak = std::max({sunColour.x, sunColour.y, sunColour.z, 1e-6f});
   sun->set("light_intensity_lux", peak);
   sun->set_color(Color(sunColour.x / peak, sunColour.y / peak, sunColour.z / peak).linear_to_srgb());
-  sun->set("light_angular_distance", 2.0f);  // Fox's 1° disk radius (§3.3)
+  // No angular size: PES's shadow filter does not widen with distance (SSLighting_Sun_PrecomputeShadow: 8 taps within two
+  // texels, or the precomputed map), and the sun row's disk, cb3[1].w, is 0 in capture seq28042.
   sun->set_shadow(true);
   sun->set("directional_shadow_mode", DirectionalLight3D::SHADOW_PARALLEL_4_SPLITS);
   sun->set("directional_shadow_max_distance", float(rig->atmosphere.shadowRange));  // ≈ shadowRange (§7.3)

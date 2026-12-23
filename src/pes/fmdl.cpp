@@ -185,6 +185,8 @@ std::optional<Fmdl> ParseFmdl(std::span<const uint8_t> blob, std::string* error)
   for (size_t i = 0; i < b0[MESH_INFO].count && r.ok; ++i) {
     const size_t info = b0[MESH_INFO].offset + i * MESH_INFO_BYTES;
     FmdlMesh mesh;
+    mesh.alphaFlags = r.At<uint8_t>(info);
+    mesh.shadowFlags = r.At<uint8_t>(info + 1);
     mesh.materialIndex = r.At<uint16_t>(info + 4);
     const uint16_t boneGroup = r.At<uint16_t>(info + 6);
     const uint16_t vertexCount = r.At<uint16_t>(info + 10);
