@@ -15,6 +15,7 @@
 // shading-model-3 light needs travel in BACKLIGHT: .r = translucency T (GB1.T),
 // .g = the specular scale (GB2.y). ROUGHNESS is readable there and is used as is.
 shader_type spatial;
+#include "res://shaders/pes_common.gdshaderinc"
 
 // ---- material params, by the fmdl's names (values read from st002) ----------
 uniform vec4 AOParamX = vec4(1.0);
@@ -180,7 +181,7 @@ void fragment() {
 	float tr = clamp(lin * SrmParameter2.x + SrmParameter5.x, 0.0, 1.0);     // asm 164
 	float specScale = m4 * slope.r * match * (s0 + pes_v7.x);                 // GB2.y (asm 166, 176-178)
 	ROUGHNESS = s1 + pes_v7.y;                                                // GB2.x (asm 166, 177)
-	SPECULAR = specScale;                                                    // Godot's own ambient reflection
+	SPECULAR = pes_specular(specScale);                                      // Godot's own ambient reflection
 	METALLIC = 0.0;                                                          // GB2.z (asm 179)
 	BACKLIGHT = vec3(m3 * tr, specScale, 0.0);                               // read by light() below
 	// [DEVIATION 3] GB3/GB4 (velocity) are not ported: Godot's motion vectors replace them.

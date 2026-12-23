@@ -1,9 +1,10 @@
 // PES pes3ddf_turf3d_2020: the blades of the 3D grass, VS 210 and PS 84 instructions of the install's DXBC, in order.
 // PES does the material in the vertex shader; so does this. Tiles and the on/off rule: src/pes/turf.hpp.
 // The runtime mask (t1) and PES's planar shadow (t5) are targets PES draws itself: the mask counts as empty, Godot's
-// shadows replace the other. Colour space of t4 and t7 as pes_pitch.gdshader has it (decoded): not proven.
+// shadows replace the other. Every texture is read raw and the finished colour decoded, as in pes_pitch.gdshader.
 shader_type spatial;
 render_mode cull_disabled, world_vertex_coords;
+#include "res://shaders/pes_common.gdshaderinc"
 
 uniform sampler2D Base_Tex_SRGB : filter_linear, repeat_disable;                     // t0 pitch_alp
 uniform sampler2D NormalMap_Tex_NRM : filter_linear_mipmap, repeat_enable;           // t6 turf_nrm
@@ -60,7 +61,7 @@ void vertex() {
 	float lod = -1.7 * dy - log2(max(-dy * abs(PROJECTION_MATRIX[1][1]) * 12.0, 1e-6) / max(w, 6.25e-02));
 	vec4 turf = textureLod(Base_Tex_2_SRGB, muv * TILING, lod);
 	vec4 turfN = textureLod(NormalMap_Tex_NRM, muv * TILING, lod);
-	vec3 base = srgb_to_linear(turf.rgb);
+	vec3 base = turf.rgb;
 	float lin = pow(turf.a, 0.454545468);
 	vec3 srm = min(lin * vec3(1.0, 0.239, 0.196078) + vec3(0.0, 0.761, 0.196), vec3(1.0));
 	float plain0 = 1.5 * pitch.w * (1.0 - worn);
@@ -102,19 +103,20 @@ void vertex() {
 }
 
 void fragment() {
+	// Godot turns the normal of a back face round; PES's PS does not, and the normal is the turf's, not the blade's.
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	vec4 fin = texture(Grass_DiffuseMap_Tex_SRGB, UV);
 	if (height < 0.0 || fin.a < 0.3) {
 		discard;
 	}
-	fin.rgb = srgb_to_linear(fin.rgb);
 	// The blade's foot is darker, less so towards the edge and when the blade is small on screen.
 	float foot = mix(2.0 * fin.g, 1.0, colour.w);
 	vec2 dx = dFdxCoarse(UV * 128.0), dy = dFdyCoarse(UV * 128.0);
 	float near = clamp(1.2 - 0.2 * log2(max(dot(dx, dx), dot(dy, dy))), 0.0, 1.0) * clamp(1.0 - 0.6 * surface.w, 0.0, 1.0);
-	ALBEDO = colour.rgb * (foot < 1.0 ? mix(1.0, foot, near) : foot);
+	ALBEDO = srgb_to_linear(clamp(colour.rgb * (foot < 1.0 ? mix(1.0, foot, near) : foot), 0.0, 1.0));
 	ROUGHNESS = mix(fin.b * surface.y, surface.y, colour.w);
 	float spec = mix(fin.r + surface.z, surface.z, colour.w);
-	SPECULAR = spec;
+	SPECULAR = pes_specular(spec);
 	METALLIC = 0.0;
 	BACKLIGHT = vec3(surface.x, spec, 0.0);  // for light(), as pes_pitch.gdshader
 }
