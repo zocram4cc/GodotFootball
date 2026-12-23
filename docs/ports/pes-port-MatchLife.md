@@ -68,11 +68,12 @@ PES's code and named, so it can be translated and tried again.
 
 - Two runs of PES's own code differ in 5 or 6 words of 69,163: the measure's floor.
 - The whole-scope pass had missed what only the job graph's tables name: 352 functions of seq28043. With those, what they call and three rounds of
-  the loop (1,522 functions, 14 s to translate), the layer runs seq28042 to `0x140039813`, a lent label inside a body, where it stops: 68,154 of
-  69,265 words are PES's (the baseline is counted in: what a stopped frame did not reach counts as different).
+  the loop (1,529 functions, 14 s to translate, the last 8 not compiled yet), the layer runs seq28042 until a jump to address 0: 68,154 of 69,265
+  words are PES's (what the stopped frame did not reach counts as different). INF: the stop is the lent `0x140039813`, a label inside a body: PES's
+  code returns through the frame the layer pushed, whose return address is 0.
 - The function check's 142 differences in seq28043: 64 reached a function the library lacked. All 42 that differ in graphics memory first, and the
   reference counts beside them, skip a draw command, because `0x141957C50` (the device's allocator) answers 0 by design (`stubs.json`). The rest are the
-  models of locks, clock, thread number and signals. **One is unexplained: `0x140A364F0`** (officials): a pointer at `+0x...8F40`.
+  models of locks, clock, thread number and signals. **One is unexplained: `0x140A364F0`** (officials): the pointer at 0x339A8F40.
 
 ## 6. Plan for GF
 
