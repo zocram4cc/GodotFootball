@@ -15,6 +15,10 @@ add_executable(pes_rig_test pes_rig_test.cpp)
 target_link_libraries(pes_rig_test PRIVATE pesrig GTest::gtest_main)
 gtest_discover_tests(pes_rig_test)
 
+add_executable(pes_joint_pose_test pes_joint_pose_test.cpp)
+target_link_libraries(pes_joint_pose_test PRIVATE pesrig GTest::gtest_main)
+gtest_discover_tests(pes_joint_pose_test)
+
 add_executable(pes_clock_test pes_clock_test.cpp)
 target_link_libraries(pes_clock_test PRIVATE gfsim pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_clock_test)

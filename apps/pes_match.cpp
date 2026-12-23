@@ -1,0 +1,332 @@
+// pes_match: PES's own match, run by the translated C++, one pes::MatchFrame per logic frame on the standard output.
+//
+//   pes_match STATE_DIR IMAGE
+//
+// STATE_DIR holds the match's memory: native_maps.txt and native_ctx.bin (native_replay.py writes both), mem.bin, and start.txt, whose lines are
+//   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
+//   tick ADDRESS        a screen fade PES's drawing advances, hex
+// IMAGE is the unpacked game image.
+//
+// The memory sits at the addresses it had in the game, which only a process of its own can promise. No page of it is executable: every
+// instruction that runs is this program's. The pipe is the clock: a frame is computed as soon as there is room for it, so the match stays a
+// few frames ahead of its reader, on a core of its own, and ends with it.
+//
+// ponytail: the match starts from a captured state. PES's own loading (docs/ports/pes-port-MatchLife.md 2, 3) replaces STATE_DIR.
+#include <fcntl.h>
+#include <signal.h>
+#include <sys/mman.h>
+#include <sys/personality.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "pes/match_frame.hpp"
+#include "pes_dispatch.hpp"
+#include "pes_native.hpp"
+#include "pes_state.hpp"
+
+void pes_fn_14195D010(PesState& s);
+
+namespace {
+
+constexpr uint64_t kPage = 0x1000;
+constexpr uint64_t kImageBase = 0x140000000;
+constexpr uint64_t kTebStackBase = 0x08, kTebStackLimit = 0x10;          // NT_TIB: the thread's stack range
+constexpr uint64_t kGraphRun = 0x141B4F730, kKernelFrame = 0x141B55FB0;  // one run of the frame's job graph; its caller, which readies it first
+constexpr uint64_t kGraphWorkers = 0x78;                                 // graph: how many workers share the next run (0: the caller does it all)
+constexpr uint64_t kFadeTick = 0x141F16540;                              // (fade, xmm1 = seconds)
+constexpr float kFadeStep_s = 1.0f / 60.0f;                              // PES draws at 60 Hz
+constexpr uint64_t kOsArena = 0x3000000000, kOsArenaBytes = 0x100000000;  // import_stubs.json os_arena: what the VirtualAlloc model hands out
+constexpr unsigned kFrameLimit_s = 20;  // a frame takes milliseconds, the first one reads its pages from the disk: one that takes this long loops
+enum { RAX, RCX, RDX, RBX, RSP, RBP, RSI, RDI };
+
+// The match in PES's memory (docs/ports/pes-port-MatchInGf.md).
+constexpr uint64_t kMatchSlot = 0x1436F3F78, kMenSlots = 0x1436F3FC0;  // match::Match*; its 25 men: 22 match::Player*, then the officials
+constexpr uint64_t kManId = 0x20, kManAnime = 0x7D8;                   // match::Player: PES's player number; match::AnimePlayer*
+constexpr uint64_t kAnimeBody = 0xA08;                                 // AnimePlayer: And::cobra::BodyAnimControl*
+constexpr uint64_t kBodyRotations = 0x20, kBodyControl = 0x88, kBodyPlacement = 0x188;
+constexpr uint64_t kControlPositions = 0x50;
+constexpr uint64_t kPlacementForward = 0xC0, kPlacementPosition = 0xD0;  // the world matrix: its z row (the way he faces), his place
+constexpr uint64_t kJointStride = 16;
+constexpr uint64_t kMatchBallNeighbour = 0x118, kBallBeforeNeighbour = 0x72A0;  // the ball lies this far before the object this field names
+constexpr uint64_t kBallVtable = 0x14259AF10, kBallPosition = 0xBC;             // sample 0 of the ball's predicted path: where it is now
+
+[[noreturn]] void Die(const char* what, unsigned long long at = 0) {
+  std::fprintf(stderr, "pes_match: %s (%#llx)\n", what, at);
+  std::_Exit(1);
+}
+
+struct Context {  // native_ctx.bin
+  uint64_t entry, ret, teb, flags, mxcsr;
+  uint64_t gpr[16];
+  uint64_t xmm[16][2];
+};
+
+Context g_start;
+PesState g_state;
+int g_frame = 0;
+
+template <class T>
+T At(uint64_t va) {
+  T v;
+  std::memcpy(&v, reinterpret_cast<const void*>(va), sizeof v);
+  return v;
+}
+
+// ---- memory ----
+
+void Map(const std::string& dir, const char* image) {
+  const int ctx = open((dir + "/native_ctx.bin").c_str(), O_RDONLY), mem = open((dir + "/mem.bin").c_str(), O_RDONLY),
+            exe = open(image, O_RDONLY);
+  if (ctx < 0 || read(ctx, &g_start, sizeof g_start) != ssize_t(sizeof g_start)) Die("the state has no native_ctx.bin");
+  if (mem < 0 || exe < 0) Die("the state's mem.bin or the image cannot be opened");
+  FILE* maps = std::fopen((dir + "/native_maps.txt").c_str(), "r");
+  if (!maps) Die("the state has no native_maps.txt");
+  unsigned long long va, size, offset;
+  int source;  // 0: mem.bin, 1: the image
+  while (std::fscanf(maps, "%llx %llx %llx %d", &va, &size, &offset, &source) == 4)
+    if (mmap(reinterpret_cast<void*>(va), size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED_NOREPLACE | MAP_NORESERVE, source ? exe : mem,
+             off_t(offset)) != reinterpret_cast<void*>(va))
+      Die("a range of the state is taken in this process", va);
+  std::fclose(maps);
+  // Windows commits a stack on demand: back the reserve the game's thread has not touched yet.
+  const uint64_t top = At<uint64_t>(g_start.teb + kTebStackBase);
+  for (uint64_t p = At<uint64_t>(g_start.teb + kTebStackLimit) & ~(kPage - 1); p < top; p += kPage)
+    mmap(reinterpret_cast<void*>(p), kPage, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+  if (mmap(reinterpret_cast<void*>(kOsArena), kOsArenaBytes, PROT_READ | PROT_WRITE,
+           MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) != reinterpret_cast<void*>(kOsArena))
+    Die("the system memory's range is taken in this process", kOsArena);
+}
+
+// PES's heap methods, on memory of our own beside the state's blocks. A block's size is kept in the 16 bytes before it.
+// ponytail: freed blocks are reused for the same size only, and a block the state brought along is never reused: a state that runs for
+// hours would need PES's own coalescing.
+class Heap {
+ public:
+  void Reserve() {
+    if (mmap(reinterpret_cast<void*>(PesHeap::kArenaVa), kBytes, PROT_READ | PROT_WRITE,
+             MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) != reinterpret_cast<void*>(PesHeap::kArenaVa))
+      Die("the heap's range is taken in this process", PesHeap::kArenaVa);
+  }
+  uint64_t Alloc(uint64_t size, uint64_t align) {
+    size = (std::max<uint64_t>(size, 1) + kUnit - 1) & ~(kUnit - 1);
+    uint64_t to = kUnit;
+    while (to < align) to *= 2;
+    std::vector<uint64_t>& free = free_[size];
+    for (size_t i = free.size(); i-- > 0;)
+      if (free[i] % to == 0) {
+        const uint64_t va = free[i];
+        free[i] = free.back();
+        free.pop_back();
+        std::memset(reinterpret_cast<void*>(va), 0, size);  // PesHeap::Alloc's contract: a block is zero
+        return va;
+      }
+    const uint64_t va = (next_ + kUnit + to - 1) & ~(to - 1);
+    if (va + size > PesHeap::kArenaVa + kBytes) Die("the heap is full; bytes asked", size);
+    next_ = va + size;
+    std::memcpy(reinterpret_cast<void*>(va - kUnit), &size, sizeof size);
+    return va;
+  }
+  void Free(uint64_t va) {
+    if (va >= PesHeap::kArenaVa && va < PesHeap::kArenaVa + kBytes) free_[At<uint64_t>(va - kUnit)].push_back(va);
+  }
+
+ private:
+  static constexpr uint64_t kBytes = 4ULL << 30;
+  static constexpr uint64_t kUnit = PesHeap::kMinAlign;
+  uint64_t next_ = PesHeap::kArenaVa;
+  std::map<uint64_t, std::vector<uint64_t>> free_;
+} g_heap;
+
+// ---- the C runtime calls the layer has no model for: rcx, rdx or xmm0, xmm1 in, rax or xmm0 out ----
+
+const char* Text(uint64_t va) { return reinterpret_cast<const char*>(va); }
+int Char(const PesState& s) { return int(uint32_t(s.gpr[RCX])); }
+bool Ascii(int c) { return c >= 0 && c < 0x80; }
+void Atol(PesState& s) { s.gpr[RAX] = uint32_t(std::clamp<long long>(std::strtoll(Text(s.gpr[RCX]), nullptr, 10), INT32_MIN, INT32_MAX)); }
+void Atof(PesState& s) { s.set_x_f64(0, std::strtod(Text(s.gpr[RCX]), nullptr)); }
+void Fmodf(PesState& s) { s.set_x_f32(0, std::fmod(s.x_f32(0), s.x_f32(1))); }
+void Ceil(PesState& s) { s.set_x_f64(0, std::ceil(s.x_f64(0))); }
+void Floor(PesState& s) { s.set_x_f64(0, std::floor(s.x_f64(0))); }
+void Strcmp(PesState& s) {
+  const int d = std::strcmp(Text(s.gpr[RCX]), Text(s.gpr[RDX]));
+  s.gpr[RAX] = uint32_t((d > 0) - (d < 0));
+}
+// The answers are ucrtbase's class bits (_DIGIT; _UPPER, _LOWER; _CONTROL) in the C locale.
+void Isdigit(PesState& s) { s.gpr[RAX] = Char(s) >= '0' && Char(s) <= '9' ? 0x4 : 0; }
+void Isalpha(PesState& s) { s.gpr[RAX] = Char(s) >= 'A' && Char(s) <= 'Z' ? 0x1 : Char(s) >= 'a' && Char(s) <= 'z' ? 0x2 : 0; }
+void Iscntrl(PesState& s) { s.gpr[RAX] = Ascii(Char(s)) && (Char(s) < 0x20 || Char(s) == 0x7F) ? 0x20 : 0; }
+void CreateLocale(PesState& s) {
+  static uint64_t c_locale[2];  // a handle only: every call that would read it is modelled in the C locale
+  s.gpr[RAX] = reinterpret_cast<uint64_t>(c_locale);
+}
+void FreeLocale(PesState&) {}
+constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
+    {0x142530070, Atol},   {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
+    {0x142530198, Fmodf},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
+    {0x1425305B0, Isdigit}, {0x1425305B8, Isalpha}, {0x142530608, Iscntrl}};
+std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: the state's import, or the one the layer was built from
+
+void ReadRuntimeSlots(const char* image) {
+  const int exe = open(image, O_RDONLY);
+  for (const auto& r : kRuntime) {
+    uint64_t built = 0;
+    if (pread(exe, &built, sizeof built, off_t(r.slot - kImageBase)) != ssize_t(sizeof built)) Die("the image lacks an import slot", r.slot);
+    g_runtime[built] = g_runtime[At<uint64_t>(r.slot)] = r.model;
+  }
+  close(exe);
+}
+
+// Listeners of the frame that talk to the system and hold no part of the match: online client, sound, task manager.
+constexpr uint64_t kSkippedListeners[] = {0x141217400, 0x14147F6D0, 0x14149B870};
+void ReturnZero(PesState& s) { s.gpr[RAX] = 0; }
+
+}  // namespace
+
+// The linker sends the layer's calls of these here (CMakeLists.txt: --wrap).
+extern "C++" {
+PesDispatch __real_lookup(uint64_t va) __asm__("__real__Z19pes_dispatch_lookupm");
+PesDispatch __wrap_lookup(uint64_t va) __asm__("__wrap__Z19pes_dispatch_lookupm");
+void __wrap_alloc(PesState& s) __asm__("__wrap__Z21pes_native_heap_allocR8PesState");
+void __wrap_free(PesState& s) __asm__("__wrap__Z20pes_native_heap_freeR8PesState");
+void __real_pose(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
+void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
+}
+
+PesDispatch __wrap_lookup(uint64_t va) {
+  for (uint64_t skipped : kSkippedListeners)
+    if (va == skipped) return {ReturnZero};
+  const PesDispatch d = __real_lookup(va);
+  if (d.fn) return d;
+  const auto runtime = g_runtime.find(va);
+  if (runtime != g_runtime.end()) return {runtime->second};
+  std::fprintf(stderr, "pes_match: frame %d reaches a function the layer does not hold\n", g_frame);
+  Die("untranslated", va);
+}
+void __wrap_alloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RDX], s.gpr[8]); }
+void __wrap_free(PesState& s) {
+  g_heap.Free(s.gpr[RDX]);
+  s.gpr[RAX] = 1;
+}
+// 0x14195D010 waits until the renderer has read a pose buffer (its reader count at +0x2C). Godot reads a copy, so the count is taken to 0 first.
+void __wrap_pose(PesState& s) {
+  const uint64_t ring = s.rd(s.gpr[RCX] + 8, 8), first = s.rd(ring + 8, 8);
+  if (first != s.rd(ring + 0x10, 8)) s.wr(s.rd(first + 8 * s.rd(ring + 0x20, 4), 8) + 0x2C, 0, 4);
+  __real_pose(s);
+}
+
+namespace {
+
+// ---- the match ----
+
+struct Call { uint64_t va, rcx, rdx; float seconds = 0; };
+void Run(const Call& call) {
+  std::memcpy(g_state.gpr, g_start.gpr, sizeof g_start.gpr);
+  std::memcpy(g_state.xmm, g_start.xmm, sizeof g_start.xmm);
+  g_state.gpr[RCX] = call.rcx;
+  g_state.gpr[RDX] = call.rdx;
+  if (call.seconds != 0) std::memcpy(g_state.xmm[1], &call.seconds, sizeof call.seconds);
+  const uint64_t rsp = g_state.gpr[RSP], no_return = 0;
+  std::memcpy(reinterpret_cast<void*>(rsp), &no_return, sizeof no_return);  // where the CPU would push the return address
+  pes_dispatch_lookup(call.va).fn(g_state);
+  if (g_state.gpr[RSP] != rsp) Die("a call returned with another stack pointer", call.va);
+}
+
+void ReadMan(int index, pes::MatchMan& out) {
+  out = {};
+  const uint64_t man = At<uint64_t>(kMenSlots + 8 * uint64_t(index));
+  const uint64_t anime = man ? At<uint64_t>(man + kManAnime) : 0, body = anime ? At<uint64_t>(anime + kAnimeBody) : 0;
+  if (!body) return;
+  const uint64_t control = At<uint64_t>(body + kBodyControl), placement = At<uint64_t>(body + kBodyPlacement);
+  const uint64_t rotations = At<uint64_t>(body + kBodyRotations), positions = control ? At<uint64_t>(control + kControlPositions) : 0;
+  if (!placement || !rotations || !positions) return;
+  out.present = 1;
+  out.id = At<uint32_t>(man + kManId);
+  std::memcpy(out.position, reinterpret_cast<const void*>(placement + kPlacementPosition), sizeof out.position);
+  out.heading_rad = std::atan2(At<float>(placement + kPlacementForward), At<float>(placement + kPlacementForward + 8));
+  for (uint64_t j = 0; j < uint64_t(pes::kMatchJoints); ++j) {
+    std::memcpy(out.joint[j], reinterpret_cast<const void*>(positions + j * kJointStride), sizeof out.joint[j]);
+    std::memcpy(out.rotation[j], reinterpret_cast<const void*>(rotations + j * kJointStride), sizeof out.rotation[j]);
+  }
+}
+
+void Send(int number) {
+  static pes::MatchFrame frame;
+  frame.number = uint32_t(number);
+  const uint64_t ball = At<uint64_t>(At<uint64_t>(kMatchSlot) + kMatchBallNeighbour) - kBallBeforeNeighbour;
+  if (At<uint64_t>(ball) != kBallVtable) Die("the ball is not where it was", ball);
+  std::memcpy(frame.ball, reinterpret_cast<const void*>(ball + kBallPosition), sizeof frame.ball);
+  for (int i = 0; i < pes::kMatchMen; ++i) ReadMan(i, frame.men[i]);
+  const char* p = reinterpret_cast<const char*>(&frame);
+  for (size_t left = sizeof frame; left > 0;) {
+    const ssize_t n = write(STDOUT_FILENO, p, left);
+    if (n <= 0) std::_Exit(0);  // the reader is gone
+    p += n;
+    left -= size_t(n);
+  }
+}
+
+void OnFault(int sig, siginfo_t* info, void*) {
+  char line[128];
+  const int n = std::snprintf(line, sizeof line, "pes_match: frame %d: %s at %p\n", g_frame, sig == SIGALRM ? "loops" : strsignal(sig), info->si_addr);
+  (void)!write(STDERR_FILENO, line, size_t(n));
+  _exit(1);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  if (argc != 3) Die("usage: pes_match STATE_DIR IMAGE");
+  if (const int now = personality(0xFFFFFFFF); !(now & ADDR_NO_RANDOMIZE)) {  // a fixed layout: this program never lands on the state's ranges
+    if (personality((unsigned long)(now) | ADDR_NO_RANDOMIZE) == -1) Die("cannot fix the address layout");
+    execv("/proc/self/exe", argv);
+    Die("cannot restart with a fixed address layout");
+  }
+  struct sigaction on_fault{};
+  on_fault.sa_sigaction = OnFault;
+  on_fault.sa_flags = SA_SIGINFO;
+  for (int sig : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGALRM}) sigaction(sig, &on_fault, nullptr);
+
+  const std::string dir = argv[1];
+  Map(dir, argv[2]);
+  g_heap.Reserve();
+  ReadRuntimeSlots(argv[2]);
+  std::vector<uint64_t> fades;
+  FILE* start = std::fopen((dir + "/start.txt").c_str(), "r");
+  if (!start) Die("the state has no start.txt");
+  char what[8];
+  unsigned long long at, value;
+  while (std::fscanf(start, "%7s %llx", what, &at) == 2) {
+    if (!std::strcmp(what, "tick")) fades.push_back(at);
+    else if (!std::strcmp(what, "set") && std::fscanf(start, "%llx", &value) == 1) {
+      const uint32_t word = uint32_t(value);
+      std::memcpy(reinterpret_cast<void*>(at), &word, sizeof word);
+    } else Die("start.txt: a line is neither `set ADDRESS VALUE` nor `tick ADDRESS`", at);
+  }
+  std::fclose(start);
+
+  g_state.gs_base = g_start.teb;
+  g_state.mem.flat = reinterpret_cast<uint8_t*>(1);  // every address is itself
+  g_state.mem.flat_base = 1;
+  g_state.mem.flat_size = ~0ULL >> 1;
+  if (g_start.entry != kGraphRun) Die("the state is not one of a frame about to run its graph", g_start.entry);
+  const uint64_t graph = g_start.gpr[RCX];
+  Call frame = {kGraphRun, graph, g_start.gpr[RDX]};
+  for (g_frame = 1;; ++g_frame) {
+    alarm(kFrameLimit_s);
+    for (uint64_t fade : fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
+    const uint32_t alone = 0;
+    std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
+    Run(frame);
+    frame = {kKernelFrame, g_start.gpr[RBX], g_start.gpr[RDI]};  // its two arguments, which it held there when it called the graph
+    alarm(0);  // waiting for the reader is not looping
+    Send(g_frame);
+  }
+}

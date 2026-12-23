@@ -87,17 +87,9 @@ func _ready() -> void:
 	_build_players()
 	_build_stadium()
 	_camera = $Camera3D
-	if args.has("camera-pose"):
-		var v := PackedFloat64Array()
-		for s: String in String(args["camera-pose"]).split(","):
-			v.append(float(s))
-		if v.size() >= 7:
-			_camera.look_at_from_position(Vector3(v[0], v[1], v[2]),
-					Vector3(v[0], v[1], v[2]) + Vector3(v[3], v[4], v[5]), Vector3.UP)
-			_camera.fov = v[6]
-			_fixed_pose = true
+	_set_fixed_camera()
 	_broadcast = PesBroadcastCamera.new()
-	$PesLighting.setup(library, _stadium_id(), int(args.get("weather", 0)), int(args.get("time-zone", 0)), int(args.get("season", 0)), int(args.get("hour", -1)), int(args.get("minute", 0)))
+	_setup_lighting()
 	# FieldInfo +0x00 (52.56) and +0x08 (34.06) live; the sim exposes the width.
 	if _broadcast.load(library, sim.field_half_width(), sim.field_half_length()) != OK:
 		get_tree().quit(1)
@@ -112,15 +104,35 @@ func _ready() -> void:
 		if _cutscene.load_file(library, String(args["fdc-file"]), int(args.get("fdc-camera", 0))) != OK:
 			get_tree().quit(1)
 			return
-	ball = PesModelBuilder.new().build_model(library, BALL_PACK_FORMAT % int(args.get("ball", DEFAULT_BALL_ID)), "")
-	if ball == null:
-		push_error("ball model missing")
+	if not _build_ball():
 		get_tree().quit(1)
 		return
-	add_child(ball)
 	_interpolate(0.0)
 	_place(0.0)
 
+
+func _set_fixed_camera() -> void:
+	if not args.has("camera-pose"):
+		return
+	var v := PackedFloat64Array()
+	for s: String in String(args["camera-pose"]).split(","):
+		v.append(float(s))
+	if v.size() >= 7:
+		_camera.look_at_from_position(Vector3(v[0], v[1], v[2]),
+				Vector3(v[0], v[1], v[2]) + Vector3(v[3], v[4], v[5]), Vector3.UP)
+		_camera.fov = v[6]
+		_fixed_pose = true
+
+func _setup_lighting() -> void:
+	$PesLighting.setup(library, _stadium_id(), int(args.get("weather", 0)), int(args.get("time-zone", 0)), int(args.get("season", 0)), int(args.get("hour", -1)), int(args.get("minute", 0)))
+
+func _build_ball() -> bool:
+	ball = PesModelBuilder.new().build_model(library, BALL_PACK_FORMAT % int(args.get("ball", DEFAULT_BALL_ID)), "")
+	if ball == null:
+		push_error("ball model missing")
+		return false
+	add_child(ball)
+	return true
 
 func _process(delta: float) -> void:
 	if sim == null:

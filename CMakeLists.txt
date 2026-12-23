@@ -45,7 +45,7 @@ target_link_libraries(pesfmt PUBLIC ZLIB::ZLIB pestranslated)
 add_library(pesmovestepcore STATIC src/pes/movestep_dispatch.cpp src/pes/movestep_dispatch_seams.cpp
              src/pes/movestep_style.cpp src/pes/movestep_ramps.cpp)
 target_link_libraries(pesmovestepcore PUBLIC pesfmt)
-add_library(pesrig STATIC src/rig/rig.cpp src/rig/clip_pose.cpp)
+add_library(pesrig STATIC src/rig/rig.cpp src/rig/clip_pose.cpp src/rig/joint_pose.cpp)
 target_link_libraries(pesrig PUBLIC pesfmt)
 
 # The committed translated layer (src/pes/translated; regenerated and drift-checked by
@@ -71,7 +71,7 @@ set_target_properties(pesfmt_dump PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BI
 
 add_library(godotfootball SHARED
   src/gdext/register_types.cpp src/gdext/pes_library.cpp src/gdext/pes_texture.cpp src/gdext/pes_character.cpp
-  src/gdext/pes_animation.cpp src/gdext/pes_marking.cpp src/gdext/gf_match.cpp src/gdext/pes_motion.cpp src/gdext/pes_broadcast_camera.cpp src/gdext/pes_cutscene_camera.cpp src/pes/fixdemo_camera_list.cpp src/gdext/pes_mesh.cpp src/gdext/pes_model.cpp src/gdext/pes_lighting.cpp src/gdext/pes_effects.cpp)
+  src/gdext/pes_animation.cpp src/gdext/pes_marking.cpp src/gdext/gf_match.cpp src/gdext/pes_match.cpp src/gdext/pes_motion.cpp src/gdext/pes_broadcast_camera.cpp src/gdext/pes_cutscene_camera.cpp src/pes/fixdemo_camera_list.cpp src/gdext/pes_mesh.cpp src/gdext/pes_model.cpp src/gdext/pes_lighting.cpp src/gdext/pes_effects.cpp)
 # pesfmt's movestep_run.cpp calls LocomotionStyle from pesmovestepcore (see gfsim_run below). The
 # shared library links without complaint when that symbol is missing, and Godot then refuses to
 # load the extension, so name pesmovestepcore after pesfmt here too.
@@ -89,6 +89,18 @@ target_link_libraries(gfsim_run PRIVATE gfsim)
 # name pesmovestepcore again after pesfmt so the linker pulls it in.
 target_link_libraries(gfsim_run PRIVATE pesfmt pesmovestepcore)
 set_target_properties(gfsim_run PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
+
+# PES's own match in a process of its own (src/gdext/pes_match.hpp reads it). It needs the translated layer of the whole frame, which is not
+# committed yet: name its libpestranslated.a here. Static and position-independent: its addresses must stay clear of the match's.
+set(GF_PES_FRAME_LAYER "" CACHE FILEPATH "libpestranslated.a holding every function of a PES frame (tools/dev/translate)")
+if(GF_PES_FRAME_LAYER)
+  add_executable(pes_match apps/pes_match.cpp)
+  target_include_directories(pes_match PRIVATE src src/pes/translated)
+  target_link_libraries(pes_match PRIVATE ${GF_PES_FRAME_LAYER})
+  target_link_options(pes_match PRIVATE -static-pie LINKER:--wrap=_Z19pes_dispatch_lookupm LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
+                      LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState)
+  set_target_properties(pes_match PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
+endif()
 
 enable_testing()
 add_subdirectory(tests)
