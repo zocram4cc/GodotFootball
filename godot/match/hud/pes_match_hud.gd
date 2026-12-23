@@ -5,9 +5,11 @@ extends CanvasLayer
 
 const STAGE := Vector2(1920, 1080)  # the size PES lays its HUD out for
 const MOVIE_HZ := 60.0
-const FONT := "common/menu/font/matchBold_fnt.bin"
+const FONTS := {0: "common/menu/font/pes_fnt.bin", 21: "common/menu/font/matchBold_fnt.bin",
+		29: "common/menu/font/numMatch_fnt.bin"}  # by PES's number for them
 const GENERAL := "common/menu/general/game2d%s.bin"
 const LICENCE := "common/menu/licence/game2d%s%s.bin"
+const TEXTURES := "common/menu/licence/licenceTexture%s.bin"
 # PES's scoreboards, by its number for them (0x1420C1FF0). 0 is its own.
 const LICENCES: Array[String] = ["Pes", "Ucl", "England", "France", "Italy", "Spain", "Brazil", "Euro", "Euro2"]
 const EURO2 := 8  # it shares the layout of EURO
@@ -31,6 +33,7 @@ const MEN := 22
 
 var _match: PesMatch
 var _hud := PesHud.new()
+var _popups := preload("res://match/hud/pes_match_popups.gd").new()
 var _half_pitch: Vector2
 var _canvas := Node2D.new()
 var _frames := 0.0
@@ -46,7 +49,13 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 	var layout := LICENCE % [LICENCES[7 if licence == EURO2 else licence], "Layout"]
 	var general := GENERAL % ""
 	var general_layout := GENERAL % "Layout"
-	var err := _hud.open(library, FONT)
+	_hud.open(library)
+	var err := OK
+	for number: int in FONTS:
+		if err == OK:
+			err = _hud.add_font(number, FONTS[number])
+	if err == OK:
+		err = _hud.add_textures(TEXTURES % LICENCES[7 if licence == EURO2 else licence])
 	if err == OK:
 		err = _hud.add_screen(general, RADAR, general_layout, RADAR_PLACE)
 	for plate in PLATES:
@@ -56,6 +65,7 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 		err = _hud.add_screen(LICENCE % [LICENCES[licence], ""], SCORE, layout, SCORE)
 	if err != OK:
 		return err
+	_popups.setup(_hud, of, [[LICENCE % [LICENCES[licence], ""], layout], [general, general_layout]])
 	_hud.play(SCORE, "title_pes")
 	_hud.play(SCORE, "scoreTime_losstime_off")
 	_hud.play(SCORE, "scoreTime_aggregate_off")
@@ -83,6 +93,7 @@ func update(delta: float, alpha := 1.0) -> void:
 	for i in SIDES.size():
 		var side: Dictionary = now["sides"][i]
 		_hud.set_tag(SIDES[i], side["man_name"] if side["tag_shown"] else "", _match.tag_place(i, alpha) * STAGE, TAG_TEXT_SCALE)
+	_popups.update()
 	_frames = minf(_frames + delta * MOVIE_HZ, MOVIE_HZ)
 	_hud.advance(int(_frames))
 	_frames -= int(_frames)

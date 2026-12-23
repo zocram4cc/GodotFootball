@@ -470,7 +470,7 @@ std::vector<uint32_t> Font::Characters(const std::string& text) {
     const uint8_t first = uint8_t(text[i]);
     const size_t bytes = first < 0x80 ? 1 : first < 0xE0 ? 2 : first < 0xF0 ? 3 : 4;
     uint32_t c = 0;
-    for (size_t k = 0; k < bytes && i + k < text.size(); ++k) c |= uint32_t(uint8_t(text[i + k])) << (8 * k);
+    for (size_t k = 0; k < bytes && i + k < text.size(); ++k) c = c << 8 | uint8_t(text[i + k]);
     out.push_back(c);
     i += bytes;
   }

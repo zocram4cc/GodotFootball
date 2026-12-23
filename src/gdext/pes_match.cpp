@@ -61,6 +61,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
   ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);
   ClassDB::bind_method(D_METHOD("tag_place", "side", "alpha"), &PesMatch::tag_place);
+  ClassDB::bind_method(D_METHOD("popups"), &PesMatch::popups);
   ClassDB::bind_method(D_METHOD("debug"), &PesMatch::debug);
   ClassDB::bind_method(D_METHOD("goal_scorer"), &PesMatch::goal_scorer);
   ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
@@ -243,6 +244,41 @@ Vector2 PesMatch::tag_place(int side, double alpha) const {
   const Vector2 to = Vector2(b.tag_place[side][0], b.tag_place[side][1]) / PICTURE;
   if (!a.tag_shown[side] || !now_.camera.moved || a.plate_number[side] != b.plate_number[side]) return to;
   return (Vector2(a.tag_place[side][0], a.tag_place[side][1]) / PICTURE).lerp(to, real_t(alpha));
+}
+
+Array PesMatch::popups() const {
+  const pes::MatchPopups& p = now_.popups;
+  Array screens;
+  for (int i = 0; i < p.screens; ++i) {
+    const pes::PopupScreen& from = p.screen[i];
+    Array labels, fields;
+    for (uint32_t l = 0; l < from.labels; ++l) {
+      Dictionary label;
+      label["frame"] = from.label[l].frame;
+      label["in"] = String::utf8(from.label[l].in);
+      label["label"] = String::utf8(from.label[l].label);
+      labels.append(label);
+    }
+    for (int f = 0; f < p.fields; ++f) {
+      const pes::PopupField& field = p.field[f];
+      if (field.screen != i) continue;
+      Dictionary d;
+      d["picture"] = field.kind == pes::PopupField::kPicture;
+      d["in"] = String::utf8(field.in);
+      d["name"] = String::utf8(field.name);
+      d["text"] = String::utf8(field.text);
+      d["font"] = field.font;
+      d["align"] = field.align;
+      d["scale"] = field.scale;
+      fields.append(d);
+    }
+    Dictionary screen;
+    screen["movie"] = String::utf8(from.movie);
+    screen["labels"] = labels;
+    screen["fields"] = fields;
+    screens.append(screen);
+  }
+  return screens;
 }
 
 Dictionary PesMatch::debug() const {

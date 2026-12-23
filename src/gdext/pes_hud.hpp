@@ -16,18 +16,25 @@ class PesHud : public RefCounted {
   GDCLASS(PesHud, RefCounted)
 
  public:
-  Error open(const Ref<PesLibrary>& library, const String& font);  // the font every text of the HUD is set in
+  static constexpr int kMatchBold = 21;  // PES's number for the font of its scoreboard and plates
+  void open(const Ref<PesLibrary>& library);
+  Error add_textures(const String& container);  // pictures that the movies of every screen may use
+  Error add_font(int number, const String& path);
   // movie of container, placed where the layout file has `place`.
   Error add_screen(const String& container, const String& movie, const String& layout, const String& place);
+
+  void remove_screen(const String& movie);
 
   void play(const String& movie, const String& label, const String& in = "");  // in: only inside the clip of this name
   void finish(const String& movie);  // the end of what runs, at once
   void advance(int frames);          // 1/60 s each
 
-  // What the program writes into a named clip. text: with align 0 left, 1 centre, 2 right and the text's scale.
-  void set_text(const String& movie, const String& clip, const String& text, int align, double scale);
+  // What the program writes into a named clip; in: only where it lies in the clip of this name. text: with align 0 left, 1 centre,
+  // 2 right and the text's scale.
+  void set_text(const String& movie, const String& clip, const String& text, int align, double scale, int font = kMatchBold, const String& in = "");
   void set_image(const String& movie, const String& clip, const String& image);  // "": hidden
-  Error set_picture(const String& movie, const String& clip, const String& path);  // a PNG of the install, over the clip's rectangle
+  Error set_picture(const String& movie, const String& clip, const String& path, const String& in = "");  // a PNG of the install, over the clip's rectangle
+  void clear_fields(const String& movie);  // its texts and pictures
   void set_colour(const String& movie, const String& clip, const Color& colour);
   void set_gauge(const String& movie, const String& clip, double part, const Color& colour);  // fills the clip's rectangle from the left, on black
   // A text of its own at a place of the stage, over the screens, with a dark edge. "" takes it away.
@@ -45,7 +52,7 @@ class PesHud : public RefCounted {
     pes::afp::Container data;
     std::vector<Ref<ImageTexture>> sheets;
   };
-  struct Text { String text; int align; double scale; };
+  struct Text { String text; int align; double scale; int font; };
   struct Screen {
     const Loaded* from = nullptr;
     pes::afp::Matrix place;
@@ -67,12 +74,17 @@ class PesHud : public RefCounted {
   void DrawText(const RID& item, const Transform2D& at, const Size2& box, const Text& text, const Color& colour) const;
 
   Ref<PesLibrary> library_;
-  std::optional<pes::afp::Font> font_;
   struct Letter { Ref<ImageTexture> image; int left, top, advance; };
-  mutable std::map<uint32_t, Letter> letters_;
+  struct Face {
+    pes::afp::Font font;
+    mutable std::map<uint32_t, Letter> letters;
+  };
+  std::map<int, Face> faces_;
+  std::map<std::string, Ref<ImageTexture>> files_;  // the pictures read so far
   struct Tag { Text text; Vector2 middle; };
   std::map<std::string, Tag> tags_;
   std::map<std::string, std::unique_ptr<Loaded>> containers_;
+  std::vector<const Loaded*> shared_;
   std::vector<std::pair<std::string, std::unique_ptr<Screen>>> screens_;  // drawn in this order
 };
 

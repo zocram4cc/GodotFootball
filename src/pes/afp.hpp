@@ -112,7 +112,7 @@ struct Glyph {
 class Font {
  public:
   static std::optional<Font> Load(std::span<const uint8_t> file, std::string* error);
-  std::optional<Glyph> Find(uint32_t utf8) const;  // the character's UTF-8 bytes, the first one lowest
+  std::optional<Glyph> Find(uint32_t utf8) const;  // the character's UTF-8 bytes, the last one lowest
   static std::vector<uint32_t> Characters(const std::string& text);
   int Width(const std::string& text) const;  // the sum of the advances
 
