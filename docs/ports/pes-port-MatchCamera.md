@@ -174,6 +174,9 @@ camera equals the native run's bit for bit on the 2,024 frames compared.
   `+0xB48`. Those without a skeleton are drawn: the tunnel, staff that stands still. Those with one are not: flags, camera crews, press.
 - **The set replaces the stadium.** The Env records (map at `FixDemoMain` `+0xAF8`) begin their flags with `stadiumDisp`: 0 in the
   tunnel's file, 1 in all the others.
+- An object without a model and of kind 2 (record `+0x1A8`) is a ball: it owns a `draw::Ball` (`+0xC8`). A still one replaces the match's
+  ball. The last shot's moves with the kicker (`dml_ent_kickoff02_center05_passer_ball`, parent: a man); there the match's ball is drawn.
+- Textures of these objects: `/Assets/pes16/demo/...` in a model is `common/demo/...` in the install.
 - The match's clock runs on under it, because this capture is in the middle of a half.
 
 ## 12. Unlit materials (C)
@@ -192,5 +195,7 @@ at alpha 0.5 where PES blends (its depth state is not read).
    and `0x14149CBF0` (which picture) of a player nothing drives here. What waits for the end (recording, step 0x14044B5F0) starts 1.7 s early. Next: answer the three from a clock.
 3. **`fade::ColorFade`** did not run in the recordings: amount as `0x141F162D0`; the colour's field is not read. **The replay's banner** is not looked for.
 4. One scene man (74910) has a hand no single clip explains (22 degrees): INF a blend of two.
-5. The goal at 1425 was looked at from the ball in the net to the kick-off at 3630; no film of live PES with these men exists to lay beside it. Scene objects (`FixDemoObject`), depth of field and the net's shake are not drawn.
-6. The match ended 16 frames after a corner's ball was placed with the layer of 23-12-26 16:11; not tried again with a newer one.
+5. The goal at 1425 was looked at from the ball in the net to the kick-off at 3630; no film of live PES with these men exists to lay beside it. Depth of field and the net's shake are not drawn.
+6. **The entrance's moving objects** (flags, camera crews, press; records with a skeleton) and the tunnel's own lights are not drawn. Next: the
+   finished pose of a `draw::DemoObject` (`FixDemoObject` `+0xB8`), as for the men.
+7. The entrance starts from a capture in the middle of a half: clock and score run on under it. In a match loaded from its start it needs state 13.

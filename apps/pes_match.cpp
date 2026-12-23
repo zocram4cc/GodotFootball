@@ -868,7 +868,7 @@ void ReadScene(pes::MatchFrame& frame) {
   if (!scene && replay) scene = At<uint64_t>(replay + kReplayScene);
   if (!scene && owner) scene = At<uint64_t>(owner + kOwnerEntrance);
   const uint64_t main = scene ? At<uint64_t>(scene + kSceneMain) : 0;
-  ReadObjects(main, frame.objects);
+  ReadObjects(main, frame);
   if (!main) return;
   for (uint64_t at = At<uint64_t>(main + kMainMen); at < At<uint64_t>(main + kMainMenEnd); at += 8) {
     const uint64_t man = At<uint64_t>(at), human = man ? At<uint64_t>(man + kSceneManHuman) : 0;
