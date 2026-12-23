@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <set>
 
 #include "gdext/pes_mesh.hpp"
 #include "gdext/pes_texture.hpp"
@@ -46,7 +47,8 @@ constexpr int kSeatedModels = 25, kStandingModels = 14, kSideSlots = kSeatedMode
 constexpr int kSeatedOrders = 12, kStandingOrders = 4;
 constexpr const char* kAnimeSets = "common/mob/audience_BB/animeSet/audi_animeset.bin";
 constexpr const char* kTransitions = "common/mob/audience_BB/transitionTable/audi_transition.bin";
-constexpr const char* kSetNames[] = {"idole.xml", "get_goal_level3.xml", "lost_goal_level3.xml"};
+constexpr const char* kControl = "common/mob/control/mob_anime_control.xml";
+constexpr const char* kIdle = "idole";
 constexpr float kNear_m = 30.0f;  // the full mesh up to here (PES's own switch distance is in its CrowdRenderingSettings, not read)
 constexpr float kPosToMetres = 1.0f / 16384.0f;  // crowd gani vectors, read off PES's posed bones
 
@@ -187,7 +189,7 @@ Ref<ArrayMesh> SpectatorMesh(const pes::Fmdl& m, const pes::FmdlMesh& mesh, cons
 void PesAudienceBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build", "library", "stadium_id", "team_colours"), &PesAudienceBuilder::build);
   ClassDB::bind_method(D_METHOD("update", "seconds"), &PesAudienceBuilder::update);
-  ClassDB::bind_method(D_METHOD("goal", "scorer"), &PesAudienceBuilder::goal);
+  ClassDB::bind_method(D_METHOD("cue", "name"), &PesAudienceBuilder::cue);
 }
 
 Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id, const PackedColorArray& team_colours) {
@@ -264,12 +266,19 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
   std::vector<float> texels;
   std::map<std::string, int> clips;  // by motion name
   lengths_.clear(), first_.clear();
-  for (int set = 0; set < kSets; ++set) {
-    const auto file = setFiles->find(kSetNames[set]);
-    if (file == setFiles->end()) return nullptr;
+  const auto controlXml = vfs.Read(kControl, &err);
+  if (!controlXml) return nullptr;
+  control_ = pes::ParseAnimeControl(std::string(controlXml->begin(), controlXml->end()));
+  std::set<std::string> names = {kIdle};
+  for (const auto& [cue, sides] : control_)
+    for (const auto& name : sides)
+      if (!name.empty()) names.insert(name);
+  sets_.clear();
+  for (const std::string& set : names) {
+    const auto file = setFiles->find(set + ".xml");
+    if (file == setFiles->end()) continue;
     const auto orders = pes::ParseAnimeSet(file->second);
-    if (orders.size() < kSeatedOrders + kStandingOrders) return nullptr;
-    sets_[set].clear();
+    if (orders.size() < kSeatedOrders + kStandingOrders) continue;
     for (const auto& order : orders) {
       Graph graph;
       graph.blendFrames = order.blendFrames;
@@ -292,7 +301,7 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
       sets_[set].push_back(std::move(graph));
     }
   }
-  if (lengths_.empty()) return nullptr;
+  if (lengths_.empty() || !sets_.contains(kIdle)) return nullptr;
 
   constexpr int kWidth = kBones * kTexelsPerBone;
   const int frames = int(texels.size() / (kWidth * 4)), columns = (frames + kColumnRows - 1) / kColumnRows;
@@ -312,7 +321,8 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
     slot.order = model < kSeatedModels ? model % kSeatedOrders
                                        : kSeatedOrders + (model - kSeatedModels) % kStandingOrders;
     slot.player.seed = uint32_t(i + 1) * 2654435761u | 1u;
-    const Graph& g = sets_[kIdle][slot.order];
+    slot.set = slot.wanted = &sets_.at(kIdle);
+    const Graph& g = (*slot.set)[slot.order];
     slot.player.Play(g.nodes, g.clips, lengths_, -double(slot.player.seed % 1200), 0);  // not all at their graph's start
   }
 
@@ -384,13 +394,14 @@ void PesAudienceBuilder::update(double seconds) {
   for (int i = 0; i < int(slots_.size()); ++i) {
     Slot& slot = slots_[i];
     pes::AnimePlayer& p = slot.player;
-    const auto take = [&](Set set, double at) {
-      const Graph& g = sets_[set][slot.order];
+    const auto take = [&](const std::vector<Graph>* set, double at) {
+      const Graph& g = (*set)[slot.order];
       p.Play(g.nodes, g.clips, lengths_, at, g.blendFrames);
       slot.set = slot.wanted = set;
     };
     if (slot.wanted != slot.set && now_ >= slot.due) take(slot.wanted, now_);
-    if (!p.Advance(sets_[slot.set][slot.order].clips, lengths_, now_)) take(kIdle, now_);
+    // A graph that has run out goes back to the idle set.
+    if (!p.Advance((*slot.set)[slot.order].clips, lengths_, now_)) take(&sets_.at(kIdle), now_);
     if (p.clip < 0) {
       poses.push_back(Vector3());
       continue;
@@ -408,10 +419,14 @@ void PesAudienceBuilder::update(double seconds) {
   material_->set_shader_parameter("slot_pose", poses);
 }
 
-void PesAudienceBuilder::goal(int scorer) {
+void PesAudienceBuilder::cue(const String& name) {
   constexpr double kSpreadFrames = kMotionFps;  // not all of a stand starts on the same frame
+  const auto it = control_.find(name.utf8().get_data());
+  if (it == control_.end()) return;
   for (int i = 0; i < int(slots_.size()); ++i) {
-    slots_[i].wanted = i / kSideSlots == scorer ? kCheer : kLost;
+    const auto set = sets_.find(it->second[i / kSideSlots]);
+    if (set == sets_.end() || slots_[i].wanted == &set->second) continue;
+    slots_[i].wanted = &set->second;
     slots_[i].due = now_ + double(slots_[i].player.seed % uint32_t(kSpreadFrames));
   }
 }

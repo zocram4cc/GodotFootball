@@ -199,6 +199,14 @@ std::vector<AnimeOrder> ParseAnimeSet(const std::string& xml) {
   return orders;
 }
 
+std::map<std::string, std::array<std::string, 2>> ParseAnimeControl(const std::string& xml) {
+  std::map<std::string, std::array<std::string, 2>> control;
+  Tags(xml, [&](std::string_view tag) {
+    if (tag.starts_with("Data ")) control[Attribute(tag, "Sound")] = {Attribute(tag, "Home"), Attribute(tag, "Away")};
+  });
+  return control;
+}
+
 std::vector<AnimeNode> ParseTransition(const std::string& xml) {
   std::vector<AnimeNode> nodes;
   std::vector<std::vector<int>> ends;  // by id
