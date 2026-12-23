@@ -20,4 +20,7 @@ LocalPose LocalPoseOf(const Rig& rig, const pes::MatchMan& man);
 // The fixed rotation of a body joint: from its bone frame to the anim skeleton's frame.
 const Quat& BoneFrameOf(int joint);
 
+// The fingers PES's renderer gets for a man (pes::MatchHands), as rotations relative to their parent joints; side 0 left, 1 right.
+std::array<Quat, pes::kFingerJoints> LocalFingersOf(const float (&finger)[pes::kFingerJoints][4], bool right);
+
 }  // namespace pesrig

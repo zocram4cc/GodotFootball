@@ -110,6 +110,7 @@ Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, con
   const Error first = step();
   before_ = now_;
   posesBefore_ = posesNow_;
+  fingersBefore_ = fingersNow_;
   return first;
 }
 
@@ -117,6 +118,7 @@ Error PesMatch::step() {
   if (pipe_ < 0) return ERR_UNCONFIGURED;
   before_ = now_;
   posesBefore_ = posesNow_;
+  fingersBefore_ = fingersNow_;
   pes::MatchFrame next;
   char* p = reinterpret_cast<char*>(&next);
   for (size_t left = sizeof next; left > 0;) {
@@ -135,8 +137,12 @@ Error PesMatch::step() {
     return ERR_FILE_UNRECOGNIZED;
   }
   now_ = next;
-  for (int i = 0; i < pes::kMatchMen; ++i)
-    if (now_.men[i].present) posesNow_[size_t(i)] = pesrig::LocalPoseOf(*library_->rig(), now_.men[i]);
+  for (int i = 0; i < pes::kMatchMen; ++i) {
+    if (!now_.men[i].present) continue;
+    posesNow_[size_t(i)] = pesrig::LocalPoseOf(*library_->rig(), now_.men[i]);
+    if (!now_.hands.known[i]) continue;
+    for (const bool right : {false, true}) fingersNow_[size_t(i)][right] = pesrig::LocalFingersOf(now_.hands.finger[i][right], right);
+  }
   return OK;
 }
 
@@ -180,6 +186,13 @@ void PesMatch::pose(int index, Skeleton3D* skeleton, double alpha) const {
     skeleton->set_bone_pose_position(j, V(from.position[size_t(j)]).lerp(V(to.position[size_t(j)]), real_t(alpha)));
     skeleton->set_bone_pose_rotation(j, Q(from.rotation[size_t(j)]).slerp(Q(to.rotation[size_t(j)]), real_t(alpha)));
   }
+  if (!now_.hands.known[index] || skeleton->get_bone_count() < pes::kMatchJoints + 2 * pes::kFingerJoints) return;
+  const auto& fingers = fingersNow_[size_t(index)];
+  const auto& earlier = Continuous(index) && before_.hands.known[index] ? fingersBefore_[size_t(index)] : fingers;
+  for (int side = 0; side < 2; ++side)
+    for (int j = 0; j < pes::kFingerJoints; ++j)
+      skeleton->set_bone_pose_rotation(pes::kMatchJoints + side * pes::kFingerJoints + j,
+                                       Q(earlier[size_t(side)][size_t(j)]).slerp(Q(fingers[size_t(side)][size_t(j)]), real_t(alpha)));
 }
 
 void PesMatch::rest_hands(Skeleton3D* skeleton, bool holds_flag) const {
