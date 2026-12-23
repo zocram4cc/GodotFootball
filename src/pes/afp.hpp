@@ -44,6 +44,7 @@ struct Clip {
   std::vector<std::vector<Placement>> frames;
   std::map<std::string, int> labels;
   // The clips' scripts hold nothing but stops: on frame 0, before each label, and on the last one. Without labels a clip loops.
+  // INF: a clip whose first label begins with '_' does not stop on frame 0: PES never plays such a label (the line-up's _uniform_show), the men come in by it.
   bool StopsAt(int frame) const;
 };
 struct Movie {

@@ -6,7 +6,7 @@
 
 namespace pes {
 
-inline constexpr uint32_t kMatchFrameMagic = 0x31464D50;  // "PMF1"
+inline constexpr uint32_t kMatchFrameMagic = 0x32464D50;  // "PMF2"
 inline constexpr int kMatchMen = 25;                      // 11 home, 11 away, the referee and his two assistants
 inline constexpr int kMatchPlayers = 22;
 inline constexpr int kMatchJoints = 20;                   // the anim skeleton's body joints, in the rig's joint order
@@ -93,9 +93,11 @@ struct MatchHands {
 };
 
 // For the debug overlay (apps/pes_match_debug.cpp): what PES is doing, and how the program that runs it fares.
-// PES's popup screens (goal, title, big score, card, injury, substitution, statistics, message), as PES plays and fills their movies
-// (docs/ports/pes-port-MatchHud.md 7): the screens that are up, the labels played in them and what stands in their named clips.
-inline constexpr int kPopupScreens = 4, kPopupLabels = 10, kPopupFields = 48;
+// PES's popup screens (match card, line-up, goal, title, big score, card, injury, substitution, statistics, message), as PES plays and fills
+// their movies (docs/ports/pes-port-MatchHud.md 7 and 8): the screens that are up, the labels played in them and what stands in their clips.
+// The line-up (0x1420D9A90) is the largest: 52 texts and pictures (11 men with number, name and picture, 12 substitutes, 7 of the team),
+// and up to two labels for each of its men.
+inline constexpr int kPopupScreens = 4, kPopupLabels = 48, kPopupFields = 64;
 struct PopupLabel {
   uint32_t frame = 0;     // the logic frame PES played it in
   char in[24] = {};       // only inside the clip of this name; empty: the whole movie
@@ -107,19 +109,40 @@ struct PopupScreen {
   PopupLabel label[kPopupLabels];  // each once, the last played last
 };
 struct PopupField {
-  enum Kind : uint8_t { kText, kPicture };
+  enum Kind : uint8_t { kText, kPicture, kFile };
   uint8_t screen = 0, kind = kText;
   uint8_t font = 0, align = 0;  // PES's font number (0 pes_fnt, 21 matchBold_fnt); 0 left, 1 centre, 2 right
   float scale = 1;
   uint8_t colour[4] = {255, 255, 255, 255};  // r g b a
   char in[24] = {}, name[32] = {};  // the clip, and the repeated clip it lies in ("" for none)
-  char text[64] = {};               // UTF-8, or the picture's name in common/render/symbol/flag
+  char text[64] = {};               // UTF-8, or a crest's name in common/render/symbol/flag, or a picture's path in common/render
 };
 struct MatchPopups {
   int32_t screens = 0, fields = 0;
   PopupScreen screen[kPopupScreens];
   PopupField field[kPopupFields];
 };
+
+// What a side's coach decides on (docs/ports/pes-port-CoachMode.md): PES's squad and the preset tactics in use.
+inline constexpr int kSquadMen = 23, kOnPitch = 11, kInstructions = 4, kChangesWaiting = 6;
+struct CoachMan {
+  uint32_t id = 0;                    // PES's player number
+  uint8_t shirt = 0, position = 0;    // PES's 0 to 12, GK to CF; of the first eleven only
+  uint8_t stamina = 0, may_play = 0;  // percent; 0: not from the bench any more
+  char name[40] = {};                 // as PES's HUD has it, UTF-8
+};
+struct MatchCoach {
+  uint8_t men = 0;           // in PES's order: the places on the pitch, then the bench
+  uint8_t changes_left = 0;
+  uint8_t plan = 0;          // which preset tactics are in use, from 0
+  uint8_t waiting = 0;       // changes that wait for the next stoppage
+  uint8_t off[kChangesWaiting] = {}, on[kChangesWaiting] = {};  // their places in `man`
+  uint8_t instruction[kInstructions] = {};                      // PES's number of each, 0 none
+  uint8_t instruction_on[kInstructions] = {};
+  uint8_t slider[5] = {}, style[7] = {};
+  CoachMan man[kSquadMen];
+};
+
 struct MatchDebug {
   uint8_t owner_state = 0, owner_step = 0;                      // PES's match owner: 0x10 play, 0x11 replay
   uint8_t replay = 0, replay_state = 0, replay_angle = 0;       // replay: there is one; the angles from 0
@@ -155,6 +178,7 @@ struct MatchFrame {
   MatchSound sound;
   MatchHands hands;
   MatchPopups popups;
+  MatchCoach coach[2];  // home, away
   MatchObjects objects;
   MatchDebug debug;
   uint32_t stadium = 0;  // where PES plays the match: its scenes' cameras stand on this stadium's stands

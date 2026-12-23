@@ -3,6 +3,7 @@ extends RefCounted
 ## which is up, what it plays and what it says (PesMatch.popups()); this keeps PesHud's movies the same. docs/ports/pes-port-MatchHud.md 7.
 
 const PICTURE := "common/render/symbol/flag/%s.png"
+const FILE := "common/render/%s"
 # PES puts these into the place of its statistics box (0x140D90A90 and 0x1420F29A0 return 7, game2d_stats); the others have their own.
 const PLACES := {"game2d_card": "game2d_stats", "game2d_memberChange": "game2d_stats", "game2d_goal": "game2d_stats"}
 const NEW_TICKS := 4  # a screen whose last label is older than this was up before we looked
@@ -59,5 +60,7 @@ func _show(movie: String, screen: Dictionary) -> void:
 	for field: Dictionary in screen["fields"]:
 		if field["picture"]:
 			_hud.set_picture(movie, field["name"], PICTURE % field["text"], field["in"])
+		elif field["file"]:
+			_hud.set_picture(movie, field["name"], FILE % field["text"], field["in"])
 		else:
 			_hud.set_text(movie, field["name"], field["text"], field["align"], field["scale"], field["font"], field["in"], field["colour"])
