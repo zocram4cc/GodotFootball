@@ -101,6 +101,9 @@ def library(image, layer, found, held, jobs):
     """The path of a shared library with found, whose calls to held go to the program that loads it."""
     build_layer.load_translator(image, frozenset(held | found))
     texts = [build_layer.translate(va)[0] for va in sorted(found)]
+    outside = build_layer.outside_calls(image, "".join(texts))
+    if outside:
+        raise SystemExit("the new functions call %s, which the closure left out" % " ".join(outside))
     name = os.path.join(layer, "grow", build_layer.digest(*texts, *build_layer.contents(build_layer.headers())))
     if os.path.exists(name + ".so"):
         return name + ".so"

@@ -500,6 +500,9 @@ if(DEFINED ENV{GF_DIFF_PYTHON} AND DEFINED ENV{PES_EXE})
   add_test(NAME translate_grow_layer_test
     COMMAND $ENV{GF_DIFF_PYTHON} ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_grow_layer.py)
   set_tests_properties(translate_grow_layer_test PROPERTIES TIMEOUT 120)
+  add_test(NAME translate_segment_move_test
+    COMMAND $ENV{GF_DIFF_PYTHON} ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_segment_move.py)
+  set_tests_properties(translate_segment_move_test PROPERTIES TIMEOUT 60)
 endif()
 set_tests_properties(translate_layer_list_test translate_build_layer_image_test translate_build_layer_units_test PROPERTIES TIMEOUT 60)
 
