@@ -45,7 +45,7 @@ const char* ShaderFor(const std::string& technique) {
   if (technique == "fox3DFW_ConstantSRGB_NDR_Solid") return CONSTANT_SHADER;
   if (technique == "fox3DDC_GGX") return GGX_DECAL_SHADER;
   if (technique == "fox3DDC_Blin") return BLIN_DECAL_SHADER;
-  if (technique == "fox3DFW_ConstantSRGB_NDR") return CONSTANT_BLEND_SHADER;
+  if (technique == "fox3DFW_ConstantSRGB_NDR" || technique == "fox3DFW_Constant_NDR") return CONSTANT_BLEND_SHADER;
   if (technique == TEXANIM_TECHNIQUE) return TEXANIM_SHADER;
   if (technique.rfind("fox3DD", 0) == 0) return BLIN_SHADER;
   return nullptr;
@@ -133,6 +133,14 @@ class StaticBuild {
   std::unordered_map<std::string, std::optional<Loaded>> cache_;  // by VFS path
 };
 
+// Two meshes of one unlit material may differ in the two-sided flag: the two-sided ones get a copy.
+Ref<ShaderMaterial> ForMesh(const Ref<ShaderMaterial>& mat, const pes::FmdlMaterial& fm, const pes::FmdlMesh& mesh) {
+  if (!(mesh.alphaFlags & pes::FmdlMesh::TWO_SIDED) || fm.technique.rfind("fox3DFW_Constant", 0) != 0) return mat;
+  Ref<ShaderMaterial> copy = mat->duplicate();
+  copy->set_shader_parameter("two_sided", true);
+  return copy;
+}
+
 // Every fmdl of a pack (or only `want` when set) as one Node3D per fmdl, named
 // after the fmdl and holding its meshes as MeshInstance3Ds, so a caller can
 // place a stadium member by name and reuse the rest.
@@ -167,7 +175,7 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
       }
       am->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
       if (mesh.materialIndex >= 0 && mesh.materialIndex < int(materials.size()))
-        am->surface_set_material(0, materials[mesh.materialIndex]);
+        am->surface_set_material(0, ForMesh(materials[mesh.materialIndex], m->materials[mesh.materialIndex], mesh));
       MeshInstance3D* mi = memnew(MeshInstance3D);
       mi->set_mesh(am);
       // Stands and roofs are one-sided and still stop the sun from behind (PES's stadium 21 frame).
