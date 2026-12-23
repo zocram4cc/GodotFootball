@@ -124,9 +124,10 @@ struct MatchPopups {
 // What a side's coach decides on (docs/ports/pes-port-CoachMode.md): PES's squad and the preset tactics in use.
 inline constexpr int kSquadMen = 23, kOnPitch = 11, kInstructions = 4, kChangesWaiting = 6;
 struct CoachMan {
+  uint32_t id = 0;                    // PES's player number
   uint8_t shirt = 0, position = 0;    // PES's 0 to 12, GK to CF; of the first eleven only
   uint8_t stamina = 0, may_play = 0;  // percent; 0: not from the bench any more
-  char name[44] = {};                 // UTF-8
+  char name[40] = {};                 // as PES's HUD has it, UTF-8
 };
 struct MatchCoach {
   uint8_t men = 0;           // in PES's order: the places on the pitch, then the bench
