@@ -21,6 +21,7 @@
 #include <map>
 
 #include "gdext/pes_mesh.hpp"
+#include "gdext/pes_texture.hpp"
 #include "pes/audience.hpp"
 #include "pes/fmdl.hpp"
 #include "pes/fpk.hpp"
@@ -160,7 +161,6 @@ Ref<ArrayMesh> SpectatorMesh(const pes::Fmdl& m, const pes::FmdlMesh& mesh, cons
     if (!held(mesh.indices[t]) && !held(mesh.indices[t + 1]) && !held(mesh.indices[t + 2]))
       for (int k = 0; k < 3; ++k) idx.push_back(int(mesh.indices[t + k]));
   arrays[Mesh::ARRAY_INDEX] = idx;
-  arrays[Mesh::ARRAY_TANGENT] = Variant();
   arrays[Mesh::ARRAY_TEX_UV2] = Variant();
   arrays[Mesh::ARRAY_CUSTOM0] = joints;
   arrays[Mesh::ARRAY_CUSTOM1] = weights;
@@ -205,10 +205,14 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
     if (e.path.ends_with(".skl")) skl = pes::ParseSkl(std::span(*modelPack).subspan(e.offset, e.size), &err);
   if (!skl || skl->size() != kBones) return nullptr;
   std::vector<std::array<Ref<ArrayMesh>, 2>> meshes;  // per model: near, far
+  int preset = 0;  // the crowd material's row of PES's preset table
   for (const auto& e : modelFpk->entries) {
     if (!e.path.ends_with(".fmdl")) continue;
     if (const auto m = pes::ParseFmdl(std::span(*modelPack).subspan(e.offset, e.size), &err))
     {
+      for (const auto& fm : m->materials)
+        for (const auto& [name, v] : fm.params)
+          if (name == "MatParamIndex_0") preset = int(v.x);
       std::vector<const pes::FmdlMesh*> by;
       for (const auto& mesh : m->meshes)
         if (!mesh.indices.empty()) by.push_back(&mesh);
@@ -251,6 +255,8 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
   texture("clothes_mask", "mask_nomip_rgba32");
   texture("palette", "col_bsm_rgba32");
   texture("surface", "srm");
+  texture("bumps", "nrm");
+  SetMaterialPreset(vfs, material.ptr(), preset);
   material->set_shader_parameter("team_colours", team_colours);
   PackedVector2Array idleClips, goalClips;
   for (const auto& c : idle) idleClips.push_back(Vector2(c.x, c.y));

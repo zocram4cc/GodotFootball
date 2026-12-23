@@ -65,9 +65,10 @@ cross-fades), about half of them mirrored (left and right swapped).
   `lost_goal_level3`); ours still starts when the ball crosses the line, so it fires again in a replay and for a disallowed goal.
   Next: take the goal's frame from branch MatchAudio (`MatchFrame::sound.status_changed != 0 && sound.status == 3`, PES's
   MATCH_STATUS record), then play the `get_goal_level3` orders instead of the `stand_goal` loops.
-- Light on the crowd is flat: no normal map, no shading between body parts, no roof shadow, and the colour maths is on linear
-  values. Next: port what `Crowd_InstancingModelDeferred_High` writes (normal from `au_h_nrm`, SRM) and decode the finished colour
-  as docs/ports/pes-port-MatchGround.md does.
+- Light: the crowd now takes PES's one light (`pes_light.gdshaderinc`): colour on the encoded texels, normal from `au_h_nrm`,
+  roughness, specular and translucency from `au_h_srm` as `Crowd_InstancingModelDeferred_High` writes them, preset
+  `MatParamIndex_0` = 10 of the fmdl. Open: the upper half's normals come from a cell per cloth and face variant and the first
+  cell stands for all (next: trace the vertex shader's variant index); no occlusion, and the roof's shadow is Godot's.
 - Far crowd: `au_Low` and PES's switch distance (ours is 30 m). Next: read `CrowdRenderingSettings`.
 - Layout: the area file has two support columns; the captured exhibition match used column 0 (no away section), as here.
 - The team shirt is PES's composite of the kit (`AudienceTextureCompositor`); here the kit's first colour. Next: port the composite.
