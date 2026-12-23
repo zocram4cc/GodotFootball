@@ -63,7 +63,8 @@ A character's key is its UTF-8 bytes with the last one lowest. A text wider than
 ## 5. OPEN
 
 1. Popups (7): clips PES moves, hides or labels one by one (0x141F8DDE0, 0x141F8D7A0, 0x141F8DB80) are not followed; the statistics screens use them.
-   Card, injury, substitution and message boxes are read from the instructions; none came up in the captured match.
+   Card, injury, substitution and message boxes are read from the instructions; none came up in the captured match. The card and the substitution
+   were drawn from a recording with their labels and texts written in by hand: that shows the movies draw, not that PES raises them.
 2. The power gauge under a plate (`gaugeLower`, `R+0x50C`, its kind `+0x510`) is only there for a side a pad plays, which no captured match has. Not drawn.
 3. The text's vertical place in its box (centred here), its shadow are INF; the scoreboard's and plates' texts are white in the capture.
 4. The height is kept for a window that is not 16:9: the stage keeps its shape in the middle. How PES does it is not decoded.
@@ -111,10 +112,10 @@ Mechanics (C):
 |---|---|---|---|
 | `DemoGoalAssist` `S+0x1130` | `game2d_goal` | goal: scorer, his goals today | 1696-2046, 8375-8762 |
 | `Title` `S+0x1138` | `game2d_demoTitle` | the start of a scene or replay | 2047-3584, 9530 |
-| `DemoScoreVersus` `S+0x1148` | `game2d_scoreDemo` | after the goal's scenes: score, scorers with minutes, competition | 3687-3840 |
+| `DemoScoreVersus` `S+0x1148` | `game2d_scoreDemo` | after a goal's scenes, and at half-time: score, scorers with minutes, competition | 3687-3840; half-time 18271-18943 of a longer run |
 | `Event` `S+0x1160` | `game2d_stats` | the queue `R+0x158` (0x24 bytes each, 0x1420E4330): possession and others | 5604-5752 |
 | same | `game2d_card` | yellow, second yellow, red (`status_penalty_*`, 0x1420E4440); injury (`info_injured`, 0x1420E49B0) | not in this match |
 | same | `game2d_memberChange` | substitution (0x1420E4D90) | not in this match |
 | `Message`, `SetplayTactics`, `Strategy`, `TacticsIconPlate` | `game2d_message` ... | a user's calls | made, not raised |
 
-`Event` waits while the scoreboard is hidden or a scene stands. Added time is the scoreboard's own panel (1), offside a line in the world (`ModelOffside`, not drawn).
+`Event` waits while the scoreboard is hidden or a scene stands. Added time is the scoreboard's own panel (1; seen from frame 17854 of the longer run, "+1"), offside a line in the world (`ModelOffside`, not drawn).
