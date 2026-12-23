@@ -10,6 +10,7 @@ picture you claim) are in [AGENTS.md](../AGENTS.md).
 | reading PES files (archives, models, textures, animations, databases) | `src/pes/`, tried with `apps/pesfmt_dump.cpp` |
 | skeletons and posing | `src/rig/` |
 | running PES's match: memory, file service, menu answers, half-time, saving | `apps/pes_match.cpp` |
+| the coaches' orders | `apps/pes_match_coach.cpp`; keys and lists: `godot/match/hud/pes_coach.gd` |
 | popup screens, debug values, light packages a scene waits for | `apps/pes_match_popups.cpp`, `pes_match_debug.cpp`, `pes_match_drawing.cpp` |
 | what goes from the match to Godot | `src/pes/match_frame.hpp` |
 | Godot classes (characters, lighting, crowd, HUD data, audio, cameras) | `src/gdext/` |

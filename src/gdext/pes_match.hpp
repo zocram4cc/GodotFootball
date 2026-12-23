@@ -50,6 +50,11 @@ class PesMatch : public RefCounted {
   // Where the name over the man in control stands, as parts of the picture; side 0 home, 1 away. Only when hud() says it is shown.
   Vector2 tag_place(int side, double alpha) const;
   Array popups() const;    // pes::MatchPopups: a dictionary for each screen that is up
+  // An order of a side's coach (apps/pes_match_coach.hpp says which there are), for the next frame the program runs: some frames after the shown one.
+  void order(const String& text);
+  // pes::MatchCoach of both sides: "men" (shirt, name, position, stamina, may_play), "changes_left", "plan", "waiting" (pairs of places), "instructions",
+  // "instructions_on", "sliders", "styles".
+  Array coach() const;
   Dictionary debug() const;  // pes::MatchDebug, for the debug overlay
   // PES's own camera: place, direction, field of view, near and far. Before a cut there is no way between: the camera stands behind it at once.
   void place_camera(Camera3D* camera, double alpha) const;
@@ -71,7 +76,8 @@ class PesMatch : public RefCounted {
 
   Ref<PesLibrary> library_;  // keeps the rig alive
   pid_t child_ = -1;
-  int pipe_ = -1;
+  int pipe_ = -1;    // the frames, from the program
+  int orders_ = -1;  // to its standard input
   pes::MatchFrame before_, now_;
   Poses posesBefore_, posesNow_;
   using Fingers = std::array<std::array<std::array<pesrig::Quat, pes::kFingerJoints>, 2>, pes::kMatchMen>;  // man, left and right, joint
