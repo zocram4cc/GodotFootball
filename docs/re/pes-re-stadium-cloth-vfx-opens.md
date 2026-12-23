@@ -13,7 +13,7 @@ Scratch: `the scratch dir/` (dec1..dec10 decompiles, live scripts).
 | 2. cloth flag +0x14 | **Mostly closed.** Slot caller chain and gate predicate CONFIRMED. The root caller of the activation (player vtable slot +0x18) is **OPEN**. Normal-match outcome is stated as a conditional. |
 | 3. vfxdb reader | **Reader found** (CONFIRMED): loader by name prefix `vfx`, parser `FUN_14161c8b0`. Header and instance count CONFIRMED at the header level. Per-instance record layout **partly decoded**; the schema resource is OPEN. Route 2 for B7 **not proven** (reader of `effect_config.xml` not located). |
 
-Correction to the prior doc (`pes-re-stadium-cloth-vfx.md` §1.5): `FUN_141f5b030` gets its stadium from `FUN_141f500d0()+0xf0`, a 0x52E0-byte singleton at `_DAT_1437f5d50` (CONFIRMED, `dec2` FUN_141f500d0, `dec1` FUN_141f5b030 case 5 line 1633). `DAT_1437050c8` is a separate 0x18-byte team-slot object whose `+8` is the team id (CONFIRMED, `dec2` FUN_1414a8120/FUN_1414a8420).
+Correction to the prior doc (`pes-re-stadium-cloth-vfx.md` §1.5): `FUN_141f5b030` gets its stadium from `FUN_141f500d0()+0xf0`, a 0x52E0-byte singleton at `_DAT_1437f5d50` (CONFIRMED, `dec2` FUN_141f500d0, `dec1` FUN_141f5b030 case 5 line 1633). `DAT_1437050c8` is a separate 0x18-byte object, `sys::PreReadStadium` by its RTTI, whose `+8` is the stadium's number (corrected 23-12-26, `pes-port-MatchCamera.md` 10; first read as a team id) (CONFIRMED, `dec2` FUN_1414a8120/FUN_1414a8420).
 
 ---
 

@@ -36,6 +36,8 @@
 
 #include "pes/match_frame.hpp"
 #include "pes_match_debug.hpp"
+#include "pes_match_drawing.hpp"
+#include "pes_match_popups.hpp"
 #include "pes/vfs.hpp"
 #include "pes_dispatch.hpp"
 #include "pes_native.hpp"
@@ -93,7 +95,8 @@ constexpr uint64_t kRingOf = 0x08, kRingSets = 0x08, kRingSetsEnd = 0x10, kRingN
 constexpr uint64_t kManFaceHands = 0x938, kSceneManFaceHands = 0x58, kReplayManFaceHands = 0x118;  // what moves his face and fingers
 constexpr uint64_t kFaceHandsHands = 0x48;  // its ring of hands: the left and the right one after the other
 // A goal's scene: the director's FixDemoMatch, or the FixDemoReplay a replay ends with; the FixDemoMain it plays; that one's list of FixDemoHuman, with gaps.
-constexpr uint64_t kDirector = 0x1436F3F88, kDirectorScene = 0x1E0, kReplayScene = 0x350, kSceneMain = 0xE0, kMainMen = 0xC70, kMainMenEnd = 0xC78;
+constexpr uint64_t kPreReadStadium = 0x1437050C8, kStadiumId = 0x08;    // sys::PreReadStadium*; the stadium's number, u32
+constexpr uint64_t kDirector = 0x1436F3F88, kDirectorScene = 0x1E0, kReplayScene = 0x350, kOwnerEntrance = 0x18F38, kSceneMain = 0xE0, kMainMen = 0xC70, kMainMenEnd = 0xC78;
 constexpr uint64_t kSceneManPosition = 0x08, kSceneManHeading_deg = 0x14, kSceneManId = 0x374, kSceneManPlays = 0x41A;
 constexpr float kRadPerDegree = 3.14159265f / 180;
 constexpr uint64_t kReplayBallPosition = 0x20;
@@ -110,6 +113,11 @@ constexpr uint64_t kRadarShown = 0x00, kPlateState = 0x4F0, kPlateStride = 0x3C,
 constexpr uint64_t kAttackLevel = 0x57C, kAttackStride = 0x10, kTactics = 0x598, kTacticsStride = 0x128, kTacticStride = 0x48;
 constexpr uint64_t kScoreShown = 0x9C, kScore = 0x9E, kClock = 0xA0, kIsOver = 0xA4, kCards = 0xB0, kAddedShown = 0x114, kAdded = 0x118, kOver = 0x11C,
                    kLongExtraTime = 0x2DA8;
+constexpr uint64_t kPlateStamina = 0x19, kPalette = 0x1434C08D0;  // 0x1420E1610: which of PES's colours the gauge has, 4 bytes each
+constexpr uint32_t kStaminaLow = 0x10, kColourLow = 0x3B, kColourHigh = 0x3E;
+// The name over the man in control (0x1420DD3E0, 0x1420DC6A0): model2D::ModelCursorName and its node for each side.
+constexpr uint64_t kScreenCursorName = 0x1248, kCursorNameNodes = 0x100, kNodeMiddle = 0x2C, kControlShown = 0x4B0, kControlStride = 0x20;
+constexpr uint64_t kInfoSceneStands = 0x177F, kInfoNoNames = 0x1777, kNamesOff = 0x13016;
 constexpr uint64_t kPlateNumber = 0xB0, kPlateName = 0xB8;  // match2D::NamePlate: what it shows; the name is a std::string
 constexpr uint64_t kLicence = 0x1437F965C, kPesOwnScoreboard = 0x1437F968A;
 constexpr uint64_t kDataSlot = 0x143705E10, kDataTeams = 0x50, kTeams = 0x35960;  // the match's team data: two teams follow the chosen kits
@@ -416,6 +424,8 @@ void __real_pose(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
 void __real_rec(PesState& s) __asm__("__real__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_rec(PesState& s) __asm__("__wrap__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
+void __real_send(PesState& s) __asm__("__real__Z16pes_fn_141B4B560R8PesState");
+void __wrap_send(PesState& s) __asm__("__wrap__Z16pes_fn_141B4B560R8PesState");
 void __real_file(PesState& s) __asm__("__real__Z16pes_fn_1414A8790R8PesState");
 void __wrap_file(PesState& s) __asm__("__wrap__Z16pes_fn_1414A8790R8PesState");
 void __wrap_op_create(PesState& s) __asm__("__wrap__Z24pes_service_fs_op_createR8PesState");
@@ -471,6 +481,18 @@ void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);
 }
+// PES's menus are not here, so this program gives their answers. The owner reports "the restart is ready" (0x105001F, as the word a 0x1060001
+// carries); the listener of the menu (0x1412F7660) answers with 0x1050020, which the director's step 0x24 waits for.
+constexpr uint32_t kRelayed = 0x1060001, kRestartReady = 0x105001F, kRestartGo = 0x1050020;
+void __wrap_send(PesState& s) {
+  const uint64_t to = s.gpr[RCX], carried = At<uint64_t>(s.gpr[RSP] + 0x28);
+  const bool ready = uint32_t(s.gpr[RDX]) == kRelayed && carried && At<uint32_t>(carried) == kRestartReady;
+  __real_send(s);
+  if (!ready) return;
+  s.gpr[RCX] = to, s.gpr[RDX] = kRestartGo, s.gpr[8] = s.gpr[9] = 0;
+  s.wr(s.gpr[RSP] + 0x28, 0, 8), s.wr(s.gpr[RSP] + 0x30, 0, 8);
+  __real_send(s);
+}
 // The reader's operation object: the layer's own service takes it from a heap this program does not attach.
 void __wrap_op_create(PesState& s) {
   constexpr uint64_t kOperationBytes = 0x160;
@@ -499,6 +521,18 @@ void Run(const Call& call) {
 // The engine's load queue (0x1437F48A8). PES's ProcessManager (0x140E98B10), outside the match's frame, works it off at every tick. The match's
 // physics listener does too, but not while its switch 0x1436F09C2 is off: in a replay, whose scenes then waited for their clips for ever.
 constexpr uint64_t kLoadQueue = 0x141EA8430;
+
+// The owner's state 0x13 is the break between two periods; in its step 2 the scene runs behind the menu until somebody presses "continue".
+constexpr uint64_t kOwnerState = 0x28, kOwnerStep = 0x29, kOwnerCommand = 0x2C;
+constexpr uint8_t kBreak = 0x13, kBreakWaits = 2, kContinue = 1;
+constexpr int kBreakShown_frames = 10 * 60;  // provisional: ours, until a key does it
+
+void PressContinue() {
+  static int shown = 0;
+  const uint64_t owner = At<uint64_t>(kMatchOwner);
+  if (!owner || At<uint8_t>(owner + kOwnerState) != kBreak || At<uint8_t>(owner + kOwnerStep) != kBreakWaits) shown = 0;
+  else if (++shown == kBreakShown_frames) *reinterpret_cast<uint8_t*>(owner + kOwnerCommand) = kContinue;
+}
 
 void ReadFiles() {
   Run({kLoadQueue, 0, 0});
@@ -558,7 +592,8 @@ void ReadHud(pes::MatchHud& out) {
   if (!screens) return;
   const uint64_t record = screens + kScreenRecord;
   out.licence = At<uint8_t>(kPesOwnScoreboard) ? 0 : At<uint32_t>(kLicence);
-  out.period = At<uint32_t>(At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameMatchInfo) + kInfoBlock) + kBlockHeader + kInfoPeriod);
+  const uint64_t info = At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameMatchInfo) + kInfoBlock) + kBlockHeader;
+  out.period = At<uint32_t>(info + kInfoPeriod);
   out.clock = At<float>(record + kClock);
   out.over = At<float>(record + kOver);
   out.added = At<float>(record + kAdded);
@@ -568,6 +603,8 @@ void ReadHud(pes::MatchHud& out) {
   out.score_shown = At<uint8_t>(record + kScoreShown);
   out.radar_shown = At<uint8_t>(record + kRadarShown);
   const uint64_t data = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams), teams = data + kTeams;
+  const uint64_t tags = At<uint64_t>(screens + kScreenCursorName);
+  const bool names = tags && !At<uint8_t>(info + kInfoSceneStands) && !At<uint8_t>(info + kInfoNoNames) && At<uint8_t>(data + kNamesOff) != 1;
   for (int side = 0; side < 2; ++side) {
     const uint64_t s = uint64_t(side);
     out.score[side] = At<uint8_t>(record + kScore + s);
@@ -585,6 +622,12 @@ void ReadHud(pes::MatchHud& out) {
     out.plate_card[side] = At<uint8_t>(state + kPlateCard);
     out.attack_level[side] = At<uint8_t>(record + kAttackLevel + kAttackStride * s);
     for (uint64_t t = 0; t < 4; ++t) out.tactics[side] |= uint8_t((At<uint8_t>(record + kTactics + kTacticsStride * s + kTacticStride * t) != 0) << t);
+    out.stamina[side] = At<uint8_t>(state + kPlateStamina);
+    std::memcpy(out.stamina_colour[side], reinterpret_cast<const void*>(kPalette + 4 * (out.stamina[side] > kStaminaLow ? kColourHigh : kColourLow)), 4);
+    if (const uint64_t node = names ? At<uint64_t>(tags + kCursorNameNodes + 8 * s) : 0; node && At<uint8_t>(record + kControlShown + kControlStride * s)) {
+      out.tag_shown[side] = 1;
+      std::memcpy(out.tag_place[side], reinterpret_cast<const void*>(node + kNodeMiddle), sizeof out.tag_place[side]);
+    }
     if (!plate) continue;
     out.plate_number[side] = At<int32_t>(plate + kPlateNumber);
     CopyText(plate + kPlateName, out.plate_name[side], sizeof out.plate_name[side]);
@@ -744,6 +787,7 @@ void ReadScene(pes::MatchFrame& frame) {
   const uint64_t director = At<uint64_t>(kDirector), owner = At<uint64_t>(kMatchOwner), replay = owner ? At<uint64_t>(owner + kOwnerReplay) : 0;
   uint64_t scene = director ? At<uint64_t>(director + kDirectorScene) : 0;
   if (!scene && replay) scene = At<uint64_t>(replay + kReplayScene);
+  if (!scene && owner) scene = At<uint64_t>(owner + kOwnerEntrance);
   const uint64_t main = scene ? At<uint64_t>(scene + kSceneMain) : 0;
   if (!main) return;
   for (uint64_t at = At<uint64_t>(main + kMainMen); at < At<uint64_t>(main + kMainMenEnd); at += 8) {
@@ -816,7 +860,9 @@ void Write(const pes::MatchFrame& frame) {
 void Send(int number) {
   static pes::MatchFrame frame;
   frame.number = uint32_t(number);
+  frame.stadium = At<uint32_t>(At<uint64_t>(kPreReadStadium) + kStadiumId);
   ReadHud(frame.hud);
+  ReadPopups(frame.popups);
   ReadDebug(g_files.Report(), frame.debug);
   const uint64_t replay = ReplayOnScreen();
   // The replay's view is up one frame before its camera and people hold a picture; PES's wipe covers that frame. The last one stays.
@@ -911,15 +957,18 @@ int main(int argc, char** argv) {
   Call frame = {kGraphRun, graph, g_start.gpr[RDX]};
   for (g_frame = 1;; ++g_frame) {
     alarm(kFrameLimit_s);
+    SetPopupFrame(g_frame);
     const auto began = std::chrono::steady_clock::now();
     for (const Later& l : later)
       if (l.frame == g_frame) std::memcpy(reinterpret_cast<void*>(l.va), &l.value, sizeof l.value);
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
+    AnswerLightPackages();
     ReadFiles();
     const uint32_t alone = 0;
     std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
     Run(frame);
     frame = {kKernelFrame, g_start.gpr[RBX], g_start.gpr[RDI]};  // its two arguments, which it held there when it called the graph
+    PressContinue();
     g_frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
     alarm(0);  // waiting for the reader is not looping
     Send(g_frame);

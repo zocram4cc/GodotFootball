@@ -29,31 +29,53 @@ Ref<ImageTexture> TextureOf(const Sheet& sheet) {
   return ImageTexture::create_from_image(image);
 }
 
+// The entry for the clip path[at]: under its own name, or as "outer/name" with a clip it lies in.
+template <class V>
+const V* Entry(const std::map<std::string, V>& entries, const std::vector<const std::string*>& path, size_t at) {
+  if (entries.empty()) return nullptr;
+  if (const auto found = entries.find(*path[at]); found != entries.end()) return &found->second;
+  for (size_t outer = 0; outer < at; ++outer)
+    if (const auto found = entries.find(*path[outer] + "/" + *path[at]); found != entries.end()) return &found->second;
+  return nullptr;
+}
+std::string KeyOf(const String& in, const String& clip) { return in.is_empty() ? FromGd(clip) : FromGd(in) + "/" + FromGd(clip); }
+
 }  // namespace
 
 void PesHud::_bind_methods() {
-  ClassDB::bind_method(D_METHOD("open", "library", "font"), &PesHud::open);
+  ClassDB::bind_method(D_METHOD("open", "library"), &PesHud::open);
+  ClassDB::bind_method(D_METHOD("add_textures", "container"), &PesHud::add_textures);
+  ClassDB::bind_method(D_METHOD("add_font", "number", "path"), &PesHud::add_font);
+  ClassDB::bind_method(D_METHOD("remove_screen", "movie"), &PesHud::remove_screen);
+  ClassDB::bind_method(D_METHOD("clear_fields", "movie"), &PesHud::clear_fields);
   ClassDB::bind_method(D_METHOD("add_screen", "container", "movie", "layout", "place"), &PesHud::add_screen);
   ClassDB::bind_method(D_METHOD("play", "movie", "label", "in"), &PesHud::play, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("finish", "movie"), &PesHud::finish);
   ClassDB::bind_method(D_METHOD("advance", "frames"), &PesHud::advance);
-  ClassDB::bind_method(D_METHOD("set_text", "movie", "clip", "text", "align", "scale"), &PesHud::set_text);
+  ClassDB::bind_method(D_METHOD("set_text", "movie", "clip", "text", "align", "scale", "font", "in"), &PesHud::set_text, DEFVAL(int(kMatchBold)), DEFVAL(""));
   ClassDB::bind_method(D_METHOD("set_image", "movie", "clip", "image"), &PesHud::set_image);
-  ClassDB::bind_method(D_METHOD("set_picture", "movie", "clip", "path"), &PesHud::set_picture);
+  ClassDB::bind_method(D_METHOD("set_picture", "movie", "clip", "path", "in"), &PesHud::set_picture, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("set_colour", "movie", "clip", "colour"), &PesHud::set_colour);
+  ClassDB::bind_method(D_METHOD("set_gauge", "movie", "clip", "part", "colour"), &PesHud::set_gauge);
+  ClassDB::bind_method(D_METHOD("set_tag", "name", "text", "middle", "scale"), &PesHud::set_tag);
   ClassDB::bind_method(D_METHOD("set_dots", "movie", "places", "colours", "ball"), &PesHud::set_dots);
   ClassDB::bind_method(D_METHOD("draw", "canvas_item", "stage"), &PesHud::draw);
 }
 
-Error PesHud::open(const Ref<PesLibrary>& library, const String& font) {
-  if (library.is_null()) return ERR_UNCONFIGURED;
-  library_ = library;
+void PesHud::open(const Ref<PesLibrary>& library) { library_ = library; }
+
+Error PesHud::add_font(int number, const String& path) {
+  if (library_.is_null()) return ERR_UNCONFIGURED;
   std::string why;
-  const auto file = library->vfs().Read(FromGd(font), &why);
-  if (file) font_ = pes::afp::Font::Load(*file, &why);
-  if (font_) return OK;
-  UtilityFunctions::push_error("PesHud: ", font, ": ", ToGd(why));
-  return ERR_CANT_OPEN;
+  const auto file = library_->vfs().Read(FromGd(path), &why);
+  std::optional<pes::afp::Font> font;
+  if (file) font = pes::afp::Font::Load(*file, &why);
+  if (!font) {
+    UtilityFunctions::push_error("PesHud: ", path, ": ", ToGd(why));
+    return ERR_CANT_OPEN;
+  }
+  faces_.insert_or_assign(number, Face{std::move(*font), {}});
+  return OK;
 }
 
 const PesHud::Loaded* PesHud::Load(const String& path) {
@@ -75,6 +97,13 @@ const PesHud::Loaded* PesHud::Load(const String& path) {
     sheet.pixels = {};
   }
   return (containers_[key] = std::move(loaded)).get();
+}
+
+Error PesHud::add_textures(const String& container) {
+  const Loaded* loaded = library_.is_null() ? nullptr : Load(container);
+  if (!loaded) return ERR_CANT_OPEN;
+  shared_.push_back(loaded);
+  return OK;
 }
 
 Error PesHud::add_screen(const String& container, const String& movie, const String& layout, const String& place) {
@@ -100,6 +129,10 @@ Error PesHud::add_screen(const String& container, const String& movie, const Str
   return OK;
 }
 
+void PesHud::remove_screen(const String& movie) {
+  std::erase_if(screens_, [name = FromGd(movie)](const auto& s) { return s.first == name; });
+}
+
 PesHud::Screen* PesHud::Find(const String& movie) {
   const std::string name = FromGd(movie);
   for (auto& [key, screen] : screens_)
@@ -113,13 +146,22 @@ void PesHud::advance(int frames) {
   for (; frames > 0; --frames)
     for (auto& [name, screen] : screens_) screen->player->Advance();
 }
-void PesHud::set_text(const String& movie, const String& clip, const String& text, int align, double scale) {
-  if (Screen* s = Find(movie)) s->texts[FromGd(clip)] = {text, align, scale};
+void PesHud::set_text(const String& movie, const String& clip, const String& text, int align, double scale, int font, const String& in) {
+  if (Screen* s = Find(movie)) s->texts[KeyOf(in, clip)] = {text, align, scale, font};
+}
+void PesHud::clear_fields(const String& movie) {
+  if (Screen* s = Find(movie)) s->texts.clear(), s->pictures.clear();
 }
 void PesHud::set_image(const String& movie, const String& clip, const String& image) { if (Screen* s = Find(movie)) s->images[FromGd(clip)] = FromGd(image); }
-Error PesHud::set_picture(const String& movie, const String& clip, const String& path) {
+Error PesHud::set_picture(const String& movie, const String& clip, const String& path, const String& in) {
   Screen* s = Find(movie);
   if (!s) return ERR_DOES_NOT_EXIST;
+  if (const auto known = files_.find(FromGd(path)); known != files_.end()) {
+    if (known->second.is_null()) return ERR_FILE_NOT_FOUND;
+    s->pictures[KeyOf(in, clip)] = known->second;
+    return OK;
+  }
+  files_[FromGd(path)] = {};  // asked for once, also when the install lacks it
   std::string why;
   const auto file = library_->vfs().Read(FromGd(path), &why);
   if (!file) return ERR_FILE_NOT_FOUND;
@@ -131,10 +173,19 @@ Error PesHud::set_picture(const String& movie, const String& clip, const String&
   const Error err = image->load_png_from_buffer(bytes);
   if (err != OK) return err;
   image->generate_mipmaps();
-  s->pictures[FromGd(clip)] = ImageTexture::create_from_image(image);
+  const Ref<ImageTexture> texture = ImageTexture::create_from_image(image);
+  files_[FromGd(path)] = texture;
+  s->pictures[KeyOf(in, clip)] = texture;
   return OK;
 }
 void PesHud::set_colour(const String& movie, const String& clip, const Color& colour) { if (Screen* s = Find(movie)) s->colours[FromGd(clip)] = colour; }
+void PesHud::set_gauge(const String& movie, const String& clip, double part, const Color& colour) {
+  if (Screen* s = Find(movie)) s->gauges[FromGd(clip)] = {CLAMP(part, 0.0, 1.0), colour};
+}
+void PesHud::set_tag(const String& name, const String& text, const Vector2& middle, double scale) {
+  if (text.is_empty()) tags_.erase(FromGd(name));
+  else tags_[FromGd(name)] = {{text, 1, scale, kMatchBold}, middle};
+}
 void PesHud::set_dots(const String& movie, const PackedVector2Array& places, const PackedColorArray& colours, const Vector2& ball) {
   Screen* s = Find(movie);
   if (!s || places.size() != colours.size()) return;
@@ -146,29 +197,39 @@ void PesHud::set_dots(const String& movie, const PackedVector2Array& places, con
 void PesHud::DrawImage(const RID& item, const Transform2D& at, const Loaded& from, const std::string& image, const Color& colour) const {
   std::string name = image;
   std::replace(name.begin(), name.end(), '_', '-');
-  const auto region = from.data.regions.find(name);
-  if (region == from.data.regions.end() || from.sheets[size_t(region->second.sheet)].is_null()) return;
+  const Loaded* holder = &from;
+  auto region = from.data.regions.find(name);
+  for (size_t i = 0; region == holder->data.regions.end(); ++i) {
+    if (i == shared_.size()) return;
+    holder = shared_[i];
+    region = holder->data.regions.find(name);
+  }
+  if (holder->sheets[size_t(region->second.sheet)].is_null()) return;
   const auto& r = region->second;
   const Rect2 cut(r.left, r.top, r.right - r.left, r.bottom - r.top);
   RenderingServer* server = RenderingServer::get_singleton();
   server->canvas_item_add_set_transform(item, at);
-  server->canvas_item_add_texture_rect_region(item, Rect2(Point2(), cut.size), from.sheets[size_t(r.sheet)]->get_rid(), cut, colour);
+  server->canvas_item_add_texture_rect_region(item, Rect2(Point2(), cut.size), holder->sheets[size_t(r.sheet)]->get_rid(), cut, colour);
 }
 
 void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, const Text& text, const Color& colour) const {
+  const auto face = faces_.find(text.font);
+  if (face == faces_.end()) return;
+  const pes::afp::Font& font = face->second.font;
+  std::map<uint32_t, Letter>& letters = face->second.letters;
   RenderingServer* server = RenderingServer::get_singleton();
   const std::string utf8 = FromGd(text.text);
-  const double size = text.scale * kFontUnit, width = font_->Width(utf8) * size;
+  const double size = text.scale * kFontUnit, width = font.Width(utf8) * size;
   if (width <= 0) return;
   const double squeeze = std::min(1.0, box.x / width);  // PES narrows a text that is wider than its box
-  const auto digit = font_->Find('0');
+  const auto digit = font.Find('0');
   const double cap = digit ? digit->top * size : 0;
   double x = (box.x - width * squeeze) * text.align / 2.0;
   const double base = (box.y + cap) / 2;  // INF: PES's vertical place inside the box is not decoded
   for (uint32_t c : pes::afp::Font::Characters(utf8)) {
-    auto letter = letters_.find(c);
-    if (letter == letters_.end()) {
-      const auto glyph = font_->Find(c);
+    auto letter = letters.find(c);
+    if (letter == letters.end()) {
+      const auto glyph = font.Find(c);
       if (!glyph) continue;
       Letter made{{}, glyph->left, glyph->top, glyph->advance};
       if (glyph->width > 0 && glyph->height > 0) {
@@ -178,7 +239,7 @@ void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, 
         for (uint8_t v : glyph->coverage) sheet.pixels.insert(sheet.pixels.end(), {255, 255, 255, v});
         made.image = TextureOf(sheet);
       }
-      letter = letters_.emplace(c, made).first;
+      letter = letters.emplace(c, made).first;
     }
     const Letter& l = letter->second;
     if (l.image.is_valid()) {
@@ -203,18 +264,26 @@ void PesHud::draw(const RID& item, const Transform2D& stage) const {
       const Text* text = nullptr;
       const std::string* image = d.image;
       bool ball = false;
-      for (const std::string* clip : d.path) {
-        if (const auto t = screen->texts.find(*clip); t != screen->texts.end()) text = &t->second;
-        if (const auto i = screen->images.find(*clip); i != screen->images.end()) image = &i->second;
+      for (size_t i = 0; i < d.path.size(); ++i) {
+        const std::string* clip = d.path[i];
+        if (const Text* t = Entry(screen->texts, d.path, i)) text = t;
+        if (const auto to = screen->images.find(*clip); to != screen->images.end()) image = &to->second;
         if (const auto c = screen->colours.find(*clip); c != screen->colours.end()) colour *= c->second;
         ball = ball || *clip == "raderBall";
       }
       if (!d.image) {
         const Vector2 size(d.width, d.height);
-        const auto picture = d.path.empty() ? screen->pictures.end() : screen->pictures.find(*d.path.back());
-        if (picture != screen->pictures.end()) {
+        if (const auto gauge = d.path.empty() ? screen->gauges.end() : screen->gauges.find(*d.path.back()); gauge != screen->gauges.end()) {
+          RenderingServer* server = RenderingServer::get_singleton();
+          const auto& [part, fill] = gauge->second;
+          server->canvas_item_add_set_transform(item, at);
+          server->canvas_item_add_rect(item, Rect2(Point2(), size), Color(0, 0, 0, colour.a));
+          server->canvas_item_add_rect(item, Rect2(Point2(), Size2(real_t(size.x * part), size.y)), fill * colour);
+          continue;
+        }
+        if (const Ref<ImageTexture>* picture = d.path.empty() ? nullptr : Entry(screen->pictures, d.path, d.path.size() - 1)) {
           RenderingServer::get_singleton()->canvas_item_add_set_transform(item, at);
-          RenderingServer::get_singleton()->canvas_item_add_texture_rect(item, Rect2(Point2(), size), picture->second->get_rid(), false, colour);
+          RenderingServer::get_singleton()->canvas_item_add_texture_rect(item, Rect2(Point2(), size), (*picture)->get_rid(), false, colour);
           continue;
         }
         if (!d.path.empty() && *d.path.back() == "field_xywh") {  // the pitch on the radar
@@ -243,6 +312,15 @@ void PesHud::draw(const RID& item, const Transform2D& stage) const {
       }
       if (!image->empty()) DrawImage(item, at, *screen->from, *image, colour);
     }
+  }
+  const auto tag_face = faces_.find(kMatchBold);
+  for (const auto& [name, tag] : tags_) {
+    if (tag_face == faces_.end()) break;
+    const Size2 box(real_t(tag_face->second.font.Width(FromGd(tag.text.text)) * tag.text.scale * kFontUnit), 0);
+    const Vector2 corner = tag.middle - box / 2;
+    for (const Vector2& edge : {Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)})
+      DrawText(item, stage * Transform2D(0, corner + edge), box, tag.text, Color(0, 0, 0, 0.5));
+    DrawText(item, stage * Transform2D(0, corner), box, tag.text, Color(1, 1, 1));
   }
   RenderingServer::get_singleton()->canvas_item_add_set_transform(item, Transform2D());
 }
