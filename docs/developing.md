@@ -1,0 +1,103 @@
+# Changing the code
+
+Read [architecture.md](architecture.md) first. Rules for contributions (no personal data, no PES files, no magic numbers, test first, look at every
+picture you claim) are in [AGENTS.md](../AGENTS.md).
+
+## Where which part lives
+
+| you want to change | look in |
+|---|---|
+| reading PES files (archives, models, textures, animations, databases) | `src/pes/`, tried with `apps/pesfmt_dump.cpp` |
+| skeletons and posing | `src/rig/` |
+| running PES's match: memory, file service, menu answers, half-time, saving | `apps/pes_match.cpp` |
+| popup screens, debug values, light packages a scene waits for | `apps/pes_match_popups.cpp`, `pes_match_debug.cpp`, `pes_match_drawing.cpp` |
+| what goes from the match to Godot | `src/pes/match_frame.hpp` |
+| Godot classes (characters, lighting, crowd, HUD data, audio, cameras) | `src/gdext/` |
+| the scene, HUD drawing, audio playback, shaders, post-processing | `godot/match/`, `godot/shaders/`, `godot/post/` |
+| a PES function rewritten by hand | `src/pes/<topic>/` (`ball_flight` is the example) |
+| the translator and the layer build | `tools/dev/translate/`, `tools/build_pes_layer.sh` |
+| capturing a running PES | `tools/dev/rendezvous/` |
+| the older simulation (not developed further) | `src/sim/`, `apps/gfsim_run.cpp` |
+
+How PES itself does something: [re/README.md](re/README.md). What was built here and what it left open: [ports/README.md](ports/README.md).
+
+## Replace a translated PES function with your own
+
+A function written by hand takes the translated one's place for every caller. The build makes exactly those translated functions *weak*, so your
+definition wins at link time. `src/pes/ball_flight` (gravity, drag, spin, bounce, roll) is the worked example; its
+[README](../src/pes/ball_flight/README.md) says which number changes what.
+
+1. The function's VA must be in `tools/dev/translate/layer_addresses.txt`, or the layer build refuses.
+2. Write the behaviour in plain C++ under `src/pes/<topic>/`, taking structs and numbers, not registers.
+3. In `src/pes/<topic>/pes_adapter.cpp` (this file name, one directory below `src/pes`, is what the build searches) turn registers into arguments and
+   name the function it replaces, with every range of memory PES's version writes:
+
+   ```cpp
+   // (ball, track)
+   void Predict(PesState& s) { PredictTrack(At<BallState>(s.gpr[RCX]), At<BallTrack>(s.gpr[RDX]), ...); }
+   PES_REPLACE(140876020, Predict, {s.gpr[RCX], sizeof(BallState)}, {s.gpr[RDX], sizeof(BallTrack)})
+   ```
+
+   PES follows the Windows x64 convention: arguments in `rcx`, `rdx`, `r8`, `r9` (`s.gpr[1]`, `[2]`, `[8]`, `[9]`), floats in `xmm0` to `xmm3`,
+   further ones on the stack above the return address and four empty slots.
+4. Add your `.cpp` files to `_pes_by_hand` in `CMakeLists.txt`. They compile with `-ffp-contract=off`: PES's arithmetic is reproduced to the last bit
+   only with `float` and the same order of operations.
+5. `cmake --build build --target pes_match` (the set of replaced functions changed, so the layer is translated again). Do not link a library made
+   before the change with `GF_PES_FRAME_LAYER`.
+6. Prove it equals PES's before you change behaviour: `cmake --build build --target pes_match_check`, then run the scene with
+   `--pes-program "$PWD/build/apps/pes_match_check"`. It runs PES's function and yours on the same state, prints where memory or registers differ,
+   and the call counts when the match is closed. After a wanted change it differs, of course.
+
+## Add functions the layer lacks
+
+The program ends with `frame N reaches a function the layer does not hold` and `untranslated (0x...)`. Either:
+
+- `tools/dev/translate/grow_layer.py --exe "$PES_EXE" VA` (with a Python that has `capstone`) adds the address and everything it calls to
+  `layer_addresses.txt`; build again; or
+- `cmake --build build --target pes_match_grow` and run the scene with `--pes-program "$PWD/build/apps/pes_match_grow"`: where it meets a missing
+  function it translates and loads it (a few seconds each), records it in the list and plays on.
+
+Commit the longer list: it holds addresses only.
+
+## Find why a match stops
+
+The match program says why on the terminal that started Godot; the scene then reports `PES's match ended after frame N; starting over`.
+
+| message of `pes_match` | meaning | next |
+|---|---|---|
+| `untranslated (0x...)` | a function the layer lacks | grow the layer (above) |
+| `Segmentation fault at 0x...` (or another signal) | a null or missing object, or a translator fault | see below |
+| `loops at ...` | one frame took more than 20 s | see below |
+| `a call returned with another stack pointer` | translator fault | `insn_check.py`, `native_replay.py check` |
+| no message, nobody moves | PES waits for something: a file, a menu answer, the end of a film | the debug overlay |
+
+- **Get to the spot again** without playing minutes: `PES_SAVE="FRAME DIR"` a little before it, then start from `DIR`. Without Godot:
+  `build/apps/pes_match DIR "$PES_EXE" "$PES21_ROOT" >/dev/null` runs until it fails; it can be run under a debugger.
+- **Name an address** of the program itself (`pes_match+0x...`): `nm -n build/apps/pes_match`.
+- **Debug overlay** (`F3`, or `--debug` at start): logic frame, clock and period; the state and step of PES's match controller (play, replay, break);
+  replay angle; the running scene's file and step; files PES is waiting for and the last one your install lacks; ball position and speed; the man in
+  control on each side; frame times; the commit of the program and of the extension.
+- **Against PES's own code** (needs a capture, see `native_replay.py`'s help text): `check CAPTURE --lib build/pes_layer/libpestranslated.a` runs
+  every translated function one frame reaches beside PES's machine code and names those that differ; `run CAPTURE --frames N` with `--word VA` and
+  `--hook VA` shows which values change and who calls what; `watch CAPTURE --word VA` names the instruction that writes a word.
+- **The translator's instructions:** `tools/dev/translate/insn_check.py --image "$PES_EXE" --out-dir DIR` compares each instruction form on the CPU
+  with its translation.
+
+## Which tests
+
+Run what covers your change. Test programs are in `build/tests/` (`cmake --build build --target NAME && build/tests/NAME`); tests that need PES skip
+without `PES21_ROOT` / `PES_EXE`.
+
+| part | tests |
+|---|---|
+| file formats | `pes_formats_test`, and the `pes_*_test` named after the reader (`pes_stadium_test`, `pes_editsave_test`, ...) |
+| rig and poses | `pes_rig_test`, `pes_joint_pose_test`, `pes_clip_pose_test` |
+| match drawing and sound | `pes_lighting_test`, `pes_audience_test`, `pes_turf_test`, `pes_shown_clock_test`, `pes_sound_bank_test`, `pes_match_popups_test` |
+| Godot classes and scenes | `ctest --test-dir build -R '^godot_'` (none of them runs `pes_match.tscn`: look at it) |
+| layer build | `ctest --test-dir build -R '^translate_(layer_list\|build_layer\|grow_layer)'` |
+| translator | `ctest --test-dir build -R '^translate_'`; some tests are not registered with ctest, e.g. `$GF_DIFF_PYTHON tools/dev/translate/test_computed_ret.py` |
+| hand-written PES functions | `pes_match_check` (above) |
+| every commit | `ctest --test-dir build -R repo_pii_scan` (no personal data, no machine paths, no PES files) |
+
+The whole suite (`ctest --test-dir build`) takes hours; the landing gate and its cheaper tiers are in [tools/dev/README.md](../tools/dev/README.md).
+Failures already known are listed in the newest day log in `tasks/`.
