@@ -1,6 +1,6 @@
 # The library of a whole PES frame, from one command
 
-`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (68,201 on 23-12-26),
+`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (68,409 on 23-12-26),
 translated to C++ from the user's own image and compiled. The library and the C++ hold constants of that image: they stay in a build directory.
 
 ```
@@ -53,14 +53,19 @@ is 211 MB, the directory about 1 GB. An interrupted run keeps the units it finis
 
 ## A new address
 
-A run that reaches a function the layer lacks ends with `untranslated` and the address. Then either of
+A run that reaches a function the layer lacks ends with `untranslated` and the address. The emulator build goes on there: it runs PES's own code
+on the match's memory and writes every such address to the file `PES_FOUND` names, so one run finds them all. Then one batch:
 
-- `tools/dev/translate/grow_layer.py --exe "$PES_EXE" VA...` adds the address and all it needs to the list: what it calls and jumps to, the
-  tables in data it goes through, a label's body, and the packed addresses a function ending in one of the packer's computed rets loads.
-  Then build again;
-- `cmake --build build --target pes_match_grow`: the same program, but where its match reaches such a function it runs the line above, compiles
-  the functions into a library (`build/pes_layer/grow`), loads it and plays on. 2 to 4 s for each. The list is up to date when the run ends, and
-  the next build of the layer holds everything the run needed.
+```
+cmake --build build --target pes_match_emulate
+PES_FOUND=found.txt build/apps/pes_match_emulate STATE "$PES_EXE" "$PES21_ROOT" >/dev/null   # or the scene with --pes-program
+"$GF_DIFF_PYTHON" tools/dev/translate/grow_layer.py --exe "$PES_EXE" $(sort -u found.txt)
+cmake --build build --target pes_match
+```
+
+The target exists when CMake finds unicorn: in the Python that `GF_DIFF_PYTHON` names (`pip install unicorn`) or in the system. `grow_layer.py`
+adds the addresses and all they need: what they call and jump to, the tables in data they go through, a label's body, and the packed addresses a
+function ending in one of the packer's computed rets loads. It takes a single address from the `untranslated` line as well.
 
 `layer_list.py --exe "$PES_EXE" LAYER_DIR...` takes every `pes_fn_<VA>.cpp` below directories of a hand-made layer into the list.
 Addresses are only added; one that is wrong is deleted by hand. A piece that does not translate (a decoy of the packer, or an instruction the
@@ -88,7 +93,8 @@ stack. The build refuses such a list and names the function (`outside_calls`). C
 ## Checked, 23-12-26
 
 - The `pes_fn_` symbols of the library are the list, each defined once (`nm`).
-- With twelve functions taken from the list and eight grown back while the match ran: 2,000 frames equal again.
+- `pes_match_emulate` with the list of 68,409: 2,000 frames of one state and 1,500 over the half-time restart equal those of `pes_match`. No address was
+  missing in them, `PES_FORGET` included, so the emulator did not run and the batch above, from `PES_FOUND` to the list, is not tried yet.
 - `pes_match` of 01bf26ddb, linked with this library and with the hand-made one of 19:32, from the same state: 2,000 frames, the same bytes except
   `MatchDebug::frame_ms`, the measured time of the frame, which differs between two runs of one program too.
 - The ball by hand: 2,000 frames equal; `pes_match_check` 18,217 calls, `pes_ball_flight_check` 2,100,000, none differing. With twice the air's
