@@ -44,7 +44,8 @@ after 25 (0.1 s). The rebuilt `Player` 0 lacks none of the live one's objects bu
 match (`0x141FE20A0` > `0x141FE34C0` > constructor `0x1404123A0(this, 0x4020000)`), state 12 its world (`0x141FE8D10` > `0x140419250`), 14 on: the
 pre-match. The match's destructor is `0x1404133C0`. States 4 to 11 load files.
 
-**GF should run this listener, not fill records.** The next test is the same thing whole: destroy, then state 8 on, which needs files.
+**GF should run this listener, not fill records.** The next test is the same thing whole: destroy, then state 8 on, which needs files. `run --files DIR`
+answers them (the six CRI calls and the reader's two worker stages); written, not yet compiled.
 
 ## 4. The replay system's open questions, answered (C)
 
@@ -60,7 +61,29 @@ pre-match. The match's destructor is `0x1404133C0`. States 4 to 11 load files.
 Without those files the scenes time out (`0x141F2F340` polls each frame), and none of the playback functions (`0x142174140`, `0x142175540`,
 `0x14217DEF0`, state 7) ran. Next: answer the file requests from the user's install, then see whether a goal reaches them.
 
-## 5. The tool
+## 5. The frame in our C++ (C, unfinished)
+
+`native_replay.py cpp` runs a frame twice on one capture, as PES's code and as the layer, and compares all memory. What the layer lacks is lent from
+PES's code and named, so it can be translated and tried again.
+
+- Two runs of PES's own code differ in 5 or 6 words of 69,163: the measure's floor.
+- The whole-scope pass had missed what only the job graph's tables name: 352 functions of seq28043. With those, what they call and three rounds of
+  the loop (1,522 functions, 14 s to translate), the layer runs seq28042 to `0x140039813`, a lent label inside a body, where it stops: 68,154 of
+  69,265 words are PES's (the baseline is counted in: what a stopped frame did not reach counts as different).
+- The function check's 142 differences in seq28043: 64 reached a function the library lacked. All 42 that differ in graphics memory first, and the
+  reference counts beside them, skip a draw command, because `0x141957C50` (the device's allocator) answers 0 by design (`stubs.json`). The rest are the
+  models of locks, clock, thread number and signals. **One is unexplained: `0x140A364F0`** (officials): a pointer at `+0x...8F40`.
+
+## 6. Plan for GF
+
+1. The frame in C++ to its end, then many frames, against PES's code on the same capture (section 5): no GF change needed for the proof.
+2. A match from nothing on a capture: `0x1404133C0` destroys, `MatchListener` states 8 to 14 create and load; files from `--files`.
+3. The same calls on GF's `PesMemory` after `PesBoot`: the boot already runs PES's constructors, file reader and anime engine on the mapped image.
+   So the `.rdata` window of `pes-port-TranslatorGaps.md` section 4 is not needed: the image serves those reads. What GF must supply is what PES's
+   menus leave for state 0: the teams, the men and the match settings. **Open: the list of what states 0 to 13 read from outside.**
+4. GF draws from the match's objects, and the old paths go (`pes-port-FrameLoop.md` section 5, deletion lists in FramePlayer and FrameTeam).
+
+## 7. The tool
 
 `native_replay.py run CAPTURE --frames N` with `--word` (values that changed after a frame), `--hook` (every call of a function, with arguments),
 `--set`, `FRAME@ADDRESS=VALUE`, `--call`; `watch --word` names the instruction that writes a word. A question "who calls it, when, with what"
