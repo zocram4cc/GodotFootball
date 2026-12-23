@@ -31,6 +31,28 @@ class DataTables(unittest.TestCase):
                  (17, "JMP", ["qword ptr [rax + r15*8 + 0x3449db0]"])]
         self.assertEqual(g.pointer_run(Image(), Entries(), TABLE, g.guard_count(lines, 3)), {0x140001000, 0x140001010})
 
+    def test_a_table_of_pointers_names_its_own_body_s_labels(self):
+        body = {0x140001000, 0x140001010, 0x140002000}
+        img = Image()
+        img.size = TABLE - g.xlate.BASE + 8 * len(SLOTS)
+        jump = "qword ptr [r12 + rbx*8 + 0x3449db0]"
+        self.assertEqual(g.xlate.own_table_labels(jump, body, img), body)
+        self.assertEqual(g.xlate.own_table_labels(jump, {0x140005000}, img), set())
+        load = [("LEA", ["rdx", "[0x%x]" % TABLE]), ("CDQE", [])]
+        self.assertEqual(g.xlate.own_table_labels("qword ptr [rdx + rax*8]", body, img, load), body)
+        self.assertEqual(g.xlate.own_table_labels("qword ptr [rdx + rax*8]", body, img, load + [("MOV", ["rdx", "rcx"])]), set())
+        self.assertEqual(g.xlate.own_table_labels("qword ptr [rax + 0x98]", body, img), set())  # a virtual call
+        self.assertEqual(g.xlate.own_table_labels("qword ptr [rip + 0x3449db0]", body, img), set())
+
+    def test_a_pointer_s_origin_keeps_its_offset_and_not_its_loop_step(self):
+        class Body:  # 0x140752A40's table pointer
+            img = type("Img", (), {"size": 0x15B970000 - g.xlate.BASE})
+            lines = [(0, "LEA", ["rsi", "[0x1425e7870]"]), (7, "LEA", ["r10", "[rsi + 4]"]),
+                     (11, "LEA", ["r10", "[r10 + r11*4]"]), (15, "LEA", ["r10", "[r10 + 0x10]"])]
+            defs = [{}, {"rsi": {0}}, {"r10": {1}}, {"r10": {2, 3}}]
+        self.assertEqual(g.xlate.image_origins(Body, "r10", 2), {0x1425E7874})
+        self.assertEqual(g.xlate.image_origins(Body, "r10", 3), {0x1425E7874})
+
     def test_an_unguarded_jump_has_no_table_size(self):
         self.assertEqual(g.guard_count([(0, "MOV", ["r15d", "1"]), (6, "JMP", ["qword ptr [rax + r15*8]"])], 1), 0)
 

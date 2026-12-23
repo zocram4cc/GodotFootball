@@ -122,6 +122,7 @@ uint64_t g_stack_limit;
 sigjmp_buf g_stop;
 volatile sig_atomic_t g_guarded = 0;
 char g_why[256];  // why a run stopped
+bool g_arena = false;  // the arena is mapped
 
 double Now() {
   timespec t;
@@ -170,6 +171,14 @@ void ShareTheFloatLibrary() {
       {0x1415A178C, PES_FLOAT_1(cosf), nullptr}, {0x1415A1792, PES_FLOAT_1(sinf), nullptr}, {0x1415A1798, PES_FLOAT_1(acosf), nullptr},
       {0x1415A179E, PES_FLOAT_1(asinf), nullptr}, {0x1415A17AA, PES_FLOAT_1(atanf), nullptr}, {0x1415A17C8, PES_FLOAT_1(logf), nullptr},
       {0x1415A17D4, PES_FLOAT_1(tanf), nullptr}, {0x1415A17A4, nullptr, PES_FLOAT_2(atan2f)}, {0x1415A17CE, nullptr, PES_FLOAT_2(powf)}};
+  constexpr uint64_t kAtan2Slot = 0x1425302E0;
+  static const auto atan2_ = [](double y, double x) __attribute__((ms_abi)) -> double { return std::atan2(y, x); };
+  *(uint64_t*)kAtan2Slot = (uint64_t)(double(__attribute__((ms_abi)) *)(double, double))atan2_;
+  // GF has no graphics device: the layer answers 0 for its command memory (stubs.json 0x141957C50). PES's side gets the same answer, or it
+  // books commands, takes references and moves every later heap block.
+  constexpr uint64_t kDeviceAlloc = 0x141957C50;
+  constexpr uint8_t kReturnZero[] = {0x31, 0xC0, 0xC3};  // xor eax, eax; ret
+  memcpy((void*)kDeviceAlloc, kReturnZero, sizeof kReturnZero);
   constexpr uint64_t kJumpBytes = 6;  // FF 25 disp32
   for (const auto& t : kThunks) {
     const uint8_t* code = (const uint8_t*)t.thunk;
@@ -180,12 +189,15 @@ void ShareTheFloatLibrary() {
   }
 }
 
-constexpr uint64_t kArena = 0x600000000000;  // the memory the run asks the system for: an address no capture uses, the same in every run
-uint64_t g_arena_end = kArena;
+// The memory a run asks the system for: import_stubs.json's os_arena and its rule, which the layer's VirtualAlloc model follows, so PES's code
+// and the layer get the same blocks. The first word is the next free address (0: none given yet).
+constexpr uint64_t kArena = 0x3000000000, kArenaBytes = 0x100000000;
 
 // The system calls a frame may make, answered as import_stubs.json models them: a new lock is a zeroed one, and memory is this process's.
 // (Wine's own code would enter the kernel for both.) Both copies of the import table are filled.
 void AnswerTheSystem() {
+  g_arena = mmap((void*)kArena, kArenaBytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) == (void*)kArena;
+  if (!g_arena) Die("the memory arena's range is taken in this process");
   using Any = void*;
   constexpr uint32_t kMemReset = 0x80000, kMemReserve = 0x2000;
   constexpr uint64_t kLockBytes = 0x28, kBlock = 0x400000;  // RTL_CRITICAL_SECTION; jemalloc's chunk, the alignment of every block
@@ -197,11 +209,11 @@ void AnswerTheSystem() {
   static const auto alloc = [](uint8_t* at, uint64_t size, uint32_t type, uint32_t) __attribute__((ms_abi)) -> void* {
     if (type & kMemReset) return at;
     if (at && !(type & kMemReserve)) return at;  // commits a part of a reserve, which is backed already
-    const uint64_t whole = (size + kBlock - 1) / kBlock * kBlock;
-    void* got = mmap((void*)g_arena_end, whole, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
-    if (got == MAP_FAILED) return nullptr;
-    g_arena_end += whole;
-    return got;
+    uint64_t& next = *(uint64_t*)kArena;
+    const uint64_t got = next ? next : kArena + kBlock, whole = (size + kBlock - 1) / kBlock * kBlock;
+    if (got + whole > kArena + kArenaBytes) return nullptr;
+    next = got + whole;
+    return (void*)got;
   };
   static const auto yes = [](void*) __attribute__((ms_abi)) -> uint32_t { return 1; };
   using Lock = uint32_t(__attribute__((ms_abi)) *)(uint8_t*);
@@ -309,7 +321,7 @@ void EachDirtyPage(bool since_fork, F&& f) {
   };
   for (const Run& r : g_runs) scan(r.va, r.size);
   scan(g_stack_limit, *(uint64_t*)(g_ctx.teb + kTebStackBase) - g_stack_limit);
-  scan(kArena, g_arena_end - kArena);
+  if (g_arena) scan(kArena, *(const uint64_t*)kArena ? *(const uint64_t*)kArena - kArena : 0);
   close(map);
 }
 
@@ -359,6 +371,15 @@ uint64_t g_service_va = 0;
 bool g_lent = false;
 std::set<uint64_t> g_lent_always;
 std::map<uint64_t, uint64_t> g_lent_calls;
+std::map<uint64_t, uint64_t> g_import_slots;  // the image dump's import address -> its slot
+void ReadImportSlots() {
+  constexpr uint64_t kImageBase = 0x140000000;
+  for (const auto [lo, hi] : {std::pair<uint64_t, uint64_t>{0x15B960000, 0x15B968DA0}, {0x14252F000, 0x142530800}})  // the packer's copy, the table
+    for (uint64_t slot = lo; slot < hi; slot += 8) {
+      uint64_t to = 0;
+      if (pread(g_image_fd, &to, sizeof to, (off_t)(slot - kImageBase)) == (ssize_t)sizeof to && to >> 40 == 0x6F) g_import_slots[to] = slot;
+    }
+}
 void PesOwnService(PesState& s) {
   sigjmp_buf outer;
   std::memcpy(&outer, &g_stop, sizeof outer);
@@ -388,7 +409,10 @@ PesDispatch __wrap__Z19pes_dispatch_lookupm(uint64_t t) {
       return {PesOwnService};
     }
   if (g_lent && (!d.fn || g_lent_always.count(t))) {
-    ++g_lent_calls[t];
+    // An import without a model: the layer holds the address the image dump had for it. The capture's own is lent, named by its slot.
+    const auto import = g_import_slots.find(t);
+    ++g_lent_calls[import == g_import_slots.end() ? t : import->second];
+    if (import != g_import_slots.end()) t = *(const uint64_t*)import->second;
     g_service_va = t;
     return {PesOwnService};
   }
@@ -840,6 +864,7 @@ int main(int argc, char** argv) {
   const bool cpp = mode == "cpp";
   if (cpp || mode == "model") ShareTheFloatLibrary();  // the two sides of a comparison call the same float functions
   if (cpp) g_lent = true;
+  if (cpp) ReadImportSlots();
   if (!g_files.empty()) ServeFiles();
   if (mode == "watch") {
     sa.sa_sigaction = OnWatchedStep;
@@ -905,6 +930,7 @@ int main(int argc, char** argv) {
         const Cpu call = g_in;
         if (!Translated(call, target)) {
           printf("STOP in frame %d: %s\n", g_frame, g_why);
+          g_fault_rsp = g_state.gpr[4];
           PrintCallers();
           break;
         }

@@ -70,6 +70,7 @@ for _r in REGSET:
 # may be a computed jump (emit_branch). A list so a test can name its synthetic function's range.
 COMPUTED_RET_RANGES = [(0x143D14000, 0x15B952000)]
 MAX_INSN_BYTES = 15  # the x86 limit
+CODE_BYTES = 0x252E800  # PES's plain code, from BASE (driver.CODE_HI)
 
 CCMAP = {
     "JZ": "z", "JE": "z", "JNZ": "nz", "JNE": "nz",
@@ -368,6 +369,8 @@ def reaching_defs(lines, jmpreg):
         if m == "JMP":
             if info and info.get("words"):
                 succ = [info["base"] + w for w in info["words"]]
+            elif info and info.get("own"):
+                succ = info["own"]
             elif ops and is_imm(ops[0]):
                 succ = [imm_val(ops[0])]
         elif m != "RET":
@@ -423,6 +426,8 @@ def live_flags(lines, jmpreg, at_exit=0):
         if m == "JMP":
             if info and info.get("words"):
                 out = [info["base"] + w for w in info["words"]] + [info["default"]]
+            elif info and info.get("own"):
+                out = info["own"] + [None]
             else:
                 out = [imm_val(ops[0])] if ops and is_imm(ops[0]) else [None]
         elif m == "RET":
@@ -489,7 +494,8 @@ MIXED = "mixed"
 
 def image_origins(em, breg, ia, seen=None):
     """The image VAs register parent breg before instruction ia may be derived from: image_value defs, followed through
-    pointer arithmetic, register copies and LEAs (a loop-walked pointer keeps its origin). MIXED is added when a conditional
+    pointer arithmetic, register copies and LEAs (with the LEA's displacement: `lea r10, [rsi + 4]` of 0x140752A40; a loop-walked
+    pointer, a LEA of its own register, keeps its origin). MIXED is added when a conditional
     move's candidates are image-derived and runtime-derived alike (the caller must not window or bake that base)."""
     seen = set() if seen is None else seen
     out = set()
@@ -518,6 +524,7 @@ def image_origins(em, breg, ia, seen=None):
             for c in cands:
                 out |= c
             continue
+        disp = 0
         if m in ("ADD", "SUB", "INC", "DEC", "AND"):
             regs = [ops[0]] + (ops[1:2] if m == "ADD" else [])
         elif m == "MOV":
@@ -525,12 +532,14 @@ def image_origins(em, breg, ia, seen=None):
         elif m == "LEA" and len(ops) == 2 and "[" in ops[1]:
             mp = parse_mem(ops[1][ops[1].find("[") + 1:ops[1].rfind("]")])
             regs = [r for r in (mp["base"], mp["index"]) if r] if mp else []
+            if mp and breg not in {PARENT.get(r, r) for r in regs}:
+                disp = mp["disp"]
         else:
             continue
         for r in regs:
             p = PARENT.get(r.strip().lower())
             if p in GPR:
-                out |= image_origins(em, p, d, seen)
+                out |= {o if o is MIXED else o + disp for o in image_origins(em, p, d, seen)}
     return out
 
 
@@ -640,6 +649,14 @@ def import_model_lines(op, jump, ret=0):
         # WaitForSingleObject(rcx = handle, edx = ms), the code_hex model: INFINITE (edx == 0xFFFFFFFF) is satisfied (eax = 0), any other
         # timeout expires (eax = 0x102). Only rax changes.
         return ["{ " + push_ret + " s.gpr[0] = ((uint32_t)s.gpr[2] == 0xFFFFFFFFu) ? 0ULL : 0x102ULL;%s }" % pop_ret]
+    if e["do"] == "sqrt":
+        return ["{ " + push_ret + " s.set_x_f64(0, std::sqrt(s.x_f64(0)));%s }" % pop_ret]
+    if e["do"] == "ceilf":
+        return ["{ " + push_ret + " s.set_x_f32(0, std::ceil(s.x_f32(0)));%s }" % pop_ret]
+    if e["do"] == "atan2":
+        return ["{ " + push_ret + " s.set_x_f64(0, std::atan2(s.x_f64(0), s.x_f64(1)));%s }" % pop_ret]
+    if e["do"] == "bswap32":
+        return ["{ " + push_ret + " s.gpr[0] = __builtin_bswap32((uint32_t)s.gpr[1]);%s }" % pop_ret]
     if e["do"] == "nop":
         # An export that returns with every register the caller reads unchanged (__chkstk: the probe only commits stack pages).
         return ["{ " + push_ret + pop_ret + " }"]
@@ -1766,6 +1783,13 @@ class Emitter:
                 # jump to the target the memory holds now, looked up in the dispatch table like an indirect CALL; an
                 # untranslated target aborts. The return address stays the caller's.
                 tgt_expr = self.mem_val(o[o.find("["):], 64, None)
+                if info and info.get("own"):  # a table of pointers that holds labels of this body
+                    return (["{ uint64_t _t = (uint64_t)(%s); switch (_t) {" % tgt_expr]
+                            + ["  case 0x%XULL: goto L_%X;" % (t, t) for t in info["own"]]
+                            + ["  default: { PesDispatch _d = pes_dispatch_lookup(_t);",
+                               "    if (_d.fn == 0) pes_dispatch_missing(_t);",
+                               "    _d.fn(s); } return;",
+                               "  } }"])
                 return ["{ uint64_t _t = (uint64_t)(%s); PesDispatch _d = pes_dispatch_lookup(_t);" % tgt_expr,
                         "  if (_d.fn == 0) pes_dispatch_missing(_t);",
                         "  _d.fn(s); }",
@@ -2089,7 +2113,38 @@ def prepass(lines, img):
                 labels.add(default)
         else:
             jmpreg[addr] = {"table": None, "tail": None, "switch": tdisp is not None}
+        own = own_table_labels(ops[0], addrs, img, [byaddr[a] for a in order[max(0, i - 12):i]]) if "[" in ops[0] else ()
+        if own:
+            labels |= own
+            jmpreg[addr] = {"table": None, "tail": None, "switch": False, "own": sorted(own)}
     return labels, jmpreg
+
+
+def own_table_labels(operand, addrs, img, before=()):
+    """The labels of this body in the table of 64-bit code pointers that `jmp qword ptr [image + idx*8 + table]` (1400397B7) or
+    `lea base, [table]; jmp qword ptr [base + idx*8]` (14012AEF5; the lea is among the lines `before`) reads. The table is read to the
+    first entry that is no code: an entry past the guard's count is a case no index reaches."""
+    mp = parse_mem(operand[operand.find("[") + 1:operand.rfind("]")])
+    if not mp or mp["scale"] != 8 or mp["index"] is None or mp["base"] is None:
+        return set()
+    table = mp["disp"]
+    if table < CODE_BYTES:
+        base = PARENT.get(mp["base"].lower(), mp["base"].lower())
+        for m, ops in reversed(before):
+            if ops and PARENT.get(ops[0].strip().lower()) == base:
+                loaded = parse_mem(ops[1][ops[1].find("[") + 1:ops[1].rfind("]")]) if m.upper() == "LEA" else None
+                table += loaded["absolute"] - BASE if loaded and loaded["absolute"] else 0
+                break
+    if not CODE_BYTES <= table < img.size:
+        return set()
+    own, at = set(), BASE + table
+    while True:
+        entry = int.from_bytes(img.read(at, 8), "little")
+        if not BASE < entry < BASE + CODE_BYTES:
+            return own
+        if entry in addrs:
+            own.add(entry)
+        at += 8
 
 def stub_lines(do):
     """C++ for one stubbed callee's modelled effect (names: stubs.py DO)."""

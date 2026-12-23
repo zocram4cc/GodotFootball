@@ -39,7 +39,7 @@ def run(fmt, args=(), count=64, strings=()):
             slots += struct.pack("<Q", spos)
             spos += 0x40
         else:
-            slots += struct.pack("<Q", a & 0xFFFFFFFF)
+            slots += struct.pack("<Q", a & 0xFFFFFFFFFFFFFFFF)
     mu.mem_write(ARGS, slots)
     mu.mem_map(STACK, 0x2000)
     rsp = STACK + 0x1000
@@ -86,9 +86,22 @@ class VsprintfModel(unittest.TestCase):
         self.check("%02d", (-5,), "-5")  # the sign counts toward the width
         self.check("%05d", (-42,), "-0042")
 
+    def test_64_bit_numbers(self):
+        self.check("%lld", (0,), "0")
+        self.check("%lld", (-1,), "-1")
+        self.check("%lld", (-2**63,), "-9223372036854775808")
+        self.check("%I64u", (2**64 - 1,), "18446744073709551615")
+        self.check("%llx|%I64d", (0x123456789ABCDEF, 5), "123456789abcdef|5")
+        self.check("%05lld", (-42,), "-0042")
+
+    def test_a_32_bit_number_ignores_the_slots_high_half(self):
+        self.check("%d|%u|%x", (0x7FFFFFFF00000005, 0x1200000006, 0x1200000007), "5|6|7")
+        self.check("%d", (-2**31,), "-2147483648")
+
     def test_loud_stops(self):
         for fmt, args, count in (("%f", (0,), 64), ("%ld", (1,), 64), ("%.2d", (1,), 64), ("%s", (), 64),
-                                 ("abcdef", (), 4), ("x", (), 0), ("%5s", ("a",), 64), ("%5d", (-42,), 64)):
+                                 ("%ls", ("a",), 64), ("%lls", ("a",), 64), ("%I32d", (1,), 64), ("abcdef", (), 4),
+                                 ("x", (), 0), ("%5s", ("a",), 64), ("%5d", (-42,), 64)):
             rc, _, err = run(fmt, args, count=count, strings=())
             self.assertIsNotNone(err, "%r should stop" % fmt)
 
