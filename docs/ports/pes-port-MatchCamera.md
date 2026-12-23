@@ -38,7 +38,7 @@ Checked: the replay at frame 3300 shows frame 1222 of the match: all 25 numbers 
 
 `fade::CrossFade` (`0x142B9EB50`) and `fade::Wipe` (`0x142B9E938`) keep a copy of the picture. State `+8`: 2 the copy alone, 3 it goes; `+0xC` seconds,
 `+0x10` elapsed. A cross-fade's copy goes with 1 - elapsed / seconds (`0x141F162D0`). `MatchCamera.kept` is that amount; the scene draws the last picture with it.
-A wipe uncovers with a movie; the movie is not played, so its copy goes at once.
+A wipe uncovers with a film: section 11.
 
 ## 4. The scenes of the recording `match_11558.bin` (C)
 
@@ -71,7 +71,8 @@ The goal at 1425 then asks for `goal_celebrate_0130_{mayaL0x,base}.fdc`, `goal_c
 |1651 to 2031|the goal's scene|`FixDemoCamera`, behind the goal|
 |2032 to 2033|its end|`FixDemoEmptyCamera`|
 |2044 to 3336|replay, shots at 2044, 2692, 2952|`CameraShoot`|
-|3337 to 3628|wipe, the men are placed, kick-off (ball on the spot at 3605)|kick-off|
+|3337 to 3570|the scene the replay ends with: Replay `+0x350` = `FixDemoReplay`, laid out as `FixDemoMatch`; the same five men, everybody else hidden|`FixDemoCamera`|
+|3569 to 3628|wipe, the men are placed, kick-off (ball on the spot at 3605)|kick-off|
 
 - The layer behind `match_11558.bin` lacks functions only a scene reaches (from `0x14213A180` on). `pes_match` says so and plays without scenes. The seeds were found by stepping
   20 frames of the scene natively; translated with all they call they are 3,449 functions, most of them parts of others.
@@ -119,13 +120,25 @@ rested all hands in `normal3`.
 - The scene starts at 1651 in both, 226 frames after the goal. Files are read between two frames, so none is lost to reading. INF: PES itself waits as long; no live
   goal was timed.
 
+- All frames of both scenes (615 a man): 15 of PES's own world joints per man against ours: 0.0000 m apart, no exception. No joint is lower than 8.7 cm (ankle or toe).
+
+## 11. The wipe's film (C)
+
+- The settings lie at `*(*0x1437F5CF8 + 0x10)`: the film's path at `+0`, a word at `+0x20` (0: the kept picture goes evenly) and `+0x24` = 6: the kept picture stays until the
+  film's picture 6, then goes in the fade's time (0.5 s from a replay `0x1420B2B70`, 1.0 s before a kick-off).
+- The film: `movie/fade/WEPESwipe_hd.usm`; the cups have others beside it (`UCLwipe`, `EUwipe`, `ENG1wipe` ...). 1280x720, 60 pictures a second, 2 s, an MPEG-1 stream for the
+  picture and one for the transparency (`src/pes/usm.hpp`). It hides everything from its picture 33 to 78.
+- The streams carry TMPGEnc's mark `TMPGEXS`: the intra DC has 11 bits, not MPEG-1's 8. Read without that the picture is noise. `extern/pl_mpeg` has the change; against FFmpeg's
+  pictures the mean difference is 1.5 of 255 (the two colour conversions round differently).
+- `MatchCamera.kept` falling from 1 to 0 at once is a wipe that starts to go; a cross-fade passes what lies between.
+
 ## 10. OPEN, with the next step
 
 1. **Faces.** The bones are found, not sent: GF's characters have no face bones (`skf_*` is bound to the head). Next: 31 bones under the head in `pes_character.cpp`, and
    their bind frames, as for the fingers, from a face at rest.
-2. **The wipe's movie.** `fade::Wipe`: `0x141F17110` draws it, its file handle is at `+0x28`, its movie at `+0x30`, `0x141F176C0` makes the path. Next: hook `0x1414A8790` at a wipe's start
-   to read the path. Until then the kept picture goes at once.
+2. **The wipe's end.** `pes_match` ends a wipe 0.25 s after it began to go, PES when its film is over (about 2 s): `0x141F17110` asks `0x14149D370` (plays), `0x14149D130` (over)
+   and `0x14149CBF0` (which picture) of a player nothing drives here. What waits for the end (recording, step 0x14044B5F0) starts 1.7 s early. Next: answer the three from a clock.
 3. **`fade::ColorFade`** did not run in the recordings: amount as `0x141F162D0`; the colour's field is not read. **The replay's banner** is not looked for.
 4. One scene man (74910) has a hand no single clip explains (22 degrees): INF a blend of two.
-5. The other shots: only 1651 to 1900 was looked at in pictures. Scene objects (`FixDemoObject`), depth of field and the net's shake are not drawn.
+5. The goal at 1425 was looked at from the ball in the net to the kick-off at 3630; no film of live PES with these men exists to lay beside it. Scene objects (`FixDemoObject`), depth of field and the net's shake are not drawn.
 6. The match ended 16 frames after a corner's ball was placed with the layer of 23-12-26 16:11; not tried again with a newer one.
