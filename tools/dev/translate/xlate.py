@@ -1963,6 +1963,9 @@ def rip_operand(op, next_addr):
     return re.sub(r"\brip\b", "0x%X" % next_addr, op, flags=re.I)
 
 
+MAX_INSTRUCTION = 15  # bytes, the longest an x86 instruction may be
+
+
 def resolve_rip(lines, image_path, va):
     """Rewrite [rip + disp] operands to absolute [0x..] VAs.
 
@@ -1989,6 +1992,8 @@ def resolve_rip(lines, image_path, va):
     fixed = []
     for addr, mnem, ops in lines:
         size = sizes.get(addr, 0)
+        if not size and any("rip" in op.lower() for op in ops):  # packed code: the pass above was out of step there
+            size = next(md.disasm(bytes(img.read(addr, MAX_INSTRUCTION)), addr)).size
         fixed.append((addr, mnem, [rip_operand(op, addr + size) for op in ops] if size else list(ops)))
     return fixed
 
