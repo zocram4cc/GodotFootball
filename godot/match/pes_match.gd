@@ -41,6 +41,7 @@ func _ready() -> void:
 	_build_players()
 	_build_stadium()
 	preload("res://match/pes_grass.gd").new().start(self)
+	_add_audience()
 	_camera = $Camera3D
 	_set_fixed_camera()
 	_setup_lighting()
@@ -71,8 +72,44 @@ func _process(delta: float) -> void:
 				return
 		_accumulator -= TICK_S
 	_show_frame(_accumulator / TICK_S)
+	_update_audience(delta)
 	if _hud:
 		_hud.update(delta)
+
+# PES's crowd on the stadium's seats; its colours are the two kits', and a goal gets the scorer's side up.
+const GOAL_HALF_WIDTH_M := 3.66
+const GOAL_HEIGHT_M := 2.44
+var _crowd: ShaderMaterial
+var _crowd_clock := 0.0
+var _ball_in_goal := false
+
+func _add_audience() -> void:
+	var sides: Array = pes_match.hud()["sides"]
+	var colours := PackedColorArray([sides[0]["first_colour"], sides[0]["second_colour"],
+			sides[1]["first_colour"], sides[1]["second_colour"]])
+	var crowd: Node3D = PesAudienceBuilder.new().build(library, _stadium_id(), colours)
+	if crowd == null:
+		push_warning("no PES crowd for stadium %d" % _stadium_id())
+		return
+	_crowd = crowd.get_meta("material")
+	print("crowd: %d people" % crowd.get_meta("people"))
+	add_child(crowd)
+
+# The HUD's score only changes when PES shows it, seconds later: the goal is read off the ball crossing
+# the line, and the keeper standing by that goal is the side that let it in.
+func _update_audience(delta: float) -> void:
+	if _crowd == null or pes_match == null:
+		return
+	_crowd_clock += delta
+	_crowd.set_shader_parameter("clock", _crowd_clock)
+	var at: Vector3 = pes_match.ball_position(1.0)
+	var inside := absf(at.x) > PITCH_HALF_LENGTH_M and absf(at.z) < GOAL_HALF_WIDTH_M and at.y < GOAL_HEIGHT_M
+	if inside and not _ball_in_goal:
+		var home_let_it_in: bool = pes_match.man_position(0, 1.0).x * at.x > 0.0
+		_crowd.set_shader_parameter("goal_at", _crowd_clock)
+		_crowd.set_shader_parameter("goal_away", float(home_let_it_in))
+		print("crowd: goal at frame %d for the %s side" % [pes_match.frame_number(), "away" if home_let_it_in else "home"])
+	_ball_in_goal = inside
 
 func _add_hud() -> void:
 	_hud = PesMatchHud.new()

@@ -189,6 +189,13 @@ class Heap {
     std::memcpy(reinterpret_cast<void*>(va - kUnit), &size, sizeof size);
     return va;
   }
+  uint64_t Resize(uint64_t va, uint64_t size) {
+    if (va && !(va >= PesHeap::kArenaVa && va < PesHeap::kArenaVa + kBytes)) Die("realloc of a block the state brought along", va);
+    const uint64_t to = Alloc(size, kUnit);
+    if (va) std::memcpy(reinterpret_cast<void*>(to), reinterpret_cast<const void*>(va), std::min(size, At<uint64_t>(va - kUnit)));
+    Free(va);
+    return to;
+  }
   void Free(uint64_t va) {
     if (va >= PesHeap::kArenaVa && va < PesHeap::kArenaVa + kBytes) free_[At<uint64_t>(va - kUnit)].push_back(va);
   }
@@ -268,7 +275,39 @@ void CreateLocale(PesState& s) {
 }
 void FreeLocale(PesState&) {}
 void Sleep(PesState&) {}  // one thread: nobody to wait for
+void Malloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RCX], PesHeap::kMinAlign); }
+void Calloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RCX] * s.gpr[RDX], PesHeap::kMinAlign); }
+void Realloc(PesState& s) { s.gpr[RAX] = g_heap.Resize(s.gpr[RCX], s.gpr[RDX]); }
+void AlignedMalloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RCX], s.gpr[RDX]); }
+void FreeBlock(PesState& s) { g_heap.Free(s.gpr[RCX]); }
+template <double (*F)(double)>
+void Real(PesState& s) { s.set_x_f64(0, F(s.x_f64(0))); }
+template <float (*F)(float)>
+void Single(PesState& s) { s.set_x_f32(0, F(s.x_f32(0))); }
+void Fmod(PesState& s) { s.set_x_f64(0, std::fmod(s.x_f64(0), s.x_f64(1))); }
+void Strtol(PesState& s) {
+  char* end;
+  const long long v = std::strtoll(Text(s.gpr[RCX]), &end, int(uint32_t(s.gpr[8])));
+  if (s.gpr[RDX]) s.wr(s.gpr[RDX], reinterpret_cast<uint64_t>(end), 8);
+  s.gpr[RAX] = uint32_t(std::clamp<long long>(v, INT32_MIN, INT32_MAX));
+}
+void Strtoul(PesState& s) {
+  char* end;
+  const unsigned long long v = std::strtoull(Text(s.gpr[RCX]), &end, int(uint32_t(s.gpr[8])));
+  if (s.gpr[RDX]) s.wr(s.gpr[RDX], reinterpret_cast<uint64_t>(end), 8);
+  s.gpr[RAX] = uint32_t(std::min<unsigned long long>(v, UINT32_MAX));
+}
+void Tolower(PesState& s) { s.gpr[RAX] = uint32_t(Char(s) >= 'A' && Char(s) <= 'Z' ? Char(s) + ('a' - 'A') : Char(s)); }
+void Isspace(PesState& s) { s.gpr[RAX] = Char(s) == ' ' || (Char(s) >= '\t' && Char(s) <= '\r') ? 0x8 : 0; }
+void Strchr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strchr(Text(s.gpr[RCX]), int(uint32_t(s.gpr[RDX])))); }
+void Strrchr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strrchr(Text(s.gpr[RCX]), int(uint32_t(s.gpr[RDX])))); }
+void Strstr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strstr(Text(s.gpr[RCX]), Text(s.gpr[RDX]))); }
 constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
+    {0x142530118, Malloc}, {0x142530148, Calloc}, {0x142530110, Realloc}, {0x142530120, AlignedMalloc}, {0x142530108, FreeBlock},
+    {0x142530128, FreeBlock}, {0x142530268, Fmod}, {0x142530190, Single<std::round>}, {0x1425301B0, Single<std::log10>},
+    {0x142530258, Single<std::exp>}, {0x1425302C0, Real<std::log10>}, {0x1425302C8, Real<std::exp>}, {0x1425302E8, Real<std::log>},
+    {0x1425302B8, Real<std::sin>}, {0x1425302D8, Real<std::cos>}, {0x1425302A0, Real<std::tan>}, {0x1425300A0, Strtol}, {0x142530098, Strtoul},
+    {0x1425305C0, Tolower}, {0x142530628, Isspace}, {0x14252FD60, Strchr}, {0x14252FD58, Strrchr}, {0x14252FDA8, Strstr},
     {0x142530070, Atol},   {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
     {0x142530198, Fmodf},  {0x1425301E0, Pow},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
     {0x1425305B0, Isdigit}, {0x1425305B8, Isalpha}, {0x142530608, Iscntrl},
