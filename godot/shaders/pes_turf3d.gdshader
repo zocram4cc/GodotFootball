@@ -12,6 +12,8 @@ uniform sampler2D Base_Tex_2_SRGB : filter_linear_mipmap, repeat_enable;        
 uniform sampler2D SlopeTable_Tex_LIN : filter_linear_mipmap, repeat_disable;         // t3 grass_slopetable
 uniform sampler2D Grain_Tex_LIN : filter_linear, repeat_disable;                     // t2 pitch_grain
 uniform sampler2D Grass_DiffuseMap_Tex_SRGB : filter_linear_mipmap, repeat_enable;   // t7 grassfin
+uniform sampler2D paint : hint_default_transparent, filter_linear_mipmap, repeat_disable;  // the pitch_scratch decal's colour
+uniform vec4 paint_uv;     // ground to its UV: u = x * .x + .y, v = z * .z + .w
 uniform vec2 focus;       // cb4[2].yx, the disc's centre, x and z
 uniform vec3 ball_from;   // cb4[3]
 uniform vec3 ball_to;     // cb4[4]
@@ -87,6 +89,10 @@ void vertex() {
 	vec3 c = 1.0 - (1.0 - base) * (1.0 - slope.g * match);
 	vec3 lit = c * col;
 	colour = vec4(clamp(clamp(2.0 * plain0, 0.0, 1.0) * (0.2 * plain + 0.6 - lit) + lit, 0.0, 1.0), plain);
+	// APPROX: PES's blades show the paint of the decal they stand on (celebration frame, stadium 29); how it does so is
+	// not decoded. The decal's own blend, on the encoded colour as in GB0.
+	vec4 mark = textureLod(paint, vec2(p.x, p.z) * paint_uv.xz + paint_uv.yw, 0.0);
+	colour.rgb = mix(colour.rgb, mark.rgb, mark.a);
 
 	// The normal is the turf's, not the blade's.
 	vec2 nxy = vec2(turfN.r * turfN.a, turfN.g) * 2.0 - 1.0;
