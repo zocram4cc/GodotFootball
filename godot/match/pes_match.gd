@@ -18,6 +18,8 @@ const COACH_LOG := "user://coach_orders.txt"
 const MAX_LAG_TICKS := 3  # a slower machine plays slower; it does not try to catch up
 
 var pes_match: PesMatch
+var _stadium_parts: Array[Node3D] = []  # stadium, pitch, crowd: hidden while a scene plays in a set of its own
+var _scene_objects := preload("res://match/pes_scene_objects.gd").new()
 var _ids := PackedInt32Array()
 var _hud: PesMatchHud
 var _sound := preload("res://match/audio/pes_audio.gd").new()
@@ -56,9 +58,15 @@ func _ready() -> void:
 	args["home-team"] = pes_match.man_id(0) / TEAM_ID_FACTOR
 	args["away-team"] = pes_match.man_id(SIDE) / TEAM_ID_FACTOR
 	_build_players()
+	var men := get_child_count()
 	_build_stadium()
 	preload("res://match/pes_grass.gd").new().start(self)
 	_add_audience()
+	for node in get_children().slice(men):
+		if node is Node3D:
+			_stadium_parts.append(node)
+	add_child(_scene_objects)
+	_scene_objects.setup(library)
 	_camera = $Camera3D
 	_set_fixed_camera()
 	_setup_lighting()
@@ -152,6 +160,11 @@ func _show_frame(alpha: float) -> void:
 		players[i].rotation.y = pes_match.man_heading(i, alpha)
 		pes_match.pose(i, _skeletons[i], alpha)
 	ball.global_position = pes_match.ball_position(alpha)
+	ball.quaternion = pes_match.ball_rotation(alpha)
+	_scene_objects.show_frame(pes_match.scene_objects())
+	for part in _stadium_parts:
+		part.visible = pes_match.stadium_shown()
+	ball.visible = pes_match.stadium_shown()
 	_show_camera(alpha)
 
 func _show_camera(alpha: float) -> void:
@@ -241,7 +254,8 @@ func _build_player(i: int) -> Node3D:
 	library.set_appearance(pes_match.man_look(i))
 	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, _ids[i], number, print_name, keeper)
 	if body == null:
-		# ponytail: PES makes this man's face from his edit data, which has no builder yet; a team mate's stands in for it.
+		# ponytail: no face pack, neither his own nor the one his record names: PES makes this face from his edit data (Montage), which has
+		# no builder yet (docs/ports/pes-port-ManDetails.md 3); a team mate's stands in for it.
 		var mates := _team_faces(team)
 		if not mates.is_empty():
 			body = PesCharacterBuilder.new().build_player(library, team, kit, mates[i % mates.size()], number, print_name, keeper)

@@ -23,6 +23,9 @@ const UNIFORM_MATERIAL_PREFIX := "uni_"
 const TECHNIQUE_SHADERS := [["thigh_middle", "pes_skin.gdshader"],
 		["face_high", "pes_skin.gdshader"], ["hair_high", "pes_hair.gdshader"],
 		["arm", "pes_blin.gdshader"], ["eye_new", "pes_eye.gdshader"]]
+# Names every PES face pack gives these parts; a pack may lack them, but none may fall back to a plain material: beards came out as
+# blocks, the lids' rim white.
+const HEAD_MATERIALS := {"fox_hair_transfer_mat": "pes_hair.gdshader", "eyeline_SG": "pes_wet.gdshader", "fox_eyelash_mat": "pes_blin_decal.gdshader"}
 const THIGH_INCIDENCE_ROUGHNESS := 6.5  # thigh_middle.fmdl
 const MARKED_NUMBER := 10
 const MARKED_NAME := "TESTNAME"
@@ -164,6 +167,14 @@ func _init() -> void:
 		check(not mats.is_empty(), "part %s is built" % expect[0])
 		check(mats.any(func(m: Material): return m is ShaderMaterial and m.shader.resource_path.ends_with(expect[1])),
 				"%s uses %s (materials %s)" % [expect[0], expect[1], mats.map(func(m: Material): return m.resource_name)])
+	for m: Material in by_part.get("face_high", []) + by_part.get("hair_high", []):
+		if m.resource_name in HEAD_MATERIALS:
+			check(m is ShaderMaterial and m.shader.resource_path.ends_with(HEAD_MATERIALS[m.resource_name]),
+					"%s draws with PES's technique" % m.resource_name)
+		if m is ShaderMaterial and m.shader.resource_path.ends_with("pes_hair.gdshader"):
+			check(m.next_pass is ShaderMaterial, "the thin strands of %s are blended" % m.resource_name)
+	for m: Material in by_part.get("boots", []):  # a plain material takes Godot's light, not PES's: boots came out too bright
+		check(m is ShaderMaterial, "the boots' %s draws with PES's technique" % m.resource_name)
 	var thighs: Array = by_part.get("thigh_middle", [])
 	var thigh: ShaderMaterial = null
 	for c in thighs:

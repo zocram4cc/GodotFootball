@@ -64,8 +64,13 @@ constexpr uint64_t kSheet = 0x8E08, kSheetSliders = 0x04, kSheetStyles = 0x13, k
                    kSheetInstructionOn = 0x30;
 constexpr uint32_t kChangeByCoach = 1;  // the kind PES's own screen for quick changes gives (0x1420ECD40); 2 to 6 are the computer's reasons
 uint8_t* Bytes(uint64_t va) { return reinterpret_cast<uint8_t*>(va); }
-// A side's entry of the registry between two frames, when the reference itself is not bound: what its Copy, one word before it, holds.
-uint64_t Between(uint64_t entry, int side) { return At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + entry + kReferenceStride * uint64_t(side) - 8) + kCopyData); }
+// A side's record between two frames, when the registry's reference is not bound: what its Copy, one word before it, holds, behind that type's head
+// (4 bytes for TeamAIInfo in 0x14087B360, 8 for OrderInfo in 0x14042DC40). 0: there is none yet, a match is being made.
+uint64_t Between(uint64_t entry, uint64_t head, int side) {
+  const uint64_t game = At<uint64_t>(kGameSlot), copy = game ? At<uint64_t>(game + entry + kReferenceStride * uint64_t(side) - sizeof(uint64_t)) : 0;
+  const uint64_t data = copy ? At<uint64_t>(copy + kCopyData) : 0;
+  return data ? data + head : 0;
+}
 struct Change { int off, on; };  // shirt numbers
 std::vector<Change> g_changes[2];
 
@@ -137,7 +142,7 @@ std::vector<Line> ReadLog(const char* path) {
 
 // The place in the plan of the man with this shirt, or -1.
 int PlaceOf(uint64_t side, int team, int shirt, int from, int to) {
-  const uint64_t squad = Between(kSquads, team) + kSquadHead;
+  const uint64_t squad = Between(kSquads, kSquadHead, team);
   for (int place = from; place < to; ++place)
     if (const uint8_t man = Bytes(side + kPlaces)[place]; man < kSquadMost && At<uint16_t>(squad + kSquadMen + kManStride * man + kManShirt) == shirt) return place;
   return -1;
@@ -279,7 +284,8 @@ void ReadCoachBoard(pes::MatchCoach (&out)[2]) {
   for (int side = 0; side < 2; ++side) {
     pes::MatchCoach& board = out[side];
     board = {};
-    const uint64_t team = Between(kTeams, side) + kTeamHead, squad = Between(kSquads, side) + kSquadHead, sheet = team + kSheet;
+    const uint64_t team = Between(kTeams, kTeamHead, side), squad = Between(kSquads, kSquadHead, side), sheet = team + kSheet;
+    if (!team || !squad) continue;
     const uint64_t shown = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams) + kTeamsShown + kShownStride * kSquadMost * uint64_t(side);
     board.changes_left = At<uint8_t>(team + kChangesLeft);
     board.plan = uint8_t(std::min<uint32_t>(At<uint32_t>(sheet), kPlans - 1));

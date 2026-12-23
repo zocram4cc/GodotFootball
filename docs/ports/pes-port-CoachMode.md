@@ -72,7 +72,8 @@ player number `+0x34`, may play `+0x8C`, stamina in percent `+0x8D`, shirt `+0xB
 team `+0x90`, a count and up to six {kind, off, on}.
 
 PES takes them at the next stoppage that suits it, all that wait at once, with its own scene and box (`game2d_memberChangeDemo`), exchanges the two places in the squad,
-counts down and marks both men. Refused with a line on the error output: a man not on the pitch, one who has been off, one already asked for, more than are left.
+counts down and marks both men. The one who comes on is in the scene before he is in the match: in the frame he takes the place of the one he comes on for.
+Refused with a line on the error output: a man not on the pitch, one who has been off, one already asked for, more than are left.
 
 ## 5. The way in, and the log
 
@@ -97,3 +98,20 @@ By place on the keyboard, whatever its layout prints there. `F1` shows them. A t
 | change a man (who goes, who comes) | E | Enter |
 | sliders, styles, instructions | R | P |
 | in a list: choose, set; take, leave | W S, A D; E Q | Up Down, Left Right; Enter Backspace |
+
+## 7. Where every address comes from
+
+Nothing is taken from the captured match: the starting points are PES's own global variables, everything behind them is a field at an offset PES's code
+has as an immediate. A match PES loads itself has other objects in them, and the same offsets.
+
+| what | found by | where PES does the same |
+|---|---|---|
+| game slot, a side's team data, squad | `*0x1436F3DC8`, references at `+0x1928`, `+0x1978`, 0x28 bytes a side; bound only while a frame runs | `0x140A48A30`, `0x140A489D0` |
+| the same between two frames | the reference's Copy, one word before it: `*(Copy + 0x10)`, then the head: 4 for the team data, 8 for the squad | `0x14087B360`, `0x14042DC40` |
+| pads, their orders | `*0x1436F3DC8 + 0x180`; context `+0x68`, handed to the team's tick | `0x140A66F50`, `0x1404F8350` |
+| the match's owner | `*0x1437F89E0` | |
+| the game plan's record | `*0x1436F38A0`, made at the first opening | `0x1408E11F0` |
+| the names PES shows | `*(*0x143705E10 + 0x50) + 0x35960` | `0x1414C2170` |
+
+None of these is looked for by its place among a listener's references, which does differ from match to match (as the ball's did).
+What a match must bring along: a pad slot with the coach's byte for each side (1). If there is none, `pes_match` says so and drops the order.

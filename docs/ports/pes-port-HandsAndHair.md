@@ -1,0 +1,61 @@
+# HandsAndHair: turned hands, hair, beards and the men's materials (23-12-26)
+
+Tags: C = read in PES's files or instructions, or measured; INF = inferred; OPEN. Seen in the walk-out (`state_ent`, pictures 415, 525, 545) and in play and the
+goal scene (seq28042).
+
+## 1. The hands stood a quarter turn about the forearm (C)
+
+A joint's matrix in PES's finished pose is the render bone's: times the inverse of that bone's bind in `body.skl` it skins the mesh. `LocalPoseOf` read it with the frames
+of the collision capsules (`pes-re-collision.md` 4) and put the mesh on with our `W`; the two disagreed by 90 degrees at the hand, 89 at the forearm, 6 at the foot, 1 at the
+shin and 0 at every other joint. It was wrong wherever `pes_match` draws a man: scene, play and replay alike.
+
+- The frame is now `W` x bind, read from the install, so a mesh turns as PES's does whatever `W` is. The table is gone.
+- `W` itself was wrong at the same joints. The joints of a limb share the z axis of their binds (cosine 1.000000 in `body.skl`), and the measured capsule frames keep it in the
+  T-pose: the arms' point down, the legs' across. `W` now keeps it. The capsule frames of every limb joint follow from the files.
+- `hand_anim_skel.ask` lies in the hand bone's own frame, not in the T-pose's. The palm is down in the T-pose, not forward (`Rig::handSkeletonTurn`).
+
+Proof beside the capsules' frames:
+
+| | before | now |
+|---|---|---|
+| 65 boots packs PES authored on the anim pose: their foot bind against ours | 6 degrees | 0 |
+| the 12 of them with a shin | 1 degree | 0 |
+| 4,389 body clips, wrists 3 to 14 cm apart (151 poses): cosine from the palm to the other wrist | -0.04 | 0.54 |
+
+This moves the hands of every clip played on the rig as well, not `pes_match` alone.
+
+## 2. Hair and beards (C)
+
+PES draws hair twice. `pes3ddf_hair2` drops a pixel where a' = max(a x 157/255, a >= 250/255) is under 0.7 x an 8 x 8 Bayer pattern (`cb0[0].w` taken as 1: INF);
+`pes3ddf_hair2_HairReconstruction` then lays the colour of the hair around it on the gaps, by a'^0.75. We drew the first half with a noise of Godot's own: dots and holes. The
+mean of both is blended now, in two passes: what is covered to 0.75 and more is solid (our number: it lets strands hide each other), the rest is blended over it.
+Hair meshes carry the two-sided flag and were drawn from the front only.
+
+Beards are `pes3DDF_Hair2_NrmUV` (`fox_hair_transfer_mat`): the shape from the hair texture at UV0, the colour from the face's texture at UV1. The technique was not in our
+table. A plain material drew the face's texture, colour and alpha, at UV0: blocks, with skin and lip colours in them (the orange patches).
+
+## 3. The other materials of the men (C)
+
+| technique (what) | drawn before | now |
+|---|---|---|
+| `pes3DDC_Wet` (`eyeline_SG`, the lids' rim) | plain white: the bright line round the eyes | highlight cube x scale. PES's own cube there is a flat black texture, so the rim is dark |
+| `fox3DDC_Blin` (eyelashes) | cut out at 0.5 | blended by alpha |
+| `fox3DDF_Blin_Translucent` (teeth) | plain | Blin with its translucency |
+| `pes3DDF_Boots`, `_LNM` | plain, roughness 1 | roughness and specular as the map says, PES's light |
+| `fox3DDF_GGX`, `pes3DDF_Boots_GGX` (metal) | plain | metal model, albedo kept |
+| `fox3DDF_Blin_Fuzzblock`, `_MicroRoughness_SubNorm_LNM` | plain | Blin; the first has Blin's very instructions |
+| Blin, skin, metal with the two-sided flag (0x20) | front only: see-through from behind | both sides |
+| Blin with an alpha channel but without the test flag (0x80) | cut out | solid |
+| any of them with a stand-in gloss map (`dummy_srm`, `dummy_black_srm`) | no gloss at all | the stand-in's own: specular 0.2, roughness 0.78 |
+
+The green man of the walk-out (72111) is right: the pale mask is painted on his face texture.
+
+## 4. OPEN
+
+1. The reconstruction's 5 x 5 blur of the lit hair is not drawn; it needs a copy of the lit picture. Strands look a little sharper than in PES.
+2. `cb0[0].w`, the scale of the alpha test, is still not read: hair may be a little denser or thinner than in PES.
+3. The second normal map of `MicroRoughness` and of `Wet`; `pes3DFW_Glass2`, `_Glass3`, `fox3DFW_Lambert` and `fox3DFW_ConstantSRGB_Plain` (rare, in boots packs) still
+   fall back to a plain material.
+4. The winged man's robe (`k0602`, `fox3DFW_Constant_NDR`): white with a half see-through yellow hull over it. In which order PES blends these four meshes, and whether they
+   write depth, is not read.
+5. No PES picture of these very men in the walk-out exists; the goal pictures of the same teams (`pes-port-CutsceneFrames.md` 3) show hands, hair and skin of others.

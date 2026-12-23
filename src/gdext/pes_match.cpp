@@ -39,6 +39,7 @@ constexpr float kJump_m = 2.0f;  // further than anything moves in 1/54 s (a sho
 Vector3 V(const float* p) { return Vector3(p[0], p[1], p[2]); }
 Vector3 V(const pesrig::Vec3& p) { return Vector3(p.x, p.y, p.z); }
 Quaternion Q(const pesrig::Quat& q) { return Quaternion(q.x, q.y, q.z, q.w); }
+Quaternion Q(const float* q) { return Quaternion(q[0], q[1], q[2], q[3]); }
 
 }  // namespace
 
@@ -61,6 +62,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("man_look", "index"), &PesMatch::man_look);
   ClassDB::bind_method(D_METHOD("official_kit"), &PesMatch::official_kit);
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
+  ClassDB::bind_method(D_METHOD("ball_rotation", "alpha"), &PesMatch::ball_rotation);
   ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);
   ClassDB::bind_method(D_METHOD("tag_place", "side", "alpha"), &PesMatch::tag_place);
   ClassDB::bind_method(D_METHOD("popups"), &PesMatch::popups);
@@ -70,6 +72,8 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("goal_scorer"), &PesMatch::goal_scorer);
   ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
   ClassDB::bind_method(D_METHOD("kept_picture"), &PesMatch::kept_picture);
+  ClassDB::bind_method(D_METHOD("scene_objects"), &PesMatch::scene_objects);
+  ClassDB::bind_method(D_METHOD("stadium_shown"), &PesMatch::stadium_shown);
 }
 
 PesMatch::~PesMatch() { Stop(); }
@@ -158,7 +162,7 @@ Error PesMatch::step() {
     if (!now_.men[i].present) continue;
     posesNow_[size_t(i)] = pesrig::LocalPoseOf(*library_->rig(), now_.men[i]);
     if (!now_.hands.known[i]) continue;
-    for (const bool right : {false, true}) fingersNow_[size_t(i)][right] = pesrig::LocalFingersOf(now_.hands.finger[i][right], right);
+    for (const bool right : {false, true}) fingersNow_[size_t(i)][right] = pesrig::LocalFingersOf(*library_->rig(), now_.hands.finger[i][right], right);
   }
   return OK;
 }
@@ -268,9 +272,16 @@ void PesMatch::rest_hands(Skeleton3D* skeleton, bool holds_flag) const {
     skeleton->set_bone_pose_rotation(j, Q(local[size_t(j)]));
 }
 
+bool PesMatch::BallContinuous() const { return V(before_.ball).distance_squared_to(V(now_.ball)) < kJump_m * kJump_m; }
+
 Vector3 PesMatch::ball_position(double alpha) const {
-  const Vector3 from = V(before_.ball), to = V(now_.ball);
-  return from.distance_squared_to(to) < kJump_m * kJump_m ? from.lerp(to, real_t(alpha)) : to;
+  const Vector3 to = V(now_.ball);
+  return BallContinuous() ? V(before_.ball).lerp(to, real_t(alpha)) : to;
+}
+
+Quaternion PesMatch::ball_rotation(double alpha) const {
+  const Quaternion to = Q(now_.ball_rotation);
+  return BallContinuous() ? Q(before_.ball_rotation).slerp(to, real_t(alpha)) : to;
 }
 
 int PesMatch::goal_scorer() const {
@@ -351,6 +362,18 @@ Dictionary PesMatch::debug() const {
   d["commit"] = String::utf8(m.commit);
   d["drawn_by"] = PES_BUILD_COMMIT;
   return d;
+}
+
+Array PesMatch::scene_objects() const {
+  Array out;
+  for (uint32_t i = 0; i < now_.objects.count; ++i) {
+    const pes::MatchObject& o = now_.objects.object[i];
+    Dictionary d;
+    d["model"] = String::utf8(o.model);
+    d["transform"] = Transform3D(Basis(Quaternion(o.rotation[0], o.rotation[1], o.rotation[2], o.rotation[3])), V(o.position));
+    out.push_back(d);
+  }
+  return out;
 }
 
 Dictionary PesMatch::hud() const {
