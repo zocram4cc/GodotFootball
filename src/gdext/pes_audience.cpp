@@ -34,10 +34,19 @@ namespace {
 constexpr const char* kShader = "res://shaders/pes_audience.gdshader";
 constexpr const char* kModelPack = "Asset/model/bg/common/audi/#Win/audi_model.fpk";
 constexpr const char* kTextures = "Asset/model/bg/common/audi/sourceimages/#windx11/au_h_";
-constexpr const char* kMotions = "common/mob/audience_BB/motion/audi_G4_";
+constexpr const char* kMotions = "common/mob/audience_BB/motion/";
 constexpr int kLayout = 0;  // the support column PES's exhibition match had in the capture; 1 is the one with an away section
 constexpr const char* kSkeleton = "common/mob/audience_BB/skeleton/mob_high_skeletons.hkx";
-constexpr int kBones = 16, kTexelsPerBone = 3, kClipNumbers = 20;
+constexpr int kBones = 16, kTexelsPerBone = 3;
+constexpr int kColumnRows = 8192;  // the pose texture's height; further frames go into further columns
+constexpr double kMotionFps = 60.0;  // APPROX: the rate PES's crowd motions play at is not read
+// PES's crowd models: 25 of a seated group and 14 of a standing one, per side; everybody of one model is in
+// one pose. Orders 0-11 of a set are seated graphs, 12-15 standing ones.
+constexpr int kSeatedModels = 25, kStandingModels = 14, kSideSlots = kSeatedModels + kStandingModels;
+constexpr int kSeatedOrders = 12, kStandingOrders = 4;
+constexpr const char* kAnimeSets = "common/mob/audience_BB/animeSet/audi_animeset.bin";
+constexpr const char* kTransitions = "common/mob/audience_BB/transitionTable/audi_transition.bin";
+constexpr const char* kSetNames[] = {"idole.xml", "get_goal_level3.xml", "lost_goal_level3.xml"};
 constexpr float kNear_m = 30.0f;  // the full mesh up to here (PES's own switch distance is in its CrowdRenderingSettings, not read)
 constexpr float kPosToMetres = 1.0f / 16384.0f;  // crowd gani vectors, read off PES's posed bones
 
@@ -92,23 +101,21 @@ Vector3 KeyPos(const pes::GaniSegment& s, float frame) {
   return v(i).lerp(v(i + 1), std::clamp(t, 0.0f, 1.0f));
 }
 
-// Every looping motion `audi_G4_<kind>NN_loop` appended to `rows`: one row per frame, each bone's
-// skinning matrix as three RGBA texels. Returns (first row, frames) per clip.
-std::vector<Vector2i> BakeClips(const pes::PesVfs& vfs, const char* kind, const std::vector<Bone>& bones,
-                                int hip, std::vector<float>& rows) {
-  std::vector<Vector2i> clips;
-  for (int n = 1; n <= kClipNumbers; ++n) {
-    char path[128];
-    std::snprintf(path, sizeof path, "%s%s%02d_loop.gani", kMotions, kind, n);
-    std::string err;
-    const auto blob = vfs.Read(path, &err);
-    if (!blob) continue;
-    const auto g = pes::ParseGani(*blob, &err);
-    size_t units = 0;
-    for (const auto& b : bones) units = std::max(units, size_t(b.unit) + 1);
-    if (!g || g->units.size() < units || g->frameCount == 0 || g->units[bones[hip].unit].segments.size() < 2) continue;
-    clips.emplace_back(int(rows.size() / (kBones * kTexelsPerBone * 4)), int(g->frameCount));
-    for (uint32_t f = 0; f < g->frameCount; ++f) {
+// One motion's frames appended to `rows`, then the same frames mirrored: a row a frame, each bone's skinning
+// matrix as three RGBA texels. Returns the frames, 0 when the motion is not to be read.
+int BakeClip(const pes::PesVfs& vfs, const std::string& name, const std::vector<Bone>& bones, int hip,
+             const std::array<int, kBones>& mirror, std::vector<float>& rows) {
+  std::string err;
+  const auto blob = vfs.Read(kMotions + name + ".gani", &err);
+  if (!blob) return 0;
+  const auto g = pes::ParseGani(*blob, &err);
+  size_t units = 0;
+  for (const auto& b : bones) units = std::max(units, size_t(b.unit) + 1);
+  if (!g || g->units.size() < units || g->frameCount == 0 || g->units[bones[hip].unit].segments.size() < 2) return 0;
+  constexpr size_t kRowFloats = kBones * kTexelsPerBone * 4;
+  const size_t start = rows.size(), frames = g->frameCount;
+  rows.resize(start + 2 * frames * kRowFloats);
+  for (uint32_t f = 0; f < g->frameCount; ++f) {
       Quaternion rot[kBones];
       Vector3 pos[kBones];
       for (int b = 0; b < kBones; ++b)
@@ -124,16 +131,19 @@ std::vector<Vector2i> BakeClips(const pes::PesVfs& vfs, const char* kind, const 
       for (int b = 0; b < kBones; ++b) {
         const Basis m(rot[b]);
         const Vector3 o = pos[b] - m.xform(bones[b].bind);
+        float* plain = &rows[start + f * kRowFloats + b * kTexelsPerBone * 4];
+        // The mirror image: the other side's bone, reflected in x (au00 is bound symmetrically).
+        float* other = &rows[start + (frames + f) * kRowFloats + mirror[b] * kTexelsPerBone * 4];
         for (int r = 0; r < kTexelsPerBone; ++r) {
-          rows.push_back(float(m.rows[r].x));
-          rows.push_back(float(m.rows[r].y));
-          rows.push_back(float(m.rows[r].z));
-          rows.push_back(float(o[r]));
+          const float v[4] = {float(m.rows[r].x), float(m.rows[r].y), float(m.rows[r].z), float(o[r])};
+          for (int c = 0; c < 4; ++c) {
+            plain[r * 4 + c] = v[c];
+            other[r * 4 + c] = (r == 0) != (c == 0) ? -v[c] : v[c];
+          }
         }
       }
-    }
   }
-  return clips;
+  return int(frames);
 }
 
 // One of a spectator model's meshes; CUSTOM0/1 carry au00.skl bone indices and weights. PES's fmdls
@@ -176,9 +186,11 @@ Ref<ArrayMesh> SpectatorMesh(const pes::Fmdl& m, const pes::FmdlMesh& mesh, cons
 
 void PesAudienceBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build", "library", "stadium_id", "team_colours"), &PesAudienceBuilder::build);
+  ClassDB::bind_method(D_METHOD("update", "seconds"), &PesAudienceBuilder::update);
+  ClassDB::bind_method(D_METHOD("goal", "scorer"), &PesAudienceBuilder::goal);
 }
 
-Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id, const PackedColorArray& team_colours) const {
+Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id, const PackedColorArray& team_colours) {
   if (library.is_null() || team_colours.size() < 4) return nullptr;
   const auto& vfs = library->vfs();
   std::string err;
@@ -234,15 +246,75 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
     UtilityFunctions::push_warning("PES crowd skeleton unreadable: ", String(kSkeleton), " ", String(err.c_str()));
     return nullptr;
   }
+  std::array<int, kBones> mirror{};
+  for (int b = 0; b < kBones; ++b) {
+    std::string other = (*skl)[b].name;
+    if (other.ends_with("_l") || other.ends_with("_r")) other.back() = other.back() == 'l' ? 'r' : 'l';
+    mirror[b] = b;
+    for (int o = 0; o < kBones; ++o)
+      if ((*skl)[o].name == other) mirror[b] = o;
+  }
+  const auto setPack = vfs.Read(kAnimeSets, &err), graphPack = vfs.Read(kTransitions, &err);
+  if (!setPack || !graphPack) return nullptr;
+  const auto setFiles = pes::ParseAnimePack(*setPack, &err), graphFiles = pes::ParseAnimePack(*graphPack, &err);
+  if (!setFiles || !graphFiles) {
+    UtilityFunctions::push_warning("PES crowd anime sets unreadable: ", String(err.c_str()));
+    return nullptr;
+  }
   std::vector<float> texels;
-  const auto idle = BakeClips(vfs, "sit_idle", *bones, hip, texels);
-  const auto goal = BakeClips(vfs, "stand_goal", *bones, hip, texels);
-  if (idle.empty() || goal.empty()) return nullptr;
+  std::map<std::string, int> clips;  // by motion name
+  lengths_.clear(), first_.clear();
+  for (int set = 0; set < kSets; ++set) {
+    const auto file = setFiles->find(kSetNames[set]);
+    if (file == setFiles->end()) return nullptr;
+    const auto orders = pes::ParseAnimeSet(file->second);
+    if (orders.size() < kSeatedOrders + kStandingOrders) return nullptr;
+    sets_[set].clear();
+    for (const auto& order : orders) {
+      Graph graph;
+      graph.blendFrames = order.blendFrames;
+      if (const auto x = graphFiles->find(order.transition + ".xml"); x != graphFiles->end())
+        graph.nodes = pes::ParseTransition(x->second);
+      for (const auto& node : graph.nodes) {
+        if (node.clip.empty()) {
+          graph.clips.push_back(-1);
+          continue;
+        }
+        auto it = clips.find(node.clip);
+        if (it == clips.end()) {
+          const int row = int(texels.size() / (kBones * kTexelsPerBone * 4));
+          const int frames = BakeClip(vfs, node.clip, *bones, hip, mirror, texels);
+          it = clips.emplace(node.clip, frames ? int(lengths_.size()) : -1).first;
+          if (frames) lengths_.push_back(frames), first_.push_back(row);
+        }
+        graph.clips.push_back(it->second);
+      }
+      sets_[set].push_back(std::move(graph));
+    }
+  }
+  if (lengths_.empty()) return nullptr;
+
+  constexpr int kWidth = kBones * kTexelsPerBone;
+  const int frames = int(texels.size() / (kWidth * 4)), columns = (frames + kColumnRows - 1) / kColumnRows;
   PackedByteArray bytes;
-  bytes.resize(int64_t(texels.size() * sizeof(float)));
-  std::memcpy(bytes.ptrw(), texels.data(), texels.size() * sizeof(float));
-  const Ref<Image> poses = Image::create_from_data(kBones * kTexelsPerBone, int(texels.size() / (kBones * kTexelsPerBone * 4)),
-                                                   false, Image::FORMAT_RGBAF, bytes);
+  bytes.resize(int64_t(columns) * kWidth * kColumnRows * 4 * int64_t(sizeof(float)));
+  bytes.fill(0);
+  for (int row = 0; row < frames; ++row)
+    std::memcpy(bytes.ptrw() + (size_t(row % kColumnRows) * columns + row / kColumnRows) * kWidth * 4 * sizeof(float),
+                &texels[size_t(row) * kWidth * 4], kWidth * 4 * sizeof(float));
+  const Ref<Image> poses = Image::create_from_data(columns * kWidth, kColumnRows, false, Image::FORMAT_RGBAF, bytes);
+
+  slots_.assign(2 * kSideSlots, Slot());
+  now_ = 0;
+  for (int i = 0; i < int(slots_.size()); ++i) {
+    Slot& slot = slots_[i];
+    const int model = i % kSideSlots;
+    slot.order = model < kSeatedModels ? model % kSeatedOrders
+                                       : kSeatedOrders + (model - kSeatedModels) % kStandingOrders;
+    slot.player.seed = uint32_t(i + 1) * 2654435761u | 1u;
+    const Graph& g = sets_[kIdle][slot.order];
+    slot.player.Play(g.nodes, g.clips, lengths_, -double(slot.player.seed % 1200), 0);  // not all at their graph's start
+  }
 
   Ref<ShaderMaterial> material;
   material.instantiate();
@@ -258,13 +330,8 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
   texture("bumps", "nrm");
   SetMaterialPreset(vfs, material.ptr(), preset);
   material->set_shader_parameter("team_colours", team_colours);
-  PackedVector2Array idleClips, goalClips;
-  for (const auto& c : idle) idleClips.push_back(Vector2(c.x, c.y));
-  for (const auto& c : goal) goalClips.push_back(Vector2(c.x, c.y));
-  material->set_shader_parameter("idle_clips", idleClips);
-  material->set_shader_parameter("idle_count", idleClips.size());
-  material->set_shader_parameter("goal_clips", goalClips);
-  material->set_shader_parameter("goal_count", goalClips.size());
+  material_ = material;
+  update(0);
   for (const auto& levels : meshes)
     for (const auto& mesh : levels) mesh->surface_set_material(0, material);
 
@@ -289,7 +356,10 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
       for (int i = 0; i < int(group.size()); ++i) {
         const pes::AudienceSeat& s = *group[i];
         mm->set_instance_transform(i, Transform3D(Basis(Vector3(0, 1, 0), s.yaw), Vector3(s.pos.x, s.pos.y, s.pos.z)));
-        mm->set_instance_custom_data(i, Color(s.face, s.clothes, s.colour, float((++phase * 2654435761u) >> 16)));
+        const uint32_t pick = (++phase * 2654435761u) >> 16;  // which of the group's models he is
+        const int slot = (s.away ? kSideSlots : 0) +
+                         (s.standing ? kSeatedModels + int(pick % kStandingModels) : int(pick % kSeatedModels));
+        mm->set_instance_custom_data(i, Color(s.face, s.clothes, s.colour, float(slot)));
         mm->set_instance_color(i, Color(s.teamColour, s.shirt, s.away, 1));
       }
       MultiMeshInstance3D* mi = memnew(MultiMeshInstance3D);
@@ -303,9 +373,47 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
       root->add_child(mi);
     }
   }
-  root->set_meta("material", material);
   root->set_meta("people", int64_t(seats.size()));
   return root;
+}
+
+void PesAudienceBuilder::update(double seconds) {
+  if (material_.is_null()) return;
+  now_ = seconds * kMotionFps;
+  PackedVector3Array poses;
+  for (int i = 0; i < int(slots_.size()); ++i) {
+    Slot& slot = slots_[i];
+    pes::AnimePlayer& p = slot.player;
+    const auto take = [&](Set set, double at) {
+      const Graph& g = sets_[set][slot.order];
+      p.Play(g.nodes, g.clips, lengths_, at, g.blendFrames);
+      slot.set = slot.wanted = set;
+    };
+    if (slot.wanted != slot.set && now_ >= slot.due) take(slot.wanted, now_);
+    if (!p.Advance(sets_[slot.set][slot.order].clips, lengths_, now_)) take(kIdle, now_);
+    if (p.clip < 0) {
+      poses.push_back(Vector3());
+      continue;
+    }
+    // Odd models play the mirror image, about half of them as in PES's buffer.
+    const bool mirrored = (i % kSideSlots) & 1;
+    const auto row = [&](int clip, double start) {
+      const double n = lengths_[clip];
+      return double(first_[clip]) + (mirrored ? n : 0.0) + std::floor(std::fmod(std::fmod(now_ - start, n) + n, n));
+    };
+    const double w = p.from >= 0 && p.blend > 0 ? std::clamp((now_ - p.start) / p.blend, 0.0, 1.0) : 1.0;
+    const double current = row(p.clip, p.start);
+    poses.push_back(Vector3(w < 1.0 ? row(p.from, p.fromStart) : current, current, w));
+  }
+  material_->set_shader_parameter("slot_pose", poses);
+}
+
+void PesAudienceBuilder::goal(int scorer) {
+  constexpr double kSpreadFrames = kMotionFps;  // not all of a stand starts on the same frame
+  for (int i = 0; i < int(slots_.size()); ++i) {
+    slots_[i].wanted = i / kSideSlots == scorer ? kCheer : kLost;
+    slots_[i].due = now_ + double(slots_[i].player.seed % uint32_t(kSpreadFrames));
+  }
 }
 
 }  // namespace godot

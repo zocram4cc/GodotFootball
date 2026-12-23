@@ -58,13 +58,16 @@ cross-fades), about half of them mirrored (left and right swapped).
 
 ## Open, with the next step for each
 
-- Idle like PES: give each person a slot of his group's 25 (14 standing), walk the order's transition graph into a per-slot timeline,
-  mirror half. Today each person loops one `sit_idle` clip from his own phase, standing quads sit too, and no clip is mirrored.
+- Pose groups, as built now: per side 25 models on seated quads and 14 on standing ones, everybody of one model in one pose,
+  odd models mirrored; each walks its order's graph (loop counts, cross-fades) from `idole.xml`, and from `get_goal_level3` /
+  `lost_goal_level3` at a goal, back to `idole` at the graph's end. Inferred: models 0-24 take orders 0-11 round, 25-38 orders
+  12-15; which model a person is; which half is mirrored; a delay of up to a second after the goal. Open: PES picks the group
+  by the quad's support value too (`0x141a3ea30`, loyal or not) and has one of 3 small models (next: port that pick), and the
+  other anime sets (chances, fouls, kick-off), which its sound events start.
 - Frame rate of the motions: 60 a second is assumed. Next: read the frame counter of one instance's player across two captures.
 - Goal reaction: starts on PES's own goal (`MatchFrame::sound`: a status change to 3, `PesMatch::goal_scorer`), once: the same
   change is recorded again as play goes on at the kick-off (ball on the spot, skipped), and a replay records none (on a recording
-  of frames 1-4500 the events are 1423 and 4399). Open: it plays the `stand_goal` loops for 25 s, not the `get_goal_level3` /
-  `lost_goal_level3` orders (next: with the pose groups).
+  of frames 1-4500 the events are 1423 and 4399).
 - Light: the crowd now takes PES's one light (`pes_light.gdshaderinc`): colour on the encoded texels, normal from `au_h_nrm`,
   roughness, specular and translucency from `au_h_srm` as `Crowd_InstancingModelDeferred_High` writes them, preset
   `MatParamIndex_0` = 10 of the fmdl. Open: the upper half's normals come from a cell per cloth and face variant and the first

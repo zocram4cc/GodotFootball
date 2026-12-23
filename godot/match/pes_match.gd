@@ -80,19 +80,20 @@ func _process(delta: float) -> void:
 	if _hud:
 		_hud.update(delta)
 
-# PES's crowd on the stadium's seats; its colours are the two kits', and a goal gets the scorer's side up.
-var _crowd: ShaderMaterial
+# PES's crowd on the stadium's seats; its colours are the two kits', and PES's goal gets both sides reacting.
+var _crowd: PesAudienceBuilder
 var _crowd_clock := 0.0
 
 func _add_audience() -> void:
 	var sides: Array = pes_match.hud()["sides"]
 	var colours := PackedColorArray([sides[0]["first_colour"], sides[0]["second_colour"],
 			sides[1]["first_colour"], sides[1]["second_colour"]])
-	var crowd: Node3D = PesAudienceBuilder.new().build(library, _stadium_id(), colours)
+	_crowd = PesAudienceBuilder.new()
+	var crowd: Node3D = _crowd.build(library, _stadium_id(), colours)
 	if crowd == null:
 		push_warning("no PES crowd for stadium %d" % _stadium_id())
+		_crowd = null
 		return
-	_crowd = crowd.get_meta("material")
 	print("crowd: %d people" % crowd.get_meta("people"))
 	add_child(crowd)
 
@@ -100,15 +101,14 @@ func _update_audience(delta: float) -> void:
 	if _crowd == null:
 		return
 	_crowd_clock += delta
-	_crowd.set_shader_parameter("clock", _crowd_clock)
+	_crowd.update(_crowd_clock)
 
-# Once a logic frame: the goal PES's referee gives gets the scorer's side up.
+# Once a logic frame: the goal PES's referee gives.
 func _audience_logic_frame() -> void:
 	var scorer: int = pes_match.goal_scorer()
 	if _crowd == null or scorer < 0:
 		return
-	_crowd.set_shader_parameter("goal_at", _crowd_clock)
-	_crowd.set_shader_parameter("goal_away", float(scorer))
+	_crowd.goal(scorer)
 	print("crowd: goal at frame %d for the %s side" % [pes_match.frame_number(), "away" if scorer == 1 else "home"])
 
 func _add_hud() -> void:
