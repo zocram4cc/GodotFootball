@@ -15,6 +15,7 @@
 #include "gdext/pes_library.hpp"
 #include "gdext/pes_motion.hpp"
 #include "gdext/pes_model.hpp"
+#include "gdext/pes_turf.hpp"
 #include "gdext/pes_lighting.hpp"
 
 using namespace godot;
@@ -41,6 +42,7 @@ static void initialize_module(ModuleInitializationLevel level) {
   GDREGISTER_CLASS(PesBroadcastCamera);
   GDREGISTER_CLASS(PesCutsceneCamera);
   GDREGISTER_CLASS(PesModelBuilder);
+  GDREGISTER_CLASS(PesTurf);
   GDREGISTER_CLASS(PesLighting);
   GDREGISTER_CLASS(PesEffects);
   GDREGISTER_CLASS(PesHud);
