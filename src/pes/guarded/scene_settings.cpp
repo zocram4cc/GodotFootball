@@ -115,3 +115,45 @@ PES_GUARDED(141E98CA0) {
   uint32_t& state = At<uint32_t>(s.gpr[RCX] + kBillState);
   state = (state & ~1u) | 2u;
 }
+
+// CornerFlagConfigImpl: two lists of pointers (+0x08, +0x20) to entries with a number at +8 and a text at +0x10. How they are written follows from the
+// readable reader 0x141A0DFF0: 0x20 bytes with each list's count and the distance of its places; places of 0x10 bytes with the number and the distance of
+// the text (0x141A0E0A0 and 0x141A0DEA0 take them); the texts with their ends.
+namespace {
+
+constexpr uint64_t kFlagLists[] = {0x08, 0x20}, kFlagHeaderBytes = 0x20, kFlagPlaceBytes = 0x10;
+
+template <typename Visit>
+void EachFlagEntry(uint64_t flags, uint64_t list, Visit visit) {
+  for (uint64_t at = At<uint64_t>(flags + list); at != At<uint64_t>(flags + list + 8); at += 8) visit(At<uint64_t>(at));
+}
+
+struct Text {
+  uint64_t at, bytes;  // with its end
+  explicit Text(uint64_t entry) : at(At<uint64_t>(At<uint64_t>(entry + 0x10))), bytes(At<uint64_t>(At<uint64_t>(entry + 0x10) + 8) + 1) {}
+};
+
+}  // namespace
+
+PES_GUARDED(141A0DC10) {
+  uint64_t bytes = kFlagHeaderBytes;
+  for (const uint64_t list : kFlagLists) EachFlagEntry(s.gpr[RCX], list, [&](uint64_t entry) { bytes += kFlagPlaceBytes + Text(entry).bytes; });
+  s.gpr[RAX] = bytes;
+}
+PES_GUARDED(141A0DA60) {
+  const uint64_t flags = s.gpr[RCX], out = s.gpr[RDX];
+  uint64_t header = out, place = out + kFlagHeaderBytes, text_out = place;
+  for (const uint64_t list : kFlagLists) text_out += (At<uint64_t>(flags + list + 8) - At<uint64_t>(flags + list)) / 8 * kFlagPlaceBytes;
+  for (const uint64_t list : kFlagLists) {
+    At<uint32_t>(header) = uint32_t((At<uint64_t>(flags + list + 8) - At<uint64_t>(flags + list)) / 8);
+    At<uint64_t>(header + 8) = place - out;
+    EachFlagEntry(flags, list, [&](uint64_t entry) {
+      const Text text(entry);
+      At<uint32_t>(place) = At<uint32_t>(entry + 8);
+      At<uint64_t>(place + 8) = text_out - out;
+      std::memcpy(reinterpret_cast<void*>(text_out), reinterpret_cast<const void*>(text.at), text.bytes);
+      place += kFlagPlaceBytes, text_out += text.bytes;
+    });
+    header += 0x10;
+  }
+}
