@@ -50,7 +50,7 @@ each; the pointer table of stride 0x70 lists them in model order):
 - The baked matrices of `sit_idle01_loop` frame 71 differ from PES's buffer by at most 0.08 degrees and 1.3 mm; 29 of the 58
   distinct poses in the capture match one clip frame within 0.5 degrees, 47 within 2 (the rest are cross-fades between clips).
 
-How PES shares these poses (read from the capture, not ported): a person is one of 157 crowd models, and everybody of one model is
+How PES shares these poses (read from the capture): a person is one of 157 crowd models, and everybody of one model is
 in the same pose. Groups of models: four of 25 (seated quads) and four of 14 (standing quads), picked by the quad's support value
 (`0x141a3ea30`: home or away, loyal or not), then one of 3 small ones. Seated idle plays `sit_idle*` from the `idole.xml` anime set
 (`animeSet/audi_animeset.bin`: 16 orders, each a graph in `transitionTable/audi_transition.bin` with loop counts and 30-60 frame
@@ -77,6 +77,6 @@ cross-fades), about half of them mirrored (left and right swapped).
 - The team shirt is PES's composite of the kit (`AudienceTextureCompositor`); here the kit's first colour. Next: port the composite.
 - Not ported: chairs, stand flags, choreography cards, PES's random seed, the per-model cloth flags.
 
-## Cost (RX 6900 XT, 1920x1080, 45,506 people)
+## Cost (RX 6900 XT, 1920x1080, 45,506 people, lit, in pose groups)
 
-GPU render time, crowd shown / hidden: broadcast camera 2.4 / 2.7 ms (within noise), goal-end view 6.1 / 2.4 ms. 60 fps held.
+GPU render time, crowd shown / hidden: broadcast camera 7.6 / 5.5 ms, goal-end view 10.6 / 4.2 ms. 60 fps held.
