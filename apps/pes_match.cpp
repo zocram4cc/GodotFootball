@@ -276,13 +276,15 @@ class GameFiles : public PesFileSource {
     if (!std::strncmp(path, kCpkPrefix, sizeof kCpkPrefix - 1)) path += sizeof kCpkPrefix - 1;
     if (!mounted_) return;
     std::erase_if(waiting_, [&](const Asked& w) { return w.handle == handle; });  // the address may have been another file's
+    std::erase(absent_, handle);
     if (std::string_view(path).ends_with(".fdc")) scene_file_ = path;
     if (vfs_.Exists(path)) waiting_.push_back({handle, 0, path});
-    else lacking_ = path, std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
+    else lacking_ = path, absent_.push_back(handle), std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
   }
   struct Asked { uint64_t handle, vtable; std::string path; };  // the vtable the finished object has: another one there later means it was given back
   std::vector<Asked> Take() { return std::exchange(waiting_, {}); }
   void Wait(Asked file) { waiting_.push_back(std::move(file)); }
+  std::vector<uint64_t>& Absent() { return absent_; }  // files the install lacks that may still stand in the reader's list
   MatchRun Report() const {
     MatchRun run{g_frame_ms, {}, lacking_, scene_file_};
     for (const Asked& file : waiting_) run.waiting.push_back(file.path);
@@ -310,6 +312,7 @@ class GameFiles : public PesFileSource {
   pes::PesVfs vfs_;
   bool mounted_ = false;
   std::vector<Asked> waiting_;
+  std::vector<uint64_t> absent_;
   std::string lacking_, scene_file_;
   std::string loaded_;
   std::vector<uint8_t> bytes_;
@@ -448,8 +451,8 @@ void KeepEvent(uint64_t record) {
   }
 }
 
-// Listeners of the frame that talk to the system and hold no part of the match: online client, sound.
-constexpr uint64_t kSkippedListeners[] = {0x141217400, 0x14147F6D0};
+// Listeners of the frame that talk to the system and hold no part of the match: online client.
+constexpr uint64_t kSkippedListeners[] = {0x141217400};
 void ReturnZero(PesState& s) { s.gpr[RAX] = 0; }
 
 }  // namespace
@@ -480,22 +483,38 @@ constexpr uint64_t kModeController = 0x14149B870, kMessageData = 0x10, kContextQ
 constexpr uint32_t kTick = 2, kRelayed = 0x1060001;
 constexpr struct { uint32_t asked, answer; } kMenuAnswers[] = {{0x105001C, 0x105001E}, {0x105001F, 0x1050020}};
 std::vector<uint32_t> g_answers;
-void ModeController(PesState& s) {  // (listener, context, message)
+// Sends messages without data from inside a listener's call, as PES's listeners do: into the queue of the context they are called with.
+void SendFrom(PesState& s, uint64_t context, const std::vector<uint32_t>& messages) {
   static const char kNoText[1] = "";
   constexpr uint64_t kCall_bytes = 0x40, kData = 0x28, kDataSize = 0x30;  // the callee's fifth and sixth argument, above its return address
-  const uint64_t queue = At<uint64_t>(s.gpr[RDX] + kContextQueue), message = s.gpr[8];
+  const uint64_t queue = At<uint64_t>(context + kContextQueue);
+  s.gpr[RSP] -= kCall_bytes;
+  for (uint32_t message : messages) {
+    s.gpr[RCX] = queue, s.gpr[RDX] = message, s.gpr[8] = s.gpr[9] = 0;
+    s.wr(s.gpr[RSP], 0, 8), s.wr(s.gpr[RSP] + kData, reinterpret_cast<uint64_t>(kNoText), 8), s.wr(s.gpr[RSP] + kDataSize, sizeof kNoText, 8);
+    pes_fn_141B4B560(s);
+  }
+  s.gpr[RSP] += kCall_bytes;
+}
+void ModeController(PesState& s) {  // (listener, context, message)
+  const uint64_t context = s.gpr[RDX], message = s.gpr[8];
   if (At<uint32_t>(message) == kRelayed) {
     for (const auto& a : kMenuAnswers)
       if (At<uint32_t>(message + kMessageData) == a.asked) g_answers.push_back(a.answer);
   } else if (At<uint32_t>(message) == kTick) {
-    s.gpr[RSP] -= kCall_bytes;
-    for (uint32_t answer : std::exchange(g_answers, {})) {
-      s.gpr[RCX] = queue, s.gpr[RDX] = answer, s.gpr[8] = s.gpr[9] = 0;
-      s.wr(s.gpr[RSP], 0, 8), s.wr(s.gpr[RSP] + kData, reinterpret_cast<uint64_t>(kNoText), 8), s.wr(s.gpr[RSP] + kDataSize, sizeof kNoText, 8);
-      pes_fn_141B4B560(s);
-    }
-    s.gpr[RSP] += kCall_bytes;
+    SendFrom(s, context, std::exchange(g_answers, {}));
   }
+  s.gpr[RAX] = 0;
+}
+// PES's sound is not here either (Godot plays it). Before the walk-out the owner tells it to load the match's sounds (0x10B0001) and waits until it
+// says they are there (0x10B0002, 0x14147F3D0).
+constexpr uint64_t kSound = 0x14147F6D0;
+constexpr uint32_t kLoadSounds = 0x10B0001, kSoundsLoaded = 0x10B0002;
+void Sound(PesState& s) {  // (listener, context, message)
+  static bool asked = false;
+  const uint32_t word = At<uint32_t>(s.gpr[8]);
+  if (word == kLoadSounds) asked = true;
+  if (word == kTick && std::exchange(asked, false)) SendFrom(s, s.gpr[RDX], {kSoundsLoaded});
   s.gpr[RAX] = 0;
 }
 #ifdef PES_EMULATE
@@ -517,6 +536,7 @@ PesDispatch Known(uint64_t va) {
   if (const auto stand_in = PesStandIn ? PesStandIn(va) : nullptr) return {stand_in};
 #endif
   if (va == kModeController) return {ModeController};
+  if (va == kSound) return {Sound};
   for (uint64_t skipped : kSkippedListeners)
     if (va == skipped) return {ReturnZero};
 #ifdef PES_EMULATE  // PES_FORGET=ADDRESS: the emulator's own check, functions from there on count as missing
@@ -683,6 +703,14 @@ void Save() {
   std::fprintf(stderr, "pes_match: state after frame %d saved to %s\n", g_frame, dir);
 }
 
+// PES's two file threads (sys::FileReadProcessThread, sys::FilePostProcessThread) take a file from their list and read or unpack it. Loading a match waits
+// until both lists are empty (0x14149ACB0). 0x1414B0DE0(thread, file) takes one out and says whether it was there.
+constexpr uint64_t kReadThread = 0x143705DC8, kUnpackThread = 0x143705DD0, kTakeFromList = 0x1414B0DE0;
+bool TakeFromList(uint64_t thread, uint64_t file) {
+  Run({kTakeFromList, At<uint64_t>(thread), file});
+  return uint8_t(g_state.gpr[RAX]) != 0;
+}
+
 void ReadFiles() {
   Run({kLoadQueue, 0, 0});
   for (GameFiles::Asked& file : g_files.Take()) {
@@ -690,10 +718,11 @@ void ReadFiles() {
     if (file.vtable && file.vtable != vtable) continue;  // given back before it was submitted
     file.vtable = vtable;
     const uint8_t state = At<uint8_t>(handle + kFileState);
-    if (state == kToRead) Run({kReadFile, handle, 0});
-    if (state == kToUnpack) Run({kUnpackFile, handle, 0});
+    if (state == kToRead) TakeFromList(kReadThread, handle), Run({kReadFile, handle, 0});
+    if (state == kToUnpack) TakeFromList(kUnpackThread, handle), Run({kUnpackFile, handle, 0});
     if (state <= kToUnpack) g_files.Wait(std::move(file));
   }
+  std::erase_if(g_files.Absent(), [](uint64_t file) { return TakeFromList(kReadThread, file); });
 }
 
 void ReadMan(int index, pes::MatchMan& out) {
