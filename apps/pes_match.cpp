@@ -621,6 +621,8 @@ void Run(const Call& call) {
 // The engine's load queue (0x1437F48A8). PES's ProcessManager (0x140E98B10), outside the match's frame, works it off at every tick. The match's
 // physics listener does too, but not while its switch 0x1436F09C2 is off: in a replay, whose scenes then waited for their clips for ever.
 constexpr uint64_t kLoadQueue = 0x141EA8430;
+// PES's main loop ends every tick (0x1404019B0) with the step of fixdemo::DataManager: it takes the cutscenes' tables and clips from "read" to "in use".
+constexpr uint64_t kCutsceneData = 0x141F42060;
 
 // The owner's state 0x13 is the break between two periods; in its step 2 the scene runs behind the menu until somebody presses "continue".
 constexpr uint64_t kOwnerState = 0x28, kOwnerStep = 0x29, kOwnerCommand = 0x2C;
@@ -713,6 +715,7 @@ bool TakeFromList(uint64_t thread, uint64_t file) {
 
 void ReadFiles() {
   Run({kLoadQueue, 0, 0});
+  Run({kCutsceneData, 0, 0});
   for (GameFiles::Asked& file : g_files.Take()) {
     const uint64_t handle = file.handle, vtable = At<uint64_t>(handle);
     if (file.vtable && file.vtable != vtable) continue;  // given back before it was submitted
