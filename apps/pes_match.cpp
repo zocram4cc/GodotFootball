@@ -35,6 +35,7 @@
 #include <vector>
 
 #include "pes/match_frame.hpp"
+#include "pes/guarded/guarded.hpp"
 #include "pes_match_debug.hpp"
 #include "pes_match_drawing.hpp"
 #include "pes_match_emulate.hpp"
@@ -47,14 +48,6 @@
 
 void pes_fn_14195D010(PesState& s);
 extern "C" const char __executable_start;
-void pes_fn_14041C8F0(PesState& s);
-void pes_fn_1404AB5B0(PesState& s);
-void pes_fn_140A740A0(PesState& s);
-void pes_fn_140A6F410(PesState& s);
-void pes_fn_140A6F530(PesState& s);
-void pes_fn_140A64DD0(PesState& s);
-void pes_fn_140A85F40(PesState& s);
-void pes_fn_140A6EBC0(PesState& s);
 void pes_fn_1414A8790(PesState& s);
 void pes_fn_141B4B560(PesState& s);
 
@@ -497,10 +490,6 @@ void ModeController(PesState& s) {  // (listener, context, message)
   }
   s.gpr[RAX] = 0;
 }
-// Functions whose bodies PES runs only behind a check outside its image; written out below. PES enters them through a jump at their address, and a
-// caller may have that jump compiled in, so both addresses lead here.
-constexpr struct { uint64_t va; void (*fn)(PesState&); } kWrittenOut[] = {
-    {0x1404AB5B0, pes_fn_1404AB5B0}, {0x14041C8F0, pes_fn_14041C8F0}, {0x140A740A0, pes_fn_140A740A0}, {0x140A6F410, pes_fn_140A6F410}, {0x140A6F530, pes_fn_140A6F530}, {0x140A64DD0, pes_fn_140A64DD0}, {0x140A85F40, pes_fn_140A85F40}, {0x140A6EBC0, pes_fn_140A6EBC0}};
 #ifdef PES_EMULATE
 void PesGuarded(PesState& s, unsigned va) {  // apps of a development build define the functions behind the check that nobody has written out yet with this
   static std::map<unsigned, int> seen;
@@ -514,18 +503,8 @@ void PesGuarded(PesState& s, unsigned va) {  // apps of a development build defi
 }
 [[gnu::weak]] void (*PesStandIn(uint64_t va))(PesState&);
 #endif
-uint64_t JumpTarget(uint64_t va) {
-  constexpr uint8_t kJump = 0xE9;
-  constexpr uint64_t kJumpBytes = 5;
-  return At<uint8_t>(va) == kJump ? va + kJumpBytes + int64_t(At<int32_t>(va + 1)) : va;
-}
 PesDispatch Known(uint64_t va) {
-  static const auto written = [] {
-    std::map<uint64_t, void (*)(PesState&)> m;
-    for (const auto& w : kWrittenOut) m[w.va] = m[JumpTarget(w.va)] = w.fn;
-    return m;
-  }();
-  if (const auto w = written.find(va); w != written.end()) return {w->second};
+  if (const auto written = pes::GuardedFunction(va)) return {written};
 #ifdef PES_EMULATE
   if (const auto stand_in = PesStandIn ? PesStandIn(va) : nullptr) return {stand_in};
 #endif
@@ -579,41 +558,6 @@ void __wrap_rec(PesState& s) {
 }
 // Functions whose body the packer hides behind a check outside PES's image. That check is not run: what the function does is written out here. The
 // library's functions are weak symbols, so these stand in for them everywhere.
-// 0x1404AB5B0: the destructor of match::Analyze's records at +0x40 (constructor 0x1404AAFC0): plain values, and three objects without anything
-// of their own (their destructors 0x140456FD0, 0x140456FA0, 0x140457000 only set a base class's table). Nothing to give back.
-void pes_fn_1404AB5B0(PesState&) {}
-// 0x14041C8F0(match, rematch), called right after a match::Match is made and right before it goes: 7 bytes long, the length of `mov [rcx+disp32], dl; ret`,
-// and +0x7BC is the one byte the class reads (0x1404134EB: keep the data of both teams; 0x14041AC65: load all men at once) and nobody else sets.
-void pes_fn_14041C8F0(PesState& s) {
-  constexpr uint64_t kMatchIsRematch = 0x7BC;
-  s.wr(s.gpr[RCX] + kMatchIsRematch, uint8_t(s.gpr[RDX]), 1);
-}
-// 0x140A740A0: first values of one side's match::registry::CameraSettings, three groups of five bytes (0x140A740C0 copies the third over the first
-// where they are in range: camera type below 14, a switch, three steps up to 10). These are the values of the captured match, the same for both
-// sides; which of them are PES's own defaults and which the user's settings is not known.
-void pes_fn_140A740A0(PesState& s) {
-  constexpr uint8_t kSettings[15] = {10, 0, 2, 2, 0, 10, 0, 2, 2, 0, 3, 1, 1, 7, 0};
-  std::memcpy(reinterpret_cast<void*>(s.gpr[RCX]), kSettings, sizeof kSettings);
-}
-// 0x140A6F410, 0x140A6F530, 0x140A6EBC0: constructors of parts of match::registry::AnalyzeInfo. Whatever they write is gone before anybody reads it: the
-// record's own constructor (0x140A6F240) ends with its Clear (0x140A71C30), which sets all of it to zero first.
-void pes_fn_140A6F410(PesState& s) { s.gpr[RAX] = s.gpr[RCX]; }
-void pes_fn_140A6F530(PesState& s) { s.gpr[RAX] = s.gpr[RCX]; }
-void pes_fn_140A6EBC0(PesState& s) { s.gpr[RAX] = s.gpr[RCX]; }
-// 0x140A64DD0: constructor of match::registry::CameraInfo: where the camera stands and looks, which the camera writes at every frame.
-void pes_fn_140A64DD0(PesState& s) {
-  constexpr uint64_t kCameraInfoBytes = 0x58;
-  std::memset(reinterpret_cast<void*>(s.gpr[RCX]), 0, kCameraInfoBytes);
-  s.gpr[RAX] = s.gpr[RCX];
-}
-// 0x140A85F40: constructor of match::registry::FieldInfo: the pitch in metres, the values of the captured match. Half length and half width to the lines'
-// outer edge, half the goal's width, its height, then the areas, the spot, the nets and the lines' width.
-void pes_fn_140A85F40(PesState& s) {
-  constexpr uint32_t kField[18] = {0x42523d70, 0x42083d70, 0x406a3d71, 0x401c28f6, 0x423c3d70, 0x41128f5c, 0x42108f5c, 0x41a0f5c2, 0x42263d70,
-                                   0x40200000, 0x3f8e0000, 0x4015c000, 0x424cb000, 0x42594800, 0x4259bc00, 0x3df5c28f, 0x3df5c28f, 0x41126666};
-  std::memcpy(reinterpret_cast<void*>(s.gpr[RCX]), kField, sizeof kField);
-  s.gpr[RAX] = s.gpr[RCX];
-}
 void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);

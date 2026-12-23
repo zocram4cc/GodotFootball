@@ -110,7 +110,8 @@ if(NOT _pes_frame_layer AND PES_EXE)
 endif()
 if(_pes_frame_layer)
   # What stands in the place of translated functions, written by hand (src/pes/pes_replace.hpp). Bit for bit PES's arithmetic: no fused steps.
-  set(_pes_by_hand src/pes/ball_flight/flight.cpp src/pes/ball_flight/ground.cpp src/pes/ball_flight/track.cpp src/pes/ball_flight/pes_adapter.cpp)
+  set(_pes_by_hand src/pes/ball_flight/flight.cpp src/pes/ball_flight/ground.cpp src/pes/ball_flight/track.cpp src/pes/ball_flight/pes_adapter.cpp
+      src/pes/guarded/guarded.cpp src/pes/guarded/match_env.cpp src/pes/guarded/registry.cpp)
   set_source_files_properties(${_pes_by_hand} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
   add_executable(pes_match apps/pes_match.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_objects.cpp apps/pes_match_popups.cpp src/pes/vfs.cpp src/pes/cpk.cpp
                  ${_pes_by_hand})
