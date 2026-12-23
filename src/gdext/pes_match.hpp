@@ -67,6 +67,8 @@ class PesMatch : public RefCounted {
   int pipe_ = -1;
   pes::MatchFrame before_, now_;
   Poses posesBefore_, posesNow_;
+  using Fingers = std::array<std::array<std::array<pesrig::Quat, pes::kFingerJoints>, 2>, pes::kMatchMen>;  // man, left and right, joint
+  Fingers fingersBefore_, fingersNow_;
 };
 
 }  // namespace godot
