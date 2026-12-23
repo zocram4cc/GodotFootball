@@ -13,6 +13,7 @@
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
+#include "pes/shown_clock.hpp"
 #include "rig/clip_pose.hpp"
 
 extern char** environ;
@@ -40,6 +41,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("pose", "index", "skeleton", "alpha"), &PesMatch::pose);
   ClassDB::bind_method(D_METHOD("rest_hands", "skeleton"), &PesMatch::rest_hands);
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
+  ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);
 }
 
 PesMatch::~PesMatch() { Stop(); }
@@ -168,6 +170,37 @@ void PesMatch::rest_hands(Skeleton3D* skeleton) const {
 Vector3 PesMatch::ball_position(double alpha) const {
   const Vector3 from = V(before_.ball), to = V(now_.ball);
   return from.distance_squared_to(to) < kJump_m * kJump_m ? from.lerp(to, real_t(alpha)) : to;
+}
+
+Dictionary PesMatch::hud() const {
+  const pes::MatchHud& h = now_.hud;
+  const pes::ShownClock clock = pes::ShownClockOf(h);
+  Array sides;
+  for (int s = 0; s < 2; ++s) {
+    Dictionary side;
+    const auto kit = [&](int c) { return Color::from_rgba8(h.team_colour[s][c][0], h.team_colour[s][c][1], h.team_colour[s][c][2]); };
+    side["team"] = String::utf8(h.team_name[s]);
+    side["score"] = h.score[s];
+    side["cards"] = h.cards[s];
+    side["first_colour"] = kit(0);
+    side["second_colour"] = kit(1);
+    side["radar_colour"] = Color(h.radar_colour[s][0], h.radar_colour[s][1], h.radar_colour[s][2], h.radar_colour[s][3]);
+    side["plate_shown"] = h.plate_shown[s] != 0;
+    side["plate_card"] = h.plate_card[s] != 0;
+    side["man_name"] = String::utf8(h.plate_name[s]);
+    side["man_number"] = h.plate_number[s];
+    sides.append(side);
+  }
+  Dictionary d;
+  d["sides"] = sides;
+  d["licence"] = h.licence;
+  d["minute"] = clock.minute;
+  d["second"] = clock.second;
+  d["over"] = clock.over;
+  d["added_min"] = clock.added_min;
+  d["score_shown"] = h.score_shown != 0;
+  d["radar_shown"] = h.radar_shown != 0;
+  return d;
 }
 
 }  // namespace godot

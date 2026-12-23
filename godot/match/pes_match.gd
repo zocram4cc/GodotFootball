@@ -16,6 +16,7 @@ const MAX_LAG_TICKS := 3  # a slower machine plays slower; it does not try to ca
 
 var pes_match: PesMatch
 var _ids := PackedInt32Array()
+var _hud: PesMatchHud
 
 func _ready() -> void:
 	if args.is_empty():
@@ -48,6 +49,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	_broadcast.reset(pes_match.ball_position(1.0))
+	_add_hud()
 	_show_frame(0.0, 0.0)
 
 func _process(delta: float) -> void:
@@ -61,6 +63,16 @@ func _process(delta: float) -> void:
 			return
 		_accumulator -= TICK_S
 	_show_frame(_accumulator / TICK_S, delta)
+	if _hud:
+		_hud.update(delta)
+
+func _add_hud() -> void:
+	_hud = PesMatchHud.new()
+	add_child(_hud)
+	if _hud.setup(library, pes_match, Vector2(PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M)) != OK:
+		push_error("PES's HUD did not load")
+		_hud.queue_free()
+		_hud = null
 
 func _show_frame(alpha: float, delta: float) -> void:
 	for i in PLAYERS:
