@@ -141,6 +141,12 @@ std::optional<HandPoseLibrary> LoadHandPoses(const pes::PesVfs& vfs, const std::
   return lib;
 }
 
+Quat OnTheHand(const Rig& rig, bool right, const Quat& q) {
+  const Quat& f = rig.handSkeletonTurn[right];
+  const DQ turn{f.x, f.y, f.z, f.w};
+  return ToF(Mul(Mul(turn, {q.x, q.y, q.z, q.w}), {-turn.x, -turn.y, -turn.z, turn.w}));
+}
+
 void ApplyHandPose(const Rig& rig, const HandPoseLibrary& lib, const std::vector<pes::HandWeight>& weights, bool right,
                    std::vector<Quat>& local) {
   for (size_t f = 0; f < lib.fingers.size(); ++f) {
@@ -166,6 +172,7 @@ void ApplyHandPose(const Rig& rig, const HandPoseLibrary& lib, const std::vector
     Quat q = ToF({sum.x / n, sum.y / n, sum.z / n, sum.w / n});
     // Mirror across x = 0: the right hand is the left skeleton reflected in x.
     if (right) q = {q.x, -q.y, -q.z, q.w};
+    q = OnTheHand(rig, right, q);
     local[size_t(joint)] = q;
   }
 }

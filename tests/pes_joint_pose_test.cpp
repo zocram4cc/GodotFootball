@@ -131,7 +131,7 @@ TEST(PesJointPose, FingersHangOnTheirParents) {
     std::copy(a, a + 4, still[j]);
     std::copy(b, b + 4, turned[j]);
   }
-  const auto left = pesrig::LocalFingersOf(still, false), moved = pesrig::LocalFingersOf(turned, false), right = pesrig::LocalFingersOf(still, true);
+  const auto left = pesrig::LocalFingersOf(pesrig::Rig{}, still, false), moved = pesrig::LocalFingersOf(pesrig::Rig{}, turned, false), right = pesrig::LocalFingersOf(pesrig::Rig{}, still, true);
   for (int j = 0; j < pes::kFingerJoints; ++j) {
     const std::string& name = pesrig::RigNodeNames()[size_t(pes::kMatchJoints + j)].gfName;
     const bool first = name.ends_with("_mata");

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "rig/clip_pose.hpp"
+
 namespace pesrig {
 namespace {
 
@@ -60,7 +62,7 @@ LocalPose LocalPoseOf(const Rig& rig, const pes::MatchMan& man) {
   return out;
 }
 
-std::array<Quat, pes::kFingerJoints> LocalFingersOf(const float (&finger)[pes::kFingerJoints][4], bool right) {
+std::array<Quat, pes::kFingerJoints> LocalFingersOf(const Rig& rig, const float (&finger)[pes::kFingerJoints][4], bool right) {
   // From a finger joint's bone frame (x along the bone) to the hand skeleton's: PES's resting hands in memory against the clip they rest in,
   // Hand/Animations/normal2.gani (docs/ports/pes-port-MatchCamera.md 8). A finger's joints share one frame, as straight bones must.
   static constexpr Quat kFrame[pes::kFingerJoints] = {
@@ -91,7 +93,7 @@ std::array<Quat, pes::kFingerJoints> LocalFingersOf(const float (&finger)[pes::k
     const float* q = finger[j];
     hand[j] = Normalized(Mul({q[0], q[1], q[2], q[3]}, Inverse(kFrame[j])));
     const Quat l = kParent[j] < 0 ? hand[j] : Mul(Inverse(hand[kParent[j]]), hand[j]);
-    local[j] = right ? Quat{l.x, -l.y, -l.z, l.w} : l;
+    local[j] = OnTheHand(rig, right, right ? Quat{l.x, -l.y, -l.z, l.w} : l);
   }
   return local;
 }
