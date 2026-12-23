@@ -122,6 +122,8 @@ GF keeps (presentation, fed after step 13): UpdateBodies `match.cpp:1167-1182`, 
 Needs GF's memory to hold, besides the objects: the listener objects with their vectors at `+0x30`, env refs (`+0x28` predicate, `+0x48..` MatchEnv ref), `DAT_1436f09c2 = 1`, and a `JobCtx` with an output writer that `0x141B4B560` can append to.
 
 ## 6. Which order matters, and the proof
+**Done, 23-12-26 (Main):** the order inside node 5 matters (221 to 326 words of about 64,000 a frame) and PES's next frame agrees with the
+serial order; figures in `tasks/23-12-26.md`. The node list of a capture at the hook is the vector at graph+0x2C0.
 - Between nodes: fixed by the DAG; keep it.
 - Inside node 5 and node 9: PES does not fix it. Capture pair test: two consecutive `0x141B4F730` entries A and B (every=1). Replay the graph from A three times with `graph+0x78=0`: (i) PES's serial order; (ii) job array of node 5 reversed; (iii) players first, team AI and ball last (swap entries in `[node5+0x58]`). Diff (i)/(ii)/(iii) against each other: identical logic memory = order-free, GF may use (i). If they differ, the differing words name the shared state, and only those decide: compare with B. A word that B matches in none of the orders is either a real PES race or input from outside the graph (pads, other threads: render, streaming, audio keep running between A and B), so compare logic memory only.
 
