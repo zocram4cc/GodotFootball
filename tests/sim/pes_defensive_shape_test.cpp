@@ -511,12 +511,7 @@ class DefensiveShapeMatchTest : public ::testing::Test {
       return;
     }
     std::string err;
-    vfs_ = std::make_unique<pes::PesVfs>();
-    if (!vfs_->Mount(root, &err)) {
-      haveInstall_ = false;
-      return;
-    }
-    rig_ = pesrig::BuildRig(*vfs_, &err);
+    rig_ = pestest::SharedRig(&err);
     haveInstall_ = rig_.has_value();
     if (!haveInstall_) return;
     haveInstall_ = db_.LoadSqlScript(std::string(GF_SOURCE_DIR) + "/assets/fixtures/teams.sql");
@@ -538,7 +533,6 @@ class DefensiveShapeMatchTest : public ::testing::Test {
 
   bool haveInstall_ = false;
   blunted::Database db_;
-  std::unique_ptr<pes::PesVfs> vfs_;
   std::optional<pesrig::Rig> rig_;
   std::unique_ptr<MatchSetup> setup_;
   std::unique_ptr<Match> match_;

@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "pes_match_constants.hpp"
+#include "pes_shared_match.hpp"
 
 #include <algorithm>
 #include <array>
@@ -22,8 +22,6 @@
 #include "onthepitch/pesworldrecord.hpp"
 #include "onthepitch/player/player.hpp"
 #include "onthepitch/team.hpp"
-#include "pes/vfs.hpp"
-#include "rig/rig.hpp"
 #include "simcontext.hpp"
 
 #ifndef GF_SOURCE_DIR
@@ -34,7 +32,6 @@
 #include "onthepitch/pesteamtick.hpp"
 namespace {
 
-constexpr int HOME_TEAM = 1, AWAY_TEAM = 2;
 constexpr unsigned int kSeed = 7;
 constexpr int kMinutes = 2;
 constexpr unsigned long kMaxTicks = 6ul * 60ul * Match::kFramesPerSecond;
@@ -46,37 +43,6 @@ constexpr double kPesPassTargetMaxLive_s = 2.94;
 constexpr double kPesRestTargetMaxMiss_m = 1.0;
 // The ball counts as at rest below GF's stalemate breaker's own bound.
 constexpr double kRestSpeed_ms = GameplayTuning::kStalemateBallSpeed_ms;
-
-// One PES-loop match on seed 7, `onTick` after each tick, until full time or `kMaxTicks`.
-void RunPesLoopMatch(const std::function<void(Match&)>& onTick) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto rig = pesrig::BuildRig(vfs, &err);
-  ASSERT_TRUE(rig) << err;
-  blunted::Database db;
-  ASSERT_TRUE(db.LoadSqlScript(std::string(GF_SOURCE_DIR) + "/assets/fixtures/teams.sql"));
-  SetDB(&db);
-
-  auto setup = std::make_unique<MatchSetup>();
-  setup->homeTeamDbId = HOME_TEAM;
-  setup->awayTeamDbId = AWAY_TEAM;
-  setup->seed = kSeed;
-  setup->durationMinutes = kMinutes;
-  setup->animationDir = std::string(GF_SOURCE_DIR) + "/assets/gf_anims";
-  setup->rig = &*rig;
-  ASSERT_TRUE(pestest::FillMissingPesConstants(setup.get())) << "install constants unavailable";
-
-  Properties config;
-  config.SetBool("pes_loop", true);
-  Match match(new MatchData(HOME_TEAM, AWAY_TEAM), *setup, config);
-  for (unsigned long t = 0; !match.IsGameOver() && t < kMaxTicks; ++t) {
-    match.Process();
-    onTick(match);
-  }
-}
 
 }  // namespace
 
@@ -102,92 +68,103 @@ struct RootSample {
   double gx = 0.0, gy = 0.0, ax = 0.0, az = 0.0;
 };
 
+// Watches the match once for the tests below.
+class PassProbe : public pestest::Probe {
+ public:
+  PassProbe() : Probe("PesPassTarget", {true, kMinutes, kSeed}, kMaxTicks, /*stallStops=*/false, /*judgeEnd=*/false) {}
+  PassStats stats_;
+  void OnTick(Match& match) override {
+    stats_.ran = true;
+    const bool targetSet = match.GetTeam(0)->GetPassTarget() != nullptr || match.GetTeam(1)->GetPassTarget() != nullptr;
+    stats_.targetTicks += targetSet ? 1 : 0;
+    // PES's play state (MI+0x116C): 1 in play, 3 set-play ready (the take, from the awarded restart's readiness to the touch), 2 stopped.
+    // The in-play arm clears or renames the target at 1 and at 3; the stoppage keep is at 2 and is not bounded (docs/re/pes-re-taker-release.md 1.2-1.3).
+    const int playState = match.PesPlayState();
+    const bool resting = (playState == pes::kPlayStateInPlay || playState == pes::kPlayStateSetPlayReady) &&
+                         match.GetBall()->GetMovement().GetLength() < kRestSpeed_ms;
+    const double tick_s = static_cast<double>(Match::kTick_ms) / 1000.0;
+    restingSinceTargetSet_s = targetSet && resting ? restingSinceTargetSet_s + tick_s : 0.0;
+    stats_.worstStale_s = std::max(stats_.worstStale_s, restingSinceTargetSet_s);
+    // The receiver's aim (R+0x894, PES's ActionPassGet output; PES's (x, z) is GF's (x, y)) against a ball at rest in live play.
+    if (playState == pes::kPlayStateInPlay && match.GetBall()->GetMovement().GetLength() < kRestSpeed_ms) {
+      for (int side = 0; side < 2; ++side) {
+        Player* const rc = match.GetTeam(side)->PassGetReceiver();
+        if (rc == nullptr) continue;
+        const uint8_t* const aim = match.PesWorldOf().PassGetR(match.PesSlotOf(rc));
+        float tx = 0.0f, tz = 0.0f;
+        std::memcpy(&tx, aim + pes::kRTargetOffset, sizeof tx);
+        std::memcpy(&tz, aim + pes::kRTargetOffset + 2 * sizeof(float), sizeof tz);
+        const Vector3 ball = match.GetBall()->Predict(0);
+        stats_.restTargetMiss_m = std::max<double>(stats_.restTargetMiss_m, std::hypot(tx - ball.coords[0], tz - ball.coords[1]));
+        ++stats_.restTargetTicks;
+      }
+    }
+    // The PASS_GET man's root against his strike adjuster (see ATrapsRootMovesByExactlyTheStrikeAdjusterStep).
+    for (int side = 0; side < 2; ++side) {
+      Player* const r = match.GetTeam(side)->PassGetReceiver();
+      const uint8_t* const p = r != nullptr ? match.PesWorldOf().P(match.PesSlotOf(r)) : nullptr;
+      uint32_t state = 0;
+      float ax = 0.0f, az = 0.0f;
+      const bool strike = p != nullptr && p[pes::kPByteAC8Offset] == pes::kAnimeActionTrap &&
+                          (std::memcpy(&state, p + pes::kPAdjusterOffset + pes::kAdjStateOffset, sizeof state), state == pes::kAdjRunning);
+      if (!strike) {
+        rootPrev[side].valid = false;
+        continue;
+      }
+      std::memcpy(&ax, p + pes::kPAdjusterOffset + pes::kAdjStepOffset, sizeof ax);
+      std::memcpy(&az, p + pes::kPAdjusterOffset + pes::kAdjStepOffset + 2 * sizeof(float), sizeof az);
+      // PES's (x, z) is GF's (x, y): the man record is written that way (WritePesManMovement).
+      const Vector3 g = r->GetPosition();
+      RootSample& prev = rootPrev[side];
+      if (prev.valid) {
+        const double gap = std::hypot((g.coords[0] - prev.gx) - (ax - prev.ax), (g.coords[1] - prev.gy) - (az - prev.az));
+        stats_.worstRootGap_m = std::max(stats_.worstRootGap_m, gap);
+        ++stats_.rootSamples;
+      }
+      prev = RootSample{true, g.coords[0], g.coords[1], ax, az};
+    }
+    for (int side = 0; side < 2; ++side) {
+      const Player* receiver = match.GetTeam(side)->PassGetReceiver();
+      stats_.receiverTicks += receiver != nullptr ? 1 : 0;
+      stats_.foreignReceiverTicks += receiver != nullptr && receiver->GetTeamID() != side ? 1 : 0;
+      if (receiver != episodeMan[side]) {
+        if (episodeMan[side] != nullptr) stats_.episodes_s.push_back(episode_s[side]);
+        episodeMan[side] = receiver;
+        episode_s[side] = 0.0;
+      }
+      if (receiver != nullptr) episode_s[side] += tick_s;
+      if (receiver == nullptr) continue;
+      // The pass has its own side's receiver. Rewrite the record T+0x78 to name a man of the OTHER side for the one query (the writer
+      // never does, PES's own record always names the side's own man) and see whether the receiver read follows it; restore at once.
+      Player* const foreignMan = match.GetTeam(1 - side)->GetAllPlayers().front().get();
+      if (!foreignMan->IsActive()) continue;
+      uint8_t* const record = match.PesWorldOf().SideRecord(side);
+      const uint32_t named = pes::LoadU32(record, pes::kSidePassTargetOffset);
+      pes::StoreU32(record, pes::kSidePassTargetOffset, static_cast<uint32_t>(match.PesSlotOf(foreignMan)));
+      ++stats_.foreignNamedTicks;
+      stats_.foreignAcceptedTicks += match.GetTeam(side)->PassGetReceiver() != nullptr ? 1 : 0;
+      pes::StoreU32(record, pes::kSidePassTargetOffset, named);
+    }
+  }
+
+ private:
+  double restingSinceTargetSet_s = 0.0;
+  std::array<const Player*, 2> episodeMan{nullptr, nullptr};
+  std::array<double, 2> episode_s{0.0, 0.0};
+  std::array<RootSample, 2> rootPrev{};
+};
+PassProbe passProbe;
+
 class PesPassTarget : public ::testing::Test {
  protected:
-  static void SetUpTestSuite() {
-    double restingSinceTargetSet_s = 0.0;
-    std::array<const Player*, 2> episodeMan{nullptr, nullptr};
-    std::array<double, 2> episode_s{0.0, 0.0};
-    stats_.episodes_s.clear();
-    stats_.ran = false;
-    std::array<RootSample, 2> rootPrev{};
-    RunPesLoopMatch([&](Match& match) {
-      stats_.ran = true;
-      const bool targetSet = match.GetTeam(0)->GetPassTarget() != nullptr || match.GetTeam(1)->GetPassTarget() != nullptr;
-      stats_.targetTicks += targetSet ? 1 : 0;
-      // PES's play state (MI+0x116C): 1 in play, 3 set-play ready (the take, from the awarded restart's readiness to the touch), 2 stopped.
-      // The in-play arm clears or renames the target at 1 and at 3; the stoppage keep is at 2 and is not bounded (docs/re/pes-re-taker-release.md 1.2-1.3).
-      const int playState = match.PesPlayState();
-      const bool resting = (playState == pes::kPlayStateInPlay || playState == pes::kPlayStateSetPlayReady) &&
-                           match.GetBall()->GetMovement().GetLength() < kRestSpeed_ms;
-      const double tick_s = static_cast<double>(Match::kTick_ms) / 1000.0;
-      restingSinceTargetSet_s = targetSet && resting ? restingSinceTargetSet_s + tick_s : 0.0;
-      stats_.worstStale_s = std::max(stats_.worstStale_s, restingSinceTargetSet_s);
-      // The receiver's aim (R+0x894, PES's ActionPassGet output; PES's (x, z) is GF's (x, y)) against a ball at rest in live play.
-      if (playState == pes::kPlayStateInPlay && match.GetBall()->GetMovement().GetLength() < kRestSpeed_ms) {
-        for (int side = 0; side < 2; ++side) {
-          Player* const rc = match.GetTeam(side)->PassGetReceiver();
-          if (rc == nullptr) continue;
-          const uint8_t* const aim = match.PesWorldOf().PassGetR(match.PesSlotOf(rc));
-          float tx = 0.0f, tz = 0.0f;
-          std::memcpy(&tx, aim + pes::kRTargetOffset, sizeof tx);
-          std::memcpy(&tz, aim + pes::kRTargetOffset + 2 * sizeof(float), sizeof tz);
-          const Vector3 ball = match.GetBall()->Predict(0);
-          stats_.restTargetMiss_m = std::max<double>(stats_.restTargetMiss_m, std::hypot(tx - ball.coords[0], tz - ball.coords[1]));
-          ++stats_.restTargetTicks;
-        }
-      }
-      // The PASS_GET man's root against his strike adjuster (see ATrapsRootMovesByExactlyTheStrikeAdjusterStep).
-      for (int side = 0; side < 2; ++side) {
-        Player* const r = match.GetTeam(side)->PassGetReceiver();
-        const uint8_t* const p = r != nullptr ? match.PesWorldOf().P(match.PesSlotOf(r)) : nullptr;
-        uint32_t state = 0;
-        float ax = 0.0f, az = 0.0f;
-        const bool strike = p != nullptr && p[pes::kPByteAC8Offset] == pes::kAnimeActionTrap &&
-                            (std::memcpy(&state, p + pes::kPAdjusterOffset + pes::kAdjStateOffset, sizeof state), state == pes::kAdjRunning);
-        if (!strike) {
-          rootPrev[side].valid = false;
-          continue;
-        }
-        std::memcpy(&ax, p + pes::kPAdjusterOffset + pes::kAdjStepOffset, sizeof ax);
-        std::memcpy(&az, p + pes::kPAdjusterOffset + pes::kAdjStepOffset + 2 * sizeof(float), sizeof az);
-        // PES's (x, z) is GF's (x, y): the man record is written that way (WritePesManMovement).
-        const Vector3 g = r->GetPosition();
-        RootSample& prev = rootPrev[side];
-        if (prev.valid) {
-          const double gap = std::hypot((g.coords[0] - prev.gx) - (ax - prev.ax), (g.coords[1] - prev.gy) - (az - prev.az));
-          stats_.worstRootGap_m = std::max(stats_.worstRootGap_m, gap);
-          ++stats_.rootSamples;
-        }
-        prev = RootSample{true, g.coords[0], g.coords[1], ax, az};
-      }
-      for (int side = 0; side < 2; ++side) {
-        const Player* receiver = match.GetTeam(side)->PassGetReceiver();
-        stats_.receiverTicks += receiver != nullptr ? 1 : 0;
-        stats_.foreignReceiverTicks += receiver != nullptr && receiver->GetTeamID() != side ? 1 : 0;
-        if (receiver != episodeMan[side]) {
-          if (episodeMan[side] != nullptr) stats_.episodes_s.push_back(episode_s[side]);
-          episodeMan[side] = receiver;
-          episode_s[side] = 0.0;
-        }
-        if (receiver != nullptr) episode_s[side] += tick_s;
-        if (receiver == nullptr) continue;
-        // The pass has its own side's receiver. Rewrite the record T+0x78 to name a man of the OTHER side for the one query (the writer
-        // never does, PES's own record always names the side's own man) and see whether the receiver read follows it; restore at once.
-        Player* const foreignMan = match.GetTeam(1 - side)->GetAllPlayers().front().get();
-        if (!foreignMan->IsActive()) continue;
-        uint8_t* const record = match.PesWorldOf().SideRecord(side);
-        const uint32_t named = pes::LoadU32(record, pes::kSidePassTargetOffset);
-        pes::StoreU32(record, pes::kSidePassTargetOffset, static_cast<uint32_t>(match.PesSlotOf(foreignMan)));
-        ++stats_.foreignNamedTicks;
-        stats_.foreignAcceptedTicks += match.GetTeam(side)->PassGetReceiver() != nullptr ? 1 : 0;
-        pes::StoreU32(record, pes::kSidePassTargetOffset, named);
-      }
-    });
+  void SetUp() override {
+    pestest::Run(passProbe);
+    if (passProbe.skipped) GTEST_SKIP() << "PES21_ROOT not set";
+    ASSERT_TRUE(passProbe.setupError.empty()) << passProbe.setupError;
+    pestest::Settle(passProbe);
   }
-  static PassStats stats_;
+  const PassStats& stats_ = passProbe.stats_;
 };
-PassStats PesPassTarget::stats_;
 
 // The pass target is PES's own team record T+0x78, rewritten by the selector chain every team tick (VA 0x1404FB2A0 -> 0x1404FB380;
 // docs/ports/pes-port-TeamTick.md). GF used to clear its copy only at ResetSituation, so a pass that died on the grass kept its receiver

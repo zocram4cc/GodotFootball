@@ -244,4 +244,15 @@ class CallbackProbe : public Probe {
   std::function<bool(Match&)> done_;
 };
 
+// A shared probe that only watches: `seen(match)` after every tick up to full time or the cap, its counters kept in `seen`.
+// No stall watch and no whole-match checks.
+template <class Seen>
+class Watcher : public Probe {
+ public:
+  Watcher(const char* name, MatchKey key, unsigned long maxSimTicks)
+      : Probe(name, key, maxSimTicks, /*stallStops=*/false, /*judgeEnd=*/false) {}
+  void OnTick(Match& match) override { seen(match); }
+  Seen seen;
+};
+
 }  // namespace pestest

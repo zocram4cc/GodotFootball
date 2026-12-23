@@ -613,6 +613,125 @@ NotAwardedProbe notAwarded[] = {NotAwardedProbe(SEED), NotAwardedProbe(3u), NotA
 CarryReachesProbe carryReaches;
 CarryContactProbe carryContact;
 
+// PesLoopRestartsAreArmedAtTheirPesSpotsSidesAndReleaseFrames and AGoalKickIsReleasedOnThePesLadder search the same
+// twenty-minute matches in the same order, so their probes share each one. A probe's stop counts what the same test's probes
+// saw on the seeds before it (`prior`), which have to be played by then.
+class ArmedProbe : public pestest::Probe {
+ public:
+  ArmedProbe(unsigned int seed, const ArmedProbe* prior)
+      : Probe("PesLoopRestartsAreArmed", {true, TWENTY_MINUTES, seed}, kTwentyMinuteMaxSimTicks, true, false), prior_(prior) {}
+  std::map<int, int> armed;  // with the prior seeds'
+  bool priorPlayed = true;
+  void OnStart(Match&) override {
+    if (!prior_) return;
+    priorPlayed = prior_->stop.reached;
+    armed = prior_->armed;
+  }
+  void OnTick(Match& match) override {
+    const RefereeBuffer& b = match.GetRefereeBuffer();
+    if (b.active && b.prepared && !b.started) {
+      // The set-play ready state (MI+0x116c = 3) turns on at the ready point, after the teleport window, not at the wipe.
+      const unsigned long now = match.GetActualTime_ms();
+      EXPECT_EQ(b.ReadyForTake(now), now >= b.prepareTime + b.readyDelay_ms) << "set piece " << b.desiredSetPiece;
+    }
+    if (b.active && b.started && !(lastRelease && *lastRelease == b.stopTime)) {
+      lastRelease = b.stopTime;
+      // The timed taker is released on the first frame at or past the PES gate, counted from the set-play ready point
+      // (MI+0x116c = 3), not from the armed point: the fade-in and the tail come between the two. A goal kick has no
+      // clock: AGoalKickIsReleasedOnThePesLadder checks its ladder frame.
+      const int gate = pes::ReleaseFrames(b.desiredSetPiece);
+      const unsigned long ready_ms = b.prepareTime + b.readyDelay_ms;
+      const int frames = static_cast<int>((match.GetActualTime_ms() - ready_ms) / Match::kTick_ms);
+      if (gate > 0) {
+        EXPECT_GE(frames, gate) << "released early for set piece " << b.desiredSetPiece;
+        EXPECT_LE(frames, gate + 2) << "released late for set piece " << b.desiredSetPiece;
+      }
+    }
+    if (!b.active || (lastStop && *lastStop == b.stopTime)) return;
+    lastStop = b.stopTime;
+    // Timed by GoalSequence, not PES's programme; kind 7 (the period end) schedules exactly like a kick-off
+    // (gametypes.hpp, docs/re/pes-re-plan-selector.md §4).
+    if (b.desiredSetPiece == e_SetPiece_KickOff || b.desiredSetPiece == e_SetPiece_PeriodEnd) return;
+
+    const pes::RestartSpotConstants& k = match.GetPesRestartSpotConstants();
+    const pes::StoppageConstants& stoppage = match.GetPesStoppageConstants();
+    // The programme's spacing from prepare to armed does not depend on the hold, so any hold works.
+    const pes::Timing want =
+        pes::RunProgramme(pes::BuildProgramme(b.desiredSetPiece), b.stopTime, stoppage, false, 5);
+    EXPECT_EQ(static_cast<long>(b.startTime - b.prepareTime),
+              static_cast<long>(want.armedAt_ms - want.prepareAt_ms))
+        << "set piece " << b.desiredSetPiece;
+    armed[b.desiredSetPiece]++;
+
+    const float x = std::fabs(b.restartPos.coords[0]);
+    const float y = std::fabs(b.restartPos.coords[1]);
+    Team* lastTouch = match.GetLastTouchTeam();
+    if (!lastTouch) lastTouch = match.GetTeam(0);
+    switch (b.desiredSetPiece) {
+      case e_SetPiece_GoalKick:
+        EXPECT_NEAR(x, pesGoalAreaLineX + k.goalAreaPushOut_m, 1e-3);
+        EXPECT_NEAR(y, k.goalAreaPushZ_m, 1e-3);
+        break;
+      case e_SetPiece_ThrowIn:
+        EXPECT_LE(x, pesFieldHalfLength - 1.0f + 1e-3f);
+        EXPECT_GT(y, pesFieldHalfWidth);
+        EXPECT_LT(y, pesFieldHalfWidth + 1.0f);
+        break;
+      default:
+        return;
+    }
+    EXPECT_EQ(b.teamID, pes::AwardedTeamAfterBallOut(lastTouch->GetID()));
+  }
+  bool Done(Match&) override { return armed[e_SetPiece_GoalKick] > 0 && armed[e_SetPiece_ThrowIn] > 0; }
+
+ private:
+  const ArmedProbe* const prior_;
+  std::optional<unsigned long> lastStop, lastRelease;
+};
+
+class GoalKickProbe : public pestest::Probe {
+ public:
+  static constexpr int kGoalKicksChecked = 3;
+  GoalKickProbe(unsigned int seed, const GoalKickProbe* prior)
+      : Probe("AGoalKickIsReleasedOnThePesLadder", {true, TWENTY_MINUTES, seed}, kTwentyMinuteMaxSimTicks, true, false),
+        seed(seed),
+        prior_(prior) {}
+  const unsigned int seed;
+  int goalKicks = 0;  // with the prior seeds'
+  bool priorPlayed = true;
+  void OnStart(Match&) override {
+    if (!prior_) return;
+    priorPlayed = prior_->stop.reached;
+    goalKicks = prior_->goalKicks;
+  }
+  void OnTick(Match& match) override {
+    constexpr long kLoftedFrame = 83;   // the ladder's first lofted evaluation is frame 82; the hook reads the clock one tick later (PES live 83)
+    constexpr long kForcedFrame = 110;  // the forced kick on ladder frame 109, read one tick later
+  const RefereeBuffer& b = match.GetRefereeBuffer();
+  if (!b.active || !b.started || b.desiredSetPiece != e_SetPiece_GoalKick || !b.taker) return;
+  if (checkedStop && *checkedStop == b.stopTime) return;
+  checkedStop = b.stopTime;
+  goalKicks++;
+  // The mode comes from the ladder's own answer: a receiver is a lofted pass, none a kick into space.
+  const bool withReceiver = match.GetTeam(b.teamID)->GetController()->GoalKickReceiver() != nullptr;
+  const long expected = withReceiver ? kLoftedFrame : kForcedFrame;
+  const long framesFromArmed =
+      std::lround(static_cast<double>(match.GetActualTime_ms() - b.startTime) / Match::kTick_ms);
+  EXPECT_EQ(framesFromArmed, expected)
+      << (withReceiver ? "lofted" : "forced") << " goal kick released off its ladder frame (seed " << seed << ")";
+  }
+  bool Done(Match&) override { return goalKicks >= kGoalKicksChecked; }
+
+ private:
+  const GoalKickProbe* const prior_;
+  std::optional<unsigned long> checkedStop;
+};
+
+ArmedProbe armedSearch[] = {{SEED, nullptr}, {3u, &armedSearch[0]}, {5u, &armedSearch[1]}, {11u, &armedSearch[2]},
+                            {13u, &armedSearch[3]}};
+GoalKickProbe goalKickSearch[] = {{SEED, nullptr}, {3u, &goalKickSearch[0]}, {5u, &goalKickSearch[1]},
+                                  {11u, &goalKickSearch[2]}, {13u, &goalKickSearch[3]}};
+
 }  // namespace
 
 TEST(PesRestartDelay, EveryStoppageRestartsWithinTheInstallBound) {
@@ -646,69 +765,14 @@ TEST(PesRestartDelay, PesLoopRestartsAreArmedAtTheirPesSpotsSidesAndReleaseFrame
   std::map<int, int> armed;
   // Seed 7's twenty minutes release no goal kick since KickSoftMin's PES kick-quality fold moved the match (see
   // AGoalKickIsReleasedOnThePesLadder), so the test searches matches in turn until one arms both set pieces.
-  const unsigned int kArmedSeeds[] = {SEED, 3u, 5u, 11u, 13u};
-  for (const unsigned int seed : kArmedSeeds) {
+  for (ArmedProbe& p : armedSearch) {
     if (armed[e_SetPiece_GoalKick] > 0 && armed[e_SetPiece_ThrowIn] > 0) break;
-    std::optional<unsigned long> lastStop, lastRelease;
-    RunMatchWithinTheBound(
-        true, TWENTY_MINUTES,
-        [&](Match& match) {
-          const RefereeBuffer& b = match.GetRefereeBuffer();
-          if (b.active && b.prepared && !b.started) {
-            // The set-play ready state (MI+0x116c = 3) turns on at the ready point, after the teleport window, not at the wipe.
-            const unsigned long now = match.GetActualTime_ms();
-            EXPECT_EQ(b.ReadyForTake(now), now >= b.prepareTime + b.readyDelay_ms) << "set piece " << b.desiredSetPiece;
-          }
-          if (b.active && b.started && !(lastRelease && *lastRelease == b.stopTime)) {
-            lastRelease = b.stopTime;
-            // The timed taker is released on the first frame at or past the PES gate, counted from the set-play ready point
-            // (MI+0x116c = 3), not from the armed point: the fade-in and the tail come between the two. A goal kick has no
-            // clock: AGoalKickIsReleasedOnThePesLadder checks its ladder frame.
-            const int gate = pes::ReleaseFrames(b.desiredSetPiece);
-            const unsigned long ready_ms = b.prepareTime + b.readyDelay_ms;
-            const int frames = static_cast<int>((match.GetActualTime_ms() - ready_ms) / Match::kTick_ms);
-            if (gate > 0) {
-              EXPECT_GE(frames, gate) << "released early for set piece " << b.desiredSetPiece;
-              EXPECT_LE(frames, gate + 2) << "released late for set piece " << b.desiredSetPiece;
-            }
-          }
-          if (!b.active || (lastStop && *lastStop == b.stopTime)) return;
-          lastStop = b.stopTime;
-          // Timed by GoalSequence, not PES's programme; kind 7 (the period end) schedules exactly like a kick-off
-          // (gametypes.hpp, docs/re/pes-re-plan-selector.md §4).
-          if (b.desiredSetPiece == e_SetPiece_KickOff || b.desiredSetPiece == e_SetPiece_PeriodEnd) return;
-
-          const pes::RestartSpotConstants& k = match.GetPesRestartSpotConstants();
-          const pes::StoppageConstants& stoppage = match.GetPesStoppageConstants();
-          // The programme's spacing from prepare to armed does not depend on the hold, so any hold works.
-          const pes::Timing want =
-              pes::RunProgramme(pes::BuildProgramme(b.desiredSetPiece), b.stopTime, stoppage, false, 5);
-          EXPECT_EQ(static_cast<long>(b.startTime - b.prepareTime),
-                    static_cast<long>(want.armedAt_ms - want.prepareAt_ms))
-              << "set piece " << b.desiredSetPiece;
-          armed[b.desiredSetPiece]++;
-
-          const float x = std::fabs(b.restartPos.coords[0]);
-          const float y = std::fabs(b.restartPos.coords[1]);
-          Team* lastTouch = match.GetLastTouchTeam();
-          if (!lastTouch) lastTouch = match.GetTeam(0);
-          switch (b.desiredSetPiece) {
-            case e_SetPiece_GoalKick:
-              EXPECT_NEAR(x, pesGoalAreaLineX + k.goalAreaPushOut_m, 1e-3);
-              EXPECT_NEAR(y, k.goalAreaPushZ_m, 1e-3);
-              break;
-            case e_SetPiece_ThrowIn:
-              EXPECT_LE(x, pesFieldHalfLength - 1.0f + 1e-3f);
-              EXPECT_GT(y, pesFieldHalfWidth);
-              EXPECT_LT(y, pesFieldHalfWidth + 1.0f);
-              break;
-            default:
-              return;
-          }
-          EXPECT_EQ(b.teamID, pes::AwardedTeamAfterBallOut(lastTouch->GetID()));
-        },
-        kTwentyMinuteMaxSimTicks,
-        [&](const Match&) { return armed[e_SetPiece_GoalKick] > 0 && armed[e_SetPiece_ThrowIn] > 0; }, seed, false);
+    pestest::Run(p);
+    if (p.skipped) GTEST_SKIP() << "PES21_ROOT not set";
+    ASSERT_TRUE(p.setupError.empty()) << p.setupError;
+    ASSERT_TRUE(p.priorPlayed) << "this seed was played before the seed searched ahead of it";
+    pestest::Settle(p);
+    armed = p.armed;
   }
   EXPECT_GT(armed[e_SetPiece_GoalKick], 0) << "no goal kick was armed in any searched match";
   EXPECT_GT(armed[e_SetPiece_ThrowIn], 0) << "no throw-in was armed in any searched match";
@@ -916,32 +980,18 @@ TEST(PesRestartDelay, AWhistleLeavesTheBallInFlight) {
 // The keeper is placed on his stand point at prepare and strikes onto the ball after the release. The gate checks the
 // frame the referee releases on, counted from the armed tick, against the frame the mode the ladder chose allows.
 TEST(PesRestartDelay, AGoalKickIsReleasedOnThePesLadder) {
-  constexpr long kLoftedFrame = 83;   // the ladder's first lofted evaluation is frame 82; the hook reads the clock one tick later (PES live 83)
-  constexpr long kForcedFrame = 110;  // the forced kick on ladder frame 109, read one tick later
-  std::optional<unsigned long> checkedStop;
   int goalKicks = 0;
   // Three goal kicks exercise both ladder modes. The goal kicks move with every change to the match before them (the
   // PES kick-quality fold, KickSoftMin, left seed 7's twenty minutes with none), so the test searches matches in turn,
   // like the ceremony throw-in and natural-goal tests.
-  constexpr int kGoalKicksChecked = 3;
-  const unsigned int kGoalKickSeeds[] = {SEED, 3u, 5u, 11u, 13u};
-  for (const unsigned int seed : kGoalKickSeeds) {
-    if (goalKicks >= kGoalKicksChecked) break;
-    checkedStop.reset();
-    RunMatchWithinTheBound(true, TWENTY_MINUTES, [&](Match& match) {
-      const RefereeBuffer& b = match.GetRefereeBuffer();
-      if (!b.active || !b.started || b.desiredSetPiece != e_SetPiece_GoalKick || !b.taker) return;
-      if (checkedStop && *checkedStop == b.stopTime) return;
-      checkedStop = b.stopTime;
-      goalKicks++;
-      // The mode comes from the ladder's own answer: a receiver is a lofted pass, none a kick into space.
-      const bool withReceiver = match.GetTeam(b.teamID)->GetController()->GoalKickReceiver() != nullptr;
-      const long expected = withReceiver ? kLoftedFrame : kForcedFrame;
-      const long framesFromArmed =
-          std::lround(static_cast<double>(match.GetActualTime_ms() - b.startTime) / Match::kTick_ms);
-      EXPECT_EQ(framesFromArmed, expected)
-          << (withReceiver ? "lofted" : "forced") << " goal kick released off its ladder frame (seed " << seed << ")";
-    }, kTwentyMinuteMaxSimTicks, [&](const Match&) { return goalKicks >= kGoalKicksChecked; }, seed, false);
+  for (GoalKickProbe& p : goalKickSearch) {
+    if (goalKicks >= GoalKickProbe::kGoalKicksChecked) break;
+    pestest::Run(p);
+    if (p.skipped) GTEST_SKIP() << "PES21_ROOT not set";
+    ASSERT_TRUE(p.setupError.empty()) << p.setupError;
+    ASSERT_TRUE(p.priorPlayed) << "this seed was played before the seed searched ahead of it";
+    pestest::Settle(p);
+    goalKicks = p.goalKicks;
   }
   EXPECT_GT(goalKicks, 0) << "no goal kick was released in any searched match";
 }

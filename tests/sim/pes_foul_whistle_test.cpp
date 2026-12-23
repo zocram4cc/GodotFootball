@@ -46,10 +46,8 @@ constexpr std::size_t kResultStampOffset = pes::kMiRestartKindOffset + 0x4C;  //
 void RunMatch(unsigned int seed, const std::function<bool(Match&)>& onTick) {
   const char* root = std::getenv("PES21_ROOT");
   ASSERT_TRUE(root != nullptr) << "PES21_ROOT not set";
-  pes::PesVfs vfs;
   std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto rig = pesrig::BuildRig(vfs, &err);
+  const auto& rig = pestest::SharedRig(&err);
   ASSERT_TRUE(rig) << err;
   blunted::Database db;
   ASSERT_TRUE(db.LoadSqlScript(std::string(GF_SOURCE_DIR) + "/assets/fixtures/teams.sql"));

@@ -34,6 +34,7 @@
 #include "onthepitch/pesstrategy.hpp"
 #include "onthepitch/pesteamconcepts.hpp"
 #include "pes/vfs.hpp"
+#include "rig/rig.hpp"
 #include "pes/playerdb.hpp"
 #include "onthepitch/pestrapdata.hpp"
 
@@ -76,7 +77,7 @@ struct PesMatchConstants {
   std::optional<pes::formation::SheetConstants> sheetConstants;
   std::optional<pes::PlayerDatabase> playerDatabase;
   std::optional<pes::PesTrapSource> trap;
-  pes::PesVfs vfs;  // the mounted install, kept for MatchSetup::pesVfs (the engine's file layer reads through it)
+  mutable pes::PesVfs vfs;  // the mounted install, kept for MatchSetup::pesVfs (the engine's file layer reads through it)
 };
 
 inline const PesMatchConstants& SharedPesMatchConstants() {
@@ -131,6 +132,14 @@ inline const PesMatchConstants& SharedPesMatchConstants() {
     c.trap = pes::LoadTrapSource(*exe, vfs, image, &err);
   c.sheetConstants = pes::formation::ReadSheetConstants(*exe, &err);
   return c;
+}
+
+// The mounted install's rig, built once per process. Empty without an install or a rig in it; *error then says why.
+inline const std::optional<pesrig::Rig>& SharedRig(std::string* error) {
+  static std::string why;
+  static const std::optional<pesrig::Rig> rig = pesrig::BuildRig(SharedPesMatchConstants().vfs, &why);
+  *error = why;
+  return rig;
 }
 
 // Fills every constants pointer the caller left null. False when one of them is
