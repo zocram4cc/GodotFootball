@@ -36,16 +36,17 @@ Checked on 25 men: every offset is the rig's rest offset times the man's height 
 ## 4. OPEN
 
 1. The match starts from the capture, so it always starts at the same moment with the same teams. PES's loading replaces that (`pes-port-MatchLife.md` 2, 3).
-2. The layer of the whole frame (about 49,600 functions) is not committed; `GF_PES_FRAME_LAYER` names it.
-3. Not drawn: the ball's spin, fingers of the clip, faces. Cameras, replay and scenes: `pes-port-MatchCamera.md`.
+2. The layer of the whole frame (about 68,000 functions) is not committed; it is built from the user's image (`pes-port-LayerBuild.md`).
+3. Not drawn: the ball's spin and faces. Cameras, replay, scenes and fingers: `pes-port-MatchCamera.md`.
 4. GF's heap instead of PES's: blocks get other addresses than in PES's run. Whether anything in the match depends on addresses is not tested.
 
 ## 5. Run
 
 ```bash
-cmake -B build -DGF_PES_FRAME_LAYER=<libpestranslated.a of the whole frame> && cmake --build build --target pes_match godotfootball
-godot --path godot res://match/pes_match.tscn -- --pes21-root DIR --pes-state DIR
+export PES_EXE=/path/to/pes_full.bin        # tools/pes21_import/README.md
+cmake -S . -B build -G Ninja && cmake --build build && cmake --build build --target pes_match
+tools/godot.sh res://match/pes_match.tscn -- --pes21-root DIR --pes-state DIR
 ```
 
-`--pes-state`: `mem.bin`, `native_ctx.bin`, `native_maps.txt` (the last two by `native_replay.py run CAPTURE`) and `start.txt` (`set ADDRESS VALUE`,
-`tick ADDRESS`; format in `apps/pes_match.cpp`).
+`--pes-state`: `mem.bin`, `native_ctx.bin`, `native_maps.txt` (the last two by `native_replay.py stack CAPTURE --image "$PES_EXE"`) and `start.txt`
+(`set ADDRESS VALUE`, `tick ADDRESS`, `at FRAME ADDRESS VALUE`; format in `apps/pes_match.cpp`). `../architecture.md` says what that means.

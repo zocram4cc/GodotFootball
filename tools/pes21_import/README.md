@@ -1,8 +1,9 @@
 # pes21_import: the PES 2021 image
 
-GF's translated code is generated at build time from an image the user's own
-install produces. The image is a read-only dump of the running game's memory
-(`tools/pes21_import/dump_image.py`), not a decryption of the file on disk.
+The image is a read-only dump of the running game's memory
+(`tools/pes21_import/dump_image.py`), not a decryption of the file on disk. It
+is what PES's match is translated from at build time (`tools/build_pes_layer.sh`)
+and what both matches map at run time.
 
 ## Making the image
 
@@ -17,7 +18,9 @@ install produces. The image is a read-only dump of the running game's memory
 
 ## A match needs the image
 
-`PES_EXE` is a required input of every GF match, not only of the translation tests. The Trap action's kind-0 chain
+PES's own match (`pes_match`) needs it: `docs/architecture.md`.
+
+`PES_EXE` is also a required input of every match of the older GameplayFootball simulation, not only of the translation tests. The Trap action's kind-0 chain
 (`0x14079A470`, run from `ElizaController::_ReactionCommands`) is translated code that reads the game's code, `.rdata`, `.data`
 and the data around them as the running game holds them: `PES2021.exe` on disk is packed and its sections differ from the running
 game's in thousands of 8-byte words, so the install's file cannot stand in. `Match` maps the dump copy-on-write per match

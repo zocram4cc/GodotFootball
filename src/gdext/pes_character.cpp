@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cstring>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "gdext/pes_marking.hpp"
 #include "gdext/pes_texture.hpp"
@@ -150,6 +151,7 @@ class Build {
   Skeleton3D* skeleton_ = nullptr;
   Ref<Skin> skin_;      // parts authored on the render pose (body.skl): aligned by W
   Ref<Skin> animSkin_;  // parts authored on the anim pose (some boots.skl): no alignment
+  std::unordered_set<std::string> packBones_;  // the skeleton of the pack being added; empty when it brings none
   int kept_ = 0, dropped_ = 0, unbound_ = 0;
 };
 
@@ -498,9 +500,12 @@ bool Build::AddPack(const std::string& packPath) {
   // A pack that ships its own skeleton says which PES skeleton its meshes were
   // authored on (boots: 883 render pose, 65 anim pose in this install).
   Ref<Skin> skin = skin_;
+  packBones_.clear();
   for (const auto& entry : fpk->entries)
     if (EndsWith(Lower(entry.path), ".skl")) {
       auto skl = pes::ParseSkl(std::span(*pack).subspan(entry.offset, entry.size), &err);
+      if (skl)
+        for (const auto& bone : *skl) packBones_.insert(bone.name);
       const pesrig::PartPose pose = skl ? pesrig::ClassifyPartPose(rig_, *skl) : pesrig::PartPose::Unknown;
       if (pose == pesrig::PartPose::Anim) skin = animSkin_;
       if (pose == pesrig::PartPose::Unknown)
@@ -511,16 +516,21 @@ bool Build::AddPack(const std::string& packPath) {
   return true;
 }
 
-// True when the mesh moves with the man's place alone (the ring this install's officials wear as their watch).
-static bool OnStaticBone(const pes::Fmdl& m, const pes::FmdlMesh& mesh) {
+// True when the mesh moves with the man's place alone: on the static bone (the ring this install's officials wear as their
+// watch), or on bones that nothing poses, neither PES's skeleton nor the one its pack brings (`packBones`). PES's frame of
+// stadium 29 shows such parts flat at the man's feet and upright behind him.
+static bool OnStillBones(const pes::Fmdl& m, const pes::FmdlMesh& mesh, const pesrig::Rig& rig,
+                         const std::unordered_set<std::string>& packBones) {
   if (mesh.pos.empty() || mesh.joints.size() != mesh.pos.size() || mesh.weights.size() != mesh.pos.size()) return false;
   for (size_t i = 0; i < mesh.pos.size(); ++i) {
     const float w[MAX_INFLUENCES] = {mesh.weights[i].x, mesh.weights[i].y, mesh.weights[i].z, mesh.weights[i].w};
     for (int k = 0; k < MAX_INFLUENCES; ++k) {
       if (w[k] <= 0) continue;
       const size_t local = mesh.joints[i][k];
-      if (local >= mesh.boneGroup.size() || size_t(mesh.boneGroup[local]) >= m.bones.size() || m.bones[mesh.boneGroup[local]].name != STATIC_BONE)
-        return false;
+      if (local >= mesh.boneGroup.size() || size_t(mesh.boneGroup[local]) >= m.bones.size()) return false;
+      const std::string& name = m.bones[mesh.boneGroup[local]].name;
+      const bool posed = packBones.empty() || packBones.contains(name) || pesrig::ResolveBone(rig, name, nullptr);
+      if (name != STATIC_BONE && posed) return false;
     }
   }
   return true;
@@ -584,7 +594,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     if (mesh.shadowFlags & pes::FmdlMesh::CASTS_NO_SHADOW)
       mi3d->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
     skeleton_->add_child(mi3d);
-    const bool still = !onHand && OnStaticBone(*model, mesh);
+    const bool still = !onHand && OnStillBones(*model, mesh, rig_, packBones_);
     if (!still) mi3d->set_skin(skin);
     mi3d->set_skeleton_path(still ? NodePath() : NodePath(".."));
     UtilityFunctions::print("  keep ", ToGd(label), ": ", int64_t(mesh.pos.size()), " vertices");
