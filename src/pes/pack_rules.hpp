@@ -3,10 +3,13 @@
 // PES face-pack conventions: which meshes draw, and where an fmdl's textures
 // live in the VFS. Ported 1:1 from GameplayFootball fmdl_to_fullbody.py.
 
+#include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "pes/fmdl.hpp"
+#include "pes/skl.hpp"
 #include "pes/vfs.hpp"
 
 namespace pes {
@@ -28,6 +31,19 @@ bool IsNonRenderPass(const std::string& material, const std::string& baseTexture
 bool IsEffectTexture(const std::string& stem);       // aura, effect, fx_, smoke, flare
 bool IsKitSlotTexture(const std::string& stem);      // dummy_kit, or the bare u0<team>p0
 bool IsPlaceholderTexture(const std::string& stem);  // dummy*
+
+// A face pack's face_diff.bin: where the eyes and the mouth, which all men share, sit on this head (0x141A76E70; docs/re/pes-re-face.md 2.4).
+// Packs without a face to put them in send them 20 m away. ponytail: the eyes' rest rotation (+0x14, +0x20, degrees) is not read, nor the
+// eyelids' angles: they need the face's bones on the rig.
+struct FaceDiff {
+  float eyeScale = 1;
+  Vec3 rightEye, leftEye, mouth;  // how far each is moved, model space
+};
+std::optional<FaceDiff> ParseFaceDiff(std::span<const uint8_t> blob);
+// common/eye_new.fmdl: every vertex moves with the eye bone it hangs on, and is scaled about it (faceSkeleton: common/face.skl).
+void FitEyes(Fmdl& eyes, const FaceDiff& diff, std::span<const SklBone> faceSkeleton);
+// The common mouth or the pack's own oral.fmdl.
+void FitMouth(Fmdl& mouth, const FaceDiff& diff);
 
 // VFS path of an fmdl texture, or "" if none: the stored directory mapped into
 // the VFS (/Assets/pes16/ -> Asset/, + #windx11/, .ftex), then the face pack's

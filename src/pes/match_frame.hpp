@@ -144,6 +144,7 @@ struct MatchFrame {
   MatchPopups popups;
   MatchDebug debug;
   uint32_t stadium = 0;  // where PES plays the match: its scenes' cameras stand on this stadium's stands
+  float ball_rotation[4] = {0, 0, 0, 1};  // x, y, z, w: how PES draws the ball turned (0x141EBE030's third argument)
 };
 
 }  // namespace pes

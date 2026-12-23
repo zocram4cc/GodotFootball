@@ -311,7 +311,7 @@ int PesLibrary::boots_id_of(int face_id) const {
   const pes::BootsList none;
   auto it = appearances_.find(uint32_t(face_id));
   const pes::PlayerLook look = it != appearances_.end() ? pes::DecodeLook(it->second) : pes::PlayerLook{};
-  return pes::ResolveBootsId(look.bootsId, face_id, list ? *list : none);
+  return pes::ResolveBootsId(look.bootsId, pes::WornId(appearances_, face_id), list ? *list : none);
 }
 
 int PesLibrary::glove_id_of(int face_id) const {

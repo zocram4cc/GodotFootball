@@ -46,6 +46,7 @@ class PesMatch : public RefCounted {
   PackedByteArray man_look(int index) const;
   String official_kit() const { return String::utf8(now_.people.official_kit); }
   Vector3 ball_position(double alpha) const;
+  Quaternion ball_rotation(double alpha) const;
   Dictionary hud() const;  // what PES's HUD shows after this frame (pes::MatchHud), the clock as its scoreboard's time
   // Where the name over the man in control stands, as parts of the picture; side 0 home, 1 away. Only when hud() says it is shown.
   Vector2 tag_place(int side, double alpha) const;
@@ -67,6 +68,7 @@ class PesMatch : public RefCounted {
   bool Known(int index) const { return index >= 0 && index < pes::kMatchMen; }
   // False across a jump (a restart, another man in the place): the drawing then shows the last frame, not a slide between the two.
   bool Continuous(int index) const;
+  bool BallContinuous() const;
   void Stop();
 
   Ref<PesLibrary> library_;  // keeps the rig alive

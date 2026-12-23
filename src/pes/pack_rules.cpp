@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstring>
 #include <regex>
 
 namespace pes {
@@ -28,6 +29,49 @@ std::string Lower(std::string s) {
 }
 
 }  // namespace
+
+std::optional<FaceDiff> ParseFaceDiff(std::span<const uint8_t> blob) {
+  constexpr char MAGIC[4] = {'F', 'A', 'C', 'E'};
+  constexpr size_t VERSION = 0x04, EYE_SCALE = 0x08, MOUTH = 0x3C, BONES = 0x48, BONE_OFFSETS = 0x50;
+  constexpr uint32_t FIRST_VERSION = 5, LAST_VERSION = 6;   // the two whose bones come in the order of the table 0x142AAAE40
+  constexpr uint32_t RIGHT_EYE = 6, LEFT_EYE = 7;           // skf_eye_r and skf_eye_l in it
+  if (blob.size() < BONE_OFFSETS + (LEFT_EYE + 1) * sizeof(uint32_t) || std::memcmp(blob.data(), MAGIC, sizeof MAGIC)) return std::nullopt;
+  const auto word = [&](size_t at) {
+    uint32_t v;
+    std::memcpy(&v, &blob[at], sizeof v);
+    return v;
+  };
+  const auto vec = [&](size_t at) {
+    Vec3 v;
+    std::memcpy(&v, &blob[at], sizeof v);
+    return v;
+  };
+  if (word(VERSION) < FIRST_VERSION || word(VERSION) > LAST_VERSION || word(BONES) <= LEFT_EYE) return std::nullopt;
+  const size_t right = word(BONE_OFFSETS + 4 * RIGHT_EYE), left = word(BONE_OFFSETS + 4 * LEFT_EYE);
+  if (std::max(right, left) > blob.size() - sizeof(Vec3)) return std::nullopt;
+  // The head bone's axes in the model's: x up, y back, z to his right (face.skl).
+  const auto model = [](const Vec3& d) { return Vec3(-d.z, d.x, -d.y); };
+  return FaceDiff{vec(EYE_SCALE).x, model(vec(right)), model(vec(left)), vec(MOUTH)};
+}
+
+void FitEyes(Fmdl& eyes, const FaceDiff& diff, std::span<const SklBone> faceSkeleton) {
+  for (const SklBone& bone : faceSkeleton) {
+    const bool right = bone.name == "skf_eye_r";
+    if (!right && bone.name != "skf_eye_l") continue;
+    const Vec3 centre = bone.Position(), place = centre + (right ? diff.rightEye : diff.leftEye);
+    for (FmdlMesh& mesh : eyes.meshes)
+      for (size_t i = 0; i < mesh.pos.size() && i < mesh.joints.size(); ++i) {
+        const size_t local = mesh.joints[i][0];  // an eyeball is rigid: one bone a vertex
+        if (local >= mesh.boneGroup.size() || eyes.bones[size_t(mesh.boneGroup[local])].name != bone.name) continue;
+        mesh.pos[i] = place + (mesh.pos[i] + centre * -1) * diff.eyeScale;
+      }
+  }
+}
+
+void FitMouth(Fmdl& mouth, const FaceDiff& diff) {
+  for (FmdlMesh& mesh : mouth.meshes)
+    for (Vec3& p : mesh.pos) p = p + diff.mouth;
+}
 
 std::string PlayerFaceFolder(int faceId) { return std::to_string(faceId); }
 std::string OfficialFaceFolder(int officialId) {
