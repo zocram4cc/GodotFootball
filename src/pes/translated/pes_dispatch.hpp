@@ -17,7 +17,11 @@ struct PesDispatch {
 
 PesDispatch pes_dispatch_lookup(uint64_t t);
 // Returns only in a GF_PES_SURVEY run (pes_survey.hpp); otherwise it aborts.
+// With pes_dispatch_state set, a target translated after its caller (the caller's text says "missing") is entered with that state.
 void pes_dispatch_missing(uint64_t t);
+extern PesState* pes_dispatch_state;
+// Whether a `ret` of the packer's code that finds `t` in its slot jumps there (`push t; ... ret`) or returns to its caller.
+bool pes_ret_jumps(const PesState& s, uint64_t t, bool at_entry_depth);
 extern void (*pes_dispatch_missing_handler)(uint64_t);
 // THROW_DISPATCH: pes_dispatch_missing throws `PesDispatchMissing` while a handler is set (tests); never set in production.
 struct PesDispatchMissing { uint64_t target = 0; explicit PesDispatchMissing(uint64_t t) : target(t) {} };
