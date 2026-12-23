@@ -22,9 +22,6 @@ void pes_fn_1415A184C(PesState& s) {
   // image constant @ 0x142530170 (8 bytes)
   static constexpr uint64_t k_c142530170_q = 0x00006FFFFEC76BD0ULL;
   static constexpr double k_c142530170_d = 6.08418531975385e-310; // 6.08418531975385e-310
-  // image constant @ 0x1425301B8 (8 bytes)
-  static constexpr uint64_t k_c1425301B8_q = 0x00006FFFFEC84210ULL;
-  static constexpr double k_c1425301B8_d = 6.0841853224637e-310; // 6.0841853224637e-310
   // image constant @ 0x1425301E8 (8 bytes)
   static constexpr uint64_t k_c1425301E8_q = 0x00006FFFFECF2880ULL;
   static constexpr double k_c1425301E8_d = 6.08418534480575e-310; // 6.08418534480575e-310

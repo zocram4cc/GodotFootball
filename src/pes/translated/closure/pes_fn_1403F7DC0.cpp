@@ -14,9 +14,6 @@ void pes_fn_1403E8870(PesState& s);
 void pes_fn_1403F7F40(PesState& s);
 
 void pes_fn_1403F7DC0(PesState& s) {
-  // image constant @ 0x14252F1C0 (8 bytes)
-  static constexpr uint64_t k_c14252F1C0_q = 0x00006FFFFF9D0E74ULL;
-  static constexpr double k_c14252F1C0_d = 6.0841860114855e-310; // 6.0841860114855e-310
   // image constant @ 0x14252F390 (8 bytes)
   static constexpr uint64_t k_c14252F390_q = 0x00006FFFFF9D0DE4ULL;
   static constexpr double k_c14252F390_d = 6.08418601147837e-310; // 6.08418601147837e-310
@@ -83,10 +80,7 @@ void pes_fn_1403F7DC0(PesState& s) {
     s.gpr[4] += 8; }
   goto L_1403F7E80;
   L_1403F7E7A:;
-  { uint64_t _t = (uint64_t)(k_c14252F1C0_q); PesDispatch _d = pes_dispatch_lookup(_t);
-    if (_d.fn == 0) pes_dispatch_missing(_t);
-    s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1403F7E80ULL, 8); _d.fn(s);
-    s.gpr[4] += 8; }
+  { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1403F7E80ULL, 8); s.gpr[0] = 0ULL; s.gpr[4] += 8; }
   L_1403F7E80:;
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[7])) & 32767ULL; s.zf = (_r == 0); }
   if (s.cond("nz")) goto L_1403F7EF9;

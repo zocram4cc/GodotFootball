@@ -50,8 +50,38 @@ class DataTables(unittest.TestCase):
             lines = [(0, "LEA", ["rsi", "[0x1425e7870]"]), (7, "LEA", ["r10", "[rsi + 4]"]),
                      (11, "LEA", ["r10", "[r10 + r11*4]"]), (15, "LEA", ["r10", "[r10 + 0x10]"])]
             defs = [{}, {"rsi": {0}}, {"r10": {1}}, {"r10": {2, 3}}]
+        class Text:  # 0x140388EA0: rcx = the word, r8 = the text less the word, so r8 + rcx is in the text
+            img = Body.img
+            lines = [(0, "LEA", ["rcx", "[0x14257c818]"]), (7, "MOV", ["r8", "r9"]), (10, "SUB", ["r8", "rcx"]),
+                     (13, "LEA", ["rdx", "[0x14257c864]"]), (20, "SUB", ["rdx", "rcx"])]
+            defs = [{}, {"rcx": {0}}, {"rcx": {0}, "r8": {1}}, {"rcx": {0}, "r8": {2}}, {"rcx": {0}, "r8": {2}, "rdx": {3}},
+                    {"rdx": {4}}]
+        self.assertEqual(g.xlate.image_origins(Text, "r8", 4), {g.xlate.DIFFERENCE})
+        self.assertEqual(g.xlate.image_origins(Text, "rdx", 5), set())
         self.assertEqual(g.xlate.image_origins(Body, "r10", 2), {0x1425E7874})
         self.assertEqual(g.xlate.image_origins(Body, "r10", 3), {0x1425E7874})
+
+    def test_a_label_behind_a_jump_is_decoded_and_a_cut_instruction_is_not(self):
+        import capstone
+        import pdata
+        at = 0x140001000
+        code = b"\xe9\x00\x10\x00\x00" + b"\x31\xc0\xc3"  # jmp far; label: xor eax, eax; ret
+
+        class Chunk(pdata.Pdata):
+            def __init__(self):
+                pass
+
+            def ranges_of(self, va):
+                return [(at, at + len(code))]
+
+            def read(self, va, n):
+                return code[va - at:va - at + n]
+        md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
+        held = lambda label: [i.address - at for i in Chunk().decode(md, at, label)]
+        self.assertEqual(held(None), [0])
+        self.assertEqual(held(at + 5), [0, 5, 7])
+        self.assertEqual(held(at + 2), [0])
+        self.assertEqual(held(at + 0x100), [0])
 
     def test_an_unguarded_jump_has_no_table_size(self):
         self.assertEqual(g.guard_count([(0, "MOV", ["r15d", "1"]), (6, "JMP", ["qword ptr [rax + r15*8]"])], 1), 0)

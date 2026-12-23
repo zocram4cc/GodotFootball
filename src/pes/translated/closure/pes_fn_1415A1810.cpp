@@ -22,9 +22,6 @@ void pes_fn_1415A1810(PesState& s) {
   // image constant @ 0x142530170 (8 bytes)
   static constexpr uint64_t k_c142530170_q = 0x00006FFFFEC76BD0ULL;
   static constexpr double k_c142530170_d = 6.08418531975385e-310; // 6.08418531975385e-310
-  // image constant @ 0x1425301B8 (8 bytes)
-  static constexpr uint64_t k_c1425301B8_q = 0x00006FFFFEC84210ULL;
-  static constexpr double k_c1425301B8_d = 6.0841853224637e-310; // 6.0841853224637e-310
   // image constant @ 0x1425301E8 (8 bytes)
   static constexpr uint64_t k_c1425301E8_q = 0x00006FFFFECF2880ULL;
   static constexpr double k_c1425301E8_d = 6.08418534480575e-310; // 6.08418534480575e-310
@@ -40,9 +37,6 @@ void pes_fn_1415A1810(PesState& s) {
   // image constant @ 0x1425302A0 (8 bytes)
   static constexpr uint64_t k_c1425302A0_q = 0x00006FFFFEC818D0ULL;
   static constexpr double k_c1425302A0_d = 6.08418532194197e-310; // 6.08418532194197e-310
-  // image constant @ 0x1425302A8 (8 bytes)
-  static constexpr uint64_t k_c1425302A8_q = 0x00006FFFFEC86540ULL;
-  static constexpr double k_c1425302A8_d = 6.08418532290876e-310; // 6.08418532290876e-310
   // image constant @ 0x1425302B0 (8 bytes)
   static constexpr uint64_t k_c1425302B0_q = 0x00006FFFFEC85C70ULL;
   static constexpr double k_c1425302B0_d = 6.0841853227973e-310; // 6.0841853227973e-310
@@ -61,9 +55,6 @@ void pes_fn_1415A1810(PesState& s) {
   // image constant @ 0x1425302D8 (8 bytes)
   static constexpr uint64_t k_c1425302D8_q = 0x00006FFFFEC7B440ULL;
   static constexpr double k_c1425302D8_d = 6.08418532067005e-310; // 6.08418532067005e-310
-  // image constant @ 0x1425302E0 (8 bytes)
-  static constexpr uint64_t k_c1425302E0_q = 0x00006FFFFEC83370ULL;
-  static constexpr double k_c1425302E0_d = 6.08418532227873e-310; // 6.08418532227873e-310
   // image constant @ 0x142530300 (8 bytes)
   static constexpr uint64_t k_c142530300_q = 0x00006FFFFEC74DF0ULL;
   static constexpr double k_c142530300_d = 6.084185319376e-310; // 6.084185319376e-310
