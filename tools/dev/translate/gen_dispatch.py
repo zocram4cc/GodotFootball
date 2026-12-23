@@ -18,6 +18,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stubs as stub_table  # noqa: E402
 
 
+CODE = (0x140001000, 0x15B952000)  # the image's code, .text to the end of the packer's .impdata
+
+# A word behind a call instruction (E8 rel32, or FF /2 of 2 to 7 bytes) is a return address; any other word in the code is a jump's target.
+RET_JUMPS = """static bool pes_behind_call(const PesState& s, uint64_t t) {
+  if (s.rd(t - 5, 1) == 0xE8) return true;
+  for (int n = 2; n <= 7; ++n)
+    if (s.rd(t - n, 1) == 0xFF && (s.rd(t - n + 1, 1) >> 3 & 7) == 2) return true;
+  return false;
+}
+bool pes_ret_jumps(const PesState& s, uint64_t t, bool at_entry_depth) {
+  if (t < 0x%XULL || t >= 0x%XULL) return !at_entry_depth && t != 0;
+  return !pes_behind_call(s, t);  // a target the layer lacks is named by pes_dispatch_missing, not taken for a return
+}""" % CODE
+
+
 def norm(vas):
     return sorted({"0x" + v.lower().replace("0x", "").upper() for v in vas})
 
@@ -59,7 +74,11 @@ def text(vas, native=None):
     L.append("}")
     L.append("void (*pes_dispatch_missing_handler)(uint64_t) = nullptr;")
     L.append("void (*pes_dispatch_throw_handler)(uint64_t) = nullptr;  // THROW_DISPATCH: a C++ throw instead of abort (tests)")
+    L.append("PesState* pes_dispatch_state = nullptr;")
+    L.append(RET_JUMPS)
     L.append("void pes_dispatch_missing(uint64_t t) {")
+    L.append("  if (pes_dispatch_state)")
+    L.append("    if (const PesDispatch d = pes_dispatch_lookup(t); d.fn) return d.fn(*pes_dispatch_state);")
     L.append("  if (pes_survey_armed()) pes_survey_note(t, __builtin_return_address(0));")
     L.append("  if (pes_dispatch_missing_handler) pes_dispatch_missing_handler(t);  // a recovery: must not return (the FixDemo rig longjmps)")
     L.append("  if (pes_survey_armed()) return;")
