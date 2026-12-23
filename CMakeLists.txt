@@ -109,7 +109,7 @@ if(NOT _pes_frame_layer AND PES_EXE)
                     BYPRODUCTS ${_pes_frame_layer} USES_TERMINAL VERBATIM)
 endif()
 if(_pes_frame_layer)
-  add_executable(pes_match apps/pes_match.cpp apps/pes_match_debug.cpp src/pes/vfs.cpp src/pes/cpk.cpp)
+  add_executable(pes_match apps/pes_match.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_popups.cpp src/pes/vfs.cpp src/pes/cpk.cpp)
   if(TARGET pes_layer)
     set_target_properties(pes_match PROPERTIES EXCLUDE_FROM_ALL ON)
     add_dependencies(pes_match pes_layer)
@@ -120,7 +120,9 @@ if(_pes_frame_layer)
   target_link_options(pes_match PRIVATE -static-pie LINKER:--wrap=_Z19pes_dispatch_lookupm LINKER:--wrap=_Z20pes_dispatch_missingm LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState
                       LINKER:--wrap=_Z16pes_fn_140A3DC40R8PesState
+                      LINKER:--wrap=_Z16pes_fn_140E5A870R8PesState LINKER:--wrap=_Z16pes_fn_140E8FAF0R8PesState
                       LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState
+                      LINKER:--wrap=_Z16pes_fn_141B4B560R8PesState
                       LINKER:--wrap=_Z24pes_service_fs_op_createR8PesState LINKER:--wrap=_Z25pes_service_fs_op_destroyR8PesState)
   set_target_properties(pes_match PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
 endif()

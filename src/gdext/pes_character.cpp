@@ -50,7 +50,11 @@ constexpr const char* REFEREE_SLEEVE_MATERIAL = "uni_referee_sleeve";
 constexpr const char* COMMON_TEXTURE_DIR = "Asset/model/character/common/sourceimages/#windx11/";
 constexpr const char* UNIFORM_SHADER = "res://shaders/pes_uniform.gdshader";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
+constexpr const char* LINEAR_BASE_ROLE = "Base_Tex_LIN";  // the *_Constant_NDR techniques: not decoded
+constexpr const char* KIT_PLACEHOLDER = "dummy_kit";      // a whole body's Suit (boots pack) wears the team's kit atlas
 constexpr const char* PRESET_PARAM = "MatParamIndex_0";
+constexpr const char* CONSTANT_SHADER = "res://shaders/pes_constant.gdshader";
+constexpr const char* CONSTANT_BLEND_SHADER = "res://shaders/pes_constant_blend.gdshader";
 // The cloth presets PES writes over the fmdl's (0x141A87F50) for a kit whose fabric number is 0.
 // ponytail: that number ([unit+0xcc]) is not read, so every kit has these; the others differ by at most 0.016 in F0
 // and in the wrap weight of the pants.
@@ -230,6 +234,9 @@ Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot) {
   for (const auto& [role, ti] : fm.textures)
     if (role == BASE_ROLE && ti >= 0 && ti < int(m.textures.size()) && !pes::IsPlaceholderTexture(Lower(TextureStem(m.textures[ti].filename))))
       skin.clear();
+  for (const auto& [role, ti] : fm.textures)
+    if (wholeBody_ && role == BASE_ROLE && ti >= 0 && ti < int(m.textures.size()) && Lower(TextureStem(m.textures[ti].filename)) == KIT_PLACEHOLDER)
+      skin = kitAtlasPath_;
   if (Ref<Material> pes = MakeTechniqueMaterial(m, fm, skin); pes.is_valid()) return pes;
   if (!skin.empty())
     if (const CachedTexture* tex = LoadTexturePath(skin)) mat->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, tex->gpu);
@@ -237,11 +244,6 @@ Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot) {
     if (texIndex < 0 || texIndex >= int(m.textures.size())) continue;
     const std::string stem = Lower(TextureStem(m.textures[texIndex].filename));
     const bool base = role.find("Base_Tex") != std::string::npos || EndsWith(role, "_SRGB");
-    // A whole body's Suit (the boots pack's dummy_kit placeholder) wears the team's kit atlas.
-    if (base && wholeBody_ && stem == "dummy_kit") {
-      if (const CachedTexture* kit = LoadTexturePath(kitAtlasPath_)) mat->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, kit->gpu);
-      continue;
-    }
     if ((base && !skin.empty()) || pes::IsPlaceholderTexture(stem)) continue;  // dummy_nrm / dummy_srm
     const bool normal = role.find("NormalMap") != std::string::npos || EndsWith(stem, "_nrm");
     const bool spec = role.find("SpecularMap") != std::string::npos || EndsWith(stem, "_srm");
@@ -296,6 +298,9 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"fox3DDF_Blin", "res://shaders/pes_blin.gdshader", false},
       {"pes3DDF_Eye", "res://shaders/pes_eye.gdshader", false},
       {"pes3DDF_Hair2", "res://shaders/pes_hair.gdshader", false},
+      {"fox3DFW_Constant_NDR", CONSTANT_BLEND_SHADER, false},
+      {"fox3DFW_ConstantSRGB_NDR", CONSTANT_BLEND_SHADER, false},
+      {"fox3DFW_ConstantSRGB_NDR_Solid", CONSTANT_SHADER, false},
   };
   const TechniqueShader* ts = nullptr;
   for (const auto& t : SHADERS)
@@ -311,7 +316,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
     if (name == PRESET_PARAM) SetMaterialPreset(vfs_, mat.ptr(), int(v.x));
   for (const auto& [role, ti] : fm.textures) {
     if (ti < 0 || ti >= int(m.textures.size())) continue;
-    const bool base = role == BASE_ROLE;
+    const bool base = role == BASE_ROLE || role == LINEAR_BASE_ROLE;
     std::string path = base && !baseOverride.empty() ? baseOverride : "";
     if (path.empty()) {
       if (pes::IsPlaceholderTexture(Lower(TextureStem(m.textures[ti].filename)))) continue;  // dummy stand-ins
@@ -324,8 +329,13 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
     if (t.is_null()) continue;
     mat->set_shader_parameter(ToGd(role), t);
     mat->set_shader_parameter(ToGd("has_" + role), true);
-    if (base)
-      if (const CachedTexture* c = LoadTexturePath(path)) mat->set_shader_parameter("alpha_tested", c->hasAlpha);
+    if (base || role == LINEAR_BASE_ROLE)
+      if (const CachedTexture* c = LoadTexturePath(path)) {
+        mat->set_shader_parameter("alpha_tested", c->hasAlpha);
+        // Nothing to blend: drawn solid, so that the parts of the body hide each other by depth.
+        if (!c->hasAlpha && ts->shader == CONSTANT_BLEND_SHADER)
+          mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_SHADER));
+      }
   }
   // The engine-bound skin replaces a Base role the fmdl may not even name.
   if (!baseOverride.empty()) mat->set_shader_parameter(BASE_ROLE, LayeredTexture(baseOverride));
@@ -558,14 +568,21 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
       ++dropped_;
       continue;
     }
-    auto& mat = materials[mesh.materialIndex];
-    if (mat.is_null()) mat = MakeMaterial(*model, mesh.materialIndex, kitSlot);
+    // Two meshes of one material may differ in the two-sided flag, which PES's unlit shader follows.
+    const bool twoSided = mesh.alphaFlags & pes::FmdlMesh::TWO_SIDED;
+    auto& mat = materials[mesh.materialIndex * 2 + (twoSided ? 1 : 0)];
+    if (mat.is_null()) {
+      mat = MakeMaterial(*model, mesh.materialIndex, kitSlot);
+      if (Ref<ShaderMaterial> sm = mat; sm.is_valid()) sm->set_shader_parameter("two_sided", twoSided);
+    }
     Ref<ArrayMesh> am = MakeMesh(mesh, jointOfBone, &unbound_);
     am->surface_set_material(0, mat);
     MeshInstance3D* mi3d = memnew(MeshInstance3D);
     mi3d->set_name(ToGd("mesh_" + part + "_" + std::to_string(mi)));
     mi3d->set_meta("part", ToGd(part));
     mi3d->set_mesh(am);
+    if (mesh.shadowFlags & pes::FmdlMesh::CASTS_NO_SHADOW)
+      mi3d->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
     skeleton_->add_child(mi3d);
     const bool still = !onHand && OnStaticBone(*model, mesh);
     if (!still) mi3d->set_skin(skin);
