@@ -1889,6 +1889,14 @@ def capstone_decode(image_path, va):
             for i in pdata_of(image_path).decode(md, va) or []]
 
 
+def body_holding(image_path, va):
+    """capstone_decode of the function that holds va past its entry: a jump into the middle of a body (a 64-bit jump table, a
+    jump across the chunks of a split function). [] if va is no instruction of one."""
+    start = pdata_of(image_path).containing(va)
+    lines = capstone_decode(image_path, start) if start and start != va else []
+    return lines if any(a == va for a, _, _ in lines) else []
+
+
 def rip_operand(op, next_addr):
     """op with its [rip + disp] as the absolute [0x..] VA; next_addr is the address after the instruction."""
     m = re.search(r"rip\s*([+-])\s*(0x[0-9a-f]+|\d+)", op.lower())
@@ -2114,7 +2122,7 @@ def stub_lines(do):
 
 
 # Instructions with no architectural effect on the state a translated function carries (cache hint, spin-loop hint).
-IGNORED_MNEMONICS = ("PREFETCHT0", "PREFETCHT1", "PREFETCHT2", "PREFETCHNTA", "PAUSE")
+IGNORED_MNEMONICS = ("PREFETCHT0", "PREFETCHT1", "PREFETCHT2", "PREFETCHNTA", "PREFETCHW", "PAUSE")
 
 
 def loud_unhandled(line):
@@ -2168,9 +2176,21 @@ def emit_function(em, va, lines, labels, jmpreg, pilot, stubs=None):
         elif m in ("STOSB", "STOSW", "STOSD", "STOSQ", "MOVSB", "MOVSW", "MOVSD", "MOVSQ", "LODSB", "LODSW", "LODSD", "LODSQ") and \
                 not any(":" in o for o in ops):  # a segment override on one is decode noise: Windows x64 code has none
             out = em.do_string(m, rep=False)
-        elif m == "INT3":
+        elif m == "INT3" or (m == "INT" and ops == ["0x29"]):
             # A trap: the harness stops (and excludes) any case that reaches one, so reaching it here is a loud abort.
+            # INT 0x29 is __fastfail: PES's process ends there too.
             out = ["__builtin_trap();"]
+        elif m == "CPUID":
+            # This machine's answer, which is PES's on it: it branches on the SSE3 bit of leaf 1 (1422D248C, for MXCSR's DAZ).
+            out = ["{ unsigned _a, _b, _c, _d; __cpuid_count((uint32_t)s.gpr[0], (uint32_t)s.gpr[1], _a, _b, _c, _d);"
+                   " s.gpr[0] = _a; s.gpr[3] = _b; s.gpr[1] = _c; s.gpr[2] = _d; }"]
+        elif m == "RDTSC":
+            out = ["{ uint64_t _t = __builtin_ia32_rdtsc(); s.gpr[0] = (uint32_t)_t; s.gpr[2] = _t >> 32; }"]
+        elif m == "STMXCSR":
+            # The thread's own MXCSR: the translated float code runs under it, as PES's does.
+            out = [em.mem_store(ops[0], "_mm_getcsr()", 32, None)]
+        elif m == "LDMXCSR":
+            out = ["_mm_setcsr((uint32_t)(%s));" % em.mem_val(ops[0], 32, None)]
         elif m in ("DIV", "IDIV"):
             out = em.do_div(m, ops)
         elif m in CCMAP or m in ("RET", "CALL", "JMP", "LOOP", "JRCXZ"):
@@ -2231,16 +2251,25 @@ def translate_one(image_path, asm_text, va, pilot, capstone_fallback=True,
                   stubs=None):
     img = Image(image_path)
     lines = parse_lines(asm_text)
+    v = va if isinstance(va, int) else int(va, 16)
+    start = v  # the function the decoded body belongs to
     if not lines and capstone_fallback:
-        v = va if isinstance(va, int) else int(va, 16)
         lines = capstone_decode(image_path, v)
+        if not lines:
+            lines, start = body_holding(image_path, v), pdata_of(image_path).containing(v)
     if not lines:
         return None, ["// EMPTY: no instructions at %s" % va]
-    v = va if isinstance(va, int) else int(va, 16)
-    lines = resolve_rip(lines, image_path, v)
+    lines = resolve_rip(lines, image_path, start)
     labels, jmpreg = prepass(lines, img)
+    # The body is emitted in address order: an entry that is not its lowest address (a chunk below the function, a label) is
+    # jumped to (1440D2670's switch table is a chained chunk below it, so the body began with the table's bytes).
+    enter = lines[0][0] != v
+    if enter:
+        labels.add(v)
     em = Emitter(img, va, pilot)
     body = emit_function(em, va, lines, labels, jmpreg, pilot, stubs)
+    if enter:
+        body.insert(0, "goto L_%X;" % v)
     LIVE_RO[va] = em.live_ro
     # tail jumps to in-set VAs: fill from the sibling set
     out = []

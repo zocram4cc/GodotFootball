@@ -401,6 +401,10 @@ def taken_functions(image, va):
         for m in LEA_RIP.finditer(code, 0, len(code) - 4):
             at = begin + m.end() + 4
             target = at + int.from_bytes(code[m.end():m.end() + 4], "little", signed=True)
+            # The protector splits an address in two (`lea rax, [rip + d]; lea rax, [rax + d2]`, 144082DC1): the sum is it.
+            add, reg = code[m.end() + 4:m.end() + 11], code[m.end() - 1] >> 3 & 7
+            if len(add) == 7 and add[0] & 0xF8 == 0x48 and add[1] == 0x8D and add[2] == 0x80 | reg << 3 | reg:
+                target += int.from_bytes(add[3:], "little", signed=True)
             if driver.CODE_LO <= target < driver.CODE_HI:
                 if entries.is_boundary(target):  # a leaf has no .pdata entry (0x1406479C0, passed as a comparator)
                     out.add(target)
@@ -413,8 +417,93 @@ def taken_functions(image, va):
     return out
 
 
-# Functions a captured frame entered that no held code takes the address of: methods of objects built by code outside the scope.
-OBSERVED = ("0x141AEBC50",)  # slot 1 of the vtable 0x142AB9188 (clippush pid2108145/seq5017, ringw2 pid861979/seq7321)
+def pointer_run(img, entries, at, jump_table=0):
+    """The functions in the run of code pointers that starts at `at`; of a jump table of jump_table entries, every
+    address, labels inside a body included.
+    ponytail: a table with other fields between its pointers is read to the first of them."""
+    out = set()
+    end = at + 8 * jump_table if jump_table else xlate.COMPUTED_RET_RANGES[0][0]
+    while driver.CODE_HI <= at <= end - 8 and at % 8 == 0:
+        entry = int.from_bytes(img.read(at, 8), "little")
+        if not driver.CODE_LO <= entry < driver.CODE_HI:
+            break
+        if jump_table or entries.is_boundary(entry):
+            out.add(entry)
+        at += 8
+    return out
+
+
+def guard_count(lines, k):
+    """The table entries the `cmp idx, N; ja` before lines[k] admits; 0 without one. Adjacent jump tables form one run of
+    pointers, so only a guard says where this one ends."""
+    for i in range(k - 2, max(k - 7, -1), -1):
+        _, mnemonic, ops = lines[i]
+        if mnemonic == "CMP" and len(ops) == 2 and lines[i + 1][1] == "JA" and xlate.is_imm(ops[1]):
+            return xlate.imm_val(ops[1]) + 1
+    return 0
+
+
+# A rip-relative operand, or one with an image-relative displacement (`[r10 + rax*8 + 0x3449db0]`, r10 the image's base).
+RIP_OPERAND = re.compile(r"\[rip ([+-]) (0x[0-9a-f]+)\]")
+FAR_DISPLACEMENT = re.compile(r"\+ (0x[0-9a-f]{7,})\]")
+
+
+def data_targets(image, va):
+    """What the initialised data tables va's code references hold: at a rip-relative address of a writable section
+    (read-only ones are taken_functions'), or at an image-relative displacement of any data section. A table jumped
+    through holds labels too; any other holds functions.
+    ponytail: each label is a whole copy of its body; a `switch` in xlate for 64-bit tables would drop the own-body ones."""
+    import capstone
+    img, entries, out = xlate.Image(image), xlate.pdata_of(image), set()
+    lines = xlate.capstone_decode(image, va)
+    for k, (address, mnemonic, ops) in enumerate(lines):
+        for op in ops:
+            if "[" not in op:
+                continue
+            rip = RIP_OPERAND.search(op)
+            if rip:
+                size = lines[k + 1][0] - address if k + 1 < len(lines) else 0
+                if not 0 < size <= xlate.MAX_INSN_BYTES:  # the last instruction before a gap
+                    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
+                    size = next(md.disasm(img.read(address, xlate.MAX_INSN_BYTES), address)).size
+                at = address + size + (-1 if rip[1] == "-" else 1) * int(rip[2], 16)
+                if not (driver.CODE_HI <= at < xlate.COMPUTED_RET_RANGES[0][0] and img.writable(at)):
+                    continue
+            else:
+                far = FAR_DISPLACEMENT.search(op)
+                if not far:
+                    continue
+                at = xlate.BASE + int(far[1], 16)
+            out |= pointer_run(img, entries, at, guard_count(lines, k) if mnemonic == "JMP" else 0)
+    return out
+
+
+# What a captured frame entered that the walk does not reach: a function or a label, or a data slot whose whole run of
+# code pointers is taken (a vtable of an object built by code outside the walked set).
+OBSERVED = (
+    "0x141AEBC50",  # slot 1 of the vtable 0x142AB9188 (clippush pid2108145/seq5017, ringw2 pid861979/seq7321)
+    # the four wrappers of the listener dispatch: no pointer to them is in the image
+    "0x141B4F930", "0x141B4C770", "0x141B4CEA0", "0x141B500F0",
+    "0x140435EF0", "0x140435B30",  # no pointer to them is in the image
+    "0x1400C15B0", "0x1400C1660", "0x1400C18C0",  # slots 0x1429B9DB8..0x1429B9E00, which no code addresses
+    # labels inside split bodies (1400BD5C0, 1400BCB66, 14008D680), entered through pointers
+    "0x1400BD605", "0x1400BCBC8", "0x1400BCB66", "0x1400BCC0F", "0x14008D6AA",
+    # the vtables of 140A14280 140A141C0 140A13FA0 140A13D20 140A13BC0 140A13A00 140A13750 (reached from 140A0D190)
+    "0x142640660", "0x1426406B0", "0x1426407A0", "0x1426407C8", "0x142640840", "0x142640818", "0x1426408B8",
+    "0x142597020",  # the vtable of 14041E2B0, built by 14041E1B0
+    # methods of vtables whose constructors only a taken address reaches, and a taken address is followed once
+    "0x1420D3310", "0x1420D5BE0", "0x1420E1E40",
+    "0x140BFD5C0",  # a method many vtables share
+)
+
+
+def observed(image):
+    img, entries = xlate.Image(image), xlate.pdata_of(image)
+    out = set()
+    for va in OBSERVED:
+        at = int(va, 16)
+        out |= {"0x%X" % t for t in pointer_run(img, entries, at)} if at >= driver.CODE_HI else {va}
+    return out
 
 
 def whole(image):
@@ -428,12 +517,12 @@ def whole(image):
         universe = json.load(f)["functions"]
     # A function's entry may only jump to its body, which the packer moved to its own section.
     spans = [(driver.CODE_LO, driver.CODE_HI)] + xlate.COMPUTED_RET_RANGES
-    entries = xlate.pdata_of(image)
+    entries, image_file = xlate.pdata_of(image), xlate.Image(image)
     todo = ["0x" + f[-len("140000000.cpp"):-len(".cpp")] for f in glob.glob(os.path.join(ROOT, "*", "pes_fn_*.cpp"))]
     todo += ["0x" + va.upper() for va, row in universe.items() if row.get("scope") == "in"]
-    called = set(OBSERVED)
+    called = observed(image)
     todo += called
-    held, undecoded, split = set(), set(), set()
+    held, undecoded, split, scanned = set(), set(), set(), set()
     followed = False
     while todo:
         while todo:
@@ -443,6 +532,10 @@ def whole(image):
             # Conditional tail jumps count in the plain code only: the packer's bodies are full of opaque branches into data.
             plain = int(va, 16) < driver.CODE_HI
             calls = (driver.direct_transfers.__wrapped__ if va in split else driver.direct_transfers)(image, va, conditional=plain)
+            if not plain:  # but one to a plain function after int3 padding is a real tail call (to the thunk 140E4ABF0)
+                calls = calls + tuple(c for c in driver.direct_transfers(image, va, conditional=True) or ()
+                                      if c[0] in xlate.CCMAP and driver.CODE_LO <= c[1] < driver.CODE_HI
+                                      and entries.is_boundary(c[1]) and image_file.read(c[1] - 1, 1) == b"\xCC")
             if not calls and not xlate.capstone_decode(image, int(va, 16)):
                 undecoded.add(va)  # an address that starts no function: a bad universe row, or a jump into data behind a dead end
                 continue
@@ -461,10 +554,22 @@ def whole(image):
         held -= split
         undecoded -= split
         todo = sorted(split)
-        if not todo and not followed:
-            followed = True
-            called |= {"0x%X" % t for va in held for t in taken_functions(image, int(va, 16))}
-            todo = sorted(called - held)
+        if not todo:
+            # Taken addresses once; the data tables of everything held, until they name nothing new.
+            found = set()
+            if not followed:
+                followed = True
+                found = {"0x%X" % t for va in held for t in taken_functions(image, int(va, 16))}
+            found |= {"0x%X" % t for va in held - scanned for t in data_targets(image, int(va, 16))}
+            scanned |= held
+            called |= found
+            todo = sorted(found - held - undecoded)
+        if not todo:
+            # A jump into the middle of a body: translated as that body, entered at the label.
+            labels = {va for va in undecoded if xlate.body_holding(image, int(va, 16))}
+            undecoded -= labels
+            held |= labels
+            todo = sorted({"0x%X" % entries.containing(int(va, 16)) for va in labels} - held - undecoded)
     members, failed = {}, {}
     for va in sorted(held):
         try:
