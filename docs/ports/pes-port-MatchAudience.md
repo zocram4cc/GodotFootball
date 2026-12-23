@@ -50,7 +50,7 @@ each; the pointer table of stride 0x70 lists them in model order):
 - The baked matrices of `sit_idle01_loop` frame 71 differ from PES's buffer by at most 0.08 degrees and 1.3 mm; 29 of the 58
   distinct poses in the capture match one clip frame within 0.5 degrees, 47 within 2 (the rest are cross-fades between clips).
 
-How PES shares these poses (read from the capture, not ported): a person is one of 157 crowd models, and everybody of one model is
+How PES shares these poses (read from the capture): a person is one of 157 crowd models, and everybody of one model is
 in the same pose. Groups of models: four of 25 (seated quads) and four of 14 (standing quads), picked by the quad's support value
 (`0x141a3ea30`: home or away, loyal or not), then one of 3 small ones. Seated idle plays `sit_idle*` from the `idole.xml` anime set
 (`animeSet/audi_animeset.bin`: 16 orders, each a graph in `transitionTable/audi_transition.bin` with loop counts and 30-60 frame
@@ -58,21 +58,25 @@ cross-fades), about half of them mirrored (left and right swapped).
 
 ## Open, with the next step for each
 
-- Idle like PES: give each person a slot of his group's 25 (14 standing), walk the order's transition graph into a per-slot timeline,
-  mirror half. Today each person loops one `sit_idle` clip from his own phase, standing quads sit too, and no clip is mirrored.
+- Pose groups, as built now: per side 25 models on seated quads and 14 on standing ones, everybody of one model in one pose,
+  odd models mirrored; each walks its order's graph (loop counts, cross-fades) from `idole.xml`, and from `get_goal_level3` /
+  `lost_goal_level3` at a goal, back to `idole` at the graph's end. Inferred: models 0-24 take orders 0-11 round, 25-38 orders
+  12-15; which model a person is; which half is mirrored; a delay of up to a second after the goal. Open: PES picks the group
+  by the quad's support value too (`0x141a3ea30`, loyal or not) and has one of 3 small models (next: port that pick), and the
+  other anime sets (chances, fouls, kick-off), which its sound events start.
 - Frame rate of the motions: 60 a second is assumed. Next: read the frame counter of one instance's player across two captures.
-- Goal reaction: PES starts it from the sound event (`mob_anime_control.xml`: `SE_H_GL_*`/`SE_A_GL_*` -> `get_goal_level3` /
-  `lost_goal_level3`); ours still starts when the ball crosses the line, so it fires again in a replay and for a disallowed goal.
-  Next: take the goal's frame from branch MatchAudio (`MatchFrame::sound.status_changed != 0 && sound.status == 3`, PES's
-  MATCH_STATUS record), then play the `get_goal_level3` orders instead of the `stand_goal` loops.
-- Light on the crowd is flat: no normal map, no shading between body parts, no roof shadow, and the colour maths is on linear
-  values. Next: port what `Crowd_InstancingModelDeferred_High` writes (normal from `au_h_nrm`, SRM) and decode the finished colour
-  as docs/ports/pes-port-MatchGround.md does.
+- Goal reaction: starts on PES's own goal (`MatchFrame::sound`: a status change to 3, `PesMatch::goal_scorer`), once: the same
+  change is recorded again as play goes on at the kick-off (ball on the spot, skipped), and a replay records none (on a recording
+  of frames 1-4500 the events are 1423 and 4399).
+- Light: the crowd now takes PES's one light (`pes_light.gdshaderinc`): colour on the encoded texels, normal from `au_h_nrm`,
+  roughness, specular and translucency from `au_h_srm` as `Crowd_InstancingModelDeferred_High` writes them, preset
+  `MatParamIndex_0` = 10 of the fmdl. Open: the upper half's normals come from a cell per cloth and face variant and the first
+  cell stands for all (next: trace the vertex shader's variant index); no occlusion, and the roof's shadow is Godot's.
 - Far crowd: `au_Low` and PES's switch distance (ours is 30 m). Next: read `CrowdRenderingSettings`.
 - Layout: the area file has two support columns; the captured exhibition match used column 0 (no away section), as here.
 - The team shirt is PES's composite of the kit (`AudienceTextureCompositor`); here the kit's first colour. Next: port the composite.
 - Not ported: chairs, stand flags, choreography cards, PES's random seed, the per-model cloth flags.
 
-## Cost (RX 6900 XT, 1920x1080, 45,506 people)
+## Cost (RX 6900 XT, 1920x1080, 45,506 people, lit, in pose groups)
 
-GPU render time, crowd shown / hidden: broadcast camera 2.4 / 2.7 ms (within noise), goal-end view 6.1 / 2.4 ms. 60 fps held.
+GPU render time, crowd shown / hidden: broadcast camera 7.6 / 5.5 ms, goal-end view 10.6 / 4.2 ms. 60 fps held.

@@ -1,7 +1,10 @@
 #include "pes/audience.hpp"
 
+#include "pes/inflate.hpp"
+
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <numbers>
 
@@ -138,6 +141,135 @@ std::optional<std::vector<HavokBone>> ParseHavokSkeleton(std::span<const uint8_t
   return out;
 }
 
+std::optional<std::map<std::string, std::string>> ParseAnimePack(std::span<const uint8_t> blob, std::string* error) {
+  const auto data = UnwrapWesys(blob, "audience anime pack", error);
+  if (!data) return std::nullopt;
+  Reader r{*data};
+  std::map<std::string, std::string> files;
+  const uint32_t count = r.At<uint32_t>(0);
+  for (uint32_t i = 0; i < count && r.ok; ++i) {
+    const uint32_t at = r.At<uint32_t>(8 + 12 * i), size = r.At<uint32_t>(12 + 12 * i);
+    size_t name = r.At<uint32_t>(16 + 12 * i);
+    if (size_t(at) + size > data->size()) r.ok = false;
+    if (!r.ok) break;
+    std::string key;
+    while (name < data->size() && (*data)[name]) key += char((*data)[name++]);
+    files[key] = std::string(data->begin() + at, data->begin() + at + size);
+  }
+  if (!r.ok) {
+    if (error) *error = "audience anime pack ends inside its own tables";
+    return std::nullopt;
+  }
+  return files;
+}
+
+namespace {
+
+// The value of attribute `name` in one XML tag.
+std::string Attribute(std::string_view tag, std::string_view name) {
+  const std::string key = " " + std::string(name) + "=\"";
+  const size_t at = tag.find(key);
+  if (at == std::string_view::npos) return {};
+  const size_t from = at + key.size(), to = tag.find('"', from);
+  return to == std::string_view::npos ? std::string() : std::string(tag.substr(from, to - from));
+}
+int Number(std::string_view tag, std::string_view name) { return std::atoi(Attribute(tag, name).c_str()); }
+
+// Calls `each` with every tag of the XML, without its brackets.
+template <typename F>
+void Tags(const std::string& xml, F each) {
+  for (size_t at = xml.find('<'); at != std::string::npos; at = xml.find('<', at + 1)) {
+    const size_t end = xml.find('>', at);
+    if (end == std::string::npos) return;
+    each(std::string_view(xml).substr(at + 1, end - at - 1));
+  }
+}
+
+}  // namespace
+
+std::vector<AnimeOrder> ParseAnimeSet(const std::string& xml) {
+  std::vector<AnimeOrder> orders;
+  Tags(xml, [&](std::string_view tag) {
+    if (!tag.starts_with("Order ")) return;
+    const int model = Number(tag, "Model");
+    if (model < 0 || model > 255) return;
+    if (size_t(model) >= orders.size()) orders.resize(model + 1);
+    orders[model] = {Attribute(tag, "Transition"), Number(tag, "BlendFrame")};
+  });
+  return orders;
+}
+
+std::map<std::string, std::array<std::string, 2>> ParseAnimeControl(const std::string& xml) {
+  std::map<std::string, std::array<std::string, 2>> control;
+  Tags(xml, [&](std::string_view tag) {
+    if (tag.starts_with("Data ")) control[Attribute(tag, "Sound")] = {Attribute(tag, "Home"), Attribute(tag, "Away")};
+  });
+  return control;
+}
+
+std::vector<AnimeNode> ParseTransition(const std::string& xml) {
+  std::vector<AnimeNode> nodes;
+  std::vector<std::vector<int>> ends;  // by id
+  std::map<int, int> byId;
+  Tags(xml, [&](std::string_view tag) {
+    if (tag.starts_with("Node ")) {
+      byId[Number(tag, "Id")] = int(nodes.size());
+      nodes.emplace_back();
+      ends.emplace_back();
+    } else if (nodes.empty()) {
+      return;
+    } else if (tag.starts_with("Connector ")) {
+      ends.back().push_back(Number(tag, "End"));
+    } else if (tag.starts_with("Anime ")) {
+      AnimeNode& n = nodes.back();
+      n.clip = Attribute(tag, "Name");
+      n.blendFrames = Number(tag, "BlendFrame");
+      n.loopMin = std::max(1, Number(tag, "LoopMin"));
+      n.loopMax = std::max(n.loopMin, Number(tag, "LoopMax"));
+    }
+  });
+  for (size_t i = 0; i < nodes.size(); ++i)
+    for (const int id : ends[i])
+      if (const auto it = byId.find(id); it != byId.end()) nodes[i].next.push_back(it->second);
+  return nodes;
+}
+
+namespace {
+
+// Takes one of the current node's ways on, at `at`; false when it leads nowhere with a clip.
+bool Step(AnimePlayer& p, const std::vector<int>& clips, const std::vector<int>& lengths, double at) {
+  const AnimeNode& here = (*p.graph)[p.node];
+  if (here.next.empty()) return false;
+  Rng rng{p.seed};
+  const int node = here.next[rng.Next() % here.next.size()];
+  const uint32_t roll = rng.Next();
+  p.seed = rng.x;
+  const AnimeNode& next = (*p.graph)[node];
+  const int clip = clips[node];
+  if (clip < 0 || lengths[clip] <= 0) return false;
+  p.node = node;
+  p.from = p.clip, p.fromStart = p.start;
+  p.clip = clip, p.start = at, p.blend = next.blendFrames;
+  p.end = at + double(lengths[clip]) * (next.loopMin + int(roll % uint32_t(next.loopMax - next.loopMin + 1)));
+  return true;
+}
+
+}  // namespace
+
+void AnimePlayer::Play(const std::vector<AnimeNode>& g, const std::vector<int>& clips, const std::vector<int>& lengths,
+                       double now, double blendFrames) {
+  if (g.empty()) return;
+  graph = &g;
+  node = 0;
+  if (Step(*this, clips, lengths, now)) blend = blendFrames;
+}
+
+bool AnimePlayer::Advance(const std::vector<int>& clips, const std::vector<int>& lengths, double now) {
+  while (graph && now >= end)
+    if (!Step(*this, clips, lengths, end)) return false;
+  return graph != nullptr;
+}
+
 std::vector<AudienceSeat> AudienceSeatsOf(std::span<const AudienceRow> rows, int layout, int models) {
   // Facing per side as PES sets it (0x141ad09e6): towards the pitch.
   constexpr float pi = std::numbers::pi_v<float>;
@@ -170,6 +302,7 @@ std::vector<AudienceSeat> AudienceSeatsOf(std::span<const AudienceRow> rows, int
         if (standing) seat.pos = Lerp(seat.pos, Lerp(fromNext, toNext, (offset + float(s)) / float(n)), float(rng.Next() % 10) * kStandingJitter);
         seat.pos.y -= kSink_m;
         seat.yaw = kYaw[row.side];
+        seat.standing = standing;
         seat.block = row.block;
 
         int model = models > 0 ? int(rng.Next() % uint32_t(models)) : 0;
