@@ -180,6 +180,40 @@ TEST(Fmdl, ModelWithoutMeshInfoIsEmptyNotAnError) {
   EXPECT_TRUE(m->meshes.empty());
 }
 
+// The record's offsets stand in the head bone's frame: x up, y back, z to his right.
+TEST(FaceDiff, MovesAndScalesEachEyeAboutItsOwnBone) {
+  constexpr size_t RECORDS = 0xF0, RECORD_BYTES = 16;
+  constexpr uint32_t VERSION = 5, BONES = 33, RIGHT_EYE = 6, LEFT_EYE = 7;
+  std::vector<uint8_t> b;
+  Put<uint32_t>(b, 0, 0x45434146);  // "FACE"
+  Put(b, 0x04, VERSION);
+  Put(b, 0x08, 2.0f);
+  Put(b, 0x40, -20.0f);  // the mouth, model space, y
+  Put(b, 0x48, BONES);
+  for (uint32_t i = 0; i < BONES; ++i) Put(b, 0x50 + 4 * i, uint32_t(RECORDS + RECORD_BYTES * i));
+  Put(b, RECORDS + RECORD_BYTES * (BONES - 1) + 12, 0.0f);
+  Put(b, RECORDS + RECORD_BYTES * RIGHT_EYE, 0.5f);     // up
+  Put(b, RECORDS + RECORD_BYTES * LEFT_EYE + 4, 0.25f);  // back
+  const auto diff = pes::ParseFaceDiff(b);
+  ASSERT_TRUE(diff);
+
+  const std::vector<pes::SklBone> skeleton = {{"skf_eye_l", -1, {1, 0, 0, 3, 0, 1, 0, 0, 0, 0, 1, 0}},
+                                              {"skf_eye_r", -1, {1, 0, 0, -3, 0, 1, 0, 0, 0, 0, 1, 0}}};
+  pes::Fmdl eyes;
+  eyes.bones = {{"skf_eye_l"}, {"skf_eye_r"}};
+  eyes.meshes.resize(1);
+  eyes.meshes[0].boneGroup = {0, 1};
+  eyes.meshes[0].pos = {{3, 0, 1}, {-3, 0, 1}};
+  eyes.meshes[0].joints = {{0, 0, 0, 0}, {1, 0, 0, 0}};
+  pes::FitEyes(eyes, *diff, skeleton);
+  EXPECT_EQ(eyes.meshes[0].pos[0], (pes::Vec3{3, 0, 1.75f}));   // left: 1 m before its bone becomes 2, and 0.25 back
+  EXPECT_EQ(eyes.meshes[0].pos[1], (pes::Vec3{-3, 0.5f, 2}));  // right: 0.5 up
+  EXPECT_EQ(diff->mouth, (pes::Vec3{0, -20, 0}));
+
+  b.resize(RECORDS + RECORD_BYTES * RIGHT_EYE);  // the file ends before the eyes
+  EXPECT_FALSE(pes::ParseFaceDiff(b));
+}
+
 TEST(Fmdl, RejectsOtherVersions) {
   std::vector<uint8_t> b(64, 0);
   std::memcpy(b.data(), "FMDL", 4);
