@@ -69,7 +69,7 @@ drew the dummy, a white neck.
 The lids' shade on the eyeball (`pes3DFW_EyeOcclusion`) is blended by its alpha, no longer cut out.
 
 OPEN: the eyes' rest rotation (`+0x14`, `+0x20`, up to 7 degrees) and the eyelids' angles (`+0x2C`); the second needs the face's bones on the rig (`pes-port-MatchCamera.md` 13.1).
-OPEN: a thin bright rim along the lids, seen from under a metre. It is neither the eye shade nor the eyelashes: both were drawn another way and it stayed the same.
+The thin bright rim along the lids was `eyeline_SG` (`pes3DDC_Wet`), drawn with a plain white material: `pes-port-HandsAndHair.md` 3.
 
 ## 4. A face from edit data: not built, the plan
 
