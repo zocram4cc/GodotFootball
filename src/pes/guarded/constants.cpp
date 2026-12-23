@@ -1,7 +1,8 @@
-// The numbers PES's men play by (classes constant::Defence, constant::Contact and so on, 87 of them). Each class reads its numbers in two ways: from a text
-// by name (second entry of its table, readable in all of these) and from a packed record (third entry). The readable third entries (0x141E659A0,
-// 0x141E6B170 and others) all do the same: no record, no result; otherwise every field at +8 and on is copied from the same place of the record, and the
-// result is 1. The size of each record here is where the last field ends that the class's own readable second entry writes.
+// The numbers PES's men play by (classes constant::Defence, constant::Contact and so on). Each class reads its numbers in two ways: from a text by name
+// (second entry of its table, readable in all of these) and from a packed record (third entry). A readable third entry (0x141E659A0 for AnimeAgingKick,
+// 0x141E71DB0) gives 0 without a record; otherwise it copies every field at +8 and on from the same place of the record and gives 1. Where numbers come in
+// groups (0x141E809D0, SetplayGuideGoalKick) the record holds a group's distance instead; the classes here have none: their second entries look up one
+// name for each number. The size of a record is where the last field ends that the second entry writes.
 #include "guarded.hpp"
 
 using namespace pes::guarded;
