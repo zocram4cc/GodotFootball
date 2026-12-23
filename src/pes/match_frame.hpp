@@ -87,6 +87,18 @@ struct MatchHands {
   float finger[kMatchMen][2][kFingerJoints][4] = {};  // left, right
 };
 
+// For the debug overlay (apps/pes_match_debug.cpp): what PES is doing, and how the program that runs it fares.
+struct MatchDebug {
+  uint8_t owner_state = 0, owner_step = 0;                      // PES's match owner: 0x10 play, 0x11 replay
+  uint8_t replay = 0, replay_state = 0, replay_angle = 0;       // replay: there is one; the angles from 0
+  uint8_t scene = 0;                                            // a cut's scene is there, the match's or the replay's
+  uint32_t scene_step = 0;                                      // 2 loading, 4 ready, 6 playing
+  uint32_t waiting = 0;                                         // files PES asked for and has not got
+  float frame_ms = 0;
+  char scene_file[64] = {}, waiting_file[96] = {}, lacking_file[96] = {};
+  char commit[16] = {};
+};
+
 struct MatchFrame {
   uint32_t magic = kMatchFrameMagic;
   uint32_t number = 0;  // from 1
@@ -97,6 +109,7 @@ struct MatchFrame {
   MatchCamera camera;
   MatchSound sound;
   MatchHands hands;
+  MatchDebug debug;
 };
 
 }  // namespace pes

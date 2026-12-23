@@ -27,6 +27,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <chrono>
 #include <cstring>
 #include <map>
 #include <string>
@@ -34,6 +35,7 @@
 #include <vector>
 
 #include "pes/match_frame.hpp"
+#include "pes_match_debug.hpp"
 #include "pes/vfs.hpp"
 #include "pes_dispatch.hpp"
 #include "pes_native.hpp"
@@ -141,6 +143,7 @@ Context g_start;
 PesState g_state;
 std::vector<uint64_t> g_fades;
 int g_frame = 0;
+float g_frame_ms = 0;  // what the last logic frame took
 
 template <class T>
 T At(uint64_t va) {
@@ -235,11 +238,18 @@ class GameFiles : public PesFileSource {
   void Queue(uint64_t handle, const char* path) {
     if (!std::strncmp(path, kCpkPrefix, sizeof kCpkPrefix - 1)) path += sizeof kCpkPrefix - 1;
     if (!mounted_) return;
-    if (vfs_.Exists(path)) waiting_.push_back(handle);
-    else std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
+    if (std::string_view(path).ends_with(".fdc")) scene_file_ = path;
+    if (vfs_.Exists(path)) waiting_.push_back({handle, path});
+    else lacking_ = path, std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
   }
-  std::vector<uint64_t> Take() { return std::exchange(waiting_, {}); }
-  void Wait(uint64_t handle) { waiting_.push_back(handle); }
+  struct Asked { uint64_t handle; std::string path; };
+  std::vector<Asked> Take() { return std::exchange(waiting_, {}); }
+  void Wait(Asked file) { waiting_.push_back(std::move(file)); }
+  MatchRun Report() const {
+    MatchRun run{g_frame_ms, {}, lacking_, scene_file_};
+    for (const Asked& file : waiting_) run.waiting.push_back(file.path);
+    return run;
+  }
 
   int64_t Size(const char* path) override { return Load(path) ? int64_t(bytes_.size()) : -1; }
   int64_t Read(const char* path, uint64_t offset, uint8_t* dst, uint64_t n) override {
@@ -261,7 +271,8 @@ class GameFiles : public PesFileSource {
   }
   pes::PesVfs vfs_;
   bool mounted_ = false;
-  std::vector<uint64_t> waiting_;
+  std::vector<Asked> waiting_;
+  std::string lacking_, scene_file_;
   std::string loaded_;
   std::vector<uint8_t> bytes_;
 } g_files;
@@ -471,11 +482,11 @@ void Run(const Call& call) {
 }
 
 void ReadFiles() {
-  for (uint64_t handle : g_files.Take()) {
-    const uint8_t state = At<uint8_t>(handle + kFileState);
-    if (state == kToRead) Run({kReadFile, handle, 0});
-    if (state == kToUnpack) Run({kUnpackFile, handle, 0});
-    if (state >= kToRead && state <= kToUnpack) g_files.Wait(handle);
+  for (GameFiles::Asked& file : g_files.Take()) {
+    const uint8_t state = At<uint8_t>(file.handle + kFileState);
+    if (state == kToRead) Run({kReadFile, file.handle, 0});
+    if (state == kToUnpack) Run({kUnpackFile, file.handle, 0});
+    if (state >= kToRead && state <= kToUnpack) g_files.Wait(std::move(file));
   }
 }
 
@@ -779,6 +790,7 @@ void Send(int number) {
   static pes::MatchFrame frame;
   frame.number = uint32_t(number);
   ReadHud(frame.hud);
+  ReadDebug(g_files.Report(), frame.debug);
   const uint64_t replay = ReplayOnScreen();
   // The replay's view is up one frame before its camera and people hold a picture; PES's wipe covers that frame. The last one stays.
   if (replay && !At<uint64_t>(At<uint64_t>(replay + kReplayMen) + kReplayManBones)) {
@@ -872,6 +884,7 @@ int main(int argc, char** argv) {
   Call frame = {kGraphRun, graph, g_start.gpr[RDX]};
   for (g_frame = 1;; ++g_frame) {
     alarm(kFrameLimit_s);
+    const auto began = std::chrono::steady_clock::now();
     for (const Later& l : later)
       if (l.frame == g_frame) std::memcpy(reinterpret_cast<void*>(l.va), &l.value, sizeof l.value);
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
@@ -880,6 +893,7 @@ int main(int argc, char** argv) {
     std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
     Run(frame);
     frame = {kKernelFrame, g_start.gpr[RBX], g_start.gpr[RDI]};  // its two arguments, which it held there when it called the graph
+    g_frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
     alarm(0);  // waiting for the reader is not looping
     Send(g_frame);
   }
