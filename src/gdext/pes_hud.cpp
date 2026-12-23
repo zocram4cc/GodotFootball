@@ -52,7 +52,7 @@ void PesHud::_bind_methods() {
   ClassDB::bind_method(D_METHOD("play", "movie", "label", "in"), &PesHud::play, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("finish", "movie"), &PesHud::finish);
   ClassDB::bind_method(D_METHOD("advance", "frames"), &PesHud::advance);
-  ClassDB::bind_method(D_METHOD("set_text", "movie", "clip", "text", "align", "scale", "font", "in"), &PesHud::set_text, DEFVAL(int(kMatchBold)), DEFVAL(""));
+  ClassDB::bind_method(D_METHOD("set_text", "movie", "clip", "text", "align", "scale", "font", "in", "colour"), &PesHud::set_text, DEFVAL(int(kMatchBold)), DEFVAL(""), DEFVAL(Color(1, 1, 1)));
   ClassDB::bind_method(D_METHOD("set_image", "movie", "clip", "image"), &PesHud::set_image);
   ClassDB::bind_method(D_METHOD("set_picture", "movie", "clip", "path", "in"), &PesHud::set_picture, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("set_colour", "movie", "clip", "colour"), &PesHud::set_colour);
@@ -146,8 +146,8 @@ void PesHud::advance(int frames) {
   for (; frames > 0; --frames)
     for (auto& [name, screen] : screens_) screen->player->Advance();
 }
-void PesHud::set_text(const String& movie, const String& clip, const String& text, int align, double scale, int font, const String& in) {
-  if (Screen* s = Find(movie)) s->texts[KeyOf(in, clip)] = {text, align, scale, font};
+void PesHud::set_text(const String& movie, const String& clip, const String& text, int align, double scale, int font, const String& in, const Color& colour) {
+  if (Screen* s = Find(movie)) s->texts[KeyOf(in, clip)] = {text, align, scale, font, colour};
 }
 void PesHud::clear_fields(const String& movie) {
   if (Screen* s = Find(movie)) s->texts.clear(), s->pictures.clear();
@@ -184,7 +184,7 @@ void PesHud::set_gauge(const String& movie, const String& clip, double part, con
 }
 void PesHud::set_tag(const String& name, const String& text, const Vector2& middle, double scale) {
   if (text.is_empty()) tags_.erase(FromGd(name));
-  else tags_[FromGd(name)] = {{text, 1, scale, kMatchBold}, middle};
+  else tags_[FromGd(name)] = {{text, 1, scale, kMatchBold, Color(1, 1, 1)}, middle};
 }
 void PesHud::set_dots(const String& movie, const PackedVector2Array& places, const PackedColorArray& colours, const Vector2& ball) {
   Screen* s = Find(movie);
@@ -292,7 +292,7 @@ void PesHud::draw(const RID& item, const Transform2D& stage) const {
           if (half.x <= 0) dots_drawn = true;
         } else if (text) {  // the clip's rectangle is stretched to the text's box; the letters are not
           Transform2D plain = base * T({1, 0, 0, 1, d.matrix.tx, d.matrix.ty});
-          DrawText(item, plain, Size2(size.x * d.matrix.a, size.y * d.matrix.d), *text, colour);
+          DrawText(item, plain, Size2(size.x * d.matrix.a, size.y * d.matrix.d), *text, colour * text->colour);
         }
         continue;
       }

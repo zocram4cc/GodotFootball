@@ -60,4 +60,4 @@ func _show(movie: String, screen: Dictionary) -> void:
 		if field["picture"]:
 			_hud.set_picture(movie, field["name"], PICTURE % field["text"], field["in"])
 		else:
-			_hud.set_text(movie, field["name"], field["text"], field["align"], field["scale"], field["font"], field["in"])
+			_hud.set_text(movie, field["name"], field["text"], field["align"], field["scale"], field["font"], field["in"], field["colour"])
