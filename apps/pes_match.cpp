@@ -56,6 +56,11 @@ constexpr uint64_t kControlPositions = 0x50;
 constexpr uint64_t kPlacementForward = 0xC0, kPlacementPosition = 0xD0;  // the world matrix: its z row (the way he faces), his place
 constexpr uint64_t kJointStride = 16;
 constexpr uint64_t kMatchBallNeighbour = 0x118, kBallBeforeNeighbour = 0x72A0;  // the ball lies this far before the object this field names
+// The camera (docs/ports/pes-port-MatchCamera.md): a list of views, the last one is on the screen (0x141EAFDD0).
+constexpr uint64_t kViews = 0x1437F4A08, kViewCount = 0x1437F4A10;            // the list's end node (its +8: the last node), and its length
+constexpr uint64_t kNodeBefore = 0x08, kNodeView = 0x10, kViewCamera = 0x10;  // view: its cobra::rc::camera::CameraImpl
+constexpr uint64_t kCameraEye = 0x10, kCameraTarget = 0x1C, kCameraUp = 0x28, kCameraNear = 0x34, kCameraFar = 0x38, kCameraFov = 0x40;
+constexpr uint64_t kCameraMoved = 0x58;  // a byte, by 0x141EAF630: 0 when the eye went 4 m or more in this frame, or its owner says it cut
 constexpr uint64_t kBallVtable = 0x14259AF10, kBallPosition = 0xBC;             // sample 0 of the ball's predicted path: where it is now
 
 [[noreturn]] void Die(const char* what, unsigned long long at = 0) {
@@ -257,6 +262,21 @@ void ReadMan(int index, pes::MatchMan& out) {
   }
 }
 
+void ReadCamera(pes::MatchCamera& out) {
+  static uint64_t last = 0;
+  out = {};
+  if (!At<uint64_t>(kViewCount)) return;
+  const uint64_t view = At<uint64_t>(At<uint64_t>(At<uint64_t>(kViews) + kNodeBefore) + kNodeView), camera = At<uint64_t>(view + kViewCamera);
+  std::memcpy(out.eye, reinterpret_cast<const void*>(camera + kCameraEye), sizeof out.eye);
+  std::memcpy(out.target, reinterpret_cast<const void*>(camera + kCameraTarget), sizeof out.target);
+  std::memcpy(out.up, reinterpret_cast<const void*>(camera + kCameraUp), sizeof out.up);
+  out.fov_rad = At<float>(camera + kCameraFov);
+  out.near_m = At<float>(camera + kCameraNear);
+  out.far_m = At<float>(camera + kCameraFar);
+  out.moved = camera == last && At<uint8_t>(camera + kCameraMoved);
+  last = camera;
+}
+
 void Send(int number) {
   static pes::MatchFrame frame;
   frame.number = uint32_t(number);
@@ -264,6 +284,7 @@ void Send(int number) {
   if (At<uint64_t>(ball) != kBallVtable) Die("the ball is not where it was", ball);
   std::memcpy(frame.ball, reinterpret_cast<const void*>(ball + kBallPosition), sizeof frame.ball);
   for (int i = 0; i < pes::kMatchMen; ++i) ReadMan(i, frame.men[i]);
+  ReadCamera(frame.camera);
   const char* p = reinterpret_cast<const char*>(&frame);
   for (size_t left = sizeof frame; left > 0;) {
     const ssize_t n = write(STDOUT_FILENO, p, left);

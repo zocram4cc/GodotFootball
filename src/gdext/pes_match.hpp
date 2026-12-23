@@ -3,6 +3,7 @@
 #include <sys/types.h>
 
 #include <array>
+#include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/skeleton3d.hpp>
 
@@ -36,6 +37,8 @@ class PesMatch : public RefCounted {
   // clip); the frame does not carry the clip yet.
   void rest_hands(Skeleton3D* skeleton) const;
   Vector3 ball_position(double alpha) const;
+  // PES's own camera: place, direction, field of view, near and far. Before a cut there is no way between: the camera stands behind it at once.
+  void place_camera(Camera3D* camera, double alpha) const;
 
  protected:
   static void _bind_methods();

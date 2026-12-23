@@ -21,11 +21,22 @@ struct MatchMan {
   float rotation[kMatchJoints][4] = {};
 };
 
+// The camera PES draws this frame through, whichever of its cameras that is: in play, kick-off, a scene's, the replay's.
+struct MatchCamera {
+  float eye[3] = {};
+  float target[3] = {};
+  float up[3] = {};
+  float fov_rad = 0;  // the picture's height at 16:9; 0: PES has no camera
+  float near_m = 0, far_m = 0;
+  uint32_t moved = 0;  // 1: it moved here from the last frame's place; 0: a cut
+};
+
 struct MatchFrame {
   uint32_t magic = kMatchFrameMagic;
   uint32_t number = 0;  // from 1
   float ball[3] = {};
   MatchMan men[kMatchMen];
+  MatchCamera camera;
 };
 
 }  // namespace pes

@@ -40,6 +40,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("pose", "index", "skeleton", "alpha"), &PesMatch::pose);
   ClassDB::bind_method(D_METHOD("rest_hands", "skeleton"), &PesMatch::rest_hands);
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
+  ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
 }
 
 PesMatch::~PesMatch() { Stop(); }
@@ -168,6 +169,16 @@ void PesMatch::rest_hands(Skeleton3D* skeleton) const {
 Vector3 PesMatch::ball_position(double alpha) const {
   const Vector3 from = V(before_.ball), to = V(now_.ball);
   return from.distance_squared_to(to) < kJump_m * kJump_m ? from.lerp(to, real_t(alpha)) : to;
+}
+
+void PesMatch::place_camera(Camera3D* camera, double alpha) const {
+  const pes::MatchCamera& to = now_.camera;
+  if (!camera || to.fov_rad == 0) return;
+  // PES's drawing goes from the last frame's values to this one's the same way, and only while the camera moves.
+  const pes::MatchCamera& from = to.moved ? before_.camera : to;
+  const real_t t = real_t(alpha);
+  camera->look_at_from_position(V(from.eye).lerp(V(to.eye), t), V(from.target).lerp(V(to.target), t), V(from.up).lerp(V(to.up), t));
+  camera->set_perspective(Math::rad_to_deg(Math::lerp(from.fov_rad, to.fov_rad, float(t))), to.near_m, to.far_m);
 }
 
 }  // namespace godot
