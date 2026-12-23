@@ -56,6 +56,22 @@ Movie writer captures (30 pictures a second, 48 kHz `.wav`), stadium 29, from th
 The rows are of three runs: 1-600, 1380-2000 and 4440-4600 (the first two hold no whistle but the goal's empty one, hence the third). The
 crowd's level was lowered after these runs; run 1380-2000 taken again gave the same onsets within 50 ms.
 
+## The mix, measured
+
+Frames 900-4572 (68 s) rendered by the movie writer, once whole and once with the looping bed only; their difference is the cues.
+
+| What | Value |
+|---|---|
+| Peak of the mix / clipped samples | 0.466 (-6.6 dBFS) / 0 |
+| Crowd bed | -38.2 dBFS rms |
+| Goal roar, loudest half second | 17.5 dB over the bed |
+| Ball touches, loudest 50 ms | 7 dB under to 8 dB over the bed; peaks -33 to -17 dBFS |
+| Ball in the net | 18 dB over (the roar with it) |
+| Start after the event | 30-50 ms (a drawn frame and the writer's buffering); kick-off whistle 413 ms, of which the cue's own delay is 350 |
+
+No recording of PES is among the captures, so the crowd's level against PES's is not checked. Next: record PES's sound of one match
+when it runs.
+
 ## Inferred or designed
 
 - **Crowd reactions follow PES's supporter trees only in part.** `su_config.bin` is read now (format below); `PesAudio::Crowd` names

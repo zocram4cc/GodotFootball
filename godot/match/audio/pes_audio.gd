@@ -2,8 +2,9 @@ extends Node
 ## PES's sounds in its match: after every logic frame, the cues PES's condition trees pick from that frame's events (PesAudio).
 ## --sound-log prints each cue with its match frame and the drawn frame it started in (a movie writer's .wav runs at those).
 
-## The camera is the listener. A sound this far off is heard at its own level; it falls with the distance from there.
-const FULL_LEVEL_M := 30.0
+## The camera is the listener: a sound on the pitch pans to its side. PES sets how far its sources carry from its code, which
+## is not read; no fade with distance stands in for it (a fade over our camera's 50-70 m put the ball's kicks under the crowd).
+
 var _audio := PesAudio.new()
 var _match: PesMatch
 var _log := false
@@ -43,8 +44,8 @@ func _play(wave: AudioStreamWAV, volume: float, position: Variant) -> void:
 		player = around
 	else:
 		var at := AudioStreamPlayer3D.new()
-		at.unit_size = FULL_LEVEL_M
-		at.attenuation_filter_cutoff_hz = 20500.0  # no muffling with distance: PES's cues carry their own sound
+		at.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+		at.attenuation_filter_cutoff_hz = 20500.0  # no muffling either
 		at.volume_db = linear_to_db(volume)
 		at.position = position
 		player = at
