@@ -129,6 +129,19 @@ struct MatchDebug {
   char commit[16] = {};
 };
 
+// A rigid object of the scene PES plays (MatchObjects): the players' tunnel, staff that stands still.
+inline constexpr int kMatchObjects = 24;
+struct MatchObject {
+  char model[128] = {};  // PES's path of its .fpk, without the platform's folder
+  float position[3] = {};
+  float rotation[4] = {};  // x, y, z, w
+};
+struct MatchObjects {
+  uint32_t no_stadium = 0;  // 1: the scene has a set of its own (the tunnel), and PES does not draw the stadium with its pitch
+  uint32_t count = 0;
+  MatchObject object[kMatchObjects];
+};
+
 struct MatchFrame {
   uint32_t magic = kMatchFrameMagic;
   uint32_t number = 0;  // from 1
@@ -140,6 +153,7 @@ struct MatchFrame {
   MatchSound sound;
   MatchHands hands;
   MatchPopups popups;
+  MatchObjects objects;
   MatchDebug debug;
   uint32_t stadium = 0;  // where PES plays the match: its scenes' cameras stand on this stadium's stands
 };

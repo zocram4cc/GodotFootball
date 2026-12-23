@@ -67,6 +67,8 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("goal_scorer"), &PesMatch::goal_scorer);
   ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
   ClassDB::bind_method(D_METHOD("kept_picture"), &PesMatch::kept_picture);
+  ClassDB::bind_method(D_METHOD("scene_objects"), &PesMatch::scene_objects);
+  ClassDB::bind_method(D_METHOD("stadium_shown"), &PesMatch::stadium_shown);
 }
 
 PesMatch::~PesMatch() { Stop(); }
@@ -301,6 +303,18 @@ Dictionary PesMatch::debug() const {
   d["commit"] = String::utf8(m.commit);
   d["drawn_by"] = PES_BUILD_COMMIT;
   return d;
+}
+
+Array PesMatch::scene_objects() const {
+  Array out;
+  for (uint32_t i = 0; i < now_.objects.count; ++i) {
+    const pes::MatchObject& o = now_.objects.object[i];
+    Dictionary d;
+    d["model"] = String::utf8(o.model);
+    d["transform"] = Transform3D(Basis(Quaternion(o.rotation[0], o.rotation[1], o.rotation[2], o.rotation[3])), V(o.position));
+    out.push_back(d);
+  }
+  return out;
 }
 
 Dictionary PesMatch::hud() const {

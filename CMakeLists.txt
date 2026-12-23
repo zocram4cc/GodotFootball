@@ -100,7 +100,7 @@ set_target_properties(gfsim_run PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINA
 # committed yet: name its libpestranslated.a here. Static and position-independent: its addresses must stay clear of the match's.
 set(GF_PES_FRAME_LAYER "" CACHE FILEPATH "libpestranslated.a holding every function of a PES frame (tools/dev/translate)")
 if(GF_PES_FRAME_LAYER)
-  add_executable(pes_match apps/pes_match.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_popups.cpp src/pes/vfs.cpp src/pes/cpk.cpp)
+  add_executable(pes_match apps/pes_match.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_objects.cpp apps/pes_match_popups.cpp src/pes/vfs.cpp src/pes/cpk.cpp)
   target_include_directories(pes_match PRIVATE src src/pes/translated ${CMAKE_BINARY_DIR}/commit)
   add_dependencies(pes_match build_commit)
   target_link_libraries(pes_match PRIVATE ${GF_PES_FRAME_LAYER})
