@@ -103,6 +103,15 @@ PES_GUARDED(14144C330) {
   s.gpr[RAX] = s.gpr[RCX];
 }
 
+// Constructor of the seven script files of the match's sound (0x348 bytes, 0x14144B900): seven texts, their sizes, seven blocks of 0x68 bytes with six
+// tables each. Nothing loaded: the destructor 0x14144B3B0 frees every pointer that is not null, the text getter 0x14144BB50 takes size 0 for no text, and
+// the loaders 0x14144BB80 and 0x14144BBF0 write all of a file's fields. INF: 0 for the blocks' last word, which the loader makes 1 or 2.
+PES_GUARDED(14144B320) {
+  constexpr uint64_t kScriptFilesBytes = 0x348;
+  std::memset(reinterpret_cast<void*>(s.gpr[RCX]), 0, kScriptFilesBytes);
+  s.gpr[RAX] = s.gpr[RCX];
+}
+
 // Constructor of ten entries of 0x18 bytes in the application's state (+0x35780): number, four words "none", a switch; then the count and the entry last
 // found. The readable Clear 0x1414D4E10 writes the entries and the count so, the readable search 0x1414D4EC0 sets "none found" to -1, and the captured
 // one has nine untouched entries with these values.
