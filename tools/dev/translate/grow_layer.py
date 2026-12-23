@@ -52,8 +52,9 @@ def packed_targets(image, text):
     for word in PACKED_CONSTANT.findall(text):
         value = int(word, 16)
         out.add(value)
-        if value <= xlate.BASE + img.size - 8:
-            out.add(int.from_bytes(img.read(value, 8), "little"))
+        for at in (value, value + 8):  # the second: a table of two targets, taken by a flag
+            if at <= xlate.BASE + img.size - 8:
+                out.add(int.from_bytes(img.read(at, 8), "little"))
     return {"0x%X" % t for t in out if PACKED[0] <= t < PACKED[1]}
 
 
@@ -67,7 +68,6 @@ def closure(image, vas, held):
     while todo and chased < CHASED_MAX:
         before = set(found)
         walk(image, todo, found, held)
-        chased += len(todo)
         todo = set()
         for va in found - before:
             text, why = build_layer.translate(va)
@@ -76,9 +76,14 @@ def closure(image, vas, held):
                 found.discard(va)
             else:
                 todo |= packed_targets(image, text) - found - held
-    none = [va for va in vas if va not in found and va not in held]
-    if none:
-        raise SystemExit("there is no function at %s that translates" % " ".join(none))
+        chased += len(todo)
+    if todo:
+        print("%d packed addresses not followed: more than %d of them" % (len(todo), CHASED_MAX), file=sys.stderr)
+    for va in vas:
+        if va in gen_translated.NEVER_TRANSLATED:
+            print("left out, a model of the translator stands for it (stubs.json): " + va, file=sys.stderr)
+        elif va not in found and va not in held:
+            print("left out, there is no function at " + va, file=sys.stderr)
     return found
 
 
