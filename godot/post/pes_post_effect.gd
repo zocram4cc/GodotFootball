@@ -14,6 +14,8 @@ const PUSH_BYTES := 16    # two vec2 push constants
 const REDUCE_TILE := 16   # reduce kernel's local size
 const WORK_TILE := 8      # compose kernel's local size
 const LAW_THREADS := 256  # law kernel's local size, one group
+## What an unlit colour (PES's *_NDR techniques, which take no exposure) is drawn with: the inverse of the exposure compose() applies.
+const UNLIT_SCALE := &"pes_unlit_scale"
 
 var _rd: RenderingDevice
 var _compiled := false
@@ -75,6 +77,7 @@ func _render_callback(effect_callback_type: int, render_data: RenderData) -> voi
 		_rd.buffer_update(_ev, 0, 8, PackedFloat32Array([_initial_ev, _initial_ev]).to_byte_array())
 		_ev_dirty = false
 		_ev_read = 0
+		_set_unlit_scale(_initial_ev)
 	_run(size)
 
 
@@ -92,6 +95,12 @@ func _run(size: Vector2i) -> void:
 	_pass(list, "compose", work_groups, slots, ext)
 	_rd.compute_list_end()
 	_ev_read = ev_write
+	# Arrives a frame or two later: the eye adapts over seconds, and waiting for the GPU here would cost the frame.
+	_rd.buffer_get_data_async(_ev, func(data: PackedByteArray) -> void: _set_unlit_scale(data.decode_float(0)), ev_write * 4, 4)
+
+
+func _set_unlit_scale(ev: float) -> void:
+	RenderingServer.global_shader_parameter_set(UNLIT_SCALE, pow(2.0, -ev))
 
 
 func _pass(list: int, pass_name: String, groups: Vector3i, slots: Vector2, ext: Vector2) -> void:
