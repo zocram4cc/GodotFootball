@@ -38,6 +38,7 @@
 #include "pes/match_frame.hpp"
 #include "pes_match_debug.hpp"
 #include "pes_match_drawing.hpp"
+#include "pes_match_emulate.hpp"
 #include "pes_match_popups.hpp"
 #include "pes/vfs.hpp"
 #include "pes_dispatch.hpp"
@@ -482,14 +483,25 @@ void ModeController(PesState& s) {  // (listener, context, message)
   }
   s.gpr[RAX] = 0;
 }
-PesDispatch __wrap_lookup(uint64_t va) {
+PesDispatch Known(uint64_t va) {
   if (va == kModeController) return {ModeController};
   for (uint64_t skipped : kSkippedListeners)
     if (va == skipped) return {ReturnZero};
+#ifdef PES_EMULATE  // PES_FORGET=ADDRESS: the emulator's own check, functions from there on count as missing
+  static const uint64_t forgotten = std::getenv("PES_FORGET") ? std::strtoull(std::getenv("PES_FORGET"), nullptr, 16) : UINT64_MAX;
+  if (va >= forgotten && va < kPesCodeHigh) return {nullptr};
+#endif
   const PesDispatch d = __real_lookup(va);
   if (d.fn) return d;
   const auto runtime = g_runtime.find(va);
   if (runtime != g_runtime.end()) return {runtime->second};
+  return {nullptr};
+}
+PesDispatch __wrap_lookup(uint64_t va) {
+  if (const PesDispatch d = Known(va); d.fn) return d;
+#ifdef PES_EMULATE
+  if (const auto f = PesEmulate(va, [](uint64_t a) { return Known(a).fn; })) return {f};
+#endif
 #ifdef PES_GROW  // a development build: the script PES_GROW names translates what is missing into a library, and the match goes on
   char symbol[32], command[256];
   std::snprintf(symbol, sizeof symbol, "_Z16pes_fn_%09llXR8PesState", static_cast<unsigned long long>(va));
