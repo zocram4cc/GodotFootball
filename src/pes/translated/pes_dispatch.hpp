@@ -9,7 +9,7 @@
 #pragma once
 #include <cstdint>
 
-struct PesState;
+#include "pes_state.hpp"
 
 struct PesDispatch {
   void (*fn)(PesState&);
@@ -17,11 +17,32 @@ struct PesDispatch {
 
 PesDispatch pes_dispatch_lookup(uint64_t t);
 // Returns only in a GF_PES_SURVEY run (pes_survey.hpp); otherwise it aborts.
-// With pes_dispatch_state set, a target translated after its caller (the caller's text says "missing") is entered with that state.
 void pes_dispatch_missing(uint64_t t);
-extern PesState* pes_dispatch_state;
-// Whether a `ret` of the packer's code that finds `t` in its slot jumps there (`push t; ... ret`) or returns to its caller.
-bool pes_ret_jumps(const PesState& s, uint64_t t, bool at_entry_depth);
+
+// ---- `ret` in the packer's code (.impdata) ----
+// The packer jumps with `push target; ... ret` and calls with `push back; push target; ret`: the word at [rsp] is an address of the code it
+// chose. A word behind a call instruction (E8 rel32, or FF /2 of 2 to 7 bytes) is the return address of a translated CALL.
+inline constexpr uint64_t kPesCodeLow = 0x140001000, kPesCodeHigh = 0x15B952000;  // .text to the end of .impdata
+
+inline bool pes_behind_call(const PesState& s, uint64_t t) {
+  if (s.rd(t - 5, 1) == 0xE8) return true;
+  for (int n = 2; n <= 7; ++n)
+    if (s.rd(t - n, 1) == 0xFF && (s.rd(t - n + 1, 1) >> 3 & 7) == 2) return true;
+  return false;
+}
+// Runs what such a `ret` enters, and what that returns to in turn, until the return address of a translated CALL (or, at the entry depth, a
+// word that is no code: a root call from GF leaves a stale one) is on top. A target the layer lacks is named, not taken for a return.
+inline void pes_packed_ret(PesState& s, uint64_t entry_rsp) {
+  for (;;) {
+    const uint64_t t = s.rd(s.gpr[4], 8);
+    const bool code = t >= kPesCodeLow && t < kPesCodeHigh;
+    if (code ? pes_behind_call(s, t) : t == 0 || s.gpr[4] == entry_rsp) return;
+    s.gpr[4] += 8;
+    const PesDispatch d = pes_dispatch_lookup(t);
+    if (!d.fn) return pes_dispatch_missing(t);
+    d.fn(s);
+  }
+}
 extern void (*pes_dispatch_missing_handler)(uint64_t);
 // THROW_DISPATCH: pes_dispatch_missing throws `PesDispatchMissing` while a handler is set (tests); never set in production.
 struct PesDispatchMissing { uint64_t target = 0; explicit PesDispatchMissing(uint64_t t) : target(t) {} };
