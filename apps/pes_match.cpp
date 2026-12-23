@@ -7,6 +7,7 @@
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
 //   tick ADDRESS        a screen fade PES's drawing advances, hex
 //   at FRAME ADDRESS VALUE   a 4-byte word set before that frame (decimal, from 1)
+//   call FIRST LAST FUNCTION RCX   a function of PES's called before each of these frames
 // IMAGE is the unpacked game image.
 //
 // The memory sits at the addresses it had in the game, which only a process of its own can promise. No page of it is executable: every
@@ -14,9 +15,6 @@
 // few frames ahead of its reader, on a core of its own, and ends with it.
 //
 // ponytail: the match starts from a captured state. PES's own loading (docs/ports/pes-port-MatchLife.md 2, 3) replaces STATE_DIR.
-#ifdef PES_GROW
-#include <dlfcn.h>
-#endif
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/mman.h>
@@ -39,6 +37,7 @@
 #include "pes_match_debug.hpp"
 #include "pes_match_drawing.hpp"
 #include "pes_match_emulate.hpp"
+#include "pes_match_objects.hpp"
 #include "pes_match_popups.hpp"
 #include "pes/vfs.hpp"
 #include "pes_dispatch.hpp"
@@ -102,11 +101,11 @@ constexpr uint64_t kPreReadStadium = 0x1437050C8, kStadiumId = 0x08;    // sys::
 constexpr uint64_t kDirector = 0x1436F3F88, kDirectorScene = 0x1E0, kReplayScene = 0x350, kOwnerEntrance = 0x18F38, kSceneMain = 0xE0, kMainMen = 0xC70, kMainMenEnd = 0xC78;
 constexpr uint64_t kSceneManPosition = 0x08, kSceneManHeading_deg = 0x14, kSceneManId = 0x374, kSceneManPlays = 0x41A;
 constexpr float kRadPerDegree = 3.14159265f / 180;
-constexpr uint64_t kReplayBallPosition = 0x20;
+constexpr uint64_t kReplayBallPosition = 0x20, kReplayBallRotation = 0x2C;  // 0x14217C9B0 turns it between two recorded ones
 constexpr uint64_t kReplayManPosition = 0x2C, kReplayManHeading = 0x44, kReplayManId = 0x54, kReplayManBones = 0x1D0;
 constexpr uint64_t kBonesJoints = 0x10;                  // CharacterBonesRotTrans: a rotation and a position, 16 bytes each, for every joint but the body
 constexpr int kBodyJoint = 0, kMiddleJoint = 8;          // the body has no bone; it is where the middle joint is
-constexpr uint64_t kBallVtable = 0x14259AF10, kBallPosition = 0xBC;             // sample 0 of the ball's predicted path: where it is now
+constexpr uint64_t kBallVtable = 0x14259AF10, kBallPosition = 0xBC, kBallRotation = 0xC8;  // sample 0 of the ball's predicted path: where it is now
 
 // PES's HUD (docs/ports/pes-port-MatchHud.md).
 constexpr uint64_t kGameSlot = 0x1436F3DC8, kGameMatchInfo = 0x268, kInfoBlock = 0x10, kBlockHeader = 8, kInfoPeriod = 0x1168;
@@ -376,7 +375,11 @@ void Isspace(PesState& s) { s.gpr[RAX] = Char(s) == ' ' || (Char(s) >= '\t' && C
 void Strchr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strchr(Text(s.gpr[RCX]), int(uint32_t(s.gpr[RDX])))); }
 void Strrchr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strrchr(Text(s.gpr[RCX]), int(uint32_t(s.gpr[RDX])))); }
 void Strstr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strstr(Text(s.gpr[RCX]), Text(s.gpr[RDX]))); }
+void Swap16(PesState& s) { s.gpr[RAX] = __builtin_bswap16(uint16_t(s.gpr[RCX])); }
+void Swap32(PesState& s) { s.gpr[RAX] = __builtin_bswap32(uint32_t(s.gpr[RCX])); }
+void Swap64(PesState& s) { s.gpr[RAX] = __builtin_bswap64(s.gpr[RCX]); }
 constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
+    {0x142530708, Swap16}, {0x142530700, Swap32}, {0x142530710, Swap64},  // the big-endian menu movies
     {0x142530118, Malloc}, {0x142530148, Calloc}, {0x142530110, Realloc}, {0x142530120, AlignedMalloc}, {0x142530108, FreeBlock},
     {0x142530128, FreeBlock}, {0x142530268, Fmod}, {0x142530190, Single<std::round>}, {0x1425301B0, Single<std::log10>},
     {0x142530258, Single<std::exp>}, {0x1425302C0, Real<std::log10>}, {0x1425302C8, Real<std::exp>}, {0x1425302E8, Real<std::log>},
@@ -449,6 +452,8 @@ void __wrap_missing(uint64_t va) __asm__("__wrap__Z20pes_dispatch_missingm");
 void __wrap_alloc(PesState& s) __asm__("__wrap__Z21pes_native_heap_allocR8PesState");
 void __wrap_free(PesState& s) __asm__("__wrap__Z20pes_native_heap_freeR8PesState");
 void __real_pose(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
+void __real_pose_now(PesState& s) __asm__("__real__Z16pes_fn_14195D080R8PesState");
+void __wrap_pose_now(PesState& s) __asm__("__wrap__Z16pes_fn_14195D080R8PesState");
 void __real_rec(PesState& s) __asm__("__real__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_rec(PesState& s) __asm__("__wrap__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
@@ -502,23 +507,6 @@ PesDispatch __wrap_lookup(uint64_t va) {
 #ifdef PES_EMULATE
   if (const auto f = PesEmulate(va, [](uint64_t a) { return Known(a).fn; })) return {f};
 #endif
-#ifdef PES_GROW  // a development build: the script PES_GROW names translates what is missing into a library, and the match goes on
-  char symbol[32], command[256];
-  std::snprintf(symbol, sizeof symbol, "_Z16pes_fn_%09llXR8PesState", static_cast<unsigned long long>(va));
-  void* f = dlsym(RTLD_DEFAULT, symbol);
-  if (!f) {
-    std::snprintf(command, sizeof command, PES_GROW " %llX %d", static_cast<unsigned long long>(va), g_frame);
-    char library[256] = {};
-    const unsigned limit = alarm(0);
-    if (FILE* p = popen(command, "r")) {
-      if (std::fscanf(p, "%255s", library) == 1 && !dlopen(library, RTLD_LAZY | RTLD_GLOBAL)) std::fprintf(stderr, "%s\n", dlerror());
-      pclose(p);
-    }
-    alarm(limit);
-    f = dlsym(RTLD_DEFAULT, symbol);
-  }
-  if (f) return {reinterpret_cast<void (*)(PesState&)>(f)};
-#endif
   std::fprintf(stderr, "pes_match: frame %d reaches a function the layer does not hold, from pes_match+%#tx (nm -n names it)\n", g_frame,
                static_cast<const char*>(__builtin_return_address(0)) - &__executable_start);
   Die("untranslated", va);
@@ -530,11 +518,19 @@ void __wrap_free(PesState& s) {
   g_heap.Free(s.gpr[RDX]);
   s.gpr[RAX] = 1;
 }
-// 0x14195D010 waits until the renderer has read a pose buffer (its reader count at +0x2C). Godot reads a copy, so the count is taken to 0 first.
-void __wrap_pose(PesState& s) {
+// Both hand out the next buffer of a ring of poses, but only when the renderer has read it (its reader count at +0x2C is 0): 0x14195D010 waits
+// for that (the bodies), 0x14195D080 goes without (hands and faces). Godot reads a copy, so the count is taken to 0 first.
+void ReleasePose(PesState& s) {
   const uint64_t ring = s.rd(s.gpr[RCX] + 8, 8), first = s.rd(ring + 8, 8);
   if (first != s.rd(ring + 0x10, 8)) s.wr(s.rd(first + 8 * s.rd(ring + 0x20, 4), 8) + 0x2C, 0, 4);
+}
+void __wrap_pose(PesState& s) {
+  ReleasePose(s);
   __real_pose(s);
+}
+void __wrap_pose_now(PesState& s) {
+  ReleasePose(s);
+  __real_pose_now(s);
 }
 void __wrap_rec(PesState& s) {
   KeepEvent(s.gpr[RDX]);
@@ -884,6 +880,7 @@ void ReadScene(pes::MatchFrame& frame) {
   if (!scene && replay) scene = At<uint64_t>(replay + kReplayScene);
   if (!scene && owner) scene = At<uint64_t>(owner + kOwnerEntrance);
   const uint64_t main = scene ? At<uint64_t>(scene + kSceneMain) : 0;
+  ReadObjects(main, frame);
   if (!main) return;
   for (uint64_t at = At<uint64_t>(main + kMainMen); at < At<uint64_t>(main + kMainMenEnd); at += 8) {
     const uint64_t man = At<uint64_t>(at), human = man ? At<uint64_t>(man + kSceneManHuman) : 0;
@@ -955,6 +952,7 @@ void Write(const pes::MatchFrame& frame) {
 void Send(int number) {
   static pes::MatchFrame frame;
   frame.number = uint32_t(number);
+  frame.objects.no_stadium = frame.objects.count = 0;
   frame.stadium = At<uint32_t>(At<uint64_t>(kPreReadStadium) + kStadiumId);
   ReadHud(frame.hud);
   ReadPopups(frame.popups);
@@ -968,7 +966,9 @@ void Send(int number) {
     return Write(frame);
   }
   if (replay) {
-    std::memcpy(frame.ball, reinterpret_cast<const void*>(At<uint64_t>(replay + kReplayBall) + kReplayBallPosition), sizeof frame.ball);
+    const uint64_t ball = At<uint64_t>(replay + kReplayBall);
+    std::memcpy(frame.ball, reinterpret_cast<const void*>(ball + kReplayBallPosition), sizeof frame.ball);
+    std::memcpy(frame.ball_rotation, reinterpret_cast<const void*>(ball + kReplayBallRotation), sizeof frame.ball_rotation);
     for (int i = 0; i < pes::kMatchMen; ++i) {
       const uint64_t man = At<uint64_t>(replay + kReplayMen + 8 * uint64_t(i));
       ReadReplayMan(man, frame.men[i]);
@@ -979,6 +979,7 @@ void Send(int number) {
     const uint64_t ball = At<uint64_t>(At<uint64_t>(kMatchSlot) + kMatchBallNeighbour) - kBallBeforeNeighbour;
     if (At<uint64_t>(ball) != kBallVtable) Die("the ball is not where it was", ball);
     std::memcpy(frame.ball, reinterpret_cast<const void*>(ball + kBallPosition), sizeof frame.ball);
+    std::memcpy(frame.ball_rotation, reinterpret_cast<const void*>(ball + kBallRotation), sizeof frame.ball_rotation);
     for (int i = 0; i < pes::kMatchMen; ++i) {
       const uint64_t man = At<uint64_t>(kMenSlots + 8 * uint64_t(i));
       ReadMan(i, frame.men[i]);
@@ -1033,6 +1034,8 @@ int main(int argc, char** argv) {
   if (!start) Die("the state has no start.txt");
   struct Later { int frame; uint64_t va; uint32_t value; };
   std::vector<Later> later;
+  struct Repeated { int first, last; Call call; };
+  std::vector<Repeated> repeated;
   char what[8];
   unsigned long long at, value;
   int frame_number;
@@ -1041,13 +1044,17 @@ int main(int argc, char** argv) {
       later.push_back({frame_number, at, uint32_t(value)});
       continue;
     }
+    if (int last; !std::strcmp(what, "call") && std::fscanf(start, "%d %d %llx %llx", &frame_number, &last, &at, &value) == 4) {
+      repeated.push_back({frame_number, last, {at, value, 0}});
+      continue;
+    }
     if (std::fscanf(start, "%llx", &at) != 1) Die("start.txt: a line has no address");
     if (!std::strcmp(what, "tick")) g_fades.push_back(at);
     else if (!std::strcmp(what, "frame")) g_frame = int(at);  // of a saved state, in hex like every value: the frame it was saved after
     else if (!std::strcmp(what, "set") && std::fscanf(start, "%llx", &value) == 1) {
       const uint32_t word = uint32_t(value);
       std::memcpy(reinterpret_cast<void*>(at), &word, sizeof word);
-    } else Die("start.txt: a line is neither `set ADDRESS VALUE` nor `tick ADDRESS`", at);
+    } else Die("start.txt: a line is none of the ones above", at);
   }
   std::fclose(start);
 
@@ -1065,6 +1072,8 @@ int main(int argc, char** argv) {
     const auto began = std::chrono::steady_clock::now();
     for (const Later& l : later)
       if (l.frame == g_frame) std::memcpy(reinterpret_cast<void*>(l.va), &l.value, sizeof l.value);
+    for (const Repeated& r : repeated)
+      if (r.first <= g_frame && g_frame <= r.last) Run(r.call);
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
     AnswerLightPackages();
     ReadFiles();

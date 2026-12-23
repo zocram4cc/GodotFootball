@@ -56,12 +56,13 @@ definition wins at link time. `src/pes/ball_flight` (gravity, drag, spin, bounce
 
 ## Add functions the layer lacks
 
-The program ends with `frame N reaches a function the layer does not hold` and `untranslated (0x...)`. Either:
+The program ends with `frame N reaches a function the layer does not hold` and `untranslated (0x...)`.
 
-- `tools/dev/translate/grow_layer.py --exe "$PES_EXE" VA` (with a Python that has `capstone`) adds the address and everything it calls to
-  `layer_addresses.txt`; build again; or
-- `cmake --build build --target pes_match_grow` and run the scene with `--pes-program "$PWD/build/apps/pes_match_grow"`: where it meets a missing
-  function it translates and loads it (a few seconds each), records it in the list and plays on.
+- One address: `"$GF_DIFF_PYTHON" tools/dev/translate/grow_layer.py --exe "$PES_EXE" VA` (a Python that has `capstone`) adds it and everything it
+  calls to `layer_addresses.txt`; build again.
+- All of a run's at once: `cmake --build build --target pes_match_emulate` (needs unicorn, `pip install unicorn`), run the scene with
+  `PES_FOUND=found.txt` set and `--pes-program "$PWD/build/apps/pes_match_emulate"`: it runs what is missing in an emulator and names it in the file.
+  Then `grow_layer.py --exe "$PES_EXE" $(sort -u found.txt)` and build again.
 
 Commit the longer list: it holds addresses only.
 

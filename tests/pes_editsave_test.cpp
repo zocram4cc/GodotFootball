@@ -193,6 +193,17 @@ TEST(Appearance, DecodesTheLookFields) {
   EXPECT_EQ(look.gloveId, 12);
 }
 
+// The id at +0x08 stands in for the player's own (0x141EC4560); 0 means he has none.
+TEST(Appearance, APlayerWearsTheFaceHisRecordNames) {
+  constexpr uint32_t COPIER = 74910, ORIGINAL = 7511, HIMSELF = 74909;
+  pes::AppearanceTable table;
+  std::memcpy(&table[COPIER][8], &ORIGINAL, sizeof ORIGINAL);
+  table[HIMSELF] = {};
+  EXPECT_EQ(pes::WornId(table, COPIER), int(ORIGINAL));
+  EXPECT_EQ(pes::WornId(table, HIMSELF), int(HIMSELF));
+  EXPECT_EQ(pes::WornId(table, 1), 1);  // no record
+}
+
 // Under a long-sleeved top (body +0x08 bits 8-9) the shirt's own sleeves are short (0x141AD9810).
 TEST(Appearance, AnInnerTopShortensTheSleeves) {
   auto longSleeves = [](uint32_t sleeves, uint32_t inner) {

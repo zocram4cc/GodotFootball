@@ -251,6 +251,13 @@ PlayerLook DecodeLook(const AppearanceRecord& r) {
   return out;
 }
 
+int WornId(const AppearanceTable& table, int playerId) {
+  constexpr size_t OTHER_ID = 8;
+  const auto record = table.find(uint32_t(playerId));
+  const uint32_t other = record != table.end() ? Load<uint32_t>(&record->second[OTHER_ID]) : 0;
+  return other ? int(other) : playerId;
+}
+
 // The descriptor getters' shift and mask: `width` bits from absolute bit `bit` of the record, LSB-first.
 static uint32_t RecordBits(const EditPlayerRecord& rec, size_t bit, size_t width) {
   uint32_t v = 0;
