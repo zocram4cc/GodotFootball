@@ -22,9 +22,7 @@ own (TurfFins 1.2); the mowing stripes are in `pitch_grain_alp` R and G and reac
 Not ported: the runtime mask (t1, taken as empty), PES's planar shadow (t5, Godot's shadows instead), the drop of tiles
 in a nearly unseen disc (the camera's planes do it).
 
-**Known fault:** the blades cover paint on the pitch. In GF the green ring of stadium 29's centre circle disappears inside the
-disc; in PES's close frame of the same stadium the painted marks show with the grass over them. PES's way is not decoded;
-the candidates are the runtime mask (its blue channel sinks the blades) and `pes3ddf_turf3d_2020_Decal`.
+Paint on the blades, and the rim: `pes-port-MatchGround.md`.
 
 Frame time, 1920x1080, RX 6900 XT, 300 frames, one run each on a shared machine (`--frame-stats`, `--no-grass`):
 
@@ -40,19 +38,6 @@ Frame time, 1920x1080, RX 6900 XT, 300 frames, one run each on a shared machine 
 texture, one column a joint (BLENDINDICES.x), the joints at rest in the last column. The shader has no wind input. Whether
 PES changes `AnimeFPS` or `AnimeOffset` at run time was not looked for; the file's values are used, so all four flags move alike.
 
-## Open: the yellow patches at the TV camera
+## The yellow patches at the TV camera
 
-The ground's repair patches are too bright. GF against PES from the same recovered camera, linear, lit grass:
-
-| | PES st029 | GF st029 | not decoded | decoded after the maths | PES st021 | GF st021 | not decoded |
-|---|---|---|---|---|---|---|---|
-| Patch / grass, R G B | 1.12 1.11 0.69 | 3.55 2.85 0.62 | 1.08 1.06 0.26 | 1.14 1.13 0.60 | no patches | | |
-| Line / grass, G | 2.6 | 5.1 | 1.8 | 4.0 | 2.39 | 3.93 | **1.06** |
-| Grass R/G | 0.74 | 0.58 | 0.71 | 0.55 | 0.78 | 0.59 | 0.74 (clipping) |
-| Stripe contrast, G | 0.022 | 0.063 | 0.033 | 0.079 | 0.032 | 0.071 | 0.036 (clipping) |
-
-- "Not decoded" is `turf_bsm` read without the sRGB decode, grain filtered linearly. It blows stadium 21 out: rejected.
-- "Decoded after the maths" does the whole albedo in sRGB and decodes the result; not tried on stadium 21, and worse on two rows.
-- A blend weight of about 0.05 fits R and G but not blue (0.69). Nothing scales the weight: PS asm 99-100 takes t7.a as it is,
-  the live constant buffer holds RepairColor 0.3127 0.402 0, and GF's patches follow the file's alpha (correlation 0.77).
-- What would settle it: the view format PES gives `turf_bsm_alp_rgba32`. The file is flagged sRGB; the engine's format mapping was not found.
+Solved: `pes-port-MatchGround.md`, which also corrects the PES values this section had.
