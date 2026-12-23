@@ -9,6 +9,7 @@
 //           are compared too, but a difference there alone is counted apart (`scratch`): a function that returns nothing leaves
 //           whatever the C runtime left, and one whose result is used shows in its caller's memory, which the same run compares.
 // So one capture tests every function under its frame, each on the real state PES gave it.
+//   watch   the call single-stepped once: prints every instruction that changes one of the watched words (`?ADDRESS`)
 //
 // Nothing the game's code does can reach the machine: a seccomp filter kills any system call whose instruction is not this
 // program's own, and the mappings are private.
@@ -27,6 +28,7 @@
 #include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/syscall.h>
+#include <sys/uio.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <ucontext.h>
@@ -37,12 +39,15 @@ namespace {
 constexpr uint64_t kPage = 0x1000;
 constexpr uint64_t kCodeLo = 0x140001000, kCodeHi = 0x14252E800;        // PES's plain code (driver.CODE_LO, CODE_HI)
 constexpr uint64_t kPackedLo = 0x143D14000, kPackedHi = 0x15B952000;    // the packer's relocated code (.impdata)
+constexpr uint64_t kGraphRun = 0x141B4F730, kKernelFrame = 0x141B55FB0;  // one run of the frame's job graph; its caller, which readies it first
+constexpr uint64_t kGraphWorkers = 0x78;                                 // native_replay.py GRAPH_WORKERS
 constexpr uint64_t kTebStackBase = 0x08, kTebStackLimit = 0x10;         // NT_TIB: the thread's stack range
 constexpr uint64_t kHomeSpace = 0x20;                                    // Windows x64: four slots above the return address
 constexpr uint64_t kTrapFlag = 0x100;                                    // RFLAGS.TF: a trap after every instruction
 constexpr uint64_t kPagePresent = 1ULL << 63, kPageFile = 1ULL << 61, kPageExclusive = 1ULL << 56;  // /proc/self/pagemap bits
 constexpr size_t kResultPages = 8192;  // pages one function may change and still be compared (32 MiB)
 constexpr unsigned kChildLimit_s = 20;  // a function that runs longer than this never returns
+constexpr unsigned kFrameLimit_s = 5;  // a frame takes milliseconds: one that takes this long loops
 constexpr size_t kPagemapChunk = 65536;
 
 struct Cpu {
@@ -175,6 +180,49 @@ void ShareTheFloatLibrary() {
   }
 }
 
+constexpr uint64_t kArena = 0x600000000000;  // the memory the run asks the system for: an address no capture uses, the same in every run
+uint64_t g_arena_end = kArena;
+
+// The system calls a frame may make, answered as import_stubs.json models them: a new lock is a zeroed one, and memory is this process's.
+// (Wine's own code would enter the kernel for both.) Both copies of the import table are filled.
+void AnswerTheSystem() {
+  using Any = void*;
+  constexpr uint32_t kMemReset = 0x80000, kMemReserve = 0x2000;
+  constexpr uint64_t kLockBytes = 0x28, kBlock = 0x400000;  // RTL_CRITICAL_SECTION; jemalloc's chunk, the alignment of every block
+  static const auto lock = [](uint8_t* section) __attribute__((ms_abi)) -> uint32_t {
+    std::memset(section, 0, kLockBytes);
+    std::memset(section + 8, 0xFF, 4);  // LockCount: free
+    return 1;
+  };
+  static const auto alloc = [](uint8_t* at, uint64_t size, uint32_t type, uint32_t) __attribute__((ms_abi)) -> void* {
+    if (type & kMemReset) return at;
+    if (at && !(type & kMemReserve)) return at;  // commits a part of a reserve, which is backed already
+    const uint64_t whole = (size + kBlock - 1) / kBlock * kBlock;
+    void* got = mmap((void*)g_arena_end, whole, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+    if (got == MAP_FAILED) return nullptr;
+    g_arena_end += whole;
+    return got;
+  };
+  static const auto yes = [](void*) __attribute__((ms_abi)) -> uint32_t { return 1; };
+  using Lock = uint32_t(__attribute__((ms_abi)) *)(uint8_t*);
+  using Alloc = void*(__attribute__((ms_abi)) *)(uint8_t*, uint64_t, uint32_t, uint32_t);
+  using Yes = uint32_t(__attribute__((ms_abi)) *)(void*);
+  for (uint64_t slot : {0x14252F210, 0x14252F338, 0x14252F440, 0x14252FDD8, 0x15B960C40, 0x15B960C30, 0x15B960C38, 0x15B961838}) *(Any*)slot = (Any)(Lock)lock;
+  for (uint64_t slot : {0x14252F6D8, 0x15B960EA8}) *(Any*)slot = (Any)(Alloc)alloc;
+  for (uint64_t slot : {0x14252F6D0, 0x15B960EB0, 0x14252F368, 0x15B9609D8}) *(Any*)slot = (Any)(Yes)yes;  // VirtualFree, DeleteCriticalSection
+  // One thread: a new handle is a number, a signal succeeds, a wait that may end by itself does (WAIT_TIMEOUT), an endless one is done.
+  static const auto handle = [](void*) __attribute__((ms_abi)) -> uint64_t { static uint64_t next = 0x10000; return next += 4; };
+  static const auto wait = [](void*, uint32_t ms) __attribute__((ms_abi)) -> uint32_t { return ms == ~0u ? 0 : 258; };
+  using Handle = uint64_t(__attribute__((ms_abi)) *)(void*);
+  using Wait = uint32_t(__attribute__((ms_abi)) *)(void*, uint32_t);
+  for (uint64_t slot : {0x14252F1B8, 0x15B9609C8, 0x14252F270, 0x15B960978, 0x142530308, 0x15B960378})  // semaphore, event, _beginthreadex
+    *(Any*)slot = (Any)(Handle)handle;
+  for (uint64_t slot : {0x14252F408, 0x15B960DA8, 0x14252F400, 0x14252FFD8, 0x15B960D68, 0x15B961B08, 0x14252F1A0, 0x15B960D50, 0x14252F378, 0x15B960D70,
+                        0x14252F380, 0x15B960DF8, 0x14252F410, 0x15B960948})  // SetEvent, ResetEvent, ReleaseSemaphore, ResumeThread, priority, CloseHandle
+    *(Any*)slot = (Any)(Yes)yes;
+  for (uint64_t slot : {0x14252F3F8, 0x15B960ED0}) *(Any*)slot = (Any)(Wait)wait;
+}
+
 // Only this program's own instructions may enter the kernel.
 void ForbidGameSyscalls() {
   const uint64_t lo = (uint64_t)&__executable_start, hi = (uint64_t)&etext;
@@ -260,6 +308,7 @@ void EachDirtyPage(bool since_fork, F&& f) {
   };
   for (const Run& r : g_runs) scan(r.va, r.size);
   scan(g_stack_limit, *(uint64_t*)(g_ctx.teb + kTebStackBase) - g_stack_limit);
+  scan(kArena, g_arena_end - kArena);
   close(map);
 }
 
@@ -497,6 +546,80 @@ bool AfterCallOrJump(uint64_t prev) {
          (*p == 0x0F && (p[1] & 0xF0) == 0x80);
 }
 
+struct Watched { uint64_t va, value; };
+std::vector<Watched> g_watched;
+uint64_t g_at;  // the instruction that has just run
+
+struct Later { int frame; uint64_t va; uint32_t value; };
+std::vector<Later> g_later;
+struct Call { int frame; uint64_t va, rcx; bool through; };  // through: the argument is the word at rcx
+std::vector<Call> g_calls;
+
+// run: a breakpoint (INT3) on every hooked function. A hit is counted, the first ones are printed, and the instruction runs stepped.
+struct Hook { uint64_t hits = 0; uint8_t byte = 0; };
+std::map<uint64_t, Hook> g_hooks;
+uint64_t g_hook_stepped;  // the hooked function whose first instruction is running, or 0
+int g_frame;
+constexpr uint64_t kShownHits = 12;
+constexpr uint8_t kInt3 = 0xCC;
+
+// Prints the text an argument points to, directly or through a pointer (a std::string of 16 characters or more).
+void PrintText(const char* name, uint64_t at) {
+  constexpr size_t kLongest = 200, kShortest = 4;
+  for (int through = 0; through < 2; ++through) {
+    char text[kLongest] = {};
+    iovec to{text, kLongest - 1}, from{(void*)at, kLongest - 1};
+    if (process_vm_readv(getpid(), &to, 1, &from, 1, 0) < (ssize_t)sizeof at) return;
+    size_t n = 0;
+    while (text[n] >= ' ' && text[n] <= '~') ++n;
+    if (n >= kShortest && !text[n]) {
+      printf("   %s%s \"%s\"\n", through ? "*" : "", name, text);
+      return;
+    }
+    std::memcpy(&at, text, sizeof at);
+  }
+}
+
+void OnHook(int sig, siginfo_t* info, void* v) {
+  greg_t* g = ((ucontext_t*)v)->uc_mcontext.gregs;
+  if (g_hook_stepped) {
+    *(uint8_t*)g_hook_stepped = kInt3;
+    g_hook_stepped = 0;
+    g[REG_EFL] &= ~(greg_t)kTrapFlag;
+    return;
+  }
+  const auto it = g_hooks.find((uint64_t)g[REG_RIP] - 1);
+  if (it == g_hooks.end()) return OnFault(sig, info, v);
+  if (it->second.hits++ < kShownHits) {
+    printf("HIT %#llx frame %d rcx %llx rdx %llx r8 %llx r9 %llx from %#llx\n", (unsigned long long)it->first, g_frame, (unsigned long long)g[REG_RCX],
+           (unsigned long long)g[REG_RDX], (unsigned long long)g[REG_R8], (unsigned long long)g[REG_R9], *(unsigned long long*)g[REG_RSP]);
+    PrintText("rcx", (uint64_t)g[REG_RCX]);
+    PrintText("rdx", (uint64_t)g[REG_RDX]);
+    PrintText("r8", (uint64_t)g[REG_R8]);
+  }
+  *(uint8_t*)it->first = it->second.byte;
+  g[REG_RIP] = (greg_t)it->first;
+  g[REG_EFL] |= (greg_t)kTrapFlag;
+  g_hook_stepped = it->first;
+}
+
+void OnWatchedStep(int, siginfo_t*, void* v) {
+  greg_t* g = ((ucontext_t*)v)->uc_mcontext.gregs;
+  const uint64_t rip = (uint64_t)g[REG_RIP];
+  ++g_steps;
+  for (Watched& w : g_watched) {
+    const uint64_t now = *(const uint64_t*)w.va;
+    if (now == w.value) continue;
+    printf("WRITE %#llx %016llx -> %016llx by %#llx, step %llu\n", (unsigned long long)w.va, (unsigned long long)w.value, (unsigned long long)now,
+           (unsigned long long)g_at, (unsigned long long)g_steps);
+    w.value = now;
+    g_fault_rsp = (uint64_t)g[REG_RSP];
+    PrintCallers();
+  }
+  g_at = rip;
+  if (rip == (uint64_t)native_leave) g[REG_EFL] &= ~(greg_t)kTrapFlag;
+}
+
 // After every instruction of the stepped run.
 void OnStep(int, siginfo_t*, void* v) {
   ucontext_t* uc = (ucontext_t*)v;
@@ -545,7 +668,7 @@ void WriteChanges(const std::string& path, uint64_t slot) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc < 5) Die("usage: native_replay SNAPSHOT_DIR IMAGE run|check RETURN_SLOT(hex, 0: the call's own) [N [ADDRESS=VALUE...]]");
+  if (argc < 5) Die("usage: native_replay SNAPSHOT_DIR IMAGE run|check|watch RETURN_SLOT(hex, 0: the call's own) [N [ADDRESS=VALUE|?ADDRESS|!ADDRESS...]]");
   const std::string dir = argv[1], mode = argv[3];
   const int n = argc > 5 ? atoi(argv[5]) : 1;
   ReadAll(dir + "/native_ctx.bin", g_ctx);
@@ -572,7 +695,31 @@ int main(int argc, char** argv) {
   MapSnapshot(dir);
   for (int i = 6; i < argc; ++i) {  // a 4-byte word the capture did not hold
     char* value;
-    const uint64_t at = strtoull(argv[i], &value, 16);
+    if (argv[i][0] == '!') {
+      g_hooks[strtoull(argv[i] + 1, nullptr, 16)];
+      continue;
+    }
+    if (argv[i][0] == '?') {
+      const uint64_t va = strtoull(argv[i] + 1, nullptr, 16);
+      g_watched.push_back({va, *(const uint64_t*)va});
+      continue;
+    }
+    uint64_t at = strtoull(argv[i], &value, 16);
+    if (*value == '>') {  // FRAME>FUNCTION,[*]RCX: a call the frame does not make, before that frame
+      const int frame = atoi(argv[i]);
+      at = strtoull(value + 1, &value, 16);
+      if (*value != ',') Die("FRAME>FUNCTION,[*]RCX");
+      const bool through = value[1] == '*';
+      g_calls.push_back({frame, at, strtoull(value + 1 + through, nullptr, 16), through});
+      continue;
+    }
+    if (*value == '@') {  // FRAME@ADDRESS=VALUE, the frame decimal: before that frame, counted from 1
+      const int frame = atoi(argv[i]);
+      at = strtoull(value + 1, &value, 16);
+      if (*value != '=') Die("FRAME@ADDRESS=VALUE");
+      g_later.push_back({frame, at, (uint32_t)strtoul(value + 1, nullptr, 16)});
+      continue;
+    }
     if (*value != '=') Die("ADDRESS=VALUE, both hex");
     *(uint32_t*)at = (uint32_t)strtoul(value + 1, nullptr, 16);
   }
@@ -609,17 +756,71 @@ int main(int argc, char** argv) {
     sigaction(SIGTRAP, &sa, nullptr);
     g_flags |= kTrapFlag;
   }
+  if (mode != "check") AnswerTheSystem();
+  if (mode == "watch") {
+    sa.sa_sigaction = OnWatchedStep;
+    sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
+    sigaction(SIGTRAP, &sa, nullptr);
+    g_flags |= kTrapFlag;
+  }
+  if (mode == "run" && !g_hooks.empty()) {
+    sa.sa_sigaction = OnHook;
+    sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
+    sigaction(SIGTRAP, &sa, nullptr);
+    for (auto& [va, hook] : g_hooks) {
+      hook.byte = *(uint8_t*)va;
+      *(uint8_t*)va = kInt3;
+    }
+  }
+  const int times = mode == "check" ? 1 : n;  // the same call again on what it left: a frame after a frame
   const double t0 = Now();
   if (sigsetjmp(g_stop, 1)) {
     printf("STOP %s after %llu steps\n", g_why, (unsigned long long)g_steps);
     PrintCallers();
+    if (mode == "run") WriteChanges(dir + "/native_writes.txt", slot);
     if (mode != "check") return 1;
   } else {
-    g_guarded = 1;
-    native_enter();
-    g_guarded = 0;
+    for (int i = 0; i < times; ++i) {
+      g_in = in;
+      g_frame = i + 1;
+      if (mode == "run") alarm(kFrameLimit_s);
+      for (const Later& l : g_later)
+        if (l.frame == g_frame) *(uint32_t*)l.va = l.value;
+      for (const Call& c : g_calls) {
+        if (c.frame != g_frame) continue;
+        g_in.gpr[1] = c.through ? *(const uint64_t*)c.rcx : c.rcx;
+        g_target = c.va;
+        *(uint64_t*)slot = (uint64_t)native_leave;
+        g_guarded = 1;
+        native_enter();
+        g_guarded = 0;
+        g_in = in;
+        g_target = g_ctx.entry;
+      }
+      if (i && g_ctx.entry == kGraphRun) {
+        g_target = kKernelFrame;
+        *(uint32_t*)(in.gpr[1] + kGraphWorkers) = 0;  // one frame's setting: the graph takes it and leaves "all workers"
+        g_in.gpr[1] = in.gpr[3];  // rcx, rdx: its two arguments, which it holds in rbx and rdi when it calls the graph
+        g_in.gpr[2] = in.gpr[7];
+      }
+      *(uint64_t*)slot = (uint64_t)native_leave;
+      g_guarded = 1;
+      native_enter();
+      g_guarded = 0;
+      if (mode != "run") continue;
+      for (Watched& w : g_watched) {
+        const uint64_t now = *(const uint64_t*)w.va;
+        if (now != w.value) printf("FRAME %d %#llx %016llx\n", i + 1, (unsigned long long)w.va, (unsigned long long)now);
+        w.value = now;
+      }
+    }
     printf("returned rax %016llx xmm0 %016llx%016llx rsp %+lld in %.1f us\n", (unsigned long long)g_out.gpr[0], (unsigned long long)g_out.xmm[0][1],
            (unsigned long long)g_out.xmm[0][0], (long long)(g_out.gpr[4] - slot), (Now() - t0) * 1e6);
+  }
+  alarm(0);
+  for (const auto& [va, hook] : g_hooks) {
+    *(uint8_t*)va = hook.byte;
+    printf("HOOK %#llx %llu calls\n", (unsigned long long)va, (unsigned long long)hook.hits);
   }
   if (mode == "run") WriteChanges(dir + "/native_writes.txt", slot);
   if (mode == "check") {

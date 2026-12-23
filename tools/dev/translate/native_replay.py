@@ -8,7 +8,10 @@ emulator proofs (snapdiff.py) replayed one function at a time, with import model
 
 Usage: native_replay.py check   CAPTURE --lib LIBPESTRANSLATED [--per N] [--job]   test each entered function N times
        native_replay.py run     CAPTURE [--job]                                     run the call, write native_writes.txt
+       native_replay.py frame   CAPTURE --next LATER [--frames N]                   run N frames, compare with the capture N frames later
+       native_replay.py watch   CAPTURE --word VA...                                name the instructions that write these words
        native_replay.py stack   CAPTURE                                             the captured thread's frames
+  --set VA=VALUE... (run, frame, watch): 4-byte words changed before the run, for a state no capture holds.
   CAPTURE: a live2/pid*/seq* directory; a packed or archived one is unpacked into --work (sparse, about 2 GB) and removed afterwards.
   --job: run on to the end of the frame job that made the call (FRAME_JOB's return), not only to the call's own return.
 Results of `check` (--out, JSON): per function its entries, comparisons, first difference and block coverage; and the functions the run
@@ -188,9 +191,14 @@ def read_check(d, image):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=("check", "run", "stack", "frame"))
+    ap.add_argument("mode", choices=("check", "run", "stack", "frame", "watch"))
     ap.add_argument("capture")
-    ap.add_argument("--next", help="frame: the capture of the following frame; what the replay leaves is compared with it")
+    ap.add_argument("--next", help="frame: the capture N frames later; what the replay leaves is compared with it")
+    ap.add_argument("--frames", type=int, default=1, help="run, frame, watch: how often the captured call runs, each on what the last one left")
+    ap.add_argument("--word", nargs="*", default=[], help="watch, run: addresses of 8-byte words, hex; run prints them after each frame that changed them")
+    ap.add_argument("--set", nargs="*", default=[], help="ADDRESS=VALUE, both hex; FRAME@ADDRESS=VALUE sets it before that frame (decimal, from 1)")
+    ap.add_argument("--call", nargs="*", default=[], help="FRAME>FUNCTION,RCX (or ,*ADDRESS): a call made before that frame, for what PES does outside it")
+    ap.add_argument("--hook", nargs="*", default=[], help="run: functions to break on: every call is counted, the first ones are printed with their arguments")
     ap.add_argument("--image", default=os.environ.get("PES_EXE"))
     ap.add_argument("--lib", help="libpestranslated.a of the build to check")
     ap.add_argument("--per", type=int, default=2, help="comparisons per function")
@@ -226,8 +234,8 @@ def main():
         # -R: a fixed layout, so the program never lands on a snapshot range
         poke = ["%x=0" % (call["gpr"]["rcx"] + GRAPH_WORKERS)] + ["%x=%x" % (va, RETURN_ZERO) for va in THREAD_SIGNALS + SKIPPED_LISTENERS] \
             if call["entry"] == GRAPH_RUN else []
-        ran = subprocess.run(["setarch", "-R", exe, d, a.image, "run" if a.mode == "frame" else a.mode, "%x" % slot, str(a.per)] + poke,
-                             capture_output=True, text=True)
+        ran = subprocess.run(["setarch", "-R", exe, d, a.image, "run" if a.mode == "frame" else a.mode, "%x" % slot,
+                              str(a.per if a.mode == "check" else a.frames)] + poke + a.set + ["?" + w for w in a.word] + ["!" + h for h in a.hook] + a.call, capture_output=True, text=True)
         print(ran.stdout + ran.stderr, end="")
         if a.mode == "frame" and ran.returncode == 0:
             tally, examples = compare_frames(d, sm, fs.SnapMem(a.next, image=a.image), (sm.u64(call["teb"] + 16), sm.u64(call["teb"] + 8)))
@@ -239,7 +247,7 @@ def main():
             same, differ, pes, ours = (sum(row[k] for row in tally.values()) for k in range(4))
             print("words both changed: %d the same, %d differ; %d only PES changed, %d only the replay" % (same, differ, pes, ours))
             return 0
-        if a.mode == "run" or ran.returncode:
+        if a.mode in ("run", "watch") or ran.returncode:
             return ran.returncode
         doc = read_check(d, a.image)
         doc["capture"] = "/".join(os.path.normpath(a.capture).split(os.sep)[-2:])
