@@ -20,7 +20,7 @@ constexpr BankFile kBanks[] = {
 };
 constexpr const char* kRules = "common/sound/config/Se/se_config.bin";
 constexpr const char* kBed = "SE_AMBIENT_NORM";  // the crowd zone's ambience
-constexpr int kReferee = 22, kObjectTouch = 14, kShoot = 5, kCatch = 8, kPunch = 9, kPost = 1, kCrossbar = 2, kStatusGoal = 3;
+constexpr int kReferee = 22, kObjectTouch = 14, kShoot = 5, kCatch = 8, kPunch = 9, kPost = 1, kCrossbar = 2;
 
 }  // namespace
 
@@ -94,8 +94,8 @@ Dictionary PesAudio::Sound(const std::string& cue, const Variant& position) {
 
 // The crowd's reactions. PES's own choice is its supporter trees (su_config.bin), which are not decoded; these are the cues they name for the
 // same events.
-void PesAudio::Crowd(const pes::MatchFrame& f, Array* out) {
-  const pes::MatchSound& s = f.sound;
+void PesAudio::Crowd(const PesMatch& match, Array* out) {
+  const pes::MatchSound& s = match.frame().sound;
   const char* const sides[] = {"SE_H_", "SE_A_"};
   auto cheer = [&](int side, const char* what) { out->push_back(Sound(std::string(sides[side]) + what, Variant())); };
   for (uint32_t i = 0; i < s.touches; ++i) {
@@ -108,12 +108,7 @@ void PesAudio::Crowd(const pes::MatchFrame& f, Array* out) {
       cheer(side_, t.kind == kCatch ? "SF_SAVED_CATCH_01" : "SF_SAVED_PUNCH_01");
     side_ = t.side, kind_ = t.kind;
   }
-  if (s.status_changed && s.status == kStatusGoal) {
-    // The side whose keeper is farther from the ball scored.
-    const auto from_ball = [&](int man) { return std::hypot(f.men[man].position[0] - f.ball[0], f.men[man].position[2] - f.ball[2]); };
-    const int scorer = from_ball(0) < from_ball(11) ? 1 : 0;
-    cheer(scorer, side_ >= 0 && side_ != scorer ? "GL_OWN" : "GL_01");
-  }
+  if (const int scorer = match.goal_scorer(); scorer >= 0) cheer(scorer, side_ >= 0 && side_ != scorer ? "GL_OWN" : "GL_01");
 }
 
 Array PesAudio::frame(const Ref<PesMatch>& match) {
@@ -124,7 +119,7 @@ Array PesAudio::frame(const Ref<PesMatch>& match) {
   const float* referee = f.men[kReferee].position;
   for (const pes::SoundCue& cue : rules_.Frame(f.sound))
     out.push_back(Sound(cue.cue, cue.target == "SE_REFEREE_POS" ? Vector3(referee[0], referee[1], referee[2]) : ball));
-  Crowd(f, &out);
+  Crowd(**match, &out);
   return out;
 }
 

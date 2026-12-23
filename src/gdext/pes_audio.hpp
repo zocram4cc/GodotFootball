@@ -31,7 +31,7 @@ class PesAudio : public RefCounted {
  private:
   Array Waves(const std::string& cue, bool loop);
   Dictionary Sound(const std::string& cue, const Variant& position);
-  void Crowd(const pes::MatchFrame& frame, Array* out);
+  void Crowd(const PesMatch& match, Array* out);
 
   std::vector<pes::SoundBank> banks_;
   pes::SoundRules rules_;
