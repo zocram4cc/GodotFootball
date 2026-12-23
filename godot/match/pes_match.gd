@@ -3,6 +3,7 @@ extends "res://match/match.gd"
 ## men play comes from the match too: a PES player number is his team's number times 100 plus his own.
 ## Args (after `--`): --pes21-root DIR --pes-state DIR [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
 ## [--home-kit N --away-kit N] [--edit-save FILE] [--ball ID] [--stadium N] [--follow MAN (0-24)] [--follow-scale S] [--camera-pose ...] as match.gd.
+## --debug: the debug overlay from the start (F3 switches it).
 
 const DEFAULT_PROGRAM := "res://../build/apps/pes_match"
 const TEAM_ID_FACTOR := 100
@@ -59,6 +60,9 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	_add_hud()
+	var overlay := preload("res://match/hud/pes_debug_overlay.gd").new()
+	add_child(overlay)
+	overlay.setup(pes_match, args.has("debug"))
 	_sound.start(self)
 	_show_frame(0.0)
 

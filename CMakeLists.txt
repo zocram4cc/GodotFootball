@@ -76,6 +76,11 @@ add_library(godotfootball SHARED
 # shared library links without complaint when that symbol is missing, and Godot then refuses to
 # load the extension, so name pesmovestepcore after pesfmt here too.
 target_include_directories(godotfootball SYSTEM PRIVATE src/third_party)
+# The commit the debug overlay names.
+add_custom_target(build_commit ${CMAKE_COMMAND} -DSOURCE=${CMAKE_SOURCE_DIR} -DOUT=${CMAKE_BINARY_DIR}/commit/build_commit.h
+                  -P ${CMAKE_SOURCE_DIR}/cmake/build_commit.cmake BYPRODUCTS ${CMAKE_BINARY_DIR}/commit/build_commit.h)
+target_include_directories(godotfootball PRIVATE ${CMAKE_BINARY_DIR}/commit)
+add_dependencies(godotfootball build_commit)
 target_link_libraries(godotfootball PRIVATE gfsim pesrig godot-cpp pesfmt pesmovestepcore)
 set_target_properties(godotfootball PROPERTIES
   PREFIX lib
@@ -95,8 +100,9 @@ set_target_properties(gfsim_run PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINA
 # committed yet: name its libpestranslated.a here. Static and position-independent: its addresses must stay clear of the match's.
 set(GF_PES_FRAME_LAYER "" CACHE FILEPATH "libpestranslated.a holding every function of a PES frame (tools/dev/translate)")
 if(GF_PES_FRAME_LAYER)
-  add_executable(pes_match apps/pes_match.cpp src/pes/vfs.cpp src/pes/cpk.cpp)
-  target_include_directories(pes_match PRIVATE src src/pes/translated)
+  add_executable(pes_match apps/pes_match.cpp apps/pes_match_debug.cpp src/pes/vfs.cpp src/pes/cpk.cpp)
+  target_include_directories(pes_match PRIVATE src src/pes/translated ${CMAKE_BINARY_DIR}/commit)
+  add_dependencies(pes_match build_commit)
   target_link_libraries(pes_match PRIVATE ${GF_PES_FRAME_LAYER})
   target_link_options(pes_match PRIVATE -static-pie LINKER:--wrap=_Z19pes_dispatch_lookupm LINKER:--wrap=_Z20pes_dispatch_missingm LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState
