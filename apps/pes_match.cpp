@@ -212,6 +212,39 @@ void ReadRuntimeSlots(const char* image) {
   close(exe);
 }
 
+// ---- the sound (docs/ports/pes-port-MatchAudio.md): PES's sound listener reads the match's event records, which are taken as they are made ----
+
+constexpr uint64_t kEventBytes = 0x320, kEventPayload = 0x14;  // what 0x140A3DC40 records: its kind, then the payload the sound reads
+constexpr uint32_t kEventStatus = 0, kEventTouch = 7, kEventBounce = 9, kEventRestartReady = 16, kEventFoul = 30;  // names at 0x1434A6250
+constexpr uint64_t kTouchKind = 0x00, kTouchSide = 0x04, kTouchRestart = 0x1C, kTouchPart = 0x20, kTouchFoot = 0x24, kTouchObject = 0x38,
+                   kTouchVelocityBefore = 0x5C, kFoulKindAt = 0x18, kFoulJudgeAt = 0x1C;
+constexpr float kVelocityUnit_ms = 0.0625f;  // of the int16 velocity 0x140A6CBD0 unpacks
+constexpr uint64_t kStateOwner = 0x268, kStateBlock = 0x10, kStateHead = 8, kRestartKind = 0x1554, kStatusKind = 0x1574, kPeriod = 0x1168;
+constexpr uint64_t kBallSampleStride = 0x28;  // the predicted path's samples, a logic frame apart
+constexpr float kFramesPerSecond = 54.0f, kKmhPerMs = 3.6f;
+
+struct Events {
+  uint32_t touches = 0, bounce = 0, restart_ready = 0, status = 0;
+  uint8_t touch[pes::kSoundTouches][kTouchVelocityBefore + 6] = {};
+  int32_t foul_kind = 0, foul_judge = 0;
+} g_events;  // of the frame being run
+
+void KeepEvent(uint64_t record) {
+  uint32_t kind;
+  std::memcpy(&kind, reinterpret_cast<const void*>(record), sizeof kind);
+  const uint8_t* payload = reinterpret_cast<const uint8_t*>(record + kEventPayload);
+  static_assert(kEventPayload + sizeof Events::touch[0] <= kEventBytes);
+  if (kind == kEventTouch && g_events.touches < uint32_t(pes::kSoundTouches))
+    std::memcpy(g_events.touch[g_events.touches++], payload, sizeof g_events.touch[0]);
+  else if (kind == kEventBounce) g_events.bounce = 1;
+  else if (kind == kEventRestartReady) g_events.restart_ready = 1;
+  else if (kind == kEventStatus) g_events.status = 1;
+  else if (kind == kEventFoul) {
+    std::memcpy(&g_events.foul_kind, payload + kFoulKindAt, 4);
+    std::memcpy(&g_events.foul_judge, payload + kFoulJudgeAt, 4);
+  }
+}
+
 // Listeners of the frame that talk to the system and hold no part of the match: online client, sound, task manager.
 constexpr uint64_t kSkippedListeners[] = {0x141217400, 0x14147F6D0, 0x14149B870};
 void ReturnZero(PesState& s) { s.gpr[RAX] = 0; }
@@ -225,6 +258,8 @@ PesDispatch __wrap_lookup(uint64_t va) __asm__("__wrap__Z19pes_dispatch_lookupm"
 void __wrap_alloc(PesState& s) __asm__("__wrap__Z21pes_native_heap_allocR8PesState");
 void __wrap_free(PesState& s) __asm__("__wrap__Z20pes_native_heap_freeR8PesState");
 void __real_pose(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
+void __real_rec(PesState& s) __asm__("__real__Z16pes_fn_140A3DC40R8PesState");
+void __wrap_rec(PesState& s) __asm__("__wrap__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
 }
 
@@ -249,6 +284,10 @@ void __wrap_pose(PesState& s) {
   const uint64_t ring = s.rd(s.gpr[RCX] + 8, 8), first = s.rd(ring + 8, 8);
   if (first != s.rd(ring + 0x10, 8)) s.wr(s.rd(first + 8 * s.rd(ring + 0x20, 4), 8) + 0x2C, 0, 4);
   __real_pose(s);
+}
+void __wrap_rec(PesState& s) {
+  KeepEvent(s.gpr[RDX]);
+  __real_rec(s);
 }
 
 namespace {
@@ -409,6 +448,40 @@ void ReadPeople(const pes::MatchFrame& frame, pes::MatchPeople& out) {
   }
 }
 
+void ReadSound(uint64_t ball, const pes::MatchFrame& frame, pes::MatchSound& out) {
+  out = {};
+  auto sample = [&](uint64_t k, uint64_t axis) { return At<float>(ball + kBallPosition + kBallSampleStride * k + 4 * axis); };
+  const float speed = kKmhPerMs * kFramesPerSecond * std::hypot(sample(1, 0) - sample(0, 0), sample(1, 1) - sample(0, 1), sample(1, 2) - sample(0, 2));
+  for (uint32_t i = 0; i < g_events.touches; ++i) {
+    const uint8_t* p = g_events.touch[i];
+    auto word = [&](uint64_t at) {
+      int32_t v;
+      std::memcpy(&v, p + at, sizeof v);
+      return v;
+    };
+    pes::SoundTouch& t = out.touch[out.touches++];
+    t.kind = word(kTouchKind), t.side = word(kTouchSide), t.object = word(kTouchObject);
+    t.part = word(kTouchPart), t.foot = word(kTouchFoot), t.restart = word(kTouchRestart);
+    int16_t v[3];
+    std::memcpy(v, p + kTouchVelocityBefore, sizeof v);
+    t.prev_kmh = kKmhPerMs * kVelocityUnit_ms * std::hypot(float(v[0]), float(v[1]), float(v[2]));
+    t.speed_kmh = speed;
+    if (t.side < 0 || t.side > 1) continue;
+    float best = 1e30f;
+    for (int m = t.side * 11; m < t.side * 11 + 11; ++m) {
+      const float d = std::hypot(frame.men[m].position[0] - frame.ball[0], frame.men[m].position[2] - frame.ball[2]);
+      if (frame.men[m].present && d < best) best = d, t.keeper = m % 11 == 0;
+    }
+  }
+  // 0x1414562E0: a bounce's strength is the upward speed the ball's path leaves it with.
+  if (g_events.bounce) out.bounce_kmh = std::max(0.0f, kKmhPerMs * kFramesPerSecond * (sample(2, 1) - sample(1, 1)));
+  const uint64_t state = At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kStateOwner) + kStateBlock) + kStateHead;
+  out.restart_ready = g_events.restart_ready, out.status_changed = g_events.status;
+  out.status = At<int32_t>(state + kStatusKind), out.restart = At<int32_t>(state + kRestartKind), out.period = At<int32_t>(state + kPeriod);
+  out.foul_kind = g_events.foul_kind, out.foul_judge = g_events.foul_judge;
+  g_events.touches = g_events.bounce = g_events.restart_ready = g_events.status = 0;
+}
+
 void Send(int number) {
   static pes::MatchFrame frame;
   frame.number = uint32_t(number);
@@ -418,6 +491,7 @@ void Send(int number) {
   for (int i = 0; i < pes::kMatchMen; ++i) ReadMan(i, frame.men[i]);
   ReadHud(frame.hud);
   ReadPeople(frame, frame.people);
+  ReadSound(ball, frame, frame.sound);
   const char* p = reinterpret_cast<const char*>(&frame);
   for (size_t left = sizeof frame; left > 0;) {
     const ssize_t n = write(STDOUT_FILENO, p, left);

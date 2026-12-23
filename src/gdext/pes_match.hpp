@@ -45,6 +45,7 @@ class PesMatch : public RefCounted {
   String official_kit() const { return String::utf8(now_.people.official_kit); }
   Vector3 ball_position(double alpha) const;
   Dictionary hud() const;  // what PES's HUD shows after this frame (pes::MatchHud), the clock as its scoreboard's time
+  const pes::MatchFrame& frame() const { return now_; }  // for the native readers of the frame (PesAudio)
 
  protected:
   static void _bind_methods();
