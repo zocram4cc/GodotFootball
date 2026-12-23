@@ -20,13 +20,14 @@ class PesHud : public RefCounted {
   // movie of container, placed where the layout file has `place`.
   Error add_screen(const String& container, const String& movie, const String& layout, const String& place);
 
-  void play(const String& movie, const String& label);
+  void play(const String& movie, const String& label, const String& in = "");  // in: only inside the clip of this name
   void finish(const String& movie);  // the end of what runs, at once
   void advance(int frames);          // 1/60 s each
 
   // What the program writes into a named clip. text: with align 0 left, 1 centre, 2 right and the text's scale.
   void set_text(const String& movie, const String& clip, const String& text, int align, double scale);
   void set_image(const String& movie, const String& clip, const String& image);  // "": hidden
+  Error set_picture(const String& movie, const String& clip, const String& path);  // a PNG of the install, over the clip's rectangle
   void set_colour(const String& movie, const String& clip, const Color& colour);
   // The radar: places from -1 to 1 along the pitch's length and width.
   void set_dots(const String& movie, const PackedVector2Array& places, const PackedColorArray& colours, const Vector2& ball);
@@ -49,6 +50,7 @@ class PesHud : public RefCounted {
     std::map<std::string, Text> texts;
     std::map<std::string, std::string> images;
     std::map<std::string, Color> colours;
+    std::map<std::string, Ref<ImageTexture>> pictures;
     pes::afp::Movie dot;
     std::unique_ptr<pes::afp::Player> dot_player;
     PackedVector2Array dots;

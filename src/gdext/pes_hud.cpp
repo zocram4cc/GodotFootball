@@ -34,11 +34,12 @@ Ref<ImageTexture> TextureOf(const Sheet& sheet) {
 void PesHud::_bind_methods() {
   ClassDB::bind_method(D_METHOD("open", "library", "font"), &PesHud::open);
   ClassDB::bind_method(D_METHOD("add_screen", "container", "movie", "layout", "place"), &PesHud::add_screen);
-  ClassDB::bind_method(D_METHOD("play", "movie", "label"), &PesHud::play);
+  ClassDB::bind_method(D_METHOD("play", "movie", "label", "in"), &PesHud::play, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("finish", "movie"), &PesHud::finish);
   ClassDB::bind_method(D_METHOD("advance", "frames"), &PesHud::advance);
   ClassDB::bind_method(D_METHOD("set_text", "movie", "clip", "text", "align", "scale"), &PesHud::set_text);
   ClassDB::bind_method(D_METHOD("set_image", "movie", "clip", "image"), &PesHud::set_image);
+  ClassDB::bind_method(D_METHOD("set_picture", "movie", "clip", "path"), &PesHud::set_picture);
   ClassDB::bind_method(D_METHOD("set_colour", "movie", "clip", "colour"), &PesHud::set_colour);
   ClassDB::bind_method(D_METHOD("set_dots", "movie", "places", "colours", "ball"), &PesHud::set_dots);
   ClassDB::bind_method(D_METHOD("draw", "canvas_item", "stage"), &PesHud::draw);
@@ -106,7 +107,7 @@ PesHud::Screen* PesHud::Find(const String& movie) {
   return nullptr;
 }
 
-void PesHud::play(const String& movie, const String& label) { if (Screen* s = Find(movie)) s->player->Play(FromGd(label)); }
+void PesHud::play(const String& movie, const String& label, const String& in) { if (Screen* s = Find(movie)) s->player->Play(FromGd(label), FromGd(in)); }
 void PesHud::finish(const String& movie) { if (Screen* s = Find(movie)) s->player->Finish(); }
 void PesHud::advance(int frames) {
   for (; frames > 0; --frames)
@@ -116,6 +117,23 @@ void PesHud::set_text(const String& movie, const String& clip, const String& tex
   if (Screen* s = Find(movie)) s->texts[FromGd(clip)] = {text, align, scale};
 }
 void PesHud::set_image(const String& movie, const String& clip, const String& image) { if (Screen* s = Find(movie)) s->images[FromGd(clip)] = FromGd(image); }
+Error PesHud::set_picture(const String& movie, const String& clip, const String& path) {
+  Screen* s = Find(movie);
+  if (!s) return ERR_DOES_NOT_EXIST;
+  std::string why;
+  const auto file = library_->vfs().Read(FromGd(path), &why);
+  if (!file) return ERR_FILE_NOT_FOUND;
+  PackedByteArray bytes;
+  bytes.resize(int64_t(file->size()));
+  std::copy(file->begin(), file->end(), bytes.ptrw());
+  Ref<Image> image;
+  image.instantiate();
+  const Error err = image->load_png_from_buffer(bytes);
+  if (err != OK) return err;
+  image->generate_mipmaps();
+  s->pictures[FromGd(clip)] = ImageTexture::create_from_image(image);
+  return OK;
+}
 void PesHud::set_colour(const String& movie, const String& clip, const Color& colour) { if (Screen* s = Find(movie)) s->colours[FromGd(clip)] = colour; }
 void PesHud::set_dots(const String& movie, const PackedVector2Array& places, const PackedColorArray& colours, const Vector2& ball) {
   Screen* s = Find(movie);
@@ -193,6 +211,12 @@ void PesHud::draw(const RID& item, const Transform2D& stage) const {
       }
       if (!d.image) {
         const Vector2 size(d.width, d.height);
+        const auto picture = d.path.empty() ? screen->pictures.end() : screen->pictures.find(*d.path.back());
+        if (picture != screen->pictures.end()) {
+          RenderingServer::get_singleton()->canvas_item_add_set_transform(item, at);
+          RenderingServer::get_singleton()->canvas_item_add_texture_rect(item, Rect2(Point2(), size), picture->second->get_rid(), false, colour);
+          continue;
+        }
         if (!d.path.empty() && *d.path.back() == "field_xywh") {  // the pitch on the radar
           half = Vector2(d.matrix.a * d.width, d.matrix.d * d.height) / 2;
           centre = Vector2(d.matrix.tx, d.matrix.ty) + half;

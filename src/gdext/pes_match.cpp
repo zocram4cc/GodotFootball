@@ -187,6 +187,8 @@ Dictionary PesMatch::hud() const {
     side["radar_colour"] = Color(h.radar_colour[s][0], h.radar_colour[s][1], h.radar_colour[s][2], h.radar_colour[s][3]);
     side["plate_shown"] = h.plate_shown[s] != 0;
     side["plate_card"] = h.plate_card[s] != 0;
+    side["attack_level"] = h.attack_level[s];
+    side["tactics"] = h.tactics[s];
     side["man_name"] = String::utf8(h.plate_name[s]);
     side["man_number"] = h.plate_number[s];
     sides.append(side);

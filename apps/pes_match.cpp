@@ -63,6 +63,7 @@ constexpr uint64_t kGameSlot = 0x1436F3DC8, kGameMatchInfo = 0x268, kInfoBlock =
 constexpr uint64_t kMenuSlot = 0x1436F9B38, kMenuShortNames = 0x90, kMenuNameStride = 0x20, kMenuScreens = 0x58;  // the menu system's object
 constexpr uint64_t kScreenRecord = 0x1818, kScreenPlates = 0x11A8;  // match2D::Screen::Manager: the record its screens read; the two NamePlates
 constexpr uint64_t kRadarShown = 0x00, kPlateState = 0x4F0, kPlateStride = 0x3C, kPlateCard = 0x18, kPlateBlocks = 0x858, kPlateBlockStride = 0x44;
+constexpr uint64_t kAttackLevel = 0x57C, kAttackStride = 0x10, kTactics = 0x598, kTacticsStride = 0x128, kTacticStride = 0x48;
 constexpr uint64_t kScoreShown = 0x9C, kScore = 0x9E, kClock = 0xA0, kIsOver = 0xA4, kCards = 0xB0, kAddedShown = 0x114, kAdded = 0x118, kOver = 0x11C,
                    kLongExtraTime = 0x2DA8;
 constexpr uint64_t kPlateNumber = 0xB0, kPlateName = 0xB8;  // match2D::NamePlate: what it shows; the name is a std::string
@@ -323,6 +324,8 @@ void ReadHud(pes::MatchHud& out) {
                    blocks = record + kPlateBlocks + kPlateBlockStride * s;
     out.plate_shown[side] = At<uint8_t>(state) == 1 && !At<uint8_t>(blocks) && !At<uint8_t>(blocks + 1);  // 0x1420E7F10
     out.plate_card[side] = At<uint8_t>(state + kPlateCard);
+    out.attack_level[side] = At<uint8_t>(record + kAttackLevel + kAttackStride * s);
+    for (uint64_t t = 0; t < 4; ++t) out.tactics[side] |= uint8_t((At<uint8_t>(record + kTactics + kTacticsStride * s + kTacticStride * t) != 0) << t);
     if (!plate) continue;
     out.plate_number[side] = At<int32_t>(plate + kPlateNumber);
     CopyText(plate + kPlateName, out.plate_name[side], sizeof out.plate_name[side]);
