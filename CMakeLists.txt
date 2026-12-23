@@ -96,14 +96,27 @@ target_link_libraries(gfsim_run PRIVATE gfsim)
 target_link_libraries(gfsim_run PRIVATE pesfmt pesmovestepcore)
 set_target_properties(gfsim_run PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
 
-# PES's own match in a process of its own (src/gdext/pes_match.hpp reads it). It needs the translated layer of the whole frame, which is not
-# committed yet: name its libpestranslated.a here. Static and position-independent: its addresses must stay clear of the match's.
-set(GF_PES_FRAME_LAYER "" CACHE FILEPATH "libpestranslated.a holding every function of a PES frame (tools/dev/translate)")
-if(GF_PES_FRAME_LAYER)
+# PES's own match in a process of its own (src/gdext/pes_match.hpp reads it). It needs the translated layer of the whole frame, which is made
+# from the user's own image (PES_EXE) by tools/build_pes_layer.sh: `cmake --build build --target pes_match` runs that first (the first time
+# takes long, so neither is part of a plain build). GF_PES_FRAME_LAYER names a library that is already made instead.
+# Static and position-independent: its addresses must stay clear of the match's.
+set(GF_PES_FRAME_LAYER "" CACHE FILEPATH "libpestranslated.a holding every function of a PES frame (empty: pes_layer builds it from PES_EXE)")
+set(PES_EXE "$ENV{PES_EXE}" CACHE FILEPATH "the dump of the running game (tools/pes21_import/README.md)")
+set(_pes_frame_layer "${GF_PES_FRAME_LAYER}")
+if(NOT _pes_frame_layer AND PES_EXE)
+  set(_pes_frame_layer ${CMAKE_BINARY_DIR}/pes_layer/libpestranslated.a)
+  add_custom_target(pes_layer COMMAND ${CMAKE_SOURCE_DIR}/tools/build_pes_layer.sh --exe ${PES_EXE} --out ${CMAKE_BINARY_DIR}/pes_layer
+                    BYPRODUCTS ${_pes_frame_layer} USES_TERMINAL VERBATIM)
+endif()
+if(_pes_frame_layer)
   add_executable(pes_match apps/pes_match.cpp apps/pes_match_debug.cpp src/pes/vfs.cpp src/pes/cpk.cpp)
+  if(TARGET pes_layer)
+    set_target_properties(pes_match PROPERTIES EXCLUDE_FROM_ALL ON)
+    add_dependencies(pes_match pes_layer)
+  endif()
   target_include_directories(pes_match PRIVATE src src/pes/translated ${CMAKE_BINARY_DIR}/commit)
   add_dependencies(pes_match build_commit)
-  target_link_libraries(pes_match PRIVATE ${GF_PES_FRAME_LAYER})
+  target_link_libraries(pes_match PRIVATE ${_pes_frame_layer})
   target_link_options(pes_match PRIVATE -static-pie LINKER:--wrap=_Z19pes_dispatch_lookupm LINKER:--wrap=_Z20pes_dispatch_missingm LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState
                       LINKER:--wrap=_Z16pes_fn_140A3DC40R8PesState
