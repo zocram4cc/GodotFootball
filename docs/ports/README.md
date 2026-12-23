@@ -590,3 +590,4 @@ What each agent changed in GF, how it was tested, and what it left open. The dec
 |`pes-port-MatchCamera.md`|MatchCamera: the match through PES's own camera: the list of views and PES's rule for a cut, the replay's people and ball, cross-fades, the goal's scene with its files; which scenes the recording holds|
 |`pes-port-MatchGrass.md`|MatchGrass: PES's 3D grass disc and its on/off rule, the corner flags' baked cloth|
 |`pes-port-MatchGround.md`|MatchGround: PES reads every texture raw and decodes the finished albedo; the corrected PES colour values; the rim and the paint of the grass disc|
+|`pes-port-MatchAudience.md`|MatchAudience: PES's crowd on the seats of `pes_match` (45,506 on st029): `audiarea.bin` and the seat builder `0x141ad2180`, the crowd shader's atlases and palette, idle and goal motions skinned on the GPU; what is not PES's yet|
