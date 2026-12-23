@@ -15,6 +15,7 @@ The match that runs today ([../architecture.md](../architecture.md)).
 |[`pes-port-LayerBuild.md`](pes-port-LayerBuild.md)|building the whole-frame layer from your image with one command|current|
 |[`pes-port-MatchCamera.md`](pes-port-MatchCamera.md)|PES's cameras, replay, goal scenes, wipes, hands, the entrance|current; open: faces, end of the wipe, replay banner, depth of field, net shake|
 |[`pes-port-MatchHud.md`](pes-port-MatchHud.md)|PES's HUD, popup screens, names, debug overlay|current; open: parts of the popups, power gauge|
+|[`pes-port-CoachMode.md`](pes-port-CoachMode.md)|the two coaches' orders: tactics, changes, game plan; keys; the log that repeats a match|current; open: PES's game-plan screen, set-piece tactics|
 |[`pes-port-MatchPeople.md`](pes-port-MatchPeople.md)|how the 25 men are dressed|current; open: flag cloth, captain's armband, accessories|
 |[`pes-port-MatchAudience.md`](pes-port-MatchAudience.md)|the crowd|current; open: choice of pose groups, other crowd animations, chairs and flags|
 |[`pes-port-MatchAudio.md`](pes-port-MatchAudio.md)|PES's sounds in its match|current; open: footsteps, voices, chants, announcer|

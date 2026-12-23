@@ -468,6 +468,7 @@ constexpr struct { uint32_t asked, answer; } kMenuAnswers[] = {{0x105001C, 0x105
 std::vector<uint32_t> g_answers;
 void ModeController(PesState& s) {  // (listener, context, message)
   static const char kNoText[1] = "";
+  static const uint8_t kNoChoice[0x10] = {};  // of the game plan's: who opened it, and for which side
   constexpr uint64_t kCall_bytes = 0x40, kData = 0x28, kDataSize = 0x30;  // the callee's fifth and sixth argument, above its return address
   const uint64_t queue = At<uint64_t>(s.gpr[RDX] + kContextQueue), message = s.gpr[8];
   if (At<uint32_t>(message) == kRelayed) {
@@ -475,11 +476,13 @@ void ModeController(PesState& s) {  // (listener, context, message)
       if (At<uint32_t>(message + kMessageData) == a.asked) g_answers.push_back(a.answer);
   } else if (At<uint32_t>(message) == kTick) {
     s.gpr[RSP] -= kCall_bytes;
-    for (uint32_t answer : std::exchange(g_answers, {})) {
-      s.gpr[RCX] = queue, s.gpr[RDX] = answer, s.gpr[8] = s.gpr[9] = 0;
-      s.wr(s.gpr[RSP], 0, 8), s.wr(s.gpr[RSP] + kData, reinterpret_cast<uint64_t>(kNoText), 8), s.wr(s.gpr[RSP] + kDataSize, sizeof kNoText, 8);
+    const auto send = [&](uint32_t message, const void* data, uint64_t size) {
+      s.gpr[RCX] = queue, s.gpr[RDX] = message, s.gpr[8] = s.gpr[9] = 0;
+      s.wr(s.gpr[RSP], 0, 8), s.wr(s.gpr[RSP] + kData, reinterpret_cast<uint64_t>(data), 8), s.wr(s.gpr[RSP] + kDataSize, size, 8);
       pes_fn_141B4B560(s);
-    }
+    };
+    for (uint32_t answer : std::exchange(g_answers, {})) send(answer, kNoText, sizeof kNoText);
+    for (uint32_t message : CoachMessages()) send(message, kNoChoice, sizeof kNoChoice);
     s.gpr[RSP] += kCall_bytes;
   }
   s.gpr[RAX] = 0;
@@ -593,7 +596,7 @@ void Save() {
   static int frame = 0;
   if (!wish) return;
   if (!frame && std::sscanf(wish, "%d %511s", &frame, dir) != 2) Die("PES_SAVE is not FRAME DIR");
-  if (g_frame < frame || !g_files.Report().waiting.empty() || !g_answers.empty()) return;
+  if (g_frame < frame || !g_files.Report().waiting.empty() || !g_answers.empty() || CoachWaits()) return;
   wish = nullptr;
   const std::string to = dir;
   mkdir(dir, 0755);
@@ -957,7 +960,8 @@ void Send(int number) {
   static pes::MatchFrame frame;
   frame.number = uint32_t(number);
   frame.stadium = At<uint32_t>(At<uint64_t>(kPreReadStadium) + kStadiumId);
-  ReadHud(frame.hud);
+  if (!CoachPlanOpen()) ReadHud(frame.hud);
+  ReadCoachBoard(frame.coach);
   ReadPopups(frame.popups);
   ReadDebug(g_files.Report(), frame.debug);
   const uint64_t replay = ReplayOnScreen();

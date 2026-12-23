@@ -67,7 +67,7 @@ These steps have not been tried on a second machine or a second copy of PES.
    tools/godot.sh res://match/pes_match.tscn -- --pes21-root /path/to/PES2021 --pes-state /path/to/state --debug
    ```
 
-   `F3` switches the debug overlay. The scene expects the match program at `build/apps/pes_match`; `--pes-program FILE` names another.
+   `F1` shows the keys with which two people give the teams' orders (coach mode), `F3` switches the debug overlay. The scene expects the match program at `build/apps/pes_match`; `--pes-program FILE` names another.
 
 ## Without a start state
 

@@ -1,0 +1,99 @@
+# CoachMode: two coaches give orders to PES's match (23-12-26)
+
+Tags: C = read in the instructions, in the state or in the running match; INF = inferred; OPEN.
+
+The AI plays all 22 men; people only coach, both teams, at one keyboard. Every order goes into PES by the way PES's own pad or menu takes it.
+`apps/pes_match_coach.cpp`, `godot/match/hud/pes_coach.gd`.
+
+## 1. Our match is PES's coach mode already (C)
+
+`registry::CursorInfo` (game slot `0x1436F3DC8`, reference `+0x180`): 24 slots of 0x74 bytes. Byte `+0` is the side (0 home, 2 away), `+6` "this pad
+coaches", `+0x10` the user, `+0x20` the man he holds (0xFF: none). In the captured match slots 0 and 1 are users 0 and 1, one for each side, both with `+6` set
+and no man. So no man is held, and the brain's test `0x14210E200` passes for all.
+
+What a side with a coach means to PES (`0x140A55CF0` is true for it):
+
+- the computer does not change its attack level (`0x1404F8350`), its preset tactics (`0x140500B90`) or its men (`0x140521000`), unless the team sheet says
+  "automatic": bytes and word at `+0x1466`, `+0x1465` and `+0x1460` of the sheet, all 0 here;
+- its orders are read from the coach's pad (`0x140A66F50`), a goal by the computer's strategy word is not.
+
+No other flag has to be set. `*(0x14149A470() + 0x12C)`, which skips menus, is 0 in this match: PES asks the menus.
+
+## 2. The orders (C)
+
+`registry::CommandInfo` holds what each pad asked for in this frame, 0xB4 bytes a pad (context `+0x68`), as records {number, argument at `+4`}.
+`match::ai::Team`'s tick `0x1404F6C30` reads them. `pes_match` puts an order there before that tick and takes it away after it, one a frame.
+
+| order (`TEAM` 1 home, 2 away) | record, number, argument | reader | PES's own name |
+|---|---|---|---|
+| `TEAM level up`, `down` | `+0x70`, 0x6C, 1 or 0 | `0x1404F8350`: team `+0xB8A4`, 0 to 4 | `ThinkUnitTacticsAttackLevelUp`, `Down` |
+| `TEAM tactic N` | `+0x70`, 0x6B, N 1 to 4 | `0x1404FD4B0`: instruction N on or off | `ThinkUnitTacticsInstruction` |
+| `TEAM plan N` | `+0x70`, 0x2E, N - 1 | `0x140500B90`: preset tactics N of 3 | `ThinkUnitTacticsBack`, `Next` |
+| `TEAM line up`, `down` | `+0x00`, 0x27 or 0x28 | `0x140501260`: brain `+0x54`, 0 to 1 | `ThinkUnitLineControlFront`, `Back` |
+| `TEAM change OFF ON` (shirts) | none: `0x140A3EFA0(team + 0x90, 1, on, off)` | the match, at the next stoppage | `ThinkUnitQucikMemberChange`, whose own number 0x72 (`+0xA0`) holds one change only |
+
+The names are the 83 classes `match::pad::ThinkUnit...`. The set-piece ones (`CornerKickTactics` 0x6D, `CornerKickDefenceType` 0x70, `FreeKickTactics` 0x6E and 0x6F)
+are read only from the pad that holds the kicker (`0x140A67010`, `0x1404FA840`): a coach has none in PES either.
+
+**An instruction switched on must be there first.** Neither team of the captured match has one (all four numbers are 0), so `tactic N` does nothing until
+`instruction N WHICH` has set it (3).
+
+## 3. The game plan: formation, positions, sliders, instructions (C)
+
+PES's menu does not touch the match. The owner of the match (`game_mode::MatchListener`, `0x141FBF060`) fills a record of its own when the menu opens and gives
+the sides what stands in it when the menu closes. We send what the menu sends, and change the record in between:
+
+| message | what the owner does | its step `+0x110` afterwards |
+|---|---|---|
+| 0x1050012 | `0x141FCE150`: the record `*0x1436F38A0` from both sides' sheets, squads and waiting changes | 2 |
+| 0x1050013 | `0x141FCEAD0`: the sheets from the record (`0x141FC1590`, which also keeps the positions within PES's limits, e.g. 2 to 5 defenders) | 4, then 6 |
+| 0x1050015 | `0x141FCEC10`: back to the match | 0 |
+
+It takes 5 frames, any time in play, and counts at once; there is no need to wait for a stoppage. At a break PES does the same with 0x105001C and 0x105001E.
+An edit that writes what is there already leaves every man and the ball of the next 2,800 frames as they were.
+PES hides its HUD behind that menu for those frames; the HUD's last frame is shown on.
+
+The record, for a side: `+0x14 + 0x248 k`; presets 0 to 2 at `+4 + 0xA0 n`; the men by place at `+0x1E4`; the preset in use at `0xB34 + 0xA8 k` of the record.
+A preset: three phases (kick-off, with the ball, without) of 0x21 bytes: eleven positions, eleven pairs depth and width; seven styles `+0x63`; four instructions
+of 8 bytes `+0x6C` (number, whose at `+4`); five sliders `+0x8C`. Which slider is which: [pes-re-tactics.md](../re/pes-re-tactics.md) 4; the second and fifth have no effect in the match and no order.
+
+| order | |
+|---|---|
+| `TEAM slider support\|line\|compactness V` | 1 to 10 |
+| `TEAM style attack\|build-up\|area\|positioning\|defence\|containment\|pressure V` | 0 or 1, as listed in pes-re-tactics.md 2 |
+| `TEAM instruction N WHICH [SHIRT]` | N 1 and 2 in attack (numbers 1 to 10), 3 and 4 in defence (11 to 16); 0 none; 8, 10, 15 need an own man's shirt, 14 an opponent's |
+| `TEAM swap SHIRT SHIRT` | two men on the pitch change places |
+| `TEAM place SHIRT POSITION DEPTH WIDTH` | position 1 to 12 (CB LB RB DMF CMF LMF RMF AMF LWF RWF SS CF), depth 0 to 52, width 0 (left) to 104 |
+
+## 4. Changes of men (C)
+
+The squad: `registry::OrderInfo` (`+0x1978 + 0x28 k` of the game slot): the men by place at `+4` (0 to 10 on the pitch, then the bench), records of 0x128 bytes at `+0xA8`:
+player number `+0x34`, may play `+0x8C`, stamina in percent `+0x8D`, shirt `+0xB6`, name `+0xCC`, took part in a change `+0x120`. Changes left: team `+0x8D` (3 here); waiting:
+team `+0x90`, a count and up to six {kind, off, on}.
+
+PES takes them at the next stoppage that suits it, all that wait at once, with its own scene and box (`game2d_memberChangeDemo`), exchanges the two places in the squad,
+counts down and marks both men. Refused with a line on the error output: a man not on the pitch, one who has been off, one already asked for, more than are left.
+
+## 5. The way in, and the log
+
+Orders are lines on the standard input of `pes_match`, when that is a pipe or a socket; they count for the frame about to run. `PesMatch.order(text)` sends one.
+The program computes ahead of the picture as far as the pipe holds, so an order shows some tenths of a second later.
+
+`PES_COACH_LOG=FILE` writes every order with its frame, `PES_COACH_PLAY=FILE` gives such a file's orders again: state and log are the same match. The scene writes
+`user://coach_orders.txt` (`--coach-log FILE`) and plays `--coach-play FILE`. A match is not saved (`PES_SAVE`) while an order is on its way.
+
+The frame carries both squads and tactics (`pes::MatchCoach`, `PesMatch.coach()`) for the lists.
+
+## 6. Keys
+
+By place on the keyboard, whatever its layout prints there. `F1` shows them with both teams' boards.
+
+| | team 1 | team 2 |
+|---|---|---|
+| attack level up, down | W S | Up Down |
+| preset tactics back, next | A D | Left Right |
+| defensive line up, down | X Z | . , |
+| instructions 1 to 4 on, off | 1 2 3 4 | 7 8 9 0 |
+| change a man (who goes, who comes) | E | Enter |
+| sliders, styles, instructions | R | P |
+| in a list: choose, set; take, leave | W S, A D; E Q | Up Down, Left Right; Enter Backspace |
