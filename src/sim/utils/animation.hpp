@@ -98,7 +98,7 @@ public:
   // released nodes' key lists exactly as the load did (PES clips rebuild from their motion's text).
   using KeyReloader = std::function<void(const std::vector<NodeAnimation*>& nodes)>;
   void SetKeyReloader(KeyReloader reload);
-  // Caches every derived value from the keys, then drops the keys.
+  // Caches every derived value from the keys, then drops the keys. A copy of a released clip is released too.
   void ReleaseKeys();
 
   // returns end position - start position

@@ -5,9 +5,9 @@
 // Godot's SSS strength stands in for PES's preset-10 blur, scaled by T here
 // (an approximation: PES's blur kernel is fixed, its wrap term is not evaluated).
 shader_type spatial;
-#include "res://shaders/pes_common.gdshaderinc"
+#include "res://shaders/pes_light.gdshaderinc"
 
-uniform sampler2D Base_Tex_SRGB : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D Base_Tex_SRGB : filter_linear_mipmap_anisotropic;
 uniform sampler2D NormalMap_Tex_NRM : hint_normal, filter_linear_mipmap;
 uniform bool has_NormalMap_Tex_NRM = false;
 uniform sampler2D SpecularMap_Tex_LIN : hint_default_black, filter_linear_mipmap;
@@ -33,10 +33,12 @@ void fragment() {
 		NORMAL_MAP = nt * 0.5 + 0.5;
 	}
 	float rim = pow(clamp(1.0 - dot(n, VIEW), 0.0, 1.0), Incidence_Roughness.x) * srm.r * Incidence_Color.w;
-	ALBEDO = mix(alb, Incidence_Color.rgb, rim);
+	ALBEDO = srgb_to_linear(mix(alb, Incidence_Color.rgb, rim));
 	float gd = mix(g, g * min(clamp((255.0 * g - 170.0) * 0.011, 0.0, 1.0), 0.66), dirt);
 	ROUGHNESS = pes_f(is_face ? gd : max(gd, min(g, 143.0 / 255.0)));
 	SPECULAR = pes_specular(srm.r);
 	// T = TRM.g, quantised to 6 bits as the G-buffer stores it (pes-re-shaders.md 2.1).
 	SSS_STRENGTH = round(texture(Translucent_Tex_LIN, UV).g * 63.0) / 63.0;
+	BACKLIGHT = vec3(SSS_STRENGTH, srm.r, 0.0);
+	IRRADIANCE = pes_sky_light(n, INV_VIEW_MATRIX);
 }

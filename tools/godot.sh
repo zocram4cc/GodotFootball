@@ -5,7 +5,7 @@
 set -euo pipefail
 GODOT=$("$(dirname "$0")/fetch_godot.sh")
 PROJECT="$(cd "$(dirname "$0")/../godot" && pwd)"
-# ponytail: Godot 4.5-4.7 can abort at shutdown of a headless import that loads a GDExtension: a
+# ponytail: Godot since 4.5 can abort at shutdown of a headless import that loads a GDExtension: a
 # deferred EditorHelp doc job runs after the docs are freed (godotengine/godot#111645).
 # --quit-after gives the editor frames to run that job before it exits. Drop it when fixed upstream.
 IMPORT_FRAMES=(--quit-after 300)

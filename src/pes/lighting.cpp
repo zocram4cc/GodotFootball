@@ -482,67 +482,40 @@ std::optional<LightRig> LoadLightRig(const PesVfs& vfs, int stadiumId, bool rain
   return rig;
 }
 
-namespace {
-// Standard NOAA solar position (report §3.3): Julian centuries, geometric
-// mean longitude, mean anomaly, equation of centre, apparent longitude,
-// obliquity, declination and the equation of time (minutes).
-void SolarNoaa(double jd, double* declDeg, double* eotMin) {
-  const double t = (jd - 2451545.0) / 36525.0;
-  const double rad = kPi / 180.0;
-  double l0 = 280.46646 + t * (36000.76983 + t * 0.0003032);
-  l0 -= 360.0 * std::floor(l0 / 360.0);
-  double m = 357.52911 + t * (35999.05029 - 0.0001537 * t);
-  m -= 360.0 * std::floor(m / 360.0);
-  const double e = 0.016708634 - t * (0.000042037 + 0.0000001267 * t);
-  const double c = std::sin(m * rad) * (1.914602 - t * (0.004817 + 0.000014 * t)) +
-                   std::sin(2 * m * rad) * (0.019993 - 0.000101 * t) +
-                   std::sin(3 * m * rad) * 0.000289;
-  const double th = l0 + c;
-  const double om = 125.04 - 1934.136 * t;
-  const double lam = th - 0.00569 - 0.00478 * std::sin(om * rad);
-  const double eps0 =
-      23.0 + (26.0 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60.0) / 60.0;
-  const double eps = eps0 + 0.00256 * std::cos(om * rad);
-  *declDeg = std::asin(std::sin(eps * rad) * std::sin(lam * rad)) / rad;
-  const double y = std::pow(std::tan(eps * rad / 2.0), 2.0);
-  const double eqt = y * std::sin(2 * l0 * rad) - 2 * e * std::sin(m * rad) +
-                     4 * e * y * std::sin(m * rad) * std::cos(2 * l0 * rad) -
-                     0.5 * y * y * std::sin(4 * l0 * rad) -
-                     1.25 * e * e * std::sin(2 * m * rad);
-  *eotMin = 4.0 * eqt / rad;
-}
-double JulianDay(int y, int mo, int d, double utHours) {
-  int yy = y, mm = mo;
-  if (mm <= 2) {
-    yy -= 1;
-    mm += 12;
-  }
-  const int a = yy / 100;
-  const int b = 2 - a + a / 4;
-  return int(365.25 * (yy + 4716)) + int(30.6001 * (mm + 1)) + d + b - 1524.5 +
-         utHours / 24.0;
-}
-}  // namespace
-
 Vec3 SunToDirection(const Atmosphere& atmo, int hour, int minute) {
-  // Fitted model (report §3.3): NOAA with the latitude negated and the hour
-  // angle mirrored (lon − GHA), UT = local − gmt.
-  const double ut = hour + minute / 60.0 - atmo.gmtTimeDifference;
-  double decl, eot;
-  SolarNoaa(JulianDay(atmo.year, atmo.month, atmo.day, ut), &decl, &eot);
-  const double h = atmo.longitude - 15.0 * (ut - 12.0) - eot / 4.0;  // degrees
-  const double rad = kPi / 180.0;
-  const double phi = -atmo.latitude * rad;
-  const double sinEl =
-      std::sin(phi) * std::sin(decl * rad) + std::cos(phi) * std::cos(decl * rad) * std::cos(h * rad);
-  const double el = std::asin(std::max(-1.0, std::min(1.0, sinEl)));
-  double az = std::atan2(std::sin(h * rad), std::cos(h * rad) * std::sin(phi) -
-                                                  std::tan(decl * rad) * std::cos(phi)) /
-              rad;
-  az = std::fmod(az + 180.0 + 360.0, 360.0);  // clockwise from north
-  const double a = (atmo.northAngle - az) * rad;
-  const double cosEl = std::cos(el);
-  return {float(cosEl * std::sin(a)), float(std::sin(el)), float(cosEl * std::cos(a))};
+  // 0x1419539F0 (days from J2000), 0x141953890 (the frames), 0x141953580 (the sun): the solar position of Jensen's
+  // "A Physically-Based Night Sky Model", with PES's own signs and turning order in the precession.
+  const int y = atmo.month < 3 ? atmo.year - 1 : atmo.year, m = atmo.month < 3 ? atmo.month + 12 : atmo.month;
+  constexpr double DAYS_TO_CENTURY = 1.0 / 36525, DELTA_T_DAYS = 0.000752314814;  // 65 s
+  constexpr double RAD = kPi / 180;
+  const double days = 1720996.5 - std::floor(y / 100.0) + std::floor(y / 400.0) + std::floor(365.25 * y) +
+                      std::floor(30.6001 * (m + 1)) + atmo.day - 2451545 +
+                      (hour + minute / 60.0 - atmo.gmtTimeDifference) / 24;
+  const double ut = days * DAYS_TO_CENTURY, t = (days + DELTA_T_DAYS) * DAYS_TO_CENTURY;
+  const double anomaly = 6.24 + 628.302 * t;
+  const double lon = 4.895048 + 628.331951 * t + (0.033417 - 0.000084 * t) * std::sin(anomaly) +
+                     0.000351 * std::sin(2 * anomaly);
+  struct Double3 { double x, y, z; } v{std::cos(lon), std::sin(lon), 0};
+  const auto turn = [](double& a, double& b, double angle) {
+    const double c = std::cos(angle), s = std::sin(angle), a0 = a;
+    a = c * a0 - s * b;
+    b = s * a0 + c * b;
+  };
+  turn(v.y, v.z, 0.1118 * t);           // the precession, 0x142A3FF10 and 0x142A3FEB8
+  turn(v.z, v.x, -0.00972 * t);
+  turn(v.x, v.y, 0.01118 * t);
+  turn(v.y, v.z, 0.409093 - 0.000227 * t);  // to the equator
+  turn(v.x, v.y, -(4.894961 + 230121.675315 * ut + atmo.longitude * RAD));  // sidereal time
+  const double sinLat = std::sin(atmo.latitude * RAD), cosLat = std::cos(atmo.latitude * RAD);
+  const double up = sinLat * v.z + cosLat * v.x, north = cosLat * v.z - sinLat * v.x, east = v.y;
+  // At north angle 90 (all this was checked at), x is south and z is west.
+  const double c = std::cos((atmo.northAngle - 90) * RAD), s = std::sin((atmo.northAngle - 90) * RAD);
+  return {float(-north * c - east * s), float(up), float(north * s - east * c)};
+}
+
+Vec3 KeyLightToDirection(const Atmosphere& atmo, int hour, int minute) {
+  const Vec3 d = SunToDirection(atmo, hour, minute);
+  return d.y > 0 ? d : Vec3{-d.x, -d.y, -d.z};
 }
 
 double SunHorizonFade(const Vec3& lightDir) {
@@ -603,10 +576,9 @@ const TimeSpanSettings& LightRig::SpanForTime(int hour, int minute) const {
 
 namespace {
 // The .atsh fp16 is non-IEEE (report Part B §9): exponent 31 is a normal
-// exponent (no Inf/NaN), saturating at 0x7FFF = 131008.
+// exponent (no Inf/NaN), so 0x7FFF is 131008.
 float AtshHalf(uint16_t h) {
   const uint32_t s = (h >> 15) & 1, e = (h >> 10) & 31, f = h & 1023;
-  if (e == 31) return (s ? -131008.0f : 131008.0f);
   if (e == 0) return (s ? -1.0f : 1.0f) * f * 5.960464477539063e-08f;  // 2^-24
   uint32_t b = (s << 31) | ((e + 112) << 23) | (f << 13);
   float out;
@@ -669,34 +641,37 @@ std::optional<AtshTable> ParseAtsh(std::span<const uint8_t> blob, std::string* e
 }
 
 namespace {
-int AtshSlot(const AtshTable& t, int hour, int minute) {
+// The two entries around a time and the weight of the second; the last one runs on into the first.
+struct AtshBlend {
+  int from = 0, to = 0;
+  float w = 0;
+  Vec3 Mix(const Vec3& a, const Vec3& b) const { return {a.x + (b.x - a.x) * w, a.y + (b.y - a.y) * w, a.z + (b.z - a.z) * w}; }
+};
+AtshBlend BlendAt(const AtshTable& t, int hour, int minute) {
+  constexpr int ENTRIES = 40;
+  constexpr float DAY_S = 86400;
   const uint32_t s = uint32_t(hour * 3600 + minute * 60);
-  int best = 0;
-  uint32_t bestD = 1u << 31;
-  for (int k = 0; k < 40; ++k) {
-    const uint32_t d = t.times[k] > s ? t.times[k] - s : s - t.times[k];
-    if (d < bestD) {
-      bestD = d;
-      best = k;
-    }
-  }
-  return best;
+  AtshBlend b;
+  while (b.from + 1 < ENTRIES && t.times[b.from + 1] <= s) ++b.from;
+  b.to = (b.from + 1) % ENTRIES;
+  const float start = float(t.times[b.from]), span = (b.to ? float(t.times[b.to]) : DAY_S) - start;
+  b.w = span > 0 ? (float(s) - start) / span : 0;
+  return b;
 }
 }  // namespace
 
 Vec3 AtshSunColor(const AtshTable& atsh, bool cloudy, int hour, int minute) {
   // The two weather slots are identical in the shipped files; the cloudy slot
   // is read when the rain rig (cloudiness 0.7) is active.
-  return atsh.light[cloudy ? 1 : 0][AtshSlot(atsh, hour, minute)];
+  const auto& light = atsh.light[cloudy ? 1 : 0];
+  const AtshBlend b = BlendAt(atsh, hour, minute);
+  return b.Mix(light[b.from], light[b.to]);
 }
 
-Vec3 SunColour(const Atmosphere& atmo, const AtshTable* atsh, bool cloudy, int hour, int minute) {
-  Vec3 c = {1, 1, 1};
-  if (atsh) c = AtshSunColor(*atsh, cloudy, hour, minute);
-  // The PES sun row's magnitude is I·π·S (sun-radiance §1.6, live E-A): the .atsh chromaticity at
-  // unit length, times π·S.
-  const float len = std::max(std::sqrt(c.x * c.x + c.y * c.y + c.z * c.z), 1e-6f);
-  const float scale = float(kPi * atmo.skyColorSunScale) / len;
+Vec3 SunColour(const LightSettings& settings, const AtshTable* atsh, bool cloudy, int hour, int minute) {
+  const float lux = float(settings.sunLux);
+  const Vec3 c = atsh ? AtshSunColor(*atsh, cloudy, hour, minute) : Vec3{lux, lux, lux};
+  const float scale = float(settings.skyLightSunScale / kPi);
   return {c.x * scale, c.y * scale, c.z * scale};
 }
 
@@ -704,8 +679,26 @@ SkyIntensities SkyRadianceScales(const LightSettings& s, const Atmosphere& atmo,
   return {s.sunLux * sunFade * kPi * atmo.skyColorSunScale, s.moonLux * kPi * atmo.skyColorSunScale};
 }
 
-const Vec3 (*AtshSkySh(const AtshTable& atsh, bool cloudy, int hour, int minute))[9] {
-  return &atsh.sh[cloudy ? 1 : 0][AtshSlot(atsh, hour, minute)];
+std::array<Vec3, 9> AtshSkySh(const AtshTable& atsh, bool cloudy, int hour, int minute) {
+  const auto& rows = atsh.sh[cloudy ? 1 : 0];
+  const AtshBlend b = BlendAt(atsh, hour, minute);
+  std::array<Vec3, 9> out;
+  for (int i = 0; i < 9; ++i) out[i] = b.Mix(rows[b.from][i], rows[b.to][i]);
+  return out;
+}
+
+std::array<SkyMatrix, 3> SkyIrradiance(const std::array<Vec3, 9>& sh, double scale) {
+  // The SH basis constants at 0x142A26568-0x142A26580.
+  constexpr float Y00 = 0.282094806f, Y20 = 0.315391570f, Y1 = 0.488602519f, Y22 = 0.546274245f, Y2X = 1.09254849f;
+  std::array<SkyMatrix, 3> out;
+  for (int c = 0; c < 3; ++c) {
+    float l[9];
+    for (int i = 0; i < 9; ++i) l[i] = float(scale) * (c == 0 ? sh[i].x : c == 1 ? sh[i].y : sh[i].z);
+    const float xy = Y2X * l[4] / 2, yz = Y2X * l[5] / 2, xz = Y2X * l[7] / 2, xx = Y22 * l[8];
+    const float x = Y1 * l[3] / 2, y = Y1 * l[1] / 2, z = Y1 * l[2] / 2;
+    out[c] = {{{xx, xy, xz, x}, {xy, -xx, yz, y}, {xz, yz, 3 * Y20 * l[6], z}, {x, y, z, Y00 * l[0] - Y20 * l[6]}}};
+  }
+  return out;
 }
 
 std::optional<std::vector<uint8_t>> FpkMember(std::span<const uint8_t> fpkBlob,

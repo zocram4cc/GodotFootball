@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <regex>
 
 namespace pes {
@@ -28,8 +29,14 @@ std::string Lower(std::string s) {
 
 }  // namespace
 
-std::string FacePackPath(int faceId) { return FACE_DIR + std::to_string(faceId) + FACE_PACK_FILE; }
-std::string FaceTextureDir(int faceId) { return FACE_DIR + std::to_string(faceId) + FACE_TEXTURE_DIR; }
+std::string PlayerFaceFolder(int faceId) { return std::to_string(faceId); }
+std::string OfficialFaceFolder(int officialId) {
+  char name[24];
+  std::snprintf(name, sizeof name, "referee%03d", officialId);
+  return name;
+}
+std::string FacePackPath(const std::string& faceFolder) { return FACE_DIR + faceFolder + FACE_PACK_FILE; }
+std::string FaceTextureDir(const std::string& faceFolder) { return FACE_DIR + faceFolder + FACE_TEXTURE_DIR; }
 
 std::string TextureStem(const std::string& file) {
   const size_t slash = file.find_last_of("/\\");
@@ -73,7 +80,7 @@ std::string TextureResolver::Resolve(const FmdlTexture& texture) {
                           TEXTURE_PLATFORM_DIR + stem + TEXTURE_EXT;
     if (vfs_.Exists(p)) return p;
   }
-  const std::string local = FaceTextureDir(faceId_) + stem + TEXTURE_EXT;
+  const std::string local = FaceTextureDir(faceFolder_) + stem + TEXTURE_EXT;
   if (vfs_.Exists(local)) return local;
   return {};
 }

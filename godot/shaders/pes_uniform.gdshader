@@ -10,9 +10,9 @@
 // Pose-driven BlendNormalX mix and detail weights stay the fmdl's static values.
 shader_type spatial;
 render_mode cull_disabled;
-#include "res://shaders/pes_common.gdshaderinc"
+#include "res://shaders/pes_light.gdshaderinc"
 
-uniform sampler2D kit_atlas : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D kit_atlas : filter_linear_mipmap_anisotropic;
 uniform sampler2D kit_srm : hint_default_white, filter_linear_mipmap;  // R spec, G rough
 uniform bool has_kit_srm = false;
 uniform sampler2DArray pattern : filter_linear_mipmap;   // uni_pattern
@@ -40,6 +40,7 @@ const float BACK_NUMBER_V_SCALE = 160.0 / 255.0;
 
 // The shirt family draws an opaque kit at 85% of its texel colour.
 const float OPAQUE_KIT_ALBEDO = 0.85;
+const float CLOTH_TRANSLUCENCY = 6.0 / 63.0;  // GB1.z
 
 // Slice-1 normal: its x is in A and its y in G (pes-re-shaders.md 3.1).
 vec3 pes_normal_ag(vec4 t) {
@@ -101,7 +102,7 @@ void fragment() {
 	vec2 srm = has_kit_srm ? texture(kit_srm, UV).rg : vec2(p1.x, p1.y);
 	srm = mix(srm, MARKING_SRM, m.a);
 
-	ALBEDO = is_socks ? base.rgb * max(a, p0.x) : base.rgb * mix(p0.x, OPAQUE_KIT_ALBEDO, a);
+	ALBEDO = srgb_to_linear(is_socks ? base.rgb * max(a, p0.x) : base.rgb * mix(p0.x, OPAQUE_KIT_ALBEDO, a));
 	ROUGHNESS = mix(p1.y, srm.g, a);  // no f() remap for cloth (pes-re-shaders.md 3.1)
 	// GB2.y is multiplied by frontFace on _NC parts; PES's specular is linear in
 	// that intensity, and Godot's specular 0.5 is a 0.04 F0 (pes_specular).
@@ -119,4 +120,6 @@ void fragment() {
 	vec3 nd = normalize(mix(weave_n, n, a));
 	vec3 nt = normalize(vec3(nd.xy + n.xy, n.z));
 	NORMAL_MAP = nt * 0.5 + 0.5;
+	BACKLIGHT = vec3(CLOTH_TRANSLUCENCY, spec, 0.0);
+	IRRADIANCE = pes_sky_light(normalize(TANGENT * nt.x + BINORMAL * nt.y + NORMAL * nt.z), INV_VIEW_MATRIX);
 }

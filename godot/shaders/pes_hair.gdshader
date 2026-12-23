@@ -4,15 +4,16 @@
 // rim luma boost, highlight cube reflected in the normal-mapped normal. PES
 // dithers α' and resolves it with TAA; ALPHA_HASH is the Godot equivalent.
 // Hair takes no SSS blur (only skin's material preset does, §2.4); its
-// translucency TRM.g is the wrap term, which Godot's lighting does not evaluate.
+// translucency TRM.g is light()'s T.
 shader_type spatial;
 render_mode depth_prepass_alpha;
-#include "res://shaders/pes_common.gdshaderinc"
+#include "res://shaders/pes_light.gdshaderinc"
 
-uniform sampler2D Base_Tex_SRGB : source_color, filter_linear_mipmap;
+uniform sampler2D Base_Tex_SRGB : filter_linear_mipmap;
 uniform sampler2D NormalMap_Tex_NRM : hint_normal, filter_linear_mipmap;
 uniform bool has_NormalMap_Tex_NRM = false;
 uniform sampler2D SpecularMap_Tex_LIN : hint_default_black, filter_linear_mipmap;
+uniform sampler2D Translucent_Tex_LIN : hint_default_black, filter_linear_mipmap;
 uniform samplerCube CubeMap_Tex_LIN : filter_linear_mipmap;
 uniform bool has_CubeMap_Tex_LIN = false;
 uniform vec4 HairColor = vec4(1.0);
@@ -44,8 +45,11 @@ void fragment() {
 	}
 	// lumaBoost = YUV -> RGB of (1.5·Y, U, V): base + 0.5·Y in every channel.
 	float y = dot(base.rgb, vec3(0.299, 0.587, 0.114));
-	ALBEDO = mix(base.rgb, base.rgb + 0.5 * y, pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 4.0) * srm.r)
-			+ cube * AlbedoCubeScale.x;
+	ALBEDO = srgb_to_linear(clamp(mix(base.rgb, base.rgb + 0.5 * y, pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 4.0) * srm.r)
+			+ cube * AlbedoCubeScale.x, 0.0, 1.0));
 	ROUGHNESS = pes_f(srm.g);
-	SPECULAR = pes_specular(cube * AlbedoCubeScale.x * srm.r * SpecularCubeScale.x);
+	float spec = cube * AlbedoCubeScale.x * srm.r * SpecularCubeScale.x;
+	SPECULAR = pes_specular(spec);
+	BACKLIGHT = vec3(round(texture(Translucent_Tex_LIN, UV).g * 63.0) / 63.0, spec, 0.0);
+	IRRADIANCE = pes_sky_light(n, INV_VIEW_MATRIX);
 }

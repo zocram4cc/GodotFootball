@@ -1,0 +1,302 @@
+#include "gdext/pes_match.hpp"
+
+#include <cmath>
+
+#include <fcntl.h>
+#include <signal.h>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <cerrno>
+#include <cstring>
+#include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/core/math.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+
+#include "build_commit.h"
+#include "pes/shown_clock.hpp"
+#include "rig/clip_pose.hpp"
+
+extern char** environ;
+
+namespace godot {
+namespace {
+
+constexpr uint32_t kKitIndexMask = 0x7F, kKitKeeperBit = 0x80;  // PES's kit id (FUN_141ea2400)
+
+// The uniform slot of a player: each side's first man is its keeper.
+int UniformSlot(int player) {
+  constexpr int SIDE = pes::kMatchPlayers / 2;
+  return player / SIDE * 2 + (player % SIDE == 0);
+}
+bool IsPlayer(int index) { return index >= 0 && index < pes::kMatchPlayers; }
+
+constexpr float kJump_m = 2.0f;  // further than anything moves in 1/54 s (a shot of 60 m/s: 1.1 m): a restart placed it
+
+Vector3 V(const float* p) { return Vector3(p[0], p[1], p[2]); }
+Vector3 V(const pesrig::Vec3& p) { return Vector3(p.x, p.y, p.z); }
+Quaternion Q(const pesrig::Quat& q) { return Quaternion(q.x, q.y, q.z, q.w); }
+
+}  // namespace
+
+void PesMatch::_bind_methods() {
+  ClassDB::bind_method(D_METHOD("start", "library", "program", "state", "image"), &PesMatch::start);
+  ClassDB::bind_method(D_METHOD("step"), &PesMatch::step);
+  ClassDB::bind_method(D_METHOD("frame_number"), &PesMatch::frame_number);
+  ClassDB::bind_method(D_METHOD("man_count"), &PesMatch::man_count);
+  ClassDB::bind_method(D_METHOD("man_present", "index"), &PesMatch::man_present);
+  ClassDB::bind_method(D_METHOD("man_id", "index"), &PesMatch::man_id);
+  ClassDB::bind_method(D_METHOD("man_position", "index", "alpha"), &PesMatch::man_position);
+  ClassDB::bind_method(D_METHOD("man_heading", "index", "alpha"), &PesMatch::man_heading);
+  ClassDB::bind_method(D_METHOD("pose", "index", "skeleton", "alpha"), &PesMatch::pose);
+  ClassDB::bind_method(D_METHOD("rest_hands", "skeleton", "holds_flag"), &PesMatch::rest_hands, DEFVAL(false));
+  ClassDB::bind_method(D_METHOD("man_kit", "index"), &PesMatch::man_kit);
+  ClassDB::bind_method(D_METHOD("man_keeper", "index"), &PesMatch::man_keeper);
+  ClassDB::bind_method(D_METHOD("man_number", "index"), &PesMatch::man_number);
+  ClassDB::bind_method(D_METHOD("man_name", "index"), &PesMatch::man_name);
+  ClassDB::bind_method(D_METHOD("man_look", "index"), &PesMatch::man_look);
+  ClassDB::bind_method(D_METHOD("official_kit"), &PesMatch::official_kit);
+  ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
+  ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);
+  ClassDB::bind_method(D_METHOD("debug"), &PesMatch::debug);
+  ClassDB::bind_method(D_METHOD("goal_scorer"), &PesMatch::goal_scorer);
+  ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
+  ClassDB::bind_method(D_METHOD("kept_picture"), &PesMatch::kept_picture);
+}
+
+PesMatch::~PesMatch() { Stop(); }
+
+void PesMatch::Stop() {
+  if (pipe_ >= 0) close(pipe_);
+  pipe_ = -1;
+  if (child_ > 0) {
+    kill(child_, SIGKILL);
+    waitpid(child_, nullptr, 0);
+  }
+  child_ = -1;
+}
+
+Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, const String& state, const String& image) {
+  Stop();
+  if (library.is_null() || !library->rig()) {
+    UtilityFunctions::push_error("PesMatch: library is not open");
+    return ERR_UNCONFIGURED;
+  }
+  library_ = library;
+  int ends[2];
+  if (pipe2(ends, O_CLOEXEC) != 0) return ERR_CANT_CREATE;
+  std::string path = FromGd(program), from = FromGd(state), exe = FromGd(image), root = library->vfs().Root();
+  char* argv[] = {path.data(), from.data(), exe.data(), root.data(), nullptr};
+  posix_spawn_file_actions_t files;
+  posix_spawn_file_actions_init(&files);
+  posix_spawn_file_actions_adddup2(&files, ends[1], STDOUT_FILENO);
+  // Whatever Godot does with SIGPIPE, the program ends when the pipe closes.
+  posix_spawnattr_t attributes;
+  posix_spawnattr_init(&attributes);
+  sigset_t defaults;
+  sigemptyset(&defaults);
+  sigaddset(&defaults, SIGPIPE);
+  posix_spawnattr_setsigdefault(&attributes, &defaults);
+  posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGDEF);
+  const int failed = posix_spawn(&child_, path.c_str(), &files, &attributes, argv, environ);
+  posix_spawnattr_destroy(&attributes);
+  posix_spawn_file_actions_destroy(&files);
+  close(ends[1]);
+  pipe_ = ends[0];
+  if (failed) {
+    child_ = -1;
+    Stop();
+    UtilityFunctions::push_error("PesMatch: cannot run ", program, ": ", strerror(failed));
+    return ERR_CANT_FORK;
+  }
+  now_ = {};
+  const Error first = step();
+  before_ = now_;
+  posesBefore_ = posesNow_;
+  fingersBefore_ = fingersNow_;
+  return first;
+}
+
+Error PesMatch::step() {
+  if (pipe_ < 0) return ERR_UNCONFIGURED;
+  before_ = now_;
+  posesBefore_ = posesNow_;
+  fingersBefore_ = fingersNow_;
+  pes::MatchFrame next;
+  char* p = reinterpret_cast<char*>(&next);
+  for (size_t left = sizeof next; left > 0;) {
+    const ssize_t n = read(pipe_, p, left);
+    if (n < 0 && errno == EINTR) continue;
+    if (n <= 0) {
+      Stop();
+      return ERR_FILE_EOF;
+    }
+    p += n;
+    left -= size_t(n);
+  }
+  if (next.magic != pes::kMatchFrameMagic) {
+    UtilityFunctions::push_error("PesMatch: the program writes another frame format; build both together");
+    Stop();
+    return ERR_FILE_UNRECOGNIZED;
+  }
+  now_ = next;
+  for (int i = 0; i < pes::kMatchMen; ++i) {
+    if (!now_.men[i].present) continue;
+    posesNow_[size_t(i)] = pesrig::LocalPoseOf(*library_->rig(), now_.men[i]);
+    if (!now_.hands.known[i]) continue;
+    for (const bool right : {false, true}) fingersNow_[size_t(i)][right] = pesrig::LocalFingersOf(now_.hands.finger[i][right], right);
+  }
+  return OK;
+}
+
+bool PesMatch::Continuous(int index) const {
+  const pes::MatchMan &a = before_.men[index], &b = now_.men[index];
+  return a.present && a.id == b.id && V(a.position).distance_squared_to(V(b.position)) < kJump_m * kJump_m;
+}
+
+bool PesMatch::man_present(int index) const { return Known(index) && now_.men[index].present; }
+int PesMatch::man_id(int index) const { return Known(index) ? int(now_.men[index].id) : 0; }
+
+int PesMatch::man_kit(int index) const { return IsPlayer(index) ? int(now_.people.kit[UniformSlot(index)] & kKitIndexMask) : 0; }
+bool PesMatch::man_keeper(int index) const { return IsPlayer(index) && now_.people.kit[UniformSlot(index)] & kKitKeeperBit; }
+int PesMatch::man_number(int index) const { return IsPlayer(index) ? int(now_.people.number[index]) : 0; }
+String PesMatch::man_name(int index) const { return IsPlayer(index) ? String::utf8(now_.people.name[index]) : String(); }
+PackedByteArray PesMatch::man_look(int index) const {
+  PackedByteArray look;
+  if (!IsPlayer(index)) return look;
+  look.resize(pes::kLookBytes);
+  std::memcpy(look.ptrw(), now_.people.look[index], pes::kLookBytes);
+  return look;
+}
+
+Vector3 PesMatch::man_position(int index, double alpha) const {
+  if (!Known(index)) return Vector3();
+  const Vector3 to = V(now_.men[index].position);
+  return Continuous(index) ? V(before_.men[index].position).lerp(to, real_t(alpha)) : to;
+}
+
+double PesMatch::man_heading(int index, double alpha) const {
+  if (!Known(index)) return 0.0;
+  const double to = now_.men[index].heading_rad;
+  return Continuous(index) ? Math::lerp_angle(double(before_.men[index].heading_rad), to, alpha) : to;
+}
+
+void PesMatch::pose(int index, Skeleton3D* skeleton, double alpha) const {
+  if (!man_present(index) || !skeleton || skeleton->get_bone_count() < pes::kMatchJoints) return;
+  const pesrig::LocalPose& to = posesNow_[size_t(index)];
+  const pesrig::LocalPose& from = Continuous(index) ? posesBefore_[size_t(index)] : to;
+  for (int j = 0; j < pes::kMatchJoints; ++j) {
+    skeleton->set_bone_pose_position(j, V(from.position[size_t(j)]).lerp(V(to.position[size_t(j)]), real_t(alpha)));
+    skeleton->set_bone_pose_rotation(j, Q(from.rotation[size_t(j)]).slerp(Q(to.rotation[size_t(j)]), real_t(alpha)));
+  }
+  if (!now_.hands.known[index] || skeleton->get_bone_count() < pes::kMatchJoints + 2 * pes::kFingerJoints) return;
+  const auto& fingers = fingersNow_[size_t(index)];
+  const auto& earlier = Continuous(index) && before_.hands.known[index] ? fingersBefore_[size_t(index)] : fingers;
+  for (int side = 0; side < 2; ++side)
+    for (int j = 0; j < pes::kFingerJoints; ++j)
+      skeleton->set_bone_pose_rotation(pes::kMatchJoints + side * pes::kFingerJoints + j,
+                                       Q(earlier[size_t(side)][size_t(j)]).slerp(Q(fingers[size_t(side)][size_t(j)]), real_t(alpha)));
+}
+
+void PesMatch::rest_hands(Skeleton3D* skeleton, bool holds_flag) const {
+  if (!skeleton || library_.is_null() || !library_->hand_sequences() || !library_->hand_poses()) return;
+  static constexpr const char* DEFAULT_HAND_POSE = "normal3";  // the engine's track default (FUN_141eb6840)
+  const auto& names = library_->hand_sequences()->poses;
+  static constexpr const char* FLAG_HAND_POSE = "hatanigiri";  // an assistant's left hand in the live game (pes-re-animselect.md 11)
+  const auto& bones = library_->rig()->bones;
+  std::vector<pesrig::Quat> local(bones.size());
+  for (const bool right : {false, true}) {
+    const auto at = std::find(names.begin(), names.end(), holds_flag && !right ? FLAG_HAND_POSE : DEFAULT_HAND_POSE);
+    if (at == names.end()) return;
+    pesrig::ApplyHandPose(*library_->rig(), *library_->hand_poses(), {{int(at - names.begin()), 1.0f}}, right, local);
+  }
+  for (int j = pes::kMatchJoints; j < std::min<int>(int(bones.size()), skeleton->get_bone_count()); ++j)
+    skeleton->set_bone_pose_rotation(j, Q(local[size_t(j)]));
+}
+
+Vector3 PesMatch::ball_position(double alpha) const {
+  const Vector3 from = V(before_.ball), to = V(now_.ball);
+  return from.distance_squared_to(to) < kJump_m * kJump_m ? from.lerp(to, real_t(alpha)) : to;
+}
+
+int PesMatch::goal_scorer() const {
+  constexpr int kStatusGoal = 3, kKeeper[2] = {0, 11};
+  // PES records a change both when play stops and when it goes on, the status still "goal" at the
+  // kick-off: only the first finds the ball behind a goal line (PES's half length, FieldInfo +0).
+  constexpr float kHalfLength_m = 52.5f;
+  if (!now_.sound.status_changed || now_.sound.status != kStatusGoal || std::abs(now_.ball[0]) < kHalfLength_m) return -1;
+  // The side whose keeper is farther from the ball scored.
+  const auto from_ball = [&](int side) {
+    const float* p = now_.men[kKeeper[side]].position;
+    return std::hypot(p[0] - now_.ball[0], p[2] - now_.ball[2]);
+  };
+  return from_ball(0) < from_ball(1) ? 1 : 0;
+}
+
+Dictionary PesMatch::debug() const {
+  const pes::MatchDebug& m = now_.debug;
+  Dictionary d;
+  d["owner_state"] = m.owner_state;
+  d["owner_step"] = m.owner_step;
+  d["replay"] = m.replay != 0;
+  d["replay_state"] = m.replay_state;
+  d["replay_angle"] = m.replay_angle;
+  d["scene"] = m.scene != 0;
+  d["scene_step"] = m.scene_step;
+  d["scene_file"] = String::utf8(m.scene_file);
+  d["waiting"] = m.waiting;
+  d["waiting_file"] = String::utf8(m.waiting_file);
+  d["lacking_file"] = String::utf8(m.lacking_file);
+  d["period"] = now_.hud.period;
+  d["frame_ms"] = m.frame_ms;
+  d["commit"] = String::utf8(m.commit);
+  d["drawn_by"] = PES_BUILD_COMMIT;
+  return d;
+}
+
+Dictionary PesMatch::hud() const {
+  const pes::MatchHud& h = now_.hud;
+  const pes::ShownClock clock = pes::ShownClockOf(h);
+  Array sides;
+  for (int s = 0; s < 2; ++s) {
+    Dictionary side;
+    const auto kit = [&](int c) { return Color::from_rgba8(h.team_colour[s][c][0], h.team_colour[s][c][1], h.team_colour[s][c][2]); };
+    side["team"] = String::utf8(h.team_name[s]);
+    side["score"] = h.score[s];
+    side["cards"] = h.cards[s];
+    side["first_colour"] = kit(0);
+    side["second_colour"] = kit(1);
+    side["radar_colour"] = Color(h.radar_colour[s][0], h.radar_colour[s][1], h.radar_colour[s][2], h.radar_colour[s][3]);
+    side["plate_shown"] = h.plate_shown[s] != 0;
+    side["plate_card"] = h.plate_card[s] != 0;
+    side["attack_level"] = h.attack_level[s];
+    side["tactics"] = h.tactics[s];
+    side["man_name"] = String::utf8(h.plate_name[s]);
+    side["man_number"] = h.plate_number[s];
+    sides.append(side);
+  }
+  Dictionary d;
+  d["sides"] = sides;
+  d["licence"] = h.licence;
+  d["minute"] = clock.minute;
+  d["second"] = clock.second;
+  d["over"] = clock.over;
+  d["added_min"] = clock.added_min;
+  d["score_shown"] = h.score_shown != 0;
+  d["radar_shown"] = h.radar_shown != 0;
+  return d;
+}
+
+void PesMatch::place_camera(Camera3D* camera, double alpha) const {
+  const pes::MatchCamera& to = now_.camera;
+  if (!camera || to.fov_rad == 0) return;
+  // PES's drawing goes from the last frame's values to this one's the same way, and only while the camera moves.
+  const pes::MatchCamera& from = to.moved ? before_.camera : to;
+  const real_t t = real_t(alpha);
+  camera->look_at_from_position(V(from.eye).lerp(V(to.eye), t), V(from.target).lerp(V(to.target), t), V(from.up).lerp(V(to.up), t));
+  camera->set_perspective(Math::rad_to_deg(Math::lerp(from.fov_rad, to.fov_rad, float(t))), to.near_m, to.far_m);
+}
+
+}  // namespace godot

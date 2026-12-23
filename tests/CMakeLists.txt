@@ -15,17 +15,40 @@ add_executable(pes_rig_test pes_rig_test.cpp)
 target_link_libraries(pes_rig_test PRIVATE pesrig GTest::gtest_main)
 gtest_discover_tests(pes_rig_test)
 
+add_executable(pes_usm_test pes_usm_test.cpp)
+target_link_libraries(pes_usm_test PRIVATE pesfmt GTest::gtest_main)
+gtest_discover_tests(pes_usm_test)
+
+add_executable(pes_joint_pose_test pes_joint_pose_test.cpp)
+target_link_libraries(pes_joint_pose_test PRIVATE pesrig GTest::gtest_main)
+gtest_discover_tests(pes_joint_pose_test)
+
 add_executable(pes_clock_test pes_clock_test.cpp)
 target_link_libraries(pes_clock_test PRIVATE gfsim pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_clock_test)
+
+add_executable(pes_turf_test pes_turf_test.cpp)
+target_link_libraries(pes_turf_test PRIVATE pesfmt GTest::gtest_main)
+gtest_discover_tests(pes_turf_test)
 
 add_executable(pes_formats_test pes_formats_test.cpp)
 target_link_libraries(pes_formats_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_formats_test)
 
+add_executable(pes_audience_test pes_audience_test.cpp)
+target_link_libraries(pes_audience_test PRIVATE pesfmt GTest::gtest_main)
+gtest_discover_tests(pes_audience_test)
+
+add_executable(pes_sound_bank_test pes_sound_bank_test.cpp)
+target_link_libraries(pes_sound_bank_test PRIVATE pesfmt GTest::gtest_main)
+gtest_discover_tests(pes_sound_bank_test)
+
 add_executable(pes_vfs_order_test pes_vfs_order_test.cpp)
 target_link_libraries(pes_vfs_order_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_vfs_order_test)
+add_executable(pes_shown_clock_test pes_shown_clock_test.cpp)
+target_link_libraries(pes_shown_clock_test PRIVATE pesfmt GTest::gtest_main)
+gtest_discover_tests(pes_shown_clock_test)
 
 add_executable(pes_animetable_test pes_animetable_test.cpp)
 target_link_libraries(pes_animetable_test PRIVATE pesfmt GTest::gtest_main)

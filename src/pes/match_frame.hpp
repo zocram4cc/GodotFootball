@@ -1,0 +1,116 @@
+// One frame of PES's own match, as apps/pes_match writes it to its standard output and PesMatch (src/gdext) reads it: what Godot draws.
+// PES's axes are Godot's: x right, y up, metres.
+#pragma once
+
+#include <cstdint>
+
+namespace pes {
+
+inline constexpr uint32_t kMatchFrameMagic = 0x31464D50;  // "PMF1"
+inline constexpr int kMatchMen = 25;                      // 11 home, 11 away, the referee and his two assistants
+inline constexpr int kMatchPlayers = 22;
+inline constexpr int kMatchJoints = 20;                   // the anim skeleton's body joints, in the rig's joint order
+
+struct MatchMan {
+  uint32_t present = 0;  // PES draws him in this frame
+  uint32_t id = 0;  // PES's player number (a player's team is id / 100); an official's own number
+  float position[3] = {};
+  float heading_rad = 0;  // 0 faces +z
+  // Model space, before the heading: each joint's position, and its rotation (x, y, z, w) in PES's bone frame (pesrig::LocalPose).
+  float joint[kMatchJoints][3] = {};
+  float rotation[kMatchJoints][4] = {};
+};
+
+// What PES's in-match HUD shows (docs/ports/pes-port-MatchHud.md): its own record, read after each frame. Times are in 1/60 s of play.
+struct MatchHud {
+  uint32_t licence = 0;  // whose scoreboard: 0 PES's own, 1 UCL, 2 England, 3 France, 4 Italy, 5 Spain, 6 Brazil, 7 and 8 EURO
+  uint32_t period = 0;   // 1 and 3 the halves, 5 and 7 extra time, the even ones the breaks
+  float clock = 0;       // since the period began, up to its full time
+  float over = 0;        // past the period's full time, when `is_over`
+  float added = 0;       // the added time the referee announced, when `added_shown`
+  uint8_t is_over = 0, added_shown = 0, long_extra_time = 0;
+  uint8_t score_shown = 0, radar_shown = 0;
+  uint8_t score[2] = {}, cards[2] = {};
+  uint8_t team_colour[2][2][3] = {};  // home, away; the kit's first and second colour; r g b
+  uint8_t plate_shown[2] = {}, plate_card[2] = {};
+  uint8_t attack_level[2] = {}, tactics[2] = {};  // 0 to 4; a bit for each of the four tactics that is on, in the order up, down, left, right
+  int32_t plate_number[2] = {};       // the man in control on each side: his shirt number, -1 for none
+  float radar_colour[2][4] = {};
+  char plate_name[2][48] = {};        // UTF-8
+  char team_name[2][16] = {};         // the scoreboard's short names
+};
+
+// How PES dresses the men (docs/ports/pes-port-MatchPeople.md).
+inline constexpr int kUniformSlots = 4;      // home, home keeper, away, away keeper
+inline constexpr int kLookBytes = 72;        // PES's appearance record (pes::AppearanceRecord)
+inline constexpr int kPrintNameBytes = 64;   // PES keeps 61
+struct MatchPeople {
+  uint32_t kit[kUniformSlots] = {};          // PES's kit ids: team << 14 | keeper << 7 | index
+  char official_kit[128] = {};               // the officials' kit config, a VFS path
+  uint32_t number[kMatchPlayers] = {};       // shirt number
+  char name[kMatchPlayers][kPrintNameBytes] = {};  // print name, UTF-8
+  uint8_t look[kMatchPlayers][kLookBytes] = {};
+};
+
+// The camera PES draws this frame through, whichever of its cameras that is: in play, kick-off, a scene's, the replay's.
+struct MatchCamera {
+  float eye[3] = {};
+  float target[3] = {};
+  float up[3] = {};
+  float fov_rad = 0;  // the picture's height at 16:9; 0: PES has no camera
+  float near_m = 0, far_m = 0;
+  uint32_t moved = 0;  // 1: it moved here from the last frame's place; 0: a cut
+  float kept = 0;      // how much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not
+};
+
+// What PES's sound reads of one frame's match records (docs/ports/pes-port-MatchAudio.md).
+inline constexpr int kSoundTouches = 4;  // records of one frame the frame carries
+struct SoundTouch {                      // a ball touch record (kind 7): PES's own numbers, src/pes/sound_rules.cpp names them
+  int32_t kind = 0, side = 0, object = 0, part = 0, foot = 0, restart = 0;
+  uint32_t keeper = 0;  // the man nearest the ball on the touching side is its keeper
+  float speed_kmh = 0, prev_kmh = 0;  // the ball's, after the touch and before the one before
+};
+struct MatchSound {
+  uint32_t touches = 0;
+  SoundTouch touch[kSoundTouches];
+  float bounce_kmh = 0;  // the ball bounced this frame: its upward speed
+  uint32_t restart_ready = 0, status_changed = 0;  // a restart is ready; play stopped or went on
+  int32_t status = 0, restart = 0, period = 0;     // what stopped play, the restart's kind, the period
+  int32_t foul_kind = 0, foul_judge = 0;           // the last foul's
+  uint32_t fell = 0, slid = 0, jostled = 0;        // a man went down, began a slide, ran into another
+};
+
+// The men's hands as PES's renderer gets them (docs/ports/pes-port-MatchCamera.md 8): each finger joint's rotation (x, y, z, w) against the
+// hand, in PES's bone frames, thumb to ring finger in the hand skeleton's order. Both hands are left ones: the right is its mirror image.
+inline constexpr int kFingerJoints = 19;
+struct MatchHands {
+  uint32_t known[kMatchMen] = {};
+  float finger[kMatchMen][2][kFingerJoints][4] = {};  // left, right
+};
+
+// For the debug overlay (apps/pes_match_debug.cpp): what PES is doing, and how the program that runs it fares.
+struct MatchDebug {
+  uint8_t owner_state = 0, owner_step = 0;                      // PES's match owner: 0x10 play, 0x11 replay
+  uint8_t replay = 0, replay_state = 0, replay_angle = 0;       // replay: there is one; the angles from 0
+  uint8_t scene = 0;                                            // a cut's scene is there, the match's or the replay's
+  uint32_t scene_step = 0;                                      // 2 loading, 4 ready, 6 playing
+  uint32_t waiting = 0;                                         // files PES asked for and has not got
+  float frame_ms = 0;
+  char scene_file[64] = {}, waiting_file[96] = {}, lacking_file[96] = {};
+  char commit[16] = {};
+};
+
+struct MatchFrame {
+  uint32_t magic = kMatchFrameMagic;
+  uint32_t number = 0;  // from 1
+  float ball[3] = {};
+  MatchMan men[kMatchMen];
+  MatchHud hud;
+  MatchPeople people;
+  MatchCamera camera;
+  MatchSound sound;
+  MatchHands hands;
+  MatchDebug debug;
+};
+
+}  // namespace pes

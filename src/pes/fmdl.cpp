@@ -2,6 +2,7 @@
 // see NOTICE); no code was copied.
 #include "pes/fmdl.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <unordered_map>
@@ -36,6 +37,7 @@ enum Attr : uint8_t { POSITION = 0, BONE_WEIGHTS = 1, NORMAL = 2, BONE_INDICES =
 // tables of pitch_st002, goal_post and face.fpk). Only the UV encodings differ
 // between the packs: f32x2 on the pitch, half2 everywhere else.
 enum AttrFormat : uint8_t {
+  kFmtF32x4 = 0,  // everything a corner record holds but its texture coordinates (ReadCorners)
   kFmtF32x3 = 1,  // position
   kFmtF32x2 = 2,  // the pitch mesh's UV0
   kFmtU8x4 = 3,   // colours
@@ -70,6 +72,30 @@ class Reader {
  private:
   std::span<const uint8_t> b_;
 };
+
+struct Stream { size_t at = 0; uint8_t stride = 0, format = 0; };  // one attribute of a mesh; stride 0: it has none
+constexpr size_t ATTR_TYPES = 16;
+using Streams = std::array<Stream, ATTR_TYPES>;
+
+// The goal nets (technique pes3DFW_Goalnet_Tess_LNM) hold one record per triangle, not per vertex: each carries its three corners, which
+// PES's shader picks by the index (index = 3 * record + corner). An attribute's three types, in the corners' order, read on goal2L_net.fmdl:
+// a corner two triangles share has the same bytes in both.
+void ReadCorners(Reader& r, const Streams& streams, size_t records, FmdlMesh& mesh) {
+  constexpr uint8_t POSITIONS[] = {8, 9, 10}, NORMALS[] = {11, 12, 13}, TANGENTS[] = {14, 15, 2}, UVS[] = {3, 4, 5};
+  mesh.pos.clear(), mesh.nrm.clear(), mesh.tan.clear(), mesh.uv0.clear(), mesh.uv1.clear();
+  const auto at = [&](uint8_t type, size_t record) { return streams[type].at + record * streams[type].stride; };
+  for (size_t t = 0; t < records; ++t)
+    for (int c = 0; c < 3; ++c) {
+      const Vec4 p = r.V4(at(POSITIONS[c], t)), n = r.V4(at(NORMALS[c], t));
+      const size_t uv = at(UVS[c], t);  // four halves: both texture spaces
+      const auto h = [&](int k) { return Half(r.At<uint16_t>(uv + 2 * k)); };
+      mesh.pos.push_back({p.x, p.y, p.z});
+      mesh.nrm.push_back({n.x, n.y, n.z});
+      mesh.tan.push_back(r.V4(at(TANGENTS[c], t)));
+      mesh.uv0.push_back({h(0), h(1)});
+      mesh.uv1.push_back({h(2), h(3)});
+    }
+}
 
 }  // namespace
 
@@ -173,6 +199,7 @@ std::optional<Fmdl> ParseFmdl(std::span<const uint8_t> blob, std::string* error)
     const uint8_t formatCount = r.At<uint8_t>(fi);
     const uint16_t firstFormat = r.At<uint16_t>(fi + 4);
     uint16_t vf = r.At<uint16_t>(fi + 6);
+    Streams streams;
     for (uint8_t f = 0; f < formatCount; ++f) {
       const size_t mf = b0[MESH_FORMATS].offset + size_t(firstFormat + f) * MESH_FORMAT_BYTES;
       const uint8_t attrCount = r.At<uint8_t>(mf + 1), stride = r.At<uint8_t>(mf + 2);
@@ -181,6 +208,7 @@ std::optional<Fmdl> ParseFmdl(std::span<const uint8_t> blob, std::string* error)
         const size_t vfAt = b0[VERTEX_FORMATS].offset + size_t(vf) * VERTEX_FORMAT_BYTES;
         const uint8_t type = r.At<uint8_t>(vfAt);
         const uint16_t attrOff = r.At<uint16_t>(vfAt + 2);
+        if (type < ATTR_TYPES) streams[type] = {base + attrOff, stride, r.At<uint8_t>(vfAt + 1)};
         for (uint16_t v = 0; v < vertexCount; ++v) {
           const size_t p = base + size_t(v) * stride + attrOff;
           // The attribute's encoding is the byte at vfAt+1, not its type: the
@@ -224,6 +252,7 @@ std::optional<Fmdl> ParseFmdl(std::span<const uint8_t> blob, std::string* error)
         }
       }
     }
+    if (streams[UV0].stride && streams[UV0].format == kFmtF32x4) ReadCorners(r, streams, vertexCount, mesh);
     const size_t faces = buffer + bufferOffset(INDEX_BUFFER) + size_t(firstIndex) * 2;
     for (uint32_t k = 0; k < indexCount; ++k) mesh.indices.push_back(r.At<uint16_t>(faces + 2 * k));
     m.meshes.push_back(std::move(mesh));

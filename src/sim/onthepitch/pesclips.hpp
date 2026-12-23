@@ -12,6 +12,7 @@
 // (specialvar1 = family, specialvar2 = the clip's motion number), so a
 // command naming the pair plays exactly that clip.
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -39,8 +40,12 @@ struct PesClip {
   Gani gani;
 };
 
+struct PreparedPesClips;  // animcollection.cpp
+
 struct PesClipSet {
   std::vector<PesClip> clips;
+  // What AnimCollection::AddPesClips made of the clips for the first match; the matches after it take copies. One thread builds matches.
+  mutable std::shared_ptr<const PreparedPesClips> prepared;
 };
 
 // The clips of every family, by name prefix in the exe's motion table:

@@ -3,7 +3,7 @@
 # release's SHA512-SUMS.txt, and prints the binary path.
 set -euo pipefail
 
-GODOT_VERSION=4.7.2-stable
+GODOT_VERSION=4.8-stable
 ZIP=Godot_v${GODOT_VERSION}_linux.x86_64.zip
 BIN=Godot_v${GODOT_VERSION}_linux.x86_64
 URL=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}

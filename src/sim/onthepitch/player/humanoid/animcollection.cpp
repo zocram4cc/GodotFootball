@@ -581,6 +581,13 @@ void AnimCollection::Load(std::filesystem::path directory) {
   Log(e_Notice, "AnimCollection", "Load", "Ready");
 }
 
+// A clip set's animations, prepared and with their keys released: two a clip, as authored and mirrored.
+struct pes::PreparedPesClips {
+  const pes::PesClip* clips = nullptr;  // what they were made of
+  const pesrig::Rig* rig = nullptr;
+  std::vector<std::unique_ptr<Animation>> sides;
+};
+
 // The keys of one side of a PES clip, rebuilt from the motion exactly as AddPesClips loaded them (the mirrored side
 // reflects the clip, as AddPesClips made it). The clip and the rig outlive the collection: the clip belongs to the install's
 // PesClipSet, which the match holds for its whole life.
@@ -595,7 +602,10 @@ static Animation::KeyReloader ClipKeyReloader(const pes::PesClip& clip, const pe
   };
 }
 
-void AnimCollection::AddPesClips(const pes::PesClipSet& clips, const pes::Mbinfo& mbinfo) {
+std::shared_ptr<const pes::PreparedPesClips> AnimCollection::PreparePesClips(const pes::PesClipSet& clips) {
+  auto prepared = std::make_shared<pes::PreparedPesClips>();
+  prepared->clips = clips.clips.data();
+  prepared->rig = &rig;
   boost::intrusive_ptr<Node> playerNode = BuildPlayerNode(rig);
   std::list<boost::intrusive_ptr<Object>> bodyParts;
   playerNode->GetObjects(e_ObjectType_Geometry, bodyParts, true);
@@ -609,28 +619,36 @@ void AnimCollection::AddPesClips(const pes::PesClipSet& clips, const pes::Mbinfo
     Animation* mirrored = new Animation(*animation);
     mirrored->AddExtension("football", std::make_shared<FootballAnimationExtension>(mirrored));
     mirrored->Mirror();
-    std::vector<int>& ids = pesClipIDs[{clip.family, clip.motionNo}];
-    ids.push_back(static_cast<int>(animations.size()));
-    _PrepareAnim(animation, playerNode, bodyParts, nodeMap, false);
-    ids.push_back(static_cast<int>(animations.size()));
-    _PrepareAnim(mirrored, playerNode, bodyParts, nodeMap, false);
-    // A trap's touch is its contact frame: the clip's first HitData record, at the engine's 10 ms. The frame
-    // survives mirroring. Other PES families keep GF's -1 until their touch is ported.
-    if (pes::IsPesTrapFamily(int(clip.family))) {
-      const auto& hits = mbinfo.Hits(clip.motionNo);
-      if (!hits.empty()) {
-        const std::string touch = std::to_string(pes::PesTouchAnimFrame(hits[0].frame));
-        animation->SetVariable("touchframe", touch);
-        mirrored->SetVariable("touchframe", touch);
-      }
-    }
     // Each side keeps its metadata and derived values; its keys are rebuilt from the motion on the first key read.
-    animation->SetKeyReloader(ClipKeyReloader(clip, rig, false));
-    mirrored->SetKeyReloader(ClipKeyReloader(clip, rig, true));
-    animation->ReleaseKeys();
-    mirrored->ReleaseKeys();
+    for (Animation* side : {animation, mirrored}) {
+      _PrepareAnim(side, playerNode, bodyParts, nodeMap, false);
+      animations.pop_back();  // the set keeps it; this collection takes a copy, as the next ones do
+      side->SetKeyReloader(ClipKeyReloader(clip, rig, side == mirrored));
+      side->ReleaseKeys();
+      prepared->sides.emplace_back(side);
+    }
   }
   playerNode->Exit();
+  return prepared;
+}
+
+void AnimCollection::AddPesClips(const pes::PesClipSet& clips, const pes::Mbinfo& mbinfo) {
+  // A copied set brings the original's prepared clips along, which rebuild their keys from the original's motions: not its own.
+  if (!clips.prepared || clips.prepared->clips != clips.clips.data() || clips.prepared->rig != &rig)
+    clips.prepared = PreparePesClips(clips);
+  for (std::size_t i = 0; i < clips.clips.size(); ++i) {
+    const pes::PesClip& clip = clips.clips[i];
+    // A trap's touch is its contact frame: the clip's first HitData record, at the engine's 10 ms. The frame
+    // survives mirroring. Other PES families keep GF's -1 until their touch is ported.
+    const auto* hits = pes::IsPesTrapFamily(int(clip.family)) ? &mbinfo.Hits(clip.motionNo) : nullptr;
+    std::vector<int>& ids = pesClipIDs[{clip.family, clip.motionNo}];
+    for (std::size_t side = 0; side < 2; ++side) {  // as authored, mirrored
+      Animation* animation = new Animation(*clips.prepared->sides[2 * i + side]);
+      if (hits && !hits->empty()) animation->SetVariable("touchframe", std::to_string(pes::PesTouchAnimFrame((*hits)[0].frame)));
+      ids.push_back(static_cast<int>(animations.size()));
+      animations.push_back(animation);
+    }
+  }
 }
 
 const std::vector<int>& AnimCollection::PesClipIDs(pes::PesClipFamily family, int motion) const {
