@@ -149,7 +149,7 @@ That setting has not been seen to work yet: the only run with it ended at frame 
 **A match PES loads itself** (`OpeningWhistle`) needs none of these lines: its Manager is new, `MI+0x116C` is 0, and `game2d_matchCard` comes up by itself (seen in the log of
 its first pictures: "PES shows game2d_matchCard, which the HUD's files do not place"). The titles go to Godot as the other popups do (section 7).
 
-- `game2d<X>Enter.bin` (England's is identical with the general one in this install) holds three movies: `game2d_matchCard`, `game2d_commentary`, `game2d_memberFormation`. Their
+- `game2d<X>Enter.bin` holds three movies: `game2d_matchCard`, `game2d_commentary`, `game2d_memberFormation`. Their
   places are in `game2d<X>Layout.bin`. EURO 2 uses EURO's.
 - Match card: `emblem_home`, `emblem_away`, `emblemCompe`, `teamName_home`, `teamName_away`, `matchInfo`, `stadiumName`, `banner`. Labels `show`, `on`, `hide`.
 - Line-up, filled by 0x1420D9A90 and 0x1420D9330: `teamName`, `emblem`, `member_sub_item`, `formation_item`, `formation_value`, `manager_item`, `manager_value`; twelve
@@ -175,5 +175,9 @@ The last kept picture of the walk-out stands from 6464 to 6562.
 
 The commentators' screen was not asked for.
 
-OPEN: the men of the line-up stand about 400 units too far left of the drawn half pitch, over the substitutes; the movie never moves their group (`groupFormation`). OPEN: the shirts
+A man of the line-up comes in by his clip's label `_uniform_show`, which PES never plays (seen: `status_none` and `uniformPattern_0` alone), so the clip runs on from its first
+frame (INF; its scripts are not parsed). The pack `4cc_12_competition.cpk`, whose `game2dEnglandEnter.bin` replaces PES's, moves the men by (402, 97) in those very frames, onto
+the half pitch painted in its plate; it also hides the crest, the formation's name and the players' pictures off the screen.
+
+OPEN: the shirts
 have the movie's own light blue, PES colours them by the kit (0x1420D9700, "setColor").
