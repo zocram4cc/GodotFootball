@@ -117,3 +117,22 @@ None of these is looked for by its place among a listener's references, which do
 What a match must bring along: a pad slot with the coach's byte for each side (1). If there is none, `pes_match` says so and drops the order.
 C: a match PES loaded itself (state of frame 6,470, before its kick-off) has both; level, instruction, slider and preset orders worked in it, twice bit-equal
 over 1,500 frames. (It was loaded as PES's rematch of the captured match; whether a load for two other teams sets the slots is OPEN.)
+
+## 8. What the attack level and the line do to the men (C, captured match, orders at frame 330)
+
+The team's shape `0x140682770` gives each man a depth target. A forward's is `deep end + (high end - deep end) x level x 0.25`: PES's own rule, linear in the level.
+Read from the running match at frame 485, side 1 without the ball, metres towards the other goal:
+
+| level | the two forwards | midfield | defence |
+|---|---|---|---|
+| 0 | -19.0 (with the midfield) | -19.0 | -31.9 |
+| 2 | 4.7 | -13.4 | -32.1 |
+| 4 | 10.7 | -7.7 | -30.7, **but one centre-back 10.7: he plays as a forward** |
+
+So the order does what PES means by it. The men themselves follow only in part. The same match with and without the order, eight starts, 160 frames later: level 0 takes the
+forwards back 4.2 and 4.7 m; level 4 brings the centre-back 10.0 m forward and the forwards 0.6 m. INF: they already stand about as high as the target; what else
+places a forward was not read. Over 12,000 frames the forwards of the all-out match stand 3 to 6 m *lower* at the same place of the ball: two matches that have long gone apart, not
+the rule above.
+
+The defensive line order moves brain `+0x54` (base 0.4 here) by 0.00625 an order and PES sets it back 40 frames after the last one: it is made to be held. Single presses do nothing one can see.
+Held for 3 s (an order every other frame, one start only): the centre-backs +2.3 and +6.4 m with "up", -1.9 and +0.3 m with "down". A held key repeats.
