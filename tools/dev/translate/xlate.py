@@ -2278,6 +2278,15 @@ def emit_function(em, va, lines, labels, jmpreg, pilot, stubs=None):
         elif m == "STMXCSR":
             # The thread's own MXCSR: the translated float code runs under it, as PES's does.
             out = [em.mem_store(ops[0], "_mm_getcsr()", 32, None)]
+        elif m in ("FXSAVE", "FXRSTOR"):
+            # The packer's check saves the whole state around itself. The x87 half of the area holds nothing the layer keeps.
+            out = ["{ const uint64_t _p = %s;" % em.addr_expr(parse_mem(ops[0][ops[0].find("[") + 1:ops[0].rfind("]")]))]
+            if m == "FXSAVE":
+                out += ["  for (int _i = 0; _i < 0x200; _i += 8) s.wr(_p + _i, 0, 8);", "  s.wr(_p + 0x18, _mm_getcsr(), 4);",
+                        "  for (int _i = 0; _i < 32; ++_i) s.wr(_p + 0xA0 + 8 * _i, s.xmm[_i / 2][_i % 2], 8); }"]
+            else:
+                out += ["  _mm_setcsr((uint32_t)s.rd(_p + 0x18, 4));",
+                        "  for (int _i = 0; _i < 32; ++_i) s.xmm[_i / 2][_i % 2] = s.rd(_p + 0xA0 + 8 * _i, 8); }"]
         elif m == "LDMXCSR":
             out = ["_mm_setcsr((uint32_t)(%s));" % em.mem_val(ops[0], 32, None)]
         elif m in ("DIV", "IDIV"):
