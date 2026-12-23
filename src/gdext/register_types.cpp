@@ -8,6 +8,7 @@
 #include "gdext/pes_hud.hpp"
 #include "gdext/pes_match.hpp"
 #include "gdext/pes_animation.hpp"
+#include "gdext/pes_audience.hpp"
 #include "gdext/pes_broadcast_camera.hpp"
 #include "gdext/pes_cutscene_camera.hpp"
 #include "gdext/pes_character.hpp"
@@ -41,6 +42,7 @@ static void initialize_module(ModuleInitializationLevel level) {
   GDREGISTER_CLASS(PesBroadcastCamera);
   GDREGISTER_CLASS(PesCutsceneCamera);
   GDREGISTER_CLASS(PesModelBuilder);
+  GDREGISTER_CLASS(PesAudienceBuilder);
   GDREGISTER_CLASS(PesLighting);
   GDREGISTER_CLASS(PesEffects);
   GDREGISTER_CLASS(PesHud);
