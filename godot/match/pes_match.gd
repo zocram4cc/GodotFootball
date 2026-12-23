@@ -143,6 +143,7 @@ func _show_frame(alpha: float) -> void:
 		players[i].rotation.y = pes_match.man_heading(i, alpha)
 		pes_match.pose(i, _skeletons[i], alpha)
 	ball.global_position = pes_match.ball_position(alpha)
+	ball.quaternion = pes_match.ball_rotation(alpha)
 	_show_camera(alpha)
 
 func _show_camera(alpha: float) -> void:
@@ -232,7 +233,8 @@ func _build_player(i: int) -> Node3D:
 	library.set_appearance(pes_match.man_look(i))
 	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, _ids[i], number, print_name, keeper)
 	if body == null:
-		# ponytail: PES makes this man's face from his edit data, which has no builder yet; a team mate's stands in for it.
+		# ponytail: no face pack, neither his own nor the one his record names: PES makes this face from his edit data (Montage), which has
+		# no builder yet (docs/ports/pes-port-ManDetails.md 3); a team mate's stands in for it.
 		var mates := _team_faces(team)
 		if not mates.is_empty():
 			body = PesCharacterBuilder.new().build_player(library, team, kit, mates[i % mates.size()], number, print_name, keeper)

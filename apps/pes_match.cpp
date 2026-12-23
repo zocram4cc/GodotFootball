@@ -99,11 +99,11 @@ constexpr uint64_t kPreReadStadium = 0x1437050C8, kStadiumId = 0x08;    // sys::
 constexpr uint64_t kDirector = 0x1436F3F88, kDirectorScene = 0x1E0, kReplayScene = 0x350, kOwnerEntrance = 0x18F38, kSceneMain = 0xE0, kMainMen = 0xC70, kMainMenEnd = 0xC78;
 constexpr uint64_t kSceneManPosition = 0x08, kSceneManHeading_deg = 0x14, kSceneManId = 0x374, kSceneManPlays = 0x41A;
 constexpr float kRadPerDegree = 3.14159265f / 180;
-constexpr uint64_t kReplayBallPosition = 0x20;
+constexpr uint64_t kReplayBallPosition = 0x20, kReplayBallRotation = 0x2C;  // 0x14217C9B0 turns it between two recorded ones
 constexpr uint64_t kReplayManPosition = 0x2C, kReplayManHeading = 0x44, kReplayManId = 0x54, kReplayManBones = 0x1D0;
 constexpr uint64_t kBonesJoints = 0x10;                  // CharacterBonesRotTrans: a rotation and a position, 16 bytes each, for every joint but the body
 constexpr int kBodyJoint = 0, kMiddleJoint = 8;          // the body has no bone; it is where the middle joint is
-constexpr uint64_t kBallVtable = 0x14259AF10, kBallPosition = 0xBC;             // sample 0 of the ball's predicted path: where it is now
+constexpr uint64_t kBallVtable = 0x14259AF10, kBallPosition = 0xBC, kBallRotation = 0xC8;  // sample 0 of the ball's predicted path: where it is now
 
 // PES's HUD (docs/ports/pes-port-MatchHud.md).
 constexpr uint64_t kGameSlot = 0x1436F3DC8, kGameMatchInfo = 0x268, kInfoBlock = 0x10, kBlockHeader = 8, kInfoPeriod = 0x1168;
@@ -446,6 +446,8 @@ void __wrap_missing(uint64_t va) __asm__("__wrap__Z20pes_dispatch_missingm");
 void __wrap_alloc(PesState& s) __asm__("__wrap__Z21pes_native_heap_allocR8PesState");
 void __wrap_free(PesState& s) __asm__("__wrap__Z20pes_native_heap_freeR8PesState");
 void __real_pose(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
+void __real_pose_now(PesState& s) __asm__("__real__Z16pes_fn_14195D080R8PesState");
+void __wrap_pose_now(PesState& s) __asm__("__wrap__Z16pes_fn_14195D080R8PesState");
 void __real_rec(PesState& s) __asm__("__real__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_rec(PesState& s) __asm__("__wrap__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
@@ -510,11 +512,19 @@ void __wrap_free(PesState& s) {
   g_heap.Free(s.gpr[RDX]);
   s.gpr[RAX] = 1;
 }
-// 0x14195D010 waits until the renderer has read a pose buffer (its reader count at +0x2C). Godot reads a copy, so the count is taken to 0 first.
-void __wrap_pose(PesState& s) {
+// Both hand out the next buffer of a ring of poses, but only when the renderer has read it (its reader count at +0x2C is 0): 0x14195D010 waits
+// for that (the bodies), 0x14195D080 goes without (hands and faces). Godot reads a copy, so the count is taken to 0 first.
+void ReleasePose(PesState& s) {
   const uint64_t ring = s.rd(s.gpr[RCX] + 8, 8), first = s.rd(ring + 8, 8);
   if (first != s.rd(ring + 0x10, 8)) s.wr(s.rd(first + 8 * s.rd(ring + 0x20, 4), 8) + 0x2C, 0, 4);
+}
+void __wrap_pose(PesState& s) {
+  ReleasePose(s);
   __real_pose(s);
+}
+void __wrap_pose_now(PesState& s) {
+  ReleasePose(s);
+  __real_pose_now(s);
 }
 void __wrap_rec(PesState& s) {
   KeepEvent(s.gpr[RDX]);
@@ -948,7 +958,9 @@ void Send(int number) {
     return Write(frame);
   }
   if (replay) {
-    std::memcpy(frame.ball, reinterpret_cast<const void*>(At<uint64_t>(replay + kReplayBall) + kReplayBallPosition), sizeof frame.ball);
+    const uint64_t ball = At<uint64_t>(replay + kReplayBall);
+    std::memcpy(frame.ball, reinterpret_cast<const void*>(ball + kReplayBallPosition), sizeof frame.ball);
+    std::memcpy(frame.ball_rotation, reinterpret_cast<const void*>(ball + kReplayBallRotation), sizeof frame.ball_rotation);
     for (int i = 0; i < pes::kMatchMen; ++i) {
       const uint64_t man = At<uint64_t>(replay + kReplayMen + 8 * uint64_t(i));
       ReadReplayMan(man, frame.men[i]);
@@ -959,6 +971,7 @@ void Send(int number) {
     const uint64_t ball = At<uint64_t>(At<uint64_t>(kMatchSlot) + kMatchBallNeighbour) - kBallBeforeNeighbour;
     if (At<uint64_t>(ball) != kBallVtable) Die("the ball is not where it was", ball);
     std::memcpy(frame.ball, reinterpret_cast<const void*>(ball + kBallPosition), sizeof frame.ball);
+    std::memcpy(frame.ball_rotation, reinterpret_cast<const void*>(ball + kBallRotation), sizeof frame.ball_rotation);
     for (int i = 0; i < pes::kMatchMen; ++i) {
       const uint64_t man = At<uint64_t>(kMenSlots + 8 * uint64_t(i));
       ReadMan(i, frame.men[i]);
