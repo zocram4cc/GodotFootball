@@ -87,8 +87,14 @@ static inline void pes_model_stdio_format(PesState& s, uint64_t fmt, uint64_t va
       rdx = (uint32_t)((flags & 0xFF) * 10 + rcx);
       flags = (flags & 0x100) | (uint32_t)rdx;
     }
+    bool wide = false;  // %lld, %I64d: a 64-bit argument
+    if (c == 'l' || c == 'I') {
+      if (c == 'l' ? next() != 'l' : next() != '6' || next() != '4') __builtin_trap();
+      wide = true;
+      c = next();
+    }
     if (c == 's') {
-      if (flags & 0xFF) __builtin_trap();
+      if (wide || (flags & 0xFF)) __builtin_trap();
       uint64_t p = s.rd(va, 8);
       va += 8;
       if (p == 0) __builtin_trap();
@@ -97,11 +103,13 @@ static inline void pes_model_stdio_format(PesState& s, uint64_t fmt, uint64_t va
       continue;
     }
     if (c != 'd' && c != 'i' && c != 'u' && c != 'x') __builtin_trap();
-    uint32_t v = (uint32_t)s.rd(va, 4);
+    const bool is_signed = c == 'd' || c == 'i';
+    uint64_t v = s.rd(va, wide ? 8 : 4);
+    if (is_signed && !wide) v = (uint64_t)(int64_t)(int32_t)v;
     va += 8;
-    if ((c == 'd' || c == 'i') && (int32_t)v < 0) {
+    if (is_signed && (int64_t)v < 0) {
       put('-');
-      v = 0u - v;
+      v = 0 - v;
       if (flags & 0xFF) {
         if (!(flags & 0x100)) __builtin_trap();
         --flags;
@@ -112,7 +120,7 @@ static inline void pes_model_stdio_format(PesState& s, uint64_t fmt, uint64_t va
     uint32_t n = 0;
     uint64_t sp = rsp0 - 24;
     do {
-      uint32_t d = v % base;
+      uint32_t d = (uint32_t)(v % base);
       v /= base;
       sp -= 8;
       rdx = d < 10 ? d + '0' : d + 'a' - 10;

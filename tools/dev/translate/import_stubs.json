@@ -355,10 +355,10 @@
    "module": "ucrtbase.dll",
    "export": "__stdio_common_vsprintf_s",
    "do": "vsprintf_s",
-   "code_hex": "5356574d85c074744889d74989d24e8d4402ff4c89ce4c8b5c24480fb60648ffc684c00f84280100003c25755031db0fb60648ffc63c2574443c30750bbb000100000fb60648ffc68d48d083f90977180fb6d36bd20a01ca81e30001000009d30fb60648ffc6ebe03c73741d3c6474473c6974433c7574673c787472cc4c39c773fa880748ffc7eb92f7c3ff00000075eb4d8b0b4983c3084d85c974df418a0184c00f8473ffffff4c39c773cf880748ffc749ffc1ebe6418b034983c30885c079244c39c773b5c6072d48ffc7f7d884db7413f7c30001000074a1fecbeb07418b034983c30841b90a000000eb0d418b034983c30841b91000000031c931d241f7f180fa0a720380c22780c23052ffc185c075e90fb6c329c8761eb220f7c3000100007402b2304c39c70f834cffffff881748ffc7ffc875ee584c39c70f8339ffffff880748ffc7ffc975ede9cafeffffc607004889f84c29d05f5e5bc3",
+   "code_hex": "5356574d85c00f84a10000004889d74989d24e8d4402ff4c89ce4c8b5c24480fb60648ffc684c00f84710100003c25757d31db0fb60648ffc63c2574713c30750bbb000100000fb60648ffc68d48d083f90977180fb6d36bd20a01ca81e30001000009d30fb60648ffc6ebe03c6c750a803e6c753848ffc6eb0f3c49751766813e363475284883c60281cb000200000fb60648ffc63c7374243c64744e3c69744a3c75747b3c780f8483000000cc4c39c773fa880748ffc7e962fffffff7c3ff02000075e84d8b0b4983c3084d85c974dc418a0184c00f8443ffffff4c39c773cc880748ffc749ffc1ebe6498b034983c308f7c30002000075034863c04885c079264c39c773a6c6072d48ffc748f7d884db7414f7c3000100007491fecbeb0841b90a000000eb0e41b90a000000eb1741b910000000498b034983c308f7c300020000750289c031c931d249f7f180fa0a720380c22780c23052ffc14885c075e80fb6c329c8761eb220f7c3000100007402b2304c39c70f8330ffffff881748ffc7ffc875ee584c39c70f831dffffff880748ffc7ffc975ede981feffffc607004889f84c29d05f5e5bc3",
    "why": [
     "int __stdio_common_vsprintf_s(unsigned __int64 options, char *buf, size_t count, const char *fmt, _locale_t locale, va_list args): rcx, rdx, r8, r9, [rsp+0x28], [rsp+0x30]; returns the character count in eax. The export of the PES prefix's ucrtbase.dll (slot 0x142530438, the wrapper 0x1403815F0 calls it; the FixDemo camera constructor's CAMERA_TARGET_%02d%02d names go through it).",
-    "A hand model (source: vsprintf_model.s; `as` + `objcopy -O binary -j .text` gives code_hex; test_vsprintf_model.py checks it), NOT the DLL's code: literal text, %%, %s, and %[0][NN]d / %i / %u / %x with the 32-bit argument read from the 8-byte va_list slots, MSVC padding rules (zero flag pads with 0, else with spaces; no precision, no length modifiers, no + or - flags). Anything else, a NULL %s, a zero count or an output that does not fit (count - 1 characters) is int3: a loud stop, never a wrong string (the real function would call the invalid-parameter handler).",
+    "A hand model (source: vsprintf_model.s; `as` + `objcopy -O binary -j .text` gives code_hex; test_vsprintf_model.py checks it), NOT the DLL's code: literal text, %%, %s, and %[0][NN]d / %i / %u / %x with the 32-bit argument (64-bit with ll or I64) read from the 8-byte va_list slots, MSVC padding rules (zero flag pads with 0, else with spaces; no precision, no length modifiers, no + or - flags). Anything else, a NULL %s, a zero count or an output that does not fit (count - 1 characters) is int3: a loud stop, never a wrong string (the real function would call the invalid-parameter handler).",
     "Effects the translator's mirror (xlate.import_model_lines, do = vsprintf_s) reproduces: rbx, rsi, rdi pushed (rsp-8, -16, -24) and restored; each number pushes its digits (least significant first, the ASCII code in the low byte, upper bits zero) below them; the output ends with a NUL."
    ]
   },
@@ -371,6 +371,54 @@
     "void *memset(void *dst, int c, size_t n): rcx, edx, r8; returns dst in rax. Export of the PES prefix's VCRUNTIME140.dll (module name from its export directory), RVA 0x19A0 in a full capture (pid407792/seq001, 0x6FFFFB8219A0).",
     "Contract: writes the low byte of c to n bytes at dst, returns dst, leaves rdi and rsi unchanged (Win64 callee-saved). The model is that contract, not the DLL's code: the DLL fills vectors (its first instructions build 0x0101010101010101 by movabs and imul, then punpcklbw), so the byte pattern is the same and the code differs.",
     "Model: mov r9, rcx (dst kept); push rdi; mov rdi, rcx; mov eax, edx; mov rcx, r8; rep stosb; mov rax, r9; pop rdi; ret. n = 0 stores nothing. Checked by test_memset_model.py. The callers' argument shapes (44C880, 445E90) are not checked yet (OPEN)."
+   ]
+  },
+  {
+   "module": "kernel32.dll",
+   "export": "SwitchToThread",
+   "do": "return",
+   "value": 0,
+   "why": [
+    "BOOL SwitchToThread(void) (slot 0x14252F1C0): yields to another ready thread; 0 when there is none. Reached in PES's whole frame (live2/pid1916686/seq28042) from FUN_1418794E0. One thread runs a replay and GF's frame."
+   ]
+  },
+  {
+   "module": "ucrtbase.dll",
+   "export": "sqrt",
+   "do": "sqrt",
+   "code_hex": "f20f51c0c3",
+   "why": [
+    "double sqrt(double): xmm0 in, xmm0 out (slot 0x1425302A8, reached under the player animation of PES's whole frame, live2/pid1916686/seq28042).",
+    "Model: sqrtsd xmm0, xmm0; ret. IEEE sqrt is correctly rounded, as sqrtf's model. Negative and NaN arguments: OPEN, as for sqrtf."
+   ]
+  },
+  {
+   "module": "ucrtbase.dll",
+   "export": "atan2",
+   "do": "atan2",
+   "code_hex": "f20f114424f8dd4424f8f20f114c24f8dd4424f8d9f3dd5c24f8f20f104424f8c3",
+   "why": [
+    "double atan2(double y, double x): xmm0, xmm1 in, xmm0 out (slot 0x1425302E0). Reached under the player animation of PES's whole frame (live2/pid1916686/seq28042: 48 calls).",
+    "Model: the host's std::atan2; code_hex is fpatan on the two arguments through [rsp-8]. The last bit may differ from ucrtbase's (as atan2f's model: NOT compared with Microsoft's library)."
+   ]
+  },
+  {
+   "module": "ucrtbase.dll",
+   "export": "_byteswap_ulong",
+   "do": "bswap32",
+   "code_hex": "89c80fc8c3",
+   "why": [
+    "unsigned long _byteswap_ulong(unsigned long): ecx in, eax out, exact (slot 0x142530700; 10 calls in PES's whole frame, live2/pid1916686/seq28042). Model: mov eax, ecx; bswap eax; ret."
+   ]
+  },
+  {
+   "module": "ucrtbase.dll",
+   "export": "ceilf",
+   "do": "ceilf",
+   "code_hex": "660f3a0ac002c3",
+   "why": [
+    "float ceilf(float): xmm0 in, xmm0 out, exact (slot 0x1425301B8; 124 calls in 1372 of PES's whole frames, live2/pid1916686/seq28042).",
+    "Model: roundss xmm0, xmm0, 2 (toward +infinity); ret."
    ]
   },
   {
@@ -682,7 +730,7 @@
    "module": "ucrtbase.dll",
    "export": "__stdio_common_vsnprintf_s",
    "do": "vsnprintf_s",
-   "code_hex": "5356574d85c074764889d74989d24e8d4402ff488b7424404c8b5c24500fb60648ffc684c00f84280100003c25755031db0fb60648ffc63c2574443c30750bbb000100000fb60648ffc68d48d083f90977180fb6d36bd20a01ca81e30001000009d30fb60648ffc6ebe03c73741d3c6474473c6974433c7574673c787472cc4c39c773fa880748ffc7eb92f7c3ff00000075eb4d8b0b4983c3084d85c974df418a0184c00f8473ffffff4c39c773cf880748ffc749ffc1ebe6418b034983c30885c079244c39c773b5c6072d48ffc7f7d884db7413f7c30001000074a1fecbeb07418b034983c30841b90a000000eb0d418b034983c30841b91000000031c931d241f7f180fa0a720380c22780c23052ffc185c075e90fb6c329c8761eb220f7c3000100007402b2304c39c70f834cffffff881748ffc7ffc875ee584c39c70f8339ffffff880748ffc7ffc975ede9cafeffffc607004889f84c29d05f5e5bc3",
+   "code_hex": "5356574d85c00f84a30000004889d74989d24e8d4402ff488b7424404c8b5c24500fb60648ffc684c00f84710100003c25757d31db0fb60648ffc63c2574713c30750bbb000100000fb60648ffc68d48d083f90977180fb6d36bd20a01ca81e30001000009d30fb60648ffc6ebe03c6c750a803e6c753848ffc6eb0f3c49751766813e363475284883c60281cb000200000fb60648ffc63c7374243c64744e3c69744a3c75747b3c780f8483000000cc4c39c773fa880748ffc7e962fffffff7c3ff02000075e84d8b0b4983c3084d85c974dc418a0184c00f8443ffffff4c39c773cc880748ffc749ffc1ebe6498b034983c308f7c30002000075034863c04885c079264c39c773a6c6072d48ffc748f7d884db7414f7c3000100007491fecbeb0841b90a000000eb0e41b90a000000eb1741b910000000498b034983c308f7c300020000750289c031c931d249f7f180fa0a720380c22780c23052ffc14885c075e80fb6c329c8761eb220f7c3000100007402b2304c39c70f8330ffffff881748ffc7ffc875ee584c39c70f831dffffff880748ffc7ffc975ede981feffffc607004889f84c29d05f5e5bc3",
    "why": [
     "int __stdio_common_vsnprintf_s(unsigned __int64 options, char *buf, size_t size, size_t count, const char *fmt, _locale_t locale, va_list args): rcx, rdx, r8, r9, [rsp+0x28], [rsp+0x30], [rsp+0x38]; returns the character count in eax. Called by PES's referee-name formatter in the record create 0x1408BE3C0 (format \"referee%03d\", size 0x20, count -1 = _TRUNCATE).",
     "A hand model (source: vsnprintf_model.s, as + objcopy -O binary -j .text, the same method as vsprintf). ponytail: a hand model of the DLL's formatter; the DLL's own code is not run. Mirrored by pes_model_vsnprintf_s. Ported from origin/Presentation d3f04aa1f."

@@ -42,6 +42,23 @@ wloop:
   inc rsi
   jmp wloop
 wdone:
+  cmp al, 'l'
+  jne noll
+  cmp byte ptr [rsi], 'l'
+  jne bad                 # one l (%ls, %ld): not modelled
+  inc rsi
+  jmp wide
+noll:
+  cmp al, 'I'
+  jne conv
+  cmp word ptr [rsi], 0x3436  # "64"
+  jne bad
+  add rsi, 2
+wide:
+  or ebx, 0x200           # bit 9 = a 64-bit argument
+  movzx eax, byte ptr [rsi]
+  inc rsi
+conv:
   cmp al, 's'
   je dostr
   cmp al, 'd'
@@ -61,7 +78,7 @@ emit:
   inc rdi
   jmp next
 dostr:
-  test ebx, 0xff
+  test ebx, 0x2ff
   jnz bad
   mov r9, [r11]
   add r11, 8
@@ -78,15 +95,19 @@ sloop:
   inc r9
   jmp sloop
 dosigned:
-  mov eax, [r11]
+  mov rax, [r11]
   add r11, 8
-  test eax, eax
+  test ebx, 0x200
+  jnz signed64
+  movsxd rax, eax
+signed64:
+  test rax, rax
   jns number
   cmp rdi, r8
   jae bad
   mov byte ptr [rdi], '-'
   inc rdi
-  neg eax
+  neg rax
   test bl, bl
   jz number
   test ebx, 0x100
@@ -94,20 +115,24 @@ dosigned:
   dec bl                  # the sign counts toward the width
   jmp number
 dounsigned:
-  mov eax, [r11]
-  add r11, 8
+  mov r9d, 10
+  jmp unsigned
 number:
   mov r9d, 10
   jmp digits
 dohex:
-  mov eax, [r11]
-  add r11, 8
   mov r9d, 16
+unsigned:
+  mov rax, [r11]
+  add r11, 8
+  test ebx, 0x200
+  jnz digits
+  mov eax, eax
 digits:
   xor ecx, ecx
 dloop:
   xor edx, edx
-  div r9d
+  div r9
   cmp dl, 10
   jb dl9
   add dl, 'a'-10-'0'
@@ -115,7 +140,7 @@ dl9:
   add dl, '0'
   push rdx
   inc ecx
-  test eax, eax
+  test rax, rax
   jnz dloop
 pad:
   movzx eax, bl
