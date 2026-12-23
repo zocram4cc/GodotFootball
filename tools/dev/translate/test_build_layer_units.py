@@ -40,13 +40,17 @@ int main() { PesState s{}; pes_fn_140001020(s); }
 def replaced():
     """What a program prints that defines two functions the unit holds and calls a third, which calls them."""
     with tempfile.TemporaryDirectory() as d:
-        for name, text in (("unit.cc", build_layer.replaceable(UNIT)), ("program.cc", PROGRAM)):
+        for name, text in (("unit.cc", build_layer.replaceable(UNIT, {"140001000", "140001010"})), ("program.cc", PROGRAM)):
             with open(os.path.join(d, name), "w") as f:
                 f.write(text)
         subprocess.run([*build_layer.COMPILE, "unit.cc"], cwd=d, check=True)
         subprocess.run(["ar", "rcs", "unit.a", "unit.o"], cwd=d, check=True)
         subprocess.run(["g++", "program.cc", "unit.a", "-o", "program"], cwd=d, check=True)
-        return subprocess.run([os.path.join(d, "program")], capture_output=True, text=True, check=True).stdout.split("\n")[:-1]
+        printed = subprocess.run([os.path.join(d, "program")], capture_output=True, text=True, check=True).stdout.split("\n")[:-1]
+        with open(os.path.join(d, "program.cc"), "a") as f:  # 1020 is nobody's to replace
+            f.write("void pes_fn_140001020(PesState&) {}\n")
+        twice = subprocess.run(["g++", "program.cc", "unit.o", "-o", "twice"], cwd=d, capture_output=True, text=True)
+        return printed, "multiple definition" in twice.stderr
 
 
 def main():
@@ -66,7 +70,10 @@ def main():
     middle = addresses[len(addresses) // 2]
     without = list(build_layer.groups([va for va in addresses if va != middle], wrapped))
     check("one address more changes two units at most", len({tuple(u) for u in units} - {tuple(u) for u in without}) <= 2)
-    check("a program's own function takes the place of PES's", replaced() == ["the program's 1000", "the program's 1010"])
+    printed, refused = replaced()
+    check("a program's own function takes the place of PES's", printed == ["the program's 1000", "the program's 1010"])
+    check("a function defined twice that is not to be replaced does not link", refused)
+    check("the ball's step (PES_REPLACE) is one that is replaced", "140876360" in build_layer.replaced_functions())
     return 1 if failed else 0
 
 

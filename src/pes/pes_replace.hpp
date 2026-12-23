@@ -1,0 +1,31 @@
+// Puts a function written by hand in the place of a translated one. The layer's build (tools/dev/translate/build_layer.py) finds the
+// PES_REPLACE lines and makes those functions, and only those, weak: the one defined here is then everybody's.
+#pragma once
+#include <cstdint>
+#include <initializer_list>
+
+#include "translated/pes_dispatch.hpp"
+#include "translated/pes_state.hpp"
+
+namespace pes {
+
+struct Written {  // memory a function writes for its caller
+  uint64_t at;
+  uint64_t bytes;
+};
+
+// The check build (target pes_match_check): PES's function and ours one after the other on the same state. They have to leave the same
+// memory and the registers a caller relies on; PES's may write nothing but `written` and its own stack. The match goes on with ours.
+void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written);
+
+}  // namespace pes
+
+// PES_REPLACE(address, our function, {memory it writes}...): the last may use the registers of `s` at entry.
+#ifdef PES_CHECK
+#define PES_REPLACE(va, ours, ...)       \
+  void pes_generated_##va(PesState& s);  \
+  void pes_fn_##va(PesState& s) { pes::CheckReplaced(s, #va, pes_generated_##va, ours, {__VA_ARGS__}); }
+#else
+#define PES_REPLACE(va, ours, ...) \
+  void pes_fn_##va(PesState& s) { ours(s); }
+#endif
