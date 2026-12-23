@@ -20,6 +20,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <sys/personality.h>
 #include <unistd.h>
 
@@ -46,6 +47,7 @@
 void pes_fn_14195D010(PesState& s);
 extern "C" const char __executable_start;
 void pes_fn_1414A8790(PesState& s);
+void pes_fn_141B4B560(PesState& s);
 
 namespace {
 
@@ -162,6 +164,11 @@ T At(uint64_t va) {
 
 // ---- memory ----
 
+constexpr int kSavedArena = 2;
+struct Range { uint64_t va, size; off_t at; };
+std::vector<Range> g_ranges, g_over;  // what this process holds of PES's memory; what a saved state lays over the reserved arenas
+int g_mem = -1;
+
 void Map(const std::string& dir, const char* image) {
   const int ctx = open((dir + "/native_ctx.bin").c_str(), O_RDONLY), mem = open((dir + "/mem.bin").c_str(), O_RDONLY),
             exe = open(image, O_RDONLY);
@@ -170,16 +177,24 @@ void Map(const std::string& dir, const char* image) {
   FILE* maps = std::fopen((dir + "/native_maps.txt").c_str(), "r");
   if (!maps) Die("the state has no native_maps.txt");
   unsigned long long va, size, offset;
-  int source;  // 0: mem.bin, 1: the image
-  while (std::fscanf(maps, "%llx %llx %llx %d", &va, &size, &offset, &source) == 4)
+  int source;  // 0: mem.bin, 1: the image, kSavedArena: mem.bin, over an arena this program reserves
+  while (std::fscanf(maps, "%llx %llx %llx %d", &va, &size, &offset, &source) == 4) {
+    if (source == kSavedArena) {
+      g_over.push_back({va, size, off_t(offset)});
+      continue;
+    }
+    g_ranges.push_back({va, size, 0});
     if (mmap(reinterpret_cast<void*>(va), size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED_NOREPLACE | MAP_NORESERVE, source ? exe : mem,
              off_t(offset)) != reinterpret_cast<void*>(va))
       Die("a range of the state is taken in this process", va);
+  }
   std::fclose(maps);
+  g_mem = mem;
   // Windows commits a stack on demand: back the reserve the game's thread has not touched yet.
   const uint64_t top = At<uint64_t>(g_start.teb + kTebStackBase);
   for (uint64_t p = At<uint64_t>(g_start.teb + kTebStackLimit) & ~(kPage - 1); p < top; p += kPage)
-    mmap(reinterpret_cast<void*>(p), kPage, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    if (mmap(reinterpret_cast<void*>(p), kPage, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) == reinterpret_cast<void*>(p))
+      g_ranges.push_back({p, kPage, 0});
   if (mmap(reinterpret_cast<void*>(kOsArena), kOsArenaBytes, PROT_READ | PROT_WRITE,
            MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) != reinterpret_cast<void*>(kOsArena))
     Die("the system memory's range is taken in this process", kOsArena);
@@ -220,6 +235,18 @@ class Heap {
     if (va) std::memcpy(reinterpret_cast<void*>(to), reinterpret_cast<const void*>(va), std::min(size, At<uint64_t>(va - kUnit)));
     Free(va);
     return to;
+  }
+  uint64_t Used() const { return next_ - PesHeap::kArenaVa; }
+  void Write(FILE* to) const {
+    std::fprintf(to, "%llx\n", static_cast<unsigned long long>(next_));
+    for (const auto& [size, blocks] : free_)
+      for (uint64_t va : blocks) std::fprintf(to, "%llx %llx\n", static_cast<unsigned long long>(size), static_cast<unsigned long long>(va));
+  }
+  void Read(FILE* from) {
+    unsigned long long size, va;
+    if (std::fscanf(from, "%llx", &va) != 1) Die("the state's heap.txt is empty");
+    next_ = va;
+    while (std::fscanf(from, "%llx %llx", &size, &va) == 2) free_[size].push_back(va);
   }
   void Free(uint64_t va) {
     if (va >= PesHeap::kArenaVa && va < PesHeap::kArenaVa + kBytes) free_[At<uint64_t>(va - kUnit)].push_back(va);
@@ -407,8 +434,8 @@ void KeepEvent(uint64_t record) {
   }
 }
 
-// Listeners of the frame that talk to the system and hold no part of the match: online client, sound, task manager.
-constexpr uint64_t kSkippedListeners[] = {0x141217400, 0x14147F6D0, 0x14149B870};
+// Listeners of the frame that talk to the system and hold no part of the match: online client, sound.
+constexpr uint64_t kSkippedListeners[] = {0x141217400, 0x14147F6D0};
 void ReturnZero(PesState& s) { s.gpr[RAX] = 0; }
 
 }  // namespace
@@ -424,15 +451,39 @@ void __real_pose(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
 void __real_rec(PesState& s) __asm__("__real__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_rec(PesState& s) __asm__("__wrap__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
-void __real_send(PesState& s) __asm__("__real__Z16pes_fn_141B4B560R8PesState");
-void __wrap_send(PesState& s) __asm__("__wrap__Z16pes_fn_141B4B560R8PesState");
 void __real_file(PesState& s) __asm__("__real__Z16pes_fn_1414A8790R8PesState");
 void __wrap_file(PesState& s) __asm__("__wrap__Z16pes_fn_1414A8790R8PesState");
 void __wrap_op_create(PesState& s) __asm__("__wrap__Z24pes_service_fs_op_createR8PesState");
 void __wrap_op_destroy(PesState& s) __asm__("__wrap__Z25pes_service_fs_op_destroyR8PesState");
 }
 
+// PES's menus are not here, so this program gives their answers, in the place of the mode controller (a listener of the frame): it hears what the
+// match's owner asks (the word a 0x1060001 carries) and sends the answer at its next tick. Before a restart the owner asks for the game plan
+// (0x105001C; 0x105001E is the plan, left as it is), then reports "ready" (0x105001F), which the menu 0x1412F7660 answers with "go" (0x1050020).
+constexpr uint64_t kModeController = 0x14149B870, kMessageData = 0x10, kContextQueue = 8;
+constexpr uint32_t kTick = 2, kRelayed = 0x1060001;
+constexpr struct { uint32_t asked, answer; } kMenuAnswers[] = {{0x105001C, 0x105001E}, {0x105001F, 0x1050020}};
+std::vector<uint32_t> g_answers;
+void ModeController(PesState& s) {  // (listener, context, message)
+  static const char kNoText[1] = "";
+  constexpr uint64_t kCall_bytes = 0x40, kData = 0x28, kDataSize = 0x30;  // the callee's fifth and sixth argument, above its return address
+  const uint64_t queue = At<uint64_t>(s.gpr[RDX] + kContextQueue), message = s.gpr[8];
+  if (At<uint32_t>(message) == kRelayed) {
+    for (const auto& a : kMenuAnswers)
+      if (At<uint32_t>(message + kMessageData) == a.asked) g_answers.push_back(a.answer);
+  } else if (At<uint32_t>(message) == kTick) {
+    s.gpr[RSP] -= kCall_bytes;
+    for (uint32_t answer : std::exchange(g_answers, {})) {
+      s.gpr[RCX] = queue, s.gpr[RDX] = answer, s.gpr[8] = s.gpr[9] = 0;
+      s.wr(s.gpr[RSP], 0, 8), s.wr(s.gpr[RSP] + kData, reinterpret_cast<uint64_t>(kNoText), 8), s.wr(s.gpr[RSP] + kDataSize, sizeof kNoText, 8);
+      pes_fn_141B4B560(s);
+    }
+    s.gpr[RSP] += kCall_bytes;
+  }
+  s.gpr[RAX] = 0;
+}
 PesDispatch __wrap_lookup(uint64_t va) {
+  if (va == kModeController) return {ModeController};
   for (uint64_t skipped : kSkippedListeners)
     if (va == skipped) return {ReturnZero};
   const PesDispatch d = __real_lookup(va);
@@ -481,18 +532,6 @@ void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);
 }
-// PES's menus are not here, so this program gives their answers. The owner reports "the restart is ready" (0x105001F, as the word a 0x1060001
-// carries); the listener of the menu (0x1412F7660) answers with 0x1050020, which the director's step 0x24 waits for.
-constexpr uint32_t kRelayed = 0x1060001, kRestartReady = 0x105001F, kRestartGo = 0x1050020;
-void __wrap_send(PesState& s) {
-  const uint64_t to = s.gpr[RCX], carried = At<uint64_t>(s.gpr[RSP] + 0x28);
-  const bool ready = uint32_t(s.gpr[RDX]) == kRelayed && carried && At<uint32_t>(carried) == kRestartReady;
-  __real_send(s);
-  if (!ready) return;
-  s.gpr[RCX] = to, s.gpr[RDX] = kRestartGo, s.gpr[8] = s.gpr[9] = 0;
-  s.wr(s.gpr[RSP] + 0x28, 0, 8), s.wr(s.gpr[RSP] + 0x30, 0, 8);
-  __real_send(s);
-}
 // The reader's operation object: the layer's own service takes it from a heap this program does not attach.
 void __wrap_op_create(PesState& s) {
   constexpr uint64_t kOperationBytes = 0x160;
@@ -532,6 +571,45 @@ void PressContinue() {
   const uint64_t owner = At<uint64_t>(kMatchOwner);
   if (!owner || At<uint8_t>(owner + kOwnerState) != kBreak || At<uint8_t>(owner + kOwnerStep) != kBreakWaits) shown = 0;
   else if (++shown == kBreakShown_frames) *reinterpret_cast<uint8_t*>(owner + kOwnerCommand) = kContinue;
+}
+
+// PES_SAVE="FRAME DIR": writes the state after that frame into DIR, as Map and main read one (only while no file and no answer is on its way).
+void Save() {
+  static const char* wish = std::getenv("PES_SAVE");
+  static char dir[512];
+  static int frame = 0;
+  if (!wish) return;
+  if (!frame && std::sscanf(wish, "%d %511s", &frame, dir) != 2) Die("PES_SAVE is not FRAME DIR");
+  if (g_frame < frame || !g_files.Report().waiting.empty() || !g_answers.empty()) return;
+  wish = nullptr;
+  const std::string to = dir;
+  mkdir(dir, 0755);
+  FILE* maps = std::fopen((to + "/native_maps.txt").c_str(), "w");
+  const int mem = open((to + "/mem.bin").c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644), ctx = open((to + "/native_ctx.bin").c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  if (!maps || mem < 0 || ctx < 0 || write(ctx, &g_start, sizeof g_start) != ssize_t(sizeof g_start)) Die("the state cannot be written");
+  off_t at = 0;
+  const auto keep = [&](uint64_t va, uint64_t size, int source) {
+    static const char zero[kPage] = {};
+    for (uint64_t p = va; p < va + size; p += kPage)  // a page of zeros stays a hole
+      if (std::memcmp(reinterpret_cast<const void*>(p), zero, kPage) && pwrite(mem, reinterpret_cast<const void*>(p), kPage, at + off_t(p - va)) != ssize_t(kPage))
+        Die("the state's memory cannot be written", p);
+    std::fprintf(maps, "%llx %llx %llx %d\n", static_cast<unsigned long long>(va), static_cast<unsigned long long>(size), static_cast<unsigned long long>(at), source);
+    at += off_t(size);
+  };
+  const auto pages = [](uint64_t bytes) { return (bytes + kPage - 1) & ~(kPage - 1); };
+  for (const Range& r : g_ranges) keep(r.va, pages(r.size), 0);
+  keep(PesHeap::kArenaVa, pages(g_heap.Used()), kSavedArena);
+  keep(kOsArena, kOsArenaBytes, kSavedArena);
+  if (ftruncate(mem, at)) Die("the state's memory cannot be written");
+  std::fclose(maps), close(mem), close(ctx);
+  FILE* heap = std::fopen((to + "/heap.txt").c_str(), "w");
+  FILE* start = std::fopen((to + "/start.txt").c_str(), "w");
+  if (!heap || !start) Die("the state cannot be written");
+  g_heap.Write(heap);
+  std::fprintf(start, "frame %x\n", g_frame);
+  for (uint64_t fade : g_fades) std::fprintf(start, "tick %llx\n", static_cast<unsigned long long>(fade));
+  std::fclose(heap), std::fclose(start);
+  std::fprintf(stderr, "pes_match: state after frame %d saved to %s\n", g_frame, dir);
 }
 
 void ReadFiles() {
@@ -922,6 +1000,13 @@ int main(int argc, char** argv) {
   const std::string dir = argv[1];
   Map(dir, argv[2]);
   g_heap.Reserve();
+  for (const Range& r : g_over)
+    if (mmap(reinterpret_cast<void*>(r.va), r.size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED | MAP_NORESERVE, g_mem, r.at) == MAP_FAILED)
+      Die("a saved arena cannot be laid down", r.va);
+  if (FILE* heap = std::fopen((dir + "/heap.txt").c_str(), "r")) {
+    g_heap.Read(heap);
+    std::fclose(heap);
+  }
   ReadRuntimeSlots(argv[2]);
   if (argc == 4) {  // a layer without the scenes' functions plays on without their files
     if (__real_lookup(kSceneCameraKey).fn) g_files.Mount(argv[3]);
@@ -941,6 +1026,7 @@ int main(int argc, char** argv) {
     }
     if (std::fscanf(start, "%llx", &at) != 1) Die("start.txt: a line has no address");
     if (!std::strcmp(what, "tick")) g_fades.push_back(at);
+    else if (!std::strcmp(what, "frame")) g_frame = int(at);  // of a saved state, in hex like every value: the frame it was saved after
     else if (!std::strcmp(what, "set") && std::fscanf(start, "%llx", &value) == 1) {
       const uint32_t word = uint32_t(value);
       std::memcpy(reinterpret_cast<void*>(at), &word, sizeof word);
@@ -954,8 +1040,9 @@ int main(int argc, char** argv) {
   g_state.mem.flat_size = ~0ULL >> 1;
   if (g_start.entry != kGraphRun) Die("the state is not one of a frame about to run its graph", g_start.entry);
   const uint64_t graph = g_start.gpr[RCX];
-  Call frame = {kGraphRun, graph, g_start.gpr[RDX]};
-  for (g_frame = 1;; ++g_frame) {
+  const Call whole_frame = {kKernelFrame, g_start.gpr[RBX], g_start.gpr[RDI]};  // its two arguments, which it held there when it called the graph
+  Call frame = g_frame ? whole_frame : Call{kGraphRun, graph, g_start.gpr[RDX]};  // the capture was taken inside a frame, a saved state after one
+  for (++g_frame;; ++g_frame) {
     alarm(kFrameLimit_s);
     SetPopupFrame(g_frame);
     const auto began = std::chrono::steady_clock::now();
@@ -967,8 +1054,9 @@ int main(int argc, char** argv) {
     const uint32_t alone = 0;
     std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
     Run(frame);
-    frame = {kKernelFrame, g_start.gpr[RBX], g_start.gpr[RDI]};  // its two arguments, which it held there when it called the graph
+    frame = whole_frame;
     PressContinue();
+    Save();
     g_frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
     alarm(0);  // waiting for the reader is not looping
     Send(g_frame);

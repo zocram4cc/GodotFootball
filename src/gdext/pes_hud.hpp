@@ -31,7 +31,8 @@ class PesHud : public RefCounted {
 
   // What the program writes into a named clip; in: only where it lies in the clip of this name. text: with align 0 left, 1 centre,
   // 2 right and the text's scale.
-  void set_text(const String& movie, const String& clip, const String& text, int align, double scale, int font = kMatchBold, const String& in = "");
+  void set_text(const String& movie, const String& clip, const String& text, int align, double scale, int font = kMatchBold, const String& in = "",
+                const Color& colour = Color(1, 1, 1));
   void set_image(const String& movie, const String& clip, const String& image);  // "": hidden
   Error set_picture(const String& movie, const String& clip, const String& path, const String& in = "");  // a PNG of the install, over the clip's rectangle
   void clear_fields(const String& movie);  // its texts and pictures
@@ -52,7 +53,7 @@ class PesHud : public RefCounted {
     pes::afp::Container data;
     std::vector<Ref<ImageTexture>> sheets;
   };
-  struct Text { String text; int align; double scale; int font; };
+  struct Text { String text; int align; double scale; int font; Color colour; };
   struct Screen {
     const Loaded* from = nullptr;
     pes::afp::Matrix place;
