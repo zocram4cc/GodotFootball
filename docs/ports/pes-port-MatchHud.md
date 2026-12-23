@@ -19,6 +19,7 @@ PES's 2D screens run inside the match's frame, so their record is always current
 | cards | `R+0xB0`, `+0xB1` |
 | radar shown | `R+0x00` (short: `+0x01`) |
 | name plate of side k | shown when `R+0x4F0+0x3C k` is 1 and `R+0x858+0x44 k`, `+0x859` are 0 (0x1420E7F10); card `R+0x508+0x3C k`; attack level `R+0x57C+0x10 k`; four tactics `R+0x598+0x128 k+0x48 t` |
+| the plates' teams | the plates go by the screen: left 0, right 1. Whose man each shows: NamePlate `+0x50`, from 0x1420BD980, which exchanges the teams in periods 2, 3, 6 and 7 (the ends are changed). The record's sides, the names over the men and the radar's rows stay home, away |
 | man in control | NamePlate `+0xB0` his shirt number, `+0xB8` his name (`std::string`) |
 | short team names | `*0x1436F9B38 + 0x90`, `+0xB0` (`std::string`); the long ones at `+0xD0`, `+0xF0` |
 | period | `*(*0x1436F3DC8 + 0x268) + 0x10` -> block; MatchInfo = block + 8; period `+0x1168`. The slot `G+0x270` is bound only while a frame runs |
@@ -118,4 +119,5 @@ Mechanics (C):
 | same | `game2d_memberChange` | substitution (0x1420E4D90) | not in this match |
 | `Message`, `SetplayTactics`, `Strategy`, `TacticsIconPlate` | `game2d_message` ... | a user's calls | made, not raised |
 
-`Event` waits while the scoreboard is hidden or a scene stands. Added time is the scoreboard's own panel (1; seen from frame 17854 of the longer run, "+1"), offside a line in the world (`ModelOffside`, not drawn).
+`Event` waits while the scoreboard is hidden or a scene stands. The big score at a kick-off is taken away by PES 72 frames after the whistle (19148 and 19220 of the longer run), when the ball already rolls.
+Added time is the scoreboard's own panel (1; seen from frame 17854 of the longer run, "+1"), offside a line in the world (`ModelOffside`, not drawn).
