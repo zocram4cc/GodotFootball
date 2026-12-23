@@ -36,10 +36,8 @@ constexpr unsigned long kMaxTicksToGoal = 3ul * kMinutes * 60ul * Match::kFrames
 void WithTheFirstGoal(bool pesLoop, const std::function<void(Match&)>& body) {
   const char* root = std::getenv("PES21_ROOT");
   if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
   std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto rig = pesrig::BuildRig(vfs, &err);
+  const auto& rig = pestest::SharedRig(&err);
   ASSERT_TRUE(rig) << err;
   blunted::Database db;
   ASSERT_TRUE(db.LoadSqlScript(std::string(GF_SOURCE_DIR) + "/assets/fixtures/teams.sql"));
