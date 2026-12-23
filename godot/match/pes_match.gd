@@ -82,7 +82,7 @@ func _process(delta: float) -> void:
 	_show_frame(_accumulator / TICK_S)
 	_update_audience(delta)
 	if _hud:
-		_hud.update(delta)
+		_hud.update(delta, _accumulator / TICK_S)
 
 # PES's crowd on the stadium's seats; its colours are the two kits', and PES's goal gets both sides reacting.
 var _crowd: PesAudienceBuilder

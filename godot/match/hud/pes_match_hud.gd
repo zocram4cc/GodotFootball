@@ -21,6 +21,7 @@ const CENTRE := 1
 const RIGHT := 2
 const SCORE_TEXT_SCALE := 0.688  # the movies' own settings for their texts, read from PES's live text nodes
 const PLATE_TEXT_SCALE := 0.5
+const TAG_TEXT_SCALE := 0.35  # PES draws the names over the men into textures of 256 x 42 and shows those 162 x 26 large
 const DIGIT := "MatchPlate_texFont_digit%d"
 const MAX_CARDS := 4
 const TACTICS: Array[String] = ["d_tactics_up", "d_tactics_down", "d_tactics_left", "d_tactics_right"]
@@ -70,7 +71,8 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 		_hud.finish(movie)
 	return OK
 
-func update(delta: float) -> void:
+# alpha: how far the picture is from the match's last frame but one to its last.
+func update(delta: float, alpha := 1.0) -> void:
 	var now := _match.hud()
 	_show(SCORE, now["score_shown"])
 	_show(RADAR, now["radar_shown"])
@@ -78,6 +80,9 @@ func update(delta: float) -> void:
 	for i in SIDES.size():
 		_update_side(i, now["sides"][i])
 	_update_radar(now["sides"])
+	for i in SIDES.size():
+		var side: Dictionary = now["sides"][i]
+		_hud.set_tag(SIDES[i], side["man_name"] if side["tag_shown"] else "", _match.tag_place(i, alpha) * STAGE, TAG_TEXT_SCALE)
 	_frames = minf(_frames + delta * MOVIE_HZ, MOVIE_HZ)
 	_hud.advance(int(_frames))
 	_frames -= int(_frames)
@@ -122,6 +127,7 @@ func _update_side(i: int, side: Dictionary) -> void:
 	var number: int = side["man_number"]
 	_hud.set_text(plate, "uniformNumber", str(number) if number >= 0 else "", CENTRE, PLATE_TEXT_SCALE)
 	_hud.set_text(plate, "playerName", side["man_name"], LEFT if i == 0 else RIGHT, PLATE_TEXT_SCALE)
+	_hud.set_gauge(plate, "gaugeUpper", side["stamina"], side["stamina_colour"])
 	_play_once(plate, "yellowCard", "yellowCard_on" if side["plate_card"] else "yellowCard_off")
 	_update_tactics(plate, side)
 

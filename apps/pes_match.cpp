@@ -110,6 +110,11 @@ constexpr uint64_t kRadarShown = 0x00, kPlateState = 0x4F0, kPlateStride = 0x3C,
 constexpr uint64_t kAttackLevel = 0x57C, kAttackStride = 0x10, kTactics = 0x598, kTacticsStride = 0x128, kTacticStride = 0x48;
 constexpr uint64_t kScoreShown = 0x9C, kScore = 0x9E, kClock = 0xA0, kIsOver = 0xA4, kCards = 0xB0, kAddedShown = 0x114, kAdded = 0x118, kOver = 0x11C,
                    kLongExtraTime = 0x2DA8;
+constexpr uint64_t kPlateStamina = 0x19, kPalette = 0x1434C08D0;  // 0x1420E1610: which of PES's colours the gauge has, 4 bytes each
+constexpr uint32_t kStaminaLow = 0x10, kColourLow = 0x3B, kColourHigh = 0x3E;
+// The name over the man in control (0x1420DD3E0, 0x1420DC6A0): model2D::ModelCursorName and its node for each side.
+constexpr uint64_t kScreenCursorName = 0x1248, kCursorNameNodes = 0x100, kNodeMiddle = 0x2C, kControlShown = 0x4B0, kControlStride = 0x20;
+constexpr uint64_t kInfoSceneStands = 0x177F, kInfoNoNames = 0x1777, kNamesOff = 0x13016;
 constexpr uint64_t kPlateNumber = 0xB0, kPlateName = 0xB8;  // match2D::NamePlate: what it shows; the name is a std::string
 constexpr uint64_t kLicence = 0x1437F965C, kPesOwnScoreboard = 0x1437F968A;
 constexpr uint64_t kDataSlot = 0x143705E10, kDataTeams = 0x50, kTeams = 0x35960;  // the match's team data: two teams follow the chosen kits
@@ -535,7 +540,8 @@ void ReadHud(pes::MatchHud& out) {
   if (!screens) return;
   const uint64_t record = screens + kScreenRecord;
   out.licence = At<uint8_t>(kPesOwnScoreboard) ? 0 : At<uint32_t>(kLicence);
-  out.period = At<uint32_t>(At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameMatchInfo) + kInfoBlock) + kBlockHeader + kInfoPeriod);
+  const uint64_t info = At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameMatchInfo) + kInfoBlock) + kBlockHeader;
+  out.period = At<uint32_t>(info + kInfoPeriod);
   out.clock = At<float>(record + kClock);
   out.over = At<float>(record + kOver);
   out.added = At<float>(record + kAdded);
@@ -545,6 +551,8 @@ void ReadHud(pes::MatchHud& out) {
   out.score_shown = At<uint8_t>(record + kScoreShown);
   out.radar_shown = At<uint8_t>(record + kRadarShown);
   const uint64_t data = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams), teams = data + kTeams;
+  const uint64_t tags = At<uint64_t>(screens + kScreenCursorName);
+  const bool names = tags && !At<uint8_t>(info + kInfoSceneStands) && !At<uint8_t>(info + kInfoNoNames) && At<uint8_t>(data + kNamesOff) != 1;
   for (int side = 0; side < 2; ++side) {
     const uint64_t s = uint64_t(side);
     out.score[side] = At<uint8_t>(record + kScore + s);
@@ -562,6 +570,12 @@ void ReadHud(pes::MatchHud& out) {
     out.plate_card[side] = At<uint8_t>(state + kPlateCard);
     out.attack_level[side] = At<uint8_t>(record + kAttackLevel + kAttackStride * s);
     for (uint64_t t = 0; t < 4; ++t) out.tactics[side] |= uint8_t((At<uint8_t>(record + kTactics + kTacticsStride * s + kTacticStride * t) != 0) << t);
+    out.stamina[side] = At<uint8_t>(state + kPlateStamina);
+    std::memcpy(out.stamina_colour[side], reinterpret_cast<const void*>(kPalette + 4 * (out.stamina[side] > kStaminaLow ? kColourHigh : kColourLow)), 4);
+    if (const uint64_t node = names ? At<uint64_t>(tags + kCursorNameNodes + 8 * s) : 0; node && At<uint8_t>(record + kControlShown + kControlStride * s)) {
+      out.tag_shown[side] = 1;
+      std::memcpy(out.tag_place[side], reinterpret_cast<const void*>(node + kNodeMiddle), sizeof out.tag_place[side]);
+    }
     if (!plate) continue;
     out.plate_number[side] = At<int32_t>(plate + kPlateNumber);
     CopyText(plate + kPlateName, out.plate_name[side], sizeof out.plate_name[side]);

@@ -29,6 +29,9 @@ class PesHud : public RefCounted {
   void set_image(const String& movie, const String& clip, const String& image);  // "": hidden
   Error set_picture(const String& movie, const String& clip, const String& path);  // a PNG of the install, over the clip's rectangle
   void set_colour(const String& movie, const String& clip, const Color& colour);
+  void set_gauge(const String& movie, const String& clip, double part, const Color& colour);  // fills the clip's rectangle from the left, on black
+  // A text of its own at a place of the stage, over the screens, with a dark edge. "" takes it away.
+  void set_tag(const String& name, const String& text, const Vector2& middle, double scale);
   // The radar: places from -1 to 1 along the pitch's length and width.
   void set_dots(const String& movie, const PackedVector2Array& places, const PackedColorArray& colours, const Vector2& ball);
 
@@ -50,6 +53,7 @@ class PesHud : public RefCounted {
     std::map<std::string, Text> texts;
     std::map<std::string, std::string> images;
     std::map<std::string, Color> colours;
+    std::map<std::string, std::pair<double, Color>> gauges;
     std::map<std::string, Ref<ImageTexture>> pictures;
     pes::afp::Movie dot;
     std::unique_ptr<pes::afp::Player> dot_player;
@@ -66,6 +70,8 @@ class PesHud : public RefCounted {
   std::optional<pes::afp::Font> font_;
   struct Letter { Ref<ImageTexture> image; int left, top, advance; };
   mutable std::map<uint32_t, Letter> letters_;
+  struct Tag { Text text; Vector2 middle; };
+  std::map<std::string, Tag> tags_;
   std::map<std::string, std::unique_ptr<Loaded>> containers_;
   std::vector<std::pair<std::string, std::unique_ptr<Screen>>> screens_;  // drawn in this order
 };
