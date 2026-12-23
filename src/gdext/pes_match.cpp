@@ -15,6 +15,7 @@
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
+#include "build_commit.h"
 #include "pes/shown_clock.hpp"
 #include "rig/clip_pose.hpp"
 
@@ -59,6 +60,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("official_kit"), &PesMatch::official_kit);
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
   ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);
+  ClassDB::bind_method(D_METHOD("debug"), &PesMatch::debug);
   ClassDB::bind_method(D_METHOD("goal_scorer"), &PesMatch::goal_scorer);
   ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
   ClassDB::bind_method(D_METHOD("kept_picture"), &PesMatch::kept_picture);
@@ -231,6 +233,27 @@ int PesMatch::goal_scorer() const {
     return std::hypot(p[0] - now_.ball[0], p[2] - now_.ball[2]);
   };
   return from_ball(0) < from_ball(1) ? 1 : 0;
+}
+
+Dictionary PesMatch::debug() const {
+  const pes::MatchDebug& m = now_.debug;
+  Dictionary d;
+  d["owner_state"] = m.owner_state;
+  d["owner_step"] = m.owner_step;
+  d["replay"] = m.replay != 0;
+  d["replay_state"] = m.replay_state;
+  d["replay_angle"] = m.replay_angle;
+  d["scene"] = m.scene != 0;
+  d["scene_step"] = m.scene_step;
+  d["scene_file"] = String::utf8(m.scene_file);
+  d["waiting"] = m.waiting;
+  d["waiting_file"] = String::utf8(m.waiting_file);
+  d["lacking_file"] = String::utf8(m.lacking_file);
+  d["period"] = now_.hud.period;
+  d["frame_ms"] = m.frame_ms;
+  d["commit"] = String::utf8(m.commit);
+  d["drawn_by"] = PES_BUILD_COMMIT;
+  return d;
 }
 
 Dictionary PesMatch::hud() const {

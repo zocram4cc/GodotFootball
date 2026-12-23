@@ -27,6 +27,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <chrono>
 #include <cstring>
 #include <map>
 #include <string>
@@ -34,6 +35,7 @@
 #include <vector>
 
 #include "pes/match_frame.hpp"
+#include "pes_match_debug.hpp"
 #include "pes/vfs.hpp"
 #include "pes_dispatch.hpp"
 #include "pes_native.hpp"
@@ -141,6 +143,7 @@ Context g_start;
 PesState g_state;
 std::vector<uint64_t> g_fades;
 int g_frame = 0;
+float g_frame_ms = 0;  // what the last logic frame took
 
 template <class T>
 T At(uint64_t va) {
@@ -235,13 +238,19 @@ class GameFiles : public PesFileSource {
   void Queue(uint64_t handle, const char* path) {
     if (!std::strncmp(path, kCpkPrefix, sizeof kCpkPrefix - 1)) path += sizeof kCpkPrefix - 1;
     if (!mounted_) return;
-    std::erase_if(waiting_, [&](const Waiting& w) { return w.handle == handle; });  // the address may have been another file's
-    if (vfs_.Exists(path)) waiting_.push_back({handle, 0});
-    else std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
+    std::erase_if(waiting_, [&](const Asked& w) { return w.handle == handle; });  // the address may have been another file's
+    if (std::string_view(path).ends_with(".fdc")) scene_file_ = path;
+    if (vfs_.Exists(path)) waiting_.push_back({handle, 0, path});
+    else lacking_ = path, std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
   }
-  struct Waiting { uint64_t handle, vtable; };  // the vtable the finished object has: another one there later means it was given back
-  std::vector<Waiting> Take() { return std::exchange(waiting_, {}); }
-  void Wait(const Waiting& file) { waiting_.push_back(file); }
+  struct Asked { uint64_t handle, vtable; std::string path; };  // the vtable the finished object has: another one there later means it was given back
+  std::vector<Asked> Take() { return std::exchange(waiting_, {}); }
+  void Wait(Asked file) { waiting_.push_back(std::move(file)); }
+  MatchRun Report() const {
+    MatchRun run{g_frame_ms, {}, lacking_, scene_file_};
+    for (const Asked& file : waiting_) run.waiting.push_back(file.path);
+    return run;
+  }
 
   int64_t Size(const char* path) override { return Load(path) ? int64_t(bytes_.size()) : -1; }
   int64_t Read(const char* path, uint64_t offset, uint8_t* dst, uint64_t n) override {
@@ -263,7 +272,8 @@ class GameFiles : public PesFileSource {
   }
   pes::PesVfs vfs_;
   bool mounted_ = false;
-  std::vector<Waiting> waiting_;
+  std::vector<Asked> waiting_;
+  std::string lacking_, scene_file_;
   std::string loaded_;
   std::vector<uint8_t> bytes_;
 } g_files;
@@ -355,7 +365,8 @@ void ReadRuntimeSlots(const char* image) {
 // ---- the sound (docs/ports/pes-port-MatchAudio.md): PES's sound listener reads the match's event records, which are taken as they are made ----
 
 constexpr uint64_t kEventBytes = 0x320, kEventPayload = 0x14;  // what 0x140A3DC40 records: its kind, then the payload the sound reads
-constexpr uint32_t kEventStatus = 0, kEventTouch = 7, kEventBounce = 9, kEventRestartReady = 16, kEventFoul = 30;  // names at 0x1434A6250
+constexpr uint32_t kEventStatus = 0, kEventTouch = 7, kEventBounce = 9, kEventRestartReady = 16, kEventFoul = 30;
+constexpr uint32_t kEventContact = 5, kEventFall = 15, kEventSliding = 28;  // names at 0x1434A6250
 constexpr uint64_t kTouchKind = 0x00, kTouchSide = 0x04, kTouchRestart = 0x1C, kTouchPart = 0x20, kTouchFoot = 0x24, kTouchObject = 0x38,
                    kTouchVelocityBefore = 0x5C, kFoulKindAt = 0x18, kFoulJudgeAt = 0x1C;
 constexpr float kVelocityUnit_ms = 0.0625f;  // of the int16 velocity 0x140A6CBD0 unpacks
@@ -364,7 +375,7 @@ constexpr uint64_t kBallSampleStride = 0x28;  // the predicted path's samples, a
 constexpr float kFramesPerSecond = 54.0f, kKmhPerMs = 3.6f;
 
 struct Events {
-  uint32_t touches = 0, bounce = 0, restart_ready = 0, status = 0;
+  uint32_t touches = 0, bounce = 0, restart_ready = 0, status = 0, fell = 0, slid = 0, jostled = 0;
   uint8_t touch[pes::kSoundTouches][kTouchVelocityBefore + 6] = {};
   int32_t foul_kind = 0, foul_judge = 0;
 } g_events;  // of the frame being run
@@ -379,6 +390,9 @@ void KeepEvent(uint64_t record) {
   else if (kind == kEventBounce) g_events.bounce = 1;
   else if (kind == kEventRestartReady) g_events.restart_ready = 1;
   else if (kind == kEventStatus) g_events.status = 1;
+  else if (kind == kEventFall) g_events.fell = 1;
+  else if (kind == kEventSliding) g_events.slid = 1;
+  else if (kind == kEventContact) g_events.jostled = 1;
   else if (kind == kEventFoul) {
     std::memcpy(&g_events.foul_kind, payload + kFoulKindAt, 4);
     std::memcpy(&g_events.foul_judge, payload + kFoulJudgeAt, 4);
@@ -482,15 +496,20 @@ void Run(const Call& call) {
   if (g_state.gpr[RSP] != rsp) Die("a call returned with another stack pointer", call.va);
 }
 
+// The engine's load queue (0x1437F48A8). PES's ProcessManager (0x140E98B10), outside the match's frame, works it off at every tick. The match's
+// physics listener does too, but not while its switch 0x1436F09C2 is off: in a replay, whose scenes then waited for their clips for ever.
+constexpr uint64_t kLoadQueue = 0x141EA8430;
+
 void ReadFiles() {
-  for (auto file : g_files.Take()) {
+  Run({kLoadQueue, 0, 0});
+  for (GameFiles::Asked& file : g_files.Take()) {
     const uint64_t handle = file.handle, vtable = At<uint64_t>(handle);
     if (file.vtable && file.vtable != vtable) continue;  // given back before it was submitted
     file.vtable = vtable;
     const uint8_t state = At<uint8_t>(handle + kFileState);
     if (state == kToRead) Run({kReadFile, handle, 0});
     if (state == kToUnpack) Run({kUnpackFile, handle, 0});
-    if (state <= kToUnpack) g_files.Wait(file);
+    if (state <= kToUnpack) g_files.Wait(std::move(file));
   }
 }
 
@@ -665,9 +684,10 @@ void ReadSound(const pes::MatchFrame& frame, pes::MatchSound& out) {
   if (g_events.bounce) out.bounce_kmh = std::max(0.0f, kKmhPerMs * kFramesPerSecond * (sample(2, 1) - sample(1, 1)));
   const uint64_t state = At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kStateOwner) + kStateBlock) + kStateHead;
   out.restart_ready = g_events.restart_ready, out.status_changed = g_events.status;
+  out.fell = g_events.fell, out.slid = g_events.slid, out.jostled = g_events.jostled;
   out.status = At<int32_t>(state + kStatusKind), out.restart = At<int32_t>(state + kRestartKind), out.period = At<int32_t>(state + kPeriod);
   out.foul_kind = g_events.foul_kind, out.foul_judge = g_events.foul_judge;
-  g_events.touches = g_events.bounce = g_events.restart_ready = g_events.status = 0;
+  g_events.touches = g_events.bounce = g_events.restart_ready = g_events.status = g_events.fell = g_events.slid = g_events.jostled = 0;
 }
 
 // The set of a ring of poses that was finished last, `back` sets before the next one to be written.
@@ -797,6 +817,7 @@ void Send(int number) {
   static pes::MatchFrame frame;
   frame.number = uint32_t(number);
   ReadHud(frame.hud);
+  ReadDebug(g_files.Report(), frame.debug);
   const uint64_t replay = ReplayOnScreen();
   // The replay's view is up one frame before its camera and people hold a picture; PES's wipe covers that frame. The last one stays.
   if (replay && !At<uint64_t>(At<uint64_t>(replay + kReplayMen) + kReplayManBones)) {
@@ -890,6 +911,7 @@ int main(int argc, char** argv) {
   Call frame = {kGraphRun, graph, g_start.gpr[RDX]};
   for (g_frame = 1;; ++g_frame) {
     alarm(kFrameLimit_s);
+    const auto began = std::chrono::steady_clock::now();
     for (const Later& l : later)
       if (l.frame == g_frame) std::memcpy(reinterpret_cast<void*>(l.va), &l.value, sizeof l.value);
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
@@ -898,6 +920,7 @@ int main(int argc, char** argv) {
     std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
     Run(frame);
     frame = {kKernelFrame, g_start.gpr[RBX], g_start.gpr[RDI]};  // its two arguments, which it held there when it called the graph
+    g_frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
     alarm(0);  // waiting for the reader is not looping
     Send(g_frame);
   }

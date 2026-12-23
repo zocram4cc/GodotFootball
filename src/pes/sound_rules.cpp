@@ -238,6 +238,11 @@ std::vector<SoundCue> SoundRules::Frame(const MatchSound& frame) const {
     Ask(t.kind == kObjectTouch ? "SE_02" : "SE_01", frame, &t, &out);  // the body's touches, the frame's and net's
   }
   if (frame.bounce_kmh > 0) Ask("SE_03", frame, nullptr, &out);
+  // SE_05's leaves; its conditions ask which of PES's own targets (MYSET_01..04) is set, which the records say:
+  // SLIDING, FALL_DOWN_OR_STAGGER, PLAYER_CONTACT.
+  if (frame.slid) out.push_back({"SE_PL_TACKLE_SLIDING_01", "SE_SLIDING_POS"});
+  if (frame.fell) out.push_back({"SE_PL_BODYFALL_01", "SE_FALL_LANDING_POS"});
+  if (frame.jostled) out.push_back({"SE_PL_JOSTLE_01", "SE_JOSTLE_POS"});
   if (frame.restart_ready || frame.status_changed) Ask("SE_04", frame, nullptr, &out);
   return out;
 }

@@ -77,6 +77,7 @@ struct MatchSound {
   uint32_t restart_ready = 0, status_changed = 0;  // a restart is ready; play stopped or went on
   int32_t status = 0, restart = 0, period = 0;     // what stopped play, the restart's kind, the period
   int32_t foul_kind = 0, foul_judge = 0;           // the last foul's
+  uint32_t fell = 0, slid = 0, jostled = 0;        // a man went down, began a slide, ran into another
 };
 
 // The men's hands as PES's renderer gets them (docs/ports/pes-port-MatchCamera.md 8): each finger joint's rotation (x, y, z, w) against the
@@ -85,6 +86,18 @@ inline constexpr int kFingerJoints = 19;
 struct MatchHands {
   uint32_t known[kMatchMen] = {};
   float finger[kMatchMen][2][kFingerJoints][4] = {};  // left, right
+};
+
+// For the debug overlay (apps/pes_match_debug.cpp): what PES is doing, and how the program that runs it fares.
+struct MatchDebug {
+  uint8_t owner_state = 0, owner_step = 0;                      // PES's match owner: 0x10 play, 0x11 replay
+  uint8_t replay = 0, replay_state = 0, replay_angle = 0;       // replay: there is one; the angles from 0
+  uint8_t scene = 0;                                            // a cut's scene is there, the match's or the replay's
+  uint32_t scene_step = 0;                                      // 2 loading, 4 ready, 6 playing
+  uint32_t waiting = 0;                                         // files PES asked for and has not got
+  float frame_ms = 0;
+  char scene_file[64] = {}, waiting_file[96] = {}, lacking_file[96] = {};
+  char commit[16] = {};
 };
 
 struct MatchFrame {
@@ -97,6 +110,7 @@ struct MatchFrame {
   MatchCamera camera;
   MatchSound sound;
   MatchHands hands;
+  MatchDebug debug;
 };
 
 }  // namespace pes
