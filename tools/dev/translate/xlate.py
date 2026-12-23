@@ -1981,7 +1981,7 @@ def resolve_rip(lines, image_path, va):
     if not any("rip" in (op.lower()) for _, _, ops in lines for op in ops):
         return lines
     from capstone import Cs, CS_ARCH_X86, CS_MODE_64
-    from pdata import MAX_RANGE
+    from pdata import MAX_FN
     img = Image(image_path)
     p = pdata_of(image_path)
     md = Cs(CS_ARCH_X86, CS_MODE_64)
@@ -1989,8 +1989,8 @@ def resolve_rip(lines, image_path, va):
     sizes = {}
     # Every rip-relative insn needs its size, including ones past an early RET that capstone_decode keeps: a linear
     # pass over each range of the function's extent (never past it), then the decode's own sizes win.
-    for b, e in p.ranges_of(va) or [(va, va + MAX_RANGE)]:
-        for ins in md.disasm(bytes(img.read(b, min(e - b, MAX_RANGE))), b):
+    for b, e in p.ranges_of(va) or [(va, va + MAX_FN)]:
+        for ins in md.disasm(bytes(img.read(b, min(e - b, MAX_FN))), b):
             sizes[ins.address] = ins.size
     for ins in p.decode(md, va) or []:
         sizes[ins.address] = ins.size
