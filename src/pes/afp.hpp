@@ -1,0 +1,125 @@
+// PES's menu and HUD movies: Konami's AFP containers (docs/ports/pes-port-MatchHud.md 3). A container ("TXP2", big-endian) holds texture
+// sheets, the named regions cut from them, and one movie ("AP2") per screen: clips on timelines, as in Flash.
+#pragma once
+
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace pes::afp {
+
+struct Matrix {  // x' = a x + c y + tx, y' = b x + d y + ty
+  float a = 1, b = 0, c = 0, d = 1, tx = 0, ty = 0;
+};
+Matrix operator*(const Matrix& outer, const Matrix& inner);
+
+struct Colour {
+  float r = 1, g = 1, b = 1, a = 1;
+};
+inline constexpr Colour kNoAdd = {0, 0, 0, 0};
+
+struct Sheet {
+  enum class Format { kRgba8, kDxt1, kDxt5 } format = Format::kRgba8;
+  int width = 0, height = 0;
+  std::vector<uint8_t> pixels;  // RGBA8, or little-endian blocks
+};
+struct Region {
+  int sheet = 0;
+  float left = 0, top = 0, right = 0, bottom = 0;  // pixels of the sheet
+};
+
+struct Placement {  // one PLACE_OBJECT, or a removal
+  bool remove = false, update = false;
+  int depth = 0, object = 0;
+  int source = -1;  // the id of a clip, an image or a shape
+  std::string name;
+  std::optional<Matrix> matrix;
+  std::optional<Colour> multiply, add;
+};
+struct Clip {
+  std::vector<std::vector<Placement>> frames;
+  std::map<std::string, int> labels;
+  // The clips' scripts hold nothing but stops: on frame 0, before each label, and on the last one. Without labels a clip loops.
+  bool StopsAt(int frame) const;
+};
+struct Movie {
+  int width = 0, height = 0;
+  Clip root;
+  std::map<int, Clip> clips;
+  std::map<int, std::string> images;  // the region's name
+  std::map<int, std::pair<float, float>> shapes;  // width and height of a plain rectangle; it marks the place of a text or a value
+  const Clip* ClipWith(const std::string& child) const;  // the clip that holds a child of this name, for the ones the program attaches
+};
+
+struct Container {
+  std::vector<Sheet> sheets;
+  std::map<std::string, Region> regions;
+  std::map<std::string, Movie> movies;
+};
+// file: as the install holds it (WESYS-packed or not).
+std::optional<Container> LoadContainer(std::span<const uint8_t> file, std::string* error);
+
+// One showing of a movie.
+class Player {
+ public:
+  explicit Player(const Movie& movie);
+
+  void Play(const std::string& label, const std::string& in = "");  // every clip that has the label (inside the clip `in`) runs from it
+  void Finish();                        // straight to the end of what runs
+  void Advance();                       // one frame (1/60 s)
+
+  struct Drawn {
+    const std::string* image = nullptr;  // a region's name, or null: a plain rectangle of width and height, which PES does not paint
+    float width = 0, height = 0;
+    std::vector<const std::string*> path;  // the names of the clips it lies in, the outermost first
+    Matrix matrix;
+    Colour multiply, add;
+  };
+  std::vector<Drawn> Draw() const;  // back to front
+
+ private:
+  struct Node;
+  struct Child {
+    Placement placed;
+    std::unique_ptr<Node> node;
+  };
+  struct Node {
+    const Clip* clip = nullptr;
+    int frame = 0;
+    bool playing = false;
+    std::map<int, Child> children;  // by depth
+  };
+  std::unique_ptr<Node> Make(const Clip& clip) const;
+  void Go(Node& node, int frame) const;
+  bool Advance(Node& node) const;
+  void Play(Node& node, const std::string& label, const std::string& in) const;
+  void Draw(const Node& node, const Matrix& matrix, const Colour& multiply, const Colour& add, std::vector<const std::string*>& path,
+            std::vector<Drawn>& out) const;
+
+  const Movie& movie_;
+  std::unique_ptr<Node> root_;
+};
+
+// A bitmap font (common/menu/font/*_fnt.bin, "WFNT"): 4 bits of coverage a pixel.
+struct Glyph {
+  int width = 0, height = 0, left = 0, top = 0, advance = 0;  // top: above the base line
+  std::vector<uint8_t> coverage;                              // 0 to 255, width * height
+};
+class Font {
+ public:
+  static std::optional<Font> Load(std::span<const uint8_t> file, std::string* error);
+  std::optional<Glyph> Find(uint32_t utf8) const;  // the character's UTF-8 bytes, the first one lowest
+  static std::vector<uint32_t> Characters(const std::string& text);
+  int Width(const std::string& text) const;  // the sum of the advances
+
+ private:
+  std::vector<uint8_t> data_;
+  std::map<uint32_t, uint32_t> records_;
+  const uint8_t* RecordOf(uint32_t utf8) const;
+};
+
+}  // namespace pes::afp

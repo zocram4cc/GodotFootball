@@ -59,6 +59,21 @@ constexpr uint64_t kJointStride = 16;
 constexpr uint64_t kMatchBallNeighbour = 0x118, kBallBeforeNeighbour = 0x72A0;  // the ball lies this far before the object this field names
 constexpr uint64_t kBallVtable = 0x14259AF10, kBallPosition = 0xBC;             // sample 0 of the ball's predicted path: where it is now
 
+// PES's HUD (docs/ports/pes-port-MatchHud.md).
+constexpr uint64_t kGameSlot = 0x1436F3DC8, kGameMatchInfo = 0x268, kInfoBlock = 0x10, kBlockHeader = 8, kInfoPeriod = 0x1168;
+constexpr uint64_t kMenuSlot = 0x1436F9B38, kMenuShortNames = 0x90, kMenuNameStride = 0x20, kMenuScreens = 0x58;  // the menu system's object
+constexpr uint64_t kScreenRecord = 0x1818, kScreenPlates = 0x11A8;  // match2D::Screen::Manager: the record its screens read; the two NamePlates
+constexpr uint64_t kRadarShown = 0x00, kPlateState = 0x4F0, kPlateStride = 0x3C, kPlateCard = 0x18, kPlateBlocks = 0x858, kPlateBlockStride = 0x44;
+constexpr uint64_t kAttackLevel = 0x57C, kAttackStride = 0x10, kTactics = 0x598, kTacticsStride = 0x128, kTacticStride = 0x48;
+constexpr uint64_t kScoreShown = 0x9C, kScore = 0x9E, kClock = 0xA0, kIsOver = 0xA4, kCards = 0xB0, kAddedShown = 0x114, kAdded = 0x118, kOver = 0x11C,
+                   kLongExtraTime = 0x2DA8;
+constexpr uint64_t kPlateNumber = 0xB0, kPlateName = 0xB8;  // match2D::NamePlate: what it shows; the name is a std::string
+constexpr uint64_t kLicence = 0x1437F965C, kPesOwnScoreboard = 0x1437F968A;
+constexpr uint64_t kDataSlot = 0x143705E10, kDataTeams = 0x50, kTeams = 0x35960;  // the match's team data: two teams follow the chosen kits
+constexpr uint64_t kTeamsKits = 0x120, kTeamsFirst = 0x138, kTeamStride = 0x690, kTeamKitColours = 0x5D8;
+constexpr uint64_t kRadarChoice = 0x1300E, kRadarColours = 0x1437065E0;  // the user's colour for each side; PES's ten colours, 4 floats each
+constexpr int kColourChoices = 10;
+
 [[noreturn]] void Die(const char* what, unsigned long long at = 0) {
   std::fprintf(stderr, "pes_match: %s (%#llx)\n", what, at);
   std::_Exit(1);
@@ -259,6 +274,66 @@ void ReadMan(int index, pes::MatchMan& out) {
   }
 }
 
+void CopyText(uint64_t string, char* to, size_t room) {  // a std::string of MSVC: 16 bytes in place, else a pointer; size; capacity
+  const uint64_t size = At<uint64_t>(string + 0x10), from = At<uint64_t>(string + 0x18) < 0x10 ? string : At<uint64_t>(string);
+  std::memset(to, 0, room);
+  std::memcpy(to, reinterpret_cast<const void*>(from), std::min<uint64_t>(size, room - 1));
+}
+
+// The shown colours of a team's kit, as 0x1414C3A80 picks them: the entry of the team's ten that carries the chosen kit's three numbers.
+void ReadKitColours(uint64_t teams, int side, uint8_t (&colour)[2][3]) {
+  const uint32_t kit = At<uint32_t>(teams + kTeamsKits + 4 * uint64_t(side));
+  const uint64_t entries = teams + kTeamsFirst + kTeamStride * uint64_t(side) + kTeamKitColours;
+  uint64_t found = entries;
+  for (uint64_t i = 0; i < 10; ++i) {
+    const uint8_t kind = At<uint8_t>(entries + 8 * i), half = At<uint8_t>(entries + 8 * i + 1);
+    if ((kind & 0xFu) == ((kit >> 9) & 0x1F) && (half & 1u) == ((kit >> 7) & 3) && uint32_t(kind >> 4) == (kit & 0x7F)) {
+      found = entries + 8 * i;
+      break;
+    }
+  }
+  std::memcpy(colour, reinterpret_cast<const void*>(found + 2), sizeof colour);
+}
+
+void ReadHud(pes::MatchHud& out) {
+  out = {};
+  const uint64_t menu = At<uint64_t>(kMenuSlot), screens = menu ? At<uint64_t>(menu + kMenuScreens) : 0;
+  if (!screens) return;
+  const uint64_t record = screens + kScreenRecord;
+  out.licence = At<uint8_t>(kPesOwnScoreboard) ? 0 : At<uint32_t>(kLicence);
+  out.period = At<uint32_t>(At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameMatchInfo) + kInfoBlock) + kBlockHeader + kInfoPeriod);
+  out.clock = At<float>(record + kClock);
+  out.over = At<float>(record + kOver);
+  out.added = At<float>(record + kAdded);
+  out.is_over = At<uint8_t>(record + kIsOver);
+  out.added_shown = At<uint8_t>(record + kAddedShown);
+  out.long_extra_time = At<uint8_t>(record + kLongExtraTime);
+  out.score_shown = At<uint8_t>(record + kScoreShown);
+  out.radar_shown = At<uint8_t>(record + kRadarShown);
+  const uint64_t data = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams), teams = data + kTeams;
+  for (int side = 0; side < 2; ++side) {
+    const uint64_t s = uint64_t(side);
+    out.score[side] = At<uint8_t>(record + kScore + s);
+    out.cards[side] = At<uint8_t>(record + kCards + s);
+    ReadKitColours(teams, side, out.team_colour[side]);
+    CopyText(menu + kMenuShortNames + kMenuNameStride * s, out.team_name[side], sizeof out.team_name[side]);
+    const int choice = At<uint8_t>(data + kRadarChoice + s);
+    if (choice > 0 && choice < kColourChoices)
+      std::memcpy(out.radar_colour[side], reinterpret_cast<const void*>(kRadarColours + 16 * uint64_t(choice)), sizeof out.radar_colour[side]);
+    else  // ponytail: PES's 0x1415146D0 may choose another of the kit's colours when the two teams' are alike
+      for (int c = 0; c < 4; ++c) out.radar_colour[side][c] = c < 3 ? float(out.team_colour[side][0][c]) / 255.0f : 1.0f;
+    const uint64_t plate = At<uint64_t>(screens + kScreenPlates + 8 * s), state = record + kPlateState + kPlateStride * s,
+                   blocks = record + kPlateBlocks + kPlateBlockStride * s;
+    out.plate_shown[side] = At<uint8_t>(state) == 1 && !At<uint8_t>(blocks) && !At<uint8_t>(blocks + 1);  // 0x1420E7F10
+    out.plate_card[side] = At<uint8_t>(state + kPlateCard);
+    out.attack_level[side] = At<uint8_t>(record + kAttackLevel + kAttackStride * s);
+    for (uint64_t t = 0; t < 4; ++t) out.tactics[side] |= uint8_t((At<uint8_t>(record + kTactics + kTacticsStride * s + kTacticStride * t) != 0) << t);
+    if (!plate) continue;
+    out.plate_number[side] = At<int32_t>(plate + kPlateNumber);
+    CopyText(plate + kPlateName, out.plate_name[side], sizeof out.plate_name[side]);
+  }
+}
+
 void Send(int number) {
   static pes::MatchFrame frame;
   frame.number = uint32_t(number);
@@ -266,6 +341,7 @@ void Send(int number) {
   if (At<uint64_t>(ball) != kBallVtable) Die("the ball is not where it was", ball);
   std::memcpy(frame.ball, reinterpret_cast<const void*>(ball + kBallPosition), sizeof frame.ball);
   for (int i = 0; i < pes::kMatchMen; ++i) ReadMan(i, frame.men[i]);
+  ReadHud(frame.hud);
   const char* p = reinterpret_cast<const char*>(&frame);
   for (size_t left = sizeof frame; left > 0;) {
     const ssize_t n = write(STDOUT_FILENO, p, left);
