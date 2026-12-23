@@ -173,6 +173,8 @@ func _init() -> void:
 					"%s draws with PES's technique" % m.resource_name)
 		if m is ShaderMaterial and m.shader.resource_path.ends_with("pes_hair.gdshader"):
 			check(m.next_pass is ShaderMaterial, "the thin strands of %s are blended" % m.resource_name)
+	for m: Material in by_part.get("boots", []):  # a plain material takes Godot's light, not PES's: boots came out too bright
+		check(m is ShaderMaterial, "the boots' %s draws with PES's technique" % m.resource_name)
 	var thighs: Array = by_part.get("thigh_middle", [])
 	var thigh: ShaderMaterial = null
 	for c in thighs:
