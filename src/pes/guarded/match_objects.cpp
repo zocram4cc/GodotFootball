@@ -86,6 +86,9 @@ PES_GUARDED(140A57160) { At<uint64_t>(s.gpr[RCX] + 0x10DC) = At<uint64_t>(s.gpr[
 // value of +0x148, and a word whose "none" is 0xFFFF; the readable getters 0x1414C33D0 and 0x1414C3170 are called together for the same pair.
 PES_GUARDED(1414C4810) { At<uint32_t>(s.gpr[RCX] + 0x148) = At<uint32_t>(s.gpr[RDX]); }
 PES_GUARDED(1414C4750) { At<uint16_t>(s.gpr[RCX] + 0x1B90) = uint16_t(s.gpr[RDX]); }
+// Setter of the word at +0x36 of the settings a match is loaded from (application's state +0x35960). 0x140AA83xx and 0x140AED1xx call the readable getter
+// 0x1414C0AB0 and then this one; the word before it, +0x34, has its own readable setter 0x1414C1F20, called right before this one in 0x141FBFBC0.
+PES_GUARDED(1414C1BA0) { At<uint16_t>(s.gpr[RCX] + 0x36) = uint16_t(s.gpr[RDX]); }
 
 // Constructor of the seconds at +0x48 of the object app::sound::Match's constructor makes (0x14144C810): its owner, whose lock the methods take, as in the
 // sibling 0x14144C1A0, and a float the methods add to (0x141453F40), read (0x141453F90) and set (0x141453FE0): 0, as in the captured match.
@@ -110,6 +113,41 @@ PES_GUARDED(14144B320) {
   constexpr uint64_t kScriptFilesBytes = 0x348;
   std::memset(reinterpret_cast<void*>(s.gpr[RCX]), 0, kScriptFilesBytes);
   s.gpr[RAX] = s.gpr[RCX];
+}
+
+// Constructor of two empty lists in the same sound's 0x141452E50, +0x23A90: the destructor 0x14146F920 frees the pointers at +0x08 and +0x28 when they are
+// not null and clears three words after each. INF: +0x00 and +0x20, 0 in the captured object, which holds nothing but zeros.
+PES_GUARDED(14146F8F0) {
+  constexpr uint64_t kListsBytes = 0x40;
+  std::memset(reinterpret_cast<void*>(s.gpr[RCX]), 0, kListsBytes);
+  s.gpr[RAX] = s.gpr[RCX];
+}
+
+// Eleven counters start at 0: the readable neighbours add to one (0x1414DB780) and return one (0x1414DB790), both only below 11, and the caller
+// 0x141401060 keeps its next field right behind the eleventh.
+PES_GUARDED(1414DB7A0) {
+  std::memset(reinterpret_cast<void*>(s.gpr[RCX]), 0, 11 * sizeof(uint32_t));
+  s.gpr[RAX] = s.gpr[RCX];
+}
+
+// The sound's crowd scale (0, 1 or 2: 0x141485970 passes the setting "Def_Sound_Sys_Cheers_Scale" less one). 0x143700C40 is read by 0x141487CB0 and
+// written by no readable code. The result is 0 for "done", as in the setters beside it, whose failures the caller counts. INF: that no value is refused.
+PES_GUARDED(141488880) {
+  At<uint32_t>(0x143700C40) = uint32_t(s.gpr[RCX]);
+  s.gpr[RAX] = 0;
+}
+
+// Makes room for rdx more entries of 0x2C bytes in a list {first, end, end of room}: the readable 0x141F46060 does it for entries of 0xB0 bytes and ends in
+// a jump to the function that moves them, 0x141F44EB0; 0x141F44A60 is the same function for 0x2C. The list 0x141F4A6D0 grows has such entries.
+void pes_fn_141F44A60(PesState& s);
+PES_GUARDED(141F45C30) {
+  constexpr uint64_t kEntryBytes = 0x2C;
+  const uint64_t list = s.gpr[RCX], more = s.gpr[RDX];
+  const uint64_t first = At<uint64_t>(list), end = At<uint64_t>(list + 8), room_end = At<uint64_t>(list + 0x10);
+  if ((room_end - end) / kEntryBytes >= more) return;
+  const uint64_t room = (room_end - first) / kEntryBytes, half_more = room + room / 2, needed = (end - first) / kEntryBytes + more;
+  s.gpr[RDX] = half_more >= needed ? half_more : needed;
+  pes_fn_141F44A60(s);
 }
 
 // Constructor of ten entries of 0x18 bytes in the application's state (+0x35780): number, four words "none", a switch; then the count and the entry last
