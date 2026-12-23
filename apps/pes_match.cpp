@@ -234,7 +234,9 @@ class GameFiles : public PesFileSource {
   // A file the install lacks is never read: PES waits for it as long as it would for a slow disk, and goes on without it.
   void Queue(uint64_t handle, const char* path) {
     if (!std::strncmp(path, kCpkPrefix, sizeof kCpkPrefix - 1)) path += sizeof kCpkPrefix - 1;
-    if (mounted_ && vfs_.Exists(path)) waiting_.push_back(handle);
+    if (!mounted_) return;
+    if (vfs_.Exists(path)) waiting_.push_back(handle);
+    else std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
   }
   std::vector<uint64_t> Take() { return std::exchange(waiting_, {}); }
   void Wait(uint64_t handle) { waiting_.push_back(handle); }
