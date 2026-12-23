@@ -4,7 +4,8 @@
 // shadows replace the other. Every texture is read raw and the finished colour decoded, as in pes_pitch.gdshader.
 shader_type spatial;
 render_mode cull_disabled, world_vertex_coords;
-#include "res://shaders/pes_common.gdshaderinc"
+#define PES_ID3
+#include "res://shaders/pes_light.gdshaderinc"
 
 uniform sampler2D Base_Tex_SRGB : filter_linear, repeat_disable;                     // t0 pitch_alp
 uniform sampler2D NormalMap_Tex_NRM : filter_linear_mipmap, repeat_enable;           // t6 turf_nrm
@@ -27,16 +28,11 @@ const vec3 REPAIR = vec3(0.312435001, 0.40170899, 0.0);
 const vec3 UP = vec3(0.0, 1.0, 0.0);
 const vec4 V7_Z_POLY = vec4(-6.92820475e-02, 4.87729087e-02, -4.52929502e-03, 1.09006702e-04);
 const vec4 V7_W_POLY = vec4(3.92868012e-01, 1.66708007e-02, 1.17833703e-03, -2.07818593e-04);
-const vec3 ID3_TINT = vec3(0.9, 1.0, 0.8);     // as pes_pitch.gdshader
-const float ID3_F0 = 0.04;
 
 varying vec4 colour;      // o3: albedo, w = how plain the turf is
 varying vec4 surface;     // o1.w translucency, o5.y roughness, o5.x specular scale, o2.w
 varying float height;     // o2.y
 
-vec3 srgb_to_linear(vec3 c) {
-	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
-}
 
 void vertex() {
 	vec3 p = VERTEX;
@@ -124,24 +120,6 @@ void fragment() {
 	float spec = mix(fin.r + surface.z, surface.z, colour.w);
 	SPECULAR = pes_specular(spec);
 	METALLIC = 0.0;
-	BACKLIGHT = vec3(surface.x, spec, 0.0);  // for light(), as pes_pitch.gdshader
-}
-
-// ponytail: shading model 3 copied from pes_pitch.gdshader; share an include once that file may change.
-void light() {
-	float NdotL = dot(NORMAL, LIGHT);
-	float sNdotL = clamp(NdotL, 0.0, 1.0);
-	float NdotV = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	vec3 H = normalize(LIGHT + VIEW);
-	float NdotH = clamp(dot(NORMAL, H), 0.0, 1.0);
-	float T = BACKLIGHT.r;
-	DIFFUSE_LIGHT = max(clamp(NdotL + T * (1.0 - NdotL * NdotL), 0.0, 1.0), T) * LIGHT_COLOR * ATTENUATION;
-	float r = max(ROUGHNESS, 0.02);
-	float a = r * r;
-	float a2 = a * a;
-	float D = a2 / pow(NdotH * NdotH * (a2 - 1.0) + 1.0, 2.0);
-	float k = a * 0.5;
-	float vis = 1.0 / ((sNdotL * (1.0 - k) + k) * (NdotV * (1.0 - k) + k));
-	float F = ID3_F0 + (1.0 - ID3_F0) * pow(1.0 - clamp(dot(H, LIGHT), 0.0, 1.0), 5.0);
-	SPECULAR_LIGHT = min(LIGHT_COLOR * F * D * vis * sNdotL * 0.25 * BACKLIGHT.g * ID3_TINT * ATTENUATION, vec3(1e4));
+	BACKLIGHT = vec3(surface.x, spec, 0.0);  // for light()
+	IRRADIANCE = pes_sky_light(NORMAL, INV_VIEW_MATRIX);
 }

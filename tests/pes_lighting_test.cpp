@@ -209,6 +209,35 @@ TEST(LightingSun, SunColourHasMagnitudePiTimesSkyColorSunScale) {
   EXPECT_NEAR(c.z / c.x, 0.5, 1e-6);  // the .atsh chroma (B/R of the entry)
 }
 
+// PES blends the two sky rows around the time; the last row of the day runs on into the first.
+TEST(LightingSky, SkyRowIsBlendedBetweenItsTwoTimes) {
+  pes::AtshTable t;
+  for (int k = 0; k < 40; ++k) {
+    t.times[k] = uint32_t(k * 2160);
+    t.sh[0][k][0] = {float(k), 0, 0};
+  }
+  EXPECT_NEAR(pes::AtshSkySh(t, false, 17, 30)[0].x, 29 + 1.0 / 6, 1e-4);
+  EXPECT_NEAR(pes::AtshSkySh(t, false, 23, 42)[0].x, 39.0 / 2, 1e-3);
+}
+
+// The quadratic form gives the SH basis back: a sky lit from above is brighter for a normal that points up.
+TEST(LightingSky, SkyIrradianceEvaluatesTheRowForANormal) {
+  std::array<pes::Vec3, 9> sh{};
+  sh[0] = {1, 2, 4};
+  sh[2] = {1, 0, 0};
+  const auto m = pes::SkyIrradiance(sh, 0.5);
+  const auto at = [&](int c, float x, float y, float z) {
+    const float v[4] = {-x, -z, y, 1};
+    float e = 0;
+    for (int i = 0; i < 4; ++i)
+      for (int j = 0; j < 4; ++j) e += v[i] * m[c][i][j] * v[j];
+    return e;
+  };
+  EXPECT_NEAR(at(0, 0, 1, 0), 0.5 * (0.282094806 + 0.488602519), 1e-6);
+  EXPECT_NEAR(at(0, 0, -1, 0), 0.5 * (0.282094806 - 0.488602519), 1e-6);
+  EXPECT_NEAR(at(2, 1, 0, 0), 0.5 * 4 * 0.282094806, 1e-6);
+}
+
 // No .atsh in the install: white, the same π·S magnitude.
 TEST(LightingSun, SunColourWithoutAtshIsWhiteWithTheSameMagnitude) {
   pes::Atmosphere atmo;
