@@ -34,7 +34,15 @@ class PesMatch : public RefCounted {
   void pose(int index, Skeleton3D* skeleton, double alpha) const;
   // Rests the fingers in PES's default hand pose. ponytail: PES's match plays a hand sequence per clip (PesAnimation::ApplyHands does for a known
   // clip); the frame does not carry the clip yet.
-  void rest_hands(Skeleton3D* skeleton) const;
+  void rest_hands(Skeleton3D* skeleton, bool holds_flag = false) const;
+  // PES's dress of a man: his uniform slot's kit (0 = 1st, team in man_id), whether that is a keeper's, his shirt number and name,
+  // and his appearance record for PesLibrary.set_appearance. The officials share one kit config (a VFS path).
+  int man_kit(int index) const;
+  bool man_keeper(int index) const;
+  int man_number(int index) const;
+  String man_name(int index) const;
+  PackedByteArray man_look(int index) const;
+  String official_kit() const { return String::utf8(now_.people.official_kit); }
   Vector3 ball_position(double alpha) const;
 
  protected:

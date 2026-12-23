@@ -58,6 +58,18 @@ constexpr uint64_t kJointStride = 16;
 constexpr uint64_t kMatchBallNeighbour = 0x118, kBallBeforeNeighbour = 0x72A0;  // the ball lies this far before the object this field names
 constexpr uint64_t kBallVtable = 0x14259AF10, kBallPosition = 0xBC;             // sample 0 of the ball's predicted path: where it is now
 
+// How the men are dressed (docs/ports/pes-port-MatchPeople.md).
+constexpr uint64_t kUniformSlot = 0x1437F5C08, kUniformImpl = 0x8;           // draw::util::Uniform*, its Impl*
+constexpr uint64_t kUniformKits = 0x10, kUniformCompetitions = 0x20;         // Impl: four kit ids; the two teams' competition codes
+constexpr uint64_t kOfficialColours = 0x1437F4868, kColoursOwner = 0x8, kColoursMap = 0x28;  // RefereeColor.bin as std::map<category, colours>
+constexpr uint64_t kNodeLeft = 0x0, kNodeParent = 0x8, kNodeRight = 0x10, kNodeIsNil = 0x19, kNodeKey = 0x1C, kNodeValue = 0x20;  // MSVC's tree
+constexpr uint64_t kOfficialKitPick = 0x14152B2C0;                           // (colours): which of them stands out best from both teams' shirts
+constexpr const char* kOfficialKitPath = "common/character0/model/character/uniform/team/referee/referee";
+constexpr uint64_t kDatabaseSlot = 0x143705E10;                              // the edit data: +0x48 players and teams, +0x60 appearances
+constexpr uint64_t kDatabasePlayers = 0x48, kPlayersTable = 0x30, kPlayerStride = 0x17C, kPlayerPrintName = 0x45, kPrintNameMax = 61;
+constexpr uint64_t kDatabaseLooks = 0x60, kLooksTable = 0x50910;
+constexpr uint64_t kManNumber = 0x7C;                                        // match::Player: shirt number
+
 [[noreturn]] void Die(const char* what, unsigned long long at = 0) {
   std::fprintf(stderr, "pes_match: %s (%#llx)\n", what, at);
   std::_Exit(1);
@@ -153,6 +165,7 @@ bool Ascii(int c) { return c >= 0 && c < 0x80; }
 void Atol(PesState& s) { s.gpr[RAX] = uint32_t(std::clamp<long long>(std::strtoll(Text(s.gpr[RCX]), nullptr, 10), INT32_MIN, INT32_MAX)); }
 void Atof(PesState& s) { s.set_x_f64(0, std::strtod(Text(s.gpr[RCX]), nullptr)); }
 void Fmodf(PesState& s) { s.set_x_f32(0, std::fmod(s.x_f32(0), s.x_f32(1))); }
+void Pow(PesState& s) { s.set_x_f64(0, std::pow(s.x_f64(0), s.x_f64(1))); }  // only the officials' kit pick asks for it
 void Ceil(PesState& s) { s.set_x_f64(0, std::ceil(s.x_f64(0))); }
 void Floor(PesState& s) { s.set_x_f64(0, std::floor(s.x_f64(0))); }
 void Strcmp(PesState& s) {
@@ -170,7 +183,7 @@ void CreateLocale(PesState& s) {
 void FreeLocale(PesState&) {}
 constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x142530070, Atol},   {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
-    {0x142530198, Fmodf},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
+    {0x142530198, Fmodf},  {0x1425301E0, Pow},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
     {0x1425305B0, Isdigit}, {0x1425305B8, Isalpha}, {0x142530608, Iscntrl}};
 std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: the state's import, or the one the layer was built from
 
@@ -257,6 +270,69 @@ void ReadMan(int index, pes::MatchMan& out) {
   }
 }
 
+// The record of `id` in one of PES's tables, which are sorted by id and end with a zero one; 0 when it has none.
+// ponytail: a linear walk, once a man; PES's own search when the men change every frame.
+uint64_t Record(uint64_t table, uint64_t stride, uint32_t id) {
+  for (uint64_t at = table;; at += stride)
+    if (const uint32_t here = At<uint32_t>(at); here == id) return at;
+    else if (here == 0 || here > id) return 0;
+}
+
+// The officials' kit category of a competition, and its tag in the config's name (0x141EA2160; tags at 0x14351E460).
+struct KitCategory { uint32_t key; const char* tag; };
+KitCategory CategoryOf(uint32_t competition) {
+  switch (competition) {
+    case 5: return {1, "_LB_"};
+    case 6: case 7: return {5, "_SDA_"};
+    case 8: return {4, "_ACL_"};
+    case 0x21: return {7, "_EU_"};
+    default: return {0, "_DEF_"};
+  }
+}
+
+uint64_t ColoursOf(uint32_t category) {
+  const uint64_t head = At<uint64_t>(At<uint64_t>(At<uint64_t>(kOfficialColours) + kColoursOwner) + kColoursMap);
+  for (uint64_t node = At<uint64_t>(head + kNodeParent); !At<uint8_t>(node + kNodeIsNil);) {
+    const uint32_t key = At<uint32_t>(node + kNodeKey);
+    if (key == category) return node + kNodeValue;
+    node = At<uint64_t>(node + (category < key ? kNodeLeft : kNodeRight));
+  }
+  return 0;
+}
+
+// The officials' kit, as 0x141EA2160 names it. PES keeps only the files it loaded, so its pick runs again here.
+void ReadOfficialKit(uint64_t uniform, char (&out)[sizeof(pes::MatchPeople::official_kit)]) {
+  const uint32_t home = At<uint32_t>(uniform + kUniformCompetitions), away = At<uint32_t>(uniform + kUniformCompetitions + 4);
+  KitCategory category = CategoryOf(home == away ? home : ~0u);
+  uint64_t colours = ColoursOf(category.key);
+  if (!colours) category = CategoryOf(~0u), colours = ColoursOf(category.key);
+  int pick = 0;
+  if (colours) {
+    Run({kOfficialKitPick, colours, 0});
+    pick = int(uint32_t(g_state.gpr[RAX]));
+  }
+  std::snprintf(out, sizeof out, "%s%s%d.bin", kOfficialKitPath, category.tag, pick + 1);
+}
+
+void ReadPeople(const pes::MatchFrame& frame, pes::MatchPeople& out) {
+  static uint32_t known[pes::kMatchPlayers] = {};
+  const uint64_t uniform = At<uint64_t>(At<uint64_t>(kUniformSlot) + kUniformImpl), database = At<uint64_t>(kDatabaseSlot);
+  std::memcpy(out.kit, reinterpret_cast<const void*>(uniform + kUniformKits), sizeof out.kit);
+  if (!out.official_kit[0]) ReadOfficialKit(uniform, out.official_kit);
+  for (int i = 0; i < pes::kMatchPlayers; ++i) {
+    const uint32_t id = frame.men[i].id;
+    if (!frame.men[i].present || id == known[i]) continue;
+    known[i] = id;
+    out.number[i] = At<uint32_t>(At<uint64_t>(kMenSlots + 8 * uint64_t(i)) + kManNumber);
+    std::memset(out.name[i], 0, sizeof out.name[i]);
+    std::memset(out.look[i], 0, sizeof out.look[i]);
+    if (const uint64_t player = Record(At<uint64_t>(database + kDatabasePlayers) + kPlayersTable, kPlayerStride, id))
+      std::strncpy(out.name[i], Text(player + kPlayerPrintName), kPrintNameMax);
+    if (const uint64_t look = Record(At<uint64_t>(database + kDatabaseLooks) + kLooksTable, sizeof out.look[i], id))
+      std::memcpy(out.look[i], reinterpret_cast<const void*>(look), sizeof out.look[i]);
+  }
+}
+
 void Send(int number) {
   static pes::MatchFrame frame;
   frame.number = uint32_t(number);
@@ -264,6 +340,7 @@ void Send(int number) {
   if (At<uint64_t>(ball) != kBallVtable) Die("the ball is not where it was", ball);
   std::memcpy(frame.ball, reinterpret_cast<const void*>(ball + kBallPosition), sizeof frame.ball);
   for (int i = 0; i < pes::kMatchMen; ++i) ReadMan(i, frame.men[i]);
+  ReadPeople(frame, frame.people);
   const char* p = reinterpret_cast<const char*>(&frame);
   for (size_t left = sizeof frame; left > 0;) {
     const ssize_t n = write(STDOUT_FILENO, p, left);

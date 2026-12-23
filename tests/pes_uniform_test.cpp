@@ -701,3 +701,38 @@ TEST(BodyPart, FootBonesAreABoot) {
   boots.bones = {pes::FmdlBone{"sk_foot_l"}, pes::FmdlBone{"dsk_toe_l"}, pes::FmdlBone{"dsk_foot_r"}};
   EXPECT_FALSE(pes::CarriesBodySkeleton(boots));
 }
+
+// UniformUnit +0xB8 = 1 or 2: referee_collar_%03d and no shirt part (FUN_141a89120); boots and gloves are the official's own packs.
+TEST(SelectUniformParts, AnOfficialWearsTheOfficialsCollarAndNoShirt) {
+  constexpr int OFFICIAL = 7;
+  const pes::PlayerLook look = pes::OfficialLook(OFFICIAL);
+  EXPECT_EQ(look.bootsId, pes::kOfficialPackBase + OFFICIAL);
+  EXPECT_EQ(look.gloveId, look.bootsId);
+  for (const auto& part : pes::SelectUniformParts(ShortSleeveKit(), look)) {
+    EXPECT_EQ(part.path.find("/shirt_"), std::string::npos) << part.path;
+    if (part.path.find("collar") != std::string::npos) EXPECT_NE(part.path.find("/referee_collar_"), std::string::npos) << part.path;
+  }
+}
+
+// An official's config is the table's record of its file name.
+TEST(UniformInstall, AnOfficialsKitIsTheTablesRecord) {
+  const char* root = std::getenv("PES21_ROOT");
+  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
+  pes::PesVfs vfs;
+  std::string err;
+  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  const auto blob = vfs.Read(pes::kUniformParameterPath, &err);
+  ASSERT_TRUE(blob) << err;
+  const auto table = pes::ParseUniformTable(*blob, &err);
+  ASSERT_TRUE(table) << err;
+  const std::string dir = std::string(pes::kTeamUniformDir) + "referee/", name = "referee_DEF_1.bin";
+  const auto kit = pes::ReadKitConfig(vfs, *table, dir + name, &err);
+  ASSERT_TRUE(kit) << err;
+  if (const auto entry = table->Find(name)) {
+    const auto want = pes::ParseRealUni(*entry, &err);
+    ASSERT_TRUE(want) << err;
+    EXPECT_EQ(kit->kitFile, want->kitFile);
+    EXPECT_EQ(kit->winterCollar, want->winterCollar);
+  }
+  EXPECT_FALSE(pes::ReadKitConfig(vfs, *table, dir + "referee_DEF_0.bin", &err));  // PES counts from 1
+}

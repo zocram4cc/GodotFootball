@@ -24,6 +24,7 @@ void PesLibrary::_bind_methods() {
   ClassDB::bind_method(D_METHOD("load_texture", "path"), &PesLibrary::load_texture);
   ClassDB::bind_method(D_METHOD("team_stadium", "team_id"), &PesLibrary::team_stadium);
   ClassDB::bind_method(D_METHOD("boots_id_of", "face_id"), &PesLibrary::boots_id_of);
+  ClassDB::bind_method(D_METHOD("set_appearance", "record"), &PesLibrary::set_appearance);
   ClassDB::bind_method(D_METHOD("glove_id_of", "face_id"), &PesLibrary::glove_id_of);
   ClassDB::bind_method(D_METHOD("boots_carries_body", "boots_id"), &PesLibrary::boots_carries_body);
 }
@@ -293,6 +294,15 @@ PackedStringArray PesLibrary::list(const String& prefix) const {
 }
 
 int PesLibrary::team_stadium(int team_id) const { return pes::TeamStadiumId(vfs_, team_id); }
+
+void PesLibrary::set_appearance(const PackedByteArray& record) {
+  pes::AppearanceRecord r;
+  if (record.size() != int64_t(r.size())) return;
+  std::memcpy(r.data(), record.ptr(), r.size());
+  uint32_t id;
+  std::memcpy(&id, r.data(), sizeof id);
+  if (id != 0) appearances_[id] = r;
+}
 
 int PesLibrary::boots_id_of(int face_id) const {
   std::string err;
