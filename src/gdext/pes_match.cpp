@@ -153,7 +153,7 @@ Error PesMatch::step() {
     if (!now_.men[i].present) continue;
     posesNow_[size_t(i)] = pesrig::LocalPoseOf(*library_->rig(), now_.men[i]);
     if (!now_.hands.known[i]) continue;
-    for (const bool right : {false, true}) fingersNow_[size_t(i)][right] = pesrig::LocalFingersOf(now_.hands.finger[i][right], right);
+    for (const bool right : {false, true}) fingersNow_[size_t(i)][right] = pesrig::LocalFingersOf(*library_->rig(), now_.hands.finger[i][right], right);
   }
   return OK;
 }

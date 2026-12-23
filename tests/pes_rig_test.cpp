@@ -107,6 +107,31 @@ TEST(PesRig, AlignmentRotations) {
   EXPECT_LT(std::fabs(arm.w), std::cos(0.5 * 30.0 * M_PI / 180.0)) << "upper arm W should be a large rotation";
 }
 
+// v turned by q.
+static pes::Vec3 Turned(const pes::Quat& q, const pes::Vec3& v) {
+  const float tx = 2 * (q.y * v.z - q.z * v.y), ty = 2 * (q.z * v.x - q.x * v.z), tz = 2 * (q.x * v.y - q.y * v.x);
+  return {v.x + q.w * tx + (q.y * tz - q.z * ty), v.y + q.w * ty + (q.z * tx - q.x * tz), v.z + q.w * tz + (q.x * ty - q.y * tx)};
+}
+// A bone's axis of rotation in the T-pose: the z axis of its render bind under W.
+static pes::Vec3 Hinge(const pesrig::RigBone& b) {
+  return Turned(b.align, {b.renderGlobalRot[2], b.renderGlobalRot[5], b.renderGlobalRot[8]});
+}
+
+// No twist along a limb: its joints share one axis, up and down at the arms, across at the legs, as PES's joint frames do
+// (docs/re/pes-re-collision.md 4). Forearms and hands were a quarter turn off, shins and feet 1 and 6 degrees.
+TEST(PesRig, TheJointsOfALimbTurnAboutOneAxis) {
+  REQUIRE_RIG();
+  constexpr float SAME_AXIS_TOLERANCE = 2e-4f;
+  for (const std::string side : {"left", "right"}) {
+    for (const char* bone : {"_shoulder", "_elbow", "_hand"}) EXPECT_NEAR(std::fabs(Hinge(Bone(*rig, side + bone)).y), 1, SAME_AXIS_TOLERANCE) << side << bone;
+    for (const char* bone : {"_thigh", "_knee", "_ankle"}) EXPECT_NEAR(std::fabs(Hinge(Bone(*rig, side + bone)).x), 1, SAME_AXIS_TOLERANCE) << side << bone;
+    // Palm down: the hand lies flat, the index finger's side in front.
+    const auto &index = Bone(*rig, side + "_index_mcp"), &pinky = Bone(*rig, side + "_pinky_mcp");
+    EXPECT_GT(index.animGlobalPos.z - pinky.animGlobalPos.z, 0.04f) << side;
+    EXPECT_LT(std::fabs(index.animGlobalPos.y - pinky.animGlobalPos.y), 0.02f) << side;
+  }
+}
+
 // Fingers ride the hand: every finger keeps W(hand) and sits beyond the wrist.
 TEST(PesRig, FingersFollowHand) {
   REQUIRE_RIG();
@@ -261,6 +286,7 @@ std::unordered_map<std::string, pes::Vec3> HandAnimOffsets() {
 // hand ganis are authored on (mirrored in x for the right hand), not a
 // derivation: hand_l.skl's render fingers map onto it by one rotation with
 // 0.004 mm residual.
+// That skeleton lies in the hand's own frame: Rig::handSkeletonTurn leads from it to the T-pose.
 TEST(PesRig, FingersSitOnTheHandAnimationSkeleton) {
   REQUIRE_RIG();
   constexpr float HAND_SKELETON_TOLERANCE_M = 1e-4f;
@@ -271,6 +297,7 @@ TEST(PesRig, FingersSitOnTheHandAnimationSkeleton) {
       if (b.pesBone.rfind("skh_", 0) != 0 || b.pesBone.back() != side[0]) continue;
       pes::Vec3 want = offsets.at(b.pesBone.substr(0, b.pesBone.size() - 1) + "l");
       if (side[0] == 'r') want.x = -want.x;
+      want = Turned(rig->handSkeletonTurn[side[0] == 'r'], want);
       EXPECT_NEAR(b.animGlobalPos.x - hand.animGlobalPos.x, want.x, HAND_SKELETON_TOLERANCE_M) << b.pesBone;
       EXPECT_NEAR(b.animGlobalPos.y - hand.animGlobalPos.y, want.y, HAND_SKELETON_TOLERANCE_M) << b.pesBone;
       EXPECT_NEAR(b.animGlobalPos.z - hand.animGlobalPos.z, want.z, HAND_SKELETON_TOLERANCE_M) << b.pesBone;
