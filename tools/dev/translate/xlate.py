@@ -1687,16 +1687,8 @@ class Emitter:
         m = mnem.upper()
         if m == "RET":
             if any(lo <= addr < hi for lo, hi in COMPUTED_RET_RANGES):
-                # The packer's obfuscated code (.impdata) uses `push target; ... ret` as a jump: the word at [rsp] is the target, not the caller's
-                # return slot. The return slot is the one rsp had at the function's entry (_entry_rsp): a `ret` at any other depth pops a word
-                # the function pushed, which is entered through the dispatch table (an untranslated target is the loud abort naming its VA); the
-                # entered function returns to the slot below it, which is the caller's, so this function then returns too (a tail jump). A
-                # `ret` at the entry depth is an ordinary return whatever the slot holds (a root call from GF leaves a stale word there).
-                return ["{ uint64_t _t = s.rd(s.gpr[4], 8);",
-                        "  if (s.gpr[4] != _entry_rsp && _t != 0) { s.gpr[4] += 8; PesDispatch _d = pes_dispatch_lookup(_t);",
-                        "    if (_d.fn == 0) pes_dispatch_missing(_t);",
-                        "    else _d.fn(s); } }",
-                        "return;"]
+                # The packer's obfuscated code (.impdata) uses `push target; ... ret` as a jump and as a call: pes_packed_ret (pes_dispatch.hpp).
+                return ["pes_packed_ret(s, _entry_rsp);", "return;"]
             return ["return;"]
         if m == "CALL":
             if not is_imm(ops[0].strip()):
@@ -1971,6 +1963,9 @@ def rip_operand(op, next_addr):
     return re.sub(r"\brip\b", "0x%X" % next_addr, op, flags=re.I)
 
 
+MAX_INSTRUCTION = 15  # bytes, the longest an x86 instruction may be
+
+
 def resolve_rip(lines, image_path, va):
     """Rewrite [rip + disp] operands to absolute [0x..] VAs.
 
@@ -1997,6 +1992,8 @@ def resolve_rip(lines, image_path, va):
     fixed = []
     for addr, mnem, ops in lines:
         size = sizes.get(addr, 0)
+        if not size and any("rip" in op.lower() for op in ops):  # packed code: the pass above was out of step there
+            size = next(md.disasm(bytes(img.read(addr, MAX_INSTRUCTION)), addr)).size
         fixed.append((addr, mnem, [rip_operand(op, addr + size) for op in ops] if size else list(ops)))
     return fixed
 
@@ -2233,6 +2230,9 @@ def loud_unhandled(line):
     return line.rstrip()[:-len("(void)0;")] + "__builtin_trap();"
 
 
+SEGMENT_REGISTERS = frozenset(("cs", "ds", "es", "fs", "gs", "ss"))
+
+
 def emit_function(em, va, lines, labels, jmpreg, pilot, stubs=None):
     addrs = {a for a, _, _ in lines}
     ctx = {"jmpreg": jmpreg, "addrs": addrs, "stubs": stubs or {}}
@@ -2255,7 +2255,9 @@ def emit_function(em, va, lines, labels, jmpreg, pilot, stubs=None):
         if m.startswith("LOCK "):
             m = m[5:]  # single-threaded harness: LOCK changes atomicity only
         out = None
-        if m in ("MOV", "MOVABS", "MOVSX", "MOVSXD", "MOVZX", "LEA", "XCHG", "ADD",
+        if SEGMENT_REGISTERS.intersection(ops):
+            pass  # data behind one of the packer's hidden rets: PES's code moves no segment register. A trap, below
+        elif m in ("MOV", "MOVABS", "MOVSX", "MOVSXD", "MOVZX", "LEA", "XCHG", "ADD",
                  "SUB", "CMP", "TEST", "AND", "OR", "XOR", "ADC", "SBB",
                  "INC", "DEC", "NEG", "NOT", "SHL", "SHR", "SAR", "IMUL",
                  "ROR", "ROL", "XADD", "CMPXCHG", "BSF", "BSR", "BSWAP",
@@ -2286,6 +2288,15 @@ def emit_function(em, va, lines, labels, jmpreg, pilot, stubs=None):
         elif m == "STMXCSR":
             # The thread's own MXCSR: the translated float code runs under it, as PES's does.
             out = [em.mem_store(ops[0], "_mm_getcsr()", 32, None)]
+        elif m in ("FXSAVE", "FXRSTOR"):
+            # The packer's check saves the whole state around itself. The x87 half of the area holds nothing the layer keeps.
+            out = ["{ const uint64_t _p = %s;" % em.addr_expr(parse_mem(ops[0][ops[0].find("[") + 1:ops[0].rfind("]")]))]
+            if m == "FXSAVE":
+                out += ["  for (int _i = 0; _i < 0x200; _i += 8) s.wr(_p + _i, 0, 8);", "  s.wr(_p + 0x18, _mm_getcsr(), 4);",
+                        "  for (int _i = 0; _i < 32; ++_i) s.wr(_p + 0xA0 + 8 * _i, s.xmm[_i / 2][_i % 2], 8); }"]
+            else:
+                out += ["  _mm_setcsr((uint32_t)s.rd(_p + 0x18, 4));",
+                        "  for (int _i = 0; _i < 32; ++_i) s.xmm[_i / 2][_i % 2] = s.rd(_p + 0xA0 + 8 * _i, 8); }"]
         elif m == "LDMXCSR":
             out = ["_mm_setcsr((uint32_t)(%s));" % em.mem_val(ops[0], 32, None)]
         elif m in ("DIV", "IDIV"):

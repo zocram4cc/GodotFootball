@@ -1,0 +1,174 @@
+// Development builds only (PES_EMULATE): what the layer lacks runs in a CPU emulator on the match's own memory, so one run finds all of it.
+#include "pes_match_emulate.hpp"
+
+#include <sys/mman.h>
+#include <unicorn/unicorn.h>
+
+#include <cstdio>
+#include <cstdlib>
+#include <set>
+#include <vector>
+
+#include "pes_dispatch.hpp"
+
+namespace {
+
+constexpr uint64_t kPage = 0x1000, kChunk = 0x100000;
+constexpr int kGpr[16] = {UC_X86_REG_RAX, UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_RBX, UC_X86_REG_RSP, UC_X86_REG_RBP, UC_X86_REG_RSI, UC_X86_REG_RDI,
+                          UC_X86_REG_R8,  UC_X86_REG_R9,  UC_X86_REG_R10, UC_X86_REG_R11, UC_X86_REG_R12, UC_X86_REG_R13, UC_X86_REG_R14, UC_X86_REG_R15};
+constexpr int RSP = 4;
+enum Flag : uint64_t { kCarry = 1, kAlwaysSet = 2, kParity = 4, kZero = 0x40, kSign = 0x80, kInterrupts = 0x200, kOverflow = 0x800 };
+
+uc_engine* g_uc;
+FILE* g_found;
+uint64_t g_entry;
+void (*(*g_held)(uint64_t))(PesState&);
+
+// Where the running code just arrived: the block's start, and the end of the block before it.
+struct Run { uint64_t at = 0, left = 0; std::vector<uint64_t> calls; bool started = false; };  // calls: stack slots of calls the emulator made
+Run* g_run;
+
+bool InCode(uint64_t va) { return va >= kPesCodeLow && va < kPesCodeHigh; }
+uint64_t Word(uint64_t va) { return *reinterpret_cast<const uint64_t*>(va); }
+uint8_t Byte(uint64_t va) { return *reinterpret_cast<const uint8_t*>(va); }
+
+void Check(uc_err e, const char* what) {
+  if (e == UC_ERR_OK) return;
+  std::fprintf(stderr, "pes_match: emulator: %s: %s\n", what, uc_strerror(e));
+  std::abort();
+}
+
+uint64_t Reg(int id) {
+  uint64_t v = 0;
+  uc_reg_read(g_uc, id, &v);
+  return v;
+}
+
+void Load(const PesState& s, uint64_t pc) {
+  for (int i = 0; i < 16; ++i) uc_reg_write(g_uc, kGpr[i], &s.gpr[i]);
+  for (int i = 0; i < 16; ++i) uc_reg_write(g_uc, UC_X86_REG_XMM0 + i, s.xmm[i]);
+  const uint64_t flags = kAlwaysSet | kInterrupts | (s.cf ? kCarry : 0) | (s.pf ? kParity : 0) | (s.zf ? kZero : 0) | (s.sf ? kSign : 0) | (s.of ? kOverflow : 0);
+  uc_reg_write(g_uc, UC_X86_REG_RFLAGS, &flags);
+  uc_reg_write(g_uc, UC_X86_REG_GS_BASE, &s.gs_base);
+  uc_reg_write(g_uc, UC_X86_REG_RIP, &pc);
+}
+
+void Store(PesState& s) {
+  for (int i = 0; i < 16; ++i) s.gpr[i] = Reg(kGpr[i]);
+  for (int i = 0; i < 16; ++i) uc_reg_read(g_uc, UC_X86_REG_XMM0 + i, s.xmm[i]);
+  const uint64_t flags = Reg(UC_X86_REG_RFLAGS);
+  s.cf = flags & kCarry, s.pf = flags & kParity, s.zf = flags & kZero, s.sf = flags & kSign, s.of = flags & kOverflow;
+}
+
+bool Map(uc_engine* uc, uint64_t at, uint64_t bytes) {
+  static unsigned char present[kChunk / kPage];
+  return mincore(reinterpret_cast<void*>(at), bytes, present) == 0 &&  // fails where this process has no memory
+         uc_mem_map_ptr(uc, at, bytes, UC_PROT_ALL, reinterpret_cast<void*>(at)) == UC_ERR_OK;
+}
+
+// Memory is mapped at its own address when first touched; what this process does not have is PES's own fault.
+bool OnUnmapped(uc_engine* uc, uc_mem_type type, uint64_t address, int size, int64_t, void*) {
+  if (type == UC_MEM_FETCH_UNMAPPED && !InCode(address)) return false;
+  for (uint64_t page = address & ~(kPage - 1); page <= ((address + (size > 0 ? size : 1) - 1) & ~(kPage - 1)); page += kPage) {
+    if (!Map(uc, page & ~(kChunk - 1), kChunk) && !Map(uc, page, kPage)) return false;
+  }
+  return true;
+}
+
+// Stops the emulator wherever the code goes on elsewhere than behind the last block and that place is held in C++, or the last block ended in a
+// return or a call: Emulate then decides what it is.
+void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
+  Run& r = *g_run;
+  if (r.started) {
+    const uint64_t rsp = Reg(UC_X86_REG_RSP);
+    const bool call = Word(rsp) == r.left, returned = Byte(r.left - 1) == 0xC3 && Word(rsp - 8) == address;
+    if (call || returned || (address != r.left && g_held(address))) {
+      r.at = address;
+      uc_emu_stop(uc);
+      return;
+    }
+  }
+  r.started = true;
+  r.left = address + size;
+}
+
+void Open() {
+  Check(uc_open(UC_ARCH_X86, UC_MODE_64, &g_uc), "open");
+  uc_hook block, unmapped;
+  Check(uc_hook_add(g_uc, &block, UC_HOOK_BLOCK, reinterpret_cast<void*>(OnBlock), nullptr, 1, 0), "block hook");
+  Check(uc_hook_add(g_uc, &unmapped, UC_HOOK_MEM_UNMAPPED, reinterpret_cast<void*>(OnUnmapped), nullptr, 1, 0), "memory hook");
+  const char* path = std::getenv("PES_FOUND");
+  g_found = std::fopen(path ? path : "/dev/stderr", "a");
+}
+
+void Found(uint64_t va) {
+  static std::set<uint64_t> seen;
+  if (!seen.insert(va).second) return;
+  std::fprintf(g_found, "%llX\n", static_cast<unsigned long long>(va));
+  std::fflush(g_found);
+}
+
+// Runs from g_entry until the code returns to C++: like a translated function it leaves the return address on top of the stack.
+void Emulate(PesState& s) {
+  uint64_t pc = g_entry;
+  Found(pc);
+  Run run, *const outer = g_run;
+  for (;;) {
+    g_run = &run;
+    run.started = false, run.at = 0;
+    Load(s, pc);
+    const uc_err e = uc_emu_start(g_uc, pc, 0, 0, 0);
+    Store(s);
+    uint64_t at = run.at;
+    if (e == UC_ERR_FETCH_UNMAPPED) at = Reg(UC_X86_REG_RIP);
+    else if (e != UC_ERR_OK) {
+      std::fprintf(stderr, "pes_match: emulator: %s at %#llx, entered at %#llx\n", uc_strerror(e), static_cast<unsigned long long>(Reg(UC_X86_REG_RIP)),
+                   static_cast<unsigned long long>(pc));
+      std::abort();
+    }
+    // A return first: to a call of the emulator's, to C++, or no return but the packer's jump.
+    const bool call = Word(s.gpr[RSP]) == run.left;
+    bool returned = !call && Byte(run.left - 1) == 0xC3 && Word(s.gpr[RSP] - 8) == at;
+    for (bool jump = !call && !returned;;) {
+      if (returned) {
+        const uint64_t slot = s.gpr[RSP] - 8;
+        if (!run.calls.empty() && run.calls.back() == slot) {
+          run.calls.pop_back();
+          pc = at;
+          break;
+        }
+        if (at == 0 || (InCode(at) && pes_behind_call(s, at))) {
+          s.gpr[RSP] = slot;
+          g_run = outer;
+          return;
+        }
+        returned = false, jump = true;
+      }
+      const auto held = g_held(at);
+      if (!held) {
+        Found(at);
+        if (call && !jump) run.calls.push_back(s.gpr[RSP]);
+        pc = at;
+        break;
+      }
+      held(s);  // leaves the return address on top
+      at = Word(s.gpr[RSP]);
+      s.gpr[RSP] += 8;
+      if (call && !jump) {
+        pc = at;
+        break;
+      }
+      returned = true, jump = false;
+    }
+  }
+}
+
+}  // namespace
+
+void (*PesEmulate(uint64_t va, void (*(*held)(uint64_t))(PesState&)))(PesState&) {
+  if (!InCode(va)) return nullptr;
+  if (!g_uc) Open();
+  g_held = held;
+  g_entry = va;
+  return Emulate;
+}

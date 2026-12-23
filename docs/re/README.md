@@ -126,7 +126,6 @@ address given.
 |`pes-re-receiving-port.md`|what of receiving is ported (`pesreceive.*`): reaction entry 3 and trap lockouts, `PASS_GET` with PES's own-target arbitration and the 10 m ball-distance gate, the first-touch chooser, the receiver's BallFollow receiving point, PRESS/DELAY plain control (team pressure man stands in), and the challenge-target rule (FUN_140a50e00) that fixed the pass-accuracy regression; open: the other six approach routes, route speed, the anime-layer trap push, the 22-player conflict loop|
 |`pes-re-off-ball-port.md`|what of off-ball attacking movement is ported (`pesoffball.*`): the run manager, Chance runs with PES's stop cascade (about 40 checks), the slot mask and team-may-run gates, the designated supporter; open: the special lanes, the lane-commit checks, four of the six run types (Overlap, Counter, SecondLine, Diagonal, PostPlay), the 32-layer support grid; Chance starts still 5-6x PES (~93/team/20 min)|
 |`pes-re-press-layer-port.md`|the press layer (`pespress.*`): the presser picker (role classes, speed and angle bands), pass-1 buckets, pass-2 driver, the excluded-man rule, the stamp ring, the action ring, the candidate fill; open: the writer FUN_140536fc0 (one input, the FUN_14044e0d0 hook, unresolved), the 2b wiring, event type 7 to GF touches|
-|`pes-re-animtable-port.md`|the PES clip-selection tables read from the install (`pes::Animetable` rows x columns with motion number and mirror, `pes::Mbinfo` per-motion timing, hit and cancel records); needed by the DODGE and tackle-sub-kind ports; general enough for the locomotion port to reuse|
 |`pes-re-carrier-units-port.md`|the throw-in taker stall (`1ace4b5`): during the restart hold the ball is bumped off the throw-in spot, past the line every touch anim is refused as out of bounds, the taker never throws, the referee never ends the restart; the referee returns the prepared, unstarted throw-in ball to its spot past 0.05 m (`SimMatch.AThrowInTakerTakesTheThrow` fails with the hold off, passes with it)|
 |`pes-re-dodge-port.md`|what of the dodge is ported (`pesdodge.*`): the four selectors (ball, net, post, human) over `Animetable` + `Mbinfo`, reaction entries 4-7 between receive and block, the Dodge action's clips with `SetPesChallenge(kDodge)`; the motion-name table VA corrected to 0x14351e590, stage A's 8 clips (not 67); measured firing, the smoke shift (59520 -> 12662 forced, 71-29 -> 47-53 possession), and the named gaps|
 |`pes-re-chance-lanes.md`|the Chance-run stop gates beyond pass 2: the time-to-reach `FUN_140654e60` + `FUN_140655660` (two angle arguments recovered from raw), the crowded-mate and pass-to-me stops, the mask's rank>1 angle sub-test, the undecoded remainder and the honest no-reduction reading (~600 runs against PES's live ~93)|
@@ -388,6 +387,13 @@ Agent port and fix reports moved to `../ports/` (index: `../ports/README.md`).
 |`../render/pes-exposure-ExposureMatch.md`|ExposureMatch: live PES is stadium 21 (not 29), fine, day; pitch origin mapped and a pose-aligned pair made; GF grass is 3.7× PES (dark turf R ×6.4, G ×2.9, B ×9) while painted logo is 1.4×, so not global exposure: the turf albedo path or a per-channel post stage; speckle, bloom, line specular rejected; mask, LUT, kits, hour open|
 
 ## Plans (`docs/plans/`)
+|`pes-re-press-owner.md`|presser owner M: where ActionPress's A0 and A2 live and which constructors build them|
+|`pes-re-press-inputs.md`|what each ActionPress input is and who writes it|
+|`pes-re-match-setup.md`|the constructors that build a match's state (static read plus a snapshot-emulation design)|
+|`pes-re-portmap-motion.md`|port map, physics and motion: ball, kick execution, first touch|
+|`pes-re-portmap-ai.md`|port map, decisions: which of the older simulation's decision code is still its own|
+|`pes-re-trap-kind0.md`|the trap kind-0 control touch chain|
+|`LEDGER.md`|generated table of the match path: which PES functions are known and ported (`tools/dev/ledger.py`)|
 
 |Plan|Covers|
 |---|---|
