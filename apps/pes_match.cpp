@@ -33,6 +33,7 @@
 #include "pes_state.hpp"
 
 void pes_fn_14195D010(PesState& s);
+extern "C" const char __executable_start;
 
 namespace {
 
@@ -207,7 +208,8 @@ PesDispatch __wrap_lookup(uint64_t va) {
   if (d.fn) return d;
   const auto runtime = g_runtime.find(va);
   if (runtime != g_runtime.end()) return {runtime->second};
-  std::fprintf(stderr, "pes_match: frame %d reaches a function the layer does not hold\n", g_frame);
+  std::fprintf(stderr, "pes_match: frame %d reaches a function the layer does not hold, from pes_match+%#tx (nm -n names it)\n", g_frame,
+               static_cast<const char*>(__builtin_return_address(0)) - &__executable_start);
   Die("untranslated", va);
 }
 void __wrap_alloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RDX], s.gpr[8]); }
