@@ -38,6 +38,8 @@ class PesAudio : public RefCounted {
   std::map<std::tuple<size_t, uint32_t, int, bool>, Ref<AudioStreamWAV>> streams_;  // bank, wave, delay, loop
   uint32_t picks_ = 0;  // chooses among a cue's variants
   int side_ = -1, kind_ = 0;  // the last player's touch
+  float shot_kmh_ = 0;        // of the last shot
+  int status_ = 0;             // what last stopped play, 0 while it goes on
 };
 
 }  // namespace godot

@@ -61,6 +61,9 @@ struct AnimeOrder {
 };
 std::vector<AnimeOrder> ParseAnimeSet(const std::string& xml);
 
+// mob_anime_control.xml: for each sound cue the anime sets the home and the away support take up ("" none).
+std::map<std::string, std::array<std::string, 2>> ParseAnimeControl(const std::string& xml);
+
 // A graph of transitionTable/audi_transition.bin: node 0 is the entry; a node without a clip is an entry or an end.
 struct AnimeNode {
   std::string clip;  // motion name, without .gani
