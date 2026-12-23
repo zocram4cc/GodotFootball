@@ -86,6 +86,13 @@ PES_GUARDED(140A57160) { At<uint64_t>(s.gpr[RCX] + 0x10DC) = At<uint64_t>(s.gpr[
 // value of +0x148, and a word whose "none" is 0xFFFF; the readable getters 0x1414C33D0 and 0x1414C3170 are called together for the same pair.
 PES_GUARDED(1414C4810) { At<uint32_t>(s.gpr[RCX] + 0x148) = At<uint32_t>(s.gpr[RDX]); }
 PES_GUARDED(1414C4750) { At<uint16_t>(s.gpr[RCX] + 0x1B90) = uint16_t(s.gpr[RDX]); }
+// Constructor of one side's eleven shirt places in those settings (the first two members, 0x2C bytes each): 0x19 for "no man" in all eleven, as the
+// readable 0x141FD9D80 sets both sides before it fills them, and as the captured object has them.
+PES_GUARDED(1414C2D30) {
+  constexpr uint32_t kNoMan = 0x19;
+  for (uint64_t place = 0; place < 11; ++place) At<uint32_t>(s.gpr[RCX] + place * 4) = kNoMan;
+  s.gpr[RAX] = s.gpr[RCX];
+}
 // Setter of the word at +0x36 of the settings a match is loaded from (application's state +0x35960). 0x140AA83xx and 0x140AED1xx call the readable getter
 // 0x1414C0AB0 and then this one; the word before it, +0x34, has its own readable setter 0x1414C1F20, called right before this one in 0x141FBFBC0.
 PES_GUARDED(1414C1BA0) { At<uint16_t>(s.gpr[RCX] + 0x36) = uint16_t(s.gpr[RDX]); }
