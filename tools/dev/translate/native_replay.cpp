@@ -221,6 +221,7 @@ void AnswerTheSystem() {
                         0x14252F380, 0x15B960DF8, 0x14252F410, 0x15B960948})  // SetEvent, ResetEvent, ReleaseSemaphore, ResumeThread, priority, CloseHandle
     *(Any*)slot = (Any)(Yes)yes;
   for (uint64_t slot : {0x14252F3F8, 0x15B960ED0}) *(Any*)slot = (Any)(Wait)wait;
+  for (uint64_t slot : {0x14252F390, 0x15B960E20}) *(Any*)slot = (Any)(Yes)yes;  // Sleep: a loop that waits for another thread is stopped by the frame's limit
 }
 
 // Only this program's own instructions may enter the kernel.
@@ -354,6 +355,10 @@ void OnMissing(uint64_t t) {
 // GF's own services replace PES's allocator and registry in production. Here the call must do what PES does, on PES's memory: it
 // runs PES's bytes at the address the dispatch asked for.
 uint64_t g_service_va = 0;
+// cpp: what the layer lacks runs as PES's bytes, and is counted; so do the functions the caller changed in PES's code (listeners that return at once).
+bool g_lent = false;
+std::set<uint64_t> g_lent_always;
+std::map<uint64_t, uint64_t> g_lent_calls;
 void PesOwnService(PesState& s) {
   sigjmp_buf outer;
   std::memcpy(&outer, &g_stop, sizeof outer);
@@ -382,6 +387,11 @@ PesDispatch __wrap__Z19pes_dispatch_lookupm(uint64_t t) {
       g_service_va = t;
       return {PesOwnService};
     }
+  if (g_lent && (!d.fn || g_lent_always.count(t))) {
+    ++g_lent_calls[t];
+    g_service_va = t;
+    return {PesOwnService};
+  }
   return d;
 }
 
@@ -548,20 +558,77 @@ bool AfterCallOrJump(uint64_t prev) {
 
 struct Watched { uint64_t va, value; };
 std::vector<Watched> g_watched;
+int g_watch_from = 1;  // watch: the first stepped frame
 uint64_t g_at;  // the instruction that has just run
 
 struct Later { int frame; uint64_t va; uint32_t value; };
 std::vector<Later> g_later;
-struct Call { int frame; uint64_t va, rcx; bool through; };  // through: the argument is the word at rcx
+struct Call { int frame; uint64_t va, rcx; bool through; float time; };  // frame 0: every frame; through: the argument is the word at rcx; time: xmm1
 std::vector<Call> g_calls;
 
 // run: a breakpoint (INT3) on every hooked function. A hit is counted, the first ones are printed, and the instruction runs stepped.
-struct Hook { uint64_t hits = 0; uint8_t byte = 0; };
+struct Hook { uint64_t hits = 0; uint8_t byte = 0; bool all = false; };
 std::map<uint64_t, Hook> g_hooks;
 uint64_t g_hook_stepped;  // the hooked function whose first instruction is running, or 0
 int g_frame;
 constexpr uint64_t kShownHits = 12;
 constexpr uint8_t kInt3 = 0xCC;
+
+// ---- files (FILES=DIR): the six CRI calls under PES's file reader, answered from a directory as stubs.json's gf-services answer them, and
+// the two stages a worker thread would run for a queued handle, run between frames.
+std::string g_files;
+std::vector<uint64_t> g_handles;
+constexpr uint64_t kQueueFile = 0x1414A89E0, kReadStage = 0x1414A9280, kDecodeStage = 0x1414A8F10;  // rcx: the handle
+constexpr uint64_t kHandleState = 8;  // u8: 2 waits for the read stage, 5 for the decode stage, 3 and 4 between them
+constexpr uint8_t kWaitsRead = 2, kWaitsDecode = 5;
+constexpr uint64_t kOpBytes = 0x160, kOpStatus = 0x1C, kOpCallback = 0x148, kOpArgument = 0x150;  // the loader operation's fields
+constexpr uint32_t kComplete = 2, kFailed = 3, kCriOk = 0, kCriInvalid = 0xFFFFFFFE;
+
+int OpenFile(const char* path) {
+  std::string at = g_files + "/" + path;
+  for (char& c : at) if (c >= 'A' && c <= 'Z' && &c >= at.data() + g_files.size()) c += 'a' - 'A';
+  const int fd = open(at.c_str(), O_RDONLY);
+  printf("FILE frame %d %s %s\n", g_frame, fd < 0 ? "missing" : "served", path);
+  return fd;
+}
+
+void ServeFiles() {
+#define MS __attribute__((ms_abi))
+  static const auto stat = [](void*, const char* path, int64_t* size) MS -> uint32_t {
+    const int fd = OpenFile(path);
+    *size = fd < 0 ? -1 : lseek(fd, 0, SEEK_END);
+    if (fd >= 0) close(fd);
+    return fd < 0 ? kCriInvalid : kCriOk;
+  };
+  static const auto create = [](void** op) MS -> uint32_t { *op = calloc(1, kOpBytes); return kCriOk; };
+  static const auto callback = [](uint8_t* op, uint64_t function, uint64_t argument) MS -> uint32_t {
+    *(uint64_t*)(op + kOpCallback) = function;
+    *(uint64_t*)(op + kOpArgument) = argument;
+    return kCriOk;
+  };
+  static const auto load = [](uint8_t* op, void*, const char* path, int64_t offset, int64_t size, void* buffer, int64_t room) MS -> uint32_t {
+    const int fd = OpenFile(path);
+    const int64_t want = std::min(size, room);
+    const bool ok = fd >= 0 && pread(fd, buffer, (size_t)want, offset) == want;
+    if (fd >= 0) close(fd);
+    *(uint32_t*)(op + kOpStatus) = ok ? kComplete : kFailed;
+    return ok ? kCriOk : kCriInvalid;
+  };
+  static const auto status = [](const uint8_t* op, uint32_t* out) MS -> uint32_t { *out = *(const uint32_t*)(op + kOpStatus); return kCriOk; };
+  static const auto destroy = [](void* op) MS -> uint32_t { free(op); return kCriOk; };
+  const auto replace = [](uint64_t va, uint64_t with) {  // mov rax, imm64; jmp rax
+    uint8_t code[12] = {0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xE0};
+    std::memcpy(code + 2, &with, sizeof with);
+    std::memcpy((void*)va, code, sizeof code);
+  };
+  replace(0x1415A2FD0, (uint64_t)(uint32_t(MS*)(void*, const char*, int64_t*))stat);
+  replace(0x1415A6CA8, (uint64_t)(uint32_t(MS*)(void**))create);
+  replace(0x1415A734C, (uint64_t)(uint32_t(MS*)(uint8_t*, uint64_t, uint64_t))callback);
+  replace(0x1415A71B8, (uint64_t)(uint32_t(MS*)(uint8_t*, void*, const char*, int64_t, int64_t, void*, int64_t))load);
+  replace(0x1415A70B4, (uint64_t)(uint32_t(MS*)(const uint8_t*, uint32_t*))status);
+  replace(0x1415A6CBC, (uint64_t)(uint32_t(MS*)(void*))destroy);
+#undef MS
+}
 
 // Prints the text an argument points to, directly or through a pointer (a std::string of 16 characters or more).
 void PrintText(const char* name, uint64_t at) {
@@ -590,7 +657,8 @@ void OnHook(int sig, siginfo_t* info, void* v) {
   }
   const auto it = g_hooks.find((uint64_t)g[REG_RIP] - 1);
   if (it == g_hooks.end()) return OnFault(sig, info, v);
-  if (it->second.hits++ < kShownHits) {
+  if (it->first == kQueueFile && !g_files.empty()) g_handles.push_back((uint64_t)g[REG_RCX]);
+  if (it->second.hits++ < kShownHits || it->second.all) {
     printf("HIT %#llx frame %d rcx %llx rdx %llx r8 %llx r9 %llx from %#llx\n", (unsigned long long)it->first, g_frame, (unsigned long long)g[REG_RCX],
            (unsigned long long)g[REG_RDX], (unsigned long long)g[REG_R8], (unsigned long long)g[REG_R9], *(unsigned long long*)g[REG_RSP]);
     PrintText("rcx", (uint64_t)g[REG_RCX]);
@@ -695,8 +763,18 @@ int main(int argc, char** argv) {
   MapSnapshot(dir);
   for (int i = 6; i < argc; ++i) {  // a 4-byte word the capture did not hold
     char* value;
+    if (!strncmp(argv[i], "FROM=", 5)) {
+      g_watch_from = atoi(argv[i] + 5);
+      continue;
+    }
+    if (!strncmp(argv[i], "FILES=", 6)) {
+      g_files = argv[i] + 6;
+      g_hooks[kQueueFile];
+      continue;
+    }
     if (argv[i][0] == '!') {
-      g_hooks[strtoull(argv[i] + 1, nullptr, 16)];
+      const bool all = argv[i][1] == '!';  // !!ADDRESS prints every call
+      g_hooks[strtoull(argv[i] + 1 + all, nullptr, 16)].all = all;
       continue;
     }
     if (argv[i][0] == '?') {
@@ -705,12 +783,13 @@ int main(int argc, char** argv) {
       continue;
     }
     uint64_t at = strtoull(argv[i], &value, 16);
-    if (*value == '>') {  // FRAME>FUNCTION,[*]RCX: a call the frame does not make, before that frame
+    if (*value == '>') {  // FRAME>FUNCTION,[*]RCX[,XMM1]: a call the frame does not make, before that frame (0: before every one)
       const int frame = atoi(argv[i]);
       at = strtoull(value + 1, &value, 16);
-      if (*value != ',') Die("FRAME>FUNCTION,[*]RCX");
+      if (*value != ',') Die("FRAME>FUNCTION,[*]RCX[,XMM1]");
       const bool through = value[1] == '*';
-      g_calls.push_back({frame, at, strtoull(value + 1 + through, nullptr, 16), through});
+      const uint64_t rcx = strtoull(value + 1 + through, &value, 16);
+      g_calls.push_back({frame, at, rcx, through, *value == ',' ? strtof(value + 1, nullptr) : 0.0f});
       continue;
     }
     if (*value == '@') {  // FRAME@ADDRESS=VALUE, the frame decimal: before that frame, counted from 1
@@ -721,6 +800,7 @@ int main(int argc, char** argv) {
       continue;
     }
     if (*value != '=') Die("ADDRESS=VALUE, both hex");
+    if (at >= kCodeLo && at < kCodeHi) g_lent_always.insert(at);
     *(uint32_t*)at = (uint32_t)strtoul(value + 1, nullptr, 16);
   }
   sigaltstack(&ss, nullptr);
@@ -757,11 +837,14 @@ int main(int argc, char** argv) {
     g_flags |= kTrapFlag;
   }
   if (mode != "check") AnswerTheSystem();
+  const bool cpp = mode == "cpp";
+  if (cpp || mode == "model") ShareTheFloatLibrary();  // the two sides of a comparison call the same float functions
+  if (cpp) g_lent = true;
+  if (!g_files.empty()) ServeFiles();
   if (mode == "watch") {
     sa.sa_sigaction = OnWatchedStep;
     sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
     sigaction(SIGTRAP, &sa, nullptr);
-    g_flags |= kTrapFlag;
   }
   if (mode == "run" && !g_hooks.empty()) {
     sa.sa_sigaction = OnHook;
@@ -773,9 +856,22 @@ int main(int argc, char** argv) {
     }
   }
   const int times = mode == "check" ? 1 : n;  // the same call again on what it left: a frame after a frame
+  const auto call = [&](uint64_t va, uint64_t rcx, float time = 0) {  // one PES function on the frame's thread, between two frames
+    g_in = in;
+    g_in.gpr[1] = rcx;
+    std::memcpy(g_in.xmm[1], &time, sizeof time);
+    g_target = va;
+    *(uint64_t*)slot = (uint64_t)native_leave;
+    g_guarded = 1;
+    native_enter();
+    g_guarded = 0;
+    g_in = in;
+    g_target = g_ctx.entry;
+  };
   const double t0 = Now();
   if (sigsetjmp(g_stop, 1)) {
-    printf("STOP %s after %llu steps\n", g_why, (unsigned long long)g_steps);
+    alarm(0);
+    printf("STOP in frame %d: %s after %llu steps\n", g_frame, g_why, (unsigned long long)g_steps);
     PrintCallers();
     if (mode == "run") WriteChanges(dir + "/native_writes.txt", slot);
     if (mode != "check") return 1;
@@ -783,25 +879,36 @@ int main(int argc, char** argv) {
     for (int i = 0; i < times; ++i) {
       g_in = in;
       g_frame = i + 1;
-      if (mode == "run") alarm(kFrameLimit_s);
+      if (mode == "watch" && g_frame >= g_watch_from) g_flags |= kTrapFlag;
+      if (mode == "watch" && g_frame == g_watch_from)
+        for (Watched& w : g_watched) w.value = *(const uint64_t*)w.va;
+      if (mode == "run" || cpp) alarm(kFrameLimit_s);
       for (const Later& l : g_later)
         if (l.frame == g_frame) *(uint32_t*)l.va = l.value;
-      for (const Call& c : g_calls) {
-        if (c.frame != g_frame) continue;
-        g_in.gpr[1] = c.through ? *(const uint64_t*)c.rcx : c.rcx;
-        g_target = c.va;
-        *(uint64_t*)slot = (uint64_t)native_leave;
-        g_guarded = 1;
-        native_enter();
-        g_guarded = 0;
-        g_in = in;
-        g_target = g_ctx.entry;
+      for (const Call& c : g_calls)
+        if (!c.frame || c.frame == g_frame) call(c.va, c.through ? *(const uint64_t*)c.rcx : c.rcx, c.time);
+      for (size_t k = 0; k < g_handles.size();) {
+        const uint64_t handle = g_handles[k];
+        const uint8_t state = *(const uint8_t*)(handle + kHandleState);
+        if (state == kWaitsRead || state == kWaitsDecode) call(state == kWaitsRead ? kReadStage : kDecodeStage, handle);
+        if (state < kWaitsRead || state > kWaitsDecode) g_handles.erase(g_handles.begin() + (long)k);
+        else ++k;
       }
       if (i && g_ctx.entry == kGraphRun) {
         g_target = kKernelFrame;
         *(uint32_t*)(in.gpr[1] + kGraphWorkers) = 0;  // one frame's setting: the graph takes it and leaves "all workers"
         g_in.gpr[1] = in.gpr[3];  // rcx, rdx: its two arguments, which it holds in rbx and rdi when it calls the graph
         g_in.gpr[2] = in.gpr[7];
+      }
+      if (cpp) {
+        const uint64_t target = g_target;
+        const Cpu call = g_in;
+        if (!Translated(call, target)) {
+          printf("STOP in frame %d: %s\n", g_frame, g_why);
+          PrintCallers();
+          break;
+        }
+        continue;
       }
       *(uint64_t*)slot = (uint64_t)native_leave;
       g_guarded = 1;
@@ -822,7 +929,8 @@ int main(int argc, char** argv) {
     *(uint8_t*)va = hook.byte;
     printf("HOOK %#llx %llu calls\n", (unsigned long long)va, (unsigned long long)hook.hits);
   }
-  if (mode == "run") WriteChanges(dir + "/native_writes.txt", slot);
+  for (const auto& [va, calls] : g_lent_calls) printf("LENT %#llx %llu\n", (unsigned long long)va, (unsigned long long)calls);
+  if (mode == "run" || mode == "model" || cpp) WriteChanges(dir + (cpp ? "/native_cpp.txt" : "/native_writes.txt"), slot);
   if (mode == "check") {
     FILE* f = fopen((dir + "/native_check.txt").c_str(), "w");
     long checked = 0, same = 0;
