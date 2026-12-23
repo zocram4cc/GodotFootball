@@ -197,6 +197,24 @@ class CorpusEntry(unittest.TestCase):
         self.assertFalse(bc.entry_is_valid(dict(doc, decode=[[missing, 0x140001000, "0"]])))
 
 
+    def test_the_systems_files_and_the_ledger_are_no_part_of_an_answer(self):
+        doc = self.record()
+        files = dict(doc["files"], **{"/etc/ld.so.cache": "of another day", "<repo>/tools/dev/ledger/universe.json": "of another batch"})
+        self.assertTrue(bc.entry_is_valid(dict(doc, files=files)))
+
+    def test_a_changed_model_discards_only_the_runs_that_reached_it(self):
+        now = bc.stub_models()
+        va, do = next(iter(now.items()))
+        added = {k: v for k, v in now.items() if k != va}
+        for then in (added, dict(now, **{va: do + " as it was"}), dict(now, **{"1234": do})):
+            changed = int("1234" if "1234" in then else va)
+            doc = dict(self.record(), stubs=bc.models_digest(then), models=then)
+            self.assertTrue(bc.entry_is_valid(doc, lambda: {changed + 1}))
+            self.assertFalse(bc.entry_is_valid(doc, lambda: {changed}))
+            self.assertFalse(bc.entry_is_valid(doc, lambda: None), "a run that kept no addresses may have reached it")
+            self.assertFalse(bc.entry_is_valid({k: v for k, v in doc.items() if k != "models"}, lambda: {changed + 1}))
+
+
 class CorpusKey(unittest.TestCase):
     def test_the_key_is_stable_and_covers_the_args_and_every_input(self):
         inputs = {"image": "a", "spec": "b", "seed": None, "bank": None, "run.py": "c"}

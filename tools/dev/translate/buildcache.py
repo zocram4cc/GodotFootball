@@ -9,8 +9,8 @@ OBJECT_CAP_BYTES, least recently used first (object_trim).
 Record cache (driver.corpus_run): run.py's outputs for one VA. The key is its inputs: the digests of the image, the spec,
 the seed artifact and bank for that VA, the harness interpreter, and the flags. An entry is reused only while every file
 run.py opened still has the digest it had at that open (record_run: an audit hook on open and import, plus the libraries
-the process maps; a file changed while run.py ran leaves no entry), every value run.py took from xlate (capstone_decode per
-call, CCMAP) still computes the same, and the stub models run.py installed (stub_models_digest) are unchanged. xlate.py is
+the process maps, the system's own left out; a file changed while run.py ran leaves no entry), every value run.py took from xlate
+(capstone_decode per call, CCMAP) still computes the same, and no stub model the run reached has changed (models_still_hold). xlate.py is
 not a file dependency: run.py reads it only through those values, so a translator edit that changes neither value hits.
 Entries are trimmed to CORPUS_CAP_BYTES, least recently used first.
 
@@ -37,8 +37,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # run.py reaches the translator only through xlate.capstone_decode and xlate.CCMAP (both recorded by value and recomputed
 # on reuse), so xlate.py, and the flow.py and pdata.py modules it imports, are not file dependencies.
 VALUE_COVERED = frozenset(os.path.join(HERE, n) for n in ("xlate.py", "flow.py", "pdata.py"))
-# run.py reads stubs.json only for its models (stub_models_digest), so the file is not a dependency of its own.
+# run.py reads stubs.json only for its models (stub_models), so the file is not a dependency of its own.
 STUBS_JSON = os.path.join(HERE, "stubs.json")
+# Read, but no part of an answer: stubs.py loads the models (compared by value), pdata.py takes the ledger's function list into the
+# decodes (compared by value), and this file only watches. The system's libraries and /etc are the interpreter's, which the key names:
+# with them as files, /etc/ld.so.cache made every package update of the machine discard every record (23-12-26).
+NO_PART_OF_AN_ANSWER = frozenset([os.path.join(HERE, "buildcache.py"), os.path.join(HERE, "stubs.py"),
+                                  os.path.join(HERE, "..", "ledger", "universe.json"),
+                                  os.path.normpath(os.path.join(HERE, "..", "ledger", "universe.json"))])
+SYSTEM_DIRS = ("/proc/", "/dev/", "/etc/", "/usr/")
 CHUNK_BYTES = 1 << 20
 # A file whose mtime is this close to the moment we read it may be rewritten in the same clock tick (Linux file times
 # come from a coarse clock), so its digest is recomputed, never memoized (the racy-timestamp rule of git's index).
@@ -203,7 +210,7 @@ def corpus_lookup(root, gen):
     gen, it is touched as recently used, and its document (run.py's stdout as "out") is returned. None when none holds."""
     for record in _records(root):
         doc = _read_json(os.path.join(record, "run.json"))
-        if doc is None or not entry_is_valid(doc["deps"]):
+        if doc is None or not entry_is_valid(doc["deps"], lambda: executed_in(record, doc["files"])):
             continue
         try:
             for name in doc["files"]:
@@ -315,7 +322,8 @@ def _abs(path):
 
 
 def _excluded(path):
-    return path.endswith(".pyc") or path in VALUE_COVERED or path == STUBS_JSON or path.startswith(("/proc/", "/dev/"))
+    return (path.endswith(".pyc") or path in VALUE_COVERED or path == STUBS_JSON or path in NO_PART_OF_AN_ANSWER
+            or path.startswith(SYSTEM_DIRS))
 
 
 def _mapped_files():
@@ -432,13 +440,41 @@ def _resolve(path):
     return os.path.join(REPO, path[len(REPO_TAG):]) if path.startswith(REPO_TAG) else path
 
 
-def stub_models_digest(path=STUBS_JSON):
-    """Digest of the stub entries run.py consults: each model (VA and do), which run.py installs in every run, and the
-    models only, since a legacy stub_refs must name one (check_spec_refs). No other stubs.json field or entry reaches a
-    record, so editing one keeps every record."""
+def stub_models(path=STUBS_JSON):
+    """The stub entries run.py consults, {VA: do}: the models, which run.py installs in every run, and the models only, since a legacy
+    stub_refs must name one (check_spec_refs). No other stubs.json field or entry reaches a record, so editing one keeps every
+    record. The keys are text, as JSON keeps them."""
     import stubs
-    table = stubs.load(path)
-    return sha(json.dumps(sorted([va, e["do"]] for va, e in stubs.models(table).items())))
+    return {str(va): e["do"] for va, e in stubs.models(stubs.load(path)).items()}
+
+
+def models_digest(models):
+    return sha(json.dumps(sorted([int(va), do] for va, do in models.items())))
+
+
+def stub_models_digest(path=STUBS_JSON):
+    return models_digest(stub_models(path))
+
+
+def executed_in(record, names):
+    """The addresses the recorded run executed (run.py --trace-addrs), or None when the record holds none."""
+    for name in names:
+        if name.startswith("addrs_"):
+            addrs = _read_json(os.path.join(record, name))
+            return None if addrs is None else {int(a, 16) for a in addrs}
+    return None
+
+
+def models_still_hold(doc, executed):
+    """True when the models are the recorded ones, or when the run executed no address whose model was added, removed or changed since:
+    a model acts only when the run reaches its address."""
+    now = stub_models()
+    if models_digest(now) == doc["stubs"]:
+        return True
+    then, ran = doc.get("models"), executed() if executed else None
+    if then is None or ran is None:
+        return False
+    return not any(int(va) in ran for va in set(now) | set(then) if now.get(va) != then.get(va))
 
 
 def entry_doc(record):
@@ -450,19 +486,19 @@ def entry_doc(record):
     if record["stubs"] is not None and stub_models_digest() != record["stubs"]:
         return None
     return {"files": {_portable(p): d for p, d in files.items()}, "decode": record["decode"],
-            "stubs": record["stubs"], "ccmap": translator_digest()}
+            "stubs": record["stubs"], "models": stub_models() if record["stubs"] is not None else None, "ccmap": translator_digest()}
 
 
-def entry_is_valid(doc):
+def entry_is_valid(doc, executed=None):
     """True while every recorded file (resolved against THIS checkout) has its digest, every recorded decode recomputes,
-    and the stub models and the translator table are unchanged. A recorded input that cannot be recomputed is a miss, never
-    a hit."""
+    the stub models are those the run met (models_still_hold; `executed` gives the addresses it ran) and the translator table is
+    unchanged. A recorded input that cannot be recomputed is a miss, never a hit."""
     try:
-        if any(file_digest(_resolve(p)) != d for p, d in doc["files"].items()):
+        if any(file_digest(_resolve(p)) != d for p, d in doc["files"].items() if not _excluded(_resolve(p))):
             return False
         if any(decode_digest(image, va) != d for image, va, d in doc["decode"]):
             return False
-        if doc["stubs"] is not None and stub_models_digest() != doc["stubs"]:
+        if doc["stubs"] is not None and not models_still_hold(doc, executed):
             return False
         return translator_digest() == doc["ccmap"]
     except Exception:  # noqa: BLE001 - any failure to recompute a recorded input is a miss

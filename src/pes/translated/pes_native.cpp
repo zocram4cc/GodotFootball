@@ -92,12 +92,19 @@ void PesHeap::Attach(PesState& s) {
 // The page's words GF models are the failure slot, the table slot, the init count and the pool table; every other word is PES's
 // own. 0x1436EF2B0 is one: the packer's spin word, 0x80000002 at every proc_ctor entry (CutLane10, pid3148289).
 void PesHeap::CopyPesGlobals(const PesState& s) {
-  auto modelled = [](uint64_t va) {
-    return (va >= kFailHandlerSlotVa && va < kFailHandlerSlotVa + 8) || (va >= kTableSlotVa && va < kTableSlotVa + 8) ||
-           (va >= kInitCountVa && va < kInitCountVa + 8) || (va >= kTableVa && va < kTableVa + kPools * kPoolBytes);
+  static_assert(kFailHandlerSlotVa < kTableSlotVa && kTableSlotVa < kInitCountVa && kInitCountVa < kTableVa);
+  const auto copy = [&](uint64_t from, uint64_t to) {
+    if (const uint8_t* p = s.mem.ReadRun(from, to - from)) {
+      std::memcpy(page_ + (from - kPageVa), p, to - from);
+      return;
+    }
+    for (uint64_t va = from; va < to; ++va) page_[va - kPageVa] = (uint8_t)s.mem.rd(va, 1);
   };
-  for (uint64_t off = 0; off < kPageBytes; ++off)
-    if (!modelled(kPageVa + off)) page_[off] = (uint8_t)s.mem.rd(kPageVa + off, 1);
+  copy(kPageVa, kFailHandlerSlotVa);
+  copy(kFailHandlerSlotVa + 8, kTableSlotVa);
+  copy(kTableSlotVa + 8, kInitCountVa);
+  copy(kInitCountVa + 8, kTableVa);
+  copy(kTableVa + kPools * kPoolBytes, kPageVa + kPageBytes);
 }
 
 PesHeap::Bookkeeping PesHeap::SaveBookkeeping() const {

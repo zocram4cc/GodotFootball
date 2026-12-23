@@ -117,6 +117,23 @@ struct PesMem {
       return flat + (addr - flat_base);
     return nullptr;
   }
+  // The host bytes of [addr, addr + n) when one region answers every one of them, else null: find() alone skips a region that holds
+  // only a part of the range.
+  const uint8_t* ReadRun(uint64_t addr, uint64_t n) const {
+    if (snap) return nullptr;
+    const auto touches = [&](uint64_t base, uint64_t size) { return base < addr + n && addr < base + size; };
+    const auto run = [&](uint64_t base, uint64_t size, const uint8_t* host) {
+      return base <= addr && addr + n <= base + size ? host + (addr - base) : nullptr;
+    };
+    for (const Window& w : services)
+      if (w.rw && touches(w.base, w.size)) return run(w.base, w.size, w.rw);
+    if ((window.ro || window.rw) && touches(window.base, window.size)) return run(window.base, window.size, window.rw ? window.rw : window.ro);
+    for (const auto& r : img)
+      if (touches(r.va, r.bytes.size())) return run(r.va, r.bytes.size(), r.bytes.data());
+    for (const auto& s : segs)
+      if (touches(s.base, s.bytes.size())) return run(s.base, s.bytes.size(), s.bytes.data());
+    return flat && touches(flat_base, flat_size) ? run(flat_base, flat_size, flat) : nullptr;
+  }
   uint8_t* wfind(uint64_t addr, unsigned n) {
     if (uint8_t* p = service_at(addr, n)) return p;
     if (window_hit(addr, n)) return window.rw ? window.rw + (addr - window.base) : nullptr;
@@ -192,15 +209,14 @@ struct PesMem {
   // that made the access. A GF_PES_SURVEY run lists them (pes_survey.hpp); tests log them (tests/pes_engine_fixture.hpp).
   static inline void (*miss)(uint64_t addr, unsigned n, bool write, const void* site) = nullptr;
 
-  // Remembered spans, one per slot of the address's high bits: PES's regions lie in different 4 GiB ranges (GF's VAs: the image 0x1,
-  // the match window 0x20, the heap 0x24, the stack 0x26, the OS arena 0x30), so a call's accesses find their region with one compare.
-  // Only a service and the flat image are remembered: their host bytes do not move while the state lives (a Seg's vector may). A region
-  // added on top of a span already used needs Forget().
+  // Remembered spans, one per slot of the address's MiB: a call's accesses find their region with one compare. Every region a write may
+  // reach is remembered (a service, a writable window, a segment, the flat image): its host bytes do not move while the state lives, so
+  // a segment's vector is never resized once a call has used it. A region added on top of a span already used needs Forget().
   static constexpr unsigned kWidestAccess = 16;
-  static constexpr unsigned kSpanSlots = 8;
+  static constexpr unsigned kSpanSlots = 16;
   struct Span { uint64_t lo = 0, n = 0; uint8_t* host = nullptr; };  // n: the starts from which the widest access still fits
   mutable Span spans[kSpanSlots];
-  static unsigned SpanSlot(uint64_t addr) { return ((addr >> 32) ^ (addr >> 35)) % kSpanSlots; }
+  static unsigned SpanSlot(uint64_t addr) { return ((addr >> 20) ^ (addr >> 32)) % kSpanSlots; }
   uint8_t* Near(uint64_t addr) const {
     const Span& p = spans[SpanSlot(addr)];
     const uint64_t at = addr - p.lo;
@@ -209,7 +225,7 @@ struct PesMem {
   void Forget() { for (Span& p : spans) p = {}; }
   // Remembers the region that answers addr, cut to the addresses no region before it in the lookup order holds.
   void Remember(uint64_t addr) const {
-    if (snap || !img.empty()) return;
+    if (snap) return;
     uint64_t lo = 0, hi = ~0ULL;
     const auto keep = [&](uint64_t base, uint64_t size, uint8_t* host) {
       lo = std::max(lo, base);
@@ -226,12 +242,40 @@ struct PesMem {
       if (!w.rw) continue;
       if (!cut(w.base, w.size)) return keep(w.base, w.size, w.rw);
     }
-    if ((window.ro || window.rw) && !cut(window.base, window.size)) return;
+    if ((window.ro || window.rw) && !cut(window.base, window.size)) {
+      if (window.rw) keep(window.base, window.size, window.rw);
+      return;
+    }
+    for (const auto& r : img)
+      if (!cut(r.va, r.bytes.size())) return;  // read-only: a write there goes to the region below
     for (const Seg& s : segs)
-      if (!cut(s.base, s.bytes.size())) return;
+      if (!cut(s.base, s.bytes.size())) return keep(s.base, s.bytes.size(), const_cast<uint8_t*>(s.bytes.data()));
     if (flat && flat_base <= addr && addr - flat_base < flat_size) keep(flat_base, flat_size, flat);
   }
-  bool InFlat(const uint8_t* p) const { return flat && (uint64_t)(p - flat) < flat_size; }
+
+  // n one-byte copies (the translated memcpy and memmove), lowest address first, or highest first when `down`. One block when both sides
+  // lie in a remembered region and the order cannot show; else byte by byte.
+  void wcopy(uint64_t dst, uint64_t src, uint64_t n, bool down) {
+    const bool overtakes = dst > src && dst - src < n;  // an upward copy would read bytes it has written
+    if (n > 0 && overtakes == down && !wlog && !readLog && !snap) {
+      const auto run = [&](uint64_t addr) -> uint8_t* {
+        if (!Near(addr) && find(addr, 1)) Remember(addr);
+        const Span& p = spans[SpanSlot(addr)];
+        const uint64_t at = addr - p.lo;
+        return at < p.n && n <= p.n - at ? p.host + at : nullptr;
+      };
+      uint8_t* to = run(dst);
+      const uint8_t* from = run(src);
+      if (to && from) {
+        std::memmove(to, from, n);
+        return;
+      }
+    }
+    if (down)
+      for (uint64_t i = n; i-- > 0;) wr(dst + i, rd(src + i, 1), 1);
+    else
+      for (uint64_t i = 0; i < n; ++i) wr(dst + i, rd(src + i, 1), 1);
+  }
 
   // One function per width, called and not inlined: the check in line at each of the layer's 362,000 accesses made the layer
   // 71 MB (42 MB before) and its build 518 s of CPU (210 s before). `site` is the access's return address, for a miss.
@@ -277,7 +321,7 @@ struct PesMem {
     uint64_t v = 0;
     if (p) {
       std::memcpy(&v, p, n);
-      if (InFlat(p)) Remember(addr);
+      Remember(addr);
     } else if (miss) {
       miss(addr, n, false, site);
     }
@@ -301,7 +345,7 @@ struct PesMem {
     if (uint8_t* p = wfind(addr, n)) {
       std::memcpy(p, &v, n);
       log_bytes(addr, v, n);
-      if (InFlat(p)) Remember(addr);
+      Remember(addr);
     } else if (miss) {
       miss(addr, n, true, site);
     }
@@ -360,6 +404,7 @@ struct PesState {
   uint64_t rd(uint64_t a, unsigned n) const { return mem.rd(a, n); }
   void wr(uint64_t a, uint64_t v, unsigned n) { mem.wr(a, v, n); }
   void fill(uint64_t a, uint8_t c, uint64_t n) { mem.wfill(a, c, n); }
+  void copy(uint64_t dst, uint64_t src, uint64_t n, bool down = false) { mem.wcopy(dst, src, n, down); }
   float rdf(uint64_t a) const { return mem.rdf(a); }
   void wrf(uint64_t a, float f) { mem.wrf(a, f); }
   double rdd(uint64_t a) const { return mem.rdd(a); }
@@ -472,7 +517,7 @@ struct PesState {
     if (!(d >= -9223372036854775808.0 && d < 9223372036854775808.0)) return (int64_t)0x8000000000000000ull;
     return (int64_t)d;
   }
-  bool cond(const char* cc) const;
+  [[gnu::always_inline]] bool cond(const char* cc) const;  // cc is a literal: folds to its flags
 };
 
 // Canonical translated-function signature. Reads entry gpr/xmm, runs, leaves
