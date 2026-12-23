@@ -1,6 +1,6 @@
 # The library of a whole PES frame, from one command
 
-`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (67,797 on 23-12-26),
+`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (68,057 on 23-12-26),
 translated to C++ from the user's own image and compiled. The library and the C++ hold constants of that image: they stay in a build directory.
 
 ```
@@ -32,10 +32,10 @@ A function that `CMakeLists.txt` wraps (`--wrap`) is a unit of its own: the link
 file is opened) beside its caller, a goal's scene never got its files and the match ran differently from the next scene on. The list of wraps is
 read from `CMakeLists.txt`, so a new one needs a new library: build it from the checkout that holds the wrap.
 
-Every function is a weak symbol: a program that defines `pes_fn_<VA>` itself has its own in place of PES's, for every caller, with nothing named
-in the build. The mark is in the generated text, not put on by `objcopy` afterwards: clang++ at -O1 inlines a small function into the
-callers of its unit and drops calls of an empty one, and those callers would keep PES's. A function translated twice gives no link error any more;
-`layer_list.py` refuses a list that names an address twice.
+A function that `pes_match` defines itself (`void pes_fn_<VA>(PesState& s) {` in apps/, or `PES_REPLACE` in a `src/pes/*/pes_adapter.cpp`) is made
+a weak symbol: the program's own is then everybody's. Only those: any other function defined twice stays a link error. The mark is in the
+generated text, not put on by `objcopy` afterwards: clang++ at -O1 inlines a small function into the callers of its unit and drops calls of an
+empty one, and those callers would keep PES's. PES's version stays in the library as `pes_generated_<VA>`, for the check builds.
 
 ## Time and size
 
@@ -43,13 +43,13 @@ Ryzen 7 5800X3D, 5 jobs, `nice`, other work on the machine:
 
 | run | time | compiled |
 |---|---|---|
+| clean directory, 68,057 functions | 364 s | 1,048 of 1,048 units |
 | clean directory, 67,035 functions | 320 s | 1,026 of 1,026 units |
 | nothing changed | 0.4 s | 0 |
 | 179 addresses more | 199 s | 30 of 1,030 units |
-| every unit's text changed, 67,797 functions | 310 s | 1,043 of 1,044 units |
 
 Any change of the list or the translator translates everything again; the dispatch table alone compiles for about 100 s on one core. The library
-is 208 MB, the directory about 1 GB. An interrupted run keeps the units it finished compiling; an interrupted translation starts over.
+is 211 MB, the directory about 1 GB. An interrupted run keeps the units it finished compiling; an interrupted translation starts over.
 
 ## A new address
 
@@ -69,12 +69,30 @@ translator lacks) is named and left out.
 Known limit: a direct call to a function outside the set is written without its return address, so a match that grows one there runs on with a
 shifted stack. In a list closed over calls, as these tools keep it, no such call exists; deleting a called function from the list makes one.
 
+## Code by hand in the place of PES's
+
+`src/pes/ball_flight` is the first subsystem written by hand to be read and changed. Its 3 entry points take the place of 22 functions: the 3, and
+19 that only they reached (2,735 generated lines; 620 by hand, structs and adapter included). How it went, for the next one:
+
+- Cut where PES calls in, not function by function. The track's 16 small virtual methods, their loop and their objects on the stack became one loop.
+  The callers and the tables of pointers say what else reaches a function; one that is reached from elsewhere stays.
+- Read the instructions, not the generated text or a decompiler's: they are shorter, and the order of the operations is in them. docs/re had the
+  offsets and the game's own names for the constants (its developer loader reads them from JSON); where two reports name a table differently, how the code uses it decides.
+- What has to be kept for equal bits: the order of every sum and product, a value divided and multiplied by the same number, a speed worked out
+  again from the distance, and `x + 0` (it turns -0 into 0). What can go: everything on the stack, copies, `x - 0`.
+- Compare on random states before the match. A match reaches what it happens to reach; the random check takes seconds, runs every line (gcov) and needs
+  no recorded state. Both need PES's memory behind the arguments, so list what the function follows (globals, registries) first.
+- Good next ones have few entry points, write to few records and call nothing of PES. Code that calls back into PES needs those calls made
+  through the state as PES makes them, which the check does not yet show an example of.
+
 ## Checked, 23-12-26
 
 - The `pes_fn_` symbols of the library are the list, each defined once (`nm`).
-- With weak functions, and with twelve functions taken from the list and eight grown back while the match ran: 2,000 frames equal again.
+- With twelve functions taken from the list and eight grown back while the match ran: 2,000 frames equal again.
 - `pes_match` of 01bf26ddb, linked with this library and with the hand-made one of 19:32, from the same state: 2,000 frames, the same bytes except
   `MatchDebug::frame_ms`, the measured time of the frame, which differs between two runs of one program too.
+- The ball by hand: 2,000 frames equal; `pes_match_check` 18,217 calls, `pes_ball_flight_check` 2,100,000, none differing. With twice the air's
+  density the check names the differences, and the ball flies another path.
 - 372 functions have another text than in the hand-made layer, all in one way: a jump written there as missing is a call here, because its
   target was translated later. `pes_match` sent those through the dispatch table to the same function.
 
