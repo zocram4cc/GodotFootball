@@ -5,6 +5,7 @@
 // tonemapper stays LINEAR here.
 
 #include "gdext/pes_lighting.hpp"
+#include <algorithm>
 #include <cmath>
 
 #include <godot_cpp/classes/compositor.hpp>
@@ -116,29 +117,25 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   const int useHour = s.overrideDateTime ? s.dateTimeHour : span.startHour;
   const int useMinute = s.overrideDateTime ? s.dateTimeMinute : span.startMinute;
 
-  // The sun: direction from the §3.3 fit, colour from the .atsh light colour for this time, peak
-  // π·skyColorSunScale (sun-radiance §1.2), off when the span disables it. Its basis −Z is the
-  // light direction (report §3.3).
-  const pes::Vec3 toSun = pes::SunToDirection(rig->atmosphere, useHour, useMinute);
+  // The sun, off when the span disables it. Its basis −Z is the light direction.
+  const pes::Vec3 toSun = pes::KeyLightToDirection(rig->atmosphere, useHour, useMinute);
   const pes::Vec3 lightDir = {-toSun.x, -toSun.y, -toSun.z};
   const double fade = pes::SunHorizonFade(lightDir);
   const bool sunOn = s.sunLightMode != pes::LightSettings::SUN_DISABLE && fade > 0;
   const std::optional<pes::AtshTable> atsh = pes::LoadAtsh(library->vfs(), stadium_id, rain, &err);
   const pes::Vec3 sunColour =
-      pes::SunColour(rig->atmosphere, atsh ? &*atsh : nullptr, rain, useHour, useMinute);
+      pes::SunColour(s, atsh ? &*atsh : nullptr, rain, useHour, useMinute);
   ClearChildren(this);
 
   DirectionalLight3D* sun = memnew(DirectionalLight3D);
   sun->set_name("Sun");
   sun->set_transform(Transform3D(Basis().looking_at(Vector3(lightDir.x, lightDir.y, lightDir.z)),
                                  Vector3()));
-  // The sun's radiance on PES's shaders is albedo·cb3[1]·NdotL with cb3[1] = I·π·S·chroma (sun-radiance
-  // §1.2, §1.6), and the custom light() path has no 1/π (measured 21-10-26 on a white plane: lux 0.25 gives
-  // 0.250; StandardMaterial3D gives lux/π). So the lux stays sunLux·fade and the π·S is in the colour.
-  sun->set("light_intensity_lux", float(s.sunLux * fade));
-  // Godot decodes a light colour from sRGB (measured 21-10-26: colour 0.5 gives 0.214 of the output on the
-  // custom path too), so the linear PES colour is encoded first.
-  sun->set_color(Color(sunColour.x, sunColour.y, sunColour.z).linear_to_srgb());
+  // pes_light.gdshaderinc has no 1/π, as PES's shaders, so the light carries PES's colour as it is: its largest channel in
+  // the lux, the ratios in the colour. Godot decodes a light colour from sRGB (measured), so the ratios are encoded.
+  const float peak = std::max({sunColour.x, sunColour.y, sunColour.z, 1e-6f});
+  sun->set("light_intensity_lux", peak);
+  sun->set_color(Color(sunColour.x / peak, sunColour.y / peak, sunColour.z / peak).linear_to_srgb());
   sun->set("light_angular_distance", 2.0f);  // Fox's 1° disk radius (§3.3)
   sun->set_shadow(true);
   sun->set("directional_shadow_mode", DirectionalLight3D::SHADOW_PARALLEL_4_SPLITS);
