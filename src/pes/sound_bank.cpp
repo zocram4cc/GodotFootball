@@ -31,6 +31,9 @@ constexpr uint32_t kPlayAll = 0, kPlayInTurn = 1, kPlayRandomNoRepeat = 4, kPlay
 // The selector labels of an ordinary match (PES2021.acf SelectorTable: Match_Cheer, Weather).
 constexpr const char* kSelected[] = {"Normal", "Fine"};
 constexpr uint32_t kNoteOn = 2000, kWait = 2001, kNoteOnWithNo = 2003, kEnd = 0;  // 2003: the note and its number
+// The commands that set where a wave goes: volume (hundredths), category ids, a bus send (bus, ten-thousandths).
+constexpr uint32_t kCategory = 65, kVolume = 87, kBusSend = 111;
+constexpr float kVolumeUnit = 0.01f, kSendUnit = 0.0001f;
 
 constexpr int kSubframes = 8, kBands = 128, kBlockSamples = kSubframes * kBands;
 
@@ -359,13 +362,33 @@ bool SoundBank::Open(std::vector<uint8_t> acb, std::vector<uint8_t> awb, std::st
   track_.Parse(header.Data(0, "TrackTable"));
   if (!event_.Parse(header.Data(0, "TrackEventTable"))) event_.Parse(header.Data(0, "CommandTable"));
   strings_.Parse(header.Data(0, "StringValueTable"));
+  synthCommands_.Parse(header.Data(0, "SynthCommandTable"));
+  sequenceCommands_.Parse(header.Data(0, "SeqCommandTable"));
+  trackCommands_.Parse(header.Data(0, "TrackCommandTable"));
   if (const auto memory = header.Data(0, "AwbFile"); !memory.empty() && !ParseArchive(memory, &memory_)) return fail("a bad embedded awb");
   if (!awb_.empty() && !ParseArchive(awb_, &stream_)) return fail("a bad awb");
   for (uint32_t i = 0; i < names.rows; ++i) cues_[names.Str(i, "CueName")] = names.Int(i, "CueIndex");
   return true;
 }
 
-void SoundBank::Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms, int depth, std::vector<Wave>* out) const {
+void SoundBank::Apply(const Table& commands, uint32_t row, SoundRoute* route) {
+  if (row >= commands.rows) return;
+  const auto data = commands.Data(row, "Command");
+  for (size_t i = 0; i + 3 <= data.size();) {
+    const uint32_t code = Be(&data[i], 2), size = data[i + 2];
+    if (code == kEnd || i + 3 + size > data.size()) return;
+    const uint8_t* v = &data[i + 3];
+    if (code == kVolume && size == 2) route->volume *= float(Be(v, 2)) * kVolumeUnit;
+    if (code == kCategory)
+      for (uint32_t c = 0; c + 4 <= size; c += 4)
+        if (const uint32_t id = Be(v + c, 4); std::find(route->categories.begin(), route->categories.end(), id) == route->categories.end())
+          route->categories.push_back(id);
+    if (code == kBusSend && size == 4) route->sends.emplace_back(int(Be(v, 2)), float(Be(v + 2, 2)) * kSendUnit);
+    i += 3 + size;
+  }
+}
+
+void SoundBank::Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms, int depth, SoundRoute route, std::vector<Wave>* out) const {
   if (depth > 8) return;
   if (kind == kRefWave) {
     if (index >= wave_.rows) return;
@@ -373,19 +396,21 @@ void SoundBank::Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms,
     const Archive& archive = streams ? stream_ : memory_;
     const uint32_t id = wave_.Int(index, streams ? "StreamAwbId" : "MemoryAwbId", wave_.Int(index, "Id"));
     if (const auto found = archive.find(id); found != archive.end())
-      out->push_back({delay_ms, id | (streams ? 1u << 16 : 0u), found->second});
+      out->push_back({delay_ms, id | (streams ? 1u << 16 : 0u), found->second, std::move(route)});
     return;
   }
   // The children of a synth or a sequence, and how many of them one play takes.
-  struct Child { uint32_t kind, index; int delay_ms; };
+  struct Child { uint32_t kind, index; int delay_ms; uint32_t track = ~0u; };
   std::vector<Child> children;
   uint32_t type = kPlayAll;
   if (kind == kRefSynth && index < synth_.rows) {
     type = synth_.Int(index, "Type");
+    Apply(synthCommands_, synth_.Int(index, "CommandIndex", ~0u), &route);
     const auto items = synth_.Data(index, "ReferenceItems");
     for (size_t i = 0; i + 4 <= items.size(); i += 4) children.push_back({Be(&items[i], 2), Be(&items[i + 2], 2), 0});
   } else if ((kind == kRefSequence || kind == kRefRegion) && index < sequence_.rows) {
     type = sequence_.Int(index, "Type");
+    Apply(sequenceCommands_, sequence_.Int(index, "CommandIndex", ~0u), &route);
     const auto tracks = sequence_.Data(index, "TrackIndex");
     for (size_t t = 0; t < sequence_.Int(index, "NumTracks") && 2 * t + 2 <= tracks.size(); ++t) {
       const auto commands = event_.Data(track_.Int(Be(&tracks[2 * t], 2), "EventIndex", ~0u), "Command");
@@ -401,7 +426,7 @@ void SoundBank::Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms,
         if (code == kEnd || i + 3 + size > commands.size()) break;
         if (code == kWait && size == 4) delay += int(Be(&commands[i + 3], 4));
         if ((code == kNoteOn && size == 4) || (code == kNoteOnWithNo && size == 6)) {
-          children.push_back({Be(&commands[i + 3], 2), Be(&commands[i + 5], 2), delay});
+          children.push_back({Be(&commands[i + 3], 2), Be(&commands[i + 5], 2), delay, Be(&tracks[2 * t], 2)});
           break;  // ponytail: one note a track, which is all this game's effect banks write
         }
         i += 3 + size;
@@ -409,19 +434,79 @@ void SoundBank::Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms,
     }
   }
   if (children.empty()) return;
+  const auto play = [&](const Child& c, uint32_t next) {
+    SoundRoute to = route;
+    if (c.track != ~0u) Apply(trackCommands_, track_.Int(c.track, "CommandIndex", ~0u), &to);
+    Walk(c.kind, c.index, next, delay_ms + c.delay_ms, depth + 1, std::move(to), out);
+  };
   if (type >= kPlayInTurn && type <= kPlayRandomNoRepeat) {
-    const Child c = children[pick % children.size()];
-    Walk(c.kind, c.index, pick / uint32_t(children.size()), delay_ms + c.delay_ms, depth + 1, out);
+    play(children[pick % children.size()], pick / uint32_t(children.size()));
     return;
   }
-  for (const Child& c : children) Walk(c.kind, c.index, pick, delay_ms + c.delay_ms, depth + 1, out);
+  for (const Child& c : children) play(c, pick);
 }
 
 std::vector<SoundBank::Wave> SoundBank::Cue(const std::string& name, uint32_t pick) const {
   std::vector<Wave> out;
   if (const auto found = cues_.find(name); found != cues_.end())
-    Walk(cue_.Int(found->second, "ReferenceType"), cue_.Int(found->second, "ReferenceIndex"), pick, 0, 0, &out);
+    Walk(cue_.Int(found->second, "ReferenceType"), cue_.Int(found->second, "ReferenceIndex"), pick, 0, 0, {}, &out);
   return out;
+}
+
+bool SoundMix::Open(std::vector<uint8_t> acf, std::string* error) {
+  const auto fail = [&](const char* what) {
+    if (error) *error = std::string("PES2021.acf: ") + what;
+    return false;
+  };
+  SoundBank::Table header, categories, commands, buses, links, settings;
+  if (!header.Parse(acf) || header.rows != 1) return fail("not an acf");
+  if (!categories.Parse(header.Data(0, "CategoryTable")) || !commands.Parse(header.Data(0, "CommandTable")) ||
+      !buses.Parse(header.Data(0, "BusTable")) || !links.Parse(header.Data(0, "BusLinkTable")) ||
+      !settings.Parse(header.Data(0, "DspSettingTable")) || settings.rows == 0)
+    return fail("no category or bus tables");
+  categories_.clear();
+  for (uint32_t i = 0; i < categories.rows; ++i) {
+    SoundRoute route;
+    SoundBank::Apply(commands, categories.Int(i, "CommandIndex", ~0u), &route);
+    categories_[categories.Int(i, "Id")] = route.volume;
+  }
+  const uint32_t first = settings.Int(0, "StartIndex"), count = settings.Int(0, "NumBuses");
+  std::vector<float> volume(count, 0.0f);
+  for (uint32_t i = 0; i < count && first + i < buses.rows; ++i) {
+    uint8_t type = 0;
+    const uint8_t* v = buses.Value(first + i, "Volume", &type);
+    const uint32_t bits = v ? Be(v, 4) : 0;
+    std::memcpy(&volume[i], &bits, 4);
+  }
+  // A bus reaches the output itself (bus 0) or through its strongest link.
+  buses_.assign(count, 0.0f);
+  if (count == 0) return fail("no buses");
+  buses_[0] = volume[0];
+  for (uint32_t pass = 0; pass < count; ++pass)
+    for (uint32_t i = 1; i < count; ++i) {
+      const uint32_t from = buses.Int(first + i, "StartBusLinkIndex"), n = buses.Int(first + i, "NumBusLinks");
+      for (uint32_t l = from; l < from + n && l < links.rows; ++l) {
+        const uint32_t to = links.Int(l, "SendBusNo");
+        uint8_t type = 0;
+        const uint8_t* v = links.Value(l, "SendLevel", &type);
+        const uint32_t bits = v ? Be(v, 4) : 0;
+        float level = 0;
+        std::memcpy(&level, &bits, 4);
+        if (to < count) buses_[i] = std::max(buses_[i], volume[i] * level * buses_[to]);
+      }
+    }
+  return true;
+}
+
+float SoundMix::Gain(const SoundRoute& route) const {
+  float gain = route.volume;
+  for (const uint32_t id : route.categories)
+    if (const auto found = categories_.find(id); found != categories_.end()) gain *= found->second;
+  float path = 0;
+  for (const auto& [bus, level] : route.sends)
+    if (bus >= 0 && size_t(bus) < buses_.size()) path = std::max(path, level * buses_[bus]);
+  if (route.sends.empty() && !buses_.empty()) path = buses_[0];
+  return gain * path;
 }
 
 }  // namespace pes

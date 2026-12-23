@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <cstring>
+
 #include "pes/sound_bank.hpp"
 
 namespace {
@@ -89,17 +91,33 @@ Bytes Items(std::initializer_list<uint16_t> values) {
 
 // Cue "KICK" -> sequence -> one track that waits 100 ms and plays a synth of one wave in the embedded archive.
 Bytes Acb() {
+  // the sequence's: volume 50 of 100, category 9, sent to bus 1 whole
+  const Bytes route = {0x00, 87, 2, 0, 50, 0x00, 65, 4, 0, 0, 0, 9, 0x00, 111, 4, 0, 1, 0x27, 0x10, 0, 0, 0};
   const Bytes command = {0x07, 0xD1, 4, 0, 0, 0, 100, 0x07, 0xD0, 4, 0, 2, 0, 0, 0, 0, 0};
   return Utf({{"CueNameTable", 0xB}, {"CueTable", 0xB}, {"SequenceTable", 0xB}, {"TrackTable", 0xB}, {"TrackEventTable", 0xB},
-              {"SynthTable", 0xB}, {"WaveformTable", 0xB}, {"AwbFile", 0xB}},
+              {"SynthTable", 0xB}, {"WaveformTable", 0xB}, {"AwbFile", 0xB}, {"SeqCommandTable", 0xB}},
              {{{.data = Utf({{"CueName", 0xA}, {"CueIndex", 2}}, {{{.text = "KICK"}, {.number = 0}}})},
                {.data = Utf({{"ReferenceType", 0}, {"ReferenceIndex", 2}}, {{{.number = 3}, {.number = 0}}})},
-               {.data = Utf({{"Type", 0}, {"NumTracks", 2}, {"TrackIndex", 0xB}}, {{{.number = 0}, {.number = 1}, {.data = Items({0})}}})},
+               {.data = Utf({{"Type", 0}, {"NumTracks", 2}, {"TrackIndex", 0xB}, {"CommandIndex", 2}},
+                            {{{.number = 0}, {.number = 1}, {.data = Items({0})}, {.number = 0}}})},
                {.data = Utf({{"EventIndex", 2}}, {{{.number = 0}}})},
                {.data = Utf({{"Command", 0xB}}, {{{.data = command}}})},
                {.data = Utf({{"Type", 0}, {"ReferenceItems", 0xB}}, {{{.number = 0}, {.data = Items({1, 0})}}})},
                {.data = Utf({{"MemoryAwbId", 2}, {"Streaming", 0}}, {{{.number = 7}, {.number = 0}}})},
-               {.data = Afs2(SilentHca())}}});
+               {.data = Afs2(SilentHca())},
+               {.data = Utf({{"Command", 0xB}}, {{{.data = route}}})}}});
+}
+
+// Category 9 at 80 of 100; bus 0 (master) at 0.5, bus 1 at 1 and linked into it.
+Bytes Acf() {
+  const auto bits = [](float v) { uint32_t u; std::memcpy(&u, &v, 4); return u; };
+  return Utf({{"CategoryTable", 0xB}, {"CommandTable", 0xB}, {"BusTable", 0xB}, {"BusLinkTable", 0xB}, {"DspSettingTable", 0xB}},
+             {{{.data = Utf({{"Id", 4}, {"CommandIndex", 2}}, {{{.number = 9}, {.number = 0}}})},
+               {.data = Utf({{"Command", 0xB}}, {{{.data = Bytes{0x00, 87, 2, 0, 80}}}})},
+               {.data = Utf({{"Volume", 8}, {"StartBusLinkIndex", 2}, {"NumBusLinks", 2}},
+                            {{{.number = bits(0.5f)}, {.number = 0}, {.number = 0}}, {{.number = bits(1.0f)}, {.number = 0}, {.number = 1}}})},
+               {.data = Utf({{"SendBusNo", 2}, {"SendLevel", 8}}, {{{.number = 0}, {.number = bits(1.0f)}}})},
+               {.data = Utf({{"StartIndex", 2}, {"NumBuses", 2}}, {{{.number = 0}, {.number = 2}}})}}});
 }
 
 TEST(PesSoundBank, ACueLeadsToItsWaveAfterItsDelay) {
@@ -115,6 +133,17 @@ TEST(PesSoundBank, ACueLeadsToItsWaveAfterItsDelay) {
   EXPECT_EQ(pcm->rate, 48000);
   EXPECT_EQ(pcm->channels, 1);
   EXPECT_EQ(pcm->samples.size(), 1024u - 128u);  // a block, less the encoder's delay
+}
+
+TEST(PesSoundBank, TheMixerTakesTheCuesVolumeItsCategoryAndItsBus) {
+  pes::SoundBank bank;
+  pes::SoundMix mix;
+  std::string error;
+  ASSERT_TRUE(bank.Open(Acb(), {}, &error)) << error;
+  ASSERT_TRUE(mix.Open(Acf(), &error)) << error;
+  const auto waves = bank.Cue("KICK", 0);
+  ASSERT_EQ(waves.size(), 1u);
+  EXPECT_NEAR(mix.Gain(waves[0].route), 0.5f * 0.8f * 0.5f, 1e-6f);
 }
 
 TEST(PesSoundBank, ATruncatedBankIsRefused) {
