@@ -111,6 +111,7 @@ struct PesHeap {
 // object, rdx = size (alloc) or pointer (free, owns), r8 = alignment; the answer is rax. They need s.heap attached.
 void pes_native_heap_alloc(PesState& s);
 void pes_native_heap_free(PesState& s);
+uint64_t pes_native_block(PesState& s, uint64_t bytes, uint64_t align);  // one block from the same place
 void pes_native_heap_owns(PesState& s);
 void pes_native_heap_trim(PesState& s);
 // 0x14159F8B0, the packer-protected spin-lock acquire (rcx = the lock word; decode in stubs.json native_services).

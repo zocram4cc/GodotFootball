@@ -533,13 +533,15 @@ constexpr uint64_t kFlagsOff = 0x2C0, kTickOff = 0x2C4, kRateOff = 0x2C8, kModeO
 constexpr uint64_t kVectorCapacity = 2, kVectorElementBytes = 8;
 }  // namespace
 
+// A program that keeps PES's memory itself (apps/pes_match.cpp) defines its own.
+[[gnu::weak]] uint64_t pes_native_block(PesState& s, uint64_t bytes, uint64_t align) { return HeapOf(s).Alloc(bytes, align); }
+
 void pes_service_anime_singleton(PesState& s) {
   // The wrapper's guard (0x141AEB7D1): a created singleton stands.
   if (s.rd(kSingletonGlobalVa, 8) != 0) return;
-  PesHeap& heap = HeapOf(s);
   // The wrapper passes its ecx on as the setter's edx: the mode (0 at the match load).
   const uint64_t mode = s.gpr[1] & 0xFFFFFFFFu;
-  const uint64_t obj = heap.Alloc(kSingletonBytes, kAllocAlign);
+  const uint64_t obj = pes_native_block(s, kSingletonBytes, kAllocAlign);
   if (!obj) return;  // the wrapper skips the setter when the allocation returns 0 (0x141AEB7F8)
   s.wr(obj, kSingletonVtableVa, 8);
   s.wr(obj + kCountOff, 0, 4);
@@ -548,7 +550,7 @@ void pes_service_anime_singleton(PesState& s) {
   const uint64_t slots[] = {0x20, kDriverOff, 0x30, 0x38, 0x40, 0x48, 0x50, 0x58, 0x70, 0x2D0};
   for (uint64_t off : slots) s.wr(obj + off, 0, 8);
   // +0x60..+0x68: the setter reserves two elements (0x141AEAA3B) and stores two null elements in its loop (0x141AEAC10).
-  const uint64_t elements = heap.Alloc(kVectorCapacity * kVectorElementBytes, kAllocAlign);
+  const uint64_t elements = pes_native_block(s, kVectorCapacity * kVectorElementBytes, kAllocAlign);
   if (!elements) Die("anime singleton: the vector's elements; the arena is full; bytes", kVectorCapacity * kVectorElementBytes);
   s.wr(obj + kVectorCountOff, kVectorCapacity, 4);
   s.wr(obj + kVectorCapOff, kVectorCapacity, 4);
@@ -594,7 +596,7 @@ void pes_service_anime_singleton(PesState& s) {
   s.wr(obj + kModeOff, mode, 4);
   // The +0x28 record (0x141AEB013..0x141AEB0D7): its zero fill of [+0x44, +0x6A4) is the setter's call 0x1415A1720(+0x44, 0, 0x660),
   // which is not part of GF and is modelled here as the zeros it leaves, by its arguments.
-  const uint64_t driver = heap.Alloc(kDriverBytes, kAllocAlign);
+  const uint64_t driver = pes_native_block(s, kDriverBytes, kAllocAlign);
   if (driver) {
     s.wr(driver, kDriverVtableVa, 8);
     s.wr(driver + 8, 1, 4);

@@ -357,6 +357,78 @@ void InitializeLock(PesState& s) {
   s.gpr[RAX] = 1;
 }
 void Yes(PesState& s) { s.gpr[RAX] = 1; }
+void Modf(PesState& s) {  // (x, where the whole part goes): the rest
+  double whole;
+  const double rest = std::modf(s.x_f64(0), &whole);
+  std::memcpy(reinterpret_cast<void*>(s.gpr[RDX]), &whole, sizeof whole);
+  s.set_x_f64(0, rest);
+}
+void Frexp(PesState& s) {  // (x, where the exponent goes): the mantissa
+  int exponent;
+  s.set_x_f64(0, std::frexp(s.x_f64(0), &exponent));
+  s.wr(s.gpr[RDX], uint32_t(exponent), 4);
+}
+// qsort(base, count, width, compare), compare a function of PES's. ucrtbase's own steps (a quicksort around the middle of three, short stretches by choosing
+// the greatest), because the order in which equal entries end up depends on them.
+struct Sorter {
+  PesState& s;
+  uint64_t width, compare;
+  int Compare(uint64_t a, uint64_t b) {
+    constexpr uint64_t kCall_bytes = 0x40;  // the return address and the callee's room for its arguments, kept on a boundary of 16
+    s.gpr[RSP] -= kCall_bytes;
+    s.wr(s.gpr[RSP], 0, 8);
+    s.gpr[RCX] = a, s.gpr[RDX] = b;
+    pes_dispatch_lookup(compare).fn(s);
+    s.gpr[RSP] += kCall_bytes;
+    return int(uint32_t(s.gpr[RAX]));
+  }
+  void Swap(uint64_t a, uint64_t b) {
+    if (a != b) std::swap_ranges(reinterpret_cast<char*>(a), reinterpret_cast<char*>(a) + width, reinterpret_cast<char*>(b));
+  }
+  void Sort(uint64_t lo, uint64_t hi) {  // the first and the last entry
+    constexpr uint64_t kShort = 8;
+    const uint64_t count = (hi - lo) / width + 1;
+    if (count <= kShort) {
+      for (; hi > lo; hi -= width) {
+        uint64_t greatest = lo;
+        for (uint64_t p = lo + width; p <= hi; p += width)
+          if (Compare(p, greatest) > 0) greatest = p;
+        Swap(greatest, hi);
+      }
+      return;
+    }
+    uint64_t mid = lo + count / 2 * width;
+    if (Compare(lo, mid) > 0) Swap(lo, mid);
+    if (Compare(lo, hi) > 0) Swap(lo, hi);
+    if (Compare(mid, hi) > 0) Swap(mid, hi);
+    uint64_t low = lo, high = hi;
+    for (;;) {
+      if (mid > low) do low += width; while (low < mid && Compare(low, mid) <= 0);
+      if (mid <= low) do low += width; while (low <= hi && Compare(low, mid) <= 0);
+      do high -= width; while (high > mid && Compare(high, mid) > 0);
+      if (high < low) break;
+      Swap(low, high);
+      if (mid == high) mid = low;
+    }
+    high += width;
+    if (mid < high) do high -= width; while (high > mid && Compare(high, mid) == 0);
+    if (mid >= high) do high -= width; while (high > lo && Compare(high, mid) == 0);
+    if (lo < high) Sort(lo, high);
+    if (low < hi) Sort(low, hi);
+  }
+};
+void Qsort(PesState& s) {
+  const uint64_t base = s.gpr[RCX], count = s.gpr[RDX], width = s.gpr[8];
+  if (count > 1 && width) Sorter{s, width, s.gpr[9]}.Sort(base, base + width * (count - 1));
+}
+void Ldexp(PesState& s) { s.set_x_f64(0, std::ldexp(s.x_f64(0), int(uint32_t(s.gpr[RDX])))); }
+// Of these the last bit can differ from ucrtbase's; none has been asked for in a match so far.
+template <float (*kOf)(float)>
+void OfFloat(PesState& s) { s.set_x_f32(0, kOf(s.x_f32(0))); }
+template <float (*kOf)(float, float)>
+void OfFloats(PesState& s) { s.set_x_f32(0, kOf(s.x_f32(0), s.x_f32(1))); }
+template <double (*kOf)(double)>
+void OfDouble(PesState& s) { s.set_x_f64(0, kOf(s.x_f64(0))); }
 void LocalTime(PesState& s) {  // rcx: a SYSTEMTIME; the date on the match's record (0x14213A420)
   timespec now;
   clock_gettime(CLOCK_REALTIME, &now);
@@ -418,7 +490,9 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x142530070, Atol},   {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
     {0x142530198, Fmodf},  {0x1425301E0, Pow},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
     {0x1425305B0, Isdigit}, {0x1425305B8, Isalpha}, {0x142530608, Iscntrl},
-    {0x14252F390, Sleep},  {0x15B960E20, Sleep}, {0x15B960F00, Chkstk}, {0x14252F418, LocalTime}, {0x15B960B20, LocalTime}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
+    {0x14252F390, Sleep},  {0x15B960E20, Sleep}, {0x15B960F00, Chkstk}, 
+    {0x142530250, Modf}, {0x15B960300, Modf}, {0x142530210, Frexp}, {0x15B9602D0, Frexp}, {0x142530220, Ldexp}, {0x15B9602D8, Ldexp}, {0x142530188, OfFloat<::cbrtf>}, {0x15B960268, OfFloat<::cbrtf>}, {0x1425301F8, OfFloat<::tanf>}, {0x15B960350, OfFloat<::tanf>}, {0x142530208, OfFloat<::cosf>}, {0x15B960288, OfFloat<::cosf>}, {0x142530218, OfFloat<::sinf>}, {0x15B960328, OfFloat<::sinf>}, {0x142530228, OfFloat<::acosf>}, {0x15B960230, OfFloat<::acosf>}, {0x142530230, OfFloat<::asinf>}, {0x15B960240, OfFloat<::asinf>}, {0x142530240, OfFloat<::atanf>}, {0x15B960260, OfFloat<::atanf>}, {0x142530278, OfFloat<::logf>}, {0x15B9602F8, OfFloat<::logf>}, {0x142530238, OfFloats<::atan2f>}, {0x15B960258, OfFloats<::atan2f>}, {0x142530290, OfFloats<::powf>}, {0x15B960310, OfFloats<::powf>}, {0x1425301A0, OfDouble<::fabs>}, {0x15B9602A8, OfDouble<::fabs>}, {0x142530270, OfDouble<::acos>}, {0x15B960228, OfDouble<::acos>}, {0x142530280, OfDouble<::asin>}, {0x15B960238, OfDouble<::asin>}, {0x142530288, OfDouble<::atan>}, {0x15B960248, OfDouble<::atan>}, {0x142530298, OfDouble<::tanh>}, {0x15B960358, OfDouble<::tanh>}, {0x1425302B0, OfDouble<::sinh>}, {0x15B960330, OfDouble<::sinh>}, {0x1425302D0, OfDouble<::cosh>}, {0x15B960290, OfDouble<::cosh>},
+    {0x1425306F8, Qsort}, {0x15B960768, Qsort}, {0x14252F418, LocalTime}, {0x15B960B20, LocalTime}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
 std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: the state's import, or the one the layer was built from
 
 void ReadRuntimeSlots(const char* image) {
@@ -578,6 +652,7 @@ PesDispatch __wrap_lookup(uint64_t va) {
 }
 // A jump the caller's text calls missing: its target may have been translated after the caller.
 void __wrap_missing(uint64_t va) { __wrap_lookup(va).fn(g_state); }
+uint64_t pes_native_block(PesState&, uint64_t bytes, uint64_t align) { return g_heap.Alloc(bytes, align); }  // for the services that make an object of PES's themselves
 void __wrap_alloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RDX], s.gpr[8]); }
 void __wrap_free(PesState& s) {
   g_heap.Free(s.gpr[RDX]);
@@ -606,6 +681,14 @@ void __wrap_rec(PesState& s) {
 // 0x14195C270 copies two arrays into a packet for PES's renderer and returns. The renderer is not here and its allocator answers "no memory"
 // (tools/dev/translate/stubs.json, 141957C50), which PES does not expect in this place: it writes into the packet all the same.
 void pes_fn_14195C270(PesState& s) {}
+// 0x141978560 asks the renderer's scene whether it still draws parts of a stadium. PES waits for a "no" before it loads another match's; the parts leave
+// the scene in a step of the renderer's, which is not here, long after the loader (0x141E8B390) gave them up.
+void pes_fn_141978560(PesState& s) { s.gpr[RAX] = 0; }
+// 0x141AE8590, asked in the same place: are the eight lists of cobra::And::AnimManager empty? Two hold the one entry they had when the state was captured,
+// and nobody here takes it out (which step of PES's does is open).
+void pes_fn_141AE8590(PesState& s) { s.gpr[RAX] = 1; }
+// 0x1422EE878 (CRI Atom) lets the middleware work until a bank's last sound has ended, before the bank is given back. PES's sounds are played by Godot.
+void pes_fn_1422EE878(PesState& s) {}
 void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);
