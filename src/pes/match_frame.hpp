@@ -109,13 +109,13 @@ struct PopupScreen {
   PopupLabel label[kPopupLabels];  // each once, the last played last
 };
 struct PopupField {
-  enum Kind : uint8_t { kText, kPicture };
+  enum Kind : uint8_t { kText, kPicture, kFile };
   uint8_t screen = 0, kind = kText;
   uint8_t font = 0, align = 0;  // PES's font number (0 pes_fnt, 21 matchBold_fnt); 0 left, 1 centre, 2 right
   float scale = 1;
   uint8_t colour[4] = {255, 255, 255, 255};  // r g b a
   char in[24] = {}, name[32] = {};  // the clip, and the repeated clip it lies in ("" for none)
-  char text[64] = {};               // UTF-8, or the picture's name in common/render/symbol/flag
+  char text[64] = {};               // UTF-8, or a crest's name in common/render/symbol/flag, or a picture's path in common/render
 };
 struct MatchPopups {
   int32_t screens = 0, fields = 0;

@@ -280,6 +280,7 @@ Array PesMatch::popups() const {
       if (field.screen != i) continue;
       Dictionary d;
       d["picture"] = field.kind == pes::PopupField::kPicture;
+      d["file"] = field.kind == pes::PopupField::kFile;
       d["in"] = String::utf8(field.in);
       d["name"] = String::utf8(field.name);
       d["text"] = String::utf8(field.text);
