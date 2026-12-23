@@ -93,9 +93,11 @@ struct MatchHands {
 };
 
 // For the debug overlay (apps/pes_match_debug.cpp): what PES is doing, and how the program that runs it fares.
-// PES's popup screens (goal, title, big score, card, injury, substitution, statistics, message), as PES plays and fills their movies
-// (docs/ports/pes-port-MatchHud.md 7): the screens that are up, the labels played in them and what stands in their named clips.
-inline constexpr int kPopupScreens = 4, kPopupLabels = 10, kPopupFields = 48;
+// PES's popup screens (match card, line-up, goal, title, big score, card, injury, substitution, statistics, message), as PES plays and fills
+// their movies (docs/ports/pes-port-MatchHud.md 7 and 8): the screens that are up, the labels played in them and what stands in their clips.
+// The line-up (0x1420D9A90) is the largest: 52 texts and pictures (11 men with number, name and picture, 12 substitutes, 7 of the team),
+// and up to two labels for each of its men.
+inline constexpr int kPopupScreens = 4, kPopupLabels = 48, kPopupFields = 64;
 struct PopupLabel {
   uint32_t frame = 0;     // the logic frame PES played it in
   char in[24] = {};       // only inside the clip of this name; empty: the whole movie
@@ -107,13 +109,13 @@ struct PopupScreen {
   PopupLabel label[kPopupLabels];  // each once, the last played last
 };
 struct PopupField {
-  enum Kind : uint8_t { kText, kPicture };
+  enum Kind : uint8_t { kText, kPicture, kFile };
   uint8_t screen = 0, kind = kText;
   uint8_t font = 0, align = 0;  // PES's font number (0 pes_fnt, 21 matchBold_fnt); 0 left, 1 centre, 2 right
   float scale = 1;
   uint8_t colour[4] = {255, 255, 255, 255};  // r g b a
   char in[24] = {}, name[32] = {};  // the clip, and the repeated clip it lies in ("" for none)
-  char text[64] = {};               // UTF-8, or the picture's name in common/render/symbol/flag
+  char text[64] = {};               // UTF-8, or a crest's name in common/render/symbol/flag, or a picture's path in common/render
 };
 struct MatchPopups {
   int32_t screens = 0, fields = 0;

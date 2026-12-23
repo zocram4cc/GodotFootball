@@ -122,7 +122,7 @@ Mechanics (C):
 `Event` waits while the scoreboard is hidden or a scene stands. The big score at a kick-off is taken away by PES 72 frames after the whistle (19148 and 19220 of the longer run), when the ball already rolls.
 Added time is the scoreboard's own panel (1; seen from frame 17854 of the longer run, "+1"), offside a line in the world (`ModelOffside`, not drawn).
 
-## 8. The titles before the match, and why the match's UI stood over the entrance (UNFINISHED, 23-12-26)
+## 8. The titles before the match, and why the match's UI stood over the entrance (23-12-26)
 
 **What hides the UI (C, instructions).** The Manager's update 0x1420C5330 computes scoreboard, radar and plates anew each frame. With play state `MI+0x116C` 0 or 2 it
 takes the path that hides them; a state pushed into the entrance from the middle of a half keeps 1 ("in play"), so PES's own code shows them. Our reader is right, the
@@ -146,6 +146,38 @@ That setting has not been seen to work yet: the only run with it ended at frame 
   `call 1 29 140e31330 142bd58f8`, `call 1 29 140e31330 142bd4fa8`, `at 30 3219c78 e`, `at 30 3219d44 0`, `at 30 2017ebe4 83000001`, `at 30 329d0f04 0`,
   `at 6359 329d0f04 1` (6359: the entrance's end in that run).
 
-**Next:** with the functions this start reaches in the layer's list, the run plays the entrance and stops at frame 6358, at its end, with `untranslated (0x40e828244c8d4830)`: no
-function, a call through a bad pointer. The entrance without these lines ([MatchCamera](pes-port-MatchCamera.md) 11) runs on. Find that call, name the two
-`Enter` files as sources in `pes_match_hud.gd`, see whether `kPopupFields` (48) holds a line-up, and look at the pictures.
+**A match PES loads itself** (`OpeningWhistle`) needs none of these lines: its Manager is new, `MI+0x116C` is 0, and `game2d_matchCard` comes up by itself (seen in the log of
+its first pictures: "PES shows game2d_matchCard, which the HUD's files do not place"). The titles go to Godot as the other popups do (section 7).
+
+- `game2d<X>Enter.bin` holds three movies: `game2d_matchCard`, `game2d_commentary`, `game2d_memberFormation`. Their
+  places are in `game2d<X>Layout.bin`. EURO 2 uses EURO's.
+- Match card: `emblem_home`, `emblem_away`, `emblemCompe`, `teamName_home`, `teamName_away`, `matchInfo`, `stadiumName`, `banner`. Labels `show`, `on`, `hide`.
+- Line-up, filled by 0x1420D9A90 and 0x1420D9330: `teamName`, `emblem`, `member_sub_item`, `formation_item`, `formation_value`, `manager_item`, `manager_value`; twelve
+  substitutes `c_member_N` (`playerName_name_str`); eleven men `c_formation_N` (number, name, `playerImage`). The label of `p_formation` (`formation_4321` ...) places the men
+  (INF: no call in the two functions moves a clip). `status_yellow_N` and `status_none` are each man's cards.
+- `playerImage` is a `NodeRectPlayerImage` (0x1427BFFB8), set by 0x140E6C600 to `common/render/symbol/player/<number>.dds`.
+
+**Where the texts hang (C, a state saved at frame 500).** The scoreboard, the match card and the line-up keep everything in one `NodeWindow` ("window", type 0x1427B6490) among the
+root's direct children, the vector at root `+0x170` (0x140E8DE20 looks a name up in it). It has the maps of a root at the same places and plays its labels by 0x140E508C0. The
+reader steps through it. In the line-up's window lie two `NodePage` (0x1427B8D60, play 0x140E534E0), `p_formation` and `p_member_sub`, and in those a `NodeChoice` (0x1427CB508,
+play 0x140E8E920) for each man, with his texts in its own map at `+0x110`. All of them keep their containers in the vector at `+0x170`. A picture's request lies at node `+0x140`, its path at `+0x168` (0x140E5D130, 0x140E5B510): `NodeRectPlayerImage`, `NodeRectEmblemCompe` (a name in
+`common/render/symbol/emblemLc`), `NodeRectLoaderTex`.
+
+**The UI's switch (C, a run of 22,637 frames).** 0x1420C5487 reads `MI+0x116C`: 0 or 2 goes to 0x1420C5538, which clears the flags for what is shown. In a match PES loads itself
+`MI+0x116C` is 0 from the first frame sent (151) to 6470 and nothing of the match's UI is shown before 6642 (the names over the men), 6726 (scoreboard, plates) and 6727 (radar).
+The last kept picture of the walk-out stands from 6464 to 6562.
+
+| frames | screen |
+|---|---|
+| 414 to 635 | `game2d_matchCard` |
+| 4455 to 5026, 5215 to 5786 | `game2d_memberFormation`, one side after the other |
+| 6571 to 6724 | `game2d_scoreDemo` |
+
+The commentators' screen was not asked for.
+
+A man of the line-up comes in by his clip's label `_uniform_show`, which PES never plays (seen: `status_none` and `uniformPattern_0` alone), so the clip runs on from its first
+frame (INF; its scripts are not parsed). The pack `4cc_12_competition.cpk`, whose `game2dEnglandEnter.bin` replaces PES's, moves the men by (402, 97) in those very frames, onto
+the half pitch painted in its plate; it also hides the crest, the formation's name and the players' pictures off the screen.
+
+OPEN: the shirts
+have the movie's own light blue, PES colours them by the kit (0x1420D9700, "setColor").

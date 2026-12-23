@@ -853,8 +853,9 @@ void ReadMan(int index, pes::MatchMan& out) {
   const uint64_t control = At<uint64_t>(body + kBodyControl), placement = At<uint64_t>(body + kBodyPlacement);
   const uint64_t rotations = At<uint64_t>(body + kBodyRotations), positions = control ? At<uint64_t>(control + kControlPositions) : 0;
   if (!placement || !rotations || !positions) return;
-  out.present = 1;
   out.id = At<uint32_t>(man + kManId);
+  if (!out.id) return;  // a match being loaded makes the men first and says later who they are
+  out.present = 1;
   std::memcpy(out.position, reinterpret_cast<const void*>(placement + kPlacementPosition), sizeof out.position);
   out.heading_rad = std::atan2(At<float>(placement + kPlacementForward), At<float>(placement + kPlacementForward + 8));
   for (uint64_t j = 0; j < uint64_t(pes::kMatchJoints); ++j) {
@@ -984,12 +985,16 @@ void ReadOfficialKit(uint64_t uniform, char (&out)[sizeof(pes::MatchPeople::offi
 void ReadPeople(const pes::MatchFrame& frame, pes::MatchPeople& out) {
   static uint32_t known[pes::kMatchPlayers] = {};
   const uint64_t uniform = At<uint64_t>(At<uint64_t>(kUniformSlot) + kUniformImpl), database = At<uint64_t>(kDatabaseSlot);
-  std::memcpy(out.kit, reinterpret_cast<const void*>(uniform + kUniformKits), sizeof out.kit);
-  if (!out.official_kit[0]) ReadOfficialKit(uniform, out.official_kit);
+  const auto* kits = reinterpret_cast<const void*>(uniform + kUniformKits);
+  if (!out.official_kit[0] || std::memcmp(out.kit, kits, sizeof out.kit)) {  // the officials' goes by the teams' shirts: a new match, a new pick
+    std::memcpy(out.kit, kits, sizeof out.kit);
+    ReadOfficialKit(uniform, out.official_kit);
+  }
   for (int i = 0; i < pes::kMatchPlayers; ++i) {
     const uint32_t id = frame.men[i].id;
-    if (!frame.men[i].present || id == known[i]) continue;
+    if (id == known[i]) continue;
     known[i] = id;
+    if (!id) continue;  // nobody there: a match being loaded sets its men up one after the other
     out.number[i] = At<uint32_t>(At<uint64_t>(kMenSlots + 8 * uint64_t(i)) + kManNumber);
     std::memset(out.name[i], 0, sizeof out.name[i]);
     std::memset(out.look[i], 0, sizeof out.look[i]);
