@@ -36,6 +36,7 @@ class PesMatch : public RefCounted {
   // clip); the frame does not carry the clip yet.
   void rest_hands(Skeleton3D* skeleton) const;
   Vector3 ball_position(double alpha) const;
+  Dictionary hud() const;  // what PES's HUD shows after this frame (pes::MatchHud), the clock as its scoreboard's time
 
  protected:
   static void _bind_methods();

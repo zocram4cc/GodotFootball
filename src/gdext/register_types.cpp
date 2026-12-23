@@ -5,6 +5,7 @@
 #include <godot_cpp/godot.hpp>
 
 #include "gdext/gf_match.hpp"
+#include "gdext/pes_hud.hpp"
 #include "gdext/pes_match.hpp"
 #include "gdext/pes_animation.hpp"
 #include "gdext/pes_broadcast_camera.hpp"
@@ -42,6 +43,7 @@ static void initialize_module(ModuleInitializationLevel level) {
   GDREGISTER_CLASS(PesModelBuilder);
   GDREGISTER_CLASS(PesLighting);
   GDREGISTER_CLASS(PesEffects);
+  GDREGISTER_CLASS(PesHud);
 }
 
 static void uninitialize_module(ModuleInitializationLevel) {}
