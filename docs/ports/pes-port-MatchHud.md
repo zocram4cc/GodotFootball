@@ -19,6 +19,7 @@ PES's 2D screens run inside the match's frame, so their record is always current
 | cards | `R+0xB0`, `+0xB1` |
 | radar shown | `R+0x00` (short: `+0x01`) |
 | name plate of side k | shown when `R+0x4F0+0x3C k` is 1 and `R+0x858+0x44 k`, `+0x859` are 0 (0x1420E7F10); card `R+0x508+0x3C k`; attack level `R+0x57C+0x10 k`; four tactics `R+0x598+0x128 k+0x48 t` |
+| the plates' teams | the plates go by the screen: left 0, right 1. Whose man each shows: NamePlate `+0x50`, from 0x1420BD980, which exchanges the teams in periods 2, 3, 6 and 7 (the ends are changed). The record's sides, the names over the men and the radar's rows stay home, away |
 | man in control | NamePlate `+0xB0` his shirt number, `+0xB8` his name (`std::string`) |
 | short team names | `*0x1436F9B38 + 0x90`, `+0xB0` (`std::string`); the long ones at `+0xD0`, `+0xF0` |
 | period | `*(*0x1436F3DC8 + 0x268) + 0x10` -> block; MatchInfo = block + 8; period `+0x1168`. The slot `G+0x270` is bound only while a frame runs |
@@ -63,9 +64,10 @@ A character's key is its UTF-8 bytes with the last one lowest. A text wider than
 ## 5. OPEN
 
 1. Popups (7): clips PES moves, hides or labels one by one (0x141F8DDE0, 0x141F8D7A0, 0x141F8DB80) are not followed; the statistics screens use them.
-   Card, injury, substitution and message boxes are read from the instructions; none came up in the captured match.
+   Card, injury, substitution and message boxes are read from the instructions; none came up in the captured match. The card and the substitution
+   were drawn from a recording with their labels and texts written in by hand: that shows the movies draw, not that PES raises them.
 2. The power gauge under a plate (`gaugeLower`, `R+0x50C`, its kind `+0x510`) is only there for a side a pad plays, which no captured match has. Not drawn.
-3. The text's vertical place in its box (centred here), its colour (white here) and shadow are INF.
+3. The text's vertical place in its box (centred here), its shadow are INF; the scoreboard's and plates' texts are white in the capture.
 4. The height is kept for a window that is not 16:9: the stage keeps its shape in the middle. How PES does it is not decoded.
 5. The licence 0 (PES's own scoreboard) takes `game2dPes.bin`; only England's was seen.
 
@@ -100,7 +102,8 @@ Mechanics (C):
 - The Manager S keeps a pointer for each screen from `S+0x1118` to `S+0x1220`. A screen (`match2D::Screen::Base`): state `+0x08` (0 made, 1 off, 2 coming, 3 on,
   4 going), movie `+0x10` (`menusystem::NodeRoot`, its name at `+0x18`), record R `+0x38`.
 - A root and a `NodeDuplicate` hold named children in maps (`std::map<std::string, Node*>`): texts and crests at `+0x110`, duplicates (repeated clips) at `+0x120`.
-  Text node: style at `+0x98` (scale `+4`, font `+0x10`, alignment `+0x14`), the text at `*(node+0xA8) + 0x38`. Crest: `std::string` at `+0xE8`, a PNG of
+  Text node: style at `+0x98` (scale `+4`, font `+0x10`, alignment `+0x14`), the text at `*(node+0xA8) + 0x38`,
+  its colour at `+0xAC` (r g b a, from palette `0x1434C08D0` by the style's `+0x0C`, 0x140E488E0). Crest: `std::string` at `+0xE8`, a PNG of
   `common/render/symbol/flag`.
 - Labels: `play(label, run)`, 0x140E5A870 of a root and 0x140E8FAF0 of a duplicate.
 - Place: the screen's function at vtable `+0x48` gives the row of PES's place table (licence `0x143540F80`: 0 pkScore, 2 matchCard, 4 commentary, 5 compeWinner,
@@ -110,10 +113,11 @@ Mechanics (C):
 |---|---|---|---|
 | `DemoGoalAssist` `S+0x1130` | `game2d_goal` | goal: scorer, his goals today | 1696-2046, 8375-8762 |
 | `Title` `S+0x1138` | `game2d_demoTitle` | the start of a scene or replay | 2047-3584, 9530 |
-| `DemoScoreVersus` `S+0x1148` | `game2d_scoreDemo` | after the goal's scenes: score, scorers with minutes, competition | 3687-3840 |
+| `DemoScoreVersus` `S+0x1148` | `game2d_scoreDemo` | after a goal's scenes, and at half-time: score, scorers with minutes, competition | 3687-3840; half-time 18271-18943 of a longer run |
 | `Event` `S+0x1160` | `game2d_stats` | the queue `R+0x158` (0x24 bytes each, 0x1420E4330): possession and others | 5604-5752 |
 | same | `game2d_card` | yellow, second yellow, red (`status_penalty_*`, 0x1420E4440); injury (`info_injured`, 0x1420E49B0) | not in this match |
 | same | `game2d_memberChange` | substitution (0x1420E4D90) | not in this match |
 | `Message`, `SetplayTactics`, `Strategy`, `TacticsIconPlate` | `game2d_message` ... | a user's calls | made, not raised |
 
-`Event` waits while the scoreboard is hidden or a scene stands. Added time is the scoreboard's own panel (1), offside a line in the world (`ModelOffside`, not drawn).
+`Event` waits while the scoreboard is hidden or a scene stands. The big score at a kick-off is taken away by PES 72 frames after the whistle (19148 and 19220 of the longer run), when the ball already rolls.
+Added time is the scoreboard's own panel (1; seen from frame 17854 of the longer run, "+1"), offside a line in the world (`ModelOffside`, not drawn).

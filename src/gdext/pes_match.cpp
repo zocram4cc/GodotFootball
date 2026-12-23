@@ -271,6 +271,7 @@ Array PesMatch::popups() const {
       d["font"] = field.font;
       d["align"] = field.align;
       d["scale"] = field.scale;
+      d["colour"] = Color::from_rgba8(field.colour[0], field.colour[1], field.colour[2], field.colour[3]);
       fields.append(d);
     }
     Dictionary screen;
@@ -329,6 +330,8 @@ Dictionary PesMatch::hud() const {
   }
   Dictionary d;
   d["sides"] = sides;
+  d["left_team"] = h.plate_team[0];
+  d["right_team"] = h.plate_team[1];
   d["licence"] = h.licence;
   d["minute"] = clock.minute;
   d["second"] = clock.second;
