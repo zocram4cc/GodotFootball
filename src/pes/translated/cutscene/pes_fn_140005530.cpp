@@ -97,4 +97,5 @@ void pes_fn_140005530(PesState& s) {
   { uint64_t _r = (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])) ^ (uint64_t)(((uint64_t)(uint32_t)s.gpr[8])); s.gpr[8] = (uint64_t)(uint32_t)(_r); }
   goto L_140005639;
   s.gpr[6] = (uint64_t)(((s.gpr[6])));
+  __builtin_trap();
 }

@@ -319,4 +319,5 @@ void pes_fn_140480030(PesState& s) {
     s.gpr[4] += 8; }
   __builtin_trap();
   (void)0;
+  __builtin_trap();
 }

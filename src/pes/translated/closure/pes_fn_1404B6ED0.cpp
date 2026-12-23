@@ -667,4 +667,5 @@ void pes_fn_1404B6ED0(PesState& s) {
   { s.gpr[4] -= 8; s.wr(s.gpr[4], 0x1404B77AAULL, 8); pes_fn_14159F850(s); s.gpr[4] += 8; }
   goto L_1404B74FF;
   (void)0;
+  __builtin_trap();
 }

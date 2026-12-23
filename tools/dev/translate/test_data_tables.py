@@ -83,6 +83,40 @@ class DataTables(unittest.TestCase):
         self.assertEqual(held(at + 2), [0])
         self.assertEqual(held(at + 0x100), [0])
 
+    def test_a_branch_whose_next_instruction_is_elsewhere_jumps_there(self):
+        import capstone
+        import pdata
+        at = 0x140001000
+        md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
+        # test rax,rax ; je +0x10 | (another entry) | mov eax,1 ; ret
+        body = list(md.disasm(b"\x48\x85\xc0\x74\x10", at)) + list(md.disasm(b"\xb8\x01\x00\x00\x00\xc3", at + 0x15))
+        falls = pdata.falls(body)
+        self.assertEqual(falls, {at + 3: at + 5})
+        lines = [(i.address, i.mnemonic.upper(), [i.op_str] if i.op_str else []) for i in body]
+        fall = (at + 3 + g.xlate.FALL_LINE, "JMP", ["0x%x" % (at + 5)])
+        self.assertEqual(g.xlate.with_falls(lines, falls), lines[:2] + [fall] + lines[2:])
+        self.assertEqual(g.xlate.with_falls(lines[2:], pdata.falls(body[2:])), lines[2:])
+        call = [(at, "CALL", ["0x140002000"]), (at + 0x20, "RET", [])]  # a call that does not return
+        self.assertEqual(g.xlate.with_falls(call, {at: at + 5})[1][1], "INT3")
+        # the flags the rest of the function may read stay computed across the gap
+        held = g.xlate.with_falls([(at, "CMP", ["eax", "1"]), (at + 3, "JE", ["0x%x" % (at + 0x15)]), (at + 0x15, "RET", [])], {at + 3: at + 5})
+        self.assertEqual(g.xlate.live_flags(held, {})[0], g.xlate.ALL_FLAGS)
+
+    def test_the_graphics_allocator_answers_a_block_only_where_the_caller_needs_one(self):
+        import driver
+
+        class Body:
+            self_va = 0
+            def __init__(self, ret):
+                self.ret = ret
+            def return_va(self):
+                return self.ret
+        stub = driver.MODEL_MAP["0x141957C50"]
+        self.assertEqual(len(stub["blocks"]), 5)
+        call = lambda ret: g.xlate.Emitter.emit_branch(Body(ret), "CALL", ["0x141957c50"], ret - 5, {"stubs": {"0x141957C50": stub}})
+        self.assertIn("pes_service_gfx_device_block(s);", call(0x1419C9332))
+        self.assertIn("pes_service_gfx_device_alloc(s);", call(0x14195BD65))
+
     def test_an_unguarded_jump_has_no_table_size(self):
         self.assertEqual(g.guard_count([(0, "MOV", ["r15d", "1"]), (6, "JMP", ["qword ptr [rax + r15*8]"])], 1), 0)
 

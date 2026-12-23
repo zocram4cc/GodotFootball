@@ -2162,4 +2162,5 @@ void pes_fn_140706350(PesState& s) {
   s.xmm[1][0] = (uint64_t)(k_c142565600_w); s.xmm[1][1] = 0;
   goto L_140706DEA;
   (void)0;
+  __builtin_trap();
 }

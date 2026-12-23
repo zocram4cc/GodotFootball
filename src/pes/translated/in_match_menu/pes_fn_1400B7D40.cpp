@@ -177,4 +177,5 @@ void pes_fn_1400B7D40(PesState& s) {
   s.gpr[13] = (uint64_t)(s.gpr[12]);
   goto L_1400B7E0B;
   s.gpr[6] = (uint64_t)(((s.gpr[6])));
+  __builtin_trap();
 }

@@ -613,4 +613,5 @@ void pes_fn_1406F8BC0(PesState& s) {
   abort();
   __builtin_trap();
   (void)0;
+  __builtin_trap();
 }

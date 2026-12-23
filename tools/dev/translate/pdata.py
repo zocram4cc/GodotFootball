@@ -36,6 +36,7 @@ UNW_PUSH, UNW_ALLOC_LARGE, UNW_ALLOC_SMALL = 0, 1, 2
 # A range whose last instruction is one of these does not fall into the entry after it. A call may be a noreturn call
 # (the next entry is then another function), so it is no fall-through either, unless the next entry starts with a frame.
 NO_FALL = ("ret", "jmp", "call", "ud2", "int3", "hlt", "nop")
+NO_NEXT = ("ret", "jmp", "ud2", "int3", "hlt")  # no instruction runs after one of these
 # General registers by family, so `ecx` and `rcx` name one register (the switch resolver, _switch_targets).
 _PARENT = {}
 for _n in ("ax", "bx", "cx", "dx", "si", "di", "bp", "sp"):
@@ -59,6 +60,13 @@ def known_starts():
             KNOWN = frozenset(int(k, 16) for k in json.load(f)["functions"])
     return KNOWN
 
+
+def falls(instructions):
+    """{address: the next instruction's address} for the instructions of a decode (sorted) whose next instruction the decode does not
+    hold next: a branch that ends a chunk (0x1400BCB64 `je`, and 0x1400BCB66 heads another entry), or code that jumps into the middle
+    of itself (the packer's)."""
+    return {i.address: i.address + i.size for i, n in zip(instructions, instructions[1:])
+            if n.address != i.address + i.size and i.mnemonic not in NO_NEXT and not (i.mnemonic == "int" and i.op_str == "0x29")}
 
 def table_run(word_bytes, is_case):
     """The length of a switch's dword table that no bounds check gives (an index masked with `and`, or checked by another branch): its

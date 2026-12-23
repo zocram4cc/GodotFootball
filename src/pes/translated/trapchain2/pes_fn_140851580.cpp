@@ -133,4 +133,5 @@ void pes_fn_140851580(PesState& s) {
   { uint64_t _a = (uint64_t)(s.rd(((s.gpr[6]) + (0xF4ULL)), 1)), _b = 0ULL, _r = (_a - _b) & 0xFFULL; s.zf = (_r == 0); }
   goto L_1408516A9;
   (void)0;
+  __builtin_trap();
 }

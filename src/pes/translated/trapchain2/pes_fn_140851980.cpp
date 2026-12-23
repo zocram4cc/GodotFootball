@@ -84,4 +84,5 @@ void pes_fn_140851980(PesState& s) {
     default: goto L_1408519BA;
     } }
   (void)0;
+  __builtin_trap();
 }

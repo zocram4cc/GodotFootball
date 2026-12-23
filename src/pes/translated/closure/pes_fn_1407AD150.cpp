@@ -1091,4 +1091,5 @@ void pes_fn_1407AD150(PesState& s) {
   s.wr(((s.gpr[6]) + (0x245CULL)), (uint64_t)((7ULL)), 1);
   goto L_1407ADEC2;
   (void)0;
+  __builtin_trap();
 }
