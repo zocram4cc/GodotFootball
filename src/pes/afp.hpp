@@ -68,7 +68,7 @@ class Player {
  public:
   explicit Player(const Movie& movie);
 
-  void Play(const std::string& label);  // every clip that has the label runs from it
+  void Play(const std::string& label, const std::string& in = "");  // every clip that has the label (inside the clip `in`) runs from it
   void Finish();                        // straight to the end of what runs
   void Advance();                       // one frame (1/60 s)
 
@@ -96,7 +96,7 @@ class Player {
   std::unique_ptr<Node> Make(const Clip& clip) const;
   void Go(Node& node, int frame) const;
   bool Advance(Node& node) const;
-  void Play(Node& node, const std::string& label) const;
+  void Play(Node& node, const std::string& label, const std::string& in) const;
   void Draw(const Node& node, const Matrix& matrix, const Colour& multiply, const Colour& add, std::vector<const std::string*>& path,
             std::vector<Drawn>& out) const;
 

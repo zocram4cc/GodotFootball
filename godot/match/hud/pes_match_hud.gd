@@ -23,6 +23,10 @@ const SCORE_TEXT_SCALE := 0.688  # the movies' own settings for their texts, rea
 const PLATE_TEXT_SCALE := 0.5
 const DIGIT := "MatchPlate_texFont_digit%d"
 const MAX_CARDS := 4
+const TACTICS: Array[String] = ["d_tactics_up", "d_tactics_down", "d_tactics_left", "d_tactics_right"]
+const CREST := "common/render/symbol/flag/e_%06d_r.png"
+const TEAM_ID_FACTOR := 100  # a player's number is his team's number times this plus his own
+const MEN := 22
 
 var _match: PesMatch
 var _hud := PesHud.new()
@@ -58,6 +62,9 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_canvas.draw.connect(_draw_hud)
 	add_child(_canvas)
+	for i in PLATES.size():
+		_hud.play(PLATES[i], "tacticsBalloon_off")
+		_hud.set_picture(PLATES[i], "emblem", CREST % (of.man_id(i * MEN / SIDES.size()) / TEAM_ID_FACTOR))
 	update(0.0)
 	for movie: String in [SCORE, RADAR] + PLATES:
 		_hud.finish(movie)
@@ -115,6 +122,25 @@ func _update_side(i: int, side: Dictionary) -> void:
 	_hud.set_text(plate, "uniformNumber", str(number) if number >= 0 else "", CENTRE, PLATE_TEXT_SCALE)
 	_hud.set_text(plate, "playerName", side["man_name"], LEFT if i == 0 else RIGHT, PLATE_TEXT_SCALE)
 	_play_once(plate, "yellowCard", "yellowCard_on" if side["plate_card"] else "yellowCard_off")
+	_update_tactics(plate, side)
+
+# As 0x1420FBF20 and 0x1420FBFD0: a change runs its transition and lights the plate once.
+func _update_tactics(plate: String, side: Dictionary) -> void:
+	var level: int = side["attack_level"]
+	var was: int = _shown.get(plate + "level", level)
+	if was != level or not _shown.has(plate + "level"):
+		_shown[plate + "level"] = level
+		_hud.play(plate, "attackDefenceLevel_%d" % level if was == level else "attackDefenceLevel_%d_%d" % [was, level])
+		_hud.play(plate, "attackDefenceLevelChange_off" if was == level else "attackDefenceLevelChange_show")
+	var on: int = side["tactics"]
+	var had: int = _shown.get(plate + "tactics", on)
+	if had != on or not _shown.has(plate + "tactics"):
+		_shown[plate + "tactics"] = on
+		for t in TACTICS.size():
+			var now := on >> t & 1
+			var label := ("on" if now else "off") if now == had >> t & 1 else "show" if now else "hide"
+			_hud.play(plate, "tactics_" + label, TACTICS[t])
+		_hud.play(plate, "tacticsChange_off" if had == on else "tacticsChange_show")
 
 # A label is played when it changes, not while it stays.
 func _play_once(movie: String, what: String, label: String) -> void:
@@ -123,7 +149,6 @@ func _play_once(movie: String, what: String, label: String) -> void:
 		_hud.play(movie, label)
 
 func _update_radar(sides: Array) -> void:
-	const MEN := 22
 	var places := PackedVector2Array()
 	var colours := PackedColorArray()
 	for man in MEN:

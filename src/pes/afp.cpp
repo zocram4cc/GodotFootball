@@ -386,12 +386,12 @@ void Player::Finish() {
   for (int i = 0; i < kLongest_frames && Advance(*root_); ++i) {}
 }
 
-void Player::Play(Node& node, const std::string& label) const {
-  if (const auto at = node.clip->labels.find(label); at != node.clip->labels.end() && at->second < int(node.clip->frames.size())) Go(node, at->second);
+void Player::Play(Node& node, const std::string& label, const std::string& in) const {
+  if (const auto at = node.clip->labels.find(label); in.empty() && at != node.clip->labels.end() && at->second < int(node.clip->frames.size())) Go(node, at->second);
   for (auto& [depth, child] : node.children)
-    if (child.node) Play(*child.node, label);
+    if (child.node) Play(*child.node, label, child.placed.name == in ? "" : in);
 }
-void Player::Play(const std::string& label) { Play(*root_, label); }
+void Player::Play(const std::string& label, const std::string& in) { Play(*root_, label, in); }
 
 void Player::Draw(const Node& node, const Matrix& matrix, const Colour& multiply, const Colour& add, std::vector<const std::string*>& path,
                   std::vector<Drawn>& out) const {

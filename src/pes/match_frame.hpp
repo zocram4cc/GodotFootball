@@ -33,6 +33,7 @@ struct MatchHud {
   uint8_t score[2] = {}, cards[2] = {};
   uint8_t team_colour[2][2][3] = {};  // home, away; the kit's first and second colour; r g b
   uint8_t plate_shown[2] = {}, plate_card[2] = {};
+  uint8_t attack_level[2] = {}, tactics[2] = {};  // 0 to 4; a bit for each of the four tactics that is on, in the order up, down, left, right
   int32_t plate_number[2] = {};       // the man in control on each side: his shirt number, -1 for none
   float radar_colour[2][4] = {};
   char plate_name[2][48] = {};        // UTF-8
