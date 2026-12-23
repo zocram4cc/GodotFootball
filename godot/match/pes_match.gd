@@ -92,7 +92,13 @@ func _replace_player(i: int) -> void:
 
 func _add_player(i: int) -> void:
 	var kit := int(args.get("home-kit", 0)) if i < SIDE else int(args.get("away-kit", 1))
-	var body: Node3D = PesCharacterBuilder.new().build_player(library, _ids[i] / TEAM_ID_FACTOR, kit, _ids[i])
+	var team := _ids[i] / TEAM_ID_FACTOR
+	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, _ids[i])
+	if body == null:
+		# ponytail: PES makes this man's face from his edit data, which has no builder yet; a team mate's stands in for it.
+		var mates := _team_faces(team)
+		if not mates.is_empty():
+			body = PesCharacterBuilder.new().build_player(library, team, kit, mates[i % mates.size()])
 	if body == null:
 		push_error("player %d failed to build" % _ids[i])
 		body = Node3D.new()
