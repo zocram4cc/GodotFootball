@@ -61,6 +61,10 @@ constexpr uint64_t kViews = 0x1437F4A08, kViewCount = 0x1437F4A10;            //
 constexpr uint64_t kNodeBefore = 0x08, kNodeView = 0x10, kViewCamera = 0x10;  // view: its cobra::rc::camera::CameraImpl
 constexpr uint64_t kCameraEye = 0x10, kCameraTarget = 0x1C, kCameraUp = 0x28, kCameraNear = 0x34, kCameraFar = 0x38, kCameraFov = 0x40;
 constexpr uint64_t kCameraMoved = 0x58;  // a byte, by 0x141EAF630: 0 when the eye went 4 m or more in this frame, or its owner says it cut
+// The screen fades that keep a picture (their drawing: 0x141F17B70, 0x141F17110). state 2: the kept picture alone; 3: it goes (0x141F162D0).
+constexpr uint64_t kCrossFadeVtable = 0x142B9EB50, kWipeVtable = 0x142B9E938;
+constexpr uint64_t kFadeState = 0x08, kFadeLasts_s = 0x0C, kFadeElapsed_s = 0x10, kFadeAhead_s = 0x14;
+constexpr int32_t kFadeKeeps = 2, kFadeGoes = 3;
 // The replay (docs/ports/pes-port-MatchCamera.md): its people and ball are objects of its own, played from the recorder's buffer.
 constexpr uint64_t kMatchOwner = 0x1437F89E0, kOwnerReplay = 0x138;                    // game_mode::MatchListener; its match::Replay while there is one
 constexpr uint64_t kReplayView = 0x20, kReplayBall = 0x170, kReplayMen = 0x178;        // match::ReplayBall, 25 match::ReplayHuman in the men's order
@@ -83,6 +87,7 @@ struct Context {  // native_ctx.bin
 
 Context g_start;
 PesState g_state;
+std::vector<uint64_t> g_fades;
 int g_frame = 0;
 
 template <class T>
@@ -296,6 +301,20 @@ uint64_t ReplayOnScreen() {
   return replay && At<uint64_t>(replay + kReplayView) == ViewOnScreen() ? replay : 0;
 }
 
+// ponytail: a wipe uncovers with a movie of PES's, which nothing here plays: its picture goes at once.
+float KeptPicture() {
+  float kept = 0;
+  for (uint64_t fade : g_fades) {
+    const uint64_t kind = At<uint64_t>(fade);
+    if (kind != kCrossFadeVtable && kind != kWipeVtable) continue;
+    const int32_t state = At<int32_t>(fade + kFadeState);
+    if (state == kFadeKeeps) return 1;
+    if (state == kFadeGoes && kind == kCrossFadeVtable)
+      kept = std::max(kept, 1 - (At<float>(fade + kFadeElapsed_s) + At<float>(fade + kFadeAhead_s)) / At<float>(fade + kFadeLasts_s));
+  }
+  return kept;
+}
+
 void ReadCamera(pes::MatchCamera& out) {
   static uint64_t last = 0;
   out = {};
@@ -309,6 +328,7 @@ void ReadCamera(pes::MatchCamera& out) {
   out.near_m = At<float>(camera + kCameraNear);
   out.far_m = At<float>(camera + kCameraFar);
   out.moved = camera == last && At<uint8_t>(camera + kCameraMoved);
+  out.kept = KeptPicture();
   last = camera;
 }
 
@@ -329,6 +349,7 @@ void Send(int number) {
   // The replay's view is up one frame before its camera and people hold a picture; PES's wipe covers that frame. The last one stays.
   if (replay && !At<uint64_t>(At<uint64_t>(replay + kReplayMen) + kReplayManBones)) {
     frame.camera.moved = 1;
+    frame.camera.kept = KeptPicture();
     return Write(frame);
   }
   if (replay) {
@@ -369,13 +390,12 @@ int main(int argc, char** argv) {
   Map(dir, argv[2]);
   g_heap.Reserve();
   ReadRuntimeSlots(argv[2]);
-  std::vector<uint64_t> fades;
   FILE* start = std::fopen((dir + "/start.txt").c_str(), "r");
   if (!start) Die("the state has no start.txt");
   char what[8];
   unsigned long long at, value;
   while (std::fscanf(start, "%7s %llx", what, &at) == 2) {
-    if (!std::strcmp(what, "tick")) fades.push_back(at);
+    if (!std::strcmp(what, "tick")) g_fades.push_back(at);
     else if (!std::strcmp(what, "set") && std::fscanf(start, "%llx", &value) == 1) {
       const uint32_t word = uint32_t(value);
       std::memcpy(reinterpret_cast<void*>(at), &word, sizeof word);
@@ -392,7 +412,7 @@ int main(int argc, char** argv) {
   Call frame = {kGraphRun, graph, g_start.gpr[RDX]};
   for (g_frame = 1;; ++g_frame) {
     alarm(kFrameLimit_s);
-    for (uint64_t fade : fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
+    for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
     const uint32_t alone = 0;
     std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
     Run(frame);
