@@ -618,21 +618,22 @@ def run_one(va, args, pilot):
     # Runnable out-of-set callees join this build's universe so the CALL
     # emitter links them instead of zeroing rax (OUT-OF-SET).
     res["stubs"] = sorted(MODEL_MAP)
-    build_pilot = set(pilot) | set(runnable_extra(spec, args.image, universe=pilot)[0])
-    try:
-        asm_text = asm_for(args.asm_dir, va)
-        src, _ = translate_one(va, asm_text, args.image, build_pilot,
-                               stubs=MODEL_MAP)
-        if src is None:
+    if not args.layer:  # --layer runs the committed translation, already built
+        build_pilot = set(pilot) | set(runnable_extra(spec, args.image, universe=pilot)[0])
+        try:
+            asm_text = asm_for(args.asm_dir, va)
+            src, _ = translate_one(va, asm_text, args.image, build_pilot,
+                                   stubs=MODEL_MAP)
+            if src is None:
+                res["failure_class"] = "translator bug"
+                res["note"] = "xlate: no instructions"
+                return res
+        except Exception as e:  # noqa: BLE001 - recorded, not raised
             res["failure_class"] = "translator bug"
-            res["note"] = "xlate: no instructions"
+            res["note"] = "translate: %r" % (e,)[:220]
             return res
-    except Exception as e:  # noqa: BLE001 - recorded, not raised
-        res["failure_class"] = "translator bug"
-        res["note"] = "translate: %r" % (e,)[:220]
-        return res
-    with open(os.path.join(gen, "pes_fn_%s.cpp" % tag), "w") as f:
-        f.write("\n".join(src) + "\n")
+        with open(os.path.join(gen, "pes_fn_%s.cpp" % tag), "w") as f:
+            f.write("\n".join(src) + "\n")
     res["translated"] = True
     # 2. corpus (harness over the user's image) + harness-reached
     # indirect targets (the driver's callee closure for dispatch) +
@@ -684,6 +685,100 @@ def run_one(va, args, pilot):
         res["failure_class"] = "harness cannot run"
         return res
     return res
+
+
+def write_inst(va, spec, args, gen):
+    """The instance file the diff main reads (diffmain.write_instances): the seed artifact, or every instance of the VA's bank."""
+    import diffmain
+    seed_art = None
+    if args.seed_state:
+        seed_path_ = os.path.join(args.seed_state, va[2:] + ".seed.json")
+        if os.path.exists(seed_path_):
+            seed_art = json.load(open(seed_path_))
+    instances = [seed_art]
+    bank = seed_bank_for(args, va)
+    if bank:
+        # Streamed: write_instances reads one bank instance at a time.
+        instances = bankstore.Bank(os.path.join(bank, va[2:] + ".bank.jsonl"))
+    inst_p = os.path.join(gen, "inst_%s.bin" % va[2:])
+    diffmain.write_instances(spec, instances, inst_p)
+    return inst_p
+
+
+def verdict(spec, args, rc, out, err):
+    """(ok, note, failure class) of one diff main's run."""
+    m = re.search(r"(\d+) cases, (\d+) mismatch", out)
+    if rc == 0 and m and int(m.group(2)) == 0:
+        note = "%d cases bit-exact" % int(m.group(1))
+        pre = spec.get("precheck", {}) or {}
+        if pre.get("live_data_reads") or pre.get("live_data_writes"):
+            note += "; provisional (live-state globals at on-disk values)"
+        return True, note, None
+    detail = (m.group(0) + " " if m else "") + \
+        " ".join((out + err).splitlines()[-3:])
+    # Never commit machine paths: the out dir is build-tree scratch.
+    detail = detail.replace(args.out_dir, "<build>")
+    return False, "diff: %s" % detail[:240], "translator bug"
+
+
+LAYER_BATCH = 48  # diff mains to a translation unit of the layer check
+
+
+def layer_check(results, args, pool):
+    """--layer: one program holds the diff main of every VA in results that has a corpus, linked against the built layer, and runs once
+    per VA. It judges the committed code itself, and nothing but the diff mains is compiled."""
+    import diffmain
+    rows = [r for r in results if r["failure_class"] is None and r["cases"]]
+    if not rows:
+        return
+    gen = os.path.join(args.out_dir, "gen", "layer")
+    os.makedirs(gen, exist_ok=True)
+    for h in ("pes_state.hpp", "pes_cond.inl", "diffparse.hpp"):
+        shutil.copyfile(os.path.join(HERE if h == "diffparse.hpp" else TRANSLATED_DIR, h), os.path.join(gen, h))
+    specs, tus = {}, []
+    for at in range(0, len(rows), LAYER_BATCH):
+        head, bodies = [], []
+        for r in rows[at:at + LAYER_BATCH]:
+            va = r["va"]
+            specs[va], _ = load_spec(args.spec_dir, va)
+            body = []
+            for line in diffmain.gen(specs[va], va, []).splitlines():
+                if line.startswith(("#include", "void pes_fn_")):  # the headers and the function are the program's, not the check's
+                    if line not in head:
+                        head.append(line)
+                else:
+                    body.append(line.replace("int main(", "int check("))
+            bodies.append("namespace t_%s {\n%s\n}" % (va[2:], "\n".join(body)))
+        tu = os.path.join(gen, "batch_%d.cpp" % (at // LAYER_BATCH))
+        head.sort(key=lambda line: not line.startswith("#"))
+        with open(tu, "w") as f:
+            f.write("\n".join(head + bodies) + "\n")
+        tus.append(tu)
+    main_p = os.path.join(gen, "layer_main.cpp")
+    with open(main_p, "w") as f:
+        f.write("#include <cstring>\n%s\nstatic const struct { const char* va; int (*check)(int, char**); } kChecks[] = {\n%s\n};\n"
+                "int main(int argc, char** argv) {\n"
+                "  for (const auto& c : kChecks)\n"
+                "    if (argc > 1 && std::strcmp(argv[1], c.va) == 0) return c.check(argc - 1, argv + 1);\n"
+                "  return 3;\n}\n" % ("\n".join("namespace t_%s { int check(int, char**); }" % r["va"][2:] for r in rows),
+                                     "\n".join('  {"%s", t_%s::check},' % (r["va"], r["va"][2:]) for r in rows)))
+    objs, cerr = compile_all(args, gen, tus + [main_p])
+    binary = os.path.join(gen, "layer_check")
+    if cerr is None:
+        rc, _, cerr = sh([args.cxx, "-o", binary] + objs + [args.layer], timeout=600)
+        cerr = cerr if rc != 0 else None
+    if cerr is not None:
+        raise SystemExit("driver --layer: the check program does not build: %s" % cerr)
+
+    def run(r):
+        va = r["va"]
+        d = os.path.join(args.out_dir, "gen", va[2:])
+        inst_p = write_inst(va, specs[va], args, d)
+        rc, out, err = sh([binary, va, os.path.join(d, "corp_%s.jsonl" % va[2:]), args.image, inst_p], timeout=args.timeout)
+        r["diffed"], r["note"], r["failure_class"] = verdict(specs[va], args, rc, out, err)
+        if r["requested"]:
+            r["note"] += "; " + skip_note(r)
+    list(pool.map(run, rows))
 
 
 def build_and_diff(va, spec, args, pilot, nlines):
@@ -813,18 +908,7 @@ def build_and_diff(va, spec, args, pilot, nlines):
                 seen.add(dep)
                 need.append(dep)
                 pending.append(dep)
-    seed_art = None
-    if args.seed_state:
-        seed_path_ = os.path.join(args.seed_state, tag + ".seed.json")
-        if os.path.exists(seed_path_):
-            seed_art = json.load(open(seed_path_))
-    instances = [seed_art]
-    bank = seed_bank_for(args, va)
-    if bank:
-        # Streamed: write_instances reads one bank instance at a time.
-        instances = bankstore.Bank(os.path.join(bank, tag + ".bank.jsonl"))
-    inst_p = os.path.join(gen, "inst_%s.bin" % tag)
-    diffmain.write_instances(spec, instances, inst_p)
+    inst_p = write_inst(va, spec, args, gen)
     main_src = diffmain.gen(spec, va, callees)
     main_p = os.path.join(gen, "diff_%s.cpp" % tag)
     with open(main_p, "w") as f:
@@ -854,18 +938,7 @@ def build_and_diff(va, spec, args, pilot, nlines):
         return False, "compile: %s" % compile_note(err, args.out_dir), "translator bug"
     corpus = os.path.join(gen, "corp_%s.jsonl" % tag)
     rc, out, err = sh([bin_p, corpus, args.image, inst_p], timeout=args.timeout)
-    m = re.search(r"(\d+) cases, (\d+) mismatch", out)
-    if rc == 0 and m and int(m.group(2)) == 0:
-        note = "%d cases bit-exact" % int(m.group(1))
-        pre = spec.get("precheck", {}) or {}
-        if pre.get("live_data_reads") or pre.get("live_data_writes"):
-            note += "; provisional (live-state globals at on-disk values)"
-        return True, note, None
-    detail = (m.group(0) + " " if m else "") + \
-        " ".join((out + err).splitlines()[-3:])
-    # Never commit machine paths: the out dir is build-tree scratch.
-    detail = detail.replace(args.out_dir, "<build>")
-    return False, "diff: %s" % detail[:240], "translator bug"
+    return verdict(spec, args, rc, out, err)
 
 
 def dead_blocks(image, va):
@@ -984,6 +1057,8 @@ def block_coverage(image, vas, executed):
 
 def finish_one(va, args, pilot):
     res = run_one(va, args, pilot)
+    if args.layer:  # judged with the others, by one program (layer_check)
+        return res
     # Block coverage (recorded for every translated function, never hidden): the fraction of basic blocks the harness
     # cases executed, per function over the translated closure (top + callees the build links). It is a confidence
     # measure, reported per function and subsystem, never a gate (owner ruling 26-10-26: proven = every case I/O
@@ -1063,10 +1138,16 @@ def main():
     ap.add_argument("--exclude-recorded", action="store_true",
                     help="attempt and record only the specs that no other committed results*.json records. The rest "
                          "stay in the spec dir: they are the callee universe, and their own sets own their records.")
+    ap.add_argument("--layer", default=None,
+                    help="with --check: libpestranslated.a of the build. Every recorded function is judged as that library holds it, by one "
+                         "program; without it each function's closure is translated and compiled on its own.")
     ap.add_argument("--select", default=None,
                     help="with --check: a select_recorded.py JSON ({results file: [VA...]}); re-run only the recorded VAs it "
                          "lists for --record's file (the fast gate). An empty selection passes: nothing it can break changed.")
     args = ap.parse_args()
+    for name in ("image", "spec_dir", "out_dir", "seed_state", "seed_bank"):  # corpus_run keys a record without its absolute paths
+        if getattr(args, name):
+            setattr(args, name, os.path.abspath(getattr(args, name)))
     CC_JOBS = args.cc_jobs
     if args.traced_cases and (not args.seed_bank or args.perturb):
         ap.error("--traced-cases replays a --seed-bank with real values: give --seed-bank, not --perturb")
@@ -1074,6 +1155,8 @@ def main():
         ap.error("--check re-runs the VAs that --record lists as diffed")
     if args.select and not args.check:
         ap.error("--select narrows a --check run")
+    if args.layer and not args.check:
+        ap.error("--layer judges the committed layer: a --check run")
     if args.check:
         recs = json.load(open(args.record))["results"]
         # A record with proof snapdiff was proven from real calls (snapdiff.py, not this harness): not re-run here.
@@ -1128,6 +1211,9 @@ def main():
         for f in specs:
             results.append(
                 finish_one("0x" + f[:-5].upper(), args, pilot))
+    if args.layer:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs or 1)) as ex:
+            layer_check(results, args, ex)
     for r in results:
         print("%s translated=%s diffed=%s cases=%s aborted=%s class=%s %s" % (
             r["va"], r["translated"], r["diffed"], r["cases"], r.get("aborted", 0),

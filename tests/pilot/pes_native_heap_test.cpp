@@ -256,7 +256,7 @@ TEST(NativeSpinLockDeathTest, AMinusOneWordIsAWaitTheSingleThreadCannotEnd) {
 // PES's own words in the page survive the attach: the packer's spin word is PES's; the table and the init count are GF's.
 // PesMem answers most accesses from a remembered span (one compare). Random regions of every kind, close together and overlapping, and
 // random accesses at their edges: what is read, where a write lands and what counts as a miss are those of the lookup order (services,
-// window, segments, image) worked out here region by region.
+// window, read-only runs, segments, image) worked out here region by region. A write never lands in a read-only run.
 TEST(PesMemSpans, EveryAccessIsAnsweredByTheRegionTheLookupOrderNames) {
   static int misses;
   constexpr uint64_t kBase = 0x140000000ULL, kRange = 0x400;
@@ -264,7 +264,7 @@ TEST(PesMemSpans, EveryAccessIsAnsweredByTheRegionTheLookupOrderNames) {
   std::mt19937_64 rng(20261222);
   PesMem::miss = [](uint64_t, unsigned, bool, const void*) { ++misses; };
   for (int layout = 0; layout < kLayouts; ++layout) {
-    struct Region { uint64_t base; std::vector<uint8_t> model; };
+    struct Region { uint64_t base; std::vector<uint8_t> model; bool readOnly = false; };
     std::vector<Region> order;  // in lookup order, with the bytes each must hold
     std::vector<std::vector<uint8_t>> host;
     host.reserve(kServices + 2);
@@ -281,6 +281,9 @@ TEST(PesMemSpans, EveryAccessIsAnsweredByTheRegionTheLookupOrderNames) {
     }
     host.push_back(region(kBase + rng() % kRange, 1 + rng() % 100));
     s.mem.window = {order.back().base, host.back().size(), nullptr, host.back().data()};
+    std::vector<uint8_t> run = region(kBase + rng() % kRange, 1 + rng() % 100);
+    order.back().readOnly = true;
+    s.mem.img.push_back({order.back().base, std::move(run)});
     for (int i = 0; i < kSegs; ++i) {
       std::vector<uint8_t> bytes = region(kBase + rng() % kRange, 1 + rng() % 100);
       s.mem.segs.push_back({order.back().base, std::move(bytes)});
@@ -290,9 +293,9 @@ TEST(PesMemSpans, EveryAccessIsAnsweredByTheRegionTheLookupOrderNames) {
     s.mem.flat_base = kBase;
     s.mem.flat_size = kRange;
 
-    const auto holder = [&](uint64_t addr, unsigned n) -> uint8_t* {
+    const auto holder = [&](uint64_t addr, unsigned n, bool write) -> uint8_t* {
       for (Region& r : order)
-        if (r.base <= addr && addr + n <= r.base + r.model.size()) return r.model.data() + (addr - r.base);
+        if (!(write && r.readOnly) && r.base <= addr && addr + n <= r.base + r.model.size()) return r.model.data() + (addr - r.base);
       return nullptr;
     };
     for (int access = 0; access < kAccesses; ++access) {
@@ -306,7 +309,7 @@ TEST(PesMemSpans, EveryAccessIsAnsweredByTheRegionTheLookupOrderNames) {
       for (unsigned part = 0; part < n; part += 8) {  // 16 bytes are two accesses of 8
         const unsigned bytes = std::min(n, 8u);
         const uint64_t half = static_cast<uint64_t>(value >> (8 * part));
-        uint8_t* p = holder(addr + part, bytes);
+        uint8_t* p = holder(addr + part, bytes, write);
         if (p == nullptr) { ++wantMisses; continue; }
         uint64_t read = 0;
         if (write) std::memcpy(p, &half, bytes);
@@ -320,8 +323,26 @@ TEST(PesMemSpans, EveryAccessIsAnsweredByTheRegionTheLookupOrderNames) {
       ASSERT_TRUE(got == want) << "layout " << layout << " read of " << n << " at +0x" << std::hex << addr - kBase;
       ASSERT_EQ(misses, wantMisses) << "layout " << layout << " access of " << n << " at +0x" << std::hex << addr - kBase;
     }
+    // A block copy leaves what the same copy byte by byte leaves, overlaps and region borders included.
+    for (int i = 0; i < kAccesses; ++i) {
+      const uint64_t dst = kBase - 32 + rng() % (kRange + 100), src = kBase - 32 + rng() % (kRange + 100), n = rng() % 80;
+      const bool down = dst > src && dst < src + n && rng() % 2 != 0;
+      for (uint64_t k = 0; k < n; ++k) {
+        const uint64_t at = down ? n - 1 - k : k;
+        const uint8_t* from = holder(src + at, 1, false);
+        if (uint8_t* to = holder(dst + at, 1, true)) *to = from ? *from : 0;
+      }
+      s.copy(dst, src, n, down);
+    }
+    // A run is offered only when its bytes are those of the single-byte reads.
+    for (int i = 0; i < kAccesses; ++i) {
+      const uint64_t addr = kBase - 32 + rng() % (kRange + 100), n = 1 + rng() % 120;
+      if (const uint8_t* p = s.mem.ReadRun(addr, n))
+        for (uint64_t at = 0; at < n; ++at) ASSERT_EQ(p[at], s.rd(addr + at, 1)) << "layout " << layout << " run at +0x" << std::hex << addr - kBase;
+    }
     // Every byte every region holds, so that a write that landed elsewhere shows.
-    const std::vector<std::vector<uint8_t>*> held = {&host[0], &host[1], &host[2], &host[3], &s.mem.segs[0].bytes, &s.mem.segs[1].bytes, &host[4]};
+    const std::vector<const std::vector<uint8_t>*> held = {&host[0], &host[1], &host[2], &host[3], &s.mem.img[0].bytes,
+                                                           &s.mem.segs[0].bytes, &s.mem.segs[1].bytes, &host[4]};
     for (std::size_t r = 0; r < order.size(); ++r) ASSERT_EQ(*held[r], order[r].model) << "layout " << layout << " region " << r;
   }
   PesMem::miss = nullptr;
