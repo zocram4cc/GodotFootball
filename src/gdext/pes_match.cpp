@@ -62,6 +62,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("official_kit"), &PesMatch::official_kit);
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
   ClassDB::bind_method(D_METHOD("ball_rotation", "alpha"), &PesMatch::ball_rotation);
+  ClassDB::bind_method(D_METHOD("ball_known"), &PesMatch::ball_known);
   ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);
   ClassDB::bind_method(D_METHOD("tag_place", "side", "alpha"), &PesMatch::tag_place);
   ClassDB::bind_method(D_METHOD("popups"), &PesMatch::popups);
@@ -231,9 +232,12 @@ Vector3 PesMatch::ball_position(double alpha) const {
 }
 
 Quaternion PesMatch::ball_rotation(double alpha) const {
-  const Quaternion to = Q(now_.ball_rotation);
-  return BallContinuous() ? Q(before_.ball_rotation).slerp(to, real_t(alpha)) : to;
+  if (!ball_known()) return Quaternion();
+  const Quaternion to = Q(now_.ball_rotation), from = Q(before_.ball_rotation);
+  return BallContinuous() && from.length_squared() > 0 ? from.slerp(to, real_t(alpha)) : to;
 }
+
+bool PesMatch::ball_known() const { return Q(now_.ball_rotation).length_squared() > 0; }
 
 int PesMatch::goal_scorer() const {
   constexpr int kStatusGoal = 3, kKeeper[2] = {0, 11};

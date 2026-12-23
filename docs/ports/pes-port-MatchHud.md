@@ -146,6 +146,22 @@ That setting has not been seen to work yet: the only run with it ended at frame 
   `call 1 29 140e31330 142bd58f8`, `call 1 29 140e31330 142bd4fa8`, `at 30 3219c78 e`, `at 30 3219d44 0`, `at 30 2017ebe4 83000001`, `at 30 329d0f04 0`,
   `at 6359 329d0f04 1` (6359: the entrance's end in that run).
 
+**A match PES loads itself** (`OpeningWhistle`) needs none of these lines: its Manager is new, `MI+0x116C` is 0, and `game2d_matchCard` comes up by itself (seen in the log of
+its first pictures: "PES shows game2d_matchCard, which the HUD's files do not place"). The titles go to Godot as the other popups do (section 7).
+
+- `game2d<X>Enter.bin` (England's is identical with the general one in this install) holds three movies: `game2d_matchCard`, `game2d_commentary`, `game2d_memberFormation`. Their
+  places are in `game2d<X>Layout.bin`. EURO 2 uses EURO's.
+- Match card: `emblem_home`, `emblem_away`, `emblemCompe`, `teamName_home`, `teamName_away`, `matchInfo`, `stadiumName`, `banner`. Labels `show`, `on`, `hide`.
+- Line-up, filled by 0x1420D9A90 and 0x1420D9330: `teamName`, `emblem`, `member_sub_item`, `formation_item`, `formation_value`, `manager_item`, `manager_value`; twelve
+  substitutes `c_member_N` (`playerName_name_str`); eleven men `c_formation_N` (number, name, `playerImage`). The label of `p_formation` (`formation_4321` ...) places the men
+  (INF: no call in the two functions moves a clip). `status_yellow_N` and `status_none` are each man's cards.
+- `playerImage` is a `NodeRectPlayerImage` (0x1427BFFB8), set by 0x140E6C600 to `common/render/symbol/player/<number>.dds`. OPEN: where the node keeps that path; the same for
+  `emblemCompe` (`NodeRectEmblemCompe`, 0x1427C2858) and `banner`. Not sent, so not drawn yet.
+
+**The UI's switch.** 0x1420C5487 reads `MI+0x116C`: 0 or 2 goes to 0x1420C5538, which clears the flags for what is shown, anything else to the path that starts with them set (C).
+Both paths ask the fades of channels 0 and 1 (0x141F15A00) and clear a flag while one is not at rest (C). OPEN: which flag is the scoreboard, which the radar and the plates. INF:
+no kept picture of PES's has the match's UI in it. OPEN: count on a run that no part is shown while `MI+0x116C` is 0.
+
 **Next:** with the functions this start reaches in the layer's list, the run plays the entrance and stops at frame 6358, at its end, with `untranslated (0x40e828244c8d4830)`: no
 function, a call through a bad pointer. The entrance without these lines ([MatchCamera](pes-port-MatchCamera.md) 11) runs on. Find that call, name the two
 `Enter` files as sources in `pes_match_hud.gd`, see whether `kPopupFields` (48) holds a line-up, and look at the pictures.

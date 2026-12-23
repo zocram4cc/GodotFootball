@@ -12,7 +12,7 @@ const LICENCE := "common/menu/licence/game2d%s%s.bin"
 const TEXTURES := "common/menu/licence/licenceTexture%s.bin"
 # PES's scoreboards, by its number for them (0x1420C1FF0). 0 is its own.
 const LICENCES: Array[String] = ["Pes", "Ucl", "England", "France", "Italy", "Spain", "Brazil", "Euro", "Euro2"]
-const EURO2 := 8  # it shares the layout of EURO
+const EURO2 := 8  # it shares the layout, the textures and the titles of EURO
 const SCORE := "game2d_score"
 const RADAR := "game2d_rader"
 const RADAR_PLACE := "game2d_rader_bottom"  # where the radar of the captured match lies; PES's user can choose the left or the right
@@ -48,7 +48,8 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 	_match = of
 	_half_pitch = half_pitch
 	var licence: int = of.hud()["licence"]
-	var layout := LICENCE % [LICENCES[7 if licence == EURO2 else licence], "Layout"]
+	var shared := LICENCES[7 if licence == EURO2 else licence]
+	var layout := LICENCE % [shared, "Layout"]
 	var general := GENERAL % ""
 	var general_layout := GENERAL % "Layout"
 	_hud.open(library)
@@ -57,7 +58,7 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 		if err == OK:
 			err = _hud.add_font(number, FONTS[number])
 	if err == OK:
-		err = _hud.add_textures(TEXTURES % LICENCES[7 if licence == EURO2 else licence])
+		err = _hud.add_textures(TEXTURES % shared)
 	if err == OK:
 		err = _hud.add_screen(general, RADAR, general_layout, RADAR_PLACE)
 	for plate in PLATES:
@@ -67,7 +68,8 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 		err = _hud.add_screen(LICENCE % [LICENCES[licence], ""], SCORE, layout, SCORE)
 	if err != OK:
 		return err
-	_popups.setup(_hud, of, [[LICENCE % [LICENCES[licence], ""], layout], [general, general_layout]])
+	# The last one holds the titles before the match (match card, commentators, line-ups); it is read when the first of them comes.
+	_popups.setup(_hud, of, [[LICENCE % [LICENCES[licence], ""], layout], [general, general_layout], [LICENCE % [shared, "Enter"], layout]])
 	_hud.play(SCORE, "title_pes")
 	_hud.play(SCORE, "scoreTime_losstime_off")
 	_hud.play(SCORE, "scoreTime_aggregate_off")

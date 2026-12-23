@@ -19,6 +19,7 @@ var pes_match: PesMatch
 var _stadium_parts: Array[Node3D] = []  # stadium, pitch, crowd: hidden while a scene plays in a set of its own
 var _scene_objects := preload("res://match/pes_scene_objects.gd").new()
 var _ids := PackedInt32Array()
+var _dressed: Array[Array] = []  # what each man was built from: _dress()
 var _hud: PesMatchHud
 var _sound := preload("res://match/audio/pes_audio.gd").new()
 # PES's wipe (fade::Wipe, docs/ports/pes-port-MatchCamera.md 11). ponytail: a cup has a film of its own there; this is PES's default one.
@@ -72,6 +73,7 @@ func _ready() -> void:
 	add_child(overlay)
 	overlay.setup(pes_match, args.has("debug"))
 	_sound.start(self)
+	_add_kept_picture()
 	_show_frame(0.0)
 
 func _start_match() -> bool:
@@ -143,8 +145,10 @@ func _add_hud() -> void:
 		_hud = null
 
 func _show_frame(alpha: float) -> void:
+	if _on_pes_camera() and pes_match.kept_picture() > 0.0 and _kept_amount == 0.0:
+		_keep_picture()  # before anything moves: it is the last frame's
 	for i in pes_match.man_count():
-		if pes_match.man_id(i) != _ids[i]:
+		if pes_match.man_id(i) != 0 and _dress(i) != _dressed[i]:  # 0: PES has nobody there now, as while it sets a new match's men up
 			_replace_player(i)
 		players[i].visible = pes_match.man_present(i)
 		players[i].global_position = pes_match.man_position(i, alpha)
@@ -155,8 +159,11 @@ func _show_frame(alpha: float) -> void:
 	_scene_objects.show_frame(pes_match.scene_objects())
 	for part in _stadium_parts:
 		part.visible = pes_match.stadium_shown()
-	ball.visible = pes_match.stadium_shown()
+	ball.visible = pes_match.stadium_shown() and pes_match.ball_known()
 	_show_camera(alpha)
+
+func _on_pes_camera() -> bool:
+	return not _fixed_pose and not args.has("follow")
 
 func _show_camera(alpha: float) -> void:
 	if _fixed_pose:
@@ -168,30 +175,39 @@ func _show_camera(alpha: float) -> void:
 		pes_match.place_camera(_camera, alpha)
 		_show_kept_picture(pes_match.kept_picture(), alpha)
 
+func _add_kept_picture() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 0  # below the score and the clock
+	_kept = TextureRect.new()
+	_kept.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_kept.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_kept.visible = false
+	add_child(layer)
+	layer.add_child(_kept)
+	_wipe = TextureRect.new()
+	_wipe.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_wipe.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_wipe.visible = false
+	layer.add_child(_wipe)
+	_wipe_film = PesMovie.new()
+	if _wipe_film.open(library, WIPE_FILM) == OK:
+		_wipe.texture = _wipe_film.texture()
+	else:
+		_wipe_film = null
+
+# The 3D picture alone: PES's 2D screens go on over the kept one, so they must not stand in it as well. The scene is still the last frame's
+# and is drawn once more without what lies over it.
+func _keep_picture() -> void:
+	_wipe.visible = false
+	var over := get_children().filter(func(node: Node) -> bool: return node is CanvasLayer and node.visible)
+	for layer: CanvasLayer in over:
+		layer.visible = false
+	RenderingServer.force_draw(false)
+	_kept.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	for layer: CanvasLayer in over:
+		layer.visible = true
+
 func _show_kept_picture(amount: float, alpha: float) -> void:
-	if _kept == null:
-		var layer := CanvasLayer.new()
-		layer.layer = 0  # below the score and the clock
-		_kept = TextureRect.new()
-		_kept.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_kept.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_kept.visible = false
-		add_child(layer)
-		layer.add_child(_kept)
-		_wipe = TextureRect.new()
-		_wipe.set_anchors_preset(Control.PRESET_FULL_RECT)
-		_wipe.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_wipe.visible = false
-		layer.add_child(_wipe)
-		_wipe_film = PesMovie.new()
-		if _wipe_film.open(library, WIPE_FILM) == OK:
-			_wipe.texture = _wipe_film.texture()
-		else:
-			_wipe_film = null
-	if amount > 0.0 and _kept_amount == 0.0:
-		_wipe.visible = false
-		# The viewport still holds the last drawn frame, the one from before the change.
-		_kept.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
 	var now_s: float = (pes_match.frame_number() + alpha) * TICK_S
 	if amount == 0.0 and _kept_amount == 1.0 and _wipe_film:  # a cross-fade passes what lies between; a wipe hands over to its film
 		_wipe_film.rewind()
@@ -209,11 +225,19 @@ func _show_kept_picture(amount: float, alpha: float) -> void:
 func _build_players() -> void:
 	for i in pes_match.man_count():
 		_ids.append(pes_match.man_id(i))
+		_dressed.append(_dress(i))
 		_add_player(i)
 
-# Another man took the place (a substitution).
+# Who stands in a place and in what: another match may bring the same man in another kit.
+func _dress(i: int) -> Array:
+	if i >= PLAYERS:
+		return [pes_match.man_id(i), pes_match.official_kit()]
+	return [pes_match.man_id(i), pes_match.man_kit(i), pes_match.man_number(i)]
+
+# Another man took the place (a substitution), or a new match began.
 func _replace_player(i: int) -> void:
 	_ids[i] = pes_match.man_id(i)
+	_dressed[i] = _dress(i)
 	players[i].queue_free()
 	_add_player(i)
 
