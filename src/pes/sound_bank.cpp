@@ -26,7 +26,7 @@ constexpr uint8_t kUtfSizes[] = {1, 1, 2, 2, 4, 4, 8, 8, 4, 8, 4, 8, 16};
 constexpr uint8_t kUtfConstant = 0x20, kUtfPerRow = 0x40;  // a column's storage bits (0x10: it has a name)
 
 // Cue and synth reference kinds, sequence types and the track commands this game's banks use.
-constexpr uint32_t kRefWave = 1, kRefSynth = 2, kRefSequence = 3, kRefRegion = 7;  // 7: a synth's item that plays a shared sequence
+constexpr uint32_t kRefWave = 1, kRefSynth = 2, kRefSequence = 3, kRefLink = 5, kRefRegion = 7;  // 7: a synth's item that plays a shared sequence
 constexpr uint32_t kPlayAll = 0, kPlayInTurn = 1, kPlayRandomNoRepeat = 4, kPlaySelected = 7;
 // The selector labels of an ordinary match (PES2021.acf SelectorTable: Match_Cheer, Weather).
 constexpr const char* kSelected[] = {"Normal", "Fine"};
@@ -362,6 +362,7 @@ bool SoundBank::Open(std::vector<uint8_t> acb, std::vector<uint8_t> awb, std::st
   track_.Parse(header.Data(0, "TrackTable"));
   if (!event_.Parse(header.Data(0, "TrackEventTable"))) event_.Parse(header.Data(0, "CommandTable"));
   strings_.Parse(header.Data(0, "StringValueTable"));
+  links_.Parse(header.Data(0, "OutsideLinkTable"));
   synthCommands_.Parse(header.Data(0, "SynthCommandTable"));
   sequenceCommands_.Parse(header.Data(0, "SeqCommandTable"));
   trackCommands_.Parse(header.Data(0, "TrackCommandTable"));
@@ -396,7 +397,12 @@ void SoundBank::Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms,
     const Archive& archive = streams ? stream_ : memory_;
     const uint32_t id = wave_.Int(index, streams ? "StreamAwbId" : "MemoryAwbId", wave_.Int(index, "Id"));
     if (const auto found = archive.find(id); found != archive.end())
-      out->push_back({delay_ms, id | (streams ? 1u << 16 : 0u), found->second, std::move(route)});
+      out->push_back({delay_ms, id | (streams ? 1u << 16 : 0u), found->second, std::move(route), {}});
+    return;
+  }
+  if (kind == kRefLink) {
+    if (index < links_.rows)
+      out->push_back({delay_ms, 0, {}, std::move(route), strings_.Str(links_.Int(index, "StringIndex"), "StringValue")});
     return;
   }
   // The children of a synth or a sequence, and how many of them one play takes.

@@ -42,7 +42,7 @@ constexpr int NO_FACE = 0;  // static models have no face folder to fall back on
 // until their disassembly is mapped (ponytail).
 const char* ShaderFor(const std::string& technique) {
   if (technique == "pes3DDF_Pitch2020") return PITCH_SHADER;
-  if (technique == "fox3DFW_ConstantSRGB_NDR_Solid") return CONSTANT_SHADER;
+  if (technique == "fox3DFW_ConstantSRGB_NDR_Solid" || technique == "fox3DFW_Constant_NDR") return CONSTANT_SHADER;
   if (technique == "fox3DDC_GGX") return GGX_DECAL_SHADER;
   if (technique == "fox3DDC_Blin") return BLIN_DECAL_SHADER;
   if (technique == "fox3DFW_ConstantSRGB_NDR" || technique == "fox3DFW_Constant_NDR") return CONSTANT_BLEND_SHADER;
