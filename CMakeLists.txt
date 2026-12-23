@@ -75,7 +75,7 @@ add_library(godotfootball SHARED
 # pesfmt's movestep_run.cpp calls LocomotionStyle from pesmovestepcore (see gfsim_run below). The
 # shared library links without complaint when that symbol is missing, and Godot then refuses to
 # load the extension, so name pesmovestepcore after pesfmt here too.
-target_include_directories(godotfootball SYSTEM PRIVATE extern)  # pl_mpeg
+target_include_directories(godotfootball SYSTEM PRIVATE src/third_party)
 target_link_libraries(godotfootball PRIVATE gfsim pesrig godot-cpp pesfmt pesmovestepcore)
 set_target_properties(godotfootball PROPERTIES
   PREFIX lib

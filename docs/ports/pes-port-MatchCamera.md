@@ -128,7 +128,7 @@ rested all hands in `normal3`.
   film's picture 6, then goes in the fade's time (0.5 s from a replay `0x1420B2B70`, 1.0 s before a kick-off).
 - The film: `movie/fade/WEPESwipe_hd.usm`; the cups have others beside it (`UCLwipe`, `EUwipe`, `ENG1wipe` ...). 1280x720, 60 pictures a second, 2 s, an MPEG-1 stream for the
   picture and one for the transparency (`src/pes/usm.hpp`). It hides everything from its picture 33 to 78.
-- The streams carry TMPGEnc's mark `TMPGEXS`: the intra DC has 11 bits, not MPEG-1's 8. Read without that the picture is noise. `extern/pl_mpeg` has the change; against FFmpeg's
+- The streams carry TMPGEnc's mark `TMPGEXS`: the intra DC has 11 bits, not MPEG-1's 8. Read without that the picture is noise. `src/third_party/pl_mpeg` has the change; against FFmpeg's
   pictures the mean difference is 1.5 of 255 (the two colour conversions round differently).
 - `MatchCamera.kept` falling from 1 to 0 at once is a wipe that starts to go; a cross-fade passes what lies between.
 
