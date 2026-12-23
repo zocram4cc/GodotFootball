@@ -166,6 +166,18 @@ PES_GUARDED(141F45C30) {
   pes_fn_141F44A60(s);
 }
 
+// Deleting destructor of savesystembase::Manager::BgSaveLoadQueueData (0x18 bytes: table, a pointer it does not own, a number, a byte; 0x14142C280 makes
+// it), queued when the crests of two new teams are loaded. Nothing to give back but itself, when bit 0 of rdx says so: as in 0x140A92440 and 0x14142BCE0.
+void pes_fn_140227930(PesState& s);  // frees rcx, rdx bytes
+PES_GUARDED(14142BCB0) {
+  const uint64_t self = s.gpr[RCX];
+  if (s.gpr[RDX] & 1) {
+    s.gpr[RDX] = 0x18;
+    pes_fn_140227930(s);
+  }
+  s.gpr[RAX] = self;
+}
+
 // Constructor of ten entries of 0x18 bytes in the application's state (+0x35780): number, four words "none", a switch; then the count and the entry last
 // found. The readable Clear 0x1414D4E10 writes the entries and the count so, the readable search 0x1414D4EC0 sets "none found" to -1, and the captured
 // one has nine untouched entries with these values.
