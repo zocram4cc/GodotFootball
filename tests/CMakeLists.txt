@@ -480,12 +480,14 @@ if(DEFINED ENV{GF_DIFF_PYTHON})
   set_tests_properties(readset_windows_test PROPERTIES TIMEOUT 120)
 endif()
 
-# The list of the functions the PES frame's library holds (layer_list.py), and tools/build_pes_layer.sh's refusal of another image.
+# The list of the functions the PES frame's library holds (layer_list.py), tools/build_pes_layer.sh's refusal of another image, and its units.
 add_test(NAME translate_layer_list_test
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_layer_list.py)
 add_test(NAME translate_build_layer_image_test
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_build_layer_image.py)
-set_tests_properties(translate_layer_list_test translate_build_layer_image_test PROPERTIES TIMEOUT 60)
+add_test(NAME translate_build_layer_units_test
+  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_build_layer_units.py)
+set_tests_properties(translate_layer_list_test translate_build_layer_image_test translate_build_layer_units_test PROPERTIES TIMEOUT 60)
 
 # Adding one translated function must not recompile the layer: no pes_fn TU includes translated.hpp or the dispatch
 # table, and one added member changes only its TU, translated.hpp and pes_dispatch_gen.cpp. Plain python3.
