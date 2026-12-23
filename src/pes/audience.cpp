@@ -80,6 +80,64 @@ std::optional<std::vector<AudienceRow>> ParseAudienceArea(std::span<const uint8_
   return rows;
 }
 
+// Havok packfile, version 11 with 8-byte pointers: 0x40 bytes of header, its predicate bytes, then 0x40-byte
+// section headers {name[20], data start, local, global, virtual fixups, exports, ...}. Pointers inside a
+// section are found through its local fixups (from, to); an object's class through its virtual fixups.
+std::optional<std::vector<HavokBone>> ParseHavokSkeleton(std::span<const uint8_t> blob, std::string* error) {
+  const auto fail = [&](const char* why) {
+    if (error) *error = why;
+    return std::nullopt;
+  };
+  Reader r{blob};
+  if (r.At<uint32_t>(0) != 0x57E0E057u || r.At<uint8_t>(0x10) != 8) return fail("not a 64-bit Havok packfile");
+  const uint32_t sections = r.At<uint32_t>(0x14);
+  const size_t headers = 0x40 + r.At<uint16_t>(0x3E);
+  const auto text = [&](size_t at) {
+    std::string out;
+    while (at < blob.size() && blob[at]) out += char(blob[at++]);
+    return out;
+  };
+  size_t names = 0, data = 0, local = 0, global = 0, virt = 0, virtEnd = 0;
+  for (uint32_t i = 0; i < sections && r.ok; ++i) {
+    const size_t at = headers + i * 0x40;
+    const std::string name = text(at);
+    const uint32_t start = r.At<uint32_t>(at + 0x14);
+    if (name == "__classnames__") names = start;
+    if (name == "__data__") {
+      data = start;
+      local = start + r.At<uint32_t>(at + 0x18);
+      global = start + r.At<uint32_t>(at + 0x1C);
+      virt = start + r.At<uint32_t>(at + 0x20);
+      virtEnd = start + r.At<uint32_t>(at + 0x24);
+    }
+  }
+  size_t object = 0;
+  for (size_t at = virt; at + 12 <= virtEnd && r.ok && !object; at += 12) {
+    const uint32_t from = r.At<uint32_t>(at);
+    if (from != 0xFFFFFFFFu && text(names + r.At<uint32_t>(at + 8)) == "hkaSkeleton") object = data + from;
+  }
+  if (!object) return fail("no hkaSkeleton in the packfile");
+  const auto pointer = [&](size_t field) -> size_t {
+    for (size_t at = local; at + 8 <= global && r.ok; at += 8)
+      if (data + r.At<uint32_t>(at) == field) return data + r.At<uint32_t>(at + 4);
+    r.ok = false;
+    return 0;
+  };
+  // hkaSkeleton: parentIndices at +0x18, bones +0x28, referencePose +0x38 (hkArray: pointer, i32 size).
+  const uint32_t count = r.At<uint32_t>(object + 0x30);
+  if (!r.ok || count == 0 || count > 256) return fail("hkaSkeleton without bones");
+  const size_t parents = pointer(object + 0x18), bones = pointer(object + 0x28), pose = pointer(object + 0x38);
+  std::vector<HavokBone> out(count);
+  for (uint32_t i = 0; i < count && r.ok; ++i) {
+    out[i].name = text(pointer(bones + 16 * i));
+    out[i].parent = r.At<int16_t>(parents + 2 * i);
+    out[i].rotation = r.At<Quat>(pose + 48 * i + 16);  // hkQsTransform: translation, rotation, scale
+    if (out[i].parent >= int(i)) return fail("hkaSkeleton parents out of order");
+  }
+  if (!r.ok) return fail("the packfile ends inside its own tables");
+  return out;
+}
+
 std::vector<AudienceSeat> AudienceSeatsOf(std::span<const AudienceRow> rows, int layout, int models) {
   // Facing per side as PES sets it (0x141ad09e6): towards the pitch.
   constexpr float pi = std::numbers::pi_v<float>;

@@ -18,7 +18,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <functional>
 #include <map>
 
 #include "gdext/pes_mesh.hpp"
@@ -36,21 +35,42 @@ constexpr const char* kModelPack = "Asset/model/bg/common/audi/#Win/audi_model.f
 constexpr const char* kTextures = "Asset/model/bg/common/audi/sourceimages/#windx11/au_h_";
 constexpr const char* kMotions = "common/mob/audience_BB/motion/audi_G4_";
 constexpr int kLayout = 0;  // the support column PES's exhibition match had in the capture; 1 is the one with an away section
+constexpr const char* kSkeleton = "common/mob/audience_BB/skeleton/mob_high_skeletons.hkx";
 constexpr int kBones = 16, kTexelsPerBone = 3, kClipNumbers = 20;
 constexpr float kNear_m = 30.0f;  // the full mesh up to here (PES's own switch distance is in its CrowdRenderingSettings, not read)
-constexpr float kPosToMetres = 1.0f / 20480.0f;  // gani vector units (fitted for the player motions)
+constexpr float kPosToMetres = 1.0f / 16384.0f;  // crowd gani vectors, read off PES's posed bones
 
-// au00.skl bone -> its unit in a crowd gani (unit 0 is RIG_ROOT, unit 1 the hip's position). The unit
-// names are hashes of the rig's own; the order is read off the clips (mirrored pairs, sitting pose).
-struct BoneUnit {
-  const char* bone;
-  int unit;
+// One au00.skl bone against PES's Havok skeleton: a crowd motion's units are that skeleton's bones, and
+// a unit's rotation turns the bone from the Havok pose, so the model's own bind is turned there first.
+struct Bone {
+  int unit = -1;     // Havok bone index
+  Quaternion fit;    // Havok reference rotation x inverse au00 bind rotation, both in model space
+  Vector3 bind;      // au00 bind position
+  int parent = -1;   // au00
 };
-constexpr BoneUnit kBoneUnits[kBones] = {
-    {"sk_belly", 3},       {"sk_chest", 4},       {"sk_neck", 5},        {"sk_shoulder_l", 6},
-    {"sk_upperarm_l", 8},  {"sk_forearm_l", 12},  {"sk_hand_l", 16},     {"sk_shoulder_r", 7},
-    {"sk_upperarm_r", 9},  {"sk_forearm_r", 13},  {"sk_hand_r", 17},     {"sk_root_hip", 2},
-    {"sk_thigh_l", 10},    {"sk_leg_l", 14},      {"sk_thigh_r", 11},    {"sk_leg_r", 15}};
+
+std::optional<std::vector<Bone>> CrowdBones(const std::vector<pes::SklBone>& skl, const std::vector<pes::HavokBone>& havok) {
+  std::vector<Quaternion> pose(havok.size());
+  for (size_t i = 0; i < havok.size(); ++i) {
+    const Quaternion q = Quaternion(havok[i].rotation.x, havok[i].rotation.y, havok[i].rotation.z, havok[i].rotation.w).normalized();
+    pose[i] = havok[i].parent < 0 ? q : pose[havok[i].parent] * q;
+  }
+  std::vector<Bone> out;
+  for (const auto& b : skl) {
+    Bone bone;
+    for (size_t i = 0; i < havok.size(); ++i)
+      if (havok[i].name == b.name) bone.unit = int(i);
+    if (bone.unit < 0) return std::nullopt;
+    Basis bind;
+    for (int r = 0; r < 3; ++r) bind.rows[r] = Vector3(b.matrix[4 * r], b.matrix[4 * r + 1], b.matrix[4 * r + 2]);
+    bone.fit = pose[bone.unit] * bind.orthonormalized().get_rotation_quaternion().inverse();
+    const pes::Vec3 p = b.Position();
+    bone.bind = Vector3(p.x, p.y, p.z);
+    bone.parent = b.parent;
+    out.push_back(bone);
+  }
+  return out;
+}
 
 Quaternion KeyQuat(const pes::GaniSegment& s, float frame) {
   size_t i = 0;
@@ -73,8 +93,8 @@ Vector3 KeyPos(const pes::GaniSegment& s, float frame) {
 
 // Every looping motion `audi_G4_<kind>NN_loop` appended to `rows`: one row per frame, each bone's
 // skinning matrix as three RGBA texels. Returns (first row, frames) per clip.
-std::vector<Vector2i> BakeClips(const pes::PesVfs& vfs, const char* kind, const std::vector<pes::SklBone>& skl,
-                                std::vector<float>& rows) {
+std::vector<Vector2i> BakeClips(const pes::PesVfs& vfs, const char* kind, const std::vector<Bone>& bones,
+                                int hip, std::vector<float>& rows) {
   std::vector<Vector2i> clips;
   for (int n = 1; n <= kClipNumbers; ++n) {
     char path[128];
@@ -83,42 +103,26 @@ std::vector<Vector2i> BakeClips(const pes::PesVfs& vfs, const char* kind, const 
     const auto blob = vfs.Read(path, &err);
     if (!blob) continue;
     const auto g = pes::ParseGani(*blob, &err);
-    if (!g || g->units.size() < 18 || g->frameCount == 0) continue;
+    size_t units = 0;
+    for (const auto& b : bones) units = std::max(units, size_t(b.unit) + 1);
+    if (!g || g->units.size() < units || g->frameCount == 0 || g->units[bones[hip].unit].segments.size() < 2) continue;
     clips.emplace_back(int(rows.size() / (kBones * kTexelsPerBone * 4)), int(g->frameCount));
     for (uint32_t f = 0; f < g->frameCount; ++f) {
       Quaternion rot[kBones];
       Vector3 pos[kBones];
-      bool done[kBones] = {};
-      // Rotations are against the bind pose in model space; a bone's place follows its parent's turn.
-      const std::function<void(int)> solve = [&](int b) {
-        if (done[b]) return;
-        done[b] = true;
-        const auto unit = std::find_if(std::begin(kBoneUnits), std::end(kBoneUnits),
-                                       [&](const BoneUnit& u) { return skl[b].name == u.bone; });
-        rot[b] = unit == std::end(kBoneUnits) ? Quaternion() : KeyQuat(g->units[unit->unit].segments[0], float(f));
-        const int p = skl[b].parent;
-        if (p < 0) {
-          const auto& hip = g->units[1].segments;
-          pos[b] = Vector3(skl[b].Position().x, skl[b].Position().y, skl[b].Position().z);
-          if (hip.size() > 1 && !hip[1].vecs.empty()) {
-            // Both roots (belly and hip) ride on the same key, keeping their bind offset.
-            const Vector3 key = KeyPos(hip[1], float(f));
-            const auto hipBone = std::find_if(skl.begin(), skl.end(), [](const pes::SklBone& s) { return s.name == "sk_root_hip"; });
-            if (hipBone != skl.end())
-              pos[b] = key + pos[b] - Vector3(hipBone->Position().x, hipBone->Position().y, hipBone->Position().z);
-          }
-        } else {
-          solve(p);
-          const Vector3 off(skl[b].Position().x - skl[p].Position().x, skl[b].Position().y - skl[p].Position().y,
-                            skl[b].Position().z - skl[p].Position().z);
-          pos[b] = pos[p] + rot[p].xform(off);
-        }
-      };
+      for (int b = 0; b < kBones; ++b)
+        rot[b] = KeyQuat(g->units[bones[b].unit].segments[0], float(f)) * bones[b].fit;
+      // The hip's unit also carries its place; every other joint hangs on its parent, and au00's second
+      // root (the belly) on the hip.
+      pos[hip] = KeyPos(g->units[bones[hip].unit].segments[1], float(f));
       for (int b = 0; b < kBones; ++b) {
-        solve(b);
+        if (b == hip) continue;
+        const int p = bones[b].parent < 0 ? hip : bones[b].parent;
+        pos[b] = pos[p] + rot[p].xform(bones[b].bind - bones[p].bind);
+      }
+      for (int b = 0; b < kBones; ++b) {
         const Basis m(rot[b]);
-        const Vector3 bind(skl[b].Position().x, skl[b].Position().y, skl[b].Position().z);
-        const Vector3 o = pos[b] - m.xform(bind);
+        const Vector3 o = pos[b] - m.xform(bones[b].bind);
         for (int r = 0; r < kTexelsPerBone; ++r) {
           rows.push_back(float(m.rows[r].x));
           rows.push_back(float(m.rows[r].y));
@@ -214,9 +218,21 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
   }
   if (meshes.empty()) return nullptr;
 
+  const auto hkx = vfs.Read(kSkeleton, &err);
+  std::optional<std::vector<pes::HavokBone>> havok;
+  if (hkx) havok = pes::ParseHavokSkeleton(*hkx, &err);
+  std::optional<std::vector<Bone>> bones;
+  if (havok) bones = CrowdBones(*skl, *havok);
+  int hip = -1;
+  for (int b = 0; b < kBones; ++b)
+    if ((*skl)[b].name == "sk_root_hip") hip = b;
+  if (!bones || hip < 0) {
+    UtilityFunctions::push_warning("PES crowd skeleton unreadable: ", String(kSkeleton), " ", String(err.c_str()));
+    return nullptr;
+  }
   std::vector<float> texels;
-  const auto idle = BakeClips(vfs, "sit_idle", *skl, texels);
-  const auto goal = BakeClips(vfs, "stand_goal", *skl, texels);
+  const auto idle = BakeClips(vfs, "sit_idle", *bones, hip, texels);
+  const auto goal = BakeClips(vfs, "stand_goal", *bones, hip, texels);
   if (idle.empty() || goal.empty()) return nullptr;
   PackedByteArray bytes;
   bytes.resize(int64_t(texels.size() * sizeof(float)));
