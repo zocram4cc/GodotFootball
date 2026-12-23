@@ -3,8 +3,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <string>
 
+#include "pes/vfs.hpp"
 #include "rig/joint_pose.hpp"
 #include "rig/rig_names.hpp"
 
@@ -54,7 +56,7 @@ pes::MatchMan EnginePose(const pesrig::Rig& rig, const std::array<Quat, pes::kMa
       at = {at.x + from[0], at.y + from[1], at.z + from[2]};
       world[size_t(j)] = Mul(up, local[size_t(j)]);
     }
-    const Quat engine = Mul(world[size_t(j)], pesrig::BoneFrameOf(j));
+    const Quat engine = Mul(world[size_t(j)], pesrig::BoneFrameOf(b));
     const float p[3] = {at.x, at.y, at.z}, q[4] = {engine.x, engine.y, engine.z, engine.w};
     std::copy(p, p + 3, man.joint[j]);
     std::copy(q, q + 4, man.rotation[j]);
@@ -82,15 +84,37 @@ TEST(PesJointPose, EveryJointComesBackWithItsOwnTurnAndTheMansHeight) {
   }
 }
 
-// The table is mirror-symmetric: a left bone's frame seen in the mirror is its partner's, with the bone's x reversed on the arms.
-TEST(PesJointPose, TheBonesPointAwayFromTheirParents) {
-  const Vec3 along{1, 0, 0};
-  EXPECT_LT(Rotate(pesrig::BoneFrameOf(2), along).y, -0.99f);   // thighs and shins hang down
-  EXPECT_LT(Rotate(pesrig::BoneFrameOf(6), along).y, -0.99f);
-  EXPECT_GT(Rotate(pesrig::BoneFrameOf(9), along).y, 0.99f);    // the spine points up
-  EXPECT_GT(Rotate(pesrig::BoneFrameOf(13), along).x, 0.99f);   // the left arm to +x, the right to -x
-  EXPECT_LT(Rotate(pesrig::BoneFrameOf(17), along).x, -0.99f);
-  EXPECT_LT(Rotate(pesrig::BoneFrameOf(16), along).x, -0.99f);
+// PES skins a mesh with (joint matrix) x (inverse of the joint's bind in body.skl). A mesh of ours, put on the anim pose by W, must turn
+// the same way; the hands and forearms came out a quarter turn about the arm before.
+TEST(PesJointPose, AMeshTurnsAsPesSkinsIt) {
+  const char* root = std::getenv("PES21_ROOT");
+  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
+  std::string error;
+  pes::PesVfs vfs;
+  ASSERT_TRUE(vfs.Mount(root, &error)) << error;
+  const auto rig = pesrig::BuildRig(vfs, &error);
+  ASSERT_TRUE(rig) << error;
+  pes::MatchMan man;
+  for (int j = 0; j < pes::kMatchJoints; ++j) {
+    const float half = 0.1f * float(j);  // a turn of its own for each joint
+    const float q[4] = {0.6f * std::sin(half), 0.8f * std::sin(half), 0, std::cos(half)};
+    std::copy(q, q + 4, man.rotation[j]);
+  }
+  const pesrig::LocalPose pose = pesrig::LocalPoseOf(*rig, man);
+  std::array<Quat, pes::kMatchJoints> world;
+  for (int j = 0; j < pes::kMatchJoints; ++j) {
+    const pesrig::RigBone& b = rig->bones[size_t(j)];
+    world[size_t(j)] = b.parent < 0 ? pose.rotation[size_t(j)] : Mul(world[size_t(b.parent)], pose.rotation[size_t(j)]);
+    const Quat mesh = Mul(world[size_t(j)], b.align);
+    const float* q = man.rotation[j];
+    for (int axis = 0; axis < 3; ++axis) {  // an axis of the bone in the mesh: a column of the bind
+      const Vec3 bind{b.renderGlobalRot[size_t(axis)], b.renderGlobalRot[size_t(axis + 3)], b.renderGlobalRot[size_t(axis + 6)]};
+      const Vec3 got = Rotate(mesh, bind), want = Rotate({q[0], q[1], q[2], q[3]}, {float(axis == 0), float(axis == 1), float(axis == 2)});
+      EXPECT_NEAR(got.x, want.x, 1e-3f) << b.pesBone;
+      EXPECT_NEAR(got.y, want.y, 1e-3f) << b.pesBone;
+      EXPECT_NEAR(got.z, want.z, 1e-3f) << b.pesBone;
+    }
+  }
 }
 
 // Turning the whole hand turns each finger's first joint only, and the right hand mirrors the left one in x.
