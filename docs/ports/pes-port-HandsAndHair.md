@@ -56,6 +56,9 @@ The green man of the walk-out (72111) is right: the pale mask is painted on his 
 2. `cb0[0].w`, the scale of the alpha test, is still not read: hair may be a little denser or thinner than in PES.
 3. The second normal map of `MicroRoughness` and of `Wet`; `pes3DFW_Glass2`, `_Glass3`, `fox3DFW_Lambert` and `fox3DFW_ConstantSRGB_Plain` (rare, in boots packs) still
    fall back to a plain material.
-4. The winged man's robe (`k0602`, `fox3DFW_Constant_NDR`): white with a half see-through yellow hull over it. In which order PES blends these four meshes, and whether they
-   write depth, is not read.
+4. The winged man's robe (boots pack `k0602`, `fox3DFW_Constant_NDR`): two white robes (alpha 1, two-sided), each in a yellow
+   hull (alpha 0.5) that is one-sided and wound the other way round (C, from the mesh). Such a hull shows only its far side, so a rim is
+   left once the robe hides the rest by depth. PES's picture of this man on stadium 29 shows that: white with a yellow rim. We wrote no
+   depth, and the whole hull lay over the robe. `pes_constant_blend` writes depth now. INF: that PES does so for every blended unlit
+   mesh; its depth state itself is not read. OPEN: the order in which PES draws a man's blended meshes.
 5. No PES picture of these very men in the walk-out exists; the goal pictures of the same teams (`pes-port-CutsceneFrames.md` 3) show hands, hair and skin of others.
