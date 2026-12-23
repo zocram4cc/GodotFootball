@@ -84,10 +84,11 @@ func update(delta: float) -> void:
 	_canvas.queue_redraw()
 
 func _show(movie: String, on: bool) -> void:
-	if on == _shown.get(movie, false):
-		return
+	if not _shown.has(movie):  # a movie rests on its first frame, where everything is there
+		_hud.play(movie, "show" if on else "off")
+	elif on != _shown[movie]:
+		_hud.play(movie, "show" if on else "hide")
 	_shown[movie] = on
-	_hud.play(movie, "show" if on else "hide")
 
 func _update_clock(now: Dictionary) -> void:
 	var minute: int = now["minute"]
