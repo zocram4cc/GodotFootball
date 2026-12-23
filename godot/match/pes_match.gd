@@ -17,6 +17,7 @@ const MAX_LAG_TICKS := 3  # a slower machine plays slower; it does not try to ca
 var pes_match: PesMatch
 var _ids := PackedInt32Array()
 var _hud: PesMatchHud
+var _sound := preload("res://match/audio/pes_audio.gd").new()
 var _kept: TextureRect  # the picture PES keeps on the screen while it changes the scene
 
 func _ready() -> void:
@@ -49,6 +50,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	_add_hud()
+	_sound.start(self)
 	_show_frame(0.0)
 
 func _start_match() -> bool:
@@ -71,6 +73,7 @@ func _process(delta: float) -> void:
 				pes_match = null
 				return
 		_accumulator -= TICK_S
+		_sound.logic_frame()
 	_show_frame(_accumulator / TICK_S)
 	_update_audience(delta)
 	if _hud:
