@@ -110,6 +110,7 @@ struct PopupField {
   uint8_t screen = 0, kind = kText;
   uint8_t font = 0, align = 0;  // PES's font number (0 pes_fnt, 21 matchBold_fnt); 0 left, 1 centre, 2 right
   float scale = 1;
+  uint8_t colour[4] = {255, 255, 255, 255};  // r g b a
   char in[24] = {}, name[32] = {};  // the clip, and the repeated clip it lies in ("" for none)
   char text[64] = {};               // UTF-8, or the picture's name in common/render/symbol/flag
 };
