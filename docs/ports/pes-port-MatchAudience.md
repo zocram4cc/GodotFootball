@@ -61,10 +61,10 @@ cross-fades), about half of them mirrored (left and right swapped).
 - Idle like PES: give each person a slot of his group's 25 (14 standing), walk the order's transition graph into a per-slot timeline,
   mirror half. Today each person loops one `sit_idle` clip from his own phase, standing quads sit too, and no clip is mirrored.
 - Frame rate of the motions: 60 a second is assumed. Next: read the frame counter of one instance's player across two captures.
-- Goal reaction: PES starts it from the sound event (`mob_anime_control.xml`: `SE_H_GL_*`/`SE_A_GL_*` -> `get_goal_level3` /
-  `lost_goal_level3`); ours still starts when the ball crosses the line, so it fires again in a replay and for a disallowed goal.
-  Next: take the goal's frame from branch MatchAudio (`MatchFrame::sound.status_changed != 0 && sound.status == 3`, PES's
-  MATCH_STATUS record), then play the `get_goal_level3` orders instead of the `stand_goal` loops.
+- Goal reaction: starts on PES's own goal (`MatchFrame::sound`: a status change to 3, `PesMatch::goal_scorer`), once: the same
+  change is recorded again as play goes on at the kick-off (ball on the spot, skipped), and a replay records none (on a recording
+  of frames 1-4500 the events are 1423 and 4399). Open: it plays the `stand_goal` loops for 25 s, not the `get_goal_level3` /
+  `lost_goal_level3` orders (next: with the pose groups).
 - Light: the crowd now takes PES's one light (`pes_light.gdshaderinc`): colour on the encoded texels, normal from `au_h_nrm`,
   roughness, specular and translucency from `au_h_srm` as `Crowd_InstancingModelDeferred_High` writes them, preset
   `MatParamIndex_0` = 10 of the fmdl. Open: the upper half's normals come from a cell per cloth and face variant and the first

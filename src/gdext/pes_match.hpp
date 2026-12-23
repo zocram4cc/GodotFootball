@@ -50,6 +50,8 @@ class PesMatch : public RefCounted {
   void place_camera(Camera3D* camera, double alpha) const;
   // How much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not.
   double kept_picture() const { return now_.camera.kept; }
+  // The side (0 home, 1 away) that PES's referee gave a goal on this logic frame, else -1.
+  int goal_scorer() const;
   const pes::MatchFrame& frame() const { return now_; }  // for the native readers of the frame (PesAudio)
 
  protected:
