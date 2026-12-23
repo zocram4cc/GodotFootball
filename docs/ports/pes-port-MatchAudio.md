@@ -56,6 +56,22 @@ Movie writer captures (30 pictures a second, 48 kHz `.wav`), stadium 29, from th
 The rows are of three runs: 1-600, 1380-2000 and 4440-4600 (the first two hold no whistle but the goal's empty one, hence the third). The
 crowd's level was lowered after these runs; run 1380-2000 taken again gave the same onsets within 50 ms.
 
+## The mix, measured
+
+Frames 900-4572 (68 s) rendered by the movie writer, once whole and once with the looping bed only; their difference is the cues.
+
+| What | Value |
+|---|---|
+| Peak of the mix / clipped samples | 0.466 (-6.6 dBFS) / 0 |
+| Crowd bed | -38.2 dBFS rms |
+| Goal roar, loudest half second | 17.5 dB over the bed |
+| Ball touches, loudest 50 ms | 7 dB under to 8 dB over the bed; peaks -33 to -17 dBFS |
+| Ball in the net | 18 dB over (the roar with it) |
+| Start after the event | 30-50 ms (a drawn frame and the writer's buffering); kick-off whistle 413 ms, of which the cue's own delay is 350 |
+
+No recording of PES is among the captures, so the crowd's level against PES's is not checked. Next: record PES's sound of one match
+when it runs.
+
 ## Inferred or designed
 
 - **Crowd reactions follow PES's supporter trees only in part.** `su_config.bin` is read now (format below); `PesAudio::Crowd` names
@@ -73,6 +89,9 @@ its record starts with the name's offset in the pool. 151 trees' worth of condit
 level (`0x141456930`, +0x24A0C), the excitement (`0x1414574F0`, +0x25C58) and the shot's result (`0x14145D0A0`, +0x24FAC) come from
 the object PES's sound listener fills, which does not run here. Next: port that listener's writers of these three; then the trees can
 be walked whole, and the excitement cues (`SE_x_EXCITE_*`, `CHANCE_FAILED_*`: the crowd standing for a chance) with them.
+
+A synth item of kind 5 is an outside link: `OutsideLinkTable` names a cue of another bank (`region_yeh_mid`, ...), which the card,
+foul, save and miss cues hand on to; it plays with the outer cue's volumes, and its own sends if it has any.
 
 In the banks a track may start its note with command 2003 (note and number) instead of 2000, and several banks name the same cue,
 some with silence only: the first that gives a wave plays.
@@ -93,7 +112,7 @@ some with silence only: the first that gives a wave plays.
 | Foul, offside, half-time, full-time whistles and the line-out whistle are wired but not heard: the recorded window has none that was captured | Capture around frame 10706 (ball out, `MI+0x1574` 4) with `PES_FROM=10690`, `--sound-log` |
 | Crowd reactions from PES's trees | Parse the failing sections of `su_config.bin` (`SU_00`, `SU_01`, ...: their node lists differ) and decompile their condition functions from the table at `0x142953A00` |
 | Slides and jostles (`SE_05`) wired to records SLIDING (28) and PLAYER_CONTACT (5), none seen in frames 1-4000 (a fall, record 15, is heard at 330); the sound is placed at the ball, PES's is at the man | Find a slide further on; decode the record's man (words 0 and 1) |
-| Footsteps (`SE_PL_FOOT_FAR_01`, the name at `0x142967148`, the AISACs `AISAC_Footstep_Speed`/`_Distance`) | Read the code that refers to that name; PES raises them outside the event records |
+| Footsteps, not ported. Read (`0x141492930`): 25 slots of 0x28 bytes at `0x1437048D0` (one a man: position, `+0xD` speed class 1-4, `+0xE` in use); of the slots within 20 m of the listener (`0x141492F10`, x+z distance) the 4 nearest each loop `SE_PL_FOOT_FAR_01` with `AISAC_Footstep_Speed` at 0.3 / 0.5 / 0.7 / 0.9 by class | Find the writer of the slots' position and class (not `0x1401E6460`, the static init), then run the AISAC's graph on the cue's volume |
 | Keeper shouts, player voices, chants, announcements | Not looked at |
 | The bounce at frame 379 is found 80 ms before its contact (the other onsets lie within 60 ms after or before theirs) | Capture 370-390 with the crowd bed off and read where the wave starts: a wrong variant in the match, or an earlier sound |
 | Ducking, bus effects, 3D source distances | Read `ReactTable`; find PES's calls that set a source's min/max distance |

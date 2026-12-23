@@ -4065,13 +4065,13 @@
   "why": [
    "GF SERVICE for the graphics device's allocator, at the jmp thunk FUN_141957C50 (thunk_FUN_141957c60: `jmp 0x141957C60`; the call site in FUN_1423D4A80 calls the thunk) (not a model of a PES effect: GF has no graphics device; GF is the other side of the seam, as the file layer's reads are). FUN_141957C60(size) = `(*(*DAT_1437C9238)->vtable[0x20])(*DAT_1437C9238, size)`: DAT_1437C9238 is the render system object FUN_141957E30 makes (called from the process-start init FUN_140400410 with the graphics config: its first member is the refcounted DEVICE object, whose method +0x20 allocates a command block). On the clean boot no device exists (DAT_1437C9238 = 0, the call target reads 0).",
    "Answer: 0, the allocation-failed result. The one translated caller on the anime path, FUN_1423D4A80 (reached from the FixDemo setup FUN_141EB8770), tests its result (`if (puVar2 != 0) {queue the command...}`) and on 0 runs its own cleanup path through the object it was given; GF's engine world queues no render commands.",
-   "The callers that need a block (CONFIRMED, capstone over all 241 direct calls of the thunk and of 0x141957C60 in the plain code, the null followed on every path to the ret): 236 store nothing through a null answer, 5 do. FUN_1419C8B90, 1419C8E80, 1419C9210, 1419C92B0, 1419C9320 test it, skip the command's header, and write its fields at [rax+8] all the same (PES's own code stops there at frame 3057 of live2/pid1916686/seq28042 when every call answers 0). They get one fixed block of 0x1000 bytes (they ask for 0xC or 0x18), kPesGfxBlockVa, in the OS arena's first page; no command in it is ever run, so a reference such a command holds (FUN_1419C8B90 takes one) is never released.",
+   "The callers that need a block (CONFIRMED, capstone over all 241 direct calls of the thunk and of 0x141957C60 in the plain code, the null followed on every path to the ret): 234 store nothing through a null answer, 7 do. FUN_1419C8B90, 1419C8E80, 1419C9210, 1419C92B0, 1419C9320 test it, skip the command's header, and write its fields at [rax+8] all the same (PES's own code stops there at frame 3057 of live2/pid1916686/seq28042 when every call answers 0). FUN_1419C8CB0 and 1419C9380 do the same through another register the null is moved to (seen: the match's entrance scene stops in them at its frames 50 and 518). They get one fixed block of 0x1000 bytes (they ask for 0xC or 0x18), kPesGfxBlockVa, in the OS arena's first page; no command in it is ever run, so a reference such a command holds (FUN_1419C8B90 takes one) is never released.",
    "Not covered: the graphics device itself."
   ],
   "model": {
    "op": "gfx_device_alloc",
    "effect": "rax = 0 (no device: the allocation fails); to the calls that return to a `blocks` address, a block nobody reads",
-   "blocks": ["1419C8BB1", "1419C8EA1", "1419C9235", "1419C92CE", "1419C9332"]
+   "blocks": ["1419C8BB1", "1419C8DF8", "1419C8EA1", "1419C9235", "1419C92CE", "1419C9332", "1419C9399"]
   }
  },
   {

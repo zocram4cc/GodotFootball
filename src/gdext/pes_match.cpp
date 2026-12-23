@@ -55,6 +55,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("man_kit", "index"), &PesMatch::man_kit);
   ClassDB::bind_method(D_METHOD("man_keeper", "index"), &PesMatch::man_keeper);
   ClassDB::bind_method(D_METHOD("man_number", "index"), &PesMatch::man_number);
+  ClassDB::bind_method(D_METHOD("stadium"), &PesMatch::stadium);
   ClassDB::bind_method(D_METHOD("man_name", "index"), &PesMatch::man_name);
   ClassDB::bind_method(D_METHOD("man_look", "index"), &PesMatch::man_look);
   ClassDB::bind_method(D_METHOD("official_kit"), &PesMatch::official_kit);
