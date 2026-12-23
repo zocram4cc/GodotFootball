@@ -17,7 +17,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 
-set(GODOTCPP_API_VERSION 4.7 CACHE STRING "")
+set(GODOTCPP_API_VERSION 4.8 CACHE STRING "")
 set(GODOTCPP_TARGET template_debug CACHE STRING "")
 add_subdirectory(extern/godot-cpp)
 
