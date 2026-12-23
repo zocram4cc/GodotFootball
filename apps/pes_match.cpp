@@ -78,7 +78,9 @@ constexpr uint64_t kBodyRotations = 0x20, kBodyControl = 0x88, kBodyPlacement = 
 constexpr uint64_t kControlPositions = 0x50;
 constexpr uint64_t kPlacementForward = 0xC0, kPlacementPosition = 0xD0;  // the world matrix: its z row (the way he faces), his place
 constexpr uint64_t kJointStride = 16;
-constexpr uint64_t kMatchBallNeighbour = 0x118, kBallBeforeNeighbour = 0x72A0;  // the ball lies this far before the object this field names
+// match::CameraListener* and its references to match::registry's records: a table that names the record's type, a switch, the record. Which place the
+// ball's has differs from match to match (+0x228 in the captured one, +0x1C8 in one loaded here), so it is found by its type.
+constexpr uint64_t kMatchCameraListener = 0x7A0, kListenerReferences_bytes = 0x400, kBallReferenceVtable = 0x14259AFB0, kReferenceRecord = 0x10;
 // The camera (docs/ports/pes-port-MatchCamera.md): a list of views, the last one is on the screen (0x141EAFDD0).
 constexpr uint64_t kViews = 0x1437F4A08, kViewCount = 0x1437F4A10;            // the list's end node (its +8: the last node), and its length
 constexpr uint64_t kNodeBefore = 0x08, kNodeView = 0x10, kViewCamera = 0x10;  // view: its cobra::rc::camera::CameraImpl
@@ -621,6 +623,8 @@ void Run(const Call& call) {
 // The engine's load queue (0x1437F48A8). PES's ProcessManager (0x140E98B10), outside the match's frame, works it off at every tick. The match's
 // physics listener does too, but not while its switch 0x1436F09C2 is off: in a replay, whose scenes then waited for their clips for ever.
 constexpr uint64_t kLoadQueue = 0x141EA8430;
+// PES's main loop ends every tick (0x1404019B0) with the step of fixdemo::DataManager: it takes the cutscenes' tables and clips from "read" to "in use".
+constexpr uint64_t kCutsceneData = 0x141F42060;
 
 // The owner's state 0x13 is the break between two periods; in its step 2 the scene runs behind the menu until somebody presses "continue".
 constexpr uint64_t kOwnerState = 0x28, kOwnerStep = 0x29, kOwnerCommand = 0x2C;
@@ -713,6 +717,7 @@ bool TakeFromList(uint64_t thread, uint64_t file) {
 
 void ReadFiles() {
   Run({kLoadQueue, 0, 0});
+  Run({kCutsceneData, 0, 0});
   for (GameFiles::Asked& file : g_files.Take()) {
     const uint64_t handle = file.handle, vtable = At<uint64_t>(handle);
     if (file.vtable && file.vtable != vtable) continue;  // given back before it was submitted
@@ -880,9 +885,17 @@ void ReadPeople(const pes::MatchFrame& frame, pes::MatchPeople& out) {
   }
 }
 
+uint64_t Ball() {
+  const uint64_t match = At<uint64_t>(kMatchSlot), listener = match ? At<uint64_t>(match + kMatchCameraListener) : 0;
+  if (!listener) return 0;
+  for (uint64_t at = listener; at < listener + kListenerReferences_bytes; at += sizeof(uint64_t))
+    if (At<uint64_t>(at) == kBallReferenceVtable) return At<uint64_t>(at + kReferenceRecord);
+  return 0;
+}
+
 void ReadSound(const pes::MatchFrame& frame, pes::MatchSound& out) {
   out = {};
-  const uint64_t ball = At<uint64_t>(At<uint64_t>(kMatchSlot) + kMatchBallNeighbour) - kBallBeforeNeighbour;  // the live one, also under a replay
+  const uint64_t ball = Ball();  // the live one, also under a replay
   auto sample = [&](uint64_t k, uint64_t axis) { return At<float>(ball + kBallPosition + kBallSampleStride * k + 4 * axis); };
   const float speed = kKmhPerMs * kFramesPerSecond * std::hypot(sample(1, 0) - sample(0, 0), sample(1, 1) - sample(0, 1), sample(1, 2) - sample(0, 2));
   for (uint32_t i = 0; i < g_events.touches; ++i) {
@@ -1046,7 +1059,7 @@ constexpr uint8_t kEntrance = 0x0E, kTakesDown = 0x15;
 bool MatchStands() {
   const uint8_t state = At<uint8_t>(At<uint64_t>(kMatchOwner) + kOwnerState);
   const uint64_t match = At<uint64_t>(kMatchSlot);
-  return state >= kEntrance && state < kTakesDown && match && At<uint64_t>(match + kMatchBallNeighbour) && At<uint64_t>(kMenSlots);
+  return state >= kEntrance && state < kTakesDown && match && Ball() && At<uint64_t>(kMenSlots);
 }
 
 void Send(int number) {
@@ -1077,7 +1090,7 @@ void Send(int number) {
       ReadHands(At<uint64_t>(man + kReplayManFaceHands), i, frame.hands);
     }
   } else {
-    const uint64_t ball = At<uint64_t>(At<uint64_t>(kMatchSlot) + kMatchBallNeighbour) - kBallBeforeNeighbour;
+    const uint64_t ball = Ball();
     if (At<uint64_t>(ball) != kBallVtable) Die("the ball is not where it was", ball);
     std::memcpy(frame.ball, reinterpret_cast<const void*>(ball + kBallPosition), sizeof frame.ball);
     std::memcpy(frame.ball_rotation, reinterpret_cast<const void*>(ball + kBallRotation), sizeof frame.ball_rotation);

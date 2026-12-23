@@ -29,7 +29,7 @@ void light() {
 	float f0 = 0.04;
 	vec4 tint = vec4(0.9, 1.0, 0.8, 1.0);
 #elif defined(PES_ID1)
-	float f0 = 0.04 + 0.96 * METALLIC;
+	float f0 = 0.04 + 0.96 * max(METALLIC, BACKLIGHT.b);  // BACKLIGHT.b: metalness that leaves the albedo alone, as PES does
 	vec4 tint = vec4(1.0, 1.0, 1.0, 0.0);
 	T = 0.0;
 #else

@@ -206,3 +206,12 @@ PES_GUARDED(140A133C0) {
 PES_GUARDED(140A154A0) { MakeObserver(s, 0x142640BB8, {0, 0, 0, 0}); }
 // ObserverDemo (0x140A13750): three switches and two numbers, all 0 as the method leaves them when no scene plays and as the captured match has them.
 PES_GUARDED(140A13150) { MakeObserver(s, 0x1426408B8, {0, 0, 0}); }
+
+// match::Main (0x18 bytes): a fox::SharedObject whose count starts at 0, as in every readable class of that base; +0x10 is filled right after this by
+// 0x14041E2C0. There is one, and 0x1436F3F90 names it (its destructor 0x14041E1B0 clears that).
+PES_GUARDED(14041E180) {
+  constexpr uint64_t kMainVtable = 0x142597020, kTheMain = 0x1436F3F90, kCount = 8, kMatch = 0x10;
+  const uint64_t self = s.gpr[RCX];
+  s.wr(self, kMainVtable, 8), s.wr(self + kCount, 0, 4), s.wr(self + kMatch, 0, 8), s.wr(kTheMain, self, 8);
+  s.gpr[RAX] = self;
+}
