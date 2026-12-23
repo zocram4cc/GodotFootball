@@ -12,7 +12,7 @@ everybody reads from that track: the ball you see, the player who runs to it, th
 |---|---|---|---|
 | the ball was touched | `PredictTrack` (track.cpp) | 140876020 | the ball's update, 140872570 |
 | a step later, untouched | `ContinueTrack` (track.cpp) | 140876200 | the match ball's step, 140870E90 |
-| someone tries out a kick or a touch | `Step` (flight.cpp) | 140876360 | 20 functions of kicks, passes, traps and collisions |
+| someone tries out a kick or a touch | `Step` (flight.cpp) | 140876360 | 21 functions of kicks, passes, traps and collisions |
 
 `Step` moves the ball by `Acceleration` (flight.cpp), then, if it is below the ground, `TouchGround` (ground.cpp) puts it back and gives it the
 speed and spin it leaves with. A rolling ball touches the ground anew in every step.
@@ -38,10 +38,17 @@ changes them without a build, or `Tune()` in `pes_adapter.cpp` can return a chan
 
 Fields given `PerSurface` have a value for each kind of ground (the match's is `BallState::surface`).
 
+Only the first line was tried in a match (twice the value: the first kick rises to 13.2 m, not 15.0, and is 1.9 m from its old place after 80
+frames). The others are read off the formulas.
+
 ## Is it still PES's?
 
-`cmake --build build --target pes_match_check` makes a match that runs PES's function beside each of these on the same state, and says where the
-memory or registers they leave differ. Start it like `pes_match`; the count comes when it ends. After a wanted change it differs, of course: make
-the change last. To go back to PES's code altogether, delete the `PES_REPLACE` lines and the files' names in `CMakeLists.txt`.
+Two builds run PES's function beside each of these on the same state, and say where the memory or the registers they leave differ:
 
-Keep the order of the operations and `float`: another order is another last bit, and 250 steps later another place.
+- `pes_ball_flight_check "$PES_EXE"`: random balls, grounds and constants, in seconds, no match needed. It reaches every line here;
+- `pes_match_check`: a match, started like `pes_match`; the count comes when it ends.
+
+After a wanted change they differ, of course: check first, change last. To go back to PES's code, delete the `PES_REPLACE` lines.
+
+Keep the order of the operations and `float`: another order is another last bit, and 250 steps later another place. One thing is left out: at
+speeds past all measure (10^19 m/s) PES's vectors get a NaN from infinity times 0 where these keep the 0.

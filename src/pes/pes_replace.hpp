@@ -17,6 +17,7 @@ struct Written {  // memory a function writes for its caller
 // The check build (target pes_match_check): PES's function and ours one after the other on the same state. They have to leave the same
 // memory and the registers a caller relies on; PES's may write nothing but `written` and its own stack. The match goes on with ours.
 void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written);
+uint64_t ReplacedDiffer();  // the calls so far that left something else
 
 }  // namespace pes
 
