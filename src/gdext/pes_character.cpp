@@ -375,7 +375,8 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
     const bool base = role == BASE_ROLE || role == LINEAR_BASE_ROLE;
     std::string path = base && !baseOverride.empty() ? baseOverride : "";
     if (path.empty()) {
-      if (pes::IsPlaceholderTexture(Lower(TextureStem(m.textures[ti].filename)))) continue;  // dummy stand-ins
+      // A colour the engine binds itself. The other dummies are what PES draws with: dummy_srm is a specular of 0.2 at a roughness of 0.78.
+      if (base && pes::IsPlaceholderTexture(Lower(TextureStem(m.textures[ti].filename)))) continue;
       const std::string key = Lower(m.textures[ti].directory + m.textures[ti].filename);
       auto it = resolved_.find(key);
       if (it == resolved_.end()) it = resolved_.emplace(key, resolver_.Resolve(m.textures[ti])).first;

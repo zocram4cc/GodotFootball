@@ -46,6 +46,7 @@ table. A plain material drew the face's texture, colour and alpha, at UV0: block
 | `fox3DDF_Blin_Fuzzblock`, `_MicroRoughness_SubNorm_LNM` | plain | Blin; the first has Blin's very instructions |
 | Blin, skin, metal with the two-sided flag (0x20) | front only: see-through from behind | both sides |
 | Blin with an alpha channel but without the test flag (0x80) | cut out | solid |
+| any of them with a stand-in gloss map (`dummy_srm`, `dummy_black_srm`) | no gloss at all | the stand-in's own: specular 0.2, roughness 0.78 |
 
 The green man of the walk-out (72111) is right: the pale mask is painted on his face texture.
 
@@ -55,4 +56,6 @@ The green man of the walk-out (72111) is right: the pale mask is painted on his 
 2. `cb0[0].w`, the scale of the alpha test, is still not read: hair may be a little denser or thinner than in PES.
 3. The second normal map of `MicroRoughness` and of `Wet`; `pes3DFW_Glass2`, `_Glass3`, `fox3DFW_Lambert` and `fox3DFW_ConstantSRGB_Plain` (rare, in boots packs) still
    fall back to a plain material.
-4. No PES picture of these very men in the walk-out exists; the goal pictures of the same teams (`pes-port-CutsceneFrames.md` 3) show hands, hair and skin of others.
+4. The winged man's robe (`k0602`, `fox3DFW_Constant_NDR`): white with a half see-through yellow hull over it. In which order PES blends these four meshes, and whether they
+   write depth, is not read.
+5. No PES picture of these very men in the walk-out exists; the goal pictures of the same teams (`pes-port-CutsceneFrames.md` 3) show hands, hair and skin of others.
