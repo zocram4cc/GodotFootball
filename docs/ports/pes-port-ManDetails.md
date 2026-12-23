@@ -58,6 +58,19 @@ too: they wear the packs of other players, 114624 and 7511. The number is in the
 A face pack made by PES brings the collar's shade on the neck (`collar_ao`, a decal) with a dummy texture. PES binds `collar_%03d_alp` of the worn collar (`0x141960A70`); GF
 drew the dummy, a white neck.
 
+`face_diff.bin` in the pack says where the eyes and the mouth, which all heads share, sit on this one (`0x141A76E70`, `pes-re-face.md` 2.4). `pes::FaceDiff` reads it:
+
+- each eyeball moves with its bone (records 6 and 7, in the head bone's frame) and is scaled about it (`+0x08`). The common eyeballs are centred on those bones to 0.1 mm across
+  and up;
+- the mouth moves by `+0x3C`. PES holds the same numbers for these men in the capture: 7511's 0.0018, 0.0015, -0.0164 m at `HeadUnit+0x100`, in the head's frame;
+- a pack's own `oral.fmdl` takes the common mouth's place (`0x141A7B020`), at the same spot and with the same offset. GF drew both;
+- packs without a face send eyes and mouth 20 m down. 8 of the 14 packs looked at do; GF drew them loose on billboards and helmets.
+
+The lids' shade on the eyeball (`pes3DFW_EyeOcclusion`) is blended by its alpha, no longer cut out.
+
+OPEN: the eyes' rest rotation (`+0x14`, `+0x20`, up to 7 degrees) and the eyelids' angles (`+0x2C`); the second needs the face's bones on the rig (`pes-port-MatchCamera.md` 13.1).
+OPEN: a thin bright rim along the lids, seen from under a metre. It is neither the eye shade nor the eyelashes: both were drawn another way and it stayed the same.
+
 ## 4. A face from edit data: not built, the plan
 
 A man without a pack still gets a team mate's. The files and the recipe are in `pes-re-face.md` 3; the record's fields in its section 4. Steps, each to be looked at by itself:
