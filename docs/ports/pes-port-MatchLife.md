@@ -75,8 +75,8 @@ and answers `0x105000E`), which starts mode 4 (`+0x2B`): `0x141FDB520` > `0x1420
 each person. The end (`0x141FDB440`) sets state 16 and sends `0x1050003`. Other kinds: `0x105000A` 0, `0x105000C` 4 to 6, `0x1050038` 3.
 
 **What it needs from outside the frame:**
-1. The screen fades' time step (`0x141F16540(fade, seconds)`, run by PES when it draws them). Without it the first stoppage's fade never ends and
-   nothing is recorded again: step 1d then finds no clip.
+1. A tick (`0x141F16540(fade, seconds)`) for the wipes: PES holds one until its film has played, which it does not here, and the replay waits for the end
+   (state 5). PES's drawing (`0x141F17B70`) ticks the cross-fades itself; one tick more halves every change of scene.
 2. The renderer's release of a pose buffer (`0x14195D010` waits for it).
 3. Files. The goal scenes ask for `cpk_dat/common/demo/fixdemo/goal/cut_data/goal_celebrate_0077_{base,mayaL0x,mayaL1x,outH10,outH11}.fdc`, then
    `goal_celebrate_0118_{base,mayaL0x}.fdc` and `goal_A_flag_sniper00_RB.fdc`; without them they time out. The playback stays in one state after its
