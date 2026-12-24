@@ -10,13 +10,13 @@
 
 namespace godot {
 
-// One wave of PES's sounds with the cue's own delay, fades and loop, decoded while it plays.
+// One wave of PES's sounds with the cue's own delay, fades and loop, decoded while it plays. A wave that has a loop plays it until it is stopped.
 class PesSoundStream : public AudioStream {
   GDCLASS(PesSoundStream, AudioStream)
 
  public:
-  // loop: a wave that has a loop plays it for ever; whole: also one that has none.
-  void set(std::shared_ptr<const pes::SoundBank> bank, std::span<const uint8_t> hca, int delay_ms, bool loop, bool whole, const pes::SoundRoute& route);
+  // endless: the cue is; a wave of it without a loop of its own begins again when it ends.
+  void set(std::shared_ptr<const pes::SoundBank> bank, std::span<const uint8_t> hca, int delay_ms, bool endless, const pes::SoundRoute& route);
   Ref<AudioStreamPlayback> _instantiate_playback() const override;
 
  protected:
@@ -27,7 +27,7 @@ class PesSoundStream : public AudioStream {
   std::shared_ptr<const pes::SoundBank> bank_;  // holds the bytes
   std::span<const uint8_t> hca_;
   int delay_ms_ = 0, attack_ms_ = 0;
-  bool loop_ = false, whole_ = false;
+  bool endless_ = false;
   std::vector<pes::SoundCurve> envelopes_;
 };
 
@@ -56,7 +56,7 @@ class PesSoundPlayback : public AudioStreamPlaybackResampled {
   pes::HcaWave wave_;
   std::vector<float> block_;
   int held_ = -1;         // the block in block_
-  int64_t frame_ = 0, begin_ = 0, end_ = 0;  // next frame of the wave; the loop, or 0 and the wave's end
+  int64_t frame_ = 0, begin_ = 0, end_ = 0;  // next frame of the wave; where it turns back to, and where it ends or does so
   int64_t played_ = 0, lead_ = 0;            // frames since the cue began; silence before the wave
   int turns_ = 0;
   bool playing_ = false, loops_ = false;

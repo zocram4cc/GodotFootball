@@ -1,6 +1,5 @@
 extends Node
-## PES's sounds in its match. When PES runs its own sound, every sound it starts, changes and stops is one here, by PES's handle
-## (PesAudio.events). Otherwise the cues PES's condition trees pick from each frame's events (PesAudio.frame).
+## PES's sounds in its match: every sound PES starts, changes and stops is one here, by PES's handle (PesAudio.events).
 ## --sound-log prints each cue with its match frame and the drawn frame it started in (a movie writer's .wav runs at those).
 
 ## The camera is the listener: a sound on the pitch pans to its side. PES sets how far its sources carry from its code, which
@@ -19,24 +18,16 @@ func start(scene: Node) -> void:
 	_match = scene.pes_match
 	_log = scene.args.has("sound-log")
 	scene.add_child(self)
-	if not _match.own_sound():
-		_play_all(_audio.bed(), null)
 
 ## Returns the names of the cues of this logic frame: PES's crowd animation answers them too.
 func logic_frame() -> PackedStringArray:
 	var cues := PackedStringArray()
 	if _match == null:
 		return cues
-	if _match.own_sound():
-		for event: Dictionary in _audio.events(_match):
-			if event.do == "start":
-				cues.append(event.cue)
-			_follow(event)
-		return cues
-	for sound: Dictionary in _audio.frame(_match):
-		cues.append(sound.cue)
-		_play_all(sound, sound.position)
-		_print(sound)
+	for event: Dictionary in _audio.events(_match):
+		if event.do == "start":
+			cues.append(event.cue)
+		_follow(event)
 	return cues
 
 func _print(sound: Dictionary) -> void:
@@ -48,7 +39,7 @@ func _follow(event: Dictionary) -> void:
 	match event.do:
 		"start":
 			_print(event)
-			var players := _play_all(event, event.position, true)
+			var players := _play_all(event)
 			_running[event.handle] = players
 			if event.fade_ms > 0:
 				for player: Node in players:
@@ -82,12 +73,11 @@ func _fade(player: Node, to_db: float, ms: int) -> Tween:
 			db_to_linear(player.volume_db), db_to_linear(to_db), ms / 1000.0)
 	return tween
 
-## Every wave of a sound at the level PES's mixer gives it. silent: also those PES has at nothing now, for it may turn them up.
-func _play_all(sound: Dictionary, position: Variant, silent := false) -> Array:
+## Every wave of a sound at the level PES's mixer gives it; also those it has at nothing now, for PES may turn them up.
+func _play_all(sound: Dictionary) -> Array:
 	var players := []
 	for i in sound.waves.size():
-		if silent or sound.volumes[i] > 0.0:
-			players.append(_play(sound.waves[i], sound.volumes[i], position))
+		players.append(_play(sound.waves[i], sound.volumes[i], sound.position))
 	return players
 
 ## A position of null is the crowd all around.
