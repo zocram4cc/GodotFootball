@@ -5,9 +5,8 @@
 
 namespace godot {
 
-void PesSoundStream::set(std::shared_ptr<const pes::SoundBank> bank, std::span<const uint8_t> hca, int delay_ms, bool loop, bool whole,
-                         const pes::SoundRoute& route) {
-  bank_ = std::move(bank), hca_ = hca, delay_ms_ = delay_ms, loop_ = loop, whole_ = whole, attack_ms_ = route.attack_ms, envelopes_ = route.envelopes;
+void PesSoundStream::set(std::shared_ptr<const pes::SoundBank> bank, std::span<const uint8_t> hca, int delay_ms, bool endless, const pes::SoundRoute& route) {
+  bank_ = std::move(bank), hca_ = hca, delay_ms_ = delay_ms, endless_ = endless, attack_ms_ = route.attack_ms, envelopes_ = route.envelopes;
 }
 
 Ref<AudioStreamPlayback> PesSoundStream::_instantiate_playback() const {
@@ -25,9 +24,9 @@ bool PesSoundPlayback::open(const Ref<PesSoundStream>& stream) {
     return false;
   }
   block_.resize(size_t(pes::HcaWave::kBlockFrames * wave_.channels));
-  loops_ = stream->loop_ && (wave_.loop_end > 0 || stream->whole_);
-  begin_ = loops_ ? wave_.loop_begin : 0;
-  end_ = loops_ && wave_.loop_end ? wave_.loop_end : wave_.frames;
+  loops_ = wave_.loop_end || stream->endless_;
+  begin_ = wave_.loop_begin;
+  end_ = wave_.loop_end ? wave_.loop_end : wave_.frames;
   lead_ = int64_t(wave_.rate) * stream->delay_ms_ / 1000;
   return true;
 }

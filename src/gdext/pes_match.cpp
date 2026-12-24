@@ -66,7 +66,6 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
   ClassDB::bind_method(D_METHOD("ball_rotation", "alpha"), &PesMatch::ball_rotation);
   ClassDB::bind_method(D_METHOD("take_opened_cuts"), &PesMatch::take_opened_cuts);
-  ClassDB::bind_method(D_METHOD("own_sound"), &PesMatch::own_sound);
   ClassDB::bind_method(D_METHOD("shape_net", "mesh", "net", "alpha"), &PesMatch::shape_net);
   ClassDB::bind_method(D_METHOD("ball_known"), &PesMatch::ball_known);
   ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);
@@ -76,7 +75,6 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("frame_waits"), &PesMatch::frame_waits);
   ClassDB::bind_method(D_METHOD("coach"), &PesMatch::coach);
   ClassDB::bind_method(D_METHOD("debug"), &PesMatch::debug);
-  ClassDB::bind_method(D_METHOD("goal_scorer"), &PesMatch::goal_scorer);
   ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
   ClassDB::bind_method(D_METHOD("kept_picture"), &PesMatch::kept_picture);
   ClassDB::bind_method(D_METHOD("scene_objects"), &PesMatch::scene_objects);
@@ -320,20 +318,6 @@ void PesMatch::shape_net(const Ref<ArrayMesh>& mesh, int net, double alpha) {
 }
 
 bool PesMatch::ball_known() const { return Q(now_.ball_rotation).length_squared() > 0; }
-
-int PesMatch::goal_scorer() const {
-  constexpr int kStatusGoal = 3, kKeeper[2] = {0, 11};
-  // PES records a change both when play stops and when it goes on, the status still "goal" at the
-  // kick-off: only the first finds the ball behind a goal line (PES's half length, FieldInfo +0).
-  constexpr float kHalfLength_m = 52.5f;
-  if (!now_.sound.status_changed || now_.sound.status != kStatusGoal || std::abs(now_.ball[0]) < kHalfLength_m) return -1;
-  // The side whose keeper is farther from the ball scored.
-  const auto from_ball = [&](int side) {
-    const float* p = now_.men[kKeeper[side]].position;
-    return std::hypot(p[0] - now_.ball[0], p[2] - now_.ball[2]);
-  };
-  return from_ball(0) < from_ball(1) ? 1 : 0;
-}
 
 Vector2 PesMatch::tag_place(int side, double alpha) const {
   if (side < 0 || side > 1) return Vector2();

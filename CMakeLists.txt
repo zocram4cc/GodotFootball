@@ -34,7 +34,7 @@ add_library(pesfmt STATIC
   src/pes/strcode.cpp src/pes/cpk.cpp src/pes/fpk.cpp src/pes/vfs.cpp src/pes/usm.cpp src/pes/ask.cpp src/pes/skl.cpp
   src/pes/ftex.cpp src/pes/fmdl.cpp src/pes/pack_rules.cpp src/pes/mtar.cpp src/pes/gani.cpp src/pes/clips.cpp
   src/pes/fdc.cpp
-  src/pes/anim_names.cpp src/pes/uniform.cpp src/pes/editsave.cpp src/pes/exe.cpp src/pes/handseq.cpp src/pes/marking.cpp src/pes/fox2.cpp src/pes/stadium.cpp src/pes/lighting.cpp src/pes/effects.cpp src/pes/afp.cpp src/pes/audience.cpp src/pes/sound_bank.cpp src/pes/sound_rules.cpp)
+  src/pes/anim_names.cpp src/pes/uniform.cpp src/pes/editsave.cpp src/pes/exe.cpp src/pes/handseq.cpp src/pes/marking.cpp src/pes/fox2.cpp src/pes/stadium.cpp src/pes/lighting.cpp src/pes/effects.cpp src/pes/afp.cpp src/pes/audience.cpp src/pes/sound_bank.cpp src/pes/sound_places.cpp)
 target_include_directories(pesfmt PUBLIC src)
 target_link_libraries(pesfmt PUBLIC ZLIB::ZLIB)
 
@@ -88,7 +88,7 @@ if(_pes_frame_layer)
   target_link_libraries(pes_match PRIVATE ${_pes_frame_layer})
   target_link_options(pes_match PRIVATE -static-pie LINKER:--wrap=_Z19pes_dispatch_lookupm LINKER:--wrap=_Z20pes_dispatch_missingm LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState
-                      LINKER:--wrap=_Z16pes_fn_141EAE180R8PesState LINKER:--wrap=_Z16pes_fn_141EAE080R8PesState LINKER:--wrap=_Z16pes_fn_14195D080R8PesState LINKER:--wrap=_Z16pes_fn_140A3DC40R8PesState
+                      LINKER:--wrap=_Z16pes_fn_141EAE180R8PesState LINKER:--wrap=_Z16pes_fn_141EAE080R8PesState LINKER:--wrap=_Z16pes_fn_14195D080R8PesState 
                       LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState
                       LINKER:--wrap=_Z16pes_fn_140E5A870R8PesState LINKER:--wrap=_Z16pes_fn_140E8FAF0R8PesState LINKER:--wrap=_Z16pes_fn_140E508C0R8PesState LINKER:--wrap=_Z16pes_fn_140E534E0R8PesState LINKER:--wrap=_Z16pes_fn_140E8E920R8PesState
                       LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState LINKER:--wrap=_Z16pes_fn_14038E6F0R8PesState

@@ -50,7 +50,6 @@ class PesMatch : public RefCounted {
   Vector3 ball_position(double alpha) const;
   Quaternion ball_rotation(double alpha) const;
   std::vector<pes::MatchCue> take_cues() { return std::exchange(soundCues_, {}); }  // what PES's sound did since this was last asked
-  bool own_sound() const { return now_.cues.own != 0; }  // PES's own sound listener runs (MatchCues)
   PackedStringArray take_opened_cuts() { return std::exchange(cuts_, {}); }  // PES's cut files, opened since this was last asked
   void shape_net(const Ref<ArrayMesh>& mesh, int net, double alpha);  // the net's cloth as PES has it; the goal at -x is 0
   bool ball_known() const;  // false until PES's record of the ball is filled: a match being loaded, the walk-out before it
@@ -72,7 +71,6 @@ class PesMatch : public RefCounted {
   bool stadium_shown() const { return !now_.objects.no_stadium; }
   Array scene_objects() const;  // of {model: PES's path, transform}: the rigid objects of the scene PES plays
   // The side (0 home, 1 away) that PES's referee gave a goal on this logic frame, else -1.
-  int goal_scorer() const;
   const pes::MatchFrame& frame() const { return now_; }  // for the native readers of the frame (PesAudio)
 
  protected:

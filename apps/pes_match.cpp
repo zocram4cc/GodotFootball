@@ -633,43 +633,6 @@ void ReadRuntimeSlots(const char* image) {
   close(exe);
 }
 
-// ---- the sound (docs/ports/pes-port-MatchAudio.md): PES's sound listener reads the match's event records, which are taken as they are made ----
-
-constexpr uint64_t kEventBytes = 0x320, kEventPayload = 0x14;  // what 0x140A3DC40 records: its kind, then the payload the sound reads
-constexpr uint32_t kEventStatus = 0, kEventTouch = 7, kEventBounce = 9, kEventRestartReady = 16, kEventFoul = 30;
-constexpr uint32_t kEventContact = 5, kEventFall = 15, kEventSliding = 28;  // names at 0x1434A6250
-constexpr uint64_t kTouchKind = 0x00, kTouchSide = 0x04, kTouchRestart = 0x1C, kTouchPart = 0x20, kTouchFoot = 0x24, kTouchObject = 0x38,
-                   kTouchVelocityBefore = 0x5C, kFoulKindAt = 0x18, kFoulJudgeAt = 0x1C;
-constexpr float kVelocityUnit_ms = 0.0625f;  // of the int16 velocity 0x140A6CBD0 unpacks
-constexpr uint64_t kStateOwner = 0x268, kStateBlock = 0x10, kStateHead = 8, kRestartKind = 0x1554, kStatusKind = 0x1574, kPeriod = 0x1168;
-constexpr uint64_t kBallSampleStride = 0x28;  // the predicted path's samples, a logic frame apart
-constexpr float kFramesPerSecond = 54.0f, kKmhPerMs = 3.6f;
-
-struct Events {
-  uint32_t touches = 0, bounce = 0, restart_ready = 0, status = 0, fell = 0, slid = 0, jostled = 0;
-  uint8_t touch[pes::kSoundTouches][kTouchVelocityBefore + 6] = {};
-  int32_t foul_kind = 0, foul_judge = 0;
-} g_events;  // of the frame being run
-
-void KeepEvent(uint64_t record) {
-  uint32_t kind;
-  std::memcpy(&kind, reinterpret_cast<const void*>(record), sizeof kind);
-  const uint8_t* payload = reinterpret_cast<const uint8_t*>(record + kEventPayload);
-  static_assert(kEventPayload + sizeof Events::touch[0] <= kEventBytes);
-  if (kind == kEventTouch && g_events.touches < uint32_t(pes::kSoundTouches))
-    std::memcpy(g_events.touch[g_events.touches++], payload, sizeof g_events.touch[0]);
-  else if (kind == kEventBounce) g_events.bounce = 1;
-  else if (kind == kEventRestartReady) g_events.restart_ready = 1;
-  else if (kind == kEventStatus) g_events.status = 1;
-  else if (kind == kEventFall) g_events.fell = 1;
-  else if (kind == kEventSliding) g_events.slid = 1;
-  else if (kind == kEventContact) g_events.jostled = 1;
-  else if (kind == kEventFoul) {
-    std::memcpy(&g_events.foul_kind, payload + kFoulKindAt, 4);
-    std::memcpy(&g_events.foul_judge, payload + kFoulJudgeAt, 4);
-  }
-}
-
 // Listeners of the frame that talk to the system and hold no part of the match: online client.
 constexpr uint64_t kSkippedListeners[] = {0x141217400};
 void ReturnZero(PesState& s) { s.gpr[RAX] = 0; }
@@ -686,8 +649,6 @@ void __wrap_free(PesState& s) __asm__("__wrap__Z20pes_native_heap_freeR8PesState
 void __real_pose(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
 void __real_pose_now(PesState& s) __asm__("__real__Z16pes_fn_14195D080R8PesState");
 void __wrap_pose_now(PesState& s) __asm__("__wrap__Z16pes_fn_14195D080R8PesState");
-void __real_rec(PesState& s) __asm__("__real__Z16pes_fn_140A3DC40R8PesState");
-void __wrap_rec(PesState& s) __asm__("__wrap__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
 void __real_region_free(PesState& s) __asm__("__real__Z16pes_fn_14038E6F0R8PesState");
 void __wrap_region_free(PesState& s) __asm__("__wrap__Z16pes_fn_14038E6F0R8PesState");
@@ -738,7 +699,8 @@ void ModeController(PesState& s) {  // (listener, context, message)
   }
   s.gpr[RAX] = 0;
 }
-// PES's sound is not here either (Godot plays it). Before the walk-out the owner tells it to load the match's sounds (0x10B0001) and waits until it
+bool g_listens = true;
+// The answer for PES's sound listener where it cannot run: a state saved while it did not has missed the match that stands. Before the walk-out the owner tells it to load the match's sounds (0x10B0001) and waits until it
 // says they are there (0x10B0002, 0x14147F3D0).
 constexpr uint64_t kSoundLoad = 0x141485170;  // a step of PES's thread that loads the cue sheets (0x14148DC30)
 constexpr uint64_t kSoundTick = 0x1414814E0;  // PES's main loop calls it once a frame (0x1403FF860): it opens the cue sheets asked for, and sets levels
@@ -750,10 +712,6 @@ void Sound(PesState& s) {  // (listener, context, message)
   if (word == kLoadSounds) asked = true;
   if (word == kTick && std::exchange(asked, false)) SendFrom(s, s.gpr[RDX], {kSoundsLoaded});
   s.gpr[RAX] = 0;
-}
-bool OwnSound() {
-  static const bool own = std::getenv("PES_SOUND") != nullptr;
-  return own;
 }
 #ifdef PES_EMULATE
 void PesGuarded(PesState& s, unsigned va) {  // apps of a development build define the functions behind the check that nobody has written out yet with this
@@ -775,7 +733,7 @@ PesDispatch Known(uint64_t va) {
 #endif
   if (const auto math = NetMath(va)) return {math};
   if (va == kModeController) return {ModeController};
-  if (va == kSound && !OwnSound()) return {Sound};
+  if (va == kSound && !g_listens) return {Sound};
   for (uint64_t skipped : kSkippedListeners)
     if (va == skipped) return {ReturnZero};
 #ifdef PES_EMULATE  // PES_FORGET=ADDRESS: the emulator's own check, functions from there on count as missing
@@ -825,10 +783,6 @@ void __wrap_pose(PesState& s) {
 void __wrap_pose_now(PesState& s) {
   ReleasePose(s);
   __real_pose_now(s);
-}
-void __wrap_rec(PesState& s) {
-  KeepEvent(s.gpr[RDX]);
-  __real_rec(s);
 }
 // Functions whose body the packer hides behind a check outside PES's image. That check is not run: what the function does is written out here. The
 // library's functions are weak symbols, so these stand in for them everywhere.
@@ -1028,7 +982,7 @@ void Save() {
   std::fclose(maps), close(mem), close(ctx);
   FILE* heap = std::fopen((to + "/heap.txt").c_str(), "w");
   FILE* start = std::fopen((to + "/start.txt").c_str(), "w");
-  FILE* sounds = std::fopen((to + "/sounds.txt").c_str(), "w");
+  FILE* sounds = g_listens ? std::fopen((to + "/sounds.txt").c_str(), "w") : nullptr;
   if (!heap || !start || !sounds) Die("the state cannot be written");
   WriteSounds(sounds);
   std::fclose(sounds);
@@ -1231,42 +1185,6 @@ uint64_t Ball() {
   return copy ? At<uint64_t>(copy + kBallData) : 0;
 }
 
-void ReadSound(const pes::MatchFrame& frame, pes::MatchSound& out) {
-  out = {};
-  const uint64_t ball = Ball();  // the live one, also under a replay
-  auto sample = [&](uint64_t k, uint64_t axis) { return At<float>(ball + kBallPosition + kBallSampleStride * k + 4 * axis); };
-  const float speed = kKmhPerMs * kFramesPerSecond * std::hypot(sample(1, 0) - sample(0, 0), sample(1, 1) - sample(0, 1), sample(1, 2) - sample(0, 2));
-  for (uint32_t i = 0; i < g_events.touches; ++i) {
-    const uint8_t* p = g_events.touch[i];
-    auto word = [&](uint64_t at) {
-      int32_t v;
-      std::memcpy(&v, p + at, sizeof v);
-      return v;
-    };
-    pes::SoundTouch& t = out.touch[out.touches++];
-    t.kind = word(kTouchKind), t.side = word(kTouchSide), t.object = word(kTouchObject);
-    t.part = word(kTouchPart), t.foot = word(kTouchFoot), t.restart = word(kTouchRestart);
-    int16_t v[3];
-    std::memcpy(v, p + kTouchVelocityBefore, sizeof v);
-    t.prev_kmh = kKmhPerMs * kVelocityUnit_ms * std::hypot(float(v[0]), float(v[1]), float(v[2]));
-    t.speed_kmh = speed;
-    if (t.side < 0 || t.side > 1) continue;
-    float best = 1e30f;
-    for (int m = t.side * 11; m < t.side * 11 + 11; ++m) {
-      const float d = std::hypot(frame.men[m].position[0] - frame.ball[0], frame.men[m].position[2] - frame.ball[2]);
-      if (frame.men[m].present && d < best) best = d, t.keeper = m % 11 == 0;
-    }
-  }
-  // 0x1414562E0: a bounce's strength is the upward speed the ball's path leaves it with.
-  if (g_events.bounce) out.bounce_kmh = std::max(0.0f, kKmhPerMs * kFramesPerSecond * (sample(2, 1) - sample(1, 1)));
-  const uint64_t state = At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kStateOwner) + kStateBlock) + kStateHead;
-  out.restart_ready = g_events.restart_ready, out.status_changed = g_events.status;
-  out.fell = g_events.fell, out.slid = g_events.slid, out.jostled = g_events.jostled;
-  out.status = At<int32_t>(state + kStatusKind), out.restart = At<int32_t>(state + kRestartKind), out.period = At<int32_t>(state + kPeriod);
-  out.foul_kind = g_events.foul_kind, out.foul_judge = g_events.foul_judge;
-  g_events.touches = g_events.bounce = g_events.restart_ready = g_events.status = g_events.fell = g_events.slid = g_events.jostled = 0;
-}
-
 // The set of a ring of poses that was finished last, `back` sets before the next one to be written.
 uint64_t FinishedSet(uint64_t manager, uint64_t back) {
   const uint64_t ring = manager ? At<uint64_t>(manager + kRingOf) : 0, sets = ring ? At<uint64_t>(ring + kRingSets) : 0;
@@ -1425,7 +1343,6 @@ bool MatchStands() {
 
 // What PES's sound has done since the last frame; what this one has no room for waits for the next.
 void TellSound(pes::MatchCues& cues) {
-  cues.own = OwnSound();
   const auto put = [](const std::string& from, auto& to) {
     if (from.size() < sizeof to) std::strcpy(to, from.c_str());
     else std::fprintf(stderr, "pes_match: frame %d: too long for the frame: %s\n", g_frame, from.c_str()), to[0] = 0;
@@ -1459,7 +1376,6 @@ void Send(int number) {
   if (replay && !At<uint64_t>(At<uint64_t>(replay + kReplayMen) + kReplayManBones)) {
     frame.camera.moved = 1;
     frame.camera.kept = KeptPicture();
-    ReadSound(frame, frame.sound);
     return Write(frame);
   }
   if (replay) {
@@ -1486,7 +1402,6 @@ void Send(int number) {
   }
   ReadPeople(frame, frame.people);
   ReadCamera(frame.camera);
-  ReadSound(frame, frame.sound);
   Write(frame);
 }
 
@@ -1538,10 +1453,12 @@ int main(int argc, char** argv) {
   if (FILE* heap = std::fopen((dir + "/heap.txt").c_str(), "r")) {
     g_heap.Read(heap);
     std::fclose(heap);
+    g_listens = false;  // a state of this program's: with its sounds only if they ran
   }
   if (FILE* sounds = std::fopen((dir + "/sounds.txt").c_str(), "r")) {
     ReadSounds(sounds);
     std::fclose(sounds);
+    g_listens = true;
   }
   if (list) return ListTeams(), NoMatchStands() ? kNoMatch : 0;
   ReadRuntimeSlots(argv[2]);
@@ -1635,7 +1552,7 @@ int main(int argc, char** argv) {
     Run(frame);
     frame = whole_frame;
     StepNets(g_state, kFadeStep_s);
-    if (OwnSound()) Run({kSoundLoad, 0, 0}), Run({kSoundTick, 0, 0});
+    if (g_listens) Run({kSoundLoad, 0, 0}), Run({kSoundTick, 0, 0});
     PressContinue();
     Save();
     g_frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
