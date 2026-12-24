@@ -48,6 +48,7 @@
 #include "pes_match_objects.hpp"
 #include "pes_match_nets.hpp"
 #include "pes_match_popups.hpp"
+#include "pes_match_sound.hpp"
 #include "pes_match_teams.hpp"
 #include "pes/vfs.hpp"
 #include "pes_dispatch.hpp"
@@ -690,8 +691,6 @@ void __wrap_rec(PesState& s) __asm__("__wrap__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
 void __real_region_free(PesState& s) __asm__("__real__Z16pes_fn_14038E6F0R8PesState");
 void __wrap_region_free(PesState& s) __asm__("__wrap__Z16pes_fn_14038E6F0R8PesState");
-void __real_cue(PesState& s) __asm__("__real__Z16pes_fn_141B746F0R8PesState");
-void __wrap_cue(PesState& s) __asm__("__wrap__Z16pes_fn_141B746F0R8PesState");
 void __real_file(PesState& s) __asm__("__real__Z16pes_fn_1414A8790R8PesState");
 void __wrap_file(PesState& s) __asm__("__wrap__Z16pes_fn_1414A8790R8PesState");
 void __real_anime(PesState& s) __asm__("__real__Z27pes_service_anime_singletonR8PesState");
@@ -741,6 +740,8 @@ void ModeController(PesState& s) {  // (listener, context, message)
 }
 // PES's sound is not here either (Godot plays it). Before the walk-out the owner tells it to load the match's sounds (0x10B0001) and waits until it
 // says they are there (0x10B0002, 0x14147F3D0).
+constexpr uint64_t kSoundLoad = 0x141485170;  // a step of PES's thread that loads the cue sheets (0x14148DC30)
+constexpr uint64_t kSoundTick = 0x1414814E0;  // PES's main loop calls it once a frame (0x1403FF860): it opens the cue sheets asked for, and sets levels
 constexpr uint64_t kSound = 0x14147F6D0;
 constexpr uint32_t kLoadSounds = 0x10B0001, kSoundsLoaded = 0x10B0002;
 void Sound(PesState& s) {  // (listener, context, message)
@@ -832,18 +833,6 @@ void __wrap_free(PesState& s) {
   g_heap.Free(s.gpr[RDX]);
   s.gpr[RAX] = 1;
 }
-// Every sound PES starts goes through here: rcx the order, its first word the cue's name (0x141480C60, 0x141480D30, 0x141480F40 fill it in).
-void __wrap_cue(PesState& s) {
-  const uint64_t order = s.gpr[RCX], ret = At<uint64_t>(s.gpr[RSP]);
-  const uint64_t name = At<uint64_t>(order);
-  __real_cue(s);
-#ifdef PES_EMULATE
-  const float* f = reinterpret_cast<const float*>(order);
-  const uint32_t* w = reinterpret_cast<const uint32_t*>(order);
-  std::fprintf(stderr, "CUE %d %s from %llx at %llx: %x %x %x %x %x vol %.2f %x %x %x returns %x\n", g_frame, name > 0x10000 ? Text(name) : "?", static_cast<unsigned long long>(ret),
-               static_cast<unsigned long long>(At<uint64_t>(order + 8)), w[4], w[5], w[6], w[7], w[8], double(f[9]), w[10], w[11], w[12], uint32_t(s.gpr[RAX]));
-#endif
-}
 // PES's own allocator, asked past the entries above: strings of the match's sounds come from them and are given back here. Its cache of free
 // blocks took them for its own, and the next match was the first to fall over it.
 void __wrap_region_free(PesState& s) {
@@ -879,8 +868,6 @@ void pes_fn_141978560(PesState& s) { s.gpr[RAX] = 0; }
 // 0x141AE8590, asked in the same place: are the eight lists of cobra::And::AnimManager empty? Two hold the one entry they had when the state was captured,
 // and nobody here takes it out (which step of PES's does is open).
 void pes_fn_141AE8590(PesState& s) { s.gpr[RAX] = 1; }
-// 0x1422EE878 (CRI Atom) lets the middleware work until a bank's last sound has ended, before the bank is given back. PES's sounds are played by Godot.
-void pes_fn_1422EE878(PesState& s) {}
 // 0x141489930 hands the middleware the ears, the camera's place and direction, once a frame (0x14143BDB0). Godot has its own.
 void pes_fn_141489930(PesState& s) {}
 // 0x141B34AD0 turns PES's clock into milliseconds. The match's random numbers start from it (0x1404357E0, 0x140441FC0), so in PES no two matches are the
@@ -1619,6 +1606,7 @@ int main(int argc, char** argv) {
   for (++g_frame;; ++g_frame) {
     alarm(kFrameLimit_s);
     SetPopupFrame(g_frame);
+    SetSoundFrame(g_frame);
     const auto began = std::chrono::steady_clock::now();
     for (const Later& l : later)
       if (l.frame == g_frame) std::memcpy(reinterpret_cast<void*>(l.va), &l.value, sizeof l.value);
@@ -1647,6 +1635,7 @@ int main(int argc, char** argv) {
     Run(frame);
     frame = whole_frame;
     StepNets(g_state, kFadeStep_s);
+    if (std::getenv("PES_SOUND")) Run({kSoundLoad, 0, 0}), Run({kSoundTick, 0, 0});
     PressContinue();
     Save();
     g_frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
