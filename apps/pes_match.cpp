@@ -1561,7 +1561,7 @@ int main(int argc, char** argv) {
     Run(frame);
     frame = whole_frame;
     StepNets(g_state, kFadeStep_s);
-    if (g_listens) Run({kSoundLoad, 0, 0}), Run({kSoundTick, 0, 0});
+    if (g_listens) TellMarks(CallPes), Run({kSoundLoad, 0, 0}), Run({kSoundTick, 0, 0});
     PressContinue();
     Save();
     g_frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();

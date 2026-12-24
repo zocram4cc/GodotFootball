@@ -185,19 +185,15 @@ A floating-point fault in the development build means that hidden code was run (
 
 **Saved states** hold what plays (`sounds.txt`): the sounds go on with their handles and come once more as starts. A state saved without the listener cannot be used.
 
-## The goal's cheer (open, 24-12-26, from a state 424 frames before a goal)
-
-Seen in a run: at the goal PES starts only `EC_GOAL_Z0001` and `SE_PL_WHISTLE_GOAL`. What is known of the rest:
+## The goal's cheer (solved 24-12-26)
 
 - **The conditions are 290, not 99.** The table goes on: rows of name, function, flag (24 bytes) between `0x142952000` and `0x142955600`; `CheckMatchEvent` is `0x141461860`.
-- **The crowd's tree says yes (C, a trace of every condition).** `SU_12`: `CheckMatchEvent` GOAL yes, `CheckOffsideGoal` no; `SU_12_A`: `CheckOwnGoal` no, then the leaf
-  `SE_H_GL_01` (its other one, for the away side, is `SE_A_GL_01`; both carry `COMD_CHEER_GOAL_SHORT`, and `COMD_STOP` with `REPLAY_END`). No leaf is refused in the tree.
-- **The leaf becomes an order in a queue.** The crowd's part (table `0x14294D5A0`) plays through `0x14143F3A0`: it makes an order (`0x1414440C0`, table `0x14294F0E8`) and puts it
-  into the list of the manager `0x14147FD40` (`0x14147FBB0`). In the goal's frame one such order arrives. It never reaches `0x141480F40`, where the crowd's cues start.
-- **`EC_GOAL_*` makes no sound. It is a timetable (C, bank).** `Event_Control.acb` holds seven. Each is one track of waits (0x07D1, ms) and callbacks (0x04E3 with a number, 0x04E5 with a
-  number and a text such as `BGM1_GOAL_R0172`). `EC_GOAL_Z0001`: number 41 after 9 s, 42 after 18 s, the end at 19.2 s. CRI calls `0x14148D3D0` with it, which queues text, number
-  and handle; `0x14148D700` takes the queue in the sound's tick; `0x1414405D0` turns 41, 42 and 43 into steps 1, 2 and 3 of a state that only `CheckSequenceData` reads
-  (`0x141461990`: `NUM_CHANT`, `NUM_ANNOUNCE`). The goal's chant and the speaker's words wait for them. Our voices do not call back, so neither comes.
-
-Next: 1. `0x14147FC20`, which asks each order of the queue something every tick (its table's second entry) and drops it on a yes: what the goal's order waits for;
-2. the callbacks, read from the bank's track by our voices and handed to `0x14148D3D0` in PES's form.
+- **The crowd's part queues its cue (C).** `SU_12_A` chooses `SE_H_GL_01` or `SE_A_GL_01`; `0x14143F3A0` puts an order into the list of `0x14147FD40`, `0x14147FC20` asks each order
+  every tick, and this one waits 250 ms (`0x141444320`, timer `0x1414965B0`) before it starts the cue.
+- **The cause was our clock.** `0x141B34AD0` (clock to ms) answered the match's seed whatever it was asked. Now `0x141B34A30` counts the match's frames, and only the two calls that
+  start the random numbers get the seed. In the run the cheer starts 15 frames after the goal.
+- **`EC_GOAL_*` makes no sound. It is a timetable (C).** Each cue of `Event_Control.acb` is a track of waits (0x07D1, ms) and marks (0x04E3 with a number, 0x04E5 with a number and a
+  text). `EC_GOAL_Z0001`: 41 after 9 s, 42 after 18 s. CRI hands them to `0x14148D3D0` {text `+0x10`, playback `+0x18`, number `+0x20`}, `TellMarks` does it now; `0x1414405D0`
+  makes steps of them that `CheckSequenceData` reads. After 41 the chant begins (seen). After 42 the speaker's tree `SA_03` is walked, but nothing of it starts: OPEN.
+- **`CheckElapsedSecBackupEvent` (`0x141457410`)** is behind obfuscated code that can be run but not listed: a match from `idle_snd` reaches it now (0x15536D7C9 in the release build). It is
+  written out from one case asked of the emulator (RE-APPROX, `src/pes/guarded/sound.cpp`).
