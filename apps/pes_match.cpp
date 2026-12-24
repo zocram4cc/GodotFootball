@@ -393,6 +393,7 @@ void InitializeLock(PesState& s) {
   s.gpr[RAX] = 1;
 }
 void Yes(PesState& s) { s.gpr[RAX] = 1; }
+void MakeMutex(PesState& s) { s.gpr[RAX] = 1; }  // a handle: nobody else is here to hold one, and the layer lets every wait through
 void Modf(PesState& s) {  // (x, where the whole part goes): the rest
   double whole;
   const double rest = std::modf(s.x_f64(0), &whole);
@@ -645,7 +646,7 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x1425305F8, Isupper}, {0x15B960640, Isupper}, {0x142530688, Islower}, {0x15B960628, Islower}, {0x142530610, Isalnum}, {0x15B960608, Isalnum}, {0x1425305E0, Ispunct}, {0x15B960630, Ispunct}, {0x1425305F0, Isxdigit}, {0x15B960648, Isxdigit},
     {0x14252FA10, MakeStreambuf}, {0x15B960F98, MakeStreambuf}, {0x14252F940, MakeOstream}, {0x15B960F90, MakeOstream}, {0x14252FAC8, MakeIostream}, {0x14252FAB0, Unmake}, {0x14252F990, Setw}, {0x14252F918, PutNumber}, {0x14252F948, Unmake}, {0x15B960F78, Unmake}, {0x14252FA08, Unmake}, {0x15B960FD8, Unmake}, {0x14252F930, Unmake}, {0x15B960FD0, Unmake}, {0x14252F968, Unmake}, {0x15B960FB8, Unmake},
     {0x14252F9F0, Sputc}, {0x15B961240, Sputc}, {0x14252F8D8, Sputn}, {0x15B9612A8, Sputn}, {0x14252F958, Setstate}, {0x15B961218, Setstate}, {0x14252FA48, No}, {0x15B961280, No}, {0x14252F7C0, Unmake}, {0x14252F7C8, Unmake}, {0x14252F7D0, Unmake}, {0x15B9610D8, Unmake}, {0x15B961118, Unmake}, {0x15B9611C8, Unmake}, {0x14252F928, Unmake}, {0x15B9610E0, Unmake},
-    {0x14252F9E8, ForwardSputn}, {0x15B961248, ForwardSputn}, {0x14252F418, LocalTime}, {0x15B960B20, LocalTime}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
+    {0x14252F9E8, ForwardSputn}, {0x15B961248, ForwardSputn}, {0x14252F418, LocalTime}, {0x15B960B20, LocalTime}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1A8, MakeMutex}, {0x15B9609B0, MakeMutex}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
 std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: the state's import, or the one the layer was built from
 
 void ReadRuntimeSlots(const char* image) {
@@ -684,6 +685,13 @@ void __real_anime(PesState& s) __asm__("__real__Z27pes_service_anime_singletonR8
 void __wrap_anime(PesState& s) __asm__("__wrap__Z27pes_service_anime_singletonR8PesState");
 void __wrap_op_create(PesState& s) __asm__("__wrap__Z24pes_service_fs_op_createR8PesState");
 void __wrap_op_destroy(PesState& s) __asm__("__wrap__Z25pes_service_fs_op_destroyR8PesState");
+}
+
+// sys::PreReadStadium takes another stadium (this, number): PES gives back the old stadium's pack to CRI's file system and opens the new one's. Here the
+// files of every stadium's pack are at hand from the start (PesVfs), so only the number is left to do. 0x45: PES's own exception.
+void pes_fn_1414A8420(PesState& s) {
+  constexpr uint32_t kKeeps = 0x45;
+  if (const uint32_t stadium = uint32_t(s.gpr[RDX]); stadium != kKeeps) s.wr(s.gpr[RCX] + kStadiumId, stadium, 4);
 }
 
 // PES's menus are not here, so this program gives their answers, in the place of the mode controller (a listener of the frame): it hears what the
@@ -830,10 +838,19 @@ void pes_fn_141978560(PesState& s) { s.gpr[RAX] = 0; }
 void pes_fn_141AE8590(PesState& s) { s.gpr[RAX] = 1; }
 // 0x141489930 hands the middleware the ears, the camera's place and direction, once a frame (0x14143BDB0). Godot has its own.
 void pes_fn_141489930(PesState& s) {}
-// 0x141B34AD0 turns PES's clock into milliseconds. The match's random numbers start from it (0x1404357E0, 0x140441FC0), so in PES no two matches are the
-// same. The layer's clock stands still; this answers with the computer's, one value a run, or with the one asked for.
+// PES's clock, in ticks of 0.1 us (0x141B34AD0 makes milliseconds of them): the time of the match's frames, so that a run repeats. Its timers wait by
+// it, the crowd's cheer 250 ms after a goal among them.
+constexpr uint64_t kClockTicksPerS = 10'000'000, kClockFramesPerS = 60;
+void pes_fn_141B34A30(PesState& s) { s.gpr[RAX] = uint64_t(g_frame) * kClockTicksPerS / kClockFramesPerS; }
+// The match's random numbers start from the clock's milliseconds in these two calls (0x1404357E0, 0x140441FC0), so in PES no two matches are the same. Here they start from the
+// computer's clock, one value a run, or from the one asked for.
 uint64_t g_seed = 0;
-void pes_fn_141B34AD0(PesState& s) { s.gpr[RAX] = g_seed; }
+constexpr uint64_t kSeedReturns[] = {0x14043581A, 0x1404422A7};
+void pes_generated_141B34AD0(PesState& s);
+void pes_fn_141B34AD0(PesState& s) {
+  if (std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) != std::end(kSeedReturns)) s.gpr[RAX] = g_seed;
+  else pes_generated_141B34AD0(s);
+}
 void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);
@@ -1607,7 +1624,7 @@ int main(int argc, char** argv) {
     Run(frame);
     frame = whole_frame;
     StepNets(g_state, kFadeStep_s);
-    if (g_listens) Run({kSoundLoad, 0, 0}), Run({kSoundTick, 0, 0});
+    if (g_listens) TellMarks(CallPes), Run({kSoundLoad, 0, 0}), Run({kSoundTick, 0, 0});
     PressContinue();
     Save();
     g_frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();

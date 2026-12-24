@@ -102,6 +102,11 @@ unless marked. `0x141FC35B0` makes the running match's settings E of them.
 The owner copies the environment (0xA0 bytes, constructor `0x1414C13A0`) in its state 6, step 0 (`0x1414C07B0`). That `+4` is night and `+8` the weather is INF, strong:
 `0x141EACD80` takes three words in a row as the stadium, night and rain of a file's name (`0x141ED2F60`), and the match is wet when `+8` is 1 or 2 and one more word is above 1.
 
+**Which stadiums load** (24-12-26, 755 against 767, 11 to 25 s of each, so the load and the walk-out, not a match): 42 of the 55 tried send frames. 13 stop
+after the first one, where the engine starts a thread of its own (`0x1403CA4D0`, slot `0x14252F3A8`, INF `ResumeThread`), which `pes_match` does not have: 1, 3, 4, 21, 24, 25, 48,
+51, 56, 57, 58, 61, 66. OPEN: what that thread does. Before, every stadium but the state's own stopped the load: `0x1414A81B0` puts a pack's name together with a
+`std::stringstream`, and PES mounts that pack (`0x1414A8420`); here `PesVfs` has all of them open, so only the number is kept.
+
 Not known, so no option:
 
 - **Season:** environment `+0xC` (INF: it is handed on beside night and weather by `0x141FBA24D`'s function; no code that names it was read).
