@@ -49,6 +49,13 @@ settle at EV -10.39. One moment only. The law is slow near its target, in PES as
   GF does not draw those, so the exposure closes.
 - On stadium 29 GF has the whole view in the end stand's shade. Whether PES's frame has it too cannot be seen in the picture.
 
+Measured again 24-12-26, same cameras: stadium 29 grass 0.095, stadium 21 0.122, as above.
+
+- **Stadium 33, PES's camera of seq28042 held for 7 s:** GF settles at EV -10.55; PES stood at -10.41 in that frame, so GF is up to 10 % darker. Grass there
+  0.084 0.134 0.015, between PES's two photographed stadiums. OPEN: what brightens our scene to the meter by those 10 %; the hills and the water, all lit,
+  give 35 % of the metered light. Ruled out: the unlit materials (drawn black: -10.55 too) and the men's materials of 23-12-26 (older build: same picture).
+- **Stadium 29:** no man in PES's picture casts a shadow, so PES's pitch lies in the shade as ours does. Our shade is bluer (R/G 0.41, PES 0.54).
+
 ## Shadows
 
 - **Edge.** PES's filter is 8 taps within two texels, or the precomputed map (`SSLighting_Sun_PrecomputeShadow`); neither widens with distance, and the
