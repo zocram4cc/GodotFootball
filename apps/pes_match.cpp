@@ -2,7 +2,7 @@
 //
 //   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --home TEAM --away TEAM] [--seed N]
 //
-// --teams: lists the install's teams by number. --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
+// --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
 // PES_ROOT: the game's directory, for the files the match reads while it plays (a goal's scenes). Without it PES waits for them and goes on.
 // STATE_DIR holds the match's memory: native_maps.txt and native_ctx.bin (native_replay.py writes both), mem.bin, and start.txt, whose lines are
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
@@ -937,6 +937,16 @@ void StopMovies() {
   }
 }
 
+// A button during the walk-in: its scenes' player (0x141F59380) sees this byte at its next step and ends them all, once everything is loaded and as
+// long as PES lets them be skipped.
+void SkipWalkIn() {
+  constexpr uint8_t kWalkIn = 0x0E, kWalkInRuns = 7;
+  constexpr uint64_t kScenes = 0x18F38, kSkipPressed = 0x56;
+  const uint64_t owner = At<uint64_t>(kMatchOwner);
+  if (!owner || At<uint8_t>(owner + kOwnerState) != kWalkIn || At<uint8_t>(owner + kOwnerStep) != kWalkInRuns) return;
+  if (const uint64_t scenes = At<uint64_t>(owner + kScenes)) *reinterpret_cast<uint8_t*>(scenes + kSkipPressed) = 1;
+}
+
 void PressContinue() {
   static int shown = 0;
   const uint64_t owner = At<uint64_t>(kMatchOwner);
@@ -1433,6 +1443,7 @@ void OnFault(int sig, siginfo_t* info, void*) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  constexpr int kNoMatch = 3;  // what --teams exits with for such a state
   uint32_t home = 0, away = 0;
   int plain = argc;  // the arguments before the first option
   std::optional<uint64_t> seed;
@@ -1471,7 +1482,7 @@ int main(int argc, char** argv) {
     g_heap.Read(heap);
     std::fclose(heap);
   }
-  if (list) return ListTeams(), 0;
+  if (list) return ListTeams(), NoMatchStands() ? kNoMatch : 0;
   ReadRuntimeSlots(argv[2]);
   if (plain == 4) {  // a layer without the scenes' functions plays on without their files
     if (__real_lookup(kSceneCameraKey).fn) g_files.Mount(argv[3]);
@@ -1529,6 +1540,7 @@ int main(int argc, char** argv) {
   Call frame = g_frame ? whole_frame : Call{kGraphRun, graph, g_start.gpr[RDX]};  // the capture was taken inside a frame, a saved state after one
   bool teams_wait = home != 0;
   bool leaving = false;
+  if (!teams_wait && NoMatchStands()) Die("no match runs in this state: name two teams with --home and --away");
   if (teams_wait && !NoMatchStands()) g_answers.push_back(kLeaveMatch);
   for (++g_frame;; ++g_frame) {
     alarm(kFrameLimit_s);
@@ -1542,6 +1554,7 @@ int main(int argc, char** argv) {
       if (r.first <= g_frame && g_frame <= r.last) Run(r.call);
     ReadCoach(g_frame);
     if (const auto next = AskedMatch()) home = next->home, away = next->away, teams_wait = home != 0, leaving = true;
+    if (AskedSkip() || leaving) SkipWalkIn();  // PES leaves a match from its kick-off on
     if (leaving && MatchRuns()) g_answers.push_back(kLeaveMatch);
     leaving = leaving && !MatchRuns() && !NoMatchStands();
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
