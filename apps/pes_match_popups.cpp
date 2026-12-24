@@ -30,7 +30,7 @@ constexpr uint64_t kTextStyle = 0x98, kTextDrawn = 0xA8, kStyleScale = 0x04, kSt
 // path at +0x28 (0x140E5D130, 0x140E5B510).
 constexpr uint64_t kPlayerImageType = 0x1427BFFB8, kCompetitionType = 0x1427C2858, kLoaderType = 0x1427C2AF8, kLoadedPicture = 0x168;
 constexpr char kPictures[] = "cpk_dat/common/render/", kCompetitionCrests[] = "symbol/emblemLc/";
-constexpr uint64_t kEmblemPicture = 0xE8;                             // std::string: the picture's file name, without its extension
+constexpr uint64_t kEmblemPicture = 0xE8;  // std::string: the picture's file name, without its extension (both kinds of crest)
 
 enum { RCX = 1, RDX = 2 };  // PesState::gpr, in the CPU's order
 
@@ -122,7 +122,7 @@ class Reader {
       text = String(node + kEmblemPicture);
       field.kind = pes::PopupField::kPicture;
     } else if (type == kPlayerImageType || type == kCompetitionType || type == kLoaderType) {
-      text = String(node + kLoadedPicture);
+      text = String(node + (type == kCompetitionType ? kEmblemPicture : kLoadedPicture));
       if (text.starts_with(kPictures)) text.erase(0, sizeof kPictures - 1);
       if (type == kCompetitionType && !text.empty()) text = kCompetitionCrests + text + ".png";
       field.kind = pes::PopupField::kFile;
