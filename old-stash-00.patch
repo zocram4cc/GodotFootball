@@ -1,0 +1,133 @@
+Mon Aug 17 09:23:50 2026 +0200
+On ui-polish: gameplan capture tour: screenshot each sub-page (tactics/formation/philosophy/subs/lineup)
+
+diff --git a/data/menu_smoke_gameplan.config b/data/menu_smoke_gameplan.config
+new file mode 100644
+index 00000000..4c0afa5c
+--- /dev/null
++++ b/data/menu_smoke_gameplan.config
+@@ -0,0 +1,15 @@
++"context_x" "1280"
++"context_y" "720"
++"debug" "true"
++"match_difficulty" "0.600000"
++"match_duration_minutes" "15.000000"
++"match_time_of_day" "0.000000"
++"match_weather" "0.000000"
++"menu_smoke_open_gameplan" "true"
++"menu_smoke_test_quick_match" "true"
++"quick_start" "false"
++"screenshot_path" "gameplan/shot"
++"team1_kit" "0.000000"
++"team1_kit_num" "1"
++"team2_kit" "0.000000"
++"team2_kit_num" "1"
+diff --git a/src/menu/gameplan.cpp b/src/menu/gameplan.cpp
+index 5659025b..676df23e 100644
+--- a/src/menu/gameplan.cpp
++++ b/src/menu/gameplan.cpp
+@@ -109,17 +109,54 @@ GamePlanPage::GamePlanPage(Gui2WindowManager* windowManager, const Gui2PageData&
+   }
+ }
+ 
++
++
+ void GamePlanPage::Process() {
+   Gui2Page::Process();
+ 
+-  // UI validation: once the page has had time to draw, grab a frame of it.
+-  if (!uiShotTaken && GetConfiguration()->GetBool("menu_smoke_open_gameplan", false) &&
+-      GetConfiguration()->Exists("screenshot_path") &&
+-      EnvironmentManager::GetInstance().GetTime_ms() >= pageCreatedTime_ms + 1200) {
+-    uiShotTaken = true;
+-    blunted::RequestScreenshot(GetConfiguration()->Get("screenshot_path", "shot") +
+-                               "_gameplan.bmp");
+-    printf("[menu-smoke] Game plan screenshot requested\n");
++  // UI validation: once the page has had time to draw, grab a frame of it -
++  // then walk the sub-pages and grab each of those, since every tactical
++  // control lives behind one of the hub's buttons rather than on the hub.
++  if (!GetConfiguration()->GetBool("menu_smoke_open_gameplan", false) ||
++      !GetConfiguration()->Exists("screenshot_path"))
++    return;
++
++  const unsigned long now = EnvironmentManager::GetInstance().GetTime_ms();
++  const unsigned long since = tourStepTime_ms ? tourStepTime_ms : pageCreatedTime_ms;
++  if (now < since + 1200)  // let whatever was just opened finish drawing
++    return;
++
++  const std::string base = GetConfiguration()->Get("screenshot_path", "shot");
++  const int step = tourStep++;
++  tourStepTime_ms = now;
++  switch (step) {
++    case 0:
++      uiShotTaken = true;
++      blunted::RequestScreenshot(base + "_gameplan.bmp");
++      break;
++    // A sub-page normally shows six rows at a time and scrolls with the focus,
++    // which would catch 6 of the tactics page's 15 sliders. On this route
++    // GamePlanSubMenu lifts that cap so one frame holds every control.
++    case 1: GoTacticsMenu(); break;
++    case 2: blunted::RequestScreenshot(base + "_tactics.bmp"); break;
++    case 3: if (tacticsMenu) tacticsMenu->Exit(); break;
++    case 4: GoFormationMenu(); break;
++    case 5: blunted::RequestScreenshot(base + "_formation.bmp"); break;
++    case 6: if (formationMenu) formationMenu->Exit(); break;
++    case 7: GoPhilosophyMenu(); break;
++    case 8: blunted::RequestScreenshot(base + "_philosophy.bmp"); break;
++    case 9: if (philosophyMenu) philosophyMenu->Exit(); break;
++    case 10: GoSubstitutionsMenu(); break;
++    case 11: blunted::RequestScreenshot(base + "_substitutions.bmp"); break;
++    case 12: if (substitutionsMenu) substitutionsMenu->Exit(); break;
++    case 13: GoLineupMenu(); break;
++    case 14: blunted::RequestScreenshot(base + "_lineup.bmp"); break;
++    case 15: if (lineupMenu) lineupMenu->Exit(); break;
++    case 16:
++      printf("[menu-smoke] Game plan tour complete\n");
++      EnvironmentManager::GetInstance().SignalQuit();
++      break;
++    default: break;
+   }
+ }
+ 
+diff --git a/src/menu/gameplan.hpp b/src/menu/gameplan.hpp
+index 410d0975..504d8b60 100644
+--- a/src/menu/gameplan.hpp
++++ b/src/menu/gameplan.hpp
+@@ -71,6 +71,11 @@ protected:
+   int teamID;
+   unsigned long pageCreatedTime_ms = 0;
+   bool uiShotTaken = false;
++  // UI capture: the game plan is a hub, so a shot of it shows five buttons and
++  // none of the tactical controls behind them. The tour opens each sub-page in
++  // turn and grabs it, which is what documenting the knobs actually needs.
++  int tourStep = 0;
++  unsigned long tourStepTime_ms = 0;
+ 
+   Gui2PlanMap* map;
+   Gui2Grid* grid;
+diff --git a/src/menu/widgets/gameplansubmenu.cpp b/src/menu/widgets/gameplansubmenu.cpp
+index ca7e52b1..3c2bb4cc 100644
+--- a/src/menu/widgets/gameplansubmenu.cpp
++++ b/src/menu/widgets/gameplansubmenu.cpp
+@@ -5,6 +5,8 @@
+ 
+ #include "gameplansubmenu.hpp"
+ 
++#include "../../main.hpp"
++
+ GamePlanSubMenu::GamePlanSubMenu(Gui2WindowManager* windowManager, Gui2View* parentFocus,
+                                  Gui2Grid* mainGrid, const std::string& name)
+     : Gui2View(windowManager, name, 0, 0, 100, 100), mainGrid(mainGrid), parentFocus(parentFocus) {
+@@ -45,7 +47,11 @@ Gui2Slider* GamePlanSubMenu::AddSlider(const std::string& sliderName,
+       new Gui2Slider(windowManager, "gameplan_slider_submenu_" + name + "_" + sliderName, 0, 0, 34,
+                      6, sliderCaption);
+   grid->AddView(theSlider, row, column);
+-  grid->SetMaxVisibleRows(6);
++  // Six rows at a time, scrolled with the focus. The UI-capture route shows
++  // the lot instead: a screenshot cannot be scrolled, and the whole point of
++  // that route is to document every control the page offers.
++  grid->SetMaxVisibleRows(
++      GetConfiguration()->GetBool("menu_smoke_open_gameplan", false) ? 64 : 6);
+   grid->UpdateLayout(0.5);
+   mainGrid->UpdateLayout(0.0);
+   return theSlider;

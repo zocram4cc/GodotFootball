@@ -1,0 +1,254 @@
+Wire the pass triangle: lead, latched-arrival convergence, lead-scaled power, capped trap blend
+
+AI_GetPass (AIfunctions.cpp): both target computations (forced and
+best-match) use GameplayTuning::GetPassLeadTime again instead of the
+saturating stock formula, and the chosen aim point's lead fraction scales
+the final pass power down (GetLeadPassPowerScale) so a longer lead does not
+also arrive hotter than a receiver running onto the ball needs to trap it.
+
+Team (team.hpp): SetIntendedPassReceiver/GetIntendedPassReceiver latch the
+struck-at receiver and his deterministic arrival spot/time once per pass,
+independent of match->GetDesignatedPossessionPlayer() (recomputed every
+tick, flips mid-flight - the root cause batch 9 never fixed).
+
+humanoid.cpp: the pass-strike block latches the intended receiver the
+instant the ball leaves the passer's foot, using the same GetPassLeadTime
+formula AI_GetPass used to aim. The trap and ball-control receive branches
+cap bumpyRideBias via GetReceiveBumpyRideBias before blending in incoming
+ball momentum, so a mistimed touch still plays mostly the anim's own ball.
+
+ElizaController::RequestCommand: bends the latched receiver's run onto the
+arrival point (gated on ShouldConvergeOnPass, weighted by
+GetConvergenceBlendWeight, sprint floor via GetConvergenceSprintVelocity),
+and releases the moment ShouldReleaseConvergence is true (near the ball or
+already possessed).
+
+Compile-checked: gameplayfootball links clean; full ctest 1193/1193 green.
+
+
+diff --git a/src/onthepitch/AIsupport/AIfunctions.cpp b/src/onthepitch/AIsupport/AIfunctions.cpp
+index de1400ba..b8f140c0 100644
+--- a/src/onthepitch/AIsupport/AIfunctions.cpp
++++ b/src/onthepitch/AIsupport/AIfunctions.cpp
+@@ -23,6 +23,7 @@
+ #include "../../main.hpp"
+ #include "../aitactics.hpp"
+ #include "../ball.hpp"
++#include "../gameplaytuning.hpp"
+ #include "../match.hpp"
+ #include "../matchmentality.hpp"
+ #include "../player/humanoid/humanoid_utils.hpp"
+@@ -1333,18 +1334,23 @@ void AI_GetPass(Player* player, e_FunctionType passType, const Vector3& inputDir
+ 
+   Player* bestTargetPlayer = player;
+   Vector3 autoTarget = manualTarget;
++  // Tracks how much of the chosen aim point's distance is lead (the receiver's
++  // predicted movement) versus his current position, so the pass power can be
++  // scaled for it below (GetLeadPassPowerScale) - a receiver running onto the
++  // ball needs less arrival speed than one standing still.
++  float leadStraightDistance = 0.0f;
++  float leadDistance = 0.0f;
+ 
+   if (forcedTargetPlayer) {
+     bestTargetPlayer = forcedTargetPlayer;
+ 
+-    float passDuration = 0.3f + (forcedTargetPlayer->GetPosition() - playerPos).GetLength() *
+-                                    0.05f;  // educated guess
+-    passDuration = std::pow(clamp(passDuration, 0.0f, 1.0f), 0.7f) *
+-                   0.7f;  // after this time, the player is supposed to have
+-                          // been able to stop
++    float passDuration = GameplayTuning::GetPassLeadTime(
++        (forcedTargetPlayer->GetPosition() - playerPos).GetLength());
+ 
+     autoTarget = forcedTargetPlayer->GetPosition() +
+                  forcedTargetPlayer->GetMovement() * passDuration;  // correct for pass duration
++    leadStraightDistance = (forcedTargetPlayer->GetPosition() - playerPos).GetLength();
++    leadDistance = (autoTarget - playerPos).GetLength();
+ 
+   } else {
+     float bestRating = 10000;
+@@ -1352,11 +1358,8 @@ void AI_GetPass(Player* player, e_FunctionType passType, const Vector3& inputDir
+ 
+     for (int i = 0; i < (signed int)players.size(); i++) {
+       if (players.at(i) != player /* && players.at(i)->IsActive()*/) {
+-        float passDuration = 0.3f + (players.at(i)->GetPosition() - playerPos).GetLength() *
+-                                        0.05f;  // educated guess
+-        passDuration = std::pow(clamp(passDuration, 0.0f, 1.0f), 0.7f) *
+-                       0.7f;  // after this time, the player is supposed to have
+-                              // been able to stop
++        float passDuration = GameplayTuning::GetPassLeadTime(
++            (players.at(i)->GetPosition() - playerPos).GetLength());
+ 
+         Vector3 targetPos =
+             players.at(i)->GetPosition() +
+@@ -1375,6 +1378,8 @@ void AI_GetPass(Player* player, e_FunctionType passType, const Vector3& inputDir
+           bestRating = distanceRating + angleRating;
+           bestTargetPlayer = players.at(i);
+           autoTarget = targetPos;
++          leadStraightDistance = (players.at(i)->GetPosition() - playerPos).GetLength();
++          leadDistance = (targetPos - playerPos).GetLength();
+         }
+       }
+     }
+@@ -1439,6 +1444,10 @@ void AI_GetPass(Player* player, e_FunctionType passType, const Vector3& inputDir
+   // SetGreenDebugPilon(playerPos);
+ 
+   AI_GetAutoPass(passType, resultingTargetRel, resultingDirection, resultingPower);
++  // The aim point above may include a lead beyond the receiver's current
++  // position; scale power down for that lead fraction so a longer lead does
++  // not also mean a harder, less trappable arrival (see GetLeadPassPowerScale).
++  resultingPower *= GameplayTuning::GetLeadPassPowerScale(leadStraightDistance, leadDistance);
+ }
+ 
+ Vector3 AI_GetShotDirection(Player* player, const Vector3& inputDirection,
+diff --git a/src/onthepitch/player/controller/elizacontroller.cpp b/src/onthepitch/player/controller/elizacontroller.cpp
+index d3b66e35..adbaa632 100644
+--- a/src/onthepitch/player/controller/elizacontroller.cpp
++++ b/src/onthepitch/player/controller/elizacontroller.cpp
+@@ -452,6 +452,31 @@ void ElizaController::RequestCommand(PlayerCommandQueue& commandQueue) {
+     forceMagnet = true;
+   }
+ 
++  // A pass latched onto me at the moment it was struck (Team::SetIntendedPass-
++  // Receiver, humanoid.cpp's pass-strike block) is a run-to-meet instruction.
++  // Gating on that latch - captured once, at strike - rather than
++  // match->GetDesignatedPossessionPlayer() (recomputed every Process() tick
++  // off a moving time-to-ball ratio, see match.cpp's possession-flip logic)
++  // means exactly one player ever converges on a given pass, and he never
++  // re-targets mid-flight the way batch 9's per-frame version did.
++  if (GameplayTuning::ShouldConvergeOnPass(
++          match->IsInPlay(), match->IsInSetPiece(),
++          team->GetIntendedPassReceiver() == player, match->GetBallRetainer() == 0,
++          match->GetLastTouchTeamID() == team->GetID()) &&
++      !GameplayTuning::ShouldReleaseConvergence(ballDistance, CastPlayer()->HasPossession())) {
++    const float timeToArrival_s =
++        ((double)team->GetIntendedPassArrivalTime_ms() - (double)match->GetActualTime_ms()) /
++        1000.0;
++    Vector3 toArrival = (team->GetIntendedPassArrivalPos() - player->GetPosition()).Get2D();
++    if (toArrival.GetLength() > 0.3f) {
++      const float weight = GameplayTuning::GetConvergenceBlendWeight(timeToArrival_s);
++      rawInputDirection =
++          (rawInputDirection * (1.0f - weight) + toArrival.GetNormalized(0) * weight)
++              .GetNormalized(0);
++      rawInputVelocityFloat = GameplayTuning::GetConvergenceSprintVelocity(rawInputVelocityFloat);
++    }
++  }
++
+   _SetInput(rawInputDirection, rawInputVelocityFloat);
+   if (rawInputDirection.GetLength() != 0)
+     lastDesiredDirection = rawInputDirection;
+diff --git a/src/onthepitch/player/humanoid/humanoid.cpp b/src/onthepitch/player/humanoid/humanoid.cpp
+index 89af8403..a0241b91 100644
+--- a/src/onthepitch/player/humanoid/humanoid.cpp
++++ b/src/onthepitch/player/humanoid/humanoid.cpp
+@@ -573,14 +573,20 @@ void Humanoid::Process() {
+           touchVec *= 1.35f;
+         }
+ 
+-        touchVec = touchVec * (1.0f - bumpyRideBias) +
+-                   currentBallVec * bumpyRideBias *
++        // A mistimed touch can saturate bumpyRideBias to ~1 (fullBallDistance
++        // near touchableDistance), meaning almost none of the anim's own
++        // touch direction survives even after GetTrapKillStrength damps the
++        // preserved speed. Capping the blend itself keeps a mistimed touch
++        // still mostly playing the anim's own ball.
++        const float receiveBumpyRideBias = GameplayTuning::GetReceiveBumpyRideBias(bumpyRideBias);
++        touchVec = touchVec * (1.0f - receiveBumpyRideBias) +
++                   currentBallVec * receiveBumpyRideBias *
+                        (1.0f - GameplayTuning::GetTrapKillStrength(currentBallVec.GetLength()));
+-        if (player->GetDebug() && bumpyRideBias > 0.01f)
+-          printf("bumpyridebias (trap): %f\n", bumpyRideBias);
++        if (player->GetDebug() && receiveBumpyRideBias > 0.01f)
++          printf("bumpyridebias (trap): %f\n", receiveBumpyRideBias);
+ 
+         match->GetBall()->Touch(touchVec);
+-        match->GetBall()->SetRotation(xRot, yRot, 0, 0.5f * (1.0f - bumpyRideBias));
++        match->GetBall()->SetRotation(xRot, yRot, 0, 0.5f * (1.0f - receiveBumpyRideBias));
+ 
+         team->SetLastTouchPlayer(
+             CastPlayer(),
+@@ -606,14 +612,16 @@ void Humanoid::Process() {
+           touchVec *= 1.35f;
+         }
+ 
+-        touchVec = touchVec * (1.0f - bumpyRideBias) +
+-                   currentBallVec * bumpyRideBias *
++        // Same receive-path cap as the trap branch above.
++        const float receiveBumpyRideBias = GameplayTuning::GetReceiveBumpyRideBias(bumpyRideBias);
++        touchVec = touchVec * (1.0f - receiveBumpyRideBias) +
++                   currentBallVec * receiveBumpyRideBias *
+                        (1.0f - GameplayTuning::GetTrapKillStrength(currentBallVec.GetLength()));
+-        if (player->GetDebug() && bumpyRideBias > 0.01f)
+-          printf("bumpyridebias (ballcontrol): %f\n", bumpyRideBias);
++        if (player->GetDebug() && receiveBumpyRideBias > 0.01f)
++          printf("bumpyridebias (ballcontrol): %f\n", receiveBumpyRideBias);
+ 
+         match->GetBall()->Touch(touchVec);
+-        match->GetBall()->SetRotation(xRot, yRot, 0, 0.6f * (1.0f - bumpyRideBias));  // 1.0
++        match->GetBall()->SetRotation(xRot, yRot, 0, 0.6f * (1.0f - receiveBumpyRideBias));  // 1.0
+ 
+         team->SetLastTouchPlayer(
+             CastPlayer(),
+@@ -671,8 +679,22 @@ void Humanoid::Process() {
+ 
+         }  // else: just stick to original
+ 
+-        if (targetPlayer)
++        if (targetPlayer) {
+           team->SelectPlayer(targetPlayer);
++          // Latch once, at the moment of the strike: the same deterministic
++          // lead formula AI_GetPass used to aim, applied to the receiver's
++          // position/movement right now. ElizaController reads this to bend
++          // the receiver's run onto the ball (gated on being this exact
++          // latched player, not the flip-flopping designated possession
++          // player - see Team::SetIntendedPassReceiver).
++          const float leadTime_s = GameplayTuning::GetPassLeadTime(
++              (targetPlayer->GetPosition() - CastPlayer()->GetPosition()).GetLength());
++          const Vector3 arrivalPos =
++              targetPlayer->GetPosition() + targetPlayer->GetMovement() * leadTime_s;
++          team->SetIntendedPassReceiver(
++              targetPlayer, arrivalPos,
++              match->GetActualTime_ms() + (unsigned long)(leadTime_s * 1000.0f));
++        }
+         // if (targetPlayer) SetGreenDebugPilon(targetPlayer->GetPosition());
+ 
+         float zcurve = 0.0f;
+diff --git a/src/onthepitch/team.hpp b/src/onthepitch/team.hpp
+index e7220b0a..88979a83 100644
+--- a/src/onthepitch/team.hpp
++++ b/src/onthepitch/team.hpp
+@@ -77,6 +77,23 @@ public:
+     return lastTouchPlayer ? lastTouchPlayer->GetLastTouchBias(decay_ms, time_ms) : 0;
+   }
+ 
++  // The receiver a pass was struck toward, latched once at the moment of the
++  // touch (humanoid.cpp's pass-strike block), and the deterministic arrival
++  // spot / arrival time computed at that same moment (GetPassLeadTime).
++  // Unlike match->GetDesignatedPossessionPlayer() - recomputed every
++  // Process() tick off a moving time-to-ball ratio and free to flip to a
++  // different player mid-flight - this value only changes on the next pass,
++  // so exactly one player is ever "the" intended receiver of a given pass.
++  void SetIntendedPassReceiver(Player* player, const Vector3& arrivalPos,
++                               unsigned long arrivalTime_ms) {
++    intendedPassReceiver = player;
++    intendedPassArrivalPos = arrivalPos;
++    intendedPassArrivalTime_ms = arrivalTime_ms;
++  }
++  Player* GetIntendedPassReceiver() const { return intendedPassReceiver; }
++  Vector3 GetIntendedPassArrivalPos() const { return intendedPassArrivalPos; }
++  unsigned long GetIntendedPassArrivalTime_ms() const { return intendedPassArrivalTime_ms; }
++
+   void ResetSituation(const Vector3& focusPos);
+ 
+   void HumanGamersSelectAnyone();
+@@ -137,6 +154,10 @@ protected:
+   Player* lastTouchPlayer;
+   e_TouchType lastTouchType;
+ 
++  Player* intendedPassReceiver = nullptr;
++  Vector3 intendedPassArrivalPos;
++  unsigned long intendedPassArrivalTime_ms = 0;
++
+   boost::intrusive_ptr<Resource<Surface>> kit;
+ 
+   // Player ids that have been taken off; they may not come back on.

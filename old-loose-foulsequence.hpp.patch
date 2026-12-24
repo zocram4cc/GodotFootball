@@ -1,0 +1,71 @@
+diff --git a/src/sim/onthepitch/foulsequence.hpp b/src/sim/onthepitch/foulsequence.hpp
+new file mode 100644
+index 00000000..df069494
+--- /dev/null
++++ b/src/sim/onthepitch/foulsequence.hpp
+@@ -0,0 +1,65 @@
++// PES 2021's restart schedule: how long a whistle stoppage holds, and when the
++// restart is prepared and taken. docs/re/pes-re-foul-choreography.md 9, whose
++// 9.8 maps each PES timing onto the field that holds it.
++//
++// PES runs a step program per stop (report 1): a hold the players act out in,
++// a wipe that hides the cut to the restart setup, a teleport, a fade-in, and
++// only then is the restart armed. Every timer in it is seconds x 54 frames
++// (9.1), so a value read from the image is the PES value in seconds and this
++// engine takes it as milliseconds - its tick is 10 ms.
++//
++// Two things PES does NOT have, and which this engine therefore does not carry
++// (9.8): a replay between the whistle and the restart (the GF
++// `FoulSequence::kReplayLeadIn_ms` path was dead here already - the sim has no
++// replay machinery), and anything that holds a restart while the referee
++// gestures. Both are recorded where they were used.
++
++#ifndef _HPP_ONTHEPITCH_FOULSEQUENCE
++#define _HPP_ONTHEPITCH_FOULSEQUENCE
++
++#include "gametypes.hpp"
++#include "pesstoppage.hpp"
++
++namespace FoulSequence {
++
++// The whole stop-to-restart duration of one PES foul (9.6, live FK fr 14286):
++// hold + wipe + fade-in + tail = 7.54 s, measured end to end without a scene.
++// `sf` carries the values; the named constants are the fixed beats PES puts in
++// its own code rather than in .rdata.
++//
++//   phase                   frames   seconds
++//   whistle hold (duels 3)   43       0.80   -> pes::JudgeConstants::whistleHold_s
++//   step 3 stop stamp        2        0.04   -> kStopStamp_ms
++//   step 5 foul hold         272      5.04   -> sf.holdKind1_s
++//   0x11 wipe + UI           5+11     0.30   -> sf.wipe_s + kUiFrames_ms
++//   0x14/0x15 teleport       40       0.74   -> kTeleport_ms
++//   0xe fade-in              59       1.09   -> sf.fadeIn_s
++//   0x34 + 0x19              18       0.33   -> sf.restartTail_s
++//   stop -> armed            407      7.54
++//   armed -> the kick        164      3.04   -> the taker's own decision (9.4)
++
++// Step 3's stamp: 2 frames of PES's 54 Hz (9.6).
++constexpr unsigned long kStopStamp_ms = 40;
++// The UI window that follows the wipe (0x1d/0x1f/0x10, 9.4): 11 frames. PES
++// makes it UI-dependent and notes a substitution UI can extend it; the 11
++// frames are what the live captures measure without one.
++constexpr unsigned long kUiFrames_ms = 200;
++// The teleport pair (0x14 + 0x15, 9.4): 20 + 20 frames, measured live.
++constexpr unsigned long kTeleport_ms = 740;
++
++// Prepared set piece to the kick actually being taken, i.e. the whistle-to-kick
++// bracket this engine schedules.
++unsigned long RestartPrepareAt_ms(unsigned long stopTime_ms,
++                                  const pes::StoppageConstants& sf, bool downed);
++unsigned long RestartTakeAt_ms(unsigned long stopTime_ms,
++                               const pes::StoppageConstants& sf, bool downed);
++// When the players are released from the hold, before the wipe hides the cut.
++unsigned long HoldEndsAt_ms(unsigned long stopTime_ms, const pes::StoppageConstants& sf,
++                           bool downed);
++
++// Do the constants still describe hold, wipe, teleport, fade-in, restart?
++bool ScheduleIsConsistent();
++
++}  // namespace FoulSequence
++
++#endif

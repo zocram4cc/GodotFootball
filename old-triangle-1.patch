@@ -1,0 +1,242 @@
+Add the pass-triangle helpers: lead time, lead power scale, convergence gating, receive bumpy-ride cap
+
+Restores GetPassLeadTime (linear, 0.3s + d/12m/s, no saturation - batch 8).
+Adds four pure helpers the wiring commit will use to fix batch 9's failure
+mode instead of repeating it: GetLeadPassPowerScale keeps a longer lead from
+also arriving hotter than a receiver running onto the ball needs to trap it;
+ShouldConvergeOnPass/GetConvergenceBlendWeight/GetConvergenceSprintVelocity/
+ShouldReleaseConvergence make the receiver commit to a run-to-meet, gated on
+a latched intended-receiver value rather than match->GetDesignatedPossession-
+Player() (recomputed every tick, flips mid-flight); GetReceiveBumpyRideBias
+caps the receive blend at 0.65 so a mistimed touch still plays mostly the
+anim's own ball. Tests: RED->GREEN, full gameplayfootball_simulation_tests
+suite green (471 tests).
+
+
+diff --git a/src/onthepitch/gameplaytuning.hpp b/src/onthepitch/gameplaytuning.hpp
+index 3d01313c..5c32516d 100644
+--- a/src/onthepitch/gameplaytuning.hpp
++++ b/src/onthepitch/gameplaytuning.hpp
+@@ -97,6 +97,111 @@ inline float GetTrapKillStrength(float incomingBallSpeed) {
+   return 0.5f * Clamp01((incomingBallSpeed - 6.0f) / 14.0f);
+ }
+ 
++// --- The pass triangle: lead, receiver route, trap tolerance -----------------
++// These four are one coherent unit (design note, gpf-tri-b wt-triangle):
++// GetPassLeadTime decides how far ahead of the receiver's current position
++// the passer aims; GetLeadPassPowerScale keeps that longer aim from also
++// arriving hotter than a receiver running onto the ball needs; the four
++// ShouldConverge*/GetConvergence* helpers make the receiver actually run to
++// the led spot instead of holding his strategy route; GetReceiveBumpyRideBias
++// caps how much of a mistimed touch is raw incoming ball versus the anim's
++// own touch. Change one without the others and the pieces fight: batch 8
++// (lead alone) threw into space the receiver never moved toward; batch 9
++// (lead + naive convergence) re-targeted every frame off a flip-flopping
++// designation and blew the fatigue budget on a 0.85 sprint floor.
++
++// How long a pass of the given distance takes to reach its target, used to
++// lead the receiver. The stock formula saturated at 0.7 s beyond ~14 m while
++// a 15 m ground pass takes ~2.5 s to arrive: balls were led for a third of
++// their flight and landed in space the receiver had already left, forcing a
++// late recovery trap - the upstream cause of the bad-trap sink. 12 m/s is
++// the effective ground speed after friction.
++inline float GetPassLeadTime(float distance) {
++  return 0.3f + distance / 12.0f;
++}
++
++// Leading a receiver moves the aim point past his current position, and the
++// stock power model (AI_GetAutoPass: pow(distance, 1.4) * powerFactor) prices
++// every metre of that extra reach at full rate. Fine for a target standing
++// still, but a receiver who is running onto the ball closes part of that gap
++// himself - he needs less arrival speed than a stationary man would to still
++// have the ball reach the same spot on schedule. Scale power down for the
++// fraction of the aimed distance that is lead rather than straight-line
++// distance to the receiver's current position; never amplifies (a lead that
++// is shorter than the straight distance, e.g. a receiver checking back
++// toward the passer, is not penalized). The 0.35x factor floors the scale at
++// 0.65 on a fully-led pass - deliberately the same number as
++// GetReceiveBumpyRideBias's cap, since a softer arrival and a more forgiving
++// touch are the same fix seen from the two ends of the pass.
++inline float GetLeadPassPowerScale(float straightDistance, float ledDistance) {
++  if (ledDistance <= 0.01f || ledDistance <= straightDistance)
++    return 1.0f;
++  const float leadFraction = Clamp01((ledDistance - straightDistance) / ledDistance);
++  return 1.0f - leadFraction * 0.35f;
++}
++
++// Whether this player should bend his run onto a pass that is in flight
++// toward him. Gated on isIntendedReceiver, which the caller must derive from
++// a value latched once when the pass was struck (Team::GetIntendedPassReceiver)
++// rather than match->GetDesignatedPossessionPlayer(): that designation is
++// recomputed every Process() tick from a moving time-to-ball ratio and can
++// flip to a different player mid-flight (match.cpp, CalculateBestPossession-
++// driven reassignment), which either points the run at the wrong man or lets
++// two players commit to the same ball at once. A latch fixes both: exactly
++// one player is ever the intended receiver of a given pass. Only in open
++// play, only while the ball is loose (not already trapped by someone), and
++// only on this player's own team's pass - chasing an opponent's pass is
++// defending, handled elsewhere.
++inline bool ShouldConvergeOnPass(bool inPlay, bool inSetPiece, bool isIntendedReceiver,
++                                 bool ballLoose, bool lastTouchOwnTeam) {
++  return inPlay && !inSetPiece && isIntendedReceiver && ballLoose && lastTouchOwnTeam;
++}
++
++// How strongly the receiver's run bends toward the latched arrival point
++// versus his strategy route, as a function of time left until the ball is
++// due to arrive there. Committed well before arrival (>=0.75, strategy
++// direction still gets a say) and total in the last 0.3 s - the same window
++// GetPassLeadTime's own reaction term treats as "already committed" - so the
++// run and the ball converge on the same schedule instead of the receiver
++// still weighing his strategy route as the ball lands.
++inline float GetConvergenceBlendWeight(float timeToArrival_s) {
++  if (timeToArrival_s <= 0.3f)
++    return 1.0f;
++  return 0.75f;
++}
++
++// The sprint floor while converging on a pass. Batch 9 used 0.85 every frame;
++// GetFatigueWorkloadFactor prices sprint load steeply above a 0.55 speed
++// ratio, so three or four receivers converging at 0.85 for a second or more
++// each, repeatedly over a match, ran the fatigue budget down fast. 0.7 still
++// gets a receiver moving with purpose without also gassing him.
++inline float GetConvergenceSprintVelocity(float rawInputVelocityFloat) {
++  return std::max(rawInputVelocityFloat, 0.7f);
++}
++
++// Convergence must let go the instant it is no longer useful: the ball is
++// close enough to trap, or the receiver already has it. Without this a
++// receiver keeps running through his own team-mate after a ball that is
++// already dead at his feet, because the strategy blend was still favouring
++// the (now irrelevant) arrival point.
++inline bool ShouldReleaseConvergence(float distanceToBall, bool receiverHasPossession) {
++  return distanceToBall <= 2.0f || receiverHasPossession;
++}
++
++// Caps how much of a receive touch is raw incoming ball versus the anim's
++// own touch vector. bumpyRideBias (humanoid.cpp) already ramps 0..1 with how
++// far the touch missed the anim's ideal contact point, and GetTrapKillStrength
++// damps the *speed* that gets carried through - but on a badly mistimed touch
++// bumpyRideBias itself can still saturate near 1, meaning almost none of the
++// anim's own touch direction survives even after the speed is damped. Capping
++// the blend itself keeps a mistimed touch still mostly playing the anim's own
++// ball on the receive paths (trap, ball-control) it is applied to. 0.65 is
++// the same floor as GetLeadPassPowerScale's power cap on purpose: a softer
++// arrival and a more forgiving touch are two views of the same fix.
++inline float GetReceiveBumpyRideBias(float rawBumpyRideBias) {
++  return std::min(rawBumpyRideBias, 0.65f);
++}
++
+ // Applied AFTER the 0..1 difficulty clamps, so a saturated trap (fast ball,
+ // far offset - exactly the tight-web case) still gets eased instead of being
+ // swallowed by the clamp. Never amplifies and never negates.
+diff --git a/tests/onthepitch/gameplay_tuning_test.cpp b/tests/onthepitch/gameplay_tuning_test.cpp
+index 7ab092de..4068ea97 100644
+--- a/tests/onthepitch/gameplay_tuning_test.cpp
++++ b/tests/onthepitch/gameplay_tuning_test.cpp
+@@ -268,3 +268,106 @@ TEST(GameplayTuningTrapTest, ALateTouchOnARocketKeepsAtMost60Percent) {
+   // A soft pass is untouched by the kill term.
+   EXPECT_FLOAT_EQ(0.8f * (1.0f - GameplayTuning::GetTrapKillStrength(5.0f)), 0.8f);
+ }
++
++// The pass triangle: lead, receiver route, and trap tolerance redesigned as
++// one unit (see gameplaytuning.hpp for the mechanism). Batch 8 restored a
++// linear lead alone and made things worse (47.8%) because the receiver kept
++// running his strategy route instead of the led spot; batch 9 added a
++// per-frame Predict()-based convergence and made it worse again (46.2%)
++// because the target oscillated frame to frame and rode a
++// designatedPossessionPlayer flag that flips mid-flight. These tests pin
++// down the three pieces so they can only co-adapt, not drift apart again.
++
++// The stock lead saturated at 0.7s beyond ~14m while a 15m ground pass takes
++// ~2.5s to arrive. Linear, no saturation: 0.3s reaction plus distance at an
++// effective 12 m/s ground speed.
++TEST(GameplayTuningPassTest, LeadTimeIsLinearWithNoSaturation) {
++  EXPECT_FLOAT_EQ(GameplayTuning::GetPassLeadTime(0.0f), 0.3f);
++  EXPECT_FLOAT_EQ(GameplayTuning::GetPassLeadTime(12.0f), 1.3f);
++  // A 30m pass must not saturate near the old ~0.7s ceiling.
++  EXPECT_GT(GameplayTuning::GetPassLeadTime(30.0f), 2.0f);
++}
++
++// Leading a receiver moves the aim point past his current position; the
++// stock power model prices that extra distance at full rate (pow(d,1.4)),
++// but a receiver running onto the ball closes some of that gap himself and
++// needs less speed margin than one standing still. Scale power down for the
++// fraction of the aimed distance that is lead rather than straight-line
++// distance to the receiver's current spot.
++TEST(GameplayTuningPassTest, NoLeadMeansNoPowerScaling) {
++  EXPECT_FLOAT_EQ(GameplayTuning::GetLeadPassPowerScale(10.0f, 10.0f), 1.0f);
++  // The led point is closer than the receiver's current spot (running back
++  // toward the passer) - never penalize that.
++  EXPECT_FLOAT_EQ(GameplayTuning::GetLeadPassPowerScale(10.0f, 8.0f), 1.0f);
++}
++
++TEST(GameplayTuningPassTest, PowerScalesDownWithTheLeadFraction) {
++  // 5m of a 15m aim is lead (one third): scale drops, but modestly.
++  const float scale = GameplayTuning::GetLeadPassPowerScale(10.0f, 15.0f);
++  EXPECT_LT(scale, 1.0f);
++  EXPECT_GT(scale, 0.8f);
++}
++
++TEST(GameplayTuningPassTest, PowerScaleNeverDropsBelowTheTrapFloor) {
++  // Fully lead (no straight-line component at all): the floor matches the
++  // trap tolerance cap - the two knobs meet at the same number on purpose.
++  EXPECT_NEAR(GameplayTuning::GetLeadPassPowerScale(0.0f, 20.0f), 0.65f, 0.001f);
++}
++
++// Gating on "was I the latched intended receiver at the moment the pass was
++// struck" rather than match->GetDesignatedPossessionPlayer() (recomputed
++// every tick, see match.cpp's time-to-ball flip) means exactly one player
++// ever converges on a given pass and he never re-targets mid-flight.
++TEST(GameplayTuningPassTest, ConvergeOnlyInOpenPlayForTheLatchedReceiver) {
++  EXPECT_TRUE(GameplayTuning::ShouldConvergeOnPass(true, false, true, true, true));
++  // Not the latched receiver.
++  EXPECT_FALSE(GameplayTuning::ShouldConvergeOnPass(true, false, false, true, true));
++  // Set piece, or ball already retained (trapped), or not in play at all.
++  EXPECT_FALSE(GameplayTuning::ShouldConvergeOnPass(true, true, true, true, true));
++  EXPECT_FALSE(GameplayTuning::ShouldConvergeOnPass(true, false, true, false, true));
++  EXPECT_FALSE(GameplayTuning::ShouldConvergeOnPass(false, false, true, true, true));
++  // An opponent's pass is defending, not converging.
++  EXPECT_FALSE(GameplayTuning::ShouldConvergeOnPass(true, false, true, true, false));
++}
++
++// The commit is strong (>=0.75) well before arrival, and total (1.0, no
++// strategy direction left at all) inside the last 0.3s - the same window the
++// lead's own reaction term (GetPassLeadTime's 0.3s) treats as "committed".
++TEST(GameplayTuningPassTest, ConvergenceCommitsStronglyAndFullyNearArrival) {
++  EXPECT_GE(GameplayTuning::GetConvergenceBlendWeight(1.5f), 0.75f);
++  EXPECT_FLOAT_EQ(GameplayTuning::GetConvergenceBlendWeight(1.5f), 0.75f);
++  EXPECT_FLOAT_EQ(GameplayTuning::GetConvergenceBlendWeight(0.3f), 1.0f);
++  EXPECT_FLOAT_EQ(GameplayTuning::GetConvergenceBlendWeight(-0.2f), 1.0f);
++}
++
++// Batch 9 used a sprint floor of 0.85 every frame, which the fatigue system
++// (GetFatigueWorkloadFactor) prices steeply above a 0.55 speed ratio - three
++// separate receivers converging every frame at 0.85 exhausted players over a
++// match. A moderate floor still gets there without also gassing the team.
++TEST(GameplayTuningPassTest, ConvergenceSprintFloorIsModerate) {
++  EXPECT_FLOAT_EQ(GameplayTuning::GetConvergenceSprintVelocity(0.2f), 0.7f);
++  EXPECT_LT(GameplayTuning::GetConvergenceSprintVelocity(0.2f), 0.85f);
++  // Never throttles a player already running faster than the floor.
++  EXPECT_FLOAT_EQ(GameplayTuning::GetConvergenceSprintVelocity(0.95f), 0.95f);
++}
++
++// Convergence must let go the instant the ball is close enough to trap or
++// the receiver already has it - otherwise he keeps running through his own
++// team-mate once the ball is dead at his feet.
++TEST(GameplayTuningPassTest, ConvergenceReleasesNearTheBallOrOnPossession) {
++  EXPECT_TRUE(GameplayTuning::ShouldReleaseConvergence(1.5f, false));
++  EXPECT_TRUE(GameplayTuning::ShouldReleaseConvergence(8.0f, true));
++  EXPECT_FALSE(GameplayTuning::ShouldReleaseConvergence(8.0f, false));
++}
++
++// The receive blend (bumpyRideBias) can saturate to ~1 on a badly mistimed
++// touch, which - even after GetTrapKillStrength damps the preserved
++// velocity - still means almost none of the anim's own touch makes it onto
++// the ball. Capping the blend itself (not just the preserved speed) keeps a
++// mistimed touch playing mostly the anim's own ball, on the trap and
++// ball-control receive paths specifically.
++TEST(GameplayTuningTrapTest, ReceiveBumpyRideBiasIsCapped) {
++  EXPECT_FLOAT_EQ(GameplayTuning::GetReceiveBumpyRideBias(1.0f), 0.65f);
++  EXPECT_FLOAT_EQ(GameplayTuning::GetReceiveBumpyRideBias(0.4f), 0.4f);
++  EXPECT_FLOAT_EQ(GameplayTuning::GetReceiveBumpyRideBias(0.65f), 0.65f);
++}
