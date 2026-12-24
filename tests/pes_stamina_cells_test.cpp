@@ -74,8 +74,7 @@ class StaminaCells : public ::testing::Test {
     return r;
   }
   static pes::StaminaState State(int max, int cur, int breath) {
-    pes::StaminaState s{.max = max, .cur = cur, .breath = breath};
-    return s;
+    return pes::StaminaState{.max = max, .cur = cur, .breath = breath};
   }
 
   pes::StaminaConstants k_;

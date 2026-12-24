@@ -101,170 +101,87 @@ pes::KeeperPositionInput OutOfPossession(float ballX, float ballZ, int defend) {
 
 }  // namespace
 
-TEST(PesKeeper, DeflectsOnTheRequestedAngleWhenItIsAcrossHisBody) {
-  // Heading 0 (facing +x), asked to deflect 90 degrees to his left: inside the
-  // 120-degree gate, so the contact point is 2 m out at the requested angle.
-  const pes::DeflectPoint p = pes::PesDeflectPoint(90.0f, 0.0f, k);
-  EXPECT_FLOAT_EQ(p.radius_m, 2.0f);
-  EXPECT_FLOAT_EQ(p.angle_deg, 90.0f);
-  EXPECT_TRUE(p.raised);
+// A wanted value: to float precision, or within `tol` where one is given; kAny is not checked.
+struct Want {
+  float value;
+  float tol = 0.0f;
+};
+const Want kAny{NAN};
+void ExpectWant(float got, Want want, const char* name) {
+  if (std::isnan(want.value)) return;
+  if (want.tol > 0.0f) EXPECT_NEAR(got, want.value, want.tol) << name;
+  else EXPECT_FLOAT_EQ(got, want.value) << name;
 }
 
-TEST(PesKeeper, DeflectsTheFarSideWhenTheRequestIsSideways) {
-  // 135 degrees off his heading is outside the gate: FUN_140470d60's
-  // heading + 60, 1 m out.
-  pes::DeflectPoint p = pes::PesDeflectPoint(135.0f, 0.0f, k);
-  EXPECT_FLOAT_EQ(p.radius_m, 1.0f);
-  EXPECT_FLOAT_EQ(p.angle_deg, 60.0f);
-  // The other side: 0x140470d00's heading - 60.
-  p = pes::PesDeflectPoint(-135.0f, 0.0f, k);
-  EXPECT_FLOAT_EQ(p.radius_m, 1.0f);
-  EXPECT_NEAR(p.angle_deg, 300.0f, kTol);
+// Inside the 120-degree gate the contact point is 2 m out at the requested angle. Outside it he takes a far side, 1 m
+// out: FUN_140470d60's heading + 60, or 0x140470d00's heading - 60 when the wrapped difference is negative.
+TEST(PesKeeper, DeflectsOnTheRequestedAngleOrTheFarSide) {
+  const struct { const char* name; float request_deg, heading_deg; Want radius_m, angle_deg; } kCases[] = {
+      {"90 degrees to his left, across his body", 90.0f, 0.0f, {2.0f}, {90.0f}},
+      {"135 degrees off his heading", 135.0f, 0.0f, {1.0f}, {60.0f}},
+      {"135 degrees off on the other side", -135.0f, 0.0f, {1.0f}, {300.0f, kTol}},
+      {"300 degrees is -60 after the wrap", 300.0f, 0.0f, {2.0f}, {300.0f, kTol}},
+      {"exactly on the gate takes the far side", 120.0f, 0.0f, {1.0f}, kAny},
+      {"just inside the gate does not", 119.0f, 0.0f, {2.0f}, kAny},
+      // The wrapped difference is exactly +180 for both signs of the request, so PES's `d < 0` is false.
+      {"180 degrees off a heading of 90", 270.0f, 90.0f, {1.0f}, {150.0f}},
+      {"-180 degrees off a heading of 90", -90.0f, 90.0f, kAny, {150.0f}},
+      {"just past the gate", 90.0f - 130.0f, 90.0f, kAny, {30.0f}},
+  };
+  for (const auto& c : kCases) {
+    const pes::DeflectPoint p = pes::PesDeflectPoint(c.request_deg, c.heading_deg, k);
+    ExpectWant(p.radius_m, c.radius_m, c.name);
+    ExpectWant(p.angle_deg, c.angle_deg, c.name);
+  }
+  EXPECT_TRUE(pes::PesDeflectPoint(90.0f, 0.0f, k).raised);
 }
 
-TEST(PesKeeper, DeflectAngleWrapsAndTheGateIsSymmetric) {
-  // 300 degrees off the heading is -60 after the wrap, well inside the gate.
-  const pes::DeflectPoint p = pes::PesDeflectPoint(300.0f, 0.0f, k);
-  EXPECT_FLOAT_EQ(p.radius_m, 2.0f);
-  EXPECT_NEAR(p.angle_deg, 300.0f, kTol);
-  // Exactly on the gate (120) takes the far side; just inside does not.
-  EXPECT_EQ(pes::PesDeflectPoint(120.0f, 0.0f, k).radius_m, 1.0f);
-  EXPECT_EQ(pes::PesDeflectPoint(119.0f, 0.0f, k).radius_m, 2.0f);
+// In his own frame the carry is dir*x + 4: while it is not below the penalty-area line (-A = -37.0) he is held on that
+// line, deeper than that the carry wins. Wider than the goal area's half width the lateral is pulled 2 m toward the
+// middle, PES's `z - sign(z)*2.0` (not one goal-area width).
+TEST(PesKeeper, CarriesTheCaughtBallUpFieldAndTowardTheMiddle) {
+  const struct { const char* name; float x, z; int dir; Want carryX, carryZ; } kCases[] = {
+      {"on his own line: -52.5 + 4", -52.5f, 0.0f, 1, {-48.5f}, {0.0f}},
+      {"the +x goal's keeper", 52.5f, -2.0f, -1, {48.5f}, {-2.0f}},
+      {"on his own line at the +x goal", 52.5f, 0.0f, -1, {48.5f}, kAny},
+      {"held on the line: -26 is not below -37", -30.0f, 0.0f, 1, {-37.0f}, kAny},
+      {"-37 <= -37 is true (jbe), so it still holds", -41.0f, 0.0f, 1, {-37.0f}, kAny},
+      {"one metre deeper the carry fires", -42.0f, 0.0f, 1, {-38.0f}, kAny},
+      {"held on the line at the +x goal", 30.0f, 0.0f, -1, {37.0f}, kAny},
+      {"wider than the goal area", -52.5f, 12.0f, 1, kAny, {10.0f}},
+      {"wider on the other side", -52.5f, -12.0f, 1, kAny, {-10.0f}},
+      {"inside the goal area", -52.5f, 3.0f, 1, kAny, {3.0f}},
+      {"exactly on the mark is not wider", -52.5f, 9.16f, 1, kAny, {9.16f}},
+  };
+  for (const auto& c : kCases) {
+    const pes::DistributionPoint carry = pes::PesAfterCatchCarry(c.x, c.z, c.dir, marks, k);
+    ExpectWant(carry.x, c.carryX, c.name);
+    ExpectWant(carry.z, c.carryZ, c.name);
+  }
 }
 
-TEST(PesKeeper, DeflectUsesHisHeadingNotZero) {
-  // A request 180 degrees off his heading is outside the gate, and the wrapped
-  // difference is exactly +180, so PES's `d < 0` is false and it takes
-  // FUN_140470d60: his heading + 60, 1 m out.
-  const pes::DeflectPoint p = pes::PesDeflectPoint(270.0f, 90.0f, k);
-  EXPECT_FLOAT_EQ(p.radius_m, 1.0f);
-  EXPECT_FLOAT_EQ(p.angle_deg, 150.0f);
-  // The other side of the same request: -180 wraps to +180 too, so both signs
-  // of the request give the same wrapped difference. Facing 90 asked for -90 is
-  // -180 -> also +180 -> heading + 60.
-  const pes::DeflectPoint q = pes::PesDeflectPoint(-90.0f, 90.0f, k);
-  EXPECT_FLOAT_EQ(q.angle_deg, 150.0f);
-  // A request just past the gate takes FUN_140470d00: heading - 60.
-  const pes::DeflectPoint r = pes::PesDeflectPoint(90.0f - 130.0f, 90.0f, k);
-  EXPECT_FLOAT_EQ(r.angle_deg, 30.0f);
-}
-
-TEST(PesKeeper, HoldsTheCarryOnThePenaltyAreaLineWhenHeIsOnHisOwnLine) {
-  // Keeper of the -x goal (attackDir +1) on his own line: in his own frame the
-  // carry is -52.5 + 4 = -48.5, which is below -A = -37.0, so it wins and the
-  // carry lands at -48.5 (still 11.5 m short of his own half's line).
-  const pes::DistributionPoint carry = pes::PesAfterCatchCarry(-52.5f, 0.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(carry.x, -48.5f);
-  EXPECT_FLOAT_EQ(carry.z, 0.0f);
-  // Mirrored: the +x goal's keeper carries to +48.5.
-  const pes::DistributionPoint mirror = pes::PesAfterCatchCarry(52.5f, -2.0f, -1, marks, k);
-  EXPECT_FLOAT_EQ(mirror.x, 48.5f);
-  EXPECT_FLOAT_EQ(mirror.z, -2.0f);
-  // A keeper standing in his own half is held on the line instead: -30 + 4 =
-  // -26 is not below -37.0.
-  const pes::DistributionPoint held = pes::PesAfterCatchCarry(-30.0f, 0.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(held.x, -37.0f);
-}
-
-TEST(PesKeeper, CarriesTheBallUpFieldWhenHeIsFurtherOut) {
-  // Inside his own half, `-A <= dir*x + 4` is true (-37 <= -26), so he is held
-  // on the line rather than carried: the carry is only the deeper-in-his-own-
-  // half case, where up-field means toward the box line.
-  const pes::DistributionPoint inside = pes::PesAfterCatchCarry(-30.0f, 0.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(inside.x, -37.0f);
-  // Deeper than his own half minus the 4 m carry at his own goal line: the
-  // carry wins. At x = -41.0 the own-frame carry is -37.0, and -37 <= -37 is
-  // true (jbe), so it still holds.
-  const pes::DistributionPoint edge = pes::PesAfterCatchCarry(-41.0f, 0.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(edge.x, -37.0f);
-  // One metre deeper: -42.0 + 4 = -38.0 < -37.0, so the carry fires.
-  const pes::DistributionPoint deeper = pes::PesAfterCatchCarry(-42.0f, 0.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(deeper.x, -38.0f);
-  // On his own goal line: -52.5 + 4 = -48.5 < -37.0, so the carry fires.
-  const pes::DistributionPoint line = pes::PesAfterCatchCarry(-52.5f, 0.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(line.x, -48.5f);
-  // Mirrored for the +x goal.
-  const pes::DistributionPoint mirrorInside = pes::PesAfterCatchCarry(30.0f, 0.0f, -1, marks, k);
-  EXPECT_FLOAT_EQ(mirrorInside.x, 37.0f);
-  const pes::DistributionPoint mirrorLine = pes::PesAfterCatchCarry(52.5f, 0.0f, -1, marks, k);
-  EXPECT_FLOAT_EQ(mirrorLine.x, 48.5f);
-}
-
-TEST(PesKeeper, CorrectsTheCarryLateralTwoMetresTowardTheMiddle) {
-  // Wider than the goal-area half width, the lateral is pulled 2 m toward the
-  // middle, PES's `z - sign(z)*2.0` (not one goal-area width).
-  const pes::DistributionPoint carry = pes::PesAfterCatchCarry(-52.5f, 12.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(carry.z, 10.0f);
-  const pes::DistributionPoint mirror = pes::PesAfterCatchCarry(-52.5f, -12.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(mirror.z, -10.0f);
-  // Inside it, the lateral is untouched.
-  const pes::DistributionPoint inside = pes::PesAfterCatchCarry(-52.5f, 3.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(inside.z, 3.0f);
-  // Exactly on the mark is not wider than it.
-  const pes::DistributionPoint onMark = pes::PesAfterCatchCarry(-52.5f, 9.16f, 1, marks, k);
-  EXPECT_FLOAT_EQ(onMark.z, 9.16f);
-}
-
-TEST(PesKeeper, StepsTowardTheChosenTeammate) {
-  // The bearing is measured from +z and FUN_140a92d40 takes delta x first, so a
-  // teammate directly up the pitch gets a purely up-field 4 m step, and one
-  // directly to the side a purely lateral one (10.6.2's sign correction: the
-  // step goes toward the mate).
-  const pes::DistributionPoint upfield =
-      pes::PesAfterCatchWalk(-48.0f, 0.0f, -48.0f, 0.0f, -30.0f, 0.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(upfield.x, -44.0f);
-  EXPECT_NEAR(upfield.z, 0.0f, kTol);
-  // A mate 10 m to the side: the step is purely lateral.
-  const pes::DistributionPoint lateral =
-      pes::PesAfterCatchWalk(-48.0f, 0.0f, -48.0f, 0.0f, -48.0f, 10.0f, 1, marks, k);
-  EXPECT_NEAR(lateral.x, -48.0f, kTol);
-  EXPECT_FLOAT_EQ(lateral.z, 4.0f);
-  // A teammate 10 m to the side and 10 m along: bearing 45 degrees from +z, so
-  // the step is 4*sin(45) = 2.83 m each way.
-  const pes::DistributionPoint diagonal =
-      pes::PesAfterCatchWalk(-48.0f, 0.0f, -48.0f, 0.0f, -38.0f, 10.0f, 1, marks, k);
-  EXPECT_NEAR(diagonal.x, -48.0f + 2.8284271f, kTol);
-  EXPECT_NEAR(diagonal.z, 2.8284271f, kTol);
-  // A mate behind him (down his own pitch) walks him back.
-  const pes::DistributionPoint back =
-      pes::PesAfterCatchWalk(-40.0f, 0.0f, -40.0f, 0.0f, -50.0f, 0.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(back.x, -44.0f);
-  EXPECT_NEAR(back.z, 0.0f, kTol);
-}
-
-TEST(PesKeeper, StepsAreHeldAtHisOwnPenaltyAreaLine) {
-  // A step that would land nearer the far side than 1 m short of his own
-  // penalty-area line is pulled back to it.
-  const pes::DistributionPoint clamped =
-      pes::PesAfterCatchWalk(-33.0f, 0.0f, -33.0f, 0.0f, -20.0f, 0.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(clamped.x, -37.0f);
-  const pes::DistributionPoint mirror =
-      pes::PesAfterCatchWalk(33.0f, 0.0f, 33.0f, 0.0f, 20.0f, 0.0f, -1, marks, k);
-  EXPECT_FLOAT_EQ(mirror.x, 37.0f);
-  // A step into his own half is left alone.
-  const pes::DistributionPoint back =
-      pes::PesAfterCatchWalk(-45.0f, 0.0f, -45.0f, 0.0f, -60.0f, 0.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(back.x, -49.0f);
-}
-
-TEST(PesKeeper, StepsAreClampedInsideTheBoxSide) {
-  // Every branch ends with |z| <= F7 - 1: the walk target never goes more than
-  // 1 m inside the box's side line (20.15 - 1 = 19.15). The carry already put
-  // him in the middle, so the step has to be enormous to reach the clamp.
-  const pes::DistributionPoint wide =
-      pes::PesAfterCatchWalk(-48.0f, 18.0f, -48.0f, 18.0f, -20.0f, 30.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(wide.z, 19.15f);
-  const pes::DistributionPoint mirror =
-      pes::PesAfterCatchWalk(48.0f, -18.0f, 48.0f, -18.0f, 20.0f, -30.0f, -1, marks, k);
-  EXPECT_FLOAT_EQ(mirror.z, -19.15f);
-  // A step that stays inside is untouched.
-  const pes::DistributionPoint inside =
-      pes::PesAfterCatchWalk(-48.0f, 0.0f, -48.0f, 0.0f, -48.0f, 8.0f, 1, marks, k);
-  EXPECT_FLOAT_EQ(inside.z, 4.0f);
-  // Exactly on the clamp is not clamped.
-  const pes::DistributionPoint onMark =
-      pes::PesAfterCatchWalk(-48.0f, 19.15f, -48.0f, 19.15f, -48.0f, 19.15f, 1, marks, k);
-  EXPECT_FLOAT_EQ(onMark.z, 19.15f);
+// The bearing is measured from +z and FUN_140a92d40 takes delta x first, so the 4 m step goes toward the mate (10.6.2's
+// sign correction). A step nearer the far side than 1 m short of his own penalty-area line is pulled back to it, and
+// every branch ends with |z| <= F7 - 1 (20.15 - 1 = 19.15).
+TEST(PesKeeper, StepsTowardTheChosenTeammateInsideHisBox) {
+  const struct { const char* name; float x, z, mateX, mateZ; int dir; Want stepX, stepZ; } kCases[] = {
+      {"a mate straight up the pitch", -48.0f, 0.0f, -30.0f, 0.0f, 1, {-44.0f}, {0.0f, kTol}},
+      {"a mate 10 m to the side", -48.0f, 0.0f, -48.0f, 10.0f, 1, {-48.0f, kTol}, {4.0f}},
+      {"a mate on the diagonal: 4*sin(45) each way", -48.0f, 0.0f, -38.0f, 10.0f, 1, {-48.0f + 2.8284271f, kTol}, {2.8284271f, kTol}},
+      {"a mate behind him walks him back", -40.0f, 0.0f, -50.0f, 0.0f, 1, {-44.0f}, {0.0f, kTol}},
+      {"held at the penalty-area line", -33.0f, 0.0f, -20.0f, 0.0f, 1, {-37.0f}, kAny},
+      {"held at the line of the +x goal", 33.0f, 0.0f, 20.0f, 0.0f, -1, {37.0f}, kAny},
+      {"a step into his own half is left alone", -45.0f, 0.0f, -60.0f, 0.0f, 1, {-49.0f}, kAny},
+      {"clamped inside the box's side", -48.0f, 18.0f, -20.0f, 30.0f, 1, kAny, {19.15f}},
+      {"clamped on the other side", 48.0f, -18.0f, 20.0f, -30.0f, -1, kAny, {-19.15f}},
+      {"a step that stays inside", -48.0f, 0.0f, -48.0f, 8.0f, 1, kAny, {4.0f}},
+      {"exactly on the clamp is not clamped", -48.0f, 19.15f, -48.0f, 19.15f, 1, kAny, {19.15f}},
+  };
+  for (const auto& c : kCases) {
+    const pes::DistributionPoint step = pes::PesAfterCatchWalk(c.x, c.z, c.x, c.z, c.mateX, c.mateZ, c.dir, marks, k);
+    ExpectWant(step.x, c.stepX, c.name);
+    ExpectWant(step.z, c.stepZ, c.name);
+  }
 }
 
 // --- Open-play positioning (docs/re/pes-re-goalkeeper.md 10.2) ---
@@ -279,155 +196,46 @@ TEST(PesKeeper, StandsOnTheLineFromBehindHisGoalToTheBall) {
   // theta is 90 degrees off +z, so the spot is 7.3 m up the pitch from R.
   EXPECT_NEAR(spot.x, -53.5f + 7.3f, kTol);
   EXPECT_NEAR(spot.z, 0.0f, kTol);
+  auto defensive = OutOfPossession(0.0f, 0.0f, kDefendMinus);
+  defensive.defensiveStyle = true;
+  EXPECT_NEAR(pes::PesKeeperBasePosition(defensive, marks, k).x, -53.5f + 4.2f, kTol);
 }
 
-TEST(PesKeeper, CapsTheDepthAtFourMetresForADefensiveKeeper) {
-  auto in = OutOfPossession(0.0f, 0.0f, kDefendMinus);
-  in.defensiveStyle = true;
-  const pes::KeeperSpot spot = pes::PesKeeperBasePosition(in, marks, k);
-  // The style cap is 4 m, the line term is far deeper, so the cap wins - but
-  // the ball is dead ahead of him, so the floor's 2..4.2 m term sits on top of
-  // it at 4.2 m (F2 + 0.5 = 3.7 + 0.5).
-  EXPECT_FLOAT_EQ(spot.radius_m, 4.2f);
-  EXPECT_NEAR(spot.x, -53.5f + 4.2f, kTol);
-  // The cap itself is visible when the floor is lower: a ball down the goal
-  // axis gives a floor of 2 m, so the cap's 4 m wins.
-  auto onAxis = OutOfPossession(-53.0f, 0.6f, kDefendMinus);
-  onAxis.defensiveStyle = true;
-  onAxis.teamLineX = 0.0f;
-  onAxis.offsideLineX = 0.0f;
-  const pes::KeeperSpot axisSpot = pes::PesKeeperBasePosition(onAxis, marks, k);
-  EXPECT_FLOAT_EQ(axisSpot.radius_m, 4.0f);
-}
-
-TEST(PesKeeper, RampsTheDepthWithTheBallDistanceAlongThePitch) {
-  // The ramp: 4 m while the ball is within 40 m of him lengthwise, growing
-  // linearly to 13 m at 70 m. With the defensive line at the centre (0), the
-  // line term is max(-F4, -25) + F0 = 27.5, which never binds, so the ramp and
-  // the caps are what decide. The keeper stands at -51.
-  auto in = OutOfPossession(-51.0f + 30.0f, 0.0f, kDefendMinus);  // 30 m away
-  in.teamLineX = 0.0f;
-  in.offsideLineX = 0.0f;
-  const pes::KeeperSpot near = pes::PesKeeperBasePosition(in, marks, k);
-  EXPECT_FLOAT_EQ(near.radius_m, 4.0f);
-  // Exactly at the ramp's start.
-  in.ballX = -51.0f + 40.0f;  // 40 m away
-  const pes::KeeperSpot atStart = pes::PesKeeperBasePosition(in, marks, k);
-  EXPECT_FLOAT_EQ(atStart.radius_m, 4.0f);
-  // Halfway.
-  in.ballX = -51.0f + 55.0f;  // 55 m away: (55-40)/30 = 0.5 -> 8.5
-  const pes::KeeperSpot halfway = pes::PesKeeperBasePosition(in, marks, k);
-  EXPECT_FLOAT_EQ(halfway.radius_m, 8.5f);
-  // Past the far end: 13 m.
-  in.ballX = -51.0f + 70.0f;
-  const pes::KeeperSpot atEnd = pes::PesKeeperBasePosition(in, marks, k);
-  EXPECT_FLOAT_EQ(atEnd.radius_m, 13.0f);
-  // Beyond it the ramp stays at 13, and the 15 m max radius does not lift it.
-  in.ballX = -51.0f + 100.0f;
-  const pes::KeeperSpot far = pes::PesKeeperBasePosition(in, marks, k);
-  EXPECT_FLOAT_EQ(far.radius_m, 13.0f);
-  // A DEEP line binds the other way: a line 40 m behind his own goal gives
-  // max(-F4, -40 - 25) + F0 = -47.0 + 52.5 = 5.5, so the ball-distance ramp
-  // cannot take him past 5.5 m.
-  in.teamLineX = -40.0f;
-  in.offsideLineX = -40.0f;
-  in.ballX = -51.0f + 70.0f;
-  const pes::KeeperSpot deep = pes::PesKeeperBasePosition(in, marks, k);
-  EXPECT_FLOAT_EQ(deep.radius_m, 5.5f);
-}
-
-TEST(PesKeeper, NeverComesCloserThanTheTwoMetreFloor) {
-  // The floor is (F2 + 0.5) * w + 2 * (1 - w), where w is |theta| / 50 clamped,
-  // and theta is the bearing of R -> B from +z. R sits on the goal line, so any
-  // ball ahead of it is 90 degrees off +z and w = 1: the floor is F2 + 0.5 =
-  // 4.2 m. It only falls to 2 m with the ball level with R AND far up the pitch,
-  // which the pitch does not allow - so in practice the floor is 4.2 m.
-  //
-  // A ball 1.5 m away, dead ahead, with a Defensive GK: the floor's 4.2 m beats
-  // the 4 m cap, but the ball-distance ramp (4 m while within 40 m lengthwise)
-  // then caps it to 4.0 - the ramp is the last min, after the floor.
-  auto ahead = OutOfPossession(-49.5f, 0.0f, kDefendMinus);
-  ahead.teamLineX = 0.0f;
-  ahead.offsideLineX = 0.0f;
-  ahead.defensiveStyle = true;
-  const pes::KeeperSpot aheadSpot = pes::PesKeeperBasePosition(ahead, marks, k);
-  EXPECT_FLOAT_EQ(aheadSpot.radius_m, 4.0f);
-  // A ball far up the pitch and level with R: theta is still 90, so the floor
-  // keeps him at 4.2 m even though the ball is 100 m away - here the ramp gives
-  // 13 m, so the floor is the binding term and lifts the 4 m cap to 4.2.
-  auto far = OutOfPossession(46.0f, 0.0f, kDefendMinus);
-  far.teamLineX = 0.0f;
-  far.offsideLineX = 0.0f;
-  far.defensiveStyle = true;
-  const pes::KeeperSpot farSpot = pes::PesKeeperBasePosition(far, marks, k);
-  EXPECT_FLOAT_EQ(farSpot.radius_m, 4.2f);
-  // A no-style keeper: the floor sits below both the 15 m cap and the 13 m
-  // ramp, so it never binds and the ramp decides.
-  auto wide = OutOfPossession(19.0f, 0.0f, kDefendMinus);
-  wide.teamLineX = 0.0f;
-  wide.offsideLineX = 0.0f;
-  const pes::KeeperSpot wideSpot = pes::PesKeeperBasePosition(wide, marks, k);
-  EXPECT_FLOAT_EQ(wideSpot.radius_m, 13.0f);
-  // The floor does bind for a Defensive GK, whose 4 m cap is below it, once the
-  // ramp stops capping.
-  auto def = OutOfPossession(19.0f, 0.0f, kDefendMinus);
-  def.teamLineX = 0.0f;
-  def.offsideLineX = 0.0f;
-  def.defensiveStyle = true;
-  const pes::KeeperSpot defSpot = pes::PesKeeperBasePosition(def, marks, k);
-  EXPECT_FLOAT_EQ(defSpot.radius_m, 4.2f);
-}
-
-TEST(PesKeeper, CapsTheDepthAtTwentyMetresForAnOffensiveKeeper) {
-  const pes::KeeperSpot spot =
-      pes::PesKeeperBasePosition(OutOfPossession(0.0f, 0.0f, kDefendMinus), marks, k);
-  // No style: the 15 m cap, and the ramp's 7.3 m is below it, so the ramp wins.
-  EXPECT_FLOAT_EQ(spot.radius_m, 7.3f);
-  // An Offensive GK's 20 m cap only binds when the ramp and the 15 m max let
-  // it - which they do not - so the ramp still wins here.
-  auto near = OutOfPossession(-40.0f, 0.0f, kDefendMinus);
-  near.offensiveStyle = true;
-  near.teamLineX = 0.0f;
-  near.offsideLineX = 0.0f;
-  const pes::KeeperSpot capped = pes::PesKeeperBasePosition(near, marks, k);
-  EXPECT_FLOAT_EQ(capped.radius_m, 4.0f);  // the ball is 11 m away: ramp gives 4
-}
-
-TEST(PesKeeper, StepsUpAsASweeperWhenHisTeamHasTheBall) {
-  // The ball is 20 m up his frame (dir +1): 13 + 7 * ramp(20; 0, 26.25) =
-  // 18.33, capped by the no-style 15.
-  auto in = OutOfPossession(20.0f, 0.0f, kDefendMinus);
-  in.inPossession = true;
-  in.teamLineX = kDeepLine;
-  const pes::KeeperSpot spot = pes::PesKeeperBasePosition(in, marks, k);
-  EXPECT_FLOAT_EQ(spot.radius_m, 15.0f);
-  // An Offensive GK's 17 m cap is above 15, and the max radius caps him there.
-  auto off = OutOfPossession(20.0f, 0.0f, kDefendMinus);
-  off.inPossession = true;
-  off.offensiveStyle = true;
-  const pes::KeeperSpot offSpot = pes::PesKeeperBasePosition(off, marks, k);
-  EXPECT_FLOAT_EQ(offSpot.radius_m, 15.0f);
-  // A Defensive GK's 13 m cap binds below the 15 m max.
-  auto def = OutOfPossession(20.0f, 0.0f, kDefendMinus);
-  def.inPossession = true;
-  def.defensiveStyle = true;
-  const pes::KeeperSpot defSpot = pes::PesKeeperBasePosition(def, marks, k);
-  EXPECT_FLOAT_EQ(defSpot.radius_m, 13.0f);
-  // Deep in his own third: deeper than 3 m inside the box line, 6 m.
-  auto deep = OutOfPossession(-50.0f, 0.0f, kDefendMinus);
-  deep.inPossession = true;
-  const pes::KeeperSpot deepSpot = pes::PesKeeperBasePosition(deep, marks, k);
-  EXPECT_FLOAT_EQ(deepSpot.radius_m, 6.0f);
-  // At the halfway of his half: 9 m.
-  auto half = OutOfPossession(-26.25f, 0.0f, kDefendMinus);
-  half.inPossession = true;
-  const pes::KeeperSpot halfSpot = pes::PesKeeperBasePosition(half, marks, k);
-  EXPECT_FLOAT_EQ(halfSpot.radius_m, 9.0f);
-  // At the centre line: 13 m.
-  auto centre = OutOfPossession(0.0f, 0.0f, kDefendMinus);
-  centre.inPossession = true;
-  const pes::KeeperSpot centreSpot = pes::PesKeeperBasePosition(centre, marks, k);
-  EXPECT_FLOAT_EQ(centreSpot.radius_m, 13.0f);
+// Out of possession his depth is the smallest of the style's cap (4 / 15 / 20 m), the line term max(-F4, line - 25) + F0
+// and the ball-distance ramp (4 m within 40 m of him lengthwise, 13 m from 70 m; he stands at -51), over a floor of
+// (F2 + 0.5) * w + 2 * (1 - w), w = |theta| / 50 clamped: 4.2 m for a ball ahead of the goal line, and the ramp is the
+// last min, after the floor. In possession he sweeps: 6, 9 and 13 m from his box line to the centre, then up to the style's
+// cap (13 / 15 / 17 m) and the 15 m max radius.
+TEST(PesKeeper, TheDepthIsTheBindingTermOfCapLineRampAndFloor) {
+  using In = pes::KeeperPositionInput;
+  const struct { const char* name; float ballX, ballZ; void (*set)(In&); float radius_m; } kCases[] = {
+      {"Defensive: the floor lifts the 4 m cap", 0.0f, 0.0f, [](In& in) { in.defensiveStyle = true; }, 4.2f},
+      {"Defensive, a ball down the goal axis: the floor is 2 m, the cap wins", -53.0f, 0.6f, [](In& in) { in.defensiveStyle = true; }, 4.0f},
+      {"30 m away", -51.0f + 30.0f, 0.0f, [](In&) {}, 4.0f},
+      {"40 m away, the ramp's start", -51.0f + 40.0f, 0.0f, [](In&) {}, 4.0f},
+      {"55 m away, halfway", -51.0f + 55.0f, 0.0f, [](In&) {}, 8.5f},
+      {"70 m away, the ramp's end", -51.0f + 70.0f, 0.0f, [](In&) {}, 13.0f},
+      {"100 m away: the 15 m max radius does not lift the ramp", -51.0f + 100.0f, 0.0f, [](In&) {}, 13.0f},
+      {"a line 40 m behind the centre binds: -47.0 + 52.5", -51.0f + 70.0f, 0.0f,
+       [](In& in) { in.teamLineX = in.offsideLineX = -40.0f; }, 5.5f},
+      {"Defensive, a ball 1.5 m away: the ramp caps the floor", -49.5f, 0.0f, [](In& in) { in.defensiveStyle = true; }, 4.0f},
+      {"Defensive, a ball far up the pitch", 46.0f, 0.0f, [](In& in) { in.defensiveStyle = true; }, 4.2f},
+      {"Defensive, 70 m away: the ramp stops capping", 19.0f, 0.0f, [](In& in) { in.defensiveStyle = true; }, 4.2f},
+      {"Offensive, 11 m away: the ramp is below his 20 m cap", -40.0f, 0.0f, [](In& in) { in.offensiveStyle = true; }, 4.0f},
+      {"with the ball: 13 + 7 * ramp(20; 0, 26.25) = 18.33, capped", 20.0f, 0.0f,
+       [](In& in) { in.inPossession = true; in.teamLineX = kDeepLine; }, 15.0f},
+      {"with the ball, Offensive: the max radius caps him", 20.0f, 0.0f,
+       [](In& in) { in.inPossession = in.offensiveStyle = true; }, 15.0f},
+      {"with the ball, Defensive", 20.0f, 0.0f, [](In& in) { in.inPossession = in.defensiveStyle = true; }, 13.0f},
+      {"with the ball deep in his own third", -50.0f, 0.0f, [](In& in) { in.inPossession = true; }, 6.0f},
+      {"with the ball halfway up his half", -26.25f, 0.0f, [](In& in) { in.inPossession = true; }, 9.0f},
+      {"with the ball at the centre line", 0.0f, 0.0f, [](In& in) { in.inPossession = true; }, 13.0f},
+  };
+  for (const auto& c : kCases) {
+    In in = OutOfPossession(c.ballX, c.ballZ, kDefendMinus);
+    c.set(in);
+    EXPECT_FLOAT_EQ(pes::PesKeeperBasePosition(in, marks, k).radius_m, c.radius_m) << c.name;
+  }
 }
 
 TEST(PesKeeper, KeepsTheSweeperThreeMetresUpFieldOfHisLine) {

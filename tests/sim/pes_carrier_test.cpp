@@ -518,9 +518,8 @@ TEST(PesCarrierPlan, StartProbabilitiesFollowThePTable) {
 // --- the Long plan (report 6.6: veto 0x14211a570, body 0x14211b1d0) ---
 
 pes::LongInput LongCarrier() {
-  pes::LongInput in{.intention = 1, .engagement = 1,  // base 30
+  return pes::LongInput{.intention = 1, .engagement = 1,  // base 30
       .lofted = 70.0f};  // no ramp yet
-  return in;
 }
 
 TEST(PesCarrierLong, TheVetoRejectsIntentionThreeAndFourAndAPressedCarrier) {
@@ -582,9 +581,8 @@ pes::CarrierSeed SeedAt(float snapshot) {
 }
 
 pes::RngConstants PlanRollRng() {
-  pes::RngConstants rng{.lcgMul = 0x2d22b2e3u, .lcgSub = 0x4513u, .modulus = {100, 5000, 32768, 32768},
+  return pes::RngConstants{.lcgMul = 0x2d22b2e3u, .lcgSub = 0x4513u, .modulus = {100, 5000, 32768, 32768},
       .scale = 4.656612873077393e-10f, .defaultSeeds = {0, 1, 2, 3}};
-  return rng;
 }
 
 TEST(PesCarrierPlan, TheRollIsSlotTwoModulusOneHundred) {
@@ -676,8 +674,7 @@ constexpr float kRadPerDeg = 3.14159265f / 180.0f;
 
 // A carrier at the centre of a 105 x 68 pitch, wanting heading `desired`.
 pes::DribbleInput OpenPitch(float desired) {
-  pes::DribbleInput in{.ball = {0.0f, 0.0f}, .desired_deg = desired, .weight = 1.0f, .halfLen_m = 52.5f, .halfWid_m = 34.0f};
-  return in;
+  return pes::DribbleInput{.ball = {0.0f, 0.0f}, .desired_deg = desired, .weight = 1.0f, .halfLen_m = 52.5f, .halfWid_m = 34.0f};
 }
 
 // Unsigned angle between two headings, folded to [0, 180].
@@ -941,8 +938,7 @@ TEST(PesCarrierTable, TheAnswerRecordCarriesTheFieldsTheWalkReads) {
 namespace {
 pes::DribbleChooserInput OpenChooser() {
   // Straight ahead: facing, plan heading and team attack all zero, nothing near, speed zero.
-  pes::DribbleChooserInput in{.plan = pes::kPlanBasic, .teamMode = 2, .pressureClass = 3, .room_m = 50.0f, .laneFree = true};
-  return in;
+  return pes::DribbleChooserInput{.plan = pes::kPlanBasic, .teamMode = 2, .pressureClass = 3, .room_m = 50.0f, .laneFree = true};
 }
 }  // namespace
 
@@ -1095,9 +1091,8 @@ using GoalFrontPlayers = std::array<lane::LanePlayer, lane::kSlots>;
 constexpr int kGoalFrontCarrierSlot = 3;  // a home player, so side 0
 
 pes::GoalFrontMate GoalFrontMate(int index) {
-  pes::GoalFrontMate m{.index = index, .statusValid = true, .difficulty = 0.5f, .distance_m = 12.0f, .angleToFacing_deg = 30.0f,
+  return pes::GoalFrontMate{.index = index, .statusValid = true, .difficulty = 0.5f, .distance_m = 12.0f, .angleToFacing_deg = 30.0f,
       .openness = 50.0f, .opennessClass = 3, .pressure = 1.0f, .zone = {10.0f, 0.0f, pes::kBandClose, pes::kSectorCentral, true}};
-  return m;
 }
 
 class GoalFrontUnitTest : public InstalledTest {
@@ -1206,11 +1201,10 @@ TEST(PesCarrierTable, KindTwoCarriesOnlyTheGoalFrontAnswer) {
 constexpr int kBackSpaceCarrierSlot = 3;  // a home player, so side 0
 
 pes::BackSpaceMate BackSpaceMate(int index) {
-  pes::BackSpaceMate m{.index = index, .statusValid = true, .teamNeed_m = 10.0f,  // over the 8 m gate-8 arm
+  return pes::BackSpaceMate{.index = index, .statusValid = true, .teamNeed_m = 10.0f,  // over the 8 m gate-8 arm
       .recBDist_m = 12.0f,  // inside the (5, 30) band, over the 10 m angle floor
       .recBDifficulty = 0.5f, .recBClass = 4, .recAClass = 2.0f, .pressureClass = 1.0f,  // at most 1: no b-drop
       .slotStat = 1.0f, .speed_kmh = 5.0f};
-  return m;
 }
 
 pes::Curve FlatCurve(float x_m) {
@@ -1423,14 +1417,13 @@ TEST_F(CurveTableTest, NobodyListedGivesNoTable) {
 constexpr int kSafetyCarrierSlot = 3;  // a home player, so side 0
 
 pes::SafetyMate SafetyMate(int index) {
-  pes::SafetyMate m{.index = index, .speed_kmh = 5.0f, .statusValid = true, .roleClass = 4,
+  return pes::SafetyMate{.index = index, .speed_kmh = 5.0f, .statusValid = true, .roleClass = 4,
       .nearestOppD2 = 900.0f,  // 30 m: over the 225 floor, under the 35 m gate
       .score = 900.0f,  // the S1 row d^2, over the 225 floor (gate 4 reads it, not nearestOppD2)
       .pressureClass = 3.0f,  // over the carrier's: the pressure gate passes
       .zoneMid = true, .recATurnAngle_deg = 90.0f,  // over 80, under 110
       .recAVsFacing_deg = 30.0f, .recADist_m = 12.0f, .recADifficulty = 0.5f, .recAClass = 3, .recBVsFacing_deg = 30.0f,
       .recBDist_m = 12.0f, .recBDifficulty = 0.5f, .recBClass = 3};
-  return m;
 }
 
 class SafetyUnitTest : public InstalledTest {
@@ -1556,12 +1549,11 @@ constexpr int kOneTwoOpp = 14;
 constexpr float kOneTwoHalfLen = 52.5f;
 
 pes::TouchReceiver OneTwoMateAt(int index, float x, float z, float facing) {
-  pes::TouchReceiver r{.index = index, .pos = {x, z}, .facing_deg = facing, .statusValid = true,
+  return pes::TouchReceiver{.index = index, .pos = {x, z}, .facing_deg = facing, .statusValid = true,
       .roleClass = 1,  // a field man: class 1, not the keeper
       .difficulty = 0.5f, .dist_m = 14.0f, .turnFacing_deg = 30.0f,  // within 60 degrees: the window's ramp is full
       .attackAngle_deg = 20.0f,  // under 120 degrees: the near window base
       .opennessClass = 3};
-  return r;
 }
 
 class OneTwoUnitTest : public InstalledTest {
@@ -1865,8 +1857,7 @@ namespace {
 // Every gate of the writer off: the penalty test under its line, the B3C/B58 lead test under its
 // limit (so `B58 + 10 > B3C` is false), the shoot-zone test off and the corridor block shut.
 pes::IntentionInput QuietIntention() {
-  pes::IntentionInput in{.penaltyLine_m = 36.14f, .ballLimit_m = 1000.0f};
-  return in;
+  return pes::IntentionInput{.penaltyLine_m = 36.14f, .ballLimit_m = 1000.0f};
 }
 }  // namespace
 
@@ -1933,9 +1924,8 @@ TEST(CarrierVolatileBall, TheTrackArmSetsItWhenTheBallIsNotNearerItsAnchor) {
 
 // PES 2021's receiver status (0x142117c30): which team-mates a pass unit is offered.
 pes::ReceiverStatusInput AMateAtRest() {  // 20 m behind the carrier, inside the pitch, onside
-  pes::ReceiverStatusInput in{.pos = {-20.0f, 0.0f}, .attackSign = 1.0f, .offsideLine_m = 60.0f, .halfLen_m = pesFieldHalfLength,
+  return pes::ReceiverStatusInput{.pos = {-20.0f, 0.0f}, .attackSign = 1.0f, .offsideLine_m = 60.0f, .halfLen_m = pesFieldHalfLength,
       .halfWidth_m = pesFieldHalfWidth};
-  return in;
 }
 
 TEST(ReceiverStatus, EveryStatusOfAMate) {

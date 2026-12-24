@@ -12,9 +12,8 @@
 namespace {
 
 pes::PressConstants Synthetic() {
-  pes::PressConstants c{.framesPerSec = 54.0f, .speedCut0_kmh = 0.05f, .speedCut1_kmh = 8.0f, .speedCut2_kmh = 13.5f,
+  return pes::PressConstants{.framesPerSec = 54.0f, .speedCut0_kmh = 0.05f, .speedCut1_kmh = 8.0f, .speedCut2_kmh = 13.5f,
       .speedCut3_kmh = 22.0f, .targetTickRate = 0.1f, .targetTickBias = 0.5f};
-  return c;
 }
 
 constexpr float kEps = 1e-3f;

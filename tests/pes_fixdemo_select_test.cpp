@@ -60,9 +60,8 @@ struct Event {
 
 pes::FixDemoFacts Facts(uint32_t stadium, uint32_t subject, float x, float y, float z, uint32_t evSide, uint8_t evSlot,
                         int32_t diff) {
-  pes::FixDemoFacts f{.stadium = stadium, .subjectSide = subject, .eventX = x, .eventY = y, .eventZ = z,
+  return pes::FixDemoFacts{.stadium = stadium, .subjectSide = subject, .eventX = x, .eventY = y, .eventZ = z,
       .eventPlayerSide = evSide, .eventPlayerSlot = evSlot, .goalDiff = diff};
-  return f;
 }
 
 const std::vector<Event>& Events() {

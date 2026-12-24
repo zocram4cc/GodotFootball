@@ -15,9 +15,8 @@
 namespace {
 
 pes::AnimetableLayout Layout() {
-  pes::AnimetableLayout l{.rows = 900, .cols = 18, .motionMask = 0x1fff, .mirrorShift = 13, .columnStep_deg = 22.5f,
+  return pes::AnimetableLayout{.rows = 900, .cols = 18, .motionMask = 0x1fff, .mirrorShift = 13, .columnStep_deg = 22.5f,
       .columnOrigin_deg = 180.0f, .zeroLeft_deg = -0.001f, .zeroRight_deg = 0.001f, .noRow = 900};
-  return l;
 }
 
 // A synthetic exe is not available (the constants are read from the real
@@ -84,9 +83,13 @@ std::vector<uint8_t> Table() {
   return b;
 }
 
+// Declares `t`, the synthetic table parsed.
+#define REQUIRE_TABLE()                                        \
+  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);   \
+  ASSERT_TRUE(t.has_value())
+
 TEST(PesDodge, BallSelectorReadsTheForcedRowAtColumn9) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   std::vector<int> forced = {757, 757, 757};
   auto c = pes::BallSelector(*t, Constants(), 0, forced);
   ASSERT_TRUE(c.has_value());
@@ -96,8 +99,7 @@ TEST(PesDodge, BallSelectorReadsTheForcedRowAtColumn9) {
 }
 
 TEST(PesDodge, BallSelectorRefusesAnEmptyRow) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   std::vector<int> forced = {757, 757, 757};
   // Speed class 2 maps to a row that is not populated in the synthetic table.
   forced[2] = 500;
@@ -105,8 +107,7 @@ TEST(PesDodge, BallSelectorRefusesAnEmptyRow) {
 }
 
 TEST(PesDodge, NetSelectorPicksTheSlowAndFastRows) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   auto slow = pes::NetSelector(*t, Constants(), false);
   ASSERT_TRUE(slow.has_value());
   EXPECT_EQ(slow->motionNo, 2068);  // goalnet_stop_slow
@@ -116,55 +117,33 @@ TEST(PesDodge, NetSelectorPicksTheSlowAndFastRows) {
 }
 
 TEST(PesDodge, PostSelectorPicksTheSideRowAndColumn) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   const pes::DodgeConstants k = Constants();
-  // Lined up with the post's axis (bearing 0, ball coming at 0): side 0, the
-  // slow row at column 9.
-  auto c0 = pes::PostSelector(*t, k, 0.0f, 0.0f, 0.0f, 10.0f);
-  ASSERT_TRUE(c0.has_value());
-  EXPECT_EQ(c0->row, 0x2fb);
-  EXPECT_EQ(c0->col, 9);
-  // Inside the near branch (bearing under 45 off the axis) but past the 30-deg
-  // split: the deep side 1. The ball's own angle picks the column (9 under 45,
-  // 13 above it, 17 above 135).
-  auto c1 = pes::PostSelector(*t, k, 35.0f, 0.0f, 60.0f, 10.0f);
-  ASSERT_TRUE(c1.has_value());
-  EXPECT_EQ(c1->row, 0x313);
-  EXPECT_EQ(c1->col, 13);
-  auto c1b = pes::PostSelector(*t, k, 35.0f, 0.0f, 10.0f, 10.0f);
-  ASSERT_TRUE(c1b.has_value());
-  EXPECT_EQ(c1b->row, 0x313);
-  EXPECT_EQ(c1b->col, 9);
-  auto c1c = pes::PostSelector(*t, k, 35.0f, 0.0f, 140.0f, 10.0f);
-  ASSERT_TRUE(c1c.has_value());
-  EXPECT_EQ(c1c->col, 16);  // the install's top column, not the exe's 17
-  // Under the 30-deg split the near branch's shallow side 0 stands.
-  auto c0b = pes::PostSelector(*t, k, 20.0f, 0.0f, 60.0f, 10.0f);
-  ASSERT_TRUE(c0b.has_value());
-  EXPECT_EQ(c0b->row, 0x2fb);
-  // The far branch (bearing past 45 off the axis): only the window between 60
-  // and 120.
-  auto c2 = pes::PostSelector(*t, k, 60.0f, 0.0f, 90.0f, 10.0f);
-  ASSERT_TRUE(c2.has_value());
-  EXPECT_EQ(c2->row, 0x315);
-  EXPECT_FALSE(pes::PostSelector(*t, k, 60.0f, 0.0f, 30.0f, 10.0f).has_value());
-  EXPECT_FALSE(pes::PostSelector(*t, k, 60.0f, 0.0f, 150.0f, 10.0f).has_value());
-  // The far branch's fast class reads the grid's ninth cell, which the exe
-  // writes on the stack rather than carrying in its table: the 9th int at
-  // 0x1425e6680 is the 8.0f of the next constant, not a row.
-  auto farFast = pes::PostSelector(*t, k, 60.0f, 0.0f, 90.0f, 25.0f);
-  ASSERT_TRUE(farFast.has_value());
-  EXPECT_EQ(farFast->row, 0x316);
-  // The speed class picks the grid's column: fast moves to the fast row.
-  auto fast = pes::PostSelector(*t, k, 0.0f, 0.0f, 0.0f, 25.0f);
-  ASSERT_TRUE(fast.has_value());
-  EXPECT_EQ(fast->row, 0x2fc);
-  auto mid = pes::PostSelector(*t, k, 0.0f, 0.0f, 0.0f, 15.0f);
-  ASSERT_TRUE(mid.has_value());
-  EXPECT_EQ(mid->row, 0x2fb);
-  // Under the 8 km/h floor there is no row at all.
-  EXPECT_FALSE(pes::PostSelector(*t, k, 0.0f, 0.0f, 0.0f, 5.0f).has_value());
+  const struct { const char* name; float bearing, approach, kmh; int row, col; } kCases[] = {  // row -1: no clip, 0: any; col -1: any
+      {"lined up with the post's axis: side 0, the slow row at column 9", 0.0f, 0.0f, 10.0f, 0x2fb, 9},
+      // Inside the near branch (bearing under 45 off the axis) but past the 30-deg split: the deep side 1. The ball's own
+      // angle picks the column (9 under 45, 13 above it, 17 above 135).
+      {"the deep side, the ball at 60", 35.0f, 60.0f, 10.0f, 0x313, 13},
+      {"the deep side, the ball at 10", 35.0f, 10.0f, 10.0f, 0x313, 9},
+      {"the deep side, the ball at 140: the install's top column, not the exe's 17", 35.0f, 140.0f, 10.0f, 0, 16},
+      {"under the 30-deg split the shallow side 0 stands", 20.0f, 60.0f, 10.0f, 0x2fb, -1},
+      // The far branch (bearing past 45 off the axis): only the window between 60 and 120.
+      {"the far branch", 60.0f, 90.0f, 10.0f, 0x315, -1},
+      {"the far branch below its window", 60.0f, 30.0f, 10.0f, -1, -1},
+      {"the far branch above its window", 60.0f, 150.0f, 10.0f, -1, -1},
+      // The far branch's fast class reads the grid's ninth cell, which the exe writes on the stack rather than carrying
+      // in its table: the 9th int at 0x1425e6680 is the 8.0f of the next constant, not a row.
+      {"the far branch, fast", 60.0f, 90.0f, 25.0f, 0x316, -1},
+      {"the fast class moves to the fast row", 0.0f, 0.0f, 25.0f, 0x2fc, -1},
+      {"the middle class", 0.0f, 0.0f, 15.0f, 0x2fb, -1},
+      {"under the 8 km/h floor there is no row", 0.0f, 0.0f, 5.0f, -1, -1},
+  };
+  for (const auto& c : kCases) {
+    const auto clip = pes::PostSelector(*t, k, c.bearing, 0.0f, c.approach, c.kmh);
+    ASSERT_EQ(clip.has_value(), c.row >= 0) << c.name;
+    if (c.row > 0) EXPECT_EQ(clip->row, c.row) << c.name;
+    if (c.col >= 0) EXPECT_EQ(clip->col, c.col) << c.name;
+  }
   // An empty cell returns no clip.
   std::vector<uint32_t> cells(900 * 18, 0);
   cells[0x2fb * 18 + 9] = 24 + 1;
@@ -207,8 +186,7 @@ TEST(PesDodge, BallBandFollowsFUN_140a6d380) {
 }
 
 TEST(PesDodge, KindRowStepsDownUntilTheColumnIsPopulated) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   // Kind 1 is row 757 at every speed class; the column-9 fit passes without a
   // ball owner.
   EXPECT_EQ(pes::KindRow(*t, pes::Mbinfo{}, Constants(), 1, 25.0f, false, 0.0f), 757);
@@ -219,8 +197,7 @@ TEST(PesDodge, KindRowStepsDownUntilTheColumnIsPopulated) {
 }
 
 TEST(PesDodge, KindRowFallsThroughAnUnpopulatedClass) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   // A kind whose fast class is empty steps down to the slow class.
   std::vector<uint32_t> cells(900 * 18, 0);
   cells[763 * 18 + 8] = 24 + 1;  // only the slow row of kind 3 populated
@@ -597,8 +574,7 @@ TEST(PesDodgeBallGate, SubTestMouthOnlyRunsForTheKickClasses) {
 pes::GoalMarks NetMarks() { return {50.0f, 1.0f, 52.0f}; }
 
 pes::NetGateInput RunningAt(float x, float y, float vx, float vy) {
-  pes::NetGateInput in{.animeSlot = true, .x_m = x, .y_m = y, .moveX_mps = vx, .moveY_mps = vy};
-  return in;
+  return pes::NetGateInput{.animeSlot = true, .x_m = x, .y_m = y, .moveX_mps = vx, .moveY_mps = vy};
 }
 
 TEST(PesDodgeNetGate, ThePesBearingIsAtan2DxDzWithZeroAlongGfY) {
@@ -679,9 +655,8 @@ TEST(PesDodgeNetGate, ThePostsAreTheMarksPostHalfWidth) {
 // sits at (+-50, +-1). The ball starts far from the post, so the designated
 // clause stays out unless a test moves it.
 static pes::PostGateInput PostAt(float x, float y, float vx, float vy) {
-  pes::PostGateInput in{.animeSlot = true, .x_m = x, .y_m = y, .moveX_mps = vx, .moveY_mps = vy, .ballX_m = 30.0f,
+  return pes::PostGateInput{.animeSlot = true, .x_m = x, .y_m = y, .moveX_mps = vx, .moveY_mps = vy, .ballX_m = 30.0f,
       .ballY_m = 0.0f};
-  return in;
 }
 
 TEST(PesDodgePostGate, HeHasToStandWithinTheEdgeMarginOfHisGoalLine) {

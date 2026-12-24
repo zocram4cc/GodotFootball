@@ -31,20 +31,18 @@ namespace {
 // curve shot, 5 for the ratchet, 4 for the manager). Every other field of
 // CarrierConstants is irrelevant here and stays zero.
 pes::CarrierConstants ImageConstants() {
-  pes::CarrierConstants k{.curveShotSeedK = 1300.0f, .planRollModulus = 100, .planRollSlot = 2, .statFloor = 70.0f,
+  return pes::CarrierConstants{.curveShotSeedK = 1300.0f, .planRollModulus = 100, .planRollSlot = 2, .statFloor = 70.0f,
       .statSpan = 29.0f, .curveShotComBase = 30.0f, .curveShotSkillBase = 30.0f, .curveShotStatGain = 10.0f,
       .curveShotFloor = 5.0f, .curveShotCap = 70.0f, .intentionClose_deg = 100.0f, .intentionLead_m = 10.0f,
       .imageHalfLine = 0.5f, .sfLimMin_m = 3.0f,  // 0x14258C264, mode 2's a-point divisor
       .touchPad_m = 2.0f};  // 0x142565604, mode 2's goal-line offset
-  return k;
 }
 const pes::CarrierConstants k = ImageConstants();
 
 // A curve shot that clears every head gate, scored off the ramp's floor (so
 // the stat term is zero) with neither the COM card nor the skill.
 pes::CurveShotInput ClearedCurveShot(const pes::CarrierConstants& k) {
-  pes::CurveShotInput in{.intention = 3, .trajectory_m = 0.0f, .kickingPower = k.statFloor, .finishing = k.statFloor};
-  return in;
+  return pes::CurveShotInput{.intention = 3, .trajectory_m = 0.0f, .kickingPower = k.statFloor, .finishing = k.statFloor};
 }
 
 TEST(PesImageCurveShot, BasesAreTheComAndSkillLadder) {

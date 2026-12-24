@@ -516,8 +516,7 @@ constexpr uint8_t kShootClass = 10;  // PES's anime class SHOOT: in neither clas
 
 pes::GoalGateFacts GateFacts(const GateScorer& g) {
   const Case& c = kCases[g.anchorCase];
-  pes::GoalGateFacts f{.pos = c.pos, .facing = c.facing, .animeClass = g.animeClass, .animeSpeed = F(g.speedBits)};
-  return f;
+  return pes::GoalGateFacts{.pos = c.pos, .facing = c.facing, .animeClass = g.animeClass, .animeSpeed = F(g.speedBits)};
 }
 
 // A selector with the goal of kCases[g.anchorCase] placed on the install's tables; null (with the skip reason in *why) without them.
@@ -619,14 +618,12 @@ constexpr uint32_t kFoulScene = 0x20008, kFoulerSlot = 3, kVictimSlot = 14;
 constexpr float kFps = 54.0f;
 
 pes::FoulGateStart FoulStart(uint32_t scene = kFoulScene) {
-  pes::FoulGateStart s{.sceneId = scene, .foulerSlot = kFoulerSlot, .victimSlot = kVictimSlot, .fps = kFps};
-  return s;
+  return pes::FoulGateStart{.sceneId = scene, .foulerSlot = kFoulerSlot, .victimSlot = kVictimSlot, .fps = kFps};
 }
 
 pes::FoulGateFacts FoulFacts(float refereeDistance, float victimDistance) {
-  pes::FoulGateFacts f{.foulerPos = {10.0f, 0.0f, 10.0f}, .victimPos = {10.0f + victimDistance, 0.0f, 10.0f},
+  return pes::FoulGateFacts{.foulerPos = {10.0f, 0.0f, 10.0f}, .victimPos = {10.0f + victimDistance, 0.0f, 10.0f},
       .refereePos = {10.0f, 0.0f, 10.0f + refereeDistance}};
-  return f;
 }
 
 unsigned FoulCallsToOpen(pes::FixDemoSelector& sel, const pes::FoulGateFacts& f, unsigned limit) {

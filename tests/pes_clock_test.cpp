@@ -17,7 +17,7 @@ namespace {
 // The added-time formula's inputs (docs/re/pes-re-tactics-clock.md 7.2), so the
 // arithmetic is exercised without an install.
 pes::PesClockConstants FakeConstants() {
-  pes::PesClockConstants c{.gameSpeed = 54.0f,  // .data 0x14351ae54
+  return pes::PesClockConstants{.gameSpeed = 54.0f,  // .data 0x14351ae54
       .addedTier_3_6_2nd = 7200.0f,  // .rdata 0x142632a68
       .addedTier_1_2_2nd = 3600.0f,  // .rdata 0x142598590
       .addedTier_1_2_ET = 1800.0f,  // .rdata 0x142632a60
@@ -25,7 +25,6 @@ pes::PesClockConstants FakeConstants() {
       .secondsUnit = 60.0f,  // .rdata 0x14259a764
       .limitCap = 21600.0f,  // .rdata 0x142647c60
       .matchSpeedBase = 90.0f};  // .rdata 0x14259be5c
-  return c;
 }
 const pes::PesClockConstants c = FakeConstants();
 
@@ -62,8 +61,7 @@ uint32_t Frames(uint32_t gameSeconds) { return gameSeconds * kFramesPerGameSecon
 // The judge's input on a tick with nothing to see: the ball at the attacking end (outside
 // the zone) and no touch on record.
 pes::TimeUpInput QuietJudge() {
-  pes::TimeUpInput in{.ballX_m = 52.0f, .halfLength_m = 52.56f};
-  return in;
+  return pes::TimeUpInput{.ballX_m = 52.0f, .halfLength_m = 52.56f};
 }
 
 // The tick on which the judge blows, counting from 1 across `limit` ticks, or 0 if it does not.
@@ -132,14 +130,18 @@ TEST(PesClock, AStoppageHoldsTheStampAndAddsHalfAUnitPerFrame) {
   }
 }
 
+// Declares the install's constants `c` and a `clock` in `phase`; skips the test without an install.
+#define REQUIRE_CLOCK(phase)                                \
+  auto c = InstallConstants();                              \
+  if (!c) GTEST_SKIP() << "PES21_ROOT not set";             \
+  pes::PeriodRecord periodRecord;                           \
+  pes::PesClock clock(*c, kMatchMinutes, periodRecord);     \
+  clock.SetPhase(phase)
+
 // Stoppage time counts towards the time-up through F: 2699 game-seconds of play is 161940
 // units, and F takes half a unit a frame, so 120 stopped frames make the 60 units the gate needs.
 TEST(PesClock, StoppageTimeCountsTowardsTheTimeUp) {
-  auto c = InstallConstants();
-  if (!c) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PeriodRecord periodRecord;
-  pes::PesClock clock(*c, kMatchMinutes, periodRecord);
-  clock.SetPhase(e_MatchPhase_1stHalf);
+  REQUIRE_CLOCK(e_MatchPhase_1stHalf);
   clock.Advance(Frames(2699));
   clock.SetFrozen(true);
   clock.Advance(119);
@@ -151,11 +153,7 @@ TEST(PesClock, StoppageTimeCountsTowardsTheTimeUp) {
 // --- phases: each period starts its own record (report 2.1 numbering) ---
 
 TEST(PesPeriod, EachPhaseIsItsOwnPESPeriod) {
-  auto c = InstallConstants();
-  if (!c) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PeriodRecord periodRecord;
-  pes::PesClock clock(*c, kMatchMinutes, periodRecord);
-  clock.SetPhase(e_MatchPhase_1stHalf);
+  REQUIRE_CLOCK(e_MatchPhase_1stHalf);
   EXPECT_EQ(clock.Record().period, 1u);
   clock.SetPhase(e_MatchPhase_2ndHalf);
   EXPECT_EQ(clock.Record().period, 3u);
@@ -168,11 +166,7 @@ TEST(PesPeriod, EachPhaseIsItsOwnPESPeriod) {
 }
 
 TEST(PesPeriod, ANewPeriodStartsAFreshRecord) {
-  auto c = InstallConstants();
-  if (!c) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PeriodRecord periodRecord;
-  pes::PesClock clock(*c, kMatchMinutes, periodRecord);
-  clock.SetPhase(e_MatchPhase_1stHalf);
+  REQUIRE_CLOCK(e_MatchPhase_1stHalf);
   clock.Advance(Frames(500));
   clock.SetFrozen(true);
   clock.Advance(Frames(10));
@@ -187,12 +181,8 @@ TEST(PesPeriod, ANewPeriodStartsAFreshRecord) {
 // --- the time-up gate (FUN_14050B9B0 / FUN_140A6BEF0) ---
 
 TEST(PesTimeUp, GateOpensExactlyAtTheHalfLength) {
-  auto c = InstallConstants();
-  if (!c) GTEST_SKIP() << "PES21_ROOT not set";
+  REQUIRE_CLOCK(e_MatchPhase_1stHalf);
   EXPECT_FLOAT_EQ(c->timeUpBase, 162000.0f) << "45 game-minutes at 60 units a second";
-  pes::PeriodRecord periodRecord;
-  pes::PesClock clock(*c, kMatchMinutes, periodRecord);
-  clock.SetPhase(e_MatchPhase_1stHalf);
   clock.Advance(Frames(2699));
   EXPECT_FALSE(clock.TimeUpGateOpen());
   EXPECT_FALSE(clock.PastPeriodLength());
@@ -203,11 +193,7 @@ TEST(PesTimeUp, GateOpensExactlyAtTheHalfLength) {
 }
 
 TEST(PesTimeUp, AddedMinutesHoldTheGateByWholeMinutes) {
-  auto c = InstallConstants();
-  if (!c) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PeriodRecord periodRecord;
-  pes::PesClock clock(*c, kMatchMinutes, periodRecord);
-  clock.SetPhase(e_MatchPhase_1stHalf);
+  REQUIRE_CLOCK(e_MatchPhase_1stHalf);
   clock.Advance(Frames(2700));
   clock.AnnounceAddedTime(4);
   const int minutes = clock.AddedMinutesUnclamped(4);
@@ -223,11 +209,7 @@ TEST(PesTimeUp, AddedMinutesHoldTheGateByWholeMinutes) {
 }
 
 TEST(PesTimeUp, AddedTimeIsAnnouncedOnce) {
-  auto c = InstallConstants();
-  if (!c) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PeriodRecord periodRecord;
-  pes::PesClock clock(*c, kMatchMinutes, periodRecord);
-  clock.SetPhase(e_MatchPhase_1stHalf);
+  REQUIRE_CLOCK(e_MatchPhase_1stHalf);
   clock.Advance(Frames(2700));
   clock.AnnounceAddedTime(4);
   const float limit = clock.Record().limit;
@@ -238,12 +220,8 @@ TEST(PesTimeUp, AddedTimeIsAnnouncedOnce) {
 
 // Extra time's halves are 15 game-minutes: periods 5 and 7 use the flag length.
 TEST(PesTimeUp, ExtraTimePeriodsUseTheShorterLength) {
-  auto c = InstallConstants();
-  if (!c) GTEST_SKIP() << "PES21_ROOT not set";
+  REQUIRE_CLOCK(e_MatchPhase_1stExtraTime);
   EXPECT_FLOAT_EQ(c->timeUpFlag, 54000.0f);
-  pes::PeriodRecord periodRecord;
-  pes::PesClock clock(*c, kMatchMinutes, periodRecord);
-  clock.SetPhase(e_MatchPhase_1stExtraTime);
   clock.Advance(Frames(899));
   EXPECT_FALSE(clock.TimeUpGateOpen());
   clock.Advance(Frames(1));
@@ -252,11 +230,7 @@ TEST(PesTimeUp, ExtraTimePeriodsUseTheShorterLength) {
 
 // PES's judge skips the time-up in the shoot-out (period 9): it has no clock.
 TEST(PesTimeUp, ThePenaltyShootoutHasNoTimeUp) {
-  auto c = InstallConstants();
-  if (!c) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PeriodRecord periodRecord;
-  pes::PesClock clock(*c, kMatchMinutes, periodRecord);
-  clock.SetPhase(e_MatchPhase_Penalties);
+  REQUIRE_CLOCK(e_MatchPhase_Penalties);
   clock.Advance(100000);
   EXPECT_FALSE(clock.TimeUpGateOpen());
   EXPECT_FALSE(clock.PastPeriodLength());
@@ -362,36 +336,64 @@ pes::TimeUpInput GroundedBall() {
 
 }  // namespace
 
-TEST(PesTimeUpJudge, TheSixtySecondCountBlowsOnTheTickAfterSixtyGameSeconds) {
-  pes::TimeUpCounters c;
-  EXPECT_EQ(FirstBlowTick(c, QuietJudge(), 10000), kJudgeRate * 60 + 1);
+// The tick of the first blow from fresh counts (0: none within `ticks`).
+TEST(PesTimeUpJudge, EachCountTimeoutAndPatternBlowsOnItsTick) {
+  using In = pes::TimeUpInput;
+  // The newest touch is slot 3's (team 0) at frame 100, the one before it slot 14's (team 1).
+  static const auto pair = [](In& in, int second, int frame) {
+    in.newest.player = 3;
+    in.newest.frame = 100;
+    in.second.player = second;
+    in.frame = frame;
+  };
+  const struct {
+    const char* name;
+    In from;
+    void (*set)(In&);
+    int ticks, want;
+  } kCases[] = {
+      {"the sixty-second count", QuietJudge(), [](In&) {}, 10000, kJudgeRate * 60 + 1},
+      // the centre: sign * x = 0 is inside L/3; x = 52 is beyond it
+      {"four seconds in the ball zone", QuietJudge(), [](In& in) { in.ballX_m = 0.0f; }, 10000, kJudgeRate * 4 + 1},
+      {"no zone count in the attacking third", QuietJudge(), [](In&) {}, 3000, 0},
+      // PES compares the signed count with +4 s, so a count running the other way never blows.
+      {"a zone count running the other way", QuietJudge(), [](In& in) { in.zoneSign = -1; in.ballX_m = 0.0f; }, 3000, 0},
+      {"a holder-flagged kind 3", QuietJudge(), [](In& in) { in.newest.kind = 3; in.newest.flag = 4; }, 10, 1},
+      {"a holder-flagged kind 4", QuietJudge(), [](In& in) { in.newest.kind = 4; in.newest.flag = 4; }, 10000, kJudgeRate * 10 + 1},
+      {"a holder-flagged kind 2", QuietJudge(), [](In& in) { in.newest.kind = 2; in.newest.flag = 4; }, 10000, kJudgeRate * 5 + 1},
+      {"kind 4 without the holder flag", QuietJudge(), [](In& in) { in.newest.kind = 4; in.newest.flag = 0; }, 10000,
+       kJudgeRate * 60 + 1},
+      // The kind-0 touch: the 30 s count of a ball on the ground (FUN_14050B9B0 lines 261-297).
+      {"a ground ball with nobody on it", GroundedBall(), [](In&) {}, 10000, kJudgeRate * 30 + 1},
+      {"a carrier who is not moving", GroundedBall(), [](In& in) { in.carrier = true; }, 10000, kJudgeRate * 30 + 1},
+      // under 6 game-seconds: the carrier's count is reset every tick
+      {"a recent ring-1 touch of a carried ball", GroundedBall(),
+       [](In& in) { in.carrier = true; in.speed_mps = 5.0f; in.ring1Word = 100; }, 3000, 0},
+      // the final block returns before the count
+      {"a ground ball in the attacking box", GroundedBall(), [](In& in) { in.zoneSign = 1; in.ballX_m = 52.0f; }, 2000, 0},
+      {"a restart of kind 1 on the touch before", GroundedBall(), [](In& in) { in.second.restartKind = 1; }, 10, 1},
+      // The kind-0 touch: the out-of-zone pattern (FUN_14050B9B0 lines 202-231).
+      {"a pair with the newest touch 31 frames old", GroundedBall(), [](In& in) { pair(in, 14, 131); }, 10, 1},
+      {"a pair with the newest touch 30 frames old", GroundedBall(), [](In& in) { pair(in, 14, 130); }, 10000, kJudgeRate * 30 + 1},
+      {"a second touch of kind 11 to 13", GroundedBall(),
+       [](In& in) { in.newest.player = 3; in.second.player = 14; in.second.kind = 12; }, 10, 1},
+      {"a pair on one team", GroundedBall(), [](In& in) { pair(in, 5, 131); }, 10000, kJudgeRate * 30 + 1},
+      // beyond L/3: the pattern does not apply, so the 30 s count runs
+      {"a pair with the ball past the near half", GroundedBall(), [](In& in) { pair(in, 14, 131); in.ballX_m = 25.0f; }, 10000,
+       kJudgeRate * 30 + 1},
+  };
+  for (const auto& c : kCases) {
+    pes::TimeUpCounters counts;
+    In in = c.from;
+    c.set(in);
+    EXPECT_EQ(FirstBlowTick(counts, in, c.ticks), c.want) << c.name;
+  }
 }
 
 TEST(PesTimeUpJudge, ABlowClearsTheCountsSoTheNextBlowNeedsAFullCountAgain) {
   pes::TimeUpCounters c;
   ASSERT_EQ(FirstBlowTick(c, QuietJudge(), 10000), kJudgeRate * 60 + 1);
   EXPECT_EQ(FirstBlowTick(c, QuietJudge(), 10000), kJudgeRate * 60 + 1);
-}
-
-TEST(PesTimeUpJudge, TheBallZoneBlowsAfterFourGameSecondsInTheZone) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = QuietJudge();
-  in.ballX_m = 0.0f;  // the centre: sign * x = 0 is inside L/3
-  EXPECT_EQ(FirstBlowTick(c, in, 10000), kJudgeRate * 4 + 1);
-}
-
-TEST(PesTimeUpJudge, TheBallZoneDoesNotCountWhileTheBallIsInTheAttackingThird) {
-  pes::TimeUpCounters c;
-  EXPECT_EQ(FirstBlowTick(c, QuietJudge(), 3000), 0) << "x = 52 is beyond L/3: no zone count";
-}
-
-// PES compares the signed count with +4 s, so a count running the other way never blows.
-TEST(PesTimeUpJudge, AZoneCountRunningTheOtherWayNeverBlowsOnTheZone) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = QuietJudge();
-  in.zoneSign = -1;
-  in.ballX_m = 0.0f;
-  EXPECT_EQ(FirstBlowTick(c, in, 3000), 0);
 }
 
 TEST(PesTimeUpJudge, AChangeOfSideInPossessionClearsTheBallZoneCount) {
@@ -403,45 +405,6 @@ TEST(PesTimeUpJudge, AChangeOfSideInPossessionClearsTheBallZoneCount) {
   other.zoneSign = -1;
   EXPECT_FALSE(pes::TimeUpWhistle(c, other, kJudgeRate));
   EXPECT_EQ(FirstBlowTick(c, in, 3000), kJudgeRate * 4 + 1) << "the count restarts from zero";
-}
-
-TEST(PesTimeUpJudge, AHolderFlaggedThirdKindBlowsAtOnce) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = QuietJudge();
-  in.newest.kind = 3;
-  in.newest.flag = 4;
-  EXPECT_EQ(FirstBlowTick(c, in, 10), 1);
-}
-
-TEST(PesTimeUpJudge, AHolderFlaggedFourthKindBlowsAfterTenGameSeconds) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = QuietJudge();
-  in.newest.kind = 4;
-  in.newest.flag = 4;
-  EXPECT_EQ(FirstBlowTick(c, in, 10000), kJudgeRate * 10 + 1);
-}
-
-TEST(PesTimeUpJudge, AHolderFlaggedSecondKindBlowsAfterFiveGameSeconds) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = QuietJudge();
-  in.newest.kind = 2;
-  in.newest.flag = 4;
-  EXPECT_EQ(FirstBlowTick(c, in, 10000), kJudgeRate * 5 + 1);
-}
-
-TEST(PesTimeUpJudge, WithoutTheHolderFlagTheTouchTimeoutsDoNotBlow) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = QuietJudge();
-  in.newest.kind = 4;
-  in.newest.flag = 0;
-  EXPECT_EQ(FirstBlowTick(c, in, 10000), kJudgeRate * 60 + 1);
-}
-
-// --- the kind-0 touch: the 30 s count of a ball on the ground (FUN_14050B9B0 lines 261-297) ---
-
-TEST(PesTimeUpJudge, AGroundBallWithNobodyOnItBlowsAfterThirtyGameSeconds) {
-  pes::TimeUpCounters c;
-  EXPECT_EQ(FirstBlowTick(c, GroundedBall(), 10000), kJudgeRate * 30 + 1);
 }
 
 TEST(PesTimeUpJudge, ABallInTheAirResetsTheThirtySecondCount) {
@@ -458,88 +421,6 @@ TEST(PesTimeUpJudge, TheThirtySecondBlowClearsItsCountToo) {
   pes::TimeUpCounters c;
   ASSERT_EQ(FirstBlowTick(c, GroundedBall(), 10000), kJudgeRate * 30 + 1);
   EXPECT_EQ(FirstBlowTick(c, GroundedBall(), 10000), kJudgeRate * 30 + 1);
-}
-
-TEST(PesTimeUpJudge, ACarrierWhoIsNotMovingKeepsTheThirtySecondCount) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = GroundedBall();
-  in.carrier = true;
-  EXPECT_EQ(FirstBlowTick(c, in, 10000), kJudgeRate * 30 + 1);
-}
-
-TEST(PesTimeUpJudge, ARecentRingOneTouchResetsACarriedBallCount) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = GroundedBall();
-  in.carrier = true;
-  in.speed_mps = 5.0f;
-  in.ring1Word = 100;  // under 6 game-seconds: the carrier's count is reset every tick
-  EXPECT_EQ(FirstBlowTick(c, in, 3000), 0);
-}
-
-TEST(PesTimeUpJudge, TheAttackingBoxKeepsTheJudgeSilentOnAGroundBall) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = GroundedBall();
-  in.zoneSign = 1;
-  in.ballX_m = 52.0f;
-  EXPECT_EQ(FirstBlowTick(c, in, 2000), 0) << "the final block returns before the count";
-}
-
-TEST(PesTimeUpJudge, ARestartOfKindOneOnTheTouchBeforeBlowsAtOnce) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = GroundedBall();
-  in.second.restartKind = 1;
-  EXPECT_EQ(FirstBlowTick(c, in, 10), 1);
-}
-
-// --- the kind-0 touch: the out-of-zone pattern (FUN_14050B9B0 lines 202-231) ---
-
-TEST(PesTimeUpJudge, AnOutOfZonePairBlowsWhenTheNewestTouchIsOverThirtyFramesOld) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = GroundedBall();
-  in.newest.player = 3;  // team 0
-  in.newest.frame = 100;
-  in.second.player = 14;  // team 1
-  in.frame = 131;
-  EXPECT_EQ(FirstBlowTick(c, in, 10), 1);
-}
-
-TEST(PesTimeUpJudge, AThirtyFrameOldTouchPairDoesNotBlowOnTheOutOfZonePattern) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = GroundedBall();
-  in.newest.player = 3;
-  in.newest.frame = 100;
-  in.second.player = 14;
-  in.frame = 130;
-  EXPECT_EQ(FirstBlowTick(c, in, 10000), kJudgeRate * 30 + 1);
-}
-
-TEST(PesTimeUpJudge, ASecondTouchOfKindElevenToThirteenBlowsOnTheOutOfZonePattern) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = GroundedBall();
-  in.newest.player = 3;
-  in.second.player = 14;
-  in.second.kind = 12;
-  EXPECT_EQ(FirstBlowTick(c, in, 10), 1);
-}
-
-TEST(PesTimeUpJudge, APairOnOneTeamNeverBlowsOnTheOutOfZonePattern) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = GroundedBall();
-  in.newest.player = 3;
-  in.newest.frame = 100;
-  in.second.player = 5;  // team 0 as well
-  in.frame = 131;
-  EXPECT_EQ(FirstBlowTick(c, in, 10000), kJudgeRate * 30 + 1);
-}
-TEST(PesTimeUpJudge, TheOutOfZonePatternNeedsTheBallInTheNearHalf) {
-  pes::TimeUpCounters c;
-  pes::TimeUpInput in = GroundedBall();
-  in.newest.player = 3;
-  in.newest.frame = 100;
-  in.second.player = 14;
-  in.frame = 131;
-  in.ballX_m = 25.0f;  // beyond L/3: the pattern does not apply, so the 30 s count runs
-  EXPECT_EQ(FirstBlowTick(c, in, 10000), kJudgeRate * 30 + 1);
 }
 
 // --- the stoppage writer (FUN_14044CE80 step 4): LIMIT moves with F while stopped ---
