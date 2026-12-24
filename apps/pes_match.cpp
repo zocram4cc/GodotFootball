@@ -797,10 +797,19 @@ void pes_fn_141978560(PesState& s) { s.gpr[RAX] = 0; }
 void pes_fn_141AE8590(PesState& s) { s.gpr[RAX] = 1; }
 // 0x141489930 hands the middleware the ears, the camera's place and direction, once a frame (0x14143BDB0). Godot has its own.
 void pes_fn_141489930(PesState& s) {}
-// 0x141B34AD0 turns PES's clock into milliseconds. The match's random numbers start from it (0x1404357E0, 0x140441FC0), so in PES no two matches are the
-// same. The layer's clock stands still; this answers with the computer's, one value a run, or with the one asked for.
+// PES's clock, in ticks of 0.1 us (0x141B34AD0 makes milliseconds of them): the time of the match's frames, so that a run repeats. Its timers wait by
+// it, the crowd's cheer 250 ms after a goal among them.
+constexpr uint64_t kClockTicksPerS = 10'000'000, kClockFramesPerS = 60;
+void pes_fn_141B34A30(PesState& s) { s.gpr[RAX] = uint64_t(g_frame) * kClockTicksPerS / kClockFramesPerS; }
+// The match's random numbers start from the clock's milliseconds in these two calls (0x1404357E0, 0x140441FC0), so in PES no two matches are the same. Here they start from the
+// computer's clock, one value a run, or from the one asked for.
 uint64_t g_seed = 0;
-void pes_fn_141B34AD0(PesState& s) { s.gpr[RAX] = g_seed; }
+constexpr uint64_t kSeedReturns[] = {0x14043581A, 0x1404422A7};
+void pes_generated_141B34AD0(PesState& s);
+void pes_fn_141B34AD0(PesState& s) {
+  if (std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) != std::end(kSeedReturns)) s.gpr[RAX] = g_seed;
+  else pes_generated_141B34AD0(s);
+}
 void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);
