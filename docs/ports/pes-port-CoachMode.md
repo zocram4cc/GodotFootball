@@ -62,6 +62,8 @@ when no change is left (read, not seen). Nobody sees that menu here: it is close
 - Hurt, changes left: at that stoppage another man comes on in his place (`0x140523910`, `0x140521930`), a man for the field if the bench has no keeper.
 - Sent off, changes left: a man for the field makes way for the reserve keeper (`0x140523A10`, `0x140523210`). No reserve keeper: no change.
 - No change made: the game plan opens and is closed (`0x140444220`, only while the side has more than 7 men), the keeper is off, and two frames later one of the men on the pitch has the keeper's position (`0x140447B50`).
+- A second yellow sends the man off. A side with 6 men: three frames after the fifth has gone the match is over (period 10, stop reason 2), and the
+  after-match scenes follow; with 7 it goes on. The score stays what it was (seen 0:1 and 1:1); PES's 3-0 for it (pes-re-missing-systems.md 2.13) is OPEN.
 
 It takes 5 frames, any time in play, and counts at once; there is no need to wait for a stoppage. At a break PES does the same with 0x105001C and 0x105001E.
 An edit that writes what is there already leaves every man and the ball of the next 2,800 frames as they were.
