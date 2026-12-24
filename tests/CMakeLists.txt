@@ -59,6 +59,11 @@ target_link_options(pes_match_popups_test PRIVATE LINKER:--wrap=_Z16pes_fn_140E5
 target_link_libraries(pes_match_popups_test PRIVATE GTest::gtest_main)
 gtest_discover_tests(pes_match_popups_test)
 
+add_executable(pes_match_sound_test pes_match_sound_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_sound.cpp)
+target_include_directories(pes_match_sound_test PRIVATE ${CMAKE_SOURCE_DIR}/apps ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/pes/translated)
+target_link_libraries(pes_match_sound_test PRIVATE pesfmt GTest::gtest_main)
+gtest_discover_tests(pes_match_sound_test)
+
 add_executable(pes_match_coach_test pes_match_coach_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_coach.cpp)
 target_include_directories(pes_match_coach_test PRIVATE ${CMAKE_SOURCE_DIR}/apps ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/pes/translated)
 target_link_options(pes_match_coach_test PRIVATE LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState)
