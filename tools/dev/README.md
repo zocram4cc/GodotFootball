@@ -9,10 +9,9 @@ regenerates). A hit gives exactly what the uncached step gives; whatever cannot 
 (`translate/buildcache.py` has the keys and the validity rules).
 
 - **Objects** (`obj/<sha256>.o` under the cache root): one object per translation unit, keyed by the compiler, the flags, the TU's bytes and the bytes of every build-tree header it includes (transitively). A build compiles its TUs in parallel (`--cc-jobs`, default 4, across the whole run) and links them. A TU is shared across VAs with identical content. A hit touches its object; each run trims the directory to `OBJECT_CAP_BYTES` (4 GiB), least recently used first.
-- **Records** (`records/<key>/<digest>/`): `run.py`'s outputs for one VA (corpus, trace, addresses, aborts), keyed by the image, the spec, this VA's seed and bank files, `run.py`, the harness interpreter and the flags. Every file `run.py` opens is digested at the open, and a file that changed while the run was in flight leaves no record. A hit also needs every file the run read (its data files, the modules it loaded, the libraries it mapped) to hash as recorded, and every decode it took from `xlate` (`capstone_decode`, `CCMAP`) to recompute as recorded. `stubs.json` counts only through the models `run.py` installs (VA and `do`) and the specs' `stub_refs`, so an edit to any other entry keeps every record. A translator-only change (`xlate.py`, `flow.py`, `pdata.py`, `gen_translated.py`, the layer) hits; a change to anything `run.py` reads misses, and a change to `buildcache.py` misses everything (it is the recorder). Failed runs are never kept. Records are trimmed to `CORPUS_CAP_BYTES` (10 GiB), least recently used first.
+- **Records** (`records/<key>/<digest>/`): `run.py`'s outputs for one VA (corpus, trace, addresses, aborts), keyed by the image, the spec, this VA's seed and bank files, `run.py`, the harness interpreter and the flags. Every file `run.py` opens is digested at the open, and a file that changed while the run was in flight leaves no record. A hit also needs every file the run read (its data files, the modules it loaded, the libraries it mapped) to hash as recorded, and every decode it took from `xlate` (`capstone_decode`, `CCMAP`) to recompute as recorded. `stubs.json` counts only through the models `run.py` installs (VA and `do`) and the specs' `stub_refs`, so an edit to any other entry keeps every record. A translator-only change (`xlate.py`, `flow.py`, `pdata.py`, the layer) hits; a change to anything `run.py` reads misses, and a change to `buildcache.py` misses everything (it is the recorder). Failed runs are never kept. Records are trimmed to `CORPUS_CAP_BYTES` (10 GiB), least recently used first.
 - A layer header edit misses the objects of the TUs that include it and hits the corpus. To reset, delete
-  `<build>/<set>-check/cache`. The driver ends with `driver: cache corpus hit=N miss=M object compiled=N hit=N`.
-
+  the cache root. The driver ends with `driver: cache corpus hit=N miss=M object compiled=N hit=N`.
 
 ## Synthetic states: `translate/synth.py`
 
@@ -30,25 +29,13 @@ The same spec and seed write the same bytes. The spec is documented in the modul
   only the cases whose run enters that VA afterwards. `start: return` runs the capture's call to its return first.
 - `as` writes a static state as a call of another function (rv.entry_va) over the capture's memory, with no run.
 
-Retired scripts and their spec form:
-
-- `synth_call.py STATE OUT --entry VA --reg R=V --poke A=HEX`: `as` = VA, one `fields` entry per register (`type` `u32` for
-  `edx`, `r8d`) and one `hex` field per poke (`synth_members.py` builds these).
-- `synth_walk.py SRC OUT --entry VA [--hook-name N] [--patch-clear]`: `start: return`, `entry` = `stop` = VA, `hook` = N;
-  `--patch-clear` is the field `reg:rcx+0x3EC0` (u32, value 5). `--in-call` is the same spec with the default `start: call`.
-- `hdrsyn.py`, `chsyn.py`, `rootsyn2.py` (KickMotion scratch): emulated specs with `entry` = the builder, chooser or reader and
-  `reach` = the branch VA the draws must open, or `stop` = `entry` with the arguments as fields.
-- `synth_trapkind.py` and `synth_trajleaf.py` (RestingBall) write their states with `synth.py` (one-case specs of `as` + one `hex`
-  field per poke; `stop` for the walk to a callee). `synth_specs/` holds committed specs (`trap_dribble_start.json`). Not folded in
-  yet: `synth_press_order.py` (PressAI) and `synth_chooser.py` (KickMotion) keep their own case generators until those branches
-  land. Their list-entry writes need a repeat field.
-
-## Is the translation right: three checks, cheapest first
+## Is the translation right: four checks
 
 | check | what it proves | cost |
 |---|---|---|
-| `translate/insn_check.py --image PES_EXE --out-dir DIR` (ctest `translate_insn_check`) | every instruction form of the in-scope code, as `xlate.py` translates it, gives the registers, flags and memory the CPU gives | 20 s, no capture |
+| `translate/insn_check.py --image PES_EXE --out-dir DIR` (ctest `translate_insn_check`) | every instruction form of the layer's functions, as `xlate.py` translates it, gives the registers, flags and memory the CPU gives | 20 s, no capture |
 | `translate/native_replay.py check CAPTURE --lib libpestranslated.a [--job]` | every function one captured call reaches, run as PES's bytes and as the translated C++ from the same state, on the paths that call took | 20 s for 764 functions |
+| `translate/check_layer.sh LAYER` (ctest `pes_layer_answers_like_pes`, label `layer`) | the 4,020 functions of `diffharness/recorded.txt` in the built layer, against PES's bytes in the emulator | 10 min with kept answers |
 | `translate/snapdiff.py`, `driver.py` | one function per capture, in the emulator, with import models | 0.4 s a call |
 
 - `insn_check` comes first for a change to `xlate.py`: a wrong instruction there is wrong in every function, and neither the emulator
@@ -62,20 +49,16 @@ Retired scripts and their spec form:
   result, run PES against itself (both children native): it must be all identical.
 - A function "entered but not in the layer" is work left, not a failure: `grow_layer.py --exe PES_EXE ADDRESS` adds it.
 
-## Untranslated callees: survey, lister, hooks
+## Untranslated callees: survey mode (`GF_PES_SURVEY=<file>`)
 
-Three tools find what translated code reaches without a translation, before a cutover. Rule: **survey first, then translate
-the whole list in one batch** (one `gen_translated.py` regeneration, one gate). Never translate one callee per smoke.
+Lists what translated code reaches without a translation.
 
-### 1. Survey mode (`GF_PES_SURVEY=<file>`, runtime)
-
-- Off by default. An untranslated target aborts (`PES_DISPATCH_UNTRANSLATED`) after its recovery, if any, as before.
-- Set: every hit is counted and the run goes on. The recovery (`pes_dispatch_missing_handler`, GF's pre-cutover path for
-  that call) runs first when one is installed; it may not return. A call with no recovery has no effect.
-- A survey run never passes as a smoke: it exits **79** (`kPesSurveyExitCode`), with or without hits.
+- Off by default. An untranslated target aborts (`PES_DISPATCH_UNTRANSLATED`) after its recovery, if any.
+- Set: every hit is counted and the run goes on. The recovery (`pes_dispatch_missing_handler`) runs first when one is installed; it may not return. A call with no recovery has no effect.
+- A survey run exits **79** (`kPesSurveyExitCode`), with or without hits.
 - The list is rewritten at each new target and at exit, one line per target: `target hits first_frame caller_offset`.
   `first_frame` is the logic frame of the first hit. `caller_offset` is the return address into the calling function minus
-  the executable's load bias: `nm -C -n build/apps/gfsim_run` names the function that holds it (a translated `pes_fn_<VA>`
+  the executable's load bias: `nm -C -n build/apps/pes_match` names the function that holds it (a translated `pes_fn_<VA>`
   or GF code).
 - Memory no region holds is listed too: a read of it returns zero and a write is dropped, so it is a piece of PES state GF has not
   built. One line per code site and 4 KiB page: `miss read|write address width hits first_frame caller_offset`.
