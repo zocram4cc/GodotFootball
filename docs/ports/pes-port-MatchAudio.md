@@ -124,7 +124,7 @@ set `PES_REC`, `PES_FRAME_BYTES` (18300 here). `--sound-log` prints `SOUND frame
 
 ## PES's own decisions (24-12-26, development build with `PES_SOUND=1`)
 
-With `PES_SOUND` set, `pes_match` leaves PES's sound listener `0x14147F6D0` in its place instead of answering for it. In a match PES loads then (capture, `match 757 721`),
+The release build runs with it as well (2,849 frames, then its time was up; layer of 72,928). With `PES_SOUND` set, `pes_match` leaves PES's sound listener `0x14147F6D0` in its place instead of answering for it. In a match PES loads then (capture, `match 757 721`),
 PES loads its parts and banks, walks its own trees each frame and starts its cues. 4,780 frames, the entrance skipped, 66 cues, among them (C, seen):
 
 | who | cues |
@@ -144,3 +144,24 @@ PES loads its parts and banks, walks its own trees each frame and starts its cue
 - The conditions are 99 functions, 24 bytes a row from `0x142952DA8`, called by `0x14144A190`. 23 of them reach hidden code and answer "not so" (RE-APPROX,
   `kUnreadConditions`), `CheckPosession`, `CheckConditionForFoul`, `CheckOwnGoalScoreSideHistory` and `CheckPowewfulTeam` among them: cues that hang on those are missing or wrong.
 - A state saved without the listener (all of `states/`, `idle` too) cannot be used with it: the listener missed the match that was taken down (a fault in its first frame).
+
+**How to go on.** The listener is left out by default (`Sound` answers for it); only a program started with `PES_SOUND=1` has it. Development build, from a state whose
+match still has PES's own sound (the capture, not one of `states/`), orders `300 match 757 721` and `1000 skip` by `PES_COACH_PLAY`; it came to frame 4,780, where the time was
+up. What stopped it on the way, in the order met, and what stands there now:
+
+| stop | what it is | now |
+|---|---|---|
+| `0x1449BDBC0` | `0x141491440`, the chant's base name of a region | written from the table in memory and its caller |
+| `0x15B2B8790`, `0x15B2BA8A0` | `0x141E55E40`, `0x141E55E60`, questions about the competition | "no" |
+| owner state 0xD step 3 waits | the commentary's `rc_config.bin` in the folder `xxx` | read from the language the install has |
+| `0x14143D0A0` "leaves the image" | no hidden code: it calls a runtime function through the import table, which the emulator does not answer | translated with what it calls |
+| a floating-point fault a little later | the outside check, run by the emulator, leaves the control word (MXCSR) broken | 23 conditions answered "not so", `0x141489930` empty |
+
+So a floating-point fault in this build means: a hidden function was run. `break pes_fn_15ABC3522` in gdb stops in it, and the first `pes_fn_14...` below names it.
+
+Next: 1. write out the hidden conditions a match needs first (`CheckPosession`, `CheckConditionForFoul`, `CheckOwnGoalScoreSideHistory`) from the trees that ask them and their
+readable neighbours; 2. find where a cue is stopped and how loud it is; 3. what `+0x08` of the order points to; 4. compare the cues with those of `src/pes/sound_rules.*`
+for the same frames; 5. a state without a match saved with the listener on, in the place of `idle`.
+
+**Proposed for the frame (not added).** Up to 16 a frame: `struct MatchCue { char name[40]; uint32_t number; float volume; float place[3]; uint8_t has_place, stop; }`,
+beside a count. The number is the order's `+0x20`; place and stop only once 2 and 3 are answered.
