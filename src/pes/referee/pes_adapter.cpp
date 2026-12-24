@@ -23,6 +23,8 @@ enum { RAX = 0, RCX = 1 };
 constexpr uint64_t kMatchMain = 0x1436F3DC8, kMainBall = 0x40;
 constexpr uint64_t kJudgeHoldLeft = 0x10, kJudgeFouler = 0x14, kJudgeVictim = 0x18, kJudgeFoulKind = 0x28, kJudgeDiver = 0x48, kJudgeTeams = 0x3B8;
 constexpr uint64_t kJudgeBytes = 0x3C0;
+// Moments PES keeps for its replays; a foul that earns a late card has its own put in (by 0x1405103E0).
+constexpr uint64_t kJudgeReplays = 0x3C0, kReplaysMoments = 0x148, kMomentsBytes = 0xBC0;
 constexpr uint64_t kTeamsAnalysis = 0x18, kTeamsBallEvents = 0xE0, kAnalysisBallExpected = 0x2482C;
 constexpr uint64_t kTeamPlaceKinds = 0x4C00;
 constexpr int kGoalkeeper = 0, kVictimState3 = 3;  // INF: he holds the ball
@@ -116,4 +118,5 @@ void Advantage(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(14050FF50, Advantage, 1, {s.gpr[RCX], kJudgeBytes})
+PES_REPLACE_ANSWERS(14050FF50, Advantage, 1, {s.gpr[RCX], kJudgeBytes},
+                    {pes::At<uint64_t>(s.gpr[RCX] + kJudgeReplays) + kReplaysMoments, kMomentsBytes})
