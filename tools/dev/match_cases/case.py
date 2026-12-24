@@ -6,7 +6,7 @@ sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import sys,os,json,struct,subprocess,time
 import soak
 prog,state,orders,limit=sys.argv[1],sys.argv[2],sys.argv[3],float(sys.argv[4]); at=json.loads(subprocess.run([os.path.join(SCRATCH, 'layout')],capture_output=True,text=True).stdout)
-p=subprocess.Popen(['nice','-n','19',prog,state,os.environ['PES_EXE'],os.environ['PES21_ROOT'],'--one-match'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT if 0 else open(sys.argv[5],'w'),env={**os.environ,'PES_COACH_PLAY':orders})
+p=subprocess.Popen(['nice','-n','19',prog,state,os.environ['PES_EXE'],os.environ['PES21_ROOT'],'--one-match',*sys.argv[6:]],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT if 0 else open(sys.argv[5],'w'),env={**os.environ,'PES_COACH_PLAY':orders})
 mem=soak.Memory(p.pid); w=soak.Watch(at,mem); t=time.time(); left=False; last=None; num=0
 def look():
     G=mem(0x1436F3DC8,'Q'); MI=mem(G+0x270,'Q'); OW=mem(0x1437F89E0,'Q'); r=[]
