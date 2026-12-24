@@ -44,6 +44,7 @@ pes::DynamicWideParams Synthetic() {
   p.kSpringStepLimit = 0.005f;
   return p;
 }
+const auto p = Synthetic();
 constexpr float HALF_WIDTH_M = 34.0f;
 constexpr float HALF_LENGTH_M = 52.5f;  // PES FieldInfo +0x00 is 52.56; the GF pitch is 52.5 + line
 // The lift's time scale for the synthetic params: 60 / the 54 Hz reference the
@@ -53,7 +54,6 @@ constexpr float LIFT_SCALE = 60.0f / 54.0f;
 
 // t = 0 on the far touchline side (target z = -(W - marginUpper)), 1 on the near one.
 TEST(DynamicWide, BlendsFarToNearByTargetZ) {
-  const auto p = Synthetic();
   const float zoom = 1.0f, height = 0.0f;  // u = 0, h = 0
   auto far = pes::DynamicWideShot(p, zoom, height, -(HALF_WIDTH_M - p.marginUpper), HALF_WIDTH_M, LIFT_SCALE);
   EXPECT_FLOAT_EQ(far.record.fov, p.far.fov);
@@ -73,7 +73,6 @@ TEST(DynamicWide, BlendsFarToNearByTargetZ) {
 }
 
 TEST(DynamicWide, SlidersMoveFovPosYAndPan) {
-  const auto p = Synthetic();
   const float farZ = -(HALF_WIDTH_M - p.marginUpper);
   auto wide = pes::DynamicWideShot(p, 0.0f, 1.0f, farZ, HALF_WIDTH_M, LIFT_SCALE);  // u = 1, h = 1
   EXPECT_FLOAT_EQ(wide.record.fov, p.farFovZoomedOutDeg);
@@ -85,7 +84,6 @@ TEST(DynamicWide, SlidersMoveFovPosYAndPan) {
 }
 
 TEST(DynamicWide, PoseFollowsTheTargetFromThePositiveZTouchline) {
-  const auto p = Synthetic();
   auto shot = pes::DynamicWideShot(p, 1.0f, 0.0f, 0.0f, HALF_WIDTH_M, LIFT_SCALE);
   const float k = 1.0f;
   auto pose = pes::FramePose(shot, 10.0f, 0.0f, 0.0f, k, HALF_LENGTH_M, HALF_WIDTH_M);
@@ -254,7 +252,6 @@ TEST(DynamicWideInstall, ReproducesTheSecondLiveBroadcastSample) {
 // mulss (%rsi) then addss prev, divss (w+1)); its fixed point is raw, and at
 // w = 1 the camera moves half the remaining distance per frame.
 TEST(DynamicWideSmoothing, RecurrenceConvergesOnTheRawFocus) {
-  const auto p = Synthetic();
   pes::TargetSmoothing s(p);
   const pes::Vec3 raw{10.0f, 10.0f, 10.0f};
   s.Reset({0.0f, 0.0f, 0.0f});
@@ -280,7 +277,6 @@ TEST(DynamicWideSmoothing, RecurrenceConvergesOnTheRawFocus) {
 // reaches its cap (comiss 0x1408a3cd1 against .rdata 0x14259d634 = 10000), so
 // at w = 10000 the stored target must not move at all.
 TEST(DynamicWideSmoothing, AtTheWeightCapTheTargetDoesNotMove) {
-  const auto p = Synthetic();
   pes::TargetSmoothing s(p);
   s.Reset({0.0f, 0.0f, 0.0f});
   for (int i = 0; i < 120; ++i) s.Step({1.0f, 0.0f, 0.0f}, true);
@@ -293,7 +289,6 @@ TEST(DynamicWideSmoothing, AtTheWeightCapTheTargetDoesNotMove) {
 }
 
 TEST(DynamicWideSmoothing, WeightGrowsWhileMarginTimeIsActiveAndFallsBack) {
-  const auto p = Synthetic();
   pes::TargetSmoothing s(p);
   s.Reset({0.0f, 0.0f, 0.0f});
   for (int i = 0; i < 120; ++i) s.Step({1.0f, 0.0f, 0.0f}, true);
@@ -311,7 +306,6 @@ TEST(DynamicWideSmoothing, WeightGrowsWhileMarginTimeIsActiveAndFallsBack) {
 // (report CameraTargetRE item 2). Zero horizontal distance must not divide
 // by zero: the lead then collapses, so the focus passes through unchanged.
 TEST(DynamicWide, LeadPullsTheFocusTowardsTheBall) {
-  const auto p = Synthetic();
   const pes::Vec3 focus{30.0f, 2.0f, -8.0f}, ball{0.0f, 0.0f, 0.0f};
   const float a = std::sqrt(30.0f * 30.0f + 4.0f + 64.0f) / std::sqrt(30.0f * 30.0f + 64.0f);
   const float w = p.leadBlend * a;
@@ -333,7 +327,6 @@ TEST(DynamicWide, LeadPullsTheFocusTowardsTheBall) {
 // (L+1) - ((L+1) - X_limit)*k; zHi = (W+3) - ((W+3) - Z_max)*k; zLo =
 // -(W+3) - (-(W+3) - Z_min)*k.
 TEST(DynamicWide, ClampsBlendFromTheWideBoundsByK) {
-  const auto p = Synthetic();
   auto shot = pes::DynamicWideShot(p, 1.0f, 0.0f, 0.0f, HALF_WIDTH_M, LIFT_SCALE);
   constexpr float L = pesFieldHalfLength, W = pesFieldHalfWidth;
   const auto at = [&](float k, float z) { return pes::FramePose(shot, 1000.0f, z, 0.0f, k, L, W); };

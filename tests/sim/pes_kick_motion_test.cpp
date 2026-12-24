@@ -258,10 +258,10 @@ pes::SituationConstants SyntheticSituation() {
   c.tickRate = 54.0f, c.sixty = 60.0f, c.thousand = 1000.0f, c.turn157 = 157.5f, c.flightHi = 30.0f;
   return c;
 }
+const pes::SituationConstants sc = SyntheticSituation();
 
 TEST(PesKickMotion, AnOddTickTakesTheFirstMatchingSwapRowOnly) {
   const pes::KickMotionConstants k = Synthetic();
-  const pes::SituationConstants sc = SyntheticSituation();
   pes::KickWorld w;
   w.tickOdd = true;
   EXPECT_EQ(pes::KickRow(k, sc, 9, 1, 0, 0, 0.0f, false, false, nullptr), pes::kNoClipRow);
@@ -276,7 +276,6 @@ TEST(PesKickMotion, AnOddTickTakesTheFirstMatchingSwapRowOnly) {
 
 TEST(PesKickMotion, ThePassAndShotRowsSwapOnlyForTheirOwnRequest) {
   pes::KickMotionConstants k = Synthetic();
-  const pes::SituationConstants sc = SyntheticSituation();
   k.clip[size_t((5 * pes::kClipBands + 0) * pes::kClipSides + 0)] = 0x863;
   k.clip[size_t((6 * pes::kClipBands + 0) * pes::kClipSides + 0)] = 0x865;
   pes::KickWorld w;
@@ -290,7 +289,6 @@ TEST(PesKickMotion, ThePassAndShotRowsSwapOnlyForTheirOwnRequest) {
 // takes 0x875 at a walk on an even tick and 0x877 at a run; a ball beyond it takes 0x874.
 TEST(PesKickMotion, TheBallRowSplitsOnTheBallDistanceTheTickAndTheRunSpeed) {
   pes::KickMotionConstants k = Synthetic();
-  const pes::SituationConstants sc = SyntheticSituation();
   k.ballRange = 30000.0f, k.rangeDiv = 3600.0f, k.runKmh = 22.0f;
   k.clip[size_t((7 * pes::kClipBands + 0) * pes::kClipSides + 0)] = 0x809;
   const auto row = [&](const pes::KickWorld& w) { return pes::KickRow(k, sc, 9, 7, 0, 0, 0.0f, false, false, &w); };
@@ -307,7 +305,6 @@ TEST(PesKickMotion, TheBallRowSplitsOnTheBallDistanceTheTickAndTheRunSpeed) {
 // The lateral table swaps when the displacement in the player's heading frame reaches 19 km/h; the first-side table on the match side.
 TEST(PesKickMotion, TheLateralAndFirstSideTablesTakeTheirOwnGate) {
   pes::KickMotionConstants k = Synthetic();
-  const pes::SituationConstants sc = SyntheticSituation();
   k.swapLateral = {{200, 201}};
   k.swapFirstSide = {{210, 211}};
   k.clip[size_t((7 * pes::kClipBands + 0) * pes::kClipSides + 0)] = 200;
@@ -327,7 +324,6 @@ TEST(PesKickMotion, TheLateralAndFirstSideTablesTakeTheirOwnGate) {
 
 TEST(PesKickMotion, TheActionRowTakesItsAlternativeOnlyWithTheActionBit) {
   pes::KickMotionConstants k = Synthetic();
-  const pes::SituationConstants sc = SyntheticSituation();
   k.clip[size_t((7 * pes::kClipBands + 0) * pes::kClipSides + 0)] = 0x86E;
   pes::KickWorld w;
   EXPECT_EQ(pes::KickRow(k, sc, 9, 7, 0, 0, 0.0f, false, false, &w), 0x86E);
@@ -338,7 +334,6 @@ TEST(PesKickMotion, TheActionRowTakesItsAlternativeOnlyWithTheActionBit) {
 // PES's swap loop stops at the first row that matches, so a replacement that is itself a swap source is not swapped again.
 TEST(PesKickMotion, ASwapTableStopsAtTheFirstMatchingRow) {
   pes::KickMotionConstants k = Synthetic();
-  const pes::SituationConstants sc = SyntheticSituation();
   k.swapOddTick = {{100, 101}, {101, 102}};
   k.clip[size_t((7 * pes::kClipBands + 0) * pes::kClipSides + 0)] = 100;
   pes::KickWorld w;
@@ -359,7 +354,6 @@ TEST(PesKickMotion, AKindTableByteOfOneIsAHeaderAndTwoIsNot) {
 // FUN_14071E6F0's flag A mirrors the angle of the two angle-keyed kinds (0x77, 0x78).
 TEST(PesKickMotion, FlagAMirrorsTheAngleOfTheAngleKeyedKinds) {
   const pes::KickMotionConstants k = Synthetic();
-  const pes::SituationConstants sc = SyntheticSituation();
   const int plain = pes::KickRow(k, sc, 9, 0x77, 0, 0, 90.0f, false, false, nullptr);
   const int mirrored = pes::KickRow(k, sc, 9, 0x77, 0, 0, 90.0f, true, false, nullptr);
   EXPECT_NE(plain, mirrored);

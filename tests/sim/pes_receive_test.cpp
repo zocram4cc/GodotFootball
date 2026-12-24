@@ -36,6 +36,7 @@ pes::ReceiveConstants Synthetic() {
       .ballDistanceTableMaxSq_m2 = 100.0f, .receivingPointMargin_m = 0.163f};
   return c;
 }
+const auto c = Synthetic();
 
 constexpr float kFps = 54.0f;
 
@@ -113,7 +114,6 @@ TEST(PesReceiveLockout, TheGateCountsWholeFrames) {
 }
 
 TEST(PesReceiveShotThrough, AFastShotAtTheGoalIsLetThrough) {
-  const auto c = Synthetic();
   pes::ShotThroughInput in{.ownTeamShot = true, .ballX = 0.0f, .ballY = 0.0f, .ballVelX = 20.0f, .ballVelY = 0.0f, .goalX = 50.0f,
       .goalHalfWidth = pesGoalInnerHalfWidth};
   EXPECT_TRUE(pes::ShotRunsThrough(c, in));
@@ -137,7 +137,6 @@ TEST(PesReceiveShotThrough, AFastShotAtTheGoalIsLetThrough) {
 // --- PASS_GET (report §2, FUN_140931c60) ---
 
 TEST(PesReceivePassGet, TheTeamsPassTargetGoesToTheBall) {
-  const auto c = Synthetic();
   pes::PassGetInput in{};
   in.iAmPassTarget = true;
   EXPECT_TRUE(pes::PassGetSelected(c, in));
@@ -158,7 +157,6 @@ TEST(PesReceivePassGet, TheTeamsPassTargetGoesToTheBall) {
 // team's (stored) pass target faces the oncoming ball and I stand inside the
 // 3 m x 5 m capsule ahead of him, I take the ball without the team-mate scan.
 TEST(PesReceivePassGet, ArbitrationCapsuleRunsFromTheirTargetToMe) {
-  const auto c = Synthetic();
   pes::ArbitrationInput in{.otherTargetValid = true, .otherX = 0.0f, .otherY = 0.0f,
       .otherHeading_deg = 180.0f,  // he faces -x, the ball travels +x
       .ballHeading_deg = 0.0f, .myX = -4.0f,  // 4 m in front of him
@@ -180,7 +178,6 @@ TEST(PesReceivePassGet, ArbitrationCapsuleRunsFromTheirTargetToMe) {
 }
 
 TEST(PesReceivePassGet, ArbitrationSkipsTheTeamMateScan) {
-  const auto c = Synthetic();
   pes::PassGetInput in{.iAmPassTarget = true, .mateNearBallOwnsIt = true};
   EXPECT_FALSE(pes::PassGetSelected(c, in));
   in.arbitrationWins = true;
@@ -199,7 +196,6 @@ pes::FirstTouchInput OwnPass() {
 }
 
 TEST(PesReceiveFirstTouch, OwnTeamsPassWithAPlanIsTheFiveMetreTouch) {
-  const auto c = Synthetic();
   auto out = pes::ChooseFirstTouch(c, OwnPass(), kFps);
   EXPECT_EQ(out.kind, pes::TouchKind::kDirectional);
   EXPECT_FLOAT_EQ(out.heading_deg, 20.0f);
@@ -207,7 +203,6 @@ TEST(PesReceiveFirstTouch, OwnTeamsPassWithAPlanIsTheFiveMetreTouch) {
 }
 
 TEST(PesReceiveFirstTouch, NoPlanIsControlAlongTheBody) {
-  const auto c = Synthetic();
   auto in = OwnPass();
   in.hasPlannedDirection = false;
   auto out = pes::ChooseFirstTouch(c, in, kFps);
@@ -216,7 +211,6 @@ TEST(PesReceiveFirstTouch, NoPlanIsControlAlongTheBody) {
 }
 
 TEST(PesReceiveFirstTouch, AFreshFastOpponentBallIsAPlainTrap) {
-  const auto c = Synthetic();
   auto in = OwnPass();
   in.eventByMyTeam = false;
   in.eventAge_s = 26.0f / kFps;  // under int(54 * 50 / 100) = 27 frames
@@ -229,7 +223,6 @@ TEST(PesReceiveFirstTouch, AFreshFastOpponentBallIsAPlainTrap) {
 }
 
 TEST(PesReceiveFirstTouch, TurnClampLetsARunnerTurnNinetyAndAStandingManNone) {
-  const auto c = Synthetic();
   auto in = OwnPass();
   in.eventByMyTeam = false;
   in.eventAge_s = 0.4f;  // inside busyTime, past the interception age
@@ -261,7 +254,6 @@ TEST(PesReceiveFirstTouch, MyTeamsKickSkipsTheClampUnlessCheckMyBallPass) {
 }
 
 TEST(PesReceiveFirstTouch, TouchLineGuardStopsATurnIntoTheLine) {
-  const auto c = Synthetic();
   auto in = OwnPass();
   // Near the +y touch line, ball travelling +y, body facing -y, plan +y.
   in.posY = 33.0f;
@@ -274,7 +266,6 @@ TEST(PesReceiveFirstTouch, TouchLineGuardStopsATurnIntoTheLine) {
 }
 
 TEST(PesReceiveFirstTouch, APressingOrDelayingDefenderJustControlsIt) {
-  const auto c = Synthetic();
   auto in = OwnPass();
   in.pressOrDelay = true;
   EXPECT_EQ(pes::ChooseFirstTouch(c, OwnPass(), kFps).kind, pes::TouchKind::kDirectional);
@@ -293,7 +284,6 @@ TEST(PesReceiveGate, BallDistanceTableLimitIsTenMetres) {
 // nearest point to the receiver, pulled back onto the pitch along the line
 // from him when it lies more than the margin outside.
 TEST(PesReceivePassGet, ReceivingPointIsTheNearestPathPointClampedIn) {
-  const auto c = Synthetic();
   std::vector<pes::Point2> path = {{0, 0}, {5, 0}, {10, 0}, {15, 0}};
   auto p = pes::ReceivingPoint(c, path, {9, 3}, 52.5f, 34.0f);
   EXPECT_FLOAT_EQ(p.x, 10.0f);

@@ -115,6 +115,7 @@ pes::ContactConstants Synthetic() {
   k.riseAbilitySpan = 60.0f;
   return k;
 }
+const auto k = Synthetic();
 
 // A chest-on-chest hit from an opponent standing still while the self walks
 // into him at a pace no veto stops (facing apart, not both running).
@@ -137,7 +138,6 @@ TEST(PesContactParts, ClassesAndArms) {
 }
 
 TEST(PesContactLevel, DisplacementAxisWalksTheTable) {
-  const auto k = Synthetic();
   ContactInput in = Open();
   in.displacement_m = in.displacementLegs_m = 0.05f;
   EXPECT_EQ(pes::ContactLevel(k, in), 0);
@@ -164,7 +164,6 @@ TEST(PesContactLevel, ClosingSpeedAxisAndTheBodyForcedRow) {
 }
 
 TEST(PesContactModifiers, KeeperHandlingOpponent) {
-  const auto k = Synthetic();
   ContactInput in = Open();
   in.displacement_m = in.displacementLegs_m = 0.05f;
   in.oppAction = ContactAction::kKeeperHandle;  // 0.01 / 0.02
@@ -172,7 +171,6 @@ TEST(PesContactModifiers, KeeperHandlingOpponent) {
 }
 
 TEST(PesContactModifiers, FrontalStandingTackleAlwaysStaggers) {
-  const auto k = Synthetic();
   ContactInput in = Open();
   in.oppAction = ContactAction::kTackle;
   in.oppClipProgress = 0.8f;  // past half its clip -> mode 1
@@ -189,7 +187,6 @@ TEST(PesContactModifiers, FrontalStandingTackleAlwaysStaggers) {
 }
 
 TEST(PesContactModifiers, CommittedScalesUnlessSliding) {
-  const auto k = Synthetic();
   ContactInput in = Open();
   in.selfAction = ContactAction::kTackle;
   in.displacement_m = in.displacementLegs_m = 0.25f;  // body 0.1/0.3 -> level 1
@@ -201,7 +198,6 @@ TEST(PesContactModifiers, CommittedScalesUnlessSliding) {
 }
 
 TEST(PesContactModifiers, PushAwayWindowHardensTheThresholds) {
-  const auto k = Synthetic();
   ContactInput in = Open();
   in.displacement_m = in.displacementLegs_m = 0.25f;
   in.selfPushAway_s = 0.15f;  // 9 frames, inside 6..12: x3 -> 0.3/0.9
@@ -211,7 +207,6 @@ TEST(PesContactModifiers, PushAwayWindowHardensTheThresholds) {
 }
 
 TEST(PesContactJostle, HoldUpByPhysicalContact) {
-  const auto k = Synthetic();
   // T = 120 + 120 * clamp((Pc + 60 - Pj - 20) / 80) frames at 60.
   EXPECT_FLOAT_EQ(pes::JostleHoldUp_s(k, 70, 70), 3.0f);
   EXPECT_FLOAT_EQ(pes::JostleHoldUp_s(k, 30, 70), 2.0f);
@@ -219,7 +214,6 @@ TEST(PesContactJostle, HoldUpByPhysicalContact) {
 }
 
 TEST(PesContactJostle, HoldUpTimeoutStaggersTheCarrier) {
-  const auto k = Synthetic();
   ContactInput in = Open();
   in.oppAction = ContactAction::kJostle;
   in.selfOwnsBall = true;
@@ -230,13 +224,11 @@ TEST(PesContactJostle, HoldUpTimeoutStaggersTheCarrier) {
 }
 
 TEST(PesContactJostle, ShoulderThroughNeedsTheMargin) {
-  const auto k = Synthetic();
   EXPECT_FALSE(pes::ShoulderThrough(k, 75, 70));
   EXPECT_TRUE(pes::ShoulderThrough(k, 76, 70));
 }
 
 TEST(PesContactLevel, ReceivingClash) {
-  const auto k = Synthetic();
   ContactInput in = Open();
   in.selfAction = ContactAction::kOther;
   in.selfInHitWindow = true;
@@ -255,7 +247,6 @@ TEST(PesContactLevel, ReceivingClash) {
 }
 
 TEST(PesContactLevel, RunningCarrierIsOnlyStaggered) {
-  const auto k = Synthetic();
   ContactInput in = Open();
   in.closingSpeed_kmh = 35.0f;
   in.selfOwnsBall = true;
@@ -266,7 +257,6 @@ TEST(PesContactLevel, RunningCarrierIsOnlyStaggered) {
 }
 
 TEST(PesContactForcedFall, SlideLegOnTheShinFallsThroughVetoes) {
-  const auto k = Synthetic();
   ContactInput in = Open();
   in.oppAction = ContactAction::kSlide;
   in.selfBone = pes::kBoneLegL;
@@ -294,7 +284,6 @@ TEST(PesContactForcedFall, SlideLegOnTheShinFallsThroughVetoes) {
 }
 
 TEST(PesContactForcedFall, DisplacementBarsPerPart) {
-  const auto k = Synthetic();
   ContactInput in = Open();
   in.selfAction = in.oppAction = ContactAction::kLoco;  // veto 7 zeroes table levels
   in.displacement_m = 0.65f;
@@ -326,7 +315,6 @@ ContactInput Falling() {
 }
 
 TEST(PesContactVeto, V0ArmsAndLegBrushes) {
-  const auto k = Synthetic();
   ContactInput in = Falling();
   ASSERT_EQ(pes::ContactLevel(k, in), 3);
   in.selfBone = pes::kBoneUpperArmR;
@@ -359,7 +347,6 @@ TEST(PesContactVeto, V0ArmsAndLegBrushes) {
 }
 
 TEST(PesContactVeto, V1KickBeforeContactAndKeeperDistribution) {
-  const auto k = Synthetic();
   ContactInput in = Falling();
   in.oppAction = ContactAction::kKeeperDistribute;
   EXPECT_EQ(pes::ContactLevel(k, in), 0);
@@ -374,7 +361,6 @@ TEST(PesContactVeto, V1KickBeforeContactAndKeeperDistribution) {
 }
 
 TEST(PesContactVeto, V2AlreadyDownOrGettingUp) {
-  const auto k = Synthetic();
   ContactInput in = Falling();
   in.selfAction = ContactAction::kFall;
   EXPECT_EQ(pes::ContactLevel(k, in), 0);
@@ -384,7 +370,6 @@ TEST(PesContactVeto, V2AlreadyDownOrGettingUp) {
 }
 
 TEST(PesContactVeto, V3TackleBeforeItsContactFrame) {
-  const auto k = Synthetic();
   ContactInput in = Falling();
   in.oppAction = ContactAction::kTackle;
   in.oppBeforeContactFrame = true;
@@ -392,7 +377,6 @@ TEST(PesContactVeto, V3TackleBeforeItsContactFrame) {
 }
 
 TEST(PesContactVeto, V4TrapBeforeItsTouch) {
-  const auto k = Synthetic();
   ContactInput in = Falling();
   in.selfAction = ContactAction::kTrap;
   in.selfBeforeContactFrame = true;
@@ -400,7 +384,6 @@ TEST(PesContactVeto, V4TrapBeforeItsTouch) {
 }
 
 TEST(PesContactVeto, V5DodgeAwayFromATackle) {
-  const auto k = Synthetic();
   ContactInput in = Falling();
   in.selfAction = ContactAction::kDodge;
   in.closingSpeed_kmh = 70.0f;  // past the dodge's committed x2 thresholds
@@ -410,7 +393,6 @@ TEST(PesContactVeto, V5DodgeAwayFromATackle) {
 }
 
 TEST(PesContactVeto, V6OpponentRunningAway) {
-  const auto k = Synthetic();
   ContactInput in = Falling();
   in.oppAway_deg = 120.0f;
   in.oppSpeed_kmh = 20.0f;
@@ -420,7 +402,6 @@ TEST(PesContactVeto, V6OpponentRunningAway) {
 }
 
 TEST(PesContactVeto, V7RunnersAndAFinishedAction) {
-  const auto k = Synthetic();
   ContactInput in = Falling();
   in.selfAction = ContactAction::kLoco;
   EXPECT_EQ(pes::ContactLevel(k, in), 3);
@@ -432,7 +413,6 @@ TEST(PesContactVeto, V7RunnersAndAFinishedAction) {
 }
 
 TEST(PesContactVeto, V8SlowTouch) {
-  const auto k = Synthetic();
   ContactInput in = Open();
   in.displacement_m = in.displacementLegs_m = 0.35f;
   in.relativeSpeed_kmh = 7.0f;  // < 8, facing apart: allowed
@@ -459,7 +439,6 @@ TEST(PesContactVeto, V8SlowTouch) {
 }
 
 TEST(PesContactMeasure, DisplacementAndClosingSpeed) {
-  const auto k = Synthetic();
   auto d = pes::TrackedDisplacement(k, 0.3f, 0.4f, 0.0f, 0.1f, false);
   EXPECT_NEAR(d.part0_m, std::sqrt(0.09f + 0.09f), 1e-5f);
   EXPECT_NEAR(d.legs_m, 0.5f, 1e-5f);
@@ -483,7 +462,6 @@ pes::DirectTriggerInput Near() {
 }
 
 TEST(PesContactDirect, SlideFootAtTheHeadFalls) {
-  const auto k = Synthetic();
   auto in = Near();
   in.oppAction = ContactAction::kTackle;
   in.oppFootToSelfHead_m = 0.05f;
@@ -499,7 +477,6 @@ TEST(PesContactDirect, SlideFootAtTheHeadFalls) {
 }
 
 TEST(PesContactDirect, StudsOnARunningCarrier) {
-  const auto k = Synthetic();
   auto in = Near();
   in.selfOwnsBall = true;
   in.oppAction = ContactAction::kTackle;
@@ -518,7 +495,6 @@ TEST(PesContactDirect, StudsOnARunningCarrier) {
 }
 
 TEST(PesContactDirect, FeintRunCutTripsTheManBehind) {
-  const auto k = Synthetic();
   auto in = Near();
   in.selfFeintBeforeContact = true;
   in.selfMoveVsHeading_deg = 20.0f;
@@ -533,7 +509,6 @@ TEST(PesContactDirect, FeintRunCutTripsTheManBehind) {
 }
 
 TEST(PesContactDirect, StandingTackleAtItsContactFrame) {
-  const auto k = Synthetic();
   auto in = Near();
   in.oppAction = ContactAction::kTackle;
   in.oppStandingTackleKind1 = true;
@@ -547,7 +522,6 @@ TEST(PesContactDirect, StandingTackleAtItsContactFrame) {
 }
 
 TEST(PesContactDirect, PushAwayStudTrip) {
-  const auto k = Synthetic();
   auto in = Near();
   in.oppPushAway_s = 0.15f;  // 9 frames
   in.headingDelta_deg = 20.0f;
@@ -579,7 +553,6 @@ TEST(PesContactJostle, PushAwayStartsBesideTheDribbler) {
 }
 
 TEST(PesContactLevel, LevelToReaction) {
-  const auto k = Synthetic();
   EXPECT_EQ(pes::ReactionForLevel(k, 0), pes::ContactReaction::kNone);
   EXPECT_EQ(pes::ReactionForLevel(k, 1), pes::ContactReaction::kStagger);
   EXPECT_EQ(pes::ReactionForLevel(k, 2), pes::ContactReaction::kStagger);
@@ -595,7 +568,6 @@ pes::BalanceGaugeInput SideBySide() {
 }
 
 TEST(PesContactGauge, RefillsAndCaps) {
-  const auto k = Synthetic();
   pes::BalanceGaugeInput in;
   // 1000 / (4 * 10) = 25 per frame.
   EXPECT_EQ(pes::UpdateBalanceGauge(k, in, 500, 10), 525);
@@ -603,7 +575,6 @@ TEST(PesContactGauge, RefillsAndCaps) {
 }
 
 TEST(PesContactGauge, DrainsShoulderToShoulder) {
-  const auto k = Synthetic();
   auto in = SideBySide();
   // a = 0.5: T = 2 s -> -1000 / (int)(20.5) = -50.
   EXPECT_EQ(pes::UpdateBalanceGauge(k, in, 500, 10), 450);
@@ -617,7 +588,6 @@ TEST(PesContactGauge, DrainsShoulderToShoulder) {
 }
 
 TEST(PesContactGauge, NoDrainOutsideTheSideBySideWindow) {
-  const auto k = Synthetic();
   auto in = SideBySide();
   in.partnerBearing_deg = 30.0f;
   EXPECT_EQ(pes::UpdateBalanceGauge(k, in, 500, 10), 525);
@@ -630,7 +600,6 @@ TEST(PesContactGauge, NoDrainOutsideTheSideBySideWindow) {
 }
 
 TEST(PesContactPlayback, RatesByBalance) {
-  const auto k = Synthetic();
   // b = clamp((B - 40) / 60): stagger 0.9 + 0.2 b^2, rise 0.8 (1 - b) + 1.2 b.
   EXPECT_FLOAT_EQ(pes::StaggerRate(k, 40), 0.9f);
   EXPECT_FLOAT_EQ(pes::StaggerRate(k, 70), 0.95f);

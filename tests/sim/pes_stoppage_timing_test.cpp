@@ -80,6 +80,7 @@ pes::StoppageConstants Synthetic() {
   k.sceneGate_s = 3.0f;
   return k;
 }
+const auto k = Synthetic();
 
 constexpr int kFoulHoldKind = 1;
 constexpr int kOutOfPlayHoldKind = 5;
@@ -87,20 +88,17 @@ constexpr int kOutOfPlayHoldKind = 5;
 }  // namespace
 
 TEST(PesStoppageTiming, AFoulHoldsFiveSeconds) {
-  const auto k = Synthetic();
   // docs/re/pes-re-foul-choreography.md 9.2: 272 live frames = 5.04 s, no scene.
   EXPECT_EQ(FoulSequence::HoldEndsAt_ms(0, k, false, kFoulHoldKind) - 0, 5000u);
 }
 
 TEST(PesStoppageTiming, AnOutOfPlayStopHoldsTwentyFiveHundredths) {
-  const auto k = Synthetic();
   // 9.3: live 135-140 frames = 2.5 s for every 0xb stop, offside included.
   EXPECT_EQ(FoulSequence::HoldEndsAt_ms(0, k, false, kOutOfPlayHoldKind) - 0, 2500);
   EXPECT_EQ(FoulSequence::HoldEndsAt_ms(0, k, true, kOutOfPlayHoldKind) - 0, 5000);
 }
 
 TEST(PesStoppageTiming, APlayerDownAddsTwentyFiveHundredths) {
-  const auto k = Synthetic();
   // 9.3: base + 2.5 s (0x14259bde4) while FUN_1404441d0 reports a man down.
   const unsigned long upright = FoulSequence::HoldEndsAt_ms(0, k, false, kOutOfPlayHoldKind);
   const unsigned long down = FoulSequence::HoldEndsAt_ms(0, k, true, kOutOfPlayHoldKind);
@@ -108,7 +106,6 @@ TEST(PesStoppageTiming, APlayerDownAddsTwentyFiveHundredths) {
 }
 
 TEST(PesStoppageTiming, TheWholeBracketMatchesTheLiveStop) {
-  const auto k = Synthetic();
   // 9.6's measured ordinary foul: stop -> armed 407 frames = 7.54 s, of which
   // the hold is 272, the wipe + UI 16, the teleport 40, the fade-in 59 and the
   // tail 18. GF models hold (5.0 s) + wipe (0.1 s) as the prepare, and keeps
@@ -122,7 +119,6 @@ TEST(PesStoppageTiming, TheWholeBracketMatchesTheLiveStop) {
 }
 
 TEST(PesStoppageTiming, OffsideHoldsTwentyFiveHundredthsNotPesSevenSeconds) {
-  const auto k = Synthetic();
   // 9.9 killed "offside hold = 3.0 s": 3.0 s is only for `MI+0x1588 == 1`,
   // which this engine never produces. The measured 275-frame offside stop is
   // a 2.5 s hold plus the restart tail, not the seven seconds GF ran.
@@ -132,14 +128,12 @@ TEST(PesStoppageTiming, OffsideHoldsTwentyFiveHundredthsNotPesSevenSeconds) {
 }
 
 TEST(PesStoppageTiming, AScenceGateIsThreeSeconds) {
-  const auto k = Synthetic();
   // 9.2: `fps*3/env+0x5c` frames, the 3x compiled into address arithmetic.
   EXPECT_NEAR(k.sceneGate_s, 3.0f, 1e-6);
   EXPECT_NEAR(std::sqrt(k.judgeApproachSq_m2), 4.0f, 1e-5);
 }
 
 TEST(PesStoppageTiming, ScheduleIsSelfConsistent) {
-  const auto k = Synthetic();
   EXPECT_TRUE(FoulSequence::ScheduleIsConsistent());
   EXPECT_GT(FoulSequence::RestartPrepareAt_ms(0, k, false, kFoulHoldKind),
             FoulSequence::HoldEndsAt_ms(0, k, false, kFoulHoldKind));

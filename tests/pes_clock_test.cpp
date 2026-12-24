@@ -27,6 +27,7 @@ pes::PesClockConstants FakeConstants() {
       .matchSpeedBase = 90.0f};  // .rdata 0x14259be5c
   return c;
 }
+const pes::PesClockConstants c = FakeConstants();
 
 // The install's constants, or a skip: the gate's thresholds are PES's own.
 std::optional<pes::PesClockConstants> InstallConstants() {
@@ -101,7 +102,6 @@ TEST(PesPeriodRecord, StoredStampReadsBackAndTheRingAdvances) {
 // --- the clock: play and stoppage (docs/re/pes-re-clock-live.md 8, live OBS) ---
 
 TEST(PesMatchSpeed, TheStampMovesOneHundredOverTheMatchMinutesPerFrame) {
-  const pes::PesClockConstants c = FakeConstants();
   // A6Writers 6: 90 * E60 * E5C * (60 / 54) / E58. At E58 = 10, the live match, that is 10 a frame.
   EXPECT_FLOAT_EQ(pes::PesUnitsPerFrame(c, 10.0f), 10.0f);
   pes::PeriodRecord periodRecord;
@@ -119,7 +119,6 @@ TEST(PesMatchSpeed, TheStampMovesOneHundredOverTheMatchMinutesPerFrame) {
 // A stoppage freezes the stamp and adds half a unit per logic frame to F; live
 // F rose 19.5 over 39 frames in state 2 (OBS).
 TEST(PesClock, AStoppageHoldsTheStampAndAddsHalfAUnitPerFrame) {
-  const pes::PesClockConstants c = FakeConstants();
   for (float minutes : {5.0f, 10.0f}) {
     pes::PeriodRecord periodRecord;
     pes::PesClock clock(c, minutes, periodRecord);
@@ -293,7 +292,6 @@ TEST(PesClock, DisplayWrapsTheMinuteAtSixty) {
 // --- stoppage: the linear formula, evaluated once at half end (report 3.2) ---
 
 TEST(PesClock, AddedTimeIsElapsedSecondsTimesRate) {
-  const pes::PesClockConstants c = FakeConstants();
   EXPECT_EQ(pes::AddedTimeUnits(c, pes::e_AddedTimePhase_2ndHalf, 100.0f, 7), 0.0) << "no tier bonus";
   EXPECT_EQ(pes::AddedTimeUnits(c, pes::e_AddedTimePhase_2ndHalf, 100.0f, 4), 720000);
   EXPECT_EQ(pes::AddedTimeUnits(c, pes::e_AddedTimePhase_2ndHalf, 100.0f, 2), 360000);
@@ -304,7 +302,6 @@ TEST(PesClock, AddedTimeIsElapsedSecondsTimesRate) {
 
 // The tier gates are 1..2, 3..6 and everything else (report 3.2's branching).
 TEST(PesClock, AddedTimeTierGatesAreExact) {
-  const pes::PesClockConstants c = FakeConstants();
   for (int tier : {0, 7, 8, 100}) {
     EXPECT_EQ(pes::AddedTimeUnits(c, pes::e_AddedTimePhase_2ndHalf, 100.0f, tier), 0.0)
         << "2nd-half tier " << tier;
@@ -327,7 +324,6 @@ TEST(PesClock, AddedTimeTierGatesAreExact) {
 
 // Extra time adds less stoppage than the second half (report 3.2).
 TEST(PesClock, ExtraTimeAddsLessThanASecondHalf) {
-  const pes::PesClockConstants c = FakeConstants();
   EXPECT_DOUBLE_EQ(pes::AddedTimeUnits(c, pes::e_AddedTimePhase_ExtraTime, 100.0f, 4),
                    0.5 * pes::AddedTimeUnits(c, pes::e_AddedTimePhase_2ndHalf, 100.0f, 4));
   EXPECT_DOUBLE_EQ(pes::AddedTimeUnits(c, pes::e_AddedTimePhase_ExtraTime, 100.0f, 2),
@@ -337,7 +333,6 @@ TEST(PesClock, ExtraTimeAddsLessThanASecondHalf) {
 // Report 3.1: the fourth official's board. Whole game-minutes, never zero once
 // any time at all was lost, and clamped to the nine the HUD shows.
 TEST(PesClock, AnnouncedAddedMinutesRoundUpAndClampToNine) {
-  const pes::PesClockConstants c = FakeConstants();
   EXPECT_EQ(pes::AnnouncedAddedMinutes(c, pes::e_AddedTimePhase_2ndHalf, 0.0f, 7), 0);
   // Tier 7 earns no bonus at all, so the board reads zero however long the
   // half ran: PES's 9000/s term is the clock's own value, already spent.
@@ -550,7 +545,6 @@ TEST(PesTimeUpJudge, TheOutOfZonePatternNeedsTheBallInTheNearHalf) {
 // --- the stoppage writer (FUN_14044CE80 step 4): LIMIT moves with F while stopped ---
 
 TEST(PesClock, TheStoppageLimitTakesHalfAUnitPerFrameAndCapsAt21600) {
-  const pes::PesClockConstants c = FakeConstants();
   pes::PeriodRecord periodRecord;
   pes::PesClock clock(c, kMatchMinutes, periodRecord);
   clock.SetPhase(e_MatchPhase_1stHalf);
@@ -562,7 +556,6 @@ TEST(PesClock, TheStoppageLimitTakesHalfAUnitPerFrameAndCapsAt21600) {
 }
 
 TEST(PesClock, TheStoppageLimitMovesOnlyWhileStoppedInAClockPeriod) {
-  const pes::PesClockConstants c = FakeConstants();
   pes::PeriodRecord periodRecord;
   pes::PesClock clock(c, kMatchMinutes, periodRecord);
   clock.SetPhase(e_MatchPhase_1stHalf);
@@ -612,7 +605,6 @@ TEST(PesClockInstall, ConstantsComeFromTheExe) {
 // --- the breaks and the whistle (A6Writers 5): each whistle hands the record to its break ---
 
 TEST(PesPeriodWhistle, TheHalfTimeWhistleHandsOverToTheBreakWhateverTheScore) {
-  const pes::PesClockConstants c = FakeConstants();
   for (bool level : {false, true}) {
     pes::PeriodRecord periodRecord;
     pes::PesClock clock(c, kMatchMinutes, periodRecord);
@@ -623,7 +615,6 @@ TEST(PesPeriodWhistle, TheHalfTimeWhistleHandsOverToTheBreakWhateverTheScore) {
 }
 
 TEST(PesPeriodWhistle, ATiedSecondHalfHandsOverToTheExtraTimeBreakAndAnUntiedOneToFullTime) {
-  const pes::PesClockConstants c = FakeConstants();
   pes::PeriodRecord tiedRecord;
   pes::PesClock tied(c, kMatchMinutes, tiedRecord);
   tied.SetPhase(e_MatchPhase_2ndHalf);
@@ -637,7 +628,6 @@ TEST(PesPeriodWhistle, ATiedSecondHalfHandsOverToTheExtraTimeBreakAndAnUntiedOne
 }
 
 TEST(PesPeriodWhistle, ATiedSecondExtraTimeHandsOverToTheShootOutBreakAndAnUntiedOneToFullTime) {
-  const pes::PesClockConstants c = FakeConstants();
   pes::PeriodRecord tiedRecord;
   pes::PesClock tied(c, kMatchMinutes, tiedRecord);
   tied.SetPhase(e_MatchPhase_2ndExtraTime);
@@ -651,7 +641,6 @@ TEST(PesPeriodWhistle, ATiedSecondExtraTimeHandsOverToTheShootOutBreakAndAnUntie
 }
 
 TEST(PesPeriodWhistle, TheExtraTimeFirstHalfHandsOverToItsBreakWhateverTheScore) {
-  const pes::PesClockConstants c = FakeConstants();
   for (bool level : {false, true}) {
     pes::PeriodRecord periodRecord;
     pes::PesClock clock(c, kMatchMinutes, periodRecord);
@@ -663,7 +652,6 @@ TEST(PesPeriodWhistle, TheExtraTimeFirstHalfHandsOverToItsBreakWhateverTheScore)
 
 // A level match, whistle by whistle: the phase change starts each period after its break.
 TEST(PesPeriodWhistle, ALevelMatchRunsThroughEveryBreak) {
-  const pes::PesClockConstants c = FakeConstants();
   pes::PeriodRecord periodRecord;
   pes::PesClock clock(c, kMatchMinutes, periodRecord);
   clock.SetPhase(e_MatchPhase_1stHalf);
@@ -687,7 +675,6 @@ TEST(PesPeriodWhistle, ALevelMatchRunsThroughEveryBreak) {
 
 // PES's break has no clock: its stamp, F and LIMIT hold, and it is never past its length.
 TEST(PesBreak, ABreakHasNoClock) {
-  const pes::PesClockConstants c = FakeConstants();
   pes::PeriodRecord periodRecord;
   pes::PesClock clock(c, kMatchMinutes, periodRecord);
   clock.SetPhase(e_MatchPhase_1stHalf);

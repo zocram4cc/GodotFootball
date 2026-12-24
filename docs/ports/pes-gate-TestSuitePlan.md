@@ -171,6 +171,10 @@ The words most cases of a suite share are in one request (`StepLoopRequest`, `Ru
 
 `pes_movestep_test.cpp`: the 21 `LocomotionStyle` cases are one table, so are the 12 `AccelerationRamp` cases; each row is named after its case and starts from a fresh host. `MoveFill` cases take their request from `Fill(command)`. 1,936 -> 1,726 lines, 126 -> 95 tests, 1,050 assertions evaluated before and after.
 
+### Group 13: a file's constants stand once
+
+28 files built the same constants (or the same pitch, or rows) at the top of each case, 4 to 32 times a file; they stand once at file scope now. A `BallState` is written as one initialiser. Lines under `tests/`: 62,972 -> 62,593. The 810 tests and 3,080 assertions of these files are the same text as before; all were run, and only `PesAnimeAction.ABallActionIsNeverTakenForMovementOrForTheTrapItself` is red (below).
+
 ## The action ids of a kicking body: taken out again
 
 `4cd1f2db4` gave a GF body in a pass, shot, slide, tackle or keeper clip PES's own action id instead of MOVE. It turned `PesAnimeAction.ABallActionIsNeverTakenForMovementOrForTheTrapItself` green and six match cases red. Proof: the same tree (`7f91a9fb4`) built once with and once without that change of `src/sim/onthepitch/pestrapactor.cpp`.
