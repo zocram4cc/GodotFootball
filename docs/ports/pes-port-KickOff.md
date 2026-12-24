@@ -74,6 +74,11 @@ is not known. A run that reaches one now stops with "leaves PES's image", with t
   Of the functions in `recorded.txt`, the 95 that enter packed code directly still answer bit for bit like the emulator; the other 3,925 have not been compared since.
 - An address outside PES's code ended in an endless loop; it is named now.
 
+- **The seed reached no player (solved 24-12-26, C).** With `idle_snd`, 757-721, seeds 1 and 2 played the same match to the last bit up to frame 6500: only two of PES's six
+  places that start random numbers from the clock got the seed, and the clock here counts frames. Now all six get it, and the program's own generator (`*0x1437066A8`, the men's
+  condition for the day), which comes with a saved state, starts from it too. Seeds 1 and 2 differ from frame 1147, one seed played twice does not, and without `--seed` every
+  start is another match.
+
 ## 5. Run
 
 State directory: that of `pes-port-MatchInGf.md` 5, `start.txt` with these lines more. Build with `PES_EMULATE`; every change of the owner's state is printed.
