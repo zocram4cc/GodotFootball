@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A `ret` of the packer's code that pops a word below the slot its function was entered with is a jump, wherever it leads: also to an address
-that happens to lie behind a call instruction. pes_packed_ret (pes_dispatch.hpp) takes such an address for the return to C++ and leaves the
-function in the middle, with rsp and the saved registers inside its frame.
+that happens to lie behind a call instruction (pes_packed.hpp). Taken for the return to C++, it leaves the function in the middle, with rsp and
+the saved registers inside its frame.
 
 Synthetic image: F saves a register and jumps with `push T; ret`, T behind the bytes of `call rax`. A second F reaches the same jump through
 another piece G, which is entered deeper than F was: the depth that counts is F's, not the piece's.

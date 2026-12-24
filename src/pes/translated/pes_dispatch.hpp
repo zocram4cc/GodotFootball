@@ -19,9 +19,7 @@ PesDispatch pes_dispatch_lookup(uint64_t t);
 // Returns only in a GF_PES_SURVEY run (pes_survey.hpp); otherwise it aborts.
 void pes_dispatch_missing(uint64_t t);
 
-// ---- `ret` in the packer's code (.impdata) ----
-// The packer jumps with `push target; ... ret` and calls with `push back; push target; ret`: the word at [rsp] is an address of the code it
-// chose. A word behind a call instruction (E8 rel32, or FF /2 of 2 to 7 bytes) is the return address of a translated CALL.
+// ---- PES's code ----
 inline constexpr uint64_t kPesCodeLow = 0x140001000, kPesCodeHigh = 0x15B952000;  // .text to the end of .impdata
 
 // The bytes before a return address are a CALL that ends exactly there: E8 to an address in PES's code, or FF /2 of that length.
@@ -40,20 +38,6 @@ inline bool pes_behind_call(const PesState& s, uint64_t t) {
     if (n == 2 + sib + displacement) return true;
   }
   return false;
-}
-// Runs what such a `ret` enters, and what that returns to in turn, until the return address of a translated CALL (or, at the entry depth, a
-// word that is no code: a root call from GF leaves a stale one) is on top. A target the layer lacks is named, not taken for a return.
-inline void pes_packed_ret(PesState& s, uint64_t entry_rsp) {
-  for (;;) {
-    const uint64_t t = s.rd(s.gpr[4], 8);
-    // GF's own states hold PES's data, not its code: nothing can be read behind `t` there, and the entry depth alone ends the chain.
-    const bool code = t >= kPesCodeLow && t < kPesCodeHigh && s.rd(t - 8, 8) != 0;
-    if (code ? pes_behind_call(s, t) : t == 0 || s.gpr[4] == entry_rsp) return;
-    s.gpr[4] += 8;
-    const PesDispatch d = pes_dispatch_lookup(t);
-    if (!d.fn) return pes_dispatch_missing(t);
-    d.fn(s);
-  }
 }
 extern void (*pes_dispatch_missing_handler)(uint64_t);
 // THROW_DISPATCH: pes_dispatch_missing throws `PesDispatchMissing` while a handler is set (tests); never set in production.
