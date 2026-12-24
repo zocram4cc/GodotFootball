@@ -15,6 +15,9 @@ void play_in(PesState& s) __asm__("__wrap__Z16pes_fn_140E8FAF0R8PesState");
 // PES's own.
 void pes_fn_140E5A870(PesState&) {}
 void pes_fn_140E8FAF0(PesState&) {}
+void pes_fn_140E508C0(PesState&) {}
+void pes_fn_140E534E0(PesState&) {}
+void pes_fn_140E8E920(PesState&) {}
 
 namespace {
 
@@ -46,7 +49,7 @@ class Popups : public testing::Test {
     Set(at + 0x18, text.size() < 16 ? 15 : text.size());
   }
   uint64_t Holder(uint64_t type, const std::string& name) {
-    const uint64_t node = New(0x160);
+    const uint64_t node = New(0x180);  // to the end of a container's children (+0x178)
     Set(node, type);
     Name(node + 0x18, name);
     return node;
