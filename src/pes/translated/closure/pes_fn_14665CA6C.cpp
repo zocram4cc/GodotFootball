@@ -51,9 +51,6 @@ void pes_fn_14665CA6C(PesState& s) {
   { uint64_t _a = (uint64_t)(((uint64_t)(uint32_t)s.gpr[6])), _n = 14ULL & 31ULL, _k = _n % 32, _r = _k ? ((_a >> _k) | (_a << (32 - _k))) & 0xFFFFFFFFULL : _a; if (_n) { s.cf = ((_r >> 31) & 1); } if (_n == 1) { s.of = (((_r >> 31) & 1) ^ ((_r >> 30) & 1)); } s.gpr[6] = (uint64_t)(uint32_t)(_r); }
   if (s.cond("p")) { pes_fn_14CB479E4(s); return; }
   { uint64_t _t = (uint64_t)(s.rd(((s.gpr[4])), 8)); s.wr(((s.gpr[4])), (uint64_t)(s.gpr[1]), 8); s.gpr[1] = (uint64_t)(_t); }
-  { uint64_t _t = s.rd(s.gpr[4], 8);
-    if (s.gpr[4] != _entry_rsp && _t != 0) { s.gpr[4] += 8; PesDispatch _d = pes_dispatch_lookup(_t);
-      if (_d.fn == 0) pes_dispatch_missing(_t);
-      else _d.fn(s); } }
+  pes_packed_ret(s, _entry_rsp);
   return;
 }

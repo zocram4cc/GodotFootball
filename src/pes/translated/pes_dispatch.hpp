@@ -46,7 +46,8 @@ inline bool pes_behind_call(const PesState& s, uint64_t t) {
 inline void pes_packed_ret(PesState& s, uint64_t entry_rsp) {
   for (;;) {
     const uint64_t t = s.rd(s.gpr[4], 8);
-    const bool code = t >= kPesCodeLow && t < kPesCodeHigh;
+    // GF's own states hold PES's data, not its code: nothing can be read behind `t` there, and the entry depth alone ends the chain.
+    const bool code = t >= kPesCodeLow && t < kPesCodeHigh && s.rd(t - 8, 8) != 0;
     if (code ? pes_behind_call(s, t) : t == 0 || s.gpr[4] == entry_rsp) return;
     s.gpr[4] += 8;
     const PesDispatch d = pes_dispatch_lookup(t);
