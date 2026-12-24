@@ -16,9 +16,13 @@ referee waves play on if
 3. he gets there no later than the other side's man. Once the ball has travelled three metres since it was last played, both are measured to
    where it is expected, and its way so far counts against the side that fouled.
 
-How long an advantage lasts and when it is called back (`0x14050B490`, `0x1405105C0`) is still translated code.
+The whole tick of the judge (`0x14050B490`) is here: an advantage lasts 4 seconds, twice as fast while the fouled side has the ball, a second less for
+each pass; it is called back when the other side has the ball or wins the race to it; the whistle waits for a shot; a goal beats the foul.
 
-Proof: `pes_match_check` runs PES's function and ours one after the other and compares the answer and what they leave
-([developing](../../../docs/developing.md)). A real foul that was whistled: 43 calls, 0 differ, but none got as far as who is nearer the ball. So a
-development harness (not in the repository) put random situations into the running match's memory at each of those calls: 0 of 17,200 differ, 3,034
-of them waved on, and every line here ran. Evidence: [pes-re-duels-fouls](../../../docs/re/pes-re-duels-fouls.md), section 3.
+Proof: `pes_match_check` runs PES's function and ours one after the other ([developing](../../../docs/developing.md)): 0 of 3,024 calls differ in play,
+with an advantage waved on. A development harness (not in the repository) put random situations into a running match's memory: 0 of 114,000 differ,
+and every line here ran. Three stretches of play (1,300 frames with that advantage, two of 2,500) are the same with PES's judge and
+with ours, byte for byte; the two longer ones were run before the last correction (offside and the ball over the goal line).
+
+What a whistle or the ball out of play writes down: [restart](../restart/README.md).
+Evidence: [pes-re-duels-fouls](../../../docs/re/pes-re-duels-fouls.md), section 3.
