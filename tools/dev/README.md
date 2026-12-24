@@ -60,6 +60,9 @@ signal, or a hang (no frame for 240 s, or 20,000 frames in which neither clock n
 A run chooses the teams, PES's seed and the coach's orders; with `--settings` also the match's length, extra time, shoot-out, night, weather and kits, and with
 `--stadiums` the stadium. `--set NAME=N` fixes one for all runs. Which fields of PES's these are, and which are not known yet: `docs/ports/pes-port-AnyTeams.md` 5.
 Use another `--out` for another choice: run N of a seed is one match.
+`--teams N ...` draws from these teams only: an edit save may give one placeholder squad to many (141 of the 210 in a 4cc save of 2026: 23 centre backs of 77, no
+keeper), and what such matches show of fouls and goals says nothing about the others. `--report` names runs that are the same match ("alike"): the ball at the same
+places as three minutes of the first half in a row begin.
 
 ## Untranslated callees: survey mode (`GF_PES_SURVEY=<file>`)
 
