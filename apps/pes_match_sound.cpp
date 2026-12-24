@@ -48,6 +48,8 @@ struct Voice {
   uint32_t tag = 0, cue = 0;
   uint16_t sheet = 0;
   std::optional<int64_t> end;  // the frame; none: until it is stopped
+  SoundEvent start;
+  std::optional<float> volume;
   std::map<std::string, float> controls;
 };
 
@@ -141,6 +143,51 @@ void SetSoundFrame(int frame) {
   });
 }
 
+// A line for each sound: V handle tag cue sheet end name, then its labels (L selector label), volume (F) and controls (C name value).
+void WriteSounds(FILE* to) {
+  for (const Voice& voice : g_voices) {
+    if (!voice.handle) continue;
+    std::fprintf(to, "V %llx %u %u %u %lld %s\n", static_cast<unsigned long long>(voice.handle), voice.tag, voice.cue, voice.sheet,
+                 static_cast<long long>(voice.end.value_or(-1)), voice.start.name.c_str());
+    for (const auto& [selector, label] : voice.start.labels) std::fprintf(to, "L %s %s\n", selector.c_str(), label.c_str());
+    if (voice.volume) std::fprintf(to, "F %a\n", double(*voice.volume));
+    for (const auto& [name, value] : voice.controls) std::fprintf(to, "C %s %a\n", name.c_str(), double(value));
+  }
+}
+
+void ReadSounds(FILE* from) {
+  Voice* voice = nullptr;
+  char kind, name[128], label[128];
+  while (std::fscanf(from, " %c", &kind) == 1) {
+    unsigned long long handle;
+    long long end;
+    Voice read;
+    double value;
+    if (kind == 'V' && std::fscanf(from, "%llx %u %u %hu %lld %127s", &handle, &read.tag, &read.cue, &read.sheet, &end, name) == 6) {
+      read.handle = handle;
+      if (end >= 0) read.end = end;
+      read.start = {SoundEvent::kStart, handle, 1, 0, name, {}};
+      voice = &g_voices[handle % kVoices];
+      *voice = read;
+    } else if (kind == 'L' && voice && std::fscanf(from, "%127s %127s", name, label) == 2) {
+      voice->start.labels.emplace_back(name, label);
+    } else if (kind == 'F' && voice && std::fscanf(from, "%la", &value) == 1) {
+      voice->volume = float(value);
+    } else if (kind == 'C' && voice && std::fscanf(from, "%127s %la", name, &value) == 2) {
+      voice->controls[name] = float(value);
+    } else {
+      std::fprintf(stderr, "pes_match: the state's sounds.txt has a line that is none\n");
+      return;
+    }
+  }
+  for (const Voice& v : g_voices) {
+    if (!v.handle) continue;
+    Tell(v.start);
+    if (v.volume) Tell({SoundEvent::kVolume, v.handle, *v.volume, 0, {}, {}});
+    for (const auto& [control, level] : v.controls) Tell({SoundEvent::kControl, v.handle, level, 0, control, {}});
+  }
+}
+
 // (order, where the handle goes or 0): 0, or why it does not play.
 void pes_fn_141B811A0(PesState& s) {
   const uint64_t order = s.gpr[RCX], out = s.gpr[RDX], name = At<uint64_t>(order + kOrderName);
@@ -166,12 +213,13 @@ void pes_fn_141B811A0(PesState& s) {
       if (number >= kLastNumber) number = 1;
       std::memcpy(reinterpret_cast<void*>(kRunningNumber), &number, sizeof number);
       handle = kOneSound | uint64_t(number) << 16 | uint64_t(free - g_voices);
-      *free = {handle, At<uint32_t>(order + kOrderTag), *index, At<uint16_t>(node + kSheetNumber), {}, {}};
+      *free = {handle, At<uint32_t>(order + kOrderTag), *index, At<uint16_t>(node + kSheetNumber), {}, {}, {}, {}};
       if (const auto length = Length_ms(sheet, cue)) free->end = g_frame + std::max<int64_t>(Frames(*length), 1);
       SoundEvent event{SoundEvent::kStart, handle, 1, At<int32_t>(order + kOrderFade), cue, {}};
       const uint64_t labels = At<uint64_t>(order + kOrderLabels);
       for (uint64_t i = 0; labels && i < At<uint8_t>(order + kOrderLabelCount); ++i)
         event.labels.emplace_back(Text(At<uint64_t>(labels + 16 * i)), Text(At<uint64_t>(labels + 16 * i + 8)));
+      free->start = event;
       Tell(std::move(event));
       answer = 0;
       return false;
@@ -197,7 +245,8 @@ void pes_fn_141B7FDC0(PesState& s) {
     } else if (what == kDoTellFlags) {
       std::memcpy(reinterpret_cast<void*>(argument), &kPlays, sizeof kPlays);
     } else if (what == kDoSetVolume) {
-      Tell({SoundEvent::kVolume, voice.handle, At<float>(argument), At<int32_t>(argument + 0x04) * kTick_ms, {}, {}});
+      voice.volume = At<float>(argument);
+      Tell({SoundEvent::kVolume, voice.handle, *voice.volume, At<int32_t>(argument + 0x04) * kTick_ms, {}, {}});
     } else if (what == kDoSetControl) {
       const uint64_t name = At<uint64_t>(argument);
       const std::string control = name ? Text(name) : "#" + std::to_string(At<uint16_t>(argument + 0x08));
