@@ -6,6 +6,7 @@
 
 #include "gdext/pes_texture.hpp"
 #include "pes/exe.hpp"
+#include "pes/fdc.hpp"
 #include "pes/locomotion.hpp"
 #include "pes/stadium.hpp"
 #include "pes/playerdb.hpp"
@@ -16,10 +17,23 @@ namespace {
 constexpr const char* EXE_NAME = "PES2021.exe";
 }  // namespace
 
+PackedStringArray PesLibrary::cut_models(const String& cut_file) const {
+  std::string err;
+  pes::fdc::File cut;
+  PackedStringArray out;
+  const auto bytes = vfs_.Read(cut_file.utf8().get_data(), &err);
+  if (!bytes || !pes::fdc::Parse(*bytes, &cut, &err)) return out;
+  for (const auto& object : cut.objects)
+    // Some records name the model's .xml; once PES has loaded it, its own record names the .fpk beside it.
+    if (const String model = String::utf8(object.model.c_str()).trim_suffix(".xml").trim_suffix(".fpk") + ".fpk"; !object.model.empty() && object.skeleton.empty() && !out.has(model)) out.push_back(model);
+  return out;
+}
+
 void PesLibrary::_bind_methods() {
   ClassDB::bind_method(D_METHOD("open", "root"), &PesLibrary::open);
   ClassDB::bind_method(D_METHOD("mount_report"), &PesLibrary::mount_report);
   ClassDB::bind_method(D_METHOD("list", "prefix"), &PesLibrary::list);
+  ClassDB::bind_method(D_METHOD("cut_models", "cut_file"), &PesLibrary::cut_models);
   ClassDB::bind_method(D_METHOD("load_edit_save", "path"), &PesLibrary::load_edit_save);
   ClassDB::bind_method(D_METHOD("load_texture", "path"), &PesLibrary::load_texture);
   ClassDB::bind_method(D_METHOD("team_stadium", "team_id"), &PesLibrary::team_stadium);

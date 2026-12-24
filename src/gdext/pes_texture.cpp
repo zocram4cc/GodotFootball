@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstring>
 #include <map>
+#include <mutex>
 #include <utility>
 
 #include "pes/ftex.hpp"
@@ -184,11 +185,16 @@ Ref<Texture> MakeTexture(const pes::PesVfs& vfs, const std::string& path, std::s
 
 }  // namespace
 
+static std::mutex g_holding;  // the tables of held textures: scene objects are built in a thread of their own
+
 Ref<Texture> LoadPesTexture(const pes::PesVfs& vfs, const std::string& path, std::string* error) {
+  std::unique_lock<std::mutex> lock(g_holding);
   Held& held = g_textures[{&vfs, path}];
   Ref<Texture> texture = StillHeld<Texture>(held);
   if (texture.is_valid()) return texture;
+  lock.unlock();  // two threads may read one file twice; neither waits for the other's
   texture = MakeTexture(vfs, path, error);
+  lock.lock();
   if (texture.is_valid()) held.texture = ObjectID(texture->get_instance_id());
   return texture;
 }
@@ -200,6 +206,7 @@ Ref<Image> LoadPesPixels(const pes::PesVfs& vfs, const std::string& path, std::s
 
 PesPicture LoadPesPicture(const pes::PesVfs& vfs, const std::string& path, std::string* error) {
   constexpr int kAlpha = 3, kChannels = 4;
+  const std::lock_guard<std::mutex> lock(g_holding);
   Held& held = g_pictures[{&vfs, path}];
   if (const Ref<ImageTexture> texture = StillHeld<ImageTexture>(held); texture.is_valid()) return {texture, held.minAlpha, held.maxAlpha};
   const bool known = held.texture.is_valid();  // the file does not change: its alpha is looked at once

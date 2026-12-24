@@ -2,6 +2,7 @@
 // XOR obfuscation, CRILAYLA decompression and the TOC base-offset rule.
 #include "pes/cpk.hpp"
 
+#include <mutex>
 #include <algorithm>
 #include <cstring>
 #include <unordered_map>
@@ -129,7 +130,9 @@ bool ReadUtf(const std::vector<uint8_t>& data, std::vector<UtfRow>* rows, std::s
 }
 
 bool ReadAt(std::FILE* f, uint64_t offset, size_t size, std::vector<uint8_t>* out) {
+  static std::mutex one;  // the place in the file is one for all threads
   out->resize(size);
+  const std::lock_guard<std::mutex> lock(one);
   return std::fseek(f, long(offset), SEEK_SET) == 0 && std::fread(out->data(), 1, size, f) == size;
 }
 
