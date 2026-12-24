@@ -1,6 +1,6 @@
 # The library of a whole PES frame, from one command
 
-`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (69,896 on 24-12-26),
+`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (70,027 on 24-12-26),
 translated to C++ from the user's own image and compiled. The library and the C++ hold constants of that image: they stay in a build directory.
 
 ```
@@ -81,6 +81,9 @@ the 1,459 functions of the first new match they lead to 743 more, then 978, 1,70
 A call to a function outside the list would be written without its return address, and a match that grew one there would run on with a shifted
 stack. The build refuses such a list and names the function (`outside_calls`). Calls inside the packer's decoys, whose targets are no code, stay aborts.
 
+Give it only files of runs that ended well. Once a run goes astray the emulator walks through decoys and names every one: with the files of ten
+crashed runs the list grew by 12,367 functions, with those of the three good runs after them by 117.
+
 ## Code by hand in the place of PES's
 
 `src/pes/ball_flight` is the first subsystem written by hand to be read and changed. Its 3 entry points take the place of 22 functions: the 3, and
@@ -141,6 +144,7 @@ the service's object is not one, and the run ended in 0x1415A73E4. This caller n
 
 Checked: `pes_match` without the emulator, 7,500 frames from the rematch state, 1,135 of them after the kick-off's state is through (frame 6513): the
 same bytes as the emulating build linked with the older layer, except `frame_ms` and the commit. 39 s, against 44 s with the emulator running what
-was missing. Not checked: a load with two other teams; it goes on past what these addresses cover.
+was missing. With two other teams (`--home 743 --away 757`) nothing is missing up to owner state 0xB step 3, where the development build waits as well (the
+advertising boards); 131 functions more were needed for that.
 
 `tools/dev/compare_frames.cpp` compares two recordings part by part.
