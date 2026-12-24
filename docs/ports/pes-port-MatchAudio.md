@@ -184,3 +184,20 @@ middleware's ears `0x141489930`, left out; closing a sheet, where CRI waits for 
 A floating-point fault in the development build means that hidden code was run (it leaves MXCSR broken): `break pes_fn_15ABC3522`, the first `pes_fn_14...` below names it.
 
 **Saved states** hold what plays (`sounds.txt`): the sounds go on with their handles and come once more as starts. A state saved without the listener cannot be used.
+
+## The goal's cheer (open, 24-12-26, from a state 424 frames before a goal)
+
+Seen in a run: at the goal PES starts only `EC_GOAL_Z0001` and `SE_PL_WHISTLE_GOAL`. What is known of the rest:
+
+- **The conditions are 290, not 99.** The table goes on: rows of name, function, flag (24 bytes) between `0x142952000` and `0x142955600`; `CheckMatchEvent` is `0x141461860`.
+- **The crowd's tree says yes (C, a trace of every condition).** `SU_12`: `CheckMatchEvent` GOAL yes, `CheckOffsideGoal` no; `SU_12_A`: `CheckOwnGoal` no, then the leaf
+  `SE_H_GL_01` (its other one, for the away side, is `SE_A_GL_01`; both carry `COMD_CHEER_GOAL_SHORT`, and `COMD_STOP` with `REPLAY_END`). No leaf is refused in the tree.
+- **The leaf becomes an order in a queue.** The crowd's part (table `0x14294D5A0`) plays through `0x14143F3A0`: it makes an order (`0x1414440C0`, table `0x14294F0E8`) and puts it
+  into the list of the manager `0x14147FD40` (`0x14147FBB0`). In the goal's frame one such order arrives. It never reaches `0x141480F40`, where the crowd's cues start.
+- **`EC_GOAL_*` makes no sound. It is a timetable (C, bank).** `Event_Control.acb` holds seven. Each is one track of waits (0x07D1, ms) and callbacks (0x04E3 with a number, 0x04E5 with a
+  number and a text such as `BGM1_GOAL_R0172`). `EC_GOAL_Z0001`: number 41 after 9 s, 42 after 18 s, the end at 19.2 s. CRI calls `0x14148D3D0` with it, which queues text, number
+  and handle; `0x14148D700` takes the queue in the sound's tick; `0x1414405D0` turns 41, 42 and 43 into steps 1, 2 and 3 of a state that only `CheckSequenceData` reads
+  (`0x141461990`: `NUM_CHANT`, `NUM_ANNOUNCE`). The goal's chant and the speaker's words wait for them. Our voices do not call back, so neither comes.
+
+Next: 1. `0x14147FC20`, which asks each order of the queue something every tick (its table's second entry) and drops it on a yes: what the goal's order waits for;
+2. the callbacks, read from the bank's track by our voices and handed to `0x14148D3D0` in PES's form.
