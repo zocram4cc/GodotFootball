@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -12,20 +13,45 @@
 
 namespace pes {
 
-struct Pcm {
-  int channels = 0, rate = 0;
-  std::vector<int16_t> samples;           // interleaved
-  uint32_t loop_begin = 0, loop_end = 0;  // in frames; loop_end 0: the wave does not loop
+// An HCA 2.0 wave without a cipher, which is what this game's sound banks hold, decoded a block at a time. The bytes must outlive it.
+class HcaWave {
+ public:
+  static constexpr int kBlockFrames = 1024, kMaxChannels = 4;
+  HcaWave();
+  HcaWave(HcaWave&&) noexcept;
+  HcaWave& operator=(HcaWave&&) noexcept;
+  ~HcaWave();
+  bool Open(std::span<const uint8_t> hca, std::string* error);
+  // out: kBlockFrames frames of `channels` interleaved samples, 1 full scale. Each block overlaps the one decoded before it: after a jump, the
+  // block ahead of the wanted one goes first. false: a damaged block.
+  bool Block(int block, float* out);
+
+  int channels = 0, rate = 0, blocks = 0;
+  int delay = 0;                         // frames at the start of block 0 that are not of the wave
+  int64_t frames = 0;                    // of the wave
+  int64_t loop_begin = 0, loop_end = 0;  // in its frames; loop_end 0: it does not loop
+
+ private:
+  struct State;
+  std::unique_ptr<State> state_;
 };
 
-// HCA 2.0 without a cipher, which is what this game's sound banks hold.
-std::optional<Pcm> DecodeHca(std::span<const uint8_t> hca, std::string* error);
+// A volume curve (CRI's AISAC): over a control that the game moves, or over the time since the track began.
+struct SoundCurve {
+  struct Point { float at, volume; uint16_t shape; };  // shape: the way to the next point, as the bank has it
+  uint32_t control = 0;  // the control's id; of a curve over time, 0
+  int start_ms = 0;      // of a curve over time: when it begins, from the cue's start
+  std::vector<Point> points;
+  float At(float x) const;
+};
 
 // Where a wave goes on PES's mixer, gathered from the commands on the way to it.
 struct SoundRoute {
   float volume = 1;                           // product of the cue's volume commands
   std::vector<uint32_t> categories;           // PES2021.acf category ids
   std::vector<std::pair<int, float>> sends;   // bus, level
+  std::vector<SoundCurve> controls, envelopes;  // over a control; over time
+  int attack_ms = 0, release_ms = 0;            // the fade in, and out once it is stopped
 };
 
 class SoundBank {
@@ -48,7 +74,8 @@ class SoundBank {
     std::string link;  // instead of a wave: a cue of another bank (an outside link)
   };
   // What one play of the cue sounds: every track of a layered cue, one of a random or sequential one (pick chooses it).
-  std::vector<Wave> Cue(const std::string& name, uint32_t pick) const;
+  // labels: those that hold for this play, of a cue whose tracks are chosen by a selector.
+  std::vector<Wave> Cue(const std::string& name, uint32_t pick, std::span<const std::string> labels = {}) const;
 
  private:
   struct Table {
@@ -64,12 +91,15 @@ class SoundBank {
   };
   friend class SoundMix;
   static void Apply(const Table& commands, uint32_t row, SoundRoute* route);
+  void Curves(const Table& of, uint32_t row, int start_ms, SoundRoute* route) const;
   using Archive = std::unordered_map<uint32_t, std::span<const uint8_t>>;
   static bool ParseArchive(std::span<const uint8_t> afs2, Archive* out);
-  void Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms, int depth, SoundRoute route, std::vector<Wave>* out) const;
+  void Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms, int depth, SoundRoute route, std::span<const std::string> labels,
+            std::vector<Wave>* out) const;
 
   std::vector<uint8_t> acb_, awb_;
   Table cue_, synth_, sequence_, track_, event_, wave_, strings_, synthCommands_, sequenceCommands_, trackCommands_;
+  Table aisac_, graph_;
   Archive memory_, stream_;
   Table links_;
   std::unordered_map<std::string, uint32_t> cues_;  // name -> row of the cue table
@@ -80,11 +110,13 @@ class SoundMix {
  public:
   bool Open(std::vector<uint8_t> acf, std::string* error);
   // The linear level a wave reaches the output with: its own volume, its categories', and its loudest send's
-  // way to the master bus. The buses' effects are not run.
-  float Gain(const SoundRoute& route) const;
+  // way to the master bus. The buses' effects are not run. controls: where the game has them (0 if it never set one).
+  float Gain(const SoundRoute& route, const std::unordered_map<uint32_t, float>& controls = {}) const;
+  uint32_t ControlId(const std::string& name) const;  // 0: PES has none of this name
 
  private:
   std::unordered_map<uint32_t, float> categories_;
+  std::unordered_map<std::string, uint32_t> controls_;
   std::vector<float> buses_;  // by bus number: the level from this bus to the output
 };
 

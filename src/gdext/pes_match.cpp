@@ -66,6 +66,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
   ClassDB::bind_method(D_METHOD("ball_rotation", "alpha"), &PesMatch::ball_rotation);
   ClassDB::bind_method(D_METHOD("take_opened_cuts"), &PesMatch::take_opened_cuts);
+  ClassDB::bind_method(D_METHOD("own_sound"), &PesMatch::own_sound);
   ClassDB::bind_method(D_METHOD("shape_net", "mesh", "net", "alpha"), &PesMatch::shape_net);
   ClassDB::bind_method(D_METHOD("ball_known"), &PesMatch::ball_known);
   ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);

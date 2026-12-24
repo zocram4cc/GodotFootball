@@ -22,6 +22,8 @@ class SoundRules {
   bool Load(std::span<const uint8_t> config, std::string* error);
   // What the trees say for this frame: every touch, a bounce, and the referee's whistle.
   std::vector<SoundCue> Frame(const MatchSound& frame) const;
+  // Where the trees have this cue sound; empty: they do not name it.
+  std::string Target(const std::string& cue) const;
 
  private:
   struct Condition { std::string name; std::vector<std::string> args; };
