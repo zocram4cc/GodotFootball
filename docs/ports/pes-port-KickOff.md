@@ -79,6 +79,11 @@ is not known. A run that reaches one now stops with "leaves PES's image", with t
   condition for the day), which comes with a saved state, starts from it too. Seeds 1 and 2 differ from frame 1147, one seed played twice does not, and without `--seed` every
   start is another match.
 
+- **A match from a state taken in PES's menus (solved 24-12-26, C).** The owner (`0x141FBFBC0`) takes `match_start` only while its byte `+0xD5` is 1. The order `match_enable` sets it,
+  `match_disable` clears it; after a match it still stands, in the menus it does not. `StartMatch` sends both now. The word `+0x10C` was no obstacle, `match_start` clears it. Two more
+  things such a state needs: Windows' page of shared data at `0x7FFE0000` (`0x140A3B640` takes the time out of it), and start-up code that had run already in every older state
+  (`0x141EB6840`: its table was declared with one entry of 17).
+
 ## 5. Run
 
 State directory: that of `pes-port-MatchInGf.md` 5, `start.txt` with these lines more. Build with `PES_EMULATE`; every change of the owner's state is printed.
