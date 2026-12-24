@@ -191,4 +191,11 @@ owner state 0; their frames are the same. No block of our heap was freed twice i
 
 Read for the same mistake, 24-12-26: every 8-byte store in `src/pes/guarded/` and `apps/pes_match*.cpp`. No other one keeps a counted object as far as the code
 says: the rest are tables, plain memory (`0x141888DB0`, `0x141A0BEA0`), a value (`0x140A57160`) and an owner pointer in a part of that owner (`0x141453F30`,
-`0x14144C330`). INF for those two: their destructors were not read. Objects PES builds from several handwritten pieces were not followed.
+`0x14144C330`). Those two are parts of the object whose constructor (`0x14144C810`)
+hands them itself, as it does to the readable part `0x14144C1A0`, which stores it without a count;
+the object's destructor `0x14144C8C0` calls the empty `0x141794410` for both. Objects PES builds from several handwritten pieces were not followed.
+
+A saved state keeps the counts of the program that loaded its match. `states/draw`, `kickoff`, `kick`, `kick757`, `shootout` and `shootout2` were saved before the count above
+was right: their `match::BallControl` (match `+0x7B0`) says 5 holders, the captured match's says 6. Leaving their match still frees it twice, and the
+leaving after that stops on the call to 0 (seen from `draw`: shoot-out to its end, 758-721, leave). With the count set to 6 by a line `set ADDRESS 6` in the state's
+`start.txt` the same run frees no block twice and leaves both matches.
