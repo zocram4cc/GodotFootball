@@ -71,6 +71,9 @@ constexpr unsigned kFrameLimit_s = 20;  // a frame takes milliseconds, the first
 constexpr uint64_t kReadFile = 0x1414A9280, kUnpackFile = 0x1414A8F10;  // rcx: the handle
 constexpr uint64_t kFileState = 0x08;                                   // a byte: 2 to be read, 5 to be unpacked, 3 and 4 on the way
 constexpr uint8_t kToRead = 2, kToUnpack = 5;                          // 0: made, not submitted yet, which may take some frames
+// PES's two file threads (sys::FileReadProcessThread, sys::FilePostProcessThread) take a file from their list and read or unpack it. Loading a match waits
+// until both lists are empty (0x14149ACB0). 0x1414B0DE0(thread, file) takes one out and says whether it was there.
+constexpr uint64_t kReadThread = 0x143705DC8, kUnpackThread = 0x143705DD0, kTakeFromList = 0x1414B0DE0;
 constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a goal's scene reaches: a camera key between two others
 constexpr char kCpkPrefix[] = "cpk_dat/";  // 0x1414A22E0 takes it off before it asks for the file
 enum { RAX, RCX, RDX, RBX, RSP, RBP, RSI, RDI };
@@ -288,6 +291,9 @@ class GameFiles : public PesFileSource {
     if (std::string_view(path).ends_with(".fdc")) scene_file_ = path;
     if (vfs_.Exists(path)) waiting_.push_back({handle, 0, path});
     else lacking_ = path, absent_.push_back(handle), std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
+  }
+  bool Drop(uint64_t handle) {  // PES cannot wait for it to be read between two frames; false: there is none, or the install lacks it
+    return std::erase_if(waiting_, [&](const Asked& w) { return w.handle == handle; }) != 0;
   }
   struct Asked { uint64_t handle, vtable; std::string path; };  // the vtable the finished object has: another one there later means it was given back
   std::vector<Asked> Take() { return std::exchange(waiting_, {}); }
@@ -787,6 +793,14 @@ void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);
 }
+// 0x1414A9730 waits until the file threads have read a file; the stadium's settings (*.xml) are read this way, in the middle of a frame. No thread will: it
+// is read here and now.
+void pes_fn_1414A9730(PesState& s) {
+  const uint64_t file = s.gpr[RCX];
+  if (!g_files.Drop(file)) return;
+  if (At<uint8_t>(file + kFileState) == kToRead) CallBack(s, kTakeFromList, At<uint64_t>(kReadThread), file), CallBack(s, kReadFile, file, 0);
+  if (At<uint8_t>(file + kFileState) == kToUnpack) CallBack(s, kTakeFromList, At<uint64_t>(kUnpackThread), file), CallBack(s, kUnpackFile, file, 0);
+}
 // The reader's operation object: the layer's own service takes it from a heap this program does not attach.
 void __wrap_op_create(PesState& s) {
   constexpr uint64_t kOperationBytes = 0x160;
@@ -921,9 +935,6 @@ void Save() {
   std::fprintf(stderr, "pes_match: state after frame %d saved to %s\n", g_frame, dir);
 }
 
-// PES's two file threads (sys::FileReadProcessThread, sys::FilePostProcessThread) take a file from their list and read or unpack it. Loading a match waits
-// until both lists are empty (0x14149ACB0). 0x1414B0DE0(thread, file) takes one out and says whether it was there.
-constexpr uint64_t kReadThread = 0x143705DC8, kUnpackThread = 0x143705DD0, kTakeFromList = 0x1414B0DE0;
 bool TakeFromList(uint64_t thread, uint64_t file) {
   Run({kTakeFromList, At<uint64_t>(thread), file});
   return uint8_t(g_state.gpr[RAX]) != 0;
