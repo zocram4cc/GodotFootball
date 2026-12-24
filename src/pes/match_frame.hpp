@@ -182,6 +182,15 @@ struct MatchCuts {
   char file[kMost][kLength] = {};
 };
 
+// What PES's own sound does: the cues it started since the last frame, and the sound banks it opened.
+struct MatchCues {
+  static constexpr int kMost = 24, kName = 48, kBanks = 8, kPath = 96;
+  uint32_t own = 0;  // PES's sound listener runs; 0: the program answers for it, and `sound` above is all there is
+  uint32_t count = 0, banks = 0;
+  char name[kMost][kName] = {};
+  char bank[kBanks][kPath] = {};
+};
+
 struct MatchFrame {
   uint32_t magic = 0;   // kMatchFrameMagic
   uint32_t number = 0;  // from 1
@@ -200,6 +209,7 @@ struct MatchFrame {
   float ball_rotation[4] = {0, 0, 0, 1};  // x, y, z, w: how PES draws the ball turned (0x141EBE030's third argument)
   MatchNets nets;
   MatchCuts cuts;
+  MatchCues cues;
 };
 // "PMF3" and the frame's size: a program and an extension built from different headers do not understand each other.
 inline constexpr uint32_t kMatchFrameMagic = 0x33464D50 ^ uint32_t(sizeof(MatchFrame));

@@ -49,6 +49,7 @@ class PesMatch : public RefCounted {
   String official_kit() const { return String::utf8(now_.people.official_kit); }
   Vector3 ball_position(double alpha) const;
   Quaternion ball_rotation(double alpha) const;
+  bool own_sound() const { return now_.cues.own != 0; }  // PES's own sound listener runs (MatchCues)
   PackedStringArray take_opened_cuts() { return std::exchange(cuts_, {}); }  // PES's cut files, opened since this was last asked
   void shape_net(const Ref<ArrayMesh>& mesh, int net, double alpha);  // the net's cloth as PES has it; the goal at -x is 0
   bool ball_known() const;  // false until PES's record of the ball is filled: a match being loaded, the walk-out before it

@@ -1,5 +1,6 @@
 #include "pes/sound_rules.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -229,6 +230,11 @@ bool SoundRules::Walk(uint32_t index, const MatchSound& frame, const SoundTouch*
 void SoundRules::Ask(const char* name, const MatchSound& frame, const SoundTouch* touch, std::vector<SoundCue>* out) const {
   for (const Tree& tree : trees_)
     if (tree.name == name) Walk(tree.root, frame, touch, out);
+}
+
+std::string SoundRules::Target(const std::string& cue) const {
+  const auto node = std::find_if(nodes_.begin(), nodes_.end(), [&](const Node& n) { return n.cue == cue; });
+  return node == nodes_.end() ? std::string() : node->target;
 }
 
 std::vector<SoundCue> SoundRules::Frame(const MatchSound& frame) const {

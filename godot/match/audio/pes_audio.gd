@@ -15,7 +15,8 @@ func start(scene: Node) -> void:
 	_match = scene.pes_match
 	_log = scene.args.has("sound-log")
 	scene.add_child(self)
-	_play_all(_audio.bed(), null)
+	if not _match.own_sound():
+		_play_all(_audio.bed(), null)
 
 ## Returns the names of the cues of this logic frame: PES's crowd animation answers them too.
 func logic_frame() -> PackedStringArray:
