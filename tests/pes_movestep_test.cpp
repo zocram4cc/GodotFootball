@@ -589,9 +589,8 @@ RateHost IdleHost() {
 // A request whose stay decision refuses: the facing error is past every bearing gate, so the
 // idle handlers take their issue arm.
 pes::MoveReq StayRefused() {
-  pes::MoveReq req;
-  Set(req, {U(kKind, 0), U(kCommandSpeedClass, 0xffffffffu), F(kFacing, 10.0f), F(kFacingError, 200.0f),
-            F(kDistToTarget, 10.0f)});
+  pes::MoveReq req = Request({U(kKind, 0), U(kCommandSpeedClass, 0xffffffffu), F(kFacing, 10.0f), F(kFacingError, 200.0f),
+                              F(kDistToTarget, 10.0f)});
   return req;
 }
 }  // namespace
@@ -746,9 +745,8 @@ RateHost TurnEntryHost() {
 }
 
 pes::MoveReq TurnEntryReq(uint32_t kind, uint32_t lookBucket, float facing, float lookHeading, float facingError) {
-  pes::MoveReq req;
-  Set(req, {U(kKind, kind), U(kLookBucketAlt, lookBucket), F(kFacing, facing), F(kLookHeading, lookHeading),
-            F(kFacingError, facingError)});
+  pes::MoveReq req = Request({U(kKind, kind), U(kLookBucketAlt, lookBucket), F(kFacing, facing), F(kLookHeading, lookHeading),
+                              F(kFacingError, facingError)});
   return req;
 }
 }  // namespace
@@ -923,8 +921,7 @@ TEST(StayDecision, APreciseCommandGoesToTheRunInsideTheBearingGate) {
   RateHost host = IdleHost();
   host.recordActionA = 0;  // not the 5/5 share branch: the gate is PES's default 112.5 degrees
   host.recordActionB = 0;
-  pes::MoveReq req;
-  Set(req, {U(kCommandSpeedClass, 1), U(kPrecise, 1), F(kDistToTarget, 10.0f), F(kFacingError, 10.0f)});
+  pes::MoveReq req = Request({U(kCommandSpeedClass, 1), U(kPrecise, 1), F(kDistToTarget, 10.0f), F(kFacingError, 10.0f)});
   host.ballBearingDeg = 0.0f;
   host.run.deg1125b = 112.5f;  // PES's installed gate (DAT_1425cb30c); the synthetic angles do not set it
   EXPECT_TRUE(pes::movestep::StayDecision(host, req));
@@ -934,8 +931,7 @@ TEST(StayDecision, APreciseCommandGoesToTheRunInsideTheBearingGate) {
 
 TEST(StayDecision, ANonPreciseCommandGoesToTheRunWhateverTheFacingError) {
   RateHost host = IdleHost();
-  pes::MoveReq req;
-  Set(req, {U(kCommandSpeedClass, 1), U(kPrecise, 0), F(kDistToTarget, 10.0f), F(kFacingError, 200.0f)});
+  pes::MoveReq req = Request({U(kCommandSpeedClass, 1), U(kPrecise, 0), F(kDistToTarget, 10.0f), F(kFacingError, 200.0f)});
   host.ballBearingDeg = 0.0f;
   EXPECT_TRUE(pes::movestep::StayDecision(host, req));
 }
@@ -946,8 +942,7 @@ TEST(StayDecision, ThePresserTwoPointThreeMetresFromTheBallGoesToTheRun) {
   RateHost host = IdleHost();
   host.recordActionA = 0;  // not the 5/5 share branch: the gate is PES's default 112.5 degrees
   host.recordActionB = 0;
-  pes::MoveReq req;
-  Set(req, {U(kCommandSpeedClass, 2), U(kPrecise, 1), F(kDistToTarget, 2.31f), F(kFacingError, 10.0f)});
+  pes::MoveReq req = Request({U(kCommandSpeedClass, 2), U(kPrecise, 1), F(kDistToTarget, 2.31f), F(kFacingError, 10.0f)});
   host.ballBearingDeg = 0.0f;
   host.run.deg1125b = 112.5f;  // PES's installed gate (DAT_1425cb30c); the synthetic angles do not set it
   EXPECT_TRUE(pes::movestep::StayDecision(host, req)) << "10 degrees is inside the 112.5 gate";
@@ -957,8 +952,8 @@ TEST(StayDecision, ThePresserTwoPointThreeMetresFromTheBallGoesToTheRun) {
 // holds goes to the IDLE state; only a go enters the GOTO_RUN entry.
 TEST(Init, AStandingPlayerWhoStaysGoesIdle) {
   RateHost host = IdleHost();
-  pes::MoveReq req;
-  Set(req, {U(kKind, 0), U(kCommandSpeedClass, 0), F(kFacing, 0.0f), F(kFacingError, 0.0f), F(kDistToTarget, 10.0f)});
+  pes::MoveReq req = Request({U(kKind, 0), U(kCommandSpeedClass, 0), F(kFacing, 0.0f), F(kFacingError, 0.0f),
+                              F(kDistToTarget, 10.0f)});
   host.ballBearingDeg = 0.0f;
   pes::movestep::Init(host, req);
   EXPECT_TRUE(req.Flag(kChangeState));
@@ -972,8 +967,7 @@ TEST(SimTail, CopiesTheSlipFacingOnlyWhenTheSlipFlagIsSet) {
     RateHost host = IdleHost();
     host.f0bec = 7.0f;
     pes::MoveStepRecord rec;
-    pes::MoveReq req;
-    Set(req, {F(kSlipAngle, 123.0f), B(kSlipActive, flagged ? 1 : 0)});
+    pes::MoveReq req = Request({F(kSlipAngle, 123.0f), B(kSlipActive, flagged ? 1 : 0)});
     pes::movestep::ApplyTail(rec, host, req, pes::MoveState::kRunTurnRunSlipdown);
     EXPECT_FLOAT_EQ(host.f0bec, flagged ? 123.0f : 7.0f);
   }
@@ -982,8 +976,7 @@ TEST(SimTail, CopiesTheSlipFacingOnlyWhenTheSlipFlagIsSet) {
 TEST(SimTail, CopiesTheRootFacingOnOtherStatesOnlyWhenTheFlagIsSet) {
   RateHost host = IdleHost();
   pes::MoveStepRecord rec;
-  pes::MoveReq req;
-  Set(req, {B(kRootFacing, 0), F(kRootFacingAngle, 300.0f)});
+  pes::MoveReq req = Request({B(kRootFacing, 0), F(kRootFacingAngle, 300.0f)});
   pes::movestep::ApplyTail(rec, host, req, pes::MoveState::kIdle);
   EXPECT_FLOAT_EQ(host.f0bec, 0.0f);
   req.SetByte(kRootFacing, 1);
@@ -1135,8 +1128,7 @@ RateHost StyleHost() {
 }
 
 pes::MoveReq StyleReq(uint32_t command, float rate) {
-  pes::MoveReq req;
-  Set(req, {U(kCommandId, command), F(kRate, rate)});
+  pes::MoveReq req = Request({U(kCommandId, command), F(kRate, rate)});
   return req;
 }
 
@@ -1345,8 +1337,7 @@ RateHost DriftHost() {
 
 // The drift on a request with the playback at 1 and no look delta.
 pes::MoveReq DriftReq(float x, float z) {
-  pes::MoveReq req;
-  Set(req, {F(kPlaybackDefault, 1.0f), F(kDriftX, x), F(kDriftZ, z)});
+  pes::MoveReq req = Request({F(kPlaybackDefault, 1.0f), F(kDriftX, x), F(kDriftZ, z)});
   return req;
 }
 }  // namespace
@@ -1492,8 +1483,7 @@ RateHost RampHost() {
 }
 
 pes::MoveReq RampReq(float rate) {
-  pes::MoveReq req;
-  Set(req, {F(kRate, rate), F(kDesiredSpeedKmh, 40.0f)});
+  pes::MoveReq req = Request({F(kRate, rate), F(kDesiredSpeedKmh, 40.0f)});
   return req;
 }
 }  // namespace
@@ -1981,9 +1971,8 @@ TEST(MoveFill, DesiredSpeedIsTheCommandsDesiredKmhForTwoCommands) {
 // clocks and the band words, live in the record between ticks. No other request word does.
 TEST(MoveStepRecord, CarriesTheDwellWordsOutAndBackInButNoOtherWord) {
   pes::MoveStepRecord rec;
-  pes::MoveReq written;
-  Set(written, {F(kDwellElapsed2, 0.25f), F(kDwellLimit2, 0.5f), F(kRecordStampB, 33.0f),
-                F(kDistToLook, 4.0f)});  // word 0x12: outside the carried range
+  pes::MoveReq written = Request({F(kDwellElapsed2, 0.25f), F(kDwellLimit2, 0.5f), F(kRecordStampB, 33.0f),
+                                  F(kDistToLook, 4.0f)});  // word 0x12: outside the carried range
   pes::CarryOut(rec, written);
   pes::MoveReq next;
   pes::CarryIn(rec, next);

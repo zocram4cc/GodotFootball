@@ -5,7 +5,7 @@
 
 #include "pes/movestep.hpp"
 
-// The words of a MOVESTEP request written as a list: Set(req, {U(kKind, 2), F(kFacing, 10.0f), B(kReorientFlag, 1)}).
+// The words of a MOVESTEP request written as a list: MoveReq req = Request({U(kKind, 2), F(kFacing, 10.0f), B(kReorientFlag, 1)}).
 namespace pestest {
 
 struct RequestWord {
@@ -25,6 +25,13 @@ inline void Set(pes::MoveReq& req, std::initializer_list<RequestWord> words) {
     if (w.type == RequestWord::kFloat) req.SetF(w.word, w.f);
     if (w.type == RequestWord::kByte) req.SetByte(w.word, static_cast<uint8_t>(w.u));
   }
+}
+
+// A request with these words; the others are zero.
+inline pes::MoveReq Request(std::initializer_list<RequestWord> words) {
+  pes::MoveReq req;
+  Set(req, words);
+  return req;
 }
 
 }  // namespace pestest
