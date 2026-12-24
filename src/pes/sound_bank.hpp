@@ -11,6 +11,8 @@
 #include <utility>
 #include <vector>
 
+#include "pes/file_view.hpp"
+
 namespace pes {
 
 // An HCA 2.0 wave without a cipher, which is what this game's sound banks hold, decoded a block at a time. The bytes must outlive it.
@@ -57,7 +59,7 @@ struct SoundRoute {
 class SoundBank {
  public:
   // awb: the sibling archive of an acb whose waves stream from one; empty otherwise.
-  bool Open(std::vector<uint8_t> acb, std::vector<uint8_t> awb, std::string* error);
+  bool Open(std::vector<uint8_t> acb, FileView awb, std::string* error);
   bool Has(const std::string& cue) const { return cues_.count(cue) != 0; }
 
   std::optional<uint32_t> IndexOf(const std::string& cue) const;
@@ -97,7 +99,8 @@ class SoundBank {
   void Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms, int depth, SoundRoute route, std::span<const std::string> labels,
             std::vector<Wave>* out) const;
 
-  std::vector<uint8_t> acb_, awb_;
+  std::vector<uint8_t> acb_;
+  FileView awb_;
   Table cue_, synth_, sequence_, track_, event_, wave_, strings_, synthCommands_, sequenceCommands_, trackCommands_;
   Table aisac_, graph_;
   Archive memory_, stream_;

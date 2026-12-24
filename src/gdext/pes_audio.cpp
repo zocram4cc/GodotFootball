@@ -44,7 +44,7 @@ void PesAudio::OpenBank(const std::string& acb) {
     for (size_t at = 0; (at = awb.find("acb", at)) != std::string::npos; ++at) awb.replace(at, 3, "awb");
     std::string error;
     auto bytes = library_->vfs().Read(acb, &error);
-    auto waves = library_->vfs().Exists(awb) ? library_->vfs().Read(awb, &error) : std::optional<std::vector<uint8_t>>(std::in_place);
+    auto waves = library_->vfs().Exists(awb) ? library_->vfs().View(awb, &error) : std::optional<pes::FileView>(std::in_place);
     pes::SoundBank bank;
     if (!bytes || !waves || !bank.Open(std::move(*bytes), std::move(*waves), &error)) {
       // Some of an install's banks are empty; the cues of the others play.
