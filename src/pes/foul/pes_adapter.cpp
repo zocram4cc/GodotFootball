@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "../angles.hpp"
+#include "../pending_foul.hpp"
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "foul.hpp"
@@ -11,7 +12,7 @@
 #define PES_FUNCTIONS(X)                                                                                                                      \
   X(140A48910) X(140A48A10) X(140A48A30) X(140A489F0) X(140A6C8F0) X(141E532D0) X(140439EF0) X(140458740) X(1405B7390) X(1405B6870)          \
   X(140A72E70) X(140A3E190) X(140A60530) X(140A62EE0) X(140A57800) X(140A62690) X(140A63F60) X(140A639A0) X(140A489D0) X(140A3AE30)          \
-  X(140A74E60) X(140A627E0) X(141E532E0) X(1423E7FD0) X(140A3F570) X(1405B8000)
+  X(140A74E60) X(140A627E0) X(141E532E0) X(1423E7FD0) X(140A3F570)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -230,10 +231,11 @@ void JudgeContact(PesState& s) {
   const uint64_t info = Info(s, other);
   At<uint8_t>(record + kRecordSet) = 1;
 
-  float spot[3];
-  Call(s, pes_fn_1405B6870, reinterpret_cast<uint64_t>(spot), teams, victim, other);
+  pes::Position spot;
+  Call(s, pes_fn_1405B6870, reinterpret_cast<uint64_t>(&spot), teams, victim, other);
   const int8_t attacks = At<int8_t>(Call<uint64_t>(s, pes_fn_140A48A30, Main(), SideOf(victim)) + kTeamAttacks);
-  const uint32_t where = Call<uint32_t>(s, pes_fn_140A72E70, At<uint64_t>(Main() + kMainField), spot[0], spot[2], reinterpret_cast<uint64_t>(&attacks));
+  const uint64_t field = At<uint64_t>(Main() + kMainField);
+  const uint32_t where = Call<uint32_t>(s, pes_fn_140A72E70, field, spot.x, spot.z, reinterpret_cast<uint64_t>(&attacks));
   const bool in_the_box = where & kFieldBox;
   const Contact contact = {.in_the_box = in_the_box,
                            .in_the_face = victims.Marked(29) && !in_the_box,
@@ -286,7 +288,8 @@ void JudgeContact(PesState& s) {
   if (At<uint8_t>(judge + kJudgePending) && At<uint8_t>(judge + kJudgePendingPoints) > points) return;  // a worse one waits already
   uint8_t& kind = At<uint8_t>(record + kRecordFoulKind);
   WriteKind(kind, contact, off_the_ball, his);
-  Call(s, pes_fn_1405B8000, judge, reinterpret_cast<uint64_t>(spot), other, victim, int(level), points, warned_before, kind);
+  pes::KeepFoul(s, judge, {.fouler = other, .victim = victim, .restart = in_the_box ? pes::kPenalty : pes::kFreeKick, .kind = pes::kDirectFoul, .level = level,
+                      .points = points, .spot = in_the_box ? pes::PenaltyMark(field, spot.x) : spot, .warned_before = warned_before, .contact_kind = kind});
 }
 
 }  // namespace
