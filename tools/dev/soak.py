@@ -34,7 +34,7 @@ UNTIL_MOST_H = 3  # --until further away than this is a mistake: the time is pas
 SPACE_LEAST = 4 << 30  # bytes free on /tmp and for the results
 SILENCE_S = 240  # no frame for so long: pes_match itself ends a frame that loops after 20 s, and a match loads in well under this
 STILL_FRAMES = 20_000  # clock, period and score unchanged for so long: play hangs (the longest shoot-out seen took 11,358)
-AFTER_FRAMES = 6_000  # so long in PES's state 0x11 without a break: nobody leaves the finished match (a goal's replay takes about 1,000)
+AFTER_FRAMES = 6_000  # so long after full time, or in PES's state 0x11 once a period is over: the match waits to be left (a goal's replay takes about 1,000)
 
 # PES's numbers (docs/ports/pes-port-LayerBuild.md, "To the final whistle"; src/pes/match_frame.hpp)
 OWNER_REPLAY, OWNER_SHOOT_OUT = 0x11, 0x14
@@ -85,7 +85,7 @@ class Watch:
         self.popups, self.labels = collections.Counter(), collections.Counter()
         self.shoot_out = False
         self.up, self.seen_labels, self.on_pitch = set(), {}, [None, None]
-        self.score, self.moved, self.since_moved, self.in_replay = (0, 0), None, 0, 0
+        self.score, self.moved, self.since_moved, self.in_replay, self.ended = (0, 0), None, 0, 0, 0
 
     def take(self, frame):
         raw = {n: struct.unpack_from("<" + f, frame, self.at[n]) for n, f in FIELDS.items()}
@@ -114,6 +114,7 @@ class Watch:
         self.since_moved = self.since_moved + 1 if moved == self.moved else 0
         self.moved = moved
         self.in_replay = self.in_replay + 1 if state == OWNER_REPLAY else 0
+        self.ended = self.ended + 1 if period == FULL_TIME else 0
 
     def read_popups(self, frame, screens):
         at, up = self.at, set()
@@ -150,8 +151,8 @@ class Watch:
 
     def over(self):
         """PES has nothing more to do but wait for somebody to leave."""
-        return self.in_replay >= AFTER_FRAMES and (self.now["hud.period"] in (SHOOT_OUT, FULL_TIME) or
-                                                   (self.now["hud.period"] >= SECOND_HALF and self.now["hud.is_over"]))
+        played = self.now["hud.period"] == SHOOT_OUT or (self.now["hud.period"] >= SECOND_HALF and self.now["hud.is_over"])
+        return self.ended >= AFTER_FRAMES or (self.in_replay >= AFTER_FRAMES and played)
 
     def still(self):
         return self.since_moved >= STILL_FRAMES

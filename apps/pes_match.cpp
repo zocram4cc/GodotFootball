@@ -295,17 +295,18 @@ class GameFiles : public PesFileSource {
   }
   // A file the install lacks is never read: PES waits for it as long as it would for a slow disk, and goes on without it.
   void Queue(uint64_t handle, const char* path) {
-    for (const char* prefix : kCpkPrefixes)
-      if (const size_t size = std::strlen(prefix); !std::strncmp(path, prefix, size)) {
-        path += size;
-        break;
-      }
+    path = InPacks(path);
     if (!mounted_) return;
     std::erase_if(waiting_, [&](const Asked& w) { return w.handle == handle; });  // the address may have been another file's
     std::erase(absent_, handle);
     if (std::string_view(path).ends_with(".fdc")) opened_.push_back(scene_file_ = path);
     if (vfs_.Exists(Installed(path))) waiting_.push_back({handle, 0, path});
     else lacking_ = path, absent_.push_back(handle), std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
+  }
+  static const char* InPacks(const char* path) {  // without what PES puts before a file of its packs
+    for (const char* prefix : kCpkPrefixes)
+      if (const size_t size = std::strlen(prefix); !std::strncmp(path, prefix, size)) return path + size;
+    return path;
   }
   bool Drop(uint64_t handle) {  // PES cannot wait for it to be read between two frames; false: there is none, or the install lacks it
     return std::erase_if(waiting_, [&](const Asked& w) { return w.handle == handle; }) != 0;
@@ -354,6 +355,8 @@ class GameFiles : public PesFileSource {
   std::string loaded_;
   std::vector<uint8_t> bytes_;
 } g_files;
+
+void CopyText(uint64_t string, char* to, size_t room);
 
 // ---- the C runtime calls the layer has no model for: rcx, rdx or xmm0, xmm1 in, rax or xmm0 out ----
 
@@ -687,6 +690,41 @@ void __wrap_op_create(PesState& s) __asm__("__wrap__Z24pes_service_fs_op_createR
 void __wrap_op_destroy(PesState& s) __asm__("__wrap__Z25pes_service_fs_op_destroyR8PesState");
 }
 
+// fox::RawFile is to read its file (this, result*): PES hands a command to the thread of fox::fs (0x1403C9890), which makes the file's buffer and fills it
+// (0x1402B00A0, 0x1402B0190); this+0x78 holds the request until then. A stadium whose collision shape the install lacks is asked for this way
+// (fox::geo::GeomFile). There is no such thread here, so the file is read at once and no request is ever made.
+void pes_fn_1402B0360(PesState& s) {
+  constexpr uint64_t kPathGood = 0x140288160, kPathText = 0x14022DFC0, kFreeText = 0x14038E6F0, kLoading = 0x14028ABA0, kBuffer = 0x1402AFDB0;
+  constexpr uint64_t kPath = 0x28, kFile = 0x40, kError = 0x44, kText = 0x08, kRoom_bytes = 0x80, kTextInPlace = 0x10;
+  constexpr uint32_t kFailed = 4, kNoPath = 0x84E8905D, kNotOpened = 0x84E8905C;
+  const uint64_t file = s.gpr[RCX], result = s.gpr[RDX];
+  uint32_t wrong = 0;
+  if (!uint8_t(CallBack(s, kPathGood, file + kPath, 0))) {
+    wrong = kNoPath;
+  } else {
+    s.gpr[RSP] -= kRoom_bytes;
+    const uint64_t room = s.gpr[RSP] + 0x20;  // the callee's own room for its arguments lies below
+    const uint64_t text = CallBack(s, kPathText, file + kPath, room) + kText;
+    char path[512];
+    CopyText(text, path, sizeof path);
+    if (At<uint64_t>(text + 0x18) >= kTextInPlace) CallBack(s, kFreeText, At<uint64_t>(text), 0);
+    s.gpr[RSP] += kRoom_bytes;
+    CallBack(s, kLoading, file, 1);
+    const char* const name = GameFiles::InPacks(path);
+    const int64_t size = g_files.Size(name);
+    const uint64_t buffer = size < 0 ? 0 : CallBack(s, kBuffer, file, uint64_t(size));
+    if (!buffer) {
+      std::fprintf(stderr, "pes_match: frame %d: fox::RawFile gets no file: %s\n", g_frame, path);
+      s.wr(file + kFile, kFailed, 4), s.wr(file + kError, kNotOpened, 4);
+    } else {
+      g_files.Read(name, 0, reinterpret_cast<uint8_t*>(buffer), uint64_t(size));
+    }
+  }
+  if (wrong) s.wr(file + kFile, kFailed, 4), s.wr(file + kError, wrong, 4);
+  s.wr(result, wrong, 4);
+  s.gpr[RAX] = result;
+}
+
 // sys::PreReadStadium takes another stadium (this, number): PES gives back the old stadium's pack to CRI's file system and opens the new one's. Here the
 // files of every stadium's pack are at hand from the start (PesVfs), so only the number is left to do. 0x45: PES's own exception.
 void pes_fn_1414A8420(PesState& s) {
@@ -992,9 +1030,11 @@ bool SkipWalkIn() {
 }
 
 void PressContinue() {
+  constexpr uint32_t kFullTime = 10;  // after it no period comes: "continue" shows the end's scenes over and over, and the match waits to be left
   static int shown = 0;
   const uint64_t owner = At<uint64_t>(kMatchOwner);
   if (!owner || At<uint8_t>(owner + kOwnerState) != kBreak || At<uint8_t>(owner + kOwnerStep) != kBreakWaits) shown = 0;
+  else if (At<uint32_t>(At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameMatchInfo) + kInfoBlock) + kBlockHeader + kInfoPeriod) == kFullTime) return;
   else if (++shown == kBreakShown_frames) *reinterpret_cast<uint8_t*>(owner + kOwnerCommand) = kContinue;
 }
 
