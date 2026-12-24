@@ -75,9 +75,9 @@ endif()
 if(_pes_frame_layer)
   # What stands in the place of translated functions, written by hand (src/pes/pes_replace.hpp). Bit for bit PES's arithmetic: no fused steps.
   # No check run has proven these: PES's own stay in pes_match.
-  set(_pes_by_hand_unproven src/pes/referee/advantage.cpp src/pes/referee/pes_adapter.cpp)
+  set(_pes_by_hand_unproven)
   set(_pes_by_hand src/pes/stamina/stamina.cpp src/pes/stamina/pes_adapter.cpp src/pes/ball_flight/flight.cpp src/pes/ball_flight/ground.cpp src/pes/ball_flight/track.cpp src/pes/ball_flight/pes_adapter.cpp
-      src/pes/foul/foul.cpp src/pes/foul/pes_adapter.cpp src/pes/offside/offside.cpp src/pes/offside/pes_adapter.cpp
+      src/pes/foul/foul.cpp src/pes/foul/pes_adapter.cpp src/pes/offside/offside.cpp src/pes/offside/pes_adapter.cpp src/pes/referee/advantage.cpp src/pes/referee/pes_adapter.cpp
       src/pes/guarded/constants.cpp src/pes/guarded/guarded.cpp src/pes/guarded/match_env.cpp src/pes/guarded/match_objects.cpp src/pes/guarded/physics.cpp src/pes/guarded/sound.cpp src/pes/guarded/registry.cpp src/pes/guarded/scene_settings.cpp src/pes/guarded/stadium.cpp)
   set_source_files_properties(${_pes_by_hand} ${_pes_by_hand_unproven} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
   add_executable(pes_match apps/pes_match.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_teams.cpp src/pes/vfs.cpp src/pes/cpk.cpp src/pes/sound_bank.cpp
