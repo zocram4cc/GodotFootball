@@ -16,9 +16,11 @@ referee waves play on if
 3. he gets there no later than the other side's man. Once the ball has travelled three metres since it was last played, both are measured to
    where it is expected, and its way so far counts against the side that fouled.
 
-How long an advantage lasts and when it is called back (`0x14050B490`, `0x1405105C0`) is still translated code.
+The whole tick of the judge (`0x14050B490`) is here: an advantage lasts 4 seconds, twice as fast while the fouled side has the ball, a second less for
+each pass; it is called back when the other side has the ball or wins the race to it; the whistle waits for a shot; a goal beats the foul.
 
-Proof: `pes_match_check` runs PES's function and ours one after the other and compares the answer and what they leave
-([developing](../../../docs/developing.md)). A real foul that was whistled: 43 calls, 0 differ, but none got as far as who is nearer the ball. So a
-development harness (not in the repository) put random situations into the running match's memory at each of those calls: 0 of 17,200 differ, 3,034
-of them waved on, and every line here ran. Evidence: [pes-re-duels-fouls](../../../docs/re/pes-re-duels-fouls.md), section 3.
+State: **not proven**. Play: 911 calls, none of ours wrong; PES also writes `0x15B42757C` (4 bytes) and a byte on its heap, not declared yet. Random
+situations: 94 of 34,500 differ, in the match record at +0x110 and +0x144 only, both written by PES's routines for the ball out of play
+(`0x14050E110`, `0x14050E020`, `0x14050E320`). Not known why: declaring the two places above did not change it. To look at next: whether those
+routines write bytes of the stack they never set.
+Evidence: [pes-re-duels-fouls](../../../docs/re/pes-re-duels-fouls.md), section 3.
