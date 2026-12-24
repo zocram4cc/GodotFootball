@@ -76,6 +76,18 @@ def text(raw):
     return raw.split(b"\0", 1)[0].decode("utf-8", "replace")
 
 
+class Memory:
+    """Reads a running program's memory. To be asked first after a frame has come: pes_match starts itself anew at its beginning, and a file opened
+    before that shows the memory it had."""
+
+    def __init__(self, pid):
+        self.pid, self.file = pid, None
+
+    def __call__(self, address, form):
+        self.file = self.file or open("/proc/%d/mem" % self.pid, "rb", 0)
+        return struct.unpack("<" + form, os.pread(self.file.fileno(), struct.calcsize(form), address))[0]
+
+
 class Watch:
     """What happens in one match, from its frames."""
 
@@ -280,12 +292,7 @@ class Soak:
         with open(base + ".err", "wb") as err:
             run = subprocess.Popen((["taskset", "-c", core] if core else []) + command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, bufsize=0,
                                    env={**os.environ, "PES_COACH_PLAY": base + ".orders"})
-            memory = open("/proc/%d/mem" % run.pid, "rb", 0)
-
-            def peek(address, form):
-                return struct.unpack("<" + form, os.pread(memory.fileno(), struct.calcsize(form), address))[0]
-
-            watch = Watch(self.at, peek)
+            watch = Watch(self.at, Memory(run.pid))
             heard = time.monotonic()
             while True:
                 if self.stop.is_set():
@@ -317,7 +324,6 @@ class Soak:
             if ended:
                 run.kill()
             code = run.wait()
-            memory.close()
             run.stdin.close()
             run.stdout.close()
         with open(base + ".err", errors="replace") as f:
