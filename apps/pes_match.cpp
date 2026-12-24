@@ -78,7 +78,7 @@ constexpr uint8_t kToRead = 2, kToUnpack = 5;                          // 0: mad
 // until both lists are empty (0x14149ACB0). 0x1414B0DE0(thread, file) takes one out and says whether it was there.
 constexpr uint64_t kReadThread = 0x143705DC8, kUnpackThread = 0x143705DD0, kTakeFromList = 0x1414B0DE0;
 constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a goal's scene reaches: a camera key between two others
-constexpr char kCpkPrefix[] = "cpk_dat/";  // 0x1414A22E0 takes it off before it asks for the file
+constexpr char kCpkPrefixes[][9] = {"cpk_dat/", "cpk_snd/"};  // 0x1414A22E0 takes the first off before it asks for the file; the sound asks with its own
 enum { RAX, RCX, RDX, RBX, RSP, RBP, RSI, RDI };
 
 // The match in PES's memory (docs/ports/pes-port-MatchInGf.md).
@@ -289,7 +289,11 @@ class GameFiles : public PesFileSource {
   }
   // A file the install lacks is never read: PES waits for it as long as it would for a slow disk, and goes on without it.
   void Queue(uint64_t handle, const char* path) {
-    if (!std::strncmp(path, kCpkPrefix, sizeof kCpkPrefix - 1)) path += sizeof kCpkPrefix - 1;
+    for (const char* prefix : kCpkPrefixes)
+      if (const size_t size = std::strlen(prefix); !std::strncmp(path, prefix, size)) {
+        path += size;
+        break;
+      }
     if (!mounted_) return;
     std::erase_if(waiting_, [&](const Asked& w) { return w.handle == handle; });  // the address may have been another file's
     std::erase(absent_, handle);
