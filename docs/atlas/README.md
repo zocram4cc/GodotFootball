@@ -1,0 +1,190 @@
+# The dt18 atlas
+
+What every value of `common/match/constant/*.bin` (`Data/dt18_all.cpk`, and whatever an installed patch lays over it) does in
+the match: who reads it, what is computed with it, what raising and lowering it changes, and where a number in the exe
+overrules it. Made for people who tune these tables.
+
+Values are not listed here. `python3 tools/dt18_atlas.py` reads them from your own install and prints each field with the stock
+value, the installed value and the line from these pages.
+
+## Progress
+
+1968 fields in all (families counted once); 142 explained on 2 pages: 100 live, 16 switched off, 26 without a reader; **1826 not explained yet**.
+
+Lists count as one field (`normalShootGageMax[0..5]`). "With a reader" is the result of the search alone (see below). A field counts as explained only when the calculation at its
+readers has been read; an object without a page is not explained, whatever the search found.
+
+### constant_match.bin
+
+| object | fields | with a reader | live | switched off | no reader | not explained yet | page | older docs |
+|---|---|---|---|---|---|---|---|---|
+| animeAgingDribble | 11 | 0 |  |  |  | 11 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| animeAgingFreeMove | 6 | 0 |  |  |  | 6 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| animeAgingKick | 6 | 0 |  |  |  | 6 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| animeAgingTrap | 14 | 0 |  |  |  | 14 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| ball | 66 (186 values) | 55 |  |  |  | 66 | - | [ball-constants](../re/pes-re-ball-constants.md), [ball-contact-2](../re/pes-re-ball-contact-2.md), [ball-contact](../re/pes-re-ball-contact.md), [defender-decisions-port](../re/pes-re-defender-decisions-port.md) |
+| cameraInplay | 60 | 23 |  |  |  | 60 | - | [ball-constants](../re/pes-re-ball-constants.md), [camera-settings](../re/pes-re-camera-settings.md), [camera-target](../re/pes-re-camera-target.md), [officials-ball](../re/pes-re-officials-ball.md) |
+| cameraSetplay | 9 | 9 |  |  |  | 9 | - | [setpiece-referee](../re/pes-re-setpiece-referee.md), [stadium-camera](../re/pes-re-stadium-camera.md) |
+| command | 7 | 4 |  |  |  | 7 | - | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| cpuLevel | 8 (272 values) | 0 |  |  |  | 8 | - | [hud-ui](../re/pes-re-hud-ui.md) |
+| cursor | 4 | 0 |  |  |  | 4 | - | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| feintCommand | 10 (1332 values) | 8 |  |  |  | 10 | - | [hud-ui](../re/pes-re-hud-ui.md) |
+| injury | 11 | 0 |  |  |  | 11 | - | [ball-constants](../re/pes-re-ball-constants.md), [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [leftovers-2](../re/pes-re-leftovers-2.md) |
+| inplayDemo | 7 | 6 |  |  |  | 7 | - | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| mlScreenShot | 19 (323 values) | 19 |  |  |  | 19 | - | [hud-ui](../re/pes-re-hud-ui.md) |
+| modeMatchup | 9 (51 values) | 9 |  |  |  | 9 | - | [hud-ui](../re/pes-re-hud-ui.md) |
+| pes15Test | 18 | 14 |  |  |  | 18 | - | [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md), [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| pesSmart | 93 | 0 |  |  |  | 93 | - | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [locomotion](../re/pes-re-locomotion.md), [matchlogic](../re/pes-re-matchlogic.md) |
+| rating | 39 (129 values) | 27 |  |  |  | 39 | - | [hud-ui](../re/pes-re-hud-ui.md) |
+| setplayGuideCommon | 6 | 4 |  |  |  | 6 | - | [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| setplayGuideCornerKick | 23 | 23 |  |  |  | 23 | - | [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| setplayGuideFreeKickFar | 24 | 24 |  |  |  | 24 | - |  |
+| setplayGuideFreeKickMiddle | 24 | 24 |  |  |  | 24 | - |  |
+| setplayGuideFreeKickNear | 24 | 24 |  |  |  | 24 | - |  |
+| setplayGuideGoalKick | 23 | 23 |  |  |  | 23 | - | [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| teamEmotion | 8 (28 values) | 0 |  |  |  | 8 | - | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [matchlogic](../re/pes-re-matchlogic.md) |
+| throwin | 18 | 18 |  |  |  | 18 | - | [hud-ui](../re/pes-re-hud-ui.md), [locomotion](../re/pes-re-locomotion.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [throwin-choreography](../re/pes-re-throwin-choreography.md) |
+| userPlayTendencyTest | 21 | 0 |  |  |  | 21 | - | [hud-ui](../re/pes-re-hud-ui.md) |
+
+### constant_player.bin
+
+| object | fields | with a reader | live | switched off | no reader | not explained yet | page | older docs |
+|---|---|---|---|---|---|---|---|---|
+| avoid | 18 | 8 |  |  |  | 18 | - | [matchlogic](../re/pes-re-matchlogic.md), [trap-inputs](../re/pes-re-trap-inputs.md) |
+| ballplayer | 23 (18772 values) | 4 |  |  |  | 23 | - |  |
+| ballplayerAnalyze | 1 | 0 |  |  |  | 1 | - |  |
+| ballplayerClear | 1 | 0 |  |  |  | 1 | - |  |
+| ballplayerDebug | 4 (110 values) | 0 |  |  |  | 4 | - | [trap-inputs](../re/pes-re-trap-inputs.md) |
+| ballplayerDribble | 1 | 0 |  |  |  | 1 | - |  |
+| ballplayerFeint | 1 | 0 |  |  |  | 1 | - |  |
+| ballplayerGk | 14 | 0 |  |  |  | 14 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| ballplayerPass | 1 | 0 |  |  |  | 1 | - |  |
+| ballplayerPlayImage | 1 | 0 |  |  |  | 1 | - | [contact-2](../re/pes-re-contact-2.md) |
+| ballplayerSetplay | 9 | 6 |  |  |  | 9 | - | [setpiece-choreography](../re/pes-re-setpiece-choreography.md), [setpiece-kicker](../re/pes-re-setpiece-kicker.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [taker-release](../re/pes-re-taker-release.md) |
+| ballplayerShoot | 1 | 0 |  |  |  | 1 | - | [header-contact-live](../re/pes-re-header-contact-live.md) |
+| block | 12 | 12 |  |  |  | 12 | - | [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| centering | 28 (40 values) | 13 |  |  |  | 28 | - |  |
+| contact | 18 | 18 |  |  |  | 18 | - | [pes-ai-map](../re/pes-ai-map.md), [contact-2](../re/pes-re-contact-2.md), [contact](../re/pes-re-contact.md), [duels-fouls](../re/pes-re-duels-fouls.md) |
+| dribble | 25 | 19 |  |  |  | 25 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| feint | 4 | 2 |  |  |  | 4 | - | [contact-2](../re/pes-re-contact-2.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| flypass | 37 (52 values) | 34 |  |  |  | 37 | - |  |
+| freekick | 3 | 0 |  |  |  | 3 | - | [cutscene-roles](../re/pes-re-cutscene-roles.md), [foul-choreography](../re/pes-re-foul-choreography.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| freemove | 14 | 10 |  |  |  | 14 | - | [a3helpers](../re/pes-re-a3helpers.md), [movestep-wave1](../re/pes-re-movestep-wave1.md) |
+| gk | 29 | 23 |  |  |  | 29 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md), [keeper-port](../re/pes-re-keeper-port.md) |
+| goalKick | 8 | 8 |  |  |  | 8 | - | [setpiece-choreography](../re/pes-re-setpiece-choreography.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| grounderpass | 35 (46 values) | 28 |  |  |  | 35 | - |  |
+| matchup | 12 | 0 |  |  |  | 12 | - | [header-contact-live](../re/pes-re-header-contact-live.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| motivation | 2 | 0 |  |  |  | 2 | - | [header-contact-live](../re/pes-re-header-contact-live.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [matchlogic](../re/pes-re-matchlogic.md) |
+| moveOnPass | 5 | 2 |  |  |  | 5 | - |  |
+| passget | 43 | 19 |  |  |  | 43 | - |  |
+| penaltykick | 13 | 13 |  |  |  | 13 | - | [setpiece-choreography](../re/pes-re-setpiece-choreography.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| playStyle | 1 (462 values) | 0 |  |  |  | 1 | - | [playing-styles](../re/pes-re-playing-styles.md), [style-census](../re/pes-re-style-census.md) |
+| press | 1 | 0 |  |  |  | 1 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| reaction | 1 | 1 |  |  |  | 1 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| shoot | 22 (52 values) | 20 | 20 | 0 | 2 | 0 | [shoot](shoot.md) | [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
+| sliding | 5 | 3 |  |  |  | 5 | - | [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| tackle | 40 | 27 |  |  |  | 40 | - | [pes-ai-map](../re/pes-ai-map.md), [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md) |
+| throughpass | 97 (118 values) | 19 |  |  |  | 97 | - |  |
+| trap | 120 | 96 | 80 | 16 | 24 | 0 | [trap](trap.md) | [pes-ai-map](../re/pes-ai-map.md), [foundation-areas](../re/pes-re-foundation-areas.md), [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
+
+### constant_positionCK.bin
+
+| object | fields | with a reader | live | switched off | no reader | not explained yet | page | older docs |
+|---|---|---|---|---|---|---|---|---|
+| positionCK, positionCK_4_1 .. _6_3 (10 objects) | 4 (88 values) | 0 |  |  |  | 4 | - | [setpiece-choreography](../re/pes-re-setpiece-choreography.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+
+### constant_positionPK.bin
+
+| object | fields | with a reader | live | switched off | no reader | not explained yet | page | older docs |
+|---|---|---|---|---|---|---|---|---|
+| positionNone, positionPK_2 .. _5 (5 objects) | 4 (88 values) | 0 |  |  |  | 4 | - | [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+
+### constant_shootAging.bin
+
+| object | fields | with a reader | live | switched off | no reader | not explained yet | page | older docs |
+|---|---|---|---|---|---|---|---|---|
+| blockDebug, blockDebug01 .. 20 (21 objects) | 41 | 0 |  |  |  | 41 | - |  |
+
+### constant_stadium.bin
+
+| object | fields | with a reader | live | switched off | no reader | not explained yet | page | older docs |
+|---|---|---|---|---|---|---|---|---|
+| demoarea_* (83 objects) | 28 (83 values) | 0 |  |  |  | 28 | - |  |
+| studiumPositionData | 28 (83 values) | 0 |  |  |  | 28 | - | [setpiece-referee](../re/pes-re-setpiece-referee.md), [stadium-camera](../re/pes-re-stadium-camera.md) |
+
+### constant_team.bin
+
+| object | fields | with a reader | live | switched off | no reader | not explained yet | page | older docs |
+|---|---|---|---|---|---|---|---|---|
+| basePosition | 220 | 20 |  |  |  | 220 | - | [constant-team](../re/pes-re-constant-team.md), [defence-leftovers](../re/pes-re-defence-leftovers.md), [defensive-shape-port](../re/pes-re-defensive-shape-port.md), [defensive-shape](../re/pes-re-defensive-shape.md) |
+| centeringGet | 1 | 0 |  |  |  | 1 | - | [constant-team](../re/pes-re-constant-team.md) |
+| combination | 11 (57 values) | 0 |  |  |  | 11 | - | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [team-plans](../re/pes-re-team-plans.md) |
+| defence | 36 | 1 |  |  |  | 36 | - | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| defenceCover | 33 | 26 |  |  |  | 33 | - | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| defenceMark | 77 | 32 |  |  |  | 77 | - | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [playing-styles](../re/pes-re-playing-styles.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| diagonalRun | 21 | 14 |  |  |  | 21 | - | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| lineBreak | 14 | 0 |  |  |  | 14 | - | [constant-team](../re/pes-re-constant-team.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| overlap | 7 | 0 |  |  |  | 7 | - | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [team-plans](../re/pes-re-team-plans.md) |
+| pairAnime | 34 | 7 |  |  |  | 34 | - | [constant-team](../re/pes-re-constant-team.md), [duels-fouls](../re/pes-re-duels-fouls.md), [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
+| pullAway | 15 | 1 |  |  |  | 15 | - | [constant-team](../re/pes-re-constant-team.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| selectorVision | 6 (30 values) | 6 |  |  |  | 6 | - | [pes-ai-map](../re/pes-ai-map.md), [constant-team](../re/pes-re-constant-team.md), [off-ball-port](../re/pes-re-off-ball-port.md), [off-ball](../re/pes-re-off-ball.md) |
+| spaceRun | 60 | 51 |  |  |  | 60 | - | [attack-leftovers](../re/pes-re-attack-leftovers.md), [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [off-ball](../re/pes-re-off-ball.md) |
+| subConcept | 3 (50 values) | 3 |  |  |  | 3 | - | [pes-ai-map](../re/pes-ai-map.md), [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| support | 39 (58 values) | 8 |  |  |  | 39 | - | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| teamId | 1 | 0 |  |  |  | 1 | - | [constant-team](../re/pes-re-constant-team.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+
+### constant_tutorial.bin
+
+| object | fields | with a reader | live | switched off | no reader | not explained yet | page | older docs |
+|---|---|---|---|---|---|---|---|---|
+| tutorialNone and the 26 of constant_tutorialConsole | 66 (530 values) | 0 |  |  |  | 66 | - |  |
+| tutorialSetting | 1 | 0 |  |  |  | 1 | - |  |
+
+## What dt18 holds
+
+Nine files, nothing else:
+
+| file | objects | is it a knob? |
+|---|---|---|
+| constant_player.bin | 36 | yes: kicks, touches, duels, dribbling, the keeper |
+| constant_match.bin | 27 | partly: ball physics, cursor, throw-in, cameras; several tables that nothing reads |
+| constant_team.bin | 16 | yes: positions, runs, marking, team concepts |
+| constant_positionCK.bin | 10 | yes: where the men stand at corners |
+| constant_positionPK.bin | 5 | yes: where the men stand at penalties |
+| constant_shootAging.bin | 21 | no: scripted situations for Konami's own test of the shot-block motions |
+| constant_stadium.bin | 84 | no for the play: free space around the pitch of each stadium, for walk-on scenes and throw-in and corner run-ups |
+| constant_tutorial.bin | 2 | only in training |
+| constant_tutorialConsole.bin | 26 | only in training |
+
+The 4cc patch replaces three of them: constant_match, constant_player and constant_team.
+
+## How to read a page
+
+- **in file** is the offset inside the object's record in the unpacked `.bin`; **in memory** the offset inside the object in the
+  running game (the first field lies at +0x8, behind the class pointer). They differ where bools are packed and where lists
+  lie apart.
+- **state**: *live*; *read, switched off* (a `use` field of the same object is off in the stock file, so the value waits);
+  *read, no effect at stock*; *no reader*; *not explained yet*.
+- **read by** gives the start address of every function that loads the field, in the unpacked image of PES 2021 1.x that the
+  rest of `docs/re` uses. An address is evidence: whoever doubts a line can open it there.
+- Statements on a page are seen in code unless they say *measured* or *inferred*. The words for what happens on the pitch are
+  our reading of the calculation.
+- One step of the match is 1/54 s. Abilities are the values in the match, 40 to 99, after condition and tiredness.
+
+## How the readers were searched
+
+1. **Names and offsets.** PES keeps, for each object, the loader of its own development JSON files next to the loader of the
+   shipped records. Both were run in an emulator: the first gives name, type and place in memory of every field, the second
+   the place in the file. `tools/dev/dt18/fieldmap.py`.
+2. **The way in.** All objects hang in one registry with 234 places. There are two functions that hand out an object by its
+   number (`141E5D4C0`, `141E5CA20`), called from 379 places. For each call the number was worked out; the 25 that take it from a
+   variable all ask for a stadium or a tutorial.
+3. **From there** the pointer is followed through registers, the stack, calls and returned values, and each load through it is
+   noted with object, offset and instruction, whole-block loads and indexed loads included. `tools/dev/dt18/readers.py`.
+4. **Kept pointers.** In a memory image of a running match the addresses of all objects were searched as values. Outside the
+   registry and dead stack space only `cursor.o` is kept by somebody, and `trap.o` by a neighbour in the heap.
+5. What remains out of sight: code that the copy protection runs in its own machine. A field marked *no reader* could still be
+   read there; nothing so far suggests it, and the pages say where a hard-coded twin of the value was found.
+
+A search that finds a reader is not yet an explanation, so the calculation was then read function by function, with the
+decompiler, and checked in the machine code where the decompiler had to guess.
