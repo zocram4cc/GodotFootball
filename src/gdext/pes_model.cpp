@@ -2,6 +2,7 @@
 
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/shader.hpp>
@@ -10,6 +11,7 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
+#include <algorithm>
 #include <string_view>
 #include <unordered_map>
 
@@ -27,6 +29,9 @@ constexpr std::string_view FMDL_EXT = ".fmdl";
 constexpr const char* BLIN_SHADER = "res://shaders/pes_blin.gdshader";
 constexpr const char* CONSTANT_SHADER = "res://shaders/pes_constant.gdshader";
 constexpr const char* CONSTANT_BLEND_SHADER = "res://shaders/pes_constant_blend.gdshader";
+constexpr const char* GOAL_NET_SHADER = "res://shaders/pes_goalnet.gdshader";
+constexpr const char* GOAL_NET_PICTURE = "Asset/model/bg/common/goal/sourceimages/x_netPat00.png";
+constexpr const char* GLOSS_ROLE = "SpecularMap_Tex_LIN";
 constexpr const char* PITCH_SHADER = "res://shaders/pes_pitch.gdshader";
 constexpr const char* GGX_DECAL_SHADER = "res://shaders/pes_ggx_decal.gdshader";
 constexpr const char* BLIN_DECAL_SHADER = "res://shaders/pes_blin_decal.gdshader";
@@ -42,6 +47,7 @@ constexpr int NO_FACE = 0;  // static models have no face folder to fall back on
 // until their disassembly is mapped (ponytail).
 const char* ShaderFor(const std::string& technique) {
   if (technique == "pes3DDF_Pitch2020") return PITCH_SHADER;
+  if (technique.starts_with("pes3DFW_Goalnet_Tess")) return GOAL_NET_SHADER;
   if (technique == "fox3DFW_ConstantSRGB_NDR_Solid" || technique == "fox3DFW_Constant_NDR") return CONSTANT_SHADER;
   if (technique == "fox3DDC_GGX") return GGX_DECAL_SHADER;
   if (technique == "fox3DDC_Blin") return BLIN_DECAL_SHADER;
@@ -93,6 +99,7 @@ class StaticBuild {
       mat->set_shader_parameter(ToGd("has_" + role), true);
       if (role == BASE_ROLE) mat->set_shader_parameter("alpha_tested", t->hasAlpha);
     }
+    if (shaderPath == GOAL_NET_SHADER) PaintNet(mat);
     return mat;
   }
 
@@ -101,6 +108,24 @@ class StaticBuild {
     Ref<godot::Texture> tex;
     bool hasAlpha;
   };
+  // PES lays one of fifteen pictures over the whole net in place of the gloss map its model names (0x141A32A20).
+  // ponytail: always the first, as in the captured match (SceneGoalnetNode +0x1F0); the number would have to come with the frame.
+  void PaintNet(const Ref<ShaderMaterial>& mat) {
+    std::string err;
+    const auto file = vfs_.Read(GOAL_NET_PICTURE, &err);
+    PackedByteArray bytes;
+    if (file) bytes.resize(int64_t(file->size())), std::copy(file->begin(), file->end(), bytes.ptrw());
+    Ref<Image> image;
+    image.instantiate();
+    if (!file || image->load_png_from_buffer(bytes) != OK) {
+      UtilityFunctions::push_warning("PES net picture not readable: ", GOAL_NET_PICTURE);
+      mat->set_shader_parameter(GLOSS_ROLE, Variant());
+      return;
+    }
+    image->generate_mipmaps();
+    mat->set_shader_parameter(GLOSS_ROLE, ImageTexture::create_from_image(image));
+  }
+
   const Loaded* Texture(const pes::FmdlTexture& t) {
     const std::string path = resolver_.Resolve(t);
     if (path.empty()) {
