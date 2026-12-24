@@ -31,6 +31,8 @@ constexpr const char* BLIN_SHADER = "res://shaders/pes_blin.gdshader";
 constexpr const char* CONSTANT_SHADER = "res://shaders/pes_constant.gdshader";
 constexpr const char* CONSTANT_BLEND_SHADER = "res://shaders/pes_constant_blend.gdshader";
 constexpr const char* GOAL_NET_SHADER = "res://shaders/pes_goalnet.gdshader";
+constexpr const char* PITCH_TECHNIQUE = "pes3DDF_Pitch2020";
+constexpr const char* BILL_ROLE = "Base_Tex_SRGB_1";
 constexpr const char* BILL_TECHNIQUE = "pes3DFW_Constant_SRGB_Bill";
 constexpr const char* GOAL_NET_PICTURE = "Asset/model/bg/common/goal/sourceimages/x_netPat00.png";
 constexpr const char* GLOSS_ROLE = "SpecularMap_Tex_LIN";
@@ -48,7 +50,7 @@ constexpr int NO_FACE = 0;  // static models have no face folder to fall back on
 // pitch lines and scratch); the other fox3DD* techniques still draw as Blin
 // until their disassembly is mapped (ponytail).
 const char* ShaderFor(const std::string& technique) {
-  if (technique == "pes3DDF_Pitch2020") return PITCH_SHADER;
+  if (technique == PITCH_TECHNIQUE) return PITCH_SHADER;
   if (technique == BILL_TECHNIQUE) return "res://shaders/pes_bill.gdshader";
   if (technique.starts_with("pes3DFW_Goalnet_Tess")) return GOAL_NET_SHADER;
   if (technique == "fox3DFW_ConstantSRGB_NDR_Solid" || technique == "fox3DFW_Constant_NDR") return CONSTANT_SHADER;
@@ -101,6 +103,7 @@ class StaticBuild {
       if (!t) continue;
       mat->set_shader_parameter(ToGd(role), t->tex);
       mat->set_shader_parameter(ToGd("has_" + role), true);
+      if (role == BILL_ROLE) mat->set_shader_parameter("pictures", Array::make(t->tex));  // a hoarding with a picture of its own
       if (role == BASE_ROLE) mat->set_shader_parameter("alpha_tested", t->hasAlpha);
     }
     if (shaderPath == GOAL_NET_SHADER) PaintNet(mat);
@@ -129,8 +132,8 @@ class StaticBuild {
         if (it->second.is_valid()) pictures.push_back(it->second);
       }
       if (pictures.is_empty()) return;
-      mat->set_shader_parameter("pictures", pictures);
       mat->set_shader_parameter("picture_count", pictures.size());
+      mat->set_shader_parameter("pictures", pictures);
       // An animation is how a picture comes and how it leaves. ponytail: of this install's the coming ones do not move, the leaving
       // ones scroll evenly; PES knows more kinds (scale, fade, the other direction).
       const Array used = piece.get("animeList", Array());
@@ -203,8 +206,13 @@ class StaticBuild {
   std::unordered_map<std::string, Ref<godot::Texture>> pictures_;  // of hoardings, by file name
 };
 
-// Two meshes of one unlit material may differ in the two-sided flag: the two-sided ones get a copy.
+// What a mesh's own flags change in its material: it gets a copy.
 Ref<ShaderMaterial> ForMesh(const Ref<ShaderMaterial>& mat, const pes::FmdlMaterial& fm, const pes::FmdlMesh& mesh) {
+  if (fm.technique == PITCH_TECHNIQUE && !(mesh.alphaFlags & pes::FmdlMesh::ALPHA_TESTED)) {
+    Ref<ShaderMaterial> whole = mat->duplicate();
+    whole->set_shader_parameter("alpha_tested", false);
+    return whole;
+  }
   if (!(mesh.alphaFlags & pes::FmdlMesh::TWO_SIDED) || fm.technique.rfind("fox3DFW_Constant", 0) != 0) return mat;
   Ref<ShaderMaterial> copy = mat->duplicate();
   copy->set_shader_parameter("two_sided", true);
