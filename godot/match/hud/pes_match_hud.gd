@@ -143,11 +143,12 @@ func _update_side(i: int, side: Dictionary) -> void:
 func _update_plate(place: int, team: int, sides: Array) -> void:
 	var plate := PLATES[place]
 	var side: Dictionary = sides[team]
-	if _shown.get(plate + "team") != team:
-		_shown[plate + "team"] = team
+	var number_of_team: int = _match.man_id(team * MEN / SIDES.size()) / TEAM_ID_FACTOR
+	if _shown.get(plate + "team") != number_of_team:
+		_shown[plate + "team"] = number_of_team
 		_shown.erase(plate + "level")
 		_shown.erase(plate + "tactics")
-		_hud.set_picture(plate, "emblem", CREST % (_match.man_id(team * MEN / SIDES.size()) / TEAM_ID_FACTOR))
+		_hud.set_picture(plate, "emblem", CREST % number_of_team)
 	_show(plate, side["plate_shown"])
 	var number: int = side["man_number"]
 	_hud.set_text(plate, "uniformNumber", str(number) if number >= 0 else "", CENTRE, PLATE_TEXT_SCALE)

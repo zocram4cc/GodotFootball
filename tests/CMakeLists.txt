@@ -212,6 +212,9 @@ set_tests_properties(godot_match_scene_test PROPERTIES SKIP_RETURN_CODE 77 TIMEO
 add_test(NAME godot_pes_coach_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_coach.gd)
 set_tests_properties(godot_pes_coach_test PROPERTIES TIMEOUT 120)
+add_test(NAME godot_pes_next_match_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_next_match.gd)
+set_tests_properties(godot_pes_next_match_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_motion_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_motion.gd)
 set_tests_properties(godot_motion_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)

@@ -167,6 +167,14 @@ struct MatchObjects {
   MatchObject object[kMatchObjects];
 };
 
+// The goal nets as PES's cloth has them, the goal at -x first: where each point is now, and which point each corner of the net's model follows.
+constexpr int kMatchNets = 2, kNetPoints = 633, kNetCorners = 3546;
+struct MatchNets {
+  uint32_t known = 0;
+  float points[kMatchNets][kNetPoints][3] = {};
+  uint16_t follows[kMatchNets][kNetCorners] = {};
+};
+
 struct MatchFrame {
   uint32_t magic = kMatchFrameMagic;
   uint32_t number = 0;  // from 1
@@ -183,6 +191,7 @@ struct MatchFrame {
   MatchDebug debug;
   uint32_t stadium = 0;  // where PES plays the match: its scenes' cameras stand on this stadium's stands
   float ball_rotation[4] = {0, 0, 0, 1};  // x, y, z, w: how PES draws the ball turned (0x141EBE030's third argument)
+  MatchNets nets;
 };
 
 }  // namespace pes
