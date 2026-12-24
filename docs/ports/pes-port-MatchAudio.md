@@ -199,4 +199,4 @@ A floating-point fault in the development build means that hidden code was run (
   code): the event comes from `0x141479BF0`, one of another half never counts, and the time is the frames since the record's second frame (`+0x08`) over 54. **It gives the emulator's
   answer in 348 of 348 cases** (one match, frames 3619 to 8700, every 150; four kinds, three events back, limits 0 to 239 s, at most / at least and their negations).
   PES's own body, translated (`0x15536D7C9` in the layer list), is not used: in the one call compared it says no at every limit where the emulator says yes from 10 s, and the
-  program crashed in that frame. Which of its pieces is translated wrongly is OPEN.
+  program crashed in that frame. No instruction is known to be translated wrongly: the likely cause is a jump taken for a return (`pes-port-KickOff.md`, section 4).
