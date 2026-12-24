@@ -61,10 +61,17 @@ Measured again 24-12-26, same cameras, before and after the probes' ambient went
   By parts, to the meter, of 215 (occlusion on; men in view): the pitch 123, hills, water and men 75; by light: sky 121, sun 93; gloss and reflections of the scenery 0.
 - **The shade on stadium 21** is warmer in PES than ours: R/G 0.45 against 0.37, 0.49 of the lit grass against 0.36. About an eighth of the sun in the shade
   gives both (INF, from the numbers). It would brighten the meter, so it is not what is wrong on stadium 33.
-- **Boards on stadium 21, OPEN.** Not the board value: `modelIntensityBillNormal` is 1,000 in every span but 12:00 of the four rigs read, and this install's board list has
-  no `bill_model_intensity`. Board / lit grass (other adverts): PES 0.49, GF 0.96. The rig's fine spans 12:00 to 15:00 have the sun at 4, 3, 2 and 1 times, from one direction;
-  GF draws 15:00. At 14:00 it is 0.60, but the shade gets darker still, where PES's is lighter than ours. So the hour of PES's picture is not settled; nothing changed.
-- **Exposure on stadium 33 with the boards in, OPEN:** not measured in PES's held camera yet; following the play it settles at EV -10.59, which compares with nothing.
+- **Exposure on stadium 33 with the boards in:** PES's camera of the capture held, 420 frames: EV -10.433, PES -10.41 (1.6 %; -10.478 without the boards). The hoardings
+  were most of the gap. The pitch rose from 0.0734 0.1214 0.0094 to 0.0756 0.1252 0.0097. "Its ad pack is empty" above is true of `common/ad` alone.
+- **Boards on stadium 21, OPEN.** PES's camera held, the advert "implying.fun", which stands at the same place in both pictures: blue 0.044 G and 0.098 B in PES, 0.073 to 0.078 and
+  0.223 to 0.238 in GF; white 0.14 against 0.30. The rest of the picture agrees, G, PES / GF: pink stand 0.117 / 0.133, far lit grass 0.205 / 0.183, shade 0.114 / 0.094. So it is the
+  boards alone, not the exposure. PES's picture was taken with another set of adverts (its row repeats, this install's does not), whose materials and list we do
+  not have. Ruled out here: the rig's value (1,000 in every span but 12:00) and a `bill_model_intensity` in this install's list (none).
+- **The hour of that picture:** it is a video frame without PES's memory, so its time zone word cannot be read. PES takes the span by day or night and season, never by the hour,
+  so 14:00 is out. The rig's one fine day span fits (INF): the shade's edge within 1 m, and lit grass as above; both night spans have half the sun or less.
+- **The shade's colour there**, patches at the same places: R/G 0.50 in PES, 0.51 in GF; shade / far lit grass, G, 0.56 and 0.51. The larger gap above was measured before
+  the grass ran to the boards, on other patches.
+- **What would settle the boards:** one capture of the running PES on stadium 21, fine, day, with this install's adverts: memory and picture of one frame, a hoarding in view.
 - **The grass beyond the pitch.** The mask in the pitch picture's B channel cuts only a mesh with the alpha-tested flag (0x80): stadium 29's pitch has it, 21's and
   33's do not (C, from the models), and their grass runs on to the boards, as in PES's picture of stadium 21.
 - **Boards.** Two sets. (1) `common/ad/#Win/ad_stNNN_<kind>`, the stadium's own: not drawn; for stadium 33 all are empty packs, stadium 21 has none.
