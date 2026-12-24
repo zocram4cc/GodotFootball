@@ -177,3 +177,6 @@ A state saved with an older program (those of 23-12-26 up to 22:40) cannot load 
 two file threads to be empty (`0x14149ACB0`; `+0x50` of the thread counts, `+0x48` is the list's head). `pes_match` did not yet take out what it had read, so
 such a state brings hundreds of files that are long gone; all else that step asks for is ready. With both lists emptied by `set` lines in its `start.txt` (each
 writes 4 bytes: a pointer needs two) the next match loads and kicks off. A capture left now after 400 frames has no such rest and loads the next match as well.
+
+Checked in one run of the release build from the state without a match (seed 0): 743 against 757, 1:1, the shoot-out to its end (owner state 0x11 at frame
+67,860), `leave`, `match 721 749`, their kick-off and play. No function was missing.
