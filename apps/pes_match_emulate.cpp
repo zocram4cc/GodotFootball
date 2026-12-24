@@ -11,7 +11,7 @@
 #include <set>
 #include <vector>
 
-#include "pes_dispatch.hpp"
+#include "pes_packed.hpp"
 
 namespace {
 
@@ -94,7 +94,6 @@ void MaskExceptions(uint64_t after) {
 }
 
 void Found(uint64_t va);
-constexpr uint64_t kPacked = 0x143D14000;  // where the packer's code begins (xlate.COMPUTED_RET_RANGES)
 // Stops the emulator wherever the code goes on elsewhere than behind the last block and that place is held in C++, or the last block ended in a
 // return or a call: Emulate then decides what it is.
 void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
@@ -107,7 +106,7 @@ void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
       uc_emu_stop(uc);
       return;
     }
-    if (address != r.left && address >= kPacked) Found(address);  // the packer's code goes on by branches grow_layer.py cannot tell from decoys
+    if (address != r.left && address >= kPesPackedLow) Found(address);  // the packer's code goes on by branches grow_layer.py cannot tell from decoys
   }
   g_blocks[g_block++ % std::size(g_blocks)] = address;
   r.started = true;
@@ -146,7 +145,7 @@ void PrintEntries() {
 void Emulate(PesState& s) {
   const uint64_t entered = g_entry;
   uint64_t pc = entered;
-  const uint64_t entry_rsp = s.gpr[RSP];  // a return to C++ pops this slot or, out of a function's middle, one above it: words below are the code's own
+  const uint64_t return_slot = pes_packed_enter(s);  // a return to C++ pops this one or one above it: words below are the code's own
   Found(pc);
   Run run, *const outer = g_run;
   run.outer = outer, run.entry = pc, run.from = Word(s.gpr[RSP]);
@@ -180,7 +179,7 @@ void Emulate(PesState& s) {
           pc = at;
           break;
         }
-        if (slot >= entry_rsp && (at == 0 || (InCode(at) && pes_behind_call(s, at)))) {
+        if (slot >= return_slot && (at == 0 || (InCode(at) && pes_behind_call(s, at)))) {
           s.gpr[RSP] = slot;
           g_run = outer;
           return;
@@ -200,6 +199,7 @@ void Emulate(PesState& s) {
         pc = at;
         break;
       }
+      if (!call || jump) pes_packed_jump(at, return_slot);
       held(s);  // leaves the return address on top
       MaskExceptions(at);
       at = Word(s.gpr[RSP]);

@@ -32,31 +32,3 @@ PES_GUARDED(141E56200) { s.gpr[RAX] = 0; }
 PES_GUARDED(14147D6F0) { s.gpr[RAX] = 0; }
 // CheckDerbyId: is this the derby with that number? The commentary asks. Its body is long enough for a table of pairs of clubs. RE-APPROX: no.
 PES_GUARDED(141467170) { s.gpr[RAX] = 0; }
-
-// CheckElapsedSecBackupEvent(arguments): have at most (or at least) so many seconds gone by since an event of this half? Kinds 0 to 3: shot, foul, restart,
-// goal; the second argument counts back from the last one. Its neighbour 0x141457280 asks the same in minutes and is readable; this body is not, but the
-// emulator runs it. RE-APPROX: the rule is read off its answers, which are compared with these in docs/ports/pes-port-MatchAudio.md.
-void pes_fn_141479BF0(PesState& s);  // the event of a kind, counted back from the last
-
-PES_GUARDED(141457410) {
-  constexpr uint64_t kGame = 0x1436F3DC8, kMatchInfo = 0x270, kHalf = 0x1168, kFrame = 0x1198, kEvents = 0xE0;
-  constexpr uint64_t kEventEnd = 0x08, kEventHalf = 0x10;
-  constexpr int32_t kNoEvent = 0x37;
-  constexpr float kFramesPerSecond = 54;
-  constexpr uint32_t kAtMost = 8, kAtLeast = 4, kNot = 0x20;
-  const uint64_t arguments = s.gpr[RCX], info = At<uint64_t>(At<uint64_t>(kGame) + kMatchInfo);
-  const auto kind = uint32_t(int32_t(At<float>(arguments + 0x08))), back = uint32_t(int32_t(At<float>(arguments + 0x0C)));
-  const float seconds = At<float>(arguments + 0x10);
-  const uint32_t how = At<uint32_t>(arguments + 0x20);
-  bool yes = false;
-  if (At<uint64_t>(At<uint64_t>(arguments) + kEvents) && info) {
-    s.gpr[RDX] = kind, s.gpr[R8] = back;
-    pes_fn_141479BF0(s);
-    const uint64_t event = s.gpr[RAX];
-    if (event && At<int32_t>(event) != kNoEvent && At<int32_t>(event + kEventHalf) == At<int32_t>(info + kHalf)) {
-      const float gone = float(At<int32_t>(info + kFrame) - At<int32_t>(event + kEventEnd)) / kFramesPerSecond;
-      yes = (how & kAtMost ? gone <= seconds : how & kAtLeast ? gone >= seconds : gone == seconds) != bool(how & kNot);
-    }
-  }
-  s.gpr[RAX] = yes;
-}
