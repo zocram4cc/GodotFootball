@@ -783,6 +783,7 @@ Ref<Skin> Build::HandPropSkin(const char* bone) {
 Node3D* Build::Assemble(const pes::KitConfig& kit, const pes::PlayerLook& look) {
   std::string err;
   kitAtlasPath_ = std::string(KIT_TEXTURE_DIR) + kit.kitFile + TEXTURE_EXT;
+  resolver_.WearKit(kit.kitFile);
   kitPattern_ = kit.shirtPattern;
   kit_ = kit;
   const std::string faceArm = pes::FaceTextureDir(faceFolder_) + FACE_ARM_SKIN;
