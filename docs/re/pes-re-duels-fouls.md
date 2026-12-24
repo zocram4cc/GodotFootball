@@ -348,7 +348,10 @@ elif adv_timer > 0:
   (`FUN_14050f580`: the team's key player `team+0x78` unless offside-flagged, else the first on-pitch player of
   the nearest-to-ball list who is not offside-flagged and in a ball-seeking AI state). No `c_v` → no advantage;
   no `c_f` → advantage; `c_v` fallen/disabled → no; otherwise **advantage iff `|c_v − ball| ≤ |c_f − ball|`**
-  (distances to the ball's predicted point when the ball is ≥ 3 m from it) — the fouled team must be closer.
+  — the fouled team must be closer. Correction (24-12-26, read for `src/pes/referee`): `ball` is the ball itself while it is < 3 m
+  from where the newest ball event had it (`event+0x50`, packed); else its predicted point, and then the way it has come since is added
+  to the fouling side's distance. The newest event must also be one of kinds 7, 11, 12, 13, or 1, 2, 3, 4, 6 by the fouled side;
+  otherwise the kept late card (`judge+0xa8`) is dropped and there is no advantage.
 - **AdvantageStillOn** (`FUN_1405105c0`): false (→ call back) as soon as the **fouling team owns the ball**
   (`judge+0xc4 = 1`) or makes a ball event (types 1..7); false when `FUN_1405103e0` no longer holds;
   false when the fouling team's candidate is closer to the ball than the fouled team's and the newest event
