@@ -283,6 +283,7 @@ func _show_frame(alpha: float) -> void:
 		players[i].global_position = pes_match.man_position(i, alpha)
 		players[i].rotation.y = pes_match.man_heading(i, alpha)
 		pes_match.pose(i, _skeletons[i], alpha)
+	_show_referee_props()
 	ball.global_position = pes_match.ball_position(alpha)
 	ball.quaternion = pes_match.ball_rotation(alpha)
 	for net in _nets.size():
@@ -293,6 +294,15 @@ func _show_frame(alpha: float) -> void:
 		part.visible = pes_match.stadium_shown()
 	ball.visible = pes_match.stadium_shown() and pes_match.ball_known()
 	_show_camera(alpha)
+
+# Card, note, pen and whistle, when PES has the referee hold them.
+func _show_referee_props() -> void:
+	if REFEREE >= _skeletons.size() or _skeletons[REFEREE] == null:
+		return
+	var held := pes_match.referee_props()
+	for mesh in _skeletons[REFEREE].get_children():
+		if mesh.has_meta("prop"):
+			mesh.visible = held & (1 << int(mesh.get_meta("prop"))) != 0
 
 func _on_pes_camera() -> bool:
 	return not _fixed_pose and not args.has("follow")

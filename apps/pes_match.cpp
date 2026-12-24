@@ -1337,6 +1337,16 @@ void ReadReplayMan(uint64_t man, pes::MatchMan& out) {
   ReadBones(bones, out);
 }
 
+// The scene's player keeps a byte per kind of timing record, 1 while one of that kind runs (0x141F401B0); kinds 1 to 7 are the props the
+// referee holds.
+constexpr uint64_t kTimingRuns = 0xA80;
+constexpr int kFirstProp = 1, kRefereeProps = 7;
+uint32_t ReadRefereeProps(uint64_t player) {
+  uint32_t held = 0;
+  for (int i = 0; player && i < kRefereeProps; ++i) held |= uint32_t(At<uint8_t>(player + kTimingRuns + kFirstProp + i)) << i;
+  return held;
+}
+
 bool Shown(uint64_t human) {
   const uint64_t model = human ? At<uint64_t>(human + kHumanModel) : 0;
   return model && At<uint8_t>(model + kModelShown);
@@ -1381,6 +1391,7 @@ void ReadScene(pes::MatchFrame& frame) {
   const uint64_t main = scene ? At<uint64_t>(scene + kSceneMain) : 0;
   ReadObjects(main, frame);
   ReadNets(frame.nets);
+  frame.referee_props = ReadRefereeProps(main);
   if (!main) return;
   bool taken[pes::kMatchMen] = {};
   for (const bool of_the_match : {true, false})
