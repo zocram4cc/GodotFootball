@@ -58,8 +58,15 @@ Measured again 24-12-26, same cameras, before and after the probes' ambient went
 - **Stadium 33:** GF's scene is still 10 to 13 % brighter to the meter than PES's, so the picture is 6 % darker. Grass there about 0.075 0.122 0.010. The
   hills and the water, all lit, give a third of the metered light. OPEN: which part is too bright. Ruled out: the occlusion (a sixth of the gap at most),
   unlit materials, the men's materials of 23-12-26, the shadow flags. Its ad pack is empty, so no boards are missing there.
-- **Boards:** `Asset/model/bg/common/ad/#Win/ad_stNNN_<kind>.fpk` with a scene file of its own; stadium 29's uses `pes3DFW_Constant_SRGB_Bill`. Not drawn.
-- **Stadium 29:** no man in PES's picture casts a shadow, so PES's pitch lies in the shade as ours does. Our shade is bluer (R/G 0.41, PES 0.54).
+  By parts, to the meter, of 215 (occlusion on; men in view): the pitch 123, hills, water and men 75; by light: sky 121, sun 93; gloss and reflections of the scenery 0.
+- **The shade on stadium 21** is warmer in PES than ours: R/G 0.45 against 0.37, 0.49 of the lit grass against 0.36. About an eighth of the sun in the shade
+  gives both (INF, from the numbers). It would brighten the meter, so it is not what is wrong on stadium 33.
+- **Boards: not drawn.** Two sets. (1) `common/ad/#Win/ad_stNNN_<kind>`, the stadium's own; for stadium 33 all are empty packs, stadium 21 has none.
+  (2) `common/bill/<set>/#Win/<set>`, the hoardings: 48 pieces 1 m high at z = -38 and x = +-58, with a scene file. The captured match has set `4cc` loaded,
+  on stadium 33 (C: its models and pictures are in memory; whether PES shows them there: OPEN). `pes3DFW_Constant_SRGB_Bill` (C, `pes3dfw_const_srgb_bill.ps`):
+  picture, decoded, x SelfColor x SelfColorIntensity x the G of `bill_wrap_00` (0.49 on average) x exposure.
+  Two things are set at run time and not read yet: the pictures (`bill_NN_bsm`, dealt out by `faceData` in the pack's `bill_anime.json`; the names in the
+  model do not exist), and the intensity, as the file's 25,000 would burn out. Next: the material values of `BillImpl` in the capture.
 
 ## Occlusion (`godot/post/pes_ssao.glsl`, `pes_ssao_effect.gd`)
 
@@ -78,6 +85,8 @@ Measured again 24-12-26, same cameras, before and after the probes' ambient went
   disk of the sun row, cb3[1].w, is 0 in the capture. GF had given the sun a 2 degree disk.
 - **Who casts.** The first two bytes of an fmdl mesh record are flags. Read off 38,000 meshes of the install: shadow bit 0x01 is on painted shadows, eye
   occlusion, head shells and sky boxes, so it means "casts none"; alpha bit 0x20 two-sided, 0x80 alpha test, 0x10 blended.
+  Confirmed on PES's own pictures of stadium 21: the white referees (packs `k992x`, all meshes `01`) stand in the sun without a shadow, the men beside
+  them have one. So most men of team 757 rightly cast none: their bodies are `05`, the outlines and antiblur layers `01`.
 - Stands are one-sided and still stop the sun from behind. Inferred: drawn so, GF's shadow on stadium 21 is PES's solid band; otherwise it has holes.
 
 ## Unlit materials (`fox3DFW_*_NDR`)
