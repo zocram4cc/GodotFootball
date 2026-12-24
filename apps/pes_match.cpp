@@ -699,10 +699,10 @@ void SendFrom(PesState& s, uint64_t context, const std::vector<uint32_t>& messag
 }
 void ModeController(PesState& s) {  // (listener, context, message)
   const uint64_t context = s.gpr[RDX], message = s.gpr[8];
-  if (At<uint32_t>(message) == kRelayed) {
-    for (const auto& a : kMenuAnswers)
-      if (At<uint32_t>(message + kMessageData) == a.asked) g_answers.push_back(a.answer);
-  } else if (At<uint32_t>(message) == kTick) {
+  const uint32_t word = At<uint32_t>(message), asked = word == kRelayed ? At<uint32_t>(message + kMessageData) : word;  // the kickers are asked for directly
+  for (const auto& a : kMenuAnswers)
+    if (asked == a.asked) g_answers.push_back(a.answer);
+  if (word == kTick) {
     SendFrom(s, context, std::exchange(g_answers, {}));
     SendFrom(s, context, CoachMessages(), kPlanChoice_bytes);
   }
