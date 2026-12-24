@@ -463,6 +463,10 @@ void MakeOstream(PesState& s) {  // (stream, streambuf, standard); its table of 
   s.wr(ios + kBuffer, s.gpr[RDX], 8), s.wr(ios + kFill, ' ', 1);
   s.gpr[RAX] = s.gpr[RCX];
 }
+void MakeIostream(PesState& s) {  // (stream, streambuf, standard): the count of what was read last, then as the other
+  s.wr(s.gpr[RCX] + 8, 0, 8);
+  MakeOstream(s);
+}
 void Unmake(PesState&) {}
 bool Put(PesState& s, uint64_t buffer, uint8_t c) {  // streambuf::sputc: into the room the buffer has, else to its owner's overflow
   constexpr uint64_t kNext = 0x40, kLeft = 0x58, kOverflow = 3 * 8;
@@ -490,6 +494,26 @@ void ForwardSputn(PesState& s) {
 void Setstate(PesState& s) {  // (ios, state, throw again): PES asks for no exceptions
   constexpr uint64_t kState = 0x10;
   s.wr(s.gpr[RCX] + kState, At<uint32_t>(s.gpr[RCX] + kState) | uint32_t(s.gpr[RDX]), 4);
+}
+// std::setw: PES calls the function in the pair it gets back, (ios, value).
+constexpr uint64_t kIosWidth = 0x28, kSetw = 0x14252F990;  // the slot's own address stands for that function: nothing else is ever called there
+void Setw(PesState& s) {
+  s.wr(s.gpr[RCX], kSetw, 8), s.wr(s.gpr[RCX] + 8, uint64_t(int64_t(int32_t(s.gpr[RDX]))), 8);
+  s.gpr[RAX] = s.gpr[RCX];
+}
+void SetWidth(PesState& s) { s.wr(s.gpr[RCX] + kIosWidth, s.gpr[RDX], 8); }
+// ostream << a whole number of 32 bits, as the streams of MakeOstream are set: decimal, filled up on the left. Whether PES's entry takes signed ones is not
+// known, and the one caller seen writes a stadium's number.
+void PutNumber(PesState& s) {
+  constexpr uint64_t kBuffer = 0x48, kFill = 0x58;
+  const uint64_t stream = s.gpr[RCX], ios = stream + int32_t(At<uint32_t>(At<uint64_t>(stream) + 4)), buffer = At<uint64_t>(ios + kBuffer);
+  if (int32_t(s.gpr[RDX]) < 0) Die("a stream is given a number above 31 bits", s.gpr[RDX]);
+  std::string digits = std::to_string(uint32_t(s.gpr[RDX]));
+  const uint64_t width = At<uint64_t>(ios + kIosWidth);
+  if (digits.size() < width) digits.insert(0, width - digits.size(), char(At<uint8_t>(ios + kFill)));
+  for (char c : digits) Put(s, buffer, uint8_t(c));
+  s.wr(ios + kIosWidth, 0, 8);
+  s.gpr[RAX] = stream;
 }
 void No(PesState& s) { s.gpr[RAX] = 0; }
 // qsort(base, count, width, compare), compare a function of PES's. ucrtbase's own steps (a quicksort around the middle of three, short stretches by choosing
@@ -619,7 +643,7 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x1425306F8, Qsort}, {0x15B960768, Qsort}, 
     {0x1425305C8, StrncpyS}, {0x15B9606A0, StrncpyS}, {0x1425305D0, StrncatS}, {0x15B960688, StrncatS}, {0x142530658, StrcatS}, {0x15B960650, StrcatS}, {0x142530630, Strncpy}, {0x15B960698, Strncpy}, {0x142530668, Strncat}, {0x15B960680, Strncat}, {0x142530648, Strnlen}, {0x15B9606A8, Strnlen}, {0x142530678, Strspn}, {0x15B9606B8, Strspn}, {0x142530640, Strcspn}, {0x15B960670, Strcspn}, {0x142530618, Strpbrk}, {0x15B9606B0, Strpbrk}, {0x142530588, Stricmp}, {0x15B9605E0, Stricmp}, {0x142530590, Strnicmp}, {0x15B9605E8, Strnicmp}, {0x142530680, Wcslen}, {0x15B9606E0, Wcslen},
     {0x1425305F8, Isupper}, {0x15B960640, Isupper}, {0x142530688, Islower}, {0x15B960628, Islower}, {0x142530610, Isalnum}, {0x15B960608, Isalnum}, {0x1425305E0, Ispunct}, {0x15B960630, Ispunct}, {0x1425305F0, Isxdigit}, {0x15B960648, Isxdigit},
-    {0x14252FA10, MakeStreambuf}, {0x15B960F98, MakeStreambuf}, {0x14252F940, MakeOstream}, {0x15B960F90, MakeOstream}, {0x14252F948, Unmake}, {0x15B960F78, Unmake}, {0x14252FA08, Unmake}, {0x15B960FD8, Unmake}, {0x14252F930, Unmake}, {0x15B960FD0, Unmake}, {0x14252F968, Unmake}, {0x15B960FB8, Unmake},
+    {0x14252FA10, MakeStreambuf}, {0x15B960F98, MakeStreambuf}, {0x14252F940, MakeOstream}, {0x15B960F90, MakeOstream}, {0x14252FAC8, MakeIostream}, {0x14252FAB0, Unmake}, {0x14252F990, Setw}, {0x14252F918, PutNumber}, {0x14252F948, Unmake}, {0x15B960F78, Unmake}, {0x14252FA08, Unmake}, {0x15B960FD8, Unmake}, {0x14252F930, Unmake}, {0x15B960FD0, Unmake}, {0x14252F968, Unmake}, {0x15B960FB8, Unmake},
     {0x14252F9F0, Sputc}, {0x15B961240, Sputc}, {0x14252F8D8, Sputn}, {0x15B9612A8, Sputn}, {0x14252F958, Setstate}, {0x15B961218, Setstate}, {0x14252FA48, No}, {0x15B961280, No}, {0x14252F7C0, Unmake}, {0x14252F7C8, Unmake}, {0x14252F7D0, Unmake}, {0x15B9610D8, Unmake}, {0x15B961118, Unmake}, {0x15B9611C8, Unmake}, {0x14252F928, Unmake}, {0x15B9610E0, Unmake},
     {0x14252F9E8, ForwardSputn}, {0x15B961248, ForwardSputn}, {0x14252F418, LocalTime}, {0x15B960B20, LocalTime}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
 std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: the state's import, or the one the layer was built from
@@ -631,6 +655,7 @@ void ReadRuntimeSlots(const char* image) {
     if (pread(exe, &built, sizeof built, off_t(r.slot - kImageBase)) != ssize_t(sizeof built)) Die("the image lacks an import slot", r.slot);
     g_runtime[built] = g_runtime[At<uint64_t>(r.slot)] = r.model;
   }
+  g_runtime[kSetw] = SetWidth;
   close(exe);
 }
 
@@ -756,8 +781,12 @@ PesDispatch __wrap_lookup(uint64_t va) {
   if (va >= kPesCodeLow && va < kPesCodeHigh)  // elsewhere is a system call nobody models, or no address at all
     if (const auto f = PesEmulate(va, [](uint64_t a) { return Known(a).fn; })) return {f};
 #endif
-  std::fprintf(stderr, "pes_match: frame %d reaches a function the layer does not hold, from pes_match+%#tx (nm -n names it)\n", g_frame,
+  std::fprintf(stderr, "pes_match: frame %d reaches a function the layer does not hold, from pes_match+%#tx (nm -n names it); PES's calls so far:", g_frame,
                static_cast<const char*>(__builtin_return_address(0)) - &__executable_start);
+  int shown = 0;
+  for (uint64_t at = g_state.gpr[RSP]; shown < 6 && at < At<uint64_t>(g_state.gs_base + kTebStackBase); at += 8)  // what looks like return addresses
+    if (const uint64_t from = At<uint64_t>(at); from >= kPesCodeLow && from < 0x142530000) std::fprintf(stderr, " %#llx", static_cast<unsigned long long>(from)), ++shown;
+  std::fprintf(stderr, "\n");
   Die("untranslated", va);
 }
 // A jump the caller's text calls missing: its target may have been translated after the caller.
