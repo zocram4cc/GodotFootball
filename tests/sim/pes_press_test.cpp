@@ -7,6 +7,7 @@
 #include <cstdlib>
 
 #include "onthepitch/pespress.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -19,11 +20,7 @@ pes::PressConstants Synthetic() {
 constexpr float kEps = 1e-3f;
 
 TEST(PressConstantsLoader, ImageRelationsHold) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto c = pes::LoadPressConstants(*exe, &err);
   ASSERT_TRUE(c.has_value()) << err;
   EXPECT_FLOAT_EQ(c->framesPerSec, 54.0f);

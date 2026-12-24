@@ -7,15 +7,12 @@
 
 #include "pes/condition.hpp"
 #include "pes/exe.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
 TEST(ConditionInstall, BandEdgesAndTableMatchTheDecodedLadderAndRows) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadConditionConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   // FUN_140AF2DA0's seven CMP immediates (condition-roll §0).
@@ -31,11 +28,7 @@ TEST(ConditionInstall, BandEdgesAndTableMatchTheDecodedLadderAndRows) {
 }
 
 TEST(ConditionInstall, TheLoadedLadderDealsPESsFullBandTable) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadConditionConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   // The cond->band->arrow table (condition-import §4), recomputed from the loaded edges.

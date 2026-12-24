@@ -35,6 +35,7 @@
 #include "onthepitch/pesteamconcepts.hpp"
 #include "pes/vfs.hpp"
 #include "rig/rig.hpp"
+#include "utils/database.hpp"
 #include "pes/playerdb.hpp"
 #include "onthepitch/pestrapdata.hpp"
 
@@ -141,6 +142,27 @@ inline const std::optional<pesrig::Rig>& SharedRig(std::string* error) {
   *error = why;
   return rig;
 }
+
+// The loaded constants, or null.
+template <class T>
+const T* Pointer(const std::optional<T>& loaded) {
+  return loaded ? &*loaded : nullptr;
+}
+
+// The rig, or null without an install.
+inline const pesrig::Rig* SharedRig() {
+  std::string error;
+  return Pointer(SharedRig(&error));
+}
+
+#ifdef GF_SOURCE_DIR  // the targets that play matches define it
+// The fixture teams' database, or null when its script does not load.
+inline blunted::Database* SharedDb() {
+  static blunted::Database db;
+  static const bool loaded = db.LoadSqlScript(GF_SOURCE_DIR "/assets/fixtures/teams.sql");
+  return loaded ? &db : nullptr;
+}
+#endif
 
 // Fills every constants pointer the caller left null. False when one of them is
 // still missing afterwards (no install, or the install lacks it).

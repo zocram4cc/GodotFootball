@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "pes/mbinfo.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
@@ -140,13 +141,7 @@ TEST(PesMbinfoMotionTable, CancelDataFramesAndCountFeedTheReaders) {
 // The install's own bins, read with the loader and checked against the raw records. The oracle
 // below decodes the raw words from the layouts in the RE report; it shares no code with the loader.
 TEST(PesMbinfoInstall, TheMotionTableHoldsTheFirstRecordsOfEachMotionAsTheBinsSay) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto m = pes::LoadMbinfo(vfs, *exe, &err);
   ASSERT_TRUE(m.has_value()) << err;
   auto caps = pes::LoadMotionCaps(*exe, &err);
@@ -190,13 +185,7 @@ TEST(PesMbinfoInstall, HitDataLandsOnTheMotionsOwnAnimationRecord) {
   // with no add. So a HitData record's own clip is the Animation record 0x11
   // above its raw word: every raw word whose shifted motion has an Animation
   // record also has that Animation record's motion in the HitData index.
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto m = pes::LoadMbinfo(vfs, *exe, &err);
   ASSERT_TRUE(m.has_value()) << err;
   auto hit = vfs.Read("common/anime/Mbinfo/bin/HitData.bin", &err);
@@ -220,13 +209,7 @@ TEST(PesMbinfoInstall, HitDataLandsOnTheMotionsOwnAnimationRecord) {
 }
 
 TEST(PesMbinfoInstall, EveryKeptListIsNoLongerThanItsCap) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto m = pes::LoadMbinfo(vfs, *exe, &err);
   ASSERT_TRUE(m.has_value()) << err;
   auto caps = pes::LoadMotionCaps(*exe, &err);

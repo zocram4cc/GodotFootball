@@ -10,6 +10,7 @@
 
 #include "onthepitch/pesclipreaders.hpp"
 #include "pes/mbinfo.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
@@ -95,13 +96,7 @@ TEST(PesClipReaders, ACancelListKeepsItsCapAndFileOrder) {
 }
 
 TEST(PesClipReadersInstall, TheWholeInstallTableAnswersTheDecode) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto m = pes::LoadMbinfo(vfs, *exe, &err);
   ASSERT_TRUE(m.has_value()) << err;
   const pes::PesClipReaders readers(*m);

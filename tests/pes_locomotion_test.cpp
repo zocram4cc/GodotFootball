@@ -8,6 +8,7 @@
 #include "pes/exe.hpp"
 #include "pes/locomotion.hpp"
 #include "pes/vfs.hpp"
+#include "pes_install.hpp"
 
 // Locomotion blend data (docs/re/pes-re-animselect.md 2.6, 4.2, 5.2).
 
@@ -59,13 +60,7 @@ TEST(BlendTable, BracketsARateBetweenTwoMembers) {
 }
 
 TEST(LocomotionInstall, Group80IsTheWalkToSprintBlend) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto pe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(pe) << err;
+  REQUIRE_INSTALL(pe, "PES21_ROOT not set");
   auto motions = pes::MotionNames(*pe, vfs, &err);
   ASSERT_TRUE(motions) << err;
   auto table = pes::LoadBlendTable(vfs, &err);

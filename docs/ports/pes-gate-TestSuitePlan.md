@@ -128,6 +128,72 @@ Old and new were run on the same build: all 70 programs give the same result for
 
 Three cases were red in old and new alike and are green since: the wide goal scene, the ball actions' ids, the staged throw-in walk.
 
+### Group 6: carrier tables
+
+`sim/pes_carrier_test.cpp`: the cases that change one thing in a passing situation and look at one answer are rows of a table (what it is, what it changes, the answer). The five units' fixtures share one set-up. A row that was a test of its own keeps the test's name in its label or in the comment above it.
+
+| | before | after |
+|---|---:|---:|
+| lines | 2,812 | 2,165 |
+| tests | 173 | 103 |
+| assertions evaluated in a run | 1,159 | 1,079 |
+
+The 80 fewer are the two checks of the shared set-up (the install opens, its constants load) in 40 fixture tests that no longer run on their own. Counted with an instrumented copy of both versions; a row starts from the situation itself, not from what the row before left.
+
+### Group 7: move-step hosts and requests
+
+A request is declared with its words (`MoveReq req = Request({...})`, or `Filled({...})` over the turn tests' common words), and a host with the clip it plays (`HostOn(0x1000, 2000)`, `ArmHHost()`, `LockHost(...)`).
+
+| | run | step | turn | base |
+|---|---:|---:|---:|---:|
+| lines before | 2,487 | 1,982 | 2,065 | 1,994 |
+| lines after | 2,408 | 1,922 | 1,951 | 1,983 |
+| tests | 114 | 90 | 86 | 126 |
+| assertions evaluated, before and after | 695 | 262 | 408 | 1,062 |
+
+### Group 8: opening the install
+
+51 files open the user's install with `REQUIRE_INSTALL_EXE`, `REQUIRE_INSTALL_VFS` or `REQUIRE_INSTALL` (`tests/pes_install.hpp`) instead of five to eight lines of their own. The checks are the same: skip without an install (with the file's own message), fail with the loader's message when the exe or the archives do not open. The exe is opened once per program. Lines under `tests/`: 64,618 -> 64,215. All 51 programs were run: 1,356 cases pass, 2 skip as they did before, none fails.
+
+### Group 9: the match's constants, rig and database
+
+17 match test files each had their own loaders for the rig (17), the fixture database (7) and the constants (31 in four files). They use `pes_match_constants.hpp`, which loads the same things once per program. Lines under `tests/`: 64,215 -> 63,414. All 17 programs were run: the same number of tests as before, all green, none skipped.
+
+### Group 10: off-ball scenes
+
+`sim/pes_offball_test.cpp`: the staged scenes (`Candidate`, `PassToMate`, `CrowdedSB`, `SecondLineForward`) are built once each instead of in every case, `Stops` reads the stop test on fresh nearest rows, and the 13 `OffBallStyleRunDepth` cases are one table of 29 rows, each named after its case. 1,702 -> 1,490 lines, 81 -> 69 tests, 407 assertions evaluated before and after.
+
+### Group 11: shared requests in the step and run files
+
+The words most cases of a suite share are in one request (`StepLoopRequest`, `RunToStepRequest`, `StepLoopChangeRequest`, `EnterAccelerateRequest`); a case lists its own. Step 1,922 -> 1,889 lines, run 2,401 -> 2,396; 262 and 693 assertions evaluated before and after.
+
+### Group 12: the locomotion ladder, the ramp and the target fill
+
+`pes_movestep_test.cpp`: the 21 `LocomotionStyle` cases are one table, so are the 12 `AccelerationRamp` cases; each row is named after its case and starts from a fresh host. `MoveFill` cases take their request from `Fill(command)`. 1,936 -> 1,726 lines, 126 -> 95 tests, 1,050 assertions evaluated before and after.
+
+### Group 13: a file's constants stand once
+
+28 files built the same constants (or the same pitch, or rows) at the top of each case, 4 to 32 times a file; they stand once at file scope now. A `BallState` is written as one initialiser. Lines under `tests/`: 62,972 -> 62,593. The 810 tests and 3,080 assertions of these files are the same text as before; all were run, and only `PesAnimeAction.ABallActionIsNeverTakenForMovementOrForTheTrapItself` is red (below).
+
+### Group 14: one fixture match, one host per clip
+
+Six match test files built the same match (the fixture teams, seed 1000, five minutes) with their own function and macro; they use `tests/sim/pes_fixture_match.hpp`. The goal anchor's 14 exe openings are `REQUIRE_EXE()`, and the turn and run files take a host already on its clip (`HostOn`, `StandingOn`). Lines under `tests/`: 62,593 -> 62,312. Old and new evaluate the same number of assertions (run 693, turn 407, goal anchor 692); the match files run the same cases, all green, and the move-step wire prints the same counts as before.
+
+## The action ids of a kicking body: taken out again
+
+`4cd1f2db4` gave a GF body in a pass, shot, slide, tackle or keeper clip PES's own action id instead of MOVE. It turned `PesAnimeAction.ABallActionIsNeverTakenForMovementOrForTheTrapItself` green and six match cases red. Proof: the same tree (`7f91a9fb4`) built once with and once without that change of `src/sim/onthepitch/pestrapactor.cpp`.
+
+| case | with the ids | without |
+|---|---|---|
+| `PesForfeitMatch.ASideAtTheMinimumKeepsPlaying` | red: 34 restarts, needs 35 | green |
+| `PesHolderLatch.ALastToucherWithLivePossessionBecomesTheHolder` | red | green |
+| `PesStall.AHolderIsNeverHandedANewTrap` | red | green |
+| `PesStall.NoPesTrapStartIsRefusedByTheBody` | red | green |
+| `PesStall.ALiveBallNeverLiesStillLongEnoughForTheBreaker` | red: 4,965 forced ticks, limit 2,229 | green |
+| `PesStall.APesDribblerGoesToABallAtRestOrLeavesTheDribble` | red | green |
+
+So the body reads as MOVE again, and `PesAnimeAction.ABallActionIsNeverTakenForMovementOrForTheTrapItself` is red again: it asks for exactly those ids (six functions, all answered MOVE). `PesStallQuick` is back at 53 forced ticks (limit 53).
+
 ## Times of groups not yet changed
 
 Unchanged tests on this build, gtest seconds.

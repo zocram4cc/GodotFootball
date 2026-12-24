@@ -41,6 +41,8 @@ std::array<Vec3, pesball::kTrackLength> RampTrack(float perRecord) {
 // The GF time (ms) of PES record `records`, which is records * 1/54 s.
 double RecordMs(double records) { return records * 1000.0 / 54.0; }
 
+const PesBallConstants c = SyntheticConstants();
+
 TEST(PesBallTrack, ReadsAtAPesTickReturnThatRecord) {
   const auto track = RampTrack(1.0f);
   for (unsigned k : {0u, 1u, 27u, 54u, 161u}) {
@@ -95,7 +97,6 @@ TEST(PesBallTrack, RecordReadClampsToTheLastRecordAsFun140a6cf70Does) {
 }
 
 TEST(PesBallTrack, ALyingBallHoldsEveryRecordAtItsPosition) {
-  const PesBallConstants c = SyntheticConstants();
   const TrackStart start = StartAt(Vec3(1.0f, c.image.ballRadius, 2.0f), Vec3(0.0f, 0.0f, 0.0f));
   const pesball::Track track = pesball::BuildTrack(c, start, FarGoal());
   for (const Vec3& p : track) {
@@ -109,7 +110,6 @@ TEST(PesBallTrack, RecordsAreSpacedOnPesTicksOfOneFiftyFourthOfASecond) {
   // Free fall from 20 m at rest. Record 27 is half a second on and record 54 is one second on,
   // so the fall is g*t^2/2 at those times. Drag at these speeds is small. A track stepped on
   // GF's 10 ms tick would put record 54 at 0.54 s, a fall of 1.4 m instead of 4.9 m.
-  const PesBallConstants c = SyntheticConstants();
   const float g = c.image.gravity;
   const TrackStart start = StartAt(Vec3(0.0f, 20.0f, 0.0f), Vec3(0.0f, 0.0f, 0.0f));
   const pesball::Track track = pesball::BuildTrack(c, start, FarGoal());
@@ -118,7 +118,6 @@ TEST(PesBallTrack, RecordsAreSpacedOnPesTicksOfOneFiftyFourthOfASecond) {
 }
 
 TEST(PesBallTrack, RecordZeroIsTheCurrentStateBeforeAnyStep) {
-  const PesBallConstants c = SyntheticConstants();
   const TrackStart start = StartAt(Vec3(3.0f, 5.0f, -4.0f), Vec3(2.0f, 0.0f, 1.0f));
   const pesball::Track track = pesball::BuildTrack(c, start, FarGoal());
   EXPECT_FLOAT_EQ(track[0].x, 3.0f);
@@ -130,7 +129,6 @@ TEST(PesBallTrack, AFlightStepThatCrossesTheGroundLandsOnThatRecord) {
   // PES integrates the flight step and resolves the contact in the same tick: the
   // landing record sits on the ground at the flight step's x and z, with no position
   // step after the response.
-  const PesBallConstants c = SyntheticConstants();
   const float r = c.image.ballRadius;
   const TrackStart start = StartAt(Vec3(1.0f, r + 0.01f, 2.0f), Vec3(0.0f, -5.0f, 0.0f));
   const pesball::Track track = pesball::BuildTrack(c, start, FarGoal());
@@ -144,7 +142,6 @@ TEST(PesBallTrack, ALiftOffAfterALandingIsAFlightStepNotASecondBounce) {
   // the flight step runs before it. A ball that sits exactly on the ground and is still
   // rising therefore lifts by its integrated vertical speed, not by a second bounce that
   // clamps it to F * imp.
-  const PesBallConstants c = SyntheticConstants();
   const float r = c.image.ballRadius;
   const TrackStart start = StartAt(Vec3(0.0f, r, 0.0f), Vec3(3.0f, 2.0f, 0.0f));
   const pesball::Track track = pesball::BuildTrack(c, start, FarGoal());
@@ -170,10 +167,7 @@ TEST(PesBallContact, ABallExactlyOnTheGroundWithNoVerticalSpeedStaysAirborne) {
   PesBallConstants c = SyntheticConstants();
   c.image.gravity = 0.0f;
   const float r = c.image.ballRadius;
-  BallState s;
-  s.position = Vec3(0.0f, r, 0.0f);
-  s.velocity = Vec3(5.0f, 0.0f, 0.0f);
-  s.spinRaw = Vec3(0.0f, 0.0f, 0.0f);
+  BallState s{.position = Vec3(0.0f, r, 0.0f), .velocity = Vec3(5.0f, 0.0f, 0.0f), .spinRaw = Vec3(0.0f, 0.0f, 0.0f)};
   EXPECT_FALSE(pesball::BallTick(c, &s, 0, pesball::kPesTick_s));
   EXPECT_FLOAT_EQ(s.velocity.y, 0.0f);
   EXPECT_FLOAT_EQ(s.position.y, r);
@@ -184,13 +178,10 @@ TEST(PesBallContact, TheGrounderGateReadsTheStateBeforeTheFlightStep) {
   // at [rsp+0x48..0x60]). Here x = 1.0 passes the 1-in-5 gate before the flight step; the step carries x to
   // 1.11, which fails it. The landing must still take the grounder's vertical trim. The second ball, at
   // x = 1.002, fails the gate before and after, so it is the untrimmed reference.
-  const PesBallConstants c = SyntheticConstants();
   const float r = c.image.ballRadius;
   auto landing = [&](float x) {
-    BallState s;
-    s.position = Vec3(x, r + 0.001f, 0.0f);
-    s.velocity = Vec3(5.8f, -0.3f, 0.0f);
-    s.spinRaw = Vec3(0.0f, 0.0f, 0.0f);
+    BallState s{.position = Vec3(x, r + 0.001f, 0.0f), .velocity = Vec3(5.8f, -0.3f, 0.0f),
+        .spinRaw = Vec3(0.0f, 0.0f, 0.0f)};
     EXPECT_TRUE(pesball::BallTick(c, &s, 0, pesball::kPesTick_s));
     return s.velocity.y;
   };
@@ -201,13 +192,10 @@ TEST(PesBallContact, TheGrounderTrimsTheVerticalSpeedAndOnlyItsFrictionOnTheHori
   // Report 2's correction 3: the grounder trims vy (0x140876a5c); its horizontal effect is the K factor
   // alone. Compare the same landing with the gate passing and failing: the horizontal speed ratio must be
   // exactly the grounder's friction rate, with no extra speed trim along the heading.
-  const PesBallConstants c = SyntheticConstants();
   const float r = c.image.ballRadius;
   auto landing = [&](float x) {
-    BallState s;
-    s.position = Vec3(x, r + 0.001f, 0.0f);
-    s.velocity = Vec3(5.8f, -0.3f, 0.0f);
-    s.spinRaw = Vec3(0.0f, 0.0f, 0.0f);
+    BallState s{.position = Vec3(x, r + 0.001f, 0.0f), .velocity = Vec3(5.8f, -0.3f, 0.0f),
+        .spinRaw = Vec3(0.0f, 0.0f, 0.0f)};
     pesball::BallTick(c, &s, 0, pesball::kPesTick_s);
     return s.velocity;
   };

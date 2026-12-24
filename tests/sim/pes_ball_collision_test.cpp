@@ -11,6 +11,7 @@
 #include "onthepitch/pesball.hpp"
 #include "onthepitch/pesballcollision.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -45,6 +46,7 @@ pes::PesBallConstants Synthetic() {
   k.snapSpeedChangeSq_kmh2 = 100.0f;
   return c;
 }
+const auto c = Synthetic();
 
 constexpr pesball::GoalFrame FRAME{50.0f, 3.5f, 2.5f, 0.2f, 0.2f};
 // The near post's axis: (50 - 0.1, 3.5 + 0.1), radius 0.1 + r.
@@ -55,7 +57,6 @@ Vec3 Sub(Vec3 a, Vec3 b) { return Vec3(a.x - b.x, a.y - b.y, a.z - b.z); }
 }  // namespace
 
 TEST(PesBallCollision, HeadOnPostHitReflectsWithTheStaticRestitution) {
-  const auto c = Synthetic();
   const Vec3 v(10.0f, 0.0f, 0.0f);
   const Vec3 p1(POST_X - 0.15f, 1.0f, POST_Z);
   const auto hit = pesball::GoalFrameHit(FRAME, BALL_RADIUS_M, Sub(p1, v * 0.02f), p1, v);
@@ -69,7 +70,6 @@ TEST(PesBallCollision, HeadOnPostHitReflectsWithTheStaticRestitution) {
 }
 
 TEST(PesBallCollision, ARecentHitMakesTheNextOneElasticAndPullsItDown) {
-  const auto c = Synthetic();
   // Below the speed-up gate (7 m/s), so the elastic bounce is not rescaled.
   const Vec3 v(5.0f, 0.0f, 0.0f);
   const Vec3 p1(POST_X - 0.15f, 1.0f, POST_Z);
@@ -82,7 +82,6 @@ TEST(PesBallCollision, ARecentHitMakesTheNextOneElasticAndPullsItDown) {
 }
 
 TEST(PesBallCollision, AboveTheGateASpedUpBounceKeepsTheIncomingSpeed) {
-  const auto c = Synthetic();
   const Vec3 v(10.0f, 0.0f, 0.0f);
   const Vec3 p1(POST_X - 0.15f, 1.0f, POST_Z);
   const auto hit = pesball::GoalFrameHit(FRAME, BALL_RADIUS_M, Sub(p1, v * 0.02f), p1, v);
@@ -104,7 +103,6 @@ TEST(PesBallCollision, MissesAboveThePostAndAFallingBallMissesTheBar) {
 }
 
 TEST(PesBallCollision, TheSnapNeverPutsTheBallIntoTheGround) {
-  const auto c = Synthetic();
   const Vec3 v(10.0f, 0.0f, 0.0f);
   const Vec3 low(POST_X - 0.15f, 0.05f, POST_Z);
   const auto hit = pesball::GoalFrameHit(FRAME, BALL_RADIUS_M, Sub(low, v * 0.02f), low, v);
@@ -125,7 +123,6 @@ TEST(PesBallCollision, CrossbarHitPointsTheNormalAwayFromTheBarAxis) {
 }
 
 TEST(PesBallCollision, GlancingHitTiltsTheNormalTowardsTheTangent) {
-  const auto c = Synthetic();
   // Grazing the post on its pitch side, moving along the goal line.
   const Vec3 v(2.0f, 0.0f, 10.0f);
   const Vec3 p1(POST_X - 0.15f, 1.0f, POST_Z - 0.12f);
@@ -160,7 +157,6 @@ TEST(PesBallCollision, SpeedAndVerticalCapsBound) {
 }
 
 TEST(PesBallCollision, SpinIsCappedInRevolutionsPerSecond) {
-  const auto c = Synthetic();
   const Vec3 v(10.0f, 0.0f, 0.0f);
   const Vec3 p1(POST_X - 0.15f, 1.0f, POST_Z);
   const auto hit = pesball::GoalFrameHit(FRAME, BALL_RADIUS_M, Sub(p1, v * 0.02f), p1, v);
@@ -174,18 +170,13 @@ TEST(PesBallCollision, SpinIsCappedInRevolutionsPerSecond) {
 }
 
 TEST(PesBallCollision, RecentHitIsSetBySlowingAndDecaysPerSecond) {
-  const auto c = Synthetic();
   EXPECT_FLOAT_EQ(pesball::RecentHitAfter(c, 0.0f, 100.0f, 25.0f, 0.01f), 1.0f);
   EXPECT_FLOAT_EQ(pesball::RecentHitAfter(c, 1.0f, 100.0f, 100.0f, 0.01f), 0.96f);
   EXPECT_FLOAT_EQ(pesball::RecentHitAfter(c, 0.02f, 100.0f, 100.0f, 0.01f), 0.0f);
 }
 
 TEST(PesBallCollisionInstall, ReplaysTheLiveCrossbarHit) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto image = pes::LoadBallImageConstants(*exe, &err);
   ASSERT_TRUE(image) << err;
   pes::PesBallConstants c;

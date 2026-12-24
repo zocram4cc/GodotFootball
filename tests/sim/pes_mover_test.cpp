@@ -7,6 +7,7 @@
 #include "onthepitch/pesball.hpp"
 #include "onthepitch/pesmover.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 // PES's player-velocity accessors (FUN_140a6c6d0, FUN_140a6c990, FUN_140458740),
 // read from the exe's control flow: a still player (movement state 1) and a slow
@@ -83,11 +84,7 @@ TEST(PesMover, BearingOfANoVelocityIsZero) {
 }
 
 TEST(PesMoverInstall, TheExeHoldsTheFloorAndAngleConstantsTheMoverReads) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   float floor = 0.0f, degPerRad = 0.0f, twoPi = 0.0f;
   ASSERT_TRUE(exe->ReadVa(pesmover::kSpeedFloorVa, 4, reinterpret_cast<uint8_t*>(&floor)));
   ASSERT_TRUE(exe->ReadVa(pes::DEGREES_PER_RADIAN_VA, 4,

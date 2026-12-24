@@ -16,6 +16,7 @@
 #include "onthepitch/peskickerror.hpp"
 #include "onthepitch/pesrandom.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -43,6 +44,7 @@ pes::KickErrorConstants Synthetic() {
     k.sinTable[i] = std::sin(static_cast<float>(i) * 90.0f / 512.0f * 3.14159265f / 180.0f);
   return k;
 }
+const auto k = Synthetic();
 
 pes::RngConstants SyntheticRng() {
   pes::RngConstants r{};
@@ -55,7 +57,6 @@ pes::RngConstants SyntheticRng() {
 }
 
 TEST(PesKickError, QualityCurveFollowsTheThreeSegments) {
-  const auto k = Synthetic();
   EXPECT_FLOAT_EQ(pes::KickQuality(k, 30), 0.0f);
   EXPECT_FLOAT_EQ(pes::KickQuality(k, 50), 0.05f);
   EXPECT_NEAR(pes::KickQuality(k, 77.5f), 0.525f, 1e-5);
@@ -81,14 +82,12 @@ TEST(PesKickError, AmpSoftMinFoldsThreeNonUnitFactorsInPesOrder) {
   // a = 0.5 gives A = 0.75a + 0.25 = 0.625. The yaw amp soft-min takes
   // {I = 0.9, A = 0.625, F = 1, R = 0.6}; the descending fold from 1.0 gives
   // q4 = 0.475 (1 -> 0.9 -> 0.59375 -> 0.475).
-  const auto k = Synthetic();
   const auto s = pes::BuildScatter(k, 0.5f, 0.9f, 0.6f, 1.0f);
   const float q4 = 0.475f;
   EXPECT_NEAR(s.yaw.amp, (1.0f - q4) * (1.0f - q4) * 4.25f + 0.75f, 1e-4);
 }
 
 TEST(PesKickError, PerfectKickHasNoSpreadAndAPoorKickerAWideOne) {
-  const auto k = Synthetic();
   const auto good = pes::BuildScatter(k, 1.0f, 1.0f, 1.0f, 1.0f);
   EXPECT_FLOAT_EQ(good.yaw.scale, 0.0f);
   EXPECT_FLOAT_EQ(good.yaw.amp, 0.75f);
@@ -103,7 +102,6 @@ TEST(PesKickError, PerfectKickHasNoSpreadAndAPoorKickerAWideOne) {
 }
 
 TEST(PesKickError, NormalWithZeroAmpIsCentredAndWiderAmpSpreads) {
-  const auto k = Synthetic();
   const auto rc = SyntheticRng();
   pes::Random rng(rc);
   rng.SetSeed(pes::kKickRngSlot, 12345);
@@ -122,7 +120,6 @@ TEST(PesKickError, NormalWithZeroAmpIsCentredAndWiderAmpSpreads) {
 }
 
 TEST(PesKickError, PressureOnlyFromAnOpponentWithinReach) {
-  const auto k = Synthetic();
   EXPECT_FLOAT_EQ(pes::PressureFactor(k, 70, 70, 3.0f), 1.0f);
   // Equal contact: D = 0.8 - 0.4*0.5 = 0.6, R = 1 - 0.4*1.5*0.6.
   EXPECT_NEAR(pes::PressureFactor(k, 70, 70, 0.5f), 1.0f - 0.36f, 1e-5);
@@ -131,7 +128,6 @@ TEST(PesKickError, PressureOnlyFromAnOpponentWithinReach) {
 }
 
 TEST(PesKickError, LaunchPenaltyRampsWithSpeedAndPower) {
-  const auto k = Synthetic();
   EXPECT_FLOAT_EQ(pes::PassLaunchPenalty(k, 0.5f, 10.0f, 0.0f, true), 1.0f);
   // 120 km/h is past every window: 1 - w, w = (1 - 0.95*0.5) * 0.3.
   EXPECT_NEAR(pes::PassLaunchPenalty(k, 0.5f, 120.0f / 3.6f, 0.0f, true),
@@ -143,7 +139,6 @@ TEST(PesKickError, LaunchPenaltyRampsWithSpeedAndPower) {
 }
 
 TEST(PesKickError, DrawWithZeroScaleLeavesTheKickAlone) {
-  const auto k = Synthetic();
   const auto rc = SyntheticRng();
   pes::Random rng(rc);
   const auto e = pes::DrawKickError(k, rng, pes::BuildScatter(k, 1, 1, 1, 1), false);
@@ -153,7 +148,6 @@ TEST(PesKickError, DrawWithZeroScaleLeavesTheKickAlone) {
 }
 
 TEST(PesKickError, DrawStaysInsideTheScaleAndHalvesLowPitch) {
-  const auto k = Synthetic();
   const auto rc = SyntheticRng();
   pes::Random rng(rc);
   rng.SetSeed(pes::kKickRngSlot, 777);
@@ -184,7 +178,6 @@ TEST(PesKickError, ApplyTurnsLiftsAndScales) {
 TEST(PesKickError, SinTableIsDegreesScaledByAmpAndWrapped) {
   // 0x140a92c80: sin in degrees, times amp. An angle at or past one lap wraps once;
   // past 180 the sine flips sign. Runs PES's translated code over the table.
-  const auto k = Synthetic();
   EXPECT_FLOAT_EQ(pes::SinTableDeg(k, 90, 1), 1.0f);
   EXPECT_NEAR(pes::SinTableDeg(k, 30, 1), 0.5f, 1e-3);
   EXPECT_NEAR(pes::SinTableDeg(k, 30, 3), 1.5f, 3e-3);
@@ -195,7 +188,6 @@ TEST(PesKickError, SinTableIsDegreesScaledByAmpAndWrapped) {
 
 TEST(PesKickError, SinTableIsTheSineAtItsKnots) {
   // Knot i sits at 90 * i / 512 degrees; the table holds sin there to float precision.
-  const auto k = Synthetic();
   const double kPiRad = std::acos(-1.0) / 180.0;
   for (int i = 0; i < pes::kNormalTableSize - 1; i += 37) {
     const float deg = static_cast<float>(i) * (90.0f / 512.0f);
@@ -228,11 +220,7 @@ TEST(PesKickErrorOracle, SoftMinOnPesArgumentsGivesPesResult) {
 }
 
 TEST(PesKickErrorInstall, LoadsFromTheExe) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadKickErrorConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   // The curve is continuous at both joints.

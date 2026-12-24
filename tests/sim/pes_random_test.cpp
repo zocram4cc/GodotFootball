@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "onthepitch/pesrandom.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -14,11 +15,11 @@ pes::RngConstants Synthetic() {
       .weakMul = 5, .weakInc = 3, .weakMask = 0xFF, .defaultSeeds = {11, 12, 13, 14}};
   return k;
 }
+const auto k = Synthetic();
 
 }  // namespace
 
 TEST(PesRandom, StepSubtractsTheProductAndClearsBit31) {
-  const auto k = Synthetic();
   pes::Random r(k);
   r.SetSeed(0, 7);
   const uint32_t expected = (3u - 7u * 0x10001u) & 0x7FFFFFFFu;
@@ -28,7 +29,6 @@ TEST(PesRandom, StepSubtractsTheProductAndClearsBit31) {
 }
 
 TEST(PesRandom, RangeMapsTheNewStateThroughTheSlotModulus) {
-  const auto k = Synthetic();
   pes::Random a(k), b(k);
   for (int slot = 0; slot < 3; ++slot) {
     for (int i = 0; i < 100; ++i) {
@@ -42,7 +42,6 @@ TEST(PesRandom, RangeMapsTheNewStateThroughTheSlotModulus) {
 }
 
 TEST(PesRandom, WeakSlotIsItsOwnFifteenBitStyleLcg) {
-  const auto k = Synthetic();
   pes::Random r(k);
   r.AdvanceWeak();
   EXPECT_EQ(r.State(3), (5u * 14u + 3u) & 0xFFu);
@@ -52,7 +51,6 @@ TEST(PesRandom, WeakSlotIsItsOwnFifteenBitStyleLcg) {
 }
 
 TEST(PesRandom, Range0DrawsSlotOneAndClampsToTheCount) {
-  const auto k = Synthetic();
   pes::Random r(k);
   EXPECT_EQ(r.Range0(0), 0);
   const uint32_t slot0 = r.State(0);
@@ -65,7 +63,6 @@ TEST(PesRandom, Range0DrawsSlotOneAndClampsToTheCount) {
 }
 
 TEST(PesRandom, KickoffSeedsThreeConsecutiveValuesAndKeepsTheWeakDefault) {
-  const auto k = Synthetic();
   pes::Random r(k);
   pes::SeedAtKickoff(r, 2783);
   EXPECT_EQ(r.State(0), 2783u);
@@ -128,11 +125,7 @@ TEST(PesRandomInfoProducer, CreationDrawsThenEveryFrameDrawsFromTheSameStream) {
 }
 
 TEST(PesRandomInstall, LoadsTheStockGeneratorFromTheExe) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadRngConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   EXPECT_EQ(k->lcgMul & 1u, 1u) << "a full-period LCG multiplier is odd";

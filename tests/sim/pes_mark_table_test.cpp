@@ -71,6 +71,7 @@ Constants TestConstants() {
   k.half = 0.5f;
   return k;
 }
+const Constants k = TestConstants();
 
 // A passing scene: side 0 marks slot 3, holder is slot 5, one candidate at slot 7 with
 // bearings that clear the 105/80 wrap gates. The ramp wind puts the cone at 0.5 - 15.
@@ -178,7 +179,6 @@ TEST(MarkTable, EmptySlotMarksNothing) {
 }
 
 TEST(MarkTable, HolderKeeperOrTargetMarksNothing) {
-  const Constants k = TestConstants();
   MarkState s;
   s.markSlot = 3;
   Facts f = PassingFacts();
@@ -192,7 +192,6 @@ TEST(MarkTable, HolderKeeperOrTargetMarksNothing) {
 }
 
 TEST(MarkTable, MarksIdModElevenUpToThree) {
-  const Constants k = TestConstants();
   MarkState s;
   s.markSlot = 9;  // tgt 9: none of the ids 1..5 is skipped
   Facts f = PassingFacts();
@@ -218,7 +217,6 @@ TEST(MarkTable, MarksIdModElevenUpToThree) {
 
 TEST(MarkTable, GlobalIdFoldsModEleven) {
   // The commit index is id % 11 (0x1404F65AA MUL 0xBA2E8BA3): id 12 commits slot 1.
-  const Constants k = TestConstants();
   MarkState s;
   s.markSlot = 9;
   Facts f = PassingFacts();
@@ -235,7 +233,6 @@ TEST(MarkTable, GlobalIdFoldsModEleven) {
 
 TEST(MarkTable, FarCandidateHardExits) {
   // d^2 > 1369 returns (0x1404F643D JA), so a later passing candidate is never reached.
-  const Constants k = TestConstants();
   MarkState s;
   s.markSlot = 3;
   Facts f = PassingFacts();
@@ -254,7 +251,6 @@ TEST(MarkTable, FarCandidateHardExits) {
 
 TEST(MarkTable, WrapBoundaryPasses) {
   // 0x1404F64D9 JA: d = 105.0 exactly does not skip (strictly-greater exit).
-  const Constants k = TestConstants();
   MarkState s;
   s.markSlot = 9;
   Facts f = PassingFacts();
@@ -268,7 +264,6 @@ TEST(MarkTable, WrapBoundaryPasses) {
 TEST(MarkTable, SideGateRejectsFarSide) {
   // FUN_140A4C720: (sign*cone + holderX)*sign < sign*candX, strict. Cone is -14 here,
   // so the line is at 0.70: a candidate at x = 0 fails, one at 10 passes.
-  const Constants k = TestConstants();
   MarkState s;
   s.markSlot = 3;
   Facts f = PassingFacts();
@@ -286,7 +281,6 @@ TEST(MarkTable, SideGateRejectsFarSide) {
 
 TEST(MarkTable, ActionWordRejects) {
   // pl+0x5D0 admits iff 1 or 0x3F (0x1404F6484-492).
-  const Constants k = TestConstants();
   MarkState s;
   s.markSlot = 3;
   Facts f = PassingFacts();
@@ -301,7 +295,6 @@ TEST(MarkTable, ActionWordRejects) {
 
 TEST(MarkTable, ConeAllowsOneMateInside) {
   // count = 1, cone passes: 1 <= 1 commits with one agreeing mate nearby.
-  const Constants k = TestConstants();
   MarkState s;
   s.markSlot = 3;
   Facts f = PassingFacts();
@@ -312,7 +305,6 @@ TEST(MarkTable, ConeAllowsOneMateInside) {
 
 TEST(MarkTable, ConeRejectsOutside) {
   // FUN_140A53DF0: touching the 12 m circle fails (JBE). Candidate at d2 = 144 exactly.
-  const Constants k = TestConstants();
   MarkState s;
   s.markSlot = 3;
   Facts f = PassingFacts();
@@ -331,7 +323,6 @@ TEST(MarkTable, ConeRejectsOutside) {
 TEST(MarkTable, CountBandEdgeCounts) {
   // |b - u| one ulp above 32.0 still counts (JA taken only when strictly above, 0x140A4EA45).
   // Cone-edge candidate (coneHit = false) + this single mate: exact 1 > 0 rejects.
-  const Constants k = TestConstants();
   MarkState s;
   s.markSlot = 3;
   Facts f = PassingFacts();
@@ -346,7 +337,6 @@ TEST(MarkTable, CountBandEdgeCounts) {
 
 TEST(MarkTable, CountGateRejectsCrowd) {
   // FUN_140A4EAF0: count <= (cone != 0). Two mates within 12 m agreeing with u push count to 2.
-  const Constants k = TestConstants();
   MarkState s;
   s.markSlot = 3;
   Facts f = PassingFacts();
@@ -361,7 +351,6 @@ TEST(MarkTable, WrapTestsSubtractTheFacingWord) {
   // FUN_14043A0A0 at 0x1404F64C5 and 0x1404F64F9). FUN_1404AB8E0's output (0x1404F64A8) is never read
   // in T7a. Facing 0 against pairToHolder 170 is |170| > 80: rejected. The stored point's bearing (90)
   // would have passed it: |170 - 90| = 80.
-  const Constants k = TestConstants();
   MarkState s;
   s.markSlot = 3;
   Facts f = PassingFacts();
@@ -374,7 +363,6 @@ TEST(MarkTable, WrapTestsSubtractTheFacingWord) {
 TEST(MarkTable, RampMidPinsConeValue) {
   // holderX = 7.16 is mid-ladder: ramp = (7.16 - 2.16)/10 = 0.5, cone = -14.5.
   // Floor |70 + 14.5| = 84.5 >= 80 passes; without the -15.0 offset it would fail.
-  const Constants k = TestConstants();
   MarkState s;
   s.markSlot = 3;
   Facts f = PassingFacts();
@@ -384,7 +372,6 @@ TEST(MarkTable, RampMidPinsConeValue) {
 }
 
 TEST(MarkTable, WrapGatesReject) {
-  const Constants k = TestConstants();
   MarkState s;
   s.markSlot = 3;
   Facts f = PassingFacts();

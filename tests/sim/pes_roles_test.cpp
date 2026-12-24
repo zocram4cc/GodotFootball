@@ -7,6 +7,7 @@
 #include "onthepitch/pesroles.hpp"
 #include "onthepitch/pesteamconcepts.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 // The class map is read from the install. Its relations must hold, and four role classes must
 // carry the names of docs/re/pes-re-role-writer.md §5 (GK0 CB1 SB2 DMF3 CMF4 SMF5 AMF6 SS7 WF8 CF9).
@@ -16,11 +17,7 @@ constexpr int kAttackingMidClass = 6;
 constexpr int kCentreForwardClass = 9;
 
 TEST(PesRolesInstall, ClassMapHoldsRelationsOfTheRegisteredRoles) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto classOf = pes::roles::LoadRoleClassMap(*exe, &err);
   ASSERT_TRUE(classOf) << err;
   const auto& c = *classOf;

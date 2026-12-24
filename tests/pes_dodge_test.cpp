@@ -10,6 +10,7 @@
 
 #include "onthepitch/pesdodge.hpp"
 #include "pes/mbinfo.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
@@ -233,13 +234,7 @@ TEST(PesDodge, KindRowFallsThroughAnUnpopulatedClass) {
 }
 
 TEST(PesDodgeInstall, TheUsersTablesAndRows) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto k = pes::LoadDodgeConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   EXPECT_EQ(k->lastEventRollDivisor, 54);           // gs: GAME_SPEED_VA, 0x14351ae50
@@ -326,11 +321,7 @@ TEST(PesDodgeInstall, TheUsersTablesAndRows) {
 }
 
 TEST(PesDodgeInstall, TheGoalGateConstantsAreTheExesOwn) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadDodgeConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   // FUN_140a07e40's and FUN_140a084d0's own constants: the edge margin
@@ -416,9 +407,9 @@ pes::DodgeConstants BallConstants() {
   k.postBallNear_m = 2.0f;
   return k;
 }
+const pes::DodgeConstants k = BallConstants();
 
 TEST(PesDodgeBallGate, TheHeadRunsTheThreeClassPredicates) {
-  const pes::DodgeConstants k = BallConstants();
   EXPECT_TRUE(pes::BallClassAdmits(k, 4));    // DRIBBLE
   EXPECT_FALSE(pes::BallClassAdmits(k, 7));   // TRAP: bit 5
   EXPECT_FALSE(pes::BallClassAdmits(k, 8));   // LONG_PASS: bit 25
@@ -431,7 +422,6 @@ TEST(PesDodgeBallGate, TheHeadRunsTheThreeClassPredicates) {
 }
 
 TEST(PesDodgeBallGate, TheDesignatedOwnerIsAdmittedOutright) {
-  const pes::DodgeConstants k = BallConstants();
   pes::BallEligibilityInput in{.roleClass = 4, .designatedOwner = true};  // the +0x18->0x2600c test: he owns it, done
   EXPECT_TRUE(pes::BallDodgeEligible(k, in));
 }
@@ -446,7 +436,6 @@ TEST(PesDodgeBallGate, TheLastEventWindowHasToClearFiveFrames) {
 }
 
 TEST(PesDodgeBallGate, TheTeamsOwnActionGateAndTheLastActionPlayer) {
-  const pes::DodgeConstants k = BallConstants();
   pes::BallEligibilityInput in{.roleClass = 4, .slot = 3, .actionSlot = 5, .framesSinceEvent = 20};
   // The team's own gate (teamRecord->0x255) closed: no dodge at all.
   in.perTeamActionAllowed = false;
@@ -458,7 +447,6 @@ TEST(PesDodgeBallGate, TheTeamsOwnActionGateAndTheLastActionPlayer) {
 }
 
 TEST(PesDodgeBallGate, TheActionSlotHasToBeHis) {
-  const pes::DodgeConstants k = BallConstants();
   pes::BallEligibilityInput in{.roleClass = 4, .slot = 3, .perTeamActionAllowed = true, .framesSinceEvent = 20};
   // No slot at all (FUN_140a62d20's 0): the eligibility stops before the
   // window test.
@@ -474,7 +462,6 @@ TEST(PesDodgeBallGate, TheActionSlotHasToBeHis) {
 }
 
 TEST(PesDodgeBallGate, ABallHolderHasToBeInHisOwnHalf) {
-  const pes::DodgeConstants k = BallConstants();
   pes::BallEligibilityInput in{.roleClass = 4, .slot = 3, .perTeamActionAllowed = true, .actionSlot = 5, .framesSinceEvent = 20};
   // A ball holder on the other half's record set is out (FUN_140a63830's
   // half test).
@@ -490,7 +477,6 @@ TEST(PesDodgeBallGate, ABallHolderHasToBeInHisOwnHalf) {
 }
 
 TEST(PesDodgeBallGate, SubTestFastRunsTheStepAndTheReachFirst) {
-  const pes::DodgeConstants k = BallConstants();
   pes::BallSubTestInput in{.ballStep_m = 1.0f, .frameY_m = 1.0f, .reach_m = 200.0f,  // 200 * 0.01 + 0.3 = 2.3 m
       .recordHalf = 0, .lastTouchSlot = 3, .selfSlot = 3, .selfHeading_deg = 0.0f, .bearingToBall_deg = 0.0f,
       .hasAnimeSlot = true};
@@ -530,7 +516,6 @@ TEST(PesDodgeBallGate, ABallAtRestIsNeverDodgedByAManWhoIsNotOnIt) {
 }
 
 TEST(PesDodgeBallGate, SubTestFastReadsHisHeadingOrTheGoalHeDefends) {
-  const pes::DodgeConstants k = BallConstants();
   pes::BallSubTestInput in{.ballStep_m = 1.0f, .frameY_m = 1.0f, .reach_m = 200.0f, .recordHalf = 0,
       .lastTouchSlot = 3,  // he touched it last
       .selfSlot = 3, .hasAnimeSlot = true};
@@ -550,7 +535,6 @@ TEST(PesDodgeBallGate, SubTestFastReadsHisHeadingOrTheGoalHeDefends) {
 }
 
 TEST(PesDodgeBallGate, SubTestFastTakesTheTimeToBallWhenSomebodyElseTouched) {
-  const pes::DodgeConstants k = BallConstants();
   pes::BallSubTestInput in{.ballStep_m = 1.0f, .frameY_m = 1.0f, .reach_m = 200.0f, .recordHalf = 1, .lastTouchSlot = 5,
       .selfSlot = 14, .otherHeading_deg = 0.0f, .bearingToBall_deg = 45.0f, .hasAnimeSlot = true};
   EXPECT_TRUE(pes::BallDodgeSubTestFast(k, in));
@@ -567,7 +551,6 @@ TEST(PesDodgeBallGate, SubTestFastTakesTheTimeToBallWhenSomebodyElseTouched) {
 }
 
 TEST(PesDodgeBallGate, SubTestFastFallsThroughWhenNobodyTouched) {
-  const pes::DodgeConstants k = BallConstants();
   pes::BallSubTestInput in{.ballStep_m = 1.0f, .frameY_m = 1.0f, .reach_m = 200.0f, .recordHalf = 0,
       .liveAction = 5,  // DRIBBLE_SIDE_BACK
       .lastTouchSlot = 22,  // the 0x16 "no player" answer
@@ -584,7 +567,6 @@ TEST(PesDodgeBallGate, SubTestFastFallsThroughWhenNobodyTouched) {
 }
 
 TEST(PesDodgeBallGate, SubTestMouthOnlyRunsForTheKickClasses) {
-  const pes::DodgeConstants k = BallConstants();
   pes::BallSubTestInput in{.ballBearing_deg = 0.0f,  // inside the wedge
       .mouthMidAngle_deg = -10.0f, .mouthFarAngle_deg = 10.0f};
   // Only 8, 9 and 10 (the kicks) read the mouth.
@@ -634,7 +616,6 @@ TEST(PesDodgeNetGate, ThePesBearingIsAtan2DxDzWithZeroAlongGfY) {
 }
 
 TEST(PesDodgeNetGate, HeHasToStandWithinTheEdgeMarginOfHisGoalLine) {
-  const pes::DodgeConstants k = BallConstants();
   // The margin is inclusive: 49.0 = 50 - 1.0.
   EXPECT_TRUE(pes::NetDodgeGate(k, NetMarks(), RunningAt(49.0f, 0.0f, 2.0f, 0.0f)));
   EXPECT_FALSE(pes::NetDodgeGate(k, NetMarks(), RunningAt(48.9f, 0.0f, 2.0f, 0.0f)));
@@ -649,13 +630,11 @@ TEST(PesDodgeNetGate, HeHasToStandWithinTheEdgeMarginOfHisGoalLine) {
 
 TEST(PesDodgeNetGate, HisSpeedHasToClearTheFloor) {
   // 100 / 72 m/s: the exe's 100 / (gs * 72) per frame, gs = 54, in m/s.
-  const pes::DodgeConstants k = BallConstants();
   EXPECT_TRUE(pes::NetDodgeGate(k, NetMarks(), RunningAt(49.0f, 0.0f, 1.5f, 0.0f)));
   EXPECT_FALSE(pes::NetDodgeGate(k, NetMarks(), RunningAt(49.0f, 0.0f, 1.2f, 0.0f)));
 }
 
 TEST(PesDodgeNetGate, InLineWithTheGoalHisHeadingHasToBeBetweenThePosts) {
-  const pes::DodgeConstants k = BallConstants();
   // From (49, 0) the posts stand at 45 and 135 deg. Running along +x heads 90
   // deg, between them; running sideways heads 0 deg, running away 270.
   EXPECT_TRUE(pes::NetDodgeGate(k, NetMarks(), RunningAt(49.0f, 0.0f, 2.0f, 0.0f)));
@@ -664,7 +643,6 @@ TEST(PesDodgeNetGate, InLineWithTheGoalHisHeadingHasToBeBetweenThePosts) {
 }
 
 TEST(PesDodgeNetGate, InsideTheEdgeHisHeadingHasToClearFifteenDegOfHisPost) {
-  const pes::DodgeConstants k = BallConstants();
   // The own post stands at 45 deg from (49, 0). Heading 50 is between the posts
   // but 5 deg off that one.
   EXPECT_FALSE(pes::NetDodgeGate(k, NetMarks(), RunningAt(49.0f, 0.0f, 1.532f, 1.286f)));
@@ -675,7 +653,6 @@ TEST(PesDodgeNetGate, InsideTheEdgeHisHeadingHasToClearFifteenDegOfHisPost) {
 }
 
 TEST(PesDodgeNetGate, BehindTheGoalLineHeMustNotBeRunningBackThroughTheMouth) {
-  const pes::DodgeConstants k = BallConstants();
   // Past the line at (51.5, 0) the posts stand at 236.3 and 303.7 deg. Running
   // deeper into the net (heading 90) is in; running back out through the mouth
   // (heading 270) is out.
@@ -684,7 +661,6 @@ TEST(PesDodgeNetGate, BehindTheGoalLineHeMustNotBeRunningBackThroughTheMouth) {
 }
 
 TEST(PesDodgeNetGate, WideOfTheGoalHisHeadingHasToBeBetweenTheNetBackAndHisPost) {
-  const pes::DodgeConstants k = BallConstants();
   // At (50.0, 2.0), wide of the posts: the own post stands at 180 deg and the
   // net back behind it at 116.6 deg. Heading 150 is between them; heading 110
   // is outside, though it would be inside a 3.0 m offset to the back (108.4).
@@ -693,7 +669,6 @@ TEST(PesDodgeNetGate, WideOfTheGoalHisHeadingHasToBeBetweenTheNetBackAndHisPost)
 }
 
 TEST(PesDodgeNetGate, ThePostsAreTheMarksPostHalfWidth) {
-  const pes::DodgeConstants k = BallConstants();
   // With posts at 2.0 m, from (51.0, 0) the pair spans 206.6 to 333.4 deg, so
   // heading 200 is outside it. GF's 3.7 m goal would put 200 inside [195.1, 344.9].
   const pes::GoalMarks wider{50.0f, 2.0f, 52.0f};
@@ -710,7 +685,6 @@ static pes::PostGateInput PostAt(float x, float y, float vx, float vy) {
 }
 
 TEST(PesDodgePostGate, HeHasToStandWithinTheEdgeMarginOfHisGoalLine) {
-  const pes::DodgeConstants k = BallConstants();
   // 49.0 = 50 - 1.0 is inside the margin; 48.9 is not.
   EXPECT_TRUE(pes::PostDodgeGate(k, NetMarks(), PostAt(49.0f, 0.5f, 2.0f, 0.0f)));
   EXPECT_FALSE(pes::PostDodgeGate(k, NetMarks(), PostAt(48.9f, 0.5f, 2.0f, 0.0f)));
@@ -724,7 +698,6 @@ TEST(PesDodgePostGate, HeHasToStandWithinTheEdgeMarginOfHisGoalLine) {
 }
 
 TEST(PesDodgePostGate, HisZMustSitWithinOneMetreOfThePost) {
-  const pes::DodgeConstants k = BallConstants();
   // ||z| - 1| <= 1: z = 0 and z = 2 are on the band's edges, 2.1 is off it.
   EXPECT_TRUE(pes::PostDodgeGate(k, NetMarks(), PostAt(49.5f, 0.0f, 2.0f, 0.0f)));
   EXPECT_TRUE(pes::PostDodgeGate(k, NetMarks(), PostAt(49.5f, 2.0f, 2.0f, 0.0f)));
@@ -733,7 +706,6 @@ TEST(PesDodgePostGate, HisZMustSitWithinOneMetreOfThePost) {
 }
 
 TEST(PesDodgePostGate, TheZBandHasItsInnerEdgeToo) {
-  const pes::DodgeConstants k = BallConstants();
   // With posts at 3.0 m, z = 1.5 is 1.5 m inside the band; z = 2.2 is in it.
   const pes::GoalMarks wide{50.0f, 3.0f, 52.0f};
   EXPECT_FALSE(pes::PostDodgeGate(k, wide, PostAt(49.5f, 1.5f, 2.0f, 0.0f)));
@@ -747,7 +719,6 @@ TEST(PesDodgePostGate, HeHasToBeMovingAboveTheStepFloor) {
 }
 
 TEST(PesDodgePostGate, TheKeeperAndTheNewestToucherAreLeftOut) {
-  const pes::DodgeConstants k = BallConstants();
   pes::PostGateInput in = PostAt(49.5f, 0.5f, 2.0f, 0.0f);
   ASSERT_TRUE(pes::PostDodgeGate(k, NetMarks(), in));
   in.keeper = true;
@@ -758,7 +729,6 @@ TEST(PesDodgePostGate, TheKeeperAndTheNewestToucherAreLeftOut) {
 }
 
 TEST(PesDodgePostGate, HeadingAtThePostOrHalfAMetreOfItAdmitsHim) {
-  const pes::DodgeConstants k = BallConstants();
   // From (49.2, 0) the post at (50, 1) lies at atan2(0.8, 1). Running that way
   // the bearing admits him; running straight along +x he is 0.8 m and 1.0 m
   // from the post on x and z, beyond the half-metre admission.
@@ -770,7 +740,6 @@ TEST(PesDodgePostGate, HeadingAtThePostOrHalfAMetreOfItAdmitsHim) {
 }
 
 TEST(PesDodgePostGate, TheFiveMetreCapBoundsHim) {
-  const pes::DodgeConstants k = BallConstants();
   // (55, 1) is 5.0 m from the post at (50, 1): inside the cap. (56, 1) is 6 m,
   // outside, though level with the post on z.
   EXPECT_TRUE(pes::PostDodgeGate(k, NetMarks(), PostAt(55.0f, 1.0f, 2.0f, 0.0f)));
@@ -778,7 +747,6 @@ TEST(PesDodgePostGate, TheFiveMetreCapBoundsHim) {
 }
 
 TEST(PesDodgePostGate, TheDesignatedManIsKeptOffABallNearerHimThanThePost) {
-  const pes::DodgeConstants k = BallConstants();
   pes::PostGateInput in = PostAt(49.5f, 0.5f, 2.0f, 0.0f);
   ASSERT_TRUE(pes::PostDodgeGate(k, NetMarks(), in));
   // The ball at (49.6, 0.4) is 0.72 m from the post and 0.14 m from him, nearer
@@ -792,7 +760,6 @@ TEST(PesDodgePostGate, TheDesignatedManIsKeptOffABallNearerHimThanThePost) {
 }
 
 TEST(PesDodgePostGate, TheBallClauseNeedsTheBallOnThePitchAndNearThePost) {
-  const pes::DodgeConstants k = BallConstants();
   pes::PostGateInput in = PostAt(49.5f, 0.5f, 2.0f, 0.0f);
   in.designatedMan = true;
   // Past the goal line the clause does not apply.
@@ -820,7 +787,6 @@ TEST(PesDodgeHumanGate, TheWindowIsGsTimesAPointTwoFramesOfTheNewestEvent) {
 }
 
 TEST(PesDodgeHumanGate, TheWindowOnlyHoldsHimForHisTeamsNewestEvent) {
-  const pes::DodgeConstants k = BallConstants();
   pes::HumanGateInput in{.newestEventAgeFrames = 2, .featureOn = true, .onRoster = true, .stateRecordHalfMatches = true};
   // The other side's touch, however recent, does not hold him.
   in.newestEventIsOwnTeam = false;
@@ -830,7 +796,6 @@ TEST(PesDodgeHumanGate, TheWindowOnlyHoldsHimForHisTeamsNewestEvent) {
 }
 
 TEST(PesDodgeHumanGate, TheMatchStateAndTheFeatureSwitchItOff) {
-  const pes::DodgeConstants k = BallConstants();
   pes::HumanGateInput in{.featureOn = true, .onRoster = true, .stateRecordHalfMatches = true};
   EXPECT_TRUE(pes::HumanDodgeGate(k, in));
   in.featureOn = false;
@@ -841,7 +806,6 @@ TEST(PesDodgeHumanGate, TheMatchStateAndTheFeatureSwitchItOff) {
 }
 
 TEST(PesDodgeHumanGate, TheRosterAndTheTeamsLatch) {
-  const pes::DodgeConstants k = BallConstants();
   pes::HumanGateInput in{.featureOn = true, .onRoster = true, .stateRecordHalfMatches = true};
   EXPECT_TRUE(pes::HumanDodgeGate(k, in));
   in.onRoster = false;
@@ -855,7 +819,6 @@ TEST(PesDodgeHumanGate, TheRosterAndTheTeamsLatch) {
 }
 
 TEST(PesDodgeHumanGate, TheBallOwnerTestOnlyRunsOnAPopulatedSlot) {
-  const pes::DodgeConstants k = BallConstants();
   pes::HumanGateInput in{.featureOn = true, .onRoster = true, .stateRecordHalfMatches = true};
   // An empty roster slot never runs the ball-owner test.
   in.rosterSlotValue = 0;

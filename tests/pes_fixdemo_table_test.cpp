@@ -7,6 +7,7 @@
 
 #include "pes/fixdemo_table.hpp"
 #include "pes/vfs.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
@@ -123,11 +124,7 @@ TEST(FixDemoTable, RejectsTruncatedFile) {
 // Relations only, no pinned counts: each table must decode, and every step's cut must name a group of its own
 // category or be 0 (the terminator).
 TEST(FixDemoTable, InstallTablesDecodeExactlyAndCutsStayInCategory) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
   for (int cat = 1; cat <= 9; ++cat) {
     auto bytes = vfs.Read(pes::FixDemoTablePath(cat), &err);
     ASSERT_TRUE(bytes) << pes::FixDemoTablePath(cat) << ": " << err;
@@ -147,11 +144,7 @@ TEST(FixDemoTable, InstallTablesDecodeExactlyAndCutsStayInCategory) {
 // The goal table's T3 control table (PES's CTRL, stored at DB+cat*0x20+0x2C8): its groups are (start, count) slices of the 0x2C-byte
 // rows the variant matcher reads. The install's goal table must decode every row, and its groups must slice all of them in order.
 TEST(FixDemoTable, GoalControlTableKeepsEveryRowInItsGroups) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
   constexpr int kGoal = 3;  // the goal category (scene ids are (cat << 16) | index)
   auto bytes = vfs.Read(pes::FixDemoTablePath(kGoal), &err);
   ASSERT_TRUE(bytes) << err;
@@ -167,11 +160,7 @@ TEST(FixDemoTable, GoalControlTableKeepsEveryRowInItsGroups) {
 }
 
 TEST(FixDemoTable, CutDataPathsAreUnderTheCategoryCutDataAndMountedInTheInstall) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
   // Scene 0x20009 is FOUL_PINCH_CARD_Y (category 2, foul; pes-re-cutscenes.md §2.3): the layers its steps' variants name.
   auto bytes = vfs.Read(pes::FixDemoTablePath(2), &err);
   ASSERT_TRUE(bytes) << err;

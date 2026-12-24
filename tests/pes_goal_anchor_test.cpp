@@ -150,6 +150,11 @@ std::optional<pes::PeImage> OpenExe(std::string* why) {
   }
   return pes::PeImage::Open(std::string(root) + "/PES2021.exe", why);
 }
+// Declares `why` and the opened `exe`; skips the test without an install.
+#define REQUIRE_EXE()              \
+  std::string why;                 \
+  const auto exe = OpenExe(&why);  \
+  if (!exe) GTEST_SKIP() << why
 
 // The install's VFS, mounted once: the selector reads the cut library's constant_stadium.bin through it.
 const pes::PesVfs* InstallVfs(std::string* why) {
@@ -197,9 +202,7 @@ std::unique_ptr<pes::FixDemoSelector> MakeFor(const pes::PeImage& exe, const Cas
 // the translated 0x140476C50, 0x140474CF0, 0x140474F00 and 0x140478FF0 on GF's arena, the install's tables, and the picks
 // PES's own radius call had cached. Bit for bit. `firstSlot..lastSlot` selects the scorer's side.
 void ExpectEqualsPes(unsigned firstSlot, unsigned lastSlot) {
-  std::string why;
-  const auto exe = OpenExe(&why);
-  if (!exe) GTEST_SKIP() << why;
+  REQUIRE_EXE();
   pes::FixDemoTable table;
   int compared = 0;
   for (const Case& c : kCases) {
@@ -238,9 +241,7 @@ TEST(GoalAnchor, EqualsPesOnTheSideOneDefaultGoal) { ExpectEqualsPes(11, 21); }
 // The scorer's slot is only a table index: the same facts in another slot of the same side give the same anchor (a wrong
 // table stride or a record written for another slot moves it).
 TEST(GoalAnchor, DoesNotDependOnTheScorersSlot) {
-  std::string why;
-  const auto exe = OpenExe(&why);
-  if (!exe) GTEST_SKIP() << why;
+  REQUIRE_EXE();
   const Case& c = kCases[1];
   auto sel = MakeFor(*exe, c);
   pes::GoalAnchorFacts f = FactsOf(c);
@@ -259,9 +260,7 @@ TEST(GoalAnchor, DoesNotDependOnTheScorersSlot) {
 // away from the run target (PES: the anchor closer to the target than the radius is moved out to it, along the bearing,
 // before the pull-in from the pitch edge). An empty scene list has no radius.
 TEST(GoalAnchor, FollowsTheScorerAndIsPushedOutByTheRunRadius) {
-  std::string why;
-  const auto exe = OpenExe(&why);
-  if (!exe) GTEST_SKIP() << why;
+  REQUIRE_EXE();
   const Case& c = kCases[0];
   const Oracle& o = kOracle[0];
   pes::FixDemoTable table;
@@ -291,9 +290,7 @@ TEST(GoalAnchor, FollowsTheScorerAndIsPushedOutByTheRunRadius) {
 // The writer's wrap: a scene row of rotation kind 2 adds its float +0x28 (row float 8) to the anchor's rotation, so a row can
 // push it out of [0, 360); the writer brings it back by one turn. Relation to the same row without the offset.
 TEST(GoalAnchor, RotationIsWrappedIntoOneTurn) {
-  std::string why;
-  const auto exe = OpenExe(&why);
-  if (!exe) GTEST_SKIP() << why;
+  REQUIRE_EXE();
   const Case& c = kCases[0];
   const auto rotWith = [&](float offset) {
     pes::FixDemoTable t;
@@ -316,9 +313,7 @@ TEST(GoalAnchor, RotationIsWrappedIntoOneTurn) {
 
 // A scene the table has no row for, or a slot off the pitch, has no anchor.
 TEST(GoalAnchor, HasNoAnchorWithoutARowOrASlot) {
-  std::string why;
-  const auto exe = OpenExe(&why);
-  if (!exe) GTEST_SKIP() << why;
+  REQUIRE_EXE();
   const Case& c = kCases[0];
   auto sel = MakeFor(*exe, c);
   pes::GoalAnchorFacts f = FactsOf(c);
@@ -425,9 +420,7 @@ void LoadSeq203PickState(pes::FixDemoSelector& sel) {
 // (real call seq204, the scorer at z 29.56, in the wide channel), which reads the scorer's position of its own tick. PES's spot is
 // (-41.6211472, 0, 35.56) and its anchor (-41.5502167, 0, 34).
 TEST(GoalAnchorKindTwo, WideChannelScorerTakesTheElseArmAndEqualsPes) {
-  std::string why;
-  const auto exe = OpenExe(&why);
-  if (!exe) GTEST_SKIP() << why;
+  REQUIRE_EXE();
   for (uint32_t dc : {5u, 100u, 161u}) {
     pes::FixDemoTable table;
     auto sel = MakeInstalled(*exe, &table, &why);
@@ -449,9 +442,7 @@ TEST(GoalAnchorKindTwo, WideChannelScorerTakesTheElseArmAndEqualsPes) {
 // The recompute tick alone (real call seq203): the scorer's run object holds PES's celebration spot at +0x18 afterwards. The run
 // table (G+0x21E8, 0x28-byte entries whose first qword is the object) and the target's offset are PES's layout.
 TEST(GoalAnchorKindTwo, RecomputeTickWritesTheCelebrationSpotIntoTheScorersRunObject) {
-  std::string why;
-  const auto exe = OpenExe(&why);
-  if (!exe) GTEST_SKIP() << why;
+  REQUIRE_EXE();
   constexpr uint64_t kWorldSlotVa = 0x1436F3DC8, kWorldRunTable = 0x21E8, kWorldTableStride = 0x28, kRunTarget = 0x18;
   auto sel = MakeFor(*exe, kKindTwo);
   ASSERT_TRUE(sel) << why;
@@ -469,9 +460,7 @@ TEST(GoalAnchorKindTwo, RecomputeTickWritesTheCelebrationSpotIntoTheScorersRunOb
 TEST(GoalAnchorKindTwo, NarrowChannelScorerIsZoneEightAsTheDefaultIs) {
   // The same man at the writer's first captured call (DC 1, x -41.553, z 3.039: seq003's slot 19). PES's writer answers 8, the
   // default: this case does not tell a fed writer from none.
-  std::string why;
-  const auto exe = OpenExe(&why);
-  if (!exe) GTEST_SKIP() << why;
+  REQUIRE_EXE();
   auto sel = MakeFor(*exe, kKindTwo);
   ASSERT_TRUE(sel) << why;
   const auto bc = sel->ZoneDecision(KindTwoFacts(kKindTwo, {F(0xC2263646), F(0x00000000), F(0x40427EFA)}, 1), 1);
@@ -482,9 +471,7 @@ TEST(GoalAnchorKindTwo, NarrowChannelScorerIsZoneEightAsTheDefaultIs) {
 // that position (the replay of seq003's entry with the position poked: (-41.5, 30) -> 2). GF's arena must answer 2 too, at any
 // decision count in 5..161 (below clock x 3 = 162).
 TEST(GoalAnchorKindTwo, WideChannelScorerIsZoneTwoAsPes) {
-  std::string why;
-  const auto exe = OpenExe(&why);
-  if (!exe) GTEST_SKIP() << why;
+  REQUIRE_EXE();
   for (uint32_t dc : {5u, 100u, 161u}) {
     auto sel = MakeFor(*exe, kKindTwo);
     ASSERT_TRUE(sel) << why;
@@ -497,9 +484,7 @@ TEST(GoalAnchorKindTwo, WideChannelScorerIsZoneTwoAsPes) {
 TEST(GoalAnchorKindTwo, PastTheLineAndCentreScorersAreNotZoneEight) {
   // PES's writer on the same entry with only the scorer's position poked (scratch oracle poke_bc.py, CutsceneAnchor 2): (60, 0)
   // -> 4, (-60, 0) -> 4, (0, 0) -> 5. The default is 8, so these tell a fed writer from none.
-  std::string why;
-  const auto exe = OpenExe(&why);
-  if (!exe) GTEST_SKIP() << why;
+  REQUIRE_EXE();
   struct Spot {
     std::array<float, 3> pos;
     uint32_t wantBc;
@@ -618,9 +603,7 @@ TEST(GoalGate, StaysOpenOnceOpened) {
 
 // Before a goal is placed there is no run object: the gate is closed.
 TEST(GoalGate, IsClosedBeforeAGoalIsPlaced) {
-  std::string why;
-  const auto exe = OpenExe(&why);
-  if (!exe) GTEST_SKIP() << why;
+  REQUIRE_EXE();
   pes::FixDemoTable table;
   auto sel = MakeInstalled(*exe, &table, &why);
   if (!sel) GTEST_SKIP() << why;
@@ -714,9 +697,7 @@ pes::GoalAnchorFacts SceneBuildFacts(const Case& c, const Oracle& o) {
 }
 
 TEST(GoalScenes, BuilderListsGoalAsScenesOnTheCapturedInputs) {
-  std::string why;
-  const auto exe = OpenExe(&why);
-  if (!exe) GTEST_SKIP() << why;
+  REQUIRE_EXE();
   pes::FixDemoTable table;
   auto sel = MakeInstalled(*exe, &table, &why);
   if (!sel) GTEST_SKIP() << why;
@@ -738,9 +719,7 @@ TEST(GoalScenes, BuilderListsGoalAsScenesOnTheCapturedInputs) {
 // {0, 0, closing, lead} (the builder's list for that input); GF's PlaceGoal refuses a pick outside the goal table, so such a goal
 // plays no scene until PES's handling of a 0 pick is decoded (what its anchor and radius read for scene 0).
 TEST(GoalScenes, ATrailingScorersGoalDoesNotPickTheScorersCelebration) {
-  std::string why;
-  const auto exe = OpenExe(&why);
-  if (!exe) GTEST_SKIP() << why;
+  REQUIRE_EXE();
   const Case& c = kCases[0];
   const Oracle& o = kOracle[0];
   const auto pickFor = [&](std::array<uint32_t, 2> score) -> uint32_t {
@@ -763,9 +742,7 @@ TEST(GoalScenes, ATrailingScorersGoalDoesNotPickTheScorersCelebration) {
 // BeginEvent used to zero the whole ctx, which left the second std::map's head null, so the arrangement's map walk faulted.
 // The facts are PES's: the seq204 ctx (stadium 0x52, subject and event side 1, slot 8, goal difference -1, 11 players a side).
 TEST(GoalAnchorKindTwo, EventFactsBeforeTheArrangementKeepTheArenaValid) {
-  std::string why;
-  const auto exe = OpenExe(&why);
-  if (!exe) GTEST_SKIP() << why;
+  REQUIRE_EXE();
   pes::FixDemoTable table;
   auto sel = MakeInstalled(*exe, &table, &why);
   ASSERT_TRUE(sel) << why;
