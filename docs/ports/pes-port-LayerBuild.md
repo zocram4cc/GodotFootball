@@ -173,5 +173,18 @@ match that PES had loaded itself:
 - No frames of the second match. The ball was looked for by its type in the 0x400 bytes behind the match's camera listener, and lay there only as a neighbour
   on the heap. It is in the object the listener points to at `+0x40`, at `+0x118` (seen in the captured match and in two loaded ones).
 
-OPEN: with the match of a capture taken down (`states/final`) the next load waits in state 0xB step 3; from the state without a match, or after a match that
-PES loaded, it does not.
+A state saved with an older program (those of 23-12-26 up to 22:40) cannot load another match: its owner waits in state 0xB step 3 for the lists of PES's
+two file threads to be empty (`0x14149ACB0`; `+0x50` of the thread counts, `+0x48` is the list's head). `pes_match` did not yet take out what it had read, so
+such a state brings hundreds of files that are long gone; all else that step asks for is ready. With both lists emptied by `set` lines in its `start.txt` (each
+writes 4 bytes: a pointer needs two) the next match loads and kicks off. A capture left now after 400 frames has no such rest and loads the next match as well.
+
+Checked in one run of the release build from the state without a match (seed 0): 743 against 757, 1:1, the shoot-out to its end (owner state 0x11 at frame
+67,860), `leave`, `match 721 749`, their kick-off and play. No function was missing.
+
+The second leaving in one run ended in a call to address 0 (`0x1408CCA30`, the destructor of `match::mob::PropMain`, whose child had a vtable word of 0). Cause:
+the setter written by hand for `0x14042BBF0` stored `match::BallControl` in the record listener without counting itself as a holder (`+8` of the object), while
+the listener's destructor `0x14042B8E0` gives it back. Six holders gave back, five had been counted: the first leaving freed the block twice, our heap then
+handed it out twice, and the next match's prop and another object shared it. The setter now does what its readable sibling `0x14042BC10` does. For any other
+function written by hand that keeps a pointer: look in the destructor whether it is given back.
+Checked: three matches (757-721, 758-721, 759-721, seed 0) loaded, played for about 330 frames and left in one run, development and release build, ending in
+owner state 0; their frames are the same. No block of our heap was freed twice in it (before: one at each leaving).
