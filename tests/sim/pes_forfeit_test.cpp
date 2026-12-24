@@ -277,6 +277,23 @@ TEST(PesForfeitMatch, AnInjuryASpentBenchAndTheMinimumEachDecideAtTheNextStoppag
   EXPECT_EQ(ActiveCount(*match, HOME), pes::forfeit::kPesMinimumPlayers - 1);
 }
 
+// Four outfielders sent off: seven remain, which is the minimum. The rule is "fewer than", so the
+// match keeps going through the whole window.
+TEST(PesForfeitMatch, ASideAtTheMinimumKeepsPlaying) {
+  if (!HaveInstall()) GTEST_SKIP() << "PES21_ROOT not set: the match's constants come from PES";
+  auto match = BuildMatch(kMatchMinutes);
+  ASSERT_TRUE(match) << "a match constant or the rig is missing from the install";
+  PlayUntilLive(*match);
+  const int toRemove = 11 - pes::forfeit::kPesMinimumPlayers;
+  std::vector<Player*> outfield = OutfieldOnPitch(*match, HOME);
+  ASSERT_GE(static_cast<int>(outfield.size()), toRemove);
+  for (int i = 0; i < toRemove; ++i) ShowRed(*match, outfield[i]);
+  std::map<int, int> restarts = RunMatch(*match);
+  EXPECT_GE(restarts[e_MatchPhase_1stHalf], 35) << "too few restarts asked the rule about a side at the minimum";
+  EXPECT_FALSE(match->IsGameOver()) << "a side at the minimum was ended";
+  EXPECT_EQ(ActiveCount(*match, HOME), pes::forfeit::kPesMinimumPlayers);
+}
+
 // One match to full time, a different card case on each side.
 //
 // AWAY has four men sent off. The rule is "fewer than" seven, so the match keeps going to its own full time. GF removes a
