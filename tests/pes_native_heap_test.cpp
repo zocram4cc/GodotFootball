@@ -1,6 +1,6 @@
 // The native heap seam. Translated PES code that allocates calls PES's allocator 0x1403FB410, which reads the pool's
 // heap object from the table at [0x1436EF2C8] and calls its vtable +0x10; the live vtable targets (0x1403FBC10,
-// 0x141B34CB0) are not in the committed layer. PesHeap puts the same object graph in GF memory and the generated
+// 0x141B34CB0) are not in the layer. PesHeap puts the same object graph in GF memory and the generated
 // dispatch table routes those VAs to pes_native_heap_*. These tests run the translated allocator, the vector growth,
 // the push and the FixDemo condition evaluator on a state whose only heap is PesHeap.
 //

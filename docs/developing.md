@@ -104,6 +104,7 @@ without `PES21_ROOT` / `PES_EXE`.
 | layer build | `ctest --test-dir build -R '^translate_(layer_list\|build_layer\|grow_layer)'` |
 | translator | `ctest --test-dir build -R '^translate_'`; some tests are not registered with ctest, e.g. `$GF_DIFF_PYTHON tools/dev/translate/test_computed_ret.py` |
 | hand-written PES functions | `pes_ball_flight_check`, `pes_match_check` (above) |
+| the layer's functions against PES's | `ctest --test-dir build -L layer`, once `pes_layer` is built |
 | every commit | `ctest --test-dir build -R repo_pii_scan` (no personal data, no machine paths, no PES files) |
 
 The whole suite is `ctest --test-dir build`.
