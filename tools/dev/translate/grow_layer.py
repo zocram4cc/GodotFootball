@@ -74,6 +74,8 @@ def closure(image, vas, held):
             if why:  # a decoy, or a piece the translator lacks: left out, so a match that reaches it stops there by name
                 print("left out, does not translate: " + why, file=sys.stderr)
                 found.discard(va)
+            elif va not in vas and int(va, 16) >= PACKED[0] and "/*UNHANDLED " in text:
+                found.discard(va)  # a decoy among the packer's constants: an instruction PES's code does not have. A run that enters it names it.
             else:
                 todo |= packed_targets(image, text) - found - held
         chased += len(todo)
