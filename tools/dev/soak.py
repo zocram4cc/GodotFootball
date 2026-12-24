@@ -100,7 +100,7 @@ class Watch:
         self.frames = self.first = self.last = 0
         self.now = {}
         self.periods, self.scenes, self.lacking = [], set(), set()
-        self.goals, self.taken_back, self.changes = [], 0, 0
+        self.goals, self.taken_back, self.changes = [], 0, [0, 0]
         self.popups, self.labels = collections.Counter(), collections.Counter()
         self.shoot_out = False
         self.up, self.seen_labels, self.on_pitch = set(), {}, [None, None]
@@ -185,7 +185,7 @@ class Watch:
                 continue
             men = {struct.unpack_from("<I", frame, coach + at["man"] + at["man_size"] * i + at["man_id"])[0] for i in range(ON_PITCH)}
             if self.on_pitch[side] is not None:
-                self.changes += len(men - self.on_pitch[side])
+                self.changes[side] += len(men - self.on_pitch[side])
             self.on_pitch[side] = men
 
     def over(self):
@@ -406,6 +406,11 @@ def alike(runs):
     return sorted(pairs)
 
 
+def changes(run):
+    """Of each side; older results hold only the sum of both."""
+    return run["changes"] if isinstance(run["changes"], list) else [run["changes"]]
+
+
 def report(out):
     runs = [r for r in read(os.path.join(out, "results.jsonl")) if not r["ended"].startswith("cut")]
     good = [r for r in runs if r["ended"] == "whistle and leave"]
@@ -425,7 +430,9 @@ def report(out):
     count = lambda key: sum(1 for r in good if r[key])
     print("goals %d in %d matches, taken back %d; extra time %d, shoot-out %d, somebody sent off %d, changes %d" %
           (sum(len(r["goals"]) for r in good), count("goals"), sum(r["taken_back"] for r in good), count("extra_time"), count("shoot_out"),
-           sum(1 for r in good if any(r["sent_off"])), sum(r["changes"] for r in good)))
+           sum(1 for r in good if any(r["sent_off"])), sum(sum(changes(r)) for r in good)))
+    sides = [n for r in good if isinstance(r["changes"], list) for n in r["changes"]]
+    print("changes a side:", ", ".join("%d: %d" % pair for pair in sorted(collections.Counter(sides).items())) or "not known")
     fouls = collections.Counter({1: "offside", 2: "direct", 3: "indirect"}.get(f["kind"], str(f["kind"])) for r in good for f in r.get("fouls", ()))
     print("fouls:", dict(fouls) or "none", "of them penalties", sum(f["restart"] == PENALTY for r in good for f in r.get("fouls", ())))
     print("card and injury labels:", dict(labels) or "none")
