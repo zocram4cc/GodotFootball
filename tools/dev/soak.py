@@ -40,6 +40,9 @@ AFTER_FRAMES = 6_000  # so long after full time, or in PES's state 0x11 once a p
 OWNER_REPLAY, OWNER_SHOOT_OUT = 0x11, 0x14
 SECOND_HALF, EXTRA_TIME, SHOOT_OUT, FULL_TIME = 3, (5, 6, 7), 9, 10
 ON_PITCH = 11
+# The referee's words in the running match, between two frames: MatchInfo as pes_match finds it (kGameMatchInfo there), its fields from docs/re/pes-re-A5Judge.md.
+GAME_SLOT, MATCH_INFO, INFO_BLOCK, BLOCK_HEAD = 0x1436F3DC8, 0x268, 0x10, 8
+FOUL = {"restart": 0x1554, "kind": 0x1588, "card": 0x158C, "fouler": 0x1590, "victim": 0x1594, "advantage": 0x15A4}  # kind: 1 offside, 2 direct, 3 indirect
 MINUTES = (5, 6, 7, 8, 9, 10)  # the menu's (0x14267A5E0) go on to 15, 20, 25 and 30: the same play, longer
 SCREENS, LABELS = 4, 48
 
@@ -76,8 +79,9 @@ def text(raw):
 class Watch:
     """What happens in one match, from its frames."""
 
-    def __init__(self, at):
-        self.at = at
+    def __init__(self, at, memory):
+        self.at, self.memory = at, memory  # memory(address, format): of the running program, at most a frame ahead of the one just read
+        self.fouls, self.foul = [], None
         self.frames = self.first = self.last = 0
         self.now = {}
         self.periods, self.scenes, self.lacking = [], set(), set()
@@ -108,6 +112,7 @@ class Watch:
         for name, into in (("debug.scene_file", self.scenes), ("debug.lacking_file", self.lacking)):
             if now[name][0]:
                 into.add(text(now[name]))
+        self.read_foul()
         self.read_popups(frame, now["popups.screens"])
         self.read_changes(frame)
         moved = (period, int(now["hud.clock"] / 60), score)
@@ -115,6 +120,21 @@ class Watch:
         self.moved = moved
         self.in_replay = self.in_replay + 1 if state == OWNER_REPLAY else 0
         self.ended = self.ended + 1 if period == FULL_TIME else 0
+
+    def read_foul(self):
+        try:
+            at = GAME_SLOT
+            for step in (0, MATCH_INFO, INFO_BLOCK):
+                at = self.memory(at + step if step else at, "Q")
+                if not at:
+                    return
+            foul = {name: self.memory(at + BLOCK_HEAD + field, "i") for name, field in FOUL.items()}
+        except (OSError, struct.error):  # the match is being made or taken down, or the program has just ended
+            return
+        if foul != self.foul and foul["kind"] and (self.foul is None or foul["kind"] != self.foul["kind"] or foul["advantage"] != self.foul["advantage"]
+                                                   or foul["fouler"] != self.foul["fouler"]):
+            self.fouls.append({"frame": self.now["number"], "period": self.now["hud.period"], **foul})
+        self.foul = foul
 
     def read_popups(self, frame, screens):
         at, up = self.at, set()
@@ -163,7 +183,7 @@ class Watch:
             "frames": self.frames, "first": self.first, "last": self.last, "score": list(self.score), "goals": self.goals, "taken_back": self.taken_back,
             "periods": self.periods, "extra_time": any(p in EXTRA_TIME for p in self.periods), "shoot_out": self.shoot_out,
             "sent_off": list(now.get("hud.cards", (0, 0))), "cards_and_injuries": dict(self.labels), "changes": self.changes,
-            "popups": dict(self.popups), "scenes": sorted(self.scenes),
+            "fouls": self.fouls, "popups": dict(self.popups), "scenes": sorted(self.scenes),
             "lacking_files": sorted(self.lacking), "stadium": now.get("stadium"),
             "at_the_end": {k: now.get(k) for k in ("hud.period", "hud.clock", "hud.is_over", "debug.owner_state", "debug.owner_step", "debug.waiting")},
         }
@@ -254,12 +274,18 @@ class Soak:
                    str(plan["seed"]), "--one-match"]
         for name, value in plan["settings"].items():
             command += ["--" + name, str(value)]
-        watch, began, ended, left = Watch(self.at), time.monotonic(), None, False
+        began, ended, left = time.monotonic(), None, False
         frame, have = bytearray(self.at["size"]), 0
         view = memoryview(frame)
         with open(base + ".err", "wb") as err:
             run = subprocess.Popen((["taskset", "-c", core] if core else []) + command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err, bufsize=0,
                                    env={**os.environ, "PES_COACH_PLAY": base + ".orders"})
+            memory = open("/proc/%d/mem" % run.pid, "rb", 0)
+
+            def peek(address, form):
+                return struct.unpack("<" + form, os.pread(memory.fileno(), struct.calcsize(form), address))[0]
+
+            watch = Watch(self.at, peek)
             heard = time.monotonic()
             while True:
                 if self.stop.is_set():
@@ -291,6 +317,7 @@ class Soak:
             if ended:
                 run.kill()
             code = run.wait()
+            memory.close()
             run.stdin.close()
             run.stdout.close()
         with open(base + ".err", errors="replace") as f:
@@ -302,7 +329,7 @@ class Soak:
             os.remove(base + ".err")
             os.remove(base + ".orders")
         took = time.monotonic() - began
-        return {**{k: v for k, v in plan.items() if k != "orders"}, "orders": len(plan["orders"]) - 1, "commit": self.commit, "ended": ended,
+        return {**{k: v for k, v in plan.items() if k != "orders"}, "orders": len(plan["orders"]) - 1, "commit": self.commit, "note": self.args.note, "ended": ended,
                 "seconds": round(took), "fps": round(watch.frames / took), **watch.result()}
 
     def work(self, core, numbers):
@@ -371,6 +398,8 @@ def report(out):
     print("goals %d in %d matches, taken back %d; extra time %d, shoot-out %d, somebody sent off %d, changes %d" %
           (sum(len(r["goals"]) for r in good), count("goals"), sum(r["taken_back"] for r in good), count("extra_time"), count("shoot_out"),
            sum(1 for r in good if any(r["sent_off"])), sum(r["changes"] for r in good)))
+    fouls = collections.Counter({1: "offside", 2: "direct", 3: "indirect"}.get(f["kind"], str(f["kind"])) for r in good for f in r.get("fouls", ()))
+    print("fouls:", dict(fouls) or "none")
     print("card and injury labels:", dict(labels) or "none")
     print("different scenes: %d" % len(scenes))
     print("popups:", dict(popups) or "none")
@@ -392,6 +421,7 @@ def main():
     ap.add_argument("--settings", action="store_true", help="draw length, extra time, shoot-out, night, weather and kits too")
     ap.add_argument("--stadiums", type=int, nargs="+", metavar="N", help="with --settings: the stadiums to draw from; else the state's")
     ap.add_argument("--set", action="append", default=[], metavar="NAME=N", help="one setting for every run, as pes_match names it: extra-time=1")
+    ap.add_argument("--note", default="", help="kept with every result: which layer the program was linked with")
     ap.add_argument("--again", type=int, nargs="+", metavar="N", help="these runs, done or not")
     args = ap.parse_args()
     if args.report:
