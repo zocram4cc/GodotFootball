@@ -105,6 +105,10 @@ SSE_MOVES = frozenset("""MOVSS MOVSD MOVD MOVQ MOVAPS MOVUPS MOVAPD MOVUPD MOVDQ
     COMISS UCOMISS COMISD UCOMISD CVTSI2SS CVTSI2SD""".split())
 
 
+def is_packed(va):
+    return any(lo <= va < hi for lo, hi in COMPUTED_RET_RANGES)
+
+
 def cc_of(mnem):
     m = mnem.upper()
     if m.startswith("J"):
@@ -1262,7 +1266,9 @@ class Emitter:
         if m == "PUSH":
             return ["s.push(%s);" % self.val_of(ops[0], 64)]  # the operand is read before RSP moves (`push [rsp]`)
         if m == "POP":
-            return [self.write(ops[0], "s.pop()", 64)]  # RSP moves before the value is written (`pop rsp`, `pop [rsp + 8]`)
+            if "[" in ops[0] and "rsp" in ops[0].lower():  # RSP moves before the address is taken
+                return ["{ const uint64_t _v = s.pop(); %s }" % self.write(ops[0], "_v", 64)]
+            return [self.write(ops[0], "s.pop()", 64)]
         if m == "LEAVE":
             return ["s.gpr[4] = s.gpr[5]; s.gpr[5] = s.pop();"]
         if m == "NOP":
@@ -1476,7 +1482,10 @@ class Emitter:
         d, sv = self.arg(dst, w, written=True), self.arg(src, w)
         if m == "XADD":  # tmp = dst + src; src = old dst; dst = tmp. Flags as ADD.
             fl = self.result_flags(w, cf="(_r < _a)", of="((~(_a ^ _b) & (_a ^ _r)) >> %d) & 1" % (w - 1))
-            return ["{ uint64_t _a = %s, _b = %s, _r = (_a + _b) & %s;%s %s %s }" % (d, sv, mm, fl, reg_write(src, "_a"), self.write(dst, "_r", w))]
+            both = [reg_write(src, "_a"), self.write(dst, "_r", w)]
+            if "[" in dst and re.search(r"gpr\[%d\]" % reg_parent(src)[0], self.addr_expr(parse_mem(dst[dst.find("[") + 1:dst.rfind("]")]))):
+                both.reverse()  # the register is part of the address
+            return ["{ uint64_t _a = %s, _b = %s, _r = (_a + _b) & %s;%s %s %s }" % (d, sv, mm, fl, *both)]
         # CMPXCHG: flags as CMP(accumulator, dst); equal: dst = src, else accumulator = dst.
         acc = {8: "al", 16: "ax", 32: "eax", 64: "rax"}[w]
         fl = self.result_flags(w, cf="(_a < _d)", of="(((_a ^ _d) & (_a ^ _r)) >> %d) & 1" % (w - 1))
@@ -1695,13 +1704,19 @@ class Emitter:
         return ["s.setv(%d, (__m128i)(%s(__v2du)s.v(%d) %s (__v2du)%s));" % (x, inv, x, op, self.vec(ops[1]))]
 
     # ---- branches ----
+    def hand_slot(self, addr, to):
+        """The statement before a jump out of this body to the packer's address `to`: the return slot goes with it (pes_packed.hpp). A thunk needs none:
+        its jump is its first instruction, at that slot."""
+        return "pes_packed_slot = _slot; " if is_packed(to) and (is_packed(addr) or addr != self.lines[0][0]) else ""
+
     def emit_branch(self, mnem, ops, addr, ctx):
         m = mnem.upper()
         if m == "RET":
-            if any(lo <= addr < hi for lo, hi in COMPUTED_RET_RANGES):
-                # The packer's obfuscated code (.impdata) uses `push target; ... ret` as a jump and as a call: pes_packed_ret (pes_dispatch.hpp).
-                return ["pes_packed_ret(s, _entry_rsp);", "return;"]
-            return ["return;"]
+            drop = imm_val(ops[0]) if ops else 0
+            if is_packed(addr):
+                # The packer's obfuscated code (.impdata) uses `push target; ... ret` as a jump and as a call (pes_packed.hpp).
+                return ["pes_packed_return(s, _slot%s);" % (", %d" % drop if drop else ""), "return;"]
+            return (["s.gpr[4] += %d;" % drop] if drop else []) + ["return;"]
         if m == "CALL":
             if not is_imm(ops[0].strip()):
                 # A call through a named import slot (import_slots.json) runs the slot's model
@@ -1742,6 +1757,7 @@ class Emitter:
             return ["/*OUT-OF-SET CALL %s*/ pes_dispatch_missing(0x%X);" % (tgt, imm_val(ops[0]))]
         if m == "JMP":
             o = ops[0].strip()
+            told = "pes_packed_jump(_t, _slot); " if is_packed(addr) else ""
             if absolute_slot(o) is not None:
                 # JMP through an absolute slot: a named export runs its model, then the function returns. Any other
                 # slot (an image function's address, as the snapshot holds it) is a tail jump to the target the slot
@@ -1752,7 +1768,7 @@ class Emitter:
                 tgt_expr = self.mem_val(o[o.find("["):], 64, None)
                 return ["{ uint64_t _t = (uint64_t)(%s); PesDispatch _d = pes_dispatch_lookup(_t);" % tgt_expr,
                         "  if (_d.fn == 0) pes_dispatch_missing(_t);",
-                        "  _d.fn(s); }",
+                        "  %s_d.fn(s); }" % told,
                         "return;"]
             if is_imm(o):
                 # In-range target: local goto. Out-of-range target: it is a
@@ -1767,12 +1783,12 @@ class Emitter:
                     return stub_lines(stub["do"]) + ["return;"]
                 if tgt in self.pilot:
                     self.siblings.add(tgt)
-                    return ["{ pes_fn_%s(s); return; }" % tgt[2:]]
+                    return ["{ %spes_fn_%s(s); return; }" % (self.hand_slot(addr, imm_val(o)), tgt[2:])]
                 # Never a silent return: the caller would see a normal return where PES jumped into code the layer
                 # does not hold. The closure walk (driver.runnable_extra) pulls such targets in; one that remains
                 # aborts naming the VA when reached, and gen_translated.silent_tail_sites refuses it at generation.
                 # (The `return;` stays a separate line: it is the basic-block terminator flow.py reads.)
-                return ["/*OUT-OF-RANGE JMP %s*/ pes_dispatch_missing(%s);" % (tgt, tgt), "return;"]
+                return ["/*OUT-OF-RANGE JMP %s*/ %spes_dispatch_missing(%s);" % (tgt, self.hand_slot(addr, imm_val(o)), tgt), "return;"]
             # JMP reg: switch dispatch (resolved in prepass) or tailjump
             info = ctx.get("jmpreg", {}).get(addr)
             if info and info.get("table") is not None:
@@ -1807,11 +1823,11 @@ class Emitter:
                             + ["  case 0x%XULL: goto L_%X;" % (t, t) for t in info["own"]]
                             + ["  default: { PesDispatch _d = pes_dispatch_lookup(_t);",
                                "    if (_d.fn == 0) pes_dispatch_missing(_t);",
-                               "    _d.fn(s); } return;",
+                               "    %s_d.fn(s); } return;" % told,
                                "  } }"])
                 return ["{ uint64_t _t = (uint64_t)(%s); PesDispatch _d = pes_dispatch_lookup(_t);" % tgt_expr,
                         "  if (_d.fn == 0) pes_dispatch_missing(_t);",
-                        "  _d.fn(s); }",
+                        "  %s_d.fn(s); }" % told,
                         "return;"]
             # JMP reg with no table: a tail call through a pointer the code loaded or was given (`mov rax,[p]; test rax,rax; je; jmp rax`,
             # 0x140E372B0), dispatched like the memory form. A switch the prepass could not resolve lands here too, marked: its target is
@@ -1820,7 +1836,7 @@ class Emitter:
             mark = "/* UNRESOLVED JMP %s */ " % o if info is None or info.get("switch") else ""
             return ["{ %suint64_t _t = (uint64_t)(%s); PesDispatch _d = pes_dispatch_lookup(_t);" % (mark, reg_read(o)),
                     "  if (_d.fn == 0) pes_dispatch_missing(_t);",
-                    "  _d.fn(s); }",
+                    "  %s_d.fn(s); }" % told,
                     "return;"]
         if m == "LOOP":
             # LOOP rel8 (64-bit mode): RCX counts down, and the jump is taken while RCX != 0; flags are untouched.
@@ -1849,8 +1865,8 @@ class Emitter:
                     return ["if (s.cond(\"%s\")) { %s return; }" % (cc, " ".join(stub_lines(stub["do"])))]
                 if t in self.pilot:
                     self.siblings.add(t)
-                    return ["if (s.cond(\"%s\")) { pes_fn_%s(s); return; }" % (cc, t[2:])]
-                return ["if (s.cond(\"%s\")) { /*OUT-OF-RANGE JCC %s*/ pes_dispatch_missing(%s); return; }" % (cc, t, t)]
+                    return ["if (s.cond(\"%s\")) { %spes_fn_%s(s); return; }" % (cc, self.hand_slot(addr, tgt), t[2:])]
+                return ["if (s.cond(\"%s\")) { /*OUT-OF-RANGE JCC %s*/ %spes_dispatch_missing(%s); return; }" % (cc, t, self.hand_slot(addr, tgt), t)]
             return ["if (s.cond(\"%s\")) goto L_%X;" % (cc, tgt)]
         return None
 
@@ -2421,8 +2437,12 @@ def translate_one(image_path, asm_text, va, pilot, capstone_fallback=True,
         body = ["  " + l for l in flat]
     # The constants are the function's own, so any number of these files can be compiled as one unit (CMake UNITY_BUILD).
     entry = ["  " + l for l in const_decls(em) + ro_decls(em)]
-    if any("_entry_rsp" in l for l in body):
-        entry.append("  const uint64_t _entry_rsp = s.gpr[4];")
+    if is_packed(v):  # asked for even where it is not used: the next piece must not find this one's
+        entry.append("  const uint64_t _slot = pes_packed_enter(s);")
+    elif any("_slot" in l for l in body):
+        entry.append("  const uint64_t _slot = s.gpr[4];")
+    if any("_slot" in l for l in entry):
+        head.insert(head.index('#include "pes_dispatch.hpp"') + 1, '#include "pes_packed.hpp"')
     src = head + ["", "void pes_fn_%s(PesState& s) {" % va[2:]] + entry + body + ["}"]
     return src, []
 

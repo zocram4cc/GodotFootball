@@ -46,7 +46,7 @@ def walk(image, todo, found, held):
 
 def packed_targets(image, text):
     """The packed addresses a function loads, itself or from the image, when it ends in one of the packer's computed rets."""
-    if "pes_packed_ret(s" not in text:
+    if "pes_packed_return(s" not in text:
         return set()
     img, out = xlate.Image(image), set()
     for word in PACKED_CONSTANT.findall(text):
