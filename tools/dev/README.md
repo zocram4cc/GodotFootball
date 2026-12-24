@@ -49,6 +49,22 @@ The same spec and seed write the same bytes. The spec is documented in the modul
   result, run PES against itself (both children native): it must be all identical.
 - A function "entered but not in the layer" is work left, not a failure: `grow_layer.py --exe PES_EXE ADDRESS` adds it.
 
+## Many matches unattended: `soak.py`
+
+`soak.py --program build/apps/pes_match --state DIR --out DIR --until HH:MM` plays full matches of two random teams of the install, two at once, without
+Godot, until that time, and goes on with the next one when it is called again. `--report` adds the results up; `--again N` plays run N once more, the same
+match with the same orders. `DIR` of `--state` is a state without a match. A run ends well when PES waits after the final whistle, or the shoot-out,
+and takes the match down at the order `leave`; `pes_match --one-match` then ends with 0. Anything else is a stop: the function the layer lacks, the frame and the
+signal, or a hang (no frame for 240 s, or 20,000 frames in which neither clock nor score moves). Its orders and its stderr stay in `--out`.
+
+A run chooses the teams, PES's seed and the coach's orders. What it cannot choose yet:
+
+- **Kits:** always each team's first (`PutTeams`); PES's setters `0x1414C2010` and `0x1414C2020` would take another.
+- **Extra time and shoot-out:** PES reads two bytes of its match settings, `+0x66` and `+0x67` of `*(*0x1436F3DC8 + 0x2C0)`
+  (`docs/ports/pes-port-ForfeitSettings.md`). The state has them at 0 and 1, so a draw goes straight to the shoot-out and extra time is never played.
+- **Stadium:** the state's or the home team's; PES keeps the number at `*0x1437050C8 + 8`, who chooses it for a new match is not read yet.
+- **Weather, season, day or night, length of a half:** not looked for; whatever the state's menus left.
+
 ## Untranslated callees: survey mode (`GF_PES_SURVEY=<file>`)
 
 Lists what translated code reaches without a translation.

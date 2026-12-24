@@ -775,7 +775,9 @@ PesDispatch Known(uint64_t va) {
   if (const auto stand_in = PesStandIn ? PesStandIn(va) : nullptr) return {stand_in};
 #endif
   if (const auto math = NetMath(va)) return {math};
+#ifdef PES_EMULATE
   if (const auto light = LightService(va)) return {light};
+#endif
   if (va == kModeController) return {ModeController};
   if (va == kSound && !OwnSound()) return {Sound};
   for (uint64_t skipped : kSkippedListeners)
@@ -1506,21 +1508,32 @@ int main(int argc, char** argv) {
   uint32_t home = 0, away = 0;
   int plain = argc;  // the arguments before the first option
   std::optional<uint64_t> seed;
-  bool list = false;
+  bool list = false, one_match = false;
+  MatchSettings settings;
+  const std::pair<std::string_view, std::optional<uint32_t>*> wishes[] = {
+      {"--minutes", &settings.minutes}, {"--extra-time", &settings.extra_time}, {"--shoot-out", &settings.shoot_out}, {"--stadium", &settings.stadium},
+      {"--night", &settings.night},     {"--weather", &settings.weather},       {"--home-kit", &settings.home_kit},   {"--away-kit", &settings.away_kit}};
   for (int i = 1; i < argc; ++i) {
     const std::string_view option = argv[i];
+    if (option == "--one-match") {
+      one_match = true, plain = std::min(plain, i);
+      continue;
+    }
     if (option == "--teams") {
       list = true, plain = std::min(plain, i);
       continue;
     }
-    if (option != "--home" && option != "--away" && option != "--seed") continue;
+    const auto wish = std::find_if(std::begin(wishes), std::end(wishes), [&](const auto& w) { return w.first == option; });
+    if (option != "--home" && option != "--away" && option != "--seed" && wish == std::end(wishes)) continue;
     plain = std::min(plain, i);
     if (++i == argc) break;
     const uint64_t value = std::strtoull(argv[i], nullptr, 10);
-    if (option == "--seed") seed = value;
+    if (wish != std::end(wishes)) *wish->second = uint32_t(value);
+    else if (option == "--seed") seed = value;
     else (option == "--home" ? home : away) = uint32_t(value);
   }
-  if ((plain != 3 && plain != 4) || !home != !away) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --home TEAM --away TEAM] [--seed N]");
+  if ((plain != 3 && plain != 4) || !home != !away) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --home TEAM --away TEAM] [--seed N] [--one-match]\n"
+        "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--night 0|1] [--weather 0|1|2] [--home-kit N] [--away-kit N]");
   if (const int now = personality(0xFFFFFFFF); !(now & ADDR_NO_RANDOMIZE)) {  // a fixed layout: this program never lands on the state's ranges
     if (personality((unsigned long)(now) | ADDR_NO_RANDOMIZE) == -1) Die("cannot fix the address layout");
     execv("/proc/self/exe", argv);
@@ -1602,7 +1615,7 @@ int main(int argc, char** argv) {
   const Call whole_frame = {kKernelFrame, g_start.gpr[RBX], g_start.gpr[RDI]};  // its two arguments, which it held there when it called the graph
   Call frame = g_frame ? whole_frame : Call{kGraphRun, graph, g_start.gpr[RDX]};  // the capture was taken inside a frame, a saved state after one
   bool teams_wait = home != 0;
-  bool leaving = false, skip = false;
+  bool leaving = false, skip = false, left = false;
   if (!teams_wait && NoMatchStands()) Die("no match runs in this state: name two teams with --home and --away");
   if (teams_wait && !NoMatchStands()) g_answers.push_back(kLeaveMatch);
   for (++g_frame;; ++g_frame) {
@@ -1617,7 +1630,11 @@ int main(int argc, char** argv) {
     for (const Repeated& r : repeated)
       if (r.first <= g_frame && g_frame <= r.last) Run(r.call);
     ReadCoach(g_frame);
-    if (const auto next = AskedMatch()) home = next->home, away = next->away, teams_wait = home != 0, leaving = true;
+    if (const auto next = AskedMatch()) home = next->home, away = next->away, teams_wait = home != 0, leaving = true, left = !teams_wait;
+    if (one_match && left && NoMatchStands()) {  // the order "leave" is carried out; without the option the program waits for another match
+      std::fprintf(stderr, "pes_match: frame %d: the match is taken down\n", g_frame);
+      std::_Exit(0);
+    }
     skip |= AskedSkip();
     if (skip) skip = !SkipWalkIn();
     if (leaving) SkipWalkIn();  // PES leaves a match from its kick-off on
@@ -1625,7 +1642,7 @@ int main(int argc, char** argv) {
     leaving = leaving && !MatchRuns() && !NoMatchStands();
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
     if (teams_wait && NoMatchStands()) {
-      if (!PutTeams(CallPes, home, away)) Die("the install lacks a team, or both");
+      if (!PutTeams(CallPes, home, away, settings)) Die("the install lacks a team, or both");
       StartMatch(CallPes);
       teams_wait = false;
     }
@@ -1634,11 +1651,13 @@ int main(int argc, char** argv) {
     ReadFiles();
     const uint32_t alone = 0;
     std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
+#ifdef PES_EMULATE
     if (const char* dir = std::getenv("PES_LIGHT")) {
       CallPes(0x1416F0750, {});
       SolveLight(g_state, dir);
       return 0;
     }
+#endif
     Run(frame);
     frame = whole_frame;
     StepNets(g_state, kFadeStep_s);
