@@ -186,5 +186,5 @@ the setter written by hand for `0x14042BBF0` stored `match::BallControl` in the 
 the listener's destructor `0x14042B8E0` gives it back. Six holders gave back, five had been counted: the first leaving freed the block twice, our heap then
 handed it out twice, and the next match's prop and another object shared it. The setter now does what its readable sibling `0x14042BC10` does. For any other
 function written by hand that keeps a pointer: look in the destructor whether it is given back.
-Checked: three matches (757-721, 758-721, 759-721, seed 0) loaded, played for 500 frames or so and left in one run, development and release build, ending in
+Checked: three matches (757-721, 758-721, 759-721, seed 0) loaded, played for about 330 frames and left in one run, development and release build, ending in
 owner state 0; their frames are the same. No block of our heap was freed twice in it (before: one at each leaving).
