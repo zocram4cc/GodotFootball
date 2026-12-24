@@ -1,5 +1,6 @@
 // fox::ph, the physics of nets, flags and cloth: what a new world is made of (0x141886F20) and the memory its steps work in.
 #include "guarded.hpp"
+#include "../translated/pes_dispatch.hpp"
 
 using namespace pes::guarded;
 
@@ -33,3 +34,18 @@ PES_GUARDED(141888DB0) {
 // Is that memory in order? Its blocks carry a mark (0x62857F00, 0x141876B30); a world's step gives up on "no" (0x141888E70). INF: the marks are what
 // it checks. Only a write outside a block could break them, so the answer is yes.
 PES_GUARDED(141876C30) { s.gpr[RAX] = 1; }
+
+// The world takes the rule of which bodies may touch (this, rule) from its system. The system's own half (0x1418791D0, after which it calls this) lets
+// go of the old rule, keeps the new one and counts itself as its holder; in the captured world +0x120 is PES's rule, and its count of 3 has room for
+// just three holders: the animation's system, the physics' system and the world.
+PES_GUARDED(141888D60) {
+  constexpr uint64_t kRule = 0x120, kHolders = 8, kCall_bytes = 0x40;
+  const uint64_t held = s.gpr[RCX] + kRule, rule = s.gpr[RDX], old = At<uint64_t>(held);
+  ++At<int32_t>(rule + kHolders);
+  At<uint64_t>(held) = rule;
+  if (!old || --At<int32_t>(old + kHolders) > 0) return;
+  s.gpr[RSP] -= kCall_bytes;
+  s.gpr[RCX] = old, s.gpr[RDX] = 1;  // its destructor, which gives the memory back too
+  pes_dispatch_lookup(At<uint64_t>(At<uint64_t>(old))).fn(s);
+  s.gpr[RSP] += kCall_bytes;
+}

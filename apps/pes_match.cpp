@@ -899,7 +899,7 @@ void __wrap_file(PesState& s) {
 // the physics' own rule everything touches everything: that filled the physics' memory within minutes, no body moved any more, and players whose
 // ragdoll was on were drawn metres away from where they were.
 void __wrap_anime(PesState& s) {
-  constexpr uint64_t kPhysics = 0x1437785B0, kMakePhysics = 0x141861380, kStartPhysics = 0x1418631E0, kSwitches = 0xA8;
+  constexpr uint64_t kAnimation = 0x1437CEA40, kPhysics = 0x1437785B0, kMakePhysics = 0x141861380, kStartPhysics = 0x1418631E0, kSwitches = 0xA8;
   constexpr uint64_t kSystem = 0x38, kWorld = 0x48, kWorldFlags = 0x344, kWhoTouches = 0x28, kSetWhoTouches = 0x1418791D0;
   constexpr uint32_t kIslands = 2;
   __real_anime(s);
@@ -910,7 +910,7 @@ void __wrap_anime(PesState& s) {
   CallBack(s, kStartPhysics, At<uint64_t>(kPhysics), 0);
   const uint64_t system = At<uint64_t>(At<uint64_t>(kPhysics) + kSystem), flags = At<uint64_t>(system + kWorld) + kWorldFlags;
   s.wr(flags, At<uint32_t>(flags) | kIslands, 4);
-  CallBack(s, kSetWhoTouches, system, At<uint64_t>(made + kWhoTouches));
+  CallBack(s, kSetWhoTouches, system, At<uint64_t>(At<uint64_t>(kAnimation) + kWhoTouches));
   s.gpr[RAX] = made;
 }
 // 0x141481FD0: is the sound still busy loading a match's banks? The match's owner waits for it (its state 0xD). The banks are the sound middleware's, which
