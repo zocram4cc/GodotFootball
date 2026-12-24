@@ -148,3 +148,14 @@ was missing. With two other teams (`--home 743 --away 757`) nothing is missing u
 advertising boards); 131 functions more were needed for that.
 
 `tools/dev/compare_frames.cpp` compares two recordings part by part.
+
+### To the final whistle
+
+`pes_match` without the emulator, from the kick-off of the new match: both halves, six goals and their replays, 3:3 at the whistle (62,381 frames, about 11
+minutes), no function missing, no stop. Another match, saved shortly before its end at 2:4, ends in owner state 0x11 and stays there, as nobody is there to
+leave it (`0x1050005`).
+
+A draw here goes straight to the shoot-out (period 9, owner state 0x14), and there that run stood still in step 3 for 150,000 frames. Read in the
+instructions: step 2 (`0x141FD0EF0`) sends `0x105002B`; step 3 waits for the byte `+0x168` that `0x140A6B450` sets, reached by the owner's answer to
+`0x105002F` (`0x141FD9A80`, which acts only while the owner's `+0xD9` is 1). The menus' choice of the kickers, so `pes_match` answers it now. INF: no run
+has reached that place since; the shoot-out itself is OPEN.

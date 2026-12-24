@@ -664,9 +664,11 @@ void __wrap_op_destroy(PesState& s) __asm__("__wrap__Z25pes_service_fs_op_destro
 // PES's menus are not here, so this program gives their answers, in the place of the mode controller (a listener of the frame): it hears what the
 // match's owner asks (the word a 0x1060001 carries) and sends the answer at its next tick. Before a restart the owner asks for the game plan
 // (0x105001C; 0x105001E is the plan, left as it is), then reports "ready" (0x105001F), which the menu 0x1412F7660 answers with "go" (0x1050020).
+// Before a shoot-out (its state 0x14) it asks for the order of the kickers (0x105002B) and goes on once that stands (0x105002F). RE-APPROX: read in
+// the instructions, not seen in a run yet.
 constexpr uint64_t kModeController = 0x14149B870, kMessageData = 0x10, kContextQueue = 8;
 constexpr uint32_t kTick = 2, kRelayed = 0x1060001;
-constexpr struct { uint32_t asked, answer; } kMenuAnswers[] = {{0x105001C, 0x105001E}, {0x105001F, 0x1050020}};
+constexpr struct { uint32_t asked, answer; } kMenuAnswers[] = {{0x105001C, 0x105001E}, {0x105001F, 0x1050020}, {0x105002B, 0x105002F}};
 std::vector<uint32_t> g_answers;
 constexpr uint64_t kNoText_bytes = 1, kPlanChoice_bytes = 0x10;  // the end of an empty text; what 0x1050012 carries: who opened the plan, and where
 // Sends messages whose data are zeros from inside a listener's call, as PES's listeners do: into the queue of the context they are called with.
