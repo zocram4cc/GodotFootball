@@ -668,6 +668,8 @@ void __wrap_rec(PesState& s) __asm__("__wrap__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
 void __real_file(PesState& s) __asm__("__real__Z16pes_fn_1414A8790R8PesState");
 void __wrap_file(PesState& s) __asm__("__wrap__Z16pes_fn_1414A8790R8PesState");
+void __real_anime(PesState& s) __asm__("__real__Z27pes_service_anime_singletonR8PesState");
+void __wrap_anime(PesState& s) __asm__("__wrap__Z27pes_service_anime_singletonR8PesState");
 void __wrap_op_create(PesState& s) __asm__("__wrap__Z24pes_service_fs_op_createR8PesState");
 void __wrap_op_destroy(PesState& s) __asm__("__wrap__Z25pes_service_fs_op_destroyR8PesState");
 }
@@ -803,6 +805,18 @@ void pes_fn_141B34AD0(PesState& s) { s.gpr[RAX] = g_seed; }
 void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);
+}
+// The layer's service stands for 0x141AEB7C0, which makes the animation's own system, and with it fox::ph::Daemon, the physics' one, where there is none
+// (0x141AEACBE). The service leaves that out: a match that was taken down whole took it along, and the next one's nets and flags ask for it.
+void __wrap_anime(PesState& s) {
+  constexpr uint64_t kPhysics = 0x1437785B0, kMakePhysics = 0x141861380, kStartPhysics = 0x1418631E0, kSwitches = 0xA8;
+  __real_anime(s);
+  if (At<uint64_t>(kPhysics)) return;
+  const uint64_t made = s.gpr[RAX];
+  CallBack(s, kMakePhysics, 0, 0);
+  s.wr(At<uint64_t>(kPhysics) + kSwitches, 0x101, 2);
+  CallBack(s, kStartPhysics, At<uint64_t>(kPhysics), 0);
+  s.gpr[RAX] = made;
 }
 // 0x141481FD0: is the sound still busy loading a match's banks? The match's owner waits for it (its state 0xD). The banks are the sound middleware's, which
 // does not run here: Godot plays the sounds, and nobody would ever say they are there.
