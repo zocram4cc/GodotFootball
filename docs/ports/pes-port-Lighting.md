@@ -30,8 +30,12 @@ The old formula, `sunLux` x pi x `skyColorSunScale`, is the sun of the sky pictu
 
 ## Exposure
 
-At the captured moment (stadium 33, PES's camera, first frame) GF's metered luminance is 191.5, PES's 193.7 (0.1422 at EV -10.41): GF would
-settle at EV -10.39. One moment only. The law is slow near its target, in PES as in GF, so single frames can differ by some tenths of an EV.
+At the captured moment (stadium 33, PES's camera) PES's metered luminance is 193.7 (0.1422 at EV -10.41), so PES had settled: the law rests at
+0.18 x 2^-0.33 = 0.143. GF meters 213 to 219 there and settles at EV -10.50. An earlier reading of 191.5 was taken in GF's first frames, in which the
+unfinished reflection probe kept the sky light off the pitch.
+
+**The probes** (`.rpd`) give reflections alone. Godot's also put their own diffuse light in place of the sky's inside their box, from about the eighth
+frame on: 227 to the meter, EV -10.55, a pitch that brightened at once. PES's diffuse sky light is `SH_SphereMap`; the probes' ambient is off now.
 
 ## Measured (linear, same cameras as `pes-port-MatchGround.md`, stands full, 240 frames, so settled)
 
@@ -49,11 +53,12 @@ settle at EV -10.39. One moment only. The law is slow near its target, in PES as
   GF does not draw those, so the exposure closes.
 - On stadium 29 GF has the whole view in the end stand's shade. Whether PES's frame has it too cannot be seen in the picture.
 
-Measured again 24-12-26, same cameras: stadium 29 grass 0.095, stadium 21 0.122, as above.
+Measured again 24-12-26, same cameras, before and after the probes' ambient went off: stadium 29 grass G 0.095, 0.105; stadium 21 0.122, 0.120.
 
-- **Stadium 33, PES's camera of seq28042 held for 7 s:** GF settles at EV -10.55; PES stood at -10.41 in that frame, so GF is up to 10 % darker. Grass there
-  0.084 0.134 0.015, between PES's two photographed stadiums. OPEN: what brightens our scene to the meter by those 10 %; the hills and the water, all lit,
-  give 35 % of the metered light. Ruled out: the unlit materials (drawn black: -10.55 too) and the men's materials of 23-12-26 (older build: same picture).
+- **Stadium 33:** GF's scene is still 10 to 13 % brighter to the meter than PES's, so the picture is 6 % darker. Grass there about 0.075 0.122 0.010. The
+  hills and the water, all lit, give a third of the metered light. OPEN: which part is too bright; first suspect is the missing occlusion (t13). Ruled out:
+  unlit materials, the men's materials of 23-12-26, the shadow flags. Its ad pack is empty, so no boards are missing there.
+- **Boards:** `Asset/model/bg/common/ad/#Win/ad_stNNN_<kind>.fpk` with a scene file of its own; stadium 29's uses `pes3DFW_Constant_SRGB_Bill`. Not drawn.
 - **Stadium 29:** no man in PES's picture casts a shadow, so PES's pitch lies in the shade as ours does. Our shade is bluer (R/G 0.41, PES 0.54).
 
 ## Shadows
