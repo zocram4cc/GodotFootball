@@ -85,6 +85,8 @@ Measured again 24-12-26, same cameras, before and after the probes' ambient went
   disk of the sun row, cb3[1].w, is 0 in the capture. GF had given the sun a 2 degree disk.
 - **Who casts.** The first two bytes of an fmdl mesh record are flags. Read off 38,000 meshes of the install: shadow bit 0x01 is on painted shadows, eye
   occlusion, head shells and sky boxes, so it means "casts none"; alpha bit 0x20 two-sided, 0x80 alpha test, 0x10 blended.
+  Confirmed on PES's own pictures of stadium 21: the white referees (packs `k992x`, all meshes `01`) stand in the sun without a shadow, the men beside
+  them have one. So most men of team 757 rightly cast none: their bodies are `05`, the outlines and antiblur layers `01`.
 - Stands are one-sided and still stop the sun from behind. Inferred: drawn so, GF's shadow on stadium 21 is PES's solid band; otherwise it has holes.
 
 ## Unlit materials (`fox3DFW_*_NDR`)
