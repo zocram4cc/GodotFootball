@@ -83,7 +83,7 @@ OffBallConstants Synthetic() {
   k.predOffBall_s = 0.3f;
   return k;
 }
-
+const OffBallConstants k = Synthetic();
 
 TEST(OffBallRank, RunsNeverPreemptRunsOrConceptMoves) {
   EXPECT_TRUE(MayTake(kChance, kBasePosition));
@@ -96,7 +96,6 @@ TEST(OffBallRank, RunsNeverPreemptRunsOrConceptMoves) {
 }
 
 TEST(OffBallCaps, ColumnByAttackLevelWithTikiTakaOverride) {
-  const OffBallConstants k = Synthetic();
   EXPECT_EQ(RunCap(k, kCapChance, 2, false), 3);
   EXPECT_EQ(RunCap(k, kCapCounter, 0, false), 2);
   EXPECT_EQ(RunCap(k, kCapChance, 2, true), 1);
@@ -128,13 +127,11 @@ TEST(OffBallSelect, ChanceMayTakeOnePastTheCapOtherRunsStopAtIt) {
 }
 
 TEST(OffBallChance, ScoreIsBasePlusForwardX) {
-  const OffBallConstants k = Synthetic();
   EXPECT_FLOAT_EQ(ChanceScore(k, -1.0f, -20.0f), 120.0f);
   EXPECT_GT(ChanceScore(k, 1.0f, 30.0f), ChanceScore(k, 1.0f, 10.0f));
 }
 
 TEST(OffBallLane, DefendersArePredictedFurtherTheFurtherTheRunnerIsFromTheBall) {
-  const OffBallConstants k = Synthetic();
   // int(54·a + 0.5) + int(54·0.1 + 0.5) + int(54·0.3 + 0.5)
   EXPECT_EQ(DefenderPredictFrames(k, 100.0f), 15 + 5 + 16);
   EXPECT_EQ(DefenderPredictFrames(k, 400.0f), 22 + 5 + 16);
@@ -149,7 +146,6 @@ LaneSearchInput OpenField() {
 }
 
 TEST(OffBallLane, TargetsTheLineInTheFreeLaneNotIntoTheDefenders) {
-  const OffBallConstants k = Synthetic();
   const auto t = ChanceLaneTarget(k, OpenField());
   ASSERT_TRUE(t.has_value());
   EXPECT_FLOAT_EQ(t->x, 25.0f);
@@ -161,7 +157,6 @@ TEST(OffBallLane, TargetsTheLineInTheFreeLaneNotIntoTheDefenders) {
 }
 
 TEST(OffBallLane, LineBehindTheRunnerMovesJustAheadOfHim) {
-  const OffBallConstants k = Synthetic();
   LaneSearchInput in = OpenField();
   in.runner = in.runnerPred = {30.0f, 0.0f};
   in.ball = {24.0f, 0.0f};  // the runner within 10 m of it (FUN_14066d720)
@@ -171,7 +166,6 @@ TEST(OffBallLane, LineBehindTheRunnerMovesJustAheadOfHim) {
 }
 
 TEST(OffBallLane, AnOpponentAcrossTheRouteBlocksThatLane) {
-  const OffBallConstants k = Synthetic();
   LaneSearchInput in = OpenField();
   const auto open = ChanceLaneTarget(k, in);
   ASSERT_TRUE(open.has_value());
@@ -185,7 +179,6 @@ TEST(OffBallLane, AnOpponentAcrossTheRouteBlocksThatLane) {
 TEST(OffBallLane, RunnerWellAheadOfTheBallTakesNoLaneFarFromIt) {
   // FUN_14066d720: outside the box, a runner 10 m+ ahead of the ball rejects
   // lanes more than 27 m (729 m²) from it.
-  const OffBallConstants k = Synthetic();
   LaneSearchInput in = OpenField();
   // Exactly 10 m ahead is not "more than": the open field's z = 16 lane stands.
   ASSERT_TRUE(ChanceLaneTarget(k, in).has_value());
@@ -199,7 +192,6 @@ TEST(OffBallLane, RunnerWellAheadOfTheBallTakesNoLaneFarFromIt) {
 }
 
 TEST(OffBallLane, UnderTheLimitFallsBackToTheLineBesideTheBall) {
-  const OffBallConstants k = Synthetic();
   LaneSearchInput in = OpenField();
   in.limit = 101;
   in.runner = in.runnerPred = {10.0f, -3.0f};  // below the ball: the -z side
@@ -237,6 +229,66 @@ RunWorld Running() {
   w.possession = {true, false};
   w.possessionAge = {500.0f, 0.0f};
   BuildNearest(w);
+  return w;
+}
+bool Stops(RunWorld& w) {
+  BuildNearest(w);
+  return RunStop(w, kRunner, kChance);
+}
+
+// The runner as a clean Chance candidate: a CF at the ball's side of the line, long out of any run.
+RunWorld Candidate() {
+  RunWorld w = Running();
+  PlayerFacts& r = w.p[kRunner];
+  r.state = kBasePosition;
+  r.t = 1e9f;
+  r.roleClass = 9;
+  r.aim = {20.0f, 0.0f};
+  return w;
+}
+
+// The pass-to-me stop's scene: the runner 3 m behind the 25 m line and past the 2 s gate, the kick under way to
+// slot 7, an opponent 2 m from the runner. A test sets the receiver's place, hence his lead band.
+RunWorld PassToMate(Vec2f aim) {
+  RunWorld w = Running();
+  PlayerFacts& r = w.p[kRunner];
+  r.aiClass = 5;             // not 2 (SB) and not 0x13
+  r.t = kPesFps * 5.0f;
+  r.SetPos({22.0f, 3.0f});
+  r.aim = aim;
+  w.p[0].SetPos(w.ball = {10.0f, 3.0f});
+  w.receiver[0] = 7;
+  w.ev = {true, 1, 3.0f, {10.0f, 3.0f}, 7};
+  w.p[kSlots + 4].SetPos({24.0f, 3.0f});
+  return w;
+}
+
+// The crowded-mate stop's scene: an SB runner 5 m behind the line and 10 m from the ball, past every early
+// exemption, with mate 5 on a run 2 m away.
+RunWorld CrowdedSB() {
+  RunWorld w = Running();
+  PlayerFacts& r = w.p[kRunner];
+  r.aiClass = 2;             // SB
+  r.t = kPesFps * 4.0f;
+  r.SetPos({20.0f, 3.0f});
+  r.aim = {25.0f, 3.0f};
+  w.p[0].SetPos(w.ball = {10.0f, 3.0f});
+  w.p[5].SetPos({22.0f, 3.0f});
+  w.p[5].state = kChance;
+  return w;
+}
+
+// The angle sub-test's scene: a CF (the reach path needs no style bit) on the halfway line, off centre, facing the
+// attack direction, with three mates further up the pitch, which makes him the second line.
+RunWorld SecondLineForward(Vec2f ball) {
+  RunWorld w = Candidate();
+  w.p[kRunner].SetPos({0.0f, -2.0f});
+  w.p[kRunner].aim = {4.0f, -2.0f};
+  w.lineX[1] = 45.0f;
+  w.p[9].SetPos({40.0f, 6.0f});
+  w.p[10].SetPos({41.0f, -6.0f});
+  w.p[8].SetPos({39.0f, 10.0f});
+  w.p[0].SetPos(w.ball = ball);
   return w;
 }
 
@@ -385,7 +437,6 @@ TEST(OffBallQuotaInstall, QuotaConstantsAreTheExesOwn) {
 // T+0x4C00 holds PES's role CLASS 0..9 (docs/re/pes-re-role-writer.md §5). Each fixture sets the
 // class of the slot's role, and the expectations are the class-scale answers.
 TEST(OffBallMask, ADefensiveMidfielderIsClassThreeAndIsReachGated) {
-  const OffBallConstants k = Synthetic();
   RunWorld w = Running();
   w.p[kRunner].state = kBasePosition;
   w.p[kRunner].t = 1e9f;
@@ -402,14 +453,7 @@ TEST(OffBallMask, ADefensiveMidfielderIsClassThreeAndIsReachGated) {
 // The attack-level skip is `class <= 4` (run2.c:562, `4 < iVar22` exempts): a CMF (class 4) is
 // skipped at attack level 0, and the class-5 LMF above him is not.
 TEST(OffBallMask, ACentralMidfielderIsClassFourAndIsSkippedAtAttackLevelZero) {
-  const OffBallConstants k = Synthetic();
-  RunWorld w = Running();
-  w.p[kRunner].state = kBasePosition;
-  w.p[kRunner].t = 1e9f;
-  w.p[kRunner].SetPos({10.0f, 0.0f});
-  w.p[kRunner].aim = {20.0f, 0.0f};
-  w.lineX[1] = 25.0f;
-  w.carrier = 0;
+  RunWorld w = Candidate();
   w.p[kRunner].roleClass = 4;  // CMF
   EXPECT_EQ(kMaskAttackLevel, ChanceMaskReject(k, w, kRunner, ~0u, 0, false, 50.0f, true));
   w.p[kRunner].roleClass = 5;  // LMF: above the skip
@@ -436,7 +480,6 @@ TEST(OffBallMask, ARightMidfielderAndAnAttackingMidfielderAreScoredNotAdmitted) 
 }
 
 TEST(OffBallMask, ADefenderNeedsTheReachAForwardDoesNot) {
-  const OffBallConstants k = Synthetic();
   RunWorld w = Running();
   w.p[kRunner].state = kBasePosition;
   w.p[kRunner].t = 1e9f;
@@ -464,7 +507,6 @@ TEST(OffBallMask, ALeftBackReachesOnlyWithTheDefensiveFullBackStyleOnPesLoop) {
   // styleLb is FUN_140a64030(id, 0x11): the Defensive Full-back style on his
   // role row. Off pes_loop there is no style table and GF's stand-in (any
   // registered left back is styleLb) holds.
-  const OffBallConstants k = Synthetic();
   RunWorld w = Running();
   w.p[kRunner].state = kBasePosition;
   w.p[kRunner].t = 1e9f;
@@ -489,7 +531,6 @@ TEST(OffBallMask, NoChanceRunsFromOwnHalfUntilFourSecondsOfPossession) {
   // focus player or after 4 s of possession. This is the mask's *team head* -
   // the raw evaluates it once, before the slot loop - so it is read here rather
   // than through the per-slot function.
-  const OffBallConstants k = Synthetic();
   RunWorld w = Running();
   w.p[kRunner].state = kBasePosition;
   w.p[kRunner].roleClass = 9;
@@ -511,21 +552,16 @@ TEST(OffBallMask, NoChanceRunsFromOwnHalfUntilFourSecondsOfPossession) {
 
 TEST(OffBallStop, ChanceKeepsItsMinimumRunTimeThenTheCommonTestDecides) {
   RunWorld w = Running();
-  BuildNearest(w);
-  EXPECT_FALSE(RunStop(w, kRunner, kChance));
+  EXPECT_FALSE(Stops(w));
   w.carrier = kRunner;
-  BuildNearest(w);
-  EXPECT_TRUE(RunStop(w, kRunner, kChance));
+  EXPECT_TRUE(Stops(w));
   w.p[kRunner].t = 5.0f;
-  BuildNearest(w);
-  EXPECT_TRUE(RunStop(w, kRunner, kChance));  // 0x140607a60: the carrier test is ahead of the minimum
+  EXPECT_TRUE(Stops(w));  // 0x140607a60: the carrier test is ahead of the minimum
   w.carrier = 0;
-  BuildNearest(w);
-  EXPECT_FALSE(RunStop(w, kRunner, kChance));  // under 11 frames the common test cannot stop him
+  EXPECT_FALSE(Stops(w));  // under 11 frames the common test cannot stop him
   w = Running();
   w.possession = {false, true};
-  BuildNearest(w);
-  EXPECT_TRUE(RunStop(w, kRunner, kChance));
+  EXPECT_TRUE(Stops(w));
 }
 
 TEST(OffBallStop, ChanceStopsAPadControlledRunnerBeforeTheMinimum) {
@@ -533,8 +569,7 @@ TEST(OffBallStop, ChanceStopsAPadControlledRunnerBeforeTheMinimum) {
   RunWorld w = Running();
   w.p[kRunner].humanControlled = true;
   w.p[kRunner].t = 2.0f;
-  BuildNearest(w);
-  EXPECT_TRUE(RunStop(w, kRunner, kChance));
+  EXPECT_TRUE(Stops(w));
 }
 
 TEST(OffBallStop, ChanceStopsAPassGetRunnerOnceThePassFigureExceedsOne) {
@@ -544,11 +579,9 @@ TEST(OffBallStop, ChanceStopsAPassGetRunnerOnceThePassFigureExceedsOne) {
   w.p[kRunner].passGet = true;
   w.p[kRunner].t = 2.0f;
   w.ev = {true, 2, 1.0f, {0.0f, 0.0f}, 5};
-  BuildNearest(w);
-  EXPECT_TRUE(RunStop(w, kRunner, kChance));
+  EXPECT_TRUE(Stops(w));
   w.ev.kind = 1;  // a short pass gives 1, which is not above one
-  BuildNearest(w);
-  EXPECT_FALSE(RunStop(w, kRunner, kChance));
+  EXPECT_FALSE(Stops(w));
 }
 
 TEST(OffBallStop, ThePassGetFigureFallsBackToFramesSinceTheKickWithNoTargetPlayer) {
@@ -558,36 +591,30 @@ TEST(OffBallStop, ThePassGetFigureFallsBackToFramesSinceTheKickWithNoTargetPlaye
   w.p[kRunner].passGet = true;
   w.p[kRunner].t = 2.0f;
   w.ev = {true, 1, 0.5f, {0.0f, 0.0f}, -1};
-  BuildNearest(w);
-  EXPECT_FALSE(RunStop(w, kRunner, kChance));
+  EXPECT_FALSE(Stops(w));
   w.ev.age = 3.0f;
-  BuildNearest(w);
-  EXPECT_TRUE(RunStop(w, kRunner, kChance));
+  EXPECT_TRUE(Stops(w));
 }
 
 TEST(OffBallStop, OnlyTheRunnerInPassGetIsStoppedByThePassFigure) {
   RunWorld w = Running();
   w.p[kRunner].t = 2.0f;
   w.ev = {true, 2, 1.0f, {0.0f, 0.0f}, 5};
-  BuildNearest(w);
-  EXPECT_FALSE(RunStop(w, kRunner, kChance));
+  EXPECT_FALSE(Stops(w));
 }
 
 TEST(OffBallStop, ReleasedPastTheLineOrNearTheGoalLine) {
   RunWorld w = Running();
   w.p[kRunner].SetPos({26.0f, 0.0f});  // 1 m past: under 1.5 early, over 0.7 late
   w.p[0].SetPos(w.ball = {20.0f, 0.0f});
-  BuildNearest(w);
-  EXPECT_FALSE(RunStop(w, kRunner, kChance));
+  EXPECT_FALSE(Stops(w));
   w.p[kRunner].t = 50.0f;
-  BuildNearest(w);
-  EXPECT_TRUE(RunStop(w, kRunner, kChance));
+  EXPECT_TRUE(Stops(w));
   w = Running();
   w.lineX[1] = 60.0f;
   w.p[0].SetPos(w.ball = {45.0f, 0.0f});
   w.p[kRunner].SetPos({50.0f, 0.0f});
-  BuildNearest(w);
-  EXPECT_TRUE(RunStop(w, kRunner, kChance));
+  EXPECT_TRUE(Stops(w));
 }
 
 TEST(OffBallStop, FarRunnerStopsUnlessWellBehindTheBall) {
@@ -595,12 +622,10 @@ TEST(OffBallStop, FarRunnerStopsUnlessWellBehindTheBall) {
   w.p[kRunner].SetPos({-35.0f, 0.0f});
   w.p[kRunner].aim = {-20.0f, 0.0f};
   w.p[0].SetPos(w.ball = {10.0f, 0.0f});  // 45 m away, 45 m behind: keep
-  BuildNearest(w);
-  EXPECT_FALSE(RunStop(w, kRunner, kChance));
+  EXPECT_FALSE(Stops(w));
   w.p[kRunner].SetPos({10.0f, 0.0f});
   w.p[0].SetPos(w.ball = {10.0f, -45.0f});  // 45 m away, level: stop
-  BuildNearest(w);
-  EXPECT_TRUE(RunStop(w, kRunner, kChance));
+  EXPECT_TRUE(Stops(w));
 }
 
 TEST(OffBallStop, LooseBallKickedFarPastHimEndsTheRun) {
@@ -610,24 +635,19 @@ TEST(OffBallStop, LooseBallKickedFarPastHimEndsTheRun) {
   w.carrier = -1;
   w.ball = {8.0f, 0.0f};
   w.ev = {true, 1, 20.0f, {-15.0f, 0.0f}, 7};
-  BuildNearest(w);
-  EXPECT_TRUE(RunStop(w, kRunner, kChance));
+  EXPECT_TRUE(Stops(w));
   w.ev.pos = {0.0f, 0.0f};  // only 8 m: no
-  BuildNearest(w);
-  EXPECT_FALSE(RunStop(w, kRunner, kChance));
+  EXPECT_FALSE(Stops(w));
 }
 
 TEST(OffBallStop, ThePassToHimEndsTheRunAThroughBallAfterEighteenFrames) {
   RunWorld w = Running();
   w.ev = {true, 1, 2.0f, {0.0f, 0.0f}, kRunner};
-  BuildNearest(w);
-  EXPECT_TRUE(RunStop(w, kRunner, kChance));
+  EXPECT_TRUE(Stops(w));
   w.ev.kind = 2;
-  BuildNearest(w);
-  EXPECT_FALSE(RunStop(w, kRunner, kChance));
+  EXPECT_FALSE(Stops(w));
   w.ev.age = 18.0f;
-  BuildNearest(w);
-  EXPECT_TRUE(RunStop(w, kRunner, kChance));
+  EXPECT_TRUE(Stops(w));
 }
 
 TEST(OffBallStop, ADefenderRunsOnlyIfNoCloserDefenderIsRunning) {
@@ -635,13 +655,11 @@ TEST(OffBallStop, ADefenderRunsOnlyIfNoCloserDefenderIsRunning) {
   // CB/SB runner is nearer the ball.
   RunWorld w = Running();
   w.p[kRunner].roleClass = 2;
-  BuildNearest(w);
-  EXPECT_FALSE(RunStop(w, kRunner, kChance));
+  EXPECT_FALSE(Stops(w));
   w.p[5].roleClass = 1;
   w.p[5].state = kChance;
   w.p[5].SetPos({5.0f, 2.0f});
-  BuildNearest(w);
-  EXPECT_TRUE(RunStop(w, kRunner, kChance));
+  EXPECT_TRUE(Stops(w));
 }
 
 TEST(OffBallSupport, SupporterCostPrefersInFrontAndPenalisesTooClose) {
@@ -691,19 +709,9 @@ TEST(OffBallReach, FramesToReachGrowsWithDistanceAndFallsWithSpeed) {
 // of the ball, behind the opponent line by at most 7 m, is released when
 // another runner who is not a class-1 Chance mate stands within 12 m.
 TEST(OffBallStop, AnSBWithAnotherRunnerTwelveMetresAwayIsReleased) {
-  RunWorld w = Running();
+  RunWorld w = CrowdedSB();
   PlayerFacts& r = w.p[kRunner];
-  r.aiClass = 2;             // SB
-  r.state = kChance;
-  r.t = kPesFps * 4.0f;      // past every early exemption
-  r.SetPos({20.0f, 3.0f});     // 5 m behind the 25 m line, 10 m from the ball
-  r.aim = {25.0f, 3.0f};
-  w.p[0].SetPos(w.ball = {10.0f, 3.0f});
-  w.lineX[1] = 25.0f;
-  PlayerFacts& m = w.p[5];
-  m.SetPos({22.0f, 3.0f});     // 2 m away
-  m.state = kChance;         // on a run
-  m.aiClass = 5;
+  w.p[5].aiClass = 5;
   EXPECT_TRUE(CrowdedMateStop(w, kRunner));
   // A CB instead of an SB: not this leaf.
   r.aiClass = 1;
@@ -719,16 +727,8 @@ TEST(OffBallStop, AnSBWithAnotherRunnerTwelveMetresAwayIsReleased) {
 }
 
 TEST(OffBallStop, ACrowdingMateMustBeRunningAndTwelveMetresAway) {
-  RunWorld w = Running();
-  PlayerFacts& r = w.p[kRunner];
-  r.aiClass = 2;
-  r.state = kChance;
-  r.t = kPesFps * 4.0f;
-  r.SetPos({20.0f, 3.0f});
-  r.aim = {25.0f, 3.0f};
-  w.p[0].SetPos(w.ball = {10.0f, 3.0f});
+  RunWorld w = CrowdedSB();
   PlayerFacts& m = w.p[5];
-  m.SetPos({22.0f, 3.0f});
   m.state = kNothing;       // not running: he cannot crowd
   EXPECT_FALSE(CrowdedMateStop(w, kRunner));
   m.state = kChance;        // running, and inside 12 m
@@ -747,24 +747,9 @@ TEST(OffBallStop, ACrowdingMateMustBeRunningAndTwelveMetresAway) {
 // own route point inside the receiver's lead plus int(fps·0.15+0.5): the
 // receiver can no longer beat him to the point the pass is played to.
 TEST(OffBallStop, TheRunnerIsReleasedWhenHeBeatsTheReceiverToHisPoint) {
-  RunWorld w = Running();
+  RunWorld w = PassToMate({22.1f, 3.0f});  // he is already at his own route point
   PlayerFacts& r = w.p[kRunner];
-  r.aiClass = 5;                 // not 2 (SB) and not 0x13
-  r.state = kChance;
-  r.t = kPesFps * 5.0f;          // past the 2·fps gate
-  r.SetPos({22.0f, 3.0f});         // 3 m behind the 25 m line
-  r.aim = {25.0f, 3.0f};
-  w.p[0].SetPos(w.ball = {10.0f, 3.0f});
-  w.lineX[1] = 25.0f;
-  // The kick goes to slot 7, not to the runner, and is under way.
-  w.receiver[0] = 7;
-  w.ev = {true, 1, 3.0f, {10.0f, 3.0f}, 7};
-  // An opponent next to the runner (5 m cone) and the receiver, slower, far off.
-  PlayerFacts& o = w.p[kSlots + 4];
-  o.SetPos({24.0f, 3.0f});
-  PlayerFacts& q = w.p[7];
-  q.SetPos({-6.0f, 3.0f});           // 16 m from the ball: the 0.28 s lead band
-  r.aim = {22.1f, 3.0f};          // he is already at his own route point
+  w.p[7].SetPos({-6.0f, 3.0f});           // 16 m from the ball: the 0.35 s lead band
   EXPECT_TRUE(PassToMeStop(w, kRunner));
   // The runner's own target pushed far away: he needs more frames than the
   // receiver's lead, so the keep ends.
@@ -780,7 +765,7 @@ TEST(OffBallStop, TheRunnerIsReleasedWhenHeBeatsTheReceiverToHisPoint) {
   EXPECT_FALSE(PassToMeStop(w, kRunner));
   w.ev.valid = true;
   // No opponent within 5 m: never a keep.
-  o.SetPos({45.0f, 3.0f});
+  w.p[kSlots + 4].SetPos({45.0f, 3.0f});
   EXPECT_FALSE(PassToMeStop(w, kRunner));
 }
 
@@ -791,19 +776,7 @@ TEST(OffBallStop, TheRunnerIsReleasedWhenHeBeatsTheReceiverToHisPoint) {
 // runner's distance to his own point so the margin lands just inside or just
 // outside the band.
 TEST(OffBallStop, PassToMeStopReleasesInsideTheNearLeadBand) {
-  RunWorld w = Running();
-  PlayerFacts& r = w.p[kRunner];
-  r.aiClass = 5;
-  r.state = kChance;
-  r.t = kPesFps * 5.0f;
-  r.SetPos({22.0f, 3.0f});
-  r.SetFacing(90.0f);
-  r.aim = r.pos();                 // on his own point: 2 frames, 15 >= 2 + 8
-  w.p[0].SetPos(w.ball = {10.0f, 3.0f});
-  w.lineX[1] = 25.0f;
-  w.receiver[0] = 7;
-  w.ev = {true, 1, 3.0f, {10.0f, 3.0f}, 7};
-  w.p[kSlots + 4].SetPos({24.0f, 3.0f});
+  RunWorld w = PassToMate({22.0f, 3.0f});  // on his own point: 2 frames, 15 >= 2 + 8
   w.p[7].SetPos({-3.0f, 3.0f});    // 13 m from the ball (169 m²): int(fps·0.28+0.5) = 15
   EXPECT_TRUE(PassToMeStop(w, kRunner));
   w.p[7].SetPos({3.0f, 3.0f});     // 7 m from the ball (49 m²): the same 15
@@ -813,19 +786,7 @@ TEST(OffBallStop, PassToMeStopReleasesInsideTheNearLeadBand) {
 }
 
 TEST(OffBallStop, PassToMeStopKeepsOutsideTheNearLeadBand) {
-  RunWorld w = Running();
-  PlayerFacts& r = w.p[kRunner];
-  r.aiClass = 5;
-  r.state = kChance;
-  r.t = kPesFps * 5.0f;
-  r.SetPos({22.0f, 3.0f});
-  r.SetFacing(90.0f);
-  r.aim = {22.25f, 3.0f};        // 0.25 m out: 11 frames, 15 < 11 + 8
-  w.p[0].SetPos(w.ball = {10.0f, 3.0f});
-  w.lineX[1] = 25.0f;
-  w.receiver[0] = 7;
-  w.ev = {true, 1, 3.0f, {10.0f, 3.0f}, 7};
-  w.p[kSlots + 4].SetPos({24.0f, 3.0f});
+  RunWorld w = PassToMate({22.25f, 3.0f});  // 0.25 m out: 11 frames, 15 < 11 + 8
   w.p[7].SetPos({3.0f, 3.0f});     // 49 m²: the 15-frame band cannot reach him
   EXPECT_FALSE(PassToMeStop(w, kRunner));
   w.p[7].SetPos({-17.0f, 3.0f});   // 729 m²: the 21-frame band can
@@ -838,19 +799,7 @@ TEST(OffBallStop, PassToMeStopKeepsOutsideTheNearLeadBand) {
 // keep him while the 21-frame far band releases him - which pins all three
 // thresholds at once.
 TEST(OffBallStop, PassToMeStopReleasesInTheFarAndMiddleLeadBands) {
-  RunWorld w = Running();
-  PlayerFacts& r = w.p[kRunner];
-  r.aiClass = 5;
-  r.state = kChance;
-  r.t = kPesFps * 5.0f;
-  r.SetPos({22.0f, 3.0f});
-  r.SetFacing(90.0f);
-  r.aim = {22.25f, 3.0f};        // 12 frames to his own point
-  w.p[0].SetPos(w.ball = {10.0f, 3.0f});
-  w.lineX[1] = 25.0f;
-  w.receiver[0] = 7;
-  w.ev = {true, 1, 3.0f, {10.0f, 3.0f}, 7};
-  w.p[kSlots + 4].SetPos({24.0f, 3.0f});
+  RunWorld w = PassToMate({22.25f, 3.0f});  // 12 frames to his own point
   w.p[7].SetPos({-17.0f, 3.0f});   // 729 m²: int(fps·0.38+0.5) = 21, and 21 >= 20
   EXPECT_TRUE(PassToMeStop(w, kRunner));
   w.p[7].SetPos({-15.0f, 3.0f});   // 625 m²: int(fps·0.35+0.5) = 19, and 19 < 20
@@ -863,19 +812,7 @@ TEST(OffBallStop, PassToMeStopReleasesInTheFarAndMiddleLeadBands) {
 // NOT released by a far-band receiver - 21 < 24 - so a longer far lead than
 // 0.38 s would wrongly release him.
 TEST(OffBallStop, PassToMeStopFarBandKeepsARunnerTooFarFromHisPoint) {
-  RunWorld w = Running();
-  PlayerFacts& r = w.p[kRunner];
-  r.aiClass = 5;
-  r.state = kChance;
-  r.t = kPesFps * 5.0f;
-  r.SetPos({22.0f, 3.0f});
-  r.SetFacing(90.0f);
-  r.aim = {22.45f, 3.0f};        // 16 frames to his own point
-  w.p[0].SetPos(w.ball = {10.0f, 3.0f});
-  w.lineX[1] = 25.0f;
-  w.receiver[0] = 7;
-  w.ev = {true, 1, 3.0f, {10.0f, 3.0f}, 7};
-  w.p[kSlots + 4].SetPos({24.0f, 3.0f});
+  RunWorld w = PassToMate({22.45f, 3.0f});  // 16 frames to his own point
   w.p[7].SetPos({-17.0f, 3.0f});   // 729 m²: int(fps·0.38+0.5) = 21 < 24
   EXPECT_FALSE(PassToMeStop(w, kRunner));
   w.p[7].SetPos({3.0f, 3.0f});     // 49 m²: 15 < 24 as well
@@ -883,20 +820,9 @@ TEST(OffBallStop, PassToMeStopFarBandKeepsARunnerTooFarFromHisPoint) {
 }
 
 TEST(OffBallStop, PassToMeStopNeedsTheRunnerNearTheLine) {
-  RunWorld w = Running();
+  RunWorld w = PassToMate({22.1f, 3.0f});
   PlayerFacts& r = w.p[kRunner];
-  r.aiClass = 5;
-  r.state = kChance;
-  r.t = kPesFps * 5.0f;
-  r.SetPos({22.0f, 3.0f});
-  r.aim = {22.1f, 3.0f};
-  w.p[0].SetPos(w.ball = {10.0f, 3.0f});
-  w.lineX[1] = 25.0f;
-  w.receiver[0] = 7;
-  w.ev = {true, 1, 3.0f, {10.0f, 3.0f}, 7};
-  w.p[kSlots + 4].SetPos({24.0f, 3.0f});
-  PlayerFacts& q = w.p[7];
-  q.SetPos({-6.0f, 3.0f});
+  w.p[7].SetPos({-6.0f, 3.0f});
   EXPECT_TRUE(PassToMeStop(w, kRunner));
   // More than 4 m behind the line (a4c9a0 -4): not this keep.
   r.SetPos({19.0f, 3.0f});
@@ -914,24 +840,10 @@ TEST(OffBallStop, PassToMeStopNeedsTheRunnerNearTheLine) {
 // candidate while that point is in the attacking half - GF carries no
 // instruction 2, so a4c720's arguments are a = 0 and k = 0.
 TEST(OffBallMask, ASecondLineForwardNeedsTheLinePointInTheAttackingHalf) {
-  RunWorld w = Running();
-  PlayerFacts& r = w.p[kRunner];
-  r.state = kBasePosition;
-  r.t = 1e9f;
-  r.roleClass = 9;                 // CF: the reach path needs no style bit
-  r.SetPos({0.0f, -2.0f});           // on the halfway line, off centre
-  r.aim = {4.0f, -2.0f};
-  r.SetFacing(90.0f);                // the attack direction, +x
-  w.lineX[1] = 45.0f;
-  w.carrier = 0;
-  // A teammate further up the pitch makes this runner the second line.
-  w.p[9].SetPos({40.0f, 6.0f});
-  w.p[10].SetPos({41.0f, -6.0f});
-  w.p[8].SetPos({39.0f, 10.0f});
   // The ball-line point beside the runner, 6 m to his goal side and 2 m into
   // the attacking half: the bearing from it to him is inside the 45 deg window
   // of his facing, and inside 20 m.
-  w.p[0].SetPos(w.ball = {2.0f, -8.0f});
+  RunWorld w = SecondLineForward({2.0f, -8.0f});
   EXPECT_TRUE(RankAngleOk(w, kRunner, 4));
   // The same line point 2 m into the defending half: the sub-test rejects him.
   w.p[0].SetPos(w.ball = {-2.0f, -8.0f});
@@ -939,20 +851,8 @@ TEST(OffBallMask, ASecondLineForwardNeedsTheLinePointInTheAttackingHalf) {
 }
 
 TEST(OffBallMask, TheAngleSubTestOnlyRunsForAForwardOnTheSecondLine) {
-  RunWorld w = Running();
+  RunWorld w = SecondLineForward({2.0f, -8.0f});  // 6 m to his side, in the window
   PlayerFacts& r = w.p[kRunner];
-  r.state = kBasePosition;
-  r.t = 1e9f;
-  r.roleClass = 9;                 // CF
-  r.SetPos({0.0f, -2.0f});
-  r.aim = {4.0f, -2.0f};
-  r.SetFacing(90.0f);
-  w.p[0].SetPos(w.ball = {2.0f, -8.0f});   // 6 m to his side, in the window
-  w.lineX[1] = 45.0f;
-  w.carrier = 0;
-  w.p[9].SetPos({40.0f, 6.0f});
-  w.p[10].SetPos({41.0f, -6.0f});
-  w.p[8].SetPos({39.0f, 10.0f});
   EXPECT_TRUE(RankAngleOk(w, kRunner, 4));
   // An AMF with three attackers ahead: classes 4 and up take no reach path,
   // so the sub-test is not entered at all and the line point's half does not
@@ -984,22 +884,9 @@ TEST(OffBallMask, TheAngleSubTestOnlyRunsForAForwardOnTheSecondLine) {
 // The sub-test's three gates, one at a time: the rank, the facing window and
 // the 20 m window. Each fixture below holds the other two open.
 TEST(OffBallMask, TheAngleSubTestNeedsTheSecondLineNotJustAForward) {
-  RunWorld w = Running();
-  PlayerFacts& r = w.p[kRunner];
-  r.state = kBasePosition;
-  r.t = 1e9f;
-  r.roleClass = 9;                 // CF
-  r.SetPos({0.0f, -2.0f});
-  r.aim = {4.0f, -2.0f};
-  r.SetFacing(90.0f);
-  w.p[0].SetPos(w.ball = {-2.0f, -8.0f});   // the veto condition
-  w.lineX[1] = 45.0f;
-  w.carrier = 0;
   // Three teammates ahead of the ball band, and this runner behind them all:
   // he is the second line, so the sub-test runs.
-  w.p[9].SetPos({40.0f, 6.0f});
-  w.p[10].SetPos({41.0f, -6.0f});
-  w.p[8].SetPos({39.0f, 10.0f});
+  RunWorld w = SecondLineForward({-2.0f, -8.0f});  // the veto condition
   for (int i = 0; i < kSlots; ++i)
     if (i != 8 && i != 9 && i != 10 && i != kRunner) w.p[i].SetPos({-20.0f, -30.0f + 3.0f * i});
   EXPECT_FALSE(RankAngleOk(w, kRunner, 4));
@@ -1011,19 +898,8 @@ TEST(OffBallMask, TheAngleSubTestNeedsTheSecondLineNotJustAForward) {
 }
 
 TEST(OffBallMask, TheAngleSubTestFacingWindowIsFortyFiveDegrees) {
-  RunWorld w = Running();
+  RunWorld w = SecondLineForward({-2.0f, -8.0f});
   PlayerFacts& r = w.p[kRunner];
-  r.state = kBasePosition;
-  r.t = 1e9f;
-  r.roleClass = 9;                 // CF
-  r.SetPos({0.0f, -2.0f});
-  r.aim = {4.0f, -2.0f};
-  w.p[9].SetPos({40.0f, 6.0f});
-  w.p[10].SetPos({41.0f, -6.0f});
-  w.p[8].SetPos({39.0f, 10.0f});
-  w.p[0].SetPos(w.ball = {-2.0f, -8.0f});
-  w.lineX[1] = 45.0f;
-  w.carrier = 0;
   // Facing 60 deg off the bearing to him: outside the 45 deg window, so the
   // sub-test lets him through even with the line point behind.
   r.SetFacing(131.6f);
@@ -1034,23 +910,10 @@ TEST(OffBallMask, TheAngleSubTestFacingWindowIsFortyFiveDegrees) {
 }
 
 TEST(OffBallMask, TheAngleSubTestWindowIsTwentyMetres) {
-  RunWorld w = Running();
-  PlayerFacts& r = w.p[kRunner];
-  r.state = kBasePosition;
-  r.t = 1e9f;
-  r.roleClass = 9;                 // CF
-  r.SetPos({0.0f, -2.0f});
-  r.aim = {4.0f, -2.0f};
-  r.SetFacing(90.0f);
-  w.p[9].SetPos({40.0f, 6.0f});
-  w.p[10].SetPos({41.0f, -6.0f});
-  w.p[8].SetPos({39.0f, 10.0f});
-  w.p[7].SetPos({38.0f, 14.0f});
-  w.lineX[1] = 45.0f;
-  w.carrier = 0;
   // 26.7 m from the line point (712 m2, past the 400 m2 window) with the point
   // in the attacking half, so only the window can reject him.
-  w.p[0].SetPos(w.ball = {6.0f, -28.0f});
+  RunWorld w = SecondLineForward({6.0f, -28.0f});
+  w.p[7].SetPos({38.0f, 14.0f});
   EXPECT_FALSE(RankAngleOk(w, kRunner, 4));
   // Inside it, 6 m to his side (40 m2): the half test passes and he is fine.
   w.p[0].SetPos(w.ball = {2.0f, -8.0f});
@@ -1063,17 +926,8 @@ TEST(OffBallMask, TheAngleSubTestWindowIsTwentyMetres) {
 // FUN_140606cd0's gates, one reason each. The classifier names the gate that
 // rejected a slot, so a live trace can be read without a debugger.
 TEST(OffBallMaskTrace, TheClassifierNamesTheRejectingGate) {
-  const OffBallConstants k = Synthetic();
-  RunWorld w = Running();
+  RunWorld w = Candidate();
   PlayerFacts& r = w.p[kRunner];
-  r.state = kBasePosition;
-  r.t = 1e9f;
-  r.roleClass = 9;
-  r.SetPos({10.0f, 0.0f});
-  r.aim = {20.0f, 0.0f};
-  w.p[0].SetPos(w.ball = {0.0f, 0.0f});
-  w.lineX[1] = 25.0f;
-  w.carrier = 0;
   // A clean candidate: no gate rejects him.
   EXPECT_EQ(kMaskPass, ChanceMaskReject(k, w, kRunner, ~0u, 2, false, 50.0f, true));
   EXPECT_TRUE(ChanceMaskBit(k, w, kRunner, ~0u, 2, false, 50.0f, true));
@@ -1188,17 +1042,12 @@ TEST(OffBallMaskTrace, TheClassifierNamesTheRejectingGate) {
 // distance to the ball and the attack direction: a defender needs it, a
 // forward does not, and the reach limit grows with Build Up Long.
 TEST(OffBallMaskTrace, TheClassifierNamesTheReachRejection) {
-  const OffBallConstants k = Synthetic();
-  RunWorld w = Running();
+  RunWorld w = Candidate();
   PlayerFacts& r = w.p[kRunner];
-  r.state = kBasePosition;
-  r.t = 1e9f;
   r.SetPos({30.0f, 0.0f});          // 30 m ahead of the ball
   r.aim = {40.0f, 0.0f};
   r.roleClass = 1;                 // a CB: the reach path applies
-  w.p[0].SetPos(w.ball = {0.0f, 0.0f});
   w.lineX[1] = 45.0f;             // keeps him onside
-  w.carrier = 0;
   EXPECT_EQ(kMaskReach, ChanceMaskReject(k, w, kRunner, ~0u, 2, false, 50.0f, true));
   r.roleClass = 9;                // a CF: no reach path
   EXPECT_EQ(kMaskPass, ChanceMaskReject(k, w, kRunner, ~0u, 2, false, 50.0f, true));
@@ -1215,17 +1064,8 @@ TEST(OffBallMaskTrace, TheClassifierNamesTheReachRejection) {
 // - so this predicate is SecondLine-shaped and the Chance path must not use it.
 // It is tested here for the SecondLine port that will consume it.
 TEST(OffBallMaskTrace, TheRerunBlockIsASecondLineGateNotAChanceOne) {
-  const OffBallConstants k = Synthetic();
-  RunWorld w = Running();
+  RunWorld w = Candidate();
   PlayerFacts& r = w.p[kRunner];
-  r.state = kBasePosition;
-  r.t = 1e9f;
-  r.roleClass = 9;
-  r.SetPos({10.0f, 0.0f});
-  r.aim = {20.0f, 0.0f};
-  w.p[0].SetPos(w.ball = {0.0f, 0.0f});
-  w.lineX[1] = 25.0f;
-  w.carrier = 0;
   EXPECT_EQ(kMaskPass, ChanceMaskReject(k, w, kRunner, ~0u, 2, false, 50.0f, true));
   // On cooldown the Chance mask must NOT stop him: the block is SecondLine's.
   r.runCooldown = 1;
@@ -1270,17 +1110,7 @@ TEST(OffBallMaskTrace, TheTeamHeadIsAskedOnceAndNamesItsReason) {
 // the loop at mask.c:197-204). So its verdict is one value shared by every slot,
 // and the per-slot function receives it rather than recomputing it.
 TEST(OffBallMaskTrace, TheTeamHeadIsSharedByEverySlot) {
-  const OffBallConstants k = Synthetic();
-  RunWorld w = Running();
-  PlayerFacts& r = w.p[kRunner];
-  r.state = kBasePosition;
-  r.t = 1e9f;
-  r.roleClass = 9;
-  r.SetPos({10.0f, 0.0f});
-  r.aim = {20.0f, 0.0f};
-  w.p[0].SetPos(w.ball = {0.0f, 0.0f});
-  w.lineX[1] = 25.0f;
-  w.carrier = 0;
+  RunWorld w = Candidate();
   const uint32_t all = ~0u;
   // The shared verdict is true: every slot is judged on its own gates.
   EXPECT_EQ(kMaskPass, ChanceMaskReject(k, w, kRunner, all, 2, false, 50.0f, true));
@@ -1323,16 +1153,7 @@ TEST(OffBallMaskTrace, TheTeamHeadIsSharedByEverySlot) {
 // and only falls back to the holder (MA+0x2483c) when the carrier is invalid, so
 // a valid carrier does not also veto the fallback player.
 TEST(OffBallMaskTrace, TheCarrierGateDoesNotAlsoVetoTheFallbackPlayer) {
-  const OffBallConstants k = Synthetic();
-  RunWorld w = Running();
-  PlayerFacts& r = w.p[kRunner];
-  r.state = kBasePosition;
-  r.t = 1e9f;
-  r.roleClass = 9;
-  r.SetPos({10.0f, 0.0f});
-  r.aim = {20.0f, 0.0f};
-  w.p[0].SetPos(w.ball = {0.0f, 0.0f});
-  w.lineX[1] = 25.0f;
+  RunWorld w = Candidate();
   // With a valid carrier, only that carrier is vetoed: the fallback player
   // (w.receiver, which BuildRunWorld sets to the last toucher when nobody holds)
   // stays a candidate.
@@ -1357,13 +1178,7 @@ TEST(OffBallMaskTrace, TheCarrierGateDoesNotAlsoVetoTheFallbackPlayer) {
 // concept table. So a pass to this slot inside half a second reads as UNKNOWN
 // rather than a guessed yes or no, and every other case reads as no.
 TEST(OffBallCorridor, APassToMeInsideHalfASecondIsSeenButNotDecidable) {
-  RunWorld w = Running();
-  PlayerFacts& r = w.p[kRunner];
-  r.state = kBasePosition;
-  r.t = 1e9f;
-  r.roleClass = 9;
-  r.SetPos({10.0f, 0.0f});
-  r.aim = {20.0f, 0.0f};
+  RunWorld w = Candidate();
   // No event at all: no lock.
   EXPECT_EQ(kPassToMeNo, PassToMeLock(w, kRunner));
   // A ground pass (kind 1) to this runner, 10 frames old: the decodable part
@@ -1400,15 +1215,19 @@ RunWorld Spread() {
   return w;
 }
 
+std::vector<int> OpponentIds(const RunWorld& w, int owner) {
+  std::vector<int> ids;
+  for (const auto& n : NearestOpponents(w, owner)) ids.push_back(static_cast<int>(n.id));
+  return ids;
+}
+
 TEST(NearestList, OpponentsAreSortedNearestFirst) {
   RunWorld w = Spread();
   const float d[kSlots] = {7.0f, 3.0f, 10.0f, 1.0f, 5.0f, 9.0f, 2.0f, 8.0f, 4.0f, 6.0f, 11.0f};
   for (int s = 0; s < kSlots; ++s) w.p[kSlots + s].SetPos({0.0f, d[s]});
   BuildNearest(w);
   const std::vector<int> want{14, 17, 12, 19, 15, 20, 11, 18, 16, 13, 21};
-  std::vector<int> got;
-  for (const auto& n : NearestOpponents(w, 0)) got.push_back(static_cast<int>(n.id));
-  EXPECT_EQ(want, got);
+  EXPECT_EQ(want, OpponentIds(w, 0));
   ASSERT_FALSE(NearestOpponents(w, 0).empty());
   EXPECT_FLOAT_EQ(NearestOpponents(w, 0)[0].d2, 1.0f);
 }
@@ -1421,9 +1240,7 @@ TEST(NearestList, EqualDistancesKeepSlotOrder) {
   w.p[kSlots + 9].SetPos({0.0f, -4.0f});
   BuildNearest(w);
   const std::vector<int> want{13, 18, 20, 11, 12, 14, 15, 16, 17, 19, 21};
-  std::vector<int> got;
-  for (const auto& n : NearestOpponents(w, 0)) got.push_back(static_cast<int>(n.id));
-  EXPECT_EQ(want, got);
+  EXPECT_EQ(want, OpponentIds(w, 0));
 }
 
 TEST(NearestList, CountsHoldOnlyTheActivePlayersOfEachTeam) {
@@ -1456,9 +1273,7 @@ TEST(NearestList, ATeamOneOwnerListsTeamZeroAsOpponents) {
   for (int s = 0; s < kSlots; ++s) w.p[s].SetPos({0.0f, 13.0f - static_cast<float>(s)});
   BuildNearest(w);
   const std::vector<int> want{10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0};
-  std::vector<int> got;
-  for (const auto& n : NearestOpponents(w, kSlots + 3)) got.push_back(static_cast<int>(n.id));
-  EXPECT_EQ(want, got);
+  EXPECT_EQ(want, OpponentIds(w, kSlots + 3));
 }
 
 TEST(NearestList, OwnersOwnTeamBlockExcludesTheOwner) {
@@ -1514,78 +1329,51 @@ OffBallConstants WithStyles() {
 const uint32_t kPoacherWord = pes::style::StyleWord(PlayingStyles::Player::GoalPoacher);
 const uint32_t kFoxWord = pes::style::StyleWord(PlayingStyles::Player::FoxInTheBox);
 const uint32_t kPlaymakerWord = pes::style::StyleWord(PlayingStyles::Player::CreativePlaymaker);
-// The forward-line count (T+0x87CC) only gates roles 5-6; roles 7-9 take any.
-constexpr int kManyForwards = 3;
 
-TEST(OffBallStyleRunDepth, GoalPoacherInACentreForwardRoleGetsFiveMetres) {
-  EXPECT_FLOAT_EQ(StyleRunDepth(WithStyles(), 9, kPoacherWord, kNothing, false, kManyForwards), 5.0f);
-}
-TEST(OffBallStyleRunDepth, FoxInTheBoxInACentreForwardRoleGetsFiveMetres) {
-  EXPECT_FLOAT_EQ(StyleRunDepth(WithStyles(), 9, kFoxWord, kNothing, false, kManyForwards), 5.0f);
-}
-TEST(OffBallStyleRunDepth, CompatRowDecidesWhichForwardRoleKeepsTheStyle) {
-  const OffBallConstants k = WithStyles();
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 7, kPoacherWord, kNothing, false, kManyForwards), 5.0f);
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 7, kFoxWord, kNothing, false, kManyForwards), 0.0f);
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 8, kPoacherWord, kNothing, false, kManyForwards), 0.0f);
-}
-TEST(OffBallStyleRunDepth, CarrierGetsNoRunTerm) {
-  EXPECT_FLOAT_EQ(StyleRunDepth(WithStyles(), 9, kPoacherWord, kNothing, true, kManyForwards), 0.0f);
-}
-TEST(OffBallStyleRunDepth, ARunningPlayerGetsNoRunTerm) {
-  EXPECT_FLOAT_EQ(StyleRunDepth(WithStyles(), 9, kPoacherWord, kChance, false, kManyForwards), 0.0f);
-}
-TEST(OffBallStyleRunDepth, AStandingPlayerOfTheSameStyleStillGetsIt) {
-  EXPECT_FLOAT_EQ(StyleRunDepth(WithStyles(), 9, kPoacherWord, kBasePosition, false, kManyForwards), 5.0f);
-}
-TEST(OffBallStyleRunDepth, NoStyleNoTerm) {
-  EXPECT_FLOAT_EQ(StyleRunDepth(WithStyles(), 9, 0u, kNothing, false, kManyForwards), 0.0f);
-}
-TEST(OffBallStyleRunDepth, TheTwoRunStylesBitsEachAddTheirOwnTerm) {
-  // L650-653 and L655-657 are two separate additions (FUN_140A64030 bit 0, then bit 2), not one either-or test.
-  const OffBallConstants k = WithStyles();
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 9, kPoacherWord | kFoxWord, kNothing, false, kManyForwards),
-                  2.0f * k.styleRunDepth_m);
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 7, kPoacherWord | kFoxWord, kNothing, false, kManyForwards), k.styleRunDepth_m)
-      << "role 7's compat row lists only the Poacher, so only its term is added";
-}
+// L650-653 and L655-657 are two separate additions (FUN_140A64030 bit 0, then bit 2), not one either-or test.
 // L659-662: the Creative Playmaker (bit 4) SUBTRACTS 10 m (DAT_142588210, a constant: the register the decompile
 // shows as fVar30 holds it there, not the slot-point x of L196, which 0x1405D9841 overwrites), toward the own goal.
-TEST(OffBallStyleRunDepth, CreativePlaymakerPullsTheRunTargetBackByTheBackDepth) {
-  const OffBallConstants k = WithStyles();
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 9, kPlaymakerWord, kNothing, false, kManyForwards), -k.styleBackDepth_m);
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 7, kPlaymakerWord, kNothing, false, kManyForwards), -k.styleBackDepth_m);
-}
-TEST(OffBallStyleRunDepth, PlaymakerTermAddsToThePoacherTermInTheSameWord) {
-  const OffBallConstants k = WithStyles();
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 9, kPoacherWord | kPlaymakerWord, kNothing, false, kManyForwards),
-                  k.styleRunDepth_m - k.styleBackDepth_m);
-}
-TEST(OffBallStyleRunDepth, PlaymakerTermNeedsTheCompatRowToListBit4) {
-  const OffBallConstants k = WithStyles();
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 5, kPlaymakerWord, kNothing, false, 0), 0.0f) << "role 5's row lists bits 0 and 2 only";
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 8, kPlaymakerWord, kNothing, false, kManyForwards), -k.styleBackDepth_m)
-      << "role 8's row lists bit 4";
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 4, kPlaymakerWord, kNothing, false, 0), 0.0f) << "role 4 is below the run roles";
-}
-TEST(OffBallStyleRunDepth, PlaymakerTermIsNotTakenByTheCarrierOrARunner) {
-  const OffBallConstants k = WithStyles();
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 9, kPlaymakerWord, kNothing, true, kManyForwards), 0.0f);
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 9, kPlaymakerWord, kChance, false, kManyForwards), 0.0f);
-}
 // L644-648: roles 5-6 take the terms only while the team's forward-line count (T+0x87CC) is at most the install's
 // limit; roles 7-9 never look at it.
-TEST(OffBallStyleRunDepth, RolesFiveAndSixTakeTheTermsOnlyWithFewForwards) {
+TEST(OffBallStyleRunDepth, EachStyleTermByRoleStateAndForwardCount) {
   const OffBallConstants k = WithStyles();
-  for (const int role : {5, 6}) {
-    SCOPED_TRACE(role);
-    EXPECT_FLOAT_EQ(StyleRunDepth(k, role, kFoxWord, kNothing, false, k.styleFlankMaxForwards), k.styleRunDepth_m);
-    EXPECT_FLOAT_EQ(StyleRunDepth(k, role, kFoxWord, kNothing, false, 0), k.styleRunDepth_m);
-    EXPECT_FLOAT_EQ(StyleRunDepth(k, role, kFoxWord, kNothing, false, k.styleFlankMaxForwards + 1), 0.0f);
-    EXPECT_FLOAT_EQ(StyleRunDepth(k, role, kPoacherWord, kNothing, false, kManyForwards), 0.0f);
-  }
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 9, kFoxWord, kNothing, false, kManyForwards), k.styleRunDepth_m);
-  EXPECT_FLOAT_EQ(StyleRunDepth(k, 9, kFoxWord, kNothing, false, 0), k.styleRunDepth_m);
+  const float run = 5.0f, back = -10.0f;
+  const uint32_t poacher = kPoacherWord, fox = kFoxWord, maker = kPlaymakerWord;
+  constexpr int kMany = 3;
+  const int limit = k.styleFlankMaxForwards;
+  const struct { const char* name; int role; uint32_t word; ActionState state; bool carrier; int forwards; float want; } kCases[] = {
+      {"a Goal Poacher in a CF role gets five metres", 9, poacher, kNothing, false, kMany, run},
+      {"a Fox in the Box in a CF role gets five metres", 9, fox, kNothing, false, kMany, run},
+      {"role 7's compat row lists the Poacher", 7, poacher, kNothing, false, kMany, run},
+      {"role 7's compat row does not list the Fox", 7, fox, kNothing, false, kMany, 0.0f},
+      {"role 8's compat row does not list the Poacher", 8, poacher, kNothing, false, kMany, 0.0f},
+      {"the carrier gets no run term", 9, poacher, kNothing, true, kMany, 0.0f},
+      {"a running player gets no run term", 9, poacher, kChance, false, kMany, 0.0f},
+      {"a standing player of the same style still gets it", 9, poacher, kBasePosition, false, kMany, run},
+      {"no style, no term", 9, 0u, kNothing, false, kMany, 0.0f},
+      {"the two run styles' bits each add their own term", 9, poacher | fox, kNothing, false, kMany, 2.0f * run},
+      {"role 7 lists only the Poacher, so only its term is added", 7, poacher | fox, kNothing, false, kMany, run},
+      {"the Playmaker pulls a CF's target back", 9, maker, kNothing, false, kMany, back},
+      {"the Playmaker pulls role 7's target back", 7, maker, kNothing, false, kMany, back},
+      {"the Playmaker's term adds to the Poacher's in one word", 9, poacher | maker, kNothing, false, kMany, run + back},
+      {"role 5's row lists bits 0 and 2 only", 5, maker, kNothing, false, 0, 0.0f},
+      {"role 8's row lists bit 4", 8, maker, kNothing, false, kMany, back},
+      {"role 4 is below the run roles", 4, maker, kNothing, false, 0, 0.0f},
+      {"no Playmaker term for the carrier", 9, maker, kNothing, true, kMany, 0.0f},
+      {"no Playmaker term for a runner", 9, maker, kChance, false, kMany, 0.0f},
+      {"role 5 at the forward limit", 5, fox, kNothing, false, limit, run},
+      {"role 5 with no forwards", 5, fox, kNothing, false, 0, run},
+      {"role 5 one past the limit", 5, fox, kNothing, false, limit + 1, 0.0f},
+      {"role 5, Poacher, many forwards", 5, poacher, kNothing, false, kMany, 0.0f},
+      {"role 6 at the forward limit", 6, fox, kNothing, false, limit, run},
+      {"role 6 with no forwards", 6, fox, kNothing, false, 0, run},
+      {"role 6 one past the limit", 6, fox, kNothing, false, limit + 1, 0.0f},
+      {"role 6, Poacher, many forwards", 6, poacher, kNothing, false, kMany, 0.0f},
+      {"role 9 does not read the forward count: many", 9, fox, kNothing, false, kMany, run},
+      {"role 9 does not read the forward count: none", 9, fox, kNothing, false, 0, run},
+  };
+  for (const auto& c : kCases)
+    EXPECT_FLOAT_EQ(StyleRunDepth(k, c.role, c.word, c.state, c.carrier, c.forwards), c.want) << c.name;
 }
 
 // T1a: the offside-trap arm (FUN_1404F6720, step 5, 0x1404F6720-0x1404F6BC2). The carrier is team 1's slot 0 (id 11)

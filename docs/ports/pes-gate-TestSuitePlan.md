@@ -159,6 +159,10 @@ A request is declared with its words (`MoveReq req = Request({...})`, or `Filled
 
 17 match test files each had their own loaders for the rig (17), the fixture database (7) and the constants (31 in four files). They use `pes_match_constants.hpp`, which loads the same things once per program. Lines under `tests/`: 64,215 -> 63,414. All 17 programs were run: the same number of tests as before, all green, none skipped.
 
+### Group 10: off-ball scenes
+
+`sim/pes_offball_test.cpp`: the staged scenes (`Candidate`, `PassToMate`, `CrowdedSB`, `SecondLineForward`) are built once each instead of in every case, `Stops` reads the stop test on fresh nearest rows, and the 13 `OffBallStyleRunDepth` cases are one table of 29 rows, each named after its case. 1,702 -> 1,490 lines, 81 -> 69 tests, 407 assertions evaluated before and after.
+
 ## Times of groups not yet changed
 
 Unchanged tests on this build, gtest seconds.
