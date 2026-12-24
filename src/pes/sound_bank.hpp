@@ -34,6 +34,12 @@ class SoundBank {
   bool Open(std::vector<uint8_t> acb, std::vector<uint8_t> awb, std::string* error);
   bool Has(const std::string& cue) const { return cues_.count(cue) != 0; }
 
+  std::optional<uint32_t> IndexOf(const std::string& cue) const;
+  struct Length {
+    std::optional<int64_t> ms;  // none: until it is stopped
+    std::string link;           // instead: as long as this cue of another bank
+  };
+  Length LengthOf(const std::string& cue) const;  // of a cue the bank has
   struct Wave {
     int delay_ms;               // from the cue's start
     uint32_t id;                // unique in this bank

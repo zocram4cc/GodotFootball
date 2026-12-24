@@ -455,6 +455,21 @@ void SoundBank::Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms,
   for (const Child& c : children) play(c, pick);
 }
 
+std::optional<uint32_t> SoundBank::IndexOf(const std::string& cue) const {
+  const auto found = cues_.find(cue);
+  return found == cues_.end() ? std::nullopt : std::optional(found->second);
+}
+
+SoundBank::Length SoundBank::LengthOf(const std::string& cue) const {
+  constexpr uint32_t kEndless = 0xFFFFFFFF;
+  const uint32_t ms = cue_.Int(cues_.at(cue), "Length");
+  if (ms == kEndless) return {};
+  if (ms == 0)  // the tool that writes the banks does not know the other bank's cue
+    for (const Wave& wave : Cue(cue, 0))
+      if (!wave.link.empty()) return {0, wave.link};
+  return {ms, {}};
+}
+
 std::vector<SoundBank::Wave> SoundBank::Cue(const std::string& name, uint32_t pick) const {
   std::vector<Wave> out;
   if (const auto found = cues_.find(name); found != cues_.end())
