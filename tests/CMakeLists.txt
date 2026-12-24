@@ -165,9 +165,9 @@ add_test(NAME godot_post_meter_test
 set_tests_properties(godot_post_meter_test PROPERTIES PASS_REGULAR_EXPRESSION "post meter: 0 failure" FAIL_REGULAR_EXPRESSION "FAIL:;SCRIPT ERROR" TIMEOUT 900)
 
 # Recorded-call emulator entry (frame_trace.run_recorded): synthetic snapshots, emulated with unicorn in the
-# harness Python. Without GF_DIFF_PYTHON the test skips (77).
+# harness Python. Without GF_DIFF_PYTHON, or without the image (PES_EXE), the test skips (77).
 add_test(NAME translate_recorded_call_test
-  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] && [ -f \"$PES_EXE\" ] || exit 77; \
 \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_recorded_call.py'")
 set_tests_properties(translate_recorded_call_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
@@ -261,7 +261,7 @@ add_test(NAME translate_build_layer_units_test
 if(DEFINED ENV{GF_DIFF_PYTHON} AND DEFINED ENV{PES_EXE})
   add_test(NAME translate_grow_layer_test
     COMMAND $ENV{GF_DIFF_PYTHON} ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_grow_layer.py)
-  set_tests_properties(translate_grow_layer_test PROPERTIES TIMEOUT 120)
+  set_tests_properties(translate_grow_layer_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
   add_test(NAME translate_segment_move_test
     COMMAND $ENV{GF_DIFF_PYTHON} ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_segment_move.py)
   set_tests_properties(translate_segment_move_test PROPERTIES TIMEOUT 60)
