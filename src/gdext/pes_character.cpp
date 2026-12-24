@@ -81,6 +81,8 @@ constexpr const char* COMMON_EYES = "eye_new";
 constexpr const char* COMMON_MOUTH = "mouth";
 constexpr const char* OWN_MOUTH = "oral";  // a face pack's, in place of the common one (0x141A7B020)
 constexpr const char* WATCH_PROP = "/common/referee_prop.fmdl";
+// What the referee takes in hand, shown when PES says so (MatchFrame::referee_props, in its order).
+constexpr const char* REFEREE_PROPS[] = {"card_yellow", "card_red", "note_yellow", "note_red", "pen", "whistle_mouth", "whistle_hand"};
 constexpr const char* FLAG_PROP = "/referee_flag/scenes/referee_flag.fmdl";
 constexpr const char* FLAG_BONE = "sk_hand_l";
 constexpr const char* STATIC_BONE = "static";  // the render skeleton's root: at the man's feet, never animated
@@ -738,6 +740,15 @@ Node3D* Build::RunOfficial(const std::string& kitConfig, bool assistant) {
   AddCommonModel(WATCH_PROP, skin_);
   // ponytail: the cloth of the flag keeps its rest shape; PES simulates it (CharacterClothProp, 0x142AB71D0).
   if (assistant) AddCommonModel(FLAG_PROP, HandPropSkin(FLAG_BONE), true);
+  if (!assistant)
+    for (const char* const& prop : REFEREE_PROPS) {
+      const int before = skeleton_->get_child_count();
+      AddCommonModel(std::string("/common/") + prop + ".fmdl", skin_);
+      for (int i = before; i < skeleton_->get_child_count(); ++i) {
+        Node3D* mesh = Object::cast_to<Node3D>(skeleton_->get_child(i));
+        if (mesh) mesh->set_visible(false), mesh->set_meta("prop", int(&prop - REFEREE_PROPS));
+      }
+    }
   return body;
 }
 
