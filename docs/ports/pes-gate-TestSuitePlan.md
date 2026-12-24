@@ -102,3 +102,17 @@ The last row carries most of the reduction and has not been read file by file; 3
 - Every number the cases print is the same as before (issues, same-clip ticks, state ticks, metres moved, 256 turns with median 0.613315284).
 - `TheFacingWordIsTheRootYawNotTheTravelDirection` keeps its own match: `TickRequest` advances the man's stored displacement, so it changes what it watches.
 - Most of the remaining time is the shoot-out, a match of its own.
+
+**35 restarts were tried and not kept.** Going on with the shared match until 35 restarts with seven men are seen passes, but its case then takes 101 s instead of 10.5 s: a restart comes about every five seconds of test time, whichever match it is in.
+
+### Group 4: request words as lists
+
+`pes_movestep_{run,step,turn}_test.cpp` and `pes_movestep_test.cpp` set about 2,000 request words, one per line. They are now lists (`Set(req, {U(kKind, 2), F(kFacing, 10.0f)})`, `tests/pes_movestep_request.hpp`), which call the same `SetU`, `SetF` and `SetByte` in the same order. The run tests' host with its two synthetic tables is one helper.
+
+| | before | after |
+|---|---:|---:|
+| lines, helper header included | 10,220 | 8,871 |
+| cases (run, step, turn, base) | 114 + 87 + 86 + 126 | the same names |
+| assertion statements | 326 + 202 + 262 + 372 | the same text, but one that uses two renamed local constants |
+
+Old and new pass on the same build; the four run in under a second, so there is no time to gain.
