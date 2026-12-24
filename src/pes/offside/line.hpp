@@ -24,6 +24,6 @@ struct Attacker {
   Place foremost;
   Degree degree = kOnside;
 };
-Attacker Judge(std::span<const BodyPoint> man, float line, float forward);
+Attacker MeasureAttacker(std::span<const BodyPoint> man, float line, float forward);
 
 }  // namespace pes::offside

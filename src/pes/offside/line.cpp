@@ -38,7 +38,7 @@ float OffsideLine(std::span<const float> hindmost, float half_length, float ball
   return (std::abs(line) > half_length ? -half_length : std::min(line, 0.0f)) * forward;
 }
 
-Attacker Judge(std::span<const BodyPoint> man, float line, float forward) {
+Attacker MeasureAttacker(std::span<const BodyPoint> man, float line, float forward) {
   Place foremost = man[0].at;
   float surface = 0;
   bool is_arm = false;

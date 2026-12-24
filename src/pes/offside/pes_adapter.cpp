@@ -16,7 +16,7 @@
 #define PES_FUNCTIONS(X)                                                                                                                      \
   X(140A3E190) X(140A62EA0) X(140A627E0) X(140A62690) X(140A48A30) X(140A48A10) X(140A489F0) X(140A48910) X(141E532D0) X(141E532E0)          \
   X(140439E50) X(140458740) X(140A6C6D0) X(140A75740) X(140A907C0) X(140A90D80) X(140A53F90) X(140A60300) X(140A62F20) X(140A629C0) X(140A6C270)          \
-  X(140A6C360) X(140A7BEE0) X(140A57800)
+  X(140A6C360) X(140A60530) X(140A7BEE0) X(140A57800)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -394,7 +394,7 @@ void MarkOffside(PesState& s) {
       const int player = side * kTeamSize + place;
       const uint64_t he = Call<uint64_t>(s, pes_fn_140A62F20, analysis.Squad(side), player);
       if (Call<bool>(s, pes_fn_140A60300, AddressOf(he), AddressOf(who)) || !analysis.IsOnThePitch(player)) continue;
-      const Attacker man = Judge(Figure(s, analysis.Motion(player), analysis.Body(player)).point, line, forward);
+      const Attacker man = MeasureAttacker(Figure(s, analysis.Motion(player), analysis.Body(player)).point, line, forward);
       if (man.degree != kOnside) marks.beyond[side][man.degree] |= 1u << player;
       marks.foremost[side][place] = {man.foremost.x, man.foremost.y, man.foremost.z};
     }
