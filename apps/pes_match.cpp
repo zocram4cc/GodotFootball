@@ -102,6 +102,7 @@ constexpr uint64_t kFadeState = 0x08, kFadeLasts_s = 0x0C, kFadeElapsed_s = 0x10
 constexpr int32_t kFadeKeeps = 2, kFadeGoes = 3;
 // The replay (docs/ports/pes-port-MatchCamera.md): its people and ball are objects of its own, played from the recorder's buffer.
 constexpr uint64_t kMatchOwner = 0x1437F89E0, kOwnerReplay = 0x138;                    // game_mode::MatchListener; its match::Replay while there is one
+constexpr uint64_t kOwnerState = 0x28, kOwnerStep = 0x29, kOwnerCommand = 0x2C;
 constexpr uint64_t kReplayView = 0x20, kReplayBall = 0x170, kReplayMen = 0x178;        // match::ReplayBall, 25 match::ReplayHuman in the men's order
 // Whoever PES draws, a man of the match, of a scene or of a replay, is a draw::util::Human on one shared model per player.
 constexpr uint64_t kManHuman = 0x7D0, kReplayManHuman = 0x48, kSceneManHuman = 0x48;
@@ -682,7 +683,9 @@ void __wrap_op_destroy(PesState& s) __asm__("__wrap__Z25pes_service_fs_op_destro
 constexpr uint64_t kModeController = 0x14149B870, kMessageData = 0x10, kContextQueue = 8;
 constexpr uint32_t kTick = 2, kRelayed = 0x1060001;
 constexpr struct { uint32_t asked, answer; } kMenuAnswers[] = {{0x105001C, 0x105001E}, {0x105001F, 0x1050020}};
-constexpr uint32_t kWhoKicks = 0x105002B, kKickersChosen = 0x105002F;  // before a shoot-out, asked without the relay; the order stays the game plan's
+constexpr uint32_t kWhoKicks = 0x105002B, kKickersChosen = 0x105002F;  // before a shoot-out, asked without the relay; the order stays the game plan's.
+// Between kicks PES sends the word again; an answer then would choose anew and leave one man a side.
+constexpr uint8_t kShootOut = 0x14;  // the owner's state that waits for it
 std::vector<uint32_t> g_answers;
 constexpr uint64_t kNoText_bytes = 1, kPlanChoice_bytes = 0x10;  // the end of an empty text; what 0x1050012 carries: who opened the plan, and where
 // Sends messages whose data are zeros from inside a listener's call, as PES's listeners do: into the queue of the context they are called with.
@@ -704,7 +707,7 @@ void ModeController(PesState& s) {  // (listener, context, message)
   if (word == kRelayed)
     for (const auto& a : kMenuAnswers)
       if (At<uint32_t>(message + kMessageData) == a.asked) g_answers.push_back(a.answer);
-  if (word == kWhoKicks) g_answers.push_back(kKickersChosen);
+  if (word == kWhoKicks && At<uint8_t>(At<uint64_t>(kMatchOwner) + kOwnerState) == kShootOut) g_answers.push_back(kKickersChosen);
   if (word == kTick) {
     SendFrom(s, context, std::exchange(g_answers, {}));
     SendFrom(s, context, CoachMessages(), kPlanChoice_bytes);
@@ -897,7 +900,6 @@ constexpr uint32_t kCrestsThere = 5;
 constexpr uint64_t kSettings = 0x58;  // of the data slot
 
 // The owner's state 0x13 is the break between two periods; in its step 2 the scene runs behind the menu until somebody presses "continue".
-constexpr uint64_t kOwnerState = 0x28, kOwnerStep = 0x29, kOwnerCommand = 0x2C;
 constexpr uint8_t kBreak = 0x13, kBreakWaits = 2, kContinue = 1;
 constexpr int kBreakShown_frames = 10 * 60;  // provisional: ours, until a key does it
 
