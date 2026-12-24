@@ -1,0 +1,123 @@
+#include "pes_match_light.hpp"
+
+#include <bit>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <initializer_list>
+#include <iterator>
+#include <vector>
+
+#include "pes_dispatch.hpp"
+#include "pes_state.hpp"
+
+uint64_t pes_native_block(PesState&, uint64_t bytes, uint64_t align);
+
+namespace {
+constexpr int RAX = 0, RCX = 1, RDX = 2, RSP = 4;
+PesState* g_s;
+uint64_t g_pitch, g_texture[2];
+
+template <typename T>
+T At(uint64_t at) { T v; std::memcpy(&v, reinterpret_cast<const void*>(at), sizeof v); return v; }
+template <typename T>
+void Put(uint64_t at, T v) { std::memcpy(reinterpret_cast<void*>(at), &v, sizeof v); }
+
+uint64_t Block(uint64_t bytes) {
+  const uint64_t at = pes_native_block(*g_s, bytes, 128);
+  std::memset(reinterpret_cast<void*>(at), 0, bytes);
+  return at;
+}
+uint64_t Call(uint64_t va, std::initializer_list<uint64_t> args, std::initializer_list<std::pair<int, float>> floats = {}) {
+  PesState& s = *g_s;
+  constexpr int kReg[] = {RCX, RDX, 8, 9};
+  const uint64_t rsp = s.gpr[RSP], zero = 0;
+  s.gpr[RSP] = rsp - 0x100;
+  size_t n = 0;
+  for (uint64_t a : args) { if (n < 4) s.gpr[kReg[n]] = a; else Put(s.gpr[RSP] + 0x28 + 8 * (n - 4), a); ++n; }
+  for (const auto& [i, f] : floats) { std::memset(s.xmm[i], 0, 16); std::memcpy(s.xmm[i], &f, 4); }
+  std::memcpy(reinterpret_cast<void*>(s.gpr[RSP]), &zero, 8);
+  pes_dispatch_lookup(va).fn(s);
+  s.gpr[RSP] = rsp;
+  return s.gpr[RAX];
+}
+struct File { uint64_t at = 0, size = 0; };
+File Load(const std::string& path) {
+  std::ifstream in(path, std::ios::binary);
+  const std::vector<char> b((std::istreambuf_iterator<char>(in)), {});
+  if (b.empty()) return {};
+  File f{Block(b.size() + 128), b.size()};
+  std::memcpy(reinterpret_cast<void*>(f.at), b.data(), b.size());
+  return f;
+}
+void Dump(const std::string& path, uint64_t at, uint64_t size) { std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(at), std::streamsize(size)); }
+
+void Lock(PesState& s) {  // 0x14167E480(texture, mip, slice, {pitch, bits}*)
+  const uint64_t out = s.gpr[9];
+  Put(out, g_pitch), Put(out + 8, g_texture[s.gpr[RCX] - 1]);
+}
+void Unlock(PesState&) {}
+}  // namespace
+
+PesFn LightService(uint64_t va) { return !g_s ? nullptr : va == 0x14167E480 ? Lock : va == 0x14167E6B0 ? Unlock : nullptr; }
+
+void SolveLight(PesState& state, const std::string& dir) {
+  g_s = &state;
+  const auto began = std::chrono::steady_clock::now();
+  const auto say = [&](const char* what, uint64_t v = 0) {
+    std::fprintf(stderr, "LIGHT %.2f s %s %#llx\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count(), what, (unsigned long long)v);
+  };
+  const std::string base = dir + "/st029_High";
+  const uint64_t stream = Block(0x40), ret = Block(0x40), sys = Block(0x100);
+  Call(0x142392980, {stream});
+  const auto open = [&](const char* suffix) { const File f = Load(base + suffix); return f.at && (Call(0x142393B80, {stream, f.at, f.size}) & 0xFF); };
+  if (open(".rc.sse")) Put(sys + 0x28, Call(0x14178D7D0, {stream, 0xFFFFFFFF}));
+  if (open(".iw.sse")) Put(sys + 0x30, Call(0x14178D560, {stream, 0}));
+  if (open(".caw")) Put(sys + 0x38, Call(0x14178D390, {stream, 0}));
+  if (open(".vis")) Put(sys + 0x48, Call(0x14178D710, {stream}));
+  for (int o : {0x28, 0x30, 0x38, 0x48}) say("core, workspace, colours, visibility", At<uint64_t>(sys + o));
+  Call(0x14178DB40, {sys}, {{1, 0.9f}});  // the pack's secondaryBounceScale
+  Call(0x14178DBD0, {sys, ret});
+  say("buffers", At<uint32_t>(ret));
+  const uint32_t w = At<uint32_t>(At<uint64_t>(sys + 0x28) + 0x10), h = At<uint32_t>(At<uint64_t>(sys + 0x28) + 0x14);
+  std::fprintf(stderr, "LIGHT map %u x %u\n", w, h);
+  const File pat = Load(base + ".pat");
+  Call(0x14178DA90, {sys, pat.at + 0x30, w, h});
+  Put<uint64_t>(sys + 0xC0, 1), Put<uint64_t>(sys + 0xC8, 2);
+  g_pitch = w * 4, g_texture[0] = Block(w * h * 4), g_texture[1] = Block(w * h * 4);
+  const uint64_t light = Block(0x40), lights = Block(8), visible = Block(8);
+  Put<uint32_t>(light, 2);
+  // PES's own record of the sun and its sky cube at 17:30, out of the captured match
+  const uint64_t sun = At<uint64_t>(0x262B1CE0 + 0x90), env = At<uint64_t>(0x27F64980 + 0x18);
+  std::memcpy(reinterpret_cast<void*>(light + 0x10), reinterpret_cast<const void*>(sun + 0x10), 0x20);
+  Put(lights, light);
+  std::vector<uint64_t> sets;
+  for (int i = 0;; ++i) {
+    const File f = Load(dir + "/EnlightenProbeSet0000_PS_" + std::to_string(i) + ".ps.sse");
+    if (!f.at) break;
+    const uint64_t set = Block(0x50), args = Block(0x20);
+    Put<uint32_t>(args, i + 1), Put(args + 0x10, f.at), Put(args + 0x18, f.size);
+    Call(0x14178EF30, {set, ret, args});
+    if (At<uint32_t>(ret) == 0) sets.push_back(set);
+  }
+  say("probe sets", sets.size());
+  const uint64_t inputs = Block(8);
+  Put(inputs, At<uint64_t>(sys + 0x70));
+  for (int turn = 0; turn < 3; ++turn) {
+    Call(0x14178E260, {sys, lights, visible, 1});
+    say("lit");
+    Call(0x14178DF90, {sys, inputs, 1, env, std::bit_cast<uint32_t>(1.0f)});
+    say("solved");
+  }
+  for (uint64_t set : sets) Call(0x14178F290, {set, inputs, 1, env});
+  say("probes");
+  Dump(dir + "/out_irr.bin", g_texture[0], w * h * 4), Dump(dir + "/out_dir.bin", g_texture[1], w * h * 4);
+  std::ofstream out(dir + "/out_probes.bin", std::ios::binary);
+  for (uint64_t set : sets) {
+    const uint64_t core = At<uint64_t>(set + 0x20);
+    out.write(reinterpret_cast<const char*>(core), 0x110), out.write(reinterpret_cast<const char*>(At<uint64_t>(set + 0x30)), At<uint32_t>(set + 0x38));
+  }
+  g_s = nullptr;
+}
