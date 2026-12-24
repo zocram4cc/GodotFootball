@@ -68,6 +68,7 @@ These steps have not been tried on a second machine or a second copy of PES.
    ```
 
    `--home TEAM --away TEAM` (PES's team numbers) makes PES load a match of two other teams of your install; without them the state's own match goes on.
+   `build/apps/pes_match /path/to/state "$PES_EXE" --teams` lists the numbers.
 
    `F1` shows the keys with which two people give the teams' orders (coach mode), `F3` switches the debug overlay. The scene expects the match program at `build/apps/pes_match`; `--pes-program FILE` names another.
 
