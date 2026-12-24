@@ -346,6 +346,14 @@ SyntheticHost RunHost() {
   h.runTables = SyntheticTables();
   return h;
 }
+// A standing man who plays `motion` at `frame` ticks.
+SyntheticHost StandingOn(int motion, int frame) {
+  SyntheticHost h = RunHost();
+  h.currentKmh = 0.0f;
+  h.currentMotion = motion;
+  h.currentClipFrames = frame;
+  return h;
+}
 
 }  // namespace
 
@@ -768,10 +776,7 @@ TEST(Accelerate, RewritesTheClassAndBandWordsWhenTheClassIsNotBelowOne) {
 // and class 3. When those hold the ground-speed ladder's class 2 is written and
 // RUN_TURN_RUN is entered.
 TEST(Accelerate, TakesTheRunTurnRunEntryThroughTheClassThreeGate) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 2;
+  SyntheticHost h = StandingOn(0x8bb, 2);
   pes::RotRecord rot;
   rot.start = 30;  // PES's frame gate (line 216) needs the clip's total ahead of the frame: a 30-frame clip, 54 ticks
   h.record.rot.push_back(rot);
@@ -1223,10 +1228,7 @@ TEST(Stop, FallsThroughToTheIdleArmWhenTheFirstDwellSitsBelowItsScaledLimit) {
 // above 1 - the three terms of PES's ladder `classWord < 3 && bandWord < 1 && classWord > 1`
 // - the handler writes the band word 0 and the speed 5 km/h and re-plans into GOTO_RUN.
 TEST(Decelerate, RePlansIntoGotoRunWhenTheClassWordIsTwoAndTheBandIsZero) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 2;
+  SyntheticHost h = StandingOn(0x8bb, 2);
   pes::MoveReq req = Request({U(kKind, 2u), U(kCommandSpeedClass, 2u),  // class word 2: inside the ladder
                               U(kRateBand, 0u),  // band word 0: below 1
                               F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f),
@@ -1241,10 +1243,7 @@ TEST(Decelerate, RePlansIntoGotoRunWhenTheClassWordIsTwoAndTheBandIsZero) {
 // The class -1 arm's fast-turn path: the fast-turn flag with a positive band takes band 3
 // with 28 km/h, then the ground-speed ladder 8 / 14.75 / 19 and the turn-stop entry.
 TEST(Decelerate, TakesTheTurnStopEntryThroughTheClassMinusOneLadder) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 2;
+  SyntheticHost h = StandingOn(0x8bb, 2);
   pes::MoveReq req = Request({U(kKind, 2u), U(kCommandSpeedClass, 0xffffffffu),  // class -1
                               U(kRateBand, 2u), U(kPrecise, 1u),  // the fast-turn flag's second term
                               F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f),
@@ -1263,10 +1262,7 @@ TEST(Decelerate, TakesTheTurnStopEntryThroughTheClassMinusOneLadder) {
 // fire, and the tick falls through to the speed ladder and the run entry, whose transition
 // is state 3 (RUN_LOOP).
 TEST(Decelerate, KeepsTheTickWhenTheClassWordIsNotAboveOne) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 2;
+  SyntheticHost h = StandingOn(0x8bb, 2);
   pes::MoveReq req = Request({U(kKind, 2u), U(kCommandSpeedClass, 1u),  // class word 1: not above 1
                               U(kRateBand, 0u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f),
                               F(kLookHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f),
@@ -1281,10 +1277,7 @@ TEST(Decelerate, KeepsTheTickWhenTheClassWordIsNotAboveOne) {
 // the first term always holds. The test states that, which is the same situation
 // GotoRun's re-entry arm has, and checks the ladder the arm therefore takes.
 TEST(Decelerate, KeepsTheBandCopyPathOutOfReachWithoutHitRecords) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 2;
+  SyntheticHost h = StandingOn(0x8bb, 2);
   pes::MoveReq req = Request({U(kKind, 2u), U(kCommandSpeedClass, 0xffffffffu),  // class -1
                               U(kRateBand, 2u), U(kMoveBucket, 6u), F(kFacing, 10.0f), F(kHeading, 12.0f),
                               F(kRecordStampB, 12.0f), F(kLookHeading, 72.0f),  // a 60-degree second bearing
@@ -1303,10 +1296,7 @@ TEST(Decelerate, KeepsTheBandCopyPathOutOfReachWithoutHitRecords) {
 // and the second bearing past it, the arm takes the precise word's gate and the
 // STEP_TURN_RUN entry, then the band/speed words and the stop entry.
 TEST(Decelerate, TakesTheStepTurnRunEntryThroughTheAllowanceArm) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 2;
+  SyntheticHost h = StandingOn(0x8bb, 2);
   pes::MoveReq req = Request({U(kKind, 2u), U(kCommandSpeedClass, 1u), U(kRateBand, 1u), U(kPrecise, 1u), F(kFacing, 10.0f),
                               F(kHeading, 12.0f), F(kRecordStampB, 12.0f),
                               F(kLookHeading, 300.0f),  // a 72-degree second bearing: past 67.5
@@ -1344,10 +1334,7 @@ TEST(Decelerate, TakesTheStepTurnRunEntryThroughTheAllowanceArm) {
 // The re-plan gate: with the class above 2, the rate word at or below 0.225, the look
 // distance over 3 m and the turn past 56.25 degrees, the handler re-plans into GOTO_RUN.
 TEST(RunLoop, RePlansIntoGotoRunWhenTheClassIsHighAndTheRateIsLow) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 0;
+  SyntheticHost h = StandingOn(0x8bb, 0);
   pes::MoveReq req = Request({U(kKind, 2u), U(kCommandSpeedClass, 3u),  // above 2
                               U(kRateBand, 1u), F(kRate, 0.2f),  // at or below 0.225
                               F(kDistToTarget, 5.0f),  // over 3 m
@@ -1477,10 +1464,7 @@ pes::MoveReq EnterAccelerateRequest(std::initializer_list<RequestWord> words) {
 // EnterAccelerate's refusal: with the look distance at or below 2 m the entry returns false
 // and writes nothing.
 TEST(EnterAccelerate, RefusesToWriteWhenTheLookDistanceIsBelowTwo) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 2;
+  SyntheticHost h = StandingOn(0x8bb, 2);
   pes::MoveReq req = EnterAccelerateRequest({U(kCommandSpeedClass, 1u),
                                              F(kDistToLook, 1.0f),  // at or below 2 m: the gate refuses
                                              U(kMoveBucket, 0u)});
@@ -1492,10 +1476,7 @@ TEST(EnterAccelerate, RefusesToWriteWhenTheLookDistanceIsBelowTwo) {
 // EnterAccelerate's success: with every gate past, the entry writes the band word 3, the
 // speed word 28 km/h and the state word 9 (ACCELERATE), and returns true.
 TEST(EnterAccelerate, WritesTheBandWordThreeAndTheStateWordNine) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 2;
+  SyntheticHost h = StandingOn(0x8bb, 2);
   h.positions[1][0] = 1.0f;  // a 194.4 km/h ground speed: past the 11 km/h gate
   pes::MoveReq req = EnterAccelerateRequest({U(kCommandSpeedClass, 3u),  // PES's ACCELERATE takes command class 3 only (FUN_1406ccd00: req[9] != 3 refuses)
                                              F(kDistToLook, 3.0f),  // over 2 m
@@ -1537,10 +1518,7 @@ TEST(EnterAccelerate, IssuesThePlaybackWordWithTheStartLadder) {
 // EnterAccelerate's desired angle (FUN_1406ccd00 lines 150-154): with the body 150 degrees from the facing, the entry
 // desires heading - StepStamp(bodyDir, facing, 0.8 * |bodyDir - facing|) = 12 - 40 = -28: window 3, bucket 6.
 TEST(EnterAccelerate, DesiresTheHeadingLessTheBodyDirectionsStepStamp) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 2;
+  SyntheticHost h = StandingOn(0x8bb, 2);
   h.positions[1][0] = 1.0f;  // a 194.4 km/h ground speed: past the 11 km/h gate
   // The install's window edges (0x1425ddeb0), window -> bucket (0x1425ddf10) and hysteresis (0x14259222c, 0x14259be7c).
   h.buckets.wide = {-180.0f, -157.5f, -112.5f, -67.5f, -22.5f, 0.0f, 22.5f, 67.5f, 112.5f, 157.5f, 180.0f};
@@ -1557,10 +1535,7 @@ TEST(EnterAccelerate, DesiresTheHeadingLessTheBodyDirectionsStepStamp) {
 
 // EnterDecelerate (FUN_1406cdaf0): with the class word above 1 the entry refuses outright.
 TEST(EnterDecelerate, RefusesToWriteWhenTheClassWordIsAboveOne) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 2;
+  SyntheticHost h = StandingOn(0x8bb, 2);
   h.positions[1][0] = 1.0f;
   pes::MoveReq req = Request({U(kKind, 2u), U(kCommandSpeedClass, 2u),  // above 1: the first gate refuses
                               U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f),
@@ -1574,10 +1549,7 @@ TEST(EnterDecelerate, RefusesToWriteWhenTheClassWordIsAboveOne) {
 // EnterDecelerate's success: with every gate past, the entry writes the band word 1, the
 // speed word 11 km/h and the state word 10 (DECELERATE).
 TEST(EnterDecelerate, WritesTheBandWordOneAndTheStateWordTen) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 2;
+  SyntheticHost h = StandingOn(0x8bb, 2);
   h.positions[1][0] = 1.0f;  // a 194.4 km/h ground speed: past the 22 km/h gate
   pes::MoveReq req = Request({U(kKind, 2u), U(kCommandSpeedClass, 1u),  // at or below 1: the gate passes
                               U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f),
@@ -1595,10 +1567,7 @@ TEST(EnterDecelerate, WritesTheBandWordOneAndTheStateWordTen) {
 // PES 0x1406CEF83-0x1406CEFA4 (TeamDecode 4, override 2): the turn-lock byte 0x3F sets the GOTO row to 0x566 whatever the
 // column; the column changes only when it is 8 or 9 already. The port set 0x564 and only for columns 8 and 9.
 TEST(EnterGotoRun, TheTurnLockByteSetsTheRowToTheTurnLockRowForAnyColumn) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 0;
+  SyntheticHost h = StandingOn(0x8bb, 0);
   h.phase = 1;
   h.runTables.bucketColumn = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};  // DAT_1425dd988, read from the install
   h.populatedColumns = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};
@@ -1611,10 +1580,7 @@ TEST(EnterGotoRun, TheTurnLockByteSetsTheRowToTheTurnLockRowForAnyColumn) {
 }
 
 TEST(EnterGotoRun, TheTurnLockColumnIsNineWhenTheFacingErrorIsNegative) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 0;
+  SyntheticHost h = StandingOn(0x8bb, 0);
   h.phase = 1;
   h.runTables.bucketColumn = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};
   h.populatedColumns = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};
@@ -1660,10 +1626,7 @@ TEST(EnterDecelerate, IssuesThePlaybackWordWithTheStartLadder) {
 // (FUN_1406d2590) before any other arm: the swing never runs for it. The port issued the swing clip here and stayed in
 // RUN_LOOP, which is the stall a sub-dribble command produces (the body stands at zero speed while the clip plays).
 TEST(RunLoop, TheNoClassTickWithThePreciseWordGoesToTurnStop) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 0;
+  SyntheticHost h = StandingOn(0x8bb, 0);
   h.phase = 1;  // the match phase the no-class branch needs
   pes::MoveReq req = Request({U(kKind, 2u), U(kCommandSpeedClass, 0xffffffffu),  // class -1
                               U(kPrecise, 1u),  // the precise word set: TURN_STOP at PES 59
@@ -1709,10 +1672,7 @@ TEST(RunLoop, TheRunningSwingArmIssuesNoClipOfItsOwn) {
 // 0x1406C0AEB, and the four blend words: req[0x1a] = 0, req[0x1b] = 0.2, req[0x2d] = 0 and
 // req[0x2e] = 0.2.
 TEST(RunLoop, TheStyleArmAsksForRunToStep) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 0;
+  SyntheticHost h = StandingOn(0x8bb, 0);
   h.phase = 1;
   pes::MoveReq req = Request({U(kKind, 2u), U(kCommandSpeedClass, 1u),  // a live class: the style arm runs
                               U(kPrecise, 1u),  // the precise arrival: PES's T2 is false, so the style arm runs, not the swing arm
@@ -1741,10 +1701,7 @@ TEST(RunLoop, TheStyleArmAsksForRunToStep) {
 // magnitude past 146.25 degrees, the second word is swapped to -180 and the look bucket to 9 - PES's own fold, which the
 // swing's words and the E3 ladder then read. The no-class tick never reaches it: PES 57-61 sends it to TURN_STOP.
 TEST(RunLoop, FoldsTheSecondWordWhenTheStatePickersFacingErrorIsPast146) {
-  SyntheticHost h = RunHost();
-  h.currentKmh = 0.0f;
-  h.currentMotion = 0x8bb;
-  h.currentClipFrames = 0;
+  SyntheticHost h = StandingOn(0x8bb, 0);
   h.phase = 1;
   // The AI target's own heading, which the state picker reads as the desired angle: 150
   // degrees off the facing is inside the 22.5..157.5 window the fold's gate reads, and its

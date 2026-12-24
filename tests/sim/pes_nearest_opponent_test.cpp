@@ -19,37 +19,17 @@
 #include "pes/exe.hpp"
 #include "pes/movestep.hpp"
 #include "pes/vfs.hpp"
-#include "pes_match_constants.hpp"
+#include "pes_fixture_match.hpp"
 #include "rig/rig.hpp"
 #include "simcontext.hpp"
 #include "utils/database.hpp"
 
 namespace {
 
-constexpr int kHomeTeam = 1, kAwayTeam = 2;
-constexpr unsigned int kSeed = 1000;
 constexpr float kFar = 200.0f;  // metres: beyond every threshold the seam reads
 
 using pestest::SharedDb;
 using pestest::SharedRig;
-
-std::unique_ptr<Match> MakeMatch() {
-  MatchSetup setup{.homeTeamDbId = kHomeTeam, .awayTeamDbId = kAwayTeam, .seed = kSeed, .durationMinutes = 5,
-      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
-  if (!pestest::FillMissingPesConstants(&setup)) return nullptr;
-  // MOVESTEP runs only with pes_loop on (the PES tick order).
-  Properties config;
-  config.SetBool("pes_loop", true);
-  return std::unique_ptr<Match>(new Match(new MatchData(kHomeTeam, kAwayTeam), setup, config));
-}
-
-#define REQUIRE_PES_MATCH()                                                              \
-  if (!SharedRig()) GTEST_SKIP() << "PES21_ROOT not set: the player skeleton comes from PES"; \
-  blunted::Database* db = SharedDb();                                                    \
-  ASSERT_TRUE(db) << "assets/fixtures/teams.sql";                                        \
-  SetDB(db);                                                                             \
-  std::unique_ptr<Match> match = MakeMatch();                                            \
-  if (!match) GTEST_SKIP() << "PES2021.exe: the match constants are unavailable"
 
 // Planar position (x, z) with the focus point (fx, fz): a player faces his focus. Height is 0.
 void Place(Player* p, float x, float z, float fx, float fz) {
@@ -73,7 +53,7 @@ void SendAwayExcept(Team* team, const Player* keep) {
 // away, and the rest of the away side 200 m or more out. Rank 0 of the home player is the away
 // player at 3 m: the teammate is in his own block, and the far away players rank behind.
 TEST(PesNearestOpponent, RankZeroIsTheNearestOpponentNotATeammate) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   Team* home = match->GetTeam(0);
   Team* away = match->GetTeam(1);
   Player* own = home->GetAllPlayers().at(0).get();
@@ -98,7 +78,7 @@ TEST(PesNearestOpponent, RankZeroIsTheNearestOpponentNotATeammate) {
 // seam he must still get his run-world slot (11 + 6), and a home player 0.4 m off his flank must
 // jostle him in RUN_LOOP. With the opponent far away the style stays the base one.
 TEST(PesMoveStepJostle, AwayStarterJostlesTheNearOpponentInRunLoop) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   Team* home = match->GetTeam(0);
   Team* away = match->GetTeam(1);
   Player* own = away->GetAllPlayers().at(6).get();

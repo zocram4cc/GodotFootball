@@ -28,15 +28,13 @@
 #include "pes/mbinfo.hpp"
 #include "pes/movestep.hpp"
 #include "pes/vfs.hpp"
-#include "pes_match_constants.hpp"
+#include "pes_fixture_match.hpp"
 #include "rig/rig.hpp"
 #include "simcontext.hpp"
 #include "utils/database.hpp"
 
 namespace {
 
-constexpr int kHomeTeam = 1, kAwayTeam = 2;
-constexpr unsigned int kSeed = 1000;
 // The goal kick's strike clip (gkgoalkick_instep_0_0): its first hit record gives the keeper's stand point.
 constexpr int kGoalKickStrikeMotion = 0x6b1;
 // The keeper's distance from the spot is the record's horizontal length; the placed body reaches it to this tolerance.
@@ -44,21 +42,6 @@ constexpr float kPlacementTolerance_m = 0.05f;
 
 using pestest::SharedDb;
 using pestest::SharedRig;
-
-std::unique_ptr<Match> MakeMatch(const Properties& config, unsigned int seed = kSeed, int minutes = 5) {
-  MatchSetup setup{.homeTeamDbId = kHomeTeam, .awayTeamDbId = kAwayTeam, .seed = seed, .durationMinutes = minutes,
-      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
-  if (!pestest::FillMissingPesConstants(&setup)) return nullptr;
-  return std::unique_ptr<Match>(new Match(new MatchData(kHomeTeam, kAwayTeam), setup, config));
-}
-
-#define REQUIRE_PES_MATCH(config)                                                                  \
-  if (!SharedRig()) GTEST_SKIP() << "PES21_ROOT not set: the player skeleton comes from PES";     \
-  blunted::Database* db = SharedDb();                                                              \
-  ASSERT_TRUE(db) << "assets/fixtures/teams.sql";                                                  \
-  SetDB(db);                                                                                       \
-  std::unique_ptr<Match> match = MakeMatch(config);                                                \
-  if (!match) GTEST_SKIP() << "PES2021.exe: the match constants are unavailable"
 
 // The horizontal length of a clip's contact offset in metres: the first ball hit record's place (cm) times the install's
 // centimetre scale. Every stand point is this far from its spot, whatever the heading turns it to.
@@ -88,9 +71,7 @@ float DistanceFromSpotM(const Player& taker, const Vector3& spot) {
 // The keeper of the restarting side stands on the goal kick's stand point at every spot he is prepared for. His formation
 // position happens to lie at the offset's length from one of the two spots; the second spot tells the two apart.
 TEST(SetKickStand, TheGoalKeeperIsPlacedOnTheStandPointAtEverySpot) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   const float expected = ContactOffsetLengthM(*match, kGoalKickStrikeMotion);
   for (const Vector3 spot : {Vector3(-47.0f, 0.0f, 0.0f), Vector3(-47.0f, 3.0f, 0.0f)}) {
     Player* taker = PrepareRestart(*match, e_SetPiece_GoalKick, 0, spot);
@@ -105,9 +86,7 @@ TEST(SetKickStand, TheGoalKeeperIsPlacedOnTheStandPointAtEverySpot) {
 // from clip 0xcfa's second record. The live path-B placement was 0.773 m outside the restart point at a body scale of 0.972
 // (the doc's four observations); the same record at that scale must reproduce it.
 TEST(SetKickStand, TheThrowInStandIsTheReleaseKeyOffsetAtTheLiveBodyScale) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   constexpr float kLiveBodyScale = 0.972f;
   constexpr float kLiveStandIn_m = 0.773f;
   const std::vector<pes::HitRecord>& hits = match->GetPesMbinfo().Hits(0xcfa);
@@ -130,9 +109,7 @@ float AngleBetweenDeg(const Vector3& a, const Vector3& b) {
 // SetKick yaw, not the ball (docs/re/pes-re-kicker-standby.md section 4). The spot is off the keeper's axis, so a heading
 // toward the ball is not the pitch. The keeper at the -X end faces +X.
 TEST(SetKickStand, ThePlacedKeeperKeepsHisHeadingWhileHeWaits) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   // Two and a half seconds: the ladder releases the kick about 240 frames after the restart is ready (pes-re-A5Judge.md 9.3),
   // and the strike's own motion is not part of the wait.
   constexpr int kWaitTicks = 150;
@@ -166,9 +143,7 @@ TEST(SetKickStand, ThePlacedKeeperKeepsHisHeadingWhileHeWaits) {
 // ThrowinLoop 0x1407952D0, PenaltyKickLoop 0x140742BC0). Built on main, MOVESTEP took the placed keeper into TURN_STOP on
 // the first tick and turned him toward the ball.
 TEST(SetKickStand, AHeldTakerIsNotSteeredByMoveStep) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   constexpr int kWaitTicks = 150;
   match->Process();  // the opening kick-off's preparation, as the heading test does
   Player* taker = PrepareRestart(*match, e_SetPiece_GoalKick, 0, Vector3(-47.0f, 3.0f, 0.0f));
@@ -228,9 +203,7 @@ TEST(SetKickStand, TheCornerHeadingIsTheSideYawPlusTheRestartBearing) {
 // PES's corner taker stands on his SetKick stand point when the corner is prepared and holds it: the run-up clip's contact
 // offset is the stand's length from the corner spot (as for the goal kick), and his body faces the corner heading.
 TEST(SetKickStand, TheCornerTakerIsPlacedOnTheStandPointFacingTheCornerHeading) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   constexpr float kHeadingTolerance_deg = 5.0f;  // a GF tolerance, not a PES value
   const float radPerDeg = std::acos(-1.0f) / 180.0f;
   // The run-up is the anime cell at row 0x509, column 9: the cell the placer reads.
@@ -258,9 +231,7 @@ TEST(SetKickStand, TheCornerTakerIsPlacedOnTheStandPointFacingTheCornerHeading) 
 
 // A placed corner taker keeps his heading while he waits, as the placed keeper does (PES's standby plays with the SetKick yaw).
 TEST(SetKickStand, ThePlacedCornerTakerKeepsHisHeadingWhileHeWaits) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   // Two and a half seconds: the ladder releases the kick about 240 frames after the restart is ready (pes-re-A5Judge.md 9.3),
   // and the strike's own motion is not part of the wait.
   constexpr int kWaitTicks = 150;
@@ -322,9 +293,7 @@ TEST(SetKickStand, ThePickupRootStandsTheClipsBallOffsetBehindTheBall) {
 // MI+0x1554, the restart kind the event store records, is the referee's desired set piece: the
 // last award, which the referee starts at the kick-off. A free kick reads 5 and a penalty 6.
 TEST(RestartKind, TheMatchReportsTheRefereesDesiredSetPiece) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   EXPECT_EQ(match->PesRestartKind(), 1);
   match->GetReferee()->Buffer().desiredSetPiece = e_SetPiece_FreeKick;
   EXPECT_EQ(match->PesRestartKind(), 5);
@@ -337,9 +306,7 @@ TEST(RestartKind, TheMatchReportsTheRefereesDesiredSetPiece) {
 // 0x14259bdfc; docs/re/pes-re-walk-speed.md). Built on main, the throw-in walker was commanded at 2 x his gap, off the movement
 // table beyond 4 m. The carry is not a MOVE in PES (the root warp takes him onto the spot), so it is not checked here.
 TEST(SetKickStand, AFarSetPieceWalkerIsCommandedAtTheWalkDownSpeed) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   constexpr float kFarGap_m = 4.0f;            // beyond this, 2 x the gap was off the movement table
   constexpr float kSpeedTolerance_ms = 1e-4f;  // the command carries the loaded speed itself
   constexpr int kWalkTicks = 300;

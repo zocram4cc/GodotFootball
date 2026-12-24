@@ -37,7 +37,7 @@
 #include "pes/translated/pes_state.hpp"
 #include "pes/translated/translated.hpp"
 #include "pes/vfs.hpp"
-#include "pes_match_constants.hpp"
+#include "pes_fixture_match.hpp"
 #include "rig/rig.hpp"
 #include "simcontext.hpp"
 #include "utils/database.hpp"
@@ -51,7 +51,6 @@ pes::MotionRequest IssueOf(int motion) {
   request.playback = 1.0f;
   return request;
 }
-constexpr int kHomeTeam = 1, kAwayTeam = 2;
 constexpr unsigned int kSeed = 1000;
 constexpr int kTicks = 900;  // about 17 s of play
 // The gfsim configuration of the trace that found a STOP held for 72 ticks (player 4 at tick 1258).
@@ -60,28 +59,6 @@ constexpr int kTraceMinutes = 2;
 
 using pestest::SharedDb;
 using pestest::SharedRig;
-
-std::unique_ptr<Match> MakeMatch(const Properties& config, unsigned int seed = kSeed, int minutes = 5) {
-  MatchSetup setup;
-  setup.homeTeamDbId = kHomeTeam;
-  setup.awayTeamDbId = kAwayTeam;
-  setup.seed = seed;
-  setup.durationMinutes = minutes;
-  setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-  setup.rig = SharedRig();
-  if (!pestest::FillMissingPesConstants(&setup)) return nullptr;
-  return std::unique_ptr<Match>(new Match(new MatchData(kHomeTeam, kAwayTeam), setup, config));
-}
-
-#define REQUIRE_PES_MATCH_AT(config, seed, minutes)                                        \
-  if (!SharedRig()) GTEST_SKIP() << "PES21_ROOT not set: the player skeleton comes from PES"; \
-  blunted::Database* db = SharedDb();                                                    \
-  ASSERT_TRUE(db) << "assets/fixtures/teams.sql";                                        \
-  SetDB(db);                                                                             \
-  std::unique_ptr<Match> match = MakeMatch(config, seed, minutes);                       \
-  if (!match) GTEST_SKIP() << "PES2021.exe: the match constants are unavailable"
-
-#define REQUIRE_PES_MATCH(config) REQUIRE_PES_MATCH_AT(config, kSeed, 5)
 
 // PES21_ROOT is restored when the test ends, whatever the test did to it.
 struct EnvRestore {
@@ -190,7 +167,7 @@ const Trace* RecordedPlay(unsigned int seed, int minutes, bool started) {
   Properties config;
   config.SetBool("pes_loop", true);
   SetDB(SharedDb());
-  const std::unique_ptr<Match> match = MakeMatch(config, seed, minutes);
+  const std::unique_ptr<Match> match = pestest::MakeMatch(config, seed, minutes);
   if (!match) return nullptr;
   if (started) match->StartPlay();
   const int ticks = seed == kTraceSeed ? kTraceTicks : kTicks;
@@ -241,9 +218,7 @@ bool StayedOnClip(const Sample& before, const Sample& now) {
 // cache fills on that first tick. Built on main, the adapter reads PES21_ROOT, finds nothing, and
 // the FSM never ticks, so the record's rate stays at zero.
 TEST(MoveStepWire, ConstantsComeFromTheMatchNotTheEnvironment) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   EnvRestore restore;
   unsetenv("PES21_ROOT");
   Player* p = FirstPlayer(*match);
@@ -274,9 +249,7 @@ TEST(MoveStepWire, PesLoopOffLeavesThePlayerAlone) {
 // that issues nothing leaves a contact's rate alone (match.cpp:1925,1941 write those rates).
 // Built on main, every tick overwrites the rate with the record's 1.0.
 TEST(MoveStepWire, PesLoopWritesPlaybackOnlyWhenItIssues) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   Player* p = FirstPlayer(*match);
   int quiet = 0;
@@ -322,9 +295,7 @@ TEST(MoveStepWire, TheFsmReachesStopAndAccelerate) {
 // first seed that closes (not a weakened bound).
 constexpr unsigned int kKickoffSeed = 1003;
 TEST(MoveStepWire, TheKickoffTakerClosesToTheBall) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH_AT(config, kKickoffSeed, 5);
+  REQUIRE_PES_MATCH_AT(pestest::PesLoop(), kKickoffSeed, 5);
   match->StartPlay();
   float first = -1.0f, closest = 1e9f;
   for (int t = 0; t < kTicks; ++t) {
@@ -372,9 +343,7 @@ TEST(MoveStepWire, ABearingBetweenCoincidentPointsIsZero) {
 // StoreRateCeiling has a caller: the record holds the TopRate ceiling once the FSM has ticked.
 // Built on main, nothing stores it, so the ceiling reads zero.
 TEST(MoveStepWire, TheRateCeilingIsStoredEachTick) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   for (int t = 0; t < 5; ++t) match->Process();
   const float ceiling = FirstPlayer(*match)->GetMoveStep().rateCeiling;
@@ -440,9 +409,7 @@ TEST(MoveStepWire, APesClipAdvancesATickOfRealTimePerTick) {
 // A re-issue of the motion the body already plays changes its rate only (humanoidbase.cpp's hold). Built
 // without the hold, the re-issue selects the clip again and restarts it from frame 0.
 TEST(MoveStepWire, AReIssueOfThePlayedMotionDoesNotRestartTheClip) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   for (int t = 0; t < kTicks; ++t) {
     match->Process();
@@ -482,9 +449,7 @@ TEST(MoveStepWire, TheFsmKeepsIssuingAfterItsEntryClip) {
 // The contact stage (match.cpp step 6) writes a tripped body's rate after MOVESTEP's tick (PES's order:
 // the player's MOVESTEP before the contact reaction). MOVESTEP must leave that rate alone on a trip body.
 TEST(MoveStepWire, MoveStepLeavesATrippedBodysContactRateAlone) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   int tripped = 0, changed = 0;
   for (int t = 0; t < kTicks && tripped < 200; ++t) {
@@ -522,9 +487,7 @@ TEST(MoveStepWire, CurrentMotionIsThePesMotionTheBodyPlays) {
 // a stop with a turned body holds for the whole match: the trace held one for 72 ticks. Every active player is set into
 // STOP, and none on a MOVE clip may stay in STOP for 60 ticks: each must leave it at least once.
 TEST(MoveStepWire, AStopOnATurnedBodyLeavesTheStop) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH_AT(config, kTraceSeed, kTraceMinutes);
+  REQUIRE_PES_MATCH_AT(pestest::PesLoop(), kTraceSeed, kTraceMinutes);
   // Snapshots through play: at each one every active player enters STOP through PES's STOP entry (FUN_1406d5d60, as a handler
   // does), and the players the entry leaves in STOP step 60 ticks on the AI's commands of that moment. The geometry a stopping
   // body meets is a turn toward a target, looked past the turn.
@@ -568,7 +531,6 @@ TEST(MoveStepWire, AStopOnATurnedBodyLeavesTheStop) {
   EXPECT_EQ(held, 0) << held << " of " << counted << " forced STOPs on a MOVE clip never left the STOP in " << kStopTicks
                      << " ticks";
 }
-
 
 // While the MOVESTEP FSM runs ACCELERATE, the AI's movement command does not pick the body's clip, the same rule as the STOP
 // hold above. An AI movement clip on an ACCELERATE tick leaves the handler with no motion record (CurrentMotion -1), so
@@ -668,9 +630,7 @@ TEST(MoveStepWire, ADesignatedKeeperNextToABallAtRestWalksToIt) {
   constexpr float kBallRestHeight_m = 0.11f;    // pes_tick_a1_test.cpp: the ball's rest height
   constexpr float kReach_m = 1.0f;
   constexpr float kWindow_s = 4.0f;             // inside the breaker's five seconds of idleness
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   constexpr int kWarmTicks = 2;  // a humanoid has no clip to place until its first process
   for (int t = 0; t < kWarmTicks; ++t) match->Process();
@@ -702,9 +662,7 @@ TEST(MoveStepWire, ADesignatedKeeperNextToABallAtRestWalksToIt) {
 // A move target within 0.2 m of the root steers by the ball's sample 0 (PES's filler: DAT_142598578, 0.2 in the install;
 // pes-re-decision-read.md 2 says 0.4).
 TEST(MoveStepWire, AMoveTargetWithin20CmOfTheRootSteersByTheBall) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   Player* p = FirstPlayer(*match);
   const Vector3 at = p->GetPosition();
@@ -723,9 +681,7 @@ TEST(MoveStepWire, AMoveTargetWithin20CmOfTheRootSteersByTheBall) {
 // desired km/h, FUN_1406b7560 lines 52-62 and 305-307) reaches the request as they stand, not as the classes GF derives from the
 // command's velocity (a sprint-level velocity here would derive class 4 and no class-rate flag).
 TEST(MoveStepWire, ThePesCommandWordsReachTheRequestUnchanged) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   Player* p = FirstPlayer(*match);
   PlayerCommand c;
@@ -755,9 +711,7 @@ TEST(MoveStepWire, ThePesCommandWordsReachTheRequestUnchanged) {
 // that turns him from east to north moves the request's move target north the same tick. Built on the clip's own command,
 // the target keeps pointing where the clip's command did until the clip ends.
 TEST(MoveStepWire, TheRequestFollowsTheDecisionOnTheTickItChanges) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   Player* p = FirstPlayer(*match);
   const Vector3 at = p->GetPosition();
@@ -783,9 +737,7 @@ TEST(MoveStepWire, TheRequestFollowsTheDecisionOnTheTickItChanges) {
 // decision is re-taken on nearly every tick and its frame stamp takes nearly every frame of the run. The 25-frame gate
 // that docs/re/pes-re-teamtick.md 5.1 named is computed and never read (raw asm 0x92578f, 0x8bfcf0).
 TEST(MoveStepWire, TheDecisionIsTakenOnEveryTick) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   Player* p = FirstPlayer(*match);
   std::set<int> stamps;
@@ -801,9 +753,7 @@ TEST(MoveStepWire, TheDecisionIsTakenOnEveryTick) {
 // again. PES's issue is a restart (IssuedClip, movestep.hpp), and the body's own Switch at the last frame is held in STOP
 // and ACCELERATE (humanoid.cpp PesPoseHeld), so a re-issue is the only way such a clip moves on.
 TEST(MoveStepWire, ASameMotionReissueRestartsAFinishedClip) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   Player* p = nullptr;
   Played played;
@@ -829,9 +779,7 @@ TEST(MoveStepWire, ASameMotionReissueRestartsAFinishedClip) {
 // install's first HitData record, AddPesClips' touchframe). A body that plays the issued clip with no contact frame never touches
 // the ball: the man stands over a loose ball for the whole clip and play stalls (pes_stall_test, the live-ball breaker).
 TEST(MoveStepWire, AnIssuedTrapClipTouchesAtItsContactFrame) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   std::string err;
   auto exe = pes::PeImage::Open(std::string(std::getenv("PES21_ROOT")) + "/PES2021.exe", &err);
   ASSERT_TRUE(exe.has_value()) << err;
@@ -860,9 +808,7 @@ TEST(MoveStepWire, AnIssuedTrapClipTouchesAtItsContactFrame) {
 // body: the FSM skipped its tick while the trap played, and its hold blocked the end-of-clip switch, so nothing handed the
 // body back (FirstTouchPort2's seed-42 freeze on b1f958a).
 TEST(MoveStepWire, AFinishedBallActionHandsTheBodyBack) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   for (int t = 0; t < 60; ++t) match->Process();
   Player* p = FirstPlayer(*match);
@@ -890,9 +836,7 @@ TEST(MoveStepWire, AFinishedBallActionHandsTheBodyBack) {
 // the body in DODGE (21), so the FSM does not tick while the dodge clip plays. Built on main, ProcessMoveStep ticks on any clip
 // that is not a ball action, and the FSM leaves INIT on the dodge.
 TEST(MoveStepWire, MoveStepIsNotTickedWhileAPesDodgeClipPlays) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   for (int t = 0; t < 60; ++t) match->Process();
   Player* p = FirstPlayer(*match);
@@ -921,9 +865,7 @@ TEST(MoveStepWire, MoveStepIsNotTickedWhileAPesDodgeClipPlays) {
 // the FSM turned him back and forth (DodgeGate's carry trace). Through open play, every body whose root yaw and travel
 // direction differ by more than 30 degrees must hand MOVESTEP its root yaw.
 TEST(MoveStepWire, TheFacingWordIsTheRootYawNotTheTravelDirection) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH_AT(config, kTraceSeed, kTraceMinutes);
+  REQUIRE_PES_MATCH_AT(pestest::PesLoop(), kTraceSeed, kTraceMinutes);
   constexpr int kTicks = 1500;
   constexpr float kSplitDeg = 30.0f;     // a root yaw this far from the travel direction is a turn or a side step
   constexpr float kToleranceDeg = 0.5f;  // the word is the heading of the same vector
@@ -996,9 +938,7 @@ TEST(RootMotion, ATurnTheYawAdjusterIsArmedWithTurnsTheManByItsErrorOverItsTicks
 // The body here has just stepped sideways, so its travel is 90 degrees off its facing. Before this change the hold turned the
 // root to face the pitch centre, 56 degrees away.
 TEST(MoveStepWire, TheThrowInHoldKeepsTheRootYawWhileTheTravelDiffers) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH_AT(config, kTraceSeed, kTraceMinutes);
+  REQUIRE_PES_MATCH_AT(pestest::PesLoop(), kTraceSeed, kTraceMinutes);
   constexpr float kDegPerRad = 57.2957795f;
   constexpr float kSplitDeg = 45.0f;     // the sideways step leaves the travel this far from the facing
   constexpr float kToleranceDeg = 0.5f;  // the new clip's root is its start angle, to float error
@@ -1037,9 +977,7 @@ TEST(MoveStepWire, AMovementCommandIsPesMoveActionTwoAndAKeepersMoveIsTheNearKee
 // own STOP entry) reaches the request block as MOVE (2) with the mid kind, and the derived precise word is set (FUN_1406b7560
 // lines 274-281). TickRequest returns the block ProcessMoveStep fills before the handler.
 TEST(MoveStepWire, AJogMoveWiresTheMoveIdAndDerivesThePreciseWord) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   // An outfield player: the home goalkeeper's move takes the keeper kind (4), which is a separate case.
   Player* p = nullptr;
@@ -1143,7 +1081,6 @@ TEST(MoveStepWire, TheFadingMotionSetAgreesWithTheTranslatedFunction) {
   EXPECT_GT(members, 0);
 }
 
-
 // PES reads a root's speed as the root's displacement of the tick times the tick rate (FUN_1406EA110: `|dxz| * 54 * 3.6` km/h from the
 // root history P+8 / P+0x14; PES's one-tick root displacement along a clip equals the clip's root track over rate/54 s: seq077 of live2
 // pid3332804, motion 31 backslant_1_1_relax at 0.5847 s, rate 1.0250: capture 0.03323 m, clip track 0.03333 m). GF's m/s of a man on a
@@ -1230,9 +1167,7 @@ TEST(MoveStepWire, AShootoutKeeperSavesAKickInTheShootoutOnlyRun) {
 // PES's SetMotion takes a start time (req[0x33], FUN_1406b8340's tail): the motion plays from that point, so the wind-up the clip
 // opens with is skipped. A clip issued with a start time must sit at that frame on the body the tick it is issued.
 TEST(MoveStepWire, AnIssuedClipStartsAtItsStartTime) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   constexpr float kStart_s = 0.5f;
   const int expected = static_cast<int>(std::lround(kStart_s / pes::kGfAnimFrame_s));
@@ -1259,9 +1194,7 @@ TEST(MoveStepWire, AnIssuedClipStartsAtItsStartTime) {
 // PES's look point is the command record's own (cmd+0x14..+0x1C, PES axes: d_1406b7560.c 114-116). With usePesWords the look
 // heading (req[3]) is the bearing of that point from the man, not GF's look-at point. seq3229 (live capture): look 88.6, target 311.9.
 TEST(MoveStepWire, TheLookPointComesFromThePesWordsWhenTheCommandCarriesThem) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   Player* p = FirstPlayer(*match);
   const Vector3 at = p->GetPosition();
@@ -1300,9 +1233,7 @@ TEST(MoveStepWire, TheLookPointComesFromThePesWordsWhenTheCommandCarriesThem) {
 // FUN_141eb50b0(P, out, 1) takes its else branch (d_1406b7560.c 143, translated pes_fn_141EB50B0): out = P+8 - P+0x14. GF's
 // displacement is the position change since the last request, not the movement vector (the command's velocity).
 TEST(MoveStepWire, TheListedPhaseBodyIsTheLastTickDisplacement) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   Player* p = FirstPlayer(*match);
   pesmovestep::TickRequest(*p, *match);  // the record learns the man's position at this request; the movement vector is not touched
@@ -1316,9 +1247,7 @@ TEST(MoveStepWire, TheListedPhaseBodyIsTheLastTickDisplacement) {
 // bucket): the tick's copy-back (FUN_1406b6a90, store 0x1406b6afc) leaves it, and the next fill copies it in. 25 of 25 unpacked
 // captures have P+0x2798 == req[0x20]. Oracle row seq3229 (phase 1, not listed): live bucket 4, facing 195.1, body 15.1 = 195.1 + 180.
 TEST(MoveStepWire, TheBodyCentreIsTheCarriedLiveBucket) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   match->StartPlay();
   Player* p = FirstPlayer(*match);
   pes::MoveStepRecord& rec = p->GetMoveStep();

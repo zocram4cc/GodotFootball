@@ -175,6 +175,10 @@ The words most cases of a suite share are in one request (`StepLoopRequest`, `Ru
 
 28 files built the same constants (or the same pitch, or rows) at the top of each case, 4 to 32 times a file; they stand once at file scope now. A `BallState` is written as one initialiser. Lines under `tests/`: 62,972 -> 62,593. The 810 tests and 3,080 assertions of these files are the same text as before; all were run, and only `PesAnimeAction.ABallActionIsNeverTakenForMovementOrForTheTrapItself` is red (below).
 
+### Group 14: one fixture match, one host per clip
+
+Six match test files built the same match (the fixture teams, seed 1000, five minutes) with their own function and macro; they use `tests/sim/pes_fixture_match.hpp`. The goal anchor's 14 exe openings are `REQUIRE_EXE()`, and the turn and run files take a host already on its clip (`HostOn`, `StandingOn`). Lines under `tests/`: 62,593 -> 62,312. Old and new evaluate the same number of assertions (run 693, turn 407, goal anchor 692); the match files run the same cases, all green, and the move-step wire prints the same counts as before.
+
 ## The action ids of a kicking body: taken out again
 
 `4cd1f2db4` gave a GF body in a pass, shot, slide, tackle or keeper clip PES's own action id instead of MOVE. It turned `PesAnimeAction.ABallActionIsNeverTakenForMovementOrForTheTrapItself` green and six match cases red. Proof: the same tree (`7f91a9fb4`) built once with and once without that change of `src/sim/onthepitch/pestrapactor.cpp`.
