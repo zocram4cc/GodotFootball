@@ -31,6 +31,7 @@
 #include <chrono>
 #include <cctype>
 #include <cstring>
+#include <deque>
 #include <ctime>
 #include <map>
 #include <optional>
@@ -300,7 +301,7 @@ class GameFiles : public PesFileSource {
     if (!mounted_) return;
     std::erase_if(waiting_, [&](const Asked& w) { return w.handle == handle; });  // the address may have been another file's
     std::erase(absent_, handle);
-    if (std::string_view(path).ends_with(".fdc")) scene_file_ = path;
+    if (std::string_view(path).ends_with(".fdc")) opened_.push_back(scene_file_ = path);
     if (vfs_.Exists(Installed(path))) waiting_.push_back({handle, 0, path});
     else lacking_ = path, absent_.push_back(handle), std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
   }
@@ -311,6 +312,11 @@ class GameFiles : public PesFileSource {
   std::vector<Asked> Take() { return std::exchange(waiting_, {}); }
   void Wait(Asked file) { waiting_.push_back(std::move(file)); }
   std::vector<uint64_t>& Absent() { return absent_; }  // files the install lacks that may still stand in the reader's list
+  void TellCuts(pes::MatchCuts& cuts) {
+    cuts.count = 0;
+    for (; cuts.count < pes::MatchCuts::kMost && !opened_.empty(); opened_.pop_front())
+      if (opened_.front().size() < pes::MatchCuts::kLength) std::strcpy(cuts.file[cuts.count++], opened_.front().c_str());
+  }
   MatchRun Report() const {
     MatchRun run{g_frame_ms, {}, lacking_, scene_file_};
     for (const Asked& file : waiting_) run.waiting.push_back(file.path);
@@ -342,6 +348,7 @@ class GameFiles : public PesFileSource {
   std::vector<Asked> waiting_;
   std::vector<uint64_t> absent_;
   std::string lacking_, scene_file_, language_;
+  std::deque<std::string> opened_;  // cut files no frame has told of yet
   std::string loaded_;
   std::vector<uint8_t> bytes_;
 } g_files;
@@ -1463,6 +1470,7 @@ void Send(int number) {
   ReadCoachBoard(frame.coach);
   ReadPopups(frame.popups);
   ReadDebug(g_files.Report(), frame.debug);
+  g_files.TellCuts(frame.cuts);
   const uint64_t replay = ReplayOnScreen();
   // The replay's view is up one frame before its camera and people hold a picture; PES's wipe covers that frame. The last one stays.
   if (replay && !At<uint64_t>(At<uint64_t>(replay + kReplayMen) + kReplayManBones)) {

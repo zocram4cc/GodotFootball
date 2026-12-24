@@ -65,6 +65,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("official_kit"), &PesMatch::official_kit);
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
   ClassDB::bind_method(D_METHOD("ball_rotation", "alpha"), &PesMatch::ball_rotation);
+  ClassDB::bind_method(D_METHOD("take_opened_cuts"), &PesMatch::take_opened_cuts);
   ClassDB::bind_method(D_METHOD("shape_net", "mesh", "net", "alpha"), &PesMatch::shape_net);
   ClassDB::bind_method(D_METHOD("ball_known"), &PesMatch::ball_known);
   ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);
@@ -168,6 +169,7 @@ Error PesMatch::step() {
     return ERR_FILE_UNRECOGNIZED;
   }
   now_ = next;
+  for (uint32_t i = 0; i < now_.cuts.count; ++i) cuts_.push_back(String::utf8(now_.cuts.file[i]));
   for (int i = 0; i < pes::kMatchMen; ++i) {
     if (!now_.men[i].present) continue;
     posesNow_[size_t(i)] = pesrig::LocalPoseOf(*library_->rig(), now_.men[i]);
