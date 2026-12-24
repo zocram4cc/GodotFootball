@@ -83,6 +83,8 @@ is not known. A run that reaches one now stops with "leaves PES's image", with t
   `match_disable` clears it; after a match it still stands, in the menus it does not. `StartMatch` sends both now. The word `+0x10C` was no obstacle, `match_start` clears it. Two more
   things such a state needs: Windows' page of shared data at `0x7FFE0000` (`0x140A3B640` takes the time out of it), and start-up code that had run already in every older state
   (`0x141EB6840`: its table was declared with one entry of 17).
+  OPEN: play stops after the first goal. 757-721, seed 7: 1:0 at frame 8091, then the men move on the spot, ball and camera stand still, and the owner stays in state 0x10, where
+  it goes to 0x11 (goal scene, replay) about 300 frames after a goal in a match from the older state. A foul's break before that (frame 5771) went through.
 
 ## 5. Run
 
