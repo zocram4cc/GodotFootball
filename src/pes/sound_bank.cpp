@@ -3,8 +3,10 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstring>
+#include <memory>
 #include <numbers>
 
 namespace pes {
@@ -34,8 +36,11 @@ constexpr uint32_t kNoteOn = 2000, kWait = 2001, kNoteOnWithNo = 2003, kEnd = 0;
 // The commands that set where a wave goes: volume (hundredths), category ids, a bus send (bus, ten-thousandths).
 constexpr uint32_t kCategory = 65, kVolume = 87, kBusSend = 111;
 constexpr float kVolumeUnit = 0.01f, kSendUnit = 0.0001f;
+constexpr uint32_t kAttack = 36, kRelease = 40;  // milliseconds, then the fade's shape
+constexpr uint32_t kOverTime = 1, kVolumeGraph = 1;  // an AISAC's type, a graph's
 
-constexpr int kSubframes = 8, kBands = 128, kBlockSamples = kSubframes * kBands;
+constexpr int kSubframes = 8, kBands = 128, kBlockFrames = HcaWave::kBlockFrames;
+static_assert(kBlockFrames == kSubframes * kBands);
 
 // The first half of HCA's 128-point window; the second is -sqrt(1 - w[127 - i]^2).
 constexpr float kWindow[64] = {
@@ -182,10 +187,20 @@ void Synthesise(Channel& c, const float* spectrum, float* out) {
 
 }  // namespace
 
-std::optional<Pcm> DecodeHca(std::span<const uint8_t> d, std::string* error) {
-  auto fail = [&](const char* what) {
+struct HcaWave::State {
+  Hca h;
+  std::span<const uint8_t> blocks;
+  std::vector<Channel> channels;
+};
+HcaWave::HcaWave() = default;
+HcaWave::HcaWave(HcaWave&&) noexcept = default;
+HcaWave& HcaWave::operator=(HcaWave&&) noexcept = default;
+HcaWave::~HcaWave() = default;
+
+bool HcaWave::Open(std::span<const uint8_t> d, std::string* error) {
+  const auto fail = [&](const char* what) {
     if (error) *error = std::string("HCA: ") + what;
-    return std::nullopt;
+    return false;
   };
   if (d.size() < 8 || std::memcmp(d.data(), "HCA\0", 4) != 0) return fail("not an HCA wave");
   const size_t header = Be(&d[6], 2);
@@ -193,6 +208,7 @@ std::optional<Pcm> DecodeHca(std::span<const uint8_t> d, std::string* error) {
   Hca h;
   uint32_t loop_first = 0, loop_last = 0, loop_skip = 0, loop_trim = 0;
   bool loops = false;
+  int tracks = 1, config = 0;
   for (size_t at = 8; at + 4 <= header;) {
     const uint8_t* p = &d[at];
     auto is = [&](const char* tag) { return std::memcmp(p, tag, 4) == 0; };
@@ -202,6 +218,7 @@ std::optional<Pcm> DecodeHca(std::span<const uint8_t> d, std::string* error) {
     } else if (is("comp") && at + 16 <= header) {
       h.block_size = int(Be(p + 4, 2)), h.min_resolution = p[6], h.max_resolution = p[7];
       h.total_bands = p[10], h.base_bands = p[11], h.stereo_bands = p[12], h.hfr_bands = p[13];
+      tracks = p[8], config = p[9];
       at += 16;
     } else if (is("loop") && at + 16 <= header) {
       loops = true, loop_first = Be(p + 4, 4), loop_last = Be(p + 8, 4), loop_skip = Be(p + 12, 2), loop_trim = Be(p + 14, 2);
@@ -215,56 +232,63 @@ std::optional<Pcm> DecodeHca(std::span<const uint8_t> d, std::string* error) {
       break;  // comm, pad: nothing the decoder needs follows
     }
   }
-  if (h.channels < 1 || h.channels > 2 || h.block_size < 2 || h.total_bands > kBands || h.base_bands + h.stereo_bands > h.total_bands ||
+  // Four channels are two pairs, front and back.
+  if (h.channels < 1 || h.channels == 3 || h.channels > kMaxChannels || (h.channels == 4 && (tracks != 1 || config != 0)) || h.block_size < 2 || h.total_bands > kBands || h.base_bands + h.stereo_bands > h.total_bands ||
       h.max_resolution > 15 || h.min_resolution < 1)
     return fail("a layout this decoder does not read");
   if (d.size() < header + size_t(h.blocks) * size_t(h.block_size)) return fail("truncated");
   if (h.hfr_bands) h.hfr_groups = (h.total_bands - h.base_bands - h.stereo_bands + h.hfr_bands - 1) / h.hfr_bands;
   if (h.hfr_groups > kBands - h.base_bands - h.stereo_bands) return fail("too many high frequency groups");
 
-  std::vector<Channel> channels(size_t(h.channels));
-  if (h.channels == 2 && h.stereo_bands > 0) channels[0].type = 1, channels[1].type = 2;
-  for (Channel& c : channels) c.coded = h.base_bands + (c.type == 2 ? 0 : h.stereo_bands);
-  Pcm pcm;
-  pcm.channels = h.channels, pcm.rate = h.rate;
-  const int64_t length = int64_t(h.blocks) * kBlockSamples - h.delay - h.padding;
-  if (length <= 0) return fail("no samples");
-  pcm.samples.assign(size_t(length) * size_t(h.channels), 0);
-  for (int block = 0; block < h.blocks; ++block) {
-    Bits bits{&d[header + size_t(block) * size_t(h.block_size)], size_t(h.block_size) * 8};
-    if (bits.Read(16) != 0xFFFF) return fail("lost block sync");
-    const int level = int(bits.Read(9)), boundary = int(bits.Read(7));
-    for (Channel& c : channels) {
-      if (!ScaleFactors(c, h, bits)) return fail("bad scalefactors");
-      Resolutions(c, h, (level << 8) - boundary);
-    }
-    for (int s = 0; s < kSubframes; ++s)
-      for (Channel& c : channels) Dequantize(c, bits, c.spectrum[s]);
-    for (int s = 0; s < kSubframes; ++s) {
-      for (Channel& c : channels) HighBands(c, h, c.spectrum[s]);
-      if (h.channels == 2 && channels[0].type == 1) {
-        const float left = std::max(0.0f, float(14 - channels[1].intensity[s]) / 7.0f);
-        for (int b = h.base_bands; b < h.total_bands; ++b) {
-          channels[1].spectrum[s][b] = channels[0].spectrum[s][b] * (2.0f - left);
-          channels[0].spectrum[s][b] *= left;
-        }
-      }
-      for (int c = 0; c < h.channels; ++c) {
-        float wave[kBands];
-        Synthesise(channels[size_t(c)], channels[size_t(c)].spectrum[s], wave);
-        const int64_t first = int64_t(block) * kBlockSamples + int64_t(s) * kBands - h.delay;
-        for (int i = 0; i < kBands; ++i)
-          if (first + i >= 0 && first + i < length)
-            pcm.samples[size_t(first + i) * size_t(h.channels) + size_t(c)] = int16_t(std::clamp(wave[i] * 32768.0f, -32768.0f, 32767.0f));
-      }
-    }
+  state_ = std::make_unique<State>();
+  state_->h = h;
+  state_->blocks = d.subspan(header, size_t(h.blocks) * size_t(h.block_size));
+  state_->channels.resize(size_t(h.channels));
+  for (size_t i = 0; i < state_->channels.size(); ++i) {
+    Channel& c = state_->channels[i];
+    if (h.channels > 1 && h.stereo_bands > 0) c.type = i % 2 ? 2 : 1;
+    c.coded = h.base_bands + (c.type == 2 ? 0 : h.stereo_bands);
   }
+  channels = h.channels, rate = h.rate, blocks = h.blocks, delay = h.delay;
+  frames = int64_t(h.blocks) * kBlockFrames - h.delay - h.padding;
+  if (frames <= 0) return fail("no samples");
+  loop_begin = loop_end = 0;
   if (loops) {
-    const int64_t begin = int64_t(loop_first) * kBlockSamples + loop_skip - h.delay;
-    const int64_t end = int64_t(loop_last + 1) * kBlockSamples - loop_trim - h.delay;
-    pcm.loop_begin = uint32_t(std::clamp<int64_t>(begin, 0, length)), pcm.loop_end = uint32_t(std::clamp<int64_t>(end, 0, length));
+    loop_begin = std::clamp<int64_t>(int64_t(loop_first) * kBlockFrames + loop_skip - h.delay, 0, frames);
+    loop_end = std::clamp<int64_t>(int64_t(loop_last + 1) * kBlockFrames - loop_trim - h.delay, 0, frames);
   }
-  return pcm;
+  return true;
+}
+
+bool HcaWave::Block(int block, float* out) {
+  Hca& h = state_->h;
+  std::vector<Channel>& channels = state_->channels;
+  Bits bits{&state_->blocks[size_t(block) * size_t(h.block_size)], size_t(h.block_size) * 8};
+  if (bits.Read(16) != 0xFFFF) return false;  // lost sync
+  const int level = int(bits.Read(9)), boundary = int(bits.Read(7));
+  for (Channel& c : channels) {
+    if (!ScaleFactors(c, h, bits)) return false;
+    Resolutions(c, h, (level << 8) - boundary);
+  }
+  for (int s = 0; s < kSubframes; ++s)
+    for (Channel& c : channels) Dequantize(c, bits, c.spectrum[s]);
+  for (int s = 0; s < kSubframes; ++s) {
+    for (Channel& c : channels) HighBands(c, h, c.spectrum[s]);
+    for (size_t pair = 0; pair + 1 < channels.size(); pair += 2) {
+      if (channels[pair].type != 1) continue;
+      const float left = std::max(0.0f, float(14 - channels[pair + 1].intensity[s]) / 7.0f);
+      for (int b = h.base_bands; b < h.total_bands; ++b) {
+        channels[pair + 1].spectrum[s][b] = channels[pair].spectrum[s][b] * (2.0f - left);
+        channels[pair].spectrum[s][b] *= left;
+      }
+    }
+    for (size_t c = 0; c < channels.size(); ++c) {
+      float wave[kBands];
+      Synthesise(channels[c], channels[c].spectrum[s], wave);
+      for (int i = 0; i < kBands; ++i) out[size_t(s * kBands + i) * channels.size() + c] = wave[i];
+    }
+  }
+  return true;
 }
 
 // ---- the cue sheet ----
@@ -366,6 +390,8 @@ bool SoundBank::Open(std::vector<uint8_t> acb, std::vector<uint8_t> awb, std::st
   if (!event_.Parse(header.Data(0, "TrackEventTable"))) event_.Parse(header.Data(0, "CommandTable"));
   strings_.Parse(header.Data(0, "StringValueTable"));
   links_.Parse(header.Data(0, "OutsideLinkTable"));
+  aisac_.Parse(header.Data(0, "AisacTable"));
+  graph_.Parse(header.Data(0, "GraphTable"));
   synthCommands_.Parse(header.Data(0, "SynthCommandTable"));
   sequenceCommands_.Parse(header.Data(0, "SeqCommandTable"));
   trackCommands_.Parse(header.Data(0, "TrackCommandTable"));
@@ -387,12 +413,56 @@ void SoundBank::Apply(const Table& commands, uint32_t row, SoundRoute* route) {
       for (uint32_t c = 0; c + 4 <= size; c += 4)
         if (const uint32_t id = Be(v + c, 4); std::find(route->categories.begin(), route->categories.end(), id) == route->categories.end())
           route->categories.push_back(id);
+    if (code == kAttack && size >= 2) route->attack_ms = int(Be(v, 2));
+    if (code == kRelease && size >= 2) route->release_ms = int(Be(v, 2));
     if (code == kBusSend && size == 4) route->sends.emplace_back(int(Be(v, 2)), float(Be(v + 2, 2)) * kSendUnit);
     i += 3 + size;
   }
 }
 
-void SoundBank::Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms, int depth, SoundRoute route, std::vector<Wave>* out) const {
+// INF: the shapes' formulas. The high byte names the kind (0 straight, 1 slow at first, 2 fast at first), the low one its strength in percent.
+float SoundCurve::At(float x) const {
+  if (points.empty()) return 1;
+  size_t i = 0;
+  while (i < points.size() && points[i].at <= x) ++i;
+  if (i == 0) return points.front().volume;
+  if (i == points.size()) return points.back().volume;
+  const Point &a = points[i - 1], &b = points[i];
+  const float t = (x - a.at) / (b.at - a.at), strength = float(a.shape & 0xFF) / 100.0f;
+  const int kind = a.shape >> 8;
+  const float bent = kind == 1 ? t * t : kind == 2 ? 1 - (1 - t) * (1 - t) : t;
+  return a.volume + (b.volume - a.volume) * (t + (bent - t) * strength);
+}
+
+// The volume curves a row of the synth, sequence or track table names.
+void SoundBank::Curves(const Table& of, uint32_t row, int start_ms, SoundRoute* route) const {
+  constexpr float kDestinationUnit = 0.0001f;
+  if (row >= of.rows) return;
+  const auto names = of.Data(row, "LocalAisacs");
+  for (size_t i = 0; i + 2 <= names.size(); i += 2) {
+    const uint32_t aisac = Be(&names[i], 2);
+    if (aisac >= aisac_.rows) continue;
+    const auto graphs = aisac_.Data(aisac, "GraphIndexes");
+    for (size_t g = 0; g + 2 <= graphs.size(); g += 2) {
+      const uint32_t graph = Be(&graphs[g], 2);
+      if (graph >= graph_.rows || graph_.Int(graph, "Type") != kVolumeGraph) continue;
+      const auto at = graph_.Data(graph, "Controls"), to = graph_.Data(graph, "Destinations"), shape = graph_.Data(graph, "Curve");
+      SoundCurve curve;
+      for (size_t n = 0; 4 * n + 4 <= at.size() && 2 * n + 2 <= to.size() && 2 * n + 2 <= shape.size(); ++n)
+        curve.points.push_back({std::bit_cast<float>(Be(&at[4 * n], 4)), float(Be(&to[2 * n], 2)) * kDestinationUnit, uint16_t(Be(&shape[2 * n], 2))});
+      if (aisac_.Int(aisac, "Type") == kOverTime) {
+        curve.start_ms = start_ms;
+        route->envelopes.push_back(std::move(curve));
+      } else {
+        curve.control = aisac_.Int(aisac, "ControlId");
+        route->controls.push_back(std::move(curve));
+      }
+    }
+  }
+}
+
+void SoundBank::Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms, int depth, SoundRoute route, std::span<const std::string> labels,
+                     std::vector<Wave>* out) const {
   if (depth > 8) return;
   if (kind == kRefWave) {
     if (index >= wave_.rows) return;
@@ -415,11 +485,13 @@ void SoundBank::Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms,
   if (kind == kRefSynth && index < synth_.rows) {
     type = synth_.Int(index, "Type");
     Apply(synthCommands_, synth_.Int(index, "CommandIndex", ~0u), &route);
+    Curves(synth_, index, delay_ms, &route);
     const auto items = synth_.Data(index, "ReferenceItems");
     for (size_t i = 0; i + 4 <= items.size(); i += 4) children.push_back({Be(&items[i], 2), Be(&items[i + 2], 2), 0});
   } else if ((kind == kRefSequence || kind == kRefRegion) && index < sequence_.rows) {
     type = sequence_.Int(index, "Type");
     Apply(sequenceCommands_, sequence_.Int(index, "CommandIndex", ~0u), &route);
+    Curves(sequence_, index, delay_ms, &route);
     const auto tracks = sequence_.Data(index, "TrackIndex");
     for (size_t t = 0; t < sequence_.Int(index, "NumTracks") && 2 * t + 2 <= tracks.size(); ++t) {
       const auto commands = event_.Data(track_.Int(Be(&tracks[2 * t], 2), "EventIndex", ~0u), "Command");
@@ -428,7 +500,9 @@ void SoundBank::Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms,
       const auto values = sequence_.Data(index, "TrackValues");
       if (type == kPlaySelected && 2 * t + 2 <= values.size()) {
         const std::string label = strings_.Str(Be(&values[2 * t], 2), "StringValue");
-        if (std::none_of(std::begin(kSelected), std::end(kSelected), [&](const char* s) { return label == s; })) continue;
+        const bool chosen = labels.empty() ? std::find(std::begin(kSelected), std::end(kSelected), label) != std::end(kSelected)
+                                           : std::find(labels.begin(), labels.end(), label) != labels.end();
+        if (!chosen) continue;
       }
       for (size_t i = 0; i + 3 <= commands.size();) {
         const uint32_t code = Be(&commands[i], 2), size = commands[i + 2];
@@ -445,8 +519,11 @@ void SoundBank::Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms,
   if (children.empty()) return;
   const auto play = [&](const Child& c, uint32_t next) {
     SoundRoute to = route;
-    if (c.track != ~0u) Apply(trackCommands_, track_.Int(c.track, "CommandIndex", ~0u), &to);
-    Walk(c.kind, c.index, next, delay_ms + c.delay_ms, depth + 1, std::move(to), out);
+    if (c.track != ~0u) {
+      Apply(trackCommands_, track_.Int(c.track, "CommandIndex", ~0u), &to);
+      Curves(track_, c.track, delay_ms, &to);
+    }
+    Walk(c.kind, c.index, next, delay_ms + c.delay_ms, depth + 1, std::move(to), labels, out);
   };
   if (type >= kPlayInTurn && type <= kPlayRandomNoRepeat) {
     play(children[pick % children.size()], pick / uint32_t(children.size()));
@@ -455,10 +532,25 @@ void SoundBank::Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms,
   for (const Child& c : children) play(c, pick);
 }
 
-std::vector<SoundBank::Wave> SoundBank::Cue(const std::string& name, uint32_t pick) const {
+std::optional<uint32_t> SoundBank::IndexOf(const std::string& cue) const {
+  const auto found = cues_.find(cue);
+  return found == cues_.end() ? std::nullopt : std::optional(found->second);
+}
+
+SoundBank::Length SoundBank::LengthOf(const std::string& cue) const {
+  constexpr uint32_t kEndless = 0xFFFFFFFF;
+  const uint32_t ms = cue_.Int(cues_.at(cue), "Length");
+  if (ms == kEndless) return {};
+  if (ms == 0)  // the tool that writes the banks does not know the other bank's cue
+    for (const Wave& wave : Cue(cue, 0))
+      if (!wave.link.empty()) return {0, wave.link};
+  return {ms, {}};
+}
+
+std::vector<SoundBank::Wave> SoundBank::Cue(const std::string& name, uint32_t pick, std::span<const std::string> labels) const {
   std::vector<Wave> out;
   if (const auto found = cues_.find(name); found != cues_.end())
-    Walk(cue_.Int(found->second, "ReferenceType"), cue_.Int(found->second, "ReferenceIndex"), pick, 0, 0, {}, &out);
+    Walk(cue_.Int(found->second, "ReferenceType"), cue_.Int(found->second, "ReferenceIndex"), pick, 0, 0, {}, labels, &out);
   return out;
 }
 
@@ -467,12 +559,15 @@ bool SoundMix::Open(std::vector<uint8_t> acf, std::string* error) {
     if (error) *error = std::string("PES2021.acf: ") + what;
     return false;
   };
-  SoundBank::Table header, categories, commands, buses, links, settings;
+  SoundBank::Table header, categories, commands, buses, links, settings, controls;
   if (!header.Parse(acf) || header.rows != 1) return fail("not an acf");
   if (!categories.Parse(header.Data(0, "CategoryTable")) || !commands.Parse(header.Data(0, "CommandTable")) ||
       !buses.Parse(header.Data(0, "BusTable")) || !links.Parse(header.Data(0, "BusLinkTable")) ||
       !settings.Parse(header.Data(0, "DspSettingTable")) || settings.rows == 0)
     return fail("no category or bus tables");
+  controls_.clear();
+  if (controls.Parse(header.Data(0, "AisacControlNameTable")))
+    for (uint32_t i = 0; i < controls.rows; ++i) controls_[controls.Str(i, "AisacControlName")] = controls.Int(i, "AisacControlId");
   categories_.clear();
   for (uint32_t i = 0; i < categories.rows; ++i) {
     SoundRoute route;
@@ -507,8 +602,17 @@ bool SoundMix::Open(std::vector<uint8_t> acf, std::string* error) {
   return true;
 }
 
-float SoundMix::Gain(const SoundRoute& route) const {
+uint32_t SoundMix::ControlId(const std::string& name) const {
+  const auto found = controls_.find(name);
+  return found == controls_.end() ? 0 : found->second;
+}
+
+float SoundMix::Gain(const SoundRoute& route, const std::unordered_map<uint32_t, float>& controls) const {
   float gain = route.volume;
+  for (const SoundCurve& curve : route.controls) {
+    const auto set = controls.find(curve.control);
+    gain *= curve.At(set == controls.end() ? 0.0f : set->second);
+  }
   for (const uint32_t id : route.categories)
     if (const auto found = categories_.find(id); found != categories_.end()) gain *= found->second;
   float path = 0;
