@@ -370,7 +370,7 @@ bool SoundBank::ParseArchive(std::span<const uint8_t> a, Archive* out) {
   return true;
 }
 
-bool SoundBank::Open(std::vector<uint8_t> acb, std::vector<uint8_t> awb, std::string* error) {
+bool SoundBank::Open(std::vector<uint8_t> acb, FileView awb, std::string* error) {
   auto fail = [&](const char* what) {
     if (error) *error = std::string("sound bank: ") + what;
     return false;
@@ -396,7 +396,7 @@ bool SoundBank::Open(std::vector<uint8_t> acb, std::vector<uint8_t> awb, std::st
   sequenceCommands_.Parse(header.Data(0, "SeqCommandTable"));
   trackCommands_.Parse(header.Data(0, "TrackCommandTable"));
   if (const auto memory = header.Data(0, "AwbFile"); !memory.empty() && !ParseArchive(memory, &memory_)) return fail("a bad embedded awb");
-  if (!awb_.empty() && !ParseArchive(awb_, &stream_)) return fail("a bad awb");
+  if (!awb_.bytes.empty() && !ParseArchive(awb_.bytes, &stream_)) return fail("a bad awb");
   for (uint32_t i = 0; i < names.rows; ++i) cues_[names.Str(i, "CueName")] = names.Int(i, "CueIndex");
   return true;
 }
