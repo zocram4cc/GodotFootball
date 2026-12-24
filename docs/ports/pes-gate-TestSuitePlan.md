@@ -155,6 +155,10 @@ A request is declared with its words (`MoveReq req = Request({...})`, or `Filled
 
 51 files open the user's install with `REQUIRE_INSTALL_EXE`, `REQUIRE_INSTALL_VFS` or `REQUIRE_INSTALL` (`tests/pes_install.hpp`) instead of five to eight lines of their own. The checks are the same: skip without an install (with the file's own message), fail with the loader's message when the exe or the archives do not open. The exe is opened once per program. Lines under `tests/`: 64,618 -> 64,215. All 51 programs were run: 1,356 cases pass, 2 skip as they did before, none fails.
 
+### Group 9: the match's constants, rig and database
+
+17 match test files each had their own loaders for the rig (17), the fixture database (7) and the constants (31 in four files). They use `pes_match_constants.hpp`, which loads the same things once per program. Lines under `tests/`: 64,215 -> 63,414. All 17 programs were run: the same number of tests as before, all green, none skipped.
+
 ## Times of groups not yet changed
 
 Unchanged tests on this build, gtest seconds.

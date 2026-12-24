@@ -35,145 +35,20 @@ constexpr uint32_t kFramesPerGameSecond = 3;
 uint32_t FramesIn(float gameSeconds) { return static_cast<uint32_t>(gameSeconds) * kFramesPerGameSecond; }
 
 // The player skeleton comes from the user's PES install.
-const pesrig::Rig* SharedRig() {
-  static std::optional<pesrig::Rig> rig;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      pes::PesVfs vfs;
-      std::string err;
-      if (vfs.Mount(root, &err)) rig = pesrig::BuildRig(vfs, &err);
-    }
-  }
-  return rig ? &*rig : nullptr;
-}
+using pestest::SharedRig;
 
 // PES 2021's ball physics constants, from the user's install (docs/re/
 // pes-re-ball-contact.md 6). The Match requires them like the clock's.
-const pes::PesBallConstants* SharedBallConstants() {
-  static std::optional<pes::PesBallConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      pes::PesVfs vfs;
-      std::string err;
-      if (vfs.Mount(root, &err)) {
-        if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-          constants = pes::LoadPesBallConstants(*exe, vfs, &err);
-      }
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
+const pes::PesBallConstants* SharedBallConstants() { return pestest::Pointer(pestest::SharedPesMatchConstants().ball); }
 
-// PES 2021's foul-decision constants (docs/re/pes-re-duels-fouls.md 2).
-const pes::JudgeConstants* SharedJudgeConstants() {
-  static std::optional<pes::JudgeConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      std::string err;
-      if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-        constants = pes::LoadJudgeConstants(*exe, &err);
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
-
-// PES 2021's generator constants (docs/re/pes-re-rng.md 1).
-const pes::RngConstants* SharedRngConstants() {
-  static std::optional<pes::RngConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      std::string err;
-      if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-        constants = pes::LoadRngConstants(*exe, &err);
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
-
-// PES 2021's goalkeeper deflect point and post-catch distribution target
-// (docs/re/pes-re-keeper-port.md).
 // PES 2021's restart timings (docs/re/pes-re-foul-choreography.md 9).
-const pes::CarrierConstants* SharedCarrierConstants() {
-  static std::optional<pes::CarrierConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      std::string err;
-      if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-        constants = pes::LoadCarrierConstants(*exe, &err);
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
+const pes::CarrierConstants* SharedCarrierConstants() { return pestest::Pointer(pestest::SharedPesMatchConstants().carrier); }
 
-const pes::StoppageConstants* SharedStoppageConstants() {
-  static std::optional<pes::StoppageConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      std::string err;
-      if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-        constants = pes::LoadStoppageConstants(*exe, &err);
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
-
-const pes::KeeperConstants* SharedKeeperConstants() {
-  static std::optional<pes::KeeperConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      std::string err;
-      if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-        constants = pes::LoadKeeperConstants(*exe, &err);
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
-
-// PES 2021's stamina model (docs/re/pes-re-stamina-drain.md): the tank, the
-// drain, the breath, the break bonus and the injury roll's constants.
-const pes::StaminaConstants* SharedStaminaConstants() {
-  static std::optional<pes::StaminaConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      std::string err;
-      if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-        constants = pes::LoadStaminaConstants(*exe, &err);
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
+const pes::StoppageConstants* SharedStoppageConstants() { return pestest::Pointer(pestest::SharedPesMatchConstants().stoppage); }
 
 // PES 2021's clock constants, read from the user's install (the time-up gate and
 // the stoppage rule are PES's own: docs/re/pes-re-clock-live.md 8).
-const pes::PesClockConstants* SharedClockConstants() {
-  static std::optional<pes::PesClockConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      std::string err;
-      if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-        constants = pes::LoadPesClockConstants(*exe, &err);
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
+const pes::PesClockConstants* SharedClockConstants() { return pestest::Pointer(pestest::SharedPesMatchConstants().clock); }
 
 #define REQUIRE_RIG()                                                                    \
   if (!SharedRig()) GTEST_SKIP() << "PES21_ROOT not set: the player skeleton comes from PES"; \
@@ -196,15 +71,8 @@ std::unique_ptr<Match> MatchAtPhase(e_MatchPhase phase, float seconds, bool pesL
   MatchSetup setup{.homeTeamDbId = HOME_TEAM, .awayTeamDbId = AWAY_TEAM, .seed = SEED, .durationMinutes = SHORT_MATCH_MINUTES,
       .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig(), .pesClockConstants = SharedClockConstants()};
   if (!setup.pesClockConstants) return nullptr;
-  setup.pesBallConstants = SharedBallConstants();
-  setup.pesJudgeConstants = SharedJudgeConstants();
-  setup.pesRngConstants = SharedRngConstants();
-  setup.pesKeeperConstants = SharedKeeperConstants();
-  setup.pesStaminaConstants = SharedStaminaConstants();
-  setup.pesStoppageConstants = SharedStoppageConstants();
-  setup.pesCarrierConstants = SharedCarrierConstants();
-  if (!setup.pesBallConstants) return nullptr;
   pestest::FillMissingPesConstants(&setup);
+  if (!setup.pesBallConstants) return nullptr;
   Properties config;
   config.SetBool("pes_loop", pesLoop);
   auto match = std::make_unique<Match>(new MatchData(HOME_TEAM, AWAY_TEAM), setup, config);

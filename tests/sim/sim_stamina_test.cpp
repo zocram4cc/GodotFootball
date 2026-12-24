@@ -32,19 +32,7 @@ constexpr int HOME_TEAM = 1, AWAY_TEAM = 2;
 constexpr unsigned int SEED = 1000;
 constexpr int MATCH_MINUTES = 5;
 
-const pesrig::Rig* SharedRig() {
-  static std::optional<pesrig::Rig> rig;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    const char* root = std::getenv("PES21_ROOT");
-    if (!root) return nullptr;
-    pes::PesVfs vfs;
-    std::string err;
-    if (vfs.Mount(root, &err)) rig = pesrig::BuildRig(vfs, &err);
-  }
-  return rig ? &*rig : nullptr;
-}
+using pestest::SharedRig;
 
 std::optional<pes::PeImage> SharedExe() {
   static std::optional<pes::PeImage> exe;

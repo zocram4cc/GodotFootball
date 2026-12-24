@@ -446,29 +446,8 @@ TEST(PesDefenderTarget, TheCandidateMustBeOnTheBall) {
   EXPECT_TRUE(pes::ChallengeTargetValid(c, in));
 }
 
-blunted::Database* SharedDb() {
-  static blunted::Database db;
-  static bool loaded = false;
-  if (!loaded) {
-    loaded = true;
-    if (!db.LoadSqlScript(GF_SOURCE_DIR "/assets/fixtures/teams.sql")) return nullptr;
-  }
-  return &db;
-}
-
-const pesrig::Rig* SharedRig() {
-  static std::optional<pesrig::Rig> rig;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    const char* root = std::getenv("PES21_ROOT");
-    if (!root) return nullptr;
-    pes::PesVfs vfs;
-    std::string err;
-    if (vfs.Mount(root, &err)) rig = pesrig::BuildRig(vfs, &err);
-  }
-  return rig ? &*rig : nullptr;
-}
+using pestest::SharedDb;
+using pestest::SharedRig;
 
 // GF mode runs the full reaction table including entry 11 (the pass jostle):
 // a switch-off two-minute match jostles for an incoming pass. Seed 7 reached it until the kick scatter took PES's situation

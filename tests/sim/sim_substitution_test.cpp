@@ -41,19 +41,7 @@ constexpr int kMaxTicks = 30 * 60 * 100;
 
 bool HaveInstall() { return std::getenv("PES21_ROOT") != nullptr; }
 
-const pesrig::Rig* SharedRig() {
-  static std::optional<pesrig::Rig> rig;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      pes::PesVfs vfs;
-      std::string err;
-      if (vfs.Mount(root, &err)) rig = pesrig::BuildRig(vfs, &err);
-    }
-  }
-  return rig ? &*rig : nullptr;
-}
+using pestest::SharedRig;
 
 std::unique_ptr<Match> BuildMatch(int minutes, unsigned int seed = SEED, bool pesLoop = true) {
   static std::unique_ptr<blunted::Database> held;  // the engine reads a process-wide database

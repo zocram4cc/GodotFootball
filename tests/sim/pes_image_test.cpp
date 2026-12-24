@@ -417,19 +417,7 @@ TEST(PesImageInstall, TheCurveShotAndRatchetConstantsAreTheGamesOwn) {
 
 // The player skeleton and every constants block the generic setup requires;
 // the install test above reads the loader directly, this one needs a Match.
-const pesrig::Rig* SharedRig() {
-  static std::optional<pesrig::Rig> rig;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    const char* root = std::getenv("PES21_ROOT");
-    if (!root) return nullptr;
-    pes::PesVfs vfs;
-    std::string err;
-    if (vfs.Mount(root, &err)) rig = pesrig::BuildRig(vfs, &err);
-  }
-  return rig ? &*rig : nullptr;
-}
+using pestest::SharedRig;
 
 // PES clears the member through 0x14210e5f0 (which writes 1) whenever a player
 // is put into a new situation, so a stale 4 never survives a restart.

@@ -71,19 +71,7 @@ std::vector<uint8_t> Concat(const std::vector<std::vector<uint8_t>>& records) {
   return out;
 }
 
-const pesrig::Rig* SharedRig() {
-  static std::optional<pesrig::Rig> rig;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    const char* root = std::getenv("PES21_ROOT");
-    if (!root) return nullptr;
-    pes::PesVfs vfs;
-    std::string err;
-    if (vfs.Mount(root, &err)) rig = pesrig::BuildRig(vfs, &err);
-  }
-  return rig ? &*rig : nullptr;
-}
+using pestest::SharedRig;
 
 // The fixture match over the synthetic squads, reading PES traits from `playerDb` (null: none). `statements` run on the
 // squads' database before the match is built, for a test's own rows. `pesLoop` picks the PES loop or the switch-off path.

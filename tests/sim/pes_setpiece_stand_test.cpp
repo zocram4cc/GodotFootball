@@ -42,29 +42,8 @@ constexpr int kGoalKickStrikeMotion = 0x6b1;
 // The keeper's distance from the spot is the record's horizontal length; the placed body reaches it to this tolerance.
 constexpr float kPlacementTolerance_m = 0.05f;
 
-blunted::Database* SharedDb() {
-  static blunted::Database db;
-  static bool loaded = false;
-  if (!loaded) {
-    loaded = true;
-    if (!db.LoadSqlScript(GF_SOURCE_DIR "/assets/fixtures/teams.sql")) return nullptr;
-  }
-  return &db;
-}
-
-const pesrig::Rig* SharedRig() {
-  static std::optional<pesrig::Rig> rig;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    const char* root = std::getenv("PES21_ROOT");
-    if (!root) return nullptr;
-    pes::PesVfs vfs;
-    std::string err;
-    if (vfs.Mount(root, &err)) rig = pesrig::BuildRig(vfs, &err);
-  }
-  return rig ? &*rig : nullptr;
-}
+using pestest::SharedDb;
+using pestest::SharedRig;
 
 std::unique_ptr<Match> MakeMatch(const Properties& config, unsigned int seed = kSeed, int minutes = 5) {
   MatchSetup setup{.homeTeamDbId = kHomeTeam, .awayTeamDbId = kAwayTeam, .seed = seed, .durationMinutes = minutes,

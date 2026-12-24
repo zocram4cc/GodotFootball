@@ -65,31 +65,8 @@ double RecordMs(double records) { return records * 1000.0 / 54.0; }
 constexpr int kHomeTeam = 1, kAwayTeam = 2;
 constexpr unsigned int kSeed = 1000;
 
-// Loaded once and kept: the database outlives the test that installed it, so a
-// later test cannot find a dangling global.
-blunted::Database* SharedDb() {
-  static blunted::Database db;
-  static bool loaded = false;
-  if (!loaded) {
-    loaded = true;
-    if (!db.LoadSqlScript(GF_SOURCE_DIR "/assets/fixtures/teams.sql")) return nullptr;
-  }
-  return &db;
-}
-
-const pesrig::Rig* SharedRig() {
-  static std::optional<pesrig::Rig> rig;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    const char* root = std::getenv("PES21_ROOT");
-    if (!root) return nullptr;
-    pes::PesVfs vfs;
-    std::string err;
-    if (vfs.Mount(root, &err)) rig = pesrig::BuildRig(vfs, &err);
-  }
-  return rig ? &*rig : nullptr;
-}
+using pestest::SharedDb;
+using pestest::SharedRig;
 
 std::unique_ptr<Match> MakeMatch() {
   MatchSetup setup{.homeTeamDbId = kHomeTeam, .awayTeamDbId = kAwayTeam, .seed = kSeed, .durationMinutes = 5,
