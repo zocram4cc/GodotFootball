@@ -39,12 +39,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 VALUE_COVERED = frozenset(os.path.join(HERE, n) for n in ("xlate.py", "flow.py", "pdata.py"))
 # run.py reads stubs.json only for its models (stub_models), so the file is not a dependency of its own.
 STUBS_JSON = os.path.join(HERE, "stubs.json")
-# Read, but no part of an answer: stubs.py loads the models (compared by value), pdata.py takes the ledger's function list into the
+# Read, but no part of an answer: stubs.py loads the models (compared by value), pdata.py takes function_starts.txt into the
 # decodes (compared by value), and this file only watches. The system's libraries and /etc are the interpreter's, which the key names:
 # with them as files, /etc/ld.so.cache made every package update of the machine discard every record (23-12-26).
 NO_PART_OF_AN_ANSWER = frozenset([os.path.join(HERE, "buildcache.py"), os.path.join(HERE, "stubs.py"),
-                                  os.path.join(HERE, "..", "ledger", "universe.json"),
-                                  os.path.normpath(os.path.join(HERE, "..", "ledger", "universe.json"))])
+                                  os.path.join(HERE, "function_starts.txt")])
 SYSTEM_DIRS = ("/proc/", "/dev/", "/etc/", "/usr/")
 CHUNK_BYTES = 1 << 20
 # A file whose mtime is this close to the moment we read it may be rewritten in the same clock tick (Linux file times

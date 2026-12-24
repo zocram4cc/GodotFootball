@@ -27,7 +27,6 @@ import layer_list  # noqa: E402
 
 REPO = os.path.join(HERE, "..", "..", "..")
 RUNTIME = os.path.join(REPO, "src", "pes", "translated")  # the headers the generated code includes, and pes_native.cpp
-LEDGER = os.path.join(HERE, "..", "ledger", "universe.json")  # pdata.py's function starts
 COMPILE = ["clang++", "-std=c++20", "-O1", "-fPIE", "-w", "-I" + RUNTIME, "-c"]
 UNIT_FUNCTIONS, UNIT_MAX = 64, 256
 
@@ -193,12 +192,12 @@ def put(path, text):
 def translated_units(exe, image, addresses, out, jobs):
     """The names of the units of the listed functions and their dispatch table; translates unless `units.txt` was made from the same input."""
     sources = [p for p in glob.glob(os.path.join(HERE, "*.py")) + glob.glob(os.path.join(HERE, "*.json"))
-               if not os.path.basename(p).startswith(("test_", "results"))]
+               if not os.path.basename(p).startswith("test_")]
     wrapped, replaced = wrapped_functions(), replaced_functions()
     unknown = replaced - set(addresses)
     if unknown:
         raise SystemExit("pes_match replaces functions that are not in the address list: %s" % " ".join(sorted(unknown)))
-    made_by = digest(image, *contents(sources + [LEDGER]))
+    made_by = digest(image, *contents(sources + [os.path.join(HERE, "function_starts.txt")]))
     key = digest(made_by, *addresses, *sorted(wrapped), " ".join(sorted(replaced)))
     listing = os.path.join(out, "units.txt")
     if os.path.exists(listing):

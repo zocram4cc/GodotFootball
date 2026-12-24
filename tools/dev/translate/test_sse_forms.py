@@ -25,7 +25,6 @@ LAYER = os.path.join(REPO, "src", "pes", "translated")
 sys.path.insert(0, HERE)
 import pdata  # noqa: E402
 pdata.KNOWN = frozenset()  # the synthetic image uses no ledger
-import gen_translated  # noqa: E402
 import xlate  # noqa: E402
 
 BASE = pdata.IMAGE_BASE
@@ -169,13 +168,6 @@ class SseForms(unittest.TestCase):
         text = translate(HINT)
         self.assertIn("/*IGNORED PREFETCHT0", text)
         self.assertNotIn("UNHANDLED", text)
-
-    def test_the_layer_refuses_a_member_with_the_marker(self):
-        with self.assertRaises(SystemExit) as e:
-            gen_translated.silent_unhandled_sites({"0x141B70060": {"raw": translate(X87)}})
-        self.assertIn("FLDZ", str(e.exception))
-        gen_translated.silent_unhandled_sites({"0x141B70060": {"raw": translate(HINT)}})
-        gen_translated.silent_unhandled_sites({"0x140480030": {"raw": translate(X87)}})  # listed decode noise
 
 
 if __name__ == "__main__":

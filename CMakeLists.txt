@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
 project(GodotFootball LANGUAGES C CXX)
 
-# Every worktree rebuilds the same ~4,800 translated TUs; ccache (with base_dir set to the worktrees' parent and
-# hash_dir=false in the user's ccache.conf) shares their objects across worktrees and merges. An explicit launcher wins.
+# ccache (with base_dir set to the worktrees' parent and hash_dir=false in the user's ccache.conf) shares objects across worktrees.
+# An explicit launcher wins.
 find_program(CCACHE_PROGRAM ccache)
 if(CCACHE_PROGRAM AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
   set(CMAKE_C_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
@@ -33,37 +33,13 @@ find_package(ZLIB REQUIRED)
 add_library(pesfmt STATIC
   src/pes/strcode.cpp src/pes/cpk.cpp src/pes/fpk.cpp src/pes/vfs.cpp src/pes/usm.cpp src/pes/ask.cpp src/pes/skl.cpp
   src/pes/ftex.cpp src/pes/fmdl.cpp src/pes/pack_rules.cpp src/pes/mtar.cpp src/pes/gani.cpp src/pes/clips.cpp
-  src/pes/formation.cpp src/pes/fdc.cpp src/pes/fixdemo_table.cpp src/pes/fixdemo_select.cpp src/pes/fixdemo_camera_rig.cpp src/pes/cutscene_timeline.cpp
-  src/pes/anim_names.cpp src/pes/uniform.cpp src/pes/editsave.cpp src/pes/playerdb.cpp src/pes/condition.cpp src/pes/exe.cpp src/pes/handseq.cpp src/pes/marking.cpp src/pes/locomotion.cpp src/pes/animetable.cpp src/pes/mbinfo.cpp src/pes/camera.cpp src/pes/fox2.cpp src/pes/stadium.cpp src/pes/lighting.cpp src/pes/movestep.cpp src/pes/movestep_common.cpp src/pes/movestep_bundle.cpp src/pes/movestep_run.cpp src/pes/movestep_group_a.cpp src/pes/movestep_step.cpp src/pes/movestep_turn.cpp src/pes/movestep_turn_entry.cpp src/pes/movestep_issue.cpp src/pes/effects.cpp src/pes/derivation.cpp src/pes/physique.cpp src/pes/afp.cpp src/pes/audience.cpp src/pes/sound_bank.cpp src/pes/sound_rules.cpp)
+  src/pes/fdc.cpp
+  src/pes/anim_names.cpp src/pes/uniform.cpp src/pes/editsave.cpp src/pes/exe.cpp src/pes/handseq.cpp src/pes/marking.cpp src/pes/fox2.cpp src/pes/stadium.cpp src/pes/lighting.cpp src/pes/effects.cpp src/pes/afp.cpp src/pes/audience.cpp src/pes/sound_bank.cpp src/pes/sound_rules.cpp)
 target_include_directories(pesfmt PUBLIC src)
-# fdc.cpp takes the cut offset's sine from the translated 0x140A92C80 (the static library pulls in only that object).
-target_link_libraries(pesfmt PUBLIC ZLIB::ZLIB pestranslated)
+target_link_libraries(pesfmt PUBLIC ZLIB::ZLIB)
 
-# The dispatcher port's cross-group seams and the shared helpers the full dispatcher links. The
-# per-group test targets deliberately keep their probe stubs, so this library is not folded into
-# pesfmt; the dispatcher test and the sim adapter link it.
-add_library(pesmovestepcore STATIC src/pes/movestep_dispatch.cpp src/pes/movestep_dispatch_seams.cpp
-             src/pes/movestep_style.cpp src/pes/movestep_ramps.cpp)
-target_link_libraries(pesmovestepcore PUBLIC pesfmt)
 add_library(pesrig STATIC src/rig/rig.cpp src/rig/clip_pose.cpp src/rig/joint_pose.cpp)
 target_link_libraries(pesrig PUBLIC pesfmt)
-
-# The committed translated layer (src/pes/translated; regenerated and drift-checked by
-# tools/dev/translate/gen_translated.py). Built unconditionally and linked into gfsim.
-# pes_dispatch_gen.cpp is the one TU naming every function (the indirect-call table): adding a function recompiles
-# the new TU and that one, nothing else.
-file(GLOB_RECURSE PES_TRANSLATED_SRCS CONFIGURE_DEPENDS
-     "${CMAKE_SOURCE_DIR}/src/pes/translated/*/pes_fn_*.cpp")
-# pes_native.cpp: the GF-native services the dispatch table routes to (the heap behind PES's allocator tables).
-add_library(pestranslated STATIC ${PES_TRANSLATED_SRCS} ${CMAKE_SOURCE_DIR}/src/pes/translated/pes_dispatch_gen.cpp
-            ${CMAKE_SOURCE_DIR}/src/pes/translated/pes_native.cpp)
-target_include_directories(pestranslated PUBLIC ${CMAKE_SOURCE_DIR}/src/pes/translated)
-# Each generated function is a file of its own that spends most of its compile time on the shared headers: grouped, the layer costs
-# about an eighth of the CPU (64 functions: 41 s one by one, 5.3 s as one unit, -O2). -O3 gains nothing on this code.
-set_target_properties(pestranslated PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 64)
-set_source_files_properties(${CMAKE_SOURCE_DIR}/src/pes/translated/pes_dispatch_gen.cpp ${CMAKE_SOURCE_DIR}/src/pes/translated/pes_native.cpp
-                            PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
-target_compile_options(pestranslated PRIVATE $<$<CONFIG:Release>:-O2>)
 
 add_executable(pesfmt_dump apps/pesfmt_dump.cpp)
 target_link_libraries(pesfmt_dump PRIVATE pesrig)
@@ -71,30 +47,18 @@ set_target_properties(pesfmt_dump PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BI
 
 add_library(godotfootball SHARED
   src/gdext/register_types.cpp src/gdext/pes_library.cpp src/gdext/pes_texture.cpp src/gdext/pes_character.cpp
-  src/gdext/pes_animation.cpp src/gdext/pes_marking.cpp src/gdext/gf_match.cpp src/gdext/pes_match.cpp src/gdext/pes_movie.cpp src/gdext/pes_hud.cpp src/gdext/pes_motion.cpp src/gdext/pes_broadcast_camera.cpp src/gdext/pes_cutscene_camera.cpp src/pes/fixdemo_camera_list.cpp src/gdext/pes_mesh.cpp src/gdext/pes_model.cpp src/gdext/pes_lighting.cpp src/gdext/pes_effects.cpp src/gdext/pes_turf.cpp src/gdext/pes_audience.cpp src/gdext/pes_audio.cpp src/gdext/pes_sound_stream.cpp src/gdext/pes_turf.cpp)
-# pesfmt's movestep_run.cpp calls LocomotionStyle from pesmovestepcore (see gfsim_run below). The
-# shared library links without complaint when that symbol is missing, and Godot then refuses to
-# load the extension, so name pesmovestepcore after pesfmt here too.
+  src/gdext/pes_animation.cpp src/gdext/pes_marking.cpp src/gdext/pes_match.cpp src/gdext/pes_movie.cpp src/gdext/pes_hud.cpp src/gdext/pes_mesh.cpp src/gdext/pes_model.cpp src/gdext/pes_lighting.cpp src/gdext/pes_effects.cpp src/gdext/pes_turf.cpp src/gdext/pes_audience.cpp src/gdext/pes_audio.cpp src/gdext/pes_sound_stream.cpp src/gdext/pes_turf.cpp)
 target_include_directories(godotfootball SYSTEM PRIVATE src/third_party)
 # The commit the debug overlay names.
 add_custom_target(build_commit ${CMAKE_COMMAND} -DSOURCE=${CMAKE_SOURCE_DIR} -DOUT=${CMAKE_BINARY_DIR}/commit/build_commit.h
                   -P ${CMAKE_SOURCE_DIR}/cmake/build_commit.cmake BYPRODUCTS ${CMAKE_BINARY_DIR}/commit/build_commit.h)
 target_include_directories(godotfootball PRIVATE ${CMAKE_BINARY_DIR}/commit)
 add_dependencies(godotfootball build_commit)
-target_link_libraries(godotfootball PRIVATE gfsim pesrig godot-cpp pesfmt pesmovestepcore)
+target_link_libraries(godotfootball PRIVATE pesrig godot-cpp pesfmt)
 set_target_properties(godotfootball PROPERTIES
   PREFIX lib
   OUTPUT_NAME godotfootball
   LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/godot/bin)
-
-add_subdirectory(src/sim)
-
-add_executable(gfsim_run apps/gfsim_run.cpp)
-target_link_libraries(gfsim_run PRIVATE gfsim)
-# pesfmt's movestep_run.cpp calls LocomotionStyle, defined in pesmovestepcore (a static cycle):
-# name pesmovestepcore again after pesfmt so the linker pulls it in.
-target_link_libraries(gfsim_run PRIVATE pesfmt pesmovestepcore)
-set_target_properties(gfsim_run PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
 
 # PES's own match in a process of its own (src/gdext/pes_match.hpp reads it). It needs the translated layer of the whole frame, which is made
 # from the user's own image (PES_EXE) by tools/build_pes_layer.sh: `cmake --build build --target pes_match` runs that first (the first time

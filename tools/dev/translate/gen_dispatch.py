@@ -3,12 +3,12 @@
 
 The table is one translation unit, pes_dispatch_gen.cpp: the only file that names every translated function. The
 pes_fn_<VA>.cpp TUs see only the pes_dispatch.hpp declarations, so adding a function recompiles that TU and this one.
-gen_translated.py writes the committed table (src/pes/translated/pes_dispatch_gen.cpp); driver.py and snapdiff.py
+build_layer.py puts it into the layer; driver.py and snapdiff.py
 write the same file into each diff build's tree and compile it with the closure.
 
 Native targets (stubs.json "native_services", read through stubs.natives()): a PES VA the production table sends to a
 GF-native implementation (src/pes/translated/pes_native.hpp) instead of a translated body. Only the committed table
-carries them (gen_translated.py, --native here): the harness builds run PES's bytes for those VAs, as before.
+carries them (build_layer.py, --native here): the harness builds run PES's bytes for those VAs, as before.
 """
 import argparse
 import os
