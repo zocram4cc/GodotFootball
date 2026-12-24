@@ -99,7 +99,13 @@ instructions, words of the match's record: restart `+0x1554`, reason `+0x1574`, 
 
 Seen: a throw-in, a goal kick, the kick-off after a goal (behind its replay, 3,480 frames after the ball was in) and the break, all of both sides at once, about 430 to 460 frames after the ball went out (PES's scene lies between). The wait is for
 the first stoppage of the match, and those are rare: 360 frames are a minute of the clock, and in two halves of 17,000 frames the ball went out once and three
-times. Changes asked at 3:00 and 8:00 (frames 2,322 and 4,122) were made at 12:15 (6,105, throw-in) in one match and at 15:55 (7,419, goal kick) in the other.
+times. Changes asked at 3:00 and 8:00 (frames 2,322 and 4,122) were made at 12:15 (6,105, throw-in) in one match and at 15:55 (7,419, goal kick) in the other. A change asked at
+18:00 of a second half without another stoppage was not made at all: not at the final whistle and not before the shoot-out.
+
+**A long run with orders (24-12-26).** 711-747 (0:0, shoot-out to its end) and 738-765 (0:1), real seeds, development build: three changes a side, the keepers among them,
+sliders, styles, instructions on and off, swaps, preset tactics, level and line in both halves; then the next match, its walk-in skipped, and `leave`. No stop and
+no function missing with the layer of 70,834. Found on the way: shirt numbers were cut to 8 bits in the frame (738 has 737 and 747), so an order that named one
+did not take; and four functions of the picture of changes at half-time (`0x1420D3370`, `35B0`, `3810`, `3820`), whose release build would have stopped there.
 
 The frame carries both squads and tactics (`pes::MatchCoach`, `PesMatch.coach()`) for the lists.
 
