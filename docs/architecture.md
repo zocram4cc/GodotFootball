@@ -61,6 +61,8 @@ might already sit there). No page of PES's memory is executable: every instructi
    "ready" before a restart;
 4. reads what there is to draw and hear out of PES's memory and writes one `pes::MatchFrame` to its standard output.
 
+Orders of the two coaches come in on its standard input, a line each ([ports/pes-port-CoachMode.md](ports/pes-port-CoachMode.md)).
+
 The pipe is the clock: it computes ahead only as far as the reader lets it, and ends when the reader closes.
 
 **Saving.** With `PES_SAVE="FRAME DIR"` in the environment it writes its state after logic frame `FRAME` into `DIR`, and that directory is a start
@@ -88,7 +90,7 @@ hand, and none of this has been done on a second machine. Starting a match throu
 
 `src/pes/match_frame.hpp` defines `pes::MatchFrame`, the only thing that crosses the pipe: the ball; 25 men (22 players, referee, two assistants)
 with place, heading and 20 joints; fingers; PES's HUD values and popup screens; kits, names and appearance; the camera; this frame's sound events;
-the stadium number; debug values. It is a plain struct written byte for byte, so program and extension must be built from the same header.
+the stadium number; both squads and tactics; debug values. It is a plain struct written byte for byte, so program and extension must be built from the same header.
 
 | reader | takes |
 |---|---|

@@ -1,5 +1,6 @@
 #include "pes_match_teams.hpp"
 
+#include <cstddef>
 #include <cstring>
 
 namespace {
@@ -46,6 +47,10 @@ bool PutTeams(PesCall call, uint32_t home, uint32_t away, bool roll) {
 }
 
 void StartMatch(PesCall call) {
-  static const char message[kCommandText + 12] = "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0match_start";
-  call(kOwnerCommand, {At<uint64_t>(kOwnerSlot), 0, reinterpret_cast<uint64_t>(message)});
+  static const struct {
+    uint64_t head[2] = {};
+    char text[12] = "match_start";
+  } message;
+  static_assert(offsetof(decltype(message), text) == kCommandText);
+  call(kOwnerCommand, {At<uint64_t>(kOwnerSlot), 0, reinterpret_cast<uint64_t>(&message)});
 }

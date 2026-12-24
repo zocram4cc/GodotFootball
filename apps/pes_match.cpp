@@ -29,6 +29,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <chrono>
+#include <cctype>
 #include <cstring>
 #include <ctime>
 #include <map>
@@ -38,6 +39,7 @@
 
 #include "pes/match_frame.hpp"
 #include "pes/guarded/guarded.hpp"
+#include "pes_match_coach.hpp"
 #include "pes_match_debug.hpp"
 #include "pes_match_drawing.hpp"
 #include "pes_match_emulate.hpp"
@@ -339,9 +341,14 @@ void Strcmp(PesState& s) {
   const int d = std::strcmp(Text(s.gpr[RCX]), Text(s.gpr[RDX]));
   s.gpr[RAX] = uint32_t((d > 0) - (d < 0));
 }
-// The answers are ucrtbase's class bits (_DIGIT; _UPPER, _LOWER; _CONTROL) in the C locale.
+// The answers are ucrtbase's class bits (_DIGIT; _UPPER, _LOWER; _PUNCT; _HEX; _CONTROL) in the C locale.
 void Isdigit(PesState& s) { s.gpr[RAX] = Char(s) >= '0' && Char(s) <= '9' ? 0x4 : 0; }
 void Isalpha(PesState& s) { s.gpr[RAX] = Char(s) >= 'A' && Char(s) <= 'Z' ? 0x1 : Char(s) >= 'a' && Char(s) <= 'z' ? 0x2 : 0; }
+void Isupper(PesState& s) { s.gpr[RAX] = Char(s) >= 'A' && Char(s) <= 'Z' ? 0x1 : 0; }
+void Islower(PesState& s) { s.gpr[RAX] = Char(s) >= 'a' && Char(s) <= 'z' ? 0x2 : 0; }
+void Isalnum(PesState& s) { Char(s) >= '0' && Char(s) <= '9' ? Isdigit(s) : Isalpha(s); }
+void Ispunct(PesState& s) { s.gpr[RAX] = Ascii(Char(s)) && std::ispunct(Char(s)) ? 0x10 : 0; }
+void Isxdigit(PesState& s) { s.gpr[RAX] = Ascii(Char(s)) && std::isxdigit(Char(s)) ? 0x80 : 0; }
 void Iscntrl(PesState& s) { s.gpr[RAX] = Ascii(Char(s)) && (Char(s) < 0x20 || Char(s) == 0x7F) ? 0x20 : 0; }
 void CreateLocale(PesState& s) {
   static uint64_t c_locale[2];  // a handle only: every call that would read it is modelled in the C locale
@@ -357,6 +364,158 @@ void InitializeLock(PesState& s) {
   s.gpr[RAX] = 1;
 }
 void Yes(PesState& s) { s.gpr[RAX] = 1; }
+void Modf(PesState& s) {  // (x, where the whole part goes): the rest
+  double whole;
+  const double rest = std::modf(s.x_f64(0), &whole);
+  std::memcpy(reinterpret_cast<void*>(s.gpr[RDX]), &whole, sizeof whole);
+  s.set_x_f64(0, rest);
+}
+void Frexp(PesState& s) {  // (x, where the exponent goes): the mantissa
+  int exponent;
+  s.set_x_f64(0, std::frexp(s.x_f64(0), &exponent));
+  s.wr(s.gpr[RDX], uint32_t(exponent), 4);
+}
+// strncpy_s and strncat_s (to, room, from, count), strcpy_s's cousins: the text and its end fit, or the target becomes empty; count -1 cuts to what fits.
+void Append(PesState& s, size_t held, uint64_t count) {
+  constexpr uint64_t kTruncate = ~0ull;
+  constexpr uint32_t kRange = 34, kCut = 80;  // ERANGE, STRUNCATE
+  char* to = reinterpret_cast<char*>(s.gpr[RCX]);
+  const char* from = Text(s.gpr[8]);
+  const uint64_t room = s.gpr[RDX];
+  uint64_t size = ::strnlen(from, count == kTruncate ? room : count);
+  s.gpr[RAX] = 0;
+  if (held + size >= room) {
+    s.gpr[RAX] = count == kTruncate ? kCut : kRange;
+    if (count != kTruncate) return void(to[0] = 0);
+    size = room - held - 1;
+  }
+  std::memcpy(to + held, from, size);
+  to[held + size] = 0;
+}
+void StrncpyS(PesState& s) { Append(s, 0, s.gpr[9]); }
+void StrncatS(PesState& s) { Append(s, ::strnlen(Text(s.gpr[RCX]), s.gpr[RDX]), s.gpr[9]); }
+void StrcatS(PesState& s) { Append(s, ::strnlen(Text(s.gpr[RCX]), s.gpr[RDX]), ~0ull - 1); }
+void Strncpy(PesState& s) { std::strncpy(reinterpret_cast<char*>(s.gpr[RCX]), Text(s.gpr[RDX]), s.gpr[8]), s.gpr[RAX] = s.gpr[RCX]; }
+void Strncat(PesState& s) { std::strncat(reinterpret_cast<char*>(s.gpr[RCX]), Text(s.gpr[RDX]), s.gpr[8]), s.gpr[RAX] = s.gpr[RCX]; }
+void Strnlen(PesState& s) { s.gpr[RAX] = ::strnlen(Text(s.gpr[RCX]), s.gpr[RDX]); }
+void Strspn(PesState& s) { s.gpr[RAX] = std::strspn(Text(s.gpr[RCX]), Text(s.gpr[RDX])); }
+void Strcspn(PesState& s) { s.gpr[RAX] = std::strcspn(Text(s.gpr[RCX]), Text(s.gpr[RDX])); }
+void Strpbrk(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strpbrk(Text(s.gpr[RCX]), Text(s.gpr[RDX]))); }
+void Stricmp(PesState& s) { s.gpr[RAX] = uint32_t(::strcasecmp(Text(s.gpr[RCX]), Text(s.gpr[RDX]))); }
+void Strnicmp(PesState& s) { s.gpr[RAX] = uint32_t(::strncasecmp(Text(s.gpr[RCX]), Text(s.gpr[RDX]), s.gpr[8])); }
+void Wcslen(PesState& s) { s.gpr[RAX] = std::char_traits<char16_t>::length(reinterpret_cast<const char16_t*>(s.gpr[RCX])); }
+uint64_t CallBack(PesState& s, uint64_t va, uint64_t rcx, uint64_t rdx) {  // a function of PES's, called from inside one of the system's
+  constexpr uint64_t kCall_bytes = 0x40;  // the return address and the callee's room for its arguments, kept on a boundary of 16
+  s.gpr[RSP] -= kCall_bytes;
+  s.wr(s.gpr[RSP], 0, 8);
+  s.gpr[RCX] = rcx, s.gpr[RDX] = rdx;
+  pes_dispatch_lookup(va).fn(s);
+  s.gpr[RSP] += kCall_bytes;
+  return s.gpr[RAX];
+}
+// The C++ library's text streams (MSVCP140), as far as PES makes and unmakes one: the fields its constructors set, in its classes' places. The class tables
+// PES writes itself right after; the locale stays 0.
+void MakeStreambuf(PesState& s) {
+  constexpr uint64_t kFields = 0x08, kPointers = 0x18, kCounts = 0x48, kCountPointers = 0x50, kEnd = 0x68;
+  const uint64_t self = s.gpr[RCX];
+  std::memset(reinterpret_cast<void*>(self + kFields), 0, kEnd - kFields);
+  constexpr uint64_t kPointsTo[][2] = {{0, 0x08}, {8, 0x10}, {0x20, 0x28}, {0x28, 0x30}};  // from kPointers on: read and write, first and next
+  for (const auto& p : kPointsTo) s.wr(self + kPointers + p[0], self + p[1], 8);
+  s.wr(self + kCountPointers, self + kCounts, 8), s.wr(self + kCountPointers + 8, self + kCounts + 4, 8);
+  s.gpr[RAX] = self;
+}
+void MakeOstream(PesState& s) {  // (stream, streambuf, standard); its table of bases names the place of the ios
+  constexpr uint64_t kState = 0x10, kFormat = 0x18, kPrecision = 0x20, kBuffer = 0x48, kFill = 0x58, kIosBytes = 0x60;
+  constexpr uint32_t kBad = 4, kSkipDecimal = 0x201;
+  constexpr uint64_t kDigits = 6;
+  const uint64_t ios = s.gpr[RCX] + int32_t(At<uint32_t>(At<uint64_t>(s.gpr[RCX]) + 4));
+  std::memset(reinterpret_cast<void*>(ios + 8), 0, kIosBytes - 8);
+  s.wr(ios + kState, s.gpr[RDX] ? 0 : kBad, 4), s.wr(ios + kFormat, kSkipDecimal, 4), s.wr(ios + kPrecision, kDigits, 8);
+  s.wr(ios + kBuffer, s.gpr[RDX], 8), s.wr(ios + kFill, ' ', 1);
+  s.gpr[RAX] = s.gpr[RCX];
+}
+void Unmake(PesState&) {}
+bool Put(PesState& s, uint64_t buffer, uint8_t c) {  // streambuf::sputc: into the room the buffer has, else to its owner's overflow
+  constexpr uint64_t kNext = 0x40, kLeft = 0x58, kOverflow = 3 * 8;
+  constexpr uint32_t kEof = ~0u;
+  const uint64_t next = At<uint64_t>(buffer + kNext), left = At<uint64_t>(buffer + kLeft);
+  if (!At<uint64_t>(next) || int32_t(At<uint32_t>(left)) <= 0) return uint32_t(CallBack(s, At<uint64_t>(At<uint64_t>(buffer) + kOverflow), buffer, c)) != kEof;
+  s.wr(At<uint64_t>(next), c, 1);
+  s.wr(next, At<uint64_t>(next) + 1, 8), s.wr(left, At<uint32_t>(left) - 1, 4);
+  return true;
+}
+void Sputc(PesState& s) {
+  const uint8_t c = uint8_t(s.gpr[RDX]);
+  s.gpr[RAX] = Put(s, s.gpr[RCX], c) ? c : ~0u;
+}
+void Sputn(PesState& s) {
+  const uint64_t buffer = s.gpr[RCX], from = s.gpr[RDX], size = s.gpr[8];
+  uint64_t put = 0;
+  while (put < size && Put(s, buffer, At<uint8_t>(from + put))) ++put;
+  s.gpr[RAX] = put;
+}
+void ForwardSputn(PesState& s) {
+  constexpr uint64_t kXsputn = 9 * 8;
+  pes_dispatch_lookup(At<uint64_t>(At<uint64_t>(s.gpr[RCX]) + kXsputn)).fn(s);
+}  // streambuf::sputn: xsputn of the buffer's class
+void Setstate(PesState& s) {  // (ios, state, throw again): PES asks for no exceptions
+  constexpr uint64_t kState = 0x10;
+  s.wr(s.gpr[RCX] + kState, At<uint32_t>(s.gpr[RCX] + kState) | uint32_t(s.gpr[RDX]), 4);
+}
+void No(PesState& s) { s.gpr[RAX] = 0; }
+// qsort(base, count, width, compare), compare a function of PES's. ucrtbase's own steps (a quicksort around the middle of three, short stretches by choosing
+// the greatest), because the order in which equal entries end up depends on them.
+struct Sorter {
+  PesState& s;
+  uint64_t width, compare;
+  int Compare(uint64_t a, uint64_t b) { return int(uint32_t(CallBack(s, compare, a, b))); }
+  void Swap(uint64_t a, uint64_t b) {
+    if (a != b) std::swap_ranges(reinterpret_cast<char*>(a), reinterpret_cast<char*>(a) + width, reinterpret_cast<char*>(b));
+  }
+  void Sort(uint64_t lo, uint64_t hi) {  // the first and the last entry
+    constexpr uint64_t kShort = 8;
+    const uint64_t count = (hi - lo) / width + 1;
+    if (count <= kShort) {
+      for (; hi > lo; hi -= width) {
+        uint64_t greatest = lo;
+        for (uint64_t p = lo + width; p <= hi; p += width)
+          if (Compare(p, greatest) > 0) greatest = p;
+        Swap(greatest, hi);
+      }
+      return;
+    }
+    uint64_t mid = lo + count / 2 * width;
+    if (Compare(lo, mid) > 0) Swap(lo, mid);
+    if (Compare(lo, hi) > 0) Swap(lo, hi);
+    if (Compare(mid, hi) > 0) Swap(mid, hi);
+    uint64_t low = lo, high = hi;
+    for (;;) {
+      if (mid > low) do low += width; while (low < mid && Compare(low, mid) <= 0);
+      if (mid <= low) do low += width; while (low <= hi && Compare(low, mid) <= 0);
+      do high -= width; while (high > mid && Compare(high, mid) > 0);
+      if (high < low) break;
+      Swap(low, high);
+      if (mid == high) mid = low;
+    }
+    high += width;
+    if (mid < high) do high -= width; while (high > mid && Compare(high, mid) == 0);
+    if (mid >= high) do high -= width; while (high > lo && Compare(high, mid) == 0);
+    if (lo < high) Sort(lo, high);
+    if (low < hi) Sort(low, hi);
+  }
+};
+void Qsort(PesState& s) {
+  const uint64_t base = s.gpr[RCX], count = s.gpr[RDX], width = s.gpr[8];
+  if (count > 1 && width) Sorter{s, width, s.gpr[9]}.Sort(base, base + width * (count - 1));
+}
+void Ldexp(PesState& s) { s.set_x_f64(0, std::ldexp(s.x_f64(0), int(uint32_t(s.gpr[RDX])))); }
+// Of these the last bit can differ from ucrtbase's; none has been asked for in a match so far.
+template <float (*kOf)(float)>
+void OfFloat(PesState& s) { s.set_x_f32(0, kOf(s.x_f32(0))); }
+template <float (*kOf)(float, float)>
+void OfFloats(PesState& s) { s.set_x_f32(0, kOf(s.x_f32(0), s.x_f32(1))); }
+template <double (*kOf)(double)>
+void OfDouble(PesState& s) { s.set_x_f64(0, kOf(s.x_f64(0))); }
 void LocalTime(PesState& s) {  // rcx: a SYSTEMTIME; the date on the match's record (0x14213A420)
   timespec now;
   clock_gettime(CLOCK_REALTIME, &now);
@@ -418,7 +577,14 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x142530070, Atol},   {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
     {0x142530198, Fmodf},  {0x1425301E0, Pow},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
     {0x1425305B0, Isdigit}, {0x1425305B8, Isalpha}, {0x142530608, Iscntrl},
-    {0x14252F390, Sleep},  {0x15B960E20, Sleep}, {0x15B960F00, Chkstk}, {0x14252F418, LocalTime}, {0x15B960B20, LocalTime}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
+    {0x14252F390, Sleep},  {0x15B960E20, Sleep}, {0x15B960F00, Chkstk}, 
+    {0x142530250, Modf}, {0x15B960300, Modf}, {0x142530210, Frexp}, {0x15B9602D0, Frexp}, {0x142530220, Ldexp}, {0x15B9602D8, Ldexp}, {0x142530188, OfFloat<::cbrtf>}, {0x15B960268, OfFloat<::cbrtf>}, {0x1425301F8, OfFloat<::tanf>}, {0x15B960350, OfFloat<::tanf>}, {0x142530208, OfFloat<::cosf>}, {0x15B960288, OfFloat<::cosf>}, {0x142530218, OfFloat<::sinf>}, {0x15B960328, OfFloat<::sinf>}, {0x142530228, OfFloat<::acosf>}, {0x15B960230, OfFloat<::acosf>}, {0x142530230, OfFloat<::asinf>}, {0x15B960240, OfFloat<::asinf>}, {0x142530240, OfFloat<::atanf>}, {0x15B960260, OfFloat<::atanf>}, {0x142530278, OfFloat<::logf>}, {0x15B9602F8, OfFloat<::logf>}, {0x142530238, OfFloats<::atan2f>}, {0x15B960258, OfFloats<::atan2f>}, {0x142530290, OfFloats<::powf>}, {0x15B960310, OfFloats<::powf>}, {0x1425301A0, OfDouble<::fabs>}, {0x15B9602A8, OfDouble<::fabs>}, {0x142530270, OfDouble<::acos>}, {0x15B960228, OfDouble<::acos>}, {0x142530280, OfDouble<::asin>}, {0x15B960238, OfDouble<::asin>}, {0x142530288, OfDouble<::atan>}, {0x15B960248, OfDouble<::atan>}, {0x142530298, OfDouble<::tanh>}, {0x15B960358, OfDouble<::tanh>}, {0x1425302B0, OfDouble<::sinh>}, {0x15B960330, OfDouble<::sinh>}, {0x1425302D0, OfDouble<::cosh>}, {0x15B960290, OfDouble<::cosh>},
+    {0x1425306F8, Qsort}, {0x15B960768, Qsort}, 
+    {0x1425305C8, StrncpyS}, {0x15B9606A0, StrncpyS}, {0x1425305D0, StrncatS}, {0x15B960688, StrncatS}, {0x142530658, StrcatS}, {0x15B960650, StrcatS}, {0x142530630, Strncpy}, {0x15B960698, Strncpy}, {0x142530668, Strncat}, {0x15B960680, Strncat}, {0x142530648, Strnlen}, {0x15B9606A8, Strnlen}, {0x142530678, Strspn}, {0x15B9606B8, Strspn}, {0x142530640, Strcspn}, {0x15B960670, Strcspn}, {0x142530618, Strpbrk}, {0x15B9606B0, Strpbrk}, {0x142530588, Stricmp}, {0x15B9605E0, Stricmp}, {0x142530590, Strnicmp}, {0x15B9605E8, Strnicmp}, {0x142530680, Wcslen}, {0x15B9606E0, Wcslen},
+    {0x1425305F8, Isupper}, {0x15B960640, Isupper}, {0x142530688, Islower}, {0x15B960628, Islower}, {0x142530610, Isalnum}, {0x15B960608, Isalnum}, {0x1425305E0, Ispunct}, {0x15B960630, Ispunct}, {0x1425305F0, Isxdigit}, {0x15B960648, Isxdigit},
+    {0x14252FA10, MakeStreambuf}, {0x15B960F98, MakeStreambuf}, {0x14252F940, MakeOstream}, {0x15B960F90, MakeOstream}, {0x14252F948, Unmake}, {0x15B960F78, Unmake}, {0x14252FA08, Unmake}, {0x15B960FD8, Unmake}, {0x14252F930, Unmake}, {0x15B960FD0, Unmake}, {0x14252F968, Unmake}, {0x15B960FB8, Unmake},
+    {0x14252F9F0, Sputc}, {0x15B961240, Sputc}, {0x14252F8D8, Sputn}, {0x15B9612A8, Sputn}, {0x14252F958, Setstate}, {0x15B961218, Setstate}, {0x14252FA48, No}, {0x15B961280, No}, {0x14252F7C0, Unmake}, {0x14252F7C8, Unmake}, {0x14252F7D0, Unmake}, {0x15B9610D8, Unmake}, {0x15B961118, Unmake}, {0x15B9611C8, Unmake}, {0x14252F928, Unmake}, {0x15B9610E0, Unmake},
+    {0x14252F9E8, ForwardSputn}, {0x15B961248, ForwardSputn}, {0x14252F418, LocalTime}, {0x15B960B20, LocalTime}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
 std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: the state's import, or the one the layer was built from
 
 void ReadRuntimeSlots(const char* image) {
@@ -500,15 +666,16 @@ constexpr uint64_t kModeController = 0x14149B870, kMessageData = 0x10, kContextQ
 constexpr uint32_t kTick = 2, kRelayed = 0x1060001;
 constexpr struct { uint32_t asked, answer; } kMenuAnswers[] = {{0x105001C, 0x105001E}, {0x105001F, 0x1050020}};
 std::vector<uint32_t> g_answers;
-// Sends messages without data from inside a listener's call, as PES's listeners do: into the queue of the context they are called with.
-void SendFrom(PesState& s, uint64_t context, const std::vector<uint32_t>& messages) {
-  static const char kNoText[1] = "";
+constexpr uint64_t kNoText_bytes = 1, kPlanChoice_bytes = 0x10;  // the end of an empty text; what 0x1050012 carries: who opened the plan, and where
+// Sends messages whose data are zeros from inside a listener's call, as PES's listeners do: into the queue of the context they are called with.
+void SendFrom(PesState& s, uint64_t context, const std::vector<uint32_t>& messages, uint64_t data_bytes = kNoText_bytes) {
+  static const uint8_t kZeros[kPlanChoice_bytes] = {};
   constexpr uint64_t kCall_bytes = 0x40, kData = 0x28, kDataSize = 0x30;  // the callee's fifth and sixth argument, above its return address
   const uint64_t queue = At<uint64_t>(context + kContextQueue);
   s.gpr[RSP] -= kCall_bytes;
   for (uint32_t message : messages) {
     s.gpr[RCX] = queue, s.gpr[RDX] = message, s.gpr[8] = s.gpr[9] = 0;
-    s.wr(s.gpr[RSP], 0, 8), s.wr(s.gpr[RSP] + kData, reinterpret_cast<uint64_t>(kNoText), 8), s.wr(s.gpr[RSP] + kDataSize, sizeof kNoText, 8);
+    s.wr(s.gpr[RSP], 0, 8), s.wr(s.gpr[RSP] + kData, reinterpret_cast<uint64_t>(kZeros), 8), s.wr(s.gpr[RSP] + kDataSize, data_bytes, 8);
     pes_fn_141B4B560(s);
   }
   s.gpr[RSP] += kCall_bytes;
@@ -520,6 +687,7 @@ void ModeController(PesState& s) {  // (listener, context, message)
       if (At<uint32_t>(message + kMessageData) == a.asked) g_answers.push_back(a.answer);
   } else if (At<uint32_t>(message) == kTick) {
     SendFrom(s, context, std::exchange(g_answers, {}));
+    SendFrom(s, context, CoachMessages(), kPlanChoice_bytes);
   }
   s.gpr[RAX] = 0;
 }
@@ -578,6 +746,7 @@ PesDispatch __wrap_lookup(uint64_t va) {
 }
 // A jump the caller's text calls missing: its target may have been translated after the caller.
 void __wrap_missing(uint64_t va) { __wrap_lookup(va).fn(g_state); }
+uint64_t pes_native_block(PesState&, uint64_t bytes, uint64_t align) { return g_heap.Alloc(bytes, align); }  // for the services that make an object of PES's themselves
 void __wrap_alloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RDX], s.gpr[8]); }
 void __wrap_free(PesState& s) {
   g_heap.Free(s.gpr[RDX]);
@@ -606,6 +775,14 @@ void __wrap_rec(PesState& s) {
 // 0x14195C270 copies two arrays into a packet for PES's renderer and returns. The renderer is not here and its allocator answers "no memory"
 // (tools/dev/translate/stubs.json, 141957C50), which PES does not expect in this place: it writes into the packet all the same.
 void pes_fn_14195C270(PesState& s) {}
+// 0x141978560 asks the renderer's scene whether it still draws parts of a stadium. PES waits for a "no" before it loads another match's; the parts leave
+// the scene in a step of the renderer's, which is not here, long after the loader (0x141E8B390) gave them up.
+void pes_fn_141978560(PesState& s) { s.gpr[RAX] = 0; }
+// 0x141AE8590, asked in the same place: are the eight lists of cobra::And::AnimManager empty? Two hold the one entry they had when the state was captured,
+// and nobody here takes it out (which step of PES's does is open).
+void pes_fn_141AE8590(PesState& s) { s.gpr[RAX] = 1; }
+// 0x1422EE878 (CRI Atom) lets the middleware work until a bank's last sound has ended, before the bank is given back. PES's sounds are played by Godot.
+void pes_fn_1422EE878(PesState& s) {}
 void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);
@@ -657,6 +834,11 @@ uint64_t CallPes(uint64_t va, std::initializer_list<uint64_t> arguments) {  // o
 constexpr uint64_t kQueuesHeld = 0x1437F4898, kDestroyQueue = 0x141EA8880, kLoadQueue = 0x141EA8430;
 // PES's main loop ends every tick (0x1404019B0) with the step of fixdemo::DataManager: it takes the cutscenes' tables and clips from "read" to "in use".
 constexpr uint64_t kCutsceneData = 0x141F42060;
+// The teams' crests (menusystem::utility::Symbol) load in steps of their own (0x140E5E570) that the menus' tick calls; a match with other teams waits for them.
+// The first step reads the match's settings, which the owner makes in its state 8.
+constexpr uint64_t kCrests = 0x1436F9B38, kCrestsStep = 0x2B4, kStepCrests = 0x140E5E570;
+constexpr uint32_t kCrestsThere = 5;
+constexpr uint64_t kSettings = 0x58;  // of the data slot
 
 // The owner's state 0x13 is the break between two periods; in its step 2 the scene runs behind the menu until somebody presses "continue".
 constexpr uint64_t kOwnerState = 0x28, kOwnerStep = 0x29, kOwnerCommand = 0x2C;
@@ -707,7 +889,7 @@ void Save() {
   static int frame = 0;
   if (!wish) return;
   if (!frame && std::sscanf(wish, "%d %511s", &frame, dir) != 2) Die("PES_SAVE is not FRAME DIR");
-  if (g_frame < frame || !g_files.Report().waiting.empty() || !g_answers.empty()) return;
+  if (g_frame < frame || !g_files.Report().waiting.empty() || !g_answers.empty() || CoachWaits()) return;
   wish = nullptr;
   const std::string to = dir;
   mkdir(dir, 0755);
@@ -750,6 +932,7 @@ bool TakeFromList(uint64_t thread, uint64_t file) {
 void ReadFiles() {
   if (!At<uint8_t>(kQueuesHeld)) Run({kDestroyQueue, 0, 0}), Run({kLoadQueue, 0, 0});
   Run({kCutsceneData, 0, 0});
+  if (const uint64_t crests = At<uint64_t>(kCrests); crests && At<uint32_t>(crests + kCrestsStep) != kCrestsThere && At<uint64_t>(At<uint64_t>(kDataSlot) + kSettings)) Run({kStepCrests, crests, 0});
   for (GameFiles::Asked& file : g_files.Take()) {
     const uint64_t handle = file.handle, vtable = At<uint64_t>(handle);
     if (file.vtable && file.vtable != vtable) continue;  // given back before it was submitted
@@ -913,6 +1096,8 @@ void ReadPeople(const pes::MatchFrame& frame, pes::MatchPeople& out) {
     known[i] = id;
     if (!id) continue;  // nobody there: a match being loaded sets its men up one after the other
     out.number[i] = At<uint32_t>(At<uint64_t>(kMenSlots + 8 * uint64_t(i)) + kManNumber);
+    for (const pes::CoachMan& man : frame.coach[i / pes::kOnPitch].man)  // a man who comes on is in a scene before he is in the match
+      if (man.id == id) out.number[i] = man.shirt;
     std::memset(out.name[i], 0, sizeof out.name[i]);
     std::memset(out.look[i], 0, sizeof out.look[i]);
     if (const uint64_t player = Record(At<uint64_t>(database + kDatabasePlayers) + kPlayersTable, kPlayerStride, id))
@@ -1019,6 +1204,22 @@ void ReadHands(uint64_t face_hands, int index, pes::MatchHands& out) {
   out.known[index] = 1;
 }
 
+// Whose place in the frame a man of a scene takes who is no man of the match yet, one who waits to come on: that of the man he comes on for, if that one
+// is not in the scene himself, else another's of his side. -1: he does not wait (a substitute on the bench in the walk-out).
+int PlaceForScene(const pes::MatchFrame& frame, uint32_t id, const bool (&taken)[pes::kMatchMen]) {
+  for (int side = 0; side < 2; ++side) {
+    const pes::MatchCoach& coach = frame.coach[side];
+    const int first = side * pes::kOnPitch;
+    for (int i = 0; i < coach.waiting; ++i) {
+      if (coach.man[coach.on[i]].id != id || coach.off[i] >= pes::kOnPitch) continue;
+      if (!taken[first + coach.off[i]]) return first + coach.off[i];
+      for (int place = 1; place < pes::kOnPitch; ++place)
+        if (!taken[first + place]) return first + place;
+    }
+  }
+  return -1;
+}
+
 // The men a goal's scene moves: they take their players' models over from the match, which goes on with the others.
 void ReadScene(pes::MatchFrame& frame) {
   const uint64_t director = At<uint64_t>(kDirector), owner = At<uint64_t>(kMatchOwner), replay = owner ? At<uint64_t>(owner + kOwnerReplay) : 0;
@@ -1028,20 +1229,26 @@ void ReadScene(pes::MatchFrame& frame) {
   const uint64_t main = scene ? At<uint64_t>(scene + kSceneMain) : 0;
   ReadObjects(main, frame);
   if (!main) return;
-  for (uint64_t at = At<uint64_t>(main + kMainMen); at < At<uint64_t>(main + kMainMenEnd); at += 8) {
-    const uint64_t man = At<uint64_t>(at), human = man ? At<uint64_t>(man + kSceneManHuman) : 0;
-    const uint64_t bones = human && At<uint8_t>(man + kSceneManPlays) ? FinishedSet(At<uint64_t>(human + kHumanBones), 1) : 0;
-    if (!bones || At<uint64_t>(bones + kBonesJoints) == 0) continue;
-    for (int i = 0; i < pes::kMatchMen; ++i) {
+  bool taken[pes::kMatchMen] = {};
+  for (const bool of_the_match : {true, false})
+    for (uint64_t at = At<uint64_t>(main + kMainMen); at < At<uint64_t>(main + kMainMenEnd); at += 8) {
+      const uint64_t man = At<uint64_t>(at), human = man ? At<uint64_t>(man + kSceneManHuman) : 0;
+      const uint64_t bones = human && At<uint8_t>(man + kSceneManPlays) ? FinishedSet(At<uint64_t>(human + kHumanBones), 1) : 0;
+      if (!bones || At<uint64_t>(bones + kBonesJoints) == 0) continue;
+      const uint32_t id = At<uint32_t>(man + kSceneManId);
+      int i = 0;
+      while (i < pes::kMatchMen && frame.men[i].id != id) ++i;
+      if ((i < pes::kMatchMen) != of_the_match) continue;
+      if (!of_the_match && (i = PlaceForScene(frame, id, taken)) < 0) continue;
+      taken[i] = true;
       pes::MatchMan& out = frame.men[i];
-      if (out.id != At<uint32_t>(man + kSceneManId)) continue;
+      out.id = id;
       std::memcpy(out.position, reinterpret_cast<const void*>(man + kSceneManPosition), sizeof out.position);
       out.heading_rad = At<float>(man + kSceneManHeading_deg) * kRadPerDegree;
       ReadBones(bones, out);
       out.present = Shown(human);
       ReadHands(At<uint64_t>(man + kSceneManFaceHands), i, frame.hands);
     }
-  }
 }
 
 uint64_t ViewOnScreen() {
@@ -1109,7 +1316,8 @@ void Send(int number) {
   frame.number = uint32_t(number);
   frame.objects.no_stadium = frame.objects.count = 0;
   frame.stadium = At<uint32_t>(At<uint64_t>(kPreReadStadium) + kStadiumId);
-  ReadHud(frame.hud);
+  if (!CoachPlanOpen()) ReadHud(frame.hud);
+  ReadCoachBoard(frame.coach);
   ReadPopups(frame.popups);
   ReadDebug(g_files.Report(), frame.debug);
   const uint64_t replay = ReplayOnScreen();
@@ -1245,6 +1453,7 @@ int main(int argc, char** argv) {
       if (when == g_frame) g_answers.push_back(message);
     for (const Repeated& r : repeated)
       if (r.first <= g_frame && g_frame <= r.last) Run(r.call);
+    ReadCoach(g_frame);
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
     if (teams_wait && NoMatchStands()) {
       if (!PutTeams(CallPes, home, away)) Die("the install lacks a team, or both");
