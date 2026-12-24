@@ -25,7 +25,8 @@ change a man                    E          Enter
 sliders, styles, instructions   R          P
 in a list: choose, set          the four keys above
 in a list: take, leave          E  Q       Enter  Backspace
-F1 these keys   F3 debug"""
+Space skips the walk-in
+F1 these keys   F2 next match   F3 debug"""
 
 const PRESETS := 3  # main, offensive, defensive in PES's own menu
 const LEVEL_NAMES: Array[String] = ["-2 all-out defence", "-1", "0", "+1", "+2 all-out attack"]

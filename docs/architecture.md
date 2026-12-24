@@ -108,7 +108,7 @@ the stadium number; both squads and tactics; debug values. It is a plain struct 
 the extension's `PesLibrary`, then each tick calls `PesMatch.step()` and draws. HUD and overlay: `godot/match/hud/`. Sound: `godot/match/audio/`.
 
 Arguments after `--`: `--pes21-root DIR --pes-state DIR` (required), `--pes-image FILE` (default `$PES_EXE`), `--pes-program FILE`,
-`--home TEAM --away TEAM`, `--seed N`, `--home-kit N`, `--away-kit N`, `--edit-save FILE`, `--ball ID`, `--stadium N` (PES's scene cameras stand wrong in another stadium), `--follow MAN`,
+`--home TEAM --away TEAM` (left out with a state in which no match runs: the list of teams opens), `--seed N`, `--home-kit N`, `--away-kit N`, `--edit-save FILE`, `--ball ID`, `--stadium N` (PES's scene cameras stand wrong in another stadium), `--follow MAN`,
 `--debug`.
 
 The older simulation has its own extension class (`GfMatch`) and scene (`match.tscn`); neither takes part here.
