@@ -53,6 +53,32 @@ def replaced():
         return printed, "multiple definition" in twice.stderr
 
 
+def translated_again():
+    """For three lists one after the other (one address more that 1010 asked for, then one nobody asked for), whether 1010's group was translated."""
+    done = []
+
+    def translate_run(exe, run):
+        done.append(run)
+        return [("1000 called\n" if "0x140001000" in build_layer.listed_to_translator else "1000 missing\n", None)]
+
+    def load_translator(exe, held):
+        build_layer.listed_to_translator = held
+
+    out = []
+    kept = build_layer.translate_run, build_layer.load_translator
+    build_layer.translate_run, build_layer.load_translator = translate_run, load_translator
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            for held in ({"0x140001010"}, {"0x140001010", "0x140001000"}, {"0x140001010", "0x140001000", "0x140001020"}):
+                build_layer.hold(frozenset(held))
+                before = len(done)
+                _, result = build_layer.kept_run("", d, "translator", ["140001010"])
+                out.append((len(done) - before, result[0][0]))
+    finally:
+        build_layer.translate_run, build_layer.load_translator = kept
+    return out
+
+
 def main():
     failed = []
 
@@ -71,6 +97,8 @@ def main():
     without = list(build_layer.groups([va for va in addresses if va != middle], wrapped))
     check("one address more changes two units at most", len({tuple(u) for u in units} - {tuple(u) for u in without}) <= 2)
     printed, refused = replaced()
+    check("a group is translated again when an address it asked for is new, and only then",
+          translated_again() == [(1, "1000 missing\n"), (1, "1000 called\n"), (0, "1000 called\n")])
     check("a program's own function takes the place of PES's", printed == ["the program's 1000", "the program's 1010"])
     check("a function defined twice that is not to be replaced does not link", refused)
     check("the ball's step (PES_REPLACE) is one that is replaced", "140876360" in build_layer.replaced_functions())

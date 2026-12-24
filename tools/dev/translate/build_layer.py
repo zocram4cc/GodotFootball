@@ -4,14 +4,16 @@
 Usage: tools/build_pes_layer.sh --exe PES_EXE --out DIR [--jobs N]
 
 DIR/units holds the generated C++ (several functions a file), DIR/obj an object for each, both named by the hash of what they are made
-from. So a second run translates again only when the list, the image or the translator differ, and compiles only the units whose text, headers
-or compiler differ. The generated text holds constants of the user's image: DIR is a build directory, never committed.
+from; DIR/runs keeps the translation of each group of functions with what it asked of the list. So a second run translates only the groups a
+change of the list touches (all of them when the image or the translator differ), and compiles only the units whose text, headers or compiler
+differ. The generated text holds constants of the user's image: DIR is a build directory, never committed.
 """
 import argparse
 import concurrent.futures
 import functools
 import glob
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -46,9 +48,20 @@ def contents(paths):
     return out
 
 
-def headers():
-    """What the generated code includes."""
-    return glob.glob(os.path.join(RUNTIME, "pes_*.hpp")) + glob.glob(os.path.join(RUNTIME, "*.inl"))
+INCLUDE = re.compile(r'^#include "(\w+\.(?:hpp|inl))"', re.M)
+
+
+@functools.lru_cache(None)
+def included(names):
+    """The runtime headers a text that includes names reads, theirs included."""
+    out, todo = set(), set(names)
+    while todo:
+        path = os.path.join(RUNTIME, todo.pop())
+        if path not in out:
+            out.add(path)
+            with open(path) as f:
+                todo |= set(INCLUDE.findall(f.read()))
+    return frozenset(out)
 
 
 def wraps():
@@ -137,6 +150,39 @@ def translate_run(exe, run):
     return out
 
 
+class Asked:
+    """The list as the translator sees it: only `in` (another use of it is an error), and every answer is kept."""
+
+    def __init__(self, held):
+        self.held, self.answers = held, {}
+
+    def __contains__(self, va):
+        self.answers[va] = va in self.held
+        return self.answers[va]
+
+
+def hold(held):
+    global listed
+    listed = held
+
+
+def kept_run(exe, runs_dir, made_by, run):
+    """(name, translate_run's result), from runs_dir if this translator made it and the list still answers what it asked as it did then."""
+    name = digest(made_by, *run) + ".json"
+    path = os.path.join(runs_dir, name)
+    if os.path.exists(path):
+        with open(path) as f:
+            kept = json.load(f)
+        if all((va in listed) == answer for va, answer in kept["asked"].items()):
+            return name, [(text, None) for text in kept["texts"]]
+    asked = Asked(listed)
+    load_translator(exe, asked)
+    result = translate_run(exe, run)
+    if not any(why for _, why in result):
+        put(path, json.dumps({"asked": asked.answers, "texts": [text for text, _ in result]}))
+    return name, result
+
+
 def put(path, text):
     """Writes the file whole or not at all: an interrupted run leaves none that looks finished."""
     with open(path + ".new", "w") as f:
@@ -152,7 +198,8 @@ def translated_units(exe, image, addresses, out, jobs):
     unknown = replaced - set(addresses)
     if unknown:
         raise SystemExit("pes_match replaces functions that are not in the address list: %s" % " ".join(sorted(unknown)))
-    key = digest(image, *addresses, *sorted(wrapped), " ".join(sorted(replaced)), *contents(sources + [LEDGER]))
+    made_by = digest(image, *contents(sources + [LEDGER]))
+    key = digest(made_by, *addresses, *sorted(wrapped), " ".join(sorted(replaced)))
     listing = os.path.join(out, "units.txt")
     if os.path.exists(listing):
         with open(listing) as f:
@@ -170,9 +217,11 @@ def translated_units(exe, image, addresses, out, jobs):
 
     unit(gen_dispatch.text(addresses, gen_dispatch.natives()))  # first: it takes longest to compile
     held = frozenset("0x" + va for va in addresses)
-    with concurrent.futures.ProcessPoolExecutor(jobs, initializer=load_translator, initargs=(exe, held)) as pool:
+    runs_dir, names = os.path.join(out, "runs"), set()
+    with concurrent.futures.ProcessPoolExecutor(jobs, initializer=hold, initargs=(held,)) as pool:
         runs = list(groups(addresses, wrapped))
-        for run, result in zip(runs, pool.map(functools.partial(translate_run, exe), runs)):
+        for run, (name, result) in zip(runs, pool.map(functools.partial(kept_run, exe, runs_dir, made_by), runs)):
+            names.add(name)
             failed += [why for _, why in result if why]
             unit(replaceable("".join(text for text, _ in result if text), replaced))
             originals += [text.replace("\nvoid pes_fn_%s(PesState& s) {" % va, "\nvoid pes_generated_%s(PesState& s) {" % va)
@@ -183,6 +232,8 @@ def translated_units(exe, image, addresses, out, jobs):
     if failed:
         raise SystemExit("%d listed functions cannot be in the layer:\n%s" % (len(failed), "\n".join(failed[:20])))
     unit("".join(originals))  # PES's side of the check build (pes_replace.hpp)
+    for name in set(os.listdir(runs_dir)) - names:
+        os.remove(os.path.join(runs_dir, name))
     put(listing, "\n".join([key] + units) + "\n")
     print("translated %d functions into %d units" % (len(addresses), len(units)), flush=True)
     return units
@@ -199,7 +250,7 @@ def main():
     if not shutil.which(COMPILE[0]):
         raise SystemExit("there is no %s in PATH: the layer is compiled with it" % COMPILE[0])
     exe, out = os.path.abspath(args.exe), os.path.abspath(args.out)
-    for d in ("units", "obj"):
+    for d in ("units", "obj", "runs"):
         os.makedirs(os.path.join(out, d), exist_ok=True)
 
     units = translated_units(exe, made_for, addresses, out, args.jobs)
@@ -209,8 +260,16 @@ def main():
     put(os.path.join(out, "units", units[-1] + ".cc"), native)
 
     compiler = subprocess.run([COMPILE[0], "--version"], capture_output=True, text=True, check=True).stdout
-    built_with = digest(compiler, *COMPILE[1:5], *contents(headers()))
-    objects = {u: "%s-%s.o" % (u, built_with) for u in units}
+
+    def built_with(u):
+        with open(os.path.join(out, "units", u + ".cc")) as f:
+            return with_headers(frozenset(INCLUDE.findall(f.read())))
+
+    @functools.lru_cache(None)
+    def with_headers(names):
+        return digest(compiler, *COMPILE[1:5], *contents(included(names)))
+
+    objects = {u: "%s-%s.o" % (u, built_with(u)) for u in units}
     todo = [u for u in units if not os.path.exists(os.path.join(out, "obj", objects[u]))]
 
     def compile_unit(u):
