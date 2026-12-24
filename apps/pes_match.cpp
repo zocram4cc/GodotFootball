@@ -69,9 +69,9 @@ constexpr uint64_t kImageBase = 0x140000000;
 constexpr uint64_t kTebStackBase = 0x08, kTebStackLimit = 0x10;          // NT_TIB: the thread's stack range
 constexpr uint64_t kGraphRun = 0x141B4F730, kKernelFrame = 0x141B55FB0;  // one run of the frame's job graph; its caller, which readies it first
 constexpr uint64_t kGraphWorkers = 0x78;                                 // graph: how many workers share the next run (0: the caller does it all)
-constexpr uint64_t kFadeTick = 0x141F16540;                              // (fade, xmm1 = seconds)
-constexpr float kFadeStep_s = 1.0f / 60.0f;                              // PES draws at 60 Hz
 constexpr uint64_t kOsArena = 0x3000000000, kOsArenaBytes = 0x100000000;  // import_stubs.json os_arena: what the VirtualAlloc model hands out
+constexpr uint64_t kFadeTick = 0x141F16540;                              // (fade, xmm1 = seconds)
+constexpr float kDrawStep_s = 1.0f / 60.0f;                              // PES draws at 60 Hz
 constexpr unsigned kFrameLimit_s = 20;  // a frame takes milliseconds, the first one reads its pages from the disk: one that takes this long loops
 // PES's file reader: 0x1414A8790 makes a handle for a path; a worker thread reads and unpacks it, which here happens between two frames.
 constexpr uint64_t kReadFile = 0x1414A9280, kUnpackFile = 0x1414A8F10;  // rcx: the handle
@@ -880,14 +880,23 @@ void pes_fn_141489930(PesState& s) {}
 // it, the crowd's cheer 250 ms after a goal among them.
 constexpr uint64_t kClockTicksPerS = 10'000'000, kClockFramesPerS = 60;
 void pes_fn_141B34A30(PesState& s) { s.gpr[RAX] = uint64_t(g_frame) * kClockTicksPerS / kClockFramesPerS; }
-// The match's random numbers start from the clock's milliseconds in these two calls (0x1404357E0, 0x140441FC0), so in PES no two matches are the same. Here they start from the
-// computer's clock, one value a run, or from the one asked for.
+// The match's random numbers start from the clock's milliseconds in these calls, so in PES no two matches are the same: the match's own (0x140441FC0,
+// 0x1404357E0, 0x140504100, 0x14051E400), every player's (0x1406EB670; his kicks scatter by it) and the program's (0x1415870F0). Here the seed is added
+// to the time of the match's frames: the computer's clock, one value a run, or the one asked for. So a second match of a run is another one too.
 uint64_t g_seed = 0;
-constexpr uint64_t kSeedReturns[] = {0x14043581A, 0x1404422A7};
+constexpr uint64_t kSeedReturns[] = {0x14043581A, 0x1404422A7, 0x140504311, 0x14051E501, 0x1406EBAC9, 0x14158713C};
 void pes_generated_141B34AD0(PesState& s);
 void pes_fn_141B34AD0(PesState& s) {
-  if (std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) != std::end(kSeedReturns)) s.gpr[RAX] = g_seed;
-  else pes_generated_141B34AD0(s);
+  const bool seeds = std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) != std::end(kSeedReturns);
+  pes_generated_141B34AD0(s);
+  if (seeds) s.gpr[RAX] += g_seed;
+}
+// The program's generator is made once, long before a state is saved, and every state brings the same one along: the men's condition for the day
+// comes from it. This makes it anew from the seed, as 0x1415870F0 does.
+void SeedProgram() {
+  constexpr uint64_t kSlot = 0x1437066A8;
+  const uint32_t start[] = {uint32_t(g_seed), 362436069, 521288629, 88675123};
+  if (const uint64_t generator = At<uint64_t>(kSlot)) std::memcpy(reinterpret_cast<void*>(generator), start, sizeof start);
 }
 void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
@@ -956,6 +965,18 @@ void Run(const Call& call) {
   std::memcpy(reinterpret_cast<void*>(rsp), &no_return, sizeof no_return);  // where the CPU would push the return address
   pes_dispatch_lookup(call.va).fn(g_state);
   if (g_state.gpr[RSP] != rsp) Die("a call returned with another stack pointer", call.va);
+}
+
+// One frame of PES's. Its drawing (0x141F17B70) ticks the cross-fades; one tick more than PES's would halve them and bare a new scene's first frames.
+// Ticked here: a wipe, which PES holds until its film has played (it does not play in this program; the replay waits for the end), and a fade PES
+// did not draw.
+void RunFrame(const Call& frame) {
+  std::vector<std::pair<int32_t, float>> before;
+  for (uint64_t fade : g_fades) before.emplace_back(At<int32_t>(fade + kFadeState), At<float>(fade + kFadeElapsed_s));
+  Run(frame);
+  for (size_t i = 0; i < g_fades.size(); ++i)
+    if (At<uint64_t>(g_fades[i]) == kWipeVtable || before[i] == std::pair(At<int32_t>(g_fades[i] + kFadeState), At<float>(g_fades[i] + kFadeElapsed_s)))
+      Run({kFadeTick, g_fades[i], g_start.gpr[RDX], kDrawStep_s});
 }
 
 // From the kick-off's state to the last one before a match is taken down (0x15): there its owner takes kLeaveMatch.
@@ -1628,6 +1649,7 @@ int main(int argc, char** argv) {
   bool teams_wait = home != 0;
   bool leaving = false, skip = false, left = false;
   if (!teams_wait && NoMatchStands()) Die("no match runs in this state: name two teams with --home and --away");
+  if (teams_wait) SeedProgram();
   if (teams_wait && !NoMatchStands()) g_answers.push_back(kLeaveMatch);
   for (++g_frame;; ++g_frame) {
     alarm(kFrameLimit_s);
@@ -1651,7 +1673,6 @@ int main(int argc, char** argv) {
     if (leaving) SkipWalkIn();  // PES leaves a match from its kick-off on
     if (leaving && MatchRuns()) g_answers.push_back(kLeaveMatch);
     leaving = leaving && !MatchRuns() && !NoMatchStands();
-    for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
     if (teams_wait && NoMatchStands()) {
       if (!PutTeams(CallPes, home, away, settings)) Die("the install lacks a team, or both");
       StartMatch(CallPes);
@@ -1669,9 +1690,9 @@ int main(int argc, char** argv) {
       return 0;
     }
 #endif
-    Run(frame);
+    RunFrame(frame);
     frame = whole_frame;
-    StepNets(g_state, kFadeStep_s);
+    StepNets(g_state, kDrawStep_s);
     if (g_listens) TellMarks(CallPes), Run({kSoundLoad, 0, 0}), Run({kSoundTick, 0, 0});
     PressContinue();
     Save();
