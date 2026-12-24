@@ -5,8 +5,8 @@ extends Node3D
 ##   [--stadium N] [--weather W] [--time-zone T] [--season S] [--hour H] [--minute M] [--target-y M]
 ##   [--engine-pose DUMP --engine-label LABEL]: poses the skeleton with PES's anime engine output (GF_ENGINE_POSE_DUMP of pes_anime_engine_test)
 ## Each player's look comes from the user's save. --distance moves the camera (default 3.2 m, the
-## whole figure; about 1.5 m frames a kit). The light is the stadium's rig, as match.tscn builds it
-## (PesLighting), with match.gd's defaults. With --team the player is assembled as PES does
+## whole figure; about 1.5 m frames a kit). The light is the stadium's rig, as pes_match.tscn builds it
+## (PesLighting), with its own defaults. With --team the player is assembled as PES does
 ## (kit N, 0 = 1st); without it, the face pack alone.
 
 const CAMERA_DISTANCE_M := 3.2  # default: the whole figure at CAMERA_FOV_DEG, in front of a character facing +Z
@@ -14,7 +14,7 @@ const CAMERA_TARGET_Y := 1.0                    # metres: about chest height of 
 const CAMERA_FOV_DEG := 40.0                     # frames a T-pose (1.54 m arm span) with margin
 const FLOOR_SIZE_M := 6.0                       # ground at y = 0 (Fox and gani root height), for foot contact
 const FLOOR_ALBEDO := Color(0.35, 0.45, 0.3)
-# The light rig's defaults, as match.gd has them: stadium 2, day, fine weather, summer.
+# The light rig's defaults: stadium 2, day, fine weather, summer.
 const LIGHT_STADIUM_ID := 2
 const LIGHT_WEATHER_FINE := 0
 const LIGHT_TIME_DAY := 0
@@ -150,7 +150,7 @@ func _parse_args(raw: PackedStringArray) -> Dictionary:
 	return out
 
 
-# PesLighting finds the WorldEnvironment and Camera3D beside it by name (as in match.tscn) and
+# PesLighting finds the WorldEnvironment and Camera3D beside it by name (as in pes_match.tscn) and
 # configures both, so the viewer lights its character with the same rig as the match.
 func _build_environment(distance_m: float, target_y: float) -> void:
 	var world := WorldEnvironment.new()

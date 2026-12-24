@@ -197,9 +197,9 @@ class CorpusEntry(unittest.TestCase):
         self.assertFalse(bc.entry_is_valid(dict(doc, decode=[[missing, 0x140001000, "0"]])))
 
 
-    def test_the_systems_files_and_the_ledger_are_no_part_of_an_answer(self):
+    def test_the_systems_files_and_the_function_list_are_no_part_of_an_answer(self):
         doc = self.record()
-        files = dict(doc["files"], **{"/etc/ld.so.cache": "of another day", "<repo>/tools/dev/ledger/universe.json": "of another batch"})
+        files = dict(doc["files"], **{"/etc/ld.so.cache": "of another day", "<repo>/tools/dev/translate/function_starts.txt": "of another batch"})
         self.assertTrue(bc.entry_is_valid(dict(doc, files=files)))
 
     def test_a_changed_model_discards_only_the_runs_that_reached_it(self):

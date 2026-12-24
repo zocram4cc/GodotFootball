@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""test_data_tables.py: what the whole pass takes from a data table (gen_translated.pointer_run, guard_count). No image."""
+"""test_data_tables.py: what the whole pass takes from a data table (data_targets.pointer_run, guard_count). No image."""
 import os
 import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import gen_translated as g  # noqa: E402
+import data_targets as g  # noqa: E402
 
 TABLE = 0x143449DB0
 # two functions, a label inside the first, then the next jump table (no gap), then data
