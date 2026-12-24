@@ -40,7 +40,8 @@ FLAGS = ("OF", "SF", "ZF", "CF", "PF")
 
 
 def layer_vas():
-    return ["0x" + va for va in layer_list.read()[1]]
+    """The layer's functions in the game's own code. What the list holds beyond it is the packer's, where a decode runs through data."""
+    return ["0x" + va for va in layer_list.read()[1] if driver.CODE_LO <= int(va, 16) < driver.CODE_HI]
 
 
 def form_of(ins):
