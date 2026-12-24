@@ -65,3 +65,24 @@ The last row carries most of the reduction and has not been read file by file; 3
 - 29 assertions are the same text. The 30th is the slide limit: `slides <= 200` on seed 1000's 3-minute match is `slides <= 133` on its 2-minute match.
 - Measured slides: 4 in the 3-minute match, 5 in the 2-minute one (the length changes the match). The old limit let a counter pass that reported up to 50 contacts per slide; the new one stops it above 26. The absolute limit is lower as well, so the new check is the stricter one.
 - The report and histogram cases read the 2-minute match of seed 1001 (before: 3 and 1 minutes). They assert "not negative" and differences from a base, which no length affects.
+
+### Group 2: forfeit matches
+
+`pes_forfeit_test.cpp`: six live matches become two. One goes from stoppage to stoppage (injury replaced, bench spent and injury left on, seven men, six men); one runs to full time with a card case on each side.
+
+| | before | after |
+|---|---:|---:|
+| gtest seconds, same build and machine | 378.8 | 110.2 |
+| lines | 356 | 323 |
+| cases | 9 | 5 |
+
+| old case | where its assertions are now |
+|---|---|
+| `ASideShortOfTheMinimumEndsTheMatchAtItsNextStoppage` | stoppage match, last step: all four; new: no restart is taken with six men |
+| `ASideAtTheMinimumKeepsPlaying` | stoppage match, HOME with seven: not over, count is seven; full-time match, AWAY with seven through both halves: the match ends by its own final whistle, count is seven |
+| `AnInjuredPlayerIsReplacedWhileASubIsLeft` | stoppage match, first step |
+| `AnInjuredPlayerStaysOnThePitchWhenTheBenchIsUsedUp` | stoppage match, second step, in the stoppage the first one reached |
+| `ARedCardRemovesTheOffenderAndTheSideIsNotForfeited` | full-time match, AWAY: checked for four men sent off instead of one |
+| `AYellowThenRedStillOnThePitchAtFullTimeForfeitsThreeNil` | full-time match, HOME, unchanged |
+
+**What differs for seven men.** The rule is asked when a restart is taken. The old case ran a fixed 900 simulated seconds: 35 restarts, all in the first half. The new ones see 17 restarts (1 with HOME short, 16 with AWAY short: 11 in the first half, 5 in the second). That is fewer samples, but the second half and AWAY were never covered before. The six-men step shows in the same match that a restart does end it.
