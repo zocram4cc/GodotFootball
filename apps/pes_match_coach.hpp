@@ -12,6 +12,7 @@
 //   TEAM tactic N                        advanced instruction N (1 to 4) on or off
 //   TEAM plan N                          preset tactics N (1 to 3)
 //   TEAM change OFF ON                   the man with shirt ON comes from the bench for OFF at the next stoppage
+//   TEAM change #OFF #ON                 the same by their places in the squad, from 0: two men of a team may wear one number
 // and, through PES's game plan, for the preset tactics in use:
 //   TEAM slider support|line|compactness 1..10
 //   TEAM style attack|build-up|area|positioning|defence|containment|pressure 0|1
