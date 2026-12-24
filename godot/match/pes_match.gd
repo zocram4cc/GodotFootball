@@ -2,7 +2,8 @@ extends Node3D
 ## PES's own match: every man, his pose and the ball come from PES's code (PesMatch, apps/pes_match), and this scene draws them. Which 22
 ## men play comes from the match too: a PES player number is his team's number times 100 plus his own.
 ## Args (after `--`): --pes21-root DIR --pes-state DIR [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
-##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers; [--seed N] the same match again
+##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers; [--seed N] the same match again;
+##   [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] the match's length and what follows a draw
 ## [--home-kit N --away-kit N] [--edit-save FILE] [--ball ID] [--stadium N] [--follow MAN (0-24)] [--follow-scale S]
 ## [--camera-pose px,py,pz,fx,fy,fz,fovdeg]: pins the camera there.
 ## --debug: the debug overlay from the start (F3 switches it). F1: the coaches' keys. F2: the next match. Space: ends the walk-in. --next-match "FRAME HOME AWAY": orders it
@@ -188,9 +189,12 @@ func _build_surroundings() -> void:
 						break
 	_setup_lighting()
 
+# What the scene hands on to the match program as it stands.
+const MATCH_OPTIONS: PackedStringArray = ["home", "away", "seed", "minutes", "extra-time", "shoot-out"]
+
 func _start_match() -> bool:
 	var options := PackedStringArray()
-	for option: String in ["home", "away", "seed"]:
+	for option in MATCH_OPTIONS:
 		if args.has(option):
 			options.append_array(["--" + option, str(args[option])])
 	if pes_match.start(library, _program(), args["pes-state"], _image(), options) == OK:

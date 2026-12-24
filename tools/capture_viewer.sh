@@ -2,6 +2,7 @@
 # Renders the viewer on the GPU (gamescope headless) into PNG frames.
 #   PES21_ROOT=... tools/capture_viewer.sh --face ID [--clip NAME] [--frames N] [--out DIR] [-- extra viewer args]
 #   PES21_ROOT=... tools/capture_viewer.sh --scene res://match/pes_match.tscn [--frames N] [--out DIR] [-- scene args]
+# --movie: one film with sound (film.avi) in place of the PNG frames, for whole matches.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -14,7 +15,7 @@ usage() { echo "usage: PES21_ROOT=DIR $0 (--face ID [--clip NAME] | --scene RES)
 [ -n "${PES21_ROOT:-}" ] || usage
 
 face="" clip="" scene=res://viewer/viewer.tscn frames=$DEFAULT_FRAMES out="captures/$(date +%Y%m%d-%H%M%S)"
-extra=()
+extra=() movie=frame.png
 while [ $# -gt 0 ]; do
   case "$1" in
     --face) face=$2; shift 2 ;;
@@ -22,6 +23,7 @@ while [ $# -gt 0 ]; do
     --scene) scene=$2; shift 2 ;;
     --frames) frames=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
+    --movie) movie=film.avi; shift ;;
     --) shift; extra=("$@"); break ;;
     *) usage ;;
   esac
@@ -37,11 +39,11 @@ viewer_args=(--pes21-root "$PES21_ROOT")
 [ -n "$clip" ] && viewer_args+=(--clip "$clip")
 
 gamescope --backend headless -W "$WIDTH" -H "$HEIGHT" -- "$GODOT" --path godot \
-  --write-movie "$out/frame.png" --fixed-fps "$CAPTURE_FPS" --quit-after "$frames" \
+  --write-movie "$out/$movie" --fixed-fps "$CAPTURE_FPS" --quit-after "$frames" \
   "$scene" -- "${viewer_args[@]}" "${extra[@]}" >"$out/godot.log" 2>&1 || true
 
 if ! grep -q "Using Device" "$out/godot.log" || grep -qi "llvmpipe" "$out/godot.log"; then
   echo "GPU check failed (no 'Using Device' line, or llvmpipe): see $out/godot.log" >&2
   exit 1
 fi
-ls "$out"/frame*.png
+ls "$out/${movie%.*}"*."${movie##*.}"
