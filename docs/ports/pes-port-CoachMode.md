@@ -86,6 +86,21 @@ The program computes ahead of the picture as far as the pipe holds, so an order 
 Two orders are for the match: `leave` ends it (`0x1050005`, the menus' word; PES then stands without a match) and `match HOME AWAY` loads the next one
 after that, or at once when there is none. They wait while a match is loading.
 
+**Why a change can wait long (24-12-26).** PES asks at a stoppage whether changes are due (`0x140482210`); it answers yes only for some of them. C, read in the
+instructions, words of the match's record: restart `+0x1554`, reason `+0x1574`, foul kind `+0x1588`.
+
+| stoppage | changes are made |
+|---|---|
+| throw-in (2), goal kick (3) | yes |
+| free kick (5), penalty (6), offside, a goal taken back (`+0x15A5`) | yes |
+| kick-off (1) after a goal | yes, when the reason is 3 or 6 |
+| corner (4) | no |
+| the break | yes, before the second half |
+
+Seen: a throw-in, a goal kick, the kick-off after a goal (behind its replay, 3,480 frames after the ball was in) and the break, all of both sides at once, about 430 to 460 frames after the ball went out (PES's scene lies between). The wait is for
+the first stoppage of the match, and those are rare: 360 frames are a minute of the clock, and in two halves of 17,000 frames the ball went out once and three
+times. Changes asked at 3:00 and 8:00 (frames 2,322 and 4,122) were made at 12:15 (6,105, throw-in) in one match and at 15:55 (7,419, goal kick) in the other.
+
 The frame carries both squads and tactics (`pes::MatchCoach`, `PesMatch.coach()`) for the lists.
 
 ## 6. Keys
