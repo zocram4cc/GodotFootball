@@ -195,5 +195,8 @@ A floating-point fault in the development build means that hidden code was run (
 - **`EC_GOAL_*` makes no sound. It is a timetable (C).** Each cue of `Event_Control.acb` is a track of waits (0x07D1, ms) and marks (0x04E3 with a number, 0x04E5 with a number and a
   text). `EC_GOAL_Z0001`: 41 after 9 s, 42 after 18 s. CRI hands them to `0x14148D3D0` {text `+0x10`, playback `+0x18`, number `+0x20`}, `TellMarks` does it now; `0x1414405D0`
   makes steps of them that `CheckSequenceData` reads. After 41 the chant begins (seen). After 42 the speaker's tree `SA_03` is walked, but nothing of it starts: OPEN.
-- **`CheckElapsedSecBackupEvent` (`0x141457410`)** is behind obfuscated code that can be run but not listed: a match from `idle_snd` reaches it now (0x15536D7C9 in the release build). It is
-  written out from one case asked of the emulator (RE-APPROX, `src/pes/guarded/sound.cpp`).
+- **`CheckElapsedSecBackupEvent` (`0x141457410`)** is behind obfuscated code that the emulator runs. It is written out in `src/pes/guarded/sound.cpp` (RE-APPROX: read off answers, not
+  code): the event comes from `0x141479BF0`, one of another half never counts, and the time is the frames since the record's second frame (`+0x08`) over 54. **It gives the emulator's
+  answer in 348 of 348 cases** (one match, frames 3619 to 8700, every 150; four kinds, three events back, limits 0 to 239 s, at most / at least and their negations).
+  PES's own body, translated (`0x15536D7C9` in the layer list), is not used: in the one call compared it says no at every limit where the emulator says yes from 10 s, and the
+  program crashed in that frame. Which of its pieces is translated wrongly is OPEN.
