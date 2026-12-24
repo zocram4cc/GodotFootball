@@ -29,12 +29,7 @@ A translated function is `void pes_fn_<VA>(PesState& s)`. `PesState` holds the C
 used. Calls into Windows and the C runtime are replaced by small models (`import_stubs.json`, `stubs.json`, and the ones in `apps/pes_match.cpp`).
 Constants of the image are written into the C++, so generated code of the whole frame stays in your build directory.
 
-There are two layers. Do not confuse them:
-
-| layer | where | made | used by |
-|---|---|---|---|
-| committed | `src/pes/translated` | by `gen_translated.py`, checked in | the older simulation, `pesfmt_dump`; `pes_match` uses its runtime headers |
-| whole frame | `build/pes_layer` | from your image at build time | `pes_match` |
+The headers that code needs and the native services behind it (PES's heap) are in `src/pes/translated`.
 
 ## The layer library
 
@@ -104,11 +99,10 @@ the stadium number; both squads and tactics; debug values. It is a plain struct 
 
 ## The Godot scene
 
-`godot/match/pes_match.tscn` with `pes_match.gd` (which extends `match.gd`) builds players, stadium, grass, crowd and ball from your install through
+`godot/match/pes_match.tscn` with `pes_match.gd` builds players, stadium, grass, crowd and ball from your install through
 the extension's `PesLibrary`, then each tick calls `PesMatch.step()` and draws. HUD and overlay: `godot/match/hud/`. Sound: `godot/match/audio/`.
 
 Arguments after `--`: `--pes21-root DIR --pes-state DIR` (required), `--pes-image FILE` (default `$PES_EXE`), `--pes-program FILE`,
 `--home TEAM --away TEAM` (left out with a state in which no match runs: the list of teams opens), `--seed N`, `--home-kit N`, `--away-kit N`, `--edit-save FILE`, `--ball ID`, `--stadium N` (PES's scene cameras stand wrong in another stadium), `--follow MAN`,
 `--debug`.
 
-The older simulation has its own extension class (`GfMatch`) and scene (`match.tscn`); neither takes part here.

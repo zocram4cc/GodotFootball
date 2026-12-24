@@ -751,6 +751,10 @@ void Sound(PesState& s) {  // (listener, context, message)
   if (word == kTick && std::exchange(asked, false)) SendFrom(s, s.gpr[RDX], {kSoundsLoaded});
   s.gpr[RAX] = 0;
 }
+bool OwnSound() {
+  static const bool own = std::getenv("PES_SOUND") != nullptr;
+  return own;
+}
 #ifdef PES_EMULATE
 void PesGuarded(PesState& s, unsigned va) {  // apps of a development build define the functions behind the check that nobody has written out yet with this
   static std::map<unsigned, int> seen;
@@ -771,8 +775,7 @@ PesDispatch Known(uint64_t va) {
 #endif
   if (const auto math = NetMath(va)) return {math};
   if (va == kModeController) return {ModeController};
-  static const bool own = !std::getenv("PES_SOUND");
-  if (va == kSound && own) return {Sound};
+  if (va == kSound && !OwnSound()) return {Sound};
   for (uint64_t skipped : kSkippedListeners)
     if (va == skipped) return {ReturnZero};
 #ifdef PES_EMULATE  // PES_FORGET=ADDRESS: the emulator's own check, functions from there on count as missing
@@ -1420,6 +1423,25 @@ bool MatchStands() {
   return state >= kEntrance && state < kTakesDown && match && Ball() && At<uint64_t>(kMenSlots);
 }
 
+// What PES's sound has done since the last frame; what this one has no room for waits for the next.
+void TellSound(pes::MatchCues& cues) {
+  cues.own = OwnSound();
+  const auto put = [](const std::string& from, auto& to) {
+    if (from.size() < sizeof to) std::strcpy(to, from.c_str());
+    else std::fprintf(stderr, "pes_match: frame %d: too long for the frame: %s\n", g_frame, from.c_str()), to[0] = 0;
+  };
+  std::deque<SoundEvent>& events = SoundEvents();
+  for (cues.count = 0; cues.count < pes::MatchCues::kMost && !events.empty(); events.pop_front()) {
+    const SoundEvent& from = events.front();
+    pes::MatchCue& to = cues.cue[cues.count++] = {.handle = from.handle, .value = from.volume, .ms = from.ms, .kind = pes::MatchCue::Kind(from.kind)};
+    put(from.name, to.name);
+    for (size_t i = 0; i < from.labels.size() && i < std::size(to.label); ++i) put(from.labels[i].second, to.label[i]);
+  }
+  cues.banks = 0;
+  for (const std::string& bank : OpenSoundBanks())
+    if (cues.banks < pes::MatchCues::kBanks) put(bank, cues.bank[cues.banks++]);
+}
+
 void Send(int number) {
   static pes::MatchFrame frame{.magic = pes::kMatchFrameMagic};
   if (!MatchStands()) return;
@@ -1431,6 +1453,7 @@ void Send(int number) {
   ReadPopups(frame.popups);
   ReadDebug(g_files.Report(), frame.debug);
   g_files.TellCuts(frame.cuts);
+  TellSound(frame.cues);
   const uint64_t replay = ReplayOnScreen();
   // The replay's view is up one frame before its camera and people hold a picture; PES's wipe covers that frame. The last one stays.
   if (replay && !At<uint64_t>(At<uint64_t>(replay + kReplayMen) + kReplayManBones)) {
@@ -1612,7 +1635,7 @@ int main(int argc, char** argv) {
     Run(frame);
     frame = whole_frame;
     StepNets(g_state, kFadeStep_s);
-    if (std::getenv("PES_SOUND")) Run({kSoundLoad, 0, 0}), Run({kSoundTick, 0, 0});
+    if (OwnSound()) Run({kSoundLoad, 0, 0}), Run({kSoundTick, 0, 0});
     PressContinue();
     Save();
     g_frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();

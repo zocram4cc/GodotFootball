@@ -1,13 +1,26 @@
-extends "res://match/match.gd"
+extends Node3D
 ## PES's own match: every man, his pose and the ball come from PES's code (PesMatch, apps/pes_match), and this scene draws them. Which 22
 ## men play comes from the match too: a PES player number is his team's number times 100 plus his own.
 ## Args (after `--`): --pes21-root DIR --pes-state DIR [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
 ##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers; [--seed N] the same match again
-## [--home-kit N --away-kit N] [--edit-save FILE] [--ball ID] [--stadium N] [--follow MAN (0-24)] [--follow-scale S] [--camera-pose ...] as match.gd.
+## [--home-kit N --away-kit N] [--edit-save FILE] [--ball ID] [--stadium N] [--follow MAN (0-24)] [--follow-scale S]
+## [--camera-pose px,py,pz,fx,fy,fz,fovdeg]: pins the camera there.
 ## --debug: the debug overlay from the start (F3 switches it). F1: the coaches' keys. F2: the next match. Space: ends the walk-in. --next-match "FRAME HOME AWAY": orders it
 ## then, for tests and captures. --coach-log FILE: where the match writes the coaches' orders
 ## (else user://coach_orders.txt); --coach-play FILE: gives such a file's orders again.
 
+const TICK_S := 1.0 / 54.0      # one of PES's logic frames
+# ponytail: PES picks the default ball from the user's settings
+# (pes-re-officials-ball.md 1); ball001, the first vanilla ball, until that is read.
+const DEFAULT_BALL_ID := 1
+const BALL_PACK_FORMAT := "Asset/model/ball/ball%03d/#Win/ball.fpk"
+const PITCH_SURROUND_M := 120.0
+# Only used when the install ships no such stadium: a mid green mean of the
+# common turf map (docs/re/pes-re-pitch-grass.md 5.3).
+const PITCH_SURROUND_ALBEDO := Color(0.22, 0.42, 0.18)
+const FACE_DIR := "Asset/model/character/face/real/"
+const FOLLOW_OFFSET := Vector3(4.0, 2.2, 6.0)  # inspection camera, metres from the followed player
+const FOLLOW_TARGET_HEIGHT_M := 1.0
 const DEFAULT_PROGRAM := "res://../build/apps/pes_match"
 const TEAM_ID_FACTOR := 100
 const PLAYERS := 22  # then the referee and his two assistants
@@ -21,7 +34,15 @@ const CURTAIN_LAYER := 80  # above PES's HUD, below our own lists
 const COACH_LOG := "user://coach_orders.txt"
 const MAX_LAG_TICKS := 3  # a slower machine plays slower; it does not try to catch up
 
+var args := {}
+var library: PesLibrary
 var pes_match: PesMatch
+var players: Array[Node3D] = []
+var ball: Node3D
+var _skeletons: Array[Skeleton3D] = []
+var _camera: Camera3D
+var _fixed_pose := false
+var _accumulator := 0.0
 var _nets: Array[ArrayMesh] = []  # the goal at -x first
 var _stadium_parts: Array[Node3D] = []  # stadium, pitch, crowd: hidden while a scene plays in a set of its own
 var _stadium_for: Array = []  # what they were built from: _surroundings()
@@ -385,3 +406,70 @@ func _build_player(i: int) -> Node3D:
 		if not mates.is_empty():
 			body = PesCharacterBuilder.new().build_player(library, team, kit, mates[i % mates.size()], number, print_name, keeper)
 	return body
+
+func _set_fixed_camera() -> void:
+	if not args.has("camera-pose"):
+		return
+	var v := PackedFloat64Array()
+	for s: String in String(args["camera-pose"]).split(","):
+		v.append(float(s))
+	if v.size() >= 7:
+		_camera.look_at_from_position(Vector3(v[0], v[1], v[2]),
+				Vector3(v[0], v[1], v[2]) + Vector3(v[3], v[4], v[5]), Vector3.UP)
+		_camera.fov = v[6]
+		_fixed_pose = true
+
+func _setup_lighting() -> void:
+	$PesLighting.setup(library, _stadium_id(), int(args.get("weather", 0)), int(args.get("time-zone", 0)), int(args.get("season", 0)), int(args.get("hour", -1)), int(args.get("minute", 0)))
+
+func _build_ball() -> bool:
+	ball = PesModelBuilder.new().build_model(library, BALL_PACK_FORMAT % int(args.get("ball", DEFAULT_BALL_ID)), "")
+	if ball == null:
+		push_error("ball model missing")
+		return false
+	add_child(ball)
+	return true
+
+# PES's own stadium: its scene, its pitch, both goals with their nets and the
+# corner flags, each model where PES's fox2 places it (pes::LoadStadiumScene).
+# The builder fails only when the install has no such stadium.
+func _build_stadium() -> void:
+	var stadium_id := _stadium_id()
+	var stadium: Node3D = PesModelBuilder.new().build_stadium(library, stadium_id, int(args.get("weather", 0)), int(args["home-team"]))
+	if stadium == null:
+		push_error("stadium %d missing from this install; fallback plane drawn" % stadium_id)
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(PITCH_SURROUND_M, PITCH_SURROUND_M)
+		var grass := StandardMaterial3D.new()
+		grass.albedo_color = PITCH_SURROUND_ALBEDO
+		plane.material = grass
+		var ground := MeshInstance3D.new()
+		ground.mesh = plane
+		add_child(ground)
+		return
+	add_child(stadium)
+
+# One PES face per GF slot, in folder order: real/<team><NN>.
+# ponytail: squad order and shirt numbers are not read yet (PES team/squad db).
+func _team_faces(team: int) -> Array[int]:
+	var faces: Array[int] = []
+	var prefix := FACE_DIR + str(team)
+	for path: String in library.list(prefix):
+		var id := int(path.trim_prefix(FACE_DIR).get_slice("/", 0))
+		if path.ends_with("/face.fpk") and not faces.has(id):
+			faces.append(id)
+	faces.sort()
+	return faces
+
+func _parse_args(raw: PackedStringArray) -> Dictionary:
+	var out := {}
+	var i := 0
+	while i < raw.size():
+		var key := raw[i].trim_prefix("--")
+		if i + 1 < raw.size() and not raw[i + 1].begins_with("--"):
+			out[key] = raw[i + 1]
+			i += 2
+		else:
+			out[key] = true
+			i += 1
+	return out

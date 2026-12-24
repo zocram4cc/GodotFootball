@@ -18,7 +18,6 @@ picture you claim) are in [AGENTS.md](../AGENTS.md).
 | a PES function rewritten by hand | `src/pes/<topic>/` (`ball_flight` is the example) |
 | the translator and the layer build | `tools/dev/translate/`, `tools/build_pes_layer.sh` |
 | capturing a running PES | `tools/dev/rendezvous/` |
-| the older simulation (not developed further) | `src/sim/`, `apps/gfsim_run.cpp` |
 
 How PES itself does something: [re/README.md](re/README.md). What was built here and what it left open: [ports/README.md](ports/README.md).
 
@@ -107,5 +106,4 @@ without `PES21_ROOT` / `PES_EXE`.
 | hand-written PES functions | `pes_ball_flight_check`, `pes_match_check` (above) |
 | every commit | `ctest --test-dir build -R repo_pii_scan` (no personal data, no machine paths, no PES files) |
 
-The whole suite (`ctest --test-dir build`) takes hours; the landing gate and its cheaper tiers are in [tools/dev/README.md](../tools/dev/README.md).
-Failures already known are listed in the newest day log in `tasks/`.
+The whole suite is `ctest --test-dir build`.

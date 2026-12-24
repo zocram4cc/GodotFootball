@@ -76,11 +76,11 @@ TEST(PesSoundBank, ACueLeadsToItsWaveAfterItsDelay) {
   const auto waves = bank.Cue("KICK", 0);
   ASSERT_EQ(waves.size(), 1u);
   EXPECT_EQ(waves[0].delay_ms, 100);
-  const auto pcm = pes::DecodeHca(waves[0].hca, &error);
-  ASSERT_TRUE(pcm) << error;
-  EXPECT_EQ(pcm->rate, 48000);
-  EXPECT_EQ(pcm->channels, 1);
-  EXPECT_EQ(pcm->samples.size(), 1024u - 128u);  // a block, less the encoder's delay
+  pes::HcaWave wave;
+  ASSERT_TRUE(wave.Open(waves[0].hca, &error)) << error;
+  EXPECT_EQ(wave.rate, 48000);
+  EXPECT_EQ(wave.channels, 1);
+  EXPECT_EQ(wave.frames, 1024 - 128);  // a block, less the encoder's delay
 }
 
 TEST(PesSoundBank, TheMixerTakesTheCuesVolumeItsCategoryAndItsBus) {
