@@ -26,23 +26,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import buildcache  # noqa: E402
 import driver  # noqa: E402
+import layer_list  # noqa: E402
 import xlate  # noqa: E402
 
-UNIVERSE = os.path.join(driver.REPO, "tools", "dev", "ledger", "universe.json")
 MAIN_CPP = os.path.join(HERE, "insn_check_main.cpp")
 # Control flow and system instructions: no register-level effect a straight-line comparison can show, or not repeatable.
 NOT_COMPARED = re.compile(r"^(j\w+|call|ret|loop\w*|int3|int|hlt|rdtscp?|ud2|syscall|pause|prefetch(?!w)\w+|xgetbv|in|out\w*|"
                           r"ins\w*|iretd?|retf\w*|wait|f\w+)$")
-# Functions outside the ledger that a frame reaches and that hold forms no in-scope function has (CPUID, STMXCSR, LDMXCSR).
+# Forms no listed function has (CPUID, STMXCSR, LDMXCSR).
 EXTRA_VAS = ["0x14016C140", "0x1422D2470", "0x1422D272C"]
 SHIFTS = ("shl", "shr", "sar", "rol", "ror", "rcl", "rcr", "shld", "shrd", "sal")
 FLAGS = ("OF", "SF", "ZF", "CF", "PF")
 
 
-def in_scope_vas():
-    with open(UNIVERSE) as f:
-        rows = json.load(f)["functions"]
-    return sorted("0x" + va.upper() for va, row in rows.items() if row.get("scope") == "in")
+def layer_vas():
+    """The layer's functions in the game's own code. What the list holds beyond it is the packer's, where a decode runs through data."""
+    return ["0x" + va for va in layer_list.read()[1] if driver.CODE_LO <= int(va, 16) < driver.CODE_HI]
 
 
 def form_of(ins):
@@ -188,7 +187,7 @@ def main():
     ap.add_argument("--cxx", default="g++")
     args = ap.parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
-    samples, counts = group(args.image, cached_scan(args.image, in_scope_vas() + EXTRA_VAS, args.out_dir))
+    samples, counts = group(args.image, cached_scan(args.image, layer_vas() + EXTRA_VAS, args.out_dir))
     img = xlate.Image(args.image)
     skipped, missing, codes, table = collections.Counter(), {}, [], []
     for form in sorted(samples, key=lambda f: (f[0], f[1])):

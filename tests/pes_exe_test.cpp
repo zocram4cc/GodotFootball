@@ -10,6 +10,7 @@
 #include "pes/mtar.hpp"
 #include "pes/strcode.hpp"
 #include "pes/vfs.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
@@ -63,13 +64,7 @@ TEST(PeImage, RejectsNonPe) {
 // motionNo indexes the game's motion name table (docs/re/pes-re-animselect.md
 // 1), read from the user's own PES2021.exe.
 TEST(ExeInstall, MotionNamesNameEveryBodyClip) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto pe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(pe) << err;
+  REQUIRE_INSTALL(pe, "PES21_ROOT not set");
   auto names = pes::MotionNames(*pe, vfs, &err);
   ASSERT_TRUE(names) << err;
   ASSERT_FALSE(names->empty());

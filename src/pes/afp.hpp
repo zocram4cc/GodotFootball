@@ -110,12 +110,21 @@ struct Glyph {
   int width = 0, height = 0, left = 0, top = 0, advance = 0;  // top: above the base line
   std::vector<uint8_t> coverage;                              // 0 to 255, width * height
 };
+// A text may carry colours: the byte 0x11, 'c' and eight hexadecimal digits, RRGGBBAA, colour what follows. INF: read off the names of the install's
+// players ("fc94afFF" before "Pink Fluffy Leader"); PES's own reader of the tag is not decoded.
+struct Run {
+  std::string text;
+  std::optional<Colour> colour;  // none: the text's own
+};
+std::vector<Run> Runs(const std::string& text);
+std::string Plain(const std::string& text);  // without the tags
+
 class Font {
  public:
   static std::optional<Font> Load(std::span<const uint8_t> file, std::string* error);
   std::optional<Glyph> Find(uint32_t utf8) const;  // the character's UTF-8 bytes, the last one lowest
   static std::vector<uint32_t> Characters(const std::string& text);
-  int Width(const std::string& text) const;  // the sum of the advances
+  int Width(const std::string& text) const;  // the sum of the advances, tags left out
 
  private:
   std::vector<uint8_t> data_;

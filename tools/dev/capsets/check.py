@@ -6,7 +6,6 @@ A broken oracle link is a symlink named mem.bin (an oracle directory's link to a
 captures of sets marked gone (documented, not on disk) are counted apart. The exit status is 0 for any report.
 
 Usage: check.py [--registry PATH] [--root DIR]... [--maxdepth 4] [--list]
-Gate: tools/dev/gate.sh runs it as a fast step.
 """
 import argparse
 import os

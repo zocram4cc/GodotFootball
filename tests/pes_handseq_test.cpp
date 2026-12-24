@@ -9,6 +9,7 @@
 #include "pes/exe.hpp"
 #include "pes/handseq.hpp"
 #include "pes/vfs.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
@@ -91,13 +92,7 @@ TEST(HandSequence, PoseIndexIsTheUpperCaseSortOfTheHandClips) {
 // on assistant_idle_0_point_f090, a linesman pointing with his flag, so not
 // only on clips named *flag*).
 TEST(HandSequenceInstall, FlagGripOnlyOnLinesmanFlagClips) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto pe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(pe) << err;
+  REQUIRE_INSTALL(pe, "PES21_ROOT not set");
   auto motions = pes::MotionNames(*pe, vfs, &err);
   ASSERT_TRUE(motions) << err;
   auto hands = pes::LoadHandSequences(vfs, &*pe, &err);
@@ -123,13 +118,7 @@ TEST(HandSequenceInstall, FlagGripOnlyOnLinesmanFlagClips) {
 // whose own hand records are that fallback's timelines. The game's live
 // durations equal each timeline's last end frame / 30.
 TEST(HandSequenceInstall, FallbacksResolveThroughSequenceinfo) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto pe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(pe) << err;
+  REQUIRE_INSTALL(pe, "PES21_ROOT not set");
   auto hands = pes::LoadHandSequences(vfs, &*pe, &err);
   ASSERT_TRUE(hands) << err;
   constexpr size_t FALLBACK_ENTRIES = 17;

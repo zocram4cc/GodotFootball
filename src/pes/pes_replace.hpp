@@ -16,7 +16,8 @@ struct Written {  // memory a function writes for its caller
 
 // The check build (target pes_match_check): PES's function and ours one after the other on the same state. They have to leave the same
 // memory and the registers a caller relies on; PES's may write nothing but `written` and its own stack. The match goes on with ours.
-void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written);
+void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written,
+                   int answer_bytes = 0);
 uint64_t ReplacedDiffer();  // the calls so far that left something else
 
 }  // namespace pes
@@ -26,7 +27,12 @@ uint64_t ReplacedDiffer();  // the calls so far that left something else
 #define PES_REPLACE(va, ours, ...)       \
   void pes_generated_##va(PesState& s);  \
   void pes_fn_##va(PesState& s) { pes::CheckReplaced(s, #va, pes_generated_##va, ours, {__VA_ARGS__}); }
+// As above, for a function whose caller reads that many bytes of rax.
+#define PES_REPLACE_ANSWERS(va, ours, bytes, ...) \
+  void pes_generated_##va(PesState& s);           \
+  void pes_fn_##va(PesState& s) { pes::CheckReplaced(s, #va, pes_generated_##va, ours, {__VA_ARGS__}, bytes); }
 #else
 #define PES_REPLACE(va, ours, ...) \
   void pes_fn_##va(PesState& s) { ours(s); }
+#define PES_REPLACE_ANSWERS(va, ours, bytes, ...) PES_REPLACE(va, ours)
 #endif

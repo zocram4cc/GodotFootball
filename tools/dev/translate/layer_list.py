@@ -4,7 +4,7 @@
 One address a line (hex, sorted, each once) after a `# image` line: the hash of the image the addresses are of. They are no use for
 another one, so every reader compares it (check_image).
 
-Usage: layer_list.py --exe PES_EXE LAYER_DIR...   adds every LAYER_DIR/*/pes_fn_<VA>.cpp (more.py's and gen_translated.py --whole's output)
+Usage: layer_list.py --exe PES_EXE LAYER_DIR...   adds every LAYER_DIR/*/pes_fn_<VA>.cpp (more.py's output)
 """
 import argparse
 import fcntl

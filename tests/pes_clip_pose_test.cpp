@@ -27,9 +27,7 @@ pesrig::Rig TestRig() {
   pesrig::Rig rig;
   std::vector<std::string> names;
   for (const auto& n : pesrig::RigNodeNames()) {
-    pesrig::RigBone b;
-    b.gfName = n.gfName;
-    b.pesBone = n.pesBone;
+    pesrig::RigBone b{.gfName = n.gfName, .pesBone = n.pesBone};
     int parent = -1;
     for (size_t i = 0; i < names.size(); ++i)
       if (names[i] == n.gfParent) parent = int(i);
@@ -44,19 +42,11 @@ pesrig::Rig TestRig() {
 pes::Quat AboutY(float rad) { return {0, std::sin(rad / 2), 0, std::cos(rad / 2)}; }
 
 pes::GaniSegment QuatTrack(std::vector<uint32_t> frames, std::vector<pes::Quat> keys) {
-  pes::GaniSegment s;
-  s.type = pes::GANI_QUAT;
-  s.frames = std::move(frames);
-  s.quats = std::move(keys);
-  return s;
+  return pes::GaniSegment{.type = pes::GANI_QUAT, .frames = std::move(frames), .quats = std::move(keys)};
 }
 
 pes::GaniSegment VecTrack(std::vector<uint32_t> frames, std::vector<pes::Vec4> keys) {
-  pes::GaniSegment s;
-  s.type = pes::GANI_VECTOR3;
-  s.frames = std::move(frames);
-  s.vecs = std::move(keys);
-  return s;
+  return pes::GaniSegment{.type = pes::GANI_VECTOR3, .frames = std::move(frames), .vecs = std::move(keys)};
 }
 
 // Units 0 (RIG_ROOT: quat + position), 1 (mover: quat + position), 2 (dsk_hip quat).
@@ -249,9 +239,8 @@ pesrig::Rig ThighRig() {
 // vector reflects as (x, -y, -z): a turn about the sagittal axis keeps its sign, the others flip.
 TEST(MirrorPose, SwapsEachLimbWithItsPartnerAndReflectsItsRotation) {
   const pesrig::Rig rig = ThighRig();
-  pesrig::ClipPose pose;
-  pose.local = {{0, 0, 0, 1}, {0.0f, 0.6f, 0.0f, 0.8f}, {0.6f, 0.0f, 0.0f, 0.8f}};
-  pose.bodyPosition = {0.5f, 1.0f, 2.0f};
+  pesrig::ClipPose pose{.bodyPosition = {0.5f, 1.0f, 2.0f},
+      .local = {{0, 0, 0, 1}, {0.0f, 0.6f, 0.0f, 0.8f}, {0.6f, 0.0f, 0.0f, 0.8f}}};
   const auto m = pesrig::MirrorPose(pose, pesrig::MirrorPartners(rig));
   ExpectQuat(m.local[1], {0.6f, 0.0f, 0.0f, 0.8f});   // left takes the right's turn about x
   ExpectQuat(m.local[2], {0.0f, -0.6f, 0.0f, 0.8f});  // right takes the left's turn about y, reversed
@@ -264,10 +253,8 @@ TEST(MirrorPose, SwapsEachLimbWithItsPartnerAndReflectsItsRotation) {
 TEST(MirrorPose, MirroringTwiceGivesBackThePose) {
   const pesrig::Rig rig = ThighRig();
   const auto partners = pesrig::MirrorPartners(rig);
-  pesrig::ClipPose pose;
-  pose.bodyRotation = {0.1f, 0.2f, 0.3f, 0.9f};
-  pose.bodyPosition = {0.5f, 1.0f, 2.0f};
-  pose.local = {{0.1f, 0.2f, 0.3f, 0.9f}, {0.0f, 0.6f, 0.0f, 0.8f}, {0.6f, 0.0f, 0.0f, 0.8f}};
+  pesrig::ClipPose pose{.bodyRotation = {0.1f, 0.2f, 0.3f, 0.9f}, .bodyPosition = {0.5f, 1.0f, 2.0f},
+      .local = {{0.1f, 0.2f, 0.3f, 0.9f}, {0.0f, 0.6f, 0.0f, 0.8f}, {0.6f, 0.0f, 0.0f, 0.8f}}};
   const auto back = pesrig::MirrorPose(pesrig::MirrorPose(pose, partners), partners);
   ExpectQuat(back.bodyRotation, pose.bodyRotation);
   EXPECT_FLOAT_EQ(back.bodyPosition.x, pose.bodyPosition.x);

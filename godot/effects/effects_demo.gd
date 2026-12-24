@@ -78,7 +78,7 @@ func _parse_args(raw: PackedStringArray) -> Dictionary:
 
 
 # The match's lighting rig: PesLighting finds the WorldEnvironment and Camera3D beside it by
-# name (as in match.tscn) and configures both, as the viewer does.
+# name (as in pes_match.tscn) and configures both, as the viewer does.
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
 	world.name = "WorldEnvironment"

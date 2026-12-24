@@ -1,6 +1,6 @@
 # The library of a whole PES frame, from one command
 
-`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (70,027 on 24-12-26),
+`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (70,719 on 24-12-26),
 translated to C++ from the user's own image and compiled. The library and the C++ hold constants of that image: they stay in a build directory.
 
 ```
@@ -155,7 +155,50 @@ advertising boards); 131 functions more were needed for that.
 minutes), no function missing, no stop. Another match, saved shortly before its end at 2:4, ends in owner state 0x11 and stays there, as nobody is there to
 leave it (`0x1050005`).
 
-A draw here goes straight to the shoot-out (period 9, owner state 0x14), and there that run stood still in step 3 for 150,000 frames. Read in the
-instructions: step 2 (`0x141FD0EF0`) sends `0x105002B`; step 3 waits for the byte `+0x168` that `0x140A6B450` sets, reached by the owner's answer to
-`0x105002F` (`0x141FD9A80`, which acts only while the owner's `+0xD9` is 1). The menus' choice of the kickers, so `pes_match` answers it now. INF: no run
-has reached that place since; the shoot-out itself is OPEN.
+A draw here goes straight to the shoot-out (period 9, owner state 0x14): PES asks for the kickers with `0x105002B` and goes on at `0x105002F`, which
+`pes_match` answers. From a state shortly before that whistle the release build plays the shoot-out to its end (11,358 frames, the same as the development
+build) and stops in owner state 0x11.
+
+Two other teams from the state without a match (743 against 757, seed 0), release build: both halves to the whistle, 1:1. The 51,157 frames up to
+the shoot-out's question are those of the development build with the older layer, except `frame_ms` and the commit; that build was one from before the
+question was answered, and waits there. 721 against 749 kicks off and plays.
+
+## One match after another, 24-12-26
+
+The orders `leave` and `match HOME AWAY` (`pes-port-CoachMode.md` 5) take the match down and load the next. Two things stood in the way, both only after a
+match that PES had loaded itself:
+
+- A crash in state 0x15 step 8 (`0x1403AD440`). Strings of the match's sounds come from the pool entries `pes_match` answers from its own heap, and are given
+  back at `0x14038E6F0`, PES's allocator, whose cache of free blocks then held blocks of ours. That entry now returns them to the heap they are from.
+- No frames of the second match. The ball was looked for by its type in the 0x400 bytes behind the match's camera listener, and lay there only as a neighbour
+  on the heap. It is in the object the listener points to at `+0x40`, at `+0x118` (seen in the captured match and in two loaded ones).
+
+A state saved with an older program (those of 23-12-26 up to 22:40) cannot load another match: its owner waits in state 0xB step 3 for the lists of PES's
+two file threads to be empty (`0x14149ACB0`; `+0x50` of the thread counts, `+0x48` is the list's head). `pes_match` did not yet take out what it had read, so
+such a state brings hundreds of files that are long gone; all else that step asks for is ready. With both lists emptied by `set` lines in its `start.txt` (each
+writes 4 bytes: a pointer needs two) the next match loads and kicks off. A capture left now after 400 frames has no such rest and loads the next match as well.
+
+Checked in one run of the release build from the state without a match (seed 0): 743 against 757, 1:1, the shoot-out to its end (owner state 0x11 at frame
+67,860), `leave`, `match 721 749`, their kick-off and play. No function was missing.
+
+The second leaving in one run ended in a call to address 0 (`0x1408CCA30`, the destructor of `match::mob::PropMain`, whose child had a vtable word of 0). Cause:
+the setter written by hand for `0x14042BBF0` stored `match::BallControl` in the record listener without counting itself as a holder (`+8` of the object), while
+the listener's destructor `0x14042B8E0` gives it back. Six holders gave back, five had been counted: the first leaving freed the block twice, our heap then
+handed it out twice, and the next match's prop and another object shared it. The setter now does what its readable sibling `0x14042BC10` does. For any other
+function written by hand that keeps a pointer: look in the destructor whether it is given back.
+Checked: three matches (757-721, 758-721, 759-721, seed 0) loaded, played for about 330 frames and left in one run, development and release build, ending in
+owner state 0; their frames are the same. No block of our heap was freed twice in it (before: one at each leaving).
+
+Read for the same mistake, 24-12-26: every 8-byte store in `src/pes/guarded/` and `apps/pes_match*.cpp`. No other one keeps a counted object as far as the code
+says: the rest are tables, plain memory (`0x141888DB0`, `0x141A0BEA0`), a value (`0x140A57160`) and an owner pointer in a part of that owner (`0x141453F30`,
+`0x14144C330`). Those two are parts of the object whose constructor (`0x14144C810`)
+hands them itself, as it does to the readable part `0x14144C1A0`, which stores it without a count;
+the object's destructor `0x14144C8C0` calls the empty `0x141794410` for both. Objects PES builds from several handwritten pieces were not followed.
+
+A saved state keeps the counts of the program that loaded its match. `states/draw`, `kickoff`, `kick`, `kick757`, `shootout` and `shootout2` were saved before the count above
+was right: their `match::BallControl` (match `+0x7B0`) says 5 holders, the captured match's says 6. Leaving their match still frees it twice, and the
+leaving after that stops on the call to 0 (seen from `draw`: shoot-out to its end, 758-721, leave). With the count set to 6 by a line `set ADDRESS 6` in the state's
+`start.txt` the same run frees no block twice and leaves both matches.
+
+With a match the current program loads itself it does not happen. One run of the release build from the state without a match (seed 0, a temporary check of our heap
+for blocks freed twice): 743-757 to the end of its shoot-out, 758-721, 759-721, all three left; no block freed twice, no stop.

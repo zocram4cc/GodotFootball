@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import build_layer  # noqa: E402
 import driver  # noqa: E402
-import gen_translated  # noqa: E402
+import data_targets  # noqa: E402
 import layer_list  # noqa: E402
 import xlate  # noqa: E402
 
@@ -28,7 +28,7 @@ def walk(image, todo, found, held):
     while todo:
         while todo:
             va = todo.pop()
-            if va in found or va in held or va in gen_translated.NEVER_TRANSLATED:
+            if va in found or va in held or va in data_targets.NEVER_TRANSLATED:
                 continue
             # Conditional tail jumps count in plain code only: the packer's bodies are full of branches never taken.
             calls = driver.direct_transfers(image, va, conditional=int(va, 16) < driver.CODE_HI)
@@ -41,7 +41,7 @@ def walk(image, todo, found, held):
             todo += ["0x%X" % t for m, t, own in calls or () if (m == "CALL" or not own) and any(lo <= t < hi for lo, hi in CODE)]
         fresh = found - scanned
         scanned |= fresh
-        todo = ["0x%X" % t for va in fresh for t in gen_translated.data_targets(image, int(va, 16))]
+        todo = ["0x%X" % t for va in fresh for t in data_targets.data_targets(image, int(va, 16))]
 
 
 def packed_targets(image, text):
@@ -63,7 +63,7 @@ def closure(image, vas, held):
     data = [va for va in vas if not any(lo <= int(va, 16) < hi for lo, hi in CODE)]
     if data:
         raise SystemExit("no code of the image lies at %s" % " ".join(data))
-    found, chased, todo = set(), 0, set(vas)
+    found, loaded, chased, todo = set(), set(), 0, set(vas)
     build_layer.load_translator(image, held)
     while todo and chased < CHASED_MAX:
         before = set(found)
@@ -74,13 +74,16 @@ def closure(image, vas, held):
             if why:  # a decoy, or a piece the translator lacks: left out, so a match that reaches it stops there by name
                 print("left out, does not translate: " + why, file=sys.stderr)
                 found.discard(va)
+            elif va in loaded and va not in vas and "/*UNHANDLED " in text:
+                found.discard(va)  # a decoy among the packer's constants: an instruction PES's code does not have. A run that enters it names it.
             else:
                 todo |= packed_targets(image, text) - found - held
+                loaded |= todo
         chased += len(todo)
     if todo:
         print("%d packed addresses not followed: more than %d of them" % (len(todo), CHASED_MAX), file=sys.stderr)
     for va in vas:
-        if va in gen_translated.NEVER_TRANSLATED:
+        if va in data_targets.NEVER_TRANSLATED:
             print("left out, a model of the translator stands for it (stubs.json): " + va, file=sys.stderr)
         elif va not in found and va not in held:
             print("left out, there is no function at " + va, file=sys.stderr)

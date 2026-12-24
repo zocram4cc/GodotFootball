@@ -22,6 +22,7 @@ vec4 pes_sky_light(vec3 view_normal, mat4 inv_view) {
 	return vec4(max(vec3(dot(v, pes_ambient_r * v), dot(v, pes_ambient_g * v), dot(v, pes_ambient_b * v)), 0.0), 1.0);
 }
 
+#ifndef PES_OWN_LIGHT
 // PES's Fresnel is a table (g_lut1) that is not found; Schlick stands in for it.
 void light() {
 	float T = BACKLIGHT.r;
@@ -52,3 +53,4 @@ void light() {
 	float F = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(H, LIGHT), 0.0, 1.0), 5.0);
 	SPECULAR_LIGHT += min(LIGHT_COLOR * F * D * vis * sNdotL * 0.25 * BACKLIGHT.g * tint.rgb * ATTENUATION, vec3(1e4));
 }
+#endif

@@ -4,7 +4,7 @@ PES 2021's football match, running on Linux and drawn by the Godot engine.
 
 The match itself (players, ball, referee, team tactics, cameras) is PES's own code, translated from your copy of the game into C++ and run as a
 program of its own. Godot reads each frame from that program and draws it with PES's models, textures, animations and sounds, read straight from your
-PES install. No PES file is in this repository. It does hold C++ translated from PES functions (`src/pes/translated`) and reverse-engineering reports
+PES install. No PES file is in this repository. It does hold reverse-engineering reports
 that quote PES values (`docs/re/`).
 
 **This is a developer build, not a game.** A match starts from memory captured in a running PES, and so far only the project's own capture setup has
@@ -29,14 +29,13 @@ made such a capture. You can build everything, but without a capture you cannot 
 - Sound: footsteps, chants, announcer, commentary and player voices are missing; five special-cheer sound banks do not load; the foul, offside,
   half-time and full-time whistles are connected but have not been heard.
 - The translated code is correct but not readable. Only the ball's flight has been rewritten by hand (`src/pes/ball_flight`).
-- Some tests of the older simulation (below) fail.
 
 ## What you need
 
 - Linux x86_64 and a GPU with Vulkan.
 - Your own PES 2021 (PC) install. The match needs the same build of `PES2021.exe` that the project's address list was made from; another is refused.
 - PES running once on this machine (Wine or Proton), to dump its program image.
-- CMake ≥ 3.24, Ninja, a C++20 compiler, `clang++` and `ar`, zlib, SQLite 3, Boost headers, Python 3 with `capstone`, git, curl, unzip.
+- CMake ≥ 3.24, Ninja, a C++20 compiler, `clang++` and `ar`, zlib, Python 3 with `capstone`, git, curl, unzip.
   Godot 4.8 is downloaded and checksum-verified on first use (`tools/fetch_godot.sh`).
 
 ## From checkout to a running match
@@ -67,7 +66,10 @@ These steps have not been tried on a second machine or a second copy of PES.
    tools/godot.sh res://match/pes_match.tscn -- --pes21-root /path/to/PES2021 --pes-state /path/to/state --debug
    ```
 
-   `F1` shows the keys with which two people give the teams' orders (coach mode), `F3` switches the debug overlay. The scene expects the match program at `build/apps/pes_match`; `--pes-program FILE` names another.
+   `--home TEAM --away TEAM` (PES's team numbers) makes PES load a match of two other teams of your install; without them the state's own match goes on.
+   `build/apps/pes_match /path/to/state "$PES_EXE" --teams` lists the numbers.
+
+   `F1` shows the keys with which two people give the teams' orders (coach mode), `F2` lists the teams for the next match, `Space` skips the walk-in, `F3` switches the debug overlay. The scene expects the match program at `build/apps/pes_match`; `--pes-program FILE` names another.
 
 ## Without a start state
 
@@ -75,15 +77,6 @@ These steps have not been tried on a second machine or a second copy of PES.
 export PES21_ROOT=/path/to/PES2021
 build/apps/pesfmt_dump mounts --pes21-root "$PES21_ROOT"    # what the install holds
 tools/capture_viewer.sh --face <player id> -- --team <team id>   # render one player into captures/ (needs gamescope)
-```
-
-**The older match simulation.** Before PES's own match ran here, the project simulated matches with
-[GameplayFootball](https://github.com/BazkieBumpercar/GameplayFootball) (`src/sim`), with parts of PES ported into it. It is still in the tree and
-still builds, but is not developed further. It needs `PES_EXE` too:
-
-```bash
-build/apps/gfsim_run --db-sql assets/fixtures/teams.sql --home 1 --away 2 --pes21-root "$PES21_ROOT"
-tools/godot.sh res://match/match.tscn -- --pes21-root "$PES21_ROOT" --home-team <team id> --away-team <team id> --pes-loop
 ```
 
 ## How the install is read

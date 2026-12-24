@@ -4,19 +4,15 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/godot.hpp>
 
-#include "gdext/gf_match.hpp"
 #include "gdext/pes_hud.hpp"
 #include "gdext/pes_match.hpp"
 #include "gdext/pes_animation.hpp"
 #include "gdext/pes_audio.hpp"
 #include "gdext/pes_audience.hpp"
-#include "gdext/pes_broadcast_camera.hpp"
-#include "gdext/pes_cutscene_camera.hpp"
 #include "gdext/pes_character.hpp"
 #include "gdext/pes_effects.hpp"
 #include "gdext/pes_library.hpp"
 #include "gdext/pes_movie.hpp"
-#include "gdext/pes_motion.hpp"
 #include "gdext/pes_model.hpp"
 #include "gdext/pes_turf.hpp"
 #include "gdext/pes_lighting.hpp"
@@ -39,17 +35,15 @@ static void initialize_module(ModuleInitializationLevel level) {
   GDREGISTER_CLASS(PesLibrary);
   GDREGISTER_CLASS(PesCharacterBuilder);
   GDREGISTER_CLASS(PesAnimation);
-  GDREGISTER_CLASS(GfMatch);
   GDREGISTER_CLASS(PesMatch);
-  GDREGISTER_CLASS(PesMotionPlayer);
-  GDREGISTER_CLASS(PesBroadcastCamera);
-  GDREGISTER_CLASS(PesCutsceneCamera);
   GDREGISTER_CLASS(PesModelBuilder);
   GDREGISTER_CLASS(PesTurf);
   GDREGISTER_CLASS(PesAudienceBuilder);
   GDREGISTER_CLASS(PesLighting);
   GDREGISTER_CLASS(PesEffects);
   GDREGISTER_CLASS(PesHud);
+  GDREGISTER_CLASS(PesSoundStream);
+  GDREGISTER_CLASS(PesSoundPlayback);
   GDREGISTER_CLASS(PesAudio);
   GDREGISTER_CLASS(PesMovie);
 }

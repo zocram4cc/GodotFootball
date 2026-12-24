@@ -18,15 +18,8 @@ namespace {
 // st071 rig (lat 45, lon 90, gmt 1, 2019-03-06, 17:30, north 90): the model
 // (0.5672, 0.7051, −0.4256) vs the observed (0.56439, 0.70551, −0.42862).
 pes::Atmosphere LiveAtmosphere() {
-  pes::Atmosphere a;
-  a.latitude = 45;
-  a.longitude = 90;
-  a.gmtTimeDifference = 1;
-  a.year = 2019;
-  a.month = 3;
-  a.day = 6;
-  a.northAngle = 90;
-  return a;
+  return pes::Atmosphere{.northAngle = 90, .latitude = 45, .longitude = 90, .gmtTimeDifference = 1, .year = 2019, .month = 3,
+      .day = 6};
 }
 
 // Read in a live match on such a rig. The sun is 45 degrees below the horizon there: this is PES's moon.
@@ -272,10 +265,7 @@ TEST(LightingRig, SkyColorSunScaleIsTheTppAtmosphereProperty) {
 // §1.6; pes-re-lighting Part B §10). The live day frame's moon slot reads 0.6283 = moonLux·π·0.2, so
 // the span's skyLightSunScale is not part of them.
 TEST(LightingSky, SkyScalesAreLuxPiSkyColorScale) {
-  pes::LightSettings s;
-  s.sunLux = 150000;
-  s.moonLux = 1;
-  s.skyLightSunScale = 0.1;  // must not be used
+  pes::LightSettings s{.sunLux = 150000, .moonLux = 1, .skyLightSunScale = 0.1};  // must not be used
   pes::Atmosphere atmo;
   atmo.skyColorSunScale = 0.2;
   const pes::SkyIntensities k = pes::SkyRadianceScales(s, atmo, 1.0);
