@@ -28,3 +28,6 @@ extern/
 tools/dev/pes_forfeit_patch.json
 tools/dev/pes_min_players_gag.json
 __pycache__/
+
+# tools/dt18_atlas.py output: values of the user's install
+dt18_values.md
