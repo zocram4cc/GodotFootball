@@ -62,7 +62,7 @@ of 8 bytes `+0x6C` (number, whose at `+4`); five sliders `+0x8C`. Which slider i
 | `TEAM slider support\|line\|compactness V` | 1 to 10 |
 | `TEAM style attack\|build-up\|area\|positioning\|defence\|containment\|pressure V` | 0 or 1, as listed in pes-re-tactics.md 2 |
 | `TEAM instruction N WHICH [SHIRT]` | N 1 and 2 in attack (numbers 1 to 10), 3 and 4 in defence (11 to 16); 0 none; 8, 10, 15 need an own man's shirt, 14 an opponent's |
-| `TEAM swap SHIRT SHIRT` | two men on the pitch change places |
+| `TEAM swap SHIRT SHIRT` | two men on the pitch change places. Seen: 757, shirts 7 and 6, mean place against the team's middle over 2,500 and 6,300 frames: (-5.2, -1.5) and (-2.5, 9.5) before, (-0.9, 8.8) and (-4.4, -0.1) after |
 | `TEAM place SHIRT POSITION DEPTH WIDTH` | position 1 to 12 (CB LB RB DMF CMF LMF RMF AMF LWF RWF SS CF), depth 0 to 52, width 0 (left) to 104 |
 
 ## 4. Changes of men (C)
