@@ -38,19 +38,22 @@ AFTER_FRAMES = 6_000  # so long after full time, or in PES's state 0x11 once a p
 
 # PES's numbers (docs/ports/pes-port-LayerBuild.md, "To the final whistle"; src/pes/match_frame.hpp)
 OWNER_REPLAY, OWNER_SHOOT_OUT = 0x11, 0x14
-SECOND_HALF, EXTRA_TIME, SHOOT_OUT, FULL_TIME = 3, (5, 6, 7), 9, 10
+FIRST_HALF, SECOND_HALF, EXTRA_TIME, SHOOT_OUT, FULL_TIME = 1, 3, (5, 6, 7), 9, 10
 ON_PITCH = 11
 # The referee's words in the running match, between two frames: MatchInfo as pes_match finds it (kGameMatchInfo there), its fields from docs/re/pes-re-A5Judge.md.
 GAME_SLOT, MATCH_INFO, INFO_BLOCK, BLOCK_HEAD = 0x1436F3DC8, 0x268, 0x10, 8
 FOUL = {"restart": 0x1554, "kind": 0x1588, "card": 0x158C, "fouler": 0x1590, "victim": 0x1594, "advantage": 0x15A4}  # kind: 1 offside, 2 direct, 3 indirect
+PENALTY = 6  # of "restart"
 MINUTES = (5, 6, 7, 8, 9, 10)  # the menu's (0x14267A5E0) go on to 15, 20, 25 and 30: the same play, longer
 SCREENS, LABELS = 4, 48
+CLOCK_MINUTE = 3600  # of hud.clock
+ALIKE_MARKS = 3  # two matches with the ball at one place, to the centimetre, at so many minutes in a row are one match
 
 # What is read of a frame: name, struct format. The compiler says where it lies.
 FIELDS = {
     "magic": "I", "number": "I", "stadium": "I", "hud.period": "I", "hud.clock": "f", "hud.is_over": "B", "hud.score": "2B", "hud.cards": "2B",
     "debug.owner_state": "B", "debug.owner_step": "B", "debug.waiting": "I", "debug.scene_file": "64s", "debug.lacking_file": "96s",
-    "popups.screens": "i",
+    "popups.screens": "i", "ball": "3f",
 }
 
 
@@ -101,6 +104,7 @@ class Watch:
         self.popups, self.labels = collections.Counter(), collections.Counter()
         self.shoot_out = False
         self.up, self.seen_labels, self.on_pitch = set(), {}, [None, None]
+        self.ball_marks, self.minute = [], 0  # where the ball is as each minute of the first half begins
         self.score, self.moved, self.since_moved, self.in_replay, self.ended = (0, 0), None, 0, 0, 0
 
     def take(self, frame):
@@ -124,6 +128,9 @@ class Watch:
         for name, into in (("debug.scene_file", self.scenes), ("debug.lacking_file", self.lacking)):
             if now[name][0]:
                 into.add(text(now[name]))
+        if period == FIRST_HALF and (minute := int(now["hud.clock"] / CLOCK_MINUTE)) > self.minute:
+            self.minute = minute
+            self.ball_marks.append([minute, *(round(v, 2) for v in now["ball"])])
         self.read_foul()
         self.read_popups(frame, now["popups.screens"])
         self.read_changes(frame)
@@ -195,7 +202,7 @@ class Watch:
             "frames": self.frames, "first": self.first, "last": self.last, "score": list(self.score), "goals": self.goals, "taken_back": self.taken_back,
             "periods": self.periods, "extra_time": any(p in EXTRA_TIME for p in self.periods), "shoot_out": self.shoot_out,
             "sent_off": list(now.get("hud.cards", (0, 0))), "cards_and_injuries": dict(self.labels), "changes": self.changes,
-            "fouls": self.fouls, "popups": dict(self.popups), "scenes": sorted(self.scenes),
+            "fouls": self.fouls, "ball_marks": self.ball_marks, "popups": dict(self.popups), "scenes": sorted(self.scenes),
             "lacking_files": sorted(self.lacking), "stadium": now.get("stadium"),
             "at_the_end": {k: now.get(k) for k in ("hud.period", "hud.clock", "hud.is_over", "debug.owner_state", "debug.owner_step", "debug.waiting")},
         }
@@ -260,6 +267,8 @@ class Soak:
             number, _, name = line.partition("\t")
             if number.isdigit() and int(number):
                 teams[int(number)] = name
+        if self.args.teams:
+            teams = {n: teams[n] for n in self.args.teams}
         return teams
 
     def plan(self, number):
@@ -385,6 +394,18 @@ def read(path):
         return [json.loads(line) for line in f]
 
 
+def alike(runs):
+    """The pairs of runs that played the same match for a while, whoever played it."""
+    seen, pairs = {}, set()
+    for r in runs:
+        marks = [tuple(m) for m in r.get("ball_marks", ())]
+        for i in range(len(marks) - ALIKE_MARKS + 1):
+            other = seen.setdefault(tuple(marks[i:i + ALIKE_MARKS]), r["run"])
+            if other != r["run"]:
+                pairs.add((other, r["run"]))
+    return sorted(pairs)
+
+
 def report(out):
     runs = [r for r in read(os.path.join(out, "results.jsonl")) if not r["ended"].startswith("cut")]
     good = [r for r in runs if r["ended"] == "whistle and leave"]
@@ -400,12 +421,13 @@ def report(out):
         popups.update(r["popups"])
     print("%d runs, %d ended by themselves, the last %d in a row, %d teams, %d frames" %
           (len(runs), len(good), row, len({t for r in good for t in (r["home"], r["away"])}), sum(r["frames"] for r in good)))
+    print("matches alike:", ", ".join("%d and %d" % p for p in alike(good)) or "none")
     count = lambda key: sum(1 for r in good if r[key])
     print("goals %d in %d matches, taken back %d; extra time %d, shoot-out %d, somebody sent off %d, changes %d" %
           (sum(len(r["goals"]) for r in good), count("goals"), sum(r["taken_back"] for r in good), count("extra_time"), count("shoot_out"),
            sum(1 for r in good if any(r["sent_off"])), sum(r["changes"] for r in good)))
     fouls = collections.Counter({1: "offside", 2: "direct", 3: "indirect"}.get(f["kind"], str(f["kind"])) for r in good for f in r.get("fouls", ()))
-    print("fouls:", dict(fouls) or "none")
+    print("fouls:", dict(fouls) or "none", "of them penalties", sum(f["restart"] == PENALTY for r in good for f in r.get("fouls", ())))
     print("card and injury labels:", dict(labels) or "none")
     print("different scenes: %d" % len(scenes))
     print("popups:", dict(popups) or "none")
@@ -426,6 +448,7 @@ def main():
     ap.add_argument("--runs", type=int, default=1000)
     ap.add_argument("--settings", action="store_true", help="draw length, extra time, shoot-out, night, weather and kits too")
     ap.add_argument("--stadiums", type=int, nargs="+", metavar="N", help="with --settings: the stadiums to draw from; else the state's")
+    ap.add_argument("--teams", type=int, nargs="+", metavar="N", help="the teams to draw from; else all of the state's, of which many may share one squad")
     ap.add_argument("--set", action="append", default=[], metavar="NAME=N", help="one setting for every run, as pes_match names it: extra-time=1")
     ap.add_argument("--note", default="", help="kept with every result: which layer the program was linked with")
     ap.add_argument("--again", type=int, nargs="+", metavar="N", help="these runs, done or not")
