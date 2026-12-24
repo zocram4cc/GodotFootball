@@ -199,6 +199,8 @@ void TickPlan(int frame) {
   if (g_plan == Plan::kNone && !g_edits.empty() && state == kPlanShut && !At<uint32_t>(owner + kOwnerBreakPlan) && At<uint8_t>(owner + kOwnerState) == kPlay &&
       At<uint8_t>(owner + kOwnerStep) == kPlayRuns && At<uint8_t>(owner + kOwnerInMatch) && At<uint8_t>(owner + kOwnerTakesPlans)) {
     g_messages.push_back(kOpenPlan), g_plan = Plan::kOpening;
+  } else if (g_plan == Plan::kNone && state == kPlanOpen) {  // the match has opened it, for a side whose man is hurt (0x140448E50), and waits
+    g_messages.push_back(kClosePlan), g_plan = Plan::kClosing;
   } else if (g_plan == Plan::kOpening && state == kPlanOpen) {
     for (const Edit& edit : std::exchange(g_edits, {}))
       if (!Write(edit)) std::fprintf(stderr, "pes_match: frame %d: the plan of side %d does not take: %s %s\n", frame, edit.team, edit.what.c_str(), edit.value.c_str());

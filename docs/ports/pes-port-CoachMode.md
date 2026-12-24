@@ -49,6 +49,11 @@ the sides what stands in it when the menu closes. We send what the menu sends, a
 | 0x1050013 | `0x141FCEAD0`: the sheets from the record (`0x141FC1590`, which also keeps the positions within PES's limits, e.g. 2 to 5 defenders) | 4, then 6 |
 | 0x1050015 | `0x141FCEC10`: back to the match | 0 |
 
+**The match opens the menu itself** (C, seen): after a foul or injury scene its step 0x23 (`0x140448E50`) sends 0x1050012 for a side that a person holds (`0x140A55CF0`; a
+coach's pad counts), if that side has a hurt man and a change left, or a keeper who is hurt or sent off (`0x140444220`), and stands still until the menu is left. Nobody
+sees that menu here, so it is closed as it stands: the hurt man stays on until his coach orders a change. A side of the computer's skips the step and changes the man itself.
+Seen: 741-707, seed 1712141912, a yellow and a hurt man at frame 23108, the menu at 24672; the match stood still from there on.
+
 It takes 5 frames, any time in play, and counts at once; there is no need to wait for a stoppage. At a break PES does the same with 0x105001C and 0x105001E.
 An edit that writes what is there already leaves every man and the ball of the next 2,800 frames as they were.
 PES hides its HUD behind that menu for those frames; the HUD's last frame is shown on.
