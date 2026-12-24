@@ -6,14 +6,11 @@
 #include <array>
 #include <optional>
 
-#include "pes/camera.hpp"
 #include "pes/editsave.hpp"
 #include "gdext/pes_marking.hpp"
 #include "pes/handseq.hpp"
 #include "rig/clip_pose.hpp"
 #include "pes/vfs.hpp"
-#include "pes/playerdb.hpp"
-#include "pes/fdc.hpp"
 #include "rig/rig.hpp"
 
 namespace godot {
@@ -59,18 +56,6 @@ class PesLibrary : public RefCounted {
   const pesrig::HandPoseLibrary* hand_poses() const { return handPoses_ ? &*handPoses_ : nullptr; }
   // Name glyphs (from PES2021.exe) and name folding; null without the exe.
   const MarkingFonts* marking_fonts() const { return markingFonts_ ? &*markingFonts_ : nullptr; }
-  // Dynamic Wide broadcast camera tables (exe + constant_match.bin); null when missing.
-  const pes::DynamicWideParams* camera_params() const { return cameraParams_ ? &*cameraParams_ : nullptr; }
-  // The install's PES2021.exe (null when it did not open): PES's code tables the translated layer reads.
-  const pes::PeImage* exe() const { return exe_ ? &*exe_ : nullptr; }
-  // The float constants of PES's FixDemoCamera pose maths (docs/re/pes-re-camera-pose.md), read from the exe.
-  const pes::fdc::PoseConstants* cutscene_camera_constants() const {
-    return cutsceneCameraConstants_ ? &*cutsceneCameraConstants_ : nullptr;
-  }
-  // PES 2021's player database (docs/re/pes-re-matchlogic.md 1.2): each player's injury tier and stronger foot.
-  const pes::PlayerDatabase* player_database() const {
-    return playerDatabase_ ? &*playerDatabase_ : nullptr;
-  }
 
 
 
@@ -79,16 +64,12 @@ class PesLibrary : public RefCounted {
 
  private:
   pes::PesVfs vfs_;
-  std::optional<pes::PlayerDatabase> playerDatabase_;
   std::optional<pesrig::Rig> rig_;
   pes::AppearanceTable appearances_;
   std::optional<std::vector<std::string>> motionNames_;
   std::optional<pes::HandSequences> handSequences_;
   std::optional<pesrig::HandPoseLibrary> handPoses_;
   std::optional<MarkingFonts> markingFonts_;
-  std::optional<pes::DynamicWideParams> cameraParams_;
-  std::optional<pes::PeImage> exe_;
-  std::optional<pes::fdc::PoseConstants> cutsceneCameraConstants_;
 };
 
 inline String ToGd(const std::string& s) { return String::utf8(s.c_str()); }

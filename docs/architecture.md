@@ -29,12 +29,7 @@ A translated function is `void pes_fn_<VA>(PesState& s)`. `PesState` holds the C
 used. Calls into Windows and the C runtime are replaced by small models (`import_stubs.json`, `stubs.json`, and the ones in `apps/pes_match.cpp`).
 Constants of the image are written into the C++, so generated code of the whole frame stays in your build directory.
 
-There are two layers. Do not confuse them:
-
-| layer | where | made | used by |
-|---|---|---|---|
-| committed | `src/pes/translated` | by `gen_translated.py`, checked in | the older simulation, `pesfmt_dump`; `pes_match` uses its runtime headers |
-| whole frame | `build/pes_layer` | from your image at build time | `pes_match` |
+The headers that code needs and the native services behind it (PES's heap) are in `src/pes/translated`.
 
 ## The layer library
 

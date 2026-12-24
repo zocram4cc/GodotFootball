@@ -69,8 +69,9 @@ add_executable(pes_clip_pose_test pes_clip_pose_test.cpp)
 target_link_libraries(pes_clip_pose_test PRIVATE pesrig GTest::gtest_main)
 gtest_discover_tests(pes_clip_pose_test)
 
-add_executable(pes_vsprintf_model_test pes_vsprintf_model_test.cpp)
-target_link_libraries(pes_vsprintf_model_test PRIVATE pesfmt pestranslated GTest::gtest_main)
+add_executable(pes_vsprintf_model_test pes_vsprintf_model_test.cpp ${CMAKE_SOURCE_DIR}/src/pes/translated/pes_native.cpp)
+target_include_directories(pes_vsprintf_model_test PRIVATE ${CMAKE_SOURCE_DIR}/src/pes/translated)
+target_link_libraries(pes_vsprintf_model_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_vsprintf_model_test)
 
 # Godot-side checks run the real extension headless; 77 = skipped (no PES21_ROOT).
@@ -108,10 +109,6 @@ add_executable(pes_editsave_test pes_editsave_test.cpp)
 target_link_libraries(pes_editsave_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_editsave_test)
 
-add_executable(pes_playerdb_test pes_playerdb_test.cpp)
-target_link_libraries(pes_playerdb_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_playerdb_test)
-
 add_executable(pes_exe_test pes_exe_test.cpp)
 target_link_libraries(pes_exe_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_exe_test)
@@ -123,28 +120,6 @@ gtest_discover_tests(pes_handseq_test)
 add_executable(pes_marking_test pes_marking_test.cpp)
 target_link_libraries(pes_marking_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_marking_test)
-
-add_executable(pes_locomotion_test pes_locomotion_test.cpp)
-target_link_libraries(pes_locomotion_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_locomotion_test)
-
-add_executable(pes_camera_test pes_camera_test.cpp)
-target_link_libraries(pes_camera_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_camera_test)
-
-add_executable(pes_fixdemo_table_test pes_fixdemo_table_test.cpp)
-target_link_libraries(pes_fixdemo_table_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_fixdemo_table_test)
-
-# The timeline is pure: the test compiles it directly instead of linking pesfmt (and the whole translated layer).
-add_executable(pes_cutscene_timeline_test pes_cutscene_timeline_test.cpp ${CMAKE_SOURCE_DIR}/src/pes/cutscene_timeline.cpp)
-target_include_directories(pes_cutscene_timeline_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(pes_cutscene_timeline_test PRIVATE GTest::gtest_main)
-gtest_discover_tests(pes_cutscene_timeline_test)
-
-add_executable(pes_proc_camera_test pes_proc_camera_test.cpp)
-target_link_libraries(pes_proc_camera_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_proc_camera_test)
 
 add_executable(pes_fox2_test pes_fox2_test.cpp)
 target_link_libraries(pes_fox2_test PRIVATE pesfmt GTest::gtest_main)
@@ -184,20 +159,12 @@ add_test(NAME godot_post_meter_test
   COMMAND flock ${GF_GPU_LOCK} gamescope --backend headless -W 1280 -H 720 -- ${CMAKE_SOURCE_DIR}/tools/godot.sh --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_post_meter.gd)
 set_tests_properties(godot_post_meter_test PROPERTIES PASS_REGULAR_EXPRESSION "post meter: 0 failure" FAIL_REGULAR_EXPRESSION "FAIL:;SCRIPT ERROR" TIMEOUT 900)
 
-
 # Recorded-call emulator entry (frame_trace.run_recorded): synthetic snapshots, emulated with unicorn in the
 # harness Python. Without GF_DIFF_PYTHON the test skips (77).
 add_test(NAME translate_recorded_call_test
   COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
 \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_recorded_call.py'")
 set_tests_properties(translate_recorded_call_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
-
-# Closure walk (xlate.capstone_decode bound, pdata.is_boundary, snapdiff's nothing-compiled exit): synthetic image,
-# harness Python (capstone). Without GF_DIFF_PYTHON the test skips (77).
-add_test(NAME translate_closure_walk_test
-  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
-\"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_closure_walk.py'")
-set_tests_properties(translate_closure_walk_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
 # Function extent (.pdata range + chained chunks: pdata.Pdata.extent/decode, xlate, closure, classify): a synthetic image,
 # plus the real PES image when PES_EXE is set. Without GF_DIFF_PYTHON the test skips (77).
@@ -234,12 +201,6 @@ add_test(NAME translate_image_reads_test
   COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
 \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_image_reads.py'")
 set_tests_properties(translate_image_reads_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
-
-# Fast-gate selector: a mutated closure callee selects its recorded caller, an unrelated change selects nothing.
-# Plain python3 (no harness Python), so it always runs.
-add_test(NAME translate_select_recorded_test
-  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_select_recorded.py)
-set_tests_properties(translate_select_recorded_test PROPERTIES TIMEOUT 120)
 
 # synth.py: one spec on a small fixture writes byte-identical states twice, perturbs only its fields, retargets "as", and refuses
 # an unknown key. Plain python3 (the static path needs no harness Python).
@@ -302,28 +263,14 @@ if(DEFINED ENV{GF_DIFF_PYTHON} AND DEFINED ENV{PES_EXE})
 endif()
 set_tests_properties(translate_layer_list_test translate_build_layer_image_test translate_build_layer_units_test PROPERTIES TIMEOUT 60)
 
-# Adding one translated function must not recompile the layer: no pes_fn TU includes translated.hpp or the dispatch
-# table, and one added member changes only its TU, translated.hpp and pes_dispatch_gen.cpp. Plain python3.
-add_test(NAME translate_layer_headers_test
-  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_layer_headers.py)
-set_tests_properties(translate_layer_headers_test PROPERTIES TIMEOUT 300)
-
-
-
 # GF_PES_SURVEY at pes_dispatch_missing: unset aborts as before; set lists every hit and exits nonzero, with or without
 # a recovery. Builds the generated dispatch TU and pes_survey.hpp with a probe. Needs a C++ compiler.
 add_test(NAME translate_pes_survey_test
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_pes_survey.py)
 set_tests_properties(translate_pes_survey_test PROPERTIES TIMEOUT 300)
 
-# untranslated_callees.py: the calls reached from a root, their call sites, and the hook plan's refusals. Plain python3
-# (capstone, for the window check).
-add_test(NAME translate_untranslated_callees_test
-  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_untranslated_callees.py)
-set_tests_properties(translate_untranslated_callees_test PROPERTIES TIMEOUT 120)
-
-
-add_executable(pes_registry_test pes_registry_test.cpp)
+add_executable(pes_registry_test pes_registry_test.cpp ${CMAKE_SOURCE_DIR}/src/pes/translated/pes_native.cpp)
+target_include_directories(pes_registry_test PRIVATE ${CMAKE_SOURCE_DIR}/src/pes/translated)
 target_link_libraries(pes_registry_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_registry_test)
 
@@ -335,11 +282,6 @@ add_test(NAME diff_image_verify
 python3 '${CMAKE_SOURCE_DIR}/tools/pes21_import/verify_image.py' --image \"$PES_EXE\"")
 set_tests_properties(diff_image_verify PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
 
-# Native heap seam: translated code that allocates (the FixDemo evaluator, vector growth) runs on GF memory through PES's
-# own allocator table, whose vtable targets dispatch to PesHeap (stubs.json native_services).
-add_executable(pes_native_heap_test pes_native_heap_test.cpp)
-target_link_libraries(pes_native_heap_test PRIVATE pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_native_heap_test)
 # The stub table's native services and the dispatch table gen_dispatch.py emits for them (stdlib only).
 add_test(NAME translate_native_services
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_native_services.py)
@@ -370,10 +312,6 @@ add_test(NAME translate_finish_coverage
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_finish_coverage.py)
 set_tests_properties(translate_finish_coverage PROPERTIES TIMEOUT 120)
 
-# traced_cov's report leaves an undecodable function (block_coverage's None) out, never unpacks it (plain python3).
-add_test(NAME translate_traced_cov
-  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_traced_cov.py)
-set_tests_properties(translate_traced_cov PROPERTIES TIMEOUT 120)
 # What the whole pass takes from a pointer table in data (gen_translated.pointer_run, guard_count): functions only, up to the table's end.
 add_test(NAME translate_data_tables
   COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_data_tables.py'")
@@ -385,9 +323,20 @@ add_test(NAME translate_buildcache
   COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_buildcache.py'")
 set_tests_properties(translate_buildcache PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
-# Drift: regenerating every committed translated function from the image must reproduce the committed files.
-# Hand-refined functions are skipped by the check (their bit-exact proof is the harness check above).
 # Every instruction form of the in-scope code, as xlate translates it, against the CPU running the same instruction from the same state.
 add_test(NAME translate_insn_check
   COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] && [ -n \"$PES_EXE\" ] || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/insn_check.py' --image \"$PES_EXE\" --out-dir '${CMAKE_BINARY_DIR}/insn-check'")
 set_tests_properties(translate_insn_check PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800)
+
+# The functions of the layer pes_match is linked with, against the same functions of the user's own image in an emulator, case by case. Skips
+# without a built layer (cmake --build build --target pes_layer), PES_EXE and GF_DIFF_PYTHON.
+add_test(NAME pes_layer_answers_like_pes
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/dev/translate/check_layer.sh "${_pes_frame_layer}" ${CMAKE_BINARY_DIR}/layer-check)
+set_tests_properties(pes_layer_answers_like_pes PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 14400 LABELS layer)
+# The native heap under PES's own allocator, vector growth and FixDemo evaluator. They are in the layer, so this exists once cmake has seen one.
+if(_pes_frame_layer AND EXISTS "${_pes_frame_layer}")
+  add_executable(pes_native_heap_test pes_native_heap_test.cpp)
+  target_include_directories(pes_native_heap_test PRIVATE ${CMAKE_SOURCE_DIR}/src/pes/translated)
+  target_link_libraries(pes_native_heap_test PRIVATE ${_pes_frame_layer} GTest::gtest_main)
+  gtest_discover_tests(pes_native_heap_test PROPERTIES LABELS layer)
+endif()

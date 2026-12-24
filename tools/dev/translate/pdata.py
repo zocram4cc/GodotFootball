@@ -9,7 +9,7 @@ The one place the tools learn what a function is without the Ghidra bridge. A .p
   continuation of that function.
 - So is an unchained entry after a call that ends the range before it, when its unwind codes are in effect at its first byte
   (0x140024FAB, `add rsp, 0x158; ret` under 0x140023B40): a frame that stands before the first instruction is another entry's.
-  819 entries of the PES image are such, none of them a function the ledger knows.
+  819 entries of the PES image are such, none of them a function function_starts.txt knows.
 - A function's extent is its head entry, its chunks and its continuations (and theirs), adjacent ranges joined.
 - A function with no entry (a leaf or a thunk: x64 needs no unwind data for a frameless function) is a function start
   that runs to the next entry start at most.
@@ -21,7 +21,6 @@ The one place the tools learn what a function is without the Ghidra bridge. A .p
 """
 import re
 import bisect
-import json
 import os
 import struct
 
@@ -47,17 +46,17 @@ for _i in range(8, 16):
         _PARENT["r%d%s" % (_i, _s)] = "r%d" % _i
 _RIP_MEM = re.compile(r"\[rip ([+-]) (0x[0-9a-f]+)\]")
 _IDX_MEM = re.compile(r"\[(\w+) \+ (\w+)(\*\d)?(?: ([+-]) (0x[0-9a-f]+))?\]")
-KNOWN = None  # function starts known from the ledger (known_starts); a test sets frozenset() to use none
-LEDGER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ledger", "universe.json")
+KNOWN = None  # function starts known from the list (known_starts); a test sets frozenset() to use none
+STARTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "function_starts.txt")
 
 
 def known_starts():
-    """The VAs the ledger universe knows as functions (Ghidra's list, the specs, every recorded function). An entry
+    """The VAs function_starts.txt knows as functions. An entry
     among them heads a function even when the entry before it falls into it: 113 of them are such (0x1400167D0)."""
     global KNOWN
     if KNOWN is None:
-        with open(LEDGER, encoding="utf8") as f:
-            KNOWN = frozenset(int(k, 16) for k in json.load(f)["functions"])
+        with open(STARTS, encoding="utf8") as f:
+            KNOWN = frozenset(int(line, 16) for line in f if not line.startswith("#"))
     return KNOWN
 
 
@@ -261,7 +260,7 @@ class Pdata:
         """True if a and b can lie in one function: the same extent, or both outside every entry with no entry start
         between them (one pdata-less leaf region).
         ponytail: two pdata-less leaves with no entry between them count as one body; the pdata-less region has no
-        function ends to tell them apart (a ledger of Ghidra function starts would)."""
+        function ends to tell them apart (a list of function starts would)."""
         ca, cb = self.containing(a), self.containing(b)
         if ca is not None or cb is not None:
             return ca == cb

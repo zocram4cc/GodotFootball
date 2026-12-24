@@ -20,7 +20,6 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import driver  # noqa: E402
-import gen_translated  # noqa: E402
 import pdata  # noqa: E402
 pdata.KNOWN = frozenset()  # the synthetic image uses no ledger
 import xlate  # noqa: E402
@@ -112,38 +111,11 @@ class TailJumpLoud(unittest.TestCase):
             extra, _ = driver.runnable_extra(spec, img, universe={"0x%X" % v for v in (FN, TAIL)})
         self.assertEqual(extra, ["0x%X" % TAIL2])
 
-    def test_layer_check_names_an_in_code_untranslated_tail_site(self):
-        members = {"0x%X" % FN: {"raw": "x\n  /*OUT-OF-RANGE JMP 0x%X*/ pes_dispatch_missing(0x%X);\n" % (TAIL, TAIL)}}
-        with self.assertRaises(SystemExit) as cm:
-            gen_translated.silent_tail_sites(members)
-        self.assertIn("0x%X" % FN, str(cm.exception))
-        self.assertIn("0x%X" % TAIL, str(cm.exception))
-
-    def test_layer_check_tolerates_decode_noise_outside_the_code_range(self):
-        members = {"0x%X" % FN: {"raw": "/*OUT-OF-RANGE JMP 0x15B23CA30*/ pes_dispatch_missing(0x15B23CA30);\n"}}
-        gen_translated.silent_tail_sites(members)  # a jump after a ret into a non-image address is dead decode noise
-
 
 class VariantChoice(unittest.TestCase):
     """One function translated under two sets' universes: the layer keeps the variant that links more."""
     GAP = "/*OUT-OF-SET CALL 0x1*/ pes_dispatch_missing(0x1);\n"
     JMP = "/*OUT-OF-RANGE JMP 0x2*/ pes_dispatch_missing(0x2);\n"
-
-    def test_fewer_gaps_wins_whichever_set_comes_first(self):
-        one, two = "a\n" + self.GAP, "b\n" + self.GAP + self.JMP
-        self.assertEqual(gen_translated.choose_variant(one, two), one)
-        self.assertEqual(gen_translated.choose_variant(two, one), one)
-        self.assertEqual(gen_translated.choose_variant(two, "c\n"), "c\n")
-
-    def test_variants_that_differ_with_as_many_gaps_are_a_conflict(self):
-        self.assertIsNone(gen_translated.choose_variant("a\n" + self.GAP, "b\n" + self.GAP))
-        self.assertIsNone(gen_translated.choose_variant("a\n", "b\n"))
-
-    def test_with_as_many_gaps_the_variant_that_links_fewer_callees_wins(self):
-        bare = "void f() {\n  a();\n}\n"
-        linked = "void pes_fn_14038D260(PesState& s);\nvoid f() {\n  a();\n  pes_fn_14038D260(s);\n}\n"
-        self.assertEqual(gen_translated.choose_variant(bare, linked), bare)
-        self.assertEqual(gen_translated.choose_variant(linked, bare), bare)
 
 
 if __name__ == "__main__":

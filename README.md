@@ -4,7 +4,7 @@ PES 2021's football match, running on Linux and drawn by the Godot engine.
 
 The match itself (players, ball, referee, team tactics, cameras) is PES's own code, translated from your copy of the game into C++ and run as a
 program of its own. Godot reads each frame from that program and draws it with PES's models, textures, animations and sounds, read straight from your
-PES install. No PES file is in this repository. It does hold C++ translated from PES functions (`src/pes/translated`) and reverse-engineering reports
+PES install. No PES file is in this repository. It does hold reverse-engineering reports
 that quote PES values (`docs/re/`).
 
 **This is a developer build, not a game.** A match starts from memory captured in a running PES, and so far only the project's own capture setup has

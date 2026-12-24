@@ -20,7 +20,12 @@
 
 #include "pes_native.hpp"
 #include "pes_state.hpp"
-#include "translated.hpp"
+
+// Of the layer (tools/build_pes_layer.sh).
+void pes_fn_1403FB410(PesState& s);
+void pes_fn_1403FB5B0(PesState& s);
+void pes_fn_14047BE40(PesState& s);
+void pes_fn_141F4D2F0(PesState& s);
 
 namespace {
 
