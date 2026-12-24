@@ -30,7 +30,7 @@ struct PendingFoul {
   uint32_t moment;  // of the replay: which of PES's kept ones
   uint8_t on_a_diver;
   uint8_t unused_35[3];
-  float unknown_38;
+  float offside_line;        // INF: its x when he was found beyond it
   int32_t offside_degree;  // 4: no offside
   uint8_t warned_before;
   uint8_t contact_kind;  // a contact's: slide, tackle and so on
@@ -67,7 +67,7 @@ inline void KeepFoul(PesState& s, uint64_t judge, const NewFoul& f) {
   kept.restart = f.restart, kept.kind = f.kind, kept.level = f.level, kept.points = f.points;
   kept.spot = f.spot;
   kept.frame = At<uint32_t>(At<uint64_t>(main + kMainMatch) + kMatchFrame), kept.moment = moment;
-  kept.on_a_diver = f.on_a_diver, kept.unknown_38 = 0, kept.offside_degree = kNoOffside;
+  kept.on_a_diver = f.on_a_diver, kept.offside_line = 0, kept.offside_degree = kNoOffside;
   kept.warned_before = f.warned_before, kept.contact_kind = f.contact_kind;
   At<uint32_t>(judge + kHold) = Call<uint16_t>(s, pes_fn_14050CD70);
   At<uint8_t>(judge + kIsPending) = 1;
