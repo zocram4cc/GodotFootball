@@ -13,8 +13,8 @@ It does not decide when a man shoots, nor how far the shot misses, nor how it cu
 
 **Traps**
 
-- `control_dy.gageMax` is read by nothing. The controlled shot takes `normal_dy.gageMax`.
-- `loop.angleY` is read by nothing. The chip always leaves at 28 degrees, a number in the exe that happens to equal the
+- `control_dy.gageMax` has no reader we could find. The controlled shot takes `normal_dy.gageMax`.
+- `loop.angleY` has no reader we could find. The chip always leaves at 28 degrees, a number in the exe that happens to equal the
   stock value.
 - The three speed tables are not "minimum, middle and maximum of the gauge". They are the speeds at gauge 0.25, 0.60 and
   0.95, joined by a parabola. A Mid entry above the straight line makes mid-gauge shots hard and flattens the top; one far
@@ -94,7 +94,7 @@ finesse 0.6 to 0.9, chip 0.55 to 0.75).
 | `normal_dy.gageMax` | f32, km/h upwards | +0x130 | +0xcc | live | `14080EFC0` | Lift at full gauge, for ordinary **and** controlled shots (the controlled one adds -0.2 to +0.75 by distance 15 to 25 m). As a speed, not an angle: the same lift on a faster shot is a flatter shot. Raising it sends long shots over the bar, lowering it keeps them down. Within 15 m the exe adds up to half of the angle on top, beyond 10 m a little for the distance. |
 | `normal_dy.interpolateRate` | f32, exponent - 1 | +0x138 | +0xd4 | live | `14080EFC0` | How late the lift comes. 0 = straight line; the stock 0.5 = power 1.5. Higher: shots stay low until the gauge is nearly full, then rise fast. Values below 0 count as 0. |
 | `control_dy.gageMin` | f32, km/h upwards | +0xb4 | +0x6c | live | `14080EFC0` | Lift of the softest controlled shot. |
-| `control_dy.gageMax` | f32 | +0xb0 | +0x68 | no reader | - | Nothing reads it. The code that reads `control_dy.gageMin` two instructions earlier loads `normal_dy.gageMax` for both kinds. |
+| `control_dy.gageMax` | f32 | +0xb0 | +0x68 | no reader found | - | No reader found. The code that reads `control_dy.gageMin` two instructions earlier loads `normal_dy.gageMax` for both kinds. |
 | `control_dy.interpolateRate` | f32, exponent - 1 | +0xb8 | +0x70 | live | `14080EFC0` | As `normal_dy.interpolateRate`, for the controlled shot. A man with Long Range Drive counts 5 % less gauge here. |
 
 ### Chip, basic and manual shooting
@@ -104,7 +104,7 @@ finesse 0.6 to 0.9, chip 0.55 to 0.75).
 | `loop.speedForGageMin` | f32, km/h | +0xcc | +0x80 | live | `140817AF0` | Speed of the chip at gauge 0.1. The angle is fixed at 28 degrees, so this is its length. |
 | `loop.speedForGageMax` | f32, km/h | +0xc8 | +0x7c | live | `140817AF0` | Speed of the chip at full gauge. |
 | `loop.manualRate` | f32, 0..1 | +0xc4 | +0x78 | live | `140817AF0` | 1 = the chip is only gauge, 28 degrees and stick. Below 1 the rest is taken from a solved lob that comes down at the target, with the peak height of `advanceLoop.*`. Lower: chips land where they should whatever the gauge says. Above 1 counts as 1 at the test, so leave it in 0..1. |
-| `loop.angleY` | f32 | +0xc0 | +0x74 | no reader | - | Nothing reads it. The 28 degrees are in the code (`140817AF0`: sine and cosine of 28). |
+| `loop.angleY` | f32 | +0xc0 | +0x74 | no reader found | - | No reader found. The 28 degrees are in the code (`140817AF0`: sine and cosine of 28). |
 
 ### Chip, Advanced Shooting; also the solved part of the chip above
 
@@ -121,4 +121,4 @@ finesse 0.6 to 0.9, chip 0.55 to 0.75).
 
 `normalShootGageMax[5]` 120 against 105: the code says almost no difference in the speed of long shots from standing men, some
 for men on the run. `normal_dy.gageMax` 28 against 22: shots from 25 m over the bar. `control_dy.gageMax` 26.5 against 5:
-nothing at all.
+nothing at all, if the search is right.

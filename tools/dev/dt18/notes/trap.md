@@ -14,7 +14,7 @@ touch puts it, how clean the touch is, and when he is free to do the next thing.
 
 **Traps**
 
-- Twenty-four of the 120 fields are read by nothing: all nine `ballForceDirect.cancelFrame.*` with their switch, the three
+- Twenty-four of the 120 fields have no reader we could find: all nine `ballForceDirect.cancelFrame.*` with their switch, the three
   `autoR2.*`, `trapLoss`, `trapLossDashOnly`, `trapChapeuAuto`, `rateCollisionSpin`, `ballForceDirect.use`, `defenseTrap.custom.*`,
   `defenseTrap.checkDistKeepPlayerToBall`, `reachOut.ballSpeed`, `reachOut.reach`. Tuning them does nothing.
 - `reachOut`: only the switch is read. The speed from which a man may stretch for the ball is 40 km/h in the exe, not the 50
@@ -117,17 +117,17 @@ ballForceDirect.blendStartSpeed.speed_15 | off | m | Offset at 15 km/h. Never re
 ballForceDirect.blendStartSpeed.speed_28 | off | m | Offset at 28 km/h. Never reached, see above.
 ballForceDirect.blendStartSpeed.dashOfRun | off | m | Added with the dash button when the target is "Run".
 ballForceDirect.blendStartSpeed.burst | off | m | Added on a burst.
-ballForceDirect.cancelFrameOffsetPos | dead | | Nothing reads it.
-ballForceDirect.cancelFrame.* | dead | | Nothing reads it.
-ballForceDirect.rateCollisionSpin | dead | | Nothing reads it.
-ballForceDirect.use | dead | | Nothing reads it; the direct method is always on.
+ballForceDirect.cancelFrameOffsetPos | dead | | No reader found.
+ballForceDirect.cancelFrame.* | dead | | No reader found.
+ballForceDirect.rateCollisionSpin | dead | | No reader found.
+ballForceDirect.use | dead | | No reader found; the direct method is always on.
 ### How clean the touch is
 ballControlRate | live | factor | Multiplies the control quality `q` of every man after the clamp. 0.8: the best man traps like Ball Control 87. Above 1 the error terms `(1 - q)` turn negative for good men, so 1 is the sensible ceiling.
 ballControlWeekFootDownLimit | live | points | Taken off Ball Control with the weaker foot: all of it at weak foot accuracy 1, nothing at the highest. Higher: men turn onto their good foot or lose the ball.
 staggerTrapHeight | live | m | Highest ball a stumbling or falling man can still take. On his feet the limit is 3 m, in the exe.
 reachOut.use | live | | Off: no second try with a stretched leg when no normal trap reaches a ball faster than 40 km/h.
-reachOut.ballSpeed | dead | | Nothing reads it; `14085F240` has 40 km/h written in.
-reachOut.reach | dead | | Nothing reads it.
+reachOut.ballSpeed | dead | | No reader found; `14085F240` has 40 km/h written in.
+reachOut.reach | dead | | No reader found.
 ballInAngle.use | off | | On: a trap motion is only allowed when the ball comes within 30 degrees of the direction it was made for. Off: any direction, so men take balls with motions that do not fit.
 ballInAngle.angleOpen | live | | Widens the window of directions for the turning and side-foot trap motions (at least 45 degrees to the near side, 135 or 180 to the far side). Off: only the window of the motion itself; fewer turns on the first touch.
 ### Taking the ball off an opponent by trapping it
@@ -135,8 +135,8 @@ defenseTrap.use | live | | On: the rules below decide whether a defender may sim
 defenseTrap.checkBallHeight | live | m | He may not, while the ball is lower than this **and** farther from him than checkBallLimitRange **and** rises or falls slower than checkBallMoveVecY **and** the opponent will be within 1.5 m of it. Lower: defenders nick low balls more often.
 defenseTrap.checkBallLimitRange | live | m | The ball must be this close to him before the refusal is lifted. Higher: easier for the defender.
 defenseTrap.checkBallMoveVecY | live | km/h | Vertical speed above which the ball counts as loose. Lower: any bounce frees it.
-defenseTrap.checkDistKeepPlayerToBall | dead | | Nothing reads it. The 1.75 m is in the exe (`140971450`), and grows by up to 1 m when the two men face each other.
-defenseTrap.custom.* | dead | | Nothing reads it.
+defenseTrap.checkDistKeepPlayerToBall | dead | | No reader found. The 1.75 m is in the exe (`140971450`), and grows by up to 1 m when the two men face each other.
+defenseTrap.custom.* | dead | | No reader found.
 ### Under pressure
 busyTrapControl.use | live | | Switch of the group (`1409FBCE0`).
 busyTrapControl.busyTime | live | s | For so long after the last event by somebody else, on a ball faster than 13.5 km/h, the direction of the first touch is limited. Higher: interceptors stop the ball dead for longer instead of turning away with it.
@@ -167,10 +167,10 @@ animeBlend.defaultBlendRate | off | factor | The rate otherwise.
 throughCommandType | live | 0 or 1 | Which buttons make a man let a ball run through: 0 = the older scheme, 1 = the current one.
 stopTrap.use | off | | On: letting go of the stick before the ball comes and touching it again within inputTime asks for a stop trap.
 stopTrap.inputTime | off | s | See above.
-trapChapeuAuto | dead | | Nothing reads it. The flick over the opponent is decided elsewhere.
-trapLoss | dead | | Nothing reads it.
-trapLossDashOnly | dead | | Nothing reads it.
-autoR2.* | dead | | Nothing reads it: no automatic sprint cancel comes from here.
+trapChapeuAuto | dead | | No reader found. The flick over the opponent is decided elsewhere.
+trapLoss | dead | | No reader found.
+trapLossDashOnly | dead | | No reader found.
+autoR2.* | dead | | No reader found: no automatic sprint cancel comes from here.
 @end
 
 ## Worth measuring

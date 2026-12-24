@@ -24,8 +24,8 @@ Nine files, nothing else:
 | constant_player.bin | 36 | yes: kicks, touches, duels, dribbling, the keeper |
 | constant_match.bin | 27 | partly: ball physics, cursor, throw-in, cameras; several tables that nothing reads |
 | constant_team.bin | 16 | yes: positions, runs, marking, team concepts |
-| constant_positionCK.bin | 10 | yes: where the men stand at corners |
-| constant_positionPK.bin | 5 | yes: where the men stand at penalties |
+| constant_positionCK.bin | 10 | apparently not: where the men stand at corners by its names, but no code was found that asks for it |
+| constant_positionPK.bin | 5 | apparently not: the same, for penalties |
 | constant_shootAging.bin | 21 | no: scripted situations for Konami's own test of the shot-block motions |
 | constant_stadium.bin | 84 | no for the play: free space around the pitch of each stadium, for walk-on scenes and throw-in and corner run-ups |
 | constant_tutorial.bin | 2 | only in training |
@@ -39,7 +39,7 @@ The 4cc patch replaces three of them: constant_match, constant_player and consta
   running game (the first field lies at +0x8, behind the class pointer). They differ where bools are packed and where lists
   lie apart.
 - **state**: *live*; *read, switched off* (a `use` field of the same object is off in the stock file, so the value waits);
-  *read, no effect at stock*; *no reader*; *not explained yet*.
+  *read, no effect at stock*; *no reader found*; *not explained yet*.
 - **read by** gives the start address of every function that loads the field, in the unpacked image of PES 2021 1.x that the
   rest of `docs/re` uses. An address is evidence: whoever doubts a line can open it there.
 - Statements on a page are seen in code unless they say *measured* or *inferred*. The words for what happens on the pitch are
@@ -58,8 +58,11 @@ The 4cc patch replaces three of them: constant_match, constant_player and consta
    noted with object, offset and instruction, whole-block loads and indexed loads included. `tools/dev/dt18/readers.py`.
 4. **Kept pointers.** In a memory image of a running match the addresses of all objects were searched as values. Outside the
    registry and dead stack space only `cursor.o` is kept by somebody, and `trap.o` by a neighbour in the heap.
-5. What remains out of sight: code that the copy protection runs in its own machine. A field marked *no reader* could still be
+5. What remains out of sight: code that the copy protection runs in its own machine. A field marked *no reader found* could still be
    read there; nothing so far suggests it, and the pages say where a hard-coded twin of the value was found.
+
+**Not yet proven by running.** The test for it is prepared (`tools/dev/dt18/other_root.py`, `same_match.py`): the same match played from a
+folder whose reader-less fields hold nonsense must give the same frames. Until it has run, *no reader found* means only that.
 
 A search that finds a reader is not yet an explanation, so the calculation was then read function by function, with the
 decompiler, and checked in the machine code where the decompiler had to guess.

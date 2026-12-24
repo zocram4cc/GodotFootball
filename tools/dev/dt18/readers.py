@@ -75,6 +75,8 @@ for k in range(8,16):
 E_=frozenset()
 VOL=('rax','rcx','rdx','r8','r9','r10','r11')
 RD={}; ESC=set(); NOIDX=set(); ICALL=set(); RETOBJ={}; MEMO={}; SITE={}; GWRAP={}; MAXI=60000
+OVR={0x1408ac5fd:7,0x1409f8d8c:0x3e}   # indices that follow from the branch before the call
+FX={}; FXM={}; THIS={}   # objects a function stores behind its arguments; functions that return their first argument
 
 def rn(i,r): return R64.get(i.reg_name(r)) if r else None
 
@@ -83,9 +85,9 @@ def shift(v,d):
     for x in v:
         if x[0]=='c': o.add(('c',(x[1]+d)&0xffffffffffffffff))
         elif x[0]=='s': o.add(('s',x[1]+d))
+        elif x[0]=='r': o.add(('r',x[1],x[2]+d))
         elif x[0]=='o': o.add(('o',x[1],x[2]+d,x[3]))
     return frozenset(o)
-
 def norm(v):
     os_=[x for x in v if x[0]=='o']
     if len(v)>24:
@@ -124,12 +126,14 @@ def jtab(a):
 def analyze(f,args=None,depth=0):
     """args: dict reg->val plus ('st',off)->val"""
     args={k:v for k,v in (args or {}).items() if v}
-    key=(f,tuple(sorted((str(k),tuple(sorted(map(str,v)))) for k,v in args.items())))
+    key=(f,akey(args))
     if key in MEMO: return MEMO[key]
     MEMO[key]=E_
     if depth>12: ESC.add(('depth',f)); return E_
     st0={'rsp':frozenset([('s',0)])}
-    for k,v in args.items(): st0[k]=v
+    for k in PR: st0[k]=frozenset([('r',k,0)])
+    EF={}
+    for k,v in args.items(): st0[k]=(v|st0.get(k,E_)) if k in PR else v
     IN={f:st0}; work=[f]; ret=set(); vis={}; n=0
     while work:
         a=work.pop(); st=dict(IN[a]); 
@@ -151,6 +155,7 @@ def analyze(f,args=None,depth=0):
                     if y[0]=='o':
                         if len(cx)>0 and len(cx)<9 and len(cx)==len(xv):
                             for c in cx: o.add(('o',y[1],y[2]+M.disp+((c+(1<<63))%(1<<64)-(1<<63))*M.scale,y[3]))
+                            if len(cx)>1 or M.base: o.add(('o',y[1],y[2]+M.disp,1))
                         else: o.add(('o',y[1],y[2]+M.disp,1))
                     elif y[0]=='c' and cx and M.base: 
                         for c in cx[:8]: o.add(('c',(y[1]+M.disp+c*M.scale)&0xffffffffffffffff))
@@ -177,7 +182,7 @@ def analyze(f,args=None,depth=0):
                 if op.type==X86_OP_IMM:
                     t=op.imm; 
                     if t in GET:
-                        ids=[y[1] for y in st.get('rdx',E_) if y[0]=='c']
+                        ids=[y[1] for y in st.get('rdx',E_) if y[0]=='c'] or ([OVR[a]] if a in OVR else [])
                         SITE.setdefault(a,set()).update(c&0xffffffff for c in ids)
                         if ids: r=frozenset(('o',c&0xffffffff,0,0) for c in ids)
                         else: NOIDX.add((f,a))
@@ -186,12 +191,28 @@ def analyze(f,args=None,depth=0):
                         spv=[y[1] for y in sp if y[0]=='s']
                         if len(spv)==1:
                             for k,v in list(st.items()):
-                                if isinstance(k,tuple) and k[1]>=spv[0]+0x20 and k[1]<spv[0]+0x80:
+                                if isinstance(k,tuple) and k[0]=='st' and k[1]>=spv[0]+0x20 and k[1]<spv[0]+0x80:
                                     v2=frozenset(y for y in v if y[0]=='o')
                                     if v2: ar[('st',k[1]-spv[0]+8)]=v2
+                        for q in PR:
+                            for y in st.get(q,E_):
+                                if y[0] in 'sr':
+                                    base=y[-1]; tg='st' if y[0]=='s' else 'rg'
+                                    for k,v in list(st.items()):
+                                        if isinstance(k,tuple) and k[0]==tg and (tg=='st' or k[1]==y[1]) and base<=k[-1]<base+0x800:
+                                            v2=frozenset(z for z in v if z[0]=='o')
+                                            if v2: ar[('rg',q,k[-1]-base)]=ar.get(('rg',q,k[-1]-base),E_)|v2
                         taint=any(y[0]=='o' for v in ar.values() for y in v)
                         if taint: r=analyze(t,ar,depth+1)
+                        if t in FX or taint:
+                            for (q,o_),v in list(FXM.get((t,akey(ar)),{}).items() if taint else FX[t].items()):
+                                for y in st.get(q,E_):
+                                    if y[0]=='s': st[('st',y[1]+o_)]=st.get(('st',y[1]+o_),E_)|v
+                                    elif y[0]=='r':
+                                        kk=('rg',y[1],y[2]+o_); st[kk]=st.get(kk,E_)|v; EF[(y[1],y[2]+o_)]=EF.get((y[1],y[2]+o_),E_)|v
+                        if taint: pass
                         elif t in RETOBJ: r=RETOBJ[t]
+                        elif t in THIS: r=THIS[t]
                         elif t in GWRAP: # wrapper taking the index in some arg
                             q=GWRAP[t]; ids=[y[1] for y in st.get(q,E_) if y[0]=='c']
                             if ids: r=frozenset(('o',c&0xffffffff,0,0) for c in ids)
@@ -200,11 +221,18 @@ def analyze(f,args=None,depth=0):
                             for y in st.get(q,E_):
                                 if y[0]=='s':
                                     for k,v in st.items():
-                                        if isinstance(k,tuple) and y[1]<=k[1]<y[1]+0x40 and any(z[0]=='o' for z in v): ESC.add(('stackstruct',f,a,t))
+                                        if False: ESC.add(('stackstruct',f,a,t))
                 else:
                     if any(y[0]=='o' for q in('rcx','rdx','r8','r9') for y in st.get(q,E_)): ICALL.add((f,a))
+                ARG0={q:frozenset(w for w in st.get(q,E_) if w[0] in 'sr') for q in PR}
                 for q in VOL: st.pop(q,None)
-                if r: st['rax']=r
+                if r:
+                    r2=set()
+                    for y in r:
+                        if y[0]=='r':
+                            for w in ARG0.get(y[1],E_): r2|=shift(frozenset([w]),y[2])
+                        else: r2.add(y)
+                    if r2: st['rax']=frozenset(r2)
             elif m=='ret':
                 ret|=st.get('rax',E_); break
             elif m=='jmp':
@@ -238,6 +266,7 @@ def analyze(f,args=None,depth=0):
                     v=E_
                     for y in memv or E_:
                         if y[0]=='s': v|=st.get(('st',y[1]),E_)
+                        elif y[0]=='r': v|=st.get(('rg',y[1],y[2]),E_)
                 if d.type==X86_OP_REG:
                     q=rn(i,d.reg)
                     if q: 
@@ -245,9 +274,12 @@ def analyze(f,args=None,depth=0):
                         st[q]=v
                 else:
                     if any(y[0]=='o' for y in v):
-                        if not any(y[0]=='s' for y in memv): ESC.add(('store',f,a))
+                        if not any(y[0] in 'sr' for y in memv): ESC.add(('store',f,a))
+                        for y in memv:
+                            if y[0]=='r': EF[(y[1],y[2])]=EF.get((y[1],y[2]),E_)|frozenset(z for z in v if z[0]=='o'); st[('rg',y[1],y[2])]=v
                     for y in memv:
                         if y[0]=='s': st[('st',y[1])]=v
+                        elif y[0]=='r': st[('rg',y[1],y[2])]=v
             elif m=='lea':
                 q=rn(i,ops[0].reg); st[q]=norm(ea(ops[1]))
             elif m in('add','sub') and ops[0].type==X86_OP_REG:
@@ -322,9 +354,9 @@ def analyze(f,args=None,depth=0):
                     else: work.append(t)
             if follow is None: break
             a=follow; st=dict(IN[a])
-    r=frozenset(y for y in ret if y[0]=='o'); MEMO[key]=r
+    r=frozenset(y for y in ret if y[0] in 'or'); MEMO[key]=r; FXM[key]=EF
     return r
-
+def akey(args): return tuple(sorted((str(k),tuple(sorted(map(str,(y for y in v if y[0] in 'oc'))))) for k,v in args.items() if v))
 sites=[(x,t) for t in GET for x,o in crefs(t)]
 fs={}
 for x,t in sites: fs.setdefault(funcstart(x),[]).append(x)
@@ -332,39 +364,37 @@ for x,t in sites: fs.setdefault(funcstart(x),[]).append(x)
 t0=time.time()
 
 def runall():
-    done=set(); todo=[f for f in fs if f and f<0x14252E800]
-    # extra: getter sites w/o function
+    t0=time.time(); done=set(); todo=[f for f in fs if f and f<0x14252E800]
     while todo:
         f=todo.pop()
         if f in done: continue
-        done.add(f)
-        r=analyze(f)
-        if r and f not in RETOBJ:
-            RETOBJ[f]=r
+        done.add(f); r=analyze(f); e={k:v for k,v in FXM.get((f,()),{}).items() if v}; push=False
+        ro=frozenset(y for y in r if y[0]=='o')
+        if ro and f not in RETOBJ: RETOBJ[f]=ro; push=True
+        if e and FX.get(f)!=e: FX[f]=e; push=True; THIS[f]=frozenset(y for y in r if y[0]=='r')
+        if push:
             for x,o_ in crefs(f):
                 g=funcstart(x)
-                if g and g not in done: todo.append(g)
-                elif g: 
-                    MEMO.pop((g,()),None); done.discard(g); todo.append(g)
-                elif x<0x14252E800: ESC.add(('nofunc',x))
-        if time.time()-t0>850: print('time',len(todo)); break
+                if g: MEMO.pop((g,()),None); done.discard(g); todo.append(g)
+        if time.time()-t0>250: print('time',len(todo)); break
     return done
-
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import registry
 OBJ={i:n.split('/')[-1][:-5] for i,n,f in registry.table()}
 MAP=json.load(open(MAPFILE)) if os.path.exists(MAPFILE) else {}
 
 def cover(name):
-    idx=MAP[name]['index']; r={k:v for k,v in RD.items() if k[0]==idx}; o=[]
-    for p,t,off in MAP[name]['fields']:
-        sz=1 if t=='bool' else 4; hit={}
-        for (i_,ro,rs),s in r.items():
-            if ro<=off<ro+max(rs,1): 
-                for x in s: hit.setdefault(x[0],set()).add((x[1],x[2],x[3]))
-        o.append((p,t,off,hit))
-    return o
-
+    idx=MAP[name]['index']; r=[(k[1],max(k[2],1),s) for k,s in RD.items() if k[0]==idx]; F=MAP[name]['fields']; H=[{} for _ in F]
+    grp={}
+    for j,(p,t,off) in enumerate(F): grp.setdefault(re.sub(r'\[\d+\]','[]',p),[]).append(j)
+    for ro,rs,s in r:
+        for j,(p,t,off) in enumerate(F):
+            if ro<=off<ro+rs:
+                for x in s:
+                    H[j].setdefault(x[0],set()).add(x[1:])
+                    if x[3] and '[' in p:
+                        for q in grp[re.sub(r'\[\d+\]','[]',p)]: H[q].setdefault(x[0],set()).add(x[1:])
+    return [(p,t,off,H[j]) for j,(p,t,off) in enumerate(F)]
 def show(name,maxf=6):
     out=[]
     for p,t,off,hit in cover(name):

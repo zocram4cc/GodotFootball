@@ -13,8 +13,8 @@ It does not decide when a man shoots, nor how far the shot misses, nor how it cu
 
 **Traps**
 
-- `control_dy.gageMax` is read by nothing. The controlled shot takes `normal_dy.gageMax`.
-- `loop.angleY` is read by nothing. The chip always leaves at 28 degrees, a number in the exe that happens to equal the
+- `control_dy.gageMax` has no reader we could find. The controlled shot takes `normal_dy.gageMax`.
+- `loop.angleY` has no reader we could find. The chip always leaves at 28 degrees, a number in the exe that happens to equal the
   stock value.
 - The three speed tables are not "minimum, middle and maximum of the gauge". They are the speeds at gauge 0.25, 0.60 and
   0.95, joined by a parabola. A Mid entry above the straight line makes mid-gauge shots hard and flattens the top; one far
@@ -84,13 +84,13 @@ normal_dy.gageMin | live | km/h upwards | `up = Min + (Max - Min) * g^(rate + 1)
 normal_dy.gageMax | live | km/h upwards | Lift at full gauge, for ordinary **and** controlled shots (the controlled one adds -0.2 to +0.75 by distance 15 to 25 m). As a speed, not an angle: the same lift on a faster shot is a flatter shot. Raising it sends long shots over the bar, lowering it keeps them down. Within 15 m the exe adds up to half of the angle on top, beyond 10 m a little for the distance.
 normal_dy.interpolateRate | live | exponent - 1 | How late the lift comes. 0 = straight line; the stock 0.5 = power 1.5. Higher: shots stay low until the gauge is nearly full, then rise fast. Values below 0 count as 0.
 control_dy.gageMin | live | km/h upwards | Lift of the softest controlled shot.
-control_dy.gageMax | dead | | Nothing reads it. The code that reads `control_dy.gageMin` two instructions earlier loads `normal_dy.gageMax` for both kinds.
+control_dy.gageMax | dead | | No reader found. The code that reads `control_dy.gageMin` two instructions earlier loads `normal_dy.gageMax` for both kinds.
 control_dy.interpolateRate | live | exponent - 1 | As `normal_dy.interpolateRate`, for the controlled shot. A man with Long Range Drive counts 5 % less gauge here.
 ### Chip, basic and manual shooting
 loop.speedForGageMin | live | km/h | Speed of the chip at gauge 0.1. The angle is fixed at 28 degrees, so this is its length.
 loop.speedForGageMax | live | km/h | Speed of the chip at full gauge.
 loop.manualRate | live | 0..1 | 1 = the chip is only gauge, 28 degrees and stick. Below 1 the rest is taken from a solved lob that comes down at the target, with the peak height of `advanceLoop.*`. Lower: chips land where they should whatever the gauge says. Above 1 counts as 1 at the test, so leave it in 0..1.
-loop.angleY | dead | | Nothing reads it. The 28 degrees are in the code (`140817AF0`: sine and cosine of 28).
+loop.angleY | dead | | No reader found. The 28 degrees are in the code (`140817AF0`: sine and cosine of 28).
 ### Chip, Advanced Shooting; also the solved part of the chip above
 advanceLoop.distMin | live | m | Distance ball to target up to which the "Min" heights below hold.
 advanceLoop.distMax | live | m | Distance from which the "Max" heights hold; between the two a straight line. Must stay above distMin.
@@ -104,4 +104,4 @@ advanceLoop.heightMaxForGageMax | live | m | The same at full gauge. The solver 
 
 `normalShootGageMax[5]` 120 against 105: the code says almost no difference in the speed of long shots from standing men, some
 for men on the run. `normal_dy.gageMax` 28 against 22: shots from 25 m over the bar. `control_dy.gageMax` 26.5 against 5:
-nothing at all.
+nothing at all, if the search is right.
