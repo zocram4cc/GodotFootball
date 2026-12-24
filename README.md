@@ -29,14 +29,13 @@ made such a capture. You can build everything, but without a capture you cannot 
 - Sound: footsteps, chants, announcer, commentary and player voices are missing; five special-cheer sound banks do not load; the foul, offside,
   half-time and full-time whistles are connected but have not been heard.
 - The translated code is correct but not readable. Only the ball's flight has been rewritten by hand (`src/pes/ball_flight`).
-- Some tests of the older simulation (below) fail.
 
 ## What you need
 
 - Linux x86_64 and a GPU with Vulkan.
 - Your own PES 2021 (PC) install. The match needs the same build of `PES2021.exe` that the project's address list was made from; another is refused.
 - PES running once on this machine (Wine or Proton), to dump its program image.
-- CMake ≥ 3.24, Ninja, a C++20 compiler, `clang++` and `ar`, zlib, SQLite 3, Boost headers, Python 3 with `capstone`, git, curl, unzip.
+- CMake ≥ 3.24, Ninja, a C++20 compiler, `clang++` and `ar`, zlib, Python 3 with `capstone`, git, curl, unzip.
   Godot 4.8 is downloaded and checksum-verified on first use (`tools/fetch_godot.sh`).
 
 ## From checkout to a running match
@@ -78,15 +77,6 @@ These steps have not been tried on a second machine or a second copy of PES.
 export PES21_ROOT=/path/to/PES2021
 build/apps/pesfmt_dump mounts --pes21-root "$PES21_ROOT"    # what the install holds
 tools/capture_viewer.sh --face <player id> -- --team <team id>   # render one player into captures/ (needs gamescope)
-```
-
-**The older match simulation.** Before PES's own match ran here, the project simulated matches with
-[GameplayFootball](https://github.com/BazkieBumpercar/GameplayFootball) (`src/sim`), with parts of PES ported into it. It is still in the tree and
-still builds, but is not developed further. It needs `PES_EXE` too:
-
-```bash
-build/apps/gfsim_run --db-sql assets/fixtures/teams.sql --home 1 --away 2 --pes21-root "$PES21_ROOT"
-tools/godot.sh res://match/match.tscn -- --pes21-root "$PES21_ROOT" --home-team <team id> --away-team <team id> --pes-loop
 ```
 
 ## How the install is read

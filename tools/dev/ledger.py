@@ -294,7 +294,7 @@ def main():
     L = []
     L.append("# Match-path ledger (generated — do not edit by hand)")
     L.append("")
-    L.append("Regenerate: `python3 tools/dev/ledger.py`. Enforced by `tools/dev/gate.sh`. "
+    L.append("Regenerate: `python3 tools/dev/ledger.py`. "
              "Inputs: `tools/dev/ledger/` (`universe.py` + `universe.json` (bridge crawl with the image, "
              "run under the capstone venv), `joins.py` + `joins.json` (no flags: reads docs, src and every "
              "results set; `--funclist` replaces the bridge's function list), `hand.json`, "
