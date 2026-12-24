@@ -84,6 +84,35 @@ What a load needs beyond the layer (C unless marked):
 
 The functions behind the outside check that lie on the way: `src/pes/guarded` (objects, scene settings, match constants, physics).
 
+## 5. The match's settings (24-12-26)
+
+PES's menu of match settings (`0x140AD6270`) writes them into T (section 1), and `pes_match` does the same before the load (`PutTeams`). C, read in the instructions,
+unless marked. `0x141FC35B0` makes the running match's settings E of them.
+
+| option | in T | set by | in E |
+|---|---|---|---|
+| `--minutes` | `+0x1C`, byte; T's constructor puts 10; the menu offers 5 to 15, 20, 25, 30 (`0x14267A5E0`) | `0x1414C1D00` | `+0x58`, float, held to 1 to 30: the whole match's minutes |
+| `--extra-time` | `+0x2C`, byte | `0x140A59F80` | `+0x66` |
+| `--shoot-out` | `+0x2F`, byte | `0x1414C1E30` | `+0x67` |
+| `--stadium` | environment `+0x70`: `+0`, u32; the constructor puts 29 | stored | |
+| `--night` | environment `+4`, u32, 0 or 1 | stored | |
+| `--weather` | environment `+8`, u32, 0 fine, 1 rain, 2 snow (INF for 2) | stored | |
+| `--home-kit`, `--away-kit` | `+0x120`; the kit's number in the low 7 bits of its key | `0x1414C2010` | |
+
+The owner copies the environment (0xA0 bytes, constructor `0x1414C13A0`) in its state 6, step 0 (`0x1414C07B0`). That `+4` is night and `+8` the weather is INF, strong:
+`0x141EACD80` takes three words in a row as the stadium, night and rain of a file's name (`0x141ED2F60`), and the match is wet when `+8` is 1 or 2 and one more word is above 1.
+
+**Which stadiums load** (24-12-26, 755 against 767, 11 to 25 s of each, so the load and the walk-out, not a match): 43 of the 56 tried send frames. 13 stop
+after the first one, where the engine starts a thread of its own (`0x1403CA4D0`, slot `0x14252F3A8`, INF `ResumeThread`), which `pes_match` does not have: 1, 3, 4, 21, 24, 25, 48,
+51, 56, 57, 58, 61, 66. OPEN: what that thread does. Before, every stadium but the state's own stopped the load: `0x1414A81B0` puts a pack's name together with a
+`std::stringstream`, and PES mounts that pack (`0x1414A8420`); here `PesVfs` has all of them open, so only the number is kept.
+
+Not known, so no option:
+
+- **Season:** environment `+0xC` (INF: it is handed on beside night and weather by `0x141FBA24D`'s function; no code that names it was read).
+- Environment `+0x10` to `+0x98`: `+0x10` is a team's key, `+0x18` to `+0x20` hold 1 to 3 and are carried to the stadium's load; meanings open.
+- T `+0x1D` (sets E `+0x72` and `+0x73`), `+0x32` and `+0x33` (pairs from `0x14267A618` and `0x14267A638`: INF the number of substitutions), `+0x34`, `+0x3C`.
+
 **Own formations.** At the kick-off of 743 against 757 the 21 men stand on the places of their own teams' plans in the database (section 1), not on
 those of the captured pair; in the scenes before it they stand where the captured pair's rematch has them.
 

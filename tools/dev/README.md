@@ -49,6 +49,18 @@ The same spec and seed write the same bytes. The spec is documented in the modul
   result, run PES against itself (both children native): it must be all identical.
 - A function "entered but not in the layer" is work left, not a failure: `grow_layer.py --exe PES_EXE ADDRESS` adds it.
 
+## Many matches unattended: `soak.py`
+
+`soak.py --program build/apps/pes_match --state DIR --out DIR --until HH:MM` plays full matches of two random teams of the install, two at once, without
+Godot, until that time, and goes on with the next one when it is called again. `--report` adds the results up; `--again N` plays run N once more, the same
+match with the same orders. `DIR` of `--state` is a state without a match. A run ends well when PES waits after the final whistle, or the shoot-out,
+and takes the match down at the order `leave`; `pes_match --one-match` then ends with 0. Anything else is a stop: the function the layer lacks, the frame and the
+signal, or a hang (no frame for 240 s, or 20,000 frames in which neither clock nor score moves). Its orders and its stderr stay in `--out`.
+
+A run chooses the teams, PES's seed and the coach's orders; with `--settings` also the match's length, extra time, shoot-out, night, weather and kits, and with
+`--stadiums` the stadium. `--set NAME=N` fixes one for all runs. Which fields of PES's these are, and which are not known yet: `docs/ports/pes-port-AnyTeams.md` 5.
+Use another `--out` for another choice: run N of a seed is one match.
+
 ## Untranslated callees: survey mode (`GF_PES_SURVEY=<file>`)
 
 Lists what translated code reaches without a translation.
