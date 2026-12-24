@@ -225,6 +225,9 @@ void pes_fn_141B811A0(PesState& s) {
       return false;
     });
   }
+#ifdef PES_EMULATE
+  if (answer) std::fprintf(stderr, "SOUND %lld refused %s: %x, sheets %x\n", static_cast<long long>(g_frame), name ? Text(name) : "", answer, mask);
+#endif
   if (out) std::memcpy(reinterpret_cast<void*>(out), &handle, sizeof handle);
   s.gpr[RAX] = answer;
 }
