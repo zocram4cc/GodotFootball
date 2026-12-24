@@ -1,0 +1,158 @@
+Stash 
+Mon Oct 19 16:53:00 2026 +0200
+On FirstTouchPort: DIAG-RX probes: receive/reaction/dodge/picker/height (not for commit)
+
+diff --git a/src/sim/onthepitch/player/controller/elizacontroller.cpp b/src/sim/onthepitch/player/controller/elizacontroller.cpp
+index 9fb920b03..a0c89cccf 100644
+--- a/src/sim/onthepitch/player/controller/elizacontroller.cpp
++++ b/src/sim/onthepitch/player/controller/elizacontroller.cpp
+@@ -1043,7 +1043,17 @@ void ElizaController::_ReactionCommands(PlayerCommandQueue& commandQueue) {
+   // Where the ball will be when he gets there is where PES's solver puts the
+   // contact point, and it is the direction any of these commands runs at.
+   const Vector3 contact = _mentalImage->GetBallPrediction(200).Get2D();
++  if (std::getenv("FT_RX") && match->PesLoop() && team->GetController()->GetLoosePressMan() == CastPlayer()) {  // DIAG-RX
++    float nearOpp = 1e9f;
++    std::vector<Player*> oppsRx;
++    match->GetTeam(1 - team->GetID())->GetActivePlayers(oppsRx);
++    for (Player* o : oppsRx)  // DIAG-RX
++      nearOpp = std::min(nearOpp, (o->GetPosition().Get2D() - CastPlayer()->GetPosition().Get2D()).GetLength());
++    printf("[rxn] f=%lu dBall=%.2f nearOpp=%.2f rec=%d tack=%d slide=%d block=%d jost=%d dB=%d dN=%d dP=%d dH=%d\n", match->GetSimFrame(), (match->GetBall()->Predict(0).Get2D() - CastPlayer()->GetPosition().Get2D()).GetLength(), nearOpp, (int)in.receive, (int)in.tackle, (int)in.slide, (int)in.block, (int)in.jostleForPass, (int)in.dodgeBall, (int)in.dodgeNet, (int)in.dodgePost, (int)in.dodgeHuman);  // DIAG-RX
++  }
+   const pes::DefenderReaction chosen = pes::ChooseReaction(in);
++  if (std::getenv("FT_RX") && match->PesLoop() && team->GetController()->GetLoosePressMan() == CastPlayer())  // DIAG-RX
++    printf("[rxc] chosen=%d\n", static_cast<int>(chosen));  // DIAG-RX
+   int dodgeKind = 0;
+   switch (chosen) {
+     case pes::DefenderReaction::kDodgeBall: dodgeKind = dodgeKindBall; break;
+@@ -1417,6 +1427,8 @@ bool ElizaController::_DodgeHumanCandidate(int* kind) {
+   gate.teamLatchSet = team->IsPesPossession();
+   gate.rosterSlotValue = 0;
+   gate.ballOwnerIsSelf = match->GetBallRetainer() == CastPlayer();
++  if (std::getenv("FT_RX") && match->PesLoop() && team->GetController()->GetLoosePressMan() == CastPlayer())  // DIAG-RX
++    printf("[dh] own=%d age=%d latch=%d selfBall=%d featureOn=%d roster=%d half=%d\n", (int)gate.newestEventIsOwnTeam, gate.newestEventAgeFrames, (int)gate.teamLatchSet, (int)gate.ballOwnerIsSelf, (int)gate.featureOn, (int)gate.onRoster, (int)gate.stateRecordHalfMatches);  // DIAG-RX
+   if (!pes::HumanDodgeGate(k, gate)) return false;
+ 
+   Player* best = nullptr;
+@@ -1428,6 +1440,8 @@ bool ElizaController::_DodgeHumanCandidate(int* kind) {
+     const float d = delta.coords[0] * delta.coords[0] + delta.coords[1] * delta.coords[1];
+     if (d < bestDistSq) bestDistSq = d, best = opp;
+   }
++  if (std::getenv("FT_RX") && match->PesLoop() && team->GetController()->GetLoosePressMan() == CastPlayer())  // DIAG-RX
++    printf("[dh] best=%s d=%.2f\n", best ? "opp" : "none", best ? (best->GetPosition().Get2D() - CastPlayer()->GetPosition().Get2D()).GetLength() : -1.0f);  // DIAG-RX
+   if (!best) return false;
+   const int humanKind = _HumanDodgeKind(best);
+   if (humanKind < 0 || humanKind > 7) return false;
+diff --git a/src/sim/onthepitch/player/controller/playercontroller.cpp b/src/sim/onthepitch/player/controller/playercontroller.cpp
+index 27a63a6c1..e2edb265e 100644
+--- a/src/sim/onthepitch/player/controller/playercontroller.cpp
++++ b/src/sim/onthepitch/player/controller/playercontroller.cpp
+@@ -381,8 +381,17 @@ bool PlayerController::_ReceiveCandidate() {
+   const pes::ReceiveConstants& k = match->GetPesDefenderDecisionConstants().receive;
+   const float ballDistance =
+       (match->GetBall()->Predict(0).Get2D() - player->GetPosition().Get2D()).GetLength();
+-  if (!pes::WithinBallDistanceTable(k, ballDistance * ballDistance)) return false;
+-  if (match->GetBallRetainer() != 0) return false;
++  const bool rxTrace = std::getenv("FT_RX") && match->PesLoop() &&
++                       team->GetController()->GetLoosePressMan() == player;  // DIAG-RX
++  if (rxTrace) printf("[rx] f=%lu dBall=%.2f\n", match->GetSimFrame(), ballDistance);  // DIAG-RX
++  if (!pes::WithinBallDistanceTable(k, ballDistance * ballDistance)) {
++    if (rxTrace) printf("[rx] gate=1 table REFUSED d2=%.1f\n", ballDistance * ballDistance);  // DIAG-RX
++    return false;
++  }
++  if (match->GetBallRetainer() != 0) {
++    if (rxTrace) printf("[rx] gate=2 retainer REFUSED\n");  // DIAG-RX
++    return false;
++  }
+   // PES's reaction entry 3 (FUN_1409f8220) refuses the designated owner (first-touch §7.2 gate
+   // 4c): the restart taker while a restart is held, else the newest touch's actor while he still
+   // holds the ball. GF's possession gate is not a PES gate (same doc §8), so on the PES path a
+@@ -395,7 +404,11 @@ bool PlayerController::_ReceiveCandidate() {
+     Player* newestMan = match->GetPesActorPlayer(newest.actor);
+     owner.newestActor = newest.actor;
+     owner.newestActorHoldsBall = newestMan && newestMan->HasPossession();
+-    if (pes::RefusedAsDesignatedOwner(owner, match->PesActorKeyOf(CastPlayer()))) return false;
++    if (rxTrace) printf("[rx] gate=3 owner restartTaker=%d newest=%u/%u holds=%d\n", (int)owner.restartTaker.Valid(), owner.newestActor.team, owner.newestActor.slot, (int)owner.newestActorHoldsBall);  // DIAG-RX
++    if (pes::RefusedAsDesignatedOwner(owner, match->PesActorKeyOf(CastPlayer()))) {
++      if (rxTrace) printf("[rx] gate=3 owner REFUSED\n");  // DIAG-RX
++      return false;
++    }
+   } else if (hasPossession) {
+     return false;
+   }
+@@ -406,8 +419,10 @@ bool PlayerController::_ReceiveCandidate() {
+   const bool presser =
+       match->PesLoop() && team->GetController()->GetLoosePressMan() == player;
+   if (match->GetDesignatedPossessionPlayer() != player &&
+-      team->GetDesignatedTeamPossessionPlayer() != player && !presser)
++      team->GetDesignatedTeamPossessionPlayer() != player && !presser) {
++    if (rxTrace) printf("[rx] gate=4 designated REFUSED\n");  // DIAG-RX
+     return false;
++  }
+ 
+   // FUN_1409fa720: the re-touch lockout, over the store's newest event and the one before it.
+   const pes::NewestEventView ev = pes::NewestEvent(match->GetPesEvents());
+@@ -430,7 +445,10 @@ bool PlayerController::_ReceiveCandidate() {
+   in.ballStat = k.statFloor + CastPlayer()->GetStat("technical_ballcontrol") * k.statSpan;
+   in.ballSpeed_mps = ballMove.Get2D().GetLength();
+   in.ballHeight_m = ballPos.coords[2];
+-  if (!pes::RetouchAllowed(k, in, match->GetPesEventAge_s(ev.frame), kPesFps)) return false;
++  if (!pes::RetouchAllowed(k, in, match->GetPesEventAge_s(ev.frame), kPesFps)) {
++    if (rxTrace) printf("[rx] gate=5 lockout REFUSED L=%.3f evAge=%.3f kind=%d byMe=%d byMyTeam=%d ownedByEv=%d prevByMe=%d prevAge=%.3f speed=%.2f h=%.2f\n", pes::RetouchLockout_s(k, in), match->GetPesEventAge_s(ev.frame), (int)evKind, (int)in.eventByMe, (int)in.eventByMyTeam, (int)in.ballOwned, (int)in.previousEventByMe, in.previousEventAge_s, in.ballSpeed_mps, in.ballHeight_m);  // DIAG-RX
++    return false;
++  }
+ 
+   // The shot-through rule: my team's shot on target runs on to goal.
+   pes::ShotThroughInput shot;
+diff --git a/src/sim/onthepitch/player/humanoid/humanoid.cpp b/src/sim/onthepitch/player/humanoid/humanoid.cpp
+index 2fb1f1b1c..e5b07cec7 100644
+--- a/src/sim/onthepitch/player/humanoid/humanoid.cpp
++++ b/src/sim/onthepitch/player/humanoid/humanoid.cpp
+@@ -3108,6 +3108,8 @@ signed int Humanoid::GetBestCheatableAnimID(
+   float playerHeight = player->GetPlayerData()->GetHeight();
+ 
+   e_FunctionType functionType = StringToFunctionType(anims->GetAnim(*iter)->GetAnimType());
++  if (std::getenv("FT_RX") && match->PesLoop() && match->GetTeam(CastPlayer()->GetTeamID())->GetController()->GetLoosePressMan() == CastPlayer())  // DIAG-RX
++    printf("[pick] f=%lu set=%zu first=%s ret=%d\n", match->GetSimFrame(), sortedDataSet.size(), sortedDataSet.empty() ? "-" : anims->GetAnim(*sortedDataSet.begin())->GetName().c_str(), match->GetBallRetainer() == player ? 1 : 0);  // DIAG-RX
+ 
+   radian rotationSmuggle_ret_tmp = 0;
+   radian predictedAngle = 0;
+@@ -3153,6 +3155,8 @@ signed int Humanoid::GetBestCheatableAnimID(
+         std::static_pointer_cast<FootballAnimationExtension>(anim->GetExtension("football"));
+ 
+     int totalTouches = footballExtension->GetTouchCount();
++    if (std::getenv("FT_RX") && match->PesLoop() && StringToFunctionType(anim->GetAnimType()) == e_FunctionType_Trap && match->GetTeam(CastPlayer()->GetTeamID())->GetController()->GetLoosePressMan() == CastPlayer())  // DIAG-RX
++      printf("[pick] trapAnim=%s touches=%d\n", anim->GetName().c_str(), totalTouches);  // DIAG-RX
+     std::vector<int> touchIDs(totalTouches);
+     int count = 0;
+ 
+@@ -3201,6 +3205,8 @@ signed int Humanoid::GetBestCheatableAnimID(
+         if (!atOwnSpot &&
+             (fabs(absBallPos.coords[0]) > pitchHalfW + lineHalfW + 0.11f ||
+              fabs(absBallPos.coords[1]) > pitchHalfH + lineHalfW + 0.11f)) {
++          if (std::getenv("FT_RX") && match->PesLoop() && match->GetTeam(CastPlayer()->GetTeamID())->GetController()->GetLoosePressMan() == CastPlayer())  // DIAG-RX
++            printf("[pick] oob f=%lu ball=(%.2f,%.2f) animTouchFrame=%d\n", match->GetSimFrame(), absBallPos.coords[0], absBallPos.coords[1], animTouchFrame);  // DIAG-RX
+           touchNum++;
+           continue;
+         }
+@@ -3287,6 +3293,8 @@ signed int Humanoid::GetBestCheatableAnimID(
+             ballDistanceZ - 0.15f,
+             0.0f);  // low balls should be doable with ground level anims, doesn't look that bad :P
+ 
++      if (std::getenv("FT_RX") && StringToFunctionType(anim->GetAnimType()) == e_FunctionType_Trap && match->PesLoop() && match->GetTeam(CastPlayer()->GetTeamID())->GetController()->GetLoosePressMan() == CastPlayer())  // DIAG-RX
++        printf("[hz] f=%lu anim=%s dz=%.3f ballZ=%.3f animBallZ=%.3f touchFrame=%d carrierMe=%d\n", match->GetSimFrame(), anim->GetName().c_str(), ballDistanceZ, ballPos.coords[2], animBallPos.coords[2], animTouchFrame, match->GetBallRetainer() == player ? 1 : 0);  // DIAG-RX
+       if (ballDistanceZ < 0.22f) {
+         // default touch can be 'cheated' towards best, has biggest 'radius'
+         float touchFrameAwkwardness =
+@@ -3405,6 +3413,12 @@ signed int Humanoid::GetBestCheatableAnimID(
+                  actionSmuggleVec3D.coords[2], bodyBallDistanceAdvantage, touchFramedRadiusFactor,
+                  lastTouchBias);
+ 
++        if (std::getenv("FT_RX") && functionType == e_FunctionType_Trap && match->PesLoop() &&
++            match->GetTeam(CastPlayer()->GetTeamID())->GetController()->GetLoosePressMan() == CastPlayer())  // DIAG-RX
++          printf("[trap] f=%lu anim=%s adv=%.3f rf=%.3f ball=%.2f carrier=%d\n", match->GetSimFrame(),
++                 anim->GetName().c_str(), bodyBallDistanceAdvantage, touchFramedRadiusFactor,
++                 (ballPos.Get2D() - spatialState.position.Get2D()).GetLength(),
++                 match->GetBallRetainer() == player ? 1 : 0);  // DIAG-RX
+         if (bodyBallDistanceAdvantage >= 1.0f || match->GetBallRetainer() == player) {
+           // SetGreenDebugPilon(spatialState.position +
+           // animBallPos.GetRotated2D(spatialState.angle));

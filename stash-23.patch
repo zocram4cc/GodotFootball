@@ -1,0 +1,122 @@
+Stash 
+Mon Oct 19 18:24:17 2026 +0200
+On FirstTouchPort: PES per-tick touchline judge + ABallAtRestPastTheSpotIsOutOnTheNextTick (Main ruling): 3 throw-in re-awards at the spot, 1 throw-in stall 1758 ticks
+
+diff --git a/src/sim/onthepitch/referee.cpp b/src/sim/onthepitch/referee.cpp
+index d1cd330f4..00c62851d 100644
+--- a/src/sim/onthepitch/referee.cpp
++++ b/src/sim/onthepitch/referee.cpp
+@@ -363,15 +363,15 @@ void Referee::Process() {
+ 
+     // over sideline
+ 
+-    // pes_loop judges the crossing, not the state: a throw-in's ball lies over the line at its spot
+-    // and is not out again until it has come in and crossed (ballOverSideline).
++    // PES's touchline judge is a state test, |ball.z| > F1 (FUN_14050e4a0 case 10,
++    // pes-re-A5Judge 1.4), taken while the ball is in play. ponytail: PES takes it when event 10 is
++    // consumed. Event 10 is the K=10 detector (FUN_140a17810), whose writer of G+0x40+0x2798 is not
++    // decoded, so this takes the test on every in-play tick. Remove the stand-in when it is ported.
+     const bool overSideline =
+         fabs(ballPos.coords[1]) >
+         (match->PesLoop() ? pesFieldHalfWidth : pitchHalfH + lineHalfW + 0.11);
+-    const bool crossedSideline = match->PesLoop() ? overSideline && !ballOverSideline : overSideline;
+-    ballOverSideline = overSideline;
+     if (afterSetPieceRelaxTime_ms == 0) {
+-      if (crossedSideline) {
++      if (overSideline) {
+         foul.advantage = false;
+         if (!CheckFoul()) {
+           match->StopPlay();
+@@ -759,7 +759,6 @@ void Referee::PrepareSetPiece(e_SetPiece setPiece) {
+         buffer.restartPos, -static_cast<int>(match->GetTeam(buffer.teamID)->GetSide()), setPiece,
+         match->GetPesRestartSpotConstants());
+   match->ResetSituation(buffer.restartPos);
+-  ballOverSideline = fabs(buffer.restartPos.coords[1]) > pesFieldHalfWidth;
+   match->GetMatchData()->RecordPassRestart();
+ 
+   match->GetTeam(0)->GetController()->PrepareSetPiece(setPiece, buffer.teamID);
+diff --git a/src/sim/onthepitch/referee.hpp b/src/sim/onthepitch/referee.hpp
+index 938720125..ab291124d 100644
+--- a/src/sim/onthepitch/referee.hpp
++++ b/src/sim/onthepitch/referee.hpp
+@@ -139,12 +139,6 @@ protected:
+ 
+   int afterSetPieceRelaxTime_ms;  // throw-ins cause immediate new throw-ins, because ball is still
+                                   // outside the lines at the moment of throwing ;)
+-  // pes_loop: whether the ball was over the touchline at the last tick in play, or where the restart
+-  // put it. PES's judge acts on a ball-event record gated by flag bit 2 (FUN_14050e4a0, docs/re/
+-  // pes-re-A5Judge.md 1.4), not on the ball's position, so a ball already over the line when play
+-  // resumes is judged out only once it has come in and crossed again. ponytail: the writer of that
+-  // record is not decoded; this crossing test stands in for it.
+-  bool ballOverSideline = false;
+ 
+   // The players currently flagged offside, with PES's category of each call.
+   std::map<Player*, OffsideFlag> offsidePlayers;  // player, position at time of touch
+diff --git a/tests/sim/pes_restart_delay_test.cpp b/tests/sim/pes_restart_delay_test.cpp
+index 6235a6e34..8b9b1eea6 100644
+--- a/tests/sim/pes_restart_delay_test.cpp
++++ b/tests/sim/pes_restart_delay_test.cpp
+@@ -55,7 +55,8 @@ constexpr unsigned long kTwentyMinuteMaxSimTicks = 60ul * 60ul * Match::kFramesP
+ // the watch stops the run at the first stall.
+ void RunMatchWithinTheBound(bool pesLoop, int minutes,
+                             const std::function<void(Match&)>& onTick,
+-                            unsigned long maxSimTicks = kMaxSimTicks) {
++                            unsigned long maxSimTicks = kMaxSimTicks,
++                            const std::function<bool(Match&)>& done = nullptr) {
+   const char* root = std::getenv("PES21_ROOT");
+   if (!root) GTEST_SKIP() << "PES21_ROOT not set";
+   pes::PesVfs vfs;
+@@ -85,6 +86,7 @@ void RunMatchWithinTheBound(bool pesLoop, int minutes,
+     match.Process();
+     watch.Observe(match);
+     if (onTick) onTick(match);
++    if (done && done(match)) return;
+   }
+ 
+   EXPECT_FALSE(watch.Stalled()) << "a stoppage ran past " << watch.LimitTicks()
+@@ -419,3 +421,45 @@ TEST(PesRestartDelay, AWhistleLeavesNoFlyingBallBehind) {
+   EXPECT_GT(stops, 0) << "no stoppage was seen";
+   EXPECT_GT(flyingStops, 0) << "no stoppage caught a ball in flight - the test proved nothing";
+ }
++
++// PES's touchline judge is a state test: a ball in play with |z| > F1 is out (FUN_14050e4a0 case 10,
++// docs/re/pes-re-A5Judge.md 1.4). A throw-in's spot is F1 + 0.25, so a ball at rest 0.29 m past that
++// spot is past F1, and the judge must award the next throw-in on the next tick. Under the crossing
++// latch the ball stayed in play: the stall at seed 7.
++TEST(PesRestartDelay, ABallAtRestPastTheSpotIsOutOnTheNextTick) {
++  // How far past its spot the ball rests, in metres (the stall's measured distance).
++  constexpr float kRestPastSpot_m = 0.29f;
++  int tick = 0, placedAt = -1;
++  unsigned long stopBefore = 0;
++  bool judged = false;
++  RunMatchWithinTheBound(
++      true, MINUTES,
++      [&](Match& match) {
++        tick++;
++        if (placedAt >= 0) return;
++        const RefereeBuffer& b = match.GetRefereeBuffer();
++        if (!b.active || !b.started || b.desiredSetPiece != e_SetPiece_ThrowIn ||
++            !match.IsInSetPiece())
++          return;
++        // The taker never takes the ball off its spot: end the set piece with the ball at rest past it.
++        const Vector3 spot = b.restartPos;
++        const float side = spot.coords[1] > 0 ? 1.0f : -1.0f;
++        Ball* ball = match.GetBall();
++        ball->SetPosition(
++            Vector3(spot.coords[0], side * (std::fabs(spot.coords[1]) + kRestPastSpot_m), 0.0f));
++        ball->Stop();
++        stopBefore = b.stopTime;
++        match.StopSetPiece();
++        placedAt = tick;
++      },
++      kMaxSimTicks,
++      [&](Match& match) {
++        if (placedAt < 0 || tick <= placedAt) return false;
++        const RefereeBuffer& b = match.GetRefereeBuffer();
++        judged = b.active && b.desiredSetPiece == e_SetPiece_ThrowIn && b.stopTime != stopBefore;
++        return true;
++      });
++  EXPECT_GE(placedAt, 0) << "no throw-in was released to place the ball past its spot";
++  EXPECT_TRUE(judged) << "a ball at rest " << kRestPastSpot_m
++                      << " m past its throw-in spot was not judged out on the next tick";
++}

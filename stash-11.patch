@@ -1,0 +1,229 @@
+Stash 
+Mon Oct 19 22:54:15 2026 +0200
+On FirstTouchPort: FT-B-PER-TICK-REQUEUE-REJECTED (4-seed stall excess 6.7x HEAD; humanoid policy, playerbase counter, request test, diag)
+
+diff --git a/src/sim/onthepitch/player/humanoid/humanoid.cpp b/src/sim/onthepitch/player/humanoid/humanoid.cpp
+index 991376b9d..b59b7a095 100644
+--- a/src/sim/onthepitch/player/humanoid/humanoid.cpp
++++ b/src/sim/onthepitch/player/humanoid/humanoid.cpp
+@@ -266,6 +266,12 @@ void Humanoid::Process() {
+       interruptAnim == e_InterruptAnim_None && !PesPoseHeld(CastPlayer())) {
+     interruptAnim = e_InterruptAnim_Switch;
+   }
++  // PES thinks every frame (elizacontroller.cpp:1057-1059): on the PES path the controller is offered a fresh command
++  // each tick the body is not held in STOP. SelectAnim's own gates (the requeue delay, the clip kind) still decide
++  // whether the new command changes the clip.
++  if (match->PesLoop() && match->IsInPlay() && !match->IsInSetPiece() && interruptAnim == e_InterruptAnim_None &&
++      !PesPoseHeld(CastPlayer()))
++    interruptAnim = e_InterruptAnim_ReQueue;
+ 
+   bool mayReQueue = allowReQueue;
+ 
+diff --git a/src/sim/onthepitch/player/playerbase.cpp b/src/sim/onthepitch/player/playerbase.cpp
+index ceb4bf0f6..e8c19f82a 100644
+--- a/src/sim/onthepitch/player/playerbase.cpp
++++ b/src/sim/onthepitch/player/playerbase.cpp
+@@ -62,6 +62,7 @@ IController* PlayerBase::GetController() {
+ }
+ 
+ void PlayerBase::RequestCommand(PlayerCommandQueue& commandQueue) {
++  ++commandRequests;
+   controller->RequestCommand(commandQueue);
+ }
+ 
+diff --git a/src/sim/onthepitch/player/playerbase.hpp b/src/sim/onthepitch/player/playerbase.hpp
+index 3bc849c90..8c78f98f0 100644
+--- a/src/sim/onthepitch/player/playerbase.hpp
++++ b/src/sim/onthepitch/player/playerbase.hpp
+@@ -64,6 +64,7 @@ public:
+   bool TripMe(const Vector3& tripVector, int tripType) { return humanoid->TripMe(tripVector, tripType); }
+ 
+   void RequestCommand(PlayerCommandQueue& commandQueue);
++  unsigned long GetCommandRequests() const { return commandRequests; }
+   IController* GetController();
+ 
+   void SetDebug(bool state);
+@@ -134,6 +135,7 @@ public:
+ 
+ protected:
+   Match* match;
++  unsigned long commandRequests = 0;  // ponytail: test seam, the number of requests the controller has been served
+ 
+   PlayerData* playerData;
+   const int id;
+diff --git a/tests/sim/pes_restart_delay_test.cpp b/tests/sim/pes_restart_delay_test.cpp
+index 9b9186f03..d3f1ed132 100644
+--- a/tests/sim/pes_restart_delay_test.cpp
++++ b/tests/sim/pes_restart_delay_test.cpp
+@@ -36,7 +36,7 @@
+ namespace {
+ 
+ constexpr int HOME_TEAM = 1, AWAY_TEAM = 2;
+-constexpr unsigned int SEED = 7;
++unsigned int SEED = 7;
+ constexpr int MINUTES = 2;
+ // Seed 7 stalls a throw-in at about four minutes; five covers it.
+ constexpr int LONG_MINUTES = 5;
+@@ -253,6 +253,61 @@ TEST(PesRestartDelay, ALooseDeadBallInPlayIsReachedAndPlayed) {
+       << "a loose dead ball in play lay for " << longestTicks << " ticks (bound " << kBoundTicks << ")";
+ }
+ 
++// PES's loose-ball presser, while the ball is inside the receive reach, keeps his approach. PES's receive
++// (entry 3, FUN_1409F8220) is the touch; the approach is the PASS_GET route (pes-re-receiving EV-RCV-0004) or
++// the PRESS ActionPress (press-life 8). The GF trap stands the man still, so seed 7's presser inside 10 m stalls
++// with the ball lying loose from frame 8580.
++TEST(PesRestartDelay, ALoosePresserInTheReceiveReachKeepsHisApproach) {
++  constexpr float kReceiveReach_m = 10.0f;   // FUN_1409FA400: squared distance <= 100 m2 (0x14253EE30)
++  constexpr float kTouch_m = 1.0f;           // ponytail: contact tolerance for "reached", not a PES number
++  constexpr float kApproachGain_m = 1.0f;    // ponytail: the closing the approach must show, not a PES number
++  constexpr float kApproachWindow_s = 4.0f;  // ponytail: the window the approach gets (10 m at about 0.6 m/s)
++  constexpr unsigned long kWindowTicks =
++      static_cast<unsigned long>(kApproachWindow_s * static_cast<float>(Match::kFramesPerSecond));
++  constexpr float kRestSpeed_ms = GameplayTuning::kStalemateBallSpeed_ms;
++  const auto distanceToBall = [](Match& match, Player* p) {
++    return (match.GetBall()->Predict(0).Get2D() - p->GetPosition().Get2D()).GetLength();
++  };
++  bool tracking = false;
++  unsigned long tick = 0, startTick = 0, failures = 0, firstFailTick = 0;
++  Player* presser = nullptr;
++  float startDistance_m = 0.0f, closest_m = 0.0f;
++  RunMatchWithinTheBound(true, MINUTES, [&](Match& match) {
++    ++tick;
++    const bool loose = match.IsInPlay() && !match.IsInSetPiece() && !match.GetBallRetainer() &&
++                       match.GetBall()->GetMovement().GetLength() <= kRestSpeed_ms;
++    if (!loose) {
++      tracking = false;
++      return;
++    }
++    if (!tracking) {
++      for (int t = 0; t < 2 && !tracking; ++t) {
++        Player* p = match.GetTeam(t)->GetController()->GetLoosePressMan();
++        if (p && distanceToBall(match, p) <= kReceiveReach_m) {
++          tracking = true;
++          presser = p;
++          startTick = tick;
++          startDistance_m = closest_m = distanceToBall(match, p);
++        }
++      }
++      return;
++    }
++    const float d = distanceToBall(match, presser);
++    if (d < closest_m) closest_m = d;
++    if (closest_m <= kTouch_m) {
++      tracking = false;
++    } else if (tick - startTick >= kWindowTicks) {
++      if (startDistance_m - closest_m < kApproachGain_m) {
++        if (failures == 0) firstFailTick = startTick;
++        ++failures;
++      }
++      tracking = false;
++    }
++  });
++  EXPECT_EQ(failures, 0ul) << "a loose-ball presser inside the receive reach closed less than " << kApproachGain_m
++                           << " m in " << kApproachWindow_s << " s; first at tick " << firstFailTick;
++}
++
+ // PES stops renewing a PRESS man once the loose ball is more than 13 m from him (press-life 12, the 0x1425C6788
+ // distance row). Seed 7 keeps a presser 13.1 to 13.5 m off a ball lying loose for thousands of ticks.
+ TEST(PesRestartDelay, ALoosePresserBeyondThirteenMetresIsNotKept) {
+@@ -277,6 +332,48 @@ TEST(PesRestartDelay, ALoosePresserBeyondThirteenMetresIsNotKept) {
+                            << " ticks";
+ }
+ 
++// PES thinks every frame, so a loose-ball presser is asked for his command every tick and a changed command
++// reaches the body within one tick (elizacontroller.cpp:1057-1059 assumes it). On seed 7 a presser inside 13 m
++// of the ball stands in a Special standby clip and is not asked again for thousands of ticks: the end-of-clip
++// switch and the requeue gate in humanoid.cpp fire only at a clip's end. ponytail: "asked within a few ticks" is
++// the proxy for that.
++TEST(PesRestartDelay, ALoosePresserIsAskedForACommandEveryFewTicks) {
++  constexpr float kRestSpeed_ms = GameplayTuning::kStalemateBallSpeed_ms;
++  constexpr float kRenewalBall_m = 13.0f;       // press-life 12: the 13 m loose-ball gate (0x1425C6788)
++  constexpr unsigned long kMaxSilentTicks = 3;  // ponytail: one think per frame on PES, with slack for the team tick
++  struct Asked {
++    unsigned long requests = 0;
++    unsigned long silent = 0;
++  };
++  std::map<Player*, Asked> asked;
++  unsigned long starvedTicks = 0, firstStarvedTick = 0, tick = 0;
++  RunMatchWithinTheBound(true, MINUTES, [&](Match& match) {
++    ++tick;
++    const bool loose = match.IsInPlay() && !match.IsInSetPiece() && !match.GetBallRetainer() &&
++                       match.GetBall()->GetMovement().GetLength() <= kRestSpeed_ms;
++    for (int t = 0; t < 2; ++t) {
++      Player* p = match.GetTeam(t)->GetController()->GetLoosePressMan();
++      if (!p) continue;
++      Asked& a = asked[p];
++      const unsigned long now = p->GetCommandRequests();
++      const bool counted =
++          loose && (match.GetBall()->Predict(0).Get2D() - p->GetPosition().Get2D()).GetLength() <= kRenewalBall_m;
++      if (!counted || now != a.requests) {
++        a.requests = now;
++        a.silent = 0;
++        continue;
++      }
++      if (++a.silent > kMaxSilentTicks) {
++        if (starvedTicks == 0) firstStarvedTick = tick;
++        ++starvedTicks;
++      }
++    }
++  });
++  EXPECT_EQ(starvedTicks, 0ul) << "a loose-ball presser inside " << kRenewalBall_m
++                               << " m went unasked for more than " << kMaxSilentTicks
++                               << " ticks; first at tick " << firstStarvedTick;
++}
++
+ // A restart taker must take the restart: within the bound after the release he plays a ball action
+ // (a pass, a lofted kick, a shot or a throw). A taker whose clip stays a PES locomotion clip is
+ // refused his ball action by SelectAnim, so this stays red until the requeue gate accepts it.
+@@ -626,3 +723,51 @@ TEST(PesRestartDelay, ANaturalGoalIsCountedOnTheJudgesFrame) {
+   EXPECT_EQ(goalsAtFlip, goalsBefore) << "the score moved on the flip tick, before the judge read the event";
+   EXPECT_EQ(goalsAfter, goalsBefore + 1) << "the goal was not counted on the judge's frame";
+ }
++
++// DIAG (not for commit): one seed's loose-episode and starved-player measure, the seed from GF_SEED.
++TEST(PesRestartDelay, DiagMeasureEpisodesAndStarvation) {
++  if (const char* s = std::getenv("GF_SEED")) SEED = static_cast<unsigned int>(std::strtoul(s, nullptr, 10));
++  constexpr float kRestSpeed_ms = GameplayTuning::kStalemateBallSpeed_ms;
++  constexpr unsigned long kBound = static_cast<unsigned long>(
++      GameplayTuning::kStalemateForceAction_s * static_cast<float>(Match::kFramesPerSecond));
++  bool inEpisode = false;
++  unsigned long episodeTicks = 0, episodes = 0, over = 0, excess = 0, starved = 0;
++  std::map<Player*, std::pair<unsigned long, unsigned long>> asked;  // (requests seen, silent ticks)
++  RunMatchWithinTheBound(true, MINUTES, [&](Match& match) {
++    const bool loose = match.IsInPlay() && !match.IsInSetPiece() && !match.GetBallRetainer() &&
++                       match.GetBall()->GetMovement().GetLength() <= kRestSpeed_ms;
++    if (loose) {
++      if (!inEpisode) {
++        inEpisode = true;
++        episodeTicks = 0;
++        ++episodes;
++      }
++      ++episodeTicks;
++    } else if (inEpisode) {
++      inEpisode = false;
++      if (episodeTicks > kBound) {
++        ++over;
++        excess += episodeTicks - kBound;
++      }
++    }
++    for (int t = 0; t < 2; ++t) {
++      for (const std::unique_ptr<Player>& up : match.GetTeam(t)->GetAllPlayers()) {
++        Player* p = up.get();
++        if (!p->IsActive()) continue;  // DIAG: only on-pitch players have a humanoid
++        std::pair<unsigned long, unsigned long>& a = asked[p];
++        const unsigned long now = p->GetCommandRequests();
++        if (p->GetCurrentFunctionType() != e_FunctionType_Special || now != a.first) {
++          a.first = now;
++          a.second = 0;
++          continue;
++        }
++        if (++a.second > 3) ++starved;
++      }
++    }
++  });
++  if (inEpisode && episodeTicks > kBound) {
++    ++over;
++    excess += episodeTicks - kBound;
++  }
++  printf("[diag] seed=%u episodes=%lu over=%lu excess=%lu starved=%lu\n", SEED, episodes, over, excess, starved);
++}

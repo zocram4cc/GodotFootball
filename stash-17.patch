@@ -1,0 +1,24 @@
+Stash 
+Mon Oct 19 20:37:47 2026 +0200
+On FirstTouchPort: DIAG-FT-SPEED (ep643 A3 speed field in [ft])
+
+diff --git a/tests/sim/pes_restart_delay_test.cpp b/tests/sim/pes_restart_delay_test.cpp
+index 4f9d39da2..05573ae2a 100644
+--- a/tests/sim/pes_restart_delay_test.cpp
++++ b/tests/sim/pes_restart_delay_test.cpp
+@@ -228,12 +228,13 @@ TEST(PesRestartDelay, ALooseDeadBallInPlayIsReachedAndPlayed) {
+       Player* des = match.GetDesignatedPossessionPlayer();
+       const float d = des ? (match.GetBall()->Predict(0).Get2D() - des->GetPosition()).GetLength()
+                           : -1.0f;
+-      printf("[ft] f=%lu ep=%lu man=%s dist=%.2f hasPoss=%d func=%d anim=%s lastTouch=%lu\n",
++      printf("[ft] f=%lu ep=%lu man=%s dist=%.2f hasPoss=%d func=%d anim=%s lastTouch=%lu speed=%.2f\n",
+              match.GetSimFrame(), episodeTicks, des ? des->GetPlayerData()->GetLastName().c_str() : "-",
+              d, des ? (int)des->HasPossession() : -1,
+              des ? (int)des->GetCurrentFunctionType() : -1,
+              des ? des->GetCurrentAnim()->anim->GetName().c_str() : "-",
+-             des ? match.GetActualTime_ms() - des->GetLastTouchTime_ms() : 0);
++             des ? match.GetActualTime_ms() - des->GetLastTouchTime_ms() : 0,
++             des ? des->GetMovement().GetLength() : -1.0f);
+       const auto presser = [&](int t) -> std::string {
+         Player* p = match.GetTeam(t)->GetController()->GetLoosePressMan();
+         return p ? p->GetPlayerData()->GetLastName() : "-";

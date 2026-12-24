@@ -1,0 +1,81 @@
+Stash 
+Mon Oct 19 21:04:19 2026 +0200
+On FirstTouchPort: EXPERIMENT-KEEPER-RUSH (press flag + clip-led chase step, DIAG prints; not validated, keeper stays IDLE)
+
+diff --git a/src/sim/onthepitch/player/controller/elizacontroller.cpp b/src/sim/onthepitch/player/controller/elizacontroller.cpp
+index 4b54ba7a7..8ec833fdb 100644
+--- a/src/sim/onthepitch/player/controller/elizacontroller.cpp
++++ b/src/sim/onthepitch/player/controller/elizacontroller.cpp
+@@ -115,6 +115,8 @@ void ElizaController::RequestCommand(PlayerCommandQueue& commandQueue) {
+ 
+   // PES's loose-ball presser (press-life 3/10): his movement is the ActionPress below, not a dribble.
+   const bool loosePresser = match->PesLoop() && team->GetController()->GetLoosePressMan() == player;
++  // PES KP_PRESS (pes-re-goalkeeper 10.3): a designated keeper rushing a loose ball takes the presser's step.
++  bool keeperPressesLoose = false;
+ 
+   // celebrate good times come on!
+ 
+@@ -651,7 +653,24 @@ void ElizaController::RequestCommand(PlayerCommandQueue& commandQueue) {
+     if (claimDepth > SetPieceLaws::kAreaDepth) keeperChases = false;
+ 
+     if (keeperChases && match->GetDesignatedPossessionPlayer() == player) {
+-      GetOnTheBallCommands(commandQueue, rawInputDirection, rawInputVelocityFloat);
++      // PES KP_PRESS (pes-re-goalkeeper 10.3): a keeper without the ball rushes it on the presser's step.
++      // The on-ball chooser (passes, clearances, panic passes) is for the man who holds the ball.
++      if (match->PesLoop() && !CastPlayer()->HasPossession()) {
++        PlayerCommand step;
++        step.desiredFunctionType = e_FunctionType_Movement;
++        step.useDesiredMovement = false;
++        step.useDesiredLookAt = true;
++        const Vector3 toBall = match->GetBall()->GetPositionBuffer() - CastPlayer()->GetPosition();
++        step.desiredDirection = toBall.Get2D().GetNormalized(CastPlayer()->GetDirectionVec());
++        step.desiredVelocityFloat = sprintVelocity;
++        step.desiredLookAt = match->GetBall()->GetPositionBuffer();
++        step.useDesiredTarget = true;
++        step.desiredTarget = match->GetBall()->GetPositionBuffer();
++        commandQueue.push_back(step);
++        extraHaste = true;
++      } else {
++        GetOnTheBallCommands(commandQueue, rawInputDirection, rawInputVelocityFloat);
++      }
+     }
+   }
+ 
+@@ -682,6 +701,7 @@ void ElizaController::RequestCommand(PlayerCommandQueue& commandQueue) {
+   }
+ 
+   // movement
++  if (keeperPressesLoose && match->GetSimFrame() >= 8270 && match->GetSimFrame() <= 8530) printf("[kg] f=%lu manual=%d\n", (unsigned long)match->GetSimFrame(), (int)manualMovement);  // DIAG
+   if (!manualMovement && match->IsInPlay() && !match->IsInSetPiece()) {
+     Player* opp = match->GetTeam(abs(team->GetID() - 1))->GetDesignatedTeamPossessionPlayer();
+ 
+@@ -773,7 +793,8 @@ void ElizaController::RequestCommand(PlayerCommandQueue& commandQueue) {
+     // is what lets him ramp to a sprint; GF's clip-led chase step is gone on
+     // this path. For the designated presser the movement magnets below still
+     // blend toward the ball - this input is their hint.
+-    if (match->PesLoop() && team->GetController()->GetLoosePressMan() == player) {
++    // A rushing keeper without the ball takes the same step: the keeper rush (KP_PRESS) closes on the ball.
++    if (match->PesLoop() && (team->GetController()->GetLoosePressMan() == player || keeperPressesLoose)) {
+       const pes::PressConstants& press = match->GetPesPressConstants();
+       const Vector3 ballNow = match->GetBall()->Predict(0);
+       const int tick = pes::PressTargetTick(press);
+@@ -792,6 +813,7 @@ void ElizaController::RequestCommand(PlayerCommandQueue& commandQueue) {
+       inputVelocityFloat = pes::PressCommandSpeed_ms(press, toTarget.GetLength(), speedKmh,
+                                                      distanceToVelocityMultiplier);
+     }
++  if (keeperPressesLoose && match->GetSimFrame() >= 8270 && match->GetSimFrame() <= 8530) printf("[kp] f=%lu inVel=%.2f inDir=(%.2f,%.2f) presser=%d\n", (unsigned long)match->GetSimFrame(), inputVelocityFloat, inputDirection.coords[0], inputDirection.coords[1], (int)(team->GetController()->GetLoosePressMan() == player));  // DIAG
+ 
+     inputVelocityFloat = RangeVelocity(inputVelocityFloat);  // emulate controller quantization
+ 
+diff --git a/src/sim/onthepitch/player/humanoid/humanoid.cpp b/src/sim/onthepitch/player/humanoid/humanoid.cpp
+index 991376b9d..7cf13e7d2 100644
+--- a/src/sim/onthepitch/player/humanoid/humanoid.cpp
++++ b/src/sim/onthepitch/player/humanoid/humanoid.cpp
+@@ -388,6 +388,7 @@ void Humanoid::Process() {
+       // command.desiredFunctionType);
+ 
+       // The FSM owns the body's movement while it holds STOP: the AI's movement command reaches the body only through MOVESTEP.
++      if (CastPlayer()->GetFormationEntry().role == e_PlayerRole_GK && command.desiredFunctionType == e_FunctionType_Movement && match->GetSimFrame() >= 8270 && match->GetSimFrame() <= 8530) printf("[pose] f=%lu held=%d vel=%.2f\n", (unsigned long)match->GetSimFrame(), (int)PesPoseHeld(CastPlayer()), command.desiredVelocityFloat);  // DIAG
+       if (PesPoseHeld(CastPlayer()) && command.desiredFunctionType == e_FunctionType_Movement) continue;
+       found = SelectAnim(command, interruptAnim, preferPassAndShot);
+       if (found)

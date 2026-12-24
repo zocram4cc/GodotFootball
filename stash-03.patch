@@ -1,0 +1,156 @@
+Stash 
+Fri Oct 23 18:04:35 2026 +0200
+On SubsFix: subsfix-nan-debug-prints (instrumentation only, not for landing)
+
+diff --git a/src/sim/onthepitch/player/controller/elizacontroller.cpp b/src/sim/onthepitch/player/controller/elizacontroller.cpp
+index eee1df3d5..7aef8514d 100644
+--- a/src/sim/onthepitch/player/controller/elizacontroller.cpp
++++ b/src/sim/onthepitch/player/controller/elizacontroller.cpp
+@@ -95,11 +95,17 @@ ElizaController::~ElizaController() {
+ }
+ 
+ void ElizaController::RequestCommand(PlayerCommandQueue& commandQueue) {
++  if (!std::isfinite(player->GetPosition().coords[0]))
++    std::fprintf(stderr, "NANRCIN id=%d\n", CastPlayer()->GetID());
+   CastPlayer()->SetDesiredTimeToBall_ms(0);
+ 
+   _CalculateSituation();
++  if (!std::isfinite(player->GetPosition().coords[0]))
++    std::fprintf(stderr, "NANRCSIT id=%d\n", CastPlayer()->GetID());
+ 
+   _Preprocess();  // calculate some variables
++  if (!std::isfinite(player->GetPosition().coords[0]))
++    std::fprintf(stderr, "NANRCPRE id=%d\n", CastPlayer()->GetID());
+ 
+   FormationEntry entry = CastPlayer()->GetDynamicFormationEntry();
+   float mindSet = AI_GetMindSet(entry.role);
+@@ -158,6 +164,9 @@ void ElizaController::RequestCommand(PlayerCommandQueue& commandQueue) {
+     } else {
+       command.desiredDirection = player->GetDirectionVec();
+     }
++    if (!std::isfinite(command.desiredDirection.coords[0]) || !std::isfinite(command.desiredDirection.coords[1]))
++      std::fprintf(stderr, "NANSTAND id=%d ballretainer=%d\n", CastPlayer()->GetID(),
++                   int(match->GetBallRetainer() == player));
+     command.desiredVelocityFloat = idleVelocity;
+     // PES's set-piece takers run to their spot before they take the restart (A5 §4.7; for a throw-in,
+     // docs/re/pes-re-throwin-choreography.md 3.1). They are not placed on it, so until one arrives his command is the run
+@@ -172,6 +181,10 @@ void ElizaController::RequestCommand(PlayerCommandQueue& commandQueue) {
+       }
+       const Vector3 spot = team->GetController()->GetPieceWalkTarget();
+       const Vector3 toSpot = (spot - player->GetPosition()).Get2D();
++      if (!std::isfinite(spot.coords[0]) || !std::isfinite(spot.coords[1]))
++        std::fprintf(stderr, "NANWALK id=%d spot=(%f,%f) carry=%d arrived=%d\n", CastPlayer()->GetID(),
++                     spot.coords[0], spot.coords[1], int(team->GetController()->IsCarryingBall()),
++                     int(team->GetController()->PieceTakerArrived()));
+       command.desiredDirection = toSpot.GetNormalized(player->GetDirectionVec());
+       // PES's walker is a MOVE command, and FUN_1406b7560 (the MOVE filler every MOVE handler reaches) replaces a run-class
+       // walker's desired speed with FUN_140a76070(2) = 11 km/h, the install's walk-down speed (call 0x1406b77d6, .rdata
+@@ -3510,6 +3523,11 @@ void ElizaController::_AddCelebration(std::vector<PlayerCommand>& commandQueue)
+   // a tilted direction.
+   Vector3 desiredDirection =
+       (celebrationPosition - player->GetPosition()).Get2D().GetNormalized();
++  if (!std::isfinite(desiredDirection.coords[0]))
++    std::fprintf(stderr, "NANCELEB id=%d disp=(%g,%g) run=(%g,%g) pos=(%g,%g) type=%d\n", CastPlayer()->GetID(),
++                 (celebrationPosition - player->GetPosition()).coords[0], (celebrationPosition - player->GetPosition()).coords[1],
++                 celebrationPosition.coords[0], celebrationPosition.coords[1], player->GetPosition().coords[0],
++                 player->GetPosition().coords[1], int(match->GetLastGoalTeamID() != team->GetID()));
+   float desiredVelocityFloat =
+       ClampVelocity((celebrationPosition - player->GetPosition()).GetLength() / 4.0f);
+   Vector3 desiredLookAt = player->GetPosition() + player->GetDirectionVec() * 1000;
+diff --git a/src/sim/onthepitch/player/humanoid/humanoid.cpp b/src/sim/onthepitch/player/humanoid/humanoid.cpp
+index 0468ab513..98cc76267 100644
+--- a/src/sim/onthepitch/player/humanoid/humanoid.cpp
++++ b/src/sim/onthepitch/player/humanoid/humanoid.cpp
+@@ -201,6 +201,8 @@ bool PreferImportedAnims(e_FunctionType functionType) {
+ static bool PesPoseHeld(Player* player) { return pes::HoldsBodyPose(player->GetMoveStep().state); }
+ 
+ void Humanoid::Process() {
++  if (!std::isfinite(CastPlayer()->GetPosition().coords[0]))
++    std::fprintf(stderr, "NANHPROC id=%d\n", CastPlayer()->GetID());
+   _cache_AgilityFactor =
+       GetConfiguration()->GetReal("gameplay_agilityfactor", _default_AgilityFactor);
+   _cache_AccelerationFactor =
+diff --git a/src/sim/onthepitch/player/humanoid/humanoidbase.cpp b/src/sim/onthepitch/player/humanoid/humanoidbase.cpp
+index 7dae49ace..a1c31e27e 100644
+--- a/src/sim/onthepitch/player/humanoid/humanoidbase.cpp
++++ b/src/sim/onthepitch/player/humanoid/humanoidbase.cpp
+@@ -109,6 +109,11 @@ HumanoidBase::~HumanoidBase() {
+ }
+ 
+ void HumanoidBase::Process() {
++  if (!std::isfinite(spatialState.position.coords[0]) || !std::isfinite(spatialState.directionVec.coords[0]))
++    std::fprintf(stderr, "NANPROC id=%d pos=(%g,%g) dir=(%g,%g) mov=(%g,%g) placement=%d\n", player->GetID(),
++                 spatialState.position.coords[0], spatialState.position.coords[1], spatialState.directionVec.coords[0],
++                 spatialState.directionVec.coords[1], spatialState.movement.coords[0], spatialState.movement.coords[1],
++                 placementCount);
+   _cache_AgilityFactor =
+       GetConfiguration()->GetReal("gameplay_agilityfactor", _default_AgilityFactor);
+   _cache_AccelerationFactor =
+@@ -538,6 +543,9 @@ bool HumanoidBase::PlayIssuedClip(int motion, float playback, bool mirror) {
+ }
+ 
+ void HumanoidBase::ResetPosition(const Vector3& newPos, const Vector3& focusPos) {
++  if (!std::isfinite(newPos.coords[0]) || !std::isfinite(focusPos.coords[0]))
++    std::fprintf(stderr, "NANRESETIN id=%d newPos=(%g,%g) focus=(%g,%g)\n", player->GetID(), newPos.coords[0],
++                 newPos.coords[1], focusPos.coords[0], focusPos.coords[1]);
+   ++placementCount;
+   startPos = newPos;
+   startAngle = FixAngle((focusPos - newPos).GetNormalized(Vector3(0, -1, 0)).GetAngle2D());
+@@ -573,6 +581,10 @@ void HumanoidBase::ResetPosition(const Vector3& newPos, const Vector3& focusPos)
+     Vector3 offset = currentAnim->positions.at(currentAnim->frameNum);
+     offset.coords[2] = 0.0f;
+     startPos = newPos - offset;
++    if (!std::isfinite(startPos.coords[0]))
++      std::fprintf(stderr, "NANRESETOFF id=%d offset=(%g,%g,%g) frame=%d size=%zu\n", player->GetID(),
++                   offset.coords[0], offset.coords[1], offset.coords[2], currentAnim->frameNum,
++                   currentAnim->positions.size());
+     nextStartPos = startPos;
+   }
+   currentAnim->radiusOffset = 0.0;
+@@ -651,6 +663,8 @@ void HumanoidBase::OffsetPosition(const Vector3& offset) {
+   nextStartPos += offset * cheat;
+   startPos += offset * cheat;
+   spatialState.position += offset * cheat;
++  if (!std::isfinite(spatialState.position.coords[0]))
++    std::fprintf(stderr, "NANOFF id=%d off=(%g,%g) cheat=%g\n", player->GetID(), offset.coords[0], offset.coords[1], cheat);
+   spatialState.positionOffsetMovement += offset * 100.0f * cheat;
+   decayingPositionOffset += offset * cheat;
+   if (decayingPositionOffset.GetLength() > 0.1f)
+@@ -663,6 +677,8 @@ void HumanoidBase::WarpRoot(const Vector3& offset, radian yaw) {
+   startPos += offset;
+   nextStartPos += offset;
+   spatialState.position += offset;
++  if (!std::isfinite(spatialState.position.coords[0]))
++    std::fprintf(stderr, "NANWARP id=%d off=(%g,%g) yaw=%g\n", player->GetID(), offset.coords[0], offset.coords[1], yaw);
+   previousPosition2D += offset;  // the warp is not a step: the next movement reads only the clip's own motion
+   startAngle = ModulateIntoRange(-pi, pi, startAngle + yaw);
+   nextStartAngle = ModulateIntoRange(-pi, pi, nextStartAngle + yaw);
+@@ -1334,6 +1350,19 @@ void HumanoidBase::CalculateSpatialState() {
+     position = startPos + position.GetRotated2D(startAngle) + currentAnim->actionSmuggleOffset +
+                currentAnim->actionSmuggleSustainOffset + currentAnim->movementSmuggleOffset;
+   }
++  if (!std::isfinite(position.coords[0]))
++    std::fprintf(stderr,
++                 "NANTERM id=%d start=(%g,%g) f=%d n=%zu root=(%g,%g) act=(%g,%g) sus=(%g,%g) mov=(%g,%g) cur=%d\n",
++                 player->GetID(), startPos.coords[0], startPos.coords[1], currentAnim->frameNum,
++                 currentAnim->positions.size(),
++                 currentAnim->positions.size() > (unsigned int)currentAnim->frameNum
++                     ? currentAnim->positions.at(currentAnim->frameNum).coords[0] : -999.0f,
++                 currentAnim->positions.size() > (unsigned int)currentAnim->frameNum
++                     ? currentAnim->positions.at(currentAnim->frameNum).coords[1] : -999.0f,
++                 currentAnim->actionSmuggleOffset.coords[0], currentAnim->actionSmuggleOffset.coords[1],
++                 currentAnim->actionSmuggleSustainOffset.coords[0], currentAnim->actionSmuggleSustainOffset.coords[1],
++                 currentAnim->movementSmuggleOffset.coords[0], currentAnim->movementSmuggleOffset.coords[1],
++                 currentAnim->positions.size() > 0);
+ 
+   if (currentAnim->frameNum > 12) {
+     spatialState.foot = currentAnim->anim->GetOutgoingFoot();
+@@ -1392,6 +1421,8 @@ void HumanoidBase::CalculateSpatialState() {
+   }
+ 
+   spatialState.position = position;
++  if (!std::isfinite(spatialState.position.coords[0]))
++    std::fprintf(stderr, "NANCALC id=%d pos=(%g,%g)\n", player->GetID(), position.coords[0], position.coords[1]);
+   spatialState.angle = ModulateIntoRange(-pi, pi, FixAngle(spatialState.directionVec.GetAngle2D()));
+ 
+   if (spatialState.enumVelocity != e_Velocity_Idle) {

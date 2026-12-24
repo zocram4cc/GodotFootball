@@ -1,0 +1,399 @@
+Stash 
+Mon Oct 19 20:31:29 2026 +0200
+On (no branch): ClipWords r5: carry/arm batch (red, held per Main)
+
+diff --git a/src/pes/movestep.cpp b/src/pes/movestep.cpp
+index 5f5ddb91b..5627a5507 100644
+--- a/src/pes/movestep.cpp
++++ b/src/pes/movestep.cpp
+@@ -69,6 +69,17 @@ void ApplyTransition(MoveStepRecord& rec, MoveReq& req) {
+   rec.Enter(static_cast<MoveState>(req.U(moveword::kNextState) & 0xffu));
+ }
+ 
++// The carried request words: req[0x17..0x2e] (MoveStepRecord::carried), in PES's order.
++static_assert(moveword::kDwellLimit2 - moveword::kRecordStampA + 1 == 24, "carried holds req[0x17..0x2e]");
++void CarryOut(MoveStepRecord& rec, const MoveReq& req) {
++  for (int w = moveword::kRecordStampA; w <= moveword::kDwellLimit2; ++w)
++    rec.carried[w - moveword::kRecordStampA] = req.U(w);
++}
++void CarryIn(const MoveStepRecord& rec, MoveReq& req) {
++  for (int w = moveword::kRecordStampA; w <= moveword::kDwellLimit2; ++w)
++    req.SetU(w, rec.carried[w - moveword::kRecordStampA]);
++}
++
+ namespace {
+ // The scalars of FUN_14081e340 and FUN_140a92c80, by VA (see SpeedClassConstants).
+ struct SpeedScalar {
+diff --git a/src/pes/movestep.hpp b/src/pes/movestep.hpp
+index e9f8a5027..3c1d890a4 100644
+--- a/src/pes/movestep.hpp
++++ b/src/pes/movestep.hpp
+@@ -76,6 +76,9 @@ struct MoveStepRecord {
+   float yawLock = 0.0f;                    // P+0xbec: the dispatcher's yaw lock and the slip/root-facing tail
+   float rate = 0.0f;                      // req[0x4a]: the ramped rate, carried from tick to tick
+   uint8_t style = 0;                      // req[0x50]: P+0x27b1, the locomotion style the loop is on
++  // req[0x17..0x2e]: the record stamps, the dwell clocks and the band words, carried tick to tick. FUN_1406b6a90 copies them
++  // back to P+0x2770..P+0x27d4 after the dispatch, and the fill (FUN_1406b7560) copies them in before it.
++  std::array<uint32_t, 24> carried{};
+ 
+   // FUN_1406b8340, early-out branch after FUN_140708750: the state falls back to INIT.
+   void EnterInit() {
+@@ -704,6 +707,9 @@ class MoveHost {
+ // ---------------------------------------------------------------------------------------------
+ void Dispatch(MoveState state, MoveHost& host, MoveReq& req);  // the switch: case k calls its handler
+ void ApplyTransition(MoveStepRecord& rec, MoveReq& req);       // req[0x38] set -> rec.Enter(req[0x39])
++// FUN_1406b6a90 (copy-back) and FUN_1406b7560 (copy-in): req[0x17..0x2e] between the record and the request block.
++void CarryOut(MoveStepRecord& rec, const MoveReq& req);
++void CarryIn(const MoveStepRecord& rec, MoveReq& req);
+ // FUN_1406d2030's run guard: a run may start only while the rate is at most stepBase (0.95,
+ // DAT_1425ab124, the playback floor) times the rate ceiling (P+0x377c, rateMax). Every entry
+ // that starts a run calls this one guard; no state keeps its own copy.
+diff --git a/src/pes/movestep_run.cpp b/src/pes/movestep_run.cpp
+index 74eb43396..6811b1f9b 100644
+--- a/src/pes/movestep_run.cpp
++++ b/src/pes/movestep_run.cpp
+@@ -158,9 +158,9 @@ constexpr uint64_t STYLE_GROUP_VA = 0x1425ddcf0;     // FUN_1406d2030, style*4 +
+ // FUN_1406d5d60's three dwell immediates. They are instruction operands (movss off an immediate
+ // stored on the stack), not .rdata floats, so they have no VA; the values are the ones the
+ // decompile shows at each store: 0x3cf5c28f, 0x3d4ccccd and 14 ticks over the 54 Hz clock.
+-constexpr float STOP_DWELL = 0.05f;       // FUN_1406d5d60, the stop entry's dwell
+-constexpr float SLOW_DWELL = 0.03f;        // FUN_1406d5d60, the slow-stop dwell
+-constexpr float SECOND_DWELL = 14.0f / 60.0f;  // FUN_1406d5d60, the second dwell in seconds
++constexpr float STOP_DWELL = 0.1f;    // FUN_1406d5d60's first arm stores 0x3dcccccd (0.1 s) at req[0x1b]
++constexpr float SLOW_DWELL = 0.03f;   // 0x3cf5c28f (0.03 s): the slow-stop first dwell
++constexpr float SECOND_DWELL = 0.35f;  // 0x3eb33333 (0.35 s) at req[0x2e]
+ 
+ 
+ // ---------------------------------------------------------------------------------------------
+@@ -521,7 +521,7 @@ void EnterStop(MoveHost& host, MoveReq& req) {
+   const pes::RunConstants& k = host.RunConstantsView();
+   const pes::RunTables& t = host.RunTablesView();
+   const int kind = static_cast<int>(req.U(moveword::kKind));
+-  const int cls = static_cast<int>(req.U(moveword::kCommandSpeedClass));
++  const int cls = static_cast<int>(req.U(moveword::kClassWord));  // PES's param_2[0x1f] picks the arm and the picker's band
+   const int rowKind = kind == 8 ? 2 : kind;
+   req.SetU(moveword::kRecordStampC, 0);
+ 
+@@ -545,19 +545,18 @@ void EnterStop(MoveHost& host, MoveReq& req) {
+     req.SetF(moveword::kStartTime, 0.0f);
+     req.SetF(moveword::kPlayback, k.one);
+     req.SetF(moveword::kDwellLimit, STOP_DWELL);
+-    // The live-seconds arm: a class of -1, or a first dwell at most 0.2 s, with the current
+-    // ground speed below 5 km/h shortens the dwell to 0.03 (0x3cf5c28f).
+-    const float speed = host.CurrentSpeedKmh();
++    // The live-seconds arm: a class word of -1, or a first dwell at most 0.2 s, with the ground speed below 5 km/h (the last
++    // displacement, as FUN_1406d5d60 computes it at line 76) shortens the dwell to 0.03 (0x3cf5c28f).
+     if ((static_cast<uint32_t>(cls) == 0xffffffffu ||
+          (req.F(moveword::kDwellElapsed) <= k.blend2 && k.blend2 != req.F(moveword::kDwellElapsed))) &&
+-        speed * host.TicksPerSecond() / k.kmh1000 < k.kmh5) {
++        GroundSpeedKmh(host, k) < k.kmh5) {
+       req.SetF(moveword::kDwellLimit, SLOW_DWELL);
+     }
+     req.SetF(moveword::kDwellElapsed, 0.0f);
+     req.SetU(moveword::kLiveKind, static_cast<uint32_t>(m));
+     req.SetF(moveword::kDwellElapsed2, 0.0f);
+     req.SetF(moveword::kDwellLimit2, SECOND_DWELL);
+-    RequestState(req, MoveState::kStop);
++    RequestState(req, MoveState::kIdle);  // FUN_1406d5d60 lines 85-86: the no-class arm requests IDLE (req[0x39] = 1)
+     req.SetU(moveword::kRecordStampA, 0);
+     req.SetU(moveword::kRecordStampB, 0);
+     req.SetByte(moveword::kTurnLockFlag, 0);
+@@ -587,23 +586,14 @@ void EnterStop(MoveHost& host, MoveReq& req) {
+   const int bucket = AngleBucket(host.AngleBuckets(), AngleDiffDeg(heading, facing, k), 10, false);
+   req.SetU(moveword::kMoveBucket, static_cast<uint32_t>(bucket));
+   req.SetU(moveword::kPrevBucket, static_cast<uint32_t>(bucket));
+-  // The bearing to the player's own position (FUN_14046f230 of P+0x8), used as the lock's
+-  // stamp, then the bucket's centre angle (DAT_1425dd660) folded against the bearing.
+-  float pos[3] = {0.0f, 0.0f, 0.0f};
+-  host.PositionAt(0, pos);
+-  req.SetU(moveword::kRecordStampA, static_cast<uint32_t>(pos[0]));
+-  req.SetU(moveword::kRecordStampB, static_cast<uint32_t>(bucket));
+   // The turn playback (FUN_1406e9f10 of the mirror argument) with the capability clamp.
+   const float p = host.MirrorChoice(false) ? k.one : k.half;
+   float playback = pes::TurnPlayback(host.PhysiqueG(), p, host.PlaybackConstantsView());
+   if (!(k.dist1m5 < playback || playback < k.ramp85)) playback = k.one;
+   req.SetF(moveword::kPlayback, playback);
+-  // The stop row (FUN_1406b9d80) with the request's band, the kind (8 maps to 2) and the
+-  // bucket; the picker's own argument is req[0x1f] clamped to 0..2, not the class.
+-  // FUN_1406b9d80's class argument is the band word (moveword::kStopBand, req+0x144) clamped to
+-  // 0..2, and its kind argument is the request's kind with 8 mapped to 2 (ASM of 0x1406d5d60).
+-  const int stopBand = static_cast<int>(req.U(moveword::kStopBand));
+-  const int rowBand = stopBand < 3 ? (stopBand < 0 ? 0 : stopBand) : 2;
++  // The stop row (FUN_1406b9d80) with the bucket and the kind (8 maps to 2). Its band is the class word req[0x1f] clamped to
++  // 0..2: FUN_1406d5d60 passes param_2[0x1f] to the picker, not the band word req[0x51].
++  const int rowBand = cls < 3 ? (cls < 0 ? 0 : cls) : 2;
+   const int row = StopRowFor(rowKind, rowBand, t);
+   const MoveCell cell = host.Cell(row, bucket, false);
+   host.Issue(MotionRequest{cell.motionNo, cell.mirror, 0, k.blend2, playback, 0.0f, -1, 0.0f, 0.0f, 0});
+@@ -754,8 +744,8 @@ void GotoRun(MoveHost& host, MoveReq& req) {
+         (k.deg5625 <= bearing || fastTurnLocked)) {
+       req.SetU(moveword::kPrevBucket, req.U(moveword::kMoveBucket));
+       const int bucket = AngleBucket(host.AngleBuckets(), bearing, 10, false);
+-      req.SetF(moveword::kDesiredSpeedKmh, k.kmh5);
+-      req.SetU(moveword::kCommandSpeedClass, 0u);
++      req.SetU(moveword::kClassWord, 0u);  // PES param_2[0x1f] = 0 before the STOP entry: its no-class arm answers IDLE
++      req.SetF(moveword::kStopSpeedWord, k.kmh5);  // PES param_2[0x1d] = 5.0 (FUN_1406bdf10 line 226)
+       req.SetU(moveword::kMoveBucket, static_cast<uint32_t>(bucket));
+       EnterStop(host, req);
+       return;
+diff --git a/src/pes/movestep_run.hpp b/src/pes/movestep_run.hpp
+index 6c93b0ebe..95b8a4fde 100644
+--- a/src/pes/movestep_run.hpp
++++ b/src/pes/movestep_run.hpp
+@@ -23,6 +23,9 @@ namespace moveword {
+ inline constexpr int kRateBand = 0x1f;       // req[0x1f]: the running speed band 0..2 (OBS: FUN_1406bdf10/FUN_1406bb570 write 0/1/2 here; FUN_1406c9e20 reads it)
+ inline constexpr int kSpeedBand = 0x22;      // req[0x22]: the band the run starts in (OBS: FUN_1406ce820 writes clamp(req[0xa], 5, 16); RUN_LOOP copies it to 0x1d)
+ inline constexpr int kBandTarget = 0x24;     // req[0x24]: the band to run at (OBS: FUN_1406ce820 writes clamp(req[9], 0, 3))
++// FUN_1406bdf10 writes word 0x1d before its STOP entry (param_2[0x1d] = 5.0 at lines 226-228 of its decompile). The live
++// speed word is also kSpeedWord in movestep_turn.hpp; both name word 0x1d.
++inline constexpr int kStopSpeedWord = 0x1d;
+ inline constexpr int kHitMotion = 0x27;      // req[0x27]: the last hit record's motion (OBS: FUN_1406ce820)
+ inline constexpr int kHitFrame = 0x28;       // req[0x28]: the last hit record's frame (OBS: FUN_1406ce820)
+ inline constexpr int kTurnLockFlag = 0x3d;   // req[0x3d] byte: a turn lock is active (OBS: FUN_1406bdf10)
+diff --git a/src/sim/onthepitch/pesmovestep.cpp b/src/sim/onthepitch/pesmovestep.cpp
+index 0de6eac68..9765b945b 100644
+--- a/src/sim/onthepitch/pesmovestep.cpp
++++ b/src/sim/onthepitch/pesmovestep.cpp
+@@ -447,6 +447,7 @@ void ProcessMoveStep(Player& player, Match& match) {
+   pes::MoveStepRecord& rec = player.GetMoveStep();
+   MoveHostAdapter host(player, match, *constants);
+   pes::MoveReq req;
++  pes::CarryIn(rec, req);  // FUN_1406b7560's copy-in: the dwell words and stamps the record carried from the last tick
+ 
+   // The request block's copy-in words the adapter owns before the handler runs. FillCommandWords writes
+   // the command words from the player's current command; the action-entry stores follow it.
+@@ -486,6 +487,21 @@ void ProcessMoveStep(Player& player, Match& match) {
+   rec.rate = req.F(pes::moveword::kRate);
+   rec.style = static_cast<uint8_t>(req.U(pes::moveword::kStyle) & 0xffu);
+   rec.liveKind = static_cast<uint8_t>(req.U(pes::moveword::kLiveKind) & 0xffu);
++  pes::CarryOut(rec, req);  // FUN_1406b6a90's copy-back: the words the next tick reads back
++  pes::ApplyTransition(rec, req);
++}
++
++void RequestStop(Player& player, Match& match) {
++  if (!match.PesLoop()) return;
++  const MoveHostConstants* constants = &match.GetPesMoveStepConstants();
++  pes::MoveStepRecord& rec = player.GetMoveStep();
++  MoveHostAdapter host(player, match, *constants);
++  pes::MoveReq req;
++  pes::CarryIn(rec, req);
++  req.SetF(pes::moveword::kFacing, host.FacingDeg());
++  host.FillCommandWords(req);
++  pes::movestep::EnterStop(host, req);
++  pes::CarryOut(rec, req);
+   pes::ApplyTransition(rec, req);
+ }
+ 
+diff --git a/src/sim/onthepitch/pesmovestep.hpp b/src/sim/onthepitch/pesmovestep.hpp
+index 0216eac29..63e7111ce 100644
+--- a/src/sim/onthepitch/pesmovestep.hpp
++++ b/src/sim/onthepitch/pesmovestep.hpp
+@@ -16,6 +16,9 @@ namespace pesmovestep {
+ // Runs one MOVESTEP tick for an active player. It is a no-op when the PES install is absent
+ // (no PES21_ROOT), so a checkout without the game can still run.
+ void ProcessMoveStep(Player& player, Match& match);
++// The STOP entry as a handler calls it (FUN_1406d5d60): the request is filled as ProcessMoveStep fills it, EnterStop writes the
++// entry's words, and the record takes the requested state. The wire test uses it to put a player into STOP by PES's own entry.
++void RequestStop(Player& player, Match& match);
+ // PES's frame of a GF point (x, GF y, GF z) -> (x, height = GF z, ground z = -GF y), the order of P+8, P+0xc, P+0x10.
+ // The adapter gives MOVESTEP every position and displacement through this one function.
+ void PesFrame(float gfX, float gfY, float gfZ, float out[3]);
+diff --git a/tests/pes_movestep_run_test.cpp b/tests/pes_movestep_run_test.cpp
+index adde0737f..47e8cceec 100644
+--- a/tests/pes_movestep_run_test.cpp
++++ b/tests/pes_movestep_run_test.cpp
+@@ -562,6 +562,26 @@ TEST(GotoRun, ClampsTheBodyTurnToTheLookLimitBeforeTurning) {
+   EXPECT_GE(rootFacing, -180.0f);
+ }
+ 
++// PES's GOTO_RUN STOP entry writes the class word 0x1f to 0 before FUN_1406d5d60 (FUN_1406bdf10 line 227 of its
++// decompile); the no-class arm then answers IDLE. Left at the band GOTO_RUN ran in, the word takes the run-stop arm,
++// which answers STOP, and the FSM goes back and forth between the two states every tick.
++TEST(GotoRun, TheStopEntryClearsTheClassWordSoTheStopAnswersIdle) {
++  SyntheticHost h;
++  h.runConstants = SyntheticRun();
++  h.runTables = SyntheticTables();
++  pes::RotRecord rot;
++  rot.start = 30;  // a clip still running (its total is 54 ticks), so the stop arm's clip gate holds
++  h.record.rot.push_back(rot);
++  pes::MoveReq req;
++  req.SetU(pes::moveword::kCommandSpeedClass, 2u);
++  req.SetU(pes::moveword::kClassWord, 2u);  // the band GOTO_RUN left in word 0x1f
++  req.SetF(pes::moveword::kFacing, 0.0f);
++  req.SetF(pes::moveword::kHeading, 90.0f);  // 90 degrees: past the 56.25-degree stop bearing
++  pes::movestep::GotoRun(h, req);
++  EXPECT_EQ(req.U(pes::moveword::kClassWord), 0u);
++  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kIdle));
++}
++
+ // ---------------------------------------------------------------------------------------------
+ // The STOP handler's decision arms (FUN_1406c9e20). Its decompile's five exits are:
+ //   1. the re-plan into GOTO_RUN (the turn lock words set, a band below 3, a speed under
+@@ -1677,3 +1697,104 @@ TEST(Stop, ReadsTheLookBucketNotTheMoveBucketForTheIdleTurnExit) {
+   EXPECT_EQ(StopIdleExitCalls(2u, 0u, 40.0f), 1) << "look bucket 2, move bucket 0: the turn exit";
+   EXPECT_EQ(StopIdleExitCalls(0u, 2u, 40.0f), 0) << "look bucket 0, move bucket 2: the IDLE arm";
+ }
++
++// The STOP entry (FUN_1406d5d60). Its arm is chosen by the class word req[0x1f] (PES's param_2[0x1f] in the tests of lines 41
++// and 76), not by the command's speed class req[9]. The class word -1 or 0 takes the no-class arm, which requests IDLE.
++TEST(EnterStop, TheClassWordPicksTheNoClassArmWhichRequestsIdle) {
++  SyntheticHost h;
++  h.runConstants = SyntheticRun();
++  h.runTables = SyntheticTables();
++  h.ticks = 54.0f;
++  h.currentKmh = 100.0f;
++  h.positions[1][0] = 0.1f;  // the last tick's displacement: 19.4 km/h, not slow
++  pes::MoveReq req;
++  req.SetU(pes::moveword::kKind, 2u);
++  req.SetU(pes::moveword::kClassWord, 0xffffffffu);
++  req.SetU(pes::moveword::kCommandSpeedClass, 2u);
++  req.SetF(pes::moveword::kFacingError, 2.0f);
++  pes::movestep::EnterStop(h, req);
++  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kIdle));
++  EXPECT_TRUE(req.Flag(pes::moveword::kChangeState));
++}
++
++// The no-class arm's dwell words: both clocks restart, the first limit is 0.1 s and the second 0.35 s (FUN_1406d5d60 stores
++// 0x3dcccccd and 0x3eb33333 at req[0x1b] and req[0x2e]; the slow 0.03 s limit needs a slow ground speed).
++TEST(EnterStop, TheNoClassArmWritesThePesDwellWords) {
++  SyntheticHost h;
++  h.runConstants = SyntheticRun();
++  h.runTables = SyntheticTables();
++  h.ticks = 54.0f;
++  h.currentKmh = 100.0f;
++  h.positions[1][0] = 0.1f;
++  pes::MoveReq req;
++  req.SetU(pes::moveword::kKind, 2u);
++  req.SetU(pes::moveword::kClassWord, 0u);
++  req.SetU(pes::moveword::kCommandSpeedClass, 2u);
++  req.SetF(pes::moveword::kFacingError, 2.0f);
++  req.SetF(pes::moveword::kDwellElapsed, 0.5f);
++  req.SetF(pes::moveword::kDwellElapsed2, 0.9f);
++  pes::movestep::EnterStop(h, req);
++  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellElapsed), 0.0f);
++  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellElapsed2), 0.0f);
++  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellLimit), 0.1f);
++  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellLimit2), 0.35f);
++}
++
++// The run-stop arm (class 1..3) requests STOP and clears the record stamps (FUN_1406d5d60 stores 0 at req[0x17] and req[0x18]);
++// it does not store the player's position or the bucket there.
++TEST(EnterStop, TheRunStopArmClearsTheRecordStamps) {
++  SyntheticHost h;
++  h.runConstants = SyntheticRun();
++  h.runTables = SyntheticTables();
++  h.positions[0][0] = 5.0f;
++  pes::MoveReq req;
++  req.SetU(pes::moveword::kKind, 2u);
++  req.SetU(pes::moveword::kClassWord, 1u);
++  req.SetU(pes::moveword::kCommandSpeedClass, 2u);
++  req.SetF(pes::moveword::kFacing, 10.0f);
++  req.SetF(pes::moveword::kFacingError, 30.0f);
++  req.SetU(pes::moveword::kRecordStampA, 7u);
++  req.SetU(pes::moveword::kRecordStampB, 7u);
++  pes::movestep::EnterStop(h, req);
++  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kStop));
++  EXPECT_EQ(req.U(pes::moveword::kRecordStampA), 0u);
++  EXPECT_EQ(req.U(pes::moveword::kRecordStampB), 0u);
++}
++
++// The slow-stop dwell reads the ground speed of the last displacement, PES's 194.4 km/h per metre at 54 ticks (FUN_1406d5d60
++// line 76), not the host's speed word. A 1 mm tick is 0.19 km/h, so the 0.03 s dwell applies even when the host reports 100.
++TEST(EnterStop, TheNoClassArmShortensTheFirstDwellWhenTheGroundIsSlow) {
++  SyntheticHost h;
++  h.runConstants = SyntheticRun();
++  h.runTables = SyntheticTables();
++  h.ticks = 54.0f;
++  h.currentKmh = 100.0f;
++  h.positions[1][0] = 0.001f;
++  pes::MoveReq req;
++  req.SetU(pes::moveword::kKind, 2u);
++  req.SetU(pes::moveword::kClassWord, 0xffffffffu);
++  req.SetU(pes::moveword::kCommandSpeedClass, 0xffffffffu);
++  req.SetF(pes::moveword::kFacingError, 2.0f);
++  pes::movestep::EnterStop(h, req);
++  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellLimit), 0.03f);
++}
++
++// The stop row's band is the class word req[0x1f], clamped to 0..2: FUN_1406d5d60 passes param_2[0x1f] to the row picker. The
++// band word req[0x51] does not enter, so two requests that differ only in req[0x51] pick the same row.
++TEST(EnterStop, TheRunStopArmPicksItsRowFromTheClassWord) {
++  SyntheticHost h;
++  h.runConstants = SyntheticRun();
++  h.runTables = SyntheticTables();
++  auto pick = [&h](uint32_t bandWord) {
++    pes::MoveReq req;
++    req.SetU(pes::moveword::kKind, 2u);
++    req.SetU(pes::moveword::kClassWord, 2u);
++    req.SetU(pes::moveword::kCommandSpeedClass, 2u);
++    req.SetF(pes::moveword::kFacing, 10.0f);
++    req.SetF(pes::moveword::kFacingError, 30.0f);
++    req.SetU(pes::moveword::kStopBand, bandWord);
++    pes::movestep::EnterStop(h, req);
++    return h.lastCellRow;
++  };
++  EXPECT_EQ(pick(0u), pick(2u));
++}
+diff --git a/tests/pes_movestep_test.cpp b/tests/pes_movestep_test.cpp
+index 102d41c72..afda16071 100644
+--- a/tests/pes_movestep_test.cpp
++++ b/tests/pes_movestep_test.cpp
+@@ -1563,3 +1563,21 @@ TEST(MoveFill, DesiredSpeedIsTheCommandsDesiredKmhForTwoCommands) {
+   pes::movestep::FillMoveTarget(b, in, FoldConstants(), SyntheticBuckets());
+   EXPECT_FLOAT_EQ(b.F(pes::moveword::kDesiredSpeedKmh), 27.0f);
+ }
++
++// FUN_1406b6a90 (copy-back, after the dispatch) and FUN_1406b7560 (copy-in, in the fill): req[0x17..0x2e], the stamps, the dwell
++// clocks and the band words, live in the record between ticks. No other request word does.
++TEST(MoveStepRecord, CarriesTheDwellWordsOutAndBackInButNoOtherWord) {
++  pes::MoveStepRecord rec;
++  pes::MoveReq written;
++  written.SetF(pes::moveword::kDwellElapsed2, 0.25f);
++  written.SetF(pes::moveword::kDwellLimit2, 0.5f);
++  written.SetF(pes::moveword::kRecordStampB, 33.0f);
++  written.SetF(pes::moveword::kDistToLook, 4.0f);  // word 0x12: outside the carried range
++  pes::CarryOut(rec, written);
++  pes::MoveReq next;
++  pes::CarryIn(rec, next);
++  EXPECT_FLOAT_EQ(next.F(pes::moveword::kDwellElapsed2), 0.25f);
++  EXPECT_FLOAT_EQ(next.F(pes::moveword::kDwellLimit2), 0.5f);
++  EXPECT_FLOAT_EQ(next.F(pes::moveword::kRecordStampB), 33.0f);
++  EXPECT_FLOAT_EQ(next.F(pes::moveword::kDistToLook), 0.0f);
++}
+diff --git a/tests/sim/pes_movestep_wire_test.cpp b/tests/sim/pes_movestep_wire_test.cpp
+index 0c83eb9bd..3a68b3c9b 100644
+--- a/tests/sim/pes_movestep_wire_test.cpp
++++ b/tests/sim/pes_movestep_wire_test.cpp
+@@ -440,21 +440,25 @@ TEST(MoveStepWire, AStopOnATurnedBodyLeavesTheStop) {
+   Properties config;
+   config.SetBool("pes_loop", true);
+   REQUIRE_PES_MATCH_AT(config, kTraceSeed, kTraceMinutes);
+-  // Snapshots through play: at each one every active player is set into STOP and steps 60 ticks on the AI's commands
+-  // of that moment. The commands turn toward targets and look past the turn: the geometry a stopping body meets.
++  // Snapshots through play: at each one every active player enters STOP through PES's STOP entry (FUN_1406d5d60, as a handler
++  // does), and the players the entry leaves in STOP step 60 ticks on the AI's commands of that moment. The geometry a stopping
++  // body meets is a turn toward a target, looked past the turn.
+   constexpr int kSnapshots = 6;
+   constexpr int kTicksBetween = 100;
+-  constexpr int kStopTicks = 60;  // about 1.1 s: the second dwell (14/60 s) scaled by the turn ramp
++  constexpr int kStopTicks = 60;  // about 1.1 s: the second dwell (0.35 s) and the turn ramp's scale fit inside it
+   int forced = 0;
+   int held = 0;
+   for (int s = 0; s < kSnapshots; ++s) {
+     for (int t = 0; t < kTicksBetween; ++t) match->Process();
+-    const std::vector<Player*> players = ActivePlayers(*match);
+-    for (Player* p : players) p->GetMoveStep().state = pes::MoveState::kStop;
++    std::vector<Player*> stopped;
++    for (Player* p : ActivePlayers(*match)) {
++      pesmovestep::RequestStop(*p, *match);
++      if (p->GetMoveStep().state == pes::MoveState::kStop) stopped.push_back(p);
++    }
+     for (int t = 0; t < kStopTicks; ++t) {
+-      for (Player* p : players) pesmovestep::ProcessMoveStep(*p, *match);
++      for (Player* p : stopped) pesmovestep::ProcessMoveStep(*p, *match);
+     }
+-    for (Player* p : players) {
++    for (Player* p : stopped) {
+       ++forced;
+       if (p->GetMoveStep().state == pes::MoveState::kStop) ++held;
+     }

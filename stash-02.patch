@@ -1,0 +1,17 @@
+Stash 
+Thu Nov 12 00:51:41 2026 +0100
+On (no branch): StepAudit3: RowHost BallOwnerSlot+MaFlag25930 stubs for RootMotion TeamAi merge
+
+diff --git a/tests/movestep_row_host.hpp b/tests/movestep_row_host.hpp
+index c35a1760d..662ece2b5 100644
+--- a/tests/movestep_row_host.hpp
++++ b/tests/movestep_row_host.hpp
+@@ -397,6 +397,8 @@ class RowHost : public movestep_test::UnboundHost {
+     bool IsQueuedCover(int) const override { std::abort(); }
+     bool SideSlotMarked(int) const override { std::abort(); }
+     bool SetPieceAnswer(int) const override { std::abort(); }
++    int BallOwnerSlot() const override { std::abort(); }
++    bool MaFlag25930() const override { std::abort(); }
+   };
+ 
+  private:

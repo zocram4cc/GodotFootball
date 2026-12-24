@@ -1,0 +1,70 @@
+Stash 
+Mon Oct 19 20:52:36 2026 +0200
+On FirstTouchPort: DIAG-PRESS-GAP (pr, roster, gk prints)
+
+diff --git a/src/sim/onthepitch/player/controller/elizacontroller.cpp b/src/sim/onthepitch/player/controller/elizacontroller.cpp
+index 4b54ba7a7..03037cb49 100644
+--- a/src/sim/onthepitch/player/controller/elizacontroller.cpp
++++ b/src/sim/onthepitch/player/controller/elizacontroller.cpp
+@@ -650,6 +650,7 @@ void ElizaController::RequestCommand(PlayerCommandQueue& commandQueue) {
+     const float claimDepth = pitchHalfW - std::fabs(meetPoint.coords[0]);
+     if (claimDepth > SetPieceLaws::kAreaDepth) keeperChases = false;
+ 
++    if (match->GetSimFrame() >= 8270 && match->GetSimFrame() <= 8530) printf("[gk] f=%lu des=%d rush=%d chases=%d tKeeper=%.2f tOpp=%.2f meetX=%.2f meetY=%.2f depth=%.2f lat=%.2f\n", (unsigned long)match->GetSimFrame(), (int)(match->GetDesignatedPossessionPlayer() == player), (int)rushing, (int)keeperChases, CastPlayer()->GetTimeNeededToGetToBall_ms() * 0.001f, oppTimeNeededToGetToBall * 0.001f, meetPoint.coords[0], meetPoint.coords[1], claimDepth, lateralLimit_m);  // DIAG
+     if (keeperChases && match->GetDesignatedPossessionPlayer() == player) {
+       GetOnTheBallCommands(commandQueue, rawInputDirection, rawInputVelocityFloat);
+     }
+diff --git a/src/sim/onthepitch/teamAIcontroller.cpp b/src/sim/onthepitch/teamAIcontroller.cpp
+index 5098d2169..85b1b6ca5 100644
+--- a/src/sim/onthepitch/teamAIcontroller.cpp
++++ b/src/sim/onthepitch/teamAIcontroller.cpp
+@@ -1870,6 +1870,8 @@ Player* TeamAIController::GetLoosePressMan() {
+ void TeamAIController::PesPressTick() {
+   const int side = team->GetID();
+   const uint32_t stamp = static_cast<uint32_t>(match->GetSimFrame());
++  const bool diagWin = stamp >= 8270 && stamp <= 8530;  // DIAG press gap
++  if (diagWin) printf("[pr] f=%u side=%d play=%d set=%d retainer=%d pesLoop=%d\n", static_cast<unsigned>(stamp), side, (int)match->IsInPlay(), (int)match->IsInSetPiece(), (int)(match->GetBallRetainer() != nullptr), (int)match->PesLoop());  // DIAG
+   // Renewal + reset is the lifecycle (press-life 10): whoever is not picked
+   // below is reset to NOTHING, so a presser stops the tick the writer drops
+   // him. PES path only: the GF path keeps its designated chase untouched.
+@@ -1887,6 +1889,7 @@ void TeamAIController::PesPressTick() {
+   // being his. Any owner's ball stops both sides' loose pick.
+   const pes::NewestEventView newest = pes::NewestEvent(match->GetPesEvents());
+   Player* newestMan = newest.present ? match->GetPesActorPlayer(newest.actor) : nullptr;
++  if (diagWin) printf("[pr] f=%u side=%d newestPresent=%d actorHasPoss=%d\n", static_cast<unsigned>(stamp), side, (int)newest.present, newestMan ? (int)newestMan->HasPossession() : -1);  // DIAG
+   for (int s = 0; s < 2; ++s) {
+     for (const auto& p : match->GetTeam(s)->GetAllPlayers()) {
+       if (p->HasPossession() && p.get() == newestMan) {
+@@ -1901,6 +1904,14 @@ void TeamAIController::PesPressTick() {
+   const pes::PressConstants& c = match->GetPesPressConstants();
+   const Vector3 ball = match->GetBall()->Predict(0);
+   const auto& players = team->GetAllPlayers();
++  if (stamp == 8300) {  // DIAG roster
++    for (size_t q = 0; q < players.size(); ++q) {
++      Player* mp = players[q].get();
++      const bool act = mp->IsActive();
++      const Vector3 mpos = act ? mp->GetPosition() : ball;
++      printf("[roster] side=%d k=%zu name=%s active=%d gk=%d poss=%d x=%.1f z=%.1f d=%.1f\n", side, q, mp->GetPlayerData()->GetLastName().c_str(), (int)act, (int)(mp->GetFormationEntry().role == e_PlayerRole_GK), (int)mp->HasPossession(), mpos.coords[0], mpos.coords[1], act ? (ball.Get2D() - mpos.Get2D()).GetLength() : -1.0f);
++    }
++  }  // DIAG
+   pes::PressPickInput in;
+   // ponytail: the side reference (FUN_140a71540, straight-back FUN_140a4db20
+   // or the ball-goal bearing under T+0xb712) is not decoded; the ball-to-goal
+@@ -1930,6 +1941,17 @@ void TeamAIController::PesPressTick() {
+     const float radius = pes::PressPickRadius_m(c, std::sqrt(bucket[0].score));
+     if (dx * dx + dz * dz <= radius * radius) winner = man;
+   }
++  if (diagWin) {  // DIAG
++    float nearest = -1.0f;
++    for (int k = 0; k < 11 && k < static_cast<int>(players.size()); ++k) {
++      const int man = side * 11 + k;
++      if (!in.onField[man]) continue;
++      const float dx = in.posX[man] - in.ballX, dz = in.posZ[man] - in.ballZ;
++      const float d = std::sqrt(dx * dx + dz * dz);
++      if (nearest < 0.0f || d < nearest) nearest = d;
++    }
++    printf("[pr] f=%u side=%d bucket=%zu winner=%d nearest=%.2f ball=(%.2f,%.2f)\n", static_cast<unsigned>(stamp), side, bucket.size(), winner, nearest, in.ballX, in.ballZ);
++  }  // DIAG
+   for (int k = 0; k < 11; ++k) {
+     const int man = side * 11 + k;
+     pressState.SetAction(man, man == winner ? pes::kPressState : pes::kNothingState, stamp);

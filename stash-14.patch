@@ -1,0 +1,44 @@
+Stash 
+Mon Oct 19 21:31:05 2026 +0200
+On FirstTouchPort: DIAG-H9-QUEUE-AND-HP (r0/r1/r2 in elizacontroller.cpp, hp in humanoid.cpp)
+
+diff --git a/src/sim/onthepitch/player/controller/elizacontroller.cpp b/src/sim/onthepitch/player/controller/elizacontroller.cpp
+index 4b54ba7a7..47ea09e96 100644
+--- a/src/sim/onthepitch/player/controller/elizacontroller.cpp
++++ b/src/sim/onthepitch/player/controller/elizacontroller.cpp
+@@ -115,6 +115,7 @@ void ElizaController::RequestCommand(PlayerCommandQueue& commandQueue) {
+ 
+   // PES's loose-ball presser (press-life 3/10): his movement is the ActionPress below, not a dribble.
+   const bool loosePresser = match->PesLoop() && team->GetController()->GetLoosePressMan() == player;
++  if (match->GetSimFrame() >= 6000 && match->GetSimFrame() <= 8700 && CastPlayer()->GetPlayerData()->GetLastName() == "H9") printf("[r0] f=%lu\n", (unsigned long)match->GetSimFrame());  // DIAG
+ 
+   // celebrate good times come on!
+ 
+@@ -680,6 +681,7 @@ void ElizaController::RequestCommand(PlayerCommandQueue& commandQueue) {
+     // roll each; they are gone.
+     _ReactionCommands(commandQueue);
+   }
++  if (match->GetSimFrame() >= 6000 && match->GetSimFrame() <= 8700 && CastPlayer()->GetPlayerData()->GetLastName() == "H9") { printf("[r1] f=%lu n=%zu", (unsigned long)match->GetSimFrame(), commandQueue.size()); for (const PlayerCommand& c : commandQueue) printf(" [ft=%d mv=%d v=%.2f]", (int)c.desiredFunctionType, (int)c.useDesiredMovement, c.desiredVelocityFloat); printf("\n"); }  // DIAG
+ 
+   // movement
+   if (!manualMovement && match->IsInPlay() && !match->IsInSetPiece()) {
+@@ -818,6 +820,7 @@ void ElizaController::RequestCommand(PlayerCommandQueue& commandQueue) {
+             10.0f;
+     commandQueue.push_back(command);
+   }
++  if (match->GetSimFrame() >= 6000 && match->GetSimFrame() <= 8700 && CastPlayer()->GetPlayerData()->GetLastName() == "H9") { printf("[r2] f=%lu n=%zu", (unsigned long)match->GetSimFrame(), commandQueue.size()); for (const PlayerCommand& c : commandQueue) printf(" [ft=%d mv=%d v=%.2f]", (int)c.desiredFunctionType, (int)c.useDesiredMovement, c.desiredVelocityFloat); printf(" presser=%d\n", (int)(team->GetController()->GetLoosePressMan() == player)); }  // DIAG
+ }
+ 
+ void ElizaController::Process() {
+diff --git a/src/sim/onthepitch/player/humanoid/humanoid.cpp b/src/sim/onthepitch/player/humanoid/humanoid.cpp
+index 991376b9d..722255717 100644
+--- a/src/sim/onthepitch/player/humanoid/humanoid.cpp
++++ b/src/sim/onthepitch/player/humanoid/humanoid.cpp
+@@ -266,6 +266,7 @@ void Humanoid::Process() {
+       interruptAnim == e_InterruptAnim_None && !PesPoseHeld(CastPlayer())) {
+     interruptAnim = e_InterruptAnim_Switch;
+   }
++  if (match->GetSimFrame() >= 8683 && match->GetSimFrame() <= 8760 && CastPlayer()->GetPlayerData()->GetLastName() == "H9") printf("[hp] f=%lu held=%d intr=%d anim=%s state=%d\n", (unsigned long)match->GetSimFrame(), (int)PesPoseHeld(CastPlayer()), (int)interruptAnim, currentAnim->anim->GetName().c_str(), (int)CastPlayer()->GetMoveStep().state);  // DIAG
+ 
+   bool mayReQueue = allowReQueue;
+ 

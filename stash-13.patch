@@ -1,0 +1,62 @@
+Stash 
+Mon Oct 19 21:31:05 2026 +0200
+On FirstTouchPort: KEEPER-RED-TEST (held per Main; ARushingKeeperClosesOnTheLooseBallHeIsDesignatedFor)
+
+diff --git a/tests/sim/pes_restart_delay_test.cpp b/tests/sim/pes_restart_delay_test.cpp
+index 4f9d39da2..917c17944 100644
+--- a/tests/sim/pes_restart_delay_test.cpp
++++ b/tests/sim/pes_restart_delay_test.cpp
+@@ -253,6 +253,53 @@ TEST(PesRestartDelay, ALooseDeadBallInPlayIsReachedAndPlayed) {
+       << "a loose dead ball in play lay for " << longestTicks << " ticks (bound " << kBoundTicks << ")";
+ }
+ 
++// PES 2021's rushing keeper (docs/re/pes-re-keeper-port-2.md 3, the KP_PRESS 0x3e rush) goes for a loose
++// ball he is designated for when he wins the ground race. Seed 7's away keeper is designated for a loose
++// ball 7 m off from frame 8275, with his rush on every tick, and he stood still for 360 of them while the
++// ball lay there. The window allows for his own time to the ball (1.27 s on that rush) plus a margin.
++TEST(PesRestartDelay, ARushingKeeperClosesOnTheLooseBallHeIsDesignatedFor) {
++  constexpr float kMeetDistance_m = 1.0f;
++  constexpr float kMeetWindow_s = 2.0f;
++  constexpr unsigned long kMeetWindowTicks =
++      static_cast<unsigned long>(kMeetWindow_s * static_cast<float>(Match::kFramesPerSecond));
++  constexpr float kRestSpeed_ms = GameplayTuning::kStalemateBallSpeed_ms;
++  bool started = false, answered = false;
++  unsigned long tick = 0, startTick = 0;
++  Player* keeper = nullptr;
++  float startDistance_m = 0.0f, closest_m = 0.0f;
++  RunMatchWithinTheBound(
++      true, MINUTES,
++      [&](Match& match) {
++        ++tick;
++        const bool loose = match.IsInPlay() && !match.IsInSetPiece() && !match.GetBallRetainer() &&
++                           match.GetBall()->GetMovement().GetLength() <= kRestSpeed_ms;
++        Player* des = match.GetDesignatedPossessionPlayer();
++        if (!started) {
++          if (!loose || !des || des->GetFormationEntry().role != e_PlayerRole_GK) return;
++          const float d = (match.GetBall()->Predict(0).Get2D() - des->GetPosition().Get2D()).GetLength();
++          if (d <= kMeetDistance_m) return;
++          started = true;
++          startTick = tick;
++          keeper = des;
++          startDistance_m = closest_m = d;
++          return;
++        }
++        // The ball no longer lies loose: someone else has it, so the keeper has nothing left to answer.
++        if (!loose) {
++          answered = true;
++          return;
++        }
++        const float d = (match.GetBall()->Predict(0).Get2D() - keeper->GetPosition().Get2D()).GetLength();
++        if (d < closest_m) closest_m = d;
++        if (closest_m <= kMeetDistance_m) answered = true;
++      },
++      kMaxSimTicks, [&](Match& match) { return answered || (started && tick - startTick >= kMeetWindowTicks); });
++  EXPECT_TRUE(started) << "no keeper was designated for a loose ball more than " << kMeetDistance_m << " m off";
++  EXPECT_TRUE(answered) << "the keeper designated at tick " << startTick << " started " << startDistance_m
++                        << " m off a loose ball and was still " << closest_m << " m off after " << kMeetWindow_s
++                        << " s";
++}
++
+ // A restart taker must take the restart: within the bound after the release he plays a ball action
+ // (a pass, a lofted kick, a shot or a throw). A taker whose clip stays a PES locomotion clip is
+ // refused his ball action by SelectAnim, so this stays red until the requeue gate accepts it.

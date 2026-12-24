@@ -1,0 +1,24 @@
+Stash 
+Mon Oct 19 18:42:19 2026 +0200
+On FirstTouchPort: DIAG-THROWTOUCH: throw launch print in Ball::Touch (not for commit)
+
+diff --git a/src/sim/onthepitch/ball.cpp b/src/sim/onthepitch/ball.cpp
+index ff40bbde1..726503f6e 100644
+--- a/src/sim/onthepitch/ball.cpp
++++ b/src/sim/onthepitch/ball.cpp
+@@ -48,6 +48,15 @@ void Ball::Touch(const Vector3& target) {
+     positionBuffer.coords[2] = 0.11f;
+ 
+   SetMomentum(target);
++  if (match->GetRefereeBuffer().desiredSetPiece == e_SetPiece_ThrowIn &&
++      match->GetRefereeBuffer().started)
++    std::printf("[throwtouch] t=%lu pos=(%.2f,%.2f,%.2f) vel=(%.2f,%.2f,%.2f)\n",
++                static_cast<unsigned long>(match->GetActualTime_ms()),
++                static_cast<double>(positionBuffer.coords[0]),
++                static_cast<double>(positionBuffer.coords[1]),
++                static_cast<double>(positionBuffer.coords[2]),
++                static_cast<double>(target.coords[0]), static_cast<double>(target.coords[1]),
++                static_cast<double>(target.coords[2]));
+ 
+   // recalculate prediction
+   CalculatePrediction();

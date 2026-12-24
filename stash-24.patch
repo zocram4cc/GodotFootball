@@ -1,0 +1,30 @@
+Stash 
+Mon Oct 19 17:01:34 2026 +0200
+On FirstTouchPort: DIAG-OOB referee/detector probes (not for commit)
+
+diff --git a/src/sim/onthepitch/matchevents.cpp b/src/sim/onthepitch/matchevents.cpp
+index a0337dfde..9ee154a9b 100644
+--- a/src/sim/onthepitch/matchevents.cpp
++++ b/src/sim/onthepitch/matchevents.cpp
+@@ -197,6 +197,8 @@ void Match::ProcessPesEventStage() {
+     in.outSide = restartTeam >= 0 ? restartTeam + 1 : 0;
+     in.stored = pesDetectors.outSide;
+     pes::EventRecord rec;
++    if (std::getenv("FT_OOB") && std::fabs(ballNow.coords[1]) > pesFieldHalfWidth - 0.5f)  // DIAG-OOB
++      printf("[oob-det] f=%lu y=%.3f restartTeam=%d outSide=%d stored=%d gateOpen=%d\n", frame, ballNow.coords[1], restartTeam, in.outSide, in.stored, (int)in.gateOpen);  // DIAG-OOB
+     if (pes::DetectOutOfPlay(&in, &rec)) pesEvents.Route(pesEventRings, rec);
+     pesDetectors.outSide = in.stored;
+   }
+diff --git a/src/sim/onthepitch/referee.cpp b/src/sim/onthepitch/referee.cpp
+index d1cd330f4..5cf1a399c 100644
+--- a/src/sim/onthepitch/referee.cpp
++++ b/src/sim/onthepitch/referee.cpp
+@@ -368,6 +368,8 @@ void Referee::Process() {
+     const bool overSideline =
+         fabs(ballPos.coords[1]) >
+         (match->PesLoop() ? pesFieldHalfWidth : pitchHalfH + lineHalfW + 0.11);
++    if (std::getenv("FT_OOB") && std::fabs(ballPos.coords[1]) > pesFieldHalfWidth - 0.5f)  // DIAG-OOB
++      printf("[oob-ref] f=%lu y=%.3f over=%d prevOver=%d inPlay=%d setPiece=%d active=%d relax=%d\n", match->GetSimFrame(), ballPos.coords[1], (int)overSideline, (int)ballOverSideline, (int)match->IsInPlay(), (int)match->IsInSetPiece(), (int)buffer.active, afterSetPieceRelaxTime_ms);  // DIAG-OOB
+     const bool crossedSideline = match->PesLoop() ? overSideline && !ballOverSideline : overSideline;
+     ballOverSideline = overSideline;
+     if (afterSetPieceRelaxTime_ms == 0) {

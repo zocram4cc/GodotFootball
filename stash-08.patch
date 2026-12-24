@@ -1,0 +1,295 @@
+Stash 
+Wed Oct 21 07:28:03 2026 +0200
+On RunTurnRunPicks: picks wip3 with probes
+
+diff --git a/src/pes/movestep_run.cpp b/src/pes/movestep_run.cpp
+index 3fa64033d..81820699b 100644
+--- a/src/pes/movestep_run.cpp
++++ b/src/pes/movestep_run.cpp
+@@ -1,3 +1,4 @@
++#include <cstdio>  // TEMP PROBE
+ // PES 2021's MOVESTEP handler group B (contract v0.5): the running phase. Each function is one
+ // PES function, ported from its decompile in order; the PES VA names the source. PES is king:
+ // a branch, a comparison and a store appear here exactly as they appear there. A GF stand-in
+@@ -2431,7 +2432,9 @@ void RunLoop(MoveHost& host, MoveReq& req) {
+     // bucket word, the command word and the live clip's motion. The port's GotoRowFor is
+     // the same table's reader (kind + class*8), which PES's own FUN_1406b9bd0 uses.
+     const int row = GotoRowFor(rowKind, bandWord, t);
+-    const MoveCell cell = host.Cell(row, lookBucket, false);
++    // PES's column is DAT_1425dd988[req[0xc]], the look bucket's table column (decompile dec_ce820.c 546-549), not the
++    // bucket index: a raw index names an empty cell for the odd buckets, which the humanoid refuses (motion -1).
++    const MoveCell cell = host.Cell(row, t.bucketColumn[lookBucket], false);
+     // The swing clip's duration and playback: 0.1667 by default, 0.2 with the 22.5 /
+     // bearing-sign pair for the 0xbee..0xc23 / 0xbc2 / 0xb45 family, 0.25 for the 0xe2d
+     // family whose foot test decides the mirror.
+@@ -2460,6 +2463,7 @@ void RunLoop(MoveHost& host, MoveReq& req) {
+     }
+     // PES's RUN_LOOP block stores its playback in req[0x35] and issues from that word (FUN_1406c0170, decompile lines 380-388);
+     // the copied-in default (req[0x4b]) is the drift term's (LateralDamping), not the issue's.
++    if (host.MatchTick() >= 2930 && host.MatchTick() <= 2975 && (cell.motionNo == 2237 || cell.motionNo == 4152)) std::printf("[swingTail] t=%d row=%d col=%d lb=%d mot=%d ld=%.1f reqLB=%u alt=%u kind=%d band=%d dist=%.2f turn=%.1f\n", host.MatchTick(), row, t.bucketColumn[lookBucket], lookBucket, cell.motionNo, req.F(moveword::kLookDelta), req.U(moveword::kLookBucket), req.U(moveword::kLookBucketAlt), static_cast<int>(kind), static_cast<int>(bandWord), req.F(moveword::kDistToTarget), req.F(moveword::kTurn));  // TEMP PROBE
+     host.Issue(MotionRequest{cell.motionNo, mirror, 0, duration,
+                               req.F(moveword::kPlayback), 0.0f});
+     // The turned heading: the bucket's own centre angle with the 11.25 allowance for the
+@@ -2659,6 +2663,7 @@ bool EnterAccelerate(MoveHost& host, MoveReq& req) {
+ 
+   // Arm 7: the writes (FUN_1406ccd00:417-418). vt+0x10 takes (req, motion, mirror, 0, 0.1667,
+   // req[0x35], startLadder): the playback is the word arm 3 wrote, not req[0x4b].
++  if (host.MatchTick() >= 2930 && host.MatchTick() <= 2975 && (cell.motionNo == 2237 || cell.motionNo == 4152)) std::printf("[accel] t=%d row=%d col=%d band=%d mot=%d ground=%.2f kmh=%.2f\n", host.MatchTick(), row, column, band, cell.motionNo, ground, host.CurrentSpeedKmh());  // TEMP PROBE
+   host.Issue(MotionRequest{cell.motionNo, mirror, 0, k.blend1667, req.F(moveword::kPlayback),
+                            startTime});
+   req.SetU(moveword::kBandTarget, static_cast<uint32_t>(band));
+diff --git a/src/pes/movestep_turn.cpp b/src/pes/movestep_turn.cpp
+index c1cb61e65..542b8ba3b 100644
+--- a/src/pes/movestep_turn.cpp
++++ b/src/pes/movestep_turn.cpp
+@@ -193,7 +193,7 @@ RowPick PickRow(MoveHost& host, int row, int column) {
+   const MoveCell mirrorCell = host.Cell(row, column, false);
+   RowPick pick;
+   pick.found = cell.found || mirrorCell.found;
+-  pick.motion = cell.motionNo >= 0 ? cell.motionNo : row;
++  pick.motion = cell.motionNo;  // an empty cell answers -1 (FUN_1406ABB30): never the row id as a motion
+   pick.mirror = mirrorCell.mirror;
+   return pick;
+ }
+@@ -259,6 +259,18 @@ void IssueClip(MoveHost& host, int motion, bool mirror, float blend, float playb
+   host.Issue(clip);
+ }
+ 
++// PES's cell lookup in the RUN_TURN_RUN entry: an empty cell (FUN_1406ABDD0 answers 0) issues no clip and the entry hands
++// the tick to TURN_STOP (LAB_1406D8523 -> FUN_1406D2590). Returns false once the tick has been handed over.
++bool IssueRowOrTurnStop(MoveHost& host, MoveReq& req, int row, int column, float blend, float playback) {
++  const RowPick pick = PickRow(host, row, column);
++  if (!pick.found) {
++    EnterTurnStop(host, req);
++    return false;
++  }
++  IssueClip(host, pick.motion, pick.mirror, blend, playback, 0.0f);
++  return true;
++}
++
+ namespace {
+ 
+ 
+@@ -1898,15 +1910,16 @@ LAB_1406d6c22:
+         // The stamp-tick draw, then the row's own select.
+         const int stampTicks = static_cast<int>(scale * k.thirty + 2.0f);
+         const RowPick pick = PickRow(host, motion, column);
+-        if (pick.found) {
+-          if (!host.Percent(pick.motion)) {
+-            if (host.Percent(stampTicks)) motion = 0x5d4;
+-            reselect = true;
+-          }
++        if (!pick.found) {  // FUN_1406ABDD0 answers 0 for this cell: no clip, and the entry hands the tick to TURN_STOP
++          EnterTurnStop(host, req);
++          return;
++        }
++        if (!host.Percent(pick.motion)) {
++          if (host.Percent(stampTicks)) motion = 0x5d4;
++          reselect = true;
+         }
+       }
+-      IssueClip(host, PickRow(host, motion, column).motion, PickRow(host, motion, column).mirror,
+-                k.clipBlend, playback, 0.0f);
++      if (!IssueRowOrTurnStop(host, req, motion, column, k.clipBlend, playback)) return;
+       const int classWord = reselect ? 3 : 2;
+       float speed = reselect ? 30.0f : k.speedD;  // 0x41800000 for class 2
+       if (motion == 0x5d5) {
+@@ -1995,17 +2008,18 @@ LAB_1406d6c22:
+         const int win = static_cast<int>(scale * k.speed15 +
+                                          (k.angle90 < req.F(moveword::kTurn) ? 5.0f : 2.0f));
+         const RowPick pick = PickRow(host, motion, column);
+-        if (pick.found) {
+-          if (!host.Percent(pick.motion)) {
+-            if (host.Percent(2)) motion = 0x5d4;
+-            reselect = true;
+-          }
++        if (!pick.found) {  // FUN_1406ABDD0 answers 0 for this cell: no clip, and the entry hands the tick to TURN_STOP
++          EnterTurnStop(host, req);
++          return;
++        }
++        if (!host.Percent(pick.motion)) {
++          if (host.Percent(2)) motion = 0x5d4;
++          reselect = true;
+         }
+         (void)win;
+       }
+     }
+-    IssueClip(host, PickRow(host, motion, column).motion, PickRow(host, motion, column).mirror,
+-              k.clipBlend, playback, 0.0f);
++    if (!IssueRowOrTurnStop(host, req, motion, column, k.clipBlend, playback)) return;
+     req.SetU(moveword::kPrevClassWord, static_cast<uint32_t>(speedWord));
+     req.SetU(moveword::kPrevSpeedWord, req.U(moveword::kSpeedWord));
+     if (motion == 0x5d5) {
+@@ -2051,8 +2065,7 @@ LAB_1406d6c22:
+     // FUN_140a58550's ability byte against 0x14 (20).
+     if (AbilityByte(host, 0) < 0x14) motion = 0x5b6;
+   }
+-  IssueClip(host, PickRow(host, motion, column).motion, PickRow(host, motion, column).mirror,
+-            k.clipBlend, playback, 0.0f);
++  if (!IssueRowOrTurnStop(host, req, motion, column, k.clipBlend, playback)) return;
+   req.SetU(moveword::kPrevClassWord, static_cast<uint32_t>(speedWord));
+   req.SetU(moveword::kPrevSpeedWord, req.U(moveword::kSpeedWord));
+   req.SetF(moveword::kSpeedWord, 11.0f);  // 0x41300000
+diff --git a/tests/pes_movestep_run_test.cpp b/tests/pes_movestep_run_test.cpp
+index 9d4f398f1..fb3f6c4c1 100644
+--- a/tests/pes_movestep_run_test.cpp
++++ b/tests/pes_movestep_run_test.cpp
+@@ -87,6 +87,12 @@ class SyntheticHost : public pes::MoveHost {
+     lastCellColumn = column;
+     lastCellWalk = walkFlag;
+     pes::MoveCell c;
++    // An opt-in list of populated columns: a column outside it is an empty cell, motion -1 (the Animetable's empty answer).
++    if (!populatedColumns.empty()) {
++      bool listed = false;
++      for (int col : populatedColumns) listed = listed || col == column;
++      if (!listed) return c;
++    }
+     c.motionNo = 0x100 + row;
+     c.mirror = (column & 1) != 0;
+     c.found = true;
+@@ -183,6 +189,7 @@ class SyntheticHost : public pes::MoveHost {
+   int phase = 1;
+   bool replay = false;
+   pes::MotionRequest issued{};
++  std::vector<int> populatedColumns;  // empty: every column is populated
+   int issues = 0;
+   int pick = 0;
+   int pickN = 0;
+@@ -2157,6 +2164,54 @@ TEST(RunLoop, TakesTheSwingArmWhenTheClassWordIsMinusOne) {
+   EXPECT_FLOAT_EQ(h.issued.playback, req.F(pes::moveword::kPlayback));  // PES issues from the word the arm leaves in req[0x35]
+ }
+ 
++// PES's swing takes its cell in the look bucket's table column: column = DAT_1425dd988[req[0xc]] (PES decompile
++// dec_ce820.c 546-549), not the bucket index. Only the table's columns are populated here, so a raw index of 1 names an
++// empty cell: the humanoid refuses motion -1, and the body keeps GF's own clip (the creep under a sprint).
++TEST(RunLoop, TheSwingClipIsTakenFromTheLookBucketsTableColumn) {
++  SyntheticHost h;
++  h.runConstants = SyntheticRun();
++  h.runTables = SyntheticTables();
++  h.currentKmh = 0.0f;
++  h.currentMotion = 0x8bb;
++  h.currentClipFrames = 0;
++  h.phase = 1;
++  h.buckets.wide = {-180.0f, -157.5f, -112.5f, -67.5f, -22.5f, 0.0f, 22.5f, 67.5f, 112.5f, 157.5f, 180.0f};
++  h.buckets.bucket = {9, 8, 7, 6, 5, 0, 1, 2, 3, 4};
++  h.buckets.hysteresisUp = 5.0f;
++  h.buckets.hysteresisDown = -5.0f;
++  h.runTables.bucketColumn = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};  // DAT_1425dd988, read from the install
++  h.populatedColumns = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};
++  pes::MoveReq req;
++  req.SetU(pes::moveword::kKind, 2u);
++  req.SetU(pes::moveword::kCommandSpeedClass, 0xffffffffu);  // class -1
++  req.SetU(pes::moveword::kPrecise, 1u);
++  req.SetU(pes::moveword::kRateBand, 1u);
++  req.SetU(pes::moveword::kMoveBucket, 0u);
++  req.SetU(pes::moveword::kCommandId, 0u);
++  req.SetF(pes::moveword::kFacing, 10.0f);
++  req.SetF(pes::moveword::kHeading, 12.0f);
++  req.SetF(pes::moveword::kRecordStampB, 12.0f);
++  req.SetF(pes::moveword::kLookHeading, 12.0f);
++  req.SetU(pes::moveword::kLookBucket, 1u);
++  req.SetU(pes::moveword::kLookBucketAlt, 1u);
++  req.SetF(pes::moveword::kTurn, 2.0f);
++  req.SetF(pes::moveword::kFacingError, 45.0f);  // a 45 deg look error: bucket 1 under the install's windows
++  req.SetF(pes::moveword::kLookDelta, 45.0f);
++  req.SetF(pes::moveword::kRate, 0.6f);
++  req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
++  req.SetF(pes::moveword::kDwellLimit, 1.0f);
++  req.SetF(pes::moveword::kDwellElapsed, 1.0f);  // the first dwell has run out (PES 120)
++  h.bandSpeeds[0] = 4.0f;
++  h.bandSpeeds[1] = 8.0f;
++  h.bandSpeeds[2] = 14.0f;
++  h.bandSpeeds[3] = 22.0f;
++  h.stepTables.bucketDegrees = {0.0f, 45.0f, 90.0f, 135.0f, 135.0f, 0.0f, -45.0f, -90.0f, -135.0f, -135.0f};
++  pes::movestep::RunLoop(h, req);
++  ASSERT_GE(h.issues, 1);
++  EXPECT_GE(h.issued.motion, 0) << "an empty cell answers motion -1, which the humanoid refuses";
++  EXPECT_EQ(h.lastCellColumn, 11) << "the swing reads column DAT_1425dd988[1], not the bucket index 1";
++}
++
+ // PES's style arm is the one place that enters the STEP family: the tail at 0x1406C0ACB-
+ // 0x1406C0AF2 writes req[0x39] = 0xE (RUN_TO_STEP) with the change-state flag at
+ // 0x1406C0AEB, and the four blend words: req[0x1a] = 0, req[0x1b] = 0.2, req[0x2d] = 0 and
+diff --git a/tests/pes_movestep_turn_test.cpp b/tests/pes_movestep_turn_test.cpp
+index 1c93c6cc2..b5e1d2359 100644
+--- a/tests/pes_movestep_turn_test.cpp
++++ b/tests/pes_movestep_turn_test.cpp
+@@ -200,7 +200,7 @@ class FakeHost : public MoveHost {
+     lastColumn = column;
+     lastWalk = walkFlag;
+     pes::MoveCell c;
+-    c.motionNo = cellMotion >= 0 ? cellMotion : row;
++    c.motionNo = cellMotion >= 0 ? cellMotion : -1;  // an empty cell answers -1 (FUN_1406ABB30's answer)
+     c.mirror = false;
+     c.found = cellMotion >= 0;
+     return c;
+@@ -237,7 +237,7 @@ class FakeHost : public MoveHost {
+   }
+   int MatchPhase() const override { return 1; }
+   bool IsReplay() const override { return false; }
+-  void Issue(const pes::MotionRequest& request) override { issued = request; }
++  void Issue(const pes::MotionRequest& request) override { issued = request; ++issues; }
+ 
+   const pes::StepScalars& StepConstants() const override { return scalars; }
+   float BandSpeedKmh(int band, float g) const override { return 0.0f; }
+@@ -313,6 +313,7 @@ class FakeHost : public MoveHost {
+   int lastPercent = -1;
+   bool percentAnswer = false;
+   pes::MotionRequest issued{};
++  int issues = 0;
+ };
+ 
+ // The request words group D's tests use, in the order the handlers read them.
+@@ -500,7 +501,8 @@ bool OutOfPlayPreempt(MoveHost&, MoveReq&) { return false; }
+ bool EnterAccelerate(MoveHost&, MoveReq&) { return false; }
+ void EnterGotoRun(MoveHost&, MoveReq&, bool) {}
+ void EnterStop(MoveHost&, MoveReq&) {}
+-void EnterTurnStop(MoveHost&, MoveReq&) {}  // group C's own; the stub keeps group D linking
++int turnStopEntries = 0;  // counts the hand-offs to TURN_STOP (group C's EnterTurnStop, stubbed here)
++void EnterTurnStop(MoveHost&, MoveReq&) { ++turnStopEntries; }  // group C's own; the stub keeps group D linking
+ // Group C's FUN_1406b70d0 gate (movestep_step.cpp): the group-D tests take its "no", as the port did before group C landed.
+ bool StepLetsRunTurn(MoveHost&, MoveReq&) { return false; }
+ }  // namespace movestep
+@@ -606,6 +608,7 @@ TEST(RunTurnStep, HandsTheTickToStepTurnRunWhenTheEntryWritesTheRequest) {
+   host.displacement[0] = 3.0f;
+   host.displacement[1] = 0.0f;
+   host.displacement[2] = 4.0f;
++  host.cellMotion = 0x5be;  // PES's entry picks a populated cell (FUN_1406ABDD0); an empty one goes to TURN_STOP
+   RunTurnStep(host, req, SyntheticTurn());
+   // PES's ladder writes the class 2 / 16.0 pair, then FUN_1406d38d0 refuses, so the tick falls
+   // through to the RUN_TURN_RUN entry (FUN_1406d6780), which asks for state 12.
+@@ -765,6 +768,7 @@ TEST(StepTurnRun, ReplaysARowThroughTheStepGridWhenTheClipIsYoung) {
+   req.SetF(pes::moveword::kDesiredSpeedKmh, 14.0f);
+   req.SetU(pes::moveword::kMoveBucket, 1);
+   req.SetU(pes::moveword::kPrevBucket, 1);
++  host.cellMotion = 0x5be;  // the replay issues the step grid's populated cell (FUN_1406ABB30); an empty one answers -1
+   StepTurnRun(host, req, SyntheticTurn());
+   // The branch writes the class/speed pair from the drawn speed and asks for STEP_LOOP.
+   EXPECT_EQ(req.U(pes::moveword::kClassWord) & 0xffu, 2u);
+@@ -959,6 +963,26 @@ TEST(EnterRunTurnRun, SelectsTheRowAndAsksForTheRunTurnRunState) {
+   EXPECT_NEAR(host.issued.duration, 1.0f / 6.0f, 1e-6f);
+ }
+ 
++// PES's entry takes its cell at row 0xBE5 when the kind-2 band-2 request has no precise flag (the default motion). Row
++// 0xBE5 is one past the clip table, so FUN_1406ABDD0 answers 0 (empty): the entry issues no clip and goes to TURN_STOP
++// (decompile 0x1406D75C1 -> JZ 0x1406D8523 -> FUN_1406D2590). The port issued the row id as a motion instead.
++TEST(EnterRunTurnRun, AnEmptyCellSendsTheEntryToTurnStopWithNoClip) {
++  FakeHost host;
++  MoveReq req;
++  FillRequest(&req);
++  req.SetU(pes::moveword::kClassWord, 2);
++  req.SetU(pes::moveword::kCommandSpeedClass, 3);
++  req.SetU(pes::moveword::kMoveBucket, 3);
++  req.SetU(pes::moveword::kKind, 2);
++  req.SetU(pes::moveword::kPrecise, 0u);
++  host.currentMotion = 0x1000;
++  host.cellMotion = -1;  // the cell is empty
++  pes::movestep::turnStopEntries = 0;
++  EnterRunTurnRun(host, req, SyntheticTurn());
++  EXPECT_EQ(host.issues, 0) << "an empty cell issues no clip";
++  EXPECT_EQ(pes::movestep::turnStopEntries, 1) << "an empty cell hands the tick to TURN_STOP (FUN_1406D2590)";
++}
++
+ // FUN_1406d2f60's first guard: kind 7 refuses outright, even with a request every later gate
+ // would accept. That is what makes the guard itself observable.
+ TEST(EnterRunTurnStep, RefusesAtKindSeven) {

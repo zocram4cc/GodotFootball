@@ -1,0 +1,64 @@
+Stash 
+Mon Oct 19 20:03:09 2026 +0200
+On FirstTouchPort: DIAG shot test: red on both paths (goal flag not set in the synthetic setup); event switch for the check
+
+diff --git a/src/sim/onthepitch/referee.cpp b/src/sim/onthepitch/referee.cpp
+index 8ec706ad7..594ac3226 100644
+--- a/src/sim/onthepitch/referee.cpp
++++ b/src/sim/onthepitch/referee.cpp
+@@ -286,7 +286,7 @@ void Referee::Process() {
+     // the touchline does (FUN_14050e4a0 case 10, docs/re/pes-re-A5Judge.md 1.4). The goal is the match's.
+     const bool endLineOut =
+         match->PesLoop()
+-            ? fabs(ballPos.coords[0]) > pesFieldHalfLength
++            ? match->PesOutOfPlayEvent() && fabs(ballPos.coords[0]) > pesFieldHalfLength
+             : fabs(ballPos.coords[0]) > pitchHalfW + lineHalfW + 0.11;
+     if (endLineOut) {
+       foul.advantage = false;
+diff --git a/tests/sim/pes_restart_delay_test.cpp b/tests/sim/pes_restart_delay_test.cpp
+index 995aff634..9b4ce8e3e 100644
+--- a/tests/sim/pes_restart_delay_test.cpp
++++ b/tests/sim/pes_restart_delay_test.cpp
+@@ -535,3 +535,42 @@ TEST(PesRestartDelay, ABallAtRestBehindTheEndLineIsJudgedOnceWhenTheGateReleases
+   EXPECT_TRUE(armed) << "no throw-in was released to place the ball behind the end line";
+   EXPECT_EQ(endLineAwards, 1) << endLineAwards << " end-line restart(s) awarded for one ball behind the line";
+ }
++
++// PES judges the end line from the zone event one frame after the zone code flips, and decides goal or end
++// line on that frame: the judge's inGoal test on that frame's ball (docs/re/pes-re-A5Judge.md 1.4). A shot
++// that crosses the goal line at shot speed is inside the goal mouth on the judge's frame, so the award is a
++// kick-off after a goal, not a restart at the end line. The ball is placed just inside the goal line at a
++// throw-in's release, moving outward at the observed shot speed (38.6 m/s at the flip, the trace).
++TEST(PesRestartDelay, AShotThatCrossesTheGoalLineIsAGoalOnTheJudgesFrame) {
++  constexpr float kJustInside_m = 0.05f;  // the ball's centre this far inside the goal line at the release
++  constexpr float kShot_mps = 40.0f;      // the observed shot speed
++  bool armed = false, awarded = false;
++  unsigned long lastStop = 0;
++  e_SetPiece award = e_SetPiece_None;
++  RunMatchWithinTheBound(
++      true, MINUTES,
++      [&](Match& match) {
++        const RefereeBuffer& b = match.GetRefereeBuffer();
++        if (!armed) {
++          if (!match.IsInSetPiece() || !b.started || !b.active ||
++              b.desiredSetPiece != e_SetPiece_ThrowIn)
++            return;
++          Ball* ball = match.GetBall();
++          ball->SetPosition(Vector3(pesFieldHalfLength - kJustInside_m, 0.0f, 0.0f));
++          ball->SetMomentum(Vector3(kShot_mps, 0.0f, 0.0f));
++          match.StopSetPiece();
++          const_cast<RefereeBuffer&>(b).active = false;
++          armed = true;
++          lastStop = b.stopTime;
++          return;
++        }
++        if (!awarded && b.active && b.stopTime != lastStop) {
++          awarded = true;
++          award = b.desiredSetPiece;
++        }
++      },
++      kMaxSimTicks, [&](Match&) { return awarded; });
++  EXPECT_TRUE(armed) << "no throw-in was released to put the shot on";
++  EXPECT_EQ(award, e_SetPiece_KickOff)
++      << "the shot crossed into the goal mouth, so it is a goal (kick-off), not an end-line restart";
++}

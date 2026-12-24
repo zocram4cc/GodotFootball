@@ -1,0 +1,65 @@
+Stash 
+Mon Oct 19 19:46:15 2026 +0200
+On FirstTouchPort: DIAG-RX-2: receive-gate and presser clip prints (FT_RX; not for commit)
+
+diff --git a/src/sim/onthepitch/player/controller/playercontroller.cpp b/src/sim/onthepitch/player/controller/playercontroller.cpp
+index 27a63a6c1..bcf7fa478 100644
+--- a/src/sim/onthepitch/player/controller/playercontroller.cpp
++++ b/src/sim/onthepitch/player/controller/playercontroller.cpp
+@@ -381,7 +381,11 @@ bool PlayerController::_ReceiveCandidate() {
+   const pes::ReceiveConstants& k = match->GetPesDefenderDecisionConstants().receive;
+   const float ballDistance =
+       (match->GetBall()->Predict(0).Get2D() - player->GetPosition().Get2D()).GetLength();
++  const bool rxTrace = std::getenv("FT_RX") && match->PesLoop() && team->GetController()->GetLoosePressMan() == player;  // DIAG-RX
++  if (rxTrace) printf("[rx] f=%lu %s d=%.2f\n", (unsigned long)match->GetSimFrame(), CastPlayer()->GetPlayerData()->GetLastName().c_str(), ballDistance);  // DIAG-RX
++  if (rxTrace && !pes::WithinBallDistanceTable(k, ballDistance * ballDistance)) printf("[rx] gate1 table REFUSED d2=%.2f\n", ballDistance * ballDistance);  // DIAG-RX
+   if (!pes::WithinBallDistanceTable(k, ballDistance * ballDistance)) return false;
++  if (rxTrace && match->GetBallRetainer() != 0) printf("[rx] gate2 retainer REFUSED\n");  // DIAG-RX
+   if (match->GetBallRetainer() != 0) return false;
+   // PES's reaction entry 3 (FUN_1409f8220) refuses the designated owner (first-touch §7.2 gate
+   // 4c): the restart taker while a restart is held, else the newest touch's actor while he still
+@@ -395,6 +399,7 @@ bool PlayerController::_ReceiveCandidate() {
+     Player* newestMan = match->GetPesActorPlayer(newest.actor);
+     owner.newestActor = newest.actor;
+     owner.newestActorHoldsBall = newestMan && newestMan->HasPossession();
++    if (rxTrace && pes::RefusedAsDesignatedOwner(owner, match->PesActorKeyOf(CastPlayer()))) printf("[rx] gate3 owner REFUSED\n");  // DIAG-RX
+     if (pes::RefusedAsDesignatedOwner(owner, match->PesActorKeyOf(CastPlayer()))) return false;
+   } else if (hasPossession) {
+     return false;
+@@ -405,6 +410,7 @@ bool PlayerController::_ReceiveCandidate() {
+   // name another man. PES's entry 3 is not gated by the chase state at all.
+   const bool presser =
+       match->PesLoop() && team->GetController()->GetLoosePressMan() == player;
++  if (rxTrace) printf("[rx] gate4 des=%d teamDes=%d presser=%d\n", (int)(match->GetDesignatedPossessionPlayer() == player), (int)(team->GetDesignatedTeamPossessionPlayer() == player), (int)presser);  // DIAG-RX
+   if (match->GetDesignatedPossessionPlayer() != player &&
+       team->GetDesignatedTeamPossessionPlayer() != player && !presser)
+     return false;
+@@ -430,6 +436,7 @@ bool PlayerController::_ReceiveCandidate() {
+   in.ballStat = k.statFloor + CastPlayer()->GetStat("technical_ballcontrol") * k.statSpan;
+   in.ballSpeed_mps = ballMove.Get2D().GetLength();
+   in.ballHeight_m = ballPos.coords[2];
++  if (rxTrace && !pes::RetouchAllowed(k, in, match->GetPesEventAge_s(ev.frame), kPesFps)) printf("[rx] gate5 lockout REFUSED evAge=%.3f evByMe=%d ballOwned=%d prevByMe=%d kind=%d\n", (double)match->GetPesEventAge_s(ev.frame), (int)in.eventByMe, (int)in.ballOwned, (int)in.previousEventByMe, (int)ev.kind);  // DIAG-RX
+   if (!pes::RetouchAllowed(k, in, match->GetPesEventAge_s(ev.frame), kPesFps)) return false;
+ 
+   // The shot-through rule: my team's shot on target runs on to goal.
+@@ -441,6 +448,7 @@ bool PlayerController::_ReceiveCandidate() {
+   shot.ballVelY = ballMove.coords[1];
+   shot.goalX = -team->GetSide() * pitchHalfW;
+   shot.goalHalfWidth = goalHalfWidth;
++  if (rxTrace) printf("[rx] gates passed\n");  // DIAG-RX
+   return !pes::ShotRunsThrough(k, shot);
+ }
+ 
+diff --git a/src/sim/onthepitch/player/humanoid/humanoid.cpp b/src/sim/onthepitch/player/humanoid/humanoid.cpp
+index bea28459b..4adfe2c46 100644
+--- a/src/sim/onthepitch/player/humanoid/humanoid.cpp
++++ b/src/sim/onthepitch/player/humanoid/humanoid.cpp
+@@ -217,6 +217,8 @@ void Humanoid::Process() {
+     // %f\n", spatialState.angle, spatialState.relBodyAngle, currentAnim->anim->GetOutgoingAngle(),
+     // currentAnim->anim->GetOutgoingBodyAngle());
+   }
++  if (std::getenv("FT_RX") && match->PesLoop() && match->GetTeam(CastPlayer()->GetTeamID())->GetController()->GetLoosePressMan() == CastPlayer() && match->GetSimFrame() % 10 == 0)  // DIAG-CLIP
++    printf("[clip] f=%lu %s anim=%s type=%d speed=%.2f dBall=%.2f\n", (unsigned long)match->GetSimFrame(), CastPlayer()->GetPlayerData()->GetLastName().c_str(), (currentAnim && currentAnim->anim) ? currentAnim->anim->GetName().c_str() : "-", currentAnim ? (int)currentAnim->functionType : -1, spatialState.movement.GetLength(), (match->GetBall()->Predict(0).Get2D() - spatialState.position.Get2D()).GetLength());  // DIAG-CLIP
+ 
+   assert(match);
+ 

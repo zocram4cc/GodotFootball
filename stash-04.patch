@@ -1,0 +1,33 @@
+Stash 
+Wed Oct 21 16:28:17 2026 +0200
+WIP on FTFix: 79e3c46 Disable four FirstTouch-batch reds by name with owners (batch-3 landing)
+
+diff --git a/tests/sim/pes_movestep_wire_test.cpp b/tests/sim/pes_movestep_wire_test.cpp
+index e34eb1cef..098766753 100644
+--- a/tests/sim/pes_movestep_wire_test.cpp
++++ b/tests/sim/pes_movestep_wire_test.cpp
+@@ -497,14 +497,22 @@ TEST(MoveStepWire, DISABLED_AnAiMovementClipDoesNotTakeTheBodyWhileTheFsmHoldsAS
+   for (int s = 0; s < kSnapshots; ++s) {
+     for (int t = 0; t < kTicksBetween; ++t, ++tick) match->Process();
+     std::vector<Player*> stopped;
++    std::vector<int> placementBefore;
+     for (Player* p : ActivePlayers(*match)) {
+       pesmovestep::RequestStop(*p, *match);
+-      if (p->GetMoveStep().state == pes::MoveState::kStop) stopped.push_back(p);
++      if (p->GetMoveStep().state == pes::MoveState::kStop) {
++        stopped.push_back(p);
++        placementBefore.push_back(p->CastHumanoid()->GetPlacementCount());
++      }
+     }
+     for (int t = 0; t < kHoldTicks; ++t, ++tick) {
+       match->Process();
+-      for (Player* p : stopped) {
++      for (size_t i = 0; i < stopped.size(); ++i) {
++        Player* p = stopped[i];
+         if (p->GetMoveStep().state != pes::MoveState::kStop) continue;
++        // GF's set-piece placement (HumanoidBase::ResetPosition) puts every body on its idle clip: the body has left
++        // MOVESTEP's hold, so the check stops for that man (as APlayedClipAdvancesAndIsNotRestartedByItsOwnMotion).
++        if (p->CastHumanoid()->GetPlacementCount() != placementBefore[i]) continue;
+         ++holdTicks;
+         const Anim* a = p->GetCurrentAnim();
+         if (a && a->functionType == e_FunctionType_Movement) {

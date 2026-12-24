@@ -1,0 +1,45 @@
+Stash 
+Mon Oct 19 20:00:11 2026 +0200
+On FirstTouchPort: DIAG-END2: end-line trace (zone code, ball, event, restart times, sched, goal flag) and event expression for the run (not for commit)
+
+diff --git a/src/sim/onthepitch/referee.cpp b/src/sim/onthepitch/referee.cpp
+index 8ec706ad7..ce27ee0f1 100644
+--- a/src/sim/onthepitch/referee.cpp
++++ b/src/sim/onthepitch/referee.cpp
+@@ -118,6 +118,7 @@ void ScheduleStop(Referee* referee, unsigned long stopTime_ms, bool downed, int
+                                             k, downed, holdKind);
+     b.prepareTime = t.prepareAt_ms;
+     b.startTime = t.armedAt_ms;
++    printf("[sched] stop=%lu kind=%d downed=%d holdKind=%d h5=%.3f h1=%.3f dext=%.3f wipe=%.3f fadeIn=%.3f fadeHalf=%.3f tail=%.3f prep=%lu armed=%lu\n", (unsigned long)stopTime_ms, (int)b.desiredSetPiece, (int)downed, holdKind, static_cast<double>(k.holdKind5_s), static_cast<double>(k.holdKind1_s), static_cast<double>(k.downedPlayerExtra_s), static_cast<double>(k.wipe_s), static_cast<double>(k.fadeIn_s), static_cast<double>(k.fadeHalf_s), static_cast<double>(k.restartTail_s), (unsigned long)t.prepareAt_ms, (unsigned long)t.armedAt_ms);
+   } else {
+     b.prepareTime = FoulSequence::RestartPrepareAt_ms(stopTime_ms, k, downed, holdKind);
+     b.startTime = FoulSequence::RestartTakeAt_ms(stopTime_ms, k, downed, holdKind);
+@@ -227,6 +228,17 @@ void Referee::Process() {
+   // PES's judge runs on every tick, in play or not, with the gate open (pes_loop).
+   if (match->PesLoop()) PesTimeUpTick();
+ 
++  // DIAG-END (not for commit): the zone code, the ball, the event and the restart times near the end line
++  if (match->PesLoop()) {
++    const Vector3 dp = match->GetBall()->Predict(0);
++    const Vector3 mv = match->GetBall()->GetMovement();
++    const int rawCode = pes::OutOfPlayCode(dp.coords[0], dp.coords[1], match->GetPesBallConstants().image.ballRadius);
++    const bool nearEnd = fabs(dp.coords[0]) > pesFieldHalfLength - 3.0f;
++    if (nearEnd || (buffer.active && !buffer.started))
++      printf("[end] t=%.0f x=%.3f vx=%.3f raw=0x%x code=0x%x ev=%d inPlay=%d inSP=%d active=%d prepd=%d started=%d stop=%lu prep=%lu start=%lu hold=%lu down=%d tkD=%.2f tkFT=%d\n",
++             static_cast<double>(match->GetActualTime_ms()), static_cast<double>(dp.coords[0]), static_cast<double>(mv.coords[0]), rawCode, buffer.active ? 0 : rawCode, (int)match->PesOutOfPlayEvent(), (int)match->IsInPlay(), (int)match->IsInSetPiece(), (int)buffer.active, (int)buffer.prepared, (int)buffer.started, (unsigned long)buffer.stopTime, (unsigned long)buffer.prepareTime, (unsigned long)buffer.startTime, (unsigned long)buffer.holdTime, (int)AnyPlayerDown(match), buffer.taker ? static_cast<double>(buffer.taker->GetPosition().Get2D().GetDistance(buffer.restartPos.Get2D())) : -1.0, buffer.taker ? (int)buffer.taker->GetCurrentFunctionType() : -1);
++  }
++
+   if (match->IsInPlay() && !match->IsInSetPiece()) {
+     Vector3 ballPos = match->GetBall()->Predict(0);
+ 
+@@ -286,8 +298,9 @@ void Referee::Process() {
+     // the touchline does (FUN_14050e4a0 case 10, docs/re/pes-re-A5Judge.md 1.4). The goal is the match's.
+     const bool endLineOut =
+         match->PesLoop()
+-            ? fabs(ballPos.coords[0]) > pesFieldHalfLength
++            ? match->PesOutOfPlayEvent() && fabs(ballPos.coords[0]) > pesFieldHalfLength
+             : fabs(ballPos.coords[0]) > pitchHalfW + lineHalfW + 0.11;
++      printf("[award] t=%.0f x=%.3f inPlay=%d goal=%d endLine=%d\n", static_cast<double>(match->GetActualTime_ms()), static_cast<double>(ballPos.coords[0]), (int)match->IsInPlay(), (int)match->IsGoalScored(), (int)endLineOut);
+     if (endLineOut) {
+       foul.advantage = false;
+       bool isFoul = false;
