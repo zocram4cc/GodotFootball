@@ -163,6 +163,25 @@ A request is declared with its words (`MoveReq req = Request({...})`, or `Filled
 
 `sim/pes_offball_test.cpp`: the staged scenes (`Candidate`, `PassToMate`, `CrowdedSB`, `SecondLineForward`) are built once each instead of in every case, `Stops` reads the stop test on fresh nearest rows, and the 13 `OffBallStyleRunDepth` cases are one table of 29 rows, each named after its case. 1,702 -> 1,490 lines, 81 -> 69 tests, 407 assertions evaluated before and after.
 
+### Group 11: shared requests in the step and run files
+
+The words most cases of a suite share are in one request (`StepLoopRequest`, `RunToStepRequest`, `StepLoopChangeRequest`, `EnterAccelerateRequest`); a case lists its own. Step 1,922 -> 1,889 lines, run 2,401 -> 2,396; 262 and 693 assertions evaluated before and after.
+
+## The action ids of a kicking body: taken out again
+
+`4cd1f2db4` gave a GF body in a pass, shot, slide, tackle or keeper clip PES's own action id instead of MOVE. It turned `PesAnimeAction.ABallActionIsNeverTakenForMovementOrForTheTrapItself` green and six match cases red. Proof: the same tree (`7f91a9fb4`) built once with and once without that change of `src/sim/onthepitch/pestrapactor.cpp`.
+
+| case | with the ids | without |
+|---|---|---|
+| `PesForfeitMatch.ASideAtTheMinimumKeepsPlaying` | red: 34 restarts, needs 35 | green |
+| `PesHolderLatch.ALastToucherWithLivePossessionBecomesTheHolder` | red | green |
+| `PesStall.AHolderIsNeverHandedANewTrap` | red | green |
+| `PesStall.NoPesTrapStartIsRefusedByTheBody` | red | green |
+| `PesStall.ALiveBallNeverLiesStillLongEnoughForTheBreaker` | red: 4,965 forced ticks, limit 2,229 | green |
+| `PesStall.APesDribblerGoesToABallAtRestOrLeavesTheDribble` | red | green |
+
+So the body reads as MOVE again, and `PesAnimeAction.ABallActionIsNeverTakenForMovementOrForTheTrapItself` is red again: it asks for exactly those ids (six functions, all answered MOVE). `PesStallQuick` is back at 53 forced ticks (limit 53).
+
 ## Times of groups not yet changed
 
 Unchanged tests on this build, gtest seconds.
