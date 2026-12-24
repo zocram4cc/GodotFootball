@@ -52,13 +52,8 @@ struct FixtureMatch {
   FixtureMatch() {
     if (!db.LoadSqlScript(GF_SOURCE_DIR "/assets/fixtures/teams.sql")) return;
     SetDB(&db);
-    MatchSetup setup;
-    setup.homeTeamDbId = HOME_TEAM;
-    setup.awayTeamDbId = AWAY_TEAM;
-    setup.seed = SEED;
-    setup.durationMinutes = MATCH_MINUTES;
-    setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-    setup.rig = SharedRig();
+    MatchSetup setup{.homeTeamDbId = HOME_TEAM, .awayTeamDbId = AWAY_TEAM, .seed = SEED, .durationMinutes = MATCH_MINUTES,
+        .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
     if (!setup.rig || !pestest::FillMissingPesConstants(&setup)) return;
     match.reset(new Match(new MatchData(HOME_TEAM, AWAY_TEAM), setup, Properties()));
   }

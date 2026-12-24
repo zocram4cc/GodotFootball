@@ -20,42 +20,19 @@ namespace {
 
 // The shape the report gives for these fields (§3, §4, trap.json live).
 pes::ReceiveConstants Synthetic() {
-  pes::ReceiveConstants c{};
-  c.lockDefence_s = 0.15f;          // stock trap.o +0x3c0 (mod 0.16)
-  c.lockDefenceKeep_s = 0.25f;      // stock trap.o +0x3c4 (mod 0.26)
-  c.lockOffence_s = 0.15f;          // stock trap.o +0x3c8 (mod 0.05)
-  c.lockShoot_s = 0.4f;             // stock trap.o +0x3cc (mod 0.5)
-  c.lockShootSpeedBall_s = 0.5f;    // stock trap.o +0x3d0 (mod 0.75)
-  c.busyTime_s = 0.5f;
-  c.checkMyBallPass = false;
-  c.runTrapStopTurnAngle_deg = 90.0f;
-  c.stopTrapStopTurnAngle_deg = -1.0f;
-  c.turnClampUse = true;
-  c.lockStatCoefficient_s = 0.1f;
-  c.statFloor = 40.0f;
-  c.statCeil = 99.0f;
-  c.statSpan = 59.0f;
-  c.highBallLock_m = 0.75f;
-  c.shootLockSpeed_kmh = 80.0f;
-  c.mpsToKmh = 3.6f;
-  c.ownKickLockScale = 3.0f;
-  c.shotThroughAngle_deg = 30.0f;
-  c.shotThroughSpeed_kmh = 35.0f;
-  c.interceptSpeedSq_m2s2 = 69.44f;
-  c.interceptAgePercent = 50;
-  c.plannedTouch_m = 5.0f;
-  c.lineMargin_m = 1.0f;
-  c.lineGuardBallAngle_deg = 25.0f;
-  c.lineGuardBodyAngle_deg = 135.0f;
-  c.lineGuardAhead_m = 1.5f;
-  c.clampBallSpeedSq_m2s2 = 14.0625f;
-  c.runningFacing_deg = 45.0f;
-  c.runningSpeedSq = 2361.96f;
-  c.arbitrationAngle_deg = 135.0f;
-  c.arbitrationRadius_m = 3.0f;
-  c.arbitrationLength_m = 5.0f;
-  c.ballDistanceTableMaxSq_m2 = 100.0f;
-  c.receivingPointMargin_m = 0.163f;
+  pes::ReceiveConstants c{.lockDefence_s = 0.15f,  // stock trap.o +0x3c0 (mod 0.16)
+      .lockDefenceKeep_s = 0.25f,  // stock trap.o +0x3c4 (mod 0.26)
+      .lockOffence_s = 0.15f,  // stock trap.o +0x3c8 (mod 0.05)
+      .lockShoot_s = 0.4f,  // stock trap.o +0x3cc (mod 0.5)
+      .lockShootSpeedBall_s = 0.5f,  // stock trap.o +0x3d0 (mod 0.75)
+      .busyTime_s = 0.5f, .checkMyBallPass = false, .runTrapStopTurnAngle_deg = 90.0f, .stopTrapStopTurnAngle_deg = -1.0f,
+      .turnClampUse = true, .lockStatCoefficient_s = 0.1f, .statFloor = 40.0f, .statCeil = 99.0f, .statSpan = 59.0f,
+      .highBallLock_m = 0.75f, .shootLockSpeed_kmh = 80.0f, .mpsToKmh = 3.6f, .ownKickLockScale = 3.0f,
+      .shotThroughAngle_deg = 30.0f, .shotThroughSpeed_kmh = 35.0f, .interceptSpeedSq_m2s2 = 69.44f, .interceptAgePercent = 50,
+      .plannedTouch_m = 5.0f, .lineMargin_m = 1.0f, .lineGuardBallAngle_deg = 25.0f, .lineGuardBodyAngle_deg = 135.0f,
+      .lineGuardAhead_m = 1.5f, .clampBallSpeedSq_m2s2 = 14.0625f, .runningFacing_deg = 45.0f, .runningSpeedSq = 2361.96f,
+      .arbitrationAngle_deg = 135.0f, .arbitrationRadius_m = 3.0f, .arbitrationLength_m = 5.0f,
+      .ballDistanceTableMaxSq_m2 = 100.0f, .receivingPointMargin_m = 0.163f};
   return c;
 }
 
@@ -71,9 +48,7 @@ pes::LockoutInput Loose(float stat99) {
 
 TEST(PesReceiveLockout, OwnedBallIsOffenceForTheOwnerAndDefenceKeepForEveryoneElse) {
   const auto c = Synthetic();  // stock lockouts: offence 0.15, defence-keep 0.25
-  pes::LockoutInput in{};
-  in.ballOwned = true;
-  in.ownerIsMe = true;
+  pes::LockoutInput in{.ballOwned = true, .ownerIsMe = true};
   EXPECT_FLOAT_EQ(pes::RetouchLockout_s(c, in), c.lockOffence_s);
   in.ownerIsMe = false;
   EXPECT_FLOAT_EQ(pes::RetouchLockout_s(c, in), c.lockDefenceKeep_s);
@@ -138,14 +113,8 @@ TEST(PesReceiveLockout, TheGateCountsWholeFrames) {
 
 TEST(PesReceiveShotThrough, AFastShotAtTheGoalIsLetThrough) {
   const auto c = Synthetic();
-  pes::ShotThroughInput in{};
-  in.ownTeamShot = true;
-  in.ballX = 0.0f;
-  in.ballY = 0.0f;
-  in.goalX = 50.0f;
-  in.goalHalfWidth = pesGoalInnerHalfWidth;
-  in.ballVelX = 20.0f;
-  in.ballVelY = 0.0f;
+  pes::ShotThroughInput in{.ownTeamShot = true, .ballX = 0.0f, .ballY = 0.0f, .ballVelX = 20.0f, .ballVelY = 0.0f, .goalX = 50.0f,
+      .goalHalfWidth = pesGoalInnerHalfWidth};
   EXPECT_TRUE(pes::ShotRunsThrough(c, in));
   // 30 deg plus half the mouth (~4.2 deg) off still passes; 40 deg does not.
   in.ballVelX = 20.0f * std::cos(0.55f);
@@ -189,14 +158,10 @@ TEST(PesReceivePassGet, TheTeamsPassTargetGoesToTheBall) {
 // 3 m x 5 m capsule ahead of him, I take the ball without the team-mate scan.
 TEST(PesReceivePassGet, ArbitrationCapsuleRunsFromTheirTargetToMe) {
   const auto c = Synthetic();
-  pes::ArbitrationInput in{};
-  in.otherTargetValid = true;
-  in.otherX = 0.0f;
-  in.otherY = 0.0f;
-  in.otherHeading_deg = 180.0f;  // he faces -x, the ball travels +x
-  in.ballHeading_deg = 0.0f;
-  in.myX = -4.0f;  // 4 m in front of him
-  in.myY = 1.0f;
+  pes::ArbitrationInput in{.otherTargetValid = true, .otherX = 0.0f, .otherY = 0.0f,
+      .otherHeading_deg = 180.0f,  // he faces -x, the ball travels +x
+      .ballHeading_deg = 0.0f, .myX = -4.0f,  // 4 m in front of him
+      .myY = 1.0f};
   EXPECT_TRUE(pes::ArbitrationWins(c, in));
   in.myY = 3.5f;  // outside the 3 m radius
   EXPECT_FALSE(pes::ArbitrationWins(c, in));
@@ -215,9 +180,7 @@ TEST(PesReceivePassGet, ArbitrationCapsuleRunsFromTheirTargetToMe) {
 
 TEST(PesReceivePassGet, ArbitrationSkipsTheTeamMateScan) {
   const auto c = Synthetic();
-  pes::PassGetInput in{};
-  in.iAmPassTarget = true;
-  in.mateNearBallOwnsIt = true;
+  pes::PassGetInput in{.iAmPassTarget = true, .mateNearBallOwnsIt = true};
   EXPECT_FALSE(pes::PassGetSelected(c, in));
   in.arbitrationWins = true;
   EXPECT_TRUE(pes::PassGetSelected(c, in));
@@ -228,19 +191,9 @@ TEST(PesReceivePassGet, ArbitrationSkipsTheTeamMateScan) {
 // --- First touch (report §4, FUN_1409f8a50 / 1409fa0b0 / 1409fbce0) ---
 
 pes::FirstTouchInput OwnPass() {
-  pes::FirstTouchInput in{};
-  in.hasPlannedDirection = true;
-  in.plannedHeading_deg = 20.0f;
-  in.bodyHeading_deg = 0.0f;
-  in.eventByMyTeam = true;
-  in.eventIsKick = true;
-  in.eventAge_s = 1.0f;
-  in.ballSpeedSq_m2s2 = 100.0f;
-  in.ballHeading_deg = 180.0f;
-  in.posX = 0.0f;
-  in.posY = 0.0f;
-  in.halfLength = 52.5f;
-  in.halfWidth = 34.0f;
+  pes::FirstTouchInput in{.hasPlannedDirection = true, .plannedHeading_deg = 20.0f, .bodyHeading_deg = 0.0f,
+      .eventByMyTeam = true, .eventIsKick = true, .eventAge_s = 1.0f, .ballSpeedSq_m2s2 = 100.0f, .ballHeading_deg = 180.0f,
+      .posX = 0.0f, .posY = 0.0f, .halfLength = 52.5f, .halfWidth = 34.0f};
   return in;
 }
 
@@ -411,17 +364,12 @@ TEST(PesReceiveEventKind, StoreActionKindsMapOntoTheReceiveKinds) {
 
 namespace {
 pes::ActorKey Man(uint32_t team, uint32_t slot) {
-  pes::ActorKey k;
-  k.team = team;
-  k.slot = slot;
+  pes::ActorKey k{.team = team, .slot = slot};
   return k;
 }
 // One ring-0 entry as the scan reads it: the action kind, the tag word at payload+0x1C, the actor key.
 pes::Ring0Entry Entry(uint32_t kind, uint32_t tag, pes::ActorKey actor) {
-  pes::Ring0Entry e;
-  e.kind = kind;
-  e.tag = tag;
-  e.actor = actor;
+  pes::Ring0Entry e{.kind = kind, .tag = tag, .actor = actor};
   return e;
 }
 // Nine empty entries: the store's sentinel kind (0x37), no tag, no actor.
@@ -594,10 +542,7 @@ TEST(PesReceiveKickBranch, ActionFourAAdmitsWithItsHighBitIgnored) {
 namespace {
 // Fixed test thresholds: height limit 0.5 m; speed limit 40 / (fps * 4), which is exactly 1.0 m per tick at 10 fps.
 pes::ReceiveConstants KickConstants() {
-  pes::ReceiveConstants c;
-  c.kickMaxBallHeight_m = 0.5f;
-  c.kickSpeedNumerator = 40.0f;
-  c.kickSpeedDivisor = 4.0f;
+  pes::ReceiveConstants c{.kickMaxBallHeight_m = 0.5f, .kickSpeedNumerator = 40.0f, .kickSpeedDivisor = 4.0f};
   return c;
 }
 }  // namespace

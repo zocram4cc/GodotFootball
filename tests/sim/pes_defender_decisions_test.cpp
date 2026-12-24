@@ -34,13 +34,9 @@ namespace {
 // gates, 7 for tackle.json, 12.5 for the stock/mod split). Used both as the
 // synthetic set and as the shape the install test checks.
 pes::DefenderDecisionConstants Synthetic() {
-  pes::DefenderDecisionConstants c{};
-  c.tackleBallDistanceSq_m2 = 9.0f;  // 3.0 m
-  c.tackleBallHeadingAngle_deg = 22.5f;
-  c.tackleContactHeight_m = 3.0f;
-  c.tackleEngageAngle_deg = 112.5f;
-  c.tackleEngageGap_m = 2.0f;
-  c.tackleBehindAngle_deg = 135.0f;
+  pes::DefenderDecisionConstants c{.tackleBallDistanceSq_m2 = 9.0f,  // 3.0 m
+      .tackleBallHeadingAngle_deg = 22.5f, .tackleContactHeight_m = 3.0f, .tackleEngageAngle_deg = 112.5f,
+      .tackleEngageGap_m = 2.0f, .tackleBehindAngle_deg = 135.0f};
   c.tackleBehindTolerance_deg[0] = 45.0f;
   c.tackleBehindTolerance_deg[1] = 11.25f;
   c.tackleBehindTolerance_deg[2] = 0.0f;
@@ -87,12 +83,7 @@ constexpr float kTicksPerPesFrame = 1.0f;
 // Tackle (1), slide (2), receive (3, pes-re-receiving.md §1), block (8),
 // jostle (11).
 TEST(PesDefenderChooser, FirstTruePredicateWinsInPesOrder) {
-  pes::DefenderReactionInput in;
-  in.receive = true;
-  in.tackle = true;
-  in.slide = true;
-  in.block = true;
-  in.jostleForPass = true;
+  pes::DefenderReactionInput in{.receive = true, .tackle = true, .slide = true, .block = true, .jostleForPass = true};
   EXPECT_EQ(pes::ChooseReaction(in), pes::DefenderReaction::kTackle);
 
   in.tackle = false;
@@ -116,18 +107,13 @@ TEST(PesDefenderChooser, FirstTruePredicateWinsInPesOrder) {
 // receive here; PES falls through to its +0x54 ladder). RED: no skip yet, so a
 // marked holder-duel input still wins.
 TEST(PesDefenderMarked, MarkedSkipsTheHolderDuel) {
-  pes::DefenderReactionInput in;
-  in.tackle = true;
-  in.block = true;
-  in.jostleForPass = true;
+  pes::DefenderReactionInput in{.tackle = true, .block = true, .jostleForPass = true};
   EXPECT_EQ(pes::ChooseMarkedReaction(in, true), pes::DefenderReaction::kNone);
   EXPECT_EQ(pes::ChooseMarkedReaction(in, false), pes::DefenderReaction::kTackle);
 }
 
 TEST(PesDefenderMarked, MarkedFallsThroughToSlideAndReceive) {
-  pes::DefenderReactionInput in;
-  in.tackle = true;
-  in.slide = true;
+  pes::DefenderReactionInput in{.tackle = true, .slide = true};
   EXPECT_EQ(pes::ChooseMarkedReaction(in, true), pes::DefenderReaction::kSlide);
   in.slide = false;
   in.receive = true;
@@ -135,9 +121,7 @@ TEST(PesDefenderMarked, MarkedFallsThroughToSlideAndReceive) {
 }
 TEST(PesDefenderMarked, MarkedDodgeStillBeatsBlock) {
   // Mutation: the skip must only clear the holder duel, not the dispatch.
-  pes::DefenderReactionInput in;
-  in.block = true;
-  in.dodgeBall = true;
+  pes::DefenderReactionInput in{.block = true, .dodgeBall = true};
   EXPECT_EQ(pes::ChooseMarkedReaction(in, true), pes::DefenderReaction::kDodgeBall);
 }
 
@@ -161,13 +145,9 @@ TEST(PesDefenderChooser, TheDodgeEntriesSitBetweenReceiveAndBlock) {
   dodge.receive = true;
   EXPECT_EQ(pes::ChooseReaction(dodge), pes::DefenderReaction::kReceive);
   // A tackle or slide wins over every dodge.
-  pes::DefenderReactionInput tackle;
-  tackle.tackle = true;
-  tackle.dodgeNet = true;
+  pes::DefenderReactionInput tackle{.tackle = true, .dodgeNet = true};
   EXPECT_EQ(pes::ChooseReaction(tackle), pes::DefenderReaction::kTackle);
-  pes::DefenderReactionInput slide;
-  slide.slide = true;
-  slide.dodgePost = true;
+  pes::DefenderReactionInput slide{.slide = true, .dodgePost = true};
   EXPECT_EQ(pes::ChooseReaction(slide), pes::DefenderReaction::kSlide);
   // The four dodge entries, each on its own.
   pes::DefenderReactionInput net;
@@ -509,13 +489,8 @@ TEST(PesDefenderJostleGf, SwitchOffMatchJostlesForAPass) {
   bool jostled = false;
   for (const unsigned int seed : {7u, 3u, 13u, 11u}) {
     if (jostled) break;
-    MatchSetup setup;
-    setup.homeTeamDbId = 1;
-    setup.awayTeamDbId = 2;
-    setup.seed = seed;
-    setup.durationMinutes = 2;
-    setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-    setup.rig = SharedRig();
+    MatchSetup setup{.homeTeamDbId = 1, .awayTeamDbId = 2, .seed = seed, .durationMinutes = 2,
+        .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
     if (!pestest::FillMissingPesConstants(&setup)) GTEST_SKIP() << "PES2021.exe unavailable";
     std::unique_ptr<Match> match(
         new Match(new MatchData(1, 2), setup, Properties()));  // switch-off: no pes_loop

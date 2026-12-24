@@ -39,11 +39,7 @@ bool InstallFoldConstants(mentality::FoldConstants* out) {
 using Candidates = std::array<mentality::FoldCandidate, pes::roles::kSideSlots>;
 
 mentality::FoldCandidate Cand(int cls, float x, float z) {
-  mentality::FoldCandidate c;
-  c.onPitch = true;
-  c.cls = cls;
-  c.x = x;
-  c.z = z;
+  mentality::FoldCandidate c{.onPitch = true, .cls = cls, .x = x, .z = z};
   return c;
 }
 
@@ -118,9 +114,7 @@ TEST(MentalityReclassify, RoleGroupsShareALineAndTheGroupsDiffer) {
 // special arm, the 15/instruction arm and the off-pitch sides stay unported ponytail leaves.
 TEST(MentalityLaneB, KeeperIsThreeAndDesignatedIsTwo) {
   std::array<int, 11> b{0, 1, 1, 3, 4, 5, 6, 7, 8, 9, 2};
-  mentality::LaneInput in;
-  in.classes = b;
-  in.designated = 5;
+  mentality::LaneInput in{.classes = b, .designated = 5};
   const auto w = mentality::LaneBWords(in);
   EXPECT_EQ(3, w[0]);
   EXPECT_EQ(2, w[5]);
@@ -187,9 +181,7 @@ TEST(MentalityLaneB, RankCountsEarlierSameWordSlots) {
 // 0x1405CCD50) are ponytail leaves: GF carries no instruction table and no distance scores.
 TEST(MentalityLaneB, RestartKindFourWithoutInstructionTableKeepsClassLine) {
   std::array<int, 11> b{0, 1, 1, 3, 4, 5, 6, 7, 8, 9, 2};
-  mentality::LaneInput in;
-  in.classes = b;
-  in.designated = -1;
+  mentality::LaneInput in{.classes = b, .designated = -1};
   const auto w = mentality::LaneBWords(in);
   for (int k = 1; k < 11; ++k) EXPECT_EQ(mentality::ReclassifyLineOf(b[k]), w[k]);
 }
@@ -207,9 +199,7 @@ TEST(MentalityLaneSpecial, InstructionClaimNeedsIdAndSlotMatch) {
 
 // FUN_140A64410 (lane-post §1): without a 0x10 instruction row the slot is never special.
 TEST(MentalityLaneSpecial, NoSixteenRowIsNeverSpecial) {
-  mentality::SpecialInput in;
-  in.slot = 3;
-  in.side = 0;
+  mentality::SpecialInput in{.slot = 3, .side = 0};
   in.roles[3] = 8;
   in.active[3] = 1;
   EXPECT_FALSE(mentality::SpecialPredicate(in));
@@ -225,11 +215,7 @@ TEST(MentalityLaneSpecial, Cd540MapsKeeperToThree) {
 
 // FUN_1405CCD50 (lane-post §2): out of play with restart kinds 3-5 returns 0.
 TEST(MentalityLaneSpecial, Ccd50StoppageReturnsZero) {
-  mentality::Ccd50Input in;
-  in.cls = 4;
-  in.playState116c = 2;
-  in.mi54 = 0;
-  in.restartKind1554 = 4;
+  mentality::Ccd50Input in{.cls = 4, .playState116c = 2, .mi54 = 0, .restartKind1554 = 4};
   EXPECT_EQ(0, mentality::Ccd50Word(mentality::LaneThresholds(), in));
 }
 
@@ -307,18 +293,8 @@ TEST(MentalityLanePost, Cfc80FirstLoopLiftsEligibleMids) {
   std::array<int, 11> cls{0, 1, 3, 1, 1, 4, 1, 7, 8, 9, 2};
   std::array<int, 11> active{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
   std::array<int, 11> states{};
-  mentality::Cfc80Input in;
-  in.a = a;
-  in.b = b;
-  in.cls = cls;
-  in.active = active;
-  in.states = states;
-  in.designated = 5;
-  in.forwardTarget = 1;
-  in.backTarget = 0;
-  in.fullAttack = false;
-  in.attackLevel = 0;
-  in.outlet = -1;
+  mentality::Cfc80Input in{.a = a, .b = b, .cls = cls, .active = active, .states = states, .designated = 5, .outlet = -1,
+      .forwardTarget = 1, .backTarget = 0, .fullAttack = false, .attackLevel = 0};
   const auto out = mentality::Cfc80FirstLoop(in);
   // Slot 2 lifts (A 2 -> B 1 eligible, count 1 not yet reached); slot 5 is B = 2, skipped here.
   EXPECT_EQ(1, out[2]);
@@ -332,18 +308,8 @@ TEST(MentalityLanePost, Cfc80FirstLoopStopsAtCount) {
   std::array<int, 11> cls{3, 1, 3, 1, 1, 1, 1, 7, 8, 9, 2};
   std::array<int, 11> active{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
   std::array<int, 11> states{};
-  mentality::Cfc80Input in;
-  in.a = a;
-  in.b = b;
-  in.cls = cls;
-  in.active = active;
-  in.states = states;
-  in.designated = -1;
-  in.forwardTarget = 1;
-  in.backTarget = 0;
-  in.fullAttack = false;
-  in.attackLevel = 0;
-  in.outlet = -1;
+  mentality::Cfc80Input in{.a = a, .b = b, .cls = cls, .active = active, .states = states, .designated = -1, .outlet = -1,
+      .forwardTarget = 1, .backTarget = 0, .fullAttack = false, .attackLevel = 0};
   const auto out = mentality::Cfc80FirstLoop(in);
   // Slot 0 already A == 1 fills the count (backTarget - alreadyZeroAt0 + forwardTarget = 0 - 0
   // + 1 = 1 reached by the initial bVar16 = 1): slot 2 keeps A = 2.
@@ -362,21 +328,10 @@ TEST(MentalityLanePost, Cf310ZeroesRankZeroSlotInPlay) {
   bRank[2] = 0;  // only slot 2 has B-rank 0
   for (int k = 0; k < 11; ++k)
     if (k != 2) bRank[k] = 1;
-  mentality::Cf310Input in;
-  in.a = a;
-  in.b = b;
-  in.cls = cls;
-  in.active = active;
-  in.states = states;
-  in.bRank = bRank;
-  in.designated = -1;
-  in.outlet = -1;
-  in.playState116c = 1;
-  in.restartKind1554 = 0;
-  in.manLateral = {0.0f, 0.0f, 100.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-  in.manDepth = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-  in.ballX = 0.0f;
-  in.sideSign = 1;
+  mentality::Cf310Input in{.a = a, .b = b, .cls = cls, .active = active, .states = states, .bRank = bRank,
+      .manLateral = {0.0f, 0.0f, 100.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+      .manDepth = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, .designated = -1, .outlet = -1,
+      .playState116c = 1, .restartKind1554 = 0, .ballX = 0.0f, .sideSign = 1};
   const auto out = mentality::Cf310FirstHalf(in);
   EXPECT_EQ(0, out[2]);
   for (int k = 0; k < 11; ++k)
@@ -394,21 +349,10 @@ TEST(MentalityLanePost, Cf310Skips38StateSlot) {
   std::array<uint8_t, 11> bRank{};
   for (int k = 0; k < 11; ++k) bRank[k] = 1;
   bRank[2] = 0;
-  mentality::Cf310Input in;
-  in.a = a;
-  in.b = b;
-  in.cls = cls;
-  in.active = active;
-  in.states = states;
-  in.bRank = bRank;
-  in.designated = -1;
-  in.outlet = -1;
-  in.playState116c = 1;
-  in.restartKind1554 = 0;
-  in.manLateral = {0.0f, 0.0f, 100.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-  in.manDepth = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
-  in.ballX = 0.0f;
-  in.sideSign = 1;
+  mentality::Cf310Input in{.a = a, .b = b, .cls = cls, .active = active, .states = states, .bRank = bRank,
+      .manLateral = {0.0f, 0.0f, 100.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f},
+      .manDepth = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, .designated = -1, .outlet = -1,
+      .playState116c = 1, .restartKind1554 = 0, .ballX = 0.0f, .sideSign = 1};
   const auto out = mentality::Cf310FirstHalf(in);
   EXPECT_EQ(3, out[2]);
 }
@@ -420,16 +364,8 @@ TEST(MentalityLanePost, Cffe80KeeperKeepsThree) {
   std::array<int, 11> cls{0, 1, 3, 1, 1, 1, 1, 7, 8, 9, 2};
   std::array<int, 11> active{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
   std::array<int, 11> states{};
-  mentality::Cffe0Input in;
-  in.a = a;
-  in.b = b;
-  in.cls = cls;
-  in.active = active;
-  in.states = states;
-  in.ballDepth = -50.0f;
-  in.backEdge = 0.0f;
-  in.midEdge = 10.0f;
-  in.fwdEdge = 20.0f;
+  mentality::Cffe0Input in{.a = a, .b = b, .cls = cls, .active = active, .states = states, .ballDepth = -50.0f, .backEdge = 0.0f,
+      .midEdge = 10.0f, .fwdEdge = 20.0f};
   const auto out = mentality::Cffe0Bands(in);
   EXPECT_EQ(3, out[0]);
 }
@@ -444,17 +380,8 @@ TEST(MentalityLanePost, Cffe80BehindBackEdgeLiftsByFive) {
   std::array<int, 11> states{};
   states[2] = 0x3A;
   states[5] = 0x3A;
-  mentality::Cffe0Input in;
-  in.a = a;
-  in.b = b;
-  in.cls = cls;
-  in.active = active;
-  in.states = states;
-  in.ballDepth = -50.0f;
-  in.backEdge = 0.0f;
-  in.midEdge = 10.0f;
-  in.fwdEdge = 20.0f;
-  in.guarded = false;
+  mentality::Cffe0Input in{.a = a, .b = b, .cls = cls, .active = active, .states = states, .ballDepth = -50.0f, .backEdge = 0.0f,
+      .midEdge = 10.0f, .fwdEdge = 20.0f, .guarded = false};
   const auto out = mentality::Cffe0Bands(in);
   // backEdge + 5 = 5 <= ballDepth(-50)? No -> 0 + 1 = 1.
   EXPECT_EQ(1, out[2]);
@@ -503,9 +430,7 @@ TEST(MentalityLaneKick, RampClampsZeroToOne) {
 TEST(MentalityLaneWire, CopyPathTakesBWordsVerbatim) {
   std::array<int, 11> b{3, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2};
   std::array<int, 11> a{};
-  mentality::LaneWordsInput in;
-  in.b = b;
-  in.copyPath = true;
+  mentality::LaneWordsInput in{.b = b, .copyPath = true};
   EXPECT_EQ(b, mentality::LaneWords(in, a));
 }
 
@@ -513,14 +438,8 @@ TEST(MentalityLaneWire, CopyPathTakesBWordsVerbatim) {
 TEST(MentalityLaneWire, RecomputeFallsBackToBWords) {
   std::array<int, 11> b{3, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2};
   std::array<int, 11> a{};
-  mentality::LaneWordsInput in;
-  in.b = b;
-  in.cls = {0, 1, 3, 4, 5, 6, 1, 7, 8, 9, 2};
-  in.active = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
-  in.states = {};
-  in.bRank = {};
-  in.designated = 5;
-  in.copyPath = false;
+  mentality::LaneWordsInput in{.b = b, .cls = {0, 1, 3, 4, 5, 6, 1, 7, 8, 9, 2}, .active = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+      .states = {}, .bRank = {}, .designated = 5, .copyPath = false};
   const auto out = mentality::LaneWords(in, a);
   EXPECT_EQ(3, out[0]);
   EXPECT_EQ(0, out[5]);

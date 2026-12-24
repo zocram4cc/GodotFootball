@@ -11,19 +11,9 @@
 namespace {
 
 pes::AnimetableLayout Layout() {
-  pes::AnimetableLayout l;
-  l.rows = 3;
-  l.cols = 18;
-  l.motionMask = 0x1fff;
-  l.mirrorShift = 13;
-  l.patchRow = 1;
-  l.patchCol = 2;
-  l.patchMotion = 77;
-  l.columnStep_deg = 22.5f;
-  l.columnOrigin_deg = 180.0f;
-  l.zeroLeft_deg = -0.001f;
-  l.zeroRight_deg = 0.001f;
-  l.noRow = 3;
+  pes::AnimetableLayout l{.rows = 3, .cols = 18, .motionMask = 0x1fff, .mirrorShift = 13, .patchRow = 1, .patchCol = 2,
+      .patchMotion = 77, .columnStep_deg = 22.5f, .columnOrigin_deg = 180.0f, .zeroLeft_deg = -0.001f, .zeroRight_deg = 0.001f,
+      .noRow = 3};
   return l;
 }
 

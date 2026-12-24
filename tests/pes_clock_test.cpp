@@ -17,15 +17,14 @@ namespace {
 // The added-time formula's inputs (docs/re/pes-re-tactics-clock.md 7.2), so the
 // arithmetic is exercised without an install.
 pes::PesClockConstants FakeConstants() {
-  pes::PesClockConstants c;
-  c.gameSpeed = 54.0f;             // .data 0x14351ae54
-  c.addedTier_3_6_2nd = 7200.0f;   // .rdata 0x142632a68
-  c.addedTier_1_2_2nd = 3600.0f;   // .rdata 0x142598590
-  c.addedTier_1_2_ET = 1800.0f;    // .rdata 0x142632a60
-  c.addedTier_3_6_ET = 3600.0f;    // .rdata 0x142598590 (the same float)
-  c.limitCap = 21600.0f;           // .rdata 0x142647c60
-  c.secondsUnit = 60.0f;           // .rdata 0x14259a764
-  c.matchSpeedBase = 90.0f;        // .rdata 0x14259be5c
+  pes::PesClockConstants c{.gameSpeed = 54.0f,  // .data 0x14351ae54
+      .addedTier_3_6_2nd = 7200.0f,  // .rdata 0x142632a68
+      .addedTier_1_2_2nd = 3600.0f,  // .rdata 0x142598590
+      .addedTier_1_2_ET = 1800.0f,  // .rdata 0x142632a60
+      .addedTier_3_6_ET = 3600.0f,  // .rdata 0x142598590 (the same float)
+      .secondsUnit = 60.0f,  // .rdata 0x14259a764
+      .limitCap = 21600.0f,  // .rdata 0x142647c60
+      .matchSpeedBase = 90.0f};  // .rdata 0x14259be5c
   return c;
 }
 
@@ -43,14 +42,8 @@ std::optional<pes::PesClockConstants> InstallConstants() {
 // (state 2), F 134879.0. The ring slot ring[idx & 3] decodes under the record's
 // key and checksum, and its stamp is the f32 that the decode gives.
 pes::PeriodRecord LivePeriodRecord() {
-  pes::PeriodRecord r;
-  r.period = 1;
-  r.playState = 2;
-  r.limit = 21600.0f;
-  r.f = 134879.0f;
-  r.checksum = 0xd4ecb319911b634dULL;
-  r.key = 2280871786u;
-  r.ringIdx = 3104894789u;
+  pes::PeriodRecord r{.period = 1, .playState = 2, .limit = 21600.0f, .f = 134879.0f, .checksum = 0xd4ecb319911b634dULL,
+      .key = 2280871786u, .ringIdx = 3104894789u};
   r.ring[0] = 0xcca377bcu;
   r.ring[1] = 0xcca37778u;
   r.ring[2] = 0xcca37764u;
@@ -68,9 +61,7 @@ uint32_t Frames(uint32_t gameSeconds) { return gameSeconds * kFramesPerGameSecon
 // The judge's input on a tick with nothing to see: the ball at the attacking end (outside
 // the zone) and no touch on record.
 pes::TimeUpInput QuietJudge() {
-  pes::TimeUpInput in;
-  in.halfLength_m = 52.56f;
-  in.ballX_m = 52.0f;
+  pes::TimeUpInput in{.ballX_m = 52.0f, .halfLength_m = 52.56f};
   return in;
 }
 

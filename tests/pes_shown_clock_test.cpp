@@ -5,9 +5,7 @@
 namespace {
 
 pes::MatchHud Hud(uint32_t period, float clock_s) {
-  pes::MatchHud h;
-  h.period = period;
-  h.clock = clock_s * 60;  // the match clock counts sixtieths of a second
+  pes::MatchHud h{.period = period, .clock = clock_s * 60};  // the match clock counts sixtieths of a second
   return h;
 }
 

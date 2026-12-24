@@ -15,11 +15,8 @@
 namespace {
 // Synthetic parameters: every value distinct, so a swapped field shows.
 pes::DynamicWideParams Synthetic() {
-  pes::DynamicWideParams p{};
-  p.far = {1.0f, 20.0f, 0.4f, 0.5f, 50.0f, -10.0f, 20.0f, 40.0f, 1.3f};
-  p.near = {2.0f, 30.0f, 0.3f, 0.7f, 30.0f, -5.0f, 15.0f, 35.0f, 1.2f};
-  p.marginUnder = 5.0f;
-  p.marginUpper = 10.0f;
+  pes::DynamicWideParams p{.far = {1.0f, 20.0f, 0.4f, 0.5f, 50.0f, -10.0f, 20.0f, 40.0f, 1.3f},
+      .near = {2.0f, 30.0f, 0.3f, 0.7f, 30.0f, -5.0f, 15.0f, 35.0f, 1.2f}, .marginUnder = 5.0f, .marginUpper = 10.0f};
   for (auto& r : p.presets) r = p.far;
   p.presets[1].pan = 1.5f;  // zoom axis
   p.presets[2].pan = 1.1f;  // height axis

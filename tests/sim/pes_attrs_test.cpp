@@ -54,10 +54,7 @@ void ReferenceEncode(uint32_t word, int32_t f, uint8_t out[4]) {
 }
 
 GuardedWordSet MakeSet(uint32_t ring2, int32_t f, uint32_t index, bool goodHash) {
-  GuardedWordSet set;
-  set.ring = {0x11111111u, 0x22222222u, ring2, 0x44444444u};
-  set.f = f;
-  set.index = index;
+  GuardedWordSet set{.f = f, .index = index, .ring = {0x11111111u, 0x22222222u, ring2, 0x44444444u}};
   uint8_t e[4];
   ReferenceEncode(ring2, f, e);
   set.hash = goodHash ? Fnv1a64(e) : Fnv1a64(e) ^ 1ull;

@@ -110,14 +110,8 @@ TEST(SimStamina, DrainsInPlayFreezesAtDeadBallsAndJumpsAtTheBreak) {
   auto staminaConstants = pes::LoadStaminaConstants(*exe, &err);
   ASSERT_TRUE(staminaConstants.has_value()) << err;
 
-  MatchSetup setup;
-  setup.homeTeamDbId = HOME_TEAM;
-  setup.awayTeamDbId = AWAY_TEAM;
-  setup.seed = SEED;
-  setup.durationMinutes = MATCH_MINUTES;
-  setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-  setup.rig = SharedRig();
-  setup.pesStaminaConstants = &*staminaConstants;
+  MatchSetup setup{.homeTeamDbId = HOME_TEAM, .awayTeamDbId = AWAY_TEAM, .seed = SEED, .durationMinutes = MATCH_MINUTES,
+      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig(), .pesStaminaConstants = &*staminaConstants};
   auto stoppage = pes::LoadStoppageConstants(*exe, &err);
   if (!stoppage) GTEST_SKIP() << "PES2021.exe: stoppage constants unavailable";
   setup.pesStoppageConstants = &*stoppage;
@@ -217,14 +211,8 @@ TEST(SimStamina, HalfTimeAppliesTheBreakBonusOnce) {
   auto taker = pes::LoadSetPieceTakerConstants(vfs, *exe, &err);
   if (!taker) GTEST_SKIP() << "PES2021.exe: set-piece taker constants unavailable";
 
-  MatchSetup setup;
-  setup.homeTeamDbId = HOME_TEAM;
-  setup.awayTeamDbId = AWAY_TEAM;
-  setup.seed = SEED;
-  setup.durationMinutes = MATCH_MINUTES;
-  setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-  setup.rig = SharedRig();
-  setup.pesStaminaConstants = &*staminaConstants;
+  MatchSetup setup{.homeTeamDbId = HOME_TEAM, .awayTeamDbId = AWAY_TEAM, .seed = SEED, .durationMinutes = MATCH_MINUTES,
+      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig(), .pesStaminaConstants = &*staminaConstants};
   auto stoppage = pes::LoadStoppageConstants(*exe, &err);
   if (!stoppage) GTEST_SKIP() << "PES2021.exe: stoppage constants unavailable";
   setup.pesStoppageConstants = &*stoppage;

@@ -67,13 +67,8 @@ const pesrig::Rig* SharedRig() {
 }
 
 std::unique_ptr<Match> MakeMatch(const Properties& config, unsigned int seed = kSeed, int minutes = 5) {
-  MatchSetup setup;
-  setup.homeTeamDbId = kHomeTeam;
-  setup.awayTeamDbId = kAwayTeam;
-  setup.seed = seed;
-  setup.durationMinutes = minutes;
-  setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-  setup.rig = SharedRig();
+  MatchSetup setup{.homeTeamDbId = kHomeTeam, .awayTeamDbId = kAwayTeam, .seed = seed, .durationMinutes = minutes,
+      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
   if (!pestest::FillMissingPesConstants(&setup)) return nullptr;
   return std::unique_ptr<Match>(new Match(new MatchData(kHomeTeam, kAwayTeam), setup, config));
 }
@@ -377,12 +372,17 @@ TEST(SetKickStand, AFarSetPieceWalkerIsCommandedAtTheWalkDownSpeed) {
   ASSERT_NE(taker, nullptr) << "no throw-in taker was chosen";
   const TeamAIController* controller = match->GetTeam(0)->GetController();
   ASSERT_TRUE(controller->IsPieceTakerWalking(taker)) << "the throw-in is not a walked (seamless) one";
+  // The referee's own restart is still the opening kick-off. When its clock releases it, the match is in play and the man plays: the
+  // walk staged here ends there, whatever the controller's walk flag says.
+  ASSERT_EQ(match->GetRefereeBuffer().desiredSetPiece, e_SetPiece_KickOff);
   int farTicks = 0, wrong = 0;
-  float worst = 0.0f;
+  float worst = 0.0f, lastGap = 1000.0f;
   for (int t = 0; t < kWalkTicks; ++t) {
     match->Process();
+    if (match->IsInPlay()) break;
     if (!controller->IsPieceTakerWalking(taker) || controller->IsPickingUp() || controller->IsCarryingBall()) break;
     const float gap = (controller->GetPieceWalkTarget() - taker->GetPosition()).Get2D().GetLength();
+    lastGap = gap;
     const std::optional<PlayerCommand>& cmd = taker->GetPesDecision().command;
     if (gap <= kFarGap_m || !cmd) continue;
     ++farTicks;
@@ -393,5 +393,6 @@ TEST(SetKickStand, AFarSetPieceWalkerIsCommandedAtTheWalkDownSpeed) {
     }
   }
   ASSERT_GT(farTicks, 0) << "the walker was never more than " << kFarGap_m << " m from his target";
+  EXPECT_LT(lastGap, kFarGap_m) << "the walk did not bring him nearer";
   EXPECT_EQ(wrong, 0) << wrong << " of " << farTicks << " far ticks commanded another speed (up to " << worst << " m/s)";
 }

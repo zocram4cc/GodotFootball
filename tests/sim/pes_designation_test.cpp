@@ -204,9 +204,7 @@ TEST(PesDesignation, RemainderReadsTheRecordTopDownWithoutElementZero) {
   OrdinalInput in = OutfieldInput();
   for (int k = 0; k < pes::designation::kSideSlots; ++k) in.aerial[k] = 0.0f;
   in.boxCount = 1;
-  DesignationRecord list;
-  list.count = 4;
-  list.slot = {7, 3, 9, 5, 0, 0, 0, 0, 0, 0, 0};
+  DesignationRecord list{.count = 4, .slot = {7, 3, 9, 5, 0, 0, 0, 0, 0, 0, 0}};
   in.list = &list;
   const OrdinalFill fill = FillOrdinals(in);
   EXPECT_EQ(1, fill.placedCount);

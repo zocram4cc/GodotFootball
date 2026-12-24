@@ -65,13 +65,8 @@ const Census& RunKickoff() {
     static blunted::Database db;
     if (!db.LoadSqlScript(std::string(GF_SOURCE_DIR) + "/assets/fixtures/teams.sql")) return c;
     SetDB(&db);
-    MatchSetup setup;
-    setup.homeTeamDbId = kHomeTeam;
-    setup.awayTeamDbId = kAwayTeam;
-    setup.seed = kSeed;
-    setup.durationMinutes = 5;
-    setup.animationDir = std::string(GF_SOURCE_DIR) + "/assets/gf_anims";
-    setup.rig = &*rig;
+    MatchSetup setup{.homeTeamDbId = kHomeTeam, .awayTeamDbId = kAwayTeam, .seed = kSeed, .durationMinutes = 5,
+        .animationDir = std::string(GF_SOURCE_DIR) + "/assets/gf_anims", .rig = &*rig};
     if (!pestest::FillMissingPesConstants(&setup)) return c;
     // The PES captures' match was played at team level 5 (T+0xA294 = 500 on both sides, seq342); GF has no match-setting selector and
     // takes the install's stock class (200), under which the dispatcher's mark pass does not run. The fixture states the capture's level.

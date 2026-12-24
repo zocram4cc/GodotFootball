@@ -119,10 +119,8 @@ TEST(PesEventRecord, StateByteFoldsTheWordPerMinuteAndHour) {
 // counter's bytes and folded by 0x3f; the check word is FNV-1a over them
 // (seed 0xcbf29ce484222325, prime 0x100000001b3).
 TEST(PesStateWord, WordIsTheFoldedBytesAndTheCheckHolds) {
-  pes::StateWordInput in;
-  in.selected = 0x11223344;
-  in.counter = 5;  // tripled to 15 inside FUN_140a3c070
-  in.check = 0x764a3c5e1d56d23ull;
+  pes::StateWordInput in{.selected = 0x11223344, .counter = 5,  // tripled to 15 inside FUN_140a3c070
+      .check = 0x764a3c5e1d56d23ull};
   EXPECT_TRUE(pes::StateWordCheckHolds(in));
   EXPECT_EQ(pes::StateWord(in), 0x112233e2u);
 
@@ -137,11 +135,7 @@ TEST(PesStateWord, WordIsTheFoldedBytesAndTheCheckHolds) {
 
 // FUN_140a3c050: the float word is the state word plus x+0xc.
 TEST(PesStateWord, FloatWordAddsTheOffset) {
-  pes::StateWordInput in;
-  in.selected = 0x11223344;
-  in.counter = 5;
-  in.check = 0x764a3c5e1d56d23ull;
-  in.offset = 0.5f;
+  pes::StateWordInput in{.selected = 0x11223344, .counter = 5, .check = 0x764a3c5e1d56d23ull, .offset = 0.5f};
   EXPECT_FLOAT_EQ(pes::StateWordFloat(in), 0.5f + 0x112233e2);
 }
 
@@ -195,9 +189,7 @@ TEST(PesEventRingTable, TheInstallRoutesTheKindsItRoutes) {
 // The actor key: FUN_140a60530 accepts team < 2 and slot < 0x28; FUN_140a60500
 // is the {2, 0xff} stand-in.
 TEST(PesActorKey, ValidityFollowsFUN_140a60530) {
-  pes::ActorKey k;
-  k.team = 1;
-  k.slot = 5;
+  pes::ActorKey k{.team = 1, .slot = 5};
   EXPECT_TRUE(k.Valid());
   k.team = 2;
   EXPECT_FALSE(k.Valid());
@@ -638,10 +630,7 @@ TEST(PesEventReaders, NewestEventViewCarriesTheLatchFields) {
 // K=1 (FUN_140a14280): the phase word changing, with the old and new in the
 // payload.
 TEST(PesEventDetectors, PhaseFiresOnAChangeOnly) {
-  pes::PhaseInput in;
-  in.phase = 1;
-  in.frame = 500;
-  in.stored = 1;
+  pes::PhaseInput in{.phase = 1, .frame = 500, .stored = 1};
   pes::EventRecord out;
   EXPECT_FALSE(pes::DetectPhase(&in, &out));  // unchanged: stored already 1
   in.phase = 2;
@@ -659,12 +648,8 @@ TEST(PesEventDetectors, PhaseFiresOnAChangeOnly) {
 // K=9 (FUN_140a178d0): the deflection's three gates.
 TEST(PesEventDetectors, DeflectionNeedsTheSamplePair) {
   const float sample = 0.1086859330534935f;
-  pes::DeflectionInput in;
-  in.frame = 10;
-  in.phase = 3;
-  in.sample0 = sample + 0.5f;  // the first sample has fallen past the second
-  in.sample1 = sample;
-  in.sampleConst = sample;
+  pes::DeflectionInput in{.frame = 10, .phase = 3, .sample0 = sample + 0.5f,  // the first sample has fallen past the second
+      .sample1 = sample, .sampleConst = sample};
   pes::EventRecord out;
   EXPECT_TRUE(pes::DetectDeflection(in, &out));
   EXPECT_EQ(out.kind, 9u);
@@ -682,11 +667,7 @@ TEST(PesEventDetectors, DeflectionNeedsTheSamplePair) {
 
 // K=0x10 (FUN_140a14a20): the restart byte at MI+0x11b2 turning nonzero.
 TEST(PesEventDetectors, RestartFiresOnANonzeroRestartByte) {
-  pes::RestartInput in;
-  in.frame = 30;
-  in.phase = 2;
-  in.restartByte = 0;
-  in.stored = 0;
+  pes::RestartInput in{.restartByte = 0, .frame = 30, .phase = 2, .stored = 0};
   pes::EventRecord out;
   EXPECT_FALSE(pes::DetectRestart(&in, &out));  // still zero
   in.restartByte = 4;
@@ -700,17 +681,9 @@ TEST(PesEventDetectors, RestartFiresOnANonzeroRestartByte) {
 
 // K=12 (FUN_140a14d40): team 0's possession latch flipping.
 TEST(PesEventDetectors, PossessionFlipFiresOnTheLatchEdge) {
-  pes::EventConstants k;
-  k.shortScale = 16.0f;
-  k.shortUpper = 32767.0f;
-  k.shortLower = -32768.0f;
-  pes::PossessionFlipInput in;
-  in.frame = 40;
-  in.phase = 1;
-  in.team0InPossession = false;
-  in.stored = false;
-  in.ballX = 3.0f;
-  in.ballZ = -2.0f;
+  pes::EventConstants k{.shortScale = 16.0f, .shortUpper = 32767.0f, .shortLower = -32768.0f};
+  pes::PossessionFlipInput in{.frame = 40, .phase = 1, .team0InPossession = false, .ballX = 3.0f, .ballZ = -2.0f,
+      .stored = false};
   pes::EventRecord out;
   EXPECT_FALSE(pes::DetectPossessionFlip(&in, &out, k));  // unchanged
   in.team0InPossession = true;
@@ -724,12 +697,8 @@ TEST(PesEventDetectors, PossessionFlipFiresOnTheLatchEdge) {
 
 // K=14 (FUN_140a1a4c0): the interval closing.
 TEST(PesEventDetectors, IntervalFiresWhenTheLatchClears) {
-  pes::IntervalInput in;
-  in.team = 1;
-  in.idx = 5;
-  in.latch = true;  // the interval opens
-  in.frame = 100;
-  in.phase = 2;
+  pes::IntervalInput in{.team = 1, .idx = 5, .latch = true,  // the interval opens
+      .frame = 100, .phase = 2};
   pes::EventRecord out;
   EXPECT_FALSE(pes::DetectInterval(&in, &out));  // opening writes no record
   EXPECT_TRUE(in.latched);
@@ -757,20 +726,11 @@ TEST(PesEventDetectors, IntervalFiresWhenTheLatchClears) {
 
 // K=30 (FUN_140a13bc0): the foul ring's three triggers and its payload copy.
 TEST(PesEventDetectors, FoulFiresFromAnyOfTheThreeTriggers) {
-  pes::EventConstants k;
-  k.shortScale = 16.0f;
-  k.shortUpper = 32767.0f;
-  k.shortLower = -32768.0f;
+  pes::EventConstants k{.shortScale = 16.0f, .shortUpper = 32767.0f, .shortLower = -32768.0f};
   const float sample[3] = {1.0f, 0.f, 2.0f};
   auto make = [&]() {
-    pes::FoulInput in;
-    in.frame = 50;
-    in.phase = 1;
-    in.restartState = 2;
-    in.restartGate = 5;
-    in.stored = 1;
-    in.culpritSample = sample;
-    in.constants = &k;
+    pes::FoulInput in{.frame = 50, .phase = 1, .restartState = 2, .restartGate = 5, .stored = 1, .culpritSample = sample,
+        .constants = &k};
     return in;
   };
   pes::EventRecord out;
@@ -821,11 +781,7 @@ TEST(PesEventDetectors, SnapshotCopiesThreeRecords) {
   current.SetU32(0x1c, 2);
   current.SetU32(0x24, 30);
 
-  pes::SnapshotInput in;
-  in.store = &s.store();
-  in.current = &current;
-  in.frame = 30;
-  in.phase = 1;
+  pes::SnapshotInput in{.store = &s.store(), .current = &current, .frame = 30, .phase = 1};
   pes::EventRecord out;
   EXPECT_TRUE(pes::DetectSnapshot(in, &out));
   EXPECT_EQ(out.kind, 11u);
@@ -862,17 +818,9 @@ TEST(PesEventDetectors, BallEventCarriesTheActionKindAndDeduplicates) {
   OwnedStore owned;
   pes::EventStore& store = owned.store;
 
-  pes::BallEventInput in;
-  in.ballState = 1;
-  in.kickGate = true;
-  in.lastToucher = 5;
-  in.lastToucherSlot = 2;  // FUN_140a62fe0's slot for that id
-  in.actionKind = 5;  // a shot
-  in.frame = 100;
-  in.phase = 1;
-  in.restartState = 1;
-  in.store = &store;
-  in.constants = &k;
+  pes::BallEventInput in{.ballState = 1, .actionKind = 5,  // a shot
+      .lastToucher = 5, .lastToucherSlot = 2,  // FUN_140a62fe0's slot for that id
+      .kickGate = true, .frame = 100, .phase = 1, .restartState = 1, .store = &store, .constants = &k};
   pes::EventRecord out;
   EXPECT_TRUE(pes::DetectBallEvent(in, &out));
   EXPECT_EQ(out.kind, 7u);       // the route kind
@@ -905,26 +853,15 @@ TEST(PesEventDetectors, BallEventCarriesTheActionKindAndDeduplicates) {
   EXPECT_FALSE(pes::DetectBallEvent(in, &again));
 
   // The second state's kinds come from FUN_140a18690.
-  pes::BallEventInput second;
-  second.ballState = 2;
-  second.secondGate = true;
-  second.holder = 7;
-  second.holderFlag = 1;
-  second.frame = 200;
-  second.phase = 1;
-  second.store = &store;
+  pes::BallEventInput second{.ballState = 2, .holder = 7, .holderFlag = 1, .secondGate = true, .frame = 200, .phase = 1,
+      .store = &store};
   pes::EventRecord secondOut;
   EXPECT_TRUE(pes::DetectBallEvent(second, &secondOut));
   EXPECT_EQ(secondOut.ActionKind(), 0xdu);
 
   // The default branch's kinds (FUN_140a19120): 8 and 0x11.
-  pes::BallEventInput def;
-  def.ballState = 4;
-  def.holderPairValid = true;
-  def.holderPairPlayer = 3;
-  def.frame = 300;
-  def.phase = 1;
-  def.store = &store;
+  pes::BallEventInput def{.ballState = 4, .holderPairValid = true, .holderPairPlayer = 3, .frame = 300, .phase = 1,
+      .store = &store};
   EXPECT_TRUE(pes::DetectBallEvent(def, &out));
   EXPECT_EQ(out.ActionKind(), 8u);
 }
@@ -937,10 +874,7 @@ TEST(PesEventDetectors, Type14WritesTheOtherRecordThenTheTouch) {
   std::string err;
   auto table = pes::LoadEventRingTable(*pe, &err);
   ASSERT_TRUE(table) << err;
-  pes::EventConstants k;
-  k.shortScale = 16.0f;
-  k.shortUpper = 32767.0f;
-  k.shortLower = -32768.0f;
+  pes::EventConstants k{.shortScale = 16.0f, .shortUpper = 32767.0f, .shortLower = -32768.0f};
   OwnedStore owned;
   pes::EventStore& store = owned.store;
   // A kind-8 record routes to ring 1 and leaves a valid key there.
@@ -951,15 +885,8 @@ TEST(PesEventDetectors, Type14WritesTheOtherRecordThenTheTouch) {
   eight.SetU32(0x20, 4);
   store.Route(*table, eight);
 
-  pes::Type14Input in;
-  in.type = 0x14;
-  in.fromKick = true;
-  in.frame = 40;
-  in.phase = 1;
-  in.ballX = 1.0f;
-  in.ballZ = 2.0f;
-  in.store = &store;
-  in.constants = &k;
+  pes::Type14Input in{.type = 0x14, .fromKick = true, .frame = 40, .phase = 1, .ballX = 1.0f, .ballZ = 2.0f, .store = &store,
+      .constants = &k};
   pes::EventRecord out;
   EXPECT_EQ(pes::DetectType14(in, &out), pes::Type14Record::kOther);
   EXPECT_EQ(out.kind, 8u);
@@ -988,13 +915,7 @@ TEST(PesEventDetectors, Type14WritesTheOtherRecordThenTheTouch) {
 
 // FUN_140a115a0's 0x1b arm admission: the three gates the report records.
 TEST(PesKind27, AdmitsOnTheThreeGatesOnly) {
-  pes::Kind27Input in;
-  in.player = 3;
-  in.entryWord = 5;
-  in.currentIndex = 5;
-  in.keyTeam = 1;
-  in.keySlot = 7;
-  in.duration = 0.25f;
+  pes::Kind27Input in{.player = 3, .entryWord = 5, .currentIndex = 5, .keyTeam = 1, .keySlot = 7, .duration = 0.25f};
   EXPECT_TRUE(pes::Kind27Admits(in));
   in.player = 0x17;  // the last player the roster carries
   EXPECT_TRUE(pes::Kind27Admits(in));
@@ -1014,13 +935,7 @@ TEST(PesKind27, AdmitsOnTheThreeGatesOnly) {
 // The arm adds one record and its duration for kind 0x1b only.
 TEST(PesKind27, AccumulatesTheDurationOfAdmittedRecords) {
   pes::Kind27Accumulator acc;
-  pes::Kind27Input in;
-  in.player = 1;
-  in.entryWord = 2;
-  in.currentIndex = 2;
-  in.keyTeam = 0;
-  in.keySlot = 3;
-  in.duration = 0.5f;
+  pes::Kind27Input in{.player = 1, .entryWord = 2, .currentIndex = 2, .keyTeam = 0, .keySlot = 3, .duration = 0.5f};
   pes::Kind27Accumulate(&acc, 0x1b, in);
   EXPECT_EQ(acc.count, 1u);
   EXPECT_FLOAT_EQ(acc.durationSum, 0.5f);
@@ -1071,17 +986,9 @@ TEST(PesEventDetectors, PossessionSequenceRecordsOnThePlayerChange) {
   s.Push(7, 7, 20, pes::ActorKey{0, 4}, 0);  // team 0's touch (the newest)
 
   pes::PossessionSequenceState st;
-  pes::PossessionSequenceInput in;
-  in.frame = 20;
-  in.phase = 1;
-  in.state = 1.5f;
-  in.restartState = 1;
-  in.ballDirX = 1;
-  in.ballSample0 = 20.f;  // the ball's x
-  in.zoneHalfX = 50.f;
-  in.zoneHalfZ = 30.f;
-  in.ballZ = -10.f;
-  in.store = &s.store();
+  pes::PossessionSequenceInput in{.frame = 20, .phase = 1, .state = 1.5f, .restartState = 1, .ballDirX = 1,
+      .ballSample0 = 20.f,  // the ball's x
+      .zoneHalfX = 50.f, .zoneHalfZ = 30.f, .ballZ = -10.f, .store = &s.store()};
   pes::EventRecord out;
   EXPECT_FALSE(pes::DetectPossessionSequence(&in, &st, &out));  // opens
   EXPECT_TRUE(st.hasKey);

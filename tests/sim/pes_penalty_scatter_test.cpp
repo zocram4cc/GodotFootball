@@ -19,53 +19,26 @@ namespace {
 // The stock values, so the arithmetic below can be read as the decode reads.
 // The loader test re-reads them from the install.
 pes::PenaltyScatterConstants Synthetic() {
-  pes::PenaltyScatterConstants k{};
-  k.placeKickingWeight = 0.6f;
-  k.finishingWeight = 0.4f;
-  k.accFloorStat = 40.0f;
-  k.accTopStat = 99.0f;
-  k.accSpan = 59.0f;
-  k.baseScatter = 0.5f;
-  k.specialistScatter = 0.4f;
-  k.chipScatter = 0.2f;
-  k.chipScatterNoControl = 0.4f;
-  k.qScatterWeight = 0.2f;
-  k.qPowerWeight = 0.3f;
-  k.powerLo = 0.2f;
-  k.powerSpan = 0.8f;
-  k.chargeGain = 0.8f;
-  k.qLateralWeight = 0.1f;
-  k.lateralGain = 0.15f;
-  k.qHeightWeight = 0.2f;
-  k.heightGain = 0.3f;
-  k.lateralDivisor = 3.0f;
-  k.heightRatio = 0.25f;
-  k.topRatio = 0.9f;
-  k.mmPerUnit = 1000.0f;
+  pes::PenaltyScatterConstants k{.placeKickingWeight = 0.6f, .finishingWeight = 0.4f, .accFloorStat = 40.0f, .accTopStat = 99.0f,
+      .accSpan = 59.0f, .baseScatter = 0.5f, .specialistScatter = 0.4f, .chipScatter = 0.2f, .chipScatterNoControl = 0.4f,
+      .qScatterWeight = 0.2f, .qPowerWeight = 0.3f, .powerLo = 0.2f, .powerSpan = 0.8f, .chargeGain = 0.8f,
+      .qLateralWeight = 0.1f, .lateralGain = 0.15f, .qHeightWeight = 0.2f, .heightGain = 0.3f, .lateralDivisor = 3.0f,
+      .heightRatio = 0.25f, .topRatio = 0.9f, .mmPerUnit = 1000.0f};
   return k;
 }
 
 // A neutral taker: the two abilities at the ramp's floor, no card, no chip,
 // the charge at the ramp's floor, and the aim point in the middle of the goal.
 pes::PenaltyScatterInput Neutral() {
-  pes::PenaltyScatterInput in;
-  in.placeKicking = 40.0f;
-  in.finishing = 40.0f;
-  in.charge = 0.2f;
-  in.aimLateral = 0.0f;
-  in.aimHeight = 0.0f;
-  in.postScale = 3.66f;  // F2, the post
-  in.barScale = 2.44f;   // F3, the bar
+  pes::PenaltyScatterInput in{.placeKicking = 40.0f, .finishing = 40.0f, .charge = 0.2f, .aimLateral = 0.0f, .aimHeight = 0.0f,
+      .postScale = 3.66f,  // F2, the post
+      .barScale = 2.44f};  // F3, the bar
   return in;
 }
 
 pes::RngConstants SyntheticRng() {
-  pes::RngConstants r{};
-  r.scale = 1.0f / 2147483648.0f;
-  r.lcgMul = 0x2d22b2e3;
-  r.lcgSub = 0x4513;
-  r.modulus = {100, 5000, 32768, 32768};
-  r.defaultSeeds = {1, 2, 3, 4};
+  pes::RngConstants r{.lcgMul = 0x2d22b2e3, .lcgSub = 0x4513, .modulus = {100, 5000, 32768, 32768}, .scale = 1.0f / 2147483648.0f,
+      .defaultSeeds = {1, 2, 3, 4}};
   return r;
 }
 
@@ -155,9 +128,7 @@ TEST(PesPenaltyScatter, TheJitterStaysInsideTheRadius) {
   pes::Random rng(r);
 
   const float radius = 0.5f;
-  pes::PenaltyAim base;
-  base.lateral_m = 2.0f;
-  base.height_m = 1.0f;
+  pes::PenaltyAim base{.lateral_m = 2.0f, .height_m = 1.0f};
 
   for (int draw = 0; draw < 200; draw++) {
     const pes::PenaltyAim aim = pes::ApplyPenaltyJitter(rng, k, radius, base);
@@ -173,9 +144,7 @@ TEST(PesPenaltyScatter, TheHeightIsClampedAtZeroAndTheLateralIsNot) {
   const auto r = SyntheticRng();
   pes::Random rng(r);
 
-  pes::PenaltyAim base;
-  base.lateral_m = 0.0f;
-  base.height_m = 0.0f;
+  pes::PenaltyAim base{.lateral_m = 0.0f, .height_m = 0.0f};
 
   bool sawClampedHeight = false;
   for (int draw = 0; draw < 200; draw++) {

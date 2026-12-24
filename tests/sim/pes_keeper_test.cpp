@@ -16,20 +16,11 @@ namespace {
 // will actually see (they are read from the exe at run time; these are what
 // those loads return - docs/re/pes-re-keeper-port.md 5).
 pes::KeeperConstants Real() {
-  pes::KeeperConstants k;
-  k.deflectSidewaysRadius_m = 1.0f;
-  k.distributionOwnLineMargin_m = 1.0f;
-  k.distributionBoxSideMargin_m = 1.0f;
-  k.deflectRequestedRadius_m = 2.0f;
-  k.distributionLateralCorrection_m = 2.0f;
-  k.distributionCarryUpfield_m = 4.0f;
-  k.distributionTargetStep_m = 4.0f;
-  k.deflectFarSideAngle_deg = 60.0f;
-  k.quarterTurn_deg = 90.0f;
-  k.deflectSidewaysGate_deg = 120.0f;
-  k.deflectRaisedHeight_m = 2.4f;
-  k.angleWrap_deg = 360.0f;
-  k.degreesPerRadian = 57.2957764f;
+  pes::KeeperConstants k{.deflectSidewaysRadius_m = 1.0f, .deflectRequestedRadius_m = 2.0f, .quarterTurn_deg = 90.0f,
+      .deflectSidewaysGate_deg = 120.0f, .deflectFarSideAngle_deg = 60.0f, .deflectRaisedHeight_m = 2.4f,
+      .distributionCarryUpfield_m = 4.0f, .distributionOwnLineMargin_m = 1.0f, .distributionTargetStep_m = 4.0f,
+      .distributionLateralCorrection_m = 2.0f, .distributionBoxSideMargin_m = 1.0f, .angleWrap_deg = 360.0f,
+      .degreesPerRadian = 57.2957764f};
   // Positioning.
   k.positioningFloor_m = 2.0f;
   k.positioningFloorGoalBias_m = 0.5f;
@@ -91,9 +82,7 @@ constexpr float kDeepLine = -20.0f;
 constexpr float kMidLine = 0.0f;
 
 pes::KeeperPositionInput OutOfPossession(float ballX, float ballZ, int defend) {
-  pes::KeeperPositionInput in;
-  in.ballX = ballX;
-  in.ballZ = ballZ;
+  pes::KeeperPositionInput in{.ballX = ballX, .ballZ = ballZ};
   // He is somewhere sane; the ramp uses |ball.x - keeper.x|.
   in.keeperX = (defend < 0 ? -1.0f : 1.0f) * 51.0f;
   in.keeperZ = 0.0f;

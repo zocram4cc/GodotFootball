@@ -26,10 +26,7 @@ pesrig::Rig SyntheticRig() {
   pesrig::Rig rig;
   const auto& names = pesrig::RigNodeNames();
   for (int j = 0; j < pesrig::BODY_NODE_COUNT; ++j) {
-    pesrig::RigBone b;
-    b.gfName = names[j].gfName;
-    b.pesBone = names[j].pesBone;
-    b.parent = j == 0 ? -1 : 0;
+    pesrig::RigBone b{.gfName = names[j].gfName, .pesBone = names[j].pesBone, .parent = j == 0 ? -1 : 0};
     rig.bones.push_back(b);
   }
   rig.bones[0].animGlobalPos = {0.0f, 1.0f, 0.0f};  // body bind, Fox Y up
@@ -37,26 +34,18 @@ pesrig::Rig SyntheticRig() {
 }
 
 pes::GaniSegment QuatTrack(pes::Quat a, pes::Quat b, uint32_t frames) {
-  pes::GaniSegment s;
-  s.type = pes::GANI_QUAT;
-  s.frames = {0, frames};
-  s.quats = {a, b};
+  pes::GaniSegment s{.type = pes::GANI_QUAT, .frames = {0, frames}, .quats = {a, b}};
   return s;
 }
 
 pes::GaniSegment VecTrack(pes::Vec4 a, pes::Vec4 b, uint32_t frames) {
-  pes::GaniSegment s;
-  s.type = pes::GANI_VECTOR3;
-  s.frames = {0, frames};
-  s.vecs = {a, b};
+  pes::GaniSegment s{.type = pes::GANI_VECTOR3, .frames = {0, frames}, .vecs = {a, b}};
   return s;
 }
 
 TEST(PesClips, ConvertsVerbatimOntoTheEngineBasis) {
   const pesrig::Rig rig = SyntheticRig();
-  pes::PesClip clip;
-  clip.name = "synthetic";
-  clip.motionNo = 7;
+  pes::PesClip clip{.name = "synthetic", .motionNo = 7};
   const uint32_t frames = 3;  // 0.1 s at 1/30 s
   clip.gani.frameCount = frames;
   clip.gani.units.resize(11);

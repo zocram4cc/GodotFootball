@@ -46,12 +46,8 @@ int ElapsedAfterSeconds(float seconds) {
 // The measured gates, as synthetic constants: the logic tests pin the rule, the
 // install's own numbers are checked separately.
 pes::SetPieceTakerConstants MeasuredGates() {
-  pes::SetPieceTakerConstants k;
-  k.cornerGate_s = 3.5f;
-  k.freeKickGate_s = 3.0f;
-  k.penaltyGate_s = 1.0f;
-  k.shortCornerWindow_s = 2.0f;
-  k.shortCornerRunningWindow_s = 7.0f;
+  pes::SetPieceTakerConstants k{.cornerGate_s = 3.5f, .freeKickGate_s = 3.0f, .penaltyGate_s = 1.0f, .shortCornerWindow_s = 2.0f,
+      .shortCornerRunningWindow_s = 7.0f};
   return k;
 }
 

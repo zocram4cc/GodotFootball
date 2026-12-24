@@ -19,6 +19,10 @@
 #include "pes/movestep_run.hpp"
 #include "pes/movestep_turn.hpp"
 #include "pes/movestep_turn_entry.hpp"
+#include "pes_movestep_request.hpp"
+
+using namespace pes::moveword;
+using namespace pestest;
 
 // The group-B test probe's stand-ins for the symbols other groups own (see
 // movestep_probe_stubs.cpp). They record the call and return the neutral answer, so a test
@@ -50,15 +54,8 @@ namespace {
 
 // The sine table of FUN_140a92c80: 513 samples of sin(i * 90 / 512 degrees) with the install's scalars.
 pes::SpeedClassConstants SyntheticSpeedClass() {
-  pes::SpeedClassConstants k{};
-  k.full = 360.0f;
-  k.wrapFull = -360.0f;
-  k.half = 180.0f;
-  k.wrapHalf = -180.0f;
-  k.neg = -1.0f;
-  k.one = 1.0f;
-  k.quarter = 90.0f;
-  k.tabScale = 512.0f;
+  pes::SpeedClassConstants k{.full = 360.0f, .wrapFull = -360.0f, .half = 180.0f, .wrapHalf = -180.0f, .neg = -1.0f, .one = 1.0f,
+      .quarter = 90.0f, .tabScale = 512.0f};
   for (int i = 0; i <= 512; ++i) k.sinQuarter[i] = std::sin(static_cast<float>(i) * 3.14159265f / 1024.0f);
   return k;
 }
@@ -286,78 +283,17 @@ pes::StepScalars SyntheticStep() {
 // The synthetic constants: the install values, but any test may change one to expose a branch.
 // The install relations test checks the real ones; these are for the arithmetic.
 pes::RunConstants SyntheticRun() {
-  pes::RunConstants k{};
-  k.one = 1.0f;
-  k.neg = -1.0f;
-  k.half = 0.5f;
-  k.wrapHalf = -180.0f;
-  k.full = 360.0f;
-  k.wrapFull = -360.0f;
-  k.half_turn = 180.0f;
-  k.deg1125 = 11.25f;
-  k.deg225 = 22.5f;
-  k.deg45 = 45.0f;
-  k.deg5625 = 56.25f;
-  k.deg675 = 67.5f;
-  k.deg7875 = 78.75f;
-  k.deg90 = 90.0f;
-  k.deg1125b = 112.5f;
-  k.deg135 = 135.0f;
-  k.deg1575 = 157.5f;
-  k.turn16875 = 16.875f;
-  k.blend1667 = 1.0f / 6.0f;
-  k.blend1333 = 2.0f / 15.0f;
-  k.blend2 = 0.2f;
-  k.blend3 = 0.3f;
-  k.blend05 = 0.05f;
-  k.blend08 = 0.8f;
-  k.rate06 = 0.6f;
-  k.rate07 = 0.7f;
-  k.rate095 = 0.95f;
-  k.rate0225 = 0.225f;
-  k.rate01 = 0.1f;
-  k.rate05 = 0.5f;
-  k.kmh5 = 5.0f;
-  k.kmh8 = 8.0f;
-  k.kmh11 = 11.0f;
-  k.kmh135 = 13.5f;
-  k.kmh1475 = 14.75f;
-  k.kmh16 = 16.0f;
-  k.kmh19 = 19.0f;
-  k.kmh22 = 22.0f;
-  k.kmh25 = 25.0f;
-  k.kmh28 = 28.0f;
-  k.kmh60 = 60.0f;
-  k.kmh1000 = 1000.0f;
-  k.kmh95sq = 8100.0f;
-  k.dist1m5 = 1.5f;
-  k.dist11 = 1.1f;
-  k.speed3600 = 3.6f;
-  k.speed2 = 2.0f;
-  k.speed4 = 4.0f;
-  k.ramp15 = 15.0f;
-  k.ramp6 = 6.0f;
-  k.ramp12 = 12.0f;
-  k.ramp45 = 0.45f;
-  k.ramp65 = 0.65f;
-  k.ramp120 = 1.2f;
-  k.ramp85 = 0.85f;
-  k.blend04 = 0.4f;
-  k.neg45 = -45.0f;
-  k.cm100 = 100.0f;
-  k.foot035 = 0.35f;
-  k.footNeg010 = -0.1f;
-  k.footNeg035 = -0.35f;
-  k.negHalf = -0.5f;
-  k.bias5 = -5.0f;
-  k.rampFloor = 1.1920928955078125e-07f;
-  k.rampSlope = 0.15f;
-  k.turnP2 = 10.0f;
-  k.foxTime = 300.0f;
-  k.pct50 = 50.0f;
-  k.quota75 = 75.0f;
-  k.quota80 = 80.0f;
-  k.quota3 = 3.0f;
+  pes::RunConstants k{.one = 1.0f, .neg = -1.0f, .half = 0.5f, .wrapHalf = -180.0f, .full = 360.0f, .wrapFull = -360.0f,
+      .half_turn = 180.0f, .deg1125 = 11.25f, .deg225 = 22.5f, .deg45 = 45.0f, .deg5625 = 56.25f, .deg675 = 67.5f,
+      .deg7875 = 78.75f, .deg90 = 90.0f, .deg1125b = 112.5f, .deg135 = 135.0f, .deg1575 = 157.5f, .turn16875 = 16.875f,
+      .blend1667 = 1.0f / 6.0f, .blend1333 = 2.0f / 15.0f, .blend2 = 0.2f, .blend3 = 0.3f, .blend05 = 0.05f, .blend08 = 0.8f,
+      .rate06 = 0.6f, .rate07 = 0.7f, .rate095 = 0.95f, .rate0225 = 0.225f, .rate01 = 0.1f, .rate05 = 0.5f, .kmh5 = 5.0f,
+      .kmh8 = 8.0f, .kmh11 = 11.0f, .kmh135 = 13.5f, .kmh1475 = 14.75f, .kmh16 = 16.0f, .kmh19 = 19.0f, .kmh22 = 22.0f,
+      .kmh25 = 25.0f, .kmh28 = 28.0f, .kmh60 = 60.0f, .kmh1000 = 1000.0f, .kmh95sq = 8100.0f, .dist1m5 = 1.5f, .dist11 = 1.1f,
+      .speed3600 = 3.6f, .speed2 = 2.0f, .speed4 = 4.0f, .ramp15 = 15.0f, .ramp6 = 6.0f, .ramp12 = 12.0f, .ramp45 = 0.45f,
+      .ramp65 = 0.65f, .ramp120 = 1.2f, .ramp85 = 0.85f, .blend04 = 0.4f, .neg45 = -45.0f, .cm100 = 100.0f, .foot035 = 0.35f,
+      .footNeg010 = -0.1f, .footNeg035 = -0.35f, .negHalf = -0.5f, .bias5 = -5.0f, .rampFloor = 1.1920928955078125e-07f,
+      .rampSlope = 0.15f, .turnP2 = 10.0f, .foxTime = 300.0f, .pct50 = 50.0f, .quota75 = 75.0f, .quota80 = 80.0f, .quota3 = 3.0f};
   // The constants the no-class branch, the two entries and the shared band/speed block read,
   // each the install's own value (the install-relations test checks the real ones).
   k.deg3375 = 33.75f;         // 0x1425cc688
@@ -389,22 +325,24 @@ pes::RunConstants SyntheticRun() {
 constexpr int32_t kSyntheticStyleBase = 0xe31;  // the synthetic style table's word i is this + i
 
 pes::RunTables SyntheticTables() {
-  pes::RunTables t{};
-  t.commandClass = {-1, 0, 1, 2, 3, -1, 0, 0};
-  t.bandRate = {0.15f, 0.30f, 0.60f, 1.00f};
-  t.rateLadder = {0.29f, 0.59f, 0.70f, 1.00f};
-  t.rateClass = {0, 1, 2, 3};
-  t.curveKnot = {0.1f, 0.3f, 0.6f};  // synthetic (the install's curve is read by LoadRunTables)
-  t.curveSpan = {0.2f, 0.3f, 0.4f};
-  t.curveBase = {2.0f, 4.0f, 6.0f};
-  t.curveSlope = {1.0f, 2.0f, 3.0f};
-  t.bucketColumn = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};
+  pes::RunTables t{.commandClass = {-1, 0, 1, 2, 3, -1, 0, 0}, .bandRate = {0.15f, 0.30f, 0.60f, 1.00f},
+      .rateLadder = {0.29f, 0.59f, 0.70f, 1.00f}, .rateClass = {0, 1, 2, 3}, .bucketColumn = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0},
+      .curveKnot = {0.1f, 0.3f, 0.6f},  // synthetic (the install's curve is read by LoadRunTables)
+      .curveSpan = {0.2f, 0.3f, 0.4f}, .curveBase = {2.0f, 4.0f, 6.0f}, .curveSlope = {1.0f, 2.0f, 3.0f}};
   // Distinct rows so an index swap changes the answer: row = kind + class*8.
   for (int i = 0; i < 32; ++i) t.stopRow[i] = 0x576 + i;
   for (int i = 0; i < 32; ++i) t.gotoRow[i] = 0x551 + i;
   for (int i = 0; i < 32; ++i) t.turnStopRow[i] = 0x58e + i;
   for (std::size_t i = 0; i < t.styleGroup.size(); ++i) t.styleGroup[i] = kSyntheticStyleBase + static_cast<int32_t>(i);
   return t;
+}
+
+// A host with the synthetic run constants and tables.
+SyntheticHost RunHost() {
+  SyntheticHost h;
+  h.runConstants = SyntheticRun();
+  h.runTables = SyntheticTables();
+  return h;
 }
 
 }  // namespace
@@ -609,9 +547,7 @@ void SetUpGotoRun(SyntheticHost& h, int clipFrame) {
   h.runConstants = SyntheticRun();
   h.runTables = SyntheticTables();
   h.stepConstants = SyntheticStep();
-  pes::RotRecord rot;
-  rot.start = 0;
-  rot.end = 30;
+  pes::RotRecord rot{.start = 0, .end = 30};
   h.record.rot.push_back(rot);
   h.currentClipFrames = clipFrame;
 }
@@ -625,15 +561,11 @@ TEST(GotoRun, TheReEntryReadsTheBodyTurnAndNeedsTheClipBeforeItsEnd) {
     SyntheticHost h;
     SetUpGotoRun(h, beforeEnd ? 5 : 60);
     pes::MoveReq req;
-    req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-    req.SetU(pes::moveword::kClassWord, 0u);
-    req.SetU(pes::moveword::kPrevClassWord, 0u);
-    req.SetU(pes::moveword::kLiveBucket, 1u);
-    req.SetF(pes::moveword::kFacing, 0.0f);
-    req.SetF(pes::moveword::kBodyDirection, 270.0f);  // 270 folds to -90 from the facing
-    req.SetF(pes::moveword::kTurn, -10.0f);
+    Set(req, {U(kCommandSpeedClass, 2u), U(kClassWord, 0u), U(kPrevClassWord, 0u), U(kLiveBucket, 1u), F(kFacing, 0.0f),
+              F(kBodyDirection, 270.0f),  // 270 folds to -90 from the facing
+              F(kTurn, -10.0f)});
     pes::movestep::GotoRun(h, req);
-    const bool requestedGotoRun = req.Flag(pes::moveword::kChangeState) && req.U(pes::moveword::kNextState) == uint32_t(pes::MoveState::kGotoRun);
+    const bool requestedGotoRun = req.Flag(kChangeState) && req.U(kNextState) == uint32_t(pes::MoveState::kGotoRun);
     EXPECT_EQ(requestedGotoRun, beforeEnd);
   }
 }
@@ -648,16 +580,12 @@ TEST(GotoRun, TheStopArmIsShutRightAfterIdleWhileTheSecondDwellRuns) {
     SetUpGotoRun(h, 5);
     h.previousState = static_cast<int>(afterIdle ? pes::MoveState::kIdle : pes::MoveState::kRunLoop);
     pes::MoveReq req;
-    req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-    req.SetU(pes::moveword::kClassWord, 2u);
-    req.SetU(pes::moveword::kLiveBucket, 1u);
-    req.SetF(pes::moveword::kFacing, 0.0f);
-    req.SetF(pes::moveword::kHeading, 90.0f);  // 90 degrees off the stamp (0)
-    req.SetF(pes::moveword::kDwellElapsed2, 0.0f);
-    req.SetF(pes::moveword::kDwellLimit2, 0.35f);
+    Set(req, {U(kCommandSpeedClass, 2u), U(kClassWord, 2u), U(kLiveBucket, 1u), F(kFacing, 0.0f),
+              F(kHeading, 90.0f),  // 90 degrees off the stamp (0)
+              F(kDwellElapsed2, 0.0f), F(kDwellLimit2, 0.35f)});
     pes::movestep::GotoRun(h, req);
-    const uint32_t next = req.U(pes::moveword::kNextState);
-    const bool stopped = req.Flag(pes::moveword::kChangeState) && (next == uint32_t(pes::MoveState::kIdle) || next == uint32_t(pes::MoveState::kStop));
+    const uint32_t next = req.U(kNextState);
+    const bool stopped = req.Flag(kChangeState) && (next == uint32_t(pes::MoveState::kIdle) || next == uint32_t(pes::MoveState::kStop));
     EXPECT_EQ(stopped, !afterIdle);
   }
 }
@@ -670,16 +598,13 @@ TEST(GotoRun, TheStopEntryClearsTheClassWordSoTheStopAnswersIdle) {
   SyntheticHost h;
   SetUpGotoRun(h, 5);
   pes::MoveReq req;
-  req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-  req.SetU(pes::moveword::kClassWord, 2u);  // the band GOTO_RUN left in word 0x1f
-  req.SetU(pes::moveword::kLiveBucket, 3u);
-  req.SetF(pes::moveword::kFacing, 0.0f);
-  req.SetF(pes::moveword::kHeading, 90.0f);  // 90 degrees: past the 56.25-degree stop bearing
+  Set(req, {U(kCommandSpeedClass, 2u), U(kClassWord, 2u),  // the band GOTO_RUN left in word 0x1f
+            U(kLiveBucket, 3u), F(kFacing, 0.0f), F(kHeading, 90.0f)});  // 90 degrees: past the 56.25-degree stop bearing
   pes::movestep::GotoRun(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kClassWord), 0u);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kStopSpeedWord), 5.0f);
-  EXPECT_EQ(req.U(pes::moveword::kPrevBucket), 3u);
-  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kIdle));
+  EXPECT_EQ(req.U(kClassWord), 0u);
+  EXPECT_FLOAT_EQ(req.F(kStopSpeedWord), 5.0f);
+  EXPECT_EQ(req.U(kPrevBucket), 3u);
+  EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kIdle));
 }
 
 // 0x1406bec79: the run entry at the end of the clip. With the clip past its end, a command class above 2 and the previous band
@@ -690,19 +615,15 @@ TEST(GotoRun, TheRunEntryAtTheClipsEndRequestsRunLoopAfterTheSecondRootFacingSte
   SetUpGotoRun(h, 60);
   for (int i = 0; i < 64; ++i) h.runTables.styleGroup[i] = 0x100 + i;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetU(pes::moveword::kClassWord, 0u);
-  req.SetU(pes::moveword::kPrevClassWord, 0u);
-  req.SetU(pes::moveword::kLiveBucket, 1u);
-  req.SetF(pes::moveword::kFacing, 0.0f);
-  req.SetF(pes::moveword::kHeading, 10.0f);
+  Set(req, {U(kCommandSpeedClass, 3u), U(kClassWord, 0u), U(kPrevClassWord, 0u), U(kLiveBucket, 1u), F(kFacing, 0.0f),
+            F(kHeading, 10.0f)});
   pes::movestep::GotoRun(h, req);
   EXPECT_EQ(h.issues, 0) << "the run entry issues nothing; the dispatcher's tail issues the clip";
-  EXPECT_EQ(req.U(pes::moveword::kRootFacing) & 0xffu, 1u);
-  EXPECT_TRUE(req.Flag(pes::moveword::kChangeState));
-  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kRunLoop));
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellLimit), 0.1f);
-  const float rate = req.F(pes::moveword::kRate);
+  EXPECT_EQ(req.U(kRootFacing) & 0xffu, 1u);
+  EXPECT_TRUE(req.Flag(kChangeState));
+  EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kRunLoop));
+  EXPECT_FLOAT_EQ(req.F(kDwellLimit), 0.1f);
+  const float rate = req.F(kRate);
   EXPECT_GE(rate, 0.0f);
   EXPECT_LE(rate, h.rateCeiling);
 }
@@ -711,18 +632,14 @@ TEST(GotoRun, TheRunEntryAtTheClipsEndRequestsRunLoopAfterTheSecondRootFacingSte
 // class-rate flag the rate is the class's band rate, so classes 0 to 2 reach bands 0 to 2 in turn.
 TEST(RunEntry, TheMotionRowIsTheStyleRowAtTheRateBand) {
   for (uint32_t cls = 0; cls <= 2; ++cls) {
-    SyntheticHost h;
-    h.runConstants = SyntheticRun();
-    h.runTables = SyntheticTables();
+    SyntheticHost h = RunHost();
     for (int i = 0; i < 64; ++i) h.runTables.styleGroup[i] = 0x100 + i;
     pes::MoveReq req;
-    req.SetU(pes::moveword::kCommandSpeedClass, cls);
-    req.SetByte(pes::moveword::kUseClassRate, 1);
-    req.SetU(pes::moveword::kKind, 2u);
+    Set(req, {U(kCommandSpeedClass, cls), B(kUseClassRate, 1), U(kKind, 2u)});
     pes::movestep::EnterRun(h, req, 0, false);
-    const float rate = req.F(pes::moveword::kRate);
+    const float rate = req.F(kRate);
     const int band = rate < h.runConstants.rate0225 ? 0 : (rate < h.runConstants.blend04 ? 1 : (rate < h.runConstants.rate07 ? 2 : 3));
-    EXPECT_EQ(req.U(pes::moveword::kMotion), uint32_t(h.runTables.styleGroup[req.U(pes::moveword::kParamState) * 4 + band]))
+    EXPECT_EQ(req.U(kMotion), uint32_t(h.runTables.styleGroup[req.U(kParamState) * 4 + band]))
         << "class " << cls;
   }
 }
@@ -742,66 +659,40 @@ TEST(RunEntry, TheMotionRowIsTheStyleRowAtTheRateBand) {
 // FUN_1406c9e20's rate tail: the word is lowered by 0.05, and the MAXSS keeps the larger of
 // the two, so a word already at 0.3 stays at 0.3.
 TEST(Stop, LowersTheRateWordByFiftyMillisecondsAndKeepsItsFloor) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kTurn, 2.0f),
+            F(kFacingError, 2.0f)});
   // A starting rate of 0.5: the arithmetic gives 0.45, and PES's MAXSS keeps the larger of
   // the two, so a word already at 0.3 stays at 0.3 and a word below it is lowered by 0.05.
-  req.SetF(pes::moveword::kRate, 0.50f);
-  req.SetF(pes::moveword::kDwellElapsed, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit, 0.05f);
-  req.SetF(pes::moveword::kDwellElapsed2, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit2, 0.2f);
+  Set(req, {F(kRate, 0.50f), F(kDwellElapsed, 1.0f), F(kDwellLimit, 0.05f), F(kDwellElapsed2, 1.0f), F(kDwellLimit2, 0.2f)});
   pes::movestep::Stop(h, req);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kRate), 0.45f);
+  EXPECT_FLOAT_EQ(req.F(kRate), 0.45f);
 }
 
 // The rate word's arithmetic (arm A of FUN_1406c9e20): PES's own sequence is the single
 // SUBSS `word - 0.05`; the compare `word > word - 0.05` always holds, so the 0.3
 // substitution the decompile shows is dead code in the shipped binary.
 TEST(Stop, FloorsTheRateWordAtThirtyCentiWhenTheWordIsAlreadyThere) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kRate, 0.30f);
-  req.SetF(pes::moveword::kDwellElapsed, 0.0f);
-  req.SetF(pes::moveword::kDwellLimit, 0.05f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f),
+            F(kRate, 0.30f), F(kDwellElapsed, 0.0f), F(kDwellLimit, 0.05f)});
   pes::movestep::Stop(h, req);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kRate), 0.25f);
+  EXPECT_FLOAT_EQ(req.F(kRate), 0.25f);
 }
 
 // The re-plan arm (B): the turn-lock words set, the band below 3, the ground speed under
 // 16 km/h and the stay decision true, with the precise flag clear, re-plan into GOTO_RUN.
 TEST(Stop, RePlansIntoGotoRunWhenTheTurnLockWordsAreSetAndTheStayDecisionHolds) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetU(pes::moveword::kRateBand, 2u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u), U(kRateBand, 2u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kTurn, 2.0f),
+            F(kFacingError, 2.0f)});
   // The turn-lock bytes 0x3d, 0x3e and 0x3f (stop_dec.c:64-66): one of them set is enough for the arm.
-  req.SetByte(pes::moveword::kAngle3d, 1);
+  req.SetByte(kAngle3d, 1);
   // The ground speed under 16 km/h: the host's last-tick displacement stays zero.
   h.currentKmh = 0.0f;
   pes::probe::Reset();
@@ -810,31 +701,23 @@ TEST(Stop, RePlansIntoGotoRunWhenTheTurnLockWordsAreSetAndTheStayDecisionHolds) 
   // The exit is the GOTO_RUN re-plan: the entry writes the state word 7 (ACCELERATE) and
   // issues its motion, so the test checks that the arm was taken rather than the words a
   // different exit would leave.
-  EXPECT_EQ(req.U(pes::moveword::kNextState), 7u);
-  EXPECT_TRUE(req.Flag(pes::moveword::kChangeState));
+  EXPECT_EQ(req.U(kNextState), 7u);
+  EXPECT_TRUE(req.Flag(kChangeState));
   EXPECT_GE(pes::probe::stayCalls, 1);
 }
 
 // stop_dec.c:64-66: the STOP pre-empt reads the low bytes of words 0x3d, 0x3e and 0x3f, not the words. Ticks of 256 have a zero
 // low byte, so the pre-empt does not fire and the re-plan into GOTO_RUN is not taken.
 TEST(Stop, ATurnLockTicksWordWithAZeroLowByteDoesNotPreemptTheStop) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetU(pes::moveword::kRateBand, 2u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetU(pes::moveword::kTurnFrames, 256u);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u), U(kRateBand, 2u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kTurn, 2.0f),
+            F(kFacingError, 2.0f), U(kTurnFrames, 256u)});
   h.currentKmh = 0.0f;
   pes::probe::Reset();
   pes::probe::stayAnswer = true;
   pes::movestep::Stop(h, req);
-  EXPECT_NE(req.U(pes::moveword::kNextState), 7u);
+  EXPECT_NE(req.U(kNextState), 7u);
 }
 
 // The same arm's speed gate: with the ground speed at or above 16 km/h the re-plan does not
@@ -842,32 +725,22 @@ TEST(Stop, ATurnLockTicksWordWithAZeroLowByteDoesNotPreemptTheStop) {
 // displacement drives PES's own ground-speed compute (`ticks * 60 * 60 / 1000 * |disp|`,
 // 194.4 km/h per metre at 54 ticks).
 TEST(Stop, KeepsTheTickWhenTheGroundSpeedIsAtOrAboveSixteen) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.positions[1][0] = 1.0f;  // 194.4 km/h at 54 ticks
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetU(pes::moveword::kRateBand, 2u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 150.0f);  // 140 degrees: the turn block idles
-  req.SetF(pes::moveword::kTurn, 140.0f);
-  req.SetF(pes::moveword::kFacingError, 140.0f);
-  req.SetByte(pes::moveword::kAngle3d, 1);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u), U(kRateBand, 2u), F(kFacing, 10.0f),
+            F(kHeading, 150.0f),  // 140 degrees: the turn block idles
+            F(kTurn, 140.0f), F(kFacingError, 140.0f), B(kAngle3d, 1)});
   // The first dwell past its limit, so the tick reaches the IDLE arm rather than the turn
   // block's re-plans.
-  req.SetF(pes::moveword::kDwellElapsed, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit, 0.05f);
-  req.SetF(pes::moveword::kDwellElapsed2, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit2, 0.05f);
+  Set(req, {F(kDwellElapsed, 1.0f), F(kDwellLimit, 0.05f), F(kDwellElapsed2, 1.0f), F(kDwellLimit2, 0.05f)});
   pes::probe::Reset();
   pes::probe::stayAnswer = false;
   pes::movestep::Stop(h, req);
   // The re-plan arm is not taken (the ground speed is at or above 16 km/h): the turn block
   // idles at a bearing of 140 degrees and the IDLE arm's state word is requested instead.
-  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kIdle));
+  EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kIdle));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -892,41 +765,28 @@ TEST(Stop, KeepsTheTickWhenTheGroundSpeedIsAtOrAboveSixteen) {
 // falls to the state-word arm, whose observable writes are the rate tail, the band words
 // and the ISSUED motion.
 TEST(Accelerate, RewritesTheClassAndBandWordsWhenTheClassIsNotBelowOne) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;  // a turn-family motion, not the 0xbe0 clip
   h.currentClipFrames = 2;  // the frame gate is `hitTotal+1 <= liveFrame < ticks*6/60 + 0.5`
   h.rateCeiling = 1.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);  // at 1: arm 4's gate fails
-  req.SetU(pes::moveword::kRateBand, 0u);
-  req.SetU(pes::moveword::kMoveBucket, 0u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 70.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u),  // at 1: arm 4's gate fails
+            U(kRateBand, 0u), U(kMoveBucket, 0u), F(kFacing, 10.0f), F(kHeading, 70.0f)});
   // The turn bearing is word 0x18 against word 1; 130 - 70 = 60 degrees is past the 56.25
   // pre-empt gate.
-  req.SetF(pes::moveword::kRecordStampB, 130.0f);
-  req.SetF(pes::moveword::kLookHeading, 130.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit, 1.0f);
-  req.SetF(pes::moveword::kDwellElapsed, 0.0f);
+  Set(req, {F(kRecordStampB, 130.0f), F(kLookHeading, 130.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f),
+            F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.0f)});
   pes::probe::Reset();
   pes::movestep::Accelerate(h, req);
   // Arm B's class/speed block writes the class/band words and re-plans through the run
   // entry FUN_1406d2030, whose transition is state 3 (RUN_LOOP). PES's own EnterRun writes
   // the request words; the motion is issued by the dispatcher's tail, so no Issue call is
   // expected here.
-  EXPECT_TRUE(req.Flag(pes::moveword::kChangeState));
-  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kRunLoop));
-  EXPECT_EQ(req.U(pes::moveword::kBandTarget), 0u);
-  EXPECT_LE(req.U(pes::moveword::kRateBand), 2u);
+  EXPECT_TRUE(req.Flag(kChangeState));
+  EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kRunLoop));
+  EXPECT_EQ(req.U(kBandTarget), 0u);
+  EXPECT_LE(req.U(kRateBand), 2u);
 }
 
 // Arm B's class-3 gate: with the turn bearing under 56.25 degrees the class/speed block is
@@ -934,9 +794,7 @@ TEST(Accelerate, RewritesTheClassAndBandWordsWhenTheClassIsNotBelowOne) {
 // and class 3. When those hold the ground-speed ladder's class 2 is written and
 // RUN_TURN_RUN is entered.
 TEST(Accelerate, TakesTheRunTurnRunEntryThroughTheClassThreeGate) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 2;
@@ -945,55 +803,41 @@ TEST(Accelerate, TakesTheRunTurnRunEntryThroughTheClassThreeGate) {
   h.record.rot.push_back(rot);
   h.rateCeiling = 1.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 70.0f);
-  req.SetF(pes::moveword::kRecordStampB, 75.0f);  // a 5-degree turn bearing: under 56.25
-  req.SetF(pes::moveword::kLookHeading, 0.0f);
-  req.SetF(pes::moveword::kLookDelta, 100.0f);  // word 5's bearing past 90 degrees
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit, 1.0f);
-  req.SetF(pes::moveword::kDwellElapsed, 0.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 3u), U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 70.0f),
+            F(kRecordStampB, 75.0f),  // a 5-degree turn bearing: under 56.25
+            F(kLookHeading, 0.0f), F(kLookDelta, 100.0f),  // word 5's bearing past 90 degrees
+            F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), F(kDwellLimit, 1.0f),
+            F(kDwellElapsed, 0.0f)});
   pes::probe::Reset();
   pes::movestep::Accelerate(h, req);
   // The ground-speed ladder gives class 0 at zero ground speed, with band 0 and 5 km/h.
-  EXPECT_EQ(req.U(pes::moveword::kRateBand), 0u);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kStopSpeedWord), 5.0f);  // PES writes the speed word 0x1d (lines 241-243)
+  EXPECT_EQ(req.U(kRateBand), 0u);
+  EXPECT_FLOAT_EQ(req.F(kStopSpeedWord), 5.0f);  // PES writes the speed word 0x1d (lines 241-243)
   EXPECT_GE(pes::probe::runTurnRunCalls, 1);
 }
 
 // PES 710-714: the blend exit takes the band word from the interface (vt+0x68) and the speed word from its km/h (vt+0x48)
 // times 3.6, not from the 4-tick sample. The sample is at rest here, so a sample-derived band would read 0.
 TEST(Accelerate, TheBlendExitTakesTheBandAndSpeedWordsFromTheInterface) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 5;  // no record: the blend is 0 frames, so the clip has passed it
   h.commandClass = 2;
   h.commandKmh = 10.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 2u);  // level with the band: no flag
-  req.SetU(pes::moveword::kRateBand, 2u);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 2u),  // level with the band: no flag
+            U(kRateBand, 2u)});
   pes::movestep::Accelerate(h, req);
   // PES 716-717: the exit runs the run entry, which requests RUN_LOOP; the run clip is issued on the loop's next tick.
-  EXPECT_EQ(req.U(pes::moveword::kNextState), static_cast<uint32_t>(pes::MoveState::kRunLoop));
-  EXPECT_EQ(req.U(pes::moveword::kRateBand), 2u);
-  EXPECT_NEAR(req.F(pes::moveword::kStopSpeedWord), 36.0f, 1e-4f);
+  EXPECT_EQ(req.U(kNextState), static_cast<uint32_t>(pes::MoveState::kRunLoop));
+  EXPECT_EQ(req.U(kRateBand), 2u);
+  EXPECT_NEAR(req.F(kStopSpeedWord), 36.0f, 1e-4f);
 }
 
 // PES 718-745: the band-three clamp runs after the issue. At a sample speed between 16 and 28 km/h, with band 3 and a
 // motion other than 0xbde/0xbe1, the rate is (ceiling + 0.6) / 2, which is 0.8 at a ceiling of 1.
 TEST(Accelerate, TheBandThreeClampSetsTheRateFromTheCeilingAtMidSpeed) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 5;
   h.rateCeiling = 1.0f;
@@ -1001,37 +845,29 @@ TEST(Accelerate, TheBandThreeClampSetsTheRateFromTheCeilingAtMidSpeed) {
   h.commandKmh = 19.0f;
   h.positions[4][0] = 0.1f;  // the 4-tick sample: 194.4 * 0.1 = 19.4 km/h
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetU(pes::moveword::kRateBand, 3u);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 3u), U(kRateBand, 3u)});
   pes::movestep::Accelerate(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kRateBand), 3u);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kRate), (h.rateCeiling + h.runConstants.rate06) * h.runConstants.half);
+  EXPECT_EQ(req.U(kRateBand), 3u);
+  EXPECT_FLOAT_EQ(req.F(kRate), (h.rateCeiling + h.runConstants.rate06) * h.runConstants.half);
 }
 
 // PES 584-588: the flag arm re-plans into GOTO_RUN when the band is 0 and the command class is above 1. Kind 3 keeps the
 // GOTO_RUN entry of PES 432 from taking the tick first, so this is the flag arm's own exit.
 TEST(Accelerate, TheFlagArmReplansIntoGotoRunAtBandZeroWithAClassAboveOne) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 5;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 3u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-  req.SetU(pes::moveword::kRateBand, 0u);
+  Set(req, {U(kKind, 3u), U(kCommandSpeedClass, 2u), U(kRateBand, 0u)});
   pes::movestep::Accelerate(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kGotoRun));
-  EXPECT_TRUE(req.Flag(pes::moveword::kChangeState));
+  EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kGotoRun));
+  EXPECT_TRUE(req.Flag(kChangeState));
 }
 
 // PES 580-581 and 668: the flag arm's flag ends the clip before its blend has passed. Zero cancel frames put hit1 at the
 // frame, so the flag arm runs; the command class (1) below the band (2) sets the flag, and the exit issues the clip.
 TEST(Accelerate, AFlaggedClipEndsBeforeItsBlendPasses) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 0;
   h.record.blend = {100};
@@ -1039,13 +875,11 @@ TEST(Accelerate, AFlaggedClipEndsBeforeItsBlendPasses) {
   h.commandClass = 1;
   h.commandKmh = 10.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetU(pes::moveword::kRateBand, 2u);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u), U(kRateBand, 2u)});
   pes::movestep::Accelerate(h, req);
   // PES 716-717: the exit runs the run entry, which requests RUN_LOOP; the run clip is issued on the loop's next tick.
-  EXPECT_EQ(req.U(pes::moveword::kNextState), static_cast<uint32_t>(pes::MoveState::kRunLoop));
-  EXPECT_EQ(req.U(pes::moveword::kRateBand), 1u);
+  EXPECT_EQ(req.U(kNextState), static_cast<uint32_t>(pes::MoveState::kRunLoop));
+  EXPECT_EQ(req.U(kRateBand), 1u);
 }
 
 // Arm H (PES 457-571): the trigger, the yaw step and the stamp words. Each test is set so the port's current answer differs
@@ -1066,12 +900,9 @@ static void ArmHSetUp(SyntheticHost& h) {
 
 static pes::MoveReq ArmHRequest(float heading) {
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-  req.SetU(pes::moveword::kRateBand, 2u);
-  req.SetF(pes::moveword::kHeading, heading);
-  req.SetF(pes::moveword::kRecordStampB, heading);  // the turn is zero
-  req.SetF(pes::moveword::kLookHeading, heading);   // the look is zero
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 2u), U(kRateBand, 2u), F(kHeading, heading),
+            F(kRecordStampB, heading),  // the turn is zero
+            F(kLookHeading, heading)});  // the look is zero
   return req;
 }
 
@@ -1083,7 +914,7 @@ TEST(ArmH, TheFacingIsThePlayersOwnFacingNotWordTwo) {
   h.facingDeg = 30.0f;
   pes::MoveReq req = ArmHRequest(60.0f);
   pes::movestep::Accelerate(h, req);
-  EXPECT_NEAR(req.F(pes::moveword::kRootFacingAngle), 32.5f, 1e-3f);
+  EXPECT_NEAR(req.F(kRootFacingAngle), 32.5f, 1e-3f);
 }
 
 // PES 487-495: a delta past 180 degrees in either direction wraps once by 360. -250 wraps to +110, which is inside the gate.
@@ -1093,7 +924,7 @@ TEST(ArmH, ANegativeDeltaPastMinus180WrapsOnItsMagnitude) {
   h.facingDeg = 260.0f;
   pes::MoveReq req = ArmHRequest(10.0f);
   pes::movestep::Accelerate(h, req);
-  EXPECT_NEAR(req.F(pes::moveword::kRootFacingAngle), 262.5f, 1e-3f);
+  EXPECT_NEAR(req.F(kRootFacingAngle), 262.5f, 1e-3f);
 }
 
 // PES 497-498: the rate branch runs while the wrapped delta is under 112.5 degrees, not under 90.
@@ -1102,7 +933,7 @@ TEST(ArmH, TheRateBranchRunsUnderOneHundredTwelveAndAHalfDegrees) {
   ArmHSetUp(h);
   pes::MoveReq req = ArmHRequest(100.0f);
   pes::movestep::Accelerate(h, req);
-  EXPECT_NEAR(req.F(pes::moveword::kRootFacingAngle), 2.5f, 1e-3f);
+  EXPECT_NEAR(req.F(kRootFacingAngle), 2.5f, 1e-3f);
 }
 
 // PES 561-562 (VA 0x6bc50b): the stamp word is 0x18, written with the new heading once the remain has passed. The port wrote 0x19.
@@ -1112,8 +943,8 @@ TEST(ArmH, TheStampWordIsEighteenAndTakesTheNewHeading) {
   h.facingDeg = 30.0f;
   pes::MoveReq req = ArmHRequest(60.0f);
   pes::movestep::Accelerate(h, req);
-  EXPECT_NEAR(req.F(pes::moveword::kRecordStampB), 32.5f, 1e-3f);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kRecordStampC), 0.0f);
+  EXPECT_NEAR(req.F(kRecordStampB), 32.5f, 1e-3f);
+  EXPECT_FLOAT_EQ(req.F(kRecordStampC), 0.0f);
 }
 
 // PES 460 (VA 0x6bc2cb): the re-orient byte at word 0x3c clears when the trigger runs. The port cleared word 0x3f.
@@ -1122,9 +953,9 @@ TEST(ArmH, TheReorientByteAtWordThreeCClearsWhenTheTriggerRuns) {
   ArmHSetUp(h);
   h.facingDeg = 30.0f;
   pes::MoveReq req = ArmHRequest(60.0f);
-  req.SetByte(pes::moveword::kReorientFlag, 1);
+  req.SetByte(kReorientFlag, 1);
   pes::movestep::Accelerate(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kReorientFlag) & 0xffu, 0u);
+  EXPECT_EQ(req.U(kReorientFlag) & 0xffu, 0u);
 }
 
 // PES 443-459: the trigger's second clause takes the mid tick ((remain + total) / 2), the turn's magnitude (fVar27) and the body
@@ -1132,18 +963,16 @@ TEST(ArmH, TheReorientByteAtWordThreeCClearsWhenTheTriggerRuns) {
 TEST(ArmH, TheMidTickAndTheTriggerBearingsAreTheRemainAndTheTurnAndBodyError) {
   SyntheticHost h;
   ArmHSetUp(h);
-  pes::RotRecord rot;
-  rot.start = 0;
-  rot.end = 10;    // 18 ticks
-  rot.offset = 1;  // a signed hit, so clause 3 does not fire
+  pes::RotRecord rot{.offset = 1,  // a signed hit, so clause 3 does not fire
+      .start = 0, .end = 10};  // 18 ticks
   h.record.rot = {rot};
   h.record.blend = {4};  // 7 ticks: the remain
   h.record.cancel = {0, 0, 0};
   pes::MoveReq req = ArmHRequest(10.0f);
-  req.SetF(pes::moveword::kRecordStampB, 40.0f);  // turn 30 against heading 10
-  req.SetF(pes::moveword::kLookHeading, 40.0f);   // look 0
+  Set(req, {F(kRecordStampB, 40.0f),  // turn 30 against heading 10
+            F(kLookHeading, 40.0f)});  // look 0
   pes::movestep::Accelerate(h, req);
-  EXPECT_NEAR(req.F(pes::moveword::kRootFacingAngle), 180.0f / 54.0f, 1e-3f);
+  EXPECT_NEAR(req.F(kRootFacingAngle), 180.0f / 54.0f, 1e-3f);
 }
 
 // PES 573-577: the flag arm's gate is the body error (fVar25) under 45 degrees, not the turn. A turn of 50 with a level body still
@@ -1155,11 +984,11 @@ TEST(ArmH, TheFlagArmGateIsTheBodyErrorNotTheTurn) {
   h.record.cancel = {0, 0, 0};
   h.commandClass = 1;
   pes::MoveReq req = ArmHRequest(0.0f);
-  req.SetF(pes::moveword::kRecordStampB, 50.0f);  // turn 50
-  req.SetF(pes::moveword::kLookHeading, 50.0f);   // look 0
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
+  Set(req, {F(kRecordStampB, 50.0f),  // turn 50
+            F(kLookHeading, 50.0f),  // look 0
+            U(kCommandSpeedClass, 1u)});
   pes::movestep::Accelerate(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kNextState), static_cast<uint32_t>(pes::MoveState::kRunLoop)) << "the flag ends the clip, so its exit requests the run loop";
+  EXPECT_EQ(req.U(kNextState), static_cast<uint32_t>(pes::MoveState::kRunLoop)) << "the flag ends the clip, so its exit requests the run loop";
 }
 
 // PES 599-604: the flag's second clause is 67.5 degrees against the turn (fVar27), not the look. A turn of 70 with a level look
@@ -1170,12 +999,12 @@ TEST(ArmH, TheFlagArmTurnClauseReadsTheTurnNotTheLook) {
   h.record.blend = {100};
   h.record.cancel = {0, 0};  // hit 2 falls back to the blend, so theta is 78.75
   pes::MoveReq req = ArmHRequest(0.0f);
-  req.SetF(pes::moveword::kRecordStampB, 70.0f);  // turn 70
-  req.SetF(pes::moveword::kLookHeading, 70.0f);   // look 0
-  req.SetF(pes::moveword::kTurn, 30.0f);          // the first clause: 30 is not under the 22.5 span
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
+  Set(req, {F(kRecordStampB, 70.0f),  // turn 70
+            F(kLookHeading, 70.0f),  // look 0
+            F(kTurn, 30.0f),  // the first clause: 30 is not under the 22.5 span
+            U(kCommandSpeedClass, 3u)});
   pes::movestep::Accelerate(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kNextState), static_cast<uint32_t>(pes::MoveState::kRunLoop)) << "the flag ends the clip, so its exit requests the run loop";
+  EXPECT_EQ(req.U(kNextState), static_cast<uint32_t>(pes::MoveState::kRunLoop)) << "the flag ends the clip, so its exit requests the run loop";
 }
 
 // PES 443-455: the 0xbe4-0xbe9 motions take the remain as their mid, not (remain + total) / 2. The remain is 7 ticks, so the mid is
@@ -1184,18 +1013,15 @@ TEST(ArmH, TheBodyMotionFamilyTakesTheRemainAsItsMid) {
   SyntheticHost h;
   ArmHSetUp(h);
   h.currentMotion = 0xbe4;
-  pes::RotRecord rot;
-  rot.start = 0;
-  rot.end = 5;  // 9 ticks
-  rot.offset = 1;
+  pes::RotRecord rot{.offset = 1, .start = 0, .end = 5};  // 9 ticks
   h.record.rot = {rot};
   h.record.blend = {4};  // 7 ticks: the remain
   h.record.cancel = {0, 0, 0};
   pes::MoveReq req = ArmHRequest(10.0f);
-  req.SetF(pes::moveword::kRecordStampB, 40.0f);  // turn 30
-  req.SetF(pes::moveword::kLookHeading, 10.0f);   // look 30
+  Set(req, {F(kRecordStampB, 40.0f),  // turn 30
+            F(kLookHeading, 10.0f)});  // look 30
   pes::movestep::Accelerate(h, req);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kRootFacingAngle), 0.0f);
+  EXPECT_FLOAT_EQ(req.F(kRootFacingAngle), 0.0f);
 }
 
 // PES 272-274: bVar22 is the remain passed or the body error under 45 degrees (fVar25), not the turn. A turn of 80 with a level
@@ -1203,18 +1029,15 @@ TEST(ArmH, TheBodyMotionFamilyTakesTheRemainAsItsMid) {
 TEST(ArmH, TheSharedBandBlockTakesALargeTurnWithALevelBody) {
   SyntheticHost h;
   ArmHSetUp(h);
-  pes::RotRecord rot;
-  rot.start = 0;
-  rot.end = 100;
-  rot.offset = 1;
+  pes::RotRecord rot{.offset = 1, .start = 0, .end = 100};
   h.record.rot = {rot};
   h.record.blend = {100};
   h.record.cancel = {0, 0, 0};
   pes::MoveReq req = ArmHRequest(0.0f);
-  req.SetF(pes::moveword::kRecordStampB, 80.0f);  // turn 80, past the 45 theta
-  req.SetF(pes::moveword::kLookHeading, 80.0f);   // look 0
+  Set(req, {F(kRecordStampB, 80.0f),  // turn 80, past the 45 theta
+            F(kLookHeading, 80.0f)});  // look 0
   pes::movestep::Accelerate(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kRunLoop))
+  EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kRunLoop))
       << "the shared band block re-plans through the run entry, which is RUN_LOOP";
 }
 
@@ -1228,7 +1051,7 @@ TEST(ArmH, TheRateIsSixtySevenAndAHalfWhenTheGroundSpeedIsPastNineteen) {
   pes::MoveReq req = ArmHRequest(60.0f);
   pes::movestep::Accelerate(h, req);
   // The rate is 67.5 / 54 = 1.25 a tick; the delta is 30, so the heading is 31.25.
-  EXPECT_NEAR(req.F(pes::moveword::kRootFacingAngle), 31.25f, 1e-3f);
+  EXPECT_NEAR(req.F(kRootFacingAngle), 31.25f, 1e-3f);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1241,10 +1064,7 @@ static void LockSetUp(SyntheticHost& h, int offset, int blend, int live) {
   h.currentMotion = 0x8bb;
   h.currentClipFrames = live;
   h.commandClass = 2;
-  pes::RotRecord rot;
-  rot.start = 0;
-  rot.end = 20;
-  rot.offset = offset;
+  pes::RotRecord rot{.offset = offset, .start = 0, .end = 20};
   h.record.rot = {rot};
   h.record.blend = {blend};
   h.record.cancel = {0, 0, 0};
@@ -1254,14 +1074,8 @@ static void LockSetUp(SyntheticHost& h, int offset, int blend, int live) {
 // heading and the body with the facing, so the look and body errors are zero.
 static pes::MoveReq LockRequest(float stamp, float heading, float facing) {
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-  req.SetU(pes::moveword::kRateBand, 2u);
-  req.SetF(pes::moveword::kRecordStampB, stamp);
-  req.SetF(pes::moveword::kHeading, heading);
-  req.SetF(pes::moveword::kFacing, facing);
-  req.SetF(pes::moveword::kLookHeading, heading);
-  req.SetF(pes::moveword::kBodyDirection, facing);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 2u), U(kRateBand, 2u), F(kRecordStampB, stamp), F(kHeading, heading),
+            F(kFacing, facing), F(kLookHeading, heading), F(kBodyDirection, facing)});
   return req;
 }
 
@@ -1275,10 +1089,10 @@ TEST(TurnLock, TheLockHeadingStepsTheStampTowardTheHeadingByAtMostTwentyTwoAndAH
   LockSetUp(h, 1, 8, 5);
   pes::MoveReq req = LockRequest(60.0f, 0.0f, 0.0f);
   pes::movestep::Accelerate(h, req);
-  EXPECT_NEAR(req.F(pes::moveword::kAngle3d), 37.5f, 1e-3f);
-  EXPECT_NEAR(req.F(pes::moveword::kRecordStampB), 37.5f, 1e-3f);
-  EXPECT_EQ(req.U(pes::moveword::kReorientFlag) & 0xffu, 1u);
-  EXPECT_EQ(req.U(pes::moveword::kTurnFrames), 9u);  // a 14-tick remain less the live frame 5, plus the half
+  EXPECT_NEAR(req.F(kAngle3d), 37.5f, 1e-3f);
+  EXPECT_NEAR(req.F(kRecordStampB), 37.5f, 1e-3f);
+  EXPECT_EQ(req.U(kReorientFlag) & 0xffu, 1u);
+  EXPECT_EQ(req.U(kTurnFrames), 9u);  // a 14-tick remain less the live frame 5, plus the half
   EXPECT_NEAR(h.f0bec, 37.5f, 1e-3f);
 }
 
@@ -1294,7 +1108,7 @@ TEST(TurnLock, TheDecelerateDivisorIsOneBelowThePointEightFiveFloorAndTheRecordR
     pes::movestep::Decelerate(h, req);
     const int end = h.ClipTicks(pes::ClipReader::kRotEnd, 0x8bb, 1.0f, 0);
     const float divisor = rate < 0.85f ? 1.0f : rate;
-    EXPECT_EQ(req.U(pes::moveword::kTurnFrames), uint32_t(float(end - 5) / divisor + 0.5f)) << "rate " << rate;
+    EXPECT_EQ(req.U(kTurnFrames), uint32_t(float(end - 5) / divisor + 0.5f)) << "rate " << rate;
   }
 }
 
@@ -1304,7 +1118,7 @@ TEST(TurnLock, ANinetyDegreeTurnLocksOnTheStampItself) {
   LockSetUp(h, 1, 8, 5);
   pes::MoveReq req = LockRequest(150.0f, 0.0f, 150.0f);
   pes::movestep::Accelerate(h, req);
-  EXPECT_NEAR(req.F(pes::moveword::kAngle3d), 150.0f, 1e-3f);
+  EXPECT_NEAR(req.F(kAngle3d), 150.0f, 1e-3f);
 }
 
 // PES 164-167: the lock needs the facing error against the lock heading under 45 degrees a tick. The remain is 5 and the live
@@ -1314,8 +1128,8 @@ TEST(TurnLock, TheLockGateIsTheFacingErrorPerTickNotTheTurn) {
   LockSetUp(h, 1, 3, 2);
   pes::MoveReq req = LockRequest(0.0f, 0.0f, 150.0f);
   pes::movestep::Accelerate(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kAngle3d), 0u);
-  EXPECT_EQ(req.U(pes::moveword::kReorientFlag) & 0xffu, 0u);
+  EXPECT_EQ(req.U(kAngle3d), 0u);
+  EXPECT_EQ(req.U(kReorientFlag) & 0xffu, 0u);
 }
 
 // PES 173-190: past a 90-degree offset, byte 0x3f becomes 1 when the offset's sign differs from the facing error's and the error
@@ -1326,7 +1140,7 @@ TEST(TurnLock, TheDirectionByteFollowsTheFacingErrorAgainstTheOffsetSign) {
   LockSetUp(h, 120, 6, 5);
   pes::MoveReq req = LockRequest(0.0f, 0.0f, 30.0f);
   pes::movestep::Accelerate(h, req);
-  EXPECT_TRUE(req.Flag(pes::moveword::kMirrorFlag));
+  EXPECT_TRUE(req.Flag(kMirrorFlag));
 }
 
 // PES 195-199: the bearings read the stamp the lock wrote. The stamp 60 steps to 37.5, toward the heading 0; the turn after the
@@ -1336,44 +1150,33 @@ TEST(TurnLock, TheBearingsAfterTheLockReadTheStampTheLockWrote) {
   LockSetUp(h, 1, 8, 5);
   pes::MoveReq req = LockRequest(60.0f, 0.0f, 37.5f);
   pes::movestep::Accelerate(h, req);
-  EXPECT_NE(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kRunLoop));
+  EXPECT_NE(req.U(kNextState), uint32_t(pes::MoveState::kRunLoop));
 }
 
 // The IDLE arm (E): a stop whose first dwell is still below its scaled limit (the turn is
 // small so the ramp is 0 and the gate is `dwellElapsed < 0`) goes to the IDLE arm; with the
 // bucket 0 and the stay decision false it issues the idle row.
 TEST(Stop, IssuesTheIdleRowWhenTheDwellHasElapsedAndTheBucketIsStraightAhead) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.percent = false;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetU(pes::moveword::kRateBand, 2u);  // band 2: the dwell scale is 0.8
-  req.SetU(pes::moveword::kMoveBucket, 0u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u), U(kRateBand, 2u),  // band 2: the dwell scale is 0.8
+            U(kMoveBucket, 0u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f)});
   // The first dwell is past its limit scaled by the turn ramp (0 bytes of turn, so the
   // scale is the band's own 0.8), and the second dwell is past its limit too: the IDLE arm's
   // gate is `dwell scale * dwell limit < dwell elapsed`, which this satisfies.
-  req.SetF(pes::moveword::kDwellElapsed, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit, 0.05f);
-  req.SetF(pes::moveword::kDwellElapsed2, 0.1f);
-  req.SetF(pes::moveword::kDwellLimit2, 0.05f);
+  Set(req, {F(kDwellElapsed, 1.0f), F(kDwellLimit, 0.05f), F(kDwellElapsed2, 0.1f), F(kDwellLimit2, 0.05f)});
   pes::probe::Reset();
   pes::movestep::Stop(h, req);
   // The IDLE exit: the state is requested and the motion is stored from the cell at
   // (row, 9), with the mirror from Percent(50) (kinds 3/6 take the cell's own mirror).
-  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kIdle));
-  EXPECT_TRUE(req.Flag(pes::moveword::kChangeState));
+  EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kIdle));
+  EXPECT_TRUE(req.Flag(kChangeState));
   // The idle row came from the shared IdleRow picker (probe stub), and the cell was read
   // at column 9 for kinds other than 3/6 through Percent(50).
   EXPECT_EQ(pes::probe::idleRowCalls, 1);
-  EXPECT_EQ(req.U(pes::moveword::kMotion), uint32_t(0x100 + 0x5a1));
+  EXPECT_EQ(req.U(kMotion), uint32_t(0x100 + 0x5a1));
   // The IDLE arm's own stay-decision read is the last one before it; the re-plan arm (B)
   // also reads it when the turn-lock words are set, which they are not here.
   EXPECT_GE(pes::probe::stayCalls, 1);
@@ -1382,26 +1185,14 @@ TEST(Stop, IssuesTheIdleRowWhenTheDwellHasElapsedAndTheBucketIsStraightAhead) {
 // The IDLE arm's guard: with the stay decision true the arm takes the GOTO_RUN re-plan
 // instead, and the band becomes the -1 sentinel.
 TEST(Stop, SetsTheBandSentinelAndRePlansWhenTheStayDecisionIsTrue) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetU(pes::moveword::kRateBand, 1u);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u), U(kRateBand, 1u)});
   // The shared block's rate read is FUN_1406b9ff0, whose class path the port takes when the
   // request's word 0xb (the class-rate flag) is set; the block passes the band as the class.
-  req.SetByte(pes::moveword::kUseClassRate, 1);
-  req.SetU(pes::moveword::kMoveBucket, 0u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kDwellElapsed, 0.0f);
-  req.SetF(pes::moveword::kDwellLimit, 0.05f);
-  req.SetF(pes::moveword::kDwellElapsed2, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit2, 0.2f);
+  Set(req, {B(kUseClassRate, 1), U(kMoveBucket, 0u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f),
+            F(kDwellElapsed, 0.0f), F(kDwellLimit, 0.05f), F(kDwellElapsed2, 1.0f), F(kDwellLimit2, 0.2f)});
   pes::probe::Reset();
   pes::probe::stayAnswer = true;
   pes::movestep::Stop(h, req);
@@ -1409,33 +1200,24 @@ TEST(Stop, SetsTheBandSentinelAndRePlansWhenTheStayDecisionIsTrue) {
   // through the shared band/speed block, whose exit is the run entry FUN_1406d2030: the
   // band's class rate (0.15 at band 0), its class (0 on the ladder), the band's own speed
   // times 3.6 and the state word 3 (RUN_LOOP), the run entry's own transition.
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kRate), 0.15f);
-  EXPECT_EQ(req.U(pes::moveword::kRateBand), 0u);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kSpeedBand), (2.0f + (0.15f - 0.1f) / 0.2f) * 3.6f) << "FUN_1406b9aa0's curve of the rate, times 3.6";
-  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kRunLoop));
+  EXPECT_FLOAT_EQ(req.F(kRate), 0.15f);
+  EXPECT_EQ(req.U(kRateBand), 0u);
+  EXPECT_FLOAT_EQ(req.F(kSpeedBand), (2.0f + (0.15f - 0.1f) / 0.2f) * 3.6f) << "FUN_1406b9aa0's curve of the rate, times 3.6";
+  EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kRunLoop));
 }
 
 // The update arm's condition (D): the stay decision true and the group-C step-stop false,
 // the precise flag clear, and the two bearings under 67.5 degrees, writes the band's rate,
 // its class and its speed through the tables.
 TEST(Stop, RewritesTheBandAndSpeedWordsThroughTheTablesInTheUpdateArm) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetU(pes::moveword::kRateBand, 2u);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u), U(kRateBand, 2u)});
   // The update arm's rate read is FUN_1406b9ff0, whose class path the port takes when the
   // request's word 0xb (the class-rate flag) is set; the block passes the band as the class.
-  req.SetByte(pes::moveword::kUseClassRate, 1);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kDwellElapsed, 0.0f);
-  req.SetF(pes::moveword::kDwellLimit, 5.0f);
+  Set(req, {B(kUseClassRate, 1), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f),
+            F(kDwellElapsed, 0.0f), F(kDwellLimit, 5.0f)});
   pes::probe::Reset();
   pes::probe::stayAnswer = true;
   pes::movestep::Stop(h, req);
@@ -1443,40 +1225,29 @@ TEST(Stop, RewritesTheBandAndSpeedWordsThroughTheTablesInTheUpdateArm) {
   // 0.15), its class through FUN_1406ba030 (ladder {0.29, 0.59, 0.70, 1.0} gives 0), the
   // band's own speed times 3.6 (4 km/h at band 0), then the run entry FUN_1406d2030, whose
   // transition is state 3 (RUN_LOOP).
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kRate), 0.15f);
-  EXPECT_EQ(req.U(pes::moveword::kRateBand), 0u);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kSpeedBand), (2.0f + (0.15f - 0.1f) / 0.2f) * 3.6f) << "FUN_1406b9aa0's curve of the rate, times 3.6";
-  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kRunLoop));
-  EXPECT_TRUE(req.Flag(pes::moveword::kChangeState));
+  EXPECT_FLOAT_EQ(req.F(kRate), 0.15f);
+  EXPECT_EQ(req.U(kRateBand), 0u);
+  EXPECT_FLOAT_EQ(req.F(kSpeedBand), (2.0f + (0.15f - 0.1f) / 0.2f) * 3.6f) << "FUN_1406b9aa0's curve of the rate, times 3.6";
+  EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kRunLoop));
+  EXPECT_TRUE(req.Flag(kChangeState));
 }
 
 // The turn block's gate (D): when the dwell is past its limit the turn ramp scales it, and
 // the port reaches the IDLE arm instead of the update arm. The test states that the arm is
 // chosen by the dwell, by the words only the IDLE arm writes.
 TEST(Stop, FallsThroughToTheIdleArmWhenTheFirstDwellSitsBelowItsScaledLimit) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetU(pes::moveword::kMoveBucket, 0u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u), U(kRateBand, 1u), U(kMoveBucket, 0u), F(kFacing, 10.0f), F(kHeading, 12.0f),
+            F(kTurn, 2.0f), F(kFacingError, 2.0f)});
   // The turn block's gate: the first dwell sits above its limit scaled by the band's own
   // 0.7 (the turn is small so the ramp adds nothing), so the tick goes to the IDLE arm.
-  req.SetF(pes::moveword::kDwellElapsed, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit, 0.5f);
-  req.SetF(pes::moveword::kDwellElapsed2, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit2, 0.2f);
+  Set(req, {F(kDwellElapsed, 1.0f), F(kDwellLimit, 0.5f), F(kDwellElapsed2, 1.0f), F(kDwellLimit2, 0.2f)});
   pes::probe::Reset();
   pes::probe::stayAnswer = false;
   pes::movestep::Stop(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kIdle));
+  EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kIdle));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1506,61 +1277,41 @@ TEST(Stop, FallsThroughToTheIdleArmWhenTheFirstDwellSitsBelowItsScaledLimit) {
 // above 1 - the three terms of PES's ladder `classWord < 3 && bandWord < 1 && classWord > 1`
 // - the handler writes the band word 0 and the speed 5 km/h and re-plans into GOTO_RUN.
 TEST(Decelerate, RePlansIntoGotoRunWhenTheClassWordIsTwoAndTheBandIsZero) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 2;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 2u);  // class word 2: inside the ladder
-  req.SetU(pes::moveword::kRateBand, 0u);           // band word 0: below 1
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kDistToLook, 1.0f);
-  req.SetF(pes::moveword::kRate, 0.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 2u),  // class word 2: inside the ladder
+            U(kRateBand, 0u),  // band word 0: below 1
+            F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f), F(kTurn, 2.0f),
+            F(kFacingError, 2.0f), F(kLookDelta, 2.0f), F(kDistToLook, 1.0f), F(kRate, 0.0f)});
   pes::probe::Reset();
   pes::movestep::Decelerate(h, req);
   // The re-plan's exit is the GOTO_RUN entry's own transition, word 7 (ACCELERATE).
-  EXPECT_EQ(req.U(pes::moveword::kNextState), 7u);
-  EXPECT_TRUE(req.Flag(pes::moveword::kChangeState));
+  EXPECT_EQ(req.U(kNextState), 7u);
+  EXPECT_TRUE(req.Flag(kChangeState));
 }
 
 // The class -1 arm's fast-turn path: the fast-turn flag with a positive band takes band 3
 // with 28 km/h, then the ground-speed ladder 8 / 14.75 / 19 and the turn-stop entry.
 TEST(Decelerate, TakesTheTurnStopEntryThroughTheClassMinusOneLadder) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 2;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 0xffffffffu);  // class -1
-  req.SetU(pes::moveword::kRateBand, 2u);
-  req.SetU(pes::moveword::kPrecise, 1u);  // the fast-turn flag's second term
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 400.0f);  // a look bearing past 90 degrees
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kDistToLook, 1.0f);
-  req.SetF(pes::moveword::kRate, 0.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 0xffffffffu),  // class -1
+            U(kRateBand, 2u), U(kPrecise, 1u),  // the fast-turn flag's second term
+            F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f),
+            F(kLookHeading, 400.0f),  // a look bearing past 90 degrees
+            F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f), F(kDistToLook, 1.0f), F(kRate, 0.0f)});
   pes::probe::Reset();
   pes::movestep::Decelerate(h, req);
   // Band 3 with 28 km/h first, then the ground-speed ladder's 0 (the speed is zero here)
   // leaves the band at 0 and the speed at 5 km/h; the entry is the turn-stop one.
-  EXPECT_EQ(req.U(pes::moveword::kRateBand), 0u);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kSpeedBand), 5.0f);
+  EXPECT_EQ(req.U(kRateBand), 0u);
+  EXPECT_FLOAT_EQ(req.F(kSpeedBand), 5.0f);
   EXPECT_GE(pes::probe::turnStopCalls, 1);
 }
 
@@ -1568,28 +1319,17 @@ TEST(Decelerate, TakesTheTurnStopEntryThroughTheClassMinusOneLadder) {
 // fire, and the tick falls through to the speed ladder and the run entry, whose transition
 // is state 3 (RUN_LOOP).
 TEST(Decelerate, KeepsTheTickWhenTheClassWordIsNotAboveOne) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 2;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);  // class word 1: not above 1
-  req.SetU(pes::moveword::kRateBand, 0u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kDistToLook, 1.0f);
-  req.SetF(pes::moveword::kRate, 0.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u),  // class word 1: not above 1
+            U(kRateBand, 0u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f),
+            F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f), F(kDistToLook, 1.0f), F(kRate, 0.0f)});
   pes::probe::Reset();
   pes::movestep::Decelerate(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kRunLoop));
+  EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kRunLoop));
 }
 
 // The class -1 arm's band-copy path is unreachable without hit records: PES's own guard
@@ -1597,68 +1337,47 @@ TEST(Decelerate, KeepsTheTickWhenTheClassWordIsNotAboveOne) {
 // the first term always holds. The test states that, which is the same situation
 // GotoRun's re-entry arm has, and checks the ladder the arm therefore takes.
 TEST(Decelerate, KeepsTheBandCopyPathOutOfReachWithoutHitRecords) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 2;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 0xffffffffu);  // class -1
-  req.SetU(pes::moveword::kRateBand, 2u);
-  req.SetU(pes::moveword::kMoveBucket, 6u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 72.0f);  // a 60-degree second bearing
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kDistToLook, 1.0f);
-  req.SetF(pes::moveword::kRate, 0.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 0xffffffffu),  // class -1
+            U(kRateBand, 2u), U(kMoveBucket, 6u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f),
+            F(kLookHeading, 72.0f),  // a 60-degree second bearing
+            F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f), F(kDistToLook, 1.0f), F(kRate, 0.0f)});
   pes::probe::Reset();
   pes::movestep::Decelerate(h, req);
   // The turn-stop ladder ran, not the band copy: the rate word stays untouched (the copy
   // arm writes 0.6 before the stop entry) and the turn-stop entry took the tick.
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kRate), 0.0f);
+  EXPECT_FLOAT_EQ(req.F(kRate), 0.0f);
   EXPECT_GE(pes::probe::turnStopCalls, 1);
-  EXPECT_EQ(req.U(pes::moveword::kRateBand), 0u);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kSpeedBand), 5.0f);
+  EXPECT_EQ(req.U(kRateBand), 0u);
+  EXPECT_FLOAT_EQ(req.F(kSpeedBand), 5.0f);
 }
 
 // The allowance arm: with the look distance at 3 m (one unit, allowance 22.5 + 45 = 67.5)
 // and the second bearing past it, the arm takes the precise word's gate and the
 // STEP_TURN_RUN entry, then the band/speed words and the stop entry.
 TEST(Decelerate, TakesTheStepTurnRunEntryThroughTheAllowanceArm) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 2;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetU(pes::moveword::kPrecise, 1u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 300.0f);  // a 72-degree second bearing: past 67.5
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kDistToLook, 3.0f);  // one unit over 2 m: allowance 22.5 + 45
-  req.SetF(pes::moveword::kRate, 0.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u), U(kRateBand, 1u), U(kPrecise, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f),
+            F(kRecordStampB, 12.0f), F(kLookHeading, 300.0f),  // a 72-degree second bearing: past 67.5
+            F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f),
+            F(kDistToLook, 3.0f),  // one unit over 2 m: allowance 22.5 + 45
+            F(kRate, 0.0f)});
   pes::probe::Reset();
   pes::movestep::Decelerate(h, req);
   // The precise arm's gate held (the look distance is under 3 m and the turn is under
   // 112.5 degrees), so the STEP_TURN_RUN entry's threshold is computed and the entry took
   // the tick. The band/speed words are the ladder's own for a zero ground speed.
   EXPECT_GE(pes::probe::stepTurnRunCalls, 1);
-  EXPECT_EQ(req.U(pes::moveword::kRateBand), 0u);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kSpeedBand), 5.0f);
+  EXPECT_EQ(req.U(kRateBand), 0u);
+  EXPECT_FLOAT_EQ(req.F(kSpeedBand), 5.0f);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1682,32 +1401,22 @@ TEST(Decelerate, TakesTheStepTurnRunEntryThroughTheAllowanceArm) {
 // The re-plan gate: with the class above 2, the rate word at or below 0.225, the look
 // distance over 3 m and the turn past 56.25 degrees, the handler re-plans into GOTO_RUN.
 TEST(RunLoop, RePlansIntoGotoRunWhenTheClassIsHighAndTheRateIsLow) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 0;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);  // above 2
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetF(pes::moveword::kRate, 0.2f);             // at or below 0.225
-  req.SetF(pes::moveword::kDistToTarget, 5.0f);     // over 3 m
-  req.SetF(pes::moveword::kTurn, 60.0f);            // past 56.25
-  req.SetF(pes::moveword::kFacing, 0.0f);
-  req.SetF(pes::moveword::kHeading, 60.0f);
-  req.SetF(pes::moveword::kRecordStampB, 60.0f);
-  req.SetF(pes::moveword::kLookHeading, 60.0f);
-  req.SetF(pes::moveword::kLookDelta, 60.0f);
-  req.SetF(pes::moveword::kFacingError, 60.0f);
-  req.SetF(pes::moveword::kDwellLimit, 1.0f);
-  req.SetF(pes::moveword::kDwellElapsed, 0.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 3u),  // above 2
+            U(kRateBand, 1u), F(kRate, 0.2f),  // at or below 0.225
+            F(kDistToTarget, 5.0f),  // over 3 m
+            F(kTurn, 60.0f),  // past 56.25
+            F(kFacing, 0.0f), F(kHeading, 60.0f), F(kRecordStampB, 60.0f), F(kLookHeading, 60.0f), F(kLookDelta, 60.0f),
+            F(kFacingError, 60.0f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.0f)});
   pes::probe::Reset();
   pes::movestep::RunLoop(h, req);
   // The re-plan's exit is the GOTO_RUN entry's own transition, word 7 (ACCELERATE).
-  EXPECT_EQ(req.U(pes::moveword::kNextState), 7u);
-  EXPECT_TRUE(req.Flag(pes::moveword::kChangeState));
+  EXPECT_EQ(req.U(kNextState), 7u);
+  EXPECT_TRUE(req.Flag(kChangeState));
 }
 
 // PES 408-466: RUN_LOOP's T1-false tail. It runs only on the T1-false path, where the T1 gate's FUN_1406b70d0
@@ -1715,19 +1424,15 @@ TEST(RunLoop, RePlansIntoGotoRunWhenTheClassIsHighAndTheRateIsLow) {
 // the turn ramp is zero for a straight body; the stop block scales the speed by the cosine of the body's gap to the
 // displacement, taken from the sine table at |gap| + 90 (FUN_140a92c80).
 TEST(RunLoopTail, RunTurnRunWhenTheLookIsFarEnoughAndTheRunTurnIsAllowed) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.positions[1][2] = 1.0f;  // the last displacement heads 0 degrees
   pes::MoveReq req;
-  req.SetU(pes::moveword::kClassWord, 0u);     // not 2 or 3: the factor is the half
-  req.SetU(pes::moveword::kPrecise, 0u);       // not 1: the run turn is allowed
-  req.SetF(pes::moveword::kRate, 0.9f);        // above the tail's rate, so block A runs
-  req.SetF(pes::moveword::kTurn, 0.0f);        // straight: the ramp is zero
-  req.SetF(pes::moveword::kDistToLook, 1.0f);  // the factor 0.5 is at or below it
-  req.SetF(pes::moveword::kFacing, 0.0f);
-  req.SetF(pes::moveword::kHeading, 0.0f);
-  req.SetF(pes::moveword::kLookHeading, 0.0f);
+  Set(req, {U(kClassWord, 0u),  // not 2 or 3: the factor is the half
+            U(kPrecise, 0u),  // not 1: the run turn is allowed
+            F(kRate, 0.9f),  // above the tail's rate, so block A runs
+            F(kTurn, 0.0f),  // straight: the ramp is zero
+            F(kDistToLook, 1.0f),  // the factor 0.5 is at or below it
+            F(kFacing, 0.0f), F(kHeading, 0.0f), F(kLookHeading, 0.0f)});
   pes::probe::Reset();
   pes::movestep::RunLoopTail(h, req);
   EXPECT_EQ(pes::probe::runTurnRunCalls, 1);
@@ -1735,19 +1440,12 @@ TEST(RunLoopTail, RunTurnRunWhenTheLookIsFarEnoughAndTheRunTurnIsAllowed) {
 }
 
 TEST(RunLoopTail, TurnStopWhenTheLookIsTooFarForTheRunTurn) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.positions[1][2] = 1.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kClassWord, 0u);
-  req.SetU(pes::moveword::kPrecise, 0u);
-  req.SetF(pes::moveword::kRate, 0.9f);
-  req.SetF(pes::moveword::kTurn, 0.0f);
-  req.SetF(pes::moveword::kDistToLook, 0.1f);  // the factor 0.5 is past it
-  req.SetF(pes::moveword::kFacing, 0.0f);
-  req.SetF(pes::moveword::kHeading, 0.0f);
-  req.SetF(pes::moveword::kLookHeading, 0.0f);
+  Set(req, {U(kClassWord, 0u), U(kPrecise, 0u), F(kRate, 0.9f), F(kTurn, 0.0f),
+            F(kDistToLook, 0.1f),  // the factor 0.5 is past it
+            F(kFacing, 0.0f), F(kHeading, 0.0f), F(kLookHeading, 0.0f)});
   pes::probe::Reset();
   pes::movestep::RunLoopTail(h, req);
   EXPECT_EQ(pes::probe::turnStopCalls, 1);
@@ -1757,89 +1455,67 @@ TEST(RunLoopTail, TurnStopWhenTheLookIsTooFarForTheRunTurn) {
 // Block B: the speed between 5 and 11 km/h (the cosine of a body that faces its displacement is 1) with no stop
 // before it writes the class word 1 and the stop speed word, then the STOP entry.
 TEST(RunLoopTail, StopsWithTheClassWordOneWhenTheSpeedIsBetweenFiveAndElevenKmh) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 8.0f;
   h.previousState = static_cast<int>(pes::MoveState::kRunLoop);
   h.positions[1][2] = 1.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kClassWord, 1u);     // not above 2: block B
-  req.SetU(pes::moveword::kPrecise, 1u);
-  req.SetF(pes::moveword::kRate, 0.1f);        // at or below the tail's rate: block B
-  req.SetF(pes::moveword::kTurn, 0.0f);
-  req.SetF(pes::moveword::kFacing, 0.0f);
-  req.SetF(pes::moveword::kHeading, 0.0f);
-  req.SetF(pes::moveword::kLookHeading, 0.0f);
+  Set(req, {U(kClassWord, 1u),  // not above 2: block B
+            U(kPrecise, 1u), F(kRate, 0.1f),  // at or below the tail's rate: block B
+            F(kTurn, 0.0f), F(kFacing, 0.0f), F(kHeading, 0.0f), F(kLookHeading, 0.0f)});
   pes::probe::Reset();
   pes::movestep::RunLoopTail(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kClassWord), 1u);
-  EXPECT_EQ(req.U(pes::moveword::kStopSpeedWord), 8u);  // PES 463 stores the speed as a whole number, (uint)fVar29
+  EXPECT_EQ(req.U(kClassWord), 1u);
+  EXPECT_EQ(req.U(kStopSpeedWord), 8u);  // PES 463 stores the speed as a whole number, (uint)fVar29
   EXPECT_EQ(pes::probe::runTurnRunCalls, 0);
   EXPECT_EQ(pes::probe::turnStopCalls, 0);
 }
 
 // Block B's first branch: after a TURN_STOP the speed up to 13.5 km/h clears the class word to 0.
 TEST(RunLoopTail, ClearsTheClassWordAfterATurnStopWhenTheSpeedIsBelowThirteenAndAHalf) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 8.0f;
   h.previousState = static_cast<int>(pes::MoveState::kTurnStop);
   h.positions[1][2] = 1.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kClassWord, 1u);
-  req.SetU(pes::moveword::kPrecise, 1u);
-  req.SetF(pes::moveword::kRate, 0.1f);
-  req.SetF(pes::moveword::kTurn, 0.0f);
-  req.SetF(pes::moveword::kFacing, 0.0f);
-  req.SetF(pes::moveword::kHeading, 0.0f);
-  req.SetF(pes::moveword::kLookHeading, 0.0f);
+  Set(req, {U(kClassWord, 1u), U(kPrecise, 1u), F(kRate, 0.1f), F(kTurn, 0.0f), F(kFacing, 0.0f), F(kHeading, 0.0f),
+            F(kLookHeading, 0.0f)});
   pes::probe::Reset();
   pes::movestep::RunLoopTail(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kClassWord), 0u);
-  EXPECT_EQ(req.U(pes::moveword::kStopSpeedWord), 8u);  // PES 463: the whole number of the speed
+  EXPECT_EQ(req.U(kClassWord), 0u);
+  EXPECT_EQ(req.U(kStopSpeedWord), 8u);  // PES 463: the whole number of the speed
 }
 
 // Block B above 11 km/h: the STOP entry is taken with no class or speed word written by the tail (PES 460).
 TEST(RunLoopTail, LeavesTheWordsAloneWhenTheSpeedIsAboveElevenKmh) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 12.0f;
   h.previousState = static_cast<int>(pes::MoveState::kRunLoop);
   h.positions[1][2] = 1.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kClassWord, 2u);  // not above 2: block B (class 3 would take block A); no class write above 11
-  req.SetU(pes::moveword::kPrecise, 1u);
-  req.SetF(pes::moveword::kRate, 0.1f);     // at or below the tail's rate: block B
-  req.SetF(pes::moveword::kTurn, 0.0f);
-  req.SetF(pes::moveword::kFacing, 0.0f);
-  req.SetF(pes::moveword::kHeading, 0.0f);
-  req.SetF(pes::moveword::kLookHeading, 0.0f);
+  Set(req, {U(kClassWord, 2u),  // not above 2: block B (class 3 would take block A); no class write above 11
+            U(kPrecise, 1u), F(kRate, 0.1f),  // at or below the tail's rate: block B
+            F(kTurn, 0.0f), F(kFacing, 0.0f), F(kHeading, 0.0f), F(kLookHeading, 0.0f)});
   pes::probe::Reset();
   pes::movestep::RunLoopTail(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kClassWord), 2u);
-  EXPECT_EQ(req.U(pes::moveword::kStopSpeedWord), 0u);
+  EXPECT_EQ(req.U(kClassWord), 2u);
+  EXPECT_EQ(req.U(kStopSpeedWord), 0u);
 }
 
 // PES 120 (E0): the swing arm's entry returns with nothing written while the first dwell is still running.
 TEST(RunLoop, TheSwingArmReturnsWithNothingWrittenWhileTheFirstDwellRuns) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   pes::MoveReq req;
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);  // a running class (not -1)
-  req.SetU(pes::moveword::kMoveBucket, 0u);         // bucket 0 with the rate above 0.15 holds T1
-  req.SetF(pes::moveword::kRate, 0.5f);
-  req.SetU(pes::moveword::kPrecise, 0u);            // not 1 holds T2: the swing arm
-  req.SetF(pes::moveword::kDwellElapsed, 0.05f);    // below the limit: E0 returns
-  req.SetF(pes::moveword::kDwellLimit, 0.1f);
+  Set(req, {U(kCommandSpeedClass, 1u),  // a running class (not -1)
+            U(kMoveBucket, 0u),  // bucket 0 with the rate above 0.15 holds T1
+            F(kRate, 0.5f), U(kPrecise, 0u),  // not 1 holds T2: the swing arm
+            F(kDwellElapsed, 0.05f),  // below the limit: E0 returns
+            F(kDwellLimit, 0.1f)});
   pes::probe::Reset();
   pes::movestep::RunLoop(h, req);
-  EXPECT_FALSE(req.Flag(pes::moveword::kChangeState));
+  EXPECT_FALSE(req.Flag(kChangeState));
   EXPECT_EQ(h.issues, 0);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellElapsed), 0.05f);
+  EXPECT_FLOAT_EQ(req.F(kDwellElapsed), 0.05f);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1855,75 +1531,48 @@ TEST(RunLoop, TheSwingArmReturnsWithNothingWrittenWhileTheFirstDwellRuns) {
 // EnterAccelerate's refusal: with the look distance at or below 2 m the entry returns false
 // and writes nothing.
 TEST(EnterAccelerate, RefusesToWriteWhenTheLookDistanceIsBelowTwo) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 2;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kDistToLook, 1.0f);  // at or below 2 m: the gate refuses
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit, 1.0f);
-  req.SetF(pes::moveword::kDwellElapsed, 0.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u), U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f),
+            F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f),
+            F(kDistToLook, 1.0f),  // at or below 2 m: the gate refuses
+            F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.0f)});
   pes::probe::Reset();
   EXPECT_FALSE(pes::movestep::EnterAccelerate(h, req));
-  EXPECT_FALSE(req.Flag(pes::moveword::kChangeState));
+  EXPECT_FALSE(req.Flag(kChangeState));
 }
 
 // EnterAccelerate's success: with every gate past, the entry writes the band word 3, the
 // speed word 28 km/h and the state word 9 (ACCELERATE), and returns true.
 TEST(EnterAccelerate, WritesTheBandWordThreeAndTheStateWordNine) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 2;
   h.positions[1][0] = 1.0f;  // a 194.4 km/h ground speed: past the 11 km/h gate
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);  // PES's ACCELERATE takes command class 3 only (FUN_1406ccd00: req[9] != 3 refuses)
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kDistToLook, 3.0f);  // over 2 m
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit, 1.0f);
-  req.SetF(pes::moveword::kDwellElapsed, 0.0f);
-  req.SetU(pes::moveword::kMoveBucket, 3u);  // a bucket whose column is 13
+  Set(req, {U(kKind, 2u),
+            U(kCommandSpeedClass, 3u),  // PES's ACCELERATE takes command class 3 only (FUN_1406ccd00: req[9] != 3 refuses)
+            U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f),
+            F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f), F(kDistToLook, 3.0f),  // over 2 m
+            F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.0f),
+            U(kMoveBucket, 3u)});  // a bucket whose column is 13
   pes::probe::Reset();
   EXPECT_TRUE(pes::movestep::EnterAccelerate(h, req));
-  EXPECT_EQ(req.U(pes::moveword::kRateBand), 3u);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kSpeedBand), 28.0f);
-  EXPECT_EQ(req.U(pes::moveword::kNextState), 9u);
-  EXPECT_TRUE(req.Flag(pes::moveword::kChangeState));
+  EXPECT_EQ(req.U(kRateBand), 3u);
+  EXPECT_FLOAT_EQ(req.F(kSpeedBand), 28.0f);
+  EXPECT_EQ(req.U(kNextState), 9u);
+  EXPECT_TRUE(req.Flag(kChangeState));
 }
 
 // EnterAccelerate's issue (FUN_1406ccd00 arm 7): vt+0x10 takes (req, motion, mirror, 0,
 // 0.1667, req[0x35], startLadder). req[0x35] is the vt+0x50 answer the entry just wrote, so the
 // issued playback is nonzero; the start time is the 0.15/0.75/0.5 ladder, never a km/h rung.
 TEST(EnterAccelerate, IssuesThePlaybackWordWithTheStartLadder) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.playback.gLow = 0.9166f;
   h.playback.gHigh = 1.0833f;
   h.playback.gSlope = -0.1667f;
@@ -1938,22 +1587,12 @@ TEST(EnterAccelerate, IssuesThePlaybackWordWithTheStartLadder) {
   h.positions[1][0] = 1.0f;
   h.mirrorChoice = true;  // the vt+0x50 p is 1, like the interface's own answer
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);  // PES's ACCELERATE takes command class 3 only (FUN_1406ccd00: req[9] != 3 refuses)
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kDistToLook, 3.0f);
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kPlaybackDefault, 0.0f);  // what the adapter supplies: req[0x4b] has no fill
-  req.SetF(pes::moveword::kDwellLimit, 1.0f);
-  req.SetF(pes::moveword::kDwellElapsed, 0.0f);
-  req.SetU(pes::moveword::kMoveBucket, 3u);
+  Set(req, {U(kKind, 2u),
+            U(kCommandSpeedClass, 3u),  // PES's ACCELERATE takes command class 3 only (FUN_1406ccd00: req[9] != 3 refuses)
+            U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f),
+            F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f), F(kDistToLook, 3.0f), F(kRate, 0.6f),
+            F(kPlaybackDefault, 0.0f),  // what the adapter supplies: req[0x4b] has no fill
+            F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.0f), U(kMoveBucket, 3u)});
   pes::probe::Reset();
   EXPECT_TRUE(pes::movestep::EnterAccelerate(h, req));
   EXPECT_GT(pes::DueRequest(req, 0).playback, 0.0f) << "the issued playback is req[0x35], never req[0x4b]";
@@ -1963,9 +1602,7 @@ TEST(EnterAccelerate, IssuesThePlaybackWordWithTheStartLadder) {
 // EnterAccelerate's desired angle (FUN_1406ccd00 lines 150-154): with the body 150 degrees from the facing, the entry
 // desires heading - StepStamp(bodyDir, facing, 0.8 * |bodyDir - facing|) = 12 - 40 = -28: window 3, bucket 6.
 TEST(EnterAccelerate, DesiresTheHeadingLessTheBodyDirectionsStepStamp) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 2;
@@ -1976,23 +1613,11 @@ TEST(EnterAccelerate, DesiresTheHeadingLessTheBodyDirectionsStepStamp) {
   h.buckets.hysteresisUp = 5.0f;
   h.buckets.hysteresisDown = -5.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);  // PES's ACCELERATE takes command class 3 only (FUN_1406ccd00: req[9] != 3 refuses)
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kBodyDirection, 160.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kDistToLook, 3.0f);  // over 2 m
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit, 1.0f);
-  req.SetF(pes::moveword::kDwellElapsed, 0.0f);
-  req.SetU(pes::moveword::kMoveBucket, 3u);
+  Set(req, {U(kKind, 2u),
+            U(kCommandSpeedClass, 3u),  // PES's ACCELERATE takes command class 3 only (FUN_1406ccd00: req[9] != 3 refuses)
+            U(kRateBand, 1u), F(kFacing, 10.0f), F(kBodyDirection, 160.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f),
+            F(kLookHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f), F(kDistToLook, 3.0f),  // over 2 m
+            F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.0f), U(kMoveBucket, 3u)});
   pes::probe::Reset();
   ASSERT_TRUE(pes::movestep::EnterAccelerate(h, req));
   // desired = 12 - (160 + 0.8 * (10 - 160)) = -28 degrees: window 3, bucket 6, column bucketColumn[6]
@@ -2001,71 +1626,46 @@ TEST(EnterAccelerate, DesiresTheHeadingLessTheBodyDirectionsStepStamp) {
 
 // EnterDecelerate (FUN_1406cdaf0): with the class word above 1 the entry refuses outright.
 TEST(EnterDecelerate, RefusesToWriteWhenTheClassWordIsAboveOne) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 2;
   h.positions[1][0] = 1.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 2u);  // above 1: the first gate refuses
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kDistToLook, 3.0f);
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 2u),  // above 1: the first gate refuses
+            U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f),
+            F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f), F(kDistToLook, 3.0f), F(kRate, 0.6f),
+            F(kPlaybackDefault, 1.0f)});
   pes::probe::Reset();
   EXPECT_FALSE(pes::movestep::EnterDecelerate(h, req));
-  EXPECT_FALSE(req.Flag(pes::moveword::kChangeState));
+  EXPECT_FALSE(req.Flag(kChangeState));
 }
 
 // EnterDecelerate's success: with every gate past, the entry writes the band word 1, the
 // speed word 11 km/h and the state word 10 (DECELERATE).
 TEST(EnterDecelerate, WritesTheBandWordOneAndTheStateWordTen) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 2;
   h.positions[1][0] = 1.0f;  // a 194.4 km/h ground speed: past the 22 km/h gate
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);  // at or below 1: the gate passes
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kDistToLook, 3.0f);  // over 1 m
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
-  req.SetU(pes::moveword::kMoveBucket, 3u);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u),  // at or below 1: the gate passes
+            U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f),
+            F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f), F(kDistToLook, 3.0f),  // over 1 m
+            F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), U(kMoveBucket, 3u)});
   pes::probe::Reset();
   EXPECT_TRUE(pes::movestep::EnterDecelerate(h, req));
-  EXPECT_EQ(req.U(pes::moveword::kRateBand), 1u);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kSpeedBand), 11.0f);
-  EXPECT_EQ(req.U(pes::moveword::kNextState), 10u);
-  EXPECT_TRUE(req.Flag(pes::moveword::kChangeState));
+  EXPECT_EQ(req.U(kRateBand), 1u);
+  EXPECT_FLOAT_EQ(req.F(kSpeedBand), 11.0f);
+  EXPECT_EQ(req.U(kNextState), 10u);
+  EXPECT_TRUE(req.Flag(kChangeState));
 }
 
 // PES 0x1406CEF83-0x1406CEFA4 (TeamDecode 4, override 2): the turn-lock byte 0x3F sets the GOTO row to 0x566 whatever the
 // column; the column changes only when it is 8 or 9 already. The port set 0x564 and only for columns 8 and 9.
 TEST(EnterGotoRun, TheTurnLockByteSetsTheRowToTheTurnLockRowForAnyColumn) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 0;
@@ -2073,24 +1673,16 @@ TEST(EnterGotoRun, TheTurnLockByteSetsTheRowToTheTurnLockRowForAnyColumn) {
   h.runTables.bucketColumn = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};  // DAT_1425dd988, read from the install
   h.populatedColumns = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetU(pes::moveword::kMoveBucket, 3u);
-  req.SetU(pes::moveword::kLookBucket, 3u);
-  req.SetU(pes::moveword::kLookBucketAlt, 3u);  // bucket 3: column 15, which override 2 leaves alone
-  req.SetU(0xf, 1u << 24);  // the turn-lock byte at request byte offset 0x3f (word 0xf, byte 3)
-  req.SetF(pes::moveword::kFacingError, 10.0f);
-  req.SetF(pes::moveword::kLookDelta, 10.0f);
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 3u), U(kMoveBucket, 3u), U(kLookBucket, 3u),
+            U(kLookBucketAlt, 3u),  // bucket 3: column 15, which override 2 leaves alone
+            U(0xf, 1u << 24),  // the turn-lock byte at request byte offset 0x3f (word 0xf, byte 3)
+            F(kFacingError, 10.0f), F(kLookDelta, 10.0f), F(kRate, 0.6f), F(kPlaybackDefault, 1.0f)});
   pes::movestep::EnterGotoRun(h, req, false);
   EXPECT_EQ(h.lastCellRow, 0x566) << "PES writes 0x566 under the turn-lock byte, for any column";
 }
 
 TEST(EnterGotoRun, TheTurnLockColumnIsNineWhenTheFacingErrorIsNegative) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 0;
@@ -2098,16 +1690,10 @@ TEST(EnterGotoRun, TheTurnLockColumnIsNineWhenTheFacingErrorIsNegative) {
   h.runTables.bucketColumn = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};
   h.populatedColumns = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetU(pes::moveword::kMoveBucket, 5u);
-  req.SetU(pes::moveword::kLookBucket, 5u);
-  req.SetU(pes::moveword::kLookBucketAlt, 5u);  // bucket 5: column 8, which override 2 may move
-  req.SetU(0xf, 1u << 24);
-  req.SetF(pes::moveword::kFacingError, -10.0f);  // XMM8 (0.0) > req[7] (-10): column 9
-  req.SetF(pes::moveword::kLookDelta, 10.0f);
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 3u), U(kMoveBucket, 5u), U(kLookBucket, 5u),
+            U(kLookBucketAlt, 5u),  // bucket 5: column 8, which override 2 may move
+            U(0xf, 1u << 24), F(kFacingError, -10.0f),  // XMM8 (0.0) > req[7] (-10): column 9
+            F(kLookDelta, 10.0f), F(kRate, 0.6f), F(kPlaybackDefault, 1.0f)});
   pes::movestep::EnterGotoRun(h, req, false);
   EXPECT_EQ(h.lastCellColumn, 9) << "PES's column is 9 when req[7] < 0 (SETA on XMM8 = 0.0)";
   EXPECT_EQ(h.lastCellRow, 0x566);
@@ -2117,9 +1703,7 @@ TEST(EnterGotoRun, TheTurnLockColumnIsNineWhenTheFacingErrorIsNegative) {
 // 0.1667, req[0x35], startLadder) with req[0x35] the vt+0x50 answer and the start time 0.2
 // for the 0xb53 row, else 0.
 TEST(EnterDecelerate, IssuesThePlaybackWordWithTheStartLadder) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.playback.gLow = 0.9166f;
   h.playback.gHigh = 1.0833f;
   h.playback.gSlope = -0.1667f;
@@ -2134,20 +1718,10 @@ TEST(EnterDecelerate, IssuesThePlaybackWordWithTheStartLadder) {
   h.positions[1][0] = 1.0f;
   h.mirrorChoice = true;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kDistToLook, 3.0f);
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kPlaybackDefault, 0.0f);  // what the adapter supplies
-  req.SetU(pes::moveword::kMoveBucket, 3u);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u), U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f),
+            F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f),
+            F(kDistToLook, 3.0f), F(kRate, 0.6f), F(kPlaybackDefault, 0.0f),  // what the adapter supplies
+            U(kMoveBucket, 3u)});
   pes::probe::Reset();
   EXPECT_TRUE(pes::movestep::EnterDecelerate(h, req));
   EXPECT_GT(pes::DueRequest(req, 0).playback, 0.0f) << "the issued playback is req[0x35], never req[0x4b]";
@@ -2158,20 +1732,15 @@ TEST(EnterDecelerate, IssuesThePlaybackWordWithTheStartLadder) {
 // (FUN_1406d2590) before any other arm: the swing never runs for it. The port issued the swing clip here and stayed in
 // RUN_LOOP, which is the stall a sub-dribble command produces (the body stands at zero speed while the clip plays).
 TEST(RunLoop, TheNoClassTickWithThePreciseWordGoesToTurnStop) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 0;
   h.phase = 1;  // the match phase the no-class branch needs
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 0xffffffffu);  // class -1
-  req.SetU(pes::moveword::kPrecise, 1u);  // the precise word set: TURN_STOP at PES 59
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kDwellLimit, 1.0f);
-  req.SetF(pes::moveword::kDwellElapsed, 1.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 0xffffffffu),  // class -1
+            U(kPrecise, 1u),  // the precise word set: TURN_STOP at PES 59
+            F(kRate, 0.6f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 1.0f)});
   pes::probe::Reset();
   pes::movestep::RunLoop(h, req);
   EXPECT_EQ(pes::probe::turnStopCalls, 1) << "PES 59: FUN_1406d2590, the TURN_STOP entry";
@@ -2183,9 +1752,7 @@ TEST(RunLoop, TheNoClassTickWithThePreciseWordGoesToTurnStop) {
 // arm (PES 398, which issues through the due request). It issues no clip of its own. The port issued the look-bucket clip
 // from the swing and stayed in RUN_LOOP: the stall the 2-minute carry hit once the picks were faithful.
 TEST(RunLoop, TheRunningSwingArmIssuesNoClipOfItsOwn) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.commandClass = 3;
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
@@ -2198,26 +1765,12 @@ TEST(RunLoop, TheRunningSwingArmIssuesNoClipOfItsOwn) {
   h.runTables.bucketColumn = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};
   h.populatedColumns = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetU(pes::moveword::kPrecise, 0u);  // T2: the precise word is clear, so the swing arm runs
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetU(pes::moveword::kMoveBucket, 1u);
-  req.SetU(pes::moveword::kCommandId, 0u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 12.0f);
-  req.SetU(pes::moveword::kLookBucket, 1u);
-  req.SetU(pes::moveword::kLookBucketAlt, 1u);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 45.0f);
-  req.SetF(pes::moveword::kLookDelta, 45.0f);
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit, 1.0f);
-  req.SetF(pes::moveword::kDwellElapsed, 1.0f);  // the first dwell has run out (PES 120)
-  req.SetF(pes::moveword::kDistToLook, 5.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 3u), U(kPrecise, 0u),  // T2: the precise word is clear, so the swing arm runs
+            U(kRateBand, 1u), U(kMoveBucket, 1u), U(kCommandId, 0u), F(kFacing, 10.0f), F(kHeading, 12.0f),
+            F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f), U(kLookBucket, 1u), U(kLookBucketAlt, 1u), F(kTurn, 2.0f),
+            F(kFacingError, 45.0f), F(kLookDelta, 45.0f), F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), F(kDwellLimit, 1.0f),
+            F(kDwellElapsed, 1.0f),  // the first dwell has run out (PES 120)
+            F(kDistToLook, 5.0f)});
   h.stepTables.bucketDegrees = {0.0f, 45.0f, 90.0f, 135.0f, 135.0f, 0.0f, -45.0f, -90.0f, -135.0f, -135.0f};
   pes::movestep::RunLoop(h, req);
   EXPECT_EQ(h.issues, 0) << "PES's swing arm issues no clip of its own (decompile 120-263)";
@@ -2228,90 +1781,64 @@ TEST(RunLoop, TheRunningSwingArmIssuesNoClipOfItsOwn) {
 // 0x1406C0AEB, and the four blend words: req[0x1a] = 0, req[0x1b] = 0.2, req[0x2d] = 0 and
 // req[0x2e] = 0.2.
 TEST(RunLoop, TheStyleArmAsksForRunToStep) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 0;
   h.phase = 1;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);  // a live class: the style arm runs
-  req.SetU(pes::moveword::kPrecise, 1u);  // the precise arrival: PES's T2 is false, so the style arm runs, not the swing arm
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetU(pes::moveword::kMoveBucket, 0u);
-  req.SetU(pes::moveword::kCommandId, 0u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 12.0f);
-  req.SetF(pes::moveword::kLookBucket, 0u);
-  req.SetF(pes::moveword::kLookBucketAlt, 0u);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit, 1.0f);
-  req.SetF(pes::moveword::kDwellElapsed, 0.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u),  // a live class: the style arm runs
+            U(kPrecise, 1u),  // the precise arrival: PES's T2 is false, so the style arm runs, not the swing arm
+            U(kRateBand, 1u), U(kMoveBucket, 0u), U(kCommandId, 0u), F(kFacing, 10.0f), F(kHeading, 12.0f),
+            F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f), F(kLookBucket, 0u), F(kLookBucketAlt, 0u), F(kTurn, 2.0f),
+            F(kFacingError, 2.0f), F(kLookDelta, 2.0f), F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), F(kDwellLimit, 1.0f),
+            F(kDwellElapsed, 0.0f)});
   pes::probe::Reset();
   // The style ladder's answer differs from the request's own style byte, so the change runs.
   pes::probe::styleAnswer = 6;
-  req.SetU(pes::moveword::kStyle, 3u);
+  req.SetU(kStyle, 3u);
   pes::movestep::RunLoop(h, req);
   pes::probe::styleAnswer = 0;
   EXPECT_EQ(pes::probe::styleCalls, 1) << "the style arm ran";
   // The style arm's exit: RUN_TO_STEP, with the change-state flag paired with it.
-  EXPECT_TRUE(req.Flag(pes::moveword::kChangeState));
-  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kRunToStep));
+  EXPECT_TRUE(req.Flag(kChangeState));
+  EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kRunToStep));
   // The four blend words: both dwell limits are 0.2 and both elapsed words are 0.
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellElapsed), 0.0f);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellLimit), 0.2f);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellElapsed2), 0.0f);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellLimit2), 0.2f);
+  EXPECT_FLOAT_EQ(req.F(kDwellElapsed), 0.0f);
+  EXPECT_FLOAT_EQ(req.F(kDwellLimit), 0.2f);
+  EXPECT_FLOAT_EQ(req.F(kDwellElapsed2), 0.0f);
+  EXPECT_FLOAT_EQ(req.F(kDwellLimit2), 0.2f);
 }
 
 // The running swing arm's state picker (PES 120-263): with the look bucket at 4, the match phase 1 and the look error's
 // magnitude past 146.25 degrees, the second word is swapped to -180 and the look bucket to 9 - PES's own fold, which the
 // swing's words and the E3 ladder then read. The no-class tick never reaches it: PES 57-61 sends it to TURN_STOP.
 TEST(RunLoop, FoldsTheSecondWordWhenTheStatePickersFacingErrorIsPast146) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 0;
   h.phase = 1;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetU(pes::moveword::kPrecise, 0u);  // T2: the precise word is clear, so the running swing arm runs
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetU(pes::moveword::kMoveBucket, 0u);
-  req.SetU(pes::moveword::kCommandId, 0u);
-  req.SetF(pes::moveword::kFacing, 0.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 3u),
+            U(kPrecise, 0u),  // T2: the precise word is clear, so the running swing arm runs
+            U(kRateBand, 1u), U(kMoveBucket, 0u), U(kCommandId, 0u), F(kFacing, 0.0f), F(kHeading, 12.0f),
+            F(kRecordStampB, 12.0f)});
   // The AI target's own heading, which the state picker reads as the desired angle: 150
   // degrees off the facing is inside the 22.5..157.5 window the fold's gate reads, and its
   // sign is opposite the facing error's, which is the fold's own second condition.
-  req.SetF(pes::moveword::kLookHeading, 150.0f);
-  req.SetU(pes::moveword::kLookBucketAlt, 4u);  // the look bucket at 4 (the picker's second word)
-  req.SetU(pes::moveword::kLookBucket, 4u);  // the running arm reads word 0xc for its bucket
-  req.SetF(pes::moveword::kFacingError, -150.0f);  // past 146.25 degrees, opposite sign
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, -150.0f);  // the running arm's look error, past 146.25 degrees
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit, 1.0f);
-  req.SetF(pes::moveword::kDwellElapsed, 1.0f);  // the first dwell has run out: E0 (PES 120) lets the swing body run
+  Set(req, {F(kLookHeading, 150.0f), U(kLookBucketAlt, 4u),  // the look bucket at 4 (the picker's second word)
+            U(kLookBucket, 4u),  // the running arm reads word 0xc for its bucket
+            F(kFacingError, -150.0f),  // past 146.25 degrees, opposite sign
+            F(kTurn, 2.0f), F(kLookDelta, -150.0f),  // the running arm's look error, past 146.25 degrees
+            F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), F(kDwellLimit, 1.0f),
+            F(kDwellElapsed, 1.0f)});  // the first dwell has run out: E0 (PES 120) lets the swing body run
   pes::probe::Reset();
   pes::movestep::RunLoop(h, req);
   // The state picker's fold is visible in the look bucket it rewrote (4 -> 9); the swing arm writes no state request.
-  EXPECT_EQ(req.U(pes::moveword::kLookBucketAlt), 9u);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kLookDelta), -180.0f);
-  EXPECT_FALSE(req.Flag(pes::moveword::kChangeState));
+  EXPECT_EQ(req.U(kLookBucketAlt), 9u);
+  EXPECT_FLOAT_EQ(req.F(kLookDelta), -180.0f);
+  EXPECT_FALSE(req.Flag(kChangeState));
 }
 
 // RUN_LOOP's jostle override (FUN_1406c0170, rev2 §5.2). The nearest opponent stands 0.5 m ahead on the
@@ -2331,12 +1858,11 @@ SyntheticHost JostleHost(float opponentFacing) {
 uint32_t JostledStyle(float facing, uint32_t commandSpeedClass) {
   SyntheticHost h = JostleHost(facing);
   pes::MoveReq req;
-  req.SetF(pes::moveword::kFacing, facing);
-  req.SetU(pes::moveword::kCommandSpeedClass, commandSpeedClass);
-  req.SetU(pes::moveword::kPrecise, 1u);  // the precise arrival: PES's T2 is false, so the style arm runs, not the swing arm
+  Set(req, {F(kFacing, facing), U(kCommandSpeedClass, commandSpeedClass),
+            U(kPrecise, 1u)});  // the precise arrival: PES's T2 is false, so the style arm runs, not the swing arm
   pes::probe::Reset();
   pes::movestep::RunLoop(h, req);
-  return req.U(pes::moveword::kStyle) & 0xffu;
+  return req.U(kStyle) & 0xffu;
 }
 }  // namespace
 
@@ -2355,15 +1881,13 @@ TEST(RunLoopJostle, TheStyleSixteenMotionIsTheTablesRowSixteenAtTheBand) {
   SyntheticHost h = JostleHost(157.5f);
   h.runTables = SyntheticTables();
   pes::MoveReq req;
-  req.SetF(pes::moveword::kFacing, 157.5f);
-  req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-  req.SetU(pes::moveword::kPrecise, 1u);
+  Set(req, {F(kFacing, 157.5f), U(kCommandSpeedClass, 2u), U(kPrecise, 1u)});
   pes::probe::Reset();
   pes::movestep::RunLoop(h, req);
-  ASSERT_EQ(req.U(pes::moveword::kStyle) & 0xffu, 0x10u);
-  const uint32_t band = req.U(pes::moveword::kCommandSpeedClass);  // the style change stores the band it indexed with
+  ASSERT_EQ(req.U(kStyle) & 0xffu, 0x10u);
+  const uint32_t band = req.U(kCommandSpeedClass);  // the style change stores the band it indexed with
   ASSERT_LT(band, 4u);
-  EXPECT_EQ(req.U(pes::moveword::kMotion), uint32_t(kSyntheticStyleBase + 0x10 * 4) + band);
+  EXPECT_EQ(req.U(kMotion), uint32_t(kSyntheticStyleBase + 0x10 * 4) + band);
 }
 
 TEST(RunLoopJostle, PastOneHundredTwelvePointFiveWithAPlayerOfClassTwoIsStyleSeven) {
@@ -2383,25 +1907,14 @@ TEST(RunLoopJostle, UnderOneHundredTwelvePointFiveIsStyleSix) {
 // helper runs STOP with the dwell past both limits and returns how often the turn exit was taken.
 namespace {
 int StopIdleExitCalls(uint32_t lookBucket, uint32_t moveBucket, float facingError) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.currentKmh = 0.0f;
   h.percent = false;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetU(pes::moveword::kRateBand, 2u);
-  req.SetU(pes::moveword::kLookBucketAlt, lookBucket);
-  req.SetU(pes::moveword::kMoveBucket, moveBucket);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 40.0f);  // a turned body; the turn ramp is 0 below 67.5 degrees
-  req.SetF(pes::moveword::kFacingError, facingError);
-  req.SetF(pes::moveword::kDwellElapsed, 1.0f);
-  req.SetF(pes::moveword::kDwellLimit, 0.05f);
-  req.SetF(pes::moveword::kDwellElapsed2, 0.1f);
-  req.SetF(pes::moveword::kDwellLimit2, 0.05f);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 1u), U(kRateBand, 2u), U(kLookBucketAlt, lookBucket), U(kMoveBucket, moveBucket),
+            F(kFacing, 10.0f), F(kHeading, 12.0f), F(kTurn, 40.0f),  // a turned body; the turn ramp is 0 below 67.5 degrees
+            F(kFacingError, facingError), F(kDwellElapsed, 1.0f), F(kDwellLimit, 0.05f), F(kDwellElapsed2, 0.1f),
+            F(kDwellLimit2, 0.05f)});
   pes::probe::Reset();
   pes::probe::stayAnswer = false;
   pes::movestep::Stop(h, req);
@@ -2429,98 +1942,69 @@ TEST(Stop, ReadsTheLookBucketNotTheMoveBucketForTheIdleTurnExit) {
 // The STOP entry (FUN_1406d5d60). Its arm is chosen by the class word req[0x1f] (PES's param_2[0x1f] in the tests of lines 41
 // and 76), not by the command's speed class req[9]. The class word -1 or 0 takes the no-class arm, which requests IDLE.
 TEST(EnterStop, TheClassWordPicksTheNoClassArmWhichRequestsIdle) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.ticks = 54.0f;
   h.currentKmh = 100.0f;
   h.positions[1][0] = 0.1f;  // the last tick's displacement: 19.4 km/h, not slow
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kClassWord, 0xffffffffu);
-  req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
+  Set(req, {U(kKind, 2u), U(kClassWord, 0xffffffffu), U(kCommandSpeedClass, 2u), F(kFacingError, 2.0f)});
   pes::movestep::EnterStop(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kIdle));
-  EXPECT_TRUE(req.Flag(pes::moveword::kChangeState));
+  EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kIdle));
+  EXPECT_TRUE(req.Flag(kChangeState));
 }
 
 // The no-class arm's dwell words: both clocks restart, the first limit is 0.1 s and the second 0.35 s (FUN_1406d5d60 stores
 // 0x3dcccccd and 0x3eb33333 at req[0x1b] and req[0x2e]; the slow 0.03 s limit needs a slow ground speed).
 TEST(EnterStop, TheNoClassArmWritesThePesDwellWords) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.ticks = 54.0f;
   h.currentKmh = 100.0f;
   h.positions[1][0] = 0.1f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kClassWord, 0u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kDwellElapsed, 0.5f);
-  req.SetF(pes::moveword::kDwellElapsed2, 0.9f);
+  Set(req, {U(kKind, 2u), U(kClassWord, 0u), U(kCommandSpeedClass, 2u), F(kFacingError, 2.0f), F(kDwellElapsed, 0.5f),
+            F(kDwellElapsed2, 0.9f)});
   pes::movestep::EnterStop(h, req);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellElapsed), 0.0f);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellElapsed2), 0.0f);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellLimit), 0.1f);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellLimit2), 0.35f);
+  EXPECT_FLOAT_EQ(req.F(kDwellElapsed), 0.0f);
+  EXPECT_FLOAT_EQ(req.F(kDwellElapsed2), 0.0f);
+  EXPECT_FLOAT_EQ(req.F(kDwellLimit), 0.1f);
+  EXPECT_FLOAT_EQ(req.F(kDwellLimit2), 0.35f);
 }
 
 // The run-stop arm (class 1..3) requests STOP and clears the record stamps (FUN_1406d5d60 stores 0 at req[0x17] and req[0x18]);
 // it does not store the player's position or the bucket there.
 TEST(EnterStop, TheRunStopArmClearsTheRecordStamps) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.positions[0][0] = 5.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kClassWord, 1u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kFacingError, 30.0f);
-  req.SetU(pes::moveword::kRecordStampA, 7u);
-  req.SetU(pes::moveword::kRecordStampB, 7u);
+  Set(req, {U(kKind, 2u), U(kClassWord, 1u), U(kCommandSpeedClass, 2u), F(kFacing, 10.0f), F(kFacingError, 30.0f),
+            U(kRecordStampA, 7u), U(kRecordStampB, 7u)});
   pes::movestep::EnterStop(h, req);
-  EXPECT_EQ(req.U(pes::moveword::kNextState), uint32_t(pes::MoveState::kStop));
-  EXPECT_EQ(req.U(pes::moveword::kRecordStampA), 0u);
-  EXPECT_EQ(req.U(pes::moveword::kRecordStampB), 0u);
+  EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kStop));
+  EXPECT_EQ(req.U(kRecordStampA), 0u);
+  EXPECT_EQ(req.U(kRecordStampB), 0u);
 }
 
 // The slow-stop dwell reads the ground speed of the last displacement, PES's 194.4 km/h per metre at 54 ticks (FUN_1406d5d60
 // line 76), not the host's speed word. A 1 mm tick is 0.19 km/h, so the 0.03 s dwell applies even when the host reports 100.
 TEST(EnterStop, TheNoClassArmShortensTheFirstDwellWhenTheGroundIsSlow) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.ticks = 54.0f;
   h.currentKmh = 100.0f;
   h.positions[1][0] = 0.001f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kClassWord, 0xffffffffu);
-  req.SetU(pes::moveword::kCommandSpeedClass, 0xffffffffu);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
+  Set(req, {U(kKind, 2u), U(kClassWord, 0xffffffffu), U(kCommandSpeedClass, 0xffffffffu), F(kFacingError, 2.0f)});
   pes::movestep::EnterStop(h, req);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kDwellLimit), 0.03f);
+  EXPECT_FLOAT_EQ(req.F(kDwellLimit), 0.03f);
 }
 
 // The stop row's band is the class word req[0x1f], clamped to 0..2: FUN_1406d5d60 passes param_2[0x1f] to the row picker. The
 // band word req[0x51] does not enter, so two requests that differ only in req[0x51] pick the same row.
 TEST(EnterStop, TheRunStopArmPicksItsRowFromTheClassWord) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   auto pick = [&h](uint32_t bandWord) {
     pes::MoveReq req;
-    req.SetU(pes::moveword::kKind, 2u);
-    req.SetU(pes::moveword::kClassWord, 2u);
-    req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-    req.SetF(pes::moveword::kFacing, 10.0f);
-    req.SetF(pes::moveword::kFacingError, 30.0f);
-    req.SetU(pes::moveword::kStopBand, bandWord);
+    Set(req, {U(kKind, 2u), U(kClassWord, 2u), U(kCommandSpeedClass, 2u), F(kFacing, 10.0f), F(kFacingError, 30.0f),
+              U(kStopBand, bandWord)});
     pes::movestep::EnterStop(h, req);
     return h.lastCellRow;
   };
@@ -2532,32 +2016,27 @@ TEST(EnterStop, TheRunStopArmPicksItsRowFromTheClassWord) {
 // in the install's rows; the raw bucket (0..9) as the column asked for cells the rows do not have (the odd buckets 1, 3, 5, 7)
 // and the request carried motion -1. Every facing error must reach a populated cell on the turn-stop row.
 TEST(EnterStop, TheRunStopArmReadsTheTurnStopRowAtTheBucketsColumn) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.buckets.wide = {-180.0f, -157.5f, -112.5f, -67.5f, -22.5f, 0.0f, 22.5f, 67.5f, 112.5f, 157.5f, 180.0f};
   h.buckets.bucket = {9, 8, 7, 6, 5, 0, 1, 2, 3, 4};
   h.buckets.hysteresisUp = 5.0f;
   h.populatedColumns.assign(h.runTables.bucketColumn.begin(), h.runTables.bucketColumn.end());
-  constexpr int kKind = 2, kClass = 1;
+  constexpr int kStopKind = 2, kStopClass = 1;
   std::set<int> columns;
   for (float error = -170.0f; error <= 170.0f; error += 10.0f) {
     pes::MoveReq req;
-    req.SetU(pes::moveword::kKind, kKind);
-    req.SetU(pes::moveword::kClassWord, kClass);
-    req.SetU(pes::moveword::kMoveBucket, 7);   // sentinels: the run-stop arm leaves req[8] and req[0x25] alone
-    req.SetU(pes::moveword::kPrevBucket, 6);
-    req.SetF(pes::moveword::kFacing, 10.0f);
-    req.SetF(pes::moveword::kFacingError, error);
+    Set(req, {U(kKind, kStopKind), U(kClassWord, kStopClass),
+              U(kMoveBucket, 7),  // sentinels: the run-stop arm leaves req[8] and req[0x25] alone
+              U(kPrevBucket, 6), F(kFacing, 10.0f), F(kFacingError, error)});
     pes::movestep::EnterStop(h, req);
-    EXPECT_EQ(h.lastCellRow, h.runTables.turnStopRow[kKind + kClass * 8]) << "error " << error;
+    EXPECT_EQ(h.lastCellRow, h.runTables.turnStopRow[kStopKind + kStopClass * 8]) << "error " << error;
     EXPECT_NE(std::find(h.runTables.bucketColumn.begin(), h.runTables.bucketColumn.end(), h.lastCellColumn),
               h.runTables.bucketColumn.end())
         << "error " << error << " asked column " << h.lastCellColumn;
     // The selector's bucket is the word the entry stored: req[0x20] (stop_replay.py: w20 after = the call's bucket argument).
-    EXPECT_EQ(h.lastCellColumn, h.runTables.bucketColumn[req.U(pes::moveword::kLiveBucket)]) << "error " << error;
-    EXPECT_EQ(req.U(pes::moveword::kMoveBucket), 7u) << "error " << error;
-    EXPECT_EQ(req.U(pes::moveword::kPrevBucket), 6u) << "error " << error;
+    EXPECT_EQ(h.lastCellColumn, h.runTables.bucketColumn[req.U(kLiveBucket)]) << "error " << error;
+    EXPECT_EQ(req.U(kMoveBucket), 7u) << "error " << error;
+    EXPECT_EQ(req.U(kPrevBucket), 6u) << "error " << error;
     columns.insert(h.lastCellColumn);
   }
   EXPECT_GT(columns.size(), 2u) << "the sweep reaches several buckets";
@@ -2586,124 +2065,79 @@ TEST(StepHeading, TheUnclampedStepReachesTheTarget) {
 // PES's ACCELERATE entry refuses a look point within 2 m (FUN_1406ccd00: word 0x12 <= DAT_142565604, the port's speed2).
 // The port's gate stopped at 1 m, so a taker in RUN_LOOP at arrival was handed to ACCELERATE, which held him short of the ball.
 TEST(Accelerate, TheArrivalGateRefusesALookPointWithinTwoMetres) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.positions[1][2] = 1.0f;  // a moving player: the last tick's displacement gives a ground speed above 11 km/h
   pes::MoveReq req;
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetF(pes::moveword::kDistToLook, 1.5f);
+  Set(req, {U(kRateBand, 1u), U(kCommandSpeedClass, 3u), F(kDistToLook, 1.5f)});
   EXPECT_FALSE(pes::movestep::EnterAccelerate(h, req));
 }
 
 TEST(Accelerate, TheArrivalGateAcceptsALookPointBeyondTwoMetres) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.positions[1][2] = 1.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetF(pes::moveword::kDistToLook, 2.5f);
+  Set(req, {U(kRateBand, 1u), U(kCommandSpeedClass, 3u), F(kDistToLook, 2.5f)});
   EXPECT_TRUE(pes::movestep::EnterAccelerate(h, req));
 }
 
 // PES's ACCELERATE entry refuses a precise arrival (FUN_1406ccd00: req[0xe] != 0), so the run loop's precise arrival never
 // pre-empts into ACCELERATE.
 TEST(Accelerate, ThePreciseArrivalIsRefusedByTheArrivalGate) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.positions[1][2] = 1.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetU(pes::moveword::kPrecise, 1u);
-  req.SetF(pes::moveword::kDistToLook, 2.5f);
+  Set(req, {U(kRateBand, 1u), U(kCommandSpeedClass, 3u), U(kPrecise, 1u), F(kDistToLook, 2.5f)});
   EXPECT_FALSE(pes::movestep::EnterAccelerate(h, req));
 }
 
 // PES's ACCELERATE entry takes only command class 3 (FUN_1406ccd00: req[9] != 3 refuses).
 TEST(Accelerate, OnlyCommandClassThreeEntersAccelerate) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.positions[1][2] = 1.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-  req.SetF(pes::moveword::kDistToLook, 2.5f);
+  Set(req, {U(kRateBand, 1u), U(kCommandSpeedClass, 2u), F(kDistToLook, 2.5f)});
   EXPECT_FALSE(pes::movestep::EnterAccelerate(h, req));
 }
 
 // PES's ACCELERATE gate takes its ground-speed floor from the desired turn (FUN_1406ccd00: 0.5 km/h when the turn is under 67.5
 // degrees, else 11 km/h). A 5 km/h arrival under 67.5 degrees is accepted.
 TEST(Accelerate, TheGroundFloorIsHalfAKilometreHourUnderSixtySevenAndAHalfDegrees) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.positions[1][2] = 5.0f / 194.4f;  // 5 km/h: the last displacement times 54 * 60 * 60 / 1000
   pes::MoveReq req;
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetF(pes::moveword::kDistToLook, 2.5f);
-  req.SetF(pes::moveword::kTurn, 30.0f);
-  req.SetF(pes::moveword::kHeading, 30.0f);
-  req.SetF(pes::moveword::kFacing, 0.0f);
-  req.SetF(pes::moveword::kBodyDirection, 0.0f);
+  Set(req, {U(kRateBand, 1u), U(kCommandSpeedClass, 3u), F(kDistToLook, 2.5f), F(kTurn, 30.0f), F(kHeading, 30.0f),
+            F(kFacing, 0.0f), F(kBodyDirection, 0.0f)});
   EXPECT_TRUE(pes::movestep::EnterAccelerate(h, req));
 }
 
 // At 0.4 km/h the floor refuses under 67.5 degrees.
 TEST(Accelerate, TheGroundFloorRefusesAnArrivalUnderHalfAKilometreHour) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.positions[1][2] = 0.4f / 194.4f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetF(pes::moveword::kDistToLook, 2.5f);
-  req.SetF(pes::moveword::kTurn, 30.0f);
-  req.SetF(pes::moveword::kHeading, 30.0f);
-  req.SetF(pes::moveword::kFacing, 0.0f);
-  req.SetF(pes::moveword::kBodyDirection, 0.0f);
+  Set(req, {U(kRateBand, 1u), U(kCommandSpeedClass, 3u), F(kDistToLook, 2.5f), F(kTurn, 30.0f), F(kHeading, 30.0f),
+            F(kFacing, 0.0f), F(kBodyDirection, 0.0f)});
   EXPECT_FALSE(pes::movestep::EnterAccelerate(h, req));
 }
 
 // Past 67.5 degrees the floor is 11 km/h, so the same 5 km/h arrival is refused.
 TEST(Accelerate, TheGroundFloorIsElevenKilometreHourPastSixtySevenAndAHalfDegrees) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.positions[1][2] = 5.0f / 194.4f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetF(pes::moveword::kDistToLook, 2.5f);
-  req.SetF(pes::moveword::kTurn, 80.0f);
-  req.SetF(pes::moveword::kHeading, 80.0f);
-  req.SetF(pes::moveword::kFacing, 0.0f);
-  req.SetF(pes::moveword::kBodyDirection, 0.0f);
+  Set(req, {U(kRateBand, 1u), U(kCommandSpeedClass, 3u), F(kDistToLook, 2.5f), F(kTurn, 80.0f), F(kHeading, 80.0f),
+            F(kFacing, 0.0f), F(kBodyDirection, 0.0f)});
   EXPECT_FALSE(pes::movestep::EnterAccelerate(h, req));
 }
 
 // PES reads the gate's band and floor from the desired turn (word 6, after the body's stamp), not from the heading against the
 // facing: a heading 90 degrees off the facing with a desired turn of 10 degrees is in band 0, which the gate accepts.
 TEST(Accelerate, TheBandGateReadsTheDesiredTurnNotTheHeadingToFacing) {
-  SyntheticHost h;
-  h.runConstants = SyntheticRun();
-  h.runTables = SyntheticTables();
+  SyntheticHost h = RunHost();
   h.positions[1][2] = 1.0f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kRateBand, 0u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetF(pes::moveword::kDistToLook, 2.5f);
-  req.SetF(pes::moveword::kTurn, 10.0f);
-  req.SetF(pes::moveword::kHeading, 0.0f);
-  req.SetF(pes::moveword::kFacing, 90.0f);
-  req.SetF(pes::moveword::kBodyDirection, 90.0f);
+  Set(req, {U(kRateBand, 0u), U(kCommandSpeedClass, 3u), F(kDistToLook, 2.5f), F(kTurn, 10.0f), F(kHeading, 0.0f),
+            F(kFacing, 90.0f), F(kBodyDirection, 90.0f)});
   EXPECT_TRUE(pes::movestep::EnterAccelerate(h, req));
 }
 
@@ -2769,19 +2203,9 @@ float ExpectedPlayback(const SyntheticHost& h, float weight) { return pes::TurnP
 
 pes::MoveReq AcceleratingRequest() {
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-  req.SetU(pes::moveword::kRateBand, 1u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kHeading, 12.0f);
-  req.SetF(pes::moveword::kRecordStampB, 12.0f);
-  req.SetF(pes::moveword::kLookHeading, 12.0f);
-  req.SetF(pes::moveword::kTurn, 2.0f);
-  req.SetF(pes::moveword::kFacingError, 2.0f);
-  req.SetF(pes::moveword::kLookDelta, 2.0f);
-  req.SetF(pes::moveword::kDistToLook, 3.0f);
-  req.SetF(pes::moveword::kRate, 0.6f);
-  req.SetU(pes::moveword::kMoveBucket, 3u);
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 3u), U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f),
+            F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f),
+            F(kDistToLook, 3.0f), F(kRate, 0.6f), U(kMoveBucket, 3u)});
   return req;
 }
 
@@ -2798,7 +2222,7 @@ TEST(EnterAccelerate, ThePlaybackIsTheAbilityWeightNotAMirrorChoice) {
     pes::MoveReq req = AcceleratingRequest();
     ASSERT_TRUE(pes::movestep::EnterAccelerate(h, req));
     const float expected = ExpectedPlayback(h, ExpectedWeight(h, h.abilityByte));
-    EXPECT_FLOAT_EQ(req.F(pes::moveword::kPlayback), expected) << "mirror " << mirror;
+    EXPECT_FLOAT_EQ(req.F(kPlayback), expected) << "mirror " << mirror;
     EXPECT_FLOAT_EQ(pes::DueRequest(req, 0).playback, expected) << "the clip is issued at the entry's playback";
   }
 }
@@ -2813,7 +2237,7 @@ TEST(EnterAccelerate, TheMatchUpManTakesTheDaByteAndAConditionAtTenCutsTheByte) 
   h.team.condition = 4;  // FUN_140a581c0 answers <= 10: the byte loses 10 - 4
   pes::MoveReq req = AcceleratingRequest();
   ASSERT_TRUE(pes::movestep::EnterAccelerate(h, req));
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kPlayback), ExpectedPlayback(h, ExpectedWeight(h, h.daByte, h.team.condition)));
+  EXPECT_FLOAT_EQ(req.F(kPlayback), ExpectedPlayback(h, ExpectedWeight(h, h.daByte, h.team.condition)));
 }
 
 TEST(EnterDecelerate, ThePlaybackIsTheAbilityWeightNotAMirrorChoice) {
@@ -2825,10 +2249,10 @@ TEST(EnterDecelerate, ThePlaybackIsTheAbilityWeightNotAMirrorChoice) {
     h.positions[1][0] = 1.0f;
     h.mirrorChoice = mirror;
     pes::MoveReq req = AcceleratingRequest();
-    req.SetU(pes::moveword::kCommandSpeedClass, 1u);
+    req.SetU(kCommandSpeedClass, 1u);
     ASSERT_TRUE(pes::movestep::EnterDecelerate(h, req));
     const float expected = ExpectedPlayback(h, ExpectedWeight(h, h.abilityByte));
-    EXPECT_FLOAT_EQ(req.F(pes::moveword::kPlayback), expected) << "mirror " << mirror;
+    EXPECT_FLOAT_EQ(req.F(kPlayback), expected) << "mirror " << mirror;
     EXPECT_FLOAT_EQ(pes::DueRequest(req, 0).playback, expected);
   }
 }
@@ -2840,16 +2264,12 @@ TEST(EnterStop, TheRunStopArmPlaybackIsTheAbilityWeightNotAMirrorChoice) {
     h.mirrorChoice = mirror;
     h.abilityByte = 99;  // weight 1: TurnPlayback lands inside [0.9, 1.5] (0x1406d5fb3, 0x1406d5fbf) so it is kept
     pes::MoveReq req;
-    req.SetU(pes::moveword::kKind, 2u);
-    req.SetU(pes::moveword::kClassWord, 1u);
-    req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-    req.SetF(pes::moveword::kFacing, 10.0f);
-    req.SetF(pes::moveword::kFacingError, 30.0f);
+    Set(req, {U(kKind, 2u), U(kClassWord, 1u), U(kCommandSpeedClass, 2u), F(kFacing, 10.0f), F(kFacingError, 30.0f)});
     pes::movestep::EnterStop(h, req);
     const float raw = ExpectedPlayback(h, ExpectedWeight(h, h.abilityByte));
     ASSERT_GE(raw, h.runConstants.stopPlaybackFloor);
     ASSERT_LE(raw, h.runConstants.dist1m5);
-    EXPECT_FLOAT_EQ(req.F(pes::moveword::kPlayback), raw) << "mirror " << mirror;
+    EXPECT_FLOAT_EQ(req.F(kPlayback), raw) << "mirror " << mirror;
   }
 }
 
@@ -2859,14 +2279,10 @@ TEST(EnterStop, ThePlaybackOutsideTheBandResetsToOneAndTheClipIsIssuedAtIt) {
   h.abilityByte = 40;  // weight 0
   h.playback.stepBase = 0.2f;
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 2u);
-  req.SetU(pes::moveword::kClassWord, 1u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-  req.SetF(pes::moveword::kFacing, 10.0f);
-  req.SetF(pes::moveword::kFacingError, 30.0f);
+  Set(req, {U(kKind, 2u), U(kClassWord, 1u), U(kCommandSpeedClass, 2u), F(kFacing, 10.0f), F(kFacingError, 30.0f)});
   ASSERT_LT(ExpectedPlayback(h, 0.0f), h.runConstants.stopPlaybackFloor);
   pes::movestep::EnterStop(h, req);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kPlayback), h.runConstants.one);
+  EXPECT_FLOAT_EQ(req.F(kPlayback), h.runConstants.one);
   EXPECT_FLOAT_EQ(pes::DueRequest(req, 0).playback, h.runConstants.one);
 }
 
@@ -2876,12 +2292,9 @@ TEST(EnterGotoRun, ThePlaybackIsTheAbilityWeightNotAMirrorChoice) {
     SetPlaybackConstants(h);
     h.mirrorChoice = mirror;
     pes::MoveReq req;
-    req.SetU(pes::moveword::kKind, 0u);
-    req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-    req.SetF(pes::moveword::kDesiredSpeedKmh, 10.0f);
-    req.SetF(pes::moveword::kRate, 0.5f);
+    Set(req, {U(kKind, 0u), U(kCommandSpeedClass, 1u), F(kDesiredSpeedKmh, 10.0f), F(kRate, 0.5f)});
     pes::movestep::EnterGotoRun(h, req, false);
-    EXPECT_FLOAT_EQ(req.F(pes::moveword::kPlayback), ExpectedPlayback(h, ExpectedWeight(h, h.abilityByte)))
+    EXPECT_FLOAT_EQ(req.F(kPlayback), ExpectedPlayback(h, ExpectedWeight(h, h.abilityByte)))
         << "mirror " << mirror;
   }
 }
@@ -2897,15 +2310,12 @@ TEST(EnterGotoRun, TheHitWordsAreTheClipsHitSecondsAndDistance) {
   h.record.blendWords = {{0u, 30u << 10}};
   h.record.blendRoot = {{300.0f, 400.0f}};  // x 3 m, z 4 m after the centimetre scale
   pes::MoveReq req;
-  req.SetU(pes::moveword::kKind, 0u);
-  req.SetU(pes::moveword::kCommandSpeedClass, 1u);
-  req.SetF(pes::moveword::kDesiredSpeedKmh, 10.0f);
-  req.SetF(pes::moveword::kRate, 0.5f);
+  Set(req, {U(kKind, 0u), U(kCommandSpeedClass, 1u), F(kDesiredSpeedKmh, 10.0f), F(kRate, 0.5f)});
   pes::movestep::EnterGotoRun(h, req, false);
-  const float playback = req.F(pes::moveword::kPlayback);
+  const float playback = req.F(kPlayback);
   const float seconds = (static_cast<float>(h.ClipTicks(pes::ClipReader::kBlend, 0, 1.0f, 0)) / h.TicksPerSecond()) / playback;
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kHitFrame), seconds);
-  EXPECT_FLOAT_EQ(req.F(pes::moveword::kHitMotion), std::sqrt(4.0f * 4.0f + 3.0f * 3.0f) * h.g);
+  EXPECT_FLOAT_EQ(req.F(kHitFrame), seconds);
+  EXPECT_FLOAT_EQ(req.F(kHitMotion), std::sqrt(4.0f * 4.0f + 3.0f * 3.0f) * h.g);
 }
 
 // FUN_1406e7730: the cancel record at min(index, count - 1) replaces the blend record's offset when the clip has any.
@@ -2940,9 +2350,7 @@ static bool SameRequestWords(const pes::MoveReq& a, const pes::MoveReq& b) {
 TEST(Accelerate, ThePreEmptGateIsShutWhileTheClipIsInTheRunningOrHaltedSet) {
   // The premise of TakesTheRunTurnRunEntryThroughTheClassThreeGate: through the open pre-empt the class-3 gate enters RUN_TURN_RUN.
   const auto runTurnRunCalls = [](int motion) {
-    SyntheticHost h;
-    h.runConstants = SyntheticRun();
-    h.runTables = SyntheticTables();
+    SyntheticHost h = RunHost();
     h.currentKmh = 0.0f;
     h.currentMotion = motion;
     h.currentClipFrames = 2;
@@ -2951,20 +2359,9 @@ TEST(Accelerate, ThePreEmptGateIsShutWhileTheClipIsInTheRunningOrHaltedSet) {
     h.record.rot.push_back(rot);
     h.rateCeiling = 1.0f;
     pes::MoveReq req;
-    req.SetU(pes::moveword::kKind, 2u);
-    req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-    req.SetU(pes::moveword::kRateBand, 1u);
-    req.SetF(pes::moveword::kFacing, 10.0f);
-    req.SetF(pes::moveword::kHeading, 70.0f);
-    req.SetF(pes::moveword::kRecordStampB, 75.0f);
-    req.SetF(pes::moveword::kLookHeading, 0.0f);
-    req.SetF(pes::moveword::kLookDelta, 100.0f);
-    req.SetF(pes::moveword::kTurn, 2.0f);
-    req.SetF(pes::moveword::kFacingError, 2.0f);
-    req.SetF(pes::moveword::kRate, 0.6f);
-    req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
-    req.SetF(pes::moveword::kDwellLimit, 1.0f);
-    req.SetF(pes::moveword::kDwellElapsed, 0.0f);
+    Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 3u), U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 70.0f),
+              F(kRecordStampB, 75.0f), F(kLookHeading, 0.0f), F(kLookDelta, 100.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f),
+              F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.0f)});
     pes::probe::Reset();
     pes::movestep::Accelerate(h, req);
     return pes::probe::runTurnRunCalls;
@@ -2981,18 +2378,14 @@ TEST(ArmH, TheRateDropsToTwentyTwoAndAHalfWhileARunningOrHaltedClipIsShortOfTheR
     SyntheticHost h;
     ArmHSetUp(h);
     h.currentMotion = motion;
-    pes::RotRecord rot;
-    rot.start = 0;
-    rot.end = 10;
-    rot.offset = 1;
+    pes::RotRecord rot{.offset = 1, .start = 0, .end = 10};
     h.record.rot = {rot};
     h.record.blend = {4};
     h.record.cancel = {0, 0, 0};
     pes::MoveReq req = ArmHRequest(10.0f);
-    req.SetF(pes::moveword::kRecordStampB, 40.0f);
-    req.SetF(pes::moveword::kLookHeading, 40.0f);
+    Set(req, {F(kRecordStampB, 40.0f), F(kLookHeading, 40.0f)});
     pes::movestep::Accelerate(h, req);
-    EXPECT_NEAR(req.F(pes::moveword::kRootFacingAngle), 22.5f / 54.0f, 1e-3f) << "motion " << std::hex << motion;
+    EXPECT_NEAR(req.F(kRootFacingAngle), 22.5f / 54.0f, 1e-3f) << "motion " << std::hex << motion;
   }
 }
 
@@ -3000,9 +2393,7 @@ TEST(ArmH, TheRateDropsToTwentyTwoAndAHalfWhileARunningOrHaltedClipIsShortOfTheR
 // predicates are clear; the turn is under the span (45 degrees at band 1).
 TEST(Accelerate, TheFlagArmFlagNeedsBothMotionPredicatesClear) {
   const auto run = [](int motion) {
-    SyntheticHost h;
-    h.runConstants = SyntheticRun();
-    h.runTables = SyntheticTables();
+    SyntheticHost h = RunHost();
     h.currentMotion = motion;
     h.currentClipFrames = 0;
     h.record.blend = {100};
@@ -3010,16 +2401,14 @@ TEST(Accelerate, TheFlagArmFlagNeedsBothMotionPredicatesClear) {
     h.commandClass = 2;
     h.commandKmh = 10.0f;
     pes::MoveReq req;
-    req.SetU(pes::moveword::kKind, 2u);
-    req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-    req.SetU(pes::moveword::kRateBand, 1u);
+    Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 2u), U(kRateBand, 1u)});
     pes::movestep::Accelerate(h, req);
     return req;
   };
   // The flag ends the clip, the exit runs the run entry and requests RUN_LOOP.
-  ASSERT_EQ(run(0x8bb).U(pes::moveword::kNextState), uint32_t(pes::MoveState::kRunLoop));
+  ASSERT_EQ(run(0x8bb).U(kNextState), uint32_t(pes::MoveState::kRunLoop));
   for (const int motion : {0xc08, 0xc09}) {
-    EXPECT_NE(run(motion).U(pes::moveword::kNextState), uint32_t(pes::MoveState::kRunLoop)) << "motion " << std::hex << motion;
+    EXPECT_NE(run(motion).U(kNextState), uint32_t(pes::MoveState::kRunLoop)) << "motion " << std::hex << motion;
   }
 }
 
@@ -3028,9 +2417,7 @@ TEST(Accelerate, TheFlagArmFlagNeedsBothMotionPredicatesClear) {
 TEST(Decelerate, ThePreEmptGateIsShutWhileTheClipIsInTheRunningOrHaltedSet) {
   // Through the open pre-empt a small turn (under 56.25 degrees) with a look delta past 90, band under 2 and class 3 enters RUN_TURN_RUN.
   const auto runTurnRunCalls = [](int motion) {
-    SyntheticHost h;
-    h.runConstants = SyntheticRun();
-    h.runTables = SyntheticTables();
+    SyntheticHost h = RunHost();
     h.currentKmh = 0.0f;
     h.currentMotion = motion;
     h.currentClipFrames = 2;
@@ -3039,20 +2426,10 @@ TEST(Decelerate, ThePreEmptGateIsShutWhileTheClipIsInTheRunningOrHaltedSet) {
     h.record.rot.push_back(rot);
     h.rateCeiling = 1.0f;
     pes::MoveReq req;
-    req.SetU(pes::moveword::kKind, 2u);
-    req.SetU(pes::moveword::kCommandSpeedClass, 3u);
-    req.SetU(pes::moveword::kRateBand, 1u);
-    req.SetF(pes::moveword::kFacing, 10.0f);
-    req.SetF(pes::moveword::kHeading, 12.0f);  // the first bearing |heading - facing| is 2 degrees, under 5.625
-    req.SetF(pes::moveword::kRecordStampB, 75.0f);
-    req.SetF(pes::moveword::kLookHeading, 0.0f);
-    req.SetF(pes::moveword::kLookDelta, 100.0f);
-    req.SetF(pes::moveword::kTurn, 2.0f);
-    req.SetF(pes::moveword::kFacingError, 2.0f);
-    req.SetF(pes::moveword::kRate, 0.6f);
-    req.SetF(pes::moveword::kPlaybackDefault, 1.0f);
-    req.SetF(pes::moveword::kDwellLimit, 1.0f);
-    req.SetF(pes::moveword::kDwellElapsed, 0.0f);
+    Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 3u), U(kRateBand, 1u), F(kFacing, 10.0f),
+              F(kHeading, 12.0f),  // the first bearing |heading - facing| is 2 degrees, under 5.625
+              F(kRecordStampB, 75.0f), F(kLookHeading, 0.0f), F(kLookDelta, 100.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f),
+              F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.0f)});
     pes::probe::Reset();
     pes::movestep::Decelerate(h, req);
     return pes::probe::runTurnRunCalls;
@@ -3070,7 +2447,7 @@ TEST(TurnLock, ABusyFacingAdjusterClosesTheLockInAccelerateAndDecelerate) {
     a.facingAdjusterBusy = busy;
     pes::MoveReq accelerate = LockRequest(60.0f, 0.0f, 0.0f);
     pes::movestep::Accelerate(a, accelerate);
-    EXPECT_EQ(accelerate.U(pes::moveword::kReorientFlag) & 0xffu, busy ? 0u : 1u) << "Accelerate busy " << busy;
+    EXPECT_EQ(accelerate.U(kReorientFlag) & 0xffu, busy ? 0u : 1u) << "Accelerate busy " << busy;
 
     SyntheticHost d;
     LockSetUp(d, 1, 8, 5);
@@ -3078,7 +2455,7 @@ TEST(TurnLock, ABusyFacingAdjusterClosesTheLockInAccelerateAndDecelerate) {
     d.facingAdjusterBusy = busy;
     pes::MoveReq decelerate = LockRequest(60.0f, 0.0f, 0.0f);
     pes::movestep::Decelerate(d, decelerate);
-    EXPECT_EQ(decelerate.U(pes::moveword::kReorientFlag) & 0xffu, busy ? 0u : 1u) << "Decelerate busy " << busy;
+    EXPECT_EQ(decelerate.U(kReorientFlag) & 0xffu, busy ? 0u : 1u) << "Decelerate busy " << busy;
   }
 }
 
@@ -3087,26 +2464,18 @@ TEST(TurnLock, ABusyFacingAdjusterClosesTheLockInAccelerateAndDecelerate) {
 // clip's end the allowance is 22.5. The yaw lock P+0xbec takes the facing plus the allowance.
 TEST(Decelerate, TheBearingArmAllowanceDropsToTwentyTwoAndAHalfForARunningOrHaltedClip) {
   const auto f0bec = [](int motion, float* writes) {
-    SyntheticHost h;
-    h.runConstants = SyntheticRun();
-    h.runTables = SyntheticTables();
+    SyntheticHost h = RunHost();
     h.currentMotion = motion;
     h.currentClipFrames = 8;
-    pes::RotRecord rot;
-    rot.start = 0;
-    rot.end = 10;
-    rot.offset = 0;  // an unsigned clip: no hit offset, so the allowance base is 90
+    pes::RotRecord rot{.offset = 0,  // an unsigned clip: no hit offset, so the allowance base is 90
+        .start = 0, .end = 10};
     h.record.rot = {rot};
     h.record.blend = {100};
     h.record.cancel = {8, 8, 8};
     pes::MoveReq req;
-    req.SetU(pes::moveword::kKind, 2u);
-    req.SetU(pes::moveword::kCommandSpeedClass, 2u);
-    req.SetU(pes::moveword::kRateBand, 2u);
-    req.SetF(pes::moveword::kFacing, 0.0f);
-    req.SetF(pes::moveword::kHeading, 10.0f);
-    req.SetF(pes::moveword::kRecordStampB, 10.0f);
-    req.SetF(pes::moveword::kLookHeading, 340.0f);  // the second bearing |heading - look| is 30 degrees, past 11.25 (the sign is the port's InlineDiffDeg)
+    Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 2u), U(kRateBand, 2u), F(kFacing, 0.0f), F(kHeading, 10.0f),
+              F(kRecordStampB, 10.0f),
+              F(kLookHeading, 340.0f)});  // the second bearing |heading - look| is 30 degrees, past 11.25 (the sign is the port's InlineDiffDeg)
     pes::movestep::Decelerate(h, req);
     *writes = static_cast<float>(h.f0becWrites);
     return h.firstF0bec;
