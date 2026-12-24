@@ -233,8 +233,11 @@ Read 24-12-26 (C = instructions or the captured match).
   0x14199DB50, at most 20 spheres), 0x56A to slot +0x78 (0x14199DC90). The node's draw step (slot +0x70, 0x141A33970) steps the cloth with 0x14199EA20: seconds in
   handle `+0x38`, two parts a frame (0x143516C04), then sleeps when it is still. Nothing in it needs the graphics side; what follows (0x14199EC40) only fills the mesh.
 - **In GF:** `apps/pes_match_nets.cpp` does the receiver's part after PES's frame; the points and PES's corner lists travel in `MatchFrame.nets`, and
-  `PesMatch.shape_net` moves the mesh. The nodes come from two `net ADDRESS` lines in the state's `start.txt`, the goal at -x first; without them the nets keep the
-  model's shape. Step: 1.2 to 2.8 ms while moving, 0.09 ms asleep. First goal of a captured match: up to 0.22 m, asleep after about 4 s.
+  `PesMatch.shape_net` moves the mesh. **Which nodes (C):** the match's `draw::GoalNet` (`*0x1437F4940`,
+  null between matches) says that there is a match with nets; the nodes are found by type in the drawing side's scene, `*0x1437CB108`, whose `+0x10` is a `std::map`
+  from handle to node (0x141978510). PES makes two new nodes a match; here nobody does, for the drawing side does not run, and for the same reason nobody takes the
+  captured match's two down. They serve every match of a run: all stadiums share one pair of net models. The goal at +x is PES's number 1 (0x141EADDE0).
+  Step: 1.2 to 2.8 ms while moving, 0.09 ms asleep. First goal of a captured match: up to 0.22 m, asleep after about 4 s.
 - **OPEN:** men in the net (message by 0x1423D4420, slot +0x80, 0x141A32430); the net's normals keep the model's shape; a replay's net (`match::GoalnetFilm`, 80).
 
 ---

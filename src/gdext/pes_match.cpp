@@ -305,8 +305,8 @@ void PesMatch::shape_net(const Ref<ArrayMesh>& mesh, int net, double alpha) {
   if (!now_.nets.known || !before_.nets.known) return;
   const auto &to = now_.nets.points[net], &from = before_.nets.points[net];
   const bool still = std::memcmp(to, from, sizeof to) == 0;
-  if (still && net_still_[net]) return;
-  net_still_[net] = still;
+  if (still && net_still_[net] == mesh->get_instance_id()) return;
+  net_still_[net] = still ? mesh->get_instance_id() : 0;
   PackedByteArray corners;  // a surface's vertex buffer begins with the places, three floats each
   corners.resize(pes::kNetCorners * 3 * int64_t(sizeof(float)));
   float* at = reinterpret_cast<float*>(corners.ptrw());

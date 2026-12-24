@@ -87,7 +87,7 @@ class PesMatch : public RefCounted {
   int pipe_ = -1;    // the frames, from the program
   int orders_ = -1;  // to its standard input
   pes::MatchFrame before_, now_;
-  bool net_still_[pes::kMatchNets] = {};  // the mesh has the places the net came to rest in
+  uint64_t net_still_[pes::kMatchNets] = {};  // the mesh that has the places the net came to rest in
   Poses posesBefore_, posesNow_;
   using Fingers = std::array<std::array<std::array<pesrig::Quat, pes::kFingerJoints>, 2>, pes::kMatchMen>;  // man, left and right, joint
   Fingers fingersBefore_, fingersNow_;
