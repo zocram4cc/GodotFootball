@@ -128,6 +128,18 @@ Old and new were run on the same build: all 70 programs give the same result for
 
 Three cases were red in old and new alike and are green since: the wide goal scene, the ball actions' ids, the staged throw-in walk.
 
+### Group 6: carrier tables
+
+`sim/pes_carrier_test.cpp`: the cases that change one thing in a passing situation and look at one answer are rows of a table (what it is, what it changes, the answer). The five units' fixtures share one set-up. A row that was a test of its own keeps the test's name in its label or in the comment above it.
+
+| | before | after |
+|---|---:|---:|
+| lines | 2,812 | 2,165 |
+| tests | 173 | 103 |
+| assertions evaluated in a run | 1,159 | 1,079 |
+
+The 80 fewer are the two checks of the shared set-up (the install opens, its constants load) in 40 fixture tests that no longer run on their own. Counted with an instrumented copy of both versions; a row starts from the situation itself, not from what the row before left.
+
 ## Times of groups not yet changed
 
 Unchanged tests on this build, gtest seconds.
