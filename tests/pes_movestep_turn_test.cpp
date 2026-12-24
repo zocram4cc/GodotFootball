@@ -273,6 +273,22 @@ void FillRequest(MoveReq* req) {
   req->SetU(kClassWord, 2);
 }
 
+// FillRequest's words, then the case's own.
+MoveReq Filled(std::initializer_list<RequestWord> words) {
+  MoveReq req;
+  FillRequest(&req);
+  Set(req, words);
+  return req;
+}
+
+// A host whose man plays `motion` at `frame` ticks.
+FakeHost HostOn(int motion, int frame) {
+  FakeHost host;
+  host.currentMotion = motion;
+  host.currentClipFrames = frame;
+  return host;
+}
+
 // ---------------------------------------------------------------------------------------------
 // RUN_TURN_RUN, FUN_1406c14c0.
 // ---------------------------------------------------------------------------------------------
@@ -282,9 +298,8 @@ void FillRequest(MoveReq* req) {
 // req[0xf0]..[0xfc].
 TEST(RunTurnRun, WritesTheTurnedHeadingInsideTheReorientWindow) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {F(kFacing, 10.0f), F(kHeading, 80.0f), F(kTurnedRow, 70.0f)});  // the candidate, 10 degrees below the heading
+  MoveReq req = Filled({F(kFacing, 10.0f), F(kHeading, 80.0f),
+                        F(kTurnedRow, 70.0f)});  // the candidate, 10 degrees below the heading
   host.record = TurnRecordWithFrames();  // the window ends at min(end, fixed frames) (CMOVG at 0x1406c16b9)
   host.currentMotion = 0x1000;
   host.currentClipFrames = 1;  // inside (-930, 342]
@@ -319,9 +334,7 @@ pes::MotionRecord DecodedRotRecord(uint32_t endField) {
 TEST(RunTurnRun, TheReorientWindowIsTheDecodedRecordsSpan) {
   for (const bool longWindow : {false, true}) {
     FakeHost host;
-    MoveReq req;
-    FillRequest(&req);
-    Set(req, {F(kFacing, 10.0f), F(kHeading, 80.0f), F(kTurnedRow, 70.0f)});
+    MoveReq req = Filled({F(kFacing, 10.0f), F(kHeading, 80.0f), F(kTurnedRow, 70.0f)});
     host.currentMotion = 0x1000;
     host.currentClipFrames = 5;
     host.record = DecodedRotRecord(longWindow ? 9u : 0u);  // end 10 ticks (18 frames) or 1 (2 frames)
@@ -334,8 +347,7 @@ TEST(RunTurnRun, TheReorientWindowIsTheDecodedRecordsSpan) {
 // The ladder: a stationary clip with the class word set writes the class/speed pair.
 TEST(RunTurnRun, SelectsTheClassAndSpeedFromTheDisplacementSpeed) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 50;  // past the clip's end (min(end, fixed) = 0 on this record): the ladder, the damping tail, the exit
   host.displacement[0] = 0.0f;
@@ -354,8 +366,7 @@ TEST(RunTurnRun, SelectsTheClassAndSpeedFromTheDisplacementSpeed) {
 // The rate tail: a fast clip re-selects the rate from the interface speed and clamps it.
 TEST(RunTurnRun, ReSelectsTheRateFromTheInterfaceSpeedForClassTwo) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 0;  // the clip has no frames left: the rate tail runs
   host.record = pes::MotionRecord{};  // the zero word: start -930 frames, end 2
@@ -378,9 +389,8 @@ TEST(RunTurnRun, ReSelectsTheRateFromTheInterfaceSpeedForClassTwo) {
 // window, the handler writes the slip pair (req[0xe8] / req[0xec]) and P+0xbec.
 TEST(RunTurnRunSlipdown, WritesTheSlipPairOnceTheClipFramesRunOut) {
   FakeHost host;
-  MoveReq req;
-  Set(req, {F(kFacing, 10.0f), F(kHeading, 60.0f),  // 50 degrees apart: inside the 90-degree window
-            U(kSlipCandidate, 10.0f)});  // already at the heading: no step to take
+  MoveReq req = Request({F(kFacing, 10.0f), F(kHeading, 60.0f),  // 50 degrees apart: inside the 90-degree window
+                         U(kSlipCandidate, 10.0f)});  // already at the heading: no step to take
   host.currentMotion = 0x1000;
   host.currentClipFrames = 1700;  // past the record's 1615-frame end
   RunTurnRunSlipdown(host, req, SyntheticTurn());
@@ -397,8 +407,7 @@ TEST(RunTurnRunSlipdown, WritesTheSlipPairOnceTheClipFramesRunOut) {
 // and re-issues the row back to the run family.
 TEST(RunTurnRunSlipdown, ReIssuesTheRowOnceTheSubFramesRunOut) {
   FakeHost host;
-  MoveReq req;
-  Set(req, {F(kFacing, 10.0f), F(kHeading, 10.0f)});
+  MoveReq req = Request({F(kFacing, 10.0f), F(kHeading, 10.0f)});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 0;
   host.record = pes::MotionRecord{};  // the zero word: start -930 frames, end 2
@@ -416,9 +425,8 @@ TEST(RunTurnRunSlipdown, SlipLimitReadsTheClassWordAtByte0x7c) {
   host.turnConstants = SyntheticTurn();
   host.turnConstants.angle135 = 135.0f;
   host.turnConstants.halfTurn = 180.0f;
-  MoveReq req;
-  Set(req, {F(kFacing, 10.0f), F(kHeading, 60.0f),  // 50 deg apart: inside the 90-deg window
-            U(kSlipCandidate, 10.0f)});
+  MoveReq req = Request({F(kFacing, 10.0f), F(kHeading, 60.0f),  // 50 deg apart: inside the 90-deg window
+                         U(kSlipCandidate, 10.0f)});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 1700;
   req.SetU(0x1f, 3u);  // the class word: PES's *(int*)(req + 0x7c)
@@ -486,8 +494,7 @@ namespace {
 TEST(RunTurnRunSlipdown, TheDampedFacingMovesTowardTheHeadingFromBothSides) {
   for (const float heading : {10.0f, 110.0f}) {
     FakeHost host;
-    MoveReq req;
-    Set(req, {F(kFacing, 60.0f), F(kHeading, heading)});
+    MoveReq req = Request({F(kFacing, 60.0f), F(kHeading, heading)});
     host.currentMotion = 0x1000;
     host.currentClipFrames = 1700;  // past the record's end: the damping runs
     RunTurnRunSlipdown(host, req, SyntheticTurn());
@@ -500,9 +507,8 @@ TEST(RunTurnRunSlipdown, TheDampedFacingMovesTowardTheHeadingFromBothSides) {
 // 0x1406c31fa: the yaw lock FUN_1406cbb00(P, candidate) then writes P+0xbec.
 TEST(RunTurnRunSlipdown, TheReselectedCandidateStepsByTheJostleBandAndLocksTheYaw) {
   FakeHost host;
-  MoveReq req;
-  Set(req, {F(kFacing, 0.0f), F(kHeading, 50.0f),  // 50 degrees from the candidate: inside the 90-degree gate
-            F(kSlipCandidate, 0.0f)});  // req[0x18]
+  MoveReq req = Request({F(kFacing, 0.0f), F(kHeading, 50.0f),  // 50 degrees from the candidate: inside the 90-degree gate
+                         F(kSlipCandidate, 0.0f)});  // req[0x18]
   host.currentMotion = 0x1000;
   host.currentClipFrames = 500;  // inside (start, (start + 2 end) / 3] of the -930/1615 record
   host.f0bec = -1.0f;
@@ -521,8 +527,7 @@ TEST(RunTurnRunSlipdown, TheMirrorBitFollowsTheSignOfTheFacingToCandidateDiffere
   for (const Case c : {Case{80.0f, 1u}, Case{0.0f, 0u}}) {  // candidate 40: the difference is -40 or +40; the offset is +120
     FakeHost host;
     host.record = TurnRecordWithOffset();
-    MoveReq req;
-    Set(req, {F(kFacing, c.facing), F(kHeading, 40.0f), F(kSlipCandidate, 40.0f)});
+    MoveReq req = Request({F(kFacing, c.facing), F(kHeading, 40.0f), F(kSlipCandidate, 40.0f)});
     host.currentMotion = 0x1000;
     host.currentClipFrames = 45;  // the window (45, 46] of the short record: its first frame
     RunTurnRunSlipdown(host, req, SyntheticTurn());
@@ -535,8 +540,7 @@ TEST(RunTurnRunSlipdown, TheMirrorBitFollowsTheSignOfTheFacingToCandidateDiffere
 // word 1 (byte 0x7c = word 0x1f) and the speed word. The old port made no call and left the class word alone.
 TEST(RunTurnRunSlipdown, TheTailEntersTheRunAndWritesClassOne) {
   FakeHost host;
-  MoveReq req;
-  Set(req, {F(kFacing, 10.0f), F(kHeading, 10.0f), U(kClassWord, 2)});
+  MoveReq req = Request({F(kFacing, 10.0f), F(kHeading, 10.0f), U(kClassWord, 2)});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 0;
   host.record = pes::MotionRecord{};
@@ -565,9 +569,7 @@ TEST(RunTurnStep, ARowWithNoOffsetEndsAfterATenthOfASecondAndWritesTheFacing) {
   host.record.cancel = {5};              // band 0: 9 ticks, the frame the facing write waits for on a row with no offset
   host.currentMotion = 0x1000;
   host.currentClipFrames = 20;  // past the 9-tick tenth of a second and band 0, far inside the 1615 fixed frames
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {U(kCommandSpeedClass, 1), U(kPrecise, 1)});  // keeps the ladder out of the way
+  MoveReq req = Filled({U(kCommandSpeedClass, 1), U(kPrecise, 1)});  // keeps the ladder out of the way
   RunTurnStep(host, req, SyntheticTurn());
   EXPECT_TRUE(req.Flag(kRootFacing));
   // Live bucket 0: the heading shifts by half a turn; the facing steps by (blend * 90 + 90) / ticks towards it.
@@ -582,10 +584,8 @@ TEST(RunTurnStep, TheReorientWindowTurnsTheRowHeadingAgainstTheLiveBucketsTableA
   host.record = TurnRecordWithOffset();  // ticks: start 45, end 47, fixed 47; offset +120
   host.currentMotion = 0x1000;
   host.currentClipFrames = 45;  // the window (45, 46]: its first frame
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {F(kHeading, 150.0f), F(kFacing, 20.0f), F(0x17, 10.0f),  // the row heading
-            U(0x20, 3)});  // the live bucket: table angle 45 * 3
+  MoveReq req = Filled({F(kHeading, 150.0f), F(kFacing, 20.0f), F(0x17, 10.0f),  // the row heading
+                        U(0x20, 3)});  // the live bucket: table angle 45 * 3
   RunTurnStep(host, req, SyntheticTurn());
   EXPECT_EQ(req.U(kReorientFlag) & 0xffu, 1u);
   EXPECT_FLOAT_EQ(req.F(kAngle3d), 15.0f);  // 10 stepped towards 150 - 135 = 15
@@ -597,13 +597,9 @@ TEST(RunTurnStep, TheReorientWindowTurnsTheRowHeadingAgainstTheLiveBucketsTableA
 // with a rate that follows the displacement speed, the class of that rate and a speed-word FLOAT (the old port stored a
 // truncated integer and made no entry).
 TEST(RunTurnStep, TheLoopBranchEntersTheRunWithTheRateOfTheDisplacementSpeed) {
-  FakeHost host;
-  host.currentMotion = 0x1000;
-  host.currentClipFrames = 2;
+  FakeHost host = HostOn(0x1000, 2);
   host.rateCeiling = 1.0f;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {F(kBodyDirection, 10.0f), U(kCommandSpeedClass, 3), U(kPrecise, 0), U(kKind, 5)});
+  MoveReq req = Filled({F(kBodyDirection, 10.0f), U(kCommandSpeedClass, 3), U(kPrecise, 0), U(kKind, 5)});
   const int before = pes::movestep::runEntries;
   RunTurnStep(host, req, SyntheticTurn());
   EXPECT_EQ(pes::movestep::runEntries, before + 1);
@@ -615,12 +611,8 @@ TEST(RunTurnStep, TheLoopBranchEntersTheRunWithTheRateOfTheDisplacementSpeed) {
 // 0x1406c3cb0..0x1406c3ceb: an unset command class with a near body and a fast player writes class 3 and the speed word 28
 // and hands the tick to FUN_1406d2590 (the TURN_STOP entry). The old port called the STOP entry FUN_1406d5d60 there.
 TEST(RunTurnStep, AnUnsetCommandClassWithAFastPlayerHandsTheTickToTheTurnStopEntry) {
-  FakeHost host;
-  host.currentMotion = 0x1000;
-  host.currentClipFrames = 2000;
-  MoveReq req;
-  FillRequest(&req);
-  req.SetU(kCommandSpeedClass, static_cast<uint32_t>(-1));
+  FakeHost host = HostOn(0x1000, 2000);
+  MoveReq req = Filled({U(kCommandSpeedClass, static_cast<uint32_t>(-1))});
   const int turnStops = pes::movestep::turnStopEntries, stops = pes::movestep::stopEntries;
   RunTurnStep(host, req, SyntheticTurn());
   EXPECT_EQ(pes::movestep::turnStopEntries, turnStops + 1);
@@ -635,13 +627,9 @@ TEST(RunTurnStep, AnUnsetCommandClassWithAFastPlayerHandsTheTickToTheTurnStopEnt
 TEST(RunTurnStep, TheUnsetClassLadderWritesTheClassAndSpeedWordOfTheDisplacementSpeed) {
   struct Case { float kmh; uint32_t cls; float word; };
   for (const Case c : {Case{10.0f, 1u, 11.0f}, Case{17.0f, 2u, 16.0f}, Case{25.0f, 3u, 28.0f}}) {
-    FakeHost host;
-    host.currentMotion = 0x1000;
-    host.currentClipFrames = 2000;
+    FakeHost host = HostOn(0x1000, 2000);
     host.displacement[2] = c.kmh * 1000.0f / (54.0f * 3600.0f);  // 54 Hz ticks
-    MoveReq req;
-    FillRequest(&req);
-    req.SetU(kCommandSpeedClass, static_cast<uint32_t>(-1));
+    MoveReq req = Filled({U(kCommandSpeedClass, static_cast<uint32_t>(-1))});
     const int turnStops = pes::movestep::turnStopEntries;
     RunTurnStep(host, req, SyntheticTurn());
     EXPECT_EQ(pes::movestep::turnStopEntries, turnStops + 1) << c.kmh << " km/h";
@@ -653,13 +641,9 @@ TEST(RunTurnStep, TheUnsetClassLadderWritesTheClassAndSpeedWordOfTheDisplacement
 // 0x1406c3f1e..0x1406c3f3a: the look-at gate: a speed under 13.5 (and over 8) writes class 1 and the speed word 11.0 (the
 // immediate 0x41300000; the old port wrote the 8.0 band threshold) and enters STOP.
 TEST(RunTurnStep, ALookAtBehindTheManWritesTheElevenKmhSpeedWordAndEntersStop) {
-  FakeHost host;
-  host.currentMotion = 0x1000;
-  host.currentClipFrames = 2000;
+  FakeHost host = HostOn(0x1000, 2000);
   host.displacement[2] = 10.0f * 1000.0f / (54.0f * 3600.0f);  // 10 km/h
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {U(kCommandSpeedClass, 1), F(kFacingError, 100.0f), F(kDistToTarget, 0.1f)});
+  MoveReq req = Filled({U(kCommandSpeedClass, 1), F(kFacingError, 100.0f), F(kDistToTarget, 0.1f)});
   const int stops = pes::movestep::stopEntries;
   RunTurnStep(host, req, SyntheticTurn());
   EXPECT_EQ(pes::movestep::stopEntries, stops + 1);
@@ -670,14 +654,10 @@ TEST(RunTurnStep, ALookAtBehindTheManWritesTheElevenKmhSpeedWordAndEntersStop) {
 // 0x1406c3c3a: the ladder is skipped (not the handler) while the interface plays the scripted state 0x4a; the exit gate still
 // issues the step row. The old port returned at once.
 TEST(RunTurnStep, TheScriptedStateSkipsTheLadderButTheExitGateStillIssuesTheStepRow) {
-  FakeHost host;
-  host.currentMotion = 0x1000;
-  host.currentClipFrames = 2000;
+  FakeHost host = HostOn(0x1000, 2000);
   host.animeState = 0x4a;
   host.cellMotion = 0x600;
-  MoveReq req;
-  FillRequest(&req);
-  req.SetU(kCommandSpeedClass, 1);
+  MoveReq req = Filled({U(kCommandSpeedClass, 1)});
   RunTurnStep(host, req, SyntheticTurn());
   EXPECT_TRUE(req.Flag(kMotionPending));
   EXPECT_EQ(req.U(kNextState), static_cast<uint32_t>(pes::MoveState::kStepLoop));
@@ -689,9 +669,7 @@ TEST(RunTurnStep, TheScriptedStateSkipsTheLadderButTheExitGateStillIssuesTheStep
 TEST(RunTurnStep, TheStepRowEchoIdsAreTheOnesTheInstructionStreamCompares) {
   struct Case { uint32_t row, expectRow; bool percent; };
   for (const Case c : {Case{0x53a, 0x53b, true}, Case{0x53a, 0x53a, false}, Case{0x542, 0x543, true}, Case{0x52e, 0x530, false}}) {
-    FakeHost host;
-    host.currentMotion = 0x1000;
-    host.currentClipFrames = 2000;
+    FakeHost host = HostOn(0x1000, 2000);
     host.animeState = 0x4a;
     host.cellMotion = 0x600;
     host.percentAnswer = c.percent;
@@ -705,9 +683,7 @@ TEST(RunTurnStep, TheStepRowEchoIdsAreTheOnesTheInstructionStreamCompares) {
     }
     ASSERT_GE(bucket, 0);
     for (auto& r : k.stepRow) r = static_cast<int32_t>(c.row);
-    MoveReq req;
-    FillRequest(&req);
-    Set(req, {F(kHeading, heading), U(kCommandSpeedClass, 1)});
+    MoveReq req = Filled({F(kHeading, heading), U(kCommandSpeedClass, 1)});
     RunTurnStep(host, req, k);
     EXPECT_EQ(static_cast<uint32_t>(host.lastRow), c.expectRow) << "row " << std::hex << c.row << " percent " << c.percent;
   }
@@ -717,9 +693,7 @@ TEST(RunTurnStep, TheStepRowEchoIdsAreTheOnesTheInstructionStreamCompares) {
 // exit gate's clip request carries the 0.3 blend (the decompile's arguments hid it); the ladder's copy has no such term.
 TEST(RunTurnStep, TheExitGateWidensTheBlendForAForwardKindThreeStep) {
   for (const float forward : {1.0f, 0.0f}) {
-    FakeHost host;
-    host.currentMotion = 0x1000;
-    host.currentClipFrames = 2000;
+    FakeHost host = HostOn(0x1000, 2000);
     host.animeState = 0x4a;
     host.cellMotion = 0x600;
     host.displacement[2] = forward;  // the history samples the fake returns for every index
@@ -730,9 +704,7 @@ TEST(RunTurnStep, TheExitGateWidensTheBlendForAForwardKindThreeStep) {
       if (b == 2 || b == 7) { bucket = b; heading = h; }
     }
     ASSERT_GE(bucket, 0);
-    MoveReq req;
-    FillRequest(&req);
-    Set(req, {F(kHeading, heading), U(kCommandSpeedClass, 1), U(kKind, 3)});
+    MoveReq req = Filled({F(kHeading, heading), U(kCommandSpeedClass, 1), U(kKind, 3)});
     RunTurnStep(host, req, SyntheticTurn());
     ASSERT_TRUE(req.Flag(kMotionPending));
     const MoveTurnConstants k = SyntheticTurn();
@@ -748,8 +720,7 @@ TEST(RunTurnStep, TheExitGateWidensTheBlendForAForwardKindThreeStep) {
 // entry (FUN_1406d5d60).
 TEST(RunTurnStep, HandsTheTickToTheStopEntryWhenTheClassWordIsUnset) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 100;  // past every window: the ladder runs
   Set(req, {U(kCommandSpeedClass, 0xffffffffu), U(kClassWord, 0xffffffffu), F(kFacing, 10.0f), F(kFacingError, 10.0f)});
@@ -772,8 +743,7 @@ TEST(RunTurnStep, HandsTheTickToTheStopEntryWhenTheClassWordIsUnset) {
 // and the gate always passed.
 TEST(RunTurnStep, TheNearGateReadsTheBodyDirectionAgainstTheFacing) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 100;
   // The class -1 arm: with `near` true and the ground speed at 8 km/h or more, the handler
@@ -795,8 +765,7 @@ TEST(RunTurnStep, TheNearGateReadsTheBodyDirectionAgainstTheFacing) {
 // word is raised to 3 with the 28.0 speed word.
 TEST(RunTurnStep, TheNearGateAcceptsABodyDirectionInsideFortyFiveDegrees) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 100;
   Set(req, {U(kCommandSpeedClass, 0xffffffffu), U(kClassWord, 0xffffffffu), F(kFacing, 10.0f), F(kHeading, 10.0f),
@@ -813,8 +782,7 @@ TEST(RunTurnStep, TheNearGateAcceptsABodyDirectionInsideFortyFiveDegrees) {
 // publishes the damped facing in req[0x3a]/req[0x3b].
 TEST(RunTurnStep, HandsTheTickToStepTurnRunWhenTheEntryWritesTheRequest) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 200;  // far past the span
   Set(req, {U(kCommandSpeedClass, 3), U(kClassWord, 3), F(kFacing, 10.0f), F(kHeading, 30.0f), U(kMoveBucket, 1),
@@ -849,8 +817,7 @@ TEST(StepTurnRun, TheReorientWindowsPreciseGateMeasuresTheLookHeadingAgainstTheH
   // body) read 50 and 90 and never passed.
   for (const Case c : {Case{60.0f, 32.5f}, Case{100.0f, 10.0f}}) {
     FakeHost host;
-    MoveReq req;
-    FillRequest(&req);
+    MoveReq req = Filled({});
     host.currentMotion = 0x1000;
     host.record = TurnRecordWithFrames();
     host.currentClipFrames = 2;  // inside the reorient window, with frames left
@@ -869,8 +836,7 @@ TEST(StepTurnRun, TheReorientWindowsPreciseGateMeasuresTheLookHeadingAgainstTheH
 // the reorient window writes the turned heading into req[0x3d].
 TEST(StepTurnRun, TheReorientWindowAcceptsALevelLookHeading) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.record = TurnRecordWithFrames();
   host.currentClipFrames = 2;
@@ -886,8 +852,7 @@ TEST(StepTurnRun, TheReorientWindowAcceptsALevelLookHeading) {
 // The rate word's reset: the handler starts its tick at 0.3 (0x3e99999a).
 TEST(StepTurnRun, ResetsTheRateWordAtTheStartOfItsTick) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 0;
   StepTurnRun(host, req, SyntheticTurn());
@@ -898,8 +863,7 @@ TEST(StepTurnRun, ResetsTheRateWordAtTheStartOfItsTick) {
 // rate to the interface's own.
 TEST(StepTurnRun, ReSelectsTheRateForTheClassThreeTail) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 0;
   Set(req, {U(kClassWord, 3), F(kRate, 0.3f)});
@@ -915,8 +879,7 @@ TEST(StepTurnRun, ReSelectsTheRateForTheClassThreeTail) {
 // angles PES never compared.
 TEST(StepTurnRun, TheRunBranchGateReadsTheTurnedRowAgainstTheFacing) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 0;
   Set(req, {U(kCommandSpeedClass, 3), U(kClassWord, 2), U(kPrecise, 1)});
@@ -936,8 +899,7 @@ TEST(StepTurnRun, TheRunBranchGateReadsTheTurnedRowAgainstTheFacing) {
 // set, the handler replays a row through the step grid and hands the tick to STEP_LOOP.
 TEST(StepTurnRun, ReplaysARowThroughTheStepGridWhenTheClipIsYoung) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 0;  // inside the 6-tick window
   Set(req, {U(kCommandSpeedClass, 3), U(kClassWord, 2), U(kPrecise, 1)});
@@ -967,8 +929,7 @@ TEST(StepTurnStep, TheReorientWindowStepsTheRowHeadingTowardTheHeadingLessTheLiv
   // word, not req[8]); req[0x3d] gets the stepped row and req[0x18] the row plus the table angle; the mirror test compares the
   // sign of FUN_14043a0a0(req[2], row) with the row offset's.
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.record = TurnRecordWithOffset();  // S = 45, E = 47 at 54 Hz: the window is F in [45, 46)
   host.currentClipFrames = 45;
@@ -990,8 +951,7 @@ TEST(StepTurnStep, TheReorientWindowStepsTheRowHeadingTowardTheHeadingLessTheLiv
 // degrees a second, and the facing moves toward the target by at most that reach per tick (the clamp is +-reach).
 TEST(StepTurnStep, TheRootFacingMovesTowardTheBucketsSideByAtMostTheReachPerTick) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.record = TurnRecordWithOffset();
   host.currentClipFrames = 60;  // past the row's end: the facing write runs
@@ -1010,8 +970,7 @@ TEST(StepTurnStep, TheRootFacingMovesTowardTheBucketsSideByAtMostTheReachPerTick
 // instead, so the band never followed the ball.
 TEST(StepTurnStep, TheFinalClassLadderFollowsTheBallDistance) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.record = TurnRecordWithOffset();
   host.currentClipFrames = 60;  // past the row's end: the final grid select runs
@@ -1039,8 +998,7 @@ TEST(StepTurnStep, TheFinalClassLadderFollowsTheBallDistance) {
 // bucket and hands the tick to the STOP entry.
 TEST(StepTurnStep, HandsTheTickToTheStopEntryWhileTheClipIsYoung) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 0;
   Set(req, {U(kCommandSpeedClass, 0xffffffffu), U(kClassWord, 0xffffffffu)});
@@ -1054,8 +1012,7 @@ TEST(StepTurnStep, HandsTheTickToTheStopEntryWhileTheClipIsYoung) {
 // The motion-id replay: the 0x39 motion replays row 0x4e and asks for STEP_TURN_RUN.
 TEST(StepTurnStep, ReplaysRowZeroX4eAtMotionZeroX39) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x39;
   host.currentClipFrames = 0;
   Set(req, {U(kCommandSpeedClass, 3), U(kClassWord, 2), F(kTurn, 5.0f),  // inside the 11.25 gate
@@ -1072,9 +1029,7 @@ TEST(StepTurnStep, ReplaysRowZeroX4eAtMotionZeroX39) {
 // family cannot start from hands the tick to the TURN_STOP entry.
 TEST(EnterRunTurnRun, RefusesTheBucketsTheRunFamilyCannotStartFrom) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {U(kClassWord, 2), U(kCommandSpeedClass, 3), U(kMoveBucket, 0)});  // bucket 0 refuses
+  MoveReq req = Filled({U(kClassWord, 2), U(kCommandSpeedClass, 3), U(kMoveBucket, 0)});  // bucket 0 refuses
   host.currentMotion = 0x1000;
   EnterRunTurnRun(host, req, SyntheticTurn());
   // The refusal path leaves the class/speed pair untouched.
@@ -1086,9 +1041,7 @@ TEST(EnterRunTurnRun, RefusesTheBucketsTheRunFamilyCannotStartFrom) {
 // asks for RUN_TURN_RUN.
 TEST(EnterRunTurnRun, SelectsTheRowAndAsksForTheRunTurnRunState) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {U(kClassWord, 2), U(kCommandSpeedClass, 3), U(kMoveBucket, 3), U(kKind, 2)});
+  MoveReq req = Filled({U(kClassWord, 2), U(kCommandSpeedClass, 3), U(kMoveBucket, 3), U(kKind, 2)});
   host.currentMotion = 0x1000;
   host.cellMotion = 0x5be;  // a found cell, so the ladder's own select succeeds
   EnterRunTurnRun(host, req, SyntheticTurn());
@@ -1110,9 +1063,7 @@ TEST(EnterRunTurnRun, SelectsTheRowAndAsksForTheRunTurnRunState) {
 TEST(EnterRunTurnRun, AReselectCountsTheIssueInTheAnalyserAndLeavesTheYawLockAlone) {
   for (const bool relax : {false, true}) {
     FakeHost host;
-    MoveReq req;
-    FillRequest(&req);
-    Set(req, {U(kClassWord, 2), U(kCommandSpeedClass, 3), U(kMoveBucket, 3), U(kKind, 2)});
+    MoveReq req = Filled({U(kClassWord, 2), U(kCommandSpeedClass, 3), U(kMoveBucket, 3), U(kKind, 2)});
     host.currentMotion = 0x1000;
     host.cellMotion = 0x5c3;
     req.SetU(0xf, 1u);  // the request's word 0xf byte: the row ladder's second arm
@@ -1132,10 +1083,8 @@ TEST(EnterRunTurnRun, ATankUnderTwentyPercentTakesTheTiredRowInPlaceOfTheStandar
   const std::vector<std::pair<int, int>> cases = {{19, 0x5b6}, {20, 0x5b3}, {100, 0x5b3}};
   for (const auto& [stamina, expected] : cases) {
     FakeHost host;
-    MoveReq req;
-    FillRequest(&req);
-    Set(req, {U(kClassWord, 1),  // the speed word at or under 1: the 0x5b3 / 0x5b9 ladder
-              U(kCommandSpeedClass, 1), U(kMoveBucket, 3), U(kKind, 2)});
+    MoveReq req = Filled({U(kClassWord, 1),  // the speed word at or under 1: the 0x5b3 / 0x5b9 ladder
+                          U(kCommandSpeedClass, 1), U(kMoveBucket, 3), U(kKind, 2)});
     host.currentMotion = 0x1000;
     host.cellMotion = 0x5b3;
     host.stamina = stamina;
@@ -1149,9 +1098,7 @@ TEST(EnterRunTurnRun, ATankUnderTwentyPercentTakesTheTiredRowInPlaceOfTheStandar
 // (decompile 0x1406D75C1 -> JZ 0x1406D8523 -> FUN_1406D2590). The port issued the row id as a motion instead.
 TEST(EnterRunTurnRun, AnEmptyCellSendsTheEntryToTurnStopWithNoClip) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {U(kClassWord, 2), U(kCommandSpeedClass, 3), U(kMoveBucket, 3), U(kKind, 2), U(kPrecise, 0u)});
+  MoveReq req = Filled({U(kClassWord, 2), U(kCommandSpeedClass, 3), U(kMoveBucket, 3), U(kKind, 2), U(kPrecise, 0u)});
   host.currentMotion = 0x1000;
   host.cellMotion = -1;  // the cell is empty
   pes::movestep::turnStopEntries = 0;
@@ -1164,9 +1111,7 @@ TEST(EnterRunTurnRun, AnEmptyCellSendsTheEntryToTurnStopWithNoClip) {
 // 2; the port's old `& 7` read bucket 0's column 9.
 TEST(EnterRunTurnRun, TheEntryReadsTheRawBucketColumnWithNoMask) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {U(kClassWord, 2), U(kCommandSpeedClass, 3), U(kMoveBucket, 8), U(kKind, 2)});
+  MoveReq req = Filled({U(kClassWord, 2), U(kCommandSpeedClass, 3), U(kMoveBucket, 8), U(kKind, 2)});
   host.currentMotion = 0x1000;
   host.cellMotion = 0x5be;
   EnterRunTurnRun(host, req, SyntheticTurn());
@@ -1203,18 +1148,14 @@ TEST(TurnFamilyRemap, LeavesTheColumnOnOtherRowsAndBeyondFVar34) {
 // would accept. That is what makes the guard itself observable.
 TEST(EnterRunTurnStep, RefusesAtKindSeven) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {U(kKind, 7), U(kPrecise, 1), U(kCommandSpeedClass, 3), F(kRate, 1.0f), F(kDesiredSpeedKmh, 14.0f)});
+  MoveReq req = Filled({U(kKind, 7), U(kPrecise, 1), U(kCommandSpeedClass, 3), F(kRate, 1.0f), F(kDesiredSpeedKmh, 14.0f)});
   EXPECT_FALSE(EnterRunTurnStep(host, req, SyntheticTurn(), 0.0f));
 }
 
 // FUN_1406d2f60's precise gate: without the precise flag the entry writes nothing.
 TEST(EnterRunTurnStep, RefusesWithoutThePreciseFlag) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {U(kKind, 2), U(kPrecise, 0), U(kCommandSpeedClass, 3)});
+  MoveReq req = Filled({U(kKind, 2), U(kPrecise, 0), U(kCommandSpeedClass, 3)});
   EXPECT_FALSE(EnterRunTurnStep(host, req, SyntheticTurn(), 0.0f));
 }
 
@@ -1227,10 +1168,8 @@ TEST(EnterRunTurnStep, RefusesWithoutThePreciseFlag) {
 TEST(EnterRunTurnStep, AnswersTrueWhenEveryGateAccepts) {
   for (int attempt = 0; attempt < 12; ++attempt) {
     FakeHost host;
-    MoveReq req;
-    FillRequest(&req);
-    Set(req, {U(kKind, 2), U(kPrecise, 1), U(kCommandSpeedClass, 3), F(kRate, 1.0f), F(kDesiredSpeedKmh, 14.0f),
-              F(kTurn, 120.0f + attempt * 5.0f)});
+    MoveReq req = Filled({U(kKind, 2), U(kPrecise, 1), U(kCommandSpeedClass, 3), F(kRate, 1.0f), F(kDesiredSpeedKmh, 14.0f),
+                          F(kTurn, 120.0f + attempt * 5.0f)});
     // The look delta comes from lookHeading vs heading; the stepped row from heading vs facing,
     // so a far look point and a close heading give a large look delta with a centre row.
     Set(req, {F(kLookHeading, 10.0f), F(kHeading, 170.0f),  // 160 degrees: past the 123.75 gate
@@ -1246,9 +1185,7 @@ TEST(EnterRunTurnStep, AnswersTrueWhenEveryGateAccepts) {
 // would not be what refuses.
 TEST(EnterStepTurnRun, RefusesAtKindSeven) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  req.SetU(kKind, 7);
+  MoveReq req = Filled({U(kKind, 7)});
   host.displacement[0] = 50.0f;
   host.displacement[2] = 50.0f;
   EXPECT_FALSE(EnterStepTurnRun(host, req, SyntheticTurn()));
@@ -1262,8 +1199,7 @@ TEST(EnterStepTurnRun, RefusesAtKindSeven) {
 // third writes the slip pair; one outside it does not.
 TEST(RunTurnRunSlipdown, KeepsTheTickWhenTheClipIsOutsideTheFirstThird) {
   FakeHost host;
-  MoveReq req;
-  Set(req, {F(kFacing, 10.0f), F(kHeading, 100.0f)});  // 90 degrees apart: the gate's own window
+  MoveReq req = Request({F(kFacing, 10.0f), F(kHeading, 100.0f)});  // 90 degrees apart: the gate's own window
   host.currentMotion = 0x1000;
   host.currentClipFrames = 1000;  // far past the window
   RunTurnRunSlipdown(host, req, SyntheticTurn());
@@ -1274,8 +1210,7 @@ TEST(RunTurnRunSlipdown, KeepsTheTickWhenTheClipIsOutsideTheFirstThird) {
 // once the sub-record's frames run out, and the foot word becomes 1.
 TEST(RunTurnRunSlipdown, ClearsTheClassWordsAndReIssuesTheFoot) {
   FakeHost host;
-  MoveReq req;
-  Set(req, {F(kFacing, 10.0f), F(kHeading, 10.0f), U(kClampWord, 7u), U(kClassWord, 3u)});
+  MoveReq req = Request({F(kFacing, 10.0f), F(kHeading, 10.0f), U(kClampWord, 7u), U(kClassWord, 3u)});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 1000;  // past every frame window
   RunTurnRunSlipdown(host, req, SyntheticTurn());
@@ -1289,8 +1224,7 @@ TEST(RunTurnRunSlipdown, ClearsTheClassWordsAndReIssuesTheFoot) {
 // rate is the interface's own, so the clamp compares against it rather than the table.
 TEST(RunTurnStep, ClampsTheRateTowardTheInterfaceRateWhenPrecise) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 0;
   Set(req, {B(kUseClassRate, 1),  // req[0xb]: use the class rate
@@ -1305,8 +1239,7 @@ TEST(RunTurnStep, ClampsTheRateTowardTheInterfaceRateWhenPrecise) {
 // becomes 1.86092e-42 (0x54f), which is an integer row-id comparison, not a float one.
 TEST(StepTurnRun, RewritesTheRowIdWhenItMatchesTheExePattern) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 0;
   Set(req, {U(kClassWord, 2), U(kCommandSpeedClass, 3), U(kMoveBucket, 1), U(kPrevBucket, 1), F(kDesiredSpeedKmh, 14.0f)});
@@ -1324,8 +1257,7 @@ TEST(StepTurnRun, RewritesTheRowIdWhenItMatchesTheExePattern) {
 // the 28.0 speed word (0x41e00000), never the 16.0 one.
 TEST(StepTurnStep, ReplaysWithClassThreeAndTheTwentyEightSpeedWord) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x39;
   host.currentClipFrames = 0;
   Set(req, {U(kCommandSpeedClass, 3), U(kClassWord, 2), F(kTurn, 5.0f),  // inside the 11.25 gate
@@ -1342,10 +1274,8 @@ TEST(StepTurnStep, ReplaysWithClassThreeAndTheTwentyEightSpeedWord) {
 // writes the pair, so an out-of-range class never reaches the request.
 TEST(EnterRunTurnStep, ClampsTheClassWordIntoZeroToThree) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {U(kKind, 2), U(kPrecise, 1), U(kCommandSpeedClass, 7u),  // above the ladder's range
-            F(kRate, 1.0f), F(kDesiredSpeedKmh, 14.0f)});
+  MoveReq req = Filled({U(kKind, 2), U(kPrecise, 1), U(kCommandSpeedClass, 7u),  // above the ladder's range
+                        F(kRate, 1.0f), F(kDesiredSpeedKmh, 14.0f)});
   const bool wrote = EnterRunTurnStep(host, req, SyntheticTurn(), 0.0f);
   if (wrote) {
     EXPECT_LE(req.U(kClassWord) & 0xffu, 3u);
@@ -1356,9 +1286,7 @@ TEST(EnterRunTurnStep, ClampsTheClassWordIntoZeroToThree) {
 // are both inside 45 degrees raises the floor to 4 km/h, which a slow player still refuses.
 TEST(EnterStepTurnRun, RaisesTheSpeedFloorForThePrecisePair) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {U(kKind, 2), U(kPrecise, 1), F(kTurn, 1.0f), F(kFacingError, 1.0f)});
+  MoveReq req = Filled({U(kKind, 2), U(kPrecise, 1), F(kTurn, 1.0f), F(kFacingError, 1.0f)});
   host.displacement[0] = 0.0f;  // a stationary player: 0 km/h, under either floor
   host.displacement[1] = 0.0f;
   host.displacement[2] = 0.0f;
@@ -1369,9 +1297,7 @@ TEST(EnterStepTurnRun, RaisesTheSpeedFloorForThePrecisePair) {
 // entry proceeds past it.
 TEST(EnterStepTurnRun, PassesTheSpeedFloorForAMovingPlayer) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {U(kKind, 2), F(kTurn, 1.0f), F(kFacingError, 1.0f)});
+  MoveReq req = Filled({U(kKind, 2), F(kTurn, 1.0f), F(kFacingError, 1.0f)});
   host.displacement[0] = 3.0f;
   host.displacement[2] = 4.0f;  // a fast player
   host.cellMotion = 0x5b3;      // a found cell, so the ladder's select succeeds
@@ -1391,9 +1317,7 @@ TEST(EnterStepTurnRun, PassesTheSpeedFloorForAMovingPlayer) {
 // work on writes the turned row, so flipping the window's comparison changes the answer.
 TEST(RunTurnRun, WritesTheTurnedRowWhenTheClipIsInsideTheWindow) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {F(kFacing, 0.0f), F(kHeading, 70.0f), F(kTurnedRow, 20.0f)});  // 50 degrees short of the heading
+  MoveReq req = Filled({F(kFacing, 0.0f), F(kHeading, 70.0f), F(kTurnedRow, 20.0f)});  // 50 degrees short of the heading
   host.record = TurnRecordWithFrames();
   host.currentMotion = 0x1000;
   // The window is (-930, 342]; a clip frame of 3 sits inside it with room for the span.
@@ -1411,10 +1335,8 @@ TEST(RunTurnRun, WritesTheTurnedRowWhenTheClipIsInsideTheWindow) {
 // takes the replay path, so flipping the comparison inverts the replay flag.
 TEST(RunTurnRun, TakesTheReplayPathWhenTheDrawIsInsideTheNinetyGate) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {F(kFacing, 0.0f), F(kHeading, 60.0f), F(kTurn, 60.0f),  // 60 degrees from the heading: inside 90
-            F(kTurnedRow, 60.0f), F(kFacingError, 0.0f)});
+  MoveReq req = Filled({F(kFacing, 0.0f), F(kHeading, 60.0f), F(kTurn, 60.0f),  // 60 degrees from the heading: inside 90
+                        F(kTurnedRow, 60.0f), F(kFacingError, 0.0f)});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 2000;  // past the clip's end: the ladder, the damping tail, the exit
   host.displacement[0] = 0.0f;    // a stationary player: speed 0
@@ -1432,10 +1354,9 @@ TEST(RunTurnRun, TakesTheReplayPathWhenTheDrawIsInsideTheNinetyGate) {
 // magnitude above 112.5 degrees and the distance inside the 1..3 band.
 TEST(RunTurnRun, WritesTheZeroSixRateOnThePreciseArmOfTheLadder) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {F(kFacing, 0.0f), F(kHeading, 60.0f), F(kTurn, 150.0f),  // above the 112.5 gate
-            F(kTurnedRow, 150.0f), F(kFacingError, 0.0f), U(kPrecise, 1), F(kDistToTarget, 2.0f)});  // inside the 1..3 band
+  MoveReq req = Filled({F(kFacing, 0.0f), F(kHeading, 60.0f), F(kTurn, 150.0f),  // above the 112.5 gate
+                        F(kTurnedRow, 150.0f), F(kFacingError, 0.0f), U(kPrecise, 1),
+                        F(kDistToTarget, 2.0f)});  // inside the 1..3 band
   host.currentMotion = 0x1000;
   host.currentClipFrames = 2000;
   host.displacement[0] = 3.0f;  // a fast player
@@ -1457,10 +1378,8 @@ TEST(RunTurnRun, TheDampedRootFacingMovesTowardTheHeadingByAtMostTheTicksReachFr
   struct Case { float heading; float expected; };
   for (const Case c : {Case{30.0f, reach}, Case{-30.0f, -reach}, Case{2.0f, 2.0f}, Case{-2.0f, -2.0f}}) {
     FakeHost host;
-    MoveReq req;
-    FillRequest(&req);
-    Set(req, {F(kFacing, 0.0f),  // FakeHost::FacingDeg() is 0
-              F(kHeading, c.heading), F(kTurnedRow, c.heading), F(kLookHeading, c.heading)});
+    MoveReq req = Filled({F(kFacing, 0.0f),  // FakeHost::FacingDeg() is 0
+                          F(kHeading, c.heading), F(kTurnedRow, c.heading), F(kLookHeading, c.heading)});
     host.currentMotion = 0x1000;
     host.currentClipFrames = 2000;
     RunTurnRun(host, req, k);
@@ -1475,8 +1394,7 @@ TEST(RunTurnRun, TheDampedRootFacingMovesTowardTheHeadingByAtMostTheTicksReachFr
 // when the sub-record's frames have run out, so the comparison's direction matters.
 TEST(RunTurnRunSlipdown, RewritesTheRateOnlyWhenTheSubFramesHaveRunOut) {
   FakeHost host;
-  MoveReq req;
-  Set(req, {F(kFacing, 10.0f), F(kHeading, 10.0f)});
+  MoveReq req = Request({F(kFacing, 10.0f), F(kHeading, 10.0f)});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 4000;  // past the sub-record's frames too
   RunTurnRunSlipdown(host, req, SyntheticTurn());
@@ -1491,11 +1409,9 @@ TEST(RunTurnRunSlipdown, RewritesTheRateOnlyWhenTheSubFramesHaveRunOut) {
 // entry clamps it into 0..3 first.
 TEST(RunTurnStep, ClampsAnOutOfRangeClassBeforeItWritesTheRequest) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {U(kKind, 2), U(kCommandSpeedClass, 9u),  // above the ladder's range
-            F(kDesiredSpeedKmh, 40.0f),  // above the 28 clamp
-            F(kRate, 1.0f), B(kUseClassRate, 1)});
+  MoveReq req = Filled({U(kKind, 2), U(kCommandSpeedClass, 9u),  // above the ladder's range
+                        F(kDesiredSpeedKmh, 40.0f),  // above the 28 clamp
+                        F(kRate, 1.0f), B(kUseClassRate, 1)});
   const bool wrote = EnterRunTurnStep(host, req, SyntheticTurn(), 0.0f);
   if (wrote) {
     EXPECT_LE(req.U(kClassWord) & 0xffu, 3u);
@@ -1506,8 +1422,7 @@ TEST(RunTurnStep, ClampsAnOutOfRangeClassBeforeItWritesTheRequest) {
 // FUN_1406c8d80's replay tail: the three motion-id arms write class 3 and the 28.0 speed word.
 TEST(StepTurnStep, WritesClassThreeAndTheTwentyEightSpeedWordOnTheReplayTail) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0xc51;
   host.currentClipFrames = 0;
   Set(req, {U(kCommandSpeedClass, 3), U(kClassWord, 2), F(kTurn, 5.0f),  // inside the 11.25 gate
@@ -1522,8 +1437,7 @@ TEST(StepTurnStep, WritesClassThreeAndTheTwentyEightSpeedWordOnTheReplayTail) {
 // FUN_1406c8d80's grid select: the final row grid hands the tick to STEP_LOOP.
 TEST(StepTurnStep, HandsTheTickToStepLoopFromTheFinalGridSelect) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 4000;  // past every window
   host.cellMotion = 0x546;
@@ -1542,9 +1456,7 @@ TEST(StepTurnStep, HandsTheTickToStepLoopFromTheFinalGridSelect) {
 TEST(EnterRunTurnStep, RefusesAtKindSevenForEveryThreshold) {
   for (float threshold : {0.0f, 0.5f, 1.0f}) {
     FakeHost host;
-    MoveReq req;
-    FillRequest(&req);
-    req.SetU(kKind, 7);
+    MoveReq req = Filled({U(kKind, 7)});
     EXPECT_FALSE(EnterRunTurnStep(host, req, SyntheticTurn(), threshold));
   }
 }
@@ -1554,9 +1466,7 @@ TEST(EnterRunTurnStep, RefusesAtKindSevenForEveryThreshold) {
 TEST(EnterRunTurnStep, RefusesWithoutThePreciseFlagForEveryClass) {
   for (uint32_t cls : {0u, 2u, 3u, 7u}) {
     FakeHost host;
-    MoveReq req;
-    FillRequest(&req);
-    Set(req, {U(kKind, 2), U(kPrecise, 0), U(kCommandSpeedClass, cls)});
+    MoveReq req = Filled({U(kKind, 2), U(kPrecise, 0), U(kCommandSpeedClass, cls)});
     EXPECT_FALSE(EnterRunTurnStep(host, req, SyntheticTurn(), 0.0f));
   }
 }
@@ -1565,9 +1475,7 @@ TEST(EnterRunTurnStep, RefusesWithoutThePreciseFlagForEveryClass) {
 TEST(EnterStepTurnRun, RefusesAtKindSevenForEverySpeed) {
   for (float kmh : {0.0f, 10.0f}) {
     FakeHost host;
-    MoveReq req;
-    FillRequest(&req);
-    req.SetU(kKind, 7);
+    MoveReq req = Filled({U(kKind, 7)});
     host.displacement[0] = kmh;
     host.displacement[2] = kmh;
     EXPECT_FALSE(EnterStepTurnRun(host, req, SyntheticTurn()));
@@ -1578,8 +1486,7 @@ TEST(EnterStepTurnRun, RefusesAtKindSevenForEverySpeed) {
 // ((uint)(float)iVar9), so the request's speed word reads back as a plain number.
 TEST(RunTurnStep, WritesTheReselectSpeedWordAsAFloatPattern) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.currentClipFrames = 4000;
   Set(req, {U(kCommandSpeedClass, 3), U(kClassWord, 3), F(kFacing, 10.0f), F(kFacingError, 10.0f), F(kHeading, 10.0f),
@@ -1598,9 +1505,7 @@ TEST(RunTurnStep, WritesTheReselectSpeedWordAsAFloatPattern) {
 TEST(EnterStepTurnRun, WritesTheRequestWhenEveryGateAccepts) {
   for (int attempt = 0; attempt < 16; ++attempt) {
     FakeHost host;
-    MoveReq req;
-    FillRequest(&req);
-    Set(req, {U(kKind, 2), F(kDesiredSpeedKmh, 14.0f)});
+    MoveReq req = Filled({U(kKind, 2), F(kDesiredSpeedKmh, 14.0f)});
     // The body delta sweeps through the 135-degree gate's both sides.
     const float body = 140.0f + attempt * 4.0f;
     Set(req, {F(kFacing, 10.0f), F(kBodyDirection, 10.0f - body)});
@@ -1621,9 +1526,7 @@ TEST(EnterStepTurnRun, WritesTheRequestWhenEveryGateAccepts) {
 // FUN_1406d38d0's speed floor: a slow player refuses.
 TEST(EnterStepTurnRun, RefusesASlowPlayer) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  req.SetU(kKind, 2);
+  MoveReq req = Filled({U(kKind, 2)});
   host.displacement[0] = 0.0f;
   host.displacement[1] = 0.0f;
   host.displacement[2] = 0.0f;  // a stationary player: 0 km/h
@@ -1768,8 +1671,7 @@ void SetGroundSpeed(FakeHost* host, float kmh) {
 TEST(StepTurnRun, TheEarlyGateMeasuresTheTurnedRowAgainstTheHeadingAndConsultsTheTurnLock) {
   const auto locks = [](float turnedRow, float bodyDirection, uint32_t word0xf, uint32_t word0x3f) {
     FakeHost host;
-    MoveReq req;
-    FillRequest(&req);
+    MoveReq req = Filled({});
     host.currentMotion = 0x1000;
     host.record = TurnRecordWithOffset();
     host.currentClipFrames = 2;
@@ -1791,8 +1693,7 @@ TEST(StepTurnRun, TheEarlyGateMeasuresTheTurnedRowAgainstTheHeadingAndConsultsTh
 // (XMM3, R8D = 10); the old port wrote req[8] and req[0x25].
 TEST(StepTurnRun, AnUnsetCommandClassStopsAtTheBucketOfTheFacingToBodyAngleWithTheElevenKmhWord) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.record = TurnRecordWithOffset();
   host.currentClipFrames = 2;
@@ -1814,8 +1715,7 @@ TEST(StepTurnRun, AnUnsetCommandClassStopsAtTheBucketOfTheFacingToBodyAngleWithT
 // man is not sent to GOTO_RUN, so the tick ends in the STOP entry at 0x1406c835a.
 TEST(StepTurnRun, TheSlowExitFloorIsFiveKmhBeforeTheFirstBand) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.record = TurnRecordWithOffset();
   host.currentClipFrames = 2;
@@ -1834,8 +1734,7 @@ TEST(StepTurnRun, TheSlowExitFloorIsFiveKmhBeforeTheFirstBand) {
 // was pushed the wrong way), and past the row's end it also writes req[0x18] as a float (byte 0x60).
 TEST(StepTurnRun, TheDampedFacingIsClampedOnBothSidesAndWritesTheTurnedRowAsAFloat) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.record = TurnRecordWithOffset();
   host.currentClipFrames = 60;  // past E = 47
@@ -1854,8 +1753,7 @@ TEST(StepTurnRun, TheDampedFacingIsClampedOnBothSidesAndWritesTheTurnedRowAsAFlo
 TEST(StepTurnRun, TheFinalRateIsBuiltFromTheCeilingAndClampedToIt) {
   const auto rateFor = [](float ceiling) {
     FakeHost host;
-    MoveReq req;
-    FillRequest(&req);
+    MoveReq req = Filled({});
     host.currentMotion = 0x1000;
     host.record = TurnRecordWithOffset();
     host.currentClipFrames = 60;
@@ -1874,8 +1772,7 @@ TEST(StepTurnRun, TheFinalRateIsBuiltFromTheCeilingAndClampedToIt) {
 // req[0x20] <- req[8] (the old port copied req[8] onto itself).
 TEST(StepTurnRun, AClassThreeCommandAfterBandZeroReentersTheClip3bAndCopiesTheWords) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x2e;
   host.record = TurnRecordWithOffset();
   host.record.cancel = {20, 30};  // 36 and 54 ticks
@@ -1899,8 +1796,7 @@ TEST(StepTurnRun, AClassThreeCommandAfterBandZeroReentersTheClip3bAndCopiesTheWo
 TEST(StepTurnStep, TheReorientWindowEndsAtTwoThirdsOfTheWayToTheLiveEnd) {
   const auto windowOpen = [](int frame) {
     FakeHost host;
-    MoveReq req;
-    FillRequest(&req);
+    MoveReq req = Filled({});
     host.currentMotion = 0x1000;
     host.record = TurnRecordWithOffset();
     host.record.rot = {pes::RotRecord{120, 20, 40}};  // S = 36, E = 72: the window is [36, (36 + 144) / 3 = 60)
@@ -1918,8 +1814,7 @@ TEST(StepTurnStep, TheReorientWindowEndsAtTwoThirdsOfTheWayToTheLiveEnd) {
 // req[4]): req[0x25] <- req[0x20], req[0x20] <- the bucket (the old port wrote req[8]).
 TEST(StepTurnStep, AnUnsetCommandClassStopsAtTheBucketOfTheFacingToBodyAngle) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.record = TurnRecordWithOffset();
   host.currentClipFrames = 2;
@@ -1936,8 +1831,7 @@ TEST(StepTurnStep, AnUnsetCommandClassStopsAtTheBucketOfTheFacingToBodyAngle) {
 // 8 / 13.5 with the speed words 5, 11 and 16 (the old port wrote 8 for class 1 and read req[6]/req[1] instead of the row).
 TEST(StepTurnStep, AWideTurnedRowWritesTheElevenKmhWordForClassOne) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.record = TurnRecordWithOffset();
   host.currentClipFrames = 2;
@@ -1964,8 +1858,7 @@ TEST(StepTurnStep, TheReplayClipsTakeTheMirrorAndBlendTheInstructionStreamPasses
   };
   for (const Arm arm : {Arm{0x35, 0x3f, true, 0.1f}, Arm{0x39, 0x4e, false, 0.2f}, Arm{0xc51, 0xc6d, false, 0.2f}}) {
     FakeHost host;
-    MoveReq req;
-    FillRequest(&req);
+    MoveReq req = Filled({});
     host.currentMotion = arm.motion;
     host.record = TurnRecordWithOffset();
     host.currentClipFrames = 2;
@@ -1988,8 +1881,7 @@ TEST(StepTurnStep, TheReplayClipsTakeTheMirrorAndBlendTheInstructionStreamPasses
 // req[0x20], req[0x20] <- the bucket and enters STEP_LOOP.
 TEST(StepTurnStep, PastTheLiveEndTheBucketArgumentIsTheTableAngleAtTheBackBuckets) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.record = TurnRecordWithOffset();
   host.currentClipFrames = 60;
@@ -2009,9 +1901,7 @@ TEST(StepTurnStep, PastTheLiveEndTheBucketArgumentIsTheTableAngleAtTheBackBucket
 // Each test is the premise of the handler's window test with the adjuster busy: no reorientation is written.
 TEST(RunTurnRun, TheReorientWindowStaysShutWhileTheFacingAdjusterIsBusy) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {F(kFacing, 10.0f), F(kHeading, 80.0f), F(kTurnedRow, 70.0f)});
+  MoveReq req = Filled({F(kFacing, 10.0f), F(kHeading, 80.0f), F(kTurnedRow, 70.0f)});
   host.record = TurnRecordWithFrames();
   host.currentMotion = 0x1000;
   host.currentClipFrames = 1;
@@ -2026,17 +1916,14 @@ TEST(RunTurnStep, TheReorientWindowStaysShutWhileTheFacingAdjusterIsBusy) {
   host.currentMotion = 0x1000;
   host.currentClipFrames = 45;
   host.facingAdjusterBusy = true;
-  MoveReq req;
-  FillRequest(&req);
-  Set(req, {F(kHeading, 150.0f), F(kFacing, 20.0f), F(0x17, 10.0f), U(0x20, 3)});
+  MoveReq req = Filled({F(kHeading, 150.0f), F(kFacing, 20.0f), F(0x17, 10.0f), U(0x20, 3)});
   RunTurnStep(host, req, SyntheticTurn());
   EXPECT_EQ(req.U(kReorientFlag) & 0xffu, 0u);
 }
 
 TEST(StepTurnRun, TheReorientWindowStaysShutWhileTheFacingAdjusterIsBusy) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.record = TurnRecordWithFrames();
   host.currentClipFrames = 2;
@@ -2052,8 +1939,7 @@ TEST(StepTurnRun, TheReorientWindowStaysShutWhileTheFacingAdjusterIsBusy) {
 
 TEST(StepTurnStep, TheReorientWindowStaysShutWhileTheFacingAdjusterIsBusy) {
   FakeHost host;
-  MoveReq req;
-  FillRequest(&req);
+  MoveReq req = Filled({});
   host.currentMotion = 0x1000;
   host.record = TurnRecordWithOffset();
   host.currentClipFrames = 45;

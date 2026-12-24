@@ -140,6 +140,17 @@ Three cases were red in old and new alike and are green since: the wide goal sce
 
 The 80 fewer are the two checks of the shared set-up (the install opens, its constants load) in 40 fixture tests that no longer run on their own. Counted with an instrumented copy of both versions; a row starts from the situation itself, not from what the row before left.
 
+### Group 7: move-step hosts and requests
+
+A request is declared with its words (`MoveReq req = Request({...})`, or `Filled({...})` over the turn tests' common words), and a host with the clip it plays (`HostOn(0x1000, 2000)`, `ArmHHost()`, `LockHost(...)`).
+
+| | run | step | turn | base |
+|---|---:|---:|---:|---:|
+| lines before | 2,487 | 1,982 | 2,065 | 1,994 |
+| lines after | 2,408 | 1,922 | 1,951 | 1,983 |
+| tests | 114 | 90 | 86 | 126 |
+| assertions evaluated, before and after | 695 | 262 | 408 | 1,062 |
+
 ## Times of groups not yet changed
 
 Unchanged tests on this build, gtest seconds.
