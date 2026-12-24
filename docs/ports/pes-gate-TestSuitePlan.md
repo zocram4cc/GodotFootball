@@ -167,6 +167,10 @@ A request is declared with its words (`MoveReq req = Request({...})`, or `Filled
 
 The words most cases of a suite share are in one request (`StepLoopRequest`, `RunToStepRequest`, `StepLoopChangeRequest`, `EnterAccelerateRequest`); a case lists its own. Step 1,922 -> 1,889 lines, run 2,401 -> 2,396; 262 and 693 assertions evaluated before and after.
 
+### Group 12: the locomotion ladder, the ramp and the target fill
+
+`pes_movestep_test.cpp`: the 21 `LocomotionStyle` cases are one table, so are the 12 `AccelerationRamp` cases; each row is named after its case and starts from a fresh host. `MoveFill` cases take their request from `Fill(command)`. 1,936 -> 1,726 lines, 126 -> 95 tests, 1,050 assertions evaluated before and after.
+
 ## The action ids of a kicking body: taken out again
 
 `4cd1f2db4` gave a GF body in a pass, shot, slide, tackle or keeper clip PES's own action id instead of MOVE. It turned `PesAnimeAction.ABallActionIsNeverTakenForMovementOrForTheTrapItself` green and six match cases red. Proof: the same tree (`7f91a9fb4`) built once with and once without that change of `src/sim/onthepitch/pestrapactor.cpp`.
