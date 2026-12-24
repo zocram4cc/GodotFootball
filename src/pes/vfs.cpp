@@ -350,6 +350,15 @@ std::optional<std::vector<uint8_t>> PesVfs::Read(const std::string& path, std::s
   return std::vector<uint8_t>(bytes->begin(), bytes->end());
 }
 
+std::optional<FileView> PesVfs::View(const std::string& path, std::string* error) const {
+  if (const auto it = index_.find(Fold(path)); it != index_.end() && it->second.archive != LOOSE)
+    return archives_[it->second.archive].View(archives_[it->second.archive].Entries()[it->second.entry], error);
+  auto read = Read(path, error);
+  if (!read) return std::nullopt;
+  const auto bytes = std::make_shared<const std::vector<uint8_t>>(std::move(*read));
+  return FileView{bytes, *bytes};
+}
+
 std::vector<std::string> PesVfs::List(const std::string& prefix) const {
   const std::string p = Fold(prefix);
   std::vector<std::string> out;

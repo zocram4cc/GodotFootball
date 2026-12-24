@@ -73,7 +73,7 @@ state again. 600 frames played after loading equalled the unbroken run.
 | `native_ctx.bin`, `native_maps.txt` | that moment's registers and the page list; `tools/dev/translate/native_replay.py stack CAPTURE --image "$PES_EXE"` writes them into the capture directory |
 | `start.txt` | lines `set ADDRESS VALUE`, `tick ADDRESS`, `at FRAME ADDRESS VALUE`: words the capture lacks and screen fades PES's drawing would advance |
 
-A saved state also has `heap.txt`.
+A saved state also has `heap.txt`, and `sounds.txt` with what plays; one saved before PES's sound ran here lacks it, and its match is silent.
 
 **A match of any two teams.** `pes_match STATE_DIR IMAGE PES_ROOT --home TEAM --away TEAM` lets PES take down the match the state holds, then loads
 the two teams of your install and plays from the walk-out on; the numbers are PES's team numbers. `--seed N` repeats a match: without it PES's
@@ -88,14 +88,14 @@ is written by hand, and none of this has been done on a second machine. It holds
 ## The frame record
 
 `src/pes/match_frame.hpp` defines `pes::MatchFrame`, the only thing that crosses the pipe: the ball; 25 men (22 players, referee, two assistants)
-with place, heading and 20 joints; fingers; PES's HUD values and popup screens; kits, names and appearance; the camera; this frame's sound events;
+with place, heading and 20 joints; fingers; PES's HUD values and popup screens; kits, names and appearance; the camera; what PES's sound started, changed and stopped;
 the stadium number; both squads and tactics; debug values. It is a plain struct written byte for byte, so program and extension must be built from the same header.
 
 | reader | takes |
 |---|---|
 | `src/gdext/pes_match.*` (`PesMatch`) | starts the program, reads a frame per 1/54 s, poses the characters between the last two, places the camera |
-| `src/gdext/pes_audio.*` (`PesAudio`) | the sound events |
-| `src/pes/sound_rules.*`, `src/rig/joint_pose.*`, `src/pes/shown_clock.hpp` | which sound a ball touch makes, PES's joints on the character rig, the clock text |
+| `src/gdext/pes_audio.*`, `pes_sound_stream.*` (`PesAudio`) | PES's sounds by their handles, and its open cue sheets; the waves are decoded from your install while they play |
+| `src/pes/sound_places.*`, `src/rig/joint_pose.*`, `src/pes/shown_clock.hpp` | where a sound is heard, PES's joints on the character rig, the clock text |
 
 ## The Godot scene
 
