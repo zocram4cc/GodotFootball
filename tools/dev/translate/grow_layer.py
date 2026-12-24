@@ -63,7 +63,7 @@ def closure(image, vas, held):
     data = [va for va in vas if not any(lo <= int(va, 16) < hi for lo, hi in CODE)]
     if data:
         raise SystemExit("no code of the image lies at %s" % " ".join(data))
-    found, chased, todo = set(), 0, set(vas)
+    found, loaded, chased, todo = set(), set(), 0, set(vas)
     build_layer.load_translator(image, held)
     while todo and chased < CHASED_MAX:
         before = set(found)
@@ -74,10 +74,11 @@ def closure(image, vas, held):
             if why:  # a decoy, or a piece the translator lacks: left out, so a match that reaches it stops there by name
                 print("left out, does not translate: " + why, file=sys.stderr)
                 found.discard(va)
-            elif va not in vas and int(va, 16) >= PACKED[0] and "/*UNHANDLED " in text:
+            elif va in loaded and va not in vas and "/*UNHANDLED " in text:
                 found.discard(va)  # a decoy among the packer's constants: an instruction PES's code does not have. A run that enters it names it.
             else:
                 todo |= packed_targets(image, text) - found - held
+                loaded |= todo
         chased += len(todo)
     if todo:
         print("%d packed addresses not followed: more than %d of them" % (len(todo), CHASED_MAX), file=sys.stderr)
