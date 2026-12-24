@@ -941,12 +941,16 @@ void StopMovies() {
 
 // A button during the walk-in: its scenes' player (0x141F59380) sees this byte at its next step and ends them all, once everything is loaded and as
 // long as PES lets them be skipped.
-void SkipWalkIn() {
+// False: PES still loads the match, and the button waits.
+bool SkipWalkIn() {
   constexpr uint8_t kWalkIn = 0x0E, kWalkInRuns = 7;
   constexpr uint64_t kScenes = 0x18F38, kSkipPressed = 0x56;
   const uint64_t owner = At<uint64_t>(kMatchOwner);
-  if (!owner || At<uint8_t>(owner + kOwnerState) != kWalkIn || At<uint8_t>(owner + kOwnerStep) != kWalkInRuns) return;
+  if (!owner || At<uint8_t>(owner + kOwnerState) < kWalkIn) return false;
+  if (At<uint8_t>(owner + kOwnerState) > kWalkIn) return true;
+  if (At<uint8_t>(owner + kOwnerStep) < kWalkInRuns) return false;
   if (const uint64_t scenes = At<uint64_t>(owner + kScenes)) *reinterpret_cast<uint8_t*>(scenes + kSkipPressed) = 1;
+  return true;
 }
 
 void PressContinue() {
@@ -1542,7 +1546,7 @@ int main(int argc, char** argv) {
   const Call whole_frame = {kKernelFrame, g_start.gpr[RBX], g_start.gpr[RDI]};  // its two arguments, which it held there when it called the graph
   Call frame = g_frame ? whole_frame : Call{kGraphRun, graph, g_start.gpr[RDX]};  // the capture was taken inside a frame, a saved state after one
   bool teams_wait = home != 0;
-  bool leaving = false;
+  bool leaving = false, skip = false;
   if (!teams_wait && NoMatchStands()) Die("no match runs in this state: name two teams with --home and --away");
   if (teams_wait && !NoMatchStands()) g_answers.push_back(kLeaveMatch);
   for (++g_frame;; ++g_frame) {
@@ -1557,7 +1561,9 @@ int main(int argc, char** argv) {
       if (r.first <= g_frame && g_frame <= r.last) Run(r.call);
     ReadCoach(g_frame);
     if (const auto next = AskedMatch()) home = next->home, away = next->away, teams_wait = home != 0, leaving = true;
-    if (AskedSkip() || leaving) SkipWalkIn();  // PES leaves a match from its kick-off on
+    skip |= AskedSkip();
+    if (skip) skip = !SkipWalkIn();
+    if (leaving) SkipWalkIn();  // PES leaves a match from its kick-off on
     if (leaving && MatchRuns()) g_answers.push_back(kLeaveMatch);
     leaving = leaving && !MatchRuns() && !NoMatchStands();
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
