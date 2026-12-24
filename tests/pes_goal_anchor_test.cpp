@@ -128,13 +128,8 @@ static_assert(sizeof(kOracle) / sizeof(kOracle[0]) == sizeof(kCases) / sizeof(kC
 
 // The side's attacking bearing: the scorer's side attacks the end its corner spot (the captured target) is at.
 pes::GoalAnchorFacts FactsOf(const Case& c, const Oracle& o) {
-  pes::GoalAnchorFacts f;
-  f.sceneId = c.sceneId;
-  f.scorerSlot = c.slot;
-  f.pos = c.pos;
-  f.vel = c.vel;
-  f.facing = c.facing;
-  f.moveMode = c.moveMode;
+  pes::GoalAnchorFacts f{.scorerSlot = c.slot, .pos = c.pos, .vel = c.vel, .facing = c.facing, .moveMode = c.moveMode,
+      .sceneId = c.sceneId};
   for (size_t k = 0; k < sizeof(kFieldBits) / sizeof(kFieldBits[0]); ++k) f.field[k] = F(kFieldBits[k]);
   f.fps = c.fps;
   const unsigned side = c.slot / 11;
@@ -387,13 +382,8 @@ const Case kKindTwo = {"H", "pid2024691/seq204", 0x300D9, 19, {F(0xC226336C), F(
                        {F(0xC226336C), F(0x00000000), F(0x42080000)}, 0.0f, 0};
 
 pes::GoalAnchorFacts KindTwoFacts(const Case& c, std::array<float, 3> pos, uint32_t decisionCount) {
-  pes::GoalAnchorFacts f;
-  f.sceneId = c.sceneId;
-  f.scorerSlot = c.slot;
-  f.pos = pos;
-  f.vel = c.vel;
-  f.facing = c.facing;
-  f.moveMode = c.moveMode;
+  pes::GoalAnchorFacts f{.scorerSlot = c.slot, .pos = pos, .vel = c.vel, .facing = c.facing, .moveMode = c.moveMode,
+      .sceneId = c.sceneId};
   for (size_t k = 0; k < sizeof(kFieldBits) / sizeof(kFieldBits[0]); ++k) f.field[k] = F(kFieldBits[k]);
   f.fps = c.fps;
   f.attackDeg = {90.0f, 270.0f};  // side 1 attacks the -x end its spot is at (the captured T.x < 0), as FactsOf gives
@@ -525,11 +515,7 @@ constexpr uint8_t kShootClass = 10;  // PES's anime class SHOOT: in neither clas
 
 pes::GoalGateFacts GateFacts(const GateScorer& g) {
   const Case& c = kCases[g.anchorCase];
-  pes::GoalGateFacts f;
-  f.pos = c.pos;
-  f.facing = c.facing;
-  f.animeClass = g.animeClass;
-  f.animeSpeed = F(g.speedBits);
+  pes::GoalGateFacts f{.pos = c.pos, .facing = c.facing, .animeClass = g.animeClass, .animeSpeed = F(g.speedBits)};
   return f;
 }
 
@@ -634,19 +620,13 @@ constexpr uint32_t kFoulScene = 0x20008, kFoulerSlot = 3, kVictimSlot = 14;
 constexpr float kFps = 54.0f;
 
 pes::FoulGateStart FoulStart(uint32_t scene = kFoulScene) {
-  pes::FoulGateStart s;
-  s.sceneId = scene;
-  s.foulerSlot = kFoulerSlot;
-  s.victimSlot = kVictimSlot;
-  s.fps = kFps;
+  pes::FoulGateStart s{.sceneId = scene, .foulerSlot = kFoulerSlot, .victimSlot = kVictimSlot, .fps = kFps};
   return s;
 }
 
 pes::FoulGateFacts FoulFacts(float refereeDistance, float victimDistance) {
-  pes::FoulGateFacts f;
-  f.foulerPos = {10.0f, 0.0f, 10.0f};
-  f.victimPos = {10.0f + victimDistance, 0.0f, 10.0f};
-  f.refereePos = {10.0f, 0.0f, 10.0f + refereeDistance};
+  pes::FoulGateFacts f{.foulerPos = {10.0f, 0.0f, 10.0f}, .victimPos = {10.0f + victimDistance, 0.0f, 10.0f},
+      .refereePos = {10.0f, 0.0f, 10.0f + refereeDistance}};
   return f;
 }
 
@@ -773,16 +753,8 @@ TEST(GoalAnchorKindTwo, EventFactsBeforeTheArrangementKeepTheArenaValid) {
   pes::FixDemoTable table;
   auto sel = MakeInstalled(*exe, &table, &why);
   ASSERT_TRUE(sel) << why;
-  pes::FixDemoFacts facts;
-  facts.stadium = 0x52;
-  facts.subjectSide = 1;
-  facts.eventX = F(0xC2267C0E);
-  facts.eventZ = F(0x420E3D70);
-  facts.eventPlayerSide = 1;
-  facts.eventPlayerSlot = 8;
-  facts.goalDiff = -1;
-  facts.playersHome = 11;
-  facts.playersAway = 11;
+  pes::FixDemoFacts facts{.stadium = 0x52, .subjectSide = 1, .eventX = F(0xC2267C0E), .eventZ = F(0x420E3D70),
+      .eventPlayerSide = 1, .eventPlayerSlot = 8, .goalDiff = -1, .playersHome = 11, .playersAway = 11};
   sel->BeginEvent(facts);
   SetStadiumCutKey(*sel);
   const auto armed = sel->ArrangeGoal(KindTwoFacts(kKindTwo, kSeq203ManPos, 5));

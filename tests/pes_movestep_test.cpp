@@ -25,15 +25,8 @@ using namespace pestest;
 namespace {
 
 pes::PlaybackConstants Synthetic() {
-  pes::PlaybackConstants k{};
-  k.gLow = 1.0f;
-  k.gHigh = 1.5f;
-  k.gSlope = -0.5f;
-  k.one = 1.0f;
-  k.stepSlope = 0.3f;
-  k.stepBase = 0.5f;
-  k.turnP2 = 0.4f;
-  k.turnT = 0.1f;
+  pes::PlaybackConstants k{.gLow = 1.0f, .gHigh = 1.5f, .gSlope = -0.5f, .one = 1.0f, .stepSlope = 0.3f, .stepBase = 0.5f,
+      .turnP2 = 0.4f, .turnT = 0.1f};
   return k;
 }
 
@@ -148,19 +141,9 @@ TEST(ApplyTransition, EntersTheRequestedStateOnlyWhenTheFlagIsSet) {
 
 namespace {
 pes::SpeedClassConstants SyntheticSpeed() {
-  pes::SpeedClassConstants k{};
-  k.full = 360.0f;
-  k.wrapFull = -360.0f;
-  k.half = 180.0f;
-  k.wrapHalf = -180.0f;
-  k.neg = -1.0f;
-  k.one = 1.0f;
-  k.quarter = 90.0f;
-  k.tabScale = 512.0f;
-  k.lo0 = 1.0f;  // synthetic class bounds, not PES's values
-  k.lo1 = 2.0f;
-  k.hi0 = 3.0f;
-  k.hi1 = 4.0f;
+  pes::SpeedClassConstants k{.full = 360.0f, .wrapFull = -360.0f, .half = 180.0f, .wrapHalf = -180.0f, .neg = -1.0f, .one = 1.0f,
+      .quarter = 90.0f, .tabScale = 512.0f, .lo0 = 1.0f,  // synthetic class bounds, not PES's values
+      .lo1 = 2.0f, .hi0 = 3.0f, .hi1 = 4.0f};
   const double kHalfPi = 1.5707963267948966;
   for (int i = 0; i <= 512; ++i) k.sinQuarter[i] = float(std::sin(i * kHalfPi / 512.0));
   return k;
@@ -225,10 +208,9 @@ TEST(SpeedClassInstall, LoadsTheExeTableWithItsRelations) {
 
 namespace {
 pes::AngleBucketConstants SyntheticBuckets() {
-  pes::AngleBucketConstants k{};
-  k.wide = {-100, -80, -60, -40, -20, 0, 20, 40, 60, 80, 100};  // synthetic edges
-  k.narrow = {-100, -90, -60, -40, -10, 0, 10, 40, 60, 90, 100};
-  k.centre = {0.0f, 45.0f, 90.0f, 135.0f, 180.0f, 0.0f, -45.0f, -90.0f, -135.0f, -180.0f};  // DAT_1425dd660
+  pes::AngleBucketConstants k{.wide = {-100, -80, -60, -40, -20, 0, 20, 40, 60, 80, 100},  // synthetic edges
+      .narrow = {-100, -90, -60, -40, -10, 0, 10, 40, 60, 90, 100},
+      .centre = {0.0f, 45.0f, 90.0f, 135.0f, 180.0f, 0.0f, -45.0f, -90.0f, -135.0f, -180.0f}};  // DAT_1425dd660
   for (int i = 0; i < 10; ++i) k.bucket[i] = i;  // synthetic identity map
   k.hysteresisUp = 3.0f;                         // synthetic magnitude (the exe's is 5)
   k.hysteresisDown = -3.0f;
@@ -322,9 +304,7 @@ class RateHost : public pes::MoveHost {
     lastCellRow = row;
     lastCellColumn = column;
     lastCellWalk = walkFlag;
-    pes::MoveCell c;
-    c.motionNo = 0x100 + row;
-    c.found = true;
+    pes::MoveCell c{.motionNo = 0x100 + row, .found = true};
     return c;
   }
   int PickN(int) override { return 0; }
@@ -521,21 +501,9 @@ pes::SpeedRateTable SyntheticRate() {
 }
 
 pes::RunConstants SyntheticAngles() {
-  pes::RunConstants k{};
-  k.one = 1.0f;
-  k.neg = -1.0f;
-  k.full = 360.0f;
-  k.wrapFull = -360.0f;
-  k.half_turn = 180.0f;
-  k.deg90 = 90.0f;
-  k.deg135 = 135.0f;
-  k.deg3375 = 33.75f;
-  k.deg1125 = 11.25f;
-  k.deg225 = 22.5f;
-  k.deg675 = 67.5f;
-  k.deg45 = 45.0f;
-  k.negHalf = -0.5f;
-  k.speed3600 = 3.6f;
+  pes::RunConstants k{.one = 1.0f, .neg = -1.0f, .full = 360.0f, .wrapFull = -360.0f, .half_turn = 180.0f, .deg1125 = 11.25f,
+      .deg225 = 22.5f, .deg45 = 45.0f, .deg675 = 67.5f, .deg90 = 90.0f, .deg135 = 135.0f, .deg3375 = 33.75f, .speed3600 = 3.6f,
+      .negHalf = -0.5f};
   return k;
 }
 }  // namespace
@@ -1056,11 +1024,7 @@ TEST(SimTail, TheBodyTailWritesTheRootFacingAndArmsTheYawAdjusterFromTheLockWord
 // re-issue counts as a restart. A parametric style index is recorded as the blend group it plays.
 TEST(IssuedClip, KeepsTheFsmArgumentsOfTheClipItRecords) {
   pes::ParametricGroups groups{};
-  pes::MotionRequest req;
-  req.motion = 0x3f;
-  req.mirror = true;
-  req.startTime = 0.25f;
-  req.duration = 0.2f;
+  pes::MotionRequest req{.motion = 0x3f, .mirror = true, .duration = 0.2f, .startTime = 0.25f};
   pes::IssuedClip clip;
   pes::RecordIssue(clip, req, groups);
   EXPECT_EQ(clip.request.motion, 0x3f);
@@ -1084,10 +1048,7 @@ TEST(IssuedClip, AReIssueIsANewClipAndCountsAsARestart) {
 TEST(IssuedClip, AParametricStyleIsRecordedAsItsBlendGroup) {
   pes::ParametricGroups groups{};
   groups.group[3] = 42;  // a synthetic map: the lookup is under test, not the install's table
-  pes::MotionRequest req;
-  req.motion = -1;
-  req.group = 3;
-  req.rate = 0.5f;
+  pes::MotionRequest req{.motion = -1, .group = 3, .rate = 0.5f};
   pes::IssuedClip clip;
   pes::RecordIssue(clip, req, groups);
   EXPECT_EQ(clip.request.group, 42);
@@ -1116,16 +1077,8 @@ TEST(ParametricGroupsInstall, EveryStyleNamesABlendGroupWithMembers) {
 // FUN_1406b97d0 (AS 2.3): a motion's start time is one of nine install floats, picked by the
 // motion number through a switch; every other motion starts at zero.
 TEST(MotionStartSeconds, ReturnsTheArmFloatThatTheSwitchNamesAndZeroElsewhere) {
-  pes::movestep::MotionStartConstants k{};
-  k.v590d98 = 1.0f;
-  k.v592228 = 2.0f;
-  k.v565600 = 3.0f;
-  k.v588200 = 4.0f;
-  k.v598578 = 5.0f;
-  k.v5c48a0 = 6.0f;
-  k.v59d5c8 = 7.0f;
-  k.v5a8a28 = 8.0f;
-  k.v57a190 = 9.0f;
+  pes::movestep::MotionStartConstants k{.v590d98 = 1.0f, .v592228 = 2.0f, .v565600 = 3.0f, .v588200 = 4.0f, .v598578 = 5.0f,
+      .v5c48a0 = 6.0f, .v59d5c8 = 7.0f, .v5a8a28 = 8.0f, .v57a190 = 9.0f};
   EXPECT_EQ(pes::movestep::MotionStartSeconds(k, 0x1f), 1.0f);
   EXPECT_EQ(pes::movestep::MotionStartSeconds(k, 0x23), 4.0f);
   EXPECT_EQ(pes::movestep::MotionStartSeconds(k, 0x27), 3.0f);
@@ -1162,14 +1115,8 @@ TEST(MotionStartInstall, LoadsTheNineFloatsAndTheSwitchReturnsTheInstallBits) {
 // synthetic here, and the install test checks the loaded ones through their relations.
 namespace {
 pes::StyleConstants SyntheticStyle() {
-  pes::StyleConstants s{};
-  s.rate0p895 = 0.9f;
-  s.rate0p825 = 0.8f;
-  s.speed16 = 16.0f;
-  s.heightDiv = 100.0f;
-  s.kmhScale = 1000.0f;
-  s.sampleTicks = 20.0f;
-  s.radToDeg = 57.2957795f;
+  pes::StyleConstants s{.rate0p895 = 0.9f, .rate0p825 = 0.8f, .speed16 = 16.0f, .heightDiv = 100.0f, .kmhScale = 1000.0f,
+      .sampleTicks = 20.0f, .radToDeg = 57.2957795f};
   return s;
 }
 
@@ -1381,15 +1328,8 @@ TEST(StyleConstantsInstall, LoadsTheExeScalarsWithTheirRelations) {
 // test checks the loaded ones.
 namespace {
 pes::DampingConstants SyntheticDamping() {
-  pes::DampingConstants d{};
-  d.rateGate = 0.3f;
-  d.rateSpan = 0.4f;
-  d.rateCap = 0.7f;
-  d.rateBase = 0.8f;
-  d.rateScale = 0.2f;
-  d.driftSpeed = 120.0f;
-  d.motionRate = 0.6f;
-  d.angleGate = 5.625f;
+  pes::DampingConstants d{.rateGate = 0.3f, .rateSpan = 0.4f, .rateCap = 0.7f, .rateBase = 0.8f, .rateScale = 0.2f,
+      .driftSpeed = 120.0f, .motionRate = 0.6f, .angleGate = 5.625f};
   return d;
 }
 
@@ -1719,23 +1659,15 @@ TEST(RampsBeforeDispatch, TheDampingRunsInEveryState) {
 namespace {
 
 pes::RunConstants FoldConstants() {
-  pes::RunConstants k{};
-  k.one = 1.0f;
-  k.neg = -1.0f;
-  k.half_turn = 180.0f;
-  k.full = 360.0f;
-  k.wrapFull = -360.0f;
-  k.deg225 = 22.5f;  // PES DAT_14259d618: the clear rule's turn bound (FUN_1406b7560 line 285)
+  pes::RunConstants k{.one = 1.0f, .neg = -1.0f, .full = 360.0f, .wrapFull = -360.0f, .half_turn = 180.0f,
+      .deg225 = 22.5f};  // PES DAT_14259d618: the clear rule's turn bound (FUN_1406b7560 line 285)
   return k;
 }
 
 // A command from the origin facing heading 0, with a walk band and a 5 km/h desired speed.
 pes::movestep::MoveTargetInput OriginCommand() {
-  pes::movestep::MoveTargetInput in;
-  in.facingDeg = 0.0f;
-  in.speedBand = 0;
-  in.phase = 4;  // seq7527's phase, not listed: the body is facing plus the centre (the displacement body has its own test)
-  in.desiredKmh = 5.0f;
+  pes::movestep::MoveTargetInput in{.facingDeg = 0.0f, .speedBand = 0, .desiredKmh = 5.0f,
+      .phase = 4};  // seq7527's phase, not listed: the body is facing plus the centre (the displacement body has its own test)
   return in;
 }
 

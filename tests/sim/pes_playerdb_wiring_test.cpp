@@ -95,14 +95,8 @@ struct FixtureMatch {
     if (!db.LoadSqlScript(GF_SOURCE_DIR "/assets/fixtures/teams.sql")) return;
     for (const std::string& statement : statements) db.Query(statement);
     SetDB(&db);
-    MatchSetup setup;
-    setup.homeTeamDbId = HOME_TEAM;
-    setup.awayTeamDbId = AWAY_TEAM;
-    setup.seed = SEED;
-    setup.durationMinutes = MATCH_MINUTES;
-    setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-    setup.rig = SharedRig();
-    setup.pesPlayerDatabase = playerDb;
+    MatchSetup setup{.homeTeamDbId = HOME_TEAM, .awayTeamDbId = AWAY_TEAM, .seed = SEED, .durationMinutes = MATCH_MINUTES,
+        .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig(), .pesPlayerDatabase = playerDb};
     if (!setup.rig || !pestest::FillMissingPesConstants(&setup)) return;
     Properties config;
     config.SetBool("pes_loop", pesLoop);

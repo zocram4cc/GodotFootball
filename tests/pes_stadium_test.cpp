@@ -67,10 +67,7 @@ TEST(Stadium, RejectsTruncatedStadiumRecords) {
 // A model's transform is exactly the fox2 TransformEntity's scale/quat/translation;
 // the goal's 180-degree rotation about Y is (0,1,0,0).
 TEST(Stadium, TransformHoldsFoxValues) {
-  pes::Transform t;
-  t.scale = {2.0f, 1.0f, 1.0f};
-  t.rotation = {0.0f, 1.0f, 0.0f, 0.0f};
-  t.translation = {-52.5f, 0.0f, 0.0f};
+  pes::Transform t{.scale = {2.0f, 1.0f, 1.0f}, .rotation = {0.0f, 1.0f, 0.0f, 0.0f}, .translation = {-52.5f, 0.0f, 0.0f}};
   EXPECT_FLOAT_EQ(t.scale.x, 2.0f);
   EXPECT_FLOAT_EQ(t.rotation.y, 1.0f);
   EXPECT_FLOAT_EQ(t.rotation.w, 0.0f);

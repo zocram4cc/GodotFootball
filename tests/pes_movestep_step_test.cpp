@@ -58,92 +58,29 @@ using pes::movestep::TurnStop;
 // The synthetic install scalars, in the field order of pes::StepScalars. A test changes only
 // the one its branch reads, so a value carries through from these defaults.
 pes::StepScalars SyntheticScalars() {
-  pes::StepScalars k{};
-  k.one = 1.0f;
-  k.half = 0.5f;
-  k.full = 360.0f;
-  k.wrapFull = -360.0f;
-  k.halfTurn = 180.0f;
-  k.negOne = -1.0f;
-  k.ticks60 = 60.0f;
-  k.scale1000 = 1000.0f;
-  k.kmh5 = 5.0f;
-  k.two = 2.0f;
-  k.kmh11 = 11.0f;
-  k.kmh13p5 = 13.5f;
-  k.kmh16 = 16.0f;
-  k.kmh22 = 22.0f;
-  k.kmh8 = 8.0f;
-  k.deg22p5 = 22.5f;
-  k.deg11p25 = 11.25f;
-  k.deg33p75 = 33.75f;
-  k.deg67p5 = 67.5f;
-  k.deg90 = 90.0f;
-  k.deg135 = 135.0f;
-  k.deg112p5 = 112.5f;
-  k.deg175 = 175.0f;
-  k.deg5p625 = 5.625f;
-  k.deg28p125 = 28.125f;
-  k.deg31p64 = 31.640625f;
-  k.deg168p75 = 168.75f;
-  k.deg146p25 = 146.25f;
-  k.deg140p625 = 140.625f;
-  k.deg174p375 = 174.375f;
-  k.deg270 = 270.0f;
-  k.neg45 = -45.0f;
-  k.neg67p5 = -67.5f;
-  k.neg90 = -90.0f;
-  k.neg112p5 = -112.5f;
-  k.neg180 = -180.0f;
-  k.deg45 = 45.0f;
-  k.kmh20 = 20.0f;
-  k.dist3 = 3.0f;
-  k.rate0p9 = 0.9f;
-  k.s0p6 = 0.6f;
-  k.s0p4 = 0.4f;
-  k.s0p3 = 0.3f;
-  k.s0p1333 = 0.1333f;
-  k.s0p1667 = 0.1667f;
-  k.s0p2 = 0.2f;
-  k.s0p25 = 0.25f;
-  k.s0p35 = 0.35f;
-  k.dist1p5 = 1.5f;
-  k.dist1p25 = 1.25f;
-  k.clamp0p8 = 0.8f;
-  k.step0p05 = 0.05f;
-  k.eps1e7 = 1.1920928955078125e-07f;
-  k.kmh3p6 = 3.6f;
-  k.rate0p95 = 0.95f;
-  k.deg10 = 10.0f;
-  k.deg78p75 = 78.75f;
-  k.s0p85 = 0.85f;
-  k.six = 6.0f;
-  k.threeQuarters = 0.75f;
-  k.s0p7 = 0.7f;
-  k.sq1139 = 1139.0625f;
-  k.sq2025 = 2025.0f;
-  k.sq8100 = 8100.0f;
-  k.sq12656p25 = 12656.25f;
+  pes::StepScalars k{.one = 1.0f, .half = 0.5f, .full = 360.0f, .wrapFull = -360.0f, .halfTurn = 180.0f, .negOne = -1.0f,
+      .ticks60 = 60.0f, .scale1000 = 1000.0f, .two = 2.0f, .kmh5 = 5.0f, .kmh8 = 8.0f, .kmh11 = 11.0f, .kmh13p5 = 13.5f,
+      .kmh16 = 16.0f, .kmh20 = 20.0f, .kmh22 = 22.0f, .kmh3p6 = 3.6f, .deg5p625 = 5.625f, .deg10 = 10.0f, .deg11p25 = 11.25f,
+      .deg22p5 = 22.5f, .deg28p125 = 28.125f, .deg31p64 = 31.640625f, .deg33p75 = 33.75f, .deg45 = 45.0f, .deg67p5 = 67.5f,
+      .deg78p75 = 78.75f, .deg90 = 90.0f, .deg112p5 = 112.5f, .deg135 = 135.0f, .deg140p625 = 140.625f, .deg146p25 = 146.25f,
+      .deg168p75 = 168.75f, .deg174p375 = 174.375f, .deg175 = 175.0f, .deg270 = 270.0f, .neg45 = -45.0f, .neg67p5 = -67.5f,
+      .neg90 = -90.0f, .neg112p5 = -112.5f, .neg180 = -180.0f, .dist1p25 = 1.25f, .dist1p5 = 1.5f, .dist3 = 3.0f,
+      .eps1e7 = 1.1920928955078125e-07f, .threeQuarters = 0.75f, .s0p7 = 0.7f, .rate0p9 = 0.9f, .rate0p95 = 0.95f,
+      .clamp0p8 = 0.8f, .six = 6.0f, .s0p1333 = 0.1333f, .s0p1667 = 0.1667f, .s0p2 = 0.2f, .s0p25 = 0.25f, .s0p3 = 0.3f,
+      .s0p35 = 0.35f, .s0p4 = 0.4f, .s0p6 = 0.6f, .s0p85 = 0.85f, .sq1139 = 1139.0625f, .sq2025 = 2025.0f, .sq8100 = 8100.0f,
+      .step0p05 = 0.05f, .sq12656p25 = 12656.25f};
   return k;
 }
 
 pes::PlaybackConstants SyntheticPlayback() {
-  pes::PlaybackConstants k{};
-  k.gLow = 0.9166f;
-  k.gHigh = 1.0833f;
-  k.gSlope = -0.1667f;
-  k.one = 1.0f;
-  k.stepSlope = 0.15f;
-  k.stepBase = 0.95f;
-  k.turnP2 = 0.1f;
-  k.turnT = 0.05f;
+  pes::PlaybackConstants k{.gLow = 0.9166f, .gHigh = 1.0833f, .gSlope = -0.1667f, .one = 1.0f, .stepSlope = 0.15f,
+      .stepBase = 0.95f, .turnP2 = 0.1f, .turnT = 0.05f};
   return k;
 }
 
 pes::AngleBucketConstants SyntheticBuckets() {
-  pes::AngleBucketConstants k{};
-  k.wide = {-180, -157.5f, -112.5f, -67.5f, -22.5f, 0, 22.5f, 67.5f, 112.5f, 157.5f, 180};
-  k.narrow = {-180, -170, -112.5f, -67.5f, -10, 0, 10, 67.5f, 112.5f, 170, 180};
+  pes::AngleBucketConstants k{.wide = {-180, -157.5f, -112.5f, -67.5f, -22.5f, 0, 22.5f, 67.5f, 112.5f, 157.5f, 180},
+      .narrow = {-180, -170, -112.5f, -67.5f, -10, 0, 10, 67.5f, 112.5f, 170, 180}};
   for (int i = 0; i < 10; ++i) k.bucket[i] = i;
   k.hysteresisUp = 5.0f;
   k.hysteresisDown = -5.0f;
@@ -169,13 +106,7 @@ pes::SpeedRateTable SyntheticSpeedRate() {
 
 // The run constants the shared helpers read: the speed scale (3.6), the one and the fold pair.
 pes::RunConstants SyntheticRunConstants() {
-  pes::RunConstants k{};
-  k.one = 1.0f;
-  k.speed3600 = 3.6f;
-  k.full = 360.0f;
-  k.wrapFull = -360.0f;
-  k.half_turn = 180.0f;
-  k.neg = -1.0f;
+  pes::RunConstants k{.one = 1.0f, .neg = -1.0f, .full = 360.0f, .wrapFull = -360.0f, .half_turn = 180.0f, .speed3600 = 3.6f};
   return k;
 }
 
@@ -212,10 +143,7 @@ class FakeHost : public MoveHost {
     lastRow = row;
     lastColumn = column;
     lastWalk = walkFlag;
-    pes::MoveCell c;
-    c.motionNo = cellMotion;
-    c.mirror = cellMirror;
-    c.found = cellMotion >= 0;
+    pes::MoveCell c{.motionNo = cellMotion, .mirror = cellMirror, .found = cellMotion >= 0};
     return c;
   }
   int PickN(int n) override { return 0; }

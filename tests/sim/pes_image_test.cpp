@@ -30,33 +30,18 @@ namespace {
 // curve shot, 5 for the ratchet, 4 for the manager). Every other field of
 // CarrierConstants is irrelevant here and stays zero.
 pes::CarrierConstants ImageConstants() {
-  pes::CarrierConstants k{};
-  k.statFloor = 70.0f;
-  k.statSpan = 29.0f;
-  k.curveShotComBase = 30.0f;
-  k.curveShotSkillBase = 30.0f;
-  k.curveShotStatGain = 10.0f;
-  k.curveShotFloor = 5.0f;
-  k.curveShotCap = 70.0f;
-  k.curveShotSeedK = 1300.0f;
-  k.planRollSlot = 2;
-  k.planRollModulus = 100;
-  k.intentionClose_deg = 100.0f;
-  k.intentionLead_m = 10.0f;
-  k.touchPad_m = 2.0f;   // 0x142565604, mode 2's goal-line offset
-  k.sfLimMin_m = 3.0f;   // 0x14258C264, mode 2's a-point divisor
-  k.imageHalfLine = 0.5f;
+  pes::CarrierConstants k{.curveShotSeedK = 1300.0f, .planRollModulus = 100, .planRollSlot = 2, .statFloor = 70.0f,
+      .statSpan = 29.0f, .curveShotComBase = 30.0f, .curveShotSkillBase = 30.0f, .curveShotStatGain = 10.0f,
+      .curveShotFloor = 5.0f, .curveShotCap = 70.0f, .intentionClose_deg = 100.0f, .intentionLead_m = 10.0f,
+      .imageHalfLine = 0.5f, .sfLimMin_m = 3.0f,  // 0x14258C264, mode 2's a-point divisor
+      .touchPad_m = 2.0f};  // 0x142565604, mode 2's goal-line offset
   return k;
 }
 
 // A curve shot that clears every head gate, scored off the ramp's floor (so
 // the stat term is zero) with neither the COM card nor the skill.
 pes::CurveShotInput ClearedCurveShot(const pes::CarrierConstants& k) {
-  pes::CurveShotInput in;
-  in.intention = 3;
-  in.trajectory_m = 0.0f;
-  in.kickingPower = k.statFloor;
-  in.finishing = k.statFloor;
+  pes::CurveShotInput in{.intention = 3, .trajectory_m = 0.0f, .kickingPower = k.statFloor, .finishing = k.statFloor};
   return in;
 }
 
@@ -297,9 +282,7 @@ TEST(PesImageSelection, ThePriorityOrderDecides) {
 }
 
 TEST(PesImageSelection, TheModeChangeRestartsTheFrameCounter) {
-  pes::CarrierImageSelection sel;
-  sel.id = pes::kPlanBreakthrough;
-  sel.mode = 1;
+  pes::CarrierImageSelection sel{.id = pes::kPlanBreakthrough, .mode = 1};
   // The same mode keeps counting frames.
   pes::AdvanceImageSelection(
       sel, [](int) { return false; }, [](int) { return false; },
@@ -329,9 +312,7 @@ TEST(PesImageSelection, TheBreakthroughCancel) {
 TEST(PesImageSelection, ASelectedPlanHoldsWhileItsOwnGatesPass) {
   const pes::CarrierConstants k = ImageConstants();
   const pes::CurveShotInput curve = ClearedCurveShot(k);
-  pes::LongInput longIn;
-  longIn.intention = 1;
-  longIn.engagement = 2;
+  pes::LongInput longIn{.intention = 1, .engagement = 2};
   // The curve shot holds while its head gates pass; Intention 2 drops it. This
   // is the stand-in for its own cancel test, which is not decoded.
   EXPECT_TRUE(pes::PlanStillHolds(pes::kPlanCurveShot, false, curve, longIn, k));
@@ -460,13 +441,8 @@ TEST(PesImageIntention, ASituationResetPutsEveryPlayerBackToOne) {
   blunted::Database db;
   ASSERT_TRUE(db.LoadSqlScript(GF_SOURCE_DIR "/assets/fixtures/teams.sql"));
   SetDB(&db);
-  MatchSetup setup;
-  setup.homeTeamDbId = 1;
-  setup.awayTeamDbId = 2;
-  setup.seed = 7;
-  setup.durationMinutes = 2;
-  setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-  setup.rig = SharedRig();
+  MatchSetup setup{.homeTeamDbId = 1, .awayTeamDbId = 2, .seed = 7, .durationMinutes = 2,
+      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
   ASSERT_TRUE(pestest::FillMissingPesConstants(&setup));
   Match match(new MatchData(1, 2), setup, Properties());
   std::vector<Player*> players;

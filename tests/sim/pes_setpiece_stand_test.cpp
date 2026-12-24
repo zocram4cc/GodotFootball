@@ -67,13 +67,8 @@ const pesrig::Rig* SharedRig() {
 }
 
 std::unique_ptr<Match> MakeMatch(const Properties& config, unsigned int seed = kSeed, int minutes = 5) {
-  MatchSetup setup;
-  setup.homeTeamDbId = kHomeTeam;
-  setup.awayTeamDbId = kAwayTeam;
-  setup.seed = seed;
-  setup.durationMinutes = minutes;
-  setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-  setup.rig = SharedRig();
+  MatchSetup setup{.homeTeamDbId = kHomeTeam, .awayTeamDbId = kAwayTeam, .seed = seed, .durationMinutes = minutes,
+      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
   if (!pestest::FillMissingPesConstants(&setup)) return nullptr;
   return std::unique_ptr<Match>(new Match(new MatchData(kHomeTeam, kAwayTeam), setup, config));
 }

@@ -44,61 +44,20 @@ constexpr int HOME_TEAM = 1, AWAY_TEAM = 2;
 // (report quotes stock per field). The tests vary one field at a time, so the numbers themselves
 // are not what is pinned.
 pes::DefensiveShapeConstants Synthetic() {
-  pes::DefensiveShapeConstants k{};
-  k.foreCheck_m = -9.0f;
-  k.foreCheckSlider_m = 10.0f;
-  k.retreatAngle_deg = 90.0f;
-  k.dfLineCenterAdjustMax_m = -8.0f;
-  k.dfLineCenterAdjustMin_m = -20.0f;
-  k.strategyDefensive_m = 1.0f;
-  k.strategyLevelUp_m = -14.0f;
-  k.rampHighFactor = 0.6f;
-  k.rampLowFactor = -0.2f;
-  k.boxRamp_m = -5.0f;
-  k.stepBack_m = 3.75f;
-  k.deepOffset_m = 5.0f;
-  k.marginTargetLineX_m = -10.0f;
-  k.cushionAwayAngle_deg = 135.0f;
-  k.cushionSpeedDenominator = 30000.0f;
-  k.cushionFps = 54.0f;
-  k.speedPerHour_s = 3600.0f;
-  k.cushionHalfFactor = 0.5f;
-  k.cushionFacingFloor_deg = 65.0f;
-  k.cushionFacingSpan_deg = 115.0f;
-  k.stepUpDistance_m = 4.0f;
-  k.stepUpHeading_deg = 100.0f;
-  k.stepUpSpeed_mps = 5.5556f;
-  k.stepUpFacingSpan_deg = 35.0f;
-  k.lengthDf_m = 46.0f;
-  k.lengthDfRetreat_m = 42.0f;
-  k.lengthDfSuperRetreat_m = 32.0f;
-  k.adjustXCompactFW_m = 0.33f;
-  k.dfLineWidth3_m = 15.0f;
-  k.dfLineWidth4_m = 19.0f;
-  k.dfLineWidth5_m = 23.0f;
-  k.dfLineWidthFew_m = 10.0f;
-  k.adjustZCompact_m = 2.85f;
-  k.minWidth_m = 6.0f;
-  k.minWidthDefensive_m = 5.0f;
-  k.widthCapFactor = 0.85f;
-  k.lateralRampNear_m = 6.0f;
-  k.widthLevelReduction_m = 6.0f;
-  k.lateralRampFar_m = 15.12f;
-  k.lastLineCloseMaxRate = 0.34f;
-  k.dfLineCloseRate = 0.61f;
-  k.markDistanceBase_m = 6.0f;
-  k.markDistanceSpan_m = 4.0f;
-  k.markUpfieldRamp_m = 20.0f;
-  k.markPressuringBonus_m = 2.0f;
-  k.stealRadius_m = 35.0f;
-  k.stealRadiusLowLevel_m = 20.0f;
-  k.midGap_m = 7.25f;
-  k.midLineScoreAdjustMax = 36.0f;
-  k.midCatchUpDivisor = 4.0f;
-  k.handOffOrganiserFloor = 10.0f;
-  k.handOffOrganiserTop = 50.0f;
-  k.handOffFrames_m = 60.0f;
-  k.handOffOrganiserSpan = -40.0f;
+  pes::DefensiveShapeConstants k{.foreCheck_m = -9.0f, .foreCheckSlider_m = 10.0f, .retreatAngle_deg = 90.0f,
+      .dfLineCenterAdjustMax_m = -8.0f, .dfLineCenterAdjustMin_m = -20.0f, .strategyDefensive_m = 1.0f,
+      .strategyLevelUp_m = -14.0f, .rampHighFactor = 0.6f, .rampLowFactor = -0.2f, .boxRamp_m = -5.0f, .stepBack_m = 3.75f,
+      .deepOffset_m = 5.0f, .marginTargetLineX_m = -10.0f, .cushionAwayAngle_deg = 135.0f, .cushionSpeedDenominator = 30000.0f,
+      .cushionFps = 54.0f, .speedPerHour_s = 3600.0f, .cushionHalfFactor = 0.5f, .cushionFacingFloor_deg = 65.0f,
+      .cushionFacingSpan_deg = 115.0f, .stepUpDistance_m = 4.0f, .stepUpHeading_deg = 100.0f, .stepUpSpeed_mps = 5.5556f,
+      .stepUpFacingSpan_deg = 35.0f, .lengthDf_m = 46.0f, .lengthDfRetreat_m = 42.0f, .lengthDfSuperRetreat_m = 32.0f,
+      .adjustXCompactFW_m = 0.33f, .dfLineWidth3_m = 15.0f, .dfLineWidth4_m = 19.0f, .dfLineWidth5_m = 23.0f,
+      .dfLineWidthFew_m = 10.0f, .adjustZCompact_m = 2.85f, .minWidth_m = 6.0f, .minWidthDefensive_m = 5.0f,
+      .widthCapFactor = 0.85f, .lateralRampNear_m = 6.0f, .widthLevelReduction_m = 6.0f, .lateralRampFar_m = 15.12f,
+      .lastLineCloseMaxRate = 0.34f, .dfLineCloseRate = 0.61f, .markDistanceBase_m = 6.0f, .markDistanceSpan_m = 4.0f,
+      .markUpfieldRamp_m = 20.0f, .markPressuringBonus_m = 2.0f, .stealRadius_m = 35.0f, .stealRadiusLowLevel_m = 20.0f,
+      .midGap_m = 7.25f, .midLineScoreAdjustMax = 36.0f, .midCatchUpDivisor = 4.0f, .handOffOrganiserFloor = 10.0f,
+      .handOffOrganiserTop = 50.0f, .handOffFrames_m = 60.0f, .handOffOrganiserSpan = -40.0f};
   return k;
 }
 

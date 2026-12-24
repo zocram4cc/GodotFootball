@@ -118,18 +118,10 @@ pes::ContactConstants Synthetic() {
 // A chest-on-chest hit from an opponent standing still while the self walks
 // into him at a pace no veto stops (facing apart, not both running).
 ContactInput Open() {
-  ContactInput in;
-  in.selfAction = ContactAction::kKick;  // not locomotion, past its contact
-  in.oppAction = ContactAction::kOther;
-  in.relativeSpeed_kmh = 30.0f;
-  in.headingDelta_deg = 170.0f;
-  in.movementDelta_deg = 170.0f;
-  in.selfSpeed_kmh = 10.0f;
-  in.oppSpeed_kmh = 10.0f;
-  in.selfContactAbility = 70;
-  in.oppContactAbility = 70;
-  in.partnerDistance_m = 0.5f;
-  in.selfToOppBearing_deg = 10.0f;
+  ContactInput in{.selfAction = ContactAction::kKick,  // not locomotion, past its contact
+      .oppAction = ContactAction::kOther, .relativeSpeed_kmh = 30.0f, .selfSpeed_kmh = 10.0f, .oppSpeed_kmh = 10.0f,
+      .headingDelta_deg = 170.0f, .movementDelta_deg = 170.0f, .selfToOppBearing_deg = 10.0f, .partnerDistance_m = 0.5f,
+      .selfContactAbility = 70, .oppContactAbility = 70};
   return in;
 }
 
@@ -575,14 +567,8 @@ TEST(PesContactJostle, PushAwayStartsBesideTheDribbler) {
   k.pushOppSpeed_kmh = 8.0f;
   k.pushBallDir_deg = 67.5f;
   k.pushOppAlong_m = -0.1f;
-  pes::PushAwayInput in;
-  in.dribbling = true;
-  in.oppFootToSelfBelly_m = 0.4f;
-  in.ballAhead_m = 0.5f;
-  in.headingVsOppHeading_deg = 20.0f;
-  in.headingVsOppMove_deg = 20.0f;
-  in.oppSpeed_kmh = 15.0f;
-  in.oppAlong_m = -0.2f;
+  pes::PushAwayInput in{.dribbling = true, .oppFootToSelfBelly_m = 0.4f, .ballAhead_m = 0.5f, .headingVsOppHeading_deg = 20.0f,
+      .headingVsOppMove_deg = 20.0f, .oppSpeed_kmh = 15.0f, .oppAlong_m = -0.2f};
   EXPECT_TRUE(pes::PushAwayStarts(k, in));
   in.oppAlong_m = 0.1f;  // ahead of him: no
   EXPECT_FALSE(pes::PushAwayStarts(k, in));
@@ -600,9 +586,7 @@ TEST(PesContactLevel, LevelToReaction) {
 }
 
 pes::BalanceGaugeInput SideBySide() {
-  pes::BalanceGaugeInput in;
-  in.touching = true;
-  in.bothLocomotion = true;
+  pes::BalanceGaugeInput in{.touching = true, .bothLocomotion = true};
   in.selfSpeed_kmh = in.partnerSpeed_kmh = 20.0f;
   in.selfBearing_deg = in.partnerBearing_deg = 90.0f;
   in.selfContactAbility = in.partnerContactAbility = 65;

@@ -193,14 +193,8 @@ std::unique_ptr<Match> MatchAtPhase(e_MatchPhase phase, float seconds, bool pesL
   held = std::make_unique<blunted::Database>();
   if (!held->LoadSqlScript(GF_SOURCE_DIR "/assets/fixtures/teams.sql")) return nullptr;
   SetDB(held.get());
-  MatchSetup setup;
-  setup.homeTeamDbId = HOME_TEAM;
-  setup.awayTeamDbId = AWAY_TEAM;
-  setup.seed = SEED;
-  setup.durationMinutes = SHORT_MATCH_MINUTES;
-  setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-  setup.rig = SharedRig();
-  setup.pesClockConstants = SharedClockConstants();
+  MatchSetup setup{.homeTeamDbId = HOME_TEAM, .awayTeamDbId = AWAY_TEAM, .seed = SEED, .durationMinutes = SHORT_MATCH_MINUTES,
+      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig(), .pesClockConstants = SharedClockConstants()};
   if (!setup.pesClockConstants) return nullptr;
   setup.pesBallConstants = SharedBallConstants();
   setup.pesJudgeConstants = SharedJudgeConstants();

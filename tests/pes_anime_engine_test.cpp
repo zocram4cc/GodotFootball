@@ -109,9 +109,7 @@ class AnimeEngine : public ::testing::Test {
     const uint64_t p = NewPlayer();
     world_->ConstructAnime(p, 0);
     if (motion >= 0) {
-      pes::MotionRequest request;
-      request.motion = motion;
-      request.playback = playback;
+      pes::MotionRequest request{.motion = motion, .playback = playback};
       world_->IssueMotion(p, request);
     }
     for (int f = 0; f < frames; ++f) pes_test::RunEngineFrame(*world_, p);
@@ -142,9 +140,7 @@ class AnimeEngine : public ::testing::Test {
     }
     const uint64_t p = NewPlayer();
     world_->ConstructAnime(p, 0);
-    pes::MotionRequest request;
-    request.motion = motion;
-    request.playback = 0.0f;
+    pes::MotionRequest request{.motion = motion, .playback = 0.0f};
     world_->IssueMotion(p, request);
     constexpr int kSettleFrames = 30;
     for (int f = 0; f < kSettleFrames; ++f) pes_test::RunEngineFrame(*world_, p);
@@ -419,10 +415,7 @@ TEST_F(AnimeEngine, ASeriesFollowsTheMemberItsPositionNamesOnTheRateTable) {
   };
   // A lone member and the series take the same request (playback, transition kind): they differ only in what SetParametric weighs.
   const auto request = [] {
-    pes::MotionRequest r;
-    r.playback = 1.0f;
-    r.duration = kRequestDuration;
-    r.transition = kCapturedKind;
+    pes::MotionRequest r{.transition = kCapturedKind, .duration = kRequestDuration, .playback = 1.0f};
     return r;
   };
   const auto lone = [&](std::size_t member) {

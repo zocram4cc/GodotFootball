@@ -863,9 +863,7 @@ pes::fdc::CutOffset StartOffsetOf(const std::vector<Rec>& recs, const pes::fdc::
 }  // namespace
 
 TEST(PesFdcCutStart, ACutWithTheOffsetFlagReplacesTheStageDefaultWithItsFields) {
-  pes::fdc::CutOffset def;
-  def.pos = {7, 8, 9};
-  def.rotYDeg = 33;
+  pes::fdc::CutOffset def{.pos = {7, 8, 9}, .rotYDeg = 33};
   const auto got = StartOffsetOf({{0, CutBytes(0, 1, {1.5f, 0.25f, -3.0f}, 90.0f, 1)}}, def);
   EXPECT_EQ(got.pos, (std::array<float, 3>{1.5f, 0.25f, -3.0f}));
   EXPECT_EQ(got.rotYDeg, 90.0f);
@@ -873,10 +871,7 @@ TEST(PesFdcCutStart, ACutWithTheOffsetFlagReplacesTheStageDefaultWithItsFields) 
 }
 
 TEST(PesFdcCutStart, ACutWithoutTheOffsetFlagKeepsTheStageDefaultWholeEvenWithFieldsSet) {
-  pes::fdc::CutOffset def;
-  def.pos = {7, 8, 9};
-  def.rotYDeg = 33;
-  def.flip = true;
+  pes::fdc::CutOffset def{.pos = {7, 8, 9}, .rotYDeg = 33, .flip = true};
   const auto got = StartOffsetOf({{0, CutBytes(0, 0, {1.5f, 0.25f, -3.0f}, 90.0f, 0)}}, def);
   EXPECT_EQ(got.pos, def.pos);
   EXPECT_EQ(got.rotYDeg, 33.0f);

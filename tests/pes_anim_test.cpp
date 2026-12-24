@@ -138,14 +138,10 @@ TEST(Gani, RejectsWrongMagic) {
 
 namespace {
 pes::Gani OneChannel(pes::Quat q, uint32_t lastKeyFrame, uint32_t frameCount) {
-  pes::GaniSegment seg;
-  seg.frames = {0, lastKeyFrame};
-  seg.quats = {pes::Quat{}, q};
+  pes::GaniSegment seg{.frames = {0, lastKeyFrame}, .quats = {pes::Quat{}, q}};
   pes::GaniUnit unit;
   unit.segments = {seg};
-  pes::Gani g;
-  g.frameCount = frameCount;
-  g.units = {unit};
+  pes::Gani g{.frameCount = frameCount, .units = {unit}};
   return g;
 }
 }  // namespace

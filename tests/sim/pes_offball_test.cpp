@@ -141,16 +141,9 @@ TEST(OffBallLane, DefendersArePredictedFurtherTheFurtherTheRunnerIsFromTheBall) 
 }
 
 LaneSearchInput OpenField() {
-  LaneSearchInput in;
-  in.s = 1.0f;
-  in.runner = {10.0f, 0.0f};
-  in.runnerPred = {10.0f, 0.0f};
-  in.ball = {0.0f, 0.0f};
-  in.defLineX = 25.0f;
-  in.opponents = {{25.0f, 0.0f}, {25.0f, 1.0f}, {40.0f, 20.0f}};
-  in.deepest = {{25.0f, 0.0f}, {25.0f, 1.0f}};
-  in.teamDir_deg = 0.0f;
-  in.limit = 60;
+  LaneSearchInput in{.s = 1.0f, .runner = {10.0f, 0.0f}, .runnerPred = {10.0f, 0.0f}, .ball = {0.0f, 0.0f}, .defLineX = 25.0f,
+      .opponents = {{25.0f, 0.0f}, {25.0f, 1.0f}, {40.0f, 20.0f}}, .deepest = {{25.0f, 0.0f}, {25.0f, 1.0f}}, .teamDir_deg = 0.0f,
+      .limit = 60};
   return in;
 }
 
@@ -276,11 +269,7 @@ void Place(RunWorld& w, int id, Vec2f pos, int roleClass) {
   f.roleClass = roleClass;
 }
 RunWorld QuotaWorld(Vec2f ball) {
-  RunWorld w;
-  w.ball = ball;
-  w.carrier = 0;
-  w.receiver = {-1, -1};
-  w.possession = {true, false};
+  RunWorld w{.carrier = 0, .receiver = {-1, -1}, .ball = ball, .possession = {true, false}};
   Place(w, 0, ball, 4);
   Place(w, kSlots + 0, {40.0f, -10.0f}, 4);
   Place(w, kSlots + 1, {45.0f, 0.0f}, 4);
@@ -665,13 +654,8 @@ TEST(OffBallSupport, SupporterCostPrefersInFrontAndPenalisesTooClose) {
 }
 
 TEST(OffBallSupport, DistanceGrowsWithSupportRangeAndDeepBall) {
-  SupportDistanceInput in;
-  in.inPlay = true;
-  in.supportRange = 1;
-  in.ballX = 0.0f;
-  in.ownLineX = -30.0f;
-  in.oppLineX = 30.0f;
-  in.bearingFromAttack_deg = 0.0f;
+  SupportDistanceInput in{.inPlay = true, .supportRange = 1, .ballX = 0.0f, .ownLineX = -30.0f, .oppLineX = 30.0f,
+      .bearingFromAttack_deg = 0.0f};
   const float low = SupportDistance_m(in);
   in.supportRange = 10;
   EXPECT_NEAR(SupportDistance_m(in) - low, 3.0f, 1e-4f);

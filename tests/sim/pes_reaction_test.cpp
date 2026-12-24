@@ -16,39 +16,17 @@ namespace {
 
 // The constants as the install holds them (see pesreaction.hpp for the VAs).
 pes::EarlyReactionConstants Constants() {
-  pes::EarlyReactionConstants c;
-  c.draw = 54.0f;
-  c.half = 0.5f;
-  c.heightAbove = 3.0f;
-  c.shortScale = 0.3f;
-  c.thresholdLow = 0.02f;
-  c.thresholdKindTwo = 0.049999997f;
-  c.rampHigh = 0.15f;
-  c.rampFull = 1.0f;
+  pes::EarlyReactionConstants c{.draw = 54.0f, .half = 0.5f, .heightAbove = 3.0f, .shortScale = 0.3f, .thresholdLow = 0.02f,
+      .thresholdKindTwo = 0.049999997f, .rampHigh = 0.15f, .rampFull = 1.0f};
   return c;
 }
 
 // A receiver that stores: slot 3 (side 0), kind 1, actor slot 7, ball speed
 // 0.5 (full ramp), and no ball-track extension (BPL is 0 for kind 1).
 pes::EarlyReactionFacts StoreFacts() {
-  pes::EarlyReactionFacts f;
-  f.receiver = 3;
-  f.receiverOnPitch = true;
-  f.side = 0;
-  f.holder = pes::kNoSlot;
-  f.reactionP5 = false;
-  f.currentActorSlot = 5;
-  f.kind = 1;
-  f.frame = 100;
-  f.actorSlot = 7;
-  f.subKind = 0;
-  f.byte45 = 0;
-  f.kind1 = 0;
-  f.frame1 = 0;
-  f.actorSlot1 = pes::kNoSlot;
-  f.ballFlag80 = true;
-  f.sampleCount = 0;
-  f.ballSpeed = 0.5f;
+  pes::EarlyReactionFacts f{.receiver = 3, .receiverOnPitch = true, .side = 0, .holder = pes::kNoSlot, .reactionP5 = false,
+      .currentActorSlot = 5, .kind = 1, .frame = 100, .actorSlot = 7, .subKind = 0, .byte45 = 0, .kind1 = 0, .frame1 = 0,
+      .actorSlot1 = pes::kNoSlot, .ballFlag80 = true, .sampleCount = 0, .ballSpeed = 0.5f};
   return f;
 }
 

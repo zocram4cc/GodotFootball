@@ -21,45 +21,15 @@ namespace {
 // The measured set: 16 km/h jog, 20 s corner, 7/10/13 s own side by role class,
 // 8/12 s other side, wall at 9.15 m with 0.5 m spacings.
 pes::SetPieceTeamConstants Measured() {
-  pes::SetPieceTeamConstants k;
-  k.jogKmh = 16000.0f;
-  k.secondsPerHour = 3600.0f;
-  k.budgetCorner_s = 20.0f;
-  k.budgetPostMan_s = 300.0f;
-  k.budgetOwnBack_s = 7.0f;
-  k.budgetOwnMid_s = 10.0f;
-  k.budgetOwnFront_s = 13.0f;
-  k.budgetOtherMarking_s = 8.0f;
-  k.budgetOther_s = 12.0f;
-  k.budgetThrowInSupport_s = 3.0f;
-  k.budgetThrowIn_s = 2.0f;
-  k.takerSlotBudgetFactor = 1.5f;
-  k.fkDesignatedNear_m = 32.0f;
-  k.fkDesignatedFar_m = 60.0f;
-  k.fkKeeperOwnGoal_m = 28.0f;
-  k.fkNearest_m = 65.0f;
-  k.fkSignFlip = -1.0f;
-  k.wallDistance_m = 9.15f;
-  k.wallSpacing_m = 0.5f;
-  k.wallNearPost_m = 1.3f;
-  k.wallGoalLineBand_m = 7.5f;
-  k.wallNarrowDist_m = 28.0f;
-  k.wallNarrowBand_m = 5.0f;
-  k.wallCentralGap_m = 3.0f;
-  k.wallCentralHalfZ_m = 10.0f;
-  k.wallD25_m = 25.0f;
-  k.wallD29_m = 29.0f;
-  k.wallD32_m = 32.0f;
-  k.wallD36_m = 36.0f;
-  k.wallD40_m = 40.0f;
-  k.wallAngle20_deg = 20.0f;
-  k.wallAngle30_deg = 30.0f;
-  k.wallAngle40_deg = 40.0f;
-  k.wallAngle45_deg = 45.0f;
-  k.wallAngle50_deg = 50.0f;
-  k.wallSpan20_deg = 20.0f;
-  k.wallSpan15_deg = 15.0f;
-  k.wallSpan10_deg = 10.0f;
+  pes::SetPieceTeamConstants k{.jogKmh = 16000.0f, .secondsPerHour = 3600.0f, .budgetCorner_s = 20.0f, .budgetPostMan_s = 300.0f,
+      .budgetOwnBack_s = 7.0f, .budgetOwnMid_s = 10.0f, .budgetOwnFront_s = 13.0f, .budgetOtherMarking_s = 8.0f,
+      .budgetOther_s = 12.0f, .budgetThrowInSupport_s = 3.0f, .budgetThrowIn_s = 2.0f, .takerSlotBudgetFactor = 1.5f,
+      .fkDesignatedNear_m = 32.0f, .fkDesignatedFar_m = 60.0f, .fkKeeperOwnGoal_m = 28.0f, .fkNearest_m = 65.0f,
+      .fkSignFlip = -1.0f, .wallDistance_m = 9.15f, .wallSpacing_m = 0.5f, .wallNearPost_m = 1.3f, .wallGoalLineBand_m = 7.5f,
+      .wallNarrowDist_m = 28.0f, .wallNarrowBand_m = 5.0f, .wallCentralGap_m = 3.0f, .wallCentralHalfZ_m = 10.0f,
+      .wallD25_m = 25.0f, .wallD29_m = 29.0f, .wallD32_m = 32.0f, .wallD36_m = 36.0f, .wallD40_m = 40.0f,
+      .wallAngle20_deg = 20.0f, .wallAngle30_deg = 30.0f, .wallAngle40_deg = 40.0f, .wallAngle45_deg = 45.0f,
+      .wallAngle50_deg = 50.0f, .wallSpan20_deg = 20.0f, .wallSpan15_deg = 15.0f, .wallSpan10_deg = 10.0f};
   return k;
 }
 
@@ -77,25 +47,15 @@ constexpr float kPenaltyHalfZ = 20.15f;
 // A player on the pitch with his slot, role, rating and slot target (x, z).
 pes::SetPieceCandidate Candidate(int index, e_PlayerRole role, float suitability, float x,
                                  float z) {
-  pes::SetPieceCandidate c;
-  c.index = index;
-  c.role = role;
-  c.suitability = suitability;
-  c.targetX_m = x;
-  c.targetZ_m = z;
-  c.onPitch = true;
+  pes::SetPieceCandidate c{.index = index, .role = role, .suitability = suitability, .targetX_m = x, .targetZ_m = z,
+      .onPitch = true};
   return c;
 }
 
 // A restart at (x, z) for a side attacking towards +x, with no designated kickers.
 pes::FreeKickInput Restart(float x, float z) {
-  pes::FreeKickInput in;
-  in.x_m = x;
-  in.z_m = z;
-  in.dir = 1.0f;
-  in.halfLength_m = kPitchHalfW;
-  in.penaltyX_m = kPenaltyX;
-  in.penaltyHalfZ_m = kPenaltyHalfZ;
+  pes::FreeKickInput in{.x_m = x, .z_m = z, .dir = 1.0f, .halfLength_m = kPitchHalfW, .penaltyX_m = kPenaltyX,
+      .penaltyHalfZ_m = kPenaltyHalfZ};
   return in;
 }
 

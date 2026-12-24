@@ -116,3 +116,31 @@ The last row carries most of the reduction and has not been read file by file; 3
 | assertion statements | 326 + 202 + 262 + 372 | the same text, but one that uses two renamed local constants |
 
 Old and new pass on the same build; the four run in under a second, so there is no time to gain.
+
+### Group 5: field assignments as initialisers
+
+In 70 files, a declaration followed by one assignment per field is now one designated initialiser (`T in{.a = 1, .b = 2};`). Fields that were left unset are now zero or their default for certain.
+
+| | before | after |
+|---|---:|---:|
+| lines of the 70 files | 38,017 | 36,485 |
+| lines under `tests/` | 67,002 | 65,470 |
+| cases / assertion statements | 1,739 / 6,560 | the same text |
+
+Old and new were run on the same build: all 70 programs give the same result for every case. Files whose run plays whole matches were left out, as they could not be compared in the time.
+
+Three cases fail in old and new alike, so they were red on this line before: `GoalAnchorKindTwo.WideChannelScorerTakesTheElseArmAndEqualsPes`, `PesAnimeAction.ABallActionIsNeverTakenForMovementOrForTheTrapItself`, `SetKickStand.AFarSetPieceWalkerIsCommandedAtTheWalkDownSpeed`.
+
+## Times of groups not yet changed
+
+Unchanged tests on this build, gtest seconds.
+
+| entry | s |
+|---|---:|
+| `pes_goal_scene_hold_test` | 156.6 (PES loop 102.8, switch off 25.7, no scene 28.0) |
+| `pes_hang_test` | 152.5 (one match) |
+| `pes_restart_delay_test` | over 700 (stopped there); its first case 39, the second with the PES loop 183, the third 55 |
+| `sim_substitution_test` | 45.0 (celebration case 36.4) |
+| `pes_stoppage_timing_test` | 34.3 (one match) |
+
+`PesRestartDelay.AThrowInIsReleasedFromItsSpotAndTaken` and `AThrowInIsCarriedToItsSpotAndReleasedThere` fail in that unchanged program.

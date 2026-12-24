@@ -74,10 +74,7 @@ class StaminaCells : public ::testing::Test {
     return r;
   }
   static pes::StaminaState State(int max, int cur, int breath) {
-    pes::StaminaState s;
-    s.max = max;
-    s.cur = cur;
-    s.breath = breath;
+    pes::StaminaState s{.max = max, .cur = cur, .breath = breath};
     return s;
   }
 
@@ -147,10 +144,7 @@ TEST_F(StaminaCells, EveryScannedPlayersCellsEqualGfs) {
       std::stringstream cs(col[3 + i]);
       for (std::string h; std::getline(cs, h, ':');) f.push_back(std::stoull(h, nullptr, 16));
       ASSERT_EQ(f.size(), 8u) << col[3 + i];
-      GuardedWordSet pc;
-      pc.hash = f[1];
-      pc.f = static_cast<int32_t>(f[2]);
-      pc.index = static_cast<uint32_t>(f[3]);
+      GuardedWordSet pc{.hash = f[1], .f = static_cast<int32_t>(f[2]), .index = static_cast<uint32_t>(f[3])};
       for (int j = 0; j < 4; ++j) pc.ring[j] = static_cast<uint32_t>(f[4 + j]);
       std::memcpy(pesRecord.data() + kCells[i], &pc, sizeof pc);
       const auto read = pes::attrs::ReadGuardedWord(pc);

@@ -39,44 +39,20 @@ constexpr int kMotionInBase = 500;
 constexpr int kMotionOutBase = 480;
 
 pes::DerivationLayout SyntheticLayout(const std::array<int, pes::DERIVATION_KINDS>& listLength) {
-  pes::DerivationLayout l{};
-  l.listLength = listLength;
-  l.motionInMask = kMotionInMask;
-  l.motionInBase = kMotionInBase;
-  l.motionOutMask = kMotionOutMask;
-  l.motionOutBase = kMotionOutBase;
-  l.motionOutShift = kMotionOutShift;
-  l.playerIdMask = kPlayerIdMask;
-  l.subMask = kSubMask;
-  l.subShift = kSubShift;
+  pes::DerivationLayout l{.listLength = listLength, .motionInMask = kMotionInMask, .motionInBase = kMotionInBase,
+      .motionOutMask = kMotionOutMask, .motionOutBase = kMotionOutBase, .motionOutShift = kMotionOutShift,
+      .playerIdMask = kPlayerIdMask, .subMask = kSubMask, .subShift = kSubShift};
   return l;
 }
 
 // Synthetic rules, shaped like FUN_1406B3560's tail and FUN_14071E570 but not the stock values, so a
 // test that passes only because a constant happens to match the stock fails here.
 pes::DerivationRules SyntheticRules() {
-  pes::DerivationRules r{};
-  r.beckhamIds = {1001, 1002, 1003, 1004, 1005};
-  r.tailIdA = 1005;
-  r.tailIdB = 1004;
-  r.freeKickIdle = 530;
-  r.freeKickRunup = 540;
-  r.freeKickKind = 2;
-  r.beckham2002Offset = 4;
-  r.curveKind = 1;
-  r.curvePlacekick = 510;
-  r.curveBeckham2002 = 520;
-  r.curve = 500;
-  r.curveSpan = 1;
-  r.curveMax = 508;
-  r.beckhamVariant = 9;
-  r.playerKind = 3;
-  r.genericKind = 1;
-  r.curvePlacekickDelta = -10;  // 510 - 10 = the curve
-  r.remapFrom = 800;
-  r.remapDelta = 7;
-  r.remapFrom2 = 820;
-  r.remapTo2 = 840;
+  pes::DerivationRules r{.beckhamIds = {1001, 1002, 1003, 1004, 1005}, .tailIdA = 1005, .tailIdB = 1004, .freeKickIdle = 530,
+      .freeKickRunup = 540, .freeKickKind = 2, .beckham2002Offset = 4, .curveKind = 1, .curvePlacekick = 510,
+      .curveBeckham2002 = 520, .curve = 500, .curveSpan = 1, .curveMax = 508, .beckhamVariant = 9, .playerKind = 3,
+      .genericKind = 1, .curvePlacekickDelta = -10,  // 510 - 10 = the curve
+      .remapFrom = 800, .remapDelta = 7, .remapFrom2 = 820, .remapTo2 = 840};
   return r;
 }
 
@@ -116,13 +92,8 @@ pes::DerivationTable Table(const std::vector<Row>& rows, const pes::DerivationRu
 
 pes::LongKickInput Kick(const pes::DerivationRules& r, int playerId, int picked, bool flag = false,
                         bool substitutable = false, int stat = 0) {
-  pes::LongKickInput in{};
-  in.playerId = playerId;
-  in.picked = picked;
-  in.flag = flag;
-  in.animeVariant = r.beckhamVariant;
-  in.substitutable = substitutable;
-  in.stat = stat;
+  pes::LongKickInput in{.playerId = playerId, .picked = picked, .flag = flag, .animeVariant = r.beckhamVariant,
+      .substitutable = substitutable, .stat = stat};
   return in;
 }
 
