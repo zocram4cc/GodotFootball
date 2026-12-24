@@ -471,6 +471,15 @@ _Corrected 17-10-26 from pes-re-offside.md l.200 and l.346–347: category 3 is 
    yes if the opponent's value exceeds p's by > **25** and p's is < **60**; for a lower ball: no if
    `√opp ≤ √p + 4` and `√p ≥ 5`, else yes (units of the `MA+0x24710` entries: INF time/distance squared).
 
+Corrections (24-12-26, read in `0x1405B5A00` for `src/pes/offside`):
+- Step 3: an event of kind 5, 10, 13 or 14 ends the test with "no"; steps 4 to 6 are not reached either.
+- Step 6 has two lists. Distances to mates and the low-ball race are `MA+0x2470C` (`{id, m²}`), the order of the walk and the high-ball race
+  `MA+0x24840` (`{id, frames}`). p must be first on the second; the first mate after him who is not flagged himself decides, no later one.
+- "High ball" is the highest point of the ball's flight to come (`crest.y` of the ball's track, `src/pes/ball_flight/pes_memory.hpp`) at 3 m or
+  more, while the track is not closed (`+0x80`); not the ball's height now. In the high-ball race the key player needs only the lead of 25 frames.
+- A man who is not the key player is also passive while the ball is above 1 m, or while the key player is in action 4, 5, 7 to 10 or 18.
+- The scan `0x1405B6490` goes on to the away side after it has found a home player, with category 0 only; an away player found there wins.
+
 ### 5.3 Detection — CLOSED in `pes-re-offside.md` (writer `FUN_140a7b7a0`; category 3 = onside near-level, not "position-only")
 
 The code that **sets** the bit sets (the moment the line is evaluated, the second-last-defender rule and the

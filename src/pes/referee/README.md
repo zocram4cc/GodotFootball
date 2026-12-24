@@ -18,5 +18,7 @@ referee waves play on if
 
 How long an advantage lasts and when it is called back (`0x14050B490`, `0x1405105C0`) is still translated code.
 
+State: not proven yet. One run of 27 calls agreed, but it was most likely an offside, which never gets past point 1.
+
 Proof: `pes_match_check` runs PES's function and ours one after the other on every call of a match and compares the answer and what they leave
 ([developing](../../../docs/developing.md)). Evidence: [pes-re-duels-fouls](../../../docs/re/pes-re-duels-fouls.md), section 3.
