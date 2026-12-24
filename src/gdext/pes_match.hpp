@@ -3,6 +3,7 @@
 #include <sys/types.h>
 
 #include <array>
+#include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/skeleton3d.hpp>
@@ -47,6 +48,7 @@ class PesMatch : public RefCounted {
   String official_kit() const { return String::utf8(now_.people.official_kit); }
   Vector3 ball_position(double alpha) const;
   Quaternion ball_rotation(double alpha) const;
+  void shape_net(const Ref<ArrayMesh>& mesh, int net, double alpha);  // the net's cloth as PES has it; the goal at -x is 0
   bool ball_known() const;  // false until PES's record of the ball is filled: a match being loaded, the walk-out before it
   Dictionary hud() const;  // what PES's HUD shows after this frame (pes::MatchHud), the clock as its scoreboard's time
   // Where the name over the man in control stands, as parts of the picture; side 0 home, 1 away. Only when hud() says it is shown.
@@ -85,6 +87,7 @@ class PesMatch : public RefCounted {
   int pipe_ = -1;    // the frames, from the program
   int orders_ = -1;  // to its standard input
   pes::MatchFrame before_, now_;
+  bool net_still_[pes::kMatchNets] = {};  // the mesh has the places the net came to rest in
   Poses posesBefore_, posesNow_;
   using Fingers = std::array<std::array<std::array<pesrig::Quat, pes::kFingerJoints>, 2>, pes::kMatchMen>;  // man, left and right, joint
   Fingers fingersBefore_, fingersNow_;

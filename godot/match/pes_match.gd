@@ -22,6 +22,7 @@ const COACH_LOG := "user://coach_orders.txt"
 const MAX_LAG_TICKS := 3  # a slower machine plays slower; it does not try to catch up
 
 var pes_match: PesMatch
+var _nets: Array[ArrayMesh] = []  # the goal at -x first
 var _stadium_parts: Array[Node3D] = []  # stadium, pitch, crowd: hidden while a scene plays in a set of its own
 var _stadium_for: Array = []  # what they were built from: _surroundings()
 var _scene_objects := preload("res://match/pes_scene_objects.gd").new()
@@ -151,6 +152,7 @@ func _build_surroundings() -> void:
 		remove_child(part)
 		part.queue_free()
 	_stadium_parts.clear()
+	_nets.clear()
 	var before := get_child_count()
 	_build_stadium()
 	preload("res://match/pes_grass.gd").new().start(self)
@@ -158,6 +160,11 @@ func _build_surroundings() -> void:
 	for node in get_children().slice(before):
 		if node is Node3D:
 			_stadium_parts.append(node)
+			for net in ["goal2L_net.fmdl", "goal2R_net.fmdl"]:
+				for member in node.find_children("*", "Node3D", true, false):
+					if str(member.get_meta("pes_member", "")).ends_with(net):  # the placement, and the model in it: one mesh
+						_nets.append(member.find_children("*", "MeshInstance3D", true, false)[0].mesh)
+						break
 	_setup_lighting()
 
 func _start_match() -> bool:
@@ -253,6 +260,8 @@ func _show_frame(alpha: float) -> void:
 		pes_match.pose(i, _skeletons[i], alpha)
 	ball.global_position = pes_match.ball_position(alpha)
 	ball.quaternion = pes_match.ball_rotation(alpha)
+	for net in _nets.size():
+		pes_match.shape_net(_nets[net], net, alpha)
 	_scene_objects.show_frame(pes_match.scene_objects())
 	for part in _stadium_parts:
 		part.visible = pes_match.stadium_shown()

@@ -228,9 +228,14 @@ Read 24-12-26 (C = instructions or the captured match).
 - **Points (C):** `SceneGoalnetNodeImpl` (vtable 0x142AA2880) `+0x190` = `GoalnetHandle`, its `+0x88` a vector of 633 `GoalnetClothPoint*` (vtable 0x142A96348):
   `+0x10` vector of the model corners the point moves (of 3,546), `+0x30` rest place (the model's own, exactly), `+0x50` place now. The captured net hangs 0.12 m
   lower than the model on average, 0.32 m at most. `draw::GoalNet` of the two goals: `*0x1437F4940`, `*0x1437F4948`.
-- **Movement: OPEN.** The points are the same in five states of `pes_match` taken thousands of frames apart: the cloth step belongs to PES's drawing side,
-  which `pes_match` does not run. Next: the node's update (vtable slots) and what hands it the ball; then the points in the frame, 15 KB for both nets.
-  A replay has its own record, `match::GoalnetFilm` (80 of them).
+- **Movement (C):** each frame the match posts the ball to the net it is near (0x1404560E0 to 0x141EAE180: goal 0 at -x or 1 at +x, place, radius 0.1087 m) and
+  clears a net with 0x141EAE080. The drawing side's receiver 0x1419C4260 hands both to the node: message 0x567 to slot +0x68 (0x141A323E0, `GoalnetHandle`
+  0x14199DB50, at most 20 spheres), 0x56A to slot +0x78 (0x14199DC90). The node's draw step (slot +0x70, 0x141A33970) steps the cloth with 0x14199EA20: seconds in
+  handle `+0x38`, two parts a frame (0x143516C04), then sleeps when it is still. Nothing in it needs the graphics side; what follows (0x14199EC40) only fills the mesh.
+- **In GF:** `apps/pes_match_nets.cpp` does the receiver's part after PES's frame; the points and PES's corner lists travel in `MatchFrame.nets`, and
+  `PesMatch.shape_net` moves the mesh. The nodes come from two `net ADDRESS` lines in the state's `start.txt`, the goal at -x first; without them the nets keep the
+  model's shape. Step: 1.2 to 2.8 ms while moving, 0.09 ms asleep. First goal of a captured match: up to 0.22 m, asleep after about 4 s.
+- **OPEN:** men in the net (message by 0x1423D4420, slot +0x80, 0x141A32430); the net's normals keep the model's shape; a replay's net (`match::GoalnetFilm`, 80).
 
 ---
 
