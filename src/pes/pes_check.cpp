@@ -82,6 +82,7 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   s.mem.wlog = &stores;
   theirs(s);
   s.mem.wlog = nullptr;
+  inside = false;  // what ours calls is checked in its turn
   for (const auto& [at, value] : stores) {
     bool expected = at - (rsp - kStackBytes) < kStackBytes + kHomeBytes;
     for (const Written& w : written) expected |= at - w.at < w.bytes;
@@ -114,7 +115,6 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
     ++k;
   }
   tally.differ += differs;
-  inside = false;
 }
 
 }  // namespace pes

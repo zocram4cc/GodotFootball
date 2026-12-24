@@ -26,6 +26,7 @@ Result Call(PesState& s, void (*function)(PesState&), Arguments... arguments) {
   function(s);
   s.gpr[kRsp] = rsp;
   if constexpr (std::is_same_v<Result, float>) return s.x_f32(0);
+  else if constexpr (std::is_same_v<Result, bool>) return uint8_t(s.gpr[0]) != 0;  // al alone: PES leaves other bits above it
   else if constexpr (!std::is_void_v<Result>) return Result(s.gpr[0]);
 }
 
