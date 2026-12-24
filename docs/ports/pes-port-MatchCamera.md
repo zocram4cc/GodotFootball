@@ -209,3 +209,11 @@ at alpha 0.5 where PES blends (its depth state is not read).
 6. **The entrance's moving objects** (flags, camera crews, press; records with a skeleton) and the tunnel's own lights are not drawn. Next: the
    finished pose of a `draw::DemoObject` (`FixDemoObject` `+0xB8`), as for the men.
 7. The entrance starts from a capture in the middle of a half: clock and score run on under it. In a match loaded from its start it needs state 13.
+
+## The replay after a late card (C, seen)
+
+A card kept back for an advantage is shown at the next stoppage (step 6), and PES's step 0x20 (`0x14044AF70`) then asks for a replay of that foul (0x105000C). At its end
+(`0x1420BC650`) the recorder puts the recordings back (`*0x1436F5118`, function `+0x40`), and one packed meanwhile is unpacked by two threads of PES (`*0x1437F05F0`,
+`*0x1437F05F8`, loop `0x141B3A100`): the first begins a job, the second does its work. `pes_match` has no threads, so that replay never ended and the match stood still.
+`apps/pes_match_jobs.cpp` does the threads' work when PES asks whether a job still runs (`0x141B3BD20`).
+Seen: 741-707, seed 1712141912, the foul of frame 23108 made a red card: late yellow at 28809, its replay from 29139 to 29424, then the change of the hurt man and play.
