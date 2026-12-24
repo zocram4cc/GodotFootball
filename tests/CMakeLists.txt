@@ -6,10 +6,6 @@ include(GoogleTest)
 add_executable(pes_strcode_test pes_strcode_test.cpp)
 target_link_libraries(pes_strcode_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_strcode_test)
-# The sim's ordinary code, not a link-time optimisation of it in every test program (src/sim/CMakeLists.txt).
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-  add_link_options(-fno-lto)
-endif()
 
 add_executable(pes_rig_test pes_rig_test.cpp)
 target_link_libraries(pes_rig_test PRIVATE pesrig GTest::gtest_main)
@@ -22,10 +18,6 @@ gtest_discover_tests(pes_usm_test)
 add_executable(pes_joint_pose_test pes_joint_pose_test.cpp)
 target_link_libraries(pes_joint_pose_test PRIVATE pesrig GTest::gtest_main)
 gtest_discover_tests(pes_joint_pose_test)
-
-add_executable(pes_clock_test pes_clock_test.cpp)
-target_link_libraries(pes_clock_test PRIVATE gfsim pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_clock_test)
 
 add_executable(pes_turf_test pes_turf_test.cpp)
 target_link_libraries(pes_turf_test PRIVATE pesfmt GTest::gtest_main)
@@ -59,39 +51,20 @@ target_link_options(pes_match_popups_test PRIVATE LINKER:--wrap=_Z16pes_fn_140E5
 target_link_libraries(pes_match_popups_test PRIVATE GTest::gtest_main)
 gtest_discover_tests(pes_match_popups_test)
 
+add_executable(pes_match_sound_test pes_match_sound_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_sound.cpp)
+target_include_directories(pes_match_sound_test PRIVATE ${CMAKE_SOURCE_DIR}/apps ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/pes/translated)
+target_link_libraries(pes_match_sound_test PRIVATE pesfmt GTest::gtest_main)
+gtest_discover_tests(pes_match_sound_test)
+
 add_executable(pes_match_coach_test pes_match_coach_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_coach.cpp)
 target_include_directories(pes_match_coach_test PRIVATE ${CMAKE_SOURCE_DIR}/apps ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/pes/translated)
 target_link_options(pes_match_coach_test PRIVATE LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState)
 target_link_libraries(pes_match_coach_test PRIVATE GTest::gtest_main)
 gtest_discover_tests(pes_match_coach_test)
 
-add_executable(pes_animetable_test pes_animetable_test.cpp)
-target_link_libraries(pes_animetable_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_animetable_test)
-
 add_executable(pes_fdc_test pes_fdc_test.cpp)
 target_link_libraries(pes_fdc_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_fdc_test)
-
-add_executable(pes_mbinfo_test pes_mbinfo_test.cpp)
-target_link_libraries(pes_mbinfo_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_mbinfo_test)
-
-add_executable(pes_clip_readers_test pes_clip_readers_test.cpp)
-target_link_libraries(pes_clip_readers_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_clip_readers_test)
-
-add_executable(pes_player_object_test pes_player_object_test.cpp)
-target_link_libraries(pes_player_object_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_player_object_test)
-
-add_executable(pes_dodge_test pes_dodge_test.cpp)
-target_link_libraries(pes_dodge_test PRIVATE gfsim pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_dodge_test)
-
-add_executable(pes_tackle_test pes_tackle_test.cpp)
-target_link_libraries(pes_tackle_test PRIVATE gfsim pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_tackle_test)
 
 add_executable(pes_anim_test pes_anim_test.cpp)
 target_link_libraries(pes_anim_test PRIVATE pesrig GTest::gtest_main)
@@ -101,97 +74,10 @@ add_executable(pes_clip_pose_test pes_clip_pose_test.cpp)
 target_link_libraries(pes_clip_pose_test PRIVATE pesrig GTest::gtest_main)
 gtest_discover_tests(pes_clip_pose_test)
 
-add_executable(pes_angle_oracle_test pes_angle_oracle_test.cpp)
-target_link_libraries(pes_angle_oracle_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_angle_oracle_test)
-
-add_executable(pes_trap_oracle_test pes_trap_oracle_test.cpp)
-target_link_libraries(pes_trap_oracle_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_trap_oracle_test)
-
-add_executable(pes_kick_chooser_oracle_test pes_kick_chooser_oracle_test.cpp)
-target_link_libraries(pes_kick_chooser_oracle_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_kick_chooser_oracle_test)
-
-add_executable(pes_kick_root_test pes_kick_root_test.cpp)
-target_link_libraries(pes_kick_root_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_kick_root_test)
-
-add_executable(pes_ball_list_test pes_ball_list_test.cpp)
-target_link_libraries(pes_ball_list_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_ball_list_test)
-
-add_executable(pes_roster_entry_test pes_roster_entry_test.cpp)
-target_link_libraries(pes_roster_entry_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_roster_entry_test)
-
-add_executable(pes_vsprintf_model_test pes_vsprintf_model_test.cpp)
-target_link_libraries(pes_vsprintf_model_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
+add_executable(pes_vsprintf_model_test pes_vsprintf_model_test.cpp ${CMAKE_SOURCE_DIR}/src/pes/translated/pes_native.cpp)
+target_include_directories(pes_vsprintf_model_test PRIVATE ${CMAKE_SOURCE_DIR}/src/pes/translated)
+target_link_libraries(pes_vsprintf_model_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_vsprintf_model_test)
-
-add_executable(pes_joint_block_test pes_joint_block_test.cpp)
-target_link_libraries(pes_joint_block_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_joint_block_test)
-
-add_executable(pes_fox_world_test pes_fox_world_test.cpp)
-target_link_libraries(pes_fox_world_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_fox_world_test)
-
-add_executable(pes_anime_engine_test pes_anime_engine_test.cpp)
-target_link_libraries(pes_anime_engine_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_anime_engine_test)
-
-add_executable(pes_adjuster_tick_test pes_adjuster_tick_test.cpp)
-target_link_libraries(pes_adjuster_tick_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_adjuster_tick_test)
-
-add_executable(pes_fox_template_test pes_fox_template_test.cpp)
-target_link_libraries(pes_fox_template_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_fox_template_test)
-
-add_executable(pes_kick_header_oracle_test pes_kick_header_oracle_test.cpp)
-target_link_libraries(pes_kick_header_oracle_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_kick_header_oracle_test)
-
-add_executable(pes_trap_data_test pes_trap_data_test.cpp)
-target_link_libraries(pes_trap_data_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_trap_data_test)
-
-add_executable(pes_engine_fixture_test pes_engine_fixture_test.cpp)
-target_link_libraries(pes_engine_fixture_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_engine_fixture_test)
-add_executable(pes_press_object_test pes_press_object_test.cpp)
-target_link_libraries(pes_press_object_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_press_object_test)
-
-add_executable(pes_physique_test pes_physique_test.cpp)
-target_link_libraries(pes_physique_test PRIVATE pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_physique_test)
-
-add_executable(pes_stamina_cells_test pes_stamina_cells_test.cpp)
-target_link_libraries(pes_stamina_cells_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_stamina_cells_test)
-
-add_executable(pes_danger_oracle_test pes_danger_oracle_test.cpp)
-target_link_libraries(pes_danger_oracle_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_danger_oracle_test)
-
-add_executable(pes_walk_oracle_test pes_walk_oracle_test.cpp)
-target_link_libraries(pes_walk_oracle_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_walk_oracle_test)
-
-add_executable(pes_teampass_oracle_test pes_teampass_oracle_test.cpp)
-target_link_libraries(pes_teampass_oracle_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_teampass_oracle_test)
-
-add_executable(pes_passget_oracle_test pes_passget_oracle_test.cpp)
-target_include_directories(pes_passget_oracle_test PRIVATE ${CMAKE_SOURCE_DIR}/tests/sim)
-target_link_libraries(pes_passget_oracle_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_passget_oracle_test)
-
-add_executable(pes_dribble_oracle_test pes_dribble_oracle_test.cpp)
-target_link_libraries(pes_dribble_oracle_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_dribble_oracle_test)
 
 # Godot-side checks run the real extension headless; 77 = skipped (no PES21_ROOT).
 add_test(NAME godot_character_test
@@ -203,30 +89,12 @@ set_tests_properties(godot_player_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 12
 add_test(NAME godot_textures_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_textures.gd)
 set_tests_properties(godot_textures_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
-add_test(NAME godot_match_test
-  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_match.gd)
-set_tests_properties(godot_match_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
-add_test(NAME godot_match_scene_test
-  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot res://tests/test_match_scene.tscn)
-set_tests_properties(godot_match_scene_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 add_test(NAME godot_pes_coach_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_coach.gd)
 set_tests_properties(godot_pes_coach_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_pes_next_match_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_next_match.gd)
 set_tests_properties(godot_pes_next_match_test PROPERTIES TIMEOUT 120)
-add_test(NAME godot_motion_test
-  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_motion.gd)
-set_tests_properties(godot_motion_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
-add_test(NAME godot_pes_loop_kickoff_test
-  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot res://tests/test_pes_loop_kickoff.tscn)
-set_tests_properties(godot_pes_loop_kickoff_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
-add_test(NAME godot_camera_test
-  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_camera.gd)
-set_tests_properties(godot_camera_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
-add_test(NAME godot_cutscene_camera_test
-  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_cutscene_camera.gd)
-set_tests_properties(godot_cutscene_camera_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 add_test(NAME godot_model_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_model.gd)
 set_tests_properties(godot_model_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
@@ -237,9 +105,6 @@ add_test(NAME godot_animation_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot res://tests/test_animation.tscn)
 # A script error in _ready stops before quit(): the timeout turns a hang into a failure.
 set_tests_properties(godot_animation_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
-add_subdirectory(sim)
-add_subdirectory(diff)
-add_subdirectory(pilot)
 
 add_executable(pes_uniform_test pes_uniform_test.cpp)
 target_link_libraries(pes_uniform_test PRIVATE pesfmt GTest::gtest_main)
@@ -249,21 +114,9 @@ add_executable(pes_editsave_test pes_editsave_test.cpp)
 target_link_libraries(pes_editsave_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_editsave_test)
 
-add_executable(pes_playerdb_test pes_playerdb_test.cpp)
-target_link_libraries(pes_playerdb_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_playerdb_test)
-
-add_executable(pes_formation_test pes_formation_test.cpp)
-target_link_libraries(pes_formation_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_formation_test)
-
 add_executable(pes_exe_test pes_exe_test.cpp)
 target_link_libraries(pes_exe_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_exe_test)
-
-add_executable(pes_derivation_test pes_derivation_test.cpp)
-target_link_libraries(pes_derivation_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_derivation_test)
 
 add_executable(pes_handseq_test pes_handseq_test.cpp)
 target_link_libraries(pes_handseq_test PRIVATE pesfmt GTest::gtest_main)
@@ -272,79 +125,6 @@ gtest_discover_tests(pes_handseq_test)
 add_executable(pes_marking_test pes_marking_test.cpp)
 target_link_libraries(pes_marking_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_marking_test)
-
-add_executable(pes_locomotion_test pes_locomotion_test.cpp)
-target_link_libraries(pes_locomotion_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_locomotion_test)
-
-add_executable(pes_movestep_test pes_movestep_test.cpp)
-target_link_libraries(pes_movestep_test PRIVATE pesfmt pesmovestepcore GTest::gtest_main)
-gtest_discover_tests(pes_movestep_test)
-
-add_executable(pes_movestep_turn_entry_test pes_movestep_turn_entry_test.cpp)
-target_link_libraries(pes_movestep_turn_entry_test PRIVATE pesfmt pesmovestepcore GTest::gtest_main)
-gtest_discover_tests(pes_movestep_turn_entry_test)
-
-add_executable(pes_movestep_goto_entry_test pes_movestep_goto_entry_test.cpp)
-target_link_libraries(pes_movestep_goto_entry_test PRIVATE gfsim pesfmt pestranslated pesmovestepcore GTest::gtest_main)
-gtest_discover_tests(pes_movestep_goto_entry_test)
-
-add_executable(pes_movestep_turnstop_entry_test pes_movestep_turnstop_entry_test.cpp)
-target_link_libraries(pes_movestep_turnstop_entry_test PRIVATE gfsim pesfmt pestranslated pesmovestepcore GTest::gtest_main)
-gtest_discover_tests(pes_movestep_turnstop_entry_test)
-
-add_executable(pes_movestep_stepchange_entry_test pes_movestep_stepchange_entry_test.cpp)
-target_link_libraries(pes_movestep_stepchange_entry_test PRIVATE gfsim pesfmt pestranslated pesmovestepcore GTest::gtest_main)
-gtest_discover_tests(pes_movestep_stepchange_entry_test)
-
-add_executable(pes_movestep_idleturn_entry_test pes_movestep_idleturn_entry_test.cpp)
-target_link_libraries(pes_movestep_idleturn_entry_test PRIVATE gfsim pesfmt pestranslated pesmovestepcore GTest::gtest_main)
-gtest_discover_tests(pes_movestep_idleturn_entry_test)
-
-add_executable(pes_movestep_gotorun_test pes_movestep_gotorun_test.cpp)
-target_link_libraries(pes_movestep_gotorun_test PRIVATE gfsim pesfmt pestranslated pesmovestepcore GTest::gtest_main)
-gtest_discover_tests(pes_movestep_gotorun_test)
-
-add_executable(pes_movestep_run_test pes_movestep_run_test.cpp movestep_probe_stubs.cpp)
-target_link_libraries(pes_movestep_run_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_movestep_run_test)
-add_executable(pes_movestep_turn_test pes_movestep_turn_test.cpp)
-target_link_libraries(pes_movestep_turn_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_movestep_turn_test)
-
-add_executable(pes_playstate_test pes_playstate_test.cpp)
-target_link_libraries(pes_playstate_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_playstate_test)
-
-add_executable(pes_movestep_step_test pes_movestep_step_test.cpp)
-target_link_libraries(pes_movestep_step_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_movestep_step_test)
-
-add_executable(pes_camera_test pes_camera_test.cpp)
-target_link_libraries(pes_camera_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_camera_test)
-
-add_executable(pes_fixdemo_table_test pes_fixdemo_table_test.cpp)
-target_link_libraries(pes_fixdemo_table_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_fixdemo_table_test)
-
-add_executable(pes_fixdemo_select_test pes_fixdemo_select_test.cpp)
-target_link_libraries(pes_fixdemo_select_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_fixdemo_select_test)
-
-# The timeline is pure: the test compiles it directly instead of linking pesfmt (and the whole translated layer).
-add_executable(pes_cutscene_timeline_test pes_cutscene_timeline_test.cpp ${CMAKE_SOURCE_DIR}/src/pes/cutscene_timeline.cpp)
-target_include_directories(pes_cutscene_timeline_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(pes_cutscene_timeline_test PRIVATE GTest::gtest_main)
-gtest_discover_tests(pes_cutscene_timeline_test)
-
-add_executable(pes_goal_anchor_test pes_goal_anchor_test.cpp)
-target_link_libraries(pes_goal_anchor_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_goal_anchor_test)
-
-add_executable(pes_proc_camera_test pes_proc_camera_test.cpp)
-target_link_libraries(pes_proc_camera_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_proc_camera_test)
 
 add_executable(pes_fox2_test pes_fox2_test.cpp)
 target_link_libraries(pes_fox2_test PRIVATE pesfmt GTest::gtest_main)
@@ -384,37 +164,12 @@ add_test(NAME godot_post_meter_test
   COMMAND flock ${GF_GPU_LOCK} gamescope --backend headless -W 1280 -H 720 -- ${CMAKE_SOURCE_DIR}/tools/godot.sh --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_post_meter.gd)
 set_tests_properties(godot_post_meter_test PROPERTIES PASS_REGULAR_EXPRESSION "post meter: 0 failure" FAIL_REGULAR_EXPRESSION "FAIL:;SCRIPT ERROR" TIMEOUT 900)
 
-add_executable(pes_events_test pes_events_test.cpp)
-target_link_libraries(pes_events_test PRIVATE gfsim pesfmt pestranslated GTest::gtest_main)
-gtest_discover_tests(pes_events_test)
-
-add_executable(pes_possession_test pes_possession_test.cpp)
-target_link_libraries(pes_possession_test PRIVATE gfsim pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_possession_test)
-
-add_executable(pes_outside_test pes_outside_test.cpp)
-target_link_libraries(pes_outside_test PRIVATE gfsim pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_outside_test)
-
-add_executable(pes_condition_loader_test pes_condition_test.cpp)
-target_link_libraries(pes_condition_loader_test PRIVATE pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_condition_loader_test)
-add_test(NAME parity_metrics_test
-  COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/parity_metrics_test.py)
-
 # Recorded-call emulator entry (frame_trace.run_recorded): synthetic snapshots, emulated with unicorn in the
 # harness Python. Without GF_DIFF_PYTHON the test skips (77).
 add_test(NAME translate_recorded_call_test
   COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
 \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_recorded_call.py'")
 set_tests_properties(translate_recorded_call_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
-
-# Closure walk (xlate.capstone_decode bound, pdata.is_boundary, snapdiff's nothing-compiled exit): synthetic image,
-# harness Python (capstone). Without GF_DIFF_PYTHON the test skips (77).
-add_test(NAME translate_closure_walk_test
-  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
-\"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_closure_walk.py'")
-set_tests_properties(translate_closure_walk_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
 # Function extent (.pdata range + chained chunks: pdata.Pdata.extent/decode, xlate, closure, classify): a synthetic image,
 # plus the real PES image when PES_EXE is set. Without GF_DIFF_PYTHON the test skips (77).
@@ -451,12 +206,6 @@ add_test(NAME translate_image_reads_test
   COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
 \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_image_reads.py'")
 set_tests_properties(translate_image_reads_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
-
-# Fast-gate selector: a mutated closure callee selects its recorded caller, an unrelated change selects nothing.
-# Plain python3 (no harness Python), so it always runs.
-add_test(NAME translate_select_recorded_test
-  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_select_recorded.py)
-set_tests_properties(translate_select_recorded_test PROPERTIES TIMEOUT 120)
 
 # synth.py: one spec on a small fixture writes byte-identical states twice, perturbs only its fields, retargets "as", and refuses
 # an unknown key. Plain python3 (the static path needs no harness Python).
@@ -519,40 +268,80 @@ if(DEFINED ENV{GF_DIFF_PYTHON} AND DEFINED ENV{PES_EXE})
 endif()
 set_tests_properties(translate_layer_list_test translate_build_layer_image_test translate_build_layer_units_test PROPERTIES TIMEOUT 60)
 
-# Adding one translated function must not recompile the layer: no pes_fn TU includes translated.hpp or the dispatch
-# table, and one added member changes only its TU, translated.hpp and pes_dispatch_gen.cpp. Plain python3.
-add_test(NAME translate_layer_headers_test
-  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_layer_headers.py)
-set_tests_properties(translate_layer_headers_test PROPERTIES TIMEOUT 300)
-
-# The sim-slot queue (tools/dev/simslot.sh) on a scratch lock: priority and arrival order, the slot count, the memory check
-# and an old script's plain flock holder. Plain python3; never takes the real gf-sim.lock.
-add_test(NAME simslot_queue_test
-  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/test_simslot.py ${CMAKE_SOURCE_DIR}/tools/dev/simslot.sh ${CMAKE_BINARY_DIR}/simslot_scratch)
-set_tests_properties(simslot_queue_test PROPERTIES TIMEOUT 300)
-
-# The GATE_TIER=branch selector on sample diffs, against this build's ninja graph (tools/dev/branch_select.py).
-add_test(NAME branch_select_test
-  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/test_branch_select.py ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/branch_select_scratch)
-set_tests_properties(branch_select_test PROPERTIES TIMEOUT 900)
-
 # GF_PES_SURVEY at pes_dispatch_missing: unset aborts as before; set lists every hit and exits nonzero, with or without
 # a recovery. Builds the generated dispatch TU and pes_survey.hpp with a probe. Needs a C++ compiler.
 add_test(NAME translate_pes_survey_test
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_pes_survey.py)
 set_tests_properties(translate_pes_survey_test PROPERTIES TIMEOUT 300)
 
-# untranslated_callees.py: the calls reached from a root, their call sites, and the hook plan's refusals. Plain python3
-# (capstone, for the window check).
-add_test(NAME translate_untranslated_callees_test
-  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_untranslated_callees.py)
-set_tests_properties(translate_untranslated_callees_test PROPERTIES TIMEOUT 120)
-
-# FixDemo camera record list (pes::BuildCameraList and the scene generators); pesrandom lives in gfsim, so the module's source is built in.
-add_executable(pes_camera_list_test pes_camera_list_test.cpp ${CMAKE_SOURCE_DIR}/src/pes/fixdemo_camera_list.cpp)
-target_link_libraries(pes_camera_list_test PRIVATE gfsim pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_camera_list_test)
-
-add_executable(pes_registry_test pes_registry_test.cpp)
+add_executable(pes_registry_test pes_registry_test.cpp ${CMAKE_SOURCE_DIR}/src/pes/translated/pes_native.cpp)
+target_include_directories(pes_registry_test PRIVATE ${CMAKE_SOURCE_DIR}/src/pes/translated)
 target_link_libraries(pes_registry_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_registry_test)
+
+# Image check: the user's dump must be the image the translator's facts were taken from. verify_image.py hashes the stable sections (image_hashes.json) and
+# fails naming any section that differs. Skips (77) without PES_EXE, and the
+# gate counts a skipped diff test as red when PES_EXE is set.
+add_test(NAME diff_image_verify
+  COMMAND bash -c "[ -n \"$PES_EXE\" ] && [ -f \"$PES_EXE\" ] || exit 77; \
+python3 '${CMAKE_SOURCE_DIR}/tools/pes21_import/verify_image.py' --image \"$PES_EXE\"")
+set_tests_properties(diff_image_verify PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+
+# The stub table's native services and the dispatch table gen_dispatch.py emits for them (stdlib only).
+add_test(NAME translate_native_services
+  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_native_services.py)
+# Worker threads read the image through their own Pdata: concurrent reads return each address's bytes (xlate.pdata_of).
+add_test(NAME translate_pdata_threads
+  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_pdata_threads.py)
+# A tail jump to an untranslated target is loud, never a silent return (xlate, driver.runnable_extra, the layer check).
+add_test(NAME translate_tail_jump_loud
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_tail_jump_loud.py'")
+set_tests_properties(translate_tail_jump_loud PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+# A signed guard bounds the index from above only: the bake declines a window from the table base and the read takes the
+# declared hull (test_bake_signed.py; mutation: drop SIGNED_JCC's skip, three checks fail).
+add_test(NAME translate_bake_signed
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_bake_signed.py'")
+set_tests_properties(translate_bake_signed PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+# The logf/powf models against C99 Annex F and (when the capture is there) the snapshot's ucrtbase.
+add_test(NAME translate_libm_models
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_libm_models.py'")
+set_tests_properties(translate_libm_models PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+
+# The ucrtbase sqrtf model (sqrtss) against the correctly rounded single-precision root; needs the harness python only.
+add_test(NAME translate_sqrt_model
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_sqrt_model.py'")
+set_tests_properties(translate_sqrt_model PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+
+# finish_one's coverage record skips an undecodable function (block_coverage's None), never unpacks it (plain python3).
+add_test(NAME translate_finish_coverage
+  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_finish_coverage.py)
+set_tests_properties(translate_finish_coverage PROPERTIES TIMEOUT 120)
+
+# What the whole pass takes from a pointer table in data (gen_translated.pointer_run, guard_count): functions only, up to the table's end.
+add_test(NAME translate_data_tables
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_data_tables.py'")
+set_tests_properties(translate_data_tables PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+# The driver's two caches (buildcache.py): the object and corpus keys, the corpus record's validity and its output fidelity
+# (a sys.exit text and a traceback print as a direct run prints them). The record runs run.py's harness, so it needs the
+# harness Python (GF_DIFF_PYTHON); without it the test skips (77).
+add_test(NAME translate_buildcache
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_buildcache.py'")
+set_tests_properties(translate_buildcache PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+
+# Every instruction form of the in-scope code, as xlate translates it, against the CPU running the same instruction from the same state.
+add_test(NAME translate_insn_check
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] && [ -n \"$PES_EXE\" ] || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/insn_check.py' --image \"$PES_EXE\" --out-dir '${CMAKE_BINARY_DIR}/insn-check'")
+set_tests_properties(translate_insn_check PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800)
+
+# The functions of the layer pes_match is linked with, against the same functions of the user's own image in an emulator, case by case. Skips
+# without a built layer (cmake --build build --target pes_layer), PES_EXE and GF_DIFF_PYTHON.
+add_test(NAME pes_layer_answers_like_pes
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/dev/translate/check_layer.sh "${_pes_frame_layer}" ${CMAKE_BINARY_DIR}/layer-check)
+set_tests_properties(pes_layer_answers_like_pes PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 14400 LABELS layer)
+# The native heap under PES's own allocator, vector growth and FixDemo evaluator. They are in the layer, so this exists once cmake has seen one.
+if(_pes_frame_layer AND EXISTS "${_pes_frame_layer}")
+  add_executable(pes_native_heap_test pes_native_heap_test.cpp)
+  target_include_directories(pes_native_heap_test PRIVATE ${CMAKE_SOURCE_DIR}/src/pes/translated)
+  target_link_libraries(pes_native_heap_test PRIVATE ${_pes_frame_layer} GTest::gtest_main)
+  gtest_discover_tests(pes_native_heap_test PROPERTIES LABELS layer)
+endif()

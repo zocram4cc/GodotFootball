@@ -28,7 +28,6 @@ DEFAULT = os.path.join(HERE, "stubs.json")
 # IAT slots whose target aborts when reached (tamper traps, not real
 # imports). A call through one is loud on both sides (harness error,
 # C++ abort()); a corpus behind one proves the path unreached.
-# Names from tools/dev/ledger/indirect.py KNOWN_SLOTS.
 ABORT_SLOTS = {0x14252FDE0: "abort"}
 
 # kind -> {model.op: do}; None is the op-independent default for the kind.

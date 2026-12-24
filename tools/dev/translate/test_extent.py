@@ -23,11 +23,8 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "diffharness"))
-import closure  # noqa: E402
 import pdata  # noqa: E402
 import xlate  # noqa: E402
-from specgen import analyze as AN  # noqa: E402
-from specgen import classify as C  # noqa: E402
 
 BASE = pdata.IMAGE_BASE
 H, C1, C2, G = BASE + 0x1200, BASE + 0x1230, BASE + 0x1235, BASE + 0x1300
@@ -134,11 +131,6 @@ class SyntheticExtent(unittest.TestCase):
     def test_code_reached_only_from_a_chunk_is_decoded(self):
         self.assertIn(H_ISLAND, addrs(xlate.capstone_decode(self.image, H)))
 
-    def test_the_closure_decode_agrees_and_a_jump_inside_the_extent_is_no_tail_callee(self):
-        row = closure.ClosurePdata(self.f).decode_row(H, "t")
-        self.assertEqual(row["size"], 7)
-        self.assertEqual(row["callees"], {})
-
     def test_the_next_function_is_untouched(self):
         self.assertEqual([m for _, m, _ in xlate.capstone_decode(self.image, G)], ["MOV", "RET"])
 
@@ -146,12 +138,6 @@ class SyntheticExtent(unittest.TestCase):
         S = BASE + 0x1600
         self.assertEqual(addrs(xlate.capstone_decode(self.image, S)),
                          [S + o for o in (0, 3, 5, 0xC, 0xF, 0x16, 0x19, 0x1B, 0x1D, 0x1E, 0x23, 0x24, 0x29)])
-
-    def test_the_classifier_walk_follows_the_chunks_and_stops_at_the_extent(self):
-        AN.open_image(self.image)
-        self.assertEqual([i.address for i in C.body(H)], [H, H + 3, H + 5, H_ISLAND, H + 0xB, C1, C2])
-        self.assertEqual(C.body(C1), [])  # a chunk start is no function: nothing to classify
-        self.assertEqual([i.address for i in C.body(G)], [G, G + 3])
 
     def test_an_entry_the_previous_one_falls_into_is_part_of_that_function(self):
         # 0x1400 ends in `je` (control flows on), and a second, unchained entry starts where it ends: one function,

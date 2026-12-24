@@ -16,7 +16,6 @@ sys.path.insert(0, os.path.join(HERE, "..", "rendezvous"))
 import auto_slim  # noqa: E402
 import capz  # noqa: E402
 import check  # noqa: E402
-import gen_oracle  # noqa: E402
 import registry  # noqa: E402
 
 HOOK = "trapopen_14079A470"
@@ -224,32 +223,6 @@ class CheckTest(Fixture):
         with open(bad, "w") as f:
             json.dump({"version": 2}, f)
         self.assertEqual(check.main(["--registry", bad, "--root", self.tmp]), 2)
-
-
-class OracleManifestTest(Fixture):
-    def test_the_manifest_names_real_paths_and_writes_no_symlink(self):
-        d = self.capture("pid1", "seq1")
-        path = self.write_reg(self.make_reg([self.set_("a", ["seq1"])]))
-        out = os.path.join(self.tmp, "oracle_a")
-        self.assertEqual(gen_oracle.main(["--set", "a", "--out", out, "--registry", path]), 0)
-        self.assertEqual(os.listdir(out), ["manifest.json"])
-        with open(os.path.join(out, "manifest.json")) as f:
-            m = json.load(f)
-        self.assertEqual(m["captures"][0]["mem"], os.path.join(d, "mem.bin"))
-        self.assertFalse(os.path.islink(os.path.join(out, "manifest.json")))
-
-    def test_a_missing_capture_fails_and_writes_nothing(self):
-        path = self.write_reg(self.make_reg([self.set_("a", ["seq1"])]))
-        out = os.path.join(self.tmp, "oracle_a")
-        self.assertEqual(gen_oracle.main(["--set", "a", "--out", out, "--registry", path]), 1)
-        self.assertFalse(os.path.exists(out))
-
-    def test_a_gone_set_has_no_oracle(self):
-        self.capture("pid1", "seq1")
-        path = self.write_reg(self.make_reg([self.set_("a", ["seq1"], "gone")]))
-        out = os.path.join(self.tmp, "oracle_a")
-        self.assertEqual(gen_oracle.main(["--set", "a", "--out", out, "--registry", path]), 1)
-        self.assertFalse(os.path.exists(out))
 
 
 if __name__ == "__main__":
