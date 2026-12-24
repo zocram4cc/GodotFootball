@@ -12,6 +12,7 @@
 #include "pes/exe.hpp"
 #include "pes/vfs.hpp"
 #include "pes_synthetic_ball.hpp"
+#include "../pes_install.hpp"
 
 // PES 2021's ball flight and ground contact (docs/re/pes-re-ball-contact.md,
 // docs/re/pes-re-officials-ball.md 6.3, docs/re/pes-re-ball-constants.md).
@@ -30,11 +31,11 @@ constexpr double kEps = 1e-6;
 
 // --- the snap and the vertical response (report 2.3, 3.4) ---
 
+const PesBallConstants c = SyntheticConstants();
+
 TEST(PesBallContact, SnapsToRadiusAndKeepsHorizontalSpeed) {
-  const PesBallConstants c = SyntheticConstants();
-  BallState s;
-  s.position = pes::Vec3(1.0f, 0.05f, -2.0f);  // below r
-  s.velocity = pes::Vec3(2.0f, -3.0f, 0.5f);
+  BallState s{.position = pes::Vec3(1.0f, 0.05f, -2.0f),  // below r
+      .velocity = pes::Vec3(2.0f, -3.0f, 0.5f)};
   pesball::ContactTick(c, &s, 0, true, false, pesball::kGfTick_s);
   EXPECT_NEAR(s.position.y, c.image.ballRadius, 1e-6);
   EXPECT_NEAR(s.position.x, 1.0f, 1e-6) << "a contact tick integrates no position";
@@ -50,7 +51,6 @@ TEST(PesBallContact, VerticalKeepIsPesThreeToTenPercentAndIsNotTheBounce) {
   // boundToRotationBaseY to boundToRotationBaseY + boundToRotationAddRateY
   // across boundToRotationSpeedMinY .. MaxY (km/h), so mode 1 keeps 3% of |vy| at
   // rest and 10% above 0.7 km/h (0.19 m/s).
-  const PesBallConstants c = SyntheticConstants();
   const float loV = c.record.At(BallRecordConstants::kBoundToRotationSpeedMinY, 1) / c.image.kmhPerMs;
   const float hiV = c.record.At(BallRecordConstants::kBoundToRotationSpeedMaxY, 1) / c.image.kmhPerMs;
   const float base = c.record.At(BallRecordConstants::kBoundToRotationBaseY, 1);
@@ -61,9 +61,7 @@ TEST(PesBallContact, VerticalKeepIsPesThreeToTenPercentAndIsNotTheBounce) {
 
   // And that 3..10% is nowhere near what a contact does to vy: the bounce is
   // F*min(imp, |vy|), which is a speed clamp, not a keep.
-  BallState hard;
-  hard.position = pes::Vec3(0, c.image.ballRadius, 0);
-  hard.velocity = pes::Vec3(0, -4.0f, 0);
+  BallState hard{.position = pes::Vec3(0, c.image.ballRadius, 0), .velocity = pes::Vec3(0, -4.0f, 0)};
   pesball::ContactTick(c, &hard, 0, true, false, pesball::kGfTick_s);
   EXPECT_GT(hard.velocity.y, 0.3f) << "a 4 m/s drop must not come back at 0.4 m/s";
 }
@@ -76,7 +74,6 @@ TEST(PesBallContact, BounceIsSpeedClampWhenTheContactIsFasterThanTheCap) {
   // fall min(-imp, vy) = vy and the contact is a true reflection with ratio F.
   // imp is only >= |vy| for a slow/rolling contact - that is the clamp regime,
   // and it is the one that re-launches a grazed ball at F*imp.
-  const PesBallConstants c = SyntheticConstants();
   const pesball::BounceResult b = pesball::Bounce(c, 2, -6.1746f, 0.0f, 0.0f);
   EXPECT_FLOAT_EQ(b.minOperand, -6.1746f) << "z = vy for a falling contact";
   EXPECT_NEAR(b.speedCap_mps, 0.1111f, 1e-4) << "imp = (0.055*3.6*0 + 0.4)/3.6";
@@ -87,7 +84,6 @@ TEST(PesBallContact, BounceIsAReflectionOfTheIncomingSpeed) {
   // Report 5.2, the mode-2 series for a 2 m drop: boundCheckBoundAddRate[2] = 0
   // removes the speed ramp, so F is a flat boundBoundRate and every contact of
   // the series comes back at exactly 0.70 of |vy|.
-  const PesBallConstants c = SyntheticConstants();
   const float kVy[] = {-6.1746f, -4.3948f, -3.0982f, -2.1898f, -1.5544f};
   const float kExpected[] = {4.3222f, 3.0764f, 2.1687f, 1.5329f, 1.0881f};
   for (int i = 0; i < 5; ++i) {
@@ -102,7 +98,6 @@ TEST(PesBallContact, BounceRelaunchesAGrazeAboveItsIncomingSpeed) {
   // A graze: |vy| <= imp, so min(-imp, vy) = -imp and the ball leaves at F*imp,
   // which is above its own inbound speed. That is the bobble regime report 5.3
   // identifies as the top of the live 0.37..2.26 band.
-  const PesBallConstants c = SyntheticConstants();
   const float graze = 0.05f;  // |vy| far under imp
   const pesball::BounceResult b = pesball::Bounce(c, 2, -graze, 0.5f, 0.0f);
   EXPECT_FLOAT_EQ(b.minOperand, -b.speedCap_mps) << "z = -imp for a graze";
@@ -119,12 +114,9 @@ TEST(PesBallContact, BounceDoesNotDependOnSpin) {
   // contact function. Report 5's sweep confirms it: vy_out is identical across
   // spin = +-20 rps. F does carry a `s4^2 * rollToBoundAdd` term, but over
   // hypot(wx, wz) - the HORIZONTAL spin - so a pure Y spin must not move it.
-  const PesBallConstants c = SyntheticConstants();
   auto bounceWith = [&](float spinRawY) {
-    BallState s;
-    s.position = pes::Vec3(0, c.image.ballRadius, 0);
-    s.velocity = pes::Vec3(5.0f, -4.99f, 0.0f);
-    s.spinRaw = pes::Vec3(0.0f, spinRawY, 0.0f);
+    BallState s{.position = pes::Vec3(0, c.image.ballRadius, 0), .velocity = pes::Vec3(5.0f, -4.99f, 0.0f),
+        .spinRaw = pes::Vec3(0.0f, spinRawY, 0.0f)};
     pesball::ContactTick(c, &s, 0, true, false, pesball::kGfTick_s);
     return s.velocity.y;
   };
@@ -139,7 +131,6 @@ TEST(PesBallContact, RollSpinRampAddsRestitutionThroughTheHorizontalSpin) {
   // Report 3.3/2.2: F carries `s4^2 * rollToBoundAdd`, s4 being the clamped ramp over the horizontal spin in Hz,
   // |w_xz|/(2 pi), from rollToBoundRollMin (2 Hz) to rollToBoundRollMax (7 Hz). So a horizontal spin raises F
   // above boundBoundRate, while a small spin does not. The spin arguments below are rad/s.
-  const PesBallConstants c = SyntheticConstants();
   const float twoPi = 2.0f * std::acos(-1.0f);
   EXPECT_NEAR(pesball::RollSpinRamp(c, 2, 0.0f), 0.0f, 1e-6);
   EXPECT_NEAR(pesball::RollSpinRamp(c, 2, 2.0f * twoPi), 0.0f, 1e-6);
@@ -155,7 +146,6 @@ TEST(PesBallContact, RollSpinRampAddsRestitutionThroughTheHorizontalSpin) {
 // --- the grounder kick (report 2.5) ---
 
 TEST(PesBallContact, GrounderKickOnlyFiresOnFastShallowShots) {
-  const PesBallConstants c = SyntheticConstants();
   const float fast = 6.0f;   // 21.6 km/h, above grounderSpeed 20
   const float slow = 2.0f;   // 7.2 km/h, below it
 
@@ -173,7 +163,6 @@ TEST(PesBallContact, GrounderKickOnlyFiresOnFastShallowShots) {
 TEST(PesBallContact, GrounderKickRespectsItsTickGate) {
   // The gate is `int(|x|*1000) mod frictionRollSpeedStop[mode][3] == 0`, so only
   // one tick in five fires it for mode 1 (the shipped array holds 5).
-  const PesBallConstants c = SyntheticConstants();
   int fired = 0;
   for (float x = 0.0f; x < 5.0f; x += 0.001f)
     if (pesball::GrounderKick(c, 1, x, x, 0, 6.0f, -0.2f).applied) ++fired;
@@ -184,7 +173,6 @@ TEST(PesBallContact, GrounderKickRespectsItsTickGate) {
 // --- the friction multiplier F (report 3.1) ---
 
 TEST(PesBallContact, FrictionMultiplierIsOneWithoutSpinAndBoostedByBounce) {
-  const PesBallConstants c = SyntheticConstants();
   float baseA = 0.0f;
   // Mode 1: boundCheckFrictionAddRate = 0, so s1 never changes K.
   EXPECT_NEAR(pesball::FrictionMultiplier(c, 1, 6.0f, -1.0f, 12.0f, &baseA), 1.0f, 1e-6);
@@ -202,7 +190,6 @@ TEST(PesBallContact, SpinIsCappedAtBoundRollMaxHertzOfHorizontalRolling) {
   // Report 3.4 as PES does it (FUN_140876360 0x14087704e..0x140877081): the horizontal rolling frequency
   // f = |v_xz| / (2 pi r) is capped at boundRollMax (a frequency, in Hz), and the X and Z spin scale by
   // boundRollMax / f. Y is not scaled.
-  const PesBallConstants c = SyntheticConstants();
   const float twoPiR = 2.0f * 3.14159274f * c.image.ballRadius;
   EXPECT_NEAR(pesball::SpinCapScale(c, 2.0f), 1.0f, 1e-6);
   EXPECT_NEAR(pesball::SpinCapScale(c, 15.0f), c.record.boundRollMax * twoPiR / 15.0f, 1e-5);
@@ -212,12 +199,9 @@ TEST(PesBallContact, ARollingBallKeepsItsRollingSpinConvention) {
   // PES's rolling spin is w = (v_z/r, 0, -v_x/r) in raw units (live records: 13,518 rolling rows match
   // this exactly, ratio 1.0). A ball already rolling at 4 m/s on the ground keeps its velocity and
   // its spin: its tangential is zero (pure rolling has slip zero).
-  const PesBallConstants c = SyntheticConstants();
   const float r = c.image.ballRadius;
-  BallState s;
-  s.position = pes::Vec3(0, r, 0);
-  s.velocity = pes::Vec3(4.0f, 0.0f, 0.0f);
-  s.spinRaw = pes::Vec3(0, 0, -4.0f / r / c.image.spinScale);
+  BallState s{.position = pes::Vec3(0, r, 0), .velocity = pes::Vec3(4.0f, 0.0f, 0.0f),
+      .spinRaw = pes::Vec3(0, 0, -4.0f / r / c.image.spinScale)};
   pesball::ContactTick(c, &s, 0, true, false, pesball::kGfTick_s);
   EXPECT_NEAR(s.spinRaw.x, 0.0f, 1e-6f) << "no spin across the heading";
   EXPECT_NEAR(s.spinRaw.y, 0.0f, 1e-6f);
@@ -227,12 +211,9 @@ TEST(PesBallContact, ARollingBallKeepsItsRollingSpinConvention) {
 TEST(PesBallContact, RollingSpinAboveTheCapKeepsTheCappedHorizontalFrequency) {
   // 20 m/s on the ground: f = 28.7 Hz, far above boundRollMax (7.5 Hz). The horizontal spin magnitude is
   // then capped at 2 pi * boundRollMax rad/s, and the spin is still on the rolling axis.
-  const PesBallConstants c = SyntheticConstants();
   const float r = c.image.ballRadius;
-  BallState s;
-  s.position = pes::Vec3(0, r, 0);
-  s.velocity = pes::Vec3(20.0f, 0.0f, 0.0f);
-  s.spinRaw = pes::Vec3(0, 0, -20.0f / r / c.image.spinScale);
+  BallState s{.position = pes::Vec3(0, r, 0), .velocity = pes::Vec3(20.0f, 0.0f, 0.0f),
+      .spinRaw = pes::Vec3(0, 0, -20.0f / r / c.image.spinScale)};
   pesball::ContactTick(c, &s, 0, true, false, pesball::kGfTick_s);
   const float horizontalRad = std::sqrt(s.spinRaw.x * s.spinRaw.x + s.spinRaw.z * s.spinRaw.z) *
                               c.image.spinScale;
@@ -244,7 +225,6 @@ TEST(PesBallContact, RollingSpinAboveTheCapKeepsTheCappedHorizontalFrequency) {
 // --- the stop gate (report 3.4, report 2 correction 2) ---
 
 TEST(PesBallContact, StopGateZeroesOnlyTheHorizontalVelocity) {
-  const PesBallConstants c = SyntheticConstants();
   const float stop = pesball::StopSpeed_mps(c, 1);
   EXPECT_NEAR(stop, 0.175f * 1000.0f / 3600.0f, 1e-6);
   EXPECT_NEAR(stop, 0.04861f, 1e-4);
@@ -253,18 +233,15 @@ TEST(PesBallContact, StopGateZeroesOnlyTheHorizontalVelocity) {
   // velocity, which is what the raw compares - loses its horizontal motion, and
   // keeps its vertical one: report 2's correction 2 zeroes xmm13, xmm3 and xmm12
   // (vx, and the two vz stores) and leaves xmm5 (vy) untouched at 0x140877323.
-  BallState s;
-  s.position = pes::Vec3(0, c.image.ballRadius, 0);
-  s.velocity = pes::Vec3(0.001f, -0.02f, 0.001f);  // horizontal 0.0014 m/s, below
+  BallState s{.position = pes::Vec3(0, c.image.ballRadius, 0),
+      .velocity = pes::Vec3(0.001f, -0.02f, 0.001f)};  // horizontal 0.0014 m/s, below
   pesball::ContactTick(c, &s, 0, true, false, pesball::kGfTick_s);
   EXPECT_EQ(s.velocity.x, 0.0f);
   EXPECT_EQ(s.velocity.z, 0.0f);
   EXPECT_GT(s.velocity.y, 0.0f) << "the vertical velocity survives the stop gate";
 
   // A rolling ball is not stopped, and its vertical is likewise untouched.
-  BallState rolling;
-  rolling.position = pes::Vec3(0, c.image.ballRadius, 0);
-  rolling.velocity = pes::Vec3(1.0f, -0.5f, 0.0f);
+  BallState rolling{.position = pes::Vec3(0, c.image.ballRadius, 0), .velocity = pes::Vec3(1.0f, -0.5f, 0.0f)};
   pesball::ContactTick(c, &rolling, 0, true, false, pesball::kGfTick_s);
   EXPECT_GT(std::fabs(rolling.velocity.x), 0.5f) << "a rolling ball keeps rolling";
 }
@@ -292,7 +269,6 @@ TEST(PesBallContact, ContactModeComesFromThePitchWeatherTable) {
 
 TEST(PesBallContact, DryNormalIsModeTwoAndModeTwoHasASeventyPercentBounce) {
   // Report 3.2: a dry, normal pitch is mode 2, which no match plays; GF plays the live mode 1.
-  const PesBallConstants c = SyntheticConstants();
   // boundCheckBoundAddRate[2] = 0 removes mode 1's speed ramp, so F is a flat
   // boundBoundRate = 0.7 at every speed in the dry-normal mode.
   EXPECT_NEAR(c.record.At(BallRecordConstants::kBoundCheckBoundAddRate, 2), 0.0f, 1e-6);
@@ -307,7 +283,6 @@ TEST(PesBallContact, DryNormalIsModeTwoAndModeTwoHasASeventyPercentBounce) {
 TEST(PesBallContact, RollingKeepReproducesTheObserved0981AtTwoMetresPerSecond) {
   // Report 5.2, computed from the tables with no fitting: at v = 2 m/s the
   // mode-1 slow branch gives K = 0.98100 exactly.
-  const PesBallConstants c = SyntheticConstants();
   const float k = pesball::RollingKeepFactor(c, 1, 2.0f);
   EXPECT_NEAR(k, 0.981f, 1e-6);
   // ... so the per-tick deceleration is (1 - K) * 54 * v = 2.05 m/s^2.
@@ -319,7 +294,6 @@ TEST(PesBallContact, RollingDecelerationIsAboutTwoMetresPerSecondSquared) {
   // about 2.05 m/s^2, which is (1 - K) * 54 * v at 1/54 s. The instantaneous
   // figure falls as the ball slows, so check the figure at 2 m/s directly, then
   // that a second of PES ticks really does take the speed down.
-  const PesBallConstants c = SyntheticConstants();
   const float k = pesball::RollingKeepFactor(c, 1, 2.0f);
   const float decel = (1.0f - k) * c.image.tickHz * 2.0f;
   EXPECT_NEAR(decel, 2.05f, 0.01f);
@@ -354,10 +328,7 @@ TEST(PesBallConversion, KeepFactorIsItselfOnTheSimsOwnTick) {
 TEST(PesBallConversion, FlightTickIntegratesTheAccelerationOverTheTickStep) {
   // The flight model is an acceleration, integrated with dt = the sim's tick
   // (Milestone A1: one PES tick, 1/54 s).
-  const PesBallConstants c = SyntheticConstants();
-  BallState s;
-  s.position = pes::Vec3(0, 1.0f, 0);
-  s.velocity = pes::Vec3(0, 0, 20.0f);  // 72 km/h, above the crisis band
+  BallState s{.position = pes::Vec3(0, 1.0f, 0), .velocity = pes::Vec3(0, 0, 20.0f)};  // 72 km/h, above the crisis band
   // One tick is the acceleration at the tick's entry velocity held across the
   // step: semi-implicit Euler integrates the acceleration first.
   const pes::Vec3 a = pesball::FlightAcceleration(c, s, 0, 0, 0, false);
@@ -367,8 +338,7 @@ TEST(PesBallConversion, FlightTickIntegratesTheAccelerationOverTheTickStep) {
   EXPECT_LT(dv, 0.0f) << "drag slows the ball down";
   EXPECT_NEAR(dv, a.z * pesball::kGfTick_s, 1e-6);
   // Gravity is applied on top: after a second of ticks the ball has fallen.
-  BallState falling;
-  falling.position = pes::Vec3(0, 5.0f, 0);
+  BallState falling{.position = pes::Vec3(0, 5.0f, 0)};
   for (int i = 0; i < 54; ++i) pesball::FlightTick(c, &falling, pesball::kGfTick_s, false);
   EXPECT_LT(falling.position.y, 5.0f);
 }
@@ -378,11 +348,8 @@ TEST(PesBallConversion, FlightTickIntegratesTheAccelerationOverTheTickStep) {
 TEST(PesBallFlight, BelowTheCrisisThresholdGravityOnly) {
   // Report 6.3: s2 <= 7.716049 (below 2.778 m/s horizontal) is gravity only -
   // no drag and no Magnus.
-  const PesBallConstants c = SyntheticConstants();
-  BallState s;
-  s.position = pes::Vec3(0, 1.0f, 0);
-  s.velocity = pes::Vec3(0, 0, 2.0f);
-  s.spinRaw = pes::Vec3(0, 2.0f, 0);  // a huge spin that must not bend it
+  BallState s{.position = pes::Vec3(0, 1.0f, 0), .velocity = pes::Vec3(0, 0, 2.0f),
+      .spinRaw = pes::Vec3(0, 2.0f, 0)};  // a huge spin that must not bend it
   const pes::Vec3 a = pesball::FlightAcceleration(c, s, 0, 1000.0f, 0, false);
   EXPECT_NEAR(a.x, 0.0f, 1e-6);
   EXPECT_NEAR(a.z, 0.0f, 1e-6);
@@ -393,10 +360,8 @@ TEST(PesBallFlight, DragCrisisBandShapesTheDrag) {
   // Report 6.3's shaping: between dragSpeedMin and dragSpeedMax the effective
   // speed is mirrored (2*v2 - s), and above the max it is offset
   // (2*(v2 - v1) + s). The drag magnitude therefore dips inside the band.
-  const PesBallConstants c = SyntheticConstants();
   auto dragMagnitude = [&](float mps) {
-    BallState s;
-    s.velocity = pes::Vec3(mps, 0, 0);
+    BallState s{.velocity = pes::Vec3(mps, 0, 0)};
     const pes::Vec3 a = pesball::FlightAcceleration(c, s, 0, 0, 0, true);
     return std::fabs(a.x);
   };
@@ -426,10 +391,8 @@ TEST(PesBallFlight, DragCrisisBandShapesTheDrag) {
 }
 
 TEST(PesBallFlight, MagnusBendsTheBallWithItsSpin) {
-  const PesBallConstants c = SyntheticConstants();
-  BallState s;
-  s.velocity = pes::Vec3(0, 0, 20.0f);  // +z
-  s.spinRaw = pes::Vec3(0, 0, 0);
+  BallState s{.velocity = pes::Vec3(0, 0, 20.0f),  // +z
+      .spinRaw = pes::Vec3(0, 0, 0)};
   const pes::Vec3 spin(0, 1, 0);  // rad/s, +y spin (backspin against +z motion)
   const pes::Vec3 a = pesball::FlightAcceleration(c, s, spin.x, spin.y, spin.z, false);
   const pes::Vec3 none = pesball::FlightAcceleration(c, s, 0, 0, 0, false);
@@ -441,10 +404,7 @@ TEST(PesBallFlight, MagnusBendsTheBallWithItsSpin) {
 // --- resting (report 2.1) ---
 
 TEST(PesBallContact, RestingBallSkipsTheFlightFunction) {
-  const PesBallConstants c = SyntheticConstants();
-  BallState s;
-  s.position = pes::Vec3(0, c.image.ballRadius, 0);
-  s.velocity = pes::Vec3(0, 0, 0);
+  BallState s{.position = pes::Vec3(0, c.image.ballRadius, 0), .velocity = pes::Vec3(0, 0, 0)};
   EXPECT_TRUE(pesball::IsResting(c, s));
   s.velocity = pes::Vec3(0.1f, 0, 0);
   EXPECT_FALSE(pesball::IsResting(c, s)) << "a rolling ball is not resting";
@@ -457,10 +417,7 @@ TEST(PesBallContact, ABallMovingUpAtRestHeightIsNotResting) {
   // Report 2.1 (FUN_140876360 0x14087648e..0x1408764c8): the resting test squares the 3-D pre-velocity, not the
   // horizontal. A ball at rest height with only vertical speed is airborne: it takes its flight step and keeps
   // the upward speed (gravity takes g/54 off it in one tick), instead of being zeroed as a resting ball.
-  const PesBallConstants c = SyntheticConstants();
-  BallState s;
-  s.position = pes::Vec3(0, c.image.ballRadius, 0);
-  s.velocity = pes::Vec3(0, 2.0f, 0);
+  BallState s{.position = pes::Vec3(0, c.image.ballRadius, 0), .velocity = pes::Vec3(0, 2.0f, 0)};
   EXPECT_FALSE(pesball::IsResting(c, s));
   EXPECT_FALSE(pesball::BallTick(c, &s, 0, pesball::kGfTick_s));
   EXPECT_GT(s.velocity.y, 1.5f) << "the flight step keeps the upward speed: " << s.velocity.y;
@@ -477,7 +434,6 @@ TEST(PesBallContact, ModeIsClampedAboveFive) {
 }
 
 TEST(PesBallContact, ModesSelectDifferentColumns) {
-  const PesBallConstants c = SyntheticConstants();
   // Mode 4 (0.99 / 0.98 / 0.97) keeps far more speed than mode 2
   // (0.969 / 0.979 / 0.969) at the same speed.
   EXPECT_GT(pesball::RollingKeepFactor(c, 4, 2.0f), pesball::RollingKeepFactor(c, 2, 2.0f));
@@ -488,13 +444,7 @@ TEST(PesBallContact, ModesSelectDifferentColumns) {
 // The install's constants: one test, so a rule that depends on the shipped data
 // is checked against it, and a synthetic-only test can never drift from it.
 TEST(PesBallInstall, LoadsTheInstallConstantsAndReproducesTheReportNumbers) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the ball constants come from the install";
-  std::string err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set: the ball constants come from the install");
   auto constants = pes::LoadPesBallConstants(*exe, vfs, &err);
   ASSERT_TRUE(constants.has_value()) << err;
   const PesBallConstants& c = *constants;
@@ -573,13 +523,7 @@ TEST(PesBallInstall, LoadsTheInstallConstantsAndReproducesTheReportNumbers) {
 // penalty spot stopped at 7.19 m, 9 m short of the goal plane at 56.31 m, and
 // every penalty kick in a drawn match came back MISSED/SAVED.
 TEST(PesBallShot, GroundShotFromThePenaltySpotCrossesTheGoalPlane) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the ball constants come from the install";
-  std::string err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set: the ball constants come from the install");
   auto cc = pes::LoadPesBallConstants(*exe, vfs, &err);
   ASSERT_TRUE(cc.has_value()) << err;
   const PesBallConstants c = *cc;
@@ -590,9 +534,7 @@ TEST(PesBallShot, GroundShotFromThePenaltySpotCrossesTheGoalPlane) {
   const float kDt = pesball::kGfTick_s;  // one tick of ball.cpp's own loop
 
   // The penalty spot is 11 m out; a 25 m/s shot (90 km/h) is a struck penalty.
-  BallState s;
-  s.position = pes::Vec3(41.5f, c.image.ballRadius, 0.0f);
-  s.velocity = pes::Vec3(25.0f, 0.0f, 0.0f);
+  BallState s{.position = pes::Vec3(41.5f, c.image.ballRadius, 0.0f), .velocity = pes::Vec3(25.0f, 0.0f, 0.0f)};
 
   unsigned contactTicks = 0;
   bool crossed = false;
@@ -615,13 +557,7 @@ TEST(PesBallShot, GroundShotFromThePenaltySpotCrossesTheGoalPlane) {
 // One second of the sim's ticks must lose the same speed PES loses in a second of
 // its own ticks: the per-tick factors are converted, not re-applied.
 TEST(PesBallConversion, ASecondOfSimTicksIsASecondOfPesTicksWhileRolling) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the ball constants come from the install";
-  std::string err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set: the ball constants come from the install");
   auto cc = pes::LoadPesBallConstants(*exe, vfs, &err);
   ASSERT_TRUE(cc.has_value()) << err;
   const PesBallConstants c = *cc;
@@ -633,10 +569,8 @@ TEST(PesBallConversion, ASecondOfSimTicksIsASecondOfPesTicksWhileRolling) {
   float vPes = 4.0f, vGf = 4.0f;
   for (int i = 0; i < 54; ++i) vPes *= pesball::RollingKeepFactor(c, pesball::ClampMode(c.contactMode), vPes);
   const float r = c.image.ballRadius;
-  BallState s;
-  s.position = pes::Vec3(0, r, 0);
-  s.velocity = pes::Vec3(vGf, 0.0f, 0.0f);
-  s.spinRaw = pes::Vec3(0, 0, -vGf / r / c.image.spinScale);
+  BallState s{.position = pes::Vec3(0, r, 0), .velocity = pes::Vec3(vGf, 0.0f, 0.0f),
+      .spinRaw = pes::Vec3(0, 0, -vGf / r / c.image.spinScale)};
   for (int i = 0; i < 54; ++i) {
     pesball::ContactTick(c, &s, 0, true, false, pesball::kGfTick_s);
     vGf = s.velocity.x;
@@ -651,23 +585,15 @@ TEST(PesBallConversion, ARollingBallAboveTheSpinCapLosesMoreThanItsRollingKeep) 
   // short of v/r, so the contact slips and friction takes more speed than the rolling keep alone (report
   // 3.3's block). A ball that starts rolling at 10 m/s, with its state carried, must end below the rolling
   // keep's own 54-tick decay.
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the ball constants come from the install";
-  std::string err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set: the ball constants come from the install");
   auto cc = pes::LoadPesBallConstants(*exe, vfs, &err);
   ASSERT_TRUE(cc.has_value()) << err;
   const PesBallConstants c = *cc;
   float vPes = 10.0f, vGf = 10.0f;
   for (int i = 0; i < 54; ++i) vPes *= pesball::RollingKeepFactor(c, pesball::ClampMode(c.contactMode), vPes);
   const float r = c.image.ballRadius;
-  BallState s;
-  s.position = pes::Vec3(0, r, 0);
-  s.velocity = pes::Vec3(vGf, 0.0f, 0.0f);
-  s.spinRaw = pes::Vec3(0, 0, -vGf / r / c.image.spinScale);
+  BallState s{.position = pes::Vec3(0, r, 0), .velocity = pes::Vec3(vGf, 0.0f, 0.0f),
+      .spinRaw = pes::Vec3(0, 0, -vGf / r / c.image.spinScale)};
   for (int i = 0; i < 54; ++i) {
     pesball::ContactTick(c, &s, 0, true, false, pesball::kGfTick_s);
     vGf = s.velocity.x;
@@ -679,11 +605,8 @@ TEST(PesBallContact, SpinAboutTheSidewaysAxisPushesARollingBallAcrossItsHeading)
   // Report 3.3 (FUN_140876360 0x140876c0f..0x140876f6e): the rolling block builds the tangential vector
   // from the spin across and along the pre-flight heading e. With e along +x, the spin about x enters
   // only the along-track term B, and T_z = -B*e_x, so the sideways speed follows the spin's sign.
-  const PesBallConstants c = SyntheticConstants();
-  BallState s;
-  s.position = pes::Vec3(0.0f, c.image.ballRadius, 0.0f);
-  s.velocity = pes::Vec3(6.0f, 0.0f, 0.0f);
-  s.spinRaw = pes::Vec3(0.02f, 0.0f, 0.0f);  // 9.8 rad/s about x: a clear spin, below the cap
+  BallState s{.position = pes::Vec3(0.0f, c.image.ballRadius, 0.0f), .velocity = pes::Vec3(6.0f, 0.0f, 0.0f),
+      .spinRaw = pes::Vec3(0.02f, 0.0f, 0.0f)};  // 9.8 rad/s about x: a clear spin, below the cap
   pesball::ContactTick(c, &s, 0, true, false, pesball::kGfTick_s);
   EXPECT_GT(s.velocity.z, 0.05f) << "topspin about +x pushes the ball toward +z";
 }
@@ -691,11 +614,8 @@ TEST(PesBallContact, SpinAboutTheSidewaysAxisPushesARollingBallAcrossItsHeading)
 TEST(PesBallContact, ABallRollingSlowerThanTwoMetresPerSecondIgnoresTheTangential) {
   // Report 3.3's entry test: a ball that starts exactly on the ground and moves under 2.2222 m/s takes
   // the rolling flag (bVar3), which skips the block. Its horizontal velocity is K times its own.
-  const PesBallConstants c = SyntheticConstants();
-  BallState s;
-  s.position = pes::Vec3(0.0f, c.image.ballRadius, 0.0f);
-  s.velocity = pes::Vec3(1.0f, 0.0f, 0.0f);
-  s.spinRaw = pes::Vec3(0.02f, 0.0f, 0.0f);
+  BallState s{.position = pes::Vec3(0.0f, c.image.ballRadius, 0.0f), .velocity = pes::Vec3(1.0f, 0.0f, 0.0f),
+      .spinRaw = pes::Vec3(0.02f, 0.0f, 0.0f)};
   pesball::BallTick(c, &s, 0, pesball::kGfTick_s);
   EXPECT_NEAR(s.velocity.z, 0.0f, 1e-6f);
 }
@@ -705,12 +625,9 @@ TEST(PesBallContact, ALandingWithNoHorizontalSpeedPushesAlongItsSidewaysSpinBoun
   // heading is the fallback e = (0, 0, 1), not zero, so the spin about x is the across-track term and pushes the
   // ball along z. The input is over cap (10 Hz against boundRollMax 7.5), and the push is bounded: its rate is
   // clamped to the cap, so the speed it adds is at most rollToSpeedMaxKph.
-  const PesBallConstants c = SyntheticConstants();
   const float twoPi = 2.0f * std::acos(-1.0f);
-  BallState s;
-  s.position = pes::Vec3(0.0f, c.image.ballRadius + 0.001f, 0.0f);
-  s.velocity = pes::Vec3(0.0f, -3.0f, 0.0f);
-  s.spinRaw = pes::Vec3(twoPi * 10.0f / c.image.spinScale, 0.0f, 0.0f);
+  BallState s{.position = pes::Vec3(0.0f, c.image.ballRadius + 0.001f, 0.0f), .velocity = pes::Vec3(0.0f, -3.0f, 0.0f),
+      .spinRaw = pes::Vec3(twoPi * 10.0f / c.image.spinScale, 0.0f, 0.0f)};
   ASSERT_TRUE(pesball::BallTick(c, &s, 0, pesball::kGfTick_s));
   const float vmax = c.record.At(BallRecordConstants::kRollToSpeedMaxKph, 0) * c.image.milli /
                      c.image.secondsPerHour;
@@ -727,7 +644,6 @@ TEST(PesBallContact, ASlowSpinBelowTwoRollingHertzAddsNoBounceRestitution) {
   // Report 3.3's s4 band: PES divides the horizontal spin by 2 pi before the band (0x140876cd4: x0.5, then
   // /pi), so the band is over Hz. 8 rad/s is 1.27 Hz, below the 2 Hz floor, so it adds nothing. Read as
   // rad/s it would sit inside the band and raise the restitution.
-  const PesBallConstants c = SyntheticConstants();
   const float none = pesball::Bounce(c, 0, -3.0f, 0.0f, 0.0f).restitution;
   const float slow = pesball::Bounce(c, 0, -3.0f, 0.0f, 8.0f).restitution;
   EXPECT_NEAR(slow, none, 1e-6f);
@@ -736,11 +652,8 @@ TEST(PesBallContact, ASlowSpinBelowTwoRollingHertzAddsNoBounceRestitution) {
 TEST(PesBallContact, ASpinningBallWithNoVelocityFallingFromTheAirStaysFinite) {
   // With no velocity before the flight step, the block's heading is the fallback and the Y rate's slope has no
   // divisor (0x140876e1a..0x140876e37). The contact must stay finite; 0/0 would poison the whole match.
-  const PesBallConstants c = SyntheticConstants();
-  BallState s;
-  s.position = pes::Vec3(0.0f, c.image.ballRadius + 0.001f, 0.0f);
-  s.velocity = pes::Vec3(0.0f, 0.0f, 0.0f);
-  s.spinRaw = pes::Vec3(0.0f, 0.0f, 0.02f);
+  BallState s{.position = pes::Vec3(0.0f, c.image.ballRadius + 0.001f, 0.0f), .velocity = pes::Vec3(0.0f, 0.0f, 0.0f),
+      .spinRaw = pes::Vec3(0.0f, 0.0f, 0.02f)};
   ASSERT_TRUE(pesball::BallTick(c, &s, 0, pesball::kGfTick_s));
   EXPECT_TRUE(std::isfinite(s.velocity.x) && std::isfinite(s.velocity.y) && std::isfinite(s.velocity.z));
 }
@@ -752,10 +665,8 @@ TEST(PesBallContact, YPumpDecaysRawYSpinTowardZeroAtTheVerticalKeepRate) {
   // 0.03 + 0.07 = 0.10. With |dRawY| >= 0.01 the blend is that keep itself, so rawY scales by (1 - 0.10).
   PesBallConstants c = SyntheticConstants();
   c.spinYPump = true;
-  BallState s;
-  s.position = pes::Vec3(0, c.image.ballRadius, 0);
-  s.velocity = pes::Vec3(0, -4.0f, 0);
-  s.spinRaw = pes::Vec3(0, 0.5f, 0);
+  BallState s{.position = pes::Vec3(0, c.image.ballRadius, 0), .velocity = pes::Vec3(0, -4.0f, 0),
+      .spinRaw = pes::Vec3(0, 0.5f, 0)};
   pesball::ContactTick(c, &s, 0, true, false, pesball::kGfTick_s);
   EXPECT_NEAR(s.spinRaw.y, 0.45f, 1e-5f);
 }
@@ -765,10 +676,8 @@ TEST(PesBallContact, YPumpBlendRampsDownForASmallRawYSpin) {
   // keep * (2.5 - 1.5 * 0.5) = 0.175, so rawY becomes 0.005 * (1 - 0.175). A full-strength u would give 0.45 of 0.005.
   PesBallConstants c = SyntheticConstants();
   c.spinYPump = true;
-  BallState s;
-  s.position = pes::Vec3(0, c.image.ballRadius, 0);
-  s.velocity = pes::Vec3(0, -4.0f, 0);
-  s.spinRaw = pes::Vec3(0, 0.005f, 0);
+  BallState s{.position = pes::Vec3(0, c.image.ballRadius, 0), .velocity = pes::Vec3(0, -4.0f, 0),
+      .spinRaw = pes::Vec3(0, 0.005f, 0)};
   pesball::ContactTick(c, &s, 0, true, false, pesball::kGfTick_s);
   EXPECT_NEAR(s.spinRaw.y, 0.005f * (1.0f - 0.175f), 1e-6f);
 }
@@ -777,10 +686,8 @@ TEST(PesBallContact, YPumpOffKeepsTheGfWriteThatZeroesRawY) {
   // The GF path (spinYPump off) is unchanged: the contact writes raw Y := 0, so the off-path hash holds.
   PesBallConstants c = SyntheticConstants();
   c.spinYPump = false;
-  BallState s;
-  s.position = pes::Vec3(0, c.image.ballRadius, 0);
-  s.velocity = pes::Vec3(0, -4.0f, 0);
-  s.spinRaw = pes::Vec3(0, 0.5f, 0);
+  BallState s{.position = pes::Vec3(0, c.image.ballRadius, 0), .velocity = pes::Vec3(0, -4.0f, 0),
+      .spinRaw = pes::Vec3(0, 0.5f, 0)};
   pesball::ContactTick(c, &s, 0, true, false, pesball::kGfTick_s);
   EXPECT_EQ(s.spinRaw.y, 0.0f);
 }
@@ -788,7 +695,6 @@ TEST(PesBallContact, YPumpOffKeepsTheGfWriteThatZeroesRawY) {
 TEST(PesBallContact, VerticalKeepTakesTheFallSpeedWithItsSign) {
   // Report 3.4 reads X = -3.6 * vy (the XORPS sign mask at 0x1425656d0, not an ANDPS abs): a rising ball
   // is below the band and keeps only the base, a falling one reaches base + add.
-  const PesBallConstants c = SyntheticConstants();
   EXPECT_NEAR(pesball::VerticalKeep(c, 1, 4.0f), 0.03f, 1e-6);
   EXPECT_NEAR(pesball::VerticalKeep(c, 1, -4.0f), 0.10f, 1e-6);
 }
@@ -812,7 +718,6 @@ TEST(PesBallContact, ContactModeFlagAtCfg85ForcesModeThree) {
 }
 
 TEST(PesBallContact, ContactModeOutOfRangeFallsBackToOne) {
-  const PesBallConstants c = SyntheticConstants();
   EXPECT_EQ(pes::ContactModeForConfig(c.image, 3, 0, 0), 1);
   EXPECT_EQ(pes::ContactModeForConfig(c.image, 0, 3, 0), 1);
   EXPECT_EQ(pes::ContactModeForConfig(c.image, -1, 0, 0), 1);

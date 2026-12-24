@@ -12,6 +12,7 @@
 
 #include "onthepitch/pesreactionblock.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -83,6 +84,7 @@ Tables StockTables() {
   t.classes.words[2] = 1u << 5;
   return t;
 }
+const Tables t = StockTables();
 
 // The inputs of the default case: slot 3 on the pitch, no holder (99), no card,
 // the player at the origin at rest, the anchor at (0.6, 0, 0.3), zero ball vectors.
@@ -129,7 +131,6 @@ void ExpectBlock(const pes::reactionblock::Block9Result& r, float b0, float b1, 
 // ---- the helpers ----------------------------------------------------------
 
 TEST(PesReactionBlockHelpers, SineIsTheQuarterWaveTableWithItsWraps) {
-  const Tables t = StockTables();
   using pes::reactionblock::Sin;
   EXPECT_NEAR(Sin(0.0f, 1.0f, t), 0.0f, 1e-6f);
   EXPECT_NEAR(Sin(90.0f, 1.0f, t), 1.0f, 1e-6f);
@@ -143,7 +144,6 @@ TEST(PesReactionBlockHelpers, SineIsTheQuarterWaveTableWithItsWraps) {
 }
 
 TEST(PesReactionBlockHelpers, AtanCoreMatchesTheSeriesAndBranches) {
-  const Tables t = StockTables();
   using pes::reactionblock::AtanCore;
   EXPECT_NEAR(AtanCore(0.2f, t), std::atan(0.2f), 1e-4f);     // small: r - r^3/3
   EXPECT_NEAR(AtanCore(1.0f, t), 0.78539816f, 1e-6f);         // pi/4 branch
@@ -154,7 +154,6 @@ TEST(PesReactionBlockHelpers, AtanCoreMatchesTheSeriesAndBranches) {
 }
 
 TEST(PesReactionBlockHelpers, Atan2AndAngleOfPickQuadrantsAndWraps) {
-  const Tables t = StockTables();
   using pes::reactionblock::Atan2Rad;
   using pes::reactionblock::AngleOf;
   EXPECT_FLOAT_EQ(Atan2Rad(1.0f, 0.0f, t), 1.5707964f);
@@ -169,7 +168,6 @@ TEST(PesReactionBlockHelpers, Atan2AndAngleOfPickQuadrantsAndWraps) {
 }
 
 TEST(PesReactionBlockHelpers, MotionIsVelocityUnlessDisplaced) {
-  const Tables t = StockTables();
   using pes::reactionblock::Motion;
   PlayerFacts rest;
   rest.mode = 0;
@@ -209,13 +207,11 @@ TEST(PesReactionBlockHelpers, ClosestPointParameterAndDegenerateGuard) {
 // ---- ComputeBlock9 branches ----------------------------------------------
 
 TEST(PesReactionBlock, DegenerateSegmentGivesBlockZeroOneAndRestIsZero) {
-  const Tables t = StockTables();
   // At rest the displaced segment is a point: block[0] = 1, and every ramp is 0.
   ExpectBlock(ComputeBlock9(Base(), t), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f);
 }
 
 TEST(PesReactionBlock, DistanceRampFromTheAnchorToTheClosestPoint) {
-  const Tables t = StockTables();
   // A player walking +z at 0.1: the segment is (0,0,5.4); the anchor (0.6, 0, 0.3)
   // projects to (0, 0, 0.3), dd = 0.6, so block[0] = (0.6 - 0.3)/0.9 = 1/3.
   const auto r = ComputeBlock9(Moving(kSpeedUnit), t);
@@ -225,7 +221,6 @@ TEST(PesReactionBlock, DistanceRampFromTheAnchorToTheClosestPoint) {
 }
 
 TEST(PesReactionBlock, DistanceRampFloorsAtThreeTenthsAndCapsAtOneD2) {
-  const Tables t = StockTables();
   Block9Inputs far = Moving(kSpeedUnit);
   far.anchor = Vec3{1.5f, 0.0f, 0.3f};  // dd = 1.5 >= 1.2
   EXPECT_FLOAT_EQ(ComputeBlock9(far, t).block[0], 1.0f);
@@ -238,7 +233,6 @@ TEST(PesReactionBlock, DistanceRampFloorsAtThreeTenthsAndCapsAtOneD2) {
 }
 
 TEST(PesReactionBlock, ForcedActionsGiveBlockZeroOne) {
-  const Tables t = StockTables();
   Block9Inputs e = Moving(kSpeedUnit);
   e.live.action = 0x33;  // action 0x33 always gives 1
   EXPECT_FLOAT_EQ(ComputeBlock9(e, t).block[0], 1.0f);
@@ -248,7 +242,6 @@ TEST(PesReactionBlock, ForcedActionsGiveBlockZeroOne) {
 }
 
 TEST(PesReactionBlock, VariantOneSecondRampAndForcedBranch) {
-  const Tables t = StockTables();
   // Lv = 16 -> block[1] = 0.2. Reach 3: tbl < s2 = 2*0.2 + 5 = 5.4, so
   // block[2] = (3 - 5.4)/(0.2 - 5.4) = 0.4615385.
   Block9Inputs in = Moving(ZForLv(16.0f));
@@ -267,7 +260,6 @@ TEST(PesReactionBlock, VariantOneSecondRampAndForcedBranch) {
 }
 
 TEST(PesReactionBlock, VariantTwoRampsBetweenTheTwoBands) {
-  const Tables t = StockTables();
   // p5: Lv = 12.4 -> block[1] = (12.4 - 10)/12 = 0.2; s2 = 5.4, s1 = 21; tbl = 10
   // lies between them: block[2] = (10 - 21)/(5.4 - 21) = 0.7051282.
   Block9Inputs in = Moving(ZForLv(12.4f));
@@ -281,7 +273,6 @@ TEST(PesReactionBlock, VariantTwoRampsBetweenTheTwoBands) {
 }
 
 TEST(PesReactionBlock, P5GateScalesTheSixteenByTheReachRatio) {
-  const Tables t = StockTables();
   // s4 = 1 < tbl = 1.5 < s5 = 2: g = (1.5 - 2)/(1 - 2) = 0.5, block[4] = 16 * 0.5 = 8.
   Block9Inputs in = Moving(ZForLv(12.4f));
   in.p5 = true;
@@ -292,7 +283,6 @@ TEST(PesReactionBlock, P5GateScalesTheSixteenByTheReachRatio) {
 }
 
 TEST(PesReactionBlock, DlOverridesBlockFourOnlyUnderP5) {
-  const Tables t = StockTables();
   // Kind 2 with payload +0x45 set: DL holds, so under p5 block[4] = (int)(54*0.4) = 21.
   Block9Inputs in = Moving(ZForLv(12.4f));
   in.p5 = true;
@@ -307,7 +297,6 @@ TEST(PesReactionBlock, DlOverridesBlockFourOnlyUnderP5) {
 }
 
 TEST(PesReactionBlock, P6TermIsFiveTimesTheReachRampAndKeepsTheLarger) {
-  const Tables t = StockTables();
   Block9Inputs in = Base();
   in.p6 = true;
   in.reach = 3.0f;  // h = 1 for reach <= 5: 5
@@ -319,7 +308,6 @@ TEST(PesReactionBlock, P6TermIsFiveTimesTheReachRampAndKeepsTheLarger) {
 }
 
 TEST(PesReactionBlock, BlockThreeRampFromTheVelocityAngleGap) {
-  const Tables t = StockTables();
   // The gap |x6 - a1| = 30 (V1 at 30 degrees, V2 at 0): with r1 = 0, hh = 20 and
   // tt2 = 45, block[3] = (30 - 20)/(45 - 20) = 0.4.
   Block9Inputs in = Base();
@@ -343,7 +331,6 @@ TEST(PesReactionBlock, BlockThreeRampFromTheVelocityAngleGap) {
 }
 
 TEST(PesReactionBlock, HolderCardOfClassFiveZeroesBlockThree) {
-  const Tables t = StockTables();
   Block9Inputs in = Base();
   in.holder = 4;  // valid: the holder's card is the card test's subject
   in.ballV1 = AtDegrees(30.0f);  // would give 0.4
@@ -357,7 +344,6 @@ TEST(PesReactionBlock, HolderCardOfClassFiveZeroesBlockThree) {
 }
 
 TEST(PesReactionBlock, FlagEightyTakesTheSixtyWordOnlyWhenInRange) {
-  const Tables t = StockTables();
   Block9Inputs in = Base();
   in.holder = 4;
   in.ballV1 = AtDegrees(0.0f);
@@ -383,7 +369,6 @@ TEST(PesReactionBlock, FlagEightyTakesTheSixtyWordOnlyWhenInRange) {
 }
 
 TEST(PesReactionBlock, ClassFiveBitFourClearTakesTheElevenWordAndVariantTwo) {
-  const Tables t = StockTables();
   Block9Inputs in = Base();
   in.holder = 4;
   in.reach = 10.0f;
@@ -399,7 +384,6 @@ TEST(PesReactionBlock, ClassFiveBitFourClearTakesTheElevenWordAndVariantTwo) {
 }
 
 TEST(PesReactionBlock, HolderSubstitutesOnlyForAValidSlot) {
-  const Tables t = StockTables();
   Block9Inputs in = Base();
   in.holder = 99;        // invalid: the side's team slot stands in when the slot is valid
   in.teamSubSlot = 4;
@@ -417,7 +401,6 @@ TEST(PesReactionBlock, HolderSubstitutesOnlyForAValidSlot) {
 }
 
 TEST(PesReactionBlock, TailScalesByTheAngleFactorInTheSixtyToOneFortyBand) {
-  const Tables t = StockTables();
   // Holder facing 0 with table 200: the gap wraps to -160, rb = 160 >= 140, so the
   // tail runs. V2 at 100 degrees gives Y = 100: q = (100 - 140)/(-70) = 4/7.
   Block9Inputs in = Base();
@@ -429,7 +412,6 @@ TEST(PesReactionBlock, TailScalesByTheAngleFactorInTheSixtyToOneFortyBand) {
 }
 
 TEST(PesReactionBlock, TailSignMatchedFactorIsTheTailGate) {
-  const Tables t = StockTables();
   // Y = 150: q = 0 and rb = 160 >= 140, so the sign test runs. e1 = -160 (sign -1).
   // The anchor-to-sample direction at 200 degrees gives e2 = -160 (sign -1): equal,
   // so q = 0.2 and block[3] = 0.2 * 1.
@@ -449,7 +431,6 @@ TEST(PesReactionBlock, TailSignMatchedFactorIsTheTailGate) {
 }
 
 TEST(PesReactionBlock, TailNeedsTheHundredFortyBoundOnTheFacingGap) {
-  const Tables t = StockTables();
   // rb = 139.5 is under 140, so the sign test is skipped even though the signs
   // would match (direction 100 degrees gives sign +1, as does e1 = 139.5).
   Block9Inputs in = Base();
@@ -463,11 +444,7 @@ TEST(PesReactionBlock, TailNeedsTheHundredFortyBoundOnTheFacingGap) {
 }
 
 TEST(PesReactionBlock, ReadsTheInstallConstantsAndQuarterWaveTable) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the block-B constants come from the install";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set: the block-B constants come from the install");
   auto loaded = pes::reactionblock::LoadTables(*exe, &err);
   ASSERT_TRUE(loaded.has_value()) << err;
   const Tables want = StockTables();
@@ -550,7 +527,6 @@ TEST(PesReactionBlockRoster, FirstEntryForTheSlotDecidesItsFlag) {
 }
 
 TEST(PesReactionBlockRoster, Action34IsForcedWhenTheSideOrTheSlotEntryFails) {
-  const Tables t = StockTables();
   // The default roster names slot 0 on every entry: a free side-0 entry with value 0.
   Block9Inputs side0 = Moving(kSpeedUnit);
   side0.live.action = 0x34;

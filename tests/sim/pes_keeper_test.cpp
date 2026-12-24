@@ -59,6 +59,7 @@ pes::KeeperConstants Real() {
   k.rushMaxBallTime_s = 3.3f;
   return k;
 }
+const auto k = Real();
 
 // Law-1 marks for a 105 x 68 m pitch, the same surfaces PES's FieldInfo holds
 // (F0 52.56, F2 3.66, F4 47.06, F5 9.16, F6 36.14, F7 20.12).
@@ -67,6 +68,7 @@ pes::KeeperFieldMarks Pitch() {
   return pes::KeeperFieldMarks{halfW,   goalHalf,       halfW - 5.5f,
                                goalAreaHalf, halfW - 16.5f, 20.15f};
 }
+const auto marks = Pitch();
 
 constexpr float kTol = 1e-4f;
 
@@ -100,7 +102,6 @@ pes::KeeperPositionInput OutOfPossession(float ballX, float ballZ, int defend) {
 }  // namespace
 
 TEST(PesKeeper, DeflectsOnTheRequestedAngleWhenItIsAcrossHisBody) {
-  const auto k = Real();
   // Heading 0 (facing +x), asked to deflect 90 degrees to his left: inside the
   // 120-degree gate, so the contact point is 2 m out at the requested angle.
   const pes::DeflectPoint p = pes::PesDeflectPoint(90.0f, 0.0f, k);
@@ -110,7 +111,6 @@ TEST(PesKeeper, DeflectsOnTheRequestedAngleWhenItIsAcrossHisBody) {
 }
 
 TEST(PesKeeper, DeflectsTheFarSideWhenTheRequestIsSideways) {
-  const auto k = Real();
   // 135 degrees off his heading is outside the gate: FUN_140470d60's
   // heading + 60, 1 m out.
   pes::DeflectPoint p = pes::PesDeflectPoint(135.0f, 0.0f, k);
@@ -123,7 +123,6 @@ TEST(PesKeeper, DeflectsTheFarSideWhenTheRequestIsSideways) {
 }
 
 TEST(PesKeeper, DeflectAngleWrapsAndTheGateIsSymmetric) {
-  const auto k = Real();
   // 300 degrees off the heading is -60 after the wrap, well inside the gate.
   const pes::DeflectPoint p = pes::PesDeflectPoint(300.0f, 0.0f, k);
   EXPECT_FLOAT_EQ(p.radius_m, 2.0f);
@@ -134,7 +133,6 @@ TEST(PesKeeper, DeflectAngleWrapsAndTheGateIsSymmetric) {
 }
 
 TEST(PesKeeper, DeflectUsesHisHeadingNotZero) {
-  const auto k = Real();
   // A request 180 degrees off his heading is outside the gate, and the wrapped
   // difference is exactly +180, so PES's `d < 0` is false and it takes
   // FUN_140470d60: his heading + 60, 1 m out.
@@ -152,8 +150,6 @@ TEST(PesKeeper, DeflectUsesHisHeadingNotZero) {
 }
 
 TEST(PesKeeper, HoldsTheCarryOnThePenaltyAreaLineWhenHeIsOnHisOwnLine) {
-  const auto k = Real();
-  const auto marks = Pitch();
   // Keeper of the -x goal (attackDir +1) on his own line: in his own frame the
   // carry is -52.5 + 4 = -48.5, which is below -A = -37.0, so it wins and the
   // carry lands at -48.5 (still 11.5 m short of his own half's line).
@@ -171,8 +167,6 @@ TEST(PesKeeper, HoldsTheCarryOnThePenaltyAreaLineWhenHeIsOnHisOwnLine) {
 }
 
 TEST(PesKeeper, CarriesTheBallUpFieldWhenHeIsFurtherOut) {
-  const auto k = Real();
-  const auto marks = Pitch();
   // Inside his own half, `-A <= dir*x + 4` is true (-37 <= -26), so he is held
   // on the line rather than carried: the carry is only the deeper-in-his-own-
   // half case, where up-field means toward the box line.
@@ -197,8 +191,6 @@ TEST(PesKeeper, CarriesTheBallUpFieldWhenHeIsFurtherOut) {
 }
 
 TEST(PesKeeper, CorrectsTheCarryLateralTwoMetresTowardTheMiddle) {
-  const auto k = Real();
-  const auto marks = Pitch();
   // Wider than the goal-area half width, the lateral is pulled 2 m toward the
   // middle, PES's `z - sign(z)*2.0` (not one goal-area width).
   const pes::DistributionPoint carry = pes::PesAfterCatchCarry(-52.5f, 12.0f, 1, marks, k);
@@ -214,8 +206,6 @@ TEST(PesKeeper, CorrectsTheCarryLateralTwoMetresTowardTheMiddle) {
 }
 
 TEST(PesKeeper, StepsTowardTheChosenTeammate) {
-  const auto k = Real();
-  const auto marks = Pitch();
   // The bearing is measured from +z and FUN_140a92d40 takes delta x first, so a
   // teammate directly up the pitch gets a purely up-field 4 m step, and one
   // directly to the side a purely lateral one (10.6.2's sign correction: the
@@ -243,8 +233,6 @@ TEST(PesKeeper, StepsTowardTheChosenTeammate) {
 }
 
 TEST(PesKeeper, StepsAreHeldAtHisOwnPenaltyAreaLine) {
-  const auto k = Real();
-  const auto marks = Pitch();
   // A step that would land nearer the far side than 1 m short of his own
   // penalty-area line is pulled back to it.
   const pes::DistributionPoint clamped =
@@ -260,8 +248,6 @@ TEST(PesKeeper, StepsAreHeldAtHisOwnPenaltyAreaLine) {
 }
 
 TEST(PesKeeper, StepsAreClampedInsideTheBoxSide) {
-  const auto k = Real();
-  const auto marks = Pitch();
   // Every branch ends with |z| <= F7 - 1: the walk target never goes more than
   // 1 m inside the box's side line (20.15 - 1 = 19.15). The carry already put
   // him in the middle, so the step has to be enormous to reach the clamp.
@@ -284,8 +270,6 @@ TEST(PesKeeper, StepsAreClampedInsideTheBoxSide) {
 // --- Open-play positioning (docs/re/pes-re-goalkeeper.md 10.2) ---
 
 TEST(PesKeeper, StandsOnTheLineFromBehindHisGoalToTheBall) {
-  const auto k = Real();
-  const auto marks = Pitch();
   // A ball dead centre in front of him: he is on that line, at the capped
   // distance. The ball is 51 m from him lengthwise, so the ramp gives
   // 4 + 9 * (51 - 40) / 30 = 7.3 m - less than the 15 m style cap.
@@ -298,8 +282,6 @@ TEST(PesKeeper, StandsOnTheLineFromBehindHisGoalToTheBall) {
 }
 
 TEST(PesKeeper, CapsTheDepthAtFourMetresForADefensiveKeeper) {
-  const auto k = Real();
-  const auto marks = Pitch();
   auto in = OutOfPossession(0.0f, 0.0f, kDefendMinus);
   in.defensiveStyle = true;
   const pes::KeeperSpot spot = pes::PesKeeperBasePosition(in, marks, k);
@@ -319,8 +301,6 @@ TEST(PesKeeper, CapsTheDepthAtFourMetresForADefensiveKeeper) {
 }
 
 TEST(PesKeeper, RampsTheDepthWithTheBallDistanceAlongThePitch) {
-  const auto k = Real();
-  const auto marks = Pitch();
   // The ramp: 4 m while the ball is within 40 m of him lengthwise, growing
   // linearly to 13 m at 70 m. With the defensive line at the centre (0), the
   // line term is max(-F4, -25) + F0 = 27.5, which never binds, so the ramp and
@@ -357,8 +337,6 @@ TEST(PesKeeper, RampsTheDepthWithTheBallDistanceAlongThePitch) {
 }
 
 TEST(PesKeeper, NeverComesCloserThanTheTwoMetreFloor) {
-  const auto k = Real();
-  const auto marks = Pitch();
   // The floor is (F2 + 0.5) * w + 2 * (1 - w), where w is |theta| / 50 clamped,
   // and theta is the bearing of R -> B from +z. R sits on the goal line, so any
   // ball ahead of it is 90 degrees off +z and w = 1: the floor is F2 + 0.5 =
@@ -401,8 +379,6 @@ TEST(PesKeeper, NeverComesCloserThanTheTwoMetreFloor) {
 }
 
 TEST(PesKeeper, CapsTheDepthAtTwentyMetresForAnOffensiveKeeper) {
-  const auto k = Real();
-  const auto marks = Pitch();
   const pes::KeeperSpot spot =
       pes::PesKeeperBasePosition(OutOfPossession(0.0f, 0.0f, kDefendMinus), marks, k);
   // No style: the 15 m cap, and the ramp's 7.3 m is below it, so the ramp wins.
@@ -418,8 +394,6 @@ TEST(PesKeeper, CapsTheDepthAtTwentyMetresForAnOffensiveKeeper) {
 }
 
 TEST(PesKeeper, StepsUpAsASweeperWhenHisTeamHasTheBall) {
-  const auto k = Real();
-  const auto marks = Pitch();
   // The ball is 20 m up his frame (dir +1): 13 + 7 * ramp(20; 0, 26.25) =
   // 18.33, capped by the no-style 15.
   auto in = OutOfPossession(20.0f, 0.0f, kDefendMinus);
@@ -457,8 +431,6 @@ TEST(PesKeeper, StepsUpAsASweeperWhenHisTeamHasTheBall) {
 }
 
 TEST(PesKeeper, KeepsTheSweeperThreeMetresUpFieldOfHisLine) {
-  const auto k = Real();
-  const auto marks = Pitch();
   // In possession the committed point is at least 3 m up-field of R, whatever
   // the bearing.
   auto in = OutOfPossession(0.0f, 5.0f, kDefendMinus);
@@ -474,8 +446,6 @@ TEST(PesKeeper, KeepsTheSweeperThreeMetresUpFieldOfHisLine) {
 }
 
 TEST(PesKeeper, ScalesTheLateralShuffleByAwareness) {
-  const auto k = Real();
-  const auto marks = Pitch();
   // The shuffle is Range0(6) * 0.1 * (1 - ramp(GK Awareness; 40 -> 0, 99 -> 1)):
   // a draw of 6 at the awareness floor gives 0.6 m, and at the top it is nil.
   // A ball dead centre is at exactly 90 degrees, which is the flip's boundary
@@ -517,8 +487,6 @@ TEST(PesKeeper, ScalesTheLateralShuffleByAwareness) {
 }
 
 TEST(PesKeeper, MirrorsThePositioningForTheOtherGoal) {
-  const auto k = Real();
-  const auto marks = Pitch();
   const pes::KeeperSpot plus =
       pes::PesKeeperBasePosition(OutOfPossession(0.0f, 0.0f, kDefendPlus), marks, k);
   const pes::KeeperSpot minus =
@@ -531,7 +499,6 @@ TEST(PesKeeper, MirrorsThePositioningForTheOtherGoal) {
 // --- The rush (docs/re/pes-re-goalkeeper.md 10.3) ---
 
 TEST(PesKeeper, ChoosesTheRushFactorByStyle) {
-  const auto k = Real();
   EXPECT_FLOAT_EQ(pes::PesKeeperRushFactor(false, false, k), 1.2f);
   EXPECT_FLOAT_EQ(pes::PesKeeperRushFactor(true, false, k), 1.1f);
   EXPECT_FLOAT_EQ(pes::PesKeeperRushFactor(false, true, k), 1.3f);
@@ -546,7 +513,6 @@ TEST(PesKeeper, ChoosesTheRushLateralLimitByStyle) {
 }
 
 TEST(PesKeeper, RushesWhenTheOpponentIsNotThere) {
-  const auto k = Real();
   // He needs 1 s. With no style (k = 1.2) he rushes only when the opponent
   // needs more than 1.2 s, i.e. `of > k * kf`.
   EXPECT_TRUE(pes::PesKeeperRushRaceWins(1.0f, 2.0f, false, 1.2f, k));

@@ -13,6 +13,7 @@
 #include "onthepitch/pespenaltyscatter.hpp"
 #include "onthepitch/pesrandom.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -26,6 +27,7 @@ pes::PenaltyScatterConstants Synthetic() {
       .heightRatio = 0.25f, .topRatio = 0.9f, .mmPerUnit = 1000.0f};
   return k;
 }
+const auto k = Synthetic();
 
 // A neutral taker: the two abilities at the ramp's floor, no card, no chip,
 // the charge at the ramp's floor, and the aim point in the middle of the goal.
@@ -45,7 +47,6 @@ pes::RngConstants SyntheticRng() {
 // The accuracy core: Place Kicking x 0.6 + Finishing x 0.4, ramped over
 // 40..99. At the floor q is 0, at the top q is 1.
 TEST(PesPenaltyScatter, TheAccuracyCoreWeightsPlaceKickingAndFinishing) {
-  const auto k = Synthetic();
 
   // Both abilities at the floor: q = 0, so the base is untouched and the
   // charge's term is at its full 0.8.
@@ -69,7 +70,6 @@ TEST(PesPenaltyScatter, TheAccuracyCoreWeightsPlaceKickingAndFinishing) {
 
 // The Penalty Specialist card drops the base scatter from 0.5 to 0.4.
 TEST(PesPenaltyScatter, ThePenaltySpecialistCardTightensTheBase) {
-  const auto k = Synthetic();
   pes::PenaltyScatterInput in = Neutral();
   in.penaltySpecialist = true;
   EXPECT_NEAR(pes::PenaltyScatterRadius(k, in), 0.4f, 1e-5f);
@@ -77,7 +77,6 @@ TEST(PesPenaltyScatter, ThePenaltySpecialistCardTightensTheBase) {
 
 // The chip shot adds 0.4, or 0.2 with Chip Shot Control.
 TEST(PesPenaltyScatter, TheChipShotWidensTheBaseAndControlHalvesIt) {
-  const auto k = Synthetic();
   pes::PenaltyScatterInput in = Neutral();
   in.chip = true;
   EXPECT_NEAR(pes::PenaltyScatterRadius(k, in), 0.5f + 0.4f, 1e-5f);
@@ -89,7 +88,6 @@ TEST(PesPenaltyScatter, TheChipShotWidensTheBaseAndControlHalvesIt) {
 // The charge is the largest single term: 0.8 at the top of its ramp, and the
 // accuracy scales it down by up to 0.3.
 TEST(PesPenaltyScatter, TheChargeIsTheLargestTerm) {
-  const auto k = Synthetic();
   pes::PenaltyScatterInput in = Neutral();
   in.charge = 1.0f;
   EXPECT_NEAR(pes::PenaltyScatterRadius(k, in), 0.5f + 0.8f, 1e-5f);
@@ -102,7 +100,6 @@ TEST(PesPenaltyScatter, TheChargeIsTheLargestTerm) {
 
 // Aiming at the post and aiming high add their own terms.
 TEST(PesPenaltyScatter, AimingAtThePostAndAimingHighAddTheirTerms) {
-  const auto k = Synthetic();
 
   // The lateral ramp runs from the post / 3 = 1.22 to the post * 0.9 = 3.294,
   // so a lateral at the post is at the ramp's top and adds the full 0.15.
@@ -123,7 +120,6 @@ TEST(PesPenaltyScatter, AimingAtThePostAndAimingHighAddTheirTerms) {
 
 // The jitter draws two signed values inside the radius, in millimetres.
 TEST(PesPenaltyScatter, TheJitterStaysInsideTheRadius) {
-  const auto k = Synthetic();
   const auto r = SyntheticRng();
   pes::Random rng(r);
 
@@ -140,7 +136,6 @@ TEST(PesPenaltyScatter, TheJitterStaysInsideTheRadius) {
 // The height's sum is clamped at zero - the ball cannot be aimed below the
 // ground - and the lateral's is not.
 TEST(PesPenaltyScatter, TheHeightIsClampedAtZeroAndTheLateralIsNot) {
-  const auto k = Synthetic();
   const auto r = SyntheticRng();
   pes::Random rng(r);
 
@@ -158,11 +153,7 @@ TEST(PesPenaltyScatter, TheHeightIsClampedAtZeroAndTheLateralIsNot) {
 
 // The install's own bytes: the loader reads the stock values.
 TEST(PesPenaltyScatter, TheInstallCarriesTheStockValues) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
 
   const auto k = pes::LoadPenaltyScatterConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;

@@ -55,6 +55,7 @@ pes::DerivationRules SyntheticRules() {
       .remapFrom = 800, .remapDelta = 7, .remapFrom2 = 820, .remapTo2 = 840};
   return r;
 }
+const pes::DerivationRules r = SyntheticRules();
 
 // One entry as the tests state it: its list, its player id (nullopt: generic), its clips and sub.
 struct Row {
@@ -184,7 +185,6 @@ TEST(DerivationPlayerWalk, PlayerZeroMatchesEveryEntryByMotionOnly) {
 }
 
 TEST(DerivationPlayerWalk, TheTailRewritesItsTwoCardsOverTheListResult) {
-  const pes::DerivationRules r = SyntheticRules();
   // The list says 999 for the tail's cards; the tail still rewrites them.
   const auto t = Table({{2, r.tailIdA, r.freeKickIdle, 999, 0}, {1, r.tailIdB, r.curvePlacekick, 999, 0}});
   EXPECT_EQ(pes::DerivePlayerMotion(t, r.tailIdA, r.freeKickIdle, r.freeKickKind), r.freeKickIdle + r.beckham2002Offset);
@@ -219,7 +219,6 @@ TEST(DerivationGenericWalk, IgnoresEntriesThatNameAPlayer) {
 // ---------------------------------------------------------------------------------------------
 
 TEST(DerivationLongKick, TheBeckhamBranchNeedsAListedCardACurvePickAFlagClearAndTheAnimeVariant) {
-  const pes::DerivationRules r = SyntheticRules();
   const pes::DerivationTable t = Table({}, r);
   for (int card : r.beckhamIds)
     EXPECT_EQ(pes::SelectLongKickClip(t, Kick(r, card, r.curve)), r.curveBeckham2002) << "card " << card;
@@ -235,7 +234,6 @@ TEST(DerivationLongKick, TheBeckhamBranchNeedsAListedCardACurvePickAFlagClearAnd
 }
 
 TEST(DerivationLongKick, ASubstitutableClipTakesThePlayerWalkThenTheGenericWalk) {
-  const pes::DerivationRules r = SyntheticRules();
   // Player 42 has its own row for 600; the generic row for 600 answers to stat 4 (sub 5 minus one).
   const auto t = Table({{3, 42, 600, 650, 0}, {1, std::nullopt, 600, 660, 5}}, r);
   EXPECT_EQ(pes::SelectLongKickClip(t, Kick(r, 42, 600, false, true, 4)), 650) << "the player walk wins";
@@ -245,7 +243,6 @@ TEST(DerivationLongKick, ASubstitutableClipTakesThePlayerWalkThenTheGenericWalk)
 }
 
 TEST(DerivationLongKick, TheCurveWalksTheGenericListAsThePlacekick) {
-  const pes::DerivationRules r = SyntheticRules();
   // Only the placekick has a generic row here. The curve is looked up as the placekick, so the
   // curve's pick answers with it.
   const auto t = Table({{1, std::nullopt, r.curvePlacekick, 515, 4}}, r);
@@ -253,13 +250,11 @@ TEST(DerivationLongKick, TheCurveWalksTheGenericListAsThePlacekick) {
 }
 
 TEST(DerivationLongKick, TheCurveReturnsToItselfWhenThePlacekickWalkFindsNothing) {
-  const pes::DerivationRules r = SyntheticRules();
   const auto t = Table({}, r);
   EXPECT_EQ(pes::SelectLongKickClip(t, Kick(r, 43, r.curve, false, true, 3)), r.curve);
 }
 
 TEST(DerivationLongKick, TheRemapsRewriteTheirClipsWhateverTheWalksSaid) {
-  const pes::DerivationRules r = SyntheticRules();
   const auto t = Table({{3, 44, 600, r.remapFrom, 0}}, r);
   EXPECT_EQ(pes::SelectLongKickClip(t, Kick(r, 44, r.remapFrom)), r.remapFrom + r.remapDelta);
   EXPECT_EQ(pes::SelectLongKickClip(t, Kick(r, 44, r.remapFrom2)), r.remapTo2);

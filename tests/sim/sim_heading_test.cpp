@@ -29,19 +29,7 @@ constexpr int MATCH_MINUTES = 5;
 constexpr float kPaceMps = walkVelocity;  // a walking movement across the pitch
 constexpr float kLiftMps = 1.0f;          // a height in the movement
 
-const pesrig::Rig* SharedRig() {
-  static std::optional<pesrig::Rig> rig;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    const char* root = std::getenv("PES21_ROOT");
-    if (!root) return nullptr;
-    pes::PesVfs vfs;
-    std::string err;
-    if (vfs.Mount(root, &err)) rig = pesrig::BuildRig(vfs, &err);
-  }
-  return rig ? &*rig : nullptr;
-}
+using pestest::SharedRig;
 
 // The fixture match, with the player skeleton and the match constants read from the
 // PES install. `match` stays null without one, and the test skips.

@@ -9,6 +9,7 @@
 
 #include "onthepitch/pesattrs.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -30,6 +31,7 @@ RatingTable SyntheticTable() {
   t.rows[33].t[0] = 5.0f;
   return t;
 }
+const RatingTable t = SyntheticTable();
 
 // FNV-1a 64 over the four bytes, written out here (not shared with the code under test).
 uint64_t Fnv1a64(const uint8_t bytes[4]) {
@@ -64,14 +66,12 @@ GuardedWordSet MakeSet(uint32_t ring2, int32_t f, uint32_t index, bool goodHash)
 // ---- FUN_140A603C0 -------------------------------------------------------------
 
 TEST(PesAttrsRating, ZeroBandReturnsTheFirstValue) {
-  const RatingTable t = SyntheticTable();
   EXPECT_FLOAT_EQ(pes::attrs::RatingCurve(t, 0, 0), 0.0f);
   EXPECT_FLOAT_EQ(pes::attrs::RatingCurve(t, -250, 0), 0.0f);  // q < 0 clamps to band 0
   EXPECT_FLOAT_EQ(pes::attrs::RatingCurve(t, -50, 0), 0.0f);
 }
 
 TEST(PesAttrsRating, FlaggedRowInterpolatesBetweenBands) {
-  const RatingTable t = SyntheticTable();
   // 250: q = 2, r = 50: halfway between T[2] = 20 and T[3] = 30.
   EXPECT_FLOAT_EQ(pes::attrs::RatingCurve(t, 250, 0), 25.0f);
   // 199: q = 1, r = 99: 10 + 10 * 0.99.
@@ -81,14 +81,12 @@ TEST(PesAttrsRating, FlaggedRowInterpolatesBetweenBands) {
 }
 
 TEST(PesAttrsRating, UnflaggedRowAndTopBandDoNotInterpolate) {
-  const RatingTable t = SyntheticTable();
   EXPECT_FLOAT_EQ(pes::attrs::RatingCurve(t, 250, 1), 20.0f);  // flag clear
   EXPECT_FLOAT_EQ(pes::attrs::RatingCurve(t, 650, 0), 60.0f);  // q clamps to 6: no interpolation
   EXPECT_FLOAT_EQ(pes::attrs::RatingCurve(t, 1200, 0), 60.0f);
 }
 
 TEST(PesAttrsRating, RowsAboveThirtyThreeReadZeroAndRow33UsesItsFirstValue) {
-  const RatingTable t = SyntheticTable();
   EXPECT_FLOAT_EQ(pes::attrs::RatingCurve(t, 250, 34), 0.0f);
   EXPECT_FLOAT_EQ(pes::attrs::RatingCurve(t, 120, 33), 12.0f);  // q = 1, flagged, r = 20: 10 + 0.2 * 10
   EXPECT_FLOAT_EQ(pes::attrs::RatingCurve(t, 0, 33), 5.0f);
@@ -146,11 +144,7 @@ TEST(PesAttrsGuardedWord, MismatchedHashIsTheTamperStatus) {
 // ---- the install table ----------------------------------------------------------
 
 TEST(PesAttrsInstall, LoadsTheRatingTableOfThirtyFourRows) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the rating table comes from the install";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set: the rating table comes from the install");
   auto table = pes::attrs::LoadRatingTable(*exe, &err);
   ASSERT_TRUE(table.has_value()) << err;
   EXPECT_EQ(table->rows.size(), static_cast<size_t>(pes::attrs::kRatingRows));

@@ -20,7 +20,7 @@
 #include "onthepitch/teamAIcontroller.hpp"
 #include "pes/exe.hpp"
 #include "pes/vfs.hpp"
-#include "pes_match_constants.hpp"
+#include "pes_fixture_match.hpp"
 #include "pes_synthetic_ball.hpp"
 #include "rig/rig.hpp"
 #include "simcontext.hpp"
@@ -62,52 +62,10 @@ double RecordMs(double records) { return records * 1000.0 / 54.0; }
 // MatchData reads the fixture database; the player skeleton comes from the user's
 // install.
 
-constexpr int kHomeTeam = 1, kAwayTeam = 2;
-constexpr unsigned int kSeed = 1000;
-
-// Loaded once and kept: the database outlives the test that installed it, so a
-// later test cannot find a dangling global.
-blunted::Database* SharedDb() {
-  static blunted::Database db;
-  static bool loaded = false;
-  if (!loaded) {
-    loaded = true;
-    if (!db.LoadSqlScript(GF_SOURCE_DIR "/assets/fixtures/teams.sql")) return nullptr;
-  }
-  return &db;
-}
-
-const pesrig::Rig* SharedRig() {
-  static std::optional<pesrig::Rig> rig;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    const char* root = std::getenv("PES21_ROOT");
-    if (!root) return nullptr;
-    pes::PesVfs vfs;
-    std::string err;
-    if (vfs.Mount(root, &err)) rig = pesrig::BuildRig(vfs, &err);
-  }
-  return rig ? &*rig : nullptr;
-}
-
-std::unique_ptr<Match> MakeMatch() {
-  MatchSetup setup{.homeTeamDbId = kHomeTeam, .awayTeamDbId = kAwayTeam, .seed = kSeed, .durationMinutes = 5,
-      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
-  if (!pestest::FillMissingPesConstants(&setup)) return nullptr;
-  return std::unique_ptr<Match>(
-      new Match(new MatchData(kHomeTeam, kAwayTeam), setup, Properties()));
-}
+using pestest::SharedDb;
+using pestest::SharedRig;
 
 // Builds the match the three install-backed tests below run on.
-#define REQUIRE_PES_MATCH()                                                              \
-  if (!SharedRig()) GTEST_SKIP() << "PES21_ROOT not set: the player skeleton comes from PES"; \
-  blunted::Database* db = SharedDb();                                                    \
-  ASSERT_TRUE(db) << "assets/fixtures/teams.sql";                                        \
-  SetDB(db);                                                                             \
-  std::unique_ptr<Match> match = MakeMatch();                                             \
-  if (!match) GTEST_SKIP() << "PES2021.exe: the match constants are unavailable"
-
 
 }  // namespace
 
@@ -280,7 +238,7 @@ TEST(PesA1MatchData, TheClocksAdvanceByTheSimTick) {
 // --- the sim's clock, live ball and AI reads on a real match ---------------
 
 TEST(PesA1Sim, EveryGateCountsPesLogicFrames) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   EXPECT_EQ(match->GetSimFrame(), 0ul);
   EXPECT_TRUE(match->IsFrameSecond()) << "frame 0 opens a frame-second, as t = 0 did";
   for (unsigned long frame = 1; frame <= 3 * Match::kFramesPerSecond; ++frame) {
@@ -299,7 +257,7 @@ TEST(PesA1Sim, RandomInfoIsRepublishedOnEveryLogicFrame) {
   // report 3.15: the callback 0x14041e2b0 runs the producer's update whenever the producer
   // exists, so the record the carrier copies changes from one logic frame to the next. A match
   // that published once would hand the carrier the same value for the whole match.
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   match->Process();
   const float first = match->GetRandomInfo().unit;
   match->Process();
@@ -310,7 +268,7 @@ TEST(PesA1Sim, RandomInfoIsRepublishedOnEveryLogicFrame) {
 }
 
 TEST(PesA1Sim, TheBallIsTheSecondRecordOfTheTrackItWrote) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   Ball* ball = match->GetBall();
   ASSERT_TRUE(ball);
   const Vector3 start(0.0f, 0.11f, 0.0f);
@@ -332,7 +290,7 @@ TEST(PesA1Sim, TheBallIsTheSecondRecordOfTheTrackItWrote) {
 // at B+0x88 + 0x28*k holds the track in PES's axes (x, height, z), and B+0x2948 the velocity. PES's sampler rebuilds the table
 // every tick (docs/re/pes-re-officials-ball.md 5.3).
 TEST(PesA1Sim, TheBallsTrackAndVelocityAreTheWindowsBallRecord) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   Ball* ball = match->GetBall();
   ASSERT_TRUE(ball);
   ball->SetPosition(Vector3(3.0f, 0.5f, 0.25f));  // GF: x, y = PES z, z = the height
@@ -364,7 +322,7 @@ TEST(PesA1Sim, TheBallsTrackAndVelocityAreTheWindowsBallRecord) {
 // The window's B+0x2948 is the ball's only velocity: a write to the record is the ball's movement at once, and a
 // SetMomentum is in the record at once (no second store that a later Process catches up).
 TEST(PesA1Sim, TheBallsVelocityHasNoStoreBesideTheWindow) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   Ball* ball = match->GetBall();
   ASSERT_TRUE(ball);
   match->PesWorldOf().SetBallVelocity(4.0f, 1.5f, -2.0f);  // PES: x, height, z
@@ -382,7 +340,7 @@ TEST(PesA1Sim, TheBallsVelocityHasNoStoreBesideTheWindow) {
 // The event store E is the window's event region at PES's offsets: a routed kind-7 record is in ring 0's slot, its count word
 // is at E+0x1900, and its payload is the newest-event copy at E+0x180698 (FUN_140A3E190(E, 0)).
 TEST(PesA1Sim, TheEventStoreLivesInTheWindowAtPesOffsets) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   pes::PesWorld& world = match->PesWorldOf();
   pes::EventStore store = world.Events();
   const pes::EventRingTable table{};  // every kind routes to ring 0
@@ -404,7 +362,7 @@ TEST(PesA1Sim, TheEventStoreLivesInTheWindowAtPesOffsets) {
 // Each side's AI record MA is written every tick: the ball copy is the ball's record 0, and the lane lists are the score
 // rows' entries (slot id u32, value f32, a team's 11 entries at +0x58 per team).
 TEST(PesA1Sim, TheTeamAisRecordMaIsWrittenEachTickFromTheBallAndTheRows) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   match->StartPlay();
   for (int i = 0; i < 3; ++i) match->Process();
   // A resting ball at a point whose height and lateral differ, so a swapped pair reads differently (GF: x, y = PES z, z = height).
@@ -440,7 +398,7 @@ TEST(PesA1Sim, TheTeamAisRecordMaIsWrittenEachTickFromTheBallAndTheRows) {
 // player's nearest block (MA+0x22E4C + 200 slot) is what the team's rows read back. A rows object with a store of its own
 // (the old serialization into MA) reads its own value instead.
 TEST(PesA1Sim, TheScoreRowsAreViewsOverTheWindowsMaBlocks) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   match->StartPlay();
   for (int i = 0; i < 3; ++i) match->Process();
   pes::PesWorld& world = match->PesWorldOf();
@@ -457,7 +415,7 @@ TEST(PesA1Sim, TheScoreRowsAreViewsOverTheWindowsMaBlocks) {
 // The Clear unit 0x142109EB0 runs on the window: nothing is stored while the danger byte (imageA+0x31C1) is clear; with it
 // set the unit stores its answer type 5 and a corridor angle over the window's records.
 TEST(PesA1Sim, TheClearUnitRunsOnTheWindowAndAnswersOnlyOnTheDangerByte) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   match->StartPlay();
   for (int i = 0; i < 3; ++i) match->Process();
   pes::PesWorld& world = match->PesWorldOf();
@@ -474,7 +432,7 @@ TEST(PesA1Sim, TheClearUnitRunsOnTheWindowAndAnswersOnlyOnTheDangerByte) {
 // the corridor angle at +8 (kAnswerAngleOffset, 0x142109EB0). A record with the angle at another offset hands the walk's Clear arm
 // (and anything that reads the record) a different heading than the unit computed.
 TEST(PesA1Sim, TheClearRecordGfListsEqualsTheRecordPesClearUnitWrites) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   match->StartPlay();
   for (int i = 0; i < 3; ++i) match->Process();
   pes::PesWorld& world = match->PesWorldOf();
@@ -495,7 +453,7 @@ TEST(PesA1Sim, TheClearRecordGfListsEqualsTheRecordPesClearUnitWrites) {
 
 // MI+0x1198 counts logic frames, one per tick, and is the frame every reader takes (PES 0x140A128E4).
 TEST(PesA1Sim, TheFrameCounterIsTheMatchInfoWordAndCountsTicks) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   const uint32_t before = pes::LoadU32(match->PesWorldOf().MatchInfo(), pes::kMiFrameOffset);
   for (int i = 0; i < 7; ++i) match->Process();
   const uint32_t after = pes::LoadU32(match->PesWorldOf().MatchInfo(), pes::kMiFrameOffset);
@@ -505,7 +463,7 @@ TEST(PesA1Sim, TheFrameCounterIsTheMatchInfoWordAndCountsTicks) {
 
 // The pitch record F at G+0x2AA8: F[k] at +4k, written once from the field constants.
 TEST(PesA1Sim, ThePitchRecordHoldsTheFieldConstants) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   const uint8_t* f = match->PesWorldOf().PitchRecord();
   EXPECT_FLOAT_EQ(pes::LoadF32(f, 0), pesFieldHalfLength);
   EXPECT_FLOAT_EQ(pes::LoadF32(f, 4), pesFieldHalfWidth);
@@ -514,9 +472,8 @@ TEST(PesA1Sim, ThePitchRecordHoldsTheFieldConstants) {
   EXPECT_FLOAT_EQ(pes::LoadF32(f, 17 * 4), pesCircleRadius);
 }
 
-
 TEST(PesA1Sim, TheAiReadsTheBallsRecordAtItsOwnTime) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   Ball* ball = match->GetBall();
   ASSERT_TRUE(ball);
   ball->SetPosition(Vector3(0.0f, 0.11f, 0.0f));
@@ -548,7 +505,7 @@ TEST(PesA1Sim, TheAiReadsTheBallsRecordAtItsOwnTime) {
 // --- the clocks the sim keeps on the tick ----------------------------------
 
 TEST(PesA1Sim, ThePossessionWindowCountsSecondsNotTenMillisecondSteps) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   MatchData* data = match->GetMatchData();
   ASSERT_TRUE(data);
   // The 60-second window holds seconds of possession, so a second of ticks moves
@@ -567,7 +524,7 @@ TEST(PesA1Sim, ThePossessionWindowCountsSecondsNotTenMillisecondSteps) {
 }
 
 TEST(PesA1Sim, TheImageSomeMillisecondsAgoIsThatAgeNotGridStepsOfTen) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   // A snapshot per tick, so entry i of the ring is i ticks old and the milliseconds
   // a read asks for are an age, not a count on a 10 ms grid. The ball is the
   // witness: held still in the air and one metre further along x each tick, so an

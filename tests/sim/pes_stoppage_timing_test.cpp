@@ -34,6 +34,7 @@
 #include "pes/vfs.hpp"
 #include "rig/rig.hpp"
 #include "simcontext.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -44,153 +45,15 @@ constexpr unsigned long kMaxSimTime_ms = 30ul * 60ul * 1000ul;
 
 // The player skeleton comes from the user's PES install, without which a Match
 // cannot be built at all.
-const pesrig::Rig* SharedRig() {
-  static std::optional<pesrig::Rig> rig;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      pes::PesVfs vfs;
-      std::string err;
-      if (vfs.Mount(root, &err)) rig = pesrig::BuildRig(vfs, &err);
-    }
-  }
-  return rig ? &*rig : nullptr;
-}
+using pestest::SharedRig;
 
-const pes::StaminaConstants* SharedStaminaConstants() {
-  static std::optional<pes::StaminaConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      std::string err;
-      if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-        constants = pes::LoadStaminaConstants(*exe, &err);
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
+const pes::CarrierConstants* SharedCarrierConstants() { return pestest::Pointer(pestest::SharedPesMatchConstants().carrier); }
 
-const pes::CarrierConstants* SharedCarrierConstants() {
-  static std::optional<pes::CarrierConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      std::string err;
-      if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-        constants = pes::LoadCarrierConstants(*exe, &err);
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
-
-const pes::StoppageConstants* SharedStoppageConstants() {
-  static std::optional<pes::StoppageConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      std::string err;
-      if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-        constants = pes::LoadStoppageConstants(*exe, &err);
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
-
-const pes::PesClockConstants* SharedClockConstants() {
-  static std::optional<pes::PesClockConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      std::string err;
-      if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-        constants = pes::LoadPesClockConstants(*exe, &err);
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
-
-const pes::PesBallConstants* SharedBallConstants() {
-  static std::optional<pes::PesBallConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      pes::PesVfs vfs;
-      std::string err;
-      if (vfs.Mount(root, &err)) {
-        if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-          constants = pes::LoadPesBallConstants(*exe, vfs, &err);
-      }
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
-
-const pes::JudgeConstants* SharedJudgeConstants() {
-  static std::optional<pes::JudgeConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      std::string err;
-      if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-        constants = pes::LoadJudgeConstants(*exe, &err);
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
-
-const pes::RngConstants* SharedRngConstants() {
-  static std::optional<pes::RngConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      std::string err;
-      if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-        constants = pes::LoadRngConstants(*exe, &err);
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
-
-const pes::KeeperConstants* SharedKeeperConstants() {
-  static std::optional<pes::KeeperConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      std::string err;
-      if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-        constants = pes::LoadKeeperConstants(*exe, &err);
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
+const pes::StoppageConstants* SharedStoppageConstants() { return pestest::Pointer(pestest::SharedPesMatchConstants().stoppage); }
 
 // PES 2021's set-piece taker wait (docs/re/pes-re-setpiece-choreography.md 9
 // item 2): the corner/free-kick/penalty gates read from the exe.
-const pes::SetPieceTakerConstants* SharedSetPieceTakerConstants() {
-  static std::optional<pes::SetPieceTakerConstants> constants;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      pes::PesVfs vfs;
-      std::string err;
-      if (vfs.Mount(root, &err)) {
-        if (auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err))
-          constants = pes::LoadSetPieceTakerConstants(vfs, *exe, &err);
-      }
-    }
-  }
-  return constants ? &*constants : nullptr;
-}
+const pes::SetPieceTakerConstants* SharedSetPieceTakerConstants() { return pestest::Pointer(pestest::SharedPesMatchConstants().setPieceTaker); }
 
 #define REQUIRE_RIG()                                                                    \
   if (!SharedRig()) GTEST_SKIP() << "PES21_ROOT not set: the player skeleton comes from PES"; \
@@ -217,6 +80,7 @@ pes::StoppageConstants Synthetic() {
   k.sceneGate_s = 3.0f;
   return k;
 }
+const auto k = Synthetic();
 
 constexpr int kFoulHoldKind = 1;
 constexpr int kOutOfPlayHoldKind = 5;
@@ -224,20 +88,17 @@ constexpr int kOutOfPlayHoldKind = 5;
 }  // namespace
 
 TEST(PesStoppageTiming, AFoulHoldsFiveSeconds) {
-  const auto k = Synthetic();
   // docs/re/pes-re-foul-choreography.md 9.2: 272 live frames = 5.04 s, no scene.
   EXPECT_EQ(FoulSequence::HoldEndsAt_ms(0, k, false, kFoulHoldKind) - 0, 5000u);
 }
 
 TEST(PesStoppageTiming, AnOutOfPlayStopHoldsTwentyFiveHundredths) {
-  const auto k = Synthetic();
   // 9.3: live 135-140 frames = 2.5 s for every 0xb stop, offside included.
   EXPECT_EQ(FoulSequence::HoldEndsAt_ms(0, k, false, kOutOfPlayHoldKind) - 0, 2500);
   EXPECT_EQ(FoulSequence::HoldEndsAt_ms(0, k, true, kOutOfPlayHoldKind) - 0, 5000);
 }
 
 TEST(PesStoppageTiming, APlayerDownAddsTwentyFiveHundredths) {
-  const auto k = Synthetic();
   // 9.3: base + 2.5 s (0x14259bde4) while FUN_1404441d0 reports a man down.
   const unsigned long upright = FoulSequence::HoldEndsAt_ms(0, k, false, kOutOfPlayHoldKind);
   const unsigned long down = FoulSequence::HoldEndsAt_ms(0, k, true, kOutOfPlayHoldKind);
@@ -245,7 +106,6 @@ TEST(PesStoppageTiming, APlayerDownAddsTwentyFiveHundredths) {
 }
 
 TEST(PesStoppageTiming, TheWholeBracketMatchesTheLiveStop) {
-  const auto k = Synthetic();
   // 9.6's measured ordinary foul: stop -> armed 407 frames = 7.54 s, of which
   // the hold is 272, the wipe + UI 16, the teleport 40, the fade-in 59 and the
   // tail 18. GF models hold (5.0 s) + wipe (0.1 s) as the prepare, and keeps
@@ -259,7 +119,6 @@ TEST(PesStoppageTiming, TheWholeBracketMatchesTheLiveStop) {
 }
 
 TEST(PesStoppageTiming, OffsideHoldsTwentyFiveHundredthsNotPesSevenSeconds) {
-  const auto k = Synthetic();
   // 9.9 killed "offside hold = 3.0 s": 3.0 s is only for `MI+0x1588 == 1`,
   // which this engine never produces. The measured 275-frame offside stop is
   // a 2.5 s hold plus the restart tail, not the seven seconds GF ran.
@@ -269,14 +128,12 @@ TEST(PesStoppageTiming, OffsideHoldsTwentyFiveHundredthsNotPesSevenSeconds) {
 }
 
 TEST(PesStoppageTiming, AScenceGateIsThreeSeconds) {
-  const auto k = Synthetic();
   // 9.2: `fps*3/env+0x5c` frames, the 3x compiled into address arithmetic.
   EXPECT_NEAR(k.sceneGate_s, 3.0f, 1e-6);
   EXPECT_NEAR(std::sqrt(k.judgeApproachSq_m2), 4.0f, 1e-5);
 }
 
 TEST(PesStoppageTiming, ScheduleIsSelfConsistent) {
-  const auto k = Synthetic();
   EXPECT_TRUE(FoulSequence::ScheduleIsConsistent());
   EXPECT_GT(FoulSequence::RestartPrepareAt_ms(0, k, false, kFoulHoldKind),
             FoulSequence::HoldEndsAt_ms(0, k, false, kFoulHoldKind));
@@ -288,11 +145,7 @@ TEST(PesStoppageTiming, ScheduleIsSelfConsistent) {
 // relations rather than transcribed numbers, so a different build of the game
 // (different speeds) is caught by its own arithmetic instead of a pin.
 TEST(PesStoppageInstall, LoadsFromTheExe) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadStoppageConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   // A foul holds longer than an out-of-play stop (5.0 vs 2.5 s).
@@ -334,15 +187,6 @@ std::vector<Stop> MeasureStops(int minutes) {
   setup.durationMinutes = minutes;
   setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
   setup.rig = SharedRig();
-  setup.pesClockConstants = SharedClockConstants();
-  setup.pesBallConstants = SharedBallConstants();
-  setup.pesJudgeConstants = SharedJudgeConstants();
-  setup.pesRngConstants = SharedRngConstants();
-  setup.pesKeeperConstants = SharedKeeperConstants();
-  setup.pesSetPieceTakerConstants = SharedSetPieceTakerConstants();
-  setup.pesStoppageConstants = SharedStoppageConstants();
-  setup.pesCarrierConstants = SharedCarrierConstants();
-  setup.pesStaminaConstants = SharedStaminaConstants();
 
   pestest::FillMissingPesConstants(&setup);
   Match match(new MatchData(HOME_TEAM, AWAY_TEAM), setup, Properties());

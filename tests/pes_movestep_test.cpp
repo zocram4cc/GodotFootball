@@ -18,6 +18,7 @@
 #include "pes/uniform.hpp"
 #include "pes/vfs.hpp"
 #include "pes_movestep_request.hpp"
+#include "pes_install.hpp"
 
 using namespace pes::moveword;
 using namespace pestest;
@@ -92,11 +93,7 @@ TEST(TurnPlayback, AddsTheSquaredAbilityAndTheScaleTermToTheBase) {
 }
 
 TEST(PlaybackInstall, LoadsTheExeConstantsWithTheirRelations) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto k = pes::LoadPlaybackConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   EXPECT_LT(k->gLow, k->gHigh);
@@ -148,10 +145,10 @@ pes::SpeedClassConstants SyntheticSpeed() {
   for (int i = 0; i <= 512; ++i) k.sinQuarter[i] = float(std::sin(i * kHalfPi / 512.0));
   return k;
 }
+const auto k = SyntheticSpeed();
 }  // namespace
 
 TEST(TableSinDeg, IsSineOverTheFullTurnWithTheSignOfTheHalfTurn) {
-  const auto k = SyntheticSpeed();
   EXPECT_NEAR(pes::TableSinDeg(30.0f, 1.0f, k), 0.5f, 1e-3f);
   EXPECT_NEAR(pes::TableSinDeg(150.0f, 1.0f, k), 0.5f, 1e-3f);
   EXPECT_NEAR(pes::TableSinDeg(200.0f, 1.0f, k), -0.342f, 1e-3f);
@@ -160,7 +157,6 @@ TEST(TableSinDeg, IsSineOverTheFullTurnWithTheSignOfTheHalfTurn) {
 }
 
 TEST(WrapHalfTurn, FoldsAnAngleDifferenceIntoMinusHalfToHalfTurn) {
-  const auto k = SyntheticSpeed();
   EXPECT_FLOAT_EQ(pes::WrapHalfTurn(190.0f, k), -170.0f);
   EXPECT_FLOAT_EQ(pes::WrapHalfTurn(-190.0f, k), 170.0f);
   EXPECT_FLOAT_EQ(pes::WrapHalfTurn(45.0f, k), 45.0f);
@@ -168,7 +164,6 @@ TEST(WrapHalfTurn, FoldsAnAngleDifferenceIntoMinusHalfToHalfTurn) {
 }
 
 TEST(SpeedClassOf, ClassifiesTheCosineOfTheTurnAgainstTheBounds) {
-  const auto k = SyntheticSpeed();
   EXPECT_EQ(pes::SpeedClassOf(0.5f, 0.0f, k), 0);
   EXPECT_EQ(pes::SpeedClassOf(1.5f, 0.0f, k), 1);
   EXPECT_EQ(pes::SpeedClassOf(2.5f, 0.0f, k), 2);
@@ -180,7 +175,6 @@ TEST(SpeedClassOf, ClassifiesTheCosineOfTheTurnAgainstTheBounds) {
 }
 
 TEST(SpeedClassBounds, EachBoundBelongsToTheLowerClass) {
-  const auto k = SyntheticSpeed();
   EXPECT_EQ(pes::SpeedClassOf(1.0f, 0.0f, k), 0);  // v == lo0: class 0
   EXPECT_EQ(pes::SpeedClassOf(2.0f, 0.0f, k), 1);  // v == lo1: class 1
   EXPECT_EQ(pes::SpeedClassOf(3.0f, 0.0f, k), 2);  // v == hi0: class 2
@@ -188,11 +182,7 @@ TEST(SpeedClassBounds, EachBoundBelongsToTheLowerClass) {
 }
 
 TEST(SpeedClassInstall, LoadsTheExeTableWithItsRelations) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto k = pes::LoadSpeedClassConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   EXPECT_FLOAT_EQ(k->half, 2.0f * k->quarter);
@@ -236,11 +226,7 @@ TEST(AngleBucket, TheCurrentBucketWidensAndItsNeighbourShrinksByTheHysteresis) {
 }
 
 TEST(AngleBucketInstall, LoadsTheExeWindowsWithTheirRelations) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto k = pes::LoadAngleBucketConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   for (size_t i = 0; i < 11; ++i) {
@@ -262,11 +248,7 @@ TEST(AngleBucketInstall, LoadsTheExeWindowsWithTheirRelations) {
 }
 
 TEST(StepScalarsInstall, LoadsTheGroupCScalarsWithTheirRelations) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto s = pes::LoadStepScalars(*exe, &err);
   ASSERT_TRUE(s.has_value()) << err;
   EXPECT_FLOAT_EQ(s->one, 1.0f);
@@ -281,11 +263,7 @@ TEST(StepScalarsInstall, LoadsTheGroupCScalarsWithTheirRelations) {
 }
 
 TEST(StepTablesInstall, LoadsTheBucketColumnsWithinTheAnimetable) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto t = pes::LoadStepTables(*exe, &err);
   ASSERT_TRUE(t.has_value()) << err;
   for (int column : t->bucketColumn) {
@@ -555,11 +533,7 @@ TEST(SpeedToRate, TheLastRecordTakesTheKindScaleForKindThreeAndSix) {
 }
 
 TEST(SpeedRateInstall, LoadsTheKnotsInPesWalkOrder) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto t = pes::LoadSpeedRateTable(*exe, &err);
   ASSERT_TRUE(t.has_value()) << err;
   for (size_t i = 0; i + 1 < t->record.size(); ++i) {
@@ -589,9 +563,8 @@ RateHost IdleHost() {
 // A request whose stay decision refuses: the facing error is past every bearing gate, so the
 // idle handlers take their issue arm.
 pes::MoveReq StayRefused() {
-  pes::MoveReq req;
-  Set(req, {U(kKind, 0), U(kCommandSpeedClass, 0xffffffffu), F(kFacing, 10.0f), F(kFacingError, 200.0f),
-            F(kDistToTarget, 10.0f)});
+  pes::MoveReq req = Request({U(kKind, 0), U(kCommandSpeedClass, 0xffffffffu), F(kFacing, 10.0f), F(kFacingError, 200.0f),
+                              F(kDistToTarget, 10.0f)});
   return req;
 }
 }  // namespace
@@ -746,9 +719,8 @@ RateHost TurnEntryHost() {
 }
 
 pes::MoveReq TurnEntryReq(uint32_t kind, uint32_t lookBucket, float facing, float lookHeading, float facingError) {
-  pes::MoveReq req;
-  Set(req, {U(kKind, kind), U(kLookBucketAlt, lookBucket), F(kFacing, facing), F(kLookHeading, lookHeading),
-            F(kFacingError, facingError)});
+  pes::MoveReq req = Request({U(kKind, kind), U(kLookBucketAlt, lookBucket), F(kFacing, facing), F(kLookHeading, lookHeading),
+                              F(kFacingError, facingError)});
   return req;
 }
 }  // namespace
@@ -923,8 +895,7 @@ TEST(StayDecision, APreciseCommandGoesToTheRunInsideTheBearingGate) {
   RateHost host = IdleHost();
   host.recordActionA = 0;  // not the 5/5 share branch: the gate is PES's default 112.5 degrees
   host.recordActionB = 0;
-  pes::MoveReq req;
-  Set(req, {U(kCommandSpeedClass, 1), U(kPrecise, 1), F(kDistToTarget, 10.0f), F(kFacingError, 10.0f)});
+  pes::MoveReq req = Request({U(kCommandSpeedClass, 1), U(kPrecise, 1), F(kDistToTarget, 10.0f), F(kFacingError, 10.0f)});
   host.ballBearingDeg = 0.0f;
   host.run.deg1125b = 112.5f;  // PES's installed gate (DAT_1425cb30c); the synthetic angles do not set it
   EXPECT_TRUE(pes::movestep::StayDecision(host, req));
@@ -934,8 +905,7 @@ TEST(StayDecision, APreciseCommandGoesToTheRunInsideTheBearingGate) {
 
 TEST(StayDecision, ANonPreciseCommandGoesToTheRunWhateverTheFacingError) {
   RateHost host = IdleHost();
-  pes::MoveReq req;
-  Set(req, {U(kCommandSpeedClass, 1), U(kPrecise, 0), F(kDistToTarget, 10.0f), F(kFacingError, 200.0f)});
+  pes::MoveReq req = Request({U(kCommandSpeedClass, 1), U(kPrecise, 0), F(kDistToTarget, 10.0f), F(kFacingError, 200.0f)});
   host.ballBearingDeg = 0.0f;
   EXPECT_TRUE(pes::movestep::StayDecision(host, req));
 }
@@ -946,8 +916,7 @@ TEST(StayDecision, ThePresserTwoPointThreeMetresFromTheBallGoesToTheRun) {
   RateHost host = IdleHost();
   host.recordActionA = 0;  // not the 5/5 share branch: the gate is PES's default 112.5 degrees
   host.recordActionB = 0;
-  pes::MoveReq req;
-  Set(req, {U(kCommandSpeedClass, 2), U(kPrecise, 1), F(kDistToTarget, 2.31f), F(kFacingError, 10.0f)});
+  pes::MoveReq req = Request({U(kCommandSpeedClass, 2), U(kPrecise, 1), F(kDistToTarget, 2.31f), F(kFacingError, 10.0f)});
   host.ballBearingDeg = 0.0f;
   host.run.deg1125b = 112.5f;  // PES's installed gate (DAT_1425cb30c); the synthetic angles do not set it
   EXPECT_TRUE(pes::movestep::StayDecision(host, req)) << "10 degrees is inside the 112.5 gate";
@@ -957,8 +926,8 @@ TEST(StayDecision, ThePresserTwoPointThreeMetresFromTheBallGoesToTheRun) {
 // holds goes to the IDLE state; only a go enters the GOTO_RUN entry.
 TEST(Init, AStandingPlayerWhoStaysGoesIdle) {
   RateHost host = IdleHost();
-  pes::MoveReq req;
-  Set(req, {U(kKind, 0), U(kCommandSpeedClass, 0), F(kFacing, 0.0f), F(kFacingError, 0.0f), F(kDistToTarget, 10.0f)});
+  pes::MoveReq req = Request({U(kKind, 0), U(kCommandSpeedClass, 0), F(kFacing, 0.0f), F(kFacingError, 0.0f),
+                              F(kDistToTarget, 10.0f)});
   host.ballBearingDeg = 0.0f;
   pes::movestep::Init(host, req);
   EXPECT_TRUE(req.Flag(kChangeState));
@@ -972,8 +941,7 @@ TEST(SimTail, CopiesTheSlipFacingOnlyWhenTheSlipFlagIsSet) {
     RateHost host = IdleHost();
     host.f0bec = 7.0f;
     pes::MoveStepRecord rec;
-    pes::MoveReq req;
-    Set(req, {F(kSlipAngle, 123.0f), B(kSlipActive, flagged ? 1 : 0)});
+    pes::MoveReq req = Request({F(kSlipAngle, 123.0f), B(kSlipActive, flagged ? 1 : 0)});
     pes::movestep::ApplyTail(rec, host, req, pes::MoveState::kRunTurnRunSlipdown);
     EXPECT_FLOAT_EQ(host.f0bec, flagged ? 123.0f : 7.0f);
   }
@@ -982,8 +950,7 @@ TEST(SimTail, CopiesTheSlipFacingOnlyWhenTheSlipFlagIsSet) {
 TEST(SimTail, CopiesTheRootFacingOnOtherStatesOnlyWhenTheFlagIsSet) {
   RateHost host = IdleHost();
   pes::MoveStepRecord rec;
-  pes::MoveReq req;
-  Set(req, {B(kRootFacing, 0), F(kRootFacingAngle, 300.0f)});
+  pes::MoveReq req = Request({B(kRootFacing, 0), F(kRootFacingAngle, 300.0f)});
   pes::movestep::ApplyTail(rec, host, req, pes::MoveState::kIdle);
   EXPECT_FLOAT_EQ(host.f0bec, 0.0f);
   req.SetByte(kRootFacing, 1);
@@ -1058,11 +1025,7 @@ TEST(IssuedClip, AParametricStyleIsRecordedAsItsBlendGroup) {
 // The style map is PES's own table, read from the install. Every style names a blend group with
 // members, or the viewer has nothing to play for a request that reaches it.
 TEST(ParametricGroupsInstall, EveryStyleNamesABlendGroupWithMembers) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto groups = pes::LoadParametricGroups(*exe, &err);
   ASSERT_TRUE(groups) << err;
   EXPECT_EQ(groups->group[0], pes::LOCOMOTION_BLEND_GROUP);
@@ -1093,11 +1056,7 @@ TEST(MotionStartSeconds, ReturnsTheArmFloatThatTheSwitchNamesAndZeroElsewhere) {
 }
 
 TEST(MotionStartInstall, LoadsTheNineFloatsAndTheSwitchReturnsTheInstallBits) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto k = pes::movestep::LoadMotionStartConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   for (float v : {k->v590d98, k->v592228, k->v565600, k->v588200, k->v598578, k->v5c48a0,
@@ -1134,185 +1093,63 @@ RateHost StyleHost() {
   return host;
 }
 
-pes::MoveReq StyleReq(uint32_t command, float rate) {
-  pes::MoveReq req;
-  Set(req, {U(kCommandId, command), F(kRate, rate)});
-  return req;
-}
-
-int Style(RateHost& host, pes::MoveReq& req, float requested, float rateMax = 1.0f,
-          bool rateHeld = false) {
-  return pes::movestep::LocomotionStyle(host, host.animeState, requested, req, rateMax, rateHeld);
-}
 }  // namespace
 
-TEST(LocomotionStyle, OutOfOpenPlayWithoutTheScriptedSlotIsFifteen) {
-  RateHost host = StyleHost();
-  host.matchPhase = 2;
-  host.scriptedSlotOurs = false;
-  pes::MoveReq req = StyleReq(0, 0.2f);
-  EXPECT_EQ(Style(host, req, 0.2f), 0xf);
-}
-
-TEST(LocomotionStyle, ReplayWithoutTheScriptedSlotIsFifteen) {
-  RateHost host = StyleHost();
-  host.animeState = 0x4a;
-  host.scriptedSlotOurs = false;
-  pes::MoveReq req = StyleReq(0, 0.2f);
-  EXPECT_EQ(Style(host, req, 0.2f), 0xf);
-}
-
-TEST(LocomotionStyle, ReplayWithTheScriptedSlotIsOursHasNoStyle) {
-  RateHost host = StyleHost();
-  host.animeState = 0x4a;
-  pes::MoveReq req = StyleReq(0, 0.2f);
-  EXPECT_EQ(Style(host, req, 0.2f), 0);
-}
-
-TEST(LocomotionStyle, OutOfOpenPlayWithTheScriptedSlotOursKeepsTheLadder) {
-  RateHost host = StyleHost();
-  host.matchPhase = 2;
-  pes::MoveReq req = StyleReq(0, 0.2f);
-  EXPECT_EQ(Style(host, req, 0.2f), 0);
-}
-
-TEST(LocomotionStyle, StaminaBelowTwentyPercentIsThirteen) {
-  RateHost host = StyleHost();
-  host.staminaPct = 19;
-  host.actionIndex = 3;
-  pes::MoveReq req = StyleReq(0, 0.2f);
-  EXPECT_EQ(Style(host, req, 0.2f), 0xd);
-}
-
-TEST(LocomotionStyle, StaminaAtTwentyPercentIsNotTired) {
-  RateHost host = StyleHost();
-  host.staminaPct = 20;
-  host.actionIndex = 3;
-  pes::MoveReq req = StyleReq(0, 0.2f);
-  EXPECT_EQ(Style(host, req, 0.2f), 0);
-}
-
-TEST(LocomotionStyle, StaminaIsOnlyReadForAPlayerOnThePitch) {
-  RateHost host = StyleHost();
-  host.staminaPct = 0;
-  host.actionIndex = 22;
-  pes::MoveReq req = StyleReq(0, 0.2f);
-  EXPECT_EQ(Style(host, req, 0.2f), 0);
-}
-
-TEST(LocomotionStyle, AFastRequestOnAGatedCommandIsTen) {
-  RateHost host = StyleHost();
-  pes::MoveReq req = StyleReq(2, 0.2f);
-  EXPECT_EQ(Style(host, req, 0.5f), 10);
-}
-
-TEST(LocomotionStyle, AHeldRateOnAGatedCommandIsZero) {
-  RateHost host = StyleHost();
-  pes::MoveReq req = StyleReq(2, 0.2f);
-  EXPECT_EQ(Style(host, req, 0.5f, 1.0f, true), 0);
-}
-
-TEST(LocomotionStyle, ARateNearTheCeilingOnAGatedCommandIsZero) {
-  RateHost host = StyleHost();
-  pes::MoveReq req = StyleReq(2, 0.95f);
-  EXPECT_EQ(Style(host, req, 1.0f), 0);
-}
-
-TEST(LocomotionStyle, ARateBetweenTheTwoGatesOnAGatedCommandIsTen) {
-  RateHost host = StyleHost();
-  pes::MoveReq req = StyleReq(2, 0.85f);
-  EXPECT_EQ(Style(host, req, 1.05f), 10);  // 1.05 > 0.85 + 0.15: T1 is false, so the 0.8 gate decides
-}
-
-TEST(LocomotionStyle, AnUnlistedCommandIsZeroWhateverTheRequest) {
-  RateHost host = StyleHost();
-  pes::MoveReq req = StyleReq(0, 0.2f);
-  EXPECT_EQ(Style(host, req, 0.5f), 0);
-}
-
-TEST(LocomotionStyle, DribbleAtTheFeetIsEight) {
-  RateHost host = StyleHost();
-  pes::MoveReq req = StyleReq(5, 0.2f);
-  req.SetByte(kUseClassRate, 1);
-  EXPECT_EQ(Style(host, req, 0.2f), 8);
-}
-
-TEST(LocomotionStyle, DribbleNeedsTheBallInFront) {
-  RateHost host = StyleHost();
-  host.ballSample[18][0] = 1.0f;  // now 90 degrees off the facing
-  host.ballSample[18][2] = 0.0f;
-  pes::MoveReq req = StyleReq(5, 0.2f);
-  req.SetByte(kUseClassRate, 1);
-  EXPECT_EQ(Style(host, req, 0.2f), 0);
-}
-
-TEST(LocomotionStyle, DribbleNeedsTheBallNearby) {
-  RateHost host = StyleHost();
-  host.ballSample[18][2] = 4.0f;
-  pes::MoveReq req = StyleReq(5, 0.2f);
-  req.SetByte(kUseClassRate, 1);
-  EXPECT_EQ(Style(host, req, 0.2f), 0);
-}
-
-TEST(LocomotionStyle, DribbleNeedsTheBallLow) {
-  RateHost host = StyleHost();
-  host.ballSample[18][1] = 1.0f;  // above half the 1.8 m height (index 1 is the height)
-  pes::MoveReq req = StyleReq(5, 0.2f);
-  req.SetByte(kUseClassRate, 1);
-  EXPECT_EQ(Style(host, req, 0.2f), 0);
-}
-
-TEST(LocomotionStyle, DribbleYieldsToABallRunningAlongTheFacing) {
-  RateHost host = StyleHost();
-  host.ballSample[2][2] = 0.1f;  // 0.1 m a tick along z: 19.4 km/h at 54 ticks a second
-  pes::MoveReq req = StyleReq(5, 0.2f);
-  req.SetByte(kUseClassRate, 1);
-  EXPECT_EQ(Style(host, req, 0.2f), 0);
-}
-
-TEST(LocomotionStyle, DribbleTakesAFastBallThatTurnsAway) {
-  RateHost host = StyleHost();
-  host.ballSample[2][2] = 0.1f;
-  host.ballMotionHeadingDeg = 90.0f;
-  pes::MoveReq req = StyleReq(5, 0.2f);
-  req.SetByte(kUseClassRate, 1);
-  EXPECT_EQ(Style(host, req, 0.2f), 8);
-}
-
+// Each row starts from StyleHost, a player standing still with the ball at his feet in open play.
 // PES's dribble gates are magnitudes (FUN_1404583b0 and FUN_14043a020 return fabs): a ball 60 degrees to the far side
 // of the facing is out of the arm, and a fast ball turning 60 degrees to the far side is a turn away that the arm takes.
-TEST(LocomotionStyle, DribbleRefusesABallOnTheFarSideOfTheFacing) {
-  RateHost host = StyleHost();
-  host.ballSample[18][0] = -0.8660254f;  // bearing -60 degrees from the facing
-  host.ballSample[18][2] = 0.5f;
-  pes::MoveReq req = StyleReq(5, 0.2f);
-  req.SetByte(kUseClassRate, 1);
-  EXPECT_EQ(Style(host, req, 0.2f), 0);
-}
-
-TEST(LocomotionStyle, DribbleTakesAFastBallThatTurnsToTheFarSide) {
-  RateHost host = StyleHost();
-  host.ballSample[2][2] = 0.1f;
-  host.ballMotionHeadingDeg = -60.0f;  // 60 degrees to the far side of the facing
-  pes::MoveReq req = StyleReq(5, 0.2f);
-  req.SetByte(kUseClassRate, 1);
-  EXPECT_EQ(Style(host, req, 0.2f), 8);
-}
-
-TEST(LocomotionStyle, DribbleNeedsTheOpenPlayPhase) {
-  RateHost host = StyleHost();
-  host.matchPhase = 2;
-  pes::MoveReq req = StyleReq(5, 0.2f);
-  req.SetByte(kUseClassRate, 1);
-  EXPECT_EQ(Style(host, req, 0.2f), 0);
+TEST(LocomotionStyle, EachArmOfTheLadder) {
+  const auto phase2 = [](RateHost& h) { h.matchPhase = 2; };
+  const auto open = [](RateHost&) {};
+  const struct {
+    const char* name;
+    void (*scene)(RateHost&);
+    uint32_t command;
+    float rate;       // the request's current rate
+    float requested;  // the rate asked for, against a ceiling of 1.0
+    int want;
+    bool rateHeld = false;
+  } kCases[] = {
+      {"out of open play without the scripted slot", [](RateHost& h) { h.matchPhase = 2; h.scriptedSlotOurs = false; }, 0, 0.2f, 0.2f, 0xf},
+      {"a replay without the scripted slot", [](RateHost& h) { h.animeState = 0x4a; h.scriptedSlotOurs = false; }, 0, 0.2f, 0.2f, 0xf},
+      {"a replay with the scripted slot ours has no style", [](RateHost& h) { h.animeState = 0x4a; }, 0, 0.2f, 0.2f, 0},
+      {"out of open play with the scripted slot ours keeps the ladder", phase2, 0, 0.2f, 0.2f, 0},
+      {"stamina below twenty percent", [](RateHost& h) { h.staminaPct = 19; h.actionIndex = 3; }, 0, 0.2f, 0.2f, 0xd},
+      {"stamina at twenty percent is not tired", [](RateHost& h) { h.staminaPct = 20; h.actionIndex = 3; }, 0, 0.2f, 0.2f, 0},
+      {"stamina is only read for a player on the pitch", [](RateHost& h) { h.staminaPct = 0; h.actionIndex = 22; }, 0, 0.2f, 0.2f, 0},
+      {"a fast request on a gated command", open, 2, 0.2f, 0.5f, 10},
+      {"a held rate on a gated command", open, 2, 0.2f, 0.5f, 0, true},
+      {"a rate near the ceiling on a gated command", open, 2, 0.95f, 1.0f, 0},
+      // 1.05 > 0.85 + 0.15: T1 is false, so the 0.8 gate decides
+      {"a rate between the two gates on a gated command", open, 2, 0.85f, 1.05f, 10},
+      {"an unlisted command, whatever the request", open, 0, 0.2f, 0.5f, 0},
+      {"a dribble at the feet", open, 5, 0.2f, 0.2f, 8},
+      // now 90 degrees off the facing
+      {"a dribble needs the ball in front", [](RateHost& h) { h.ballSample[18][0] = 1.0f; h.ballSample[18][2] = 0.0f; }, 5, 0.2f, 0.2f, 0},
+      {"a dribble needs the ball nearby", [](RateHost& h) { h.ballSample[18][2] = 4.0f; }, 5, 0.2f, 0.2f, 0},
+      // above half the 1.8 m height (index 1 is the height)
+      {"a dribble needs the ball low", [](RateHost& h) { h.ballSample[18][1] = 1.0f; }, 5, 0.2f, 0.2f, 0},
+      // 0.1 m a tick along z: 19.4 km/h at 54 ticks a second
+      {"a dribble yields to a ball running along the facing", [](RateHost& h) { h.ballSample[2][2] = 0.1f; }, 5, 0.2f, 0.2f, 0},
+      {"a dribble takes a fast ball that turns away",
+       [](RateHost& h) { h.ballSample[2][2] = 0.1f; h.ballMotionHeadingDeg = 90.0f; }, 5, 0.2f, 0.2f, 8},
+      // bearing -60 degrees from the facing
+      {"a dribble refuses a ball on the far side of the facing",
+       [](RateHost& h) { h.ballSample[18][0] = -0.8660254f; h.ballSample[18][2] = 0.5f; }, 5, 0.2f, 0.2f, 0},
+      {"a dribble takes a fast ball that turns to the far side",
+       [](RateHost& h) { h.ballSample[2][2] = 0.1f; h.ballMotionHeadingDeg = -60.0f; }, 5, 0.2f, 0.2f, 8},
+      {"a dribble needs the open-play phase", phase2, 5, 0.2f, 0.2f, 0},
+  };
+  for (const auto& c : kCases) {
+    RateHost host = StyleHost();
+    c.scene(host);
+    pes::MoveReq req = Request({U(kCommandId, c.command), F(kRate, c.rate), B(kUseClassRate, c.command == 5 ? 1 : 0)});
+    EXPECT_EQ(pes::movestep::LocomotionStyle(host, host.animeState, c.requested, req, 1.0f, c.rateHeld), c.want) << c.name;
+  }
 }
 
 TEST(StyleConstantsInstall, LoadsTheExeScalarsWithTheirRelations) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto k = pes::LoadStyleConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   EXPECT_LT(k->rate0p825, k->rate0p895);
@@ -1345,8 +1182,7 @@ RateHost DriftHost() {
 
 // The drift on a request with the playback at 1 and no look delta.
 pes::MoveReq DriftReq(float x, float z) {
-  pes::MoveReq req;
-  Set(req, {F(kPlaybackDefault, 1.0f), F(kDriftX, x), F(kDriftZ, z)});
+  pes::MoveReq req = Request({F(kPlaybackDefault, 1.0f), F(kDriftX, x), F(kDriftZ, z)});
   return req;
 }
 }  // namespace
@@ -1406,11 +1242,7 @@ TEST(LateralDamping, AJostleStyleIsNotTheDriftCase) {
 }
 
 TEST(DampingConstantsInstall, LoadsTheExeScalarsInTheirOrder) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto k = pes::LoadDampingConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   EXPECT_LT(k->rateGate, k->rateCap);
@@ -1430,11 +1262,7 @@ TEST(LateralDamping, ElseBranchClearsADriftUnderTheTwoAndAHalfMetreBound) {
 TEST(DampingRecordInstall, ReadsTheFreemoveRecordByNameFromTheInstall) {
   // The record is read by its table name, as on disk (pes-re-a3helpers.md addendum item 2):
   // the loader's output equals a hand recompute from the same raw record.
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT unset");
   auto rec = pes::LoadDampingRecord(vfs, &err);
   ASSERT_TRUE(rec.has_value()) << err;
   auto blob = vfs.Read("common/match/constant/constant_player.bin", &err);
@@ -1456,11 +1284,7 @@ TEST(DampingRecordInstall, ReadsTheFreemoveBoundsFromThePlausibleBlock) {
   // record's +0x20 block holds the only plausible bounds, {20.0, 18.0, 67.5} in stock
   // dt18_all.cpk (the 4cc mod reads {42.0, 18.0, 69.5}). The loader reads that block
   // from the VFS winner's record by name, so this recomputes it from the same record.
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT unset");
   auto rec = pes::LoadDampingRecord(vfs, &err);
   ASSERT_TRUE(rec.has_value()) << err;
   auto blob = vfs.Read("common/match/constant/constant_player.bin", &err);
@@ -1492,132 +1316,63 @@ RateHost RampHost() {
 }
 
 pes::MoveReq RampReq(float rate) {
-  pes::MoveReq req;
-  Set(req, {F(kRate, rate), F(kDesiredSpeedKmh, 40.0f)});
+  pes::MoveReq req = Request({F(kRate, rate), F(kDesiredSpeedKmh, 40.0f)});
   return req;
 }
 }  // namespace
 
-TEST(AccelerationRamp, FreeOwnerOutsideTheListAimsAtTheFreeFactor) {
-  // Branch (b): an own slot above 21 takes F = 0.93.
-  RateHost host = RampHost();
-  host.actionIndex = 22;
-  pes::MoveReq req = RampReq(0.928f);
-  pes::movestep::AccelerationRamp(host, req);
-  EXPECT_NEAR(req.F(kRate), 0.93f, 1e-5f);
-}
-
-TEST(AccelerationRamp, TheSideKeeperAimsAtTheCeiling) {
-  // Branch (a): the keeper takes no factor, so the target is the ceiling.
-  RateHost host = RampHost();
-  host.team.keeper[0] = true;
-  pes::MoveReq req = RampReq(0.998f);
-  pes::movestep::AccelerationRamp(host, req);
-  EXPECT_NEAR(req.F(kRate), 1.0f, 1e-5f);
-}
-
-TEST(AccelerationRamp, TheReplayActionAimsAtTheCeiling) {
-  // Branch (a): the replay action (anime state 0x4a) takes no factor.
-  RateHost host = RampHost();
-  host.animeState = 0x4a;
-  pes::MoveReq req = RampReq(0.998f);
-  pes::movestep::AccelerationRamp(host, req);
-  EXPECT_NEAR(req.F(kRate), 1.0f, 1e-5f);
-}
-
-TEST(AccelerationRamp, ASpecialRoleTakesTheReserveFactor) {
-  // Branch (c): the carrier with a reserve of 50 %, whose weight is (80 - 50) / 60 = 0.5: F = 1 - 0.04 * 0.5.
-  RateHost host = RampHost();
-  host.staminaPct = 50;
-  host.team.carries[0] = true;
-  pes::MoveReq req = RampReq(0.978f);
-  pes::movestep::AccelerationRamp(host, req);
-  EXPECT_NEAR(req.F(kRate), 0.98f, 1e-5f);
-}
-
-TEST(AccelerationRamp, AFreeOwnerTakesTheDribbleFactor) {
-  // Branch (d): no latch and DA 60, whose weight is (65 - 60) / 10 = 0.5, with a full reserve:
-  // F = 0.93 - 0.05 * 0.5.
-  RateHost host = RampHost();
-  host.team.da[0] = 60;
-  pes::MoveReq req = RampReq(0.903f);
-  pes::movestep::AccelerationRamp(host, req);
-  EXPECT_NEAR(req.F(kRate), 0.905f, 1e-5f);
-}
-
-TEST(AccelerationRamp, ALatchedOwnerTakesTheLatchFactor) {
-  // Branch (e): the possession latch with a reserve of 50 %: F = 0.93 - 0.03 * 0.5.
-  RateHost host = RampHost();
-  host.staminaPct = 50;
-  host.team.latched[0] = true;
-  pes::MoveReq req = RampReq(0.913f);
-  pes::movestep::AccelerationRamp(host, req);
-  EXPECT_NEAR(req.F(kRate), 0.915f, 1e-5f);
-}
-
-TEST(AccelerationRamp, AnOpponentRightAheadCapsTheTargetAtTheProximityFactor) {
-  // The cap: PC 90 against 50 gives THR = 0.7 + 0.2 * 40 / 49, about 0.863; the opponent is 0.5 m
-  // ahead and the turn to him is 0, so the requested 1.0 is cut by 0.2 to 0.8, under the 0.88 factor.
-  RateHost host = RampHost();
-  host.team.nearest = 5;
-  host.team.pc[0] = 50;
-  host.team.pc[5] = 90;
-  host.team.position[5] = {0.0f, 0.5f, 0.0f};
-  pes::MoveReq req = RampReq(0.798f);
-  req.SetByte(kStyle, 6);
-  pes::movestep::AccelerationRamp(host, req);
-  EXPECT_NEAR(req.F(kRate), 0.8f, 1e-5f);
-}
-
-TEST(AccelerationRamp, AnOpponentOutsideTheActionRecordDoesNotCap) {
-  // The same opponent with the action record's bit 27 clear: the cap is skipped, the target is 0.88.
-  RateHost host = RampHost();
-  host.team.nearest = 5;
-  host.team.pc[0] = 50;
-  host.team.pc[5] = 90;
-  host.team.position[5] = {0.0f, 0.5f, 0.0f};
-  host.team.actionBit27 = false;
-  pes::MoveReq req = RampReq(0.878f);
-  req.SetByte(kStyle, 6);
-  pes::movestep::AccelerationRamp(host, req);
-  EXPECT_NEAR(req.F(kRate), 0.88f, 1e-5f);
-}
-
-TEST(AccelerationRamp, ATurnOfNinetyDegreesHalvesAFastTarget) {
+TEST(AccelerationRamp, EachBranchAimsAtItsTargetAndClimbsAtItsSlope) {
+  constexpr float kTick = 1.0f / 54.0f;
+  const auto plain = [](RateHost&, pes::MoveReq&) {};
   // The turn slow: a 90 degree turn gives a = 1, so 1.0 falls to 0.5 + 0 * 0.5 = 0.5.
-  RateHost host = RampHost();
-  pes::MoveReq req = RampReq(0.498f);
-  req.SetF(kLookDelta, 90.0f);
-  pes::movestep::AccelerationRamp(host, req);
-  EXPECT_NEAR(req.F(kRate), 0.5f, 1e-5f);
-}
-
-TEST(AccelerationRamp, ClimbsAtTheAccelerationSlopeAboveSixTenths) {
-  // Acceleration 99 gives a = 1, so the slope is (1.0 - 0.6) / (1.9 - 0.15) per second: one tick is
-  // slope / 54 of rate.
-  RateHost host = RampHost();
-  host.team.accel[0] = 99;
-  pes::MoveReq req = RampReq(0.7f);
-  pes::movestep::AccelerationRamp(host, req);
-  EXPECT_NEAR(req.F(kRate), 0.7f + (1.0f / 54.0f) * (1.0f - 0.6f) / (1.9f - 0.15f),
-              1e-5f);
-}
-
-TEST(AccelerationRamp, FallsAtTheDecelerationSlope) {
-  // Decelerating from 0.9 to 0.5 at a = 0: the slope is 1 / 1.25 per second.
-  RateHost host = RampHost();
-  pes::MoveReq req = RampReq(0.9f);
-  req.SetF(kLookDelta, 90.0f);  // the turn brings the target to 0.5
-  pes::movestep::AccelerationRamp(host, req);
-  EXPECT_NEAR(req.F(kRate), 0.9f - (1.0f / 54.0f) / 1.25f, 1e-5f);
-}
-
-TEST(AccelerationRamp, ClimbsAtTheSlowerSlopeBelowSixTenths) {
-  // Below 0.6 at a = 0 the slope is 1 / 1.4 per second.
-  RateHost host = RampHost();
-  pes::MoveReq req = RampReq(0.3f);
-  pes::movestep::AccelerationRamp(host, req);
-  EXPECT_NEAR(req.F(kRate), 0.3f + (1.0f / 54.0f) / 1.4f, 1e-5f);
+  const auto turn90 = [](RateHost&, pes::MoveReq& r) { r.SetF(kLookDelta, 90.0f); };
+  // PC 90 against 50 gives THR = 0.7 + 0.2 * 40 / 49, about 0.863; the opponent is 0.5 m ahead, the turn to him 0.
+  static const auto opponentAhead = [](RateHost& h, pes::MoveReq& r) {
+    h.team.nearest = 5;
+    h.team.pc[0] = 50;
+    h.team.pc[5] = 90;
+    h.team.position[5] = {0.0f, 0.5f, 0.0f};
+    r.SetByte(kStyle, 6);
+  };
+  const struct {
+    const char* name;
+    void (*scene)(RateHost&, pes::MoveReq&);
+    float rate, want;
+  } kCases[] = {
+      // Branch (b): an own slot above 21 takes F = 0.93.
+      {"a free owner outside the list aims at the free factor", [](RateHost& h, pes::MoveReq&) { h.actionIndex = 22; }, 0.928f, 0.93f},
+      // Branch (a): the keeper takes no factor, so the target is the ceiling; nor does the replay action (anime state 0x4a).
+      {"the side's keeper aims at the ceiling", [](RateHost& h, pes::MoveReq&) { h.team.keeper[0] = true; }, 0.998f, 1.0f},
+      {"the replay action aims at the ceiling", [](RateHost& h, pes::MoveReq&) { h.animeState = 0x4a; }, 0.998f, 1.0f},
+      // Branch (c): the carrier with a reserve of 50 %, whose weight is (80 - 50) / 60 = 0.5: F = 1 - 0.04 * 0.5.
+      {"a special role takes the reserve factor",
+       [](RateHost& h, pes::MoveReq&) { h.staminaPct = 50; h.team.carries[0] = true; }, 0.978f, 0.98f},
+      // Branch (d): no latch and DA 60, whose weight is (65 - 60) / 10 = 0.5, with a full reserve: F = 0.93 - 0.05 * 0.5.
+      {"a free owner takes the dribble factor", [](RateHost& h, pes::MoveReq&) { h.team.da[0] = 60; }, 0.903f, 0.905f},
+      // Branch (e): the possession latch with a reserve of 50 %: F = 0.93 - 0.03 * 0.5.
+      {"a latched owner takes the latch factor",
+       [](RateHost& h, pes::MoveReq&) { h.staminaPct = 50; h.team.latched[0] = true; }, 0.913f, 0.915f},
+      // The cap: the requested 1.0 is cut by 0.2 to 0.8, under the 0.88 factor.
+      {"an opponent right ahead caps the target", opponentAhead, 0.798f, 0.8f},
+      // The same opponent with the action record's bit 27 clear: the cap is skipped, the target is 0.88.
+      {"an opponent outside the action record does not cap",
+       [](RateHost& h, pes::MoveReq& r) { opponentAhead(h, r); h.team.actionBit27 = false; }, 0.878f, 0.88f},
+      {"a turn of ninety degrees halves a fast target", turn90, 0.498f, 0.5f},
+      // Acceleration 99 gives a = 1, so the slope is (1.0 - 0.6) / (1.9 - 0.15) per second.
+      {"climbs at the acceleration slope above six tenths", [](RateHost& h, pes::MoveReq&) { h.team.accel[0] = 99; }, 0.7f,
+       0.7f + kTick * (1.0f - 0.6f) / (1.9f - 0.15f)},
+      // Decelerating from 0.9 to 0.5 (the turn's target) at a = 0: the slope is 1 / 1.25 per second.
+      {"falls at the deceleration slope", turn90, 0.9f, 0.9f - kTick / 1.25f},
+      // Below 0.6 at a = 0 the slope is 1 / 1.4 per second.
+      {"climbs at the slower slope below six tenths", plain, 0.3f, 0.3f + kTick / 1.4f},
+  };
+  for (const auto& c : kCases) {
+    RateHost host = RampHost();
+    pes::MoveReq req = RampReq(c.rate);
+    c.scene(host, req);
+    pes::movestep::AccelerationRamp(host, req);
+    EXPECT_NEAR(req.F(kRate), c.want, 1e-5f) << c.name;
+  }
 }
 
 TEST(RampsBeforeDispatch, TheRampIsSkippedOutsideRunLoopAndStepToRun) {
@@ -1671,6 +1426,12 @@ pes::movestep::MoveTargetInput OriginCommand() {
   return in;
 }
 
+pes::MoveReq Fill(const pes::movestep::MoveTargetInput& in) {
+  pes::MoveReq req;
+  pes::movestep::FillMoveTarget(req, in, FoldConstants(), SyntheticBuckets());
+  return req;
+}
+
 }  // namespace
 
 TEST(MoveFill, SpeedBandIsTheCommandsOwnBandForTwoCommands) {
@@ -1678,14 +1439,12 @@ TEST(MoveFill, SpeedBandIsTheCommandsOwnBandForTwoCommands) {
   walk.targetX = 3.0f;
   walk.targetZ = 4.0f;
   walk.speedBand = 0;
-  pes::MoveReq a;
-  pes::movestep::FillMoveTarget(a, walk, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq a = Fill(walk);
   EXPECT_EQ(static_cast<int>(a.U(kCommandSpeedClass)), 0);
 
   pes::movestep::MoveTargetInput dash = walk;
   dash.speedBand = 3;
-  pes::MoveReq b;
-  pes::movestep::FillMoveTarget(b, dash, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq b = Fill(dash);
   EXPECT_EQ(static_cast<int>(b.U(kCommandSpeedClass)), 3);
 }
 
@@ -1695,14 +1454,12 @@ TEST(MoveFill, UseClassRateByteIsTheCommandsFlagForTwoCommands) {
   on.targetZ = 6.0f;
   on.speedBand = 1;
   on.useClassRate = true;
-  pes::MoveReq a;
-  pes::movestep::FillMoveTarget(a, on, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq a = Fill(on);
   EXPECT_TRUE(a.Flag(kUseClassRate));
 
   pes::movestep::MoveTargetInput off = on;
   off.useClassRate = false;
-  pes::MoveReq b;
-  pes::movestep::FillMoveTarget(b, off, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq b = Fill(off);
   EXPECT_FALSE(b.Flag(kUseClassRate));
 }
 
@@ -1711,15 +1468,13 @@ TEST(MoveFill, PreciseWordIsTheCommandsStopFlagForTwoCommands) {
   stop.targetZ = 6.0f;
   stop.speedBand = 1;
   stop.precise = true;
-  pes::MoveReq a;
-  pes::movestep::FillMoveTarget(a, stop, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq a = Fill(stop);
   EXPECT_EQ(a.U(kPrecise), 1u);
 
   pes::movestep::MoveTargetInput run = stop;
   run.speedBand = 2;
   run.precise = false;
-  pes::MoveReq b;
-  pes::movestep::FillMoveTarget(b, run, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq b = Fill(run);
   EXPECT_EQ(b.U(kPrecise), 0u);
 }
 
@@ -1731,8 +1486,7 @@ TEST(MoveFill, TheLookWordIsTheLookDistanceWhenTheCommandHasALookPoint) {
   in.lookX = 3.0f;    // the look-at point, 5 m away
   in.lookZ = 4.0f;
   in.lookValid = true;
-  pes::MoveReq req;
-  pes::movestep::FillMoveTarget(req, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq req = Fill(in);
   EXPECT_NEAR(req.F(kDistToTarget), 8.0f, 1e-4f);
   EXPECT_NEAR(req.F(kDistToLook), 5.0f, 1e-4f) << "PES 129-136: the look distance when the look block is valid";
 }
@@ -1746,8 +1500,7 @@ TEST(MoveFill, TheBodyFollowsItsDisplacementInTheActionsTheFillerLists) {
   in.phase = 0;                // listed (PES 252): the body is the displacement heading
   in.displacementDeg = 15.1f;  // the last-tick displacement heading
   in.targetZ = 8.0f;
-  pes::MoveReq req;
-  pes::movestep::FillMoveTarget(req, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq req = Fill(in);
   EXPECT_NEAR(req.F(kBodyDirection), 15.1f, 1e-3f)
       << "PES's body is the displacement heading in a listed phase (PES 252-268)";
 }
@@ -1758,8 +1511,7 @@ TEST(MoveFill, TheBodyFacesItsMoveOutsideTheListedPhases) {
   in.phase = 4;               // seq7527's phase: facing plus the centre, not the displacement
   in.displacementDeg = 15.1f;
   in.targetZ = 8.0f;
-  pes::MoveReq req;
-  pes::movestep::FillMoveTarget(req, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq req = Fill(in);
   EXPECT_NEAR(req.F(kBodyDirection), 195.1f, 1e-3f);
 }
 
@@ -1769,8 +1521,7 @@ TEST(MoveFill, TheLookWordFallsBackToTheTargetDistanceWithoutALookPoint) {
   in.lookX = 3.0f;
   in.lookZ = 4.0f;
   in.lookValid = false;
-  pes::MoveReq req;
-  pes::movestep::FillMoveTarget(req, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq req = Fill(in);
   EXPECT_NEAR(req.F(kDistToLook), 8.0f, 1e-4f) << "PES 130-131: req[0x12] = req[0x11] without a look block";
 }
 
@@ -1781,15 +1532,13 @@ TEST(MoveFill, DerivedPreciseIsSetForKindFourOrFiveBelowClassThree) {
   in.targetZ = 5.0f;
   in.moveKind = 4;
   in.commandSpeedClass = 2;
-  pes::MoveReq a;
-  pes::movestep::FillMoveTarget(a, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq a = Fill(in);
   EXPECT_EQ(a.U(kKind), 4u);
   EXPECT_EQ(a.U(kPrecise), 1u) << "PES 274-281: kind 4 or 5 below class 3 sets the precise word";
 
   pes::movestep::MoveTargetInput fast = in;
   fast.commandSpeedClass = 3;
-  pes::MoveReq b;
-  pes::movestep::FillMoveTarget(b, fast, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq b = Fill(fast);
   EXPECT_EQ(b.U(kPrecise), 0u) << "the first clause needs the class under 3";
 }
 
@@ -1799,20 +1548,17 @@ TEST(MoveFill, DerivedPreciseIsSetForCommandTwoWhileTheAnimeStateIsSet) {
   in.commandId = 2;
   in.commandSpeedClass = 3;
   in.animeStateNonzero = true;
-  pes::MoveReq a;
-  pes::movestep::FillMoveTarget(a, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq a = Fill(in);
   EXPECT_EQ(a.U(kPrecise), 1u) << "PES 276-279: command 2, 0x33 or 0x34 with the anime state set";
 
   pes::movestep::MoveTargetInput idle = in;
   idle.animeStateNonzero = false;
-  pes::MoveReq b;
-  pes::movestep::FillMoveTarget(b, idle, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq b = Fill(idle);
   EXPECT_EQ(b.U(kPrecise), 0u) << "PES 279: the anime state byte is part of the second clause";
 
   pes::movestep::MoveTargetInput other = in;
   other.commandId = 7;
-  pes::MoveReq c;
-  pes::movestep::FillMoveTarget(c, other, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq c = Fill(other);
   EXPECT_EQ(c.U(kPrecise), 0u) << "PES 276: only command ids 0x33, 0x34 and 2 take the second clause";
 }
 
@@ -1822,27 +1568,23 @@ TEST(MoveFill, DerivedPreciseIsClearedForKindThreeUnderTwentyTwoAndAHalfDegrees)
   in.precise = true;
   in.moveKind = 3;
   in.commandSpeedClass = 2;
-  pes::MoveReq a;
-  pes::movestep::FillMoveTarget(a, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq a = Fill(in);
   EXPECT_EQ(a.U(kPrecise), 0u) << "PES 282-288: kind 3 under 22.5 degrees of turn clears the precise word";
 
   pes::movestep::MoveTargetInput turning = in;
   turning.targetX = 5.0f;  // due east: a 90 degree turn to the body
   turning.targetZ = 0.0f;
-  pes::MoveReq b;
-  pes::movestep::FillMoveTarget(b, turning, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq b = Fill(turning);
   EXPECT_EQ(b.U(kPrecise), 1u) << "a turn of 22.5 degrees or more keeps the precise word";
 
   pes::movestep::MoveTargetInput fourth = in;
   fourth.commandSpeedClass = 4;
-  pes::MoveReq c;
-  pes::movestep::FillMoveTarget(c, fourth, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq c = Fill(fourth);
   EXPECT_EQ(c.U(kPrecise), 1u) << "the clear needs the class under 4";
 
   pes::movestep::MoveTargetInput kindZero = in;
   kindZero.moveKind = 0;
-  pes::MoveReq d;
-  pes::movestep::FillMoveTarget(d, kindZero, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq d = Fill(kindZero);
   EXPECT_EQ(d.U(kPrecise), 1u) << "only kinds 3 and 6 clear the word";
 }
 
@@ -1854,8 +1596,7 @@ TEST(MoveFill, DerivedPreciseClearUsesTheLookMinusTheTargetNotTheBodyTurn) {
   in.precise = true;
   in.moveKind = 3;
   in.commandSpeedClass = 2;
-  pes::MoveReq a;
-  pes::movestep::FillMoveTarget(a, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq a = Fill(in);
   EXPECT_EQ(a.U(kPrecise), 1u) << "PES 282-288 (asm): the clear reads |req[3] - req[1]|, the look minus the target";
 }
 
@@ -1864,8 +1605,7 @@ TEST(MoveFill, MoveKindEightIsWrittenAsKindTwo) {
   pes::movestep::MoveTargetInput in = OriginCommand();
   in.targetZ = 5.0f;
   in.moveKind = 8;
-  pes::MoveReq a;
-  pes::movestep::FillMoveTarget(a, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq a = Fill(in);
   EXPECT_EQ(a.U(kKind), 2u) << "PES 55-57: cmd[0x16] of 8 is kind 2";
 }
 
@@ -1875,8 +1615,7 @@ TEST(MoveFill, HeadingAndDistanceAreToTheMoveTargetNotTheLookPoint) {
   in.targetZ = 4.0f;
   in.lookX = -4.0f;  // the look point is elsewhere: it must not feed these words
   in.lookZ = 6.0f;  // 7.2 m: a look distance that differs from the 5 m target distance
-  pes::MoveReq ahead;
-  pes::movestep::FillMoveTarget(ahead, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq ahead = Fill(in);
   EXPECT_NEAR(ahead.F(kHeading), 36.8699f, 1e-3f);
   EXPECT_NEAR(ahead.F(kDistToTarget), 5.0f, 1e-4f);
 
@@ -1885,8 +1624,7 @@ TEST(MoveFill, HeadingAndDistanceAreToTheMoveTargetNotTheLookPoint) {
   in.originZ = 1.0f;
   in.targetX = 1.0f;
   in.targetZ = -3.0f;
-  pes::MoveReq south;
-  pes::movestep::FillMoveTarget(south, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq south = Fill(in);
   EXPECT_NEAR(south.F(kHeading), 180.0f, 1e-3f);
   EXPECT_NEAR(south.F(kDistToTarget), 4.0f, 1e-4f);
 }
@@ -1895,8 +1633,7 @@ TEST(MoveFill, LookHeadingAndFacingErrorWrapAroundTheTurn) {
   pes::movestep::MoveTargetInput in = OriginCommand();
   in.targetZ = 5.0f;  // target straight ahead
   in.lookX = 10.0f;   // look point due east: heading 90
-  pes::MoveReq east;
-  pes::movestep::FillMoveTarget(east, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq east = Fill(in);
   EXPECT_NEAR(east.F(kLookHeading), 90.0f, 1e-3f);
   EXPECT_NEAR(east.F(kFacingError), 90.0f, 1e-3f);
 
@@ -1904,8 +1641,7 @@ TEST(MoveFill, LookHeadingAndFacingErrorWrapAroundTheTurn) {
   in.facingDeg = 350.0f;
   in.lookX = 0.0f;
   in.lookZ = 10.0f;
-  pes::MoveReq north;
-  pes::movestep::FillMoveTarget(north, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq north = Fill(in);
   EXPECT_NEAR(north.F(kLookHeading), 0.0f, 1e-3f);
   EXPECT_NEAR(north.F(kFacingError), 10.0f, 1e-3f);
 }
@@ -1914,13 +1650,11 @@ TEST(MoveFill, BodyDirectionIsTheFacingPlusTheBucketAngleWrappedTo360) {
   pes::movestep::MoveTargetInput in = OriginCommand();
   in.targetZ = 5.0f;
   in.bodyBucket = 1;  // the flag is set: the bucket angle is +45 degrees
-  pes::MoveReq ahead;
-  pes::movestep::FillMoveTarget(ahead, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq ahead = Fill(in);
   EXPECT_NEAR(ahead.F(kBodyDirection), 45.0f, 1e-3f);
 
   in.facingDeg = 350.0f;  // 350 + 45 wraps to 35
-  pes::MoveReq wrapped;
-  pes::movestep::FillMoveTarget(wrapped, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq wrapped = Fill(in);
   EXPECT_NEAR(wrapped.F(kBodyDirection), 35.0f, 1e-3f);
 }
 
@@ -1928,8 +1662,7 @@ TEST(MoveFill, TurnToTheBodyIsFromTheBodyDirectionNotTheFacing) {
   pes::movestep::MoveTargetInput in = OriginCommand();
   in.targetX = 5.0f;  // the target is due east: heading 90
   in.bodyBucket = 1;  // the body is at +45
-  pes::MoveReq east;
-  pes::movestep::FillMoveTarget(east, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq east = Fill(in);
   EXPECT_NEAR(east.F(kLookDelta), 90.0f, 1e-3f);  // word 5: target minus facing
   EXPECT_NEAR(east.F(kTurn), 45.0f, 1e-3f);       // word 6: target minus body
 }
@@ -1949,8 +1682,7 @@ TEST(MoveFill, TurnsAndTheirBucketsAreTheTargetTurnTheBodyTurnAndTheLookError) {
   in.targetZ = 1.7320508f;
   in.lookX = 0.7660444f;  // look point at 50 degrees
   in.lookZ = 0.6427876f;
-  pes::MoveReq req;
-  pes::movestep::FillMoveTarget(req, in, FoldConstants(), buckets);
+  const pes::MoveReq req = Fill(in);
   EXPECT_NEAR(req.F(kLookDelta), 30.0f, 1e-2f);   // word 5: target minus facing
   EXPECT_NEAR(req.F(kTurn), 30.0f, 1e-2f);        // word 6: target minus body
   EXPECT_NEAR(req.F(kFacingError), 50.0f, 1e-2f);  // word 7: look minus facing
@@ -1967,13 +1699,11 @@ TEST(MoveFill, DesiredSpeedIsTheCommandsDesiredKmhForTwoCommands) {
   pes::movestep::MoveTargetInput in = OriginCommand();
   in.targetZ = 2.0f;
   in.desiredKmh = 12.5f;
-  pes::MoveReq a;
-  pes::movestep::FillMoveTarget(a, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq a = Fill(in);
   EXPECT_FLOAT_EQ(a.F(kDesiredSpeedKmh), 12.5f);
 
   in.desiredKmh = 27.0f;
-  pes::MoveReq b;
-  pes::movestep::FillMoveTarget(b, in, FoldConstants(), SyntheticBuckets());
+  const pes::MoveReq b = Fill(in);
   EXPECT_FLOAT_EQ(b.F(kDesiredSpeedKmh), 27.0f);
 }
 
@@ -1981,9 +1711,8 @@ TEST(MoveFill, DesiredSpeedIsTheCommandsDesiredKmhForTwoCommands) {
 // clocks and the band words, live in the record between ticks. No other request word does.
 TEST(MoveStepRecord, CarriesTheDwellWordsOutAndBackInButNoOtherWord) {
   pes::MoveStepRecord rec;
-  pes::MoveReq written;
-  Set(written, {F(kDwellElapsed2, 0.25f), F(kDwellLimit2, 0.5f), F(kRecordStampB, 33.0f),
-                F(kDistToLook, 4.0f)});  // word 0x12: outside the carried range
+  pes::MoveReq written = Request({F(kDwellElapsed2, 0.25f), F(kDwellLimit2, 0.5f), F(kRecordStampB, 33.0f),
+                                  F(kDistToLook, 4.0f)});  // word 0x12: outside the carried range
   pes::CarryOut(rec, written);
   pes::MoveReq next;
   pes::CarryIn(rec, next);

@@ -13,7 +13,7 @@
 #include "onthepitch/matchsetup.hpp"
 #include "pes/exe.hpp"
 #include "pes/vfs.hpp"
-#include "pes_match_constants.hpp"
+#include "pes_fixture_match.hpp"
 #include "rig/rig.hpp"
 #include "onthepitch/pesworldrecord.hpp"
 #include "simcontext.hpp"
@@ -26,47 +26,8 @@ namespace {
 
 using Stage = Match::TickStage;
 
-constexpr int kHomeTeam = 1, kAwayTeam = 2;
-constexpr unsigned int kSeed = 1000;
-
-blunted::Database* SharedDb() {
-  static blunted::Database db;
-  static bool loaded = false;
-  if (!loaded) {
-    loaded = true;
-    if (!db.LoadSqlScript(GF_SOURCE_DIR "/assets/fixtures/teams.sql")) return nullptr;
-  }
-  return &db;
-}
-
-const pesrig::Rig* SharedRig() {
-  static std::optional<pesrig::Rig> rig;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    const char* root = std::getenv("PES21_ROOT");
-    if (!root) return nullptr;
-    pes::PesVfs vfs;
-    std::string err;
-    if (vfs.Mount(root, &err)) rig = pesrig::BuildRig(vfs, &err);
-  }
-  return rig ? &*rig : nullptr;
-}
-
-std::unique_ptr<Match> MakeMatch(const Properties& config) {
-  MatchSetup setup{.homeTeamDbId = kHomeTeam, .awayTeamDbId = kAwayTeam, .seed = kSeed, .durationMinutes = 5,
-      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
-  if (!pestest::FillMissingPesConstants(&setup)) return nullptr;
-  return std::unique_ptr<Match>(new Match(new MatchData(kHomeTeam, kAwayTeam), setup, config));
-}
-
-#define REQUIRE_PES_MATCH(config)                                                          \
-  if (!SharedRig()) GTEST_SKIP() << "PES21_ROOT not set: the player skeleton comes from PES"; \
-  blunted::Database* db = SharedDb();                                                    \
-  ASSERT_TRUE(db) << "assets/fixtures/teams.sql";                                        \
-  SetDB(db);                                                                             \
-  std::unique_ptr<Match> match = MakeMatch(config);                                      \
-  if (!match) GTEST_SKIP() << "PES2021.exe: the match constants are unavailable"
+using pestest::SharedDb;
+using pestest::SharedRig;
 
 }  // namespace
 
@@ -83,9 +44,7 @@ TEST(PesTickOrder, SwitchOffRunsTheRefereeBeforeTheBall) {
 // Switch on (the PES order): the ball and the event stage run before the referee, so the
 // judge reads this tick's events. Every tick takes that order.
 TEST(PesTickOrder, SwitchOnRunsTheBallAndEventsBeforeTheReferee) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   const std::vector<Stage> pesOrder = {Stage::Ball, Stage::Events, Stage::Referee,
                                        Stage::MentalImage, Stage::Teams};
   for (int tick = 0; tick < 3; ++tick) {
@@ -99,9 +58,7 @@ TEST(PesTickOrder, SwitchOnRunsTheBallAndEventsBeforeTheReferee) {
 // records on each run frame instead, after one side had already moved, so a tick where the second side built found
 // the first side's records one move behind. RED on that per-build writer.
 TEST(PesTickOrder, MovementRecordsHoldTheTicksStartPositions) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   for (int warm = 0; warm < 300; ++warm) match->Process();  // into play, where the players move every tick
   for (int tick = 0; tick < 4; ++tick) {
     std::vector<std::pair<int, Vector3>> start;  // (PES slot, position at the tick's start)
@@ -127,9 +84,7 @@ TEST(PesTickOrder, MovementRecordsHoldTheTicksStartPositions) {
 // tick is done, up to one tick's movement. RED while the writer runs before the referee: the record keeps the
 // pre-placement spot.
 TEST(PesTickOrder, RestartPlacementsReachTheRecordsTheSameTick) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   constexpr int kMaxTicks = 6000;         // the first restart placement of this seed falls well inside this
   constexpr size_t kPlacedMen = 5;        // a placement moves a side's men at once, not one man (a warp moves one)
   constexpr float kPlacedJump_m = 3.0f;   // a tick of play moves a sprinter 0.17 m, so 3 m in one tick is a placement
