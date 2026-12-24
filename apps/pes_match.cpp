@@ -302,6 +302,7 @@ class GameFiles : public PesFileSource {
     std::erase_if(waiting_, [&](const Asked& w) { return w.handle == handle; });  // the address may have been another file's
     std::erase(absent_, handle);
     if (std::string_view(path).ends_with(".fdc")) opened_.push_back(scene_file_ = path);
+    if (std::string_view(path).ends_with(".acb")) banks_.push_back(Installed(path));
     if (vfs_.Exists(Installed(path))) waiting_.push_back({handle, 0, path});
     else lacking_ = path, absent_.push_back(handle), std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
   }
@@ -312,10 +313,14 @@ class GameFiles : public PesFileSource {
   std::vector<Asked> Take() { return std::exchange(waiting_, {}); }
   void Wait(Asked file) { waiting_.push_back(std::move(file)); }
   std::vector<uint64_t>& Absent() { return absent_; }  // files the install lacks that may still stand in the reader's list
-  void TellCuts(pes::MatchCuts& cuts) {
-    cuts.count = 0;
-    for (; cuts.count < pes::MatchCuts::kMost && !opened_.empty(); opened_.pop_front())
-      if (opened_.front().size() < pes::MatchCuts::kLength) std::strcpy(cuts.file[cuts.count++], opened_.front().c_str());
+  void TellCuts(pes::MatchCuts& cuts) { Tell(opened_, cuts.file, &cuts.count); }
+  void TellBanks(pes::MatchCues& cues) { Tell(banks_, cues.bank, &cues.banks); }
+  // As many texts as the frame has room for; the others wait for the next frame.
+  template <size_t kMost, size_t kLength>
+  static void Tell(std::deque<std::string>& from, char (&to)[kMost][kLength], uint32_t* count) {
+    for (*count = 0; *count < kMost && !from.empty(); from.pop_front())
+      if (from.front().size() < kLength) std::strcpy(to[(*count)++], from.front().c_str());
+      else std::fprintf(stderr, "pes_match: frame %d: too long for the frame: %s\n", g_frame, from.front().c_str());
   }
   MatchRun Report() const {
     MatchRun run{g_frame_ms, {}, lacking_, scene_file_};
@@ -348,7 +353,7 @@ class GameFiles : public PesFileSource {
   std::vector<Asked> waiting_;
   std::vector<uint64_t> absent_;
   std::string lacking_, scene_file_, language_;
-  std::deque<std::string> opened_;  // cut files no frame has told of yet
+  std::deque<std::string> opened_, banks_;  // cut files and sound banks no frame has told of yet
   std::string loaded_;
   std::vector<uint8_t> bytes_;
 } g_files;
@@ -750,6 +755,10 @@ void Sound(PesState& s) {  // (listener, context, message)
   if (word == kTick && std::exchange(asked, false)) SendFrom(s, s.gpr[RDX], {kSoundsLoaded});
   s.gpr[RAX] = 0;
 }
+bool OwnSound() {
+  static const bool own = std::getenv("PES_SOUND") != nullptr;
+  return own;
+}
 // The conditions of PES's sound trees (a table of 99 functions at 0x142952DA8, 24 bytes a row, called by 0x14144A190). RE-APPROX: these 23 reach
 // code behind the outside check; each is answered with "not so" until it is written out.
 constexpr uint64_t kUnreadConditions[] = {
@@ -798,10 +807,9 @@ PesDispatch Known(uint64_t va) {
 #endif
   if (const auto math = NetMath(va)) return {math};
   if (va == kModeController) return {ModeController};
-  static const bool own = !std::getenv("PES_SOUND");
   for (uint64_t condition : kUnreadConditions)
     if (va == condition) return {ReturnZero};
-  if (va == kSound && own) return {Sound};
+  if (va == kSound && !OwnSound()) return {Sound};
   for (uint64_t skipped : kSkippedListeners)
     if (va == skipped) return {ReturnZero};
 #ifdef PES_EMULATE  // PES_FORGET=ADDRESS: the emulator's own check, functions from there on count as missing
@@ -832,11 +840,13 @@ void __wrap_free(PesState& s) {
   g_heap.Free(s.gpr[RDX]);
   s.gpr[RAX] = 1;
 }
+std::deque<std::string> g_cues;  // started since the last frame was sent
 // Every sound PES starts goes through here: rcx the order, its first word the cue's name (0x141480C60, 0x141480D30, 0x141480F40 fill it in).
 void __wrap_cue(PesState& s) {
   const uint64_t order = s.gpr[RCX], ret = At<uint64_t>(s.gpr[RSP]);
   const uint64_t name = At<uint64_t>(order);
   __real_cue(s);
+  if (name > 0x10000) g_cues.push_back(Text(name));
 #ifdef PES_EMULATE
   const float* f = reinterpret_cast<const float*>(order);
   const uint32_t* w = reinterpret_cast<const uint32_t*>(order);
@@ -1471,6 +1481,9 @@ void Send(int number) {
   ReadPopups(frame.popups);
   ReadDebug(g_files.Report(), frame.debug);
   g_files.TellCuts(frame.cuts);
+  frame.cues.own = OwnSound();
+  GameFiles::Tell(g_cues, frame.cues.name, &frame.cues.count);
+  g_files.TellBanks(frame.cues);
   const uint64_t replay = ReplayOnScreen();
   // The replay's view is up one frame before its camera and people hold a picture; PES's wipe covers that frame. The last one stays.
   if (replay && !At<uint64_t>(At<uint64_t>(replay + kReplayMen) + kReplayManBones)) {

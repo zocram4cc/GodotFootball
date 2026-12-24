@@ -11,7 +11,7 @@ namespace {
 
 // The banks of the effects, the referee's whistle and the crowd, with the sibling archive of the one that streams.
 struct BankFile { const char* acb; const char* awb; };
-constexpr BankFile kBanks[] = {
+constexpr BankFile kBanks[] = {  // for a match whose sound PES does not run itself (MatchCues::own)
     {"common/sound/match/acb/SE_Movement.acb", nullptr},
     // ponytail: PES has a whistle pack per referee (A to F); the frame does not say which referee this is.
     {"common/sound/match/acb/referee/SE_Referee_A.acb", nullptr},
@@ -51,6 +51,7 @@ constexpr float kHalfLength_m = 52.5f, kGoalHalfWidth_m = 3.66f, kGoalHeight_m =
 
 Error PesAudio::load(const Ref<PesLibrary>& library) {
   ERR_FAIL_COND_V(library.is_null(), ERR_INVALID_PARAMETER);
+  library_ = library;
   std::string error;
   auto read = [&](const char* path) { return library->vfs().Read(path, &error); };
   const auto config = read(kRules);
@@ -58,17 +59,7 @@ Error PesAudio::load(const Ref<PesLibrary>& library) {
     UtilityFunctions::push_error(String("PES's sounds: ") + String::utf8(error.c_str()));
     return ERR_FILE_CORRUPT;
   }
-  for (const BankFile& file : kBanks) {
-    auto acb = read(file.acb);
-    auto awb = file.awb ? read(file.awb) : std::optional<std::vector<uint8_t>>(std::in_place);
-    pes::SoundBank bank;
-    if (!acb || !awb || !bank.Open(std::move(*acb), std::move(*awb), &error)) {
-      // Some of an install's banks are empty; the cues of the others play.
-      UtilityFunctions::push_warning(String("PES's sounds: ") + file.acb + ": " + String::utf8(error.c_str()));
-      continue;
-    }
-    banks_.push_back(std::move(bank));
-  }
+  for (size_t i = std::size(kBanks); i-- > 0;) OpenBank(kBanks[i].acb);
   // The long crowd waves are decoded now, not at the goal they are for.
   for (const char* cue : {"SE_H_GL_01", "SE_A_GL_01"}) Waves(cue, false, nullptr);
   const auto acf = read(kMixer);
@@ -77,6 +68,27 @@ Error PesAudio::load(const Ref<PesLibrary>& library) {
     return ERR_FILE_CORRUPT;
   }
   return OK;
+}
+
+void PesAudio::OpenBank(const std::string& acb) {
+  size_t b = size_t(std::find(files_.begin(), files_.end(), acb) - files_.begin());
+  if (b == files_.size()) {
+    std::string awb = acb;  // the archive of the waves it streams, if it has one: .../awb/NAME.awb beside .../acb/NAME.acb
+    for (size_t at = 0; (at = awb.find("acb", at)) != std::string::npos; ++at) awb.replace(at, 3, "awb");
+    std::string error;
+    auto bytes = library_->vfs().Read(acb, &error);
+    auto waves = library_->vfs().Exists(awb) ? library_->vfs().Read(awb, &error) : std::optional<std::vector<uint8_t>>(std::in_place);
+    pes::SoundBank bank;
+    if (!bytes || !waves || !bank.Open(std::move(*bytes), std::move(*waves), &error)) {
+      // Some of an install's banks are empty; the cues of the others play.
+      UtilityFunctions::push_warning(String("PES's sounds: ") + acb.c_str() + ": " + String::utf8(error.c_str()));
+      return;
+    }
+    banks_.push_back(std::move(bank));
+    files_.push_back(acb);
+  }
+  std::erase(order_, b);
+  order_.insert(order_.begin(), b);
 }
 
 // The cue's streams; `volumes` gets each one's linear level on PES's mixer.
@@ -91,7 +103,7 @@ void PesAudio::Gather(const std::string& cue, bool loop, int delay_ms, const pes
                       PackedFloat32Array* volumes) {
   if (depth > 4) return;
   const int before = out->size();
-  for (size_t b = 0; b < banks_.size(); ++b) {
+  for (const size_t b : order_) {
     if (!banks_[b].Has(cue)) continue;
     for (const pes::SoundBank::Wave& wave : banks_[b].Cue(cue, picks_++)) {
       pes::SoundRoute route = wave.route;
@@ -123,7 +135,7 @@ void PesAudio::Gather(const std::string& cue, bool loop, int delay_ms, const pes
         stream->set_mix_rate(pcm->rate);
         stream->set_stereo(pcm->channels == 2);
         stream->set_data(data);
-        if (loop) {
+        if (loop && (pcm->loop_end || cue == kBed)) {
           stream->set_loop_mode(AudioStreamWAV::LOOP_FORWARD);
           stream->set_loop_begin(int(pcm->loop_end ? pcm->loop_begin : 0));
           stream->set_loop_end(int(pcm->loop_end ? pcm->loop_end : pcm->samples.size() / size_t(pcm->channels)));
@@ -136,12 +148,12 @@ void PesAudio::Gather(const std::string& cue, bool loop, int delay_ms, const pes
   }
 }
 
-Dictionary PesAudio::Sound(const std::string& cue, const Variant& position) {
+Dictionary PesAudio::Sound(const std::string& cue, const Variant& position, bool loop) {
   Dictionary d;
   d["cue"] = String(cue.c_str());
   d["position"] = position;
   PackedFloat32Array volumes;
-  d["waves"] = Waves(cue, false, &volumes);
+  d["waves"] = Waves(cue, loop, &volumes);
   d["volumes"] = volumes;
   return d;
 }
@@ -203,8 +215,17 @@ Array PesAudio::frame(const Ref<PesMatch>& match) {
   const pes::MatchFrame& f = match->frame();
   const Vector3 ball(f.ball[0], f.ball[1], f.ball[2]);
   const float* referee = f.men[kReferee].position;
+  const Vector3 whistle(referee[0], referee[1], referee[2]);
+  for (uint32_t i = 0; i < f.cues.banks; ++i) OpenBank(f.cues.bank[i]);
+  if (f.cues.own) {
+    for (uint32_t i = 0; i < f.cues.count; ++i) {
+      const std::string target = rules_.Target(f.cues.name[i]);
+      out.push_back(Sound(f.cues.name[i], target == "SE_REFEREE_POS" ? Variant(whistle) : target.empty() ? Variant() : Variant(ball), true));
+    }
+    return out;
+  }
   for (const pes::SoundCue& cue : rules_.Frame(f.sound))
-    out.push_back(Sound(cue.cue, cue.target == "SE_REFEREE_POS" ? Vector3(referee[0], referee[1], referee[2]) : ball));
+    out.push_back(Sound(cue.cue, cue.target == "SE_REFEREE_POS" ? whistle : ball));
   Crowd(**match, &out);
   return out;
 }

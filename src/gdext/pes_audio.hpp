@@ -33,10 +33,15 @@ class PesAudio : public RefCounted {
   Array Waves(const std::string& cue, bool loop, PackedFloat32Array* volumes);
   void Gather(const std::string& cue, bool loop, int delay_ms, const pes::SoundRoute& outer, int depth, Array* out,
               PackedFloat32Array* volumes);
-  Dictionary Sound(const std::string& cue, const Variant& position);
+  Dictionary Sound(const std::string& cue, const Variant& position, bool loop = false);  // loop: the waves that loop do so
   void Crowd(const PesMatch& match, Array* out);
+  // Opens the bank unless it is there already, and has its cues found before those of the banks opened earlier.
+  void OpenBank(const std::string& acb);
 
+  Ref<PesLibrary> library_;
   std::vector<pes::SoundBank> banks_;
+  std::vector<std::string> files_;  // of each bank
+  std::vector<size_t> order_;       // of the search, the bank opened last first
   pes::SoundRules rules_;
   std::map<std::tuple<size_t, uint32_t, int, bool>, Ref<AudioStreamWAV>> streams_;  // bank, wave, delay, loop
   pes::SoundMix mix_;
