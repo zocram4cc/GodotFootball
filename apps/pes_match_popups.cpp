@@ -26,9 +26,11 @@ constexpr uint64_t kNodeName = 0x18, kFieldMap = 0x110, kDuplicateMap = 0x120;
 constexpr uint64_t kLeft = 0x0, kParent = 0x8, kRight = 0x10, kIsNil = 0x19, kValue = 0x40;  // MSVC's tree
 constexpr uint64_t kTextStyle = 0x98, kTextDrawn = 0xA8, kStyleScale = 0x04, kStyleFont = 0x10, kStyleAlign = 0x14, kDrawnText = 0x38,
                    kDrawnColour = 0xAC;
-// The nodes that load any other picture (NodeRectPlayerImage, NodeRectEmblemCompe, NodeRectLoaderTex): the request they keep at +0x140 has the
+// NodeRectLoaderTex (0x1427C2AF8, a `banner`) is none of these: it has 0xC8 bytes and hands its picture's path to the renderer's movie (0x140E90650)
+// without keeping it.
+// The nodes that load any other picture (NodeRectPlayerImage, NodeRectEmblemCompe): the request they keep at +0x140 has the
 // path at +0x28 (0x140E5D130, 0x140E5B510).
-constexpr uint64_t kPlayerImageType = 0x1427BFFB8, kCompetitionType = 0x1427C2858, kLoaderType = 0x1427C2AF8, kLoadedPicture = 0x168;
+constexpr uint64_t kPlayerImageType = 0x1427BFFB8, kCompetitionType = 0x1427C2858, kLoadedPicture = 0x168;
 constexpr char kPictures[] = "cpk_dat/common/render/", kCompetitionCrests[] = "symbol/emblemLc/";
 constexpr uint64_t kEmblemPicture = 0xE8;  // std::string: the picture's file name, without its extension (both kinds of crest)
 
@@ -121,7 +123,7 @@ class Reader {
     } else if (type == kEmblemType) {
       text = String(node + kEmblemPicture);
       field.kind = pes::PopupField::kPicture;
-    } else if (type == kPlayerImageType || type == kCompetitionType || type == kLoaderType) {
+    } else if (type == kPlayerImageType || type == kCompetitionType) {
       text = String(node + (type == kCompetitionType ? kEmblemPicture : kLoadedPicture));
       if (text.starts_with(kPictures)) text.erase(0, sizeof kPictures - 1);
       if (type == kCompetitionType && !text.empty()) text = kCompetitionCrests + text + ".png";
