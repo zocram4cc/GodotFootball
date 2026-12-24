@@ -117,10 +117,10 @@ def load_spec(spec_dir, va):
     return None, None
 
 def recorded(path, name):
-    """({the addresses of set `name` in a recorded.txt}, {those of them whose cases are a capture's bank})."""
+    """({the addresses of set `name` in a recorded.txt}, {those of them whose cases are a capture's bank, in upper case})."""
     with open(path) as f:
         rows = [line.split() for line in f if not line.startswith("#")]
-    return ["0x" + r[1] for r in rows if r[0] == name], {"0x" + r[1] for r in rows if r[0] == name and "bank" in r[2:]}
+    return ["0x" + r[1] for r in rows if r[0] == name], {("0x" + r[1]).upper() for r in rows if r[0] == name and "bank" in r[2:]}
 
 
 def asm_for(asm_dir, va):
@@ -1128,7 +1128,7 @@ def main():
         args.only, args.bank_vas = recorded(args.record, set_name)
         if args.bank_vas and not args.seed_bank:  # their cases are a capture's: nothing else may stand in for them
             print("driver --check: NOT CHECKED without --seed-bank: %s" % " ".join(sorted(args.bank_vas)))
-            args.only = [va for va in args.only if va not in args.bank_vas]
+            args.only = [va for va in args.only if va.upper() not in args.bank_vas]
         if not args.only:
                 print("driver --check: no recorded function of %s selected; nothing to re-check" % args.record)
                 return 0
