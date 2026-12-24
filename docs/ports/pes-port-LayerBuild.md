@@ -188,3 +188,7 @@ handed it out twice, and the next match's prop and another object shared it. The
 function written by hand that keeps a pointer: look in the destructor whether it is given back.
 Checked: three matches (757-721, 758-721, 759-721, seed 0) loaded, played for about 330 frames and left in one run, development and release build, ending in
 owner state 0; their frames are the same. No block of our heap was freed twice in it (before: one at each leaving).
+
+Read for the same mistake, 24-12-26: every 8-byte store in `src/pes/guarded/` and `apps/pes_match*.cpp`. No other one keeps a counted object as far as the code
+says: the rest are tables, plain memory (`0x141888DB0`, `0x141A0BEA0`), a value (`0x140A57160`) and an owner pointer in a part of that owner (`0x141453F30`,
+`0x14144C330`). INF for those two: their destructors were not read. Objects PES builds from several handwritten pieces were not followed.
