@@ -12,6 +12,7 @@
 //   TEAM tactic N                        advanced instruction N (1 to 4) on or off
 //   TEAM plan N                          preset tactics N (1 to 3)
 //   TEAM change OFF ON                   the man with shirt ON comes from the bench for OFF at the next stoppage
+//   TEAM change #OFF #ON                 the same by their places in the squad, from 0: two men of a team may wear one number
 // and, through PES's game plan, for the preset tactics in use:
 //   TEAM slider support|line|compactness 1..10
 //   TEAM style attack|build-up|area|positioning|defence|containment|pressure 0|1
@@ -31,6 +32,8 @@ std::vector<uint32_t> CoachMessages();
 // The last `match` or `leave` since the call before.
 struct NextMatch { uint32_t home = 0, away = 0; };  // 0: none
 std::optional<NextMatch> AskedMatch();
+// "skip", the button that ends the walk-in: pressed since the last call?
+bool AskedSkip();
 // Orders are on their way: not a moment to save the match.
 bool CoachWaits();
 // PES hides its HUD behind the game plan's menu, which is not here: the HUD's last frame stays while the coach's edits go through it. Asked once a frame.

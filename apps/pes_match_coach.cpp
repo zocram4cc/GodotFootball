@@ -71,7 +71,7 @@ uint64_t Between(uint64_t entry, uint64_t head, int side) {
   const uint64_t data = copy ? At<uint64_t>(copy + kCopyData) : 0;
   return data ? data + head : 0;
 }
-struct Change { int off, on; };  // shirt numbers
+struct Change { int off, on; bool places; };  // places in the squad, else shirt numbers
 std::vector<Change> g_changes[2];
 
 // The game plan. PES's menu works on a record of its own: the match's owner fills it when the menu opens, and gives the sides what stands in it
@@ -106,8 +106,10 @@ int NumberOf(const Word* from, const Word* to, const std::string& name) {
 }
 
 std::optional<NextMatch> g_next_match;
+bool g_skip = false;
 
 bool Take(const std::string& text) {
+  if (text == "skip") return g_skip = true;
   if (NextMatch next; text == "leave" || (std::sscanf(text.c_str(), "match %u %u", &next.home, &next.away) == 2 && next.home && next.away))
     return g_next_match = next, true;
   int team = 0, n = 0;
@@ -124,8 +126,9 @@ bool Take(const std::string& text) {
     std::sscanf(text.c_str(), "%*d %*s %*s %d %d %d %d", &edit.n[0], &edit.n[1], &edit.n[2], &edit.n[3]);
     return g_edits.push_back(edit), true;
   }
+  if (int off, on; is == "change" && std::sscanf(text.c_str(), "%*d %*s #%d #%d", &off, &on) == 2) return g_changes[team - 1].push_back({off, on, true}), true;
   if (std::sscanf(value, "%d", &n) != 1) return false;
-  if (int on; is == "change" && std::sscanf(text.c_str(), "%*d %*s %*s %d", &on) == 1) return g_changes[team - 1].push_back({n, on}), true;
+  if (int on; is == "change" && std::sscanf(text.c_str(), "%*d %*s %*s %d", &on) == 1) return g_changes[team - 1].push_back({n, on, false}), true;
   if (is == "tactic" && n >= 1 && n <= kInstructions) return orders.push_back({kInstructionOrder, uint8_t(n)}), true;
   if (is == "plan" && n >= 1 && n <= kPlans) return orders.push_back({kPlanOrder, uint8_t(n - 1)}), true;
   return false;
@@ -244,9 +247,10 @@ void AskForChanges(PesState& s, uint32_t side, uint64_t team) {
     uint32_t off = kSquadMost, on = kSquadMost;
     for (uint32_t place = 0; place < std::min(At<uint32_t>(squad + kSquadSize), kSquadMost); ++place) {
       const uint32_t man = At<uint32_t>(squad + kSquadPlaces + 4 * place);
-      const int shirt = man < kSquadMost ? At<uint16_t>(squad + kSquadMen + kManStride * man + kManShirt) : -1;
-      if (place < kOnPitch && shirt == change.off) off = man;
-      if (place >= kOnPitch && shirt == change.on && MayComeOn(squad + kSquadMen + kManStride * man)) on = man;
+      if (man >= kSquadMost) continue;
+      const int is = change.places ? int(place) : At<uint16_t>(squad + kSquadMen + kManStride * man + kManShirt);
+      if (place < kOnPitch && is == change.off) off = man;
+      if (place >= kOnPitch && is == change.on && MayComeOn(squad + kSquadMen + kManStride * man)) on = man;
     }
     const uint32_t waiting = At<uint32_t>(team + kChanges);
     bool asked = waiting >= At<uint8_t>(team + kChangesLeft);
@@ -320,6 +324,8 @@ void ReadCoachBoard(pes::MatchCoach (&out)[2]) {
     }
   }
 }
+
+bool AskedSkip() { return std::exchange(g_skip, false); }
 
 std::optional<NextMatch> AskedMatch() { return std::exchange(g_next_match, std::nullopt); }
 std::vector<uint32_t> CoachMessages() { return std::exchange(g_messages, {}); }

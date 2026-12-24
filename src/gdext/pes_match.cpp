@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -17,6 +18,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include "build_commit.h"
+#include "pes/afp.hpp"
 #include "pes/shown_clock.hpp"
 #include "rig/clip_pose.hpp"
 
@@ -63,11 +65,13 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("official_kit"), &PesMatch::official_kit);
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
   ClassDB::bind_method(D_METHOD("ball_rotation", "alpha"), &PesMatch::ball_rotation);
+  ClassDB::bind_method(D_METHOD("shape_net", "mesh", "net", "alpha"), &PesMatch::shape_net);
   ClassDB::bind_method(D_METHOD("ball_known"), &PesMatch::ball_known);
   ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);
   ClassDB::bind_method(D_METHOD("tag_place", "side", "alpha"), &PesMatch::tag_place);
   ClassDB::bind_method(D_METHOD("popups"), &PesMatch::popups);
   ClassDB::bind_method(D_METHOD("order", "text"), &PesMatch::order);
+  ClassDB::bind_method(D_METHOD("frame_waits"), &PesMatch::frame_waits);
   ClassDB::bind_method(D_METHOD("coach"), &PesMatch::coach);
   ClassDB::bind_method(D_METHOD("debug"), &PesMatch::debug);
   ClassDB::bind_method(D_METHOD("goal_scorer"), &PesMatch::goal_scorer);
@@ -173,6 +177,11 @@ Error PesMatch::step() {
   return OK;
 }
 
+bool PesMatch::frame_waits() const {
+  pollfd in = {pipe_, POLLIN, 0};
+  return pipe_ >= 0 && poll(&in, 1, 0) == 1;  // also when the program has gone: step() tells
+}
+
 void PesMatch::order(const String& text) {
   const std::string line = FromGd(text) + '\n';
   if (orders_ >= 0 && send(orders_, line.data(), line.size(), MSG_NOSIGNAL | MSG_DONTWAIT) != ssize_t(line.size()))
@@ -187,7 +196,7 @@ Array PesMatch::coach() const {
       const pes::CoachMan& m = c.man[i];
       Dictionary man;
       man["shirt"] = m.shirt;
-      man["name"] = String::utf8(m.name);
+      man["name"] = String::utf8(pes::afp::Plain(m.name).c_str());
       man["position"] = m.position;
       man["stamina"] = m.stamina;
       man["may_play"] = m.may_play != 0;
@@ -289,6 +298,21 @@ Quaternion PesMatch::ball_rotation(double alpha) const {
   if (!ball_known()) return Quaternion();
   const Quaternion to = Q(now_.ball_rotation), from = Q(before_.ball_rotation);
   return BallContinuous() && from.length_squared() > 0 ? from.slerp(to, real_t(alpha)) : to;
+}
+
+void PesMatch::shape_net(const Ref<ArrayMesh>& mesh, int net, double alpha) {
+  ERR_FAIL_INDEX(net, pes::kMatchNets);
+  if (!now_.nets.known || !before_.nets.known) return;
+  const auto &to = now_.nets.points[net], &from = before_.nets.points[net];
+  const bool still = std::memcmp(to, from, sizeof to) == 0;
+  if (still && net_still_[net] == mesh->get_instance_id()) return;
+  net_still_[net] = still ? mesh->get_instance_id() : 0;
+  PackedByteArray corners;  // a surface's vertex buffer begins with the places, three floats each
+  corners.resize(pes::kNetCorners * 3 * int64_t(sizeof(float)));
+  float* at = reinterpret_cast<float*>(corners.ptrw());
+  for (const uint16_t point : now_.nets.follows[net])
+    for (int k = 0; k < 3; ++k) *at++ = Math::lerp(from[point][k], to[point][k], float(alpha));
+  mesh->surface_update_vertex_region(0, 0, corners);
 }
 
 bool PesMatch::ball_known() const { return Q(now_.ball_rotation).length_squared() > 0; }
