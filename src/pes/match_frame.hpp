@@ -182,13 +182,23 @@ struct MatchCuts {
   char file[kMost][kLength] = {};
 };
 
-// What PES's own sound does: the cues it started since the last frame, and the sound banks it opened.
+// What PES's own sound did since the last frame (apps/pes_match_sound.hpp), and the cue sheets it has open.
+struct MatchCue {
+  enum Kind : uint32_t { kStart, kStop, kVolume, kControl };
+  static constexpr int kName = 48, kLabels = 4, kLabel = 24;
+  uint64_t handle = 0;  // PES's, of one running sound
+  float value = 0;      // kVolume: linear; kControl: the AISAC control's, 0 to 1
+  int32_t ms = 0;       // the way there; kStart: the fade in; kStop: the fade out, 0 the cue's own release, -1 none at all
+  Kind kind = kStart;
+  char name[kName] = {};            // kStart: the cue; kControl: the control
+  char label[kLabels][kLabel] = {};  // kStart: the selector labels that hold for it ("Normal", "Country_231")
+};
 struct MatchCues {
-  static constexpr int kMost = 24, kName = 48, kBanks = 8, kPath = 96;
+  static constexpr int kMost = 32, kBanks = 64;
   uint32_t own = 0;  // PES's sound listener runs; 0: the program answers for it, and `sound` above is all there is
   uint32_t count = 0, banks = 0;
-  char name[kMost][kName] = {};
-  char bank[kBanks][kPath] = {};
+  MatchCue cue[kMost];
+  char bank[kBanks][MatchCue::kName] = {};  // "SE_Movement" for SE_Movement.acb; PES looks a cue up in this order
 };
 
 struct MatchFrame {

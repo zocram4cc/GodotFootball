@@ -59,9 +59,9 @@ Error PesAudio::load(const Ref<PesLibrary>& library) {
     UtilityFunctions::push_error(String("PES's sounds: ") + String::utf8(error.c_str()));
     return ERR_FILE_CORRUPT;
   }
+  for (const std::string& path : library->vfs().List("common/sound/"))
+    if (path.ends_with(".acb")) paths_[path.substr(path.rfind('/') + 1, path.size() - path.rfind('/') - 5)] = path;
   for (size_t i = std::size(kBanks); i-- > 0;) OpenBank(kBanks[i].acb);
-  // The long crowd waves are decoded now, not at the goal they are for.
-  for (const char* cue : {"SE_H_GL_01", "SE_A_GL_01"}) Waves(cue, false, nullptr);
   const auto acf = read(kMixer);
   if (!acf || !mix_.Open(*acf, &error)) {
     UtilityFunctions::push_error(String("PES's sounds: ") + String::utf8(error.c_str()));
@@ -84,7 +84,7 @@ void PesAudio::OpenBank(const std::string& acb) {
       UtilityFunctions::push_warning(String("PES's sounds: ") + acb.c_str() + ": " + String::utf8(error.c_str()));
       return;
     }
-    banks_.push_back(std::move(bank));
+    banks_.push_back(std::make_shared<const pes::SoundBank>(std::move(bank)));
     files_.push_back(acb);
   }
   std::erase(order_, b);
@@ -93,69 +93,123 @@ void PesAudio::OpenBank(const std::string& acb) {
 
 // The cue's streams; `volumes` gets each one's linear level on PES's mixer.
 Array PesAudio::Waves(const std::string& cue, bool loop, PackedFloat32Array* volumes) {
+  std::vector<Part> parts;
+  Gather(cue, loop, 0, pes::SoundRoute(), 0, {}, &parts);
   Array out;
-  Gather(cue, loop, 0, pes::SoundRoute(), 0, &out, volumes);
+  for (const Part& part : parts) {
+    out.push_back(part.stream);
+    if (volumes) volumes->push_back(mix_.Gain(part.route));
+  }
   return out;
 }
 
 // Adds one play of `cue`, taken `delay_ms` late along `outer`; a cue may hand on to a cue of another bank.
-void PesAudio::Gather(const std::string& cue, bool loop, int delay_ms, const pes::SoundRoute& outer, int depth, Array* out,
-                      PackedFloat32Array* volumes) {
+void PesAudio::Gather(const std::string& cue, bool loop, int delay_ms, const pes::SoundRoute& outer, int depth,
+                      std::span<const std::string> labels, std::vector<Part>* out) {
   if (depth > 4) return;
-  const int before = out->size();
+  const size_t before = out->size();
   for (const size_t b : order_) {
-    if (!banks_[b].Has(cue)) continue;
-    for (const pes::SoundBank::Wave& wave : banks_[b].Cue(cue, picks_++)) {
+    if (!banks_[b]->Has(cue)) continue;
+    for (const pes::SoundBank::Wave& wave : banks_[b]->Cue(cue, picks_++, labels)) {
       pes::SoundRoute route = wave.route;
       route.volume *= outer.volume;
       for (const uint32_t id : outer.categories)
         if (std::find(route.categories.begin(), route.categories.end(), id) == route.categories.end())
           route.categories.push_back(id);
       if (route.sends.empty()) route.sends = outer.sends;
+      if (!route.release_ms) route.release_ms = outer.release_ms;
+      if (!route.attack_ms) route.attack_ms = outer.attack_ms;
+      for (pes::SoundCurve& curve : route.envelopes) curve.start_ms += delay_ms;
+      route.controls.insert(route.controls.end(), outer.controls.begin(), outer.controls.end());
+      route.envelopes.insert(route.envelopes.end(), outer.envelopes.begin(), outer.envelopes.end());
       const int delay = delay_ms + wave.delay_ms;
       if (!wave.link.empty()) {
-        Gather(wave.link, loop, delay, route, depth + 1, out, volumes);
+        Gather(wave.link, loop, delay, route, depth + 1, labels, out);
         continue;
       }
-      Ref<AudioStreamWAV>& stream = streams_[{b, wave.id, delay, loop}];
-      if (stream.is_null()) {
-        std::string error;
-        const auto pcm = pes::DecodeHca(wave.hca, &error);
-        if (!pcm) {
-          UtilityFunctions::push_warning(String("PES's sounds: ") + cue.c_str() + ": " + error.c_str());
-          continue;
-        }
-        const size_t lead = size_t(pcm->rate) * size_t(delay) / 1000 * size_t(pcm->channels);  // the cue's own delay, as silence
-        PackedByteArray data;
-        data.resize(int64_t((lead + pcm->samples.size()) * sizeof(int16_t)));
-        data.fill(0);
-        std::memcpy(data.ptrw() + lead * sizeof(int16_t), pcm->samples.data(), pcm->samples.size() * sizeof(int16_t));
-        stream.instantiate();
-        stream->set_format(AudioStreamWAV::FORMAT_16_BITS);
-        stream->set_mix_rate(pcm->rate);
-        stream->set_stereo(pcm->channels == 2);
-        stream->set_data(data);
-        if (loop && (pcm->loop_end || cue == kBed)) {
-          stream->set_loop_mode(AudioStreamWAV::LOOP_FORWARD);
-          stream->set_loop_begin(int(pcm->loop_end ? pcm->loop_begin : 0));
-          stream->set_loop_end(int(pcm->loop_end ? pcm->loop_end : pcm->samples.size() / size_t(pcm->channels)));
-        }
-      }
-      out->push_back(stream);
-      if (volumes) volumes->push_back(mix_.Gain(route));
+      Ref<PesSoundStream> stream;
+      stream.instantiate();
+      stream->set(banks_[b], wave.hca, delay, loop, cue == kBed, route);
+      out->push_back({stream, route});
     }
     if (out->size() != before) break;  // several banks name a cue; some only with silence
   }
 }
 
-Dictionary PesAudio::Sound(const std::string& cue, const Variant& position, bool loop) {
+Dictionary PesAudio::Sound(const std::string& cue, const Variant& position) {
   Dictionary d;
   d["cue"] = String(cue.c_str());
   d["position"] = position;
   PackedFloat32Array volumes;
-  d["waves"] = Waves(cue, loop, &volumes);
+  d["waves"] = Waves(cue, false, &volumes);
   d["volumes"] = volumes;
   return d;
+}
+
+// PES's open cue sheets, in the order PES looks a cue up in them.
+void PesAudio::FollowBanks(const pes::MatchCues& cues) {
+  std::vector<std::string> now(cues.bank, cues.bank + cues.banks);
+  if (now == open_) return;
+  open_ = std::move(now);
+  order_.clear();
+  for (auto name = open_.rbegin(); name != open_.rend(); ++name)
+    if (const auto path = paths_.find(*name); path != paths_.end()) OpenBank(path->second);
+}
+
+PackedFloat32Array PesAudio::Volumes(const Running& sound) const {
+  PackedFloat32Array out;
+  for (const pes::SoundRoute& route : sound.routes) out.push_back(sound.volume * mix_.Gain(route, sound.controls));
+  return out;
+}
+
+Array PesAudio::events(const Ref<PesMatch>& match) {
+  Array out;
+  ERR_FAIL_COND_V(match.is_null(), out);
+  const pes::MatchFrame& f = match->frame();
+  FollowBanks(f.cues);
+  for (uint32_t i = 0; i < f.cues.count; ++i) {
+    const pes::MatchCue& cue = f.cues.cue[i];
+    Dictionary d;
+    d["handle"] = int64_t(cue.handle);
+    d["fade_ms"] = cue.ms;
+    if (cue.kind == pes::MatchCue::kStart) {
+      std::vector<std::string> labels;
+      for (const auto& label : cue.label)
+        if (label[0]) labels.push_back(label);
+      std::vector<Part> parts;
+      Gather(cue.name, true, 0, pes::SoundRoute(), 0, labels, &parts);
+      Running& sound = running_[cue.handle] = Running();
+      Array waves;
+      for (Part& part : parts) waves.push_back(part.stream), sound.routes.push_back(std::move(part.route));
+      const std::string target = rules_.Target(cue.name);
+      const float* referee = f.men[kReferee].position;
+      d["do"] = "start";
+      d["cue"] = String(cue.name);
+      d["position"] = target.empty()               ? Variant()
+                      : target == "SE_REFEREE_POS" ? Variant(Vector3(referee[0], referee[1], referee[2]))
+                                                   : Variant(Vector3(f.ball[0], f.ball[1], f.ball[2]));
+      d["waves"] = waves;
+      d["volumes"] = Volumes(sound);
+    } else {
+      const auto found = running_.find(cue.handle);
+      if (found == running_.end()) continue;
+      Running& sound = found->second;
+      if (cue.kind == pes::MatchCue::kStop) {
+        int release = 0;
+        for (const pes::SoundRoute& route : sound.routes) release = std::max(release, route.release_ms);
+        d["do"] = "stop";
+        d["fade_ms"] = cue.ms < 0 ? 0 : cue.ms > 0 ? cue.ms : release;
+        running_.erase(found);
+      } else {
+        if (cue.kind == pes::MatchCue::kVolume) sound.volume = cue.value;
+        else sound.controls[mix_.ControlId(cue.name)] = cue.value;
+        d["do"] = "volume";
+        d["volumes"] = Volumes(sound);
+      }
+    }
+    out.push_back(d);
+  }
+  return out;
 }
 
 // The crowd's reactions: the cues PES's supporter trees name (common/sound/config/Supporter/su_config.bin,
@@ -216,14 +270,6 @@ Array PesAudio::frame(const Ref<PesMatch>& match) {
   const Vector3 ball(f.ball[0], f.ball[1], f.ball[2]);
   const float* referee = f.men[kReferee].position;
   const Vector3 whistle(referee[0], referee[1], referee[2]);
-  for (uint32_t i = 0; i < f.cues.banks; ++i) OpenBank(f.cues.bank[i]);
-  if (f.cues.own) {
-    for (uint32_t i = 0; i < f.cues.count; ++i) {
-      const std::string target = rules_.Target(f.cues.name[i]);
-      out.push_back(Sound(f.cues.name[i], target == "SE_REFEREE_POS" ? Variant(whistle) : target.empty() ? Variant() : Variant(ball), true));
-    }
-    return out;
-  }
   for (const pes::SoundCue& cue : rules_.Frame(f.sound))
     out.push_back(Sound(cue.cue, cue.target == "SE_REFEREE_POS" ? whistle : ball));
   Crowd(**match, &out);
@@ -241,6 +287,7 @@ Dictionary PesAudio::bed() {
 void PesAudio::_bind_methods() {
   ClassDB::bind_method(D_METHOD("load", "library"), &PesAudio::load);
   ClassDB::bind_method(D_METHOD("frame", "match"), &PesAudio::frame);
+  ClassDB::bind_method(D_METHOD("events", "match"), &PesAudio::events);
   ClassDB::bind_method(D_METHOD("bed"), &PesAudio::bed);
 }
 
