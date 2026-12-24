@@ -262,6 +262,7 @@ func _show_frame(alpha: float) -> void:
 	ball.quaternion = pes_match.ball_rotation(alpha)
 	for net in _nets.size():
 		pes_match.shape_net(_nets[net], net, alpha)
+	_scene_objects.expect(pes_match.take_opened_cuts())
 	_scene_objects.show_frame(pes_match.scene_objects())
 	for part in _stadium_parts:
 		part.visible = pes_match.stadium_shown()

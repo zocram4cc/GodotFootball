@@ -176,6 +176,13 @@ struct MatchNets {
   uint16_t follows[kMatchNets][kNetCorners] = {};
 };
 
+// Cut files PES has opened since the last frame: it does so seconds before a scene shows what they name.
+struct MatchCuts {
+  static constexpr int kMost = 8, kLength = 96;
+  uint32_t count = 0;
+  char file[kMost][kLength] = {};
+};
+
 struct MatchFrame {
   uint32_t magic = kMatchFrameMagic;
   uint32_t number = 0;  // from 1
@@ -193,6 +200,7 @@ struct MatchFrame {
   uint32_t stadium = 0;  // where PES plays the match: its scenes' cameras stand on this stadium's stands
   float ball_rotation[4] = {0, 0, 0, 1};  // x, y, z, w: how PES draws the ball turned (0x141EBE030's third argument)
   MatchNets nets;
+  MatchCuts cuts;
 };
 
 }  // namespace pes

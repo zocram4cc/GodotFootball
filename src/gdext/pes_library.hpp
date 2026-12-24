@@ -55,6 +55,7 @@ class PesLibrary : public RefCounted {
   Error open(const String& root);
   String mount_report() const;
   PackedStringArray list(const String& prefix) const;
+  PackedStringArray cut_models(const String& cut_file) const;  // the models of the rigid objects a cut file (.fdc) names; may run in a thread
   // The user's EDIT00000000: each player's appearance as the game shows it.
   // Without it, players fall back to PlayerAppearance.bin, as in the game.
   Error load_edit_save(const String& path);
