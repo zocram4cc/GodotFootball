@@ -43,11 +43,17 @@ struct Sheet {
   pes::SoundBank bank;
   std::string name;
 };
+struct Mark {
+  int64_t frame;
+  uint32_t number;
+  std::string text;
+};
 struct Voice {
   uint64_t handle = 0;  // 0: free
   uint32_t tag = 0, cue = 0;
   uint16_t sheet = 0;
   std::optional<int64_t> end;  // the frame; none: until it is stopped
+  std::vector<Mark> marks;     // those to come
   SoundEvent start;
   std::optional<float> volume;
   std::map<std::string, float> controls;
@@ -77,6 +83,7 @@ void Tell(SoundEvent event) {
   g_events.push_back(std::move(event));
 }
 
+uint32_t Playback(uint64_t handle) { return uint32_t(handle >> 16) & kLastNumber; }  // the number of CRI's playback: any that is one sound's
 int64_t Frames(int64_t ms) { return (ms * kFramesPerS + kMsPerS - 1) / kMsPerS; }
 
 const Sheet& Open(uint64_t acb) {
@@ -143,7 +150,30 @@ void SetSoundFrame(int frame) {
   });
 }
 
-// A line for each sound: V handle tag cue sheet end name, then its labels (L selector label), volume (F) and controls (C name value).
+// CRI Atom calls 0x14148D3D0(0, {text +0x10, playback +0x18, number +0x20}) from its own thread; PES asks afterwards which handle the playback has.
+void TellMarks(PesCall call) {
+  constexpr uint64_t kTell = 0x14148D3D0;
+  for (Voice& voice : g_voices) {
+    std::erase_if(voice.marks, [&](const Mark& mark) {
+      if (mark.frame > g_frame) return false;
+      const struct { uint64_t before[2]; const char* text; uint64_t playback, number; } info = {{}, mark.text.c_str(), Playback(voice.handle), mark.number};
+      call(kTell, {0, reinterpret_cast<uint64_t>(&info)});
+      return true;
+    });
+  }
+}
+
+// (playback, where the handle goes)
+void pes_fn_141B80230(PesState& s) {
+  const auto voice = std::ranges::find_if(g_voices, [&](const Voice& v) { return v.handle && Playback(v.handle) == uint32_t(s.gpr[RCX]); });
+  const bool plays = voice != std::end(g_voices);
+  const uint64_t handle = plays ? voice->handle : 0;
+  std::memcpy(reinterpret_cast<void*>(s.gpr[RDX]), &handle, sizeof handle);
+  s.gpr[RAX] = plays ? 0 : kNoSuchSound;
+}
+
+// A line for each sound: V handle tag cue sheet end name, then its labels (L selector label), volume (F), controls (C name value) and the marks to
+// come (M frame number text, "-" for none).
 void WriteSounds(FILE* to) {
   for (const Voice& voice : g_voices) {
     if (!voice.handle) continue;
@@ -151,6 +181,7 @@ void WriteSounds(FILE* to) {
                  static_cast<long long>(voice.end.value_or(-1)), voice.start.name.c_str());
     for (const auto& [selector, label] : voice.start.labels) std::fprintf(to, "L %s %s\n", selector.c_str(), label.c_str());
     if (voice.volume) std::fprintf(to, "F %a\n", double(*voice.volume));
+    for (const Mark& mark : voice.marks) std::fprintf(to, "M %lld %u %s\n", static_cast<long long>(mark.frame), mark.number, mark.text.empty() ? "-" : mark.text.c_str());
     for (const auto& [name, value] : voice.controls) std::fprintf(to, "C %s %a\n", name.c_str(), double(value));
   }
 }
@@ -175,6 +206,8 @@ void ReadSounds(FILE* from) {
       voice->volume = float(value);
     } else if (kind == 'C' && voice && std::fscanf(from, "%127s %la", name, &value) == 2) {
       voice->controls[name] = float(value);
+    } else if (kind == 'M' && voice && std::fscanf(from, "%lld %u %127s", &end, &read.tag, name) == 3) {
+      voice->marks.push_back({end, read.tag, std::strcmp(name, "-") ? name : ""});
     } else {
       std::fprintf(stderr, "pes_match: the state's sounds.txt has a line that is none\n");
       return;
@@ -213,7 +246,8 @@ void pes_fn_141B811A0(PesState& s) {
       if (number >= kLastNumber) number = 1;
       std::memcpy(reinterpret_cast<void*>(kRunningNumber), &number, sizeof number);
       handle = kOneSound | uint64_t(number) << 16 | uint64_t(free - g_voices);
-      *free = {handle, At<uint32_t>(order + kOrderTag), *index, At<uint16_t>(node + kSheetNumber), {}, {}, {}, {}};
+      *free = {handle, At<uint32_t>(order + kOrderTag), *index, At<uint16_t>(node + kSheetNumber), {}, {}, {}, {}, {}};
+      for (const pes::SoundBank::Mark& mark : sheet.bank.Marks(cue)) free->marks.push_back({g_frame + Frames(mark.ms), mark.number, mark.text});
       if (const auto length = Length_ms(sheet, cue)) free->end = g_frame + std::max<int64_t>(Frames(*length), 1);
       SoundEvent event{SoundEvent::kStart, handle, 1, At<int32_t>(order + kOrderFade), cue, {}};
       const uint64_t labels = At<uint64_t>(order + kOrderLabels);

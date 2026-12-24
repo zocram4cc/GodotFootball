@@ -547,6 +547,28 @@ SoundBank::Length SoundBank::LengthOf(const std::string& cue) const {
   return {ms, {}};
 }
 
+std::vector<SoundBank::Mark> SoundBank::Marks(const std::string& cue) const {
+  constexpr uint32_t kMark = 0x04E3, kMarkWithText = 0x04E5;
+  std::vector<Mark> out;
+  const uint32_t row = cues_.at(cue), sequence = cue_.Int(row, "ReferenceIndex");
+  if (cue_.Int(row, "ReferenceType") != kRefSequence || sequence >= sequence_.rows) return out;
+  const auto tracks = sequence_.Data(sequence, "TrackIndex");
+  for (size_t t = 0; t < sequence_.Int(sequence, "NumTracks") && 2 * t + 2 <= tracks.size(); ++t) {
+    const auto commands = event_.Data(track_.Int(Be(&tracks[2 * t], 2), "EventIndex", ~0u), "Command");
+    int ms = 0;
+    for (size_t i = 0; i + 3 <= commands.size();) {
+      const uint32_t code = Be(&commands[i], 2), size = commands[i + 2];
+      if (code == kEnd || i + 3 + size > commands.size()) break;
+      const uint8_t* p = &commands[i + 3];
+      if (code == kWait && size == 4) ms += int(Be(p, 4));
+      if (code == kMark && size == 4) out.push_back({ms, Be(p, 4), {}});
+      if (code == kMarkWithText && size == 6) out.push_back({ms, Be(p, 4), strings_.Str(Be(p + 4, 2), "StringValue")});
+      i += 3 + size;
+    }
+  }
+  return out;
+}
+
 std::vector<SoundBank::Wave> SoundBank::Cue(const std::string& name, uint32_t pick, std::span<const std::string> labels) const {
   std::vector<Wave> out;
   if (const auto found = cues_.find(name); found != cues_.end())
