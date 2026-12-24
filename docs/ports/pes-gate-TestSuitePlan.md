@@ -151,6 +151,10 @@ A request is declared with its words (`MoveReq req = Request({...})`, or `Filled
 | tests | 114 | 90 | 86 | 126 |
 | assertions evaluated, before and after | 695 | 262 | 408 | 1,062 |
 
+### Group 8: opening the install
+
+51 files open the user's install with `REQUIRE_INSTALL_EXE`, `REQUIRE_INSTALL_VFS` or `REQUIRE_INSTALL` (`tests/pes_install.hpp`) instead of five to eight lines of their own. The checks are the same: skip without an install (with the file's own message), fail with the loader's message when the exe or the archives do not open. The exe is opened once per program. Lines under `tests/`: 64,618 -> 64,215. All 51 programs were run: 1,356 cases pass, 2 skip as they did before, none fails.
+
 ## Times of groups not yet changed
 
 Unchanged tests on this build, gtest seconds.

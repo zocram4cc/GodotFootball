@@ -29,6 +29,7 @@
 #include "simcontext.hpp"
 
 #include "pes_match_constants.hpp"
+#include "../pes_install.hpp"
 
 #ifndef GF_SOURCE_DIR
 #define GF_SOURCE_DIR "."
@@ -420,11 +421,7 @@ TEST(HandOffDelay, MaxSixtyFramesForTheWorstOrganiser) {
 // stock dt18 column. Replace with the VFS read when it lands (see the loader's
 // ponytail); until then the stock crib is the report's stock column.
 TEST(DefensiveShapeLoader, ReadsTheImagesOwnValues) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadDefensiveShapeConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   // Relations, not pinned numbers: the report's live basePosition record read

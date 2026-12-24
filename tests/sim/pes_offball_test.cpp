@@ -11,6 +11,7 @@
 #include "gametypes.hpp"
 #include "onthepitch/pesoffball.hpp"
 #include "onthepitch/pesworldrecord.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -344,11 +345,7 @@ TEST(OffBallMask, FalloffAndSideAreImageConstants) {
 // The quota's constants are the install's own. Each float is the operand its instruction reads;
 // the level gate, the ladder and the forward stamp are instruction immediates, opcode-checked.
 TEST(OffBallQuotaInstall, QuotaConstantsAreTheExesOwn) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto read = [&](uint64_t va) {
     std::array<uint8_t, 8> b{};
     EXPECT_TRUE(exe->ReadVa(va, b.size(), b.data()));
@@ -1478,13 +1475,7 @@ TEST(NearestList, OwnersOwnTeamBlockExcludesTheOwner) {
 
 
 TEST(OffBallInstall, CapsAndLimitFromTheInstall) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT unset");
   auto k = LoadOffBallConstants(*exe, vfs, &err);
   ASSERT_TRUE(k) << err;
   for (int r = 0; r < kCapRunCount; ++r)

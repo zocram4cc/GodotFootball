@@ -18,6 +18,7 @@
 #include "pes/uniform.hpp"
 #include "pes/vfs.hpp"
 #include "pes_movestep_request.hpp"
+#include "pes_install.hpp"
 
 using namespace pes::moveword;
 using namespace pestest;
@@ -92,11 +93,7 @@ TEST(TurnPlayback, AddsTheSquaredAbilityAndTheScaleTermToTheBase) {
 }
 
 TEST(PlaybackInstall, LoadsTheExeConstantsWithTheirRelations) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto k = pes::LoadPlaybackConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   EXPECT_LT(k->gLow, k->gHigh);
@@ -188,11 +185,7 @@ TEST(SpeedClassBounds, EachBoundBelongsToTheLowerClass) {
 }
 
 TEST(SpeedClassInstall, LoadsTheExeTableWithItsRelations) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto k = pes::LoadSpeedClassConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   EXPECT_FLOAT_EQ(k->half, 2.0f * k->quarter);
@@ -236,11 +229,7 @@ TEST(AngleBucket, TheCurrentBucketWidensAndItsNeighbourShrinksByTheHysteresis) {
 }
 
 TEST(AngleBucketInstall, LoadsTheExeWindowsWithTheirRelations) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto k = pes::LoadAngleBucketConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   for (size_t i = 0; i < 11; ++i) {
@@ -262,11 +251,7 @@ TEST(AngleBucketInstall, LoadsTheExeWindowsWithTheirRelations) {
 }
 
 TEST(StepScalarsInstall, LoadsTheGroupCScalarsWithTheirRelations) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto s = pes::LoadStepScalars(*exe, &err);
   ASSERT_TRUE(s.has_value()) << err;
   EXPECT_FLOAT_EQ(s->one, 1.0f);
@@ -281,11 +266,7 @@ TEST(StepScalarsInstall, LoadsTheGroupCScalarsWithTheirRelations) {
 }
 
 TEST(StepTablesInstall, LoadsTheBucketColumnsWithinTheAnimetable) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto t = pes::LoadStepTables(*exe, &err);
   ASSERT_TRUE(t.has_value()) << err;
   for (int column : t->bucketColumn) {
@@ -555,11 +536,7 @@ TEST(SpeedToRate, TheLastRecordTakesTheKindScaleForKindThreeAndSix) {
 }
 
 TEST(SpeedRateInstall, LoadsTheKnotsInPesWalkOrder) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto t = pes::LoadSpeedRateTable(*exe, &err);
   ASSERT_TRUE(t.has_value()) << err;
   for (size_t i = 0; i + 1 < t->record.size(); ++i) {
@@ -1051,11 +1028,7 @@ TEST(IssuedClip, AParametricStyleIsRecordedAsItsBlendGroup) {
 // The style map is PES's own table, read from the install. Every style names a blend group with
 // members, or the viewer has nothing to play for a request that reaches it.
 TEST(ParametricGroupsInstall, EveryStyleNamesABlendGroupWithMembers) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto groups = pes::LoadParametricGroups(*exe, &err);
   ASSERT_TRUE(groups) << err;
   EXPECT_EQ(groups->group[0], pes::LOCOMOTION_BLEND_GROUP);
@@ -1086,11 +1059,7 @@ TEST(MotionStartSeconds, ReturnsTheArmFloatThatTheSwitchNamesAndZeroElsewhere) {
 }
 
 TEST(MotionStartInstall, LoadsTheNineFloatsAndTheSwitchReturnsTheInstallBits) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto k = pes::movestep::LoadMotionStartConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   for (float v : {k->v590d98, k->v592228, k->v565600, k->v588200, k->v598578, k->v5c48a0,
@@ -1300,11 +1269,7 @@ TEST(LocomotionStyle, DribbleNeedsTheOpenPlayPhase) {
 }
 
 TEST(StyleConstantsInstall, LoadsTheExeScalarsWithTheirRelations) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto k = pes::LoadStyleConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   EXPECT_LT(k->rate0p825, k->rate0p895);
@@ -1397,11 +1362,7 @@ TEST(LateralDamping, AJostleStyleIsNotTheDriftCase) {
 }
 
 TEST(DampingConstantsInstall, LoadsTheExeScalarsInTheirOrder) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto k = pes::LoadDampingConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   EXPECT_LT(k->rateGate, k->rateCap);
@@ -1421,11 +1382,7 @@ TEST(LateralDamping, ElseBranchClearsADriftUnderTheTwoAndAHalfMetreBound) {
 TEST(DampingRecordInstall, ReadsTheFreemoveRecordByNameFromTheInstall) {
   // The record is read by its table name, as on disk (pes-re-a3helpers.md addendum item 2):
   // the loader's output equals a hand recompute from the same raw record.
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT unset");
   auto rec = pes::LoadDampingRecord(vfs, &err);
   ASSERT_TRUE(rec.has_value()) << err;
   auto blob = vfs.Read("common/match/constant/constant_player.bin", &err);
@@ -1447,11 +1404,7 @@ TEST(DampingRecordInstall, ReadsTheFreemoveBoundsFromThePlausibleBlock) {
   // record's +0x20 block holds the only plausible bounds, {20.0, 18.0, 67.5} in stock
   // dt18_all.cpk (the 4cc mod reads {42.0, 18.0, 69.5}). The loader reads that block
   // from the VFS winner's record by name, so this recomputes it from the same record.
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT unset");
   auto rec = pes::LoadDampingRecord(vfs, &err);
   ASSERT_TRUE(rec.has_value()) << err;
   auto blob = vfs.Read("common/match/constant/constant_player.bin", &err);

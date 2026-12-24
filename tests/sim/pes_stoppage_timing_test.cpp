@@ -34,6 +34,7 @@
 #include "pes/vfs.hpp"
 #include "rig/rig.hpp"
 #include "simcontext.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -288,11 +289,7 @@ TEST(PesStoppageTiming, ScheduleIsSelfConsistent) {
 // relations rather than transcribed numbers, so a different build of the game
 // (different speeds) is caught by its own arithmetic instead of a pin.
 TEST(PesStoppageInstall, LoadsFromTheExe) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadStoppageConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   // A foul holds longer than an out-of-play stop (5.0 vs 2.5 s).

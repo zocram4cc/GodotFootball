@@ -9,6 +9,7 @@
 
 #include "onthepitch/pesattrs.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -146,11 +147,7 @@ TEST(PesAttrsGuardedWord, MismatchedHashIsTheTamperStatus) {
 // ---- the install table ----------------------------------------------------------
 
 TEST(PesAttrsInstall, LoadsTheRatingTableOfThirtyFourRows) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the rating table comes from the install";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set: the rating table comes from the install");
   auto table = pes::attrs::LoadRatingTable(*exe, &err);
   ASSERT_TRUE(table.has_value()) << err;
   EXPECT_EQ(table->rows.size(), static_cast<size_t>(pes::attrs::kRatingRows));

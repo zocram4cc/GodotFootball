@@ -12,6 +12,7 @@
 #include "pes/exe.hpp"
 #include "pes/vfs.hpp"
 #include "pes_synthetic_ball.hpp"
+#include "../pes_install.hpp"
 
 // PES 2021's ball flight and ground contact (docs/re/pes-re-ball-contact.md,
 // docs/re/pes-re-officials-ball.md 6.3, docs/re/pes-re-ball-constants.md).
@@ -488,13 +489,7 @@ TEST(PesBallContact, ModesSelectDifferentColumns) {
 // The install's constants: one test, so a rule that depends on the shipped data
 // is checked against it, and a synthetic-only test can never drift from it.
 TEST(PesBallInstall, LoadsTheInstallConstantsAndReproducesTheReportNumbers) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the ball constants come from the install";
-  std::string err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set: the ball constants come from the install");
   auto constants = pes::LoadPesBallConstants(*exe, vfs, &err);
   ASSERT_TRUE(constants.has_value()) << err;
   const PesBallConstants& c = *constants;
@@ -573,13 +568,7 @@ TEST(PesBallInstall, LoadsTheInstallConstantsAndReproducesTheReportNumbers) {
 // penalty spot stopped at 7.19 m, 9 m short of the goal plane at 56.31 m, and
 // every penalty kick in a drawn match came back MISSED/SAVED.
 TEST(PesBallShot, GroundShotFromThePenaltySpotCrossesTheGoalPlane) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the ball constants come from the install";
-  std::string err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set: the ball constants come from the install");
   auto cc = pes::LoadPesBallConstants(*exe, vfs, &err);
   ASSERT_TRUE(cc.has_value()) << err;
   const PesBallConstants c = *cc;
@@ -615,13 +604,7 @@ TEST(PesBallShot, GroundShotFromThePenaltySpotCrossesTheGoalPlane) {
 // One second of the sim's ticks must lose the same speed PES loses in a second of
 // its own ticks: the per-tick factors are converted, not re-applied.
 TEST(PesBallConversion, ASecondOfSimTicksIsASecondOfPesTicksWhileRolling) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the ball constants come from the install";
-  std::string err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set: the ball constants come from the install");
   auto cc = pes::LoadPesBallConstants(*exe, vfs, &err);
   ASSERT_TRUE(cc.has_value()) << err;
   const PesBallConstants c = *cc;
@@ -651,13 +634,7 @@ TEST(PesBallConversion, ARollingBallAboveTheSpinCapLosesMoreThanItsRollingKeep) 
   // short of v/r, so the contact slips and friction takes more speed than the rolling keep alone (report
   // 3.3's block). A ball that starts rolling at 10 m/s, with its state carried, must end below the rolling
   // keep's own 54-tick decay.
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the ball constants come from the install";
-  std::string err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set: the ball constants come from the install");
   auto cc = pes::LoadPesBallConstants(*exe, vfs, &err);
   ASSERT_TRUE(cc.has_value()) << err;
   const PesBallConstants c = *cc;

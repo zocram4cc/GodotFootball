@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "pes/animetable.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
@@ -80,13 +81,7 @@ TEST(PesAnimetable, ColumnIsTheNearestPopulatedAngleBucket) {
 }
 
 TEST(PesAnimetableInstall, TheUsersTableAndLabels) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto t = pes::LoadAnimetable(*exe, vfs, &err);
   ASSERT_TRUE(t.has_value()) << err;
   EXPECT_EQ(t->Layout().cols, 18);

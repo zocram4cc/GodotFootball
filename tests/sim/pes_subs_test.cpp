@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "onthepitch/pessubs.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -81,11 +82,7 @@ TEST(PesSubs, ReplacementIsPositionFirstThenRating) {
 }
 
 TEST(PesSubsInstall, LoadsTheScheduleAndClassTableFromTheExe) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadSubstitutionConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   EXPECT_LT(k->mode2ThirdFrom, k->mode2TwoThirdsFrom);

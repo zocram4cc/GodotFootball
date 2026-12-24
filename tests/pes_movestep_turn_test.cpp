@@ -19,6 +19,7 @@
 #include "clip_ticks_fake.hpp"
 #include "pes/movestep_turn.hpp"
 #include "pes_movestep_request.hpp"
+#include "pes_install.hpp"
 
 using namespace pes::moveword;
 using namespace pestest;
@@ -1560,11 +1561,7 @@ TEST(IssueClip, StoresTheFractionalPlaybackAndTheStartTimeOfASingleClipInTheRequ
 // between the constants and the tables, never against pinned numbers.
 // ---------------------------------------------------------------------------------------------
 TEST(MoveTurnConstantsInstall, LoadsTheExeConstantsAndTablesWithTheirRelations) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto k = pes::movestep::LoadMoveTurnConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
 

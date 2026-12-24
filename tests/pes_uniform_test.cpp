@@ -12,6 +12,7 @@
 #include "pes/fpk.hpp"
 #include "pes/uniform.hpp"
 #include "pes/vfs.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
@@ -168,11 +169,7 @@ TEST(RealUni, RejectsWrongSize) {
 // inside common/character0/.../UniformParameter.bin; download/4cc_*_uniform
 // replaces that whole file with its own table, which holds 7xx teams only.
 TEST(UniformInstall, RealUniOfThisInstallDecodesAsTheFileHoldsIt) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
   auto blob = vfs.Read(pes::kUniformParameterPath, &err);
   ASSERT_TRUE(blob) << err;
   auto t = pes::ParseUniformTable(*blob, &err);
@@ -252,11 +249,7 @@ TEST(KitConfigCandidates, FollowsTheGamesMissingKitChain) {
 // accepts the loose file. This install's 4cc table covers 7xx teams only, so
 // official teams resolve through the loose VFS file.
 TEST(KitFallbackInstall, TeamMissingFromTableUsesItsLooseKitFile) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
   auto blob = vfs.Read(pes::kUniformParameterPath, &err);
   ASSERT_TRUE(blob) << err;
   auto t = pes::ParseUniformTable(*blob, &err);
@@ -403,11 +396,7 @@ TEST(SelectUniformParts, TightKitUsesTightShirtSleeveAndShorts) {
 // whatever record the installed table holds first, so it is not pinned to a
 // modded team.
 TEST(UniformInstall, EverySelectedPartExists) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
   auto blob = vfs.Read(pes::kUniformParameterPath, &err);
   ASSERT_TRUE(blob) << err;
   auto t = pes::ParseUniformTable(*blob, &err);
@@ -514,11 +503,7 @@ TEST(Boots, RejectsAListThatIsNotWholePairs) {
 // check holds on a vanilla-only install and on any modded one that replaces
 // the list (4cc_03_stockkit ships its own, raw, copy).
 TEST(UniformInstall, BootsListResolvesAListedPlayerToItsPack) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
   auto blob = vfs.Read(pes::kBootsListPath, &err);
   if (!blob) {
     // The game tolerates a missing list (FUN_1414e03c0 falls to the default).
@@ -706,11 +691,7 @@ TEST(SelectUniformParts, AnOfficialWearsTheOfficialsCollarAndNoShirt) {
 
 // An official's config is the table's record of its file name.
 TEST(UniformInstall, AnOfficialsKitIsTheTablesRecord) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
   const auto blob = vfs.Read(pes::kUniformParameterPath, &err);
   ASSERT_TRUE(blob) << err;
   const auto table = pes::ParseUniformTable(*blob, &err);

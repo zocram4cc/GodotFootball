@@ -10,6 +10,7 @@
 
 #include "onthepitch/pesdodge.hpp"
 #include "pes/mbinfo.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
@@ -233,13 +234,7 @@ TEST(PesDodge, KindRowFallsThroughAnUnpopulatedClass) {
 }
 
 TEST(PesDodgeInstall, TheUsersTablesAndRows) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto k = pes::LoadDodgeConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   EXPECT_EQ(k->lastEventRollDivisor, 54);           // gs: GAME_SPEED_VA, 0x14351ae50
@@ -326,11 +321,7 @@ TEST(PesDodgeInstall, TheUsersTablesAndRows) {
 }
 
 TEST(PesDodgeInstall, TheGoalGateConstantsAreTheExesOwn) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadDodgeConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   // FUN_140a07e40's and FUN_140a084d0's own constants: the edge margin

@@ -15,6 +15,7 @@
 #include "onthepitch/pesreceive.hpp"
 #include "onthepitch/pestrapactor.hpp"
 #include "onthepitch/pestrapdata.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -310,13 +311,7 @@ TEST(PesReceivePassGet, ReceivingPointIsTheNearestPathPointClampedIn) {
 }
 
 TEST(PesReceiveInstall, TheInstallCarriesTheGamesOwnReceive) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto k = pes::LoadReceiveConstants(*exe, vfs, &err);
   ASSERT_TRUE(k.has_value()) << err;
 

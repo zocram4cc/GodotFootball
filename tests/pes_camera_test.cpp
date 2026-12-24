@@ -9,6 +9,7 @@
 #include "pes/camera.hpp"
 #include "pes/exe.hpp"
 #include "pes/vfs.hpp"
+#include "pes_install.hpp"
 
 // PES's Dynamic Wide in-play camera (docs/re/pes-re-stadium-camera.md 4.3-4.6).
 
@@ -124,13 +125,7 @@ TEST(DynamicWide, ZoomSpringConvergesWithoutOvershootingFar) {
 // Live sample 20:39 (report 4.6): sliders fit zoom 0.79 / height 0.20,
 // target (-5.31, 0.90, -8.00), cam (-4.99, 19.16, 36.96), vFOV 23.26 deg, k ~ 1.001.
 TEST(DynamicWideInstall, ReproducesTheLiveCamera) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto pe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(pe) << err;
+  REQUIRE_INSTALL(pe, "PES21_ROOT not set");
   auto p = pes::LoadDynamicWide(*pe, vfs, &err);
   ASSERT_TRUE(p) << err;
   constexpr float LIVE_ZOOM = 0.79f, LIVE_HEIGHT = 0.20f, LIVE_K = 1.001f;
@@ -150,13 +145,7 @@ TEST(DynamicWideInstall, ReproducesTheLiveCamera) {
 // row is mid-spring (stored target in flight -34 -> -41), so only the FOV end
 // of that row constrains the converged pose.
 TEST(DynamicWideInstall, MatchesTheLiveBroadcastSample) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto pe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(pe) << err;
+  REQUIRE_INSTALL(pe, "PES21_ROOT not set");
   auto p = pes::LoadDynamicWide(*pe, vfs, &err);
   ASSERT_TRUE(p) << err;
   constexpr float LIVE_ZOOM = 0.80f, LIVE_HEIGHT = 0.20f;
@@ -181,13 +170,7 @@ TEST(DynamicWideInstall, MatchesTheLiveBroadcastSample) {
 // The live sim step is observed at 1/48 (docs/re/pes-re-injury-fatigue.md 4b)
 // and is unverified in-match, so nothing here uses it.
 TEST(DynamicWideStep, UsesTheExeFrameRateReference) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto pe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(pe) << err;
+  REQUIRE_INSTALL(pe, "PES21_ROOT not set");
   auto p = pes::LoadDynamicWide(*pe, vfs, &err);
   ASSERT_TRUE(p) << err;
   EXPECT_NEAR(1.0f / p->fpsRef, 1.0f / 54.0f, 1e-6f);
@@ -227,13 +210,7 @@ TEST(DynamicWide, LiftScalesByTheExeFrameTime) {
 // itself is still OPEN (an in-air sample is missing), so this test pins the
 // observed pose rather than the input.
 TEST(DynamicWideInstall, LiveGroundBallLiftIsFortyCentimetres) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto pe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(pe) << err;
+  REQUIRE_INSTALL(pe, "PES21_ROOT not set");
   auto p = pes::LoadDynamicWide(*pe, vfs, &err);
   ASSERT_TRUE(p) << err;
   constexpr float LIVE_TARGET_Y = 0.90f;  // fox::gr::Camera pose, two reads
@@ -253,13 +230,7 @@ TEST(DynamicWideInstall, LiveGroundBallLiftIsFortyCentimetres) {
 // distance, height and lateral offset independently of k, so this pins the
 // framing on a third, independent live sample.
 TEST(DynamicWideInstall, ReproducesTheSecondLiveBroadcastSample) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto pe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(pe) << err;
+  REQUIRE_INSTALL(pe, "PES21_ROOT not set");
   auto p = pes::LoadDynamicWide(*pe, vfs, &err);
   ASSERT_TRUE(p) << err;
   constexpr float LIVE_ZOOM = 0.80f, LIVE_HEIGHT = 0.20f;
@@ -408,13 +379,7 @@ TEST(DynamicWide, MarginsAndSpansComeFromTheParams) {
 // Item 6: the near-Fov zoom span, the clamp margins and the lift constants are
 // .rdata, read from the exe (report CameraTargetRE items 1, 4, 6).
 TEST(DynamicWideInstall, ReadsTheCameraConstantsFromTheExe) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto pe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(pe) << err;
+  REQUIRE_INSTALL(pe, "PES21_ROOT not set");
   auto p = pes::LoadDynamicWide(*pe, vfs, &err);
   ASSERT_TRUE(p) << err;
   EXPECT_FLOAT_EQ(p->nearFovZoomSpanDeg, 3.0f);   // .rdata 0x14258c264

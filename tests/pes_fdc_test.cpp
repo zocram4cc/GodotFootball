@@ -18,6 +18,7 @@
 #include "pes/translated/translated.hpp"
 #include "pes/vfs.hpp"
 #include "pes_state.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
@@ -617,11 +618,7 @@ const WorkedRow kWorked[] = {
 };
 
 TEST(PesFdcPoseInstall, LoadsEveryConstantFromItsInstruction) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::fdc::LoadPoseConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   EXPECT_NEAR(k->degToRad * k->oneEighty, k->pi, 1e-6f);
@@ -632,13 +629,7 @@ TEST(PesFdcPoseInstall, LoadsEveryConstantFromItsInstruction) {
 }
 
 TEST(PesFdcPoseInstall, EntranceCutPoseMatchesTheWorkedExampleBitForBit) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto k = pes::fdc::LoadPoseConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
 
@@ -688,11 +679,7 @@ TEST(PesFdcCanm, RejectsAStreamWithoutTheMagic) {
 // Install tests: PES21_ROOT only. Every .fdc the VFS lists must be parsed; a file the coverage check
 // rejects must carry a type-99 (Disabled) record, the one OPEN class (docs/re/pes-re-fdc-format.md §5).
 TEST(PesFdcInstall, EveryCutFileParsesAndConsumesItsBytesOrHasTheKnownDisabledRecord) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
   const auto files = pes::fdc::ListCutFiles(vfs);
   ASSERT_FALSE(files.empty());
   size_t parsed = 0, consumed = 0, openDisabled = 0, errors = 0, unexplained = 0;
@@ -723,11 +710,7 @@ TEST(PesFdcInstall, EveryCutFileParsesAndConsumesItsBytesOrHasTheKnownDisabledRe
 }
 
 TEST(PesFdcInstall, EveryEmbeddedCameraStreamIsAWellFormedUnitRotationStream) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
   size_t streams = 0, bad = 0;
   for (const auto& path : pes::fdc::ListCutFiles(vfs)) {
     auto bytes = vfs.Read(path, &err);

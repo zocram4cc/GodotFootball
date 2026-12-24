@@ -8,6 +8,7 @@
 #include "onthepitch/pesclock.hpp"
 #include "onthepitch/pespossession.hpp"
 #include "pes/exe.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
@@ -309,11 +310,7 @@ TEST(PesPossessionLatch, WithNoDecisionTheValueIsKept) {
 
 // The install's game speed is the frame rate every window above is measured in.
 TEST(PesPossessionInstall, TheGameSpeedIsTheLatchsFrameRate) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto clock = pes::LoadPesClockConstants(*exe, &err);
   ASSERT_TRUE(clock.has_value()) << err;
   const int gs = static_cast<int>(clock->gameSpeed);

@@ -11,6 +11,7 @@
 #include "onthepitch/pesball.hpp"
 #include "onthepitch/pesballcollision.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -181,11 +182,7 @@ TEST(PesBallCollision, RecentHitIsSetBySlowingAndDecaysPerSecond) {
 }
 
 TEST(PesBallCollisionInstall, ReplaysTheLiveCrossbarHit) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto image = pes::LoadBallImageConstants(*exe, &err);
   ASSERT_TRUE(image) << err;
   pes::PesBallConstants c;

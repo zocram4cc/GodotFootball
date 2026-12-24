@@ -13,6 +13,7 @@
 #include "onthepitch/offsiderule.hpp"
 #include "onthepitch/pesjudge.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -275,11 +276,7 @@ TEST(PesOffsideChase, OnlyCategoriesZeroAndOneBlockTheBallList) {
 }
 
 TEST(PesOffsideInstall, LoadsFromTheExe) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadJudgeConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   // The categories' bands: 1 m near, 4 m clear.
