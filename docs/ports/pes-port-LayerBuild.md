@@ -1,6 +1,6 @@
 # The library of a whole PES frame, from one command
 
-`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (68,409 on 23-12-26),
+`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (69,896 on 24-12-26),
 translated to C++ from the user's own image and compiled. The library and the C++ hold constants of that image: they stay in a build directory.
 
 ```
@@ -48,8 +48,11 @@ Ryzen 7 5800X3D, 5 jobs, `nice`, other work on the machine:
 | nothing changed | 0.4 s | 0 |
 | 179 addresses more | 199 s | 30 of 1,030 units |
 
-Any change of the list or the translator translates everything again; the dispatch table alone compiles for about 100 s on one core. The library
-is 211 MB, the directory about 1 GB. An interrupted run keeps the units it finished compiling; an interrupted translation starts over.
+A change of the list translates only the groups it touches: `DIR/runs` keeps each group's text with every address the translator asked the list
+for and the answer. A change of the translator (any `tools/dev/translate/*.py` but the tests) or of the image translates all of it again, 2 minutes
+with 4 jobs, and compiles what came out different. An object is named by the headers its unit includes, so a change of `pes_native.hpp` compiles
+the dispatch table and nothing else. The table is a sorted array: 2 s to compile, where a switch of 70,000 cases took 100 s. The library
+is 211 MB, the directory about 1 GB. An interrupted run keeps the groups it translated and the units it compiled.
 
 ## A new address
 
@@ -69,7 +72,11 @@ function ending in one of the packer's computed rets loads. It takes a single ad
 
 `layer_list.py --exe "$PES_EXE" LAYER_DIR...` takes every `pes_fn_<VA>.cpp` below directories of a hand-made layer into the list.
 Addresses are only added; one that is wrong is deleted by hand. A piece that does not translate (a decoy of the packer, or an instruction the
-translator lacks) is named and left out.
+translator lacks) is named and left out, and so is an address a model of the translator answers for (`stubs.json`): only the emulator runs its code.
+
+Behind the packer's code the file names more than the places the match asked for: also every place that code jumps to in the emulator. Such a
+function goes on by a conditional branch out of its own body as often as by a computed ret. `grow_layer.py` does not follow those by itself: from
+the 1,459 functions of the first new match they lead to 743 more, then 978, 1,701, 2,722, 4,299 and so on, decoys nearly all.
 
 A call to a function outside the list would be written without its return address, and a match that grew one there would run on with a shifted
 stack. The build refuses such a list and names the function (`outside_calls`). Calls inside the packer's decoys, whose targets are no code, stay aborts.
@@ -121,3 +128,19 @@ What the instructions say; not run or compared. Meaning and names: `docs/re/pes-
   PES fills lie on PES's stack, below the entry's rsp. First use: the replay snapshot in 0x1405B8000.
 - First step: `src/pes/pes_check.cpp` has to keep the old bytes beside the store log and undo all PES's function wrote before ours runs. Today it
   restores only the `written` ranges, so what a call back writes would be there twice. Then `src/pes/referee/`, the contact decision first.
+
+## A new match, 24-12-26
+
+The match PES loads itself (`pes-port-KickOff.md`), in the release build. The list grew by 1,461: the 748 addresses the emulating runs had asked for, with
+what they call 1,406; one constructor written by hand (0x140A6F410); then 54 in three rounds of the emulator on the new layer. Every one translates.
+Left out: 0x14159F3E0 (the stack cookie's check, a model that does nothing) and 0x1415A6CA8 (CRI's file loader is made, answered by the
+program's file service).
+
+That service was wrong for one caller. When a match loads, the sound makes a stream reader (0x1422A7840) and writes into the loader it gets;
+the service's object is not one, and the run ended in 0x1415A73E4. This caller now gets PES's own loader (`__wrap_op_create` in `apps/pes_match.cpp`).
+
+Checked: `pes_match` without the emulator, 7,500 frames from the rematch state, 1,135 of them after the kick-off's state is through (frame 6513): the
+same bytes as the emulating build linked with the older layer, except `frame_ms` and the commit. 39 s, against 44 s with the emulator running what
+was missing. Not checked: a load with two other teams; it goes on past what these addresses cover.
+
+`tools/dev/compare_frames.cpp` compares two recordings part by part.

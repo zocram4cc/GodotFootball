@@ -28,9 +28,9 @@ class NativeServices(unittest.TestCase):
     def test_production_table_routes_native_vas_and_the_harness_table_does_not(self):
         translated = ["0x1403FB410"]
         prod = gen_dispatch.text(translated, gen_dispatch.natives())
-        self.assertIn("case 0x1403FBC10ULL: return {pes_native_heap_alloc};", prod)
-        self.assertIn("case 0x141B34CB0ULL: return {pes_native_heap_alloc};", prod)
-        self.assertIn("case 0x1403FB410ULL: return {pes_fn_1403FB410};", prod)
+        self.assertIn("{0x1403FBC10ULL, pes_native_heap_alloc},", prod)
+        self.assertIn("{0x141B34CB0ULL, pes_native_heap_alloc},", prod)
+        self.assertIn("{0x1403FB410ULL, pes_fn_1403FB410},", prod)
         harness = gen_dispatch.text(translated)
         self.assertNotIn("pes_native_", harness)
         self.assertNotIn("0x1403FBC10ULL", harness)  # the harness table keeps PES's bytes for the allocator targets

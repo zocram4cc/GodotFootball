@@ -79,6 +79,8 @@ bool OnUnmapped(uc_engine* uc, uc_mem_type type, uint64_t address, int size, int
   return true;
 }
 
+void Found(uint64_t va);
+constexpr uint64_t kPacked = 0x143D14000;  // where the packer's code begins (xlate.COMPUTED_RET_RANGES)
 // Stops the emulator wherever the code goes on elsewhere than behind the last block and that place is held in C++, or the last block ended in a
 // return or a call: Emulate then decides what it is.
 void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
@@ -91,6 +93,7 @@ void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
       uc_emu_stop(uc);
       return;
     }
+    if (address != r.left && address >= kPacked) Found(address);  // the packer's code goes on by branches grow_layer.py cannot tell from decoys
   }
   r.started = true;
   r.left = address + size;

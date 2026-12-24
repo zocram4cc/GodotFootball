@@ -1,6 +1,6 @@
 // pes_match: PES's own match, run by the translated C++, one pes::MatchFrame per logic frame on the standard output.
 //
-//   pes_match STATE_DIR IMAGE [PES_ROOT] [--home TEAM --away TEAM]
+//   pes_match STATE_DIR IMAGE [PES_ROOT] [--home TEAM --away TEAM] [--seed N]
 //
 // --home, --away: PES's numbers of two teams of the install. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
 // PES_ROOT: the game's directory, for the files the match reads while it plays (a goal's scenes). Without it PES waits for them and goes on.
@@ -33,6 +33,7 @@
 #include <cstring>
 #include <ctime>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -54,6 +55,7 @@
 void pes_fn_14195D010(PesState& s);
 extern "C" const char __executable_start;
 void pes_fn_1414A8790(PesState& s);
+void pes_fn_1415A756C(PesState& s);
 void pes_fn_141B4B560(PesState& s);
 
 namespace {
@@ -789,6 +791,10 @@ void pes_fn_141978560(PesState& s) { s.gpr[RAX] = 0; }
 void pes_fn_141AE8590(PesState& s) { s.gpr[RAX] = 1; }
 // 0x1422EE878 (CRI Atom) lets the middleware work until a bank's last sound has ended, before the bank is given back. PES's sounds are played by Godot.
 void pes_fn_1422EE878(PesState& s) {}
+// 0x141B34AD0 turns PES's clock into milliseconds. The match's random numbers start from it (0x1404357E0, 0x140441FC0), so in PES no two matches are the
+// same. The layer's clock stands still; this answers with the computer's, one value a run, or with the one asked for.
+uint64_t g_seed = 0;
+void pes_fn_141B34AD0(PesState& s) { s.gpr[RAX] = g_seed; }
 void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);
@@ -802,8 +808,17 @@ void pes_fn_1414A9730(PesState& s) {
   if (At<uint8_t>(file + kFileState) == kToUnpack) CallBack(s, kTakeFromList, At<uint64_t>(kUnpackThread), file), CallBack(s, kUnpackFile, file, 0);
 }
 // The reader's operation object: the layer's own service takes it from a heap this program does not attach.
+// The sound's stream reader (0x1422A7840, made when a match loads) writes into the loader it gets, so it gets PES's own: 0x1415A6CA8 is
+// 0x1415A756C(where, 0), which takes one from the pool of the captured memory.
 void __wrap_op_create(PesState& s) {
-  constexpr uint64_t kOperationBytes = 0x160;
+  constexpr uint64_t kOperationBytes = 0x160, kSoundReturn = 0x1422A78D3;
+  if (s.rd(s.gpr[RSP] - 8, 8) == kSoundReturn) {
+    s.gpr[RDX] = 0;
+    s.gpr[RSP] -= 8;
+    pes_fn_1415A756C(s);
+    s.gpr[RSP] += 8;
+    return;
+  }
   s.wr(s.gpr[RCX], g_heap.Alloc(kOperationBytes, PesHeap::kMinAlign), 8);
   s.gpr[RAX] = 0;
 }
@@ -929,7 +944,7 @@ void Save() {
   FILE* start = std::fopen((to + "/start.txt").c_str(), "w");
   if (!heap || !start) Die("the state cannot be written");
   g_heap.Write(heap);
-  std::fprintf(start, "frame %x\n", g_frame);
+  std::fprintf(start, "frame %x\nseed %llx\n", g_frame, static_cast<unsigned long long>(g_seed));
   for (uint64_t fade : g_fades) std::fprintf(start, "tick %llx\n", static_cast<unsigned long long>(fade));
   std::fclose(heap), std::fclose(start);
   std::fprintf(stderr, "pes_match: state after frame %d saved to %s\n", g_frame, dir);
@@ -1379,13 +1394,17 @@ void OnFault(int sig, siginfo_t* info, void*) {
 int main(int argc, char** argv) {
   uint32_t home = 0, away = 0;
   int plain = argc;  // the arguments before the first option
+  std::optional<uint64_t> seed;
   for (int i = 1; i < argc; ++i) {
-    const bool is_home = !std::strcmp(argv[i], "--home");
-    if (!is_home && std::strcmp(argv[i], "--away")) continue;
+    const std::string_view option = argv[i];
+    if (option != "--home" && option != "--away" && option != "--seed") continue;
     plain = std::min(plain, i);
-    if (++i < argc) (is_home ? home : away) = uint32_t(std::strtoul(argv[i], nullptr, 10));
+    if (++i == argc) break;
+    const uint64_t value = std::strtoull(argv[i], nullptr, 10);
+    if (option == "--seed") seed = value;
+    else (option == "--home" ? home : away) = uint32_t(value);
   }
-  if ((plain != 3 && plain != 4) || !home != !away) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--home TEAM --away TEAM]");
+  if ((plain != 3 && plain != 4) || !home != !away) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--home TEAM --away TEAM] [--seed N]");
   if (const int now = personality(0xFFFFFFFF); !(now & ADDR_NO_RANDOMIZE)) {  // a fixed layout: this program never lands on the state's ranges
     if (personality((unsigned long)(now) | ADDR_NO_RANDOMIZE) == -1) Die("cannot fix the address layout");
     execv("/proc/self/exe", argv);
@@ -1436,6 +1455,7 @@ int main(int argc, char** argv) {
     }
     if (std::fscanf(start, "%llx", &at) != 1) Die("start.txt: a line has no address");
     if (!std::strcmp(what, "tick")) g_fades.push_back(at);
+    else if (!std::strcmp(what, "seed")) seed = seed.value_or(at);  // in hex like every value; without the line, or --seed, every match is another
     else if (!std::strcmp(what, "frame")) g_frame = int(at);  // of a saved state, in hex like every value: the frame it was saved after
     else if (!std::strcmp(what, "set") && std::fscanf(start, "%llx", &value) == 1) {
       const uint32_t word = uint32_t(value);
@@ -1443,6 +1463,14 @@ int main(int argc, char** argv) {
     } else Die("start.txt: a line is none of the ones above", at);
   }
   std::fclose(start);
+  if (!seed) {
+    timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    constexpr uint64_t kMsPerS = 1000, kNsPerMs = 1'000'000;
+    seed = uint64_t(now.tv_sec) * kMsPerS + uint64_t(now.tv_nsec) / kNsPerMs;
+  }
+  g_seed = *seed;
+  std::fprintf(stderr, "pes_match: a match loaded in this run has the seed %llu\n", static_cast<unsigned long long>(g_seed));
 
   g_state.gs_base = g_start.teb;
   g_state.mem.flat = reinterpret_cast<uint8_t*>(1);  // every address is itself
@@ -1453,7 +1481,7 @@ int main(int argc, char** argv) {
   const Call whole_frame = {kKernelFrame, g_start.gpr[RBX], g_start.gpr[RDI]};  // its two arguments, which it held there when it called the graph
   Call frame = g_frame ? whole_frame : Call{kGraphRun, graph, g_start.gpr[RDX]};  // the capture was taken inside a frame, a saved state after one
   bool teams_wait = home != 0;
-  if (teams_wait) g_answers.push_back(kLeaveMatch);
+  if (teams_wait && !NoMatchStands()) g_answers.push_back(kLeaveMatch);
   for (++g_frame;; ++g_frame) {
     alarm(kFrameLimit_s);
     SetPopupFrame(g_frame);
