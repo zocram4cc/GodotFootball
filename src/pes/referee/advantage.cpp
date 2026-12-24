@@ -8,6 +8,10 @@ namespace {
 
 constexpr unsigned kDecidesInTheLast = 3;  // third of the hold
 constexpr float kBallOnItsWay_m = 3.0f;
+constexpr float kClearlyFirst_m = 5.0f;
+constexpr unsigned kNearlyOver = 6;    // logic frames
+constexpr unsigned kEventSettles = 5;  // logic frames
+constexpr int kTightOffside = 2;       // under a metre
 
 float Distance(Point a, Point b) {
   const float x = a.x - b.x, z = a.z - b.z;
@@ -34,6 +38,26 @@ bool FouledSideIsNearer(const Chase& chase) {
   const float travelled = Distance(chase.ball_when_touched, chase.ball);
   if (kBallOnItsWay_m > travelled) return !(Distance(chase.fouled, chase.ball) > Distance(chase.fouling, chase.ball));
   return !(Distance(chase.fouled, chase.ball_expected) > Distance(chase.fouling, chase.ball_expected) + travelled);
+}
+
+unsigned TimeLeft(unsigned left, unsigned ticks_per_second, bool fouled_side_has_it, bool fouled_side_just_played) {
+  --left;
+  if (fouled_side_has_it && left) --left;
+  if (fouled_side_just_played) left -= left < ticks_per_second ? left : ticks_per_second;
+  return left;
+}
+
+bool LooksAtTheRace(unsigned pes_number) { return pes_number == 0 || pes_number == 4 || pes_number > 7; }
+
+bool OtherSideWinsIt(const Race& race, unsigned left) {
+  if (!(race.fouling_to_ball < race.fouled_to_ball)) return false;
+  if (race.fouled_to_expected >= race.fouling_to_expected + kClearlyFirst_m) return true;
+  return left < kNearlyOver && race.fouled_to_expected > race.fouling_to_expected;
+}
+
+bool WhistleWaits(FoulKind kind, int offside_degree, const Attack& attack) {
+  if (kind != FoulKind::kDirect && !(kind == FoulKind::kOffside && offside_degree == kTightOffside)) return false;
+  return attack.since_last_event < kEventSettles || attack.heads_for_goal || attack.shot || attack.about_to_shoot;
 }
 
 }  // namespace pes::referee

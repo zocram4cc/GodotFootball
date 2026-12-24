@@ -31,4 +31,29 @@ struct Chase {
 // Whether the fouled side gets to the ball no later than the other. A ball on its way counts against the side that fouled.
 bool FouledSideIsNearer(const Chase& chase);
 
+
+// --- While it lasts. The whistle can still come until the time is over.
+
+inline constexpr unsigned kLasts_s = 4;
+// The logic frames left after one more: they run twice as fast while the fouled side has the ball, and each pass or shot of theirs costs a second.
+unsigned TimeLeft(unsigned left, unsigned ticks_per_second, bool fouled_side_has_it, bool fouled_side_just_played);
+
+struct Race {
+  float fouled_to_ball = 0, fouling_to_ball = 0;          // metres, now
+  float fouled_to_expected = 0, fouling_to_expected = 0;  // and to where it is expected
+};
+// Whether the other side is about to win the ball after all. PES does not look while one of these events is the last: 1 to 3, 5 to 7.
+bool LooksAtTheRace(unsigned pes_number);
+bool OtherSideWinsIt(const Race& race, unsigned left);
+
+// --- The whistle waits a little longer while something may still come of the attack.
+
+struct Attack {
+  unsigned since_last_event = 0;  // logic frames
+  bool heads_for_goal = false;    // the ball
+  bool shot = false;              // the last event is one
+  bool about_to_shoot = false;    // the man on the ball
+};
+bool WhistleWaits(FoulKind kind, int offside_degree, const Attack& attack);
+
 }  // namespace pes::referee
