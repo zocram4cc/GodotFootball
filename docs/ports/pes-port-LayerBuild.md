@@ -173,5 +173,7 @@ match that PES had loaded itself:
 - No frames of the second match. The ball was looked for by its type in the 0x400 bytes behind the match's camera listener, and lay there only as a neighbour
   on the heap. It is in the object the listener points to at `+0x40`, at `+0x118` (seen in the captured match and in two loaded ones).
 
-OPEN: with the match of a capture taken down (`states/final`) the next load waits in state 0xB step 3; from the state without a match, or after a match that
-PES loaded, it does not.
+A state saved with an older program (those of 23-12-26 up to 22:40) cannot load another match: its owner waits in state 0xB step 3 for the lists of PES's
+two file threads to be empty (`0x14149ACB0`; `+0x50` of the thread counts, `+0x48` is the list's head). `pes_match` did not yet take out what it had read, so
+such a state brings hundreds of files that are long gone; all else that step asks for is ready. With both lists emptied by `set` lines in its `start.txt` (each
+writes 4 bytes: a pointer needs two) the next match loads and kicks off. A capture left now after 400 frames has no such rest and loads the next match as well.
