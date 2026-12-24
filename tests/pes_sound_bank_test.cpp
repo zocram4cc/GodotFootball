@@ -94,6 +94,28 @@ TEST(PesSoundBank, TheMixerTakesTheCuesVolumeItsCategoryAndItsBus) {
   EXPECT_NEAR(mix.Gain(waves[0].route), 0.5f * 0.8f * 0.5f, 1e-6f);
 }
 
+// A timetable like EC_GOAL_*: no wave, two marks after waits, the second with a text.
+TEST(PesSoundBank, ATrackTellsItsMarksAfterItsWaits) {
+  const Bytes command = {0x07, 0xD1, 4, 0, 0, 0x23, 0x28, 0x04, 0xE3, 4, 0, 0, 0, 41, 0x07, 0xD1, 4, 0, 0, 0, 100, 0x04, 0xE5, 6, 0, 0, 0, 8, 0, 0, 0x0F, 0xA0, 0, 0, 0, 0};
+  const Bytes acb = Utf({{"CueNameTable", 0xB}, {"CueTable", 0xB}, {"SequenceTable", 0xB}, {"TrackTable", 0xB}, {"TrackEventTable", 0xB}, {"StringValueTable", 0xB}},
+                        {{{.data = Utf({{"CueName", 0xA}, {"CueIndex", 2}}, {{{.text = "EC"}, {.number = 0}}})},
+                          {.data = Utf({{"ReferenceType", 0}, {"ReferenceIndex", 2}}, {{{.number = 3}, {.number = 0}}})},
+                          {.data = Utf({{"Type", 0}, {"NumTracks", 2}, {"TrackIndex", 0xB}}, {{{.number = 0}, {.number = 1}, {.data = Items({0})}}})},
+                          {.data = Utf({{"EventIndex", 2}}, {{{.number = 0}}})},
+                          {.data = Utf({{"Command", 0xB}}, {{{.data = command}}})},
+                          {.data = Utf({{"StringValue", 0xA}}, {{{.text = "BGM1"}}})}}});
+  pes::SoundBank bank;
+  std::string error;
+  ASSERT_TRUE(bank.Open(acb, {}, &error)) << error;
+  const auto marks = bank.Marks("EC");
+  ASSERT_EQ(marks.size(), 2u);
+  EXPECT_EQ(marks[0].ms, 9000);
+  EXPECT_EQ(marks[0].number, 41u);
+  EXPECT_EQ(marks[1].ms, 9100);
+  EXPECT_EQ(marks[1].number, 8u);
+  EXPECT_EQ(marks[1].text, "BGM1");
+}
+
 TEST(PesSoundBank, ATruncatedBankIsRefused) {
   Bytes acb = Acb();
   acb.resize(acb.size() / 2);
