@@ -61,6 +61,10 @@ Measured again 24-12-26, same cameras, before and after the probes' ambient went
   By parts, to the meter, of 215 (occlusion on; men in view): the pitch 123, hills, water and men 75; by light: sky 121, sun 93; gloss and reflections of the scenery 0.
 - **The shade on stadium 21** is warmer in PES than ours: R/G 0.45 against 0.37, 0.49 of the lit grass against 0.36. About an eighth of the sun in the shade
   gives both (INF, from the numbers). It would brighten the meter, so it is not what is wrong on stadium 33.
+- **Boards on stadium 21, OPEN.** Not the board value: `modelIntensityBillNormal` is 1,000 in every span but 12:00 of the four rigs read, and this install's board list has
+  no `bill_model_intensity`. Board / lit grass (other adverts): PES 0.49, GF 0.96. The rig's fine spans 12:00 to 15:00 have the sun at 4, 3, 2 and 1 times, from one direction;
+  GF draws 15:00. At 14:00 it is 0.60, but the shade gets darker still, where PES's is lighter than ours. So the hour of PES's picture is not settled; nothing changed.
+- **Exposure on stadium 33 with the boards in, OPEN:** not measured in PES's held camera yet; following the play it settles at EV -10.59, which compares with nothing.
 - **The grass beyond the pitch.** The mask in the pitch picture's B channel cuts only a mesh with the alpha-tested flag (0x80): stadium 29's pitch has it, 21's and
   33's do not (C, from the models), and their grass runs on to the boards, as in PES's picture of stadium 21.
 - **Boards.** Two sets. (1) `common/ad/#Win/ad_stNNN_<kind>`, the stadium's own: not drawn; for stadium 33 all are empty packs, stadium 21 has none.

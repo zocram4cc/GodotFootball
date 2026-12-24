@@ -1516,7 +1516,6 @@ int main(int argc, char** argv) {
     }
     if (std::fscanf(start, "%llx", &at) != 1) Die("start.txt: a line has no address");
     if (!std::strcmp(what, "tick")) g_fades.push_back(at);
-    else if (!std::strcmp(what, "net")) AddNet(at);
     else if (!std::strcmp(what, "seed")) seed = seed.value_or(at);  // in hex like every value; without the line, or --seed, every match is another
     else if (!std::strcmp(what, "frame")) g_frame = int(at);  // of a saved state, in hex like every value: the frame it was saved after
     else if (!std::strcmp(what, "set") && std::fscanf(start, "%llx", &value) == 1) {
