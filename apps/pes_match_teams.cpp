@@ -76,11 +76,15 @@ bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& s
   return true;
 }
 
+// In the menus the owner takes no match until "match_enable" has set its byte 0xD5; after a match it still stands.
 void StartMatch(PesCall call) {
-  static const struct {
+  struct {
     uint64_t head[2] = {};
-    char text[12] = "match_start";
+    char text[16] = {};
   } message;
   static_assert(offsetof(decltype(message), text) == kCommandText);
-  call(kOwnerCommand, {At<uint64_t>(kOwnerSlot), 0, reinterpret_cast<uint64_t>(&message)});
+  for (const char* command : {"match_enable", "match_start"}) {
+    std::strcpy(message.text, command);
+    call(kOwnerCommand, {At<uint64_t>(kOwnerSlot), 0, reinterpret_cast<uint64_t>(&message)});
+  }
 }
