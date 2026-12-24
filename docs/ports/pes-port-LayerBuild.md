@@ -199,3 +199,6 @@ A saved state keeps the counts of the program that loaded its match. `states/dra
 was right: their `match::BallControl` (match `+0x7B0`) says 5 holders, the captured match's says 6. Leaving their match still frees it twice, and the
 leaving after that stops on the call to 0 (seen from `draw`: shoot-out to its end, 758-721, leave). With the count set to 6 by a line `set ADDRESS 6` in the state's
 `start.txt` the same run frees no block twice and leaves both matches.
+
+With a match the current program loads itself it does not happen. One run of the release build from the state without a match (seed 0, a temporary check of our heap
+for blocks freed twice): 743-757 to the end of its shoot-out, 758-721, 759-721, all three left; no block freed twice, no stop.
