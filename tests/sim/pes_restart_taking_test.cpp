@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "data/matchdata.hpp"
 #include "onthepitch/match.hpp"
@@ -47,14 +48,14 @@ struct Played {
   MatchData* data = nullptr;
 };
 
-// The two-minute match of `seed` on the fixture, played to its end once per process: its cases only read it, or add to its
+// The match of `seed` and `minutes` on the fixture, played to its end once per process: its cases only read it, or add to its
 // counters from a base they take first. A null match when an install constant is unavailable.
-const Played& PlayedMatch(unsigned int seed) {
+const Played& PlayedMatch(unsigned int seed, int minutes = 2) {
   // Never destroyed: the matches would outlive the rig and the engine's own statics at exit.
-  static auto& matches = *new std::map<unsigned int, Played>;
+  static auto& matches = *new std::map<std::pair<unsigned int, int>, Played>;
   static blunted::Database db;
   static const bool loaded = db.LoadSqlScript(std::string(GF_SOURCE_DIR) + "/assets/fixtures/teams.sql");
-  const auto [at, fresh] = matches.try_emplace(seed);
+  const auto [at, fresh] = matches.try_emplace({seed, minutes});
   Played& p = at->second;
   std::string err;
   const auto& rig = pestest::SharedRig(&err);
@@ -64,7 +65,7 @@ const Played& PlayedMatch(unsigned int seed) {
   p.setup->homeTeamDbId = HOME_TEAM;
   p.setup->awayTeamDbId = AWAY_TEAM;
   p.setup->seed = seed;
-  p.setup->durationMinutes = 2;
+  p.setup->durationMinutes = minutes;
   p.setup->animationDir = std::string(GF_SOURCE_DIR) + "/assets/gf_anims";
   p.setup->rig = &*rig;
   if (!pestest::FillMissingPesConstants(p.setup.get())) return p;
@@ -124,7 +125,7 @@ TEST(PesRestartTaking, TheSecondHalfRestartIsAlsoTaken) {
 // contacts the slide produced while it ran.
 TEST(PesChallengeCounters, SlidesAreCountedPerCommitmentNotPerContact) {
   if (!std::getenv("PES21_ROOT")) GTEST_SKIP() << "PES21_ROOT not set";
-  const Played& r = PlayedMatch(1000);
+  const Played& r = PlayedMatch(1000, 3);
   ASSERT_TRUE(r.match) << "constants unavailable";
   // The engine's own selection log is the ground truth for "one per action
   // start": it writes one line per anim that actually won a selection.
@@ -142,10 +143,10 @@ TEST(PesChallengeCounters, SlidesAreCountedPerCommitmentNotPerContact) {
   ASSERT_NE(at, std::string::npos) << report;
   // The counter may not exceed what the anime layer can commit: 11 players a
   // side at most one challenge at a time, and a slide's own clip is 40-odd
-  // frames long, so a two-minute window bounds the count. A counter that counts contacts instead of
-  // commitments reports multiples of the true count: 5 slides here, so 27 contacts a slide fail it.
+  // frames long, so a three-minute window bounds the count. A counter that counts contacts instead of
+  // commitments reports multiples of the true count.
   const int slides = r.data->GetChallengesSlides(0) + r.data->GetChallengesSlides(1);
-  EXPECT_LE(slides, 133) << "slides " << slides << " look like contacts, not commitments";
+  EXPECT_LE(slides, 200) << "slides " << slides << " look like contacts, not commitments";
   EXPECT_GT(slides, 0) << "no slide was counted at all";
 }
 

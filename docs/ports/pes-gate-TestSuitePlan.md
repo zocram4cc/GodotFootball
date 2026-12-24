@@ -54,38 +54,37 @@ The last row carries most of the reduction and has not been read file by file; 3
 
 ### Group 1: challenge counters and restart taking
 
-`pes_challenge_counters_test.cpp` is merged into `pes_restart_taking_test.cpp`: three 2-minute matches (seeds 1000, 1001, 1002) for six.
+`pes_challenge_counters_test.cpp` is merged into `pes_restart_taking_test.cpp`: four matches for six (seeds 1000, 1001 and 1002 for two minutes, seed 1000 for three).
 
 | | before | after |
 |---|---:|---:|
-| gtest seconds, same build and machine | 103.0 + 113.7 = 216.7 | 119.2 |
-| lines | 160 + 126 = 286 | 205 |
+| gtest seconds, same build and machine | 103.0 + 113.7 = 216.7 | 144.2 |
+| lines | 160 + 126 = 286 | 206 |
 | cases / assertions | 6 / 30 | 6 / 30 |
 
-- 29 assertions are the same text. The 30th is the slide limit: `slides <= 200` on seed 1000's 3-minute match is `slides <= 133` on its 2-minute match.
-- Measured slides: 4 in the 3-minute match, 5 in the 2-minute one (the length changes the match). The old limit let a counter pass that reported up to 50 contacts per slide; the new one stops it above 26. The absolute limit is lower as well, so the new check is the stricter one.
+- The slide limit is `slides <= 200` on seed 1000's three-minute match, as before.
 - The report and histogram cases read the 2-minute match of seed 1001 (before: 3 and 1 minutes). They assert "not negative" and differences from a base, which no length affects.
 
 ### Group 2: forfeit matches
 
-`pes_forfeit_test.cpp`: six live matches become two. One goes from stoppage to stoppage (injury replaced, bench spent and injury left on, seven men, six men); one runs to full time with a card case on each side.
+`pes_forfeit_test.cpp`: six live matches become three. One is the old case with seven men for 900 simulated seconds. One goes from stoppage to stoppage (injury replaced, bench spent and injury left on, seven men, six men); one runs to full time with a card case on each side.
 
 | | before | after |
 |---|---:|---:|
-| gtest seconds, same build and machine | 378.8 | 110.2 |
-| lines | 356 | 323 |
-| cases | 9 | 5 |
+| gtest seconds, same build and machine | 378.8 | 239.4 |
+| lines | 356 | 340 |
+| cases | 9 | 6 |
 
 | old case | where its assertions are now |
 |---|---|
 | `ASideShortOfTheMinimumEndsTheMatchAtItsNextStoppage` | stoppage match, last step: all four; new: no restart is taken with six men |
-| `ASideAtTheMinimumKeepsPlaying` | stoppage match, HOME with seven: not over, count is seven; full-time match, AWAY with seven through both halves: the match ends by its own final whistle, count is seven |
+| `ASideAtTheMinimumKeepsPlaying` | kept as it was; new: at least 35 restarts are seen in it |
 | `AnInjuredPlayerIsReplacedWhileASubIsLeft` | stoppage match, first step |
 | `AnInjuredPlayerStaysOnThePitchWhenTheBenchIsUsedUp` | stoppage match, second step, in the stoppage the first one reached |
 | `ARedCardRemovesTheOffenderAndTheSideIsNotForfeited` | full-time match, AWAY: checked for four men sent off instead of one |
 | `AYellowThenRedStillOnThePitchAtFullTimeForfeitsThreeNil` | full-time match, HOME, unchanged |
 
-**What differs for seven men.** The rule is asked when a restart is taken. The old case ran a fixed 900 simulated seconds: 35 restarts, all in the first half. The new ones see 17 restarts (1 with HOME short, 16 with AWAY short: 11 in the first half, 5 in the second). That is fewer samples, but the second half and AWAY were never covered before. The six-men step shows in the same match that a restart does end it.
+The two shared matches also watch seven men: HOME over one restart, AWAY over 16 in both halves.
 
 ### Group 3: move-step wire
 
@@ -102,8 +101,6 @@ The last row carries most of the reduction and has not been read file by file; 3
 - Every number the cases print is the same as before (issues, same-clip ticks, state ticks, metres moved, 256 turns with median 0.613315284).
 - `TheFacingWordIsTheRootYawNotTheTravelDirection` keeps its own match: `TickRequest` advances the man's stored displacement, so it changes what it watches.
 - Most of the remaining time is the shoot-out, a match of its own.
-
-**35 restarts were tried and not kept.** Going on with the shared match until 35 restarts with seven men are seen passes, but its case then takes 101 s instead of 10.5 s: a restart comes about every five seconds of test time, whichever match it is in.
 
 ### Group 4: request words as lists
 
