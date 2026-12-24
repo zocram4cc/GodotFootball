@@ -87,8 +87,8 @@ The functions behind the outside check that lie on the way: `src/pes/guarded` (o
 **Own formations.** At the kick-off of 743 against 757 the 21 men stand on the places of their own teams' plans in the database (section 1), not on
 those of the captured pair; in the scenes before it they stand where the captured pair's rematch has them.
 
-**Played through (C, `--seed 0`, from a state without a match).** 743 against 757: kick-off at frame 6,981, half-time, second half, end at frame 51,151
-of the recording, 1:1. The men move about 2 km each (the keepers 1.2 km); no jump of a man but where a scene cuts. Then the owner stands in state 0x14
+**Played through (C, `--seed 0`, from a state without a match).** 743 against 757: clock from frame 6,491 of the recording, half-time at 29,241, end at 51,151
+1:1. The men move about 2 km each (the keepers 1.2 km); no jump of a man but where a scene cuts. Then the owner stands in state 0x14
 step 3 for good: OPEN what it waits for, the menus after a match (INF). 757 against 721 plays too (9,000 frames). No picture compared yet.
 
 ```bash
