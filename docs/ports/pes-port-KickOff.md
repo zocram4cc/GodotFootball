@@ -71,6 +71,7 @@ is not known. A run that reaches one now stops with "leaves PES's image", with t
   packed addresses listed then lie behind a call. The emulator, entered in the middle of a function by a translated piece, took that piece's depth for the function's.
 - The depth that counts is the slot of the function's own return address. A function is cut into pieces that jump to one another, and a piece may pop what an earlier one pushed, so
   the slot is handed from piece to piece (`src/pes/translated/pes_packed.hpp`; test `test_packed_depth.py`).
+  Of the functions in `recorded.txt`, the 95 that enter packed code directly still answer bit for bit like the emulator; the other 3,925 have not been compared since.
 - An address outside PES's code ended in an endless loop; it is named now.
 
 ## 5. Run
