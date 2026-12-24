@@ -14,7 +14,7 @@ touch puts it, how clean the touch is, and when he is free to do the next thing.
 
 **Traps**
 
-- Twenty-four of the 120 fields are read by nothing: all nine `ballForceDirect.cancelFrame.*` with their switch, the three
+- Twenty-four of the 120 fields have no reader we could find: all nine `ballForceDirect.cancelFrame.*` with their switch, the three
   `autoR2.*`, `trapLoss`, `trapLossDashOnly`, `trapChapeuAuto`, `rateCollisionSpin`, `ballForceDirect.use`, `defenseTrap.custom.*`,
   `defenseTrap.checkDistKeepPlayerToBall`, `reachOut.ballSpeed`, `reachOut.reach`. Tuning them does nothing.
 - `reachOut`: only the switch is read. The speed from which a man may stretch for the ball is 40 km/h in the exe, not the 50
@@ -143,18 +143,18 @@ touch and how he wants to move after it.
 | `ballForceDirect.blendStartSpeed.speed_28` | f32, m | +0xf0 | +0x78 | read, switched off | `1408568F0` | Offset at 28 km/h. Never reached, see above. |
 | `ballForceDirect.blendStartSpeed.dashOfRun` | f32, m | +0xe4 | +0x6c | read, switched off | `140855D70` | Added with the dash button when the target is "Run". |
 | `ballForceDirect.blendStartSpeed.burst` | f32, m | +0xe0 | +0x68 | read, switched off | `140855D70` | Added on a burst. |
-| `ballForceDirect.cancelFrameOffsetPos` | bool | +0x174 | +0xb0 | no reader | - | Nothing reads it. |
-| `ballForceDirect.cancelFrame.offsetPos_Dash_Dash` | f32 | +0x110 | +0x8c | no reader | - | Nothing reads it. |
-| `ballForceDirect.cancelFrame.offsetPos_Dash_Idle` | f32 | +0x114 | +0x90 | no reader | - | as the row above |
-| `ballForceDirect.cancelFrame.offsetPos_Dash_Run` | f32 | +0x118 | +0x94 | no reader | - | as the row above |
-| `ballForceDirect.cancelFrame.offsetPos_Idle_Dash` | f32 | +0x11c | +0x98 | no reader | - | as the row above |
-| `ballForceDirect.cancelFrame.offsetPos_Idle_Idle` | f32 | +0x120 | +0x9c | no reader | - | as the row above |
-| `ballForceDirect.cancelFrame.offsetPos_Idle_Run` | f32 | +0x124 | +0xa0 | no reader | - | as the row above |
-| `ballForceDirect.cancelFrame.offsetPos_Run_Idle` | f32 | +0x128 | +0xa4 | no reader | - | as the row above |
-| `ballForceDirect.cancelFrame.offsetPos_Run_Run` | f32 | +0x12c | +0xa8 | no reader | - | as the row above |
-| `ballForceDirect.cancelFrame.offsetPos_Run_dash` | f32 | +0x130 | +0xac | no reader | - | as the row above |
-| `ballForceDirect.rateCollisionSpin` | f32 | +0x17c | +0xc0 | no reader | - | Nothing reads it. |
-| `ballForceDirect.use` | bool | +0x184 | +0xd0 | no reader | - | Nothing reads it; the direct method is always on. |
+| `ballForceDirect.cancelFrameOffsetPos` | bool | +0x174 | +0xb0 | no reader found | - | No reader found. |
+| `ballForceDirect.cancelFrame.offsetPos_Dash_Dash` | f32 | +0x110 | +0x8c | no reader found | - | No reader found. |
+| `ballForceDirect.cancelFrame.offsetPos_Dash_Idle` | f32 | +0x114 | +0x90 | no reader found | - | as the row above |
+| `ballForceDirect.cancelFrame.offsetPos_Dash_Run` | f32 | +0x118 | +0x94 | no reader found | - | as the row above |
+| `ballForceDirect.cancelFrame.offsetPos_Idle_Dash` | f32 | +0x11c | +0x98 | no reader found | - | as the row above |
+| `ballForceDirect.cancelFrame.offsetPos_Idle_Idle` | f32 | +0x120 | +0x9c | no reader found | - | as the row above |
+| `ballForceDirect.cancelFrame.offsetPos_Idle_Run` | f32 | +0x124 | +0xa0 | no reader found | - | as the row above |
+| `ballForceDirect.cancelFrame.offsetPos_Run_Idle` | f32 | +0x128 | +0xa4 | no reader found | - | as the row above |
+| `ballForceDirect.cancelFrame.offsetPos_Run_Run` | f32 | +0x12c | +0xa8 | no reader found | - | as the row above |
+| `ballForceDirect.cancelFrame.offsetPos_Run_dash` | f32 | +0x130 | +0xac | no reader found | - | as the row above |
+| `ballForceDirect.rateCollisionSpin` | f32 | +0x17c | +0xc0 | no reader found | - | No reader found. |
+| `ballForceDirect.use` | bool | +0x184 | +0xd0 | no reader found | - | No reader found; the direct method is always on. |
 
 ### How clean the touch is
 
@@ -164,8 +164,8 @@ touch and how he wants to move after it.
 | `ballControlWeekFootDownLimit` | f32, points | +0x14 | +0x3c | live | `140862530` | Taken off Ball Control with the weaker foot: all of it at weak foot accuracy 1, nothing at the highest. Higher: men turn onto their good foot or lose the ball. |
 | `staggerTrapHeight` | f32, m | +0x38 | +0x1a4 | live | `14079A470` | Highest ball a stumbling or falling man can still take. On his feet the limit is 3 m, in the exe. |
 | `reachOut.use` | bool | +0x238 | +0x128 | live | `14085F240` | Off: no second try with a stretched leg when no normal trap reaches a ball faster than 40 km/h. |
-| `reachOut.ballSpeed` | f32 | +0x230 | +0x120 | no reader | - | Nothing reads it; `14085F240` has 40 km/h written in. |
-| `reachOut.reach` | f32 | +0x234 | +0x124 | no reader | - | Nothing reads it. |
+| `reachOut.ballSpeed` | f32 | +0x230 | +0x120 | no reader found | - | No reader found; `14085F240` has 40 km/h written in. |
+| `reachOut.reach` | f32 | +0x234 | +0x124 | no reader found | - | No reader found. |
 | `ballInAngle.use` | bool | +0x191 | +0xd5 | read, switched off | `140857840` | On: a trap motion is only allowed when the ball comes within 30 degrees of the direction it was made for. Off: any direction, so men take balls with motions that do not fit. |
 | `ballInAngle.angleOpen` | bool | +0x190 | +0xd4 | live | `140846800` | Widens the window of directions for the turning and side-foot trap motions (at least 45 degrees to the near side, 135 or 180 to the far side). Off: only the window of the motion itself; fewer turns on the first touch. |
 
@@ -177,10 +177,10 @@ touch and how he wants to move after it.
 | `defenseTrap.checkBallHeight` | f32, m | +0x1f0 | +0xf0 | live | `1409F9600` | He may not, while the ball is lower than this **and** farther from him than checkBallLimitRange **and** rises or falls slower than checkBallMoveVecY **and** the opponent will be within 1.5 m of it. Lower: defenders nick low balls more often. |
 | `defenseTrap.checkBallLimitRange` | f32, m | +0x1f4 | +0xf4 | live | `1409F9600` | The ball must be this close to him before the refusal is lifted. Higher: easier for the defender. |
 | `defenseTrap.checkBallMoveVecY` | f32, km/h | +0x1f8 | +0xf8 | live | `1409F9600` | Vertical speed above which the ball counts as loose. Lower: any bounce frees it. |
-| `defenseTrap.checkDistKeepPlayerToBall` | f32 | +0x1fc | +0xfc | no reader | - | Nothing reads it. The 1.75 m is in the exe (`140971450`), and grows by up to 1 m when the two men face each other. |
-| `defenseTrap.custom.angleOut` | f32 | +0x1e0 | +0x100 | no reader | - | Nothing reads it. |
-| `defenseTrap.custom.speedOut` | u32 | +0x1e4 | +0x104 | no reader | - | as the row above |
-| `defenseTrap.custom.use` | bool | +0x1e8 | +0x108 | no reader | - | as the row above |
+| `defenseTrap.checkDistKeepPlayerToBall` | f32 | +0x1fc | +0xfc | no reader found | - | No reader found. The 1.75 m is in the exe (`140971450`), and grows by up to 1 m when the two men face each other. |
+| `defenseTrap.custom.angleOut` | f32 | +0x1e0 | +0x100 | no reader found | - | No reader found. |
+| `defenseTrap.custom.speedOut` | u32 | +0x1e4 | +0x104 | no reader found | - | as the row above |
+| `defenseTrap.custom.use` | bool | +0x1e8 | +0x108 | no reader found | - | as the row above |
 
 ### Under pressure
 
@@ -227,12 +227,12 @@ touch and how he wants to move after it.
 | `throughCommandType` | u32, 0 or 1 | +0x40 | +0x1b0 | live | `1407A0410`, `1408B94E0` | Which buttons make a man let a ball run through: 0 = the older scheme, 1 = the current one. |
 | `stopTrap.use` | bool | +0x3b4 | +0x1ac | read, switched off | `1408B93F0` | On: letting go of the stick before the ball comes and touching it again within inputTime asks for a stop trap. |
 | `stopTrap.inputTime` | f32, s | +0x3b0 | +0x1a8 | read, switched off | `1408B93F0` | See above. |
-| `trapChapeuAuto` | bool | +0x48 | +0x1c8 | no reader | - | Nothing reads it. The flick over the opponent is decided elsewhere. |
-| `trapLoss` | bool | +0x50 | +0x1d4 | no reader | - | Nothing reads it. |
-| `trapLossDashOnly` | bool | +0x51 | +0x1d5 | no reader | - | Nothing reads it. |
-| `autoR2.checkEnemyFutureFrame` | f32 | +0xa0 | +0x2c | no reader | - | Nothing reads it: no automatic sprint cancel comes from here. |
-| `autoR2.checkSectorDist` | f32 | +0xa4 | +0x30 | no reader | - | as the row above |
-| `autoR2.checkSectorWidth` | f32 | +0xa8 | +0x34 | no reader | - | as the row above |
+| `trapChapeuAuto` | bool | +0x48 | +0x1c8 | no reader found | - | No reader found. The flick over the opponent is decided elsewhere. |
+| `trapLoss` | bool | +0x50 | +0x1d4 | no reader found | - | No reader found. |
+| `trapLossDashOnly` | bool | +0x51 | +0x1d5 | no reader found | - | No reader found. |
+| `autoR2.checkEnemyFutureFrame` | f32 | +0xa0 | +0x2c | no reader found | - | No reader found: no automatic sprint cancel comes from here. |
+| `autoR2.checkSectorDist` | f32 | +0xa4 | +0x30 | no reader found | - | as the row above |
+| `autoR2.checkSectorWidth` | f32 | +0xa8 | +0x34 | no reader found | - | as the row above |
 
 ## Worth measuring
 

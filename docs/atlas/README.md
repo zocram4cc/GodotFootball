@@ -84,7 +84,7 @@ readers has been read; an object without a page is not explained, whatever the s
 | shoot | 22 (52 values) | 20 | 20 | 0 | 2 | 0 | [shoot](shoot.md) | [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
 | sliding | 5 | 3 |  |  |  | 5 | - | [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | tackle | 40 | 27 |  |  |  | 40 | - | [pes-ai-map](../re/pes-ai-map.md), [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md) |
-| throughpass | 97 (118 values) | 19 |  |  |  | 97 | - |  |
+| throughpass | 97 (118 values) | 20 |  |  |  | 97 | - |  |
 | trap | 120 | 96 | 80 | 16 | 24 | 0 | [trap](trap.md) | [pes-ai-map](../re/pes-ai-map.md), [foundation-areas](../re/pes-re-foundation-areas.md), [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
 
 ### constant_positionCK.bin
@@ -116,7 +116,7 @@ readers has been read; an object without a page is not explained, whatever the s
 
 | object | fields | with a reader | live | switched off | no reader | not explained yet | page | older docs |
 |---|---|---|---|---|---|---|---|---|
-| basePosition | 220 | 20 |  |  |  | 220 | - | [constant-team](../re/pes-re-constant-team.md), [defence-leftovers](../re/pes-re-defence-leftovers.md), [defensive-shape-port](../re/pes-re-defensive-shape-port.md), [defensive-shape](../re/pes-re-defensive-shape.md) |
+| basePosition | 220 | 120 |  |  |  | 220 | - | [constant-team](../re/pes-re-constant-team.md), [defence-leftovers](../re/pes-re-defence-leftovers.md), [defensive-shape-port](../re/pes-re-defensive-shape-port.md), [defensive-shape](../re/pes-re-defensive-shape.md) |
 | centeringGet | 1 | 0 |  |  |  | 1 | - | [constant-team](../re/pes-re-constant-team.md) |
 | combination | 11 (57 values) | 0 |  |  |  | 11 | - | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [team-plans](../re/pes-re-team-plans.md) |
 | defence | 36 | 1 |  |  |  | 36 | - | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
@@ -149,8 +149,8 @@ Nine files, nothing else:
 | constant_player.bin | 36 | yes: kicks, touches, duels, dribbling, the keeper |
 | constant_match.bin | 27 | partly: ball physics, cursor, throw-in, cameras; several tables that nothing reads |
 | constant_team.bin | 16 | yes: positions, runs, marking, team concepts |
-| constant_positionCK.bin | 10 | yes: where the men stand at corners |
-| constant_positionPK.bin | 5 | yes: where the men stand at penalties |
+| constant_positionCK.bin | 10 | apparently not: where the men stand at corners by its names, but no code was found that asks for it |
+| constant_positionPK.bin | 5 | apparently not: the same, for penalties |
 | constant_shootAging.bin | 21 | no: scripted situations for Konami's own test of the shot-block motions |
 | constant_stadium.bin | 84 | no for the play: free space around the pitch of each stadium, for walk-on scenes and throw-in and corner run-ups |
 | constant_tutorial.bin | 2 | only in training |
@@ -164,7 +164,7 @@ The 4cc patch replaces three of them: constant_match, constant_player and consta
   running game (the first field lies at +0x8, behind the class pointer). They differ where bools are packed and where lists
   lie apart.
 - **state**: *live*; *read, switched off* (a `use` field of the same object is off in the stock file, so the value waits);
-  *read, no effect at stock*; *no reader*; *not explained yet*.
+  *read, no effect at stock*; *no reader found*; *not explained yet*.
 - **read by** gives the start address of every function that loads the field, in the unpacked image of PES 2021 1.x that the
   rest of `docs/re` uses. An address is evidence: whoever doubts a line can open it there.
 - Statements on a page are seen in code unless they say *measured* or *inferred*. The words for what happens on the pitch are
@@ -183,8 +183,11 @@ The 4cc patch replaces three of them: constant_match, constant_player and consta
    noted with object, offset and instruction, whole-block loads and indexed loads included. `tools/dev/dt18/readers.py`.
 4. **Kept pointers.** In a memory image of a running match the addresses of all objects were searched as values. Outside the
    registry and dead stack space only `cursor.o` is kept by somebody, and `trap.o` by a neighbour in the heap.
-5. What remains out of sight: code that the copy protection runs in its own machine. A field marked *no reader* could still be
+5. What remains out of sight: code that the copy protection runs in its own machine. A field marked *no reader found* could still be
    read there; nothing so far suggests it, and the pages say where a hard-coded twin of the value was found.
+
+**Not yet proven by running.** The test for it is prepared (`tools/dev/dt18/other_root.py`, `same_match.py`): the same match played from a
+folder whose reader-less fields hold nonsense must give the same frames. Until it has run, *no reader found* means only that.
 
 A search that finds a reader is not yet an explanation, so the calculation was then read function by function, with the
 decompiler, and checked in the machine code where the decompiler had to guess.
