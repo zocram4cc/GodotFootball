@@ -1,4 +1,4 @@
-// Every number is PES's (0x143F738A0, 0x143FA8420, 0x1405B6D40, 0x143F71690), and the order of the sums too: another one rounds differently.
+// Every number is PES's (0x1405B7470, 0x143F738A0, 0x143FA8420, 0x1405B6D40, 0x143F71690), and the order of the sums too: another one rounds differently.
 #include "foul.hpp"
 
 #include <algorithm>
@@ -27,6 +27,9 @@ constexpr float kMissedPoints = 30, kPastTheBall = 22.5f, kFarPastTheBall = 45, 
 constexpr float kFarBallPoints = 20, kBallNear_m = 2, kBallFar_m = 3;
 
 constexpr int kFoulFrom = 40, kFoulInTheBoxFrom = 60, kYellowFrom = 80, kRedFrom = 110;
+
+constexpr float kFairUpTo = 145;  // degrees from behind, if he played the ball
+constexpr int kWarningCounts = 3;  // a third of the warned foul's points
 
 // A slide from behind counts as one from the side if he runs the victim's way and not at him.
 float SlideAngle(float from_behind, const SlideWay& way) {
@@ -92,5 +95,72 @@ Level LevelOf(uint8_t points, bool in_the_box) {
   if (points < kYellowFrom) return points > from + (kYellowFrom - from) / 2 ? kWarned : kFoul;
   return points < kRedFrom ? kYellow : kRed;
 }
+
+Level CertainLevel(const Contact& c) {
+  if (c.a_card_anyway) return c.stops_a_chance ? kRed : kYellow;
+  return c.in_the_face ? kYellow : kFair;
+}
+
+bool IsFair(const Contact& c) {
+  if (CertainLevel(c) != kFair) return false;
+  if (c.is_keeper && c.keeper_is_spared) return true;
+  return c.clean && (c.he_played_the_ball ? c.from_behind < kFairUpTo : c.he_ran_into_him);
+}
+
+OffTheBall WithoutTheBall(const Contact& c) {
+  if (c.he_played_the_ball || c.in_the_face) return OffTheBall::kNo;
+  return !c.in_the_box && c.he_ran_into_him && c.he_went_for_the_man ? OffTheBall::kFoul : OffTheBall::kFair;
+}
+
+uint8_t WithWarning(uint8_t points, uint8_t warned_points) { return uint8_t(points + warned_points / kWarningCounts); }
+
+BallEvent BallEventOf(uint32_t pes_number) {
+  switch (pes_number) {
+    case 1: case 2: case 3: case 4: return BallEvent::kPlayed;
+    case 5: return BallEvent::kShot;
+    case 6: case 7: return BallEvent::kKeeper;
+    case 8: case 10: case 11: case 12: case 13: case 14: return BallEvent::kLoose;
+    default: return BallEvent::kOther;
+  }
+}
+
+BallStory StoryOf(const Contact& c, const Touch& newest, const Touch& before) {
+  BallStory story;
+  switch (newest.event) {
+    case BallEvent::kPlayed:
+      story = {.victim_had_it = newest.by_the_victim, .his_right = c.is_keeper || (newest.by_the_victim && c.blocks)};
+      break;
+    case BallEvent::kShot:
+      story = {.victim_had_it = newest.by_the_victim, .victim_shot = newest.by_the_victim, .his_right = c.is_keeper};
+      break;
+    case BallEvent::kKeeper: story.his_right = c.is_keeper && newest.by_his_side; break;
+    case BallEvent::kLoose:
+      story.his_right = newest.by_his_side && (c.blocks || c.dives_61);
+      if (before.event == BallEvent::kPlayed || before.event == BallEvent::kShot) {
+        story.victim_had_it = before.by_the_victim;
+        story.victim_shot = before.by_the_victim && before.event == BallEvent::kShot;
+        story.his_right |= c.is_keeper;
+      }
+      break;
+    case BallEvent::kOther: break;
+  }
+  story.his_right |= story.victim_shot;  // after a shot, whoever runs into the shooter may
+  return story;
+}
+
+Verdict AfterTheBall(Level level, const Contact& c, const BallStory& story, bool ball_is_the_victims, bool long_without_ball) {
+  if ((ball_is_the_victims && !story.victim_had_it) || story.victim_shot) return {level};
+  if (c.he_meant_it && c.victim_falls && long_without_ball) return {std::max(level, kYellow), true};
+  return {story.victim_had_it ? std::max(level, kFoul) : level};
+}
+
+Level InTheBox(const Verdict& v, const Contact& c) {
+  if (!c.in_the_box) return v.level;
+  if (!c.victim_falls && !c.he_meant_it) return kFair;
+  if (v.professional) return v.level;
+  return c.stops_a_chance ? std::min(v.level, kYellow) : WithoutCards(v.level);  // the penalty is punishment enough
+}
+
+Level WithoutCards(Level level) { return level >= kYellow ? kFoul : level; }
 
 }  // namespace pes::foul
