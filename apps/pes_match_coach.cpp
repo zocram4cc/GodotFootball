@@ -62,6 +62,8 @@ constexpr uint64_t kTeams = 0x1928, kChangesLeft = 0x8D, kChanges = 0x90, kChang
 // The side's team sheet (docs/re/pes-re-tactics.md 1): which preset tactics are in use, and of each the sliders, styles, positions, instructions.
 constexpr uint64_t kSheet = 0x8E08, kSheetSliders = 0x04, kSheetStyles = 0x13, kSheetPositions = 0x28, kSheetInstructions = 0xEF8, kSheetInstructionStride = 0x70,
                    kSheetInstructionOn = 0x30;
+constexpr uint64_t kSheetChanges = 0x1460;  // PES's setting "automatic changes" (0x1408C4FF0): 0 off
+constexpr uint32_t kChangesAutomatic = 1;
 constexpr uint32_t kChangeByCoach = 1;  // the kind PES's own screen for quick changes gives (0x1420ECD40); 2 to 6 are the computer's reasons
 uint8_t* Bytes(uint64_t va) { return reinterpret_cast<uint8_t*>(va); }
 // A side's record between two frames, when the registry's reference is not bound: what its Copy, one word before it, holds, behind that type's head
@@ -199,6 +201,8 @@ void TickPlan(int frame) {
   if (g_plan == Plan::kNone && !g_edits.empty() && state == kPlanShut && !At<uint32_t>(owner + kOwnerBreakPlan) && At<uint8_t>(owner + kOwnerState) == kPlay &&
       At<uint8_t>(owner + kOwnerStep) == kPlayRuns && At<uint8_t>(owner + kOwnerInMatch) && At<uint8_t>(owner + kOwnerTakesPlans)) {
     g_messages.push_back(kOpenPlan), g_plan = Plan::kOpening;
+  } else if (g_plan == Plan::kNone && state == kPlanOpen) {  // the match has opened it, for a side without a fit keeper (0x140448E50), and waits
+    g_messages.push_back(kClosePlan), g_plan = Plan::kClosing;
   } else if (g_plan == Plan::kOpening && state == kPlanOpen) {
     for (const Edit& edit : std::exchange(g_edits, {}))
       if (!Write(edit)) std::fprintf(stderr, "pes_match: frame %d: the plan of side %d does not take: %s %s\n", frame, edit.team, edit.what.c_str(), edit.value.c_str());
@@ -208,6 +212,12 @@ void TickPlan(int frame) {
   } else if (g_plan == Plan::kLeaving && state == kPlanShut) {
     g_plan = Plan::kNone;
   }
+}
+
+// PES's own coach changes his men, hurt ones first of all (0x140521000, 0x140523910), also where a pad coaches the side.
+void ChangeAutomatically() {
+  for (int side = 0; side < 2; ++side)
+    if (const uint64_t team = Between(kTeams, kTeamHead, side)) std::memcpy(Bytes(team + kSheet + kSheetChanges), &kChangesAutomatic, sizeof kChangesAutomatic);
 }
 
 // The lines that have come in on the standard input since the last call; a terminal is not listened to.
@@ -279,6 +289,7 @@ void ReadCoach(int frame) {
     if (!Take(line)) std::fprintf(stderr, "pes_match: frame %d: no such order: %s\n", frame, line.c_str());
     else if (log) std::fprintf(log, "%d %s\n", frame, line.c_str()), std::fflush(log);
   }
+  ChangeAutomatically();
   TickPlan(frame);
 }
 
