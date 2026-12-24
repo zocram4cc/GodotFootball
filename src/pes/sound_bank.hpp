@@ -66,6 +66,12 @@ class SoundBank {
     std::string link;           // instead: as long as this cue of another bank
   };
   Length LengthOf(const std::string& cue) const;  // of a cue the bank has
+  struct Mark {  // what a sequence's track tells the game when it gets there
+    int ms;
+    uint32_t number;
+    std::string text;
+  };
+  std::vector<Mark> Marks(const std::string& cue) const;
   struct Wave {
     int delay_ms;               // from the cue's start
     uint32_t id;                // unique in this bank
