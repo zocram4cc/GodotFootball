@@ -31,6 +31,8 @@ std::vector<uint32_t> CoachMessages();
 // The last `match` or `leave` since the call before.
 struct NextMatch { uint32_t home = 0, away = 0; };  // 0: none
 std::optional<NextMatch> AskedMatch();
+// "skip", the button that ends the walk-in: pressed since the last call?
+bool AskedSkip();
 // Orders are on their way: not a moment to save the match.
 bool CoachWaits();
 // PES hides its HUD behind the game plan's menu, which is not here: the HUD's last frame stays while the coach's edits go through it. Asked once a frame.
