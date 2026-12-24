@@ -74,9 +74,10 @@ if(NOT _pes_frame_layer AND PES_EXE)
 endif()
 if(_pes_frame_layer)
   # What stands in the place of translated functions, written by hand (src/pes/pes_replace.hpp). Bit for bit PES's arithmetic: no fused steps.
-  set(_pes_by_hand src/pes/referee/advantage.cpp src/pes/referee/pes_adapter.cpp src/pes/stamina/stamina.cpp src/pes/stamina/pes_adapter.cpp src/pes/ball_flight/flight.cpp src/pes/ball_flight/ground.cpp src/pes/ball_flight/track.cpp src/pes/ball_flight/pes_adapter.cpp
+  set(_pes_by_hand_unproven src/pes/referee/advantage.cpp src/pes/referee/pes_adapter.cpp)  # no check run has called them: PES's own stay in pes_match
+  set(_pes_by_hand src/pes/stamina/stamina.cpp src/pes/stamina/pes_adapter.cpp src/pes/ball_flight/flight.cpp src/pes/ball_flight/ground.cpp src/pes/ball_flight/track.cpp src/pes/ball_flight/pes_adapter.cpp
       src/pes/guarded/constants.cpp src/pes/guarded/guarded.cpp src/pes/guarded/match_env.cpp src/pes/guarded/match_objects.cpp src/pes/guarded/physics.cpp src/pes/guarded/sound.cpp src/pes/guarded/registry.cpp src/pes/guarded/scene_settings.cpp src/pes/guarded/stadium.cpp)
-  set_source_files_properties(${_pes_by_hand} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+  set_source_files_properties(${_pes_by_hand} ${_pes_by_hand_unproven} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
   add_executable(pes_match apps/pes_match.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_teams.cpp src/pes/vfs.cpp src/pes/cpk.cpp src/pes/sound_bank.cpp
                  ${_pes_by_hand})
   if(TARGET pes_layer)
@@ -103,7 +104,7 @@ endif()
 if(TARGET pes_layer)
   get_target_property(_sources pes_match SOURCES)
   get_target_property(_link_options pes_match LINK_OPTIONS)
-  add_executable(pes_match_check EXCLUDE_FROM_ALL ${_sources} src/pes/pes_check.cpp)
+  add_executable(pes_match_check EXCLUDE_FROM_ALL ${_sources} ${_pes_by_hand_unproven} src/pes/pes_check.cpp)
   target_compile_definitions(pes_match_check PRIVATE PES_CHECK)
   target_link_options(pes_match_check PRIVATE ${_link_options})
   if(DEFINED ENV{GF_DIFF_PYTHON})
