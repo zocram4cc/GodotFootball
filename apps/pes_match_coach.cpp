@@ -311,7 +311,7 @@ void ReadCoachBoard(pes::MatchCoach (&out)[2]) {
       place_of[number] = uint8_t(place);
       const uint64_t from = squad + kSquadMen + kManStride * number;
       pes::CoachMan& man = board.man[board.men++];
-      man.shirt = At<uint8_t>(from + kManShirt), man.stamina = At<uint8_t>(from + kManStamina), man.may_play = place < kOnPitch || MayComeOn(from);
+      man.shirt = At<uint16_t>(from + kManShirt), man.stamina = At<uint8_t>(from + kManStamina), man.may_play = place < kOnPitch || MayComeOn(from);
       if (place < kOnPitch) man.position = At<uint8_t>(sheet + kSheetPositions + 4 * kPhases * (kOnPitch * plan + place));
       man.id = At<uint32_t>(from + kManId);
       std::strncpy(man.name, reinterpret_cast<const char*>(shown + kShownStride * number + kShownName), sizeof man.name - 1);

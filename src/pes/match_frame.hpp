@@ -6,7 +6,7 @@
 
 namespace pes {
 
-inline constexpr uint32_t kMatchFrameMagic = 0x32464D50;  // "PMF2"
+inline constexpr uint32_t kMatchFrameMagic = 0x33464D50;  // "PMF3"
 inline constexpr int kMatchMen = 25;                      // 11 home, 11 away, the referee and his two assistants
 inline constexpr int kMatchPlayers = 22;
 inline constexpr int kMatchJoints = 20;                   // the anim skeleton's body joints, in the rig's joint order
@@ -127,9 +127,10 @@ struct MatchPopups {
 inline constexpr int kSquadMen = 23, kOnPitch = 11, kInstructions = 4, kChangesWaiting = 6;
 struct CoachMan {
   uint32_t id = 0;                    // PES's player number
-  uint8_t shirt = 0, position = 0;    // PES's 0 to 12, GK to CF; of the first eleven only
+  uint16_t shirt = 0;                 // up to 999: some teams of this install have such numbers
+  uint8_t position = 0;               // PES's 0 to 12, GK to CF; of the first eleven only
   uint8_t stamina = 0, may_play = 0;  // percent; 0: not from the bench any more
-  char name[40] = {};                 // as PES's HUD has it, UTF-8
+  char name[39] = {};                 // as PES's HUD has it, UTF-8
 };
 struct MatchCoach {
   uint8_t men = 0;           // in PES's order: the places on the pitch, then the bench
