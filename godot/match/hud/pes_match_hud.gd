@@ -69,7 +69,7 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 	if err != OK:
 		return err
 	# The last one holds the titles before the match (match card, commentators, line-ups); it is read when the first of them comes.
-	_popups.setup(_hud, of, [[LICENCE % [LICENCES[licence], ""], layout], [general, general_layout], [LICENCE % [shared, "Enter"], layout]])
+	_popups.setup(_hud, of, [[LICENCE % [LICENCES[licence], ""], layout], [general, general_layout], [LICENCE % [shared, "Enter"], layout], [LICENCE % [shared, "Pk"], layout]])
 	_hud.play(SCORE, "title_pes")
 	_hud.play(SCORE, "scoreTime_losstime_off")
 	_hud.play(SCORE, "scoreTime_aggregate_off")
