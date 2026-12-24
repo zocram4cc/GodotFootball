@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "pes/match_frame.hpp"
@@ -17,6 +18,9 @@
 //   TEAM instruction N WHICH [SHIRT]     what instruction N (1 and 2 in attack, 3 and 4 in defence) is; 0 none
 //   TEAM swap SHIRT SHIRT                two men on the pitch change places
 //   TEAM place SHIRT POSITION DEPTH WIDTH   position 1 to 12, depth 0 to 52 from the own goal, width 0 (left) to 104
+// and for the match itself:
+//   leave                                it is over: PES takes it down and stands without one
+//   match HOME AWAY                      the same, then the match of these two teams is loaded; from no match too
 // TEAM 1 is the home side, 2 the away side. Lines come in on the standard input, when that is a pipe or a socket, and count for the frame about
 // to run. PES_COACH_LOG=FILE: each one is written there behind its frame's number. PES_COACH_PLAY=FILE gives such a file's commands again.
 
@@ -24,6 +28,9 @@
 void ReadCoach(int frame);
 // What PES's menus would send the match's owner for him, at the mode controller's next tick.
 std::vector<uint32_t> CoachMessages();
+// The last `match` or `leave` since the call before.
+struct NextMatch { uint32_t home = 0, away = 0; };  // 0: none
+std::optional<NextMatch> AskedMatch();
 // Orders are on their way: not a moment to save the match.
 bool CoachWaits();
 // PES hides its HUD behind the game plan's menu, which is not here: the HUD's last frame stays while the coach's edits go through it. Asked once a frame.
