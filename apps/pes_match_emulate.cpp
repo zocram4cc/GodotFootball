@@ -3,9 +3,11 @@
 
 #include <sys/mman.h>
 #include <unicorn/unicorn.h>
+#include <xmmintrin.h>
 
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <set>
 #include <vector>
 
@@ -27,6 +29,8 @@ void (*(*g_held)(uint64_t))(PesState&);
 // Where the running code just arrived: the block's start, and the end of the block before it.
 struct Run { const Run* outer = nullptr; uint64_t entry = 0, from = 0, at = 0, left = 0; std::vector<uint64_t> calls; bool started = false; };  // calls: stack slots of calls the emulator made
 Run* g_run;
+uint64_t g_blocks[16];  // the last blocks that ran, a ring
+unsigned g_block = 0;
 
 bool InCode(uint64_t va) { return va >= kPesCodeLow && va < kPesCodeHigh; }
 uint64_t Word(uint64_t va) { return *reinterpret_cast<const uint64_t*>(va); }
@@ -79,6 +83,16 @@ bool OnUnmapped(uc_engine* uc, uc_mem_type type, uint64_t address, int size, int
   return true;
 }
 
+// The layer sets this process's MXCSR where PES's code sets the processor's, the emulator only its own copy: a pair of which only the second half runs
+// in the layer loads a word nobody stored. With the exceptions on, the emulator's own arithmetic would stop.
+void MaskExceptions(uint64_t after) {
+  const unsigned mode = _mm_getcsr();
+  if ((mode & _MM_MASK_MASK) == _MM_MASK_MASK) return;
+  static std::set<uint64_t> told;
+  if (told.insert(after).second) std::fprintf(stderr, "pes_match: emulator: MXCSR %#x after %#llx, exceptions masked again\n", mode, static_cast<unsigned long long>(after));
+  _mm_setcsr(mode | _MM_MASK_MASK);
+}
+
 void Found(uint64_t va);
 constexpr uint64_t kPacked = 0x143D14000;  // where the packer's code begins (xlate.COMPUTED_RET_RANGES)
 // Stops the emulator wherever the code goes on elsewhere than behind the last block and that place is held in C++, or the last block ended in a
@@ -95,6 +109,7 @@ void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
     }
     if (address != r.left && address >= kPacked) Found(address);  // the packer's code goes on by branches grow_layer.py cannot tell from decoys
   }
+  g_blocks[g_block++ % std::size(g_blocks)] = address;
   r.started = true;
   r.left = address + size;
 }
@@ -122,6 +137,9 @@ void PrintEntries() {
   constexpr size_t kShown = 8;
   for (size_t i = runs.size() > kShown ? runs.size() - kShown : 0; i < runs.size(); ++i)
     std::fprintf(stderr, "  emulated: %#llx, to return to %#llx\n", static_cast<unsigned long long>(runs[i]->entry), static_cast<unsigned long long>(runs[i]->from));
+  std::fprintf(stderr, "  last blocks:");
+  for (size_t i = 0; i < std::size(g_blocks); ++i) std::fprintf(stderr, " %#llx", static_cast<unsigned long long>(g_blocks[(g_block + i) % std::size(g_blocks)]));
+  std::fprintf(stderr, "\n");
 }
 
 // Runs from g_entry until the code returns to C++: like a translated function it leaves the return address on top of the stack.
@@ -136,6 +154,7 @@ void Emulate(PesState& s) {
     g_run = &run;
     run.started = false, run.at = 0;
     Load(s, pc);
+    MaskExceptions(run.entry);
     const uc_err e = uc_emu_start(g_uc, pc, 0, 0, 0);
     Store(s);
     uint64_t at = run.at;
@@ -182,6 +201,7 @@ void Emulate(PesState& s) {
         break;
       }
       held(s);  // leaves the return address on top
+      MaskExceptions(at);
       at = Word(s.gpr[RSP]);
       s.gpr[RSP] += 8;
       if (call && !jump) {
