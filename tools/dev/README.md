@@ -60,9 +60,7 @@ Retired scripts and their spec form:
   differences: the lock wrappers, the clock and the thread id, and whatever reaches a GF service (`stubs.json`: the graphics allocator).
 - Before each check the runner changes 2,600 pages in a child and refuses to go on unless its own comparison sees every one. To doubt a
   result, run PES against itself (both children native): it must be all identical.
-- A function "entered but not in the layer" is work left, not a failure. `gen_translated.py --image PES_EXE --whole DIR` translates
-  everything in scope and all it reaches into DIR in one pass (about 220 s of CPU, nothing committed) and reports what is left open; a
-  library built from DIR gives `native_replay` a layer without holes. Its `OBSERVED` takes what a run still names.
+- A function "entered but not in the layer" is work left, not a failure: `grow_layer.py --exe PES_EXE ADDRESS` adds it.
 
 ## Untranslated callees: survey, lister, hooks
 
@@ -84,26 +82,3 @@ the whole list in one batch** (one `gen_translated.py` regeneration, one gate). 
 - A skipped call changes what runs after it, so later hits are a lower bound for that run. Survey several seeds.
 - Header `src/pes/translated/pes_survey.hpp`; the hook is in the generated `pes_dispatch_gen.cpp`. Test:
   `translate_pes_survey_test`.
-
-### 2. Static lister (`translate/untranslated_callees.py`)
-
-    tools/dev/translate/untranslated_callees.py [--layer DIR] VA...
-
-- Walks the calls from each root through the layer (`pes_fn_<VA>(s)` calls) and lists every `OUT-OF-SET CALL` marker it
-  reaches, with its call sites as `callerVA:line` in the layer file.
-- Default layer: `src/pes/translated`. For a branch's layer, extract it (`git archive <branch> src/pes/translated`) and pass
-  `--layer`. Exit 2 when a root is not translated in that layer.
-- A marker whose callee is also in the layer still aborts at its call site: the caller's build did not link the callee. The
-  lister says so.
-- Test: `translate_untranslated_callees_test`.
-
-### 3. Hook generator (`--hooks`)
-
-    PES_EXE=<flat image> tools/dev/translate/untranslated_callees.py --hooks [--first N] [--every N] [--prefix NAME] VA...
-
-- Prints `hook_plan.py` TARGETS rows (`("callee_<VA>", 0x<VA>, "note"),`) and `hooks.cfg` lines
-  (`hook NAME VA LEN FIRST EVERY BYTES`). Defaults: FIRST 1, EVERY 20, the rule for a new hook.
-- The prologue check is hook_plan's: the target must be a `.pdata` function entry, and `rv_hooks.displaced_window` must
-  cover 14 bytes with whole, branch-free, rip-free instructions. A refusal prints `# REFUSE 0x<VA>: reason`; the exit status
-  is 1 when any target is refused.
-- Main arms the hooks: paste the rows into TARGETS and the lines into `hooks.cfg`. Agents never edit `hooks.cfg`.

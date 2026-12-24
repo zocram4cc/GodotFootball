@@ -4,10 +4,9 @@
 PES 0x141EAE0F0 is `mov rcx,[rcx+8] ; test rcx,rcx ; jnz 0x1423D43D0 ; ret`: the jump leaves the function, so xlate had no
 label for it and emitted `if (cond) __builtin_trap();` with no marker. The bounded closure walk (snapdiff) never found the
 target, the translated binary died with SIGILL on the first replay that took the branch, and the harness ran on (the
-camera engine's replays of live2/pid3234533). Three rules, on a synthetic PE image (pattern of test_tail_jump_loud.py):
+camera engine's replays of live2/pid3234533). Two rules, on a synthetic PE image (pattern of test_tail_jump_loud.py):
   1. a target in the build is called, then the function returns (a condition that is false falls through);
   2. a target outside the build is a loud abort naming the VA, with the OUT-OF-RANGE JCC marker snapdiff's closure walk reads;
-  3. closure.py counts the Jcc target as a callee of the function (the crawl pulls it in).
 A call pushes the address after it, as the CPU does (22-12-26): PES reads old return addresses left in its frames (0x1409322D0).
 Usage: GF_DIFF_PYTHON=<venv python> python3 test_cond_tail_call.py
 """
@@ -22,7 +21,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pdata  # noqa: E402
 pdata.KNOWN = frozenset()  # the synthetic image uses no ledger
-import closure  # noqa: E402
 import xlate  # noqa: E402
 
 BASE = pdata.IMAGE_BASE
@@ -80,11 +78,6 @@ class CondTailCall(unittest.TestCase):
         text = translate([CALLER, TARGET], CALLER)
         self.assertRegex(text, r"s\.wr\(s\.gpr\[4\], 0x%XULL, 8\); pes_fn_%X\(s\);" % (CALLER + 5, TARGET))
         self.assertRegex(text, r"s\.wr\(s\.gpr\[4\], 0x%XULL, 8\); _d\.fn\(s\);" % (CALLER + 8))
-
-    def test_closure_crawl_counts_the_jcc_target_as_a_callee(self):
-        with open(_IMAGE, "rb") as img:
-            row = closure.ClosurePdata(img).decode_row(FN, "t")
-        self.assertEqual(row["callees"], {"%08X" % TARGET: "tail"})
 
 
 if __name__ == "__main__":

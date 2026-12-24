@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import build_layer  # noqa: E402
 import driver  # noqa: E402
-import gen_translated  # noqa: E402
+import data_targets  # noqa: E402
 import layer_list  # noqa: E402
 import xlate  # noqa: E402
 
@@ -28,7 +28,7 @@ def walk(image, todo, found, held):
     while todo:
         while todo:
             va = todo.pop()
-            if va in found or va in held or va in gen_translated.NEVER_TRANSLATED:
+            if va in found or va in held or va in data_targets.NEVER_TRANSLATED:
                 continue
             # Conditional tail jumps count in plain code only: the packer's bodies are full of branches never taken.
             calls = driver.direct_transfers(image, va, conditional=int(va, 16) < driver.CODE_HI)
@@ -41,7 +41,7 @@ def walk(image, todo, found, held):
             todo += ["0x%X" % t for m, t, own in calls or () if (m == "CALL" or not own) and any(lo <= t < hi for lo, hi in CODE)]
         fresh = found - scanned
         scanned |= fresh
-        todo = ["0x%X" % t for va in fresh for t in gen_translated.data_targets(image, int(va, 16))]
+        todo = ["0x%X" % t for va in fresh for t in data_targets.data_targets(image, int(va, 16))]
 
 
 def packed_targets(image, text):
@@ -80,7 +80,7 @@ def closure(image, vas, held):
     if todo:
         print("%d packed addresses not followed: more than %d of them" % (len(todo), CHASED_MAX), file=sys.stderr)
     for va in vas:
-        if va in gen_translated.NEVER_TRANSLATED:
+        if va in data_targets.NEVER_TRANSLATED:
             print("left out, a model of the translator stands for it (stubs.json): " + va, file=sys.stderr)
         elif va not in found and va not in held:
             print("left out, there is no function at " + va, file=sys.stderr)

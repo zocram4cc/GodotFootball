@@ -7,9 +7,7 @@
 #include "gdext/pes_texture.hpp"
 #include "pes/exe.hpp"
 #include "pes/fdc.hpp"
-#include "pes/locomotion.hpp"
 #include "pes/stadium.hpp"
-#include "pes/playerdb.hpp"
 
 namespace godot {
 namespace {
@@ -59,25 +57,10 @@ Error PesLibrary::open(const String& root) {
   else UtilityFunctions::push_warning("PES21 PlayerAppearance.bin unreadable: ", ToGd(err));
   // Hand rig. The motion name table lives in the game's executable.
   auto exe = pes::PeImage::Open(FromGd(root) + "/" + EXE_NAME, &err);
-  if (exe) exe_ = *exe;  // kept: FixDemo selection maps the evaluator's switch tables from it
   if (exe) motionNames_ = pes::MotionNames(*exe, vfs_, &err);
   if (motionNames_) handSequences_ = pes::LoadHandSequences(vfs_, &*exe, &err);
   if (handSequences_) handPoses_ = pesrig::LoadHandPoses(vfs_, handSequences_->poses, &err);
   if (!handPoses_) UtilityFunctions::push_warning("PES21 hand rig unavailable, hands stay at rest: ", ToGd(err));
-  if (exe) cameraParams_ = pes::LoadDynamicWide(*exe, vfs_, &err);
-  // PES's FixDemoCamera pose constants (docs/re/pes-re-camera-pose.md).
-  if (exe) cutsceneCameraConstants_ = pes::fdc::LoadPoseConstants(*exe, &err);
-  if (!cutsceneCameraConstants_) {
-    UtilityFunctions::push_error("PES21 cutscene camera constants unavailable: ", ToGd(err));
-    return ERR_PARSE_ERROR;
-  }
-  // PES 2021's player database (docs/re/pes-re-matchlogic.md 1.2): the injury tier and stronger foot of each player.
-  playerDatabase_ = pes::PlayerDatabase::Load(vfs_, &err);
-  if (!playerDatabase_) {
-    UtilityFunctions::push_error("PES21 player database unavailable: ", ToGd(err));
-    return ERR_PARSE_ERROR;
-  }
-  if (!cameraParams_) UtilityFunctions::push_warning("PES21 broadcast camera tables unavailable: ", ToGd(err));
   auto glyphs = exe ? pes::ReadNameGlyphs(*exe, &err) : std::nullopt;
   auto nameFont = pes::LoadNameFontMap(vfs_, &err);
   if (glyphs && nameFont) markingFonts_ = MarkingFonts{std::move(*glyphs), std::move(*nameFont)};
@@ -97,10 +80,7 @@ Error PesLibrary::load_edit_save(const String& path) {
     UtilityFunctions::push_error("EDIT save rejected: ", ToGd(err));
     return ERR_PARSE_ERROR;
   }
-  for (auto& [id, record] : save->appearances) appearances_[id] = record;  // the save wins
-  // The save's records win over Player.bin for Speed, Jump, Height, the stronger foot, the injury tier and Form (the roster's source).
-  if (playerDatabase_) playerDatabase_->ApplyEditSave(*save);
-  return OK;
+  for (auto& [id, record] : save->appearances) appearances_[id] = record;  return OK;
 }
 
 String PesLibrary::mount_report() const { return ToGd(vfs_.MountReport()); }
