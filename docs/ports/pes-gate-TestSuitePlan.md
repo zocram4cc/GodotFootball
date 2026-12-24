@@ -1,6 +1,6 @@
 # Test suite: half the lines, a quarter of the time, nothing dropped
 
-Plan made by reading; no group has been carried out yet. "Expected" columns are estimates, everything else is counted or read from ctest's cost files.
+Plan made by reading; "Carried out" at the end lists the finished groups with measured numbers. "Expected" columns are estimates, everything else is counted or read from ctest's cost files.
 
 ## Baseline
 
@@ -49,3 +49,19 @@ Fork is the snapshot: a match has no save/restore, and a copied process has the 
 | the rest | about 52,000 | | about 29,800 | same patterns, longest file first |
 
 The last row carries most of the reduction and has not been read file by file; 37,000 is the goal, not a finding. A table row keeps the case's name (`SCOPED_TRACE`), so a failure still names it. Comments that give an address or a source stay with their row.
+
+## Carried out
+
+### Group 1: challenge counters and restart taking
+
+`pes_challenge_counters_test.cpp` is merged into `pes_restart_taking_test.cpp`: three 2-minute matches (seeds 1000, 1001, 1002) for six.
+
+| | before | after |
+|---|---:|---:|
+| gtest seconds, same build and machine | 103.0 + 113.7 = 216.7 | 119.2 |
+| lines | 160 + 126 = 286 | 205 |
+| cases / assertions | 6 / 30 | 6 / 30 |
+
+- 29 assertions are the same text. The 30th is the slide limit: `slides <= 200` on seed 1000's 3-minute match is `slides <= 133` on its 2-minute match.
+- Measured slides: 4 in the 3-minute match, 5 in the 2-minute one (the length changes the match). The old limit let a counter pass that reported up to 50 contacts per slide; the new one stops it above 26. The absolute limit is lower as well, so the new check is the stricter one.
+- The report and histogram cases read the 2-minute match of seed 1001 (before: 3 and 1 minutes). They assert "not negative" and differences from a base, which no length affects.
