@@ -880,14 +880,23 @@ void pes_fn_141489930(PesState& s) {}
 // it, the crowd's cheer 250 ms after a goal among them.
 constexpr uint64_t kClockTicksPerS = 10'000'000, kClockFramesPerS = 60;
 void pes_fn_141B34A30(PesState& s) { s.gpr[RAX] = uint64_t(g_frame) * kClockTicksPerS / kClockFramesPerS; }
-// The match's random numbers start from the clock's milliseconds in these two calls (0x1404357E0, 0x140441FC0), so in PES no two matches are the same. Here they start from the
-// computer's clock, one value a run, or from the one asked for.
+// The match's random numbers start from the clock's milliseconds in these calls, so in PES no two matches are the same: the match's own (0x140441FC0,
+// 0x1404357E0, 0x140504100, 0x14051E400), every player's (0x1406EB670; his kicks scatter by it) and the program's (0x1415870F0). Here the seed is added
+// to the time of the match's frames: the computer's clock, one value a run, or the one asked for. So a second match of a run is another one too.
 uint64_t g_seed = 0;
-constexpr uint64_t kSeedReturns[] = {0x14043581A, 0x1404422A7};
+constexpr uint64_t kSeedReturns[] = {0x14043581A, 0x1404422A7, 0x140504311, 0x14051E501, 0x1406EBAC9, 0x14158713C};
 void pes_generated_141B34AD0(PesState& s);
 void pes_fn_141B34AD0(PesState& s) {
-  if (std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) != std::end(kSeedReturns)) s.gpr[RAX] = g_seed;
-  else pes_generated_141B34AD0(s);
+  const bool seeds = std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) != std::end(kSeedReturns);
+  pes_generated_141B34AD0(s);
+  if (seeds) s.gpr[RAX] += g_seed;
+}
+// The program's generator is made once, long before a state is saved, and every state brings the same one along: the men's condition for the day
+// comes from it. This makes it anew from the seed, as 0x1415870F0 does.
+void SeedProgram() {
+  constexpr uint64_t kSlot = 0x1437066A8;
+  const uint32_t start[] = {uint32_t(g_seed), 362436069, 521288629, 88675123};
+  if (const uint64_t generator = At<uint64_t>(kSlot)) std::memcpy(reinterpret_cast<void*>(generator), start, sizeof start);
 }
 void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
@@ -1640,6 +1649,7 @@ int main(int argc, char** argv) {
   bool teams_wait = home != 0;
   bool leaving = false, skip = false, left = false;
   if (!teams_wait && NoMatchStands()) Die("no match runs in this state: name two teams with --home and --away");
+  if (teams_wait) SeedProgram();
   if (teams_wait && !NoMatchStands()) g_answers.push_back(kLeaveMatch);
   for (++g_frame;; ++g_frame) {
     alarm(kFrameLimit_s);
