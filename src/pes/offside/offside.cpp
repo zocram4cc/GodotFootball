@@ -1,12 +1,10 @@
 // Every number is PES's (0x1405B5A00). Comparisons are strict where PES's are.
 #include "offside.hpp"
 
-#include <cmath>
+#include "../angles.hpp"
 
 namespace pes::offside {
 namespace {
-
-constexpr float kFullTurn = 360.0f, kHalfTurn = 180.0f;
 
 constexpr float kFliesAway = 120.0f;  // degrees between the ball's heading and the way to the keeper
 constexpr float kSightDistance_m = 3.0f, kSightAngle = 15.0f;
@@ -26,17 +24,6 @@ constexpr float kLowBallLead_m = 4.0f, kAtTheBall_m = 5.0f;
 float SquaredDistance(Point a, Point b) {
   const float x = a.x - b.x, z = a.z - b.z;
   return z * z + x * x;
-}
-
-float Wrapped(float bearing) {
-  if (bearing < 0) return bearing + kFullTurn;
-  return bearing >= kFullTurn ? bearing - kFullTurn : bearing;
-}
-
-float AngleBetween(float a, float b) {
-  float angle = b - a;
-  if (std::abs(angle) > kHalfTurn) angle -= angle < 0 ? -kFullTurn : kFullTurn;
-  return std::abs(angle);
 }
 
 bool SaveIsOver(Point ball, Point keeper, float ball_heading, float ball_to_keeper) {

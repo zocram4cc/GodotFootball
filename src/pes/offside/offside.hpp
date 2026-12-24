@@ -9,10 +9,6 @@ struct Point {
 };
 float SquaredDistance(Point a, Point b);
 
-// Degrees. PES's bearings run from 0 to 360, but some of its sums end at 360 itself or below 0.
-float Wrapped(float bearing);
-float AngleBetween(float a, float b);
-
 // --- He takes the goalkeeper's sight during a save.
 
 // A save asks for nobody's judgement any more once the ball flies away from the keeper and is out of his reach.
