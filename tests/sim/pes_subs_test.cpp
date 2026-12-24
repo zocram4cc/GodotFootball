@@ -10,12 +10,8 @@
 namespace {
 
 pes::SubstitutionConstants Synthetic() {
-  pes::SubstitutionConstants k{};
-  k.mode1TwoThirdsFrom = 30;
-  k.mode2TwoThirdsFrom = 30;
-  k.mode2ThirdFrom = 12;
-  k.mode3FullFrom = 22;
-  k.mode3TwoThirdsFrom = 8;
+  pes::SubstitutionConstants k{.mode1TwoThirdsFrom = 30, .mode2TwoThirdsFrom = 30, .mode2ThirdFrom = 12, .mode3FullFrom = 22,
+      .mode3TwoThirdsFrom = 8};
   k.neverSubbed[0] = k.neverSubbed[1] = true;
   for (int c = 2; c < pes::kSubRoleClasses; ++c) {
     const bool attacker = c >= 6, central = c == 3 || c == 4;

@@ -28,9 +28,7 @@ using pes::TimelineStep;
 constexpr float kSixty = 60.0f, kFps = 54.0f;
 
 TimelineConfig Config() {
-  TimelineConfig c;
-  c.sixty = kSixty;
-  c.fps = kFps;
+  TimelineConfig c{.sixty = kSixty, .fps = kFps};
   return c;
 }
 

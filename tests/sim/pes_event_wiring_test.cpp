@@ -50,13 +50,8 @@ const pesrig::Rig* SharedRig() {
 }
 
 std::unique_ptr<Match> MakeMatch() {
-  MatchSetup setup;
-  setup.homeTeamDbId = kHomeTeam;
-  setup.awayTeamDbId = kAwayTeam;
-  setup.seed = kSeed;
-  setup.durationMinutes = 5;
-  setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-  setup.rig = SharedRig();
+  MatchSetup setup{.homeTeamDbId = kHomeTeam, .awayTeamDbId = kAwayTeam, .seed = kSeed, .durationMinutes = 5,
+      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
   if (!pestest::FillMissingPesConstants(&setup)) return nullptr;
   return std::unique_ptr<Match>(
       new Match(new MatchData(kHomeTeam, kAwayTeam), setup, Properties()));
@@ -72,13 +67,8 @@ std::unique_ptr<Match> MakeMatch() {
 
 // The same match on the PES tick order (pes_loop), which the event stage and the team stage run on.
 std::unique_ptr<Match> MakePesLoopMatch() {
-  MatchSetup setup;
-  setup.homeTeamDbId = kHomeTeam;
-  setup.awayTeamDbId = kAwayTeam;
-  setup.seed = kSeed;
-  setup.durationMinutes = 5;
-  setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-  setup.rig = SharedRig();
+  MatchSetup setup{.homeTeamDbId = kHomeTeam, .awayTeamDbId = kAwayTeam, .seed = kSeed, .durationMinutes = 5,
+      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
   if (!pestest::FillMissingPesConstants(&setup)) return nullptr;
   Properties config;
   config.SetBool("pes_loop", true);

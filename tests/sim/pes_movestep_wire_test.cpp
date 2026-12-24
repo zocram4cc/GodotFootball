@@ -16,6 +16,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/properties.hpp"
@@ -151,6 +152,109 @@ bool IsPesFamily(int family) {
          family == static_cast<int>(pes::PesClipFamily::kDribble);
 }
 
+// What one active man's body and MOVESTEP hold after a tick.
+struct Sample {
+  bool active = false;
+  pes::MoveState state{};
+  uint32_t serial = 0;  // the issue's serial and motion
+  int issuedMotion = -1;
+  int function = 0;
+  const Animation* clip = nullptr;
+  int frame = 0, frameCount = 0, placements = 0, currentMotion = -1;
+  float playback = 0.0f;
+  Played played;
+  bool fsmTicks = false;  // on a MOVE clip, and not a held set-piece taker (his standby action is not MOVE: ProcessMoveStep)
+  Vector3 position, movement, facing;
+  uint32_t yawState = 0;  // the yaw adjuster P+0x4D0
+  int16_t yawCount = 0, yawTicks = 0;
+  float yawError = 0.0f;
+
+  Sample() = default;
+  Sample(Match& match, Player* p) : active(p->IsActive()) {
+    if (!active) return;
+    state = p->GetMoveStep().state;
+    serial = p->GetIssuedClip().serial;
+    issuedMotion = p->GetIssuedClip().request.motion;
+    function = p->GetCurrentFunctionType();
+    if (const Anim* a = p->GetCurrentAnim()) {
+      clip = a->anim;
+      frame = a->frameNum;
+      frameCount = a->anim ? a->anim->GetFrameCount() : 0;
+      playback = a->playbackRate;
+    }
+    placements = p->CastHumanoid()->GetPlacementCount();
+    currentMotion = pesmovestep::CurrentMotionOf(*p);
+    played = PlayedOf(p);
+    fsmTicks = p->CastHumanoid()->IsMovementClip() && !p->GetTeam()->GetController()->IsPieceTakerHeld(p);
+    position = p->GetPosition();
+    movement = p->GetMovement();
+    facing = p->GetRootDirectionVec();
+    const uint8_t* yaw = match.PesWorldOf().P(match.PesSlotOf(p)) + pes::kPYawAdjusterOffset;
+    std::memcpy(&yawState, yaw + pes::kAdjStateOffset, sizeof yawState);
+    std::memcpy(&yawCount, yaw + pes::kAdjCountOffset, sizeof yawCount);
+    std::memcpy(&yawTicks, yaw + 0x10, sizeof yawTicks);
+    std::memcpy(&yawError, yaw + 0x28, sizeof yawError);
+  }
+};
+
+// A match as its cases watch it: [0] before the first tick, [t] after tick t, each squad member at a fixed index.
+using Trace = std::vector<std::vector<Sample>>;
+constexpr int kTraceTicks = 3000;  // the seed-7 traces; the kSeed trace has kTicks
+
+// The PES-loop match of `seed`, recorded once per process. `started` puts the ball in play before the first tick. Null when an
+// install constant is unavailable.
+const Trace* RecordedPlay(unsigned int seed, int minutes, bool started) {
+  static std::map<std::pair<unsigned int, bool>, Trace> traces;
+  const auto [at, fresh] = traces.try_emplace({seed, started});
+  Trace& trace = at->second;
+  if (!fresh) return trace.empty() ? nullptr : &trace;
+  Properties config;
+  config.SetBool("pes_loop", true);
+  SetDB(SharedDb());
+  const std::unique_ptr<Match> match = MakeMatch(config, seed, minutes);
+  if (!match) return nullptr;
+  if (started) match->StartPlay();
+  const int ticks = seed == kTraceSeed ? kTraceTicks : kTicks;
+  for (int t = 0;; ++t) {
+    trace.emplace_back();
+    for (int team = 0; team < 2; ++team)
+      for (const auto& p : match->GetTeam(team)->GetAllPlayers()) trace.back().emplace_back(*match, p.get());
+    if (t == ticks) return &trace;
+    match->Process();
+  }
+}
+
+#define REQUIRE_TRACE(seed, minutes, started)                                                 \
+  if (!SharedRig()) GTEST_SKIP() << "PES21_ROOT not set: the player skeleton comes from PES"; \
+  ASSERT_TRUE(SharedDb()) << "assets/fixtures/teams.sql";                                     \
+  const Trace* const recorded = RecordedPlay(seed, minutes, started);                         \
+  if (!recorded) GTEST_SKIP() << "PES2021.exe: the match constants are unavailable";          \
+  const Trace& trace = *recorded
+
+// Calls `see(tick, man, before, now)` for every man active around each of the first `ticks` ticks (the first is 0).
+template <class See>
+void ForEachStep(const Trace& trace, int ticks, See see) {
+  ASSERT_LT(static_cast<size_t>(ticks), trace.size());
+  for (int t = 0; t < ticks; ++t)
+    for (size_t i = 0; i < trace[t].size(); ++i)
+      if (trace[t][i].active && trace[t + 1][i].active) see(t, i, trace[t][i], trace[t + 1][i]);
+}
+
+// The ticks the men spend in each MOVESTEP state.
+std::map<int, long> StateTicks(const Trace& trace) {
+  std::map<int, long> states;
+  ForEachStep(trace, kTicks, [&](int, size_t, const Sample&, const Sample& now) { ++states[static_cast<int>(now.state)]; });
+  for (const auto& [state, ticks] : states) printf("[movestep-states] state %d ticks %ld\n", state, ticks);
+  return states;
+}
+
+// Whether the man stayed on one PES locomotion clip over the tick. GF's set-piece placement (Referee::PrepareSetPiece ->
+// Match::ResetSituation -> PlayerBase::ResetSituation -> HumanoidBase::ResetPosition) takes the body off its clip and the clip is
+// issued again from frame 0: that tick says nothing about a clip that stayed on the body.
+bool StayedOnClip(const Sample& before, const Sample& now) {
+  return now.placements == before.placements && now.clip && now.clip == before.clip && now.played.family == LocomotionFamily();
+}
+
 }  // namespace
 
 // The install constants come from the match (MatchSetup), never the process environment. The
@@ -214,17 +318,8 @@ TEST(MoveStepWire, PesLoopWritesPlaybackOnlyWhenItIssues) {
 // The FSM leaves GOTO_RUN: the run states are reached in a match. Built on main, the speed class
 // has no writer, so every player stays in GOTO_RUN.
 TEST(MoveStepWire, TheFsmLeavesGotoRunAndReachesRunLoop) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
-  match->StartPlay();
-  std::map<int, long> states;
-  for (int t = 0; t < kTicks; ++t) {
-    match->Process();
-    for (Player* p : ActivePlayers(*match)) ++states[static_cast<int>(p->GetMoveStep().state)];
-  }
-  for (const auto& [state, ticks] : states)
-    printf("[movestep-states] state %d ticks %ld\n", state, ticks);
+  REQUIRE_TRACE(kSeed, 5, true);
+  std::map<int, long> states = StateTicks(trace);
   EXPECT_GT(states[static_cast<int>(pes::MoveState::kRunLoop)], 0L);
 }
 
@@ -232,17 +327,8 @@ TEST(MoveStepWire, TheFsmLeavesGotoRunAndReachesRunLoop) {
 // request carries the look distance PES's gates read. Built before the fill, the look distance
 // is always zero, so both entries refuse and states 8 and 9 never run.
 TEST(MoveStepWire, TheFsmReachesStopAndAccelerate) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
-  match->StartPlay();
-  std::map<int, long> states;
-  for (int t = 0; t < kTicks; ++t) {
-    match->Process();
-    for (Player* p : ActivePlayers(*match)) ++states[static_cast<int>(p->GetMoveStep().state)];
-  }
-  for (const auto& [state, ticks] : states)
-    printf("[movestep-states] state %d ticks %ld\n", state, ticks);
+  REQUIRE_TRACE(kSeed, 5, true);
+  std::map<int, long> states = StateTicks(trace);
   EXPECT_GT(states[static_cast<int>(pes::MoveState::kStop)], 0L);
   EXPECT_GT(states[static_cast<int>(pes::MoveState::kAccelerate)], 0L);
 }
@@ -322,22 +408,13 @@ TEST(MoveStepWire, TheRateCeilingIsStoredEachTick) {
 // locomotion clip. Built on main, Issue only records the clip for the viewer, so the body keeps
 // the AI's own clip.
 TEST(MoveStepWire, AnIssuedClipDrivesTheHumanoid) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
-  match->StartPlay();
+  REQUIRE_TRACE(kSeed, 5, true);
   int issued = 0, driven = 0;
-  for (int t = 0; t < kTicks; ++t) {
-    std::vector<Player*> ps = ActivePlayers(*match);
-    std::vector<uint32_t> serial;
-    for (Player* p : ps) serial.push_back(p->GetIssuedClip().serial);
-    match->Process();
-    for (size_t i = 0; i < ps.size(); ++i) {
-      if (ps[i]->GetIssuedClip().serial == serial[i]) continue;
-      ++issued;
-      if (PlayedOf(ps[i]).family == LocomotionFamily()) ++driven;
-    }
-  }
+  ForEachStep(trace, kTicks, [&](int, size_t, const Sample& before, const Sample& now) {
+    if (now.serial == before.serial) return;
+    ++issued;
+    if (now.played.family == LocomotionFamily()) ++driven;
+  });
   printf("[movestep-link] clips issued %d, played by the humanoid %d\n", issued, driven);
   EXPECT_GT(issued, 0);
   EXPECT_GT(driven, 0);
@@ -346,36 +423,14 @@ TEST(MoveStepWire, AnIssuedClipDrivesTheHumanoid) {
 // A played clip advances, and a re-issue of the same motion does not restart it: while one PES
 // clip stays on the body, its frame moves on and never moves back.
 TEST(MoveStepWire, APlayedClipAdvancesAndIsNotRestartedByItsOwnMotion) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
-  match->StartPlay();
+  REQUIRE_TRACE(kSeed, 5, true);
   int sameClip = 0, advanced = 0, restarted = 0;
-  for (int t = 0; t < kTicks; ++t) {
-    std::vector<Player*> ps = ActivePlayers(*match);
-    // The clip is the Animation the humanoid's Anim struct holds: the struct is one object per player.
-    std::vector<const Animation*> before;
-    std::vector<int> frameBefore;
-    std::vector<int> placementBefore;
-    for (Player* p : ps) {
-      const Anim* a = p->GetCurrentAnim();
-      before.push_back(a ? a->anim : nullptr);
-      frameBefore.push_back(a ? a->frameNum : 0);
-      placementBefore.push_back(p->CastHumanoid()->GetPlacementCount());
-    }
-    match->Process();
-    for (size_t i = 0; i < ps.size(); ++i) {
-      const Anim* a = ps[i]->GetCurrentAnim();
-      // GF's set-piece placement (Referee::PrepareSetPiece -> Match::ResetSituation -> PlayerBase::ResetSituation ->
-      // HumanoidBase::ResetPosition) takes the body off its clip; the clip is issued again from frame 0. That tick says
-      // nothing about a clip that stayed on the body, so it is skipped for that player only.
-      if (ps[i]->CastHumanoid()->GetPlacementCount() != placementBefore[i]) continue;
-      if (!a || !a->anim || a->anim != before[i] || PlayedOf(ps[i]).family != LocomotionFamily()) continue;
-      ++sameClip;
-      if (a->frameNum > frameBefore[i]) ++advanced;
-      if (a->frameNum < frameBefore[i]) ++restarted;
-    }
-  }
+  ForEachStep(trace, kTicks, [&](int, size_t, const Sample& before, const Sample& now) {
+    if (!StayedOnClip(before, now)) return;
+    ++sameClip;
+    if (now.frame > before.frame) ++advanced;
+    if (now.frame < before.frame) ++restarted;
+  });
   printf("[movestep-advance] same clip ticks %d, advanced %d, restarted %d\n", sameClip, advanced,
          restarted);
   EXPECT_GT(sameClip, 0);
@@ -388,34 +443,16 @@ TEST(MoveStepWire, APlayedClipAdvancesAndIsNotRestartedByItsOwnMotion) {
 // L * 54 / rate ticks. GF's clip frames are 10 ms and the tick is 1000/54 ms: a clip must advance 1.852 frames per tick at rate 1. On the
 // base it advanced ONE frame per tick (0.54 of PES's speed: a trap's contact frame came at tick 29.5 against PES's 17).
 TEST(MoveStepWire, APesClipAdvancesATickOfRealTimePerTick) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
-  match->StartPlay();
+  REQUIRE_TRACE(kSeed, 5, true);
   constexpr double kFramesPerTick = 1000.0 / 54.0 / 10.0;  // the 10 ms engine frame in ticks of 1/54 s
   constexpr double kTolerance = 0.03;
   double framesAdvanced = 0.0, ticksCounted = 0.0;
-  for (int t = 0; t < kTicks; ++t) {
-    std::vector<Player*> ps = ActivePlayers(*match);
-    std::vector<const Animation*> before;
-    std::vector<int> frameBefore, placementBefore;
-    for (Player* p : ps) {
-      const Anim* a = p->GetCurrentAnim();
-      before.push_back(a ? a->anim : nullptr);
-      frameBefore.push_back(a ? a->frameNum : 0);
-      placementBefore.push_back(p->CastHumanoid()->GetPlacementCount());
-    }
-    match->Process();
-    for (size_t i = 0; i < ps.size(); ++i) {
-      const Anim* a = ps[i]->GetCurrentAnim();
-      if (ps[i]->CastHumanoid()->GetPlacementCount() != placementBefore[i]) continue;
-      if (!a || !a->anim || a->anim != before[i] || PlayedOf(ps[i]).family != LocomotionFamily()) continue;
-      // A clip that ran into its last frame is clamped there: only ticks that stayed clear of the end say what the rate is.
-      if (a->frameNum <= frameBefore[i] || a->frameNum >= a->anim->GetFrameCount() - 1) continue;
-      framesAdvanced += a->frameNum - frameBefore[i];
-      ticksCounted += a->playbackRate;  // the clip's rate this tick: PES's rate is a factor on the real-time step
-    }
-  }
+  ForEachStep(trace, kTicks, [&](int, size_t, const Sample& before, const Sample& now) {
+    // A clip that ran into its last frame is clamped there: only ticks that stayed clear of the end say what the rate is.
+    if (!StayedOnClip(before, now) || now.frame <= before.frame || now.frame >= now.frameCount - 1) return;
+    framesAdvanced += now.frame - before.frame;
+    ticksCounted += now.playback;  // the clip's rate this tick: PES's rate is a factor on the real-time step
+  });
   ASSERT_GT(ticksCounted, 200.0) << "no PES clip played long enough";
   EXPECT_NEAR(framesAdvanced / ticksCounted, kFramesPerTick, kFramesPerTick * kTolerance)
       << "frames per tick at rate 1 (PES: a tick of real time, 1.852 frames of 10 ms)";
@@ -449,21 +486,11 @@ TEST(MoveStepWire, AReIssueOfThePlayedMotionDoesNotRestartTheClip) {
 // The FSM issues past its entry clip: the due requests the tail issues (FUN_1406b8340) are clips too. Built
 // without the tail, each player gets its one goto entry clip and no more.
 TEST(MoveStepWire, TheFsmKeepsIssuingAfterItsEntryClip) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
-  match->StartPlay();
-  std::map<const Player*, uint32_t> lastSerial;
-  std::map<const Player*, int> issues;
-  for (int t = 0; t < kTicks; ++t) {
-    match->Process();
-    for (Player* p : ActivePlayers(*match)) {
-      const uint32_t serial = p->GetIssuedClip().serial;
-      if (serial == lastSerial[p]) continue;
-      lastSerial[p] = serial;
-      ++issues[p];
-    }
-  }
+  REQUIRE_TRACE(kSeed, 5, true);
+  std::map<size_t, int> issues;
+  ForEachStep(trace, kTicks, [&](int, size_t man, const Sample& before, const Sample& now) {
+    if (now.serial != before.serial) ++issues[man];
+  });
   int most = 0, multi = 0;
   for (const auto& [player, count] : issues) {
     most = std::max(most, count);
@@ -499,20 +526,13 @@ TEST(MoveStepWire, MoveStepLeavesATrippedBodysContactRateAlone) {
 // CurrentMotion is the PES motion number the body plays (movestep.hpp: PES's motion id), and -1
 // when the AI's own clip plays. Built on main it returns the GF anim id, which is another space.
 TEST(MoveStepWire, CurrentMotionIsThePesMotionTheBodyPlays) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
-  match->StartPlay();
+  REQUIRE_TRACE(kSeed, 5, true);
   int checks = 0;
-  for (int t = 0; t < kTicks; ++t) {
-    match->Process();
-    for (Player* p : ActivePlayers(*match)) {
-      const Played played = PlayedOf(p);
-      const int expected = IsPesFamily(played.family) ? played.motion : -1;
-      EXPECT_EQ(pesmovestep::CurrentMotionOf(*p), expected) << "tick " << t;
-      ++checks;
-    }
-  }
+  ForEachStep(trace, kTicks, [&](int tick, size_t, const Sample&, const Sample& now) {
+    const int expected = IsPesFamily(now.played.family) ? now.played.motion : -1;
+    EXPECT_EQ(now.currentMotion, expected) << "tick " << tick;
+    ++checks;
+  });
   printf("[movestep-motion] checks %d\n", checks);
   EXPECT_GT(checks, 0);
 }
@@ -575,25 +595,18 @@ TEST(MoveStepWire, AStopOnATurnedBodyLeavesTheStop) {
 // hold above. An AI movement clip on an ACCELERATE tick leaves the handler with no motion record (CurrentMotion -1), so
 // every arm falls through and the state never leaves ACCELERATE.
 TEST(MoveStepWire, AnAiMovementClipDoesNotTakeTheBodyWhileTheFsmRunsAccelerate) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH_AT(config, kTraceSeed, kTraceMinutes);
+  REQUIRE_TRACE(kTraceSeed, kTraceMinutes, false);
   constexpr int kAccelerateTicks = 1800;  // about 33 s of play
   int accelerateTicks = 0;
   int violations = 0;
   int firstTick = -1;
-  for (int tick = 0; tick < kAccelerateTicks; ++tick) {
-    match->Process();
-    for (Player* p : ActivePlayers(*match)) {
-      if (p->GetMoveStep().state != pes::MoveState::kAccelerate) continue;
-      ++accelerateTicks;
-      const Anim* a = p->GetCurrentAnim();
-      if (a && a->functionType == e_FunctionType_Movement) {
-        if (firstTick < 0) firstTick = tick;
-        ++violations;
-      }
-    }
-  }
+  ForEachStep(trace, kAccelerateTicks, [&](int tick, size_t, const Sample&, const Sample& now) {
+    if (now.state != pes::MoveState::kAccelerate) return;
+    ++accelerateTicks;
+    if (now.function != e_FunctionType_Movement) return;
+    if (firstTick < 0) firstTick = tick;
+    ++violations;
+  });
   EXPECT_GT(accelerateTicks, 0) << "no ACCELERATE in " << kAccelerateTicks << " ticks: the check saw nothing";
   EXPECT_EQ(violations, 0) << "AI movement clips held the body on " << violations << " ACCELERATE player-ticks; the first at tick "
                            << firstTick;
@@ -966,51 +979,32 @@ TEST(MoveStepWire, TheFacingWordIsTheRootYawNotTheTravelDirection) {
 // vertical axis. GF never ran any of it: a turn clip played its 0.5 degrees a tick and the man kept his heading. The root yaw must
 // move by the armed error over the armed ticks (the trap world's sense: PES's yaw is atan2(x, GF y); the P window holds that sense).
 TEST(RootMotion, ATurnTheYawAdjusterIsArmedWithTurnsTheManByItsErrorOverItsTicks) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH_AT(config, kTraceSeed, kTraceMinutes);
-  constexpr int kTicks = 3000;
+  REQUIRE_TRACE(kTraceSeed, kTraceMinutes, false);
   constexpr float kMinError_deg = 30.0f;  // a turn, not a trap's trim
   constexpr int kMinTicks = 8;
   constexpr float kDegPerRad = 57.2957795f;
-  constexpr int kSlots = 22;
   constexpr float kLow = 0.6f, kHigh = 1.4f;  // the clip's own body yaw adds a few degrees to the adjuster's error
-  auto facing = [&](Player* p) {  // PES's facing in the trap world: atan2(x, GF y)
-    const Vector3 v = p->GetRootDirectionVec();
-    return std::atan2(v.coords[0], v.coords[1]) * kDegPerRad;
+  auto facing = [&](const Sample& s) {  // PES's facing in the trap world: atan2(x, GF y)
+    return std::atan2(s.facing.coords[0], s.facing.coords[1]) * kDegPerRad;
   };
   auto fold = [](float d) { return std::fmod(d + 540.0f, 360.0f) - 180.0f; };
   struct Watch {
     bool on = false;
-    float error = 0.0f, start = 0.0f, last = 0.0f;
+    float error = 0.0f, start = 0.0f;
     int ticks = 0, elapsed = 0;
   };
-  std::array<Watch, kSlots> watch{};
+  std::map<size_t, Watch> watch;
   std::vector<float> ratios;
-  pes::PesWorld& world = match->PesWorldOf();
-  for (int t = 0; t < kTicks; ++t) {
-    match->Process();
-    for (Player* p : ActivePlayers(*match)) {
-      const int slot = match->PesSlotOf(p);
-      Watch& w = watch.at(slot);
-      const uint8_t* yaw = world.P(slot) + pes::kPYawAdjusterOffset;
-      uint32_t state;
-      int16_t count, ticks;
-      float error;
-      std::memcpy(&state, yaw + pes::kAdjStateOffset, sizeof state);
-      std::memcpy(&count, yaw + pes::kAdjCountOffset, sizeof count);
-      std::memcpy(&ticks, yaw + 0x10, sizeof ticks);
-      std::memcpy(&error, yaw + 0x28, sizeof error);
-      const float now = facing(p);
-      if (!w.on && state == pes::kAdjRunning && count == 2 && ticks >= kMinTicks && std::fabs(error) >= kMinError_deg) {
-        w = {true, error, w.last, now, ticks, 1};  // armed and stepped once this tick: the facing before is last tick's
-      } else if (w.on && ++w.elapsed >= w.ticks) {
-        ratios.push_back(fold(now - w.start) / w.error);
-        w.on = false;
-      }
-      w.last = now;
+  ForEachStep(trace, kTraceTicks, [&](int, size_t man, const Sample& before, const Sample& now) {
+    Watch& w = watch[man];
+    if (!w.on && now.yawState == pes::kAdjRunning && now.yawCount == 2 && now.yawTicks >= kMinTicks &&
+        std::fabs(now.yawError) >= kMinError_deg) {
+      w = {true, now.yawError, facing(before), now.yawTicks, 1};  // armed and stepped once this tick: the facing before is last tick's
+    } else if (w.on && ++w.elapsed >= w.ticks) {
+      ratios.push_back(fold(facing(now) - w.start) / w.error);
+      w.on = false;
     }
-  }
+  });
   ASSERT_FALSE(ratios.empty()) << "no yaw adjuster was ever armed with a turn of " << kMinError_deg << " degrees";
   std::sort(ratios.begin(), ratios.end());
   const float median = ratios[ratios.size() / 2];
@@ -1095,22 +1089,13 @@ TEST(MoveStepWire, AJogMoveWiresTheMoveIdAndDerivesThePreciseWord) {
 // column on the stop-row table, so every odd bucket found no cell: the request carried motion -1 and PES's tail never issues
 // that (FUN_1406B8340 tail: `-1 < iVar9`). Seed 7 pes-loop, the first 1500 ticks.
 TEST(MoveStepWire, NoMoveStepIssueRequestsNoMotion) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH_AT(config, kTraceSeed, kTraceMinutes);
-  match->StartPlay();
+  REQUIRE_TRACE(kTraceSeed, kTraceMinutes, true);
   int issues = 0, noMotion = 0;
-  for (int t = 0; t < 1500; ++t) {
-    std::vector<Player*> ps = ActivePlayers(*match);
-    std::vector<uint32_t> serial;
-    for (Player* p : ps) serial.push_back(p->GetIssuedClip().serial);
-    match->Process();
-    for (size_t i = 0; i < ps.size(); ++i) {
-      if (ps[i]->GetIssuedClip().serial == serial[i]) continue;
-      ++issues;
-      if (ps[i]->GetIssuedClip().request.motion < 0) ++noMotion;
-    }
-  }
+  ForEachStep(trace, 1500, [&](int, size_t, const Sample& before, const Sample& now) {
+    if (now.serial == before.serial) return;
+    ++issues;
+    if (now.issuedMotion < 0) ++noMotion;
+  });
   printf("[movestep-nomotion] issues %d, issues with no motion %d\n", issues, noMotion);
   EXPECT_GT(issues, 0);
   EXPECT_EQ(noMotion, 0) << "every issue names a motion";
@@ -1122,28 +1107,18 @@ TEST(MoveStepWire, NoMoveStepIssueRequestsNoMotion) {
 // to the end. No man whose body the FSM drives may sit in RUN_TURN_RUN on a clip PES does not number for a second, and none may
 // stand a second on a finished clip in RUN_TURN_RUN (the hold must not freeze a body either).
 TEST(MoveStepWire, NoManSitsInRunTurnRunOnAClipPesDoesNotNumber) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH_AT(config, kTraceSeed, kTraceMinutes);
-  match->StartPlay();
+  REQUIRE_TRACE(kTraceSeed, kTraceMinutes, true);
   constexpr int kOneSecond = Match::kFramesPerSecond;
-  std::map<const Player*, int> run, finished;
+  std::map<size_t, int> run, finished;
   int longest = 0, longestFinished = 0;
-  for (int t = 0; t < 3000; ++t) {
-    match->Process();
-    for (Player* p : ActivePlayers(*match)) {
-      const bool drivenOnOwnClip = p->GetCurrentFunctionType() == e_FunctionType_Movement;
-      const bool stuck = p->GetMoveStep().state == pes::MoveState::kRunTurnRun && drivenOnOwnClip;
-      run[p] = stuck ? run[p] + 1 : 0;
-      longest = std::max(longest, run[p]);
-      const Anim* a = p->GetCurrentAnim();
-      // A held set-piece taker is in his standby action (not MOVE), so MOVESTEP does not tick for him (ProcessMoveStep).
-      const bool fsmTicks = p->CastHumanoid()->IsMovementClip() && !p->GetTeam()->GetController()->IsPieceTakerHeld(p);
-      const bool atEnd = fsmTicks && a->anim && a->frameNum >= a->anim->GetFrameCount() - 1 && pesmovestep::CurrentMotionOf(*p) >= 0;
-      finished[p] = atEnd && p->GetMoveStep().state == pes::MoveState::kRunTurnRun ? finished[p] + 1 : 0;
-      longestFinished = std::max(longestFinished, finished[p]);
-    }
-  }
+  ForEachStep(trace, kTraceTicks, [&](int, size_t man, const Sample&, const Sample& now) {
+    const bool turning = now.state == pes::MoveState::kRunTurnRun;
+    run[man] = turning && now.function == e_FunctionType_Movement ? run[man] + 1 : 0;
+    longest = std::max(longest, run[man]);
+    const bool atEnd = now.fsmTicks && now.clip && now.frame >= now.frameCount - 1 && now.currentMotion >= 0;
+    finished[man] = turning && atEnd ? finished[man] + 1 : 0;
+    longestFinished = std::max(longestFinished, finished[man]);
+  });
   printf("[movestep-rtr] longest stretch in RUN_TURN_RUN on the AI's own clip %d ticks, on a finished PES clip %d ticks\n", longest,
          longestFinished);
   EXPECT_LT(longest, kOneSecond);
@@ -1196,36 +1171,17 @@ TEST(MoveStepWire, TheFadingMotionSetAgreesWithTheTranslatedFunction) {
 // PES clip must therefore be his displacement per tick times 54: PositionAt hands PES `GetMovement() / 54` as the displacement of a tick.
 // With the old x100 (a 10 ms frame's m/s) on a tick that advances 1.852 frames, GF read every speed 1.85 times too high.
 TEST(MoveStepWire, APesClipsMovementIsItsDisplacementPerTickTimesTheTickRate) {
-  Properties config;
-  config.SetBool("pes_loop", true);
-  REQUIRE_PES_MATCH(config);
-  match->StartPlay();
+  REQUIRE_TRACE(kSeed, 5, true);
   constexpr double kTickRate = 54.0;
   double read_m = 0.0, moved_m = 0.0;
-  std::map<Player*, Vector3> last;
-  std::map<Player*, int> placements;
-  for (int t = 0; t < kTicks; ++t) {
-    match->Process();
-    for (Player* p : ActivePlayers(*match)) {
-      const Vector3 pos = p->GetPosition();
-      const auto it = last.find(p);
-      const int placed = p->CastHumanoid()->GetPlacementCount();
-      const bool replaced = placements.count(p) && placements[p] != placed;
-      placements[p] = placed;
-      const Anim* a = p->GetCurrentAnim();
-      const bool pesClip = a && a->anim && PlayedOf(p).family == LocomotionFamily();
-      if (it != last.end() && pesClip && !replaced) {
-        const Vector3 step = (pos - it->second).Get2D();
-        const double moved = step.GetLength();
-        // A man the engine moved (a restart, a collision push) is not on his clip's path: only steps near the clip's own count.
-        if (moved < 0.2) {
-          moved_m += moved;
-          read_m += p->GetMovement().Get2D().GetLength() / kTickRate;
-        }
-      }
-      last[p] = pos;
-    }
-  }
+  ForEachStep(trace, kTicks, [&](int tick, size_t, const Sample& before, const Sample& now) {
+    if (tick == 0 || now.placements != before.placements || !now.clip || now.played.family != LocomotionFamily()) return;
+    const double moved = (now.position - before.position).Get2D().GetLength();
+    // A man the engine moved (a restart, a collision push) is not on his clip's path: only steps near the clip's own count.
+    if (moved >= 0.2) return;
+    moved_m += moved;
+    read_m += now.movement.Get2D().GetLength() / kTickRate;
+  });
   ASSERT_GT(moved_m, 50.0) << "no PES clip moved a man";
   std::printf("[movestep-speed] GF m/s over displacement*54: %.4f (%.1f m moved)\n", read_m / moved_m, moved_m);
   EXPECT_NEAR(read_m / moved_m, 1.0, 0.1) << "GF's m/s over PES's displacement per tick times the tick rate";

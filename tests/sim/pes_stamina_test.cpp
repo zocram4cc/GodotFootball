@@ -19,22 +19,10 @@ namespace {
 // PES's own shipped values (report 7, live-validated), so the tests exercise
 // the rules under the numbers PES actually runs on.
 pes::StaminaConstants Pes() {
-  pes::StaminaConstants k{};
-  k.abilityFloor = 5;
-  k.abilityScale70_79 = 110;
-  k.abilityScale80_89 = 120;
-  k.abilityScale90_94 = 130;
-  k.abilityScale95_99 = 140;
-  k.abilityScaleDivisor = 100;
-  k.abilityScaleUnit = 400;
-  k.arrowTerriblePenalty = -8000.0f;
-  k.arrowPoorPenalty = -4000.0f;
-  k.arrowGreatBonus = 2000.0f;
-  k.arrowTopBonus = 6000.0f;
-  k.fitnessBonus = 8000.0f;
-  k.tankFloor = 16000.0f;
-  k.freshnessFloor = 10;
-  k.drainScale_tick = 60.0f;
+  pes::StaminaConstants k{.abilityFloor = 5, .abilityScale70_79 = 110, .abilityScale80_89 = 120, .abilityScale90_94 = 130,
+      .abilityScale95_99 = 140, .abilityScaleDivisor = 100, .abilityScaleUnit = 400, .arrowTerriblePenalty = -8000.0f,
+      .arrowPoorPenalty = -4000.0f, .arrowGreatBonus = 2000.0f, .arrowTopBonus = 6000.0f, .fitnessBonus = 8000.0f,
+      .tankFloor = 16000.0f, .freshnessFloor = 10, .drainScale_tick = 60.0f};
   k.drainPerSpeed[0] = 19;
   k.drainPerSpeed[1] = 17;
   k.drainPerSpeed[2] = 9;
@@ -104,12 +92,10 @@ constexpr float F10 = 10.0f;
 // The injury object's generator: the constructor defaults (0x2f3d0..0x2f3d3),
 // never seeded, so the roll sequence restarts from them every match (report 9).
 pes::RngConstants InjuryRng() {
-  pes::RngConstants k;
-  k.lcgMul = 0x2d22b2e3;   // RangeRaw 0x140a924ef
-  k.lcgSub = 0x4513;       // mov r8d, 0x4513
-  k.modulus = {100, 5000, 32768, 32768};
-  k.scale = 4.656612873077393e-10f;  // 2^-31
-  k.defaultSeeds = {193488, 193489, 193490, 193491};
+  pes::RngConstants k{.lcgMul = 0x2d22b2e3,  // RangeRaw 0x140a924ef
+      .lcgSub = 0x4513,  // mov r8d, 0x4513
+      .modulus = {100, 5000, 32768, 32768}, .scale = 4.656612873077393e-10f,  // 2^-31
+      .defaultSeeds = {193488, 193489, 193490, 193491}};
   return k;
 }
 

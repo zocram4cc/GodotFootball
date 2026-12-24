@@ -66,9 +66,7 @@ TEST(DiffStrategy, MinuteZeroMatchesPESBitForBit) {
       continue;  // other arms ride along for future ports
     pes::Random rng(*rngK);
     rng.SetSeed(k->rngSlot, static_cast<uint32_t>(c.in.At("rng2").AsInt()));
-    pes::StrategyInputs in;
-    in.period = pes::StrategyPeriod::FirstHalf;
-    in.minute = 0;
+    pes::StrategyInputs in{.period = pes::StrategyPeriod::FirstHalf, .minute = 0};
     in.ownStrength = BitsToFloat(c.in.At("own_float"));
     in.oppStrength = BitsToFloat(c.in.At("chal_float"));
     pes::StrategyState s;

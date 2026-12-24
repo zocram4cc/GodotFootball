@@ -184,9 +184,6 @@ void pes_fn_15B22BF70(PesState& s) {
   s.gpr[6] = (uint64_t)(s.pop());
   s.gpr[3] = (uint64_t)(s.pop());
   s.gpr[5] = (uint64_t)(s.pop());
-  { uint64_t _t = s.rd(s.gpr[4], 8);
-    if (s.gpr[4] != _entry_rsp && _t != 0) { s.gpr[4] += 8; PesDispatch _d = pes_dispatch_lookup(_t);
-      if (_d.fn == 0) pes_dispatch_missing(_t);
-      else _d.fn(s); } }
+  pes_packed_ret(s, _entry_rsp);
   return;
 }

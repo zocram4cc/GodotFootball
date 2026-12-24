@@ -11,7 +11,10 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdlib>
+#include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -28,9 +31,7 @@
 #include "onthepitch/substitutions.hpp"
 #include "onthepitch/team.hpp"
 #include "pes/exe.hpp"
-#include "pes/vfs.hpp"
 #include "pes_match_constants.hpp"
-#include "rig/rig.hpp"
 #include "simcontext.hpp"
 
 namespace {
@@ -53,20 +54,6 @@ constexpr int kStoppageSampleTicks = 64;
 constexpr int kInjuringContacts = 200;
 
 bool HaveInstall() { return std::getenv("PES21_ROOT") != nullptr; }
-
-const pesrig::Rig* SharedRig() {
-  static std::optional<pesrig::Rig> rig;
-  static bool tried = false;
-  if (!tried) {
-    tried = true;
-    if (const char* root = std::getenv("PES21_ROOT")) {
-      pes::PesVfs vfs;
-      std::string err;
-      if (vfs.Mount(root, &err)) rig = pesrig::BuildRig(vfs, &err);
-    }
-  }
-  return rig ? &*rig : nullptr;
-}
 
 // The install's forfeit immediates (the caller has checked that an install is present).
 std::optional<pes::ForfeitConstants> InstalledForfeitConstants(std::string* error) {
@@ -91,8 +78,10 @@ std::unique_ptr<Match> BuildMatch(int minutes) {
   setup.seed = SEED;
   setup.durationMinutes = minutes;
   setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-  setup.rig = SharedRig();
-  if (!setup.rig) return nullptr;
+  std::string err;
+  const auto& rig = pestest::SharedRig(&err);
+  if (!rig) return nullptr;
+  setup.rig = &*rig;
   if (!pestest::FillMissingPesConstants(&setup)) return nullptr;
   Properties config;
   config.SetBool("pes_loop", true);
@@ -102,12 +91,6 @@ std::unique_ptr<Match> BuildMatch(int minutes) {
 // Kicks the match off and runs it until play is live with no set piece in progress.
 void PlayUntilLive(Match& match) {
   for (int i = 0; i < 100000 && !(match.IsInPlay() && !match.IsInSetPiece()); ++i) match.Process();
-}
-
-// Runs until play stops (a stoppage), so the substitution window is open.
-bool RunToStoppage(Match& match) {
-  for (int i = 0; i < 100000 && match.IsInPlay() && !match.IsGameOver(); ++i) match.Process();
-  return !match.IsInPlay() && match.IsSubstitutionWindow();
 }
 
 // Runs until the substitution window has been open for a whole frame-second in a row: the
@@ -122,9 +105,18 @@ bool RunThroughAStoppage(Match& match) {
   return false;
 }
 
-// Runs until the match ends or the simulated-time window closes.
-void RunToFullTimeOrWindow(Match& match) {
-  while (!match.IsGameOver() && match.GetSimTime_ms() < kWindow_ms) match.Process();
+// Runs until the match ends, `restarts` restarts have been taken, or the simulated-time window closes. Returns the restarts
+// taken, by match phase.
+std::map<int, int> RunMatch(Match& match, int restarts = std::numeric_limits<int>::max()) {
+  std::map<int, int> taken;
+  while (!match.IsGameOver() && match.GetSimTime_ms() < kWindow_ms && restarts > 0) {
+    const bool was = match.IsInSetPiece();
+    match.Process();
+    if (was || !match.IsInSetPiece()) continue;
+    ++taken[match.GetMatchPhase()];
+    --restarts;
+  }
+  return taken;
 }
 
 // Outfield players of `team` on the pitch, in squad order.
@@ -146,6 +138,15 @@ int ActiveCount(Match& match, int team) {
 // removes the player at the card's effective time, on the next tick.
 void ShowRed(Match& match, Player* player) {
   player->GiveRedCard(match.GetActualTime_ms() + 1);
+}
+
+// Sends `count` outfielders of `team` off and returns them.
+std::vector<Player*> SendOff(Match& match, int team, int count) {
+  std::vector<Player*> outfield = OutfieldOnPitch(match, team);
+  EXPECT_GE(static_cast<int>(outfield.size()), count);
+  outfield.resize(std::min<size_t>(outfield.size(), count));
+  for (Player* player : outfield) ShowRed(match, player);
+  return outfield;
 }
 
 // A contact on `player` that takes him to the injured level, through the contact path
@@ -222,9 +223,12 @@ TEST(PesForfeitInstall, ThePostMatchPeriodIsTheOneTheWhistleWrites) {
 
 // --- the live match: the minimum-players rule (cards through GiveRedCard, removal through SendOff) ---
 
-// Five outfielders sent off: six remain, below the minimum. The match ends at the next restart, in
-// period 10, with play stopped.
-TEST(PesForfeitMatch, ASideShortOfTheMinimumEndsTheMatchAtItsNextStoppage) {
+// One match, one side's bench and men used up in turn. Each step needs only the next stoppage or restart.
+//
+// PES's injury scan (FUN_140523910) keeps an injured player on the pitch when the picker finds no bench player:
+// FUN_140521930 returns 0xFF once the side's allowance is used (FUN_140521000). GF's ProcessAutoSubstitutions does the
+// same. The bench's swaps go through the real request and execution path, the injuries through a real contact.
+TEST(PesForfeitMatch, AnInjuryASpentBenchAndTheMinimumEachDecideAtTheNextStoppage) {
   if (!HaveInstall()) GTEST_SKIP() << "PES21_ROOT not set: the match's constants come from PES";
   std::string err;
   const auto k = InstalledForfeitConstants(&err);
@@ -232,11 +236,41 @@ TEST(PesForfeitMatch, ASideShortOfTheMinimumEndsTheMatchAtItsNextStoppage) {
   auto match = BuildMatch(kMatchMinutes);
   ASSERT_TRUE(match) << "a match constant or the rig is missing from the install";
   PlayUntilLive(*match);
-  const int toRemove = 11 - (pes::forfeit::kPesMinimumPlayers - 1);
+
+  // An injured player is replaced while a substitution is left.
+  int allowance = SubstitutionsLeft(*match, HOME);
   std::vector<Player*> outfield = OutfieldOnPitch(*match, HOME);
-  ASSERT_GE(static_cast<int>(outfield.size()), toRemove);
-  for (int i = 0; i < toRemove; ++i) ShowRed(*match, outfield[i]);
-  RunToFullTimeOrWindow(*match);
+  ASSERT_FALSE(outfield.empty());
+  Player* injured = outfield.front();
+  ASSERT_TRUE(InjureByContact(*match, injured)) << "the contact path did not injure him";
+  ASSERT_TRUE(RunThroughAStoppage(*match)) << "no stoppage after the injury";
+  EXPECT_FALSE(injured->IsActive()) << "a bench player was available and the injured player stayed";
+  EXPECT_LT(SubstitutionsLeft(*match, HOME), allowance);
+
+  // In the same stoppage the rest of the bench comes on; the next injured player stays on the pitch.
+  ASSERT_TRUE(match->IsSubstitutionWindow()) << "no stoppage to make substitutions in";
+  allowance = SubstitutionsLeft(*match, HOME);
+  const int benched = RequestSubstitutions(*match, HOME, allowance);  // capped by the bench
+  ASSERT_GT(benched, 0) << "no bench player to bring on";
+  for (int i = 0; i < 4; ++i) match->Process();
+  ASSERT_EQ(SubstitutionsLeft(*match, HOME), allowance - benched) << "the swaps were not made";
+  outfield = OutfieldOnPitch(*match, HOME);
+  ASSERT_FALSE(outfield.empty());
+  injured = outfield.front();
+  ASSERT_TRUE(InjureByContact(*match, injured)) << "the contact path did not injure him";
+  ASSERT_TRUE(RunThroughAStoppage(*match)) << "no stoppage after the injury";
+  EXPECT_TRUE(injured->IsActive()) << "an injured player with no sub left came off the pitch";
+  EXPECT_EQ(SubstitutionsLeft(*match, HOME), allowance - benched);
+
+  // Four sent off leave seven, the minimum: the next restart is taken.
+  SendOff(*match, HOME, 11 - pes::forfeit::kPesMinimumPlayers);
+  EXPECT_FALSE(RunMatch(*match, 1).empty()) << "no restart was taken with a side at the minimum";
+  EXPECT_FALSE(match->IsGameOver()) << "a side at the minimum was ended";
+  EXPECT_EQ(ActiveCount(*match, HOME), pes::forfeit::kPesMinimumPlayers);
+
+  // A fifth leaves six: the match ends at the next restart, in period 10, with play stopped.
+  SendOff(*match, HOME, 1);
+  EXPECT_TRUE(RunMatch(*match).empty()) << "a restart was taken below the minimum";
   ASSERT_TRUE(match->IsGameOver()) << "no restart ended the match";
   EXPECT_FALSE(match->IsInPlay()) << "the match ended in play, not at a stoppage";
   EXPECT_EQ(static_cast<int>(match->GetPesClock().Record().period), k->postMatchPeriod);
@@ -254,81 +288,25 @@ TEST(PesForfeitMatch, ASideAtTheMinimumKeepsPlaying) {
   std::vector<Player*> outfield = OutfieldOnPitch(*match, HOME);
   ASSERT_GE(static_cast<int>(outfield.size()), toRemove);
   for (int i = 0; i < toRemove; ++i) ShowRed(*match, outfield[i]);
-  RunToFullTimeOrWindow(*match);
+  std::map<int, int> restarts = RunMatch(*match);
+  EXPECT_GE(restarts[e_MatchPhase_1stHalf], 35) << "too few restarts asked the rule about a side at the minimum";
   EXPECT_FALSE(match->IsGameOver()) << "a side at the minimum was ended";
   EXPECT_EQ(ActiveCount(*match, HOME), pes::forfeit::kPesMinimumPlayers);
 }
 
-// --- the live match: injuries (contact path) and substitutions (request path) ---
-
-// PES's injury scan (FUN_140523910) keeps an injured player on the pitch when the picker finds no
-// bench player: FUN_140521930 returns 0xFF once the side's allowance is used (FUN_140521000). GF's
-// ProcessAutoSubstitutions does the same. Here the bench's swaps go through the real request and
-// execution path, then a real contact injures a player with no bench player left.
-TEST(PesForfeitMatch, AnInjuredPlayerStaysOnThePitchWhenTheBenchIsUsedUp) {
-  if (!HaveInstall()) GTEST_SKIP() << "PES21_ROOT not set: the match's constants come from PES";
-  auto match = BuildMatch(kMatchMinutes);
-  ASSERT_TRUE(match) << "a match constant or the rig is missing from the install";
-  PlayUntilLive(*match);
-  ASSERT_TRUE(RunToStoppage(*match)) << "no stoppage to make substitutions in";
-  const int allowance = SubstitutionsLeft(*match, HOME);
-  const int benched = RequestSubstitutions(*match, HOME, allowance);  // capped by the bench
-  ASSERT_GT(benched, 0) << "no bench player to bring on";
-  for (int i = 0; i < 4; ++i) match->Process();
-  ASSERT_EQ(SubstitutionsLeft(*match, HOME), allowance - benched) << "the swaps were not made";
-  std::vector<Player*> outfield = OutfieldOnPitch(*match, HOME);
-  ASSERT_FALSE(outfield.empty());
-  Player* injured = outfield.front();
-  ASSERT_TRUE(InjureByContact(*match, injured)) << "the contact path did not injure him";
-  ASSERT_TRUE(RunThroughAStoppage(*match)) << "no stoppage after the injury";
-  EXPECT_TRUE(injured->IsActive()) << "an injured player with no sub left came off the pitch";
-  EXPECT_EQ(SubstitutionsLeft(*match, HOME), allowance - benched);
-}
-
-// The control for the test above: with a sub left, the injured player is replaced.
-TEST(PesForfeitMatch, AnInjuredPlayerIsReplacedWhileASubIsLeft) {
-  if (!HaveInstall()) GTEST_SKIP() << "PES21_ROOT not set: the match's constants come from PES";
-  auto match = BuildMatch(kMatchMinutes);
-  ASSERT_TRUE(match) << "a match constant or the rig is missing from the install";
-  PlayUntilLive(*match);
-  const int allowance = SubstitutionsLeft(*match, HOME);
-  std::vector<Player*> outfield = OutfieldOnPitch(*match, HOME);
-  ASSERT_FALSE(outfield.empty());
-  Player* injured = outfield.front();
-  ASSERT_TRUE(InjureByContact(*match, injured)) << "the contact path did not injure him";
-  ASSERT_TRUE(RunThroughAStoppage(*match)) << "no stoppage after the injury";
-  EXPECT_FALSE(injured->IsActive()) << "a bench player was available and the injured player stayed";
-  EXPECT_LT(SubstitutionsLeft(*match, HOME), allowance);
-}
-
-// --- the live match: a red card through GF's path, and the forfeit ---
-
-// GF's live path: a sent-off player is removed at his effective time, so at full time the side has
-// no sent-off player on the pitch and is not forfeited. PES keeps a sent-off player on the pitch
-// when no replacement is queued (FUN_140523110, FUN_140523210); GF does not port that path yet (OPEN,
-// docs/re/pes-re-missing-systems.md 2.7 and 2.13). When it is ported, this test must change with it.
-TEST(PesForfeitMatch, ARedCardRemovesTheOffenderAndTheSideIsNotForfeited) {
-  if (!HaveInstall()) GTEST_SKIP() << "PES21_ROOT not set: the match's constants come from PES";
-  auto match = BuildMatch(kShortMatchMinutes);
-  ASSERT_TRUE(match) << "a match constant or the rig is missing from the install";
-  PlayUntilLive(*match);
-  // A level match at the final whistle goes to extra time and a shoot-out (GF's draw rule, MatchProgression::GetNext;
-  // PES's knockout flags E+0x66/E+0x67 have no GF setting and their writers are OPEN, docs/re/pes-re-missing-systems.md
-  // 2.9a). That path runs past this window and is not what this test is about, so the score is set as data (as the
-  // test below does) and the match ends at the second half's whistle.
-  match->GetMatchData()->SetGoalCount(AWAY, 1);
-  Player* offender = OutfieldOnPitch(*match, HOME).front();
-  ShowRed(*match, offender);
-  RunToFullTimeOrWindow(*match);
-  ASSERT_TRUE(match->IsGameOver()) << "the match did not reach full time";
-  EXPECT_FALSE(offender->IsActive()) << "a sent-off player is still on the pitch";
-  EXPECT_FALSE(match->GetMatchData()->IsForfeited(HOME));
-}
-
-// A yellow then a red whose removal has not taken effect by full time: the player is still on the
-// pitch with the sent-off state when the final whistle blows. That is the one case GF reaches the
-// 3-0 writer through its live card path. The score and scorers are data, set through MatchData.
-TEST(PesForfeitMatch, AYellowThenRedStillOnThePitchAtFullTimeForfeitsThreeNil) {
+// One match to full time, a different card case on each side.
+//
+// AWAY has four men sent off. The rule is "fewer than" seven, so the match keeps going to its own full time. GF removes a
+// sent-off player at his effective time, so at full time the side has none on the pitch and is not forfeited. PES keeps a
+// sent-off player on the pitch when no replacement is queued (FUN_140523110, FUN_140523210); GF does not port that path yet
+// (OPEN, docs/re/pes-re-missing-systems.md 2.7 and 2.13). When it is ported, this test must change with it.
+//
+// HOME has a man with a yellow and then a red whose removal has not taken effect by full time: he is on the pitch with the
+// sent-off state at the final whistle. That is the one case GF reaches the 3-0 writer through its live card path. The score
+// and scorers are data, set through MatchData. They also keep the score from being level: a level match goes on to extra time
+// (GF's draw rule, MatchProgression::GetNext; PES's knockout flags E+0x66/E+0x67 have no GF setting and their writers are OPEN,
+// docs/re/pes-re-missing-systems.md 2.9a), past this window.
+TEST(PesForfeitMatch, AtFullTimeOnlyTheSideWithASentOffManStillOnThePitchForfeitsThreeNil) {
   if (!HaveInstall()) GTEST_SKIP() << "PES21_ROOT not set: the match's constants come from PES";
   std::string err;
   const auto k = InstalledForfeitConstants(&err);
@@ -336,17 +314,23 @@ TEST(PesForfeitMatch, AYellowThenRedStillOnThePitchAtFullTimeForfeitsThreeNil) {
   auto match = BuildMatch(kShortMatchMinutes);
   ASSERT_TRUE(match) << "a match constant or the rig is missing from the install";
   PlayUntilLive(*match);
-  Player* offender = OutfieldOnPitch(*match, HOME).front();
-  offender->GiveYellowCard(kNeverSentOff_ms);
-  offender->GiveRedCard(kNeverSentOff_ms);
+  Player* stillOn = OutfieldOnPitch(*match, HOME).front();
+  stillOn->GiveYellowCard(kNeverSentOff_ms);
+  stillOn->GiveRedCard(kNeverSentOff_ms);
   MatchData* data = match->GetMatchData();
   data->AddEvent(MatchData::Event::Goal, AWAY, 1, "scorer");
   data->AddEvent(MatchData::Event::Goal, AWAY, 2, "scorer");
   data->SetGoalCount(AWAY, 2);
-  RunToFullTimeOrWindow(*match);
+  const std::vector<Player*> sentOff = SendOff(*match, AWAY, 11 - pes::forfeit::kPesMinimumPlayers);
+  std::map<int, int> restarts = RunMatch(*match);
   ASSERT_TRUE(match->IsGameOver()) << "the match did not reach full time";
-  EXPECT_TRUE(data->IsForfeited(HOME));
+  EXPECT_TRUE(match->GetRefereeBuffer().endPhase) << "a side at the minimum was ended";  // the rule exempts this restart
+  EXPECT_GT(restarts[e_MatchPhase_1stHalf], 0) << "no restart was taken with a side at the minimum";
+  EXPECT_GT(restarts[e_MatchPhase_2ndHalf], 0) << "no restart was taken with a side at the minimum";
+  EXPECT_EQ(ActiveCount(*match, AWAY), pes::forfeit::kPesMinimumPlayers);
+  for (Player* player : sentOff) EXPECT_FALSE(player->IsActive()) << "a sent-off player is still on the pitch";
   EXPECT_FALSE(data->IsForfeited(AWAY));
+  EXPECT_TRUE(data->IsForfeited(HOME));
   EXPECT_EQ(data->GetGoalCount(HOME), 0);
   EXPECT_EQ(data->GetGoalCount(AWAY), k->forfeitScore);
   for (const MatchData::Event& event : data->GetEvents()) {

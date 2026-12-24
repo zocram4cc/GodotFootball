@@ -46,9 +46,8 @@ std::map<size_t, uint8_t> ReferenceRequest(const Oracle& o) {
 // The capture's order: cmd = r8 (action +0, record pointer +8, kind +0x1C) and the record it points to.
 pes::PesKickOrder CapturedOrder(const Oracle& o) {
   const uint64_t cmd = o.regs.at("r8");
-  pes::PesKickOrder order;
-  order.action = static_cast<int32_t>(Read(o, cmd, 4));
-  order.kind = static_cast<int32_t>(Read(o, cmd + pes::kCmdKindOffset, 4));
+  pes::PesKickOrder order{.action = static_cast<int32_t>(Read(o, cmd, 4)),
+      .kind = static_cast<int32_t>(Read(o, cmd + pes::kCmdKindOffset, 4))};
   const uint64_t record = Read(o, cmd + pes::kCmdRecordPtrOffset, 8);
   for (size_t i = 0; i < pes::kKickOrderRecordBytes; ++i) order.record[i] = static_cast<uint8_t>(Read(o, record + i, 1));
   return order;

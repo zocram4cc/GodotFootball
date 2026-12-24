@@ -186,9 +186,7 @@ void LoadCall(Loaded& l, const Call& c, const Image& image) {
     // The builder's stack arguments sit just below F (F - 0x40: Q, the param_6 vector, then the seventh argument, the AI object's byte at +0x95C).
     if (r.object == "va" && r.bytes.size() == 17) l.aiFlag = r.bytes[16];
     if (r.object == "va") {  // any other address: lent as the call's own bytes
-      pes::PesTrapSegment seg;
-      seg.va = r.offset;
-      seg.bytes = r.bytes;
+      pes::PesTrapSegment seg{.va = r.offset, .bytes = r.bytes};
       l.ext.segments.push_back(std::move(seg));
       continue;
     }
@@ -256,21 +254,14 @@ TEST(PesFrameBuilder, TheDribblersFrameBuiltFromTheAiCommandCarriesTheRealOrder)
     const int slot = static_cast<int>(w[0]);
     pes::PesWorld world;
     for (int k = 0; k < pes::kSlotCount; ++k) world.BindSlot(k);
-    pes::PesTrapExternals ext;
-    ext.image = image.map;
-    ext.imageBase = pes::kImageBaseVa;
-    ext.imageBytes = image.bytes;
+    pes::PesTrapExternals ext{.image = image.map, .imageBase = pes::kImageBaseVa, .imageBytes = image.bytes};
     uint8_t* man = world.ManRecord(slot);
     std::memcpy(man + pes::kManPosXOffset, &w[1], 4);
     std::memcpy(man + pes::kManPosXOffset + 8, &w[2], 4);
     const uint32_t realClass = w[9];
-    pes::AiFrameDecision d;
-    d.active = true;
-    d.speedKmh = pes::kSpeedClassBandsKmh[realClass - 1];  // the command's speed: the band's entry speed names the class
-    d.kind = w[6];
-    d.mode = w[7];
-    d.situation = pes::kTplSituationDribble;
-    d.pathPoints = 0;
+    pes::AiFrameDecision d{.active = true,
+        .speedKmh = pes::kSpeedClassBandsKmh[realClass - 1],  // the command's speed: the band's entry speed names the class
+        .kind = w[6], .mode = w[7], .situation = pes::kTplSituationDribble, .pathPoints = 0};
     std::memcpy(d.target, &w[3], sizeof d.target);  // the ball's sample 0
     world.RunDecisionFrame(slot, d, ext);
     const uint8_t* f = world.TickFrameConst();

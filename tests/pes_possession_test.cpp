@@ -14,16 +14,9 @@ namespace {
 // An input in which no branch decides: open play, both heads valid, no carrier,
 // no event, and a frame whose age from the (absent) event is off the cadence.
 pes::PossessionLatchInput Base() {
-  pes::PossessionLatchInput in;
-  in.team = 0;
-  in.old = false;
-  in.restartState = 1;
-  in.ownHeadValid = true;
-  in.otherHeadValid = true;
-  in.newestKind = 0;
-  in.newestFrame = 0;
-  in.frame = 100;  // age 100: (100 - 2) % 5 != 0, so step 3 does not decide
-  in.gs = 54;
+  pes::PossessionLatchInput in{.team = 0, .old = false, .restartState = 1, .ownHeadValid = true, .otherHeadValid = true,
+      .newestKind = 0, .newestFrame = 0, .frame = 100,  // age 100: (100 - 2) % 5 != 0, so step 3 does not decide
+      .gs = 54};
   return in;
 }
 
@@ -333,13 +326,8 @@ TEST(PesPossessionInstall, TheGameSpeedIsTheLatchsFrameRate) {
 // Frames are synthetic here; the latch feeds the install's game speed and the time-to-ball stand-in.
 namespace {
 pes::ContestInput Contesting() {
-  pes::ContestInput c;
-  c.holderValid = true;
-  c.teamHasBall = false;
-  c.otherHeadValid = true;
-  c.holderArrival_frames = 40.0f;
-  c.otherArrival_frames = 10.0f;
-  c.budget_frames = 5.0f;
+  pes::ContestInput c{.holderValid = true, .teamHasBall = false, .otherHeadValid = true, .holderArrival_frames = 40.0f,
+      .otherArrival_frames = 10.0f, .budget_frames = 5.0f};
   return c;
 }
 }  // namespace

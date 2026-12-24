@@ -12,15 +12,8 @@
 namespace {
 
 pes::RngConstants SyntheticRng() {
-  pes::RngConstants k{};
-  k.lcgMul = 0x10001u;
-  k.lcgSub = 0x3u;
-  k.modulus = {10, 200, 4096, 4096};
-  k.scale = 1.0f / 2147483648.0f;
-  k.weakMul = 5;
-  k.weakInc = 3;
-  k.weakMask = 0xFF;
-  k.defaultSeeds = {11, 12, 13, 14};
+  pes::RngConstants k{.lcgMul = 0x10001u, .lcgSub = 0x3u, .modulus = {10, 200, 4096, 4096}, .scale = 1.0f / 2147483648.0f,
+      .weakMul = 5, .weakInc = 3, .weakMask = 0xFF, .defaultSeeds = {11, 12, 13, 14}};
   return k;
 }
 
@@ -41,11 +34,7 @@ pes::StrategyConstants Synthetic() {
 }
 
 pes::StrategyInputs At(pes::StrategyPeriod period, int minute, int own, int opp) {
-  pes::StrategyInputs in;
-  in.period = period;
-  in.minute = minute;
-  in.ownGoals = own;
-  in.oppGoals = opp;
+  pes::StrategyInputs in{.period = period, .minute = minute, .ownGoals = own, .oppGoals = opp};
   return in;
 }
 
@@ -129,9 +118,7 @@ TEST(PesStrategy, KickoffRowIsChosenByTheDifferenceOfTheTwoRatings) {
 TEST(PesStrategy, FirstHalfHoldYieldsToTheScoreThenExpires) {
   const auto k = Synthetic();
   pes::Random rng(SyntheticRng());
-  pes::StrategyState s;
-  s.strategy = pes::kStrategyAttacking;
-  s.holdUntilMinute = 30;
+  pes::StrategyState s{.strategy = pes::kStrategyAttacking, .holdUntilMinute = 30};
   pes::StrategyStep(k, At(P::FirstHalf, 10, 0, 1), rng, &s);
   EXPECT_EQ(s.strategy, pes::kStrategyAttacking) << "attacking while behind holds";
   pes::StrategyStep(k, At(P::FirstHalf, 10, 1, 0), rng, &s);

@@ -16,9 +16,7 @@ constexpr float kYg = 34.0f;  // goal y for these tests
 constexpr float kBearingTol_deg = 1e-3f;
 
 pes::ScoreRowConstants Goal() {
-  pes::ScoreRowConstants k;
-  k.goalX_m = kXg;
-  k.goalY_m = kYg;
+  pes::ScoreRowConstants k{.goalX_m = kXg, .goalY_m = kYg};
   return k;
 }
 

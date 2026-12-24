@@ -53,9 +53,7 @@ pes::TeamConceptConstants Synthetic() {
 
 TEST(PesForeCheck, LineUpRunsWhileOurManContainsAWideCarrierAndLiftsTheBackEdge) {
   const auto k = Synthetic();
-  pes::DefenceConceptInput in;
-  in.inPlay = true;
-  in.ball = Vector3(5, 22, 0);
+  pes::DefenceConceptInput in{.inPlay = true, .ball = Vector3(5, 22, 0)};
   in.holder = in.ball;
   in.holderOpponent = true, in.holderHeading_deg = 90;  // facing away from our goal
   in.mates = {Vector3(2, 22, 0)};                       // 3 m goal-side
@@ -73,14 +71,9 @@ TEST(PesForeCheck, LineUpRunsWhileOurManContainsAWideCarrierAndLiftsTheBackEdge)
 
 // Ball at (10, 0) in the opponents' half, three men round it, one goal-side.
 pes::DefenceConceptInput PressScene() {
-  pes::DefenceConceptInput in;
-  in.inPlay = true;
-  in.sincePossessionChange_s = 1;
-  in.dir = 1;
-  in.ball = Vector3(10, 0, 0);
-  in.opponentsHoldBall = true;
-  in.teamMid = 20;  // our block is up: the ball is not beyond its midpoint
-  in.mates = {Vector3(5, 0, 0), Vector3(10, 7, 0), Vector3(20, 0, 0)};  // goal-side, side, behind (11 m)
+  pes::DefenceConceptInput in{.inPlay = true, .sincePossessionChange_s = 1, .dir = 1, .ball = Vector3(10, 0, 0),
+      .opponentsHoldBall = true, .teamMid = 20,  // our block is up: the ball is not beyond its midpoint
+      .mates = {Vector3(5, 0, 0), Vector3(10, 7, 0), Vector3(20, 0, 0)}};  // goal-side, side, behind (11 m)
   return in;
 }
 
@@ -127,9 +120,7 @@ TEST(PesForeCheck, PressStartsInTheirHalfAndHoldsTwoSecondsThenRecounts) {
 
 TEST(PesForeCheck, LineDownAndRetreatFollowTheLineGaps) {
   const auto k = Synthetic();
-  pes::DefenceConceptInput in;
-  in.inPlay = true;
-  in.ball = Vector3(0, 0, 0);
+  pes::DefenceConceptInput in{.inPlay = true, .ball = Vector3(0, 0, 0)};
   in.measuredBack = -20, in.backBand = -25;  // 5 m off its band
   in.measuredMid = -10, in.midBand = -12;
   EXPECT_FALSE(pes::ForeCheckLineDownStart(k, in));  // no trigger
@@ -171,9 +162,7 @@ TEST(PesForeCheck, GoalSidePresserWidensTheWideAngleRadiiByFive) {
 
 TEST(PesForeCheck, LineDownStartsOnAnUncoveredCarrierFacingOurGoal) {
   const auto k = Synthetic();
-  pes::DefenceConceptInput in;
-  in.inPlay = true;
-  in.ball = Vector3(0, 0, 0);
+  pes::DefenceConceptInput in{.inPlay = true, .ball = Vector3(0, 0, 0)};
   in.measuredBack = -20, in.backBand = -25;
   in.ownLine = -30;
   in.holderOpponent = true, in.holderHeading_deg = 270;
@@ -365,12 +354,8 @@ TEST(PesTeamSheetDefaults, DefaultsAreTheConstructorStoresFromTheInstall) {
 // A wide carrier in our attacking third, the chaser goal-side and inside him,
 // one wide team-mate within reach.
 pes::TransitionChaseInput ChaseScene() {
-  pes::TransitionChaseInput in;
-  in.inPlay = true;
-  in.sincePossessionChange_s = 1.0f;
-  in.dir = 1;
-  in.carrier = Vector3(30, 22, 0);
-  in.chaser = 0;
+  pes::TransitionChaseInput in{.inPlay = true, .sincePossessionChange_s = 1.0f, .carrier = Vector3(30, 22, 0), .dir = 1,
+      .chaser = 0};
   in.men = {{Vector3(26, 19, 0), false, false},  // chaser: behind (toward +x goal) and inside
             {Vector3(24, 25, 0), false, true},   // widest
             {Vector3(28, 10, 0), false, true}};

@@ -225,9 +225,7 @@ TEST(PesRig, RenderPoseBootsPacksAreRecognisedWhenPresent) {
 
 TEST(PesRig, PartSkeletonOnNeitherPoseIsUnknown) {
   REQUIRE_RIG();
-  pes::SklBone foot;
-  foot.name = "sk_foot_l";
-  foot.matrix = {1, 0, 0, 0.5f, 0, 1, 0, 0.5f, 0, 0, 1, 0.5f};  // nowhere near either ankle
+  pes::SklBone foot{.name = "sk_foot_l", .matrix = {1, 0, 0, 0.5f, 0, 1, 0, 0.5f, 0, 0, 1, 0.5f}};  // nowhere near either ankle
   EXPECT_EQ(pesrig::ClassifyPartPose(*rig, {foot}), pesrig::PartPose::Unknown);
 }
 

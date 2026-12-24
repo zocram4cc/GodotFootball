@@ -87,10 +87,7 @@ Tables StockTables() {
 // The inputs of the default case: slot 3 on the pitch, no holder (99), no card,
 // the player at the origin at rest, the anchor at (0.6, 0, 0.3), zero ball vectors.
 Block9Inputs Base() {
-  Block9Inputs in;
-  in.slot = 3;
-  in.holder = 99;
-  in.teamSubSlot = 99;
+  Block9Inputs in{.slot = 3, .holder = 99, .teamSubSlot = 99};
   in.live.pos = Vec3{0.0f, 0.0f, 0.0f};
   in.anchor = Vec3{0.6f, 0.0f, 0.3f};
   in.reach = 10.0f;
@@ -350,9 +347,8 @@ TEST(PesReactionBlock, HolderCardOfClassFiveZeroesBlockThree) {
   Block9Inputs in = Base();
   in.holder = 4;  // valid: the holder's card is the card test's subject
   in.ballV1 = AtDegrees(30.0f);  // would give 0.4
-  CardFacts card;
-  card.cls = 2;   // class bit 5
-  card.b40 = 5;
+  CardFacts card{.cls = 2,  // class bit 5
+      .b40 = 5};
   in.cardHolder = card;
   EXPECT_FLOAT_EQ(ComputeBlock9(in, t).block[3], 0.0f);
   card.b40 = 4;   // not the zero case
@@ -365,12 +361,8 @@ TEST(PesReactionBlock, FlagEightyTakesTheSixtyWordOnlyWhenInRange) {
   Block9Inputs in = Base();
   in.holder = 4;
   in.ballV1 = AtDegrees(0.0f);
-  CardFacts card;
-  card.cls = 1;  // class bit 4: flag80
-  card.f60 = 30.0f;
-  card.f11c = 35.0f;
-  card.w1a = 0;
-  card.w1c = 0;
+  CardFacts card{.cls = 1,  // class bit 4: flag80
+      .w1a = 0, .w1c = 0, .f60 = 30.0f, .f11c = 35.0f};
   in.cardSub = card;
   // f60 = 30 is in range: x6 = 30, gap 30, block[3] = (30 - 20)/25 = 0.4.
   EXPECT_NEAR(ComputeBlock9(in, t).block[3], 0.4f, 1e-4f);
@@ -396,10 +388,8 @@ TEST(PesReactionBlock, ClassFiveBitFourClearTakesTheElevenWordAndVariantTwo) {
   in.holder = 4;
   in.reach = 10.0f;
   in.ballV1 = AtDegrees(0.0f);
-  CardFacts card;
-  card.cls = 2;   // bit 5 only: R13 with byte +0x38 in {3, 4}
-  card.b38 = 3;
-  card.f11c = 30.0f;
+  CardFacts card{.cls = 2,  // bit 5 only: R13 with byte +0x38 in {3, 4}
+      .b38 = 3, .f11c = 30.0f};
   in.cardSub = card;
   const auto r = ComputeBlock9(in, t);
   // Variant two: r2 = 0 (Lv = 0); s2 = 5 < 10 and 10 < s1 = 20: block[2] = (10 - 20)/(5 - 20).
@@ -414,9 +404,7 @@ TEST(PesReactionBlock, HolderSubstitutesOnlyForAValidSlot) {
   in.holder = 99;        // invalid: the side's team slot stands in when the slot is valid
   in.teamSubSlot = 4;
   in.ballV1 = AtDegrees(0.0f);
-  CardFacts card;
-  card.cls = 1;
-  card.f60 = 30.0f;
+  CardFacts card{.cls = 1, .f60 = 30.0f};
   in.cardSub = card;
   EXPECT_NEAR(ComputeBlock9(in, t).block[3], 0.4f, 1e-4f);
 
