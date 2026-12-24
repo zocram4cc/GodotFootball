@@ -276,17 +276,25 @@ class FakeHost : public MoveHost {
 // STEP_LOOP, FUN_1406c4c10: the band walk and the tick-keeping tail.
 // -------------------------------------------------------------------------------------
 
+// The request words most StepLoop cases share, then the case's own.
+MoveReq StepLoopRequest(std::initializer_list<RequestWord> words) {
+  MoveReq req;
+  Set(req, {U(kKind, 2), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.50f), F(kFacing, 10.0f), F(kHeading, 10.0f),
+            F(kLookHeading, 10.0f), F(kDesiredSpeedKmh, 12.0f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.5f)});
+  Set(req, words);
+  return req;
+}
+
 // The band walk: with the band 0, the previous band 1, and the second dwell past its threshold
 // (0.6 s, or 0.4 s at kind 7), the band becomes 1 and the speed comes back from req[0x22].
 // The request is precise, so the STEP_TO_RUN arm (which needs the precise word clear) stays out
 // of the way and the walk is the only thing that changes.
 TEST(StepLoop, WalksTheBandDownWhenThePreviousBandWasOne) {
   FakeHost host;
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 0), U(kPrevClassWord, 1),
-                         F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.70f),  // past 0.6 * 1.0
-                         F(kBandSpeed, 0.0f), F(kBandSpeedCopy, 12.0f), F(kFacing, 10.0f), F(kHeading, 10.0f),
-                         F(kLookHeading, 10.0f), F(kBodyDirection, 10.0f), F(kDesiredSpeedKmh, 12.0f), U(kMoveBucket, 0),
-                         U(kBucketPrev, 0)});
+  MoveReq req = StepLoopRequest({U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kPrevClassWord, 1),
+                                 F(kDwellElapsed2, 0.70f),  // past 0.6 * 1.0
+                                 F(kBandSpeedCopy, 12.0f), F(kBodyDirection, 10.0f), F(kDwellLimit, 0.0f),
+                                 F(kDwellElapsed, 0.0f)});
   // A moving player, so the stop helper does not fire before the walk is observable.
   host.displacement[0] = 0.5f;
   host.displacement[1] = 0.0f;
@@ -302,11 +310,10 @@ TEST(StepLoop, WalksTheBandDownWhenThePreviousBandWasOne) {
 // down at kind 7 while it would not at kind 2.
 TEST(StepLoop, WalksTheBandDownAfterTheShorterKeeperThreshold) {
   FakeHost host;
-  MoveReq req = Request({U(kKind, 7), U(kCommandSpeedClass, 2), U(kClassWord, 0), U(kPrevClassWord, 1), F(kDwellLimit2, 1.0f),
-                         F(kDwellElapsed2, 0.50f),  // past 0.4, under 0.6
-                         F(kBandSpeed, 0.0f), F(kBandSpeedCopy, 12.0f), F(kFacing, 10.0f), F(kHeading, 10.0f),
-                         F(kLookHeading, 10.0f), F(kBodyDirection, 10.0f), F(kDesiredSpeedKmh, 12.0f), U(kMoveBucket, 0),
-                         U(kBucketPrev, 0)});
+  MoveReq req = StepLoopRequest({U(kKind, 7), U(kCommandSpeedClass, 2), U(kPrevClassWord, 1),
+                                 F(kDwellElapsed2, 0.50f),  // past 0.4, under 0.6
+                                 F(kBandSpeedCopy, 12.0f), F(kBodyDirection, 10.0f), F(kDwellLimit, 0.0f),
+                                 F(kDwellElapsed, 0.0f)});
   host.displacement[0] = 0.5f;
   host.displacement[1] = 0.0f;
   host.displacement[2] = 2.0f;
@@ -492,14 +499,22 @@ TEST(StepToRun, TheStopGatesSmallErrorArmReadsTheBandFromTheGroundSpeed) {
 // RUN_TO_STEP, FUN_1406c1070.
 // -------------------------------------------------------------------------------------
 
+// The request words most RunToStep cases share, then the case's own.
+MoveReq RunToStepRequest(std::initializer_list<RequestWord> words) {
+  MoveReq req;
+  Set(req, {U(kCommandSpeedClass, 3), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.1f), F(kRecordStampA, 20.0f), F(kHeading, 10.0f),
+            F(kFacing, 10.0f), F(kBodyDirection, 12.0f), F(kDesiredSpeedKmh, 12.0f)});
+  Set(req, words);
+  return req;
+}
+
 // The blend branch asks for STEP_LOOP once the second dwell has run out. The blend branch is
 // only reached when the tick is inside all three of PES's gates at 0x1406C1232: the class is
 // not -1, the heading error is inside 8100 deg^2 and the body error inside 12656.25 deg^2.
 TEST(RunToStep, AsksForStepLoopWhenTheSecondDwellRunsOut) {
   FakeHost host;
-  MoveReq req = Request({U(kCommandSpeedClass, 3), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 1.0f), F(kDwellLimit, 1.0f),
-                         F(kDwellElapsed, 1.0f), F(kRecordStampA, 20.0f), F(kRecordStampB, 20.0f), F(kHeading, 10.0f),
-                         F(kFacing, 10.0f), F(kBodyDirection, 12.0f), F(kDesiredSpeedKmh, 12.0f)});
+  MoveReq req = RunToStepRequest({F(kDwellElapsed2, 1.0f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 1.0f),
+                                  F(kRecordStampB, 20.0f)});
   RunToStep(host, req);
   EXPECT_TRUE(req.Flag(kChangeState));
   EXPECT_EQ(req.U(kNextState), uint32_t(MoveState::kStepLoop));
@@ -511,11 +526,9 @@ TEST(RunToStep, AsksForStepLoopWhenTheSecondDwellRunsOut) {
 // So the class -1 does NOT blend: it stops.
 TEST(RunToStep, StopsInsteadOfBlendingWhenTheClassIsMinusOne) {
   FakeHost host;
-  MoveReq req;
   requested = MoveState::kInit;  // each test starts from a clean state
-  Set(req, {U(kCommandSpeedClass, 0xffffffffu),  // -1
-            F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.1f), F(kRecordStampA, 20.0f), F(kRecordStampB, 20.0f), F(kHeading, 10.0f),
-            F(kFacing, 10.0f), F(kBodyDirection, 12.0f), F(kDesiredSpeedKmh, 12.0f), U(kClassWord, 1u)});
+  MoveReq req = RunToStepRequest({U(kCommandSpeedClass, 0xffffffffu),  // -1
+                                  F(kRecordStampB, 20.0f), U(kClassWord, 1u)});
   RunToStep(host, req);
   // The blend branch never runs: no root facing is written.
   EXPECT_FALSE(req.Flag(kRootFacing));
@@ -530,12 +543,10 @@ TEST(RunToStep, StopsInsteadOfBlendingWhenTheClassIsMinusOne) {
 // the facing here.
 TEST(RunToStep, StopsWhenTheHeadingErrorIsPastNinetyDegrees) {
   FakeHost host;
-  MoveReq req;
   requested = MoveState::kInit;  // each test starts from a clean state
-  Set(req, {U(kCommandSpeedClass, 3), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.1f), F(kRecordStampA, 20.0f),
-            F(kRecordStampB, 110.0f),  // the heading error is 100 deg
-            F(kHeading, 10.0f), F(kFacing, 10.0f), F(kBodyDirection, 50.0f),  // the body turn is 40 deg
-            F(kDesiredSpeedKmh, 12.0f), U(kClassWord, 1u)});
+  MoveReq req = RunToStepRequest({F(kRecordStampB, 110.0f),  // the heading error is 100 deg
+                                  F(kBodyDirection, 50.0f),  // the body turn is 40 deg
+                                  U(kClassWord, 1u)});
   RunToStep(host, req);
   EXPECT_FALSE(req.Flag(kRootFacing));
   EXPECT_EQ(requested, MoveState::kStop);
@@ -546,13 +557,11 @@ TEST(RunToStep, StopsWhenTheHeadingErrorIsPastNinetyDegrees) {
 // arm (FUN_1406D2590), not the stop arm.
 TEST(RunToStep, TheStopArmReadsTheBodyDirectionAndNotTheLookHeading) {
   FakeHost host;
-  MoveReq req;
   requested = MoveState::kInit;  // each test starts from a clean state
-  Set(req, {U(kCommandSpeedClass, 3), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.1f), F(kRecordStampA, 20.0f),
-            F(kRecordStampB, 110.0f),  // the heading error is 100 deg
-            F(kHeading, 10.0f), F(kFacing, 10.0f), F(kBodyDirection, 10.0f),  // the body turn is 0 deg
-            F(kLookHeading, 50.0f),  // the look heading is 40 deg from the facing
-            F(kDesiredSpeedKmh, 12.0f), U(kClassWord, 1u)});
+  MoveReq req = RunToStepRequest({F(kRecordStampB, 110.0f),  // the heading error is 100 deg
+                                  F(kBodyDirection, 10.0f),  // the body turn is 0 deg
+                                  F(kLookHeading, 50.0f),  // the look heading is 40 deg from the facing
+                                  U(kClassWord, 1u)});
   RunToStep(host, req);
   EXPECT_FALSE(req.Flag(kRootFacing));
   // The body turn is inside 22.5 degrees, so the stop arm does not run; the class is not -1
@@ -565,9 +574,7 @@ TEST(RunToStep, TheStopArmReadsTheBodyDirectionAndNotTheLookHeading) {
 // written and no state is asked for while the second dwell still runs.
 TEST(RunToStep, BlendsWhenTheHeadingErrorIsInsideNinetyDegrees) {
   FakeHost host;
-  MoveReq req = Request({U(kCommandSpeedClass, 3), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.1f), F(kRecordStampA, 20.0f),
-                         F(kRecordStampB, 90.0f),  // the heading error is 80 deg
-                         F(kHeading, 10.0f), F(kFacing, 10.0f), F(kBodyDirection, 12.0f), F(kDesiredSpeedKmh, 12.0f)});
+  MoveReq req = RunToStepRequest({F(kRecordStampB, 90.0f)});  // the heading error is 80 deg
   RunToStep(host, req);
   EXPECT_TRUE(req.Flag(kRootFacing));
   EXPECT_FALSE(req.Flag(kChangeState));
@@ -578,9 +585,7 @@ TEST(RunToStep, BlendsWhenTheHeadingErrorIsInsideNinetyDegrees) {
 // exactly (the clamp), and a start of 0.10 rises to 0.15 without it.
 TEST(RunToStep, RaisesTheRateTowardTheTargetAndStopsAtIt) {
     FakeHost host;
-    MoveReq req = Request({U(kCommandSpeedClass, 3), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.1f), F(kRecordStampA, 20.0f),
-                           F(kRecordStampB, 20.0f), F(kHeading, 10.0f), F(kFacing, 10.0f), F(kBodyDirection, 12.0f),
-                           F(kDesiredSpeedKmh, 12.0f), F(kRate, 0.10f)});
+    MoveReq req = RunToStepRequest({F(kRecordStampB, 20.0f), F(kRate, 0.10f)});
     RunToStep(host, req);
     EXPECT_NEAR(req.F(kRate), 0.15f, 1e-6f);
 
@@ -593,10 +598,8 @@ TEST(RunToStep, RaisesTheRateTowardTheTargetAndStopsAtIt) {
     FakeHost host;
     // The heading error is 100 deg, past PES's 8100 deg^2 gate (0x1425DDFD8), so the tick takes
     // the stop arm, which restores the band.
-    MoveReq req = Request({U(kCommandSpeedClass, 3), U(kClassWord, 0), U(kPrevClassWord, 2), F(kDwellLimit2, 1.0f),
-                           F(kDwellElapsed2, 0.10f),  // under 0.3 * 1.0
-                           F(kRecordStampA, 20.0f), F(kRecordStampB, 110.0f), F(kHeading, 10.0f), F(kFacing, 10.0f),
-                           F(kBodyDirection, 12.0f), F(kBandSpeed, 0.0f), F(kBandSpeedCopy, 12.0f)});
+    MoveReq req = RunToStepRequest({U(kPrevClassWord, 2), F(kDwellElapsed2, 0.10f),  // under 0.3 * 1.0
+                                    F(kRecordStampB, 110.0f), F(kBandSpeedCopy, 12.0f), F(kDesiredSpeedKmh, 0.0f)});
     RunToStep(host, req);
     EXPECT_EQ(req.U(kClassWord), 2u);
     EXPECT_FLOAT_EQ(req.F(kBandSpeed), 12.0f);
@@ -622,10 +625,9 @@ TEST(RunToStep, RaisesTheRateTowardTheTargetAndStopsAtIt) {
     // so an elapsed of 0.5 is past it and does not restore (while 0.5 would restore under the
     // wide window).
     FakeHost host;
-    MoveReq req = Request({U(kCommandSpeedClass, 3), U(kClassWord, 0), U(kPrevClassWord, 2), F(kDwellLimit2, 1.0f),
-                           F(kDwellElapsed2, 0.50f), F(kRecordStampA, 10.0f),
-                           F(kRecordStampB, 110.0f),  // the heading error is 100 deg
-                           F(kHeading, 10.0f), F(kFacing, 10.0f), F(kBodyDirection, 12.0f), F(kBandSpeedCopy, 12.0f)});
+    MoveReq req = RunToStepRequest({U(kPrevClassWord, 2), F(kDwellElapsed2, 0.50f), F(kRecordStampA, 10.0f),
+                                    F(kRecordStampB, 110.0f),  // the heading error is 100 deg
+                                    F(kBandSpeedCopy, 12.0f), F(kDesiredSpeedKmh, 0.0f)});
     RunToStep(host, req);
     EXPECT_FLOAT_EQ(req.F(kBandSpeed), 0.0f);
   }
@@ -634,9 +636,8 @@ TEST(RunToStep, RaisesTheRateTowardTheTargetAndStopsAtIt) {
 // The blend branch with the dwell unfinished: no state change, and the root facing is written.
 TEST(RunToStep, KeepsTheTickWhileBlendingTheHeading) {
   FakeHost host;
-  MoveReq req = Request({U(kCommandSpeedClass, 3), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.1f), F(kRecordStampA, 20.0f),
-                         F(kRecordStampB, 90.0f),  // the heading error is 80 deg, inside the gate
-                         F(kHeading, 10.0f), F(kFacing, 10.0f), F(kBodyDirection, 12.0f)});
+  MoveReq req = RunToStepRequest({F(kRecordStampB, 90.0f),  // the heading error is 80 deg, inside the gate
+                                  F(kDesiredSpeedKmh, 0.0f)});
   RunToStep(host, req);
   EXPECT_FALSE(req.Flag(kChangeState));
   EXPECT_TRUE(req.Flag(kRootFacing));
@@ -650,10 +651,9 @@ TEST(RunToStep, TheRootFacingTurnsTowardTheHeadingByAtMostTheClocksReachOnceTheD
   const float reach = 22.5f / 54.0f;
   for (const Case c : {Case{20.0f, 0.75f, reach}, Case{-20.0f, 0.75f, -reach}, Case{20.0f, 0.65f, 0.0f}}) {
     FakeHost host;
-    MoveReq req = Request({U(kCommandSpeedClass, 3), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, c.elapsed2), F(kRecordStampA, 0.0f),
-                           F(kHeading, 10.0f),
-                           F(kRecordStampB, 10.0f - c.headingError),  // headingError = wrap180(heading - req[0x18])
-                           F(kFacing, 10.0f), F(kBodyDirection, 10.0f)});
+    MoveReq req = RunToStepRequest({F(kDwellElapsed2, c.elapsed2), F(kRecordStampA, 0.0f),
+                                    F(kRecordStampB, 10.0f - c.headingError),  // headingError = wrap180(heading - req[0x18])
+                                    F(kBodyDirection, 10.0f), F(kDesiredSpeedKmh, 0.0f)});
     RunToStep(host, req);
     ASSERT_TRUE(req.Flag(kRootFacing)) << c.headingError;
     EXPECT_NEAR(req.F(kRootFacingAngle), 10.0f + c.expected, 1e-3f)
@@ -672,12 +672,8 @@ TEST(RunToStep, TheRootFacingTurnsTowardTheHeadingByAtMostTheClocksReachOnceTheD
 // at all, so the state was unreachable.
 TEST(StepLoop, AsksForStepToRunWhenTheStyleChangesOnANonPreciseStep) {
   FakeHost host;
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 1), U(kPrecise, 0u),
-                         U(kClassWord, 0),  // the arm's gate at 0x1406C55D2
-                         F(kFacing, 10.0f), F(kHeading, 10.0f), F(kLookHeading, 10.0f), F(kBodyDirection, 10.0f), F(kTurn, 0.0f),
-                         F(kLookDelta, 0.0f), F(kFacingError, 0.0f), F(kDesiredSpeedKmh, 12.0f), F(kDwellLimit2, 1.0f),
-                         F(kDwellElapsed2, 0.5f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.5f), U(kMoveBucket, 0),
-                         U(kBucketPrev, 0)});
+  MoveReq req = StepLoopRequest({U(kCommandSpeedClass, 1), U(kClassWord, 0),  // the arm's gate at 0x1406C55D2
+                                 F(kBodyDirection, 10.0f)});
   // The player's own displacement points at 0 degrees, so the ground speed is the standing one
   // and the stop helper does not fire.
   host.displacement[2] = 0.02f;
@@ -692,11 +688,7 @@ TEST(StepLoop, AsksForStepToRunWhenTheStyleChangesOnANonPreciseStep) {
 // still asks for STEP_TO_RUN.
 TEST(StepLoop, TheStepToRunArmHasNoClassGate) {
   FakeHost host;
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 1), U(kPrecise, 0u), U(kClassWord, 1), F(kFacing, 10.0f),
-                         F(kHeading, 10.0f), F(kLookHeading, 10.0f), F(kBodyDirection, 10.0f), F(kTurn, 0.0f),
-                         F(kLookDelta, 0.0f), F(kFacingError, 0.0f), F(kDesiredSpeedKmh, 12.0f), F(kDwellLimit2, 1.0f),
-                         F(kDwellElapsed2, 0.5f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.5f), U(kMoveBucket, 0),
-                         U(kBucketPrev, 0)});
+  MoveReq req = StepLoopRequest({U(kCommandSpeedClass, 1), U(kClassWord, 1), F(kBodyDirection, 10.0f)});
   host.displacement[2] = 0.02f;
   StepLoop(host, req);
   EXPECT_EQ(req.U(kNextState), uint32_t(MoveState::kStepToRun));
@@ -707,12 +699,9 @@ TEST(StepLoop, TheStepToRunArmHasNoClassGate) {
 // the STEP_LOOP_CHANGE tail instead.
 TEST(StepLoop, TheStepToRunArmNeedsTheTurnInsideTheWindow) {
   FakeHost host;
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 1), U(kPrecise, 0u), U(kClassWord, 1), F(kFacing, 10.0f),
-                         F(kHeading, 10.0f), F(kLookHeading, 10.0f), F(kBodyDirection, 40.0f),  // the body turn is 30 degrees
-                         F(kTurn, 100.0f),  // and the request's turn is 100 degrees
-                         F(kLookDelta, 0.0f), F(kFacingError, 0.0f), F(kDesiredSpeedKmh, 12.0f), F(kDwellLimit2, 1.0f),
-                         F(kDwellElapsed2, 0.5f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.5f), U(kMoveBucket, 0),
-                         U(kBucketPrev, 0)});
+  MoveReq req = StepLoopRequest({U(kCommandSpeedClass, 1), U(kClassWord, 1),
+                                 F(kBodyDirection, 40.0f),  // the body turn is 30 degrees
+                                 F(kTurn, 100.0f)});  // and the request's turn is 100 degrees
   host.displacement[2] = 0.02f;
   StepLoop(host, req);
   // The arm did not fire: the state is not STEP_TO_RUN.
@@ -724,13 +713,10 @@ TEST(StepLoop, TheStepToRunArmNeedsTheTurnInsideTheWindow) {
 // terms with &&.)
 TEST(StepLoop, TheStepToRunArmTakesAnySumInsideOneHundredTwelveAndAHalfDegrees) {
   FakeHost host;
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 3), U(kPrecise, 0u),
-                         U(kClassWord, 2),  // at class 1 the earlier GOTO_RUN re-plan (turn past 33.75) takes the tick
-                         F(kFacing, 10.0f), F(kHeading, 10.0f), F(kLookHeading, 10.0f),
-                         F(kBodyDirection, 340.0f),  // wrap180(340 - 10) = -30
-                         F(kTurn, 100.0f), F(kLookDelta, 0.0f), F(kFacingError, 0.0f), F(kDesiredSpeedKmh, 12.0f),
-                         F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.5f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.5f),
-                         U(kMoveBucket, 0), U(kBucketPrev, 0)});
+  MoveReq req = StepLoopRequest({U(kCommandSpeedClass, 3),
+                                 U(kClassWord, 2),  // at class 1 the earlier GOTO_RUN re-plan (turn past 33.75) takes the tick
+                                 F(kBodyDirection, 340.0f),  // wrap180(340 - 10) = -30
+                                 F(kTurn, 100.0f)});
   host.displacement[2] = 0.02f;
   StepLoop(host, req);
   EXPECT_EQ(req.U(kNextState), uint32_t(MoveState::kStepToRun));
@@ -768,10 +754,8 @@ TEST(StepLoop, TheBodyTurnRunsFromTheHeadingTowardsTheFacing) {
   // body turn of -45. A negative body turn takes the port's `bodyTurn <= 0` arm, which keeps
   // the bucket 0 or 5 and re-picks it from the wide turn; a positive one (the port's old
   // operand) skips that arm and leaves the angle-bucket answer, which is 1.
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 2), F(kFacing, 0.0f),
-                         F(kHeading, 315.0f), F(kLookHeading, 0.0f), F(kBodyDirection, 0.0f), F(kTurn, 0.0f), F(kLookDelta, 0.0f),
-                         F(kFacingError, 0.0f), F(kDesiredSpeedKmh, 12.0f), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.5f),
-                         F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.5f), U(kMoveBucket, 0), U(kBucketPrev, 0)});
+  MoveReq req = StepLoopRequest({U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 2), F(kFacing, 0.0f),
+                                 F(kHeading, 315.0f), F(kLookHeading, 0.0f)});
   host.displacement[2] = 0.02f;
   StepLoop(host, req);
   // The negative body turn took the `bodyTurn <= 0` arm, which kept the bucket at 0.
@@ -785,10 +769,8 @@ TEST(StepLoop, TheBucketHalfFollowsTheHeadingAgainstTheLookHeading) {
   FakeHost host;
   // The look heading is 20 degrees below the heading, so PES's difference is +20 and the
   // bucket stays in the upper half (0 or 5).
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 2), F(kFacing, 0.0f),
-                         F(kHeading, 0.0f), F(kLookHeading, 340.0f), F(kBodyDirection, 0.0f), F(kTurn, 0.0f), F(kLookDelta, 0.0f),
-                         F(kFacingError, 0.0f), F(kDesiredSpeedKmh, 12.0f), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.5f),
-                         F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.5f), U(kMoveBucket, 5), U(kBucketPrev, 5)});
+  MoveReq req = StepLoopRequest({U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 2), F(kFacing, 0.0f), F(kHeading, 0.0f),
+                                 F(kLookHeading, 340.0f), U(kMoveBucket, 5), U(kBucketPrev, 5)});
   host.displacement[2] = 0.02f;
   StepLoop(host, req);
   // The positive difference re-picked the bucket 0; the port's old sign would have kept 5.
@@ -832,11 +814,9 @@ namespace {
 // One STEP_LOOP tick on the premise of TheStepTurnRunArmCarriesTheClassAndTheRowOver, with the three gate inputs free.
 MoveReq RunTheGate(uint32_t rowBucket, float heading, float distance) {
   FakeHost host;
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 3), U(kPrecise, 0u), U(kClassWord, 3), U(0x20, rowBucket),
-                         F(kFacing, 10.0f), F(kHeading, heading), F(kLookHeading, 10.0f), F(kBodyDirection, heading - 10.0f),
-                         F(kTurn, 100.0f), F(kLookDelta, 0.0f), F(kFacingError, 0.0f), F(kDesiredSpeedKmh, 12.0f),
-                         F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.5f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.5f),
-                         U(kMoveBucket, 5), U(kBucketPrev, 5), F(kDistToTarget, distance)});
+  MoveReq req = StepLoopRequest({U(kCommandSpeedClass, 3), U(kClassWord, 3), U(0x20, rowBucket), F(kHeading, heading),
+                                 F(kBodyDirection, heading - 10.0f), F(kTurn, 100.0f), U(kMoveBucket, 5), U(kBucketPrev, 5),
+                                 F(kDistToTarget, distance)});
   host.displacement[2] = 0.02f;
   StepLoop(host, req);
   return req;
@@ -880,11 +860,9 @@ namespace {
 // The premise of TheStepTurnRunArmCarriesTheClassAndTheRowOver: the gate is closed (row 3, heading turn 170), so PES runs its
 // else arm 0x1406c5a27..0x1406c5d3a.
 MoveReq TurnRunArmRequest() {
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 3), U(kPrecise, 0u), U(kClassWord, 3), U(0x20, 3u), F(kFacing, 10.0f),
-                         F(kHeading, 200.0f), F(kLookHeading, 10.0f), F(kBodyDirection, 190.0f), F(kTurn, 100.0f),
-                         F(kLookDelta, 0.0f), F(kFacingError, 0.0f), F(kDesiredSpeedKmh, 12.0f), F(kDwellLimit2, 1.0f),
-                         F(kDwellElapsed2, 0.5f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.5f), U(kMoveBucket, 5),
-                         U(kBucketPrev, 5), F(kDistToTarget, 9.0f)});
+  MoveReq req = StepLoopRequest({U(kCommandSpeedClass, 3), U(kClassWord, 3), U(0x20, 3u), F(kHeading, 200.0f),
+                                 F(kBodyDirection, 190.0f), F(kTurn, 100.0f), U(kMoveBucket, 5), U(kBucketPrev, 5),
+                                 F(kDistToTarget, 9.0f)});
   return req;
 }
 }  // namespace
@@ -931,13 +909,10 @@ TEST(StepLoop, TheStepTurnRunArmTakesTheRowFromTheOldBucketAndTheSpeedClampedToF
 // faced = fold(req[2] + clamp(wrap(req[1] - req[4]), -180/tps, 180/tps)), req[0x3a] = 1, req[0x3b] = faced. The band, the bucket
 // and the speed words are NOT written (the port wrote them on every keep, and wrote the root facing only in the else arm).
 MoveReq KeepTickRequest(float heading, float bodyDirection, float look, uint32_t precise) {
-  MoveReq req = Request({U(kKind, 2),
-                         U(kLiveKind, 2),  // the live kind and band equal this tick's: the cell-changed flag (0x1406c553c) stays clear
-                         U(kCommandSpeedClass, 2), U(kPrecise, precise), U(kClassWord, 2), U(0x20, 3u), F(kFacing, 0.0f),
-                         F(kHeading, heading), F(kLookHeading, look), F(kBodyDirection, bodyDirection), F(kTurn, 120.0f),
-                         F(kLookDelta, 0.0f), F(kFacingError, 0.0f), F(kDesiredSpeedKmh, 12.0f), F(kDwellLimit2, 1.0f),
-                         F(kDwellElapsed2, 0.5f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.5f), U(kMoveBucket, 0),
-                         U(kBucketPrev, 0), F(kDistToTarget, 9.0f)});
+  MoveReq req = StepLoopRequest({U(kLiveKind, 2),  // the live kind and band equal this tick's: the cell-changed flag (0x1406c553c) stays clear
+                                 U(kCommandSpeedClass, 2), U(kPrecise, precise), U(kClassWord, 2), U(0x20, 3u), F(kFacing, 0.0f),
+                                 F(kHeading, heading), F(kLookHeading, look), F(kBodyDirection, bodyDirection), F(kTurn, 120.0f),
+                                 F(kDistToTarget, 9.0f)});
   return req;
 }
 
@@ -1018,6 +993,14 @@ TEST(StepLoop, TheKeepTickSignTestEndsTheTickWithoutTheRootFacingOnAPreciseStep)
 // STEP_LOOP_CHANGE, FUN_1406c6480.
 // -------------------------------------------------------------------------------------
 
+// The request words most StepLoopChange cases share, then the case's own.
+MoveReq StepLoopChangeRequest(std::initializer_list<RequestWord> words) {
+  MoveReq req;
+  Set(req, {U(kKind, 2), U(kCommandSpeedClass, 2), U(kClassWord, 2u), U(kPrecise, 1u), F(kDwellLimit2, 1.0f), U(kLiveBucket, 1)});
+  Set(req, words);
+  return req;
+}
+
 // PES at 0x1406C6632: the turn-to-target is FUN_14043a0a0(req[0x18], req[0x01]) =
 // wrap180(kHeading - kRecordStampB). The drift block adds that signed value to the blended
 // root facing, so the sign decides which way the body turns. The port had it the other way
@@ -1052,10 +1035,9 @@ TEST(StepLoopChange, TheRootFacingWindowIsSevenTenthsOfTheLimitAndTheBlendAddsTh
     SCOPED_TRACE(elapsed);
     FakeHost host;
     host.facingDeg = 100.0f;
-    MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), F(kFacing, 250.0f),  // req[2] is not what the blend reads
-                           F(kHeading, 0.0f), F(kLookHeading, 200.0f), F(kBodyDirection, 250.0f), F(kRecordStampB, 330.0f),
-                           F(kTurn, 0.0f), U(kClassWord, 2u), U(kPrecise, 1u), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, elapsed),
-                           F(kRecordStampA, 0.0f), U(kMoveBucket, 1), U(kBucketPrev, 0), U(kLiveBucket, 1)});
+    MoveReq req = StepLoopChangeRequest({F(kFacing, 250.0f),  // req[2] is not what the blend reads
+                                         F(kLookHeading, 200.0f), F(kBodyDirection, 250.0f), F(kRecordStampB, 330.0f),
+                                         F(kDwellElapsed2, elapsed), U(kMoveBucket, 1)});
     StepLoopChange(host, req);
     EXPECT_TRUE(req.Flag(kRootFacing));
     // The blended turn is 0, the man faces 100; the draw (60 / 54, the live bucket differs) is added past 0.7.
@@ -1069,10 +1051,9 @@ TEST(StepLoopChange, TheRootFacingWindowIsSevenTenthsOfTheLimitAndTheBlendAddsTh
 TEST(StepLoopChange, TheFinalGateWaitsForTheFirstDwell) {
   FakeHost host;
   // The second dwell has run out but the first has not, so the handler keeps the tick.
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 2), F(kFacing, 10.0f),
-                         F(kHeading, 10.0f), F(kLookHeading, 10.0f), F(kBodyDirection, 10.0f), F(kTurn, 0.0f),
-                         F(kRecordStampB, 10.0f), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 1.0f), F(kDwellLimit, 1.0f),
-                         F(kDwellElapsed, 0.5f), U(kMoveBucket, 1), U(kBucketPrev, 0)});
+  MoveReq req = StepLoopChangeRequest({F(kFacing, 10.0f), F(kHeading, 10.0f), F(kLookHeading, 10.0f), F(kBodyDirection, 10.0f),
+                                       F(kRecordStampB, 10.0f), F(kDwellElapsed2, 1.0f), F(kDwellLimit, 1.0f),
+                                       F(kDwellElapsed, 0.5f), U(kMoveBucket, 1), U(kLiveBucket, 0u)});
   host.displacement[2] = 0.02f;
   StepLoopChange(host, req);
   EXPECT_FALSE(req.Flag(kChangeState));
@@ -1082,10 +1063,9 @@ TEST(StepLoopChange, TheFinalGateWaitsForTheFirstDwell) {
 // gives the first dwell a 0.05 limit (the second dwell is past four tenths of its limit).
 TEST(StepLoopChange, TheFinalGateAsksForStepLoopOnceTheFirstDwellRunsOut) {
   FakeHost host;
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 2), F(kFacing, 10.0f),
-                         F(kHeading, 10.0f), F(kLookHeading, 10.0f), F(kBodyDirection, 10.0f), F(kTurn, 0.0f),
-                         F(kRecordStampB, 10.0f), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 1.0f), F(kDwellLimit, 1.0f),
-                         F(kDwellElapsed, 1.0f), U(kMoveBucket, 1), U(kBucketPrev, 0)});
+  MoveReq req = StepLoopChangeRequest({F(kFacing, 10.0f), F(kHeading, 10.0f), F(kLookHeading, 10.0f), F(kBodyDirection, 10.0f),
+                                       F(kRecordStampB, 10.0f), F(kDwellElapsed2, 1.0f), F(kDwellLimit, 1.0f),
+                                       F(kDwellElapsed, 1.0f), U(kMoveBucket, 1), U(kLiveBucket, 0u)});
   host.displacement[2] = 0.02f;
   StepLoopChange(host, req);
   EXPECT_TRUE(req.Flag(kChangeState));
@@ -1102,10 +1082,8 @@ TEST(StepLoopChange, TheDriftClampUsesTheDrawWhenTheTurnIsPastIt) {
   // level with the facing, so the signs match and the write happens.
   // The turn-to-target is 20 degrees: past the 5.625-degree gate and past the draw
   // (180 / 54 = 3.33 degrees), so the delta IS the draw.
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 2), F(kFacing, 0.0f),
-                         F(kHeading, 0.0f), F(kLookHeading, 340.0f), F(kBodyDirection, 0.0f), F(kRecordStampB, 340.0f),
-                         F(kTurn, 0.0f), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.8f), F(kRecordStampA, 0.0f),
-                         U(kMoveBucket, 1), U(kBucketPrev, 0), U(kLiveBucket, 1)});
+  MoveReq req = StepLoopChangeRequest({F(kLookHeading, 340.0f), F(kRecordStampB, 340.0f), F(kDwellElapsed2, 0.8f),
+                                       U(kMoveBucket, 1)});
   host.displacement[2] = 0.02f;
   StepLoopChange(host, req);
   // The drift is the blended turn (0) plus the facing (0) plus the draw (60 / 54 degrees: the live bucket 1 differs from req[0x25]).
@@ -1121,10 +1099,8 @@ TEST(StepLoopChange, TheLastTicksGroundSpeedPicksTheBandAndItsSpeedWord) {
   struct Case { float kmh; uint32_t band; float word; };
   for (const Case c : {Case{5.0f, 0u, 5.0f}, Case{10.0f, 1u, 11.0f}, Case{15.0f, 2u, 16.0f}}) {
     FakeHost host;
-    MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kClassWord, 1), F(kFacing, 0.0f), F(kHeading, 0.0f),
-                           F(kLookHeading, 0.0f), F(kBodyDirection, 0.0f), F(kTurn, 0.0f), F(kRecordStampB, 0.0f),
-                           F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.0f), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.0f),
-                           U(kMoveBucket, 1), U(kBucketPrev, 0)});
+    MoveReq req = StepLoopChangeRequest({U(kClassWord, 1), F(kDwellLimit, 1.0f), U(kMoveBucket, 1), U(kPrecise, 0u),
+                                         U(kLiveBucket, 0u)});
     host.displacement[0] = 0.0f;
     host.displacement[1] = 0.0f;
     host.displacement[2] = MetresPerTick(c.kmh);
@@ -1140,11 +1116,10 @@ TEST(StepLoopChange, TheLastTicksGroundSpeedPicksTheBandAndItsSpeedWord) {
 TEST(StepLoopChange, TheRunTurnStepThresholdIsHalfTheCeilingAboveTheRateFloor) {
   FakeHost host;
   host.rateCeiling = 0.9f;
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 1), F(kFacing, 0.0f),
-                         F(kHeading, 0.0f), F(kLookHeading, 0.0f), F(kBodyDirection, 0.0f),
-                         F(kRecordStampB, 40.0f),  // 40 degrees of turn to the target: past the 22.5 gate
-                         F(kDwellLimit, 1.0f), F(kDwellLimit2, 1.0f), U(kMoveBucket, 1), U(kBucketPrev, 1),
-                         U(kLiveBucket, 1)});  // 0x1406c666f compares req[0x20] with req[0x25]
+  MoveReq req = StepLoopChangeRequest({U(kClassWord, 1),
+                                       F(kRecordStampB, 40.0f),  // 40 degrees of turn to the target: past the 22.5 gate
+                                       F(kDwellLimit, 1.0f), U(kMoveBucket, 1), U(kBucketPrev, 1),
+                                       U(kLiveBucket, 1)});  // 0x1406c666f compares req[0x20] with req[0x25]
   host.displacement[0] = 0.0f;
   host.displacement[1] = 0.0f;
   host.displacement[2] = MetresPerTick(10.0f);  // moving along the facing: the run-turn branch
@@ -1161,11 +1136,9 @@ TEST(StepLoopChange, TheSignTestThatEndsTheTickOnlyRunsForALookDeltaOfAtLeastSix
   struct Case { float look; bool keepsTheFirstWrite; };
   for (const Case c : {Case{30.0f, false}, Case{260.0f, true}}) {
     FakeHost host;
-    MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 2), F(kFacing, 0.0f),
-                           F(kHeading, 0.0f), F(kLookHeading, c.look), F(kBodyDirection, 0.0f),
-                           F(kRecordStampB, 340.0f),  // 20 degrees of turn to the target: past the draw (180 / 54)
-                           F(kTurn, 0.0f), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.8f), F(kRecordStampA, 0.0f),
-                           U(kMoveBucket, 1), U(kBucketPrev, 0), U(kLiveBucket, 1)});
+    MoveReq req = StepLoopChangeRequest({F(kLookHeading, c.look),
+                                         F(kRecordStampB, 340.0f),  // 20 degrees of turn to the target: past the draw (180 / 54)
+                                         F(kDwellElapsed2, 0.8f), U(kMoveBucket, 1)});
     host.displacement[0] = 0.0f;
     host.displacement[1] = 0.0f;
     host.displacement[2] = MetresPerTick(4.0f);
@@ -1183,11 +1156,10 @@ TEST(StepLoopChange, TheSignTestThatEndsTheTickOnlyRunsForALookDeltaOfAtLeastSix
 TEST(StepLoopChange, TheDrawIsNinetyOverTheFrameRateOnTheSameLiveBucketAndSixtyOtherwise) {
   for (const bool same : {true, false}) {
     FakeHost host;
-    MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 2), F(kFacing, 0.0f),
-                           F(kHeading, 0.0f), F(kLookHeading, 340.0f), F(kBodyDirection, 0.0f),
-                           F(kRecordStampB, 340.0f),  // a turn to the target of 20 degrees: past both draws
-                           F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.8f),  // past 0.2 and 0.7 of the limit alike
-                           U(kLiveBucket, same ? 1 : 2), U(kBucketPrev, 1)});
+    MoveReq req = StepLoopChangeRequest({F(kLookHeading, 340.0f),
+                                         F(kRecordStampB, 340.0f),  // a turn to the target of 20 degrees: past both draws
+                                         F(kDwellElapsed2, 0.8f),  // past 0.2 and 0.7 of the limit alike
+                                         U(kLiveBucket, same ? 1 : 2), U(kBucketPrev, 1)});
     host.displacement[2] = MetresPerTick(4.0f);
     StepLoopChange(host, req);
     EXPECT_NEAR(req.F(kRootFacingAngle), (same ? 90.0f : 60.0f) / 54.0f, 0.01f) << (same ? "same" : "different");
@@ -1199,8 +1171,7 @@ TEST(StepLoopChange, TheDrawIsNinetyOverTheFrameRateOnTheSameLiveBucketAndSixtyO
 // is held * the curve's speed of 0.5 (vt+0x48), stored as FLOATS in req[0x2b] / req[0x2c] (movss, not a conversion to an integer).
 TEST(StepLoopChange, TheBlendIsHeldTimesTheCurveOfTheLiveRateClampedToHalf) {
   FakeHost host;
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 2), F(kRate, 0.9f),
-                         F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.5f)});
+  MoveReq req = StepLoopChangeRequest({F(kRate, 0.9f), F(kDwellElapsed2, 0.5f), U(kLiveBucket, 0u)});
   StepLoopChange(host, req);
   EXPECT_NEAR(req.F(kBlendB), 0.5f, 1e-6f) << "held = limit - limit * weight";
   EXPECT_NEAR(req.F(kBlendA), 0.5f * (0.5f * 10.0f), 1e-5f) << "held * speed(0.5) with the test's 10 m/s a unit rate";
@@ -1210,9 +1181,8 @@ TEST(StepLoopChange, TheBlendIsHeldTimesTheCurveOfTheLiveRateClampedToHalf) {
 // through the final gate's precise class-2 branch (0x1406c6e88..0x1406c6ebe).
 TEST(StepLoopChange, TheRestartDwellIsOneTenthWhenTheSecondDwellIsYoung) {
   FakeHost host;
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 0), U(kLiveBucket, 1),
-                         U(kBucketPrev, 1), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.3f), F(kDwellElapsed, 1.0f),
-                         F(kDwellLimit, 0.5f)});
+  MoveReq req = StepLoopChangeRequest({U(kClassWord, 0), U(kBucketPrev, 1), F(kDwellElapsed2, 0.3f), F(kDwellElapsed, 1.0f),
+                                       F(kDwellLimit, 0.5f)});
   StepLoopChange(host, req);
   ASSERT_TRUE(req.Flag(kChangeState));
   EXPECT_EQ(req.U(kNextState), uint32_t(MoveState::kStepLoop));
@@ -1222,9 +1192,8 @@ TEST(StepLoopChange, TheRestartDwellIsOneTenthWhenTheSecondDwellIsYoung) {
 // 0x1406c6e88..0x1406c6ebe: with the second dwell running a request that is not precise class 2+ on one live bucket ends the tick.
 TEST(StepLoopChange, TheTickEndsWhileTheSecondDwellRunsUnlessTheRequestIsAPreciseStraight) {
   FakeHost host;
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kPrecise, 0u), U(kClassWord, 2), U(kLiveBucket, 1),
-                         U(kBucketPrev, 2),  // the buckets differ: no straight on one bucket
-                         F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.3f), F(kDwellElapsed, 1.0f), F(kDwellLimit, 0.5f)});
+  MoveReq req = StepLoopChangeRequest({U(kPrecise, 0u), U(kBucketPrev, 2),  // the buckets differ: no straight on one bucket
+                                       F(kDwellElapsed2, 0.3f), F(kDwellElapsed, 1.0f), F(kDwellLimit, 0.5f)});
   StepLoopChange(host, req);
   EXPECT_FALSE(req.Flag(kChangeState)) << "the old port ignored the second dwell and handed back to STEP_LOOP";
 }
@@ -1237,8 +1206,7 @@ TEST(StepLoopChange, TheRunTurnStepArmPicksTheRateFromTheGroundSpeedBand) {
   for (const Case c : {Case{4.0f, 0.15f}, Case{10.0f, 0.3f}, Case{15.0f, 0.6f}, Case{25.0f, 0.9f}}) {
     FakeHost host;
     host.rateCeiling = 0.9f;
-    MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 1), F(kRecordStampB, 40.0f),
-                           F(kDwellLimit, 1.0f), F(kDwellLimit2, 1.0f), U(kLiveBucket, 1), U(kBucketPrev, 1)});
+    MoveReq req = StepLoopChangeRequest({U(kClassWord, 1), F(kRecordStampB, 40.0f), F(kDwellLimit, 1.0f), U(kBucketPrev, 1)});
     host.displacement[0] = 0.0f;
     host.displacement[1] = 0.0f;
     host.displacement[2] = MetresPerTick(c.kmh);
@@ -1252,11 +1220,10 @@ TEST(StepLoopChange, TheRunTurnStepArmPicksTheRateFromTheGroundSpeedBand) {
 // (1.0 from 4 m, not 4.0) times 22.5 plus 45 degrees; it stamps the blended turn req[0x17] / (54 * req[0x2e]) and stops.
 TEST(StepLoopChange, TheStopFallbackReadsTheLookDistanceRampAndStampsTheBlendedTurn) {
   FakeHost host;
-  MoveReq req = Request({U(kKind, 2), U(kCommandSpeedClass, 2), U(kPrecise, 1u), U(kClassWord, 2), F(kHeading, 0.0f),
-                         F(kRecordStampB, 290.0f),  // the turn to the target is +70 degrees: past 1.0 * 22.5 + 45 = 67.5
-                         F(kTurn, 30.0f), F(kDwellLimit2, 1.0f), F(kDwellElapsed2, 0.5f),
-                         F(kRecordStampA, 108.0f),  // 108 / (54 * 1) = 2 degrees
-                         F(kDistToLook, 6.0f), U(kLiveBucket, 1), U(kBucketPrev, 0)});
+  MoveReq req = StepLoopChangeRequest({F(kRecordStampB, 290.0f),  // the turn to the target is +70 degrees: past 1.0 * 22.5 + 45 = 67.5
+                                       F(kTurn, 30.0f), F(kDwellElapsed2, 0.5f),
+                                       F(kRecordStampA, 108.0f),  // 108 / (54 * 1) = 2 degrees
+                                       F(kDistToLook, 6.0f)});
   requested = MoveState::kInit;
   StepLoopChange(host, req);
   EXPECT_EQ(requested, MoveState::kStop);

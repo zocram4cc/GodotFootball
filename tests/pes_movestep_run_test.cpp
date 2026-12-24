@@ -1470,6 +1470,16 @@ TEST(RunLoop, TheSwingArmReturnsWithNothingWrittenWhileTheFirstDwellRuns) {
 // ladder of its own and writes the state word 10 (DECELERATE).
 // ---------------------------------------------------------------------------------------------
 
+// The request words most EnterAccelerate cases share, then the case's own.
+pes::MoveReq EnterAccelerateRequest(std::initializer_list<RequestWord> words) {
+  pes::MoveReq req;
+  Set(req, {U(kKind, 2u), U(kCommandSpeedClass, 3u), U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f),
+            F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f),
+            F(kDistToLook, 3.0f), F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), F(kDwellLimit, 1.0f), U(kMoveBucket, 3u)});
+  Set(req, words);
+  return req;
+}
+
 // EnterAccelerate's refusal: with the look distance at or below 2 m the entry returns false
 // and writes nothing.
 TEST(EnterAccelerate, RefusesToWriteWhenTheLookDistanceIsBelowTwo) {
@@ -1477,10 +1487,9 @@ TEST(EnterAccelerate, RefusesToWriteWhenTheLookDistanceIsBelowTwo) {
   h.currentKmh = 0.0f;
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 2;
-  pes::MoveReq req = Request({U(kKind, 2u), U(kCommandSpeedClass, 1u), U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f),
-                              F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f),
-                              F(kLookDelta, 2.0f), F(kDistToLook, 1.0f),  // at or below 2 m: the gate refuses
-                              F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.0f)});
+  pes::MoveReq req = EnterAccelerateRequest({U(kCommandSpeedClass, 1u),
+                                             F(kDistToLook, 1.0f),  // at or below 2 m: the gate refuses
+                                             U(kMoveBucket, 0u)});
   pes::probe::Reset();
   EXPECT_FALSE(pes::movestep::EnterAccelerate(h, req));
   EXPECT_FALSE(req.Flag(kChangeState));
@@ -1494,13 +1503,9 @@ TEST(EnterAccelerate, WritesTheBandWordThreeAndTheStateWordNine) {
   h.currentMotion = 0x8bb;
   h.currentClipFrames = 2;
   h.positions[1][0] = 1.0f;  // a 194.4 km/h ground speed: past the 11 km/h gate
-  pes::MoveReq req = Request({U(kKind, 2u),
-                              U(kCommandSpeedClass, 3u),  // PES's ACCELERATE takes command class 3 only (FUN_1406ccd00: req[9] != 3 refuses)
-                              U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f),
-                              F(kLookHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f),
-                              F(kDistToLook, 3.0f),  // over 2 m
-                              F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.0f),
-                              U(kMoveBucket, 3u)});  // a bucket whose column is 13
+  pes::MoveReq req = EnterAccelerateRequest({U(kCommandSpeedClass, 3u),  // PES's ACCELERATE takes command class 3 only (FUN_1406ccd00: req[9] != 3 refuses)
+                                             F(kDistToLook, 3.0f),  // over 2 m
+                                             U(kMoveBucket, 3u)});  // a bucket whose column is 13
   pes::probe::Reset();
   EXPECT_TRUE(pes::movestep::EnterAccelerate(h, req));
   EXPECT_EQ(req.U(kRateBand), 3u);
@@ -1527,13 +1532,8 @@ TEST(EnterAccelerate, IssuesThePlaybackWordWithTheStartLadder) {
   h.currentClipFrames = 2;
   h.positions[1][0] = 1.0f;
   h.mirrorChoice = true;  // the vt+0x50 p is 1, like the interface's own answer
-  pes::MoveReq req = Request({U(kKind, 2u),
-                              U(kCommandSpeedClass, 3u),  // PES's ACCELERATE takes command class 3 only (FUN_1406ccd00: req[9] != 3 refuses)
-                              U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f), F(kRecordStampB, 12.0f),
-                              F(kLookHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f), F(kLookDelta, 2.0f),
-                              F(kDistToLook, 3.0f), F(kRate, 0.6f),
-                              F(kPlaybackDefault, 0.0f),  // what the adapter supplies: req[0x4b] has no fill
-                              F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.0f), U(kMoveBucket, 3u)});
+  pes::MoveReq req = EnterAccelerateRequest({U(kCommandSpeedClass, 3u),  // PES's ACCELERATE takes command class 3 only (FUN_1406ccd00: req[9] != 3 refuses)
+                                             F(kPlaybackDefault, 0.0f)});  // what the adapter supplies: req[0x4b] has no fill
   pes::probe::Reset();
   EXPECT_TRUE(pes::movestep::EnterAccelerate(h, req));
   EXPECT_GT(pes::DueRequest(req, 0).playback, 0.0f) << "the issued playback is req[0x35], never req[0x4b]";
@@ -1553,13 +1553,8 @@ TEST(EnterAccelerate, DesiresTheHeadingLessTheBodyDirectionsStepStamp) {
   h.buckets.bucket = {9, 8, 7, 6, 5, 0, 1, 2, 3, 4};
   h.buckets.hysteresisUp = 5.0f;
   h.buckets.hysteresisDown = -5.0f;
-  pes::MoveReq req = Request({U(kKind, 2u),
-                              U(kCommandSpeedClass, 3u),  // PES's ACCELERATE takes command class 3 only (FUN_1406ccd00: req[9] != 3 refuses)
-                              U(kRateBand, 1u), F(kFacing, 10.0f), F(kBodyDirection, 160.0f), F(kHeading, 12.0f),
-                              F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f),
-                              F(kLookDelta, 2.0f), F(kDistToLook, 3.0f),  // over 2 m
-                              F(kRate, 0.6f), F(kPlaybackDefault, 1.0f), F(kDwellLimit, 1.0f), F(kDwellElapsed, 0.0f),
-                              U(kMoveBucket, 3u)});
+  pes::MoveReq req = EnterAccelerateRequest({U(kCommandSpeedClass, 3u),  // PES's ACCELERATE takes command class 3 only (FUN_1406ccd00: req[9] != 3 refuses)
+                                             F(kBodyDirection, 160.0f), F(kDistToLook, 3.0f)});  // over 2 m
   pes::probe::Reset();
   ASSERT_TRUE(pes::movestep::EnterAccelerate(h, req));
   // desired = 12 - (160 + 0.8 * (10 - 160)) = -28 degrees: window 3, bucket 6, column bucketColumn[6]
