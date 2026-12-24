@@ -96,7 +96,7 @@ class StaticBuild {
       if (name == PRESET_PARAM) SetMaterialPreset(vfs_, mat.ptr(), int(v.x));
     for (const auto& [role, ti] : fm.textures) {
       if (ti < 0 || ti >= int(m.textures.size())) continue;
-      if (fm.technique == BILL_TECHNIQUE && resolver_.Resolve(m.textures[ti]).empty()) continue;  // a name PES fills in: HangPicture
+      if (fm.technique == BILL_TECHNIQUE && resolver_.Resolve(m.textures[ti]).empty()) continue;  // a name PES fills in: HangPictures
       const auto* t = Texture(m.textures[ti]);
       if (!t) continue;
       mat->set_shader_parameter(ToGd(role), t->tex);
@@ -107,21 +107,42 @@ class StaticBuild {
     return mat;
   }
 
-  // The first picture of a hoarding's list: "4cc_bill_left03_02" is entry 2 of side 2 in the pack's bill_anime.json.
-  void HangPicture(const Ref<ShaderMaterial>& mat, const String& member, const Dictionary& schedule, const std::string& folder) {
+  // A hoarding's pictures and their times: "4cc_bill_left03_02" is entry 2 of side 2 in the pack's bill_anime.json.
+  void HangPictures(const Ref<ShaderMaterial>& mat, const String& member, const Dictionary& schedule, const std::string& folder) {
+    constexpr int kMostPictures = 16;  // pes_bill.gdshader's MOST_PICTURES
     const char* const SIDES[] = {"_front", "_back", "_left", "_right"};
     const PackedStringArray parts = member.get_basename().split("_");
-    const Array faces = schedule.get("faceData", Array());
+    const Array faces = schedule.get("faceData", Array()), animations = schedule.get("animations", Array());
     for (int side = 0; side < 4 && side < int(faces.size()); ++side) {
       if (!member.contains(SIDES[side]) || !String(parts[parts.size() - 1]).is_valid_int()) continue;
       const Array pieces = Dictionary(faces[side]).get("data", Array());
-      const int64_t piece = parts[parts.size() - 1].to_int();
-      if (piece >= pieces.size()) return;
-      const Array names = Dictionary(pieces[piece]).get("texList", Array());
-      if (names.is_empty()) return;
-      std::string err;
-      const Ref<godot::Texture> picture = LoadPesTexture(vfs_, folder + FromGd(names[0]) + "_bsm.ftex", &err);
-      if (picture.is_valid()) mat->set_shader_parameter("Base_Tex_SRGB_1", picture);
+      const int64_t number = parts[parts.size() - 1].to_int();
+      if (number >= pieces.size()) return;
+      const Dictionary piece = pieces[number];
+      Array pictures;
+      for (const Variant& name : Array(piece.get("texList", Array()))) {
+        if (pictures.size() == kMostPictures) break;
+        std::string err;
+        const std::string file = FromGd(name) + "_bsm.ftex";
+        auto [it, fresh] = pictures_.try_emplace(file);
+        if (fresh) it->second = LoadPesTexture(vfs_, folder + file, &err);
+        if (it->second.is_valid()) pictures.push_back(it->second);
+      }
+      if (pictures.is_empty()) return;
+      mat->set_shader_parameter("pictures", pictures);
+      mat->set_shader_parameter("picture_count", pictures.size());
+      // An animation is how a picture comes and how it leaves. ponytail: of this install's the coming ones do not move, the leaving
+      // ones scroll evenly; PES knows more kinds (scale, fade, the other direction).
+      const Array used = piece.get("animeList", Array());
+      const int64_t animation = used.is_empty() ? -1 : int64_t(used[0]);
+      if (animation < 0 || animation >= animations.size() || Array(animations[animation]).size() != 2) return;
+      const Dictionary comes = Array(animations[animation])[0], leaves = Array(animations[animation])[1];
+      const Array keys = leaves.get("keys", Array());
+      const double leaves_s = leaves.get("animeTime", 0.0), stands_s = double(comes.get("animeTime", 0.0)) + double(piece.get("idleTime", 0.0));
+      if (stands_s <= 0) return;
+      mat->set_shader_parameter("stands_s", stands_s);
+      mat->set_shader_parameter("leaves_s", leaves_s);
+      if (!keys.is_empty()) mat->set_shader_parameter("leaves_by", Dictionary(keys[keys.size() - 1]).get("scroll", 0.0));
       return;
     }
   }
@@ -179,6 +200,7 @@ class StaticBuild {
   const pes::PesVfs& vfs_;
   pes::TextureResolver resolver_;
   std::unordered_map<std::string, std::optional<Loaded>> cache_;  // by VFS path
+  std::unordered_map<std::string, Ref<godot::Texture>> pictures_;  // of hoardings, by file name
 };
 
 // Two meshes of one unlit material may differ in the two-sided flag: the two-sided ones get a copy.
@@ -218,7 +240,7 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
     if (!schedule.is_empty())
       for (size_t i = 0; i < materials.size(); ++i)
         if (m->materials[i].technique == BILL_TECHNIQUE)
-          build.HangPicture(materials[i], ToGd(e.path.substr(e.path.find_last_of('/') + 1)), schedule, pictures);
+          build.HangPictures(materials[i], ToGd(e.path.substr(e.path.find_last_of('/') + 1)), schedule, pictures);
     Node3D* group = memnew(Node3D);
     group->set_name(ToGd(e.path.substr(e.path.find_last_of('/') + 1)));
     group->set_meta("pes_member", ToGd(e.path));
