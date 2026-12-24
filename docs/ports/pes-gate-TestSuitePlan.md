@@ -86,3 +86,19 @@ The last row carries most of the reduction and has not been read file by file; 3
 | `AYellowThenRedStillOnThePitchAtFullTimeForfeitsThreeNil` | full-time match, HOME, unchanged |
 
 **What differs for seven men.** The rule is asked when a restart is taken. The old case ran a fixed 900 simulated seconds: 35 restarts, all in the first half. The new ones see 17 restarts (1 with HOME short, 16 with AWAY short: 11 in the first half, 5 in the second). That is fewer samples, but the second half and AWAY were never covered before. The six-men step shows in the same match that a restart does end it.
+
+### Group 3: move-step wire
+
+`pes_movestep_wire_test.cpp`: 12 cases that only watch play read a recorded trace (one sample per man and tick) instead of each playing its match. Three matches are recorded for them: seed 1000 for 900 ticks, seed 7 for 3000 ticks with and without the ball put in play first. The other cases change the match they run, so they keep their own.
+
+| | before | after |
+|---|---:|---:|
+| gtest seconds, same build and machine | 157.0 | 121.1 |
+| lines | 1396 | 1352 |
+| cases / assertions | 46 / 123 | 46 / 125 |
+
+- All 123 assertions are kept. One reads the trace instead of the match (`CurrentMotionOf`, sampled after the same tick); the two added ones check the recording itself.
+- `GetDeterminismHash()` equals the old run's at every old stop: seed 7 at 1800 and 3000 ticks, and at 1500 and 3000 with the ball in play first.
+- Every number the cases print is the same as before (issues, same-clip ticks, state ticks, metres moved, 256 turns with median 0.613315284).
+- `TheFacingWordIsTheRootYawNotTheTravelDirection` keeps its own match: `TickRequest` advances the man's stored displacement, so it changes what it watches.
+- Most of the remaining time is the shoot-out, a match of its own.
