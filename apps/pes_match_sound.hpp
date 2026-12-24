@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdio>
 #include <deque>
 #include <string>
 #include <utility>
@@ -19,3 +20,5 @@ struct SoundEvent {
 std::deque<SoundEvent>& SoundEvents();     // in order, for the reader to take; a sound that ends by itself is not in it
 std::vector<std::string> OpenSoundBanks();  // the names of PES's open cue sheets ("SE_Movement" is SE_Movement.acb), the newest first
 void SetSoundFrame(int frame);             // before each frame: how far the sounds have played
+void WriteSounds(FILE* to);                // what plays, for a saved state
+void ReadSounds(FILE* from);               // and from there: each sound comes as a start, with its levels behind it

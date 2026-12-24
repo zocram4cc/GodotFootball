@@ -167,8 +167,7 @@ Array PesAudio::events(const Ref<PesMatch>& match) {
   ERR_FAIL_COND_V(match.is_null(), out);
   const pes::MatchFrame& f = match->frame();
   FollowBanks(f.cues);
-  for (uint32_t i = 0; i < f.cues.count; ++i) {
-    const pes::MatchCue& cue = f.cues.cue[i];
+  for (const pes::MatchCue& cue : match->take_cues()) {
     Dictionary d;
     d["handle"] = int64_t(cue.handle);
     d["fade_ms"] = cue.ms;

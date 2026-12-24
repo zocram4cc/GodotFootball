@@ -170,6 +170,7 @@ Error PesMatch::step() {
     return ERR_FILE_UNRECOGNIZED;
   }
   now_ = next;
+  soundCues_.insert(soundCues_.end(), now_.cues.cue, now_.cues.cue + now_.cues.count);
   for (uint32_t i = 0; i < now_.cuts.count; ++i) cuts_.push_back(String::utf8(now_.cuts.file[i]));
   for (int i = 0; i < pes::kMatchMen; ++i) {
     if (!now_.men[i].present) continue;

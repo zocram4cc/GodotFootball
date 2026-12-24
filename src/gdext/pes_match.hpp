@@ -49,6 +49,7 @@ class PesMatch : public RefCounted {
   String official_kit() const { return String::utf8(now_.people.official_kit); }
   Vector3 ball_position(double alpha) const;
   Quaternion ball_rotation(double alpha) const;
+  std::vector<pes::MatchCue> take_cues() { return std::exchange(soundCues_, {}); }  // what PES's sound did since this was last asked
   bool own_sound() const { return now_.cues.own != 0; }  // PES's own sound listener runs (MatchCues)
   PackedStringArray take_opened_cuts() { return std::exchange(cuts_, {}); }  // PES's cut files, opened since this was last asked
   void shape_net(const Ref<ArrayMesh>& mesh, int net, double alpha);  // the net's cloth as PES has it; the goal at -x is 0
@@ -91,6 +92,7 @@ class PesMatch : public RefCounted {
   int orders_ = -1;  // to its standard input
   pes::MatchFrame before_, now_;
   PackedStringArray cuts_;
+  std::vector<pes::MatchCue> soundCues_;
   uint64_t net_still_[pes::kMatchNets] = {};  // the mesh that has the places the net came to rest in
   Poses posesBefore_, posesNow_;
   using Fingers = std::array<std::array<std::array<pesrig::Quat, pes::kFingerJoints>, 2>, pes::kMatchMen>;  // man, left and right, joint
