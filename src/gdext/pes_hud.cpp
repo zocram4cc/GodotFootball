@@ -226,29 +226,32 @@ void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, 
   const double cap = digit ? digit->top * size : 0;
   double x = (box.x - width * squeeze) * text.align / 2.0;
   const double base = (box.y + cap) / 2;  // INF: PES's vertical place inside the box is not decoded
-  for (uint32_t c : pes::afp::Font::Characters(utf8)) {
-    auto letter = letters.find(c);
-    if (letter == letters.end()) {
-      const auto glyph = font.Find(c);
-      if (!glyph) continue;
-      Letter made{{}, glyph->left, glyph->top, glyph->advance};
-      if (glyph->width > 0 && glyph->height > 0) {
-        Sheet sheet;
-        sheet.width = glyph->width;
-        sheet.height = glyph->height;
-        for (uint8_t v : glyph->coverage) sheet.pixels.insert(sheet.pixels.end(), {255, 255, 255, v});
-        made.image = TextureOf(sheet);
+  for (const pes::afp::Run& run : pes::afp::Runs(utf8)) {
+    const Color ink = run.colour ? Color(run.colour->r, run.colour->g, run.colour->b, run.colour->a * colour.a) : colour;
+    for (uint32_t c : pes::afp::Font::Characters(run.text)) {
+      auto letter = letters.find(c);
+      if (letter == letters.end()) {
+        const auto glyph = font.Find(c);
+        if (!glyph) continue;
+        Letter made{{}, glyph->left, glyph->top, glyph->advance};
+        if (glyph->width > 0 && glyph->height > 0) {
+          Sheet sheet;
+          sheet.width = glyph->width;
+          sheet.height = glyph->height;
+          for (uint8_t v : glyph->coverage) sheet.pixels.insert(sheet.pixels.end(), {255, 255, 255, v});
+          made.image = TextureOf(sheet);
+        }
+        letter = letters.emplace(c, made).first;
       }
-      letter = letters.emplace(c, made).first;
+      const Letter& l = letter->second;
+      if (l.image.is_valid()) {
+        server->canvas_item_add_set_transform(item, at);
+        server->canvas_item_add_texture_rect(
+            item, Rect2(real_t(x + l.left * size * squeeze), real_t(base - l.top * size), real_t(l.image->get_width() * size * squeeze), real_t(l.image->get_height() * size)),
+            l.image->get_rid(), false, ink);
+      }
+      x += l.advance * size * squeeze;
     }
-    const Letter& l = letter->second;
-    if (l.image.is_valid()) {
-      server->canvas_item_add_set_transform(item, at);
-      server->canvas_item_add_texture_rect(
-          item, Rect2(real_t(x + l.left * size * squeeze), real_t(base - l.top * size), real_t(l.image->get_width() * size * squeeze), real_t(l.image->get_height() * size)),
-          l.image->get_rid(), false, colour);
-    }
-    x += l.advance * size * squeeze;
   }
 }
 
