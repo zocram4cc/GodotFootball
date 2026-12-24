@@ -145,7 +145,9 @@ constexpr char kStadiumConstantPath[] = "common/match/constant/constant_stadium.
 // 0x140A7C800 takes it), the integer frame rate 0x14351AE50 (0x141E532E0 returns it) and the foul object (0x14047FEB0's layout).
 constexpr uint64_t kWorldAnimeTable = 0x19C8, kAnimeBytes = 0x60, kAnimeClass = 1, kAnimeFlags = 8, kAnimeSpeed = 0x54;
 constexpr uint64_t kWorldTimeScale = 0x2C0, kTimeScaleBytes = 0x60, kTimeScaleValue = 0x5C;
-constexpr uint64_t kTimeScaleStadiumKey = 0x20;  // the cut-library lookup id field (see Create)
+// The stadium cut key stands twice in PES's record (seq204: 0x71 at both): the scene pick 0x1404B6400 reads +0x1C, the cut lookups
+// 0x140476C50 and 0x140476010 read +0x20 (see Create).
+constexpr uint64_t kTimeScaleSceneKey = 0x1C, kTimeScaleStadiumKey = 0x20;
 constexpr uint32_t kStadiumCutNameBase = 112;    // demoarea_st000's cut name index: st001 = 113 = 0x71, st046 = 158 = 0x9E
 constexpr unsigned kRefereeSlot = 0x16;
 constexpr uint64_t kA0Ready = 0xEC, kDemoInfoBytes = 0x40, kDemoInfoCut = 0x10, kFpsIntVa = 0x14351AE50;
@@ -204,6 +206,8 @@ constexpr uint64_t kA0Bc = 0xBC, kA0DemoCount = 0xDC;
 constexpr uint32_t kBcDefaultFirst = 6, kBcDefaultMask = 0xFFFFFFFDu;
 // ponytail: the r9 the tick passes the recompute (untranslated caller 0x14047B460's 6th argument) is a zeroed object of this size.
 constexpr uint64_t kRecomputeObjectBytes = 0x100;
+// The DemoInfo D that holds A0 at +0x1E8 (docs/ports/pes-port-CutLane4.md R2.1); the recompute 0x140471A80 writes its out-record there.
+constexpr uint64_t kDemoRecordA0 = 0x1E8, kDemoRecordBytes = 0x18000;
 // ponytail: the goal's level (A0+0): PES's writer 0x140477570 (with 0x1404794C0 and 0x1404793B0 for its argument) reads the
 // setup struct's records, both squads' stat bytes and the event history's counters; none is in GF. All five captured goals
 // (goal A and seq12946/31076/40581/53099) held 2; the builder's pool filter reads it. Removed with 0x140477570.
@@ -217,7 +221,7 @@ struct FixDemoSelector::Impl {
   std::unique_ptr<PesHeap> heap = std::make_unique<PesHeap>();
   PesState s;
   uint64_t ctx = 0, db = 0;
-  uint64_t world = 0, matchInfo = 0, fieldInfo = 0, a0 = 0, event = 0, matchRecord = 0;
+  uint64_t world = 0, matchInfo = 0, fieldInfo = 0, demoRecord = 0, a0 = 0, event = 0, matchRecord = 0;
   std::array<uint64_t, kPitchSlots> anime{};
   uint64_t referee = 0, demo = 0, foul = 0, timeScale = 0, slotTable = 0, history = 0;
   uint32_t gateSlot = 0, foulerSlot = 0, victimSlot = 0;
@@ -486,7 +490,9 @@ struct FixDemoSelector::Impl {
     s.wr(kWorldSlotVa, world, 8);
     matchInfo = Zalloc(kMatchInfoBytes);
     fieldInfo = Zalloc(kFieldInfoBytes);
-    a0 = Zalloc(kA0Bytes);
+    static_assert(kDemoRecordA0 + kA0Bytes <= kDemoRecordBytes);
+    demoRecord = Zalloc(kDemoRecordBytes);
+    a0 = demoRecord + kDemoRecordA0;
     event = Zalloc(kEventBytes);
     matchRecord = Zalloc(kMatchRecordBytes);
     s.wr(event + kEventMatchRecord, matchRecord, 8);
@@ -527,6 +533,7 @@ struct FixDemoSelector::Impl {
     s.wrf(timeScale + kTimeScaleValue, 1.0f);
     s.wr(world + kWorldTimeScale, timeScale, 8);
     // ponytail: the cut key the cut-library lookup reads at this field (see Create).
+    s.wr(timeScale + kTimeScaleSceneKey, stadiumCutKey, 4);
     s.wr(timeScale + kTimeScaleStadiumKey, stadiumCutKey, 4);
     // Per side: the squad table 0x140A62EA0 maps a squad key through (word 0 = the side, word 1+i = slot i's key) and the
     // team info (G+(0xA1+side)*0x28; +0x254 = the attack sign 0x140476190 reads: 1 for side 0, 0xFF for side 1).
@@ -689,13 +696,12 @@ struct FixDemoSelector::Impl {
     const bool elseArm = ((out.bc - kBcDefaultFirst) & kBcDefaultMask) != 0;
     if (elseArm) {
       // The recompute 0x140471A80 (the tick's EA-gated call) on the arena, its else arm: the scene's run radius A0+0xC and the
-      // celebration spot A0+0x30 come out of it (0x1404B6BD0's list, 0x141F5EC60's radius). ponytail: the tick passes r8 and
-      // r9 from its own arguments (0x14047B460's 5th and 6th, not translated): r8 is taken as A0 (the radius and A0+0x10..0x18
-      // land on it), r9 as a zeroed object (read by 0x140A3FEF0, not decoded). The list it builds is not read; the scene list
-      // stays empty here until the tick's caller is translated.
+      // celebration spot A0+0x30 come out of it (0x1404B6BD0's list, 0x141F5EC60's radius). The tick 0x14047B460 passes its own
+      // 5th and 6th arguments: D, the record A0 lies in, and an object. ponytail: the object (read by 0x140A3FEF0) is a zeroed one, not
+      // decoded; the scene list the call builds is not read here until the tick's caller is translated.
       s.gpr[1] = a0;
       s.gpr[2] = event;
-      s.gpr[8] = a0;
+      s.gpr[8] = demoRecord;
       s.gpr[9] = Zalloc(kRecomputeObjectBytes);
       Call(&pes_fn_140471A80);
       sceneId = static_cast<uint32_t>(s.rd(a0 + kA0SceneId, 4));

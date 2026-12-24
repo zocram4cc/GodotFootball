@@ -394,16 +394,31 @@ pes::GoalAnchorFacts KindTwoFacts(const Case& c, std::array<float, 3> pos, uint3
   return f;
 }
 
-// PES's stadium cut key (the capture held 0x71) at G+0x2C0's +0x20, the lookup id 0x140476C50 and 0x140476010 read (see
-// FixDemoSelector::Create).
+// PES's stadium cut key (the capture held 0x71) in G+0x2C0's record: +0x1C is what the scene pick 0x1404B6400 reads, +0x20 the lookup
+// id 0x140476C50 and 0x140476010 read (see FixDemoSelector::Create).
 void SetStadiumCutKey(pes::FixDemoSelector& sel) {
-  constexpr uint64_t kWorldSlotVa = 0x1436F3DC8, kWorldTimeScale = 0x2C0, kStadiumKeyOff = 0x20, kStadiumCutKey = 0x71;
+  constexpr uint64_t kWorldSlotVa = 0x1436F3DC8, kWorldTimeScale = 0x2C0, kStadiumCutKey = 0x71;
   PesState& st = sel.State();
-  st.wr(st.rd(st.rd(kWorldSlotVa, 8) + kWorldTimeScale, 8) + kStadiumKeyOff, kStadiumCutKey, 4);
+  const uint64_t record = st.rd(st.rd(kWorldSlotVa, 8) + kWorldTimeScale, 8);
+  for (const uint64_t field : {0x1C, 0x20}) st.wr(record + field, kStadiumCutKey, 4);
 }
 
 // seq203's scorer: slot-19 man +0x55C (PES axes). The recompute tick ran on this position (policy 6: its own pre-state).
 const std::array<float, 3> kSeq203ManPos = {F(0xC2267C0E), F(0x00000000), F(0x41D18EBC)};
+
+// What PES's scene pick had of this goal at seq203's entry (docs/ports/pes-port-CutLane7.md 8.1): the event's facts, the category table
+// 0x1437F5D58 and the session's random stream Random1000 (0x1437F6340: its seed at +0x10, its phase at +0x20).
+void LoadSeq203PickState(pes::FixDemoSelector& sel) {
+  SetStadiumCutKey(sel);
+  sel.BeginEvent({.stadium = 0x52, .subjectSide = 1, .eventX = F(0xC2163D70), .eventY = 0.0f, .eventZ = F(0x42003D70), .eventPlayerSide = 1,
+                  .eventPlayerSlot = 8, .goalDiff = -1});
+  constexpr uint64_t kCategoryTableVa = 0x1437F5D58, kRandom1000Va = 0x1437F6340;
+  constexpr std::array<uint32_t, 11> kCategories = {2, 13, 2, 12, 9, 13, 14, 3, 9, 2, 2};
+  PesState& st = sel.State();
+  for (size_t i = 0; i < kCategories.size(); ++i) st.wr(kCategoryTableVa + 4 * i, kCategories[i], 4);
+  st.wr(kRandom1000Va + 0x10, 0x13CC6EFD, 4);
+  st.wr(kRandom1000Va + 0x20, 0x280, 4);
+}
 
 // The two ticks PES runs for this goal (docs/re/pes-re-goal-anchor-feed.md section 2). Tick A is the DemoInfo tick that runs the
 // recompute 0x140471A80 (real call seq203, the scorer at z 26.19) and writes the celebration spot. Tick B is the anchor 0x140474F00
@@ -417,6 +432,7 @@ TEST(GoalAnchorKindTwo, WideChannelScorerTakesTheElseArmAndEqualsPes) {
     pes::FixDemoTable table;
     auto sel = MakeInstalled(*exe, &table, &why);
     ASSERT_TRUE(sel) << why;
+    LoadSeq203PickState(*sel);
     const auto armed = sel->ArrangeGoal(KindTwoFacts(kKindTwo, kSeq203ManPos, dc));
     ASSERT_TRUE(armed) << "DC " << dc;
     EXPECT_EQ(armed->bc, 2u) << "DC " << dc;
