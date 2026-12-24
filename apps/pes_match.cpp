@@ -73,6 +73,9 @@ constexpr unsigned kFrameLimit_s = 20;  // a frame takes milliseconds, the first
 constexpr uint64_t kReadFile = 0x1414A9280, kUnpackFile = 0x1414A8F10;  // rcx: the handle
 constexpr uint64_t kFileState = 0x08;                                   // a byte: 2 to be read, 5 to be unpacked, 3 and 4 on the way
 constexpr uint8_t kToRead = 2, kToUnpack = 5;                          // 0: made, not submitted yet, which may take some frames
+// PES's two file threads (sys::FileReadProcessThread, sys::FilePostProcessThread) take a file from their list and read or unpack it. Loading a match waits
+// until both lists are empty (0x14149ACB0). 0x1414B0DE0(thread, file) takes one out and says whether it was there.
+constexpr uint64_t kReadThread = 0x143705DC8, kUnpackThread = 0x143705DD0, kTakeFromList = 0x1414B0DE0;
 constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a goal's scene reaches: a camera key between two others
 constexpr char kCpkPrefix[] = "cpk_dat/";  // 0x1414A22E0 takes it off before it asks for the file
 enum { RAX, RCX, RDX, RBX, RSP, RBP, RSI, RDI };
@@ -290,6 +293,9 @@ class GameFiles : public PesFileSource {
     if (std::string_view(path).ends_with(".fdc")) scene_file_ = path;
     if (vfs_.Exists(path)) waiting_.push_back({handle, 0, path});
     else lacking_ = path, absent_.push_back(handle), std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
+  }
+  bool Drop(uint64_t handle) {  // PES cannot wait for it to be read between two frames; false: there is none, or the install lacks it
+    return std::erase_if(waiting_, [&](const Asked& w) { return w.handle == handle; }) != 0;
   }
   struct Asked { uint64_t handle, vtable; std::string path; };  // the vtable the finished object has: another one there later means it was given back
   std::vector<Asked> Take() { return std::exchange(waiting_, {}); }
@@ -561,6 +567,11 @@ void Strtoul(PesState& s) {
   if (s.gpr[RDX]) s.wr(s.gpr[RDX], reinterpret_cast<uint64_t>(end), 8);
   s.gpr[RAX] = uint32_t(std::min<unsigned long long>(v, UINT32_MAX));
 }
+void Strtod(PesState& s) {  // strtold is the same on Windows
+  char* end;
+  s.set_x_f64(0, std::strtod(Text(s.gpr[RCX]), &end));
+  if (s.gpr[RDX]) s.wr(s.gpr[RDX], reinterpret_cast<uint64_t>(end), 8);
+}
 void Tolower(PesState& s) { s.gpr[RAX] = uint32_t(Char(s) >= 'A' && Char(s) <= 'Z' ? Char(s) + ('a' - 'A') : Char(s)); }
 void Isspace(PesState& s) { s.gpr[RAX] = Char(s) == ' ' || (Char(s) >= '\t' && Char(s) <= '\r') ? 0x8 : 0; }
 void Strchr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strchr(Text(s.gpr[RCX]), int(uint32_t(s.gpr[RDX])))); }
@@ -576,7 +587,7 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x142530258, Single<std::exp>}, {0x1425302C0, Real<std::log10>}, {0x1425302C8, Real<std::exp>}, {0x1425302E8, Real<std::log>},
     {0x1425302B8, Real<std::sin>}, {0x1425302D8, Real<std::cos>}, {0x1425302A0, Real<std::tan>}, {0x1425300A0, Strtol}, {0x142530098, Strtoul},
     {0x1425305C0, Tolower}, {0x142530628, Isspace}, {0x14252FD60, Strchr}, {0x14252FD58, Strrchr}, {0x14252FDA8, Strstr},
-    {0x142530070, Atol},   {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
+    {0x142530070, Atol},   {0x142530090, Strtod},   {0x15B960100, Strtod},     {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
     {0x142530198, Fmodf},  {0x1425301E0, Pow},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
     {0x1425305B0, Isdigit}, {0x1425305B8, Isalpha}, {0x142530608, Iscntrl},
     {0x14252F390, Sleep},  {0x15B960E20, Sleep}, {0x15B960F00, Chkstk}, 
@@ -793,6 +804,17 @@ void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);
 }
+// 0x141481FD0: is the sound still busy loading a match's banks? The match's owner waits for it (its state 0xD). The banks are the sound middleware's, which
+// does not run here: Godot plays the sounds, and nobody would ever say they are there.
+void pes_fn_141481FD0(PesState& s) { s.gpr[RAX] = 0; }
+// 0x1414A9730 waits until the file threads have read a file; the stadium's settings (*.xml) are read this way, in the middle of a frame. No thread will: it
+// is read here and now.
+void pes_fn_1414A9730(PesState& s) {
+  const uint64_t file = s.gpr[RCX];
+  if (!g_files.Drop(file)) return;
+  if (At<uint8_t>(file + kFileState) == kToRead) CallBack(s, kTakeFromList, At<uint64_t>(kReadThread), file), CallBack(s, kReadFile, file, 0);
+  if (At<uint8_t>(file + kFileState) == kToUnpack) CallBack(s, kTakeFromList, At<uint64_t>(kUnpackThread), file), CallBack(s, kUnpackFile, file, 0);
+}
 // The reader's operation object: the layer's own service takes it from a heap this program does not attach.
 // The sound's stream reader (0x1422A7840, made when a match loads) writes into the loader it gets, so it gets PES's own: 0x1415A6CA8 is
 // 0x1415A756C(where, 0), which takes one from the pool of the captured memory.
@@ -936,9 +958,6 @@ void Save() {
   std::fprintf(stderr, "pes_match: state after frame %d saved to %s\n", g_frame, dir);
 }
 
-// PES's two file threads (sys::FileReadProcessThread, sys::FilePostProcessThread) take a file from their list and read or unpack it. Loading a match waits
-// until both lists are empty (0x14149ACB0). 0x1414B0DE0(thread, file) takes one out and says whether it was there.
-constexpr uint64_t kReadThread = 0x143705DC8, kUnpackThread = 0x143705DD0, kTakeFromList = 0x1414B0DE0;
 bool TakeFromList(uint64_t thread, uint64_t file) {
   Run({kTakeFromList, At<uint64_t>(thread), file});
   return uint8_t(g_state.gpr[RAX]) != 0;
