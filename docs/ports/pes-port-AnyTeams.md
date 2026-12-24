@@ -110,6 +110,13 @@ The owner copies the environment (0xA0 bytes, constructor `0x1414C13A0`) in its 
   other one tried. PES then asks for it once more through `fox::RawFile` (`0x1402B0360`), whose file the thread of `fox::fs` reads (`0x1403C9890`, commands `0x1403CA4D0`). `pes_match`
   has no such thread and reads the file at once, or leaves the error PES's own thread leaves (`+0x40` = 4, `+0x44` = `0x84E8905C`, `0x1402B00A0`): these stands have no shape in PES either.
 
+**The 13 past the kick-off** (24-12-26, 757 against 721, seed 7, `--minutes 5`): each ran 10,000 frames until its reader closed it. The clock starts between frame 6,069 and
+6,927, and 3,073 to 3,931 frames of the first half follow (654 to 1,311 s on the clock). Stadiums 3 and 51 were run twice: all 10,000 frames are the same byte for byte, without
+`debug.frame_ms`, the time the frame took to compute. No whole match was played, and nobody has looked at what the ball does at a stand without a shape.
+
+PES's thread answers after `0x1402B0360` has returned, `pes_match` before. The two functions of the layer that call it (`0x1402B0000`, `0x1402B0270`) read only its result code
+before they return, and that is 0 both ways. Code further up was not read. Not modelled: PES's errors for a request it cannot make (`0x84E8905B`) and for a read that fails (`0x84E8905E`).
+
 Not known, so no option:
 
 - **Season:** environment `+0xC` (INF: it is handed on beside night and weather by `0x141FBA24D`'s function; no code that names it was read).
