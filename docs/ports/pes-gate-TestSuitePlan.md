@@ -126,7 +126,7 @@ In 70 files, a declaration followed by one assignment per field is now one desig
 
 Old and new were run on the same build: all 70 programs give the same result for every case. Files whose run plays whole matches were left out, as they could not be compared in the time.
 
-Three cases fail in old and new alike, so they were red on this line before: `GoalAnchorKindTwo.WideChannelScorerTakesTheElseArmAndEqualsPes`, `PesAnimeAction.ABallActionIsNeverTakenForMovementOrForTheTrapItself`, `SetKickStand.AFarSetPieceWalkerIsCommandedAtTheWalkDownSpeed`.
+Three cases were red in old and new alike and are green since: the wide goal scene, the ball actions' ids, the staged throw-in walk.
 
 ## Times of groups not yet changed
 
@@ -140,6 +140,6 @@ Unchanged tests on this build, gtest seconds.
 | `sim_substitution_test` | 45.0 (celebration case 36.4) |
 | `pes_stoppage_timing_test` | 34.3 (one match) |
 
-`PesRestartDelay.AThrowInIsReleasedFromItsSpotAndTaken` and `AThrowInIsCarriedToItsSpotAndReleasedThere` fail in that unchanged program.
+Still red: `PesRestartDelay.AThrowInIsReleasedFromItsSpotAndTaken` and `AThrowInIsCarriedToItsSpotAndReleasedThere`. Cause: since `810de3b5a` a taker who carried the ball is moved to the ceremony taker's stand when the lift ends, 0.75 m from his carry spot (limit 0.65 m), because the stand has the restart point's x. PES's own carrying takers stand up to 2 m along the line from it (`pes-re-throwin-choreography.md` 3.3). Keeping his x and setting only the depth turns both green (and `pes_throwin_release_test` stays 9/9), but the seed-7 match then runs differently and `PesStallQuick` counts 2,540 forced ticks on a resting live ball (limit 53). The change is not in until that stall is understood.
 
-Recorded diffs with the shared cache (`GF_DIFF_CACHE`) filled, ctest wall seconds: pilot 12.9 (245 cached answers), presentation 11.7 (546), cutscene 14.4 (687), core 118.7 (2,509, 27 objects compiled), translated drift 84.4 (failed). The 700 to 2,000 s of the first list are cold runs; no cold run was timed here.
+Recorded diffs with the shared cache (`GF_DIFF_CACHE`) filled, ctest wall seconds: pilot 12.9 (245 cached answers), presentation 11.7 (546), cutscene 14.4 (687), core 118.7 (2,509, 27 objects compiled), translated drift 84.4. The 700 to 2,000 s of the first list are cold runs; no cold run was timed here.
