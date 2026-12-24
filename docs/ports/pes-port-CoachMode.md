@@ -14,7 +14,7 @@ and no man. So no man is held, and the brain's test `0x14210E200` passes for all
 What a side with a coach means to PES (`0x140A55CF0` is true for it):
 
 - the computer does not change its attack level (`0x1404F8350`), its preset tactics (`0x140500B90`) or its men (`0x140521000`), unless the team sheet says
-  "automatic": bytes and word at `+0x1466`, `+0x1465` and `+0x1460` of the sheet, all 0 here;
+  "automatic": bytes and word at `+0x1466`, `+0x1465` and `+0x1460` of the sheet, all 0 here (we set the last, 3);
 - its orders are read from the coach's pad (`0x140A66F50`), a goal by the computer's strategy word is not.
 
 No other flag has to be set. `*(0x14149A470() + 0x12C)`, which skips menus, is 0 in this match: PES asks the menus.
@@ -49,10 +49,13 @@ the sides what stands in it when the menu closes. We send what the menu sends, a
 | 0x1050013 | `0x141FCEAD0`: the sheets from the record (`0x141FC1590`, which also keeps the positions within PES's limits, e.g. 2 to 5 defenders) | 4, then 6 |
 | 0x1050015 | `0x141FCEC10`: back to the match | 0 |
 
-**The match opens the menu itself** (C, seen): after a foul or injury scene its step 0x23 (`0x140448E50`) sends 0x1050012 for a side that a person holds (`0x140A55CF0`; a
-coach's pad counts), if that side has a hurt man and a change left, or a keeper who is hurt or sent off (`0x140444220`), and stands still until the menu is left. Nobody
-sees that menu here, so it is closed as it stands: the hurt man stays on until his coach orders a change. A side of the computer's skips the step and changes the man itself.
-Seen: 741-707, seed 1712141912, a yellow and a hurt man at frame 23108, the menu at 24672; the match stood still from there on.
+**Hurt men, and changes the coach does not order** (C, seen). PES's setting "automatic changes" is the word `+0x1460` of a side's sheet (`0x1408C4FF0`; 0 off). We
+switch it on for both sides: then PES's own coach changes men there too (`0x140521000`), as for a side of the computer's, hurt ones first (`0x140523910`), at the next
+stoppage that suits it. The coach's own orders go on working. Seen: 741-707, seed 1712141912, a yellow and a hurt man at frame 23108: he goes off, and the change comes
+at the goal of frame 26439 with PES's scene `change_injury_referee`.
+With it off, the match's step 0x23 (`0x140448E50`) opens the game plan (0x1050012) for a side that a person holds, a coach's pad too, if it has a hurt man and a change
+left, and stands still until the menu is left; so this match hung for good. It does the same for a keeper who is hurt or sent off (`0x140444220`), also with the setting on
+when no change is left (read, not seen). Nobody sees that menu here: it is closed as it stands. A hurt man in the field with no change left opens nothing.
 
 It takes 5 frames, any time in play, and counts at once; there is no need to wait for a stoppage. At a break PES does the same with 0x105001C and 0x105001E.
 An edit that writes what is there already leaves every man and the ball of the next 2,800 frames as they were.
