@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "pes/file_view.hpp"
+
 namespace pes {
 
 struct CpkEntry {
@@ -22,6 +24,8 @@ class CpkArchive {
   bool Open(const std::string& path, std::string* error, uint64_t at = 0, uint64_t length = 0);
   const std::vector<CpkEntry>& Entries() const { return entries_; }
   std::optional<std::vector<uint8_t>> Read(const CpkEntry& entry, std::string* error) const;
+  // The entry without a copy in memory: an uncompressed one is mapped from the archive, page by page as it is read.
+  std::optional<FileView> View(const CpkEntry& entry, std::string* error) const;
   const std::string& Path() const { return path_; }
 
  private:

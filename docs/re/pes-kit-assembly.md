@@ -707,6 +707,8 @@ Pixel-shader samples (OBS):
   - The materials are plain `fox3DDF_Blin`, not `uni_*`.
 - **Static (OBS):** the exe has no string or format that could rebuild `p0` → `pN`: the only `u%04dp…` format is `u%04dp1` in a script-bind debug path. The runtime kit binder writes `Base_Tex_SRGB` only into `uni_*` materials (`FUN_141a86310` / `FUN_141a86830` iterate the part's own material list).
 - sider is not loaded, and no kit-swap Lua module is enabled in `sider.ini` (`kitrewrite.lua` exists but is not listed).
+- **Answered 24-12-26:** the `0` makes PES load the texture of the kit worn, whatever else the name holds (the pack makers' rule: Rigged Wiki, "Player modding", Fox Engine). Team 757's
+  packs hold `p1` to `p3` alone, without a `p0`. GF: `pes::WornKitStem`. The line below is refuted.
 - **INF (medium):** PES draws `u0739p0` as-is for every kit of these teams; the p1..p3 files are dead weight without an external swapper.
 - New related fact (OBS, VFS): 4cc packs also ship team folders `Asset/model/character/common/<teamId>/sourceimages/…` (30+ teams, e.g. `common/715/…/MGE_skin_u0715p1..p8.ftex`). No exe string builds `common/%d/`. INF: they are referenced only by path from the packs' own fmdls.
 - **Live, State 4 (match 752 vs 754) (OBS):**

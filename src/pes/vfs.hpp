@@ -31,6 +31,7 @@ class PesVfs {
   bool Exists(const std::string& path) const;
   std::optional<uint64_t> Size(const std::string& path) const;  // decompressed size
   std::optional<std::vector<uint8_t>> Read(const std::string& path, std::string* error) const;
+  std::optional<FileView> View(const std::string& path, std::string* error) const;  // CpkArchive::View
   // Original-case paths of every file whose folded path starts with the folded prefix.
   std::vector<std::string> List(const std::string& prefix) const;
   const std::string& MountReport() const { return report_; }

@@ -9,6 +9,7 @@
 #include "pes/fox2.hpp"
 #include "pes/strcode.hpp"
 #include "pes/vfs.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
@@ -233,11 +234,7 @@ TEST(Fox2, MalformedBlobsFailWithReason) {
 // Install-reading checks: observable facts only, never PES values as
 // expectations (the string table carries the names at runtime).
 TEST(Fox2Install, StadiumPackParsesWithStadiumModels) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
   auto fpkd = vfs.Read("Asset/model/bg/st002/#Win/st002.fpkd", &err);
   ASSERT_TRUE(fpkd) << err;
   auto pack = pes::FpkArchive::Parse(*fpkd, &err);
@@ -270,11 +267,7 @@ TEST(Fox2Install, StadiumPackParsesWithStadiumModels) {
 }
 
 TEST(Fox2Install, PitchGoalAndCornerflagPacksParse) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
   for (const char* path : {"Asset/model/bg/st002/pitch/#Win/pitch_st002.fpkd",
                            "Asset/model/bg/common/goal/#Win/goal_post.fpkd",
                            "Asset/model/bg/st002/cornerflag/#Win/cornerflag_00108.fpkd"}) {

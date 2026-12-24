@@ -11,6 +11,7 @@
 #include "pes/effects.hpp"
 #include "pes/fpk.hpp"
 #include "pes/vfs.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
@@ -140,11 +141,7 @@ TEST(PesEffects, PicksTheStadiumPackByTimeZoneAndWeather) {
 // whose setting is absent from the same pack (rain classes in some nf variants) are reported
 // too: consumers must skip them.
 TEST(PesEffects, EveryCanonicalEffectConfigInTheInstallParses) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
 
   constexpr std::string_view kDir = "/effect/#Win/";
   int configs = 0;

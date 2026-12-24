@@ -1,8 +1,8 @@
 // pes_match: PES's own match, run by the translated C++, one pes::MatchFrame per logic frame on the standard output.
 //
-//   pes_match STATE_DIR IMAGE [PES_ROOT] [--home TEAM --away TEAM] [--seed N]
+//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --home TEAM --away TEAM] [--seed N]
 //
-// --home, --away: PES's numbers of two teams of the install. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
+// --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
 // PES_ROOT: the game's directory, for the files the match reads while it plays (a goal's scenes). Without it PES waits for them and goes on.
 // STATE_DIR holds the match's memory: native_maps.txt and native_ctx.bin (native_replay.py writes both), mem.bin, and start.txt, whose lines are
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
@@ -31,6 +31,7 @@
 #include <chrono>
 #include <cctype>
 #include <cstring>
+#include <deque>
 #include <ctime>
 #include <map>
 #include <optional>
@@ -45,7 +46,10 @@
 #include "pes_match_drawing.hpp"
 #include "pes_match_emulate.hpp"
 #include "pes_match_objects.hpp"
+#include "pes_match_light.hpp"
+#include "pes_match_nets.hpp"
 #include "pes_match_popups.hpp"
+#include "pes_match_sound.hpp"
 #include "pes_match_teams.hpp"
 #include "pes/vfs.hpp"
 #include "pes_dispatch.hpp"
@@ -77,7 +81,7 @@ constexpr uint8_t kToRead = 2, kToUnpack = 5;                          // 0: mad
 // until both lists are empty (0x14149ACB0). 0x1414B0DE0(thread, file) takes one out and says whether it was there.
 constexpr uint64_t kReadThread = 0x143705DC8, kUnpackThread = 0x143705DD0, kTakeFromList = 0x1414B0DE0;
 constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a goal's scene reaches: a camera key between two others
-constexpr char kCpkPrefix[] = "cpk_dat/";  // 0x1414A22E0 takes it off before it asks for the file
+constexpr char kCpkPrefixes[][9] = {"cpk_dat/", "cpk_snd/"};  // 0x1414A22E0 takes the first off before it asks for the file; the sound asks with its own
 enum { RAX, RCX, RDX, RBX, RSP, RBP, RSI, RDI };
 
 // The match in PES's memory (docs/ports/pes-port-MatchInGf.md).
@@ -88,9 +92,9 @@ constexpr uint64_t kBodyRotations = 0x20, kBodyControl = 0x88, kBodyPlacement = 
 constexpr uint64_t kControlPositions = 0x50;
 constexpr uint64_t kPlacementForward = 0xC0, kPlacementPosition = 0xD0;  // the world matrix: its z row (the way he faces), his place
 constexpr uint64_t kJointStride = 16;
-// match::CameraListener* and its references to match::registry's records: a table that names the record's type, a switch, the record. Which place the
-// ball's has differs from match to match (+0x228 in the captured one, +0x1C8 in one loaded here), so it is found by its type.
-constexpr uint64_t kMatchCameraListener = 0x7A0, kListenerReferences_bytes = 0x400, kBallReferenceVtable = 0x14259AFB0, kReferenceRecord = 0x10;
+// match::CameraListener* and its references to match::registry's records: a table that names the record's type, a switch, the record. The
+// ball's stands in the object the listener points to at +0x40; that one stays when another match is loaded, the listener is a new one.
+constexpr uint64_t kMatchCameraListener = 0x7A0, kListenerWorld = 0x40, kWorldBall = 0x118, kBallReferenceVtable = 0x14259AFB0, kReferenceRecord = 0x10;
 // The camera (docs/ports/pes-port-MatchCamera.md): a list of views, the last one is on the screen (0x141EAFDD0).
 constexpr uint64_t kViews = 0x1437F4A08, kViewCount = 0x1437F4A10;            // the list's end node (its +8: the last node), and its length
 constexpr uint64_t kNodeBefore = 0x08, kNodeView = 0x10, kViewCamera = 0x10;  // view: its cobra::rc::camera::CameraImpl
@@ -102,6 +106,7 @@ constexpr uint64_t kFadeState = 0x08, kFadeLasts_s = 0x0C, kFadeElapsed_s = 0x10
 constexpr int32_t kFadeKeeps = 2, kFadeGoes = 3;
 // The replay (docs/ports/pes-port-MatchCamera.md): its people and ball are objects of its own, played from the recorder's buffer.
 constexpr uint64_t kMatchOwner = 0x1437F89E0, kOwnerReplay = 0x138;                    // game_mode::MatchListener; its match::Replay while there is one
+constexpr uint64_t kOwnerState = 0x28, kOwnerStep = 0x29, kOwnerCommand = 0x2C;
 constexpr uint64_t kReplayView = 0x20, kReplayBall = 0x170, kReplayMen = 0x178;        // match::ReplayBall, 25 match::ReplayHuman in the men's order
 // Whoever PES draws, a man of the match, of a scene or of a replay, is a draw::util::Human on one shared model per player.
 constexpr uint64_t kManHuman = 0x7D0, kReplayManHuman = 0x48, kSceneManHuman = 0x48;
@@ -245,12 +250,13 @@ class Heap {
     return va;
   }
   uint64_t Resize(uint64_t va, uint64_t size) {
-    if (va && !(va >= PesHeap::kArenaVa && va < PesHeap::kArenaVa + kBytes)) Die("realloc of a block the state brought along", va);
+    if (va && !Holds(va)) Die("realloc of a block the state brought along", va);
     const uint64_t to = Alloc(size, kUnit);
     if (va) std::memcpy(reinterpret_cast<void*>(to), reinterpret_cast<const void*>(va), std::min(size, At<uint64_t>(va - kUnit)));
     Free(va);
     return to;
   }
+  static bool Holds(uint64_t va) { return va >= PesHeap::kArenaVa && va < PesHeap::kArenaVa + kBytes; }
   uint64_t Used() const { return next_ - PesHeap::kArenaVa; }
   void Write(FILE* to) const {
     std::fprintf(to, "%llx\n", static_cast<unsigned long long>(next_));
@@ -264,7 +270,7 @@ class Heap {
     while (std::fscanf(from, "%llx %llx", &size, &va) == 2) free_[size].push_back(va);
   }
   void Free(uint64_t va) {
-    if (va >= PesHeap::kArenaVa && va < PesHeap::kArenaVa + kBytes) free_[At<uint64_t>(va - kUnit)].push_back(va);
+    if (Holds(va)) free_[At<uint64_t>(va - kUnit)].push_back(va);
   }
 
  private:
@@ -283,15 +289,22 @@ class GameFiles : public PesFileSource {
     if (!vfs_.Mount(root, &error)) Die(("the game's files: " + error).c_str());
     pes_service_set_file_source(this);
     mounted_ = true;
+    constexpr std::string_view kCommentary = "/sound/config/Rc/rc_config.bin";
+    for (const std::string& path : vfs_.List(""))
+      if (path.ends_with(kCommentary)) language_ = path.substr(0, path.size() - kCommentary.size());
   }
   // A file the install lacks is never read: PES waits for it as long as it would for a slow disk, and goes on without it.
   void Queue(uint64_t handle, const char* path) {
-    if (!std::strncmp(path, kCpkPrefix, sizeof kCpkPrefix - 1)) path += sizeof kCpkPrefix - 1;
+    for (const char* prefix : kCpkPrefixes)
+      if (const size_t size = std::strlen(prefix); !std::strncmp(path, prefix, size)) {
+        path += size;
+        break;
+      }
     if (!mounted_) return;
     std::erase_if(waiting_, [&](const Asked& w) { return w.handle == handle; });  // the address may have been another file's
     std::erase(absent_, handle);
-    if (std::string_view(path).ends_with(".fdc")) scene_file_ = path;
-    if (vfs_.Exists(path)) waiting_.push_back({handle, 0, path});
+    if (std::string_view(path).ends_with(".fdc")) opened_.push_back(scene_file_ = path);
+    if (vfs_.Exists(Installed(path))) waiting_.push_back({handle, 0, path});
     else lacking_ = path, absent_.push_back(handle), std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
   }
   bool Drop(uint64_t handle) {  // PES cannot wait for it to be read between two frames; false: there is none, or the install lacks it
@@ -301,6 +314,11 @@ class GameFiles : public PesFileSource {
   std::vector<Asked> Take() { return std::exchange(waiting_, {}); }
   void Wait(Asked file) { waiting_.push_back(std::move(file)); }
   std::vector<uint64_t>& Absent() { return absent_; }  // files the install lacks that may still stand in the reader's list
+  void TellCuts(pes::MatchCuts& cuts) {
+    cuts.count = 0;
+    for (; cuts.count < pes::MatchCuts::kMost && !opened_.empty(); opened_.pop_front())
+      if (opened_.front().size() < pes::MatchCuts::kLength) std::strcpy(cuts.file[cuts.count++], opened_.front().c_str());
+  }
   MatchRun Report() const {
     MatchRun run{g_frame_ms, {}, lacking_, scene_file_};
     for (const Asked& file : waiting_) run.waiting.push_back(file.path);
@@ -316,10 +334,12 @@ class GameFiles : public PesFileSource {
   }
 
  private:
+  // The commentary's files are asked for in the folder "xxx", which stands for its language: the install has one of them.
+  std::string Installed(const std::string& path) const { return path.starts_with("xxx/") ? language_ + path.substr(3) : path; }
   bool Load(const char* path) {
     if (path == loaded_) return true;
     std::string error;
-    auto bytes = vfs_.Read(path, &error);
+    auto bytes = vfs_.Read(Installed(path), &error);
     if (!bytes) return false;
     bytes_ = std::move(*bytes);
     loaded_ = path;
@@ -329,7 +349,8 @@ class GameFiles : public PesFileSource {
   bool mounted_ = false;
   std::vector<Asked> waiting_;
   std::vector<uint64_t> absent_;
-  std::string lacking_, scene_file_;
+  std::string lacking_, scene_file_, language_;
+  std::deque<std::string> opened_;  // cut files no frame has told of yet
   std::string loaded_;
   std::vector<uint8_t> bytes_;
 } g_files;
@@ -372,6 +393,7 @@ void InitializeLock(PesState& s) {
   s.gpr[RAX] = 1;
 }
 void Yes(PesState& s) { s.gpr[RAX] = 1; }
+void MakeMutex(PesState& s) { s.gpr[RAX] = 1; }  // a handle: nobody else is here to hold one, and the layer lets every wait through
 void Modf(PesState& s) {  // (x, where the whole part goes): the rest
   double whole;
   const double rest = std::modf(s.x_f64(0), &whole);
@@ -442,6 +464,10 @@ void MakeOstream(PesState& s) {  // (stream, streambuf, standard); its table of 
   s.wr(ios + kBuffer, s.gpr[RDX], 8), s.wr(ios + kFill, ' ', 1);
   s.gpr[RAX] = s.gpr[RCX];
 }
+void MakeIostream(PesState& s) {  // (stream, streambuf, standard): the count of what was read last, then as the other
+  s.wr(s.gpr[RCX] + 8, 0, 8);
+  MakeOstream(s);
+}
 void Unmake(PesState&) {}
 bool Put(PesState& s, uint64_t buffer, uint8_t c) {  // streambuf::sputc: into the room the buffer has, else to its owner's overflow
   constexpr uint64_t kNext = 0x40, kLeft = 0x58, kOverflow = 3 * 8;
@@ -469,6 +495,26 @@ void ForwardSputn(PesState& s) {
 void Setstate(PesState& s) {  // (ios, state, throw again): PES asks for no exceptions
   constexpr uint64_t kState = 0x10;
   s.wr(s.gpr[RCX] + kState, At<uint32_t>(s.gpr[RCX] + kState) | uint32_t(s.gpr[RDX]), 4);
+}
+// std::setw: PES calls the function in the pair it gets back, (ios, value).
+constexpr uint64_t kIosWidth = 0x28, kSetw = 0x14252F990;  // the slot's own address stands for that function: nothing else is ever called there
+void Setw(PesState& s) {
+  s.wr(s.gpr[RCX], kSetw, 8), s.wr(s.gpr[RCX] + 8, uint64_t(int64_t(int32_t(s.gpr[RDX]))), 8);
+  s.gpr[RAX] = s.gpr[RCX];
+}
+void SetWidth(PesState& s) { s.wr(s.gpr[RCX] + kIosWidth, s.gpr[RDX], 8); }
+// ostream << a whole number of 32 bits, as the streams of MakeOstream are set: decimal, filled up on the left. Whether PES's entry takes signed ones is not
+// known, and the one caller seen writes a stadium's number.
+void PutNumber(PesState& s) {
+  constexpr uint64_t kBuffer = 0x48, kFill = 0x58;
+  const uint64_t stream = s.gpr[RCX], ios = stream + int32_t(At<uint32_t>(At<uint64_t>(stream) + 4)), buffer = At<uint64_t>(ios + kBuffer);
+  if (int32_t(s.gpr[RDX]) < 0) Die("a stream is given a number above 31 bits", s.gpr[RDX]);
+  std::string digits = std::to_string(uint32_t(s.gpr[RDX]));
+  const uint64_t width = At<uint64_t>(ios + kIosWidth);
+  if (digits.size() < width) digits.insert(0, width - digits.size(), char(At<uint8_t>(ios + kFill)));
+  for (char c : digits) Put(s, buffer, uint8_t(c));
+  s.wr(ios + kIosWidth, 0, 8);
+  s.gpr[RAX] = stream;
 }
 void No(PesState& s) { s.gpr[RAX] = 0; }
 // qsort(base, count, width, compare), compare a function of PES's. ucrtbase's own steps (a quicksort around the middle of three, short stretches by choosing
@@ -577,6 +623,9 @@ void Isspace(PesState& s) { s.gpr[RAX] = Char(s) == ' ' || (Char(s) >= '\t' && C
 void Strchr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strchr(Text(s.gpr[RCX]), int(uint32_t(s.gpr[RDX])))); }
 void Strrchr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strrchr(Text(s.gpr[RCX]), int(uint32_t(s.gpr[RDX])))); }
 void Strstr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strstr(Text(s.gpr[RCX]), Text(s.gpr[RDX]))); }
+void StrtokS(PesState& s) {  // (text or null, delimiters, where it goes on): strtok_r
+  s.gpr[RAX] = reinterpret_cast<uint64_t>(::strtok_r(reinterpret_cast<char*>(s.gpr[RCX]), Text(s.gpr[RDX]), reinterpret_cast<char**>(s.gpr[8])));
+}
 void Swap16(PesState& s) { s.gpr[RAX] = __builtin_bswap16(uint16_t(s.gpr[RCX])); }
 void Swap32(PesState& s) { s.gpr[RAX] = __builtin_bswap32(uint32_t(s.gpr[RCX])); }
 void Swap64(PesState& s) { s.gpr[RAX] = __builtin_bswap64(s.gpr[RCX]); }
@@ -586,7 +635,7 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x142530128, FreeBlock}, {0x142530268, Fmod}, {0x142530190, Single<std::round>}, {0x1425301B0, Single<std::log10>},
     {0x142530258, Single<std::exp>}, {0x1425302C0, Real<std::log10>}, {0x1425302C8, Real<std::exp>}, {0x1425302E8, Real<std::log>},
     {0x1425302B8, Real<std::sin>}, {0x1425302D8, Real<std::cos>}, {0x1425302A0, Real<std::tan>}, {0x1425300A0, Strtol}, {0x142530098, Strtoul},
-    {0x1425305C0, Tolower}, {0x142530628, Isspace}, {0x14252FD60, Strchr}, {0x14252FD58, Strrchr}, {0x14252FDA8, Strstr},
+    {0x1425305C0, Tolower}, {0x142530628, Isspace}, {0x14252FD60, Strchr}, {0x14252FD58, Strrchr}, {0x14252FDA8, Strstr}, {0x142530670, StrtokS}, {0x15B9606C0, StrtokS},
     {0x142530070, Atol},   {0x142530090, Strtod},   {0x15B960100, Strtod},     {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
     {0x142530198, Fmodf},  {0x1425301E0, Pow},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
     {0x1425305B0, Isdigit}, {0x1425305B8, Isalpha}, {0x142530608, Iscntrl},
@@ -595,9 +644,9 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x1425306F8, Qsort}, {0x15B960768, Qsort}, 
     {0x1425305C8, StrncpyS}, {0x15B9606A0, StrncpyS}, {0x1425305D0, StrncatS}, {0x15B960688, StrncatS}, {0x142530658, StrcatS}, {0x15B960650, StrcatS}, {0x142530630, Strncpy}, {0x15B960698, Strncpy}, {0x142530668, Strncat}, {0x15B960680, Strncat}, {0x142530648, Strnlen}, {0x15B9606A8, Strnlen}, {0x142530678, Strspn}, {0x15B9606B8, Strspn}, {0x142530640, Strcspn}, {0x15B960670, Strcspn}, {0x142530618, Strpbrk}, {0x15B9606B0, Strpbrk}, {0x142530588, Stricmp}, {0x15B9605E0, Stricmp}, {0x142530590, Strnicmp}, {0x15B9605E8, Strnicmp}, {0x142530680, Wcslen}, {0x15B9606E0, Wcslen},
     {0x1425305F8, Isupper}, {0x15B960640, Isupper}, {0x142530688, Islower}, {0x15B960628, Islower}, {0x142530610, Isalnum}, {0x15B960608, Isalnum}, {0x1425305E0, Ispunct}, {0x15B960630, Ispunct}, {0x1425305F0, Isxdigit}, {0x15B960648, Isxdigit},
-    {0x14252FA10, MakeStreambuf}, {0x15B960F98, MakeStreambuf}, {0x14252F940, MakeOstream}, {0x15B960F90, MakeOstream}, {0x14252F948, Unmake}, {0x15B960F78, Unmake}, {0x14252FA08, Unmake}, {0x15B960FD8, Unmake}, {0x14252F930, Unmake}, {0x15B960FD0, Unmake}, {0x14252F968, Unmake}, {0x15B960FB8, Unmake},
+    {0x14252FA10, MakeStreambuf}, {0x15B960F98, MakeStreambuf}, {0x14252F940, MakeOstream}, {0x15B960F90, MakeOstream}, {0x14252FAC8, MakeIostream}, {0x14252FAB0, Unmake}, {0x14252F990, Setw}, {0x14252F918, PutNumber}, {0x14252F948, Unmake}, {0x15B960F78, Unmake}, {0x14252FA08, Unmake}, {0x15B960FD8, Unmake}, {0x14252F930, Unmake}, {0x15B960FD0, Unmake}, {0x14252F968, Unmake}, {0x15B960FB8, Unmake},
     {0x14252F9F0, Sputc}, {0x15B961240, Sputc}, {0x14252F8D8, Sputn}, {0x15B9612A8, Sputn}, {0x14252F958, Setstate}, {0x15B961218, Setstate}, {0x14252FA48, No}, {0x15B961280, No}, {0x14252F7C0, Unmake}, {0x14252F7C8, Unmake}, {0x14252F7D0, Unmake}, {0x15B9610D8, Unmake}, {0x15B961118, Unmake}, {0x15B9611C8, Unmake}, {0x14252F928, Unmake}, {0x15B9610E0, Unmake},
-    {0x14252F9E8, ForwardSputn}, {0x15B961248, ForwardSputn}, {0x14252F418, LocalTime}, {0x15B960B20, LocalTime}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
+    {0x14252F9E8, ForwardSputn}, {0x15B961248, ForwardSputn}, {0x14252F418, LocalTime}, {0x15B960B20, LocalTime}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1A8, MakeMutex}, {0x15B9609B0, MakeMutex}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
 std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: the state's import, or the one the layer was built from
 
 void ReadRuntimeSlots(const char* image) {
@@ -607,44 +656,8 @@ void ReadRuntimeSlots(const char* image) {
     if (pread(exe, &built, sizeof built, off_t(r.slot - kImageBase)) != ssize_t(sizeof built)) Die("the image lacks an import slot", r.slot);
     g_runtime[built] = g_runtime[At<uint64_t>(r.slot)] = r.model;
   }
+  g_runtime[kSetw] = SetWidth;
   close(exe);
-}
-
-// ---- the sound (docs/ports/pes-port-MatchAudio.md): PES's sound listener reads the match's event records, which are taken as they are made ----
-
-constexpr uint64_t kEventBytes = 0x320, kEventPayload = 0x14;  // what 0x140A3DC40 records: its kind, then the payload the sound reads
-constexpr uint32_t kEventStatus = 0, kEventTouch = 7, kEventBounce = 9, kEventRestartReady = 16, kEventFoul = 30;
-constexpr uint32_t kEventContact = 5, kEventFall = 15, kEventSliding = 28;  // names at 0x1434A6250
-constexpr uint64_t kTouchKind = 0x00, kTouchSide = 0x04, kTouchRestart = 0x1C, kTouchPart = 0x20, kTouchFoot = 0x24, kTouchObject = 0x38,
-                   kTouchVelocityBefore = 0x5C, kFoulKindAt = 0x18, kFoulJudgeAt = 0x1C;
-constexpr float kVelocityUnit_ms = 0.0625f;  // of the int16 velocity 0x140A6CBD0 unpacks
-constexpr uint64_t kStateOwner = 0x268, kStateBlock = 0x10, kStateHead = 8, kRestartKind = 0x1554, kStatusKind = 0x1574, kPeriod = 0x1168;
-constexpr uint64_t kBallSampleStride = 0x28;  // the predicted path's samples, a logic frame apart
-constexpr float kFramesPerSecond = 54.0f, kKmhPerMs = 3.6f;
-
-struct Events {
-  uint32_t touches = 0, bounce = 0, restart_ready = 0, status = 0, fell = 0, slid = 0, jostled = 0;
-  uint8_t touch[pes::kSoundTouches][kTouchVelocityBefore + 6] = {};
-  int32_t foul_kind = 0, foul_judge = 0;
-} g_events;  // of the frame being run
-
-void KeepEvent(uint64_t record) {
-  uint32_t kind;
-  std::memcpy(&kind, reinterpret_cast<const void*>(record), sizeof kind);
-  const uint8_t* payload = reinterpret_cast<const uint8_t*>(record + kEventPayload);
-  static_assert(kEventPayload + sizeof Events::touch[0] <= kEventBytes);
-  if (kind == kEventTouch && g_events.touches < uint32_t(pes::kSoundTouches))
-    std::memcpy(g_events.touch[g_events.touches++], payload, sizeof g_events.touch[0]);
-  else if (kind == kEventBounce) g_events.bounce = 1;
-  else if (kind == kEventRestartReady) g_events.restart_ready = 1;
-  else if (kind == kEventStatus) g_events.status = 1;
-  else if (kind == kEventFall) g_events.fell = 1;
-  else if (kind == kEventSliding) g_events.slid = 1;
-  else if (kind == kEventContact) g_events.jostled = 1;
-  else if (kind == kEventFoul) {
-    std::memcpy(&g_events.foul_kind, payload + kFoulKindAt, 4);
-    std::memcpy(&g_events.foul_judge, payload + kFoulJudgeAt, 4);
-  }
 }
 
 // Listeners of the frame that talk to the system and hold no part of the match: online client.
@@ -663,15 +676,22 @@ void __wrap_free(PesState& s) __asm__("__wrap__Z20pes_native_heap_freeR8PesState
 void __real_pose(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
 void __real_pose_now(PesState& s) __asm__("__real__Z16pes_fn_14195D080R8PesState");
 void __wrap_pose_now(PesState& s) __asm__("__wrap__Z16pes_fn_14195D080R8PesState");
-void __real_rec(PesState& s) __asm__("__real__Z16pes_fn_140A3DC40R8PesState");
-void __wrap_rec(PesState& s) __asm__("__wrap__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
+void __real_region_free(PesState& s) __asm__("__real__Z16pes_fn_14038E6F0R8PesState");
+void __wrap_region_free(PesState& s) __asm__("__wrap__Z16pes_fn_14038E6F0R8PesState");
 void __real_file(PesState& s) __asm__("__real__Z16pes_fn_1414A8790R8PesState");
 void __wrap_file(PesState& s) __asm__("__wrap__Z16pes_fn_1414A8790R8PesState");
 void __real_anime(PesState& s) __asm__("__real__Z27pes_service_anime_singletonR8PesState");
 void __wrap_anime(PesState& s) __asm__("__wrap__Z27pes_service_anime_singletonR8PesState");
 void __wrap_op_create(PesState& s) __asm__("__wrap__Z24pes_service_fs_op_createR8PesState");
 void __wrap_op_destroy(PesState& s) __asm__("__wrap__Z25pes_service_fs_op_destroyR8PesState");
+}
+
+// sys::PreReadStadium takes another stadium (this, number): PES gives back the old stadium's pack to CRI's file system and opens the new one's. Here the
+// files of every stadium's pack are at hand from the start (PesVfs), so only the number is left to do. 0x45: PES's own exception.
+void pes_fn_1414A8420(PesState& s) {
+  constexpr uint32_t kKeeps = 0x45;
+  if (const uint32_t stadium = uint32_t(s.gpr[RDX]); stadium != kKeeps) s.wr(s.gpr[RCX] + kStadiumId, stadium, 4);
 }
 
 // PES's menus are not here, so this program gives their answers, in the place of the mode controller (a listener of the frame): it hears what the
@@ -681,7 +701,10 @@ void __wrap_op_destroy(PesState& s) __asm__("__wrap__Z25pes_service_fs_op_destro
 // the instructions, not seen in a run yet.
 constexpr uint64_t kModeController = 0x14149B870, kMessageData = 0x10, kContextQueue = 8;
 constexpr uint32_t kTick = 2, kRelayed = 0x1060001;
-constexpr struct { uint32_t asked, answer; } kMenuAnswers[] = {{0x105001C, 0x105001E}, {0x105001F, 0x1050020}, {0x105002B, 0x105002F}};
+constexpr struct { uint32_t asked, answer; } kMenuAnswers[] = {{0x105001C, 0x105001E}, {0x105001F, 0x1050020}};
+constexpr uint32_t kWhoKicks = 0x105002B, kKickersChosen = 0x105002F;  // before a shoot-out, asked without the relay; the order stays the game plan's.
+// Between kicks PES sends the word again; an answer then would choose anew and leave one man a side.
+constexpr uint8_t kShootOut = 0x14;  // the owner's state that waits for it
 std::vector<uint32_t> g_answers;
 constexpr uint64_t kNoText_bytes = 1, kPlanChoice_bytes = 0x10;  // the end of an empty text; what 0x1050012 carries: who opened the plan, and where
 // Sends messages whose data are zeros from inside a listener's call, as PES's listeners do: into the queue of the context they are called with.
@@ -699,17 +722,22 @@ void SendFrom(PesState& s, uint64_t context, const std::vector<uint32_t>& messag
 }
 void ModeController(PesState& s) {  // (listener, context, message)
   const uint64_t context = s.gpr[RDX], message = s.gpr[8];
-  if (At<uint32_t>(message) == kRelayed) {
+  const uint32_t word = At<uint32_t>(message);
+  if (word == kRelayed)
     for (const auto& a : kMenuAnswers)
       if (At<uint32_t>(message + kMessageData) == a.asked) g_answers.push_back(a.answer);
-  } else if (At<uint32_t>(message) == kTick) {
+  if (word == kWhoKicks && At<uint8_t>(At<uint64_t>(kMatchOwner) + kOwnerState) == kShootOut) g_answers.push_back(kKickersChosen);
+  if (word == kTick) {
     SendFrom(s, context, std::exchange(g_answers, {}));
     SendFrom(s, context, CoachMessages(), kPlanChoice_bytes);
   }
   s.gpr[RAX] = 0;
 }
-// PES's sound is not here either (Godot plays it). Before the walk-out the owner tells it to load the match's sounds (0x10B0001) and waits until it
+bool g_listens = true;
+// The answer for PES's sound listener where it cannot run: a state saved while it did not has missed the match that stands. Before the walk-out the owner tells it to load the match's sounds (0x10B0001) and waits until it
 // says they are there (0x10B0002, 0x14147F3D0).
+constexpr uint64_t kSoundLoad = 0x141485170;  // a step of PES's thread that loads the cue sheets (0x14148DC30)
+constexpr uint64_t kSoundTick = 0x1414814E0;  // PES's main loop calls it once a frame (0x1403FF860): it opens the cue sheets asked for, and sets levels
 constexpr uint64_t kSound = 0x14147F6D0;
 constexpr uint32_t kLoadSounds = 0x10B0001, kSoundsLoaded = 0x10B0002;
 void Sound(PesState& s) {  // (listener, context, message)
@@ -737,8 +765,12 @@ PesDispatch Known(uint64_t va) {
 #ifdef PES_EMULATE
   if (const auto stand_in = PesStandIn ? PesStandIn(va) : nullptr) return {stand_in};
 #endif
+  if (const auto math = NetMath(va)) return {math};
+#ifdef PES_EMULATE
+  if (const auto light = LightService(va)) return {light};
+#endif
   if (va == kModeController) return {ModeController};
-  if (va == kSound) return {Sound};
+  if (va == kSound && !g_listens) return {Sound};
   for (uint64_t skipped : kSkippedListeners)
     if (va == skipped) return {ReturnZero};
 #ifdef PES_EMULATE  // PES_FORGET=ADDRESS: the emulator's own check, functions from there on count as missing
@@ -757,8 +789,12 @@ PesDispatch __wrap_lookup(uint64_t va) {
   if (va >= kPesCodeLow && va < kPesCodeHigh)  // elsewhere is a system call nobody models, or no address at all
     if (const auto f = PesEmulate(va, [](uint64_t a) { return Known(a).fn; })) return {f};
 #endif
-  std::fprintf(stderr, "pes_match: frame %d reaches a function the layer does not hold, from pes_match+%#tx (nm -n names it)\n", g_frame,
+  std::fprintf(stderr, "pes_match: frame %d reaches a function the layer does not hold, from pes_match+%#tx (nm -n names it); PES's calls so far:", g_frame,
                static_cast<const char*>(__builtin_return_address(0)) - &__executable_start);
+  int shown = 0;
+  for (uint64_t at = g_state.gpr[RSP]; shown < 6 && at < At<uint64_t>(g_state.gs_base + kTebStackBase); at += 8)  // what looks like return addresses
+    if (const uint64_t from = At<uint64_t>(at); from >= kPesCodeLow && from < 0x142530000) std::fprintf(stderr, " %#llx", static_cast<unsigned long long>(from)), ++shown;
+  std::fprintf(stderr, "\n");
   Die("untranslated", va);
 }
 // A jump the caller's text calls missing: its target may have been translated after the caller.
@@ -768,6 +804,12 @@ void __wrap_alloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RDX], s.gpr[8])
 void __wrap_free(PesState& s) {
   g_heap.Free(s.gpr[RDX]);
   s.gpr[RAX] = 1;
+}
+// PES's own allocator, asked past the entries above: strings of the match's sounds come from them and are given back here. Its cache of free
+// blocks took them for its own, and the next match was the first to fall over it.
+void __wrap_region_free(PesState& s) {
+  if (Heap::Holds(s.gpr[RCX])) g_heap.Free(s.gpr[RCX]);
+  else __real_region_free(s);
 }
 // Both hand out the next buffer of a ring of poses, but only when the renderer has read it (its reader count at +0x2C is 0): 0x14195D010 waits
 // for that (the bodies), 0x14195D080 goes without (hands and faces). Godot reads a copy, so the count is taken to 0 first.
@@ -783,10 +825,6 @@ void __wrap_pose_now(PesState& s) {
   ReleasePose(s);
   __real_pose_now(s);
 }
-void __wrap_rec(PesState& s) {
-  KeepEvent(s.gpr[RDX]);
-  __real_rec(s);
-}
 // Functions whose body the packer hides behind a check outside PES's image. That check is not run: what the function does is written out here. The
 // library's functions are weak symbols, so these stand in for them everywhere.
 // 0x14195C270 copies two arrays into a packet for PES's renderer and returns. The renderer is not here and its allocator answers "no memory"
@@ -798,12 +836,21 @@ void pes_fn_141978560(PesState& s) { s.gpr[RAX] = 0; }
 // 0x141AE8590, asked in the same place: are the eight lists of cobra::And::AnimManager empty? Two hold the one entry they had when the state was captured,
 // and nobody here takes it out (which step of PES's does is open).
 void pes_fn_141AE8590(PesState& s) { s.gpr[RAX] = 1; }
-// 0x1422EE878 (CRI Atom) lets the middleware work until a bank's last sound has ended, before the bank is given back. PES's sounds are played by Godot.
-void pes_fn_1422EE878(PesState& s) {}
-// 0x141B34AD0 turns PES's clock into milliseconds. The match's random numbers start from it (0x1404357E0, 0x140441FC0), so in PES no two matches are the
-// same. The layer's clock stands still; this answers with the computer's, one value a run, or with the one asked for.
+// 0x141489930 hands the middleware the ears, the camera's place and direction, once a frame (0x14143BDB0). Godot has its own.
+void pes_fn_141489930(PesState& s) {}
+// PES's clock, in ticks of 0.1 us (0x141B34AD0 makes milliseconds of them): the time of the match's frames, so that a run repeats. Its timers wait by
+// it, the crowd's cheer 250 ms after a goal among them.
+constexpr uint64_t kClockTicksPerS = 10'000'000, kClockFramesPerS = 60;
+void pes_fn_141B34A30(PesState& s) { s.gpr[RAX] = uint64_t(g_frame) * kClockTicksPerS / kClockFramesPerS; }
+// The match's random numbers start from the clock's milliseconds in these two calls (0x1404357E0, 0x140441FC0), so in PES no two matches are the same. Here they start from the
+// computer's clock, one value a run, or from the one asked for.
 uint64_t g_seed = 0;
-void pes_fn_141B34AD0(PesState& s) { s.gpr[RAX] = g_seed; }
+constexpr uint64_t kSeedReturns[] = {0x14043581A, 0x1404422A7};
+void pes_generated_141B34AD0(PesState& s);
+void pes_fn_141B34AD0(PesState& s) {
+  if (std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) != std::end(kSeedReturns)) s.gpr[RAX] = g_seed;
+  else pes_generated_141B34AD0(s);
+}
 void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);
@@ -865,6 +912,12 @@ void Run(const Call& call) {
   if (g_state.gpr[RSP] != rsp) Die("a call returned with another stack pointer", call.va);
 }
 
+// From the kick-off's state to the last one before a match is taken down (0x15): there its owner takes kLeaveMatch.
+bool MatchRuns() {
+  constexpr uint8_t kPlay = 0x10, kDown = 0x15;
+  const uint64_t owner = At<uint64_t>(kMatchOwner);
+  return owner && At<uint8_t>(owner + kOwnerState) >= kPlay && At<uint8_t>(owner + kOwnerState) < kDown;
+}
 constexpr uint32_t kLeaveMatch = 0x1050005;  // what the menus send when a match is over for them: its owner takes it down
 
 uint64_t CallPes(uint64_t va, std::initializer_list<uint64_t> arguments) {  // of integer arguments, at most four
@@ -894,7 +947,6 @@ constexpr uint32_t kCrestsThere = 5;
 constexpr uint64_t kSettings = 0x58;  // of the data slot
 
 // The owner's state 0x13 is the break between two periods; in its step 2 the scene runs behind the menu until somebody presses "continue".
-constexpr uint64_t kOwnerState = 0x28, kOwnerStep = 0x29, kOwnerCommand = 0x2C;
 constexpr uint8_t kBreak = 0x13, kBreakWaits = 2, kContinue = 1;
 constexpr int kBreakShown_frames = 10 * 60;  // provisional: ours, until a key does it
 
@@ -915,6 +967,20 @@ void StopMovies() {
     *reinterpret_cast<uint32_t*>(impl + kPlayerRequests) = 0;
     *reinterpret_cast<uint8_t*>(impl + kPlayerStatus) = kPlayerStopped;
   }
+}
+
+// A button during the walk-in: its scenes' player (0x141F59380) sees this byte at its next step and ends them all, once everything is loaded and as
+// long as PES lets them be skipped.
+// False: PES still loads the match, and the button waits.
+bool SkipWalkIn() {
+  constexpr uint8_t kWalkIn = 0x0E, kWalkInRuns = 7;
+  constexpr uint64_t kScenes = 0x18F38, kSkipPressed = 0x56;
+  const uint64_t owner = At<uint64_t>(kMatchOwner);
+  if (!owner || At<uint8_t>(owner + kOwnerState) < kWalkIn) return false;
+  if (At<uint8_t>(owner + kOwnerState) > kWalkIn) return true;
+  if (At<uint8_t>(owner + kOwnerStep) < kWalkInRuns) return false;
+  if (const uint64_t scenes = At<uint64_t>(owner + kScenes)) *reinterpret_cast<uint8_t*>(scenes + kSkipPressed) = 1;
+  return true;
 }
 
 void PressContinue() {
@@ -966,7 +1032,10 @@ void Save() {
   std::fclose(maps), close(mem), close(ctx);
   FILE* heap = std::fopen((to + "/heap.txt").c_str(), "w");
   FILE* start = std::fopen((to + "/start.txt").c_str(), "w");
-  if (!heap || !start) Die("the state cannot be written");
+  FILE* sounds = g_listens ? std::fopen((to + "/sounds.txt").c_str(), "w") : nullptr;
+  if (!heap || !start || !sounds) Die("the state cannot be written");
+  WriteSounds(sounds);
+  std::fclose(sounds);
   g_heap.Write(heap);
   std::fprintf(start, "frame %x\nseed %llx\n", g_frame, static_cast<unsigned long long>(g_seed));
   for (uint64_t fade : g_fades) std::fprintf(start, "tick %llx\n", static_cast<unsigned long long>(fade));
@@ -1159,50 +1228,11 @@ void ReadPeople(const pes::MatchFrame& frame, pes::MatchPeople& out) {
 
 uint64_t Ball() {
   const uint64_t match = At<uint64_t>(kMatchSlot), listener = match ? At<uint64_t>(match + kMatchCameraListener) : 0;
-  if (!listener) return 0;
-  for (uint64_t at = listener; at < listener + kListenerReferences_bytes; at += sizeof(uint64_t))
-    if (At<uint64_t>(at) == kBallReferenceVtable) {
-      const uint64_t copy = At<uint64_t>(at + kReferenceRecord);
-      if (copy && At<uint64_t>(copy) != kBallVtable) Die("the ball's record is none", copy);
-      return copy ? At<uint64_t>(copy + kBallData) : 0;
-    }
-  return 0;
-}
-
-void ReadSound(const pes::MatchFrame& frame, pes::MatchSound& out) {
-  out = {};
-  const uint64_t ball = Ball();  // the live one, also under a replay
-  auto sample = [&](uint64_t k, uint64_t axis) { return At<float>(ball + kBallPosition + kBallSampleStride * k + 4 * axis); };
-  const float speed = kKmhPerMs * kFramesPerSecond * std::hypot(sample(1, 0) - sample(0, 0), sample(1, 1) - sample(0, 1), sample(1, 2) - sample(0, 2));
-  for (uint32_t i = 0; i < g_events.touches; ++i) {
-    const uint8_t* p = g_events.touch[i];
-    auto word = [&](uint64_t at) {
-      int32_t v;
-      std::memcpy(&v, p + at, sizeof v);
-      return v;
-    };
-    pes::SoundTouch& t = out.touch[out.touches++];
-    t.kind = word(kTouchKind), t.side = word(kTouchSide), t.object = word(kTouchObject);
-    t.part = word(kTouchPart), t.foot = word(kTouchFoot), t.restart = word(kTouchRestart);
-    int16_t v[3];
-    std::memcpy(v, p + kTouchVelocityBefore, sizeof v);
-    t.prev_kmh = kKmhPerMs * kVelocityUnit_ms * std::hypot(float(v[0]), float(v[1]), float(v[2]));
-    t.speed_kmh = speed;
-    if (t.side < 0 || t.side > 1) continue;
-    float best = 1e30f;
-    for (int m = t.side * 11; m < t.side * 11 + 11; ++m) {
-      const float d = std::hypot(frame.men[m].position[0] - frame.ball[0], frame.men[m].position[2] - frame.ball[2]);
-      if (frame.men[m].present && d < best) best = d, t.keeper = m % 11 == 0;
-    }
-  }
-  // 0x1414562E0: a bounce's strength is the upward speed the ball's path leaves it with.
-  if (g_events.bounce) out.bounce_kmh = std::max(0.0f, kKmhPerMs * kFramesPerSecond * (sample(2, 1) - sample(1, 1)));
-  const uint64_t state = At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kStateOwner) + kStateBlock) + kStateHead;
-  out.restart_ready = g_events.restart_ready, out.status_changed = g_events.status;
-  out.fell = g_events.fell, out.slid = g_events.slid, out.jostled = g_events.jostled;
-  out.status = At<int32_t>(state + kStatusKind), out.restart = At<int32_t>(state + kRestartKind), out.period = At<int32_t>(state + kPeriod);
-  out.foul_kind = g_events.foul_kind, out.foul_judge = g_events.foul_judge;
-  g_events.touches = g_events.bounce = g_events.restart_ready = g_events.status = g_events.fell = g_events.slid = g_events.jostled = 0;
+  const uint64_t world = listener ? At<uint64_t>(listener + kListenerWorld) : 0, reference = world + kWorldBall;
+  if (!world || At<uint64_t>(reference) != kBallReferenceVtable) return 0;
+  const uint64_t copy = At<uint64_t>(reference + kReferenceRecord);
+  if (copy && At<uint64_t>(copy) != kBallVtable) Die("the ball's record is none", copy);
+  return copy ? At<uint64_t>(copy + kBallData) : 0;
 }
 
 // The set of a ring of poses that was finished last, `back` sets before the next one to be written.
@@ -1278,6 +1308,7 @@ void ReadScene(pes::MatchFrame& frame) {
   if (!scene && owner) scene = At<uint64_t>(owner + kOwnerEntrance);
   const uint64_t main = scene ? At<uint64_t>(scene + kSceneMain) : 0;
   ReadObjects(main, frame);
+  ReadNets(frame.nets);
   if (!main) return;
   bool taken[pes::kMatchMen] = {};
   for (const bool of_the_match : {true, false})
@@ -1360,8 +1391,26 @@ bool MatchStands() {
   return state >= kEntrance && state < kTakesDown && match && Ball() && At<uint64_t>(kMenSlots);
 }
 
+// What PES's sound has done since the last frame; what this one has no room for waits for the next.
+void TellSound(pes::MatchCues& cues) {
+  const auto put = [](const std::string& from, auto& to) {
+    if (from.size() < sizeof to) std::strcpy(to, from.c_str());
+    else std::fprintf(stderr, "pes_match: frame %d: too long for the frame: %s\n", g_frame, from.c_str()), to[0] = 0;
+  };
+  std::deque<SoundEvent>& events = SoundEvents();
+  for (cues.count = 0; cues.count < pes::MatchCues::kMost && !events.empty(); events.pop_front()) {
+    const SoundEvent& from = events.front();
+    pes::MatchCue& to = cues.cue[cues.count++] = {.handle = from.handle, .value = from.volume, .ms = from.ms, .kind = pes::MatchCue::Kind(from.kind)};
+    put(from.name, to.name);
+    for (size_t i = 0; i < from.labels.size() && i < std::size(to.label); ++i) put(from.labels[i].second, to.label[i]);
+  }
+  cues.banks = 0;
+  for (const std::string& bank : OpenSoundBanks())
+    if (cues.banks < pes::MatchCues::kBanks) put(bank, cues.bank[cues.banks++]);
+}
+
 void Send(int number) {
-  static pes::MatchFrame frame;
+  static pes::MatchFrame frame{.magic = pes::kMatchFrameMagic};
   if (!MatchStands()) return;
   frame.number = uint32_t(number);
   frame.objects.no_stadium = frame.objects.count = 0;
@@ -1370,12 +1419,13 @@ void Send(int number) {
   ReadCoachBoard(frame.coach);
   ReadPopups(frame.popups);
   ReadDebug(g_files.Report(), frame.debug);
+  g_files.TellCuts(frame.cuts);
+  TellSound(frame.cues);
   const uint64_t replay = ReplayOnScreen();
   // The replay's view is up one frame before its camera and people hold a picture; PES's wipe covers that frame. The last one stays.
   if (replay && !At<uint64_t>(At<uint64_t>(replay + kReplayMen) + kReplayManBones)) {
     frame.camera.moved = 1;
     frame.camera.kept = KeptPicture();
-    ReadSound(frame, frame.sound);
     return Write(frame);
   }
   if (replay) {
@@ -1402,7 +1452,6 @@ void Send(int number) {
   }
   ReadPeople(frame, frame.people);
   ReadCamera(frame.camera);
-  ReadSound(frame, frame.sound);
   Write(frame);
 }
 
@@ -1416,19 +1465,36 @@ void OnFault(int sig, siginfo_t* info, void*) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  constexpr int kNoMatch = 3;  // what --teams exits with for such a state
   uint32_t home = 0, away = 0;
   int plain = argc;  // the arguments before the first option
   std::optional<uint64_t> seed;
+  bool list = false, one_match = false;
+  MatchSettings settings;
+  const std::pair<std::string_view, std::optional<uint32_t>*> wishes[] = {
+      {"--minutes", &settings.minutes}, {"--extra-time", &settings.extra_time}, {"--shoot-out", &settings.shoot_out}, {"--stadium", &settings.stadium},
+      {"--night", &settings.night},     {"--weather", &settings.weather},       {"--home-kit", &settings.home_kit},   {"--away-kit", &settings.away_kit}};
   for (int i = 1; i < argc; ++i) {
     const std::string_view option = argv[i];
-    if (option != "--home" && option != "--away" && option != "--seed") continue;
+    if (option == "--one-match") {
+      one_match = true, plain = std::min(plain, i);
+      continue;
+    }
+    if (option == "--teams") {
+      list = true, plain = std::min(plain, i);
+      continue;
+    }
+    const auto wish = std::find_if(std::begin(wishes), std::end(wishes), [&](const auto& w) { return w.first == option; });
+    if (option != "--home" && option != "--away" && option != "--seed" && wish == std::end(wishes)) continue;
     plain = std::min(plain, i);
     if (++i == argc) break;
     const uint64_t value = std::strtoull(argv[i], nullptr, 10);
-    if (option == "--seed") seed = value;
+    if (wish != std::end(wishes)) *wish->second = uint32_t(value);
+    else if (option == "--seed") seed = value;
     else (option == "--home" ? home : away) = uint32_t(value);
   }
-  if ((plain != 3 && plain != 4) || !home != !away) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--home TEAM --away TEAM] [--seed N]");
+  if ((plain != 3 && plain != 4) || !home != !away) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --home TEAM --away TEAM] [--seed N] [--one-match]\n"
+        "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--night 0|1] [--weather 0|1|2] [--home-kit N] [--away-kit N]");
   if (const int now = personality(0xFFFFFFFF); !(now & ADDR_NO_RANDOMIZE)) {  // a fixed layout: this program never lands on the state's ranges
     if (personality((unsigned long)(now) | ADDR_NO_RANDOMIZE) == -1) Die("cannot fix the address layout");
     execv("/proc/self/exe", argv);
@@ -1448,7 +1514,14 @@ int main(int argc, char** argv) {
   if (FILE* heap = std::fopen((dir + "/heap.txt").c_str(), "r")) {
     g_heap.Read(heap);
     std::fclose(heap);
+    g_listens = false;  // a state of this program's: with its sounds only if they ran
   }
+  if (FILE* sounds = std::fopen((dir + "/sounds.txt").c_str(), "r")) {
+    ReadSounds(sounds);
+    std::fclose(sounds);
+    g_listens = true;
+  }
+  if (list) return ListTeams(), NoMatchStands() ? kNoMatch : 0;
   ReadRuntimeSlots(argv[2]);
   if (plain == 4) {  // a layer without the scenes' functions plays on without their files
     if (__real_lookup(kSceneCameraKey).fn) g_files.Mount(argv[3]);
@@ -1505,10 +1578,13 @@ int main(int argc, char** argv) {
   const Call whole_frame = {kKernelFrame, g_start.gpr[RBX], g_start.gpr[RDI]};  // its two arguments, which it held there when it called the graph
   Call frame = g_frame ? whole_frame : Call{kGraphRun, graph, g_start.gpr[RDX]};  // the capture was taken inside a frame, a saved state after one
   bool teams_wait = home != 0;
+  bool leaving = false, skip = false, left = false;
+  if (!teams_wait && NoMatchStands()) Die("no match runs in this state: name two teams with --home and --away");
   if (teams_wait && !NoMatchStands()) g_answers.push_back(kLeaveMatch);
   for (++g_frame;; ++g_frame) {
     alarm(kFrameLimit_s);
     SetPopupFrame(g_frame);
+    SetSoundFrame(g_frame);
     const auto began = std::chrono::steady_clock::now();
     for (const Later& l : later)
       if (l.frame == g_frame) std::memcpy(reinterpret_cast<void*>(l.va), &l.value, sizeof l.value);
@@ -1517,9 +1593,19 @@ int main(int argc, char** argv) {
     for (const Repeated& r : repeated)
       if (r.first <= g_frame && g_frame <= r.last) Run(r.call);
     ReadCoach(g_frame);
+    if (const auto next = AskedMatch()) home = next->home, away = next->away, teams_wait = home != 0, leaving = true, left = !teams_wait;
+    if (one_match && left && NoMatchStands()) {  // the order "leave" is carried out; without the option the program waits for another match
+      std::fprintf(stderr, "pes_match: frame %d: the match is taken down\n", g_frame);
+      std::_Exit(0);
+    }
+    skip |= AskedSkip();
+    if (skip) skip = !SkipWalkIn();
+    if (leaving) SkipWalkIn();  // PES leaves a match from its kick-off on
+    if (leaving && MatchRuns()) g_answers.push_back(kLeaveMatch);
+    leaving = leaving && !MatchRuns() && !NoMatchStands();
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
     if (teams_wait && NoMatchStands()) {
-      if (!PutTeams(CallPes, home, away)) Die("the install lacks a team, or both");
+      if (!PutTeams(CallPes, home, away, settings)) Die("the install lacks a team, or both");
       StartMatch(CallPes);
       teams_wait = false;
     }
@@ -1528,8 +1614,17 @@ int main(int argc, char** argv) {
     ReadFiles();
     const uint32_t alone = 0;
     std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
+#ifdef PES_EMULATE
+    if (const char* dir = std::getenv("PES_LIGHT")) {
+      CallPes(0x1416F0750, {});
+      SolveLight(g_state, dir);
+      return 0;
+    }
+#endif
     Run(frame);
     frame = whole_frame;
+    StepNets(g_state, kFadeStep_s);
+    if (g_listens) TellMarks(CallPes), Run({kSoundLoad, 0, 0}), Run({kSoundTick, 0, 0});
     PressContinue();
     Save();
     g_frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();

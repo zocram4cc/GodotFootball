@@ -1,6 +1,7 @@
 #pragma once
 
 #include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/texture.hpp>
 #include <string>
@@ -18,8 +19,17 @@ std::vector<Ref<Image>> LoadPesImages(const pes::PesVfs& vfs, const std::string&
                                       PesTextureKind* kind);
 // A 2D ftex as one Image; null with a reason for layered textures or failures.
 Ref<Image> LoadPesImage(const pes::PesVfs& vfs, const std::string& path, std::string* error);
-// The matching Godot texture: ImageTexture, Cubemap or Texture2DArray.
+// The matching Godot texture: ImageTexture, Cubemap or Texture2DArray. As long as somebody holds it, everybody who asks for the path gets the same one:
+// eleven men wear one kit. Nobody may change it.
 Ref<Texture> LoadPesTexture(const pes::PesVfs& vfs, const std::string& path, std::string* error);
+// The same for a 2D one, with what its alpha holds (0 to 255).
+struct PesPicture {
+  Ref<ImageTexture> gpu;  // null with a reason
+  int minAlpha = 0, maxAlpha = 0;
+};
+PesPicture LoadPesPicture(const pes::PesVfs& vfs, const std::string& path, std::string* error);
+// A 2D ftex unpacked to RGBA8, its first level alone.
+Ref<Image> LoadPesPixels(const pes::PesVfs& vfs, const std::string& path, std::string* error);
 
 // Gives a material drawn with pes_light.gdshaderinc its row of PES's preset table (MatParamIndex_0).
 void SetMaterialPreset(const pes::PesVfs& vfs, ShaderMaterial* material, int index);

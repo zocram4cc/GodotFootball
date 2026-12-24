@@ -69,7 +69,7 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 	if err != OK:
 		return err
 	# The last one holds the titles before the match (match card, commentators, line-ups); it is read when the first of them comes.
-	_popups.setup(_hud, of, [[LICENCE % [LICENCES[licence], ""], layout], [general, general_layout], [LICENCE % [shared, "Enter"], layout]])
+	_popups.setup(_hud, of, [[LICENCE % [LICENCES[licence], ""], layout], [general, general_layout], [LICENCE % [shared, "Enter"], layout], [LICENCE % [shared, "Pk"], layout]])
 	_hud.play(SCORE, "title_pes")
 	_hud.play(SCORE, "scoreTime_losstime_off")
 	_hud.play(SCORE, "scoreTime_aggregate_off")
@@ -143,11 +143,12 @@ func _update_side(i: int, side: Dictionary) -> void:
 func _update_plate(place: int, team: int, sides: Array) -> void:
 	var plate := PLATES[place]
 	var side: Dictionary = sides[team]
-	if _shown.get(plate + "team") != team:
-		_shown[plate + "team"] = team
+	var number_of_team: int = _match.man_id(team * MEN / SIDES.size()) / TEAM_ID_FACTOR
+	if _shown.get(plate + "team") != number_of_team:
+		_shown[plate + "team"] = number_of_team
 		_shown.erase(plate + "level")
 		_shown.erase(plate + "tactics")
-		_hud.set_picture(plate, "emblem", CREST % (_match.man_id(team * MEN / SIDES.size()) / TEAM_ID_FACTOR))
+		_hud.set_picture(plate, "emblem", CREST % number_of_team)
 	_show(plate, side["plate_shown"])
 	var number: int = side["man_number"]
 	_hud.set_text(plate, "uniformNumber", str(number) if number >= 0 else "", CENTRE, PLATE_TEXT_SCALE)

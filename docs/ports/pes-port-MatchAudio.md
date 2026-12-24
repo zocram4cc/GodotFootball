@@ -121,3 +121,79 @@ some with silence only: the first that gives a wave plays.
 
 The frame grew (`MatchSound`), so a recording made before this has the wrong size: record again with `pes_match STATE IMAGE | head -c ... > FILE` and
 set `PES_REC`, `PES_FRAME_BYTES` (18300 here). `--sound-log` prints `SOUND frame F cue C waves N drawn D`.
+
+## PES's own decisions (24-12-26)
+
+PES's sound listener `0x14147F6D0` runs in the match: it loads its parts and banks, walks its own trees (`su`, `se`, `ch`, `sa`, `rc`) each frame, and starts, turns and
+stops its cues. `apps/pes_match_sound.*` stands below it in the place of PES's voices and CRI ADX2, and hands every start, stop and level on (`SoundEvents()`).
+
+**What drives it (C).** Two things outside the match's frame, which `pes_match` does once a frame: PES's main loop calls the sound system's update `0x1414814E0`, and
+a thread (`0x14148DC30`) opens the cue sheets asked for, one step (`0x141485170`) every 20 ms. Without them the sheets of the old match were closed and none opened, so every
+start failed with `0x80000110` ("no such cue in an open sheet", `0x141B7EE70`).
+
+**The open sheets (C, 28 in the capture).** A list at `*0x1437F1820`, walked by the word `+8` (the newest first). A node: CRI's object `+0x18` (its bytes `+0x18`, its name at
+`*+0x1F0`), a mask `+0x28` (1 commentary, 2 chants, 0xFFF8 and more the rest), a number `+0x2E`. A cue is looked for by name in the sheets whose mask meets the order's.
+
+**An order (C where not marked).** `0x141B746F0(order, u64* handle)`, 0 when it plays; the handle is written behind the second argument, 0 on a failure.
+
+| at | what |
+|---|---|
+| `+0x00` | the cue's name |
+| `+0x08`, byte `+0x2C` | pairs selector, label, and how many: `Match_Cheer=Normal`, `Match_Chant=Normal`, `Country=Country_231`; they choose among a cue's tracks |
+| `+0x10` | a tag for calls to a group |
+| `+0x14` | the cue by number, when bit 0 of `+0x30` is set; no order seen does |
+| `+0x18` | fade in, ms |
+| `+0x1C` | where in the cue it begins, ms (INF: CRI's start time, parameter 0x76) |
+| `+0x20` | a number for the player, INF its voice pool: 5 the bed, 6 the two crowds, 0 else |
+| `+0x24` | a float, handed on when above 0; 0 in all orders seen |
+| `+0x28`, `+0x2E` | the kind (0: a cue by name), the mask of sheets |
+
+There is no volume in it. The level comes later by handle.
+
+**A handle.** Bits 0 to 15 the voice, 16 to 47 a running number (kept at `0x1437F1844`), bit 48. Calls by handle go through `0x141B7FDC0(what, id, argument)`, where the id can
+also be -1 (all), bit 49 (a cue: sheet number in bits 32 to 47, cue number below; the cue's index in our voices) or bit 50 (a tag).
+
+| call | the application's | does |
+|---|---|---|
+| `0x141B7A450(id, ms)` | `0x1414813B0(id, ms, now)`, `0x1414813D0` for all | stops; ms -1 is without the cue's release (INF), 0 with it, else a fade |
+| `0x141B79330(id, &flags)` | `0x141480C10` "does it play?" | bit 0x100000, from the start to the end; an unknown handle is an error, which means no |
+| `0x141B7A3C0(id, volume, ms)` | `0x141481390` | level; not seen in a match yet |
+| `0x141B79C20(id, control)` | `0x1414811A0` | an AISAC control by name, value, ms |
+
+The answer to "does it play?" comes from the cue's `Length` in the sheet, in frames of the match, so a run repeats: 0xFFFFFFFF plays until it is stopped; 0 is a door to a cue of
+another sheet, whose length counts. Before that, PES asked again for what it believed not to be heard.
+
+**Controls seen (C).** `AISAC_Excite_Home`, `AISAC_Excite_Away` on the bed `SE_AMBIENT_NORM` and on the chant `SP_BASE_*`; `AISAC_ExciteControl_H` on `SE_H_AMBIENT_EXCITE`,
+`AISAC_ExciteControl_A` on `SE_A_AMBIENT_EXCITE`; 0 to 0.8 and between. PES sets them in every frame, `SoundEvents()` has the changes.
+
+**The conditions.** 99 functions, 24 bytes a row from `0x142952DA8`, called by `0x14144A190`. 20 of the 23 that were answered "not so" are PES's own again: their bodies had
+only been moved into the packed part (constants there are `xor`ed with a word of data) and translate like any other: possession, foul, own goal, powerful team and
+sixteen more. So a jump into the packed part does not mean that a function is hidden; `pushfq` on its way does. Behind the check are (RE-APPROX, `src/pes/guarded/sound.cpp`):
+
+| function | question | asked by | answer |
+|---|---|---|---|
+| `0x141467170` | `CheckDerbyId` | commentary | no |
+| `0x14147D6F0` | kinds 25 to 29 of a cup match | `CheckCompetitionKindEx` | no |
+| `0x141E56200` | something about a competition that is no league and no cup; matters for three qualifier kinds only | the same, `CheckPlayoffLeagueVariousData` | no |
+| `0x141E55E40`, `0x141E55E60` | two more about the competition | the choice of banks | no |
+
+The crowd, the chants, the stadium's speaker and the effects ask none of the first three with a kind they can change; the commentary does.
+
+**Also in the way, once:** `strtok_s`; the commentary's files in a folder `xxx` that stands for its language (the install has `eng`); the chant's name `0x141491440`; the
+middleware's ears `0x141489930`, left out; closing a sheet, where CRI waits for players of its own that play nothing here (`pes_match_sound.cpp`, at the end).
+A floating-point fault in the development build means that hidden code was run (it leaves MXCSR broken): `break pes_fn_15ABC3522`, the first `pes_fn_14...` below names it.
+
+**Saved states** hold what plays (`sounds.txt`): the sounds go on with their handles and come once more as starts. A state saved without the listener cannot be used.
+
+## The goal's cheer (solved 24-12-26)
+
+- **The conditions are 290, not 99.** The table goes on: rows of name, function, flag (24 bytes) between `0x142952000` and `0x142955600`; `CheckMatchEvent` is `0x141461860`.
+- **The crowd's part queues its cue (C).** `SU_12_A` chooses `SE_H_GL_01` or `SE_A_GL_01`; `0x14143F3A0` puts an order into the list of `0x14147FD40`, `0x14147FC20` asks each order
+  every tick, and this one waits 250 ms (`0x141444320`, timer `0x1414965B0`) before it starts the cue.
+- **The cause was our clock.** `0x141B34AD0` (clock to ms) answered the match's seed whatever it was asked. Now `0x141B34A30` counts the match's frames, and only the two calls that
+  start the random numbers get the seed. In the run the cheer starts 15 frames after the goal.
+- **`EC_GOAL_*` makes no sound. It is a timetable (C).** Each cue of `Event_Control.acb` is a track of waits (0x07D1, ms) and marks (0x04E3 with a number, 0x04E5 with a number and a
+  text). `EC_GOAL_Z0001`: 41 after 9 s, 42 after 18 s. CRI hands them to `0x14148D3D0` {text `+0x10`, playback `+0x18`, number `+0x20`}, `TellMarks` does it now; `0x1414405D0`
+  makes steps of them that `CheckSequenceData` reads. After 41 the chant begins (seen). After 42 the speaker's tree `SA_03` is walked, but nothing of it starts: OPEN.
+- **`CheckElapsedSecBackupEvent` (`0x141457410`)** is behind obfuscated code that can be run but not listed: a match from `idle_snd` reaches it now (0x15536D7C9 in the release build). It is
+  written out from one case asked of the emulator (RE-APPROX, `src/pes/guarded/sound.cpp`).

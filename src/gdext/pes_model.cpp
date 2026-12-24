@@ -2,6 +2,8 @@
 
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
+#include <godot_cpp/classes/json.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/shader.hpp>
@@ -10,6 +12,7 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
+#include <algorithm>
 #include <string_view>
 #include <unordered_map>
 
@@ -27,6 +30,12 @@ constexpr std::string_view FMDL_EXT = ".fmdl";
 constexpr const char* BLIN_SHADER = "res://shaders/pes_blin.gdshader";
 constexpr const char* CONSTANT_SHADER = "res://shaders/pes_constant.gdshader";
 constexpr const char* CONSTANT_BLEND_SHADER = "res://shaders/pes_constant_blend.gdshader";
+constexpr const char* GOAL_NET_SHADER = "res://shaders/pes_goalnet.gdshader";
+constexpr const char* PITCH_TECHNIQUE = "pes3DDF_Pitch2020";
+constexpr const char* BILL_ROLE = "Base_Tex_SRGB_1";
+constexpr const char* BILL_TECHNIQUE = "pes3DFW_Constant_SRGB_Bill";
+constexpr const char* GOAL_NET_PICTURE = "Asset/model/bg/common/goal/sourceimages/x_netPat00.png";
+constexpr const char* GLOSS_ROLE = "SpecularMap_Tex_LIN";
 constexpr const char* PITCH_SHADER = "res://shaders/pes_pitch.gdshader";
 constexpr const char* GGX_DECAL_SHADER = "res://shaders/pes_ggx_decal.gdshader";
 constexpr const char* BLIN_DECAL_SHADER = "res://shaders/pes_blin_decal.gdshader";
@@ -41,7 +50,9 @@ constexpr int NO_FACE = 0;  // static models have no face folder to fall back on
 // pitch lines and scratch); the other fox3DD* techniques still draw as Blin
 // until their disassembly is mapped (ponytail).
 const char* ShaderFor(const std::string& technique) {
-  if (technique == "pes3DDF_Pitch2020") return PITCH_SHADER;
+  if (technique == PITCH_TECHNIQUE) return PITCH_SHADER;
+  if (technique == BILL_TECHNIQUE) return "res://shaders/pes_bill.gdshader";
+  if (technique.starts_with("pes3DFW_Goalnet_Tess")) return GOAL_NET_SHADER;
   if (technique == "fox3DFW_ConstantSRGB_NDR_Solid" || technique == "fox3DFW_Constant_NDR") return CONSTANT_SHADER;
   if (technique == "fox3DDC_GGX") return GGX_DECAL_SHADER;
   if (technique == "fox3DDC_Blin") return BLIN_DECAL_SHADER;
@@ -87,13 +98,56 @@ class StaticBuild {
       if (name == PRESET_PARAM) SetMaterialPreset(vfs_, mat.ptr(), int(v.x));
     for (const auto& [role, ti] : fm.textures) {
       if (ti < 0 || ti >= int(m.textures.size())) continue;
+      if (fm.technique == BILL_TECHNIQUE && resolver_.Resolve(m.textures[ti]).empty()) continue;  // a name PES fills in: HangPictures
       const auto* t = Texture(m.textures[ti]);
       if (!t) continue;
       mat->set_shader_parameter(ToGd(role), t->tex);
       mat->set_shader_parameter(ToGd("has_" + role), true);
+      if (role == BILL_ROLE) mat->set_shader_parameter("pictures", Array::make(t->tex));  // a hoarding with a picture of its own
       if (role == BASE_ROLE) mat->set_shader_parameter("alpha_tested", t->hasAlpha);
     }
+    if (shaderPath == GOAL_NET_SHADER) PaintNet(mat);
     return mat;
+  }
+
+  // A hoarding's pictures and their times: "4cc_bill_left03_02" is entry 2 of side 2 in the pack's bill_anime.json.
+  void HangPictures(const Ref<ShaderMaterial>& mat, const String& member, const Dictionary& schedule, const std::string& folder) {
+    constexpr int kMostPictures = 16;  // pes_bill.gdshader's MOST_PICTURES
+    const char* const SIDES[] = {"_front", "_back", "_left", "_right"};
+    const PackedStringArray parts = member.get_basename().split("_");
+    const Array faces = schedule.get("faceData", Array()), animations = schedule.get("animations", Array());
+    for (int side = 0; side < 4 && side < int(faces.size()); ++side) {
+      if (!member.contains(SIDES[side]) || !String(parts[parts.size() - 1]).is_valid_int()) continue;
+      const Array pieces = Dictionary(faces[side]).get("data", Array());
+      const int64_t number = parts[parts.size() - 1].to_int();
+      if (number >= pieces.size()) return;
+      const Dictionary piece = pieces[number];
+      Array pictures;
+      for (const Variant& name : Array(piece.get("texList", Array()))) {
+        if (pictures.size() == kMostPictures) break;
+        std::string err;
+        const std::string file = FromGd(name) + "_bsm.ftex";
+        auto [it, fresh] = pictures_.try_emplace(file);
+        if (fresh) it->second = LoadPesTexture(vfs_, folder + file, &err);
+        if (it->second.is_valid()) pictures.push_back(it->second);
+      }
+      if (pictures.is_empty()) return;
+      mat->set_shader_parameter("picture_count", pictures.size());
+      mat->set_shader_parameter("pictures", pictures);
+      // An animation is how a picture comes and how it leaves. ponytail: of this install's the coming ones do not move, the leaving
+      // ones scroll evenly; PES knows more kinds (scale, fade, the other direction).
+      const Array used = piece.get("animeList", Array());
+      const int64_t animation = used.is_empty() ? -1 : int64_t(used[0]);
+      if (animation < 0 || animation >= animations.size() || Array(animations[animation]).size() != 2) return;
+      const Dictionary comes = Array(animations[animation])[0], leaves = Array(animations[animation])[1];
+      const Array keys = leaves.get("keys", Array());
+      const double leaves_s = leaves.get("animeTime", 0.0), stands_s = double(comes.get("animeTime", 0.0)) + double(piece.get("idleTime", 0.0));
+      if (stands_s <= 0) return;
+      mat->set_shader_parameter("stands_s", stands_s);
+      mat->set_shader_parameter("leaves_s", leaves_s);
+      if (!keys.is_empty()) mat->set_shader_parameter("leaves_by", Dictionary(keys[keys.size() - 1]).get("scroll", 0.0));
+      return;
+    }
   }
 
  private:
@@ -101,6 +155,24 @@ class StaticBuild {
     Ref<godot::Texture> tex;
     bool hasAlpha;
   };
+  // PES lays one of fifteen pictures over the whole net in place of the gloss map its model names (0x141A32A20).
+  // ponytail: always the first, as in the captured match (SceneGoalnetNode +0x1F0); the number would have to come with the frame.
+  void PaintNet(const Ref<ShaderMaterial>& mat) {
+    std::string err;
+    const auto file = vfs_.Read(GOAL_NET_PICTURE, &err);
+    PackedByteArray bytes;
+    if (file) bytes.resize(int64_t(file->size())), std::copy(file->begin(), file->end(), bytes.ptrw());
+    Ref<Image> image;
+    image.instantiate();
+    if (!file || image->load_png_from_buffer(bytes) != OK) {
+      UtilityFunctions::push_warning("PES net picture not readable: ", GOAL_NET_PICTURE);
+      mat->set_shader_parameter(GLOSS_ROLE, Variant());
+      return;
+    }
+    image->generate_mipmaps();
+    mat->set_shader_parameter(GLOSS_ROLE, ImageTexture::create_from_image(image));
+  }
+
   const Loaded* Texture(const pes::FmdlTexture& t) {
     const std::string path = resolver_.Resolve(t);
     if (path.empty()) {
@@ -131,10 +203,16 @@ class StaticBuild {
   const pes::PesVfs& vfs_;
   pes::TextureResolver resolver_;
   std::unordered_map<std::string, std::optional<Loaded>> cache_;  // by VFS path
+  std::unordered_map<std::string, Ref<godot::Texture>> pictures_;  // of hoardings, by file name
 };
 
-// Two meshes of one unlit material may differ in the two-sided flag: the two-sided ones get a copy.
+// What a mesh's own flags change in its material: it gets a copy.
 Ref<ShaderMaterial> ForMesh(const Ref<ShaderMaterial>& mat, const pes::FmdlMaterial& fm, const pes::FmdlMesh& mesh) {
+  if (fm.technique == PITCH_TECHNIQUE && !(mesh.alphaFlags & pes::FmdlMesh::ALPHA_TESTED)) {
+    Ref<ShaderMaterial> whole = mat->duplicate();
+    whole->set_shader_parameter("alpha_tested", false);
+    return whole;
+  }
   if (!(mesh.alphaFlags & pes::FmdlMesh::TWO_SIDED) || fm.technique.rfind("fox3DFW_Constant", 0) != 0) return mat;
   Ref<ShaderMaterial> copy = mat->duplicate();
   copy->set_shader_parameter("two_sided", true);
@@ -150,6 +228,14 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
   root->set_name(ToGd(name));
   std::string err;
   bool built = false;
+  Dictionary schedule;  // a pack of hoardings: which picture hangs where
+  std::string pictures;
+  for (const auto& e : fpk.entries)
+    if (EndsWith(e.path, "/bill_anime.json")) {
+      schedule = JSON::parse_string(String::utf8(reinterpret_cast<const char*>(pack.data() + e.offset), int64_t(e.size)));
+      const size_t slash = e.path.find_last_of('/'), folder = e.path.find_last_of('/', slash - 1) + 1;
+      pictures = "Asset/model/bg/common/bill/" + e.path.substr(folder, slash - folder) + "/sourceimages/#windx11/";
+    }
   for (const auto& e : fpk.entries) {
     if (!EndsWith(e.path, FMDL_EXT) || (!want.empty() && !EndsWith(e.path, want))) continue;
     auto m = pes::ParseFmdl(pack.subspan(e.offset, e.size), &err);
@@ -159,6 +245,10 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
     }
     std::vector<Ref<ShaderMaterial>> materials;
     for (const auto& fm : m->materials) materials.push_back(build.Material(*m, fm));
+    if (!schedule.is_empty())
+      for (size_t i = 0; i < materials.size(); ++i)
+        if (m->materials[i].technique == BILL_TECHNIQUE)
+          build.HangPictures(materials[i], ToGd(e.path.substr(e.path.find_last_of('/') + 1)), schedule, pictures);
     Node3D* group = memnew(Node3D);
     group->set_name(ToGd(e.path.substr(e.path.find_last_of('/') + 1)));
     group->set_meta("pes_member", ToGd(e.path));
@@ -178,8 +268,10 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
         am->surface_set_material(0, ForMesh(materials[mesh.materialIndex], m->materials[mesh.materialIndex], mesh));
       MeshInstance3D* mi = memnew(MeshInstance3D);
       mi->set_mesh(am);
+      const bool shadowOnly = e.path.find("_ShadowModel") != std::string::npos;
       // Stands and roofs are one-sided and still stop the sun from behind (PES's stadium 21 frame).
-      mi->set_cast_shadows_setting(mesh.shadowFlags & pes::FmdlMesh::CASTS_NO_SHADOW
+      if (shadowOnly) mi->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_SHADOWS_ONLY);
+      else mi->set_cast_shadows_setting(mesh.shadowFlags & pes::FmdlMesh::CASTS_NO_SHADOW
                                        ? GeometryInstance3D::SHADOW_CASTING_SETTING_OFF
                                        : GeometryInstance3D::SHADOW_CASTING_SETTING_DOUBLE_SIDED);
       group->add_child(mi);
@@ -198,7 +290,7 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
 
 void PesModelBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build_model", "library", "fpk_path", "member"), &PesModelBuilder::build_model);
-  ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather"), &PesModelBuilder::build_stadium);
+  ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather", "home_team"), &PesModelBuilder::build_stadium, DEFVAL(-1));
 }
 
 Node3D* PesModelBuilder::build_model(const Ref<PesLibrary>& library, const String& fpk_path, const String& member) const {
@@ -217,10 +309,10 @@ Node3D* PesModelBuilder::build_model(const Ref<PesLibrary>& library, const Strin
   return MeshMembers(build, *fpk, *pack, packPath.substr(packPath.find_last_of('/') + 1), want);
 }
 
-Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadium_id, int weather) const {
+Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadium_id, int weather, int home_team) const {
   if (library.is_null()) return nullptr;
   std::string err;
-  const auto models = pes::LoadStadiumScene(library->vfs(), stadium_id, weather, &err);
+  const auto models = pes::LoadStadiumScene(library->vfs(), stadium_id, weather, &err, home_team);
   if (!models) {
     UtilityFunctions::push_error("PES stadium not readable: ", ToGd(err));
     return nullptr;

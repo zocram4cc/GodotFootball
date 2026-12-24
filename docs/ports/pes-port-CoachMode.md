@@ -62,7 +62,7 @@ of 8 bytes `+0x6C` (number, whose at `+4`); five sliders `+0x8C`. Which slider i
 | `TEAM slider support\|line\|compactness V` | 1 to 10 |
 | `TEAM style attack\|build-up\|area\|positioning\|defence\|containment\|pressure V` | 0 or 1, as listed in pes-re-tactics.md 2 |
 | `TEAM instruction N WHICH [SHIRT]` | N 1 and 2 in attack (numbers 1 to 10), 3 and 4 in defence (11 to 16); 0 none; 8, 10, 15 need an own man's shirt, 14 an opponent's |
-| `TEAM swap SHIRT SHIRT` | two men on the pitch change places |
+| `TEAM swap SHIRT SHIRT` | two men on the pitch change places. Seen: 757, shirts 7 and 6, mean place against the team's middle over 2,500 and 6,300 frames: (-5.2, -1.5) and (-2.5, 9.5) before, (-0.9, 8.8) and (-4.4, -0.1) after |
 | `TEAM place SHIRT POSITION DEPTH WIDTH` | position 1 to 12 (CB LB RB DMF CMF LMF RMF AMF LWF RWF SS CF), depth 0 to 52, width 0 (left) to 104 |
 
 ## 4. Changes of men (C)
@@ -82,6 +82,30 @@ The program computes ahead of the picture as far as the pipe holds, so an order 
 
 `PES_COACH_LOG=FILE` writes every order with its frame, `PES_COACH_PLAY=FILE` gives such a file's orders again: state and log are the same match. The scene writes
 `user://coach_orders.txt` (`--coach-log FILE`) and plays `--coach-play FILE`. A match is not saved (`PES_SAVE`) while an order is on its way.
+
+Two orders are for the match: `leave` ends it (`0x1050005`, the menus' word; PES then stands without a match) and `match HOME AWAY` loads the next one
+after that, or at once when there is none. They wait while a match is loading.
+
+**Why a change can wait long (24-12-26).** PES asks at a stoppage whether changes are due (`0x140482210`); it answers yes only for some of them. C, read in the
+instructions, words of the match's record: restart `+0x1554`, reason `+0x1574`, foul kind `+0x1588`.
+
+| stoppage | changes are made |
+|---|---|
+| throw-in (2), goal kick (3) | yes |
+| free kick (5), penalty (6), offside, a goal taken back (`+0x15A5`) | yes |
+| kick-off (1) after a goal | yes, when the reason is 3 or 6 |
+| corner (4) | no |
+| the break | yes, before the second half |
+
+Seen: a throw-in, a goal kick, the kick-off after a goal (behind its replay, 3,480 frames after the ball was in) and the break, all of both sides at once, about 430 to 460 frames after the ball went out (PES's scene lies between). The wait is for
+the first stoppage of the match, and those are rare: 360 frames are a minute of the clock, and in two halves of 17,000 frames the ball went out once and three
+times. Changes asked at 3:00 and 8:00 (frames 2,322 and 4,122) were made at 12:15 (6,105, throw-in) in one match and at 15:55 (7,419, goal kick) in the other. A change asked at
+18:00 of a second half without another stoppage was not made at all: not at the final whistle and not before the shoot-out.
+
+**A long run with orders (24-12-26).** 711-747 (0:0, shoot-out to its end) and 738-765 (0:1), real seeds, development build: three changes a side, the keepers among them,
+sliders, styles, instructions on and off, swaps, preset tactics, level and line in both halves; then the next match, its walk-in skipped, and `leave`. No stop and
+no function missing with the layer of 70,834. Found on the way: shirt numbers were cut to 8 bits in the frame (738 has 737 and 747), so an order that named one
+did not take; and four functions of the picture of changes at half-time (`0x1420D3370`, `35B0`, `3810`, `3820`), whose release build would have stopped there.
 
 The frame carries both squads and tactics (`pes::MatchCoach`, `PesMatch.coach()`) for the lists.
 

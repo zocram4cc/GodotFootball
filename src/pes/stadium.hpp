@@ -96,6 +96,7 @@ std::vector<int> ValidStadiumIds(const PesVfs& vfs);
 std::optional<std::vector<PlacedModel>> LoadStadiumScene(const PesVfs& vfs,
                                                          int stadiumId,
                                                          int weather,
-                                                         std::string* error);
+                                                         std::string* error,
+                                                         int homeTeam = -1);
 
 }  // namespace pes

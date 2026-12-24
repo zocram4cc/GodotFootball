@@ -9,6 +9,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
+#include <mutex>
+#include <utility>
 
 #include "pes/ftex.hpp"
 
@@ -157,7 +160,75 @@ Ref<Image> LoadPesImage(const pes::PesVfs& vfs, const std::string& path, std::st
   return images[0];
 }
 
+namespace {
+
+struct Held {
+  ObjectID texture;
+  int minAlpha = 0, maxAlpha = 0;
+};
+std::map<std::pair<const pes::PesVfs*, std::string>, Held> g_textures, g_pictures;
+
+template <class T>
+Ref<T> StillHeld(const Held& held) {
+  return Ref<T>(Object::cast_to<T>(ObjectDB::get_instance(held.texture)));
+}
+
+Ref<Image> Pixels(const Ref<Image>& image) {
+  Ref<Image> rgba = Image::create_from_data(image->get_width(), image->get_height(), image->has_mipmaps(), image->get_format(), image->get_data());
+  rgba->clear_mipmaps();
+  rgba->decompress();
+  rgba->convert(Image::FORMAT_RGBA8);
+  return rgba;
+}
+
+Ref<Texture> MakeTexture(const pes::PesVfs& vfs, const std::string& path, std::string* error);
+
+}  // namespace
+
+static std::mutex g_holding;  // the tables of held textures: scene objects are built in a thread of their own
+
 Ref<Texture> LoadPesTexture(const pes::PesVfs& vfs, const std::string& path, std::string* error) {
+  std::unique_lock<std::mutex> lock(g_holding);
+  Held& held = g_textures[{&vfs, path}];
+  Ref<Texture> texture = StillHeld<Texture>(held);
+  if (texture.is_valid()) return texture;
+  lock.unlock();  // two threads may read one file twice; neither waits for the other's
+  texture = MakeTexture(vfs, path, error);
+  lock.lock();
+  if (texture.is_valid()) held.texture = ObjectID(texture->get_instance_id());
+  return texture;
+}
+
+Ref<Image> LoadPesPixels(const pes::PesVfs& vfs, const std::string& path, std::string* error) {
+  const Ref<Image> image = LoadPesImage(vfs, path, error);
+  return image.is_null() || image->is_empty() ? Ref<Image>() : Pixels(image);
+}
+
+PesPicture LoadPesPicture(const pes::PesVfs& vfs, const std::string& path, std::string* error) {
+  constexpr int kAlpha = 3, kChannels = 4;
+  const std::lock_guard<std::mutex> lock(g_holding);
+  Held& held = g_pictures[{&vfs, path}];
+  if (const Ref<ImageTexture> texture = StillHeld<ImageTexture>(held); texture.is_valid()) return {texture, held.minAlpha, held.maxAlpha};
+  const bool known = held.texture.is_valid();  // the file does not change: its alpha is looked at once
+  const Ref<Image> image = LoadPesImage(vfs, path, error);
+  if (image.is_null() || image->is_empty()) return {};
+  PesPicture picture;
+  picture.gpu = ImageTexture::create_from_image(image);
+  picture.gpu->set_name(String::utf8(path.c_str()));
+  if (!known) {
+    const PackedByteArray pixels = Pixels(image)->get_data();
+    held.minAlpha = 255, held.maxAlpha = 0;
+    const uint8_t* const p = pixels.ptr();
+    for (int64_t i = kAlpha; i < pixels.size(); i += kChannels) held.minAlpha = std::min<int>(held.minAlpha, p[i]), held.maxAlpha = std::max<int>(held.maxAlpha, p[i]);
+  }
+  held.texture = ObjectID(picture.gpu->get_instance_id());
+  picture.minAlpha = held.minAlpha, picture.maxAlpha = held.maxAlpha;
+  return picture;
+}
+
+namespace {
+
+Ref<Texture> MakeTexture(const pes::PesVfs& vfs, const std::string& path, std::string* error) {
   PesTextureKind kind;
   auto images = LoadPesImages(vfs, path, error, &kind);
   if (images.empty()) return {};
@@ -178,6 +249,8 @@ Ref<Texture> LoadPesTexture(const pes::PesVfs& vfs, const std::string& path, std
   if (array->create_from_images(layers) != OK) { *error = "Godot rejected array slices: " + path; return {}; }
   return array;
 }
+
+}  // namespace
 
 void SetMaterialPreset(const pes::PesVfs& vfs, ShaderMaterial* material, int index) {
   // 256 presets of two float4 (docs/re/pes-re-shaders.md 2.2): A.x is F0, B the specular tint and the wrap weight.

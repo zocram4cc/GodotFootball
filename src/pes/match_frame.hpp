@@ -6,7 +6,6 @@
 
 namespace pes {
 
-inline constexpr uint32_t kMatchFrameMagic = 0x32464D50;  // "PMF2"
 inline constexpr int kMatchMen = 25;                      // 11 home, 11 away, the referee and his two assistants
 inline constexpr int kMatchPlayers = 22;
 inline constexpr int kMatchJoints = 20;                   // the anim skeleton's body joints, in the rig's joint order
@@ -67,23 +66,6 @@ struct MatchCamera {
   float kept = 0;      // how much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not
 };
 
-// What PES's sound reads of one frame's match records (docs/ports/pes-port-MatchAudio.md).
-inline constexpr int kSoundTouches = 4;  // records of one frame the frame carries
-struct SoundTouch {                      // a ball touch record (kind 7): PES's own numbers, src/pes/sound_rules.cpp names them
-  int32_t kind = 0, side = 0, object = 0, part = 0, foot = 0, restart = 0;
-  uint32_t keeper = 0;  // the man nearest the ball on the touching side is its keeper
-  float speed_kmh = 0, prev_kmh = 0;  // the ball's, after the touch and before the one before
-};
-struct MatchSound {
-  uint32_t touches = 0;
-  SoundTouch touch[kSoundTouches];
-  float bounce_kmh = 0;  // the ball bounced this frame: its upward speed
-  uint32_t restart_ready = 0, status_changed = 0;  // a restart is ready; play stopped or went on
-  int32_t status = 0, restart = 0, period = 0;     // what stopped play, the restart's kind, the period
-  int32_t foul_kind = 0, foul_judge = 0;           // the last foul's
-  uint32_t fell = 0, slid = 0, jostled = 0;        // a man went down, began a slide, ran into another
-};
-
 // The men's hands as PES's renderer gets them (docs/ports/pes-port-MatchCamera.md 8): each finger joint's rotation (x, y, z, w) against the
 // hand, in PES's bone frames, thumb to ring finger in the hand skeleton's order. Both hands are left ones: the right is its mirror image.
 inline constexpr int kFingerJoints = 19;
@@ -127,9 +109,10 @@ struct MatchPopups {
 inline constexpr int kSquadMen = 23, kOnPitch = 11, kInstructions = 4, kChangesWaiting = 6;
 struct CoachMan {
   uint32_t id = 0;                    // PES's player number
-  uint8_t shirt = 0, position = 0;    // PES's 0 to 12, GK to CF; of the first eleven only
+  uint16_t shirt = 0;                 // up to 999: some teams of this install have such numbers
+  uint8_t position = 0;               // PES's 0 to 12, GK to CF; of the first eleven only
   uint8_t stamina = 0, may_play = 0;  // percent; 0: not from the bench any more
-  char name[40] = {};                 // as PES's HUD has it, UTF-8
+  char name[39] = {};                 // as PES's HUD has it, UTF-8
 };
 struct MatchCoach {
   uint8_t men = 0;           // in PES's order: the places on the pitch, then the bench
@@ -167,15 +150,47 @@ struct MatchObjects {
   MatchObject object[kMatchObjects];
 };
 
+// The goal nets as PES's cloth has them, the goal at -x first: where each point is now, and which point each corner of the net's model follows.
+constexpr int kMatchNets = 2, kNetPoints = 633, kNetCorners = 3546;
+struct MatchNets {
+  uint32_t known = 0;
+  float points[kMatchNets][kNetPoints][3] = {};
+  uint16_t follows[kMatchNets][kNetCorners] = {};
+};
+
+// Cut files PES has opened since the last frame: it does so seconds before a scene shows what they name.
+struct MatchCuts {
+  static constexpr int kMost = 8, kLength = 96;
+  uint32_t count = 0;
+  char file[kMost][kLength] = {};
+};
+
+// What PES's own sound did since the last frame (apps/pes_match_sound.hpp), and the cue sheets it has open.
+struct MatchCue {
+  enum Kind : uint32_t { kStart, kStop, kVolume, kControl };
+  static constexpr int kName = 48, kLabels = 4, kLabel = 24;
+  uint64_t handle = 0;  // PES's, of one running sound
+  float value = 0;      // kVolume: linear; kControl: the AISAC control's, 0 to 1
+  int32_t ms = 0;       // the way there; kStart: the fade in; kStop: the fade out, 0 the cue's own release, -1 none at all
+  Kind kind = kStart;
+  char name[kName] = {};            // kStart: the cue; kControl: the control
+  char label[kLabels][kLabel] = {};  // kStart: the selector labels that hold for it ("Normal", "Country_231")
+};
+struct MatchCues {
+  static constexpr int kMost = 32, kBanks = 64;
+  uint32_t count = 0, banks = 0;
+  MatchCue cue[kMost];
+  char bank[kBanks][MatchCue::kName] = {};  // "SE_Movement" for SE_Movement.acb; PES looks a cue up in this order
+};
+
 struct MatchFrame {
-  uint32_t magic = kMatchFrameMagic;
+  uint32_t magic = 0;   // kMatchFrameMagic
   uint32_t number = 0;  // from 1
   float ball[3] = {};
   MatchMan men[kMatchMen];
   MatchHud hud;
   MatchPeople people;
   MatchCamera camera;
-  MatchSound sound;
   MatchHands hands;
   MatchPopups popups;
   MatchCoach coach[2];  // home, away
@@ -183,6 +198,11 @@ struct MatchFrame {
   MatchDebug debug;
   uint32_t stadium = 0;  // where PES plays the match: its scenes' cameras stand on this stadium's stands
   float ball_rotation[4] = {0, 0, 0, 1};  // x, y, z, w: how PES draws the ball turned (0x141EBE030's third argument)
+  MatchNets nets;
+  MatchCuts cuts;
+  MatchCues cues;
 };
+// "PMF3" and the frame's size: a program and an extension built from different headers do not understand each other.
+inline constexpr uint32_t kMatchFrameMagic = 0x33464D50 ^ uint32_t(sizeof(MatchFrame));
 
 }  // namespace pes

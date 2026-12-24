@@ -62,3 +62,11 @@ The green man of the walk-out (72111) is right: the pale mask is painted on his 
    depth, and the whole hull lay over the robe. `pes_constant_blend` writes depth now. INF: that PES does so for every blended unlit
    mesh; its depth state itself is not read. OPEN: the order in which PES draws a man's blended meshes.
 5. No PES picture of these very men in the walk-out exists; the goal pictures of the same teams (`pes-port-CutsceneFrames.md` 3) show hands, hair and skin of others.
+
+## Glass (24-12-26)
+
+`pes3DFW_Glass3` and `pes3DFW_Glass2` (four boots packs and one pair of gloves in this install): `godot/shaders/pes_glass.gdshader`, from `pes3dfw_glass3.ps`
+(C). A tint (`Base_Tex_LIN`, not decoded) lit by the sun and the sky; over it the mirrored surroundings by Fresnel, 0.04 + 0.96 x 2^((-5.55 nv - 6.98) nv), and
+the mask; coverage 1 - (1 - a)(1 - F)^2, premultiplied; sun highlight cos^(2^(12 - 11 x roughness)). APPROX: the mirror is Godot's of the same probe, so
+`ReflectionIntensity`, the mask's colour and the desaturation are not followed. Glass2 differs only in the back face's normal in the part compared.
+Seen on a man given the packs for the test; nobody in the matches at hand wears one. Not drawn: `pes3DFW_GlassColor` of the stadiums.

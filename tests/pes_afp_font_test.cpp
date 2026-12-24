@@ -6,3 +6,18 @@
 TEST(PesFont, ACharactersKeyReadsLikeItsBytes) {
   EXPECT_EQ(pes::afp::Font::Characters("9\xEF\xBC\x85\xC3\xA9"), (std::vector<uint32_t>{0x39, 0xEFBC85, 0xC3A9}));
 }
+
+// The names of a real squad: "\x11cfc94afFFPink Fluffy Leader". What only looks like a tag stays text.
+TEST(PesFont, AColourTagColoursWhatFollows) {
+  const auto runs = pes::afp::Runs("11  \x11" "cfc94afFFPink \x11" "c00ff0080Leader");
+  ASSERT_EQ(runs.size(), 3u);
+  EXPECT_FALSE(runs[0].colour);
+  EXPECT_EQ(runs[1].text, "Pink ");
+  EXPECT_FLOAT_EQ(runs[1].colour->r, 0xFC / 255.f);
+  EXPECT_FLOAT_EQ(runs[1].colour->b, 0xAF / 255.f);
+  EXPECT_FLOAT_EQ(runs[2].colour->a, 0x80 / 255.f);
+  EXPECT_EQ(pes::afp::Plain("11  \x11" "cfc94afFFPink"), "11  Pink");
+  EXPECT_EQ(pes::afp::Plain("\x11" "cfc94"), "\x11" "cfc94");
+  EXPECT_EQ(pes::afp::Plain("\x11" "cfc94zzFFa"), "\x11" "cfc94zzFFa");
+  EXPECT_EQ(pes::afp::Plain(""), "");
+}

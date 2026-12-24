@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Renders the viewer on the GPU (gamescope headless) into PNG frames.
 #   PES21_ROOT=... tools/capture_viewer.sh --face ID [--clip NAME] [--frames N] [--out DIR] [-- extra viewer args]
-#   PES21_ROOT=... tools/capture_viewer.sh --scene res://match/match.tscn [--frames N] [--out DIR] [-- scene args]
+#   PES21_ROOT=... tools/capture_viewer.sh --scene res://match/pes_match.tscn [--frames N] [--out DIR] [-- scene args]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

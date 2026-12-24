@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <regex>
 
 #include "pes/fpk.hpp"
 #include "pes/fox2.hpp"
@@ -237,10 +238,35 @@ int TeamStadiumId(const PesVfs& vfs, int teamId) {
   return ResolveStadiumId(team->stadiumId, ValidStadiumIds(vfs));
 }
 
+// Which hoardings stand round the pitch: PES's list, the first line that fits. Lines for a competition, language, region or title are passed over.
+std::string HoardingSet(const PesVfs& vfs, int stadiumId, int homeTeam) {
+  std::string err;
+  const auto file = vfs.Read("common/bg/model/bg/bill/config/config.xml", &err);
+  if (!file) return {};
+  const std::string text(file->begin(), file->end());
+  static const std::regex LINE(R"re((//)?[ \t]*<condition\s([^>]*)/>)re"), FIELD(R"re((\w+)="([^"]*)")re");
+  for (std::sregex_iterator it(text.begin(), text.end(), LINE), end; it != end; ++it) {
+    if ((*it)[1].matched) continue;
+    const std::string fields = (*it)[2];
+    std::string pattern;
+    bool fits = true;
+    for (std::sregex_iterator f(fields.begin(), fields.end(), FIELD); f != end; ++f) {
+      const std::string name = (*f)[1], value = (*f)[2];
+      if (name == "pattern") pattern = value;
+      else if (name == "teamexclusion" || value == "-1") continue;
+      else if (name == "stid") fits &= value == std::to_string(stadiumId);
+      else if (name == "hometeamid") fits &= value == std::to_string(homeTeam);
+      else fits = false;
+    }
+    if (fits) return pattern;
+  }
+  return {};
+}
+
 std::optional<std::vector<PlacedModel>> LoadStadiumScene(const PesVfs& vfs,
                                                          int stadiumId,
                                                          int weather,
-                                                         std::string* error) {
+                                                         std::string* error, int homeTeam) {
   const std::string folder = StadiumFolder(stadiumId);
   const std::string bg = "Asset/model/bg/";
   std::vector<PlacedModel> models;
@@ -270,6 +296,8 @@ std::optional<std::vector<PlacedModel>> LoadStadiumScene(const PesVfs& vfs,
     return std::nullopt;
   if (const std::string cflag = CornerFlagFpkd(vfs, folder); !cflag.empty())
     if (!AddSource(vfs, cflag, &models, error)) return std::nullopt;
+  if (const std::string set = HoardingSet(vfs, stadiumId, homeTeam); !set.empty())
+    if (!AddSource(vfs, bg + "common/bill/" + set + "/#Win/" + set + ".fpkd", &models, error)) return std::nullopt;
   std::erase_if(models, [weather](const PlacedModel& m) { return !ShownInWeather(m.member, weather); });
   return models;
 }

@@ -31,7 +31,7 @@ The old formula, `sunLux` x pi x `skyColorSunScale`, is the sun of the sky pictu
 ## Exposure
 
 At the captured moment (stadium 33, PES's camera) PES's metered luminance is 193.7 (0.1422 at EV -10.41), so PES had settled: the law rests at
-0.18 x 2^-0.33 = 0.143. GF meters 213 to 219 there and settles at EV -10.50. An earlier reading of 191.5 was taken in GF's first frames, in which the
+0.18 x 2^-0.33 = 0.143. GF meters 213 to 219 there and settles at EV -10.50, with the occlusion below at -10.48. An earlier reading of 191.5 was taken in GF's first frames, in which the
 unfinished reflection probe kept the sky light off the pitch.
 
 **The probes** (`.rpd`) give reflections alone. Godot's also put their own diffuse light in place of the sky's inside their box, from about the eighth
@@ -56,10 +56,50 @@ frame on: 227 to the meter, EV -10.55, a pitch that brightened at once. PES's di
 Measured again 24-12-26, same cameras, before and after the probes' ambient went off: stadium 29 grass G 0.095, 0.105; stadium 21 0.122, 0.120.
 
 - **Stadium 33:** GF's scene is still 10 to 13 % brighter to the meter than PES's, so the picture is 6 % darker. Grass there about 0.075 0.122 0.010. The
-  hills and the water, all lit, give a third of the metered light. OPEN: which part is too bright; first suspect is the missing occlusion (t13). Ruled out:
+  hills and the water, all lit, give a third of the metered light. OPEN: which part is too bright. Ruled out: the occlusion (a sixth of the gap at most),
   unlit materials, the men's materials of 23-12-26, the shadow flags. Its ad pack is empty, so no boards are missing there.
-- **Boards:** `Asset/model/bg/common/ad/#Win/ad_stNNN_<kind>.fpk` with a scene file of its own; stadium 29's uses `pes3DFW_Constant_SRGB_Bill`. Not drawn.
-- **Stadium 29:** no man in PES's picture casts a shadow, so PES's pitch lies in the shade as ours does. Our shade is bluer (R/G 0.41, PES 0.54).
+  By parts, to the meter, of 215 (occlusion on; men in view): the pitch 123, hills, water and men 75; by light: sky 121, sun 93; gloss and reflections of the scenery 0.
+- **The shade on stadium 21** is warmer in PES than ours: R/G 0.45 against 0.37, 0.49 of the lit grass against 0.36. About an eighth of the sun in the shade
+  gives both (INF, from the numbers). It would brighten the meter, so it is not what is wrong on stadium 33.
+- **Exposure on stadium 33 with the boards in:** PES's camera of the capture held, 420 frames: EV -10.433, PES -10.41 (1.6 %; -10.478 without the boards). The hoardings
+  were most of the gap. The pitch rose from 0.0734 0.1214 0.0094 to 0.0756 0.1252 0.0097. "Its ad pack is empty" above is true of `common/ad` alone.
+- **Boards on stadium 21.** The set is the home team's: PES's picture has team 708 at home, whose set is `bant`, and with it GF shows the same adverts at the same places.
+  The end of `pes3dfw_const_srgb_bill.ps` (C) multiplies the lamps' grid (`bill_wrap_00`, G, 0.70 on average, mip bias 0.65) in twice and writes it as the opacity
+  too; the mesh has the blended flag (0x10), and a lit panel (`led_bsm`, albedo 0.06) lies right behind. So from afar a board is 0.49 of its picture and 0.30 of the
+  panel. GF had the grid once and no panel. PES against the old boards, over all adverts: 0.3 of ours plus 0.02, which no factor gives.
+- **What is left there, OPEN:** all adverts are now 0.6 of ours, whatever their colour, the dark ones too. So PES's exposure is lower than ours on that picture, and everything it lights gets
+  1.3 to 2.6 times our light: lit grass 1.7, shaded grass 2.0, crowd 1.6, the pink front 1.35 (G). The rig's data is the same as stadium 33's, where our light equals PES's
+  to the digit. Settled by one capture of the running PES on stadium 21, fine, day: memory (the sky's matrices, the sun's row, the exposure) and picture of one frame.
+- **Stadium 29's stands are too bright, OPEN.** With the exposure taken from the adverts (1.2 of ours), PES's walls get 0.1 to 0.3 of our light, stairs 0.45, level ground 0.9 to 1.2, and all of
+  it is warmer. `st029.fpk` brings 24 MB of precomputed light (`.sse` `.vis` `.rnt` `.pat` `.puv` `.caw`: Enlighten); stadiums 33 and 21 have none (C, the packs). There PES's shade is
+  bounced light behind occluders; GF gives every stadium the open sky. The boards' panel is 2.5 times too bright there for the same reason.
+- **The hour of stadium 21's picture:** it is a video frame without PES's memory. PES takes the span by day or night and season, never by the hour.
+- **The shade's colour there**, patches at the same places: R/G 0.50 in PES, 0.51 in GF; shade / far lit grass, G, 0.56 and 0.51. The larger gap above was measured before
+  the grass ran to the boards, on other patches.
+- **What would settle the boards:** one capture of the running PES on stadium 21, fine, day, with this install's adverts: memory and picture of one frame, a hoarding in view.
+- **The grass beyond the pitch.** The mask in the pitch picture's B channel cuts only a mesh with the alpha-tested flag (0x80): stadium 29's pitch has it, 21's and
+  33's do not (C, from the models), and their grass runs on to the boards, as in PES's picture of stadium 21.
+- **Boards.** Two sets. (1) `common/ad/#Win/ad_stNNN_<kind>`, the stadium's own: not drawn; for stadium 33 all are empty packs, stadium 21 has none.
+  (2) The hoardings, `common/bill/<set>/#Win/<set>`: drawn. Which set: `common/bg/model/bg/bill/config/config.xml`, the first line that fits stadium and home
+  team (stadium 29: `4cc`; C, the captured match on stadium 33 has the 50 models of `4cc` loaded too). INF: `teamexclusion` is not followed.
+  `pes3DFW_Constant_SRGB_Bill` (C): picture x SelfColor x intensity x the G of `bill_wrap_00` x exposure. Pictures: piece `..._left03_02` takes entry 2 of side
+  2 in the pack's `bill_anime.json`. One stands 22 s, scrolls by its own height in 3 s, then the next of up to 8 stands (0x141AA65E0, 0x141AA5380). The clock is the
+  drawing side's frame time (0x141A273A0), not the match's: it runs on in stoppages. Proven on PES's picture of stadium 29 (minute 95): its boards with lists
+  of 7, 8 and 2 pictures stand at 6, 1 and 1, which one clock gives at turn 41, 17 minutes after loading, and GF at turn 41 shows the same adverts on every board in view. INF: GF's clock
+  starts with the program, PES's when the boards are loaded. Intensity: the light rig's `modelIntensityBillNormal` (1,000 by day).
+  INF, since the model's own 25,000 would burn out. Against PES's pictures (linear mean of one stretch, other adverts): stadium 29 0.18 to 0.17, stadium 21
+  0.14 to 0.07: OPEN why.
+
+## Occlusion (`godot/post/pes_ssao.glsl`, `pes_ssao_effect.gd`)
+
+`SSAO_Noise_HighQuality`, `SSAO_BlurX`, `SSAO_BlurY` (C, instructions). It multiplies the whole lit picture before the transparent meshes.
+
+- Three rings of 12 samples with radii R/2, R and 2R, at least 8 pixels wide; R = 0.2 m, growing to 3 m from 35 to 135 m away. A sample counts
+  sat(cos to the normal - bias) x (1 - d^2 / r^2). Result: (1 - intensity x sum / 12)^contrast, at least 0.3.
+- Radius 0.2, bias 0.03, intensity 2, contrast 0.4: `PluginAmbientObscuranceSSAO` (vtable 0x142A03B70) `+0x78` of the captured match (C).
+- INF: that PES runs the high quality of its four; that the 32 at `+0x8C` is the blur's depth weight; the pixel scale cb5[10].x (half the picture's
+  height x the projection's [1][1]). APPROX: solid unlit meshes are shaded too, PES draws them later.
+- Its reach is a hand's breadth: contact under the feet, folds, arms on the body. An open pitch stays as it is.
 
 ## Shadows
 
@@ -67,6 +107,8 @@ Measured again 24-12-26, same cameras, before and after the probes' ambient went
   disk of the sun row, cb3[1].w, is 0 in the capture. GF had given the sun a 2 degree disk.
 - **Who casts.** The first two bytes of an fmdl mesh record are flags. Read off 38,000 meshes of the install: shadow bit 0x01 is on painted shadows, eye
   occlusion, head shells and sky boxes, so it means "casts none"; alpha bit 0x20 two-sided, 0x80 alpha test, 0x10 blended.
+  Confirmed on PES's own pictures of stadium 21: the white referees (packs `k992x`, all meshes `01`) stand in the sun without a shadow, the men beside
+  them have one. So most men of team 757 rightly cast none: their bodies are `05`, the outlines and antiblur layers `01`.
 - Stands are one-sided and still stop the sun from behind. Inferred: drawn so, GF's shadow on stadium 21 is PES's solid band; otherwise it has holes.
 
 ## Unlit materials (`fox3DFW_*_NDR`)
@@ -91,7 +133,7 @@ frame shows; GF had put them on the nearest joint.
 
 1. **Shade is too dark**: 0.36 of the lit grass, PES 0.49. The sun and sky values alone give 0.42. Not explained. Next: the floor cb3[7].x (0.25 in the
    capture), which the sun pass applies to its specular only, and light bounced from the stands.
-2. **Occlusion** (t13) multiplies the whole sum in PES; GF has none. Next: decode the SSAO passes.
+2. **Occlusion**: done, see below. Left out: PES's 2x2 filter in the noise pass, and `SSAO_TemporalAA`.
 3. **The sky where the sun is down** (19 rigs at latitude 45, longitude 90): PES gives the sky only `moonLux`, GF a full sun. Done alone, that would turn
    the sky black wherever the stadium brings no sky of its own, because GF does not draw PES's sky dome. Next: draw `sky_dome.fmdl`, then correct it.
 4. **Ad boards** are not drawn; see stadium 21 above.

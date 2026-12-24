@@ -1,5 +1,6 @@
 #include "pes/afp.hpp"
 
+#include <charconv>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -464,6 +465,32 @@ std::optional<Glyph> Font::Find(uint32_t utf8) const {
   return g;
 }
 
+std::vector<Run> Runs(const std::string& text) {
+  constexpr char kTag[] = "\x11" "c";
+  constexpr size_t kTagStart = 2, kDigits = 8;
+  constexpr float kFull = 255;
+  std::vector<Run> runs(1);
+  for (size_t i = 0; i < text.size();) {
+    uint32_t rgba = 0;
+    const char *from = text.data() + i + kTagStart, *to = from + kDigits;
+    if (text.compare(i, kTagStart, kTag) == 0 && i + kTagStart + kDigits <= text.size() && std::from_chars(from, to, rgba, 16).ptr == to) {
+      const auto part = [&](int shift) { return float(rgba >> shift & 0xFF) / kFull; };
+      if (!runs.back().text.empty()) runs.emplace_back();
+      runs.back().colour = Colour{part(24), part(16), part(8), part(0)};
+      i += kTagStart + kDigits;
+    } else {
+      runs.back().text += text[i++];
+    }
+  }
+  return runs;
+}
+
+std::string Plain(const std::string& text) {
+  std::string plain;
+  for (const Run& run : Runs(text)) plain += run.text;
+  return plain;
+}
+
 std::vector<uint32_t> Font::Characters(const std::string& text) {
   std::vector<uint32_t> out;
   for (size_t i = 0; i < text.size();) {
@@ -479,7 +506,7 @@ std::vector<uint32_t> Font::Characters(const std::string& text) {
 
 int Font::Width(const std::string& text) const {
   int width = 0;
-  for (uint32_t c : Characters(text))
+  for (uint32_t c : Characters(Plain(text)))
     if (const uint8_t* r = RecordOf(c)) width += r[10];
   return width;
 }

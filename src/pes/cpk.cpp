@@ -2,6 +2,10 @@
 // XOR obfuscation, CRILAYLA decompression and the TOC base-offset rule.
 #include "pes/cpk.hpp"
 
+#include <sys/mman.h>
+#include <unistd.h>
+
+#include <mutex>
 #include <algorithm>
 #include <cstring>
 #include <unordered_map>
@@ -129,7 +133,9 @@ bool ReadUtf(const std::vector<uint8_t>& data, std::vector<UtfRow>* rows, std::s
 }
 
 bool ReadAt(std::FILE* f, uint64_t offset, size_t size, std::vector<uint8_t>* out) {
+  static std::mutex one;  // the place in the file is one for all threads
   out->resize(size);
+  const std::lock_guard<std::mutex> lock(one);
   return std::fseek(f, long(offset), SEEK_SET) == 0 && std::fread(out->data(), 1, size, f) == size;
 }
 
@@ -255,6 +261,25 @@ bool CpkArchive::Open(const std::string& path, std::string* error, uint64_t at, 
     entries_.push_back(std::move(e));
   }
   return true;
+}
+
+namespace {
+std::optional<FileView> Holding(std::optional<std::vector<uint8_t>> read) {
+  if (!read) return std::nullopt;
+  const auto bytes = std::make_shared<const std::vector<uint8_t>>(std::move(*read));
+  return FileView{bytes, *bytes};
+}
+}  // namespace
+
+std::optional<FileView> CpkArchive::View(const CpkEntry& entry, std::string* error) const {
+  if (entry.extractSize != entry.size || entry.size == 0) return Holding(Read(entry, error));
+  const uint64_t begin = entry.offset & ~uint64_t(sysconf(_SC_PAGESIZE) - 1), size = entry.offset + entry.size - begin;
+  void* const at = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fileno(file_.get()), off_t(begin));
+  if (at == MAP_FAILED) return Holding(Read(entry, error));
+  const std::shared_ptr<const void> keep(at, [size](const void* p) { munmap(const_cast<void*>(p), size); });
+  const std::span<const uint8_t> bytes(static_cast<const uint8_t*>(at) + (entry.offset - begin), entry.size);
+  if (bytes.size() >= 8 && std::memcmp(bytes.data(), "CRILAYLA", 8) == 0) return Holding(Read(entry, error));
+  return FileView{keep, bytes};
 }
 
 std::optional<std::vector<uint8_t>> CpkArchive::Read(const CpkEntry& entry, std::string* error) const {

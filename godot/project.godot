@@ -24,6 +24,11 @@ pes_exposure={
 "type": "float",
 "value": 1.0
 }
+; How bright the stadium's light rig wants the hoardings, set by PesLighting.
+pes_bill_intensity={
+"type": "float",
+"value": 0.0
+}
 ; PES's sky light (cb7), set by PesLighting.
 pes_ambient_r={
 "type": "mat4",

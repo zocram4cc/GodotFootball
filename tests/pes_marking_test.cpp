@@ -7,6 +7,7 @@
 #include "pes/exe.hpp"
 #include "pes/marking.hpp"
 #include "pes/vfs.hpp"
+#include "pes_install.hpp"
 
 // Layout rules of the marking compositor (docs/re/pes-re-markings.md 2-3).
 
@@ -83,11 +84,7 @@ TEST(NameLayout, LongNamesScaleToFit) {
 
 // The 78-entry glyph table lives in the exe (DAT_142a96ce0).
 TEST(GlyphTableInstall, ReadsTheGamesNameGlyphs) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto pe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(pe) << err;
+  REQUIRE_INSTALL_EXE(pe, "PES21_ROOT not set");
   auto glyphs = pes::ReadNameGlyphs(*pe, &err);
   ASSERT_TRUE(glyphs) << err;
   EXPECT_EQ(glyphs->size(), 78u);
@@ -106,11 +103,7 @@ TEST(GlyphTableInstall, ReadsTheGamesNameGlyphs) {
 // info_name_font.bin maps a print name to drawable codes when the kit has no
 // _name_ex page: lower to upper, Æ to AE, ' dropped.
 TEST(NameCodesInstall, FoldsThroughInfoNameFont) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
   auto map = pes::LoadNameFontMap(vfs, &err);
   ASSERT_TRUE(map) << err;
   EXPECT_EQ(pes::NameCodes(*map, "o'neil"), (std::vector<uint32_t>{'O', 'N', 'E', 'I', 'L'}));
