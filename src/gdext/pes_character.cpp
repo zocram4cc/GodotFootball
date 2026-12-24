@@ -98,7 +98,7 @@ bool EndsWith(const std::string& s, const std::string& tail) {
 
 struct CachedTexture {
   Ref<ImageTexture> gpu;
-  Ref<Image> rgba;  // decompressed copy, for alpha rules
+  std::string path;
   bool hasAlpha = false;
   int maxAlpha = 0;
 };
@@ -195,23 +195,14 @@ const CachedTexture* Build::LoadTexturePath(const std::string& path) {
   if (it != textures_.end()) return it->second ? &*it->second : nullptr;
   auto& slot = textures_[path];
   std::string err;
-  Ref<Image> img = LoadPesImage(vfs_, path, &err);
-  if (img.is_null() || img->is_empty()) {
+  const PesPicture picture = LoadPesPicture(vfs_, path, &err);
+  if (picture.gpu.is_null()) {
     UtilityFunctions::push_warning("PES texture unreadable: ", ToGd(path), " (", ToGd(err), ")");
     ++unresolved_;
     return nullptr;
   }
-  CachedTexture tex;
-  tex.gpu = ImageTexture::create_from_image(img);
-  tex.gpu->set_name(ToGd(path));
-  tex.rgba = Image::create_from_data(img->get_width(), img->get_height(), img->has_mipmaps(), img->get_format(),
-                                     img->get_data());
-  tex.rgba->decompress();
-  tex.rgba->clear_mipmaps();
-  tex.rgba->convert(Image::FORMAT_RGBA8);
-  const PackedByteArray px = tex.rgba->get_data();
-  constexpr uint8_t OPAQUE = 255;
-  for (int64_t i = 3; i < px.size(); i += 4) tex.maxAlpha = std::max<int>(tex.maxAlpha, px[i]), tex.hasAlpha |= px[i] < OPAQUE;
+  constexpr int OPAQUE = 255;
+  CachedTexture tex{picture.gpu, path, picture.minAlpha < OPAQUE, picture.maxAlpha};
   slot = std::move(tex);
   return &*slot;
 }
@@ -219,8 +210,11 @@ const CachedTexture* Build::LoadTexturePath(const std::string& path) {
 // Face-centroid UVs decide, as in GF's mesh_faces_sample_opaque.
 bool Build::FacesSampleOpaque(const pes::FmdlMesh& mesh, const CachedTexture& tex) const {
   if (mesh.uv0.size() != mesh.pos.size()) return true;
-  const int w = tex.rgba->get_width(), h = tex.rgba->get_height();
-  const PackedByteArray px = tex.rgba->get_data();
+  std::string err;
+  const Ref<Image> rgba = LoadPesPixels(vfs_, tex.path, &err);
+  if (rgba.is_null()) return true;
+  const int w = rgba->get_width(), h = rgba->get_height();
+  const PackedByteArray px = rgba->get_data();
   for (size_t f = 0; f + 2 < mesh.indices.size(); f += 3) {
     float u = 0, v = 0;
     for (int k = 0; k < 3; ++k) u += mesh.uv0[mesh.indices[f + k]].x / 3, v += mesh.uv0[mesh.indices[f + k]].y / 3;
