@@ -1,5 +1,7 @@
 #include "pes_match_light.hpp"
 
+#include <xmmintrin.h>
+
 #include <bit>
 #include <chrono>
 #include <cstdio>
@@ -16,8 +18,19 @@
 uint64_t pes_native_block(PesState&, uint64_t bytes, uint64_t align);
 
 namespace {
+// The floating-point settings: PES's code may leave exceptions on, which would stop ours.
+struct FloatMode {
+  unsigned sse = _mm_getcsr();
+  uint16_t x87;
+  FloatMode() { __asm__("fnstcw %0" : "=m"(x87)); }
+  void Set() const {
+    _mm_setcsr(sse);
+    __asm__("fldcw %0" : : "m"(x87));
+  }
+};
 constexpr int RAX = 0, RCX = 1, RDX = 2, RSP = 4;
 PesState* g_s;
+FloatMode g_pes_mode;
 uint64_t g_pitch, g_texture[2];
 
 template <typename T>
@@ -39,7 +52,13 @@ uint64_t Call(uint64_t va, std::initializer_list<uint64_t> args, std::initialize
   for (uint64_t a : args) { if (n < 4) s.gpr[kReg[n]] = a; else Put(s.gpr[RSP] + 0x28 + 8 * (n - 4), a); ++n; }
   for (const auto& [i, f] : floats) { std::memset(s.xmm[i], 0, 16); std::memcpy(s.xmm[i], &f, 4); }
   std::memcpy(reinterpret_cast<void*>(s.gpr[RSP]), &zero, 8);
+  const FloatMode ours, before = g_pes_mode;
+  g_pes_mode.Set();
   pes_dispatch_lookup(va).fn(s);
+  g_pes_mode = FloatMode();
+  ours.Set();
+  if ((g_pes_mode.sse & ~0x3Fu) != (before.sse & ~0x3Fu) || g_pes_mode.x87 != before.x87)
+    std::fprintf(stderr, "LIGHT %#llx left MXCSR %#x (was %#x), x87 %#x (was %#x)\n", (unsigned long long)va, g_pes_mode.sse, before.sse, g_pes_mode.x87, before.x87);
   s.gpr[RSP] = rsp;
   return s.gpr[RAX];
 }
@@ -65,6 +84,10 @@ PesFn LightService(uint64_t va) { return !g_s ? nullptr : va == 0x14167E480 ? Lo
 
 void SolveLight(PesState& state, const std::string& dir) {
   g_s = &state;
+  const FloatMode entered;
+  std::fprintf(stderr, "LIGHT entered with MXCSR %#x, x87 %#x\n", entered.sse, entered.x87);
+  _mm_setcsr(0x1F80);  // the C++ start-up value: no exceptions
+  g_pes_mode = FloatMode();
   const auto began = std::chrono::steady_clock::now();
   const auto say = [&](const char* what, uint64_t v = 0) {
     std::fprintf(stderr, "LIGHT %.2f s %s %#llx\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count(), what, (unsigned long long)v);
