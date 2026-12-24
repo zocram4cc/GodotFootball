@@ -12,7 +12,7 @@
 #include "onthepitch/team.hpp"
 #include "pes/exe.hpp"
 #include "pes/vfs.hpp"
-#include "pes_match_constants.hpp"
+#include "pes_fixture_match.hpp"
 #include "rig/rig.hpp"
 #include "simcontext.hpp"
 #include "utils/database.hpp"
@@ -22,50 +22,15 @@
 // user's install (skipped without PES21_ROOT).
 namespace {
 
-constexpr int kHomeTeam = 1, kAwayTeam = 2;
-constexpr unsigned int kSeed = 1000;
-
 using pestest::SharedDb;
 using pestest::SharedRig;
 
-std::unique_ptr<Match> MakeMatch() {
-  MatchSetup setup{.homeTeamDbId = kHomeTeam, .awayTeamDbId = kAwayTeam, .seed = kSeed, .durationMinutes = 5,
-      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
-  if (!pestest::FillMissingPesConstants(&setup)) return nullptr;
-  return std::unique_ptr<Match>(
-      new Match(new MatchData(kHomeTeam, kAwayTeam), setup, Properties()));
-}
-
-#define REQUIRE_PES_MATCH()                                                              \
-  if (!SharedRig()) GTEST_SKIP() << "PES21_ROOT not set: the player skeleton comes from PES"; \
-  blunted::Database* db = SharedDb();                                                    \
-  ASSERT_TRUE(db) << "assets/fixtures/teams.sql";                                        \
-  SetDB(db);                                                                             \
-  std::unique_ptr<Match> match = MakeMatch();                                             \
-  if (!match) GTEST_SKIP() << "PES2021.exe: the match constants are unavailable"
-
 // The same match on the PES tick order (pes_loop), which the event stage and the team stage run on.
-std::unique_ptr<Match> MakePesLoopMatch() {
-  MatchSetup setup{.homeTeamDbId = kHomeTeam, .awayTeamDbId = kAwayTeam, .seed = kSeed, .durationMinutes = 5,
-      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
-  if (!pestest::FillMissingPesConstants(&setup)) return nullptr;
-  Properties config;
-  config.SetBool("pes_loop", true);
-  return std::unique_ptr<Match>(new Match(new MatchData(kHomeTeam, kAwayTeam), setup, config));
-}
-
-#define REQUIRE_PES_MATCH_LOOP()                                                         \
-  if (!SharedRig()) GTEST_SKIP() << "PES21_ROOT not set: the player skeleton comes from PES"; \
-  blunted::Database* db = SharedDb();                                                    \
-  ASSERT_TRUE(db) << "assets/fixtures/teams.sql";                                        \
-  SetDB(db);                                                                             \
-  std::unique_ptr<Match> match = MakePesLoopMatch();                                      \
-  if (!match) GTEST_SKIP() << "PES2021.exe: the match constants are unavailable"
 
 }  // namespace
 
 TEST(PesEventWiring, PlayerKeysRoundTripThroughTheSquad) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   Player* p = match->GetTeam(0)->GetAllPlayers().front().get();
   const pes::ActorKey key = match->PesActorKeyOf(p);
   EXPECT_EQ(key.team, static_cast<uint32_t>(p->GetTeamID()));
@@ -77,7 +42,7 @@ TEST(PesEventWiring, PlayerKeysRoundTripThroughTheSquad) {
 // The GF touch reaches the store on the next event stage: a short pass by a
 // player is ring-0 record of action kind 1, keyed to him, at the touch's frame.
 TEST(PesEventWiring, AQueuedTouchIsRoutedIntoTheStoreByTheNextEventStage) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   Player* passer = match->GetTeam(0)->GetAllPlayers().front().get();
   const int frame = match->GetPesFrame();
   match->QueuePesTouch(passer, 1);  // PES action kind 1: a short pass
@@ -93,7 +58,7 @@ TEST(PesEventWiring, AQueuedTouchIsRoutedIntoTheStoreByTheNextEventStage) {
 // the latch for team 1 and leaves team 0's clear, so the decision follows the
 // newest event's side.
 TEST(PesEventWiring, ThePossessionLatchFollowsTheNewestEventsSide) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   // The kick-off restart is armed: PES's rule R (restart state 3) decides the latch before
   // step 2, so the test takes the match out of the restart to reach step 2.
   match->GetReferee()->Buffer().active = false;
@@ -109,7 +74,7 @@ TEST(PesEventWiring, ThePossessionLatchFollowsTheNewestEventsSide) {
 // has no ring of its own in the install's routing table, so it lands in the
 // overflow ring).
 TEST(PesEventWiring, ALatchFlipIsRecordedAsKindTwelve) {
-  REQUIRE_PES_MATCH();
+  REQUIRE_PES_MATCH(Properties());
   Player* passer = match->GetTeam(0)->GetAllPlayers().front().get();
   match->QueuePesTouch(passer, 1);
   match->Process();
@@ -124,7 +89,7 @@ TEST(PesEventWiring, ALatchFlipIsRecordedAsKindTwelve) {
 // frame counter (framesSince = MI frame - event frame, gate 0 or 2). GF queues a touch in the team stage, which runs after the event stage
 // of its tick; the event stage of the next tick routes it. The stamp is that next tick's frame, not the queue-time frame.
 TEST(PesEventWiring, AQueuedTouchIsStampedWithTheFrameOfTheTickThatRoutesIt) {
-  REQUIRE_PES_MATCH_LOOP();
+  REQUIRE_PES_MATCH(pestest::PesLoop());
   for (int i = 0; i < 100000 && !(match->IsInPlay() && !match->IsInSetPiece()); ++i) match->Process();
   ASSERT_TRUE(match->IsInPlay() && !match->IsInSetPiece());
   Player* player = match->GetTeam(0)->GetAllPlayers().front().get();
