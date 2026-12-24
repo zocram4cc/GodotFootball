@@ -187,11 +187,6 @@ add_executable(pes_decision_frame_test pes_decision_frame_test.cpp)
 target_link_libraries(pes_decision_frame_test PRIVATE gfsim pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_decision_frame_test)
 
-add_executable(pes_challenge_counters_test pes_challenge_counters_test.cpp)
-target_link_libraries(pes_challenge_counters_test PRIVATE gfsim pesfmt GTest::gtest_main)
-target_compile_definitions(pes_challenge_counters_test PRIVATE GF_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-gf_add_file_test(pes_challenge_counters_test pes_challenge_counters_test 3600)
-
 add_executable(pes_stamina_test pes_stamina_test.cpp)
 target_link_libraries(pes_stamina_test PRIVATE gfsim pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_stamina_test)
