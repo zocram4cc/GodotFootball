@@ -18,6 +18,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include "build_commit.h"
+#include "pes/afp.hpp"
 #include "pes/shown_clock.hpp"
 #include "rig/clip_pose.hpp"
 
@@ -195,7 +196,7 @@ Array PesMatch::coach() const {
       const pes::CoachMan& m = c.man[i];
       Dictionary man;
       man["shirt"] = m.shirt;
-      man["name"] = String::utf8(m.name);
+      man["name"] = String::utf8(pes::afp::Plain(m.name).c_str());
       man["position"] = m.position;
       man["stamina"] = m.stamina;
       man["may_play"] = m.may_play != 0;
