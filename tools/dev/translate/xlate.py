@@ -333,7 +333,7 @@ def bounded_index(em, p, ia):
 # Instructions that write registers their operand list does not name; a CALL clobbers the caller-saved set.
 IMPLICIT_WRITERS = {"MUL", "DIV", "IDIV", "CDQ", "CQO", "CWD", "CDQE", "CBW", "CWDE", "CPUID", "RDTSC", "RDTSCP", "LEAVE", "MOVSB",
                     "MOVSW", "MOVSD", "MOVSQ", "STOSB", "STOSW", "STOSD", "STOSQ", "LODSB", "LODSW", "LODSD", "LODSQ",
-                    "SCASB", "CMPSB", "SYSCALL"}
+                    "SCASB", "SCASW", "SCASD", "SCASQ", "CMPSB", "CMPSW", "CMPSQ", "SYSCALL"}
 NO_REG_WRITE = {"CMP", "TEST", "PUSH", "UCOMISS", "COMISS", "UCOMISD", "COMISD", "BT", "NOP", "RET"}
 CALLER_SAVED = ("rax", "rcx", "rdx", "r8", "r9", "r10", "r11")
 
@@ -1536,6 +1536,18 @@ class Emitter:
             return ["{ uint64_t _c = s.gpr[1]; while (_c != 0) { %s --_c; } s.gpr[1] = 0; }" % step]
         return ["{ %s }" % step]
 
+    def do_string_compare(self, m, until):
+        """SCAS and CMPS: the flags of rax's low element - [rdi], and of [rsi] - [rdi]. `until` is the ZF that ends the REPE or REPNE
+        form before its count in RCX does (None: a single one). A count of zero compares nothing and leaves the flags."""
+        n = {"B": 1, "W": 2, "D": 4, "Q": 8}[m[-1]]
+        w = 8 * n
+        left, step = ("s.gpr[0]", "") if m.startswith("SCAS") else ("s.rd(s.gpr[6], %d)" % n, " s.gpr[6] += %d;" % n)
+        one = "uint%d_t _a = (uint%d_t)%s, _b = (uint%d_t)s.rd(s.gpr[7], %d), _r = (uint%d_t)(_a - _b); s.gpr[7] += %d;%s%s" % (
+            w, w, left, w, n, w, n, step, self.result_flags(w, cf="(_a < _b)", of="((((_a ^ _b) & (_a ^ _r)) >> %d) & 1)" % (w - 1)))
+        if until is None:
+            return ["{ %s }" % one]
+        return ["while (s.gpr[1] != 0) { --s.gpr[1]; %s if ((_r == 0) == %s) break; }" % (one, "true" if until else "false")]
+
     def do_bitscan(self, m, ops):
         """BSF / BSR r, r/m (16, 32 or 64 bits). ZF = (source == 0). A zero source leaves the destination
         unchanged (SDM: undefined; the hardware and the harness both keep it). Otherwise the destination
@@ -2270,6 +2282,8 @@ def emit_function(em, va, lines, labels, jmpreg, pilot, stubs=None):
         elif m.startswith("REP ") and m[4:] in ("STOSB", "STOSW", "STOSD", "STOSQ",
                                                   "MOVSB", "MOVSW", "MOVSD", "MOVSQ"):
             out = em.do_string(m[4:], rep=True)
+        elif re.fullmatch(r"(REPN?E )?(SCAS|CMPS)[BWDQ]", m) and not any(em.xmm(o) is not None for o in ops) and not any(":" in o for o in ops):
+            out = em.do_string_compare(m.split()[-1], {"REPNE": True, "REPE": False}.get(m.split()[0]))
         elif m in ("STOSB", "STOSW", "STOSD", "STOSQ", "MOVSB", "MOVSW", "MOVSD", "MOVSQ", "LODSB", "LODSW", "LODSD", "LODSQ") and \
                 not any(":" in o for o in ops):  # a segment override on one is decode noise: Windows x64 code has none
             out = em.do_string(m, rep=False)
