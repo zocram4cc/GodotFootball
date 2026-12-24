@@ -232,13 +232,26 @@ Read 24-12-26 (C = instructions or the captured match).
   clears a net with 0x141EAE080. The drawing side's receiver 0x1419C4260 hands both to the node: message 0x567 to slot +0x68 (0x141A323E0, `GoalnetHandle`
   0x14199DB50, at most 20 spheres), 0x56A to slot +0x78 (0x14199DC90). The node's draw step (slot +0x70, 0x141A33970) steps the cloth with 0x14199EA20: seconds in
   handle `+0x38`, two parts a frame (0x143516C04), then sleeps when it is still. Nothing in it needs the graphics side; what follows (0x14199EC40) only fills the mesh.
+- **Who is posted (C):** 0x1404249D0, once a match frame: five places of each man whose byte `+0x4C` is not 0 (`+0xC4`, `+0x94`, `+0xA0`, `+0xAC`, `+0xB8`; by
+  0x140456230, radius 0.1087 m, no memory of the last place), then the ball, last (0x1404560E0, with its last place). The list holds 20 (0x14199DB50),
+  is walked twice a frame and emptied by the step (0x14199AB90), so nothing of a man stays for the next frame.
+- **Sides (C):** the match numbers a sphere's side 1 inside the goal, 2 outside, 0 none; the cloth 0 inside, 1 outside. The table {2, 0, 1} of 0x141EAE100 lies
+  between them. The cloth (0x1419E01D0, 0x1419DFB80) lays a capsule from a fixed place to the sphere, 1.1 times its radius, and moves every point it holds along it,
+  to the sphere's far end: for an inside sphere from the goal's mouth (x +-52.68, y 0.5 to 1.0, z up to +-2.6), so the net goes outwards; for an outside sphere from
+  3.7 m further out, so it goes inwards. Any other number does nothing; the table is read without
+  a check, but in five played matches only 1 and 2 were posted. With the wrong side a man in the goal pulls the net through the mouth: 3.75 m, 127 points over the
+  goal line; with the right one 0.31 m outwards at most, 0.28 m inwards, none over the line. A ball pushes the net out by 1.0 to 1.2 m.
+- **Rate (C, all of the translated code):** 0x141957E20 answers `*0x14373EA80 - 1`; only 1 is ever written there, so the net takes one step of 1/60 s a frame.
+- **The ball held by the net (C):** not the cloth but two nets of the match's own (0x1404AA790: one for each side, made by 0x1404AA610); they change the ball's speed.
+  Measured in GF: seven goals and their replays, the ball in the goal never beyond x 55.3 and last seen inside it.
 - **In GF:** `apps/pes_match_nets.cpp` does the receiver's part after PES's frame; the points and PES's corner lists travel in `MatchFrame.nets`, and
   `PesMatch.shape_net` moves the mesh. **Which nodes (C):** the match's `draw::GoalNet` (`*0x1437F4940`,
   null between matches) says that there is a match with nets; the nodes are found by type in the drawing side's scene, `*0x1437CB108`, whose `+0x10` is a `std::map`
   from handle to node (0x141978510). PES makes two new nodes a match; here nobody does, for the drawing side does not run, and for the same reason nobody takes the
   captured match's two down. They serve every match of a run: all stadiums share one pair of net models. The goal at +x is PES's number 1 (0x141EADDE0).
-  Step: 1.2 to 2.8 ms while moving, 0.09 ms asleep. First goal of a captured match: up to 0.22 m, asleep after about 4 s.
-- **OPEN:** men in the net (message by 0x1423D4420, slot +0x80, 0x141A32430); the net's normals keep the model's shape; a replay's net (`match::GoalnetFilm`, 80).
+  Step: 1.2 to 2.8 ms while moving, 0.09 ms asleep.
+- **OPEN:** message 0x56B (0x1423D4420, slot +0x80, 0x141A32430); messages 0x568 and 0x569, sent when a ball or man is at the net and when the ball is away from both
+  goals (0x141EAE330), which GF does not hand on; the net's normals keep the model's shape; a replay's net (`match::GoalnetFilm`, 80).
 
 ---
 

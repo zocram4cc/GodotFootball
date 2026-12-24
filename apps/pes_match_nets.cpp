@@ -3,13 +3,14 @@
 #include <bit>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <vector>
 
 #include "pes_dispatch.hpp"
 #include "pes_state.hpp"
 
-// The match posts the ball to the net it is near (0x1404560E0) and clears a net (0x1420B2BD9); the drawing side's receiver
-// (0x1419C4260) hands both to the net's node, slots +0x68 and +0x78. Here they wait until PES's frame is over.
+// The match posts the ball (0x1404560E0) and five places of each man at a net (0x1404249D0), and clears a net (0x1420B2BD9); the drawing
+// side's receiver (0x1419C4260) hands them to the net's node, slots +0x68 and +0x78. Here they wait until PES's frame is over.
 void __real_ball(PesState& s) __asm__("__real__Z16pes_fn_141EAE180R8PesState");
 void __wrap_ball(PesState& s) __asm__("__wrap__Z16pes_fn_141EAE180R8PesState");
 void __real_clear(PesState& s) __asm__("__real__Z16pes_fn_141EAE080R8PesState");
@@ -27,7 +28,11 @@ constexpr uint64_t kGoalNet = 0x1437F4940, kScene = 0x1437CB108, kSceneNodes = 0
 constexpr uint64_t kAddSphere = 0x14199DB50, kClear = 0x14199DC90, kStep = 0x14199EA20;  // of the handle: 0x141A323E0, 0x141A32410, 0x141A33970
 constexpr uint64_t kSeconds = 0x38, kPoints = 0x88, kPointCorners = 0x10, kPointModelPlace = 0x30, kPointPlace = 0x50;  // GoalnetHandle; GoalnetClothPoint: a vector of uint32_t
 
-struct Sphere { uint32_t kind; float place[3], radius; uint8_t follows; };  // follows: moves from the place it had last
+// Which side of the net a sphere is on. The match counts 1 inside the goal, 2 outside; the cloth 0 inside (pushed out from the goal's
+// mouth), 1 outside (pushed in, 0x1419E01D0). Between them lies the table of 0x141EAE100, which posts nothing for the match's 0.
+constexpr uint32_t kClothSide[] = {2, 0, 1};
+
+struct Sphere { uint32_t side; float place[3], radius; uint8_t follows; };  // follows: moves from the place it had last
 struct Net { uint64_t handle = 0; std::vector<Sphere> spheres; bool clear = false; uint16_t follows[pes::kNetCorners] = {}; };
 Net g_nets[pes::kMatchNets];
 uint64_t g_goals = 0;  // the match's first draw::GoalNet, for which they were found
@@ -73,7 +78,7 @@ void Call(PesState& s, uint64_t va, uint64_t handle, const Sphere* sphere = null
   s.gpr[RSP] = rsp - kRoom;
   s.gpr[RCX] = handle;
   if (sphere) {
-    s.gpr[RDX] = sphere->kind;
+    s.gpr[RDX] = sphere->side;
     std::memcpy(s.xmm[2], &sphere->place[0], sizeof(float));
     std::memcpy(s.xmm[3], &sphere->place[1], sizeof(float));
     const uint64_t rest[] = {std::bit_cast<uint32_t>(sphere->place[2]), std::bit_cast<uint32_t>(sphere->radius), sphere->follows};
@@ -88,9 +93,10 @@ void Call(PesState& s, uint64_t va, uint64_t handle, const Sphere* sphere = null
 
 void __wrap_ball(PesState& s) {
   constexpr uint64_t kFifth = 0x28;
-  if (const uint32_t goal = uint32_t(s.gpr[RCX]); goal < pes::kMatchNets) {
+  const uint32_t goal = uint32_t(s.gpr[RCX]), side = uint32_t(s.gpr[RDX]);
+  if (goal < pes::kMatchNets && side && side < std::size(kClothSide)) {
     Sphere sphere;
-    sphere.kind = uint32_t(s.gpr[RDX]);
+    sphere.side = kClothSide[side];
     std::memcpy(sphere.place, reinterpret_cast<const void*>(s.gpr[8]), sizeof sphere.place);
     std::memcpy(&sphere.radius, s.xmm[3], sizeof sphere.radius);
     sphere.follows = At<uint8_t>(s.gpr[RSP] + kFifth);
