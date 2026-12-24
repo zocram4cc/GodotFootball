@@ -35,7 +35,7 @@ class Voices : public testing::Test {
   void TearDown() override {
     Do(kStop, ~0ull, -1);
     SetSoundFrame(1 << 20);
-    Set(kSheets, 0);
+    Set(kSheets, uint64_t{0});
     SetSoundFrame(1 << 20);
     munmap(reinterpret_cast<void*>(kPage), 0x1000);
   }
