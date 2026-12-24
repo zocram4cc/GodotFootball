@@ -65,7 +65,12 @@ is not known. A run that reaches one now stops with "leaves PES's image", with t
 ## 4. Found in the emulator
 
 - A `ret` below the stack slot a function was entered with is never its return. Without that test `0x14041C8F0` came back in the middle with rbx = 0 and the owner read
-  address 0x130. `pes_packed_ret` (`pes_dispatch.hpp`) has the same gap: it asks `pes_behind_call` without looking at `entry_rsp`. OPEN.
+  address 0x130.
+- **The translated layer had the same gap (solved 24-12-26, C).** The packer jumps with `push target; ret`, and a `ret` was taken for the return whenever the target lies behind a
+  call instruction. In `0x141457410` that is `0x15A356457`: the function came back halfway, with its registers and rsp inside its frame, and always answered no. 622 of the 14,274
+  packed addresses listed then lie behind a call. The emulator, entered in the middle of a function by a translated piece, took that piece's depth for the function's.
+- The depth that counts is the slot of the function's own return address. A function is cut into pieces that jump to one another, and a piece may pop what an earlier one pushed, so
+  the slot is handed from piece to piece (`src/pes/translated/pes_packed.hpp`; test `test_packed_depth.py`).
 - An address outside PES's code ended in an endless loop; it is named now.
 
 ## 5. Run
