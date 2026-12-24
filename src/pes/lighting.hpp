@@ -45,6 +45,8 @@ struct LightSettings {
   Vec4 objFogRgbAmp = {1, 1, 1, 0.1};
   double objFogRgbAmpFuncScale = 1000;
   bool overrideAmbientObscurance = false;
+  bool overrideModelIntensity = false;
+  double modelIntensityBillNormal = 0;  // the hoardings' own light (pes3DFW_Constant_SRGB_Bill)
   double saoRadius = 0, saoBias = 0, saoIntensity = 0, saoContrast = 0;
 };
 
