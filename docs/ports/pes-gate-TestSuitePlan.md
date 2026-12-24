@@ -1,0 +1,51 @@
+# Test suite: half the lines, a quarter of the time, nothing dropped
+
+Plan made by reading; no group has been carried out yet. "Expected" columns are estimates, everything else is counted or read from ctest's cost files.
+
+## Baseline
+
+| | value | source |
+|---|---|---|
+| CPU seconds before sharing | 26,396 (2,529 tests) | cost file whose per-case entries predate `921f75593` ("play each match once per gate") |
+| seconds after sharing and the faster tick (`a17e46bd7`, both already on this line) | 7,626 | Throughput's cost file, 23-12-26 20:51, its own branch |
+| of those, entries above 20 s | 7,096 | same file |
+| lines under `tests/` | 68,514 | all files, `wc -l` |
+| of those, comment-only or blank | 13,372 | `^\s*(//\|$)` |
+
+- The 26,396 s list is out of date: `MoveStepWire`, `PesForfeitMatch`, `PesPassTarget`, `PesHolder*` and `PesPressApproach` already run as grouped entries. The last three share one seed-7 match.
+- The 7,626 s file has no time for `pes_restart_delay_test` (the entry that holds that shared match) and 73 entries that never ran there. The true total is higher. ctest's cost is wall time per entry, not CPU time, so the parallel diff entries (`--jobs`) are undercounted.
+- **First step of the next sprint: one full timed run of this branch's own build, with user+sys per entry.** Every "before" below is replaced by it.
+
+## Rule for each group
+
+One commit. It lists every assertion before and after (case, macro, expression); both versions run green on the same build; seconds and lines before and after. A stop condition, seed, length or tolerance changes only if the assertion proves the same thing.
+
+## Time, in order of gain
+
+| # | group | before s | expected s | how |
+|---|---|---|---|---|
+| 1 | `pes_challenge_counters_test` + `pes_restart_taking_test` | 785 | 380 | Six matches (seeds 1000, 1001, 1002 for 2 min; 1000, 1001 for 3 min; 1001 for 1 min), all with default properties. Play the three 2-minute matches once in one executable and read the counters at their end. The mask-histogram case works on differences from a base, so any finished match serves it. Check first that seed 1000 still counts a slide at 2 min; otherwise keep its 3-minute match. |
+| 2 | `pes_forfeit_test` | 958 | 650 | The two 2-minute full-time cases (red removed; yellow then red still on the pitch) play the same match up to their cards. Play it once to late in the second half, fork, and let each child book its man and play to the whistle. `ASideAtTheMinimumKeepsPlaying` keeps its 15 simulated minutes; the "one below the minimum" case can go on from it by a fifth red card, as the next stoppage ends it. |
+| 3 | `pes_movestep_wire_test` | 606 | 250 | 46 cases, most of them on the same seed and length with 0 to 60 ticks. One match is built per configuration, then forked per case, so a case still changes only its own copy. The cases on the trace seed become probes on one run. The shootout case stays alone. |
+| 4 | `pes_throwin_release_test` | 935 | 935 or less | Already four matches (seeds 2, 29, 28, 4) for all probes. Gain only if a probe set can stop once every probe has its evidence, and only for "at least one" assertions; the "never" assertions need the whole match. |
+| 5 | `pes_hang_test`, `pes_stall_quick`, `pes_restart_delay_test` | 572 + 195 + unmeasured | to measure | Whole-match claims, each on its own key. Look for equal keys across the executables and move those probes into one. |
+| 6 | `pes_goal_scene_hold_test` | 510 | 260 | Plays seed 3 to its first goal once per parameter. Fork at the goal per parameter; the loop-on and loop-off runs stay separate. |
+| 7 | `sim_substitution_test`, `pes_stoppage_timing_test`, `pes_playerdb_wiring_test`, `pes_tick_a1_test`, `pes_period_end_test` | 758 | 350 | Same built match forked per case; whole-match readers as probes. |
+| 8 | recorded diffs: core 587, translated drift 244, cutscene 170, presentation 70, pilot 35 | 1,106 | to measure | These depend on the content-keyed cache (`GF_DIFF_CACHE`): a cold run is the 26,396 s list's 2,004 / 1,594 / 1,331 / 1,000 / 707 s. One driver process over all spec sets loads the image once and links the layer once. Measure cold and warm separately. |
+
+Fork is the snapshot: a match has no save/restore, and a copied process has the identical state, so a case sees the ticks it saw alone. Conditions: no second thread alive in the test process at the fork, and the child's gtest failures and skips must reach the parent. The helper goes into `pes_shared_match.hpp` with a check that a failing child fails the case.
+
+`pes-gate-SeedShare2.md` limits groups 1, 4 and 5: merging the restart, throw-in, holder and press families cut their summed time by only 16.5 % and lengthened the longest entry by 21.5 %. So an executable takes in a file only where the two really play an equal key, and the longest entry is reported next to the sum. Its proof method is reused: each probe's stop frame and `GetDeterminismHash()` must be equal before and after.
+
+## Lines (68,514 to about 37,000)
+
+| group | lines now | cases / assertion lines | expected | how |
+|---|---|---|---|---|
+| `pes_movestep_{run,step,turn}_test`, `pes_movestep_test` | 10,220 | 413 / 1,160 | 5,000 | one shared host for the per-file fakes (`SyntheticHost`, `RowHost`'s derivatives, `RateHost`, `FakeHost`); rows of input and expected value, one loop per handler |
+| `sim/pes_carrier_test` | 3,033 | 173 / 590 | 1,500 | table per decision function |
+| `sim/pes_offball_test` | 1,727 | 82 / 314 | 900 | table per scorer |
+| `pes_trap_oracle_test` | 1,524 | 17 / 112 | 800 | oracle rows into one table |
+| match set-up in `tests/sim` | 26 files load the fixture database, 18 define their own `SharedRig` | | -1,000 | `pestest::SharedRig` and one `pestest::BuildMatch(MatchKey)` |
+| the rest | about 52,000 | | about 29,800 | same patterns, longest file first |
+
+The last row carries most of the reduction and has not been read file by file; 37,000 is the goal, not a finding. A table row keeps the case's name (`SCOPED_TRACE`), so a failure still names it. Comments that give an address or a source stay with their row.
