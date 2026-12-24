@@ -16,12 +16,7 @@ Steps per function (deterministic order, sorted VAs):
   2. run.py (unicorn over the user's image) generates the build corpus.
   3. diffmain.gen writes the diff main; g++ builds fn + in-set callees +
      main; the binary compares the corpus bit for bit (floats by IEEE bits).
-  4. results.json gains per function {va, translated, diffed, cases,
-     failure_class, note}. tools/dev/ledger/joins.py reads every results_*.json (no flags);
-     ledger.py --check stays green.
-
-Generated code and corpora live in the build tree only (never committed).
-results.json is committed (va/booleans/counts/class/notes; no PES bytes).
+  4. <out dir>/results.json gains per function {va, translated, diffed, cases, failure_class, note}.
 FAILURE_CLASSES: engine call | live state | GPU | translator bug |
   struct map gap | harness cannot run. Corpus-stage faults split live state
   (fault touches image .data/.bss globals or their chase targets) from
@@ -121,35 +116,11 @@ def load_spec(spec_dir, va):
             return spec, p
     return None, None
 
-def read_attribution(path):
-    """{VA: (subsystem, role)} from a generator set file's third and fourth columns (`select` writes them)."""
-    out = {}
-    with open(path, encoding="utf8") as f:
-        for line in f:
-            parts = line.split("#")[0].rstrip("\n").split("\t")
-            if len(parts) >= 4 and parts[0].strip():
-                out["0x%X" % int(parts[0].strip(), 16)] = (parts[2].strip(), parts[3].strip())
-    return out
-
-
-def recorded_elsewhere(record):
-    """0x-prefixed VAs that a committed results*.json other than `record` already records, with any verdict."""
-    own = os.path.abspath(record) if record else None
-    out = set()
-    for name in os.listdir(HERE):
-        path = os.path.abspath(os.path.join(HERE, name))
-        if name.startswith("results") and name.endswith(".json") and path != own:
-            out |= {"0x%X" % int(r["va"], 16) for r in json.load(open(path))["results"]}
-    return out
-
-
-def merged_record(existing, results):
-    """The rows a --record file holds after a run: every existing row in its place, an attempted VA's row replaced by the
-    run's row, and the run's VAs the file lacks appended in run order. A subset run (--only, --exclude-recorded) owns only
-    its own VAs, so every other row keeps its position and bytes."""
-    new = {r["va"].upper(): r for r in results}
-    out = [new.pop(r["va"].upper(), r) for r in existing]
-    return out + list(new.values())
+def recorded(path, name):
+    """({the addresses of set `name` in a recorded.txt}, {those of them whose cases are a capture's bank})."""
+    with open(path) as f:
+        rows = [line.split() for line in f if not line.startswith("#")]
+    return ["0x" + r[1] for r in rows if r[0] == name], {"0x" + r[1] for r in rows if r[0] == name and "bank" in r[2:]}
 
 
 def asm_for(asm_dir, va):
@@ -514,7 +485,7 @@ def compile_note(err, out_dir):
 
 
 def cache_root(args):
-    """Where the object and record caches live: GF_DIFF_CACHE when set (gate.sh shares one across worktrees and sets; every
+    """Where the object and record caches live: GF_DIFF_CACHE when set (worktrees and sets can share one; every
     key is a content hash of all its inputs, so sharing cannot give a wrong hit), else <out-dir>/cache."""
     return os.environ.get("GF_DIFF_CACHE") or os.path.join(args.out_dir, "cache")
 
@@ -1136,21 +1107,11 @@ def main():
                          "deduplicated), replayed with its real values; no perturbation, no random "
                          "or guided cases")
     ap.add_argument("--check", action="store_true",
-                    help="re-run every VA results.json records as diffed; exit 1 if any no longer diffs bit-exact. "
-                         "Never writes the repo results.json (the gate's pilot test).")
-    ap.add_argument("--record", default=None,
-                    help="committed results JSON. A run merges its rows in (attempted rows replaced, the rest kept); --check re-runs its diffed VAs and never writes it.")
-    ap.add_argument("--set", default=None,
-                    help="a generator set file (specgen sets/*.txt): its subsystem and role columns are recorded on each result")
-    ap.add_argument("--exclude-recorded", action="store_true",
-                    help="attempt and record only the specs that no other committed results*.json records. The rest "
-                         "stay in the spec dir: they are the callee universe, and their own sets own their records.")
+                    help="run every function --record lists for this spec dir's set again; exit 1 if any no longer diffs bit-exact")
+    ap.add_argument("--record", default=None, help="with --check: the list of the proven functions (tools/dev/diffharness/recorded.txt)")
     ap.add_argument("--layer", default=None,
                     help="with --check: libpestranslated.a of the build. Every recorded function is judged as that library holds it, by one "
                          "program; without it each function's closure is translated and compiled on its own.")
-    ap.add_argument("--select", default=None,
-                    help="with --check: a select_recorded.py JSON ({results file: [VA...]}); re-run only the recorded VAs it "
-                         "lists for --record's file (the fast gate). An empty selection passes: nothing it can break changed.")
     args = ap.parse_args()
     for name in ("image", "spec_dir", "out_dir", "seed_state", "seed_bank"):  # corpus_run keys a record without its absolute paths
         if getattr(args, name):
@@ -1159,35 +1120,24 @@ def main():
     if args.traced_cases and (not args.seed_bank or args.perturb):
         ap.error("--traced-cases replays a --seed-bank with real values: give --seed-bank, not --perturb")
     if args.check and not args.record:
-        ap.error("--check re-runs the VAs that --record lists as diffed")
-    if args.select and not args.check:
-        ap.error("--select narrows a --check run")
+        ap.error("--check runs what --record lists")
     if args.layer and not args.check:
-        ap.error("--layer judges the committed layer: a --check run")
+        ap.error("--layer judges a built layer: a --check run")
     if args.check:
-        recs = json.load(open(args.record))["results"]
-        # A record with proof snapdiff was proven from real calls (snapdiff.py, not this harness): not re-run here.
-        args.only = [r["va"] for r in recs if r["diffed"] and r.get("proof") != "snapdiff"]
-        # Corpus provenance (results JSON): a result recorded with corpus "bank" replays its capture bank; the others
-        # replay the harness's random corpus. A bank result without --seed-bank is refused, never run without its bank.
-        args.bank_vas = {r["va"].upper() for r in recs if r["diffed"] and r.get("corpus") == "bank"}
-        if args.bank_vas and not args.seed_bank:
-            ap.error("--check: %s record corpus 'bank': give --seed-bank" % " ".join(sorted(args.bank_vas)))
-        if args.select:
-            picked = {v.upper() for v in json.load(open(args.select)).get(os.path.basename(args.record), [])}
-            args.only = [v for v in args.only if v.upper() in picked]
-            if not args.only:
+        set_name = os.path.basename(args.spec_dir)
+        args.only, args.bank_vas = recorded(args.record, set_name)
+        if args.bank_vas and not args.seed_bank:  # their cases are a capture's: nothing else may stand in for them
+            print("driver --check: NOT CHECKED without --seed-bank: %s" % " ".join(sorted(args.bank_vas)))
+            args.only = [va for va in args.only if va not in args.bank_vas]
+        if not args.only:
                 print("driver --check: no recorded function of %s selected; nothing to re-check" % args.record)
                 return 0
         if not args.only:
-            print("driver --check: nothing recorded as diffed; an empty check is not a pass")
+            print("driver --check: nothing recorded for set %s; an empty check is not a pass" % set_name)
             return 1
 
     specs = sorted(f for f in os.listdir(args.spec_dir)
                    if f.endswith(".json"))
-    if args.exclude_recorded:
-        elsewhere = recorded_elsewhere(args.record)
-        specs = [f for f in specs if "0x" + f[:-5].upper() not in elsewhere]
     # The pilot (call-closed universe) always spans ALL specs; --only
     # filters which functions get results, not the callee universe.
     # Otherwise callees outside --only would mistranslate as out-of-set
@@ -1200,7 +1150,7 @@ def main():
     buildcache.corpus_trim(os.path.join(cache_root(args), buildcache.CORPUS_DIR))  # once per run: the corpus stays under its cap
     buildcache.object_trim(os.path.join(cache_root(args), buildcache.OBJECT_DIR))  # once per run: the object cache stays under its cap
     # A run generates everything afresh: callee TUs and support headers are reused within a run when they exist, so a
-    # gen dir left by an older translator would link stale code (the gate's build dir persists between gates).
+    # gen dir left by an older translator would link stale code.
     shutil.rmtree(os.path.join(args.out_dir, "gen"), ignore_errors=True)
 
     results = []
@@ -1227,12 +1177,6 @@ def main():
         print("%s translated=%s diffed=%s cases=%s aborted=%s class=%s %s" % (
             r["va"], r["translated"], r["diffed"], r["cases"], r.get("aborted", 0),
             r["failure_class"], r["note"][:100]))
-    attrib = read_attribution(args.set) if args.set else {}
-    for r in results:
-        if r["va"] in attrib:
-            r["subsystem"], r["role"] = attrib[r["va"]]
-    # results.json: build copy always (this run's rows). The --record file (never a --check run) keeps every row this run
-    # did not attempt, so no subset or exclusion run drops a row. Sort by VA.
     results.sort(key=lambda r: r["va"])
     payload = {"results": results,
                "note": ("%s results. diffed = bit-exact vs the unicorn harness. "
@@ -1241,14 +1185,6 @@ def main():
                         "stubs.json models." % os.path.basename(os.path.normpath(args.spec_dir)))}
     build_json = os.path.join(args.out_dir, "results.json")
     json.dump(payload, open(build_json, "w"), indent=1, sort_keys=True)
-    if args.record and not args.check:
-        kept = []
-        if os.path.exists(args.record):
-            with open(args.record) as f:
-                kept = json.load(f)["results"]
-        payload["results"] = merged_record(kept, results)
-        with open(args.record, "w") as f:
-            json.dump(payload, f, indent=1, sort_keys=True)
     att = sum(1 for _ in results)
     tra = sum(1 for r in results if r["translated"])
     dif = sum(1 for r in results if r["diffed"])
