@@ -161,7 +161,9 @@ its first pictures: "PES shows game2d_matchCard, which the HUD's files do not pl
 root's direct children, the vector at root `+0x170` (0x140E8DE20 looks a name up in it). It has the maps of a root at the same places and plays its labels by 0x140E508C0. The
 reader steps through it. In the line-up's window lie two `NodePage` (0x1427B8D60, play 0x140E534E0), `p_formation` and `p_member_sub`, and in those a `NodeChoice` (0x1427CB508,
 play 0x140E8E920) for each man, with his texts in its own map at `+0x110`. All of them keep their containers in the vector at `+0x170`. A picture's request lies at node `+0x140`, its path at `+0x168` (0x140E5D130, 0x140E5B510): `NodeRectPlayerImage`, `NodeRectEmblemCompe` (a name in
-`common/render/symbol/emblemLc`), `NodeRectLoaderTex`.
+`common/render/symbol/emblemLc`). `NodeRectLoaderTex` (0x1427C2AF8, the `banner`) is another kind: 0xC8 bytes (0xD0 on the heap), its picture goes straight to the renderer's movie
+(0x140E90650, `main/texture/textureArea`) and the node keeps no path. Read at `+0x168` like the others it gave whatever lay behind it, and stopped the program
+in the third match of a run (a string of a null pointer). The pictures of banners are not in the frame: OPEN, and no run called 0x140E90650 so far.
 
 **The UI's switch (C, a run of 22,637 frames).** 0x1420C5487 reads `MI+0x116C`: 0 or 2 goes to 0x1420C5538, which clears the flags for what is shown. In a match PES loads itself
 `MI+0x116C` is 0 from the first frame sent (151) to 6470 and nothing of the match's UI is shown before 6642 (the names over the men), 6726 (scoreboard, plates) and 6727 (radar).
