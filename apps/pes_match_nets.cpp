@@ -20,13 +20,17 @@ namespace {
 constexpr int RCX = 1, RDX = 2, RSP = 4;  // the numbers x86 gives them
 constexpr uint64_t kNodeType = 0x142AA2880, kNodeState = 0x80, kNodeHandle = 0x190;  // SceneGoalnetNodeImpl, its GoalnetHandle*
 constexpr uint32_t kReady = 7;
+// The match's draw::GoalNet*, null between matches; the drawing side's scene, whose nodes lie in a std::map by handle (0x141978510).
+// A match's nets are new nodes in PES. Here nobody makes them: the drawing side that would does not run, nor does it take the
+// captured match's two down. Those serve every match, for all stadiums share one pair of net models.
+constexpr uint64_t kGoalNet = 0x1437F4940, kScene = 0x1437CB108, kSceneNodes = 0x10;
 constexpr uint64_t kAddSphere = 0x14199DB50, kClear = 0x14199DC90, kStep = 0x14199EA20;  // of the handle: 0x141A323E0, 0x141A32410, 0x141A33970
-constexpr uint64_t kSeconds = 0x38, kPoints = 0x88, kPointCorners = 0x10, kPointPlace = 0x50;  // GoalnetHandle; GoalnetClothPoint: a vector of uint32_t
+constexpr uint64_t kSeconds = 0x38, kPoints = 0x88, kPointCorners = 0x10, kPointModelPlace = 0x30, kPointPlace = 0x50;  // GoalnetHandle; GoalnetClothPoint: a vector of uint32_t
 
 struct Sphere { uint32_t kind; float place[3], radius; uint8_t follows; };  // follows: moves from the place it had last
 struct Net { uint64_t handle = 0; std::vector<Sphere> spheres; bool clear = false; uint16_t follows[pes::kNetCorners] = {}; };
 Net g_nets[pes::kMatchNets];
-int g_known = 0;
+uint64_t g_goals = 0;  // the match's first draw::GoalNet, for which they were found
 
 template <typename T>
 T At(uint64_t at) {
@@ -36,6 +40,32 @@ T At(uint64_t at) {
 }
 
 uint64_t Point(const Net& net, int i) { return At<uint64_t>(At<uint64_t>(net.handle + kPoints) + 8 * uint64_t(i)); }
+
+void TakeNode(uint64_t node) {
+  if (At<uint64_t>(node) != kNodeType || At<uint32_t>(node + kNodeState) != kReady) return;
+  const uint64_t handle = At<uint64_t>(node + kNodeHandle);
+  Net& net = g_nets[At<float>(At<uint64_t>(At<uint64_t>(handle + kPoints)) + kPointModelPlace) > 0];  // PES's goal 1 is the one at +x (0x141EADDE0)
+  net.handle = handle;
+  for (int i = 0; i < pes::kNetPoints; ++i) {
+    const uint64_t corners = Point(net, i) + kPointCorners;
+    for (uint64_t at = At<uint64_t>(corners); at < At<uint64_t>(corners + 8); at += sizeof(uint32_t))
+      if (const uint32_t corner = At<uint32_t>(at); corner < pes::kNetCorners) net.follows[corner] = uint16_t(i);
+  }
+}
+void TakeNodes(uint64_t entry) {  // of a std::map: left, parent, right, whether it is the end, key, value
+  constexpr uint64_t kRight = 0x10, kEnd = 0x19, kValue = 0x28;
+  if (At<uint8_t>(entry + kEnd)) return;
+  if (const uint64_t node = At<uint64_t>(entry + kValue)) TakeNode(node);
+  TakeNodes(At<uint64_t>(entry));
+  TakeNodes(At<uint64_t>(entry + kRight));
+}
+void FindNets() {
+  const uint64_t goals = At<uint64_t>(kGoalNet);
+  if (goals == g_goals) return;
+  g_goals = goals;
+  for (Net& net : g_nets) net.handle = 0;
+  if (const uint64_t scene = goals ? At<uint64_t>(kScene) : 0) TakeNodes(At<uint64_t>(At<uint64_t>(scene + kSceneNodes) + 8));
+}
 
 void Call(PesState& s, uint64_t va, uint64_t handle, const Sphere* sphere = nullptr) {
   constexpr uint64_t kRoom = 0x80, kFifth = 0x28;  // below what the state's own frame holds; where the fifth argument lies
@@ -73,18 +103,8 @@ void __wrap_clear(PesState& s) {
   __real_clear(s);
 }
 
-void AddNet(uint64_t node) {
-  if (g_known == pes::kMatchNets || At<uint64_t>(node) != kNodeType || At<uint32_t>(node + kNodeState) != kReady) return;
-  Net& net = g_nets[g_known++];
-  net.handle = At<uint64_t>(node + kNodeHandle);
-  for (int i = 0; i < pes::kNetPoints; ++i) {
-    const uint64_t corners = Point(net, i) + kPointCorners;
-    for (uint64_t at = At<uint64_t>(corners); at < At<uint64_t>(corners + 8); at += sizeof(uint32_t))
-      if (const uint32_t corner = At<uint32_t>(at); corner < pes::kNetCorners) net.follows[corner] = uint16_t(i);
-  }
-}
-
 void StepNets(PesState& s, float seconds) {
+  FindNets();
   for (Net& net : g_nets) {
     if (net.handle) {
       if (net.clear) Call(s, kClear, net.handle);

@@ -192,8 +192,14 @@ PES_GUARDED(1414D4DF0) {
 }
 
 // match::RecordListener's setter of the match::BallControl the caller hands over (match::Match +0x7B0). The captured listener has it at +0x48; its
-// neighbour 0x14042BC10 has set +0x40 (match::RecordControl) by then.
-PES_GUARDED(14042BBF0) { At<uint64_t>(s.gpr[RCX] + 0x48) = s.gpr[RDX]; }
+// neighbour 0x14042BC10 has set +0x40 (match::RecordControl) by then; this one does the same as it: the first object stays, and the listener counts as
+// one of its holders (+8). Its destructor 0x14042B8E0 gives both back, so without the count BallControl was destroyed twice.
+PES_GUARDED(14042BBF0) {
+  uint64_t& ball_control = At<uint64_t>(s.gpr[RCX] + 0x48);
+  if (ball_control) return;
+  ball_control = s.gpr[RDX];
+  ++At<uint32_t>(ball_control + 8);
+}
 
 // The constructors 0x140A0C580 calls for its observers. What the words mean is read from each one's own method (the second entry of its table), which
 // compares them with the match and writes an event into the record when they differ.

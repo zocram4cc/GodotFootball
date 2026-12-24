@@ -4,7 +4,8 @@ extends "res://match/match.gd"
 ## Args (after `--`): --pes21-root DIR --pes-state DIR [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
 ##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers; [--seed N] the same match again
 ## [--home-kit N --away-kit N] [--edit-save FILE] [--ball ID] [--stadium N] [--follow MAN (0-24)] [--follow-scale S] [--camera-pose ...] as match.gd.
-## --debug: the debug overlay from the start (F3 switches it). F1: the coaches' keys. --coach-log FILE: where the match writes the coaches' orders
+## --debug: the debug overlay from the start (F3 switches it). F1: the coaches' keys. F2: the next match. Space: ends the walk-in. --next-match "FRAME HOME AWAY": orders it
+## then, for tests and captures. --coach-log FILE: where the match writes the coaches' orders
 ## (else user://coach_orders.txt); --coach-play FILE: gives such a file's orders again.
 
 const DEFAULT_PROGRAM := "res://../build/apps/pes_match"
@@ -15,16 +16,22 @@ const SIDE := 11
 # PES's FieldInfo +0x00 and +0x08 (docs/ports/pes-port-MatchInfo.md, G+0x2AA8): the lines' outer edges.
 const PITCH_HALF_LENGTH_M := 52.56
 const PITCH_HALF_WIDTH_M := 34.06
+const NO_MATCH_IN_STATE := 3  # pes_match --teams
+const CURTAIN_LAYER := 80  # above PES's HUD, below our own lists
 const COACH_LOG := "user://coach_orders.txt"
 const MAX_LAG_TICKS := 3  # a slower machine plays slower; it does not try to catch up
 
 var pes_match: PesMatch
 var _nets: Array[ArrayMesh] = []  # the goal at -x first
 var _stadium_parts: Array[Node3D] = []  # stadium, pitch, crowd: hidden while a scene plays in a set of its own
+var _stadium_for: Array = []  # what they were built from: _surroundings()
 var _scene_objects := preload("res://match/pes_scene_objects.gd").new()
 var _ids := PackedInt32Array()
 var _dressed: Array[Array] = []  # what each man was built from: _dress()
 var _hud: PesMatchHud
+var _next: Object  # the list for the next match; null without the install's teams
+var _curtain := CanvasLayer.new()  # black until the first match stands
+var _loading := false  # PES loads the ordered match and sends no pictures; the scene does not wait for one
 var _sound := preload("res://match/audio/pes_audio.gd").new()
 # PES's wipe (fade::Wipe, docs/ports/pes-port-MatchCamera.md 11). ponytail: a cup has a film of its own there; this is PES's default one.
 const WIPE_FILM := "movie/fade/WEPESwipe_hd.usm"
@@ -38,6 +45,7 @@ var _wipe_film: PesMovie
 var _wipe_start_s := 0.0
 
 func _ready() -> void:
+	set_process(false)  # until everything stands
 	if args.is_empty():
 		args = _parse_args(OS.get_cmdline_user_args())
 	var image := String(args.get("pes-image", OS.get_environment("PES_EXE")))
@@ -55,29 +63,23 @@ func _ready() -> void:
 	if args.has("coach-play"):
 		OS.set_environment("PES_COACH_PLAY", String(args["coach-play"]))
 	pes_match = PesMatch.new()
+	_add_curtain()
+	if _add_next_match() == NO_MATCH_IN_STATE and not args.has("home"):
+		_next.open()
+		var teams: Array = await _next.chosen
+		args["home"] = teams[0]
+		args["away"] = teams[1]
+	if _next:
+		_next.chosen.connect(_play_next)
 	if not _start_match():
 		get_tree().quit(1)
 		return
-	args["home-team"] = pes_match.man_id(0) / TEAM_ID_FACTOR
-	args["away-team"] = pes_match.man_id(SIDE) / TEAM_ID_FACTOR
 	_build_players()
-	var men := get_child_count()
-	_build_stadium()
-	preload("res://match/pes_grass.gd").new().start(self)
-	_add_audience()
-	for node in get_children().slice(men):
-		if node is Node3D:
-			_stadium_parts.append(node)
-			for net in ["goal2L_net.fmdl", "goal2R_net.fmdl"]:
-				for member in node.find_children("*", "Node3D", true, false):
-					if str(member.get_meta("pes_member", "")).ends_with(net):  # the placement, and the model in it: one mesh
-						_nets.append(member.find_children("*", "MeshInstance3D", true, false)[0].mesh)
-						break
 	add_child(_scene_objects)
 	_scene_objects.setup(library)
 	_camera = $Camera3D
 	_set_fixed_camera()
-	_setup_lighting()
+	_build_surroundings()
 	if not _build_ball():
 		get_tree().quit(1)
 		return
@@ -91,15 +93,86 @@ func _ready() -> void:
 	_sound.start(self)
 	_add_kept_picture()
 	_show_frame(0.0)
+	set_process(true)
+
+func _add_curtain() -> void:
+	var black := ColorRect.new()
+	black.color = Color.BLACK
+	black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain.layer = CURTAIN_LAYER
+	_curtain.add_child(black)
+	add_child(_curtain)
+
+func _program() -> String:
+	return String(args.get("pes-program", ProjectSettings.globalize_path(DEFAULT_PROGRAM)))
+
+func _image() -> String:
+	return String(args.get("pes-image", OS.get_environment("PES_EXE")))
+
+func _add_next_match() -> int:
+	var teams: Array = []
+	var result := OS.execute(_program(), [args["pes-state"], _image(), "--teams"], teams)
+	if result != 0 and result != NO_MATCH_IN_STATE:
+		push_warning("no list of teams for the next match")
+		return result
+	_next = preload("res://match/hud/pes_next_match.gd").new()
+	add_child(_next)
+	_next.setup(teams[0])
+	return result
+
+func _play_next(home: int, away: int) -> void:
+	args["home"] = home  # should the program stop, it starts over with these
+	args["away"] = away
+	pes_match.order("match %d %d" % [home, away])
+	_loading = true
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key and key.pressed and not key.echo and key.physical_keycode == KEY_SPACE and pes_match:
+		pes_match.order("skip")
+
+func _team(man: int) -> int:
+	return pes_match.man_id(man) / TEAM_ID_FACTOR
+
+# The stadium, its boards and the crowd follow the match PES plays: where, whose home, in which colours.
+func _surroundings() -> Array:
+	return [_stadium_id(), _team(0), _team(SIDE), _crowd_colours()]
+
+func _build_surroundings() -> void:
+	if _team(0) == 0 or _team(SIDE) == 0 or _surroundings() == _stadium_for:  # 0: no match, or PES still sets its men up
+		return
+	_stadium_for = _surroundings()
+	_curtain.visible = false
+	args["home-team"] = _team(0)
+	args["away-team"] = _team(SIDE)
+	_loading = false
+	if _next:
+		_next.stand_on(_team(0), _team(SIDE))
+	for part in _stadium_parts:
+		remove_child(part)
+		part.queue_free()
+	_stadium_parts.clear()
+	_nets.clear()
+	var before := get_child_count()
+	_build_stadium()
+	preload("res://match/pes_grass.gd").new().start(self)
+	_add_audience()
+	for node in get_children().slice(before):
+		if node is Node3D:
+			_stadium_parts.append(node)
+			for net in ["goal2L_net.fmdl", "goal2R_net.fmdl"]:
+				for member in node.find_children("*", "Node3D", true, false):
+					if str(member.get_meta("pes_member", "")).ends_with(net):  # the placement, and the model in it: one mesh
+						_nets.append(member.find_children("*", "MeshInstance3D", true, false)[0].mesh)
+						break
+	_setup_lighting()
 
 func _start_match() -> bool:
-	var program := String(args.get("pes-program", ProjectSettings.globalize_path(DEFAULT_PROGRAM)))
-	var image := String(args.get("pes-image", OS.get_environment("PES_EXE")))
 	var options := PackedStringArray()
 	for option: String in ["home", "away", "seed"]:
 		if args.has(option):
-			options.append_array(["--" + option, String(args[option])])
-	if pes_match.start(library, program, args["pes-state"], image, options) == OK:
+			options.append_array(["--" + option, str(args[option])])
+	if pes_match.start(library, _program(), args["pes-state"], _image(), options) == OK:
 		return true
 	push_error("PES's match did not start")
 	return false
@@ -109,14 +182,23 @@ func _process(delta: float) -> void:
 		return
 	_accumulator = minf(_accumulator + delta, MAX_LAG_TICKS * TICK_S)
 	while _accumulator >= TICK_S:
+		if _loading and not pes_match.frame_waits():
+			_accumulator = 0.0
+			break
 		if pes_match.step() != OK:
 			# ponytail: the translated code still lacks parts of PES, and the program stops where it meets one; until it does not, the match starts over.
 			push_error("PES's match ended after frame %d; starting over" % pes_match.frame_number())
 			if not _start_match():
 				pes_match = null
 				return
+		if args.has("next-match"):
+			var next := String(args["next-match"]).split(" ")
+			if pes_match.frame_number() >= int(next[0]):
+				args.erase("next-match")
+				_play_next(int(next[1]), int(next[2]))
 		_accumulator -= TICK_S
 		_audience_cues(_sound.logic_frame())
+	_build_surroundings()
 	_show_frame(_accumulator / TICK_S)
 	_update_audience(delta)
 	if _hud:
@@ -130,12 +212,14 @@ func _stadium_id() -> int:
 var _crowd: PesAudienceBuilder
 var _crowd_clock := 0.0
 
-func _add_audience() -> void:
+func _crowd_colours() -> PackedColorArray:
 	var sides: Array = pes_match.hud()["sides"]
-	var colours := PackedColorArray([sides[0]["first_colour"], sides[0]["second_colour"],
+	return PackedColorArray([sides[0]["first_colour"], sides[0]["second_colour"],
 			sides[1]["first_colour"], sides[1]["second_colour"]])
+
+func _add_audience() -> void:
 	_crowd = PesAudienceBuilder.new()
-	var crowd: Node3D = _crowd.build(library, _stadium_id(), colours)
+	var crowd: Node3D = _crowd.build(library, _stadium_id(), _crowd_colours())
 	if crowd == null:
 		push_warning("no PES crowd for stadium %d" % _stadium_id())
 		_crowd = null
@@ -264,9 +348,12 @@ func _replace_player(i: int) -> void:
 	_add_player(i)
 
 func _add_player(i: int) -> void:
-	var body := _build_official(i) if i >= PLAYERS else _build_player(i)
-	if body == null:
+	var body: Node3D = null
+	if _ids[i] != 0:
+		body = _build_official(i) if i >= PLAYERS else _build_player(i)
+	if body == null and _ids[i] != 0:
 		push_error("man %d failed to build" % _ids[i])
+	if body == null:
 		body = Node3D.new()
 	add_child(body)
 	var skeleton: Skeleton3D = body.get_node_or_null("Skeleton")

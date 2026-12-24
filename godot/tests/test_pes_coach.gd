@@ -41,7 +41,7 @@ func _initialize() -> void:
 	check(keys.call([KEY_X, KEY_COMMA]), ["1 line up", "2 line down"], "defensive line")
 	check(keys.call([KEY_A, KEY_D, KEY_RIGHT]), ["1 plan 3", "1 plan 2", "2 plan 2"], "preset tactics")
 	# Off: the third man; on: the first of the bench may not play, so the list begins with the second.
-	check(keys.call([KEY_E, KEY_S, KEY_S, KEY_E, KEY_E]), ["1 change 32 42"], "a change")
+	check(keys.call([KEY_E, KEY_S, KEY_S, KEY_E, KEY_E]), ["1 change #2 #12"], "a change")
 	check(keys.call([KEY_ENTER, KEY_BACKSPACE, KEY_UP]), ["2 level up"], "a list left")
 	# The second line is the defensive line, already at its most; the fourth the first style.
 	check(keys.call([KEY_R, KEY_D, KEY_S, KEY_D, KEY_S, KEY_S, KEY_D, KEY_R]), ["1 slider support 6", "1 slider line 10", "1 style attack 1"], "the plan's list")
