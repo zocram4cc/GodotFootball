@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -69,6 +70,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("tag_place", "side", "alpha"), &PesMatch::tag_place);
   ClassDB::bind_method(D_METHOD("popups"), &PesMatch::popups);
   ClassDB::bind_method(D_METHOD("order", "text"), &PesMatch::order);
+  ClassDB::bind_method(D_METHOD("frame_waits"), &PesMatch::frame_waits);
   ClassDB::bind_method(D_METHOD("coach"), &PesMatch::coach);
   ClassDB::bind_method(D_METHOD("debug"), &PesMatch::debug);
   ClassDB::bind_method(D_METHOD("goal_scorer"), &PesMatch::goal_scorer);
@@ -172,6 +174,11 @@ Error PesMatch::step() {
     for (const bool right : {false, true}) fingersNow_[size_t(i)][right] = pesrig::LocalFingersOf(*library_->rig(), now_.hands.finger[i][right], right);
   }
   return OK;
+}
+
+bool PesMatch::frame_waits() const {
+  pollfd in = {pipe_, POLLIN, 0};
+  return pipe_ >= 0 && poll(&in, 1, 0) == 1;  // also when the program has gone: step() tells
 }
 
 void PesMatch::order(const String& text) {
@@ -297,8 +304,8 @@ void PesMatch::shape_net(const Ref<ArrayMesh>& mesh, int net, double alpha) {
   if (!now_.nets.known || !before_.nets.known) return;
   const auto &to = now_.nets.points[net], &from = before_.nets.points[net];
   const bool still = std::memcmp(to, from, sizeof to) == 0;
-  if (still && net_still_[net]) return;
-  net_still_[net] = still;
+  if (still && net_still_[net] == mesh->get_instance_id()) return;
+  net_still_[net] = still ? mesh->get_instance_id() : 0;
   PackedByteArray corners;  // a surface's vertex buffer begins with the places, three floats each
   corners.resize(pes::kNetCorners * 3 * int64_t(sizeof(float)));
   float* at = reinterpret_cast<float*>(corners.ptrw());

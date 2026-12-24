@@ -56,6 +56,7 @@ class PesMatch : public RefCounted {
   Array popups() const;    // pes::MatchPopups: a dictionary for each screen that is up
   // An order of a side's coach (apps/pes_match_coach.hpp says which there are), for the next frame the program runs: some frames after the shown one.
   void order(const String& text);
+  bool frame_waits() const;  // step() would not have to wait for the program
   // pes::MatchCoach of both sides: "men" (shirt, name, position, stamina, may_play), "changes_left", "plan", "waiting" (pairs of places), "instructions",
   // "instructions_on", "sliders", "styles".
   Array coach() const;
@@ -86,7 +87,7 @@ class PesMatch : public RefCounted {
   int pipe_ = -1;    // the frames, from the program
   int orders_ = -1;  // to its standard input
   pes::MatchFrame before_, now_;
-  bool net_still_[pes::kMatchNets] = {};  // the mesh has the places the net came to rest in
+  uint64_t net_still_[pes::kMatchNets] = {};  // the mesh that has the places the net came to rest in
   Poses posesBefore_, posesNow_;
   using Fingers = std::array<std::array<std::array<pesrig::Quat, pes::kFingerJoints>, 2>, pes::kMatchMen>;  // man, left and right, joint
   Fingers fingersBefore_, fingersNow_;
