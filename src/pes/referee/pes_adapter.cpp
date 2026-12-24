@@ -45,6 +45,8 @@ constexpr int kAiShoots = 10, kInfoState25 = 25;
 // The match's record: the whistle and the moments PES keeps for its replays.
 constexpr uint64_t kJudgeRecord = 0x3C0;
 constexpr uint64_t kRecordBytes = 0xD10;
+// What a whistle writes besides, by PES's own functions: a word of its packer's, and a flag of the mode's controller.
+constexpr uint64_t kPackersWord = 0x15B42757C, kModeController = 0x143704E38, kControllerWhistle = 0x82;
 constexpr uint64_t kTeamsAnalysis = 0x18, kTeamsBallEvents = 0xE0, kAnalysisBallExpected = 0x2482C;
 constexpr uint64_t kTeamPlaceKinds = 0x4C00;
 constexpr int kGoalkeeper = 0, kVictimState3 = 3;  // INF: he holds the ball
@@ -233,6 +235,7 @@ struct Tick {
       return !(AttacksTowards(s, side) * At<float>(Ball() + kBallCrossedAt) <= At<float>(At<uint64_t>(Main() + kMainField) + kFieldHalfLength));
     };
     if (!advantage && !is_pending) return Call(s, pes_fn_14050E110, judge.at, int(!attacked_by(0)));
+    const bool offside = !advantage && pending.Kind() == FoulKind::kOffside;  // asked now: the whistle clears the advantage
     const Foul& foul = advantage ? waved_on : pending;
     const int side = !foul.Side();
     if (attacked_by(side)) {
@@ -240,7 +243,7 @@ struct Tick {
       return Forget();
     }
     Whistle(foul);
-    if (!advantage && pending.Kind() == FoulKind::kOffside) Call(s, pes_fn_14050B2D0, judge.at);
+    if (offside) Call(s, pes_fn_14050B2D0, judge.at);
   }
 
   void Out(void (*restart)(PesState&)) {
@@ -306,4 +309,5 @@ void Update(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE(14050B490, Update, {s.gpr[RCX], kJudgeBytes}, {pes::At<uint64_t>(s.gpr[RCX] + kJudgeRecord), kRecordBytes})
+PES_REPLACE(14050B490, Update, {s.gpr[RCX], kJudgeBytes}, {pes::At<uint64_t>(s.gpr[RCX] + kJudgeRecord), kRecordBytes},
+            {kPackersWord, 4}, {pes::At<uint64_t>(kModeController) + kControllerWhistle, 1})

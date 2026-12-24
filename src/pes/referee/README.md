@@ -19,8 +19,11 @@ referee waves play on if
 The whole tick of the judge (`0x14050B490`) is here: an advantage lasts 4 seconds, twice as fast while the fouled side has the ball, a second less for
 each pass; it is called back when the other side has the ball or wins the race to it; the whistle waits for a shot; a goal beats the foul.
 
-State: **not proven**. Play: 911 calls, none of ours wrong; PES also writes `0x15B42757C` (4 bytes) and a byte on its heap, not declared yet. Random
-situations: 94 of 34,500 differ, in the match record at +0x110 and +0x144 only, both written by PES's routines for the ball out of play
-(`0x14050E110`, `0x14050E020`, `0x14050E320`). Not known why: declaring the two places above did not change it. To look at next: whether those
-routines write bytes of the stack they never set.
+Proof: `pes_match_check` runs PES's function and ours one after the other ([developing](../../../docs/developing.md)): 0 of 3,024 calls differ in play,
+with an advantage waved on. A development harness (not in the repository) put random situations into a running match's memory: 0 of 114,000 differ,
+and every line here ran but the shoot-out's. Three stretches of play (1,300 frames with that advantage, two of 2,500) are the same with PES's judge and
+with ours, byte for byte; the two longer ones were run before the last correction (offside and the ball over the goal line).
+
+When the ball is out, PES copies two ball events of 0x64 bytes from its stack into the match's record, bytes it never set included (event +0x2F, +0x62).
+They differ from run to run of the check unless both sides find the same bytes there.
 Evidence: [pes-re-duels-fouls](../../../docs/re/pes-re-duels-fouls.md), section 3.
