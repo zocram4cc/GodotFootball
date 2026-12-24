@@ -804,6 +804,9 @@ void __wrap_file(PesState& s) {
   g_files.Queue(s.gpr[RCX], Text(s.gpr[RDX]));
   __real_file(s);
 }
+// 0x141481FD0: is the sound still busy loading a match's banks? The match's owner waits for it (its state 0xD). The banks are the sound middleware's, which
+// does not run here: Godot plays the sounds, and nobody would ever say they are there.
+void pes_fn_141481FD0(PesState& s) { s.gpr[RAX] = 0; }
 // 0x1414A9730 waits until the file threads have read a file; the stadium's settings (*.xml) are read this way, in the middle of a frame. No thread will: it
 // is read here and now.
 void pes_fn_1414A9730(PesState& s) {
