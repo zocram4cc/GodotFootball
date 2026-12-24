@@ -41,7 +41,7 @@ not from the decompiler's variable names — that was the bug class this report 
    pitch 2        1    0    0
    ```
 
-   **Dry/normal pitch is mode 2** (any pitch index, `weather = 0`), not mode 1. The
+   **Refuted, see the correction in 3.2: a dry match has mode 1.** The old reading: dry/normal pitch is mode 2 (any pitch index, `weather = 0`), not mode 1. The
    dry-pitch restitution is therefore a **flat `F = 0.7`** (`boundCheckBoundAddRate[2] = 0`
    removes mode 1's speed ramp). See §3 — this changes the porter's default column.
 5. **OBS — §3.3's rolling block writes NO vertical quantity.** Its output vector has a
@@ -400,6 +400,11 @@ Table at `0x14349f718` (raw bytes `02000000 01000000 01000000 02000000 01000000 
 ```
 
 ### 3.2 Which mode is a dry, normal pitch? (OBS + INF)
+
+**CORRECTED 24-12-26 (OBS): a dry match has mode 1, not 2.** In all 18 captures of the running PES that were taken inside a frame (six stadiums, environment weather 0 in each)
+`[cfg+0x78]` and `[cfg+0x7c]` are 1 and 1, so the table gives **mode 1**. The constructor `0x14416E580` writes both; in a match loaded by `apps/pes_match` nothing writes the weather
+word again before the rule asks. With rain and snow set there the rule gets 1 and 1 too. So the columns are not "no weather, light, heavy", and "wet pitch" for mode 1 was a wrong
+reading. The rest of this section is the old inference. OPEN: no capture of a match in rain exists.
 
 **Dry/normal is `weather = 0`** (INF high: `weather = 0` is the no-weather column; the table
 ramps to mode 0 = *worst* as weather index rises, and `0x140a3f560` short-circuits to 3).
