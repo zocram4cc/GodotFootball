@@ -604,6 +604,8 @@ void Real(PesState& s) { s.set_x_f64(0, F(s.x_f64(0))); }
 template <float (*F)(float)>
 void Single(PesState& s) { s.set_x_f32(0, F(s.x_f32(0))); }
 void Fmod(PesState& s) { s.set_x_f64(0, std::fmod(s.x_f64(0), s.x_f64(1))); }
+// GetSystemMetrics: PES asks it only yes-or-no things (mouse buttons swapped, a remote session, the Windows edition); none holds here.
+void NoSuchThing(PesState& s) { s.gpr[RAX] = 0; }
 void Strtol(PesState& s) {
   char* end;
   const long long v = std::strtoll(Text(s.gpr[RCX]), &end, int(uint32_t(s.gpr[8])));
@@ -638,6 +640,7 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x142530128, FreeBlock}, {0x142530268, Fmod}, {0x142530190, Single<std::round>}, {0x1425301B0, Single<std::log10>},
     {0x142530258, Single<std::exp>}, {0x1425302C0, Real<std::log10>}, {0x1425302C8, Real<std::exp>}, {0x1425302E8, Real<std::log>},
     {0x1425302B8, Real<std::sin>}, {0x1425302D8, Real<std::cos>}, {0x1425302A0, Real<std::tan>}, {0x1425300A0, Strtol}, {0x142530098, Strtoul},
+    {0x14252FC90, NoSuchThing},
     {0x1425305C0, Tolower}, {0x142530628, Isspace}, {0x14252FD60, Strchr}, {0x14252FD58, Strrchr}, {0x14252FDA8, Strstr}, {0x142530670, StrtokS}, {0x15B9606C0, StrtokS},
     {0x142530070, Atol},   {0x142530090, Strtod},   {0x15B960100, Strtod},     {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
     {0x142530198, Fmodf},  {0x1425301E0, Pow},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
