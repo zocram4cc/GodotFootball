@@ -12,6 +12,9 @@ using PesCall = uint64_t (*)(uint64_t va, std::initializer_list<uint64_t> argume
 // without it each has the one his record in the install holds. False, and nothing changed, when the install lacks one of the teams.
 bool PutTeams(PesCall call, uint32_t home, uint32_t away, bool roll = true);
 
+// The install's teams, "NUMBER<tab>NAME" a line.
+void ListTeams();
+
 // The owner of the match has taken the old one down and waits for the command to begin another.
 bool NoMatchStands();
 // That command, as the menus send it.

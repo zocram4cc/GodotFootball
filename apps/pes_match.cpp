@@ -1,8 +1,8 @@
 // pes_match: PES's own match, run by the translated C++, one pes::MatchFrame per logic frame on the standard output.
 //
-//   pes_match STATE_DIR IMAGE [PES_ROOT] [--home TEAM --away TEAM] [--seed N]
+//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --home TEAM --away TEAM] [--seed N]
 //
-// --home, --away: PES's numbers of two teams of the install. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
+// --teams: lists the install's teams by number. --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
 // PES_ROOT: the game's directory, for the files the match reads while it plays (a goal's scenes). Without it PES waits for them and goes on.
 // STATE_DIR holds the match's memory: native_maps.txt and native_ctx.bin (native_replay.py writes both), mem.bin, and start.txt, whose lines are
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
@@ -1424,8 +1424,13 @@ int main(int argc, char** argv) {
   uint32_t home = 0, away = 0;
   int plain = argc;  // the arguments before the first option
   std::optional<uint64_t> seed;
+  bool list = false;
   for (int i = 1; i < argc; ++i) {
     const std::string_view option = argv[i];
+    if (option == "--teams") {
+      list = true, plain = std::min(plain, i);
+      continue;
+    }
     if (option != "--home" && option != "--away" && option != "--seed") continue;
     plain = std::min(plain, i);
     if (++i == argc) break;
@@ -1433,7 +1438,7 @@ int main(int argc, char** argv) {
     if (option == "--seed") seed = value;
     else (option == "--home" ? home : away) = uint32_t(value);
   }
-  if ((plain != 3 && plain != 4) || !home != !away) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--home TEAM --away TEAM] [--seed N]");
+  if ((plain != 3 && plain != 4) || !home != !away) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --home TEAM --away TEAM] [--seed N]");
   if (const int now = personality(0xFFFFFFFF); !(now & ADDR_NO_RANDOMIZE)) {  // a fixed layout: this program never lands on the state's ranges
     if (personality((unsigned long)(now) | ADDR_NO_RANDOMIZE) == -1) Die("cannot fix the address layout");
     execv("/proc/self/exe", argv);
@@ -1454,6 +1459,7 @@ int main(int argc, char** argv) {
     g_heap.Read(heap);
     std::fclose(heap);
   }
+  if (list) return ListTeams(), 0;
   ReadRuntimeSlots(argv[2]);
   if (plain == 4) {  // a layer without the scenes' functions plays on without their files
     if (__real_lookup(kSceneCameraKey).fn) g_files.Mount(argv[3]);

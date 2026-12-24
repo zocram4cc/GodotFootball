@@ -1,6 +1,7 @@
 #include "pes_match_teams.hpp"
 
 #include <cstddef>
+#include <cstdio>
 #include <cstring>
 
 namespace {
@@ -25,6 +26,13 @@ T At(uint64_t va) {
 }
 
 }  // namespace
+
+void ListTeams() {  // the table 0x1414BCA80 searches
+  constexpr uint64_t kTable = 0xADF4BC, kCount = 0xD0BCEC, kStride = 0x690, kName = 4;
+  const uint64_t install = At<uint64_t>(At<uint64_t>(kDatabaseSlot) + kInstall);
+  for (uint64_t i = 0, record = install + kTable; i < At<uint32_t>(install + kCount); ++i, record += kStride)
+    std::printf("%u\t%s\n", At<uint32_t>(record) >> kTeamShift, reinterpret_cast<const char*>(record + kName));
+}
 
 bool NoMatchStands() {
   const uint64_t owner = At<uint64_t>(kOwnerSlot);
