@@ -47,7 +47,7 @@ set_target_properties(pesfmt_dump PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BI
 
 add_library(godotfootball SHARED
   src/gdext/register_types.cpp src/gdext/pes_library.cpp src/gdext/pes_texture.cpp src/gdext/pes_character.cpp
-  src/gdext/pes_animation.cpp src/gdext/pes_marking.cpp src/gdext/pes_match.cpp src/gdext/pes_movie.cpp src/gdext/pes_hud.cpp src/gdext/pes_mesh.cpp src/gdext/pes_model.cpp src/gdext/pes_lighting.cpp src/gdext/pes_effects.cpp src/gdext/pes_turf.cpp src/gdext/pes_audience.cpp src/gdext/pes_audio.cpp src/gdext/pes_turf.cpp)
+  src/gdext/pes_animation.cpp src/gdext/pes_marking.cpp src/gdext/pes_match.cpp src/gdext/pes_movie.cpp src/gdext/pes_hud.cpp src/gdext/pes_mesh.cpp src/gdext/pes_model.cpp src/gdext/pes_lighting.cpp src/gdext/pes_effects.cpp src/gdext/pes_turf.cpp src/gdext/pes_audience.cpp src/gdext/pes_audio.cpp src/gdext/pes_sound_stream.cpp src/gdext/pes_turf.cpp)
 target_include_directories(godotfootball SYSTEM PRIVATE src/third_party)
 # The commit the debug overlay names.
 add_custom_target(build_commit ${CMAKE_COMMAND} -DSOURCE=${CMAKE_SOURCE_DIR} -DOUT=${CMAKE_BINARY_DIR}/commit/build_commit.h
@@ -77,7 +77,7 @@ if(_pes_frame_layer)
   set(_pes_by_hand src/pes/ball_flight/flight.cpp src/pes/ball_flight/ground.cpp src/pes/ball_flight/track.cpp src/pes/ball_flight/pes_adapter.cpp
       src/pes/guarded/constants.cpp src/pes/guarded/guarded.cpp src/pes/guarded/match_env.cpp src/pes/guarded/match_objects.cpp src/pes/guarded/physics.cpp src/pes/guarded/sound.cpp src/pes/guarded/registry.cpp src/pes/guarded/scene_settings.cpp src/pes/guarded/stadium.cpp)
   set_source_files_properties(${_pes_by_hand} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-  add_executable(pes_match apps/pes_match.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_popups.cpp apps/pes_match_teams.cpp src/pes/vfs.cpp src/pes/cpk.cpp
+  add_executable(pes_match apps/pes_match.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_teams.cpp src/pes/vfs.cpp src/pes/cpk.cpp src/pes/sound_bank.cpp
                  ${_pes_by_hand})
   if(TARGET pes_layer)
     set_target_properties(pes_match PROPERTIES EXCLUDE_FROM_ALL ON)
@@ -91,7 +91,7 @@ if(_pes_frame_layer)
                       LINKER:--wrap=_Z16pes_fn_141EAE180R8PesState LINKER:--wrap=_Z16pes_fn_141EAE080R8PesState LINKER:--wrap=_Z16pes_fn_14195D080R8PesState LINKER:--wrap=_Z16pes_fn_140A3DC40R8PesState
                       LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState
                       LINKER:--wrap=_Z16pes_fn_140E5A870R8PesState LINKER:--wrap=_Z16pes_fn_140E8FAF0R8PesState LINKER:--wrap=_Z16pes_fn_140E508C0R8PesState LINKER:--wrap=_Z16pes_fn_140E534E0R8PesState LINKER:--wrap=_Z16pes_fn_140E8E920R8PesState
-                      LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState LINKER:--wrap=_Z16pes_fn_14038E6F0R8PesState LINKER:--wrap=_Z16pes_fn_141B746F0R8PesState
+                      LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState LINKER:--wrap=_Z16pes_fn_14038E6F0R8PesState
                       LINKER:--wrap=_Z24pes_service_fs_op_createR8PesState LINKER:--wrap=_Z25pes_service_fs_op_destroyR8PesState
                       LINKER:--wrap=_Z27pes_service_anime_singletonR8PesState)
   set_target_properties(pes_match PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)

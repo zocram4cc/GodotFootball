@@ -42,6 +42,8 @@ static void initialize_module(ModuleInitializationLevel level) {
   GDREGISTER_CLASS(PesLighting);
   GDREGISTER_CLASS(PesEffects);
   GDREGISTER_CLASS(PesHud);
+  GDREGISTER_CLASS(PesSoundStream);
+  GDREGISTER_CLASS(PesSoundPlayback);
   GDREGISTER_CLASS(PesAudio);
   GDREGISTER_CLASS(PesMovie);
 }
