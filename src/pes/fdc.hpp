@@ -56,6 +56,12 @@ struct CameraRecord {
   std::vector<uint8_t> raw;
 };
 
+// Type 5, 444 bytes.
+struct ObjectRecord {
+  std::string model;                     // +0x20 char[128]: the .fpk, without the platform's folder; none: a ball
+  std::string skeleton;                  // +0xa0 char[128]: none: it stands still
+};
+
 // Type 2, 92 bytes.
 struct TimingRecord {
   uint32_t word0 = 0;                    // +0x00: type in the high 16 bits, id in the low 16 (INF)
@@ -97,6 +103,7 @@ struct File {
   std::vector<CameraRecord> cameras;     // type 6, table order
   std::vector<CutRecord> cuts;           // type 0, table order
   std::vector<TimingRecord> timings;     // type 2, table order
+  std::vector<ObjectRecord> objects;     // type 5, table order
   Coverage coverage;
 
   bool Consumed() const { return coverage.gapBytes == 0 && coverage.overlapBytes == 0; }

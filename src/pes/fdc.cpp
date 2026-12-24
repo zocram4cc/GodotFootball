@@ -430,6 +430,7 @@ bool Parse(const std::vector<uint8_t>& b, File* out, std::string* err) {
     const uint8_t* r = b.data() + base + off;
     if (t == kCut) out->cuts.push_back(DecodeCut(r, size));
     if (t == kCamera) out->cameras.push_back(DecodeCamera(r, size));
+    if (t == kObject) out->objects.push_back({Str(r, size, 0x20, 128), Str(r, size, 0xa0, 128)});
     if (t == kTiming) out->timings.push_back(DecodeTiming(r, size));
   }
 
