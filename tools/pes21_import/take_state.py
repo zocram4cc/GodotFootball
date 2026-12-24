@@ -23,7 +23,7 @@ IMAGE_BASE = 0x140000000
 FRAME = 0x141B4F730  # PES's whole frame, called once a frame by its logic thread; rcx is the job graph
 PAGE = 0x1000
 CHUNK = 1 << 22
-HOST_BASE = 0x7E0000000000  # from here on lies what is Linux's in a Wine process: its libraries and stacks, not PES's memory
+HOST_BASE = 0x7E0000000000  # from here on Linux's own libraries and stacks lie among PES's memory (ranges)
 WAIT_S = 20
 
 (PEEKUSER, POKEUSER, CONT, DETACH, GETREGSET, SEIZE, INTERRUPT) = (3, 6, 7, 17, 0x4204, 0x4206, 0x4207)
@@ -134,12 +134,24 @@ class Stopped:
 
 
 def ranges(pid):
-    """What of the process is PES's: readable memory that is no device's and not Linux's own."""
+    """What of the process is PES's: readable memory that is no device's and not Linux's own.
+
+    High up, PES's memory (a reservation of 4 GB) and Linux's libraries lie side by side, and where changes with every start. An unbroken
+    stretch with a file or a stack in it is Linux's; PES's has none.
+    """
+    stretches = []
     with open("/proc/%d/maps" % pid) as f:
         for line in f:
-            span, perms, _, device, _, *name = line.split(None, 5)
+            span, perms, _, _, _, *name = line.split(None, 5)
             begin, end = (int(x, 16) for x in span.split("-"))
-            if perms[0] == "r" and end <= HOST_BASE and not (name and name[0].startswith(("/dev/", "[", "/memfd:", "anon_inode"))):
+            if not stretches or stretches[-1][-1][1] != begin:
+                stretches.append([])
+            stretches[-1].append((begin, end, perms, name[0].strip() if name else ""))
+    for stretch in stretches:
+        if stretch[0][0] >= HOST_BASE and any(name for _, _, _, name in stretch):
+            continue
+        for begin, end, perms, name in stretch:
+            if perms[0] == "r" and not name.startswith(("/dev/", "[", "/memfd:", "anon_inode")):
                 yield begin, end
 
 
