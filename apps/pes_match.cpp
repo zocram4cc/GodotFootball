@@ -88,9 +88,9 @@ constexpr uint64_t kBodyRotations = 0x20, kBodyControl = 0x88, kBodyPlacement = 
 constexpr uint64_t kControlPositions = 0x50;
 constexpr uint64_t kPlacementForward = 0xC0, kPlacementPosition = 0xD0;  // the world matrix: its z row (the way he faces), his place
 constexpr uint64_t kJointStride = 16;
-// match::CameraListener* and its references to match::registry's records: a table that names the record's type, a switch, the record. Which place the
-// ball's has differs from match to match (+0x228 in the captured one, +0x1C8 in one loaded here), so it is found by its type.
-constexpr uint64_t kMatchCameraListener = 0x7A0, kListenerReferences_bytes = 0x400, kBallReferenceVtable = 0x14259AFB0, kReferenceRecord = 0x10;
+// match::CameraListener* and its references to match::registry's records: a table that names the record's type, a switch, the record. The
+// ball's stands in the object the listener points to at +0x40; that one stays when another match is loaded, the listener is a new one.
+constexpr uint64_t kMatchCameraListener = 0x7A0, kListenerWorld = 0x40, kWorldBall = 0x118, kBallReferenceVtable = 0x14259AFB0, kReferenceRecord = 0x10;
 // The camera (docs/ports/pes-port-MatchCamera.md): a list of views, the last one is on the screen (0x141EAFDD0).
 constexpr uint64_t kViews = 0x1437F4A08, kViewCount = 0x1437F4A10;            // the list's end node (its +8: the last node), and its length
 constexpr uint64_t kNodeBefore = 0x08, kNodeView = 0x10, kViewCamera = 0x10;  // view: its cobra::rc::camera::CameraImpl
@@ -246,12 +246,13 @@ class Heap {
     return va;
   }
   uint64_t Resize(uint64_t va, uint64_t size) {
-    if (va && !(va >= PesHeap::kArenaVa && va < PesHeap::kArenaVa + kBytes)) Die("realloc of a block the state brought along", va);
+    if (va && !Holds(va)) Die("realloc of a block the state brought along", va);
     const uint64_t to = Alloc(size, kUnit);
     if (va) std::memcpy(reinterpret_cast<void*>(to), reinterpret_cast<const void*>(va), std::min(size, At<uint64_t>(va - kUnit)));
     Free(va);
     return to;
   }
+  static bool Holds(uint64_t va) { return va >= PesHeap::kArenaVa && va < PesHeap::kArenaVa + kBytes; }
   uint64_t Used() const { return next_ - PesHeap::kArenaVa; }
   void Write(FILE* to) const {
     std::fprintf(to, "%llx\n", static_cast<unsigned long long>(next_));
@@ -265,7 +266,7 @@ class Heap {
     while (std::fscanf(from, "%llx %llx", &size, &va) == 2) free_[size].push_back(va);
   }
   void Free(uint64_t va) {
-    if (va >= PesHeap::kArenaVa && va < PesHeap::kArenaVa + kBytes) free_[At<uint64_t>(va - kUnit)].push_back(va);
+    if (Holds(va)) free_[At<uint64_t>(va - kUnit)].push_back(va);
   }
 
  private:
@@ -667,6 +668,8 @@ void __wrap_pose_now(PesState& s) __asm__("__wrap__Z16pes_fn_14195D080R8PesState
 void __real_rec(PesState& s) __asm__("__real__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_rec(PesState& s) __asm__("__wrap__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
+void __real_region_free(PesState& s) __asm__("__real__Z16pes_fn_14038E6F0R8PesState");
+void __wrap_region_free(PesState& s) __asm__("__wrap__Z16pes_fn_14038E6F0R8PesState");
 void __real_file(PesState& s) __asm__("__real__Z16pes_fn_1414A8790R8PesState");
 void __wrap_file(PesState& s) __asm__("__wrap__Z16pes_fn_1414A8790R8PesState");
 void __real_anime(PesState& s) __asm__("__real__Z27pes_service_anime_singletonR8PesState");
@@ -775,6 +778,12 @@ void __wrap_free(PesState& s) {
   g_heap.Free(s.gpr[RDX]);
   s.gpr[RAX] = 1;
 }
+// PES's own allocator, asked past the entries above: strings of the match's sounds come from them and are given back here. Its cache of free
+// blocks took them for its own, and the next match was the first to fall over it.
+void __wrap_region_free(PesState& s) {
+  if (Heap::Holds(s.gpr[RCX])) g_heap.Free(s.gpr[RCX]);
+  else __real_region_free(s);
+}
 // Both hand out the next buffer of a ring of poses, but only when the renderer has read it (its reader count at +0x2C is 0): 0x14195D010 waits
 // for that (the bodies), 0x14195D080 goes without (hands and faces). Godot reads a copy, so the count is taken to 0 first.
 void ReleasePose(PesState& s) {
@@ -871,6 +880,12 @@ void Run(const Call& call) {
   if (g_state.gpr[RSP] != rsp) Die("a call returned with another stack pointer", call.va);
 }
 
+// From the kick-off's state to the last one before a match is taken down (0x15): there its owner takes kLeaveMatch.
+bool MatchRuns() {
+  constexpr uint8_t kPlay = 0x10, kDown = 0x15;
+  const uint64_t owner = At<uint64_t>(kMatchOwner);
+  return owner && At<uint8_t>(owner + kOwnerState) >= kPlay && At<uint8_t>(owner + kOwnerState) < kDown;
+}
 constexpr uint32_t kLeaveMatch = 0x1050005;  // what the menus send when a match is over for them: its owner takes it down
 
 uint64_t CallPes(uint64_t va, std::initializer_list<uint64_t> arguments) {  // of integer arguments, at most four
@@ -1164,14 +1179,11 @@ void ReadPeople(const pes::MatchFrame& frame, pes::MatchPeople& out) {
 
 uint64_t Ball() {
   const uint64_t match = At<uint64_t>(kMatchSlot), listener = match ? At<uint64_t>(match + kMatchCameraListener) : 0;
-  if (!listener) return 0;
-  for (uint64_t at = listener; at < listener + kListenerReferences_bytes; at += sizeof(uint64_t))
-    if (At<uint64_t>(at) == kBallReferenceVtable) {
-      const uint64_t copy = At<uint64_t>(at + kReferenceRecord);
-      if (copy && At<uint64_t>(copy) != kBallVtable) Die("the ball's record is none", copy);
-      return copy ? At<uint64_t>(copy + kBallData) : 0;
-    }
-  return 0;
+  const uint64_t world = listener ? At<uint64_t>(listener + kListenerWorld) : 0, reference = world + kWorldBall;
+  if (!world || At<uint64_t>(reference) != kBallReferenceVtable) return 0;
+  const uint64_t copy = At<uint64_t>(reference + kReferenceRecord);
+  if (copy && At<uint64_t>(copy) != kBallVtable) Die("the ball's record is none", copy);
+  return copy ? At<uint64_t>(copy + kBallData) : 0;
 }
 
 void ReadSound(const pes::MatchFrame& frame, pes::MatchSound& out) {
@@ -1510,6 +1522,7 @@ int main(int argc, char** argv) {
   const Call whole_frame = {kKernelFrame, g_start.gpr[RBX], g_start.gpr[RDI]};  // its two arguments, which it held there when it called the graph
   Call frame = g_frame ? whole_frame : Call{kGraphRun, graph, g_start.gpr[RDX]};  // the capture was taken inside a frame, a saved state after one
   bool teams_wait = home != 0;
+  bool leaving = false;
   if (teams_wait && !NoMatchStands()) g_answers.push_back(kLeaveMatch);
   for (++g_frame;; ++g_frame) {
     alarm(kFrameLimit_s);
@@ -1522,6 +1535,9 @@ int main(int argc, char** argv) {
     for (const Repeated& r : repeated)
       if (r.first <= g_frame && g_frame <= r.last) Run(r.call);
     ReadCoach(g_frame);
+    if (const auto next = AskedMatch()) home = next->home, away = next->away, teams_wait = home != 0, leaving = true;
+    if (leaving && MatchRuns()) g_answers.push_back(kLeaveMatch);
+    leaving = leaving && !MatchRuns() && !NoMatchStands();
     for (uint64_t fade : g_fades) Run({kFadeTick, fade, g_start.gpr[RDX], kFadeStep_s});
     if (teams_wait && NoMatchStands()) {
       if (!PutTeams(CallPes, home, away)) Die("the install lacks a team, or both");
