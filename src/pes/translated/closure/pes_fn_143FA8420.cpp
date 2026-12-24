@@ -131,9 +131,6 @@ void pes_fn_143FA8420(PesState& s) {
   s.setv(7, PesState::vec(s.rd128(((s.gpr[4]) + (0x60ULL)))));
   s.gpr[4] = (uint64_t)(s.gpr[11]);
   s.gpr[7] = (uint64_t)(s.pop());
-  { uint64_t _t = s.rd(s.gpr[4], 8);
-    if (s.gpr[4] != _entry_rsp && _t != 0) { s.gpr[4] += 8; PesDispatch _d = pes_dispatch_lookup(_t);
-      if (_d.fn == 0) pes_dispatch_missing(_t);
-      else _d.fn(s); } }
+  pes_packed_ret(s, _entry_rsp);
   return;
 }
