@@ -40,13 +40,14 @@ AFTER_FRAMES = 6_000  # so long in PES's state 0x11 without a break: nobody leav
 OWNER_REPLAY, OWNER_SHOOT_OUT = 0x11, 0x14
 SECOND_HALF, EXTRA_TIME, SHOOT_OUT, FULL_TIME = 3, (5, 6, 7), 9, 10
 ON_PITCH = 11
+MINUTES = (5, 6, 7, 8, 9, 10)  # the menu's (0x14267A5E0) go on to 15, 20, 25 and 30: the same play, longer
 SCREENS, LABELS = 4, 48
 
 # What is read of a frame: name, struct format. The compiler says where it lies.
 FIELDS = {
     "magic": "I", "number": "I", "stadium": "I", "hud.period": "I", "hud.clock": "f", "hud.is_over": "B", "hud.score": "2B", "hud.cards": "2B",
     "debug.owner_state": "B", "debug.owner_step": "B", "debug.waiting": "I", "debug.scene_file": "64s", "debug.lacking_file": "96s",
-    "sound.restart_ready": "I", "sound.restart": "i", "popups.screens": "i",
+    "popups.screens": "i",
 }
 
 
@@ -81,8 +82,8 @@ class Watch:
         self.now = {}
         self.periods, self.scenes, self.lacking = [], set(), set()
         self.goals, self.taken_back, self.changes = [], 0, 0
-        self.restarts, self.popups, self.labels = collections.Counter(), collections.Counter(), collections.Counter()
-        self.shoot_out = self.ready = False
+        self.popups, self.labels = collections.Counter(), collections.Counter()
+        self.shoot_out = False
         self.up, self.seen_labels, self.on_pitch = set(), {}, [None, None]
         self.score, self.moved, self.since_moved, self.in_replay = (0, 0), None, 0, 0
 
@@ -104,9 +105,6 @@ class Watch:
                 elif score[side] < self.score[side]:
                     self.taken_back += 1
             self.score = score
-        if now["sound.restart_ready"] and not self.ready:
-            self.restarts[now["sound.restart"]] += 1
-        self.ready = bool(now["sound.restart_ready"])
         for name, into in (("debug.scene_file", self.scenes), ("debug.lacking_file", self.lacking)):
             if now[name][0]:
                 into.add(text(now[name]))
@@ -164,7 +162,7 @@ class Watch:
             "frames": self.frames, "first": self.first, "last": self.last, "score": list(self.score), "goals": self.goals, "taken_back": self.taken_back,
             "periods": self.periods, "extra_time": any(p in EXTRA_TIME for p in self.periods), "shoot_out": self.shoot_out,
             "sent_off": list(now.get("hud.cards", (0, 0))), "cards_and_injuries": dict(self.labels), "changes": self.changes,
-            "restarts": {str(k): v for k, v in sorted(self.restarts.items())}, "popups": dict(self.popups), "scenes": len(self.scenes),
+            "popups": dict(self.popups), "scenes": sorted(self.scenes),
             "lacking_files": sorted(self.lacking), "stadium": now.get("stadium"),
             "at_the_end": {k: now.get(k) for k in ("hud.period", "hud.clock", "hud.is_over", "debug.owner_state", "debug.owner_step", "debug.waiting")},
         }
@@ -234,8 +232,17 @@ class Soak:
     def plan(self, number):
         rng = random.Random("%d %d" % (self.args.seed, number))
         home, away = rng.sample(sorted(self.teams), 2)
-        return {"run": number, "of_seed": self.args.seed, "home": home, "away": away, "names": [self.teams[home], self.teams[away]],
-                "seed": rng.randrange(1 << 31), "orders": orders(rng, self.first)}
+        plan = {"run": number, "of_seed": self.args.seed, "home": home, "away": away, "names": [self.teams[home], self.teams[away]],
+                "seed": rng.randrange(1 << 31), "orders": orders(rng, self.first), "settings": {}}
+        if self.args.settings:  # what PES's menus let a player choose
+            plan["settings"] = {"minutes": rng.choice(MINUTES), "extra-time": rng.randint(0, 1), "shoot-out": rng.randint(0, 1), "night": rng.randint(0, 1),
+                                "weather": rng.randint(0, 2), "home-kit": rng.randint(0, 2), "away-kit": rng.randint(0, 2)}
+            if self.args.stadiums:
+                plan["settings"]["stadium"] = rng.choice(self.args.stadiums)
+        for wish in self.args.set:
+            name, _, value = wish.partition("=")
+            plan["settings"][name] = int(value)
+        return plan
 
     def play(self, number, core):
         plan = self.plan(number)
@@ -244,6 +251,8 @@ class Soak:
             f.writelines("%d %s\n" % line for line in plan["orders"])
         command = [self.args.program, self.args.state, self.args.exe, self.args.root, "--home", str(plan["home"]), "--away", str(plan["away"]), "--seed",
                    str(plan["seed"]), "--one-match"]
+        for name, value in plan["settings"].items():
+            command += ["--" + name, str(value)]
         watch, began, ended, left = Watch(self.at), time.monotonic(), None, False
         frame, have = bytearray(self.at["size"]), 0
         view = memoryview(frame)
@@ -350,10 +359,10 @@ def report(out):
         if r["ended"] != "whistle and leave":
             break
         row += 1
-    labels, restarts, popups = collections.Counter(), collections.Counter(), collections.Counter()
+    labels, popups, scenes = collections.Counter(), collections.Counter(), set()
     for r in good:
         labels.update(r["cards_and_injuries"])
-        restarts.update(r["restarts"])
+        scenes.update(r["scenes"])
         popups.update(r["popups"])
     print("%d runs, %d ended by themselves, the last %d in a row, %d teams, %d frames" %
           (len(runs), len(good), row, len({t for r in good for t in (r["home"], r["away"])}), sum(r["frames"] for r in good)))
@@ -362,7 +371,7 @@ def report(out):
           (sum(len(r["goals"]) for r in good), count("goals"), sum(r["taken_back"] for r in good), count("extra_time"), count("shoot_out"),
            sum(1 for r in good if any(r["sent_off"])), sum(r["changes"] for r in good)))
     print("card and injury labels:", dict(labels) or "none")
-    print("restarts by PES's kind:", dict(sorted(restarts.items())) or "none")
+    print("different scenes: %d" % len(scenes))
     print("popups:", dict(popups) or "none")
     print("stadiums:", sorted({r["stadium"] for r in good if r["stadium"] is not None}))
     for ended, n in collections.Counter(re.sub(r"^frame \d+: ", "", r["ended"]) for r in runs if r not in good).most_common():
@@ -379,6 +388,9 @@ def main():
     ap.add_argument("--cores", default=",", help="one run at a time on each, by number; the default is two runs anywhere")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--runs", type=int, default=1000)
+    ap.add_argument("--settings", action="store_true", help="draw length, extra time, shoot-out, night, weather and kits too")
+    ap.add_argument("--stadiums", type=int, nargs="+", metavar="N", help="with --settings: the stadiums to draw from; else the state's")
+    ap.add_argument("--set", action="append", default=[], metavar="NAME=N", help="one setting for every run, as pes_match names it: extra-time=1")
     ap.add_argument("--again", type=int, nargs="+", metavar="N", help="these runs, done or not")
     args = ap.parse_args()
     if args.report:
