@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
+#include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -66,6 +67,8 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);
   ClassDB::bind_method(D_METHOD("tag_place", "side", "alpha"), &PesMatch::tag_place);
   ClassDB::bind_method(D_METHOD("popups"), &PesMatch::popups);
+  ClassDB::bind_method(D_METHOD("order", "text"), &PesMatch::order);
+  ClassDB::bind_method(D_METHOD("coach"), &PesMatch::coach);
   ClassDB::bind_method(D_METHOD("debug"), &PesMatch::debug);
   ClassDB::bind_method(D_METHOD("goal_scorer"), &PesMatch::goal_scorer);
   ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
@@ -78,7 +81,8 @@ PesMatch::~PesMatch() { Stop(); }
 
 void PesMatch::Stop() {
   if (pipe_ >= 0) close(pipe_);
-  pipe_ = -1;
+  if (orders_ >= 0) close(orders_);
+  pipe_ = orders_ = -1;
   if (child_ > 0) {
     kill(child_, SIGKILL);
     waitpid(child_, nullptr, 0);
@@ -93,12 +97,17 @@ Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, con
     return ERR_UNCONFIGURED;
   }
   library_ = library;
-  int ends[2];
+  int ends[2], orders[2];
   if (pipe2(ends, O_CLOEXEC) != 0) return ERR_CANT_CREATE;
+  if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, orders) != 0) {  // not a pipe: writing to a program that is gone must not raise SIGPIPE here
+    close(ends[0]), close(ends[1]);
+    return ERR_CANT_CREATE;
+  }
   std::string path = FromGd(program), from = FromGd(state), exe = FromGd(image), root = library->vfs().Root();
   char* argv[] = {path.data(), from.data(), exe.data(), root.data(), nullptr};
   posix_spawn_file_actions_t files;
   posix_spawn_file_actions_init(&files);
+  posix_spawn_file_actions_adddup2(&files, orders[1], STDIN_FILENO);
   posix_spawn_file_actions_adddup2(&files, ends[1], STDOUT_FILENO);
   // Whatever Godot does with SIGPIPE, the program ends when the pipe closes.
   posix_spawnattr_t attributes;
@@ -111,8 +120,8 @@ Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, con
   const int failed = posix_spawn(&child_, path.c_str(), &files, &attributes, argv, environ);
   posix_spawnattr_destroy(&attributes);
   posix_spawn_file_actions_destroy(&files);
-  close(ends[1]);
-  pipe_ = ends[0];
+  close(ends[1]), close(orders[1]);
+  pipe_ = ends[0], orders_ = orders[0];
   if (failed) {
     child_ = -1;
     Stop();
@@ -157,6 +166,46 @@ Error PesMatch::step() {
     for (const bool right : {false, true}) fingersNow_[size_t(i)][right] = pesrig::LocalFingersOf(*library_->rig(), now_.hands.finger[i][right], right);
   }
   return OK;
+}
+
+void PesMatch::order(const String& text) {
+  const std::string line = FromGd(text) + '\n';
+  if (orders_ >= 0 && send(orders_, line.data(), line.size(), MSG_NOSIGNAL | MSG_DONTWAIT) != ssize_t(line.size()))
+    UtilityFunctions::push_warning("PesMatch: the order was not taken: ", text);
+}
+
+Array PesMatch::coach() const {
+  Array sides;
+  for (const pes::MatchCoach& c : now_.coach) {
+    Array men, waiting;
+    for (int i = 0; i < std::min<int>(c.men, pes::kSquadMen); ++i) {
+      const pes::CoachMan& m = c.man[i];
+      Dictionary man;
+      man["shirt"] = m.shirt;
+      man["name"] = String::utf8(m.name);
+      man["position"] = m.position;
+      man["stamina"] = m.stamina;
+      man["may_play"] = m.may_play != 0;
+      men.append(man);
+    }
+    for (int i = 0; i < std::min<int>(c.waiting, pes::kChangesWaiting); ++i) waiting.append(Vector2i(c.off[i], c.on[i]));
+    const auto bytes = [](const auto& from) {
+      PackedByteArray to;
+      for (const uint8_t b : from) to.append(b);
+      return to;
+    };
+    Dictionary side;
+    side["men"] = men;
+    side["waiting"] = waiting;
+    side["changes_left"] = c.changes_left;
+    side["plan"] = c.plan;
+    side["instructions"] = bytes(c.instruction);
+    side["instructions_on"] = bytes(c.instruction_on);
+    side["sliders"] = bytes(c.slider);
+    side["styles"] = bytes(c.style);
+    sides.append(side);
+  }
+  return sides;
 }
 
 bool PesMatch::Continuous(int index) const {
