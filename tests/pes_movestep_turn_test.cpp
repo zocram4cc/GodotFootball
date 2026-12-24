@@ -71,9 +71,8 @@ MoveTurnConstants SyntheticTurn() {
 }
 
 pes::PlaybackConstants SyntheticPlayback() {
-  pes::PlaybackConstants k{.gLow = 0.9166f, .gHigh = 1.0833f, .gSlope = -0.1667f, .one = 1.0f, .stepSlope = 0.15f,
+  return pes::PlaybackConstants{.gLow = 0.9166f, .gHigh = 1.0833f, .gSlope = -0.1667f, .one = 1.0f, .stepSlope = 0.15f,
       .stepBase = 0.95f, .turnP2 = 0.1f, .turnT = 0.05f};
-  return k;
 }
 
 pes::AngleBucketConstants SyntheticBuckets() {
@@ -96,16 +95,14 @@ pes::MotionRecord TurnFixtureRecord() {
 // The same record with the Animation list's first entry (FUN_1406af620): the clip's
 // whole-frame count, which bounds the reorient window's end.
 pes::MotionRecord TurnRecordWithFrames() {
-  pes::MotionRecord r{.blend = {897}, .rot = {pes::RotRecord{/*offset*/ 0, /*start*/ -517, /*end*/ 897}}};
-  return r;
+  return pes::MotionRecord{.blend = {897}, .rot = {pes::RotRecord{/*offset*/ 0, /*start*/ -517, /*end*/ 897}}};
 }
 
 // The same record with a non-zero row offset (FUN_1406b1c70), which the mirror's sign test
 // compares against the window's tight value, and a short span so the window's frame count is
 // small enough for the per-frame gate to bite.
 pes::MotionRecord TurnRecordWithOffset() {
-  pes::MotionRecord r{.blend = {26}, .rot = {pes::RotRecord{/*offset*/ 120, /*start*/ 25, /*end*/ 26}}};
-  return r;
+  return pes::MotionRecord{.blend = {26}, .rot = {pes::RotRecord{/*offset*/ 120, /*start*/ 25, /*end*/ 26}}};
 }
 
 // A host answering the handlers with the synthetic values above. Every accessor names the PES
@@ -134,9 +131,8 @@ class FakeHost : public MoveHost {
     lastRow = row;
     lastColumn = column;
     lastWalk = walkFlag;
-    pes::MoveCell c{.motionNo = cellMotion >= 0 ? cellMotion : -1,  // an empty cell answers -1 (FUN_1406ABB30's answer)
+    return pes::MoveCell{.motionNo = cellMotion >= 0 ? cellMotion : -1,  // an empty cell answers -1 (FUN_1406ABB30's answer)
         .mirror = false, .found = cellMotion >= 0};
-    return c;
   }
   int PickN(int n) override { return 0; }
   bool Percent(int pct) override {
@@ -290,9 +286,7 @@ FakeHost HostOn(int motion, int frame = 0) {
   return host;
 }
 
-// ---------------------------------------------------------------------------------------------
 // RUN_TURN_RUN, FUN_1406c14c0.
-// ---------------------------------------------------------------------------------------------
 
 // The reorient window: with the clip inside (start, (start + end) / 2) and a heading the turn
 // still needs work on, the handler writes the turned heading and the turn's tick count into
@@ -375,9 +369,7 @@ TEST(RunTurnRun, ReSelectsTheRateFromTheInterfaceSpeedForClassTwo) {
   EXPECT_FLOAT_EQ(req.F(kRate), 0.6f);
 }
 
-// ---------------------------------------------------------------------------------------------
 // RUN_TURN_RUN_SLIPDOWN, FUN_1406c2f80.
-// ---------------------------------------------------------------------------------------------
 
 // The slip damping: with the clip's end frames run out, the handler writes the slip pair (req
 // 0xe8 / req[0xec]) and P+0xbec. The record's own frames put the end at 2, so the clip must be
@@ -481,9 +473,7 @@ bool EnterGotoTurn(MoveHost&, MoveReq&) {
 
 namespace {
 
-// ---------------------------------------------------------------------------------------------
 // RUN_TURN_RUN_SLIPDOWN, FUN_1406c2f80, read against its instruction stream (0x1406c2f80..0x1406c3467).
-// ---------------------------------------------------------------------------------------------
 
 // 0x1406c32e8..0x1406c32f0: XMM8 = max(-step, delta) after COMISS delta <= step: the damping step is the heading delta clamped
 // to +-limit/ticks, so a facing ahead of the heading is pulled back. (The old port took max(+step, delta): it always turned the
@@ -552,10 +542,8 @@ TEST(RunTurnRunSlipdown, TheTailEntersTheRunAndWritesClassOne) {
 }
 
 
-// ---------------------------------------------------------------------------------------------
 // RUN_TURN_STEP, FUN_1406c3470, re-read against its instruction stream (0x1406c3470..0x1406c4c0b). Each test names the site the
 // old port got wrong.
-// ---------------------------------------------------------------------------------------------
 
 // 0x1406c36d4..0x1406c3721: a row with no offset starts at 0 and ends after the tenth of a second, and the end is MIN(end, fixed
 // frames) (CMOVG). The facing write (0x1406c4220) runs once the clip passes that end. The old port took the dwell as the start
@@ -708,9 +696,7 @@ TEST(RunTurnStep, TheExitGateWidensTheBlendForAForwardKindThreeStep) {
     EXPECT_FLOAT_EQ(pes::DueRequest(req, 0).duration, forward > 0.5f ? k.blend03 : k.clipBlend) << "forward " << forward;
   }
 }
-// ---------------------------------------------------------------------------------------------
 // RUN_TURN_STEP, FUN_1406c3470.
-// ---------------------------------------------------------------------------------------------
 
 // The unset-class path: with the class word at -1 and a slow player, PES does not write a
 // class/speed pair; it saves the bucket, re-picks the live one and hands the tick to the STOP
@@ -792,9 +778,7 @@ TEST(RunTurnStep, HandsTheTickToStepTurnRunWhenTheEntryWritesTheRequest) {
             static_cast<uint32_t>(MoveState::kRunTurnRun));
 }
 
-// ---------------------------------------------------------------------------------------------
 // STEP_TURN_RUN, FUN_1406c7400.
-// ---------------------------------------------------------------------------------------------
 
 // PES at 0x1406c7689..0x1406c7695: the reorient window's precise gate reads FUN_14043a0a0(req[1] (byte +4), req[3] (byte +0xc)) =
 // the look heading against the HEADING (the old port read byte offset 4 as word 4, the body direction). The row steps towards the
@@ -967,9 +951,7 @@ TEST(StepTurnStep, TheFinalClassLadderFollowsTheBallDistance) {
   EXPECT_FLOAT_EQ(req.F(kSpeedWord), 16.0f);
 }
 
-// ---------------------------------------------------------------------------------------------
 // STEP_TURN_STEP, FUN_1406c8d80.
-// ---------------------------------------------------------------------------------------------
 
 // The early gate: while the clip is young and the class word is unset, the handler saves the
 // bucket and hands the tick to the STOP entry.
@@ -994,9 +976,7 @@ TEST(StepTurnStep, ReplaysRowZeroX4eAtMotionZeroX39) {
   EXPECT_EQ(pes::DueRequest(req, 0).motion, 0x4e);
 }
 
-// ---------------------------------------------------------------------------------------------
 // The entries.
-// ---------------------------------------------------------------------------------------------
 
 // FUN_1406d6780's refusal gate: a missing speed word, a class below zero or a bucket the run
 // family cannot start from hands the tick to the TURN_STOP entry.
@@ -1161,9 +1141,7 @@ TEST(EnterStepTurnRun, RefusesAtKindSeven) {
   EXPECT_FALSE(EnterStepTurnRun(host, req, SyntheticTurn()));
 }
 
-// ---------------------------------------------------------------------------------------------
 // Branch coverage for the mutation checks below.
-// ---------------------------------------------------------------------------------------------
 
 // FUN_1406c2f80: the damping gate. A clip that is past the row's start but inside its first
 // third writes the slip pair; one outside it does not.
@@ -1272,10 +1250,8 @@ TEST(EnterStepTurnRun, PassesTheSpeedFloorForAMovingPlayer) {
   }
 }
 
-// ---------------------------------------------------------------------------------------------
 // The second batch of branch coverage: one test per mutation the first batch missed. Each names
 // the branch and the frame/angle combination that reaches it.
-// ---------------------------------------------------------------------------------------------
 
 // FUN_1406c14c0's reorient window: a clip inside the window with a heading the turn still needs
 // work on writes the turned row, so flipping the window's comparison changes the answer.
@@ -1511,10 +1487,8 @@ TEST(IssueClip, StoresTheFractionalPlaybackAndTheStartTimeOfASingleClipInTheRequ
 
 }  // namespace
 
-// ---------------------------------------------------------------------------------------------
 // The install relations. Loaded from the install, checked against the relations the exe keeps
 // between the constants and the tables, never against pinned numbers.
-// ---------------------------------------------------------------------------------------------
 TEST(MoveTurnConstantsInstall, LoadsTheExeConstantsAndTablesWithTheirRelations) {
   REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto k = pes::movestep::LoadMoveTurnConstants(*exe, &err);
@@ -1603,12 +1577,10 @@ TEST(MoveTurnConstantsInstall, LoadsTheExeConstantsAndTablesWithTheirRelations) 
   EXPECT_FLOAT_EQ(k->kmhToRate, 3.6f);
 }
 
-// ---------------------------------------------------------------------------------------------
 // STEP_TURN_RUN (FUN_1406c7400) blocks 4-5 and STEP_TURN_STEP (FUN_1406c8d80), re-ported from their instruction streams
 // (MoveStepCell3). Each test names the asm address it pins. ClipTicks at 54 Hz is int(1.8 v + 0.5): TurnRecordWithOffset has
 // S = 45, E = fixed = 47; the six-tick window is int(54 * 6 / 60 + 0.5) = 5; the one-tick displacement speed is
 // 194.4 * |displacement| km/h.
-// ---------------------------------------------------------------------------------------------
 constexpr float kKmhPerMetre = 54.0f * 60.0f * 60.0f / 1000.0f;
 
 void SetGroundSpeed(FakeHost* host, float kmh) {

@@ -20,28 +20,25 @@ namespace {
 // The stock values, so the arithmetic below can be read as the decode reads.
 // The loader test re-reads them from the install.
 pes::PenaltyScatterConstants Synthetic() {
-  pes::PenaltyScatterConstants k{.placeKickingWeight = 0.6f, .finishingWeight = 0.4f, .accFloorStat = 40.0f, .accTopStat = 99.0f,
+  return pes::PenaltyScatterConstants{.placeKickingWeight = 0.6f, .finishingWeight = 0.4f, .accFloorStat = 40.0f, .accTopStat = 99.0f,
       .accSpan = 59.0f, .baseScatter = 0.5f, .specialistScatter = 0.4f, .chipScatter = 0.2f, .chipScatterNoControl = 0.4f,
       .qScatterWeight = 0.2f, .qPowerWeight = 0.3f, .powerLo = 0.2f, .powerSpan = 0.8f, .chargeGain = 0.8f,
       .qLateralWeight = 0.1f, .lateralGain = 0.15f, .qHeightWeight = 0.2f, .heightGain = 0.3f, .lateralDivisor = 3.0f,
       .heightRatio = 0.25f, .topRatio = 0.9f, .mmPerUnit = 1000.0f};
-  return k;
 }
 const auto k = Synthetic();
 
 // A neutral taker: the two abilities at the ramp's floor, no card, no chip,
 // the charge at the ramp's floor, and the aim point in the middle of the goal.
 pes::PenaltyScatterInput Neutral() {
-  pes::PenaltyScatterInput in{.placeKicking = 40.0f, .finishing = 40.0f, .charge = 0.2f, .aimLateral = 0.0f, .aimHeight = 0.0f,
+  return pes::PenaltyScatterInput{.placeKicking = 40.0f, .finishing = 40.0f, .charge = 0.2f, .aimLateral = 0.0f, .aimHeight = 0.0f,
       .postScale = 3.66f,  // F2, the post
       .barScale = 2.44f};  // F3, the bar
-  return in;
 }
 
 pes::RngConstants SyntheticRng() {
-  pes::RngConstants r{.lcgMul = 0x2d22b2e3, .lcgSub = 0x4513, .modulus = {100, 5000, 32768, 32768}, .scale = 1.0f / 2147483648.0f,
+  return pes::RngConstants{.lcgMul = 0x2d22b2e3, .lcgSub = 0x4513, .modulus = {100, 5000, 32768, 32768}, .scale = 1.0f / 2147483648.0f,
       .defaultSeeds = {1, 2, 3, 4}};
-  return r;
 }
 
 // The accuracy core: Place Kicking x 0.6 + Finishing x 0.4, ramped over

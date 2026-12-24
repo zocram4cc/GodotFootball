@@ -179,6 +179,33 @@ The words most cases of a suite share are in one request (`StepLoopRequest`, `Ru
 
 Six match test files built the same match (the fixture teams, seed 1000, five minutes) with their own function and macro; they use `tests/sim/pes_fixture_match.hpp`. The goal anchor's 14 exe openings are `REQUIRE_EXE()`, and the turn and run files take a host already on its clip (`HostOn`, `StandingOn`). Lines under `tests/`: 62,593 -> 62,312. Old and new evaluate the same number of assertions (run 693, turn 407, goal anchor 692); the match files run the same cases, all green, and the move-step wire prints the same counts as before.
 
+### Group 15: more case tables
+
+One table instead of single cases for the possession latch, the tackle's readiness bits, the time-up judge, the press orders, the keeper's carry, step and depth, the fold's picks; one macro each for the clock, the tackle, dodge and event-routing tables. Builders return their value directly, and bare `// ----` rules are gone. Lines under `tests/`: 62,312 -> 61,468.
+
+| file | assertions evaluated before | after |
+|---|---:|---:|
+| possession 62, tackle 327, clock 1,245, dodge 246, events 501, press world 996, team tick 140 | same | same |
+| keeper | 128 | 124: four rows with the same input and the same assertion stand once |
+| mentality | 214 | 204: the install's two checks, in five cases that no longer run on their own |
+
+All 47 changed files were built and run; only the `PesAnimeAction` case below is red.
+
+## The red list
+
+Suite run of 24-12-26 on `cd5a148dc` (sprint 10), `ctest -j4`. Phase 1: 2,191 entries, one red. The 11 entries of phase 2 and 15 of the 16 long ones: green. **Not finished: `pes_restart_delay_test` without the quick case**, stopped after 21 minutes; it holds the other ten reds. The column says where each was last seen red.
+
+| red case | last seen | cause | what it would take |
+|---|---|---|---|
+| `PesAnimeAction.ABallActionIsNeverTakenForMovementOrForTheTrapItself` | this run | A body in a ball action reads as MOVE; the ids themselves turned six match cases red (next section) | PES's own frame driving the body |
+| `PesRestartDelay.AThrowInIsReleasedFromItsSpotAndTaken`, `.AThrowInIsCarriedToItsSpotAndReleasedThere` | sprint 9, current code | The carrying taker is moved to the ceremony stand at the lift's end (end of this file) | Set only his depth, then solve the stall this uncovers on seed 7 |
+| `PesRestartDelay.AWhistleLeavesTheBallInFlight` | sprint 8, with the action ids | One stop's ball goes from 9.0 m/s to 0 on the whistle's tick. Which code stops it is not known | Trace that stop (seed 7, 785,166 ms) |
+| `PesStall.AGrantedRestingTouchStartsPesDribble`, `.AGrantedRestingTouchReachesPesDribble` | sprint 8, with the action ids | 11 of 33 men granted a touch on a resting ball leave the dribble without being the holder. Root cause not known | PES's trap end, holder and dribble tick in one frame |
+| `PesPressApproach.ALoosePresserCommandNamesTheActionPressTarget`, `.ADesignatedManWithNoHolderIsCommandedToTheRestingBall` | sprint 8, with the action ids | The man's decision is one tick old when he becomes the presser: PES runs ActionPress every frame, GF thinks before the holder changes (`pes-port-PressLane4.md` 2) | PES's per-frame ActionPress; the re-think patch fails the stall limits (`pes-port-PressLane5.md`) |
+| `PesPassTarget.EveryPassGetEpisodeIsWithinPesLiveRange` | sprint 8, with the action ids | Most of the time over the bound is receivers at the ball in TRAP without a touch (day log 23-11-26, PassLane1) | PES's contact and reach gate for the trap |
+| `PesPassTarget.ThePassGetAimIsTheBallWhileTheBallRests` | sprint 8, with the action ids | GF writes only sample 0 of the ball prediction (B+0x88 + 0x28*j), so the aim stands metres off the ball (same log) | Fill every prediction sample |
+| `PesPassTarget.ATrapsRootMovesByExactlyTheStrikeAdjusterStep` | sprint 8, with the action ids | The clip's own root track is added to the strike adjuster's step (`pes-port-WalkLane1.md` 3) | Replace the root while the strike flag is set, as PES does |
+
 ## The action ids of a kicking body: taken out again
 
 `4cd1f2db4` gave a GF body in a pass, shot, slide, tackle or keeper clip PES's own action id instead of MOVE. It turned `PesAnimeAction.ABallActionIsNeverTakenForMovementOrForTheTrapItself` green and six match cases red. Proof: the same tree (`7f91a9fb4`) built once with and once without that change of `src/sim/onthepitch/pestrapactor.cpp`.

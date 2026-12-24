@@ -739,7 +739,6 @@ TEST(PesFdcInstall, EveryEmbeddedCameraStreamIsAWellFormedUnitRotationStream) {
   EXPECT_EQ(bad, 0u);
 }
 
-// ---------------------------------------------------------------------------------------------------
 // The cut offset's rotY (FixDemoCamera::Update 0x141F7B8FC): the axis-angle builder 0x140A91E60 takes its
 // sine and cosine from PES's 512-step degree table (0x140A92C80), not from libm.
 
@@ -816,7 +815,6 @@ TEST(PesFdcCutOffset, RotYOutsideZeroToThreeSixtyTurnsTheShotLikeItsWrappedAngle
   EXPECT_NE(eyeAt(-90.0f), eyeAt(90.0f));
 }
 
-// ---------------------------------------------------------------------------------------------------
 // The player's cut offset at cut start (0x141F2DD80 at 0x141F2E11C..0x141F2E1B0): the player takes the
 // stage default (+0xAC0..+0xAD0), and the first cut of its map (the smallest id >= 0: a lower_bound on key 0)
 // replaces it when that Cut's offset flag (record +0x19) is set, with offsetPos (+0x1C), offsetRotY (+0x28)
@@ -872,7 +870,6 @@ TEST(PesFdcCutStart, AFileWithNoCutLeavesTheStageDefault) {
   EXPECT_EQ(StartOffsetOf({{6, CameraBytes(0, 0, "", 1, 2)}}, def).pos, def.pos);
 }
 
-// ---------------------------------------------------------------------------------------------------
 // The live camera of the entrance (rendezvous capture 008 of the cut_offset hook 0x141F39CC0, taken the
 // frame ent_001_order_st000_cam0001 replaced ent_001_view_st000_cam0000 at clock 180 ticks). At the call
 // the FixDemo player's camera holds cam0000 evaluated at the capture clock c (SetTime has run, Update has

@@ -17,18 +17,16 @@ namespace {
 
 // The constants as the install holds them (see pesreaction.hpp for the VAs).
 pes::EarlyReactionConstants Constants() {
-  pes::EarlyReactionConstants c{.draw = 54.0f, .half = 0.5f, .heightAbove = 3.0f, .shortScale = 0.3f, .thresholdLow = 0.02f,
+  return pes::EarlyReactionConstants{.draw = 54.0f, .half = 0.5f, .heightAbove = 3.0f, .shortScale = 0.3f, .thresholdLow = 0.02f,
       .thresholdKindTwo = 0.049999997f, .rampHigh = 0.15f, .rampFull = 1.0f};
-  return c;
 }
 
 // A receiver that stores: slot 3 (side 0), kind 1, actor slot 7, ball speed
 // 0.5 (full ramp), and no ball-track extension (BPL is 0 for kind 1).
 pes::EarlyReactionFacts StoreFacts() {
-  pes::EarlyReactionFacts f{.receiver = 3, .receiverOnPitch = true, .side = 0, .holder = pes::kNoSlot, .reactionP5 = false,
+  return pes::EarlyReactionFacts{.receiver = 3, .receiverOnPitch = true, .side = 0, .holder = pes::kNoSlot, .reactionP5 = false,
       .currentActorSlot = 5, .kind = 1, .frame = 100, .actorSlot = 7, .subKind = 0, .byte45 = 0, .kind1 = 0, .frame1 = 0,
       .actorSlot1 = pes::kNoSlot, .ballFlag80 = true, .sampleCount = 0, .ballSpeed = 0.5f};
-  return f;
 }
 
 // Kind 2 with payload +0x45 set: BPL, so the ball-track extension runs and the

@@ -139,10 +139,9 @@ TEST(OffBallLane, DefendersArePredictedFurtherTheFurtherTheRunnerIsFromTheBall) 
 }
 
 LaneSearchInput OpenField() {
-  LaneSearchInput in{.s = 1.0f, .runner = {10.0f, 0.0f}, .runnerPred = {10.0f, 0.0f}, .ball = {0.0f, 0.0f}, .defLineX = 25.0f,
+  return LaneSearchInput{.s = 1.0f, .runner = {10.0f, 0.0f}, .runnerPred = {10.0f, 0.0f}, .ball = {0.0f, 0.0f}, .defLineX = 25.0f,
       .opponents = {{25.0f, 0.0f}, {25.0f, 1.0f}, {40.0f, 20.0f}}, .deepest = {{25.0f, 0.0f}, {25.0f, 1.0f}}, .teamDir_deg = 0.0f,
       .limit = 60};
-  return in;
 }
 
 TEST(OffBallLane, TargetsTheLineInTheFreeLaneNotIntoTheDefenders) {

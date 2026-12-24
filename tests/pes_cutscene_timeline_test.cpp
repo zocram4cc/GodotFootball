@@ -28,8 +28,7 @@ using pes::TimelineStep;
 constexpr float kSixty = 60.0f, kFps = 54.0f;
 
 TimelineConfig Config() {
-  TimelineConfig c{.sixty = kSixty, .fps = kFps};
-  return c;
+  return TimelineConfig{.sixty = kSixty, .fps = kFps};
 }
 
 // Tick number n (1-based) with the gate answering true from tick `gate` on.

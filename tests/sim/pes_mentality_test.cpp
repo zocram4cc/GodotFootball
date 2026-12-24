@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdlib>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "onthepitch/pesmentality.hpp"
@@ -40,8 +41,7 @@ bool InstallFoldConstants(mentality::FoldConstants* out) {
 using Candidates = std::array<mentality::FoldCandidate, pes::roles::kSideSlots>;
 
 mentality::FoldCandidate Cand(int cls, float x, float z) {
-  mentality::FoldCandidate c{.onPitch = true, .cls = cls, .x = x, .z = z};
-  return c;
+  return mentality::FoldCandidate{.onPitch = true, .cls = cls, .x = x, .z = z};
 }
 
 }  // namespace
@@ -495,60 +495,33 @@ TEST(MentalityFold, ForwardPenaltyAndInitialBestAreInstallConstants) {
   EXPECT_GT(k.initialBest, k.forwardPenalty);
 }
 
-TEST(MentalityFold, PicksTheLowestScoreNonForwardBeforeAForward) {
+TEST(MentalityFold, PicksTheLowestScoresButNeverAForwardTheProtectedTheKeeperOrTheAbsent) {
   mentality::FoldConstants k{};
   if (!InstallFoldConstants(&k)) GTEST_SKIP() << "PES21_ROOT unset";
-  Candidates c{};
-  c[2] = Cand(3, 0.0f, 5.0f);        // DMF, score 25
-  c[5] = Cand(kForwardClass, 0.0f, 1.0f);  // SS, score 1 + forward penalty
-  EXPECT_EQ(std::vector<int>{2}, mentality::FoldPicks(k, c, -1, 1, false));
-}
-
-TEST(MentalityFold, NeverPicksTheProtectedSlot) {
-  mentality::FoldConstants k{};
-  if (!InstallFoldConstants(&k)) GTEST_SKIP() << "PES21_ROOT unset";
-  Candidates c{};
-  c[2] = Cand(3, 0.0f, 5.0f);  // score 25, protected
-  c[4] = Cand(4, 0.0f, 10.0f);  // score 100
-  EXPECT_EQ(std::vector<int>{4}, mentality::FoldPicks(k, c, 2, 1, false));
-}
-
-TEST(MentalityFold, PicksOnePerCountInScoreOrder) {
-  mentality::FoldConstants k{};
-  if (!InstallFoldConstants(&k)) GTEST_SKIP() << "PES21_ROOT unset";
-  Candidates c{};
-  c[2] = Cand(3, 0.0f, 5.0f);   // 25
-  c[4] = Cand(4, 0.0f, 10.0f);  // 100
-  c[6] = Cand(5, 0.0f, 20.0f);  // 400
-  EXPECT_EQ((std::vector<int>{2, 4}), mentality::FoldPicks(k, c, -1, 2, false));
-  EXPECT_EQ(std::vector<int>{}, mentality::FoldPicks(k, c, -1, 0, false));
-}
-
-TEST(MentalityFold, FullAttackSkipsThePass) {
-  mentality::FoldConstants k{};
-  if (!InstallFoldConstants(&k)) GTEST_SKIP() << "PES21_ROOT unset";
-  Candidates c{};
-  c[2] = Cand(3, 0.0f, 5.0f);
-  EXPECT_EQ(std::vector<int>{}, mentality::FoldPicks(k, c, -1, 1, true));
-}
-
-TEST(MentalityFold, GoalkeeperAndAbsentPlayersAreNeverPicked) {
-  mentality::FoldConstants k{};
-  if (!InstallFoldConstants(&k)) GTEST_SKIP() << "PES21_ROOT unset";
-  Candidates c{};
-  c[0] = Cand(0, 0.0f, 0.0f);  // GK at the origin
-  c[1] = Cand(3, 0.0f, 0.0f);
-  c[1].onPitch = false;        // off the pitch at the origin
-  c[3] = Cand(4, 0.0f, 9.0f);
-  EXPECT_EQ(std::vector<int>{3}, mentality::FoldPicks(k, c, -1, 3, false));
-}
-
-TEST(MentalityFold, ScoreAtOrAboveTheInitialBestIsNotPicked) {
-  mentality::FoldConstants k{};
-  if (!InstallFoldConstants(&k)) GTEST_SKIP() << "PES21_ROOT unset";
-  Candidates c{};
-  c[2] = Cand(3, 400.0f, 0.0f);  // 160000 > 100000
-  EXPECT_EQ(std::vector<int>{}, mentality::FoldPicks(k, c, -1, 1, false));
+  const mentality::FoldCandidate dmf = Cand(3, 0.0f, 5.0f);  // score 25
+  mentality::FoldCandidate absent = Cand(3, 0.0f, 0.0f);
+  absent.onPitch = false;
+  const struct {
+    const char* name;
+    std::vector<std::pair<int, mentality::FoldCandidate>> men;
+    int protectedSlot, count;
+    bool fullAttack;
+    std::vector<int> want;
+  } kCases[] = {
+      {"an SS at score 1 plus the forward penalty waits", {{2, dmf}, {5, Cand(kForwardClass, 0.0f, 1.0f)}}, -1, 1, false, {2}},
+      {"the protected slot is passed over", {{2, dmf}, {4, Cand(4, 0.0f, 10.0f)}}, 2, 1, false, {4}},
+      {"one per count in score order", {{2, dmf}, {4, Cand(4, 0.0f, 10.0f)}, {6, Cand(5, 0.0f, 20.0f)}}, -1, 2, false, {2, 4}},
+      {"a count of zero", {{2, dmf}, {4, Cand(4, 0.0f, 10.0f)}, {6, Cand(5, 0.0f, 20.0f)}}, -1, 0, false, {}},
+      {"full attack skips the pass", {{2, dmf}}, -1, 1, true, {}},
+      {"the keeper and a man off the pitch, both at the origin", {{0, Cand(0, 0.0f, 0.0f)}, {1, absent}, {3, Cand(4, 0.0f, 9.0f)}}, -1, 3,
+       false, {3}},
+      {"a score over the initial best: 160000 > 100000", {{2, Cand(3, 400.0f, 0.0f)}}, -1, 1, false, {}},
+  };
+  for (const auto& c : kCases) {
+    Candidates men{};
+    for (const auto& [slot, man] : c.men) men[slot] = man;
+    EXPECT_EQ(c.want, mentality::FoldPicks(k, men, c.protectedSlot, c.count, c.fullAttack)) << c.name;
+  }
 }
 
 // Stand-in for T+0x110 (no writer decoded; docs/re/pes-re-mentality-blocks.md §3.1).

@@ -15,26 +15,23 @@
 namespace {
 
 pes::PenaltyScatterConstants Synthetic() {
-  pes::PenaltyScatterConstants k{.placeKickingWeight = 0.6f, .finishingWeight = 0.4f, .accFloorStat = 40.0f, .accTopStat = 99.0f,
+  return pes::PenaltyScatterConstants{.placeKickingWeight = 0.6f, .finishingWeight = 0.4f, .accFloorStat = 40.0f, .accTopStat = 99.0f,
       .accSpan = 59.0f, .baseScatter = 0.5f, .specialistScatter = 0.4f, .chipScatter = 0.2f, .chipScatterNoControl = 0.4f,
       .qScatterWeight = 0.2f, .qPowerWeight = 0.3f, .powerLo = 0.2f, .powerSpan = 0.8f, .chargeGain = 0.8f,
       .qLateralWeight = 0.1f, .lateralGain = 0.15f, .qHeightWeight = 0.2f, .heightGain = 0.3f, .lateralDivisor = 3.0f,
       .heightRatio = 0.25f, .topRatio = 0.9f, .mmPerUnit = 1000.0f};
-  return k;
 }
 
 pes::RngConstants SyntheticRng() {
-  pes::RngConstants r{.lcgMul = 0x2d22b2e3, .lcgSub = 0x4513, .modulus = {100, 5000, 32768, 32768}, .scale = 1.0f / 2147483648.0f,
+  return pes::RngConstants{.lcgMul = 0x2d22b2e3, .lcgSub = 0x4513, .modulus = {100, 5000, 32768, 32768}, .scale = 1.0f / 2147483648.0f,
       .defaultSeeds = {1, 2, 3, 4}};
-  return r;
 }
 
 // Both abilities at the ramp's top and a full charge: the perfect taker.
 pes::PenaltyScatterInput PerfectTaker() {
-  pes::PenaltyScatterInput in{.placeKicking = 99.0f, .finishing = 99.0f, .charge = 1.0f,
+  return pes::PenaltyScatterInput{.placeKicking = 99.0f, .finishing = 99.0f, .charge = 1.0f,
       .postScale = 3.7f,  // goalHalfWidth (gametypes.hpp)
       .barScale = 2.5f};  // goalHeight (gametypes.hpp)
-  return in;
 }
 
 }  // namespace

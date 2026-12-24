@@ -12,10 +12,9 @@
 namespace {
 
 pes::AnimetableLayout Layout() {
-  pes::AnimetableLayout l{.rows = 3, .cols = 18, .motionMask = 0x1fff, .mirrorShift = 13, .patchRow = 1, .patchCol = 2,
+  return pes::AnimetableLayout{.rows = 3, .cols = 18, .motionMask = 0x1fff, .mirrorShift = 13, .patchRow = 1, .patchCol = 2,
       .patchMotion = 77, .columnStep_deg = 22.5f, .columnOrigin_deg = 180.0f, .zeroLeft_deg = -0.001f, .zeroRight_deg = 0.001f,
       .noRow = 3};
-  return l;
 }
 
 std::vector<uint8_t> Bytes(const std::vector<uint32_t>& cells) {
