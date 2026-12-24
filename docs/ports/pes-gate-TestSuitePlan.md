@@ -144,3 +144,5 @@ Unchanged tests on this build, gtest seconds.
 | `pes_stoppage_timing_test` | 34.3 (one match) |
 
 `PesRestartDelay.AThrowInIsReleasedFromItsSpotAndTaken` and `AThrowInIsCarriedToItsSpotAndReleasedThere` fail in that unchanged program.
+
+Recorded diffs with the shared cache (`GF_DIFF_CACHE`) filled, ctest wall seconds: pilot 12.9 (245 cached answers), presentation 11.7 (546), cutscene 14.4 (687), core 118.7 (2,509, 27 objects compiled), translated drift 84.4 (failed). The 700 to 2,000 s of the first list are cold runs; no cold run was timed here.
