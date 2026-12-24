@@ -18,9 +18,8 @@ namespace {
 // tackle rows live up at 0x96b..0x9a4, so the synthetic table has to be the
 // install's width, not the dodge test's trimmed 900.
 pes::AnimetableLayout Layout() {
-  pes::AnimetableLayout l{.rows = 3045, .cols = 18, .motionMask = 0x1fff, .mirrorShift = 13, .columnStep_deg = 22.5f,
+  return pes::AnimetableLayout{.rows = 3045, .cols = 18, .motionMask = 0x1fff, .mirrorShift = 13, .columnStep_deg = 22.5f,
       .columnOrigin_deg = 180.0f, .zeroLeft_deg = -0.001f, .zeroRight_deg = 0.001f, .noRow = 3045};
-  return l;
 }
 
 // The install's real tackle rows, populated at the columns the dumper found.
@@ -121,67 +120,54 @@ TEST(PesTackle, ReadinessMaskBitsAreTheKinds) {
   EXPECT_EQ(m2 & 0x80, 0u);    // kind 7 needs neither flag, and the second man is in
 }
 
-TEST(PesTackle, ReadinessNeedsMayPlayAndCooldownForKind1) {
-  pes::TackleReadiness r;
-  r.cooldownClear = true;
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x2, 0u);  // nothing may play
-  r.mayPlay = true;
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x2, 0x2u);
-  r.cooldownClear = false;
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x2, 0u);
+// A situation that readies kind 4: the pair past 1.44 m^2, all three angles inside, the delay roll passed.
+pes::TackleReadiness Kind4Ready() {
+  return {.pairDistSq_m = 4.0f, .headingToBall_deg = 90.0f, .carrierToPoint_deg = 10.0f, .carrierToStep_deg = 10.0f,
+      .delayRollOk = true};
 }
 
-TEST(PesTackle, ReadinessKind4NeedsThePairWindowAndAllThreeAngles) {
-  pes::TackleReadiness r{.pairDistSq_m = 4.0f,  // clears 1.44 m^2
-      .headingToBall_deg = 90.0f, .carrierToPoint_deg = 10.0f, .carrierToStep_deg = 10.0f, .delayRollOk = true};
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x10, 0x10u);
-  r.pairDistSq_m = 1.0f;  // inside the near bound
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x10, 0u);
-  r.pairDistSq_m = 4.0f;
-  r.headingToBall_deg = 136.0f;  // past the 135-deg bound
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x10, 0u);
-  r.headingToBall_deg = 90.0f;
-  r.carrierToPoint_deg = 40.0f;  // past the 36-deg bound
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x10, 0u);
-  r.carrierToPoint_deg = 10.0f;
-  r.carrierToStep_deg = 40.0f;  // the second 36-deg test
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x10, 0u);
-  r.carrierToStep_deg = 10.0f;
-  r.delayRollOk = false;
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x10, 0u);
+TEST(PesTackle, EachReadinessBitNeedsItsGates) {
+  using R = pes::TackleReadiness;
+  const struct {
+    const char* name;
+    R from;
+    void (*set)(R&);
+    uint32_t bit;
+    bool want;
+  } kCases[] = {
+      {"kind 1: nothing may play", {}, [](R& r) { r.cooldownClear = true; }, 0x2, false},
+      {"kind 1: may play, cooldown clear", {}, [](R& r) { r.mayPlay = r.cooldownClear = true; }, 0x2, true},
+      {"kind 1: cooldown running", {}, [](R& r) { r.mayPlay = true; r.cooldownClear = false; }, 0x2, false},
+      {"kind 4: every gate holds", Kind4Ready(), [](R&) {}, 0x10, true},
+      {"kind 4: inside the near bound", Kind4Ready(), [](R& r) { r.pairDistSq_m = 1.0f; }, 0x10, false},
+      {"kind 4: past the 135-deg bound", Kind4Ready(), [](R& r) { r.headingToBall_deg = 136.0f; }, 0x10, false},
+      {"kind 4: past the 36-deg bound", Kind4Ready(), [](R& r) { r.carrierToPoint_deg = 40.0f; }, 0x10, false},
+      {"kind 4: past the second 36-deg bound", Kind4Ready(), [](R& r) { r.carrierToStep_deg = 40.0f; }, 0x10, false},
+      {"kind 4: the delay roll failed", Kind4Ready(), [](R& r) { r.delayRollOk = false; }, 0x10, false},
+      // A lifted ball tightens the pair's bound from 1.44 to 0.09.
+      {"kind 4, ball on the ground: past 1.44", Kind4Ready(), [](R&) {}, 0x10, true},
+      {"kind 4, ball on the ground: inside 1.44", Kind4Ready(), [](R& r) { r.pairDistSq_m = 1.0f; }, 0x10, false},
+      {"kind 4, lifted ball: past 0.09", Kind4Ready(), [](R& r) { r.pairDistSq_m = 1.0f; r.ballLifted = true; }, 0x10, true},
+      {"kind 4, lifted ball: inside 0.09", Kind4Ready(), [](R& r) { r.pairDistSq_m = 0.05f; r.ballLifted = true; }, 0x10, false},
+      {"kind 3: the second man", {}, [](R& r) { r.secondMan = true; }, 0x8, true},
+      {"kind 3: another tackle committed", {}, [](R& r) { r.secondMan = r.otherTackleCommitted = true; }, 0x8, false},
+      {"bit 8: not playable", {}, [](R&) {}, 0x100, true},
+      {"bit 8: may play", {}, [](R& r) { r.mayPlay = true; }, 0x100, false},
+  };
+  for (const auto& c : kCases) {
+    R r = c.from;
+    c.set(r);
+    EXPECT_EQ(pes::ReadinessMask(r, k) & c.bit, c.want ? c.bit : 0u) << c.name;
+  }
 }
 
-TEST(PesTackle, ReadinessKind4LiftedBallTakesTheTighterBound) {
-  pes::TackleReadiness r{.pairDistSq_m = 4.0f,  // past 1.44, so the ball on the ground clears it
-      .headingToBall_deg = 90.0f, .carrierToPoint_deg = 10.0f, .carrierToStep_deg = 10.0f, .delayRollOk = true};
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x10, 0x10u);
-  r.pairDistSq_m = 1.0f;  // inside 1.44
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x10, 0u);
-  // A lifted ball tightens the bound to 0.09.
-  r.ballLifted = true;
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x10, 0x10u);
-  r.pairDistSq_m = 0.05f;  // inside 0.09
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x10, 0u);
-}
-
-TEST(PesTackle, ReadinessKind3NeedsNoOtherTackle) {
-  pes::TackleReadiness r;
-  r.secondMan = true;
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x8, 0x8u);
-  r.otherTackleCommitted = true;
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x8, 0u);
-}
-
-TEST(PesTackle, NotPlayableSetsBit8) {
-  pes::TackleReadiness r;  // everything default: may play false
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x100, 0x100u);
-  r.mayPlay = true;
-  EXPECT_EQ(pes::ReadinessMask(r, k) & 0x100, 0u);
-}
+// Declares `t`, the synthetic table parsed.
+#define REQUIRE_TABLE()                                        \
+  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);   \
+  ASSERT_TRUE(t.has_value())
 
 TEST(PesTackle, PickTakesTheFirstReadyKindWhoseGroupEntryIsLive) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   const std::array<bool, 8> solved = AllSolved();
   // Kind 1 ready, its slot-0 entry's bit 0 set in slot 0 of the clip mask.
   std::array<uint32_t, 8> mask = {};
@@ -197,8 +183,7 @@ TEST(PesTackle, PickTakesTheFirstReadyKindWhoseGroupEntryIsLive) {
 }
 
 TEST(PesTackle, PickWalksTheKindsInOrderAndStopsAtTheFirstLiveOne) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   const std::array<bool, 8> solved = AllSolved();
   std::array<uint32_t, 8> mask = {};
   // Kinds 1, 3, 5 and 7 all ready; 1 and 3 have entries whose bits are clear,
@@ -209,8 +194,7 @@ TEST(PesTackle, PickWalksTheKindsInOrderAndStopsAtTheFirstLiveOne) {
 }
 
 TEST(PesTackle, PickFallsBackTo7WhenNothingIsReady) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   std::array<uint32_t, 8> mask = {};
   mask[0] = 0xff;  // every bit, so only the readiness can decide
   EXPECT_EQ(pes::PickSubKind(k, 0u, mask, *t, AllSolved()), pes::TackleSubKind::k7);
@@ -219,8 +203,7 @@ TEST(PesTackle, PickFallsBackTo7WhenNothingIsReady) {
 }
 
 TEST(PesTackle, PickHonoursTheSolverAnswerPerKind) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   std::array<uint32_t, 8> mask = {};
   mask[0] = 0xff;
   std::array<bool, 8> solved = AllSolved();
@@ -233,8 +216,7 @@ TEST(PesTackle, PickHonoursTheSolverAnswerPerKind) {
 }
 
 TEST(PesTackle, ResolveClipReadsTheAnglesColumnOfTheRow) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   // At 0 deg the install's own split (FUN_1406de990) prefers the left of the
   // pair, column 8, when both 8 and 9 carry the same clip.
   auto c = pes::ResolveClip(*t, k, 0x96b, 0.0f);
@@ -260,8 +242,7 @@ TEST(PesTackle, ResolveClipReadsTheAnglesColumnOfTheRow) {
 }
 
 TEST(PesTackle, ResolveClipCarriesTheMirrorBit) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   // Row 0x96b's column 5 (centre -67.5) is tacklefoot_near_0_0_f067 plain, and
   // its column 12 (centre +67.5) the same clip mirrored.
   auto plain = pes::ResolveClip(*t, k, 0x96b, -67.5f);
@@ -319,8 +300,7 @@ TEST(PesTackle, ClipMaskBranchesFollowTheCommittedAndAheadFlags) {
 }
 
 TEST(PesTackle, ChooseTackleFallsBackTo7WhenNothingResolves) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   // May play is false, so only kind 7's neither-flag fallback and kind 8's
   // not-in-play bit are ready, and with no groups at all nothing resolves.
   pes::TackleConstants k;
@@ -332,8 +312,7 @@ TEST(PesTackle, ChooseTackleFallsBackTo7WhenNothingResolves) {
 }
 
 TEST(PesTackle, ChooseTackleTakesTheLowestReadyKindWithALiveEntry) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   pes::TackleSituation s{.opposedBody_m = 1.0f, .pairDistSq_m = 4.0f,  // past bit 4's 1.44 m^2 window
       .bearingToCarrier_deg = 10.0f,  // inside all three angle bounds
       .speedClass = 1, .touching = true};  // the opposed body inside 5 m
@@ -356,8 +335,7 @@ TEST(PesTackle, ChooseTackleTakesTheLowestReadyKindWithALiveEntry) {
 }
 
 TEST(PesTackle, ChooseTackleNamesAClipAndItsMirrorFromTheBearing) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   pes::TackleConstants k = Constants();
   k.groups[0] = {};   // kind 1 out of the way
   k.groups[3] = {};   // and kind 4, so kind 5's group decides
@@ -376,8 +354,7 @@ TEST(PesTackle, ChooseTackleNamesAClipAndItsMirrorFromTheBearing) {
 }
 
 TEST(PesTackle, ChooseTackleDeclinesWhenNoKindResolves) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   pes::TackleSituation s{.opposedBody_m = 1.0f, .pairDistSq_m = 1.0f, .bearingToCarrier_deg = 90.0f, .speedClass = 1,
       .touching = true};
   // A constants set whose groups are all empty: no kind's row resolves, so the
@@ -389,8 +366,7 @@ TEST(PesTackle, ChooseTackleDeclinesWhenNoKindResolves) {
 }
 
 TEST(PesTackle, ChooseTackleTightensTheWindowForALiftedBall) {
-  auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
-  ASSERT_TRUE(t.has_value());
+  REQUIRE_TABLE();
   pes::TackleSituation s{.opposedBody_m = 1.0f, .bearingToCarrier_deg = 10.0f, .speedClass = 1, .touching = true};
   // Kind 1 first (may play + cooldown clear, and its group has a live entry),
   // so take it out to expose kind 4's own window.

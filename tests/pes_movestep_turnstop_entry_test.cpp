@@ -25,8 +25,7 @@ class TurnStopHost : public RowHost {
   pes::MoveCell Cell(int row, int column, bool walk) override {
     EXPECT_FALSE(walk);
     const pes::AnimetableCell cell = table_.Cell(row, column);
-    pes::MoveCell out{.motionNo = cell.motionNo, .mirror = cell.mirror, .found = cell.motionNo >= 0};
-    return out;
+    return pes::MoveCell{.motionNo = cell.motionNo, .mirror = cell.mirror, .found = cell.motionNo >= 0};
   }
   // FUN_141eb51a0 writes the joint's position at its out pointer: the call's out window after the call.
   void PositionAt(int index, float out[3]) const override {

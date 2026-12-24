@@ -35,13 +35,11 @@ pesrig::Rig SyntheticRig() {
 }
 
 pes::GaniSegment QuatTrack(pes::Quat a, pes::Quat b, uint32_t frames) {
-  pes::GaniSegment s{.type = pes::GANI_QUAT, .frames = {0, frames}, .quats = {a, b}};
-  return s;
+  return pes::GaniSegment{.type = pes::GANI_QUAT, .frames = {0, frames}, .quats = {a, b}};
 }
 
 pes::GaniSegment VecTrack(pes::Vec4 a, pes::Vec4 b, uint32_t frames) {
-  pes::GaniSegment s{.type = pes::GANI_VECTOR3, .frames = {0, frames}, .vecs = {a, b}};
-  return s;
+  return pes::GaniSegment{.type = pes::GANI_VECTOR3, .frames = {0, frames}, .vecs = {a, b}};
 }
 
 TEST(PesClips, ConvertsVerbatimOntoTheEngineBasis) {

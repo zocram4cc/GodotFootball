@@ -72,10 +72,9 @@ TEST(PesForeCheck, LineUpRunsWhileOurManContainsAWideCarrierAndLiftsTheBackEdge)
 
 // Ball at (10, 0) in the opponents' half, three men round it, one goal-side.
 pes::DefenceConceptInput PressScene() {
-  pes::DefenceConceptInput in{.inPlay = true, .sincePossessionChange_s = 1, .dir = 1, .ball = Vector3(10, 0, 0),
+  return pes::DefenceConceptInput{.inPlay = true, .sincePossessionChange_s = 1, .dir = 1, .ball = Vector3(10, 0, 0),
       .opponentsHoldBall = true, .teamMid = 20,  // our block is up: the ball is not beyond its midpoint
       .mates = {Vector3(5, 0, 0), Vector3(10, 7, 0), Vector3(20, 0, 0)}};  // goal-side, side, behind (11 m)
-  return in;
 }
 
 TEST(PesForeCheck, PressCountNeedsThreeInsideTheirAngleRadiusAndOneGoalSide) {

@@ -19,48 +19,27 @@ uint8_t* ManAt(pes::PesWorld& world, int slot, float x, float z) {
 
 
 // A1: the inline rule at 0x1404F6E1C-58: B8A2 = (L >= 4), B8A3 = (L <= 0).
-TEST(PesTeamTick, Level3SetsFullAttack) {
-  pes::TeamTick tick;
-  tick.b8a4 = 4;
-  pes::WriteAttackFlags(&tick);
-  EXPECT_TRUE(tick.b8a2);
-  EXPECT_FALSE(tick.b8a3);
-  tick.b8a4 = 3;
-  pes::WriteAttackFlags(&tick);
-  EXPECT_FALSE(tick.b8a2);
-  EXPECT_FALSE(tick.b8a3);
-}
-
-TEST(PesTeamTick, Level0SetsFullDefence) {
-  pes::TeamTick tick;
-  tick.b8a4 = 0;
-  pes::WriteAttackFlags(&tick);
-  EXPECT_FALSE(tick.b8a2);
-  EXPECT_TRUE(tick.b8a3);
-  tick.b8a4 = 1;
-  pes::WriteAttackFlags(&tick);
-  EXPECT_FALSE(tick.b8a2);
-  EXPECT_FALSE(tick.b8a3);
+TEST(PesTeamTick, TheAttackFlagsFollowTheLevel) {
+  const struct { int level; bool fullAttack, fullDefence; } kCases[] = {
+      {4, true, false}, {3, false, false}, {0, false, true}, {1, false, false}};
+  for (const auto& c : kCases) {
+    pes::TeamTick tick;
+    tick.b8a4 = c.level;
+    pes::WriteAttackFlags(&tick);
+    EXPECT_EQ(tick.b8a2, c.fullAttack) << "level " << c.level;
+    EXPECT_EQ(tick.b8a3, c.fullDefence) << "level " << c.level;
+  }
 }
 
 // A2: step 28 at 0x1404F6F91: T+0x80 = 0xFF when MI+0x116C != 1 (dead ball)
 // or the latch flipped (FUN_1404FE9C0 returns old^new 0x255).
-TEST(PesTeamTick, RestartWordSetWhileDeadBall) {
-  pes::TeamTick tick;
-  pes::WriteRestartWord(&tick, /*inPlay=*/false, /*possessionFlipped=*/false);
-  EXPECT_EQ(tick.t80, 0xFFu);
-}
-
-TEST(PesTeamTick, RestartWordSetOnPossessionFlip) {
-  pes::TeamTick tick;
-  pes::WriteRestartWord(&tick, /*inPlay=*/true, /*possessionFlipped=*/true);
-  EXPECT_EQ(tick.t80, 0xFFu);
-}
-
-TEST(PesTeamTick, RestartWordKeptInPlay) {
-  pes::TeamTick tick;
-  pes::WriteRestartWord(&tick, /*inPlay=*/true, /*possessionFlipped=*/false);
-  EXPECT_EQ(tick.t80, 0u);
+TEST(PesTeamTick, TheRestartWordIsSetByADeadBallOrAFlip) {
+  const struct { bool inPlay, flipped; uint32_t want; } kCases[] = {{false, false, 0xFFu}, {true, true, 0xFFu}, {true, false, 0u}};
+  for (const auto& c : kCases) {
+    pes::TeamTick tick;
+    pes::WriteRestartWord(&tick, c.inPlay, c.flipped);
+    EXPECT_EQ(tick.t80, c.want) << "in play " << c.inPlay << ", flipped " << c.flipped;
+  }
 }
 
 // A3: the drift gates of FUN_1404F8350 (ladder 0x1404F8619-63E, mesh
@@ -311,24 +290,21 @@ TEST(PesTeamTick, MarkBuildCommitsMarkedCandidate) {
 
 // T9 (FUN_14057F600 at 0x14057F600): the release/claim dispatcher. MI+0x116C
 // == 2 exits immediately (0x14057F61B), whatever the arms say.
-TEST(PesTeamTick, ReleaseDispatchExitsWhenPlayState2) {
-  pes::run::ReleaseDispatchInput in{.playState = 2, .stoppageClaim = true, .latchSet = true};
-  EXPECT_EQ(pes::run::ReleaseDispatch(in), pes::run::ReleaseRoute::kExit);
-}
-
 // The latch fork (0x14057F6CA): latch set routes to the set loop; latch clear
 // needs MI+0x116C == 1 for the clear loop, else the tick exits.
-TEST(PesTeamTick, ReleaseDispatchForksOnLatch) {
-  pes::run::ReleaseDispatchInput in{.playState = pes::kPlayStateInPlay, .stoppageClaim = true, .latchSet = true};
-  EXPECT_EQ(pes::run::ReleaseDispatch(in), pes::run::ReleaseRoute::kLatchSetLoop);
-  in.latchSet = false;
-  EXPECT_EQ(pes::run::ReleaseDispatch(in), pes::run::ReleaseRoute::kLatchClearLoop);
-  in.playState = 3;
-  EXPECT_EQ(pes::run::ReleaseDispatch(in), pes::run::ReleaseRoute::kExit);
-  in.playState = pes::kPlayStateInPlay;
-  in.stoppageClaim = false;
-  in.latchSet = true;
-  EXPECT_EQ(pes::run::ReleaseDispatch(in), pes::run::ReleaseRoute::kExit);
+TEST(PesTeamTick, ReleaseDispatchForksOnPlayStateClaimAndLatch) {
+  using pes::run::ReleaseRoute;
+  const struct { int playState; bool stoppageClaim, latchSet; ReleaseRoute want; } kCases[] = {
+      {2, true, true, ReleaseRoute::kExit},
+      {pes::kPlayStateInPlay, true, true, ReleaseRoute::kLatchSetLoop},
+      {pes::kPlayStateInPlay, true, false, ReleaseRoute::kLatchClearLoop},
+      {3, true, false, ReleaseRoute::kExit},
+      {pes::kPlayStateInPlay, false, true, ReleaseRoute::kExit}};
+  for (const auto& c : kCases) {
+    const pes::run::ReleaseDispatchInput in{.playState = c.playState, .stoppageClaim = c.stoppageClaim, .latchSet = c.latchSet};
+    EXPECT_EQ(pes::run::ReleaseDispatch(in), c.want)
+        << "play state " << c.playState << ", claim " << c.stoppageClaim << ", latch " << c.latchSet;
+  }
 }
 
 }  // namespace

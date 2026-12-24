@@ -21,7 +21,7 @@ namespace {
 
 // The shape the report gives for these fields (§3, §4, trap.json live).
 pes::ReceiveConstants Synthetic() {
-  pes::ReceiveConstants c{.lockDefence_s = 0.15f,  // stock trap.o +0x3c0 (mod 0.16)
+  return pes::ReceiveConstants{.lockDefence_s = 0.15f,  // stock trap.o +0x3c0 (mod 0.16)
       .lockDefenceKeep_s = 0.25f,  // stock trap.o +0x3c4 (mod 0.26)
       .lockOffence_s = 0.15f,  // stock trap.o +0x3c8 (mod 0.05)
       .lockShoot_s = 0.4f,  // stock trap.o +0x3cc (mod 0.5)
@@ -34,7 +34,6 @@ pes::ReceiveConstants Synthetic() {
       .lineGuardAhead_m = 1.5f, .clampBallSpeedSq_m2s2 = 14.0625f, .runningFacing_deg = 45.0f, .runningSpeedSq = 2361.96f,
       .arbitrationAngle_deg = 135.0f, .arbitrationRadius_m = 3.0f, .arbitrationLength_m = 5.0f,
       .ballDistanceTableMaxSq_m2 = 100.0f, .receivingPointMargin_m = 0.163f};
-  return c;
 }
 const auto c = Synthetic();
 
@@ -189,10 +188,9 @@ TEST(PesReceivePassGet, ArbitrationSkipsTheTeamMateScan) {
 // --- First touch (report §4, FUN_1409f8a50 / 1409fa0b0 / 1409fbce0) ---
 
 pes::FirstTouchInput OwnPass() {
-  pes::FirstTouchInput in{.hasPlannedDirection = true, .plannedHeading_deg = 20.0f, .bodyHeading_deg = 0.0f,
+  return pes::FirstTouchInput{.hasPlannedDirection = true, .plannedHeading_deg = 20.0f, .bodyHeading_deg = 0.0f,
       .eventByMyTeam = true, .eventIsKick = true, .eventAge_s = 1.0f, .ballSpeedSq_m2s2 = 100.0f, .ballHeading_deg = 180.0f,
       .posX = 0.0f, .posY = 0.0f, .halfLength = 52.5f, .halfWidth = 34.0f};
-  return in;
 }
 
 TEST(PesReceiveFirstTouch, OwnTeamsPassWithAPlanIsTheFiveMetreTouch) {
@@ -349,13 +347,11 @@ TEST(PesReceiveEventKind, StoreActionKindsMapOntoTheReceiveKinds) {
 
 namespace {
 pes::ActorKey Man(uint32_t team, uint32_t slot) {
-  pes::ActorKey k{.team = team, .slot = slot};
-  return k;
+  return pes::ActorKey{.team = team, .slot = slot};
 }
 // One ring-0 entry as the scan reads it: the action kind, the tag word at payload+0x1C, the actor key.
 pes::Ring0Entry Entry(uint32_t kind, uint32_t tag, pes::ActorKey actor) {
-  pes::Ring0Entry e{.kind = kind, .tag = tag, .actor = actor};
-  return e;
+  return pes::Ring0Entry{.kind = kind, .tag = tag, .actor = actor};
 }
 // Nine empty entries: the store's sentinel kind (0x37), no tag, no actor.
 std::array<pes::Ring0Entry, pes::kRing0ScanCount> EmptyRing() {
@@ -527,8 +523,7 @@ TEST(PesReceiveKickBranch, ActionFourAAdmitsWithItsHighBitIgnored) {
 namespace {
 // Fixed test thresholds: height limit 0.5 m; speed limit 40 / (fps * 4), which is exactly 1.0 m per tick at 10 fps.
 pes::ReceiveConstants KickConstants() {
-  pes::ReceiveConstants c{.kickMaxBallHeight_m = 0.5f, .kickSpeedNumerator = 40.0f, .kickSpeedDivisor = 4.0f};
-  return c;
+  return pes::ReceiveConstants{.kickMaxBallHeight_m = 0.5f, .kickSpeedNumerator = 40.0f, .kickSpeedDivisor = 4.0f};
 }
 }  // namespace
 

@@ -39,21 +39,19 @@ constexpr int kMotionInBase = 500;
 constexpr int kMotionOutBase = 480;
 
 pes::DerivationLayout SyntheticLayout(const std::array<int, pes::DERIVATION_KINDS>& listLength) {
-  pes::DerivationLayout l{.listLength = listLength, .motionInMask = kMotionInMask, .motionInBase = kMotionInBase,
+  return pes::DerivationLayout{.listLength = listLength, .motionInMask = kMotionInMask, .motionInBase = kMotionInBase,
       .motionOutMask = kMotionOutMask, .motionOutBase = kMotionOutBase, .motionOutShift = kMotionOutShift,
       .playerIdMask = kPlayerIdMask, .subMask = kSubMask, .subShift = kSubShift};
-  return l;
 }
 
 // Synthetic rules, shaped like FUN_1406B3560's tail and FUN_14071E570 but not the stock values, so a
 // test that passes only because a constant happens to match the stock fails here.
 pes::DerivationRules SyntheticRules() {
-  pes::DerivationRules r{.beckhamIds = {1001, 1002, 1003, 1004, 1005}, .tailIdA = 1005, .tailIdB = 1004, .freeKickIdle = 530,
+  return pes::DerivationRules{.beckhamIds = {1001, 1002, 1003, 1004, 1005}, .tailIdA = 1005, .tailIdB = 1004, .freeKickIdle = 530,
       .freeKickRunup = 540, .freeKickKind = 2, .beckham2002Offset = 4, .curveKind = 1, .curvePlacekick = 510,
       .curveBeckham2002 = 520, .curve = 500, .curveSpan = 1, .curveMax = 508, .beckhamVariant = 9, .playerKind = 3,
       .genericKind = 1, .curvePlacekickDelta = -10,  // 510 - 10 = the curve
       .remapFrom = 800, .remapDelta = 7, .remapFrom2 = 820, .remapTo2 = 840};
-  return r;
 }
 const pes::DerivationRules r = SyntheticRules();
 
@@ -93,14 +91,11 @@ pes::DerivationTable Table(const std::vector<Row>& rows, const pes::DerivationRu
 
 pes::LongKickInput Kick(const pes::DerivationRules& r, int playerId, int picked, bool flag = false,
                         bool substitutable = false, int stat = 0) {
-  pes::LongKickInput in{.playerId = playerId, .picked = picked, .flag = flag, .animeVariant = r.beckhamVariant,
+  return pes::LongKickInput{.playerId = playerId, .picked = picked, .flag = flag, .animeVariant = r.beckhamVariant,
       .substitutable = substitutable, .stat = stat};
-  return in;
 }
 
-// ---------------------------------------------------------------------------------------------
 // Parsing and packing (synthetic bytes, explicit bit positions)
-// ---------------------------------------------------------------------------------------------
 
 TEST(DerivationParse, RejectsAFileThatIsNotWholeEntries) {
   const pes::DerivationLayout layout = SyntheticLayout({1, 0, 1, 0, 1, 0});  // three entries
@@ -157,9 +152,7 @@ TEST(DerivationPacking, MotionAndSubFieldsAreMaskedAndJunkAboveThemIsIgnored) {
   EXPECT_EQ(t->lists[0][0].sub, 3);
 }
 
-// ---------------------------------------------------------------------------------------------
 // FUN_1406B3560: the player walk and its tail
-// ---------------------------------------------------------------------------------------------
 
 TEST(DerivationPlayerWalk, MatchesTheIdAndTheMotionInAndTheFirstChangeWins) {
   const auto t = Table({{0, 7, 600, 610, 0}, {0, 8, 600, 620, 0}, {0, 7, 600, 630, 0}});
@@ -197,9 +190,7 @@ TEST(DerivationPlayerWalk, TheTailRewritesItsTwoCardsOverTheListResult) {
       << "other cards are not rewritten";
 }
 
-// ---------------------------------------------------------------------------------------------
 // FUN_1406B3780: the generic walk
-// ---------------------------------------------------------------------------------------------
 
 TEST(DerivationGenericWalk, MatchesTheStatPlusOneAgainstTheSubField) {
   // A generic row with sub 3 answers to stat 2 (its sub minus one), not stat 3.
@@ -214,9 +205,7 @@ TEST(DerivationGenericWalk, IgnoresEntriesThatNameAPlayer) {
   EXPECT_EQ(pes::DeriveGenericMotion(t, 3, 510, 5), 513);
 }
 
-// ---------------------------------------------------------------------------------------------
 // FUN_14071E570: the long-kick selection
-// ---------------------------------------------------------------------------------------------
 
 TEST(DerivationLongKick, TheBeckhamBranchNeedsAListedCardACurvePickAFlagClearAndTheAnimeVariant) {
   const pes::DerivationTable t = Table({}, r);
@@ -262,9 +251,7 @@ TEST(DerivationLongKick, TheRemapsRewriteTheirClipsWhateverTheWalksSaid) {
       << "a walk result is remapped too";
 }
 
-// ---------------------------------------------------------------------------------------------
 // The install: the user's own file and exe, through the VFS winner
-// ---------------------------------------------------------------------------------------------
 
 struct Install {
   std::optional<pes::PeImage> exe;

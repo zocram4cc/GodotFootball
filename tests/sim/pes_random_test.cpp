@@ -11,9 +11,8 @@
 namespace {
 
 pes::RngConstants Synthetic() {
-  pes::RngConstants k{.lcgMul = 0x10001u, .lcgSub = 0x3u, .modulus = {10, 200, 4096, 4096}, .scale = 1.0f / 2147483648.0f,
+  return pes::RngConstants{.lcgMul = 0x10001u, .lcgSub = 0x3u, .modulus = {10, 200, 4096, 4096}, .scale = 1.0f / 2147483648.0f,
       .weakMul = 5, .weakInc = 3, .weakMask = 0xFF, .defaultSeeds = {11, 12, 13, 14}};
-  return k;
 }
 const auto k = Synthetic();
 

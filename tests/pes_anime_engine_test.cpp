@@ -415,8 +415,7 @@ TEST_F(AnimeEngine, ASeriesFollowsTheMemberItsPositionNamesOnTheRateTable) {
   };
   // A lone member and the series take the same request (playback, transition kind): they differ only in what SetParametric weighs.
   const auto request = [] {
-    pes::MotionRequest r{.transition = kCapturedKind, .duration = kRequestDuration, .playback = 1.0f};
-    return r;
+    return pes::MotionRequest{.transition = kCapturedKind, .duration = kRequestDuration, .playback = 1.0f};
   };
   const auto lone = [&](std::size_t member) {
     return path([&](uint64_t p) {

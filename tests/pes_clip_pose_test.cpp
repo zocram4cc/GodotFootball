@@ -42,13 +42,11 @@ pesrig::Rig TestRig() {
 pes::Quat AboutY(float rad) { return {0, std::sin(rad / 2), 0, std::cos(rad / 2)}; }
 
 pes::GaniSegment QuatTrack(std::vector<uint32_t> frames, std::vector<pes::Quat> keys) {
-  pes::GaniSegment s{.type = pes::GANI_QUAT, .frames = std::move(frames), .quats = std::move(keys)};
-  return s;
+  return pes::GaniSegment{.type = pes::GANI_QUAT, .frames = std::move(frames), .quats = std::move(keys)};
 }
 
 pes::GaniSegment VecTrack(std::vector<uint32_t> frames, std::vector<pes::Vec4> keys) {
-  pes::GaniSegment s{.type = pes::GANI_VECTOR3, .frames = std::move(frames), .vecs = std::move(keys)};
-  return s;
+  return pes::GaniSegment{.type = pes::GANI_VECTOR3, .frames = std::move(frames), .vecs = std::move(keys)};
 }
 
 // Units 0 (RIG_ROOT: quat + position), 1 (mover: quat + position), 2 (dsk_hip quat).

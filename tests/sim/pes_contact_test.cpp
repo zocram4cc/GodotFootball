@@ -120,11 +120,10 @@ const auto k = Synthetic();
 // A chest-on-chest hit from an opponent standing still while the self walks
 // into him at a pace no veto stops (facing apart, not both running).
 ContactInput Open() {
-  ContactInput in{.selfAction = ContactAction::kKick,  // not locomotion, past its contact
+  return ContactInput{.selfAction = ContactAction::kKick,  // not locomotion, past its contact
       .oppAction = ContactAction::kOther, .relativeSpeed_kmh = 30.0f, .selfSpeed_kmh = 10.0f, .oppSpeed_kmh = 10.0f,
       .headingDelta_deg = 170.0f, .movementDelta_deg = 170.0f, .selfToOppBearing_deg = 10.0f, .partnerDistance_m = 0.5f,
       .selfContactAbility = 70, .oppContactAbility = 70};
-  return in;
 }
 
 TEST(PesContactParts, ClassesAndArms) {

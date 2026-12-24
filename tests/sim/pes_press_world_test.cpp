@@ -110,32 +110,24 @@ TEST_F(PesPressWorld, ThePressManNearALooseBallIsRenewedAndEnrolledWhenTheSideHa
   EXPECT_EQ(s.Enrolled(), kNearId);
 }
 
-TEST_F(PesPressWorld, NobodyIsEnrolledWhileTheSideHasADesignatedMan) {
-  Staged s;
-  s.designated = kNearMan;  // T+0x78 valid: the writer leaves before the search (0x140537116)
-  s.Run();
-  EXPECT_EQ(s.Enrolled(), kNobody);
-}
-
-TEST_F(PesPressWorld, NobodyIsEnrolledWhenTheBallIsNotInPlay) {
-  Staged s;
-  s.facts.playState = 2;  // MI+0x116C != 1: the writer leaves
-  s.Run();
-  EXPECT_EQ(s.Enrolled(), kNobody);
-}
-
-TEST_F(PesPressWorld, APressManOffThePitchIsNotEnrolled) {
-  Staged s;
-  s.facts.onPitch[kNearMan] = false;  // MI+0x1748: the candidate table skips a man who is not on the pitch
-  s.Run();
-  EXPECT_EQ(s.Enrolled(), kNobody);
-}
-
-TEST_F(PesPressWorld, APressManOutsideTheCandidateRadiusIsNotEnrolled) {
-  Staged s;
-  s.Place(kNearMan, kBallX_m - kFar_m, kBallZ_m);
-  s.Run();
-  EXPECT_EQ(s.Enrolled(), kNobody);
+TEST_F(PesPressWorld, NobodyIsEnrolledWhenTheWriterLeavesOrTheTableSkipsTheMan) {
+  const struct {
+    const char* name;
+    void (*set)(Staged&);
+  } kCases[] = {
+      // T+0x78 valid: the writer leaves before the search (0x140537116)
+      {"the side has a designated man", [](Staged& s) { s.designated = kNearMan; }},
+      {"the ball is not in play (MI+0x116C != 1)", [](Staged& s) { s.facts.playState = 2; }},
+      // MI+0x1748: the candidate table skips a man who is not on the pitch
+      {"the press man is off the pitch", [](Staged& s) { s.facts.onPitch[kNearMan] = false; }},
+      {"the press man is outside the candidate radius", [](Staged& s) { s.Place(kNearMan, kBallX_m - kFar_m, kBallZ_m); }},
+  };
+  for (const auto& c : kCases) {
+    Staged s;
+    c.set(s);
+    s.Run();
+    EXPECT_EQ(s.Enrolled(), kNobody) << c.name;
+  }
 }
 
 // The coordinator's class-5 arm (docs/re/pes-re-press-coord.md 2.10, 8.8): an opponent holds the ball; the side's man at entry 0 of
@@ -215,66 +207,41 @@ struct OrderScene : Staged {
     StoreU32(world.ManRecord(orderSide * kSlotsPerSide + kOtherMan), kManActionOffset, kActionPressed);
   }
   void Enrol(int side, uint32_t id) { StoreU32(world.SideRecord(side), kTeamPressSlotsOffset, id); }
+  void SetWord(uint32_t word) { StoreU32(world.SideRecord(orderSide), kTeamActionOffset + sizeof(uint32_t) * kNearMan, word); }
   uint32_t Word(int k) { return world.PressAction(orderSide, k); }
   int orderSide;
 };
 
-TEST_F(PesPressWorld, AnOrderWord26SlotStartsAPressWhenNobodyElseHasTheGeometry) {
-  OrderScene s;
-  s.SetOrder(kSide, kNearMan, kOrderPress);
-  s.world.RunPressOrders(kSide);
-  EXPECT_EQ(s.Word(kNearMan), kPress);
-}
-
-TEST_F(PesPressWorld, AnOrderWord26SlotIsDelayedWhenAnotherListedManIsAlreadyPressing) {
-  OrderScene s;
-  s.SetOrder(kSide, kNearMan, kOrderPress);
-  s.AnotherPresserListed();
-  s.world.RunPressOrders(kSide);
-  EXPECT_EQ(s.Word(kNearMan), kDelay);
-}
-
-TEST_F(PesPressWorld, AnEnrolledManIsPressedEvenWhenAnotherListedManIsPressing) {
-  OrderScene s;
-  s.SetOrder(kSide, kNearMan, kOrderPress);
-  s.AnotherPresserListed();
-  s.Enrol(kSide, kNearId);  // FUN_140A41190 finds him in T+0xA548: the helper answers 0
-  s.world.RunPressOrders(kSide);
-  EXPECT_EQ(s.Word(kNearMan), kPress);
-}
-
-TEST_F(PesPressWorld, ASlotWithoutOrderWord26IsLeftAlone) {
-  OrderScene s;
-  s.SetOrder(kSide, kNearMan, kOrderIdle);
-  s.world.RunPressOrders(kSide);
-  EXPECT_EQ(s.Word(kNearMan), 0u);
-}
-
-TEST_F(PesPressWorld, ASlotAlreadyDelayedKeepsItsWordWhateverTheHelperWouldSay) {
-  OrderScene s;
-  s.SetOrder(kSide, kNearMan, kOrderPress);
-  StoreU32(s.world.SideRecord(kSide), kTeamActionOffset + sizeof(uint32_t) * kNearMan, kDelay);
-  s.world.RunPressOrders(kSide);  // the helper would say PRESS (nobody else listed): the loop skips a DELAY slot
-  EXPECT_EQ(s.Word(kNearMan), kDelay);
-}
-
-TEST_F(PesPressWorld, ASlotAlreadyPressedKeepsItsWordWhateverTheHelperWouldSay) {
-  OrderScene s;
-  s.SetOrder(kSide, kNearMan, kOrderPress);
-  s.AnotherPresserListed();
-  StoreU32(s.world.SideRecord(kSide), kTeamActionOffset + sizeof(uint32_t) * kNearMan, kPress);
-  s.world.RunPressOrders(kSide);  // the helper would say DELAY: the loop skips a PRESS slot
-  EXPECT_EQ(s.Word(kNearMan), kPress);
-}
-
-// The helper takes the man's global index (side * 11 + slot): the opponents' side keys its own tables.
-TEST_F(PesPressWorld, TheSecondSidesOrderWordIsHandedToTheHelperAsItsGlobalIndex) {
-  OrderScene s(kOpponentSide);
-  s.SetOrder(kOpponentSide, kNearMan, kOrderPress);
-  s.AnotherPresserListed();
-  s.Enrol(kOpponentSide, kOpponentSide * kSlotsPerSide + kNearMan);  // enrolled under his global index only
-  s.world.RunPressOrders(kOpponentSide);
-  EXPECT_EQ(s.Word(kNearMan), kPress);
+TEST_F(PesPressWorld, AnOrderWord26SlotStartsAPressOrIsDelayed) {
+  const struct {
+    const char* name;
+    int side;
+    uint32_t order;
+    void (*set)(OrderScene&);
+    uint32_t want;
+  } kCases[] = {
+      {"nobody else has the geometry", kSide, kOrderPress, [](OrderScene&) {}, kPress},
+      {"another listed man is already pressing", kSide, kOrderPress, [](OrderScene& s) { s.AnotherPresserListed(); }, kDelay},
+      // FUN_140A41190 finds him in T+0xA548: the helper answers 0
+      {"an enrolled man is pressed even then", kSide, kOrderPress,
+       [](OrderScene& s) { s.AnotherPresserListed(); s.Enrol(kSide, kNearId); }, kPress},
+      {"a slot without order word 0x26 is left alone", kSide, kOrderIdle, [](OrderScene&) {}, 0u},
+      // the helper would say PRESS (nobody else listed): the loop skips a DELAY slot
+      {"a slot already delayed keeps its word", kSide, kOrderPress, [](OrderScene& s) { s.SetWord(kDelay); }, kDelay},
+      // the helper would say DELAY: the loop skips a PRESS slot
+      {"a slot already pressed keeps its word", kSide, kOrderPress,
+       [](OrderScene& s) { s.AnotherPresserListed(); s.SetWord(kPress); }, kPress},
+      // The helper takes the man's global index (side * 11 + slot): enrolled under that index only.
+      {"the second side's man goes to the helper as his global index", kOpponentSide, kOrderPress,
+       [](OrderScene& s) { s.AnotherPresserListed(); s.Enrol(kOpponentSide, kOpponentSide * kSlotsPerSide + kNearMan); }, kPress},
+  };
+  for (const auto& c : kCases) {
+    OrderScene s(c.side);
+    s.SetOrder(c.side, kNearMan, c.order);
+    c.set(s);
+    s.world.RunPressOrders(c.side);
+    EXPECT_EQ(s.Word(kNearMan), c.want) << c.name;
+  }
 }
 
 // FUN_140536690's first loop: a PRESS or DELAY slot that is neither the second presser PP[2] nor enrolled goes back to 0.

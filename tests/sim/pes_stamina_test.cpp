@@ -94,11 +94,10 @@ constexpr float F10 = 10.0f;
 // The injury object's generator: the constructor defaults (0x2f3d0..0x2f3d3),
 // never seeded, so the roll sequence restarts from them every match (report 9).
 pes::RngConstants InjuryRng() {
-  pes::RngConstants k{.lcgMul = 0x2d22b2e3,  // RangeRaw 0x140a924ef
+  return pes::RngConstants{.lcgMul = 0x2d22b2e3,  // RangeRaw 0x140a924ef
       .lcgSub = 0x4513,  // mov r8d, 0x4513
       .modulus = {100, 5000, 32768, 32768}, .scale = 4.656612873077393e-10f,  // 2^-31
       .defaultSeeds = {193488, 193489, 193490, 193491}};
-  return k;
 }
 
 }  // namespace
