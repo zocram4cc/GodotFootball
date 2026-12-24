@@ -121,3 +121,26 @@ some with silence only: the first that gives a wave plays.
 
 The frame grew (`MatchSound`), so a recording made before this has the wrong size: record again with `pes_match STATE IMAGE | head -c ... > FILE` and
 set `PES_REC`, `PES_FRAME_BYTES` (18300 here). `--sound-log` prints `SOUND frame F cue C waves N drawn D`.
+
+## PES's own decisions (24-12-26, development build with `PES_SOUND=1`)
+
+With `PES_SOUND` set, `pes_match` leaves PES's sound listener `0x14147F6D0` in its place instead of answering for it. In a match PES loads then (capture, `match 757 721`),
+PES loads its parts and banks, walks its own trees each frame and starts its cues. 4,780 frames, the entrance skipped, 66 cues, among them (C, seen):
+
+| who | cues |
+|---|---|
+| ball | `SE_PL_BALLHIT_INSIDE_01..04`, `OUTSIDE_`, `INSTEP_`, `INFRONT_`, `GENE_`, `BOUND_01` |
+| referee | `SE_PL_WHISTLE_KICKOFF` |
+| crowd, home (`H`) and away (`A`) | `SE_AMBIENT_NORM`, `SE_H_AMBIENT_EXCITE`, `SE_H_KICKOFF`, `SE_A_EXCITE_LV3_02`, `SE_H_CHANCE_FAILED_LV2_01`, `SE_A_TURNOVER_02` |
+| chants | `SP_BASE_Z0001` |
+| players' voices | `SE_PV_OF_PRESS_GENE`, `SE_PV_OF_NEED_PASS_02`, `SE_PV_DF_PRESS` |
+| HUD | `SE_HUD_BIG_OUT` |
+
+- Every start goes through `0x141B746F0(order)`; `pes_match` wraps it and the development build prints a line `CUE FRAME NAME`. The order: name `+0x00`, a pointer
+  `+0x08` (only from `0x141480F40`; INF: what is heard in space), a number `+0x20` (5 the bed, 6 the two crowds), volume `+0x24`. The answer is negative
+  (`0x80000110`), INF: the middleware has no bank loaded. Stops do not pass here: OPEN.
+- What was in the way: `strtok_s`; the commentary's files, asked for in a folder `xxx` that stands for its language (the install has `eng`); three functions behind
+  the outside check (`src/pes/guarded/sound.cpp`: the chant's name, two questions about the competition); the middleware's ears `0x141489930`, left out.
+- The conditions are 99 functions, 24 bytes a row from `0x142952DA8`, called by `0x14144A190`. 23 of them reach hidden code and answer "not so" (RE-APPROX,
+  `kUnreadConditions`), `CheckPosession`, `CheckConditionForFoul`, `CheckOwnGoalScoreSideHistory` and `CheckPowewfulTeam` among them: cues that hang on those are missing or wrong.
+- A state saved without the listener (all of `states/`, `idle` too) cannot be used with it: the listener missed the match that was taken down (a fault in its first frame).
