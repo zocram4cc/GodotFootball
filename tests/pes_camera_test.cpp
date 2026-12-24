@@ -5,7 +5,6 @@
 #include <cstdlib>
 #include <string>
 
-#include "sim/gametypes.hpp"
 #include "pes/camera.hpp"
 #include "pes/exe.hpp"
 #include "pes/vfs.hpp"
@@ -14,6 +13,8 @@
 // PES's Dynamic Wide in-play camera (docs/re/pes-re-stadium-camera.md 4.3-4.6).
 
 namespace {
+// PES's FieldInfo (live): F0 0x42523D70 and F1 0x42083D70, centre to the outer edge of the goal line and of the touchline.
+constexpr float pesFieldHalfLength = 52.5599976f, pesFieldHalfWidth = 34.0599976f;
 // Synthetic parameters: every value distinct, so a swapped field shows.
 pes::DynamicWideParams Synthetic() {
   pes::DynamicWideParams p{.far = {1.0f, 20.0f, 0.4f, 0.5f, 50.0f, -10.0f, 20.0f, 40.0f, 1.3f},
