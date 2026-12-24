@@ -289,13 +289,8 @@ TEST(PesTeamTick, MarkBuildCommitsMarkedCandidate) {
   facts.world = &world;
   facts.holderMan = ManAt(world, 5, 14.6984631f, 1.7101007f);
   facts.goalAreaHalfWidth_m = 9.16f;
-  pes::marktable::Candidate c;
-  c.id = 7;
-  c.d2 = 100.0f;
-  c.actionWord = 1;
-  c.man = ManAt(world, 7, 10.0f, 0.0f);
-  c.pairToTarget = 10.0f;
-  c.pairToHolder = 70.0f;
+  pes::marktable::Candidate c{.id = 7, .d2 = 100.0f, .actionWord = 1, .man = ManAt(world, 7, 10.0f, 0.0f), .pairToTarget = 10.0f,
+      .pairToHolder = 70.0f};
   facts.candidates[0] = c;
   pes::marktable::Constants k;
   k.rampBase = 7.0f;
@@ -317,20 +312,14 @@ TEST(PesTeamTick, MarkBuildCommitsMarkedCandidate) {
 // T9 (FUN_14057F600 at 0x14057F600): the release/claim dispatcher. MI+0x116C
 // == 2 exits immediately (0x14057F61B), whatever the arms say.
 TEST(PesTeamTick, ReleaseDispatchExitsWhenPlayState2) {
-  pes::run::ReleaseDispatchInput in;
-  in.playState = 2;
-  in.stoppageClaim = true;
-  in.latchSet = true;
+  pes::run::ReleaseDispatchInput in{.playState = 2, .stoppageClaim = true, .latchSet = true};
   EXPECT_EQ(pes::run::ReleaseDispatch(in), pes::run::ReleaseRoute::kExit);
 }
 
 // The latch fork (0x14057F6CA): latch set routes to the set loop; latch clear
 // needs MI+0x116C == 1 for the clear loop, else the tick exits.
 TEST(PesTeamTick, ReleaseDispatchForksOnLatch) {
-  pes::run::ReleaseDispatchInput in;
-  in.playState = pes::kPlayStateInPlay;
-  in.stoppageClaim = true;
-  in.latchSet = true;
+  pes::run::ReleaseDispatchInput in{.playState = pes::kPlayStateInPlay, .stoppageClaim = true, .latchSet = true};
   EXPECT_EQ(pes::run::ReleaseDispatch(in), pes::run::ReleaseRoute::kLatchSetLoop);
   in.latchSet = false;
   EXPECT_EQ(pes::run::ReleaseDispatch(in), pes::run::ReleaseRoute::kLatchClearLoop);

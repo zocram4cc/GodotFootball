@@ -17,16 +17,8 @@ namespace {
 // tackle rows live up at 0x96b..0x9a4, so the synthetic table has to be the
 // install's width, not the dodge test's trimmed 900.
 pes::AnimetableLayout Layout() {
-  pes::AnimetableLayout l;
-  l.rows = 3045;
-  l.cols = 18;
-  l.motionMask = 0x1fff;
-  l.mirrorShift = 13;
-  l.columnStep_deg = 22.5f;
-  l.columnOrigin_deg = 180.0f;
-  l.zeroLeft_deg = -0.001f;
-  l.zeroRight_deg = 0.001f;
-  l.noRow = 3045;
+  pes::AnimetableLayout l{.rows = 3045, .cols = 18, .motionMask = 0x1fff, .mirrorShift = 13, .columnStep_deg = 22.5f,
+      .columnOrigin_deg = 180.0f, .zeroLeft_deg = -0.001f, .zeroRight_deg = 0.001f, .noRow = 3045};
   return l;
 }
 
@@ -107,9 +99,7 @@ std::array<bool, 8> AllSolved() { return {true, true, true, true, true, true, tr
 TEST(PesTackle, ReadinessMaskBitsAreTheKinds) {
   const pes::TackleConstants k = Constants();
   // Bit k is kind k: the pick reads `(mask >> kind) & 1`.
-  pes::TackleReadiness r;
-  r.touching = true;
-  r.opposedBody_m = 1.0f;  // well inside 5 m
+  pes::TackleReadiness r{.touching = true, .opposedBody_m = 1.0f};  // well inside 5 m
   const uint32_t mask = pes::ReadinessMask(r, k);
   EXPECT_EQ(mask & 0x2, 0u);   // kind 1 needs may-play + cooldown
   EXPECT_EQ(mask & 0x4, 0x4u); // kind 2: touching and opposed
@@ -143,12 +133,8 @@ TEST(PesTackle, ReadinessNeedsMayPlayAndCooldownForKind1) {
 
 TEST(PesTackle, ReadinessKind4NeedsThePairWindowAndAllThreeAngles) {
   const pes::TackleConstants k = Constants();
-  pes::TackleReadiness r;
-  r.pairDistSq_m = 4.0f;  // clears 1.44 m^2
-  r.headingToBall_deg = 90.0f;
-  r.carrierToPoint_deg = 10.0f;
-  r.carrierToStep_deg = 10.0f;
-  r.delayRollOk = true;
+  pes::TackleReadiness r{.pairDistSq_m = 4.0f,  // clears 1.44 m^2
+      .headingToBall_deg = 90.0f, .carrierToPoint_deg = 10.0f, .carrierToStep_deg = 10.0f, .delayRollOk = true};
   EXPECT_EQ(pes::ReadinessMask(r, k) & 0x10, 0x10u);
   r.pairDistSq_m = 1.0f;  // inside the near bound
   EXPECT_EQ(pes::ReadinessMask(r, k) & 0x10, 0u);
@@ -168,12 +154,8 @@ TEST(PesTackle, ReadinessKind4NeedsThePairWindowAndAllThreeAngles) {
 
 TEST(PesTackle, ReadinessKind4LiftedBallTakesTheTighterBound) {
   const pes::TackleConstants k = Constants();
-  pes::TackleReadiness r;
-  r.headingToBall_deg = 90.0f;
-  r.carrierToPoint_deg = 10.0f;
-  r.carrierToStep_deg = 10.0f;
-  r.delayRollOk = true;
-  r.pairDistSq_m = 4.0f;  // past 1.44, so the ball on the ground clears it
+  pes::TackleReadiness r{.pairDistSq_m = 4.0f,  // past 1.44, so the ball on the ground clears it
+      .headingToBall_deg = 90.0f, .carrierToPoint_deg = 10.0f, .carrierToStep_deg = 10.0f, .delayRollOk = true};
   EXPECT_EQ(pes::ReadinessMask(r, k) & 0x10, 0x10u);
   r.pairDistSq_m = 1.0f;  // inside 1.44
   EXPECT_EQ(pes::ReadinessMask(r, k) & 0x10, 0u);
@@ -308,9 +290,7 @@ TEST(PesTackle, ResolveClipCarriesTheMirrorBit) {
 // FUN_14078f290's clip mask, the per-kind bit word the pick reads. Kinds 5
 // and 6 are gated off wholesale, so their mask is every bit set.
 TEST(PesTackle, ClipMaskSetsEveryBitForTheGatedOffKinds) {
-  pes::TackleClipMaskInput in;
-  in.recordLive = true;
-  in.standing = true;
+  pes::TackleClipMaskInput in{.recordLive = true, .standing = true};
   EXPECT_EQ(pes::ClipMask(in), 0x1u);  // standing alone
   for (int kind : {5, 6}) {
     in.kind = kind;
@@ -324,10 +304,7 @@ TEST(PesTackle, ClipMaskSetsEveryBitForTheGatedOffKinds) {
 }
 
 TEST(PesTackle, ClipMaskBranchesFollowTheCommittedAndAheadFlags) {
-  pes::TackleClipMaskInput in;
-  in.recordLive = true;
-  in.kind = 1;
-  in.standing = true;
+  pes::TackleClipMaskInput in{.recordLive = true, .kind = 1, .standing = true};
   // The keeper's-hands branch: +4, and +2 with it when the ball is in front.
   in.keeperBallHands = true;
   EXPECT_EQ(pes::ClipMask(in) & 0x7u, 0x5u);
@@ -368,12 +345,9 @@ TEST(PesTackle, ChooseTackleTakesTheLowestReadyKindWithALiveEntry) {
   auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
   ASSERT_TRUE(t.has_value());
   const pes::TackleConstants k = Constants();
-  pes::TackleSituation s;
-  s.touching = true;        // the opposed body inside 5 m
-  s.opposedBody_m = 1.0f;
-  s.pairDistSq_m = 4.0f;    // past bit 4's 1.44 m^2 window
-  s.bearingToCarrier_deg = 10.0f;  // inside all three angle bounds
-  s.speedClass = 1;
+  pes::TackleSituation s{.opposedBody_m = 1.0f, .pairDistSq_m = 4.0f,  // past bit 4's 1.44 m^2 window
+      .bearingToCarrier_deg = 10.0f,  // inside all three angle bounds
+      .speedClass = 1, .touching = true};  // the opposed body inside 5 m
   auto c = pes::ChooseTackle(k, *t, s);
   // Kind 1 is the lowest ready kind here (may play + cooldown clear) and its
   // group table has an entry whose bit the standing mask sets, so it wins.
@@ -398,12 +372,9 @@ TEST(PesTackle, ChooseTackleNamesAClipAndItsMirrorFromTheBearing) {
   pes::TackleConstants k = Constants();
   k.groups[0] = {};   // kind 1 out of the way
   k.groups[3] = {};   // and kind 4, so kind 5's group decides
-  pes::TackleSituation s;
-  s.touching = true;
-  s.opposedBody_m = 1.0f;
-  s.pairDistSq_m = 1.0f;
-  s.bearingToCarrier_deg = 67.5f;  // the far column of the row 0x96b family
-  s.speedClass = 0;
+  pes::TackleSituation s{.opposedBody_m = 1.0f, .pairDistSq_m = 1.0f,
+      .bearingToCarrier_deg = 67.5f,  // the far column of the row 0x96b family
+      .speedClass = 0, .touching = true};
   auto c = pes::ChooseTackle(k, *t, s);
   EXPECT_EQ(c.kind, pes::TackleSubKind::k5);
   EXPECT_GE(c.motionNo, 0);
@@ -419,18 +390,11 @@ TEST(PesTackle, ChooseTackleDeclinesWhenNoKindResolves) {
   auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
   ASSERT_TRUE(t.has_value());
   const pes::TackleConstants k = Constants();
-  pes::TackleSituation s;
-  s.touching = true;
-  s.opposedBody_m = 1.0f;
-  s.pairDistSq_m = 1.0f;
-  s.bearingToCarrier_deg = 90.0f;
-  s.speedClass = 1;
+  pes::TackleSituation s{.opposedBody_m = 1.0f, .pairDistSq_m = 1.0f, .bearingToCarrier_deg = 90.0f, .speedClass = 1,
+      .touching = true};
   // A constants set whose groups are all empty: no kind's row resolves, so the
   // caller keeps GF's interfere clip.
-  pes::TackleConstants empty;
-  empty.groups = {};
-  empty.group7 = {};
-  empty.defaultSubKind = 7;
+  pes::TackleConstants empty{.groups = {}, .group7 = {}, .defaultSubKind = 7};
   auto c = pes::ChooseTackle(empty, *t, s);
   EXPECT_EQ(c.kind, pes::TackleSubKind::k7);
   EXPECT_LT(c.motionNo, 0);
@@ -440,11 +404,7 @@ TEST(PesTackle, ChooseTackleTightensTheWindowForALiftedBall) {
   auto t = pes::ParseAnimetable(Table(), Layout(), nullptr);
   ASSERT_TRUE(t.has_value());
   const pes::TackleConstants k = Constants();
-  pes::TackleSituation s;
-  s.touching = true;
-  s.opposedBody_m = 1.0f;
-  s.bearingToCarrier_deg = 10.0f;
-  s.speedClass = 1;
+  pes::TackleSituation s{.opposedBody_m = 1.0f, .bearingToCarrier_deg = 10.0f, .speedClass = 1, .touching = true};
   // Kind 1 first (may play + cooldown clear, and its group has a live entry),
   // so take it out to expose kind 4's own window.
   pes::TackleConstants k1 = k;

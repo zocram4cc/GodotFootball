@@ -215,13 +215,8 @@ TEST(PesClockInMatch, ClockConstantsAreExeDerived) {
   blunted::Database db;
   ASSERT_TRUE(db.LoadSqlScript(GF_SOURCE_DIR "/assets/fixtures/teams.sql"));
   SetDB(&db);
-  MatchSetup setup;
-  setup.homeTeamDbId = HOME_TEAM;
-  setup.awayTeamDbId = AWAY_TEAM;
-  setup.seed = SEED;
-  setup.durationMinutes = SHORT_MATCH_MINUTES;
-  setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-  setup.rig = SharedRig();
+  MatchSetup setup{.homeTeamDbId = HOME_TEAM, .awayTeamDbId = AWAY_TEAM, .seed = SEED, .durationMinutes = SHORT_MATCH_MINUTES,
+      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
   // The clock constants are required, like the rig: a match built without them
   // is a caller error, and there is no fallback rig either.
   setup.pesClockConstants = nullptr;
@@ -262,13 +257,8 @@ TEST(PesBallInMatch, BallConstantsAreRequiredAndInstallDerived) {
   blunted::Database db;
   ASSERT_TRUE(db.LoadSqlScript(GF_SOURCE_DIR "/assets/fixtures/teams.sql"));
   SetDB(&db);
-  MatchSetup setup;
-  setup.homeTeamDbId = HOME_TEAM;
-  setup.awayTeamDbId = AWAY_TEAM;
-  setup.seed = SEED;
-  setup.durationMinutes = SHORT_MATCH_MINUTES;
-  setup.animationDir = GF_SOURCE_DIR "/assets/gf_anims";
-  setup.rig = SharedRig();
+  MatchSetup setup{.homeTeamDbId = HOME_TEAM, .awayTeamDbId = AWAY_TEAM, .seed = SEED, .durationMinutes = SHORT_MATCH_MINUTES,
+      .animationDir = GF_SOURCE_DIR "/assets/gf_anims", .rig = SharedRig()};
   const pes::PesClockConstants* clockConstants = SharedClockConstants();
   ASSERT_NE(clockConstants, nullptr) << "PES2021.exe: the match clock constants are unavailable";
   setup.pesClockConstants = clockConstants;

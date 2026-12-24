@@ -54,15 +54,8 @@ namespace {
 
 // The sine table of FUN_140a92c80: 513 samples of sin(i * 90 / 512 degrees) with the install's scalars.
 pes::SpeedClassConstants SyntheticSpeedClass() {
-  pes::SpeedClassConstants k{};
-  k.full = 360.0f;
-  k.wrapFull = -360.0f;
-  k.half = 180.0f;
-  k.wrapHalf = -180.0f;
-  k.neg = -1.0f;
-  k.one = 1.0f;
-  k.quarter = 90.0f;
-  k.tabScale = 512.0f;
+  pes::SpeedClassConstants k{.full = 360.0f, .wrapFull = -360.0f, .half = 180.0f, .wrapHalf = -180.0f, .neg = -1.0f, .one = 1.0f,
+      .quarter = 90.0f, .tabScale = 512.0f};
   for (int i = 0; i <= 512; ++i) k.sinQuarter[i] = std::sin(static_cast<float>(i) * 3.14159265f / 1024.0f);
   return k;
 }
@@ -290,78 +283,17 @@ pes::StepScalars SyntheticStep() {
 // The synthetic constants: the install values, but any test may change one to expose a branch.
 // The install relations test checks the real ones; these are for the arithmetic.
 pes::RunConstants SyntheticRun() {
-  pes::RunConstants k{};
-  k.one = 1.0f;
-  k.neg = -1.0f;
-  k.half = 0.5f;
-  k.wrapHalf = -180.0f;
-  k.full = 360.0f;
-  k.wrapFull = -360.0f;
-  k.half_turn = 180.0f;
-  k.deg1125 = 11.25f;
-  k.deg225 = 22.5f;
-  k.deg45 = 45.0f;
-  k.deg5625 = 56.25f;
-  k.deg675 = 67.5f;
-  k.deg7875 = 78.75f;
-  k.deg90 = 90.0f;
-  k.deg1125b = 112.5f;
-  k.deg135 = 135.0f;
-  k.deg1575 = 157.5f;
-  k.turn16875 = 16.875f;
-  k.blend1667 = 1.0f / 6.0f;
-  k.blend1333 = 2.0f / 15.0f;
-  k.blend2 = 0.2f;
-  k.blend3 = 0.3f;
-  k.blend05 = 0.05f;
-  k.blend08 = 0.8f;
-  k.rate06 = 0.6f;
-  k.rate07 = 0.7f;
-  k.rate095 = 0.95f;
-  k.rate0225 = 0.225f;
-  k.rate01 = 0.1f;
-  k.rate05 = 0.5f;
-  k.kmh5 = 5.0f;
-  k.kmh8 = 8.0f;
-  k.kmh11 = 11.0f;
-  k.kmh135 = 13.5f;
-  k.kmh1475 = 14.75f;
-  k.kmh16 = 16.0f;
-  k.kmh19 = 19.0f;
-  k.kmh22 = 22.0f;
-  k.kmh25 = 25.0f;
-  k.kmh28 = 28.0f;
-  k.kmh60 = 60.0f;
-  k.kmh1000 = 1000.0f;
-  k.kmh95sq = 8100.0f;
-  k.dist1m5 = 1.5f;
-  k.dist11 = 1.1f;
-  k.speed3600 = 3.6f;
-  k.speed2 = 2.0f;
-  k.speed4 = 4.0f;
-  k.ramp15 = 15.0f;
-  k.ramp6 = 6.0f;
-  k.ramp12 = 12.0f;
-  k.ramp45 = 0.45f;
-  k.ramp65 = 0.65f;
-  k.ramp120 = 1.2f;
-  k.ramp85 = 0.85f;
-  k.blend04 = 0.4f;
-  k.neg45 = -45.0f;
-  k.cm100 = 100.0f;
-  k.foot035 = 0.35f;
-  k.footNeg010 = -0.1f;
-  k.footNeg035 = -0.35f;
-  k.negHalf = -0.5f;
-  k.bias5 = -5.0f;
-  k.rampFloor = 1.1920928955078125e-07f;
-  k.rampSlope = 0.15f;
-  k.turnP2 = 10.0f;
-  k.foxTime = 300.0f;
-  k.pct50 = 50.0f;
-  k.quota75 = 75.0f;
-  k.quota80 = 80.0f;
-  k.quota3 = 3.0f;
+  pes::RunConstants k{.one = 1.0f, .neg = -1.0f, .half = 0.5f, .wrapHalf = -180.0f, .full = 360.0f, .wrapFull = -360.0f,
+      .half_turn = 180.0f, .deg1125 = 11.25f, .deg225 = 22.5f, .deg45 = 45.0f, .deg5625 = 56.25f, .deg675 = 67.5f,
+      .deg7875 = 78.75f, .deg90 = 90.0f, .deg1125b = 112.5f, .deg135 = 135.0f, .deg1575 = 157.5f, .turn16875 = 16.875f,
+      .blend1667 = 1.0f / 6.0f, .blend1333 = 2.0f / 15.0f, .blend2 = 0.2f, .blend3 = 0.3f, .blend05 = 0.05f, .blend08 = 0.8f,
+      .rate06 = 0.6f, .rate07 = 0.7f, .rate095 = 0.95f, .rate0225 = 0.225f, .rate01 = 0.1f, .rate05 = 0.5f, .kmh5 = 5.0f,
+      .kmh8 = 8.0f, .kmh11 = 11.0f, .kmh135 = 13.5f, .kmh1475 = 14.75f, .kmh16 = 16.0f, .kmh19 = 19.0f, .kmh22 = 22.0f,
+      .kmh25 = 25.0f, .kmh28 = 28.0f, .kmh60 = 60.0f, .kmh1000 = 1000.0f, .kmh95sq = 8100.0f, .dist1m5 = 1.5f, .dist11 = 1.1f,
+      .speed3600 = 3.6f, .speed2 = 2.0f, .speed4 = 4.0f, .ramp15 = 15.0f, .ramp6 = 6.0f, .ramp12 = 12.0f, .ramp45 = 0.45f,
+      .ramp65 = 0.65f, .ramp120 = 1.2f, .ramp85 = 0.85f, .blend04 = 0.4f, .neg45 = -45.0f, .cm100 = 100.0f, .foot035 = 0.35f,
+      .footNeg010 = -0.1f, .footNeg035 = -0.35f, .negHalf = -0.5f, .bias5 = -5.0f, .rampFloor = 1.1920928955078125e-07f,
+      .rampSlope = 0.15f, .turnP2 = 10.0f, .foxTime = 300.0f, .pct50 = 50.0f, .quota75 = 75.0f, .quota80 = 80.0f, .quota3 = 3.0f};
   // The constants the no-class branch, the two entries and the shared band/speed block read,
   // each the install's own value (the install-relations test checks the real ones).
   k.deg3375 = 33.75f;         // 0x1425cc688
@@ -393,16 +325,10 @@ pes::RunConstants SyntheticRun() {
 constexpr int32_t kSyntheticStyleBase = 0xe31;  // the synthetic style table's word i is this + i
 
 pes::RunTables SyntheticTables() {
-  pes::RunTables t{};
-  t.commandClass = {-1, 0, 1, 2, 3, -1, 0, 0};
-  t.bandRate = {0.15f, 0.30f, 0.60f, 1.00f};
-  t.rateLadder = {0.29f, 0.59f, 0.70f, 1.00f};
-  t.rateClass = {0, 1, 2, 3};
-  t.curveKnot = {0.1f, 0.3f, 0.6f};  // synthetic (the install's curve is read by LoadRunTables)
-  t.curveSpan = {0.2f, 0.3f, 0.4f};
-  t.curveBase = {2.0f, 4.0f, 6.0f};
-  t.curveSlope = {1.0f, 2.0f, 3.0f};
-  t.bucketColumn = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};
+  pes::RunTables t{.commandClass = {-1, 0, 1, 2, 3, -1, 0, 0}, .bandRate = {0.15f, 0.30f, 0.60f, 1.00f},
+      .rateLadder = {0.29f, 0.59f, 0.70f, 1.00f}, .rateClass = {0, 1, 2, 3}, .bucketColumn = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0},
+      .curveKnot = {0.1f, 0.3f, 0.6f},  // synthetic (the install's curve is read by LoadRunTables)
+      .curveSpan = {0.2f, 0.3f, 0.4f}, .curveBase = {2.0f, 4.0f, 6.0f}, .curveSlope = {1.0f, 2.0f, 3.0f}};
   // Distinct rows so an index swap changes the answer: row = kind + class*8.
   for (int i = 0; i < 32; ++i) t.stopRow[i] = 0x576 + i;
   for (int i = 0; i < 32; ++i) t.gotoRow[i] = 0x551 + i;
@@ -621,9 +547,7 @@ void SetUpGotoRun(SyntheticHost& h, int clipFrame) {
   h.runConstants = SyntheticRun();
   h.runTables = SyntheticTables();
   h.stepConstants = SyntheticStep();
-  pes::RotRecord rot;
-  rot.start = 0;
-  rot.end = 30;
+  pes::RotRecord rot{.start = 0, .end = 30};
   h.record.rot.push_back(rot);
   h.currentClipFrames = clipFrame;
 }
@@ -1039,10 +963,8 @@ TEST(ArmH, TheReorientByteAtWordThreeCClearsWhenTheTriggerRuns) {
 TEST(ArmH, TheMidTickAndTheTriggerBearingsAreTheRemainAndTheTurnAndBodyError) {
   SyntheticHost h;
   ArmHSetUp(h);
-  pes::RotRecord rot;
-  rot.start = 0;
-  rot.end = 10;    // 18 ticks
-  rot.offset = 1;  // a signed hit, so clause 3 does not fire
+  pes::RotRecord rot{.offset = 1,  // a signed hit, so clause 3 does not fire
+      .start = 0, .end = 10};  // 18 ticks
   h.record.rot = {rot};
   h.record.blend = {4};  // 7 ticks: the remain
   h.record.cancel = {0, 0, 0};
@@ -1091,10 +1013,7 @@ TEST(ArmH, TheBodyMotionFamilyTakesTheRemainAsItsMid) {
   SyntheticHost h;
   ArmHSetUp(h);
   h.currentMotion = 0xbe4;
-  pes::RotRecord rot;
-  rot.start = 0;
-  rot.end = 5;  // 9 ticks
-  rot.offset = 1;
+  pes::RotRecord rot{.offset = 1, .start = 0, .end = 5};  // 9 ticks
   h.record.rot = {rot};
   h.record.blend = {4};  // 7 ticks: the remain
   h.record.cancel = {0, 0, 0};
@@ -1110,10 +1029,7 @@ TEST(ArmH, TheBodyMotionFamilyTakesTheRemainAsItsMid) {
 TEST(ArmH, TheSharedBandBlockTakesALargeTurnWithALevelBody) {
   SyntheticHost h;
   ArmHSetUp(h);
-  pes::RotRecord rot;
-  rot.start = 0;
-  rot.end = 100;
-  rot.offset = 1;
+  pes::RotRecord rot{.offset = 1, .start = 0, .end = 100};
   h.record.rot = {rot};
   h.record.blend = {100};
   h.record.cancel = {0, 0, 0};
@@ -1148,10 +1064,7 @@ static void LockSetUp(SyntheticHost& h, int offset, int blend, int live) {
   h.currentMotion = 0x8bb;
   h.currentClipFrames = live;
   h.commandClass = 2;
-  pes::RotRecord rot;
-  rot.start = 0;
-  rot.end = 20;
-  rot.offset = offset;
+  pes::RotRecord rot{.offset = offset, .start = 0, .end = 20};
   h.record.rot = {rot};
   h.record.blend = {blend};
   h.record.cancel = {0, 0, 0};
@@ -2465,10 +2378,7 @@ TEST(ArmH, TheRateDropsToTwentyTwoAndAHalfWhileARunningOrHaltedClipIsShortOfTheR
     SyntheticHost h;
     ArmHSetUp(h);
     h.currentMotion = motion;
-    pes::RotRecord rot;
-    rot.start = 0;
-    rot.end = 10;
-    rot.offset = 1;
+    pes::RotRecord rot{.offset = 1, .start = 0, .end = 10};
     h.record.rot = {rot};
     h.record.blend = {4};
     h.record.cancel = {0, 0, 0};
@@ -2557,10 +2467,8 @@ TEST(Decelerate, TheBearingArmAllowanceDropsToTwentyTwoAndAHalfForARunningOrHalt
     SyntheticHost h = RunHost();
     h.currentMotion = motion;
     h.currentClipFrames = 8;
-    pes::RotRecord rot;
-    rot.start = 0;
-    rot.end = 10;
-    rot.offset = 0;  // an unsigned clip: no hit offset, so the allowance base is 90
+    pes::RotRecord rot{.offset = 0,  // an unsigned clip: no hit offset, so the allowance base is 90
+        .start = 0, .end = 10};
     h.record.rot = {rot};
     h.record.blend = {100};
     h.record.cancel = {8, 8, 8};

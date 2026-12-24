@@ -22,16 +22,9 @@ using blunted::Vector3;
 // category. The torso margin is both the leading shift and the tolerance, as
 // in PES, where one .rdata float serves both.
 pes::JudgeConstants Synthetic() {
-  pes::JudgeConstants k{};
-  k.offsideMarginTorso_m = 0.30f;
-  k.offsideMarginArm_m = 0.07f;
-  k.offsideMarginToe_m = 0.15f;
-  k.offsideArmTolerance_m = 0.60f;
-  k.offsideRearShiftTorso_m = -0.20f;
-  k.offsideRearShiftArm_m = -0.05f;
-  k.offsideRearShiftToe_m = -0.12f;
-  k.offsideNearBand_m = 1.5f;
-  k.offsideClearBand_m = 5.0f;
+  pes::JudgeConstants k{.offsideMarginTorso_m = 0.30f, .offsideMarginArm_m = 0.07f, .offsideMarginToe_m = 0.15f,
+      .offsideArmTolerance_m = 0.60f, .offsideRearShiftTorso_m = -0.20f, .offsideRearShiftArm_m = -0.05f,
+      .offsideRearShiftToe_m = -0.12f, .offsideNearBand_m = 1.5f, .offsideClearBand_m = 5.0f};
   return k;
 }
 

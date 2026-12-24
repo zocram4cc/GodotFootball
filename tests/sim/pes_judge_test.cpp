@@ -12,9 +12,7 @@
 namespace {
 
 pes::JudgeConstants Synthetic() {
-  pes::JudgeConstants k{};
-  k.whistleHold_s = 0.9f;
-  k.advantageWindow_s = 3.0f;
+  pes::JudgeConstants k{.whistleHold_s = 0.9f, .advantageWindow_s = 3.0f};
   return k;
 }
 
@@ -47,37 +45,13 @@ TEST(PesJudgeAdvantage, ClockRunsDoubleWithTheBallAndPassesBurnASecond) {
 // The chief referee's restart marks (docs/re/pes-re-protection.md 3.3). Every
 // constant distinct, so a constant used in the wrong place moves a mark.
 pes::RefereeSpotConstants SyntheticSpot() {
-  pes::RefereeSpotConstants k{};
-  k.kickOffBehind_m = 6.0f;
-  k.kickOffAcross_m = 11.0f;
-  k.throwInUpfieldGate_m = 2.0f;
-  k.throwInTrail_m = 7.0f;
-  k.throwInLeadDivisor = 4.0f;
-  k.throwInLeadBase_m = 9.0f;
-  k.throwInInset_m = 5.0f;
-  k.goalKickX_m = -3.0f;
-  k.goalKickDrop_m = 1.5f;
-  k.cornerInset_m = 0.75f;
-  k.cornerOut_m = 2.5f;
-  k.penaltyAhead_m = 4.25f;
-  k.penaltyOut_m = 5.25f;
-  k.fkHalf = 0.5f;
-  k.fkDeepX_m = -13.0f;
-  k.fkOwnHalfOut_m = 1.25f;
-  k.fkOwnBoxX_m = 2.5f;
-  k.fkOwnBoxIn_m = 3.25f;
-  k.fkWideDivisor = 4.0f;
-  k.fkBoxCornerInset_m = 4.5f;
-  k.fkBoxCornerOut_m = 2.25f;
-  k.fkQuarter = 0.2f;
-  k.fkEdgeInset_m = 3.75f;
-  k.fkEdgeOut_m = 3.5f;
-  k.fkWideOut_m = 1.75f;
-  k.fkFarAcross_m = 9.5f;
-  k.fkCentreAhead_m = 10.5f;
-  k.fkCentreAcross_m = 8.5f;
-  k.fkFlankAhead_m = 5.5f;
-  k.fkFlankAcross_m = 14.5f;
+  pes::RefereeSpotConstants k{.kickOffBehind_m = 6.0f, .kickOffAcross_m = 11.0f, .throwInUpfieldGate_m = 2.0f,
+      .throwInTrail_m = 7.0f, .throwInLeadDivisor = 4.0f, .throwInLeadBase_m = 9.0f, .throwInInset_m = 5.0f, .goalKickX_m = -3.0f,
+      .goalKickDrop_m = 1.5f, .cornerInset_m = 0.75f, .cornerOut_m = 2.5f, .penaltyAhead_m = 4.25f, .penaltyOut_m = 5.25f,
+      .fkHalf = 0.5f, .fkDeepX_m = -13.0f, .fkOwnHalfOut_m = 1.25f, .fkOwnBoxX_m = 2.5f, .fkOwnBoxIn_m = 3.25f,
+      .fkWideDivisor = 4.0f, .fkBoxCornerInset_m = 4.5f, .fkBoxCornerOut_m = 2.25f, .fkQuarter = 0.2f, .fkEdgeInset_m = 3.75f,
+      .fkEdgeOut_m = 3.5f, .fkWideOut_m = 1.75f, .fkFarAcross_m = 9.5f, .fkCentreAhead_m = 10.5f, .fkCentreAcross_m = 8.5f,
+      .fkFlankAhead_m = 5.5f, .fkFlankAcross_m = 14.5f};
   return k;
 }
 

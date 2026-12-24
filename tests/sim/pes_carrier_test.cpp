@@ -20,139 +20,37 @@ namespace {
 // synthetic set and as the shape the install test checks. PES's own: report 4.1
 // for the zone ranges, 4.3 for the openness ladder, 4.4 for the plan roll.
 pes::CarrierConstants Synthetic() {
-  pes::CarrierConstants k{};
-  k.chooserGate_deg = 30.0f;
-  k.chooserTurn_deg = 60.0f;
-  k.chooserSideAngle_deg = 40.0f;
-  k.chooserPressureScale_deg = 20.0f;
-  k.chooserSpeedLow_kmh = 10.0f;
-  k.chooserSpeedMid_kmh = 15.0f;
-  k.chooserRoom_m = 12.0f;
-  k.shootR0_m = 11.0f;
-  k.shootR1_m = 12.0f;
-  k.nearCentral_m = 18.0f;
-  k.farCentral_m = 24.0f;
-  k.nearSide_m = 16.0f;
-  k.farSide_m = 22.0f;
-  k.centralHalfAngle_deg = 15.0f;
-  k.sideAngle_deg = 40.0f;
-  k.finishingBoost_m = 3.0f;
-  k.longShotBoost_m = 3.0f;
-  k.finishingFloor = 70.0f;
-  k.finishingTop = 99.0f;
-  k.finishingSpan = 29.0f;
-  k.justShootDist_m = 20.0f;
-  k.justShootAngle_deg = 40.0f;
-  k.firstTimeDistSq = 400.0f;
-  k.firstTimeNearDistSq = 225.0f;
-  k.firstTimeIncoming_deg = 120.0f;
-  k.firstTimeBody_deg = 70.0f;
-  k.firstTimePathGate_m = 7.0f;
-  k.aboveHeadFactor = 0.8f;
-  k.statDivisor = 100.0f;
-  k.movingBallFloor_kmh = 10.0f;
-  k.movingBallSpan_kmh = 50.0f;
-  k.kmhPerMs = 3.6f;
-  k.distFloor_m = 10.0f;
-  k.distSpan_m = 20.0f;
-  k.ballAngleHigh_deg = 150.0f;
-  k.ballAngleSpan_deg = 60.0f;
-  k.oneTouchGain = 0.5f;
-  k.runFloor_kmh = 16.0f;
-  k.runSpan_kmh = 12.0f;
-  k.turnSpan_deg = 70.0f;
-  k.turnTop_deg = 130.0f;
-  k.highFloor_m = 0.108685933f;
-  k.highSpan_m = 0.891314089f;
-  k.diffMovingBallWeight = 2.0f;
-  k.diffRunWeight = 1.5f;
-  k.diffTurnWeight = 1.5f;
-  k.lowPassFloor = 80.0f;
-  k.lowPassTop = 99.0f;
-  k.lowPassSpan = 19.0f;
-  k.lowPassBase = 0.7f;
-  k.lowPassGain = 0.3f;
-  k.forwardAngle_deg = 60.0f;
-  k.squareAngle_deg = 110.0f;
-  k.openNear_m = 1.0f;
-  k.openSpan_m = 29.0f;
-  k.openInFront_deg = 90.0f;
-  k.openBlockMargin_m = 1.5f;
-  k.openLaneMargin_m = 1.0f;
-  k.openAlongMin_m = 0.2f;
-  k.openAlongGain = 0.6f;
-  k.openAlongPenalty = 0.3f;
-  k.openMarginScale = 100.0f;
-  k.openKLowAngle_deg = 45.0f;
-  k.openKHighAngle_deg = 90.0f;
-  k.openClass1 = 10.0f;
-  k.openClass2 = 40.0f;
-  k.openClass3 = 60.0f;
-  k.openClass4 = 100.0f;
-  k.openClass5 = 130.0f;
-  k.fwdPlanAngleGate_deg = 60.0f;
-  k.fwdTeamFlagGate = 36.0f;
-  k.fwdCloseRange_deg = 120.0f;
-  k.fwdGoalCentreDist_m = 30.0f;
-  k.fwdLaneWidthGain = 0.25f;
-  k.fwdLaneWidthMin_m = 1.5f;
-  k.fwdLaneWidthMax_m = 6.0f;
-  k.fwdLaneBudget = 220.0f;
-  k.fwdLineValueSq = 1225.0f;
-  k.fwdLineValueFarSq = 1600.0f;
-  k.fwdNearestOppFar_m = 8.0f;
-  k.fwdNearestOppNear_m = 5.0f;
-  k.fwdNearestOppMin_m = 1.5f;
-  k.fwdTargetAdvance_m = 35.0f;
-  k.fwdOppNearDist_m = 7.0f;
-  k.fwdOppNearFreeDist_m = 3.0f;
-  k.fwdTurnFacing_deg = 80.0f;
-  k.fwdFacingBack_deg = 135.0f;
-  k.fwdMateSpeedCap_kmh = 20.0f;
-  k.loftMinDist_m = 15.0f;
-  k.loftMaxDist_m = 25.0f;
-  k.loftDistBase_m = 10.0f;
-  k.loftDistGain_m = 5.0f;
-  k.loftKeeperNearSq = 100.0f;
-  k.loftKeeperFarSq = 225.0f;
-  k.throughMinDist_m = 5.0f;
-  k.throughCap_m = 20.0f;
-  k.throughOpenCap_m = 15.0f;
-  k.throughOpennessOpen = 100.0f;
-  k.throughClassOpen = 4.0f;
-  k.throughMateSpeedCap_kmh = 60.0f;
-  k.throughFacing_deg = 135.0f;
-  k.breakthroughSeedK = 1100.0f;
-  k.middleShotSeedK = 1200.0f;
-  k.curveShotSeedK = 1300.0f;
-  k.crossSeedK = 1500.0f;
-  k.longSeedK = 1600.0f;
-  k.planRollModulus = 100;
-  k.planRollSlot = 2;
-  k.statFloor = 70.0f;
-  k.statSpan = 29.0f;
-  k.breakthroughBase = 70.0f;
-  k.breakthroughComBase = 20.0f;
-  k.breakthroughStatSpan = 20.0f;
-  k.breakthroughStatGain = 15.0f;
-  k.breakthroughCap = 70.0f;
-  k.middleShotBase = 70.0f;
-  k.middleShotStateGain = 40.0f;
-  k.middleShotStatGain = 15.0f;
-  k.middleShotFloor = 5.0f;
-  k.middleShotCap = 80.0f;
-  k.crossBase = 50.0f;
-  k.crossStatGain = 20.0f;
-  k.crossFloor = 40.0f;
-  k.crossCap = 80.0f;
-  k.longBasePressed = 30.0f;
-  k.longBaseMid = 60.0f;
-  k.longBaseFree = 80.0f;
-  k.longStatGain = 10.0f;
-  k.longComBonus = 50.0f;
-  k.longSkillBonus = 50.0f;
-  k.longLevelStep = 20.0f;
-  k.longPathBSkillBonus = 10.0f;
+  pes::CarrierConstants k{.shootR0_m = 11.0f, .shootR1_m = 12.0f, .nearCentral_m = 18.0f, .farCentral_m = 24.0f,
+      .nearSide_m = 16.0f, .farSide_m = 22.0f, .centralHalfAngle_deg = 15.0f, .sideAngle_deg = 40.0f, .finishingBoost_m = 3.0f,
+      .longShotBoost_m = 3.0f, .finishingFloor = 70.0f, .finishingTop = 99.0f, .finishingSpan = 29.0f, .justShootDist_m = 20.0f,
+      .justShootAngle_deg = 40.0f, .firstTimeDistSq = 400.0f, .firstTimeNearDistSq = 225.0f, .firstTimeIncoming_deg = 120.0f,
+      .firstTimeBody_deg = 70.0f, .firstTimePathGate_m = 7.0f, .aboveHeadFactor = 0.8f, .statDivisor = 100.0f,
+      .movingBallFloor_kmh = 10.0f, .movingBallSpan_kmh = 50.0f, .kmhPerMs = 3.6f, .distFloor_m = 10.0f, .distSpan_m = 20.0f,
+      .ballAngleHigh_deg = 150.0f, .ballAngleSpan_deg = 60.0f, .oneTouchGain = 0.5f, .runFloor_kmh = 16.0f, .runSpan_kmh = 12.0f,
+      .turnSpan_deg = 70.0f, .turnTop_deg = 130.0f, .highFloor_m = 0.108685933f, .highSpan_m = 0.891314089f,
+      .diffMovingBallWeight = 2.0f, .diffRunWeight = 1.5f, .diffTurnWeight = 1.5f, .lowPassFloor = 80.0f, .lowPassTop = 99.0f,
+      .lowPassSpan = 19.0f, .lowPassBase = 0.7f, .lowPassGain = 0.3f, .forwardAngle_deg = 60.0f, .squareAngle_deg = 110.0f,
+      .openNear_m = 1.0f, .openSpan_m = 29.0f, .openInFront_deg = 90.0f, .openBlockMargin_m = 1.5f, .openLaneMargin_m = 1.0f,
+      .openAlongMin_m = 0.2f, .openAlongGain = 0.6f, .openAlongPenalty = 0.3f, .openMarginScale = 100.0f,
+      .openKLowAngle_deg = 45.0f, .openKHighAngle_deg = 90.0f, .openClass1 = 10.0f, .openClass2 = 40.0f, .openClass3 = 60.0f,
+      .openClass4 = 100.0f, .openClass5 = 130.0f, .fwdPlanAngleGate_deg = 60.0f, .fwdTeamFlagGate = 36.0f,
+      .fwdCloseRange_deg = 120.0f, .fwdGoalCentreDist_m = 30.0f, .fwdLaneWidthGain = 0.25f, .fwdLaneWidthMin_m = 1.5f,
+      .fwdLaneWidthMax_m = 6.0f, .fwdLaneBudget = 220.0f, .fwdLineValueSq = 1225.0f, .fwdLineValueFarSq = 1600.0f,
+      .fwdNearestOppFar_m = 8.0f, .fwdNearestOppNear_m = 5.0f, .fwdNearestOppMin_m = 1.5f, .fwdTargetAdvance_m = 35.0f,
+      .fwdOppNearDist_m = 7.0f, .fwdOppNearFreeDist_m = 3.0f, .fwdTurnFacing_deg = 80.0f, .fwdFacingBack_deg = 135.0f,
+      .fwdMateSpeedCap_kmh = 20.0f, .loftMinDist_m = 15.0f, .loftMaxDist_m = 25.0f, .loftDistBase_m = 10.0f,
+      .loftDistGain_m = 5.0f, .loftKeeperNearSq = 100.0f, .loftKeeperFarSq = 225.0f, .throughMinDist_m = 5.0f,
+      .throughCap_m = 20.0f, .throughOpenCap_m = 15.0f, .throughOpennessOpen = 100.0f, .throughClassOpen = 4.0f,
+      .throughMateSpeedCap_kmh = 60.0f, .throughFacing_deg = 135.0f, .breakthroughSeedK = 1100.0f, .middleShotSeedK = 1200.0f,
+      .curveShotSeedK = 1300.0f, .crossSeedK = 1500.0f, .longSeedK = 1600.0f, .planRollModulus = 100, .planRollSlot = 2,
+      .statFloor = 70.0f, .statSpan = 29.0f, .breakthroughBase = 70.0f, .breakthroughComBase = 20.0f,
+      .breakthroughStatSpan = 20.0f, .breakthroughStatGain = 15.0f, .breakthroughCap = 70.0f, .middleShotBase = 70.0f,
+      .middleShotStateGain = 40.0f, .middleShotStatGain = 15.0f, .middleShotFloor = 5.0f, .middleShotCap = 80.0f,
+      .crossBase = 50.0f, .crossStatGain = 20.0f, .crossFloor = 40.0f, .crossCap = 80.0f, .longBasePressed = 30.0f,
+      .longBaseMid = 60.0f, .longBaseFree = 80.0f, .longStatGain = 10.0f, .longComBonus = 50.0f, .longSkillBonus = 50.0f,
+      .longLevelStep = 20.0f, .longPathBSkillBonus = 10.0f, .chooserGate_deg = 30.0f, .chooserTurn_deg = 60.0f,
+      .chooserSideAngle_deg = 40.0f, .chooserPressureScale_deg = 20.0f, .chooserSpeedLow_kmh = 10.0f,
+      .chooserSpeedMid_kmh = 15.0f, .chooserRoom_m = 12.0f};
   // The dribble search (report 1) and its threat term (report 1.1).
   k.dribbleEdgeCost = 100.0f;
   k.dribbleEdgeMargin_m = 0.5f;
@@ -303,11 +201,8 @@ TEST(PesCarrierShoot, JustShootInsideTwentyAndFortyDegrees) {
   const pes::CarrierConstants k = Synthetic();
   constexpr float HALF_LEN = 52.5f, GOAL_HALF = 3.7f;
   // d = 12, level with the goal: inside 20 m and inside 40 degrees.
-  pes::ShootInput in;
-  in.zone = pes::ComputeShootZone(40.5f, 0.0f, 1.0f, 90.0f, false, HALF_LEN, GOAL_HALF, k);
-  in.owned = true;
-  in.keeperPresent = true;
-  in.keeperSettled = true;
+  pes::ShootInput in{.zone = pes::ComputeShootZone(40.5f, 0.0f, 1.0f, 90.0f, false, HALF_LEN, GOAL_HALF, k), .owned = true,
+      .keeperPresent = true, .keeperSettled = true};
   EXPECT_EQ(pes::ShootSubKind(in, k), 1);
   // Outside 20 m the rule does not fire: a wide ball with no other rule left
   // to answer it.
@@ -319,13 +214,9 @@ TEST(PesCarrierShoot, JustShootInsideTwentyAndFortyDegrees) {
 TEST(PesCarrierShoot, NoShotFirstTimeBeyondTwentyMetres) {
   const pes::CarrierConstants k = Synthetic();
   constexpr float HALF_LEN = 52.5f, GOAL_HALF = 3.7f;
-  pes::ShootInput in;
-  in.owned = false;  // a first-time shot
-  in.keeperPresent = true;
-  in.keeperSettled = true;
-  in.incomingVsFacing_deg = 30.0f;
-  in.aimVsFacing_deg = 10.0f;
-  in.zone = pes::ComputeShootZone(31.0f, 0.0f, 1.0f, 90.0f, false, HALF_LEN, GOAL_HALF, k);
+  pes::ShootInput in{.zone = pes::ComputeShootZone(31.0f, 0.0f, 1.0f, 90.0f, false, HALF_LEN, GOAL_HALF, k),
+      .owned = false,  // a first-time shot
+      .incomingVsFacing_deg = 30.0f, .aimVsFacing_deg = 10.0f, .keeperPresent = true, .keeperSettled = true};
   // 21.5 m from the goal, squared = 462.25 > 400: no shot.
   in.ballToGoalDistSq = 21.5f * 21.5f;
   EXPECT_EQ(pes::ShootSubKind(in, k), 0);
@@ -336,9 +227,7 @@ TEST(PesCarrierShoot, NoShotFirstTimeBeyondTwentyMetres) {
 TEST(PesCarrierShoot, TheBoxAndTheHeader) {
   const pes::CarrierConstants k = Synthetic();
   constexpr float HALF_LEN = 52.5f, GOAL_HALF = 3.7f;
-  pes::ShootInput in;
-  in.owned = true;
-  in.height_m = 180.0f;
+  pes::ShootInput in{.height_m = 180.0f, .owned = true};
   // 11 m out and 4 m wide: inside the box, so a shot, but past the just-shoot
   // distance band's angle is 0 so this would fire anyway; use a wide ball.
   in.zone = pes::ComputeShootZone(41.5f, 4.0f, 1.0f, 90.0f, false, HALF_LEN, GOAL_HALF, k);
@@ -513,13 +402,8 @@ pes::ReceiverInput Mate(float targetX, float targetZ, float passAngle, float fwd
 TEST(PesCarrierPassForward, ShortForwardWantsTheMostAdvancedOpenMate) {
   const pes::CarrierConstants k = Synthetic();
   constexpr float HALF_LEN = 52.5f;
-  pes::PassForwardInput in;
-  in.owned = true;
-  in.close = false;
-  in.carrierPressureClass = 0;
-  in.attackSign = 1.0f;
-  in.planAngle_deg = 0.0f;
-  in.imageState = 0;
+  pes::PassForwardInput in{.owned = true, .carrierPressureClass = 0, .close = false, .imageState = 0, .planAngle_deg = 0.0f,
+      .attackSign = 1.0f};
   // Two open forward mates, both passes longer than 30 m so the short-pass
   // tightening (openness 4) does not bite: the more advanced one wins.
   std::vector<pes::PassCandidate> mates(2);
@@ -536,14 +420,8 @@ TEST(PesCarrierPassForward, ShortForwardWantsTheMostAdvancedOpenMate) {
 
 TEST(PesCarrierPassForward, ClosedLaneForcesTheThroughBall) {
   const pes::CarrierConstants k = Synthetic();
-  pes::PassForwardInput in;
-  in.owned = true;
-  in.close = false;
-  in.carrierPressureClass = 0;
-  in.attackSign = 1.0f;
-  in.planAngle_deg = 0.0f;
-  in.imageState = 1;
-  in.freeSpace = 40.0f;  // over the 36 threshold
+  pes::PassForwardInput in{.owned = true, .carrierPressureClass = 0, .close = false, .freeSpace = 40.0f,  // over the 36 threshold
+      .imageState = 1, .planAngle_deg = 0.0f, .attackSign = 1.0f};
   // One mate, far upfield, only 8 m away: the ground lane is closed
   // (openness class 0), so tier 1 rejects and tier 2's through ball answers.
   std::vector<pes::PassCandidate> mates(1);
@@ -557,13 +435,9 @@ TEST(PesCarrierPassForward, ClosedLaneForcesTheThroughBall) {
 
 TEST(PesCarrierPassForward, NoFreeSpaceNoThroughBall) {
   const pes::CarrierConstants k = Synthetic();
-  pes::PassForwardInput in;
-  in.owned = true;
-  in.close = false;
-  in.carrierPressureClass = 0;
-  in.attackSign = 1.0f;
-  in.imageState = 1;
-  in.freeSpace = 30.0f;  // below the 36 threshold
+  pes::PassForwardInput in{.owned = true, .carrierPressureClass = 0, .close = false,
+      .freeSpace = 30.0f,  // below the 36 threshold
+      .imageState = 1, .attackSign = 1.0f};
   std::vector<pes::PassCandidate> mates(1);
   mates[0].index = 5;
   mates[0].record = Mate(42.0f, 5.0f, 0.0f, 0.0f, 10.0f, 0, 8.0f, 1.5f);
@@ -574,13 +448,8 @@ TEST(PesCarrierPassForward, NoFreeSpaceNoThroughBall) {
 
 TEST(PesCarrierPassForward, LoftedForwardInStateTwoOnly) {
   const pes::CarrierConstants k = Synthetic();
-  pes::PassForwardInput in;
-  in.owned = true;
-  in.close = false;
-  in.carrierPressureClass = 0;
-  in.attackSign = 1.0f;
-  in.imageState = 2;
-  in.freeSpace = 0.0f;
+  pes::PassForwardInput in{.owned = true, .carrierPressureClass = 0, .close = false, .freeSpace = 0.0f, .imageState = 2,
+      .attackSign = 1.0f};
   // A mate 20 m away, facing forward, with a closed ground lane and the
   // keeper far off: the lofted forward answers a long ball.
   std::vector<pes::PassCandidate> mates(1);
@@ -602,12 +471,7 @@ TEST(PesCarrierPassForward, LoftedForwardInStateTwoOnly) {
 // the tiers are attempted in order, and the short forward wins.
 TEST(PesCarrierPassForward, TheShortForwardBeatsTheLoftedOne) {
   const pes::CarrierConstants k = Synthetic();
-  pes::PassForwardInput in;
-  in.owned = true;
-  in.close = false;
-  in.carrierPressureClass = 0;
-  in.attackSign = 1.0f;
-  in.imageState = 2;
+  pes::PassForwardInput in{.owned = true, .carrierPressureClass = 0, .close = false, .imageState = 2, .attackSign = 1.0f};
   // Two mates: one only qualifies for the lofted forward (closed ground lane,
   // so tier 1 rejects it), and one only for the short forward. Tier 1 is asked
   // first, so the short ball wins over the lofted one however far upfield the
@@ -628,11 +492,8 @@ TEST(PesCarrierPassForward, TheShortForwardBeatsTheLoftedOne) {
 
 TEST(PesCarrierPassForward, GateOnPressureAndTheCloseBand) {
   const pes::CarrierConstants k = Synthetic();
-  pes::PassForwardInput in;
-  in.owned = false;
-  in.carrierPressureClass = 2;  // pressed
-  in.close = false;
-  in.attackSign = 1.0f;
+  pes::PassForwardInput in{.owned = false, .carrierPressureClass = 2,  // pressed
+      .close = false, .attackSign = 1.0f};
   std::vector<pes::PassCandidate> mates(1);
   mates[0].index = 4;
   mates[0].record = Mate(40.0f, 0.0f, 0.0f, 90.0f, 10.0f, 4, 32.0f, 0.5f);
@@ -683,10 +544,8 @@ TEST(PesCarrierPlan, StartProbabilitiesFollowThePTable) {
 // --- the Long plan (report 6.6: veto 0x14211a570, body 0x14211b1d0) ---
 
 pes::LongInput LongCarrier() {
-  pes::LongInput in;
-  in.intention = 1;
-  in.engagement = 1;  // base 30
-  in.lofted = 70.0f;  // no ramp yet
+  pes::LongInput in{.intention = 1, .engagement = 1,  // base 30
+      .lofted = 70.0f};  // no ramp yet
   return in;
 }
 
@@ -793,12 +652,8 @@ pes::CarrierSeed SeedAt(float snapshot) {
 }
 
 pes::RngConstants PlanRollRng() {
-  pes::RngConstants rng{};
-  rng.lcgMul = 0x2d22b2e3u;
-  rng.lcgSub = 0x4513u;
-  rng.modulus = {100, 5000, 32768, 32768};
-  rng.scale = 4.656612873077393e-10f;
-  rng.defaultSeeds = {0, 1, 2, 3};
+  pes::RngConstants rng{.lcgMul = 0x2d22b2e3u, .lcgSub = 0x4513u, .modulus = {100, 5000, 32768, 32768},
+      .scale = 4.656612873077393e-10f, .defaultSeeds = {0, 1, 2, 3}};
   return rng;
 }
 
@@ -893,12 +748,7 @@ constexpr float kRadPerDeg = 3.14159265f / 180.0f;
 
 // A carrier at the centre of a 105 x 68 pitch, wanting heading `desired`.
 pes::DribbleInput OpenPitch(float desired) {
-  pes::DribbleInput in;
-  in.ball = {0.0f, 0.0f};
-  in.desired_deg = desired;
-  in.weight = 1.0f;
-  in.halfLen_m = 52.5f;
-  in.halfWid_m = 34.0f;
+  pes::DribbleInput in{.ball = {0.0f, 0.0f}, .desired_deg = desired, .weight = 1.0f, .halfLen_m = 52.5f, .halfWid_m = 34.0f};
   return in;
 }
 
@@ -1256,12 +1106,7 @@ TEST(PesCarrierTable, TheAnswerRecordCarriesTheFieldsTheWalkReads) {
 namespace {
 pes::DribbleChooserInput OpenChooser() {
   // Straight ahead: facing, plan heading and team attack all zero, nothing near, speed zero.
-  pes::DribbleChooserInput in;
-  in.plan = pes::kPlanBasic;
-  in.teamMode = 2;
-  in.pressureClass = 3;
-  in.room_m = 50.0f;
-  in.laneFree = true;
+  pes::DribbleChooserInput in{.plan = pes::kPlanBasic, .teamMode = 2, .pressureClass = 3, .room_m = 50.0f, .laneFree = true};
   return in;
 }
 }  // namespace
@@ -1414,25 +1259,19 @@ TEST(PesCarrierLongUnit, ANonOwnedCarrierWithNoDangerStaysSilent) {
 
 TEST(PesCarrierLongUnit, TheMostAdvancedValidMateTakesIt) {
   // The picker (0x142128A20): past 10 m ahead the new mate takes it.
-  pes::LongUnitInput in;
-  in.owned = true;
-  in.mates = {{0, 0.0f, 180.0f, 5.0f}, {1, 15.0f, 180.0f, 5.0f}};
+  pes::LongUnitInput in{.owned = true, .mates = {{0, 0.0f, 180.0f, 5.0f}, {1, 15.0f, 180.0f, 5.0f}}};
   EXPECT_EQ(pes::PassLongUnit(in, Synthetic()).index, 1);
 }
 
 TEST(PesCarrierLongUnit, WithinTenMetresTheTallerMateTakesIt) {
   // Inside (-10, 10) the mate taller by more than 5 cm takes it.
-  pes::LongUnitInput in;
-  in.owned = true;
-  in.mates = {{0, 0.0f, 180.0f, 5.0f}, {1, 5.0f, 190.0f, 5.0f}};
+  pes::LongUnitInput in{.owned = true, .mates = {{0, 0.0f, 180.0f, 5.0f}, {1, 5.0f, 190.0f, 5.0f}}};
   EXPECT_EQ(pes::PassLongUnit(in, Synthetic()).index, 1);
 }
 
 TEST(PesCarrierLongUnit, AnOpenMateGetsAShortBall) {
   // 0x14212AD40's tail: openness class 4 or more goes short (b=0).
-  pes::LongUnitInput in;
-  in.owned = true;
-  in.mates = {{0, 0.0f, 180.0f, 2.0f}, {1, 15.0f, 180.0f, 4.0f}};
+  pes::LongUnitInput in{.owned = true, .mates = {{0, 0.0f, 180.0f, 2.0f}, {1, 15.0f, 180.0f, 4.0f}}};
   EXPECT_EQ(pes::PassLongUnit(in, Synthetic()).kind, pes::kPassShort);
 }
 
@@ -1447,9 +1286,7 @@ TEST(PesCarrierCross, AWideCarrierAnswersACenteringBall) {
 
 TEST(PesCarrierCross, ACenteringBallNeedsTheCarryBearing) {
   // Facing more than 130 degrees from the carry bearing, no answer.
-  pes::CrossInput in;
-  in.mates = {{0, 0.0f, 180.0f, 0.0f}};
-  in.carryVsFacing_deg = 140.0f;
+  pes::CrossInput in{.carryVsFacing_deg = 140.0f, .mates = {{0, 0.0f, 180.0f, 0.0f}}};
   EXPECT_EQ(pes::CrossUnit(in, Synthetic()).index, -1);
 }
 
@@ -1468,16 +1305,8 @@ using GoalFrontPlayers = std::array<lane::LanePlayer, lane::kSlots>;
 constexpr int kGoalFrontCarrierSlot = 3;  // a home player, so side 0
 
 pes::GoalFrontMate GoalFrontMate(int index) {
-  pes::GoalFrontMate m;
-  m.index = index;
-  m.statusValid = true;
-  m.difficulty = 0.5f;
-  m.distance_m = 12.0f;
-  m.angleToFacing_deg = 30.0f;
-  m.openness = 50.0f;
-  m.opennessClass = 3;
-  m.pressure = 1.0f;
-  m.zone = {10.0f, 0.0f, pes::kBandClose, pes::kSectorCentral, true};
+  pes::GoalFrontMate m{.index = index, .statusValid = true, .difficulty = 0.5f, .distance_m = 12.0f, .angleToFacing_deg = 30.0f,
+      .openness = 50.0f, .opennessClass = 3, .pressure = 1.0f, .zone = {10.0f, 0.0f, pes::kBandClose, pes::kSectorCentral, true}};
   return m;
 }
 
@@ -1653,17 +1482,10 @@ TEST(PesCarrierTable, KindTwoCarriesOnlyTheGoalFrontAnswer) {
 constexpr int kBackSpaceCarrierSlot = 3;  // a home player, so side 0
 
 pes::BackSpaceMate BackSpaceMate(int index) {
-  pes::BackSpaceMate m;
-  m.index = index;
-  m.statusValid = true;
-  m.teamNeed_m = 10.0f;    // over the 8 m gate-8 arm
-  m.recBDist_m = 12.0f;    // inside the (5, 30) band, over the 10 m angle floor
-  m.recBDifficulty = 0.5f;
-  m.recBClass = 4;
-  m.recAClass = 2.0f;
-  m.pressureClass = 1.0f;  // at most 1: no b-drop
-  m.slotStat = 1.0f;
-  m.speed_kmh = 5.0f;
+  pes::BackSpaceMate m{.index = index, .statusValid = true, .teamNeed_m = 10.0f,  // over the 8 m gate-8 arm
+      .recBDist_m = 12.0f,  // inside the (5, 30) band, over the 10 m angle floor
+      .recBDifficulty = 0.5f, .recBClass = 4, .recAClass = 2.0f, .pressureClass = 1.0f,  // at most 1: no b-drop
+      .slotStat = 1.0f, .speed_kmh = 5.0f};
   return m;
 }
 
@@ -1968,24 +1790,13 @@ TEST_F(CurveTableTest, NobodyListedGivesNoTable) {
 constexpr int kSafetyCarrierSlot = 3;  // a home player, so side 0
 
 pes::SafetyMate SafetyMate(int index) {
-  pes::SafetyMate m;
-  m.index = index;
-  m.statusValid = true;
-  m.roleClass = 4;
-  m.recATurnAngle_deg = 90.0f;  // over 80, under 110
-  m.recAVsFacing_deg = 30.0f;
-  m.recADist_m = 12.0f;
-  m.recADifficulty = 0.5f;
-  m.recAClass = 3;
-  m.recBVsFacing_deg = 30.0f;
-  m.recBDist_m = 12.0f;
-  m.recBDifficulty = 0.5f;
-  m.recBClass = 3;
-  m.pressureClass = 3.0f;  // over the carrier's: the pressure gate passes
-  m.speed_kmh = 5.0f;
-  m.nearestOppD2 = 900.0f;  // 30 m: over the 225 floor, under the 35 m gate
-  m.score = 900.0f;  // the S1 row d^2, over the 225 floor (gate 4 reads it, not nearestOppD2)
-  m.zoneMid = true;
+  pes::SafetyMate m{.index = index, .speed_kmh = 5.0f, .statusValid = true, .roleClass = 4,
+      .nearestOppD2 = 900.0f,  // 30 m: over the 225 floor, under the 35 m gate
+      .score = 900.0f,  // the S1 row d^2, over the 225 floor (gate 4 reads it, not nearestOppD2)
+      .pressureClass = 3.0f,  // over the carrier's: the pressure gate passes
+      .zoneMid = true, .recATurnAngle_deg = 90.0f,  // over 80, under 110
+      .recAVsFacing_deg = 30.0f, .recADist_m = 12.0f, .recADifficulty = 0.5f, .recAClass = 3, .recBVsFacing_deg = 30.0f,
+      .recBDist_m = 12.0f, .recBDifficulty = 0.5f, .recBClass = 3};
   return m;
 }
 
@@ -2215,17 +2026,11 @@ constexpr int kOneTwoOpp = 14;
 constexpr float kOneTwoHalfLen = 52.5f;
 
 pes::TouchReceiver OneTwoMateAt(int index, float x, float z, float facing) {
-  pes::TouchReceiver r;
-  r.index = index;
-  r.pos = {x, z};
-  r.facing_deg = facing;
-  r.statusValid = true;
-  r.roleClass = 1;  // a field man: class 1, not the keeper
-  r.difficulty = 0.5f;
-  r.dist_m = 14.0f;
-  r.turnFacing_deg = 30.0f;   // within 60 degrees: the window's ramp is full
-  r.attackAngle_deg = 20.0f;  // under 120 degrees: the near window base
-  r.opennessClass = 3;
+  pes::TouchReceiver r{.index = index, .pos = {x, z}, .facing_deg = facing, .statusValid = true,
+      .roleClass = 1,  // a field man: class 1, not the keeper
+      .difficulty = 0.5f, .dist_m = 14.0f, .turnFacing_deg = 30.0f,  // within 60 degrees: the window's ramp is full
+      .attackAngle_deg = 20.0f,  // under 120 degrees: the near window base
+      .opennessClass = 3};
   return r;
 }
 
@@ -2668,9 +2473,7 @@ namespace {
 // Every gate of the writer off: the penalty test under its line, the B3C/B58 lead test under its
 // limit (so `B58 + 10 > B3C` is false), the shoot-zone test off and the corridor block shut.
 pes::IntentionInput QuietIntention() {
-  pes::IntentionInput in;
-  in.penaltyLine_m = 36.14f;
-  in.ballLimit_m = 1000.0f;
+  pes::IntentionInput in{.penaltyLine_m = 36.14f, .ballLimit_m = 1000.0f};
   return in;
 }
 }  // namespace
@@ -2738,9 +2541,7 @@ TEST(PesCarrierIntention, TheCorridorBlockGivesOneTwoOrZero) {
 // K+0x6E (FUN_14063A490, 0x14063AA5E..0x14063AA91): set when the ctx4 height K+0x44 is above the
 // carrier's height byte P+0xA1 / 100, and only while K+0x6C is 0 (0x14063AA62). Heights in metres.
 TEST(CarrierVolatileBall, IsSetWhenTheBallIsAboveTheCarriersHeight) {
-  pes::VolatileBallInput in;
-  in.ballHeight_m = 1.95f;
-  in.carrierHeight_m = 1.80f;
+  pes::VolatileBallInput in{.ballHeight_m = 1.95f, .carrierHeight_m = 1.80f};
   EXPECT_TRUE(pes::VolatileBall(in));
   in.ballHeight_m = 1.50f;
   EXPECT_FALSE(pes::VolatileBall(in));
@@ -2753,11 +2554,9 @@ TEST(CarrierVolatileBall, IsSetWhenTheBallIsAboveTheCarriersHeight) {
 
 // K+0x6E's ball-track arm (0x14063AB01..0x14063AB06): B+0x4C != 0, B+0x80 == 0 and r14 == 0 (d1 >= d2, 2-D).
 TEST(CarrierVolatileBall, TheTrackArmSetsItWhenTheBallIsNotNearerItsAnchor) {
-  pes::VolatileBallInput in;
-  in.ballTrackFlag = true;
-  in.ball = {0.0f, 0.0f};
-  in.anchor = {1.0f, 0.0f};   // d1 = 1: the ball is nearer its anchor, so r14 = 1 and the arm is off
-  in.target = {10.0f, 0.0f};  // d2 = 100
+  pes::VolatileBallInput in{.ballTrackFlag = true, .ball = {0.0f, 0.0f},
+      .anchor = {1.0f, 0.0f},  // d1 = 1: the ball is nearer its anchor, so r14 = 1 and the arm is off
+      .target = {10.0f, 0.0f}};  // d2 = 100
   EXPECT_FALSE(pes::VolatileBall(in));
   in.anchor = {10.0f, 0.0f};  // d1 = 100 >= d2 = 1 (the target is now at 1): r14 = 0, so the arm sets K+0x6E
   in.target = {1.0f, 0.0f};
@@ -2771,12 +2570,8 @@ TEST(CarrierVolatileBall, TheTrackArmSetsItWhenTheBallIsNotNearerItsAnchor) {
 
 // PES 2021's receiver status (0x142117c30): which team-mates a pass unit is offered.
 pes::ReceiverStatusInput AMateAtRest() {  // 20 m behind the carrier, inside the pitch, onside
-  pes::ReceiverStatusInput in;
-  in.pos = {-20.0f, 0.0f};
-  in.offsideLine_m = 60.0f;
-  in.attackSign = 1.0f;
-  in.halfLen_m = pesFieldHalfLength;
-  in.halfWidth_m = pesFieldHalfWidth;
+  pes::ReceiverStatusInput in{.pos = {-20.0f, 0.0f}, .attackSign = 1.0f, .offsideLine_m = 60.0f, .halfLen_m = pesFieldHalfLength,
+      .halfWidth_m = pesFieldHalfWidth};
   return in;
 }
 
@@ -2913,11 +2708,7 @@ TEST(CarrierBallTrack, ARollingOrFallingBallHasNoSample) {
 
 TEST(CarrierVolatileBall, TheTrackArmSetsItOnAValidSampleWithNoSideFlag) {
   // The ball at (10, -4) with its sample at (12.5, -4): the distance test is off (K+0x40 stands in as the ball).
-  pes::VolatileBallInput in;
-  in.ballTrackFlag = true;
-  in.ball = {10.0f, -4.0f};
-  in.anchor = {12.5f, -4.0f};
-  in.target = {10.0f, -4.0f};
+  pes::VolatileBallInput in{.ballTrackFlag = true, .ball = {10.0f, -4.0f}, .anchor = {12.5f, -4.0f}, .target = {10.0f, -4.0f}};
   EXPECT_TRUE(pes::VolatileBall(in));
   in.ballFlag80 = true;  // B+0x80 set: arm B is off
   EXPECT_FALSE(pes::VolatileBall(in));
@@ -2940,24 +2731,22 @@ TEST(CarrierCtxPoint, ASetPieceTakesTheDisplayPointAndOpenPlayTheCarriersAiPoint
 // PES 2021's scored limit (0x142126B70 L183-232, asm): a keeper's limit is the 45 floor (0x1421271BC), and a field
 // mate's is clamp(need, 45, 135): a need over the 135 cap gives 135, not the floor.
 TEST(CarrierShortLimit, AKeeperIsAt45AndAFieldMateIsCappedAt135) {
-  pes::CarrierConstants k{};
-  k.sfSpeedFloor_kmh = 5.0f;   // 0x14259222C
-  k.sfSpeedCeil_kmh = 25.0f;   // 0x14259BE20
-  k.sfSpeedSpan_kmh = -20.0f;  // 0x1425A946C
-  k.sfScoreDist_m = 10.0f;     // 0x142588210
-  k.sfDistCeil_m = 30.0f;      // 0x142591140
-  k.sfNeedGain = 30.0f;        // 0x142591140
-  k.sfNeedBase = 60.0f;        // 0x14259A764
-  k.sfClass4Bonus = 20.0f;     // 0x14259BE1C
-  k.sfClass5Bonus = 30.0f;     // 0x142591140
-  k.sfNeedDanger = 120.0f;     // 0x14256AE30
-  k.sfNeedCap = 135.0f;        // 0x14259BE60
-  k.sfNeedFloor = 45.0f;       // 0x14259BE30
+  pes::CarrierConstants k{.sfScoreDist_m = 10.0f,  // 0x142588210
+      .sfClass4Bonus = 20.0f,  // 0x14259BE1C
+      .sfNeedDanger = 120.0f,  // 0x14256AE30
+      .sfNeedCap = 135.0f,  // 0x14259BE60
+      .sfNeedFloor = 45.0f,  // 0x14259BE30
+      .sfSpeedFloor_kmh = 5.0f,  // 0x14259222C
+      .sfSpeedCeil_kmh = 25.0f,  // 0x14259BE20
+      .sfSpeedSpan_kmh = -20.0f,  // 0x1425A946C
+      .sfDistCeil_m = 30.0f,  // 0x142591140
+      .sfNeedBase = 60.0f,  // 0x14259A764
+      .sfNeedGain = 30.0f,  // 0x142591140
+      .sfClass5Bonus = 30.0f};  // 0x142591140
   pes::SafetyInput in;
   in.carrierSpeed_kmh = 0.0f;  // wS = 1: a carrier at rest
-  pes::SafetyMate m;
-  m.recADist_m = 5.0f;         // wD = 1: a distance under 10 m
-  m.recAClass = 4;             // +20: need = 30 + 60 + 30 + 20 = 140, over the cap
+  pes::SafetyMate m{.recADist_m = 5.0f,  // wD = 1: a distance under 10 m
+      .recAClass = 4};  // +20: need = 30 + 60 + 30 + 20 = 140, over the cap
   EXPECT_FLOAT_EQ(pes::ShortLimit(in, m, /*keeper*/ false, k), 135.0f);
   m.recAClass = 3;             // need = 120: inside the cap
   EXPECT_FLOAT_EQ(pes::ShortLimit(in, m, /*keeper*/ false, k), 120.0f);
@@ -2967,22 +2756,13 @@ TEST(CarrierShortLimit, AKeeperIsAt45AndAFieldMateIsCappedAt135) {
 // PES's speed ramp reads the CARRIER's speed (0x142127109: CALL 0x140477130 on the passer's record); the mate's speed
 // only gates the mates under 5 m (0x142127337).
 TEST(CarrierShortLimit, TheSpeedRampReadsTheCarriersSpeed) {
-  pes::CarrierConstants k{};
-  k.sfSpeedFloor_kmh = 5.0f;
-  k.sfSpeedCeil_kmh = 25.0f;
-  k.sfSpeedSpan_kmh = -20.0f;
-  k.sfScoreDist_m = 10.0f;
-  k.sfDistCeil_m = 30.0f;
-  k.sfNeedGain = 30.0f;
-  k.sfNeedBase = 60.0f;
-  k.sfNeedCap = 135.0f;
-  k.sfNeedFloor = 45.0f;
+  pes::CarrierConstants k{.sfScoreDist_m = 10.0f, .sfNeedCap = 135.0f, .sfNeedFloor = 45.0f, .sfSpeedFloor_kmh = 5.0f,
+      .sfSpeedCeil_kmh = 25.0f, .sfSpeedSpan_kmh = -20.0f, .sfDistCeil_m = 30.0f, .sfNeedBase = 60.0f, .sfNeedGain = 30.0f};
   pes::SafetyInput in;
   in.carrierSpeed_kmh = 30.0f;  // a carrier past 25 km/h: wS = 0
-  pes::SafetyMate m;
-  m.speed_kmh = 10.0f;          // the mate's speed must not enter the ramp
-  m.recADist_m = 20.0f;         // wD = (20 - 30) / -20 = 0.5
-  m.recAClass = 3;
+  pes::SafetyMate m{.speed_kmh = 10.0f,  // the mate's speed must not enter the ramp
+      .recADist_m = 20.0f,  // wD = (20 - 30) / -20 = 0.5
+      .recAClass = 3};
   // need = 0 + 60 + 0.5 * 30 = 75
   EXPECT_FLOAT_EQ(pes::ShortLimit(in, m, /*keeper*/ false, k), 75.0f);
 }
@@ -2990,12 +2770,11 @@ TEST(CarrierShortLimit, TheSpeedRampReadsTheCarriersSpeed) {
 // Record B's target ("into space", carrier-ai 4.3): the mate's point, then 8 m + 5 m * clamp01(speed * cos(delta) / 20)
 // along the attack angle turned by sigma * 45 deg * clamp01(d / 30), sigma the side of the carrier->mate bearing.
 TEST(CarrierRecordB, TheIntoSpaceTargetTurnsFromTheAttackAngleByTheNearestOpponentGap) {
-  pes::CarrierConstants k{};
-  k.intoSpaceTurn_deg = 45.0f;    // 0x14259BE30
-  k.intoSpaceTurnDist_m = 30.0f;  // 0x142591140
-  k.intoSpaceBase_m = 8.0f;       // 0x14259BDF4
-  k.intoSpaceGain_m = 5.0f;       // 0x14259222C
-  k.intoSpaceSpeedScale = 20.0f;  // 0x14259BE1C
+  pes::CarrierConstants k{.intoSpaceTurn_deg = 45.0f,  // 0x14259BE30
+      .intoSpaceTurnDist_m = 30.0f,  // 0x142591140
+      .intoSpaceBase_m = 8.0f,  // 0x14259BDF4
+      .intoSpaceGain_m = 5.0f,  // 0x14259222C
+      .intoSpaceSpeedScale = 20.0f};  // 0x14259BE1C
   // Attacking +x (90 deg). The mate 10 m ahead, still, 30 m from his nearest opponent: sigma +1, the turn +45, the
   // direction 135 deg, the length 8 m.
   const pes::CarrierPoint a = pes::IntoSpaceTarget({0.0f, 0.0f}, {10.0f, 0.0f}, 90.0f, 0.0f, 30.0f, 90.0f, k);

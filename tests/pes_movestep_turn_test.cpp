@@ -44,87 +44,20 @@ using pes::movestep::StepTurnStep;
 
 // The synthetic install constants, in the field order of MoveTurnConstants.
 MoveTurnConstants SyntheticTurn() {
-  MoveTurnConstants k{};
-  k.half = 0.5f;
-  k.two = 2.0f;
-  k.four = 4.0f;
-  k.negZero = -0.0f;
-  k.one = 1.0f;
-  k.thousand = 1000.0f;
-  k.negOne = -1.0f;
-  k.three = 3.0f;
-  k.quarter = 0.25f;
-  k.five = 5.0f;
-  k.pointTwo = 0.2f;
-  k.speed26 = 26.0f;
-  k.halfTurn = 180.0f;
-  k.fullTurn = 360.0f;
-  k.negFullTurn = -360.0f;
-  k.fps = 60.0f;
-  k.turnTicksB = 2.5f;
-  k.turnTicks = 6.0f;
-  k.speedA = 8.0f;
-  k.speedB = 11.0f;
-  k.speedC = 12.0f;
-  k.speed15 = 15.0f;
-  k.speedD = 16.0f;
-  k.stampsA = 20.0f;
-  k.speedE = 25.0f;
-  k.angle40 = 40.0f;
-  k.angle45 = 45.0f;
-  k.angle5625 = 56.25f;
-  k.seventy = 70.0f;
-  k.turn7875 = 78.75f;
-  k.turn84375 = 84.375f;
-  k.angle90 = 90.0f;
-  k.angle135 = 135.0f;
-  k.angle225 = 225.0f;
-  k.kmhToRate = 3.6f;
-  k.angle225m = 22.5f;
-  k.speed135 = 13.5f;
-  k.speed28 = 28.0f;
-  k.gFloor = 0.85f;
-  k.playbackFloor = 0.95f;
-  k.turnRamp = 0.15f;
-  k.speed22 = 22.0f;
-  k.neg70 = -70.0f;
-  k.neg90 = -90.0f;
-  k.speed19 = 19.0f;
-  k.speed55 = 5.5f;
-  k.angle1125 = 112.5f;
-  k.angle1125b = 11.25f;
-  k.angle3375 = 33.75f;
-  k.angle675 = 67.5f;
-  k.angle1575 = 157.5f;
-  k.speed1475 = 14.75f;
-  k.angle3325 = 33.25f;
-  k.speed39375 = 39.375f;
-  k.turn50625 = 50.625f;
-  k.turn81875 = 81.875f;
-  k.turn101250 = 101.25f;
-  k.turn123750 = 123.75f;
-  k.turn140625 = 140.625f;
-  k.turn146250 = 146.25f;
-  k.turn163125 = 163.125f;
-  k.turn168750 = 168.75f;
-  k.turn174375 = 174.375f;
-  k.negHalfTurn = -180.0f;
-  k.loopBlend = 0.1f;
-  k.ten = 10.0f;
-  k.blend03 = 0.3f;
-  k.thirty = 30.0f;
-  k.zero = 0.0f;
-  k.rateStep = 0.05f;
-  k.p8 = 0.8f;
-  k.startHalf = 0.6f;
-  k.relax07 = 0.7f;
-  k.displace04 = 0.4f;
-  k.band15m = 1.5f;
-  k.westBlend = 1.0f / 7.5f;
-  k.clipBlend = 1.0f / 6.0f;
-  k.gLow = 0.9166f;
-  k.gHigh = 1.0833f;
-  k.gSlope = -0.1667f;
+  MoveTurnConstants k{.half = 0.5f, .two = 2.0f, .four = 4.0f, .negZero = -0.0f, .one = 1.0f, .thousand = 1000.0f,
+      .negOne = -1.0f, .three = 3.0f, .quarter = 0.25f, .five = 5.0f, .pointTwo = 0.2f, .fps = 60.0f, .turnTicks = 6.0f,
+      .turnTicksB = 2.5f, .speedA = 8.0f, .speedB = 11.0f, .speedC = 12.0f, .speedD = 16.0f, .stampsA = 20.0f, .speedE = 25.0f,
+      .speed135 = 13.5f, .speed22 = 22.0f, .speed19 = 19.0f, .speed1475 = 14.75f, .speed39375 = 39.375f, .speed55 = 5.5f,
+      .kmhToRate = 3.6f, .thirty = 30.0f, .speed15 = 15.0f, .speed28 = 28.0f, .band15m = 1.5f, .displace04 = 0.4f,
+      .blend03 = 0.3f, .relax07 = 0.7f, .startHalf = 0.6f, .clipBlend = 1.0f / 6.0f, .loopBlend = 0.1f, .westBlend = 1.0f / 7.5f,
+      .gFloor = 0.85f, .playbackFloor = 0.95f, .turnRamp = 0.15f, .p8 = 0.8f, .ten = 10.0f, .zero = 0.0f, .rateStep = 0.05f,
+      .halfTurn = 180.0f, .fullTurn = 360.0f, .negFullTurn = -360.0f, .negHalfTurn = -180.0f, .angle225m = 22.5f,
+      .angle45 = 45.0f, .angle5625 = 56.25f, .angle675 = 67.5f, .angle90 = 90.0f, .angle135 = 135.0f, .angle225 = 225.0f,
+      .angle1125 = 112.5f, .angle1125b = 11.25f, .angle3375 = 33.75f, .angle1575 = 157.5f, .turn7875 = 78.75f,
+      .turn84375 = 84.375f, .seventy = 70.0f, .neg70 = -70.0f, .neg90 = -90.0f, .angle3325 = 33.25f, .angle40 = 40.0f,
+      .speed26 = 26.0f, .turn50625 = 50.625f, .turn81875 = 81.875f, .turn101250 = 101.25f, .turn123750 = 123.75f,
+      .turn140625 = 140.625f, .turn146250 = 146.25f, .turn163125 = 163.125f, .turn168750 = 168.75f, .turn174375 = 174.375f,
+      .gLow = 0.9166f, .gHigh = 1.0833f, .gSlope = -0.1667f};
   // The install's own ladder: 9, 11, 13, 15, 17 for the left half then 8, 6, 4, 2, 0 back down.
   static constexpr int kColumnLadder[10] = {9, 11, 13, 15, 17, 8, 6, 4, 2, 0};
   for (int i = 0; i < 10; ++i) {
@@ -137,22 +70,14 @@ MoveTurnConstants SyntheticTurn() {
 }
 
 pes::PlaybackConstants SyntheticPlayback() {
-  pes::PlaybackConstants k{};
-  k.gLow = 0.9166f;
-  k.gHigh = 1.0833f;
-  k.gSlope = -0.1667f;
-  k.one = 1.0f;
-  k.stepSlope = 0.15f;
-  k.stepBase = 0.95f;
-  k.turnP2 = 0.1f;
-  k.turnT = 0.05f;
+  pes::PlaybackConstants k{.gLow = 0.9166f, .gHigh = 1.0833f, .gSlope = -0.1667f, .one = 1.0f, .stepSlope = 0.15f,
+      .stepBase = 0.95f, .turnP2 = 0.1f, .turnT = 0.05f};
   return k;
 }
 
 pes::AngleBucketConstants SyntheticBuckets() {
-  pes::AngleBucketConstants k{};
-  k.wide = {-180, -157.5f, -112.5f, -67.5f, -22.5f, 0, 22.5f, 67.5f, 112.5f, 157.5f, 180};
-  k.narrow = {-180, -170, -112.5f, -67.5f, -10, 0, 10, 67.5f, 112.5f, 170, 180};
+  pes::AngleBucketConstants k{.wide = {-180, -157.5f, -112.5f, -67.5f, -22.5f, 0, 22.5f, 67.5f, 112.5f, 157.5f, 180},
+      .narrow = {-180, -170, -112.5f, -67.5f, -10, 0, 10, 67.5f, 112.5f, 170, 180}};
   for (int i = 0; i < 10; ++i) k.bucket[i] = i;
   k.hysteresisUp = 5.0f;
   k.hysteresisDown = -5.0f;
@@ -170,9 +95,7 @@ pes::MotionRecord TurnFixtureRecord() {
 // The same record with the Animation list's first entry (FUN_1406af620): the clip's
 // whole-frame count, which bounds the reorient window's end.
 pes::MotionRecord TurnRecordWithFrames() {
-  pes::MotionRecord r;
-  r.rot = {pes::RotRecord{/*offset*/ 0, /*start*/ -517, /*end*/ 897}};
-  r.blend = {897};
+  pes::MotionRecord r{.blend = {897}, .rot = {pes::RotRecord{/*offset*/ 0, /*start*/ -517, /*end*/ 897}}};
   return r;
 }
 
@@ -180,9 +103,7 @@ pes::MotionRecord TurnRecordWithFrames() {
 // compares against the window's tight value, and a short span so the window's frame count is
 // small enough for the per-frame gate to bite.
 pes::MotionRecord TurnRecordWithOffset() {
-  pes::MotionRecord r;
-  r.rot = {pes::RotRecord{/*offset*/ 120, /*start*/ 25, /*end*/ 26}};
-  r.blend = {26};
+  pes::MotionRecord r{.blend = {26}, .rot = {pes::RotRecord{/*offset*/ 120, /*start*/ 25, /*end*/ 26}}};
   return r;
 }
 
@@ -212,10 +133,8 @@ class FakeHost : public MoveHost {
     lastRow = row;
     lastColumn = column;
     lastWalk = walkFlag;
-    pes::MoveCell c;
-    c.motionNo = cellMotion >= 0 ? cellMotion : -1;  // an empty cell answers -1 (FUN_1406ABB30's answer)
-    c.mirror = false;
-    c.found = cellMotion >= 0;
+    pes::MoveCell c{.motionNo = cellMotion >= 0 ? cellMotion : -1,  // an empty cell answers -1 (FUN_1406ABB30's answer)
+        .mirror = false, .found = cellMotion >= 0};
     return c;
   }
   int PickN(int n) override { return 0; }
