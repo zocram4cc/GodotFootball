@@ -514,7 +514,7 @@ def compile_note(err, out_dir):
 
 
 def cache_root(args):
-    """Where the object and record caches live: GF_DIFF_CACHE when set (gate.sh shares one across worktrees and sets; every
+    """Where the object and record caches live: GF_DIFF_CACHE when set (worktrees and sets can share one; every
     key is a content hash of all its inputs, so sharing cannot give a wrong hit), else <out-dir>/cache."""
     return os.environ.get("GF_DIFF_CACHE") or os.path.join(args.out_dir, "cache")
 

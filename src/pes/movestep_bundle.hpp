@@ -1,7 +1,7 @@
 #pragma once
 
 // PES 2021's MOVESTEP install bundle: the constants the MOVESTEP handlers read, loaded once from
-// the install by the caller (gfsim_run, PesLibrary, the test helper) and handed to the Match
+// the install by the caller (the test helper) and handed to the Match
 // through MatchSetup, like every other PES table. The Match owns a copy; the sim adapter reads it
 // from there, never from the process environment.
 

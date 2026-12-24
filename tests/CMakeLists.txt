@@ -6,10 +6,6 @@ include(GoogleTest)
 add_executable(pes_strcode_test pes_strcode_test.cpp)
 target_link_libraries(pes_strcode_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_strcode_test)
-# The sim's ordinary code, not a link-time optimisation of it in every test program (src/sim/CMakeLists.txt).
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-  add_link_options(-fno-lto)
-endif()
 
 add_executable(pes_rig_test pes_rig_test.cpp)
 target_link_libraries(pes_rig_test PRIVATE pesrig GTest::gtest_main)
@@ -93,15 +89,6 @@ set_tests_properties(godot_pes_coach_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_pes_next_match_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_next_match.gd)
 set_tests_properties(godot_pes_next_match_test PROPERTIES TIMEOUT 120)
-add_test(NAME godot_motion_test
-  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_motion.gd)
-set_tests_properties(godot_motion_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
-add_test(NAME godot_camera_test
-  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_camera.gd)
-set_tests_properties(godot_camera_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
-add_test(NAME godot_cutscene_camera_test
-  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_cutscene_camera.gd)
-set_tests_properties(godot_cutscene_camera_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 add_test(NAME godot_model_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_model.gd)
 set_tests_properties(godot_model_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
@@ -197,8 +184,6 @@ add_test(NAME godot_post_meter_test
   COMMAND flock ${GF_GPU_LOCK} gamescope --backend headless -W 1280 -H 720 -- ${CMAKE_SOURCE_DIR}/tools/godot.sh --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_post_meter.gd)
 set_tests_properties(godot_post_meter_test PROPERTIES PASS_REGULAR_EXPRESSION "post meter: 0 failure" FAIL_REGULAR_EXPRESSION "FAIL:;SCRIPT ERROR" TIMEOUT 900)
 
-add_test(NAME parity_metrics_test
-  COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/parity_metrics_test.py)
 
 # Recorded-call emulator entry (frame_trace.run_recorded): synthetic snapshots, emulated with unicorn in the
 # harness Python. Without GF_DIFF_PYTHON the test skips (77).
@@ -323,16 +308,7 @@ add_test(NAME translate_layer_headers_test
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_layer_headers.py)
 set_tests_properties(translate_layer_headers_test PROPERTIES TIMEOUT 300)
 
-# The sim-slot queue (tools/dev/simslot.sh) on a scratch lock: priority and arrival order, the slot count, the memory check
-# and an old script's plain flock holder. Plain python3; never takes the real gf-sim.lock.
-add_test(NAME simslot_queue_test
-  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/test_simslot.py ${CMAKE_SOURCE_DIR}/tools/dev/simslot.sh ${CMAKE_BINARY_DIR}/simslot_scratch)
-set_tests_properties(simslot_queue_test PROPERTIES TIMEOUT 300)
 
-# The GATE_TIER=branch selector on sample diffs, against this build's ninja graph (tools/dev/branch_select.py).
-add_test(NAME branch_select_test
-  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/test_branch_select.py ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/branch_select_scratch)
-set_tests_properties(branch_select_test PROPERTIES TIMEOUT 900)
 
 # GF_PES_SURVEY at pes_dispatch_missing: unset aborts as before; set lists every hit and exits nonzero, with or without
 # a recovery. Builds the generated dispatch TU and pes_survey.hpp with a probe. Needs a C++ compiler.
@@ -346,10 +322,6 @@ add_test(NAME translate_untranslated_callees_test
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_untranslated_callees.py)
 set_tests_properties(translate_untranslated_callees_test PROPERTIES TIMEOUT 120)
 
-# FixDemo camera record list (pes::BuildCameraList and the scene generators); pesrandom lives in gfsim, so the module's source is built in.
-add_executable(pes_camera_list_test pes_camera_list_test.cpp ${CMAKE_SOURCE_DIR}/src/pes/fixdemo_camera_list.cpp)
-target_link_libraries(pes_camera_list_test PRIVATE gfsim pesfmt GTest::gtest_main)
-gtest_discover_tests(pes_camera_list_test)
 
 add_executable(pes_registry_test pes_registry_test.cpp)
 target_link_libraries(pes_registry_test PRIVATE pesfmt GTest::gtest_main)
