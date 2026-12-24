@@ -3,8 +3,8 @@
 Tags: C = read in the capture, in the instructions (decompile named by address) or seen in a run; INF = inferred; OPEN. Capture:
 `live2/pid1916686/seq28042`, team 721 at home against 749.
 
-**State: unfinished.** Two other teams play in the running match (section 3; that code is in this branch's history, not in the program). The way
-that is to stay, PES's own load with `--home TEAM --away TEAM`, stops while PES takes the old match down (section 4). No picture and no test yet.
+**State:** PES loads the match of two other teams itself (`--home TEAM --away TEAM`), walks them out, kicks off and plays on (section 4, C, 24-12-26). So far
+in the build with the emulator only: the functions the load reaches are not all in the layer.
 
 ## 1. The records of a team and of its men
 
@@ -65,27 +65,29 @@ Step 30 stops the match (`0x1050004`) and nobody starts it again. Run: 743 again
 70 to 290 m, a set piece and a stoppage. Still the old teams' there: the four kits of the frame and the HUD's names.
 The code: `git log -- apps/pes_match_teams.cpp`, first version.
 
-## 4. PES's own load (unfinished)
+## 4. PES's own load
 
 `pes_match STATE IMAGE ROOT --home TEAM --away TEAM` sends `0x1050005` in its first frame, waits until the owner stands in state 0 without a match,
 writes T (`PutTeams`) and gives the owner the command `match_start` (`StartMatch` > `0x141FBFBC0`: state 2). From there everything of section 1 is PES's
 work: state 6 (`0x141FB2980`) calls `0x141FB5120` for both sides, state 8 the rest. The message `0x105001A` (rematch) must not be sent: it sets
 `owner+0xDA`, and the exit then keeps the game plan, kits and names of the old teams.
 
-**Where it stops (C).** Owner state 0x15 step 5, frame 20, the frame never ends: destructor `0x140456980` (reached from the listener `0x140A8EEE0`) >
-`0x1404AB5B0` > packed `0x143F33BB0`; rcx = 0x2CB46130, rsp = 0x2295DB80. After 48,000 blocks the packed code does at `0x15A8934AE`
-`push 0x6F15B05B9D10; jmp 0x6F15B04A7995`. Both lie in the state's copy of `steam_api64.dll` (base 0x6F15B04A0000, 0x11E000 bytes).
-- Ruled out: a wrong translation or a wrong hand-over. With the function wholly in the emulator (`PES_FORGET=143D14000`) it hangs at the same place.
-- PES's code and that DLL alone in an emulator, on the captured memory, run through and return (48,676 blocks).
-- Cause: `apps/pes_match_emulate.cpp` never fetches code outside PES's (`OnUnmapped`, `InCode`), and `Emulate` then tries the same address for ever.
+What a load needs beyond the layer (C unless marked):
 
-**Next step.** Let `OnUnmapped` fetch from the DLL's range too (a module of the state, no model of ours for it), and make `Emulate` stop with the
-address when a fetch fails twice. Then the same run again; what states 0x15 step 6 to 8 do is untested. OpeningWhistle meets the same exit.
+| owner | what it waited for or lacked | here |
+|---|---|---|
+| 8, step 0xA | the crests' loader `menusystem::utility::Symbol`, done when its `+0x2B4` is 5 | its update `0x140E5E570` runs |
+| 0xB, step 3 | the boards' and the stadium's `*.xml`, opened and waited for in the middle of a frame (`0x1414A9730`) | read at once |
+| 0xD | the match's sound banks (`0x141481FD0`); Godot plays the sounds, nobody loads them | answers "not busy" |
+| 0xE | `fox::ph::Daemon` (`0x1437785B0`), gone with the old match | `__wrap_anime` makes it again |
+| 0x10 | the world's first step, a function pointer in `fox::ph::CollisionBroad` (`+0x80`) | `src/pes/guarded/physics.cpp` |
+
+The functions behind the outside check that lie on the way: `src/pes/guarded` (objects, scene settings, match constants, physics).
+
+**Own formations.** At the kick-off of 743 against 757 the 21 men stand on the places of their own teams' plans in the database (section 1), not on
+those of the captured pair; in the scenes before it they stand where the captured pair's rematch has them.
 
 ```bash
 off/emubuild.sh OUT WORKTREE            # the build with the emulator
-PES_FOUND=FILE OUT STATE IMAGE ROOT --home 743 --away 757 > frames.bin   # the owner's states appear on the error output
+PES_FOUND=FILE OUT STATE IMAGE ROOT --home 743 --away 757 --seed 0 > frames.bin   # the owner's states appear on the error output
 ```
-
-Then: the captured pair (the men's setup against section 2), another pair for 3,000 frames with kits and HUD names, one picture, the test of the writer
-(`PutTeams` for 721 and 749 leaves T as captured but for the condition), and `--home`/`--away` in `src/gdext/pes_match.cpp`.
