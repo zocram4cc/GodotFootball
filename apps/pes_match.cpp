@@ -46,6 +46,7 @@
 #include "pes_match_drawing.hpp"
 #include "pes_match_emulate.hpp"
 #include "pes_match_objects.hpp"
+#include "pes_match_light.hpp"
 #include "pes_match_nets.hpp"
 #include "pes_match_popups.hpp"
 #include "pes_match_teams.hpp"
@@ -797,6 +798,7 @@ PesDispatch Known(uint64_t va) {
   if (const auto stand_in = PesStandIn ? PesStandIn(va) : nullptr) return {stand_in};
 #endif
   if (const auto math = NetMath(va)) return {math};
+  if (const auto light = LightService(va)) return {light};
   if (va == kModeController) return {ModeController};
   static const bool own = !std::getenv("PES_SOUND");
   for (uint64_t condition : kUnreadConditions)
@@ -1644,6 +1646,11 @@ int main(int argc, char** argv) {
     ReadFiles();
     const uint32_t alone = 0;
     std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
+    if (const char* dir = std::getenv("PES_LIGHT")) {
+      CallPes(0x1416F0750, {});
+      SolveLight(g_state, dir);
+      return 0;
+    }
     Run(frame);
     frame = whole_frame;
     StepNets(g_state, kFadeStep_s);
