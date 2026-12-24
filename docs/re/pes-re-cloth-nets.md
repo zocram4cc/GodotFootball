@@ -218,7 +218,19 @@ census).
 
 ## 4. Goal net
 
-*(in progress — GoalNetScout)*
+Read 24-12-26 (C = instructions or the captured match).
+
+- **Shader (C):** `pes3dfw_goalnet_tess_velocity.ps`. Discards below alpha 0.1, blends the rest premultiplied; colour = (texture)^2 x the picture on the second
+  UV set x light; light = half-Lambert sun x (1 + 2 sat(1 - sky luminance / 1000)) + sky. The vertex shader rounds each triangle (PN triangles).
+  GF: `godot/shaders/pes_goalnet.gdshader`. Drawn as Blin before, cut at alpha 0.5: from 15 m the averaged threads fell below that and the net was gone.
+- **Picture (C):** `common/goal/sourceimages/x_netPat%02d.png`, number = `SceneGoalnetNodeImpl` `+0x1F0` mod 15 (0x141A32A20); 0 in the captured match. It takes the
+  slot of `goalnet_srm`, whose flat (255, 200, 0) would make a yellow net. GF always lays picture 0.
+- **Points (C):** `SceneGoalnetNodeImpl` (vtable 0x142AA2880) `+0x190` = `GoalnetHandle`, its `+0x88` a vector of 633 `GoalnetClothPoint*` (vtable 0x142A96348):
+  `+0x10` vector of the model corners the point moves (of 3,546), `+0x30` rest place (the model's own, exactly), `+0x50` place now. The captured net hangs 0.12 m
+  lower than the model on average, 0.32 m at most. `draw::GoalNet` of the two goals: `*0x1437F4940`, `*0x1437F4948`.
+- **Movement: OPEN.** The points are the same in five states of `pes_match` taken thousands of frames apart: the cloth step belongs to PES's drawing side,
+  which `pes_match` does not run. Next: the node's update (vtable slots) and what hands it the ball; then the points in the frame, 15 KB for both nets.
+  A replay has its own record, `match::GoalnetFilm` (80 of them).
 
 ---
 
