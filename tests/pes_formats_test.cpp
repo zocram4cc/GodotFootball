@@ -467,6 +467,14 @@ size_t MipBytes(int pf, int w, int h) {
   const int bpp = pf == 0 ? 4 : pf == 1 ? 1 : pf == 12 ? 8 : pf == 13 ? 16 : 4;
   return size_t(w) * h * bpp;
 }
+TEST(PackRules, ATextureForKitZeroIsTheOneOfTheKitWorn) {
+  EXPECT_EQ(pes::WornKitStem("u0757p0", "u0757p2"), "u0757p2");
+  EXPECT_EQ(pes::WornKitStem("patches_u0757p0_a", "u0757p3"), "patches_u0757p3_a");
+  EXPECT_EQ(pes::WornKitStem("u0XXXp0", "u0757g1"), "u0XXXg1");
+  EXPECT_EQ(pes::WornKitStem("u0757p1", "u0757p2"), "u0757p1");
+  EXPECT_EQ(pes::WornKitStem("u0757p0", ""), "u0757p0");
+}
+
 }  // namespace
 
 // Every mip of every official kit texture decodes to its exact size (the

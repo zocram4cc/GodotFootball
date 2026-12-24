@@ -83,6 +83,9 @@ The program computes ahead of the picture as far as the pipe holds, so an order 
 `PES_COACH_LOG=FILE` writes every order with its frame, `PES_COACH_PLAY=FILE` gives such a file's orders again: state and log are the same match. The scene writes
 `user://coach_orders.txt` (`--coach-log FILE`) and plays `--coach-play FILE`. A match is not saved (`PES_SAVE`) while an order is on its way.
 
+Two orders are for the match: `leave` ends it (`0x1050005`, the menus' word; PES then stands without a match) and `match HOME AWAY` loads the next one
+after that, or at once when there is none. They wait while a match is loading.
+
 The frame carries both squads and tactics (`pes::MatchCoach`, `PesMatch.coach()`) for the lists.
 
 ## 6. Keys

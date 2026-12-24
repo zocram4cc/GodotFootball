@@ -354,9 +354,12 @@ bool SoundBank::Open(std::vector<uint8_t> acb, std::vector<uint8_t> awb, std::st
   acb_ = std::move(acb), awb_ = std::move(awb);
   Table header, names, events;
   if (!header.Parse(acb_) || header.rows != 1) return fail("not an acb");
-  if (!names.Parse(header.Data(0, "CueNameTable")) || !cue_.Parse(header.Data(0, "CueTable")) || !wave_.Parse(header.Data(0, "WaveformTable")))
-    return fail("no cue, name or waveform table");
-  // A bank need not have all of these.
+  if (!names.Parse(header.Data(0, "CueNameTable")) || !cue_.Parse(header.Data(0, "CueTable")))
+    return fail("no cue or name table");
+  // A bank need not have all of these. PES's SE_Cheers_CM_Special_* have cues and sequence commands, but no track and no waveform: they are silent.
+  uint8_t type = 0;
+  const uint8_t* waves = header.Value(0, "WaveformTable", &type);
+  if (!wave_.Parse(header.Data(0, "WaveformTable")) && waves && Be(waves + 4, 4)) return fail("a bad waveform table");
   synth_.Parse(header.Data(0, "SynthTable"));
   sequence_.Parse(header.Data(0, "SequenceTable"));
   track_.Parse(header.Data(0, "TrackTable"));

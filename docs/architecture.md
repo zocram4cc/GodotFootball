@@ -80,11 +80,15 @@ state again. 600 frames played after loading equalled the unbroken run.
 
 A saved state also has `heap.txt`.
 
-**What this means for other users:** a match is not built from your game files. It continues a match that was running in a PES on the capturing
-machine, with those teams, that stadium, at that moment. Taking a capture needs PES under Wine with sider (a PES add-on loader) and the tools in
-[tools/dev/rendezvous](../tools/dev/rendezvous/README.md); the hook for the frame function is not in `hook_plan.py`'s list, `start.txt` is written by
-hand, and none of this has been done on a second machine. Starting a match through PES's own loading is the open work that removes the capture
-([ports/pes-port-MatchLife.md](ports/pes-port-MatchLife.md)).
+**A match of any two teams.** `pes_match STATE_DIR IMAGE PES_ROOT --home TEAM --away TEAM` lets PES take down the match the state holds, then loads
+the two teams of your install and plays from the walk-out on; the numbers are PES's team numbers. `--seed N` repeats a match: without it PES's
+random numbers start from the computer's clock. A state in which no match runs loads at once. Make one with
+`PES_SAVE="90 DIR"` in the environment, from a state whose `start.txt` has the line `post 1 1050005` ("leave the match"); 90 is the frame after which
+it is saved. What is known of the way there: [ports/pes-port-KickOff.md](ports/pes-port-KickOff.md), [ports/pes-port-AnyTeams.md](ports/pes-port-AnyTeams.md).
+
+**What this means for other users:** you still need one capture of your own PES with a match in it, taken under Wine with sider (a PES add-on
+loader) and the tools in [tools/dev/rendezvous](../tools/dev/rendezvous/README.md); the hook for the frame function is not in `hook_plan.py`'s list, `start.txt`
+is written by hand, and none of this has been done on a second machine. It holds PES itself, started and with its database read; the match in it is not used.
 
 ## The frame record
 
@@ -104,7 +108,7 @@ the stadium number; both squads and tactics; debug values. It is a plain struct 
 the extension's `PesLibrary`, then each tick calls `PesMatch.step()` and draws. HUD and overlay: `godot/match/hud/`. Sound: `godot/match/audio/`.
 
 Arguments after `--`: `--pes21-root DIR --pes-state DIR` (required), `--pes-image FILE` (default `$PES_EXE`), `--pes-program FILE`,
-`--home-kit N`, `--away-kit N`, `--edit-save FILE`, `--ball ID`, `--stadium N` (PES's scene cameras stand wrong in another stadium), `--follow MAN`,
+`--home TEAM --away TEAM`, `--seed N`, `--home-kit N`, `--away-kit N`, `--edit-save FILE`, `--ball ID`, `--stadium N` (PES's scene cameras stand wrong in another stadium), `--follow MAN`,
 `--debug`.
 
 The older simulation has its own extension class (`GfMatch`) and scene (`match.tscn`); neither takes part here.

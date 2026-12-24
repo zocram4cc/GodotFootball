@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://match/pes_match.gd" id="1"]
 [ext_resource type="Shader" path="res://shaders/pes_sky.gdshader" id="2"]
 [ext_resource type="Script" path="res://post/pes_post_effect.gd" id="3"]
+[ext_resource type="Script" path="res://post/pes_ssao_effect.gd" id="ssao"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("2")
@@ -22,8 +23,11 @@ fog_aerial_perspective = 1.0
 [sub_resource type="CompositorEffect" id="CompositorEffect_post"]
 script = ExtResource("3")
 
+[sub_resource type="CompositorEffect" id="CompositorEffect_ssao"]
+script = ExtResource("ssao")
+
 [sub_resource type="Compositor" id="Compositor_post"]
-compositor_effects = [SubResource("CompositorEffect_post")]
+compositor_effects = [SubResource("CompositorEffect_ssao"), SubResource("CompositorEffect_post")]
 
 [node name="Match" type="Node3D"]
 script = ExtResource("1")

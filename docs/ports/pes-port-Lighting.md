@@ -30,8 +30,12 @@ The old formula, `sunLux` x pi x `skyColorSunScale`, is the sun of the sky pictu
 
 ## Exposure
 
-At the captured moment (stadium 33, PES's camera, first frame) GF's metered luminance is 191.5, PES's 193.7 (0.1422 at EV -10.41): GF would
-settle at EV -10.39. One moment only. The law is slow near its target, in PES as in GF, so single frames can differ by some tenths of an EV.
+At the captured moment (stadium 33, PES's camera) PES's metered luminance is 193.7 (0.1422 at EV -10.41), so PES had settled: the law rests at
+0.18 x 2^-0.33 = 0.143. GF meters 213 to 219 there and settles at EV -10.50, with the occlusion below at -10.48. An earlier reading of 191.5 was taken in GF's first frames, in which the
+unfinished reflection probe kept the sky light off the pitch.
+
+**The probes** (`.rpd`) give reflections alone. Godot's also put their own diffuse light in place of the sky's inside their box, from about the eighth
+frame on: 227 to the meter, EV -10.55, a pitch that brightened at once. PES's diffuse sky light is `SH_SphereMap`; the probes' ambient is off now.
 
 ## Measured (linear, same cameras as `pes-port-MatchGround.md`, stands full, 240 frames, so settled)
 
@@ -49,12 +53,41 @@ settle at EV -10.39. One moment only. The law is slow near its target, in PES as
   GF does not draw those, so the exposure closes.
 - On stadium 29 GF has the whole view in the end stand's shade. Whether PES's frame has it too cannot be seen in the picture.
 
+Measured again 24-12-26, same cameras, before and after the probes' ambient went off: stadium 29 grass G 0.095, 0.105; stadium 21 0.122, 0.120.
+
+- **Stadium 33:** GF's scene is still 10 to 13 % brighter to the meter than PES's, so the picture is 6 % darker. Grass there about 0.075 0.122 0.010. The
+  hills and the water, all lit, give a third of the metered light. OPEN: which part is too bright. Ruled out: the occlusion (a sixth of the gap at most),
+  unlit materials, the men's materials of 23-12-26, the shadow flags. Its ad pack is empty, so no boards are missing there.
+  By parts, to the meter, of 215 (occlusion on; men in view): the pitch 123, hills, water and men 75; by light: sky 121, sun 93; gloss and reflections of the scenery 0.
+- **The shade on stadium 21** is warmer in PES than ours: R/G 0.45 against 0.37, 0.49 of the lit grass against 0.36. About an eighth of the sun in the shade
+  gives both (INF, from the numbers). It would brighten the meter, so it is not what is wrong on stadium 33.
+- **Boards.** Two sets. (1) `common/ad/#Win/ad_stNNN_<kind>`, the stadium's own: not drawn; for stadium 33 all are empty packs, stadium 21 has none.
+  (2) The hoardings, `common/bill/<set>/#Win/<set>`: drawn. Which set: `common/bg/model/bg/bill/config/config.xml`, the first line that fits stadium and home
+  team (stadium 29: `4cc`; C, the captured match on stadium 33 has the 50 models of `4cc` loaded too). INF: `teamexclusion` is not followed.
+  `pes3DFW_Constant_SRGB_Bill` (C): picture x SelfColor x intensity x the G of `bill_wrap_00` x exposure. Picture: piece `..._left03_02` takes entry 2 of side
+  2 in the pack's `bill_anime.json`, its first picture; OPEN: PES changes them every 22 s. Intensity: the light rig's `modelIntensityBillNormal` (1,000 by day).
+  INF, since the model's own 25,000 would burn out. Against PES's pictures (linear mean of one stretch, other adverts): stadium 29 0.18 to 0.17, stadium 21
+  0.14 to 0.07: OPEN why.
+
+## Occlusion (`godot/post/pes_ssao.glsl`, `pes_ssao_effect.gd`)
+
+`SSAO_Noise_HighQuality`, `SSAO_BlurX`, `SSAO_BlurY` (C, instructions). It multiplies the whole lit picture before the transparent meshes.
+
+- Three rings of 12 samples with radii R/2, R and 2R, at least 8 pixels wide; R = 0.2 m, growing to 3 m from 35 to 135 m away. A sample counts
+  sat(cos to the normal - bias) x (1 - d^2 / r^2). Result: (1 - intensity x sum / 12)^contrast, at least 0.3.
+- Radius 0.2, bias 0.03, intensity 2, contrast 0.4: `PluginAmbientObscuranceSSAO` (vtable 0x142A03B70) `+0x78` of the captured match (C).
+- INF: that PES runs the high quality of its four; that the 32 at `+0x8C` is the blur's depth weight; the pixel scale cb5[10].x (half the picture's
+  height x the projection's [1][1]). APPROX: solid unlit meshes are shaded too, PES draws them later.
+- Its reach is a hand's breadth: contact under the feet, folds, arms on the body. An open pitch stays as it is.
+
 ## Shadows
 
 - **Edge.** PES's filter is 8 taps within two texels, or the precomputed map (`SSLighting_Sun_PrecomputeShadow`); neither widens with distance, and the
   disk of the sun row, cb3[1].w, is 0 in the capture. GF had given the sun a 2 degree disk.
 - **Who casts.** The first two bytes of an fmdl mesh record are flags. Read off 38,000 meshes of the install: shadow bit 0x01 is on painted shadows, eye
   occlusion, head shells and sky boxes, so it means "casts none"; alpha bit 0x20 two-sided, 0x80 alpha test, 0x10 blended.
+  Confirmed on PES's own pictures of stadium 21: the white referees (packs `k992x`, all meshes `01`) stand in the sun without a shadow, the men beside
+  them have one. So most men of team 757 rightly cast none: their bodies are `05`, the outlines and antiblur layers `01`.
 - Stands are one-sided and still stop the sun from behind. Inferred: drawn so, GF's shadow on stadium 21 is PES's solid band; otherwise it has holes.
 
 ## Unlit materials (`fox3DFW_*_NDR`)
@@ -79,7 +112,7 @@ frame shows; GF had put them on the nearest joint.
 
 1. **Shade is too dark**: 0.36 of the lit grass, PES 0.49. The sun and sky values alone give 0.42. Not explained. Next: the floor cb3[7].x (0.25 in the
    capture), which the sun pass applies to its specular only, and light bounced from the stands.
-2. **Occlusion** (t13) multiplies the whole sum in PES; GF has none. Next: decode the SSAO passes.
+2. **Occlusion**: done, see below. Left out: PES's 2x2 filter in the noise pass, and `SSAO_TemporalAA`.
 3. **The sky where the sun is down** (19 rigs at latitude 45, longitude 90): PES gives the sky only `moonLux`, GF a full sun. Done alone, that would turn
    the sky black wherever the stadium brings no sky of its own, because GF does not draw PES's sky dome. Next: draw `sky_dome.fmdl`, then correct it.
 4. **Ad boards** are not drawn; see stadium 21 above.

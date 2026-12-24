@@ -107,6 +107,8 @@ LightSettings ReadSettings(const Fox2Entity& e) {
   s.saoBias = Num(e, "saoBias", 0);
   s.saoIntensity = Num(e, "saoIntensity", 0);
   s.saoContrast = Num(e, "saoContrast", 0);
+  s.overrideModelIntensity = Flag(e, "overrideModelIntensity");
+  s.modelIntensityBillNormal = Num(e, "modelIntensityBillNormal", 0);
   return s;
 }
 
@@ -218,6 +220,10 @@ LightSettings MergeLightSettings(const LightSettings& base, const LightSettings&
     m.objFogHeightAmpMaxHeight = span.objFogHeightAmpMaxHeight;
     m.objFogRgbAmp = span.objFogRgbAmp;
     m.objFogRgbAmpFuncScale = span.objFogRgbAmpFuncScale;
+  }
+  if (span.overrideModelIntensity) {
+    m.overrideModelIntensity = true;
+    m.modelIntensityBillNormal = span.modelIntensityBillNormal;
   }
   if (span.overrideAmbientObscurance) {
     m.overrideAmbientObscurance = true;

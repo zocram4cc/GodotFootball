@@ -45,6 +45,9 @@ void FitEyes(Fmdl& eyes, const FaceDiff& diff, std::span<const SklBone> faceSkel
 // The common mouth or the pack's own oral.fmdl.
 void FitMouth(Fmdl& mouth, const FaceDiff& diff);
 
+// A texture named for a team's kit 0 ("body_u0757p0") stands for the one of the kit its man wears ("body_u0757p2" with the kit file "u0757p2").
+std::string WornKitStem(const std::string& stem, const std::string& kitFile);
+
 // VFS path of an fmdl texture, or "" if none: the stored directory mapped into
 // the VFS (/Assets/pes16/ -> Asset/, + #windx11/, .ftex), then the face pack's
 // own sourceimages. Nothing else: a missing directory leaves the texture unbound,
@@ -53,11 +56,14 @@ class TextureResolver {
  public:
   TextureResolver(const PesVfs& vfs, std::string faceFolder) : vfs_(vfs), faceFolder_(std::move(faceFolder)) {}
   TextureResolver(const PesVfs& vfs, int faceId) : TextureResolver(vfs, PlayerFaceFolder(faceId)) {}
-  std::string Resolve(const FmdlTexture& texture);
+  void WearKit(std::string kitFile) { kitFile_ = std::move(kitFile); }
+  std::string Resolve(const FmdlTexture& texture) const;
 
  private:
   const PesVfs& vfs_;
-  std::string faceFolder_;
+  std::string faceFolder_, kitFile_;
+
+  std::string Find(const std::string& directory, const std::string& stem) const;
 };
 
 }  // namespace pes

@@ -153,3 +153,34 @@ PES_GUARDED(141A0DA60) {
     header += 0x10;
   }
 }
+
+// BillConfigImpl (the advertising boards, 0x100 bytes, constructor 0x141A0B7E0): how many bytes its writer 0x15B131AB0 writes, which runs: 0xA0 bytes, for
+// each entry of the list at +0x98 (0x18 bytes, its text at +0x10) a place of 0x10 bytes and the text; then one, two and one places of 8 bytes, each group
+// followed by its texts (+0x08; +0x10 and +0x18; +0x00), an empty one left out; last the text at +0x28.
+PES_GUARDED(141A0C290) {
+  constexpr uint64_t kHeaderBytes = 0xA0, kPlaces = 4, kListEntryBytes = 0x18;
+  const uint64_t boards = s.gpr[RCX];
+  const auto length = [](uint64_t text) { return At<uint64_t>(At<uint64_t>(text) + 8); };
+  uint64_t bytes = kHeaderBytes + kPlaces * 8;
+  for (uint64_t entry = At<uint64_t>(boards + 0x98); entry != At<uint64_t>(boards + 0xA0); entry += kListEntryBytes) bytes += 0x10 + length(entry + 0x10) + 1;
+  for (const uint64_t text : {0x08, 0x10, 0x18, 0x00})
+    if (const uint64_t n = length(boards + text)) bytes += n + 1;
+  s.gpr[RAX] = bytes + length(boards + 0x28) + 1;
+}
+// The boards' images in memory (+0xC8: three sizes at +0xD0, three blocks at +0xE0, as 0x141A0CAB0 fills them), handed out by address: block, size, block,
+// size, block, size; the third counts words of 8 bytes. 0x1419F7200 copies them behind the settings when there are any.
+PES_GUARDED(141A0BEA0) {
+  const uint64_t boards = s.gpr[RCX], stack = s.gpr[RSP];
+  const uint64_t to[3][2] = {{s.gpr[RDX], s.gpr[R8]}, {s.gpr[R9], At<uint64_t>(stack + 0x28)}, {At<uint64_t>(stack + 0x30), At<uint64_t>(stack + 0x38)}};
+  uint32_t any = 0;
+  for (uint64_t i = 0; i < 3; ++i) {
+    At<uint64_t>(to[i][0]) = At<uint64_t>(boards + 0xE0 + i * 8);
+    any |= At<uint32_t>(to[i][1]) = At<uint32_t>(boards + 0xD0 + i * 4);
+  }
+  s.gpr[RAX] = any != 0;
+}
+// How many entries the list at +0x98 has: SceneBillNodeImpl (0x141A25050) asks before it takes them one by one (0x141A0C370).
+PES_GUARDED(141A0BE60) { s.gpr[RAX] = (At<uint64_t>(Target(s) + 0xA0) - At<uint64_t>(Target(s) + 0x98)) / 0x18; }
+// The two words the reader 0x141A0CCD0 fills last, -1 as made. INF: which is which goes by the order the node takes them in.
+PES_GUARDED(141A0BE40) { GetWord(s, 0xF8); }
+PES_GUARDED(141A0BE30) { GetWord(s, 0xFC); }

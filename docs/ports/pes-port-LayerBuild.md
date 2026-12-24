@@ -1,6 +1,6 @@
 # The library of a whole PES frame, from one command
 
-`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (69,896 on 24-12-26),
+`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (70,719 on 24-12-26),
 translated to C++ from the user's own image and compiled. The library and the C++ hold constants of that image: they stay in a build directory.
 
 ```
@@ -81,6 +81,9 @@ the 1,459 functions of the first new match they lead to 743 more, then 978, 1,70
 A call to a function outside the list would be written without its return address, and a match that grew one there would run on with a shifted
 stack. The build refuses such a list and names the function (`outside_calls`). Calls inside the packer's decoys, whose targets are no code, stay aborts.
 
+Give it only files of runs that ended well. Once a run goes astray the emulator walks through decoys and names every one: with the files of ten
+crashed runs the list grew by 12,367 functions, with those of the three good runs after them by 117.
+
 ## Code by hand in the place of PES's
 
 `src/pes/ball_flight` is the first subsystem written by hand to be read and changed. Its 3 entry points take the place of 22 functions: the 3, and
@@ -141,6 +144,34 @@ the service's object is not one, and the run ended in 0x1415A73E4. This caller n
 
 Checked: `pes_match` without the emulator, 7,500 frames from the rematch state, 1,135 of them after the kick-off's state is through (frame 6513): the
 same bytes as the emulating build linked with the older layer, except `frame_ms` and the commit. 39 s, against 44 s with the emulator running what
-was missing. Not checked: a load with two other teams; it goes on past what these addresses cover.
+was missing. With two other teams (`--home 743 --away 757`) nothing is missing up to owner state 0xB step 3, where the development build waits as well (the
+advertising boards); 131 functions more were needed for that.
 
 `tools/dev/compare_frames.cpp` compares two recordings part by part.
+
+### To the final whistle
+
+`pes_match` without the emulator, from the kick-off of the new match: both halves, six goals and their replays, 3:3 at the whistle (62,381 frames, about 11
+minutes), no function missing, no stop. Another match, saved shortly before its end at 2:4, ends in owner state 0x11 and stays there, as nobody is there to
+leave it (`0x1050005`).
+
+A draw here goes straight to the shoot-out (period 9, owner state 0x14): PES asks for the kickers with `0x105002B` and goes on at `0x105002F`, which
+`pes_match` answers. From a state shortly before that whistle the release build plays the shoot-out to its end (11,358 frames, the same as the development
+build) and stops in owner state 0x11.
+
+Two other teams from the state without a match (743 against 757, seed 0), release build: both halves to the whistle, 1:1. The 51,157 frames up to
+the shoot-out's question are those of the development build with the older layer, except `frame_ms` and the commit; that build was one from before the
+question was answered, and waits there. 721 against 749 kicks off and plays.
+
+## One match after another, 24-12-26
+
+The orders `leave` and `match HOME AWAY` (`pes-port-CoachMode.md` 5) take the match down and load the next. Two things stood in the way, both only after a
+match that PES had loaded itself:
+
+- A crash in state 0x15 step 8 (`0x1403AD440`). Strings of the match's sounds come from the pool entries `pes_match` answers from its own heap, and are given
+  back at `0x14038E6F0`, PES's allocator, whose cache of free blocks then held blocks of ours. That entry now returns them to the heap they are from.
+- No frames of the second match. The ball was looked for by its type in the 0x400 bytes behind the match's camera listener, and lay there only as a neighbour
+  on the heap. It is in the object the listener points to at `+0x40`, at `+0x118` (seen in the captured match and in two loaded ones).
+
+OPEN: with the match of a capture taken down (`states/final`) the next load waits in state 0xB step 3; from the state without a match, or after a match that
+PES loaded, it does not.
