@@ -10,6 +10,7 @@
 #include <cstdlib>
 
 #include "onthepitch/pescontact.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -639,13 +640,7 @@ TEST(PesContactPlayback, RatesByBalance) {
 }
 
 TEST(PesContactInstall, TheInstallCarriesTheGamesOwnThresholds) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto k = pes::LoadContactConstants(*exe, vfs, &err);
   ASSERT_TRUE(k.has_value()) << err;
   for (int t = 0; t < 6; ++t) EXPECT_LT(k->dS_m[t], k->dF_m[t]) << t;

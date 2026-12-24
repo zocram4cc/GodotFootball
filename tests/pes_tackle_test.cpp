@@ -10,6 +10,7 @@
 
 #include "onthepitch/pestackle.hpp"
 #include "pes/anim_names.hpp"
+#include "pes_install.hpp"
 
 namespace {
 
@@ -423,13 +424,7 @@ TEST(PesTackle, ChooseTackleTightensTheWindowForALiftedBall) {
 // The install: the per-kind groups are read out of the user's exe and every
 // entry's row resolves to a tacklefoot clip in the user's Animetable.
 TEST(PesTackleInstall, TheUsersGroupsResolveToTheTacklefootFamily) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto k = pes::LoadTackleConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   auto t = pes::LoadAnimetable(*exe, vfs, &err);
@@ -482,11 +477,7 @@ TEST(PesTackleInstall, TheUsersGroupsResolveToTheTacklefootFamily) {
 // The install fact that bounds the port: the readiness mask's own constants
 // and the default sub-kind, so a different exe fails instead of guessing.
 TEST(PesTackleInstall, TheUsersReadinessConstantsAndDefault) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadTackleConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;
   EXPECT_FLOAT_EQ(k->opposedBody_m, 5.0f);

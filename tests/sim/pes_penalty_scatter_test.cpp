@@ -13,6 +13,7 @@
 #include "onthepitch/pespenaltyscatter.hpp"
 #include "onthepitch/pesrandom.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -158,11 +159,7 @@ TEST(PesPenaltyScatter, TheHeightIsClampedAtZeroAndTheLateralIsNot) {
 
 // The install's own bytes: the loader reads the stock values.
 TEST(PesPenaltyScatter, TheInstallCarriesTheStockValues) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
 
   const auto k = pes::LoadPenaltyScatterConstants(*exe, &err);
   ASSERT_TRUE(k.has_value()) << err;

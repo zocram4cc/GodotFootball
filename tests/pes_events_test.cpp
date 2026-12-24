@@ -13,6 +13,7 @@
 #include "onthepitch/pesworldrecord.hpp"
 #include "pes_state.hpp"
 #include "translated.hpp"
+#include "pes_install.hpp"
 
 namespace {
 // The store is a view over an image (the world window's event region in the match); a test owns one on the heap (1.5 MB).
@@ -162,11 +163,7 @@ TEST(PesEventRingTable, ReadsFiftySixRingsFromTheExe) {
 // The install's own table (the OBS values, docs/re/pes-re-possession-latch.md
 // §24). Skipped without PES21_ROOT.
 TEST(PesEventRingTable, TheInstallRoutesTheKindsItRoutes) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto table = pes::LoadEventRingTable(*exe, &err);
   ASSERT_TRUE(table) << err;
   EXPECT_EQ(table->RingOf(7), 0);

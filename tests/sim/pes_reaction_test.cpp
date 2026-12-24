@@ -11,6 +11,7 @@
 
 #include "onthepitch/pesreaction.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -263,11 +264,7 @@ TEST(PesReaction, EntryAdmitsOnlySlotsZeroToTwentyOne) {
 
 // The install's constants, read from the exe's .rdata at the VAs the header cites.
 TEST(PesReactionInstall, LoadsTheInstallConstants) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the early branch constants come from the install";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set: the early branch constants come from the install");
   auto loaded = pes::LoadEarlyReactionConstants(*exe, &err);
   ASSERT_TRUE(loaded.has_value()) << err;
   const pes::EarlyReactionConstants want = Constants();

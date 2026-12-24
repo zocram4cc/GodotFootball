@@ -8,6 +8,7 @@
 
 #include "gametypes.hpp"
 #include "onthepitch/pesteamconcepts.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -486,13 +487,7 @@ TEST(PesSideCounter, EndsWhenTheRunIsOverOrStale) {
 }
 
 TEST(PesTeamConceptsInstall, LoadsRelations) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT unset");
   auto k = pes::LoadTeamConceptConstants(*exe, vfs, &err);
   ASSERT_TRUE(k) << err;
   for (int v : k->defaultSliders) {

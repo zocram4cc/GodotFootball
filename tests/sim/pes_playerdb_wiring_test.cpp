@@ -27,6 +27,7 @@
 #include "rig/rig.hpp"
 #include "simcontext.hpp"
 #include "utils/database.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -150,11 +151,7 @@ TEST(PlayerDatabaseWiring, AFixturePlayerWhoseIdHasARecordStillTakesTheFallback)
 // The same rule on the install's own Player.bin: a fixture player whose id is a record the install holds still takes the
 // fallback. The record is chosen at run time, and only one whose traits differ from the fallback can tell the two apart.
 TEST(PlayerDatabaseWiring, AFixturePlayerWhoseIdIsAnInstallRecordStillTakesTheFallback) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL_VFS("PES21_ROOT not set");
   auto blob = vfs.Read(pes::kPlayerDatabasePath, &err);
   ASSERT_TRUE(blob.has_value()) << err;
   auto playerDb = pes::PlayerDatabase::Parse(*blob, &err);

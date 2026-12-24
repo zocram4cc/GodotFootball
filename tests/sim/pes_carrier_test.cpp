@@ -16,6 +16,7 @@
 #include "gametypes.hpp"
 #include "onthepitch/pescarrier.hpp"
 #include "onthepitch/pesdodge.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -328,11 +329,7 @@ TEST(PesCarrierDifficulty, ComponentsAndTheLowPassMultiplier) {
 // The turn term ramps from the install's floor (60) to its top (130). The loader fills the top but not a
 // span, so the ramp used to divide by zero and saturate every turn past the floor to the full 1.5.
 TEST(PesCarrierInstall, TheTurnTermRampsFromTheFloorToTheTop) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadCarrierConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   ASSERT_FLOAT_EQ(k->turnTop_deg - k->turnSpan_deg, 60.0f);
@@ -346,11 +343,7 @@ TEST(PesCarrierInstall, TheTurnTermRampsFromTheFloorToTheTop) {
 // PES's g(LowPass) between 80 and 99 is (LP - 99) / -19 (raw asm 0x1421174F0: SUBSS XMM6,[0x142596E6C..99]
 // then DIVSS XMM6,[0x1425C80E0] = -19.0), so a mid-range passer's multiplier lies between the two ends.
 TEST(PesCarrierDifficulty, TheLowPassMultiplierSitsBetweenItsEndsWithTheInstallSign) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset: the Low Pass span is the install's own constant";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset: the Low Pass span is the install's own constant");
   auto loaded = pes::LoadCarrierConstants(*exe, &err);
   ASSERT_TRUE(loaded.has_value()) << err;
   // A 190-degree turn saturates the turn term at its full weight; no speed, no ball height.
@@ -728,11 +721,7 @@ TEST(PesCarrierThreat, ReachGateAndKeeperDoubling) {
 // --- the install: read the constants out of the user's own exe ---
 
 TEST(PesCarrierInstall, TheZonesAndLaddersAreTheGamesOwn) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadCarrierConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   // Relations, not the game's numbers (no PES tables in tests). Read, not left at zero:
@@ -1077,11 +1066,7 @@ TEST(PesCarrierCross, ACenteringBallNeedsTheCarryBearing) {
 class InstalledTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    const char* root = std::getenv("PES21_ROOT");
-    if (!root) GTEST_SKIP() << "PES21_ROOT unset: the unit runs the lane core, whose table is in the install";
-    std::string err;
-    auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-    ASSERT_TRUE(exe.has_value()) << err;
+    REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset: the unit runs the lane core, whose table is in the install");
     auto loaded = pes::LoadCarrierConstants(*exe, &err);
     ASSERT_TRUE(loaded.has_value()) << err;
     k_ = *loaded;
@@ -1857,11 +1842,7 @@ TEST(PesCarrierBearing, ACarrierFacingTheGoalHeAttacksReadsZeroDegreesOffTheAim)
 // --- the stock team level (G3's input): class x 100, from the install ---
 
 TEST(PesCarrierInstall, TheStockTeamLevelIsAClassScaledByAHundred) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadCarrierConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   // 0x140A602B0 stores clamp(class x 100, 0, 700) with class = the masked global (0x14810F4E0 ^ the
@@ -2008,11 +1989,7 @@ TEST(ReceiverStatus, TheLineStartsAtHalfwayAndFollowsTheAttackDirection) {
 }
 
 TEST(ReceiverStatusInstall, TheOffsideFramesAndTheAnimeWordsAreTheInstallsValues) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadCarrierConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   // int(54 x 0.30) = 16 frames.
@@ -2148,11 +2125,7 @@ TEST(CarrierRecordB, TheIntoSpaceTargetTurnsFromTheAttackAngleByTheNearestOppone
 // 0x1421226C0 passes 0 as the lane call's frame count (0x142122D00 stores ESI = 0), so lane 1 scans the present
 // positions. The opponent 9 m up the lane runs at the origin, 1.2 m a frame: 3 m in by the mate's slot frame (5).
 TEST_F(BackSpaceUnitTest, TheLaneOneScansThePresentPositionsNotTheMatesSlotFrame) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset: the lane constants come from the install";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset: the lane constants come from the install");
   auto lk = pes::lane::LoadLaneConstants(*exe, &err);
   ASSERT_TRUE(lk) << err;
   k_.lane = *lk;

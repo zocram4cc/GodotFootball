@@ -16,6 +16,7 @@
 #include "onthepitch/peskickerror.hpp"
 #include "onthepitch/pesrandom.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -228,11 +229,7 @@ TEST(PesKickErrorOracle, SoftMinOnPesArgumentsGivesPesResult) {
 }
 
 TEST(PesKickErrorInstall, LoadsFromTheExe) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadKickErrorConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   // The curve is continuous at both joints.

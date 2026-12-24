@@ -8,6 +8,7 @@
 
 #include "onthepitch/pesrandom.hpp"
 #include "onthepitch/pesstrategy.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -188,11 +189,7 @@ TEST(PesStrategy, SetupStrengthIsTheMeanOverallOnTheRatingScale) {
 }
 
 TEST(PesStrategyInstall, LoadsTheDrawLiteralsFromTheExe) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadStrategyConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   EXPECT_GT(k->strengthMargin, 0.0f);

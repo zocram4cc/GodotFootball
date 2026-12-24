@@ -17,6 +17,7 @@
 #include "rig/rig_names.hpp"
 #include "onthepitch/player/humanoid/animcollection.hpp"
 #include "utils/animation.hpp"
+#include "../pes_install.hpp"
 
 using namespace blunted;
 
@@ -81,13 +82,7 @@ TEST(PesClips, ConvertsVerbatimOntoTheEngineBasis) {
 }
 
 TEST(PesClipsInstall, EveryDodgeClipConvertsAndLoads) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto rig = pesrig::BuildRig(vfs, &err);
   ASSERT_TRUE(rig.has_value()) << err;
   auto clips = pes::LoadPesClips(*exe, vfs, &err);
@@ -119,13 +114,7 @@ TEST(PesClipsInstall, EveryDodgeClipConvertsAndLoads) {
 }
 
 TEST(PesClipsInstall, EveryTackleClipConvertsAndLoads) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto rig = pesrig::BuildRig(vfs, &err);
   ASSERT_TRUE(rig.has_value()) << err;
   auto clips = pes::LoadPesClips(*exe, vfs, &err);
@@ -153,13 +142,7 @@ TEST(PesClipsInstall, EveryTackleClipConvertsAndLoads) {
 }
 
 TEST(PesClipsInstall, ASpecialQueryNamesExactlyOneTackleClip) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto rig = pesrig::BuildRig(vfs, &err);
   ASSERT_TRUE(rig.has_value()) << err;
   auto clips = pes::LoadPesClips(*exe, vfs, &err);
@@ -188,13 +171,7 @@ TEST(PesClipsInstall, ASpecialQueryNamesExactlyOneTackleClip) {
 // They are loaded in the locomotion family as special clips, so the locomotion special query finds them: the load is not
 // the cause of their refusals (the body's dodge clip is; PlayIssuedClip's first gate).
 TEST(PesClipsInstall, TheStandbyMotionsAreInTheLocomotionSpecialSet) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto rig = pesrig::BuildRig(vfs, &err);
   ASSERT_TRUE(rig.has_value()) << err;
   auto clips = pes::LoadPesClips(*exe, vfs, &err);
@@ -216,13 +193,7 @@ TEST(PesClipsInstall, TheStandbyMotionsAreInTheLocomotionSpecialSet) {
 // idle_0_3_run_045_mirror plays. A mirrored clip must mirror the root travel on
 // the lateral axis only: same forward (engine -Y) travel, negated sideways (X).
 TEST(PesClipsInstall, AMirroredLocomotionClipMirrorsRootTravelSideways) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto rig = pesrig::BuildRig(vfs, &err);
   ASSERT_TRUE(rig.has_value()) << err;
   auto clips = pes::LoadPesClips(*exe, vfs, &err);
@@ -307,13 +278,7 @@ TEST(PesClips, LocomotionIsPlayedAsPesPicksItAndIsNeverAChallenge) {
 // The Trap action's kind-0 chain commits a motion number picked from an Animetable cell. Every motion any cell names must be loaded
 // in the trap family exactly once, or the chain could commit a clip the engine cannot play.
 TEST(PesClipsInstall, TheTrapFamilyHoldsEveryMotionAnAnimetableCellNames) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto table = pes::LoadAnimetable(*exe, vfs, &err);
   ASSERT_TRUE(table.has_value()) << err;
   auto clips = pes::LoadPesClips(*exe, vfs, &err);
@@ -342,13 +307,7 @@ TEST(PesTouch, AGaniHitFrameIsTheEngineFrameItLandsOn) {
 
 // Clip 1351 is gkcatch_b00_0_0_y00. Its first HitData record is the install's contact frame.
 TEST(PesTouchInstall, TheTrapClipTouchesAtItsHitFrame) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto mbinfo = pes::LoadMbinfo(vfs, *exe, &err);
   ASSERT_TRUE(mbinfo.has_value()) << err;
   const auto& hits = mbinfo->Hits(1351);
@@ -415,13 +374,7 @@ void ExpectSameKeys(Animation& got, Animation& want, const std::string& what) {
 }  // namespace
 
 TEST(PesClipsInstall, ReleasedClipsHoldLessHeapThanTheirKeys) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto rig = pesrig::BuildRig(vfs, &err);
   ASSERT_TRUE(rig.has_value()) << err;
   auto all = pes::LoadPesClips(*exe, vfs, &err);
@@ -451,13 +404,7 @@ TEST(PesClipsInstall, ReleasedClipsHoldLessHeapThanTheirKeys) {
 }
 
 TEST(PesClipsInstall, RebuiltKeysEqualAFreshLoadOfTheMotion) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto rig = pesrig::BuildRig(vfs, &err);
   ASSERT_TRUE(rig.has_value()) << err;
   auto all = pes::LoadPesClips(*exe, vfs, &err);
@@ -493,13 +440,7 @@ TEST(PesClipsInstall, RebuiltKeysEqualAFreshLoadOfTheMotion) {
 }
 
 TEST(PesClipsInstall, RebuiltKeysDoNotDependOnAccessOrder) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
-  pes::PesVfs vfs;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto rig = pesrig::BuildRig(vfs, &err);
   ASSERT_TRUE(rig.has_value()) << err;
   auto all = pes::LoadPesClips(*exe, vfs, &err);

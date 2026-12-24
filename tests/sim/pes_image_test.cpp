@@ -23,6 +23,7 @@
 #include "pes_match_constants.hpp"
 #include "rig/rig.hpp"
 #include "simcontext.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -389,11 +390,7 @@ TEST(PesPlanHeading, ModeTwoAimsAcrossThePitchAndLeansWithTheCarriersDepth) {
 // --- the install: read the constants out of the user's own exe ---
 
 TEST(PesImageInstall, TheCurveShotAndRatchetConstantsAreTheGamesOwn) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadCarrierConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   // The two base terms are different instructions with the same immediate.

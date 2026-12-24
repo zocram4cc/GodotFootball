@@ -27,6 +27,7 @@
 #include "pes/exe.hpp"
 #include "pes/vfs.hpp"
 #include "simcontext.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -223,13 +224,7 @@ TEST(PesClockInMatch, ClockConstantsAreExeDerived) {
   EXPECT_THROW(Match(new MatchData(HOME_TEAM, AWAY_TEAM), setup, Properties()),
                std::runtime_error);
 
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto c = pes::LoadPesClockConstants(*exe, &err);
   ASSERT_TRUE(c) << err;
   setup.pesClockConstants = &*c;
@@ -275,13 +270,7 @@ TEST(PesBallInMatch, BallConstantsAreRequiredAndInstallDerived) {
   EXPECT_THROW(Match(new MatchData(HOME_TEAM, AWAY_TEAM), setup, Properties()),
                std::runtime_error);
 
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  pes::PesVfs vfs;
-  std::string err;
-  ASSERT_TRUE(vfs.Mount(root, &err)) << err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL(exe, "PES21_ROOT not set");
   auto b = pes::LoadPesBallConstants(*exe, vfs, &err);
   ASSERT_TRUE(b) << err;
   setup.pesBallConstants = &*b;

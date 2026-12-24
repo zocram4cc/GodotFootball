@@ -13,6 +13,7 @@
 #include "onthepitch/pesstamina.hpp"
 #include "pes/exe.hpp"
 #include "pes/vfs.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -442,11 +443,7 @@ TEST(PesStamina, InjuryStatesComeFromAccumulation) {
 // --- the real install ---
 
 TEST(PesStaminaInstall, LoadsTheInstallConstants) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the constants come from the install";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set: the constants come from the install");
   auto constants = pes::LoadStaminaConstants(*exe, &err);
   ASSERT_TRUE(constants.has_value()) << err;
   const pes::StaminaConstants& k = *constants;

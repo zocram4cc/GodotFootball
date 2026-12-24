@@ -11,6 +11,7 @@
 #include "gametypes.hpp"
 #include "onthepitch/peslane.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 namespace lane = pes::lane;
 
@@ -31,11 +32,7 @@ void Put(Players& p, int slot, float x, float z, float vx = 0.0f, float vz = 0.0
 class LaneCoreTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    const char* root = std::getenv("PES21_ROOT");
-    if (!root) GTEST_SKIP() << "PES21_ROOT unset: lane constants come from the install";
-    std::string err;
-    auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-    ASSERT_TRUE(exe.has_value()) << err;
+    REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset: lane constants come from the install");
     auto k = lane::LoadLaneConstants(*exe, &err);
     ASSERT_TRUE(k.has_value()) << err;
     k_ = *k;

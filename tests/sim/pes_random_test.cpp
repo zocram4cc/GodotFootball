@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "onthepitch/pesrandom.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -128,11 +129,7 @@ TEST(PesRandomInfoProducer, CreationDrawsThenEveryFrameDrawsFromTheSameStream) {
 }
 
 TEST(PesRandomInstall, LoadsTheStockGeneratorFromTheExe) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set");
   auto k = pes::LoadRngConstants(*exe, &err);
   ASSERT_TRUE(k) << err;
   EXPECT_EQ(k->lcgMul & 1u, 1u) << "a full-period LCG multiplier is odd";

@@ -9,6 +9,7 @@
 #include "onthepitch/pesroles.hpp"
 #include "onthepitch/pesteamconcepts.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 namespace mentality = pes::mentality;
 
@@ -89,11 +90,7 @@ TEST(MentalityRoleRows, EachLevelReadsItsOwnRow) {
 
 // Rule 2: the shared reclassify (EC600's table at VA 0x1405ED1F4).
 TEST(MentalityReclassify, RoleGroupsShareALineAndTheGroupsDiffer) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT unset";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
   auto table = mentality::LoadReclassifyLines(*exe, &err);
   ASSERT_TRUE(table) << err;
   const auto line = [&](int cls) { return mentality::ReclassifyLine(*table, cls); };

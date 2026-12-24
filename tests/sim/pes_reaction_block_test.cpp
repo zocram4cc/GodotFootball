@@ -12,6 +12,7 @@
 
 #include "onthepitch/pesreactionblock.hpp"
 #include "pes/exe.hpp"
+#include "../pes_install.hpp"
 
 namespace {
 
@@ -463,11 +464,7 @@ TEST(PesReactionBlock, TailNeedsTheHundredFortyBoundOnTheFacingGap) {
 }
 
 TEST(PesReactionBlock, ReadsTheInstallConstantsAndQuarterWaveTable) {
-  const char* root = std::getenv("PES21_ROOT");
-  if (!root) GTEST_SKIP() << "PES21_ROOT not set: the block-B constants come from the install";
-  std::string err;
-  auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &err);
-  ASSERT_TRUE(exe.has_value()) << err;
+  REQUIRE_INSTALL_EXE(exe, "PES21_ROOT not set: the block-B constants come from the install");
   auto loaded = pes::reactionblock::LoadTables(*exe, &err);
   ASSERT_TRUE(loaded.has_value()) << err;
   const Tables want = StockTables();
