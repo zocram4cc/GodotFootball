@@ -59,7 +59,8 @@ uint64_t ReplacedDiffer() {
   return n;
 }
 
-void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written) {
+void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written,
+                   int answer_bytes) {
   static bool inside = false;
   if (inside) return theirs(s);  // called by PES's side of a check
   inside = true;
@@ -97,6 +98,8 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
 
   for (int r : kKeptGpr)
     if (s.gpr[r] != their_registers.gpr[r]) differ("register", r, their_registers.gpr[r], s.gpr[r]);
+  if (const uint64_t mask = answer_bytes ? ~uint64_t{0} >> (64 - 8 * answer_bytes) : 0; (s.gpr[0] ^ their_registers.gpr[0]) & mask)
+    differ("answer", 0, their_registers.gpr[0] & mask, s.gpr[0] & mask);
   for (int x = kKeptXmmFrom; x < 16; ++x)
     for (int half : {0, 1})
       if (s.xmm[x][half] != their_registers.xmm[x][half]) differ("xmm register", x, their_registers.xmm[x][half], s.xmm[x][half]);
