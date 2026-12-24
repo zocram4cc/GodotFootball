@@ -61,12 +61,13 @@ Measured again 24-12-26, same cameras, before and after the probes' ambient went
   By parts, to the meter, of 215 (occlusion on; men in view): the pitch 123, hills, water and men 75; by light: sky 121, sun 93; gloss and reflections of the scenery 0.
 - **The shade on stadium 21** is warmer in PES than ours: R/G 0.45 against 0.37, 0.49 of the lit grass against 0.36. About an eighth of the sun in the shade
   gives both (INF, from the numbers). It would brighten the meter, so it is not what is wrong on stadium 33.
-- **Boards: not drawn.** Two sets. (1) `common/ad/#Win/ad_stNNN_<kind>`, the stadium's own; for stadium 33 all are empty packs, stadium 21 has none.
-  (2) `common/bill/<set>/#Win/<set>`, the hoardings: 48 pieces 1 m high at z = -38 and x = +-58, with a scene file. The captured match has set `4cc` loaded,
-  on stadium 33 (C: its models and pictures are in memory; whether PES shows them there: OPEN). `pes3DFW_Constant_SRGB_Bill` (C, `pes3dfw_const_srgb_bill.ps`):
-  picture, decoded, x SelfColor x SelfColorIntensity x the G of `bill_wrap_00` (0.49 on average) x exposure.
-  Two things are set at run time and not read yet: the pictures (`bill_NN_bsm`, dealt out by `faceData` in the pack's `bill_anime.json`; the names in the
-  model do not exist), and the intensity, as the file's 25,000 would burn out. Next: the material values of `BillImpl` in the capture.
+- **Boards.** Two sets. (1) `common/ad/#Win/ad_stNNN_<kind>`, the stadium's own: not drawn; for stadium 33 all are empty packs, stadium 21 has none.
+  (2) The hoardings, `common/bill/<set>/#Win/<set>`: drawn. Which set: `common/bg/model/bg/bill/config/config.xml`, the first line that fits stadium and home
+  team (stadium 29: `4cc`; C, the captured match on stadium 33 has the 50 models of `4cc` loaded too). INF: `teamexclusion` is not followed.
+  `pes3DFW_Constant_SRGB_Bill` (C): picture x SelfColor x intensity x the G of `bill_wrap_00` x exposure. Picture: piece `..._left03_02` takes entry 2 of side
+  2 in the pack's `bill_anime.json`, its first picture; OPEN: PES changes them every 22 s. Intensity: the light rig's `modelIntensityBillNormal` (1,000 by day).
+  INF, since the model's own 25,000 would burn out. Against PES's pictures (linear mean of one stretch, other adverts): stadium 29 0.18 to 0.17, stadium 21
+  0.14 to 0.07: OPEN why.
 
 ## Occlusion (`godot/post/pes_ssao.glsl`, `pes_ssao_effect.gd`)
 
