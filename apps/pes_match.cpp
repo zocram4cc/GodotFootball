@@ -857,14 +857,22 @@ void __wrap_file(PesState& s) {
 }
 // The layer's service stands for 0x141AEB7C0, which makes the animation's own system, and with it fox::ph::Daemon, the physics' one, where there is none
 // (0x141AEACBE). The service leaves that out: a match that was taken down whole took it along, and the next one's nets and flags ask for it.
+// The animation's system then says which bodies may touch (its record +0x28, 0x141AEB0E2) and has touching bodies share an island (0x141AEAFDB). With
+// the physics' own rule everything touches everything: that filled the physics' memory within minutes, no body moved any more, and players whose
+// ragdoll was on were drawn metres away from where they were.
 void __wrap_anime(PesState& s) {
   constexpr uint64_t kPhysics = 0x1437785B0, kMakePhysics = 0x141861380, kStartPhysics = 0x1418631E0, kSwitches = 0xA8;
+  constexpr uint64_t kSystem = 0x38, kWorld = 0x48, kWorldFlags = 0x344, kWhoTouches = 0x28, kSetWhoTouches = 0x1418791D0;
+  constexpr uint32_t kIslands = 2;
   __real_anime(s);
   if (At<uint64_t>(kPhysics)) return;
   const uint64_t made = s.gpr[RAX];
   CallBack(s, kMakePhysics, 0, 0);
   s.wr(At<uint64_t>(kPhysics) + kSwitches, 0x101, 2);
   CallBack(s, kStartPhysics, At<uint64_t>(kPhysics), 0);
+  const uint64_t system = At<uint64_t>(At<uint64_t>(kPhysics) + kSystem), flags = At<uint64_t>(system + kWorld) + kWorldFlags;
+  s.wr(flags, At<uint32_t>(flags) | kIslands, 4);
+  CallBack(s, kSetWhoTouches, system, At<uint64_t>(made + kWhoTouches));
   s.gpr[RAX] = made;
 }
 // 0x141481FD0: is the sound still busy loading a match's banks? The match's owner waits for it (its state 0xD). The banks are the sound middleware's, which
