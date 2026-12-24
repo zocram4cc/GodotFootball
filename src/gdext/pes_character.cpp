@@ -60,6 +60,7 @@ constexpr const char* BOOTS_TECHNIQUE = "pes3DDF_Boots";
 constexpr const char* CUBE_ROLE = "CubeMap_Tex_LIN";
 constexpr const char* HAIR_SHADER = "res://shaders/pes_hair.gdshader";
 constexpr const char* HAIR_BLEND_SHADER = "res://shaders/pes_hair_blend.gdshader";  // its second pass
+constexpr const char* BLIN_TECHNIQUE = "fox3DDF_Blin";  // boots packs name such parts like the kit's own ("uni_pants")
 constexpr const char* UNIFORM_SHADER = "res://shaders/pes_uniform.gdshader";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
 constexpr const char* LINEAR_BASE_ROLE = "Base_Tex_LIN";  // the *_Constant_NDR techniques: not decoded
@@ -250,7 +251,7 @@ Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot, u
   // Sleeves are not weave cloth: the sleeve inner is NrmUV, and the referee's sleeve
   // keeps its fmdl values (pes-re-uniform-params.md 4, skip list).
   const bool weaveCloth = !fm.name.starts_with(SLEEVE_INNER_MATERIAL) && !fm.name.starts_with(REFEREE_SLEEVE_MATERIAL);
-  if (mode_ == Mode::Player && fm.name.starts_with(UNIFORM_MATERIAL_PREFIX) && weaveCloth) return MakeUniformMaterial(m, fm);
+  if (mode_ == Mode::Player && fm.name.starts_with(UNIFORM_MATERIAL_PREFIX) && !fm.technique.starts_with(BLIN_TECHNIQUE) && weaveCloth) return MakeUniformMaterial(m, fm);
   std::string skin;
   if (mode_ == Mode::Player && fm.name.starts_with(ARM_MATERIAL)) skin = armSkinPath_;
   else if (mode_ == Mode::Player && fm.name.starts_with(THIGH_MATERIAL)) skin = thighSkinPath_;
@@ -349,6 +350,8 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"fox3DDF_GGX_LNM", GGX, GGX_TWO_SIDED},
       {"fox3DDC_Blin", "res://shaders/pes_blin_decal.gdshader"},
       {"pes3DDC_Wet", "res://shaders/pes_wet.gdshader"},
+      {"pes3DFW_Glass2", "res://shaders/pes_glass.gdshader"},
+      {"pes3DFW_Glass3", "res://shaders/pes_glass.gdshader"},
       {"pes3DDF_Eye", "res://shaders/pes_eye.gdshader"},
       {"pes3DDF_Hair2", HAIR_SHADER},
       {"pes3DDF_Hair2_NrmUV", HAIR_SHADER},
@@ -782,6 +785,7 @@ Ref<Skin> Build::HandPropSkin(const char* bone) {
 Node3D* Build::Assemble(const pes::KitConfig& kit, const pes::PlayerLook& look) {
   std::string err;
   kitAtlasPath_ = std::string(KIT_TEXTURE_DIR) + kit.kitFile + TEXTURE_EXT;
+  resolver_.WearKit(kit.kitFile);
   kitPattern_ = kit.shirtPattern;
   kit_ = kit;
   const std::string faceArm = pes::FaceTextureDir(faceFolder_) + FACE_ARM_SKIN;

@@ -21,6 +21,7 @@ constexpr const char* TEXTURE_EXT = ".ftex";
 const char* const NON_RENDER_PASSES[] = {"antiblur", "outline"};
 constexpr const char* PLACEHOLDER_PREFIX = "dummy";
 constexpr const char* KIT_SLOT_TEXTURE = "dummy_kit";
+const std::regex KIT_SLOT(R"(u0\w{3}(p0))", std::regex::icase), WORN_KIT(R"(^u0\d{3}([pg]\d+))", std::regex::icase);
 const std::regex BARE_KIT_SLOT(R"(^u0\w{3}p0$)", std::regex::icase);  // u0<team>p0, team "XXX" in 4cc packs
 const char* const EFFECT_TEXTURES[] = {"aura", "effect", "fx_", "smoke", "flare"};
 
@@ -118,10 +119,22 @@ bool IsKitSlotTexture(const std::string& stem) {
 
 bool IsPlaceholderTexture(const std::string& stem) { return Lower(stem).rfind(PLACEHOLDER_PREFIX, 0) == 0; }
 
-std::string TextureResolver::Resolve(const FmdlTexture& texture) {
-  const std::string stem = TextureStem(texture.filename);
-  if (texture.directory.rfind(FOX_ASSET_PREFIX, 0) == 0) {
-    const std::string rest = texture.directory.substr(std::string(FOX_ASSET_PREFIX).size()) + TEXTURE_PLATFORM_DIR + stem + TEXTURE_EXT;
+std::string WornKitStem(const std::string& stem, const std::string& kitFile) {
+  std::smatch slot, worn;
+  if (!std::regex_search(stem, slot, KIT_SLOT) || !std::regex_search(kitFile, worn, WORN_KIT)) return stem;
+  return stem.substr(0, size_t(slot.position(1))) + worn.str(1) + slot.suffix().str();
+}
+
+std::string TextureResolver::Resolve(const FmdlTexture& texture) const {
+  const std::string stem = TextureStem(texture.filename), worn = WornKitStem(stem, kitFile_);
+  if (worn != stem)
+    if (std::string path = Find(texture.directory, worn); !path.empty()) return path;
+  return Find(texture.directory, stem);
+}
+
+std::string TextureResolver::Find(const std::string& directory, const std::string& stem) const {
+  if (directory.rfind(FOX_ASSET_PREFIX, 0) == 0) {
+    const std::string rest = directory.substr(std::string(FOX_ASSET_PREFIX).size()) + TEXTURE_PLATFORM_DIR + stem + TEXTURE_EXT;
     for (const char* prefix : {VFS_ASSET_PREFIX, VFS_COMMON_PREFIX})
       if (const std::string p = prefix + rest; vfs_.Exists(p)) return p;
   }

@@ -184,9 +184,9 @@ the half pitch painted in its plate; it also hides the crest, the formation's na
 **The shirts' colours (C, from a run).** 0x1420D9700 calls the movie's own function `setColor(i, r, g, b)` for the kit's two colours (0x1414C3A80, each 0
 to 1), 0x1420D9890 `setColorGk` for the keeper's; in the captured match 27/27/27 and 187/186/255, keeper 132/40/49 and 165/134/99. The movie takes the
 calls (0x141F8B050 returns 0). A man in the movie is one picture, `playerPlate`, in PES's own file as in the pack's, with no part named for a colour. PES
-also plays `uniformPattern_0` on each man, a label this movie does not have. INF: the shirts of this layout are not coloured. OPEN: the body of
-`setColor`. It is ActionScript 3 with renumbered opcodes (block at `+0xF8` of the movie, version word 0x2E0010, method bodies at `+0x1EF4` of it); it
-is not read, so a tint of the whole picture is not excluded.
+also plays `uniformPattern_0` on each man, a label this movie does not have. So PES
+does not colour these shirts (C): run twice from one state, once with 0.3456 in place of every number handed to the two functions, all of PES's memory is
+the same bit for bit, right after the call and 15 frames later, and the movie's own state is part of it. We draw them as the picture they are.
 
 **Pictures by path.** The competition's crest (`NodeRectEmblemCompe`) keeps its name at `+0xE8` once loaded, as a team's crest does; `+0x168` holds it only
 while it loads. The captured pack shows none of it: it scales the clip to 0 and has the cup's logo in its plate (PES's own card: 1.17). The `banner` has

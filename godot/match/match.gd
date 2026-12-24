@@ -337,7 +337,7 @@ func _stadium_id() -> int:
 # The builder fails only when the install has no such stadium.
 func _build_stadium() -> void:
 	var stadium_id := _stadium_id()
-	var stadium: Node3D = PesModelBuilder.new().build_stadium(library, stadium_id, int(args.get("weather", 0)))
+	var stadium: Node3D = PesModelBuilder.new().build_stadium(library, stadium_id, int(args.get("weather", 0)), int(args["home-team"]))
 	if stadium == null:
 		push_error("stadium %d missing from this install; fallback plane drawn" % stadium_id)
 		var plane := PlaneMesh.new()

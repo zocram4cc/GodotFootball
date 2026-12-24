@@ -194,6 +194,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   for (const pes::RigProbe& p : rig->probes) {
     if (!p.enable) continue;
     ReflectionProbe* probe = memnew(ReflectionProbe);
+    probe->set_ambient_mode(ReflectionProbe::AMBIENT_DISABLED);  // it gives reflections; PES's diffuse sky light is SH_SphereMap alone (pes_light.gdshaderinc)
     probe->set_name(String(p.name.c_str()));
     probe->set_position(ToGd(p.origin));
     probe->set_size(ToGd(p.box));
@@ -289,6 +290,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   }
   // Exposure and the grading pair belong to the post chain: the PesPostEffect
   // on the camera's compositor takes the rig's values (godot/post/pes_post_effect.gd).
+  RenderingServer::get_singleton()->global_shader_parameter_set("pes_bill_intensity", float(s.modelIntensityBillNormal));
   Camera3D* camera = parent ? Object::cast_to<Camera3D>(parent->get_node_or_null("Camera3D")) : nullptr;
   if (camera && camera->get_compositor().is_valid()) {
     Dictionary post;
