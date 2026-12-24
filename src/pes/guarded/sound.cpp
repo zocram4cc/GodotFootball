@@ -23,3 +23,12 @@ PES_GUARDED(141491440) {
 // 0x141441090 then takes another set of names for the sound's banks. RE-APPROX: which competitions it means is not known; no, as for a match outside of any.
 PES_GUARDED(141E55E40) { s.gpr[RAX] = 0; }
 PES_GUARDED(141E55E60) { s.gpr[RAX] = 0; }
+
+// Of the 99 conditions of the sound's trees (a table at 0x142952DA8, 24 bytes a row, called by 0x14144A190) these three questions end behind the check.
+// 0x141E56200(competition), asked by 0x14147D3A0 (CheckCompetitionKindEx) only of one that is no league and no cup: a yes makes three kinds possible
+// (CUP_PRE_KNOCKOUT_GL, CUP_QUALIFIER, CUP_QUALIFIER_NOT_PLAYOFF), of which only the commentary's trees ask. RE-APPROX: no.
+PES_GUARDED(141E56200) { s.gpr[RAX] = 0; }
+// 0x14147D6F0(...), the kinds 25 to 29 of a match in a cup. RE-APPROX: no.
+PES_GUARDED(14147D6F0) { s.gpr[RAX] = 0; }
+// CheckDerbyId: is this the derby with that number? The commentary asks. Its body is long enough for a table of pairs of clubs. RE-APPROX: no.
+PES_GUARDED(141467170) { s.gpr[RAX] = 0; }

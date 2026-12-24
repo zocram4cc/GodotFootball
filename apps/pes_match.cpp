@@ -755,34 +755,6 @@ bool OwnSound() {
   static const bool own = std::getenv("PES_SOUND") != nullptr;
   return own;
 }
-// The conditions of PES's sound trees (a table of 99 functions at 0x142952DA8, 24 bytes a row, called by 0x14144A190). RE-APPROX: these 23 reach
-// code behind the outside check; each is answered with "not so" until it is written out.
-constexpr uint64_t kUnreadConditions[] = {
-    0x141464130,  // CheckMatchResultSameOnematchAndTotal
-    0x141465960,  // CheckPosession
-    0x141465B00,  // CheckPowewfulTeam
-    0x141463610,  // CheckConditionForFoul
-    0x141466380,  // CheckSubstitutionVariousData
-    0x1414650E0,  // CheckOwnGoalScoreSideHistory
-    0x141463080,  // CheckAbilityValueDetail
-    0x141465340,  // CheckPlayerNumAbilityValueDetail
-    0x1414649F0,  // CheckMatchStatisticsVariousDataScore
-    0x1414653E0,  // CheckPlayerRoleVariousData
-    0x141466650,  // CheckTeamVariousData
-    0x141463E70,  // CheckMatchEnvVariousData
-    0x14146D720,  // CheckSoundMp3CompeName
-    0x141469730,  // CheckMatchMeaning
-    0x141467090,  // CheckCompetitionKindEx
-    0x1414670B0,  // CheckCompetitionKindExForTargetMatch
-    0x141467170,  // CheckDerbyId
-    0x14146CE00,  // CheckResultLastMatch
-    0x14146DA10,  // CheckTargetTeamId
-    0x14146B950,  // CheckPlayoffLeagueVariousData
-    0x14146D750,  // CheckStatusObjective
-    0x141468F80,  // CheckMatchDetailSeveralMatch
-    0x141468AB0,  // CheckMatchDetailSameCard
-    0x14146AFC0,  // CheckPlayerDataMyClub
-};
 #ifdef PES_EMULATE
 void PesGuarded(PesState& s, unsigned va) {  // apps of a development build define the functions behind the check that nobody has written out yet with this
   static std::map<unsigned, int> seen;
@@ -803,8 +775,6 @@ PesDispatch Known(uint64_t va) {
 #endif
   if (const auto math = NetMath(va)) return {math};
   if (va == kModeController) return {ModeController};
-  for (uint64_t condition : kUnreadConditions)
-    if (va == condition) return {ReturnZero};
   if (va == kSound && !OwnSound()) return {Sound};
   for (uint64_t skipped : kSkippedListeners)
     if (va == skipped) return {ReturnZero};
@@ -1058,7 +1028,10 @@ void Save() {
   std::fclose(maps), close(mem), close(ctx);
   FILE* heap = std::fopen((to + "/heap.txt").c_str(), "w");
   FILE* start = std::fopen((to + "/start.txt").c_str(), "w");
-  if (!heap || !start) Die("the state cannot be written");
+  FILE* sounds = std::fopen((to + "/sounds.txt").c_str(), "w");
+  if (!heap || !start || !sounds) Die("the state cannot be written");
+  WriteSounds(sounds);
+  std::fclose(sounds);
   g_heap.Write(heap);
   std::fprintf(start, "frame %x\nseed %llx\n", g_frame, static_cast<unsigned long long>(g_seed));
   for (uint64_t fade : g_fades) std::fprintf(start, "tick %llx\n", static_cast<unsigned long long>(fade));
@@ -1565,6 +1538,10 @@ int main(int argc, char** argv) {
   if (FILE* heap = std::fopen((dir + "/heap.txt").c_str(), "r")) {
     g_heap.Read(heap);
     std::fclose(heap);
+  }
+  if (FILE* sounds = std::fopen((dir + "/sounds.txt").c_str(), "r")) {
+    ReadSounds(sounds);
+    std::fclose(sounds);
   }
   if (list) return ListTeams(), NoMatchStands() ? kNoMatch : 0;
   ReadRuntimeSlots(argv[2]);
