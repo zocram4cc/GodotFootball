@@ -6,7 +6,6 @@
 
 namespace pes {
 
-inline constexpr uint32_t kMatchFrameMagic = 0x33464D50;  // "PMF3"
 inline constexpr int kMatchMen = 25;                      // 11 home, 11 away, the referee and his two assistants
 inline constexpr int kMatchPlayers = 22;
 inline constexpr int kMatchJoints = 20;                   // the anim skeleton's body joints, in the rig's joint order
@@ -184,7 +183,7 @@ struct MatchCuts {
 };
 
 struct MatchFrame {
-  uint32_t magic = kMatchFrameMagic;
+  uint32_t magic = 0;   // kMatchFrameMagic
   uint32_t number = 0;  // from 1
   float ball[3] = {};
   MatchMan men[kMatchMen];
@@ -202,5 +201,7 @@ struct MatchFrame {
   MatchNets nets;
   MatchCuts cuts;
 };
+// "PMF3" and the frame's size: a program and an extension built from different headers do not understand each other.
+inline constexpr uint32_t kMatchFrameMagic = 0x33464D50 ^ uint32_t(sizeof(MatchFrame));
 
 }  // namespace pes

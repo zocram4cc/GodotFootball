@@ -1461,7 +1461,7 @@ bool MatchStands() {
 }
 
 void Send(int number) {
-  static pes::MatchFrame frame;
+  static pes::MatchFrame frame{.magic = pes::kMatchFrameMagic};
   if (!MatchStands()) return;
   frame.number = uint32_t(number);
   frame.objects.no_stadium = frame.objects.count = 0;
