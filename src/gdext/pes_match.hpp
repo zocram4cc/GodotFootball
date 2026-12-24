@@ -22,7 +22,7 @@ class PesMatch : public RefCounted {
   ~PesMatch() override;
 
   // program: apps/pes_match; state: the directory the match starts from; image: PES's unpacked image. Waits for the first frame.
-  Error start(const Ref<PesLibrary>& library, const String& program, const String& state, const String& image);
+  Error start(const Ref<PesLibrary>& library, const String& program, const String& state, const String& image, const PackedStringArray& options);  // options: pes_match's own
   // The next logic frame (1/54 s of play). ERR_FILE_EOF when the match has ended; its program has said why on the standard error output.
   Error step();
   int frame_number() const { return int(now_.number); }

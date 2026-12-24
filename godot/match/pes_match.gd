@@ -2,6 +2,7 @@ extends "res://match/match.gd"
 ## PES's own match: every man, his pose and the ball come from PES's code (PesMatch, apps/pes_match), and this scene draws them. Which 22
 ## men play comes from the match too: a PES player number is his team's number times 100 plus his own.
 ## Args (after `--`): --pes21-root DIR --pes-state DIR [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
+##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers; [--seed N] the same match again
 ## [--home-kit N --away-kit N] [--edit-save FILE] [--ball ID] [--stadium N] [--follow MAN (0-24)] [--follow-scale S] [--camera-pose ...] as match.gd.
 ## --debug: the debug overlay from the start (F3 switches it). F1: the coaches' keys. --coach-log FILE: where the match writes the coaches' orders
 ## (else user://coach_orders.txt); --coach-play FILE: gives such a file's orders again.
@@ -88,7 +89,11 @@ func _ready() -> void:
 func _start_match() -> bool:
 	var program := String(args.get("pes-program", ProjectSettings.globalize_path(DEFAULT_PROGRAM)))
 	var image := String(args.get("pes-image", OS.get_environment("PES_EXE")))
-	if pes_match.start(library, program, args["pes-state"], image) == OK:
+	var options := PackedStringArray()
+	for option: String in ["home", "away", "seed"]:
+		if args.has(option):
+			options.append_array(["--" + option, String(args[option])])
+	if pes_match.start(library, program, args["pes-state"], image, options) == OK:
 		return true
 	push_error("PES's match did not start")
 	return false

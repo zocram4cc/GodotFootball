@@ -44,7 +44,7 @@ Quaternion Q(const float* q) { return Quaternion(q[0], q[1], q[2], q[3]); }
 }  // namespace
 
 void PesMatch::_bind_methods() {
-  ClassDB::bind_method(D_METHOD("start", "library", "program", "state", "image"), &PesMatch::start);
+  ClassDB::bind_method(D_METHOD("start", "library", "program", "state", "image", "options"), &PesMatch::start, DEFVAL(PackedStringArray()));
   ClassDB::bind_method(D_METHOD("step"), &PesMatch::step);
   ClassDB::bind_method(D_METHOD("frame_number"), &PesMatch::frame_number);
   ClassDB::bind_method(D_METHOD("man_count"), &PesMatch::man_count);
@@ -90,7 +90,8 @@ void PesMatch::Stop() {
   child_ = -1;
 }
 
-Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, const String& state, const String& image) {
+Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, const String& state, const String& image,
+                      const PackedStringArray& options) {
   Stop();
   if (library.is_null() || !library->rig()) {
     UtilityFunctions::push_error("PesMatch: library is not open");
@@ -104,7 +105,11 @@ Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, con
     return ERR_CANT_CREATE;
   }
   std::string path = FromGd(program), from = FromGd(state), exe = FromGd(image), root = library->vfs().Root();
-  char* argv[] = {path.data(), from.data(), exe.data(), root.data(), nullptr};
+  std::vector<std::string> option;
+  for (const String& o : options) option.push_back(FromGd(o));
+  std::vector<char*> argv = {path.data(), from.data(), exe.data(), root.data()};
+  for (std::string& o : option) argv.push_back(o.data());
+  argv.push_back(nullptr);
   posix_spawn_file_actions_t files;
   posix_spawn_file_actions_init(&files);
   posix_spawn_file_actions_adddup2(&files, orders[1], STDIN_FILENO);
@@ -117,7 +122,7 @@ Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, con
   sigaddset(&defaults, SIGPIPE);
   posix_spawnattr_setsigdefault(&attributes, &defaults);
   posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGDEF);
-  const int failed = posix_spawn(&child_, path.c_str(), &files, &attributes, argv, environ);
+  const int failed = posix_spawn(&child_, path.c_str(), &files, &attributes, argv.data(), environ);
   posix_spawnattr_destroy(&attributes);
   posix_spawn_file_actions_destroy(&files);
   close(ends[1]), close(orders[1]);
