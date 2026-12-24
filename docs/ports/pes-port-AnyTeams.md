@@ -102,10 +102,13 @@ unless marked. `0x141FC35B0` makes the running match's settings E of them.
 The owner copies the environment (0xA0 bytes, constructor `0x1414C13A0`) in its state 6, step 0 (`0x1414C07B0`). That `+4` is night and `+8` the weather is INF, strong:
 `0x141EACD80` takes three words in a row as the stadium, night and rain of a file's name (`0x141ED2F60`), and the match is wet when `+8` is 1 or 2 and one more word is above 1.
 
-**Which stadiums load** (24-12-26, 755 against 767, 11 to 25 s of each, so the load and the walk-out, not a match): 43 of the 56 tried send frames. 13 stop
-after the first one, where the engine starts a thread of its own (`0x1403CA4D0`, slot `0x14252F3A8`, INF `ResumeThread`), which `pes_match` does not have: 1, 3, 4, 21, 24, 25, 48,
-51, 56, 57, 58, 61, 66. OPEN: what that thread does. Before, every stadium but the state's own stopped the load: `0x1414A81B0` puts a pack's name together with a
-`std::stringstream`, and PES mounts that pack (`0x1414A8420`); here `PesVfs` has all of them open, so only the number is kept.
+**Which stadiums load** (24-12-26, 755 against 767, 9 to 25 s of each, so the load and the walk-out, not a match): all 56 tried send frames. Three things stood in the way:
+
+- `0x1414A81B0` puts a pack's name together with a `std::stringstream` (models in `apps/pes_match.cpp`).
+- PES mounts the stadium's pack (`0x1414A8420`). `PesVfs` has all of them open, so only the number is kept.
+- 13 of them (1, 3, 4, 21, 24, 25, 48, 51, 56, 57, 58, 61, 66) lack `common/render/model/bg/hit/stadium/stNNN/hit_stand.geom`, the shape the ball hits; the install has it for every
+  other one tried. PES then asks for it once more through `fox::RawFile` (`0x1402B0360`), whose file the thread of `fox::fs` reads (`0x1403C9890`, commands `0x1403CA4D0`). `pes_match`
+  has no such thread and reads the file at once, or leaves the error PES's own thread leaves (`+0x40` = 4, `+0x44` = `0x84E8905C`, `0x1402B00A0`): these stands have no shape in PES either.
 
 Not known, so no option:
 
