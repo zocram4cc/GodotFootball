@@ -375,6 +375,25 @@ bool DecidesAnew(PesState& s, const Analysis& analysis, uint64_t event, const Ma
   return true;
 }
 
+// Marks the mates of the man who touched the ball last.
+void MeasureAttackers(PesState& s, const Analysis& analysis, Marks& marks) {
+  constexpr uint64_t kEventsLastPlayer = 0x180700;
+  const uint64_t who = At<uint64_t>(analysis.Events() + kEventsLastPlayer);
+  const int side = int32_t(who);
+  if (side > 1) return;
+  const float forward = analysis.Forward(side), line = analysis.Line(!side);
+  if (!forward) return;
+  for (int place = 0; place < kTeamSize; ++place) {
+    const int player = side * kTeamSize + place;
+    const uint64_t he = Call<uint64_t>(s, pes_fn_140A62F20, analysis.Squad(side), player);
+    if (Call<bool>(s, pes_fn_140A60300, AddressOf(he), AddressOf(who)) || !analysis.IsOnThePitch(player)) continue;
+    const Attacker man = MeasureAttacker(Figure(s, analysis.Motion(player), analysis.Body(player)).point, line, forward);
+    if (man.degree != kOnside) marks.beyond[side][man.degree] |= 1u << player;
+    marks.foremost[side][place] = {man.foremost.x, man.foremost.y, man.foremost.z};
+  }
+  marks.line[side] = line;
+}
+
 // (analysis), at every ball event
 void MarkOffside(PesState& s) {
   if (!At<uint64_t>(At<uint64_t>(s.gpr[RCX] + 0x08)) || !At<uint64_t>(s.gpr[RCX] + 0x508)) return;  // no match yet
@@ -386,20 +405,7 @@ void MarkOffside(PesState& s) {
   std::fill_n(marks.beyond[side], kDegrees, 0);
   if (Among(kPlayedOnPurpose, At<uint32_t>(event))) std::fill_n(marks.beyond[!side], kDegrees, 0);
 
-  const float forward = analysis.Forward(side), line = analysis.Line(!side);
-  if (forward) {
-    constexpr uint64_t kEventsLastPlayer = 0x180700;
-    const uint64_t who = At<uint64_t>(analysis.Events() + kEventsLastPlayer);
-    for (int place = 0; place < kTeamSize; ++place) {
-      const int player = side * kTeamSize + place;
-      const uint64_t he = Call<uint64_t>(s, pes_fn_140A62F20, analysis.Squad(side), player);
-      if (Call<bool>(s, pes_fn_140A60300, AddressOf(he), AddressOf(who)) || !analysis.IsOnThePitch(player)) continue;
-      const Attacker man = MeasureAttacker(Figure(s, analysis.Motion(player), analysis.Body(player)).point, line, forward);
-      if (man.degree != kOnside) marks.beyond[side][man.degree] |= 1u << player;
-      marks.foremost[side][place] = {man.foremost.x, man.foremost.y, man.foremost.z};
-    }
-    marks.line[side] = line;
-  }
+  MeasureAttackers(s, analysis, marks);
   if (marks.beyond[side][kFar] || marks.beyond[side][pes::offside::kBeyond] || marks.beyond[side][kTight])
     Call(s, pes_fn_140A7BEE0, analysis.results + 0x25378, analysis.Ball(), analysis.Match(), analysis.context + 0x250, analysis.context + 0x40,
          analysis.context + 0xF0, analysis.context + 0x1A0, analysis.context + 0x260);  // the moment, for the replay
