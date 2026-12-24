@@ -38,8 +38,7 @@ ForwardClasses SevenEightNine() {
 // The line stands between deep -40 and high 0; the floor sits at -20, so the floor bites
 // on a protected forward whose target is deeper than -20.
 Input Line(int level, float ballSide) {
-  Input in{.level = level, .ballSide = ballSide, .deep = -40.0f, .high = 0.0f, .floorRef = 20.0f};
-  return in;
+  return Input{.level = level, .ballSide = ballSide, .deep = -40.0f, .high = 0.0f, .floorRef = 20.0f};
 }
 
 // Puts a forward on `slot`. Calls must go in slot order: a forward's rank is the number of

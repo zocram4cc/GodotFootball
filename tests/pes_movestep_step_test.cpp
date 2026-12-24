@@ -58,7 +58,7 @@ using pes::movestep::TurnStop;
 // The synthetic install scalars, in the field order of pes::StepScalars. A test changes only
 // the one its branch reads, so a value carries through from these defaults.
 pes::StepScalars SyntheticScalars() {
-  pes::StepScalars k{.one = 1.0f, .half = 0.5f, .full = 360.0f, .wrapFull = -360.0f, .halfTurn = 180.0f, .negOne = -1.0f,
+  return pes::StepScalars{.one = 1.0f, .half = 0.5f, .full = 360.0f, .wrapFull = -360.0f, .halfTurn = 180.0f, .negOne = -1.0f,
       .ticks60 = 60.0f, .scale1000 = 1000.0f, .two = 2.0f, .kmh5 = 5.0f, .kmh8 = 8.0f, .kmh11 = 11.0f, .kmh13p5 = 13.5f,
       .kmh16 = 16.0f, .kmh20 = 20.0f, .kmh22 = 22.0f, .kmh3p6 = 3.6f, .deg5p625 = 5.625f, .deg10 = 10.0f, .deg11p25 = 11.25f,
       .deg22p5 = 22.5f, .deg28p125 = 28.125f, .deg31p64 = 31.640625f, .deg33p75 = 33.75f, .deg45 = 45.0f, .deg67p5 = 67.5f,
@@ -69,13 +69,11 @@ pes::StepScalars SyntheticScalars() {
       .clamp0p8 = 0.8f, .six = 6.0f, .s0p1333 = 0.1333f, .s0p1667 = 0.1667f, .s0p2 = 0.2f, .s0p25 = 0.25f, .s0p3 = 0.3f,
       .s0p35 = 0.35f, .s0p4 = 0.4f, .s0p6 = 0.6f, .s0p85 = 0.85f, .sq1139 = 1139.0625f, .sq2025 = 2025.0f, .sq8100 = 8100.0f,
       .step0p05 = 0.05f, .sq12656p25 = 12656.25f};
-  return k;
 }
 
 pes::PlaybackConstants SyntheticPlayback() {
-  pes::PlaybackConstants k{.gLow = 0.9166f, .gHigh = 1.0833f, .gSlope = -0.1667f, .one = 1.0f, .stepSlope = 0.15f,
+  return pes::PlaybackConstants{.gLow = 0.9166f, .gHigh = 1.0833f, .gSlope = -0.1667f, .one = 1.0f, .stepSlope = 0.15f,
       .stepBase = 0.95f, .turnP2 = 0.1f, .turnT = 0.05f};
-  return k;
 }
 
 pes::AngleBucketConstants SyntheticBuckets() {
@@ -106,8 +104,7 @@ pes::SpeedRateTable SyntheticSpeedRate() {
 
 // The run constants the shared helpers read: the speed scale (3.6), the one and the fold pair.
 pes::RunConstants SyntheticRunConstants() {
-  pes::RunConstants k{.one = 1.0f, .neg = -1.0f, .full = 360.0f, .wrapFull = -360.0f, .half_turn = 180.0f, .speed3600 = 3.6f};
-  return k;
+  return pes::RunConstants{.one = 1.0f, .neg = -1.0f, .full = 360.0f, .wrapFull = -360.0f, .half_turn = 180.0f, .speed3600 = 3.6f};
 }
 
 // The representative motion per style and band (RunTables::styleGroup, the install's
@@ -143,8 +140,7 @@ class FakeHost : public MoveHost {
     lastRow = row;
     lastColumn = column;
     lastWalk = walkFlag;
-    pes::MoveCell c{.motionNo = cellMotion, .mirror = cellMirror, .found = cellMotion >= 0};
-    return c;
+    return pes::MoveCell{.motionNo = cellMotion, .mirror = cellMirror, .found = cellMotion >= 0};
   }
   int PickN(int n) override { return 0; }
   bool Percent(int pct) override { return false; }
@@ -272,9 +268,7 @@ class FakeHost : public MoveHost {
   pes::MotionRequest issued{};
 };
 
-// -------------------------------------------------------------------------------------
 // STEP_LOOP, FUN_1406c4c10: the band walk and the tick-keeping tail.
-// -------------------------------------------------------------------------------------
 
 // The request words most StepLoop cases share, then the case's own.
 MoveReq StepLoopRequest(std::initializer_list<RequestWord> words) {
@@ -397,9 +391,7 @@ TEST(StepLoop, AManRunningAboveSixteenKmhIsNotReplannedAsSlow) {
   EXPECT_NE(requested, MoveState::kGotoRun);
 }
 
-// -------------------------------------------------------------------------------------
 // STEP_TO_RUN, FUN_1406c6f80.
-// -------------------------------------------------------------------------------------
 
 // Both heading gates fire: the remaining heading past 2025 deg^2 and the facing-turn past
 // 8100 deg^2. The handler stops (FUN_1406d5d60) and leaves the remaining dwell in req[0x18].
@@ -495,9 +487,7 @@ TEST(StepToRun, TheStopGatesSmallErrorArmReadsTheBandFromTheGroundSpeed) {
   }
 }
 
-// -------------------------------------------------------------------------------------
 // RUN_TO_STEP, FUN_1406c1070.
-// -------------------------------------------------------------------------------------
 
 // The request words most RunToStep cases share, then the case's own.
 MoveReq RunToStepRequest(std::initializer_list<RequestWord> words) {
@@ -661,9 +651,7 @@ TEST(RunToStep, TheRootFacingTurnsTowardTheHeadingByAtMostTheClocksReachOnceTheD
   }
 }
 
-// -------------------------------------------------------------------------------------
 // STEP_LOOP, FUN_1406c4c10: the STEP_TO_RUN exit.
-// -------------------------------------------------------------------------------------
 
 // PES at 0x1406C567D-0x1406C592A: with the CLASS WORD at 0, the precise word clear, the turn
 // (req[0x06]) and the body turn (wrap180(req[0x04] - req[0x02]) at 0x1406C55C5) inside the
@@ -740,9 +728,7 @@ TEST(StepToRun, ARefusedRunTurnStepFallsThroughToTheStop) {
   EXPECT_EQ(requested, MoveState::kStop);
 }
 
-// -------------------------------------------------------------------------------------
 // STEP_LOOP, FUN_1406c4c10: the body turn and the stamp it writes.
-// -------------------------------------------------------------------------------------
 
 // PES at 0x1406C4FB9: the body turn is FUN_14043a0a0(turned, req[0x01]) =
 // wrap180(kHeading - turned), and the clamp at 0x1406C4FBE-0x1406C4FD8 holds it inside
@@ -860,10 +846,9 @@ namespace {
 // The premise of TheStepTurnRunArmCarriesTheClassAndTheRowOver: the gate is closed (row 3, heading turn 170), so PES runs its
 // else arm 0x1406c5a27..0x1406c5d3a.
 MoveReq TurnRunArmRequest() {
-  MoveReq req = StepLoopRequest({U(kCommandSpeedClass, 3), U(kClassWord, 3), U(0x20, 3u), F(kHeading, 200.0f),
+  return StepLoopRequest({U(kCommandSpeedClass, 3), U(kClassWord, 3), U(0x20, 3u), F(kHeading, 200.0f),
                                  F(kBodyDirection, 190.0f), F(kTurn, 100.0f), U(kMoveBucket, 5), U(kBucketPrev, 5),
                                  F(kDistToTarget, 9.0f)});
-  return req;
 }
 }  // namespace
 
@@ -909,11 +894,10 @@ TEST(StepLoop, TheStepTurnRunArmTakesTheRowFromTheOldBucketAndTheSpeedClampedToF
 // faced = fold(req[2] + clamp(wrap(req[1] - req[4]), -180/tps, 180/tps)), req[0x3a] = 1, req[0x3b] = faced. The band, the bucket
 // and the speed words are NOT written (the port wrote them on every keep, and wrote the root facing only in the else arm).
 MoveReq KeepTickRequest(float heading, float bodyDirection, float look, uint32_t precise) {
-  MoveReq req = StepLoopRequest({U(kLiveKind, 2),  // the live kind and band equal this tick's: the cell-changed flag (0x1406c553c) stays clear
+  return StepLoopRequest({U(kLiveKind, 2),  // the live kind and band equal this tick's: the cell-changed flag (0x1406c553c) stays clear
                                  U(kCommandSpeedClass, 2), U(kPrecise, precise), U(kClassWord, 2), U(0x20, 3u), F(kFacing, 0.0f),
                                  F(kHeading, heading), F(kLookHeading, look), F(kBodyDirection, bodyDirection), F(kTurn, 120.0f),
                                  F(kDistToTarget, 9.0f)});
-  return req;
 }
 
 TEST(StepLoop, TheKeepTickBlendsTheRootFacingTowardsTheBodyDirection) {
@@ -989,9 +973,7 @@ TEST(StepLoop, TheKeepTickSignTestEndsTheTickWithoutTheRootFacingOnAPreciseStep)
   EXPECT_NEAR(loose.F(kRootFacingAngle), 3.33333f, 0.01f);
 }
 
-// -------------------------------------------------------------------------------------
 // STEP_LOOP_CHANGE, FUN_1406c6480.
-// -------------------------------------------------------------------------------------
 
 // The request words most StepLoopChange cases share, then the case's own.
 MoveReq StepLoopChangeRequest(std::initializer_list<RequestWord> words) {
@@ -1247,9 +1229,7 @@ TEST(StepLoopChange, TheArrivalFlagIsTheByteAtRequestOffset3f) {
   }
 }
 
-// -------------------------------------------------------------------------------------
 // TURN_STOP, FUN_1406cab20: the rate scale and the dwell-return gate.
-// -------------------------------------------------------------------------------------
 
 // The rate is scaled by 0.9 (DAT_14258c260) at the top of the tick, so a request entering with
 // a rate of 1.0 leaves it at 0.9.

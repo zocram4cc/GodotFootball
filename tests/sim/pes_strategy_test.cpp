@@ -13,9 +13,8 @@
 namespace {
 
 pes::RngConstants SyntheticRng() {
-  pes::RngConstants k{.lcgMul = 0x10001u, .lcgSub = 0x3u, .modulus = {10, 200, 4096, 4096}, .scale = 1.0f / 2147483648.0f,
+  return pes::RngConstants{.lcgMul = 0x10001u, .lcgSub = 0x3u, .modulus = {10, 200, 4096, 4096}, .scale = 1.0f / 2147483648.0f,
       .weakMul = 5, .weakInc = 3, .weakMask = 0xFF, .defaultSeeds = {11, 12, 13, 14}};
-  return k;
 }
 
 pes::StrategyConstants Synthetic() {
@@ -36,8 +35,7 @@ pes::StrategyConstants Synthetic() {
 const auto k = Synthetic();
 
 pes::StrategyInputs At(pes::StrategyPeriod period, int minute, int own, int opp) {
-  pes::StrategyInputs in{.period = period, .minute = minute, .ownGoals = own, .oppGoals = opp};
-  return in;
+  return pes::StrategyInputs{.period = period, .minute = minute, .ownGoals = own, .oppGoals = opp};
 }
 
 using P = pes::StrategyPeriod;

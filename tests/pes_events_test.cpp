@@ -78,6 +78,14 @@ std::unique_ptr<pes::PeImage> TableFromObs() {
   return std::make_unique<pes::PeImage>(std::move(*pe));
 }
 
+// Declares `table`, the routing table loaded from that image.
+#define REQUIRE_RING_TABLE()                              \
+  auto pe = TableFromObs();                               \
+  ASSERT_TRUE(pe);                                        \
+  std::string err;                                        \
+  auto table = pes::LoadEventRingTable(*pe, &err);        \
+  ASSERT_TRUE(table) << err
+
 // FUN_140a3cdd0: the record comes back as the empty record, not zeroed-and-done.
 TEST(PesEventRecord, ResetFillsTheHeader) {
   pes::EventRecord rec;
@@ -262,14 +270,7 @@ TEST(PesEventLog, RecordsTheRingAndSlotOfEachRoute) {
 // FUN_140a3dc40: the routing table picks the ring, the record lands in the
 // ring's head slot, the log records the pair, and the per-kind block copies it.
 TEST(PesEventStore, RouteFollowsTheInstallTable) {
-  std::string err;
-  auto b = SectionPe(kImageBase, kTableSectionVa, 0x1000);
-  const size_t at = 0x400 + (kTableVa - kImageBase - kTableSectionVa);
-  std::memcpy(&b[at], ObsRingTable().data(), 56 * 4);
-  auto pe = pes::PeImage::Parse(std::move(b), &err);
-  ASSERT_TRUE(pe) << err;
-  auto table = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(table) << err;
+  REQUIRE_RING_TABLE();
 
   OwnedStore owned;
   pes::EventStore& store = owned.store;
@@ -306,14 +307,7 @@ TEST(PesEventStore, RouteFollowsTheInstallTable) {
 // The kind-7 newest copy: E+0x180698 takes the payload, E+0x1806fc only while
 // the key at rec+0x18 is valid, and a record of any other kind leaves both.
 TEST(PesEventStore, NewestCopyFollowsKindSevenAndTheKey) {
-  std::string err;
-  auto b = SectionPe(kImageBase, kTableSectionVa, 0x1000);
-  const size_t at = 0x400 + (kTableVa - kImageBase - kTableSectionVa);
-  std::memcpy(&b[at], ObsRingTable().data(), 56 * 4);
-  auto pe = pes::PeImage::Parse(std::move(b), &err);
-  ASSERT_TRUE(pe) << err;
-  auto table = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(table) << err;
+  REQUIRE_RING_TABLE();
 
   OwnedStore owned;
   pes::EventStore& store = owned.store;
@@ -379,11 +373,7 @@ class RoutedStore {
 // A ring slot still holding the 0x37 sentinel reads as no record, which is what
 // FUN_140a3e190's `*piVar2 == 0x37` test does before it hands back the payload.
 TEST(PesEventReaders, AnEmptySlotReadsAsNoRecord) {
-  auto pe = TableFromObs();
-  ASSERT_TRUE(pe);
-  std::string err;
-  auto table = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(table) << err;
+  REQUIRE_RING_TABLE();
   RoutedStore s(*table);
   s.Push(7, 7, 10, pes::ActorKey{0, 1});
   s.Push(7, 7, 20, pes::ActorKey{0, 2});
@@ -400,14 +390,8 @@ TEST(PesEventReaders, AnEmptySlotReadsAsNoRecord) {
 // FUN_140a3e190: n == 0 is the newest, n >= 1 walks ring 0 back from its head,
 // and both fall back to the empty sentinel.
 TEST(PesEventReaders, NewestOrRing0WalksRingZero) {
-  auto pe = TableFromObs();
-  ASSERT_TRUE(pe);
-  pes::EventRingTable table;
-  std::string err;
-  auto loaded = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(loaded) << err;
-  table = *loaded;
-  RoutedStore s(table);
+  REQUIRE_RING_TABLE();
+  RoutedStore s(*table);
 
   EXPECT_EQ(s.store().NewestOrRing0(0), nullptr);  // nothing routed yet
   EXPECT_EQ(s.store().NewestOrRing0(1), nullptr);  // ring 0 is empty
@@ -430,11 +414,7 @@ TEST(PesEventReaders, NewestOrRing0WalksRingZero) {
 
 // FUN_140a3e150: ring k in 0..9; the overload ring (10) is not one of them.
 TEST(PesEventReaders, RingRecordTakesAnyRingUnderTen) {
-  auto pe = TableFromObs();
-  ASSERT_TRUE(pe);
-  std::string err;
-  auto table = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(table) << err;
+  REQUIRE_RING_TABLE();
   RoutedStore s(*table);
   s.Push(30, 30, 500, pes::ActorKey{1, 2});  // the foul ring
   s.Push(5, 5, 600, pes::ActorKey{0, 1});    // the overflow ring
@@ -448,11 +428,7 @@ TEST(PesEventReaders, RingRecordTakesAnyRingUnderTen) {
 // FUN_140a3e7d0: ring 1's record's key is at rec+0x1c (payload+8), not the
 // +0x18 word rings 0..9 use.
 TEST(PesEventReaders, Ring1KeyReadsPayloadPlusEight) {
-  auto pe = TableFromObs();
-  ASSERT_TRUE(pe);
-  std::string err;
-  auto table = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(table) << err;
+  REQUIRE_RING_TABLE();
   RoutedStore s(*table);
   // A kind-8 record routes to ring 1; its key word at payload+8 is what the
   // key reader takes.
@@ -471,11 +447,7 @@ TEST(PesEventReaders, Ring1KeyReadsPayloadPlusEight) {
 
 // FUN_140a3e880: the second copy's key, E+0x180700.
 TEST(PesEventReaders, NewestSecondKeyFollowsTheValidCopy) {
-  auto pe = TableFromObs();
-  ASSERT_TRUE(pe);
-  std::string err;
-  auto table = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(table) << err;
+  REQUIRE_RING_TABLE();
   RoutedStore s(*table);
   EXPECT_FALSE(s.store().NewestSecondKey().Valid());
   s.Push(7, 7, 10, pes::ActorKey{1, 5});
@@ -488,11 +460,7 @@ TEST(PesEventReaders, NewestSecondKeyFollowsTheValidCopy) {
 // FUN_140a3e940: the per-kind last record; FUN_140a3e5d0: the n-th newest
 // record of a kind, through the write log.
 TEST(PesEventReaders, KindLastAndKindNthUseTheBlocksAndTheLog) {
-  auto pe = TableFromObs();
-  ASSERT_TRUE(pe);
-  std::string err;
-  auto table = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(table) << err;
+  REQUIRE_RING_TABLE();
   RoutedStore s(*table);
   s.Push(7, 7, 10, pes::ActorKey{0, 1});
   s.Push(30, 30, 20, pes::ActorKey{1, 2});
@@ -514,11 +482,7 @@ TEST(PesEventReaders, KindLastAndKindNthUseTheBlocksAndTheLog) {
 
 // FUN_140a3e3b0: the newest kind-5 (shot) record, over the newest then ring 0.
 TEST(PesEventReaders, LastShotSkipsNonShotRecords) {
-  auto pe = TableFromObs();
-  ASSERT_TRUE(pe);
-  std::string err;
-  auto table = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(table) << err;
+  REQUIRE_RING_TABLE();
   RoutedStore s(*table);
   EXPECT_EQ(s.store().LastShot(0), nullptr);
   s.Push(7, 7, 10, pes::ActorKey{0, 1});
@@ -561,11 +525,7 @@ TEST(PesEventReaders, LatchStepTwoAndTheDodgeWindow) {
   EXPECT_FALSE(pes::IsLatchStepTwoKind(7));
   EXPECT_EQ(pes::LatchStepTwoWindowFrames(54), 9);
 
-  auto pe = TableFromObs();
-  ASSERT_TRUE(pe);
-  std::string err;
-  auto table = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(table) << err;
+  REQUIRE_RING_TABLE();
   RoutedStore s(*table);
   s.Push(7, 1, 100, pes::ActorKey{1, 2});  // the newest event is team 1's
   const float factor = 0.2f;               // DAT_142598578
@@ -591,11 +551,7 @@ TEST(PesEventReaders, ActorIdOfWalksTheRoster) {
 
 // The newest-event view: the fields the latch and the gate read.
 TEST(PesEventReaders, NewestEventViewCarriesTheLatchFields) {
-  auto pe = TableFromObs();
-  ASSERT_TRUE(pe);
-  std::string err;
-  auto table = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(table) << err;
+  REQUIRE_RING_TABLE();
   RoutedStore s(*table);
   EXPECT_FALSE(pes::NewestEvent(s.store()).present);
 
@@ -726,9 +682,8 @@ TEST(PesEventDetectors, FoulFiresFromAnyOfTheThreeTriggers) {
   pes::EventConstants k{.shortScale = 16.0f, .shortUpper = 32767.0f, .shortLower = -32768.0f};
   const float sample[3] = {1.0f, 0.f, 2.0f};
   auto make = [&]() {
-    pes::FoulInput in{.frame = 50, .phase = 1, .restartState = 2, .restartGate = 5, .stored = 1, .culpritSample = sample,
+    return pes::FoulInput{.frame = 50, .phase = 1, .restartState = 2, .restartGate = 5, .stored = 1, .culpritSample = sample,
         .constants = &k};
-    return in;
   };
   pes::EventRecord out;
   pes::FoulInput first = make();
@@ -761,11 +716,7 @@ TEST(PesEventDetectors, FoulFiresFromAnyOfTheThreeTriggers) {
 
 // K=11 (the 0x140a158a9 snapshot): the three payload copies and its gates.
 TEST(PesEventDetectors, SnapshotCopiesThreeRecords) {
-  auto pe = TableFromObs();
-  ASSERT_TRUE(pe);
-  std::string err;
-  auto table = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(table) << err;
+  REQUIRE_RING_TABLE();
   RoutedStore s(*table);
   s.Push(7, 1, 10, pes::ActorKey{0, 1});   // team 0's pass (ring 0)
   s.Push(7, 7, 20, pes::ActorKey{1, 2});   // team 1's touch (ring 0, the newest)
@@ -806,11 +757,7 @@ TEST(PesEventDetectors, SnapshotCopiesThreeRecords) {
 // kinds 1..5 come out of FUN_140a18810's switch, and a record that repeats the
 // newest is dropped.
 TEST(PesEventDetectors, BallEventCarriesTheActionKindAndDeduplicates) {
-  auto pe = TableFromObs();
-  ASSERT_TRUE(pe);
-  std::string err;
-  auto table = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(table) << err;
+  REQUIRE_RING_TABLE();
   pes::EventConstants k;
   OwnedStore owned;
   pes::EventStore& store = owned.store;
@@ -866,11 +813,7 @@ TEST(PesEventDetectors, BallEventCarriesTheActionKindAndDeduplicates) {
 // FUN_140a0dfd0: the kind-8 record gated on ring 1's key, then the kind-7
 // record with the 0xf payload.
 TEST(PesEventDetectors, Type14WritesTheOtherRecordThenTheTouch) {
-  auto pe = TableFromObs();
-  ASSERT_TRUE(pe);
-  std::string err;
-  auto table = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(table) << err;
+  REQUIRE_RING_TABLE();
   pes::EventConstants k{.shortScale = 16.0f, .shortUpper = 32767.0f, .shortLower = -32768.0f};
   OwnedStore owned;
   pes::EventStore& store = owned.store;
@@ -965,11 +908,7 @@ TEST(PesZones, GridCoversTheHalves) {
 // K=13 (FUN_140a15f50): the sequence opens on the newest touch, counts the
 // zone visits, and records when the tracked player changes or play stops.
 TEST(PesEventDetectors, PossessionSequenceRecordsOnThePlayerChange) {
-  auto pe = TableFromObs();
-  ASSERT_TRUE(pe);
-  std::string err;
-  auto table = pes::LoadEventRingTable(*pe, &err);
-  ASSERT_TRUE(table) << err;
+  REQUIRE_RING_TABLE();
   RoutedStore s(*table);
   // A kind-8 record leaves a valid key in ring 1, which is what makes the busy
   // test's `carrierIsPlayer` true (FUN_140a3e7d0's key).

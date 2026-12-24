@@ -45,7 +45,7 @@ constexpr int HOME_TEAM = 1, AWAY_TEAM = 2;
 // (report quotes stock per field). The tests vary one field at a time, so the numbers themselves
 // are not what is pinned.
 pes::DefensiveShapeConstants Synthetic() {
-  pes::DefensiveShapeConstants k{.foreCheck_m = -9.0f, .foreCheckSlider_m = 10.0f, .retreatAngle_deg = 90.0f,
+  return pes::DefensiveShapeConstants{.foreCheck_m = -9.0f, .foreCheckSlider_m = 10.0f, .retreatAngle_deg = 90.0f,
       .dfLineCenterAdjustMax_m = -8.0f, .dfLineCenterAdjustMin_m = -20.0f, .strategyDefensive_m = 1.0f,
       .strategyLevelUp_m = -14.0f, .rampHighFactor = 0.6f, .rampLowFactor = -0.2f, .boxRamp_m = -5.0f, .stepBack_m = 3.75f,
       .deepOffset_m = 5.0f, .marginTargetLineX_m = -10.0f, .cushionAwayAngle_deg = 135.0f, .cushionSpeedDenominator = 30000.0f,
@@ -59,9 +59,9 @@ pes::DefensiveShapeConstants Synthetic() {
       .markUpfieldRamp_m = 20.0f, .markPressuringBonus_m = 2.0f, .stealRadius_m = 35.0f, .stealRadiusLowLevel_m = 20.0f,
       .midGap_m = 7.25f, .midLineScoreAdjustMax = 36.0f, .midCatchUpDivisor = 4.0f, .handOffOrganiserFloor = 10.0f,
       .handOffOrganiserTop = 50.0f, .handOffFrames_m = 60.0f, .handOffOrganiserSpan = -40.0f};
-  return k;
 }
 const pes::DefensiveShapeConstants k = Synthetic();
+const pes::ShapeField f = pes::ShapeFieldFromPitch();
 
 pes::LineFacts BallAt(float depth_m) {
   pes::LineFacts f{};
@@ -75,7 +75,6 @@ pes::LineFacts BallAt(float depth_m) {
 // box line at its deep end. The cushion behind the ball is the only thing that
 // moves a deep line off the box line.
 TEST(DefensiveLine, RampIsMonotoneInBallDepth) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   float previous = -1000.0f;
   for (float ball = -f.ownBox_m; ball <= 45.0f; ball += 5.0f) {
     const float line = pes::DefensiveLineHeight(k, f, BallAt(ball), 4, 0, 2, true, true, 0.0f);
@@ -85,7 +84,6 @@ TEST(DefensiveLine, RampIsMonotoneInBallDepth) {
 }
 
 TEST(DefensiveLine, DeepLineSitsOnTheBoxLineWithoutACushion) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   // No opponent on the ball: the cushion collapses and the ramp's own deepest
   // end, the box line, is where the line sits.
   EXPECT_NEAR(pes::DefensiveLineHeight(k, f, BallAt(-f.ownBox_m), 4, 0, 2, true, false, 0.0f),
@@ -96,7 +94,6 @@ TEST(DefensiveLine, DeepLineSitsOnTheBoxLineWithoutACushion) {
 }
 
 TEST(DefensiveLine, CushionHoldsTheLineBehindTheBall) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   const float ball = -40.0f;  // deep in our own half, where the cushion decides
   // A full cushion keeps 10 m behind the ball, but never deeper than the box.
   EXPECT_NEAR(pes::DefensiveLineHeight(k, f, BallAt(ball), 4, 0, 2, true, true, 0.0f),
@@ -119,7 +116,6 @@ TEST(DefensiveLine, CushionHoldsTheLineBehindTheBall) {
 // FUN_1405F9EB0 at 0x1405FA423: with B8A3 set (attack level 0) the line
 // builder skips FUN_1405EF910's step-up and the line stays deep.
 TEST(DefensiveLine, FullDefenceFlagSkipsTheStepUp) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   // Deep ball travelling away: the step-up fires and the line sits 4 m
   // behind the ball.
   pes::LineFacts away = BallAt(-40.0f);
@@ -137,7 +133,6 @@ TEST(DefensiveLine, FullDefenceFlagSkipsTheStepUp) {
 // not on attack level 3. Level 3 without the mode shifts the ramp by the 1 m
 // defensive term only; the mode drops the line by the full level-up.
 TEST(DefensiveLine, LevelUpNeedsTeamModeThreeNotAttackLevelThree) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   // No opponent carrier: the cushion collapses and the ramp stands alone. The
   // ball sits mid-ramp where the shift is observable (deep balls clamp to the
   // box line and hide it).
@@ -172,7 +167,6 @@ TEST(DefensiveLine, CushionFactorDecaysAsTheCarrierTurnsAway) {
 }
 
 TEST(DefensiveLine, NeverPastHalfwayAndNeverDeeperThanTheGoalAreaLine) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   // Ball on the opponents' goal line: the ramp's top is still under halfway at
   // level 2, but the cushion clamp never lets it cross it.
   EXPECT_LE(pes::DefensiveLineHeight(k, f, BallAt(52.0f), 4, 0, 2, true, true, 0.0f), 0.0f);
@@ -185,7 +179,6 @@ TEST(DefensiveLine, NeverPastHalfwayAndNeverDeeperThanTheGoalAreaLine) {
 // --- the Defensive Line slider (report 14.2's k2) ------------------------------
 
 TEST(DefensiveLine, HigherSliderHoldsAHigherLine) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   float previous = -1000.0f;
   for (float slider = 1.0f; slider <= 10.0f; slider += 1.0f) {
     const float line = pes::DefensiveLineHeight(k, f, BallAt(0.0f), slider, 0, 2, true, true, 0.0f);
@@ -201,7 +194,6 @@ TEST(DefensiveLine, HigherSliderHoldsAHigherLine) {
 }
 
 TEST(DefensiveLine, DefensiveStyleOneRunsItsOwnOffsets) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   // Style 1's term is 5*sin(90*t) - 11 with t = 1 at the bottom of the slider and
   // 0 at its top, so its own range is the retreat constant minus 5 m, against the
   // forecheck branch's -9 down to -19. Both terms shift the ramp's ends equally,
@@ -226,7 +218,6 @@ TEST(DefensiveLine, DefensiveStyleOneRunsItsOwnOffsets) {
 }
 
 TEST(DefensiveLine, NoSmoothingBetweenTicks) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   // The target is a function of this tick's ball only: the same ball twice gives
   // the same line, and a ball that jumps 15 m jumps the line with it, with the
   // ramp's own gradient, not a filtered fraction of it.
@@ -266,7 +257,6 @@ TEST(TeamLength, EachCompactnessStepCostsADefinedMetre) {
 // --- line half-width (report 7) ------------------------------------------------
 
 TEST(LineWidth, HalfWidthFollowsTheHeadCount) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   // A ball 20 m upfield of the line and central: the squeeze factor collapses,
   // so the half-widths are the raw 15/19/23 with the count floor beneath them.
   const float noSqueeze = 20.0f, line = 0.0f, central = 0.0f, neutralCompact = 5.5f;
@@ -283,7 +273,6 @@ TEST(LineWidth, HalfWidthFollowsTheHeadCount) {
 }
 
 TEST(LineWidth, CompactnessNarrowsTheWidestLines) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   // A ball 20 m upfield of the line, so the squeeze is out of the way.
   const float noSqueeze = 20.0f, line = 0.0f, central = 0.0f;
   EXPECT_LT(pes::LineHalfWidth_m(k, f, 5, 10.0f, 0, false, central, noSqueeze, line),
@@ -300,7 +289,6 @@ TEST(LineWidth, CompactnessNarrowsTheWidestLines) {
 }
 
 TEST(LineWidth, AttackLevelNarrowsTheBlockInPlay) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   const float noSqueeze = 20.0f, line = 0.0f, central = 0.0f, neutralCompact = 5.5f;
   EXPECT_NEAR(pes::LineHalfWidth_m(k, f, 4, neutralCompact, 2, true, central, noSqueeze, line),
               19.0f, 1e-3f);
@@ -312,7 +300,6 @@ TEST(LineWidth, AttackLevelNarrowsTheBlockInPlay) {
 }
 
 TEST(LineWidth, BallCloseToTheLineSqueezesTheBlock) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   const float line = -30.0f, central = 0.0f, fourPlayers = 5.5f;
   // A ball 50 m upfield of the line: neither the proximity nor the depth ramp
   // squeezes, so the half-width stands at its own value.
@@ -331,7 +318,6 @@ TEST(LineWidth, BallCloseToTheLineSqueezesTheBlock) {
 }
 
 TEST(LineWidth, WideBallKeepsTheBlockWider) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   const float line = -30.0f, ball = line - 5.0f;
   const float wideBall = pes::LineHalfWidth_m(k, f, 4, 5.5f, 2, true, 25.0f, ball, line);
   const float centralBall = pes::LineHalfWidth_m(k, f, 4, 5.5f, 2, true, 0.0f, ball, line);
@@ -339,7 +325,6 @@ TEST(LineWidth, WideBallKeepsTheBlockWider) {
 }
 
 TEST(LineWidth, CappedByTheBoxHalfWidthAndTheMinimumSpacing) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   const float central = 0.0f;
   EXPECT_LE(pes::LineHalfWidth_m(k, f, 11, 5.5f, 0, false, central, 0.0f, 0.0f),
             k.widthCapFactor * f.halfWidth_m);
@@ -350,7 +335,6 @@ TEST(LineWidth, CappedByTheBoxHalfWidthAndTheMinimumSpacing) {
 // --- mark distance (report 14.3) ----------------------------------------------
 
 TEST(MarkDistance, TwoMetresDeepSixUpfieldPlusThePressuringTwo) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   const float deepRamp = 20.0f - f.ownBox_m;
   EXPECT_NEAR(pes::MarkDistance_m(k, f, deepRamp - 1.0f, false), 2.0f, 1e-3f);
   EXPECT_NEAR(pes::MarkDistance_m(k, f, 25.0f, false), 6.0f, 1e-3f);
@@ -362,7 +346,6 @@ TEST(MarkDistance, TwoMetresDeepSixUpfieldPlusThePressuringTwo) {
 }
 
 TEST(MarkSpot, IsTheGoalSidePointAtTheMarkDistance) {
-  const pes::ShapeField f = pes::ShapeFieldFromPitch();
   const Vector3 ownGoal(-f.halfLength_m, 0.0f, 0.0f);
   const Vector3 opp(0.0f, 0.0f, 0.0f);
   const Vector3 spot = pes::MarkSpot(opp, 6.0f, ownGoal);

@@ -18,9 +18,8 @@ namespace {
 // st071 rig (lat 45, lon 90, gmt 1, 2019-03-06, 17:30, north 90): the model
 // (0.5672, 0.7051, −0.4256) vs the observed (0.56439, 0.70551, −0.42862).
 pes::Atmosphere LiveAtmosphere() {
-  pes::Atmosphere a{.northAngle = 90, .latitude = 45, .longitude = 90, .gmtTimeDifference = 1, .year = 2019, .month = 3,
+  return pes::Atmosphere{.northAngle = 90, .latitude = 45, .longitude = 90, .gmtTimeDifference = 1, .year = 2019, .month = 3,
       .day = 6};
-  return a;
 }
 
 // Read in a live match on such a rig. The sun is 45 degrees below the horizon there: this is PES's moon.

@@ -16,8 +16,7 @@ constexpr float kYg = 34.0f;  // goal y for these tests
 constexpr float kBearingTol_deg = 1e-3f;
 
 pes::ScoreRowConstants Goal() {
-  pes::ScoreRowConstants k{.goalX_m = kXg, .goalY_m = kYg};
-  return k;
+  return pes::ScoreRowConstants{.goalX_m = kXg, .goalY_m = kYg};
 }
 
 // The world the men's records live in, as Match holds it.

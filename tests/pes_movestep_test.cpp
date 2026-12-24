@@ -26,9 +26,8 @@ using namespace pestest;
 namespace {
 
 pes::PlaybackConstants Synthetic() {
-  pes::PlaybackConstants k{.gLow = 1.0f, .gHigh = 1.5f, .gSlope = -0.5f, .one = 1.0f, .stepSlope = 0.3f, .stepBase = 0.5f,
+  return pes::PlaybackConstants{.gLow = 1.0f, .gHigh = 1.5f, .gSlope = -0.5f, .one = 1.0f, .stepSlope = 0.3f, .stepBase = 0.5f,
       .turnP2 = 0.4f, .turnT = 0.1f};
-  return k;
 }
 
 }  // namespace
@@ -282,8 +281,7 @@ class RateHost : public pes::MoveHost {
     lastCellRow = row;
     lastCellColumn = column;
     lastCellWalk = walkFlag;
-    pes::MoveCell c{.motionNo = 0x100 + row, .found = true};
-    return c;
+    return pes::MoveCell{.motionNo = 0x100 + row, .found = true};
   }
   int PickN(int) override { return 0; }
   bool Percent(int) override { ++percentDraws; return false; }
@@ -479,10 +477,9 @@ pes::SpeedRateTable SyntheticRate() {
 }
 
 pes::RunConstants SyntheticAngles() {
-  pes::RunConstants k{.one = 1.0f, .neg = -1.0f, .full = 360.0f, .wrapFull = -360.0f, .half_turn = 180.0f, .deg1125 = 11.25f,
+  return pes::RunConstants{.one = 1.0f, .neg = -1.0f, .full = 360.0f, .wrapFull = -360.0f, .half_turn = 180.0f, .deg1125 = 11.25f,
       .deg225 = 22.5f, .deg45 = 45.0f, .deg675 = 67.5f, .deg90 = 90.0f, .deg135 = 135.0f, .deg3375 = 33.75f, .speed3600 = 3.6f,
       .negHalf = -0.5f};
-  return k;
 }
 }  // namespace
 
@@ -563,9 +560,8 @@ RateHost IdleHost() {
 // A request whose stay decision refuses: the facing error is past every bearing gate, so the
 // idle handlers take their issue arm.
 pes::MoveReq StayRefused() {
-  pes::MoveReq req = Request({U(kKind, 0), U(kCommandSpeedClass, 0xffffffffu), F(kFacing, 10.0f), F(kFacingError, 200.0f),
+  return Request({U(kKind, 0), U(kCommandSpeedClass, 0xffffffffu), F(kFacing, 10.0f), F(kFacingError, 200.0f),
                               F(kDistToTarget, 10.0f)});
-  return req;
 }
 }  // namespace
 
@@ -719,9 +715,8 @@ RateHost TurnEntryHost() {
 }
 
 pes::MoveReq TurnEntryReq(uint32_t kind, uint32_t lookBucket, float facing, float lookHeading, float facingError) {
-  pes::MoveReq req = Request({U(kKind, kind), U(kLookBucketAlt, lookBucket), F(kFacing, facing), F(kLookHeading, lookHeading),
+  return Request({U(kKind, kind), U(kLookBucketAlt, lookBucket), F(kFacing, facing), F(kLookHeading, lookHeading),
                               F(kFacingError, facingError)});
-  return req;
 }
 }  // namespace
 
@@ -1074,9 +1069,8 @@ TEST(MotionStartInstall, LoadsTheNineFloatsAndTheSwitchReturnsTheInstallBits) {
 // synthetic here, and the install test checks the loaded ones through their relations.
 namespace {
 pes::StyleConstants SyntheticStyle() {
-  pes::StyleConstants s{.rate0p895 = 0.9f, .rate0p825 = 0.8f, .speed16 = 16.0f, .heightDiv = 100.0f, .kmhScale = 1000.0f,
+  return pes::StyleConstants{.rate0p895 = 0.9f, .rate0p825 = 0.8f, .speed16 = 16.0f, .heightDiv = 100.0f, .kmhScale = 1000.0f,
       .sampleTicks = 20.0f, .radToDeg = 57.2957795f};
-  return s;
 }
 
 // An open-play host standing still with the ball 1 m ahead at 0.2 m high.
@@ -1165,9 +1159,8 @@ TEST(StyleConstantsInstall, LoadsTheExeScalarsWithTheirRelations) {
 // test checks the loaded ones.
 namespace {
 pes::DampingConstants SyntheticDamping() {
-  pes::DampingConstants d{.rateGate = 0.3f, .rateSpan = 0.4f, .rateCap = 0.7f, .rateBase = 0.8f, .rateScale = 0.2f,
+  return pes::DampingConstants{.rateGate = 0.3f, .rateSpan = 0.4f, .rateCap = 0.7f, .rateBase = 0.8f, .rateScale = 0.2f,
       .driftSpeed = 120.0f, .motionRate = 0.6f, .angleGate = 5.625f};
-  return d;
 }
 
 RateHost DriftHost() {
@@ -1182,8 +1175,7 @@ RateHost DriftHost() {
 
 // The drift on a request with the playback at 1 and no look delta.
 pes::MoveReq DriftReq(float x, float z) {
-  pes::MoveReq req = Request({F(kPlaybackDefault, 1.0f), F(kDriftX, x), F(kDriftZ, z)});
-  return req;
+  return Request({F(kPlaybackDefault, 1.0f), F(kDriftX, x), F(kDriftZ, z)});
 }
 }  // namespace
 
@@ -1316,8 +1308,7 @@ RateHost RampHost() {
 }
 
 pes::MoveReq RampReq(float rate) {
-  pes::MoveReq req = Request({F(kRate, rate), F(kDesiredSpeedKmh, 40.0f)});
-  return req;
+  return Request({F(kRate, rate), F(kDesiredSpeedKmh, 40.0f)});
 }
 }  // namespace
 
@@ -1404,26 +1395,22 @@ TEST(RampsBeforeDispatch, TheDampingRunsInEveryState) {
   EXPECT_EQ(req.F(kDriftZ), 0.0f);
 }
 
-// ---------------------------------------------------------------------------------------------
 // FUN_1406b7560's target fill (docs/re/pes-re-anim-select.md 1.1, raw asm 0x1406b7824..0x1406b7fd8).
 // The move target is cmd+0x20 (req[1], req[0x11]); the look point is cmd+0x14 (req[3], req[7]);
 // the speed band is cmd[0x17] (req[9]); the desired speed is cmd[0x172] (req[0xa]); the precise
 // word is cmd[0x15] (req[0xe]). The bucket edges are synthetic: the tests relate each bucket word
 // to the bucket of the angle it was fed from, they do not pin a PES table.
-// ---------------------------------------------------------------------------------------------
 namespace {
 
 pes::RunConstants FoldConstants() {
-  pes::RunConstants k{.one = 1.0f, .neg = -1.0f, .full = 360.0f, .wrapFull = -360.0f, .half_turn = 180.0f,
+  return pes::RunConstants{.one = 1.0f, .neg = -1.0f, .full = 360.0f, .wrapFull = -360.0f, .half_turn = 180.0f,
       .deg225 = 22.5f};  // PES DAT_14259d618: the clear rule's turn bound (FUN_1406b7560 line 285)
-  return k;
 }
 
 // A command from the origin facing heading 0, with a walk band and a 5 km/h desired speed.
 pes::movestep::MoveTargetInput OriginCommand() {
-  pes::movestep::MoveTargetInput in{.facingDeg = 0.0f, .speedBand = 0, .desiredKmh = 5.0f,
+  return pes::movestep::MoveTargetInput{.facingDeg = 0.0f, .speedBand = 0, .desiredKmh = 5.0f,
       .phase = 4};  // seq7527's phase, not listed: the body is facing plus the centre (the displacement body has its own test)
-  return in;
 }
 
 pes::MoveReq Fill(const pes::movestep::MoveTargetInput& in) {

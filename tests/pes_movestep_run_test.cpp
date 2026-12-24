@@ -357,9 +357,7 @@ SyntheticHost StandingOn(int motion, int frame) {
 
 }  // namespace
 
-// ---------------------------------------------------------------------------------------------
 // The install relations. Skipped without PES21_ROOT.
-// ---------------------------------------------------------------------------------------------
 
 TEST(RunConstantsInstall, LoadsTheExeConstantsWithTheirRelations) {
   REQUIRE_INSTALL_EXE(exe, "PES21_ROOT unset");
@@ -442,14 +440,12 @@ TEST(RunTablesInstall, LoadsTheInterfaceTablesWithTheirRelations) {
       EXPECT_GT(t->styleGroup[style * 4 + band], 0) << "style " << style << " band " << band;
 }
 
-// ---------------------------------------------------------------------------------------------
 // The row pickers' index order. FUN_1406ce820 writes it inline (d_1406ce820.c:321) as
 // kind + class*8, and FUN_1406c0170 does the same for DAT_1425dd9b0 (d_1406c0170.c:368); both
 // call sites of FUN_1406b9d80 pass the class as arg3 and the kind as arg4 (ASM 0x1406d5d60).
 // The pickers are file-local, so these tests drive them through the tables they read: the row
 // for a (kind, class) pair is the table's entry at kind + class*8, and any other order gives a
 // different entry because the synthetic table's entries are all distinct.
-// ---------------------------------------------------------------------------------------------
 
 TEST(StopRowIndex, UsesKindPlusClassTimesEightNotTheReverse) {
   // The table's entries are 0x576 + index, so the (kind 2, class 1) row is 0x576 + 10.
@@ -477,11 +473,9 @@ TEST(TurnStopRowIndex, UsesKindPlusClassTimesEight) {
   EXPECT_EQ(pes::TurnStopRowFor(2, 1, t), 0x58e + 2 + 1 * 8);
 }
 
-// ---------------------------------------------------------------------------------------------
 // The interface functions' arithmetic over their tables. FUN_1406b8de0 (the command classes),
 // FUN_1406b9e50 (the band rates) and FUN_1406ba030 (the rate ladder) are the three the running
 // phase reads directly; each is a table read with one documented special case.
-// ---------------------------------------------------------------------------------------------
 
 TEST(CommandClass, MapsTheFiveCommandNumbersAndFallsOffToOne) {
   // FUN_1406b8de0: commands 1..5 map through the table; everything else is -1 (the "no class"
@@ -530,12 +524,10 @@ TEST(RunRateGuard, StoresTheRateOnlyWhenItIsAtMostStepBaseOfTheCeiling) {
   (void)k;
 }
 
-// ---------------------------------------------------------------------------------------------
 // The GOTO_RUN handler's decision arms (FUN_1406bdf10). The handler's cross-group entries
 // (EnterTurnStop, EnterRunTurnStep, EnterRunTurnRun, EnterGotoRun) are declared but not yet
 // defined, so these tests check the arms that write request words and the exact conditions that
 // select each exit, with a host whose cross-group calls are inert.
-// ---------------------------------------------------------------------------------------------
 
 // The host of the GOTO_RUN tests: the install's scalars and a clip of 54 ticks (rotation start 0, end 30 -> int(2 * 30 * 54/60 + 0.5)).
 SyntheticHost HostInGotoRun(int clipFrame) {
@@ -631,7 +623,6 @@ TEST(RunEntry, TheMotionRowIsTheStyleRowAtTheRateBand) {
   }
 }
 
-// ---------------------------------------------------------------------------------------------
 // The STOP handler's decision arms (FUN_1406c9e20). Its decompile's five exits are:
 //   1. the re-plan into GOTO_RUN (the turn lock words set, a band below 3, a speed under
 //      16 km/h and the stay decision true);
@@ -641,7 +632,6 @@ TEST(RunEntry, TheMotionRowIsTheStyleRowAtTheRateBand) {
 //   4. the update arm that rewrites the request words (the style, band, speed and dwell);
 //   5. the stop into IDLE, through the stay decision and the 33.75-degree facing error.
 // A host stands each cross-group entry in so the test states which exit PES takes.
-// ---------------------------------------------------------------------------------------------
 
 // FUN_1406c9e20's rate tail: the word is lowered by 0.05, and the MAXSS keeps the larger of
 // the two, so a word already at 0.3 stays at 0.3.
@@ -725,7 +715,6 @@ TEST(Stop, KeepsTheTickWhenTheGroundSpeedIsAtOrAboveSixteen) {
   EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kIdle));
 }
 
-// ---------------------------------------------------------------------------------------------
 // The ACCELERATE handler's decision arms (FUN_1406bb570). Its decompile's five arms:
 //   1. the turn-motion arm (the live clip at motion 0xbe0): the 15/60 draw against the clip's
 //      own tick, the 0.45 / 0.65 / 1.2 rate ladder and the stop-row issue, ending in the
@@ -741,7 +730,6 @@ TEST(Stop, KeepsTheTickWhenTheGroundSpeedIsAtOrAboveSixteen) {
 //   5. the state-word arm (the 0xbe0-family motions with the 0.25 rate, or the swing row with
 //      the bearing under 45 degrees): the class/speed/band triple from the interface, then
 //      the vtable +0x10 issue and the state words.
-// ---------------------------------------------------------------------------------------------
 
 // Arm 4's shape: with the class word 1 at or above 1 the arm does not fire, so the handler
 // falls to the state-word arm, whose observable writes are the rate tail, the band words
@@ -873,10 +861,9 @@ static SyntheticHost ArmHHost() {
 }
 
 static pes::MoveReq ArmHRequest(float heading) {
-  pes::MoveReq req = Request({U(kKind, 2u), U(kCommandSpeedClass, 2u), U(kRateBand, 2u), F(kHeading, heading),
+  return Request({U(kKind, 2u), U(kCommandSpeedClass, 2u), U(kRateBand, 2u), F(kHeading, heading),
                               F(kRecordStampB, heading),  // the turn is zero
                               F(kLookHeading, heading)});  // the look is zero
-  return req;
 }
 
 // PES 466-484: the heading (word 1) less the player's own facing (P+0x20), not the request's copy in word 2. The rate is 135 / 54
@@ -1016,7 +1003,6 @@ TEST(ArmH, TheRateIsSixtySevenAndAHalfWhenTheGroundSpeedIsPastNineteen) {
   EXPECT_NEAR(req.F(kRootFacingAngle), 31.25f, 1e-3f);
 }
 
-// ---------------------------------------------------------------------------------------------
 // PES 148-194, the turn-lock block of ACCELERATE. LockHost gives a clip with a signed hit and no total, and a blend of
 // `blend` frames. The remain is the blend's ticks (int(1.8 * frames + 0.5) on the 54-tick clock), so the outer gate holds at
 // the live frame, and the lock has (remain - live) ticks at an F2468 of 1.
@@ -1035,9 +1021,8 @@ static SyntheticHost LockHost(int offset, int blend, int live) {
 // The request for the lock: the stamp (word 0x18), the heading (word 1) and the facing (word 2). The look is level with the
 // heading and the body with the facing, so the look and body errors are zero.
 static pes::MoveReq LockRequest(float stamp, float heading, float facing) {
-  pes::MoveReq req = Request({U(kKind, 2u), U(kCommandSpeedClass, 2u), U(kRateBand, 2u), F(kRecordStampB, stamp),
+  return Request({U(kKind, 2u), U(kCommandSpeedClass, 2u), U(kRateBand, 2u), F(kRecordStampB, stamp),
                               F(kHeading, heading), F(kFacing, facing), F(kLookHeading, heading), F(kBodyDirection, facing)});
-  return req;
 }
 
 // PES 157-163 and 192: FUN_14043a0a0(stamp, heading) is heading minus stamp. Under 90 degrees of it, the lock heading is
@@ -1201,7 +1186,6 @@ TEST(Stop, FallsThroughToTheIdleArmWhenTheFirstDwellSitsBelowItsScaledLimit) {
   EXPECT_EQ(req.U(kNextState), uint32_t(pes::MoveState::kIdle));
 }
 
-// ---------------------------------------------------------------------------------------------
 // The DECELERATE handler's decision arms (FUN_1406bcd20). Its decompile's flow:
 //   1. the yaw-lock block: the re-orient object's flag clear, the hit tick at or before the
 //      live frame and the live frame at or before the mid-tick; the lock words 0x3d/0x3e/0x3f
@@ -1222,7 +1206,6 @@ TEST(Stop, FallsThroughToTheIdleArmWhenTheFirstDwellSitsBelowItsScaledLimit) {
 //   6. the state arm: the look distance over 2 m past 45 degrees, or the bearing under 45
 //      degrees with the band 3 and word 8 above 1, re-plans into GOTO_RUN; otherwise the
 //      speed ladder and the run entry, with the class 3 / 19 / 22 ladder of the tail.
-// ---------------------------------------------------------------------------------------------
 
 // The state arm's re-plan (FUN_1406bd8b9): with the class word 2, the band word 0 and word 8
 // above 1 - the three terms of PES's ladder `classWord < 3 && bandWord < 1 && classWord > 1`
@@ -1313,7 +1296,6 @@ TEST(Decelerate, TakesTheStepTurnRunEntryThroughTheAllowanceArm) {
   EXPECT_FLOAT_EQ(req.F(kSpeedBand), 5.0f);
 }
 
-// ---------------------------------------------------------------------------------------------
 // The RUN_LOOP handler's decision arms (FUN_1406c0170). Its decompile's flow, from the
 // request's own class -1 branch and the running branch:
 //   1. the no-class arm (class -1, or the out-of-play phase without the precise word): the
@@ -1329,7 +1311,6 @@ TEST(Decelerate, TakesTheStepTurnRunEntryThroughTheAllowanceArm) {
 //      pre-empt, and the state arm's own row pick with the band/speed/class triple and the
 //      vtable +0x10 issue.
 // The test pack below states the running arm's re-plan gate and the state arm's writes.
-// ---------------------------------------------------------------------------------------------
 
 // The re-plan gate: with the class above 2, the rate word at or below 0.225, the look
 // distance over 3 m and the turn past 56.25 degrees, the handler re-plans into GOTO_RUN.
@@ -1441,7 +1422,6 @@ TEST(RunLoop, TheSwingArmReturnsWithNothingWrittenWhileTheFirstDwellRuns) {
   EXPECT_FLOAT_EQ(req.F(kDwellElapsed), 0.05f);
 }
 
-// ---------------------------------------------------------------------------------------------
 // The two entries' decision arms. EnterAccelerate (FUN_1406ccd00) refuses before writing
 // when any of its gates fails: the band word at or above the bearing's 67.5 threshold, the
 // band at 3, the class 3 with the rate word above 0.65, the ground speed at or below 11
@@ -1449,7 +1429,6 @@ TEST(RunLoop, TheSwingArmReturnsWithNothingWrittenWhileTheFirstDwellRuns) {
 // speed word 28 km/h, the previous band and speed words, the bucket word and the state word
 // 9 (ACCELERATE). EnterDecelerate (FUN_1406cdaf0) has the same gates' shape with the speed
 // ladder of its own and writes the state word 10 (DECELERATE).
-// ---------------------------------------------------------------------------------------------
 
 // The request words most EnterAccelerate cases share, then the case's own.
 pes::MoveReq EnterAccelerateRequest(std::initializer_list<RequestWord> words) {
@@ -2033,12 +2012,10 @@ TEST(RateToSpeed, IsTheThreeSegmentCurveWithTheGScaleOnTheLowTwoSegments) {
   EXPECT_NEAR(pes::RateToSpeedFor(0.01f, g, t, 0.1f), g * 2.0f, 1e-5f) << "a rate under the floor reads the floor";
 }
 
-// ---------------------------------------------------------------------------------------------
 // The playback p of the entries (StepAudit3). PES's entries compute req[0x35] as vt+0x50(vt+0x30(flag)) = TurnPlayback(G,
 // AbilityWeight(flag)) (FUN_1406e9f10 over FUN_1406e9f90): Acceleration (0x2b) normally, DA (0x15) for the match-up man, each less
 // (10 - condition) at a condition of 10 or below. The port had `MirrorChoice ? 1.0 : 0.5`. The host answers a byte whose weight is
 // far from both 0.5 and 1, so the stand-in cannot reproduce it.
-// ---------------------------------------------------------------------------------------------
 namespace {
 
 void SetPlaybackConstants(SyntheticHost& h) {
@@ -2068,10 +2045,9 @@ float ExpectedWeight(const SyntheticHost& h, int byte, int condition = 100) {
 float ExpectedPlayback(const SyntheticHost& h, float weight) { return pes::TurnPlayback(h.g, weight, h.playback); }
 
 pes::MoveReq AcceleratingRequest() {
-  pes::MoveReq req = Request({U(kKind, 2u), U(kCommandSpeedClass, 3u), U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f),
+  return Request({U(kKind, 2u), U(kCommandSpeedClass, 3u), U(kRateBand, 1u), F(kFacing, 10.0f), F(kHeading, 12.0f),
                               F(kRecordStampB, 12.0f), F(kLookHeading, 12.0f), F(kTurn, 2.0f), F(kFacingError, 2.0f),
                               F(kLookDelta, 2.0f), F(kDistToLook, 3.0f), F(kRate, 0.6f), U(kMoveBucket, 3u)});
-  return req;
 }
 
 }  // namespace
