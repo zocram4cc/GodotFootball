@@ -63,12 +63,17 @@ Measured again 24-12-26, same cameras, before and after the probes' ambient went
   gives both (INF, from the numbers). It would brighten the meter, so it is not what is wrong on stadium 33.
 - **Exposure on stadium 33 with the boards in:** PES's camera of the capture held, 420 frames: EV -10.433, PES -10.41 (1.6 %; -10.478 without the boards). The hoardings
   were most of the gap. The pitch rose from 0.0734 0.1214 0.0094 to 0.0756 0.1252 0.0097. "Its ad pack is empty" above is true of `common/ad` alone.
-- **Boards on stadium 21, OPEN.** PES's camera held, the advert "implying.fun", which stands at the same place in both pictures: blue 0.044 G and 0.098 B in PES, 0.073 to 0.078 and
-  0.223 to 0.238 in GF; white 0.14 against 0.30. The rest of the picture agrees, G, PES / GF: pink stand 0.117 / 0.133, far lit grass 0.205 / 0.183, shade 0.114 / 0.094. So it is the
-  boards alone, not the exposure. PES's picture was taken with another set of adverts (its row repeats, this install's does not), whose materials and list we do
-  not have. Ruled out here: the rig's value (1,000 in every span but 12:00) and a `bill_model_intensity` in this install's list (none).
-- **The hour of that picture:** it is a video frame without PES's memory, so its time zone word cannot be read. PES takes the span by day or night and season, never by the hour,
-  so 14:00 is out. The rig's one fine day span fits (INF): the shade's edge within 1 m, and lit grass as above; both night spans have half the sun or less.
+- **Boards on stadium 21.** The set is the home team's: PES's picture has team 708 at home, whose set is `bant`, and with it GF shows the same adverts at the same places.
+  The end of `pes3dfw_const_srgb_bill.ps` (C) multiplies the lamps' grid (`bill_wrap_00`, G, 0.70 on average, mip bias 0.65) in twice and writes it as the opacity
+  too; the mesh has the blended flag (0x10), and a lit panel (`led_bsm`, albedo 0.06) lies right behind. So from afar a board is 0.49 of its picture and 0.30 of the
+  panel. GF had the grid once and no panel. PES against the old boards, over all adverts: 0.3 of ours plus 0.02, which no factor gives.
+- **What is left there, OPEN:** all adverts are now 0.6 of ours, whatever their colour, the dark ones too. So PES's exposure is lower than ours on that picture, and everything it lights gets
+  1.3 to 2.6 times our light: lit grass 1.7, shaded grass 2.0, crowd 1.6, the pink front 1.35 (G). The rig's data is the same as stadium 33's, where our light equals PES's
+  to the digit. Settled by one capture of the running PES on stadium 21, fine, day: memory (the sky's matrices, the sun's row, the exposure) and picture of one frame.
+- **Stadium 29's stands are too bright, OPEN.** With the exposure taken from the adverts (1.2 of ours), PES's walls get 0.1 to 0.3 of our light, stairs 0.45, level ground 0.9 to 1.2, and all of
+  it is warmer. `st029.fpk` brings 24 MB of precomputed light (`.sse` `.vis` `.rnt` `.pat` `.puv` `.caw`: Enlighten); stadiums 33 and 21 have none (C, the packs). There PES's shade is
+  bounced light behind occluders; GF gives every stadium the open sky. The boards' panel is 2.5 times too bright there for the same reason.
+- **The hour of stadium 21's picture:** it is a video frame without PES's memory. PES takes the span by day or night and season, never by the hour.
 - **The shade's colour there**, patches at the same places: R/G 0.50 in PES, 0.51 in GF; shade / far lit grass, G, 0.56 and 0.51. The larger gap above was measured before
   the grass ran to the boards, on other patches.
 - **What would settle the boards:** one capture of the running PES on stadium 21, fine, day, with this install's adverts: memory and picture of one frame, a hoarding in view.
@@ -79,7 +84,9 @@ Measured again 24-12-26, same cameras, before and after the probes' ambient went
   team (stadium 29: `4cc`; C, the captured match on stadium 33 has the 50 models of `4cc` loaded too). INF: `teamexclusion` is not followed.
   `pes3DFW_Constant_SRGB_Bill` (C): picture x SelfColor x intensity x the G of `bill_wrap_00` x exposure. Pictures: piece `..._left03_02` takes entry 2 of side
   2 in the pack's `bill_anime.json`. One stands 22 s, scrolls by its own height in 3 s, then the next of up to 8 stands (0x141AA65E0, 0x141AA5380). The clock is the
-  drawing side's frame time (0x141A273A0), not the match's: it runs on in stoppages. INF: it starts with the program; PES's starts when the boards are loaded. Intensity: the light rig's `modelIntensityBillNormal` (1,000 by day).
+  drawing side's frame time (0x141A273A0), not the match's: it runs on in stoppages. Proven on PES's picture of stadium 29 (minute 95): its boards with lists
+  of 7, 8 and 2 pictures stand at 6, 1 and 1, which one clock gives at turn 41, 17 minutes after loading, and GF at turn 41 shows the same adverts on every board in view. INF: GF's clock
+  starts with the program, PES's when the boards are loaded. Intensity: the light rig's `modelIntensityBillNormal` (1,000 by day).
   INF, since the model's own 25,000 would burn out. Against PES's pictures (linear mean of one stretch, other adverts): stadium 29 0.18 to 0.17, stadium 21
   0.14 to 0.07: OPEN why.
 
