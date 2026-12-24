@@ -106,8 +106,10 @@ int NumberOf(const Word* from, const Word* to, const std::string& name) {
 }
 
 std::optional<NextMatch> g_next_match;
+bool g_skip = false;
 
 bool Take(const std::string& text) {
+  if (text == "skip") return g_skip = true;
   if (NextMatch next; text == "leave" || (std::sscanf(text.c_str(), "match %u %u", &next.home, &next.away) == 2 && next.home && next.away))
     return g_next_match = next, true;
   int team = 0, n = 0;
@@ -320,6 +322,8 @@ void ReadCoachBoard(pes::MatchCoach (&out)[2]) {
     }
   }
 }
+
+bool AskedSkip() { return std::exchange(g_skip, false); }
 
 std::optional<NextMatch> AskedMatch() { return std::exchange(g_next_match, std::nullopt); }
 std::vector<uint32_t> CoachMessages() { return std::exchange(g_messages, {}); }
