@@ -145,10 +145,10 @@ pes::SpeedClassConstants SyntheticSpeed() {
   for (int i = 0; i <= 512; ++i) k.sinQuarter[i] = float(std::sin(i * kHalfPi / 512.0));
   return k;
 }
+const auto k = SyntheticSpeed();
 }  // namespace
 
 TEST(TableSinDeg, IsSineOverTheFullTurnWithTheSignOfTheHalfTurn) {
-  const auto k = SyntheticSpeed();
   EXPECT_NEAR(pes::TableSinDeg(30.0f, 1.0f, k), 0.5f, 1e-3f);
   EXPECT_NEAR(pes::TableSinDeg(150.0f, 1.0f, k), 0.5f, 1e-3f);
   EXPECT_NEAR(pes::TableSinDeg(200.0f, 1.0f, k), -0.342f, 1e-3f);
@@ -157,7 +157,6 @@ TEST(TableSinDeg, IsSineOverTheFullTurnWithTheSignOfTheHalfTurn) {
 }
 
 TEST(WrapHalfTurn, FoldsAnAngleDifferenceIntoMinusHalfToHalfTurn) {
-  const auto k = SyntheticSpeed();
   EXPECT_FLOAT_EQ(pes::WrapHalfTurn(190.0f, k), -170.0f);
   EXPECT_FLOAT_EQ(pes::WrapHalfTurn(-190.0f, k), 170.0f);
   EXPECT_FLOAT_EQ(pes::WrapHalfTurn(45.0f, k), 45.0f);
@@ -165,7 +164,6 @@ TEST(WrapHalfTurn, FoldsAnAngleDifferenceIntoMinusHalfToHalfTurn) {
 }
 
 TEST(SpeedClassOf, ClassifiesTheCosineOfTheTurnAgainstTheBounds) {
-  const auto k = SyntheticSpeed();
   EXPECT_EQ(pes::SpeedClassOf(0.5f, 0.0f, k), 0);
   EXPECT_EQ(pes::SpeedClassOf(1.5f, 0.0f, k), 1);
   EXPECT_EQ(pes::SpeedClassOf(2.5f, 0.0f, k), 2);
@@ -177,7 +175,6 @@ TEST(SpeedClassOf, ClassifiesTheCosineOfTheTurnAgainstTheBounds) {
 }
 
 TEST(SpeedClassBounds, EachBoundBelongsToTheLowerClass) {
-  const auto k = SyntheticSpeed();
   EXPECT_EQ(pes::SpeedClassOf(1.0f, 0.0f, k), 0);  // v == lo0: class 0
   EXPECT_EQ(pes::SpeedClassOf(2.0f, 0.0f, k), 1);  // v == lo1: class 1
   EXPECT_EQ(pes::SpeedClassOf(3.0f, 0.0f, k), 2);  // v == hi0: class 2

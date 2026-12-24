@@ -33,6 +33,7 @@ pes::StrategyConstants Synthetic() {
   k.rngSlot = 2;
   return k;
 }
+const auto k = Synthetic();
 
 pes::StrategyInputs At(pes::StrategyPeriod period, int minute, int own, int opp) {
   pes::StrategyInputs in{.period = period, .minute = minute, .ownGoals = own, .oppGoals = opp};
@@ -48,7 +49,6 @@ using P = pes::StrategyPeriod;
 // other picks), so a draw of 0 is always attacking whatever the row: the rows
 // below rule out every other pick except that one.
 TEST(PesStrategy, KickoffPickFollowsTheStrengthRowAndDrawsBothLimits) {
-  const auto k = Synthetic();
   pes::Random rng(SyntheticRng());
   pes::StrategyState s;
   pes::StrategyInputs in = At(P::FirstHalf, 0, 0, 0);
@@ -89,7 +89,6 @@ TEST(PesStrategy, KickoffPickFollowsTheStrengthRowAndDrawsBothLimits) {
 // `<=`, so a draw of 0 is attacking whatever the row: each case therefore checks
 // which picks can occur over many fresh draws, not one.
 TEST(PesStrategy, KickoffRowIsChosenByTheDifferenceOfTheTwoRatings) {
-  const auto k = Synthetic();
   pes::Random rng(SyntheticRng());
   auto picks = [&](float own, float opp) {
     std::set<int> seen;
@@ -117,7 +116,6 @@ TEST(PesStrategy, KickoffRowIsChosenByTheDifferenceOfTheTwoRatings) {
 
 // Inside the hold the pick gives up only against the run of the score.
 TEST(PesStrategy, FirstHalfHoldYieldsToTheScoreThenExpires) {
-  const auto k = Synthetic();
   pes::Random rng(SyntheticRng());
   pes::StrategyState s{.strategy = pes::kStrategyAttacking, .holdUntilMinute = 30};
   pes::StrategyStep(k, At(P::FirstHalf, 10, 0, 1), rng, &s);
@@ -139,7 +137,6 @@ TEST(PesStrategy, FirstHalfHoldYieldsToTheScoreThenExpires) {
 // The second half steps toward attacking when behind and defending when ahead
 // before R[6], and jumps straight there from R[6] on.
 TEST(PesStrategy, SecondHalfStepsBeforeTheSwitchMinuteAndJumpsAfterIt) {
-  const auto k = Synthetic();
   pes::Random rng(SyntheticRng());
   pes::StrategyState s;
   s.secondHalfMinute = 70;
@@ -161,7 +158,6 @@ TEST(PesStrategy, SecondHalfStepsBeforeTheSwitchMinuteAndJumpsAfterIt) {
 }
 
 TEST(PesStrategy, ExtraTimeAttacksUnlessAhead) {
-  const auto k = Synthetic();
   pes::Random rng(SyntheticRng());
   pes::StrategyState s;
   pes::StrategyStep(k, At(P::ExtraTime, 95, 1, 1), rng, &s);

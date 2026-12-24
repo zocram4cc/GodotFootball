@@ -75,6 +75,7 @@ pes::DefenderDecisionConstants Synthetic() {
   c.challengeNearDistSq_m2 = 12.25f;
   return c;
 }
+const pes::DefenderDecisionConstants c = Synthetic();
 
 constexpr float kPesFramesPerSecond = 1.0f / (1.0f / 54.0f);
 // One PES frame is one tick of this engine's sim (Milestone A1: the sim ticks on
@@ -160,14 +161,12 @@ TEST(PesDefenderChooser, TheDodgeEntriesSitBetweenReceiveAndBlock) {
 }
 
 TEST(PesDefenderTackle, BallGateClosesOutsideThreeMetres) {
-  const pes::DefenderDecisionConstants c = Synthetic();
   EXPECT_TRUE(pes::StandingTackleBallGate(c, 3.0f, 10.0f));
   EXPECT_TRUE(pes::StandingTackleBallGate(c, 2.99f, 10.0f));
   EXPECT_FALSE(pes::StandingTackleBallGate(c, 3.01f, 10.0f));
 }
 
 TEST(PesDefenderTackle, BallGateClosesPastTwentyTwoAndAHalfDegrees) {
-  const pes::DefenderDecisionConstants c = Synthetic();
   EXPECT_TRUE(pes::StandingTackleBallGate(c, 2.0f, 22.5f));
   EXPECT_TRUE(pes::StandingTackleBallGate(c, 2.0f, -22.5f));
   EXPECT_FALSE(pes::StandingTackleBallGate(c, 2.0f, 22.6f));
@@ -175,7 +174,6 @@ TEST(PesDefenderTackle, BallGateClosesPastTwentyTwoAndAHalfDegrees) {
 }
 
 TEST(PesDefenderTackle, EngageWindowIsHundredTwelveAndAHalfAndTwoMetres) {
-  const pes::DefenderDecisionConstants c = Synthetic();
   EXPECT_TRUE(pes::StandingTackleEngageWindow(c, 112.5f, 2.0f));
   EXPECT_TRUE(pes::StandingTackleEngageWindow(c, -112.5f, 1.99f));
   EXPECT_FALSE(pes::StandingTackleEngageWindow(c, 112.6f, 2.0f));
@@ -183,7 +181,6 @@ TEST(PesDefenderTackle, EngageWindowIsHundredTwelveAndAHalfAndTwoMetres) {
 }
 
 TEST(PesDefenderTackle, FromBehindTheToleranceFollowsTheAggressionLevel) {
-  const pes::DefenderDecisionConstants c = Synthetic();
   // A = 0: 45 degrees off the carrier's facing is enough.
   EXPECT_FALSE(pes::StandingTackleFromBehindAllowed(c, true, 44.0f, 20.0f, 0));
   EXPECT_TRUE(pes::StandingTackleFromBehindAllowed(c, true, 44.0f, 44.0f, 0));
@@ -242,7 +239,6 @@ TEST(PesDefenderTackle, StockSafetyTermsLetALastManTackle) {
 }
 
 TEST(PesDefenderTackle, TouchLeadGrowsWithTheAggressionLevel) {
-  const pes::DefenderDecisionConstants c = Synthetic();
   const int a0 = pes::TackleTouchLeadTicks(c, 0);
   const int a1 = pes::TackleTouchLeadTicks(c, 1);
   const int a2 = pes::TackleTouchLeadTicks(c, 2);
@@ -279,7 +275,6 @@ TEST(PesDefenderSlide, AggressionCountsStyleSheetAndStamina) {
 }
 
 TEST(PesDefenderSlide, ReachIsFourPlusEightyCentimetresPerLevel) {
-  const pes::DefenderDecisionConstants c = Synthetic();
   EXPECT_FLOAT_EQ(pes::SlideReach_m(c, 0), 4.0f);
   EXPECT_FLOAT_EQ(pes::SlideReach_m(c, 1), 4.8f);
   EXPECT_FLOAT_EQ(pes::SlideReach_m(c, 2), 5.6f);
@@ -290,7 +285,6 @@ TEST(PesDefenderSlide, ReachIsFourPlusEightyCentimetresPerLevel) {
 // own 90 deg window on the slide's direction (raw FUN_140971ba0 at
 // 0x140972377..0x140972398 and 0x14097230c..0x14097231e, both `JNC <refuse>`).
 TEST(PesDefenderSlide, EngageWindowIsHundredTwelveAndAHalf) {
-  const pes::DefenderDecisionConstants c = Synthetic();
   // Straight ahead and straight behind are inside the window.
   EXPECT_TRUE(pes::SlideEngageWindow(c, 112.0f, 0.0f));
   // At the limit itself the raw refuses: the compare is `jae`, so `>=` is out.
@@ -305,7 +299,6 @@ TEST(PesDefenderSlide, EngageWindowIsHundredTwelveAndAHalf) {
 }
 
 TEST(PesDefenderSlide, DirectionWindowIsNinetyDegrees) {
-  const pes::DefenderDecisionConstants c = Synthetic();
   EXPECT_TRUE(pes::SlideDirectionWindow(c, 0.0f, 0.0f));
   EXPECT_TRUE(pes::SlideDirectionWindow(c, 89.9f, 0.0f));
   // The raw compares `>=` against 90, so the boundary is out as well.
@@ -317,7 +310,6 @@ TEST(PesDefenderSlide, DirectionWindowIsNinetyDegrees) {
 }
 
 TEST(PesDefenderSlide, OwnBoxNeedsLevelThreeAndThenLowersIt) {
-  const pes::DefenderDecisionConstants c = Synthetic();
   EXPECT_EQ(pes::SlideAggressionOwnBox(c, false, false, 2), 2);
   EXPECT_LT(pes::SlideAggressionOwnBox(c, true, false, 2), 0);  // refused below 3
   EXPECT_EQ(pes::SlideAggressionOwnBox(c, true, false, 3), 0);
@@ -325,7 +317,6 @@ TEST(PesDefenderSlide, OwnBoxNeedsLevelThreeAndThenLowersIt) {
 }
 
 TEST(PesDefenderBlock, RadiiAreThirteenThirtyAndSeven) {
-  const pes::DefenderDecisionConstants c = Synthetic();
   EXPECT_FLOAT_EQ(pes::BlockRadius_m(c, false, false, false), 1.3f);
   EXPECT_FLOAT_EQ(pes::BlockRadius_m(c, true, false, false), 3.0f);
   // A shot and a feint sub-class scale the pressing radius; the widened radius
@@ -336,7 +327,6 @@ TEST(PesDefenderBlock, RadiiAreThirteenThirtyAndSeven) {
 }
 
 TEST(PesDefenderBlock, ClipProgressIsSeventyOrEightyAndHalvedForAHighBall) {
-  const pes::DefenderDecisionConstants c = Synthetic();
   EXPECT_FLOAT_EQ(pes::BlockClipProgressFraction(c, false, false), 0.7f);
   EXPECT_FLOAT_EQ(pes::BlockClipProgressFraction(c, true, false), 0.8f);
   EXPECT_FLOAT_EQ(pes::BlockClipProgressFraction(c, false, true), 0.35f);

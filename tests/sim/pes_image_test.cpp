@@ -38,6 +38,7 @@ pes::CarrierConstants ImageConstants() {
       .touchPad_m = 2.0f};  // 0x142565604, mode 2's goal-line offset
   return k;
 }
+const pes::CarrierConstants k = ImageConstants();
 
 // A curve shot that clears every head gate, scored off the ramp's floor (so
 // the stat term is zero) with neither the COM card nor the skill.
@@ -47,7 +48,6 @@ pes::CurveShotInput ClearedCurveShot(const pes::CarrierConstants& k) {
 }
 
 TEST(PesImageCurveShot, BasesAreTheComAndSkillLadder) {
-  const pes::CarrierConstants k = ImageConstants();
   pes::CurveShotInput in = ClearedCurveShot(k);
   // Neither trigger: the base is 0, which the floor lifts to 5.
   EXPECT_FLOAT_EQ(pes::CurveShotScore(in, k), k.curveShotFloor);
@@ -63,7 +63,6 @@ TEST(PesImageCurveShot, BasesAreTheComAndSkillLadder) {
 }
 
 TEST(PesImageCurveShot, EachStatAddsItsOwnTruncatedStep) {
-  const pes::CarrierConstants k = ImageConstants();
   pes::CurveShotInput in = ClearedCurveShot(k);
   // Both stats at the top: the ramp is 1, so 10 each, and the two are added to
   // the running integer, not to one float.
@@ -80,7 +79,6 @@ TEST(PesImageCurveShot, EachStatAddsItsOwnTruncatedStep) {
 }
 
 TEST(PesImageCurveShot, TheFloorAndTheCap) {
-  const pes::CarrierConstants k = ImageConstants();
   pes::CurveShotInput in = ClearedCurveShot(k);
   // The floor lifts the empty score to 5, and never lowers a real one.
   EXPECT_FLOAT_EQ(pes::CurveShotScore(in, k), k.curveShotFloor);
@@ -92,7 +90,6 @@ TEST(PesImageCurveShot, TheFloorAndTheCap) {
 }
 
 TEST(PesImageCurveShot, TheHeadGates) {
-  const pes::CarrierConstants k = ImageConstants();
   pes::CurveShotInput in = ClearedCurveShot(k);
   ASSERT_GE(pes::CurveShotScore(in, k), 0.0f);
   // The Intention must be at least 3 (0x14211afa1).
@@ -111,7 +108,6 @@ TEST(PesImageCurveShot, TheHeadGates) {
 }
 
 TEST(PesImageCurveShot, TheSideCompare) {
-  const pes::CarrierConstants k = ImageConstants();
   pes::CurveShotInput in = ClearedCurveShot(k);
   // Both arms compare the self scalar against the two fields (0x14211afe6 and
   // 0x14211aff4) and accept only when the same one of the -1/+1 pair is
@@ -133,7 +129,6 @@ TEST(PesImageCurveShot, TheSideCompare) {
 }
 
 TEST(PesImageCurveShot, AdmissionIsTheRollAndTheFinalGate) {
-  const pes::CarrierConstants k = ImageConstants();
   pes::CurveShotInput in = ClearedCurveShot(k);
   in.incisiveRun = true;
   in.skill7 = true;  // the score is 60
@@ -167,7 +162,6 @@ pes::IntentionInput Quiet(const pes::CarrierConstants& k) {
 }
 
 TEST(PesImageIntention, StateFourAbsorbsAndTheCloseWindowIsAStrictHundred) {
-  const pes::CarrierConstants k = ImageConstants();
   EXPECT_EQ(pes::NextIntention(4, Quiet(k), k), 4);
   pes::IntentionInput in = Quiet(k);
   in.closeBand = true;
@@ -187,7 +181,6 @@ TEST(PesImageIntention, StateFourAbsorbsAndTheCloseWindowIsAStrictHundred) {
 }
 
 TEST(PesImageIntention, ThePenaltyLineAndTheBallLeadRaiseItToThree) {
-  const pes::CarrierConstants k = ImageConstants();
   pes::IntentionInput in = Quiet(k);
   in.penaltyLine_m = 36.0f;
   in.attackDot = 36.0f;
@@ -208,7 +201,6 @@ TEST(PesImageIntention, ThePenaltyLineAndTheBallLeadRaiseItToThree) {
 }
 
 TEST(PesImageIntention, TheLatchAndTheCorridor) {
-  const pes::CarrierConstants k = ImageConstants();
   pes::IntentionInput in = Quiet(k);
   in.corridorGuard = true;
   in.corridorAnswered = true;
@@ -311,7 +303,6 @@ TEST(PesImageSelection, TheBreakthroughCancel) {
 }
 
 TEST(PesImageSelection, ASelectedPlanHoldsWhileItsOwnGatesPass) {
-  const pes::CarrierConstants k = ImageConstants();
   const pes::CurveShotInput curve = ClearedCurveShot(k);
   pes::LongInput longIn{.intention = 1, .engagement = 2};
   // The curve shot holds while its head gates pass; Intention 2 drops it. This
@@ -331,7 +322,6 @@ TEST(PesImageSelection, ASelectedPlanHoldsWhileItsOwnGatesPass) {
 }
 
 TEST(PesImageMode, ThePlanProducers) {
-  const pes::CarrierConstants k = ImageConstants();
   // Breakthrough, MiddleShot and ShotPassFromGoal are always mode 1 (4.6),
   // Cross always 4 (4.7).
   EXPECT_EQ(pes::PlanImageMode(pes::kPlanBreakthrough, 2, false, 0.0f, k), 1);
@@ -366,7 +356,6 @@ TEST(PesImageMode, ThePlanProducers) {
 // runs across the pitch and leans with the carrier's depth: it is not 0, and it
 // is not the attack bearing (90/270) that the old stand-in used.
 TEST(PesPlanHeading, ModeTwoAimsAcrossThePitchAndLeansWithTheCarriersDepth) {
-  const pes::CarrierConstants k = ImageConstants();
   // On the centre line the three points are level in z, so the aim is exactly
   // the pitch's cross axis; the sign mirrors it.
   EXPECT_FLOAT_EQ(pes::PlanHeadingDeg(2, 0.0f, 0.0f, 1.0f, k), 90.0f);

@@ -51,9 +51,9 @@ pes::TeamConceptConstants Synthetic() {
   k.lineUpBandAbove_m = 7, k.lineUpBallAhead_m = 5;
   return k;
 }
+const auto k = Synthetic();
 
 TEST(PesForeCheck, LineUpRunsWhileOurManContainsAWideCarrierAndLiftsTheBackEdge) {
-  const auto k = Synthetic();
   pes::DefenceConceptInput in{.inPlay = true, .ball = Vector3(5, 22, 0)};
   in.holder = in.ball;
   in.holderOpponent = true, in.holderHeading_deg = 90;  // facing away from our goal
@@ -79,7 +79,6 @@ pes::DefenceConceptInput PressScene() {
 }
 
 TEST(PesForeCheck, PressCountNeedsThreeInsideTheirAngleRadiusAndOneGoalSide) {
-  const auto k = Synthetic();
   auto in = PressScene();
   EXPECT_TRUE(pes::ForeCheckPressCount(k, in));      // behind man: w = 1, r = 12
   in.mates[2] = Vector3(10, -9, 0);                   // side man at 9 m: w = 0, r = 8
@@ -94,7 +93,6 @@ TEST(PesForeCheck, PressCountNeedsThreeInsideTheirAngleRadiusAndOneGoalSide) {
 }
 
 TEST(PesForeCheck, PressStartsInTheirHalfAndHoldsTwoSecondsThenRecounts) {
-  const auto k = Synthetic();
   auto in = PressScene();
   EXPECT_TRUE(pes::ForeCheckPressStart(k, in));
   in.teamMid = 5;  // ball 10 m upfield, beyond our midpoint and inside 12 m: still in our block
@@ -120,7 +118,6 @@ TEST(PesForeCheck, PressStartsInTheirHalfAndHoldsTwoSecondsThenRecounts) {
 }
 
 TEST(PesForeCheck, LineDownAndRetreatFollowTheLineGaps) {
-  const auto k = Synthetic();
   pes::DefenceConceptInput in{.inPlay = true, .ball = Vector3(0, 0, 0)};
   in.measuredBack = -20, in.backBand = -25;  // 5 m off its band
   in.measuredMid = -10, in.midBand = -12;
@@ -143,7 +140,6 @@ TEST(PesForeCheck, LineDownAndRetreatFollowTheLineGaps) {
 }
 
 TEST(PesForeCheck, PushUpLiftsTheBandsToFourMetresBehindTheMenCapped) {
-  const auto k = Synthetic();
   EXPECT_FLOAT_EQ(pes::BandPushUp_m(k, -20, 10, -30), 6);  // -24 vs band -30
   EXPECT_FLOAT_EQ(pes::BandPushUp_m(k, -20, -22, -30), 2);  // ball - 6 = -28
   EXPECT_FLOAT_EQ(pes::BandPushUp_m(k, 10, 30, -30), 25);   // capped at -5
@@ -151,7 +147,6 @@ TEST(PesForeCheck, PushUpLiftsTheBandsToFourMetresBehindTheMenCapped) {
 }
 
 TEST(PesForeCheck, GoalSidePresserWidensTheWideAngleRadiiByFive) {
-  const auto k = Synthetic();
   auto in = PressScene();
   in.mates[2] = Vector3(25, 0, 0);  // behind the ball at 15 m: r 12, 17 with the bonus
   EXPECT_FALSE(pes::ForeCheckPressCount(k, in));
@@ -162,7 +157,6 @@ TEST(PesForeCheck, GoalSidePresserWidensTheWideAngleRadiiByFive) {
 }
 
 TEST(PesForeCheck, LineDownStartsOnAnUncoveredCarrierFacingOurGoal) {
-  const auto k = Synthetic();
   pes::DefenceConceptInput in{.inPlay = true, .ball = Vector3(0, 0, 0)};
   in.measuredBack = -20, in.backBand = -25;
   in.ownLine = -30;
@@ -371,7 +365,6 @@ TEST(PesTransitionChase, StartsOnAWideCarrierAndPicksTheWidestSecondMan) {
 }
 
 TEST(PesTransitionChase, EveryStartRuleVetoes) {
-  const auto k = Synthetic();
   auto in = ChaseScene();
   in.sincePossessionChange_s = 3.5f;
   EXPECT_FALSE(pes::TransitionChaseStart(k, in));
@@ -396,7 +389,6 @@ TEST(PesTransitionChase, EveryStartRuleVetoes) {
 }
 
 TEST(PesTransitionChase, TrapPointIsBehindTheChaserOnTheTouchlineSide) {
-  const auto k = Synthetic();
   const Vector3 p = pes::TransitionChaseTarget(k, Vector3(26, 19, 0), Vector3(30, 22, 0), 1);
   const float rad = 20.0f * 3.14159265f / 180.0f;  // 180 - 160
   EXPECT_NEAR(p.coords[0], 26 - 8 * std::cos(rad), 1e-3);
@@ -433,7 +425,6 @@ TEST(PesSideCounter, StartsAndPicksTheFreeWideMan) {
 }
 
 TEST(PesSideCounter, EveryStartRuleVetoes) {
-  const auto k = Synthetic();
   auto in = CounterScene();
   in.attackAllowed = false;
   EXPECT_FALSE(pes::SideCounterStart(k, in));
@@ -455,7 +446,6 @@ TEST(PesSideCounter, EveryStartRuleVetoes) {
 }
 
 TEST(PesSideCounter, RunTargetIsTheChannelAtTheOffsideLine) {
-  const auto k = Synthetic();
   const Vector3 t = pes::SideCounterRunTarget(k, Vector3(-5, 30, 0), 10);
   EXPECT_FLOAT_EQ(t.coords[0], 10);
   EXPECT_FLOAT_EQ(t.coords[1], 30);  // already wider than the channel
@@ -464,7 +454,6 @@ TEST(PesSideCounter, RunTargetIsTheChannelAtTheOffsideLine) {
 }
 
 TEST(PesSideCounter, SupportersTakeAheadAndBothSides) {
-  const auto k = Synthetic();
   auto in = CounterScene();
   in.men.push_back({Vector3(-8, 0, 0), false, true, 100});    // 12 m ahead of the ball
   in.men.push_back({Vector3(-18, -12, 0), false, true, 100}); // low side
@@ -476,7 +465,6 @@ TEST(PesSideCounter, SupportersTakeAheadAndBothSides) {
 }
 
 TEST(PesSideCounter, EndsWhenTheRunIsOverOrStale) {
-  const auto k = Synthetic();
   const Vector3 ball(-20, 0, 0);
   EXPECT_FALSE(pes::SideCounterEnd(k, true, true, 1.0f, ball, Vector3(0, 20, 0)));
   EXPECT_TRUE(pes::SideCounterEnd(k, false, true, 1.0f, ball, Vector3(0, 20, 0)));

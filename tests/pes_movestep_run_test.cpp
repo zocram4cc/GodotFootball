@@ -337,6 +337,7 @@ pes::RunTables SyntheticTables() {
   for (std::size_t i = 0; i < t.styleGroup.size(); ++i) t.styleGroup[i] = kSyntheticStyleBase + static_cast<int32_t>(i);
   return t;
 }
+const pes::RunTables t = SyntheticTables();
 
 // A host with the synthetic run constants and tables.
 SyntheticHost RunHost() {
@@ -443,7 +444,6 @@ TEST(RunTablesInstall, LoadsTheInterfaceTablesWithTheirRelations) {
 // ---------------------------------------------------------------------------------------------
 
 TEST(StopRowIndex, UsesKindPlusClassTimesEightNotTheReverse) {
-  const pes::RunTables t = SyntheticTables();
   // The table's entries are 0x576 + index, so the (kind 2, class 1) row is 0x576 + 10.
   EXPECT_EQ(pes::StopRowFor(2, 1, 0, t), 0x576 + 2 + 1 * 8);
   // And the reverse order would give 0x576 + 2*8 + 1 = 0x576 + 17, which must not be it.
@@ -451,7 +451,6 @@ TEST(StopRowIndex, UsesKindPlusClassTimesEightNotTheReverse) {
 }
 
 TEST(StopRowOverride, ForcesRow0x582ForTheClassTwoFamily) {
-  const pes::RunTables t = SyntheticTables();
   // FUN_1406b9d80's override: for the class-2 family, a row other than 0x582 becomes 0x582
   // (the doc's mid_delay rows); the arg6 selector is the immediate 0 at both call sites, so the
   // guard `iVar2 != 1` always holds there.
@@ -462,13 +461,11 @@ TEST(StopRowOverride, ForcesRow0x582ForTheClassTwoFamily) {
 }
 
 TEST(GotoRowIndex, UsesKindPlusClassTimesEight) {
-  const pes::RunTables t = SyntheticTables();
   EXPECT_EQ(pes::GotoRowFor(3, 2, t), 0x551 + 3 + 2 * 8);
   EXPECT_NE(pes::GotoRowFor(3, 2, t), 0x551 + 3 * 8 + 2);
 }
 
 TEST(TurnStopRowIndex, UsesKindPlusClassTimesEight) {
-  const pes::RunTables t = SyntheticTables();
   EXPECT_EQ(pes::TurnStopRowFor(2, 1, t), 0x58e + 2 + 1 * 8);
 }
 
@@ -479,7 +476,6 @@ TEST(TurnStopRowIndex, UsesKindPlusClassTimesEight) {
 // ---------------------------------------------------------------------------------------------
 
 TEST(CommandClass, MapsTheFiveCommandNumbersAndFallsOffToOne) {
-  const pes::RunTables t = SyntheticTables();
   // FUN_1406b8de0: commands 1..5 map through the table; everything else is -1 (the "no class"
   // sentinel the handlers test as a class of -1).
   EXPECT_EQ(pes::CommandClassFor(0, t), -1);
@@ -493,7 +489,6 @@ TEST(CommandClass, MapsTheFiveCommandNumbersAndFallsOffToOne) {
 }
 
 TEST(BandRate, RisesWithTheBandAndDropsToZeroForTheKeeperKindsAtBandZero) {
-  const pes::RunTables t = SyntheticTables();
   // FUN_1406b9e50: the table's four bands, and band 0 with kind 3 or 6 has no rate (AS 3.1).
   EXPECT_FLOAT_EQ(pes::BandRateFor(0, 2, t), 0.15f);
   EXPECT_FLOAT_EQ(pes::BandRateFor(1, 2, t), 0.30f);
@@ -504,7 +499,6 @@ TEST(BandRate, RisesWithTheBandAndDropsToZeroForTheKeeperKindsAtBandZero) {
 }
 
 TEST(ClassForRate, TakesTheFirstLadderEntryTheRateIsBelow) {
-  const pes::RunTables t = SyntheticTables();
   // FUN_1406ba030: the ladder {0.29, 0.59, 0.70, 1.0} with the answer table {0, 1, 2, 3}; a rate
   // at or above the last entry takes the last class.
   EXPECT_EQ(pes::ClassForRateFor(0.10f, t), 0);
@@ -2061,7 +2055,6 @@ TEST(Accelerate, TheBandGateReadsTheDesiredTurnNotTheHeadingToFacing) {
 // FUN_1406b9e50 (vt+0x38 of +0xac0), 0x1406b9e50..0x1406b9e78: `cmp edx,3; ja zero` is an UNSIGNED compare, so a negative or too
 // large band has no rate (0), and band 0 at kind 3 or 6 has none either. The old port clamped the band into the table.
 TEST(BandRate, ABandOutsideZeroToThreeHasNoRate) {
-  const pes::RunTables t = SyntheticTables();
   EXPECT_FLOAT_EQ(pes::BandRateFor(1, 2, t), 0.30f);
   EXPECT_FLOAT_EQ(pes::BandRateFor(3, 2, t), 1.00f);
   EXPECT_FLOAT_EQ(pes::BandRateFor(4, 2, t), 0.0f) << "band 4 is past the table";
@@ -2075,7 +2068,6 @@ TEST(BandRate, ABandOutsideZeroToThreeHasNoRate) {
 // last knot at or below it, and speed = g * base + (rate - knot) / span * slope * (segment < 2 ? g : 1). The synthetic curve: knots
 // 0.1 / 0.3 / 0.6, spans 0.2 / 0.3 / 0.4, bases 2 / 4 / 6, slopes 1 / 2 / 3.
 TEST(RateToSpeed, IsTheThreeSegmentCurveWithTheGScaleOnTheLowTwoSegments) {
-  const pes::RunTables t = SyntheticTables();
   constexpr float kFloor = 0.05f;
   const float g = 1.1f;
   EXPECT_NEAR(pes::RateToSpeedFor(0.2f, g, t, kFloor), g * 2.0f + (0.2f - 0.1f) / 0.2f * 1.0f * g, 1e-5f);

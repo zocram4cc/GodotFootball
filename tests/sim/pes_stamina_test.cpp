@@ -86,6 +86,7 @@ pes::StaminaConstants Pes() {
   k.injuryRngModulus = 100;
   return k;
 }
+const pes::StaminaConstants k = Pes();
 
 // A 20-minute match: F = 10, the report's own live setting.
 constexpr float F10 = 10.0f;
@@ -105,7 +106,6 @@ pes::RngConstants InjuryRng() {
 // --- the tank (report 2) ---
 
 TEST(PesStamina, TankScalesWithAbilityAndMatchLength) {
-  const pes::StaminaConstants k = Pes();
   pes::StaminaState s;
   // Stamina 99 -> 99*140/100 = 138; arrow normal (a = 0); T != 0.
   pes::InitStamina(k, 99, 2, 1, F10, 100, &s);
@@ -125,7 +125,6 @@ TEST(PesStamina, TankScalesWithAbilityAndMatchLength) {
 }
 
 TEST(PesStamina, ConditionArrowAndFitnessShiftTheTank) {
-  const pes::StaminaConstants k = Pes();
   pes::StaminaState normal, top, terrible, rested;
   pes::InitStamina(k, 80, 2, 1, F10, 100, &normal);
   pes::InitStamina(k, 80, 4, 1, F10, 100, &top);
@@ -137,7 +136,6 @@ TEST(PesStamina, ConditionArrowAndFitnessShiftTheTank) {
 }
 
 TEST(PesStamina, KickOffValueIsTheFreshnessPercentage) {
-  const pes::StaminaConstants k = Pes();
   pes::StaminaState s;
   pes::InitStamina(k, 80, 2, 1, F10, 97, &s);
   EXPECT_EQ(s.cur, s.max * 97 / 100);
@@ -150,7 +148,6 @@ TEST(PesStamina, KickOffValueIsTheFreshnessPercentage) {
 // --- the per-tick drain (report 3.3, live-validated) ---
 
 TEST(PesStamina, SpeedClasses) {
-  const pes::StaminaConstants k = Pes();
   EXPECT_EQ(pes::SpeedClass(k, 0.0f), 0);
   EXPECT_EQ(pes::SpeedClass(k, 0.05f), 0);
   EXPECT_EQ(pes::SpeedClass(k, 0.06f), 1);
@@ -163,7 +160,6 @@ TEST(PesStamina, SpeedClasses) {
 }
 
 TEST(PesStamina, DrainPerSpeedClassMatchesTheLiveSeries) {
-  const pes::StaminaConstants k = Pes();
   pes::StaminaState s;
   pes::InitStamina(k, 80, 2, 1, F10, 100, &s);
   // The breath is full at kick-off, so bp / 100 == 1.
@@ -192,7 +188,6 @@ TEST(PesStamina, DrainPerSpeedClassMatchesTheLiveSeries) {
 }
 
 TEST(PesStamina, DrainIsFrozenAtEmptyAndClampedAtTheTank) {
-  const pes::StaminaConstants k = Pes();
   pes::StaminaState s;
   pes::InitStamina(k, 80, 2, 1, F10, 100, &s);
   s.cur = 12;  // just above the 10 floor
@@ -210,7 +205,6 @@ TEST(PesStamina, DrainIsFrozenAtEmptyAndClampedAtTheTank) {
 // --- the breath reserve (report 3.2) ---
 
 TEST(PesStamina, BreathRefillsWhileStandingAndDrainsWhileDashing) {
-  const pes::StaminaConstants k = Pes();
   pes::StaminaState s;
   pes::InitStamina(k, 80, 2, 1, F10, 100, &s);
   s.breath = 0;
@@ -238,7 +232,6 @@ TEST(PesStamina, BreathRefillsWhileStandingAndDrainsWhileDashing) {
 }
 
 TEST(PesStamina, BreathCapFollowsTheTankPercentage) {
-  const pes::StaminaConstants k = Pes();
   pes::StaminaState s;
   pes::InitStamina(k, 80, 2, 1, F10, 100, &s);
   s.cur = s.max / 2;  // 50%
@@ -255,7 +248,6 @@ TEST(PesStamina, BreathCapFollowsTheTankPercentage) {
 // --- the break bonus (report 3.4) ---
 
 TEST(PesStamina, HalfTimeBonusAndFitnessTiers) {
-  const pes::StaminaConstants k = Pes();
   pes::StaminaState s;
   pes::InitStamina(k, 80, 2, 1, F10, 100, &s);
   s.cur = 100000;
@@ -277,7 +269,6 @@ TEST(PesStamina, HalfTimeBonusAndFitnessTiers) {
 // --- the fatigue effect on stats (report 4) ---
 
 TEST(PesStamina, FatigueFactorCurve) {
-  const pes::StaminaConstants k = Pes();
   pes::StaminaState s;
   pes::InitStamina(k, 80, 2, 1, F10, 100, &s);
   s.cur = s.max;  // 100%
@@ -302,7 +293,6 @@ TEST(PesStamina, FatigueFactorCurve) {
 // percentage FUN_140a581c0 returns, so the thresholds are 20 % and 0 % of the
 // cap, not 20 and 0 raw units (docs/re/pes-re-dash-reserve.md DR-12).
 TEST(PesStamina, BreathPenaltyReadsThePercentageNotTheRawReserve) {
-  const pes::StaminaConstants k = Pes();
   pes::StaminaState s;
   pes::InitStamina(k, 80, 2, 1, F10, 100, &s);
   const int cap = pes::BreathCap(k, s);
@@ -386,7 +376,6 @@ TEST(PesStamina, MoveTopRateTakesTheReserveShareOffTheSpeedByte) {
 // --- the injury roll (report 6) ---
 
 TEST(PesStamina, ContactSeverityGrowsWithSpeed) {
-  const pes::StaminaConstants k = Pes();
   // PES's injury object's generator: the constructor defaults, never seeded.
   pes::Random rng(InjuryRng());
   const int standing = pes::ContactSeverity(k, 0, false, 0.0f, 0.0f, false, false, 0.0f, &rng);
@@ -400,7 +389,6 @@ TEST(PesStamina, ContactSeverityGrowsWithSpeed) {
 }
 
 TEST(PesStamina, InjuryStatesComeFromAccumulation) {
-  const pes::StaminaConstants k = Pes();
   pes::Random rng(InjuryRng());
   pes::StaminaState s;
   pes::InitStamina(k, 80, 2, 1, F10, 100, &s);
