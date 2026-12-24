@@ -64,8 +64,9 @@ Measured again 24-12-26, same cameras, before and after the probes' ambient went
 - **Boards.** Two sets. (1) `common/ad/#Win/ad_stNNN_<kind>`, the stadium's own: not drawn; for stadium 33 all are empty packs, stadium 21 has none.
   (2) The hoardings, `common/bill/<set>/#Win/<set>`: drawn. Which set: `common/bg/model/bg/bill/config/config.xml`, the first line that fits stadium and home
   team (stadium 29: `4cc`; C, the captured match on stadium 33 has the 50 models of `4cc` loaded too). INF: `teamexclusion` is not followed.
-  `pes3DFW_Constant_SRGB_Bill` (C): picture x SelfColor x intensity x the G of `bill_wrap_00` x exposure. Picture: piece `..._left03_02` takes entry 2 of side
-  2 in the pack's `bill_anime.json`, its first picture; OPEN: PES changes them every 22 s. Intensity: the light rig's `modelIntensityBillNormal` (1,000 by day).
+  `pes3DFW_Constant_SRGB_Bill` (C): picture x SelfColor x intensity x the G of `bill_wrap_00` x exposure. Pictures: piece `..._left03_02` takes entry 2 of side
+  2 in the pack's `bill_anime.json`. One stands 22 s, scrolls by its own height in 3 s, then the next of up to 8 stands (0x141AA65E0, 0x141AA5380). The clock is the
+  drawing side's frame time (0x141A273A0), not the match's: it runs on in stoppages. INF: it starts with the program; PES's starts when the boards are loaded. Intensity: the light rig's `modelIntensityBillNormal` (1,000 by day).
   INF, since the model's own 25,000 would burn out. Against PES's pictures (linear mean of one stretch, other adverts): stadium 29 0.18 to 0.17, stadium 21
   0.14 to 0.07: OPEN why.
 

@@ -45,6 +45,7 @@
 #include "pes_match_drawing.hpp"
 #include "pes_match_emulate.hpp"
 #include "pes_match_objects.hpp"
+#include "pes_match_nets.hpp"
 #include "pes_match_popups.hpp"
 #include "pes_match_teams.hpp"
 #include "pes/vfs.hpp"
@@ -746,6 +747,7 @@ PesDispatch Known(uint64_t va) {
 #ifdef PES_EMULATE
   if (const auto stand_in = PesStandIn ? PesStandIn(va) : nullptr) return {stand_in};
 #endif
+  if (const auto math = NetMath(va)) return {math};
   if (va == kModeController) return {ModeController};
   if (va == kSound) return {Sound};
   for (uint64_t skipped : kSkippedListeners)
@@ -1295,6 +1297,7 @@ void ReadScene(pes::MatchFrame& frame) {
   if (!scene && owner) scene = At<uint64_t>(owner + kOwnerEntrance);
   const uint64_t main = scene ? At<uint64_t>(scene + kSceneMain) : 0;
   ReadObjects(main, frame);
+  ReadNets(frame.nets);
   if (!main) return;
   bool taken[pes::kMatchMen] = {};
   for (const bool of_the_match : {true, false})
@@ -1502,6 +1505,7 @@ int main(int argc, char** argv) {
     }
     if (std::fscanf(start, "%llx", &at) != 1) Die("start.txt: a line has no address");
     if (!std::strcmp(what, "tick")) g_fades.push_back(at);
+    else if (!std::strcmp(what, "net")) AddNet(at);
     else if (!std::strcmp(what, "seed")) seed = seed.value_or(at);  // in hex like every value; without the line, or --seed, every match is another
     else if (!std::strcmp(what, "frame")) g_frame = int(at);  // of a saved state, in hex like every value: the frame it was saved after
     else if (!std::strcmp(what, "set") && std::fscanf(start, "%llx", &value) == 1) {
@@ -1557,6 +1561,7 @@ int main(int argc, char** argv) {
     std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
     Run(frame);
     frame = whole_frame;
+    StepNets(g_state, kFadeStep_s);
     PressContinue();
     Save();
     g_frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
