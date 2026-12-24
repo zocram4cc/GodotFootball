@@ -286,6 +286,9 @@ class GameFiles : public PesFileSource {
     if (!vfs_.Mount(root, &error)) Die(("the game's files: " + error).c_str());
     pes_service_set_file_source(this);
     mounted_ = true;
+    constexpr std::string_view kCommentary = "/sound/config/Rc/rc_config.bin";
+    for (const std::string& path : vfs_.List(""))
+      if (path.ends_with(kCommentary)) language_ = path.substr(0, path.size() - kCommentary.size());
   }
   // A file the install lacks is never read: PES waits for it as long as it would for a slow disk, and goes on without it.
   void Queue(uint64_t handle, const char* path) {
@@ -298,7 +301,7 @@ class GameFiles : public PesFileSource {
     std::erase_if(waiting_, [&](const Asked& w) { return w.handle == handle; });  // the address may have been another file's
     std::erase(absent_, handle);
     if (std::string_view(path).ends_with(".fdc")) scene_file_ = path;
-    if (vfs_.Exists(path)) waiting_.push_back({handle, 0, path});
+    if (vfs_.Exists(Installed(path))) waiting_.push_back({handle, 0, path});
     else lacking_ = path, absent_.push_back(handle), std::fprintf(stderr, "pes_match: frame %d: PES asks for a file the install lacks: %s\n", g_frame, path);
   }
   bool Drop(uint64_t handle) {  // PES cannot wait for it to be read between two frames; false: there is none, or the install lacks it
@@ -323,10 +326,12 @@ class GameFiles : public PesFileSource {
   }
 
  private:
+  // The commentary's files are asked for in the folder "xxx", which stands for its language: the install has one of them.
+  std::string Installed(const std::string& path) const { return path.starts_with("xxx/") ? language_ + path.substr(3) : path; }
   bool Load(const char* path) {
     if (path == loaded_) return true;
     std::string error;
-    auto bytes = vfs_.Read(path, &error);
+    auto bytes = vfs_.Read(Installed(path), &error);
     if (!bytes) return false;
     bytes_ = std::move(*bytes);
     loaded_ = path;
@@ -336,7 +341,7 @@ class GameFiles : public PesFileSource {
   bool mounted_ = false;
   std::vector<Asked> waiting_;
   std::vector<uint64_t> absent_;
-  std::string lacking_, scene_file_;
+  std::string lacking_, scene_file_, language_;
   std::string loaded_;
   std::vector<uint8_t> bytes_;
 } g_files;
@@ -584,6 +589,9 @@ void Isspace(PesState& s) { s.gpr[RAX] = Char(s) == ' ' || (Char(s) >= '\t' && C
 void Strchr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strchr(Text(s.gpr[RCX]), int(uint32_t(s.gpr[RDX])))); }
 void Strrchr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strrchr(Text(s.gpr[RCX]), int(uint32_t(s.gpr[RDX])))); }
 void Strstr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strstr(Text(s.gpr[RCX]), Text(s.gpr[RDX]))); }
+void StrtokS(PesState& s) {  // (text or null, delimiters, where it goes on): strtok_r
+  s.gpr[RAX] = reinterpret_cast<uint64_t>(::strtok_r(reinterpret_cast<char*>(s.gpr[RCX]), Text(s.gpr[RDX]), reinterpret_cast<char**>(s.gpr[8])));
+}
 void Swap16(PesState& s) { s.gpr[RAX] = __builtin_bswap16(uint16_t(s.gpr[RCX])); }
 void Swap32(PesState& s) { s.gpr[RAX] = __builtin_bswap32(uint32_t(s.gpr[RCX])); }
 void Swap64(PesState& s) { s.gpr[RAX] = __builtin_bswap64(s.gpr[RCX]); }
@@ -593,7 +601,7 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x142530128, FreeBlock}, {0x142530268, Fmod}, {0x142530190, Single<std::round>}, {0x1425301B0, Single<std::log10>},
     {0x142530258, Single<std::exp>}, {0x1425302C0, Real<std::log10>}, {0x1425302C8, Real<std::exp>}, {0x1425302E8, Real<std::log>},
     {0x1425302B8, Real<std::sin>}, {0x1425302D8, Real<std::cos>}, {0x1425302A0, Real<std::tan>}, {0x1425300A0, Strtol}, {0x142530098, Strtoul},
-    {0x1425305C0, Tolower}, {0x142530628, Isspace}, {0x14252FD60, Strchr}, {0x14252FD58, Strrchr}, {0x14252FDA8, Strstr},
+    {0x1425305C0, Tolower}, {0x142530628, Isspace}, {0x14252FD60, Strchr}, {0x14252FD58, Strrchr}, {0x14252FDA8, Strstr}, {0x142530670, StrtokS}, {0x15B9606C0, StrtokS},
     {0x142530070, Atol},   {0x142530090, Strtod},   {0x15B960100, Strtod},     {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
     {0x142530198, Fmodf},  {0x1425301E0, Pow},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
     {0x1425305B0, Isdigit}, {0x1425305B8, Isalpha}, {0x142530608, Iscntrl},
@@ -675,6 +683,8 @@ void __wrap_rec(PesState& s) __asm__("__wrap__Z16pes_fn_140A3DC40R8PesState");
 void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
 void __real_region_free(PesState& s) __asm__("__real__Z16pes_fn_14038E6F0R8PesState");
 void __wrap_region_free(PesState& s) __asm__("__wrap__Z16pes_fn_14038E6F0R8PesState");
+void __real_cue(PesState& s) __asm__("__real__Z16pes_fn_141B746F0R8PesState");
+void __wrap_cue(PesState& s) __asm__("__wrap__Z16pes_fn_141B746F0R8PesState");
 void __real_file(PesState& s) __asm__("__real__Z16pes_fn_1414A8790R8PesState");
 void __wrap_file(PesState& s) __asm__("__wrap__Z16pes_fn_1414A8790R8PesState");
 void __real_anime(PesState& s) __asm__("__real__Z27pes_service_anime_singletonR8PesState");
@@ -733,6 +743,34 @@ void Sound(PesState& s) {  // (listener, context, message)
   if (word == kTick && std::exchange(asked, false)) SendFrom(s, s.gpr[RDX], {kSoundsLoaded});
   s.gpr[RAX] = 0;
 }
+// The conditions of PES's sound trees (a table of 99 functions at 0x142952DA8, 24 bytes a row, called by 0x14144A190). RE-APPROX: these 23 reach
+// code behind the outside check; each is answered with "not so" until it is written out.
+constexpr uint64_t kUnreadConditions[] = {
+    0x141464130,  // CheckMatchResultSameOnematchAndTotal
+    0x141465960,  // CheckPosession
+    0x141465B00,  // CheckPowewfulTeam
+    0x141463610,  // CheckConditionForFoul
+    0x141466380,  // CheckSubstitutionVariousData
+    0x1414650E0,  // CheckOwnGoalScoreSideHistory
+    0x141463080,  // CheckAbilityValueDetail
+    0x141465340,  // CheckPlayerNumAbilityValueDetail
+    0x1414649F0,  // CheckMatchStatisticsVariousDataScore
+    0x1414653E0,  // CheckPlayerRoleVariousData
+    0x141466650,  // CheckTeamVariousData
+    0x141463E70,  // CheckMatchEnvVariousData
+    0x14146D720,  // CheckSoundMp3CompeName
+    0x141469730,  // CheckMatchMeaning
+    0x141467090,  // CheckCompetitionKindEx
+    0x1414670B0,  // CheckCompetitionKindExForTargetMatch
+    0x141467170,  // CheckDerbyId
+    0x14146CE00,  // CheckResultLastMatch
+    0x14146DA10,  // CheckTargetTeamId
+    0x14146B950,  // CheckPlayoffLeagueVariousData
+    0x14146D750,  // CheckStatusObjective
+    0x141468F80,  // CheckMatchDetailSeveralMatch
+    0x141468AB0,  // CheckMatchDetailSameCard
+    0x14146AFC0,  // CheckPlayerDataMyClub
+};
 #ifdef PES_EMULATE
 void PesGuarded(PesState& s, unsigned va) {  // apps of a development build define the functions behind the check that nobody has written out yet with this
   static std::map<unsigned, int> seen;
@@ -753,7 +791,10 @@ PesDispatch Known(uint64_t va) {
 #endif
   if (const auto math = NetMath(va)) return {math};
   if (va == kModeController) return {ModeController};
-  if (va == kSound) return {Sound};
+  static const bool own = !std::getenv("PES_SOUND");
+  for (uint64_t condition : kUnreadConditions)
+    if (va == condition) return {ReturnZero};
+  if (va == kSound && own) return {Sound};
   for (uint64_t skipped : kSkippedListeners)
     if (va == skipped) return {ReturnZero};
 #ifdef PES_EMULATE  // PES_FORGET=ADDRESS: the emulator's own check, functions from there on count as missing
@@ -783,6 +824,18 @@ void __wrap_alloc(PesState& s) { s.gpr[RAX] = g_heap.Alloc(s.gpr[RDX], s.gpr[8])
 void __wrap_free(PesState& s) {
   g_heap.Free(s.gpr[RDX]);
   s.gpr[RAX] = 1;
+}
+// Every sound PES starts goes through here: rcx the order, its first word the cue's name (0x141480C60, 0x141480D30, 0x141480F40 fill it in).
+void __wrap_cue(PesState& s) {
+  const uint64_t order = s.gpr[RCX], ret = At<uint64_t>(s.gpr[RSP]);
+  const uint64_t name = At<uint64_t>(order);
+  __real_cue(s);
+#ifdef PES_EMULATE
+  const float* f = reinterpret_cast<const float*>(order);
+  const uint32_t* w = reinterpret_cast<const uint32_t*>(order);
+  std::fprintf(stderr, "CUE %d %s from %llx at %llx: %x %x %x %x %x vol %.2f %x %x %x returns %x\n", g_frame, name > 0x10000 ? Text(name) : "?", static_cast<unsigned long long>(ret),
+               static_cast<unsigned long long>(At<uint64_t>(order + 8)), w[4], w[5], w[6], w[7], w[8], double(f[9]), w[10], w[11], w[12], uint32_t(s.gpr[RAX]));
+#endif
 }
 // PES's own allocator, asked past the entries above: strings of the match's sounds come from them and are given back here. Its cache of free
 // blocks took them for its own, and the next match was the first to fall over it.
@@ -821,6 +874,8 @@ void pes_fn_141978560(PesState& s) { s.gpr[RAX] = 0; }
 void pes_fn_141AE8590(PesState& s) { s.gpr[RAX] = 1; }
 // 0x1422EE878 (CRI Atom) lets the middleware work until a bank's last sound has ended, before the bank is given back. PES's sounds are played by Godot.
 void pes_fn_1422EE878(PesState& s) {}
+// 0x141489930 hands the middleware the ears, the camera's place and direction, once a frame (0x14143BDB0). Godot has its own.
+void pes_fn_141489930(PesState& s) {}
 // 0x141B34AD0 turns PES's clock into milliseconds. The match's random numbers start from it (0x1404357E0, 0x140441FC0), so in PES no two matches are the
 // same. The layer's clock stands still; this answers with the computer's, one value a run, or with the one asked for.
 uint64_t g_seed = 0;
