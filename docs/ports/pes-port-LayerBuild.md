@@ -1,6 +1,6 @@
 # The library of a whole PES frame, from one command
 
-`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (70,027 on 24-12-26),
+`pes_match` runs PES's own match from `libpestranslated.a`: the functions of `tools/dev/translate/layer_addresses.txt` (70,719 on 24-12-26),
 translated to C++ from the user's own image and compiled. The library and the C++ hold constants of that image: they stay in a build directory.
 
 ```
@@ -155,7 +155,23 @@ advertising boards); 131 functions more were needed for that.
 minutes), no function missing, no stop. Another match, saved shortly before its end at 2:4, ends in owner state 0x11 and stays there, as nobody is there to
 leave it (`0x1050005`).
 
-A draw here goes straight to the shoot-out (period 9, owner state 0x14), and there that run stood still in step 3 for 150,000 frames. Read in the
-instructions: step 2 (`0x141FD0EF0`) sends `0x105002B`; step 3 waits for the byte `+0x168` that `0x140A6B450` sets, reached by the owner's answer to
-`0x105002F` (`0x141FD9A80`, which acts only while the owner's `+0xD9` is 1). The menus' choice of the kickers, so `pes_match` answers it now. INF: no run
-has reached that place since; the shoot-out itself is OPEN.
+A draw here goes straight to the shoot-out (period 9, owner state 0x14): PES asks for the kickers with `0x105002B` and goes on at `0x105002F`, which
+`pes_match` answers. From a state shortly before that whistle the release build plays the shoot-out to its end (11,358 frames, the same as the development
+build) and stops in owner state 0x11.
+
+Two other teams from the state without a match (743 against 757, seed 0), release build: both halves to the whistle, 1:1. The 51,157 frames up to
+the shoot-out's question are those of the development build with the older layer, except `frame_ms` and the commit; that build was one from before the
+question was answered, and waits there. 721 against 749 kicks off and plays.
+
+## One match after another, 24-12-26
+
+The orders `leave` and `match HOME AWAY` (`pes-port-CoachMode.md` 5) take the match down and load the next. Two things stood in the way, both only after a
+match that PES had loaded itself:
+
+- A crash in state 0x15 step 8 (`0x1403AD440`). Strings of the match's sounds come from the pool entries `pes_match` answers from its own heap, and are given
+  back at `0x14038E6F0`, PES's allocator, whose cache of free blocks then held blocks of ours. That entry now returns them to the heap they are from.
+- No frames of the second match. The ball was looked for by its type in the 0x400 bytes behind the match's camera listener, and lay there only as a neighbour
+  on the heap. It is in the object the listener points to at `+0x40`, at `+0x118` (seen in the captured match and in two loaded ones).
+
+OPEN: with the match of a capture taken down (`states/final`) the next load waits in state 0xB step 3; from the state without a match, or after a match that
+PES loaded, it does not.
