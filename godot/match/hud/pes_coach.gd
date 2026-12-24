@@ -149,8 +149,7 @@ func _pick(s: Bench, side: int) -> void:
 			if _choices(s, side).is_empty():
 				s.list = List.NONE
 		List.ON:
-			var men: Array = _match.coach()[side]["men"]
-			_order(side, "change %d %d" % [men[s.off]["shirt"], men[_choices(s, side)[s.at]]["shirt"]])
+			_order(side, "change #%d #%d" % [s.off, _choices(s, side)[s.at]])
 			s.list = List.NONE
 		_:
 			if _match.coach()[side]["changes_left"] > 0:
