@@ -38,7 +38,7 @@ Tuning TuningOf(const Constants& c) {
       .ahead_for_a_kick = {c.ahead_for_a_kick.idle, c.ahead_for_a_kick.run, c.ahead_for_a_kick.dash},
       .dash = stretch(c.run_dash),
       .burst = stretch(c.burst),
-      .by_speed = c.by_speed.use,
+      .by_speed = c.by_speed.use != 0,
       .by_speed_ahead = c.by_speed.speed_0,  // PES asks for the speed 0, always
       .by_speed_dash = c.by_speed.dash_of_run,
       .by_speed_burst = c.by_speed.burst,
