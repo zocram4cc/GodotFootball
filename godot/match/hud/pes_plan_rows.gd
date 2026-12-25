@@ -8,10 +8,18 @@ signal taken(row: Dictionary)
 const FILM := "rows"
 const IN_SIGHT := 4
 const PLATE_TURNS := 2
+const SELECTOR_NARROWED := Vector2(-28, 0)  # cmnSelector is 400 wide, its place here 372
+# INF: by PES's picture, where the bar is 300 wide.
+const BAR_WIDENED := Vector2(38, 0)
+const BAR_STRETCH := (250.0 + 38.0) / 250.0  # of its middle piece
+const BLOCKS_STRETCH := (256.0 + 38.0) / 256.0
 const ICON_ROOM := Vector2(36, 0)  # INF: by PES's picture
 
 var title: Callable
 var rows: Callable  # Array of the rows, asked again after each change
+var on_row: Callable  # told the row the cursor is on, before the page is drawn
+var formation := {}  # shown in place of the preset's
+var middle := false
 var beside := PlanSide.Beside.STYLES
 var phase := 0
 var _now: Array = []
@@ -35,16 +43,30 @@ static func add(menu: PesMenu, film: String) -> void:
 				menu.add_film_in(name, "arrow_%d" % arrow, "", tip, Page.FOLDER % Page.PARTS, "cmnArrowH", false)
 				menu.play(tip, "flip_right" if arrow else "flip_left")
 				menu.play(tip, "cursorOver")
-		menu.set_colour("%s/%d/slider" % [film, i], "pinch", Color.TRANSPARENT)
+		menu.move_clip("%s/%d/selector" % [film, i], "arrow_1", SELECTOR_NARROWED)
+		menu.move_clip("%s/%d/selector" % [film, i], "text", SELECTOR_NARROWED / 2.0)
+		var slider := "%s/%d/slider" % [film, i]
+		menu.move_clip(slider, "arrow_1", SELECTOR_NARROWED)
+		menu.move_clip(slider, "plateBlack_1", Vector2.ZERO, "", BAR_STRETCH)
+		menu.move_clip(slider, "plateBlack_2", BAR_WIDENED)
+		menu.move_clip(slider, "rect_sliderBlocks", Vector2.ZERO, "", BLOCKS_STRETCH)
+		menu.set_colour(slider, "pinch", Color.TRANSPARENT)
 
 func at_row() -> Dictionary:
 	return _now[_at]
+
+## The same row with what holds since.
+func at_row_now() -> Dictionary:
+	return rows.call()[_at]
 
 func fill() -> void:
 	var film: String = plan.below(FILM)
 	_now = rows.call()
 	_first = clampi(_first, maxi(0, _at - IN_SIGHT + 1), mini(_at, maxi(0, _now.size() - IN_SIGHT)))
-	plan.show_side(title.call(), beside, phase)
+	if on_row:
+		on_row.call(at_row())
+	plan.show_side(title.call(), beside, phase, middle, plan.side, formation)
+	plan.half().framed = {}
 	for i in IN_SIGHT:
 		var there := _first + i < _now.size()
 		plan.menu.show_film("%s/%d/plate" % [film, i], there)

@@ -14,6 +14,7 @@ var _pages: Array[Callable]  # what each leads to
 
 func _init(pages: Array[Callable]) -> void:
 	_pages = pages
+	any_phase = true
 
 func below() -> String:
 	return FILM
@@ -28,7 +29,7 @@ static func add(menu: PesMenu, film: String) -> void:
 func fill() -> void:
 	var film: String = plan.below(FILM)
 	var preset: int = plan.orders.sides[plan.side]["plan"]
-	plan.show_side(plan.lists.text(TEXT_TITLE), PlanSide.Beside.STYLES if _at == PRESETS else PlanSide.Beside.BENCH)
+	plan.show_side(plan.lists.text(TEXT_TITLE), PlanSide.Beside.STYLES if _at == PRESETS else PlanSide.Beside.BENCH, plan.phase)
 	plan.menu.play(film, "setNumChoices_%d" % COUNT)
 	for i in COUNT:
 		var button := "iconBtn_%d" % i

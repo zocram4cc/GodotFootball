@@ -259,6 +259,8 @@ Dictionary ManOf(const pes::CoachMan& m) {
   man["own_position"] = m.own_position == pes::kNotKnown ? -1 : m.own_position;
   man["condition"] = m.condition == pes::kNotKnown ? -1 : m.condition;
   man["rating"] = Bytes(m.rating);
+  man["aptitude"] = Bytes(m.aptitude);
+  man["figure"] = Bytes(m.figure);
   man["stamina"] = m.stamina;
   man["may_play"] = m.may_play != 0;
   man["yellow"] = m.yellow;

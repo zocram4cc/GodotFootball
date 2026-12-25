@@ -1,7 +1,7 @@
 extends "res://match/hud/pes_menu_page.gd"
 ## PES's game plan over a match that stands still (general/gamePlan.bin): both teams, and in the half worked on a pile of pages: the opening view's symbols,
 ## the lists of preset tactics, the team sheet and so on (pes_plan_*.gd). Films, texts and values: docs/re/pes-re-game-plan.md.
-## Page Up and Down change to the other team, for one person coaches both here.
+## V turns through a fluid formation's three; Page Up and Down change to the other team, for one person coaches both here.
 
 signal left
 
@@ -21,6 +21,8 @@ const FILMS: Array[String] = ["home", "away"]
 const BELOW := {
 	Symbols.FILM: ["gmPlanMainChoiceIconMenu", "main"], Rows.FILM: ["gmPlanMainChoiceSelectorSlider", "window"], Men.INFO: ["gmPlanPlayerInfo", "main"],
 }
+const TEXT_PHASE := 0x3E0020  # "Variant Formation": the right stick pressed, here V
+const PAD_PHASE := "RS"
 const BELOW_PLACE := Vector2(0, 812)
 
 # As pages of the pile see them.
@@ -32,6 +34,7 @@ var colours: Array[Color]:
 	get: return _colours
 var orders: Orders
 var side := 0
+var phase := 0  # of a fluid formation, in the views that show any
 
 var _match: Object  # PesMatch, or a test's stand-in
 var _team: Callable
@@ -76,6 +79,7 @@ func close() -> void:
 	visible = false
 
 func _start() -> void:
+	phase = 0
 	_pages.clear()
 	open_page(Symbols.new([_tactics.presets, Men.sheet, _settings.players, _settings.support, _settings.data] as Array[Callable]), false)
 
@@ -114,9 +118,14 @@ func half() -> PlanSide:
 	return _sides[side]
 
 ## The half worked on, under this title.
-func show_side(title: String, beside: PlanSide.Beside, phase := 0, middle := false) -> void:
-	half().show_heading(_team.call(side), _team_name.call(side), title, _pages.size() > 1)
-	half().show_plan(orders.sides[side], phase, beside, true, middle)
+## of: whose men, for the other side's stand there too. formation: in place of the preset's.
+func show_side(title: String, beside: PlanSide.Beside, phase := 0, middle := false, of := side, formation := {}) -> void:
+	half().show_heading(_team.call(of), _team_name.call(of), title, _pages.back().below() == Rows.FILM)
+	half().show_plan(orders.sides[of], phase, beside, true, middle, formation)
+
+## The first colour of a side's strip.
+func kit_colour(of: int) -> Color:
+	return _match.hud()["sides"][of]["first_colour"]
 
 # --- a page's common part
 
@@ -128,12 +137,15 @@ func _fill() -> void:
 		Men.hide(_menu, FILMS[i])
 	var other := 1 - side
 	_sides[other].show_heading(_team.call(other), _team_name.call(other), "", false)
-	_sides[other].show_plan(orders.sides[other], 0, PlanSide.Beside.BENCH, false, false)
+	_sides[other].show_plan(orders.sides[other], 0, PlanSide.Beside.BENCH, false)
 	var page := _pages.back() as PlanPage
 	if page.below():
 		_menu.show_film(below(page.below()), true)
 	page.fill()
-	_fill_footer([[PAD_CONFIRM, TEXT_CONFIRM, _confirm], [PAD_RETURN, TEXT_RETURN, _return]])
+	var entries := [[PAD_CONFIRM, TEXT_CONFIRM, _confirm], [PAD_RETURN, TEXT_RETURN, _return]]
+	if orders.preset(side)["fluid"] and page.any_phase:
+		entries.append([PAD_PHASE, TEXT_PHASE, _press_other.bind(KEY_V)])
+	_fill_footer(entries)
 
 func _move(across: int, down: int) -> void:
 	_pages.back().move(across, down)
@@ -151,7 +163,12 @@ func _press_other(key: Key) -> bool:
 		sound(SOUND_MOVE)
 		_start()
 		return true
-	return _pages.back().press(key)
+	if key == KEY_V and orders.preset(side)["fluid"] and _pages.back().any_phase:
+		phase = (phase + 1) % Orders.PHASES.size()
+		sound(SOUND_MOVE)
+		_fill()
+		return true
+	return false
 
 func _point(at: Vector2) -> void:
 	_pages.back().point(at)
