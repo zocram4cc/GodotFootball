@@ -15,6 +15,11 @@ struct PendingFoul {
 // Whether this foul can be waved on at all, and it is time to decide.
 bool MayWaveOn(const PendingFoul& foul);
 
+// What has to come of it for a foul this severe to be waved on.
+enum class Severity { kPlain = 1, kWarning = 2, kYellow = 3, kRed = 4 };
+enum class Asks { kNever, kAnything, kChance, kClearChance };
+Asks WhatWavingOnTakes(Severity severity, bool is_penalty, bool is_booked, bool victim_is_down);
+
 // PES's kinds of ball events, as far as the referee tells them apart.
 enum class LastBallEvent { kPlayed, kNeutral, kOther };
 LastBallEvent KindOfBallEvent(unsigned pes_number);
