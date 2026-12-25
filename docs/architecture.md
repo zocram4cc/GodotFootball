@@ -92,6 +92,7 @@ it is saved. What is known of the way there: [ports/pes-port-KickOff.md](ports/p
 
 Then `pes_match STATE_DIR IMAGE PES_ROOT --home TEAM --away TEAM`. `--home` and `--away` are required with such a state, as no match is in it.
 PES need not run any more. The image must be of the same build of PES as the project's address list ([../README.md](../README.md)).
+Tried on 25-12-26: from such a state the program played three matches in a row, each to the final whistle.
 Not done yet: none of this has been tried on a second machine or with a second copy of PES.
 
 ## The frame record
