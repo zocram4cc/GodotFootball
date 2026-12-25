@@ -135,7 +135,15 @@ if(_pes_frame_layer)
       src/pes/team_lines/with_the_ball.cpp
       src/pes/team_lines/without_the_ball.cpp
       src/pes/support/pes_adapter.cpp
-      src/pes/support/support.cpp)
+      src/pes/support/support.cpp
+      src/pes/defender_tackle/tackle.cpp
+      src/pes/defender_tackle/pes_adapter.cpp
+      src/pes/keeper_save/save.cpp
+      src/pes/keeper_save/pes_adapter.cpp
+      src/pes/keeper_rush/rush.cpp
+      src/pes/keeper_rush/pes_adapter.cpp
+      src/pes/defender_press/press.cpp
+      src/pes/defender_press/pes_adapter.cpp)
   set_source_files_properties(${_pes_by_hand} ${_pes_by_hand_unproven} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
   add_executable(pes_match apps/pes_match.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_jobs.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_light.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_teams.cpp src/pes/vfs.cpp src/pes/cpk.cpp src/pes/lighting.cpp src/pes/fox2.cpp src/pes/fpk.cpp src/pes/strcode.cpp src/pes/sound_bank.cpp
                  ${_pes_by_hand})
