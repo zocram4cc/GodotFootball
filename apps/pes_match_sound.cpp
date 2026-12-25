@@ -9,11 +9,10 @@
 #include <optional>
 
 #include "pes/sound_bank.hpp"
+#include "pes_match_memory.hpp"
 #include "pes_state.hpp"
 
 namespace {
-
-enum { RAX = 0, RCX = 1, RDX = 2 };  // PesState::gpr, in the CPU's order
 
 // The open cue sheets: a list (std::list, the newest first when walked by the second word), each with CRI's object for the .acb.
 constexpr uint64_t kSheets = 0x1437F1820, kSheetNext = 0x08, kSheetAcb = 0x18, kSheetMask = 0x28, kSheetNumber = 0x2E;
@@ -64,13 +63,6 @@ Voice g_voices[kVoices];
 std::deque<SoundEvent> g_events;
 int64_t g_frame = 0;
 
-template <class T>
-T At(uint64_t va) {
-  T v;
-  std::memcpy(&v, reinterpret_cast<const void*>(va), sizeof v);
-  return v;
-}
-const char* Text(uint64_t va) { return reinterpret_cast<const char*>(va); }
 
 void Tell(SoundEvent event) {
 #ifdef PES_EMULATE
@@ -168,7 +160,7 @@ void pes_fn_141B80230(PesState& s) {
   const auto voice = std::ranges::find_if(g_voices, [&](const Voice& v) { return v.handle && Playback(v.handle) == uint32_t(s.gpr[RCX]); });
   const bool plays = voice != std::end(g_voices);
   const uint64_t handle = plays ? voice->handle : 0;
-  std::memcpy(reinterpret_cast<void*>(s.gpr[RDX]), &handle, sizeof handle);
+  Store(s.gpr[RDX], handle);
   s.gpr[RAX] = plays ? 0 : kNoSuchSound;
 }
 
@@ -221,10 +213,75 @@ void ReadSounds(FILE* from) {
   }
 }
 
+namespace {
+
+// PES counts the sounds it starts; the number is part of the handle.
+uint32_t NextNumber() {
+  uint32_t number = At<uint32_t>(kRunningNumber) + 1;
+  if (number >= kLastNumber) number = 1;
+  Store(kRunningNumber, number);
+  return number;
+}
+
+// Starts cue number `index` of this sheet in the free voice; returns its handle.
+uint64_t Start(Voice& free, uint64_t order, uint64_t sheet_node, const Sheet& sheet, const std::string& cue, uint32_t index) {
+  const uint64_t handle = kOneSound | uint64_t(NextNumber()) << 16 | uint64_t(&free - g_voices);
+  free = {handle, At<uint32_t>(order + kOrderTag), index, At<uint16_t>(sheet_node + kSheetNumber), {}, {}, {}, {}, {}};
+  for (const pes::SoundBank::Mark& mark : sheet.bank.Marks(cue)) free.marks.push_back({g_frame + Frames(mark.ms), mark.number, mark.text});
+  if (const auto length = Length_ms(sheet, cue)) free.end = g_frame + std::max<int64_t>(Frames(*length), 1);
+  SoundEvent event{SoundEvent::kStart, handle, 1, At<int32_t>(order + kOrderFade), cue, {}};
+  const uint64_t labels = At<uint64_t>(order + kOrderLabels);
+  for (uint64_t i = 0; labels && i < At<uint8_t>(order + kOrderLabelCount); ++i)
+    event.labels.emplace_back(Text(At<uint64_t>(labels + 16 * i)), Text(At<uint64_t>(labels + 16 * i + 8)));
+  free.start = event;
+  Tell(std::move(event));
+  return handle;
+}
+
+// Starts the cue from the first open sheet the order's mask allows that has it; 0 when none does.
+uint64_t StartByName(Voice& free, uint64_t order, const std::string& cue) {
+  const uint16_t mask = At<uint16_t>(order + kOrderMask);
+  uint64_t handle = 0;
+  EachSheet([&](uint64_t node, uint64_t acb) {
+    const uint16_t sheet_mask = At<uint16_t>(node + kSheetMask);
+    if (mask != kEverySheet && sheet_mask != kEverySheet && !(mask & sheet_mask)) return true;
+    const Sheet& sheet = Open(acb);
+    const std::optional<uint32_t> index = sheet.bank.IndexOf(cue);
+    if (!index) return true;
+    handle = Start(free, order, node, sheet, cue, *index);
+    return false;
+  });
+  return handle;
+}
+
+void Stop(Voice& voice, uint64_t argument) {
+  const int32_t ticks = At<int32_t>(argument + 0x08);
+  const int64_t end = g_frame + std::max<int64_t>(Frames(int64_t(std::max(ticks, 0)) * kTick_ms), 1);
+  if (voice.end && *voice.end <= end) return;  // over by then: a fade does not get longer
+  voice.end = end;
+  Tell({SoundEvent::kStop, voice.handle, 0, ticks < 0 ? -1 : ticks * kTick_ms, {}, {}});
+}
+
+void SetVolume(Voice& voice, uint64_t argument) {
+  voice.volume = At<float>(argument);
+  Tell({SoundEvent::kVolume, voice.handle, *voice.volume, At<int32_t>(argument + 0x04) * kTick_ms, {}, {}});
+}
+
+// An AISAC control, by name or by number.
+void SetControl(Voice& voice, uint64_t argument) {
+  const uint64_t name = At<uint64_t>(argument);
+  const std::string control = name ? Text(name) : "#" + std::to_string(At<uint16_t>(argument + 0x08));
+  const float value = At<float>(argument + 0x0C);
+  const auto [set, is_new] = voice.controls.try_emplace(control, value);
+  if (is_new || std::exchange(set->second, value) != value)  // PES sets the crowd's in every frame
+    Tell({SoundEvent::kControl, voice.handle, value, At<int32_t>(argument + 0x10), control, {}});
+}
+
+}  // namespace
+
 // (order, where the handle goes or 0): 0, or why it does not play.
 void pes_fn_141B811A0(PesState& s) {
   const uint64_t order = s.gpr[RCX], out = s.gpr[RDX], name = At<uint64_t>(order + kOrderName);
-  const uint16_t mask = At<uint16_t>(order + kOrderMask);
   uint64_t handle = 0;
   uint32_t answer = kNoSuchCue;
   Voice* const free = std::find_if(std::begin(g_voices), std::end(g_voices), [](const Voice& v) { return !v.handle; });
@@ -234,64 +291,28 @@ void pes_fn_141B811A0(PesState& s) {
     // PES can also play a wave of its own or a cue by its number: no run has asked for one.
     std::fprintf(stderr, "pes_match: a sound that is no cue by name is not played: kind %u, flags %x, cue %d\n", At<uint32_t>(order + kOrderKind),
                  At<uint32_t>(order + kOrderFlags), At<int32_t>(order + kOrderCue));
-  } else {
-    const std::string cue = Text(name);
-    EachSheet([&](uint64_t node, uint64_t acb) {
-      const uint16_t sheet_mask = At<uint16_t>(node + kSheetMask);
-      if (mask != kEverySheet && sheet_mask != kEverySheet && !(mask & sheet_mask)) return true;
-      const Sheet& sheet = Open(acb);
-      const std::optional<uint32_t> index = sheet.bank.IndexOf(cue);
-      if (!index) return true;
-      uint32_t number = At<uint32_t>(kRunningNumber) + 1;
-      if (number >= kLastNumber) number = 1;
-      std::memcpy(reinterpret_cast<void*>(kRunningNumber), &number, sizeof number);
-      handle = kOneSound | uint64_t(number) << 16 | uint64_t(free - g_voices);
-      *free = {handle, At<uint32_t>(order + kOrderTag), *index, At<uint16_t>(node + kSheetNumber), {}, {}, {}, {}, {}};
-      for (const pes::SoundBank::Mark& mark : sheet.bank.Marks(cue)) free->marks.push_back({g_frame + Frames(mark.ms), mark.number, mark.text});
-      if (const auto length = Length_ms(sheet, cue)) free->end = g_frame + std::max<int64_t>(Frames(*length), 1);
-      SoundEvent event{SoundEvent::kStart, handle, 1, At<int32_t>(order + kOrderFade), cue, {}};
-      const uint64_t labels = At<uint64_t>(order + kOrderLabels);
-      for (uint64_t i = 0; labels && i < At<uint8_t>(order + kOrderLabelCount); ++i)
-        event.labels.emplace_back(Text(At<uint64_t>(labels + 16 * i)), Text(At<uint64_t>(labels + 16 * i + 8)));
-      free->start = event;
-      Tell(std::move(event));
-      answer = 0;
-      return false;
-    });
+  } else if ((handle = StartByName(*free, order, Text(name)))) {
+    answer = 0;
   }
 #ifdef PES_EMULATE
-  if (answer) std::fprintf(stderr, "SOUND %lld refused %s: %x, sheets %x\n", static_cast<long long>(g_frame), name ? Text(name) : "", answer, mask);
+  if (answer)
+    std::fprintf(stderr, "SOUND %lld refused %s: %x, sheets %x\n", static_cast<long long>(g_frame), name ? Text(name) : "", answer, At<uint16_t>(order + kOrderMask));
 #endif
-  if (out) std::memcpy(reinterpret_cast<void*>(out), &handle, sizeof handle);
+  if (out) Store(out, handle);
   s.gpr[RAX] = answer;
 }
 
 // (what to do, handle or group, its argument): done to each sound that is meant.
 void pes_fn_141B7FDC0(PesState& s) {
-  const uint64_t what = s.gpr[RCX], id = s.gpr[RDX], argument = s.gpr[8];
+  const uint64_t what = s.gpr[RCX], id = s.gpr[RDX], argument = s.gpr[R8];
   uint32_t answer = kNoSuchSound;
   for (Voice& voice : g_voices) {
     if (!Means(id, voice)) continue;
     answer = 0;
-    if (what == kDoStop) {
-      const int32_t ticks = At<int32_t>(argument + 0x08);
-      const int64_t end = g_frame + std::max<int64_t>(Frames(int64_t(std::max(ticks, 0)) * kTick_ms), 1);
-      if (voice.end && *voice.end <= end) continue;  // over by then: a fade does not get longer
-      voice.end = end;
-      Tell({SoundEvent::kStop, voice.handle, 0, ticks < 0 ? -1 : ticks * kTick_ms, {}, {}});
-    } else if (what == kDoTellFlags) {
-      std::memcpy(reinterpret_cast<void*>(argument), &kPlays, sizeof kPlays);
-    } else if (what == kDoSetVolume) {
-      voice.volume = At<float>(argument);
-      Tell({SoundEvent::kVolume, voice.handle, *voice.volume, At<int32_t>(argument + 0x04) * kTick_ms, {}, {}});
-    } else if (what == kDoSetControl) {
-      const uint64_t name = At<uint64_t>(argument);
-      const std::string control = name ? Text(name) : "#" + std::to_string(At<uint16_t>(argument + 0x08));
-      const float value = At<float>(argument + 0x0C);
-      const auto [set, is_new] = voice.controls.try_emplace(control, value);
-      if (is_new || std::exchange(set->second, value) != value)  // PES sets the crowd's in every frame
-        Tell({SoundEvent::kControl, voice.handle, value, At<int32_t>(argument + 0x10), control, {}});
-    }
+    if (what == kDoStop) Stop(voice, argument);
+    else if (what == kDoTellFlags) Store(argument, kPlays);
+    else if (what == kDoSetVolume) SetVolume(voice, argument);
+    else if (what == kDoSetControl) SetControl(voice, argument);
   }
   s.gpr[RAX] = answer;
 }

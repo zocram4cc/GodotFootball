@@ -48,4 +48,17 @@ std::optional<FpkArchive> FpkArchive::Parse(std::span<const uint8_t> blob, std::
   return fpk;
 }
 
+std::optional<std::span<const uint8_t>> FpkArchive::Fox2Member(std::span<const uint8_t> blob, std::string* error) const {
+  for (const auto& e : entries)
+    if (e.path.size() > 5 && e.path.ends_with(".fox2")) {
+      if (uint64_t(e.offset) + e.size > blob.size()) {
+        if (error) *error = "fox2 member out of bounds";
+        return std::nullopt;
+      }
+      return std::span<const uint8_t>(blob.data() + e.offset, e.size);
+    }
+  if (error) *error = "no .fox2 member";
+  return std::nullopt;
+}
+
 }  // namespace pes

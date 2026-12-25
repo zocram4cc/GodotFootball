@@ -53,7 +53,14 @@ class PesVfs {
   void MountLooseRoot(const std::string& dir, const std::function<bool(const std::string&)>& accept = {},
                       const std::string& label = "sider");
   // sider.ini modules, listed order; mounts so the first listed answers first.
+  void MountData();
+  void MountDownload();
+  // sider's layer (vfs_sider.cpp).
+  bool MountSider(const VfsOptions& options, std::string* error);
+  void MountCpkRoots(const std::vector<std::string>& roots);
   bool MountModules(const std::vector<std::string>& modules, const VfsOptions& options, std::string* error);
+  bool MountGameplayLoader(const std::string& source, const std::string& label, const VfsOptions& options, std::string* error);
+  void MountNetblock(const std::string& source, const std::string& label);
   const std::string& OriginalPath(const Source& s) const;
 
   std::string root_, report_, gameplayMod_ = "No Mod";
