@@ -1487,6 +1487,7 @@ void Send(int number) {
   frame.number = uint32_t(number);
   frame.objects.no_stadium = frame.objects.count = 0;
   frame.stadium = At<uint32_t>(At<uint64_t>(kPreReadStadium) + kStadiumId);
+  ReadSurroundings(frame);
   if (!CoachPlanOpen()) ReadHud(frame.hud);
   ReadCoachBoard(frame.coach);
   ReadPopups(frame.popups);
@@ -1543,9 +1544,6 @@ int main(int argc, char** argv) {
   std::optional<uint64_t> seed;
   bool list = false, one_match = false;
   MatchSettings settings;
-  const std::pair<std::string_view, std::optional<uint32_t>*> wishes[] = {
-      {"--minutes", &settings.minutes}, {"--extra-time", &settings.extra_time}, {"--shoot-out", &settings.shoot_out}, {"--stadium", &settings.stadium},
-      {"--night", &settings.night},     {"--weather", &settings.weather},       {"--home-kit", &settings.home_kit},   {"--away-kit", &settings.away_kit}};
   for (int i = 1; i < argc; ++i) {
     const std::string_view option = argv[i];
     if (option == "--one-match") {
@@ -1556,17 +1554,18 @@ int main(int argc, char** argv) {
       list = true, plain = std::min(plain, i);
       continue;
     }
-    const auto wish = std::find_if(std::begin(wishes), std::end(wishes), [&](const auto& w) { return w.first == option; });
-    if (option != "--home" && option != "--away" && option != "--seed" && wish == std::end(wishes)) continue;
+    std::optional<uint32_t>* const setting = option.starts_with("--") ? Setting(settings, option.substr(2)) : nullptr;
+    if (option != "--home" && option != "--away" && option != "--seed" && !setting) continue;
     plain = std::min(plain, i);
     if (++i == argc) break;
     const uint64_t value = std::strtoull(argv[i], nullptr, 10);
-    if (wish != std::end(wishes)) *wish->second = uint32_t(value);
+    if (setting) *setting = uint32_t(value);
     else if (option == "--seed") seed = value;
     else (option == "--home" ? home : away) = uint32_t(value);
   }
   if ((plain != 3 && plain != 4) || !home != !away) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --home TEAM --away TEAM] [--seed N] [--one-match]\n"
-        "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--night 0|1] [--weather 0|1|2] [--home-kit N] [--away-kit N]");
+        "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--ball N] [--night 0|1] [--weather 0|1|2] [--season 0|1] [--grass 0|1|2] [--pitch 0|1|2]\n"
+        "       [--level N] [--injuries 0|1] [--substitutions N] [--extra-substitutions N] [--home-condition N] [--away-condition N] [--home-kit N] [--away-kit N]");
   if (const int now = personality(0xFFFFFFFF); !(now & ADDR_NO_RANDOMIZE)) {  // a fixed layout: this program never lands on the state's ranges
     if (personality((unsigned long)(now) | ADDR_NO_RANDOMIZE) == -1) Die("cannot fix the address layout");
     execv("/proc/self/exe", argv);
@@ -1666,7 +1665,7 @@ int main(int argc, char** argv) {
     for (const Repeated& r : repeated)
       if (r.first <= g_frame && g_frame <= r.last) Run(r.call);
     ReadCoach(g_frame);
-    if (const auto next = AskedMatch()) home = next->home, away = next->away, teams_wait = home != 0, leaving = true, left = !teams_wait;
+    if (const auto next = AskedMatch()) home = next->home, away = next->away, Update(settings, next->settings), teams_wait = home != 0, leaving = true, left = !teams_wait;
     if (one_match && left && NoMatchStands()) {  // the order "leave" is carried out; without the option the program waits for another match
       std::fprintf(stderr, "pes_match: frame %d: the match is taken down\n", g_frame);
       std::_Exit(0);

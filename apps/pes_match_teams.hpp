@@ -4,6 +4,9 @@
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
+#include <string_view>
+
+#include "pes/match_frame.hpp"
 
 // Runs a function of PES's: its integer arguments in order; returns rax.
 using PesCall = uint64_t (*)(uint64_t va, std::initializer_list<uint64_t> arguments);
@@ -11,9 +14,27 @@ using PesCall = uint64_t (*)(uint64_t va, std::initializer_list<uint64_t> argume
 // What PES's settings menus choose for a match (docs/ports/pes-port-AnyTeams.md 5). What is not given stays as the state has it.
 struct MatchSettings {
   std::optional<uint32_t> minutes, extra_time, shoot_out;  // minutes: of the whole match, 1 to 30; the others 0 or 1
-  std::optional<uint32_t> stadium, night, weather;         // the stadium's number; 0 or 1; 0 fine, 1 rain, 2 snow
+  std::optional<uint32_t> stadium, night, weather, season; // the stadium's number; 0 or 1; 0 fine, 1 rain, 2 snow; 0 summer, 1 winter
+  std::optional<uint32_t> grass, pitch;                    // the grass's length and the pitch's condition, 0 to 2, 1 normal
+  std::optional<uint32_t> ball;                            // its number in Ball.bin; the install's default ball when there is no such one
+  std::optional<uint32_t> level, injuries;                 // the computer's, from 0; 0 or 1
+  std::optional<uint32_t> substitutions, extra_substitutions;  // a side's, and how many more in extra time
+  std::optional<uint32_t> home_condition, away_condition;  // of all the side's men; 5: each man's own at random
   std::optional<uint32_t> home_kit, away_kit;              // a team's kits from 0; the first when it has no such one
 };
+// Their names, as options of the program (behind "--") and in the order "match HOME AWAY [NAME VALUE]...".
+struct SettingName { const char* name; std::optional<uint32_t> MatchSettings::*value; };
+inline constexpr SettingName kSettingNames[] = {
+    {"minutes", &MatchSettings::minutes}, {"extra-time", &MatchSettings::extra_time}, {"shoot-out", &MatchSettings::shoot_out},
+    {"stadium", &MatchSettings::stadium}, {"night", &MatchSettings::night}, {"weather", &MatchSettings::weather}, {"season", &MatchSettings::season},
+    {"grass", &MatchSettings::grass}, {"pitch", &MatchSettings::pitch}, {"ball", &MatchSettings::ball}, {"level", &MatchSettings::level},
+    {"injuries", &MatchSettings::injuries}, {"substitutions", &MatchSettings::substitutions}, {"extra-substitutions", &MatchSettings::extra_substitutions},
+    {"home-condition", &MatchSettings::home_condition}, {"away-condition", &MatchSettings::away_condition},
+    {"home-kit", &MatchSettings::home_kit}, {"away-kit", &MatchSettings::away_kit}};
+// The setting of that name, or null.
+std::optional<uint32_t>* Setting(MatchSettings& settings, std::string_view name);
+// What `with` gives, over what `settings` has.
+void Update(MatchSettings& settings, const MatchSettings& with);
 
 // What PES's menus leave for a match: the teams (PES's team numbers), their men, formations and kits, and the settings, in the match's data. To be called
 // while no match is loaded: PES's loading takes everything about a team from there. roll: the menus also give every man a condition for the day at random;
@@ -27,3 +48,5 @@ void ListTeams();
 bool NoMatchStands();
 // That command, as the menus send it.
 void StartMatch(PesCall call);
+// What the match is played in and with: night, weather, season and ball of the frame. The ball is 0xFFFF before PES has loaded one.
+void ReadSurroundings(pes::MatchFrame& frame);

@@ -4,16 +4,13 @@ extends Node3D
 ## Args (after `--`): --pes21-root DIR --pes-state DIR [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
 ##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers; [--seed N] the same match again;
 ##   [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] the match's length and what follows a draw
-## [--home-kit N --away-kit N] [--edit-save FILE] [--ball ID] [--stadium N] [--follow MAN (0-24)] [--follow-scale S]
+## [--home-kit N --away-kit N] [--stadium N] [--ball N] [--night 0|1] and the other settings of MATCH_OPTIONS [--edit-save FILE] [--follow MAN (0-24)] [--follow-scale S]
 ## [--camera-pose px,py,pz,fx,fy,fz,fovdeg]: pins the camera there.
 ## --debug: the debug overlay from the start (F3 switches it). F1: the coaches' keys. F2: the next match. Space: ends the walk-in. --next-match "FRAME HOME AWAY": orders it
 ## then, for tests and captures. --coach-log FILE: where the match writes the coaches' orders
 ## (else user://coach_orders.txt); --coach-play FILE: gives such a file's orders again.
 
 const TICK_S := 1.0 / 54.0      # one of PES's logic frames
-# ponytail: PES picks the default ball from the user's settings
-# (pes-re-officials-ball.md 1); ball001, the first vanilla ball, until that is read.
-const DEFAULT_BALL_ID := 1
 const BALL_PACK_FORMAT := "Asset/model/ball/ball%03d/#Win/ball.fpk"
 const PITCH_SURROUND_M := 120.0
 # Only used when the install ships no such stadium: a mid green mean of the
@@ -40,6 +37,7 @@ var library: PesLibrary
 var pes_match: PesMatch
 var players: Array[Node3D] = []
 var ball: Node3D
+var _ball_id := -1  # the ball it was built from
 var _skeletons: Array[Skeleton3D] = []
 var _camera: Camera3D
 var _fixed_pose := false
@@ -102,9 +100,9 @@ func _ready() -> void:
 	_camera = $Camera3D
 	_set_fixed_camera()
 	_build_surroundings()
-	if not _build_ball():
-		get_tree().quit(1)
-		return
+	ball = Node3D.new()
+	add_child(ball)
+	_build_ball()
 	_add_hud()
 	var overlay := preload("res://match/hud/pes_debug_overlay.gd").new()
 	add_child(overlay)
@@ -158,7 +156,7 @@ func _team(man: int) -> int:
 
 # The stadium, its boards and the crowd follow the match PES plays: where, whose home, in which colours.
 func _surroundings() -> Array:
-	return [_stadium_id(), _team(0), _team(SIDE), _crowd_colours()]
+	return [_stadium_id(), pes_match.night(), pes_match.weather(), pes_match.season(), _team(0), _team(SIDE), _crowd_colours()]
 
 func _build_surroundings() -> void:
 	if _team(0) == 0 or _team(SIDE) == 0 or _surroundings() == _stadium_for:  # 0: no match, or PES still sets its men up
@@ -190,7 +188,8 @@ func _build_surroundings() -> void:
 	_setup_lighting()
 
 # What the scene hands on to the match program as it stands.
-const MATCH_OPTIONS: PackedStringArray = ["home", "away", "seed", "minutes", "extra-time", "shoot-out"]
+const MATCH_OPTIONS: PackedStringArray = ["home", "away", "seed", "minutes", "extra-time", "shoot-out", "stadium", "ball", "night", "weather", "season",
+		"grass", "pitch", "level", "injuries", "substitutions", "extra-substitutions", "home-condition", "away-condition", "home-kit", "away-kit"]
 
 func _start_match() -> bool:
 	var options := PackedStringArray()
@@ -224,14 +223,14 @@ func _process(delta: float) -> void:
 		_accumulator -= TICK_S
 		_audience_cues(_sound.logic_frame())
 	_build_surroundings()
+	_build_ball()
 	_show_frame(_accumulator / TICK_S)
 	_update_audience(delta)
 	if _hud:
 		_hud.update(delta, _accumulator / TICK_S)
 
-# PES's own stadium for this match; --stadium N draws another one, in which PES's scene cameras stand wrong.
 func _stadium_id() -> int:
-	return int(args.get("stadium", pes_match.stadium()))
+	return pes_match.stadium()
 
 # PES's crowd on the stadium's seats; its colours are the two kits', and PES's goal gets both sides reacting.
 var _crowd: PesAudienceBuilder
@@ -424,22 +423,28 @@ func _set_fixed_camera() -> void:
 		_fixed_pose = true
 
 func _setup_lighting() -> void:
-	$PesLighting.setup(library, _stadium_id(), int(args.get("weather", 0)), int(args.get("time-zone", 0)), int(args.get("season", 0)), int(args.get("hour", -1)), int(args.get("minute", 0)))
+	$PesLighting.setup(library, _stadium_id(), pes_match.weather(), pes_match.night(), pes_match.season(), int(args.get("hour", -1)), int(args.get("minute", 0)))
 
-func _build_ball() -> bool:
-	ball = PesModelBuilder.new().build_model(library, BALL_PACK_FORMAT % int(args.get("ball", DEFAULT_BALL_ID)), "")
-	if ball == null:
-		push_error("ball model missing")
-		return false
-	add_child(ball)
-	return true
+# The match's own ball; another match may bring another.
+func _build_ball() -> void:
+	var id := pes_match.ball_id()
+	if id < 0 or id == _ball_id:
+		return
+	_ball_id = id
+	var model: Node3D = PesModelBuilder.new().build_model(library, BALL_PACK_FORMAT % id, "")
+	if model == null:
+		push_error("the install has no model of ball %d" % id)
+		return
+	for old in ball.get_children():
+		old.queue_free()
+	ball.add_child(model)
 
 # PES's own stadium: its scene, its pitch, both goals with their nets and the
 # corner flags, each model where PES's fox2 places it (pes::LoadStadiumScene).
 # The builder fails only when the install has no such stadium.
 func _build_stadium() -> void:
 	var stadium_id := _stadium_id()
-	var stadium: Node3D = PesModelBuilder.new().build_stadium(library, stadium_id, int(args.get("weather", 0)), int(args["home-team"]))
+	var stadium: Node3D = PesModelBuilder.new().build_stadium(library, stadium_id, pes_match.weather(), int(args["home-team"]))
 	if stadium == null:
 		push_error("stadium %d missing from this install; fallback plane drawn" % stadium_id)
 		var plane := PlaneMesh.new()
