@@ -21,7 +21,7 @@ def value(run, name):
     if isinstance(k, tuple): return sum(side.get(str(a), 0) for side in run['actions'] for a in k)
     return sum(side[k] for side in run['counts'])
 def compare(a, b, *names):
-    a, b = ({(r['of_seed'], r['run']): r for r in map(json.loads, open(p)) if not r['ended'].startswith(('cut', 'the runner')) and 'counts' in r} for p in (a, b))
+    a, b = ({(r['of_seed'], r['run']): r for r in map(json.loads, open(p)) if r['ended'] == 'whistle and leave' and 'counts' in r} for p in (a, b))
     both = sorted(set(a) & set(b)); n = len(both); print('%d matches from both folders' % n)
     print('%-20s %9s %7s   %9s %7s   %9s %8s' % ('', 'A: mean', 'spread', 'B: mean', 'spread', 'B - A', '+- (95%)'))
     for name in names or NAMES:
