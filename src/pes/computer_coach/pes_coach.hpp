@@ -186,7 +186,7 @@ class Coach {
   }
 
   int WhoComesOn(int goes_off, Change::Kind why) {
-    if (goes_off >= kTeamSize) return kNobody;
+    if (goes_off < 0 || goes_off >= kTeamSize) return kNobody;
     const Position needed = why == Change::kForAGoalkeeper ? Position::kGoalkeeper : PositionOf(goes_off, 0);
     Rated best{};
     best.place = kNobody;
