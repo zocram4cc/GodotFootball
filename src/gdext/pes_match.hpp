@@ -68,8 +68,8 @@ class PesMatch : public RefCounted {
   // An order of a side's coach (apps/pes_match_coach.hpp says which there are), for the next frame the program runs: some frames after the shown one.
   void order(const String& text);
   bool frame_waits();  // takes in what the program has written; true when step() would not wait: a whole frame is here, or the program has gone
-  // pes::MatchCoach of both sides: "men" (shirt, name, position, stamina, may_play), "changes_left", "plan", "waiting" (pairs of places), "instructions",
-  // "instructions_on", "sliders", "styles".
+  // pes::MatchCoach of both sides, its fields by their names there: "men" (by place), "presets" (each with its "phases"), "captain", "takers" and so on.
+  // A condition or own position PES's memory did not give is -1, a rating 0, a place that names nobody 255.
   Array coach() const;
   // pes::MatchReport: "possession" (home, away), "counts" (home, away: a number for each pes::Count), "shoot_out" (goals home and away; empty without
   // one), "events" (kind 0 goal, 1 card, 2 change; side, period, minute, added, own_goal, red, name, other).

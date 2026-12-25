@@ -240,35 +240,84 @@ Dictionary PesMatch::report() const {
   return out;
 }
 
+namespace {
+
+template <class T>
+PackedByteArray Bytes(const T& from) {
+  PackedByteArray to;
+  for (const uint8_t b : from) to.append(b);
+  return to;
+}
+
+Dictionary ManOf(const pes::CoachMan& m) {
+  Dictionary man;
+  man["id"] = m.id;
+  man["shirt"] = m.shirt;
+  man["name"] = String::utf8(pes::afp::Plain(m.name).c_str());
+  man["shown_name"] = String::utf8(m.name);  // with the colour a team gave it, which PES's letters take from the text
+  man["position"] = m.position;
+  man["own_position"] = m.own_position == pes::kNotKnown ? -1 : m.own_position;
+  man["condition"] = m.condition == pes::kNotKnown ? -1 : m.condition;
+  man["rating"] = Bytes(m.rating);
+  man["stamina"] = m.stamina;
+  man["may_play"] = m.may_play != 0;
+  man["yellow"] = m.yellow;
+  man["red"] = m.red;
+  man["hurt"] = m.hurt;
+  man["came_on"] = m.came_on != 0;
+  man["went_off"] = m.went_off != 0;
+  return man;
+}
+
+Dictionary PresetOf(const pes::CoachPreset& p) {
+  Array phases;
+  for (const pes::CoachFormation& f : p.phase) {
+    Dictionary phase;
+    phase["position"] = Bytes(f.position);
+    phase["depth"] = Bytes(f.depth);
+    phase["width"] = Bytes(f.width);
+    phases.append(phase);
+  }
+  Dictionary preset;
+  preset["phases"] = phases;
+  preset["fluid"] = p.fluid != 0;
+  preset["marks"] = Bytes(p.mark);
+  preset["sliders"] = Bytes(p.slider);
+  preset["styles"] = Bytes(p.style);
+  preset["instructions"] = Bytes(p.instruction);
+  preset["instructions_on"] = Bytes(p.instruction_on);
+  preset["instruction_men"] = Bytes(p.instruction_man);
+  return preset;
+}
+
+}  // namespace
+
 Array PesMatch::coach() const {
   Array sides;
   for (const pes::MatchCoach& c : now_.coach) {
-    Array men, waiting;
-    for (int i = 0; i < std::min<int>(c.men, pes::kSquadMen); ++i) {
-      const pes::CoachMan& m = c.man[i];
-      Dictionary man;
-      man["shirt"] = m.shirt;
-      man["name"] = String::utf8(pes::afp::Plain(m.name).c_str());
-      man["position"] = m.position;
-      man["stamina"] = m.stamina;
-      man["may_play"] = m.may_play != 0;
-      men.append(man);
-    }
+    Array men, waiting, presets;
+    for (int i = 0; i < std::min<int>(c.men, pes::kSquadMen); ++i) men.append(ManOf(c.man[i]));
     for (int i = 0; i < std::min<int>(c.waiting, pes::kChangesWaiting); ++i) waiting.append(Vector2i(c.off[i], c.on[i]));
-    const auto bytes = [](const auto& from) {
-      PackedByteArray to;
-      for (const uint8_t b : from) to.append(b);
-      return to;
-    };
+    for (const pes::CoachPreset& p : c.preset) presets.append(PresetOf(p));
     Dictionary side;
     side["men"] = men;
     side["waiting"] = waiting;
-    side["changes_left"] = c.changes_left;
+    side["presets"] = presets;
     side["plan"] = c.plan;
-    side["instructions"] = bytes(c.instruction);
-    side["instructions_on"] = bytes(c.instruction_on);
-    side["sliders"] = bytes(c.slider);
-    side["styles"] = bytes(c.style);
+    side["instructions"] = Bytes(c.instruction);
+    side["instructions_on"] = Bytes(c.instruction_on);
+    side["sliders"] = Bytes(c.slider);
+    side["styles"] = Bytes(c.style);
+    side["captain"] = c.captain;
+    side["takers"] = Bytes(c.taker);
+    side["joiners"] = Bytes(c.joiner);
+    side["changes_left"] = c.changes_left;
+    side["changes_allowed"] = c.changes_allowed;
+    side["changes_used"] = c.changes_used;
+    side["auto_changes"] = c.auto_changes;
+    side["auto_level"] = c.auto_level != 0;
+    side["auto_preset"] = c.auto_preset != 0;
+    side["auto_trap"] = c.auto_trap != 0;
     sides.append(side);
   }
   return sides;

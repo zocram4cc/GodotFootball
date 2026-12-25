@@ -15,10 +15,6 @@ const NARROW := "editSettingList"
 const NARROW_IN_SIGHT := 15
 # PES draws a gauge out of blocks into cmnSlider, widened as a selector is; measured on its audio settings: 15 of 31 by 6 with 3 between them, and half a row
 # above and below. ponytail: square ends; PES rounds the first and last.
-const BLOCKS := Vector2i(512, 12)
-const BLOCK_GAP := 3
-const BLOCK_ROWS := Vector2i(3, 6)  # from, how many
-const BLOCK_EMPTY := Color8(82, 82, 82)
 const PLATE_STRETCH := (250.0 + SELECTOR_WIDENED.x) / 250.0  # of the bar's middle piece
 const BLOCKS_STRETCH := 2.0
 const PLATE: Array[String] = ["plate_0", "plate_1"]
@@ -30,7 +26,6 @@ var rows: Array[Dictionary] = []
 var _at := 0
 var _first := 0
 var _narrow := false
-var _gauges := {}  # textures by [at, most]
 
 func setup(library: PesLibrary) -> Error:
 	var err := _open_films(library)
@@ -81,7 +76,7 @@ func open(title: String, new_rows: Array[Dictionary], at := 0) -> void:
 	var lines := 0
 	for row in rows:
 		if row.has("help"):
-			lines = maxi(lines, _broken(row["help"]).count("\n") + 2)  # with its margins, as PES's pages have it
+			lines = maxi(lines, broken(row["help"]).count("\n") + 2)  # with its margins, as PES's pages have it
 	lines = mini(lines, HELP_LINES.size() - 1)
 	_menu.show_film(HELP, lines > 0)
 	if lines > 0:
@@ -115,7 +110,7 @@ func refill() -> void:
 				_menu.set_text(NARROW, "setName", rows[_first + i]["label"], LEFT, 1.0, PES, clip, _colours[CHOSEN if on else DARK])
 		return
 	_menu.clear_fields(FILM)
-	_menu.set_text(HELP, "text", _broken(rows[_at].get("help", "")) if rows else "", LEFT, 1.0, PES, "", _colours[WHITE])
+	_menu.set_text(HELP, "text", broken(rows[_at].get("help", "")) if rows else "", LEFT, 1.0, PES, "", _colours[WHITE])
 	for i in IN_SIGHT:
 		for turn in PLATE:
 			_menu.show_film(_part(i, turn), i < shown)
@@ -149,20 +144,8 @@ func _fill_row(i: int, row: Dictionary, on: bool) -> void:
 		_menu.play(_part(i, "slider"), label, "arrow_1")
 		_menu.play(_part(i, "slider") + "//arrow_0", label)
 		_menu.play(_part(i, "slider") + "//arrow_1", label)
-		_menu.set_texture(_part(i, "slider"), "rect_sliderBlocks", _gauge(row["at"], row["most"]))
+		_menu.set_texture(_part(i, "slider"), "rect_sliderBlocks", gauge(row["at"], row["most"]))
 		_menu.set_text(_part(i, "slider"), "abilityNumber", str(row["at"]), CENTRE, 1.0, PES, "", ink)
-
-func _gauge(at: int, most: int) -> Texture2D:
-	if not _gauges.has([at, most]):
-		var image := Image.create(BLOCKS.x, BLOCKS.y, false, Image.FORMAT_RGBA8)
-		for block in most:
-			var from := roundi(block * BLOCKS.x / float(most))
-			var place := Rect2i(from, BLOCK_ROWS.x, roundi((block + 1) * BLOCKS.x / float(most)) - from - BLOCK_GAP, BLOCK_ROWS.y)
-			var colour := _colours[CHOSEN] if block < at else BLOCK_EMPTY
-			image.fill_rect(place.grow_individual(0, 1, 0, 1), Color(colour, 0.5))
-			image.fill_rect(place, colour)
-		_gauges[[at, most]] = ImageTexture.create_from_image(image)
-	return _gauges[[at, most]]
 
 # --- keys and mouse
 
