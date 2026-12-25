@@ -56,7 +56,7 @@ Three numbers PES keeps with each player change all this for the man on the ball
 
 ## Proof
 
-`pes_match_check` with a development harness (not in the repository) that puts random situations into a running match's memory: 0 of 319,812 calls differ, answers included, and
+`pes_match_check` with a development harness (not in the repository) that puts random situations into a running match's memory: 0 of 319,812 calls differ, answers included (a number changed by 0.0001 is reported), and
 every line here ran. Three stretches, 7,500 frames, are the same with PES's functions and with ours, byte for byte.
 
 Evidence: [pes-re-off-ball](../../../docs/re/pes-re-off-ball.md), section 4.
