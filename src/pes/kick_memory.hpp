@@ -9,6 +9,8 @@
 #include "pes_call.hpp"
 #include "pes_math.hpp"
 
+void pes_fn_140A48910(PesState& s);  // (match, player) -> his PlayerInfo
+void pes_fn_140A489F0(PesState& s);  // (match, player) -> his record, with his abilities
 void pes_fn_1406E6660(PesState& s);  // (kicker, ability) -> its points
 void pes_fn_1406EAD40(PesState& s);  // (kicker, skill) -> he has it
 
@@ -17,6 +19,7 @@ namespace pes::kick {
 using ball_flight::Vec3;
 
 inline constexpr uint64_t kMatchMain = 0x1436F3DC8, kMainBall = 0x40, kMainField = 0x2AA8;
+inline constexpr uint64_t kTeamsAnalysis = 0x18;
 inline constexpr uint64_t kFieldBoxLine = 0x18;  // the penalty area's line, from the middle of the pitch
 
 // What the ball is hit with. The names are those of PES's own clips.
@@ -87,6 +90,7 @@ enum class Direction : int8_t {
 
 // What his body does (PES's motion actions), of those a kick is played in.
 enum class Action : int8_t { kLoftedPass = 8, kGroundPass = 9, kShot = 10, kShortCorner = 51, kGoalKick = 63, kPuntKick = 65 };
+inline bool IsOpenPlayKick(Action action) { return action >= Action::kLoftedPass && action <= Action::kShot; }  // 0x140A6E340
 
 // How the ball is to be played (docs/re/pes-re-kick-kinds.md, 2); INF, but for 9 to 12.
 enum class Style : uint8_t {
@@ -121,6 +125,14 @@ enum class Skill : int {
 
 inline constexpr int8_t kOrderedCross = 0x13;  // INF, of Kicker::order
 
+// Which kick he has chosen.
+struct Choice {
+  int kind;
+  int height_band;  // where he meets the ball: 0 on the ground, 9 above his head
+  Direction direction;
+  int on_the_run;   // 1: faster than 12 km/h when he chose (0x140837FC0)
+};
+
 struct Kicker {
   uint8_t unknown_0000[0x08];
   Vec3 position;
@@ -130,7 +142,9 @@ struct Kicker {
   Action action;                        // Action; PES asks for this and the next four by the virtual functions at 0x1425E3508
   uint8_t unknown_0ACA[0xAE0 - 0xACA];
   uint16_t clip;                        // of PES's 4,389, by its name in the table at 0x14351E590
-  uint8_t unknown_0AE2[0xBE4 - 0xAE2];
+  uint8_t unknown_0AE2[0xB04 - 0xAE2];
+  uint8_t unknown_0B04;                 // INF: steps of his action
+  uint8_t unknown_0B05[0xBE4 - 0xB05];
   float wanted_bearing;                 // where the ball is to go, as last asked for
   uint8_t unknown_0BE8[0x2458 - 0xBE8];
   int8_t number, order;                 // the order: INF
@@ -145,9 +159,9 @@ struct Kicker {
   Vec3 velocity_at_clip;                //   and how he moved then
   uint8_t unknown_248C[0x2752 - 0x248C];
   int16_t kind;                         // of kick; kNoKind at a set piece
-  int8_t height_band;                   // where he meets the ball: 0 on the ground, 9 above his head
+  int8_t height_band;                   // these four: Choice
   Direction direction;
-  bool on_the_run;                      // faster than 12 km/h when he chose this kick (0x140837FC0)
+  int8_t on_the_run;
   uint8_t unknown_2757[0x275C - 0x2757];
   float facing_before_turn;             // a clip that turns him: where he faced before,
   float turned_share;                   //   and how much of the turn is behind him
@@ -161,7 +175,10 @@ struct Kicker {
   Vec3 target;                          // where the ball is to go
   uint8_t unknown_2C00[0x32D0 - 0x2C00];
   Dice dice;
+  uint8_t unknown_32E4[0x3AC0 - 0x32E4];
+  uint64_t teams;                       // PES's view of the match for both teams; its +0x18 is the analysis
 };
+static_assert(offsetof(Kicker, teams) == 0x3AC0 && offsetof(Kicker, unknown_0B04) == 0xB04);
 static_assert(offsetof(Kicker, facing) == 0x20 && offsetof(Kicker, wanted_bearing) == 0xBE4 && offsetof(Kicker, flags) == 0x2460);
 static_assert(offsetof(Kicker, facing_at_clip) == 0x247C && offsetof(Kicker, height_band) == 0x2754 && offsetof(Kicker, facing_before_turn) == 0x275C);
 static_assert(offsetof(Kicker, frames_since_jostle) == 0x2816 && offsetof(Kicker, gauge) == 0x2BD0 && offsetof(Kicker, dice) == 0x32D0);
@@ -171,6 +188,45 @@ static_assert(offsetof(Kicker, facing_at_start) == 0x2764 && offsetof(Kicker, ta
 inline bool Swings(const Kicker& kicker) { return kicker.facing_at_start < kFullTurn; }  // PES sets it to 720 when he does not
 inline constexpr uint32_t kLate = 1u << 29;  // INF: like the kinds that are struck late
 inline constexpr uint32_t kHammered = 1u << 21;  // kick_speed: he met a coming ball so well that he may hit it harder than the kick allows
+
+inline uint64_t AddressOf(const auto& v) { return reinterpret_cast<uint64_t>(&v); }
+inline uint64_t Main() { return At<uint64_t>(kMatchMain); }
+// Of any player, by his number.
+inline int PointsOf(PesState& s, uint32_t player, Ability ability) {
+  constexpr uint64_t kAbilities = 0x70;
+  return At<uint8_t>(Call<uint64_t>(s, pes_fn_140A489F0, Main(), player) + kAbilities + int(ability));
+}
+inline constexpr int kTeamSize = 11, kPlayers = 2 * kTeamSize;
+inline bool IsPlayer(uint32_t number) { return number < kPlayers; }
+inline int SideOf(int player) { return player >= kTeamSize && player < kPlayers; }
+
+// What everybody may know of a player.
+struct PlayerInfo {
+  uint8_t unknown_00;
+  int8_t action;
+  uint8_t unknown_02[6];
+  uint32_t flags;
+  uint8_t unknown_0C[0x2C - 0x0C];
+  uint8_t unknown_2C;
+  uint8_t unknown_2D[0x3C - 0x2D];
+  uint8_t unknown_3C;
+};
+static_assert(offsetof(PlayerInfo, flags) == 0x08 && offsetof(PlayerInfo, unknown_2C) == 0x2C && offsetof(PlayerInfo, unknown_3C) == 0x3C);
+inline const PlayerInfo& InfoOf(PesState& s, uint32_t player) { return At<const PlayerInfo>(Call<uint64_t>(s, pes_fn_140A48910, Main(), player)); }
+
+// One man's list of the others, both sides nearest first; in the analysis of the match at kNearLists.
+struct NearTo {
+  struct Man {
+    uint32_t player;
+    float squared_distance;
+  } others[2][kTeamSize];
+  uint8_t unknown_B0[2];
+  uint8_t place[kPlayers];
+
+  float DistanceOf(uint32_t player) const { return std::sqrt(others[SideOf(int(player))][place[player]].squared_distance); }
+};
+static_assert(sizeof(NearTo) == 0xC8 && offsetof(NearTo, place) == 0xB2);
+inline constexpr uint64_t kNearLists = 0x22E4C, kBearingLists = 0x23F7C;  // the second: float[22] a man, degrees, not yet wrapped
 
 // The kicker and PES's questions of him.
 class KickerView {
@@ -185,24 +241,56 @@ class KickerView {
   int Points(Ability ability) const { return Call<int32_t>(s_, pes_fn_1406E6660, at_, int(ability)); }
   bool Has(Skill skill) const { return Call<bool>(s_, pes_fn_1406EAD40, at_, int(skill)); }
 
-  // Set pieces have no kind of their own: PES takes the one most like them.
-  int Kind() const {
-    if ((*this)->kind != kNoKind) return (*this)->kind;
-    switch ((*this)->action) {
-      case Action::kShortCorner: return kMiddleInside;
-      case Action::kGoalKick: return kLongInfront;
-      case Action::kPuntKick: return kLongInstep;
-      default: return kLongInside;
-    }
+  const NearTo& Near() const { return At<const NearTo>(Analysis() + kNearLists + sizeof(NearTo) * Memory().number); }
+  float BearingTo(uint32_t player) const { return At<const float[kPlayers]>(Analysis() + kBearingLists + sizeof(float[kPlayers]) * Memory().number)[player]; }
+
+  bool IsWithWeakFoot() const {
+    const bool is_right_footed = Points(Ability::kStrongFoot) == kRightFooted;
+    return is_right_footed == (*this)->with_left;
+  }
+
+  // Set pieces have no choice of their own: PES takes the one most like them.
+  Choice Chosen() const {
+    const Kicker& he = Memory();
+    if (he.kind != kNoKind) return {he.kind, he.height_band, he.direction, he.on_the_run};
+    Choice choice = {.kind = kLongInside, .height_band = 0, .direction = Direction::kPlus45, .on_the_run = 1};
+    if (he.action == Action::kShortCorner) choice.kind = kMiddleInside;
+    if (he.action == Action::kGoalKick) choice.kind = kLongInfront;
+    if (he.action == Action::kPuntKick) choice.kind = kLongInstep, choice.height_band = 2;
+    return choice;
   }
 
  private:
+  uint64_t Analysis() const { return At<uint64_t>(Memory().teams + kTeamsAnalysis); }
+
   PesState& s_;
   uint64_t at_;
 };
 
-inline uint64_t AddressOf(const auto& v) { return reinterpret_cast<uint64_t>(&v); }
-inline uint64_t Main() { return At<uint64_t>(kMatchMain); }
+// The ball the match is played with, 0x1436F3DC8 -> +0x40; it begins with its track.
+struct Ball {
+  ball_flight::BallTrack track;
+  uint8_t unknown_2798[0x290C - 0x2798];
+  uint8_t unknown_290C[0x18];
+  bool unknown_2924;
+  uint8_t unknown_2925[0x2944 - 0x2925];
+  float bearing;                        // of its course
+  Vec3 velocity;                        // metres a second
+};
+static_assert(offsetof(Ball, unknown_2924) == 0x2924 && offsetof(Ball, bearing) == 0x2944 && offsetof(Ball, velocity) == 0x2948);
+
+inline float StepsPerSecond() { return At<float>(0x14351AE54); }  // 54 in a match
+inline float KmhOf(float metres_a_step) { return StepsPerSecond() * 60 * 60 / 1000 * metres_a_step; }
+inline float StepOf(float kmh) { return kmh * 1000 / (StepsPerSecond() * 3600); }
+
+// The ball's movement in metres a step, now (0) or in the step that ends so many steps from now.
+inline Vec3 MovementOf(const Ball& ball, int step) {
+  if (step == 0) return {ball.velocity.x / StepsPerSecond(), ball.velocity.y / StepsPerSecond(), ball.velocity.z / StepsPerSecond()};
+  const Vec3 &from = ball.track.sample[step - 1].position, &to = ball.track.sample[step].position;
+  return {to.x - from.x, to.y - from.y, to.z - from.z};
+}
+
+inline const Ball& TheBall() { return At<const Ball>(At<uint64_t>(Main() + kMainBall)); }
 inline float FieldAt(uint64_t what) { return At<float>(At<uint64_t>(Main() + kMainField) + what); }
 
 }  // namespace pes::kick
