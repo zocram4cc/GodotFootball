@@ -2,7 +2,7 @@
 
 Closes the open texture `t5` ("planarShadow") of the grass shader. Read from `PesShaders_dx11.fsop` (`PlanarShadowNightOpaque`, `modelShadow_blur_*`,
 `pes3ddf_turf3d_2020_PlanarShadow`) and from the memory of a running match (captures `54nf_play`, `29nf_play`): the shader's constants stand there as the
-card gets them. C: read or measured. INF: concluded. Nothing of it is built here yet.
+card gets them. C: read or measured. INF: concluded. Built: `godot/match/pes_lamp_shadows.gd` and the shaders `pes_lamp_shadow*`; by night only.
 
 ## What PES does (C)
 
@@ -37,8 +37,16 @@ softer. These six values have not been looked up in the captures yet.
 Objects: `fox::gr::PluginPlanarShadow` (vtable `0x142A05D70`) holds three `PlanarShadowParameter` (`0x142A05D58`, 0x78 apart from `+0xC0`): lamps' list at `+0x18`, the
 divisor at `+0x30`, `0.2` at `+0x40` and `+0x44`, `1` at `+0x58`, outward 0.01 at `+0x60` (the finished constant is 0.02). `MainExec` (`0x1417F4940`) is protected.
 
+## How it is built here, and what differs
+
+- Every man has a body for his shadow alone (`src/gdext/pes_shadow_body.*`: vertices within 3 cm on one bone are one). It holds the meshes with the flag "casts no
+  shadow" as well: PES's picture shows their shadows (`54nf_play`).
+- The four lamps share one picture of the ground in view, not of the screen; where shadows of one lamp overlap the strongest wins (INF).
+- `light_factor`'s channels are the lamps' parts of the light in the order of the list: each is brightest at its lamp's corner (looked at). So each lamp has its own.
+- The grass shaders multiply the turf's colour, before it is taken from sRGB, by the light: `o0 = colour * v1.z` in `pes3ddf_turf3d_2020_PlanarShadow` and
+  `Primitive_PolyGrassPlanarShadow4` (C).
+
 ## Open
 
-- How shadows of one lamp that lie over each other are combined, and whether each lamp writes a channel of its own (INF: it does, and the strongest wins; that is what
-  `light_factor` with four channels and the sum in the grass shader suggest).
-- What `o1.z` of the grass takes light from: all lamps, or the pitch's spots only.
+- The blur's six numbers; ours reaches 0.12 m, provisional.
+- By day PES has one light straight above; not built.

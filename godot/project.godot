@@ -51,6 +51,14 @@ pes_probe_grid={
 "type": "sampler3D",
 "value": ""
 }
+pes_lamp_shadow={
+"type": "sampler2D",
+"value": ""
+}
+pes_lamp_shadow_area={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 pes_probe_r={
 "type": "sampler3D",
 "value": ""
