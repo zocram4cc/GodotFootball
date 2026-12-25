@@ -17,6 +17,8 @@ PES_ROW_PARTS(DECLARE)
 #define DECLARE_PES_OWN(va) void pes_generated_##va(PesState& s);
 PES_KEEPER_RULES(DECLARE_PES_OWN)
 #undef DECLARE_PES_OWN
+// Which feint becomes of the one he is about to do: a finer one for who has the skills for it.
+void pes_generated_1407D9570(PesState& s);
 void pes_fn_140A489D0(PesState& s);
 void pes_fn_140A3AF90(PesState& s);
 
@@ -28,7 +30,7 @@ using pes::carrier::SideOf;
 using pes::At;
 using pes::Call;
 
-enum { RCX = 1, RDX = 2, R8 = 8, R9 = 9 };
+enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 
 constexpr uint64_t kRowBytes = 0x50, kRowSkills = 0x40;
 
@@ -83,6 +85,28 @@ void StandsOutFarther(PesState& s) { KeeperRule(s, s.gpr[R8], pes_generated_1409
 void Clears(PesState& s) { KeeperRule(s, s.gpr[RCX], pes_generated_140585020); }
 void StaysOut(PesState& s) { KeeperRule(s, s.gpr[RDX], pes_generated_142104C90); }
 
+// PES has two feints for Neymar, and for who has its skills 1, 2 and 3 together: kinds of its own in place of two others, one for each side (INF).
+struct Feint {
+  int32_t plain, fine;
+};
+constexpr Feint kNeymars[] = {{0x5B, 0x7F}, {0x5C, 0x80}};
+
+// (., runner, kind, direction, variant): the kind
+void ChooseFeint(PesState& s) {
+  constexpr uint64_t kVariant = 0x28;  // the fifth argument, on the stack
+  const int32_t kind = int32_t(s.gpr[R8]);
+  for (const Feint& feint : kNeymars) {
+    if (kind != feint.plain || At<int32_t>(s.gpr[RSP] + kVariant) != 0) continue;
+    const PesState asked = s;
+    const bool has_it = HasOnThePitch(s, uint32_t(pes::runner::RunnerOf(asked.gpr[RDX]).Number()), Skill::kFeintArtist);
+    s = asked;
+    if (!has_it) break;
+    s.gpr[RAX] = uint32_t(feint.fine);
+    return;
+  }
+  pes_generated_1407D9570(s);
+}
+
 }  // namespace
 
 void pes::player_skills::HandOut(SkillList list) { g_list = std::move(list); }
@@ -93,3 +117,4 @@ void pes_fn_1409DF7D0(PesState& s) { StandsOut(s); }
 void pes_fn_1409E0390(PesState& s) { StandsOutFarther(s); }
 void pes_fn_140585020(PesState& s) { Clears(s); }
 void pes_fn_142104C90(PesState& s) { StaysOut(s); }
+void pes_fn_1407D9570(PesState& s) { ChooseFeint(s); }

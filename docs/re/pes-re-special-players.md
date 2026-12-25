@@ -115,3 +115,23 @@ player's number and the low 5 bits of its byte +2 are the kind asked for, here 2
 Inferred: Mastour stands in the code because his number does not fit the list (16 bits, he has 102618). Why Romário does too is not known; his would fit.
 Not read: where the list is loaded from, who is in it, and what move kind 23 is.
 For a card: "in the list, or one of the two, or has the new skill" at these two places. The list itself might serve for the other special moves as well.
+
+### A second way to ask for one player (25 December, evening; read only)
+
+`0x140A641D0(teams, player, number)` answers whether a man on the pitch has that number. The scan of section 4 looked only for a compare after the two getters and so
+missed its 17 callers:
+
+| number | places |
+|---|---|
+| 1631 Ronaldinho | `1407AC95D`; four in `0x1407D9570`; `1407DA269`; `1407DA873`, `1407DAB3B`; `1407DDFAC`; `14082E625`; `1408505B5`, `140850899`, `140850BF7` |
+| 4522 C. Ronaldo | `14085068E` |
+| 34908 Marcelo | `1408508C4` |
+| 114584 (not looked up) | `1408509CF` |
+| 46235 (not looked up) | `14085168A` |
+
+Seen, in `0x1407D9570`, which turns the kind of a feint into another: for Ronaldinho, or for everybody while the owner's setting `test_personal_feint` of `feint.o` is 1,
+the kinds 0x35, 0x36, 0x49 and 0x4A become 0x4C, 0x4B, 0x4D and 0x4E. **Four feints are his alone**, and no skill opens them.
+So "No Look Pass covers Ronaldinho" (section 3) holds for his two flags only.
+The rest of the places in the table were not read.
+
+In the same function Neymar's two feints (0x5B to 0x7F, 0x5C to 0x80, when the fifth argument is 0) are also open to who has PES's skills 1, 2 and 3 together.
