@@ -77,7 +77,9 @@ Fixed additions: many trap motions carry their own correction of the target, -1.
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `touchAfterSec.offence` 0.05 | Team-mates may take a pass a tenth of a second sooner: one-touch play at close range works. |  |
 | `touchAfterSec.shoot` 0.5, `.shootSpeedBall` 0.75 | Defenders do not touch a shot for half a second and more: more shots get through, fewer lucky blocks. |  |

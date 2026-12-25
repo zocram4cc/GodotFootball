@@ -28,7 +28,7 @@ With 18,772 values it is by far the largest object and one of the least importan
 | 5 | 12 | **13** | 14 | **15** |
 | 0, standing | 16 | **17** | 18 | **19** |
 
-Row number = group * 72 + turn / 5. Only the groups in bold are read. The paces are the game's `kind0` and `kind1`; 4 is run and 5 sprint by the length of their touches (inferred).
+Row number = group * 72 + turn / 5. Only the groups in bold are read. The paces are the game's `kind0` and `kind1`; 4 is run and 5 sprint by the length of their touches (not proven).
 
 ## The calculation
 

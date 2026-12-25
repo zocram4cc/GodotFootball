@@ -76,11 +76,13 @@ In words: an opponent this near makes the carrier stumble; a strong man allows h
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `dribbleAngleLimitDash` 120, `...RunToDash` 190, `...StopToDash` 190 | No limit any more: from 112.5 degrees on every turn of a sprint is allowed. A sprinting carrier may touch the ball even straight back. | For sharp but not free turns 67.5 to 90. |
 | `slowDribble.enable`, `.neutralEnable`, `.neutralEnable2` on | A human's man with the stick half pushed dribbles slowly, and goes on jogging when it is let go. |  |
-| `slowDribble.stickKeepTime` 1.4e-45 | This is the whole number 1 written into a place for a decimal number; read as seconds it is 0. The slow dribble begins at once. | 1.0 as a decimal number if one second was meant, 0.1 to 0.2 for a short delay. |
+| `slowDribble.stickKeepTime` 1.4e-45 | This is the whole number 1 written into a place for a decimal number; read as seconds it is 0. The slow dribble begins at once. | 1.0 as a decimal number is one second, 0.1 to 0.2 a short delay. |
 | `staggerDribble.enemyDist` 1.29 | Opponents make a carrier stumble from half a metre farther away. |  |
 
 ## Fields

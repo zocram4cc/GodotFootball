@@ -60,7 +60,9 @@ without a receiver.
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `distMinBase` 1, `distMaxBase` 22, `distMaxDelta` 26 | Goal kicks and punts find near men too; the farthest receiver is at 48 m instead of 65. |  |
 | `distManualBase` 16, `...Delta` 29 | A human's full gauge gives 45 m instead of 60. |  |

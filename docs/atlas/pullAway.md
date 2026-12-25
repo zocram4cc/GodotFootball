@@ -1,6 +1,6 @@
 # pullAway.o (constant_team.bin)
 
-**What it governs.** By its name the forward who drifts away from his marker. **Only one of its 15 values is read**, the switch `eyeOff`.
+**What it governs.** Not known. The name would point to: the forward who drifts away from his marker. That is no evidence. **Only one of its 15 values is read**, the switch `eyeOff`.
 
 **The strongest knob:** `eyeOff`, off at stock.
 
@@ -22,7 +22,9 @@ In words: on, a forward next to a centre back drifts behind his back when the ba
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `eyeOff` on | Forwards near a centre back slip out of his sight when a cross or a through ball is near. |  |
 

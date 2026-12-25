@@ -35,7 +35,9 @@ pressing, a third more for a shot.
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `press.checkDistShoot` 0.9, `press.checkDist` 0.5, `press.target.*` all on | The switches turn a **limit** on: a man who does not press blocks a shot only within 0.9 m of him, a pass or cross only within 0.5 m. Fewer blocks than stock. | For more blocked shots: `checkDistShoot` above 3. For blocks against everything without a limit: the switches off. |
 | `touchAfterSec.normal` 0.9, `.speedBall` 2 | He keeps trying for longer after the kick. It helps against slow balls and rebounds, not against the distance limit. |  |

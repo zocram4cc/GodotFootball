@@ -55,7 +55,7 @@ isTargetKeepPlayerEnable:           it keeps the man in the picture rather than 
 | `newWideCamera.paramMax.paramTable.isCustomize` | bool, switch | +0x94 | +0x88 | live | `1408A1A70` | The same. |
 | `newWideCamera.paramMax.paramTable.Fov` | f32, degrees | +0x70 | +0x64 | live | `1408A1A70` | Lens. Lower: closer. |
 | `newWideCamera.paramMax.paramTable.LookY` | f32, m | +0x74 | +0x68 | live | `1408A1A70` | Height it looks at. |
-| `newWideCamera.paramMax.paramTable.Mani` | f32, number | +0x78 | +0x6c | live | `1408A1A70` | How strongly it turns after the ball (inferred). |
+| `newWideCamera.paramMax.paramTable.Mani` | f32, number | +0x78 | +0x6c | live | `1408A1A70` | How strongly it turns after the ball (not proven). |
 | `newWideCamera.paramMax.paramTable.PosY` | f32, share | +0x80 | +0x74 | live | `1408A1A70` | Height. |
 | `newWideCamera.paramMax.paramTable.PosZ` | f32, m | +0x84 | +0x78 | live | `1408A1A70` | Distance. |
 | `newWideCamera.paramMax.paramTable.X_limit` | f32, m | +0x88 | +0x7c | live | `1408A1A70` | How far along the pitch it goes. |

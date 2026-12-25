@@ -76,7 +76,9 @@ straight up the pitch goes to his feet.
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `search.searchMaxDist` 34 | A lofted pass finds nobody beyond 34 m: a human's long switches fly by the gauge alone, to a place instead of a man. | 50 to 60 for long balls to a man. |
 | `search.passTargetDistMin/Max` 9 / 27, `...Offset` 8 / 5 | Turned round against stock: short balls are now laid farther (8 m) into the way of the man than long ones (5 m). | For stock's order the smaller offset at the short distance. |

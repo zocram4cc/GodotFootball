@@ -44,7 +44,9 @@ In words: the sharper and faster the curve, the more he leans.
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `runLoopBank.limitBankLower` 42 | Legs lean twice as far in a bend. Looks only. |  |
 | `stepMoveFront.distBase` 11.1 | Defenders drop back facing the ball for one metre more. |  |

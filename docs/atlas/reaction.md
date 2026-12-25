@@ -17,9 +17,11 @@ In words: on, a waiting defender does not slide of his own accord. Off, he does.
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
-| `thinkWaitTimer` 0 | Men who are told to stand off may slide. Meant as a time it would be "no waiting"; it is a switch. |  |
+| `thinkWaitTimer` 0 | Men who are told to stand off may slide. The value is a switch, not a time. |  |
 
 ## Fields
 
