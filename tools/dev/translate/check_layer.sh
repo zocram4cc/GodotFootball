@@ -8,6 +8,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 harness=$here/../diffharness
 layer=${1:?usage: check_layer.sh LAYER [OUT_DIR]} out=${2:-$(dirname "$1")/check}
 [ -f "$layer" ] && [ -f "${PES_EXE:-}" ] && [ -n "${GF_DIFF_PYTHON:-}" ] || { echo "needs a built layer, PES_EXE and GF_DIFF_PYTHON"; exit 77; }
+"$GF_DIFF_PYTHON" -c 'import unicorn' 2>/dev/null || { echo "needs unicorn in GF_DIFF_PYTHON"; exit 77; }
 failed=0
 for set in $(grep -v '^#' "$harness/recorded.txt" | cut -d' ' -f1 | sort -u); do
   bank=()
