@@ -208,7 +208,7 @@ What this cannot show: a table that is used only at loading, in the menus or in 
 
 **Two faults of the search, found by running.** It lost its arguments in functions with a very large stack frame (ten fields of `throughpass`), and it lost what lies behind a pointer when a function ends in a jump to another
 (`basePosition.mfLineScore_adjustMax`). Both are mended, and the last kind of blind spot, calls through a table of functions and pointers stored elsewhere, was looked through by hand: ten calls and nine stores, none of which hands on a table with
-an unread field. With `mfLineScore_adjustMax` taken out, 13,342 more values that nobody reads (`ball`, `cameraInplay`, `basePosition`, `ballplayer` and six smaller objects) held nonsense for the whole match: again the same, 41,564 of 41,564 pictures.
+an unread field. With `mfLineScore_adjustMax` taken out, 13,342 more values that nobody reads (`ball`, `cameraInplay`, `basePosition`, `ballplayer` and six smaller objects) held nonsense for the whole match: again the same, 41,564 of 41,564 pictures. Of these, 649 whole numbers happened to hold the test value already, as did 6 of the 1,411 before; one more match, with every value really changed, is still to be played.
 
 A search that finds a reader is not yet an explanation, so the calculation was then read function by function, with the
 decompiler, and checked in the machine code where the decompiler had to guess.
