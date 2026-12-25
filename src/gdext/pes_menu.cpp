@@ -52,6 +52,7 @@ void PesMenu::_bind_methods() {
   ClassDB::bind_method(D_METHOD("hold_clip", "film", "clip", "in", "part"), &PesMenu::hold_clip);
   ClassDB::bind_method(D_METHOD("set_texture", "film", "clip", "texture", "in"), &PesMenu::set_texture, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("set_sheet", "film", "clip", "container", "in"), &PesMenu::set_sheet, DEFVAL(""));
+  ClassDB::bind_method(D_METHOD("roll_text", "film", "clip", "in"), &PesMenu::roll_text, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("text_width", "text", "font", "scale"), &PesMenu::text_width);
   ClassDB::bind_method(D_METHOD("box_of", "film", "clip", "in"), &PesMenu::box_of, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("draw_menu", "canvas_item", "stage"), &PesMenu::draw_menu);
@@ -84,7 +85,7 @@ Error PesMenu::add_film_in(const String& host, const String& clip, const String&
   const auto to = films_.find(FromGd(host));
   if (to == films_.end()) return ERR_DOES_NOT_EXIST;
   const Error error = Make(film, container, movie);
-  if (error == OK) to->second.guests[KeyOf(in, clip)] = {FromGd(film), stretched};
+  if (error == OK) to->second.guests[KeyOf(in, clip)].push_back({FromGd(film), stretched});
   return error;
 }
 
@@ -115,6 +116,7 @@ void PesMenu::Follow(Film& film) {
 }
 
 void PesMenu::advance(int frames) {
+  frames_ += frames;
   for (; frames > 0; --frames) {
     PesHud::advance(1);
     for (auto& [name, film] : films_) {
@@ -165,6 +167,34 @@ Error PesMenu::set_sheet(const String& film, const String& clip, const String& c
 double PesMenu::text_width(const String& text, int font, double scale) const {
   const auto face = faces_.find(font);
   return face == faces_.end() ? 0 : TextWidth(face->second, FromGd(text)) * scale * kFontUnit;
+}
+
+void PesMenu::roll_text(const String& film, const String& clip, const String& in) {
+  if (const auto found = films_.find(FromGd(film)); found != films_.end()) found->second.rolling[KeyOf(in, clip)] = {String(), 0};
+}
+
+// PES's text node (0x140E48BF0, 0x140E49BB0) writes the text twice with five spaces between and moves it left until the second stands where the first
+// began, once. A text only a little wider than its box is narrowed instead (0x140915D10).
+void PesMenu::DrawRolling(Pen& pen, const Rect2& box, const Text& text, const Color& colour, Roll& roll) {
+  constexpr double kFilm_hz = 60, kWaits_s = 1.65, kSpeed = 60;  // 0x140E48728, 0x140E4872F
+  constexpr double kNarrowed = 45;                               // 0x142619690 * 0x142591140
+  constexpr char kGap[] = "     ";
+  if (roll.text != text.text) roll = {text.text, frames_};
+  const double width = text_width(text.text, text.font, text.scale);
+  if (width <= box.size.x + kNarrowed) {
+    DrawText(pen.item, pen.stage * Transform2D(0, box.position), box.size, text, colour);
+    return;
+  }
+  const double way = width + text_width(kGap, text.font, text.scale);
+  const double gone = std::max(0.0, double(frames_ - roll.since) / kFilm_hz - kWaits_s) * kSpeed;
+  Text whole = text;
+  whole.align = 0;
+  const Rect2 cut = pen.stage.xform(box);
+  NextItem(pen, &cut);
+  for (const double at : {gone < way ? -gone : 0.0, gone < way ? way - gone : way})
+    if (at < box.size.x)
+      DrawText(pen.item, pen.stage * Transform2D(0, box.position + Vector2(real_t(at), 0)), Size2(real_t(width), box.size.y), whole, colour);
+  NextItem(pen, nullptr);
 }
 
 const PesHud::Screen* PesMenu::Showing(const std::string& film) const {
@@ -250,11 +280,18 @@ void PesMenu::DrawFilm(Pen& pen, const std::string& film, const Transform2D& at,
       else if (!image->empty()) DrawImage(pen.item, here, *screen->from, *image, ink);
       continue;
     }
-    if (d.path.empty()) continue;
-    if (const Guest* guest = Entry(guests, d.path, d.path.size() - 1)) {
+    if (d.path.empty()) {  // a rectangle of the film's own: seen when it is coloured, as the bars beside the game plan's instructions
+      if (d.multiply.r != 0 || d.multiply.g != 0 || d.multiply.b != 0) continue;
+      server->canvas_item_add_set_transform(pen.item, here);
+      server->canvas_item_add_rect(pen.item, box, Color(d.add.r, d.add.g, d.add.b, ink.a));
+      continue;
+    }
+    if (const std::vector<Guest>* guests_here = Entry(guests, d.path, d.path.size() - 1)) {
       const Transform2D corner = base * Transform2D(0, within.get_origin());
-      const Size2 size = films_.at(guest->film).size;
-      DrawFilm(pen, guest->film, guest->stretched ? here * Transform2D(d.width / size.x, 0, 0, d.height / size.y, 0, 0) : corner, ink);
+      for (const Guest& guest : *guests_here) {
+        const Size2 size = films_.at(guest.film).size;
+        DrawFilm(pen, guest.film, guest.stretched ? here * Transform2D(d.width / size.x, 0, 0, d.height / size.y, 0, 0) : corner, ink);
+      }
     }
     if (const Ref<Texture2D>* picture = Entry(screen->pictures, d.path, d.path.size() - 1)) {
       Ref<Texture2D> shown = *picture;
@@ -272,7 +309,10 @@ void PesMenu::DrawFilm(Pen& pen, const std::string& film, const Transform2D& at,
       const Rect2 on_stage = (pen.stage.affine_inverse() * here).xform(box);
       const PackedStringArray lines = text->text.split("\n");
       if (lines.size() == 1) {
-        DrawText(pen.item, pen.stage * Transform2D(0, on_stage.position), on_stage.size, *text, letters);
+        Roll* roll = nullptr;
+        for (size_t i = 0; i < d.path.size() && !roll; ++i) roll = const_cast<Roll*>(Entry(films_.at(film).rolling, d.path, i));
+        if (roll) DrawRolling(pen, on_stage, *text, letters, *roll);
+        else DrawText(pen.item, pen.stage * Transform2D(0, on_stage.position), on_stage.size, *text, letters);
         continue;
       }
       for (int64_t i = 0; i < lines.size(); ++i) {  // a help text: from the top of its box, broken by who set it
@@ -308,8 +348,9 @@ bool PesMenu::FindBox(const std::string& film, const Transform2D& at, const std:
       box = found ? box.merge(here) : here;
       found = true;
     }
-    const Guest* guest = Entry(guests, d.path, d.path.size() - 1);
-    if (guest && !guest->stretched && FindBox(guest->film, base * Transform2D(0, within.get_origin()), of, clip, in, box)) return true;
+    if (const std::vector<Guest>* guests_here = Entry(guests, d.path, d.path.size() - 1))
+      for (const Guest& guest : *guests_here)
+        if (!guest.stretched && FindBox(guest.film, base * Transform2D(0, within.get_origin()), of, clip, in, box)) return true;
   }
   return found;
 }

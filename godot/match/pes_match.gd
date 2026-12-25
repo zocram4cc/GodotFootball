@@ -63,6 +63,7 @@ var _menu: Object  # PES's menus before a match; null when they cannot be shown
 var _in_menu := false  # PES's match stands still meanwhile
 var _filming := OS.has_feature("movie")
 var _report := preload("res://match/hud/pes_match_report.gd").new()  # PES's screens at a break and after the match
+var _plan := preload("res://match/hud/pes_game_plan.gd").new()
 var _settings := preload("res://match/hud/pes_system_settings.gd").new()
 var turf_on := true
 var _break_answered := false  # PES takes some frames to go on
@@ -153,6 +154,11 @@ func _add_pages() -> void:
 	_report.sounded.connect(_sound.menu_sound)
 	_report.chosen.connect(_leave_report)
 	_settings.left.connect(_report.come_back)
+	add_child(_plan)
+	if _plan.setup(library, pes_match, _team, team_name) != OK:
+		push_error("PES's game plan did not load")
+	_plan.sounded.connect(_sound.menu_sound)
+	_plan.left.connect(_report.come_back)
 	_settings.apply_all()
 
 func _add_curtain() -> void:
@@ -225,6 +231,7 @@ func _open_pause() -> void:
 func _leave_report(what: int) -> void:
 	match what:
 		_report.What.SYSTEM: _settings.open()
+		_report.What.GAME_PLAN: _plan.open(0)
 		_report.What.GO_ON:
 			if _in_menu:
 				_run_match(true)

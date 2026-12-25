@@ -19,6 +19,8 @@ class PesMenu : public PesHud {
   // The movie as `film`, in the rectangle `clip` (inside the clip `in`) of the film `host`. stretched: to that rectangle, as PES's plates are;
   // else at its corner in its own size.
   Error add_film_in(const String& host, const String& clip, const String& in, const String& film, const String& container, const String& movie, bool stretched);
+  // A text that rolls through its clip when it is much wider, cut at its edges. Told again, or with another text, it begins anew.
+  void roll_text(const String& film, const String& clip, const String& in = "");
   void show_film(const String& film, bool shown);  // with the films in it
   // A page comes ("frameIn", "returnIn") or goes ("frameOut", "returnOut") as PES moves its pages: by cmnFrameAnime. Gone, it is not shown.
   void turn_film(const String& film, const String& motion);
@@ -38,11 +40,13 @@ class PesMenu : public PesHud {
 
  private:
   struct Guest { std::string film; bool stretched; };
+  struct Roll { String text; int64_t since; };  // in `frames_`
   struct Film {
-    std::map<std::string, Guest> guests;  // by the clip whose rectangle they stand in
+    std::map<std::string, std::vector<Guest>> guests;  // by the clip whose rectangle they stand in, the first undermost
     bool shown = true;
     Size2 size;  // the movie's
     std::map<std::string, Shift> moved;  // clips
+    std::map<std::string, Roll> rolling;  // texts, by their clips
     std::unique_ptr<pes::afp::Player> motion;
     std::string part;  // the clip of cmnFrameAnime that moves it
     Vector2 off;       // where that has it now, from its place
@@ -63,6 +67,9 @@ class PesMenu : public PesHud {
 
   // The shape of a film's own picture in one colour: how PES recolours, by a multiplied colour of nothing and an added one.
   void DrawShape(const RID& item, const Transform2D& at, const Loaded& from, const std::string& image, const Color& colour);
+
+  void DrawRolling(Pen& pen, const Rect2& box, const Text& text, const Color& colour, Roll& roll);
+  int64_t frames_ = 0;
 
   std::map<const pes::afp::Region*, Ref<ImageTexture>> shapes_;
   static Ref<Texture2D> WhiteOf(const Ref<Image>& shape);

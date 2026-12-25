@@ -401,7 +401,7 @@ func _fill_settings() -> void:
 	var at: int = _row[Page.SETTINGS]
 	_fill_rows("settings", _choice.settings, at)
 	_menu.play("settings", "help_ball" if at == Choice.BALL else "help_text")
-	_menu.set_text("settings/help", "text", _broken(_choice.settings[at]["help"]), LEFT, 1.0, PES, "", _colours[WHITE])
+	_menu.set_text("settings/help", "text", broken(_choice.settings[at]["help"]), LEFT, 1.0, PES, "", _colours[WHITE])
 	var balls: Dictionary = _choice.settings[Choice.BALL]
 	var ball: Dictionary = balls["options"][balls["at"]]
 	_set_count("settings", "d_count", balls["at"], balls["options"].size())
