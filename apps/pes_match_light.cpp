@@ -159,10 +159,26 @@ void SolveLight(PesState& state, const std::string& dir, const StadiumDay& day) 
   for (uint64_t set : sets) Call(0x14178F290, {set, inputs, 1, env});
   say("probes");
   Dump(dir + "/out_irr.bin", g_texture[0], w * h * 4), Dump(dir + "/out_dir.bin", g_texture[1], w * h * 4);
-  std::ofstream out(dir + "/out_probes.bin", std::ios::binary);
-  for (uint64_t set : sets) {
-    const uint64_t core = At<uint64_t>(set + 0x20);
-    out.write(reinterpret_cast<const char*>(core), 0x110), out.write(reinterpret_cast<const char*>(At<uint64_t>(set + 0x30)), At<uint32_t>(set + 0x38));
-  }
+  // What is no stand takes its light from the probes, through PES's own five 3D textures (docs/re/pes-re-stadium-light.md).
+  constexpr uint64_t kGrid = 64, kLevels = 7, kAtlas = 96, kGridBytes = kGrid * kGrid * kGrid * kLevels * 4, kAtlasTexels = kAtlas * kAtlas * kAtlas;
+  const uint64_t manager = Block(0x120), textures = Block(0x40), scratch = Block(0x100), grid = Block(kGridBytes);
+  for (uint64_t c = 0; c < 3; ++c) Put(textures + 8 * c, Block(kAtlasTexels * 8));  // RGBA half: the light, and which way it comes from
+  Put<uint32_t>(textures + 0x18, kAtlas * 8), Put<uint32_t>(textures + 0x1C, kAtlas * kAtlas * 8);
+  Put(textures + 0x20, Block(kAtlasTexels * 2)), Put<uint32_t>(textures + 0x28, kAtlas * 2), Put<uint32_t>(textures + 0x2C, kAtlas * kAtlas * 2);
+  Put(textures + 0x30, grid), Put<uint32_t>(textures + 0x38, kGrid * 4), Put<uint32_t>(textures + 0x3C, kGrid * kGrid * 4);
+  Call(0x14238FB90, {manager}), Call(0x142390090, {manager, scratch, textures});
+  for (uint64_t set : sets) Call(0x14238FD40, {manager, At<uint64_t>(set + 0x20), At<uint64_t>(set + 0x30)});
+  say("probe sets in the textures");
+  const uint64_t middle = Block(16), changed = Block(0x40), origin = Block(16);  // PES follows the camera; the pitch's middle serves the whole stadium
+  Call(0x14238FEB0, {manager}), Call(0x142390480, {manager, middle});
+  for (uint64_t set : sets) Call(0x1423904B0, {manager, At<uint64_t>(set + 0x20), 0, 1, changed});
+  Call(0x142379CB0, {origin, At<uint64_t>(manager + 0x58)}), Call(0x142379D40, {At<uint64_t>(manager + 0x58)});
+  float voxel;
+  std::memcpy(&voxel, g_s->xmm[0], sizeof voxel);
+  std::fprintf(stderr, "LIGHT voxel %g m, grid from %d %d %d\n", double(voxel), At<int>(origin), At<int>(origin + 4), At<int>(origin + 8));
+  Dump(dir + "/probe_grid.bin", grid, kGridBytes);
+  const char* const names[] = {"r", "g", "b"};
+  for (uint64_t c = 0; c < 3; ++c) Dump(dir + "/probe_" + names[c] + ".bin", At<uint64_t>(textures + 8 * c), kAtlasTexels * 8);
+  Dump(dir + "/probe_open.bin", At<uint64_t>(textures + 0x20), kAtlasTexels * 2);
   g_s = nullptr;
 }

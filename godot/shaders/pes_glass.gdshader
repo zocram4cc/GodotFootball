@@ -30,7 +30,7 @@ void fragment() {
 	SPECULAR = 0.5;  // F0 0.04
 	METALLIC = 0.0;
 	BACKLIGHT = vec3(base.a, exp2(12.0 - 11.0 * GlassRoughness.x), 0.0);  // for light()
-	IRRADIANCE = pes_sky_light(n, INV_VIEW_MATRIX);
+	IRRADIANCE = pes_sky_light(n, INV_VIEW_MATRIX, VERTEX);
 }
 
 void light() {

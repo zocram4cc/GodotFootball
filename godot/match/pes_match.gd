@@ -455,6 +455,8 @@ func _build_stadium() -> void:
 	if args.has("stadium-light"):
 		var folder: String = args["stadium-light"]
 		builder.light_stadium(stadium, FileAccess.get_file_as_bytes(folder.path_join("out_irr.bin")), FileAccess.get_file_as_bytes(folder.path_join("out_dir.bin")))
+		var probes: Array = ["grid", "r", "g", "b"].map(func(part: String) -> PackedByteArray: return FileAccess.get_file_as_bytes(folder.path_join("probe_%s.bin" % part)))
+		builder.light_probes(2.0, probes[0], probes[1], probes[2], probes[3])
 	add_child(stadium)
 
 # One PES face per GF slot, in folder order: real/<team><NN>.

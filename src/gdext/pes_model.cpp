@@ -3,8 +3,10 @@
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
+#include <godot_cpp/classes/image_texture3d.hpp>
 #include <godot_cpp/classes/json.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -318,6 +320,7 @@ void PesModelBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build_model", "library", "fpk_path", "member"), &PesModelBuilder::build_model);
   ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather", "home_team"), &PesModelBuilder::build_stadium, DEFVAL(-1));
   ClassDB::bind_method(D_METHOD("light_stadium", "stadium", "light", "direction"), &PesModelBuilder::light_stadium);
+  ClassDB::bind_method(D_METHOD("light_probes", "cell_m", "grid", "red", "green", "blue"), &PesModelBuilder::light_probes);
 }
 
 Node3D* PesModelBuilder::build_model(const Ref<PesLibrary>& library, const String& fpk_path, const String& member) const {
@@ -439,6 +442,28 @@ void PesModelBuilder::light_stadium(Node* stadium, const PackedByteArray& light,
     mat->set_shader_parameter("light_direction", from);
     mat->set_shader_parameter("has_light_map", true);
   }
+}
+
+// PES's five 3D textures of a stadium's light probes, for all its shaders; a cell of 0 m takes them away.
+void PesModelBuilder::light_probes(double cell_m, const PackedByteArray& grid, const PackedByteArray& red, const PackedByteArray& green,
+                                   const PackedByteArray& blue) const {
+  RenderingServer* server = RenderingServer::get_singleton();
+  const auto upload = [&](const char* name, int width, int depth, Image::Format format, const PackedByteArray& pixels) {
+    TypedArray<Image> slices;
+    const int64_t bytes = pixels.size() / depth;
+    for (int z = 0; z < depth; ++z) slices.push_back(Image::create_from_data(width, width, false, format, pixels.slice(z * bytes, (z + 1) * bytes)));
+    Ref<ImageTexture3D> texture;
+    texture.instantiate();
+    if (texture->create(format, width, width, depth, false, slices) == OK) server->global_shader_parameter_set(name, texture);
+  };
+  constexpr int kGrid = 64, kGridDepth = 64 * 7, kAtlas = 96;
+  if (cell_m > 0) {
+    upload("pes_probe_grid", kGrid, kGridDepth, Image::FORMAT_RGBA8, grid);
+    upload("pes_probe_r", kAtlas, kAtlas, Image::FORMAT_RGBAH, red);
+    upload("pes_probe_g", kAtlas, kAtlas, Image::FORMAT_RGBAH, green);
+    upload("pes_probe_b", kAtlas, kAtlas, Image::FORMAT_RGBAH, blue);
+  }
+  server->global_shader_parameter_set("pes_probe_cell", cell_m);
 }
 
 }  // namespace godot
