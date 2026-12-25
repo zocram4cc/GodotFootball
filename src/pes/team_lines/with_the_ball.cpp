@@ -2,8 +2,9 @@
 #include <algorithm>
 #include <cmath>
 
-#include "../ramps.hpp"
-#include "../sine.hpp"
+#include "../bands.hpp"
+#include "../part_of_the_way.hpp"
+#include "../pes_math.hpp"
 #include "lines.hpp"
 
 namespace pes::team_lines {
@@ -39,7 +40,7 @@ class WithTheBall {
     const float depth = team_.drawn.midfielders.Depth();
     const float front = now_.Taking(Restart::kThrowIn)
                             ? PartOfTheWay(highest - std::max(highest - lowest - depth, 0.0f), highest, tuning_.midfield_share_throw_in)
-                            : PartOfTheWay(AsDrawn(lines), highest, Rise(now_.ball.x, -pitch_.box - kMidfieldFromBox_m, pitch_.box));
+                            : PartOfTheWay(AsDrawn(lines), highest, Rise(now_.ball.x, {-pitch_.box - kMidfieldFromBox_m, pitch_.box}));
     return {front, front - depth};
   }
 
@@ -48,14 +49,14 @@ class WithTheBall {
 
   float FrontOfForwards() const {
     float front = PartOfTheWay(DeepestFront(), HighestFront(), ShareOfTheWayUp());
-    if (now_.Taking(Restart::kThrowIn)) front -= Fall(now_.ball.x, kThrowInFull_m, pitch_.box - kThrowInFull_m) * kThrowInDrops_m;
+    if (now_.Taking(Restart::kThrowIn)) front -= Fall(now_.ball.x, {kThrowInFull_m, pitch_.box - kThrowInFull_m}) * kThrowInDrops_m;
     if (now_.goal_kick_was_last) front = std::min(front, HighestAfterGoalKick());
     if (now_.restart == Restart::kGoalKick) front = std::min(front, kStoppedGoalKickForwards_m);
     return front;
   }
 
   float DeepestFront() const {
-    float level = Rise(float(team_.coach.attack_level), kAllBack, kAllForward);
+    float level = Rise(float(team_.coach.attack_level), {kAllBack, kAllForward});
     if (!now_.in_play && now_.restart != Restart::kThrowIn) level = std::clamp(level * kLevelStopped, kLevelStoppedLeast, kLevelStopped);
     return level * kFrontAtLevel_m + kFrontAtLowest_m;
   }
@@ -68,8 +69,7 @@ class WithTheBall {
   // With the ball from the own box to the opponents' the forwards go up.
   float ShareOfTheWayUp() const {
     const float from = HeldBack() * kHoldAfterKickOff_m + (tuning_.forwards_deepest_ball - pitch_.box);
-    const float share = Rise(now_.ball.x, from, pitch_.box + tuning_.forwards_highest_ball);
-    constexpr float kQuarterTurn = 90;
+    const float share = Rise(now_.ball.x, {from, pitch_.box + tuning_.forwards_highest_ball});
     if (!now_.in_play) return Sine(share * kQuarterTurn);
     return tuning_.forwards_go_up_late ? 1 - Sine(share * kQuarterTurn + kQuarterTurn) : share;
   }
@@ -78,7 +78,7 @@ class WithTheBall {
   float HeldBack() const {
     if (!now_.in_play) return 1;
     const auto frames = [&](float seconds) { return float(uint32_t(int64_t(now_.frames_per_second * seconds + 0.5f))); };
-    return Fall(float(now_.since_kick_off), frames(kHoldFull_s), frames(kHoldEnds_s));
+    return Fall(float(now_.since_kick_off), {frames(kHoldFull_s), frames(kHoldEnds_s)});
   }
 
   float HighestAfterGoalKick() const {
