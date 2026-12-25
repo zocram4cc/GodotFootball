@@ -201,7 +201,7 @@ all the same, and then from a folder whose fields hold nonsense (`tools/dev/dt18
 | the same without those ten: 1,411 fields of 52 objects, those *read, result unused* among them | the same match, 41,564 of 41,564 pictures |
 | `shoot.normalShootGageMax` 70, as a control | another match from picture 5,064 on, 1:0 instead of 0:0 |
 
-139 values without a reader were not among them, because their place in the file was not known then (`rating`, `teamEmotion` and seven others). It is now (`tools/dev/dt18/places.py`), and one more match with all 14,994 values is to be played.
+139 values without a reader were not among them, because their place in the file was not known then (`rating`, `teamEmotion` and seven others). It is now (`tools/dev/dt18/places.py`), and a match with all 14,994 values scrambled was the same for the 21,586 pictures it was played, about half of it. It was broken off for want of time; the whole one is still to be played.
 `teamId` stays out: its field lies beyond its record.
 
 What this cannot show: a table that is used only at loading, in the menus or in a case that did not come up in that match. `injury.o` needs a match with an injury, which is still to be played.
