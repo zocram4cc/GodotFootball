@@ -262,6 +262,7 @@ Dictionary ManOf(const pes::CoachMan& m) {
   man["rating"] = Bytes(m.rating);
   man["aptitude"] = Bytes(m.aptitude);
   man["figure"] = Bytes(m.figure);
+  man["duty"] = Bytes(m.duty);
   man["stamina"] = m.stamina;
   man["may_play"] = m.may_play != 0;
   man["yellow"] = m.yellow;

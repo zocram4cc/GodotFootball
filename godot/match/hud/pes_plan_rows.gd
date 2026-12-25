@@ -67,6 +67,7 @@ func fill() -> void:
 		on_row.call(at_row())
 	plan.show_side(title.call(), beside, phase, middle, plan.side, formation)
 	plan.half().framed = {}
+	plan.half().duty = -1
 	for i in IN_SIGHT:
 		var there := _first + i < _now.size()
 		plan.menu.show_film("%s/%d/plate" % [film, i], there)

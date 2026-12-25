@@ -7,6 +7,7 @@ const NOBODY := 255
 const PHASES: Array[String] = ["kick-off", "attack", "defence"]
 const STYLES: Array[String] = ["attack", "build-up", "area", "positioning", "defence", "containment", "pressure"]
 const SLIDERS := {"support": 0, "line": 2, "compactness": 3}  # their bytes in the plan (apps/pes_match_coach.cpp, kSliderWords)
+const AT_SHORT_KICKS: Array[int] = [1, 2]  # kinds of taker
 const SLIDER_MOST := 10
 
 var sides: Array = []
@@ -100,6 +101,26 @@ func instruction(side: int, which: int, number: int, about: int) -> void:
 	_set_byte(preset(side), "instruction_men", which, about)
 	_order(side, "%s instruction %d %d%s" % [_in(side), which + 1, number, "" if about == NOBODY else " #%d" % about])
 
+## Another plan's three presets in place of ours.
+func take_presets(side: int, presets: Array) -> void:
+	var used: int = sides[side]["plan"]
+	for plan in presets.size():
+		sides[side]["plan"] = plan  # the orders name the preset they are for
+		var new: Dictionary = presets[plan]
+		fluid(side, new["fluid"])
+		for phase in PHASES.size() if new["fluid"] else 1:
+			var shape: Dictionary = new["phases"][phase]
+			for at in range(1, ON_PITCH):
+				var row: int = sides[side]["place_of"][at]
+				place(side, at, phase, shape["position"][row], shape["depth"][row], shape["width"][row])
+		for which in STYLES.size():
+			style(side, which, new["styles"][which])
+		for name: String in SLIDERS:
+			slider(side, name, new["sliders"][SLIDERS[name]])
+		for which in new["instructions"].size():
+			instruction(side, which, new["instructions"][which], new["instruction_men"][which])
+	sides[side]["plan"] = used
+
 func fluid(side: int, on: bool) -> void:
 	preset(side)["fluid"] = on
 	_order(side, "%s fluid %s" % [_in(side), "on" if on else "off"])
@@ -116,8 +137,14 @@ func captain(side: int, at: int) -> void:
 	sides[side]["captain"] = at
 	_order(side, "captain #%d" % at)
 
+## The short free kick and the second man at it are two men: PES gives the other task to the best of the rest (0x1408E3040).
 func taker(side: int, kind: int, at: int) -> void:
 	_set_byte(sides[side], "takers", kind, at)
+	var other := AT_SHORT_KICKS[1 - AT_SHORT_KICKS.find(kind)] if kind in AT_SHORT_KICKS else -1
+	if other >= 0 and sides[side]["takers"][other] == at:
+		var rest := range(ON_PITCH).filter(func(place: int) -> bool: return place != at)
+		rest.sort_custom(func(one: int, two: int) -> bool: return man(side, one)["duty"][other] > man(side, two)["duty"][other])
+		_set_byte(sides[side], "takers", other, rest[0])
 	_order(side, "taker %d #%d" % [kind, at])
 
 func joiner(side: int, which: int, at: int) -> void:

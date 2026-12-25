@@ -1,7 +1,7 @@
 extends "res://match/hud/pes_menu_page.gd"
 ## PES's game plan over a match that stands still (general/gamePlan.bin): both teams, and in the half worked on a pile of pages: the opening view's symbols,
 ## the lists of preset tactics, the team sheet and so on (pes_plan_*.gd). Films, texts and values: docs/re/pes-re-game-plan.md.
-## V turns through a fluid formation's three; Page Up and Down change to the other team, for one person coaches both here.
+## C changes between position and rating, and condition and stamina; V turns through a fluid formation's three; Page Up and Down change to the other team, for one person coaches both here.
 
 signal left
 
@@ -11,8 +11,10 @@ const Orders := preload("res://match/hud/pes_plan_orders.gd")
 const PlanPage := preload("res://match/hud/pes_plan_page.gd")
 const Symbols := preload("res://match/hud/pes_plan_symbols.gd")
 const Rows := preload("res://match/hud/pes_plan_rows.gd")
+const Marks := preload("res://match/hud/pes_plan_marks.gd")
 const Men := preload("res://match/hud/pes_plan_men.gd")
 const Tactics := preload("res://match/hud/pes_plan_tactics.gd")
+const Saves := preload("res://match/hud/pes_plan_saves.gd")
 const Settings := preload("res://match/hud/pes_plan_settings.gd")
 
 const LOCATORS: Array[String] = ["homeLocatorMain", "awayLocatorMain"]
@@ -21,8 +23,11 @@ const FILMS: Array[String] = ["home", "away"]
 # plate has its full size.
 const BELOW := {
 	Symbols.FILM: ["gmPlanMainChoiceIconMenu", "main"], Rows.FILM: ["gmPlanMainChoiceSelectorSlider", "window"], Men.INFO: ["gmPlanPlayerInfo", "main"],
+	Saves.FILM: ["gmPlanSaveData", "main", Vector2(0, 182)],  # on the whole plate
 }
 const TEXT_PHASE := 0x3E0020  # "Variant Formation": the right stick pressed, here V
+const TEXT_ICONS := 0x3E001F  # "Switch Player Icons": the triggers, here C
+const PAD_ICONS := "LT RT"
 const PAD_PHASE := "RS"
 const BELOW_PLACE := Vector2(0, 812)
 
@@ -57,10 +62,12 @@ func setup(library: PesLibrary) -> Error:
 		for kind: String in BELOW:
 			var film := "%s/%s" % [FILMS[i], kind]
 			_menu.add_film_in("base", LOCATORS[i], "", film, PlanSide.PLAN, BELOW[kind][0], false)
-			_menu.move_clip(film, BELOW[kind][1], BELOW_PLACE)
+			_menu.move_clip(film, BELOW[kind][1], BELOW[kind][2] if BELOW[kind].size() > 2 else BELOW_PLACE)
 		Symbols.add(_menu, "%s/%s" % [FILMS[i], Symbols.FILM])
 		Rows.add(_menu, "%s/%s" % [FILMS[i], Rows.FILM])
 		Men.add(_menu, FILMS[i])
+		Marks.add(_menu, FILMS[i])
+		Saves.add(_menu, "%s/%s" % [FILMS[i], Saves.FILM])
 		Tactics.add(_menu, FILMS[i])
 	_menu.add_film("footer", FOLDER % COMPOSITE, "cmnFooter")
 	return OK
@@ -128,6 +135,9 @@ func show_side(title: String, beside: PlanSide.Beside, phase := 0, middle := fal
 	half().show_heading(_team.call(of), _team_name.call(of), title, _pages.back().below() == Rows.FILM)
 	half().show_plan(orders.sides[of], phase, beside, true, middle, formation)
 
+func name_of_team() -> String:
+	return _team_name.call(side)
+
 ## The first colour of a side's strip.
 func kit_colour(of: int) -> Color:
 	return _match.hud()["sides"][of]["first_colour"]
@@ -140,6 +150,7 @@ func _fill() -> void:
 			_menu.show_film("%s/%s" % [FILMS[i], kind], false)
 		Tactics.hide(_menu, FILMS[i])
 		Men.hide(_menu, FILMS[i])
+		Marks.hide(_menu, FILMS[i])
 	var other := 1 - side
 	_sides[other].show_heading(_team.call(other), _team_name.call(other), "", false)
 	_sides[other].show_plan(orders.sides[other], 0, PlanSide.Beside.BENCH, false)
@@ -150,6 +161,7 @@ func _fill() -> void:
 	var entries := [[PAD_CONFIRM, TEXT_CONFIRM, _confirm], [PAD_RETURN, TEXT_RETURN, _return]]
 	if orders.preset(side)["fluid"] and page.any_phase:
 		entries.append([PAD_PHASE, TEXT_PHASE, _press_other.bind(KEY_V)])
+	entries.append([PAD_ICONS, TEXT_ICONS, _press_other.bind(KEY_C)])
 	_fill_footer(entries)
 
 func _move(across: int, down: int) -> void:
@@ -167,6 +179,12 @@ func _press_other(key: Key) -> bool:
 		side = 1 - side
 		sound(SOUND_MOVE)
 		_start()
+		return true
+	if key == KEY_C:
+		for half_of in _sides:
+			half_of.shows_condition = not half_of.shows_condition
+		sound(SOUND_MOVE)
+		_fill()
 		return true
 	if key == KEY_V and orders.preset(side)["fluid"] and _pages.back().any_phase:
 		phase = (phase + 1) % Orders.PHASES.size()

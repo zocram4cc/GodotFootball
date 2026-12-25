@@ -24,7 +24,15 @@ const MIDDLE := Vector2(162, 0)  # from "locatorUpperPlateGameFieldLeft" to "...
 # Of a square around a man: "gmPlanSquareCursor" in gmPlanMainChoicePlayerSetting, "gmPlanSquareCursorMini" in ...Substitution.
 const FRAME_PLACE := Vector2(-37.5, -84)
 const SMALL_FRAME_PLACE := Vector2(4, 0)
-const PITCH_MIDDLE := Vector2(240, 286.5)  # of gmPlanPitchFigure
+const PITCH_MIDDLE := Vector2(240, 306)  # INF: about which PES turns the other side, measured on its picture of the marks
+# The grounds of a number for a duty: up to which each of the first three goes (0x142629E60).
+const GROUNDS: Array[int] = [74, 84, 94]
+const BEST_CONDITION := 4  # the film counts its arrows from the best down
+const BAR := Vector2i(100, 4)
+const BAR_EMPTY := Color8(36, 43, 45)
+const RESTED := Color8(16, 232, 180)
+const TIRING := Color8(56, 224, 48)
+static var _bars := {}  # textures by percent
 const NEAREST := 4.0
 const FARTHEST := 47.0
 const LEFTMOST := 5.0
@@ -58,6 +66,8 @@ var _lists: PesMatchLists
 var _colours: Array[Color]
 var _film: String
 var rated_at := -1  # a position at which every man's rating is shown; -1: his own
+var duty := -1  # a taker's kind, or 6 to join the attack: each man's number for it stands in place of position and rating; -1: none
+var shows_condition := false  # in place of position and rating
 var turned_about := false  # the men shown are the other side's
 var framed := {}  # by place: the colour of the square around him ("selected", "changeable")
 
@@ -86,6 +96,7 @@ func add(host: String, clip: String) -> Error:
 		_menu.add_film_in(_film + "/pitch", "gmPlanPartsName_%d" % i, "player_%d" % i, _part("pitch", i, "frame"), PLAN, "gmPlanSquareCursor", false)
 		_menu.move_clip(_part("pitch", i, "frame"), "main", FRAME_PLACE)
 		_menu.add_film_in(_part("pitch", i, "Position"), "cmnIconPositionGmPlan", "", _part("pitch", i, "plate"), POSITION_PLATES, "cmnIconPositionGmPlanPitch", false)
+		_menu.add_film_in(_part("pitch", i, "Position"), "gmPlanPartsIconAbilityNumber", "", _part("pitch", i, "number"), PLAN, "gmPlanPartsIconAbilityNumber", false)
 	for i in BENCH:
 		_add_man(_film + "/bench", i, "Sub")
 		_menu.add_film_in(_part("bench", i, "Position"), "cmnIconPositionGmPlan", "", _part("bench", i, "plate"), POSITIONS_SMALL, "cmnIconPositionGmPlan", false)
@@ -101,13 +112,16 @@ func hide_pitch() -> void:
 	_menu.show_film(_film + "/phase", false)
 
 func _add_man(host: String, i: int, where: String) -> void:
-	for part: String in ["Name", "Position"]:
+	for part: String in ["Name", "Condition", "Position"]:
 		_menu.add_film_in(host, "gmPlanParts%s_%d" % [part, i], "player_%d" % i, "%s/%d/%s" % [host, i, part], PLAN, "gmPlanParts" + part + where, false)
+	var condition := "%s/%d/Condition" % [host, i]
+	_menu.add_film_in(condition, "iconCondition", "", condition + "/arrow", PLAN, "gmPlanPartsIconCondition", where == "Sub")
 
 func _part(where: String, i: int, part: String) -> String:
 	return "%s/%s/%d/%s" % [_film, where, i, part]
 
 func show_heading(team: int, name: String, title: String, small: bool) -> void:
+	_menu.show_film(_film + "/plate", true)
 	_menu.play(_film, "plate_mainSmall" if small else "plate_mainFull")
 	_menu.set_picture(_film, "emblem", CREST % team)
 	_menu.set_text(_film, "teamHeadlineText", name, Page.LEFT, TEAM_SCALE, Page.MATCH_BOLD, "", _colours[Page.WHITE])
@@ -120,8 +134,9 @@ func show_plan(side: Dictionary, phase: int, beside: Beside, worked_on: bool, mi
 	var men: Array = side["men"]
 	for i in ON_PITCH:
 		_menu.show_film(_part("pitch", i, "Name"), i < men.size())
-		_menu.show_film(_part("pitch", i, "Position"), i < men.size())
+		_menu.show_film(_part("pitch", i, "Position"), i < men.size() and not (shows_condition and duty < 0))
 		_menu.show_film(_part("pitch", i, "captain"), i == side["captain"])
+		_show_condition("pitch", i, men[i] if i < men.size() else {})
 		if i < men.size():
 			_show_man(men[i], i, formation)
 	_menu.set_text(_film + "/formation", "formation", name_of(formation["position"]), Page.LEFT, FORMATION_SCALE, Page.MATCH_BOLD, "", _colours[Page.WHITE])
@@ -130,7 +145,7 @@ func show_plan(side: Dictionary, phase: int, beside: Beside, worked_on: bool, mi
 	var turns: bool = preset["fluid"] and not middle
 	_menu.play(_film + "/phase", "changableFormation_on" if turns else "changableFormation_off")
 	_menu.play(_film + "/phase", "pageIcon_%d" % phase if turns else "pageIcon_none")
-	_menu.stand_film(_film + "/pitch", "multiFormationIcon_%d" % phase if preset["fluid"] else "multiFormationIcon_off")  # the edges of the others behind it
+	_menu.stand_film(_film + "/pitch", "multiFormationIcon_%d" % phase if turns else "multiFormationIcon_off")  # the edges of the others behind it
 	for i in ON_PITCH + BENCH:
 		var frame := _part("pitch" if i < ON_PITCH else "bench", i % ON_PITCH if i < ON_PITCH else i - ON_PITCH, "frame")
 		_menu.show_film(frame, framed.has(i))
@@ -150,18 +165,52 @@ func _show_man(man: Dictionary, i: int, formation: Dictionary) -> void:
 	_menu.move_clip(_film + "/pitch", "player_%d" % i, turned(place(formation, i)) if turned_about else place(formation, i))
 	var named := _part("pitch", i, "Name")
 	_menu.set_picture(named, "playerImage", PORTRAIT % man["id"])
-	_name(named, "pitchPlayerName", man["shown_name"], PITCH_NAME_SCALE, true)
+	show_name(named, man)
 	var position: int = formation["position"][i]
 	var plate := _part("pitch", i, "plate")
+	_menu.play(_part("pitch", i, "Position"), "setPlay" if duty >= 0 else "pitchFigure")
+	_menu.show_film(plate, duty < 0)
+	_menu.show_film(_part("pitch", i, "number"), duty >= 0)
+	if duty >= 0:
+		var number: int = man["duty"][duty]
+		_menu.play(_part("pitch", i, "number"), "abilityNumberBg_%d" % GROUNDS.bsearch(number))
+		_menu.set_text(_part("pitch", i, "number"), "abilityNumber", str(number) if number else "", Page.CENTRE, PITCH_RATING_SCALE, Page.MATCH_BOLD, "", _colours[Page.DARK])
+	show_plate(plate, man, position, rated_at if rated_at >= 0 else position)
+
+func show_name(film: String, man: Dictionary) -> void:
+	_name(film, "pitchPlayerName", man["shown_name"], PITCH_NAME_SCALE, true)
+
+## at: the position his rating is for.
+func show_plate(plate: String, man: Dictionary, position: int, at := position) -> void:
 	_menu.play(plate, "position_" + POSITION_LABELS[position])
-	_menu.set_text(plate, "overall", rating(man, rated_at if rated_at >= 0 else position), Page.RIGHT, PITCH_RATING_SCALE, Page.MATCH_BOLD, "", _colours[Page.WHITE])
+	_menu.set_text(plate, "overall", rating(man, at), Page.RIGHT, PITCH_RATING_SCALE, Page.MATCH_BOLD, "", _colours[Page.WHITE])
+
+func _show_condition(where: String, i: int, man: Dictionary) -> void:
+	var film := _part(where, i, "Condition")
+	_menu.show_film(film, shows_condition and duty < 0 and not man.is_empty())
+	if man.is_empty():
+		return
+	_menu.show_film(film + "/arrow", man["condition"] >= 0)
+	if man["condition"] >= 0:
+		_menu.play(film + "/arrow", "condition_%d" % (BEST_CONDITION - man["condition"]))
+	_menu.set_texture(film, "gauge_bar", stamina_bar(man["stamina"]))
+
+## A bar as wide as its place, filled as far as his strength goes. INF: read off PES's pictures, where a rested man's is of another green.
+static func stamina_bar(percent: int) -> Texture2D:
+	if not _bars.has(percent):
+		var image := Image.create(BAR.x, BAR.y, false, Image.FORMAT_RGBA8)
+		image.fill(BAR_EMPTY)
+		image.fill_rect(Rect2i(0, 0, roundi(BAR.x * percent / 100.0), BAR.y), RESTED if percent == 100 else TIRING)
+		_bars[percent] = ImageTexture.create_from_image(image)
+	return _bars[percent]
 
 func _show_bench(side: Dictionary) -> void:
 	var men: Array = side["men"]
 	for i in BENCH:
 		var at := ON_PITCH + i
 		_menu.show_film(_part("bench", i, "Name"), at < men.size())
-		_menu.show_film(_part("bench", i, "Position"), at < men.size())
+		_menu.show_film(_part("bench", i, "Position"), at < men.size() and not shows_condition)
+		_show_condition("bench", i, men[at] if at < men.size() else {})
 		if at >= men.size():
 			continue
 		var man: Dictionary = men[at]
