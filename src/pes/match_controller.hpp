@@ -162,7 +162,6 @@ class WritableRecord {
 
 // --- The men
 
-
 struct Man {
   uint8_t yellow_cards, red_card;  // INF
   uint8_t unknown_02[0x0A];
@@ -181,7 +180,8 @@ struct Man {
   uint32_t skills;
   uint8_t unknown_7C[0x10], may_play, unknown_8D[0x2B];
   uint8_t rating[13], overall;  // in each position, and in his own
-  uint8_t unknown_C6[0x5A], unknown_120, unknown_121[7];
+  uint8_t set_piece[6];         // how good he is at each (set_pieces/takers.hpp)
+  uint8_t unknown_CC[0x54], unknown_120, unknown_121[7];
 };
 static_assert(offsetof(Man, condition) == 0x20 && offsetof(Man, identity) == 0x30 && offsetof(Man, form) == 0x6F && offsetof(Man, skills) == 0x78);
 static_assert(offsetof(Man, may_play) == 0x8C && offsetof(Man, rating) == 0xB8 && offsetof(Man, unknown_120) == 0x120 && sizeof(Man) == 0x128);
