@@ -12,7 +12,12 @@ struct Card {
   std::string_view name;
   Skill skill;
 };
-constexpr Card kCards[] = {{"All Out", Skill::kAllOut}, {"Sweeper Keeper", Skill::kSweeperKeeper}, {"Feint Artist", Skill::kFeintArtist}};
+constexpr Card kCards[] = {{"All Out", Skill::kAllOut},
+                           {"Sweeper Keeper", Skill::kSweeperKeeper},
+                           {"Feint Artist", Skill::kFeintArtist},
+                           {"Lurker", Skill::kLurker},
+                           {"Storming Full Back", Skill::kStormingFullBack},
+                           {"Thunder Free Kick", Skill::kThunderFreeKick}};
 
 std::string_view Trimmed(std::string_view text) {
   constexpr std::string_view kSpace = " \t\r";
