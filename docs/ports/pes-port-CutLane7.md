@@ -135,7 +135,7 @@ difference is in the pick's own state or in the object the recompute reads later
 
 Production facts (`gf_match.cpp` PollCutscenes -> BeginEvent -> PlaceGoalScene): BeginEvent IS called before the goal's PlaceGoal, with
 stadium from `set_cutscene_environment` (the GDScript: `library.team_stadium(home)`, unverified against the capture's home team),
-weather/time-zone args (default 0 = PES's 0), subject side, event position (ball prediction), goal difference, players per side.
+weather/night args (default 0 = PES's 0), subject side, event position (ball prediction), goal difference, players per side.
 Production does NOT set the event player (side/slot = 0/0); 8.1 shows the scene does not need it, PES has 1/8 (scorer side 1, place 8)
 on this goal, but the rule for which man PES writes there is not decoded (goal A's capture had 0/0).
 Production seeds from the match seed (`fixdemo_->Seed(seed % 10000, seed / 10000 % 10000)`, gf_match.cpp:160); PES seeds from its clock

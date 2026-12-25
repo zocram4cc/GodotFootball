@@ -521,7 +521,7 @@ func _build_stadium() -> void:
 	if builder.has_own_light(stadium):
 		var light: Node = preload("res://match/pes_stadium_light.gd").new()
 		stadium.add_child(light)
-		light.start(stadium, stadium_id, int(args.get("time-zone", 0)) != 0, int(args.get("season", 0)), int(args.get("weather", 0)),
+		light.start(stadium, stadium_id, pes_match.night() != 0, pes_match.season(), pes_match.weather(),
 				[_program(), args["pes-state"], _image(), args["pes21-root"]])
 
 # One PES face per GF slot, in folder order: real/<team><NN>.

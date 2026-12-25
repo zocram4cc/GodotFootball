@@ -60,6 +60,7 @@ const char* ShaderFor(const std::string& technique) {
   if (technique == "fox3DFW_ConstantSRGB_NDR_Solid" || technique == "fox3DFW_Constant_NDR") return CONSTANT_SHADER;
   if (technique == "fox3DDC_GGX") return GGX_DECAL_SHADER;
   if (technique == "fox3DDC_Blin") return BLIN_DECAL_SHADER;
+  if (technique == "pes3DDC_Puddle_GGX") return "res://shaders/pes_puddle.gdshader";
   if (technique == "fox3DFW_ConstantSRGB_NDR" || technique == "fox3DFW_Constant_NDR") return CONSTANT_BLEND_SHADER;
   if (technique == TEXANIM_TECHNIQUE) return TEXANIM_SHADER;
   if (technique.rfind("fox3DD", 0) == 0) return BLIN_SHADER;
