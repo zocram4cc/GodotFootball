@@ -41,11 +41,10 @@ Proven on two saved matches, one at half-time and one after the end: all 13 numb
 - **Pause:** Godot stops asking for frames, so PES's match, clock and sound stand still.
 - **Half-time:** the program waits in PES's own break. The order `breaks wait` makes it wait for `continue`; without it a break ends by itself after 600 logic frames, so
   `--one-match` and runs nobody watches go on as before.
-  **OPEN:** played from shortly before the half-time whistle, PES passed through the break in four frames, so no page came. The break is `0x141FD08F0` (the owner's state 0x13):
-  step 0 starts the scene behind the menu, 1 waits until it is loaded, 2 waits until the owner's `+0x2C` is 1, then 3, 5 and 7 lead on. So the byte was 1 already, or step 2 found
-  no scene (`+0x18F40`); which, and since when, is not known (saved states of 23-12 wait). Next: watch that byte from the whistle on.
-  Also open: `continue` writes that byte alone. PES's own word 0x1050037 calls `0x1421763B0` with 2 before it does so (`0x141FBF359`); without that a saved state inside the
-  break stayed in period 2 (that this is why: INF).
+  PES's own order (`0x141FBF060`, the owner's messages): 0x105001C "a period is over", the menus answer 0x105001E; 0x105001F "ready", and only when the menu
+  is closed do they answer 0x1050020, which sets the owner's step to 3. Until 25-12-26 our stand-in for the menus sent that last answer at once, so PES went
+  through the break in four frames. It is now sent by "continue" (`PressContinue`). The byte `+0x2C`, which "continue" wrote before, means the highlights:
+  with it at 1 step 5 leads to the replay (state 0x11) instead of the next period. The menu's button "Highlights" is therefore that byte and then 0x1050020 (INF).
 - **After the match:** PES waits in the same place with period 10 (`over`); the menus or the rematch leave it.
 
 Not here, or different:

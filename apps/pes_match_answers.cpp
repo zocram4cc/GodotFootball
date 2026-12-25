@@ -5,6 +5,7 @@
 
 #include "pes_match_addresses.hpp"
 #include "pes_match_coach.hpp"
+#include "pes_match_flow.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_sound.hpp"
 
@@ -22,7 +23,9 @@ bool g_listens = true;
 // the instructions, not seen in a run yet.
 constexpr uint64_t kModeController = 0x14149B870, kMessageData = 0x10, kContextQueue = 8;
 constexpr uint32_t kTick = 2, kRelayed = 0x1060001;
-constexpr struct { uint32_t asked, answer; } kMenuAnswers[] = {{0x105001C, 0x105001E}, {0x105001F, 0x1050020}};
+// In a break "ready" is not answered at once: the menu is shown until somebody goes on (PressContinue).
+constexpr uint32_t kReady = 0x105001F;
+constexpr struct { uint32_t asked, answer; } kMenuAnswers[] = {{0x105001C, 0x105001E}, {kReady, kCloseBreakMenu}};
 constexpr uint32_t kWhoKicks = 0x105002B, kKickersChosen = 0x105002F;  // before a shoot-out, asked without the relay; the order stays the game plan's.
 // Between kicks PES sends the word again; an answer then would choose anew and leave one man a side.
 constexpr uint8_t kShootOut = 0x14;  // the owner's state that waits for it
@@ -50,7 +53,7 @@ void StandInModeController(PesState& s) {  // (listener, context, message)
   const uint32_t word = At<uint32_t>(message);
   if (word == kRelayed)
     for (const auto& a : kMenuAnswers)
-      if (At<uint32_t>(message + kMessageData) == a.asked) g_answers.push_back(a.answer);
+      if (At<uint32_t>(message + kMessageData) == a.asked && !(a.asked == kReady && InBreak())) g_answers.push_back(a.answer);
   if (word == kWhoKicks && At<uint8_t>(At<uint64_t>(kMatchOwner) + kOwnerState) == kShootOut) g_answers.push_back(kKickersChosen);
   if (word == kTick) {
     SendFrom(s, context, std::exchange(g_answers, {}));
