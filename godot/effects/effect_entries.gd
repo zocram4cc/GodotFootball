@@ -6,11 +6,12 @@ extends RefCounted
 ## Halo (scale units not decoded). Positions are Fox space, as the static models are.
 
 const SCREEN_SHADER := "res://effects/screen_rain.gdshader"
+const STREAK_SHADER := "res://effects/rain_streak.gdshader"
 const PES_ASSETS := "Assets/pes16/"
 const VFS_ASSETS := "Asset/"
 const PLATFORM_DIR := "#windx11/"
 const CHANNEL_MAX := 255.0  # 8-bit alpha: the vignette's alpha param and the rgba colours
-const SCREEN_ASPECT := 16.0 / 9.0  # the capture is 1280x720
+const NEVER_CULLED_M := 16384.0
 const RAIN_FALL_HEIGHT_M := 10.0  # ponytail: the emitter box height is not in the config; 10 m assumed
 const RAIN_ZONE_SHARE := 0.5  # ponytail: the config does not split num_unit between the zones; half each
 
@@ -36,14 +37,14 @@ static func text(setting: Dictionary, id: String, wanted_index := -1) -> String:
 
 ## Adds every placed entry: screen overlays under `screen`, rain under the camera (it moves
 ## with the view). Returns how many entries were placed.
-static func build_entries(camera: Camera3D, screen: CanvasLayer, library: PesLibrary, placed: Array) -> int:
+static func build_entries(camera: Node3D, screen: CanvasLayer, library: PesLibrary, placed: Array) -> int:
 	for entry in placed:
 		var s: Dictionary = entry["setting"]
 		match entry["type"]:
 			"Vignetting":
 				screen.add_child(_vignette(s, library))
 			"MultiUvScrollScreen":
-				camera.add_child(_screen_rain(s, library, camera.fov))
+				camera.add_child(_screen_rain(s, library))
 			"RainDemo":
 				camera.add_child(_rain_streaks(s, library))
 	return placed.size()
@@ -69,31 +70,25 @@ static func _vignette(s: Dictionary, library: PesLibrary) -> TextureRect:
 	return rect
 
 
-# MultiUvScrollScreen: two full-screen quads at `dist` in front of the camera. Layer i
-# scrolls its texture at speed_u/v[i] and repeats it wrap_rate_u/v[i] times per screen,
-# tinted by colors[4 i] (rgba; its alpha byte is the strength).
-static func _screen_rain(s: Dictionary, library: PesLibrary, fov_deg: float) -> Node3D:
-	var root := Node3D.new()
-	root.name = "MultiUvScrollScreen"
-	var dist: float = values(s, "dist")[0]
-	var half_h := dist * tan(deg_to_rad(fov_deg) * 0.5)
+# MultiUvScrollScreen: the shader spans the screen and mixes both pictures.
+static func _screen_rain(s: Dictionary, library: PesLibrary) -> Node3D:
+	var pair := func(id: String) -> Vector4:
+		return Vector4(values(s, id + "_u", 0)[0], values(s, id + "_v", 0)[0], values(s, id + "_u", 1)[0], values(s, id + "_v", 1)[0])
+	var mat := ShaderMaterial.new()
+	mat.shader = load(SCREEN_SHADER)
 	for layer in 2:
-		var mat := ShaderMaterial.new()
-		mat.shader = load(SCREEN_SHADER)
-		mat.set_shader_parameter("rain_texture", library.load_texture(vfs_texture(text(s, "texturePath", layer))))
-		mat.set_shader_parameter("speed_uv", Vector2(values(s, "speed_u", layer)[0], values(s, "speed_v", layer)[0]))
-		mat.set_shader_parameter("wrap_rate", Vector2(values(s, "wrap_rate_u", layer)[0], values(s, "wrap_rate_v", layer)[0]))
-		var c: Array = values(s, "colors", layer * 4)
-		mat.set_shader_parameter("tint", Color(c[0], c[1], c[2], c[3]))
-		var mesh := QuadMesh.new()
-		mesh.size = Vector2(2.0 * half_h * SCREEN_ASPECT, 2.0 * half_h)
-		mesh.material = mat
-		var quad := MeshInstance3D.new()
-		quad.name = "layer%d" % layer
-		quad.mesh = mesh
-		quad.position = Vector3(0.0, 0.0, -dist)
-		root.add_child(quad)
-	return root
+		mat.set_shader_parameter("rain_%d" % layer, library.load_texture(vfs_texture(text(s, "texturePath", layer))))
+	mat.set_shader_parameter("speed_uv", pair.call("speed"))
+	mat.set_shader_parameter("wrap_rate", pair.call("wrap_rate"))
+	mat.set_shader_parameter("alphas", Vector2(values(s, "colors", 0)[3], values(s, "colors", 4)[3]))
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(2.0, 2.0)  # the screen, -1 to 1
+	mesh.material = mat
+	var quad := MeshInstance3D.new()
+	quad.name = "MultiUvScrollScreen"
+	quad.mesh = mesh
+	quad.extra_cull_margin = NEVER_CULLED_M
+	return quad
 
 
 # RainDemo: a near-zone and a far-zone particle emitter. Each is a box of area_x by area_z
@@ -119,12 +114,10 @@ static func _rain_streaks(s: Dictionary, library: PesLibrary) -> Node3D:
 		process.initial_velocity_min = speed
 		process.initial_velocity_max = speed
 		process.gravity = Vector3.ZERO
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		mat.albedo_texture = tex
-		mat.albedo_color = Color(c[0], c[1], c[2], c[3])
+		var mat := ShaderMaterial.new()
+		mat.shader = load(STREAK_SHADER)
+		mat.set_shader_parameter("rain", tex)
+		mat.set_shader_parameter("tint", Vector4(c[0], c[1], c[2], c[3]))
 		var quad := QuadMesh.new()
 		quad.size = streak
 		quad.material = mat
