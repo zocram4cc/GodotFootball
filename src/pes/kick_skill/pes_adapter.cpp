@@ -58,15 +58,14 @@ float TurnedFromTarget(const Kicker& kicker) {
 void AnswerSkill(PesState& s) {
   const KickerView kicker(s, s.gpr[RCX]);
   const bool counts_the_swing = uint8_t(s.gpr[RDX]) != 0;
-  const int kind = kicker.Kind();
+  const int kind = kicker.Chosen().kind;
   const Part part = TechniqueOf(kind).part;
 
   Kick kick = {.ability = kicker.Points(AbilityFor(kicker, part)), .fitting_skills = FittingSkills(kicker, kind, part)};
   if (!IsHeader(part)) {
     kick.counts_the_swing = counts_the_swing && Swings(kicker.Memory());
     if (kick.counts_the_swing) kick.swing = {.seconds = kicker->swinging_s, .turned = TurnedFromTarget(kicker.Memory())};
-    const bool is_right_footed = kicker.Points(Ability::kStrongFoot) == kRightFooted;
-    kick.with_weak_foot = is_right_footed == kicker->with_left;
+    kick.with_weak_foot = kicker.IsWithWeakFoot();
     kick.with_the_instep = part == Part::kInstep;
     kick.weak_foot_usage = kicker.Points(Ability::kWeakFootUse);
   }
