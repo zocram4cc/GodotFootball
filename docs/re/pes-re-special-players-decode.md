@@ -577,20 +577,37 @@ the lane table.
 
 ## §7 Neuer (33185) — the sweeper keeper's six sites
 
-**All six use `FUN_140A62D90`** (the slot's id) and the constant `0x81A1` (33185).
+Rewritten 25-12-26 from the disassembly; the earlier table had three of the six the wrong way round. All six ask for a player's number and compare it with `0x81A1` (33185).
+**OBS**: read in the code at the address. **INF**: inferred. "Offensive" and "Defensive Goalkeeper" are PES's playing styles, bits 19 and 20 of the word at `+0x48`.
+"Forward" is towards the opponents' goal, 0 m is the halfway line. Nothing here was tried out in a match with him.
 
-| site | the condition | what it does differently |
-|---|---|---|
-| `0x14058629F` (fn `0x140585020`) | the slot's id is 33185 **and** `BL` is zero | the gate **returns false** while `fps × 3.0` is below `XMM6` — `DAT_14258C264` = 3.0 is the frame-time scale. So for Neuer the pass gate is *tightened* by a time term |
-| `0x14074D430` (fn `0x14074D000`) | the player's own id is 33185 | sets **bit 0x20** of the action word at `[RSI]` (`OR byte ptr [RSI],0x20`); the line just above sets bit 0x20 of `[RSI+1]` for a different case |
-| `0x1409DF937` (fn `0x1409DF7D0`) | the slot's id is 33185 | `SETZ AL` → the flag at `[RBP+0x60]`; when set the keeper takes a **different depth/position branch** using `DAT_14259222C` = **5.0** (and `DAT_14259D668` = −15.0, `DAT_14259858C` = 360.0) |
-| `0x1409E0633` (fn `0x1409E0390`) | the slot's id is 33185 | `SETZ DIL`; the flag is then **cleared** when `value × 0.6` (`DAT_14257A190` = 0.6) is below the compared value — i.e. a distance-dependent clear |
-| `0x14210601A` (fn `0x142104C90`) | `[RDI+0x13A1] == 0` **and** the slot's id is 33185 | a COM-brain branch on the action `0x15` when the player **is** the designated keeper (the team designation `FUN_140A62D90`) |
-| `0x1421164C2` (fn `0x1421162C0`) | the slot's id is 33185 | `SETZ byte ptr [RSP + 0x24]` — the evaluator **returns 0 unless** the player is Neuer **and** the team byte `+0xB6DE` is set |
+| place | every other goalkeeper | he | card |
+|---|---|---|---|
+| **1. How far out he stands** `0x1409DF937` (fn `0x1409DF7D0`) | at most 13 m from a point 1 m behind his goal as Defensive, **15 m** otherwise, 17 m as Offensive | **at most 42 m** (OBS) | yes |
+| **2. The same, in a second function** `0x1409E0633` (fn `0x1409E0390`) | at most 4 m as Defensive, 15 m otherwise, 20 m as Offensive | **at most 42 m**, but only while the distance it measures is at least 0.6 of half the pitch, 31.5 m; nearer he is like the others (OBS; that it is the ball's distance from his goal: INF) | yes |
+| **3. Coming out for a loose ball** `0x1421164C2` (fn `0x1421162C0`) | the opponent must need 1.2 times as long as he does (1.1 Offensive, 1.3 Defensive), with a few exceptions near the goal | **it is enough that he is there before the opponent**; only while the team byte `+0xB6DE` is set (OBS; what sets that byte is open) | yes |
+| **4. Clearing the ball** `0x14058629F` (fn `0x140585020`) | he clears if the nearest opponent needs up to **3.9 s** to the ball | only up to **3.0 s**: with more time he does not clear and keeps the ball in play. An opponent within 5 m of the ball: no difference (OBS; "keeps in play": INF) | yes |
+| **5. Staying out after a clearance** `0x14210601A` (fn `0x142104C90`) | the mark "he is out" (`+0x13A1`) is set only when he comes out, goes to his place or presses | set also when he **clears the ball from outside his box** (OBS). A few lines on it is taken away again if he needs too long to the ball. We found no reader of the mark but this place itself, so its effect is **open** | with the card, as PES has it; do not promise anything for it |
+| **6. A choice of motion** `0x14074D430` (fn `0x14074D000`) | bit `0x20` of the first byte of the motion request only if a height is above 2.1 times his body scale, another value is below 10, and the match's frame counter is below 2,100 | **always** (OBS). The bit goes on to functions called through a table; what they do with it is **open** | **no**: a matter of motion, not of the sweeper |
 
-**=> all six are the "sweeper keeper" special cases**: a tightened pass gate, a distinct action
-flag, a distinct positioning depth (5.0 m), a distance-dependent flag clear, a COM-brain
-designation branch, and a COM-brain evaluator that only fires for him.**
+More on places 1 and 2 (OBS for the arithmetic, INF for the words):
+
+- **Behind the last line:** others stay 25 m behind their defence's line. In place 1 he stays at half that line's distance from the goal, but at least 8 to 16 m behind it:
+  16 m with the ball 15 m or more inside his own half, 8 m with it 42 m or more forward. In place 2 it is 25 m until the ball is 36 m forward, falling to 10 m at 47 m.
+- **To the side:** in place 1, the farther forward the ball, the more he stands straight in front of his goal instead of on the line from the goal to the ball: not at all
+  with the ball 15 m inside his own half, wholly from 42 m forward.
+
+**The card "Sweeper Keeper": places 1 to 4, and 5 with them.** 1 and 2 belong together: with one alone he would jump between two depths whenever PES changes the function.
+Place 6 stays with the player's number.
+
+It is not the style "Offensive Goalkeeper" once more: that one ends at 17 and 20 m. The number does not replace the style either: at a loose ball the 1.1 of the style still
+counts beside the rule of place 3.
+
+**To build it:** place 3 is by hand already (`src/pes/keeper_rush/pes_adapter.cpp`, `kThePlayer`). Places 1, 2, 4 and 5 are still translated: `1409DF7D0`, `1409E0390`, `140585020`
+and `142104C90` each need their one comparison answered by the card, or the function by hand.
+
+**Before (withdrawn):** place 4 as "the pass gate is tightened", place 3 as "returns 0 unless the player is Neuer" (it is one of several ways to say yes), place 5 as "a designation of the
+keeper" (it is the player's number), and all six as one group.
 
 ---
 
