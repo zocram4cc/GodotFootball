@@ -73,6 +73,10 @@ struct Atmosphere {
   double starLight = 0, skyLightLuminanceScale = 1, daySkyAmbientScale = 1, cloudiness = 0,
          influenceOfFog = 0;
   double skyColorSunScale = 1;  // TppAtmosphere S: the sun colour's π·S peak (1 if the file omits it)
+  // localFlags (0x141941C40): the sun is a light of its own only with "has a sun" and "enabled" both set; the bad weather's rigs leave it out.
+  static constexpr uint32_t LOCAL_SUN = 0x2 | 0x8, LOCAL_SUN_SHADOW = 0x10;
+  uint32_t localFlags = LOCAL_SUN | LOCAL_SUN_SHADOW;
+  bool HasSunLight() const { return (localFlags & LOCAL_SUN) == LOCAL_SUN; }
   std::string atshPath;  // .atshFilePath, e.g. the light's own AtmosphereSHCoefficients
   double shadowRange = 120, shadowRangeExtra = 80, hiResShadowRange = 35;
   double shadowProjectionRange = 30, shadowFadeRange = 0, selfShadowBias = -15;

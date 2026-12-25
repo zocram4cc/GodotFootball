@@ -125,7 +125,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   const pes::Vec3 toSun = pes::KeyLightToDirection(rig->atmosphere, useHour, useMinute);
   const pes::Vec3 lightDir = {-toSun.x, -toSun.y, -toSun.z};
   const double fade = pes::SunHorizonFade(lightDir);
-  const bool sunOn = rig->outdoors && s.sunLightMode != pes::LightSettings::SUN_DISABLE && fade > 0;
+  const bool sunOn = rig->outdoors && rig->atmosphere.HasSunLight() && s.sunLightMode != pes::LightSettings::SUN_DISABLE && fade > 0;
   const std::optional<pes::AtshTable> atsh = pes::LoadAtsh(library->vfs(), stadium_id, rain, &err);
   const pes::Vec3 sunColour =
       pes::SunColour(s, atsh ? &*atsh : nullptr, rain, useHour, useMinute);
@@ -142,7 +142,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   sun->set_color(Color(sunColour.x / peak, sunColour.y / peak, sunColour.z / peak).linear_to_srgb());
   // No angular size: PES's shadow filter does not widen with distance (SSLighting_Sun_PrecomputeShadow: 8 taps within two
   // texels, or the precomputed map), and the sun row's disk, cb3[1].w, is 0 in capture seq28042.
-  sun->set_shadow(true);
+  sun->set_shadow(rig->atmosphere.localFlags & pes::Atmosphere::LOCAL_SUN_SHADOW);
   sun->set("directional_shadow_mode", DirectionalLight3D::SHADOW_PARALLEL_4_SPLITS);
   sun->set("directional_shadow_max_distance", float(rig->atmosphere.shadowRange));  // ≈ shadowRange (§7.3)
   sun->set_param(Light3D::PARAM_SHADOW_BLUR, float(rig->shadows.shadowBlurRadius));
