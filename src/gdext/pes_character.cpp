@@ -630,9 +630,8 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     const std::string baseStem = base ? TextureStem(base->filename) : "";
     const std::string label = entryPath + "#" + std::to_string(mi) + " (" + (fm ? fm->name : "?") + ", " + baseStem + ")";
     std::string reason;
-    // Outline/antiblur passes need their own shaders: a known gap in both modes.
     const bool kitSlot = mode_ == Mode::FaceOnly && pes::IsKitSlotTexture(baseStem);
-    if (pes::IsNonRenderPass(fm ? fm->name : "", baseStem)) reason = "non-render pass";
+    if (fm && pes::IsBlurGuard(fm->technique)) reason = "blur guard";
     else if (mode_ == Mode::FaceOnly && pes::IsEffectTexture(baseStem)) reason = "effect texture";
     else if (mode_ == Mode::FaceOnly && base && !kitSlot) {
       if (const CachedTexture* tex = LoadTexture(*base)) {

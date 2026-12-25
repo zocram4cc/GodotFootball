@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <regex>
+#include <string_view>
 
 namespace pes {
 namespace {
@@ -18,7 +19,7 @@ constexpr const char* VFS_COMMON_PREFIX = "common/";  // the scenes' objects (/A
 constexpr const char* TEXTURE_PLATFORM_DIR = "#windx11/";
 constexpr const char* TEXTURE_EXT = ".ftex";
 
-const char* const NON_RENDER_PASSES[] = {"antiblur", "outline"};
+constexpr std::string_view kBlurGuard = "fox3DDF_Blin_Fuzzblock";
 constexpr const char* PLACEHOLDER_PREFIX = "dummy";
 constexpr const char* KIT_SLOT_TEXTURE = "dummy_kit";
 const std::regex KIT_SLOT(R"(u0\w{3}(p0))", std::regex::icase), WORN_KIT(R"(^u0\d{3}([pg]\d+))", std::regex::icase);
@@ -91,21 +92,7 @@ std::string TextureStem(const std::string& file) {
   return dot == std::string::npos ? base : base.substr(0, dot);
 }
 
-bool IsNonRenderPass(const std::string& material, const std::string& baseTextureStem) {
-  for (const std::string& field : {material, baseTextureStem}) {
-    std::string word;
-    for (char c : Lower(field) + " ") {
-      if (std::isalnum(static_cast<unsigned char>(c))) {
-        word += c;
-        continue;
-      }
-      for (const char* pass : NON_RENDER_PASSES)
-        if (word == pass) return true;
-      word.clear();
-    }
-  }
-  return false;
-}
+bool IsBlurGuard(std::string_view technique) { return technique == kBlurGuard; }
 
 bool IsEffectTexture(const std::string& stem) {
   const std::string s = Lower(stem);
