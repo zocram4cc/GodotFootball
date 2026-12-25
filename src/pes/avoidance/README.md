@@ -16,7 +16,7 @@ four functions only it calls (`0x1405BB1E0`, `0x1405BC7F0`, `0x1405BBD70`, `0x14
   who runs to it (`distShort`), a metre of one who presses.
 - A mate is looked at from 5 m outside his room. How the man then goes around him is still PES's own code, `0x1405B98C0`.
 
-This differs from [avoid](../../../docs/atlas/avoid.md) in two points. `dist`, `distInner` and `distShort` count while the side does **not** have the
+This differs in two points from the tuning page `docs/atlas/avoid.md` (on the branch Dt18Atlas). `dist`, `distInner` and `distShort` count while the side does **not** have the
 ball, `distDefence` while its goalkeeper holds it. And the times after a kick-off, a corner and a change of the ball do not switch the rule off; they
 leave only the carrier to keep clear of. Both follow from the branch on the side's byte `+0x255`, which is 1 for the side with the ball.
 
