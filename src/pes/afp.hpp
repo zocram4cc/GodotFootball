@@ -71,6 +71,7 @@ class Player {
 
   void Play(const std::string& label, const std::string& in = "");  // every clip that has the label (inside the clip `in`) runs from it
   void Finish();                        // straight to the end of what runs
+  void Stand(const std::string& label);  // the movie itself stays at its label, where it has no stop of its own
   void Hold(const std::string& clip, const std::string& in, float part);  // the clips of that name right inside `in` stand at this part of their time: PES's gauges
   void Advance();                       // one frame (1/60 s)
 

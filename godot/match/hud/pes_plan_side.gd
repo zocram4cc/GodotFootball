@@ -23,6 +23,7 @@ const MIDDLE := Vector2(162, 0)  # from "locatorUpperPlateGameFieldLeft" to "...
 # Of a square around a man: "gmPlanSquareCursor" in gmPlanMainChoicePlayerSetting, "gmPlanSquareCursorMini" in ...Substitution.
 const FRAME_PLACE := Vector2(-37.5, -84)
 const SMALL_FRAME_PLACE := Vector2(4, 0)
+const PITCH_MIDDLE := Vector2(240, 286.5)  # of gmPlanPitchFigure
 const NEAREST := 4.0
 const FARTHEST := 47.0
 const LEFTMOST := 5.0
@@ -56,6 +57,7 @@ var _lists: PesMatchLists
 var _colours: Array[Color]
 var _film: String
 var rated_at := -1  # a position at which every man's rating is shown; -1: his own
+var turned_about := false  # the men shown are the other side's
 var framed := {}  # by place: the colour of the square around him ("selected", "changeable")
 
 func _init(menu: PesMenu, lists: PesMatchLists, colours: Array[Color], film: String) -> void:
@@ -124,8 +126,10 @@ func show_plan(side: Dictionary, phase: int, beside: Beside, worked_on: bool, mi
 	_menu.set_text(_film + "/formation", "formation", name_of(formation["position"]), Page.LEFT, FORMATION_SCALE, Page.MATCH_BOLD, "", _colours[Page.WHITE])
 	_menu.show_film(_film + "/phase", worked_on)
 	_menu.set_text(_film + "/phase", "tacticsNameText", _lists.text(TEXTS_PHASES[phase]), Page.LEFT, BENCH_NAME_SCALE, Page.PES, "", _colours[Page.DARK])
-	_menu.play(_film + "/phase", "pageIcon_%d" % phase if preset["fluid"] and not middle else "pageIcon_none")
-	_menu.play(_film + "/pitch", "multiFormationIcon_%d" % phase if preset["fluid"] else "multiFormationIcon_off")  # the edges of the others behind it
+	var turns: bool = preset["fluid"] and not middle
+	_menu.play(_film + "/phase", "changableFormation_on" if turns else "changableFormation_off")
+	_menu.play(_film + "/phase", "pageIcon_%d" % phase if turns else "pageIcon_none")
+	_menu.stand_film(_film + "/pitch", "multiFormationIcon_%d" % phase if preset["fluid"] else "multiFormationIcon_off")  # the edges of the others behind it
 	for i in ON_PITCH + BENCH:
 		var frame := _part("pitch" if i < ON_PITCH else "bench", i % ON_PITCH if i < ON_PITCH else i - ON_PITCH, "frame")
 		_menu.show_film(frame, framed.has(i))
@@ -142,7 +146,7 @@ func show_plan(side: Dictionary, phase: int, beside: Beside, worked_on: bool, mi
 		_show_styles(preset["styles"])
 
 func _show_man(man: Dictionary, i: int, formation: Dictionary) -> void:
-	_menu.move_clip(_film + "/pitch", "player_%d" % i, place(formation, i))
+	_menu.move_clip(_film + "/pitch", "player_%d" % i, turned(place(formation, i)) if turned_about else place(formation, i))
 	var named := _part("pitch", i, "Name")
 	_menu.set_picture(named, "playerImage", PORTRAIT % man["id"])
 	_name(named, "pitchPlayerName", man["shown_name"], PITCH_NAME_SCALE, true)
@@ -195,6 +199,10 @@ static func place(formation: Dictionary, i: int) -> Vector2:
 	if i == 0:
 		return KEEPER
 	return spot(formation["depth"][i], formation["width"][i])
+
+## The same place of the other side, who come towards us.
+static func turned(at: Vector2) -> Vector2:
+	return PITCH_MIDDLE * 2.0 - at
 
 static func spot(depth: float, width: float) -> Vector2:
 	return AREA.position + AREA.size * Vector2(inverse_lerp(LEFTMOST, RIGHTMOST, width), inverse_lerp(FARTHEST, NEAREST, depth))
