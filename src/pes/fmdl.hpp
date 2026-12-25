@@ -33,8 +33,10 @@ struct FmdlMesh {
   // The first two bytes of the mesh's record. Their meaning is read off 38,000 meshes of the install
   // (docs/ports/pes-port-Lighting.md); bits without a name here are not used.
   static constexpr uint8_t BLENDED = 0x10, TWO_SIDED = 0x20, ALPHA_TESTED = 0x80;  // alphaFlags
+  static constexpr uint8_t BLEND_MODE = 0x0F;  // of a blended mesh: 0 over what lies behind; 1 added to it (INF: only glows, lamps and signs use it)
   static constexpr uint8_t CASTS_NO_SHADOW = 0x01;                                 // shadowFlags
-  uint8_t alphaFlags = 0, shadowFlags = 0;
+  uint8_t alphaFlags = 0, shadowFlags = 0;  // the render state PES makes of the alpha flags: 0x141736D50
+  bool Adds() const { return (alphaFlags & BLENDED) && (alphaFlags & BLEND_MODE) == 1; }
   std::vector<int> boneGroup;  // local joint index -> fmdl bone index
   std::vector<Vec3> pos, nrm;
   std::vector<Vec4> tan;
