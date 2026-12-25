@@ -121,11 +121,25 @@ func _part(where: String, i: int, part: String) -> String:
 	return "%s/%s/%d/%s" % [_film, where, i, part]
 
 func show_heading(team: int, name: String, title: String, small: bool) -> void:
-	_menu.show_film(_film + "/plate", true)
+	for film: String in ["plate", "header"]:
+		_menu.show_film(_film + "/" + film, true)
+	_menu.set_text(_film, "titleHeadlineTextB", "", Page.LEFT, 1.0)
 	_menu.play(_film, "plate_mainSmall" if small else "plate_mainFull")
 	_menu.set_picture(_film, "emblem", CREST % team)
 	_menu.set_text(_film, "teamHeadlineText", name, Page.LEFT, TEAM_SCALE, Page.MATCH_BOLD, "", _colours[Page.WHITE])
 	_menu.set_text(_film, "titleHeadlineText", title, Page.LEFT, TITLE_SCALE, Page.MATCH_BOLD, "", _colours[Page.WHITE])
+
+## The dark plate behind one man's pages; the rest of this half goes.
+func show_details_plate(title: String) -> void:
+	hide_pitch()
+	for film: String in ["plate", "header", "bench", "styles"]:
+		_menu.show_film(_film + "/" + film, false)
+	_menu.play(_film, "plate_playerDetail")
+	_menu.set_picture(_film, "emblem", "")
+	_menu.set_text(_film, "teamHeadlineText", "", Page.LEFT, 1.0)
+	_menu.set_text(_film, "titleHeadlineText", "", Page.LEFT, 1.0)
+	_menu.play(_film, "onLr", "titleHeadlineB")
+	_menu.set_text(_film, "titleHeadlineTextB", title, Page.LEFT, TITLE_SCALE, Page.MATCH_BOLD, "", _colours[Page.WHITE])
 
 ## middle: the pitch stands in the middle, alone.
 func show_plan(side: Dictionary, phase: int, beside: Beside, worked_on: bool, middle := false, instead := {}) -> void:

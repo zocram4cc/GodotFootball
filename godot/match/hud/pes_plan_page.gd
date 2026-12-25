@@ -28,6 +28,10 @@ func back() -> bool:
 func point(_at: Vector2) -> void:
 	pass
 
+## The man whose pages open; -1: none.
+func man_at_hand() -> int:
+	return -1
+
 func click(at: Vector2) -> void:
 	point(at)
 	confirm()

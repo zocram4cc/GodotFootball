@@ -79,10 +79,13 @@ static func add(menu: PesMenu, half: String) -> void:
 					"cmnIconPositionGmPlan", false)
 		menu.add_film_in("%s/%s" % [half, INFO], "cmnParamChangeArrow", icon, "%s/%s/%d/becomes" % [half, INFO, i], ARROW, "cmnParamChangeArrowDark", false)
 	menu.add_film_in("%s/%s" % [half, INFO], "playerGraph", "", "%s/%s/graph" % [half, INFO], GRAPH, "playerGraph", false)
+	prepare_graph(menu, "%s/%s/graph" % [half, INFO])
+
+static func prepare_graph(menu: PesMenu, graph: String) -> void:
 	for corner in TEXTS_FIGURE.size():
-		menu.move_clip("%s/%s/graph" % [half, INFO], "xywh_%d" % (corner + 1), Vector2(-CORNER_WIDENED, 0), "", CORNER_WIDENED)
+		menu.move_clip(graph, "xywh_%d" % (corner + 1), Vector2(-CORNER_WIDENED, 0), "", CORNER_WIDENED)
 	for own in ["pentagon_0", "pentagon_1"]:  # its lines and corners, which PES lays out by the numbers; _show_figure() draws them
-		menu.set_colour("%s/%s/graph" % [half, INFO], own, Color.TRANSPARENT)
+		menu.set_colour(graph, own, Color.TRANSPARENT)
 
 static func hide(menu: PesMenu, half: String) -> void:
 	menu.show_film("%s/%s" % [half, DARK], false)
@@ -174,11 +177,17 @@ func _shade_pitch() -> void:
 			image.fill_rect(Rect2i(Rect2(from, PlanSide.spot(areas[4 * i] - 0.5, areas[4 * i + 3] + 0.5) - from)), Color.TRANSPARENT)
 	plan.menu.set_texture(film, "areaPanel_0", ImageTexture.create_from_image(image))
 
+func _info_film() -> String:
+	return plan.below(INFO)
+
+func _ink() -> Color:
+	return plan.colours[Page.DARK]
+
 func _show_info(which: int, man: Dictionary, position := -1, would := -1) -> void:
-	var film: String = plan.below(INFO)
+	var film: String = _info_film()
 	var clip := "playerInfo_%d" % which
 	var there := not man.is_empty()
-	var ink: Color = plan.colours[Page.DARK]
+	var ink := _ink()
 	for icon in 2:
 		plan.menu.show_film("%s/%d/%d" % [film, which, icon], false)
 	plan.menu.play(film, "scene_usual", clip)
@@ -205,8 +214,8 @@ func _show_info(which: int, man: Dictionary, position := -1, would := -1) -> voi
 # corners' order, and the colours.
 func _show_figure(men: Array) -> void:
 	for corner in TEXTS_FIGURE.size():
-		plan.menu.set_text(plan.below(INFO) + "/graph", "xywh_%d" % (corner + 1), plan.lists.text(TEXTS_FIGURE[corner]), Page.CENTRE, CORNER_SCALE, Page.PES, "",
-				plan.colours[Page.DARK])
+		plan.menu.set_text(_info_film() + "/graph", "xywh_%d" % (corner + 1), plan.lists.text(TEXTS_FIGURE[corner]), Page.CENTRE, CORNER_SCALE, Page.PES, "",
+				_ink())
 	var image := Image.create(GRAPH_SIZE, GRAPH_SIZE, false, Image.FORMAT_RGBA8)
 	for i in men.size():
 		var figure: PackedByteArray = men[i]["figure"]
@@ -219,7 +228,7 @@ func _show_figure(men: Array) -> void:
 					image.set_pixel(x, y, FIGURE_FILL)
 		for corner in corners.size():
 			_draw_line(image, corners[corner], corners[(corner + 1) % corners.size()], FIGURE_LINES[i])
-	plan.menu.set_texture(plan.below(INFO), "playerGraph", ImageTexture.create_from_image(image))
+	plan.menu.set_texture(_info_film(), "playerGraph", ImageTexture.create_from_image(image))
 
 static func _draw_line(image: Image, from: Vector2, to: Vector2, colour: Color) -> void:
 	for step in ceili(from.distance_to(to)) + 1:
@@ -258,6 +267,10 @@ func _may_stand_at(_at_man: int) -> bool:
 
 func _count() -> int:
 	return mini(_men().size(), ON_PITCH + (PlanSide.BENCH if _with_bench else 0))
+
+## The man whose pages open; -1: none.
+func man_at_hand() -> int:
+	return _at
 
 func confirm() -> void:
 	if not _is_sheet:

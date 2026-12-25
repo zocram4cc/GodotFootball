@@ -59,6 +59,9 @@ func fill() -> void:
 		plan.menu.show_film("%s/pitch/%d/mark" % [half, _own], true)
 		plan.menu.play("%s/pitch/%d/mark" % [half, _own], "selected")
 
+func man_at_hand() -> int:
+	return -1 if _of_other else _at
+
 func _show_theirs(i: int) -> void:
 	var men: Array = plan.orders.sides[1 - plan.side]["men"]
 	if i >= men.size():

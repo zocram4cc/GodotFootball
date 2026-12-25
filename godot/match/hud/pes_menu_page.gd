@@ -32,6 +32,8 @@ const TEXT_CONFIRM := 0x6C0023
 const TEXT_RETURN := 0x6C0029
 const PAD_CONFIRM := "\uE001"
 const PAD_RETURN := "\uE000"
+const PAD_LEFT := "\uE006"  # of the pad's shoulders
+const PAD_RIGHT := "\uE004"
 
 const SOUND_MOVE := "SE_SYS_CURSOR"
 const SOUND_CONFIRM := "SE_SYS_DECIDE"
