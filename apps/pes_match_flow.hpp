@@ -13,6 +13,7 @@ void RunFrame(const Call& frame);  // one logic frame of PES's
 bool MatchRuns();                  // from the kick-off until it is taken down
 void StopMovies();
 bool SkipWalkIn();                 // false: PES still loads the match, and the button waits
+bool InBreak();                    // between two periods, or behind the match: the owner loads or shows the scene of the menu
 bool WaitsAtBreak();               // at the menu of a break, until somebody goes on
 bool WaitsAfterTheMatch();         // at the menu behind the whole match and its replays
 void PressContinue();              // at a break, after it was shown for a while
