@@ -19,7 +19,8 @@ float WishedDistance(const Helper& h) {
   const float own_half = Fall(h.ball_x, {h.lines.our_back_line + kOwnHalfMargin_m, h.lines.their_offside_line - kOwnHalfMargin_m});
   const float ahead = Fall(h.from_attack, {kAhead, kBeside}), not_behind = Rise(h.from_own_goal, {kAhead, kBeside});
   const float before_the_box = Fall(h.ball_x, {h.touch_line * kNotBehindEnds, h.box});
-  const float at_the_corner = Rise(h.ball_from_middle, {h.box_side - kCornerOfTheBox_m, h.box_side + kCornerOfTheBox_m}) * Rise(h.ball_x, {h.box - kBeforeTheBox_m, h.box});
+  const float at_the_corner = Rise(h.ball_from_middle, {h.box_side - kCornerOfTheBox_m, h.box_side + kCornerOfTheBox_m}) *
+                              Rise(h.ball_x, {h.box - kBeforeTheBox_m, h.box});
   const float distance = ahead * own_half * (h.coach.long_pass ? kLongPass_m : 0) + kNearest_m + BySetting(h.coach) * kBySupportRange_m + own_half * kInOwnHalf_m +
                          before_the_box * not_behind * kNotBehind_m + at_the_corner * kWideAtTheBox_m;
   return h.ball_height > kHighBall_m ? std::min(distance, kHighBallFarthest_m) : distance;
@@ -50,7 +51,8 @@ bool KeepsAway(const Place& p) { return p.wishes.wish_2 && p.from_carrier_square
 float OpponentsCost(const Place& p) {
   float cost = p.all.opponents;
   const float angle = kCentreBackAngle + (p.all.counted_before ? kStaysAngle : 0), near = kCentreBackNear_m + (p.all.counted_before ? kStaysNear_m : 0);
-  if (p.all.is_centre_back && p.all.from_carriers_look < angle && p.from_carrier_squared < Square(near)) cost = p.all.opponents * kCentreBackCosts + p.all.opponents + p.all.lanes * kCentreBackCosts;
+  if (p.all.is_centre_back && p.all.from_carriers_look < angle && p.from_carrier_squared < Square(near))
+    cost = p.all.opponents * kCentreBackCosts + p.all.opponents + p.all.lanes * kCentreBackCosts;
   if (KeepsAway(p)) return cost + p.all.opponents * kFarCosts;
   cost += p.all.lanes;
   if (p.wishes.wish_0) return PartOfTheWay(cost, cost * kUpFrontCostsWish0, UpThePitch(p.mans_x, p.lines, kWish0FromLines_m));

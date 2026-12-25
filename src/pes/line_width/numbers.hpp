@@ -47,7 +47,8 @@ inline constexpr float kPullAtThrowIn = 0.6f;              // at least
 inline constexpr float kBallSideShare = 0.7f;              // of half the pitch the line reaches to on that side; all of it for Swarm the Box
 inline constexpr int kFewDefenders = 3;
 struct ByMen { int men; float share; };
-inline constexpr ByMen kDefendersMoveOver[] = {{1, 0.3f}, {2, 0.5f}, {3, 0.7f}}, kMidfieldersMoveOver[] = {{1, 0.3f}, {2, 0.6f}, {3, 0.9f}};  // at most, by the men in the line
+// At most, by the men in the line; four and more move over in full.
+inline constexpr ByMen kDefendersMoveOver[] = {{1, 0.3f}, {2, 0.5f}, {3, 0.7f}}, kMidfieldersMoveOver[] = {{1, 0.3f}, {2, 0.6f}, {3, 0.9f}};
 // Forwards
 inline constexpr float kForwards_m = 7;                    // at least
 inline constexpr float kFluidForwards_m = 40;              // at most, for a fluid formation
