@@ -70,8 +70,10 @@ cross-fades), about half of them mirrored (left and right swapped).
   of frames 1-4500 the events are 1423 and 4399).
 - Light: the crowd now takes PES's one light (`pes_light.gdshaderinc`): colour on the encoded texels, normal from `au_h_nrm`,
   roughness, specular and translucency from `au_h_srm` as `Crowd_InstancingModelDeferred_High` writes them, preset
-  `MatParamIndex_0` = 10 of the fmdl. Open: the upper half's normals come from a cell per cloth and face variant and the first
-  cell stands for all (next: trace the vertex shader's variant index); no occlusion, and the roof's shadow is Godot's.
+  `MatParamIndex_0` = 10 of the fmdl. The upper half's normals come from a cell per cloth and face variant: crowd model `m` of
+  PES's 157 takes cell `(m - 1) % 6` (record byte `+0x25`, written at `0x141a3e430`'s caller from the model table at
+  `AudienceImpl + 0x10`, 0x1c bytes each: `+0` variant, `+4` a factor 0.89-1.03, probably the height, not used here).
+  Open: no occlusion, and the roof's shadow is Godot's.
 - Far crowd: `au_Low` and PES's switch distance (ours is 30 m). Next: read `CrowdRenderingSettings`.
 - Layout: the area file has two support columns; the captured exhibition match used column 0 (no away section), as here.
 - The team shirt is PES's composite of the kit (`AudienceTextureCompositor`); here the kit's first colour. Next: port the composite.
