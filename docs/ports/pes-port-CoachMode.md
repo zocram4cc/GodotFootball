@@ -104,6 +104,8 @@ The program computes ahead of the picture as far as the pipe holds, so an order 
 
 Two orders are for the match: `leave` ends it (`0x1050005`, the menus' word; PES then stands without a match) and `match HOME AWAY` loads the next one
 after that, or at once when there is none. They wait while a match is loading.
+After full time PES shows the match's replays (about 6,900 frames after five goals), then waits in its menu (owner state 0x13, step 2) until somebody leaves; with
+`--one-match` the program leaves there by itself, without it the match stands until `leave` or `match` comes.
 
 **Why a change can wait long (24-12-26).** PES asks at a stoppage whether changes are due (`0x140482210`); it answers yes only for some of them. C, read in the
 instructions, words of the match's record: restart `+0x1554`, reason `+0x1574`, foul kind `+0x1588`.

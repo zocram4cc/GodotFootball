@@ -338,7 +338,7 @@ class Soak:
         with open(base + ".err", errors="replace") as f:
             said = f.read().splitlines()
         if not ended:
-            ended = "whistle and leave" if code == 0 and left else why_stopped(code, said)
+            ended = "whistle and leave" if code == 0 and (left or watch.ended) else why_stopped(code, said)
         good = ended == "whistle and leave" or ended.startswith("cut")
         if good:
             os.remove(base + ".err")
