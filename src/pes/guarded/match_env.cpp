@@ -9,15 +9,16 @@ using namespace pes::guarded;
 namespace {
 
 enum Field : uint64_t {
-  kKind = 0x54,           // INF against kPitch: both 0
+  kKind = 0x54,           // INF: what is left for 0x140A3F610
   kSwitch6D = 0x6D,
   kSwitch76 = 0x76,       // INF, read by 0x140A3F570
   kWeatherAtStart = 0x78, // INF against kWeather: both 1
   kWeather = 0x7C,        // 0x140453370 sets it during a match
-  kPitch = 0x80,          // INF against kKind
-  kSwitch84 = 0x84,       // INF, read by 0x140A3F580
-  kSwitch85 = 0x85,       // INF, read by 0x140A3F560
-  kSwitch86 = 0x86,       // INF, read by 0x140A3F500
+  kPitch = 0x80,          // read by 0x140E4D520; in the same record, bit 5
+  kNextGoalEnds = 0x84,   // INF: what is left for 0x140A3F5E0. Read by 0x140A3F580: set, the match is over after a goal (0x14044F8A0)
+  // PES packs these two into bits 7 and 6 of a record (0x140A8A0D0) and hands the same bits to their setters when it loads one (0x141FDC530).
+  kPuddles = 0x85,        // read by 0x140A3F560
+  kPuddlesAtStart = 0x86, // read by 0x140A3F500
   kSwitch88 = 0x88,       // INF: 1 as made and 1 in the captured match
 };
 void SetWord(PesState& s, Field f) { At<uint32_t>(s.gpr[RCX] + f) = uint32_t(s.gpr[RDX]); }
@@ -31,10 +32,10 @@ void GetByte(PesState& s, uint64_t offset) { s.gpr[RAX] = At<uint8_t>(s.gpr[RCX]
 PES_GUARDED(140A3F590) { SetWord(s, kPitch); }
 PES_GUARDED(140A3F5B0) { SetSwitch(s, kSwitch88); }
 PES_GUARDED(140A3F5C0) { SetSwitch(s, kSwitch76); }
-PES_GUARDED(140A3F5D0) { SetSwitch(s, kSwitch85); }
-PES_GUARDED(140A3F5E0) { SetSwitch(s, kSwitch86); }
+PES_GUARDED(140A3F5D0) { SetSwitch(s, kPuddles); }
+PES_GUARDED(140A3F5E0) { SetSwitch(s, kNextGoalEnds); }
 PES_GUARDED(140A3F5F0) { SetSwitch(s, kSwitch6D); }
-PES_GUARDED(140A3F600) { SetSwitch(s, kSwitch84); }
+PES_GUARDED(140A3F600) { SetSwitch(s, kPuddlesAtStart); }
 PES_GUARDED(140A3F610) { SetWord(s, kKind); }
 PES_GUARDED(140A3F620) { SetWord(s, kWeather); }
 PES_GUARDED(140A3F630) { SetWord(s, kWeatherAtStart); }
