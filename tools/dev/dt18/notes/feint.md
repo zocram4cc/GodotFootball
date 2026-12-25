@@ -20,11 +20,11 @@ Seen in code; each line is one place.
 | `1408B6810`, `1408B6B50` | not asked | standing still over the ball by button without the stick |
 | `1408B6BD0`, `1408B52F0`, `1408B5400` | the right stick's feints, two of them only here; no waiting time between two of the same kind | two feint orders more, with a waiting time |
 | `1407B2D60`, `1407C00F0`, `1407C44A0` | touches of the right-stick dribble | the older slow touches |
-| `1407A5CC0`, `1407A7E40`, `1407AF9B0`, `1407A8F60`, `1407AD150` | half-stick touches are tried first; more motions of the stumble are allowed | the touch ends without them |
+| `1407A5CC0`, `1407A7E40`, `1407AF9B0`, `1407A8F60`, `1407AD150` | half-stick touches are tried first; the search for a touch goes on where it otherwise ends | not |
 | `1407AA4E0` | a new touch is refused to a man in the right-stick dribble | allowed |
 | `1407D5EB0`, `1407F5930` | no feint out of a stand without the stick; another exit from a feint | |
 | `1407DD8D0`, `1407DDD10` | feints also from a slow side-back step below 9 km/h | not |
-| `1409323D0`, `140A76440` | the computer uses it too, near the opponent's area; the ball is not given up as quickly while it lasts | not |
+| `1409323D0`, `140A76440` | one condition among several in the choice of a touch's kind and of a new aim; not traced further | |
 
 ## Fields
 
