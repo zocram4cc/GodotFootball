@@ -12,6 +12,7 @@ namespace pes {
 struct Written {  // memory a function writes for its caller
   uint64_t at;
   uint64_t bytes;
+  bool scratch = false;  // an argument's own place on the stack, which PES's function uses up: put back between the two, not compared
 };
 
 // The check build (target pes_match_check): PES's function and ours one after the other on the same state. They have to leave the same
