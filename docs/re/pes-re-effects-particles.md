@@ -679,10 +679,33 @@ For each effect: **source** (file), **trigger**, **emitter parameters**,
   and per-layer `layerPosition`, `layerScale`, `layerColor`, `layerUV0..3`,
   `layerRotation`, `layerAutoRotation` (see the 16-layer st002 block quoted in
   `pes-re-lighting.md`).
-- **Update rule**: camera-facing billboard at a fixed world position;
-  `LensFlare` = `layerNum` stacked quads along the light→eye axis with per-layer
-  UV rects and an additive blend.
 - **Lifetime**: permanent (destroyed with the stadium).
+
+**How PES draws them** (25-12-26; read in the code, defaults run in an emulator; ours: `godot/effects/lamp_*`, `src/pes/locators`). Confirmed unless marked.
+
+- **State of all three:** blend ONE, ONE (mode 1 of 0x1417FBA60, factors in 0x1417AA950; mode 0, the rain's, is ONE, INV_SRC_ALPHA). No depth test and no
+  depth written: flags 0x1000892, 0x1000A96, 0x1000896 have bits 4 and 24, which make the depth word 0x20 (0x1417FC2E0; read as DepthEnable, write mask,
+  function in 0x1417AAD30). What hides a lamp is asked in the shader. Bit 2 is "two-sided".
+- **Light:** colour x 24 x strength x sRGB encoding of the exposure. Strength (0x143517590, written by 0x141A00DA0) =
+  mix(1, 32, clamp((2^-(EV + compensation) - 2^8) / (2^13 - 2^8))): the brighter the scene, the stronger.
+- **Settings:** tables 0x1419FD3C0 (Halo), 0x1419FD850 (LensFlare), 0x1419FDCC0 (LightBillboard). Defaults that differ from 0 and 1: scalePhi 180, scaleFalloff 41,
+  scaleMin 5, scaleMax 30, alphaPhi 120, alphaTheta 20, alphaFalloff 24, gammaPhi 180, rot 93 degrees, dirRandSeed 123, innerAngle and outerAngle 90 degrees.
+  In all 365 billboard settings of the install gamma, dirRandAmp, numRectPerStar and useCamDir stand at their defaults.
+- **LightBillboard** (0x141AB4490): two sprites a lamp. The star: size = |first axis| x curve(scale*), light x curve(alpha*), turned by -rot (0x1417F9650 spans the
+  quads). curve = (max - min) x cone / (a0 + a1 d + a2 d^2) + min; cone = 1 from cos(theta / 2), 0 below cos(phi / 2), between them a power. The circle: always
+  2 x |first axis|, light 1, as nothing updates it (setting byte 0x102 is 0). The quarter of the 2 x 2 sheet comes from the locator.
+  Seen: the root of the mean of four depth probes at the lamp's middle, at +-1 and +-1/2 of a radius of 1/2 (circle 1/4) of the first axis to the side.
+- **Locator model** (`src/pes/locators.cpp`): groups of {name, matrices, records, count}; 3 x 4 matrices with the translation last; a record holds the sheet's quarter.
+- **Halo** (0x141AC1180): corners (+-1, +-1), less the pivot, x scale, turned by the shortest way from the quaternion's third axis to the screen's normal (`fixRotY`:
+  only about its second axis), at trans + pivot. c = |to the eye . third axis|, with fixRotY sqrt(1 - (to the eye . second axis)^2); light x min(1, (c / cos alphaAngle)
+  ^ alphaFalloff). With fixRotY and both 0: 1 - |to the eye . second axis| against cos 60 degrees. Light x what is behind it / 60 m. Not drawn by day in fine
+  weather in stadiums 1, 7, 16, 22, 30, 38 (0x141AC0CA0).
+- **LensFlare** (0x141AB58E0, 0x141AB5CE0): a layer's quad stands at the lamp, scale x layerScale wide; the vertex shader multiplies its place on the screen by
+  layerPosition. Light = intensity / layerNum x peak colour / (layerPosition x layerScale)^2 x cone between innerAngle and outerAngle (not halved) of the camera's direction.
+  Nothing when the lamp is off the screen. `layerAutoRotation` adds the lamp's direction from the middle. By day in fine weather the lamp is the sun, except in
+  stadiums 39, 50, 63, 70 (0x141AB52C0).
+- **Against real PES** (a recording of a match in stadium 10, by day): lamps in the same places, round white cores of the same size. Its rays cannot be compared: that
+  recording is older than the add-on that brings the stadium's lamps here. **Open:** no picture of real PES at night, for halos and flares.
 
 ### 5.2 `Vignetting`
 

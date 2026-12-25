@@ -51,6 +51,10 @@ reorder needed; the report's (len, cone, rad) reading was right, only the two co
 
 ### 1.1 `0x1421226C0` — PassThrough validator (CONFIRMED, full 418 lines + 661-line asm)
 
+**By hand and proven** with 1.2, `0x1421225E0` and the thought `0x142129110`: [carrier_space](../../src/pes/carrier_space/README.md). Corrections: the line of
+step 2 is `T18+0x44` (the offside line); step 8 reads `0x1404C8EA0`, a squared distance; the `h` of step 11 is 0, not the target (`ESI` is cleared at the top);
+step 3's `F[8]` is the penalty spot's line, 41.56 m.
+
 Signature: `bool (ctx*, targetSlot)` (a third byte arg is passed by the cut-back picker at
 `0x14212538F` — `MOVZX R8D,[RBP+0x108]`, the picker's `param_2` — but the body never reads R8;
 dead). Entry rejects `target > 21` (`0x142122749/74C`).
