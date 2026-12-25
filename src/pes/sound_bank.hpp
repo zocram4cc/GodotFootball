@@ -12,31 +12,9 @@
 #include <vector>
 
 #include "pes/file_view.hpp"
+#include "pes/hca.hpp"
 
 namespace pes {
-
-// An HCA 2.0 wave without a cipher, which is what this game's sound banks hold, decoded a block at a time. The bytes must outlive it.
-class HcaWave {
- public:
-  static constexpr int kBlockFrames = 1024, kMaxChannels = 4;
-  HcaWave();
-  HcaWave(HcaWave&&) noexcept;
-  HcaWave& operator=(HcaWave&&) noexcept;
-  ~HcaWave();
-  bool Open(std::span<const uint8_t> hca, std::string* error);
-  // out: kBlockFrames frames of `channels` interleaved samples, 1 full scale. Each block overlaps the one decoded before it: after a jump, the
-  // block ahead of the wanted one goes first. false: a damaged block.
-  bool Block(int block, float* out);
-
-  int channels = 0, rate = 0, blocks = 0;
-  int delay = 0;                         // frames at the start of block 0 that are not of the wave
-  int64_t frames = 0;                    // of the wave
-  int64_t loop_begin = 0, loop_end = 0;  // in its frames; loop_end 0: it does not loop
-
- private:
-  struct State;
-  std::unique_ptr<State> state_;
-};
 
 // A volume curve (CRI's AISAC): over a control that the game moves, or over the time since the track began.
 struct SoundCurve {
@@ -104,6 +82,14 @@ class SoundBank {
   static bool ParseArchive(std::span<const uint8_t> afs2, Archive* out);
   void Walk(uint32_t kind, uint32_t index, uint32_t pick, int delay_ms, int depth, SoundRoute route, std::span<const std::string> labels,
             std::vector<Wave>* out) const;
+  void AddWave(uint32_t index, int delay_ms, SoundRoute route, std::vector<Wave>* out) const;
+  // What a synth or a sequence plays; how many of the children one play takes is the returned type.
+  struct Child { uint32_t kind, index; int delay_ms; uint32_t track = ~0u; };
+  uint32_t SynthChildren(uint32_t index, int delay_ms, SoundRoute* route, std::vector<Child>* out) const;
+  uint32_t SequenceChildren(uint32_t index, int delay_ms, SoundRoute* route, std::span<const std::string> labels, std::vector<Child>* out) const;
+  bool Chosen(uint32_t sequence, size_t track, std::span<const std::string> labels) const;
+  std::span<const uint8_t> TrackCommands(uint32_t sequence, size_t track) const;
+  size_t TrackCount(uint32_t sequence) const;
 
   std::vector<uint8_t> acb_;
   FileView awb_;
