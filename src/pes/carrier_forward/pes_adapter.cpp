@@ -23,11 +23,12 @@ using namespace pes::carrier_forward;
 using pes::AngleBetween;
 using pes::At;
 using pes::Call;
+using pes::Signed;
 
 enum { RCX = 1, RDX = 2, R8 = 8 };
 
 constexpr uint32_t kNobody = 255;
-constexpr uint64_t kFieldHalfLength = 0x00, kFieldBoxHalfWidth = 0x14, kFieldBoxLine = 0x18;
+constexpr uint64_t kFieldHalfLength = 0x00, kFieldGoalAreaHalfWidth = 0x14, kFieldBoxLine = 0x18;
 constexpr uint64_t kMotionPosition = 0x55C, kMotionFacing = 0x554, kMotionAction = 0x5D0;
 constexpr uint64_t kGiftLowPass = 0x1B;
 constexpr int kOneTouchPass = 12;
@@ -240,7 +241,7 @@ class Forward {
       if (passes_.mate[nth] != kCanGetIt || !IsWorthIt(mate, pass, false)) continue;
       if (pass.distance < n.distance.from || pass.distance > n.distance.to || pass.side != kAhead || pass.way == kBack) continue;
       const float z = Place(mate).z;
-      if (plans_.unknown_C4 == kAttackFromWide && std::abs(z) > FieldAt(kFieldBoxHalfWidth) && (At<Vec3>(motion_ + kMotionPosition).z >= 0) != (z >= 0)) continue;
+      if (plans_.unknown_C4 == kAttackFromWide && std::abs(z) > FieldAt(kFieldGoalAreaHalfWidth) && (At<Vec3>(motion_ + kMotionPosition).z >= 0) != (z >= 0)) continue;
       const Pressed& pressed = PressureOn(view_, nth);
       if (pass.openness != 0 || !pressed.opponent[0].counts) continue;
       if (!(RoomForAHighBall(pass.distance) < pressed.opponent[0].distance) || pressed.room <= n.room) continue;
