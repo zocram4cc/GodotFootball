@@ -9,7 +9,7 @@ value, the installed value and the line from these pages.
 
 ## Progress
 
-1968 fields in all (families counted once); 1967 explained on 85 pages: 917 live, 161 read without effect, 889 without a reader; **1 not explained yet**.
+1968 fields in all (families counted once); 1968 explained on 86 pages: 917 live, 161 read without effect, 890 without a reader; **0 not explained yet**.
 
 Lists count as one field (`normalShootGageMax[0..5]`). "With a reader" is the result of the search alone (see below). A field counts as explained only when the calculation at its
 readers has been read; an object without a page is not explained, whatever the search found.
@@ -138,7 +138,7 @@ readers has been read; an object without a page is not explained, whatever the s
 | object | fields | with a reader | live | no effect | no reader | not explained yet | page | older docs |
 |---|---|---|---|---|---|---|---|---|
 | tutorialNone and the 26 of constant_tutorialConsole | 66 (530 values) | 15 | 66 | 0 | 0 | 0 | [tutorialNone](tutorialNone.md) |  |
-| tutorialSetting | 1 | 0 |  |  |  | 1 | - |  |
+| tutorialSetting | 1 | 0 | 0 | 0 | 1 | 0 | [tutorialSetting](tutorialSetting.md) |  |
 
 ## What dt18 holds
 
@@ -201,8 +201,8 @@ all the same, and then from a folder whose fields hold nonsense (`tools/dev/dt18
 | the same without those ten: 1,411 fields of 52 objects, those *read, result unused* among them | the same match, 41,564 of 41,564 pictures |
 | `shoot.normalShootGageMax` 70, as a control | another match from picture 5,064 on, 1:0 instead of 0:0 |
 
-139 values without a reader were **not tested by a match**: their object is in the file, but we have not worked out at which place each value lies. They are 102 of `rating`, 28 of `teamEmotion` and nine others (three of `pes15Test`, two of
-`feintCommand`, `animeAgingFreeMove.turnAngleNum`, `animeAgingKick.kickAngleNum`, `throughpass.marginFrame_max` and one of `ballplayer`). For them the statement rests on the search alone.
+139 values without a reader were not among them, because their place in the file was not known then (`rating`, `teamEmotion` and seven others). It is now (`tools/dev/dt18/places.py`), and one more match with all 14,994 values is to be played.
+`teamId` stays out: its field lies beyond its record.
 
 What this cannot show: a table that is used only at loading, in the menus or in a case that did not come up in that match. `injury.o` needs a match with an injury, which is still to be played.
 

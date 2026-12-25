@@ -53,9 +53,9 @@ Only `gageSpeed.cross` is changed, from 0.3 to 0.3051: a third of a step, not to
 
 | field | type, unit | in file | in memory | state | read by | what it does |
 |---|---|---|---|---|---|---|
-| `forceKickCommand` | u32 | ? | +0x8 | no reader found | - | No reader found. |
-| `forceKickMirror` | bool | ? | +0xc | no reader found | - | No reader found. |
-| `pad` | bool | ? | +0x30 | no reader found | - | No reader found. |
+| `forceKickCommand` | u32 | +0x0 | +0x8 | no reader found | - | No reader found. |
+| `forceKickMirror` | bool | +0x4 | +0xc | no reader found | - | No reader found. |
+| `pad` | bool | +0xc | +0x30 | no reader found | - | No reader found. |
 | `project1vs1.decelerateThreshold` | f32, share | +0x20 | +0x34 | live | `14073AA20` | Higher: that motion is chosen more often. What it looks like was not seen. |
 | `project1vs1.enable` | bool, switch | +0x24 | +0x38 | live | `140502190`, `14092A340`, `140931C60`, `140962250`, `1409636D0`, `1409CBF30` | See above. |
 | `project1vs1.loseNoDodgeFlag` | bool, switch | +0x25 | +0x39 | live | `140739190`, `14073B490` | See above. |

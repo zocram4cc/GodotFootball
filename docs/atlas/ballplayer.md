@@ -68,7 +68,7 @@ In words: since no value of the table is above 10 m, the exe's 12 and 18 m decid
 | `TurnData[0..1439].p1_angle_rigth` | f32 | +0x44+0x34i | +0x38+0x34i | no reader found | - | as the row above |
 | `TurnData[0..1439].p1_length_max` | f32 | +0x48+0x34i | +0x3c+0x34i | no reader found | - | as the row above |
 | `TurnData[0..1439].p1_length_mle` | f32 | +0x50+0x34i | +0x44+0x34i | no reader found | - | as the row above |
-| `touch0[0..6].frame_ave` | u32 | ? | +0x12494+0x1ci | no reader found | - | No reader found. |
+| `touch0[0..6].frame_ave` | u32 | +0x124a0+0x1ci | +0x12494+0x1ci | no reader found | - | No reader found. |
 | `touch0[0..6].frame_max` | u32 | +0x124a4+0x1ci | +0x12498+0x1ci | no reader found | - | as the row above |
 | `touch0[0..6].frame_min` | u32 | +0x124a8+0x1ci | +0x1249c+0x1ci | no reader found | - | as the row above |
 | `touch0[0..6].length_ave` | f32 | +0x124ac+0x1ci | +0x124a0+0x1ci | no reader found | - | as the row above |
