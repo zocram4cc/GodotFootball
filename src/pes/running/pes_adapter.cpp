@@ -201,6 +201,16 @@ class Man {
     return he_.IsPlayer() ? ShareHeRunsWith(errand, Ability(kDefensiveAwareness), Energy()) : ShareHeRunsWith(errand, 0, 0);
   }
 
+  // WIP, not called yet: the card "All Out". To wire it in, HisErrand asks this instead of comparing the number with kUsainBolt.
+  // Open: that PES leaves the bit 0 for everybody else (docs/re/pes-re-special-players.md).
+  bool GoesAllOut() {
+    constexpr uint64_t kSkills = 0x40;  // of the abilities: one bit for each skill, PES's own are 0 to 40
+    constexpr int kAllOut = 41;
+    if (!he_.IsPlayer()) return false;
+    if (Call<int>(s_, pes_fn_140A62D90, he_.Teams(), he_.Number(), 0) == kUsainBolt) return true;
+    return At<uint64_t>(Condition(he_.Number()) + kInfoAbilities + kSkills) >> kAllOut & 1;
+  }
+
   Errand HisErrand() {
     const int me = he_.Number(), side = he_.Side();
     const uint64_t team = Team(side);
