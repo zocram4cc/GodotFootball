@@ -3,15 +3,17 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../angles.hpp"
 #include "../ball_flight/pes_memory.hpp"
 #include "../pending_foul.hpp"
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "advantage.hpp"
+#include "chance.hpp"
 
 // PES's functions these call.
 #define PES_FUNCTIONS(X)                                                                                                                      \
-  X(14050CD70) X(140A489D0) X(140A3AF90) X(140A73E20) X(140A48A30) X(14050F7E0) X(140A81B70) X(140A81B30) X(140A3E190) X(14050F580) X(140A48910) X(140A6E0F0)          \
+  X(14050CD70) X(140A489D0) X(140A3AF90) X(140A73E20) X(140A48A30) X(140A62780) X(140439E50) X(140A6E3F0) X(141E532D0) X(140A81B70) X(140A81B30) X(140A3E190) X(140A48910) X(140A6E0F0)          \
   X(140A60530) X(140A48A10) X(140A57800) X(140A6CBD0) X(140A6A3B0) X(14050E110) X(14050E020) X(14050E320) X(14050EC90) X(14050B2D0)          \
   X(14050B0E0) X(1405B89F0) X(14050DF20) X(140A627E0) X(140A62EA0) X(140A489F0) X(141E532E0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
@@ -27,7 +29,7 @@ using pes::Call;
 enum { RCX = 1 };
 
 constexpr uint64_t kMatchMain = 0x1436F3DC8, kMainBall = 0x40, kMainMatch = 0x270, kMainShootOut = 0x310, kMainField = 0x2AA8;
-constexpr uint64_t kMatchPeriod = 0x1168, kMatchFrame = 0x1198;
+constexpr uint64_t kMatchPeriod = 0x1168, kMatchFrame = 0x1198, kMatchOnPitch = 0x1748;
 constexpr int kPeriodShootOut = 9;
 constexpr uint64_t kFieldHalfLength = 0x00, kFieldHalfGoal = 0x08, kFieldGoalHeight = 0x0C;
 constexpr uint64_t kBallCrossedAt = 0x27B8, kBallState = 0x2920;  // x where it went over the goal line
@@ -56,7 +58,7 @@ constexpr uint64_t kEventPlayer = 0x04, kEventBall = 0x50;  // his side first
 constexpr uint64_t kAiState = 1;
 constexpr uint8_t kAiState17 = 17;
 constexpr uint64_t kMotionX = 0x55C, kMotionZ = 0x564;
-constexpr int kTeamSize = 11, kPlayers = 2 * kTeamSize;
+constexpr int kTeamSize = 11, kPlayers = 2 * kTeamSize, kNobody = 255;
 
 uint64_t Main() { return At<uint64_t>(kMatchMain); }
 bool IsPlayer(int number) { return number >= 0 && number < kPlayers; }
@@ -96,6 +98,131 @@ bool OnTheGoalkeeper(PesState& s, const Judge& judge) {
   return At<int32_t>(Call<uint64_t>(s, pes_fn_140A48A30, Main(), side) + kTeamPlaceKinds + 4 * place) == kGoalkeeper;
 }
 
+// --- Has the fouled side a chance?
+
+uint64_t Team(PesState& s, int side) { return Call<uint64_t>(s, pes_fn_140A48A30, Main(), side); }
+bool IsOnThePitch(int player) { return At<uint8_t>(At<uint64_t>(Main() + kMainMatch) + kMatchOnPitch + player) != 0; }
+int Action(PesState& s, int player) { return At<int8_t>(Call<uint64_t>(s, pes_fn_140A48910, Main(), player) + kAiState); }
+uint64_t Motion(PesState& s, int player) { return Call<uint64_t>(s, pes_fn_140A48A10, Main(), player); }
+int ManOnTheBall(PesState& s, uint64_t teams) { return Call<int32_t>(s, pes_fn_140A627E0, teams, 0); }
+
+struct Vec3 {
+  float x = 0, y = 0, z = 0;
+};
+Vec3 InAMoment(PesState& s, uint64_t motion, float seconds) {
+  constexpr uint64_t kMotionSpeed = 0x574;
+  constexpr float kRounding = 0.5f;
+  const float frames = float(int64_t(Call<float>(s, pes_fn_141E532D0) * seconds + kRounding));
+  const Vec3 &at = At<Vec3>(motion + kMotionX), &speed = At<Vec3>(motion + kMotionSpeed);
+  return {frames * speed.x + at.x, frames * speed.y + at.y, frames * speed.z + at.z};
+}
+float Bearing(PesState& s, const Vec3& from, const Vec3& to) {
+  float bearing;
+  Call(s, pes_fn_140439E50, reinterpret_cast<uint64_t>(&bearing), reinterpret_cast<uint64_t>(&from), reinterpret_cast<uint64_t>(&to));
+  return bearing;
+}
+
+struct Attackers {
+  int side;
+  uint64_t teams, team;
+  float forward;
+  int man;  // on the ball, or the one who goes for it
+  bool HasMan() const { return IsPlayer(man); }
+};
+
+Numbers CountInFront(PesState& s, const Attackers& we, Point ball) {
+  constexpr int kUnableA = 0x11, kUnableB = 0x57;  // INF: he is falling, or lies
+  Numbers count;
+  for (int player = 0; player < kPlayers; ++player) {
+    // PES leaves out the goalkeepers' place, and looks both sides up in the fouled side's formation.
+    if (!IsOnThePitch(player) || At<int32_t>(we.team + kTeamPlaceKinds + 4 * (player % kTeamSize)) == kGoalkeeper) continue;
+    const uint64_t motion = Motion(s, player);
+    const Vec3& at = At<Vec3>(motion + kMotionX);
+    const bool is_ours = SideOf(player) == we.side;
+    if (is_ours ? !CountsAsAttacker({at.x, at.z}, ball, we.forward, player == we.man) : !CountsAsDefender({at.x, at.z}, ball, we.forward)) continue;
+    const int action = Action(s, player);
+    if (action == kUnableA || action == kUnableB) continue;
+    ++(is_ours ? count.attackers : count.defenders);
+    if (is_ours || !we.HasMan()) continue;
+    const uint64_t mans_motion = Motion(s, we.man);
+    if (!(at.x * we.forward > At<float>(mans_motion + kMotionX) * we.forward)) continue;
+    Vec3 goal;
+    Call(s, pes_fn_140A62780, reinterpret_cast<uint64_t>(&goal), we.teams, !we.side);
+    const Vec3 from = InAMoment(s, mans_motion, kSeenAhead_s);
+    if (StandsInTheWay(Bearing(s, from, at), Bearing(s, from, goal)) && Call<bool>(s, pes_fn_140A6E3F0, action)) ++count.in_the_way;
+  }
+  return count;
+}
+
+bool IsLaneFree(PesState& s, const Attackers& we, const Vec3& ball, bool already_waved_on) {
+  constexpr uint64_t kAnalysisNeighbours = 0x22E4C, kNeighboursOfAMan = 200, kNeighboursOfASide = 0x58, kTeamHeading = 0x250;
+  constexpr int kUnable[] = {0x11, 0x14, 0x50, 0x52, 0x57};
+  struct Neighbour {
+    int32_t player;
+    float squared_distance;
+  };
+  if (!we.HasMan()) return false;
+  const Vec3 goal = {At<float>(At<uint64_t>(Main() + kMainField) + kFieldHalfLength) * we.forward, 0, 0};
+  const bool is_near = IsNearGoal({ball.x, ball.z}, goal.x);
+  const float heading = pes::Wrapped(is_near ? Bearing(s, {ball.x, 0, ball.z}, goal) : At<float>(we.team + kTeamHeading));
+  const auto* opponents = &At<Neighbour>(At<uint64_t>(we.teams + kTeamsAnalysis) + kAnalysisNeighbours + we.man * kNeighboursOfAMan + !we.side * kNeighboursOfASide);
+  for (int nth = 0; nth < kTeamSize; ++nth) {
+    const auto [player, squared_distance] = opponents[nth];
+    if (!IsPlayer(player) || !IsOnThePitch(player)) continue;
+    if (squared_distance > LaneLooksAt_m(already_waved_on) * LaneLooksAt_m(already_waved_on)) return true;
+    if (std::ranges::find(kUnable, Action(s, player)) != std::end(kUnable)) continue;
+    const Vec3 he = InAMoment(s, Motion(s, player), kDefenderSeenAhead_s);
+    if (pes::AngleBetween(Bearing(s, ball, he), heading) < LaneHalfAngle(is_near)) return false;
+  }
+  return true;
+}
+
+bool HasAChance(PesState& s, uint64_t judges_teams, int side, bool clear, bool already_waved_on) {
+  constexpr uint64_t kAnalysisOffsideLine = 0x44, kAnalysisLineBytes = 0x14, kTeamAttackRuns = 0xB6E0, kFieldBoxLine = 0x18, kFieldBoxHalfWidth = 0x1C;
+  const uint64_t teams = At<uint64_t>(judges_teams), analysis = At<uint64_t>(teams + kTeamsAnalysis), team = Team(s, side), field = At<uint64_t>(Main() + kMainField);
+  const int owner = ManOnTheBall(s, teams);
+  const Attackers we = {.side = side, .teams = teams, .team = team, .forward = float(At<int8_t>(team + kTeamAttacks)),
+                        .man = IsPlayer(owner) ? owner : At<int32_t>(team + kTeamManForTheBall)};
+  const Vec3& ball = At<Vec3>(analysis + kAnalysisBallExpected);
+  const Place place = {.ball = {ball.x, ball.z}, .forward = we.forward, .offside_line = At<float>(analysis + kAnalysisOffsideLine + !side * kAnalysisLineBytes),
+                       .box_line = At<float>(field + kFieldBoxLine), .box_half_width = At<float>(field + kFieldBoxHalfWidth)};
+  if (!At<uint8_t>(team + kTeamAttackRuns) && IsTooFarBack(place)) return false;  // INF: an attack the team has planned
+
+  Look look = {.count = CountInFront(s, we, place.ball), .has_man = we.HasMan(), .is_up_front = IsUpFront(place)};
+  if (!look.count.attackers && !look.count.defenders && we.HasMan()) {
+    look.count = CountInFront(s, we, PointAt(Motion(s, we.man) + kMotionX));
+    if (!look.count.attackers && !look.count.defenders) return false;
+    look.is_up_front = true;
+  }
+  if (IsOpen(look)) return true;
+  look.is_lane_free = clear && IsLaneFree(s, we, ball, already_waved_on);
+  if (!AreFewEnough(look, clear, already_waved_on)) return false;
+  const uint64_t event = Call<uint64_t>(s, pes_fn_140A3E190, At<uint64_t>(teams + kTeamsBallEvents), 0);
+  return HasTheBall(KindOfTouch(At<uint32_t>(event)), At<int32_t>(event + kEventPlayer) == side, !IsPlayer(owner) || SideOf(owner) == side);
+}
+
+// The man of a side who goes for the ball: the one PES sends, or else the nearest who can. An offside one only when asked for.
+int ManForTheBall(PesState& s, uint64_t judges_teams, int side, bool may_be_offside) {
+  constexpr uint64_t kAnalysisNearest = 0x2470C, kAnalysisOffside = 0x253C4, kRankingOfASide = 0x58, kTeamHolds = 0x4BD4, kMotionCommand = 0x5D0;
+  constexpr int kCanGo[] = {3, 4, 5, 18, 20, 22, 24, 52, 62};  // INF: what he is about to do leaves him free
+  constexpr int kUnableA = 0x11, kUnableB = 0x57, kDegrees = 3;
+  const uint64_t analysis = At<uint64_t>(At<uint64_t>(judges_teams) + kTeamsAnalysis), team = Team(s, side);
+  const auto is_offside = [&](int player) {
+    for (int degree = 0; degree < kDegrees; ++degree)
+      if (At<uint32_t>(analysis + kAnalysisOffside + 0x10 * SideOf(player) + 4 * degree) >> player & 1) return true;
+    return false;
+  };
+  if (const int sent = At<int32_t>(team + kTeamManForTheBall); IsPlayer(sent) && (may_be_offside || !is_offside(sent))) return sent;
+  for (int nth = 0; nth < kTeamSize; ++nth) {
+    const int player = At<int32_t>(analysis + kAnalysisNearest + side * kRankingOfASide + 8 * nth);
+    if (!IsPlayer(player) || !IsOnThePitch(player) || (!may_be_offside && is_offside(player))) continue;
+    const bool holds = At<int32_t>(team + kTeamHolds + 4 * (player % kTeamSize)) != 0;  // INF
+    if (!holds && std::ranges::find(kCanGo, At<int32_t>(Motion(s, player) + kMotionCommand)) == std::end(kCanGo)) continue;
+    if (const int action = Action(s, player); action != kUnableA && action != kUnableB) return player;
+  }
+  return kNobody;
+}
+
 // Whether the foul is mild enough for what play promises. A yellow card is kept for the next stoppage.
 bool MildEnough(PesState& s, const Judge& judge, bool already_waved_on) {
   constexpr uint8_t kDown[] = {0x10, 0x11, 0x50, 0x52, 0x57};  // his action: staggering, falling and the like
@@ -107,7 +234,7 @@ bool MildEnough(PesState& s, const Judge& judge, bool already_waved_on) {
   const uint8_t action = At<uint8_t>(Call<uint64_t>(s, pes_fn_140A48910, Main(), foul.victim) + kAiState);
   const Asks asks = WhatWavingOnTakes(severity, foul.restart == pes::kPenalty, is_booked, std::ranges::find(kDown, action) != std::end(kDown));
   if (asks == Asks::kNever || asks == Asks::kAnything) return asks == Asks::kAnything;
-  if (Call<int8_t>(s, pes_fn_14050F7E0, judge.Teams(), judge.at + kJudgeFoul, asks == Asks::kClearChance, already_waved_on) <= 0) return false;
+  if (!HasAChance(s, judge.Teams(), SideOf(foul.victim), asks == Asks::kClearChance, already_waved_on)) return false;
   if (severity == Severity::kYellow) {
     LateCard& card = At<LateCard>(judge.at + kJudgeLateCard);
     const uint64_t kept = Call<uint64_t>(s, pes_fn_140A81B70, pes::KeptMoments(judge.at), foul.moment);
@@ -142,7 +269,7 @@ bool PlaysAdvantage(PesState& s, const Judge& judge) {
 
   const uint64_t event = Call<uint64_t>(s, pes_fn_140A3E190, At<uint64_t>(At<uint64_t>(judge.Teams()) + kTeamsBallEvents), 0);
   const int side = SideOf(judge.Fouler());
-  const int fouled = Call<int32_t>(s, pes_fn_14050F580, judge.Teams(), !side, 0), fouling = Call<int32_t>(s, pes_fn_14050F580, judge.Teams(), side, 0);
+  const int fouled = ManForTheBall(s, judge.Teams(), !side, false), fouling = ManForTheBall(s, judge.Teams(), side, false);
   if (!IsPlayer(fouled)) return false;
   if (!IsPlayer(fouling)) return true;
   const uint8_t ai_state = At<uint8_t>(Call<uint64_t>(s, pes_fn_140A48910, Main(), fouled) + kAiState);
@@ -160,9 +287,7 @@ bool PlaysAdvantage(PesState& s, const Judge& judge) {
 
 uint64_t Match() { return At<uint64_t>(Main() + kMainMatch); }
 uint64_t Ball() { return At<uint64_t>(Main() + kMainBall); }
-uint64_t Team(PesState& s, int side) { return Call<uint64_t>(s, pes_fn_140A48A30, Main(), side); }
 float AttacksTowards(PesState& s, int side) { return At<int8_t>(Team(s, side) + kTeamAttacks); }
-int BallOwner(PesState& s, uint64_t teams) { return Call<int32_t>(s, pes_fn_140A627E0, teams, 0); }
 uint64_t NewestEvent(PesState& s, uint64_t teams) { return Call<uint64_t>(s, pes_fn_140A3E190, At<uint64_t>(teams + kTeamsBallEvents), 0); }
 
 // A foul as the judge keeps it.
@@ -187,7 +312,7 @@ bool HeadsForGoal(PesState& s, int side) {
 
 bool Waits(PesState& s, const Judge& judge, const Foul& foul) {
   const uint64_t teams = At<uint64_t>(judge.Teams()), event = NewestEvent(s, teams);
-  const int side = !foul.Side(), owner = BallOwner(s, teams);
+  const int side = !foul.Side(), owner = ManOnTheBall(s, teams);
   const int man = IsPlayer(owner) ? owner : At<int32_t>(Team(s, side) + kTeamManForTheBall);
   const bool about_to_shoot = IsPlayer(man) && (At<uint8_t>(Call<uint64_t>(s, pes_fn_140A48910, Main(), man) + kAiState) == kAiShoots ||
                                                 At<int32_t>(Call<uint64_t>(s, pes_fn_140A489F0, Main(), man) + kInfoState) == kInfoState25);
@@ -213,7 +338,7 @@ float DistanceTo(Point p, uint64_t man) {
 // Whether the advantage waved on is still one.
 bool StillAnAdvantage(PesState& s, const Judge& judge, const Foul& foul) {
   const uint64_t teams = At<uint64_t>(judge.Teams());
-  const int side = foul.Side(), owner = BallOwner(s, teams);
+  const int side = foul.Side(), owner = ManOnTheBall(s, teams);
   if (IsPlayer(owner) && SideOf(owner) == side) {
     At<uint8_t>(judge.at + kJudgeOthersHaveIt) = 1;
     return false;
@@ -224,7 +349,7 @@ bool StillAnAdvantage(PesState& s, const Judge& judge, const Foul& foul) {
   const uint32_t number = At<uint32_t>(event);
   constexpr uint32_t kLastOfAPlayer = 7;
   if (Call<bool>(s, pes_fn_140A60530, event + kEventPlayer) && At<int32_t>(event + kEventPlayer) == side && number >= 1 && number <= kLastOfAPlayer) return false;
-  const int fouled = Call<int32_t>(s, pes_fn_14050F580, judge.Teams(), !side, 1), fouling = Call<int32_t>(s, pes_fn_14050F580, judge.Teams(), side, 1);
+  const int fouled = ManForTheBall(s, judge.Teams(), !side, true), fouling = ManForTheBall(s, judge.Teams(), side, true);
   if (!IsPlayer(fouled)) return false;
   if (!IsPlayer(fouling) || !LooksAtTheRace(number)) return true;
   const uint64_t him = Call<uint64_t>(s, pes_fn_140A48A10, Main(), fouled), other = Call<uint64_t>(s, pes_fn_140A48A10, Main(), fouling);
@@ -304,7 +429,7 @@ struct Tick {
 
   void Advantage(uint32_t ticks_per_second, bool just_waved_on) {
     const uint64_t teams = At<uint64_t>(judge.Teams()), event = NewestEvent(s, teams);
-    const int owner = BallOwner(s, teams), side = !waved_on.Side();
+    const int owner = ManOnTheBall(s, teams), side = !waved_on.Side();
     constexpr uint32_t kLastPlayed = 5;
     const bool just_played = At<uint32_t>(event) >= 1 && At<uint32_t>(event) <= kLastPlayed && At<uint32_t>(Match() + kMatchFrame) - At<uint32_t>(event + kEventFrame) == 1 &&
                              SideOf(Call<int32_t>(s, pes_fn_140A62EA0, teams, At<uint64_t>(event + kEventPlayer))) == side;
