@@ -66,3 +66,18 @@ Memory fits 8 GB; a 2 GB card is at its limit. **60 fps on such hardware is not 
 4. The keep-picture time after the change; scene objects watched.
 5. A quiet-machine table: day, night, night rain, crowd close-up, entrance, a 4cc stadium (`4cc_30_stadiums.cpk` brings st009), a whole
    match each; three matches in a row for leaks (Godot prints leaked RIDs at exit; not yet counted against a single match).
+
+## Without load (25 December, 11:45, load 1 to 3; merged version with the new stadium materials, rain effects and lamp glow)
+
+One match started from the main menu, stadium 29, night, dry, 1920x1080, vsync off, 15,570 pictures in about two minutes (walk-in and play). ms as
+median / p99 / worst:
+
+| case | picture | GPU | program per logic frame | main scripts | over 6.06 ms |
+|---|---|---|---|---|---|
+| all | 7.2 / 9.5 / 17.2 | 7.1 / 9.3 / 11.7 | 7.3 / 11.8 / 31.5 | 0.3 / 0.6 / 8.2 | 66 % |
+| play | 7.5 / 10.1 / 17.2 | 7.5 / 9.4 / 11.7 | 7.2 / 12.5 / 29.1 | 0.2 / 0.7 / 8.1 | 53 % |
+| close scenes | 7.1 / 8.9 / 15.9 | 7.1 / 8.4 / 10.4 | 7.4 / 11.4 / 31.5 | 0.3 / 0.5 / 8.2 | 72 % |
+
+No picture took longer than 25 ms. The GPU sets the pace: about 139 pictures a second at the median; for 165 it has to lose 1.1 ms at the median and
+3.3 ms at p99. Memory: Godot 2.3 GB, program 0.6 GB, video memory 1.7 GB. From Kick Off to the first picture 13 s. Day, rain and a whole match have
+not been measured without load.
