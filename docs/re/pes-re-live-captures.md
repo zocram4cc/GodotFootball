@@ -61,8 +61,12 @@ tactics opened).
 
 ### Game plan
 
-Every list was opened from the pause. Before a match (from the match page and from Rematch) and at half time: the opening view, the team sheet and
-the preset tactics, and from Rematch also symbols 3 to 5; their lists were not opened again there.
+Captured in depth from the pause: all five symbols, every entry of the preset tactics, every row of the attacking and defensive instructions, two
+of the four lists of the advanced instructions, and of the player settings only the choice of the captain (the takers' pages were not opened).
+At half time: the opening view, the team sheet and the preset tactics. From Rematch: all five symbols, a swap of two men, the player details. From
+the match page: the opening view only.
+
+Not captured at all: camera and system settings opened from the pause (only from the match page), the replay, the quick substitution.
 
 Two halves, one for each team; the player's own side has a row of five symbols:
 
