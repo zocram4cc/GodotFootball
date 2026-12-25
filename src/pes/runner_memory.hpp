@@ -71,7 +71,9 @@ struct Request {
   int32_t gait;                // -1: none asked for
   float speed_kmh;
   uint8_t by_gait;             // the gait counts, not the speed
-  uint8_t unknown_2D[0x43];
+  uint8_t unknown_2D[0x2B];
+  int32_t order;               // what he is about, as motion +0x5D0
+  uint8_t unknown_5C[0x14];
   struct Run {
     int32_t unknown_00;
     float speed_kmh;
@@ -83,7 +85,7 @@ struct Request {
   uint8_t unknown_13C[4];
   Style style;
 };
-static_assert(offsetof(Request, direction_of_bend) == 0x20 && offsetof(Request, by_gait) == 0x2C && offsetof(Request, run) == 0x70 && offsetof(Request, run_before) == 0x84 &&
+static_assert(offsetof(Request, direction_of_bend) == 0x20 && offsetof(Request, by_gait) == 0x2C && offsetof(Request, order) == 0x58 && offsetof(Request, run) == 0x70 && offsetof(Request, run_before) == 0x84 &&
               offsetof(Request, pace) == 0x128 && offsetof(Request, lean_legs) == 0x134 && offsetof(Request, style) == 0x140);
 
 }  // namespace pes::runner
