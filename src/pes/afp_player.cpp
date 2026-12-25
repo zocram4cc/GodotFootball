@@ -81,6 +81,13 @@ void Player::Play(Node& node, const std::string& label, const std::string& in) c
 }
 void Player::Play(const std::string& label, const std::string& in) { Play(*root_, label, in); }
 
+void Player::Stand(const std::string& label) {
+  const auto at = root_->clip->labels.find(label);
+  if (at == root_->clip->labels.end() || at->second >= int(root_->clip->frames.size())) return;
+  Go(*root_, at->second);
+  root_->playing = false;
+}
+
 void Player::Draw(const Node& node, const Matrix& matrix, const Colour& multiply, const Colour& add, std::vector<const std::string*>& path,
                   std::vector<Drawn>& out) const {
   for (const auto& [depth, child] : node.children) {

@@ -28,6 +28,7 @@ class PesMenu : public PesHud {
   // A clip from where the movie has it, stretched along x: how PES widens a selector and fills a gauge.
   void move_clip(const String& film, const String& clip, const Vector2& by, const String& in = "", double stretch = 1);
   void hold_clip(const String& film, const String& clip, const String& in, double part);  // right inside `in`: at this part of its time, as PES's stars
+  void stand_film(const String& film, const String& label);  // stays at this label of the movie's own
   void advance(int frames) override;
   void set_texture(const String& film, const String& clip, const Ref<Texture2D>& texture, const String& in = "");  // in the clip's rectangle; null: none
   Error set_sheet(const String& film, const String& clip, const String& container, const String& in = "");  // the one picture of a container without a movie

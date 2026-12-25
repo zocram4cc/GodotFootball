@@ -8,6 +8,8 @@ const Orders := preload("res://match/hud/pes_plan_orders.gd")
 const Rows := preload("res://match/hud/pes_plan_rows.gd")
 const Men := preload("res://match/hud/pes_plan_men.gd")
 
+const Marks := preload("res://match/hud/pes_plan_marks.gd")
+
 const MOVING := "common/menu/general/gamePlanAnime.bin"
 const EMPTY_PITCH := "concept00gameField"
 const ADVANCED_FILM := "gmPlanAnimeTactics_%s"
@@ -98,7 +100,7 @@ func presets() -> Rows:
 	page.rows = func() -> Array: return [
 		{"label": _text(TEXT_CHANGE), "page": _phases},
 		{"label": _text(TEXT_ATTACK), "page": _styles.bind(true)}, {"label": _text(TEXT_DEFENCE), "page": _styles.bind(false)},
-		{"label": _text(TEXT_ADVANCED), "page": _advanced},
+		{"label": _text(TEXT_ADVANCED), "page": _advanced}, {"label": _text(Marks.TEXT_MARKS), "page": Marks.marks},
 		{"label": _text(TEXT_FLUID), "options": TEXTS_SWITCH.map(_text), "at": int(_preset()["fluid"])}, {"label": _text(TEXT_COPY), "page": _copies}]
 	page.changed.connect(func(row: Dictionary) -> void: _orders().fluid(_plan.side, row["at"] == 1))
 	page.taken.connect(func(row: Dictionary) -> void: _plan.open_page(row["page"].call(), false))

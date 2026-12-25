@@ -90,7 +90,7 @@ Tried from a fresh clone with an empty home directory on 25-12-26, but not on a 
    `--home TEAM --away TEAM` (PES's team numbers) starts a match of two teams without the menus; with a state that holds a match, that one goes on without them.
    `build/apps/pes_match /path/to/state "$PES_EXE" --teams` lists the numbers.
 
-   `Escape` stops the match: statistics, the course of the match (`Page Down`), system settings, back to the menus. After the match the same screens come by
+   `Escape` stops the match: PES's game plan (`V` turns through a fluid formation, `Page Down` to the other team), statistics, the course of the match (`Page Down`), system settings, back to the menus. After the match the same screens come by
    themselves. At half-time they should too, but in the last run PES went on without stopping (docs/re/pes-re-match-report.md, 4). The settings (picture, sound, what the screen shows) are kept in Godot's user folder.
 
    `F1` shows the keys with which two people give the teams' orders (coach mode), `F2` opens the menus for another match, `Space` skips the walk-in, `F3` switches the debug overlay. The scene expects the match program at `build/apps/pes_match`; `--pes-program FILE` names another.

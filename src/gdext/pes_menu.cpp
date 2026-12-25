@@ -52,6 +52,7 @@ void PesMenu::_bind_methods() {
   ClassDB::bind_method(D_METHOD("hold_clip", "film", "clip", "in", "part"), &PesMenu::hold_clip);
   ClassDB::bind_method(D_METHOD("set_texture", "film", "clip", "texture", "in"), &PesMenu::set_texture, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("set_sheet", "film", "clip", "container", "in"), &PesMenu::set_sheet, DEFVAL(""));
+  ClassDB::bind_method(D_METHOD("stand_film", "film", "label"), &PesMenu::stand_film);
   ClassDB::bind_method(D_METHOD("space_lines", "film", "clip", "height"), &PesMenu::space_lines);
   ClassDB::bind_method(D_METHOD("roll_text", "film", "clip", "in"), &PesMenu::roll_text, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("text_width", "text", "font", "scale"), &PesMenu::text_width);
@@ -172,6 +173,10 @@ double PesMenu::text_width(const String& text, int font, double scale) const {
 
 void PesMenu::roll_text(const String& film, const String& clip, const String& in) {
   if (const auto found = films_.find(FromGd(film)); found != films_.end()) found->second.rolling[KeyOf(in, clip)] = {String(), 0};
+}
+
+void PesMenu::stand_film(const String& film, const String& label) {
+  if (Screen* const screen = Find(film)) screen->player->Stand(FromGd(label));
 }
 
 void PesMenu::space_lines(const String& film, const String& clip, double height) {

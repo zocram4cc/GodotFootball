@@ -98,8 +98,10 @@ func fill() -> void:
 		_phase = plan.phase
 	var bench := PlanSide.Beside.BENCH if _with_bench else PlanSide.Beside.NOTHING
 	_frame_men()
+	plan.half().turned_about = _of_other
 	plan.show_side(plan.lists.text(TEXT_SHEET) if _is_sheet else _title.call(), bench, _phase, not _with_bench, _whose())
 	plan.half().framed = {}
+	plan.half().turned_about = false
 	plan.half().rated_at = -1
 	_shade_pitch()
 	_show_hand()
@@ -143,7 +145,8 @@ func _pitch_corner() -> Vector2:
 
 func _hand_place(at: int) -> Vector2:
 	if at < ON_PITCH:
-		return _pitch_corner() + PlanSide.place(_formation(), at) + HAND_ON_PITCH
+		var place := PlanSide.place(_formation(), at)
+		return _pitch_corner() + (PlanSide.turned(place) if _of_other else place) + HAND_ON_PITCH
 	return BENCH_CORNER + Vector2(0, ROW_HEIGHT * (at - ON_PITCH)) + HAND_AT_ROW
 
 # While a man is held the areas of the pitch where he does not play are dark.

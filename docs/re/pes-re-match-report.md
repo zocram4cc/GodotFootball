@@ -50,31 +50,11 @@ Proven on two saved matches, one at half-time and one after the end: all 13 numb
 
 Not here, or different:
 
-- Buttons without a page of ours are left out: game plan, sides, help, replay, camera, highlights. The panel has two of PES's pages, the statistics and the course of the match.
+- Buttons without a page of ours are left out: sides, help, replay, camera, highlights. The panel has two of PES's pages, the statistics and the course of the match.
 - The card beside a booked man's name: the film names `cmnIconPenaltyCard`, which was not found in the containers searched (`parts`, `system`, `general`).
 - Window, full screen, resolution scale and anti-aliasing: PES sets most of this outside the game, so these rows are ours in PES's list. Never tried in a window on a desktop.
 - The music's volume acts on PES's category `DefVol_Menu_Music`; the menus play no music yet.
 
-## 5. The game plan: what PES's screen holds (C); nothing of it is built
+## 5. The game plan
 
-Its opening view, field by field: [pes-re-game-plan.md](pes-re-game-plan.md). Pictures and keys: `pes-re-live-captures.md`.
-
-Films: `general/gamePlan.bin` (47; the page is `gmPlanBase`, with `gmPlanMain` and `gmPlanSubMember` in its places) and `general/gamePlanAnime.bin` (the animated pitch beside an
-instruction). Its states, by the names in the code:
-
-- a main menu of five symbols; preset tactics (`TacticsPlan`), formation at kick-off, with and without the ball (`TacticsFormation`, `TacticsSelectFormation`), attacking and
-  defensive instructions (`TacticsConcept`), advanced instructions with their value and man (`TacticsTeamTactics*`), copying a preset (`TacticsCopy`);
-- player settings: substitution, position (`SelectPositionEdit`, 13 areas), marking (`SelectMark`), takers of set pieces and who joins them (`SelectSetPlay*`), captain;
-- support settings (`SupportSetting`, `EasyAutoMemberSetting`), saving and loading (`DataManage*`), the other side's plan (`PitchEnemy`);
-- on each man: name, position, ability, condition, stamina, card, injury, captain, level; a page of his own (`gmPlanPlayerDetail*`), the team's spirit.
-
-Pictures of the real screens show how these hang together:
-
-- opening view: both teams side by side, each with pitch (portrait, position, rating, name, condition, captain), bench, changes left, formation and seven instructions, the symbols below;
-- presets: formation three times over, attacking (four choices and the support range), defensive (three choices, line and compactness), advanced (two in attack, two in defence),
-  marks, fluid formation, copy; player settings: captain, long and short free kick, second taker, both corners, penalty, who joins the attack;
-- support settings: simple settings, switching presets, automatic level, changes, offside trap and presets; data: save, load, default.
-
-**Next step:** a page `godot/match/hud/pes_game_plan.gd` on `pes_menu_page.gd` that shows the pitch with the eleven and the bench. `PesMatch.coach()` has the men with position,
-stamina and shirt, and the tactics; it lacks each man's place, ability, condition, cards and the captain. The orders of `apps/pes_match_coach.hpp` already change tactics, men and
-places. Then a button for it in `CHOICES` of `pes_match_report.gd` and in `BUTTONS` of `pes_match_menu.gd`.
+Has a page of its own: [pes-re-game-plan.md](pes-re-game-plan.md). Pictures and keys of the real one: `pes-re-live-captures.md`.
