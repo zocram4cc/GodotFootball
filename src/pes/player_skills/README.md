@@ -7,6 +7,10 @@ becomes a skill anybody can have, in the same word, on bits PES leaves unused (4
 |---|---|---|
 | All Out | Usain Bolt | without a task at the ball he may run at his top pace; PES holds everybody else to 93 % of it, and to less when he is tired |
 | Sweeper Keeper | Manuel Neuer | a goalkeeper stands up to 42 m out where others end at 15 to 20; comes for a ball if he is there first at all, without the lead others want; and with 3 s to spare he keeps the ball in play where others clear it up to 3.9 s |
+| Feint Artist | Neymar | two feints become others that PES gives only to him, or to who has its skills 1, 2 and 3 at once |
+
+Not in the skill Feint Artist: the kind 0x9 PES gives Neymar and Marcelo in a third place (`0x1407DDD10`), and Neymar's eight motions from the list of
+special moves. Both hang on lists of single players PES asks in the same functions.
 
 PES's own man keeps what he has: each rule asks "his number, or the skill". With no list given nothing is changed at all.
 
