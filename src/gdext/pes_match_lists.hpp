@@ -19,7 +19,7 @@ class PesMatchLists : public RefCounted {
   Error open(const Ref<PesLibrary>& library);
   TypedArray<Dictionary> balls() const;     // number, name
   TypedArray<Dictionary> stadiums() const;  // number, name
-  TypedArray<Dictionary> leagues() const;   // competition, name, teams
+  TypedArray<Dictionary> leagues() const;   // competition, flag (0: none), name, teams
   String text(int number) const;            // of the menus, by PES's number: the section's above 16 bits
   PackedInt32Array words(int64_t address, int count) const;  // a table of the game's code, by its address there; empty when it holds none
 

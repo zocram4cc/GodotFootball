@@ -18,6 +18,13 @@ class PesMenu : public PesHud {
   // else at its corner in its own size.
   Error add_film_in(const String& host, const String& clip, const String& in, const String& film, const String& container, const String& movie, bool stretched);
   void show_film(const String& film, bool shown);  // with the films in it
+  // A page comes ("frameIn", "returnIn") or goes ("frameOut", "returnOut") as PES moves its pages: by cmnFrameAnime. Gone, it is not shown.
+  void turn_film(const String& film, const String& motion);
+  void move_clip(const String& film, const String& clip, const Vector2& by);  // from where the movie has it: how PES widens a selector
+  void advance(int frames) override;
+  void set_texture(const String& film, const String& clip, const Ref<Texture2D>& texture, const String& in = "");  // in the clip's rectangle; null: none
+  Error set_sheet(const String& film, const String& clip, const String& container, const String& in = "");  // the one picture of a container without a movie
+  double text_width(const String& text, int font, double scale) const;  // on the stage
   // Where a clip's rectangle stands now, on the stage; empty when it does not. For the mouse.
   Rect2 box_of(const String& film, const String& clip, const String& in = "") const;
   void draw_menu(const RID& canvas_item, const Transform2D& stage);
@@ -31,7 +38,13 @@ class PesMenu : public PesHud {
     std::map<std::string, Guest> guests;  // by the clip whose rectangle they stand in
     bool shown = true;
     Size2 size;  // the movie's
+    std::map<std::string, Vector2> moved;  // clips
+    std::unique_ptr<pes::afp::Player> motion;
+    std::string part;  // the clip of cmnFrameAnime that moves it
+    Vector2 off;       // where that has it now, from its place
+    float fade = 1;
   };
+  void Follow(Film& film);
   struct Pen {  // PES cuts what lies between a mask's start and its end to the mask's rectangle: a canvas item of its own does that
     RID parent;
     size_t used = 0;

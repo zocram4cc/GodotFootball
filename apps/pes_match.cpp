@@ -1229,14 +1229,6 @@ void ReadHud(pes::MatchHud& out) {
   }
 }
 
-// The record of `id` in one of PES's tables, which are sorted by id and end with a zero one; 0 when it has none.
-// ponytail: a linear walk, once a man; PES's own search when the men change every frame.
-uint64_t Record(uint64_t table, uint64_t stride, uint32_t id) {
-  for (uint64_t at = table;; at += stride)
-    if (const uint32_t here = At<uint32_t>(at); here == id) return at;
-    else if (here == 0 || here > id) return 0;
-}
-
 // The officials' kit category of a competition, and its tag in the config's name (0x141EA2160; tags at 0x14351E460).
 struct KitCategory { uint32_t key; const char* tag; };
 KitCategory CategoryOf(uint32_t competition) {

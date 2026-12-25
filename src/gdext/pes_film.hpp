@@ -10,6 +10,8 @@
 
 namespace godot {
 
+inline constexpr double kFontUnit = 0.5;  // a text of scale 1 shows half a font pixel's size (measured on the live text nodes, pes-port-MatchHud.md 4)
+
 inline Transform2D T(const pes::afp::Matrix& m) { return Transform2D(m.a, m.b, m.c, m.d, m.tx, m.ty); }
 inline Color C(const pes::afp::Colour& c) { return Color(c.r, c.g, c.b, c.a); }
 

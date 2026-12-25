@@ -4,13 +4,13 @@ extends SceneTree
 const Choice := preload("res://match/hud/pes_match_choice.gd")
 const PROGRAM := "team\t701\tOne\t0:ff0000:00ff00,3:0000ff:ffffff\t80\nteam\t702\tTwo\t0:000000:000000\t65535\nteam\t703\tThree\t\t7\n" \
 		+ "setting\tminutes\t10\nsetting\tlevel\t6\nsetting\tseason\t1\nsetting\tweather\t0\nsetting\tstadium\t29\nsetting\tball\t4\nsetting\thome-condition\t5\n" \
-		+ "stadium\t29\t1\t0\nstadium\t80\t1\t1\nstadium\t7\t0\t0\n"
+		+ "men\t701\t1\t70101 1 - Keeper\t70102 23 0aff Two words\n" + "stadium\t29\t1\t0\nstadium\t80\t1\t1\nstadium\t7\t0\t0\n"
 
 ## Stands in for PesMatchLists: texts are their numbers, tables small ones.
 class Lists:
 	func balls() -> Array: return [{"number": 1, "name": "B1"}, {"number": 4, "name": "B4"}]
 	func stadiums() -> Array: return [{"number": 29, "name": "S29"}, {"number": 80, "name": "S80"}, {"number": 7, "name": "S7"}]
-	func leagues() -> Array: return [{"competition": 9, "name": "L", "teams": PackedInt32Array([701, 702])}, {"competition": 8, "name": "M", "teams": PackedInt32Array([703, 999])}]
+	func leagues() -> Array: return [{"competition": 9, "flag": 236, "name": "L", "teams": PackedInt32Array([701, 702])}, {"competition": 8, "flag": 0, "name": "M", "teams": PackedInt32Array([703, 999])}]
 	func text(number: int) -> String: return "t%x" % number
 	func words(address: int, count: int) -> PackedInt32Array:
 		var out := PackedInt32Array()
@@ -44,6 +44,8 @@ func _initialize() -> void:
 	choice.set_team(0, 701)
 	choice.set_team(1, 703)
 	check(choice.kits(0).map(func(k: Dictionary) -> int: return k["number"]), [0, 3], "a team's kits")
+	check([choice.men(0), choice.captain(0)], [[{"number": 70101, "shirt": 1, "look": "-", "name": "Keeper"}, {"number": 70102, "shirt": 23, "look": "0aff", "name": "Two words"}], 1], "a team's eleven")
+	check(choice.men(1), [], "a team without a line-up on file")
 	check(choice.kits(1).size(), 1, "a team without kits on file still wears its first")
 
 	var order := choice.order()

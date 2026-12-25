@@ -59,6 +59,7 @@ TypedArray<Dictionary> PesMatchLists::leagues() const {
     for (uint32_t team : league.teams) teams.push_back(int32_t(team));
     Dictionary d;
     d["competition"] = league.competition;
+    d["flag"] = league.flag;
     d["name"] = ToGd(league.name);
     d["teams"] = teams;
     out.push_back(d);

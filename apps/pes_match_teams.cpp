@@ -1,8 +1,12 @@
 #include "pes_match_teams.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <numeric>
+#include <unordered_map>
 #include <utility>
 
 namespace {
@@ -64,6 +68,14 @@ uint64_t Kit(uint64_t teams, uint64_t side, uint64_t key, uint32_t number) {
 
 }  // namespace
 
+// The record of `id` in one of PES's tables, which are sorted by id and end with a zero one; 0 when it has none.
+// ponytail: a linear walk, once a man; PES's own search when the men change every frame.
+uint64_t Record(uint64_t table, uint64_t stride, uint32_t id) {
+  for (uint64_t at = table;; at += stride)
+    if (const uint32_t here = At<uint32_t>(at); here == id) return at;
+    else if (here == 0 || here > id) return 0;
+}
+
 std::optional<uint32_t>* Setting(MatchSettings& settings, std::string_view name) {
   for (const SettingName& s : kSettingNames)
     if (name == s.name) return &(settings.*s.value);
@@ -89,6 +101,12 @@ void ListTeams() {
 
 void ListForMenus() {
   constexpr uint64_t kOwnStadium = 0x294, kStadiumNumber = 4;
+  constexpr uint64_t kSquad = 0x14C;                                                                    // of a team: 8 bytes a man, his number the upper 4
+  constexpr uint64_t kShirts = 0x29A;                                                                   // u16 a man
+  constexpr uint64_t kPlayers = 0x30, kPlayerStride = 0x17C, kPlayerName = 0x8;                         // the players 0x1414BC9A0 searches
+  constexpr uint64_t kDatabaseLooks = 0x60, kLooksTable = 0x50910;
+  constexpr uint64_t kFormations = 0xC4CA0C, kFormationCount = 0xD0BCF0, kFormationStride = 0x258, kFormationTeam = 0x04;  // 0x1414BC780
+  constexpr uint64_t kPositions = 0x40, kLineUp = 0x220, kCaptain = 0x251, kEleven = 11;                // the game plan's +0x1E4 and +0x215 (0x140AA9960)
   constexpr uint64_t kStadiums = 0x18378A0, kStadiumCount = 0x183AB68, kStadiumStride = 0xC8;           // the stadiums 0x1414BB3C0 searches
   constexpr uint64_t kRain = 0xC1, kSnow = 0xC2;                                                        // 0x14151D8C0, 0x14151D900
   const uint64_t database = At<uint64_t>(kDatabaseSlot), install = At<uint64_t>(database + kInstall), teams = At<uint64_t>(database + kMatchData) + kTeams;
@@ -103,6 +121,31 @@ void ListForMenus() {
       between = ",";
     }
     std::printf("\t%u\n", At<uint16_t>(record + kOwnStadium));
+  }
+  const uint64_t looks = At<uint64_t>(database + kDatabaseLooks) + kLooksTable;
+  std::unordered_map<uint32_t, uint64_t> formations;
+  for (uint64_t i = 0, record = install + kFormations; i < At<uint32_t>(install + kFormationCount); ++i, record += kFormationStride)
+    formations.emplace(At<uint32_t>(record + kFormationTeam), record);
+  for (uint64_t i = 0, record = install + kTable; i < At<uint32_t>(install + kCount); ++i, record += kTeamStride) {
+    const auto formation = formations.find(At<uint32_t>(record) >> kTeamShift);
+    if (formation == formations.end()) continue;
+    // By position, as PES's match menu lists them. ponytail: it sorts with qsort, which leaves two of one position in an order of its own.
+    std::array<uint8_t, kEleven> places;
+    std::iota(places.begin(), places.end(), uint8_t(0));
+    std::stable_sort(places.begin(), places.end(), [&](uint8_t a, uint8_t b) {
+      return At<uint8_t>(formation->second + kPositions + a) < At<uint8_t>(formation->second + kPositions + b);
+    });
+    const auto in_squad = [&](uint8_t place) { return At<uint8_t>(formation->second + kLineUp + place); };
+    const auto captain = std::find_if(places.begin(), places.end(), [&](uint8_t place) { return in_squad(place) == At<uint8_t>(formation->second + kCaptain); });
+    std::printf("men\t%u\t%d", formation->first, captain == places.end() ? 255 : int(captain - places.begin()));
+    for (const uint8_t place : places) {
+      const uint32_t man = At<uint32_t>(record + kSquad + 8 * uint64_t(in_squad(place)) + 4);
+      std::printf("\t%u %u ", man, At<uint16_t>(record + kShirts + 2 * uint64_t(in_squad(place))));
+      const uint64_t look = Record(looks, pes::kLookBytes, man), player = Record(install + kPlayers, kPlayerStride, man);
+      for (uint64_t byte = 0; look && byte < pes::kLookBytes; ++byte) std::printf("%02x", At<uint8_t>(look + byte));
+      std::printf("%s %s", look ? "" : "-", player ? reinterpret_cast<const char*>(player + kPlayerName) : "");
+    }
+    std::printf("\n");
   }
   for (uint64_t i = 0, record = install + kStadiums; i < At<uint32_t>(install + kStadiumCount); ++i, record += kStadiumStride)
     std::printf("stadium\t%u\t%d\t%d\n", At<uint16_t>(record + kStadiumNumber), At<uint8_t>(record + kRain) != 0, At<uint8_t>(record + kSnow) != 0);
