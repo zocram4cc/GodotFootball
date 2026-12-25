@@ -19,6 +19,7 @@ struct Written {  // memory a function writes for its caller
 // back within the call (a block is zeroed when it is taken, so nobody finds them there). The match goes on with ours.
 void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written,
                    int answer_bytes = 0);
+inline constexpr int kAnswersAFloat = -1;  // instead of answer_bytes: the answer is a float in xmm0
 uint64_t ReplacedDiffer();  // the calls so far that left something else
 #ifdef PES_CHECK
 void HeapTaken(uint64_t at, uint64_t bytes);  // the match's heap tells the check
@@ -39,8 +40,11 @@ inline void HeapGivenBack(uint64_t) {}
 #define PES_REPLACE_ANSWERS(va, ours, bytes, ...) \
   void pes_generated_##va(PesState& s);           \
   void pes_fn_##va(PesState& s) { pes::CheckReplaced(s, #va, pes_generated_##va, ours, {__VA_ARGS__}, bytes); }
+// And for one whose answer is a float.
+#define PES_REPLACE_ANSWERS_A_FLOAT(va, ours, ...) PES_REPLACE_ANSWERS(va, ours, pes::kAnswersAFloat, __VA_ARGS__)
 #else
 #define PES_REPLACE(va, ours, ...) \
   void pes_fn_##va(PesState& s) { ours(s); }
 #define PES_REPLACE_ANSWERS(va, ours, bytes, ...) PES_REPLACE(va, ours)
+#define PES_REPLACE_ANSWERS_A_FLOAT(va, ours, ...) PES_REPLACE(va, ours)
 #endif
