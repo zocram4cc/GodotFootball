@@ -35,6 +35,7 @@ struct HeapUse {
   uint64_t not_its_own = 0;  // a block given back that was taken before the call
 };
 HeapUse* g_heap_use = nullptr;  // of the call that is watched
+bool g_in_theirs = false;       // PES's side of a check runs
 
 void Report() {
   for (const auto& [name, t] : g_tally)
@@ -85,9 +86,8 @@ uint64_t ReplacedDiffer() {
 
 void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written,
                    int answer_bytes) {
-  static bool inside = false;
-  if (inside) return theirs(s);  // called by PES's side of a check
-  inside = true;
+  if (g_in_theirs) return theirs(s);  // called by PES's side of a check
+  g_in_theirs = true;
   Tally& tally = g_tally[name];
   ++tally.calls;
   bool differs = false;
@@ -112,7 +112,7 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   s.mem.wlog = &g_stores;
   const HeapUse their_heap = watched(theirs);
   s.mem.wlog = nullptr;
-  inside = false;  // what ours calls is checked in its turn
+  g_in_theirs = false;  // what ours calls is checked in its turn
   for (size_t n = 0; n < g_stores.size(); ++n) {
     const auto [at, value] = g_stores[n];
     bool expected = at - (rsp - kStackBytes) < kStackBytes + kHomeBytes;
@@ -152,6 +152,10 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
     ++k;
   }
   tally.differ += differs;
+}
+
+void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char*, std::initializer_list<Written>) {
+  g_in_theirs ? theirs(s) : ours(s);
 }
 
 }  // namespace pes
