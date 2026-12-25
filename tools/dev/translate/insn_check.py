@@ -38,7 +38,7 @@ EXTRA_VAS = ["0x14016C140", "0x1422D2470", "0x1422D272C"]
 # Forms left as a stop on purpose: (mnemonic, number of operands): why. A stop is __builtin_trap, never a wrong value.
 LEFT_AS_STOPS = {
     ("vfmaddps", 4): "AMD's FMA4, which hardly any CPU runs, this one not either: nothing to compare with. Only 0x14237F570, in the solver of a stadium's light, holds it,"
-                     " and pes_match sets the library's own switch against it (GEO_DISABLE_FMA4, the byte 0x143AB3170), so its SSE code runs",
+                     " behind PES's CPU test (0x142391570) and the library's own switch, which pes_match sets (GEO_DISABLE_FMA4, the byte 0x143AB3170): its SSE code runs",
 }
 SHIFTS = ("shl", "shr", "sar", "rol", "ror", "rcl", "rcr", "shld", "shrd", "sal")
 FLAGS = ("OF", "SF", "ZF", "CF", "PF")
