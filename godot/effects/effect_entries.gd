@@ -1,9 +1,7 @@
 extends RefCounted
 ## Effect entries of one effect_config.xml (PesEffects.placement) as scene nodes.
 ## Placed: Vignetting (screen overlay), MultiUvScrollScreen (rain screen), RainDemo (rain
-## streaks). Not placed, reported by PesEffects.placement(): LightBillboard (its locator models are
-## not decoded; st002's are 32 zero bytes), LensFlare (layer and scale units not decoded),
-## Halo (scale units not decoded). Positions are Fox space, as the static models are.
+## streaks). The lamps' glow, with places in the world, is lamp_glow.gd's.
 
 const SCREEN_SHADER := "res://effects/screen_rain.gdshader"
 const STREAK_SHADER := "res://effects/rain_streak.gdshader"

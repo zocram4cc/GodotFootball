@@ -12,7 +12,7 @@ namespace godot {
 namespace {
 
 // The types the scene draws (godot/effects/effect_entries.gd build_entries).
-constexpr std::string_view kDrawn[] = {"Vignetting", "MultiUvScrollScreen", "RainDemo"};
+constexpr std::string_view kDrawn[] = {"Vignetting", "MultiUvScrollScreen", "RainDemo", "LightBillboard", "Halo", "LensFlare"};
 
 bool Drawn(const std::string& type) {
   for (std::string_view d : kDrawn)
@@ -50,6 +50,19 @@ Dictionary SettingEntry(const pes::EffectSetting& s) {
   return d;
 }
 
+// Four floats a lamp for the instances' custom data (axis, picture), and as many for its place and scale.
+Dictionary LampEntry(const std::vector<pes::LampLocator>& lamps) {
+  PackedVector4Array places, axes;
+  for (const pes::LampLocator& l : lamps) {
+    places.push_back(Vector4(l.position[0], l.position[1], l.position[2], l.scale));
+    axes.push_back(Vector4(l.axis[0], l.axis[1], l.axis[2], l.picture));
+  }
+  Dictionary d;
+  d["places"] = places;
+  d["axes"] = axes;
+  return d;
+}
+
 }  // namespace
 
 void PesEffects::_bind_methods() {
@@ -63,7 +76,8 @@ Dictionary PesEffects::placement(const Ref<PesLibrary>& library, int stadium_id,
     return {};
   }
   std::string err;
-  auto cfg = pes::LoadEffectConfig(library->vfs(), stadium_id, time_zone != 0, weather != 0, &err);
+  pes::LampFiles lamps;
+  auto cfg = pes::LoadEffectConfig(library->vfs(), stadium_id, time_zone != 0, weather != 0, &err, &lamps);
   if (!cfg) {
     UtilityFunctions::push_error("PesEffects: ", err.c_str());
     return {};
@@ -79,6 +93,7 @@ Dictionary PesEffects::placement(const Ref<PesLibrary>& library, int stadium_id,
       Dictionary entry;
       entry["type"] = ToGd(c.type);
       entry["setting"] = SettingEntry(*setting);
+      if (const pes::EffectParam* path = setting->Find("locatorPath")) entry["lamps"] = LampEntry(lamps[path->text]);
       placed.push_back(entry);
     }
   }
