@@ -14,6 +14,7 @@
 
 #include "pes_dispatch.hpp"
 #include "pes_state.hpp"
+#include "pes/lighting.hpp"
 
 uint64_t pes_native_block(PesState&, uint64_t bytes, uint64_t align);
 
@@ -82,7 +83,24 @@ void Unlock(PesState&) {}
 
 PesFn LightService(uint64_t va) { return !g_s ? nullptr : va == 0x14167E480 ? Lock : va == 0x14167E6B0 ? Unlock : nullptr; }
 
-void SolveLight(PesState& state, const std::string& dir) {
+StadiumDay DayOf(const pes::PesVfs& vfs, int stadium) {
+  StadiumDay day;
+  std::string error;
+  const auto rig = pes::LoadLightRig(vfs, stadium, false, &error);
+  const auto sky = pes::LoadAtsh(vfs, stadium, false, &error);
+  if (!rig || !sky) return day;
+  const pes::TimeSpanSettings& span = rig->SpanForDayNight(false, 0);
+  const pes::LightSettings& s = span.settings;
+  const int hour = s.overrideDateTime ? s.dateTimeHour : span.startHour, minute = s.overrideDateTime ? s.dateTimeMinute : span.startMinute;
+  day.to_sun = pes::KeyLightToDirection(rig->atmosphere, hour, minute);
+  day.sun = pes::SunColour(s, &*sky, false, hour, minute);
+  day.sky = pes::AtshSkySh(*sky, false, hour, minute);
+  const double scale = rig->atmosphere.daySkyAmbientScale * rig->atmosphere.skyLightLuminanceScale;
+  for (auto& c : day.sky) c = {c.x * scale, c.y * scale, c.z * scale};
+  return day;
+}
+
+void SolveLight(PesState& state, const std::string& dir, const StadiumDay& day) {
   g_s = &state;
   const FloatMode entered;
   std::fprintf(stderr, "LIGHT entered with MXCSR %#x, x87 %#x\n", entered.sse, entered.x87);
@@ -112,9 +130,13 @@ void SolveLight(PesState& state, const std::string& dir) {
   g_pitch = w * 4, g_texture[0] = Block(w * h * 4), g_texture[1] = Block(w * h * 4);
   const uint64_t light = Block(0x40), lights = Block(8), visible = Block(8);
   Put<uint32_t>(light, 2);
-  // PES's own record of the sun and its sky cube at 17:30, out of the captured match
-  const uint64_t sun = At<uint64_t>(0x262B1CE0 + 0x90), env = At<uint64_t>(0x27F64980 + 0x18);
-  std::memcpy(reinterpret_cast<void*>(light + 0x10), reinterpret_cast<const void*>(sun + 0x10), 0x20);
+  const auto put3 = [](uint64_t at, const pes::Vec3& v, float w) { Put(at, float(v.x)), Put(at + 4, float(v.y)), Put(at + 8, float(v.z)), Put(at + 12, w); };
+  put3(light + 0x10, {-day.to_sun.x, -day.to_sun.y, -day.to_sun.z}, 1), put3(light + 0x20, day.sun, 1);
+  // The sky as PES gives it: its nine coefficients, turned into a cube of 2 x 2 texels a side.
+  const uint64_t sky = Block(0x40), sky_rows = Block(9 * 16), made = Block(8);
+  for (size_t i = 0; i < day.sky.size(); ++i) put3(sky_rows + 16 * i, day.sky[i], 0);
+  Call(0x14178F3F0, {sky}), Call(0x14178FA70, {sky, made, 2, 0}), Call(0x14178F4F0, {sky, sky_rows, 1});
+  const uint64_t env = At<uint64_t>(sky + 0x18);
   Put(lights, light);
   std::vector<uint64_t> sets;
   for (int i = 0;; ++i) {
@@ -137,10 +159,26 @@ void SolveLight(PesState& state, const std::string& dir) {
   for (uint64_t set : sets) Call(0x14178F290, {set, inputs, 1, env});
   say("probes");
   Dump(dir + "/out_irr.bin", g_texture[0], w * h * 4), Dump(dir + "/out_dir.bin", g_texture[1], w * h * 4);
-  std::ofstream out(dir + "/out_probes.bin", std::ios::binary);
-  for (uint64_t set : sets) {
-    const uint64_t core = At<uint64_t>(set + 0x20);
-    out.write(reinterpret_cast<const char*>(core), 0x110), out.write(reinterpret_cast<const char*>(At<uint64_t>(set + 0x30)), At<uint32_t>(set + 0x38));
-  }
+  // What is no stand takes its light from the probes, through PES's own five 3D textures (docs/re/pes-re-stadium-light.md).
+  constexpr uint64_t kGrid = 64, kLevels = 7, kAtlas = 96, kGridBytes = kGrid * kGrid * kGrid * kLevels * 4, kAtlasTexels = kAtlas * kAtlas * kAtlas;
+  const uint64_t manager = Block(0x120), textures = Block(0x40), scratch = Block(0x100), grid = Block(kGridBytes);
+  for (uint64_t c = 0; c < 3; ++c) Put(textures + 8 * c, Block(kAtlasTexels * 8));  // RGBA half: the light, and which way it comes from
+  Put<uint32_t>(textures + 0x18, kAtlas * 8), Put<uint32_t>(textures + 0x1C, kAtlas * kAtlas * 8);
+  Put(textures + 0x20, Block(kAtlasTexels * 2)), Put<uint32_t>(textures + 0x28, kAtlas * 2), Put<uint32_t>(textures + 0x2C, kAtlas * kAtlas * 2);
+  Put(textures + 0x30, grid), Put<uint32_t>(textures + 0x38, kGrid * 4), Put<uint32_t>(textures + 0x3C, kGrid * kGrid * 4);
+  Call(0x14238FB90, {manager}), Call(0x142390090, {manager, scratch, textures});
+  for (uint64_t set : sets) Call(0x14238FD40, {manager, At<uint64_t>(set + 0x20), At<uint64_t>(set + 0x30)});
+  say("probe sets in the textures");
+  const uint64_t middle = Block(16), changed = Block(0x40), origin = Block(16);  // PES follows the camera; the pitch's middle serves the whole stadium
+  Call(0x14238FEB0, {manager}), Call(0x142390480, {manager, middle});
+  for (uint64_t set : sets) Call(0x1423904B0, {manager, At<uint64_t>(set + 0x20), 0, 1, changed});
+  Call(0x142379CB0, {origin, At<uint64_t>(manager + 0x58)}), Call(0x142379D40, {At<uint64_t>(manager + 0x58)});
+  float voxel;
+  std::memcpy(&voxel, g_s->xmm[0], sizeof voxel);
+  std::fprintf(stderr, "LIGHT voxel %g m, grid from %d %d %d\n", double(voxel), At<int>(origin), At<int>(origin + 4), At<int>(origin + 8));
+  Dump(dir + "/probe_grid.bin", grid, kGridBytes);
+  const char* const names[] = {"r", "g", "b"};
+  for (uint64_t c = 0; c < 3; ++c) Dump(dir + "/probe_" + names[c] + ".bin", At<uint64_t>(textures + 8 * c), kAtlasTexels * 8);
+  Dump(dir + "/probe_open.bin", At<uint64_t>(textures + 0x20), kAtlasTexels * 2);
   g_s = nullptr;
 }

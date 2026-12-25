@@ -34,7 +34,7 @@ add_library(pesfmt STATIC
   src/pes/strcode.cpp src/pes/cpk.cpp src/pes/fpk.cpp src/pes/vfs.cpp src/pes/usm.cpp src/pes/ask.cpp src/pes/skl.cpp
   src/pes/ftex.cpp src/pes/fmdl.cpp src/pes/pack_rules.cpp src/pes/mtar.cpp src/pes/gani.cpp src/pes/clips.cpp
   src/pes/fdc.cpp
-  src/pes/anim_names.cpp src/pes/uniform.cpp src/pes/editsave.cpp src/pes/exe.cpp src/pes/handseq.cpp src/pes/marking.cpp src/pes/fox2.cpp src/pes/stadium.cpp src/pes/lighting.cpp src/pes/effects.cpp src/pes/afp.cpp src/pes/audience.cpp src/pes/sound_bank.cpp src/pes/sound_places.cpp src/pes/match_lists.cpp)
+  src/pes/anim_names.cpp src/pes/uniform.cpp src/pes/editsave.cpp src/pes/exe.cpp src/pes/handseq.cpp src/pes/marking.cpp src/pes/fox2.cpp src/pes/stadium.cpp src/pes/stadium_light.cpp src/pes/lighting.cpp src/pes/effects.cpp src/pes/afp.cpp src/pes/audience.cpp src/pes/sound_bank.cpp src/pes/sound_places.cpp src/pes/match_lists.cpp)
 target_include_directories(pesfmt PUBLIC src)
 target_link_libraries(pesfmt PUBLIC ZLIB::ZLIB)
 
@@ -77,7 +77,7 @@ if(_pes_frame_layer)
   # No check run has proven these: PES's own stay in pes_match.
   set(_pes_by_hand_unproven)
   set(_pes_by_hand src/pes/stamina/stamina.cpp src/pes/stamina/pes_adapter.cpp src/pes/ball_flight/flight.cpp src/pes/ball_flight/ground.cpp src/pes/ball_flight/track.cpp src/pes/ball_flight/pes_adapter.cpp
-      src/pes/dive/dive.cpp src/pes/dive/pes_adapter.cpp src/pes/foul/foul.cpp src/pes/foul/pes_adapter.cpp src/pes/offside/offside.cpp src/pes/offside/pes_adapter.cpp src/pes/referee/advantage.cpp src/pes/referee/pes_adapter.cpp src/pes/restart/restart.cpp src/pes/restart/pes_adapter.cpp
+      src/pes/dive/dive.cpp src/pes/dive/pes_adapter.cpp src/pes/foul/foul.cpp src/pes/foul/pes_adapter.cpp src/pes/goal/goal.cpp src/pes/goal/pes_adapter.cpp src/pes/offside/line.cpp src/pes/offside/offside.cpp src/pes/offside/pes_adapter.cpp src/pes/referee/advantage.cpp src/pes/referee/pes_adapter.cpp src/pes/restart/restart.cpp src/pes/restart/pes_adapter.cpp
       src/pes/guarded/constants.cpp src/pes/guarded/guarded.cpp src/pes/guarded/match_env.cpp src/pes/guarded/match_objects.cpp src/pes/guarded/physics.cpp src/pes/guarded/sound.cpp src/pes/guarded/registry.cpp src/pes/guarded/scene_settings.cpp src/pes/guarded/stadium.cpp)
   set_source_files_properties(${_pes_by_hand} ${_pes_by_hand_unproven} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
   add_executable(pes_match apps/pes_match.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_jobs.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_teams.cpp src/pes/vfs.cpp src/pes/cpk.cpp src/pes/sound_bank.cpp
@@ -103,7 +103,7 @@ endif()
 # pes_match_emulate: what the layer lacks runs in a CPU emulator, and PES_FOUND names the file its addresses go to. Needs unicorn (pip install
 # unicorn for GF_DIFF_PYTHON, or the system's package); without it there is no such target.
 # pes_match_check: every function written by hand runs beside PES's on the same state, and what they leave is compared.
-if(TARGET pes_layer)
+if(_pes_frame_layer)
   get_target_property(_sources pes_match SOURCES)
   get_target_property(_link_options pes_match LINK_OPTIONS)
   add_executable(pes_match_check EXCLUDE_FROM_ALL ${_sources} ${_pes_by_hand_unproven} src/pes/pes_check.cpp)
@@ -116,7 +116,7 @@ if(TARGET pes_layer)
   find_path(UNICORN_INCLUDE_DIR unicorn/unicorn.h HINTS ${_unicorn}/include)
   find_library(UNICORN_LIBRARY NAMES libunicorn.a unicorn HINTS ${_unicorn}/lib)
   if(UNICORN_INCLUDE_DIR AND UNICORN_LIBRARY)
-    add_executable(pes_match_emulate EXCLUDE_FROM_ALL ${_sources} apps/pes_match_emulate.cpp apps/pes_match_light.cpp)
+    add_executable(pes_match_emulate EXCLUDE_FROM_ALL ${_sources} apps/pes_match_emulate.cpp apps/pes_match_light.cpp src/pes/lighting.cpp src/pes/fox2.cpp src/pes/fpk.cpp src/pes/strcode.cpp)
     target_compile_definitions(pes_match_emulate PRIVATE PES_EMULATE)
     target_include_directories(pes_match_emulate PRIVATE ${UNICORN_INCLUDE_DIR})
     target_link_options(pes_match_emulate PRIVATE ${_link_options})
@@ -128,7 +128,10 @@ if(TARGET pes_layer)
   target_compile_definitions(pes_ball_flight_check PRIVATE PES_CHECK)
   foreach(_program pes_match_check ${_pes_match_emulate} pes_ball_flight_check)
     target_include_directories(${_program} PRIVATE src src/pes/translated ${CMAKE_BINARY_DIR}/commit)
-    add_dependencies(${_program} build_commit pes_layer)
+    add_dependencies(${_program} build_commit)
+    if(TARGET pes_layer)
+      add_dependencies(${_program} pes_layer)
+    endif()
     target_link_libraries(${_program} PRIVATE ${_pes_frame_layer})
     set_target_properties(${_program} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
   endforeach()

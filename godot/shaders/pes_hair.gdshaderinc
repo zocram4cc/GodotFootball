@@ -83,5 +83,5 @@ void fragment() {
 	float spec = cube * AlbedoCubeScale.x * srm.r * SpecularCubeScale.x;
 	SPECULAR = pes_specular(spec);
 	BACKLIGHT = vec3(round(texture(Translucent_Tex_LIN, UV).g * 63.0) / 63.0, spec, 0.0);
-	IRRADIANCE = pes_sky_light(n, INV_VIEW_MATRIX);
+	IRRADIANCE = pes_sky_light(n, INV_VIEW_MATRIX, VERTEX);
 }

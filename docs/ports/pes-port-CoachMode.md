@@ -63,7 +63,10 @@ when no change is left (read, not seen). Nobody sees that menu here: it is close
 - Sent off, changes left: a man for the field makes way for the reserve keeper (`0x140523A10`, `0x140523210`). No reserve keeper: no change.
 - No change made: the game plan opens and is closed (`0x140444220`, only while the side has more than 7 men), the keeper is off, and two frames later one of the men on the pitch has the keeper's position (`0x140447B50`).
 - A second yellow sends the man off. A side with 6 men: three frames after the fifth has gone the match is over (period 10, stop reason 2), and the
-  after-match scenes follow; with 7 it goes on. The score stays what it was (seen 0:1 and 1:1); PES's 3-0 for it (pes-re-missing-systems.md 2.13) is OPEN.
+  after-match scenes follow; with 7 it goes on. The score stays what it was (seen 0:1 and 1:1); The 3-0: the match decides it (`0x140447B50`)
+  and keeps it apart from the goals: `MI+0x14D0` the short side (2: none), `+0x14D4` 1 or 2, `+0x14D8` the two scores, here 0 and 3 (C, seen by marking the bytes and
+  searching the memory). Only PES's after-match menu shows it: `menu::MatchStatsMenuRegularContent` (`0x1404EF310`, `0x1404E8040`) writes these two into `score_home`,
+  `score_away` when a side is short (C, read; the same function holds the `--:--` of the clock). That menu does not run here, so our picture ends with the played score.
 
 It takes 5 frames, any time in play, and counts at once; there is no need to wait for a stoppage. At a break PES does the same with 0x105001C and 0x105001E.
 An edit that writes what is there already leaves every man and the ball of the next 2,800 frames as they were.
@@ -101,6 +104,8 @@ The program computes ahead of the picture as far as the pipe holds, so an order 
 
 Two orders are for the match: `leave` ends it (`0x1050005`, the menus' word; PES then stands without a match) and `match HOME AWAY` loads the next one
 after that, or at once when there is none. They wait while a match is loading.
+After full time PES shows the match's replays (about 6,900 frames after five goals), then waits in its menu (owner state 0x13, step 2) until somebody leaves; with
+`--one-match` the program leaves there by itself, without it the match stands until `leave` or `match` comes.
 
 **Why a change can wait long (24-12-26).** PES asks at a stoppage whether changes are due (`0x140482210`); it answers yes only for some of them. C, read in the
 instructions, words of the match's record: restart `+0x1554`, reason `+0x1574`, foul kind `+0x1588`.

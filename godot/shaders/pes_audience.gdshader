@@ -88,6 +88,6 @@ void fragment() {
 	ROUGHNESS = pes_f(srm.g);
 	SPECULAR = pes_specular(srm.r);
 	BACKLIGHT = vec3(floor(srm.b * 63.0 + 0.5) / 63.0, srm.r, 0.0);
-	IRRADIANCE = pes_sky_light(nw, INV_VIEW_MATRIX);
+	IRRADIANCE = pes_sky_light(nw, INV_VIEW_MATRIX, VERTEX);
 	NORMAL_MAP = n * 0.5 + 0.5;
 }
