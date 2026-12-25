@@ -162,32 +162,34 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   add_child(moon);
 
   // Floodlights (§4.2): temperature, ranges, cone and falloff from the file; visibility from the span's proxy groups. PES's light at a distance d
-  // (SSLighting_Spot, SSLighting_Point): 1/d^2 - d^2/R^4, no exponent; Godot's is (1 - (d/R)^4)^2 d^-n, so n = 2. The cone falls as
-  // ((cos - cos of the rim) / (1 - cos of the rim))^attenuationExponent, Godot's as 1 - (1 - that)^m: the same in the middle of the cone.
-  constexpr float kFalloff = 2.0f;
+  // (SSLighting_Spot, SSLighting_Point): 1/d^2 - d^2/R^4, no exponent; Godot's is (1 - (d/r)^4)^2 d^-n, so n = 2 and r^4 = 2 R^4: within 0.06 of
+  // PES's to 0.7 R, where the old r = R was a quarter too dark.
+  constexpr float kFalloff = 2.0f, kRange = 1.1892071f;
   for (const pes::RigLight& l : rig->lights) {
     if (!l.enable) continue;
     Light3D* node = nullptr;
     if (l.spot) {
       SpotLight3D* spot = memnew(SpotLight3D);
-      spot->set("spot_range", float(l.outerRange));
-      spot->set("spot_angle", float(l.umbraAngle) / 2.0f);
+      const pes::LampCone cone = pes::FitCone(l);
+      spot->set("spot_range", float(l.outerRange) * kRange);
+      spot->set("spot_angle", float(cone.halfAngle));
       spot->set("spot_attenuation", kFalloff);
-      spot->set("spot_angle_attenuation", -std::log2(1.0f - std::pow(0.5f, std::max(float(l.attenuationExponent), 0.1f))));
+      spot->set("spot_angle_attenuation", float(cone.exponent));
       spot->set_transform(Transform3D(SpotBasis(ToGd(l.transform.rotation)),
                                       ToGd(l.transform.translation)));
       node = spot;
     } else {
       OmniLight3D* omni = memnew(OmniLight3D);
-      omni->set("omni_range", float(l.outerRange));
+      omni->set("omni_range", float(l.outerRange) * kRange);
       omni->set("omni_attenuation", kFalloff);
       node = omni;
     }
     node->set_name(String(l.name.c_str()));
-    // PES divides a spot's lumens by pi and a point's by 4 pi^2 (0x14168DA20, 0x14168DC70, 0x1417188B0); Godot by pi and by 4 pi.
-    node->set("light_intensity_lumens", float(l.lumen * l.powerScale / (l.spot ? 1.0 : std::numbers::pi)));
-    node->set_color(Color(float(l.color.x), float(l.color.y), float(l.color.z)));
-    node->set_temperature(float(l.temperature));
+    // Godot divides a spot's lumens by pi and a point's by 4 pi, and decodes the colour from sRGB.
+    const pes::Vec3 light = pes::LampLight(l);
+    const float brightest = std::max({float(light.x), float(light.y), float(light.z), 1e-6f});
+    node->set("light_intensity_lumens", brightest * float((l.spot ? 1.0 : 4.0) * std::numbers::pi));
+    node->set_color(Color(light.x / brightest, light.y / brightest, light.z / brightest).linear_to_srgb());
     node->set_param(Light3D::PARAM_SPECULAR, l.hasSpecular ? 1.0f : 0.0f);
     node->set_param(Light3D::PARAM_SIZE, float(l.lightSize));
     node->set_shadow(l.castShadow);

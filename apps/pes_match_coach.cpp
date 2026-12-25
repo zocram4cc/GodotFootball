@@ -109,10 +109,12 @@ int NumberOf(const Word* from, const Word* to, const std::string& name) {
 }
 
 std::optional<NextMatch> g_next_match;
-bool g_skip = false;
+bool g_skip = false, g_continue = false, g_breaks_wait = false;
 
 bool Take(const std::string& text) {
   if (text == "skip") return g_skip = true;
+  if (text == "continue") return g_continue = true;
+  if (text == "breaks wait") return g_breaks_wait = true;
   if (text == "leave") return g_next_match = NextMatch{}, true;
   if (std::istringstream words(text); std::string(text, 0, 6) == "match ") {
     NextMatch next;
@@ -341,6 +343,8 @@ void ReadCoachBoard(pes::MatchCoach (&out)[2]) {
   }
 }
 
+bool AskedContinue() { return std::exchange(g_continue, false); }
+bool BreaksWait() { return g_breaks_wait; }
 bool AskedSkip() { return std::exchange(g_skip, false); }
 
 std::optional<NextMatch> AskedMatch() { return std::exchange(g_next_match, std::nullopt); }

@@ -62,6 +62,11 @@ var _hud_added := false
 var _menu: Object  # PES's menus before a match; null when they cannot be shown
 var _in_menu := false  # PES's match stands still meanwhile
 var _filming := OS.has_feature("movie")
+var _report := preload("res://match/hud/pes_match_report.gd").new()  # PES's screens at a break and after the match
+var _settings := preload("res://match/hud/pes_system_settings.gd").new()
+var turf_on := true
+var _break_answered := false  # PES takes some frames to go on
+var _order := ""  # of the menus; none when the match came from the command line, which nobody need watch
 var _curtain := CanvasLayer.new()  # black until the first match stands
 var _loading := false  # PES loads the ordered match and sends no pictures; the scene does not wait for one
 var _old_gone := true  # the match before it has left PES's frames
@@ -101,6 +106,11 @@ func _ready() -> void:
 	pes_match = PesMatch.new()
 	_add_curtain()
 	_sound.start(self)
+	add_child(_settings)
+	if _settings.setup(library, self) != OK:
+		push_error("PES's list of settings did not load")
+	_settings.sounded.connect(_sound.menu_sound)
+	_settings.apply_all()
 	if _add_menu() == NO_MATCH_IN_STATE and not args.has("home"):
 		if _menu == null:
 			get_tree().quit(1)
@@ -123,6 +133,7 @@ func _ready() -> void:
 	ball = Node3D.new()
 	add_child(ball)
 	_build_ball()
+	_add_pages()
 	var overlay := preload("res://match/hud/pes_debug_overlay.gd").new()
 	add_child(overlay)
 	overlay.setup(pes_match, args.has("debug"))
@@ -132,6 +143,17 @@ func _ready() -> void:
 	_add_kept_picture()
 	_show_frame(0.0)
 	set_process(true)
+
+# PES's pages over a match that stands still.
+func _add_pages() -> void:
+	var team_name := func(side: int) -> String: return _menu.team_name(_team(side)) if _menu else pes_match.hud()["sides"][side]["team"]
+	add_child(_report)
+	if _report.setup(library, pes_match, _team, team_name) != OK:
+		push_error("PES's pages over a match did not load")
+	_report.sounded.connect(_sound.menu_sound)
+	_report.chosen.connect(_leave_report)
+	_settings.left.connect(_report.come_back)
+	_settings.apply_all()
 
 func _add_curtain() -> void:
 	var black := ColorRect.new()
@@ -156,6 +178,8 @@ func _add_menu() -> int:
 	_menu = preload("res://match/hud/pes_match_menu.gd").new()
 	add_child(_menu)
 	_menu.sounded.connect(_sound.menu_sound)
+	_menu.system_asked.connect(_settings.open)
+	_settings.left.connect(_menu.come_back)
 	var err: Error = _menu.setup(library, listed[0])
 	if err != OK:
 		push_error("PES's menus did not load: %s" % error_string(err))
@@ -165,6 +189,7 @@ func _add_menu() -> int:
 
 # "match HOME AWAY NAME VALUE ...": should the program stop, it starts over with these.
 func _take_order(order: String) -> void:
+	_order = order
 	var words := order.split(" ")
 	args["home"] = words[1]
 	args["away"] = words[2]
@@ -173,6 +198,7 @@ func _take_order(order: String) -> void:
 
 func _play_next(order: String) -> void:
 	_take_order(order)
+	pes_match.order("breaks wait")
 	pes_match.order(order)
 	_loading = true
 	_old_gone = false
@@ -180,14 +206,39 @@ func _play_next(order: String) -> void:
 	_stadium_for = []  # it is built anew, and lit: the menus' men have a light of their own
 	_run_match(true)
 
-func _run_match(on: bool) -> void:
+# seen: its picture stays while it stands still.
+func _run_match(on: bool, seen := false) -> void:
 	_in_menu = not on
-	get_viewport().disable_3d = not on
+	get_viewport().disable_3d = not on and not seen
 	_sound.pause(not on)
+	if _hud:
+		_hud.visible = on
 
 func _open_menu() -> void:
 	_run_match(false)
-	_menu.open(_team(0), _team(SIDE), not pes_match.over())
+	_menu.open(_team(0), _team(1), not pes_match.over())
+
+func _open_pause() -> void:
+	_run_match(false, true)
+	_report.open(_report.Kind.PAUSE)
+
+func _leave_report(what: int) -> void:
+	match what:
+		_report.What.SYSTEM: _settings.open()
+		_report.What.GO_ON:
+			if _in_menu:
+				_run_match(true)
+			else:
+				pes_match.order("continue")
+				_break_answered = true
+			_report.close()
+		_report.What.REMATCH:
+			_report.close()
+			_play_next(_order if _order else "match %d %d" % [_team(0), _team(1)])
+		_:
+			_report.close()
+			_run_match(false)
+			_menu.open(_team(0), _team(1))
 
 func _leave_menu() -> void:
 	_run_match(true)
@@ -199,25 +250,53 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if key.physical_keycode == KEY_SPACE:
 		pes_match.order("skip")
-	elif key.physical_keycode == KEY_F2 and _menu and not _in_menu and not _loading:
+	elif _in_menu or _loading or _report.is_up():
+		return
+	elif key.physical_keycode == KEY_ESCAPE and _team(0) != 0:
+		_open_pause()
+	elif key.physical_keycode == KEY_F2 and _menu:
 		_open_menu()
 
-func _team(man: int) -> int:
-	return pes_match.man_id(man) / TEAM_ID_FACTOR
+# --- what the player's settings are for (pes_system_settings.gd)
+
+func set_volume(categories: Array, level: float) -> void:
+	_sound.set_volume(categories, level)
+
+func show_hud_parts(parts: Array, on: bool) -> void:
+	for part: String in parts if _hud else []:
+		if on:
+			_hud.hidden.erase(part)
+		else:
+			_hud.hidden[part] = true
+
+func show_obscurance(on: bool) -> void:
+	for effect: CompositorEffect in $Camera3D.compositor.compositor_effects:
+		if effect is PesSsaoEffect:
+			effect.enabled = on
+
+func show_shadows(_on: bool) -> void:
+	if _stadium_for:
+		_setup_lighting()
+
+func show_turf(on: bool) -> void:
+	turf_on = on
+
+func _team(side: int) -> int:
+	return pes_match.man_id(side * SIDE) / TEAM_ID_FACTOR
 
 # The stadium, its boards and the crowd follow the match PES plays: where, whose home, in which colours.
 func _surroundings() -> Array:
-	return [_stadium_id(), pes_match.night(), pes_match.weather(), pes_match.season(), _team(0), _team(SIDE), _crowd_colours()]
+	return [_stadium_id(), pes_match.night(), pes_match.weather(), pes_match.season(), _team(0), _team(1), _crowd_colours()]
 
 func _build_surroundings() -> void:
-	if _team(0) == 0 or _team(SIDE) == 0:  # no match, or PES still sets its men up
+	if _team(0) == 0 or _team(1) == 0:  # no match, or PES still sets its men up
 		_old_gone = true
 		return
 	if not _old_gone or _surroundings() == _stadium_for:
 		return
 	_stadium_for = _surroundings()
 	args["home-team"] = _team(0)
-	args["away-team"] = _team(SIDE)
+	args["away-team"] = _team(1)
 	_loading = false
 	for part in _stadium_parts:
 		remove_child(part)
@@ -266,6 +345,8 @@ func _start_match() -> bool:
 		if args.has(option):
 			options.append_array(["--" + option, str(args[option])])
 	if pes_match.start(library, _program(), args["pes-state"], _image(), options) == OK:
+		if _order:
+			pes_match.order("breaks wait")
 		return true
 	push_error("PES's match did not start")
 	return false
@@ -300,9 +381,13 @@ func _process(delta: float) -> void:
 		_add_hud()
 	if _curtain.visible and not _stadium_for.is_empty() and _men_stand():
 		_curtain.visible = false
-	if pes_match.over() and _menu and not _loading:
-		_open_menu()
-		return
+	var waits: bool = (pes_match.at_break() or pes_match.over()) and not _loading
+	_break_answered = _break_answered and waits
+	if waits != (_report.is_up() or _break_answered):
+		if waits:
+			_report.open(_report.Kind.RESULT if pes_match.over() else _report.Kind.BREAK)
+		else:
+			_report.close()
 	_build_surroundings()
 	_build_ball()
 	_show_frame(_accumulator / TICK_S)
@@ -551,6 +636,9 @@ func _set_fixed_camera() -> void:
 
 func _setup_lighting() -> void:
 	$PesLighting.setup(library, _stadium_id(), pes_match.weather(), pes_match.night(), pes_match.season(), int(args.get("hour", -1)), int(args.get("minute", 0)))
+	if not _settings.on("shadows"):
+		for light: Light3D in $PesLighting.find_children("*", "Light3D", true, false):
+			light.shadow_enabled = false
 
 # The match's own ball; another match may bring another.
 func _build_ball() -> void:
