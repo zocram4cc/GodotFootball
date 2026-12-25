@@ -199,15 +199,15 @@ def readme():
         per.setdefault(MAP[n]['file'],[]).append(n)
     fam={'positionCK':('positionCK, positionCK_4_1 .. _6_3 (10 objects)',10),'positionNone':('positionNone, positionPK_2 .. _5 (5 objects)',5),'blockDebug':('blockDebug, blockDebug01 .. 20 (21 objects)',21),'demoarea_st000':('demoarea_* (83 objects)',83),'tutorialNone':('tutorialNone and the 26 of constant_tutorialConsole',27)}
     for fl,ns in per.items():
-        L+=['','### %s'%fl,'','| object | fields | with a reader | live | switched off | no reader | not explained yet | page | older docs |','|---|---|---|---|---|---|---|---|---|']
+        L+=['','### %s'%fl,'','| object | fields | with a reader | live | no effect | no reader | not explained yet | page | older docs |','|---|---|---|---|---|---|---|---|---|']
         for n in ns:
             if re.match(r'positionCK_|positionPK_',n): continue
             F=R[n]; G_=collections.OrderedDict(); [G_.setdefault(re.sub(r'\[\d+\]','[]',x['name']),[]).append(x) for x in F]; k=len(G_); raw=len(F); mult=fam.get(n,('',1))[1]; wr=sum(1 for g in G_.values() if any(x['readers'] for x in g)); c=C.get(n)
             nm=fam[n][0] if n in fam else n
-            if c: row=[c['live']+c['gated'],c['off'],c['dead'],c['open']]; pg='[%s](%s.md)'%(n,n)
+            if c: row=[c['live']+c['gated'],c['off']+c.get('void',0),c['dead'],c['open']]; pg='[%s](%s.md)'%(n,n)
             else: row=['','','',k]; pg='-'
             tot['f']+=k; tot['e']+=row[3] if c else k; tot['w']+=wr
             if c: tot['live']+=row[0]; tot['off']+=row[1]; tot['dead']+=row[2]; tot['pages']+=1
             L.append('| %s | %s | %d | %s | %s | %s | %s | %s | %s |'%(nm,str(k) if k==raw else '%d (%d values)'%(k,raw),wr,*row,pg,', '.join('[%s](../re/%s)'%(x[7:-3] if x.startswith('pes-re-') else x[:-3],x) for x in sorted(docs.get(n,[]))[:4])))
-    s=head.replace('@@TOTAL@@','%d fields in all (families counted once); %d explained on %d pages: %d live, %d switched off, %d without a reader; **%d not explained yet**.'%(tot['f'],tot['f']-tot['e'],tot['pages'],tot['live'],tot['off'],tot['dead'],tot['e'])).replace('@@TABLES@@','\n'.join(L))
+    s=head.replace('@@TOTAL@@','%d fields in all (families counted once); %d explained on %d pages: %d live, %d read without effect, %d without a reader; **%d not explained yet**.'%(tot['f'],tot['f']-tot['e'],tot['pages'],tot['live'],tot['off'],tot['dead'],tot['e'])).replace('@@TABLES@@','\n'.join(L))
     open(W+'/docs/atlas/README.md','w').write(s); return tot

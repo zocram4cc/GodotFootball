@@ -6,7 +6,7 @@
 # Use: PES_EXE=... DT18_MAP=... DT18_READS=reads.json python3 page.py NOTES_DIR OUT_DIR [object...]
 import sys, os, re, json, fnmatch
 MAP = json.load(open(os.environ['DT18_MAP'])); READS = json.load(open(os.environ['DT18_READS']))
-STATUS = {'live': 'live', 'off': 'read, switched off', 'dead': 'no reader found', 'gated': 'read, no effect at stock', 'open': 'not explained yet'}
+STATUS = {'live': 'live', 'off': 'read, switched off', 'dead': 'no reader found', 'gated': 'read, no effect at stock', 'void': 'read, result unused', 'open': 'not explained yet'}
 def runs(fields):
     """groups name[0], name[1].. of the same tail into one row"""
     out = []; seen = {}
@@ -62,7 +62,7 @@ def build(name, text):
             for j, (k, g) in enumerate(hit[i]):
                 a, z = g[0], g[-1]; r = sorted({x for f in g for x in f['readers']}); nm = shape(k, g)
                 if p[1] == 'dead' and r and '(!)' not in p[3]: raise SystemExit('%s: %s marked dead but read by %s' % (name, k, r))
-                if p[1] in ('live', 'off', 'gated') and not r and '(!)' not in p[3]: raise SystemExit('%s: %s marked live, no reader' % (name, k))
+                if p[1] in ('live', 'off', 'gated', 'void') and not r and '(!)' not in p[3]: raise SystemExit('%s: %s marked live, no reader' % (name, k))
                 n[p[1]] += 1
                 span = lambda q: place(g, q)
                 out.append('| `%s` | %s%s | %s | %s | %s | %s | %s |' % (nm, a['type'], ', ' + p[2] if p[2] else '', span('blob'), span('obj'), STATUS[p[1]],
