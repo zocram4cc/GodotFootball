@@ -175,7 +175,9 @@ struct LightRig {
 // Parses the fox2 payload of a light rig (.fpkd member ending ".fox2").
 std::optional<LightRig> ParseLightRig(const Fox2File& file, std::string* error);
 
-inline constexpr int kMenuRig = -1;  // in a stadium's place: the light PES has for the men beside its match menu
+// In a stadium's place: PES's light for the men beside its match menu and on its strips page, by its numbers 3 and 0 (0x141ED3130, 0x142710090).
+inline constexpr int kMenuRig = -1;
+inline constexpr int kStripsRig = -2;
 // The rig's VFS path for stadium/weather: "f" = fine (report §2.2).
 std::string LightRigPath(int stadiumId, bool rain);
 // Reads and parses the rig. Null (error set) when missing or unreadable.
@@ -191,6 +193,15 @@ Vec3 SunToDirection(const Atmosphere& atmo, int hour, int minute);
 Vec3 KeyLightToDirection(const Atmosphere& atmo, int hour, int minute);
 // Sun below-horizon fade × 1 (report Part B §10): I_sun = sunLux * fadeSun.
 double SunHorizonFade(const Vec3& lightDir);
+
+// What a lamp sends along its axis (0x14168DA20): colour * temperature against 6500 K at the same luminance * lumens / pi; a point's over 4 pi^2 (0x14168DC70).
+Vec3 LampLight(const RigLight& lamp);
+// PES's cone, ((cos a - cos of the umbra's half) / (cos of the penumbra's half - the same))^attenuationExponent, as the renderer's:
+// 1 - ((1 - cos a) / (1 - cos halfAngle))^exponent. Equal where PES's is 3/4 and 1/4.
+struct LampCone {
+  double halfAngle, exponent;  // degrees
+};
+LampCone FitCone(const RigLight& lamp);
 
 // AtmosphereSHCoefficients (.atsh, report Part B §9): 0x50 type name, 0x70 two
 // {u64 hash, u32 type 0x1c, u32 value} params (40 times, 2 weathers), 0xB0 u32

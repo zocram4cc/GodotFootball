@@ -12,10 +12,11 @@ const STRIP_POSES: Array[String] = ["uniselect_home_02", "uniselect_away_02"]
 const STRIP_CAMERAS: Array[int] = [18, 19]
 const CAMERA_TABLE := 0x142C6D5C4  # a row: the view's angle in degrees, 0, the eye, what it looks at, 0
 const CAMERA_WORDS := 9
-# The angle lies across a film of 36 by 24 mm; INF: measured on PES's picture of its match menu, 1.475 there.
-const FILM_ASPECT := 1.5
+const FILM_ASPECT := 16.0 / 9.0  # the angle lies across a picture of this shape, whatever shape the man's has (0x1423E1D70)
 const PES_HEIGHT_CM := 180  # of a man at the size of his model (0x1406EB210)
-const MENU_RIG := -1  # PesLighting's number for it
+const CM := 0.01  # metres
+const MENU_RIG := -1  # PesLighting's numbers of their light
+const STRIPS_RIG := -2
 const PICTURE := Vector2i(1380, 1080)  # the rectangle the match menu's film has for one
 const STRIP_PICTURE := Vector2i(341, 675)
 
@@ -56,7 +57,7 @@ func _add_stage(side: int, on_strips: bool) -> Man:
 	var light := PesLighting.new()
 	light.name = "PesLighting"
 	man.viewport.add_child(light)
-	light.setup(_library, MENU_RIG, 0, 0, 0, -1, 0)
+	light.setup(_library, STRIPS_RIG if on_strips else MENU_RIG, 0, 0, 0, -1, 0)
 	world.environment.background_mode = Environment.BG_CLEAR_COLOR
 	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	_stages[[on_strips, side]] = man
@@ -71,9 +72,9 @@ func picture(side: int, team: int, kit: int, men: Array, on_strips: bool) -> Tex
 		_stages[stage].viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if stage[0] == on_strips else SubViewport.UPDATE_DISABLED
 	if _picks[side].get("team") != team:
 		_picks[side] = {"team": team, "pose": randi() % POSE_COUNT, "man": _one_of(men, team)}
-	if man.pose == null or man.worn.is_empty() or man.worn[0] != team:
-		_stand(man, side, on_strips)
 	var who: Dictionary = _picks[side]["man"]
+	if man.pose == null or man.worn.is_empty() or man.worn[0] != team:
+		_stand(man, side, on_strips, who["height"])
 	if man.worn != [team, who["number"], kit]:
 		man.worn = [team, who["number"], kit]
 		_dress(man, team, kit, who)
@@ -97,7 +98,7 @@ func _dress(man: Man, team: int, kit: int, who: Dictionary) -> void:
 		man.body.scale = Vector3.ONE * who["height"] / PES_HEIGHT_CM
 		man.viewport.add_child(man.body)
 
-func _stand(man: Man, side: int, on_strips: bool) -> void:
+func _stand(man: Man, side: int, on_strips: bool, height: int) -> void:
 	var pose: int = _picks[side]["pose"]
 	man.pose = PesAnimation.new()
 	man.pose.load(_library, MOTION % (STRIP_POSES[side] if on_strips else POSES[side] % (FIRST_POSE + pose)))
@@ -105,7 +106,8 @@ func _stand(man: Man, side: int, on_strips: bool) -> void:
 	var number := STRIP_CAMERAS[side] if on_strips else CAMERAS[side] + pose
 	var row := _lists.words(CAMERA_TABLE + CAMERA_WORDS * 4 * number, CAMERA_WORDS).to_byte_array().to_float32_array()
 	man.camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(row[0]) / 2.0) / FILM_ASPECT))
-	man.camera.look_at_from_position(Vector3(row[2], row[3], row[4]), Vector3(row[5], row[6], row[7]))
+	var raised := Vector3(0, (height - PES_HEIGHT_CM) * CM, 0)  # the camera goes with the man's height (0x140DDDF35)
+	man.camera.look_at_from_position(Vector3(row[2], row[3], row[4]) + raised, Vector3(row[5], row[6], row[7]) + raised)
 
 func _process(delta: float) -> void:
 	for man: Man in _stages.values():
