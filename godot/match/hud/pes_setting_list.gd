@@ -171,7 +171,7 @@ func _change(by: int) -> void:
 	elif row.has("most"):
 		row["at"] = clampi(before + by, row.get("least", 0), row["most"])
 	if row.get("at", 0) != before:
-		sounded.emit(SOUND_MOVE)
+		sounded.emit(SOUND_VALUE)
 		refill()
 		changed.emit(row)
 

@@ -186,7 +186,7 @@ func move(across: int, down: int) -> void:
 		_page = posmod(_page + across, TITLES.size())
 	if down:
 		_at = posmod(_at + down, _count())
-	plan.sound(Page.SOUND_MOVE)
+	plan.sound(Page.SOUND_PAGE if across else Page.SOUND_MOVE)
 	fill()
 
 func man_at_hand() -> int:

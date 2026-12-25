@@ -35,7 +35,13 @@ const PAD_RETURN := "\uE000"
 const PAD_LEFT := "\uE006"  # of the pad's shoulders
 const PAD_RIGHT := "\uE004"
 
+# By name in SE_System.acb. Which belongs to what: from the callers of 0x140E51290 (it asks for one by its row in the names from 0x1427B6660): the pad's
+# buttons and shoulders 0x140E3C810, a choice left and right 0x140E3EAA0, the game plan's other formation 0x14090F960.
 const SOUND_MOVE := "SE_SYS_CURSOR"
+const SOUND_VALUE := "SE_SYS_VALUE_CHANGE"
+const SOUND_PAGE := "SE_SYS_PAGE_CHANGE"
+const SOUND_TRIGGERS := "SE_SYS_L2R2"
+const SOUND_FORMATION := "SE_SYS_CHANGE_FORMATION"
 const SOUND_CONFIRM := "SE_SYS_DECIDE"
 const SOUND_ERROR := "SE_SYS_ERROR"
 const SOUND_RETURN := "SE_SYS_CANCEL"
