@@ -332,8 +332,7 @@ def analyze(f,args=None,depth=0):
                         if any(y[0]=='o' for y in st.get('rsi',E_)):
                             for y in st['rsi']:
                                 if y[0]=='o': RD.setdefault((y[1],y[2],0),set()).add((f,a,m,1))
-                    if m in('cdq','cqo','mul','div','idiv','cdqe','cwde'):
-                        for q in ('rax','rdx'): st.pop(q,None)
+                    for q in {'cdqe':('rax',),'cwde':('rax',),'cdq':('rdx',),'cqo':('rdx',),'mul':('rax','rdx'),'div':('rax','rdx'),'idiv':('rax','rdx')}.get(m,('rax','rdx') if m=='imul' and len(ops)==1 else ()): st.pop(q,None)
             st={k:v for k,v in st.items() if v}
             if nx is not None: targets.append(nx)
             follow=None
