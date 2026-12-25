@@ -10,11 +10,11 @@
 
 | field | type, unit | in file | in memory | state | read by | what it does |
 |---|---|---|---|---|---|---|
-| `categorys[0..20].retry` | u32 | ? | +0x28+0x28i | no reader found | - | No reader found. |
-| `downPointMin` | u32 | ? | +0x350 | no reader found | - | as the row above |
-| `gage.away_lmt` | u32 | ? | +0x354 | no reader found | - | as the row above |
-| `gage.away_max` | u32 | ? | +0x358 | no reader found | - | as the row above |
-| `gage.away_mid` | u32 | ? | +0x35c | no reader found | - | as the row above |
-| `gage.home_lmt` | u32 | ? | +0x360 | no reader found | - | as the row above |
-| `gage.home_max` | u32 | ? | +0x364 | no reader found | - | as the row above |
-| `gage.home_mid` | u32 | ? | +0x368 | no reader found | - | as the row above |
+| `categorys[0..20].retry` | u32 | +0x14+0x8i | +0x28+0x28i | no reader found | - | No reader found. |
+| `downPointMin` | u32 | +0x4 | +0x350 | no reader found | - | as the row above |
+| `gage.away_lmt` | u32 | +0xc0 | +0x354 | no reader found | - | as the row above |
+| `gage.away_max` | u32 | +0xc4 | +0x358 | no reader found | - | as the row above |
+| `gage.away_mid` | u32 | +0xc8 | +0x35c | no reader found | - | as the row above |
+| `gage.home_lmt` | u32 | +0xcc | +0x360 | no reader found | - | as the row above |
+| `gage.home_max` | u32 | +0xd0 | +0x364 | no reader found | - | as the row above |
+| `gage.home_mid` | u32 | +0xd4 | +0x368 | no reader found | - | as the row above |

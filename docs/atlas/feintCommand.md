@@ -37,5 +37,5 @@ In words: wider angles and longer times make feints easier, and more often by mi
 | `list[0..34].data[0..5].sec` | f32, s | ? | +0x988+0x2b0i+0x60j | live | `1408A9E80` | Time allowed. |
 | `list[0..34].enable` | bool, switch | ? | +0xb70+0x2b0i | live | `1408A9E80` | Whether the entry counts. |
 | `list[0..34].mirror` | bool, switch | ? | +0xbb8+0x2b0i | live | `1408A9E80` | Both sides. |
-| `feintLV` | u32 | ? | +0x908 | no reader found | - | No reader found. |
-| `feintMode` | u32 | ? | +0x90c | no reader found | - | as the row above |
+| `feintLV` | u32 | +0x14 | +0x908 | no reader found | - | No reader found. |
+| `feintMode` | u32 | +0x18 | +0x90c | no reader found | - | as the row above |

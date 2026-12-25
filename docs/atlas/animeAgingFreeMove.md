@@ -13,6 +13,6 @@
 | `enableOutputCsv` | bool | +0x0 | +0x8 | no reader found | - | No reader found. |
 | `retryMax` | u32 | +0x4 | +0xc | no reader found | - | as the row above |
 | `turnAngleAdd` | f32 | +0x8 | +0x10 | no reader found | - | as the row above |
-| `turnAngleNum` | u32 | ? | +0x14 | no reader found | - | as the row above |
+| `turnAngleNum` | u32 | +0xc | +0x14 | no reader found | - | as the row above |
 | `turnAngleStart` | f32 | +0x10 | +0x18 | no reader found | - | as the row above |
 | `zz_dummy` | u32 | +0x14 | +0x1c | no reader found | - | as the row above |

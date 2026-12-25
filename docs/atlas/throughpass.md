@@ -185,7 +185,7 @@ stretches or shortens it all.
 | `manualPassAngleYBase` | f32 | +0xb4 | +0x104 | no reader found | - | as the row above |
 | `manualPassSpeedAdjust` | f32 | +0xb8 | +0x108 | no reader found | - | as the row above |
 | `manualPassSpeedBase` | f32 | +0xbc | +0x10c | no reader found | - | as the row above |
-| `marginFrame_max` | u32 | ? | +0x110 | no reader found | - | No reader found. |
+| `marginFrame_max` | u32 | +0xc0 | +0x110 | no reader found | - | No reader found. |
 | `marginFrame_min` | u32 | +0xc4 | +0x114 | no reader found | - | as the row above |
 | `maxPassTargetDist` | f32 | +0xc8 | +0x118 | no reader found | - | No reader found. |
 | `minPassTargetDist` | f32 | +0xd0 | +0x120 | no reader found | - | as the row above |

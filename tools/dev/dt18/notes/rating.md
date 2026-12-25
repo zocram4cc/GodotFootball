@@ -11,7 +11,6 @@
 **Traps**
 
 - All `coef_...` lists have no reader found: how passes, duels and saves count comes from numbers in the exe (`140A2BDA0`, `140A2CA10` and their kin add points as things happen).
-- `tools/dt18_atlas.py` does not print the values of this object yet.
 
 ## The calculation
 
