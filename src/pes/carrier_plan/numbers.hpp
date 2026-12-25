@@ -17,9 +17,9 @@ struct Numbers {
   struct Breakthrough {
     float seed = 1100;              // each plan's draw has its own, see Draw()
     int from_attack = 3;            // from this stage of the attack on
-    int instructed_strongly = 70;   // by the instruction +0x4C at 2 (INF)
+    int best_dribbler = 70;         // his dribbling grade is 2
     int double_touch = 70;          // the skill
-    int instructed = 40;            // by the instruction at 1 (INF); counts before the playing styles
+    int good_dribbler = 40;         // his dribbling grade is 1; counts before the playing styles
     int run_style = 20;             // the playing styles Speeding Bullet, Incisive Run or Mazing Run; they replace the bases of 70
     Ability dribbling = {70, 20, 15}, speed = {70, 20, 15}, physical_contact = {70, 20, 15};
     int highest = 70;
@@ -50,8 +50,8 @@ struct Numbers {
 
   struct Cross {
     float seed = 1500;
-    int crosser = 50;               // the style Cross Specialist, Early Cross or the skill Pinpoint Crossing, or the man's role +0x3C is 0 (INF)
-    int instructed = 50, instructed_strongly = 70;  // by the instruction +0x54 at 1 and 2 (INF); they replace the base above
+    int crosser = 50;               // the style Cross Specialist, Early Cross or the skill Pinpoint Crossing, or his team builds up with long passes
+    int good_long_passer = 50, best_long_passer = 70;  // his long passing grade is 1, 2; they replace the base above
     Ability kicking_power = {70, 29, 20}, finishing = {70, 29, 20};
     int lowest = 40, highest = 80;
     float early_within_s[2] = {5, 10};  // of an attack, by its two clocks +0x30 and +0x2C (INF): who is no crosser does not cross that early
@@ -61,10 +61,10 @@ struct Numbers {
   // The long ball.
   struct Long {
     float seed = 1600;
-    int pressed[4] = {30, 30, 60, 80};  // by how hard he is pressed, from 1 (hardly) to 3 (hard). At 0 he does not think of it
+    int by_room[4] = {30, 30, 60, 80};  // by how free he is, from 1 (an opponent near) to 3 (nobody). At 0, one is on him, he does not think of it
     int long_ball_expert = 50, weighted_pass = 50, low_lofted_pass = 50;  // the playing style, two skills
-    int instructed = 20, instructed_strongly = 20;  // by the instruction +0x54: from 1 on, and again from 2 on (INF)
-    int weighted_pass_else = 10, low_lofted_pass_else = 10;  // all he has when his role +0x3C is not 0 (INF)
+    int good_long_passer = 20, best_long_passer = 20;  // from long passing grade 1 on, and again from 2 on
+    int weighted_pass_else = 10, low_lofted_pass_else = 10;  // all he has when his team builds up with short passes
     Ability lofted_pass = {70, 29, 10};
   } long_ball;
 

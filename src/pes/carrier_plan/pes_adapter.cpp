@@ -3,14 +3,14 @@
 #include <cmath>
 
 #include "../angles.hpp"
-#include "../pes_call.hpp"
+#include "../carrier_memory.hpp"
 #include "../pes_replace.hpp"
 #include "../translated/pes_dispatch.hpp"
 #include "plan.hpp"
 
 // PES's functions these call.
 #define PES_FUNCTIONS(X)                                                                                                                   \
-  X(140A48A30) X(140A48A10) X(140A489F0) X(140A489D0) X(140A3AF90) X(140474C40) X(14069A3E0) X(140698950) X(14063C560) X(140A3E190) X(14063C950) \
+  X(140A48A30) X(140A48A10) X(140A489F0) X(140A489D0) X(140A3AF90) X(140474C40) X(140698950) X(14063C560) X(140A3E190) X(14063C950) \
   X(140A60300) X(140A6CBD0) X(140A57650) X(14042D470) X(140A57450) X(14046F230) X(141E532D0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
@@ -18,46 +18,18 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
+using namespace pes::carrier;
 using namespace pes::carrier_plan;
 using pes::At;
 using pes::Call;
 
 enum { RAX = 0, RCX = 1, RDX = 2 };
 
-struct Vec3 {
-  float x = 0, y = 0, z = 0;
-};
-
-constexpr uint64_t kMatchMain = 0x1436F3DC8, kMainBall = 0x40, kMainMatch = 0x270, kMainField = 0x2AA8;
 constexpr uint64_t kFieldHalfLength = 0x00, kFieldHalfWidth = 0x04, kFieldBoxLine = 0x18, kFieldBoxHalfWidth = 0x1C;
-constexpr uint64_t kTeamAttackRuns = 0xB6E0, kTeamFlag = 0xB8A2, kTeamsAnalysis = 0x18, kTeamsBallEvents = 0xE0;
+constexpr uint64_t kTeamAttackRuns = 0xB6E0, kTeamFlag = 0xB8A2;
 constexpr uint64_t kInfoGifts = 0x70, kManListedGifts = 0x30 + 0x08;  // the same block twice: abilities a byte each, then what he has
 constexpr uint64_t kGiftSkills = 0x40, kGiftStyles = 0x48, kGiftComStyles = 0x4C;
-constexpr uint64_t kMotionPosition = 0x55C;
-constexpr uint32_t kPlayers = 22;
-constexpr uint32_t kOfTheCarrier = 255;  // whose pressure is asked for
 
-// The parts of PES's thinking man, as it hands them to every plan.
-struct Himself {
-  int32_t player, unknown_04, side, number, unknown_10;
-  float forward;
-  Vec3 position;
-  float up_the_pitch;
-  uint8_t unknown_28[0x14];
-  int32_t role;
-  uint8_t unknown_40[0x08];
-  int32_t foot, instruction_dribble, unknown_50, instruction_pass;
-};
-static_assert(offsetof(Himself, up_the_pitch) == 0x24 && offsetof(Himself, role) == 0x3C && offsetof(Himself, instruction_pass) == 0x54);
-struct Senses {
-  uint8_t unknown_00[0x18];
-  float moment;
-  uint8_t unknown_1C[0x1C];
-  float facing, unknown_3C;
-  Vec3 ball;
-  uint8_t unknown_4C[0x20], has_the_ball, unknown_6D[2], shot_is_blocked, unknown_70, may_cross_early;  // INF, the last three
-};
-static_assert(offsetof(Senses, facing) == 0x38 && offsetof(Senses, ball) == 0x40 && offsetof(Senses, has_the_ball) == 0x6C && offsetof(Senses, may_cross_early) == 0x71);
 struct TeamPlan {  // INF
   int32_t unknown_00, mode, unknown_08[2], crosser, unknown_14, long_passer, unknown_1C[4];
   uint32_t clock_a, clock_b;
@@ -75,16 +47,11 @@ struct Zone {  // where something may happen: a box on the pitch if its shape is
   int32_t shape;
   float x, z, length, width;
 };
-constexpr uint64_t kViewPassZone = 0x1D0, kViewCrossZones[] = {0x278, 0x294}, kViewGoal = 0x9CC, kViewPressure = 0x2124;
-constexpr uint64_t kGoalAnySector = 0x16C, kGoalDistance = 0x170, kGoalAngle = 0x174, kGoalSector = 0x178, kGoalDepth = 0x17C;
+constexpr uint64_t kViewPassZone = 0x1D0, kViewCrossZones[] = {0x278, 0x294};
 
 const Thought& ThoughtAt(uint64_t address) { return At<Thought>(address); }
-uint64_t AddressOf(const auto& v) { return reinterpret_cast<uint64_t>(&v); }
-uint64_t Main() { return At<uint64_t>(kMatchMain); }
-float FieldAt(uint64_t what) { return At<float>(At<uint64_t>(Main() + kMainField) + what); }
 uint64_t TeamOf(PesState& s, const Thought& t) { return Call<uint64_t>(s, pes_fn_140A48A30, Main(), t.he->side); }
 int Attack(const Thought& t) { return At<int32_t>(t.attack + 0x08); }
-bool IsPlayer(uint32_t number) { return number < kPlayers; }
 void Answer(PesState& s, bool answer) { s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | answer; }
 
 Gifts GiftsAt(uint64_t block) {
@@ -100,15 +67,15 @@ Carrier CarrierOf(PesState& s, const Thought& t) {
           .listed = GiftsAt(Call<uint64_t>(s, pes_fn_140A3AF90, squad, t.he->player) + kManListedGifts),
           .can = {.dribbling = ability(kDribbling), .finishing = ability(kFinishing), .lofted_pass = ability(kLoftedPass), .speed = ability(kSpeed),
                   .physical_contact = ability(kPhysicalContact), .kicking_power = ability(kKickingPower)},
-          .instruction_dribble = t.he->instruction_dribble,
-          .instruction_pass = t.he->instruction_pass,
-          .role = t.he->role};
+          .dribbling_grade = t.he->dribbling_grade,
+          .long_pass_grade = t.he->long_pass_grade,
+          .long_build_up = t.he->build_up == 0};
 }
 
-GoalView GoalOf(const Thought& t) {
-  const uint64_t goal = t.view + kViewGoal;
-  return {.distance = At<float>(goal + kGoalDistance), .angle = At<float>(goal + kGoalAngle), .sector = At<int32_t>(goal + kGoalSector),
-          .depth = At<int32_t>(goal + kGoalDepth), .any_sector = (At<uint8_t>(goal + kGoalAnySector) & 1) != 0};
+GoalView GoalSeen(const Thought& t) {
+  const Goal& goal = GoalOf(t.view);
+  return {.distance = goal.distance, .angle = goal.angle, .sector = goal.sector, .in_range = goal.IsInRange(), .close = goal.IsClose(), .in_front = goal.IsInFront(),
+          .beside_the_goal = goal.depth <= 0 && goal.sector != 0};
 }
 
 float Bearing(PesState& s, const Vec3& from, const Vec3& to) {
@@ -119,7 +86,7 @@ float Bearing(PesState& s, const Vec3& from, const Vec3& to) {
 Vec3 GoalHeAttacks(const Thought& t) { return {int(t.he->forward) == 1 ? FieldAt(kFieldHalfLength) : -FieldAt(kFieldHalfLength), 0, 0}; }
 
 Situation SituationOf(PesState& s, const Thought& t) {
-  return {.goal = GoalOf(t),
+  return {.goal = GoalSeen(t),
           .up_the_pitch = t.he->up_the_pitch,
           .box_line = FieldAt(kFieldBoxLine),
           .turned_away = pes::AngleBetween(Bearing(s, t.he->position, GoalHeAttacks(t)), t.senses->facing),
@@ -185,7 +152,6 @@ void StartCross(PesState& s) {
                                       .may_all_the_same = t.senses->may_cross_early != 0}));
 }
 
-int Pressed(PesState& s, const Thought& t) { return At<int32_t>(Call<uint64_t>(s, pes_fn_14069A3E0, t.view + kViewPressure, kOfTheCarrier) + 0x10); }
 
 // No long ball: the attack is already up front, the ball is past the middle of his side, nobody presses him, or he has no mate for it.
 bool NoLongBall(PesState& s, const PlanWithAMate& plan, const Thought& t) {
@@ -193,7 +159,7 @@ bool NoLongBall(PesState& s, const PlanWithAMate& plan, const Thought& t) {
   if (Attack(t) == 3 || Attack(t) == 4) return true;
   const float middle = At<float>(At<uint64_t>(t.teams + kTeamsAnalysis) + kAnalysisMiddles + t.he->side * kAnalysisLineBytes);
   if (t.he->forward * t.senses->ball.x > t.he->forward * middle) return true;
-  return Pressed(s, t) <= 0 || !IsPlayer(plan.mate);
+  return PressureOnTheCarrier(t.view).room <= 0 || !IsPlayer(plan.mate);
 }
 
 void StartLong(PesState& s) {
@@ -202,7 +168,7 @@ void StartLong(PesState& s) {
   constexpr int kModeLongBalls = 3;  // INF
   if (NoLongBall(s, plan, t)) return Answer(s, false);
   if (t.team->mode == kModeLongBalls || t.team->long_passer == t.he->player || At<uint8_t>(TeamOf(s, t) + kTeamFlag)) return Answer(s, true);
-  Answer(s, LongChance(CarrierOf(s, t), Pressed(s, t)) >= Draw(t.senses->moment, kPes.long_ball.seed));
+  Answer(s, LongChance(CarrierOf(s, t), PressureOnTheCarrier(t.view).room) >= Draw(t.senses->moment, kPes.long_ball.seed));
 }
 void EndLong(PesState& s) { Answer(s, NoLongBall(s, At<PlanWithAMate>(s.gpr[RCX]), ThoughtAt(s.gpr[RDX]))); }
 
@@ -235,9 +201,9 @@ void CanShootFirstTime(PesState& s) {
   uint64_t himself;
   Call(s, pes_fn_14063C950, AddressOf(*t.he), AddressOf(himself));
   if (At<int32_t>(pass + kEventPlayer) != t.he->side || Call<bool>(s, pes_fn_140A60300, pass + kEventPlayer, AddressOf(himself))) return Answer(s, false);
-  const GoalView view = GoalOf(t);
-  if (view.InFront() ? !(view.InRange() && view.distance > n.farther_than)
-                     : !(view.Close() && view.distance < n.nearer_than && std::abs(view.angle) < n.within_angle))
+  const Goal& view = GoalOf(t.view);
+  if (view.IsInFront() ? !(view.IsInRange() && view.distance > n.farther_than)
+                     : !(view.IsClose() && view.distance < n.nearer_than && std::abs(view.angle) < n.within_angle))
     return Answer(s, false);
 
   const Vec3 goal = GoalHeAttacks(t);
@@ -264,7 +230,7 @@ void EndUpFront(PesState& s) { Answer(s, Attack(ThoughtAt(s.gpr[RDX])) < kPes.br
 
 void EndMiddleShot(PesState& s) {
   const Thought& t = ThoughtAt(s.gpr[RDX]);
-  Answer(s, GoalOf(t).Close() || t.senses->shot_is_blocked);
+  Answer(s, GoalOf(t.view).IsClose() || t.senses->shot_is_blocked);
 }
 
 void EndPassThrough(PesState& s) {
