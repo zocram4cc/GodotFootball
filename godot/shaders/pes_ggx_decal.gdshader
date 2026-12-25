@@ -43,7 +43,7 @@ void fragment() {
 	ROUGHNESS = sqrt(srm.g * srm.g + 2.0 * s * s);  // GB2.x: no f() remap on GGX (asm 111)
 	SPECULAR = srm.r;                                 // GB2.y (asm 110), Godot's own ambient
 	BACKLIGHT = vec3(0.0, srm.r, 0.0);                // GB2.y for light()
-	IRRADIANCE = pes_sky_light(nw, INV_VIEW_MATRIX);
+	IRRADIANCE = pes_sky_light(nw, INV_VIEW_MATRIX, VERTEX);
 	METALLIC = texture(MetalnessMap_Tex_LIN, UV).r;   // GB2.z (asm 112-113)
 	if (has_NormalMap_Tex_NRM) {
 		NORMAL_MAP = n * 0.5 + 0.5;

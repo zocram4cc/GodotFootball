@@ -37,5 +37,5 @@ void fragment() {
 	vec3 nt = pes_normal(texture(NormalMap_Tex_NRM, UV));
 	NORMAL_MAP = nt * 0.5 + 0.5;
 	BACKLIGHT = vec3(round(trm.g * 63.0) / 63.0, srm.r, 0.0);
-	IRRADIANCE = pes_sky_light(normalize(TANGENT * nt.x + BINORMAL * nt.y + NORMAL * nt.z), INV_VIEW_MATRIX);
+	IRRADIANCE = pes_sky_light(normalize(TANGENT * nt.x + BINORMAL * nt.y + NORMAL * nt.z), INV_VIEW_MATRIX, VERTEX);
 }

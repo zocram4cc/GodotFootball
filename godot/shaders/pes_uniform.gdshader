@@ -121,5 +121,5 @@ void fragment() {
 	vec3 nt = normalize(vec3(nd.xy + n.xy, n.z));
 	NORMAL_MAP = nt * 0.5 + 0.5;
 	BACKLIGHT = vec3(CLOTH_TRANSLUCENCY, spec, 0.0);
-	IRRADIANCE = pes_sky_light(normalize(TANGENT * nt.x + BINORMAL * nt.y + NORMAL * nt.z), INV_VIEW_MATRIX);
+	IRRADIANCE = pes_sky_light(normalize(TANGENT * nt.x + BINORMAL * nt.y + NORMAL * nt.z), INV_VIEW_MATRIX, VERTEX);
 }

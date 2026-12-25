@@ -121,5 +121,5 @@ void fragment() {
 	SPECULAR = pes_specular(spec);
 	METALLIC = 0.0;
 	BACKLIGHT = vec3(surface.x, spec, 0.0);  // for light()
-	IRRADIANCE = pes_sky_light(NORMAL, INV_VIEW_MATRIX);
+	IRRADIANCE = pes_sky_light(NORMAL, INV_VIEW_MATRIX, VERTEX);
 }
