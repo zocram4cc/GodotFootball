@@ -204,14 +204,15 @@ Vec3 AtshSunColor(const AtshTable& atsh, bool cloudy, int hour, int minute);
 // The sun on the pitch, PES's cb3[1]: the .atsh light times the span's skyLightSunScale, over π. Without an .atsh, white at
 // sunLux. (sunLux·π·skyColorSunScale is the sky's sun, not this one.)
 Vec3 SunColour(const LightSettings& settings, const AtshTable* atsh, bool cloudy, int hour, int minute);
-// The sky shader's radiance scales (sun-radiance §1.2, §1.6; pes-re-lighting Part B §10): the sun's
-// sunLux·sunFade·π·S and the moon/airglow moonLux·π·S, with S = TppAtmosphere.skyColorSunScale.
+// What lights the sky (sun-radiance §1.2, §1.6; pes-re-lighting Part B §10): the sun at sunLux until it is well below the horizon, then the
+// moon at moonLux from the opposite point, both times pi and TppAtmosphere.skyColorSunScale; the night's glow by starLight. The span's
 // skyLightSunScale is not part of them.
 struct SkyIntensities {
-  double sun = 0;
+  double sun = 0;  // of whichever of the two shines
   double star = 0;
+  Vec3 to_light;
 };
-SkyIntensities SkyRadianceScales(const LightSettings& s, const Atmosphere& atmo, double sunFade);
+SkyIntensities SkyRadianceScales(const LightSettings& s, const Atmosphere& atmo, const Vec3& to_sun);
 // The SH9 row for the rig weather slot, between the two entries around the time. PES's live matrices (capture seq28042,
 // 17:30) are 5/6 of the 17:24 entry and 1/6 of the 18:00 one.
 std::array<Vec3, 9> AtshSkySh(const AtshTable& atsh, bool cloudy, int hour, int minute);
