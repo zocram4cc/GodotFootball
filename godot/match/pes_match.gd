@@ -33,7 +33,10 @@ const NO_MATCH_IN_STATE := 3  # pes_match --teams
 const GLASS_LAYER := -1
 const CURTAIN_LAYER := 80  # above PES's HUD, below our own lists
 const COACH_LOG := "user://coach_orders.txt"
-const MAX_LAG_TICKS := 3  # a slower machine plays slower; it does not try to catch up
+# A picture takes in at most this many of PES's frames: enough for real time down to 27 pictures a second. Behind that, or when PES has
+# not finished its next frame, the match runs late: the picture holds the last frame, and nothing is waited for or caught up.
+const MAX_STEPS_PER_PICTURE := 2
+const NO_TASK := -1
 
 var args := {}
 var library: PesLibrary
@@ -51,10 +54,12 @@ var _glass: CanvasLayer  # over the picture, below everything 2D: PES's vignette
 var _stadium_parts: Array[Node3D] = []  # stadium, pitch, crowd: hidden while a scene plays in a set of its own
 var _stadium_for: Array = []  # what they were built from: _surroundings()
 var _scene_objects := preload("res://match/pes_scene_objects.gd").new()
-var _ids := PackedInt32Array()
 var _own_faces: Array[int] = []  # PES's own players, looked up when first needed
 var _dressed: Array[Array] = []  # what each man was built from: _dress()
+var _tailoring := NO_TASK  # the threads that build the men of _orders
+var _orders: Array[Dictionary] = []
 var _hud: PesMatchHud
+var _hud_added := false
 var _menu: Object  # PES's menus before a match; null when they cannot be shown
 var _in_menu := false  # PES's match stands still meanwhile
 var _curtain := CanvasLayer.new()  # black until the first match stands
@@ -115,7 +120,6 @@ func _ready() -> void:
 	ball = Node3D.new()
 	add_child(ball)
 	_build_ball()
-	_add_hud()
 	var overlay := preload("res://match/hud/pes_debug_overlay.gd").new()
 	add_child(overlay)
 	overlay.setup(pes_match, args.has("debug"))
@@ -179,6 +183,8 @@ func _run_match(on: bool) -> void:
 	_sound.pause(not on)
 
 func _open_menu() -> void:
+	if _tailoring != NO_TASK:  # the menus' men take looks of their own into the library
+		_take_men()
 	_run_match(false)
 	_menu.open(_team(0), _team(SIDE), not pes_match.over())
 
@@ -209,7 +215,6 @@ func _build_surroundings() -> void:
 	if not _old_gone or _surroundings() == _stadium_for:
 		return
 	_stadium_for = _surroundings()
-	_curtain.visible = false
 	args["home-team"] = _team(0)
 	args["away-team"] = _team(SIDE)
 	_loading = false
@@ -262,12 +267,19 @@ func _start_match() -> bool:
 func _process(delta: float) -> void:
 	if pes_match == null or _in_menu:
 		return
-	_accumulator = minf(_accumulator + delta, MAX_LAG_TICKS * TICK_S)
+	_accumulator = minf(_accumulator + delta, MAX_STEPS_PER_PICTURE * TICK_S)
+	if _curtain.visible and _tailoring != NO_TASK and range(PLAYERS).all(func(i: int) -> bool: return pes_match.man_id(i) != 0):
+		_accumulator = 0.0  # every man is named: PES's match waits behind the curtain until they stand, and no walk-in is missed
 	while _accumulator >= TICK_S:
-		if _loading and not pes_match.frame_waits():
-			_accumulator = 0.0
+		if not pes_match.frame_waits():
+			_accumulator = TICK_S
 			break
 		if pes_match.step() != OK:
+			if pes_match.frame_number() == 0:
+				push_error("PES's match did not start")
+				pes_match = null
+				get_tree().quit(1)
+				return
 			# ponytail: the translated code still lacks parts of PES, and the program stops where it meets one; until it does not, the match starts over.
 			push_error("PES's match ended after frame %d; starting over" % pes_match.frame_number())
 			if not _start_match():
@@ -280,6 +292,10 @@ func _process(delta: float) -> void:
 				_play_next("match %s %s" % [next[1], next[2]])
 		_accumulator -= TICK_S
 		_audience_cues(_sound.logic_frame())
+	if not _hud_added and pes_match.frame_number() > 0:  # the first frame names the scoreboard's licence
+		_add_hud()
+	if _curtain.visible and not _stadium_for.is_empty() and _men_stand():
+		_curtain.visible = false
 	if pes_match.over() and _menu and not _loading:
 		_open_menu()
 		return
@@ -326,6 +342,7 @@ func _audience_cues(cues: PackedStringArray) -> void:
 		_crowd.cue(cue)
 
 func _add_hud() -> void:
+	_hud_added = true
 	_hud = PesMatchHud.new()
 	add_child(_hud)
 	if _hud.setup(library, pes_match, Vector2(PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M)) != OK:
@@ -336,9 +353,8 @@ func _add_hud() -> void:
 func _show_frame(alpha: float) -> void:
 	if _on_pes_camera() and pes_match.kept_picture() > 0.0 and _kept_amount == 0.0:
 		_keep_picture()  # before anything moves: it is the last frame's
+	_dress_men()
 	for i in pes_match.man_count():
-		if pes_match.man_id(i) != 0 and _dress(i) != _dressed[i]:  # 0: PES has nobody there now, as while it sets a new match's men up
-			_replace_player(i)
 		players[i].visible = pes_match.man_present(i)
 		players[i].global_position = pes_match.man_position(i, alpha)
 		players[i].rotation.y = pes_match.man_heading(i, alpha)
@@ -427,11 +443,16 @@ func _show_kept_picture(amount: float, alpha: float) -> void:
 	_kept.visible = amount > 0.0
 	_kept.modulate.a = amount
 
+# A man's body takes PES's files a tenth of a second and more to build: threads build the ones PES has named, while the picture goes on.
+# Until his stands, the place keeps what it had: nobody before a match, the man before him at a substitution.
 func _build_players() -> void:
 	for i in pes_match.man_count():
-		_ids.append(pes_match.man_id(i))
-		_dressed.append(_dress(i))
-		_add_player(i)
+		var place := Node3D.new()
+		add_child(place)
+		players.append(place)
+		_skeletons.append(null)
+		_dressed.append([])
+	_dress_men()
 
 # Who stands in a place and in what: another match may bring the same man in another kit.
 func _dress(i: int) -> Array:
@@ -439,54 +460,85 @@ func _dress(i: int) -> Array:
 		return [pes_match.man_id(i), pes_match.official_kit()]
 	return [pes_match.man_id(i), pes_match.man_kit(i), pes_match.man_number(i)]
 
-# Another man took the place (a substitution), or a new match began.
-func _replace_player(i: int) -> void:
-	_ids[i] = pes_match.man_id(i)
-	_dressed[i] = _dress(i)
-	players[i].queue_free()
-	_add_player(i)
+# Every man PES names stands as he is: what the curtain waits for.
+func _men_stand() -> bool:
+	for i in PLAYERS:
+		if pes_match.man_id(i) == 0 or _dress(i) != _dressed[i]:
+			return false
+	return _tailoring == NO_TASK
 
-func _add_player(i: int) -> void:
-	var body: Node3D = null
-	if _ids[i] != 0:
-		body = _build_official(i) if i >= PLAYERS else _build_player(i)
-	if body == null and _ids[i] != 0:
-		push_error("man %d failed to build" % _ids[i])
-	if body == null:
-		body = Node3D.new()
-	add_child(body)
-	var skeleton: Skeleton3D = body.get_node_or_null("Skeleton")
-	pes_match.rest_hands(skeleton, i > REFEREE)
-	if i < players.size():
-		players[i] = body
-		_skeletons[i] = skeleton
-	else:
-		players.append(body)
-		_skeletons.append(skeleton)
+# Another man took a place (a substitution), or a new match began.
+func _dress_men() -> void:
+	if _tailoring != NO_TASK:
+		if not WorkerThreadPool.is_group_task_completed(_tailoring):
+			return
+		_take_men()
+	var orders: Array[Dictionary] = []
+	for i in pes_match.man_count():
+		if pes_match.man_id(i) != 0 and _dress(i) != _dressed[i]:  # 0: PES has nobody there now, as while it sets a new match's men up
+			orders.append(_order_man(i))
+	if orders.is_empty():
+		return
+	_orders = orders
+	_tailoring = WorkerThreadPool.add_group_task(_tailor.bind(orders), orders.size(), -1, true, "PES men")
 
-func _build_official(i: int) -> Node3D:
-	return PesCharacterBuilder.new().build_official(library, _ids[i], pes_match.official_kit(), i != REFEREE)
-
-# Kit, looks, number and name as PES's match holds them.
-func _build_player(i: int) -> Node3D:
-	var kit := pes_match.man_kit(i)
-	var team := _ids[i] / TEAM_ID_FACTOR
-	var number := pes_match.man_number(i)
-	var print_name := pes_match.man_name(i)
-	var keeper := pes_match.man_keeper(i)
+# Kit, looks, number and name as PES's match holds them. The threads read the looks the library takes here: none while they run.
+func _order_man(i: int) -> Dictionary:
+	var order := {"man": i, "dress": _dress(i), "id": pes_match.man_id(i), "body": null}
+	if i >= PLAYERS:
+		order["kit"] = pes_match.official_kit()
+		return order
 	library.set_appearance(pes_match.man_look(i))
-	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, _ids[i], number, print_name, keeper)
-	if body == null:
-		# ponytail: no face pack, neither his own nor the one his record names: PES makes this face from his edit data (Montage), which has
-		# no builder yet (docs/ports/pes-port-ManDetails.md 3); a team mate's stands in for it, else one of PES's own players'.
-		var faces := _faces(str(team))
-		if faces.is_empty():  # nobody in his team has one
-			if _own_faces.is_empty():
-				_own_faces = _faces("").filter(func(id: int) -> bool: return id < FIRST_PACK_FACE)
-			faces = _own_faces
-		if not faces.is_empty():
-			body = PesCharacterBuilder.new().build_player(library, team, kit, faces[i % faces.size()], number, print_name, keeper)
-	return body
+	order.merge({"kit": pes_match.man_kit(i), "number": pes_match.man_number(i), "name": pes_match.man_name(i), "keeper": pes_match.man_keeper(i)})
+	return order
+
+# In a thread.
+func _tailor(n: int, orders: Array[Dictionary]) -> void:
+	var order := orders[n]
+	if order["man"] >= PLAYERS:
+		order["body"] = PesCharacterBuilder.new().build_official(library, order["id"], order["kit"], order["man"] != REFEREE)
+	else:
+		order["body"] = _build_player(order, order["id"])
+
+func _build_player(order: Dictionary, face: int) -> Node3D:
+	return PesCharacterBuilder.new().build_player(library, order["id"] / TEAM_ID_FACTOR, order["kit"], face, order["number"],
+			order["name"], order["keeper"])
+
+# Waits for the threads, if they are still at it: what they ask of the renderer, this thread serves.
+func _take_men() -> void:
+	while not WorkerThreadPool.is_group_task_completed(_tailoring):
+		RenderingServer.force_sync()
+	WorkerThreadPool.wait_for_group_task_completion(_tailoring)
+	_tailoring = NO_TASK
+	for order in _orders:
+		var i: int = order["man"]
+		var body: Node3D = order["body"]
+		if body == null and i < PLAYERS:
+			body = _stand_in(order)
+		if body == null:
+			push_error("man %d failed to build" % order["id"])
+			body = Node3D.new()
+		players[i].queue_free()
+		add_child(body)
+		players[i] = body
+		_skeletons[i] = body.get_node_or_null("Skeleton")
+		pes_match.rest_hands(_skeletons[i], i > REFEREE)
+		_dressed[i] = order["dress"]
+	_orders = []
+
+# ponytail: no face pack, neither his own nor the one his record names: PES makes this face from his edit data (Montage), which has
+# no builder yet (docs/ports/pes-port-ManDetails.md 3); a team mate's stands in for it, else one of PES's own players'.
+func _stand_in(order: Dictionary) -> Node3D:
+	var faces := _faces(str(order["id"] / TEAM_ID_FACTOR))
+	if faces.is_empty():  # nobody in his team has one
+		if _own_faces.is_empty():
+			_own_faces = _faces("").filter(func(id: int) -> bool: return id < FIRST_PACK_FACE)
+		faces = _own_faces
+	return null if faces.is_empty() else _build_player(order, faces[order["man"] % faces.size()])
+
+func _exit_tree() -> void:
+	if _tailoring != NO_TASK:
+		_take_men()
 
 func _set_fixed_camera() -> void:
 	if not args.has("camera-pose"):
@@ -506,7 +558,7 @@ func _setup_lighting() -> void:
 # The match's own ball; another match may bring another.
 func _build_ball() -> void:
 	var id := pes_match.ball_id()
-	if id < 0 or id == _ball_id:
+	if id < 0 or id == _ball_id or pes_match.frame_number() == 0:
 		return
 	_ball_id = id
 	var model: Node3D = PesModelBuilder.new().build_model(library, BALL_PACK_FORMAT % id, "")
