@@ -422,6 +422,11 @@ opponents' first man (records of 28 B from `entry+0x3C`); in the pass into space
 `0x140A6E3F0`'s set, mask `0x610003B` over the table `0x1426484F0`: the set is the free actions (move, step, dribble, trap, feint, waiting loops,
 KP_MOVE, KP_PRE_JUMP). So the test means **on the ground or busy**, not ready. CONFIRMED (names from `0x1434A5470`).
 
+**Still PES's own among his thoughts:** `0x142129BE0` (the one-two and the safe through pass), `0x14212AEB0`, `0x14212B520`, `0x142129590`, `0x14212A2D0`, `0x14212AD40`,
+`0x14212B8B0`, `0x14212B230`, `0x142109EB0` and the gate `0x142111610`. Next is `0x142129BE0`: it asks the four modules above, which are done. The way to do one: read the exact
+translated function (the decompiler drops arguments), build on `src/pes/carrier_man.hpp`, add the module to `CMakeLists.txt`, run `pes_match_check` on random situations until every
+line has run and nothing differs, then compare a stretch of play and a whole match with and without the module.
+
 The plan id then selects which pass units are listed (§3) and gives Dribble its preferred
 direction and weight (§5.4). Live (2,454 snapshots): plans 0 (80 %), 4 (17 %), 6, 1 seen.
 

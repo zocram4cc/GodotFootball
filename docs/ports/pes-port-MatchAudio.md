@@ -184,6 +184,11 @@ sixteen more. So a jump into the packed part does not mean that a function is hi
 `0x141E53910`), and only in a game mode that has them (`0x141FDFF10`, mode at `*0x143704E38 +0xF0`: 7 is the exhibition). So nothing in our menus can choose one. The conditions'
 **kind** (`+0x8C`) is another thing: settings `+0x28`, 1 to 6, from those same modes.
 
+**The commentary is chosen, but never heard (C, OPEN).** In a match PES's `Commentary` part is made, runs every frame and picks sentences (`0x14143E7D0`, `0x1414433E0`; 10 in the first
+1,500 frames of an exhibition, 14 with the competition set to the Champions League's knock-out), yet no cue of its sheets is ever asked for. The way from the picked sentence to an
+order (`0x141443600` on) has not been followed. That is the next step for the commentary. The derby is only asked about in the introduction (trees `RC_01_*`), which a match that starts
+at the kick-off does not reach; `CheckDerbyId` itself was called directly on a derby put into PES's table: yes for its number and for 0, no for another.
+
 **Also in the way, once:** `strtok_s`; the commentary's files in a folder `xxx` that stands for its language (the install has `eng`); the chant's name `0x141491440`; the
 middleware's ears `0x141489930`, left out; closing a sheet, where CRI waits for players of its own that play nothing here (`pes_match_sound.cpp`, at the end).
 A floating-point fault in the development build means that hidden code was run (it leaves MXCSR broken): `break pes_fn_15ABC3522`, the first `pes_fn_14...` below names it.
