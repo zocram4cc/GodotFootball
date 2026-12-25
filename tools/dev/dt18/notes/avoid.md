@@ -32,7 +32,9 @@ passing partners away.
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `dist` 7, `distInner` 5, `distShort` 6, `distDefence` 3 | Team-mates keep a metre more room around the man on the ball and around each other. |  |
 | `angleVelocity` 55 | They go around in a tighter bend, and so begin later. |  |

@@ -63,7 +63,9 @@ In words: small limits leave places empty rather than drag a man out of his posi
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `baseAngleCutSide0` 152, `baseAngleCutSide1` 240 | The two directions must mirror each other around 270. These do not: on one half of the pitch the inner man covers steeply to the side, on the other nearly straight back. | For 30 degrees more to the side on both halves: 210 and 330. For the strong turn of the first value: 152 and 388, that is 28. |
 | `coverAngle` 40, `coverDfAngle` 48, `correct...` a tenth lower | Slightly narrower cover all over. |  |

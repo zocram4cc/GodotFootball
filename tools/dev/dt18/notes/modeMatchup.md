@@ -1,6 +1,6 @@
 # modeMatchup.o (constant_match.bin)
 
-**What it governs.** One small mode of play with few men and repeated starts (number 8 of the modes, inferred to be the one against one training). **Nothing in a normal match.**
+**What it governs.** One small mode of play with few men and repeated starts (number 8 of the modes, not proven to be the one against one training). **Nothing in a normal match.**
 
 **The strongest knobs:** none for a match.
 

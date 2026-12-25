@@ -46,10 +46,12 @@ Any part of the body pushed farther than the fitting `ragdoll_falldown_size_...`
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `speed_min_to_mid` 36, `speed_mid_to_max` 42 | Men hardly stumble below a closing speed of 36 km/h and fall by speed alone only from 42. Two sprinters who meet head on reach that; most contacts of a match do not. Fewer falls. | Stock is 16 and 24; 24 and 34 lie in the middle. |
-| `forced_large_speed` 88 | As good as never: two men hardly close in faster than that. |  |
+| `forced_large_speed` 88 | Two men must close in at 88 km/h for it to count. How often that happens was not measured. |  |
 
 ## Fields
 

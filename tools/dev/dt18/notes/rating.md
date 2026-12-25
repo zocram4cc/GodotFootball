@@ -1,6 +1,6 @@
 # rating.o (constant_match.bin)
 
-**What it governs.** The mark from 0 to 10 that a man gets at the end of the match. **Nothing in the match itself**, but form and value in career modes follow from it (inferred).
+**What it governs.** The mark from 0 to 10 that a man gets at the end of the match. **Nothing in the match itself**. What else uses the mark was not followed.
 
 **The strongest knobs**
 
@@ -34,7 +34,7 @@ angleDiffMoveAngleToPos | live | degrees | See above.
 baseRatingMax | live | mark | See above.
 baseRatingMedian | dead | | No reader found.
 baseRatingMin | live | mark | See above.
-distOneArrow | live | m | How far a man must be moved up or back on average for one arrow in the report after the match (inferred from the name; read in `140A23C10`).
+distOneArrow | live | m | How far a man must be moved up or back on average for one arrow in the report after the match (not proven: only the name says so; read in `140A23C10`).
 distTwoArrow | live | m | The same for two arrows.
 ratingMax | live | mark | Highest mark there is.
 ratingMin | live | mark | Lowest.

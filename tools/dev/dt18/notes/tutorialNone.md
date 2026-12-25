@@ -37,16 +37,18 @@ In words: everything on this page is read when the exercise begins; the match en
 ### When is an attempt over, `14048FE40`, `14048BE60`, `14048E6D0`
 
 ```
-the ball is out of play                        and isLineOutEnd
-a goal by the team that does not practise      and isOppGoalEnd
-a foul, and the other team has the ball        and isFoulEnd
-a cone was knocked over                        and isPylonEnd
+event 4                                        and isLineOutEnd
+event 3 of the referee's record, wrong side    and isOppGoalEnd
+event 5, and one team has had the ball since   and isFoulEnd
+a flag that one exercise sets (`1404C0FC0`)     and isPylonEnd
 the time is up                                 and isTimeoutEnd
 the ball has been loose for more than looseBallTime          (0: never)
 the other team has had the ball for more than takingBallTime (0: never)
 
 "loose":  the ball is slower than looseBallLimitSpeed  and  no player is within looseBallLimitDistance of it
 ```
+
+The events are set in `140454570`. That 3, 4 and 5 are goal, ball out and foul, and that the flag is a fallen cone, is what the names of the switches say; it was not proven.
 
 All times count the steps of the attempt and are turned into milliseconds (`1404901D0`).
 
@@ -84,10 +86,10 @@ looseBallTime | live | ms | (!) How long a ball may be loose. 0: for ever.
 looseBallLimitSpeed | live | km/h | (!) Slower than this it may count as loose.
 looseBallLimitDistance | live | m | (!) And with nobody nearer than this.
 takingBallTime | live | ms | (!) How long the other team may have the ball. 0: for ever.
-successWaitTime | live | ms (inferred) | (!) Pause after a success.
-successDemoTime | live | ms (inferred) | (!) Length of the scene after a success.
-failureWaitTime | live | ms (inferred) | (!) Pause after a failure.
-failureDemoTime | live | ms (inferred) | (!) Length of the scene after a failure.
+successWaitTime | live | not known | (!) Pause after a success.
+successDemoTime | live | not known | (!) Length of the scene after a success.
+failureWaitTime | live | not known | (!) Pause after a failure.
+failureDemoTime | live | not known | (!) Length of the scene after a failure.
 maxContinueCount | live | number | (!) Attempts in a row; the display counts them down (`1420F9360`).
 setupCount | live | number | (!) How many different set-ups the exercise goes through, one after the other (`1404911E0`).
 startPlayerNo | live | player | (!) The man the user steers. 0 to 10 one team, 11 to 21 the other.
@@ -101,7 +103,7 @@ playerData[].startPos* | live | m | (!) Where he starts, x and z on the pitch.
 playerData[].startRot | live | degrees | (!) Which way he looks.
 nowConeCount | live | number | (!) Cones on the pitch, at most 60.
 coneData[].pos* | live | m | (!) Where the cone stands.
-coneData[].radius | live | m (inferred) | (!) Its size; two set-up functions ask for it (`14048EB20`, `1404A0B90`).
+coneData[].radius | live | m | (!) Its radius: one exercise sets the second point two radii beside the first (`1404A0B90`).
 nowPanelCount | live | number | (!) Target panels in the goal, at most 9.
 panelType | live | number | (!) Kind of the panels.
 panelData[].* | live | m | (!) Place and size of the panel.

@@ -13,7 +13,7 @@ STATS_CLASS, TEAM, MEN, MAN, SHOOT_OUT_CELL = 0x142640180, 0x59650, 0x64D8, 0x21
 MAN_COUNTS, TEAM_COUNTS = 177, 63
 NAMES = {   # 1404DCA70 and 142100510, which print them, and 140A22130, which adds them up
     'goals': lambda s: s['score'], 'shots': 0x06, 'shots on target': 0x11, 'passes': 0x16, 'passes that arrived': 0x17, 'tackles': 0x31, 'tackles won': 0x32,
-    'interceptions': 0x36, 'dribbles': 0x41, 'dribbles past a man': 0x42, 'fouls': 0x4D,
+    'interceptions': 0x36, 'dribbles': 0x41, 'dribbles past a man': 0x42, 'fouls given': lambda s: [sum(f['kind'] in (2, 3) for f in s['fouls']), 0],
     'offsides': lambda s: [sum(f['kind'] == 1 for f in s['fouls']), 0]}
 def value(run, name):
     k = NAMES[name]

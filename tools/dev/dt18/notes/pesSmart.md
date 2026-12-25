@@ -1,6 +1,6 @@
 # pesSmart.o (constant_match.bin)
 
-**What it governs.** By its names the measuring of how well a human plays. **We found no code that asks for this object**: not by number, not by name, and in the memory of a running match nobody but the table of all objects holds it.
+**What it governs.** Not known. The names would point to: the measuring of how well a human plays. That is no evidence. **We found no code that asks for this object**: not by number, not by name, and in the memory of a running match nobody but the table of all objects holds it.
 
 **The strongest knobs:** none.
 

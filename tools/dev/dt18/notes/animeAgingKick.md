@@ -1,6 +1,6 @@
 # animeAgingKick.o (constant_match.bin)
 
-**What it governs.** By its name a long test of Konami's that plays all motions for kicks one after the other. **We found no code that asks for this object**: not by number, not by name, and in the memory of a running match nobody but the table of all objects holds it.
+**What it governs.** Not known. The name would point to: a long test of Konami's that plays all motions for kicks one after the other. That is no evidence. **We found no code that asks for this object**: not by number, not by name, and in the memory of a running match nobody but the table of all objects holds it.
 
 **The strongest knobs:** none.
 

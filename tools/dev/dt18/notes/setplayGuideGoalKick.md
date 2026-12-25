@@ -11,7 +11,9 @@ kicks, both teams. At stock it is -1: off.
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | all changed values | **Nothing**: they are copied and never looked at. | The length of goal kicks is in [goalKick](goalKick.md). |
 

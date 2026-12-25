@@ -19,7 +19,7 @@ a name that is not in the list:                 positionCK_5_1 for the corner an
 
 `141E5D430` looks the name up in a list of fifteen, `1404343C0` copies the rows, `14041CFF0` puts the men there.
 
-In words: n is by its values how many attackers go into the box, v a variant of it (inferred from the names; the two settings were not followed further).
+In words: n is by its values how many attackers go into the box, v a variant of it (not proven from the names; the two settings were not followed further).
 
 ## Fields
 

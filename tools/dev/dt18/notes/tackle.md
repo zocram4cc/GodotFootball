@@ -83,7 +83,9 @@ farther than 0.8 to 1.8 m from the carrier, less for aggressive men.
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `check_SaftyRate_Last_Line` 2.6, `check_SaftyRate_No_Cover` 2.5 | The scale ends at 1. The last man, and a man without cover, never makes a standing tackle of his own unless he is pressing. | 0.7 to 0.9 for "only when he is quite sure". |
 | `forecastHitRate` 4.5 | The scale ends at 1 here too: no tackler foresees the carrier's next touch, not the best one. | 0.9 for "only the best"; 0.5 for smarter tacklers. |

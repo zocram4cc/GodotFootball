@@ -67,13 +67,15 @@ All of this is seen in code, `14071ECF0`, called for every shot, pass and cross.
 | headers | 70 km/h at most, 45 for two of the header kinds, plus a Heading term |
 
 The set-piece state has its own path (`14080EDE0`): 70 km/h, rising to 100 while a distance the match keeps per side goes from
-24 to 30 m (inferred: ball to goal). **`shoot.o` is not asked there.** Whether a shot goes wide is decided in `1408397A0` out of Finishing and the
+24 to 30 m (not proven: ball to goal). **`shoot.o` is not asked there.** Whether a shot goes wide is decided in `1408397A0` out of Finishing and the
 situation (docs/re/pes-re-kick-accuracy.md); the computer's gauge comes from its own code (docs/re/pes-re-carrier-ai.md 5.1:
 finesse 0.6 to 0.9, chip 0.55 to 0.75).
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `advanceLoop.*` | Chips and lobs: softer and lower for a soft gauge, a little higher for a full one at long range, and the full arc from 38 m instead of 50. |  |
 
