@@ -24,9 +24,7 @@
 
 namespace {
 
-// match::CameraListener* and its references to match::registry's records: a table that names the record's type, a switch, the record. The
-// ball's stands in the object the listener points to at +0x40; that one stays when another match is loaded, the listener is a new one.
-constexpr uint64_t kMatchCameraListener = 0x7A0, kListenerWorld = 0x40, kWorldBall = 0x118, kBallReferenceVtable = 0x14259AFB0, kReferenceRecord = 0x10;
+constexpr uint64_t kWorldBall = 0x118, kBallReferenceVtable = 0x14259AFB0;  // the reference to the ball's record in the cameras' maker
 // The camera (docs/ports/pes-port-MatchCamera.md): a list of views, the last one is on the screen (0x141EAFDD0).
 constexpr uint64_t kViews = 0x1437F4A08, kViewCount = 0x1437F4A10;            // the list's end node (its +8: the last node), and its length
 constexpr uint64_t kNodeBefore = 0x08, kNodeView = 0x10, kViewCamera = 0x10;  // view: its cobra::rc::camera::CameraImpl

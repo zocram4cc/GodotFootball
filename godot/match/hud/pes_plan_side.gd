@@ -67,6 +67,7 @@ var _colours: Array[Color]
 var _film: String
 var rated_at := -1  # a position at which every man's rating is shown; -1: his own
 var duty := -1  # a taker's kind, or 6 to join the attack: each man's number for it stands in place of position and rating; -1: none
+var before_match := false
 var shows_condition := false  # in place of position and rating
 var turned_about := false  # the men shown are the other side's
 var framed := {}  # by place: the colour of the square around him ("selected", "changeable")
@@ -236,7 +237,7 @@ func _show_bench(side: Dictionary) -> void:
 		_menu.set_text(_part("bench", i, "Position"), "overall", rating(man, rated_at if rated_at >= 0 else own), Page.CENTRE, BENCH_RATING_SCALE, Page.MATCH_BOLD, "", _colours[Page.DARK])
 	_menu.play(_film + "/bench", "separator_off")
 	_menu.set_text(_film + "/bench", "text_0", _lists.text(TEXT_CHANGES), Page.RIGHT, 1.0, Page.PES, "", _colours[Page.DARK])
-	_menu.set_text(_film + "/bench", "text_1", _changes(side), Page.LEFT, 1.0, Page.PES, "", _colours[Page.DARK])
+	_menu.set_text(_film + "/bench", "text_1", "" if before_match else _changes(side), Page.LEFT, 1.0, Page.PES, "", _colours[Page.DARK])
 
 func _show_styles(styles: PackedByteArray) -> void:
 	var film := _film + "/styles"

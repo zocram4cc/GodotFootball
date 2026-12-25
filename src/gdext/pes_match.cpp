@@ -250,6 +250,20 @@ PackedByteArray Bytes(const T& from) {
   return to;
 }
 
+Dictionary DetailsOf(const pes::CoachDetails& d) {
+  Dictionary of;
+  of["age"] = d.age;
+  of["height"] = d.height_cm;
+  of["weight"] = d.weight_kg;
+  of["left_footed"] = d.left_footed != 0;
+  of["playing_style"] = d.playing_style;
+  of["inspire"] = Bytes(d.inspire);
+  of["ability"] = Bytes(d.ability);
+  of["skills"] = int64_t(d.skills);
+  of["com_styles"] = d.com_styles;
+  return of;
+}
+
 Dictionary ManOf(const pes::CoachMan& m) {
   Dictionary man;
   man["id"] = m.id;
@@ -263,6 +277,7 @@ Dictionary ManOf(const pes::CoachMan& m) {
   man["aptitude"] = Bytes(m.aptitude);
   man["figure"] = Bytes(m.figure);
   man["duty"] = Bytes(m.duty);
+  man["details"] = DetailsOf(m.details);
   man["stamina"] = m.stamina;
   man["may_play"] = m.may_play != 0;
   man["yellow"] = m.yellow;
@@ -322,6 +337,7 @@ Array PlansOf(const pes::MatchCoach (&of)[2]) {
     side["auto_level"] = c.auto_level != 0;
     side["auto_preset"] = c.auto_preset != 0;
     side["auto_trap"] = c.auto_trap != 0;
+    side["auto_switch"] = c.pad_preset != 0;
     side["place_of"] = Bytes(c.place_of);
     Array standard;
     for (const pes::CoachFormation& f : c.standard) standard.append(FormationOf(f));

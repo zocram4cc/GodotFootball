@@ -158,6 +158,10 @@ func _ready() -> void:
 	_show_frame(0.0)
 	set_process(true)
 
+func set_match_camera(order: String) -> void:
+	if pes_match and pes_match.frame_number() > 0:
+		pes_match.order(order)
+
 func _tell(trouble: String) -> void:
 	var page := StartTrouble.new()
 	add_child(page)
@@ -392,6 +396,7 @@ func _start_match() -> bool:
 		if args.has(option):
 			options.append_array(["--" + option, str(args[option])])
 	if pes_match.start(library, _program(), args["pes-state"], _image(), options) == OK:
+		pes_match.order(_settings.camera_order())
 		if _order:
 			pes_match.order("breaks wait")
 			_give_planned_orders()

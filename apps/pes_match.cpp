@@ -38,6 +38,7 @@
 #include "pes/match_frame.hpp"
 #include "pes_match_addresses.hpp"
 #include "pes_match_answers.hpp"
+#include "pes_match_camera.hpp"
 #include "pes_match_coach.hpp"
 #include "pes_match_drawing.hpp"
 #include "pes_match_files.hpp"
@@ -225,6 +226,7 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
     script.Apply(g_frame_number);
     TakeOrders(orders);
     CarryOutOrders(orders);
+    SetCamera();
     AnswerLightPackages();
     StopMovies();
     ReadFiles();
