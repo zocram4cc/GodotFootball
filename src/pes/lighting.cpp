@@ -325,6 +325,7 @@ std::optional<LightRig> ParseLightRig(const Fox2File& file, std::string* error) 
     a.day = Int(*atmo, "day", a.day);
     a.starLight = Num(*atmo, "starLight", a.starLight);
     a.skyColorSunScale = Num(*atmo, "skyColorSunScale", a.skyColorSunScale);
+    a.localFlags = uint32_t(Num(*atmo, "localFlags", a.localFlags));
     a.skyLightLuminanceScale = Num(*atmo, "skyLightLuminanceScale", a.skyLightLuminanceScale);
     a.daySkyAmbientScale = Num(*atmo, "daySkyAmbientScale", a.daySkyAmbientScale);
     a.cloudiness = Num(*atmo, "cloudiness", a.cloudiness);

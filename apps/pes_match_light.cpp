@@ -85,7 +85,7 @@ std::optional<Day> DayOf(const pes::PesVfs& vfs, const StadiumLightWish& wish, s
   const pes::LightSettings& s = span.settings;
   const int hour = s.overrideDateTime ? s.dateTimeHour : span.startHour, minute = s.overrideDateTime ? s.dateTimeMinute : span.startMinute;
   Day day{pes::KeyLightToDirection(rig->atmosphere, hour, minute), {}, pes::AtshSkySh(*sky, wish.bad_weather, hour, minute)};
-  if (s.sunLightMode != pes::LightSettings::SUN_DISABLE && pes::SunHorizonFade({-day.to_sun.x, -day.to_sun.y, -day.to_sun.z}) > 0)
+  if (rig->atmosphere.HasSunLight() && s.sunLightMode != pes::LightSettings::SUN_DISABLE && pes::SunHorizonFade({-day.to_sun.x, -day.to_sun.y, -day.to_sun.z}) > 0)
     day.sun = pes::SunColour(s, &*sky, wish.bad_weather, hour, minute);
   for (auto& c : day.sky) c = c * float(rig->atmosphere.daySkyAmbientScale * rig->atmosphere.skyLightLuminanceScale);
   return day;

@@ -288,4 +288,14 @@ TEST(LightingRig, St021SkyIsLitByTheMoon) {
   EXPECT_NEAR(k.star, 0.62832, 1e-5);
 }
 
+// 0x141941C40: bits 1 and 3 of localFlags together make the sun a light; the rain's rig of stadium 29 has bit 3 clear.
+TEST(LightingRig, NoSunLightInTheRain) {
+  if (!Vfs()) GTEST_SKIP() << "PES21_ROOT not set";
+  std::string err;
+  const auto fine = pes::LoadLightRig(*Vfs(), 29, false, &err), rain = pes::LoadLightRig(*Vfs(), 29, true, &err);
+  ASSERT_TRUE(fine && rain) << err;
+  EXPECT_TRUE(fine->atmosphere.HasSunLight());
+  EXPECT_FALSE(rain->atmosphere.HasSunLight());
+}
+
 }  // namespace
