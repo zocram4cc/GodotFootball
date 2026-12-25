@@ -594,6 +594,7 @@ void ReadBoardPreset(uint64_t sheet, uint64_t plan, pes::CoachPreset& preset) {
 void ReadBoardSheet(uint64_t sheet, pes::MatchCoach& board) {
   board.plan = uint8_t(std::min<uint32_t>(At<uint32_t>(sheet), kPlans - 1));
   for (uint64_t plan = 0; plan < pes::kPlanPresets; ++plan) ReadBoardPreset(sheet, plan, board.preset[plan]);
+  std::memcpy(board.place_of, Bytes(sheet + kSheetPlacesOf), sizeof board.place_of);
   const pes::CoachPreset& used = board.preset[board.plan];
   std::memcpy(board.slider, used.slider, sizeof board.slider), std::memcpy(board.style, used.style, sizeof board.style);
   std::memcpy(board.instruction, used.instruction, sizeof board.instruction), std::memcpy(board.instruction_on, used.instruction_on, sizeof board.instruction_on);
