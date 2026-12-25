@@ -132,6 +132,22 @@ missed its 17 callers:
 Seen, in `0x1407D9570`, which turns the kind of a feint into another: for Ronaldinho, or for everybody while the owner's setting `test_personal_feint` of `feint.o` is 1,
 the kinds 0x35, 0x36, 0x49 and 0x4A become 0x4C, 0x4B, 0x4D and 0x4E. **Four feints are his alone**, and no skill opens them.
 So "No Look Pass covers Ronaldinho" (section 3) holds for his two flags only.
-The rest of the places in the table were not read.
+
+**The other places** (read on the same evening, OBS unless marked):
+
+| place | what is his | open to others |
+|---|---|---|
+| `0x1407D9F90`, `0x1407DA3C0` (three) | three further steps of the same feints: other kinds (0x91, 0x92; 0x6D, 0x6E) | only by `test_personal_feint` |
+| `0x1407DDD10` | the same function as Neymar's and Marcelo's kind 0x9 | not read |
+| `0x1407ABBF0` | always one way of falling (`fall_upbody_3_0_000`) where others get one of two or more by chance | nobody |
+| `0x14082E370` | one more way to take the ball down (0x51), under conditions of its place | nobody |
+| `0x14084F990`: may he do this motion | `trap_0_0_000_y6_shoulder_rest_ver21` and `trap_0_3_000_y6_shoulder_rest_ver21`, the ball resting on the shoulder (1631) | with the skills 28 and 3 and a third test |
+| | `trap_0_0_000_y0_lobball_sole_ver23`, a high ball under the sole (1631, 34908) | with the skills 32 and 28, or 32 and a fast ball |
+| | `feint_trap_0_3_f270_y5_back_ver12`, `..f315..`, taking it on the back (4522) | with skill 28 and a third test |
+| | `feintrun_trap_roulette_3_3_360_y0_in_ver23`, a roulette on the first touch (114584) | with the skills 2 and 4 |
+| `0x140851580` | two of the motions `feint_chapeau_..` (46235) | with skill 10 |
+
+So most of these are **motions PES gives by skill as well**: no card needed, the player gets PES's own skills. What nobody else can have are **Ronaldinho's feints** (four kinds and
+their further steps), his motion in `0x1407ABBF0` and his way in `0x14082E370`. They all hang on this one question, `0x140A641D0`, so one card there would open them together.
 
 In the same function Neymar's two feints (0x5B to 0x7F, 0x5C to 0x80, when the fifth argument is 0) are also open to who has PES's skills 1, 2 and 3 together.
