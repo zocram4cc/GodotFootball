@@ -129,8 +129,19 @@ struct MatchPopups {
 // What a side's coach decides on (docs/ports/pes-port-CoachMode.md 9): all PES's Game Plan shows and changes. A man is named by his place in
 // MatchCoach::man; kNobody where there is none.
 inline constexpr int kSquadMen = 23, kOnPitch = 11, kInstructions = 4, kChangesWaiting = 6, kPlanPresets = 3, kPlanPhases = 3, kPositions = 13, kTakers = 6,
-                     kJoiners = 3, kFigureCorners = 6, kDuties = kTakers + 1;
+                     kJoiners = 3, kFigureCorners = 6, kDuties = kTakers + 1,
+                     kAbilities = 29, kSkills = 41, kComStyles = 7;
 inline constexpr uint8_t kNobody = 0xFF, kNotKnown = 0xFF;
+// PES's four pages "Player Details"; its text numbers for all of it: section 9 of the document.
+struct CoachDetails {
+  uint64_t skills = 0;          // a bit each, from the lowest, in the order of the page
+  uint16_t style_fits = 0;      // a bit a position: there his playing style shows
+  uint8_t com_styles = 0;       // a bit each
+  uint8_t playing_style = 0;    // 0 none, to 21
+  uint8_t age = 0, height_cm = 0, weight_kg = 0, left_footed = 0;
+  uint8_t inspire[3] = {};      // stars, 0 to 2: dribbling through, low pass, lofted pass
+  uint8_t ability[kAbilities] = {};  // as the page shows them: seventeen of its page 2, twelve of page 3
+};
 struct CoachMan {
   uint32_t id = 0;                    // PES's player number
   uint16_t shirt = 0;                 // up to 999: some teams of this install have such numbers
@@ -145,6 +156,7 @@ struct CoachMan {
   uint8_t duty[kDuties] = {};           // PES's rating of him as a taker of each kind (MatchCoach::taker), last as one who joins the attack
   uint8_t yellow = 0, red = 0, hurt = 0;
   uint8_t came_on = 0, went_off = 0;  // in a change of this match
+  CoachDetails details;
 };
 struct CoachFormation {  // by place, 0 the keeper
   uint8_t position[kOnPitch] = {};
@@ -176,6 +188,7 @@ struct MatchCoach {
   uint8_t joiner[kJoiners] = {kNobody, kNobody, kNobody};                           // who joins the attack at a set piece
   uint8_t auto_changes = 0;                                                         // substitutions by the computer, 0 (off) to 3
   uint8_t auto_level = 0, auto_preset = 0, auto_trap = 0;                           // attack level, preset tactics, offside trap by the computer
+  uint8_t pad_preset = 0;                                                           // PES's "Switch Preset Tactics"
   uint8_t changes_allowed = 0, changes_used = 0;
 };
 
