@@ -39,7 +39,7 @@ enum Instruction : int { kGegenpress = 13, kTightMarking = 14, kCounterTarget = 
 // Where things lie in a team.
 inline constexpr uint64_t kTeamGoesForTheBall = 0x78;    // his man at the ball, or first to reach it
 inline constexpr uint64_t kTeamFacesTheCarrier = 0x7C;   // the last man with the order kMatchUp
-inline constexpr uint64_t kTeamAttackHeading = 0x250, kTeamForward = 0x254, kTeamIsHuman = 0x255;
+inline constexpr uint64_t kTeamAttackHeading = 0x250, kTeamForward = 0x254, kTeamHasTheBall = 0x255;
 inline constexpr uint64_t kTeamMarks = 0x558;            // whom each of them marks, 255 nobody
 inline constexpr uint64_t kTeamOrders = 0xA2A0, kTeamOrderHistory = 0xA2CC, kOrderHistoryBytes = 0x34;
 inline constexpr uint64_t kTeamOrderPlaces = 0x26C, kOrderPlaceBytes = 0x40;  // where the order sends him

@@ -127,7 +127,7 @@ class FirstMan : Defence {
     const uint32_t chaser = Goer();
     const uint64_t event = Event(0);
     const int restart = At<int32_t>(event + kEventRestart);
-    if (At<uint8_t>(team_ + kTeamIsHuman) || !IsPlayer(chaser) || (At<int32_t>(event) == kHighPass && (restart == kCorner || restart == kFreeKick))) return;
+    if (At<uint8_t>(team_ + kTeamHasTheBall) || !IsPlayer(chaser) || (At<int32_t>(event) == kHighPass && (restart == kCorner || restart == kFreeKick))) return;
     const uint32_t carrier = Carrier();
     if (!IsPlayer(carrier)) return;
     const Vec3 &his = Position(carrier), &mine = Position(chaser);

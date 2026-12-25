@@ -500,7 +500,10 @@ uint64_t MemoryOf(const PesState& s) { return At<uint64_t>(s.gpr[4] + kFifth); }
 // (his answer, what he knows, the command to his body, he may not clear the ball, his memory)
 void SaveIt(PesState& s) { KeepersSave(s, At<Answer>(s.gpr[RCX]), At<Thinks>(s.gpr[RDX]), s.gpr[R8], At<uint8_t>(s.gpr[R9]), MemoryOf(s)).Decide(); }
 
+// What PES's own answers write: his memory, the command, and what his motions remember with the number they draw next.
+constexpr uint64_t kCommandBytes = 0x1A00, kMemoryFrom = 0x1200, kMemoryBytes = 0x200, kMotionsBytes = 0x3400;
+
 }  // namespace
 
-PES_REPLACE(142112A50, SaveIt, {s.gpr[RCX] + offsetof(Answer, order), sizeof(int32_t)}, {s.gpr[R8], 0x1A00}, {MemoryOf(s) + 0x1200, 0x200},
-            {At<Thinks>(s.gpr[RDX]).motions, 0x2000})
+PES_REPLACE(142112A50, SaveIt, {s.gpr[RCX] + offsetof(Answer, order), sizeof(int32_t)}, {s.gpr[R8], kCommandBytes}, {MemoryOf(s) + kMemoryFrom, kMemoryBytes},
+            {At<Thinks>(s.gpr[RDX]).motions, kMotionsBytes})

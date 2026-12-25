@@ -77,7 +77,7 @@ class Defender : Match {
     const auto& n = kPes.slide;
     if (Play() != kInPlay || Slides(motion_.motion) || (Now() & 1) == 0) return false;  // looks only every other frame
     if (IsPlayer(me_) && At<uint8_t>(analysis_ + kAnalysisTimeRanks + me_) > 1 && At<uint8_t>(analysis_ + kAnalysisBallRanks + me_) > 1) return false;  // the two nearest only
-    if (HadEvent11Lately() || !TeamSlides() || At<uint8_t>(team_ + kTeamIsHuman) || AHandForbids()) return false;
+    if (HadEvent11Lately() || !TeamSlides() || At<uint8_t>(team_ + kTeamHasTheBall) || AHandForbids()) return false;
     const int8_t m = motion_.motion;
     if (m == kTackles || IsAKeepersSave(m) || Traps(m) || IsFalling(motion_)) return false;
     const Vec3 place = ContactPlace(kSlides);
