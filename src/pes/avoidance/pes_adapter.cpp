@@ -1,5 +1,5 @@
 // Where PES asks whether a man's way leads too near to a mate: reads what avoidance.hpp asks for out of PES's match. Everything here knows PES's
-// calling convention and addresses; nothing else in this directory does. What is known of them: docs/atlas/avoid.md.
+// calling convention and addresses; nothing else in this directory does. The settings are described in docs/atlas/avoid.md (Dt18Atlas).
 #include <cmath>
 
 #include "../pes_replace.hpp"
