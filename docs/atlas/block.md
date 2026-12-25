@@ -33,6 +33,13 @@ limit:       with press.enable, for a man without the order to press, if the kic
 In words: a defender next to the shot sticks a leg out; one three metres off does so only if `checkDistShoot` lets him. A kick just struck by a man on the ball has rules of its own, in the exe: within 1.3 m of him, 3 m when
 pressing, a third more for a shot.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `press.checkDistShoot` 0.9, `press.checkDist` 0.5, `press.target.*` all on | The switches turn a **limit** on: a man who does not press blocks a shot only within 0.9 m of him, a pass or cross only within 0.5 m. Fewer blocks than stock. | For more blocked shots: `checkDistShoot` above 3. For blocks against everything without a limit: the switches off. |
+| `touchAfterSec.normal` 0.9, `.speedBall` 2 | He keeps trying for longer after the kick. It helps against slow balls and rebounds, not against the distance limit. |  |
+
 ## Fields
 
 | field | type, unit | in file | in memory | state | read by | what it does |

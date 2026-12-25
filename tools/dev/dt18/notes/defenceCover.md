@@ -61,6 +61,15 @@ nobody fits and isNearPlayerAssign:  the nearest man, except near the last line
 
 In words: small limits leave places empty rather than drag a man out of his position; large ones pull the formation to the ball.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `baseAngleCutSide0` 152, `baseAngleCutSide1` 240 | The two directions must mirror each other around 270. These do not: on one half of the pitch the inner man covers steeply to the side, on the other nearly straight back. | For 30 degrees more to the side on both halves: 210 and 330. For the strong turn of the first value: 152 and 388, that is 28. |
+| `coverAngle` 40, `coverDfAngle` 48, `correct...` a tenth lower | Slightly narrower cover all over. |  |
+| `mfLimitRate` 90 | Midfielders cover nearly at the height of the first line. |  |
+| `coverDist` 5, `minCoverDist` 4.5 | The second man stands half a metre farther back behind the first. |  |
+
 ## Fields
 
 @fields

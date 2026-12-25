@@ -74,6 +74,15 @@ offset = (MinOffset + (MaxOffset - MinOffset) * clamp((distance - DistMin) / (Di
 In words: a ball across the pitch is laid some metres in front of the man, or behind him if you point to his own goal's side; a ball
 straight up the pitch goes to his feet.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `search.searchMaxDist` 34 | A lofted pass finds nobody beyond 34 m: a human's long switches fly by the gauge alone, to a place instead of a man. | 50 to 60 for long balls to a man. |
+| `search.passTargetDistMin/Max` 9 / 27, `...Offset` 8 / 5 | Turned round against stock: short balls are now laid farther (8 m) into the way of the man than long ones (5 m). | For stock's order the smaller offset at the short distance. |
+| `height.distMin` 6, `heightForDistMinPara...` 1.2, `heightForDistMax...` 4.67 / 5.86 | Flatter lofted balls at all distances; the full arc is reached 3 m sooner. |  |
+| `defenceSideAdjustAngleXZMax[]` smaller, `attackSide...[2]` 0.8 | At the higher assist levels balls into the way of the attack are favoured more. |  |
+
 ## Fields
 
 ### Height

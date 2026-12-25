@@ -44,6 +44,13 @@ difference of their Physical Contact, stumbles at the next touch.
 
 Any part of the body pushed farther than the fitting `ragdoll_falldown_size_...` makes him fall, whatever the speed: the body, the feet, a man in the air, a man who is tackling himself.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `speed_min_to_mid` 36, `speed_mid_to_max` 42 | Men hardly stumble below a closing speed of 36 km/h and fall by speed alone only from 42. Two sprinters who meet head on reach that; most contacts of a match do not. Fewer falls. | Stock is 16 and 24; 24 and 34 lie in the middle. |
+| `forced_large_speed` 88 | As good as never: two men hardly close in faster than that. |  |
+
 ## Fields
 
 @fields

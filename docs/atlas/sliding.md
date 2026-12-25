@@ -24,6 +24,12 @@ three levels (Destroyer, aggressive team settings, under 30 percent stamina); ne
 
 In words: the slide can be steered a little and drawn a little; Ball Winning adds up to 2 km/h of its own.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `animeAccelLimitSpeed` 4, `animeAdjustLimitAngle` 1 | Slides get twice the help towards the ball and bend a third more after a carrier who cuts away: more of them reach it. |  |
+
 ## Fields
 
 | field | type, unit | in file | in memory | state | read by | what it does |

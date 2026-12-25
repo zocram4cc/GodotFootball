@@ -58,6 +58,18 @@ way to his place > distDash (2 m less at a free kick): sprint;    > distRun: run
 
 In words: lower values make markers more lively and tire them.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `remainMarkXLimit` 12 | A marker follows two metres farther up and down the pitch. Since the exe adds up to 20 m in quick moments, it is seen only in calm play. | 30 for man to man, 5 for zones. |
+| `releaseCheckTargetAngle` 40, `continueAddAngleLimit` 26.5 | Men are handed over more easily, but a man once marked is kept a little longer. The two partly cancel out. |  |
+| `addAngleKickOff` 50 | In the first 15 s of each half marking is wider. |  |
+| `remainMarkZLimit` and `_BoxToBox`, `checkBackFollowRemainDist`, `adjustDistBoxToBox` | **Nothing**: copied and never looked at. | How far a marker follows across cannot be set. |
+| `distDash` 8, `distRun` 3.55 | He sprints to his man only from 8 m on instead of 6: saves legs, comes later. |  |
+
+More than half of the changed values have no reader.
+
 ## Fields
 
 | field | type, unit | in file | in memory | state | read by | what it does |

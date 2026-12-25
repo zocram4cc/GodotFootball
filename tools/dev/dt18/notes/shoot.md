@@ -71,6 +71,14 @@ The set-piece state has its own path (`14080EDE0`): 70 km/h, rising to 100 while
 situation (docs/re/pes-re-kick-accuracy.md); the computer's gauge comes from its own code (docs/re/pes-re-carrier-ai.md 5.1:
 finesse 0.6 to 0.9, chip 0.55 to 0.75).
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `advanceLoop.*` | Chips and lobs: softer and lower for a soft gauge, a little higher for a full one at long range, and the full arc from 38 m instead of 50. |  |
+
+The speed tables of the ordinary shot are those of the stock game.
+
 ## Fields
 
 @fields

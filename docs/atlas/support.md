@@ -29,6 +29,14 @@ the exe:  one pace faster beyond 5.5 m, or beyond 3 m when slow, for a man told 
 
 In words: with `distDashQuick` below `distDash` men sprint forwards sooner than sideways or back. Low values mean lively support and tired legs.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `distDash` 20, `distDashQuick` 11, `distRun` 6, all margins larger | Men go to their support places more slowly: they sprint only from 20 m and run from 6 m on. Less stamina used, the carrier waits longer for help. | Stock is 12, 8 and 4. |
+
+25 more changed values, all distances and angles of the support, have no reader. That they change nothing was proven by a match with nonsense in them.
+
 ## Fields
 
 | field | type, unit | in file | in memory | state | read by | what it does |

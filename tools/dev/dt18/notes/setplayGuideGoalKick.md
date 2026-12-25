@@ -9,6 +9,12 @@ kicks, both teams. At stock it is -1: off.
 
 **Why, and what decides instead:** see [setplayGuideFreeKickNear](setplayGuideFreeKickNear.md); it holds for all five objects.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| all changed values | **Nothing**: they are copied and never looked at. | The length of goal kicks is in [goalKick](goalKick.md). |
+
 ## Fields
 
 @fields

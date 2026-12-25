@@ -160,6 +160,8 @@ The 4cc patch replaces three of them: constant_match, constant_player and consta
 
 ## How to read a page
 
+- **For the patch** says what the values of the installed 4cc table that we looked at do, and which value would do what was probably meant. If you have another
+  version, `tools/dt18_atlas.py` shows yours.
 - **in file** is the offset inside the object's record in the unpacked `.bin`; **in memory** the offset inside the object in the
   running game (the first field lies at +0x8, behind the class pointer). They differ where bools are packed and where lists
   lie apart.
@@ -196,7 +198,7 @@ all the same, and then from a folder whose fields hold nonsense (`tools/dev/dt18
 |---|---|
 | the reader-less fields of `shoot`, `trap`, `grounderpass`, `flypass`, and 38 objects nobody seemed to ask for, the position tables among them | the same match but for the men's places at the beginning of each penalty of the shoot-out: the `positionPK` tables. That is how the third way in was found |
 | 410 more reader-less fields, of 25 objects | **another match from picture 1,057 on.** Halving the list led to one field, `throughpass.searchLengthMin`, and from there to a fault in the search: functions with a very large stack lost their arguments. Mended; ten fields of `throughpass` got readers, no other object changed |
-| the same without those ten: 1,411 fields of 53 objects, those *read, result unused* among them | the same match, 41,564 of 41,564 pictures |
+| the same without those ten: 1,411 fields of 52 objects, those *read, result unused* among them | the same match, 41,564 of 41,564 pictures |
 | `shoot.normalShootGageMax` 70, as a control | another match from picture 5,064 on, 1:0 instead of 0:0 |
 
 What this cannot show: a table that is used only at loading, in the menus or in a case that did not come up in that match. `injury.o` needs a match with an injury, which is still to be played.

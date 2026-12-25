@@ -38,6 +38,15 @@ searches for a launch that does it. The two fields per kind are added to those p
 - The ground cross uses none of this object: 70 to 92 km/h while planning, 85 as cap.
 - Whom the computer crosses to and when is in docs/re/pes-re-carrier-ai.md 4.4 (the Cross plan, 40 to 80 percent).
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `allowAngleWidth[]` 12.5 / 24.5 / 47.5 | At every assist level the cross of a human goes to a man somewhat more readily, against the stick. | 0 at the lowest level for a cross that only follows the stick. |
+| `adjustAngle` 2.1, `adjustSpeed` 9.84 | Not to be told from stock. | A change that is felt: `adjustSpeed` by 5 and more, `adjustAngle` by 3 and more. |
+
+18 more changed values have no reader.
+
 ## Fields
 
 ### Speed and height

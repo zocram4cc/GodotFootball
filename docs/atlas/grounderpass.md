@@ -13,8 +13,8 @@ man's foot, and how far a human player's power gauge counts against the help of 
 
 **Traps**
 
-- Only `receiveSpeed[0..2]` occur. The index is the state of the pitch, from a table in the exe of pitch by weather that holds 0, 1
-  and 2 only. On a dry pitch it is 2, with the third pitch setting 1. Tune `[2]` first; `[3..5]` are never asked for.
+- Only `receiveSpeed[0..2]` occur, and `[3]` in one special mode. The index is the ground, 0 fast, 1 normal, 2 slow, from the length of the grass and
+  the wetness of the pitch (the table is in [ball](ball.md)). Tune `[1]` first; `[4]` and `[5]` are never asked for.
 - `search.angleRate` and `search.searchMaxDist` have no reader we could find. Whom a ground pass goes to is decided with angles and
   distances written in the exe; of the file only `distRate` and `searchMinDist` take part.
 - `lob.*` works only for a passer with Low Pass 80 or more. That number is in the exe.
@@ -76,13 +76,22 @@ kicking motions when an opponent stands in the lane, and at last clamps it to th
 The speed of the launch is limited by the same table as shots (`14071ECF0`, see [shoot](shoot.md)): 90 km/h, for weak passing motions
 less.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `paraMinSpeedRate` 0.82, `paraMaxSpeedRate` 0.92 | All ground passes arrive 8 to 9 percent slower than in stock, weak passers' and good ones' alike. | To set poor passers apart from good ones, lower only the first. |
+| `search.searchMinDist` 1 | A pass may go to a man one metre away. |  |
+| `lob.*` | A few more chips over a near leg. |  |
+| `angleY.*` | Hardly to be felt. |  |
+
 ## Fields
 
 ### Speed at the receiver
 
 | field | type, unit | in file | in memory | state | read by | what it does |
 |---|---|---|---|---|---|---|
-| `receiveSpeed[0..5]` | f32, km/h | +0xc0+0x4i | +0x94+0x4i | live | `1406DBB30`, `140819200` | Arrival speed by pitch state; `[2]` dry, `[1]` and `[0]` the wetter ones. Higher: quicker passing, harder first touches, fewer interceptions. Lower: slow play, passes get cut out. `[3..5]` are never asked for. |
+| `receiveSpeed[0..5]` | f32, km/h | +0xc0+0x4i | +0x94+0x4i | live | `1406DBB30`, `140819200` | Arrival speed by ground: `[1]` normal, `[0]` fast, `[2]` slow. Higher: quicker passing, harder first touches, fewer interceptions. Lower: slow play, passes get cut out. |
 | `paraMinSpeedRate` | f32, factor | +0x2c | +0x8c | live | `1406DBB30` | Share of that speed for a passer of quality 0. Lower: poor passers play soft balls. |
 | `paraMaxSpeedRate` | f32, factor | +0x28 | +0x88 | live | `1406DBB30` | Share for quality 1. Above 1 good passers fizz it. |
 | `calcRecieveSpeed.autoRecieveSpeedAddDistMin` | f32, m | +0x54 | +0x1c | live | `1406DBB30` | Assist level 2: gauge longer than the way to the man by this much still gets the full extra speed. |

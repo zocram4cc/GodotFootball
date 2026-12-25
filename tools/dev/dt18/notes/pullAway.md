@@ -20,6 +20,14 @@ he does not already sprint towards the ball's side
 
 In words: on, a forward next to a centre back drifts behind his back when the ball is near enough for a cross or a through ball. The numbers are the exe's.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `eyeOff` on | Forwards near a centre back slip out of his sight when a cross or a through ball is near. |  |
+
+9 more changed values have no reader.
+
 ## Fields
 
 @fields
