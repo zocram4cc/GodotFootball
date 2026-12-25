@@ -108,6 +108,6 @@ panelData[].* | live | m | (!) Place and size of the panel.
 objectData[].isTarget | live | switch | (!) On: it counts as a target.
 objectData[].pos* | live | m | (!) Where it stands.
 objectData[].rotation | live | degrees | (!) Which way it faces.
-intValue* | live | | Depends on the exercise.
-floatValue* | live | | Depends on the exercise.
+intValue* | live | | (!) Depends on the exercise.
+floatValue* | live | | (!) Depends on the exercise.
 @end

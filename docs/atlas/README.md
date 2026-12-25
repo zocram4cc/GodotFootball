@@ -9,7 +9,7 @@ value, the installed value and the line from these pages.
 
 ## Progress
 
-1968 fields in all (families counted once); 1915 explained on 85 pages: 865 live, 160 read without effect, 890 without a reader; **53 not explained yet**.
+1968 fields in all (families counted once); 1967 explained on 85 pages: 917 live, 161 read without effect, 889 without a reader; **1 not explained yet**.
 
 Lists count as one field (`normalShootGageMax[0..5]`). "With a reader" is the result of the search alone (see below). A field counts as explained only when the calculation at its
 readers has been read; an object without a page is not explained, whatever the search found.
@@ -70,7 +70,7 @@ readers has been read; an object without a page is not explained, whatever the s
 | flypass | 37 (52 values) | 34 | 34 | 0 | 3 | 0 | [flypass](flypass.md) |  |
 | freekick | 3 | 0 | 0 | 0 | 3 | 0 | [freekick](freekick.md) | [cutscene-roles](../re/pes-re-cutscene-roles.md), [foul-choreography](../re/pes-re-foul-choreography.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 | freemove | 14 | 11 | 8 | 3 | 3 | 0 | [freemove](freemove.md) | [a3helpers](../re/pes-re-a3helpers.md), [movestep-wave1](../re/pes-re-movestep-wave1.md) |
-| gk | 29 | 23 | 22 | 0 | 6 | 1 | [gk](gk.md) | [injury-fatigue](../re/pes-re-injury-fatigue.md), [keeper-port](../re/pes-re-keeper-port.md) |
+| gk | 29 | 23 | 22 | 1 | 6 | 0 | [gk](gk.md) | [injury-fatigue](../re/pes-re-injury-fatigue.md), [keeper-port](../re/pes-re-keeper-port.md) |
 | goalKick | 8 | 8 | 8 | 0 | 0 | 0 | [goalKick](goalKick.md) | [setpiece-choreography](../re/pes-re-setpiece-choreography.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 | grounderpass | 35 (46 values) | 28 | 28 | 0 | 7 | 0 | [grounderpass](grounderpass.md) |  |
 | matchup | 12 | 0 | 0 | 0 | 12 | 0 | [matchup](matchup.md) | [header-contact-live](../re/pes-re-header-contact-live.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
@@ -116,7 +116,7 @@ readers has been read; an object without a page is not explained, whatever the s
 
 | object | fields | with a reader | live | no effect | no reader | not explained yet | page | older docs |
 |---|---|---|---|---|---|---|---|---|
-| basePosition | 220 | 121 | 119 | 1 | 100 | 0 | [basePosition](basePosition.md) | [constant-team](../re/pes-re-constant-team.md), [defence-leftovers](../re/pes-re-defence-leftovers.md), [defensive-shape-port](../re/pes-re-defensive-shape-port.md), [defensive-shape](../re/pes-re-defensive-shape.md) |
+| basePosition | 220 | 121 | 120 | 1 | 99 | 0 | [basePosition](basePosition.md) | [constant-team](../re/pes-re-constant-team.md), [defence-leftovers](../re/pes-re-defence-leftovers.md), [defensive-shape-port](../re/pes-re-defensive-shape-port.md), [defensive-shape](../re/pes-re-defensive-shape.md) |
 | centeringGet | 1 | 0 | 0 | 0 | 1 | 0 | [centeringGet](centeringGet.md) | [constant-team](../re/pes-re-constant-team.md) |
 | combination | 11 (57 values) | 0 | 0 | 0 | 11 | 0 | [combination](combination.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [team-plans](../re/pes-re-team-plans.md) |
 | defence | 36 | 1 | 1 | 0 | 35 | 0 | [defence](defence.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
@@ -137,7 +137,7 @@ readers has been read; an object without a page is not explained, whatever the s
 
 | object | fields | with a reader | live | no effect | no reader | not explained yet | page | older docs |
 |---|---|---|---|---|---|---|---|---|
-| tutorialNone and the 26 of constant_tutorialConsole | 66 (530 values) | 15 | 15 | 0 | 0 | 51 | [tutorialNone](tutorialNone.md) |  |
+| tutorialNone and the 26 of constant_tutorialConsole | 66 (530 values) | 15 | 66 | 0 | 0 | 0 | [tutorialNone](tutorialNone.md) |  |
 | tutorialSetting | 1 | 0 |  |  |  | 1 | - |  |
 
 ## What dt18 holds
@@ -201,11 +201,14 @@ all the same, and then from a folder whose fields hold nonsense (`tools/dev/dt18
 | the same without those ten: 1,411 fields of 52 objects, those *read, result unused* among them | the same match, 41,564 of 41,564 pictures |
 | `shoot.normalShootGageMax` 70, as a control | another match from picture 5,064 on, 1:0 instead of 0:0 |
 
+139 values without a reader were **not tested by a match**: their object is in the file, but we have not worked out at which place each value lies. They are 102 of `rating`, 28 of `teamEmotion` and nine others (three of `pes15Test`, two of
+`feintCommand`, `animeAgingFreeMove.turnAngleNum`, `animeAgingKick.kickAngleNum`, `throughpass.marginFrame_max` and one of `ballplayer`). For them the statement rests on the search alone.
+
 What this cannot show: a table that is used only at loading, in the menus or in a case that did not come up in that match. `injury.o` needs a match with an injury, which is still to be played.
 
 **Two faults of the search, found by running.** It lost its arguments in functions with a very large stack frame (ten fields of `throughpass`), and it lost what lies behind a pointer when a function ends in a jump to another
-(`basePosition.mfLineScore_adjustMax`). Both are mended. After the second one 13,342 more fields of `ball`, `cameraInplay`, `basePosition`, `ballplayer` and six smaller objects are being put to the same proof; until its result stands here,
-"no reader found" for those rests on the search and on the first 28 seconds of the match only.
+(`basePosition.mfLineScore_adjustMax`). Both are mended, and the last kind of blind spot, calls through a table of functions and pointers stored elsewhere, was looked through by hand: ten calls and nine stores, none of which hands on a table with
+an unread field. With `mfLineScore_adjustMax` taken out, 13,342 more values that nobody reads (`ball`, `cameraInplay`, `basePosition`, `ballplayer` and six smaller objects) held nonsense for the whole match: again the same, 41,564 of 41,564 pictures.
 
 A search that finds a reader is not yet an explanation, so the calculation was then read function by function, with the
 decompiler, and checked in the machine code where the decompiler had to guess.
