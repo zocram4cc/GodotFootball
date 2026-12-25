@@ -1053,13 +1053,22 @@ bool SkipWalkIn() {
   return true;
 }
 
-void PressContinue() {
-  constexpr uint32_t kFullTime = 10;  // after it no period comes: "continue" shows the end's scenes over and over, and the match waits to be left
-  static int shown = 0;
+// The menu of a break: PES waits for somebody to go on.
+bool WaitsAtBreak() {
   const uint64_t owner = At<uint64_t>(kMatchOwner);
-  if (!owner || At<uint8_t>(owner + kOwnerState) != kBreak || At<uint8_t>(owner + kOwnerStep) != kBreakWaits) shown = 0;
-  else if (At<uint32_t>(At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameMatchInfo) + kInfoBlock) + kBlockHeader + kInfoPeriod) == kFullTime) return;
-  else if (++shown == kBreakShown_frames) *reinterpret_cast<uint8_t*>(owner + kOwnerCommand) = kContinue;
+  return owner && At<uint8_t>(owner + kOwnerState) == kBreak && At<uint8_t>(owner + kOwnerStep) == kBreakWaits;
+}
+
+// The same menu when the match and its replays are over. No period comes then: "continue" would show the end's scenes over and over; the match waits to be left.
+bool WaitsAfterTheMatch() {
+  constexpr uint32_t kFullTime = 10;
+  return WaitsAtBreak() && At<uint32_t>(At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameMatchInfo) + kInfoBlock) + kBlockHeader + kInfoPeriod) == kFullTime;
+}
+
+void PressContinue() {
+  static int shown = 0;
+  if (!WaitsAtBreak()) shown = 0;
+  else if (!WaitsAfterTheMatch() && ++shown == kBreakShown_frames) *reinterpret_cast<uint8_t*>(At<uint64_t>(kMatchOwner) + kOwnerCommand) = kContinue;
 }
 
 #ifdef PES_EMULATE
@@ -1667,10 +1676,11 @@ int main(int argc, char** argv) {
       if (r.first <= g_frame && g_frame <= r.last) Run(r.call);
     ReadCoach(g_frame);
     if (const auto next = AskedMatch()) home = next->home, away = next->away, teams_wait = home != 0, leaving = true, left = !teams_wait;
-    if (one_match && left && NoMatchStands()) {  // the order "leave" is carried out; without the option the program waits for another match
+    if (one_match && left && NoMatchStands()) {  // left at its end, or by the order "leave"; without the option the program waits for another match
       std::fprintf(stderr, "pes_match: frame %d: the match is taken down\n", g_frame);
       std::_Exit(0);
     }
+    if (one_match && !left && WaitsAfterTheMatch()) leaving = left = true;  // its replays are over; nobody will come and leave
     skip |= AskedSkip();
     if (skip) skip = !SkipWalkIn();
     if (leaving) SkipWalkIn();  // PES leaves a match from its kick-off on
