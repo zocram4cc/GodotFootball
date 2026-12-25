@@ -41,6 +41,9 @@ Proven on two saved matches, one at half-time and one after the end: all 13 numb
 - **Pause:** Godot stops asking for frames, so PES's match, clock and sound stand still.
 - **Half-time:** the program waits in PES's own break. The order `breaks wait` makes it wait for `continue`; without it a break ends by itself after 600 logic frames, so
   `--one-match` and runs nobody watches go on as before.
+  **OPEN:** played from shortly before the half-time whistle, PES passed through the break in four frames, so no page came. The break is `0x141FD08F0` (the owner's state 0x13):
+  step 0 starts the scene behind the menu, 1 waits until it is loaded, 2 waits until the owner's `+0x2C` is 1, then 3, 5 and 7 lead on. So the byte was 1 already, or step 2 found
+  no scene (`+0x18F40`); which, and since when, is not known (saved states of 23-12 wait). Next: watch that byte from the whistle on.
 - **After the match:** PES waits in the same place with period 10 (`over`); the menus or the rematch leave it.
 
 Not here, or different:
@@ -60,6 +63,13 @@ instruction). Its states, by the names in the code:
 - player settings: substitution, position (`SelectPositionEdit`, 13 areas), marking (`SelectMark`), takers of set pieces and who joins them (`SelectSetPlay*`), captain;
 - support settings (`SupportSetting`, `EasyAutoMemberSetting`), saving and loading (`DataManage*`), the other side's plan (`PitchEnemy`);
 - on each man: name, position, ability, condition, stamina, card, injury, captain, level; a page of his own (`gmPlanPlayerDetail*`), the team's spirit.
+
+Pictures of the real screens show how these hang together:
+
+- opening view: both teams side by side, each with pitch (portrait, position, rating, name, condition, captain), bench, changes left, formation and seven instructions, the symbols below;
+- presets: formation three times over, attacking (four choices and the support range), defensive (three choices, line and compactness), advanced (two in attack, two in defence),
+  marks, fluid formation, copy; player settings: captain, long and short free kick, second taker, both corners, penalty, who joins the attack;
+- support settings: simple settings, switching presets, automatic level, changes, offside trap and presets; data: save, load, default.
 
 **Next step:** a page `godot/match/hud/pes_game_plan.gd` on `pes_menu_page.gd` that shows the pitch with the eleven and the bench. `PesMatch.coach()` has the men with position,
 stamina and shirt, and the tactics; it lacks each man's place, ability, condition, cards and the captain. The orders of `apps/pes_match_coach.hpp` already change tactics, men and
