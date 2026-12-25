@@ -73,3 +73,75 @@ Kinds: knuckle shot 10 in 100 with the skill, volley 65 in 100. He aims inside t
 ## Not read yet
 
 How he finds the pass in front of goal, one-two, safe and long, the cross, the clearance and the dribble; and how well he hits the ball.
+
+# Defending
+
+There is no luck in any of this: the same situation always gives the same answer. As on the ball there are no points; the first thing that no rule forbids is done.
+
+## 1. Who goes to the man on the ball ([defender_press](../../src/pes/defender_press/README.md))
+
+**One man faces him.** The one who goes for the ball takes him if he is within 8 m (10 m if he had him before) and stands between him and the goal. Otherwise the
+marking of all men finds somebody.
+
+**A second man helps, from behind the carrier,** never while the ball is above 1.5 m:
+
+| when | who | how far off at most |
+|---|---|---|
+| he is on the carrier's heels already | the nearest of midfield or attack | 3 m, 5 m if the carrier shoots |
+| the carrier is where the Containment Area wants him, with one of ours at his side or back | the nearest of midfield or attack | 10 m |
+| a forward pass has just come | the nearest who may leave his man | 6 m |
+| Frontline Pressure in their half, or the ball in front of our box | from the line in front of the first man's | 6 m |
+| Tight Marking on the carrier | the same | 6 m |
+| team level 6 or the most aggressive defending | the same | 10 to 12 m |
+| Gegenpressing, 4 s after losing the ball, or late and behind | the same, from any side | 22 m |
+
+He leaves his own man only if that man is no danger near our last line or somebody takes over. After 2 s he goes on only if the first man is within 5 m.
+
+## 2. The tackle ([defender_tackle](../../src/pes/defender_tackle/README.md))
+
+**Standing or sliding:** the standing tackle is asked first, every frame; the slide every other frame, and only of the two men nearest to the ball.
+
+| makes him bolder | tackle | slide |
+|---|---|---|
+| Destroyer | 1 | 1 |
+| the most aggressive defending | 1 | 2 |
+| Pressuring "Aggressive", Tight Marking on his man, late and behind, less than 30 percent stamina | - | 1 each |
+| **a yellow card** | **0 in all** | **0 in all** |
+
+- **Standing:** the ball within 2 m of the carrier and both in sight. Not straight from behind (45 degrees, bold 11, boldest any way). Without cover within 10 m only
+  while the carrier's touch has just begun. Before a kick his foot has to be there in time.
+- **Sliding:** the ball within 4 m, 6.4 m at the boldest, at most 0.5 m high; he runs at 22 km/h, the boldest at 11. From team level 3 on.
+- **In his own box only a man of boldness 3 slides.** Nobody slides into an opponent's path.
+
+# The goalkeeper
+
+## 3. When he comes out ([keeper_rush](../../src/pes/keeper_rush/README.md))
+
+- **At a man with the ball:** when he is there first, or his way is less than half of the man's way to the goal. The ball must be nearly in front of the goal, 6.4 m to
+  each side; for an **Offensive Goalkeeper 17 m**.
+- **For a loose ball:** when the opponent needs 1.2 times as long as he does. An Offensive Goalkeeper goes at 1.1, a Defensive one at 1.3. Not if he needs more than 3.3 s.
+- He leaves it to a team-mate who is there 0.5 s before the opponent.
+- He does not run into a pass he can read: with GK Awareness 99 in the kicker's last quarter of a second, with 40 never.
+
+## 4. What he saves with ([keeper_save](../../src/pes/keeper_save/README.md))
+
+| ability to catch | catches below | punches below | above that |
+|---|---|---|---|
+| 40 | 64 km/h, from 20 m 72 | 92 km/h | pushes it away |
+| 80 | 68, from 20 m 84 | 104 | pushes it away |
+| 99 | 70, from 20 m 90 | 110 | pushes it away |
+
+- 10 percent more for a ball straight at him, 20 percent if it comes from more than 30 m.
+- **In the first 0.25 to 0.5 s after an opponent's kick he only pushes the ball away,** the better he catches the shorter.
+- With a man at the ball: into the tackle, catch, scoop it up below 0.5 m, punch it above; else clear it, else block.
+
+## Odd, and kept
+
+- Whether a team-mate tackles already is timed by the carrier's motion, not by the team-mate's.
+- One player of PES's database, by his number, comes out for balls every other goalkeeper leaves.
+- A ball that lies still behind the line divides by zero in PES and counts as going into the goal.
+
+## Not read yet
+
+Who marks whom away from the ball, the covering men, how the last line moves, the block of a shot, a slide's last look at the ball, and for the goalkeeper: whether a
+motion of his reaches the ball, where he stands, penalties.
