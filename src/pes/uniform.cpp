@@ -3,13 +3,8 @@
 // checked field by field against the kit struct of the running game.
 #include "pes/uniform.hpp"
 
-#include <cctype>
-#include <algorithm>
-#include <cstdio>
 #include <cstring>
 
-#include "pes/fpk.hpp"
-#include "pes/fmdl.hpp"
 #include "pes/inflate.hpp"
 #include "pes/vfs.hpp"
 
@@ -33,12 +28,6 @@ enum SleeveLimits { ROUTE_SHORT_A_LONG_B = 0, ROUTE_BOTH_B = 1, ROUTE_BOTH_A = 2
 template <typename T>
 T Load(const uint8_t* p) { T v; std::memcpy(&v, p, sizeof v); return v; }
 
-std::string Numbered(const char* format, int n) {
-  char s[96];
-  std::snprintf(s, sizeof s, format, n);
-  return s;
-}
-
 SleeveCode DecodeSleeve(int code) {
   SleeveCode c{code / SLEEVE_CODE_TYPE_DIVISOR, code % SLEEVE_CODE_TYPE_DIVISOR};
   if (c.model == 0) c.model = 1;
@@ -48,6 +37,12 @@ SleeveCode DecodeSleeve(int code) {
 std::string FileName(std::span<const uint8_t> r, size_t at) {
   const char* s = reinterpret_cast<const char*>(r.data() + at);
   return std::string(s, strnlen(s, FILE_NAME_BYTES));
+}
+
+// "701_DEF_GK2nd": what a kit's two file names start with.
+std::string KitStem(int teamId, int kitIndex, bool goalkeeper) {
+  static constexpr const char* ORDINALS[] = {"1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"};
+  return std::to_string(teamId) + "_DEF_" + (goalkeeper ? "GK" : "") + ORDINALS[kitIndex];
 }
 
 }  // namespace
@@ -126,16 +121,10 @@ std::optional<KitConfig> ParseRealUni(std::span<const uint8_t> r, std::string* e
   return k;
 }
 
-std::string RealUniName(int teamId, int kitIndex, bool goalkeeper) {
-  static constexpr const char* ORDINALS[] = {"1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"};
-  return std::to_string(teamId) + "_DEF_" + (goalkeeper ? "GK" : "") + ORDINALS[kitIndex] + "_realUni.bin";
-}
+std::string RealUniName(int teamId, int kitIndex, bool goalkeeper) { return KitStem(teamId, kitIndex, goalkeeper) + "_realUni.bin"; }
 
-std::string EditKitName(int teamId, int kitIndex, bool goalkeeper) {
-  static constexpr const char* ORDINALS[] = {"1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"};
-  // FUN_141ea2400 with real=0 appends ".bin" instead of "_realUni.bin".
-  return std::to_string(teamId) + "_DEF_" + (goalkeeper ? "GK" : "") + ORDINALS[kitIndex] + ".bin";
-}
+// FUN_141ea2400 with real=0 appends ".bin" instead of "_realUni.bin".
+std::string EditKitName(int teamId, int kitIndex, bool goalkeeper) { return KitStem(teamId, kitIndex, goalkeeper) + ".bin"; }
 
 std::vector<std::string> KitConfigCandidates(int teamId, int kitIndex, bool goalkeeper) {
   // FUN_141ea1600 / FUN_141ea54a0: real=1 first, and only when that file is not
@@ -193,210 +182,6 @@ std::optional<KitConfig> ReadKitConfig(const PesVfs& vfs, const UniformTable& ta
   if (const auto entry = table.Find(path.substr(path.rfind('/') + 1))) return ParseRealUni(*entry, error);
   const auto loose = vfs.Read(path, error);
   return loose ? ParseRealUni(*loose, error) : std::nullopt;
-}
-
-PlayerLook OfficialLook(int officialId) {
-  constexpr int SHORT_SOCKS = 2;
-  PlayerLook look;
-  look.longSleeves = true;
-  look.socks = SHORT_SOCKS;
-  look.shirtTailOut = false;
-  look.gloveId = look.bootsId = kOfficialPackBase + officialId;
-  look.official = true;
-  return look;
-}
-
-std::string SleeveModelName(SleeveCode code, bool glove, bool cap, bool tight) {
-  static constexpr const char* TYPE_SUFFIX[] = {"_short", "_long", "_half", "_inner"};
-  enum { SHORT = 0, LONG = 1, HALF = 2, INNER = 3 };
-  glove = glove && code.type != SHORT && code.type != HALF;
-  const bool longGlove = code.type == LONG && glove;  // one model, no suffix or number
-  std::string name = code.type == INNER ? "s" : "sleeve";
-  if (!longGlove) name += TYPE_SUFFIX[code.type & 3];
-  if (glove) name += "_glove";
-  if (cap) name += "_cap";
-  if (tight) name += "_tight";
-  if (!longGlove) {
-    char num[8];
-    std::snprintf(num, sizeof num, "_%03d", code.model);
-    name += num;
-  }
-  return name;
-}
-
-std::vector<UniformPart> SelectUniformParts(const KitConfig& kit, const PlayerLook& look) {
-  static const std::string NOCLOTH = "Asset/model/character/uniform/nocloth/#Win/";
-  static constexpr const char* SOCKS[] = {"socks_middle", "socks_long", "socks_short", "socks_noguard"};
-  static constexpr const char* THIGHS[] = {"thigh_middle", "thigh_long", "thigh_short", "thigh_middle"};
-  enum { LONG = 1, HALF = 2, INNER = 3 };
-  auto loose = [](const std::string& name) { return UniformPart{false, NOCLOTH + name + ".fmdl"}; };
-  auto common = [](const std::string& name) { return UniformPart{true, "common/" + name + ".fmdl"}; };
-  auto numbered = [](const char* stem, int n) {
-    char s[32];
-    std::snprintf(s, sizeof s, "%s_%03d", stem, n);
-    return std::string(s);
-  };
-
-  // Long sleeves wear the long slot and the winter collar (FUN_141a89120).
-  const SleeveCode sleeve = look.longSleeves ? kit.longSleeves : kit.shortSleeves;
-  const std::string tight = kit.tight ? "_tight" : "";
-  std::vector<UniformPart> parts = {
-      loose(numbered("pants", kit.shortsModel)),
-      loose(numbered(look.official ? "referee_collar" : "collar", look.longSleeves ? kit.winterCollar : kit.collar)),
-      loose(SleeveModelName(sleeve, look.gloveId != 0, false, kit.tight)),
-      common(SOCKS[look.socks & 3]),
-      common(THIGHS[look.socks & 3]),
-      common("eye_new"),
-      common("mouth"),
-  };
-  if (!look.official) parts.push_back(loose((look.shirtTailOut ? "shirt_out" : "shirt_in") + tight));
-  // The sub-shorts pair is mutually exclusive by tail: PES hides pants_out_sub
-  // when the tail is in (+0xBC == 0) and pants_in_sub when it is out
-  // (FUN_141a89120; kit-assembly 8.4). GF builds only the drawn one.
-  if (look.shirtTailOut)
-    parts.push_back(common(kit.tight ? "pants_out_sub_tight" : sleeve.type == INNER ? "pants_out_inner_sub" : "pants_out_sub"));
-  else
-    parts.push_back(common("pants_in_sub"));
-  // PES's hand slot takes the glove when the look wears one: the appearance's
-  // glove id reaches the hand's model path (FUN_141a1e6e0 -> FUN_141a8e8d0), so
-  // the glove pack's hands stand in for the bare ones (kit-assembly 8.4).
-  if (look.gloveId == 0) {
-    parts.push_back(common("hand_l"));
-    parts.push_back(common("hand_r"));
-  }
-  // FUN_141a8d530: no bare arm at all under a worn long or inner sleeve (by type,
-  // even when the sleeve model is missing); otherwise half sleeves bare a half
-  // arm and gloves a gloved one.
-  if (sleeve.type != LONG && sleeve.type != INNER) {
-    parts.push_back(common(sleeve.type == HALF ? "arm_half" : look.gloveId ? "arm_glove" : "arm"));
-    parts.push_back(common(look.gloveId ? "arm_glove_cap" : "arm_cap"));
-  }
-  return parts;
-}
-
-std::string ArmSkinPath(int skin) { return Numbered("Asset/model/character/common/sourceimages/#windx11/arm_%d_bsm.ftex", skin); }
-std::string ThighSkinPath(int skin) { return Numbered("Asset/model/character/common/sourceimages/#windx11/thigh_%d_bsm.ftex", skin); }
-
-std::optional<BootsList> ParseBootsList(std::span<const uint8_t> blob, std::string* error) {
-  auto data = UnwrapWesys(blob, "BootsList", error);
-  if (!data) return std::nullopt;
-  constexpr size_t PAIR_BYTES = 8;
-  if (data->size() % PAIR_BYTES != 0) {
-    *error = "BootsList: size is not whole {playerId, bootsId} pairs";
-    return std::nullopt;
-  }
-  BootsList list(data->size() / PAIR_BYTES);
-  for (size_t i = 0; i < list.size(); ++i)
-    list[i] = {Load<uint32_t>(&(*data)[PAIR_BYTES * i]), Load<uint32_t>(&(*data)[PAIR_BYTES * i + 4])};
-  return list;
-}
-
-int ResolveBootsId(int appearanceBootsId, int playerId, const BootsList& list) {
-  if (appearanceBootsId != 0) return appearanceBootsId;
-  // Sorted by player id, binary-searched like FUN_1414e03c0.
-  auto it = std::lower_bound(list.begin(), list.end(), uint32_t(playerId),
-                             [](const auto& pair, uint32_t id) { return pair.first < id; });
-  return it != list.end() && it->first == uint32_t(playerId) ? int(it->second) : kBootsListDefaultId;
-}
-
-std::string BootsPackPath(int bootsId) { return Numbered("Asset/model/character/boots/k%04d/#Win/boots.fpk", bootsId); }
-std::string GlovePackPath(int gloveId) { return Numbered("Asset/model/character/glove/g%04d/#Win/glove.fpk", gloveId); }
-
-// Converters: every config int maps linearly, lo + v*(hi-lo)/N (realUni
-// parser FUN_141ea3190 -> FUN_141e58c80 / 8d90 / 594a0 / 59150 / 59240), then
-// the shader vectors of FUN_1419a44f0 (back), 4bf0 (chest), 5000 (leg) and
-// 4d20 (name). Formulas and live checks: pes-kit-assembly.md 8.7.
-namespace {
-float Back(int v) { return 1.2f - v * 1.2f / 29.0f; }  // BackNumberY
-float ChestX(int v) { return 0.4f + v * 0.207f / 29.0f; }
-float ChestY(int v) { return 1.0f - (0.22f + v * 0.24f / 29.0f); }
-float NumberSize(int v) { return 0.6f + v * 1.2f / 28.0f; }  // chest and leg
-float LegH(int v, int side) { return side == 0 ? 0.96f - v * 0.19f / 29.0f : 0.04f + v * 0.19f / 29.0f; }
-float LegV(int v) { return 1.0f - (0.1f + v * 0.14f / 29.0f); }
-float NameY(int v) { return 1.0f - (0.95f - v * 0.37f / 39.0f); }
-float NameSizeF(int v) { return 0.9f + v * 1.5f / 20.0f; }
-float NameStretchF(int v) { return 0.5f + (v ? v : 3) * 0.5f / 3.0f; }  // 0 means 3
-constexpr float NAME_CURVATURE[] = {0.0f, -0.002f, -0.016f, -0.019f};  // FUN_1419a4e30, by NameShape
-constexpr float MARKING_UNIT = 16.0f;     // shader scale numerator
-constexpr float ZERO_SIZE_SCALE = 1e-4f;  // FUN_1419a4bf0 guard for size 0
-constexpr float NAME_SPACE_UNITS = 512.0f;
-}  // namespace
-
-Vec4 BackNumberScale(const KitConfig& k) {
-  const float size = k.backNumberSize / 28.0f, y = Back(k.backNumberY);
-  const float s = 12.0f * size - 20.0f, offset = -(0.27557f - 0.1f * y) * s;
-  return {0.5f * s, s, offset, offset};
-}
-
-Vec4 ChestNumberScale(const KitConfig& k) {
-  const float size = NumberSize(k.chestNumberSize);
-  const float s = size != 0 ? MARKING_UNIT / size : ZERO_SIZE_SCALE;
-  return {s, s, 0.5f - s * ChestX(k.chestNumberX), 0.5f - s * ChestY(k.chestNumberY)};
-}
-
-Vec4 LegNumberScale(const KitConfig& k) {
-  const float x = LegH(k.legNumberH, k.legNumberSide), y = LegV(k.legNumberV);
-  const float size = x > 0.5f ? -NumberSize(k.legNumberSize) : NumberSize(k.legNumberSize);  // right leg mirrors
-  const float s = MARKING_UNIT / size;
-  return {s, s, 0.5f - s * x, 0.5f - s * y};
-}
-
-Vec4 NameScale(const KitConfig& k, float glyphWidthSum) {
-  const float sy = MARKING_UNIT / NameSizeF(k.nameSize);
-  const float off = 0.5f - sy * (NameY(k.nameY) + NAME_CURVATURE[k.nameShape & 3]);
-  const float w = std::min(1.0f, glyphWidthSum / 2.0f / NAME_SPACE_UNITS);
-  return {w > 0 ? 4.0f / (w * NameStretchF(k.nameStretch)) : 0.0f, sy, off, off};
-}
-
-// The weave tiling of the shirt family, written by the engine from its own
-// table (pes-re-uniform-params.md 1; the table's file is not located, live
-// values of kits 752 and 754).
-constexpr float SHIRT_WEAVE_REPEAT_X = 25.0f, SHIRT_WEAVE_REPEAT_Y = 50.0f;
-// Pattern rows of pants and socks, written as constants by the engine (uniform-params 2).
-constexpr float PANTS_PATTERN_ROW = 7.0f, SOCKS_PATTERN_ROW = 8.0f;
-
-Vec4 ClothRepetition(ClothPart part, int shirtPattern, Vec4 fmdl) {
-  if (part == ClothPart::ShirtFamily) return {SHIRT_WEAVE_REPEAT_X, SHIRT_WEAVE_REPEAT_Y, float(shirtPattern), 0.0f};
-  fmdl.z = part == ClothPart::Pants ? PANTS_PATTERN_ROW : SOCKS_PATTERN_ROW;
-  return fmdl;
-}
-
-// The shirt family's wrinkle slice, written by the engine as 2 for every live shirt
-// (pes-re-uniform-params.md 3). Pants' slice is pose-driven and not recovered.
-constexpr float SHIRT_WRINKLE_SLICE = 2.0f;
-
-Vec4 ClothBlendNormalX(ClothPart part, Vec4 fmdl) {
-  if (part == ClothPart::ShirtFamily) fmdl.y = SHIRT_WRINKLE_SLICE;
-  return fmdl;
-}
-
-// The body skeleton's hip bone (pes-re-officials-ball.md §3.3: boots/k99NN carry
-// `MESH_medical_staff` on 32 body bones, dsk_hip among them). A boots part with
-// no hip is a boot: the foot bones only (6 bones in a normal boots pack).
-constexpr const char* BODY_HIP_BONE = "dsk_hip";
-bool CarriesBodySkeleton(const Fmdl& part) {
-  for (const FmdlBone& bone : part.bones)
-    if (bone.name == BODY_HIP_BONE) return true;
-  return false;
-}
-
-// True when a boots pack's fmdl carries the body skeleton: such a pack is a
-// whole body, not boots (pes-re-whole-body-uniform.md 3). Suffix-checked here
-// so the gdext builder and tests share the rule.
-bool BootsPackCarriesBody(const PesVfs& vfs, const std::string& packPath) {
-  std::string err;
-  auto pack = vfs.Read(packPath, &err);
-  if (!pack) return false;
-  auto fpk = FpkArchive::Parse(*pack, &err);
-  if (!fpk) return false;
-  for (const auto& entry : fpk->entries) {
-    std::string lower = entry.path;
-    for (char& c : lower) c = char(std::tolower(static_cast<unsigned char>(c)));
-    if (lower.size() < 5 || lower.compare(lower.size() - 5, 5, ".fmdl") != 0) continue;
-    auto model = ParseFmdl(std::span(*pack).subspan(entry.offset, entry.size), &err);
-    if (model && CarriesBodySkeleton(*model)) return true;
-  }
-  return false;
 }
 
 }  // namespace pes

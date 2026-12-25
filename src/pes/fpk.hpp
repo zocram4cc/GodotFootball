@@ -17,6 +17,8 @@ struct FpkEntry {
 struct FpkArchive {
   std::vector<FpkEntry> entries;
   static std::optional<FpkArchive> Parse(std::span<const uint8_t> blob, std::string* error);
+  // The .fox2 payload of an .fpkd, out of the blob it was parsed from: the member whose path ends ".fox2".
+  std::optional<std::span<const uint8_t>> Fox2Member(std::span<const uint8_t> blob, std::string* error) const;
 };
 
 }  // namespace pes

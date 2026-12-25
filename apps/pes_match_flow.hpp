@@ -1,0 +1,21 @@
+// The course of a match as this program follows it: its logic frame, where its owner stands, and what a player of the game would
+// press or skip.
+#pragma once
+#include <array>
+#include <cstdint>
+
+#include "pes_match_process.hpp"
+
+// PES's three screens, each with five kinds of fade (made in 0x141F15650); all 0 before PES has made them.
+using Fades = std::array<uint64_t, 3 * 5>;
+Fades ScreenFades();
+void RunFrame(const Call& frame);  // one logic frame of PES's
+bool MatchRuns();                  // from the kick-off until it is taken down
+void StopMovies();
+bool SkipWalkIn();                 // false: PES still loads the match, and the button waits
+bool WaitsAtBreak();               // at the menu of a break, until somebody goes on
+bool WaitsAfterTheMatch();         // at the menu behind the whole match and its replays
+void PressContinue();              // at a break, after it was shown for a while
+#ifdef PES_EMULATE
+void TraceOwner();                 // prints every change of the owner's state and step, and of the match's load step
+#endif
