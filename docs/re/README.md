@@ -1,409 +1,647 @@
-# PES 2021 reverse-engineering reports
+# How PES 2021 does things
 
-How PES 2021 does things, documented precisely enough to reimplement them
-1:1: file formats, runtime assembly, selection logic. Every claim is tagged
-**OBS** (observed, and how) or **INF** (inferred, with confidence). Killed
-hypotheses are recorded with what killed them. Where the implementation later
-proved a claim wrong, the report carries the correction and says so.
+What PES 2021 does in a match and how it is put together, as read in its program and its files. Each subject below says it in plain words and then links the
+detailed reports.
 
-Sources: static analysis of the game executable, reads of a running game's
-memory (never written), and the user's own install through `src/pes`.
-Verbatim PES values appear here as evidence (owner decision, AGENTS.md); code
-never takes a value from these reports, it reads it from the install at the
-address given.
+The reports are working evidence, written for people who port PES: they quote addresses in its program (such as `0x1404B88B0`), which you do not need to follow
+the text. Each claim is marked **OBS** (observed, and how) or **INF** (inferred, with how sure); where a later report found an earlier one wrong, it says so.
+Values from the game are quoted as evidence.
 
-|Report|Covers|
-|---|---|
-|`pes-ai-map.md`|**the AI index**: every PES team and player AI system, its RE status, the report that holds it and the GF code it replaces; the documentation standard a port needs|
-|`pes-re-protection.md`|the protection (Denuvo: moved plain code, ~99 mutated bodies, ~183 VM-entered Denuvo routines); live code equals disk; the full-image Ghidra project PESLive and the resolve/dec/annot/emu recipe; keeper deflect, referee set-piece positions and hidden constants unblocked|
-|`pes-re-fox-registry.md`|there is no Fox method registry: the dispatch records are MSVC RTTI and every vtable is static (13,816 resolved); the action dispatch chain, the corner-kick state machine, the sequencer holds, and why post/net response is not virtual|
-|`pes-re-dead-code.md`|dead-code census of all 165,185 functions by static reachability: 17 dead (library/serializer helpers, audio-middleware threads, one mutated thunk), nothing in player/team AI or the 0x140400000-0x140b00000 match range dead; 757 reachable only through Denuvo; the match-ball query does have a caller (Match General Settings menu), and the tactics-clock tick slot is 0x1426329b8, both correcting earlier reports; data-gated deadness out of reach of the method|
-|`pes-re-tooling-ghidra.md`|the RE toolchain: GhidraMCP 1.4 on Ghidra 12.1.2 (two fixes), the headless postScript path, and how agents call both (batching by symbol, disassembly cross-checks on branches, instrumenting the port before deciding a fix)|
-|`pes-kit-assembly.md`|kit configs (`UniformParameter.bin`, realUni), part selection, kit texture binding, the 4cc composition, live draw lists, the EDIT save cipher and appearance records, boots/gloves, skin tone|
-|`pes-re-shaders.md`|shader packs, the deferred G-buffer and lighting model, per-shader texture roles and formulas, a Godot recipe|
-|`pes-re-ftex.md`|`.ftex` arrays, cubes, volumes, chunk rules, a census of all 65,339 textures|
-|`pes-re-anim-blend.md`|animation playback: linear crossfades with caller-set durations, the two-layer stack (base, officials-only upper), mask types 4-6, the startTime formula (no RNG), playbackSpeed per clip family, root motion with the AdjustTrans correction|
-|`pes-re-anim-select.md`|how PES picks and blends player clips: the 24-state locomotion machine over Animetable.bin, turn buckets, the run blend, playback-speed formulas, Speed→top speed and Acceleration→ramp, crossfades, kick root alignment; live-checked on 25 bodies|
-|`pes-re-anim-select-2.md`|animation follow-ups: Speed/Acceleration/Defensive Awareness bytes; blend styles 1–5, 9 and 11–14 dead; Freemove.bin unread; `FUN_140a581c0` = dash-reserve percentage|
-|`pes-re-chainx-select.md`|ChainXSelect: the second anime chain X is selected by SetMotion (`FUN_1406F0F70`) through the stock `Eyestarget.bin` table (`FUN_1406B4D40`, 0x1125 words; captured table byte-equal to the file): 234 motion keys give an index below 0x100; the 13 constant-key call sites all give the sentinel; 143 runtime-key sites decide; X built and armed live but unselected in every tick read; X vtable `0x142ABA840` slots listed; live check open|
-|`pes-re-keeper-dive.md`|KeeperDive: PES's body scale G = clamp(BlockScale(h, L), 0.9166, 1.0833), exactly 1.0 for 180 cm with a neutral leg (anchor `0x142598580`); step playback `FUN_1406BA070` = 0.95 + 0.15·t(G) (1.024955 at G = 1), hit distance `FUN_1406E7730` = root × G; GF's three G readers match PES's formulas, the defect was the height input (60 cm for everyone, so every keeper sat on the G floor); no PES save rate exists; GF's save gate `Player::KeeperAttemptsSave` is a GF stand-in that ignores G; stale VA `movestep.hpp:356` turnP2 should be `0x142588200`|
-|`pes-re-walker-touch.md`|WalkerTouch (round 2 corrects round 1): no MOVE-tick admission exists; a non-holder reaches a resting ball through reaction entry 3 → TRAP (`0x1409F878D`; gates C1 ≤ 100 (10 m), class admit, keeper, event, lockout; no facing/speed gate), then trap end → DRIBBLE; the holder (`MA+0x2600C`) is refused and plays only after the holder recompute in `FUN_140457070`; 77 direct callers of `FUN_1406B4580` classified by action; GF over-refuses: `humanoid.cpp:584-597` (walking-away gate), the `hasIt` 1.0 m band (`elizacontroller.cpp:634-659`, `AIfunctions.cpp:1089-1116`) instead of PES's holder, a GF-mode designation gate (`playercontroller.cpp:416-418`)|
-|`pes-re-approach.md`|ApproachRE (19-11): why GF's men stand beside a resting ball where no trap clip fits. Three GF stand-ins: G4 only one PRESS man goes in, the rest stand 0.9–1.2 m under the role strategies; G3 the PES holder latch keeps a man 0.4–1.6 m from the ball, refused by the carrier clause and held in the carrier brain; G1 the presser's speed (2.6·dist) is quantised to 0 inside 0.69 m by `RangeVelocity` (PES's planner `FUN_1406788B0` returns `max(1, fps·dist)` ticks, no stop). The solver `FUN_1406ECBB0` picks its stretch limit by the sign/size of the root velocity, so a standing man gets the narrower branch; red-test spec `PressApproachNeverStallsShortOfARestingBall`; live hook wanted on ActionPress `0x140962440`; OPEN: the holder clear (W1 `0x14045725A`), solver request words|
-|`pes-re-holder-clear.md`|HolderClearRE (19-11): PES never clears the carrier `MA+0x2601C` on distance, time, touch or stoppage; only W1 (store `0x140457259`: actor of the newest ring-1 key, else `0xFF`) and the object reset (`0x140A71DF9`) write it. A MOVE(2) holder is refused by gate 3's carrier clause (`0x1409FA4AD–0x1409FA4D2`) and the MOVE tick (`0x1407824A0`) admits no TRAP; he touches a resting ball only on a DRIBBLE(4) tick (EDX=7 at `0x1407B0D42`, `0x1407B35C9`), entered only at a trap end (`0x140796C1B` in `FUN_140796B30`, `0x14079F17D` in `FUN_14079EE70`). GF has no DRIBBLE state (`TrapFactsOf` writes MOVE for all); measured holder stall 1.04 s (not the 8.5 s stale cause); test spec `pes_holder_stall_test`; live hooks W1 / ring-1 reset / dribble enter|
-|`pes-re-move-gate.md`|MoveGateRE (19-11): ApproachRE's G2 is not a MOVESTEP speed rule: on 382 of 533 resting-ball approach ticks (72%) the presser's body is on a non-movement GF clip (HighPass/Special/Trip/Sliding), so `ProcessMoveStep` returns at its movement-clip gate (`pesmovestep.cpp:671`) and the FSM stays frozen; the clip is kept by `humanoid.cpp:604–613` (arm OPEN). PES enters MOVESTEP only from MOVE, STEP_MOVE, DRIBBLE_STEP_MOVE and DEMO_MOVE (four direct sites, image scan). Removing the gate makes stale worse (11.44 s), so it is a divergence, not the stale root. Corrections: the planner ETA is `int(54 × solver time)`, not `fps × dist`; the port's `dist1p25` is 1.3 in the image. Test spec `PresserBodyIsSteeredByMoveStep`; live hook `0x1406B8340`|
-|`pes-re-motion-handle.md`|MotionHandle: the motion handle (low 14 bits row, `0xFFFFFFFF` none) resolved by `0x1414BB580` (fallback, keyed map, direct 0x690-stride rows or hash search); the 0x2830 records are fixdemo side blocks, not the ball (`0x141F524F0` writes a side tail); ball holder `+0x2910` and state `+0x2914` come in play from the contact struct via `0x140872C10` (reset `0x140A571F0`, restart `0x140A57900`); `+0x2915` is the state dword's upper bytes; `0x140A18690` fully decoded; port order: BallEventInput from GF possession, the contact→ball write, the 540-frame slide window, then the motion manager for cutscene conditions|
-|`pes-re-goal-anchor-feed.md`|GoalAnchorFeed: the goal kind `A0+0xBC` is set by `0x1404B88B0` from `0x1404B7F70` (with `A0+0x131 = 0` the zone code of `0x1404B6960`); kind 2 ⟺ the scorer in the wide channel (`\|x\| < F0−7 ∧ \|z\| > F1−8`, distance ≥ 7), the only source of 2; 6 = ball < 3.0 m, 7 = the slot/clock rule, else 8/5/3/4/0/1 by zone; the recompute takes its else arm iff `(BC−6) & ~2 ≠ 0`; kind 2 reproduced from the live goal's post-state; GF lacks the writer and the recompute, the ball pointer, the nearest tables and the DC counter, and two stand-ins diverge (`G+0x180`, the MI pair)|
-|`pes-re-crawl-gap.md`|CrawlGap: the ledger's 107 unclassified GF cites, all classified (845 caller sites verified): 19 missing edges (a dropped direct row, an unmodelled `r13+rax*4` jump table at `0x141A89574`, RTTI-less absolute dispatch tables such as the vptr store of `0x142BEEDB0` in `0x14210D320`), 6 behind unexpanded boundary rows, 79 behind 23 missing roots (widest `0x140402B90`, `0x1408398D5`), 1 wrong VA (`0x14071D760` is a thunk: `0x14071D770`), 2 off-path; fixing edges + boundaries + roots adds about 397 in-scope rows and reaches 105 of 107|
-|`pes-re-crawl-audit.md`|CrawlAudit: the CrawlFix delta is real match path: 100 stratified samples, 0 bleed into edit/career/save/online; per fix: jump-table bound, sweep, seed decode, boundary walks and the 35 seeds land as is, dispatch-table runs land with two corrections (no rows for out-of-code targets; the `0x142BEE` block claim is wrong); corrected in-scope count 26,024|
-|`pes-re-throwin-ankle.md`|ThrowInAnkle: PES keeps the throw-in taker's feet behind the line with an active per-tick shove in `FUN_140792E10` (call `0x14079355C`): the nearer of joints 3/6 must be ≥ F[1] + 0.1 (`0x142588200`), else the root moves by the shortfall via `FUN_141EB5BB0`; no static constraint; the test asserts a PES fact; likely culprit on the cut line `4d6eff7d` (strike root from the engine chain plus the half-angle yaw misread fixed in `3066f71c`)|
-|`pes-re-taker-release.md`|TakerRelease: PES releases a set-piece taker by kind (throw-in on the AI command at set-play counter ≥ 81, `0x142135700`; free kick/corner on the think's elapsed gate fps·3 = 162, then run-up and an 18-frame strike lead); in play (`MI+0x116C` 3 → 1) starts at the release touch, never at take start; the pass target's staleness bound applies in restart windows in PES; GF raises in-play at take start (`referee.cpp:722/739-740`), `PlayStateFor` returns 1 where PES holds 3 (`movestep.hpp:35-40`), fixed 365/355-frame gates (`pessequencer.cpp:22-23`), arrival-gated throw-in take (`teamAIcontroller.cpp:1408`): the engine is wrong, not the test|
-|`pes-re-team-state-map.md`|TeamStateMap: the team/AI path's 41 fields (2 held with PES's writer, 24 held with GF stand-in writers, 15 missing); riskiest gap: the side record ends at 0xA2A0, so the concept/dispatcher state (T+0xB6DE..0xB748, run slots, T+0xA548/A55C) has no GF bytes, and the chain/planner objects live in the OS arena; all four team capture sets are gone and no press/dispatcher set is registered; three red tests (kicking-side pass target holds one man, MARK/COVER words, the nearest-list contract)|
-|`pes-re-locomotion.md`|player movement: no speed formula - displacement is the clip root track times AnimMovePlugin scale and playbackSpeed; speed classes, member root speeds, turn buckets, the plugin scale clamp; playbackSpeed driver and the Speed coefficient open|
-|`pes-re-animselect.md`|motion ids, 30 fps clips, 1/16384 root scale, situation tables, locomotion graph, blends, the hand rig|
-|`pes-re-physique-helpers.md`|the physique helpers: slider decode and normalisers, the per-bone scale tables, the global scale and how it reaches the skeleton and animation|
-|`pes-re-physique.md`|height/weight/sliders to per-bone scale, global scale and stride|
-|`pes-re-marking-pixels.md`|texel-exact marking rasterisation: digit cells, name layout, the leg-number transform, armband and badges|
-|`pes-re-markings.md`|numbers, names, captain armband, badges, GK and referee kits|
-|`pes-re-collision.md`|`.frig` format (incl. the hand unit map), ball/player capsules, contact data|
-|`pes-re-face-rig.md`|the face rig (face_anim_skel.ask and its repair), the 181 face clips and their channels, and the edit-face composition|
-|`pes-re-face.md`|real-face and edit-face heads, `face_diff.bin`|
-|`pes-re-camera-target.md`|Dynamic Wide camera internals: focus and its lead, target.y lift, the k spring, clamp blend, the zoom/height sliders, mode ids|
-|`pes-re-pitch-grass.md`|the pitch, line and turf shaders as port-ready formulas, verified numerically against the compiled DXBC|
-|`pes-re-stadium-camera.md`|nested stadium cpks, pitch dimensions, crowd, the in-play camera|
-|`pes-re-crowd-lod.md`|the crowd's seven levels by size on screen (200 to 30), no impostors in a match, the low bodies and their shader|
-|`pes-re-fieldinfo.md`|PES's pitch geometry record: all 18 FieldInfo floats read live, 15 named (net roof/floor back, centre circle), none readable from the exe (named constants); GF's goal depth is 0.68–0.79 m too deep|
-|`pes-re-misc-leftovers.md`|officials chain (the pick rule lives in fixture-VM code), FieldInfo F11 = goal-mouth back plane, the runtime net layout (0x60 stride), the injury registry; live items open|
-|`pes-re-live-captures.md`|real PES 2021: captures at night, in rain and snow with their settings; the menus round a match, the game plan with every list, and the keys|
-|`pes-re-effects-particles.md`|the Tpp Effect system: the runtime path, the particle update rule, weather, the post chain, and the negative result on in-play emitters|
-|`pes-re-audio.md`|the audio system (in-exe CRIWARE ADX2), the match sound inventory, the trigger-to-cue condition trees, and the crowd|
-|`pes-re-lighting.md`|light rigs, sun, sky, fog, weather, the post chain|
-|`pes-re-prematch-menu.md`|the menus before a match: their films and how PES fills them, where teams by league, stadiums, balls, kits and texts come from, every row of the match and stadium settings with its choices, and the field of the match's record each one ends in|
-|`pes-re-match-report.md`|PES's screens in the pause, at half-time and after the match: films, flow, where the statistics lie, the system settings, and what its game plan holds|
-|`pes-re-game-plan.md`|PES's game plan: its films, texts, tables and the value behind each field; ours, and where it differs|
-|`pes-re-hud-ui.md`|the match HUD as a Flash/AS3 system: every overlay element with its region, trigger and data, plus the layout and scaling rules|
-|`pes-re-duels-fouls.md`|duels (no stat roll; contact frames and capsules decide, abilities gate), the Judge foul points and 40/80/110 thresholds to card levels, the penalty-area rules, advantage (0.8 s hold, 4 s window), dives, offside involvement; the offside line evaluation still open|
-|`pes-re-duel-sim.md`|the dive check `FUN_1405b83b0`: reached through a `jz` wrapper from the referee tick, runs only while the ball player is in DIVE (0xf), once per dive; its slot-0 draw from a fresh default-seeded Random is always 98, so the roll never decides - real contact (slide/tackle/keeper 0x38/0x3d, contact window, 1.25 m) is a level-1 foul for the diver, anything else books the diver and gives an indirect free kick; separate from the Judge foul points; GF has no outfield dive|
-|`pes-re-offside.md`|offside detection: writer `FUN_140a7b7a0` per ball event, line = min(halfway, second-rearmost defender's rear surface, ball), body-point margins, 0.15/0.30 m tolerance, categories 0-3 (3 = onside near-level); live-checked 2,498/0|
-|`pes-re-offside-port.md`|what of the offside detection is ported (the line, the attacker test, the categories, the pending-offside whistle), the ponytail approximations, and the untuned AI discipline|
-|`pes-re-defensive-shape.md`|open-play defensive line height (ball-depth ramp, sliders, ≥10 m behind ball), team length, width/lateral shift, the action-state priority gate, MATCH_UP/cover pressing, marking order and hand-off; live-checked; corrects team-plans §2.1|
-|`pes-re-defence-leftovers.md`|defensive cover follow-ups (lane start, feasibility, second presser, cover pick, the Delay/Press gates, fb6f0 rotation) and offside follow-ups (event ring, the kind-0 all-clear, gate fields, body points); static only, live items open|
-|`pes-re-defence-map.md`|one page: which function decides what when defending and for the goalkeeper, who calls it, which are by hand, which dt18 values they read; corrections to the older reports|
-|`pes-re-defender-decisions.md`|the engaging defender: a 17-entry first-true reaction table each frame (receive, tackle, slide, keep, dodges, block, ...), standing-tackle and slide gates with live JSON constants, the block radii, `ai+0x134` = human-controlled challenge (never set for CPU), no RNG|
-|`pes-re-contact.md`|player-vs-player contact: the stagger/fall level table, contact.o thresholds, forced falls and vetoes, shielding/jostling, the side-by-side balance gauge, aerial reach and header lift, falls and recovery, Judge flags; live-checked; no RNG|
-|`pes-re-contact-2.md`|contact follow-ups: the single jostle-result writer and the never-cleared field, contact.o stock vs mod (three fields differ), header kick category = ball-height band|
-|`pes-re-contact-port.md`|what of player contact is ported (`pescontact.*`): the level table, forced falls, all nine vetoes, frontal/committed/push-away modifiers, direct triggers, the JOSTLE state with hold-up and shoulder-through, Balance playback rates, tracked-part displacement; the Judge fed through PES's contact gate; DODGE and tackle sub-kinds wait on PES clips|
-|`pes-re-header.md`|headers: `ap+0x2754` is the ball-height band (writer `FUN_1407253d0`), and band 9 is the jump-only band; the AI makes no header decision (the clip selector forces a header from ball geometry); target and power are unchanged apart from the lift and Heading|
-|`pes-re-header-contact-live.md`|the header live session: G/MA/MI/ball plumbing, `MI+0x116c` 1 = in-play, the kick request builder `FUN_140833cd0`, `req+0x5b` = reachability, the fast-accept gate (reachability AND header clip AND band 9), `req+0x5c` dead (initialiser-zeroed, never written); window NOT usable (~5% state-1 duty, 0 rows in 4 runs), the AI target/power hand-off and band-9 acceptance open with the trigger-mode sampler banked|
-|`pes-re-kick-accuracy.md`|kick execution error: stat per kick type plus skill bonuses, the predictor and scatter constants, the pass assist; every draw is slot 2 of the per-player Random `ap+0x32d0`; weak foot = flat −5; requested-vs-actual comparison open|
-|`pes-re-kick-scatter.md`|the physics scatter `FUN_1408398d5`: three {scale, sign, amp} records (yaw/pitch 22.5 deg x (1-q), speed 0.3 x (1-q), amp (1-q)^2 x 4.25 + 0.75) from `FUN_14083cc30`; `Normal` is a clipped Box-Muller giving a 0..1 spread, not an angle; per draw: elevation, launch speed, heading (with up to 6 redraws); no spin; `errScale` is the predictor's only, not this path's; the four inputs of each q and `FUN_1408414a0`'s branch conditions open; follow-up: each q is a soft-min of four inputs (launch-power penalty, the kick-type quality via A = 0.75a + 0.25 on the amps only, situation product Q by contact class, running speed and Physical Contact pressure) - pressure enters through Physical Contact, not Balance|
-|`pes-re-kick-accuracy-port.md`|what of the kick execution error is ported (`peskickerror.*`): stat per kick type, the scatter records and soft-min q, Normal draw from the per-player generator; Q, F1/F2 and `FUN_1408414a0` pinned neutral (GF clips carry no PES kick kinds); throw-ins excluded|
-|`pes-re-throwin-choreography.md`|throw-ins: the seamless pickup path vs the out-of-play scene path, restart point, taker rules, the throw action phase machines and release frames, the launch band, AI timing, team positioning; no foul throws; throwin.o table corrected|
-|`pes-re-setpiece-choreography.md`|kick-off, corner, free kick and wall, goal kick, penalty: the post-wipe step program, the 20-tick teleport placement, kicker selection, positions (positionCK tables, wall at 9.15 m), holds and kick waits, validated on ten live restarts|
-|`pes-re-setpiece-zones.md`|set-piece defence: corner and free-kick zone spots (live-exact), the man-marking pass-5 gate and pairing, all 10 positionCK variants with the N rule, the three candidate 0x31 kick-request sites|
-|`pes-re-setpiece-zones-live.md`|live corners and free kicks across 3 matches (193 rows): per-corner V roll (V=2 long, V=1 short, exact at fixed N=6), the short/long pairing itself killed (CK-C ships V=1 with the long cross), the -46.06 unpaired fallback-mark stack, the FK gate (|z| <= 20.12, dir.R.x in [0,36.14]) and FK-G at d=29.06 still on the ordinary 20.55 m line, so the ~12 m guard is not a pure function of d; template writer, 0x31 attribution and the FK line still open|
-|`pes-re-setpiece-kicker.md`|set-piece taker selection (corners/penalties = sheet taker, FK waterfall), preparation, run-up/strike timing, aim rules (corners 26.8 m/s, FK/goal kick 26.1–26.2 m/s, penalties 1 of 7 fixed points), wall 9.15 m and run timing|
-|`pes-re-setpiece-port.md`|what of the set-piece team AI is ported (taker wait, taker waterfall, jog-to-marks, box push, post men, wall placement), the ponytail approximations, and the unwired wall jump|
-|`pes-re-foul-choreography.md`|fouls, cards and offside on screen: scene choice (FUN_14047f170), table_foul.bin fully decoded, the stoppage step list and holds, per-player reaction roles, referee gestures, the linesman flag; slot-1 remap and offside detection open|
-|`pes-re-cutscenes.md`|demo tables, the `.fdc` cut format, selection, replays|
-|`pes-re-cutscene-slots.md`|cutscene actor slot -> player: the slot-list build `FUN_141f5f330` per category, entry bytes `[actor|kind|side|slot|flag]`, kind 2 = match player P(side,slot), 9 = preset/official, 10-16 special records, else side-swap remap; per-category producers (change, foul, goal, pk, timeup, end) with their (side,slot) pairs; the default-side writer open|
-|`pes-re-scene-choice.md`|which cutscene plays: the entrance is a fixed config list (no choice; stadium/competition/weather only pick cut variants); the goal scene is a filtered pool and one Range0 draw on the goal generator (seeded with the match's kick-off triple), golazo a 50% gate; foul/sub/end have no live roll; fixdemo statics seeded from the clock; ENT list writer open|
-|`pes-re-camera-live.md`|the live in-play camera: Dynamic Wide mode 5, slider values and offsets, camera distance (52.7 m) and vFOV (23.68°) for a known target, the PosY model check|
-|`pes-re-camera-settings.md`|the camera settings record via `Copy<CameraSettings>` (copy blob `0x140450ff0`): zoom/height pair at +0x04, mode u32 at +0x0C, serialized mirror; mode map 1-6 in-play, 7-9 vertical; the mode writer one hop short (`[matchstruct+0x44]`)|
-|`pes-re-stamina-drain.md`|kick-off tank from the Stamina ability (x1.1/1.2/1.3/1.4/95+5, 400/second + kind/condition terms), the per-tick drain (speed classes, +19/-5/-9), the breath reserve (+5/-3, capped at max(pct,20)*1920/100), the half-time +9000/+3600/+7200, the A5 fatigue effect (0.8+0.2*clamp) and the injury roll; live-verified 97.4% of single-tick steps|
-|`pes-re-dash-reserve.md`|the dash reserve (breath) tank: one writer (+5/+3 refill, −3/−4 while dashing above 22 km/h), refills through every dead ball; caps top speed by up to 20 Speed points below 20 %; lists GF's ungated refill and its dead BreathPenalty|
-|`pes-re-stamina-live.md`|live match structures (match context, roster and player blocks) and the stamina field search, partial; superseded by pes-re-stamina-drain for the drain/recovery formulas|
-|`pes-re-injury-fatigue.md`|stamina tiers, the fatigue and injury clip families, the injury state machine and the constant archive layout that carries the values|
-|`pes-re-setpiece-referee.md`|set-piece state machines and constants, the placement tables, the officials, and where every value lives|
-|`pes-re-matchlogic.md`|player and team records, tuning files, ball parameters, formations, AI map|
-|`pes-re-rng.md`|PES's RNG: math::Random/GameRandom layout, the 31-bit LCG and 15-bit slot-3 LCG literals, range/normal draws, the kick-off seed commit in the MatchControl ctor (clock-derived t, t+1, t+2), sub-generators, a consumer census, live step verification, the seed-pinning procedure|
-|`pes-re-rng-slots.md`|which PES system draws from which random-number slot and generator: full call-site census, seeders, and the PES slot for each of GF's 37 draw sites|
-|`pes-re-kick-launch.md`|kick launch: the launch writer FUN_1407324b0, ability/foot/ball-height terms, the logistic error scale and exponential scatter, the per-action spin tilt, the per-player LCG; partial (per-family ability index, live validation open)|
-|`pes-re-ball-contact-2.md`|the bounce: a min() between a speed-derived impulse and vy gives reflection or restitution, which reproduces the live 0.37-2.26 band; the mode-byte writer (dry normal pitch = mode 2); corrections to part 1|
-|`pes-re-ball-collision.md`|ball vs posts, crossbar, boards, stands, flags and player bodies: `FUN_14086d6f0` via PostCollisionListener; restitution/retention per object and bone, recent-hit softening, speed caps 70/50 km/h, analytic goal-frame cylinders, and the GoalnetFilm net model; nine live contacts reproduced|
-|`pes-re-ball-contact.md`|ball ground contact, the tangential and spin response, and rolling, every constant mapped to a named ball.o field|
-|`pes-re-ball-constants.md`|where PES ball physics constants live: ball.o in constant_match.bin, the named field map, and the runtime-written spin scale|
-|`pes-re-officials-ball.md`|referees and linesmen, ball selection, the ball's flight model|
-|`pes-re-leftovers.md`|small closures: the match-ball query (**not** dead - it has a caller, the Match General Settings menu, per `pes-re-dead-code.md` §5.1), late-card window = 16 game-minutes, `MI+0x158c == 1` = foul without a card, `injury.o` fields (`constant::Injury`, id 0x0b; reader open), officials' ids are setup reads (pick rule closed by pes-re-officials-pick)|
-|`pes-re-leftovers-2.md`|follow-ups: injury.o's full field table (4 severities, 6 symptoms), why the getter xref cannot find its reader, injury vftable/factory; officials' pick-rule search narrowed (generic holder pattern), closed by pes-re-officials-pick|
-|`pes-re-officials-pick.md`|the officials pick: a uniform `std::shuffle` of a pool chosen by mode and competition (25 ids in exhibition, 35 in competition, a region subset with one), first 5 ids taken, drawn from a session-wide clock-seeded xorshift128 — not the match RNG; the full writer chain from the picker to the ENV record|
-|`pes-re-uniform-params.md`|uniform shader parameters the engine writes at run time: Repetition and pattern, number/name scales|
-|`pes-re-cloth-nets.md`|shirt/pants cloth (`.fclo`, cloth skeletons), goal nets, corner flags, other physics props|
-|`pes-re-fox2-stadium.md`|stadium assembly: Stadium.bin, the scene/pitch/goal/net/corner-flag placements, goal and corner-flag transforms|
-|`pes-re-pitch-people.md`|the staff packs (stewards, ball boys, coaches, cameramen, cranes), their rigs and visibility flags; the fans' banners|
-|`pes-re-fox2-format.md`|the binary fox2 (FoxDataFile) layout: header, string table, entity and property blocks, containers, value types|
-|`pes-re-goalkeeper.md`|goalkeeper body: positioning (live median 0.005 m defending, 0.000 m in possession), rush race and limits, one-on-one zone, pre-save set, all three deflect arms observed (0x44 catch, 0x46 deflect, 0x4a punch), BLOCK_LATE, pickup and throw-carry chains, style and penalty phases; the deflect point is ported; the release kind byte, the MA+0x251fa writer, the 0x81a1 enum and the Block-Late solvers open|
-|`pes-re-keeper-port.md`|the keeper's deflect point (2 m at the requested angle inside 120 degrees of his heading, else 1 m at heading -/+60), the after-catch carry and step, the throw/kick request switch; ported in 703ad29|
-|`pes-re-keeper-port-2.md`|second keeper port: the four distribution errors fixed, PES positioning and rush wired, the come-out bias deleted; one RNG draw (the positioning shuffle, per-keeper generator)|
-|`pes-re-carrier-ai.md`|the ball carrier: plan choice, first-surviving-unit adoption with vetoes (no score competition), the 5-frame think cadence, difficulty reaction delays, shoot zone and shot choice, pass receivers and the openness formula (live-validated), pass choosers, pressure and clearance, the 72-direction dribble search, the skill/style bit order|
-|`pes-re-carrier-port.md`|what of the carrier AI is ported and how: think cadence, shoot zone, openness ladder, PassForward tiers, plan roll; constants table with VAs; the not-ported list; open shoot-zone sample mismatch|
-|`pes-re-carrier-units.md`|the rest of the carrier brain: the 72x15 dribble search with its threat term, shield/keep/turn, OneTwo/SideChange/GoalFront/PassTarget, RespondRequest, the full adopter walk, delay tables; live adoption mix; settles the shoot-zone mismatch|
-|`pes-re-team-plans.md`|team AI: the team-brain class inventory, formation slot to target position, advanced-instruction enums, off-ball run selector gates, the press trigger/target/count, ZoneDefenceManager marking, pass/shoot/dribble scoring skeletons|
-|`pes-re-tactics.md`|team tactics → behaviour: the team-sheet layout, slider formulas, toggles gating the team plans, the plan selector, the 17 advanced instructions and their timing, attack level/CPU strategy; live-checked|
-|`pes-re-team-ai-leftovers.md`|team-AI follow-ups: the ReverseSideCounter body; PossessionMfJoinDefenceLine is dead; all 48 subConcepts are enabled; the defender aggression team terms; the six designated players; substitution settings provenance|
-|`pes-re-constant-team.md`|`constant_team.bin` fully decoded: the 16 objects (registry 183-198), all 720 fields named and typed from each class's JSON reader and release loader (sorted keys, 4 bytes each, packed bool runs, offset lists), stock vs the installed mod (445 fields differ; the mod is a retuned Righetti 0.6.4: pressRate 0.5->5, slowDown* 1->0, transitionSec 5->2, all 21 off concepts on, pairAnime timings 0); the `T+0xa53c` setter `FUN_140535650` (losing or level-late with no active instruction, attack level >= 3 late or the ball held past the middle line 16/32/60 s, 5 m hysteresis, every 4th frame); code readers of five objects open|
-|`pes-re-match-management.md`|how the CPU manages a match: the strategy decider and its inputs, strategy→attack level outside watch mode, substitution rules, reactive tactical changes; no late-game scripts|
-|`pes-re-stamina-subs.md`|stamina substitutions `FUN_140523b60` port-ready: mode from `FUN_140520de0` (0 = none), cap byte `*(G+0x2c0)+0x18` with a per-mode minute schedule in the second half, role classes 0-9 (GK/CB never subbed), goal/assist protection, per-class thresholds 20/30/40 or 25/40/45 and base scores 1000/2000/0, ascending sort; the replacement picker and comparator (main/secondary position tiers, can-play, fit, super-sub bit 26); corrects match-management 2.3; the minute byte and form stat id INF|
-|`pes-re-transitions.md`|possession and kick-off timers, counter-press/fore-check/regroup concepts with live timings, the concept id map, first-touch sample; corrects team-plans §4.1 and defensive-shape's timer trigger|
-|`pes-re-team-concepts-port.md`|port of the team sheet (sliders, 7 toggles, ctor defaults), the concept selector with the VFS subConcept enables, TransitionChase and SideCounter; corrects transitions §2.1 (the trap point is 8 m from the chaser, not the carrier) and §3.1 (supporter sides); GF philosophy presets, zone pressure and counter roll deleted|
-|`pes-re-receiving.md`|receiving the ball: the receive reaction, PASS_GET assignment and approach routes, first-touch kinds, interception touches; live 54 Hz capture; corrects defender-decisions entry 0|
-|`pes-re-counter-trigger.md`|the counter-attack enable field T+0xa508 (writer, gate, values) and the mark-spot blend arithmetic|
-|`pes-re-off-ball.md`|off-ball attacking movement: the run manager and its 11 selectors, caps per attack level, run timing, coordination, the 32-layer support grid and support cost; corrects attack-decisions §3|
-|`pes-re-run-targets.md`|Chance run targets and the common stop test: 17 lanes across the pitch at z = F1 - 2 - 2k, X = the furthest of the ball and two opponents' line, lane masks and scores (base byte table `MA+0x25378`, writer open), the 20-step stop cascade with constants; corrects the spaceRun.o key map (PES19 order, 8-byte header: chanceScore 40 / 69 - the earlier 102/88 was real blob values under wrong names, per `pes-re-attack-leftovers.md` §1.5) and F[k] at +4k; ~65 leaf predicates still undecoded|
-|`pes-re-attack-leftovers.md`|attack follow-ups live sections: Chance dispatch and scorers, the spaceRun.o key map, stop-test tail, support flags, carrier lane and receiver bodies, the corrected dribble ramp (30-spd)/15; O8 (the support-row capture) open, 15,771 atomic rounds with 0 wins, with the corrected S=P+0x2d4 hypothesis (`0x1405eb980` passes P itself as the shape argument) and a debugger-breakpoint fallback|
-|`pes-re-receiving-port.md`|what of receiving is ported (`pesreceive.*`): reaction entry 3 and trap lockouts, `PASS_GET` with PES's own-target arbitration and the 10 m ball-distance gate, the first-touch chooser, the receiver's BallFollow receiving point, PRESS/DELAY plain control (team pressure man stands in), and the challenge-target rule (FUN_140a50e00) that fixed the pass-accuracy regression; open: the other six approach routes, route speed, the anime-layer trap push, the 22-player conflict loop|
-|`pes-re-off-ball-port.md`|what of off-ball attacking movement is ported (`pesoffball.*`): the run manager, Chance runs with PES's stop cascade (about 40 checks), the slot mask and team-may-run gates, the designated supporter; open: the special lanes, the lane-commit checks, four of the six run types (Overlap, Counter, SecondLine, Diagonal, PostPlay), the 32-layer support grid; Chance starts still 5-6x PES (~93/team/20 min)|
-|`pes-re-press-layer-port.md`|the press layer (`pespress.*`): the presser picker (role classes, speed and angle bands), pass-1 buckets, pass-2 driver, the excluded-man rule, the stamp ring, the action ring, the candidate fill; open: the writer FUN_140536fc0 (one input, the FUN_14044e0d0 hook, unresolved), the 2b wiring, event type 7 to GF touches|
-|`pes-re-carrier-units-port.md`|the throw-in taker stall (`1ace4b5`): during the restart hold the ball is bumped off the throw-in spot, past the line every touch anim is refused as out of bounds, the taker never throws, the referee never ends the restart; the referee returns the prepared, unstarted throw-in ball to its spot past 0.05 m (`SimMatch.AThrowInTakerTakesTheThrow` fails with the hold off, passes with it)|
-|`pes-re-dodge-port.md`|what of the dodge is ported (`pesdodge.*`): the four selectors (ball, net, post, human) over `Animetable` + `Mbinfo`, reaction entries 4-7 between receive and block, the Dodge action's clips with `SetPesChallenge(kDodge)`; the motion-name table VA corrected to 0x14351e590, stage A's 8 clips (not 67); measured firing, the smoke shift (59520 -> 12662 forced, 71-29 -> 47-53 possession), and the named gaps|
-|`pes-re-chance-lanes.md`|the Chance-run stop gates beyond pass 2: the time-to-reach `FUN_140654e60` + `FUN_140655660` (two angle arguments recovered from raw), the crowded-mate and pass-to-me stops, the mask's rank>1 angle sub-test, the undecoded remainder and the honest no-reduction reading (~600 runs against PES's live ~93)|
-|`pes-re-post-dodge.md`|the post dodge selector `FUN_1407368d0` decoded and ported, the goal-sign and net-gate fixes that made it fire (post 0 -> 717), and the unresolved `>135` band column (17 vs the install's 16)|
-|`pes-re-dodge-gates.md`|the dodge eligibility gates (`FUN_140a07bf0`, `FUN_140a07e40`, `FUN_140a0b350`) ported, their stand-ins, the GF pose veto on PES clips measured on and off, and why it stays on|
-|`pes-re-livepoke.md`|Live reads: press hook `0x1425301f0` = ucrtbase `sqrtf` (flag A = distance < 4 m); Chance stop-leaf record fields; PES Chance runs last median 1.58 s (GF 8-9 s)|
-|`pes-re-pose-veto.md`|5-seed veto on/off table; the veto stays until the human gate's roster-slot tail (`FUN_140a0b350` / `FUN_140a6ce10`, `team+0x6a4`) is ported|
-|`pes-re-net-dodge.md`|Net dodge gate `FUN_140a07e40` ported: dodger-only inputs (no ball, no 12 m window); rate set by the 1 m goal-line edge test. Supersedes the net bullets of `pes-re-dodge-gates.md`|
-|`pes-re-foundation.md`|**Foundation inventory**: 34 PES runtime-state structures (219 fields: 12 faithful / 94 stand-in / 111 absent), 80 gates mapped to the structures they need, dependency graph, and the eight-wave build order. Start here before porting any gate.|
-|`pes-re-ball-track.md`|Wave 1 MB-F: PES 250-record ball track as the AI prediction; the floor-read defect (52% zero intercept movement) and its fix; tick mismatch (GF 10 ms vs PES 1/54 s) is the open decision|
-|`pes-re-movestep-wave1.md`|Wave 1 A-MOV: MOVESTEP contract v0.11, record/playback writers, run-rate guard, speed class, yaw lock after nine states, L4 writer open; D1 slot resolved 17-10-26 (`vt+0x20` = `FUN_1406ea110`), D1 equality with GF speed open|
-|`pes-re-tick-order.md`|Wave 1 MB-H: H1 setup rating; team-tick caller chain (FUN_140a8eff0 via the MatchSub listener); the 10-step record switch|
-|`pes-re-live-teamplayer.md`|Live: 17 team/player rows; instruction table MA-relative; T+0x6a4 countdown; 48 possession flips graded, 41/41 exact-state agree|
-|`pes-re-live-matchball.md`|Live: MI/event-ring/FieldInfo rows; the event store chain; F10-F12 values|
-|`pes-re-possession-latch.md`|PoseVeto: the human dodge gate, the T+0x255 possession latch FUN_1404fe9c0 (restart rule R + cascade), event kinds, reaction countdown|
-|`pes-re-fieldinfo-consolidation.md`|Wave 1 MB-G: the 18 FieldInfo values in one table at PES bits; duplicates removed; F10-F12 reader search; `G+0x2aa8` is the FieldInfoRef cache slot|
-|`pes-re-attack-decisions.md`|Attacking decisions: offside detection, open carrier units, off-ball run scorers|
-|`pes-re-ball-collision-netbody.md`|Net and player-body collisions: portable rebuild|
-|`pes-re-defender-decisions-port.md`|Port: engaging-defender decisions|
-|`pes-re-defensive-shape-port.md`|Port: open-play defensive line, team length/width and marking|
-|`pes-re-run-targets-b1.md`|Chance-run lane commit leaves, batch b1|
-|`pes-re-run-targets-b2.md`|Chance-run lane commit leaves, batch b2|
-|`pes-re-run-targets-b3.md`|Chance-run lane commit leaves, batch b3|
-|`pes-re-run-targets-b4.md`|Chance-run lane commit leaves, batch b4|
-|`pes-re-run-targets-h1.md`|Chance-run shared helpers, batch h1|
-|`pes-re-run-targets-s1.md`|Chance-run stop-test leaves, batch s1|
-|`pes-re-run-targets-s2.md`|Chance-run stop-test leaves, batch s2|
-|`pes-re-run-targets-s3.md`|Chance-run stop-test leaves, batch s3|
-|`pes-re-gaps-anime.md`|Gaps: MOVESTEP group A helpers; motion record lists by kind (RotData/FootType/PivothitInfo/SubHitData), the loader chain; D1 vtable; the AnimePlayer owner (PM vtable 0x1426329a8); the P+0x428 adjuster per-tick chain; the bit-30 writer|
-|`pes-re-gaps-match.md`|Gaps: instruction-table writer FUN_140a426f0; ball track rebuilt per tick (head FUN_14080fa80); the support pipeline (11 x 12-byte entries); F10-F12 have no reader; hub dispatch and tick order|
-|`pes-re-com-styles.md`|**COM playing styles and the image/intention system, verified**: storage offsets, image scorer probabilities (per-evaluator re-seeded dice), the dispatcher `[9,8,2,3,1,4,5,6,7]`, the Intention ratchet; 4 corrections to the source write-up and 22 GF port mismatches. External source cited|
-|`pes-re-shootout-stale-object.md`|The shootout segfault: a stale object with no ninja dependency record, two in-memory `Match` layouts, proof by address arithmetic; the fix and the build-hygiene rule|
-|`pes-re-penalty-keeper.md`|PES penalty keeper: the gate `FUN_1409d5860`, the state machine `FUN_1409e5600`, the dive target (first ball record within 3.5 m, goal-axis bearing window) and its install constants, VA-cited; the GF port and why the shootout test stays red|
-|`pes-re-stadium-cloth-vfx.md`|B6/B7 decode: team→stadium (Team.bin +0x3C is a Stadium.bin id, reader `FUN_141eeeea0`, fallback 29); cloth vs nocloth part objects (nocloth drawn; corrects cloth-nets §3); vfxdb header (reader not found)|
-|`pes-re-gaps-a2.md`|A2/A6 gaps: MA build is inside the team tick (`FUN_140535c60` from `FUN_1404f6c30`), team-tick delivery chain, referee only via record handlers; HUD env source refuted; E5 step = frame delta; C8 = byte `MI+0x11b4`, keep `== 0`|
-|`pes-re-taker-map.md`|`FUN_1404a8ad0` is the free-kick kicker chooser (MODE 5): designated table `T+0xa244`, the six-step waterfall, constants from the exe; corrects the 28 m and own-half notes; §9 = what `Wave1TSheet` still needs|
-|`pes-re-stadium-cloth-vfx-opens.md`|Follow-up on the B6/B7 opens: match-side stadium resolver `FUN_1414f5120` (set at `owner+0x28`, else 29); cloth gate in `FUN_141a89120`; vfxdb loader `FUN_1415d3990` → parser `FUN_14161c8b0`|
-|`pes-re-unbound-texture.md`|An unbound `Mask_Tex_SRGB` resolves to registry key K, else to `DAT_1437cb0e0`, a 4×4 opaque black texture (`FUN_141976ed0`), so the pitch `ao` = 0 is faithful. GB2.y = `(1 − sat(mask.b))·…`; the port drops `v7.zw` from specular and roughness (asm 166)|
-|`pes-re-pitch-b4-corrections.md`|B4Grass: the weather-only rain/snow stadium members (the grey-pitch cause); a mask/alpha scan over 32 stadia; the pitch PS lanes; corrections to `pes-re-pitch-grass.md`|
-|`pes-re-ball-track-live.md`|A1 live check: GF `BuildTrack` vs PES record 54 over 253 live samples, median 0.71 m (target 0.05 m); flight exact. T1 same-tick landing (verified, 0.159 m to 0.00000 m), T2 lift after a landing (unidentified), T3 live contact mode 1 vs GF mode 2, T4 spin blend; the track record starts at `B+0xB0`, not `+0xBC`|
-|`pes-re-touchline-restart-stall.md`|A2Stall: the seed-7 freeze was a touchline free kick spotted at y = 34.2 past GF's 34.17 m touch reach (`humanoid.cpp:3156`); `OffsideRule::RestartPosition` now folds across the touchline too; the post-goal kickoff and latch theories are dead|
-|`pes-re-restart-watch.md`|StallCap: `RestartWatch` stoppage-to-restart bound from install values, the sim-tick cap, `[restarts]`/`[idle]` metrics replacing the `[stalemate] forced` tick count; why a per-episode bound cannot see held A2's +2.5 s out-of-play holds|
-|`pes-re-hitdata-index.md`|HitIndex: PES files HitData at `(w0&0x1fff)+0x11` (`FUN_1406ad300`, `ADD AX,0x11` at `0x1406ad438`); 2925/2925 install records confirm; GF's `mbinfo.cpp` was off by 0x11|
-|`pes-re-ball-contact-port.md`|BallContact: T1 same-tick landing and T3 live contact mode 1 ported in `BallTick`; 1 s median 0.711 → 0.386 m recorded, 0.801 → 0.472 m live; T1 alone 0.349 m; T2/T4 open|
-|`pes-re-exposure-same-shot.md`|ExposureShot: GF vs live PES at stadium 29, broadcast; GF pitch 1.3–2.0× brighter, white lines 0.69×, so not a global gain; B5's shirt clip does not transfer to the lit scene; camera and kits not matched|
-|`pes-re-style-effects.md`|**What each of the 21 player playing styles changes in a match**: per-style table (sites, system, effect, constants by VA), quantitative before/after (Goal Poacher run threshold 30→15 and goal radius 11→16 m, Target Man +30, Box-to-Box/Hole +5, Extra Frontman +0.2, full-back blend, set-piece clamps, keeper range/angle/distribution), the dt18 selector table (`_BoxToBox` record 0xBC, `_dummyRunner` 0xBD), and the GF gap list. Constants checked by Main against live PES|
-|`pes-re-style-census.md`|Every reader of the style word: 228 call sites of the gate `FUN_1408CB0B0` through `FUN_140A64030`/`FUN_140A63FE0`/`FUN_14063E890`, the bit at each site from raw disassembly, per-bit counts, and which earlier claims stand|
-|`pes-re-playing-styles.md`|Playing styles: the bit list and engine names, storage (EDIT 0x3b → engine bit, `block+0x48`), compat masks `0x142613D20`, the dead per-style tables, dt18 keys, and the live write session. Its §2/§3/§10 reader claims are RETRACTED; use the two docs above|
-|`pes-decode-TouchReach.md`|TouchReach: PES decode of three GF stand-ins (read-only)|
-|`pes-re-A4Carrier.md`|A4Carrier: PES 2021 per-player brain (MainEval `FUN_142110D30`), its|
-|`pes-re-A5Judge.md`|A5 PES referee decode: judge → whistle writer → sequencer → restart|
-|`pes-re-A6Period.md`|A6Period: PES period record and time-up gate (RE + port report)|
-|`pes-re-A6Writers.md`|A6Writers: PES period-clock writers, time-up post-gate, breaks, matc|
-|`pes-re-Dribble-inventory.md`|Carrier and dribble fields: writers, readers, GF status (decode only|
-|`pes-re-Dribble.md`|Dribble status (current): branch `refs/heads/Dribble` = `1a3ea8e`|
-|`pes-re-OffBallSelectors-inventory.md`|OffBallSelectors: PES runtime fields the AI reads (decode-only, feed|
-|`pes-re-OffBallSelectors-postplay-xmm0.md`|PostPlay lane 0 (FUN_14061fa40): what xmm0 holds on each exit (decis|
-|`pes-re-OffBallSelectors.md`|OffBallSelectors: state (2026-10-15, end of pass)|
-|`pes-re-a3helpers.md`|A3 MOVESTEP blockers: decode (A3Helpers)|
-|`pes-re-foundation-areas.md`|Foundation inventory: areas round 1 did not cover (Areas)|
-|`pes-re-foundation-matchball.md`|Foundation inventory: match-, analysis- and ball-owned PES state (Ma|
-|`pes-re-foundation-teamplayer.md`|Foundation inventory: team-owned and player-owned PES runtime state|
-|`pes-re-foundation-verify.md`|Foundation verification (round-1 tables, independent re-check)|
-|`pes-re-foundation-widen.md`|Foundation inventory — widen pass (everything EXCEPT animation/anime|
-|`pes-re-glove-hands.md`|PES glove-replaces-hands rule (GloveRule)|
-|`pes-re-glove-keeper-2.md`|Keeper glove g1398: hollow render, round 3 (GloveRule)|
-|`pes-re-glove-keeper.md`|Keeper gloves and the whole-body glove (GloveRule, round 2)|
-|`pes-re-kick-align.md`|PES 2021 — open-play kick horizontal alignment (KickAlignRE)|
-|`pes-re-kick.md`|PES kick and touch writers, spin pump, mode index, goal-frame accumu|
-|`pes-re-tackle-kind.md`|PES tackle sub-kind (ContactPort stage C)|
-|`pes-re-teamctx.md`|PES team-AI context read by AccelerationRamp (FUN_1406cbf70) and the|
-|`pes-re-teamtick.md`|PES team tick, MA nearest lists, and the team/player interface (A4Te|
-|`pes-re-wave1-MovestepStep.md`|Wave 1 A-MOV group C: the stepping states of the MOVESTEP machine|
-|`pes-re-wave1-Wave1TSheet.md`|PES 2021 Wave 1: T-SHEET (team tactics sheet, T+0x8e08)|
-|`pes-re-teamorder.md`|TeamOrder: logic frame order (bind, team tick `0x14041ecf0`, side ticks `0x1404f6c30`, hub, clear); the 22 player ticks live in an array at `M+0x10` (`M=*(0x1436f3f78)`) and interleave with side 0's tick, most running after it (live, ~10 µs); "players before H" refuted, caller still open; MI/roster/ball/E bind together; bit 27 read by the ramp at `0x1406cc3bd` (teamctx §4.2 confirmed) and by the veto `FUN_140676010`|
-|`pes-re-extra-frontman.md`|Extra Frontman (bit 15) in set pieces: required gate for CPU aerial candidates (`F63C0`, `F7D00`), the corner candidate store (`14051B8B0`), and `P+0x3EF8` the designated aerial attacker chosen by jump reach (+0.2 m for the style, 0.05 tie window, `+0x25` tie-break, fallback filter). `+0x4C` bit 24 (card 56, not a COM card) clears the bit. dt18 key 0x28 dead. Constants checked by Main against live PES|
-|`pes-re-style-reverter.md`|What rewrites a player's style word live: a ~59 Hz restore of the roster word and its copy (copy first, ~30 µs earlier), clearing only the written bit; the only record-to-block writer is `FUN_141FE9F40` (load chain listed); the per-frame reverter and its source are still open, with the eliminated candidates|
-|`pes-carrier-A4Cont.md`|A4Cont: why the remaining carrier units are blocked: the lane core `0x14063CD90` (five undecoded helpers) gates BackSpace, GoalFront, Safety and the one-touch path; per-unit VA table with closure sizes and a six-step decode-first order|
-|`pes-re-lane-structs.md`|LaneStruct: lane-struct channel map at the five unit callers (BackSpace/GoalFront/Safety via bool-only wrapper, DirectHighBall takes the teammate scan, OneTwo via one-touch), 13 direct core call sites with 0 indirect, five `FUN_` names corrected to interior VAs, port-ready wiring note for `LaneFree`/`ScanLane`|
-|`pes-re-lane-core.md`|LaneCore: the pass-lane blocker detector `0x14063CD90` (predicted mates in an annulus-and-cone or crossing the lane; degrees, install constants), wrapper `0x14063DE20`/`0x14063DC10`, its five helpers, the one-touch predicate `0x142128C10`, the OneTwo receiver predicate `0x142124950`, and the b6c record A fields; a port spec|
-|`pes-re-shootout-verdict-mismatch.md`|Shootout verdict: the recorded outcome is what the ball did (goal plane inside the frame, keeper touch, else miss); why a keeper touch was scored a miss (the 5 s timeout ignored it)|
-|`pes-re-whole-body-uniform.md`|Whole-body uniform parts: PES builds uniform parts from kit and appearance only, markings bind only to UniformUnit parts, `pants_out_sub` hidden when the tail is in (`FUN_141a89120` +0xBC)|
-|`pes-re-min-players.md`|The minimum-players (abandon) rule: not located statically; stop reason 10 is consumed at `0x14044eb4e` but never produced by an immediate store, and the abandon-mode byte `MI+0x1775` (0x0b–0x0f) has no immediate writer; probably inside the protected region; live trace plan|
-|`pes-re-KeeperGlove.md`|Keeper glove g1398: the mesh itself has an enclosed see-through region (13% of its silhouette; 40/40 ray samples hit no triangle), while vanilla g0001 and W's g1578 have none; of 802 4cc glove meshes only g1398 and g0887 exceed 10%; `fox3DDF_Blin` has no no-cull variant, so PES culls like GF; likely hollow in PES too (data-level)|
-|`pes-live-EFPin.md`|EFPin: live pin runs for Extra Frontman. Earlier side-0 runs void (wrong object; designated slot is `[brain+0xBB8]+0x3EF8`). Side 1: the CB is the designated aerial attacker 12.5% of recomputes without the style and 16.2% with it (not significant); FC860 runs for both sides; the +0.2 m effect is not separable without logging scores|
-|`pes-live-EFPin-scores.md`|Extra Frontman measured live as a score: the aerial-reach base (mode 2, constants 1.935/0.435/2.335/−0.054343) gives the side-1 CB 2.3131, and exactly 2.5131 with bit 15 (+0.2000); the bit can only select a CB (compat row); whether it changes the winner is open (an unmodelled gate leaves the live slot at 255)|
-|`pes-re-positioning-phases.md`|Positioning phase machine (external audit): directive `T+0x80A0` + per-slot `+0x80E0` copies; `SecondaryPositioning_11Styles` modes gated by role array C (mode 2 = role 2 + phase 20; mode 40 = Extra Frontman role 8/5 + phase 23); phase 23 = push-up-and-hold-line; hierarchy down to run-option selection; directive + role-array writers open|
-|`pes-re-community-qa.md`|community Q&A audit (external auditor posts 2026-10-16 to 10-19 and the channel export 2024-09 to 2026-10): ranked findings against the open work list (role-array writer, keeper/designated slot label, Extra Frontman +0.2 narrowed to CB class, chip-shot and PK scatter term, Man Marking cadence, forward protection at −1/−2, instruction enum sentinel), full claim table, question/answer pairs, and the doc corrections proposed for review|
-|`pes-re-role-writer.md`|Role arrays: A = `S+0x3F8C` (doc T+0x4BD4) and B = `S+0x3FB8` (doc T+0x4C00), S = T+0xC48, written as one pair with the same value by `0x140A425A0`/`0x140A42590` (bulk writers `FUN_140A59F90` at phase/setup, `FUN_1404F5F10` every team tick); only `FUN_140A422C0` swaps B; C = `P+0x3FB8` is the set-piece object aliasing S at init; array-B 0 = keeper; class map 0..9; corrections listed|
-|`pes-re-carrier-helpers.md`|A4 carrier helpers for BackSpace and Safety: PassThrough validator `0x1421226C0` (lane 1 = len 5.0, cone 30, rad 2), cut-back `0x142125140`, track read `0x140A6CF70`, Safety gate and pickers `0x142126B70`/`0x142128490`; port specs and 15 doc corrections; every float audited against the image (§0)|
-|`pes-re-first-touch.md`|Loose-ball pickup: the chaser is press state PRESS 0x34 (writer `FUN_140536FC0`, < 9 m, target `FUN_140639100`, movement `ActionPress` `FUN_140962440`), not MATCH_UP (needs MI+0x1775 in {3,8,9,10}); contact is reaction entry 3 `FUN_1409F8220` issuing TRAP (function 7) within 10 m, designated owner refused; `FUN_1404F4BE0` is a latch predicate; port spec and the GF trigger change (touchFrame from HitData)|
-|`pes-re-lane-units2.md`|A4 carrier units OneTwo `0x14212AEB0` and DirectHighBall `0x142129BE0`: gates, one-touch `0x142128C10`, teammate lane branch (live, called at `0x14212A22D`), port specs; 35-row float table (Main re-audited against the image); 18 doc corrections; score/target/angle/curve row writers open|
-|`pes-re-image-rows.md`|Carrier image rows: builder `0x142119390` writes image A only (per tick per carrier); curve table writer `0x142138220`, receiver score `IA+0x898` writer `0x142137F90` = (0.2 v_a + v_b + v_c)/2.2 (v_c open), opponent list `IA+0x000`, goal-mouth `IA+0x31C0` tests the carrier 18 frames ahead; team rows `MA+0x228D4..`, ball NearestEntry `MA+0x2470C`; score/list/angle blocks `MA+0x228EC..0x22CBC` and NearestList writers still open|
-|`pes-re-press-life.md`|PRESS (0x34) lifecycle: setter `FUN_140A42940` (state + 4-deep history + target block), renewal by `FUN_140536FC0` each tick and reset by `FUN_140536690`, overwrites by MATCH_UP/SAND/GOAL_COVER/second presser/TRAP; ActionPress `FUN_140962440` target and 5 m step, ETA `FUN_1406788B0` = max(1, fps*dist), speed class `FUN_140A75BE0` cuts 0.05/8/13.5/22 km/h; DELAY = failed press-wins angle test; C3 unit = degrees; 55-row float table (Main re-audited)|
-|`pes-re-team-layer.md`|A4 team layer port spec: 57-step team tick in PES order (FUN_1404F6C30) with GF status per step; verdicts on the auditor claims (B8A3 reader confirmed in FUN_1405F9EB0; 7.0 refuted; designation chain corrected, +0x8924 refuted; protected forward = LAST eligible in slot order, per-slot bonuses dead); slices A-G for implementers; 42-row float table (Main re-audited)|
-|`pes-re-team-layer2.md`|Team layer, round 2: designation sort `FUN_140A79640` ascending and stable on a lateral float (T+0x46EC, slot-point f2); `FUN_140A40CA0` flag 1 folds classes {1,2}->1 {3,4}->3 {5,6}->6 {7,8,9}->9 (tick publisher always folds); L0/L1 support licences 1-2 / 2-3, never zero; closes team-layer §5 items 1-3 and 8|
-|`pes-re-directive.md`|Team directive word: writer `FUN_1405DB000` (five `T+0x80A0` stores), value from `FUN_1405E4460` (budget 1/6/12 from MI+0x116C and attack level), per-player copies `T+0x80E0[k]` via `FUN_1405D4B00`, call chain from the team tick; counter-target fallback arm in the protected-forward loop = READY_COUNTER instruction test (`0x140683038`) OR `[+0x129] <= 1`, card not a source; `+0x129` writer open|
-|`pes-re-tick-steps.md`|Team tick batch 1 (steps 1-2, 5-6, 8-9, 11, 14-17, 19-25): triage SIM vs non-SIM with proofs; decoded trap arm T+0xE4, counters B8AC/B8A8, stopped-play select, support timers B860/6A4, support weights, eligibility mask B8B8, per-slot tables 8C35/8C40/8D50, best slot B8D0, designation clear, sheet publish T+0x8E08; slices T1-T5; floats audited by Main (two fixes applied by Main: 100.0 bits, cone ceiling 60.0 not 35.0)|
-|`pes-re-tick-steps2.md`|Team tick batch 2 (steps 23 callees, 27a-pre, 29-32, 35-36, 40, 45-55): triage; step 23 is SIM (per-class bitmasks B8F8/B8FC via FUN_140A424F0/A42530); SIM stores for 29-31, 35 (B7EC), 36 (88D8), 40 (B8AC/BAB4/C128/C060), 46, 48 (6E7), 49, 51-53, 55; registry reads named (pes15Test, subConcept); S1 writer not in this batch; slices T5b-T11; floats audited by Main|
-|`pes-re-tick-steps3.md`|Team tick batch 3, closes the triage: 26c/27c/27d/28/33/34/37-39/41-44 SIM (26b non-SIM); concept selector/executor pair B6E8, mode-4 0x1E seeding, 218==0 gate, run-manager parity/skip gates; registry table 0x142b48ca0+16*i is the same as constant-team.md's; §15 is the full 56-step status table (ported/sliced/non-SIM/open); S1 writer still open; floats and 27 operand pairs audited by Main|
-|`pes-re-lane-inputs.md`|Lane-unit inputs: psi = role class != 0 (not keeper, `T+0x4BD4` via `0x14063C9F0`); team level/mode `0x140A40BD0`/`0x140A60360` with setters; K+0x6E copier `0x140AC0280` (source byte open); curve covered by `0x142138220`; score row S1 writer still open|
-|`pes-re-s1-writer.md`|S1 score rows: writer `FUN_14045B420` (live hardware watch), called from `FUN_140457070` on the listener step-5 path (not the team tick); rows = d^2 from each player to a goal-centre point; mask rotates on MI+0x1198&3; MA chains; corrects the G+0x1EF8 player table to G+0x1DD8+0x28*i|
-|`pes-re-team-mode.md`|G4 team mode: `0x141052E30` is a reader of `*(TA+0x5A0)`+8 (mode = src+0x48, live 0 in all samples; nonzero writer unobserved); T+0x87CD writer `0x1405F9E5C` (live 1/3, never 2); K+0x6E not located|
-|`pes-re-kick-approach.md`|Open-play kick approach (PARTIAL, parked): clip tick count FUN_1406B10D0 confirmed; kick writer moves no root XZ; yaw planner FUN_14072C840 (receiver lead, 8-16 m blend, +-90 side mode); XZ mover not found; 45-kick live distributions; live n=6 contact offsets; G+0x40 is a 7-frame stale ball copy|
-|`pes-re-out-side.md`|Out-of-play zone code at BallInfo+0x2798: per-tick writer FUN_140872C10 -> classifier FUN_140A72E70 on the ball (x,z) with a ball-radius margin; bit 0x2 = out (0x4 touchline, 0x8 end line); 0 while p+0x298==3; K=10 emits on change; live 4447/4447 exact|
-|`pes-re-speed-inputs.md`|Speed stat byte 0x27: writer FUN_14092AF10, base*A1..A5 clamped to the general ability range 40..99 (shared stat clamp table 0x142613C60); anime vt+0x60 is clip duration (FUN_1406E7EB0), NOT the band speed; the band reader is anime slot +0x38 (FUN_1406B9E50, rates 0.15/0.3/0.6/1.0), the 11-knot table 0x1425DE010 is speed->rate (FUN_1406B9E80); uniform base row likely 4cc tier data (PARTIAL)|
-|`pes-re-ball-track.md`|B+0x4C (K+0x6E ball-track arm) = first ball-prediction point valid (pred[0].y>=0), written by FUN_140875FD0 on N=B+0x296C and block-copied to B each frame (FUN_140433CF0); K+0x40 point-selection chain|
-|`pes-re-trap-contact.md`|Trap: action-7 rows in DAT_14348DAC0 (stride 0x1C, clip/action/priority/keys/4 windows), class-7 admission FUN_14079BBE0; FUN_1406B5C20 is man-vs-man contact (classes 6/7), not ball (PARTIAL, live trap open)|
-|`pes-re-trap-windows.md`|TRAP reach: action-7 rows (0x547/548/549/57D/57F) window test in clip space (x [xb,xe), z (zb,ze) absolute, height tolerance 1.15*(0.56-0.335)); candidate keys open; live trap not measured|
-|`pes-re-hitdata-frame.md`|HitData touch frame = bits 13..20 of the word at rec+0x20+8k (FUN_1406B03D0), no +2; the +2 is FUN_1406B10D0's clip-length track-header word|
-|`pes-re-far-chase.md`|Press 13 m gate = |ball - MA+0x2482C|^2 > 169 (team point, not man), no-carrier only, one site 0x140537332; fresh and renewal share it; far-ball chaser writer open|
-|`pes-re-getup-recovery.md`|Get-up recovery: no timer; slide/tackle after a fall gated by the clip's +0x70 frame test; rise-up gate FUN_14072C5C0 (ball within 10 m predicted 1 s); rise rate by Balance|
-|`pes-re-tracked-parts.md`|Trip tracked parts: bones HIP/FOOT_L/FOOT_R/HEAD (0x1425EFBE0), per-part distance FUN_140842BE0 vs the bone block P+0x538, max FUN_140843C50, feet test FUN_140843E30 (0.23); the writer of P+0x508 is open|
-|`pes-re-decision-read.md`|MOVESTEP decision read: request words filled from the AI command record (move target cmd+0x20, kind cmd[0x16], speed cmd[0x17]/[0x172]) by FUN_1406B7560; the pass request is a separate channel AI+0x874..0x8C4; think gate 0x140929A51|
-|`pes-re-motion-substate.md`|Action-state +0x3C = motion substate from the static table 0x14344E380 (byte+12, domain 0..13) via the player motion group +0x2752; 7 = one-touch/elastico, 10 = parry/scissors/fatigue; 14/21 dead; fatigue cliff 70% vs 60% (external agent Q&A, partly audited)|
-|`pes-re-team-tickets.md`|Decode tickets for the team-tick steps the slice plan left unsliced: 35 steps, port contracts, priority fields (T+0x78 pass target writer FUN_1404FB2A0, T+0xE4 trap flag, T+0xB6DE, T+0x218, T+0x6D0 phase, step-20 arrays); open: 40f/40h, 52 helpers|
-|`pes-re-penalty-scatter.md`|Penalty aim scatter (sub_1406B4000) and strike (sub_140815BE0): PK 0.6 + FIN 0.4 core, PK Specialist, panenka, aim and charge terms, mm jitter, no keeper-specific path (external Q&A, VAs spot-checked)|
-|`pes-re-com-styles-cursor.md`|COM styles are on-ball AI modifiers, live only for non-cursor players (the brain resets for the user-held slot, the planner skips him: 0x1406b76c7 -> 0x140479470); regular playing styles drive off-ball positioning for everyone (external Q&A, spot-checked)|
-|`pes-re-runloop-arms.md`|MOVESTEP RUN_LOOP (FUN_1406C0170) arm map A-G; every req[0x39] next-state writer with its source state; the STEP family is entered only via RUN_LOOP style arm -> RUN_TO_STEP (0x1406C0AF2); the STOP/IDLE requester FUN_1406D5D60 (class word); the dispatch table 0x1406BB50C = the port enum|
-|`pes-re-step-family.md`|MOVESTEP STEP family (states 4, 5, 13-16, 19, 22): per-handler arm maps; every STOP exit is the shared requester FUN_1406D5D60 (class word 0 -> IDLE, else STOP); Finding 11 operands recovered; 30 script-read constants|
-|`pes-re-goalkick-taker.md`|Goal kick: the release is ThinkUnitSetPlay's timer ladder sub_142136F00 (1 s, 0.5 s short window, 3 s, 0.5 s lofted window, forced), not reach; the keeper is placed at clip 1713's negated root offset and the strike clip's root motion carries him 4.63 m into the ball (external, audited)|
-|`pes-re-live-gk-chase.md`|Live (partial): the goal-kick keeper never teleports during the hold; on far loose balls the man word +0x5D0 toggles 0x1/0x36, which is NOT the team setter T+0xA2A0 (killed); 0x36 entrants are mostly not the nearest man (median 20 m)|
-|`pes-re-attack-level-pull.md`|Attack level −1: the forward line stands at deep + (high − deep)·level·0.25; one forward protected (Counter Target, else the last in slot order); +8 m style pull with Fox-in-the-Box/CF exemptions; non-forward attack quota 2 at −1 (external, audited; −100.0 stamp corrected)|
-|`pes-re-body-bucket.md`|MOVESTEP req[4] (body direction) = wrap360(DAT_1425DD660[flag] + facing); the 0/1 flag at host+0x2798 = record pair 6 (·100 in [0, 2^32]), 1 for PES's default record (1.0), so +45°; the bucket classifiers take req[5]/[6]/[7] (§3.4 corrected)|
-|`pes-re-runturn-picks.md`|RUN_TURN_RUN / RUN_LOOP swing clip picks: row = DAT_1425DDA50[kind + class·8] (GotoRowFor), column = DAT_1425DD988[bucket] with no mask, bit 15 = empty cell → TURN_STOP, the turn-family column remap, the swing's hard-coded rows and its range+bitmask window|
-|`pes-re-special-players.md`|Hard-coded player IDs: a beckham_2002 curled-kick swap for IDs 815/118718/123447/134448/134563 (FUN_14071E570); a per-player motion substitution table (FUN_1406B3560); six AI/positioning branches for ID 33185|
-|`pes-re-special-players-decode.md`|Every hard-coded player id decoded: the signature-animation file Derivationdatatable.bin (106 entries, packing, two walkers, sub ids), Beckham's kick swap, Neuer's sweeper-keeper branches, CR 0x93/0x94, Neymar 0x7F; no Bolt animation in the exe|
-|`pes-re-live-farchase.md`|Live: far loose balls are chased by the nearest eligible man, PRESS from the press coordinator (99%), reached in a median 1 frame; DELAY is a MATCH_UP behaviour state; mode 38 on 8% of frames|
-|`pes-re-press-eval.md`|The press target eval FUN_140633940: first passing man in the nearest list (thresholds 22/15/13/10 m, +3 incumbent, +10 Block A), the refusal, the mode tests; writes PRESS 0x34 + the mode word|
-|`pes-re-press-coord.md`|The press coordinator FUN_140634470: per-tick flow (maintain, holder, class 5/7/4/6/1, the gate, the eval call); the holder MA+0x2601C = the last toucher (FUN_140457070)|
-|`pes-re-missing-systems.md`|DOGSO (spot beyond the back line and |z| < 20.12 m: straight red / double-jeopardy downgrade), injury-resistance gates (halve 30/50/70 %, promote 5/2/0 %), the 3-0 forfeit (FUN_140a23260: period 10, an on-pitch man sent off with no replacement), no handball, no time-wasting rule|
-|`pes-re-kicker-standby.md`|Set-piece kicker standby actions (GK 62, FK 30/34, corner 49, throw-in 26, penalty 53, kickoff 22-24): placement at ready, the idle hold, the sub-id hand-over to the kick action|
-|`pes-re-walk-speed.md`|The set-piece walker's speed: `FUN_1406b7560`'s walk-down caps a run-class approach to 11 km/h (`DAT_14259bdfc`, call `0x1406b77d6`); the throw-in carry is root-warped|
-|`pes-re-mentality-reclass-live.md`|Live: the mentality dial reclassifies lines (forwards fold to midfield at −1/−2, a fullback promoted at +2); two defensive blocks, one per team (A `682770`, B `67B640`, B shields the CF); rank is not sheet order. Owner-relayed, to re-verify|
-|`pes-re-condition-arrows.md`|Condition arrows: list position is not an input; arrow at record+0x64, green skips the write, multiplier table `0x142632D70` (5 per tier), roll shape `FUN_14089BAE0`; two relayed values and one offset corrected; writer and bands open|
-|`pes-re-motion-remap.md`|The free-kick and penalty run-up remap object `_DAT_1436F2600`: Derivationdatatable.bin records, 6 kind slots; default FK `fk_runup` unchanged, default penalty `pk_runup` → `pk_runup_neymar` (2931); key getters and placer sequence for the port|
-|`pes-re-mentality-blocks.md`|Mentality blocks: F = (possession latch T+0x255 != 0) picks block A (F = 0) or B per tick; block B's fold pick (min squared distance, +10000 if role > 5, CF shielded); the shared reclassify (roles 7-9 → line 2); B8A4 port correct; the +0x3FB8 role writer OPEN|
-|`pes-re-role-rebuild.md`|The role array +0x3FB8 (the reclassify's input): setter `FUN_140A42590`, bulk writer `FUN_1404F5F10` from the role rebuild `FUN_14051D9E0`; role = JT[matrix T+0x8E08 by family, slot, level]; the dial enters through the matrix (its builder OPEN; a live sweep spec'd)|
-|`pes-re-treact.md`|Team-tick step 9's support timers (slice T2b): Block B live (`project1vs1.enable` = 1), the payloads FDD20 / 27A0 / FC0D0 per event kind; only the T+0x6A4 table needs porting (B860 is never decayed and has no GF reader)|
-|`pes-re-blockA-forward-pull.md`|Mentality block A (`0x140681FF0`, the forward pull `0x140682770`): out of possession the line is the lane word ctx+0x58+8k, not the B class; the depth needs slot points, band rows and the floor gate GF lacks; not ported|
-|`pes-re-lane-writers.md`|The lane words' writers (`FUN_1405CE4F0` / `CE150` / post-steps CF310, CFC80, CFFE0) and the slot-point rows (`FUN_1404F5F10` from the sheet triple `FUN_1408C50E0`): GF's DefensiveLineOf equals the lane for ordinary in-play slots; exceptions listed|
-|`pes-re-sheet-triple.md`|The slot-point rows' source: the triple accessor `FUN_1408C50E0`, the rows writer `FUN_1404F5F10`, sheet records A/B and their writers; install source `TacticsFormation.bin` (33 entries per record) via `Tactics.bin`; which record fills each side's plan is OPEN (M1)|
-|`pes-re-mark-table.md`|Team-tick slice T7a's mark table (mask T+0xB7EC, `FUN_1404F61E0`, ramp base 7.0) and the pair-bearing table TM+0x23F7C's writer `FUN_14045B420` (split displacement 0x228D4 + 0x16A8); T7a blocked on T+0xB7D8 and the cone `FUN_140A53DA0`|
-|`pes-re-mark-cone.md`|The mark table's blockers: T+0xB7D8 (the marked slot within the side, 0xFF empty; writers `FUN_140546FB0` / `FUN_140549D30`), the cone test `FUN_140A53DA0` (strict radius band and half-cone bearing), the clear gate, the three presence readers|
-|`pes-re-mark-gate.md`|The mark table's last inputs: the count gate `FUN_140A4EAF0`/`4E7C0` (radius 12.0), the head vector +0x5EC, the action word pl+0x5D0; the ramp base's source OPEN; the three duel readers mapped (INF)|
-|`pes-re-mark-readers.md`|The mark table's three duel readers (`FUN_1409696A0` tackle exemption, `FUN_1409931C0` block/pass-duel OR-leg, `FUN_1409AD830` duel-core ladder skip) with their GF counterparts; the ramp base is FieldInfo F[5] = 9.16 m (GF's `pitchF5`)|
-|`pes-re-lane-post.md`|The mentality lane line's last pieces: the special-slot predicate `FUN_140A64410`, the distance branch `FUN_1405CCD50`, the B-rank sort key, the three post-step A-writers (CF310 / CFC80 / CFFE0); open leaves: the sort comparator `FUN_140A79640`, CF310's second half|
-|`pes-re-step-rate.md`|MOVESTEP's two virtual reads: `vt+0x68` = `FUN_1406BA030` (rate ladder; TURN_STOP and STEP_LOOP_CHANGE, not STEP_LOOP), `vt+0x78` = `FUN_1406E80B0` (the anime foot from the clip's FootType event frames); P+0x19BA's writer OPEN|
-|`pes-re-holder.md`|PES's ball holder MA+0x2601C: two writers (`FUN_140457070` per-tick recompute from the ring's newest key actor, `FUN_140A71C30` init to 0xFF), no clear on a loose ball; 19 readers; the step-43 sweep's gate takes no holder input|
-|`pes-re-holder-leaves.md`|The holder's leaves: TA+0x11 is set by W1 itself under the MI+0x11B0 phase switch; the listener chain to W1; P+0x19BA (= P+0x2472) written in `FUN_1407F4760` as the sign of a wrapped angle; T+0x78's writer OPEN|
-|`pes-re-condition-writer.md`|Condition arrows' writer chain: the edit record's band byte (+0x147 & 7) → `FUN_141FC1380`'s inverse map → provider+0x58 → record+0x64; deterministic at match prep (no RNG); the apply-time team shift confirmed; `FUN_14089BAE0` killed as the roll; band edges decompile-only|
-|`pes-re-condition-bands.md`|Condition arrows' band edges byte-verified (`FUN_140AF2DA0`: 0x41/46/4B/50/55/5A/5F), the RNG and seed path, Player.bin's Form (bit 438), +0xA298's writer; the band byte +0x147's writer OPEN (narrowed)|
-|`pes-re-condition-roll.md`|Condition arrows have no kick-off roll: the band byte +0x147 arrives with the edit record (copier `FUN_140B158D0`), match prep only reads it; the own-team gate and the /100 == 6 predicate wired; the save/roster import that fills +0x147 OPEN|
-|`pes-re-condition-import.md`|Condition arrows at roster load: install Player.bin overridden by the edit save, the condition byte (default 0x46 or the abilities mixer) through the band ladder to +0x147; no weekly writer, no kick-off RNG; Form does not feed the arrow; worked example for teams 701/702; the port spec|
-|`pes-re-team-status.md`|The team level word T+0xA294 (class × 100, clamped 0..700, default 5; 6/7 only from menu records), the zero flag T+0xA29C, T+0xA298 (init 4); /100 == 6 is level class 6 (condition shift, 27A0, one-touch cap); MI+0x11B0 the restart-step byte with named phases, its container+0x728 writer OPEN|
-|`pes-re-restart-step.md`|The restart-step byte MI+0x11B0: its container (vtable `0x1425984C0`, mirrored from +0x728 by `FUN_140422030`), the +0x728 setters, the phase table (7, 0xD, 0x10, 0x13 named; 0x14 ×20 → 0x15 → 0x16), the port spec for a `restartStep` cursor gating the holder recompute; the per-value writer OPEN|
-|`pes-re-team-tails.md`|Team-tick slices T6b (step-26c R8 = the tick's third parameter; the touch = `pes::run::Touch`), T9 (`FUN_14057F600` dispatcher and its two take loops), T10 (five fan-outs and the 184-line blend), with port specs per slice|
-|`pes-re-lane-leaves.md`|The lane line's leaves: the sort `FUN_140A79640` (ascending, stable), `FUN_1405CF310`'s second half, the A-rank writer `FUN_1405CE930`, and T+0x78's writer `FUN_1404FB2A0` → 4FB780 / 4FB380; open: `FUN_1404F0E50`|
-|`pes-re-team-helpers.md`|The T6b/T9/T10 helper payloads (`FUN_140642670`, `FUN_14057F590`, the take loops' payload table, `FUN_140A41C00`'s claim chain, T6b's rows and H-frame arg); the take loops' head gate reads the 54.0 global, not an RNG; revised port specs; `FUN_1404F0E50`'s inner weights INF|
-|`pes-re-mark-slot.md`|T+0xB7D8 holds the record's own row slot (writers `FUN_140546FB0` / `FUN_140549D30` with their arms); the action word pl+0x5D0's writer `FUN_140A6CA10` and its two sites; `FUN_1404F0E50`'s scoring constants (weights INF)|
-|`pes-re-27a0-inputs.md`|27A0's seven open inputs closed on the read side: the in-match OA/DA rating bytes, the keeper bit (P+0x40 >> 0x24, ×0.5), the anchor AI+0x1414, B+0x80, V1 (B+0x2960), the card words, the instruction flags 0xB-0xE; writer-side opens listed|
-|`pes-re-publisher.md`|27A0's writer side: the anime publisher chain (`FUN_1409299A0` → `FUN_140430500` bulk copy of the card words and keeper bit from P+0xAC8), B+0x80 disambiguated, the in-match stat formula raw + 40 from the packed player array; open: the PA link, the ball writer, the ab-fill loop|
-|`pes-re-plan-selector.md`|The plan selector's stoppage pre-branch and plan-2 branch, the start plan (0: only the reset writes it), the period-end restart kind 7 held until the next award, and the team tick's order decider → word copy → drift → selector (GF has it inverted)|
-|`pes-re-holder-tree.md`|`FUN_1404F0E50`'s scoring (T+0x78's holder tree): three ramp legs (radius, angle, holder need), the accumulator and penalty, strict take-over (ties keep the incumbent); output T+0x6D00, copied to T+0x78 by 4FB380; the record layouts OPEN|
-|`pes-re-record-layouts.md`|The A3E190 ring (8 × 800 B, count at +0x1900, the current record at +0x180698, writer `FUN_140A3DC40`), the slot record's fields (+0x5D0 action, +0x1430 / +0x1438 counters from `FUN_14092ED30`), the 6E150 class byte, the need chain; closes the holder tree's layout blocker|
-|`pes-re-publisher-link.md`|The publisher chain to the card-word destination (linear to a virtual dispatch; dst == PA INF, needs a live break), the ability block's formula and packed path with condition/familiarity applied to the packed struct, the ball's B+0x80 writer `0x14087197B` and its gate|
-|`pes-re-t3.md`|Team-tick slice T3 (steps 19-21) re-assessed against the day's decodes and closed: `FUN_140A714E0` a selector, AI+0x124 the facing mirror, step 19 RNG-free, step 21 ×0.6 and its 30.0 constant; port spec T3a/b/c|
-|`pes-re-slice-survey.md`|Every unported team-tick slice re-assessed: port-ready (T8a, T9b, T10b, T8c-1, T12a skeleton), one small decode away (ten slices), blocked (T8b, T8d, T6a, T4b, T10c, T12c), non-sim steps; new decodes and corrections; the port order|
-|`pes-re-small-decodes.md`|Nine team-tick slices closed to port-ready (T7b, T5b, T8c-2, T4a, T9a, T9c, T10a, T12d-1, T12c) with gate chains, constants and stand-in removals; T12b's 48 concept payload rows OPEN|
-|`pes-re-blocked-slices.md`|The last blocked team-tick slices: T4b, T8d, T10c port-ready; T6a inert in PES (no pusher image-wide, its gate never passes); T8b and T12b need live reads (recipes given)|
-|`pes-re-live-session.md`|One read-only live capture for every remaining live-only item (T8b, T12b, T6a, the PA identity, the camera writer, the restart step, the metering rect): chains byte-validated, run it during an exhibition match; the monitor needs no UV port|
-|`pes-re-port-audit.md`|Audit of the landed ports against the bytes: four mark-table divergences (F1 the full-row walk, F2 the cone's head argument, F3 the pair rows' tick order, F4 R2's OR-leg) with fixes; the mentality chain, run table, slot points, substitutions and forfeit pass|
-|`pes-re-port-audit-2.md`|Second port audit: the lane line (L1 the stoppage copy off, L2 post-step inputs zero, L3 the A-rank tail omitted), the holder (H1 skip arm unexercised, H2 key push misses parries), condition arrows (C1), the plan selector (S1 drift order, S2 the −1 init); TeamT2's steps pass|
-|`pes-re-port-audit-3.md`|Pre-landing audit of the throw-in/restart batch: CarryFix (C1 comment, C2 guard), ClipRoot (R1/R2 the class word should be ClassForRateFor), InPlayRelease2 (land once path B is green), FKPenaltyPlace (F1 the pull-in predicate), GoalTiming (land with the scene-level follow-up)|
-|`pes-re-port-audit-5.md`|Audit of the older ports: forfeit, TeamT1/T2, walk speed and root start, holder latch, held standby, mentality, zone judge, player DB; follow-ups F3 (the carrier's walk speed), F4 (remove the superseded batch-D latch), F6/F7 (comment, stand-in note)|
-|`pes-re-port-audit-6.md`|Pre-landing audit of StrategyFix (land with F1 comment, F2 the stoppage arm's state 3, F3 kind 7's three missing sites; its GF-mode move is the drift/freeze inputs) and CondTactics (G1: the opponent's level word)|
-|`pes-re-port-audit-7.md`|Audit of the earliest ports (batch C: MergeRA, FarChasePress2, Parity; batch B; TurfEV): F6 the press coordinator's gate, F9 the FK/corner/penalty run-up speed, F4/F10/F12 comments and an assert; the rest pass or carry named opens|
-|`pes-re-port-audit-8.md`|The last seven port reports audited (bisect accuracy, the A1 liftoff series, salvage, propagation): no code findings; every port report on main is now byte-audited|
-|`pes-re-t12b.md`|T12b closed: `FUN_140579E10` is a row selector over 46 inline objects at [H+0x450+side·8]+0x62B8 (read live: 46 valid vtables, both sides identical); GF carries every input; a likely Chase/Press index mismatch (0x23 vs 0x24, 0x20/0x21) INF|
-|`pes-re-concept-index.md`|The 46 concept rows, PES vs GF: GF's ids 0x21-0x25 bind PES's rows exactly (no off-by-one); the live dump's labels 0x15-0x2D were one low (docs-only); true row 0x15 unread|
-|`pes-re-kickoff-trigger.md`|The kick-off release scan `FUN_14044D2E0`: G+0x180 gates, the player array's action byte releases (< 0xF8, & 0x7F not in {0, 0x12, 0x13, 0x3A}), a timeout backstop; live: six kick-offs at 132-134 frames; concept row 0x15 read; the kick's action-byte writer OPEN|
-|`pes-re-diff-harness.md`|The unicorn differential harness over the PES image: design, the stub model (hooks fire at callee entry: pop the return), the cone / band ladder / strategy step specs and corpora (all 0 failures), the can't-run-yet list (mark table, lane line, run slots, team-tick steps)|
-|`pes-re-live-capture2.md`|Live capture 2 (a normal match, st018 dusk, 54 stoppages): the restart step's per-kind sequence CLOSED (0x01 entry, kind excursion, 0x15, 0x16; supersedes restart-step §4), T8b is open-play churn only, T6A inert through stoppages; camera/PA/metering/kick-off action byte samplers written, not yet run|
-|`pes-re-t3-interiors.md`|Team-tick steps 20/21's per-slot interiors: step 20 scans the opponent half (slot open / blocked by opp / out of range; 8C35 = loop exhausted), step 21's opponent pick (incumbent -10, near-clump excluded, RNG-gated hysteresis), corrections to T3 (NaN band 1.0, empty pick 0xFF); port spec and GF input map|
-|`pes-re-pilot-map.md`|Translation pilot (AI, 252 functions): harness classes v3 (232 runnable, 4 live state, 16 struct-map gap; v1's 86 live state were a classification error: a writer scan reclassed the globals), the field map (39 record types, most fields without a GF carrier), spec method and caveats|
-|`pes-re-impure-map.md`|Impure sample (50 AI functions): 27 statically runnable, 23 not; of 234 out-of-set callees 114 run as real code, 33 reach a stub, 2 modelled (sqrt, security cookie), 85 unmodellable (60 indirect sites, 19 undecoded switch tables, 4 unnamed imports); no indirect/vtable target resolved|
-|`pes-re-indirect.md`|Static indirect-call resolution: switch tables fully enumerable; 6,718 of 6,873 in-scope indirect sites are vtable dispatch that resolves only to candidate sets, so translated code needs runtime dispatch through a PES-address to translated-function table|
-|`pes-re-fox-layer.md`|The Fox engine layer under in-scope code: 1,242 boundary functions / 6,230 call sites in 9 systems; translate 368 (CRT, math, containers), map to Godot 601 (VFS, render, jobs, physics), reimplement 261 (animation runtime, entity store, UI/menu transport); sound and input need nothing; cutscenes 15.4% and menus 4.8% of edges reach Fox, the rest is translatable game logic|
-|`pes-re-impure-state.md`|Why impure functions reach ~6% of their code: harness regions start zero-filled, so initialisation gates exit early; fix: seed regions with real state (emulated G constructor, or a live mid-match snapshot)|
-|`pes-re-player-record.md`|The per-player block (stride 0x3F40): anime/AI record +0x0 (G+0x19C8 table), man/player object +0x32C (G+0x1DD8), slot record +0x10F0 (G+0x25F8, 22 entries); field table, snapshot check, GF cutover list; corrections to record-layouts §2/§3 and the field map's A0 root; constructor OPEN|
-|`pes-re-integration.md`|The match step and the staged cutover plan: per-frame call order (H, team tick x2, side planner, analyze steps) with VAs and translation status; the record table (G, MI, MA, H/S, registry, T, the 0x3F40 player blocks); GF's sites; stages S0-S9 from registry capture to PES's step running the match|
-|`pes-re-integration-open.md`|Cutover blockers closed: the per-player driver (Player slot 2 wrapper, global order 0-21, registrar 0x140418940), the hub dispatch order and referee chain (whistle -> MI+0x1775 -> restart), camera is render-side, MI phase-word writers; S4's MA nearest-list builder still OPEN|
-|`pes-re-s4.md`|The MA nearest-list (S4): consumers, frame position (lag-1 list) and inputs (man +0x55C/+0x564, owner-excluded) CONFIRMED; the writer still OPEN (fully computed base, no static store found); live divisor and setup-state base read|
-|`pes-re-emuwatch.md`|Emulator write-watch: MA's nearest-list is written outside the H tick (0 writes in 50 emulated frames; MI's frame counter never advances, so H alone repeats one world-state); hub +0x1820 table and the 84-node per-frame queue order read; the real frame entry is the pump 0x141B3EA30|
-|`pes-re-pump.md`|The pump (`0x141B3EA30`, ring of 32 records, full pump `0x141B3E060`) emulated: runs clean but the match does not advance (the full pump needs its time base, xmm2/xmm3); the per-player chain runs for all 22 players; S4's writer still OPEN (the MA build only reads the list)|
-|`pes-re-advance.md`|What a frame changes (live diff: positions, MA list/ranks, ball every frame), the pump's time base (QPC microseconds, xmm2 dt, xmm3 time), the full pump as consumer only; the record processor 0x140A115A0 is the frame-advance candidate and needs real ring records; S4 writer OPEN|
-|`pes-re-records.md`|The pump's record format and routing, the detector ring and its producer; frame advance not achieved (needs a fresh type-13 record and per-frame bindings null in every snapshot); writers named for the frame counter and positions (man +0x55C/+0x560/+0x564/+0x578); ball and S4 list writers OPEN|
-|`pes-re-type13.md`|The type-13 (frame) record's builder (detector vtable 0x142640BC0 slot 0, 0x140A15E80); frame advance blocked only by needing a live-match roster; S4's writer narrowed to 0x140A04429 (INF); ball writer OPEN|
-|`pes-re-liveroster.md`|0x140A04429 is a consumer of MA's list, not its writer; ball writer narrowed; a live full-roster snapshot still cannot advance the emulated match (the roster link is only bound inside a ~17 ms window); frame-advance emulation parked (Main's decision)|
-|`pes-re-s7-records.md`|Cutover stage S7: the H (0x9B8), S (0x4B8, inline at H+0x488) and brain (0x6DF8) records with constructors, lifetimes and field tables checked on 4 captures; the per-frame binding sequence; GF's input map; a 5-test proof design|
-|`pes-re-cutscene-impure.md`|The cutscene subsystem's 3,095 impure functions: callee classification, 30 stub models (5 modelled), entry points (FixDemo manager, restart builders), a tiered rollout: ~23% statically runnable (tiers A-C), 2,377 need cutscene-time snapshots or Fox reimplementations|
-|`pes-re-cutscene-snap.md`|Cutscene-time snapshots (4 stoppages: goal, goal kick, corner, period end); FixDemo manager update emulated 50 frames with no stops; reach only 25/3,095 impure cutscene rows in steady state (CREATE/LOAD and matcher need a scene-birth snapshot)|
-|`pes-re-fox-cutscene.md`|Fox services that cutscene and presentation code calls, ranked by functions blocked (heap 665, render 525, VFS 425, entity 315, animation 172); main blocker is unnamed DLL import slots and unwalked bodies, not Fox; interface specs, Godot mappings, proof design and build plan|
-|`pes-re-import-slots.md`|DLL import slots named from the live process (355 Wine-DLL slots, module!export); P0a/P0c engine, P0b decode artifacts; imports are not the binding constraint for cutscene purity (all slots: +3.6%); transitive callee chains dominate|
-|`pes-re-scene-birth.md`|Scene-birth snapshots (6 restart kinds, 23% hit rate); cutscene reach 32/3,095 impure; 17 PROVEN on real calls, 1 mismatch (0x141F55030), 19 blocked only by missing import-call codegen (critical sections, memcpy); restart builders unreachable without the Flow object|
-|`pes-re-rendezvous.md`|Rendezvous snapshots: an entry-hook DLL (loaded by a sider Lua module) pauses a sampled real call while an external reader snapshots memory with its registers; prototype tested under Wine on a test exe (82/82 sampled calls replay exactly, no effect on the run); not yet loaded into PES (owner approval)|
-|`pes-re-open-items.md`|Cutover open items: hub listener registration and dispatch order (two earlier VA errors corrected; all 22 players tick every frame), the per-player loop 0..21, T+0x78's writer, referee/camera order; the frame order as a sequence diagram; the G+0x180 binder narrowed to the analyze window|
-|`pes-re-cutscene-roles.md`|The 3,095 impure cutscene functions by role: selection/sequencing 718 (translate), data parsing 653, asset loading 563, render plumbing 193, engine boundary 968; scene content is in the data; FixDemo manager birth chain and the Flow object (MatchControl+0x38) pinned|
-|`pes-re-rendezvous2.md`|Rendezvous ready: emulator entry from a recorded call (82/82 on Wine captures), 17 PES hook windows checked (and matched live, 17/17), sider module with plan-only install/undo; awaiting owner approval to load. Tools and how-to: `tools/dev/rendezvous/README.md`|
-|`pes-re-live-flow.md`|PES match-flow reference from a live bot match: 6.00 frames per game second (matches GF), live tick 57.0 fps; 48,708 frames per match vs GF's 71,168 (+46%), in-play 64.3% vs 68.4%; stoppage durations per kind (n=9, one match so far) against GF's|
-|`pes-re-ref-record.md`|The 30 match-state fields PES's foul/offside stoppage functions read (offsets, meanings, writers) and the referee record (action state, latches, look-at, flow signal latch), checked on live rendezvous captures; GF input map; §5: the officials' records reach the stoppage functions as register-passed `this` (4 wrapped records), constructors and the vtable family|
-|`pes-re-sanction-caller.md`|The foul sanction chain (step 5 of the restart programme to the tree 0x14047F170), its input record A1 (owner+0x228, the foul-event ring), the FixDemo global stubbed as presentation-only, the officials' involvement callers (judge and restart command), and GF's counterparts field by field|
-|`pes-re-end-line.md`|Where PES's corners and goal kicks come from (2 live matches: keeper parries, line blocks/clearances, all from the attacking third) and the GF differences: shot quality not PES's soft-min, a GF-only arrival-height band, no keeper punch/deflect tiers, no Clear unit on the PES carrier; fix order|
-|`pes-re-press-cmd.md`|PES's press command: ActionPress returns only the target; class, speed and useClassRate come from the AI think's movement emitter; the loose-ball fix recipe (press carries the presser's pace class with useClassRate set) pending one live read of the presser's command words|
-|`pes-re-press-live.md`|Press command words CONFIRMED: bandRate 0.15/0.3/0.6/1.0 at 0x1425DDE10, writer 0x140A85A70 sets class (own pace class or 3), useClassRate=1, kmh[class]; a class-3 presser runs at rate 0.6 in the RUN family (no STEP routing)|
-|`pes-re-trap-pick.md`|TRAP clip picker 0x14081FF70 (dispatcher path, not the +0x68 slot); touch frame from HitData bits 13..20; the designated owner (MA+0x2600C) is refused TRAP and takes a slow ball through the 0x5D kick branch (height <= 0.2174 m at 10 ticks, |dv| < 38 km/h)|
-|`pes-re-kick-scatter-inputs.md`|Kick-scatter inputs decoded: situation product Q (12 inputs, GF kind map), run term R, F1/F2, angRamp, the 7-tier post-scales of 0x1408414A0, yaw redraw, shot pitch; two affines TENTATIVE|
-|`pes-re-sanction-switch.md`|Sanction tree 0x14047F170 split into decision vs presentation callees; the builder 0x140480910 writes A1's card table, which the next foul reads (stub must keep that write); A1 = the ANALYZE object; scene id spec for the Godot hybrid layer; 20-row oracle from real foul stops|
-|`pes-re-record-layouts-chains.md`|Per-record field tables for the kick, trap, Clear and sanction chains with the field-to-GF-source work list (RecordMap)|
-|`pes-re-record-ids.md`|Record identities: kicker `ap` = heap player object (vtable 0x1425E34D8) with six kick-field writers; Clear carrier = heap record; G+0x180 stride 0x74 (two IMUL sites, live lattice); anime +0x1A/+0x1C belong to the anime record, not GF's slot|
-|`pes-re-fdc-format.md`|The FixDemo cutscene .fdc format: container, record classes (Cut, Env, Timing, Effect, Human, Object, Camera, Function), field layouts, from the parser over the install|
-|`pes-re-open-decodes.md`|CANM camera sampler: linear lerp per channel incl. per-component quaternion lerp (not slerp), 30 fps keys (0x142591140); the 0x5D facing gate (157.5 deg) decoded; sanction ring push and card-history tables (A1+0x750D0 / +0xCE720), r9d=0 at the side-0 call|
-|`pes-re-kick-kinds.md`|Kick kind is chosen per kick by geometric candidate tests (Kick action slots 13/15 set it; W2/W3 only reset); Q = Base(class, subclass, gate) x G(geometry): Base bit-exact for all 150 kinds on 4 captures (600/600); G's closed form open; GF action -> PES request type 8/9/10|
-|`pes-re-camera-pose.md`|PES cutscene camera: FixDemoCamera / ktCameraAnimation; CANM rotation is a shortest-arc slerp, position/fov linear, time in 1/60 s ticks, far = max(4000, far), fov clamp 140 deg; worked example on the entrance cut. Supersedes open-decodes §1 (that chain is FixDemoHuman)|
-|`pes-re-trap-inputs.md`|the kind-0 trap chain's inputs: P (`match::AnimePlayer`) field writers and groups, the loader data (motion table, Animetable s16 buffer, registry id 0x3E `trap.o`) with files and record layouts, the request producer and the action-object result (not `out[0]`), capture checks, cutover slice list|
-|`pes-re-player-ai.md`|ball-carrier think units, off-ball runs, team plans and pressing, keepers, attribute/style inputs, AI tables|
-|`pes-re-tactics-clock.md`|the match clock as a u32 percentage of minutes x 1920, the stoppage formula, the period state machine, and how GF differs|
-|`pes-re-clock-record.md`|the real match clock: plain f32 seconds at `*(G+0x2c0)+0xa0`; the old percentage clock model is the stamina tank; `match_time` scales stamina; a freeze is a 4-byte float store; GF's `pesclock.*` mapping|
+Reports from before 24 December 2026 compare PES with "GF", "GameplayFootball" or `src/sim`: the project's earlier simulation, which was deleted that day. What
+they say about PES still holds.
 
-|`pes-re-clock-live.md`|live clock, 4 windows: `E+0xa0`/`E+0x11c` falsified, rate ~9.5 displayed-s/s; the `MI+0x1180` record layout falsified (20 Hz dump + the HUD reader's base walk ends at render-side widget lookups); poke protocol with owner-granted writes: the frame counter `MI+0x1198` is not the display source (both directions), `MI+0x119c` is re-derived every tick; the wall-clock reading of `MI+0x118c/0x1190/0x1194` is withdrawn 17-10-26 (those writers act on the MB-E block, `pes-re-A6Writers.md` §0); perf breakpoints unavailable; the live record and the freeze VA still open, next step: hold `MI+0x118c` in open play and watch the HUD|
-|`pes-re-sim-motion-mapping.md`|GF simulation states to PES motion selection: the action layer, kick and trap families, keepers, set pieces, officials|
-|`pes-audit-BootDispatch.md`|Boot dispatch audit (ForfeitSettings, under the owner's .impdata ruling): `0x14159F6C0` is the CRT `atexit`, `0x14159F670` `_onexit`; its selector `ROR(cookie ^ enc, cookie & 63) == -1` (enc at `0x143706720`) takes the live branch `0x1415A18FA` in PES (exit-table registration through protector-owned RWX memory: must not run); GF takes `0x1415A18F4` only because `ZeroInitializedData` zeroes the cell (errno + compare loop, a check: must not run); GF's answer (0) is unchanged; 790 atexit sites in 761 functions, 21 table initializers call it directly; the exit destructors don't run in GF (5 of 726 sampled: engine cleanup, no file writes; the rest OPEN); the 1,678 dynamic count not reproduced statically (indirect calls, OPEN); recommended clean cutover: atexit a labelled `return 0` stand-in, delete `_onexit` and both branch translations|
+Elsewhere: [the atlas](../atlas/README.md) says what every tuning value changes, [the port reports](../ports/README.md) what has been built,
+[the render reports](../render/README.md) how PES draws, [the plans](../plans/README.md) are history.
 
-Paths in the reports are placeholders: `$PES21_ROOT` is your install,
-`<scratch>` the analyst's scratch folder (its scripts are not in the repo),
-`<repo>` this repository. Refresh from the analysts' report folder with
-`tools/dev/archive_re.sh REPORT_DIR`.
+## Subjects
 
-## Implementation reports
+[How a player on the ball decides](#how-a-player-on-the-ball-decides) · [Passing](#passing) · [Shooting](#shooting) · [Striking the ball](#striking-the-ball) · [The flight of the ball, headers, posts and nets](#the-flight-of-the-ball-headers-posts-and-nets) · [The first touch and loose balls](#the-first-touch-and-loose-balls) · [Dribbling and feints](#dribbling-and-feints) · [Running and movement](#running-and-movement) · [Runs off the ball and support](#runs-off-the-ball-and-support) · [Team shape and tactics](#team-shape-and-tactics) · [Defending: marking, pressing and tackling](#defending-marking-pressing-and-tackling) · [Contact, falls, tiredness and injuries](#contact-falls-tiredness-and-injuries) · [Goalkeepers](#goalkeepers) · [The referee](#the-referee) · [The course of a match: clock, restarts, set pieces](#the-course-of-a-match-clock-restarts-set-pieces) · [Player abilities, styles, skills and form](#player-abilities-styles-skills-and-form) · [Animation](#animation) · [Goal scenes, cutscenes and replays](#goal-scenes-cutscenes-and-replays) · [Cameras](#cameras) · [Sound and crowd](#sound-and-crowd) · [Stadium, pitch, grass, light and weather](#stadium-pitch-grass-light-and-weather) · [Players' looks: kits, faces and shading](#players-looks-kits-faces-and-shading) · [Menus and screens](#menus-and-screens) · [Tuning values](#tuning-values) · [File formats](#file-formats) · [PES's memory](#pess-memory) · [How PES was read](#how-pes-was-read) · [History](#history-the-earlier-simulation)
 
-Agent port and fix reports moved to `../ports/` (index: `../ports/README.md`).
+## How a player on the ball decides
 
-## Render reports (`docs/render/`)
+He first sets himself a plan: look for the shot, cross, play it long, play through the defence, go past his man. The plan puts what he could do in an order,
+and he does the first thing on that list that no rule forbids. There are no points: nothing is weighed against anything else. Some plans also need luck, with a
+chance that grows with his abilities and skills. Poorer teams think more slowly, so a pass waits up to a second; a shot never waits.
 
-|Report|Covers|
-|---|---|
-|`../render/pes-pitch-PitchV7.md`|PitchV7: pitch VS fog terms (o7.z, o7.w) into specular and roughness|
-|`../render/pes-render-B7Effects.md`|B7 effects (B7Effects): report|
-|`../render/pes-render-EffectsBinding.md`|EffectsBinding: PesEffects binding over the effect parser|
-|`../render/pes-render-b2lighting.md`|B2Lighting — match light rig (report §0-8)|
-|`../render/pes-render-b3post.md`|B3Post: tonemap and post chain (Track B item B3)|
-|`../render/pes-render-b5materials.md`|B5 Materials: report, update (branch `B5Materials`, head 8fd78e0)|
-|`../render/pes-render-camera.md`|PES broadcast camera (B1, Dynamic Wide): target and framing port|
-|`../render/pes-render-TurfColour.md`|TurfColour: white-balance orientation checked in PES asm (columns applied; GF was right, a frame-led transpose fix was reverted); GF metered EV ~3.6 EV too bright (pinned at the -14 floor); 1/(4pi) sun scale fits but is not a PES constant; grading-LUT path stub|
-|`../render/pes-render-sun-radiance.md`|Sun radiance: stock sunLux 150000 x skyColorSunScale 0.2 x pi (`FUN_141955000`, `0x14195526B`/`28A` MULSS [0x142578480]) uploaded unscaled; no 1/pi in any sun shader; GF lacks the pi*S factor, a further ~x4 is open; live matches bind the grading LUT path (lut_s_day_game)|
-|`../render/pes-render-grading-lut.md`|Match-frame composition (CONFIRMED live): grading is the pack CubeLut stub (sRGB encode, x0.25, LUT bound but never sampled), then SdrDisplayMapping; no film curve, no white balance; highlights = exposure + [0,1] clip; asset lut_s_day_game (stock dt30_g4, 33^3 RGBA16F); PS bytes not dumped live|
-|`../render/pes-render-GradePort.md`|GradePort (`origin/GradePort` `0c2a8bb`): match grade = CubeLut stub + SdrDisplayMapping, GF film/WB/bloom deleted; GPU test + 8 mutations; grass hue matches PES, luminance ~3.5x and yellow lines remain|
-|`../render/pes-kit-compare-b5.md`|PES kit comparison: BNT (708) and W (760), B5 Materials|
-|`../render/pes-exposure-ExposureMatch.md`|ExposureMatch: live PES is stadium 21 (not 29), fine, day; pitch origin mapped and a pose-aligned pair made; GF grass is 3.7× PES (dark turf R ×6.4, G ×2.9, B ×9) while painted logo is 1.4×, so not global exposure: the turf albedo path or a per-channel post stage; speckle, bloom, line specular rejected; mask, LUT, kits, hour open|
+Read first: [how a player decides, rule by rule with its numbers](../ports/how-players-decide.md), [the plan](../../src/pes/carrier_plan/README.md), [the order of the list](../../src/pes/carrier_list/README.md), [the choice](../../src/pes/carrier_choice/README.md).
 
-## Plans (`docs/plans/`)
-|`pes-re-press-owner.md`|presser owner M: where ActionPress's A0 and A2 live and which constructors build them|
-|`pes-re-press-inputs.md`|what each ActionPress input is and who writes it|
-|`pes-re-match-setup.md`|the constructors that build a match's state (static read plus a snapshot-emulation design)|
-|`pes-re-portmap-motion.md`|port map, physics and motion: ball, kick execution, first touch|
-|`pes-re-portmap-ai.md`|port map, decisions: which of the older simulation's decision code is still its own|
-|`pes-re-trap-kind0.md`|the trap kind-0 control touch chain|
-|`LEDGER.md`|generated table of the match path: which PES functions are known and ported (`tools/dev/ledger.py`)|
+Reports:
 
-|Plan|Covers|
-|---|---|
-|`../plans/engine-port-plan.md`|Port GameplayFootball to Godot 4 (GDExtension)|
-|`../plans/godotfootball-foundation-plan.md`|GodotFootball — foundation|
-|`../plans/pes-plan-integration-map.md`|IntegrationMap (18-11): remaining subsystems with roots, stand-ins, coverage, state, captures and files; cost drivers from the anime/trap chain (mapping and state ~5 of 12 OneChainCut rounds); tooling T1 engine-memory fixture from the replay read set, T2 capture-set registry, T3 spec-driven oracle generator, T4 regenerate the layer in the merge lane, T5 first-divergence tool; the wave plan|
+- [index of the whole match AI and how far each system is read](pes-ai-map.md)
+- [the player's brain: its parts, which wins, how the order gets to him](pes-re-A4Carrier.md)
+- [offside awareness, open decisions of the man on the ball, how runs are scored](pes-re-attack-decisions.md)
+- [what the man on the ball decides, and why](pes-re-carrier-ai.md)
+- [the single decisions of the man on the ball: dribble, feint, pass kinds, clearance](pes-re-carrier-units.md)
+- [player AI: decisions, plans and keepers](pes-re-player-ai.md)
+
+## Passing
+
+Every team-mate gets a mark for how open he is, and the opponent who leaves the pass the least room decides it; a hard or turned pass is easier to cut out.
+A pass forward goes to the open man farthest up the pitch (a Classic No. 10 before all others), else into the space ahead of one. Whether a mate gets the ball
+into space in front of goal, or a one-two is played, has rules of its own; how many players of a side may run on for a one-two depends on the team's level.
+
+Read first: [what he sees of his passes](../../src/pes/carrier_passes/README.md), [the pass forward](../../src/pes/carrier_forward/README.md), [the pass into space](../../src/pes/carrier_space/README.md), [the pass to a mate in front of goal](../../src/pes/carrier_in_front/README.md), [the one-two](../../src/pes/carrier_one_two/README.md), [what the atlas says passing values change](../atlas/README.md#passing-and-crossing).
+
+Reports:
+
+- [the passes to the back and the safe pass](pes-re-carrier-helpers.md)
+- [how PES searches a lane for a pass or a run](pes-re-lane-core.md)
+- [what the quiet decisions of the man on the ball read](pes-re-lane-inputs.md)
+- [how the lane search is used by the decisions](pes-re-lane-structs.md)
+- [the one-two and the direct high ball](pes-re-lane-units2.md)
+
+## Shooting
+
+Whether a player shoots is not left to chance: the same situation gives the same answer. Close to goal he always does; with the goalkeeper on the ground or
+busy he does from farther out; from farther still he wants a free way, and from the side his finishing decides. He aims inside one of the posts, and players of
+weaker teams aim less well.
+
+Read first: [the decision to shoot](../../src/pes/carrier_shot/README.md), [what the atlas says shooting values change](../atlas/README.md#shooting-and-finishing).
+
+Reports:
+
+- [penalty aim and how it goes wrong](pes-re-penalty-scatter.md)
+
+## Striking the ball
+
+How well a player strikes depends on the ability for that kind of kick, a matching skill, the time he takes and his weaker foot. Opponents close to him,
+running across the ball and an awkward body position make the kick stray; the worst go 22.5 degrees wide. Kicking Power counts squared for how hard he can shoot.
+
+Read first: [how well he strikes it](../../src/pes/kick_skill/README.md), [how far a kick strays](../../src/pes/kick_error/README.md), [how hard he can hit it](../../src/pes/kick_speed/README.md), [how opponents hamper him](../../src/pes/kick_pressure/README.md), [the foot meeting the ball](../../src/pes/kick_contact/README.md).
+
+Reports:
+
+- [how far a kick goes wrong](pes-re-kick-accuracy.md)
+- [how a man squares up to kick in open play](pes-re-kick-align.md)
+- [the run-up to a kick](pes-re-kick-approach.md)
+- [the kinds of kick and what the situation adds](pes-re-kick-kinds.md)
+- [the speed and spin a kick leaves with](pes-re-kick-launch.md)
+- [what goes into the kick's scatter](pes-re-kick-scatter-inputs.md)
+- [the chance draws in a kick's error](pes-re-kick-scatter.md)
+- [kick and touch: spin, contact, the goal frame](pes-re-kick.md)
+
+## The flight of the ball, headers, posts and nets
+
+When somebody touches the ball, PES works out its whole flight for the next 4.6 seconds (gravity, drag, spin, bounce, roll), and everybody reads from that
+track: the players who run to it, the goalkeeper and the referee.
+
+Read first: [the ball's flight, and what changes it](../../src/pes/ball_flight/README.md).
+
+Reports:
+
+- [net and body collisions of the ball, as code that can be rebuilt](pes-re-ball-collision-netbody.md)
+- [the ball against posts, nets, boards and players](pes-re-ball-collision.md)
+- [where the ball's physics numbers come from](pes-re-ball-constants.md)
+- [the bounce, second part](pes-re-ball-contact-2.md)
+- [bounce, rolling and the ball off frame and net](pes-re-ball-contact.md)
+- [measuring the predicted path of the ball](pes-re-ball-track-live.md)
+- [headers and contact levels, observed live](pes-re-header-contact-live.md)
+- [how a header is aimed and which motion it takes](pes-re-header.md)
+
+## The first touch and loose balls
+
+Before a man takes the ball PES asks whether he may: only the few soonest to it think of it, after a short wait, and not if somebody better placed is already
+taking it. Where his first touch puts the ball depends on how he moved and wants to move; how clean it is depends on Ball Control, the weaker foot and the speed
+of the ball.
+
+Read first: [may he take it?](../../src/pes/trap_permission/README.md), [where the first touch goes](../../src/pes/trap_target/README.md), [the error of a first touch](../../src/pes/trap_error/README.md), [which team has the ball](../../src/pes/ball_owner/README.md).
+
+Reports:
+
+- [how far a man reaches for a touch: three of the old simulation's stand-ins checked](pes-decode-TouchReach.md)
+- [how far away a man still chases a loose ball](pes-re-far-chase.md)
+- [the first touch on a loose ball](pes-re-first-touch.md)
+- [when a team keeps or loses the holder of a loose ball](pes-re-holder-clear.md)
+- [the holder of the ball: smaller parts](pes-re-holder-leaves.md)
+- [how PES scores who holds the ball](pes-re-holder-tree.md)
+- [who holds the ball, decoded](pes-re-holder.md)
+- [chasing a loose ball, observed live](pes-re-live-farchase.md)
+- [receiving a pass](pes-re-receiving.md)
+- [trapping: how foot and ball meet](pes-re-trap-contact.md)
+- [trapping: what it reads](pes-re-trap-inputs.md)
+- [the control touch](pes-re-trap-kind0.md)
+- [which trapping motion is picked](pes-re-trap-pick.md)
+- [how far a man reaches to trap](pes-re-trap-windows.md)
+- [touching a ball at rest](pes-re-walker-touch.md)
+
+## Dribbling and feints
+
+Close dribbling and feints are among the things the man on the ball can choose to do, each with motions of its own.
+
+Read first: [the single decisions of the man on the ball, dribble and feint among them](pes-re-carrier-units.md), [the switches of the close dribble (atlas)](../atlas/dribble.md).
+
+Reports:
+
+- [which values dribbling reads and writes](pes-re-Dribble-inventory.md)
+
+## Running and movement
+
+A player has no speed in metres a second but a pace between a slow walk and his fastest sprint, and his motion carries him. Speed sets his top pace,
+Acceleration how quickly he gets there; turning slows him, and without a job at the ball he holds back a little. He goes round team-mates who have more urgent
+work.
+
+Read first: [how fast a man runs](../../src/pes/running/README.md), [which motion a moving man takes](../../src/pes/footwork/README.md), [keeping clear of a mate](../../src/pes/avoidance/README.md).
+
+Reports:
+
+- [helpers of the machine that moves a man](pes-re-a3helpers.md)
+- [how fast players run, turn and accelerate, as formulas](pes-re-locomotion.md)
+- [the machine that moves a man: record and playback](pes-re-movestep-wave1.md)
+- [the branches of running](pes-re-runloop-arms.md)
+- [the stepping movements and what follows each](pes-re-step-family.md)
+- [the stepping states of movement](pes-re-wave1-MovestepStep.md)
+
+## Runs off the ball and support
+
+Runs into space are of several kinds, among them the run behind the last line, the counter after winning the ball and the run from midfield; how many may
+make each at once depends on the attack level. One team-mate is told to support the man on the ball, and the Support Range setting pushes the others farther off
+him.
+
+Read first: [how support works](../../src/pes/support/README.md), [runs into space (atlas)](../atlas/spaceRun.md), [how many may run at once (atlas)](../atlas/selectorVision.md).
+
+Reports:
+
+- [Extra Frontman: how candidates score in a running match](pes-live-EFPin-scores.md)
+- [Extra Frontman: live observation](pes-live-EFPin.md)
+- [leftovers of attacking: runs and the man on the ball](pes-re-attack-leftovers.md)
+- [the lanes of chance runs](pes-re-chance-lanes.md)
+- [the Extra Frontman style: where it counts](pes-re-extra-frontman.md)
+- [off-the-ball runs: who runs, when, and where support goes](pes-re-off-ball.md)
+- [where a chance run goes: details, part 1](pes-re-run-targets-b1.md)
+- [where a chance run goes: details, part 2](pes-re-run-targets-b2.md)
+- [where a chance run goes: details, part 3](pes-re-run-targets-b3.md)
+- [where a chance run goes: details, part 4](pes-re-run-targets-b4.md)
+- [where a chance run goes: shared helpers](pes-re-run-targets-h1.md)
+- [when a run is stopped: details, part 1](pes-re-run-targets-s1.md)
+- [when a run is stopped: details, part 2](pes-re-run-targets-s2.md)
+- [when a run is stopped: details, part 3](pes-re-run-targets-s3.md)
+- [where a chance run goes and when it stops](pes-re-run-targets.md)
+
+## Team shape and tactics
+
+PES keeps a shape for the team with the ball and one without it, from the formations the coach drew. The back line follows the ball, the midfield and
+forwards keep their distance from it, and the team sheet's settings (Defensive Line, Compactness, attack level, Defensive Style and so on) move and narrow the
+lines. Team moves such as overlaps or pressing in groups can be switched on and off one by one.
+
+Read first: [where players stand without the ball, step by step](../ports/readable-positioning.md), [the three lines](../../src/pes/team_lines/README.md), [their width](../../src/pes/line_width/README.md), [places within the lines](../../src/pes/line_places/README.md), [the 46 team moves](pes-re-concept-index.md).
+
+Reports:
+
+- [how a defensive attack level pulls the forwards back](pes-re-attack-level-pull.md)
+- [how the forwards are pulled, without the ball](pes-re-blockA-forward-pull.md)
+- [the 46 team moves of PES, such as one-twos, overlaps, pressing in groups](pes-re-concept-index.md)
+- [the defensive line, the block, pressing, marking, after losing the ball](pes-re-defensive-shape.md)
+- [the lines the attack level uses: smaller parts](pes-re-lane-leaves.md)
+- [the lines the attack level uses: special cases](pes-re-lane-post.md)
+- [the lines without the ball: who sets them](pes-re-lane-writers.md)
+- [attack level: two ways a team stands without the ball](pes-re-mentality-blocks.md)
+- [attack level: how men change lines, observed live](pes-re-mentality-reclass-live.md)
+- [which tactical plan is run, and how a restart starts](pes-re-plan-selector.md)
+- [the phases of positioning and who reads them](pes-re-positioning-phases.md)
+- [players' roles rebuilt by the attack level](pes-re-role-rebuild.md)
+- [who sets a player's role](pes-re-role-writer.md)
+- [the team sheet: three formations](pes-re-sheet-triple.md)
+- [the team-move table, corrected](pes-re-t12b.md)
+- [how the team sheet turns into behaviour](pes-re-tactics.md)
+- [tactics, transitions, defensive aggression, match management](pes-re-team-ai-leftovers.md)
+- [team plans, runs, pressing and shape](pes-re-team-plans.md)
+- [a team winning or losing the ball, and receiving it](pes-re-transitions.md)
+- [a team's timer for support](pes-re-treact.md)
+- [the tactics sheet](pes-re-wave1-Wave1TSheet.md)
+
+## Defending: marking, pressing and tackling
+
+One man goes to face the player on the ball, and sometimes a second comes from behind him to help, depending on the team's setting and the moment. Tackling is
+not left to chance: a list of questions is asked every frame, the standing tackle before the slide. A booked player takes no extra risks, and only the
+boldest players slide in their own box.
+
+Read first: [who goes to the man on the ball](../../src/pes/defender_press/README.md), [whether a defender tackles](../../src/pes/defender_tackle/README.md), [where PES decides how a team defends](pes-re-defence-map.md).
+
+Reports:
+
+- [when a counter-attack is called and marking changes](pes-re-counter-trigger.md)
+- [covering and offside: open points](pes-re-defence-leftovers.md)
+- [where PES decides how a team defends: a map](pes-re-defence-map.md)
+- [what a single defender decides: press, tackle, slide, block](pes-re-defender-decisions.md)
+- [when a man who got up may tackle again](pes-re-getup-recovery.md)
+- [marking: the area a marker watches](pes-re-mark-cone.md)
+- [marking: what must be true for it](pes-re-mark-gate.md)
+- [marking: what reads the marks](pes-re-mark-readers.md)
+- [marking: a player's mark and action](pes-re-mark-slot.md)
+- [the table of who marks whom](pes-re-mark-table.md)
+- [how a presser standing still is told to run](pes-re-press-cmd.md)
+- [who presses: the coordinator](pes-re-press-coord.md)
+- [where the presser should go](pes-re-press-eval.md)
+- [what the press action reads](pes-re-press-inputs.md)
+- [pressing a loose ball from start to end](pes-re-press-life.md)
+- [the press, observed live](pes-re-press-live.md)
+- [where the press action is built](pes-re-press-owner.md)
+- [which kind of tackle](pes-re-tackle-kind.md)
+
+## Contact, falls, tiredness and injuries
+
+A collision ends in nothing, a stumble or a fall, by how far the other man has pushed this one out of his motion and how fast they came together; there is no
+chance in that. The highest ball a man can head depends on his Jump and height. Stamina is an energy for the whole match and a short breath; sprinting and
+pressing cost most.
+
+Read first: [contact between players](pes-re-contact.md), [stamina](../../src/pes/stamina/README.md), [contact values (atlas)](../atlas/contact.md).
+
+Reports:
+
+- [a player's physical body: collision shapes and ball contact](pes-re-collision.md)
+- [player contact: open points closed](pes-re-contact-2.md)
+- [contact between players, balance, falls, duels in the air](pes-re-contact.md)
+- [the breath a sprint uses up](pes-re-dash-reserve.md)
+- [when a man may jump over a challenge](pes-re-dodge-gates.md)
+- [the dive and duel simulation: what chance decides](pes-re-duel-sim.md)
+- [stamina, tiredness and injuries](pes-re-injury-fatigue.md)
+- [jumping over a leg: gate and choice](pes-re-net-dodge.md)
+- [when a user-steered man may dodge](pes-re-possession-latch.md)
+- [dodging a slide, ported](pes-re-post-dodge.md)
+- [how stamina drains and recovers, and injuries](pes-re-stamina-drain.md)
+- [stamina, observed live](pes-re-stamina-live.md)
+- [how big the body parts are for contact](pes-re-tracked-parts.md)
+
+## Goalkeepers
+
+A goalkeeper comes out when he can get there first, further for an Offensive Goalkeeper than for a Defensive one. With a ball coming at him he does the first
+thing on a list that he can do: catch, punch, push away, block or clear, by its speed and his catching. Just after an opponent's kick he can only push it away.
+
+Read first: [when he comes out](../../src/pes/keeper_rush/README.md), [what he saves with](../../src/pes/keeper_save/README.md), [goalkeeper values (atlas)](../atlas/gk.md).
+
+Reports:
+
+- [saves and distribution of the goalkeeper](pes-re-goalkeeper.md)
+- [how the keeper gets to the ball at a goal kick and when he kicks](pes-re-goalkick-taker.md)
+- [penalty saves and the shoot-out keeper](pes-re-keeper-dive.md)
+- [the keeper chasing a ball, observed live](pes-re-live-gk-chase.md)
+- [the penalty keeper: dive side, timing, result](pes-re-penalty-keeper.md)
+
+## The referee
+
+The referee gives every contact points for the angle, the speed and what the fouler did, so the same contact always gets the same verdict: a foul, a warning,
+a yellow or a red card. He waits a moment to play advantage when the fouled side will get to the ball first;
+after a foul worth a yellow card, only for a clear chance. Offside is measured to the body, arms
+included, and punished only when the man takes part.
+
+Read first: [fouls and cards](../../src/pes/foul/README.md), [advantage](../../src/pes/referee/README.md), [offside](../../src/pes/offside/README.md), [diving](../../src/pes/dive/README.md), [goals and assists](../../src/pes/goal/README.md).
+
+Reports:
+
+- [the referee: judging, whistle, and the steps of the restart that follow](pes-re-A5Judge.md)
+- [duels, fouls, cards, advantage, offside: how they are decided](pes-re-duels-fouls.md)
+- [what happens on screen after a foul, a card or an offside](pes-re-foul-choreography.md)
+- [officials and injuries: left-over points](pes-re-leftovers-2.md)
+- [the minimum of seven players (not found)](pes-re-min-players.md)
+- [denying a clear chance, abandoned matches, injury resistance](pes-re-missing-systems.md)
+- [the officials and the match ball](pes-re-officials-ball.md)
+- [how the match officials are picked](pes-re-officials-pick.md)
+- [how offside is detected](pes-re-offside.md)
+- [the record of a foul or offside stoppage](pes-re-ref-record.md)
+- [who calls the foul and offside stoppage](pes-re-sanction-caller.md)
+- [which punishment follows](pes-re-sanction-switch.md)
+
+## The course of a match: clock, restarts, set pieces
+
+Every stoppage is a list of steps: note what happened, show it, put everybody in place, wait for the kick. Time added on is a fixed amount for each kind of
+stoppage, not the time it took, and the referee ends a half at a quiet moment. Takers and the wall follow fixed rules; the computer's coach decides how much
+to risk and whom to substitute.
+
+Read first: [the steps of a match](../../src/pes/match_steps/README.md), [periods, clock and final whistle](../../src/pes/match_periods/README.md), [set pieces](../../src/pes/set_pieces/README.md), [the restarts](../../src/pes/restart/README.md), [the computer's coach](../../src/pes/computer_coach/README.md).
+
+Reports:
+
+- [halves and the end of time](pes-re-A6Period.md)
+- [the match clock, added time, breaks, match speed, clock on screen](pes-re-A6Writers.md)
+- [the match clock observed live](pes-re-clock-live.md)
+- [the match clock's record](pes-re-clock-record.md)
+- [why PES gives corners and goal kicks](pes-re-end-line.md)
+- [the pitch measures PES uses](pes-re-fieldinfo.md)
+- [the waiting taker of a restart](pes-re-kicker-standby.md)
+- [what sets off a kick-off](pes-re-kickoff-trigger.md)
+- [stoppages and restarts, observed live](pes-re-live-capture2.md)
+- [the flow of a match, observed live](pes-re-live-flow.md)
+- [substitutions and the computer coach during a match](pes-re-match-management.md)
+- [which side the ball left the pitch](pes-re-out-side.md)
+- [the step of a restart](pes-re-restart-step.md)
+- [free kicks, corners, penalties and kick-offs, step by step](pes-re-setpiece-choreography.md)
+- [who takes a set piece, the run-up, the delivery, the wall](pes-re-setpiece-kicker.md)
+- [set pieces and officials](pes-re-setpiece-referee.md)
+- [where players stand at set pieces, observed live](pes-re-setpiece-zones-live.md)
+- [where players stand at set pieces](pes-re-setpiece-zones.md)
+- [substitutions for tired players](pes-re-stamina-subs.md)
+- [clock, stoppages and periods](pes-re-tactics-clock.md)
+- [who takes a free kick](pes-re-taker-map.md)
+- [when the taker of a restart is let go](pes-re-taker-release.md)
+- [where the thrower stands at the line](pes-re-throwin-ankle.md)
+- [the throw-in from start to end](pes-re-throwin-choreography.md)
+- [how fast players walk to a set piece](pes-re-walk-speed.md)
+
+## Player abilities, styles, skills and form
+
+Abilities run from 40 to 99, and what counts in a match is the value after condition and tiredness. Playing styles and skills change particular decisions and movements (some shots are
+only open to a player with the skill), height and weight stretch the body, and the condition arrow is set before the match. PES also treats a few players
+specially, by their number in its database.
+
+Read first: [which abilities drive what](pes-re-matchlogic.md), [the playing styles](pes-re-playing-styles.md).
+
+Reports:
+
+- [computer playing styles and the player you control](pes-re-com-styles-cursor.md)
+- [computer playing styles (the computer's own habits, e.g. trickster)](pes-re-com-styles.md)
+- [the condition arrows: first findings](pes-re-condition-arrows.md)
+- [the condition arrows: where each arrow starts](pes-re-condition-bands.md)
+- [the condition arrows: where a player's value comes from](pes-re-condition-import.md)
+- [the condition arrows: how chance decides them](pes-re-condition-roll.md)
+- [the condition arrows: who sets them](pes-re-condition-writer.md)
+- [which abilities drive which behaviour, tactics, the ball](pes-re-matchlogic.md)
+- [physique: an independent check](pes-re-physique-helpers.md)
+- [height, weight and body shape](pes-re-physique.md)
+- [the 21 playing styles and what each changes](pes-re-playing-styles.md)
+- [players PES treats specially by their number](pes-re-special-players-decode.md)
+- [those special cases, first list](pes-re-special-players.md)
+- [where playing styles are read](pes-re-style-census.md)
+- [what playing styles change](pes-re-style-effects.md)
+- [when a playing style switches back](pes-re-style-reverter.md)
+
+## Animation
+
+Every movement is a recorded motion. PES picks one from its tables by the kind of action and the angle, blends it into the last one over a fraction of a
+second, and moves the player with it. Hands follow their own timeline.
+
+Read first: [which motions there are and how one is chosen](pes-re-animselect.md), [blending](pes-re-anim-blend.md).
+
+Reports:
+
+- [how motions are blended into one another, their speed and movement](pes-re-anim-blend.md)
+- [open points of choosing motions, closed](pes-re-anim-select-2.md)
+- [how the AI picks running and action motions](pes-re-anim-select.md)
+- [which motions there are and how one is chosen and played](pes-re-animselect.md)
+- [which turning motion fits the angle a man has to make](pes-re-body-bucket.md)
+- [a second chain that picks motions](pes-re-chainx-select.md)
+- [gaps in animation and movement](pes-re-gaps-anime.md)
+- [the frame of a motion at which the ball is touched](pes-re-hitdata-frame.md)
+- [how PES looks up the touch data of a motion](pes-re-hitdata-index.md)
+- [how a running motion is tracked, and who holds the ball](pes-re-motion-handle.md)
+- [special run-ups at free kicks and penalties by player](pes-re-motion-remap.md)
+- [a step inside an action](pes-re-motion-substate.md)
+- [which motion turns a running man](pes-re-runturn-picks.md)
+- [the speeds that pick a motion](pes-re-speed-inputs.md)
+- [step rate and foot placement](pes-re-step-rate.md)
+
+## Goal scenes, cutscenes and replays
+
+Goal celebrations, entrances and the like are scenes built from tables: a player's signature celebration if he has one, else a random one that does not repeat
+the last. Each cut has its own camera. Replays are played from recorded positions.
+
+Read first: [cutscenes and replays](pes-re-cutscenes.md).
+
+Reports:
+
+- [scene functions that change the game: how to run them](pes-re-cutscene-impure.md)
+- [what the scene functions are and where the scene data lives](pes-re-cutscene-roles.md)
+- [which player stands in which place of a scene](pes-re-cutscene-slots.md)
+- [recordings taken during scenes](pes-re-cutscene-snap.md)
+- [goal scenes and other cutscenes: files, choice, replays](pes-re-cutscenes.md)
+- [the file format of a scene's cut](pes-re-fdc-format.md)
+- [the engine services scenes and presentation need](pes-re-fox-cutscene.md)
+- [where a goal scene is placed](pes-re-goal-anchor-feed.md)
+- [how a scene is created](pes-re-scene-birth.md)
+- [which entrance and in-match scene PES picks](pes-re-scene-choice.md)
+
+## Cameras
+
+The match camera follows a target on the pitch, set up by the camera settings; at a free kick or penalty it goes behind the taker and back.
+
+Read first: [the live match camera](pes-re-camera-live.md), [camera values (atlas)](../atlas/cameraInplay.md), [how the port frames the camera](../ports/pes-port-MatchCamera.md).
+
+Reports:
+
+- [the live match camera, observed while running](pes-re-camera-live.md)
+- [how a goal scene file becomes the camera's position](pes-re-camera-pose.md)
+- [the camera settings of the options menu](pes-re-camera-settings.md)
+- [what the match camera looks at](pes-re-camera-target.md)
+- [stadium, pitch, crowd and the match camera](pes-re-stadium-camera.md)
+
+## Sound and crowd
+
+The crowd is many figures with their own movements (sitting, clapping, angry, celebrating) and a sound bed and chants that react to the game. Ball
+and body sounds are triggered by what happens on the pitch.
+
+Read first: [match sound and the crowd](pes-re-audio.md), [the crowd in the port](../ports/pes-port-MatchAudience.md), [sound in the port](../ports/pes-port-MatchAudio.md).
+
+Reports:
+
+- [match sound and the crowd: what there is and what triggers it](pes-re-audio.md)
+- [the crowd's levels of detail by distance](pes-re-crowd-lod.md)
+
+## Stadium, pitch, grass, light and weather
+
+Each stadium has its own light, with settings for day and night, summer and winter, and fine or rainy weather; the sun stands where the date and the place put
+it. Rain darkens and glosses the ground, falls across the picture and leaves puddles. The grass is a pitch surface with blades on top.
+
+Read first: [light, weather and picture processing](pes-re-lighting.md), [pitch, grass and lines](pes-re-pitch-grass.md), [the render reports](../render/README.md).
+
+Reports:
+
+- [cloth: nets, flags, banners](pes-re-cloth-nets.md)
+- [particles, weather effects and picture effects](pes-re-effects-particles.md)
+- [brightness compared on one shot](pes-re-exposure-same-shot.md)
+- [match lighting, sky, weather and picture processing](pes-re-lighting.md)
+- [pitch grass, lines and mowing: corrections](pes-re-pitch-b4-corrections.md)
+- [the pitch, its grass and lines](pes-re-pitch-grass.md)
+- [the people round the pitch and the fans' banners](pes-re-pitch-people.md)
+- [cloth and effects in the stadium: open points](pes-re-stadium-cloth-vfx-opens.md)
+- [cloth and effects in the stadium](pes-re-stadium-cloth-vfx.md)
+- [the stadium's precomputed light](pes-re-stadium-light.md)
+- [one texture on the pitch](pes-re-unbound-texture.md)
+
+## Players' looks: kits, faces and shading
+
+A player is put together from his kit, his boots and gloves, a face pack or a face made in the editor, his numbers and name, and his body shape.
+
+Read first: [how a kit is put together](pes-kit-assembly.md), [faces](pes-re-face.md), [shading](pes-re-shaders.md).
+
+Reports:
+
+- [how a kit is put together: shirts, shorts, textures, boots, gloves, skin, the save file](pes-kit-assembly.md)
+- [does PES draw one keeper glove solid?](pes-re-KeeperGlove.md)
+- [the face bones, expressions and edited faces](pes-re-face-rig.md)
+- [how a player's head is made: real face packs and editor faces](pes-re-face.md)
+- [gloves that replace the hands](pes-re-glove-hands.md)
+- [a keeper glove that renders hollow](pes-re-glove-keeper-2.md)
+- [keeper gloves and the whole-body glove](pes-re-glove-keeper.md)
+- [numbers and names drawn onto the shirt, pixel by pixel](pes-re-marking-pixels.md)
+- [numbers, names, armband, badges, keeper and referee kits](pes-re-markings.md)
+- [how players and their kits are shaded](pes-re-shaders.md)
+- [the material values of kits at run time](pes-re-uniform-params.md)
+- [whole-body kits (mascot-like outfits)](pes-re-whole-body-uniform.md)
+
+## Menus and screens
+
+PES's menus and on-screen displays are described in its own files, which say which screen leads to which and what each shows.
+
+Read first: [the screens during and after a match](pes-re-match-report.md), [the game plan](pes-re-game-plan.md), [before a match](pes-re-prematch-menu.md).
+
+Reports:
+
+- [the game plan screens: films, texts and values](pes-re-game-plan.md)
+- [the on-screen elements of a match](pes-re-hud-ui.md)
+- [real PES: weather pictures and menu screens](pes-re-live-captures.md)
+- [the screens during and after a match: statistics, menus](pes-re-match-report.md)
+- [the menus before a match](pes-re-prematch-menu.md)
+
+## Tuning values
+
+PES's tuning files (dt18) hold values that modders change. The [atlas](../atlas/README.md) says for every one of them what it changes in a match, and
+many turn out to be read by nothing.
+
+Read first: [the atlas](../atlas/README.md).
+
+Reports:
+
+- [the team tuning file and one team setting](pes-re-constant-team.md)
+
+## File formats
+
+How PES stores textures and stadium scenes on disk. Kits, faces and cutscenes are covered in the subjects above.
+
+Reports:
+
+- [the fox2 data file format](pes-re-fox2-format.md)
+- [what stadium scene files hold](pes-re-fox2-stadium.md)
+- [the ftex texture format, with a census of all textures](pes-re-ftex.md)
+
+## PES's memory
+
+Working notes on how PES keeps its data and in which order it updates a match. They are needed to port PES, not to understand the football.
+
+- [inputs of the player's reaction delay](pes-re-27a0-inputs.md)
+- [which values the AI reads for runs without the ball](pes-re-OffBallSelectors-inventory.md)
+- [one detail of the target man's run](pes-re-OffBallSelectors-postplay-xmm0.md)
+- [how PES advances a match frame by frame](pes-re-advance.md)
+- [the stored path of the ball and a player flag](pes-re-ball-track.md)
+- [parts of the team update not yet read](pes-re-blocked-slices.md)
+- [how the movement machine reads the AI's decision](pes-re-decision-read.md)
+- [the team's order word and the counter target](pes-re-directive.md)
+- [the table of pitch measures](pes-re-fieldinfo-consolidation.md)
+- [inventory of the game's memory: further areas](pes-re-foundation-areas.md)
+- [inventory: match and ball](pes-re-foundation-matchball.md)
+- [inventory: teams and players](pes-re-foundation-teamplayer.md)
+- [inventory: checked again](pes-re-foundation-verify.md)
+- [inventory: widened](pes-re-foundation-widen.md)
+- [inventory of the game's memory structures and what depends on what](pes-re-foundation.md)
+- [timing of one frame, the clock on screen](pes-re-gaps-a2.md)
+- [who writes the match state, and in which order](pes-re-gaps-match.md)
+- [the tables behind what the AI thinks it sees](pes-re-image-rows.md)
+- [the order of a match step](pes-re-integration.md)
+- [left-over points](pes-re-leftovers.md)
+- [live values of match and ball](pes-re-live-matchball.md)
+- [live values of teams and players](pes-re-live-teamplayer.md)
+- [the live list of players and the frame advance](pes-re-liveroster.md)
+- [how PES builds a match's data](pes-re-match-setup.md)
+- [last left-over points](pes-re-misc-leftovers.md)
+- [camera sampling and sanction inputs](pes-re-open-decodes.md)
+- [open points of the old simulation's switch](pes-re-open-items.md)
+- [the record of one player on the pitch](pes-re-player-record.md)
+- [team data published to players: the writers](pes-re-publisher-link.md)
+- [team data published to players](pes-re-publisher.md)
+- [numbers that name records](pes-re-record-ids.md)
+- [record layouts for four chains of functions](pes-re-record-layouts-chains.md)
+- [record layouts of the AI](pes-re-record-layouts.md)
+- [real records and who writes them each frame](pes-re-records.md)
+- [one table and who writes it](pes-re-s1-writer.md)
+- [the nearest-players list](pes-re-s4.md)
+- [records of one frame step](pes-re-s7-records.md)
+- [parts of the team update not yet ported](pes-re-slice-survey.md)
+- [small parts of the team update](pes-re-small-decodes.md)
+- [team update: details of two steps](pes-re-t3-interiors.md)
+- [team update: three steps](pes-re-t3.md)
+- [helpers of the team update](pes-re-team-helpers.md)
+- [the order of one team's update](pes-re-team-layer.md)
+- [open points of that order](pes-re-team-layer2.md)
+- [one team mode and two related values](pes-re-team-mode.md)
+- [the records a team's update reads](pes-re-team-state-map.md)
+- [a team status value](pes-re-team-status.md)
+- [the end of the team update](pes-re-team-tails.md)
+- [steps of the team update still to read](pes-re-team-tickets.md)
+- [team values read while running](pes-re-teamctx.md)
+- [the order in which teams and players are updated](pes-re-teamorder.md)
+- [the team update and the nearest-players lists](pes-re-teamtick.md)
+- [match set-up and the order of a frame](pes-re-tick-order.md)
+- [team update step by step, part 1](pes-re-tick-steps.md)
+- [team update step by step, part 2](pes-re-tick-steps2.md)
+- [team update step by step, part 3](pes-re-tick-steps3.md)
+- [one kind of record](pes-re-type13.md)
+
+## How PES was read
+
+Tools, snapshots of the running game, emulation, its copy protection and its random numbers.
+
+- [audit of a piece of the program's start-up](pes-audit-BootDispatch.md)
+- [claims of the PES community, checked](pes-re-community-qa.md)
+- [which code of PES is never used](pes-re-dead-code.md)
+- [comparing functions with PES's own in an emulator](pes-re-diff-harness.md)
+- [finding who writes the nearest-players lists](pes-re-emuwatch.md)
+- [survey of the engine's own functions](pes-re-fox-layer.md)
+- [how the engine finds its parts](pes-re-fox-registry.md)
+- [calls into Windows that scenes need](pes-re-import-slots.md)
+- [functions that change the game: a sample](pes-re-impure-map.md)
+- [why test runs of those functions cover little](pes-re-impure-state.md)
+- [calls and switches the program makes indirectly](pes-re-indirect.md)
+- [a live session: one screen setting and a capture script](pes-re-live-session.md)
+- [live reads of pressing and run timers](pes-re-livepoke.md)
+- [the fields of the first translated AI functions](pes-re-pilot-map.md)
+- [the copy protection of the program and how it was read around](pes-re-protection.md)
+- [running a PES frame in an emulator](pes-re-pump.md)
+- [taking a snapshot of PES at a chosen function](pes-re-rendezvous.md)
+- [replaying such a snapshot](pes-re-rendezvous2.md)
+- [which system draws from which random number source](pes-re-rng-slots.md)
+- [PES's random numbers and how to fix a seed](pes-re-rng.md)
+- [the tools used to read the program](pes-re-tooling-ghidra.md)
+
+## History: the earlier simulation
+
+Before PES's own match ran here, the project had its own simulation and ported PES behaviour into it. These reports and audits are about that
+port.
+
+- [generated table of which match functions were known and ported](LEDGER.md)
+- [which further decisions of the man on the ball could be ported](pes-carrier-A4Cont.md)
+- [dribbling in the old simulation: state of one branch](pes-re-Dribble.md)
+- [state of the work on off-the-ball runs](pes-re-OffBallSelectors.md)
+- [why men near the ball could not trap it in the old simulation](pes-re-approach.md)
+- [porting the bounce into the old simulation](pes-re-ball-contact-port.md)
+- [that decision layer in the old simulation](pes-re-carrier-port.md)
+- [porting the single decisions](pes-re-carrier-units-port.md)
+- [player contact in the old simulation](pes-re-contact-port.md)
+- [audit of earlier reading of the program](pes-re-crawl-audit.md)
+- [functions an earlier pass had missed](pes-re-crawl-gap.md)
+- [the engaging defender in the old simulation](pes-re-defender-decisions-port.md)
+- [defensive shape in the old simulation](pes-re-defensive-shape-port.md)
+- [the dodge in the old simulation](pes-re-dodge-port.md)
+- [open points of switching the old simulation over](pes-re-integration-open.md)
+- [the goalkeeper in the old simulation, second round](pes-re-keeper-port-2.md)
+- [the goalkeeper in the old simulation](pes-re-keeper-port.md)
+- [kick errors in the old simulation](pes-re-kick-accuracy-port.md)
+- [why a presser stopped short of the ball in the old simulation](pes-re-move-gate.md)
+- [off-the-ball runs in the old simulation](pes-re-off-ball-port.md)
+- [offside in the old simulation](pes-re-offside-port.md)
+- [audit of the old port, round 2](pes-re-port-audit-2.md)
+- [audit of the old port, round 3](pes-re-port-audit-3.md)
+- [audit of the old port, round 5](pes-re-port-audit-5.md)
+- [audit of the old port, round 6](pes-re-port-audit-6.md)
+- [audit of the old port, round 7](pes-re-port-audit-7.md)
+- [audit of the old port, round 8](pes-re-port-audit-8.md)
+- [audit of the old port, round 1](pes-re-port-audit.md)
+- [which decisions of the old simulation were still its own](pes-re-portmap-ai.md)
+- [which physics and motion of the old simulation were still its own](pes-re-portmap-motion.md)
+- [a check on poses in the old simulation](pes-re-pose-veto.md)
+- [porting the press into the old simulation](pes-re-press-layer-port.md)
+- [receiving in the old simulation](pes-re-receiving-port.md)
+- [a limit on restart delays in the old simulation](pes-re-restart-watch.md)
+- [set pieces in the old simulation](pes-re-setpiece-port.md)
+- [a crash in the shoot-out of the old build](pes-re-shootout-stale-object.md)
+- [a shoot-out result in the old simulation](pes-re-shootout-verdict-mismatch.md)
+- [PES motions for the old simulation's actions](pes-re-sim-motion-mapping.md)
+- [team moves in the old simulation](pes-re-team-concepts-port.md)
+- [a restart that froze in the old simulation](pes-re-touchline-restart-stall.md)
