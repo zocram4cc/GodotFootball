@@ -18,7 +18,7 @@ TEST(PlayerSkills, NeverTouchesACardOfPes) {
 }
 
 TEST(PlayerSkills, NamesWhatItDoesNotUnderstandAndKeepsTheRest) {
-  const SkillList list = ReadSkillList("12: All Out, Flying\nMessi: All Out\n13 All Out\n4294967296: All Out\n14: All Out");
+  const SkillList list = ReadSkillList("12: All Out, Flying, sweeper keeper\nMessi: All Out\n13 All Out\n4294967296: All Out\n14: All Out");
   EXPECT_EQ(list.problems, (std::vector<std::string>{"line 1: no skill \"Flying\"", "line 2: \"Messi\" is no player's number", "line 3: no colon after the player's number",
                                                      "line 4: \"4294967296\" is no player's number"}));
   EXPECT_EQ(list.of_player.size(), 2u);
