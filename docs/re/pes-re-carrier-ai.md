@@ -386,10 +386,13 @@ is a deterministic function of `ctx4+0x18` (INF: a carrier clock), the roll is r
 | 3 CurveShot `0x14211af20` | state > 2; zone angle ≤ 0; carrier on the side that matches `BallPlayer+0x64` (INF foot side) | 30 if COM **4 INCISIVE_RUN** + 30 if skill **7 LONG_RANGE_DRIVE** (= "Long-range curler"); + 10·clamp01((x−70)/29) for 0x2A, 0x1A; clamp 5..70; then requires skill 7 or COM 4 unless team flag |
 | 4 PassThrough `0x14211b7b0` | plan target valid; not `mid`; X ≤ PA line − 3; ball outside zone `imageA+0x1D0` | — |
 | 5 Cross `0x14211ab10` | ball inside the cross zone of its side | 50 if style **7 CROSSER**, COM **3 EARLY_CROSS** or skill **14 PINPOINT_CROSS** (or team instruction `BallPlayer+0x70` = 1 → 50, = 2 → 70); + 20·clamp01((x−70)/29) for 0x2A and 0x1A; clamp 40..80; plus timing gates (270/540 frames) |
-| 6 Long `0x14211b1d0` | not already vetoed (`0x14211a570`), team mode ≠ 3, not designated | base by carrier pressure class: 0–1 → 30, 2 → 60, 3 → 80; + 50 COM **6 LONG_PASS**, + 50 skill **13 WEIGHTED_PASS**, + 50 skill **17 LOW_LOB**; + 20/40 for `BallPlayer+0x70` = 1/2; + 10·clamp01((LoP 0x1C − 70)/29). If `BallPlayer+0x58` ≠ 0: only 10+10 for skills 13/17 + the stat term |
-| 7 SideChange `0x14211b870` | target valid; X ≤ PA line − 5; `|ball z| > halfWidth/3`; target on the far side | — |
-| 8 ShotPassFromGoal `0x14211a030` | (not decoded) | — |
+| 6 Long `0x14211b1d0` | not already vetoed (`0x14211a570`). Team mode 3, designated or `+0xB8A2` start it **without a roll** | base by carrier pressure class: 0–1 → 30, 2 → 60, 3 → 80; + 50 COM **6 LONG_PASS**, + 50 skill **13 WEIGHTED_PASS**, + 50 skill **17 LOW_LOB**; + 20/40 for `BallPlayer+0x70` = 1/2; + 10·clamp01((LoP 0x1C − 70)/29). If `BallPlayer+0x58` ≠ 0: only 10+10 for skills 13/17 + the stat term |
+| 7 SideChange `0x14211b870` | target valid; X ≤ PA line − 5; if `|ball z| > halfWidth/3` the target must be on the far side (a central ball asks for no side) | — |
+| 8 ShotPassFromGoal `0x14211a030` | a mate's pass (kind 1 to 3 or 16) from within 17 m of the goal comes at ≥ 15 km/h; he is straight in front and farther than 15 m, or close, nearer than 20 m and within 60°; facing within 80° of the goal; pass and goal ≤ 60° apart; the ball rolls ≤ 45° past him | — |
 | 9 BackDFLine `0x14211a7f0` | plan target valid | — |
+
+**By hand and proven: [src/pes/carrier_plan](../../src/pes/carrier_plan/README.md).** For the cross the row above leaves out that `BallPlayer+0x58 == 0`
+also gives the base of 50.
 
 The plan id then selects which pass units are listed (§3) and gives Dribble its preferred
 direction and weight (§5.4). Live (2,454 snapshots): plans 0 (80 %), 4 (17 %), 6, 1 seen.
