@@ -197,12 +197,12 @@ func _press_other(key: Key) -> bool:
 	if key == KEY_C:
 		for half_of in _sides:
 			half_of.shows_condition = not half_of.shows_condition
-		sound(SOUND_MOVE)
+		sound(SOUND_TRIGGERS)
 		_fill()
 		return true
 	if key == KEY_V and orders.preset(side)["fluid"] and _pages.back().any_phase:
 		phase = (phase + 1) % Orders.PHASES.size()
-		sound(SOUND_MOVE)
+		sound(SOUND_FORMATION)
 		_fill()
 		return true
 	return false

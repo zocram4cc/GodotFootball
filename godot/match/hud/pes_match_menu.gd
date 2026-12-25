@@ -476,7 +476,7 @@ func _change_choice(by: int) -> void:
 		Page.STRIPS: _choice.kit[row] = posmod(_choice.kit[row] + by, _choice.kits(row).size())
 		Page.STADIUM: _choice.step(_choice.surroundings[row], by)
 		Page.SETTINGS: _choice.step(_choice.settings[row], by)
-	sounded.emit(SOUND_MOVE)
+	sounded.emit(SOUND_VALUE)
 	_refill()
 
 func _confirm() -> void:

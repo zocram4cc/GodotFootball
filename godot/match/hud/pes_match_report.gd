@@ -283,7 +283,7 @@ func _press_other(key: Key) -> bool:
 
 func _turn_part() -> void:
 	_part = Part.TIMELINE if _part == Part.RECORD else Part.RECORD
-	sounded.emit(SOUND_MOVE)
+	sounded.emit(SOUND_PAGE)
 	_show_panel(true)
 
 func _confirm() -> void:

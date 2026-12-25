@@ -204,6 +204,7 @@ func _add_menu() -> int:
 	_menu = preload("res://match/hud/pes_match_menu.gd").new()
 	add_child(_menu)
 	_menu.sounded.connect(_sound.menu_sound)
+	_menu.visibility_changed.connect(func() -> void: _sound.menu_music(_menu.visible))
 	_menu.system_asked.connect(_settings.open)
 	_menu.plan_asked.connect(_offer_plan)
 	_plan.left.connect(_menu.come_back)

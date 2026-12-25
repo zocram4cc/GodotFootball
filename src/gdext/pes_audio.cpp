@@ -11,6 +11,7 @@ namespace godot {
 namespace {
 
 constexpr const char* kRules = "common/sound/config/Se/se_config.bin";
+constexpr const char* kPlaylist = "common/sound/menu/playlist/Playlist.xml";
 constexpr const char* kMixer = "common/sound/menu/PES2021.acf";
 constexpr int kReferee = 22;  // among the frame's men
 
@@ -183,8 +184,20 @@ Dictionary PesAudio::menu_sound(const String& bank, const String& cue) {
   return d;
 }
 
+PackedByteArray PesAudio::menu_playlist() const {
+  PackedByteArray bytes;
+  if (library_.is_null()) return bytes;
+  std::string why;
+  if (const auto file = library_->vfs().Read(kPlaylist, &why)) {
+    bytes.resize(int64_t(file->size()));
+    std::memcpy(bytes.ptrw(), file->data(), file->size());
+  }
+  return bytes;
+}
+
 void PesAudio::_bind_methods() {
   ClassDB::bind_method(D_METHOD("menu_sound", "bank", "cue"), &PesAudio::menu_sound);
+  ClassDB::bind_method(D_METHOD("menu_playlist"), &PesAudio::menu_playlist);
   ClassDB::bind_method(D_METHOD("set_volume", "category", "level"), &PesAudio::set_volume);
   ClassDB::bind_method(D_METHOD("volumes", "handle"), &PesAudio::volumes);
   ClassDB::bind_method(D_METHOD("load", "library"), &PesAudio::load);
