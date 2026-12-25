@@ -81,6 +81,20 @@ A set of allowed motions: the hold (`holdEnable`), the shoulder charge (`autoSho
 shoulder that cuts in between man and ball (`autoShoulderInterrupt...`), and for a pressing man the long-legged tackle (`stepMoveAutoTackleFarEnable`), the last only when the ball is
 farther than 0.8 to 1.8 m from the carrier, less for aggressive men.
 
+## Measured
+
+12 matches of 5 minutes a half, each played twice, with the same teams and seed: once with `check_SaftyRate_Last_Line` 2.6 and `check_SaftyRate_No_Cover` 2.5 (installed), once with 0.5 and 0.4 (stock). Both sides together, a match:
+
+| | 2.6 / 2.5 | 0.5 / 0.4 | difference, 95 percent range |
+|---|---|---|---|
+| tackles | 4.1 (spread 0.9) | 6.2 (3.0) | +2.1 +- 2.1 |
+| tackles won | 1.7 (0.8) | 2.3 (1.7) | +0.6 +- 1.1 |
+| interceptions | 4.3 (2.3) | 5.2 (2.2) | +0.9 +- 1.3 |
+| fouls given | 1.0 (0.7) | 1.2 (1.0) | +0.2 +- 0.9 |
+| goals | 1.4 (1.2) | 1.3 (1.1) | -0.2 +- 0.7 |
+
+**Every one of these differences lies within the noise.** The tackles come close to a difference, no more. A second series with other seeds is to decide it.
+
 ## For the patch
 
 Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
