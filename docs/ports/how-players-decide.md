@@ -57,6 +57,13 @@ Kinds: knuckle shot 10 in 100 with the skill, volley 65 in 100. He aims inside t
 - A Classic No. 10 who is open gets it before everybody else.
 - If no one is open: into the space ahead of a mate, 5 to 20 m, if he is there 2 m before any opponent.
 
+**Into the space in front of the goal** ([carrier_space](../../src/pes/carrier_space/README.md)) is a thought of its own:
+
+- He goes himself if 20 m in front of him are free and no opponent is within 6 m of the ball.
+- The place must be within 15 m of the goal or behind the line of the defence, and not beyond the penalty spot.
+- The mate needs a free way to the goal, or he runs at it with more than 14 km/h.
+- **Attacking Area decides between two:** the wider man for the wings, the more central one for the middle.
+
 ## Odd, and kept
 
 - A playing style for runs makes a man go past his opponent less often: one of the best dribblers starts at 70, with Mazing Run at 20.
@@ -65,4 +72,4 @@ Kinds: knuckle shot 10 in 100 with the skill, volley 65 in 100. He aims inside t
 
 ## Not read yet
 
-How he finds the pass into space, in front of goal, one-two, safe and long, the cross, the clearance and the dribble; and how well he hits the ball.
+How he finds the pass in front of goal, one-two, safe and long, the cross, the clearance and the dribble; and how well he hits the ball.
