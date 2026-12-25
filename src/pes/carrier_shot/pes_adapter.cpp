@@ -29,26 +29,7 @@ using pes::Wrapped;
 
 enum { RCX = 1, RDX = 2, R8 = 8 };
 
-struct Plans {
-  uint8_t unknown_00[0xA0];
-  int32_t chosen;
-  uint8_t unknown_A4[0x2C];
-  float to_target;
-  uint8_t unknown_D4[5], holds_target;
-  uint8_t unknown_DA[2];
-  uint32_t unknown_DC;  // INF, all but the chosen one
-};
-static_assert(offsetof(Plans, to_target) == 0xD0 && offsetof(Plans, holds_target) == 0xD9 && offsetof(Plans, unknown_DC) == 0xDC);
 constexpr int kMiddleShot = 2, kCurveShot = 3, kShotPassFromGoal = 8;
-
-struct Thought {
-  const Himself* he;
-  uint64_t teams, unknown_10[2];
-  const Senses* senses;
-  uint64_t view, unknown_30;
-  const Plans* plans;
-};
-static_assert(offsetof(Thought, senses) == 0x20 && offsetof(Thought, plans) == 0x38);
 
 struct Answer {
   int32_t act, unknown_04, shot;
