@@ -36,6 +36,9 @@ A few steps have no better name than their number: nobody has yet seen what they
 
 ## Proof
 
-Not finished: compared with PES's own on the calls of one stretch of a match and on random situations (0 differ), not yet over a whole match.
+`pes_match_check` cannot compare a function that gives orders. How it was done instead:
+[pes-port-CleanMatchFlow](../../../docs/ports/pes-port-CleanMatchFlow.md). 0 of 30,553 random situations and of the real calls beside them differ, in orders,
+memory and answers, and every line here ran. A whole match with extra time and a shoot-out (25,027 frames) and a stretch with a goal (2,839) are the same byte for byte with PES's functions and
+with these.
 
 Evidence: [pes-re-A5Judge](../../../docs/re/pes-re-A5Judge.md) 3 and 4, [pes-re-foul-choreography](../../../docs/re/pes-re-foul-choreography.md) 4.

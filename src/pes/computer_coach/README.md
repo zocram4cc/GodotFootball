@@ -42,6 +42,8 @@ After a goal the scorer is taken off the list, and a side that is now ahead forg
 
 ## Proof
 
-Not finished: it compiles, and has not been compared with PES's own yet.
+0 of 120,160 random situations and of the real calls beside them differ, and every line here ran; how the function that hears the match is compared, says
+[pes-port-CleanMatchFlow](../../../docs/ports/pes-port-CleanMatchFlow.md). A whole match with extra time and a shoot-out (25,027 frames) and a stretch with a goal (2,839) are the same byte for
+byte with PES's functions and with these.
 
 Evidence: [pes-re-match-management](../../../docs/re/pes-re-match-management.md).

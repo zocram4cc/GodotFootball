@@ -57,6 +57,9 @@ He never ends it while the ball is in the last third, in front of the goal, whil
 
 ## Proof
 
-Not finished: compared with PES's own on the calls of one stretch of a match and on random situations (0 differ), not yet over a whole match.
+Only the question for the final whistle can be compared by `pes_match_check`; for the others see
+[pes-port-CleanMatchFlow](../../../docs/ports/pes-port-CleanMatchFlow.md). 0 of 94,500 random situations and of the real calls beside them differ, and every
+line here ran. A whole match with extra time and a shoot-out (25,027 frames) and a stretch with a goal (2,839) are the same byte for byte with PES's functions and with these. In the match nobody
+scored; what follows a half that is not level was compared on random scores only.
 
 Evidence: [pes-re-A6Writers](../../../docs/re/pes-re-A6Writers.md).
