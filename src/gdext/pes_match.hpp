@@ -108,6 +108,13 @@ class PesMatch : public RefCounted {
   std::vector<pes::MatchCue> soundCues_;
   uint64_t net_still_[pes::kMatchNets] = {};  // the mesh that has the places the net came to rest in
   Poses posesBefore_, posesNow_;
+  struct Built {  // whose build a character has
+    uint64_t skeleton = 0;
+    float size = 0;
+    float stretch[pes::kMatchJoints][3] = {};
+  };
+  mutable std::array<Built, pes::kMatchMen> built_;
+  void GiveBuild(int index, Skeleton3D* skeleton) const;
   using Fingers = std::array<std::array<std::array<pesrig::Quat, pes::kFingerJoints>, 2>, pes::kMatchMen>;  // man, left and right, joint
   Fingers fingersBefore_, fingersNow_;
 };
