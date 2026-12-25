@@ -3,13 +3,13 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../angles.hpp"
+
 namespace pes::carrier_forward {
 
 namespace {
-constexpr float kFullTurn = 360, kHalfTurn = 180;
+constexpr float kFullTurn = 360;
 }
-
-float Signed(float angle) { return std::abs(angle) > kHalfTurn ? angle - (angle < 0 ? -1.0f : 1.0f) * kFullTurn : angle; }
 
 bool IsWorthALook(float squared_distance, const Ways& ways, bool plays_short, const Numbers& numbers) {
   const auto& n = numbers.worth;
