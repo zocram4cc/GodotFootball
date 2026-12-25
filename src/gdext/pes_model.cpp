@@ -319,8 +319,8 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
 void PesModelBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build_model", "library", "fpk_path", "member"), &PesModelBuilder::build_model);
   ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather", "home_team"), &PesModelBuilder::build_stadium, DEFVAL(-1));
-  ClassDB::bind_method(D_METHOD("light_stadium", "stadium", "light", "direction"), &PesModelBuilder::light_stadium);
-  ClassDB::bind_method(D_METHOD("light_probes", "cell_m", "grid", "red", "green", "blue"), &PesModelBuilder::light_probes);
+  ClassDB::bind_method(D_METHOD("has_own_light", "stadium"), &PesModelBuilder::has_own_light);
+  ClassDB::bind_method(D_METHOD("light_stadium", "stadium", "file"), &PesModelBuilder::light_stadium);
 }
 
 Node3D* PesModelBuilder::build_model(const Ref<PesLibrary>& library, const String& fpk_path, const String& member) const {
@@ -364,6 +364,7 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
     for (const auto& m : *models)
       if (const auto it = precomputed->places.find(m.guid); it != precomputed->places.end()) light.of[m.member] = &it->second;
   }
+  if (light.normals.is_valid()) root->set_meta("pes_light_normal", light.normals);
   for (const auto& m : *models) {
     // A MobCharacterModel carries sklFile (docs/re/pes-re-fox2-format.md 191):
     // the cornerflag rig is a skinned model PES positions at runtime, so its
@@ -411,59 +412,54 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
   return root;
 }
 
-// The light PES's solver worked out for this match: every model with a place on it takes it from now on instead of the sky's.
-void PesModelBuilder::light_stadium(Node* stadium, const PackedByteArray& light, const PackedByteArray& direction) const {
-  std::vector<Ref<ShaderMaterial>> materials;
-  const TypedArray<Node> meshes = stadium->find_children("*", "MeshInstance3D", true, false);
-  for (int64_t i = 0; i < meshes.size(); ++i)
-    if (const Ref<Mesh> mesh = Object::cast_to<MeshInstance3D>(meshes[i])->get_mesh(); mesh.is_valid())
-      if (const Ref<ShaderMaterial> mat = mesh->surface_get_material(0); mat.is_valid() && Ref<Texture2D>(mat->get_shader_parameter("light_normal")).is_valid())
-        materials.push_back(mat);
-  if (materials.empty()) return;
-  const Ref<Texture2D> normals = materials.front()->get_shader_parameter("light_normal");
-  const int width = normals->get_width(), height = normals->get_height();
-  const int64_t texels = int64_t(width) * height;
-  if (light.size() != 4 * texels || direction.size() != 4 * texels) {
-    UtilityFunctions::push_error("PES stadium light: not ", width, " x ", height);
-    return;
-  }
+bool PesModelBuilder::has_own_light(Node* stadium) const { return stadium->get_meta("pes_light_normal", Variant()).get_type() != Variant::NIL; }
+
+// The file `pes_match --stadium-light` writes (StadiumLightFile in apps/pes_match_light.hpp). From then on every stand with a place on the light
+// takes it, and everything else the probes', instead of the open sky. No file, or an empty one: the open sky again.
+bool PesModelBuilder::light_stadium(Node* stadium, const PackedByteArray& file) const {
+  constexpr int64_t kHead = 16, kGrid = 64, kGridDepth = kGrid * 7, kAtlas = 96;
+  constexpr uint32_t kMark = 0x314C5350;  // "PSL1"
+  RenderingServer* server = RenderingServer::get_singleton();
+  server->global_shader_parameter_set("pes_probe_cell", 0.0f);
+  if (file.size() < kHead || file.decode_u32(0) != kMark) return false;
+  const int width = int(file.decode_u32(4)), height = int(file.decode_u32(8));
+  const double cell_m = file.decode_float(12);
+  const int64_t map = int64_t(width) * height * 4, grid = kGrid * kGrid * kGridDepth * 4, atlas = kAtlas * kAtlas * kAtlas * 8;
+  if (file.size() != kHead + 2 * map + grid + 3 * atlas) return false;
   // R11G11B10F: unsigned halves with fewer digits, 6, 6 and 5 of 10.
   PackedByteArray halves;
-  halves.resize(8 * texels);
-  for (int64_t i = 0; i < texels; ++i) {
-    const uint32_t v = light.decode_u32(4 * i);
+  halves.resize(2 * map);
+  for (int64_t i = 0; i < map / 4; ++i) {
+    const uint32_t v = file.decode_u32(kHead + 4 * i);
     constexpr uint16_t kOne = 0x3C00;
     const uint16_t texel[4] = {uint16_t((v & 0x7FF) << 4), uint16_t((v >> 11 & 0x7FF) << 4), uint16_t((v >> 22) << 5), kOne};
     std::memcpy(halves.ptrw() + 8 * i, texel, sizeof texel);
   }
-  const Ref<ImageTexture> map = TextureOf(width, height, Image::FORMAT_RGBAH, halves), from = TextureOf(width, height, Image::FORMAT_RGBA8, direction);
-  for (const auto& mat : materials) {
-    mat->set_shader_parameter("light_map", map);
+  const Ref<ImageTexture> light = TextureOf(width, height, Image::FORMAT_RGBAH, halves),
+                          from = TextureOf(width, height, Image::FORMAT_RGBA8, file.slice(kHead + map, kHead + 2 * map));
+  const TypedArray<Node> meshes = stadium->find_children("*", "MeshInstance3D", true, false);
+  for (int64_t i = 0; i < meshes.size(); ++i) {
+    const Ref<Mesh> mesh = Object::cast_to<MeshInstance3D>(meshes[i])->get_mesh();
+    const Ref<ShaderMaterial> mat = mesh.is_valid() ? Ref<ShaderMaterial>(mesh->surface_get_material(0)) : Ref<ShaderMaterial>();
+    if (mat.is_null() || mat->get_shader_parameter("light_normal").get_type() == Variant::NIL) continue;
+    mat->set_shader_parameter("light_map", light);
     mat->set_shader_parameter("light_direction", from);
     mat->set_shader_parameter("has_light_map", true);
   }
-}
-
-// PES's five 3D textures of a stadium's light probes, for all its shaders; a cell of 0 m takes them away.
-void PesModelBuilder::light_probes(double cell_m, const PackedByteArray& grid, const PackedByteArray& red, const PackedByteArray& green,
-                                   const PackedByteArray& blue) const {
-  RenderingServer* server = RenderingServer::get_singleton();
-  const auto upload = [&](const char* name, int width, int depth, Image::Format format, const PackedByteArray& pixels) {
+  if (cell_m <= 0) return true;
+  const auto upload = [&](const char* name, int64_t size, int64_t depth, Image::Format format, int64_t at, int64_t bytes) {
     TypedArray<Image> slices;
-    const int64_t bytes = pixels.size() / depth;
-    for (int z = 0; z < depth; ++z) slices.push_back(Image::create_from_data(width, width, false, format, pixels.slice(z * bytes, (z + 1) * bytes)));
+    for (int64_t z = 0; z < depth; ++z)
+      slices.push_back(Image::create_from_data(int(size), int(size), false, format, file.slice(at + z * bytes / depth, at + (z + 1) * bytes / depth)));
     Ref<ImageTexture3D> texture;
     texture.instantiate();
-    if (texture->create(format, width, width, depth, false, slices) == OK) server->global_shader_parameter_set(name, texture);
+    if (texture->create(format, int(size), int(size), int(depth), false, slices) == OK) server->global_shader_parameter_set(name, texture);
   };
-  constexpr int kGrid = 64, kGridDepth = 64 * 7, kAtlas = 96;
-  if (cell_m > 0) {
-    upload("pes_probe_grid", kGrid, kGridDepth, Image::FORMAT_RGBA8, grid);
-    upload("pes_probe_r", kAtlas, kAtlas, Image::FORMAT_RGBAH, red);
-    upload("pes_probe_g", kAtlas, kAtlas, Image::FORMAT_RGBAH, green);
-    upload("pes_probe_b", kAtlas, kAtlas, Image::FORMAT_RGBAH, blue);
-  }
+  int64_t at = kHead + 2 * map;
+  upload("pes_probe_grid", kGrid, kGridDepth, Image::FORMAT_RGBA8, at, grid), at += grid;
+  for (const char* name : {"pes_probe_r", "pes_probe_g", "pes_probe_b"}) upload(name, kAtlas, kAtlas, Image::FORMAT_RGBAH, at, atlas), at += atlas;
   server->global_shader_parameter_set("pes_probe_cell", cell_m);
+  return true;
 }
 
 }  // namespace godot

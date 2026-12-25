@@ -831,9 +831,7 @@ PesDispatch Known(uint64_t va) {
   if (const auto stand_in = PesStandIn ? PesStandIn(va) : nullptr) return {stand_in};
 #endif
   if (const auto math = NetMath(va)) return {math};
-#ifdef PES_EMULATE
   if (const auto light = LightService(va)) return {light};
-#endif
   if (va == kModeController) return {ModeController};
   if (va == kSound && !g_listens) return {Sound};
   for (uint64_t skipped : kSkippedListeners)
@@ -1575,6 +1573,8 @@ int main(int argc, char** argv) {
   int plain = argc;  // the arguments before the first option
   std::optional<uint64_t> seed;
   bool list = false, one_match = false;
+  const char* light_file = nullptr;  // only work out the light of --stadium, for --night, --weather and --light-season, into this file
+  uint32_t light_season = 0;
   MatchSettings settings;
   const std::pair<std::string_view, std::optional<uint32_t>*> wishes[] = {
       {"--minutes", &settings.minutes}, {"--extra-time", &settings.extra_time}, {"--shoot-out", &settings.shoot_out}, {"--stadium", &settings.stadium},
@@ -1587,6 +1587,13 @@ int main(int argc, char** argv) {
     }
     if (option == "--teams") {
       list = true, plain = std::min(plain, i);
+      continue;
+    }
+    if (option == "--stadium-light" || option == "--light-season") {
+      plain = std::min(plain, i);
+      if (++i == argc) break;
+      if (option == "--light-season") light_season = uint32_t(std::strtoul(argv[i], nullptr, 10));
+      else light_file = argv[i];
       continue;
     }
     const auto wish = std::find_if(std::begin(wishes), std::end(wishes), [&](const auto& w) { return w.first == option; });
@@ -1687,7 +1694,7 @@ int main(int argc, char** argv) {
   Call frame = g_frame ? whole_frame : Call{kGraphRun, graph, g_start.gpr[RDX]};  // the capture was taken inside a frame, a saved state after one
   bool teams_wait = home != 0;
   bool leaving = false, skip = false, left = false;
-  if (!teams_wait && NoMatchStands()) Die("no match runs in this state: name two teams with --home and --away");
+  if (!light_file && (!teams_wait && NoMatchStands())) Die("no match runs in this state: name two teams with --home and --away");
   if (teams_wait) SeedProgram();
   if (teams_wait && !NoMatchStands()) g_answers.push_back(kLeaveMatch);
   for (++g_frame;; ++g_frame) {
@@ -1723,17 +1730,13 @@ int main(int argc, char** argv) {
     ReadFiles();
     const uint32_t alone = 0;
     std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
-#ifdef PES_EMULATE
-    if (const char* dir = std::getenv("PES_LIGHT")) {
-      CallPes(0x1416F0750, {});
+    if (light_file) {
       pes::PesVfs vfs;
       std::string error;
-      if (!vfs.Mount(argv[3], &error)) Die(error.c_str());
-      const char* stadium = std::getenv("PES_LIGHT_STADIUM");
-      SolveLight(g_state, dir, DayOf(vfs, stadium ? std::atoi(stadium) : 29));
+      const StadiumLightWish wish{int(settings.stadium.value_or(0)), int(light_season), settings.night.value_or(0) != 0, settings.weather.value_or(0) != 0};
+      if (!vfs.Mount(argv[3], &error) || !SolveStadiumLight(g_state, vfs, wish, light_file, &error)) Die(error.c_str());
       return 0;
     }
-#endif
     RunFrame(frame);
     frame = whole_frame;
     StepNets(g_state, kDrawStep_s);
