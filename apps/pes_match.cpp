@@ -830,9 +830,7 @@ PesDispatch Known(uint64_t va) {
   if (const auto stand_in = PesStandIn ? PesStandIn(va) : nullptr) return {stand_in};
 #endif
   if (const auto math = NetMath(va)) return {math};
-#ifdef PES_EMULATE
   if (const auto light = LightService(va)) return {light};
-#endif
   if (va == kModeController) return {ModeController};
   if (va == kSound && !g_listens) return {Sound};
   for (uint64_t skipped : kSkippedListeners)
@@ -1088,13 +1086,22 @@ bool SkipWalkIn() {
   return true;
 }
 
-void PressContinue() {
-  constexpr uint32_t kFullTime = 10;  // after it no period comes: "continue" shows the end's scenes over and over, and the match waits to be left
-  static int shown = 0;
+// The menu of a break: PES waits for somebody to go on.
+bool WaitsAtBreak() {
   const uint64_t owner = At<uint64_t>(kMatchOwner);
-  if (!owner || At<uint8_t>(owner + kOwnerState) != kBreak || At<uint8_t>(owner + kOwnerStep) != kBreakWaits) shown = 0;
-  else if (At<uint32_t>(At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameMatchInfo) + kInfoBlock) + kBlockHeader + kInfoPeriod) == kFullTime) return;
-  else if (++shown == kBreakShown_frames) *reinterpret_cast<uint8_t*>(owner + kOwnerCommand) = kContinue;
+  return owner && At<uint8_t>(owner + kOwnerState) == kBreak && At<uint8_t>(owner + kOwnerStep) == kBreakWaits;
+}
+
+// The same menu when the match and its replays are over. No period comes then: "continue" would show the end's scenes over and over; the match waits to be left.
+bool WaitsAfterTheMatch() {
+  constexpr uint32_t kFullTime = 10;
+  return WaitsAtBreak() && At<uint32_t>(At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameMatchInfo) + kInfoBlock) + kBlockHeader + kInfoPeriod) == kFullTime;
+}
+
+void PressContinue() {
+  static int shown = 0;
+  if (!WaitsAtBreak()) shown = 0;
+  else if (!WaitsAfterTheMatch() && ++shown == kBreakShown_frames) *reinterpret_cast<uint8_t*>(At<uint64_t>(kMatchOwner) + kOwnerCommand) = kContinue;
 }
 
 #ifdef PES_EMULATE
@@ -1371,6 +1378,16 @@ void ReadReplayMan(uint64_t man, pes::MatchMan& out) {
   ReadBones(bones, out);
 }
 
+// The scene's player keeps a byte per kind of timing record, 1 while one of that kind runs (0x141F401B0); kinds 1 to 7 are the props the
+// referee holds.
+constexpr uint64_t kTimingRuns = 0xA80;
+constexpr int kFirstProp = 1, kRefereeProps = 7;
+uint32_t ReadRefereeProps(uint64_t player) {
+  uint32_t held = 0;
+  for (int i = 0; player && i < kRefereeProps; ++i) held |= uint32_t(At<uint8_t>(player + kTimingRuns + kFirstProp + i)) << i;
+  return held;
+}
+
 bool Shown(uint64_t human) {
   const uint64_t model = human ? At<uint64_t>(human + kHumanModel) : 0;
   return model && At<uint8_t>(model + kModelShown);
@@ -1415,6 +1432,7 @@ void ReadScene(pes::MatchFrame& frame) {
   const uint64_t main = scene ? At<uint64_t>(scene + kSceneMain) : 0;
   ReadObjects(main, frame);
   ReadNets(frame.nets);
+  frame.referee_props = ReadRefereeProps(main);
   if (!main) return;
   bool taken[pes::kMatchMen] = {};
   for (const bool of_the_match : {true, false})
@@ -1577,6 +1595,8 @@ int main(int argc, char** argv) {
   int plain = argc;  // the arguments before the first option
   std::optional<uint64_t> seed;
   bool list = false, one_match = false;
+  const char* light_file = nullptr;  // only work out the light of --stadium, for --night, --weather and --light-season, into this file
+  uint32_t light_season = 0;
   MatchSettings settings;
   const std::pair<std::string_view, std::optional<uint32_t>*> wishes[] = {
       {"--minutes", &settings.minutes}, {"--extra-time", &settings.extra_time}, {"--shoot-out", &settings.shoot_out}, {"--stadium", &settings.stadium},
@@ -1589,6 +1609,13 @@ int main(int argc, char** argv) {
     }
     if (option == "--teams") {
       list = true, plain = std::min(plain, i);
+      continue;
+    }
+    if (option == "--stadium-light" || option == "--light-season") {
+      plain = std::min(plain, i);
+      if (++i == argc) break;
+      if (option == "--light-season") light_season = uint32_t(std::strtoul(argv[i], nullptr, 10));
+      else light_file = argv[i];
       continue;
     }
     const auto wish = std::find_if(std::begin(wishes), std::end(wishes), [&](const auto& w) { return w.first == option; });
@@ -1693,7 +1720,7 @@ int main(int argc, char** argv) {
   Call frame = g_frame ? whole_frame : Call{kGraphRun, graph, g_start.gpr[RDX]};  // the capture was taken inside a frame, a saved state after one
   bool teams_wait = home != 0;
   bool leaving = false, skip = false, left = false;
-  if (!teams_wait && NoMatchStands()) Die("no match runs in this state: name two teams with --home and --away");
+  if (!light_file && (!teams_wait && NoMatchStands())) Die("no match runs in this state: name two teams with --home and --away");
   if (teams_wait) SeedProgram();
   if (teams_wait && !NoMatchStands()) g_answers.push_back(kLeaveMatch);
   for (++g_frame;; ++g_frame) {
@@ -1709,10 +1736,11 @@ int main(int argc, char** argv) {
       if (r.first <= g_frame && g_frame <= r.last) Run(r.call);
     ReadCoach(g_frame);
     if (const auto next = AskedMatch()) home = next->home, away = next->away, teams_wait = home != 0, leaving = true, left = !teams_wait;
-    if (one_match && left && NoMatchStands()) {  // the order "leave" is carried out; without the option the program waits for another match
+    if (one_match && left && NoMatchStands()) {  // left at its end, or by the order "leave"; without the option the program waits for another match
       std::fprintf(stderr, "pes_match: frame %d: the match is taken down\n", g_frame);
       std::_Exit(0);
     }
+    if (one_match && !left && WaitsAfterTheMatch()) leaving = left = true;  // its replays are over; nobody will come and leave
     skip |= AskedSkip();
     if (skip) skip = !SkipWalkIn();
     if (leaving) SkipWalkIn();  // PES leaves a match from its kick-off on
@@ -1728,17 +1756,13 @@ int main(int argc, char** argv) {
     ReadFiles();
     const uint32_t alone = 0;
     std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
-#ifdef PES_EMULATE
-    if (const char* dir = std::getenv("PES_LIGHT")) {
-      CallPes(0x1416F0750, {});
+    if (light_file) {
       pes::PesVfs vfs;
       std::string error;
-      if (!vfs.Mount(argv[3], &error)) Die(error.c_str());
-      const char* stadium = std::getenv("PES_LIGHT_STADIUM");
-      SolveLight(g_state, dir, DayOf(vfs, stadium ? std::atoi(stadium) : 29));
+      const StadiumLightWish wish{int(settings.stadium.value_or(0)), int(light_season), settings.night.value_or(0) != 0, settings.weather.value_or(0) != 0};
+      if (!vfs.Mount(argv[3], &error) || !SolveStadiumLight(g_state, vfs, wish, light_file, &error)) Die(error.c_str());
       return 0;
     }
-#endif
     RunFrame(frame);
     frame = whole_frame;
     StepNets(g_state, kDrawStep_s);

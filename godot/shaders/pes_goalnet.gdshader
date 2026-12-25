@@ -21,7 +21,7 @@ void fragment() {
 	}
 	vec3 n = has_NormalMap_Tex_NRM ? pes_normal(texture(NormalMap_Tex_NRM, UV)) : vec3(0.0, 0.0, 1.0);
 	NORMAL = normalize(TANGENT * n.x + BINORMAL * n.y + NORMAL * n.z);
-	vec4 sky = pes_sky_light(NORMAL, INV_VIEW_MATRIX);
+	vec4 sky = pes_sky_light(NORMAL, INV_VIEW_MATRIX, VERTEX);
 	ALBEDO = net.rgb * net.rgb * texture(SpecularMap_Tex_LIN, UV2).rgb * net.a;
 	ALPHA = net.a;
 	SPECULAR = 0.0;

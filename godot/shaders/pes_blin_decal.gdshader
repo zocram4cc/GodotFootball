@@ -39,7 +39,7 @@ void fragment() {
 	ROUGHNESS = pes_f(sqrt(srm.g * srm.g + 2.0 * s * s));
 	SPECULAR = pes_specular(srm.r);
 	BACKLIGHT = vec3(0.0, srm.r, 0.0);  // for light()
-	IRRADIANCE = pes_sky_light(nw, INV_VIEW_MATRIX);
+	IRRADIANCE = pes_sky_light(nw, INV_VIEW_MATRIX, VERTEX);
 	if (has_NormalMap_Tex_NRM) {
 		NORMAL_MAP = n * 0.5 + 0.5;
 	}
