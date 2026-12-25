@@ -22,7 +22,7 @@ would change the match. So the comparison was made with an addition to `pes_chec
 3. After every real call the same is done on random situations: the fields the function reads get random values, and are put back afterwards.
 4. PES calls some of these a few times a match only. They are looked at besides, at every 150th run of the step list.
 
-Compared this way: stretches after a goal, before a kick-off, in play and before a goal, 0 differences in all of them. Played with and without the
+Compared this way: two stretches in play, one of them with a goal, and two with a dead ball, 0 differences in all of them. Played with and without the
 modules, the frames are the same byte for byte: a whole match with extra time and a shoot-out (25,027 frames, 0:0), 19,187 frames of another
 shoot-out (after a 3:3), 2,839 frames with a goal, 4,681 before a kick-off.
 
