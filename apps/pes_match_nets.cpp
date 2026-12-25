@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "pes_dispatch.hpp"
+#include "pes_match_memory.hpp"
 #include "pes_state.hpp"
 
 // The match posts the ball (0x1404560E0) and five places of each man at a net (0x1404249D0), and clears a net (0x1420B2BD9); the drawing
@@ -18,7 +19,6 @@ void __wrap_clear(PesState& s) __asm__("__wrap__Z16pes_fn_141EAE080R8PesState");
 
 namespace {
 
-constexpr int RCX = 1, RDX = 2, RSP = 4;  // the numbers x86 gives them
 constexpr uint64_t kNodeType = 0x142AA2880, kNodeState = 0x80, kNodeHandle = 0x190;  // SceneGoalnetNodeImpl, its GoalnetHandle*
 constexpr uint32_t kReady = 7;
 // The match's draw::GoalNet*, null between matches; the drawing side's scene, whose nodes lie in a std::map by handle (0x141978510).
@@ -37,13 +37,6 @@ struct Net { uint64_t handle = 0; std::vector<Sphere> spheres; bool clear = fals
 Net g_nets[pes::kMatchNets];
 uint64_t g_goals = 0;  // the match's first draw::GoalNet, for which they were found
 
-template <typename T>
-T At(uint64_t at) {
-  T value;
-  std::memcpy(&value, reinterpret_cast<const void*>(at), sizeof value);
-  return value;
-}
-
 uint64_t Point(const Net& net, int i) { return At<uint64_t>(At<uint64_t>(net.handle + kPoints) + 8 * uint64_t(i)); }
 
 void TakeNode(uint64_t node) {
@@ -57,19 +50,19 @@ void TakeNode(uint64_t node) {
       if (const uint32_t corner = At<uint32_t>(at); corner < pes::kNetCorners) net.follows[corner] = uint16_t(i);
   }
 }
-void TakeNodes(uint64_t entry) {  // of a std::map: left, parent, right, whether it is the end, key, value
-  constexpr uint64_t kRight = 0x10, kEnd = 0x19, kValue = 0x28;
-  if (At<uint8_t>(entry + kEnd)) return;
+void TakeNodes(uint64_t entry) {  // of the scene's std::map
+  constexpr uint64_t kValue = 0x28;
+  if (At<uint8_t>(entry + kNodeIsNil)) return;
   if (const uint64_t node = At<uint64_t>(entry + kValue)) TakeNode(node);
-  TakeNodes(At<uint64_t>(entry));
-  TakeNodes(At<uint64_t>(entry + kRight));
+  TakeNodes(At<uint64_t>(entry + kNodeLeft));
+  TakeNodes(At<uint64_t>(entry + kNodeRight));
 }
 void FindNets() {
   const uint64_t goals = At<uint64_t>(kGoalNet);
   if (goals == g_goals) return;
   g_goals = goals;
   for (Net& net : g_nets) net.handle = 0;
-  if (const uint64_t scene = goals ? At<uint64_t>(kScene) : 0) TakeNodes(At<uint64_t>(At<uint64_t>(scene + kSceneNodes) + 8));
+  if (const uint64_t scene = goals ? At<uint64_t>(kScene) : 0) TakeNodes(At<uint64_t>(At<uint64_t>(scene + kSceneNodes) + kNodeParent));
 }
 
 void Call(PesState& s, uint64_t va, uint64_t handle, const Sphere* sphere = nullptr) {
@@ -97,7 +90,7 @@ void __wrap_ball(PesState& s) {
   if (goal < pes::kMatchNets && side && side < std::size(kClothSide)) {
     Sphere sphere;
     sphere.side = kClothSide[side];
-    std::memcpy(sphere.place, reinterpret_cast<const void*>(s.gpr[8]), sizeof sphere.place);
+    std::memcpy(sphere.place, reinterpret_cast<const void*>(s.gpr[R8]), sizeof sphere.place);
     std::memcpy(&sphere.radius, s.xmm[3], sizeof sphere.radius);
     sphere.follows = At<uint8_t>(s.gpr[RSP] + kFifth);
     g_nets[goal].spheres.push_back(sphere);

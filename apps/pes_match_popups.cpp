@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "pes_match_memory.hpp"
 #include "pes_state.hpp"
 
 namespace {
@@ -23,7 +24,7 @@ constexpr uint64_t kRootType = 0x1427BAE88, kDuplicateType = 0x1427CBE98, kTextT
 // keep everything in one window; the line-up's men are choices on two pages. Texts, pictures and duplicates are in each one's own maps.
 constexpr uint64_t kWindowType = 0x1427B6490, kPageType = 0x1427B8D60, kChoiceType = 0x1427CB508, kChildren = 0x170, kChildrenEnd = 0x178;
 constexpr uint64_t kNodeName = 0x18, kFieldMap = 0x110, kDuplicateMap = 0x120;
-constexpr uint64_t kLeft = 0x0, kParent = 0x8, kRight = 0x10, kIsNil = 0x19, kValue = 0x40;  // MSVC's tree
+constexpr uint64_t kValue = 0x40;                                                             // in a node of the maps
 constexpr uint64_t kTextStyle = 0x98, kTextDrawn = 0xA8, kStyleScale = 0x04, kStyleFont = 0x10, kStyleAlign = 0x14, kDrawnText = 0x38,
                    kDrawnColour = 0xAC;
 // NodeRectLoaderTex (0x1427C2AF8, a `banner`) is none of these: it has 0xC8 bytes and hands its picture's path to the renderer's movie (0x140E90650)
@@ -34,8 +35,6 @@ constexpr uint64_t kPlayerImageType = 0x1427BFFB8, kCompetitionType = 0x1427C285
 constexpr char kPictures[] = "cpk_dat/common/render/", kCompetitionCrests[] = "symbol/emblemLc/";
 constexpr uint64_t kEmblemPicture = 0xE8;  // std::string: the picture's file name, without its extension (both kinds of crest)
 
-enum { RCX = 1, RDX = 2 };  // PesState::gpr, in the CPU's order
-
 struct Played {
   std::string movie;  // the node's address is used again by the next screen
   std::vector<pes::PopupLabel> labels;
@@ -43,17 +42,8 @@ struct Played {
 std::map<uint64_t, Played> g_played;  // by the root
 int g_frame = 0;
 
-template <class T>
-T At(uint64_t va) {
-  T v;
-  std::memcpy(&v, reinterpret_cast<const void*>(va), sizeof v);
-  return v;
-}
 
-std::string String(uint64_t at) {  // MSVC's std::string
-  const uint64_t size = At<uint64_t>(at + 0x10), from = At<uint64_t>(at + 0x18) < 0x10 ? at : At<uint64_t>(at);
-  return std::string(reinterpret_cast<const char*>(from), size);
-}
+std::string String(uint64_t at) { return std::string(MsvcString(at)); }
 
 template <size_t N>
 void Put(char (&to)[N], const std::string& text) {  // cut between characters
@@ -93,17 +83,17 @@ class Reader {
 
   void Read(int screen, uint64_t holder, const std::string& in) {
     for (const uint64_t map : {kFieldMap, kDuplicateMap})
-      if (const uint64_t head = At<uint64_t>(holder + map)) Walk(screen, At<uint64_t>(head + kParent), in);
+      if (const uint64_t head = At<uint64_t>(holder + map)) Walk(screen, At<uint64_t>(head + kNodeParent), in);
     if (At<uint64_t>(holder) == kDuplicateType) return;
     for (const uint64_t node : ContainersIn(holder)) Read(screen, node, ClipOf(node));
   }
 
  private:
   void Walk(int screen, uint64_t at, const std::string& in) {
-    if (At<uint8_t>(at + kIsNil)) return;
-    Walk(screen, At<uint64_t>(at + kLeft), in);
+    if (At<uint8_t>(at + kNodeIsNil)) return;
+    Walk(screen, At<uint64_t>(at + kNodeLeft), in);
     if (const uint64_t node = At<uint64_t>(at + kValue)) Add(screen, node, in);
-    Walk(screen, At<uint64_t>(at + kRight), in);
+    Walk(screen, At<uint64_t>(at + kNodeRight), in);
   }
   void Add(int screen, uint64_t node, const std::string& in) {
     const uint64_t type = At<uint64_t>(node);
@@ -170,14 +160,14 @@ namespace {
 // The root a duplicate lies in: the one a screen shows whose tree holds it.
 bool Holds(uint64_t holder, uint64_t wanted);
 bool HoldsBelow(uint64_t at, uint64_t wanted) {
-  if (At<uint8_t>(at + kIsNil)) return false;
+  if (At<uint8_t>(at + kNodeIsNil)) return false;
   const uint64_t node = At<uint64_t>(at + kValue);
-  return node == wanted || (node && Holds(node, wanted)) || HoldsBelow(At<uint64_t>(at + kLeft), wanted) ||
-         HoldsBelow(At<uint64_t>(at + kRight), wanted);
+  return node == wanted || (node && Holds(node, wanted)) || HoldsBelow(At<uint64_t>(at + kNodeLeft), wanted) ||
+         HoldsBelow(At<uint64_t>(at + kNodeRight), wanted);
 }
 bool Holds(uint64_t holder, uint64_t wanted) {
   const uint64_t head = At<uint64_t>(holder + kDuplicateMap);
-  if (head && HoldsBelow(At<uint64_t>(head + kParent), wanted)) return true;
+  if (head && HoldsBelow(At<uint64_t>(head + kNodeParent), wanted)) return true;
   if (At<uint64_t>(holder) == kDuplicateType) return false;
   for (const uint64_t node : ContainersIn(holder))
     if (node == wanted || Holds(node, wanted)) return true;
