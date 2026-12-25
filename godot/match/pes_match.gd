@@ -410,7 +410,7 @@ func _crowd_colours() -> PackedColorArray:
 
 func _add_audience() -> void:
 	_crowd = PesAudienceBuilder.new()
-	var crowd: Node3D = _crowd.build(library, _stadium_id(), _crowd_colours())
+	var crowd: Node3D = _crowd.build(library, _stadium_id(), _crowd_colours(), pes_match.season())
 	if crowd == null:
 		push_warning("no PES crowd for stadium %d" % _stadium_id())
 		_crowd = null
@@ -422,6 +422,7 @@ func _update_audience(delta: float) -> void:
 	if _crowd == null:
 		return
 	_crowd_clock += delta
+	_crowd.view(_camera.get_camera_projection()[0][0])
 	_crowd.update(_crowd_clock)
 
 # The sound cues of one logic frame: PES's crowd animation is set off by the same names.
