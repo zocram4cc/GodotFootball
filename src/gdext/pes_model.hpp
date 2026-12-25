@@ -21,9 +21,8 @@ class PesModelBuilder : public RefCounted {
   // snow) picks the weather-only layers. Null when the install has no such
   // stadium.
   Node3D* build_stadium(const Ref<PesLibrary>& library, int stadium_id, int weather, int home_team) const;
-  // `light` (R11G11B10F) and `direction` (RGBA8) as PES's solver writes them (docs/re/pes-re-stadium-light.md); nothing for a stadium without.
-  void light_stadium(Node* stadium, const PackedByteArray& light, const PackedByteArray& direction) const;
-  void light_probes(double cell_m, const PackedByteArray& grid, const PackedByteArray& red, const PackedByteArray& green, const PackedByteArray& blue) const;
+  bool has_own_light(Node* stadium) const;  // it brings precomputed light (docs/re/pes-re-stadium-light.md)
+  bool light_stadium(Node* stadium, const PackedByteArray& file) const;
 
  protected:
   static void _bind_methods();
