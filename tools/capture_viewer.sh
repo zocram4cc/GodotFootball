@@ -2,6 +2,7 @@
 # Renders the viewer on the GPU (gamescope headless) into PNG frames.
 #   PES21_ROOT=... tools/capture_viewer.sh --face ID [--clip NAME] [--frames N] [--out DIR] [-- extra viewer args]
 #   PES21_ROOT=... tools/capture_viewer.sh --scene res://match/pes_match.tscn [--frames N] [--out DIR] [-- scene args]
+# --show: the run is also seen in a window on the desktop.
 # --movie: one film with sound (film.avi) in place of the PNG frames, for whole matches.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,7 +16,7 @@ usage() { echo "usage: PES21_ROOT=DIR $0 (--face ID [--clip NAME] | --scene RES)
 [ -n "${PES21_ROOT:-}" ] || usage
 
 face="" clip="" scene=res://viewer/viewer.tscn frames=$DEFAULT_FRAMES out="captures/$(date +%Y%m%d-%H%M%S)"
-extra=() movie=frame.png
+extra=() movie=frame.png backend=headless
 while [ $# -gt 0 ]; do
   case "$1" in
     --face) face=$2; shift 2 ;;
@@ -24,6 +25,7 @@ while [ $# -gt 0 ]; do
     --frames) frames=$2; shift 2 ;;
     --out) out=$2; shift 2 ;;
     --movie) movie=film.avi; shift ;;
+    --show) backend=auto; shift ;;
     --) shift; extra=("$@"); break ;;
     *) usage ;;
   esac
@@ -38,7 +40,7 @@ viewer_args=(--pes21-root "$PES21_ROOT")
 [ -n "$face" ] && viewer_args+=(--face "$face")
 [ -n "$clip" ] && viewer_args+=(--clip "$clip")
 
-gamescope --backend headless -W "$WIDTH" -H "$HEIGHT" -- "$GODOT" --path godot \
+gamescope --backend "$backend" -W "$WIDTH" -H "$HEIGHT" -- "$GODOT" --path godot \
   --write-movie "$out/$movie" --fixed-fps "$CAPTURE_FPS" --quit-after "$frames" \
   "$scene" -- "${viewer_args[@]}" "${extra[@]}" >"$out/godot.log" 2>&1 || true
 
