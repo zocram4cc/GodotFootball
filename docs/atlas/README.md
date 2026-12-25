@@ -9,7 +9,7 @@ value, the installed value and the line from these pages.
 
 ## Progress
 
-1968 fields in all (families counted once); 1708 explained on 77 pages: 767 live, 160 read without effect, 781 without a reader; **260 not explained yet**.
+1968 fields in all (families counted once); 1915 explained on 85 pages: 865 live, 160 read without effect, 890 without a reader; **53 not explained yet**.
 
 Lists count as one field (`normalShootGageMax[0..5]`). "With a reader" is the result of the search alone (see below). A field counts as explained only when the calculation at its
 readers has been read; an object without a page is not explained, whatever the search found.
@@ -23,15 +23,15 @@ readers has been read; an object without a page is not explained, whatever the s
 | animeAgingKick | 6 | 0 | 0 | 0 | 6 | 0 | [animeAgingKick](animeAgingKick.md) | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | animeAgingTrap | 14 | 0 | 0 | 0 | 14 | 0 | [animeAgingTrap](animeAgingTrap.md) | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | ball | 66 (186 values) | 55 | 55 | 0 | 11 | 0 | [ball](ball.md) | [ball-constants](../re/pes-re-ball-constants.md), [ball-contact-2](../re/pes-re-ball-contact-2.md), [ball-contact](../re/pes-re-ball-contact.md), [defender-decisions-port](../re/pes-re-defender-decisions-port.md) |
-| cameraInplay | 60 | 23 |  |  |  | 60 | - | [ball-constants](../re/pes-re-ball-constants.md), [camera-settings](../re/pes-re-camera-settings.md), [camera-target](../re/pes-re-camera-target.md), [officials-ball](../re/pes-re-officials-ball.md) |
-| cameraSetplay | 9 | 9 |  |  |  | 9 | - | [setpiece-referee](../re/pes-re-setpiece-referee.md), [stadium-camera](../re/pes-re-stadium-camera.md) |
+| cameraInplay | 60 | 23 | 23 | 0 | 37 | 0 | [cameraInplay](cameraInplay.md) | [ball-constants](../re/pes-re-ball-constants.md), [camera-settings](../re/pes-re-camera-settings.md), [camera-target](../re/pes-re-camera-target.md), [officials-ball](../re/pes-re-officials-ball.md) |
+| cameraSetplay | 9 | 9 | 9 | 0 | 0 | 0 | [cameraSetplay](cameraSetplay.md) | [setpiece-referee](../re/pes-re-setpiece-referee.md), [stadium-camera](../re/pes-re-stadium-camera.md) |
 | command | 7 | 4 | 4 | 0 | 3 | 0 | [command](command.md) | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | cpuLevel | 8 (272 values) | 0 | 0 | 0 | 8 | 0 | [cpuLevel](cpuLevel.md) | [hud-ui](../re/pes-re-hud-ui.md) |
 | cursor | 4 | 0 | 0 | 0 | 4 | 0 | [cursor](cursor.md) | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | feintCommand | 10 (1332 values) | 8 | 8 | 0 | 2 | 0 | [feintCommand](feintCommand.md) | [hud-ui](../re/pes-re-hud-ui.md) |
 | injury | 11 | 0 | 0 | 0 | 11 | 0 | [injury](injury.md) | [ball-constants](../re/pes-re-ball-constants.md), [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [leftovers-2](../re/pes-re-leftovers-2.md) |
-| inplayDemo | 7 | 6 |  |  |  | 7 | - | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
-| mlScreenShot | 19 (323 values) | 19 |  |  |  | 19 | - | [hud-ui](../re/pes-re-hud-ui.md) |
+| inplayDemo | 7 | 6 | 6 | 0 | 1 | 0 | [inplayDemo](inplayDemo.md) | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| mlScreenShot | 19 (323 values) | 19 | 19 | 0 | 0 | 0 | [mlScreenShot](mlScreenShot.md) | [hud-ui](../re/pes-re-hud-ui.md) |
 | modeMatchup | 9 (51 values) | 9 | 9 | 0 | 0 | 0 | [modeMatchup](modeMatchup.md) | [hud-ui](../re/pes-re-hud-ui.md) |
 | pes15Test | 18 | 14 | 14 | 0 | 4 | 0 | [pes15Test](pes15Test.md) | [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md), [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | pesSmart | 93 | 0 | 0 | 0 | 93 | 0 | [pesSmart](pesSmart.md) | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [locomotion](../re/pes-re-locomotion.md), [matchlogic](../re/pes-re-matchlogic.md) |
@@ -103,14 +103,14 @@ readers has been read; an object without a page is not explained, whatever the s
 
 | object | fields | with a reader | live | no effect | no reader | not explained yet | page | older docs |
 |---|---|---|---|---|---|---|---|---|
-| blockDebug, blockDebug01 .. 20 (21 objects) | 41 | 0 |  |  |  | 41 | - |  |
+| blockDebug, blockDebug01 .. 20 (21 objects) | 41 | 0 | 0 | 0 | 41 | 0 | [blockDebug](blockDebug.md) |  |
 
 ### constant_stadium.bin
 
 | object | fields | with a reader | live | no effect | no reader | not explained yet | page | older docs |
 |---|---|---|---|---|---|---|---|---|
-| demoarea_* (83 objects) | 28 (83 values) | 0 |  |  |  | 28 | - |  |
-| studiumPositionData | 28 (83 values) | 0 |  |  |  | 28 | - | [setpiece-referee](../re/pes-re-setpiece-referee.md), [stadium-camera](../re/pes-re-stadium-camera.md) |
+| demoarea_* (83 objects) | 28 (83 values) | 26 | 26 | 0 | 2 | 0 | [demoarea_st000](demoarea_st000.md) |  |
+| studiumPositionData | 28 (83 values) | 0 | 0 | 0 | 28 | 0 | [studiumPositionData](studiumPositionData.md) | [setpiece-referee](../re/pes-re-setpiece-referee.md), [stadium-camera](../re/pes-re-stadium-camera.md) |
 
 ### constant_team.bin
 
@@ -137,7 +137,7 @@ readers has been read; an object without a page is not explained, whatever the s
 
 | object | fields | with a reader | live | no effect | no reader | not explained yet | page | older docs |
 |---|---|---|---|---|---|---|---|---|
-| tutorialNone and the 26 of constant_tutorialConsole | 66 (530 values) | 0 |  |  |  | 66 | - |  |
+| tutorialNone and the 26 of constant_tutorialConsole | 66 (530 values) | 15 | 15 | 0 | 0 | 51 | [tutorialNone](tutorialNone.md) |  |
 | tutorialSetting | 1 | 0 |  |  |  | 1 | - |  |
 
 ## What dt18 holds
@@ -196,6 +196,7 @@ all the same, and then from a folder whose fields hold nonsense (`tools/dev/dt18
 |---|---|
 | the reader-less fields of `shoot`, `trap`, `grounderpass`, `flypass`, and 38 objects nobody seemed to ask for, the position tables among them | the same match but for the men's places at the beginning of each penalty of the shoot-out: the `positionPK` tables. That is how the third way in was found |
 | 410 more reader-less fields, of 25 objects | **another match from picture 1,057 on.** Halving the list led to one field, `throughpass.searchLengthMin`, and from there to a fault in the search: functions with a very large stack lost their arguments. Mended; ten fields of `throughpass` got readers, no other object changed |
+| the same without those ten: 1,411 fields of 53 objects, those *read, result unused* among them | the same match, 41,564 of 41,564 pictures |
 | `shoot.normalShootGageMax` 70, as a control | another match from picture 5,064 on, 1:0 instead of 0:0 |
 
 What this cannot show: a table that is used only at loading, in the menus or in a case that did not come up in that match. `injury.o` needs a match with an injury, which is still to be played.
