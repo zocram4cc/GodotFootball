@@ -91,6 +91,9 @@ always played in at night. An unknown stadium becomes 29.
 
 In the install at hand no stadium has snow, so PES does not offer it there.
 
+`night` picks a span of the stadium's light (`docs/re/pes-re-lighting.md` 2.3), by season. Many a stadium's summer night span keeps the sun on and only opens the exposure (43 of the
+59 rigs of the install at hand); its winter night span puts the sun out.
+
 The column of five pictures beside the stadium's (`0x140ABA5D0`) is random, sun, cloud with rain, rain, snow: `_over` for the chosen one, `_inactive` for what the stadium
 does not have.
 
