@@ -10,7 +10,7 @@
 namespace pes::player_skills {
 
 // The bits of PES's skill word. PES's own cards are 0 to 40; it neither sets nor reads the rest (docs/re/pes-re-special-players.md).
-enum class Skill : int { kAllOut = 41, kSweeperKeeper = 42 };
+enum class Skill : int { kAllOut = 41, kSweeperKeeper = 42, kFeintArtist = 43 };
 inline constexpr int kFirstOfOurs = 41;
 inline constexpr uint64_t kPesSkills = (uint64_t{1} << kFirstOfOurs) - 1;
 
