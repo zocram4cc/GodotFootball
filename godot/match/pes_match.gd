@@ -363,6 +363,7 @@ func _build_surroundings() -> void:
 	_build_stadium()
 	preload("res://match/pes_grass.gd").new().start(self)
 	_add_audience()
+	_add_staff()
 	for node in get_children().slice(before):
 		if node is Node3D:
 			_stadium_parts.append(node)
@@ -455,6 +456,18 @@ func _process(delta: float) -> void:
 func _stadium_id() -> int:
 	return pes_match.stadium()
 
+# The stewards, coaches, cameramen and their things round the pitch; a stadium without the packs has none.
+var _staff: PesStaff
+
+func _add_staff() -> void:
+	_staff = PesStaff.new()
+	if not _staff.build(library, _stadium_id()):
+		_staff.free()
+		_staff = null
+		return
+	print("staff: %d placed" % _staff.get_meta("placed"))
+	add_child(_staff)
+
 # PES's crowd on the stadium's seats; its colours are the two kits', and PES's goal gets both sides reacting.
 var _crowd: PesAudienceBuilder
 var _crowd_clock := 0.0
@@ -475,11 +488,10 @@ func _add_audience() -> void:
 	add_child(crowd)
 
 func _update_audience(delta: float) -> void:
-	if _crowd == null:
-		return
-	_crowd_clock += delta
-	_crowd.view(_camera.get_camera_projection()[0][0])
-	_crowd.update(_crowd_clock)
+	_crowd_clock += delta  # the staff's clock too
+	if _crowd != null:
+		_crowd.view(_camera.get_camera_projection()[0][0])
+		_crowd.update(_crowd_clock)
 
 # The sound cues of one logic frame: PES's crowd animation is set off by the same names.
 func _audience_cues(cues: PackedStringArray) -> void:
@@ -515,6 +527,8 @@ func _show_frame(alpha: float) -> void:
 	_scene_objects.show_frame(pes_match.scene_objects(alpha))
 	for part in _stadium_parts:
 		part.visible = pes_match.stadium_shown()
+	if _staff:
+		_staff.update(_crowd_clock, ball.global_position, pes_match.scene_hidden())
 	ball.visible = pes_match.stadium_shown() and pes_match.ball_known()
 	_show_camera(alpha)
 	if _lamp_shadows:

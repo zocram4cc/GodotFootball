@@ -281,11 +281,28 @@ Ref<ImageTexture> TextureOf(int width, int height, Image::Format format, const P
   return image.is_valid() ? ImageTexture::create_from_image(image) : Ref<ImageTexture>();
 }
 
+// A mesh's vertex weights onto `bones` by name, for a skeleton that lists its bones in that order.
+void AddSkin(const pes::Fmdl& m, const pes::FmdlMesh& mesh, const PackedStringArray& bones, Array* arrays) {
+  std::vector<int> to;
+  for (const auto b : mesh.boneGroup) to.push_back(size_t(b) < m.bones.size() ? std::max<int64_t>(bones.find(ToGd(m.bones[size_t(b)].name)), 0) : 0);
+  PackedInt32Array joints;
+  PackedFloat32Array weights;
+  for (size_t v = 0; v < mesh.pos.size(); ++v) {
+    const pes::Vec4& w = mesh.weights[v];
+    for (const float x : {w.x, w.y, w.z, w.w}) weights.push_back(x);
+    for (const auto local : mesh.joints[v]) joints.push_back(local < to.size() ? to[local] : 0);
+  }
+  (*arrays)[Mesh::ARRAY_BONES] = joints;
+  (*arrays)[Mesh::ARRAY_WEIGHTS] = weights;
+}
+
 // Every fmdl of a pack (or only `want` when set) as one Node3D per fmdl, named
 // after the fmdl and holding its meshes as MeshInstance3Ds, so a caller can
-// place a stadium member by name and reuse the rest.
+// place a stadium member by name and reuse the rest. With `bones` the weighted
+// meshes are skinned to a skeleton of those bones.
 Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<const uint8_t> pack,
-                    const std::string& name, const std::string& want = std::string(), const LightPlaces& light = {}) {
+                    const std::string& name, const std::string& want = std::string(), const LightPlaces& light = {},
+                    const PackedStringArray& bones = {}) {
   Node3D* root = memnew(Node3D);
   root->set_name(ToGd(name));
   std::string err;
@@ -333,6 +350,8 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
         AddTexAnim(mesh, m->materials[mesh.materialIndex], &arrays, &bounds);
         am->set_custom_aabb(bounds);
       }
+      if (!bones.is_empty() && mesh.weights.size() == mesh.pos.size() && mesh.joints.size() == mesh.pos.size())
+        AddSkin(*m, mesh, bones, &arrays);
       if (takes_light) {
         PackedVector2Array at;
         for (size_t i = first; i < lit; ++i) at.push_back(Vector2((*places->second)[i].x, (*places->second)[i].y));
@@ -374,13 +393,14 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
 }  // namespace
 
 void PesModelBuilder::_bind_methods() {
-  ClassDB::bind_method(D_METHOD("build_model", "library", "fpk_path", "member"), &PesModelBuilder::build_model);
+  ClassDB::bind_method(D_METHOD("build_model", "library", "fpk_path", "member", "bones"), &PesModelBuilder::build_model, DEFVAL(PackedStringArray()));
   ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather", "home_team"), &PesModelBuilder::build_stadium, DEFVAL(-1));
   ClassDB::bind_method(D_METHOD("has_own_light", "stadium"), &PesModelBuilder::has_own_light);
   ClassDB::bind_method(D_METHOD("light_stadium", "stadium", "file"), &PesModelBuilder::light_stadium);
 }
 
-Node3D* PesModelBuilder::build_model(const Ref<PesLibrary>& library, const String& fpk_path, const String& member) const {
+Node3D* PesModelBuilder::build_model(const Ref<PesLibrary>& library, const String& fpk_path, const String& member,
+                                     const PackedStringArray& bones) const {
   if (library.is_null()) return nullptr;
   const auto& vfs = library->vfs();
   std::string err;
@@ -393,7 +413,7 @@ Node3D* PesModelBuilder::build_model(const Ref<PesLibrary>& library, const Strin
     return nullptr;
   }
   StaticBuild build(vfs);
-  return MeshMembers(build, *fpk, *pack, packPath.substr(packPath.find_last_of('/') + 1), want);
+  return MeshMembers(build, *fpk, *pack, packPath.substr(packPath.find_last_of('/') + 1), want, {}, bones);
 }
 
 Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadium_id, int weather, int home_team) const {
