@@ -33,7 +33,7 @@ struct Numbers {
     float start_s = 1.4f, sprint_s = 1.9f, brake_s = 1.25f;
     float start_less_s = 0.15f, sprint_less_s = 0.15f, brake_less_s = 0.2f;
     float gentle_brake_s = 3;            // a man told to run free slows down gently
-    float nothing = 1e-7f;               // a smaller change of pace is none
+    float nothing = 1.1920929e-7f;       // a smaller change of pace is none
   } change;
 
   // Pace and speed of the running motions for a normal body, from the fastest down. m/s
