@@ -70,3 +70,41 @@ owner can map ids to players. ID 7511 has no compare anywhere.
 
 ## 7. Full decode
 See pes-re-special-players-decode.md: the six substitution lists are the file common/anime/playerID/bin/Derivationdatatable.bin (106 entries, per-player signature animations, all named); every site's gate and effect; Bolt has no animation of his own in the exe.
+
+## Can a new skill card use bits 41 to 63, and who else may do Romário's move (25 December, read only, nothing was run)
+
+### The skill word (u64 at +0x40 of the row and of the in-match abilities)
+
+Seen:
+- **Builder** `0x141FEA250` (one call, `0x141FE9B53`): walks the 41 pairs {bit, key} at `0x14352AC70` (the loop ends at 0x29; nothing else refers to the
+  table by address) and does `bts` or `btr` of that bit in the word at row +0x40. The bits are 0 to 40, each once. It neither clears nor masks the
+  word first: **bits 41 to 63 keep what the row held before.**
+- **`HasSkill`** `0x1406EAD40`: loads the whole u64 and does `shr rax, cl; and al, 1`. No limit on the number, so it answers for bit 41 as it stands. No player above 21.
+  192 direct calls. 161 give a constant right before the call and 12 more a constant found on decoding (0, 14, 33, 38): none is above 40. **19 calls
+  compute the number or set it farther away; their range was not followed** (`14084507C 1406DDCA4 140834D50 1407BE4D0 14084D980 140727EA5 1407D6EF9 1407D31DB
+  1407D329C 1407D33DC 1407D9A77 1407D9BC7 1407744E4 1407D9B76 1407D9CC5 1407D9A86 1407D820E 1407E0313 1408147E9`).
+- **`0x14063E960`**, the same question asked of the squad's record (word at +0x48 there): 37 calls, 35 with a constant, 40 at most; one of the others
+  asks for 0x27 if its register is 0 as it seems, `0x142130704` is open.
+- Reads of the word without either function, looked for only right after the getter `0x14124DAD0`: `140503020` bit 36, `140698DA9` 39, `140698DBE`,
+  `140817A40` and `1408B9F68` 33, `142130A47` 37, `142130C0D` 32. `1405077AB` keeps the whole word; which bits it takes was not read.
+
+Inferred: bits 41 to 63 have no meaning in PES. Nothing that uses one was found.
+Not known, and to be settled before a card relies on it:
+- whether the row is zeroed before the builder (`0x1408C6560`, `0x1422ED920` run before it): if not, a "free" bit may hold rubbish;
+- who copies the row into the in-match block, and whether as a whole; whether anything counts the bits or compares whole rows (online checks, saves);
+- the 19 calls above.
+The save has no place for a new bit: the table's keys are save fields. A new card has to bring its own list of players, or its own field.
+Quickest proof: in a loaded match, read the word of all 22 men and see that bits 41 to 63 are 0, then watch it for a match.
+
+### R. Romário (1630) and H. Mastour (102618)
+
+Seen, the same at both places (`0x1407DAE05` and `0x1407DB3F5`):
+`0x1406B3920(object at 0x1436F2600, player's number, 0x17)`; if it says yes, or the number is 102618 or 1630, the branch is taken.
+`0x1406B3920` searches a list: count u8 at +0x368, entries of 4 bytes at the pointer +0x360. An entry matches if its first u16 + 0x361 (cut to 16 bits) is the
+player's number and the low 5 bits of its byte +2 are the kind asked for, here 23. Eleven places ask that list.
+
+**So it is not a skill:** no bit of the word is read. It is a list of single players, "this player has special move no. 23".
+
+Inferred: Mastour stands in the code because his number does not fit the list (16 bits, he has 102618). Why Romário does too is not known; his would fit.
+Not read: where the list is loaded from, who is in it, and what move kind 23 is.
+For a card: "in the list, or one of the two, or has the new skill" at these two places. The list itself might serve for the other special moves as well.
