@@ -54,6 +54,17 @@ in a match); an i5-3470 is perhaps 2.5 times slower for this code, over the 18.5
 GPU: an HD 7870 has about a fifth of an RX 6900 XT's speed; 7 ms here would be 35 ms there at 1080p, less at 720p: under 60 fps.
 Memory fits 8 GB; a 2 GB card is at its limit. **60 fps on such hardware is not reached today.**
 
+## 165 a second: steps
+
+The crowd is the largest cost by far. Night, stadium 29, the play camera, one frozen picture: GPU 8.4 ms, of which the crowd 5.6 (about 16 million
+triangles with the depth pass), and of that the skinning of each man 2.0. PES's own answer for distant spectators is not read yet: the image holds a
+`CrowdImpostor` plugin (`DrawImpostors`, `CrowdBuildImpostors`) and `audiLow_model.fpk` (four bodies of 60 to 420 triangles), at which distance or
+setting either is used is OPEN.
+
+- Tried and dropped: the far crowd skinned once a picture for each model and pose in a compute pass, not once for each man. Same picture
+  (534 of 2M pixels off by more than 32, against 65 between two pictures of one build), but only 0.2 ms: 7.59 to 7.39 ms a picture at the
+  median, both in turn in one run, play camera at night (load 10). The bodies' texture reads cost about what the bones' did.
+
 ## Open, in order
 
 1. The rest of the menu (about 4 ms of the 12 unloaded): the menu screens' update, `0x140E93AB0` and `0x140E93C80` under DrawListener
