@@ -189,6 +189,10 @@ Verdicts on selection (CONFIRMED where stated):
   **NOT the style bit**. The suffix is a tuning profile for a
   box-to-box *situation*, not a branch on the player having the style.
 - `_dummyRunner` Diagonal branch `0x140613CC0`: selected by the Diagonal
+
+> **Correction (dt18 atlas):** the `_BoxToBox` marking values **are** chosen by the playing style. `FUN_1405C0F00(marker, 0x3a)`, asked by
+> `0x140533BC0` and `0x14052F720`, tests style 10 through `FUN_140A64030`; the second condition is that his man is on the ball
+> (`FUN_14052C440`). See [atlas/defenceMark.md](../atlas/defenceMark.md).
   quality gate `0x1405C0F00(…,0x21)` — **NOT the style bit** (no style
   gate in `0x140613910`).
 - `_lineBreaker`: readers at the seven `edx=0xBE` sites — OPEN.
