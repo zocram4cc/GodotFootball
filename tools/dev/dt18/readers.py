@@ -127,6 +127,25 @@ def jtab(a):
         else: break
     return o
 
+def argset(st,sp,tail):
+    """what a function gets when called now: objects in registers and stack slots, and behind the pointers in the first four; tail: entered by a jump"""
+    ar={q:frozenset(y for y in st.get(q,E_) if y[0]=='o' or (y[0]=='c' and q in('rdx','rcx','r8','r9'))) for q in('rcx','rdx','r8','r9')}
+    spv=[y[1] for y in sp if y[0]=='s']; lo=0x28 if tail else 0x20
+    if len(spv)==1:
+        for k,v in list(st.items()):
+            if isinstance(k,tuple) and k[0]=='st' and spv[0]+lo<=k[1]<spv[0]+lo+0x60:
+                v2=frozenset(y for y in v if y[0]=='o')
+                if v2: ar[('st',k[1]-spv[0]+0x28-lo)]=v2
+    for q in PR:
+        for y in st.get(q,E_):
+            if y[0] in 'sr':
+                base=y[-1]; tg='st' if y[0]=='s' else 'rg'
+                for k,v in list(st.items()):
+                    if isinstance(k,tuple) and k[0]==tg and (tg=='st' or k[1]==y[1]) and base<=k[-1]<base+0x800:
+                        v2=frozenset(z for z in v if z[0]=='o')
+                        if v2: ar[('rg',q,k[-1]-base)]=ar.get(('rg',q,k[-1]-base),E_)|v2
+    return ar
+
 def analyze(f,args=None,depth=0):
     """args: dict reg->val plus ('st',off)->val"""
     args={k:v for k,v in (args or {}).items() if v}
@@ -192,21 +211,7 @@ def analyze(f,args=None,depth=0):
                         if ids: r=frozenset(('o',c&0xffffffff,0,0) for c in ids)
                         else: NOIDX.add((f,a))
                     else:
-                        ar={q:frozenset(y for y in st.get(q,E_) if y[0]=='o' or (y[0]=='c' and q in('rdx','rcx','r8','r9'))) for q in('rcx','rdx','r8','r9')}
-                        spv=[y[1] for y in sp if y[0]=='s']
-                        if len(spv)==1:
-                            for k,v in list(st.items()):
-                                if isinstance(k,tuple) and k[0]=='st' and k[1]>=spv[0]+0x20 and k[1]<spv[0]+0x80:
-                                    v2=frozenset(y for y in v if y[0]=='o')
-                                    if v2: ar[('st',k[1]-spv[0]+8)]=v2
-                        for q in PR:
-                            for y in st.get(q,E_):
-                                if y[0] in 'sr':
-                                    base=y[-1]; tg='st' if y[0]=='s' else 'rg'
-                                    for k,v in list(st.items()):
-                                        if isinstance(k,tuple) and k[0]==tg and (tg=='st' or k[1]==y[1]) and base<=k[-1]<base+0x800:
-                                            v2=frozenset(z for z in v if z[0]=='o')
-                                            if v2: ar[('rg',q,k[-1]-base)]=ar.get(('rg',q,k[-1]-base),E_)|v2
+                        ar=argset(st,sp,False)
                         taint=any(y[0]=='o' for v in ar.values() for y in v)
                         if taint: r=analyze(t,ar,depth+1)
                         if t in FX or taint:
@@ -252,8 +257,12 @@ def analyze(f,args=None,depth=0):
                         else: NOIDX.add((f,a))
                         break
                     if spv==frozenset([('s',0)]) and t!=f and t<0x14252E800 and funcstart(t)==t and funcstart(a)!=t:
-                        ar={q:frozenset(y for y in st.get(q,E_) if y[0] in 'oc') for q in('rcx','rdx','r8','r9')}
-                        if any(y[0]=='o' for v in ar.values() for y in v): ret|=analyze(t,ar,depth+1)
+                        ar=argset(st,spv,True); taint=any(y[0]=='o' for v in ar.values() for y in v)
+                        if taint: ret|=analyze(t,ar,depth+1)
+                        for (q,o_),v in list(FXM.get((t,akey(ar)),{}).items() if taint else FX.get(t,{}).items()):
+                            for y in st.get(q,E_):
+                                if y[0]=='r': EF[(y[1],y[2]+o_)]=EF.get((y[1],y[2]+o_),E_)|v
+                        if taint: pass
                         elif t in RETOBJ: ret|=RETOBJ[t]
                         break
                     nx=t

@@ -12,7 +12,7 @@
 
 **Traps**
 
-- **100 of its 220 values have no reader**, among them famous ones: `pressRate`, `slide...`, `transition...`, all `gks...` for the short goal kick except `gksWidthZ`, `attackLevel...`, `adjustXFromAttackAwareness3/4`, `dfUserPositionAdjust...`, `coverRateZ`,
+- **99 of its 220 values have no reader**, among them famous ones: `pressRate`, `slide...`, `transition...`, all `gks...` for the short goal kick except `gksWidthZ`, `attackLevel...`, `adjustXFromAttackAwareness3/4`, `dfUserPositionAdjust...`, `coverRateZ`,
   `sideBackPushUpRate`, `freekickAttack...`, `cornerKickOffencePlayerNumber`, `wideRate`.
 - `marginPredictionFrameAdjust` is multiplied by 0 in the exe (`1405BD85B`).
 - The numbers of the type `u32` like `sideClose`, `pushUpSideBack`, `slowDownPassFrame`, `adjustMoveEnemySide` are **switches**: 0 is off, everything above is on. 3 does not do more than 1.
@@ -34,6 +34,7 @@ a  = Frontline Pressure:  adjustDefenceLine_ForeCheck - 10 * (Defensive Line - 1
 line = from -35 to -5 as the ball goes from lo to hi      (Gegenpress: the deep end is 5 m higher)
 line = at most ball + marginTargetLineX * k               (k from the exe if keepDfTargetLineX is on, else 1)
 line = between -47 and 0
+then up by   depth between midfield and back line / adjustDiv * k          k = 1 while the "line score" is mfLineScore_adjustMax or less, 0 at 200        1405EFBD0
 ```
 
 In words: a **lower** `hi` and `lo` make the line come up **earlier**. All four `adjustDefenceLine...` work this way round: more negative means a higher line.
@@ -157,7 +158,7 @@ corner against: midfield at cornerkickDefenceMFWidth percent
 | `adjustDefenceLine_strategy_defensive` | f32, m | +0x18 | +0x20 | live | `1405F9EB0` | Taken off the limits at low attack levels. |
 | `adjustDefenceLine_strategy_levelup` | f32, m | +0x1c | +0x24 | live | `1405F9EB0` | Added to the limits in one state of the team. More negative: higher line. |
 | `adjustDfLineWidth_GoalKick` | f32, m | +0x20 | +0x28 | live | `140688300` | Taken off half the width at a goal kick. |
-| `adjustDiv` | f32, number | +0x28 | +0x30 | live | `1405CF310` | Divides the depth of midfield to back line in the choice of who belongs to which line. Higher: men are counted to the back line sooner. |
+| `adjustDiv` | f32, number | +0x28 | +0x30 | live | `1405CF310`, `1405EFBD0` | Divides the depth between midfield and back line: by the result the back line moves up (`1405EFBD0`), and men are counted to it (`1405CF310`). Higher: less of both. |
 | `adjustFrontOF` | f32, m | +0x30 | +0x38 | live | `1405FB6F0` | Attacking: where the ball must be for the forwards to be fully up. More negative: sooner. |
 | `adjustGapDfLineAction` | bool, switch | +0x3c | +0x44 | live | `140956C30` | The two centre backs keep to one line: the one who is behind the other comes up, the one in front drops (`140950B10`, `140950890`). |
 | `adjustGapDfLine` | u32, switch | +0x38 | +0x40 | live | `1409589F0` | The same by a change of pace, from 3 m of gap (`140950E20`). It also works at one place where the switch is not asked for. |
@@ -245,6 +246,7 @@ corner against: midfield at cornerkickDefenceMFWidth percent
 | `maxCloseXRate_FreeKick` | f32, percent | +0x250 | +0x258 | live | `1405F0C00` | How much the team closes up along at a free kick. |
 | `mfAdjustMaxRateX` | f32, share | +0x258 | +0x260 | live | `1405FA990` | How far the midfield's rear edge drops with the ball wide. 1 and more: as far as `minDistMF_DF` allows. |
 | `mfGroupRate` | f32, share | +0x25c | +0x264 | live | `1405FA990`, `1405FB2D0` | How much of the formation's depth within the midfield is kept. 0: flat. |
+| `mfLineScore_adjustMax` | f32, score | +0x264 | +0x26c | live | `1405EFBD0` | Up to this line score the back line moves up in full. What the score measures was not worked out (`1405F80C0`). Higher: more often. |
 | `mfLineRate` | f32, share | +0x260 | +0x268 | live | `1405FB2D0` | With the ball: place of the midfield. 0: on the back line. |
 | `minDistMF_DF_stratagy_defensive` | f32, m | +0x274 | +0x27c | live | `1405FA990` | Least distance to the back line at low attack levels. |
 | `minDistMF_DF` | f32, m | +0x270 | +0x278 | live | `1405FA990`, `1405FB2D0` | Least distance of midfield and back line. |
@@ -330,7 +332,6 @@ corner against: midfield at cornerkickDefenceMFWidth percent
 | `isAdverse` | u32 | +0x1fc | +0x204 | no reader found | - | as the row above |
 | `lowerConnectionParam` | f32 | +0x230 | +0x238 | no reader found | - | as the row above |
 | `maxWaitTime` | f32 | +0x254 | +0x25c | no reader found | - | as the row above |
-| `mfLineScore_adjustMax` | f32 | +0x264 | +0x26c | no reader found | - | as the row above |
 | `mfPushUpRate` | f32 | +0x268 | +0x270 | no reader found | - | as the row above |
 | `mfPushUpRate_offencive` | f32 | +0x26c | +0x274 | no reader found | - | as the row above |
 | `moveStartDist` | f32 | +0x288 | +0x290 | no reader found | - | as the row above |

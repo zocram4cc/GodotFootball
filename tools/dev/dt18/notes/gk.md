@@ -114,7 +114,7 @@ length = throwRangeNormalMin + (Max - throwRangeNormalMin) * gauge       Max = t
 anime.blockFarAdjustAngleLimit | live | degrees | Turn allowed to a block. For all blocks, near ones too. Higher: reaches more, looks more turned.
 anime.blockNearAdjustAngleLimit | dead | degrees | No reader found. Near blocks use `blockFar...`.
 anime.catchAdjustAngleLimit | live | degrees | Turn allowed to a catch.
-anime.catchHandSideElapsedTime | open | s | Read by `140771CA0`, which says yes for a certain reach while less than this time has passed. We have not found who asks it.
+anime.catchHandSideElapsedTime | void | s | The function that reads it, `140771CA0`, says yes to certain catches while less than this time has passed. It is entry +0x148 in the table of the catch class; its neighbours are called from the keeper's code, this one nowhere we found.
 anime.catchHoldBallSpeed | live | km/h | From this speed on a close ball is taken to the body. Higher: more catches with the hands only. It does not decide whether he holds it.
 anime.collapsingBallSpeed | live | km/h | Slower balls may always be dropped on. Higher: he drops on more of them, however late.
 anime.collapsingElapsedTime | live | s | Time after the kick in which he can still drop on a faster ball, and two thirds of it the time before which he handles nothing. Higher: more drops on close shots, but slower hands.
