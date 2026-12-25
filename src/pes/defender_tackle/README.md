@@ -49,6 +49,6 @@ Whether the slide reaches a loose ball (`140973000`) or one an opponent has (`14
 ## Proof
 
 `pes_match_check` ([developing](../../../docs/developing.md)) with a development harness (not in the repository) that puts random situations into a running match's
-memory: 0 of 50,447 calls differ for the tackle and 0 of 3,068,755 for the slide (163 and 4,054 times yes), and every line here ran.
+memory: 0 of 26,657 calls differ for the tackle and 0 of 1,825,052 for the slide (106 and 1,826 times yes), and every line here ran.
 
 Evidence: [pes-re-defender-decisions](../../../docs/re/pes-re-defender-decisions.md), sections 2 and 3. That report calls the slide's 11 to 22 an angle; it is a speed.

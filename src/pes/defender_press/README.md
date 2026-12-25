@@ -27,8 +27,8 @@ He must be within 6 m of the carrier (`near_enough`), and **behind him, seen fro
 | help is wanted, and he may come from farther | |
 |---|---|
 | Defensive Style Frontline Pressure and the ball in their half; the ball within 10 m of our box; just after losing the ball (4 s) | wanted |
-| Tight Marking on the carrier | wanted, 15 m |
-| the team defends at its most aggressive, or has team level 6 | wanted, 12 to 13 m |
+| Tight Marking on the carrier | wanted |
+| the team defends at its most aggressive, or has team level 6 | wanted, 10 to 12 m |
 | Gegenpressing, or it is late and we are behind for more than 5 s | wanted, 22 m, from any side |
 
 He leaves his own man only if that man is no danger: not near our last line, not up to 20 m from it unless another one takes over. He goes on for 2 s, then only
@@ -47,7 +47,7 @@ The marking of the other men (`1405325E0`, `140530320`, `14052F720`, `140532F70`
 ## Proof
 
 `pes_match_check` ([developing](../../../docs/developing.md)) with a development harness (not in the repository) that puts random situations into a running match's
-memory: 0 of 48,739 calls differ for the first man, 0 of 140,605 for who faces him and 0 of 140,605 for the second man, and every line here ran.
+memory: 0 of 51,423 calls differ for the first man, 0 of 143,289 for who faces him and 0 of 143,289 for the second man, and every line here ran.
 
 Evidence: [pes-re-defensive-shape](../../../docs/re/pes-re-defensive-shape.md) 5, [pes-re-press-coord](../../../docs/re/pes-re-press-coord.md),
 [pes-re-press-eval](../../../docs/re/pes-re-press-eval.md).
