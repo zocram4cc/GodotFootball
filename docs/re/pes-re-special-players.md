@@ -88,13 +88,20 @@ Seen:
 - Reads of the word without either function, looked for only right after the getter `0x14124DAD0`: `140503020` bit 36, `140698DA9` 39, `140698DBE`,
   `140817A40` and `1408B9F68` 33, `142130A47` 37, `142130C0D` 32. `1405077AB` keeps the whole word; which bits it takes was not read.
 
-Inferred: bits 41 to 63 have no meaning in PES. Nothing that uses one was found.
-Not known, and to be settled before a card relies on it:
-- whether the row is zeroed before the builder (`0x1408C6560`, `0x1422ED920` run before it): if not, a "free" bit may hold rubbish;
-- who copies the row into the in-match block, and whether as a whole; whether anything counts the bits or compares whole rows (online checks, saves);
-- the 19 calls above.
-The save has no place for a new bit: the table's keys are save fields. A new card has to bring its own list of players, or its own field.
-Quickest proof: in a loaded match, read the word of all 22 men and see that bits 41 to 63 are 0, then watch it for a match.
+**Settled on the evening of 25 December: the bits are free.**
+
+Seen in the code:
+- The row starts at zero: `0x1408C75E0`, called for each man just before the builder, resets it with `0x1408CB080`, which clears all 0x50 bytes.
+- The row is copied whole, `0x140A58F00`, 0x50 bytes, from the squad's man (his skills at +0x78) to the condition of the man who plays (+0xB0), at the
+  start and when he comes on.
+- The 19 calls above, followed up: they ask for numbers up to 0x26. `0x142130704` asks for 0.
+
+Measured, a whole match (39,270 frames, 757 against 721, loaded from PES's menu):
+- 22 million looks at the words of both squads and of the 22 on the pitch: no bit above 40 was ever set.
+- The same match with bit 41 set for everybody, before anything asked for it: every frame the same, byte for byte.
+
+Not looked at: what PES would do with such a bit in an online match or in its own editor. Our program has neither.
+The save has no field for a skill of ours, so who has one stands in a file of its own ([player_skills](../../src/pes/player_skills/README.md)).
 
 ### R. Romário (1630) and H. Mastour (102618)
 
