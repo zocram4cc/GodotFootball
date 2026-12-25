@@ -22,6 +22,7 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
 // For a function that gives orders to the rest of the match (starts a film, sends a message, writes the next step): carried out twice they would
 // change the match. PES's runs where PES's side of another check asks for it, ours everywhere else, and nothing is compared.
 void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char* name, std::initializer_list<Written> written);
+inline constexpr int kAnswersAFloat = -1;  // instead of answer_bytes: the answer is a float in xmm0
 uint64_t ReplacedDiffer();  // the calls so far that left something else
 #ifdef PES_CHECK
 void HeapTaken(uint64_t at, uint64_t bytes);  // the match's heap tells the check
@@ -46,9 +47,12 @@ inline void HeapGivenBack(uint64_t) {}
 #define PES_REPLACE_ORDERS(va, ours, ...) \
   void pes_generated_##va(PesState& s);   \
   void pes_fn_##va(PesState& s) { pes::CheckNothing(s, pes_generated_##va, ours, #va, {__VA_ARGS__}); }
+// And for one whose answer is a float.
+#define PES_REPLACE_ANSWERS_A_FLOAT(va, ours, ...) PES_REPLACE_ANSWERS(va, ours, pes::kAnswersAFloat, __VA_ARGS__)
 #else
 #define PES_REPLACE(va, ours, ...) \
   void pes_fn_##va(PesState& s) { ours(s); }
 #define PES_REPLACE_ANSWERS(va, ours, bytes, ...) PES_REPLACE(va, ours)
 #define PES_REPLACE_ORDERS(va, ours, ...) PES_REPLACE(va, ours)
+#define PES_REPLACE_ANSWERS_A_FLOAT(va, ours, ...) PES_REPLACE(va, ours)
 #endif
