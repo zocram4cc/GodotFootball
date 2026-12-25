@@ -1,5 +1,6 @@
 #pragma once
 
+#include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
@@ -51,7 +52,8 @@ class PesHud : public RefCounted {
  private:
   struct Loaded {
     pes::afp::Container data;
-    std::vector<Ref<ImageTexture>> sheets;
+    std::vector<Ref<Image>> sheets;
+    mutable std::map<std::string, Ref<ImageTexture>> cuts;  // each region that was drawn, by name
   };
   struct Text { String text; int align; double scale; int font; Color colour; };
   struct Screen {
