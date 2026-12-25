@@ -634,8 +634,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     const std::string label = entryPath + "#" + std::to_string(mi) + " (" + (fm ? fm->name : "?") + ", " + baseStem + ")";
     std::string reason;
     const bool kitSlot = mode_ == Mode::FaceOnly && pes::IsKitSlotTexture(baseStem);
-    if (fm && pes::IsBlurGuard(fm->technique)) reason = "blur guard";
-    else if (mode_ == Mode::FaceOnly && pes::IsEffectTexture(baseStem)) reason = "effect texture";
+    if (mode_ == Mode::FaceOnly && pes::IsEffectTexture(baseStem)) reason = "effect texture";
     else if (mode_ == Mode::FaceOnly && base && !kitSlot) {
       if (const CachedTexture* tex = LoadTexture(*base)) {
         if (tex->maxAlpha <= pes::HIDER_MAX_ALPHA) reason = "kit hider (transparent texture)";
@@ -850,8 +849,8 @@ Node3D* Build::Assemble(const pes::KitConfig& kit, const pes::PlayerLook& look) 
 
 void PesCharacterBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build_face_model", "library", "face_id"), &PesCharacterBuilder::build_face_model);
-  ClassDB::bind_method(D_METHOD("build_player", "library", "team_id", "kit_index", "face_id", "number", "name", "goalkeeper"),
-                       &PesCharacterBuilder::build_player, DEFVAL(-1), DEFVAL(String()), DEFVAL(false));
+  ClassDB::bind_method(D_METHOD("build_player", "library", "team_id", "kit_index", "face_id", "number", "name", "goalkeeper", "face_of"),
+                       &PesCharacterBuilder::build_player, DEFVAL(-1), DEFVAL(String()), DEFVAL(false), DEFVAL(-1));
   ClassDB::bind_method(D_METHOD("build_official", "library", "official_id", "kit_config", "assistant"),
                        &PesCharacterBuilder::build_official);
 }
@@ -865,13 +864,13 @@ Node3D* PesCharacterBuilder::build_face_model(const Ref<PesLibrary>& library, in
 }
 
 Node3D* PesCharacterBuilder::build_player(const Ref<PesLibrary>& library, int team_id, int kit_index, int face_id,
-                                          int number, const String& name, bool goalkeeper) {
+                                          int number, const String& name, bool goalkeeper, int face_of) {
   if (library.is_null() || !library->rig()) {
     UtilityFunctions::push_error("PesCharacterBuilder: library is not open");
     return nullptr;
   }
   Build build(library->vfs(), *library->rig(), library->appearances(), face_id, Mode::Player,
-              pes::PlayerFaceFolder(pes::WornId(library->appearances(), face_id)));
+              pes::PlayerFaceFolder(pes::WornId(library->appearances(), face_of < 0 ? face_id : face_of)));
   build.SetMarkings(number, FromGd(name), library->marking_fonts());
   return build.RunPlayer(team_id, kit_index, goalkeeper);
 }

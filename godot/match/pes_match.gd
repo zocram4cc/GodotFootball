@@ -613,14 +613,11 @@ func _build_player(i: int) -> Node3D:
 	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper)
 	if body == null:
 		# ponytail: no face pack, neither his own nor the one his record names: PES makes this face from his edit data (Montage), which has
-		# no builder yet (docs/ports/pes-port-ManDetails.md 3); a team mate's stands in for it, else one of PES's own players'.
-		var faces := _faces(str(team))
-		if faces.is_empty():  # nobody in his team has one
-			if _own_faces.is_empty():
-				_own_faces = _faces("").filter(func(id: int) -> bool: return id < FIRST_PACK_FACE)
-			faces = _own_faces
-		if not faces.is_empty():
-			body = PesCharacterBuilder.new().build_player(library, team, kit, faces[i % faces.size()], number, print_name, keeper)
+		# no builder yet (docs/ports/pes-port-ManDetails.md 3); one of PES's own players' stands in for it.
+		if _own_faces.is_empty():
+			_own_faces = _faces("").filter(func(id: int) -> bool: return id < FIRST_PACK_FACE)
+		if not _own_faces.is_empty():
+			body = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper, _own_faces[id % _own_faces.size()])
 	return body
 
 func _exit_tree() -> void:
