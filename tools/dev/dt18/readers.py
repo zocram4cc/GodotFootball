@@ -64,6 +64,7 @@ def ins(va):
     return i or None
 
 GET={0x141e5d4c0,0x141e5ca20}
+CHKSTK=0x14159fb70
 
 R64={}
 for fam in ('ax','bx','cx','dx'):
@@ -177,7 +178,8 @@ def analyze(f,args=None,depth=0):
                             wr = op.access&CS_AC_WRITE and not op.access&CS_AC_READ
                             RD.setdefault((y[1],y[2],op.size),set()).add((f,a,m+(' W' if wr else ''),y[3]))
             targets=[]
-            if m=='call':
+            if m=='call' and ops[0].type==X86_OP_IMM and ops[0].imm==CHKSTK: pass   # makes room for a big frame; changes no register but r10, r11
+            elif m=='call':
                 op=ops[0]; r=E_; sp=st.get('rsp',E_)
                 if op.type==X86_OP_IMM:
                     t=op.imm; 
@@ -289,8 +291,9 @@ def analyze(f,args=None,depth=0):
                     v=frozenset(y for y in v if y[0]!='c' or y[1]<4096 or y[1]>im.IB)
                 else:
                     w=st.get(rn(i,ops[1].reg),E_) if ops[1].type==X86_OP_REG else E_
-                    v=frozenset(('o',y[1],y[2],1) for y in (v|(w if m=='add' else E_)) if y[0]=='o')
-                st[q]=norm(v)
+                    if len(w)==1 and next(iter(w))[0]=='c' and any(y[0] in 'sr' for y in v): c=next(iter(w))[1]; st[q]=shift(v,c if m=='add' else -c); v=None
+                    if v is not None: v=frozenset(('o',y[1],y[2],1) for y in (v|(w if m=='add' else E_)) if y[0]=='o')
+                if v is not None: st[q]=norm(v)
             elif m in('xor',) and len(ops)==2 and ops[0].type==X86_OP_REG and ops[1].type==X86_OP_REG and ops[0].reg==ops[1].reg:
                 q=rn(i,ops[0].reg)
                 if q: st[q]=frozenset([('c',0)])
