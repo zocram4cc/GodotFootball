@@ -119,6 +119,7 @@ func _ready() -> void:
 	add_child(_plan)
 	if _plan.setup(library) != OK:
 		push_error("PES's game plan did not load")
+	_plan.layer = _plan.UPPER_LAYER
 	_plan.sounded.connect(_sound.menu_sound)
 	_settings.apply_all()
 	var listed := _add_menu()
