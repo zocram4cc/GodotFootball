@@ -42,6 +42,7 @@
 #include <vector>
 
 #include "pes/match_frame.hpp"
+#include "pes/match_report.hpp"
 #include "pes/guarded/guarded.hpp"
 #include "pes/pes_replace.hpp"
 #include "pes_match_coach.hpp"
@@ -1055,7 +1056,7 @@ constexpr uint64_t kSettings = 0x58;  // of the data slot
 
 // The owner's state 0x13 is the break between two periods; in its step 2 the scene runs behind the menu until somebody presses "continue".
 constexpr uint8_t kBreak = 0x13, kBreakWaits = 2, kContinue = 1;
-constexpr int kBreakShown_frames = 10 * 60;  // provisional: ours, until a key does it
+constexpr int kBreakShown_frames = 10 * 60;  // ours, for a run nobody watches (BreaksWait)
 
 // PES's video thread (0x141B6C6F0) carries out what the game asks of a movie's player. It is not here and no movie is decoded, but a player asked to
 // stop has to say so: before the owner loads a match it waits until every movie of sys::MovieManager is closed (0x14149D1D0).
@@ -1104,8 +1105,12 @@ bool WaitsAfterTheMatch() {
 
 void PressContinue() {
   static int shown = 0;
+  const bool asked = AskedContinue();
   if (!WaitsAtBreak()) shown = 0;
-  else if (!WaitsAfterTheMatch() && ++shown == kBreakShown_frames) *reinterpret_cast<uint8_t*>(At<uint64_t>(kMatchOwner) + kOwnerCommand) = kContinue;
+  else if (!WaitsAfterTheMatch() && (asked || (++shown >= kBreakShown_frames && !BreaksWait()))) {
+    shown = 0;
+    *reinterpret_cast<uint8_t*>(At<uint64_t>(kMatchOwner) + kOwnerCommand) = kContinue;
+  }
 }
 
 #ifdef PES_EMULATE
@@ -1530,6 +1535,14 @@ void TellSound(pes::MatchCues& cues) {
     if (cues.banks < pes::MatchCues::kBanks) put(bank, cues.bank[cues.banks++]);
 }
 
+void ReadReport(pes::MatchReport& out) {
+  constexpr uint64_t kGameEvents = 0x2A28, kEventsInBlock = 0x10, kEventsHeader = 8, kStatistics = 0x750D0;  // registry::EventInfo
+  constexpr uint64_t kNames = kTeams + 0x1308;
+  const uint64_t events = At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameEvents) + kEventsInBlock) + kEventsHeader;
+  const uint64_t names = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams) + kNames;
+  pes::ReadMatchReport(reinterpret_cast<const uint8_t*>(events + kStatistics), reinterpret_cast<const uint8_t*>(names), out);
+}
+
 void Send(int number) {
   static pes::MatchFrame frame{.magic = pes::kMatchFrameMagic};
   if (!MatchStands()) return;
@@ -1538,6 +1551,8 @@ void Send(int number) {
   frame.stadium = At<uint32_t>(At<uint64_t>(kPreReadStadium) + kStadiumId);
   ReadSurroundings(frame);
   frame.over = WaitsAfterTheMatch();
+  frame.at_break = WaitsAtBreak() && !frame.over;
+  ReadReport(frame.report);
   if (!CoachPlanOpen()) ReadHud(frame.hud);
   ReadCoachBoard(frame.coach);
   ReadPopups(frame.popups);
