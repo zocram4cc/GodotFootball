@@ -50,6 +50,7 @@ address given.
 |`pes-re-camera-target.md`|Dynamic Wide camera internals: focus and its lead, target.y lift, the k spring, clamp blend, the zoom/height sliders, mode ids|
 |`pes-re-pitch-grass.md`|the pitch, line and turf shaders as port-ready formulas, verified numerically against the compiled DXBC|
 |`pes-re-stadium-camera.md`|nested stadium cpks, pitch dimensions, crowd, the in-play camera|
+|`pes-re-crowd-lod.md`|the crowd's levels by size on screen (200 to 30), no impostors in a match, au_Low from level 3 (inferred); the pixel scale is open|
 |`pes-re-fieldinfo.md`|PES's pitch geometry record: all 18 FieldInfo floats read live, 15 named (net roof/floor back, centre circle), none readable from the exe (named constants); GF's goal depth is 0.68–0.79 m too deep|
 |`pes-re-misc-leftovers.md`|officials chain (the pick rule lives in fixture-VM code), FieldInfo F11 = goal-mouth back plane, the runtime net layout (0x60 stride), the injury registry; live items open|
 |`pes-re-live-captures.md`|real PES 2021: captures at night, in rain and snow with their settings; the menus round a match, the game plan with every list, and the keys|
