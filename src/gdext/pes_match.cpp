@@ -18,6 +18,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include "build_commit.h"
+#include "gdext/pes_build.hpp"
 #include "pes/afp.hpp"
 #include "pes/shown_clock.hpp"
 #include "rig/clip_pose.hpp"
@@ -306,8 +307,20 @@ double PesMatch::man_heading(int index, double alpha) const {
   return Continuous(index) ? Math::lerp_angle(double(before_.men[index].heading_rad), to, alpha) : to;
 }
 
+// Once for a character, and again when PES says otherwise of the man.
+void PesMatch::GiveBuild(int index, Skeleton3D* skeleton) const {
+  const pes::MatchMan& man = now_.men[index];
+  Built& built = built_[size_t(index)];
+  if (man.size <= 0 || (built.skeleton == skeleton->get_instance_id() && built.size == man.size && !std::memcmp(built.stretch, man.stretch, sizeof man.stretch))) return;
+  BuildMan(skeleton, *library_->rig(), man);
+  built.skeleton = skeleton->get_instance_id();
+  built.size = man.size;
+  std::memcpy(built.stretch, man.stretch, sizeof man.stretch);
+}
+
 void PesMatch::pose(int index, Skeleton3D* skeleton, double alpha) const {
   if (!man_present(index) || !skeleton || skeleton->get_bone_count() < pes::kMatchJoints) return;
+  GiveBuild(index, skeleton);
   const pesrig::LocalPose& to = posesNow_[size_t(index)];
   const pesrig::LocalPose& from = Continuous(index) ? posesBefore_[size_t(index)] : to;
   for (int j = 0; j < pes::kMatchJoints; ++j) {

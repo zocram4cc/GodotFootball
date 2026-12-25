@@ -18,6 +18,10 @@ struct MatchMan {
   // Model space, before the heading: each joint's position, and its rotation (x, y, z, w) in PES's bone frame (pesrig::LocalPose).
   float joint[kMatchJoints][3] = {};
   float rotation[kMatchJoints][4] = {};
+  // How PES builds him (docs/re/pes-re-physique.md): his whole size, and how far each bone is stretched along its own axes (x along the bone).
+  // size 0: not known, the standard body.
+  float size = 0;
+  float stretch[kMatchJoints][3] = {};
 };
 
 // What PES's screens at a pause, at half-time and after the match say of it (match_report.hpp), out of PES's own record.
