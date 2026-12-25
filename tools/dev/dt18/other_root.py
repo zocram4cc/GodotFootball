@@ -13,8 +13,12 @@ FOLDER = 'common/match/constant/'
 def unpack(raw): return zlib.decompress(raw[16:]) if raw[3:8] == b'WESYS' else raw
 def pack(flat, like):
     if like[3:8] != b'WESYS': return flat
-    z = min((zlib.compress(flat, k) for k in (6, 7, 8, 9)), key=len)
-    if len(z) > len(like) - 16: raise SystemExit('the changed table does not fit: %d > %d bytes' % (len(z), len(like) - 16))
+    def press(*how): c = zlib.compressobj(*how); return c.compress(flat) + c.flush()
+    room, z = len(like) - 16, None
+    for how in ((level, zlib.DEFLATED, 15, mem, way) for mem in (8, 9, 7, 6, 5, 4, 3, 2, 1) for way in (0, 1) for level in (9, 8, 7, 6)):
+        c = press(*how); z = c if z is None or len(c) < len(z) else z
+        if len(z) <= room: break
+    else: raise SystemExit('the changed table does not fit: %d > %d bytes' % (len(z), room))
     return like[:8] + struct.pack('<II', len(z), len(flat)) + z.ljust(len(like) - 16, b'\0')
 def table(flat):
     n, t = struct.unpack_from('<II', flat); out = {}

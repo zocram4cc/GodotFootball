@@ -116,7 +116,7 @@ readers has been read; an object without a page is not explained, whatever the s
 
 | object | fields | with a reader | live | no effect | no reader | not explained yet | page | older docs |
 |---|---|---|---|---|---|---|---|---|
-| basePosition | 220 | 120 | 119 | 1 | 100 | 0 | [basePosition](basePosition.md) | [constant-team](../re/pes-re-constant-team.md), [defence-leftovers](../re/pes-re-defence-leftovers.md), [defensive-shape-port](../re/pes-re-defensive-shape-port.md), [defensive-shape](../re/pes-re-defensive-shape.md) |
+| basePosition | 220 | 121 | 119 | 1 | 100 | 0 | [basePosition](basePosition.md) | [constant-team](../re/pes-re-constant-team.md), [defence-leftovers](../re/pes-re-defence-leftovers.md), [defensive-shape-port](../re/pes-re-defensive-shape-port.md), [defensive-shape](../re/pes-re-defensive-shape.md) |
 | centeringGet | 1 | 0 | 0 | 0 | 1 | 0 | [centeringGet](centeringGet.md) | [constant-team](../re/pes-re-constant-team.md) |
 | combination | 11 (57 values) | 0 | 0 | 0 | 11 | 0 | [combination](combination.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [team-plans](../re/pes-re-team-plans.md) |
 | defence | 36 | 1 | 1 | 0 | 35 | 0 | [defence](defence.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
@@ -202,6 +202,10 @@ all the same, and then from a folder whose fields hold nonsense (`tools/dev/dt18
 | `shoot.normalShootGageMax` 70, as a control | another match from picture 5,064 on, 1:0 instead of 0:0 |
 
 What this cannot show: a table that is used only at loading, in the menus or in a case that did not come up in that match. `injury.o` needs a match with an injury, which is still to be played.
+
+**Two faults of the search, found by running.** It lost its arguments in functions with a very large stack frame (ten fields of `throughpass`), and it lost what lies behind a pointer when a function ends in a jump to another
+(`basePosition.mfLineScore_adjustMax`). Both are mended. After the second one 13,342 more fields of `ball`, `cameraInplay`, `basePosition`, `ballplayer` and six smaller objects are being put to the same proof; until its result stands here,
+"no reader found" for those rests on the search and on the first 28 seconds of the match only.
 
 A search that finds a reader is not yet an explanation, so the calculation was then read function by function, with the
 decompiler, and checked in the machine code where the decompiler had to guess.

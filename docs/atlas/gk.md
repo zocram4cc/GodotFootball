@@ -115,7 +115,7 @@ length = throwRangeNormalMin + (Max - throwRangeNormalMin) * gauge       Max = t
 | `anime.blockFarAdjustAngleLimit` | f32, degrees | +0x40 | +0x8 | live | `140771730` | Turn allowed to a block. For all blocks, near ones too. Higher: reaches more, looks more turned. |
 | `anime.blockNearAdjustAngleLimit` | f32, degrees | +0x44 | +0xc | no reader found | - | No reader found. Near blocks use `blockFar...`. |
 | `anime.catchAdjustAngleLimit` | f32, degrees | +0x48 | +0x10 | live | `140771A80` | Turn allowed to a catch. |
-| `anime.catchHandSideElapsedTime` | f32, s | +0x4c | +0x14 | not explained yet | `140771CA0` | Read by `140771CA0`, which says yes for a certain reach while less than this time has passed. We have not found who asks it. |
+| `anime.catchHandSideElapsedTime` | f32, s | +0x4c | +0x14 | read, result unused | `140771CA0` | The function that reads it, `140771CA0`, says yes to certain catches while less than this time has passed. It is entry +0x148 in the table of the catch class; its neighbours are called from the keeper's code, this one nowhere we found. |
 | `anime.catchHoldBallSpeed` | f32, km/h | +0x50 | +0x18 | live | `140771C50` | From this speed on a close ball is taken to the body. Higher: more catches with the hands only. It does not decide whether he holds it. |
 | `anime.collapsingBallSpeed` | f32, km/h | +0x54 | +0x1c | live | `140750B50` | Slower balls may always be dropped on. Higher: he drops on more of them, however late. |
 | `anime.collapsingElapsedTime` | f32, s | +0x58 | +0x20 | live | `140586A10`, `140750B50` | Time after the kick in which he can still drop on a faster ball, and two thirds of it the time before which he handles nothing. Higher: more drops on close shots, but slower hands. |

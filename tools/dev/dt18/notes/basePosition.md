@@ -12,7 +12,7 @@
 
 **Traps**
 
-- **100 of its 220 values have no reader**, among them famous ones: `pressRate`, `slide...`, `transition...`, all `gks...` for the short goal kick except `gksWidthZ`, `attackLevel...`, `adjustXFromAttackAwareness3/4`, `dfUserPositionAdjust...`, `coverRateZ`,
+- **99 of its 220 values have no reader**, among them famous ones: `pressRate`, `slide...`, `transition...`, all `gks...` for the short goal kick except `gksWidthZ`, `attackLevel...`, `adjustXFromAttackAwareness3/4`, `dfUserPositionAdjust...`, `coverRateZ`,
   `sideBackPushUpRate`, `freekickAttack...`, `cornerKickOffencePlayerNumber`, `wideRate`.
 - `marginPredictionFrameAdjust` is multiplied by 0 in the exe (`1405BD85B`).
 - The numbers of the type `u32` like `sideClose`, `pushUpSideBack`, `slowDownPassFrame`, `adjustMoveEnemySide` are **switches**: 0 is off, everything above is on. 3 does not do more than 1.
@@ -34,6 +34,7 @@ a  = Frontline Pressure:  adjustDefenceLine_ForeCheck - 10 * (Defensive Line - 1
 line = from -35 to -5 as the ball goes from lo to hi      (Gegenpress: the deep end is 5 m higher)
 line = at most ball + marginTargetLineX * k               (k from the exe if keepDfTargetLineX is on, else 1)
 line = between -47 and 0
+then up by   depth between midfield and back line / adjustDiv * k          k = 1 while the "line score" is mfLineScore_adjustMax or less, 0 at 200        1405EFBD0
 ```
 
 In words: a **lower** `hi` and `lo` make the line come up **earlier**. All four `adjustDefenceLine...` work this way round: more negative means a higher line.
@@ -156,7 +157,7 @@ adjustDefenceLine_Retreat | live | m | The same for All-out Defence.
 adjustDefenceLine_strategy_defensive | live | m | Taken off the limits at low attack levels.
 adjustDefenceLine_strategy_levelup | live | m | Added to the limits in one state of the team. More negative: higher line.
 adjustDfLineWidth_GoalKick | live | m | Taken off half the width at a goal kick.
-adjustDiv | live | number | Divides the depth of midfield to back line in the choice of who belongs to which line. Higher: men are counted to the back line sooner.
+adjustDiv | live | number | Divides the depth between midfield and back line: by the result the back line moves up (`1405EFBD0`), and men are counted to it (`1405CF310`). Higher: less of both.
 adjustFrontOF | live | m | Attacking: where the ball must be for the forwards to be fully up. More negative: sooner.
 adjustGapDfLineAction | live | switch | The two centre backs keep to one line: the one who is behind the other comes up, the one in front drops (`140950B10`, `140950890`).
 adjustGapDfLine | live | switch | The same by a change of pace, from 3 m of gap (`140950E20`). It also works at one place where the switch is not asked for.
@@ -239,6 +240,7 @@ matchUpContinueRate | live | percent | The same for the midfield.
 maxCloseXRate_FreeKick | live | percent | How much the team closes up along at a free kick.
 mfAdjustMaxRateX | live | share | How far the midfield's rear edge drops with the ball wide. 1 and more: as far as `minDistMF_DF` allows.
 mfGroupRate | live | share | How much of the formation's depth within the midfield is kept. 0: flat.
+mfLineScore_adjustMax | live | score | Up to this line score the back line moves up in full. What the score measures was not worked out (`1405F80C0`). Higher: more often.
 mfLineRate | live | share | With the ball: place of the midfield. 0: on the back line.
 minDistMF_DF_stratagy_defensive | live | m | Least distance to the back line at low attack levels.
 minDistMF_DF | live | m | Least distance of midfield and back line.

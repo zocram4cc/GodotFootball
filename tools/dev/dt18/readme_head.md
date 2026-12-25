@@ -78,5 +78,9 @@ all the same, and then from a folder whose fields hold nonsense (`tools/dev/dt18
 
 What this cannot show: a table that is used only at loading, in the menus or in a case that did not come up in that match. `injury.o` needs a match with an injury, which is still to be played.
 
+**Two faults of the search, found by running.** It lost its arguments in functions with a very large stack frame (ten fields of `throughpass`), and it lost what lies behind a pointer when a function ends in a jump to another
+(`basePosition.mfLineScore_adjustMax`). Both are mended. After the second one 13,342 more fields of `ball`, `cameraInplay`, `basePosition`, `ballplayer` and six smaller objects are being put to the same proof; until its result stands here,
+"no reader found" for those rests on the search and on the first 28 seconds of the match only.
+
 A search that finds a reader is not yet an explanation, so the calculation was then read function by function, with the
 decompiler, and checked in the machine code where the decompiler had to guess.
