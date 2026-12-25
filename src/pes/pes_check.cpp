@@ -136,8 +136,8 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
 
   for (int r : kKeptGpr)
     if (s.gpr[r] != their_registers.gpr[r]) differ("register", r, their_registers.gpr[r], s.gpr[r]);
-  if (answer_bytes == kAnswersFloat && uint32_t(s.xmm[0][0]) != uint32_t(their_registers.xmm[0][0]))
-    differ("answer", 0, uint32_t(their_registers.xmm[0][0]), uint32_t(s.xmm[0][0]));
+  if (const uint32_t theirs_f = uint32_t(their_registers.xmm[0][0]), ours_f = uint32_t(s.xmm[0][0]); answer_bytes == kAnswersAFloat && theirs_f != ours_f)
+    differ("answer, a float", 0, theirs_f, ours_f);
   if (const uint64_t mask = answer_bytes > 0 ? ~uint64_t{0} >> (64 - 8 * answer_bytes) : 0; (s.gpr[0] ^ their_registers.gpr[0]) & mask)
     differ("answer", 0, their_registers.gpr[0] & mask, s.gpr[0] & mask);
   for (int x = kKeptXmmFrom; x < 16; ++x)
