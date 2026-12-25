@@ -23,8 +23,8 @@ would change the match. So the comparison was made with an addition to `pes_chec
 4. PES calls some of these a few times a match only. They are looked at besides, at every 150th run of the step list.
 
 Compared this way: stretches after a goal, before a kick-off, in play and before a goal, 0 differences in all of them. Played with and without the
-modules, the frames are the same byte for byte: a whole match with extra time and a shoot-out (25,027 frames, 0:0), 19,187 frames up to the end of another
-shoot-out (3:3), 2,839 frames with a goal, 4,681 before a kick-off.
+modules, the frames are the same byte for byte: a whole match with extra time and a shoot-out (25,027 frames, 0:0), 19,187 frames of another
+shoot-out (after a 3:3), 2,839 frames with a goal, 4,681 before a kick-off.
 
 Things that cost time:
 
