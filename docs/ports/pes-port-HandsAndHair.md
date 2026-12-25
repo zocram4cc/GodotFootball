@@ -70,3 +70,19 @@ The green man of the walk-out (72111) is right: the pale mask is painted on his 
 the mask; coverage 1 - (1 - a)(1 - F)^2, premultiplied; sun highlight cos^(2^(12 - 11 x roughness)). APPROX: the mirror is Godot's of the same probe, so
 `ReflectionIntensity`, the mask's colour and the desaturation are not followed. Glass2 differs only in the back face's normal in the part compared.
 Seen on a man given the packs for the test; nobody in the matches at hand wears one. Not drawn: `pes3DFW_GlassColor` of the stadiums.
+
+## 5. Cut-out edges (GuardedObjects)
+
+What PES does with the alpha of a surface, read from its shaders and from the flags of the meshes in 4,964 packs:
+
+| technique | PES | drawn before | now |
+|---|---|---|---|
+| lit (`fox3DDF_Blin` and its kin) with the test flag (0x80) | drops a pixel where alpha < `t15.w x cb0[0].w`, t15 being a tile of 8 x 8 pixels of the screen (C) | cut at 0.5: a hard line in the colour behind the transparent part, often white | against the tile |
+| `fox3DFW_ConstantSRGB_NDR_Solid` | drops alpha 0 and nothing else, writes colour x alpha and alpha (C); 1,007 of 1,008 meshes carry the blend flag (0x10) (C) | cut at 0.5 | blended |
+| the other unlit ones | never drop a pixel, write colour x alpha (C) | blended | the same |
+
+- **The tile itself was not read.** No name in the program leads to it. It varies: the unlit shaders add `t15.w / 128` as noise (C). We take the values of PES's one 8 x 8 dither
+  file, `gr_dither_nrt_32b` (Bayer; it belongs to the sky effects) and the factor 1 (INF). A picture of the running PES agrees: half transparent rings are exact checkerboards.
+- **The white rim is PES's too:** the referee's ring in that picture has it, broken up by the tile. It is the colour of the texture behind its transparent part.
+- **Smoothing:** in that picture the dark squares are half mixed with the light ones. PES ends its frame with FXAA or a TAA of its own (`pes-re-lighting.md`, the chain after the
+  tonemap); which one ran there is not known. Godot's FXAA gives that picture, its TAA smears the ring.
