@@ -236,7 +236,7 @@ func _show_bench(side: Dictionary) -> void:
 			_menu.play(_part("bench", i, "plate"), "position_" + POSITION_LABELS[own])
 		_menu.set_text(_part("bench", i, "Position"), "overall", rating(man, rated_at if rated_at >= 0 else own), Page.CENTRE, BENCH_RATING_SCALE, Page.MATCH_BOLD, "", _colours[Page.DARK])
 	_menu.play(_film + "/bench", "separator_off")
-	_menu.set_text(_film + "/bench", "text_0", _lists.text(TEXT_CHANGES), Page.RIGHT, 1.0, Page.PES, "", _colours[Page.DARK])
+	_menu.set_text(_film + "/bench", "text_0", "" if before_match else _lists.text(TEXT_CHANGES), Page.RIGHT, 1.0, Page.PES, "", _colours[Page.DARK])
 	_menu.set_text(_film + "/bench", "text_1", "" if before_match else _changes(side), Page.LEFT, 1.0, Page.PES, "", _colours[Page.DARK])
 
 func _show_styles(styles: PackedByteArray) -> void:

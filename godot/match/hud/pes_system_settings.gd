@@ -8,7 +8,6 @@ signal sounded(cue: String)
 const List := preload("res://match/hud/pes_setting_list.gd")
 const FILE := "user://settings.cfg"
 const SECTION := "settings"
-const LAYER := 96  # above the page it was opened from
 
 # PES's texts, by number.
 const TEXT_TITLE := 0x3A2000D
@@ -92,7 +91,7 @@ func setup(library: PesLibrary, scene: Node) -> Error:
 	var err := _list.setup(library)
 	if err == OK:
 		err = _lists.open(library)
-	_list.layer = LAYER
+	_list.layer = List.UPPER_LAYER
 	_list.changed.connect(_change)
 	_list.taken.connect(func(row: Dictionary) -> void: _open_page(row["page"]))
 	_list.left.connect(_go_back)

@@ -6,6 +6,7 @@ extends CanvasLayer
 signal sounded(cue: String)  # one of PES's menu sounds
 
 const LAYER := 95  # above the match's curtain
+const UPPER_LAYER := 96  # above the page it was opened from
 const STAGE := Vector2(1920, 1080)
 const FILM_HZ := 60.0
 const PES := 0        # PES's numbers of its fonts
