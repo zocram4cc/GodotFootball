@@ -77,7 +77,7 @@ int WhoScored(const Situation& at, const Touch& last) {
       if (at.touches[i].man == man) return WasAMatesShot(at.touches, i) ? i + 1 : goal;
     return goal;
   }
-  if (IsOwnGoal(at, man)) return goal;
+  if (touch().has_left || IsOwnGoal(at, man)) return goal;
   for (int i = 1; i < kLookedAt; ++i)
     if (at.touches[i].by_a_man && at.touches[i].man.side != man.side) return WasAMatesShot(at.touches, i) ? i + 1 : i;
   return goal;

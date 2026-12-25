@@ -39,14 +39,13 @@ The last man to touch the ball, except:
 - **A shot that hits a mate and goes in** is the shooter's goal, not the mate's.
 - **The ball goes in off a defender.** If he played it himself (a pass, a clearance, a bad control), it is his own goal. If it only struck him, PES
   asks where the ball was going before: on its way into the goal, or up to 2 m beside the post, it is the opponent's goal. Going wider than
-  that, or away from the goal, it is an own goal. The goal then goes to the last opponent to touch it, or, if that one was only struck, to the mate who shot.
+  that, or away from the goal, it is an own goal. So it is when he has left the pitch since. The goal then goes to the last opponent to touch it, or, if that one was only struck, to the mate who shot.
 
 ## Proof
 
 `pes_match_check` ([developing](../../../docs/developing.md)) with a development harness (not in the repository) that puts random lists of touches into
-a running match's memory: 0 of 80,600 differ for either function, among them 11,657 assists, 8,492 goals taken from the defender and given to an
-opponent, and 4,632 given to an earlier touch of the same side. Every line here ran. Four stretches of play, 9,000 frames with two goals, are the same
-with PES's judge and with ours, byte for byte. Not the same: a man who left the pitch since he touched the ball. PES always gives him an own goal;
-here he is judged like the others. In play a restart lies between.
+a running match's memory: 0 of 95,400 differ for either function, among them 13,499 assists, 9,836 goals taken from the defender and given to an
+opponent, and 5,648 given to an earlier touch of the same side. Every line here ran. Four stretches of play, 9,000 frames with two goals, are the same
+with PES's judge and with ours, byte for byte.
 
 Evidence: [pes-re-duels-fouls](../../../docs/re/pes-re-duels-fouls.md), section 2.9.

@@ -26,6 +26,12 @@ bool MayWaveOn(const PendingFoul& foul) {
   return !foul.on_a_diver;
 }
 
+Asks WhatWavingOnTakes(Severity severity, bool is_penalty, bool is_booked, bool victim_is_down) {
+  if (is_penalty || severity == Severity::kRed) return Asks::kNever;
+  if (severity == Severity::kYellow) return is_booked ? Asks::kNever : Asks::kClearChance;
+  return victim_is_down ? Asks::kChance : Asks::kAnything;
+}
+
 LastBallEvent KindOfBallEvent(unsigned pes_number) {
   switch (pes_number) {
     case 1: case 2: case 3: case 4: case 6: return LastBallEvent::kPlayed;
