@@ -22,7 +22,7 @@ const TEXT_DATA := 0x3C002F
 const TEXT_DEFAULT := 0x6C0038
 const TEXT_OFF := 0x6C000B
 const TEXT_ON := 0x6C000A
-const COMPUTER_CHANGES := 3  # of the words 0 to 3 that of the plan's "automatic changes" with which PES changes hurt and tired men
+const TEXTS_CHANGES: Array[int] = [0x6C000B, 0x3D0080, 0x3D0081, 0x3D0082]  # how often the computer makes them; INF: which words PES takes
 
 var _plan: Object  # pes_game_plan.gd, which holds this
 
@@ -33,17 +33,24 @@ func players() -> Rows:
 	var page := Rows.new()
 	page.beside = PlanSide.Beside.NOTHING
 	page.phase = WITH_THE_BALL
+	page.middle = true
 	page.title = func() -> String: return _text(TEXT_PLAYERS)
 	page.rows = func() -> Array:
-		var rows := [{"label": _text(TEXT_CAPTAIN), "taken": func(place: int) -> void: _orders().captain(_plan.side, place)}]
+		var side: Dictionary = _orders().sides[_plan.side]
+		var rows := [{"label": _text(TEXT_CAPTAIN), "now": [side["captain"]], "taken": func(place: int) -> void: _orders().captain(_plan.side, place)}]
 		for kind in TEXTS_TAKERS.size():
-			rows.append({"label": _text(TEXTS_TAKERS[kind]), "taken": func(place: int) -> void: _orders().taker(_plan.side, kind, place)})
-		return rows + [{"label": _text(TEXT_JOINERS), "taken": _take_joiner, "many": true}]
+			rows.append({"label": _text(TEXTS_TAKERS[kind]), "now": [side["takers"][kind]], "taken": func(place: int) -> void: _orders().taker(_plan.side, kind, place)})
+		return rows + [{"label": _text(TEXT_JOINERS), "now": side["joiners"], "taken": _take_joiner, "many": true}]
+	# Those chosen now are framed.
+	page.on_row = func(row: Dictionary) -> void:
+		for place: int in row["now"]:
+			_plan.half().framed[place] = "selected"
 	page.taken.connect(func(row: Dictionary) -> void:
-		_plan.open_page(Men.pick(row["label"], WITH_THE_BALL, func(place: int) -> void:
+		_plan.open_page(Men.pick(row["label"], WITH_THE_BALL, false, func(place: int) -> void:
 			row["taken"].call(place)
+			row.merge(page.at_row_now(), true)
 			if not row.has("many"):
-				_plan.leave_page(false)), false))
+				_plan.leave_page(false), page.on_row.bind(row)), false))
 	return page
 
 # One who joins already stays back; a new one takes the first free place, or that of the last.
@@ -64,13 +71,13 @@ func support() -> Rows:
 		var side: Dictionary = _orders().sides[_plan.side]
 		var rows := TEXTS_AUTOMATIC.keys().map(func(what: String) -> Dictionary:
 			return {"label": _text(TEXTS_AUTOMATIC[what]), "options": [_text(TEXT_OFF), _text(TEXT_ON)], "at": int(side["auto_" + what]), "what": what})
-		rows.insert(1, {"label": _text(TEXT_AUTOMATIC_CHANGES), "options": [_text(TEXT_OFF), _text(TEXT_ON)], "at": int(side["auto_changes"] != 0)})
+		rows.insert(1, {"label": _text(TEXT_AUTOMATIC_CHANGES), "options": TEXTS_CHANGES.map(_text), "at": side["auto_changes"]})
 		return rows
 	page.changed.connect(func(row: Dictionary) -> void:
 		if row.has("what"):
 			_orders().automatic(_plan.side, row["what"], row["at"] == 1)
 		else:
-			_orders().automatic_changes(_plan.side, COMPUTER_CHANGES if row["at"] else 0))
+			_orders().automatic_changes(_plan.side, row["at"]))
 	return page
 
 func data() -> Rows:

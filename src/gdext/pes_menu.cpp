@@ -52,6 +52,7 @@ void PesMenu::_bind_methods() {
   ClassDB::bind_method(D_METHOD("hold_clip", "film", "clip", "in", "part"), &PesMenu::hold_clip);
   ClassDB::bind_method(D_METHOD("set_texture", "film", "clip", "texture", "in"), &PesMenu::set_texture, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("set_sheet", "film", "clip", "container", "in"), &PesMenu::set_sheet, DEFVAL(""));
+  ClassDB::bind_method(D_METHOD("space_lines", "film", "clip", "height"), &PesMenu::space_lines);
   ClassDB::bind_method(D_METHOD("roll_text", "film", "clip", "in"), &PesMenu::roll_text, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("text_width", "text", "font", "scale"), &PesMenu::text_width);
   ClassDB::bind_method(D_METHOD("box_of", "film", "clip", "in"), &PesMenu::box_of, DEFVAL(""));
@@ -171,6 +172,10 @@ double PesMenu::text_width(const String& text, int font, double scale) const {
 
 void PesMenu::roll_text(const String& film, const String& clip, const String& in) {
   if (const auto found = films_.find(FromGd(film)); found != films_.end()) found->second.rolling[KeyOf(in, clip)] = {String(), 0};
+}
+
+void PesMenu::space_lines(const String& film, const String& clip, double height) {
+  if (const auto found = films_.find(FromGd(film)); found != films_.end()) found->second.line_heights[FromGd(clip)] = height;
 }
 
 // PES's text node (0x140E48BF0, 0x140E49BB0) writes the text twice with five spaces between and moves it left until the second stands where the first
@@ -315,11 +320,13 @@ void PesMenu::DrawFilm(Pen& pen, const std::string& film, const Transform2D& at,
         else DrawText(pen.item, pen.stage * Transform2D(0, on_stage.position), on_stage.size, *text, letters);
         continue;
       }
+      const double* own_height = Entry(own.line_heights, d.path, d.path.size() - 1);
+      const double line_height = own_height ? *own_height : kLineHeight;
       for (int64_t i = 0; i < lines.size(); ++i) {  // a help text: from the top of its box, broken by who set it
         Text line = *text;
         line.text = lines[i];
-        const Vector2 corner = on_stage.position + Vector2(0, real_t(kFirstLine + kLineHeight * i));
-        DrawText(pen.item, pen.stage * Transform2D(0, corner), Size2(std::max<real_t>(on_stage.size.x, real_t(text_width(line.text, line.font, line.scale))), kLineHeight), line,
+        const Vector2 corner = on_stage.position + Vector2(0, real_t(kFirstLine + line_height * double(i)));
+        DrawText(pen.item, pen.stage * Transform2D(0, corner), Size2(std::max<real_t>(on_stage.size.x, real_t(text_width(line.text, line.font, line.scale))), real_t(line_height)), line,
                  letters);
       }
     }

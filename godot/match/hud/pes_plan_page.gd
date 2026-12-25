@@ -5,6 +5,7 @@ const Page := preload("res://match/hud/pes_menu_page.gd")
 const PlanSide := preload("res://match/hud/pes_plan_side.gd")
 const Orders := preload("res://match/hud/pes_plan_orders.gd")
 
+var any_phase := false  # shows whichever phase of a fluid formation is turned to
 var plan: Object  # pes_game_plan.gd
 
 ## Which film stands below the pitch (pes_game_plan.gd, BELOW); none: "".
@@ -22,9 +23,6 @@ func confirm() -> void:
 
 ## False: nothing of its own to leave, so the page is left.
 func back() -> bool:
-	return false
-
-func press(_key: Key) -> bool:
 	return false
 
 func point(_at: Vector2) -> void:

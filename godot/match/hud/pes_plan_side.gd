@@ -20,6 +20,9 @@ const POSITION_LABELS: Array[String] = ["GK", "CB", "LSB", "RSB", "DMF", "CMF", 
 const AREA := Rect2(40.5, 66, 399, 438)
 const KEEPER := Vector2(239, 537)
 const MIDDLE := Vector2(162, 0)  # from "locatorUpperPlateGameFieldLeft" to "...Center"
+# Of a square around a man: "gmPlanSquareCursor" in gmPlanMainChoicePlayerSetting, "gmPlanSquareCursorMini" in ...Substitution.
+const FRAME_PLACE := Vector2(-37.5, -84)
+const SMALL_FRAME_PLACE := Vector2(4, 0)
 const NEAREST := 4.0
 const FARTHEST := 47.0
 const LEFTMOST := 5.0
@@ -52,6 +55,8 @@ var _menu: PesMenu
 var _lists: PesMatchLists
 var _colours: Array[Color]
 var _film: String
+var rated_at := -1  # a position at which every man's rating is shown; -1: his own
+var framed := {}  # by place: the colour of the square around him ("selected", "changeable")
 
 func _init(menu: PesMenu, lists: PesMatchLists, colours: Array[Color], film: String) -> void:
 	_menu = menu
@@ -75,10 +80,14 @@ func add(host: String, clip: String) -> Error:
 	for i in ON_PITCH:
 		_add_man(_film + "/pitch", i, "Pitch")
 		_menu.add_film_in(_film + "/pitch", "gmPlanPartsName_%d" % i, "player_%d" % i, _part("pitch", i, "captain"), PLAN, "gmPlanPartsCaptain", false)
+		_menu.add_film_in(_film + "/pitch", "gmPlanPartsName_%d" % i, "player_%d" % i, _part("pitch", i, "frame"), PLAN, "gmPlanSquareCursor", false)
+		_menu.move_clip(_part("pitch", i, "frame"), "main", FRAME_PLACE)
 		_menu.add_film_in(_part("pitch", i, "Position"), "cmnIconPositionGmPlan", "", _part("pitch", i, "plate"), POSITION_PLATES, "cmnIconPositionGmPlanPitch", false)
 	for i in BENCH:
 		_add_man(_film + "/bench", i, "Sub")
 		_menu.add_film_in(_part("bench", i, "Position"), "cmnIconPositionGmPlan", "", _part("bench", i, "plate"), POSITIONS_SMALL, "cmnIconPositionGmPlan", false)
+		_menu.add_film_in(_film + "/bench", "gmPlanPartsPosition_%d" % i, "player_%d" % i, _part("bench", i, "frame"), PLAN, "gmPlanSquareCursorMini", false)
+		_menu.move_clip(_part("bench", i, "frame"), "main", SMALL_FRAME_PLACE)
 	return OK
 
 func film() -> String:
@@ -102,9 +111,9 @@ func show_heading(team: int, name: String, title: String, small: bool) -> void:
 	_menu.set_text(_film, "titleHeadlineText", title, Page.LEFT, TITLE_SCALE, Page.MATCH_BOLD, "", _colours[Page.WHITE])
 
 ## middle: the pitch stands in the middle, alone.
-func show_plan(side: Dictionary, phase: int, beside: Beside, worked_on: bool, middle: bool) -> void:
+func show_plan(side: Dictionary, phase: int, beside: Beside, worked_on: bool, middle := false, instead := {}) -> void:
 	var preset: Dictionary = side["presets"][side["plan"]]
-	var formation: Dictionary = preset["phases"][phase]
+	var formation: Dictionary = instead if instead else preset["phases"][phase]
 	var men: Array = side["men"]
 	for i in ON_PITCH:
 		_menu.show_film(_part("pitch", i, "Name"), i < men.size())
@@ -115,7 +124,13 @@ func show_plan(side: Dictionary, phase: int, beside: Beside, worked_on: bool, mi
 	_menu.set_text(_film + "/formation", "formation", name_of(formation["position"]), Page.LEFT, FORMATION_SCALE, Page.MATCH_BOLD, "", _colours[Page.WHITE])
 	_menu.show_film(_film + "/phase", worked_on)
 	_menu.set_text(_film + "/phase", "tacticsNameText", _lists.text(TEXTS_PHASES[phase]), Page.LEFT, BENCH_NAME_SCALE, Page.PES, "", _colours[Page.DARK])
-	_menu.play(_film + "/phase", "pageIcon_%d" % phase if preset["fluid"] else "pageIcon_none")
+	_menu.play(_film + "/phase", "pageIcon_%d" % phase if preset["fluid"] and not middle else "pageIcon_none")
+	_menu.play(_film + "/pitch", "multiFormationIcon_%d" % phase if preset["fluid"] else "multiFormationIcon_off")  # the edges of the others behind it
+	for i in ON_PITCH + BENCH:
+		var frame := _part("pitch" if i < ON_PITCH else "bench", i % ON_PITCH if i < ON_PITCH else i - ON_PITCH, "frame")
+		_menu.show_film(frame, framed.has(i))
+		if framed.has(i):
+			_menu.play(frame, framed[i])
 	_menu.show_film(_film + "/bench", beside == Beside.BENCH)
 	_menu.show_film(_film + "/styles", beside == Beside.STYLES)
 	var to_middle := MIDDLE if middle else Vector2.ZERO
@@ -134,7 +149,7 @@ func _show_man(man: Dictionary, i: int, formation: Dictionary) -> void:
 	var position: int = formation["position"][i]
 	var plate := _part("pitch", i, "plate")
 	_menu.play(plate, "position_" + POSITION_LABELS[position])
-	_menu.set_text(plate, "overall", rating(man, position), Page.RIGHT, PITCH_RATING_SCALE, Page.MATCH_BOLD, "", _colours[Page.WHITE])
+	_menu.set_text(plate, "overall", rating(man, rated_at if rated_at >= 0 else position), Page.RIGHT, PITCH_RATING_SCALE, Page.MATCH_BOLD, "", _colours[Page.WHITE])
 
 func _show_bench(side: Dictionary) -> void:
 	var men: Array = side["men"]
@@ -150,7 +165,7 @@ func _show_bench(side: Dictionary) -> void:
 		_menu.show_film(_part("bench", i, "plate"), own >= 0)
 		if own >= 0:
 			_menu.play(_part("bench", i, "plate"), "position_" + POSITION_LABELS[own])
-		_menu.set_text(_part("bench", i, "Position"), "overall", rating(man, own), Page.CENTRE, BENCH_RATING_SCALE, Page.MATCH_BOLD, "", _colours[Page.DARK])
+		_menu.set_text(_part("bench", i, "Position"), "overall", rating(man, rated_at if rated_at >= 0 else own), Page.CENTRE, BENCH_RATING_SCALE, Page.MATCH_BOLD, "", _colours[Page.DARK])
 	_menu.play(_film + "/bench", "separator_off")
 	_menu.set_text(_film + "/bench", "text_0", _lists.text(TEXT_CHANGES), Page.RIGHT, 1.0, Page.PES, "", _colours[Page.DARK])
 	_menu.set_text(_film + "/bench", "text_1", _changes(side), Page.LEFT, 1.0, Page.PES, "", _colours[Page.DARK])

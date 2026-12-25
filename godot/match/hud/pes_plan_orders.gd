@@ -50,6 +50,11 @@ func swap(side: int, one: int, other: int) -> bool:
 	_order(side, "%s #%d #%d" % ["change" if bench >= ON_PITCH else "swap", on, bench])
 	return true
 
+## One of PES's formations, by its number in PES's list from 0; shape: its positions and places.
+func formation(side: int, phase: int, which: int, shape: Dictionary) -> void:
+	preset(side)["phases"][phase] = shape.duplicate(true)
+	_order(side, "%s formation %d %s" % [_in(side), which + 1, PHASES[phase]])
+
 func place(side: int, at: int, phase: int, position: int, depth: int, width: int) -> void:
 	var formation: Dictionary = preset(side)["phases"][phase]
 	for value: Array in [["position", position], ["depth", depth], ["width", width]]:

@@ -21,6 +21,7 @@ class PesMenu : public PesHud {
   Error add_film_in(const String& host, const String& clip, const String& in, const String& film, const String& container, const String& movie, bool stretched);
   // A text that rolls through its clip when it is much wider, cut at its edges. Told again, or with another text, it begins anew.
   void roll_text(const String& film, const String& clip, const String& in = "");
+  void space_lines(const String& film, const String& clip, double height);  // of a text of several lines; else as in a help box
   void show_film(const String& film, bool shown);  // with the films in it
   // A page comes ("frameIn", "returnIn") or goes ("frameOut", "returnOut") as PES moves its pages: by cmnFrameAnime. Gone, it is not shown.
   void turn_film(const String& film, const String& motion);
@@ -47,6 +48,7 @@ class PesMenu : public PesHud {
     Size2 size;  // the movie's
     std::map<std::string, Shift> moved;  // clips
     std::map<std::string, Roll> rolling;  // texts, by their clips
+    std::map<std::string, double> line_heights;
     std::unique_ptr<pes::afp::Player> motion;
     std::string part;  // the clip of cmnFrameAnime that moves it
     Vector2 off;       // where that has it now, from its place
