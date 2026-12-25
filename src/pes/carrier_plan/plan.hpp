@@ -28,19 +28,17 @@ struct Carrier {
   Gifts now;     // as he plays at the moment
   Gifts listed;  // as in the team's list. PES asks some of its questions of the one, some of the other
   Abilities can;
-  int instruction_dribble = 0, instruction_pass = 0;  // INF
-  int role = 0;                                       // INF
+  // What PES makes of his abilities and skills when it loads the match (0x141513A50): 0, 1 good, 2 best.
+  int dribbling_grade = 0, long_pass_grade = 0;
+  bool long_build_up = false;  // the team's setting Build Up is Long Pass
 };
 
 // The goal as he sees it.
 struct GoalView {
   float distance = 0, angle = 0;
-  int sector = 0;   // 0 straight in front, 1 and 2 to either side, 3 out wide
-  int depth = 0;    // 0 close, 1 in shooting range, more farther
-  bool any_sector = false;  // INF
-  bool InRange() const { return distance >= 0 && depth <= 1 && (any_sector || sector < 3); }
-  bool Close() const { return distance >= 0 && depth <= 0 && (any_sector || sector < 3); }
-  bool InFront() const { return distance >= 0 && sector == 0 && (any_sector || depth < 3); }
+  int sector = 0;  // 0 straight in front, 1 and 2 to either side, 3 out wide
+  bool in_range = false, close = false, in_front = false;
+  bool beside_the_goal = false;  // so near that he could cut it back
 };
 
 struct Situation {
@@ -56,7 +54,7 @@ int BreakthroughChance(const Carrier& he, const Numbers& n = kPes);
 int MiddleShotChance(const Carrier& he, const Situation& at, const Numbers& n = kPes);
 int CurveShotChance(const Carrier& he, const Numbers& n = kPes);
 int CrossChance(const Carrier& he, const Numbers& n = kPes);
-int LongChance(const Carrier& he, int pressed, const Numbers& n = kPes);
+int LongChance(const Carrier& he, int room, const Numbers& n = kPes);
 
 bool MayBreakThrough(const Situation& at, const Numbers& n = kPes);
 bool MayLookForTheShot(const Situation& at, bool shot_is_blocked, const Numbers& n = kPes);

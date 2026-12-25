@@ -394,6 +394,21 @@ is a deterministic function of `ctx4+0x18` (INF: a carrier clock), the roll is r
 **By hand and proven: [src/pes/carrier_plan](../../src/pes/carrier_plan/README.md).** For the cross the row above leaves out that `BallPlayer+0x58 == 0`
 also gives the base of 50.
 
+**What `BallPlayer+0x54..+0x70` are (CONFIRMED at the writer `0x14063C9F0`, which fills `BallPlayer+0x1C..`; checked on made-up players, 0 of 35,800
+differ for each field).** `+0x54/+0x58/+0x5C` = the team's settings 0 Attacking Style, 1 Build Up (0 long passes, 1 short), 2 Attacking Area
+([pes-re-tactics](pes-re-tactics.md), section 2; `0x140A62180`). `+0x68/+0x6C/+0x70` = three grades 0..2 of the player, no instructions:
+`rec+0xDC+4k`, set by `0x1408C7780` from `0x141513A50(player record, k)` when the match is loaded (`0x141FE3830`).
+
+| k | value | grade 1 from | grade 2 from |
+|---|---|---|---|
+| 0 dribbling | mean(fields 17, 33, 37) rounded; -2 if field 17 or 33 < 82; +1 each for skill fields 67, 68, 69, 99, 104, 105, at most +3 | 83 | 88 |
+| 1 short pass | Low Pass (field 21); +3 Through Passing, +2 One-touch Pass, +1 No Look Pass | 83; 82 at positions 0..3 and 9..12 | 88 |
+| 2 long pass | Lofted Pass (field 22); +2 Weighted Pass, +2 Pinpoint Crossing, +1 Low Lofted Pass | 83; 82 at positions 0, 1 and 9..12 | 88 |
+
+**Pressure class** (`entry+0x10`, read at the writer `0x14069A500`): 0 an opponent in the inner ring, 1 in the second, 2 in the third, 3 free. So the long
+ball's 30/60/80 is the other way round than "engagement" suggests: 80 when he is free. **The choice (section 3) and the shot (section 4) are by hand too:**
+[carrier_choice](../../src/pes/carrier_choice/README.md), [carrier_shot](../../src/pes/carrier_shot/README.md).
+
 The plan id then selects which pass units are listed (§3) and gives Dribble its preferred
 direction and weight (§5.4). Live (2,454 snapshots): plans 0 (80 %), 4 (17 %), 6, 1 seen.
 
@@ -739,7 +754,7 @@ the player-stat read-back of `g(LowPass)` per player was not completed.
    `0x142130ee0`: when MOVE_STOP_FRONT/GOAL (shield) is answered.
 3. **Plan targets**: slot 7 of each image unit (`+0xCC`) and `0x14211c380` (desired angle);
    ShotPassFromGoal start `0x14211a030`; end conditions (slot 3).
-4. **Unknown fields**: `BallPlayer+0x58/+0x64/+0x68/+0x70` (INF team instructions / foot),
+4. **Unknown fields**: `BallPlayer+0x64` (INF foot; +0x54..+0x5C and +0x68..+0x70 are known, section 4.4),
    `+0x8C` (INF possession frames), `+0xB4`, `ctx4+0x18` (plan-roll seed),
    `ctx4+0x6D/+0x6E/+0x6F`, image state `+0x32B0+8` (0..4, `0x1421197b0`), the
    frame-random byte `*(ctx+0x360)+4`, team floats `+0x2470C`, `+0x228D4`, `+0x2482C`.

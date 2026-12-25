@@ -19,11 +19,11 @@ same draw, so a match can be repeated. An ability counts from 70 on and gives it
 
 | plan | when | chance |
 |---|---|---|
-| Breakthrough | the attack is near the box, he faces the goal | 70 with Double Touch, 20 with Speeding Bullet, Incisive Run or Mazing Run. **The 20 replaces the 70.** Dribbling, speed and physical contact up to 15 each; 70 at most |
+| Breakthrough | the attack is near the box, he faces the goal | 40 as a good dribbler (see below). Else 70 as one of the best or with Double Touch, but **20 with Speeding Bullet, Incisive Run or Mazing Run: it replaces the 70.** Dribbling, speed and physical contact up to 15 each; 70 at most |
 | Middle shot | in shooting range, before the attack is near the box, the shot is free | 70 as Long Ranger or with one of four shooting skills; 40 more at stage 2 of the attack; kicking power and finishing up to 15 each; 5 to 80 |
 | Curled shot | near the box, on the side that suits his foot | 30 for Incisive Run, 30 for the Long-range Curler skill; the same two abilities up to 10 each; 5 to 70. Without either he never does it |
-| Cross | the ball is in a crossing zone | 50 as Cross Specialist, with Early Cross or Pinpoint Crossing; kicking power and finishing (not a crossing ability) up to 20 each; 40 to 80. Who is no crosser waits 5 to 10 seconds unless he is out wide |
-| Long ball | he is pressed, not up front yet, and has a mate for it | 30, 60 or 80 by how hard he is pressed; 50 each for Long Ball Expert, Weighted Pass, Low Lofted Pass; lofted pass up to 10. No upper limit |
+| Cross | the ball is in a crossing zone | 70 or 50 as one of the best or a good long passer; else 50 as Cross Specialist, with Early Cross or Pinpoint Crossing, or if the team builds up with long passes; kicking power and finishing (not a crossing ability) up to 20 each; 40 to 80. Who is no crosser waits 5 to 10 seconds unless he is out wide |
+| Long ball | not up front yet, no opponent right on him, and he has a mate for it | if the team builds up with long passes: 80 when he is free, 60 or 30 with an opponent near; 50 each for Long Ball Expert, Weighted Pass, Low Lofted Pass; 20 as a good long passer, 40 as one of the best. If it builds up with short ones: 10 each for the two skills. Lofted pass up to 10. No upper limit |
 | Through pass | he has a mate for it, 3 m or more in front of the box, not in range | no draw |
 | Change of sides | he has a mate for it, 5 m or more in front of the box; with the ball out wide the mate must stand on the other side | no draw |
 | One touch at the goal | a mate's pass comes to him in front of the goal, at 15 km/h or more | no draw |
@@ -31,11 +31,18 @@ same draw, so a match can be repeated. An ability counts from 70 on and gives it
 
 So the most a chance can gain from abilities is 45 points, and one playing style often weighs more than three abilities at 90.
 
-What the team's coach asks for can replace the base of the breakthrough and the cross, and adds to the long ball (INF: from the fields' places).
+**Good and best.** When it loads the match PES gives each man a grade for dribbling and one for long passes:
+
+| grade | made of | good from | best from |
+|---|---|---|---|
+| Dribbling | the mean of dribbling, speed and acceleration, 2 less if dribbling or speed is under 82; 1 for each of Scissors, Flip Flap, Marseille Turn, Sole Control, Double Touch, Cut Behind & Turn, 3 at most | 83 | 88 |
+| Long passes | lofted pass; 2 for Weighted Pass, 2 for Pinpoint Crossing, 1 for Low Lofted Pass | 83 (82 for goalkeepers, centre backs and forwards) | 88 |
+
+**The team's setting Build Up** counts in the long ball and the cross: with Long Pass everybody counts as a crosser, and crosses without waiting.
 
 ## Still translated
 
-Which mate a plan is for, the crossing zones, how hard he is pressed and the stage of the attack; and what he then does with the plan (which passes he
+Which mate a plan is for, the crossing zones, how near the opponents are and the stage of the attack; and what he then does with the plan (which passes he
 looks at, where he runs).
 
 ## Proof
