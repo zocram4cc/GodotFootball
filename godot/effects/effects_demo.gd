@@ -1,7 +1,7 @@
 extends Node3D
 ## Standalone effects scene (not wired into the match): the five static effect models of
 ## common_effect.fpk on a ground plane, and the placed entries of one effect_config.xml.
-## Args after `--`: --pes21-root DIR --stadium N [--weather 0/1/2] [--time-zone 0/1] [--focus NAME]
+## Args after `--`: --pes21-root DIR --stadium N [--weather 0/1/2] [--night 0/1] [--focus NAME]
 ##   weather as PesLighting takes it (0 fine, 1 rain, 2 snow); time zone 0 day, 1 night.
 ##   NAME is a model's basename (pitch_leaf, net_splash, ...): the camera moves close to it and
 ##   the other four models are hidden (a frame of that one effect).
@@ -24,14 +24,14 @@ var screen: CanvasLayer
 func _ready() -> void:
 	var args := _parse_args(OS.get_cmdline_user_args())
 	if not args.has("pes21-root") or not args.has("stadium"):
-		push_error("usage: -- --pes21-root DIR --stadium N [--weather 0/1/2] [--time-zone 0/1] [--focus NAME]")
+		push_error("usage: -- --pes21-root DIR --stadium N [--weather 0/1/2] [--night 0/1] [--focus NAME]")
 		get_tree().quit(2)
 		return
 	var library := PesLibrary.new()
 	if library.open(args["pes21-root"]) != OK:
 		get_tree().quit(1)
 		return
-	var report: Dictionary = PesEffects.placement(library, int(args["stadium"]), int(args.get("weather", 0)), int(args.get("time-zone", 0)))
+	var report: Dictionary = PesEffects.placement(library, int(args["stadium"]), int(args.get("weather", 0)), int(args.get("night", 0)))
 	if report.is_empty():
 		get_tree().quit(1)
 		return
