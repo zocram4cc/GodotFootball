@@ -1,0 +1,127 @@
+# tackle.o (constant_player.bin)
+
+**What it governs.** The standing tackle and the shoulder charge: when a defender without help dares one, from which side of the carrier it may start,
+how far its motion may bend and slide towards the ball, and whether the tackler foresees the carrier's next touch.
+
+**The strongest knobs**
+
+1. `check_SaftyRate_Last_Line` and `check_SaftyRate_No_Cover`: whether a defender with nobody behind him tackles at all.
+2. `forecastHitRate`: whether he aims at the ball where it is, or where the carrier is about to push it.
+3. `anime.pressTackleEnableAngleIdle` and `...Move`: from how far behind the carrier a tackle may start.
+4. `anime.adjustLimitAngle...` and `anime.accelLimitSpeed...`: how far off a tackle can still reach the ball.
+
+**Traps**
+
+- The two safety rates **run from 0 to 1**. They are compared with a sine that never exceeds 1. Any value of 1 or more means the same: the last man, and
+  a man without cover, **never** makes a standing tackle, unless he is pressing. A higher value is not "a bit safer".
+- `forecastHitRate` runs from 0 to 1 too. At 1 or more nobody ever foresees a touch.
+- The four `...AggressiveLv1` and `...Lv2` angles have no reader. The exe has its own: **135** degrees at level 1, **157.5** at level 2. Level 1 is a man of the
+  playing style Destroyer, or any man while his team defends with its most aggressive setting; level 2 is both.
+- `failAfterStopTime`, `check_SaftyRate_Delay`, `saftyRate_NearDist`, `saftyRate_FarDist`, `tackleThinkDisableToTrap`, `anime.playbackSpeed...` and
+  `anime.shoulderSlideLimit` are changed in some patches and have no reader.
+- `autoSideStepEnable` and `manualSideStepEnable` count only when `freeMoveTackleMode` is not 2. Stock is 2.
+
+## The calculation
+
+### Does he dare, `14096FDA0`
+
+Asked each frame for every defender whom the reaction table lets try a tackle.
+
+```
+rest = sin(90 degrees * (1 - progress of the carrier's touch))      1 at the start of a touch and without one, 0 at its end
+no tackle if  he is not ordered to press
+         and  nobody covers him (no team-mate within 10 m in a sector of 60 degrees towards the goal)
+         and  the last touch is older than 1/9 s
+         and  rest < check_SaftyRate_No_Cover,      or, on the last line (less than 10 m from it),  rest < check_SaftyRate_Last_Line
+```
+
+In words: with the stock 0.4 and 0.5 a lonely defender only holds back in the last quarter to third of the carrier's touch, when the ball is about to be played past
+him. At 1 and above he holds back always and only backs off.
+
+### Where he aims, `1405BEBD0`, `14078EDF0`
+
+```
+the carrier will touch the ball before the tackle arrives   and   part of that touch already done > forecastHitRate
+        ->  aim at the ball at that touch, up to 0.2 m on in the touch's direction   (up to 0.8 to 1.4 m once the motion runs)
+else    ->  aim at the ball's present path
+```
+
+In words: a lower value lets the tackler read the dribble earlier; a high one lets him lunge at a ball that has just been pushed away.
+
+### From which side, `1407902C0`
+
+At the start of the motion:
+
+```
+limit = pressTackleEnableAngleIdle  (carrier slower than 11 km/h),  ...Move  (faster);   135 or 157.5 by level, see the traps
+limit = limit - 0.4 * limit * near^2         near: 1 at 0.1 m from him, 0 from 1.5 m on
+allowed if the angle between the carrier's front and the tackler is less than limit
+     or, with ballVisibleCheck, if the ball lies less than 112.5 degrees off the tackler as seen from the carrier   (up to 135 with Ball Winning 95)
+```
+
+In words: 180 would be straight from behind. Very close to the carrier the allowed side shrinks by up to 40 percent.
+
+The same two angles, divided by `enterSpeed` in place of 11, are also asked when a man chooses how to **dodge** another (`140737710`, `14073AA20`): an opponent
+farther round than the limit is stepped around.
+
+### How far it reaches, `14078D660`, `14078A640`, `140789F70`, `14078FB40`
+
+```
+bend of the motion at most   adjustLimitAngleIdle (slower than enterSpeed) or adjustLimitAngleMove          degrees
+help towards the ball        accelLimitSpeedIdle or ...Move  +  clamp((Ball Winning - 40) / 59)^2           km/h
+help backwards               accelBackLimitSpeed                                                            km/h
+shoulder cutting in          shoulderInterruptSlideLimit + 0.1 * clamp((Ball Winning - 40) / 59)^2          m in all
+```
+
+In words: these values glide the tackler to the ball beyond what his legs do. High ones win more balls and look like skating.
+
+### Which kinds, `14078E5A0`, `14078F290`
+
+A set of allowed motions: the hold (`holdEnable`), the shoulder charge (`autoShoulder...`, separately for the computer's men and a human's, only while he runs), the
+shoulder that cuts in between man and ball (`autoShoulderInterrupt...`), and for a pressing man the long-legged tackle (`stepMoveAutoTackleFarEnable`), the last only when the ball is
+farther than 0.8 to 1.8 m from the carrier, less for aggressive men.
+
+## Fields
+
+@fields
+anime.accelBackLimitSpeed | live | km/h | Help backwards. Higher: he corrects a tackle that comes too far.
+anime.accelLimitSpeedIdle | live | km/h | Help towards the ball. Higher: reaches more, glides more.
+anime.accelLimitSpeedMove | live | km/h | The same for tackles out of a run. 0 at stock: only Ball Winning helps, up to 1 km/h.
+anime.adjustLimitAngleIdle | live | degrees | Bend of a tackle from a stand or a trot. 0 to 180.
+anime.adjustLimitAngleMove | live | degrees | Bend of a tackle out of a run.
+anime.autoShoulderCom | live | switch | The computer's men use the shoulder charge by themselves.
+anime.autoShoulderInterruptCom | live | switch | The computer's men cut in with the shoulder.
+anime.autoShoulderInterruptUser | live | switch | A human's men cut in with the shoulder.
+anime.autoShoulderUser | live | switch | A human's men use the shoulder charge.
+anime.ballVisibleCheck | live | switch | On: he may also start where the ball is open to him, whatever the angle. More tackles from the side and behind.
+anime.enterSpeed | live | km/h | Border between the standing and the running kinds of a tackle.
+anime.farCutFrame | live | frames | Frames left out at the start of a far tackle. Higher: quicker, less run-up seen.
+anime.holdEnable | live | switch | The hold with the arm.
+anime.midCutFrame | live | frames | The same for a middle one.
+anime.nearCutFrame | live | frames | The same for a near one.
+anime.playbackSpeed* | dead | | No reader found.
+anime.pressTackleEnableAngle*AggressiveLv* | dead | | No reader found. 135 and 157.5 in the exe.
+anime.pressTackleEnableAngleIdle | live | degrees | Largest angle off the front of a slow carrier. Higher: more from behind, more fouls.
+anime.pressTackleEnableAngleMove | live | degrees | The same for a running carrier.
+anime.shoulderCutFrame | live | frames | Frames left out at the start of a shoulder charge.
+anime.shoulderInterruptSlideLimit | live | m | How far the shoulder that cuts in may glide.
+anime.shoulderOnly | live | switch | On: no cutting in with the shoulder on one kind of order. Off: more.
+anime.shoulderSlideLimit | dead | | No reader found.
+anime.stepMoveAutoTackleFarEnable | live | switch | The long-legged tackle of a pressing man.
+autoSideStepEnable | gated | switch | Only when `freeMoveTackleMode` is not 2. Off: a human's man who steps sideways does not tackle by himself.
+check_SaftyRate_Delay | dead | | No reader found.
+check_SaftyRate_Last_Line | live | 0 to 1 | See above. 0: the last man tackles freely. 1 and more: never.
+check_SaftyRate_No_Cover | live | 0 to 1 | The same for a man without cover.
+failAfterStopTime | dead | | No reader found.
+forecastHitRate | live | 0 to 1 | See above. 0: always foresees. 1 and more: never.
+freeMoveTackleMode | live | 0, 1, 2 | 2: no extra rule. Else the two side step switches count; 1 also lets a very slow ball be taken in place of being tackled (`1409F9600`).
+manualSideStepEnable | gated | switch | As `autoSideStepEnable`, while he steps by order.
+reactionStartFrame | dead | | No reader found.
+saftyRate_* | dead | | No reader found.
+tackleThinkDisableToTrap | dead | | No reader found.
+@end
+
+## Worth measuring
+
+`check_SaftyRate_Last_Line` and `..._No_Cover` 2.6 and 2.5 against 0.5 and 0.4 (standing tackles and shots per match), and against 1.0 and 1.0: the code says the same
+match. `forecastHitRate` 4.5 against 0.5 (share of tackles won).

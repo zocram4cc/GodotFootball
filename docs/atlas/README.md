@@ -9,7 +9,7 @@ value, the installed value and the line from these pages.
 
 ## Progress
 
-1968 fields in all (families counted once); 617 explained on 22 pages: 289 live, 140 read without effect, 188 without a reader; **1351 not explained yet**.
+1968 fields in all (families counted once); 692 explained on 26 pages: 349 live, 140 read without effect, 203 without a reader; **1276 not explained yet**.
 
 Lists count as one field (`normalShootGageMax[0..5]`). "With a reader" is the result of the search alone (see below). A field counts as explained only when the calculation at its
 readers has been read; an object without a page is not explained, whatever the search found.
@@ -62,9 +62,9 @@ readers has been read; an object without a page is not explained, whatever the s
 | ballplayerPlayImage | 1 | 0 |  |  |  | 1 | - | [contact-2](../re/pes-re-contact-2.md) |
 | ballplayerSetplay | 9 | 6 |  |  |  | 9 | - | [setpiece-choreography](../re/pes-re-setpiece-choreography.md), [setpiece-kicker](../re/pes-re-setpiece-kicker.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [taker-release](../re/pes-re-taker-release.md) |
 | ballplayerShoot | 1 | 0 |  |  |  | 1 | - | [header-contact-live](../re/pes-re-header-contact-live.md) |
-| block | 12 | 12 |  |  |  | 12 | - | [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| block | 12 | 12 | 12 | 0 | 0 | 0 | [block](block.md) | [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | centering | 28 (40 values) | 13 | 12 | 1 | 15 | 0 | [centering](centering.md) |  |
-| contact | 18 | 18 |  |  |  | 18 | - | [pes-ai-map](../re/pes-ai-map.md), [contact-2](../re/pes-re-contact-2.md), [contact](../re/pes-re-contact.md), [duels-fouls](../re/pes-re-duels-fouls.md) |
+| contact | 18 | 18 | 18 | 0 | 0 | 0 | [contact](contact.md) | [pes-ai-map](../re/pes-ai-map.md), [contact-2](../re/pes-re-contact-2.md), [contact](../re/pes-re-contact.md), [duels-fouls](../re/pes-re-duels-fouls.md) |
 | dribble | 25 | 19 | 19 | 0 | 6 | 0 | [dribble](dribble.md) | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | feint | 4 | 2 | 2 | 0 | 2 | 0 | [feint](feint.md) | [contact-2](../re/pes-re-contact-2.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | flypass | 37 (52 values) | 34 | 34 | 0 | 3 | 0 | [flypass](flypass.md) |  |
@@ -82,8 +82,8 @@ readers has been read; an object without a page is not explained, whatever the s
 | press | 1 | 0 |  |  |  | 1 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | reaction | 1 | 1 |  |  |  | 1 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | shoot | 22 (52 values) | 20 | 20 | 0 | 2 | 0 | [shoot](shoot.md) | [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
-| sliding | 5 | 3 |  |  |  | 5 | - | [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
-| tackle | 40 | 27 |  |  |  | 40 | - | [pes-ai-map](../re/pes-ai-map.md), [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md) |
+| sliding | 5 | 3 | 3 | 0 | 2 | 0 | [sliding](sliding.md) | [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| tackle | 40 | 27 | 27 | 0 | 13 | 0 | [tackle](tackle.md) | [pes-ai-map](../re/pes-ai-map.md), [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md) |
 | throughpass | 97 (118 values) | 20 | 20 | 0 | 77 | 0 | [throughpass](throughpass.md) |  |
 | trap | 120 | 96 | 80 | 16 | 24 | 0 | [trap](trap.md) | [pes-ai-map](../re/pes-ai-map.md), [foundation-areas](../re/pes-re-foundation-areas.md), [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
 
