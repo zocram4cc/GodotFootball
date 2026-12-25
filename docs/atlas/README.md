@@ -9,7 +9,7 @@ value, the installed value and the line from these pages.
 
 ## Progress
 
-1968 fields in all (families counted once); 1379 explained on 55 pages: 674 live, 160 read without effect, 545 without a reader; **589 not explained yet**.
+1968 fields in all (families counted once); 1708 explained on 77 pages: 767 live, 160 read without effect, 781 without a reader; **260 not explained yet**.
 
 Lists count as one field (`normalShootGageMax[0..5]`). "With a reader" is the result of the search alone (see below). A field counts as explained only when the calculation at its
 readers has been read; an object without a page is not explained, whatever the search found.
@@ -18,33 +18,33 @@ readers has been read; an object without a page is not explained, whatever the s
 
 | object | fields | with a reader | live | no effect | no reader | not explained yet | page | older docs |
 |---|---|---|---|---|---|---|---|---|
-| animeAgingDribble | 11 | 0 |  |  |  | 11 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
-| animeAgingFreeMove | 6 | 0 |  |  |  | 6 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
-| animeAgingKick | 6 | 0 |  |  |  | 6 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
-| animeAgingTrap | 14 | 0 |  |  |  | 14 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| animeAgingDribble | 11 | 0 | 0 | 0 | 11 | 0 | [animeAgingDribble](animeAgingDribble.md) | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| animeAgingFreeMove | 6 | 0 | 0 | 0 | 6 | 0 | [animeAgingFreeMove](animeAgingFreeMove.md) | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| animeAgingKick | 6 | 0 | 0 | 0 | 6 | 0 | [animeAgingKick](animeAgingKick.md) | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| animeAgingTrap | 14 | 0 | 0 | 0 | 14 | 0 | [animeAgingTrap](animeAgingTrap.md) | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | ball | 66 (186 values) | 55 | 55 | 0 | 11 | 0 | [ball](ball.md) | [ball-constants](../re/pes-re-ball-constants.md), [ball-contact-2](../re/pes-re-ball-contact-2.md), [ball-contact](../re/pes-re-ball-contact.md), [defender-decisions-port](../re/pes-re-defender-decisions-port.md) |
 | cameraInplay | 60 | 23 |  |  |  | 60 | - | [ball-constants](../re/pes-re-ball-constants.md), [camera-settings](../re/pes-re-camera-settings.md), [camera-target](../re/pes-re-camera-target.md), [officials-ball](../re/pes-re-officials-ball.md) |
 | cameraSetplay | 9 | 9 |  |  |  | 9 | - | [setpiece-referee](../re/pes-re-setpiece-referee.md), [stadium-camera](../re/pes-re-stadium-camera.md) |
-| command | 7 | 4 |  |  |  | 7 | - | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
-| cpuLevel | 8 (272 values) | 0 |  |  |  | 8 | - | [hud-ui](../re/pes-re-hud-ui.md) |
-| cursor | 4 | 0 |  |  |  | 4 | - | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
-| feintCommand | 10 (1332 values) | 8 |  |  |  | 10 | - | [hud-ui](../re/pes-re-hud-ui.md) |
+| command | 7 | 4 | 4 | 0 | 3 | 0 | [command](command.md) | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| cpuLevel | 8 (272 values) | 0 | 0 | 0 | 8 | 0 | [cpuLevel](cpuLevel.md) | [hud-ui](../re/pes-re-hud-ui.md) |
+| cursor | 4 | 0 | 0 | 0 | 4 | 0 | [cursor](cursor.md) | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| feintCommand | 10 (1332 values) | 8 | 8 | 0 | 2 | 0 | [feintCommand](feintCommand.md) | [hud-ui](../re/pes-re-hud-ui.md) |
 | injury | 11 | 0 | 0 | 0 | 11 | 0 | [injury](injury.md) | [ball-constants](../re/pes-re-ball-constants.md), [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [leftovers-2](../re/pes-re-leftovers-2.md) |
 | inplayDemo | 7 | 6 |  |  |  | 7 | - | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | mlScreenShot | 19 (323 values) | 19 |  |  |  | 19 | - | [hud-ui](../re/pes-re-hud-ui.md) |
-| modeMatchup | 9 (51 values) | 9 |  |  |  | 9 | - | [hud-ui](../re/pes-re-hud-ui.md) |
-| pes15Test | 18 | 14 |  |  |  | 18 | - | [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md), [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
-| pesSmart | 93 | 0 |  |  |  | 93 | - | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [locomotion](../re/pes-re-locomotion.md), [matchlogic](../re/pes-re-matchlogic.md) |
-| rating | 39 (129 values) | 27 |  |  |  | 39 | - | [hud-ui](../re/pes-re-hud-ui.md) |
+| modeMatchup | 9 (51 values) | 9 | 9 | 0 | 0 | 0 | [modeMatchup](modeMatchup.md) | [hud-ui](../re/pes-re-hud-ui.md) |
+| pes15Test | 18 | 14 | 14 | 0 | 4 | 0 | [pes15Test](pes15Test.md) | [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md), [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| pesSmart | 93 | 0 | 0 | 0 | 93 | 0 | [pesSmart](pesSmart.md) | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [locomotion](../re/pes-re-locomotion.md), [matchlogic](../re/pes-re-matchlogic.md) |
+| rating | 39 (129 values) | 27 | 27 | 0 | 12 | 0 | [rating](rating.md) | [hud-ui](../re/pes-re-hud-ui.md) |
 | setplayGuideCommon | 6 | 4 | 2 | 2 | 2 | 0 | [setplayGuideCommon](setplayGuideCommon.md) | [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 | setplayGuideCornerKick | 23 | 23 | 1 | 22 | 0 | 0 | [setplayGuideCornerKick](setplayGuideCornerKick.md) | [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 | setplayGuideFreeKickFar | 24 | 24 | 1 | 23 | 0 | 0 | [setplayGuideFreeKickFar](setplayGuideFreeKickFar.md) |  |
 | setplayGuideFreeKickMiddle | 24 | 24 | 1 | 23 | 0 | 0 | [setplayGuideFreeKickMiddle](setplayGuideFreeKickMiddle.md) |  |
 | setplayGuideFreeKickNear | 24 | 24 | 1 | 23 | 0 | 0 | [setplayGuideFreeKickNear](setplayGuideFreeKickNear.md) |  |
 | setplayGuideGoalKick | 23 | 23 | 1 | 22 | 0 | 0 | [setplayGuideGoalKick](setplayGuideGoalKick.md) | [setpiece-referee](../re/pes-re-setpiece-referee.md) |
-| teamEmotion | 8 (28 values) | 0 |  |  |  | 8 | - | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [matchlogic](../re/pes-re-matchlogic.md) |
-| throwin | 18 | 18 |  |  |  | 18 | - | [hud-ui](../re/pes-re-hud-ui.md), [locomotion](../re/pes-re-locomotion.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [throwin-choreography](../re/pes-re-throwin-choreography.md) |
-| userPlayTendencyTest | 21 | 0 |  |  |  | 21 | - | [hud-ui](../re/pes-re-hud-ui.md) |
+| teamEmotion | 8 (28 values) | 0 | 0 | 0 | 8 | 0 | [teamEmotion](teamEmotion.md) | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [matchlogic](../re/pes-re-matchlogic.md) |
+| throwin | 18 | 18 | 18 | 0 | 0 | 0 | [throwin](throwin.md) | [hud-ui](../re/pes-re-hud-ui.md), [locomotion](../re/pes-re-locomotion.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [throwin-choreography](../re/pes-re-throwin-choreography.md) |
+| userPlayTendencyTest | 21 | 0 | 0 | 0 | 21 | 0 | [userPlayTendencyTest](userPlayTendencyTest.md) | [hud-ui](../re/pes-re-hud-ui.md) |
 
 ### constant_player.bin
 
@@ -73,13 +73,13 @@ readers has been read; an object without a page is not explained, whatever the s
 | gk | 29 | 23 | 22 | 0 | 6 | 1 | [gk](gk.md) | [injury-fatigue](../re/pes-re-injury-fatigue.md), [keeper-port](../re/pes-re-keeper-port.md) |
 | goalKick | 8 | 8 | 8 | 0 | 0 | 0 | [goalKick](goalKick.md) | [setpiece-choreography](../re/pes-re-setpiece-choreography.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 | grounderpass | 35 (46 values) | 28 | 28 | 0 | 7 | 0 | [grounderpass](grounderpass.md) |  |
-| matchup | 12 | 0 |  |  |  | 12 | - | [header-contact-live](../re/pes-re-header-contact-live.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
-| motivation | 2 | 0 |  |  |  | 2 | - | [header-contact-live](../re/pes-re-header-contact-live.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [matchlogic](../re/pes-re-matchlogic.md) |
+| matchup | 12 | 0 | 0 | 0 | 12 | 0 | [matchup](matchup.md) | [header-contact-live](../re/pes-re-header-contact-live.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| motivation | 2 | 0 | 0 | 0 | 2 | 0 | [motivation](motivation.md) | [header-contact-live](../re/pes-re-header-contact-live.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [matchlogic](../re/pes-re-matchlogic.md) |
 | moveOnPass | 5 | 2 | 2 | 0 | 3 | 0 | [moveOnPass](moveOnPass.md) |  |
 | passget | 43 | 19 | 14 | 5 | 24 | 0 | [passget](passget.md) |  |
 | penaltykick | 13 | 13 | 13 | 0 | 0 | 0 | [penaltykick](penaltykick.md) | [setpiece-choreography](../re/pes-re-setpiece-choreography.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
-| playStyle | 1 (462 values) | 0 |  |  |  | 1 | - | [playing-styles](../re/pes-re-playing-styles.md), [style-census](../re/pes-re-style-census.md) |
-| press | 1 | 0 |  |  |  | 1 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
+| playStyle | 1 (462 values) | 0 | 0 | 0 | 1 | 0 | [playStyle](playStyle.md) | [playing-styles](../re/pes-re-playing-styles.md), [style-census](../re/pes-re-style-census.md) |
+| press | 1 | 0 | 0 | 0 | 1 | 0 | [press](press.md) | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | reaction | 1 | 1 | 1 | 0 | 0 | 0 | [reaction](reaction.md) | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | shoot | 22 (52 values) | 20 | 20 | 0 | 2 | 0 | [shoot](shoot.md) | [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
 | sliding | 5 | 3 | 3 | 0 | 2 | 0 | [sliding](sliding.md) | [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
@@ -125,13 +125,13 @@ readers has been read; an object without a page is not explained, whatever the s
 | diagonalRun | 21 | 14 | 14 | 0 | 7 | 0 | [diagonalRun](diagonalRun.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 | lineBreak | 14 | 0 | 0 | 0 | 14 | 0 | [lineBreak](lineBreak.md) | [constant-team](../re/pes-re-constant-team.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 | overlap | 7 | 0 | 0 | 0 | 7 | 0 | [overlap](overlap.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [team-plans](../re/pes-re-team-plans.md) |
-| pairAnime | 34 | 7 |  |  |  | 34 | - | [constant-team](../re/pes-re-constant-team.md), [duels-fouls](../re/pes-re-duels-fouls.md), [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
+| pairAnime | 34 | 7 | 7 | 0 | 27 | 0 | [pairAnime](pairAnime.md) | [constant-team](../re/pes-re-constant-team.md), [duels-fouls](../re/pes-re-duels-fouls.md), [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
 | pullAway | 15 | 1 | 1 | 0 | 14 | 0 | [pullAway](pullAway.md) | [constant-team](../re/pes-re-constant-team.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
-| selectorVision | 6 (30 values) | 6 |  |  |  | 6 | - | [pes-ai-map](../re/pes-ai-map.md), [constant-team](../re/pes-re-constant-team.md), [off-ball-port](../re/pes-re-off-ball-port.md), [off-ball](../re/pes-re-off-ball.md) |
+| selectorVision | 6 (30 values) | 6 | 6 | 0 | 0 | 0 | [selectorVision](selectorVision.md) | [pes-ai-map](../re/pes-ai-map.md), [constant-team](../re/pes-re-constant-team.md), [off-ball-port](../re/pes-re-off-ball-port.md), [off-ball](../re/pes-re-off-ball.md) |
 | spaceRun | 60 | 51 | 37 | 14 | 9 | 0 | [spaceRun](spaceRun.md) | [attack-leftovers](../re/pes-re-attack-leftovers.md), [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [off-ball](../re/pes-re-off-ball.md) |
 | subConcept | 3 (50 values) | 3 | 3 | 0 | 0 | 0 | [subConcept](subConcept.md) | [pes-ai-map](../re/pes-ai-map.md), [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 | support | 39 (58 values) | 8 | 8 | 0 | 31 | 0 | [support](support.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
-| teamId | 1 | 0 |  |  |  | 1 | - | [constant-team](../re/pes-re-constant-team.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| teamId | 1 | 0 | 0 | 0 | 1 | 0 | [teamId](teamId.md) | [constant-team](../re/pes-re-constant-team.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 
 ### constant_tutorial.bin
 
