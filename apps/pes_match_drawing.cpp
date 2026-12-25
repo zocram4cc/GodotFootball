@@ -33,3 +33,8 @@ void AnswerLightPackages() {
     if (load) std::memcpy(reinterpret_cast<void*>(load), &kLoaded, sizeof kLoaded);
   }
 }
+
+// PES's menu system draws its movies every frame (DrawListener 0x140E934F0 -> 0x141F94EB0, a layer of them in 0x14001DC20). Nothing here draws
+// them: Godot draws the menus and the popups itself, from the movies' own trees. Started from the main menu the whole menu stays up behind the
+// match and drawing it took 4 ms of each frame; the match and what it tells are the same without it, frame for frame.
+void __wrap_draw_layer(PesState&) {}
