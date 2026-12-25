@@ -8,7 +8,7 @@ decided by numbers in the exe.
 **Trap.** Values here can be changed freely and no injury will be more or less likely for it. If you want fewer or milder injuries,
 the numbers to change are the ones below, in the exe.
 
-Not yet proven by running: a match with an injury and this object scrambled is still to be played.
+**Run:** with this object scrambled a whole match stayed the same, picture by picture. But nobody was hurt in it; a match with an injury is still to be played.
 
 ## What decides an injury instead
 
@@ -37,7 +37,7 @@ In words: knocks add up over the whole match and never wear off, so the injury m
 has changed since:
 
 - The registry has **two** functions that hand out an object by number, not one: `141E5D4C0`, called from 149 places, was not in those
-  searches. Number 11, this object, is asked for at neither, also where the number is computed: every such place was worked out.
+  searches. Number 11, this object, is asked for at neither, also where the number is computed: those places ask for stadiums, tutorials and position tables.
 - The registration that `leftovers-2` looked for is a plain table at `142B48CA0`, 234 pairs of file path and factory; this object is entry
   11 of it.
 - The table in memory hangs on `1437F4808` and is empty in the menus, full in a match, as `misc-leftovers` supposed. In the memory

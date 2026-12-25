@@ -9,7 +9,7 @@ value, the installed value and the line from these pages.
 
 ## Progress
 
-1968 fields in all (families counted once); 857 explained on 31 pages: 417 live, 140 read without effect, 300 without a reader; **1111 not explained yet**.
+1968 fields in all (families counted once); 1033 explained on 41 pages: 480 live, 159 read without effect, 394 without a reader; **935 not explained yet**.
 
 Lists count as one field (`normalShootGageMax[0..5]`). "With a reader" is the result of the search alone (see below). A field counts as explained only when the calculation at its
 readers has been read; an object without a page is not explained, whatever the search found.
@@ -91,13 +91,13 @@ readers has been read; an object without a page is not explained, whatever the s
 
 | object | fields | with a reader | live | no effect | no reader | not explained yet | page | older docs |
 |---|---|---|---|---|---|---|---|---|
-| positionCK, positionCK_4_1 .. _6_3 (10 objects) | 4 (88 values) | 0 |  |  |  | 4 | - | [setpiece-choreography](../re/pes-re-setpiece-choreography.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| positionCK, positionCK_4_1 .. _6_3 (10 objects) | 4 (88 values) | 0 | 4 | 0 | 0 | 0 | [positionCK](positionCK.md) | [setpiece-choreography](../re/pes-re-setpiece-choreography.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 
 ### constant_positionPK.bin
 
 | object | fields | with a reader | live | no effect | no reader | not explained yet | page | older docs |
 |---|---|---|---|---|---|---|---|---|
-| positionNone, positionPK_2 .. _5 (5 objects) | 4 (88 values) | 0 |  |  |  | 4 | - | [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| positionNone, positionPK_2 .. _5 (5 objects) | 4 (88 values) | 0 | 4 | 0 | 0 | 0 | [positionNone](positionNone.md) | [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 
 ### constant_shootAging.bin
 
@@ -117,20 +117,20 @@ readers has been read; an object without a page is not explained, whatever the s
 | object | fields | with a reader | live | no effect | no reader | not explained yet | page | older docs |
 |---|---|---|---|---|---|---|---|---|
 | basePosition | 220 | 120 |  |  |  | 220 | - | [constant-team](../re/pes-re-constant-team.md), [defence-leftovers](../re/pes-re-defence-leftovers.md), [defensive-shape-port](../re/pes-re-defensive-shape-port.md), [defensive-shape](../re/pes-re-defensive-shape.md) |
-| centeringGet | 1 | 0 |  |  |  | 1 | - | [constant-team](../re/pes-re-constant-team.md) |
-| combination | 11 (57 values) | 0 |  |  |  | 11 | - | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [team-plans](../re/pes-re-team-plans.md) |
+| centeringGet | 1 | 0 | 0 | 0 | 1 | 0 | [centeringGet](centeringGet.md) | [constant-team](../re/pes-re-constant-team.md) |
+| combination | 11 (57 values) | 0 | 0 | 0 | 11 | 0 | [combination](combination.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [team-plans](../re/pes-re-team-plans.md) |
 | defence | 36 | 1 | 1 | 0 | 35 | 0 | [defence](defence.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 | defenceCover | 33 | 26 | 26 | 0 | 7 | 0 | [defenceCover](defenceCover.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
-| defenceMark | 77 | 32 | 32 | 0 | 45 | 0 | [defenceMark](defenceMark.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [playing-styles](../re/pes-re-playing-styles.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
-| diagonalRun | 21 | 14 |  |  |  | 21 | - | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
-| lineBreak | 14 | 0 |  |  |  | 14 | - | [constant-team](../re/pes-re-constant-team.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
-| overlap | 7 | 0 |  |  |  | 7 | - | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [team-plans](../re/pes-re-team-plans.md) |
+| defenceMark | 77 | 32 | 27 | 5 | 45 | 0 | [defenceMark](defenceMark.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [playing-styles](../re/pes-re-playing-styles.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| diagonalRun | 21 | 14 | 14 | 0 | 7 | 0 | [diagonalRun](diagonalRun.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| lineBreak | 14 | 0 | 0 | 0 | 14 | 0 | [lineBreak](lineBreak.md) | [constant-team](../re/pes-re-constant-team.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| overlap | 7 | 0 | 0 | 0 | 7 | 0 | [overlap](overlap.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [team-plans](../re/pes-re-team-plans.md) |
 | pairAnime | 34 | 7 |  |  |  | 34 | - | [constant-team](../re/pes-re-constant-team.md), [duels-fouls](../re/pes-re-duels-fouls.md), [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
-| pullAway | 15 | 1 |  |  |  | 15 | - | [constant-team](../re/pes-re-constant-team.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| pullAway | 15 | 1 | 1 | 0 | 14 | 0 | [pullAway](pullAway.md) | [constant-team](../re/pes-re-constant-team.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 | selectorVision | 6 (30 values) | 6 |  |  |  | 6 | - | [pes-ai-map](../re/pes-ai-map.md), [constant-team](../re/pes-re-constant-team.md), [off-ball-port](../re/pes-re-off-ball-port.md), [off-ball](../re/pes-re-off-ball.md) |
-| spaceRun | 60 | 51 |  |  |  | 60 | - | [attack-leftovers](../re/pes-re-attack-leftovers.md), [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [off-ball](../re/pes-re-off-ball.md) |
+| spaceRun | 60 | 51 | 37 | 14 | 9 | 0 | [spaceRun](spaceRun.md) | [attack-leftovers](../re/pes-re-attack-leftovers.md), [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [off-ball](../re/pes-re-off-ball.md) |
 | subConcept | 3 (50 values) | 3 |  |  |  | 3 | - | [pes-ai-map](../re/pes-ai-map.md), [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
-| support | 39 (58 values) | 8 |  |  |  | 39 | - | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
+| support | 39 (58 values) | 8 | 8 | 0 | 31 | 0 | [support](support.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 | teamId | 1 | 0 |  |  |  | 1 | - | [constant-team](../re/pes-re-constant-team.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 
 ### constant_tutorial.bin
@@ -149,8 +149,8 @@ Nine files, nothing else:
 | constant_player.bin | 36 | yes: kicks, touches, duels, dribbling, the keeper |
 | constant_match.bin | 27 | partly: ball physics, cursor, throw-in, cameras; several tables that nothing reads |
 | constant_team.bin | 16 | yes: positions, runs, marking, team concepts |
-| constant_positionCK.bin | 10 | apparently not: where the men stand at corners by its names, but no code was found that asks for it |
-| constant_positionPK.bin | 5 | apparently not: the same, for penalties |
+| constant_positionCK.bin | 10 | hardly: where the men are put when a corner or free kick is loaded or repeated, not in play |
+| constant_positionPK.bin | 5 | hardly: the same for penalties, for the first instants of each one in a shoot-out |
 | constant_shootAging.bin | 21 | no: scripted situations for Konami's own test of the shot-block motions |
 | constant_stadium.bin | 84 | no for the play: free space around the pitch of each stadium, for walk-on scenes and throw-in and corner run-ups |
 | constant_tutorial.bin | 2 | only in training |
@@ -178,17 +178,26 @@ The 4cc patch replaces three of them: constant_match, constant_player and consta
    shipped records. Both were run in an emulator: the first gives name, type and place in memory of every field, the second
    the place in the file. `tools/dev/dt18/fieldmap.py`.
 2. **The way in.** All objects hang in one registry with 234 places. There are two functions that hand out an object by its
-   number (`141E5D4C0`, `141E5CA20`), called from 379 places. For each call the number was worked out; the 25 that take it from a
-   variable all ask for a stadium or a tutorial.
+   number (`141E5D4C0`, `141E5CA20`), called from 379 places. For each call the number was worked out; those that take it from a
+   variable ask for a stadium, a tutorial or a position table. A third function, `141E5D430`, turns a **name** into a number; its list holds the
+   fifteen position tables and nothing else.
 3. **From there** the pointer is followed through registers, the stack, calls and returned values, and each load through it is
-   noted with object, offset and instruction, whole-block loads and indexed loads included. `tools/dev/dt18/readers.py`.
+   noted with object, offset and instruction, whole-block loads and indexed loads included. `tools/dev/dt18/readers.py`. Where a value is only
+   **copied**, the copy was followed too: many copies are never looked at, and those fields are marked *read, result unused*.
 4. **Kept pointers.** In a memory image of a running match the addresses of all objects were searched as values. Outside the
    registry and dead stack space only `cursor.o` is kept by somebody, and `trap.o` by a neighbour in the heap.
 5. What remains out of sight: code that the copy protection runs in its own machine. A field marked *no reader found* could still be
    read there; nothing so far suggests it, and the pages say where a hard-coded twin of the value was found.
 
-**Not yet proven by running.** The test for it is prepared (`tools/dev/dt18/other_root.py`, `same_match.py`): the same match played from a
-folder whose reader-less fields hold nonsense must give the same frames. Until it has run, *no reader found* means only that.
+**Proof by running.** Our match repeats exactly: same teams, same seed, same pictures. The same match (extra time, a shoot-out, one foul, one change) was played from the real folder three times, 41,564 pictures each,
+all the same, and then from a folder whose fields hold nonsense (`tools/dev/dt18/other_root.py`, `same_match.py`):
+
+| nonsense in | outcome |
+|---|---|
+| the reader-less fields of `shoot`, `trap`, `grounderpass`, `flypass`, and 38 objects nobody seemed to ask for, the position tables among them | the same match but for the men's places at the beginning of each penalty of the shoot-out: the `positionPK` tables. That is how the third way in was found |
+| `shoot.normalShootGageMax` 70, as a control | another match from picture 5,064 on, 1:0 instead of 0:0 |
+
+What this cannot show: a table that is used only at loading, in the menus or in a case that did not come up in that match. `injury.o` needs a match with an injury, which is still to be played.
 
 A search that finds a reader is not yet an explanation, so the calculation was then read function by function, with the
 decompiler, and checked in the machine code where the decompiler had to guess.

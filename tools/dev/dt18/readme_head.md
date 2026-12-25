@@ -24,8 +24,8 @@ Nine files, nothing else:
 | constant_player.bin | 36 | yes: kicks, touches, duels, dribbling, the keeper |
 | constant_match.bin | 27 | partly: ball physics, cursor, throw-in, cameras; several tables that nothing reads |
 | constant_team.bin | 16 | yes: positions, runs, marking, team concepts |
-| constant_positionCK.bin | 10 | apparently not: where the men stand at corners by its names, but no code was found that asks for it |
-| constant_positionPK.bin | 5 | apparently not: the same, for penalties |
+| constant_positionCK.bin | 10 | hardly: where the men are put when a corner or free kick is loaded or repeated, not in play |
+| constant_positionPK.bin | 5 | hardly: the same for penalties, for the first instants of each one in a shoot-out |
 | constant_shootAging.bin | 21 | no: scripted situations for Konami's own test of the shot-block motions |
 | constant_stadium.bin | 84 | no for the play: free space around the pitch of each stadium, for walk-on scenes and throw-in and corner run-ups |
 | constant_tutorial.bin | 2 | only in training |
@@ -53,17 +53,26 @@ The 4cc patch replaces three of them: constant_match, constant_player and consta
    shipped records. Both were run in an emulator: the first gives name, type and place in memory of every field, the second
    the place in the file. `tools/dev/dt18/fieldmap.py`.
 2. **The way in.** All objects hang in one registry with 234 places. There are two functions that hand out an object by its
-   number (`141E5D4C0`, `141E5CA20`), called from 379 places. For each call the number was worked out; the 25 that take it from a
-   variable all ask for a stadium or a tutorial.
+   number (`141E5D4C0`, `141E5CA20`), called from 379 places. For each call the number was worked out; those that take it from a
+   variable ask for a stadium, a tutorial or a position table. A third function, `141E5D430`, turns a **name** into a number; its list holds the
+   fifteen position tables and nothing else.
 3. **From there** the pointer is followed through registers, the stack, calls and returned values, and each load through it is
-   noted with object, offset and instruction, whole-block loads and indexed loads included. `tools/dev/dt18/readers.py`.
+   noted with object, offset and instruction, whole-block loads and indexed loads included. `tools/dev/dt18/readers.py`. Where a value is only
+   **copied**, the copy was followed too: many copies are never looked at, and those fields are marked *read, result unused*.
 4. **Kept pointers.** In a memory image of a running match the addresses of all objects were searched as values. Outside the
    registry and dead stack space only `cursor.o` is kept by somebody, and `trap.o` by a neighbour in the heap.
 5. What remains out of sight: code that the copy protection runs in its own machine. A field marked *no reader found* could still be
    read there; nothing so far suggests it, and the pages say where a hard-coded twin of the value was found.
 
-**Not yet proven by running.** The test for it is prepared (`tools/dev/dt18/other_root.py`, `same_match.py`): the same match played from a
-folder whose reader-less fields hold nonsense must give the same frames. Until it has run, *no reader found* means only that.
+**Proof by running.** Our match repeats exactly: same teams, same seed, same pictures. The same match (extra time, a shoot-out, one foul, one change) was played from the real folder three times, 41,564 pictures each,
+all the same, and then from a folder whose fields hold nonsense (`tools/dev/dt18/other_root.py`, `same_match.py`):
+
+| nonsense in | outcome |
+|---|---|
+| the reader-less fields of `shoot`, `trap`, `grounderpass`, `flypass`, and 38 objects nobody seemed to ask for, the position tables among them | the same match but for the men's places at the beginning of each penalty of the shoot-out: the `positionPK` tables. That is how the third way in was found |
+| `shoot.normalShootGageMax` 70, as a control | another match from picture 5,064 on, 1:0 instead of 0:0 |
+
+What this cannot show: a table that is used only at loading, in the menus or in a case that did not come up in that match. `injury.o` needs a match with an injury, which is still to be played.
 
 A search that finds a reader is not yet an explanation, so the calculation was then read function by function, with the
 decompiler, and checked in the machine code where the decompiler had to guess.
