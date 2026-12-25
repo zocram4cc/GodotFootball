@@ -181,3 +181,51 @@ the rule above.
 
 The defensive line order moves brain `+0x54` (base 0.4 here) by 0.00625 an order and PES sets it back 40 frames after the last one: it is made to be held. Single presses do nothing one can see.
 Held for 3 s (an order every other frame, one start only): the centre-backs +2.3 and +6.4 m with "up", -1.9 and +0.3 m with "down". A held key repeats.
+
+## 9. The rest of the Game Plan: where PES keeps it (25-12-26; nothing of this has an order yet)
+
+All of it travels the way section 3 describes: the menu's record (`*0x1436F38A0`, side k at `+0x14 + 0x248 k`) is given to the sides' sheets (team `+0x8E08`) by
+`0x141FC1590` when the menu closes. So a new order is a write into the record between opening and closing, like `slider`; no new way in is needed.
+C here means read in the instructions; none of these values has been changed in a running match yet. "Record" is counted from the side's start, "sheet" from the sheet's.
+
+| what | record | read by | setter, and what it checks | sheet, reader | who uses it in the match | order |
+|---|---|---|---|---|---|---|
+| captain | byte `+0x215` | `0x1408E1380` | `0x1408C5C50`: 0 to 39, or 255 | `+0x1438`, `0x1408C5020` | `0x140520930` gives it on after a change; 16 others, not read | no |
+| six takers | bytes `+0x20C` to `+0x211` | `0x1408E1B40` | `0x1408C5CF0`: kind 0 to 5, man 0 to 39 or 255; same order in both (`0x141FC06D0`) | `+0x143C + 4 kind`, `0x1408C5080` | free kick `0x1404A8AD0`, corner `0x1404A8620`, penalty `0x1404A90D0`; he must be on the pitch, else the best rated | no |
+| three who join the attack | bytes `+0x212` to `+0x214` | `0x1408E1D30` | `0x1408C5CB0`: 0 to 2, man 0 to 39 or 255 | `+0x1454 + 4 i`, `0x1408C5060` | `0x14051B8B0`, `0x1405F63C0`, `0x1405FC860`, `0x140A63220` | no |
+| marks, per preset | eleven bytes, preset `+0x91`: whom the man in this place marks | in `0x141FC1590` | `0x1408C5D10`: own man 0 to 10, opponent 0 to 10 or 255 for none; an opponent on the bench is left out | `+0x844 + 4 (11 preset + man)`, `0x1408C50A0` | the marking: `0x14052E310`, `0x14052EAB0`, `0x1405027A0` and more | no |
+| fluid formation, per preset | byte, preset `+0x9C` | `0x1408E2430` | `0x1408C5EF0`: preset 0 to 2 | `+0x1469 + preset`, `0x1408C5900` | the team's shape: `0x1405CD0F0`, `0x1405CE930` and more | no |
+| substitutions by the computer | byte `+0x216`, 0 to 3 | `0x1408E1320` | `0x1408C5C20`: 0 to 3 | `+0x1460`, `0x1408C4FF0` | `0x140521000`; section 3 | no; fixed at 3 by us, in every tick, so an order must replace that line |
+| offside trap by itself | byte `+0x217` | `0x1408E1330` | `0x1408C5C30`: on or off | `+0x1464`, `0x1408C5000` | `0x1404F6720` | no |
+| preset by the computer | byte `+0x218` | `0x1408E1340` | `0x1408C5C40`: on or off | `+0x1465`, `0x1408C5010` | `0x140500B90` | no; `plan N` changes it by hand |
+| a further switch, meaning OPEN | byte `+0x219` | `0x1408E2130` | `0x1408C5EE0`: on or off | `+0x1468`, `0x1408C5360` | `0x1406006D0`, `0x1408AF820` | no |
+| attack level by the computer | byte `+0x21A` | `0x1408E1310` | `0x1408C5C10`: on or off | `+0x1466`, `0x1408C4FE0` | `0x1404F8350` | no; `level` changes it by hand |
+
+Seen in a captured match, both sides, record and sheet alike: takers 9, 9, 0, 9, 9, 9, captain 0, nobody joins, no marks, every switch off. Only the takers differ
+from the empty values, so they are the only fields whose place this confirms.
+
+**Only inferred**
+
+- The takers' names: 0 long free kick, 1 short, 2 second man, 3 corner left, 4 corner right, 5 penalty. That 3 and 4 are corners and 5 the penalty is read in their choosers
+  ([pes-re-taker-map.md](../re/pes-re-taker-map.md)); left and right, and 0 to 2, are not.
+- The three at `+0x1454` are those who join the attack: from their count and their readers. An older note calls them takers.
+- `+0x1464` is the offside trap: PES has a class `ActionOffsideTrap`, and `0x1404F6720` compares men's places only in normal play. The class was not followed to it.
+- `+0x1469` is the fluid formation: it is per preset, and where it is off the giver also asks `0x1414C6220` about the preset's three phases. That function was not read.
+- A man in captain, takers and joiners is his number in the team's list of 40 (`0x140A3B000` looks him up there), not his shirt. That it is the squad record's `+0x34` is not checked.
+
+**OPEN**
+
+- The list of formations: not found. A formation is only its eleven positions and places per phase (section 3); `docs/re/pes-re-sheet-triple.md` names the file `TacticsFormation.bin` as
+  their source. Whether the menu's list comes from there is not read.
+- What the menu itself refuses (a keeper as corner taker, the same man twice). The setters check the range only. Its pages are the classes `matchPlan::SelectCaptain`,
+  `SelectSetPlayKicker`, `SelectSetPlay`, `SelectMark`, `SelectRole`, `EasyTacticsSelect`; their functions are not read.
+- What the values 1 and 2 of the substitutions mean, and whether a mark follows its man when two men change places.
+
+**Order to build in**
+
+1. The board tells the page all of these values, and the men's numbers of 40: every page needs that, and it changes nothing in the match.
+2. `captain SHIRT`, `taker KIND SHIRT`, `join N SHIRT|none`: plain bytes, the same edit as `slider`. Proof: the next corner or penalty is taken by the man named.
+3. `auto level|preset|trap on|off` and `auto changes 0..3`: also plain bytes; the last one needs our fixed 3 to become the start value.
+4. `mark SHIRT SHIRT|none`, after the question of the exchanged places.
+5. `fluid N on|off`, then `place` for each of the three phases (today it is one order for a man), then the list of formations.
+6. Copying a preset and Data Management: the record's preset of 0xA0 bytes as a whole.

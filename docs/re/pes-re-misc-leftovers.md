@@ -92,7 +92,13 @@ model; when added, ids feed the appearance lookup only.
 
 ---
 
-## 2. The `injury.o` reader — registry FOUND, reader OPEN (needs live match)
+## 2. The `injury.o` reader — registry FOUND, no reader found
+
+> **Corrected by the dt18 atlas ([injury](../atlas/injury.md)).** The question left open below, who asks for slot 11, has the answer: no call in the exe.
+> Two functions hand out an object by its number, `141E5CA20` and `141E5D4C0`, 379 calls in all; the second was missing here. At 376 the
+> number is known, and none asks for 11 (`injury.o`). The other three take it from a variable: `140450B5A` (stadium), `140434407` (position
+> table) and `14048DE41` (training exercise). In the memory image of a running match only the registry holds a pointer to the object, and a whole
+> match with nonsense in it was the same picture by picture. Nobody was hurt in that match; one with an injury is still to be played.
 
 ### 2.1 Getter + count (OBS, `out/miscinj2.c`)
 

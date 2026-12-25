@@ -1,0 +1,83 @@
+# How smoothly the game runs (25.12.2026, partial)
+
+Target: on the development PC (RX 6900 XT, 5800X3D, 165 Hz) every picture under 6.06 ms at 1920x1080; on hardware somewhat above PES 2021's
+minimum ([Steam](https://store.steampowered.com/app/1259970/): i5-3470 or FX-4350, 8 GB, GTX 670 or HD 7870, at 1280x720; recommended
+i7-3770, GTX 760) a stable 60 fps. **Neither is met yet.** All numbers below were taken while other builds ran on the machine (load average
+given); none is a quiet-machine number.
+
+## How it was measured
+
+A scratch scene around `match/pes_match.tscn`, run in real time under a headless gamescope, writes one line per picture: time, PES frame,
+script time, render CPU and GPU time (`viewport_set_measure_render_time`), the program's own time per logic frame, the debug state. The
+program alone was timed by reading its frames at a given pace; equality by hashing every frame it writes (time and commit fields blanked).
+Use `gamescope -r 1000` with `--disable-vsync`: without `-r` the headless gamescope holds pictures at 60 a second, as in the first table.
+
+## Before
+
+Stadium 29 by night, dry, 270 s of a match from PES's main menu, load 10 to 18, ms as median / p95 / p99 / worst (frame capped at 60 fps):
+
+| | picture | match program, per logic frame | scripts, with waiting | render CPU | GPU |
+|---|---|---|---|---|---|
+| all | 16.9 / 88 / 105 / 307 | 16.4 / 30 / 37 / 63 | 1.9 / 81 / 95 / 269 | 1.5 / 3.6 / 5.1 / 42 | 7.3 / 12.8 / 17.0 / 26 |
+| play | 17.0 / 91 / 108 / 307 | 16.6 / 31 / 38 / 63 | 2.6 / 83 / 98 / 269 | 1.8 / 3.8 / 5.3 / 42 | 7.3 / 13.0 / 17.8 / 26 |
+| replays | 16.7 / 22 / 70 / 103 | 14.1 / 21 / 24 / 32 | 1.0 / 16 / 62 / 96 | 0.9 / 2.2 / 2.8 / 5 | 7.7 / 12.2 / 14.7 / 21 |
+
+Kick Off in the menu to the first picture: 17 s (of which PES loading the teams and stadium, 11 s of its own code). Memory with a match up:
+Godot 1.8-2.1 GB, `pes_match` 0.9 GB, video 1.6-1.8 GB.
+
+## Changed
+
+| cause | before | after | proof |
+|---|---|---|---|
+| PES drew its menu, open behind a match started from it, every frame | 19.5 / 21.7 ms per logic frame (load 30) | 16.7 / 16.5 | 40000 frames byte-equal (walk-in, both halves, four goals, replays) |
+| the picture waited for the program, up to three logic frames | scripts p99 95 ms | p99 2 to 3 ms (load 45) | smoke runs |
+| line-up and title screens read and cut as they first showed | pictures of 114, 135, 87, 103 ms | none over 46 ms in the walk-in | smoke run |
+| men built after the curtain at a match's start | 250 to 300 ms each, several in a row | behind the curtain | smoke runs |
+| scene objects stepped at 54 Hz | | interpolated like the men | not watched |
+| the picture kept over a change of scene was read back | 34 to 49 ms | copied on the card; time not measured | frame 2200: differences only in scattered single crowd pixels (two renderings, no control) |
+
+Under load the match now runs late (slow motion) instead of the picture stopping: PES's clock advances one logic frame (1/54 s) per frame
+taken, at most two a picture. Pictures between two logic frames were already interpolated (men, hands, ball, nets, camera), one frame behind
+PES; a picture rate above 54 shows new poses.
+
+## GPU
+
+`--gpu-profile`, night, a run of 55 s (loading included, so the totals are low): opaque pass 2.8 ms, depth pre-pass 1.7, SSAO 0.3, shadows 0.2,
+sky 0.2. One frozen crowd view (frame 2200): 4.8 to 5.4 ms; without the crowd (`Audience`, 2352 mesh instances, about 10 million triangles)
+2.2 to 3.0: the crowd is half of it. In another frozen view without it: grass 2.3 ms (3.7 million triangles, a long vertex shader run twice),
+crowd 1.4, lamps 0.7, shadows 0.4. Switching the depth pre-pass off gains nothing.
+
+## Minimum hardware: an estimate
+
+Not tested, only scaled. CPU: from the main menu the program takes about 12 ms a logic frame on an unloaded 5800X3D (4 ms from a state saved
+in a match); an i5-3470 is perhaps 2.5 times slower for this code, over the 18.5 ms a logic frame may take, so the match would run late.
+GPU: an HD 7870 has about a fifth of an RX 6900 XT's speed; 7 ms here would be 35 ms there at 1080p, less at 720p: under 60 fps.
+Memory fits 8 GB; a 2 GB card is at its limit. **60 fps on such hardware is not reached today.**
+
+## Open, in order
+
+1. The rest of the menu (about 4 ms of the 12 unloaded): the menu screens' update, `0x140E93AB0` and `0x140E93C80` under DrawListener
+   `0x140E934F0`. Wrapping both away changes frames from number 872 on (the popups), so the match's screens must be told from the menu's.
+2. A substitution costs one picture of 0.15 to 0.5 s (a man is built on the main thread, 40 to 70 ms even with textures cached: kit table,
+   `common_package.fpk` and marking are read and composed again each time). Threaded builds worked for the picture but a quit while they ran
+   hung in the wait loop (`force_sync` until `is_group_task_completed`); branch `Smoothness-wip` (commit `47a121203`) has them. `pes_scene_objects.gd`
+   waits the same way for its own thread.
+3. GPU: crowd and grass. Main holds the crowd's shader.
+4. The keep-picture time after the change; scene objects watched.
+5. A quiet-machine table: day, night, night rain, crowd close-up, entrance, a 4cc stadium (`4cc_30_stadiums.cpk` brings st009), a whole
+   match each; three matches in a row for leaks (Godot prints leaked RIDs at exit; not yet counted against a single match).
+
+## Without load (25 December, 11:45, load 1 to 3; merged version with the new stadium materials, rain effects and lamp glow)
+
+One match started from the main menu, stadium 29, night, dry, 1920x1080, vsync off, 15,570 pictures in about two minutes (walk-in and play). ms as
+median / p99 / worst:
+
+| case | picture | GPU | program per logic frame | main scripts | over 6.06 ms |
+|---|---|---|---|---|---|
+| all | 7.2 / 9.5 / 17.2 | 7.1 / 9.3 / 11.7 | 7.3 / 11.8 / 31.5 | 0.3 / 0.6 / 8.2 | 66 % |
+| play | 7.5 / 10.1 / 17.2 | 7.5 / 9.4 / 11.7 | 7.2 / 12.5 / 29.1 | 0.2 / 0.7 / 8.1 | 53 % |
+| close scenes | 7.1 / 8.9 / 15.9 | 7.1 / 8.4 / 10.4 | 7.4 / 11.4 / 31.5 | 0.3 / 0.5 / 8.2 | 72 % |
+
+No picture took longer than 25 ms. The GPU sets the pace: about 139 pictures a second at the median; for 165 it has to lose 1.1 ms at the median and
+3.3 ms at p99. Memory: Godot 2.3 GB, program 0.6 GB, video memory 1.7 GB. From Kick Off to the first picture 13 s. Day, rain and a whole match have
+not been measured without load.

@@ -21,6 +21,8 @@
 //   TEAM swap SHIRT SHIRT                two men on the pitch change places
 //   TEAM place SHIRT POSITION DEPTH WIDTH   position 1 to 12, depth 0 to 52 from the own goal, width 0 (left) to 104
 // and for the match itself:
+//   breaks wait                          from now on a break between two periods lasts until "continue"; before that the program ends it by itself
+//   continue                             the next period
 //   leave                                it is over: PES takes it down and stands without one
 //   match HOME AWAY [NAME VALUE]...      the same, then the match of these two teams is loaded; from no match too. NAME: a setting of
 //                                        pes_match_teams.hpp, "stadium 29 ball 4"; one that is not named stays as it was
@@ -36,6 +38,9 @@ struct NextMatch { uint32_t home = 0, away = 0; MatchSettings settings; };  // t
 std::optional<NextMatch> AskedMatch();
 // "skip", the button that ends the walk-in: pressed since the last call?
 bool AskedSkip();
+// "continue": since the last call? And whether a break waits for it.
+bool AskedContinue();
+bool BreaksWait();
 // Orders are on their way: not a moment to save the match.
 bool CoachWaits();
 // PES hides its HUD behind the game plan's menu, which is not here: the HUD's last frame stays while the coach's edits go through it. Asked once a frame.

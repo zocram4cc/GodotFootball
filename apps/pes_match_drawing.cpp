@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "pes_match_memory.hpp"
 namespace {
 
 constexpr uint64_t kResources = 0x1437F4810;                     // the manager 0x141E92C20 returns, a pointer
@@ -12,12 +13,6 @@ constexpr uint64_t kEntryFile = 0x30, kFilePackage = 0x18;       // draw::LightC
 constexpr uint64_t kPackageLoad = 0x10;                          // what the drawing loads; its first word is the state
 constexpr uint32_t kLoaded = 4;                                  // the state 0x1419C91D0 asks for
 
-template <class T>
-T At(uint64_t va) {
-  T v;
-  std::memcpy(&v, reinterpret_cast<const void*>(va), sizeof v);
-  return v;
-}
 
 }  // namespace
 
@@ -33,3 +28,8 @@ void AnswerLightPackages() {
     if (load) std::memcpy(reinterpret_cast<void*>(load), &kLoaded, sizeof kLoaded);
   }
 }
+
+// PES's menu system draws its movies every frame (DrawListener 0x140E934F0 -> 0x141F94EB0, a layer of them in 0x14001DC20). Nothing here draws
+// them: Godot draws the menus and the popups itself, from the movies' own trees. Started from the main menu the whole menu stays up behind the
+// match and drawing it took 4 ms of each frame; the match and what it tells are the same without it, frame for frame.
+void __wrap_draw_layer(PesState&) {}

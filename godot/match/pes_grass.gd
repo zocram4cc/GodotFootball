@@ -22,7 +22,9 @@ func start(scene: Node3D) -> void:
 		push_warning("no 3D grass: no PES pitch in this scene, or the install lacks its files")
 
 func _process(_delta: float) -> void:
-	if _match.ball != null and _match.pes_match.stadium_shown():  # update() shows the grass
+	if not _match.turf_on:
+		visible = false
+	elif _match.ball != null and _match.pes_match.stadium_shown():  # update() shows the grass
 		update(get_viewport().get_camera_3d(), _match.ball.global_position)
 	if _stats:
 		_measure()

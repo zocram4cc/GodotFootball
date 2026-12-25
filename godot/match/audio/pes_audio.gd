@@ -28,6 +28,17 @@ func menu_sound(cue: String) -> void:
 			_play_all(sound)
 			return
 
+## How loud the player wants some categories of PES's mixer (PES2021.acf), 0 to 1.
+func set_volume(categories: Array, level: float) -> void:
+	for category: String in categories:
+		_audio.set_volume(category, level)
+	for handle: int in _running:
+		var players := _alive(handle)
+		var volumes: PackedFloat32Array = _audio.volumes(handle)
+		for i in mini(players.size(), volumes.size()):
+			if players[i] != null:
+				players[i].volume_db = maxf(linear_to_db(volumes[i]), SILENT_DB)
+
 ## The match's sounds stand still with it.
 func pause(on: bool) -> void:
 	for handle: int in _running:

@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "pes_match_memory.hpp"
+
 namespace {
 
 constexpr uint64_t kDatabaseSlot = 0x143705E10, kInstall = 0x48, kMatchData = 0x50, kTeams = 0x35960;
@@ -43,21 +45,6 @@ constexpr uint64_t kOwnerBall = 0x18EB8;
 constexpr uint32_t kNoBall = 0xFFFF;
 constexpr uint64_t kKits = 10;
 constexpr uint64_t kTable = 0xADF4BC, kCount = 0xD0BCEC, kName = 4;  // of the install: the teams 0x1414BCA80 searches
-
-template <class T>
-T At(uint64_t va) {
-  T v;
-  std::memcpy(&v, reinterpret_cast<const void*>(va), sizeof v);
-  return v;
-}
-
-template <class T>
-void PutAs(uint64_t va, uint32_t v) {
-  const T narrow = T(v);
-  std::memcpy(reinterpret_cast<void*>(va), &narrow, sizeof narrow);
-}
-
-void Put(uint64_t va, uint32_t v) { PutAs<uint32_t>(va, v); }
 
 // A kit of the team's by number, or its first.
 uint64_t Kit(uint64_t teams, uint64_t side, uint64_t key, uint32_t number) {
@@ -160,17 +147,21 @@ int HalfStars(PesCall call, uint32_t key) {
 
 }  // namespace
 
-void ListForMenus(PesCall call) {
-  constexpr uint64_t kOwnStadium = 0x294, kStadiumNumber = 4;
-  constexpr uint64_t kSquad = 0x14C;                                                                    // of a team: 8 bytes a man, his number the upper 4
-  constexpr uint64_t kShirts = 0x29A;                                                                   // u16 a man
-  constexpr uint64_t kPlayers = 0x30, kPlayerStride = 0x17C, kPlayerName = 0x8, kPlayerHeight = 0x14D;  // the players 0x1414BC9A0 searches; cm over 100
-  constexpr uint64_t kDatabaseLooks = 0x60, kLooksTable = 0x50910;
-  constexpr uint64_t kFormations = 0xC4CA0C, kFormationCount = 0xD0BCF0, kFormationStride = 0x258, kFormationTeam = 0x04;  // 0x1414BC780
-  constexpr uint64_t kPositions = 0x40, kLineUp = 0x220, kCaptain = 0x251, kEleven = 11;                // the game plan's +0x1E4 and +0x215 (0x140AA9960)
-  constexpr uint64_t kStadiums = 0x18378A0, kStadiumCount = 0x183AB68, kStadiumStride = 0xC8;           // the stadiums 0x1414BB3C0 searches
-  constexpr uint64_t kRain = 0xC1, kSnow = 0xC2;                                                        // 0x14151D8C0, 0x14151D900
-  const uint64_t database = At<uint64_t>(kDatabaseSlot), install = At<uint64_t>(database + kInstall), teams = At<uint64_t>(database + kMatchData) + kTeams;
+namespace {
+
+// The install's tables the menus' lists are read from, and their fields.
+constexpr uint64_t kOwnStadium = 0x294, kStadiumNumber = 4;
+constexpr uint64_t kSquad = 0x14C;                                                                    // of a team: 8 bytes a man, his number the upper 4
+constexpr uint64_t kShirts = 0x29A;                                                                   // u16 a man
+constexpr uint64_t kPlayers = 0x30, kPlayerStride = 0x17C, kPlayerName = 0x8, kPlayerHeight = 0x14D;  // the players 0x1414BC9A0 searches; cm over 100
+constexpr uint64_t kDatabaseLooks = 0x60, kLooksTable = 0x50910;
+constexpr uint64_t kFormations = 0xC4CA0C, kFormationCount = 0xD0BCF0, kFormationStride = 0x258, kFormationTeam = 0x04;  // 0x1414BC780
+constexpr uint64_t kPositions = 0x40, kLineUp = 0x220, kCaptain = 0x251, kEleven = 11;                // the game plan's +0x1E4 and +0x215 (0x140AA9960)
+constexpr uint64_t kStadiums = 0x18378A0, kStadiumCount = 0x183AB68, kStadiumStride = 0xC8;           // the stadiums 0x1414BB3C0 searches
+constexpr uint64_t kRain = 0xC1, kSnow = 0xC2;                                                        // 0x14151D8C0, 0x14151D900
+
+// "team NUMBER NAME KITS OWN_STADIUM FW,MF,DF,HALF_STARS"; a kit is NUMBER:COLOUR:COLOUR.
+void ListTeamLines(PesCall call, uint64_t install) {
   for (uint64_t i = 0, record = install + kTable; i < At<uint32_t>(install + kCount); ++i, record += kTeamStride) {
     std::printf("team\t%u\t%s\t", At<uint32_t>(record) >> kTeamShift, reinterpret_cast<const char*>(record + kName));
     const char* between = "";
@@ -184,6 +175,10 @@ void ListForMenus(PesCall call) {
     std::printf("\t%u\t%d,%d,%d,%d\n", At<uint16_t>(record + kOwnStadium), Strength(call, install, record, 2), Strength(call, install, record, 1),
                 Strength(call, install, record, 0), HalfStars(call, At<uint32_t>(record)));
   }
+}
+
+// "men TEAM CAPTAIN" and for each of the eleven "PLAYER SHIRT HEIGHT_cm LOOK NAME".
+void ListLineUps(uint64_t database, uint64_t install) {
   const uint64_t looks = At<uint64_t>(database + kDatabaseLooks) + kLooksTable;
   std::unordered_map<uint32_t, uint64_t> formations;
   for (uint64_t i = 0, record = install + kFormations; i < At<uint32_t>(install + kFormationCount); ++i, record += kFormationStride)
@@ -209,8 +204,16 @@ void ListForMenus(PesCall call) {
     }
     std::printf("\n");
   }
+}
+
+// "stadium NUMBER HAS_RAIN HAS_SNOW"
+void ListStadiums(uint64_t install) {
   for (uint64_t i = 0, record = install + kStadiums; i < At<uint32_t>(install + kStadiumCount); ++i, record += kStadiumStride)
     std::printf("stadium\t%u\t%d\t%d\n", At<uint16_t>(record + kStadiumNumber), At<uint8_t>(record + kRain) != 0, At<uint8_t>(record + kSnow) != 0);
+}
+
+// "setting NAME VALUE": what PES's menus were left at.
+void ListLeftSettings(uint64_t teams) {
   const std::pair<const char*, uint32_t> left_at[] = {
       {"level", At<uint32_t>(teams + kLevel)}, {"minutes", At<uint8_t>(teams + kMinutes)}, {"injuries", At<uint8_t>(teams + kInjuries)},
       {"extra-time", At<uint8_t>(teams + kExtraTime)}, {"shoot-out", At<uint8_t>(teams + kShootOut)}, {"substitutions", At<uint8_t>(teams + kSubstitutions)},
@@ -221,40 +224,68 @@ void ListForMenus(PesCall call) {
   for (const auto& [name, value] : left_at) std::printf("setting\t%s\t%u\n", name, value);
 }
 
+}  // namespace
+
+void ListForMenus(PesCall call) {
+  const uint64_t database = At<uint64_t>(kDatabaseSlot), install = At<uint64_t>(database + kInstall), teams = At<uint64_t>(database + kMatchData) + kTeams;
+  ListTeamLines(call, install);
+  ListLineUps(database, install);
+  ListStadiums(install);
+  ListLeftSettings(teams);
+}
+
 bool NoMatchStands() {
   const uint64_t owner = At<uint64_t>(kOwnerSlot);
   return owner && At<uint8_t>(owner + kOwnerState) == kOwnerIdle && !At<uint64_t>(owner + kOwnerMatch);
 }
+
+namespace {
+
+// One side of the next match: its men's condition, team, formation, men and kits.
+void PutSide(PesCall call, uint64_t teams, uint64_t side, uint64_t key, const MatchSettings& settings, bool roll) {
+  const uint32_t condition = (side ? settings.away_condition : settings.home_condition).value_or(kAtRandom);
+  if (roll) call(kRollCondition, {key, condition, 0, 0});
+  Store(teams + kCondition + 4 * side, condition);
+  call(kPutTeam, {key, side, 0});
+  // ponytail: the first kits unless asked; PES's menu chooses others when the two are alike.
+  call(kSetKit, {teams, side, Kit(teams, side, key, (side ? settings.away_kit : settings.home_kit).value_or(0))});
+  call(kSetKeeperKit, {teams, side, key | kKeeper});
+}
+
+// What was asked of the match itself; what was not stays as PES left it.
+void ApplySettings(PesCall call, uint64_t teams, const MatchSettings& settings) {
+  const auto set = [&](uint64_t setter, const std::optional<uint32_t>& value) {
+    if (value) call(setter, {teams, *value});
+  };
+  const auto store = [&](uint64_t at, const std::optional<uint32_t>& value) {
+    if (value) Store(teams + at, *value);
+  };
+  set(kSetMinutes, settings.minutes);
+  set(kSetExtraTime, settings.extra_time);
+  set(kSetShootOut, settings.shoot_out);
+  store(kEnvironment + kStadium, settings.stadium);
+  store(kEnvironment + kNight, settings.night);
+  store(kEnvironment + kWeather, settings.weather);
+  store(kEnvironment + kSeason, settings.season);
+  store(kEnvironment + kGrass, settings.grass);
+  store(kEnvironment + kPitch, settings.pitch);
+  set(kSetLevel, settings.level);
+  set(kSetSubstitutions, settings.substitutions);
+  set(kSetExtraSubstitutions, settings.extra_substitutions);
+  if (settings.ball) Store(teams + kBall, uint16_t(*settings.ball));
+  if (settings.injuries) Store(teams + kInjuries, uint8_t(*settings.injuries));
+}
+
+}  // namespace
 
 bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& settings, bool roll) {
   const uint64_t database = At<uint64_t>(kDatabaseSlot), teams = At<uint64_t>(database + kMatchData) + kTeams;
   const uint64_t key[2] = {uint64_t(home) << kTeamShift, uint64_t(away) << kTeamShift};
   for (uint64_t k : key)
     if (!call(kFindTeam, {At<uint64_t>(database + kInstall), k})) return false;
-  for (uint64_t side = 0; side < 2; ++side) {
-    const uint32_t condition = (side ? settings.away_condition : settings.home_condition).value_or(kAtRandom);
-    if (roll) call(kRollCondition, {key[side], condition, 0, 0});
-    Put(teams + kCondition + 4 * side, condition);
-    call(kPutTeam, {key[side], side, 0});
-    // ponytail: the first kits unless asked; PES's menu chooses others when the two are alike.
-    call(kSetKit, {teams, side, Kit(teams, side, key[side], (side ? settings.away_kit : settings.home_kit).value_or(0))});
-    call(kSetKeeperKit, {teams, side, key[side] | kKeeper});
-  }
+  for (uint64_t side = 0; side < 2; ++side) PutSide(call, teams, side, key[side], settings, roll);
   GivePads(At<uint64_t>(database + kMatchData));
-  if (settings.minutes) call(kSetMinutes, {teams, *settings.minutes});
-  if (settings.extra_time) call(kSetExtraTime, {teams, *settings.extra_time});
-  if (settings.shoot_out) call(kSetShootOut, {teams, *settings.shoot_out});
-  if (settings.stadium) Put(teams + kEnvironment + kStadium, *settings.stadium);
-  if (settings.night) Put(teams + kEnvironment + kNight, *settings.night);
-  if (settings.weather) Put(teams + kEnvironment + kWeather, *settings.weather);
-  if (settings.season) Put(teams + kEnvironment + kSeason, *settings.season);
-  if (settings.grass) Put(teams + kEnvironment + kGrass, *settings.grass);
-  if (settings.pitch) Put(teams + kEnvironment + kPitch, *settings.pitch);
-  if (settings.level) call(kSetLevel, {teams, *settings.level});
-  if (settings.substitutions) call(kSetSubstitutions, {teams, *settings.substitutions});
-  if (settings.extra_substitutions) call(kSetExtraSubstitutions, {teams, *settings.extra_substitutions});
-  if (settings.ball) PutAs<uint16_t>(teams + kBall, *settings.ball);
-  if (settings.injuries) PutAs<uint8_t>(teams + kInjuries, *settings.injuries);
+  ApplySettings(call, teams, settings);
   return true;
 }
 

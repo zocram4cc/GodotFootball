@@ -52,10 +52,13 @@ address given.
 |`pes-re-stadium-camera.md`|nested stadium cpks, pitch dimensions, crowd, the in-play camera|
 |`pes-re-fieldinfo.md`|PES's pitch geometry record: all 18 FieldInfo floats read live, 15 named (net roof/floor back, centre circle), none readable from the exe (named constants); GF's goal depth is 0.68–0.79 m too deep|
 |`pes-re-misc-leftovers.md`|officials chain (the pick rule lives in fixture-VM code), FieldInfo F11 = goal-mouth back plane, the runtime net layout (0x60 stride), the injury registry; live items open|
+|`pes-re-live-captures.md`|real PES 2021: captures at night, in rain and snow with their settings; the menus round a match, the game plan with every list, and the keys|
 |`pes-re-effects-particles.md`|the Tpp Effect system: the runtime path, the particle update rule, weather, the post chain, and the negative result on in-play emitters|
 |`pes-re-audio.md`|the audio system (in-exe CRIWARE ADX2), the match sound inventory, the trigger-to-cue condition trees, and the crowd|
 |`pes-re-lighting.md`|light rigs, sun, sky, fog, weather, the post chain|
 |`pes-re-prematch-menu.md`|the menus before a match: their films and how PES fills them, where teams by league, stadiums, balls, kits and texts come from, every row of the match and stadium settings with its choices, and the field of the match's record each one ends in|
+|`pes-re-match-report.md`|PES's screens in the pause, at half-time and after the match: films, flow, where the statistics lie, the system settings, and what its game plan holds|
+|`pes-re-game-plan.md`|the opening view of PES's game plan: its films, texts and the value behind each field, with what is still open|
 |`pes-re-hud-ui.md`|the match HUD as a Flash/AS3 system: every overlay element with its region, trigger and data, plus the layout and scaling rules|
 |`pes-re-duels-fouls.md`|duels (no stat roll; contact frames and capsules decide, abilities gate), the Judge foul points and 40/80/110 thresholds to card levels, the penalty-area rules, advantage (0.8 s hold, 4 s window), dives, offside involvement; the offside line evaluation still open|
 |`pes-re-duel-sim.md`|the dive check `FUN_1405b83b0`: reached through a `jz` wrapper from the referee tick, runs only while the ball player is in DIVE (0xf), once per dive; its slot-0 draw from a fresh default-seeded Random is always 98, so the roll never decides - real contact (slide/tackle/keeper 0x38/0x3d, contact window, 1.25 m) is a level-1 foul for the diver, anything else books the diver and gives an indirect free kick; separate from the Judge foul points; GF has no outfield dive|
@@ -63,6 +66,7 @@ address given.
 |`pes-re-offside-port.md`|what of the offside detection is ported (the line, the attacker test, the categories, the pending-offside whistle), the ponytail approximations, and the untuned AI discipline|
 |`pes-re-defensive-shape.md`|open-play defensive line height (ball-depth ramp, sliders, ≥10 m behind ball), team length, width/lateral shift, the action-state priority gate, MATCH_UP/cover pressing, marking order and hand-off; live-checked; corrects team-plans §2.1|
 |`pes-re-defence-leftovers.md`|defensive cover follow-ups (lane start, feasibility, second presser, cover pick, the Delay/Press gates, fb6f0 rotation) and offside follow-ups (event ring, the kind-0 all-clear, gate fields, body points); static only, live items open|
+|`pes-re-defence-map.md`|one page: which function decides what when defending and for the goalkeeper, who calls it, which are by hand, which dt18 values they read; corrections to the older reports|
 |`pes-re-defender-decisions.md`|the engaging defender: a 17-entry first-true reaction table each frame (receive, tackle, slide, keep, dodges, block, ...), standing-tackle and slide gates with live JSON constants, the block radii, `ai+0x134` = human-controlled challenge (never set for CPU), no RNG|
 |`pes-re-contact.md`|player-vs-player contact: the stagger/fall level table, contact.o thresholds, forced falls and vetoes, shielding/jostling, the side-by-side balance gauge, aerial reach and header lift, falls and recovery, Judge flags; live-checked; no RNG|
 |`pes-re-contact-2.md`|contact follow-ups: the single jostle-result writer and the never-cleared field, contact.o stock vs mod (three fields differ), header kick category = ball-height band|

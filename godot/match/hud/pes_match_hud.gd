@@ -17,6 +17,7 @@ const SCORE := "game2d_score"
 const RADAR := "game2d_rader"
 const RADAR_PLACE := "game2d_rader_bottom"  # where the radar of the captured match lies; PES's user can choose the left or the right
 const PLATES: Array[String] = ["game2d_namePlateLeft", "game2d_namePlateRight"]
+const TAGS := "tags"  # the names over the men in control
 const LEFT_PLATE := 0
 const RIGHT_PLATE := 1
 const SIDES: Array[String] = ["home", "away"]
@@ -33,6 +34,7 @@ const CREST := "common/render/symbol/flag/e_%06d_r.png"
 const TEAM_ID_FACTOR := 100  # a player's number is his team's number times this plus his own
 const MEN := 22
 
+var hidden := {}  # the parts the player does not want: movies, TAGS
 var _match: PesMatch
 var _hud := PesHud.new()
 var _popups := preload("res://match/hud/pes_match_popups.gd").new()
@@ -68,7 +70,7 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 		err = _hud.add_screen(LICENCE % [LICENCES[licence], ""], SCORE, layout, SCORE)
 	if err != OK:
 		return err
-	# The last one holds the titles before the match (match card, commentators, line-ups); it is read when the first of them comes.
+	# The last but one holds the titles before the match (match card, commentators, line-ups), the last the shoot-out's.
 	_popups.setup(_hud, of, [[LICENCE % [LICENCES[licence], ""], layout], [general, general_layout], [LICENCE % [shared, "Enter"], layout], [LICENCE % [shared, "Pk"], layout]])
 	_hud.play(SCORE, "title_pes")
 	_hud.play(SCORE, "scoreTime_losstime_off")
@@ -97,7 +99,7 @@ func update(delta: float, alpha := 1.0) -> void:
 	_update_radar(now["sides"])
 	for i in SIDES.size():
 		var side: Dictionary = now["sides"][i]
-		_hud.set_tag(SIDES[i], side["man_name"] if side["tag_shown"] else "", _match.tag_place(i, alpha) * STAGE, TAG_TEXT_SCALE)
+		_hud.set_tag(SIDES[i], side["man_name"] if side["tag_shown"] and not hidden.has(TAGS) else "", _match.tag_place(i, alpha) * STAGE, TAG_TEXT_SCALE)
 	_popups.update()
 	_frames = minf(_frames + delta * MOVIE_HZ, MOVIE_HZ)
 	_hud.advance(int(_frames))
@@ -105,6 +107,7 @@ func update(delta: float, alpha := 1.0) -> void:
 	_canvas.queue_redraw()
 
 func _show(movie: String, on: bool) -> void:
+	on = on and not hidden.has(movie)
 	if not _shown.has(movie):  # a movie rests on its first frame, where everything is there
 		_hud.play(movie, "show" if on else "off")
 	elif on != _shown[movie]:
