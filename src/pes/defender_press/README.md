@@ -49,5 +49,8 @@ The marking of the other men (`1405325E0`, `140530320`, `14052F720`, `140532F70`
 `pes_match_check` ([developing](../../../docs/developing.md)) with a development harness (not in the repository) that puts random situations into a running match's
 memory: 0 of 51,423 calls differ for the first man, 0 of 143,289 for who faces him and 0 of 143,289 for the second man, and every line here ran.
 
+A whole match, 39,270 frames, is the same with PES's functions and with ours (defender_press, defender_tackle, keeper_rush and keeper_save together),
+byte by byte.
+
 Evidence: [pes-re-defensive-shape](../../../docs/re/pes-re-defensive-shape.md) 5, [pes-re-press-coord](../../../docs/re/pes-re-press-coord.md),
 [pes-re-press-eval](../../../docs/re/pes-re-press-eval.md).

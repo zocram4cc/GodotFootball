@@ -44,4 +44,7 @@ Every single "can he": catch, punch and scoop (`140582E10`), snap (`14058EC10`),
 memory: 0 of 73,326 calls differ, and every line here ran. In two thirds of them the answers of the "can he" functions were made up too, the same for PES's function and ours, and what each of them was
 asked was compared as well.
 
+A whole match, 39,270 frames, is the same with PES's functions and with ours (defender_press, defender_tackle, keeper_rush and keeper_save together),
+byte by byte.
+
 Evidence: [pes-re-goalkeeper](../../../docs/re/pes-re-goalkeeper.md), sections 11 and 12.
