@@ -60,6 +60,7 @@ const bool g_log = [] {
       "50 1 captain 5\n50 1 taker 3 #2\n50 1 join 2 9\n50 1 join 1 none\n50 1 auto level on\n50 1 auto changes 3\n50 1 taker 6 5\n50 1 captain 77\n"
       "50 1 in 3 fluid on\n50 1 in 3 place 4 5 20 30 attack\n50 1 mark 3 6\n50 1 mark #0 21\n50 2 formation 4 defence\n50 2 in 2 formation 0\n"
       "50 2 copy 2 3\n50 2 in 2 captain 5\n"
+      "70 match 701 702\n70 1 captain 5\n"
       "60 1 slider line 3\n60 1 plan 2\n60 1 slider line 4\n";
   const bool written = write(file, text.data(), text.size()) == ssize_t(text.size());
   close(file);
@@ -95,8 +96,10 @@ class Coach : public testing::Test {
       }
     }
     g_seen.clear(), g_queued.clear();
+    Word<uint8_t>(owner_ + 0x28) = 0x11;  // a match runs, and shows a replay
   }
   void TearDown() override {
+    Word<uint8_t>(owner_ + 0x28) = 0, ReadCoach(0);  // the match is over: the next test's is another
     for (uint64_t page : {kGamePage, kOwnerPage, kDataPage}) munmap(reinterpret_cast<void*>(page), 0x1000);
   }
   uint64_t New(size_t bytes) { return reinterpret_cast<uint64_t>(blocks_.emplace_back(bytes / 8 + 1).data()); }
@@ -247,6 +250,18 @@ TEST_F(CoachPlan, APresetIsChangedWhetherItIsInUseOrNot) {
   EXPECT_EQ(Word<uint8_t>(away + preset), 0x51) << "the team's own second preset";
   EXPECT_EQ(Word<uint8_t>(away + 2 * preset), 0x51) << "copied after that";
   SetComputerChanges(0, 1);
+}
+
+TEST_F(CoachPlan, OrdersForTheNextMatchWaitForIt) {
+  const uint64_t home = plan_ + 0x14;
+  Through(70);
+  EXPECT_EQ(Word<uint8_t>(home + 0x215), 0) << "the old match still runs";
+  Word<uint8_t>(owner_ + 0x28) = 0;
+  ReadCoach(74);
+  Word<uint8_t>(owner_ + 0x28) = 0x10;
+  Through(75);
+  EXPECT_EQ(Word<uint8_t>(home + 0x215), 4);
+  AskedMatch();
 }
 
 TEST_F(CoachPlan, OrdersOfBothKindsArriveInTheirOrder) {
