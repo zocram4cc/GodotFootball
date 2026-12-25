@@ -27,7 +27,8 @@ for a pass forward without a turn, less with every degree. The passer turns no m
 
 `pes_match_check` ([developing](../../../docs/developing.md)) with a development harness (not in the repository) that puts random situations into a running
 match's memory: 0 of 19,277 questions about the runner and 226,628 about a mate differ (318 and 6,924 of the first 15,000 situations said yes), and every line
-here ran. Four stretches of play, 9,000 frames with two goals, are the same with PES's functions and with ours, byte for byte, and so is a whole
-match (35,620 frames, 2:1).
+here ran. Four stretches of play, 9,000 frames with two goals, are the same with PES's functions and with ours, byte for byte. So are the first
+33,677 frames of a whole match; there the run with PES's functions was cut off by its time limit. All 35,620 frames with ours equal those from before this
+module was written.
 
 The name is PES's: the run is its action 37, `ONE_TWO_PASS_RUN`.
