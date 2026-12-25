@@ -41,6 +41,18 @@ uint64_t Kit(uint64_t teams, uint64_t side, uint64_t key, uint32_t number) {
   return key;
 }
 
+// Who plays with which pad, as PES's screen for choosing the sides leaves it: without that screen no pad has a side, and then nobody can press "on", for which
+// the match waits after a goal before its scene (0x1404294C0). Pad 0 for home and pad 1 for away, as in the match these fields were read from.
+// Whoever has a side keeps it. The table is copied into the match by 0x141FB9040.
+void GivePads(uint64_t match_data) {
+  constexpr uint64_t kPads = 0x3F308, kSide = 0x2D, kDevice = 0x45, kPlayer = 0x180, kFirst = 0x1B4;
+  constexpr int kPadCount = 24;
+  auto* pads = reinterpret_cast<uint8_t*>(match_data + kPads);
+  for (int i = 0; i < kPadCount; ++i)
+    if (pads[kSide + i]) return;
+  for (uint8_t i = 0; i < 2; ++i) pads[kSide + i] = i + 1, pads[kDevice + i] = i, pads[kPlayer + i] = i, pads[kFirst + i] = 0;
+}
+
 }  // namespace
 
 void ListTeams() {  // the table 0x1414BCA80 searches
@@ -67,6 +79,7 @@ bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& s
     call(kSetKit, {teams, side, Kit(teams, side, key[side], (side ? settings.away_kit : settings.home_kit).value_or(0))});
     call(kSetKeeperKit, {teams, side, key[side] | kKeeper});
   }
+  GivePads(At<uint64_t>(database + kMatchData));
   if (settings.minutes) call(kSetMinutes, {teams, *settings.minutes});
   if (settings.extra_time) call(kSetExtraTime, {teams, *settings.extra_time});
   if (settings.shoot_out) call(kSetShootOut, {teams, *settings.shoot_out});
