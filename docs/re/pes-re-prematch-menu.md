@@ -38,9 +38,11 @@ Unlike the HUD's, these films are layouts: empty rectangles by name, which PES f
   near black, white, the chosen one's teal (measured (0, 168, 139)).
 - `ext_fnt.bin` is a font of 32 bits a pixel: 139 pictures (pad buttons, condition arrows) as the characters U+E000 on, which the texts of `all.str` use.
 - **Gauges**: a bar is as wide as its value lies between the rectangles `gauge_min` and `gauge_max`; the stars are a clip held at the value's part of its time.
-- Sounds: `0x1414A0610` plays the menu's cues by number (`0x108000B` to `0x1080010` in the list's code); their names stand from `0x1427B6660` on, 16 bytes apart, the
-  waves in `menu/acb/SE_System.acb` and `SE_Mode.acb`. Which number belongs to which name is OPEN; ours are chosen by name (INF): `SE_SYS_CURSOR`, `SE_SYS_DECIDE`,
-  `SE_SYS_CANCEL`, `SE_DECIDE_KICKOFF`. PES also plays the songs of `menu/playlist/Playlist.xml`; ours does not.
+- Sounds (C): `0x140E51290` asks for one by its row in the 172 names from `0x1427B6660` on (16 bytes apart: name, whether it may join others), waves in
+  `menu/acb/SE_System.acb` and `SE_Mode.acb`. The pad (`0x140E3C810`): `SE_SYS_DECIDE`, `_CANCEL`, `_ERROR`, `_PAGE_CHANGE` for L1 and R1, `_L2R2`, `_L3R3`; a value
+  changed `SE_SYS_VALUE_CHANGE` (`0x140E3EAA0`); the kick-off `SE_DECIDE_KICKOFF` (`0x140DD5E72`); another formation in the game plan `SE_SYS_CHANGE_FORMATION`
+  (`0x14090F960`). What `0x1414A0610` hands on (`0x108000B` ...) are key presses, not sounds.
+- Songs: `common/sound/menu/playlist/Playlist.xml`, list `Menu`, 25 cues of the bank `BGM_P2P`, each with the pause after it. Ours begins with any and keeps the order (INF).
 
 ## 3. The lists (C)
 
@@ -144,7 +146,7 @@ image when it runs.
 It opens when the start state holds no match, with `F2` over a running one, and when a match and its replays are over (the owner's state 0x13, step 2, period 10: the frame's
 `over`). Where it differs from PES's:
 
-- No game plan and no camera among the buttons, no kick-off side, no user data, no Live Update.
+- No camera among the buttons (it is in the system settings), no kick-off side, no user data, no Live Update.
 - The start of the match menu on `Kick Off`, and the help text's margin and line height, are PES 2017's: no picture of 2021 shows them.
 - PES's pad buttons stand at the foot although keys and mouse work it (Enter, Escape, R); a click on them works too.
 - Real cloth and skin are about half as bright as in PES's picture and have a grey sheen PES's lack (OPEN); drawn men match it. Each of the ten is as likely. Fingers rest.

@@ -1,5 +1,6 @@
 #include "gdext/pes_character.hpp"
 #include "gdext/pes_mesh.hpp"
+#include "gdext/pes_shadow_body.hpp"
 
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/cubemap.hpp>
@@ -63,6 +64,7 @@ constexpr const char* HAIR_BLEND_SHADER = "res://shaders/pes_hair_blend.gdshader
 constexpr const char* BLIN_TECHNIQUE = "fox3DDF_Blin";  // boots packs name such parts like the kit's own ("uni_pants")
 constexpr const char* UNIFORM_SHADER = "res://shaders/pes_uniform.gdshader";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
+constexpr const char* COPY_TECHNIQUE = "fox3DDF_Blin_Fuzzblock";
 constexpr const char* LINEAR_BASE_ROLE = "Base_Tex_LIN";  // the *_Constant_NDR techniques: not decoded
 constexpr const char* KIT_PLACEHOLDER = "dummy_kit";      // a whole body's Suit (boots pack) wears the team's kit atlas
 constexpr const char* PRESET_PARAM = "MatParamIndex_0";
@@ -143,7 +145,7 @@ class Build {
   Ref<Texture> LayeredTexture(const std::string& path);
   Ref<Material> MakeCollarShade();
   bool FacesSampleOpaque(const pes::FmdlMesh& mesh, const CachedTexture& tex) const;
-  Ref<ArrayMesh> MakeMesh(const pes::FmdlMesh& mesh, const std::vector<int>& jointOfBone, int* unbound);
+  Array SkinnedSurface(const pes::FmdlMesh& mesh, const std::vector<int>& jointOfBone, int* unbound);
 
   const pes::PesVfs& vfs_;
   const pesrig::Rig& rig_;
@@ -175,8 +177,30 @@ class Build {
   Ref<Skin> skin_;      // parts authored on the render pose (body.skl): aligned by W
   Ref<Skin> animSkin_;  // parts authored on the anim pose (some boots.skl): no alignment
   std::unordered_set<std::string> packBones_;  // the skeleton of the pack being added; empty when it brings none
+  ShadowBody shadowBody_;
   int kept_ = 0, dropped_ = 0, unbound_ = 0;
 };
+
+bool SamePoints(const pes::FmdlMesh& a, const pes::FmdlMesh& b) {
+  return std::equal(a.pos.begin(), a.pos.end(), b.pos.begin(), b.pos.end(), [](const pes::Vec3& p, const pes::Vec3& q) { return p.x == q.x && p.y == q.y && p.z == q.z; });
+}
+
+// Packs lay a copy over a part, in a technique that PES draws a hair further away: behind the part, so it is seen only where there is no such part.
+bool IsHiddenCopy(const pes::Fmdl& model, size_t copy) {
+  for (const auto& part : model.meshes) {
+    if (part.materialIndex < 0 || part.materialIndex >= int(model.materials.size())) continue;
+    if (model.materials[part.materialIndex].technique != COPY_TECHNIQUE && SamePoints(part, model.meshes[copy])) return true;
+  }
+  return false;
+}
+
+// What a part shows whose colour picture is not in the install.
+Ref<Texture> MissingPicture() {
+  constexpr float MISSING_GREY = 0.5f;  // provisional: seen on real PES's pitch (73211's dog, stadium 54 at night), not read from its code
+  Ref<Image> grey = Image::create_empty(1, 1, false, Image::FORMAT_RGB8);
+  grey->fill(Color(MISSING_GREY, MISSING_GREY, MISSING_GREY));
+  return ImageTexture::create_from_image(grey);
+}
 
 const CachedTexture* Build::LoadTexture(const pes::FmdlTexture& t) {
   const std::string key = Lower(t.directory + t.filename);
@@ -334,7 +358,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"pes3DDF_Skin", SKIN, SKIN_TWO_SIDED},
       {FACE_TECHNIQUE, SKIN, SKIN_TWO_SIDED},
       {"fox3DDF_Blin", BLIN, BLIN_TWO_SIDED},
-      {"fox3DDF_Blin_Fuzzblock", BLIN, BLIN_TWO_SIDED},  // the same instructions as fox3ddf_blin
+      {"fox3DDF_Blin_Fuzzblock", BLIN, BLIN_TWO_SIDED},  // fox3ddf_blin, a hair further away: IsHiddenCopy
       // ponytail: its fine second normal map (SubNormalMap, URepeat_UV) is not drawn.
       {"fox3DDF_Blin_MicroRoughness_SubNorm_LNM", BLIN, BLIN_TWO_SIDED},
       {"fox3DDF_Blin_Translucent", BLIN, BLIN_TWO_SIDED},
@@ -355,6 +379,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"fox3DFW_Constant_NDR", CONSTANT_BLEND_SHADER},
       {"fox3DFW_ConstantSRGB_NDR", CONSTANT_BLEND_SHADER},
       {"fox3DFW_ConstantSRGB_NDR_Solid", CONSTANT_BLEND_SHADER},
+      {"fox3DFW_ConstantSRGB_Plain", CONSTANT_BLEND_SHADER},  // the texture and nothing else, past the exposure like _NDR
   };
   const TechniqueShader* ts = nullptr;
   for (const auto& t : SHADERS)
@@ -383,6 +408,11 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       path = it->second;
     }
     Ref<Texture> t = LayeredTexture(path);
+    if (t.is_null() && role == BASE_ROLE) {
+      UtilityFunctions::push_warning("PES texture not found: ", ToGd(m.textures[ti].directory + m.textures[ti].filename));
+      ++unresolved_;
+      mat->set_shader_parameter(ToGd(role), MissingPicture());
+    }
     if (t.is_null()) continue;
     // PES's own head_wet_cbm is a flat black texture on a cube's slot: it reads as nothing.
     if (role == CUBE_ROLE && !Object::cast_to<Cubemap>(*t)) continue;
@@ -481,7 +511,7 @@ Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMate
   return mat;
 }
 
-Ref<ArrayMesh> Build::MakeMesh(const pes::FmdlMesh& mesh, const std::vector<int>& jointOfBone, int* unbound) {
+Array Build::SkinnedSurface(const pes::FmdlMesh& mesh, const std::vector<int>& jointOfBone, int* unbound) {
   const int64_t n = int64_t(mesh.pos.size());
   PackedFloat32Array weights;
   PackedInt32Array bones;
@@ -522,10 +552,7 @@ Ref<ArrayMesh> Build::MakeMesh(const pes::FmdlMesh& mesh, const std::vector<int>
   Array arrays = FmdlSurfaceArrays(mesh);
   arrays[Mesh::ARRAY_BONES] = bones;
   arrays[Mesh::ARRAY_WEIGHTS] = weights;
-  Ref<ArrayMesh> am;
-  am.instantiate();
-  am->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
-  return am;
+  return arrays;
 }
 
 void Build::Begin() {
@@ -632,10 +659,10 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
         if ((role.find("Base_Tex") != std::string::npos || EndsWith(role, "_SRGB")) && ti >= 0 && ti < int(model->textures.size()))
           base = &model->textures[ti];
     const std::string baseStem = base ? TextureStem(base->filename) : "";
-    const std::string label = entryPath + "#" + std::to_string(mi) + " (" + (fm ? fm->name : "?") + ", " + baseStem + ")";
+    const std::string label = entryPath + "#" + std::to_string(mi) + " (" + (fm ? fm->name + ", " + fm->technique : "?") + ", " + baseStem + ")";
     std::string reason;
     const bool kitSlot = mode_ == Mode::FaceOnly && pes::IsKitSlotTexture(baseStem);
-    if (fm && pes::IsBlurGuard(fm->technique)) reason = "blur guard";
+    if (fm && fm->technique == COPY_TECHNIQUE && IsHiddenCopy(*model, mi)) reason = "copy behind its part";
     else if (mode_ == Mode::FaceOnly && pes::IsEffectTexture(baseStem)) reason = "effect texture";
     else if (mode_ == Mode::FaceOnly && base && !kitSlot) {
       if (const CachedTexture* tex = LoadTexture(*base)) {
@@ -656,7 +683,10 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
       mat = MakeMaterial(*model, mesh.materialIndex, kitSlot, mesh.alphaFlags);
       for (Ref<ShaderMaterial> sm = mat; sm.is_valid(); sm = sm->get_next_pass()) sm->set_shader_parameter("two_sided", twoSided);
     }
-    Ref<ArrayMesh> am = MakeMesh(mesh, jointOfBone, &unbound_);
+    const Array surface = SkinnedSurface(mesh, jointOfBone, &unbound_);
+    Ref<ArrayMesh> am;
+    am.instantiate();
+    am->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, surface);
     am->surface_set_material(0, mat);
     MeshInstance3D* mi3d = memnew(MeshInstance3D);
     mi3d->set_name(ToGd("mesh_" + part + "_" + std::to_string(mi)));
@@ -667,6 +697,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     skeleton_->add_child(mi3d);
     const bool still = !onHand && OnStillBones(*model, mesh, rig_, packBones_);
     if (!still) mi3d->set_skin(skin);
+    if (!still) shadowBody_.Add(surface, skin);  // meshes that cast no shadow in the sun as well: PES draws them into this one
     mi3d->set_skeleton_path(still ? NodePath() : NodePath(".."));
     UtilityFunctions::print("  keep ", ToGd(label), ": ", int64_t(mesh.pos.size()), " vertices");
     ++kept_;
@@ -674,6 +705,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
 }
 
 Node3D* Build::Finish() {
+  skeleton_->set_meta("shadow_bodies", shadowBody_.Bodies());  // for PesLampShadows
   UtilityFunctions::print("character ", faceId_, ": ", kept_, " meshes kept, ", dropped_, " dropped, ", unbound_,
                           " vertices without a resolvable joint (bound to body), ", unresolved_, " textures unresolved");
   return root_;
@@ -846,8 +878,8 @@ Node3D* Build::Assemble(const pes::KitConfig& kit, const pes::PlayerLook& look) 
 
 void PesCharacterBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build_face_model", "library", "face_id"), &PesCharacterBuilder::build_face_model);
-  ClassDB::bind_method(D_METHOD("build_player", "library", "team_id", "kit_index", "face_id", "number", "name", "goalkeeper"),
-                       &PesCharacterBuilder::build_player, DEFVAL(-1), DEFVAL(String()), DEFVAL(false));
+  ClassDB::bind_method(D_METHOD("build_player", "library", "team_id", "kit_index", "face_id", "number", "name", "goalkeeper", "face_of"),
+                       &PesCharacterBuilder::build_player, DEFVAL(-1), DEFVAL(String()), DEFVAL(false), DEFVAL(-1));
   ClassDB::bind_method(D_METHOD("build_official", "library", "official_id", "kit_config", "assistant"),
                        &PesCharacterBuilder::build_official);
 }
@@ -861,13 +893,13 @@ Node3D* PesCharacterBuilder::build_face_model(const Ref<PesLibrary>& library, in
 }
 
 Node3D* PesCharacterBuilder::build_player(const Ref<PesLibrary>& library, int team_id, int kit_index, int face_id,
-                                          int number, const String& name, bool goalkeeper) {
+                                          int number, const String& name, bool goalkeeper, int face_of) {
   if (library.is_null() || !library->rig()) {
     UtilityFunctions::push_error("PesCharacterBuilder: library is not open");
     return nullptr;
   }
   Build build(library->vfs(), *library->rig(), library->appearances(), face_id, Mode::Player,
-              pes::PlayerFaceFolder(pes::WornId(library->appearances(), face_id)));
+              pes::PlayerFaceFolder(pes::WornId(library->appearances(), face_of < 0 ? face_id : face_of)));
   build.SetMarkings(number, FromGd(name), library->marking_fonts());
   return build.RunPlayer(team_id, kit_index, goalkeeper);
 }

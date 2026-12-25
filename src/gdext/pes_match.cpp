@@ -83,11 +83,13 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("order", "text"), &PesMatch::order);
   ClassDB::bind_method(D_METHOD("frame_waits"), &PesMatch::frame_waits);
   ClassDB::bind_method(D_METHOD("coach"), &PesMatch::coach);
+  ClassDB::bind_static_method("PesMatch", D_METHOD("plans", "program", "arguments"), &PesMatch::plans);
   ClassDB::bind_method(D_METHOD("debug"), &PesMatch::debug);
   ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
   ClassDB::bind_method(D_METHOD("kept_picture"), &PesMatch::kept_picture);
   ClassDB::bind_method(D_METHOD("scene_objects", "alpha"), &PesMatch::scene_objects);
   ClassDB::bind_method(D_METHOD("stadium_shown"), &PesMatch::stadium_shown);
+  ClassDB::bind_method(D_METHOD("scene_hidden"), &PesMatch::scene_hidden);
 }
 
 PesMatch::~PesMatch() { Stop(); }
@@ -241,38 +243,125 @@ Dictionary PesMatch::report() const {
   return out;
 }
 
-Array PesMatch::coach() const {
+namespace {
+
+template <class T>
+PackedByteArray Bytes(const T& from) {
+  PackedByteArray to;
+  for (const uint8_t b : from) to.append(b);
+  return to;
+}
+
+Dictionary DetailsOf(const pes::CoachDetails& d) {
+  Dictionary of;
+  of["age"] = d.age;
+  of["height"] = d.height_cm;
+  of["weight"] = d.weight_kg;
+  of["left_footed"] = d.left_footed != 0;
+  of["playing_style"] = d.playing_style;
+  of["inspire"] = Bytes(d.inspire);
+  of["ability"] = Bytes(d.ability);
+  of["skills"] = int64_t(d.skills);
+  of["com_styles"] = d.com_styles;
+  return of;
+}
+
+Dictionary ManOf(const pes::CoachMan& m) {
+  Dictionary man;
+  man["id"] = m.id;
+  man["shirt"] = m.shirt;
+  man["name"] = String::utf8(pes::afp::Plain(m.name).c_str());
+  man["shown_name"] = String::utf8(m.name);  // with the colour a team gave it, which PES's letters take from the text
+  man["position"] = m.position;
+  man["own_position"] = m.own_position == pes::kNotKnown ? -1 : m.own_position;
+  man["condition"] = m.condition == pes::kNotKnown ? -1 : m.condition;
+  man["rating"] = Bytes(m.rating);
+  man["aptitude"] = Bytes(m.aptitude);
+  man["figure"] = Bytes(m.figure);
+  man["duty"] = Bytes(m.duty);
+  man["details"] = DetailsOf(m.details);
+  man["stamina"] = m.stamina;
+  man["may_play"] = m.may_play != 0;
+  man["yellow"] = m.yellow;
+  man["red"] = m.red;
+  man["hurt"] = m.hurt;
+  man["came_on"] = m.came_on != 0;
+  man["went_off"] = m.went_off != 0;
+  return man;
+}
+
+Dictionary FormationOf(const pes::CoachFormation& f) {
+  Dictionary phase;
+  phase["position"] = Bytes(f.position);
+  phase["depth"] = Bytes(f.depth);
+  phase["width"] = Bytes(f.width);
+  return phase;
+}
+
+Dictionary PresetOf(const pes::CoachPreset& p) {
+  Array phases;
+  for (const pes::CoachFormation& f : p.phase) phases.append(FormationOf(f));
+  Dictionary preset;
+  preset["phases"] = phases;
+  preset["fluid"] = p.fluid != 0;
+  preset["marks"] = Bytes(p.mark);
+  preset["sliders"] = Bytes(p.slider);
+  preset["styles"] = Bytes(p.style);
+  preset["instructions"] = Bytes(p.instruction);
+  preset["instructions_on"] = Bytes(p.instruction_on);
+  preset["instruction_men"] = Bytes(p.instruction_man);
+  return preset;
+}
+
+Array PlansOf(const pes::MatchCoach (&of)[2]) {
   Array sides;
-  for (const pes::MatchCoach& c : now_.coach) {
-    Array men, waiting;
-    for (int i = 0; i < std::min<int>(c.men, pes::kSquadMen); ++i) {
-      const pes::CoachMan& m = c.man[i];
-      Dictionary man;
-      man["shirt"] = m.shirt;
-      man["name"] = String::utf8(pes::afp::Plain(m.name).c_str());
-      man["position"] = m.position;
-      man["stamina"] = m.stamina;
-      man["may_play"] = m.may_play != 0;
-      men.append(man);
-    }
+  for (const pes::MatchCoach& c : of) {
+    Array men, waiting, presets;
+    for (int i = 0; i < std::min<int>(c.men, pes::kSquadMen); ++i) men.append(ManOf(c.man[i]));
     for (int i = 0; i < std::min<int>(c.waiting, pes::kChangesWaiting); ++i) waiting.append(Vector2i(c.off[i], c.on[i]));
-    const auto bytes = [](const auto& from) {
-      PackedByteArray to;
-      for (const uint8_t b : from) to.append(b);
-      return to;
-    };
+    for (const pes::CoachPreset& p : c.preset) presets.append(PresetOf(p));
     Dictionary side;
     side["men"] = men;
     side["waiting"] = waiting;
-    side["changes_left"] = c.changes_left;
+    side["presets"] = presets;
     side["plan"] = c.plan;
-    side["instructions"] = bytes(c.instruction);
-    side["instructions_on"] = bytes(c.instruction_on);
-    side["sliders"] = bytes(c.slider);
-    side["styles"] = bytes(c.style);
+    side["instructions"] = Bytes(c.instruction);
+    side["instructions_on"] = Bytes(c.instruction_on);
+    side["sliders"] = Bytes(c.slider);
+    side["styles"] = Bytes(c.style);
+    side["captain"] = c.captain;
+    side["takers"] = Bytes(c.taker);
+    side["joiners"] = Bytes(c.joiner);
+    side["changes_left"] = c.changes_left;
+    side["changes_allowed"] = c.changes_allowed;
+    side["changes_used"] = c.changes_used;
+    side["auto_changes"] = c.auto_changes;
+    side["auto_level"] = c.auto_level != 0;
+    side["auto_preset"] = c.auto_preset != 0;
+    side["auto_trap"] = c.auto_trap != 0;
+    side["auto_switch"] = c.pad_preset != 0;
+    side["place_of"] = Bytes(c.place_of);
+    Array standard;
+    for (const pes::CoachFormation& f : c.standard) standard.append(FormationOf(f));
+    side["standard"] = standard;
     sides.append(side);
   }
   return sides;
+}
+
+}  // namespace
+
+Array PesMatch::coach() const { return PlansOf(now_.coach); }
+
+Array PesMatch::plans(const String& program, const PackedStringArray& arguments) {
+  const auto quoted = [](const String& word) { return "'" + word.replace("'", "'\\''") + "'"; };
+  String line = quoted(program);
+  for (const String& word : arguments) line += " " + quoted(word);
+  FILE* const out = popen(line.utf8().get_data(), "r");
+  if (!out) return Array();
+  pes::MatchCoach sides[2];
+  const bool whole = fread(sides, sizeof sides, 1, out) == 1;
+  return pclose(out) == 0 && whole ? PlansOf(sides) : Array();
 }
 
 bool PesMatch::Continuous(int index) const {

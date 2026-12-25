@@ -90,11 +90,13 @@ std::vector<uint8_t> SyntheticFox2() {
   std::vector<uint8_t> color;
   for (float f : {1.0f, 0.5f, 0.25f, 1.0f}) AppendF32(color, f);
   props0.push_back(PropBlock(H("color"), 19, 0, color, 1));
-  std::vector<uint8_t> drawMode;
+  std::vector<uint8_t> drawMode;  // each map entry is padded to 16 bytes
   AppendU64(drawMode, H("opaque"));
+  AppendI32(drawMode, 0);
   AppendI32(drawMode, 0);
   AppendU64(drawMode, H("cutout"));
   AppendI32(drawMode, 1);
+  AppendI32(drawMode, 0);
   props0.push_back(PropBlock(H("drawMode"), 5, 2, drawMode, 2));
   Put<uint16_t>(e0, 0x24, uint16_t(props0.size()));
   size_t e0size = 64;

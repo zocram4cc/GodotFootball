@@ -68,9 +68,11 @@ class PesMatch : public RefCounted {
   // An order of a side's coach (apps/pes_match_coach.hpp says which there are), for the next frame the program runs: some frames after the shown one.
   void order(const String& text);
   bool frame_waits();  // takes in what the program has written; true when step() would not wait: a whole frame is here, or the program has gone
-  // pes::MatchCoach of both sides: "men" (shirt, name, position, stamina, may_play), "changes_left", "plan", "waiting" (pairs of places), "instructions",
-  // "instructions_on", "sliders", "styles".
+  // pes::MatchCoach of both sides, its fields by their names there: "men" (by place), "presets" (each with its "phases"), "captain", "takers" and so on.
+  // A condition or own position PES's memory did not give is -1, a rating 0, a place that names nobody 255.
   Array coach() const;
+  // The same of two teams before their match: from a run of the program, which writes pes::MatchCoach[2]. Empty when it fails.
+  static Array plans(const String& program, const PackedStringArray& arguments);
   // pes::MatchReport: "possession" (home, away), "counts" (home, away: a number for each pes::Count), "shoot_out" (goals home and away; empty without
   // one), "events" (kind 0 goal, 1 card, 2 change; side, period, minute, added, own_goal, red, name, other).
   Dictionary report() const;
@@ -79,7 +81,8 @@ class PesMatch : public RefCounted {
   void place_camera(Camera3D* camera, double alpha) const;
   // How much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not.
   double kept_picture() const { return now_.camera.kept; }
-  bool stadium_shown() const { return !now_.objects.no_stadium; }
+  bool stadium_shown() const { return !(now_.objects.hidden & 1u << pes::kShownStadium); }
+  int64_t scene_hidden() const { return now_.objects.hidden; }  // a bit per pes::MatchShown flag
   Array scene_objects(double alpha) const;  // of {model: PES's path, transform}: the rigid objects of the scene PES plays
   // The side (0 home, 1 away) that PES's referee gave a goal on this logic frame, else -1.
   const pes::MatchFrame& frame() const { return now_; }  // for the native readers of the frame (PesAudio)

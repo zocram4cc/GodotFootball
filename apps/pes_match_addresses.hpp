@@ -6,6 +6,9 @@
 constexpr float kDrawStep_s = 1.0f / 60.0f;                              // PES draws at 60 Hz
 // The match in PES's memory (docs/ports/pes-port-MatchInGf.md).
 constexpr uint64_t kMatchSlot = 0x1436F3F78, kMenSlots = 0x1436F3FC0;  // match::Match*; its 25 men: 22 match::Player*, then the officials
+// match::CameraListener*; the object it points to at +0x40 makes the cameras and stays when another match is loaded, the listener is a new one. Both
+// refer to match::registry's records: a table that names the record's type, a switch, the record.
+constexpr uint64_t kMatchCameraListener = 0x7A0, kListenerWorld = 0x40, kReferenceRecord = 0x10;
 // The screen fades that keep a picture (their drawing: 0x141F17B70, 0x141F17110). state 2: the kept picture alone; 3: it goes (0x141F162D0).
 constexpr uint64_t kCrossFadeVtable = 0x142B9EB50, kWipeVtable = 0x142B9E938;
 constexpr uint64_t kFadeState = 0x08, kFadeLasts_s = 0x0C, kFadeElapsed_s = 0x10, kFadeAhead_s = 0x14;

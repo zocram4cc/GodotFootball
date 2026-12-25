@@ -5,6 +5,7 @@ extends "res://match/hud/pes_menu_page.gd"
 
 signal chosen(order: String)  # for PesMatch.order
 signal left  # without a choice
+signal plan_asked  # the game plan of the two teams chosen
 signal system_asked  # the system settings, which are not a match's
 
 const Choice := preload("res://match/hud/pes_match_choice.gd")
@@ -21,6 +22,7 @@ const STADIUM_RANDOM := "common/render/thumbnail/stadium/st_random.dds"
 const TEXT_SIDES: Array[int] = [0x2BC01CC, 0x2BC01CD]
 const TEXT_STRIPS := 0x12C0213
 const TEXT_STADIUM := 0x12C0214
+const TEXT_PLAN := 0x12C0216
 const TEXT_KICK_OFF := 0x12C0215
 const TEXT_SETTINGS := 0x12C0217
 const TEXT_SYSTEM := 0x3A2000D
@@ -45,11 +47,12 @@ enum Page { TEAMS, MATCH, STRIPS, STADIUM, SETTINGS }
 enum Step { LEAGUE, TEAM, READY }
 const FILMS := {Page.TEAMS: "teams", Page.MATCH: "match", Page.STRIPS: "strips", Page.STADIUM: "stadium", Page.SETTINGS: "settings"}
 
-# The match menu's buttons, left to right; PES has the game plan and the camera among them, which are not here.
-const BUTTONS: Array[int] = [TEXT_STRIPS, TEXT_STADIUM, TEXT_KICK_OFF, TEXT_SETTINGS, TEXT_SYSTEM]
-const BUTTON_PAGES: Array[int] = [Page.STRIPS, Page.STADIUM, -1, Page.SETTINGS, -1]
+# The match menu's buttons, left to right; PES has the camera among them, which is not here.
+const BUTTONS: Array[int] = [TEXT_STRIPS, TEXT_STADIUM, TEXT_KICK_OFF, TEXT_PLAN, TEXT_SETTINGS, TEXT_SYSTEM]
+const BUTTON_PAGES: Array[int] = [Page.STRIPS, Page.STADIUM, -1, -1, Page.SETTINGS, -1]
 const KICK_OFF := 2
-const SYSTEM := 4
+const PLAN := 3
+const SYSTEM := 5
 const FIRST_BUTTON := 2  # the film's clip c_button_2 is the first that shows
 
 const STRIP_ICONS: Array[String] = ["icon_home", "icon_away"]
@@ -298,7 +301,7 @@ func _add_match_page() -> void:
 		_menu.play("match", label)
 
 func _fill_match_page() -> void:
-	_menu.set_picture("match", "emblemCompe", EMBLEM % _choice.leagues[_league[0]]["competition"])
+	_menu.set_picture("match", "emblemCompe", competition_emblem())
 	for side in 2:
 		var info := "d_teamInfo_%d" % side
 		_menu.set_picture("match", "emblem", CREST % _choice.team[side], info)
@@ -331,12 +334,25 @@ func _show_match_page(on: bool) -> void:
 	for film: String in [FILMS[Page.MATCH], "footer"]:
 		_menu.show_film(film, on)
 
+## The two teams, and the first colour of the strip each wears.
+func teams() -> Array[int]:
+	return _choice.team
+
+func competition_emblem() -> String:
+	return EMBLEM % _choice.leagues[_league[0]]["competition"]
+
+func kit_colours() -> Array[Color]:
+	return [_choice.kits(0)[_choice.kit[0]]["colours"][0], _choice.kits(1)[_choice.kit[1]]["colours"][0]]
+
 func _confirm_button() -> void:
 	var at: int = _row[Page.MATCH]
-	if at == SYSTEM:
+	if at in [PLAN, SYSTEM]:
 		sounded.emit(SOUND_CONFIRM)
 		step_aside()
-		system_asked.emit()
+		if at == PLAN:
+			plan_asked.emit()
+		else:
+			system_asked.emit()
 		return
 	if at != KICK_OFF:
 		sounded.emit(SOUND_CONFIRM)
@@ -401,7 +417,7 @@ func _fill_settings() -> void:
 	var at: int = _row[Page.SETTINGS]
 	_fill_rows("settings", _choice.settings, at)
 	_menu.play("settings", "help_ball" if at == Choice.BALL else "help_text")
-	_menu.set_text("settings/help", "text", _broken(_choice.settings[at]["help"]), LEFT, 1.0, PES, "", _colours[WHITE])
+	_menu.set_text("settings/help", "text", broken(_choice.settings[at]["help"]), LEFT, 1.0, PES, "", _colours[WHITE])
 	var balls: Dictionary = _choice.settings[Choice.BALL]
 	var ball: Dictionary = balls["options"][balls["at"]]
 	_set_count("settings", "d_count", balls["at"], balls["options"].size())
@@ -460,7 +476,7 @@ func _change_choice(by: int) -> void:
 		Page.STRIPS: _choice.kit[row] = posmod(_choice.kit[row] + by, _choice.kits(row).size())
 		Page.STADIUM: _choice.step(_choice.surroundings[row], by)
 		Page.SETTINGS: _choice.step(_choice.settings[row], by)
-	sounded.emit(SOUND_MOVE)
+	sounded.emit(SOUND_VALUE)
 	_refill()
 
 func _confirm() -> void:

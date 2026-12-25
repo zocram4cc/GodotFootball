@@ -28,6 +28,8 @@ class PesAudio : public RefCounted {
   Array events(const Ref<PesMatch>& match);
   // A sound of PES's menus, by its bank ("SE_System") and cue: {cue, position: null, waves, volumes}.
   Dictionary menu_sound(const String& bank, const String& cue);
+  // PES's list of the songs behind its menus, as the file has it (XML).
+  PackedByteArray menu_playlist() const;
   // How loud the player wants a category of PES's mixer, 0 to 1. What runs already asks for its levels anew.
   void set_volume(const String& category, double level) { mix_.SetVolume(FromGd(category), float(level)); }
   PackedFloat32Array volumes(int64_t handle) const;

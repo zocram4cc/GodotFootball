@@ -50,6 +50,7 @@ address given.
 |`pes-re-camera-target.md`|Dynamic Wide camera internals: focus and its lead, target.y lift, the k spring, clamp blend, the zoom/height sliders, mode ids|
 |`pes-re-pitch-grass.md`|the pitch, line and turf shaders as port-ready formulas, verified numerically against the compiled DXBC|
 |`pes-re-stadium-camera.md`|nested stadium cpks, pitch dimensions, crowd, the in-play camera|
+|`pes-re-crowd-lod.md`|the crowd's seven levels by size on screen (200 to 30), no impostors in a match, the low bodies and their shader|
 |`pes-re-fieldinfo.md`|PES's pitch geometry record: all 18 FieldInfo floats read live, 15 named (net roof/floor back, centre circle), none readable from the exe (named constants); GF's goal depth is 0.68–0.79 m too deep|
 |`pes-re-misc-leftovers.md`|officials chain (the pick rule lives in fixture-VM code), FieldInfo F11 = goal-mouth back plane, the runtime net layout (0x60 stride), the injury registry; live items open|
 |`pes-re-live-captures.md`|real PES 2021: captures at night, in rain and snow with their settings; the menus round a match, the game plan with every list, and the keys|
@@ -58,7 +59,7 @@ address given.
 |`pes-re-lighting.md`|light rigs, sun, sky, fog, weather, the post chain|
 |`pes-re-prematch-menu.md`|the menus before a match: their films and how PES fills them, where teams by league, stadiums, balls, kits and texts come from, every row of the match and stadium settings with its choices, and the field of the match's record each one ends in|
 |`pes-re-match-report.md`|PES's screens in the pause, at half-time and after the match: films, flow, where the statistics lie, the system settings, and what its game plan holds|
-|`pes-re-game-plan.md`|the opening view of PES's game plan: its films, texts and the value behind each field, with what is still open|
+|`pes-re-game-plan.md`|PES's game plan: its films, texts, tables and the value behind each field; ours, and where it differs|
 |`pes-re-hud-ui.md`|the match HUD as a Flash/AS3 system: every overlay element with its region, trigger and data, plus the layout and scaling rules|
 |`pes-re-duels-fouls.md`|duels (no stat roll; contact frames and capsules decide, abilities gate), the Judge foul points and 40/80/110 thresholds to card levels, the penalty-area rules, advantage (0.8 s hold, 4 s window), dives, offside involvement; the offside line evaluation still open|
 |`pes-re-duel-sim.md`|the dive check `FUN_1405b83b0`: reached through a `jz` wrapper from the referee tick, runs only while the ball player is in DIVE (0xf), once per dive; its slot-0 draw from a fresh default-seeded Random is always 98, so the roll never decides - real contact (slide/tackle/keeper 0x38/0x3d, contact window, 1.25 m) is a level-1 foul for the diver, anything else books the diver and gives an indirect free kick; separate from the Judge foul points; GF has no outfield dive|
@@ -108,6 +109,7 @@ address given.
 |`pes-re-uniform-params.md`|uniform shader parameters the engine writes at run time: Repetition and pattern, number/name scales|
 |`pes-re-cloth-nets.md`|shirt/pants cloth (`.fclo`, cloth skeletons), goal nets, corner flags, other physics props|
 |`pes-re-fox2-stadium.md`|stadium assembly: Stadium.bin, the scene/pitch/goal/net/corner-flag placements, goal and corner-flag transforms|
+|`pes-re-pitch-people.md`|the staff packs (stewards, ball boys, coaches, cameramen, cranes), their rigs and visibility flags; the fans' banners|
 |`pes-re-fox2-format.md`|the binary fox2 (FoxDataFile) layout: header, string table, entity and property blocks, containers, value types|
 |`pes-re-goalkeeper.md`|goalkeeper body: positioning (live median 0.005 m defending, 0.000 m in possession), rush race and limits, one-on-one zone, pre-save set, all three deflect arms observed (0x44 catch, 0x46 deflect, 0x4a punch), BLOCK_LATE, pickup and throw-carry chains, style and penalty phases; the deflect point is ported; the release kind byte, the MA+0x251fa writer, the 0x81a1 enum and the Block-Late solvers open|
 |`pes-re-keeper-port.md`|the keeper's deflect point (2 m at the requested angle inside 120 degrees of his heading, else 1 m at heading -/+60), the after-catch carry and step, the throw/kick request switch; ported in 703ad29|
