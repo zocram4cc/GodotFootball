@@ -139,7 +139,7 @@ int NumberOf(const Word* from, const Word* to, const std::string& name) {
 }
 
 std::optional<NextMatch> g_next_match, g_match_comes;  // the second: until a frame brings no more lines, for the orders that follow it
-bool g_skip = false, g_continue = false, g_highlights = false, g_breaks_wait = false;
+bool g_skip = false, g_continue = false, g_breaks_wait = false;
 
 // "match HOME AWAY [NAME VALUE]..."
 bool TakeMatchOrder(const std::string& text) {
@@ -515,7 +515,6 @@ bool Take(const std::string& text) {
   ++g_given;
   if (text == "skip") return g_skip = true;
   if (text == "continue") return g_continue = true;
-  if (text == "highlights") return g_highlights = true;
   if (text == "breaks wait") return g_breaks_wait = true;
   if (text.starts_with("camera ")) return TakeCameraOrder(text);
   if (text == "leave" || text.starts_with("match ")) g_computer_changes[0] = g_computer_changes[1] = 1;  // the next match starts anew
@@ -942,7 +941,6 @@ uint32_t ComputerChanges(int side) { return g_computer_changes[side]; }
 void SetComputerChanges(int side, uint32_t when) { g_computer_changes[side] = std::min(when, kChangesMost); }
 
 bool AskedContinue() { return std::exchange(g_continue, false); }
-bool AskedHighlights() { return std::exchange(g_highlights, false); }
 bool BreaksWait() { return g_breaks_wait; }
 bool AskedSkip() { return std::exchange(g_skip, false); }
 
