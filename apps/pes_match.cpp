@@ -637,7 +637,7 @@ void StrtokS(PesState& s) {  // (text or null, delimiters, where it goes on): st
 void Swap16(PesState& s) { s.gpr[RAX] = __builtin_bswap16(uint16_t(s.gpr[RCX])); }
 void Swap32(PesState& s) { s.gpr[RAX] = __builtin_bswap32(uint32_t(s.gpr[RCX])); }
 void Swap64(PesState& s) { s.gpr[RAX] = __builtin_bswap64(s.gpr[RCX]); }
-#ifdef PES_EMULATE  // the solver of a stadium's light takes the time it needs, for a statistic
+// The solver of a stadium's light takes the time it needs, for a statistic.
 constexpr uint64_t kCounterRate = 10000000;  // Windows' own on today's machines: 10 MHz
 void CounterRate(PesState& s) { std::memcpy(reinterpret_cast<void*>(s.gpr[RCX]), &kCounterRate, sizeof kCounterRate), s.gpr[RAX] = 1; }
 void Counter(PesState& s) {
@@ -657,11 +657,8 @@ void Finite(PesState& s) {
   double v;
   std::memcpy(&v, s.xmm[0], sizeof v), s.gpr[RAX] = std::isfinite(v);
 }
-#endif
 constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
-#ifdef PES_EMULATE
-    {0x14252F428, CounterRate}, {0x14252F430, Counter}, {0x1425301D0, Finite}, {0x142530350, ControlFloats},
-#endif
+    {0x14252F428, CounterRate}, {0x14252F430, Counter}, {0x1425301D0, Finite}, {0x142530350, ControlFloats},  // the light's solver
     {0x142530708, Swap16}, {0x142530700, Swap32}, {0x142530710, Swap64},  // the big-endian menu movies
     {0x142530118, Malloc}, {0x142530148, Calloc}, {0x142530110, Realloc}, {0x142530120, AlignedMalloc}, {0x142530108, FreeBlock},
     {0x142530128, FreeBlock}, {0x142530268, Fmod}, {0x142530190, Single<std::round>}, {0x1425301B0, Single<std::log10>},
