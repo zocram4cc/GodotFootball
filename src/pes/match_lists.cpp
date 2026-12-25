@@ -19,6 +19,9 @@ constexpr size_t kEntryBytes = 12, kEntryCompetition = 8, kEntryPlace = 9;
 // CompetitionRegulation.bin: a competition or, with another number at kPhase, one of its phases; its name in 19 languages.
 constexpr size_t kRegulationBytes = 2352, kCompetition = 8, kPhase = 10, kEnglishName = 480, kLanguageBytes = 115;
 constexpr uint8_t kWhole = 0xFF;
+// Competition.bin: number and a name such as SPAIN_D1_LEAGUE; Country.bin: the flag's number in bits 10 to 18, then the country's names, ended by zeros.
+constexpr size_t kCompetitionBytes = 36, kCompetitionNumber = 5, kCompetitionName = 8, kCountryBytes = 1420, kCountryNames = 8;
+constexpr uint32_t kFlagShift = 10, kFlagMask = 0x1FF;
 // all.str: the count and place of its sections {place, bytes, place of the name}; a section: its count and number, then texts {number, u16 bytes,
 // u16 letters, place}.
 constexpr size_t kSectionBytes = 12, kSectionNumber = 4, kTextsStart = 8, kTextBytes = 12, kTextPlace = 8;
@@ -33,6 +36,21 @@ T At(std::span<const uint8_t> from, size_t at) {
 std::string TextAt(std::span<const uint8_t> from, size_t at, size_t most) {
   const char* const start = reinterpret_cast<const char*>(from.data() + at);
   return std::string(start, strnlen(start, std::min(most, from.size() - at)));
+}
+
+// INF: PES's own step from a competition to its country was not found; the names lead to the flags its pictures show.
+int FlagOf(int competition, std::span<const uint8_t> competitions, std::span<const uint8_t> countries) {
+  for (size_t at = 0; at < competitions.size(); at += kCompetitionBytes) {
+    if (competitions[at + kCompetitionNumber] != competition) continue;
+    const std::string name = TextAt(competitions, at + kCompetitionName, kCompetitionBytes - kCompetitionName);
+    const std::string between = '\0' + name.substr(0, name.find('_')) + '\0';
+    for (size_t country = 0; country < countries.size(); country += kCountryBytes) {
+      const auto names = countries.subspan(country + kCountryNames - 1, kCountryBytes - kCountryNames + 1);
+      if (std::search(names.begin(), names.end(), between.begin(), between.end()) != names.end())
+        return int(At<uint32_t>(countries, country) >> kFlagShift & kFlagMask);
+    }
+  }
+  return 0;
 }
 
 }  // namespace
@@ -60,8 +78,9 @@ std::vector<ListedStadium> ParseStadiums(std::span<const uint8_t> stadium, std::
   return out;
 }
 
-std::vector<ListedLeague> ParseLeagues(std::span<const uint8_t> entry, std::span<const uint8_t> regulation) {
-  if (entry.size() % kEntryBytes || regulation.size() % kRegulationBytes) return {};
+std::vector<ListedLeague> ParseLeagues(std::span<const uint8_t> entry, std::span<const uint8_t> regulation, std::span<const uint8_t> competition,
+                                       std::span<const uint8_t> country) {
+  if (entry.size() % kEntryBytes || regulation.size() % kRegulationBytes || competition.size() % kCompetitionBytes || country.size() % kCountryBytes) return {};
   std::map<int, std::vector<std::pair<uint8_t, uint32_t>>> teams;
   for (size_t at = 0; at < entry.size(); at += kEntryBytes) teams[entry[at + kEntryCompetition]].push_back({entry[at + kEntryPlace], At<uint32_t>(entry, at)});
   std::vector<ListedLeague> out;
@@ -69,7 +88,7 @@ std::vector<ListedLeague> ParseLeagues(std::span<const uint8_t> entry, std::span
     const auto found = teams.find(regulation[at + kCompetition]);
     if (regulation[at + kPhase] != kWhole || found == teams.end()) continue;
     std::stable_sort(found->second.begin(), found->second.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-    ListedLeague league{found->first, TextAt(regulation, at + kEnglishName, kLanguageBytes), {}};
+    ListedLeague league{found->first, FlagOf(found->first, competition, country), TextAt(regulation, at + kEnglishName, kLanguageBytes), {}};
     for (const auto& [place, team] : found->second) league.teams.push_back(team);
     teams.erase(found);
     out.push_back(std::move(league));
@@ -82,9 +101,10 @@ std::optional<MatchLists> ReadMatchLists(const PesVfs& vfs, std::string* error) 
     const auto file = vfs.Read(std::string("common/etc/pesdb/") + name + ".bin", error);
     return file ? UnwrapWesys(*file, name, error) : std::nullopt;
   };
-  const auto ball = read("Ball"), stadium = read("Stadium"), order = read("StadiumOrder"), entry = read("CompetitionEntry"), regulation = read("CompetitionRegulation");
-  if (!ball || !stadium || !order || !entry || !regulation) return std::nullopt;
-  return MatchLists{ParseBalls(*ball), ParseStadiums(*stadium, *order), ParseLeagues(*entry, *regulation)};
+  const auto ball = read("Ball"), stadium = read("Stadium"), order = read("StadiumOrder"), entry = read("CompetitionEntry"), regulation = read("CompetitionRegulation"), competition = read("Competition"),
+             country = read("Country");
+  if (!ball || !stadium || !order || !entry || !regulation || !competition || !country) return std::nullopt;
+  return MatchLists{ParseBalls(*ball), ParseStadiums(*stadium, *order), ParseLeagues(*entry, *regulation, *competition, *country)};
 }
 
 std::optional<MenuTexts> MenuTexts::Parse(std::span<const uint8_t> file) {

@@ -170,6 +170,7 @@ struct LightRig {
 // Parses the fox2 payload of a light rig (.fpkd member ending ".fox2").
 std::optional<LightRig> ParseLightRig(const Fox2File& file, std::string* error);
 
+inline constexpr int kMenuRig = -1;  // in a stadium's place: the light PES has for the men beside its match menu
 // The rig's VFS path for stadium/weather: "f" = fine (report §2.2).
 std::string LightRigPath(int stadiumId, bool rain);
 // Reads and parses the rig. Null (error set) when missing or unreadable.

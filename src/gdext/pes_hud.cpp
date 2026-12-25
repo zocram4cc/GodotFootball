@@ -13,7 +13,6 @@ namespace {
 using pes::afp::Player;
 using pes::afp::Sheet;
 
-constexpr double kFontUnit = 0.5;  // a text of scale 1 shows half a font pixel's size (measured on the live text nodes, pes-port-MatchHud.md 4)
 constexpr int kLetterMargin = 1;  // clear font pixels around a letter: a filtered edge fades out over one
 
 Ref<Image> ImageOf(const Sheet& sheet) {
@@ -206,14 +205,23 @@ void PesHud::DrawImage(const RID& item, const Transform2D& at, const Loaded& fro
   server->canvas_item_add_texture_rect(item, Rect2(Point2(), cut.size), own->second->get_rid(), false, colour);
 }
 
+double PesHud::TextWidth(const Face& face, const std::string& utf8) const {
+  const auto icons = faces_.find(kIcons);
+  double width = 0;
+  for (uint32_t c : pes::afp::Font::Characters(pes::afp::Plain(utf8)))
+    width += face.font.Advance(c).value_or(icons == faces_.end() ? 0 : icons->second.font.Advance(c).value_or(0));
+  return width;
+}
+
 void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, const Text& text, const Color& colour) const {
   const auto face = faces_.find(text.font);
   if (face == faces_.end()) return;
   const pes::afp::Font& font = face->second.font;
   std::map<uint32_t, Letter>& letters = face->second.letters;
+  const auto icons = faces_.find(kIcons);
   RenderingServer* server = RenderingServer::get_singleton();
   const std::string utf8 = FromGd(text.text);
-  const double size = text.scale * kFontUnit, width = font.Width(utf8) * size;
+  const double size = text.scale * kFontUnit, width = TextWidth(face->second, utf8) * size;
   if (width <= 0) return;
   const double squeeze = std::min(1.0, box.x / width);  // PES narrows a text that is wider than its box
   const auto digit = font.Find('0');
@@ -225,10 +233,17 @@ void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, 
     for (uint32_t c : pes::afp::Font::Characters(run.text)) {
       auto letter = letters.find(c);
       if (letter == letters.end()) {
-        const auto glyph = font.Find(c);
+        auto glyph = font.Find(c);
+        if (!glyph && icons != faces_.end()) glyph = icons->second.font.Find(c);
         if (!glyph) continue;
-        Letter made{{}, glyph->left - kLetterMargin, glyph->top + kLetterMargin, glyph->advance};
-        if (glyph->width > 0 && glyph->height > 0) {
+        const bool coloured = !glyph->rgba.empty();
+        Letter made{{}, glyph->left - (coloured ? 0 : kLetterMargin), glyph->top + (coloured ? 0 : kLetterMargin), glyph->advance, coloured};
+        if (coloured) {
+          PackedByteArray pixels;
+          pixels.resize(int64_t(glyph->rgba.size()));
+          std::copy(glyph->rgba.begin(), glyph->rgba.end(), pixels.ptrw());
+          made.image = ImageTexture::create_from_image(Image::create_from_data(glyph->width, glyph->height, false, Image::FORMAT_RGBA8, pixels));
+        } else if (glyph->width > 0 && glyph->height > 0) {
           const int width = glyph->width + 2 * kLetterMargin, height = glyph->height + 2 * kLetterMargin;
           PackedByteArray pixels;
           pixels.resize(int64_t(width) * height * 2);
@@ -246,7 +261,7 @@ void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, 
         server->canvas_item_add_set_transform(item, at);
         server->canvas_item_add_texture_rect(
             item, Rect2(real_t(x + l.left * size * squeeze), real_t(base - l.top * size), real_t(l.image->get_width() * size * squeeze), real_t(l.image->get_height() * size)),
-            l.image->get_rid(), false, ink);
+            l.image->get_rid(), false, l.coloured ? Color(1, 1, 1, ink.a) : ink);
       }
       x += l.advance * size * squeeze;
     }
@@ -282,7 +297,7 @@ void PesHud::draw(const RID& item, const Transform2D& stage) const {
           server->canvas_item_add_rect(item, Rect2(Point2(), Size2(real_t(size.x * part), size.y)), fill * colour);
           continue;
         }
-        if (const Ref<ImageTexture>* picture = d.path.empty() ? nullptr : Entry(screen->pictures, d.path, d.path.size() - 1)) {
+        if (const Ref<Texture2D>* picture = d.path.empty() ? nullptr : Entry(screen->pictures, d.path, d.path.size() - 1)) {
           RenderingServer::get_singleton()->canvas_item_add_set_transform(item, at);
           RenderingServer::get_singleton()->canvas_item_add_texture_rect(item, Rect2(Point2(), size), (*picture)->get_rid(), false, colour);
           continue;

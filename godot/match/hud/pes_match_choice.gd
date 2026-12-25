@@ -47,12 +47,13 @@ enum { LEVEL, TIME, EXTRA_TIME, SHOOT_OUT, SUBSTITUTION, HOME_CONDITION, AWAY_CO
 enum { STADIUM, DAYTIME, WEATHER, GRASS, PITCH }
 
 var teams := {}  # by number: name, kits [{number, colours}]
-var leagues: Array[Dictionary] = []  # competition, name, teams
+var leagues: Array[Dictionary] = []  # competition, flag, name, teams
 var team: Array[int] = [0, 0]  # home, away
 var kit: Array[int] = [0, 0]   # which of kits()
 ## Rows of a page: label, help, options [{text, set, ...}], at. `set`: the order's names and values; without it the option is a random one.
 var settings: Array[Dictionary] = []
 var surroundings: Array[Dictionary] = []
+var men_of := {}  # by team: captain, men
 var _lists: Object
 var _rains := {}  # stadium: [may rain, may snow]
 
@@ -64,12 +65,15 @@ func setup(lists: Object, program: String) -> void:
 		var part := line.split("\t")
 		match part[0]:
 			"team": teams[int(part[1])] = {"name": part[2], "kits": _kits(part[3]), "stadium": int(part[4])}
+			"men": men_of[int(part[1])] = {"captain": int(part[2]), "men": Array(part.slice(3)).map(func(m: String) -> Dictionary:
+				var word := m.split(" ", true, 3)
+				return {"number": int(word[0]), "shirt": int(word[1]), "look": word[2], "name": word[3]})}
 			"setting": had[part[1]] = int(part[2])
 			"stadium": _rains[int(part[1])] = [part[2] == "1", part[3] == "1"]
 	for league: Dictionary in lists.leagues():
 		var known := Array(league["teams"]).filter(func(number: int) -> bool: return teams.has(number))
 		if not known.is_empty():
-			leagues.append({"competition": league["competition"], "name": league["name"], "teams": known})
+			leagues.append({"competition": league["competition"], "flag": league["flag"], "name": league["name"], "teams": known})
 	_add_settings(had)
 	_add_surroundings(had)
 
@@ -83,6 +87,14 @@ func set_team(side: int, number: int) -> void:
 
 func kits(side: int) -> Array:
 	return teams[team[side]]["kits"]
+
+## The eleven of a side by position: number, shirt, look (hex), name.
+func men(side: int) -> Array:
+	return men_of.get(team[side], {}).get("men", [])
+
+## His place among them.
+func captain(side: int) -> int:
+	return men_of.get(team[side], {}).get("captain", -1)
 
 ## One step along a row, around its ends.
 func step(row: Dictionary, by: int) -> void:
@@ -113,6 +125,20 @@ func _values(row: Dictionary) -> Dictionary:
 ## The chosen stadium's number; NO_STADIUM for a random one.
 func stadium() -> int:
 	return _chosen(STADIUM).get("set", {}).get("stadium", NO_STADIUM)
+
+## Which of random, fine, cloud with rain, rain, snow the chosen weather is (0x140ABA5D0).
+func weather_picture() -> int:
+	var option := _chosen(WEATHER)
+	match option["weather"]:
+		0: return 1
+		RAINY: return 2 if option["rain"] < MUCH else 3
+		SNOW: return 4
+	return 0
+
+## Whether the chosen stadium has it.
+func may_be(picture: int) -> bool:
+	var may: Array = _rains.get(stadium(), [true, false])
+	return picture < 2 or may[1 if picture == 4 else 0]
 
 func _chosen(which: int) -> Dictionary:
 	return surroundings[which]["options"][surroundings[which]["at"]]

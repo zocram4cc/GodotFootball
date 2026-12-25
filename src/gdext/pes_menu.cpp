@@ -14,6 +14,20 @@ using pes::afp::Player;
 namespace {
 
 const std::string kMaskStart = "mask_start", kMaskEnd = "mask_end";
+const char* const kParts = "common/menu/system/cmnPartsComposite.bin";
+const std::string kMotion = "cmnFrameAnime";
+constexpr int kFirstLine = 22, kLineHeight = 45;  // of a help text, on the stage; INF: measured on PES 2017's, no frame of 2021 shows one
+const Vector2 kMiddle(960, 540);  // of the stage: where that movie's pages rest
+
+Transform2D Moved(const std::map<std::string, Vector2>& moved, const Player::Drawn& d) {
+  Transform2D at = T(d.matrix);
+  for (size_t i = 0; !moved.empty() && i < d.path.size(); ++i)
+    if (const Vector2* by = Entry(moved, d.path, i)) {
+      at.columns[2] += *by;
+      break;
+    }
+  return at;
+}
 
 bool Lies(const std::vector<const std::string*>& path, const std::string& clip, const std::string& in) {
   auto from = path.begin();
@@ -32,6 +46,11 @@ void PesMenu::_bind_methods() {
   ClassDB::bind_method(D_METHOD("add_film", "film", "container", "movie", "place"), &PesMenu::add_film, DEFVAL(Vector2()));
   ClassDB::bind_method(D_METHOD("add_film_in", "host", "clip", "in", "film", "container", "movie", "stretched"), &PesMenu::add_film_in);
   ClassDB::bind_method(D_METHOD("show_film", "film", "shown"), &PesMenu::show_film);
+  ClassDB::bind_method(D_METHOD("turn_film", "film", "motion"), &PesMenu::turn_film);
+  ClassDB::bind_method(D_METHOD("move_clip", "film", "clip", "by"), &PesMenu::move_clip);
+  ClassDB::bind_method(D_METHOD("set_texture", "film", "clip", "texture", "in"), &PesMenu::set_texture, DEFVAL(""));
+  ClassDB::bind_method(D_METHOD("set_sheet", "film", "clip", "container", "in"), &PesMenu::set_sheet, DEFVAL(""));
+  ClassDB::bind_method(D_METHOD("text_width", "text", "font", "scale"), &PesMenu::text_width);
   ClassDB::bind_method(D_METHOD("box_of", "film", "clip", "in"), &PesMenu::box_of, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("draw_menu", "canvas_item", "stage"), &PesMenu::draw_menu);
 }
@@ -69,6 +88,77 @@ Error PesMenu::add_film_in(const String& host, const String& clip, const String&
 
 void PesMenu::show_film(const String& film, bool shown) {
   if (const auto found = films_.find(FromGd(film)); found != films_.end()) found->second.shown = shown;
+}
+
+void PesMenu::turn_film(const String& film, const String& motion) {
+  const auto found = films_.find(FromGd(film));
+  const Loaded* const from = library_.is_null() ? nullptr : Load(kParts);
+  if (found == films_.end() || !from) return;
+  const auto movie = from->data.movies.find(kMotion);
+  if (movie == from->data.movies.end()) return;
+  Film& f = found->second;
+  f.motion = std::make_unique<Player>(movie->second);
+  f.part = FromGd(motion);
+  f.shown = true;
+  Follow(f);
+}
+
+// The four motions of that movie run around for ever; one is over when its page has come to its place or has faded.
+void PesMenu::Follow(Film& film) {
+  for (const Player::Drawn& d : film.motion->Draw()) {
+    if (d.path.empty() || *d.path.front() != film.part) continue;
+    film.off = Vector2(d.matrix.tx, d.matrix.ty) - kMiddle;
+    film.fade = d.multiply.a;
+  }
+}
+
+void PesMenu::advance(int frames) {
+  for (; frames > 0; --frames) {
+    PesHud::advance(1);
+    for (auto& [name, film] : films_) {
+      if (!film.motion) continue;
+      film.motion->Advance();
+      Follow(film);
+      const bool comes = film.part.ends_with("In");
+      if (film.fade != (comes ? 1.f : 0.f)) continue;
+      film.shown = comes;
+      film.motion = nullptr;
+      film.off = {};
+      film.fade = 1;
+    }
+  }
+}
+
+void PesMenu::move_clip(const String& film, const String& clip, const Vector2& by) {
+  if (const auto found = films_.find(FromGd(film)); found != films_.end()) found->second.moved[FromGd(clip)] = by;
+}
+
+void PesMenu::set_texture(const String& film, const String& clip, const Ref<Texture2D>& texture, const String& in) {
+  Screen* const screen = Find(film);
+  if (!screen) return;
+  if (texture.is_valid()) screen->pictures[KeyOf(in, clip)] = texture;
+  else screen->pictures.erase(KeyOf(in, clip));
+}
+
+Error PesMenu::set_sheet(const String& film, const String& clip, const String& container, const String& in) {
+  Screen* const screen = Find(film);
+  if (!screen) return ERR_DOES_NOT_EXIST;
+  auto [own, first] = files_.try_emplace(FromGd(container));
+  if (first) {
+    const Loaded* from = Load(container);
+    if (!from || from->data.regions.empty()) return ERR_CANT_OPEN;
+    const auto& r = from->data.regions.begin()->second;
+    if (const Ref<Image>& sheet = from->sheets[size_t(r.sheet)]; sheet.is_valid())
+      own->second = ImageTexture::create_from_image(sheet->get_region(Rect2i(r.left, r.top, r.right - r.left, r.bottom - r.top)));
+  }
+  if (own->second.is_null()) return ERR_CANT_OPEN;
+  screen->pictures[KeyOf(in, clip)] = own->second;
+  return OK;
+}
+
+double PesMenu::text_width(const String& text, int font, double scale) const {
+  const auto face = faces_.find(font);
+  return face == faces_.end() ? 0 : TextWidth(face->second, FromGd(text)) * scale * kFontUnit;
 }
 
 const PesHud::Screen* PesMenu::Showing(const std::string& film) const {
@@ -114,11 +204,13 @@ void PesMenu::DrawShape(const RID& item, const Transform2D& at, const Loaded& fr
 void PesMenu::DrawFilm(Pen& pen, const std::string& film, const Transform2D& at, const Color& colour) {
   const Screen* const screen = Showing(film);
   if (!screen) return;
-  const auto& guests = films_.at(film).guests;
+  const Film& own = films_.at(film);
+  const auto& guests = own.guests;
   RenderingServer* server = RenderingServer::get_singleton();
-  const Transform2D base = at * T(screen->place);
+  const Transform2D base = at * T(screen->place).translated(own.off);
+  const Color shade(colour.r, colour.g, colour.b, colour.a * own.fade);
   for (const Player::Drawn& d : screen->player->Draw()) {
-    const Transform2D here = base * T(d.matrix);
+    const Transform2D within = Moved(own.moved, d), here = base * within;
     const Rect2 box(Point2(), Size2(d.width, d.height));
     if (!d.image && !d.path.empty()) {
       const std::string& name = *d.path.back();
@@ -132,7 +224,7 @@ void PesMenu::DrawFilm(Pen& pen, const std::string& film, const Transform2D& at,
         continue;
       }
     }
-    Color ink = colour * C(d.multiply);
+    Color ink = shade * C(d.multiply);
     if (ink.a <= 0) continue;
     const Text* text = nullptr;
     const std::string* image = d.image;
@@ -150,16 +242,30 @@ void PesMenu::DrawFilm(Pen& pen, const std::string& film, const Transform2D& at,
     }
     if (d.path.empty()) continue;
     if (const Guest* guest = Entry(guests, d.path, d.path.size() - 1)) {
-      const Transform2D corner = base * Transform2D(0, Vector2(d.matrix.tx, d.matrix.ty));
+      const Transform2D corner = base * Transform2D(0, within.get_origin());
       const Size2 size = films_.at(guest->film).size;
       DrawFilm(pen, guest->film, guest->stretched ? here * Transform2D(d.width / size.x, 0, 0, d.height / size.y, 0, 0) : corner, ink);
     }
-    if (const Ref<ImageTexture>* picture = Entry(screen->pictures, d.path, d.path.size() - 1)) {
+    if (const Ref<Texture2D>* picture = Entry(screen->pictures, d.path, d.path.size() - 1)) {
       server->canvas_item_add_set_transform(pen.item, here);
       server->canvas_item_add_texture_rect(pen.item, box, (*picture)->get_rid(), false, ink);
     } else if (text) {  // the clip's rectangle is stretched to the text's box; the letters are not
+      // A film may colour its texts; a text with a colour of its own keeps that.
+      const Color white(1, 1, 1);
+      const Color letters = text->colour == white ? Color(ink.r + d.add.r, ink.g + d.add.g, ink.b + d.add.b, ink.a) : Color(text->colour, ink.a * text->colour.a);
       const Rect2 on_stage = (pen.stage.affine_inverse() * here).xform(box);
-      DrawText(pen.item, pen.stage * Transform2D(0, on_stage.position), on_stage.size, *text, ink * text->colour);
+      const PackedStringArray lines = text->text.split("\n");
+      if (lines.size() == 1) {
+        DrawText(pen.item, pen.stage * Transform2D(0, on_stage.position), on_stage.size, *text, letters);
+        continue;
+      }
+      for (int64_t i = 0; i < lines.size(); ++i) {  // a help text: from the top of its box, broken by who set it
+        Text line = *text;
+        line.text = lines[i];
+        const Vector2 corner = on_stage.position + Vector2(0, real_t(kFirstLine + kLineHeight * i));
+        DrawText(pen.item, pen.stage * Transform2D(0, corner), Size2(std::max<real_t>(on_stage.size.x, real_t(text_width(line.text, line.font, line.scale))), kLineHeight), line,
+                 letters);
+      }
     }
   }
 }
@@ -174,18 +280,20 @@ void PesMenu::draw_menu(const RID& canvas_item, const Transform2D& stage) {
 bool PesMenu::FindBox(const std::string& film, const Transform2D& at, const std::string& of, const std::string& clip, const std::string& in, Rect2& box) const {
   const Screen* const screen = Showing(film);
   if (!screen) return false;
-  const auto& guests = films_.at(film).guests;
+  const Film& own = films_.at(film);
+  const auto& guests = own.guests;
   const Transform2D base = at * T(screen->place);
   bool found = false;
   for (const Player::Drawn& d : screen->player->Draw()) {
+    const Transform2D within = Moved(own.moved, d);
     if (d.image || d.path.empty()) continue;
     if (film == of && Lies(d.path, clip, in)) {
-      const Rect2 here = (base * T(d.matrix)).xform(Rect2(Point2(), Size2(d.width, d.height)));
+      const Rect2 here = (base * within).xform(Rect2(Point2(), Size2(d.width, d.height)));
       box = found ? box.merge(here) : here;
       found = true;
     }
     const Guest* guest = Entry(guests, d.path, d.path.size() - 1);
-    if (guest && !guest->stretched && FindBox(guest->film, base * Transform2D(0, Vector2(d.matrix.tx, d.matrix.ty)), of, clip, in, box)) return true;
+    if (guest && !guest->stretched && FindBox(guest->film, base * Transform2D(0, within.get_origin()), of, clip, in, box)) return true;
   }
   return found;
 }

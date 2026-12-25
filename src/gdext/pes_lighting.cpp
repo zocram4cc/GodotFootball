@@ -240,10 +240,13 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
       // Fox's sky-light SH9 (docs/re/pes-re-lighting.md Part B §5): the span's .atsh row, rendered on the
       // sky's AT_CUBEMAP pass (pes_sky.gdshader), so Godot's sky ambient is its convolution.
       skyMat->set_shader_parameter("ambient_scale", float(a.skyLightLuminanceScale));
-      if (atsh) {
+      const char* const NAMES[] = {"pes_ambient_r", "pes_ambient_g", "pes_ambient_b"};
+      if (!atsh) {
+        const Projection none(Vector4(), Vector4(), Vector4(), Vector4());
+        for (const char* name : NAMES) RenderingServer::get_singleton()->global_shader_parameter_set(name, none);
+      } else {
         const auto row = pes::AtshSkySh(*atsh, rain, useHour, useMinute);
         const auto m = pes::SkyIrradiance(row, a.daySkyAmbientScale * a.skyLightLuminanceScale);
-        const char* const NAMES[] = {"pes_ambient_r", "pes_ambient_g", "pes_ambient_b"};
         for (int c = 0; c < 3; ++c) {
           Projection p;
           for (int i = 0; i < 4; ++i) p.columns[i] = Vector4(m[c][i][0], m[c][i][1], m[c][i][2], m[c][i][3]);

@@ -436,7 +436,9 @@ std::optional<Font> Font::Load(std::span<const uint8_t> file, std::string* error
   font.data_ = Unpack(file);
   const Bytes f{font.data_};
   if (f.u32(0) != 0x544E4657) throw std::runtime_error("no WFNT");
-  if (f.u8(8) != 4) throw std::runtime_error("the font does not hold 4 bits a pixel");
+  const int bits = f.u8(8);
+  if (bits != 4 && bits != 32) throw std::runtime_error("the font holds neither 4 nor 32 bits a pixel");
+  font.coloured_ = bits == 32;
   const size_t count = f.u32(12), records = f.u32(20);
   for (size_t i = 0; i < count; ++i) font.records_[f.u32(records + kGlyphRecord * i)] = uint32_t(records + kGlyphRecord * i);
   return font;
@@ -453,9 +455,13 @@ const uint8_t* Font::RecordOf(uint32_t utf8) const {
 std::optional<Glyph> Font::Find(uint32_t utf8) const {
   const uint8_t* r = RecordOf(utf8);
   if (!r) return std::nullopt;
-  Glyph g{r[6], r[7], int8_t(r[8]), r[9], r[10], {}};
-  const size_t from = Bytes{data_}.u32(size_t(r - data_.data()) + 12), row = size_t(g.width + 1) / 2;
+  Glyph g{r[6], r[7], int8_t(r[8]), r[9], r[10], {}, {}};
+  const size_t from = Bytes{data_}.u32(size_t(r - data_.data()) + 12), row = coloured_ ? size_t(g.width) * 4 : size_t(g.width + 1) / 2;
   if (from + row * size_t(g.height) > data_.size()) return std::nullopt;
+  if (coloured_) {
+    g.rgba.assign(data_.begin() + ptrdiff_t(from), data_.begin() + ptrdiff_t(from + row * size_t(g.height)));
+    return g;
+  }
   g.coverage.resize(size_t(g.width) * size_t(g.height));
   for (int y = 0; y < g.height; ++y)
     for (int x = 0; x < g.width; ++x) {
@@ -504,10 +510,14 @@ std::vector<uint32_t> Font::Characters(const std::string& text) {
   return out;
 }
 
+std::optional<int> Font::Advance(uint32_t utf8) const {
+  const uint8_t* r = RecordOf(utf8);
+  return r ? std::optional<int>(r[10]) : std::nullopt;
+}
+
 int Font::Width(const std::string& text) const {
   int width = 0;
-  for (uint32_t c : Characters(Plain(text)))
-    if (const uint8_t* r = RecordOf(c)) width += r[10];
+  for (uint32_t c : Characters(Plain(text))) width += Advance(c).value_or(0);
   return width;
 }
 

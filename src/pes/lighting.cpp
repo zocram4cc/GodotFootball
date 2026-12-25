@@ -441,6 +441,7 @@ std::optional<LightRig> ParseLightRig(const Fox2File& file, std::string* error) 
 }
 
 std::string LightRigPath(int stadiumId, bool rain) {
+  if (stadiumId == kMenuRig) return "Asset/model/light/#Win/MatchMenu.fpkd";
   char buf[96];
   std::snprintf(buf, sizeof buf, "Asset/model/bg/st%03d/light/#Win/light_st%03d_a%c.fpkd",
                 stadiumId, stadiumId, rain ? 'r' : 'f');

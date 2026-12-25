@@ -44,10 +44,17 @@ TEST(MatchLists, ALeagueHoldsItsTeamsByPlace) {
   Bytes entries(2 * 12);
   Put(entries, 0, {0xBE, 2, 0, 0, 1, 0, 0, 0, 9, 2});
   Put(entries, 12, {0xBD, 2, 0, 0, 2, 0, 0, 0, 9, 1});
-  const auto leagues = pes::ParseLeagues(entries, regulation);
+  Bytes competitions(2 * 36);
+  Put(competitions, 5, {9}), Put(competitions, 8, "SPAIN_D1_LEAGUE");
+  Put(competitions, 36 + 5, {7}), Put(competitions, 36 + 8, "AFC_CHAMPIONS_LEAGUE");
+  Bytes countries(2 * 1420);
+  Put(countries, 0, {0xCA, 0x2C, 0x03}), Put(countries, 300, "SPAINLAND");
+  Put(countries, 1420, {0x39, 0xB0, 0x53, 0x4A}), Put(countries, 1420 + 8, "ESPA"), Put(countries, 1420 + 300, "SPAIN");
+  const auto leagues = pes::ParseLeagues(entries, regulation, competitions, countries);
   ASSERT_EQ(leagues.size(), 1u);
   EXPECT_EQ(leagues[0].name, "League");
   EXPECT_EQ(leagues[0].competition, 9);
+  EXPECT_EQ(leagues[0].flag, 236) << "of the country its name begins with";
   EXPECT_EQ(leagues[0].teams, (std::vector<uint32_t>{701, 702}));
 }
 
