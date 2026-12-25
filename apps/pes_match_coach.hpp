@@ -30,6 +30,7 @@
 // MAN is a shirt number or #PLACE, his place in the squad; he is the one who has it when the order comes in.
 // and for the match itself:
 //   breaks wait                          from now on a break between two periods lasts until "continue"; before that the program ends it by itself
+//   camera KIND ZOOM HEIGHT ANGLE        PES's kind of camera, 0 to 13, and its three steps, 0 to 10; for this match and those after it
 //   continue                             the next period
 //   leave                                it is over: PES takes it down and stands without one
 //   match HOME AWAY [NAME VALUE]...      the same, then the match of these two teams is loaded; from no match too. NAME: a setting of

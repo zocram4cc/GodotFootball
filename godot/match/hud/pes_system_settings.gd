@@ -22,7 +22,19 @@ const FULL_SCALE := 3
 # Page by page, in PES's order: its title, and its settings by name: the label (a number of PES's, or words of ours), the choices or how far a bar goes,
 # and PES's help where it has one.
 const SWITCH: Array[int] = [TEXT_OFF, TEXT_ON]
+# PES's kinds of camera in its menu's order (0x1425B2B18) and their names (0x140EA0820); without "Player", which follows the man of a pad.
+const CAMERAS := {12: 0xE0022, 13: 0xE0023, 7: 0xE001E, 5: 0xE0020, 6: 0xE0021, 0: 0xE001D, 1: 0xE0005, 2: 0xE000A, 3: 0xE001B, 11: 0xE001A, 8: 0xE001F,
+		9: 0xE0006, 4: 0x50030}
+const DYNAMIC_WIDE := 3
+const CAMERA_STEPS := 10
+const CAMERA_SETTINGS: Array[String] = ["camera", "camera-zoom", "camera-height", "camera-angle"]
 const PAGES := {
+	0xC0087: {  # Camera Settings; the three bars count for the kinds named "custom", as in PES
+		"camera": [0xE0000, []],
+		"camera-zoom": [0xE000C, CAMERA_STEPS],
+		"camera-height": [0x1D0150, CAMERA_STEPS],
+		"camera-angle": [0x23005A, CAMERA_STEPS],
+	},
 	0x31000A: {  # Match Screen Settings
 		"radar": [0xC0080, [TEXT_OFF, 0xF0003], 0xCE00F3],
 		"plates": [0xC0088, SWITCH, 0xCE0128],
@@ -48,7 +60,7 @@ const PAGES := {
 		"turf": [0x310043, SWITCH],
 	},
 }
-const FIRST := {"full-screen": 0, "window": 2, "scale": FULL_SCALE}  # the others start switched on, and at full volume
+const FIRST := {"camera": DYNAMIC_WIDE, "camera-zoom": 2, "camera-height": 2, "camera-angle": 0, "full-screen": 0, "window": 2, "scale": FULL_SCALE}  # the others start switched on, and at full volume
 # The categories of PES's mixer behind each volume; INF: by their names.
 const CATEGORIES := {
 	"commentary": ["DefVol_Commentary"], "music": ["DefVol_Menu_Music"], "menu-sounds": ["DefVol_Menu_SFX"],
@@ -94,6 +106,8 @@ func on(setting: String) -> bool:
 	return _values[setting] == 1
 
 func _most(setting: String) -> int:
+	if setting == "camera":
+		return CAMERAS.size() - 1
 	for page: Dictionary in PAGES.values():
 		if page.has(setting):
 			return page[setting][1] if page[setting][1] is int else page[setting][1].size() - 1
@@ -110,7 +124,7 @@ func _open_page(page: int) -> void:
 		return
 	for setting: String in PAGES[page]:
 		var label: Variant = PAGES[page][setting][0]
-		var choices: Variant = PAGES[page][setting][1]
+		var choices: Variant = CAMERAS.values() if setting == "camera" else PAGES[page][setting][1]
 		var row := {"label": _label(label), "setting": setting, "at": _values[setting]}
 		if PAGES[page][setting].size() > 2:
 			row["help"] = _lists.text(PAGES[page][setting][2])
@@ -161,8 +175,13 @@ func apply(setting: String) -> void:
 		"obscurance": _scene.show_obscurance(on("obscurance"))
 		"shadows": _scene.show_shadows(on("shadows"))
 		"turf": _scene.show_turf(on("turf"))
+		_ when setting in CAMERA_SETTINGS: _scene.set_match_camera(camera_order())
 		_ when CATEGORIES.has(setting): _scene.set_volume(CATEGORIES[setting], _values[setting] / float(VOLUME_MOST))
 		_ when PARTS.has(setting): _scene.show_hud_parts(PARTS[setting], on(setting))
+
+## apps/pes_match_coach.hpp
+func camera_order() -> String:
+	return "camera %d %d %d %d" % [CAMERAS.keys()[_values["camera"]], _values["camera-zoom"], _values["camera-height"], _values["camera-angle"]]
 
 func _shape_window(window: Window) -> void:
 	if not _saved or DisplayServer.get_name() == "headless" or OS.has_feature("movie"):

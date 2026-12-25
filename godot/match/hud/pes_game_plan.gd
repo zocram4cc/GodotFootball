@@ -85,6 +85,9 @@ func look_at(of: Object, team: Callable, team_name: Callable) -> void:
 func open(of_side: int) -> void:
 	side = of_side
 	orders = Orders.new(_match)
+	orders.before_match = _match is Offer
+	for half_of in _sides:
+		half_of.before_match = orders.before_match
 	_start()
 	_menu.play("footer", "frameInProceed")
 	visible = true

@@ -11,6 +11,7 @@ const AT_SHORT_KICKS: Array[int] = [1, 2]  # kinds of taker
 const SLIDER_MOST := 10
 
 var sides: Array = []
+var before_match := false
 var _match: Object
 
 func _init(of: Object) -> void:
@@ -48,12 +49,13 @@ func use_preset(side: int, plan: int) -> void:
 	_order(side, "plan %d" % (plan + 1))
 
 ## Two men change places; one of them from the bench: a substitution, if PES has one left. False: not allowed.
+## Before a match a man of the bench just takes the place; in it that is a substitution.
 func swap(side: int, one: int, other: int) -> bool:
 	var on := mini(one, other)
 	var bench := maxi(one, other)
 	if on == bench or on >= ON_PITCH:
 		return false
-	if bench >= ON_PITCH:
+	if bench >= ON_PITCH and not before_match:
 		if not man(side, bench)["may_play"] or sides[side]["changes_left"] == 0:
 			return false
 		sides[side]["changes_left"] -= 1
@@ -71,7 +73,7 @@ func swap(side: int, one: int, other: int) -> bool:
 		var held: Dictionary = men[on]
 		men[on] = men[bench]
 		men[bench] = held
-	_order(side, "%s #%d #%d" % ["change" if bench >= ON_PITCH else "swap", on, bench])
+	_order(side, "%s #%d #%d" % ["change" if bench >= ON_PITCH and not before_match else "swap", on, bench])
 	return true
 
 ## One of PES's formations, by its number in PES's list from 1, or its "Default" (0); shape: its positions and places.
