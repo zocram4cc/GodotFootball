@@ -7,6 +7,7 @@
 #include "gdext/pes_lighting.hpp"
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 #include <godot_cpp/classes/compositor.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
@@ -44,11 +45,12 @@ Transform3D Placement(const pes::Transform& t) {
 // SpotLight3D shines along −Z, so a +90° X rotation maps −Y to −Z.
 Basis SpotBasis(const Quaternion& q) { return Basis(Vector3(1, 0, 0), 1.57079632679f) * Basis(q); }
 
-bool GroupOn(const std::vector<std::string>& chain, const std::vector<std::string>& on) {
-  for (const auto& g : chain)
-    for (const auto& e : on)
-      if (g == e) return true;
-  return chain.empty();  // ungrouped (root-level) lights stay as authored
+// A span switches the groups of lights and probes it names. What no span of the rig names is never switched: it stays on (the pitch's own spots in most rigs).
+bool GroupOn(const std::vector<std::string>& chain, const pes::TimeSpanSettings& span, const pes::LightRig& rig) {
+  const auto names = [](const pes::TimeSpanSettings& s, const std::string& group) { return std::find(s.groups.begin(), s.groups.end(), group) != s.groups.end(); };
+  return std::all_of(chain.begin(), chain.end(), [&](const std::string& group) {
+    return names(span, group) || std::none_of(rig.spans.begin(), rig.spans.end(), [&](const auto& s) { return names(s, group); });
+  });
 }
 
 void ClearChildren(Node3D* n) {
@@ -157,8 +159,10 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   moon->set_visible(!sunOn);
   add_child(moon);
 
-  // Floodlights (§4.2): physical lumens, temperature, ranges, cone and
-  // falloff from the file; visibility from the span's proxy groups.
+  // Floodlights (§4.2): temperature, ranges, cone and falloff from the file; visibility from the span's proxy groups. PES's light at a distance d
+  // (SSLighting_Spot, SSLighting_Point): 1/d^2 - d^2/R^4, no exponent; Godot's is (1 - (d/R)^4)^2 d^-n, so n = 2. The cone falls as
+  // ((cos - cos of the rim) / (1 - cos of the rim))^attenuationExponent, Godot's as 1 - (1 - that)^m: the same in the middle of the cone.
+  constexpr float kFalloff = 2.0f;
   for (const pes::RigLight& l : rig->lights) {
     if (!l.enable) continue;
     Light3D* node = nullptr;
@@ -166,24 +170,26 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
       SpotLight3D* spot = memnew(SpotLight3D);
       spot->set("spot_range", float(l.outerRange));
       spot->set("spot_angle", float(l.umbraAngle) / 2.0f);
-      spot->set("spot_attenuation", float(l.attenuationExponent));
+      spot->set("spot_attenuation", kFalloff);
+      spot->set("spot_angle_attenuation", -std::log2(1.0f - std::pow(0.5f, std::max(float(l.attenuationExponent), 0.1f))));
       spot->set_transform(Transform3D(SpotBasis(ToGd(l.transform.rotation)),
                                       ToGd(l.transform.translation)));
       node = spot;
     } else {
       OmniLight3D* omni = memnew(OmniLight3D);
       omni->set("omni_range", float(l.outerRange));
-      omni->set("omni_attenuation", float(l.attenuationExponent));
+      omni->set("omni_attenuation", kFalloff);
       node = omni;
     }
     node->set_name(String(l.name.c_str()));
-    node->set("light_intensity_lumens", float(l.lumen * l.powerScale));
+    // PES divides a spot's lumens by pi and a point's by 4 pi^2 (0x14168DA20, 0x14168DC70, 0x1417188B0); Godot by pi and by 4 pi.
+    node->set("light_intensity_lumens", float(l.lumen * l.powerScale / (l.spot ? 1.0 : std::numbers::pi)));
     node->set_color(Color(float(l.color.x), float(l.color.y), float(l.color.z)));
     node->set_temperature(float(l.temperature));
     node->set_param(Light3D::PARAM_SPECULAR, l.hasSpecular ? 1.0f : 0.0f);
     node->set_param(Light3D::PARAM_SIZE, float(l.lightSize));
     node->set_shadow(l.castShadow);
-    node->set_visible(GroupOn(l.groups, span.groups));
+    node->set_visible(GroupOn(l.groups, span, *rig));
     if (!l.spot) node->set_transform(Transform3D(Basis(), ToGd(l.transform.translation)));
     add_child(node);
   }
@@ -209,7 +215,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
     probe->set_enable_box_projection(true);
     probe->set_as_interior(false);
     probe->set_update_mode(ReflectionProbe::UPDATE_ONCE);
-    probe->set_visible(GroupOn(p.groups, span.groups));
+    probe->set_visible(GroupOn(p.groups, span, *rig));
     add_child(probe);
   }
 
