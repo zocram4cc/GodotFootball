@@ -1,0 +1,53 @@
+# injury.o (constant_match.bin)
+
+**What it governs.** By its names the damage of an injury by severity and by kind. We found no code that asks for it. Injuries are
+decided by numbers in the exe.
+
+**The strongest knobs:** none.
+
+**Trap.** Values here can be changed freely and no injury will be more or less likely for it. If you want fewer or milder injuries,
+the numbers to change are the ones below, in the exe.
+
+Not yet proven by running: a match with an injury and this object scrambled is still to be played.
+
+## What decides an injury instead
+
+All of it is in the exe, seen in code (docs/re/pes-re-stamina-drain.md section 6). It runs at each contact that PES reports as
+one that can hurt.
+
+```
+damage = 50 (100 when he already lies or falls) * (0.7 + 0.3 * his speed / 25) * (0.7 + 0.3 * the other's speed / 25)
+         * 1 (sliding), 0.8 (tackle) or 0.5 (else) * 0.75 .. 1.25 by the angle (0.2 when the other stands)
+         * 0.5 with a chance of 30, 50 or 70 percent for Injury Resistance 1, 2 or 3
+over 85: with a chance of 5 or 2 percent for Injury Resistance 1 or 2 the damage is 200; never for 3
+```
+
+In words: speed, a sliding opponent and a bad angle hurt more; a tough man often takes only half; and a hard knock can, rarely, be
+the bad one at once.
+
+```
+sum of all knocks in the match:   150 = hurt, plays on;   200 = injured, must be treated or changed
+```
+
+In words: knocks add up over the whole match and never wear off, so the injury mostly comes to the man who has been kicked all day.
+
+## How this fits with the older reports
+
+`docs/re/pes-re-injury-fatigue.md` 1.3, `pes-re-leftovers-2.md` 2 and `pes-re-misc-leftovers.md` 2 left the reader of this object open. What
+has changed since:
+
+- The registry has **two** functions that hand out an object by number, not one: `141E5D4C0`, called from 149 places, was not in those
+  searches. Number 11, this object, is asked for at neither, also where the number is computed: every such place was worked out.
+- The registration that `leftovers-2` looked for is a plain table at `142B48CA0`, 234 pairs of file path and factory; this object is entry
+  11 of it.
+- The table in memory hangs on `1437F4808` and is empty in the menus, full in a match, as `misc-leftovers` supposed. In the memory
+  image of a running match nobody but that table holds a pointer to this object.
+- The ten numbers are not pairs of minimum and maximum, as `injury-fatigue` guessed: PES's own loader names each of them.
+
+## Fields
+
+@fields
+dummy | dead | | No reader found.
+levelDamage* | dead | | No reader found. By name the damage of a small, minor, middle and serious injury.
+symptomDamage* | dead | | No reader found. By name the damage by kind: bruise, fracture, inflammation, wound, ligament, torn muscle.
+@end

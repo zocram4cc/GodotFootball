@@ -9,7 +9,7 @@ value, the installed value and the line from these pages.
 
 ## Progress
 
-1968 fields in all (families counted once); 285 explained on 6 pages: 188 live, 22 switched off, 75 without a reader; **1683 not explained yet**.
+1968 fields in all (families counted once); 393 explained on 8 pages: 208 live, 22 switched off, 163 without a reader; **1575 not explained yet**.
 
 Lists count as one field (`normalShootGageMax[0..5]`). "With a reader" is the result of the search alone (see below). A field counts as explained only when the calculation at its
 readers has been read; an object without a page is not explained, whatever the search found.
@@ -29,7 +29,7 @@ readers has been read; an object without a page is not explained, whatever the s
 | cpuLevel | 8 (272 values) | 0 |  |  |  | 8 | - | [hud-ui](../re/pes-re-hud-ui.md) |
 | cursor | 4 | 0 |  |  |  | 4 | - | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | feintCommand | 10 (1332 values) | 8 |  |  |  | 10 | - | [hud-ui](../re/pes-re-hud-ui.md) |
-| injury | 11 | 0 |  |  |  | 11 | - | [ball-constants](../re/pes-re-ball-constants.md), [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [leftovers-2](../re/pes-re-leftovers-2.md) |
+| injury | 11 | 0 | 0 | 0 | 11 | 0 | [injury](injury.md) | [ball-constants](../re/pes-re-ball-constants.md), [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [leftovers-2](../re/pes-re-leftovers-2.md) |
 | inplayDemo | 7 | 6 |  |  |  | 7 | - | [hud-ui](../re/pes-re-hud-ui.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | mlScreenShot | 19 (323 values) | 19 |  |  |  | 19 | - | [hud-ui](../re/pes-re-hud-ui.md) |
 | modeMatchup | 9 (51 values) | 9 |  |  |  | 9 | - | [hud-ui](../re/pes-re-hud-ui.md) |
@@ -84,7 +84,7 @@ readers has been read; an object without a page is not explained, whatever the s
 | shoot | 22 (52 values) | 20 | 20 | 0 | 2 | 0 | [shoot](shoot.md) | [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
 | sliding | 5 | 3 |  |  |  | 5 | - | [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | tackle | 40 | 27 |  |  |  | 40 | - | [pes-ai-map](../re/pes-ai-map.md), [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md) |
-| throughpass | 97 (118 values) | 20 |  |  |  | 97 | - |  |
+| throughpass | 97 (118 values) | 20 | 20 | 0 | 77 | 0 | [throughpass](throughpass.md) |  |
 | trap | 120 | 96 | 80 | 16 | 24 | 0 | [trap](trap.md) | [pes-ai-map](../re/pes-ai-map.md), [foundation-areas](../re/pes-re-foundation-areas.md), [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
 
 ### constant_positionCK.bin
