@@ -19,11 +19,12 @@ const std::string kMotion = "cmnFrameAnime";
 constexpr int kFirstLine = 22, kLineHeight = 45;  // of a help text, on the stage; INF: measured on PES 2017's, no frame of 2021 shows one
 const Vector2 kMiddle(960, 540);  // of the stage: where that movie's pages rest
 
-Transform2D Moved(const std::map<std::string, Vector2>& moved, const Player::Drawn& d) {
+Transform2D Moved(const std::map<std::string, Shift>& moved, const Player::Drawn& d) {
   Transform2D at = T(d.matrix);
   for (size_t i = 0; !moved.empty() && i < d.path.size(); ++i)
-    if (const Vector2* by = Entry(moved, d.path, i)) {
-      at.columns[2] += *by;
+    if (const Shift* shift = Entry(moved, d.path, i)) {
+      at.columns[2] += shift->by;
+      at.columns[0] *= shift->stretch;
       break;
     }
   return at;
@@ -47,7 +48,8 @@ void PesMenu::_bind_methods() {
   ClassDB::bind_method(D_METHOD("add_film_in", "host", "clip", "in", "film", "container", "movie", "stretched"), &PesMenu::add_film_in);
   ClassDB::bind_method(D_METHOD("show_film", "film", "shown"), &PesMenu::show_film);
   ClassDB::bind_method(D_METHOD("turn_film", "film", "motion"), &PesMenu::turn_film);
-  ClassDB::bind_method(D_METHOD("move_clip", "film", "clip", "by"), &PesMenu::move_clip);
+  ClassDB::bind_method(D_METHOD("move_clip", "film", "clip", "by", "in", "stretch"), &PesMenu::move_clip, DEFVAL(""), DEFVAL(1.0));
+  ClassDB::bind_method(D_METHOD("hold_clip", "film", "clip", "in", "part"), &PesMenu::hold_clip);
   ClassDB::bind_method(D_METHOD("set_texture", "film", "clip", "texture", "in"), &PesMenu::set_texture, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("set_sheet", "film", "clip", "container", "in"), &PesMenu::set_sheet, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("text_width", "text", "font", "scale"), &PesMenu::text_width);
@@ -129,8 +131,12 @@ void PesMenu::advance(int frames) {
   }
 }
 
-void PesMenu::move_clip(const String& film, const String& clip, const Vector2& by) {
-  if (const auto found = films_.find(FromGd(film)); found != films_.end()) found->second.moved[FromGd(clip)] = by;
+void PesMenu::move_clip(const String& film, const String& clip, const Vector2& by, const String& in, double stretch) {
+  if (const auto found = films_.find(FromGd(film)); found != films_.end()) found->second.moved[KeyOf(in, clip)] = {by, real_t(stretch)};
+}
+
+void PesMenu::hold_clip(const String& film, const String& clip, const String& in, double part) {
+  if (Screen* const screen = Find(film)) screen->player->Hold(FromGd(clip), FromGd(in), float(part));
 }
 
 void PesMenu::set_texture(const String& film, const String& clip, const Ref<Texture2D>& texture, const String& in) {
@@ -181,14 +187,13 @@ void PesMenu::NextItem(Pen& pen, const Rect2* mask) {
 }
 
 void PesMenu::DrawShape(const RID& item, const Transform2D& at, const Loaded& from, const std::string& image, const Color& colour) {
-  std::string name = image;
-  std::replace(name.begin(), name.end(), '_', '-');
-  const auto found = from.data.regions.find(name);
-  if (found == from.data.regions.end()) return;
-  const auto& r = found->second;
+  const Loaded* holder;
+  const pes::afp::Region* const region = FindRegion(from, image, &holder);
+  if (!region) return;
+  const auto& r = *region;
   const Rect2i cut(r.left, r.top, r.right - r.left, r.bottom - r.top);
   const auto [own, first] = shapes_.try_emplace(&r);
-  if (const Ref<Image>& sheet = from.sheets[size_t(r.sheet)]; first && sheet.is_valid() && cut.has_area()) {
+  if (const Ref<Image>& sheet = holder->sheets[size_t(r.sheet)]; first && sheet.is_valid() && cut.has_area()) {
     const Ref<Image> shape = sheet->get_region(cut);
     shape->convert(Image::FORMAT_RGBA8);
     for (int y = 0; y < cut.size.y; ++y)

@@ -263,11 +263,8 @@ std::optional<LightRig> ParseLightRig(const Fox2File& file, std::string* error) 
   // reachable through their own `parent` link.
   std::vector<std::vector<std::string>> spanGroups;
   const Fox2Property* tsp = tod->Find("timeSpans");
-  if (!tsp || tsp->values.empty()) {
-    if (error) *error = "TimeOfDay has no timeSpans";
-    return std::nullopt;
-  }
-  for (const Fox2Value& v : tsp->values) {
+  if (!tsp || tsp->values.empty()) rig.spans.push_back({.name = "whole_day", .settings = rig.global});  // the menus' rig has no hours
+  else for (const Fox2Value& v : tsp->values) {
     const Fox2Entity* span = file.ByAddress(v.u);
     if (!span) continue;  // a dangling authoring ref: not a span we can use
     TimeSpanSettings s;
@@ -299,6 +296,7 @@ std::optional<LightRig> ParseLightRig(const Fox2File& file, std::string* error) 
     break;  // one per rig
   }
 
+  rig.outdoors = atmo != nullptr;
   if (atmo) {
     Atmosphere& a = rig.atmosphere;
     a.rayleighScattering = V3(*atmo, "rayleighScatteringCoefficient", a.rayleighScattering);

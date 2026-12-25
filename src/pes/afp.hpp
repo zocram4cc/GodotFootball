@@ -71,6 +71,7 @@ class Player {
 
   void Play(const std::string& label, const std::string& in = "");  // every clip that has the label (inside the clip `in`) runs from it
   void Finish();                        // straight to the end of what runs
+  void Hold(const std::string& clip, const std::string& in, float part);  // the clips of that name right inside `in` stand at this part of their time: PES's gauges
   void Advance();                       // one frame (1/60 s)
 
   struct Drawn {
@@ -95,6 +96,7 @@ class Player {
     std::map<int, Child> children;  // by depth
   };
   std::unique_ptr<Node> Make(const Clip& clip) const;
+  void Hold(Node& node, const std::string& name, const std::string& clip, const std::string& in, float part) const;
   void Go(Node& node, int frame) const;
   bool Advance(Node& node) const;
   void Play(Node& node, const std::string& label, const std::string& in) const;

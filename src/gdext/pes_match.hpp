@@ -46,6 +46,7 @@ class PesMatch : public RefCounted {
   int ball_id() const { return now_.ball_id == 0xFFFF ? -1 : int(now_.ball_id); }  // PES's number of the match's ball; -1: none yet
   int night() const { return int(now_.night); }      // 1: by floodlight
   int weather() const { return int(now_.weather); }  // 0 fine, 1 rain, 2 snow
+  bool over() const { return now_.over != 0; }       // the match and its replays; it waits for the order "leave" or "match"
   int season() const { return int(now_.season); }    // 0 summer, 1 winter
   int stadium() const { return int(now_.stadium); }  // PES's number of the stadium the match is played in
   String man_name(int index) const;

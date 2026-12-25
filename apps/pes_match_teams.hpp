@@ -44,11 +44,12 @@ bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& s
 // The install's teams, "NUMBER<tab>NAME" a line.
 void ListTeams();
 // For the menus before a match, a line each, its words between tabs:
-//   team NUMBER NAME KITS STADIUM    the install's teams; KITS "NUMBER:RRGGBB:RRGGBB,...", the men's; STADIUM their own one's number, 65535 for none
-//   men TEAM CAPTAIN MAN...          the eleven of its line-up by position, "NUMBER SHIRT LOOK NAME" each, LOOK his appearance record in hex, "-" for none; CAPTAIN: his place among them, from 0; else 255
+//   team NUMBER NAME KITS STADIUM STRENGTH   the install's teams; KITS "NUMBER:RRGGBB:RRGGBB,...", the men's; STADIUM their own one's number,
+//                                    65535 for none; STRENGTH "FW,MF,DF,HALF STARS", as PES works them out
+//   men TEAM CAPTAIN MAN...          the eleven of its line-up by position, "NUMBER SHIRT HEIGHT LOOK NAME" each, HEIGHT in cm, LOOK his appearance record in hex, "-" for none; CAPTAIN: his place among them, from 0; else 255
 //   stadium NUMBER RAIN SNOW         whether it may rain or snow there, 0 or 1
 //   setting NAME VALUE               what the settings above were left at
-void ListForMenus();
+void ListForMenus(PesCall call);
 
 // The record of `id` in one of the database's tables, which are sorted by id; 0 when it has none.
 uint64_t Record(uint64_t table, uint64_t stride, uint32_t id);

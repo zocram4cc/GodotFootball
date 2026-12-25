@@ -1513,6 +1513,7 @@ void Send(int number) {
   frame.objects.no_stadium = frame.objects.count = 0;
   frame.stadium = At<uint32_t>(At<uint64_t>(kPreReadStadium) + kStadiumId);
   ReadSurroundings(frame);
+  frame.over = WaitsAfterTheMatch();
   if (!CoachPlanOpen()) ReadHud(frame.hud);
   ReadCoachBoard(frame.coach);
   ReadPopups(frame.popups);
@@ -1568,7 +1569,7 @@ int main(int argc, char** argv) {
   int plain = argc;  // the arguments before the first option
   std::optional<uint64_t> seed;
   bool one_match = false;
-  void (*list)() = nullptr;
+  bool teams_only = false, for_menus = false;
   MatchSettings settings;
   for (int i = 1; i < argc; ++i) {
     const std::string_view option = argv[i];
@@ -1577,7 +1578,7 @@ int main(int argc, char** argv) {
       continue;
     }
     if (option == "--teams" || option == "--menu") {
-      list = option == "--teams" ? ListTeams : ListForMenus, plain = std::min(plain, i);
+      (option == "--teams" ? teams_only : for_menus) = true, plain = std::min(plain, i);
       continue;
     }
     std::optional<uint32_t>* const setting = option.starts_with("--") ? Setting(settings, option.substr(2)) : nullptr;
@@ -1621,7 +1622,7 @@ int main(int argc, char** argv) {
     std::fclose(sounds);
     g_listens = true;
   }
-  if (list) return list(), NoMatchStands() ? kNoMatch : 0;
+  if (teams_only) return ListTeams(), NoMatchStands() ? kNoMatch : 0;
   ReadRuntimeSlots(argv[2]);
   if (plain == 4) {  // a layer without the scenes' functions plays on without their files
     if (__real_lookup(kSceneCameraKey).fn) g_files.Mount(argv[3]);
@@ -1673,6 +1674,7 @@ int main(int argc, char** argv) {
   g_state.mem.flat = reinterpret_cast<uint8_t*>(1);  // every address is itself
   g_state.mem.flat_base = 1;
   g_state.mem.flat_size = ~0ULL >> 1;
+  if (for_menus) return ListForMenus(CallPes), NoMatchStands() ? kNoMatch : 0;
   if (g_start.entry != kGraphRun) Die("the state is not one of a frame about to run its graph", g_start.entry);
   const uint64_t graph = g_start.gpr[RCX];
   const Call whole_frame = {kKernelFrame, g_start.gpr[RBX], g_start.gpr[RDI]};  // its two arguments, which it held there when it called the graph

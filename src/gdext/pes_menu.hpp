@@ -4,6 +4,8 @@
 
 namespace godot {
 
+struct Shift { Vector2 by; real_t stretch; };  // of a clip from its place
+
 // PES's menu films on a canvas item. Unlike the HUD's, most of them are layouts: empty rectangles by name, which PES fills with other films (a list
 // in the page, a plate behind a row), texts and pictures. A film goes by a name of its own here, since one is shown many times. Texts, pictures,
 // labels: PesHud's functions, with that name.
@@ -20,7 +22,9 @@ class PesMenu : public PesHud {
   void show_film(const String& film, bool shown);  // with the films in it
   // A page comes ("frameIn", "returnIn") or goes ("frameOut", "returnOut") as PES moves its pages: by cmnFrameAnime. Gone, it is not shown.
   void turn_film(const String& film, const String& motion);
-  void move_clip(const String& film, const String& clip, const Vector2& by);  // from where the movie has it: how PES widens a selector
+  // A clip from where the movie has it, stretched along x: how PES widens a selector and fills a gauge.
+  void move_clip(const String& film, const String& clip, const Vector2& by, const String& in = "", double stretch = 1);
+  void hold_clip(const String& film, const String& clip, const String& in, double part);  // right inside `in`: at this part of its time, as PES's stars
   void advance(int frames) override;
   void set_texture(const String& film, const String& clip, const Ref<Texture2D>& texture, const String& in = "");  // in the clip's rectangle; null: none
   Error set_sheet(const String& film, const String& clip, const String& container, const String& in = "");  // the one picture of a container without a movie
@@ -38,7 +42,7 @@ class PesMenu : public PesHud {
     std::map<std::string, Guest> guests;  // by the clip whose rectangle they stand in
     bool shown = true;
     Size2 size;  // the movie's
-    std::map<std::string, Vector2> moved;  // clips
+    std::map<std::string, Shift> moved;  // clips
     std::unique_ptr<pes::afp::Player> motion;
     std::string part;  // the clip of cmnFrameAnime that moves it
     Vector2 off;       // where that has it now, from its place

@@ -8,6 +8,7 @@
 #include <numeric>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -111,11 +112,58 @@ void ListTeams() {
     std::printf("%u\t%s\n", At<uint32_t>(record) >> kTeamShift, reinterpret_cast<const char*>(record + kName));
 }
 
-void ListForMenus() {
+namespace {
+
+// FW, MF, DF of a team as the menus show them, 0 to 100 (0x141513CC0, 0x1415089E0): of its best men of a class, and of its keepers in the defence.
+int Strength(PesCall call, uint64_t install, uint64_t team, uint32_t kind) {
+  constexpr uint64_t kFindPlayer = 0x1414BB2A0, kPosition = 0x1414C66C0, kRating = 0x1414E2120;  // (install, key); (player, 0, out u32); (player, u32*, 2): u8
+  constexpr uint64_t kBestOf = 0x14297FB78;                                                         // two rows of a byte a kind: how many of its best count
+  constexpr uint64_t kSquadCount = 0x426, kSquadKeys = 0x14C, kDefence = 0;
+  constexpr uint64_t kNobody = 0x14259BE2C, kLess = 0x142572348, kHalf = 0x142565600, kQuarter = 0x142592228;  // floats
+  constexpr uint64_t kLeast = 0x14259BE34, kMost = 0x14253EE30, kFrom = 0x14259BE1C, kStretch = 0x142980D20;
+  static const uint32_t overall = 13;
+  std::vector<uint32_t> own, keepers;
+  for (uint64_t i = 0; i < (At<uint16_t>(team + kSquadCount) & 0x7Fu); ++i) {
+    const uint64_t man = call(kFindPlayer, {install, At<uint64_t>(team + kSquadKeys + 8 * i)});
+    uint32_t position = 12;
+    call(kPosition, {man, 0, reinterpret_cast<uint64_t>(&position)});
+    const uint32_t of = position == 0 || position > 12 ? 3 : position < 4 ? 0 : position < 9 ? 1 : 2;  // 0x141513880
+    if (of != kind && (of != 3 || kind != kDefence)) continue;
+    (of == kind ? own : keepers).push_back(uint8_t(call(kRating, {man, reinterpret_cast<uint64_t>(&overall), 2})));
+  }
+  std::sort(own.rbegin(), own.rend());
+  std::sort(keepers.rbegin(), keepers.rend());
+  // The mean of the best n; for a man who is missing the last value again, less.
+  const auto mean = [](const std::vector<uint32_t>& best, size_t n) {
+    float sum = 0, last = 0;
+    for (size_t i = 0; i < n; ++i) sum += last = i < best.size() ? float(best[i]) : last == 0 ? At<float>(kNobody) : last * At<float>(kLess);
+    return sum / float(n);
+  };
+  const auto first = [](const std::vector<uint32_t>& best) { return best.empty() ? 0.f : float(best[0]); };
+  const float several = mean(own, size_t(At<uint8_t>(kBestOf + kind)) + At<uint8_t>(kBestOf + 4 + kind));
+  const float all = kind == kDefence ? (first(keepers) + mean(keepers, 2) + several + first(own)) * At<float>(kQuarter) : (first(own) + several) * At<float>(kHalf);
+  const float shown = std::clamp(all, At<float>(kLeast), At<float>(kMost)) - At<float>(kFrom);
+  return std::min(100, int(shown * At<float>(kStretch) + At<float>(kHalf)));
+}
+
+// Its stars, in halves (0x141519780, 0x140EA1A10).
+int HalfStars(PesCall call, uint32_t key) {
+  constexpr uint64_t kTeamRating = 0x141519780, kSteps = 0x1427D2C30, kStepCount = 8;
+  const uint32_t of_all = 6;
+  uint32_t unused = 0;
+  const uint8_t rating = uint8_t(call(kTeamRating, {reinterpret_cast<uint64_t>(&key), reinterpret_cast<uint64_t>(&of_all), reinterpret_cast<uint64_t>(&unused)}));
+  uint64_t step = 0;
+  while (step < kStepCount && rating >= At<uint8_t>(kSteps + step)) ++step;
+  return int(std::min<uint64_t>(10, step + 2));
+}
+
+}  // namespace
+
+void ListForMenus(PesCall call) {
   constexpr uint64_t kOwnStadium = 0x294, kStadiumNumber = 4;
   constexpr uint64_t kSquad = 0x14C;                                                                    // of a team: 8 bytes a man, his number the upper 4
   constexpr uint64_t kShirts = 0x29A;                                                                   // u16 a man
-  constexpr uint64_t kPlayers = 0x30, kPlayerStride = 0x17C, kPlayerName = 0x8;                         // the players 0x1414BC9A0 searches
+  constexpr uint64_t kPlayers = 0x30, kPlayerStride = 0x17C, kPlayerName = 0x8, kPlayerHeight = 0x14D;  // the players 0x1414BC9A0 searches; cm over 100
   constexpr uint64_t kDatabaseLooks = 0x60, kLooksTable = 0x50910;
   constexpr uint64_t kFormations = 0xC4CA0C, kFormationCount = 0xD0BCF0, kFormationStride = 0x258, kFormationTeam = 0x04;  // 0x1414BC780
   constexpr uint64_t kPositions = 0x40, kLineUp = 0x220, kCaptain = 0x251, kEleven = 11;                // the game plan's +0x1E4 and +0x215 (0x140AA9960)
@@ -132,7 +180,8 @@ void ListForMenus() {
       for (uint64_t colour = kit + 2; colour < kit + 8; colour += 3) std::printf(":%02x%02x%02x", At<uint8_t>(colour), At<uint8_t>(colour + 1), At<uint8_t>(colour + 2));
       between = ",";
     }
-    std::printf("\t%u\n", At<uint16_t>(record + kOwnStadium));
+    std::printf("\t%u\t%d,%d,%d,%d\n", At<uint16_t>(record + kOwnStadium), Strength(call, install, record, 2), Strength(call, install, record, 1),
+                Strength(call, install, record, 0), HalfStars(call, At<uint32_t>(record)));
   }
   const uint64_t looks = At<uint64_t>(database + kDatabaseLooks) + kLooksTable;
   std::unordered_map<uint32_t, uint64_t> formations;
@@ -152,8 +201,8 @@ void ListForMenus() {
     std::printf("men\t%u\t%d", formation->first, captain == places.end() ? 255 : int(captain - places.begin()));
     for (const uint8_t place : places) {
       const uint32_t man = At<uint32_t>(record + kSquad + 8 * uint64_t(in_squad(place)) + 4);
-      std::printf("\t%u %u ", man, At<uint16_t>(record + kShirts + 2 * uint64_t(in_squad(place))));
       const uint64_t look = Record(looks, pes::kLookBytes, man), player = Record(install + kPlayers, kPlayerStride, man);
+      std::printf("\t%u %u %u ", man, At<uint16_t>(record + kShirts + 2 * uint64_t(in_squad(place))), player ? 100u + At<uint8_t>(player + kPlayerHeight) : 180u);
       for (uint64_t byte = 0; look && byte < pes::kLookBytes; ++byte) std::printf("%02x", At<uint8_t>(look + byte));
       std::printf("%s %s", look ? "" : "-", player ? reinterpret_cast<const char*>(player + kPlayerName) : "");
     }

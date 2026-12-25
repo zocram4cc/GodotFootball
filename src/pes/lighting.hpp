@@ -149,6 +149,7 @@ struct LightRig {
   int timeAdvanceMode = 0;
   int previewSlot = 0;
   LightSettings global;
+  bool outdoors = false;  // the file has an atmosphere: a sun, a moon, a sky
   Atmosphere atmosphere;
   std::vector<TimeSpanSettings> spans;  // in TimeOfDay.timeSpans order
   std::vector<RigLight> lights;

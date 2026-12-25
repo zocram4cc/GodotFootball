@@ -5,6 +5,7 @@ extends CanvasLayer
 ## choices, the right button returns.
 
 signal chosen(order: String)  # for PesMatch.order
+signal left  # without a choice
 signal sounded(cue: String)   # one of PES's menu sounds
 
 const Choice := preload("res://match/hud/pes_match_choice.gd")
@@ -28,6 +29,7 @@ const FLAG := "common/render/symbol/flag/flag_%03d_ll.png"
 const BALL_PICTURE := "common/render/thumbnail/ball/ball_%03d.dds"
 const BALL_RANDOM := "common/render/thumbnail/ball/ball_randam.dds"
 const STADIUM_PICTURE := "common/render/thumbnail/stadium/st%03d.dds"
+const STADIUM_HOME := "common/render/thumbnail/stadium/st_home.dds"
 const STADIUM_RANDOM := "common/render/thumbnail/stadium/st_random.dds"
 const LEFT := 0
 const CENTRE := 1
@@ -46,6 +48,7 @@ const TEXT_STADIUM := 0x12C0214
 const TEXT_KICK_OFF := 0x12C0215
 const TEXT_SETTINGS := 0x12C0217
 const TEXT_KEEPER := 0x650001
+const TEXT_LINES: Array[int] = [0x65001F, 0x650011, 0x650003]  # FW, MF, DF
 const TEXT_OK := 0x6C0019
 const TEXT_CONFIRM := 0x6C0023
 const TEXT_RETURN := 0x6C0029
@@ -65,6 +68,8 @@ const ABOVE := 4
 const SLOTS: Array[String] = ["listItem_0", "listItem_1", "listItem_2", "listItem_3", "listItem_large", "listItem_5", "listItem_6", "listItem_7", "listItem_8"]
 const TURN_FRAMES := 4  # scroll_up and scroll_down come to rest in so many; the next one belongs to the other label
 const PAGE := 7
+const LINES: Array[String] = ["FW", "MF", "DF"]
+const GAUGE_WIDTH := 320.0  # of the strengths' bars, from gauge_min to gauge_max
 
 enum Page { TEAMS, MATCH, STRIPS, STADIUM, SETTINGS }
 enum Step { LEAGUE, TEAM, READY }
@@ -137,10 +142,15 @@ func setup(library: PesLibrary, program: String) -> Error:
 	_add_stadium_page()
 	_add_settings_page()
 	_menu.add_film("footer", FOLDER % COMPOSITE, "cmnFooter")
+	var black := ColorRect.new()  # beside the stage, in a window of another shape
+	black.color = Color.BLACK
+	black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(black)
 	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(_canvas)
 	add_child(_models)
-	_models.setup(library)
+	_models.setup(library, _lists)
 	visible = false
 	return OK
 
@@ -276,7 +286,11 @@ func _add_teams_page() -> void:
 		_menu.add_film_in(list, "plate", "headline", list + "/plate", FOLDER % PLATES, "cmnPlateListHeader", true)
 		_menu.add_film_in(list, "plate_1", "", list + "/open", FOLDER % PLATES, "cmnPlateChoiceArea", true)
 		_menu.play(list, "iconRatingUpdate_off")
-		_menu.play(list, "_teamPower_off")
+		_menu.add_film_in(list, "loaderSwf", "teamPower", list + "/power", FOLDER % "parts/cmnTeamSelect", "cmnTeamSelectTeamPower", false)
+		_menu.play(list + "/power", "teamPower_active")
+		_menu.play(list + "/power", "switch_gauge")
+		for line in LINES.size():
+			_menu.set_text(list + "/power", LINES[line] + "_item", _lists.text(TEXT_LINES[line]), LEFT, 1.0, PES)
 		_menu.play(list, "scroll_stop")
 	_menu.play("teams", "frameInProceed")
 	_menu.finish("teams")
@@ -315,6 +329,9 @@ func _fill(side: int) -> void:
 	if not of_league:
 		_menu.set_text(list, "leagueName", _choice.leagues[_league[side]]["name"], CENTRE, 1.0, PES, "", _colours[WHITE])
 	_menu.set_text(list, "ok_text", _lists.text(TEXT_OK), CENTRE, 1.0, MATCH_BOLD, "", _colours[WHITE])
+	_menu.show_film(list + "/power", not of_league)
+	if not of_league:
+		_show_strength(side, entries[_at[side]])
 	for slot in SLOTS.size():
 		var clip := SLOTS[slot]
 		var i := _at[side] + slot - ABOVE
@@ -335,6 +352,17 @@ func _fill(side: int) -> void:
 				_menu.set_picture(list, "emblemCountry", FLAG % flag, clip)
 		else:
 			_menu.set_picture(list, "emblem", CREST % entries[i], clip)
+
+func _show_strength(side: int, team: int) -> void:
+	var film := SIDES[side] + "/power"
+	var strength: Array = _choice.teams[team]["strength"]
+	for line in LINES.size():
+		var part: float = strength[line] / 100.0
+		var bar := "gaugeTL_%d" % line
+		_menu.set_text(film, LINES[line] + "_value", str(strength[line]), RIGHT, 1.0, PES)
+		_menu.move_clip(film, "gaugeTL_1", Vector2.ZERO, bar, part)
+		_menu.move_clip(film, "gaugeTL_2", Vector2((part - 1.0) * GAUGE_WIDTH, 0), bar)
+	_menu.hold_clip(film, "star", "info", strength[LINES.size()] / 10.0)
 
 func _turn_list(by: int) -> void:
 	var to := clampi(_at[_side] + by, 0, _entries(_side).size() - 1)
@@ -378,6 +406,7 @@ func _return_from_teams() -> bool:
 		_fill(1)
 	elif _over_a_match:
 		close()
+		left.emit()
 	else:
 		return false
 	return true
@@ -454,7 +483,7 @@ func _fill_stadium() -> void:
 	_set_count("stadium", "d_count", row["at"], row["options"].size())
 	var stadium: int = _choice.stadium()
 	_menu.set_texture("stadium", "loaderTex", null)
-	_menu.set_picture("stadium", "loaderTex", STADIUM_RANDOM if stadium == Choice.NO_STADIUM else STADIUM_PICTURE % stadium)
+	_menu.set_picture("stadium", "loaderTex", STADIUM_HOME if row["options"][row["at"]].has("home") else STADIUM_RANDOM if stadium == Choice.NO_STADIUM else STADIUM_PICTURE % stadium)
 	var at: int = _choice.weather_picture()
 	for i in WEATHERS.size():
 		var state := "_over" if i == at else "" if _choice.may_be(i) else "_inactive"
@@ -501,10 +530,12 @@ func _show_models() -> void:
 	if _page not in [Page.MATCH, Page.STRIPS]:
 		return
 	for side in 2:
-		_models.wear(side, _choice.team[side], _choice.kits(side)[_choice.kit[side]]["number"], _choice.men(side))
-		var picture := _models.picture(side)
-		_menu.set_texture("match", "loaderTex_model", picture, "d_playerModel_%d" % side)
-		_menu.set_texture("strips", "loaderTex_" + SIDES[side], picture)
+		var on_strips := _page == Page.STRIPS
+		var picture := _models.picture(side, _choice.team[side], _choice.kits(side)[_choice.kit[side]]["number"], _choice.men(side), on_strips)
+		if on_strips:
+			_menu.set_texture("strips", "loaderTex_" + SIDES[side], picture)
+		else:
+			_menu.set_texture("match", "loaderTex_model", picture, "d_playerModel_%d" % side)
 
 # --- keys and mouse
 

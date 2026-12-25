@@ -388,6 +388,19 @@ void Player::Finish() {
   for (int i = 0; i < kLongest_frames && Advance(*root_); ++i) {}
 }
 
+void Player::Hold(Node& node, const std::string& name, const std::string& clip, const std::string& in, float part) const {
+  for (auto& [depth, child] : node.children) {
+    if (!child.node) continue;
+    if (name == in && child.placed.name == clip) {
+      Go(*child.node, int(std::lround(std::clamp(part, 0.f, 1.f) * float(child.node->clip->frames.size() - 1))));
+      child.node->playing = false;
+    } else {
+      Hold(*child.node, child.placed.name, clip, in, part);
+    }
+  }
+}
+void Player::Hold(const std::string& clip, const std::string& in, float part) { Hold(*root_, "", clip, in, part); }
+
 void Player::Play(Node& node, const std::string& label, const std::string& in) const {
   if (const auto at = node.clip->labels.find(label); in.empty() && at != node.clip->labels.end() && at->second < int(node.clip->frames.size())) Go(node, at->second);
   for (auto& [depth, child] : node.children)

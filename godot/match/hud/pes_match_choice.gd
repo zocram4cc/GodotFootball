@@ -46,7 +46,7 @@ const ONLY_AT_NIGHT := 80  # the stadium that is always played in by floodlight
 enum { LEVEL, TIME, EXTRA_TIME, SHOOT_OUT, SUBSTITUTION, HOME_CONDITION, AWAY_CONDITION, INJURIES, BALL }
 enum { STADIUM, DAYTIME, WEATHER, GRASS, PITCH }
 
-var teams := {}  # by number: name, kits [{number, colours}]
+var teams := {}  # by number: name, kits [{number, colours}], stadium, strength [FW, MF, DF, half stars]
 var leagues: Array[Dictionary] = []  # competition, flag, name, teams
 var team: Array[int] = [0, 0]  # home, away
 var kit: Array[int] = [0, 0]   # which of kits()
@@ -64,10 +64,11 @@ func setup(lists: Object, program: String) -> void:
 	for line in program.split("\n", false):
 		var part := line.split("\t")
 		match part[0]:
-			"team": teams[int(part[1])] = {"name": part[2], "kits": _kits(part[3]), "stadium": int(part[4])}
+			"team": teams[int(part[1])] = {"name": part[2], "kits": _kits(part[3]), "stadium": int(part[4]),
+					"strength": Array(part[5].split(",")).map(func(n: String) -> int: return int(n))}
 			"men": men_of[int(part[1])] = {"captain": int(part[2]), "men": Array(part.slice(3)).map(func(m: String) -> Dictionary:
-				var word := m.split(" ", true, 3)
-				return {"number": int(word[0]), "shirt": int(word[1]), "look": word[2], "name": word[3]})}
+				var word := m.split(" ", true, 4)
+				return {"number": int(word[0]), "shirt": int(word[1]), "height": int(word[2]), "look": word[3], "name": word[4]})}
 			"setting": had[part[1]] = int(part[2])
 			"stadium": _rains[int(part[1])] = [part[2] == "1", part[3] == "1"]
 	for league: Dictionary in lists.leagues():
@@ -88,7 +89,7 @@ func set_team(side: int, number: int) -> void:
 func kits(side: int) -> Array:
 	return teams[team[side]]["kits"]
 
-## The eleven of a side by position: number, shirt, look (hex), name.
+## The eleven of a side by position: number, shirt, height (cm), look (hex), name.
 func men(side: int) -> Array:
 	return men_of.get(team[side], {}).get("men", [])
 
