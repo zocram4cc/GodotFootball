@@ -212,8 +212,8 @@ running match and the sheet had it afterwards. "Record" is counted from the side
 - **Which corner taker and which switch is which** is settled by the page's rows (PES's own pictures): Captain, Long FK Taker, Short FK Taker, FK Taker 2, Left CK Taker,
   Right CK Taker, PK Taker, Players to Join Attack; Auto Change Attack/Defence Level, Auto Substitution, Auto Offside Trap, Auto change Preset Tactics. That the record keeps the
   takers in the page's order is C (`0x141FC06D0`). Their page has one more row, Switch Preset Tactics (on): INF the further switch; not followed.
-- **PES uses them** (seen, 757-721, takers ordered at frame 1,000): with every kind given to place 2 at home and 5 away, both corners that came were taken by just these (seed 12,
-  frame 13,275; seed 13, frame 8,630); the sheets had 9 and 10, 3 and 4 there. A free kick deep in the own half was taken by the keeper all the same.
+- **PES uses them** (seen, 757-721, takers ordered at frame 1,000): with every kind given to place 2 at home and 5 away, all three corners that came were taken by just these (seed 12,
+  frame 13,275; seed 13, frames 8,630 and 28,210); the sheets had 9 and 10, 3 and 4 there. A free kick deep in the own half was taken by the keeper all the same.
 - The computer's substitutions: ours are on from the start (1), because of the menu for a hurt man that nobody would see (section 3). `auto changes 0` turns that off again.
   The value is written to the side in every tick; a saved state has it in `start.txt` (`changes SIDE VALUE`).
 
@@ -234,7 +234,7 @@ running match and the sheet had it afterwards. "Record" is counted from the side
 | rating at each position | `0x1415130F0` (his record, position, 2). Same as in PES's pictures: CF 109, SS 103, CB 81, back 85, keeper 70. The thirteen bytes a preset at squad man `+0x8E` are not it: they are filled for one mode only, else 99 |
 | how well he knows a position | `0x1414C66C0` with the number at `0x142978F90 + 4 position`: 0, 1, 2 |
 | own position | the same with 0 |
-| how good he is at a duty | `0x14150FD00` (record, kind): 0 to 5 the takers' kinds, 6 joining the attack. 77, 88, 99 as in the picture |
+| how good he is at a duty | `0x14150FD00` (record, kind): 0 to 5 the takers' kinds, 6 joining the attack. 77, 88, 99 as in the picture. The ground of a number: `0x1409156D0`, label and limit at `0x142629E60`: `abilityNumberBg_0` up to 74, `_1` to 84, `_2` to 94, `_3` above |
 | hexagon | `0x141513120` (record, corner, 0) |
 | condition | squad man `+0x88`: 0 the best, 4 the worst; the menu turns it round (`0x141FC05A0`) |
 | cards, hurt, came on or went off | squad man `+0x00`, `+0x01`; `+0x18`; `+0x120` |
@@ -275,4 +275,4 @@ men, places, takers, captain and presets were those of the running match. No con
 
 Fields: `src/pes/match_frame.hpp`. `kNotKnown` or a rating of 0: draw nothing there.
 
-**OPEN:** what the pages themselves refuse (a keeper as corner taker); the colours' limits of the duty ratings; saving and loading a plan (Data Management).
+**OPEN:** what the pages themselves refuse (a keeper as corner taker); saving and loading a plan (Data Management).
