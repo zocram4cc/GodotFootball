@@ -39,22 +39,6 @@ std::string SceneFpkdPath(int id) {
   return "Asset/model/bg/" + folder + "/#Win/" + folder + ".fpkd";
 }
 
-// The .fox2 payload of an .fpkd: the member whose path ends ".fox2".
-std::optional<std::span<const uint8_t>> Fox2In(const FpkArchive& fpkd,
-                                               std::span<const uint8_t> blob,
-                                               std::string* error) {
-  for (const auto& e : fpkd.entries)
-    if (e.path.size() > 5 && e.path.compare(e.path.size() - 5, 5, ".fox2") == 0) {
-      if (e.offset + e.size > blob.size()) {
-        *error = "fox2 member out of bounds";
-        return std::nullopt;
-      }
-      return std::span<const uint8_t>(blob.data() + e.offset, e.size);
-    }
-  *error = "no .fox2 member";
-  return std::nullopt;
-}
-
 // The model's TransformEntity: scale (WideVec3), rotation (Quat), translation
 // (WideVec3). A missing or unresolvable transform is the Fox identity — PES
 // leaves unrotated models exactly that way.
@@ -98,7 +82,7 @@ bool AddSource(const PesVfs& vfs, const std::string& fpkdPath,
   auto fpkd = FpkArchive::Parse(*fpkdBlob, error);
   if (!fpkd) return false;
   if (fpkd->entries.empty()) return true;  // 48-byte empty override
-  auto fox2 = Fox2In(*fpkd, *fpkdBlob, error);
+  auto fox2 = fpkd->Fox2Member(*fpkdBlob, error);
   if (!fox2) {
     *error = fpkdPath + ": " + *error;
     return false;
