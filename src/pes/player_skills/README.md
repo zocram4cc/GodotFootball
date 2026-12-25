@@ -6,6 +6,7 @@ becomes a skill anybody can have, in the same word, on bits PES leaves unused (4
 | skill | from | what it does |
 |---|---|---|
 | All Out | Usain Bolt | without a task at the ball he may run at his top pace; PES holds everybody else to 93 % of it, and to less when he is tired |
+| Sweeper Keeper | Manuel Neuer | a goalkeeper stands up to 42 m out where others end at 15 to 20; comes for a ball if he is there first at all, without the lead others want; and with 3 s to spare he keeps the ball in play where others clear it up to 3.9 s |
 
 PES's own man keeps what he has: each rule asks "his number, or the skill". With no list given nothing is changed at all.
 
@@ -30,7 +31,9 @@ The file belongs beside the EDIT save, which is not touched: PES has no field fo
 
 So they count from the next match PES loads. A match that already stands, from a saved state, keeps the men it has.
 
-What a skill does stands where the rule is: All Out in [running](../running/README.md).
+What a skill does stands where the rule is: All Out in [running](../running/README.md); coming out in
+[keeper_rush](../keeper_rush/README.md). The other rules of the Sweeper Keeper are still PES's own functions: while one of them runs for a man with the
+skill, PES sees Neuer's number for him (`As` in `pes_adapter.cpp`). Neuer's special motion (`0x14074D000`) is not part of the skill.
 
 A new skill: a bit in `Skill`, a name in `skills.cpp`, and the question `Has(...)` beside the player's number in the rule.
 

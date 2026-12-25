@@ -1,20 +1,30 @@
-// Where PES makes a man's row of the squad out of the save or the database: his abilities, his skills, his styles. Everything here knows PES's calling
-// convention and addresses; nothing else in this directory does.
+// Where the skills of ours meet PES: they go in where PES makes a man's row of the squad out of the save or the database, and some of them work by PES's
+// own rule for a single player. Everything here knows PES's calling convention and addresses; nothing else in this directory does.
 #include <utility>
 
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "give.hpp"
+#include "on_the_pitch.hpp"
 
 // The seven parts PES makes a row of. INF, which part does what: the skills are 0x141FEA250, the playing styles 0x141FE9F40.
 #define PES_ROW_PARTS(X) X(141FE9BA0) X(141FEA170) X(141FEA000) X(141FEA250) X(141FE9F40) X(141FE9E50) X(141FE9D00)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_ROW_PARTS(DECLARE)
 #undef DECLARE
+// The four functions a goalkeeper goes by that ask whether he is M. Neuer, as PES has them.
+#define PES_KEEPER_RULES(X) X(1409DF7D0) X(1409E0390) X(140585020) X(142104C90)
+#define DECLARE_PES_OWN(va) void pes_generated_##va(PesState& s);
+PES_KEEPER_RULES(DECLARE_PES_OWN)
+#undef DECLARE_PES_OWN
+void pes_fn_140A489D0(PesState& s);
+void pes_fn_140A3AF90(PesState& s);
 
 namespace {
 
 using namespace pes::player_skills;
+using pes::carrier::Main;
+using pes::carrier::SideOf;
 using pes::At;
 using pes::Call;
 
@@ -41,8 +51,45 @@ void MakeRow(PesState& s) {
   if (const auto has = g_list.of_player.find(PlayerOfRow(row)); has != g_list.of_player.end()) At<uint64_t>(row + kRowSkills) |= has->second;
 }
 
+// --- Skills that work by PES's rule for one player
+
+constexpr uint32_t kNeuer = 33185;
+constexpr uint64_t kSquadManNumber = 0x118;                       // of a man of the squad: the number PES compares (0x140A62D90)
+
+// RE-SHIM: while `rule` runs, PES takes the player for the one it made the rule for. Exact as long as the rule asks for nobody else's number: each of
+// those used here holds one such question (docs/re/pes-re-special-players-decode.md, 7).
+void As(uint32_t whom, uint32_t player, PesState& s, void (*rule)(PesState&)) {
+  const PesState asked = s;
+  const uint64_t squad = Call<uint64_t>(s, pes_fn_140A489D0, Main(), SideOf(player));
+  uint32_t& number = At<uint32_t>(Call<uint64_t>(s, pes_fn_140A3AF90, squad, player) + kSquadManNumber);
+  s = asked;
+  const uint32_t his_own = std::exchange(number, whom);
+  rule(s);
+  number = his_own;
+}
+
+void KeeperRule(PesState& s, uint64_t him, void (*rule)(PesState&)) {
+  constexpr uint64_t kPlayer = 0x04;
+  const uint32_t player = At<uint32_t>(him + kPlayer);
+  const PesState asked = s;
+  const bool has_it = HasOnThePitch(s, player, Skill::kSweeperKeeper);
+  s = asked;
+  if (has_it) As(kNeuer, player, s, rule);
+  else rule(s);
+}
+// How far out he stands, in two functions; clearing the ball; staying out afterwards.
+void StandsOut(PesState& s) { KeeperRule(s, s.gpr[R8], pes_generated_1409DF7D0); }
+void StandsOutFarther(PesState& s) { KeeperRule(s, s.gpr[R8], pes_generated_1409E0390); }
+void Clears(PesState& s) { KeeperRule(s, s.gpr[RCX], pes_generated_140585020); }
+void StaysOut(PesState& s) { KeeperRule(s, s.gpr[RDX], pes_generated_142104C90); }
+
 }  // namespace
 
 void pes::player_skills::HandOut(SkillList list) { g_list = std::move(list); }
 
 PES_REPLACE(141FE9B00, MakeRow, {s.gpr[RDX], kRowBytes})
+// Not PES_REPLACE: these are PES's own functions, with a question before them.
+void pes_fn_1409DF7D0(PesState& s) { StandsOut(s); }
+void pes_fn_1409E0390(PesState& s) { StandsOutFarther(s); }
+void pes_fn_140585020(PesState& s) { Clears(s); }
+void pes_fn_142104C90(PesState& s) { StaysOut(s); }

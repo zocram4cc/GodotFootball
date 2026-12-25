@@ -6,6 +6,7 @@
 #include "../defence_match.hpp"
 #include "../keeper_memory.hpp"
 #include "../pes_replace.hpp"
+#include "../player_skills/on_the_pitch.hpp"
 #include "rush.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                              \
@@ -280,7 +281,6 @@ class KeepersRush : Match {
   // He is late, but the ball is too near to the goal, or it is he.
   bool MustGoAnyhow(const Race& race, const Vec3& ball) {
     const auto& n = kPes.at_the_ball;
-    constexpr int kThePlayer = 0x81A1;  // one man in PES's database comes out where nobody else does
     const float fps = FpsAsFloat(), aside = std::abs(ball.z), later = fps * float(already_) * n.already_seconds_near + race.rivals_time;
     if (FieldAt(kFieldGoalAreaLine) - n.goal_area_adds < std::abs(ball.x) && aside < FieldAt(kFieldGoalAreaHalfWidth) && fps * n.must_come_seconds < later) return true;
     if (!At<uint8_t>(TeamOf(side_) + kTeamMayComeOut)) return false;
@@ -288,7 +288,12 @@ class KeepersRush : Match {
         FieldAt(kFieldHalfLength) + n.on_target_adds < std::abs(BallIn(int(race.rivals_time)).x))
       return true;
     if (race.my_time * n.must_come_factor < fps * float(already_) * n.already_seconds_sooner + race.rivals_time) return true;
-    return Call<int>(s_, pes_fn_140A62D90, teams_, me_, 0) == kThePlayer && later > race.my_time;
+    return later > race.my_time && IsSweeperKeeper();
+  }
+  // PES has it for one man, by his number.
+  bool IsSweeperKeeper() {
+    constexpr int kNeuer = 33185;
+    return Call<int>(s_, pes_fn_140A62D90, teams_, me_, 0) == kNeuer || pes::player_skills::HasOnThePitch(s_, me_, pes::player_skills::Skill::kSweeperKeeper);
   }
 
   bool IsAboutToShoot(uint32_t rival) {
