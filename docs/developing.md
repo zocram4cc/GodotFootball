@@ -20,6 +20,7 @@ picture you claim) are in [AGENTS.md](../AGENTS.md).
 | capturing a running PES | `tools/dev/rendezvous/` |
 
 How PES itself does something: [re/README.md](re/README.md). What was built here and what it left open: [ports/README.md](ports/README.md).
+How smoothly it runs, how that is measured and what is open: [render/pes-render-Smoothness.md](render/pes-render-Smoothness.md).
 
 ## Replace a translated PES function with your own
 
