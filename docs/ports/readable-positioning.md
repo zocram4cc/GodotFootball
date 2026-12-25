@@ -36,6 +36,10 @@ Runs into depth and overlaps are chosen elsewhere (`0x140525530`, `0x140602060`;
 `src/pes/team_shape.hpp` holds the memory these steps share. PES works on a copy of the team: the lines read from the team itself are those of the last frame, those
 read from the copy are the new ones.
 
+## Proof of the whole
+
+Besides each module's own proof: one whole match (757 against 721, seed 7, 39,270 frames, 0:1) is the same with these functions and with PES's, byte for byte.
+
 ## The next step
 
 `0x140681FF0` and what it still calls: about 22 KB of machine code, the pieces listed above in the order they run. Start with the small ones (`0x1406850E0`, `0x1406853F0`,
