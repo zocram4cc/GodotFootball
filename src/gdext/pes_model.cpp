@@ -42,12 +42,18 @@ constexpr const char* GOAL_NET_PICTURE = "Asset/model/bg/common/goal/sourceimage
 constexpr const char* GLOSS_ROLE = "SpecularMap_Tex_LIN";
 constexpr const char* PITCH_SHADER = "res://shaders/pes_pitch.gdshader";
 constexpr const char* GGX_DECAL_SHADER = "res://shaders/pes_ggx_decal.gdshader";
+constexpr const char* GLASS_SHADER = "res://shaders/pes_glass.gdshader";
+constexpr const char *GLOW_SHADER = "res://shaders/pes_glow_blend.gdshader", *ADDED_GLOW_SHADER = "res://shaders/pes_glow_add.gdshader";
 constexpr const char* BLIN_DECAL_SHADER = "res://shaders/pes_blin_decal.gdshader";
 constexpr const char* TEXANIM_SHADER = "res://shaders/pes_texanim.gdshader";
 constexpr const char* TEXANIM_TECHNIQUE = "fox3DDF_GGX_TexAnim_NC";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
 constexpr const char* PRESET_PARAM = "MatParamIndex_0";
 constexpr int NO_FACE = 0;  // static models have no face folder to fall back on
+
+bool EndsWith(std::string_view s, std::string_view tail) {
+  return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
+}
 
 // Fox technique -> shader. ConstantSRGB is unlit; "_Solid" is the opaque
 // variant. fox3DDC_GGX and fox3DDC_Blin are Deferred_Decal techniques (the
@@ -60,15 +66,15 @@ const char* ShaderFor(const std::string& technique) {
   if (technique == "fox3DFW_ConstantSRGB_NDR_Solid" || technique == "fox3DFW_Constant_NDR") return CONSTANT_SHADER;
   if (technique == "fox3DDC_GGX") return GGX_DECAL_SHADER;
   if (technique == "fox3DDC_Blin") return BLIN_DECAL_SHADER;
-  if (technique == "pes3DDC_Puddle_GGX") return "res://shaders/pes_puddle.gdshader";
+  if (technique == "pes3DDC_Puddle_GGX" || technique == "pes3DDC_Puddle") return "res://shaders/pes_puddle.gdshader";
+  if (technique.starts_with("pes3DDC_Adjust")) return EndsWith(technique, "_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER;
+  if (technique.starts_with("pes3DFW_Glass2") || technique.starts_with("pes3DFW_Glass3")) return GLASS_SHADER;
+  if (technique == "fox3DFW_ConstantSRGB" || technique == "fox3DFW_Constant") return GLOW_SHADER;
+  if (technique == "fox3DFW_Lambert") return "res://shaders/pes_lambert.gdshader";
   if (technique == "fox3DFW_ConstantSRGB_NDR" || technique == "fox3DFW_Constant_NDR") return CONSTANT_BLEND_SHADER;
   if (technique == TEXANIM_TECHNIQUE) return TEXANIM_SHADER;
   if (technique.rfind("fox3DD", 0) == 0) return BLIN_SHADER;
   return nullptr;
-}
-
-bool EndsWith(std::string_view s, std::string_view tail) {
-  return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
 }
 
 // A baked-cloth mesh: each vertex's joint goes into UV2.x for the shader, and the bounds take in the whole motion.
@@ -114,6 +120,7 @@ class StaticBuild {
         mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_BLEND_SHADER));
     }
     if (shaderPath == GOAL_NET_SHADER) PaintNet(mat);
+    if (shaderPath == GLASS_SHADER) mat->set_shader_parameter("normal_by_uv2", EndsWith(fm.technique, "_NrmUV"));
     return mat;
   }
 
@@ -220,9 +227,11 @@ Ref<ShaderMaterial> ForMesh(const Ref<ShaderMaterial>& mat, const pes::FmdlMater
     whole->set_shader_parameter("alpha_tested", false);
     return whole;
   }
-  if (!(mesh.alphaFlags & pes::FmdlMesh::TWO_SIDED) || fm.technique.rfind("fox3DFW_Constant", 0) != 0) return mat;
+  const bool two_sided = mesh.alphaFlags & pes::FmdlMesh::TWO_SIDED, added = mesh.Adds() && ShaderFor(fm.technique) == GLOW_SHADER;
+  if (fm.technique.starts_with("fox3DD") || !(two_sided || added)) return mat;
   Ref<ShaderMaterial> copy = mat->duplicate();
-  copy->set_shader_parameter("two_sided", true);
+  if (two_sided) copy->set_shader_parameter("two_sided", true);
+  if (added) copy->set_shader(ResourceLoader::get_singleton()->load(ADDED_GLOW_SHADER));
   return copy;
 }
 
