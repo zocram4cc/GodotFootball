@@ -24,7 +24,7 @@ return-use summariser, `vcls.py` vtable-slot → RTTI class, `live*.py` read-onl
 | `+0x28 + 4·(3·(11·plan+slot)+f)` | i32, slot<11, f<3 | `FUN_1408c51b0` (default 0xc) | registered role per slot per formation phase f; `FUN_1408c51f0` maps role 0..12 → class 0..9 |
 | `+0x1b4` / `+0x268 + 2·(3·(10·plan+i)+f)` | u16, i<10 | `FUN_1408c5130` / `FUN_1408c5170` | outfield formation coordinates (x / y) per phase |
 | `+0x31c + 12·(3·(11·plan+slot)+f)` | 12-byte rec | `FUN_1408c50e0` | per-slot per-phase record |
-| `+0x844 + 4·(11·plan+slot)` | i32 | `FUN_1408c50a0` (default 0xff) | per-plan slot → player |
+| `+0x844 + 4·(11·plan+slot)` | i32 | `FUN_1408c50a0` (default 0xff) | whom the man in this slot marks: the opponent's slot, 255 nobody ([CoachMode 9](../ports/pes-port-CoachMode.md)) |
 | `+0xef8 + 0x1c0·plan + 0x70·i` | 0x70-byte rec, i<4 | `FUN_1408c6430(S,i,plan)` (byte +0x30 read by checksum 0x142160a60) | **instruction records** (4 per plan) |
 | `+0x143c + 4·k` | i32, k≤5 | `FUN_1408c5080` | 6 designated players (default 10; INF(med), O8) |
 | `+0x1454 + 4·k` | i32, k<3 | `FUN_1408c5060` | designated set-piece takers (setpiece §11.6) |
