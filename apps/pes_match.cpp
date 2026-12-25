@@ -24,6 +24,8 @@
 #include <sys/personality.h>
 #include <unistd.h>
 
+#include <xmmintrin.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -627,6 +629,7 @@ void Tolower(PesState& s) { s.gpr[RAX] = uint32_t(Char(s) >= 'A' && Char(s) <= '
 void Isspace(PesState& s) { s.gpr[RAX] = Char(s) == ' ' || (Char(s) >= '\t' && Char(s) <= '\r') ? 0x8 : 0; }
 void Strchr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strchr(Text(s.gpr[RCX]), int(uint32_t(s.gpr[RDX])))); }
 void Strrchr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strrchr(Text(s.gpr[RCX]), int(uint32_t(s.gpr[RDX])))); }
+void Memchr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::memchr(Text(s.gpr[RCX]), int(s.gpr[RDX]), s.gpr[8])); }
 void Strstr(PesState& s) { s.gpr[RAX] = reinterpret_cast<uint64_t>(std::strstr(Text(s.gpr[RCX]), Text(s.gpr[RDX]))); }
 void StrtokS(PesState& s) {  // (text or null, delimiters, where it goes on): strtok_r
   s.gpr[RAX] = reinterpret_cast<uint64_t>(::strtok_r(reinterpret_cast<char*>(s.gpr[RCX]), Text(s.gpr[RDX]), reinterpret_cast<char**>(s.gpr[8])));
@@ -634,14 +637,38 @@ void StrtokS(PesState& s) {  // (text or null, delimiters, where it goes on): st
 void Swap16(PesState& s) { s.gpr[RAX] = __builtin_bswap16(uint16_t(s.gpr[RCX])); }
 void Swap32(PesState& s) { s.gpr[RAX] = __builtin_bswap32(uint32_t(s.gpr[RCX])); }
 void Swap64(PesState& s) { s.gpr[RAX] = __builtin_bswap64(s.gpr[RCX]); }
+#ifdef PES_EMULATE  // the solver of a stadium's light takes the time it needs, for a statistic
+constexpr uint64_t kCounterRate = 10000000;  // Windows' own on today's machines: 10 MHz
+void CounterRate(PesState& s) { std::memcpy(reinterpret_cast<void*>(s.gpr[RCX]), &kCounterRate, sizeof kCounterRate), s.gpr[RAX] = 1; }
+void Counter(PesState& s) {
+  timespec now;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  const uint64_t ticks = uint64_t(now.tv_sec) * kCounterRate + uint64_t(now.tv_nsec) / (1000000000 / kCounterRate);
+  std::memcpy(reinterpret_cast<void*>(s.gpr[RCX]), &ticks, sizeof ticks), s.gpr[RAX] = 1;
+}
+// _controlfp(new, mask) for what the solver asks of it: numbers too small for a normal exponent count as zero, and back.
+void ControlFloats(PesState& s) {
+  constexpr uint32_t kSmallMask = 0x3000000, kSmallAsZero = 0x1000000, kBoth = 0x8040;  // MXCSR's "flush to zero" and "denormals are zero"
+  const uint32_t before = _mm_getcsr(), wanted = uint32_t(s.gpr[RCX]), mask = uint32_t(s.gpr[RDX]);
+  if (mask & kSmallMask) _mm_setcsr((wanted & kSmallMask) == kSmallAsZero ? before | kBoth : before & ~kBoth);
+  s.gpr[RAX] = (before & kBoth) == kBoth ? kSmallAsZero : 0;
+}
+void Finite(PesState& s) {
+  double v;
+  std::memcpy(&v, s.xmm[0], sizeof v), s.gpr[RAX] = std::isfinite(v);
+}
+#endif
 constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
+#ifdef PES_EMULATE
+    {0x14252F428, CounterRate}, {0x14252F430, Counter}, {0x1425301D0, Finite}, {0x142530350, ControlFloats},
+#endif
     {0x142530708, Swap16}, {0x142530700, Swap32}, {0x142530710, Swap64},  // the big-endian menu movies
     {0x142530118, Malloc}, {0x142530148, Calloc}, {0x142530110, Realloc}, {0x142530120, AlignedMalloc}, {0x142530108, FreeBlock},
     {0x142530128, FreeBlock}, {0x142530268, Fmod}, {0x142530190, Single<std::round>}, {0x1425301B0, Single<std::log10>},
     {0x142530258, Single<std::exp>}, {0x1425302C0, Real<std::log10>}, {0x1425302C8, Real<std::exp>}, {0x1425302E8, Real<std::log>},
     {0x1425302B8, Real<std::sin>}, {0x1425302D8, Real<std::cos>}, {0x1425302A0, Real<std::tan>}, {0x1425300A0, Strtol}, {0x142530098, Strtoul},
     {0x14252FC90, NoSuchThing},
-    {0x1425305C0, Tolower}, {0x142530628, Isspace}, {0x14252FD60, Strchr}, {0x14252FD58, Strrchr}, {0x14252FDA8, Strstr}, {0x142530670, StrtokS}, {0x15B9606C0, StrtokS},
+    {0x1425305C0, Tolower}, {0x142530628, Isspace}, {0x14252FD60, Strchr}, {0x14252FD58, Strrchr}, {0x14252FDA8, Strstr}, {0x14252FDC8, Memchr}, {0x142530670, StrtokS}, {0x15B9606C0, StrtokS},
     {0x142530070, Atol},   {0x142530090, Strtod},   {0x15B960100, Strtod},     {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
     {0x142530198, Fmodf},  {0x1425301E0, Pow},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
     {0x1425305B0, Isdigit}, {0x1425305B8, Isalpha}, {0x142530608, Iscntrl},
