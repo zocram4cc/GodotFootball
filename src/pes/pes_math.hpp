@@ -3,6 +3,7 @@
 #pragma once
 #include <cmath>
 
+#include "angles.hpp"
 #include "ball_flight/pes_memory.hpp"
 #include "pes_call.hpp"
 
@@ -65,5 +66,19 @@ inline float Bearing(const ball_flight::Vec3& from, const ball_flight::Vec3& to)
 
 // Always summed in this order.
 inline float Length(const ball_flight::Vec3& v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
+inline float LengthOnTheGround(const ball_flight::Vec3& v) { return std::sqrt(v.x * v.x + v.z * v.z); }
+
+// 0x1405B02F0: of length 1; no way at all stays none.
+inline ball_flight::Vec3 Direction(const ball_flight::Vec3& way) {
+  const float length = Length(way);
+  return length == 0 ? way : ball_flight::Vec3{way.x / length, way.y / length, way.z / length};
+}
+// So far on the ground in that direction.
+inline ball_flight::Vec3 Along(float bearing, float length) { return {Sine(bearing) * length, 0, Cosine(bearing) * length}; }
+// 0x1404BCAD0: turned about the upright, to greater bearings for a positive angle.
+inline ball_flight::Vec3 Turned(const ball_flight::Vec3& way, float degrees) {
+  const float by = Wrapped(degrees), cosine = Cosine(by), sine = Sine(by);
+  return {sine * way.z + cosine * way.x, way.y, cosine * way.z - sine * way.x};
+}
 
 }  // namespace pes
