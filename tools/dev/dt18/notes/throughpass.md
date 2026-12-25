@@ -2,26 +2,46 @@
 
 **What it governs.** The through ball: how fast it may still be when the runner meets it, how flat it leaves, how far the lofted one
 climbs to clear a defender, and which man the human's button finds. Where the ball is played to, and how far in front of the
-runner, is almost wholly decided by numbers in the exe.
+runner, is decided by numbers in the exe **within a window that you set**: `searchLengthMin` to `searchLengthMax`.
 
 **The strongest knobs**
 
-1. `basePassGetSpeed` with `adjustPassGetSpeed`: how fast a ground through ball may still roll at the runner.
-2. `basePassGetSpeedFly` with `adjustPassGetSpeedFly`: the same for the lofted one.
-3. `adjustRatePassGetFrame`: how long the game believes a man needs to reach a point, and so how far ahead of him the ball is played.
-4. `angleYMax`: how much a long ground through ball lifts.
-5. `searchAngleWidth[]`: how strictly the human's stick is obeyed.
+1. `searchLengthMax` and `searchLengthMax_fly`: how far into space, measured from the runner, a ball may be played at most.
+2. `basePassGetSpeed` with `adjustPassGetSpeed`: how fast a ground through ball may still roll at the runner.
+3. `basePassGetSpeedFly` with `adjustPassGetSpeedFly`: the same for the lofted one.
+4. `adjustRatePassGetFrame`: how long the game believes a man needs to reach a point, and so how far ahead of him the ball is played.
+5. `angleYMax`: how much a long ground through ball lifts.
+6. `searchAngleWidth[]`: how strictly the human's stick is obeyed.
 
 **Traps**
 
-- This is the object with the most empty names: 77 of 97 fields (lists counted once) have no reader we could find. Among them everything called
-  `passget...` (the meeting point), `targetDist*`, `moveContinueFrame*`, `gageAdjust*`, `allowAngleWidth`, `angleRate*`, `maxPassTargetDist`,
-  `wallTarget*` and `minFlyDistFromTarget`. The pointer to the object was followed into the very solver these names belong to
-  (`140647D00` keeps it, eight functions behind it were searched): that code asks for `stickTest1` and `adjustRatePassGetFrame` only.
+- This is the object with the most empty names: 70 of 97 fields (lists counted once) have no reader we could find. Among them everything called
+  `passget...` (the meeting point), `targetDist*`, `moveContinueFrame*`, `gageAdjust*`, `angleRate*`, `maxPassTargetDist` and `wallTarget*`.
+- `searchLengthMax` looks like the range of the search for a man. It is the reach of the **place** ahead of him.
+- The first version of this page said that `searchLength*`, `allowAngleWidth[]`, `stickTest3`, `passFrameMargin` and `minFlyDistFromTarget` have no reader. That was wrong: a match with nonsense in them
+  became another match after 17 seconds, and that led to a fault in the search, now mended (README).
 - `basePassGetSpeed` alone does not give the speed. For the computer it is always base **plus** adjust; for a human adjust grows with
   the gauge.
 - That speed is an upper limit at the meeting point, not the speed of the pass.
 - `searchMaxDist*` does not limit how far away a man may be. It is the length the gauge can point to in one check of the target.
+
+## Where to
+
+Seen in code, `140653FC0`. For the runner the game works out the shortest and the longest way from him to the point where the ball is to meet him. Both come from the exe: his speed, his place against the last line, the room to the side.
+
+```
+shortest = max(exe's value, searchLengthMin)                     lofted ball that would drop closer than minFlyDistFromTarget to a man in the line: raised
+longest  = min(exe's value, searchLengthMax   on the ground,  searchLengthMax_fly   in the air)
+```
+
+Then twelve directions are tried between the two (`140651430`). A point counts only if the runner is there first, by at least `passFrameMargin` seconds.
+
+In words: a low `searchLengthMax` plays the ball nearer to the runner's feet, a high one lets it be sent far behind the defence. It cannot make the ball longer than the exe wants, only shorter.
+
+```
+human:   the ball goes to the direction the solver liked best;  stickTest3 on: if the runner stands well to the side of the goal's direction, a neighbouring
+         direction closer to the stick wins, within allowAngleWidth[assist level] degrees of it                                       14064A690
+```
 
 ## Speed
 
@@ -63,6 +83,14 @@ time = ((way - reach) / speed + time until free) * adjustRatePassGetFrame       
 In words: the time a man needs is his distance through his speed, plus the moment he needs to finish what he is doing; the field
 stretches or shortens it all.
 
+## For the patch
+
+| field | now | instead |
+|---|---|---|
+| `searchLengthMax` 24, `..._fly` 28 | A through ball is played at most 24 (28) m ahead of the runner; stock 32 (36). Fewer balls that run on to the keeper, fewer for fast men into wide space. | |
+| `allowAngleWidth[]` 12 / 24 / 120 | A little less help for human players than stock. | |
+| `passFrameMargin` 0.0117 | One step of advantage is enough instead of two. | Values are rounded to steps: 0.01 to 0.027 is one, below that none. |
+
 ## Fields
 
 @fields
@@ -80,6 +108,13 @@ useSinCurveAngleY | live | | On: the angle rises fast at first. Off: evenly.
 injectionAngleMax | live | deg | Steepest lofted through ball. Lower: it is cut out more, or not steep enough to drop behind the line. The exe starts at 20, so lower values than that act as 20.
 ### Meeting point
 adjustRatePassGetFrame | live | factor | Stretches every man's time to the ball. Higher: the pass is played later and further into space. As it holds for both sides, it does not simply favour the runner.
+searchLengthMin | live | m | Shortest way from the runner to the ball. Higher: never to his feet. 77 for a test made another match at once.
+searchLengthMax_fly | live | m | Longest, lofted ball.
+searchLengthMax | live | m | Longest, ground ball. Lower: nearer to his feet, less behind the line.
+passFrameMargin | live | s | How much sooner than a defender the runner must be there (which side it favours is inferred). Lower: riskier balls. It counts whole steps of 1/54 s.
+minFlyDistFromTarget | live | m | Lofted ball: least way past the crossing of the runner's way and the ball's.
+allowAngleWidth[] | live | degrees | By assist level: how far from the stick a direction may be and still win. Higher: more help, less obedience.
+stickTest3 | live | switch | Human only: see above.
 stickTest1 | live | | On: the direction of the runner's point is pulled to the human's stick. Off: the solver's own direction. The computer never uses it.
 ### Whom it looks for
 searchMinDist | live | m | Nearest man for a ground through ball (`1405C8070`); also the length that a zero gauge points to in the check below.
@@ -96,7 +131,6 @@ adjustFlyPassFrame | dead | | No reader found.
 adjustFrame* | dead | | No reader found.
 adjustMoveSpeedMax | dead | | No reader found.
 adjustPassSpeedMax | dead | | No reader found.
-allowAngleWidth[] | dead | | No reader found.
 angleAddValue | dead | | No reader found.
 angleRate* | dead | | No reader found.
 angleWidthMin | dead | | No reader found.
@@ -114,13 +148,9 @@ gage* | dead | | No reader found.
 manual* | dead | | No reader found.
 marginFrame_* | dead | | No reader found.
 *PassTargetDist | dead | | No reader found.
-minFlyDistFromTarget | dead | | No reader found.
 moveContinueFrame* | dead | | No reader found.
-passFrameMargin | dead | | No reader found.
 passPointDistMin | dead | | No reader found.
 passget* | dead | | No reader found. The meeting point of runner and ball is worked out with numbers in the exe.
-searchLength* | dead | | No reader found.
-stickTest3 | dead | | No reader found.
 targetDist* | dead | | No reader found.
 wallTarget* | dead | | No reader found.
 @end

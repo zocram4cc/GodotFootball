@@ -9,7 +9,7 @@ value, the installed value and the line from these pages.
 
 ## Progress
 
-1968 fields in all (families counted once); 1379 explained on 55 pages: 667 live, 160 read without effect, 552 without a reader; **589 not explained yet**.
+1968 fields in all (families counted once); 1379 explained on 55 pages: 674 live, 160 read without effect, 545 without a reader; **589 not explained yet**.
 
 Lists count as one field (`normalShootGageMax[0..5]`). "With a reader" is the result of the search alone (see below). A field counts as explained only when the calculation at its
 readers has been read; an object without a page is not explained, whatever the search found.
@@ -84,7 +84,7 @@ readers has been read; an object without a page is not explained, whatever the s
 | shoot | 22 (52 values) | 20 | 20 | 0 | 2 | 0 | [shoot](shoot.md) | [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
 | sliding | 5 | 3 | 3 | 0 | 2 | 0 | [sliding](sliding.md) | [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | tackle | 40 | 27 | 27 | 0 | 13 | 0 | [tackle](tackle.md) | [pes-ai-map](../re/pes-ai-map.md), [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [duels-fouls](../re/pes-re-duels-fouls.md) |
-| throughpass | 97 (118 values) | 20 | 20 | 0 | 77 | 0 | [throughpass](throughpass.md) |  |
+| throughpass | 97 (118 values) | 27 | 27 | 0 | 70 | 0 | [throughpass](throughpass.md) |  |
 | trap | 120 | 96 | 80 | 16 | 24 | 0 | [trap](trap.md) | [pes-ai-map](../re/pes-ai-map.md), [foundation-areas](../re/pes-re-foundation-areas.md), [header-contact-live](../re/pes-re-header-contact-live.md), [matchlogic](../re/pes-re-matchlogic.md) |
 
 ### constant_positionCK.bin
@@ -195,6 +195,7 @@ all the same, and then from a folder whose fields hold nonsense (`tools/dev/dt18
 | nonsense in | outcome |
 |---|---|
 | the reader-less fields of `shoot`, `trap`, `grounderpass`, `flypass`, and 38 objects nobody seemed to ask for, the position tables among them | the same match but for the men's places at the beginning of each penalty of the shoot-out: the `positionPK` tables. That is how the third way in was found |
+| 410 more reader-less fields, of 25 objects | **another match from picture 1,057 on.** Halving the list led to one field, `throughpass.searchLengthMin`, and from there to a fault in the search: functions with a very large stack lost their arguments. Mended; ten fields of `throughpass` got readers, no other object changed |
 | `shoot.normalShootGageMax` 70, as a control | another match from picture 5,064 on, 1:0 instead of 0:0 |
 
 What this cannot show: a table that is used only at loading, in the menus or in a case that did not come up in that match. `injury.o` needs a match with an injury, which is still to be played.
