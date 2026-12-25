@@ -180,19 +180,26 @@ void PesHud::set_dots(const String& movie, const PackedVector2Array& places, con
   s->ball = ball;
 }
 
-void PesHud::DrawImage(const RID& item, const Transform2D& at, const Loaded& from, const std::string& image, const Color& colour) const {
+const pes::afp::Region* PesHud::FindRegion(const Loaded& from, const std::string& image, const Loaded** holder) const {
   std::string name = image;
   std::replace(name.begin(), name.end(), '_', '-');
-  const Loaded* holder = &from;
+  *holder = &from;
   auto region = from.data.regions.find(name);
-  for (size_t i = 0; region == holder->data.regions.end(); ++i) {
-    if (i == shared_.size()) return;
-    holder = shared_[i];
-    region = holder->data.regions.find(name);
+  for (size_t i = 0; region == (*holder)->data.regions.end(); ++i) {
+    if (i == shared_.size()) return nullptr;
+    *holder = shared_[i];
+    region = (*holder)->data.regions.find(name);
   }
-  const auto& r = region->second;
+  return &region->second;
+}
+
+void PesHud::DrawImage(const RID& item, const Transform2D& at, const Loaded& from, const std::string& image, const Color& colour) const {
+  const Loaded* holder;
+  const pes::afp::Region* const region = FindRegion(from, image, &holder);
+  if (!region) return;
+  const auto& r = *region;
   const Rect2i cut(r.left, r.top, r.right - r.left, r.bottom - r.top);
-  const auto [own, first] = holder->cuts.try_emplace(name);
+  const auto [own, first] = holder->cuts.try_emplace(image);
   if (const Ref<Image>& sheet = holder->sheets[size_t(r.sheet)]; first && sheet.is_valid() && cut.has_area()) {
     // Cut out, not drawn from the sheet: a filtered edge would take in the neighbour on the sheet.
     const Ref<Image> image = sheet->get_region(cut);

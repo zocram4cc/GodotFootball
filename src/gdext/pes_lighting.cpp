@@ -41,7 +41,7 @@ Transform3D Placement(const pes::Transform& t) {
   return Transform3D(b, ToGd(t.translation));
 }
 // Spot axis: the rig's spots shine along local −Y (report §4.2); Godot's SpotLight3D shines along −Z, so its −Z is first laid on −Y and the
-// rig's turn follows. (The floodlights then point at the pitch.)
+// rig's turn follows. (The menus' lamps then point at the man's chest, and the floodlights at the pitch.)
 Basis SpotBasis(const Quaternion& q) { return Basis(q) * Basis(Vector3(1, 0, 0), -1.57079632679f); }
 
 bool GroupOn(const std::vector<std::string>& chain, const std::vector<std::string>& on) {
@@ -74,8 +74,10 @@ PackedFloat32Array PostParams(const pes::LightSettings& s, const pes::PluginSett
   p.resize(kPostParamFloats);
   p[0] = float(s.gameKeyValue);
   p[1] = float(s.gameExposureCompensation);
-  p[2] = float(s.gameMinExposure);
-  p[3] = float(s.gameMaxExposure);
+  // A rig that lets the exposure go nowhere (the menus') has it at its compensation; INF: that lights the men as PES's own picture of the menu.
+  const bool fixed = s.gameMinExposure == s.gameMaxExposure;
+  p[2] = float(fixed ? s.gameExposureCompensation : s.gameMinExposure);
+  p[3] = float(fixed ? s.gameExposureCompensation : s.gameMaxExposure);
   p[4] = float(plugin.tonemapSpeed);
   // The adaptation step gain 1 − 0.98^(60·dt), dt = 1/60 per rendered frame.
   p[5] = float(1.0 - std::pow(kAdaptDecayBase, kAdaptRatePerSecond * kAdaptDtSeconds));
@@ -121,7 +123,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   const pes::Vec3 toSun = pes::KeyLightToDirection(rig->atmosphere, useHour, useMinute);
   const pes::Vec3 lightDir = {-toSun.x, -toSun.y, -toSun.z};
   const double fade = pes::SunHorizonFade(lightDir);
-  const bool sunOn = s.sunLightMode != pes::LightSettings::SUN_DISABLE && fade > 0;
+  const bool sunOn = rig->outdoors && s.sunLightMode != pes::LightSettings::SUN_DISABLE && fade > 0;
   const std::optional<pes::AtshTable> atsh = pes::LoadAtsh(library->vfs(), stadium_id, rain, &err);
   const pes::Vec3 sunColour =
       pes::SunColour(s, atsh ? &*atsh : nullptr, rain, useHour, useMinute);
@@ -154,7 +156,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   moon->set("light_intensity_lux", float(s.moonLux));
   moon->set_color(Color(rig->atmosphere.moonColor.x, rig->atmosphere.moonColor.y,
                         rig->atmosphere.moonColor.z));
-  moon->set_visible(!sunOn);
+  moon->set_visible(rig->outdoors && !sunOn);
   add_child(moon);
 
   // Floodlights (§4.2): physical lumens, temperature, ranges, cone and
@@ -177,7 +179,15 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
       node = omni;
     }
     node->set_name(String(l.name.c_str()));
-    node->set("light_intensity_lumens", float(l.lumen * l.powerScale));
+    float lumens = float(l.lumen * l.powerScale);
+    if (l.spot && !rig->outdoors) {
+      // INF, by PES's picture of its match menu: its lamps fall off with the square of the distance and spread their lumens over their cone, where Godot
+      // takes them over pi. ponytail: the floodlights keep the reading above, since the shader that says how PES does it is not read.
+      constexpr float kPi = 3.14159265f;
+      node->set("spot_attenuation", 2.0f);
+      lumens *= 1 / (2 * (1 - std::cos(float(l.umbraAngle) / 2 * kPi / 180)));
+    }
+    node->set("light_intensity_lumens", lumens);
     node->set_color(Color(float(l.color.x), float(l.color.y), float(l.color.z)));
     node->set_temperature(float(l.temperature));
     node->set_param(Light3D::PARAM_SPECULAR, l.hasSpecular ? 1.0f : 0.0f);

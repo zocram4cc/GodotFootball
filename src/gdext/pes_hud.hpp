@@ -74,6 +74,8 @@ class PesHud : public RefCounted {
   };
   const Loaded* Load(const String& path);
   Screen* Find(const String& movie);
+  // Where a film's picture lies: on its own container's sheets or on the shared ones.
+  const pes::afp::Region* FindRegion(const Loaded& from, const std::string& image, const Loaded** holder) const;
   void DrawImage(const RID& item, const Transform2D& at, const Loaded& from, const std::string& image, const Color& colour) const;
   void DrawText(const RID& item, const Transform2D& at, const Size2& box, const Text& text, const Color& colour) const;
 
