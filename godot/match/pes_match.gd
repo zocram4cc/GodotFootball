@@ -452,12 +452,13 @@ func _build_stadium() -> void:
 		ground.mesh = plane
 		add_child(ground)
 		return
-	if args.has("stadium-light"):
-		var folder: String = args["stadium-light"]
-		builder.light_stadium(stadium, FileAccess.get_file_as_bytes(folder.path_join("out_irr.bin")), FileAccess.get_file_as_bytes(folder.path_join("out_dir.bin")))
-		var probes: Array = ["grid", "r", "g", "b"].map(func(part: String) -> PackedByteArray: return FileAccess.get_file_as_bytes(folder.path_join("probe_%s.bin" % part)))
-		builder.light_probes(2.0, probes[0], probes[1], probes[2], probes[3])
 	add_child(stadium)
+	builder.light_stadium(stadium, PackedByteArray())
+	if builder.has_own_light(stadium):
+		var light: Node = preload("res://match/pes_stadium_light.gd").new()
+		stadium.add_child(light)
+		light.start(stadium, stadium_id, int(args.get("time-zone", 0)) != 0, int(args.get("season", 0)), int(args.get("weather", 0)),
+				[_program(), args["pes-state"], _image(), args["pes21-root"]])
 
 # One PES face per GF slot, in folder order: real/<team><NN>.
 # ponytail: squad order and shirt numbers are not read yet (PES team/squad db).

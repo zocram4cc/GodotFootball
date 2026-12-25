@@ -1,0 +1,27 @@
+extends Node
+## The light of a stadium that brings precomputed light: PES's own solver works it out once for each stadium, time of day, season and weather
+## (pes_match --stadium-light), beside the running match, and the result is kept for the next time. Until it is there the open sky lights the stands.
+
+const FOLDER := "user://stadium_light"
+const LOOK_EVERY_S := 0.5
+
+var _path: String
+var _stadium: Node3D
+
+## `program` is pes_match's file and its first three arguments: state, image, PES folder.
+func start(stadium: Node3D, stadium_id: int, night: bool, season: int, weather: int, program: PackedStringArray) -> void:
+	_stadium = stadium
+	# ponytail: a stadium pack that changes under the same number keeps its old light; delete the folder then
+	_path = FOLDER.path_join("st%03d_%s_%d_%s.light" % [stadium_id, "night" if night else "day", season, "wet" if weather != 0 else "fine"])
+	if _show():
+		return
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	OS.create_process(program[0], program.slice(1) + PackedStringArray(["--stadium-light", ProjectSettings.globalize_path(_path),
+			"--stadium", str(stadium_id), "--night", str(int(night)), "--weather", str(weather), "--light-season", str(season)]))
+	var timer := Timer.new()
+	add_child(timer)
+	timer.timeout.connect(func() -> void: if _show(): timer.queue_free())
+	timer.start(LOOK_EVERY_S)
+
+func _show() -> bool:
+	return FileAccess.file_exists(_path) and PesModelBuilder.new().light_stadium(_stadium, FileAccess.get_file_as_bytes(_path))
