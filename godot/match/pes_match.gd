@@ -438,7 +438,7 @@ func _build_official(i: int) -> Node3D:
 
 # Kit, looks, number and name as PES's match holds them.
 func _build_player(i: int) -> Node3D:
-	var kit := int(args.get("home-kit" if i < SIDE else "away-kit", pes_match.man_kit(i)))
+	var kit := pes_match.man_kit(i)
 	var team := _ids[i] / TEAM_ID_FACTOR
 	var number := pes_match.man_number(i)
 	var print_name := pes_match.man_name(i)

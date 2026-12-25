@@ -109,9 +109,10 @@ func _stand(man: Man, side: int, on_strips: bool) -> void:
 
 func _process(delta: float) -> void:
 	for man: Man in _stages.values():
-		if man.body and man.pose.length_seconds() > 0.0 and man.viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+		if man.body and man.viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
 			man.clock += delta
-			man.pose.apply(man.body.get_node("Skeleton"), fmod(man.clock, man.pose.length_seconds()), false)
+			var length := man.pose.length_seconds()  # 0 for the strips page's, which are still
+			man.pose.apply(man.body.get_node("Skeleton"), fmod(man.clock, length) if length > 0.0 else 0.0, false)
 
 func clear() -> void:
 	for man: Man in _stages.values():
