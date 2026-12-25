@@ -24,6 +24,7 @@ const FOLLOW_OFFSET := Vector3(4.0, 2.2, 6.0)  # inspection camera, metres from 
 const FOLLOW_TARGET_HEIGHT_M := 1.0
 const DEFAULT_PROGRAM := "res://../build/apps/pes_match"
 const TEAM_ID_FACTOR := 100
+const FIRST_PACK_FACE := 70000  # PES's own players lie below; a pack's teams start at 701, their men at 70101
 const PLAYERS := 22  # then the referee and his two assistants
 const REFEREE := 22
 const SIDE := 11
@@ -49,6 +50,7 @@ var _stadium_parts: Array[Node3D] = []  # stadium, pitch, crowd: hidden while a 
 var _stadium_for: Array = []  # what they were built from: _surroundings()
 var _scene_objects := preload("res://match/pes_scene_objects.gd").new()
 var _ids := PackedInt32Array()
+var _own_faces: Array[int] = []  # PES's own players, looked up when first needed
 var _dressed: Array[Array] = []  # what each man was built from: _dress()
 var _hud: PesMatchHud
 var _next: Object  # the list for the next match; null without the install's teams
@@ -415,10 +417,14 @@ func _build_player(i: int) -> Node3D:
 	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, _ids[i], number, print_name, keeper)
 	if body == null:
 		# ponytail: no face pack, neither his own nor the one his record names: PES makes this face from his edit data (Montage), which has
-		# no builder yet (docs/ports/pes-port-ManDetails.md 3); a team mate's stands in for it.
-		var mates := _team_faces(team)
-		if not mates.is_empty():
-			body = PesCharacterBuilder.new().build_player(library, team, kit, mates[i % mates.size()], number, print_name, keeper)
+		# no builder yet (docs/ports/pes-port-ManDetails.md 3); a team mate's stands in for it, else one of PES's own players'.
+		var faces := _faces(str(team))
+		if faces.is_empty():  # nobody in his team has one
+			if _own_faces.is_empty():
+				_own_faces = _faces("").filter(func(id: int) -> bool: return id < FIRST_PACK_FACE)
+			faces = _own_faces
+		if not faces.is_empty():
+			body = PesCharacterBuilder.new().build_player(library, team, kit, faces[i % faces.size()], number, print_name, keeper)
 	return body
 
 func _set_fixed_camera() -> void:
@@ -465,13 +471,13 @@ func _build_stadium() -> void:
 
 # One PES face per GF slot, in folder order: real/<team><NN>.
 # ponytail: squad order and shirt numbers are not read yet (PES team/squad db).
-func _team_faces(team: int) -> Array[int]:
+# The players' numbers beginning like this that the install has a face pack for.
+func _faces(number: String) -> Array[int]:
 	var faces: Array[int] = []
-	var prefix := FACE_DIR + str(team)
-	for path: String in library.list(prefix):
-		var id := int(path.trim_prefix(FACE_DIR).get_slice("/", 0))
-		if path.ends_with("/face.fpk") and not faces.has(id):
-			faces.append(id)
+	for path: String in library.list(FACE_DIR + number):
+		var folder := path.trim_prefix(FACE_DIR).get_slice("/", 0)  # the officials' are "referee018"
+		if path.ends_with("/face.fpk") and folder.is_valid_int() and not faces.has(int(folder)):
+			faces.append(int(folder))
 	faces.sort()
 	return faces
 
