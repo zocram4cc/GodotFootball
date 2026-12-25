@@ -490,6 +490,7 @@ Ref<ArrayMesh> Build::MakeMesh(const pes::FmdlMesh& mesh, const std::vector<int>
   for (int64_t i = 0; i < n; ++i) {
     // Merge influences that resolve to the same rig joint, strongest first.
     std::vector<std::pair<int, float>> inf;
+    float authored = 0;  // PES takes the weights as they stand: a sum of 0.4 draws the vertex at 0.4 of the size, from the man's place on the ground
     if (size_t(i) < mesh.joints.size() && size_t(i) < mesh.weights.size()) {
       const float w[MAX_INFLUENCES] = {mesh.weights[i].x, mesh.weights[i].y, mesh.weights[i].z, mesh.weights[i].w};
       for (int k = 0; k < MAX_INFLUENCES; ++k) {
@@ -497,6 +498,7 @@ Ref<ArrayMesh> Build::MakeMesh(const pes::FmdlMesh& mesh, const std::vector<int>
         if (w[k] <= 0 || local >= int(mesh.boneGroup.size())) continue;
         const int bone = mesh.boneGroup[local];
         const int joint = bone < int(jointOfBone.size()) ? jointOfBone[bone] : -1;
+        authored += w[k];
         if (joint < 0) continue;
         auto hit = std::find_if(inf.begin(), inf.end(), [&](const auto& p) { return p.first == joint; });
         if (hit != inf.end()) hit->second += w[k];
@@ -505,6 +507,7 @@ Ref<ArrayMesh> Build::MakeMesh(const pes::FmdlMesh& mesh, const std::vector<int>
     }
     if (inf.empty()) {
       inf.emplace_back(0, 1.0f);  // the body joint
+      if (authored <= 0) authored = 1;
       ++*unbound;
     }
     std::sort(inf.begin(), inf.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
@@ -513,7 +516,7 @@ Ref<ArrayMesh> Build::MakeMesh(const pes::FmdlMesh& mesh, const std::vector<int>
     for (int k = 0; k < MAX_INFLUENCES; ++k) {
       const bool has = k < int(inf.size());
       bones.set(i * MAX_INFLUENCES + k, has ? inf[k].first : 0);
-      weights.set(i * MAX_INFLUENCES + k, has ? inf[k].second / total : 0.0f);
+      weights.set(i * MAX_INFLUENCES + k, has ? inf[k].second * authored / total : 0.0f);
     }
   }
   Array arrays = FmdlSurfaceArrays(mesh);

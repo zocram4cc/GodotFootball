@@ -12,6 +12,7 @@
 #include <string>
 
 #include "pes_match_addresses.hpp"
+#include "pes_match_builds.hpp"
 #include "pes_match_coach.hpp"
 #include "pes_match_debug.hpp"
 #include "pes_match_files.hpp"
@@ -192,6 +193,7 @@ void SendFrame(int number, float frame_ms) {
   }
   if (replay) ReadReplay(replay, frame);
   else ReadPlay(frame);
+  ReadBuilds(frame);
   ReadPeople(frame, frame.people);
   ReadCamera(frame.camera);
   Write(frame);
