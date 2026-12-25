@@ -1,27 +1,13 @@
-extends CanvasLayer
+extends "res://match/hud/pes_menu_page.gd"
 ## PES's menus before a match, from its own films (PesMenu), pictures, texts and sounds: the two teams, then the match menu with strips, stadium and
 ## match settings. docs/re/pes-re-prematch-menu.md. What there is to choose, and the order that comes of it: pes_match_choice.gd.
-## Keys: arrows, Enter, Escape or Backspace; Page Up and Down in a list; R: a random entry. The mouse points and clicks, the wheel turns lists and
-## choices, the right button returns.
+## Keys beside the common ones: Page Up and Down in a list; R: a random entry. The wheel turns lists and choices.
 
 signal chosen(order: String)  # for PesMatch.order
 signal left  # without a choice
-signal sounded(cue: String)   # one of PES's menu sounds
 
 const Choice := preload("res://match/hud/pes_match_choice.gd")
 const Models := preload("res://match/hud/pes_menu_models.gd")
-const LAYER := 95  # above the match's curtain
-const STAGE := Vector2(1920, 1080)
-const FILM_HZ := 60.0
-const PES := 0        # PES's numbers of its fonts
-const MATCH_BOLD := 21
-const ICONS := -1     # PesHud's for the coloured pictures among the letters
-const FONTS := {PES: "common/menu/font/pes_fnt.bin", MATCH_BOLD: "common/menu/font/matchBold_fnt.bin", ICONS: "common/menu/font/ext_fnt.bin"}
-const FOLDER := "common/menu/%s.bin"
-const TEXTURES: PackedStringArray = ["system/cmnTexture", "system/cmnTexturePes", "system/cmnPlate", "system/systemBgAnime_0_tex"]
-const PLATES := "system/cmnPlate"
-const PARTS := "system/cmnPartsPrimitive"
-const COMPOSITE := "system/cmnPartsComposite"
 const MATCH_BACKGROUND := "system/systemBg_tex/systemBgMlFavoritePlayers"  # INF: the one PES's pictures of the match menu show
 const EMBLEM := "common/render/symbol/emblemLc/emb_%04d_ll.png"
 const CREST := "common/render/symbol/flag/e_%06d_r_ll.png"
@@ -31,17 +17,6 @@ const BALL_RANDOM := "common/render/thumbnail/ball/ball_randam.dds"
 const STADIUM_PICTURE := "common/render/thumbnail/stadium/st%03d.dds"
 const STADIUM_HOME := "common/render/thumbnail/stadium/st_home.dds"
 const STADIUM_RANDOM := "common/render/thumbnail/stadium/st_random.dds"
-const LEFT := 0
-const CENTRE := 1
-const RIGHT := 2
-
-# PES's colour table (0x1434C08D0, r g b a) and which of it the menus take; INF: read off its pictures, which these match.
-const COLOURS := 0x1434C08D0
-const COLOUR_COUNT := 0x50
-const DARK := 0x00
-const WHITE := 0x01
-const CHOSEN := 0x4A
-
 const TEXT_SIDES: Array[int] = [0x2BC01CC, 0x2BC01CD]
 const TEXT_STRIPS := 0x12C0213
 const TEXT_STADIUM := 0x12C0214
@@ -50,16 +25,9 @@ const TEXT_SETTINGS := 0x12C0217
 const TEXT_KEEPER := 0x650001
 const TEXT_LINES: Array[int] = [0x65001F, 0x650011, 0x650003]  # FW, MF, DF
 const TEXT_OK := 0x6C0019
-const TEXT_CONFIRM := 0x6C0023
-const TEXT_RETURN := 0x6C0029
 const TEXT_RANDOM := 0x6C003A
-const PAD_CONFIRM := "\uE001"
-const PAD_RETURN := "\uE000"
 const PAD_RANDOM := "\uE002"
 
-const SOUND_MOVE := "SE_SYS_CURSOR"
-const SOUND_CONFIRM := "SE_SYS_DECIDE"
-const SOUND_RETURN := "SE_SYS_CANCEL"
 const SOUND_KICK_OFF := "SE_DECIDE_KICKOFF"
 
 const SIDES: Array[String] = ["home", "away"]
@@ -85,50 +53,32 @@ const STRIP_ICONS: Array[String] = ["icon_home", "icon_away"]
 const STADIUM_ICONS: Array[String] = ["icon_stadium", "icon_time", "icon_weather", "icon_grassLength", "icon_pitchCondition"]
 const SETTING_ICONS: Array[String] = ["icon_matchLevel", "icon_matchTime", "icon_ExtraTime", "icon_PK", "icon_numSubs", "icon_conditionHome", "icon_conditionAway",
 		"icon_injury", "icon_ball"]
-const SELECTOR_WIDENED := Vector2(257, 0)  # cmnSelector is 400 wide, its place in a row 657
 const HELP_WIDTH := 1350.0  # the help box without its margins
 const HELP_TEXT_MOVED := Vector2(-7.1, 0)  # cmnHelpBox is stretched from 1142 to 1422, its text's margin of 36 is not
 const WEATHER_PICTURE := "general/matchMenuStadium_tex/matchMenuStadium_%s"
 const WEATHERS: Array[String] = ["random", "sun", "cloud", "rain", "snow"]  # down the picture (0x140ABA5D0)
 
-var _lists := PesMatchLists.new()
 var _choice := Choice.new()
-var _menu := PesMenu.new()
 var _models := Models.new()
-var _canvas := Node2D.new()
-var _colours: Array[Color] = []
 var _page := Page.TEAMS
-var _frames := 0.0
 var _turning: Array[int] = [0, 0]  # frames until a list stands still again
 var _step: Array[int] = [Step.LEAGUE, Step.LEAGUE]
 var _league: Array[int] = [0, 0]  # which of the choice's leagues
 var _at: Array[int] = [0, 0]      # which entry of the list is open
 var _side := 0                    # whose list the keys turn
 var _row := {Page.MATCH: KICK_OFF, Page.STRIPS: 0, Page.STADIUM: 0, Page.SETTINGS: 0}  # the row or button the keys are on
-var _footer: Array[Array] = []    # from, to (stage), what a click there does
 var _in_teams := true
 var _over_a_match := false        # it can be left without a choice
 
 ## program: what `pes_match STATE IMAGE --menu` prints.
 func setup(library: PesLibrary, program: String) -> Error:
-	layer = LAYER
-	var err := _lists.open(library)
+	var err := _open_films(library)
 	if err != OK:
 		return err
 	_choice.setup(_lists, program)
 	if _choice.leagues.is_empty():
 		return ERR_DOES_NOT_EXIST
-	for word: int in _lists.words(COLOURS, COLOUR_COUNT):
-		_colours.append(Color8(word & 0xFF, word >> 8 & 0xFF, word >> 16 & 0xFF, word >> 24 & 0xFF))
-	_menu.open(library)
-	for number: int in FONTS:
-		if err == OK:
-			err = _menu.add_font(number, FONTS[number])
-	for textures in TEXTURES:
-		if err == OK:
-			err = _menu.add_textures(FOLDER % textures)
-	if err == OK:
-		err = _menu.add_film("background", FOLDER % "system/systemBgAnime", "systemBgAnime")
+	err = _menu.add_film("background", FOLDER % "system/systemBgAnime", "systemBgAnime")
 	if err != OK:
 		return err
 	_menu.play("background", "bg_wait")
@@ -147,11 +97,9 @@ func setup(library: PesLibrary, program: String) -> Error:
 	black.set_anchors_preset(Control.PRESET_FULL_RECT)
 	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(black)
-	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	add_child(_canvas)
+	move_child(black, 0)
 	add_child(_models)
 	_models.setup(library, _lists)
-	visible = false
 	return OK
 
 ## Opens on these two teams (0: the first there is). over_a_match: Return on the first page closes it.
@@ -167,29 +115,20 @@ func open(home: int, away: int, over_a_match := false) -> void:
 	_menu.play("footer", "frameInProceed")
 	visible = true
 
+func team_name(number: int) -> String:
+	return _choice.teams.get(number, {}).get("name", "")
+
 func close() -> void:
 	visible = false
 	_models.clear()
 
-func _process(delta: float) -> void:
-	if not visible:
-		return
-	_frames = minf(_frames + delta * FILM_HZ, FILM_HZ)
-	while _frames >= 1.0:
-		_frames -= 1.0
-		_menu.advance(1)
-		for side in 2:
-			if _turning[side] > 0:
-				_turning[side] -= 1
-				if _turning[side] == 0:
-					_menu.play(SIDES[side], "scroll_stop")
+func _tick() -> void:
+	for side in 2:
+		if _turning[side] > 0:
+			_turning[side] -= 1
+			if _turning[side] == 0:
+				_menu.play(SIDES[side], "scroll_stop")
 	_show_models()
-	_menu.draw_menu(_canvas.get_canvas_item(), _stage())
-
-func _stage() -> Transform2D:
-	var window := _canvas.get_viewport_rect().size
-	var scale := minf(window.x / STAGE.x, window.y / STAGE.y)
-	return Transform2D(0.0, Vector2(scale, scale), 0.0, (window - STAGE * scale) / 2.0)
 
 func _turn_to(page: Page, back: bool) -> void:
 	_menu.turn_film(FILMS[_page], "returnOut" if back else "frameOut")
@@ -213,67 +152,6 @@ func _enter_page() -> void:
 	if _page == Page.TEAMS:
 		entries.append([PAD_RANDOM, TEXT_RANDOM, _pick_random])
 	_fill_footer(entries)
-
-# One line of the pad's buttons and what they do; PES places each by its width.
-func _fill_footer(entries: Array) -> void:
-	_footer.clear()
-	var line := ""
-	var from := _menu.box_of("footer", "text", "button_0").position.x
-	for entry: Array in entries:
-		var start := from + _menu.text_width(line, PES, 1.0)
-		line += "%s %s" % [entry[0], _lists.text(entry[1])]
-		_footer.append([start, from + _menu.text_width(line, PES, 1.0), entry[2]])
-		line += "  "
-	_menu.set_text("footer", "text", line, LEFT, 1.0, PES, "button_0", _colours[WHITE])
-
-# --- parts
-
-func _add_headline(film: String, text: String) -> void:
-	_menu.add_film_in(film, "headline", "", film + "/headline", FOLDER % PARTS, "cmnHeadline", true)
-	_menu.set_text(film + "/headline", "title", text, CENTRE, 1.0, MATCH_BOLD, "", _colours[WHITE])
-
-func _add_plate(film: String, clip: String, plate: String, in_clip := "") -> String:
-	var name := "/".join([film, in_clip, clip])
-	_menu.add_film_in(film, clip, in_clip, name, FOLDER % PLATES, plate, true)
-	return name
-
-func _add_arrows(film: String, in_clip: String) -> void:
-	for i in 2:
-		var arrow := "%s/%s/arrow_%d" % [film, in_clip, i]
-		_menu.add_film_in(film, "arrow_%d" % i, in_clip, arrow, FOLDER % PARTS, "cmnArrowH", false)
-		_menu.play(arrow, "flip_left" if i == 0 else "flip_right")
-		_menu.play(arrow, "cursorOver")
-
-# The rows of a page: a plate each, by turns of two shades, a picture, and a selector.
-func _add_rows(film: String, icons: Array[String], selectors := true) -> void:
-	for i in icons.size():
-		var row := "choice_%d" % i
-		_menu.play(_add_plate(film, "plate", "cmnPlateChoiceArea", row), "color_%d" % (i % 2))
-		_menu.play(film, icons[i], row)
-		if selectors:
-			var selector := "%s/%s/selector" % [film, row]
-			_menu.add_film_in(film, "selector", row, selector, FOLDER % PARTS, "cmnSelector", false)
-			_menu.move_clip(selector, "arrow_1", SELECTOR_WIDENED)
-			_add_arrows(selector, "")
-		else:
-			_add_arrows(film, row)
-
-func _fill_rows(film: String, rows: Array[Dictionary], at: int) -> void:
-	for i in rows.size():
-		var row := "choice_%d" % i
-		var on := i == at
-		var label := "cursorOver" if on else "cursorOut"
-		_menu.play(film, label, row)
-		_menu.play("%s/%s/plate" % [film, row], label)
-		_menu.play("%s/%s/selector" % [film, row], label)
-		_menu.set_text(film, "text", rows[i]["label"], LEFT, 1.0, PES, row, _colours[CHOSEN if on else DARK])
-		if not rows[i]["options"].is_empty():
-			_menu.set_text(film, "selector", rows[i]["options"][rows[i]["at"]].get("text", ""), CENTRE, 1.0, PES, row, _colours[CHOSEN if on else DARK])
-
-func _set_count(film: String, clip: String, at: int, of: int) -> void:
-	_menu.set_text(film, "number_current", str(at + 1), RIGHT, 1.0, MATCH_BOLD, clip, _colours[WHITE])
-	_menu.set_text(film, "slash", "/", CENTRE, 1.0, MATCH_BOLD, clip, _colours[WHITE])
-	_menu.set_text(film, "number_all", str(of), LEFT, 1.0, MATCH_BOLD, clip, _colours[WHITE])
 
 # --- the two teams
 
@@ -539,38 +417,6 @@ func _show_models() -> void:
 
 # --- keys and mouse
 
-func _input(event: InputEvent) -> void:
-	if not visible:
-		return
-	if event is InputEventKey and event.pressed:
-		if _press(event.physical_keycode if event.physical_keycode else event.keycode, event.echo):
-			get_viewport().set_input_as_handled()
-	elif event is InputEventMouseMotion:
-		_point(_stage().affine_inverse() * event.position)
-	elif event is InputEventMouseButton and event.pressed:
-		_click(event.button_index, _stage().affine_inverse() * event.position)
-		get_viewport().set_input_as_handled()
-
-func _press(key: Key, held: bool) -> bool:
-	match key:
-		KEY_UP: _move(0, -1)
-		KEY_DOWN: _move(0, 1)
-		KEY_LEFT: _move(-1, 0)
-		KEY_RIGHT: _move(1, 0)
-		KEY_PAGEUP: _move(0, -PAGE)
-		KEY_PAGEDOWN: _move(0, PAGE)
-		KEY_ENTER, KEY_KP_ENTER:
-			if not held:
-				_confirm()
-		KEY_ESCAPE, KEY_BACKSPACE:
-			if not held:
-				_return()
-		KEY_R:
-			_pick_random()
-		_:
-			return false
-	return true
-
 func _move(across: int, down: int) -> void:
 	match _page:
 		Page.TEAMS:
@@ -642,27 +488,26 @@ func _row_under(at: Vector2) -> int:
 			return i
 	return -1
 
-func _click(button: MouseButton, at: Vector2) -> void:
-	match button:
-		MOUSE_BUTTON_RIGHT: _return()
-		MOUSE_BUTTON_WHEEL_UP: _turn_wheel(-1)
-		MOUSE_BUTTON_WHEEL_DOWN: _turn_wheel(1)
-		MOUSE_BUTTON_LEFT:
-			if _menu.box_of("footer", "text", "button_0").has_point(at):
-				for entry in _footer:
-					if at.x >= entry[0] and at.x < entry[1]:
-						entry[2].call()
-						return
-			elif _page == Page.TEAMS:
-				_click_list(at)
-			elif _row_under(at) >= 0:
-				_go_to_row(_row_under(at))
-				if _page == Page.MATCH:
-					_confirm()
-				elif at.x >= STAGE.x / 2.0:  # the choices' half: before their middle the one before
-					var values := _menu.box_of(FILMS[_page], "arrow_0", "choice_%d" % _row[_page]).merge(_menu.box_of(FILMS[_page], "arrow_1", "choice_%d" % _row[_page])) \
-							if _page == Page.STRIPS else _menu.box_of(FILMS[_page], "selector", "choice_%d" % _row[_page])
-					_change_choice(-1 if at.x < values.get_center().x else 1)
+func _press_other(key: Key) -> bool:
+	match key:
+		KEY_PAGEUP: _move(0, -PAGE)
+		KEY_PAGEDOWN: _move(0, PAGE)
+		KEY_R: _pick_random()
+		_: return false
+	return true
+
+func _click_at(at: Vector2) -> void:
+	if _page == Page.TEAMS:
+		_click_list(at)
+	elif _row_under(at) >= 0:
+		_go_to_row(_row_under(at))
+		if _page == Page.MATCH:
+			_confirm()
+		elif at.x >= STAGE.x / 2.0:  # the choices' half: before their middle the one before
+			var clip := "choice_%d" % _row[_page]
+			var values := _menu.box_of(FILMS[_page], "arrow_0", clip).merge(_menu.box_of(FILMS[_page], "arrow_1", clip)) \
+					if _page == Page.STRIPS else _menu.box_of(FILMS[_page], "selector", clip)
+			_change_choice(-1 if at.x < values.get_center().x else 1)
 
 func _turn_wheel(by: int) -> void:
 	if _page == Page.TEAMS:

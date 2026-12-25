@@ -20,6 +20,27 @@ struct MatchMan {
   float rotation[kMatchJoints][4] = {};
 };
 
+// What PES's screens at a pause, at half-time and after the match say of it (match_report.hpp), out of PES's own record.
+enum class Count { kShots, kShotsOnTarget, kFouls, kOffsides, kCorners, kFreeKicks, kPasses, kPassesDone, kCrosses, kInterceptions, kTackles, kSaves, kAll };
+enum class MatchEventKind : uint8_t { kGoal, kCard, kChange };
+struct MatchEvent {
+  MatchEventKind kind{};
+  uint8_t side = 0;             // whose: 0 home, 1 away
+  uint8_t period = 0;           // 0 and 1 the halves, 2 and 3 extra time's
+  uint8_t minute = 0, added = 0;  // as PES shows it: 45 and 2 for "45+2'"
+  uint8_t own_goal = 0, red = 0;
+  char name[48] = {};           // who scored, was booked or came off, UTF-8
+  char other[48] = {};          // who set the goal up or came on; empty for none
+};
+inline constexpr int kMatchEvents = 48;
+struct MatchReport {
+  uint8_t possession[2] = {};  // percent
+  uint8_t shoot_out = 0, shoot_out_goals[2] = {};
+  uint8_t events = 0;
+  uint16_t count[2][int(Count::kAll)] = {};
+  MatchEvent event[kMatchEvents];  // as they came
+};
+
 // What PES's in-match HUD shows (docs/ports/pes-port-MatchHud.md): its own record, read after each frame. Times are in 1/60 s of play.
 struct MatchHud {
   uint32_t licence = 0;  // whose scoreboard: 0 PES's own, 1 UCL, 2 England, 3 France, 4 Italy, 5 Spain, 6 Brazil, 7 and 8 EURO
@@ -194,10 +215,12 @@ struct MatchFrame {
   MatchHands hands;
   MatchPopups popups;
   MatchCoach coach[2];  // home, away
+  MatchReport report;
   MatchObjects objects;
   MatchDebug debug;
   uint32_t stadium = 0;  // where PES plays the match: its scenes' cameras stand on this stadium's stands
   uint32_t night = 0, weather = 0, season = 0;  // 1: by floodlight; 0 fine, 1 rain, 2 snow; 0 summer, 1 winter
+  uint32_t at_break = 0;  // 1: a period is over, and PES's menu waits for the order "continue"
   uint32_t over = 0;     // 1: the match and its replays are over, and PES waits in its menu after a match to be left (the order "leave")
   uint32_t ball_id = 0;  // the ball's number in Ball.bin; 0xFFFF: no match has one yet
   float ball_rotation[4] = {0, 0, 0, 1};  // x, y, z, w: how PES draws the ball turned (0x141EBE030's third argument)

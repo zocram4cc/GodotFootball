@@ -58,6 +58,9 @@ var _dressed: Array[Array] = []  # what each man was built from: _dress()
 var _hud: PesMatchHud
 var _menu: Object  # PES's menus before a match; null when they cannot be shown
 var _in_menu := false  # PES's match stands still meanwhile
+var _report := preload("res://match/hud/pes_match_report.gd").new()  # PES's screens at a break and after the match
+var _break_answered := false  # PES takes some frames to go on
+var _order := ""  # of the menus; none when the match came from the command line, which nobody need watch
 var _curtain := CanvasLayer.new()  # black until the first match stands
 var _loading := false  # PES loads the ordered match and sends no pictures; the scene does not wait for one
 var _old_gone := true  # the match before it has left PES's frames
@@ -118,6 +121,11 @@ func _ready() -> void:
 	add_child(ball)
 	_build_ball()
 	_add_hud()
+	add_child(_report)
+	if _report.setup(library, pes_match, _team, _menu.team_name if _menu else str) != OK:
+		push_error("PES's screens for a break did not load")
+	_report.sounded.connect(_sound.menu_sound)
+	_report.chosen.connect(_leave_report)
 	var overlay := preload("res://match/hud/pes_debug_overlay.gd").new()
 	add_child(overlay)
 	overlay.setup(pes_match, args.has("debug"))
@@ -160,6 +168,7 @@ func _add_menu() -> int:
 
 # "match HOME AWAY NAME VALUE ...": should the program stop, it starts over with these.
 func _take_order(order: String) -> void:
+	_order = order
 	var words := order.split(" ")
 	args["home"] = words[1]
 	args["away"] = words[2]
@@ -168,6 +177,7 @@ func _take_order(order: String) -> void:
 
 func _play_next(order: String) -> void:
 	_take_order(order)
+	pes_match.order("breaks wait")
 	pes_match.order(order)
 	_loading = true
 	_old_gone = false
@@ -182,7 +192,16 @@ func _run_match(on: bool) -> void:
 
 func _open_menu() -> void:
 	_run_match(false)
-	_menu.open(_team(0), _team(SIDE), not pes_match.over())
+	_menu.open(_team(0), _team(1), not pes_match.over())
+
+func _leave_report(what: int) -> void:
+	_report.close()
+	match what:
+		_report.What.GO_ON:
+			pes_match.order("continue")
+			_break_answered = true
+		_report.What.REMATCH: _play_next(_order if _order else "match %d %d" % [_team(0), _team(1)])
+		_: _open_menu()
 
 func _leave_menu() -> void:
 	_run_match(true)
@@ -197,15 +216,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif key.physical_keycode == KEY_F2 and _menu and not _in_menu and not _loading:
 		_open_menu()
 
-func _team(man: int) -> int:
-	return pes_match.man_id(man) / TEAM_ID_FACTOR
+func _team(side: int) -> int:
+	return pes_match.man_id(side * SIDE) / TEAM_ID_FACTOR
 
 # The stadium, its boards and the crowd follow the match PES plays: where, whose home, in which colours.
 func _surroundings() -> Array:
-	return [_stadium_id(), pes_match.night(), pes_match.weather(), pes_match.season(), _team(0), _team(SIDE), _crowd_colours()]
+	return [_stadium_id(), pes_match.night(), pes_match.weather(), pes_match.season(), _team(0), _team(1), _crowd_colours()]
 
 func _build_surroundings() -> void:
-	if _team(0) == 0 or _team(SIDE) == 0:  # no match, or PES still sets its men up
+	if _team(0) == 0 or _team(1) == 0:  # no match, or PES still sets its men up
 		_old_gone = true
 		return
 	if not _old_gone or _surroundings() == _stadium_for:
@@ -213,7 +232,7 @@ func _build_surroundings() -> void:
 	_stadium_for = _surroundings()
 	_curtain.visible = false
 	args["home-team"] = _team(0)
-	args["away-team"] = _team(SIDE)
+	args["away-team"] = _team(1)
 	_loading = false
 	for part in _stadium_parts:
 		remove_child(part)
@@ -262,6 +281,8 @@ func _start_match() -> bool:
 		if args.has(option):
 			options.append_array(["--" + option, str(args[option])])
 	if pes_match.start(library, _program(), args["pes-state"], _image(), options) == OK:
+		if _order:
+			pes_match.order("breaks wait")
 		return true
 	push_error("PES's match did not start")
 	return false
@@ -287,9 +308,13 @@ func _process(delta: float) -> void:
 				_play_next("match %s %s" % [next[1], next[2]])
 		_accumulator -= TICK_S
 		_audience_cues(_sound.logic_frame())
-	if pes_match.over() and _menu and not _loading:
-		_open_menu()
-		return
+	var waits: bool = (pes_match.at_break() or pes_match.over()) and not _loading
+	_break_answered = _break_answered and waits
+	if waits != (_report.visible or _break_answered):
+		if waits:
+			_report.open(_report.Kind.RESULT if pes_match.over() else _report.Kind.BREAK)
+		else:
+			_report.close()
 	_build_surroundings()
 	_build_ball()
 	_show_frame(_accumulator / TICK_S)
