@@ -45,6 +45,9 @@ I touched it before the last event, not long ago      wait * 2
 trap refused while   now - time of the last event < wait
 ```
 
+In words: after every touch by somebody else a man has to let a short time pass before he may take the ball; who touched it and how
+choose the time, and good ball winners get up to a tenth of a second off.
+
 The `0.1`, the exponent and the `* 3` are in the exe. So Ball Winning 99 saves a tenth of a second and Ball Winning 80 already
 half of it. When the ball belongs to an opponent, `1409F9600` (see `defenseTrap`) and `140971450` refuse on their own grounds
 first: he shields it, he is about to touch it, the angle between us is wrong. No value here overrules that.
@@ -63,6 +66,9 @@ angle error  = +- (5, or 10 for a ball in the air) + up to 10 (15) more when the
 bounce       = energy of the ball against the body, less with higher q, partly turned upwards
 speed error  = random * (1 - q) * ...
 ```
+
+In words: the better his control, the closer the ball goes to where he wants it. A hard ball turns away and jumps up more, a ball in
+the air more still, and with the wrong foot he counts as a poorer man.
 
 The 5, 10, 15, 20 and the shape of the bounce are in the exe. `offsetPos` is where he *wants* the ball, `ballControlRate` how
 close he gets.
@@ -197,7 +203,7 @@ touch and how he wants to move after it.
 | field | type, unit | in file | in memory | state | read by | what it does |
 |---|---|---|---|---|---|---|
 | `hitAfterCancel.hitAfterCancelFrameLimit` | u32, 60ths | +0x224 | +0x114 | live | `140798390` | Latest moment after the touch at which a trap gives way to the next action. |
-| `hitAfterCancel.frameRange` | u32, 60ths | +0x220 | +0x110 | live | `140798390` | Extra wait for poor control: `wait = own end of the motion + frameRange * (1 - q)`, `q = clamp((Ball Control - min) / (max - min))`, never past the limit above. Higher: the gap between good and poor men in quickness after the touch grows. |
+| `hitAfterCancel.frameRange` | u32, 60ths | +0x220 | +0x110 | live | `140798390` | Extra wait for poor control: `wait = own end of the motion + frameRange * (1 - q)`, `q = clamp((Ball Control - min) / (max - min))`, never past the limit above. In words: the poorer his control, the longer he is tied to the trap. Higher: the gap between good and poor men in quickness after the touch grows. |
 | `hitAfterCancel.parameterRange.min` | u32, Ball Control | +0x214 | +0x11c | live | `140798390` | Up to here the full extra wait. |
 | `hitAfterCancel.parameterRange.max` | u32, Ball Control | +0x210 | +0x118 | live | `140798390` | From here none. |
 | `cancel.hitBefore.jumpStartFrame` | u32, 60ths | +0x1c0 | +0xec | live | `1407995D0` | In jumping traps, how long after the take-off begins he can still break off into another action. |
