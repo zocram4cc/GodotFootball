@@ -25,6 +25,14 @@ fit = mean of a value from 0 to 99 of each of the two (140A61F40): worked out fr
 
 In words (that this is the game's Team Spirit or its kin is inferred): in a team that plays together well the cover changes hands at once; in one of strangers it takes up to `maxWaitTime` steps, during which nobody covers.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `maxWaitTime` 34.5 | A twelfth of a second longer until a badly fitting pair changes the cover. |  |
+
+27 more changed values have no reader; that they change nothing was proven by a match with nonsense in them.
+
 ## Fields
 
 @fields

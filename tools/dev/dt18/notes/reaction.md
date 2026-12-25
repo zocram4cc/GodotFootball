@@ -15,6 +15,12 @@ In words: on, a waiting defender does not slide of his own accord. Off, he does.
 
 **Trap.** The name speaks of a time. It is none.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `thinkWaitTimer` 0 | Men who are told to stand off may slide. Meant as a time it would be "no waiting"; it is a switch. |  |
+
 ## Fields
 
 @fields

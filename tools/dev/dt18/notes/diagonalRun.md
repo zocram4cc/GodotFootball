@@ -38,6 +38,15 @@ the run ends  deltaXEnd m behind the last line,   aimed at the best of three nei
 
 In words: a small `deltaZMax` turns the run into a sprint straight for goal soon; a large one takes him across the whole defence.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `fanFar_dummyRunner` 13, `distXBpMax_dummyRunner` 11 | Dummy Runners start from a wider area, but no longer from as far ahead of the ball. |  |
+| `fanAngle` 16, `fanFar` 6, `moveKPHMin` 8 | For everybody else about the same number of runs as stock: narrower but longer area. |  |
+| `deltaZMin` 3, `deltaZMax` 17, `deltaXEnd` 2 | They begin to straighten sooner, do so more slowly, and run a metre farther behind the line. |  |
+| `distXOffsideLineMin` 1 | Only from a metre on side: fewer offsides. |  |
+
 ## Fields
 
 @fields

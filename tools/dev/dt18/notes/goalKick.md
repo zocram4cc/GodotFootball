@@ -58,6 +58,14 @@ In words: of the men inside a ring and a sector, the one closest to the directio
 at its edge. A soft kick looks in a wider sector and nearer, a hard one in a narrower one and farther out. Nobody inside: a ball
 without a receiver.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `distMinBase` 1, `distMaxBase` 22, `distMaxDelta` 26 | Goal kicks and punts find near men too; the farthest receiver is at 48 m instead of 65. |  |
+| `distManualBase` 16, `...Delta` 29 | A human's full gauge gives 45 m instead of 60. |  |
+| `angleDelta` 8 | A short press gives a much higher ball than a long one. |  |
+
 ## Fields
 
 @fields

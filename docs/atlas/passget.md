@@ -32,6 +32,13 @@ In words: a defender with high Defensive Awareness reacts at once, one with low 
 It counts only if he has to turn: the way to the ball lies more than 60 degrees off, and two further factors for speed and distance
 (0 to 1, in the exe) are multiplied in. Another 0.4 s for whoever is not already going for the ball is in the exe.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `defence.secMin` 0, `.secMax` 0.35, `.paraMin` 20, `.paraMax` 120 | The delay before a defender goes for a pass now depends on Defensive Awareness: 0.28 s for 40, 0.07 s for 99. In stock it is 0.4 s for everybody. **Everybody intercepts more**, good defenders much more. | For the same spread without more interceptions in sum: `secMax` 0.6, `secMin` 0.2, `paraMin` 40, `paraMax` 99. |
+| `ballFollowNeutral...` | Not to be told from stock. |  |
+
 ## Fields
 
 ### Defenders

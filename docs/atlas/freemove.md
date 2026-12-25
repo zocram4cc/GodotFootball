@@ -42,6 +42,14 @@ lean = limit * clamp(turn rate / rotYLimMax) * (0.8 .. 1 by speed),   reached wi
 
 In words: the sharper and faster the curve, the more he leans.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `runLoopBank.limitBankLower` 42 | Legs lean twice as far in a bend. Looks only. |  |
+| `stepMoveFront.distBase` 11.1 | Defenders drop back facing the ball for one metre more. |  |
+| `stepMoveFront.distAdjust.ballSpeedKphMin` 10 | **Nothing**: multiplied by 0. |  |
+
 ## Fields
 
 | field | type, unit | in file | in memory | state | read by | what it does |

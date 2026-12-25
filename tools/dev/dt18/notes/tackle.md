@@ -81,6 +81,18 @@ A set of allowed motions: the hold (`holdEnable`), the shoulder charge (`autoSho
 shoulder that cuts in between man and ball (`autoShoulderInterrupt...`), and for a pressing man the long-legged tackle (`stepMoveAutoTackleFarEnable`), the last only when the ball is
 farther than 0.8 to 1.8 m from the carrier, less for aggressive men.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `check_SaftyRate_Last_Line` 2.6, `check_SaftyRate_No_Cover` 2.5 | The scale ends at 1. The last man, and a man without cover, never makes a standing tackle of his own unless he is pressing. | 0.7 to 0.9 for "only when he is quite sure". |
+| `forecastHitRate` 4.5 | The scale ends at 1 here too: no tackler foresees the carrier's next touch, not the best one. | 0.9 for "only the best"; 0.5 for smarter tacklers. |
+| `anime.adjustLimitAngleIdle` 62.5, `...Move` 42.5 | A tackle bends three to four times as far after the ball: more of them hit. |  |
+| `anime.ballVisibleCheck` on, `anime.pressTackleEnableAngle...` lower | Fewer from behind, but from any side where the ball lies open. |  |
+| `anime.shoulderOnly` off, `shoulderInterruptSlideLimit` 0.5 | More cutting in with the shoulder, and it glides up to half a metre. |  |
+
+12 more changed values have no reader, `check_SaftyRate_Delay` among them.
+
 ## Fields
 
 @fields

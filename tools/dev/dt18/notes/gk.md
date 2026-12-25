@@ -98,6 +98,16 @@ him not only choosier, it changes the man.
 length = throwRangeNormalMin + (Max - throwRangeNormalMin) * gauge       Max = throwRangeLongMax with the skill Long Throw, else throwRangeNormalMax
 ```
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `waitTimeAddMin` 4.85, `waitTimeAddMax` 25.15 | Every keeper reacts a seventieth of a second later than in stock, one with GK Awareness 40 a twentieth. | For keepers who are beaten more often, `Min` 10 and more is felt. |
+| all `...AdjustAngleLimit` a quarter lower | Keepers turn less into the ball during a save: more natural, less reach. |  |
+| `anime.contactDeflectDist` 0.295 | **Nothing**: below 1 the code does not use it. The same holds for stock's 0.5. | 1.2 and more so that he pushes the ball away with an opponent close by. |
+| `anime.collapsingElapsedTime` 0.44, `...BallSpeed` 10 | He drops on close shots for longer after the kick, but his hands begin later, at two thirds of that time. |  |
+| `throwRange...`, `lowPantKickRange...` | All ranges a tenth to a quarter shorter: he looks for nearer men. |  |
+
 ## Fields
 
 @fields

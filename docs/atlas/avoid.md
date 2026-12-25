@@ -30,6 +30,16 @@ turn    = angleVelocity * step          45 for a sprinting man in one case, 70 w
 In words: a man whose way leads through the ring around the carrier is led around it, at most so many degrees at a time. Large rings give the dribbler room and spread the team; they also keep short
 passing partners away.
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `dist` 7, `distInner` 5, `distShort` 6, `distDefence` 3 | Team-mates keep a metre more room around the man on the ball and around each other. |  |
+| `angleVelocity` 55 | They go around in a tighter bend, and so begin later. |  |
+| `kickOffTime2` 1, `cornerKickTime2` 7, `transitionTime3` 7 | They begin to give way sooner after a kick-off, a corner and a change of the ball. |  |
+
+10 more changed values have no reader.
+
 ## Fields
 
 | field | type, unit | in file | in memory | state | read by | what it does |

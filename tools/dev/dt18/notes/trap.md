@@ -75,6 +75,17 @@ close he gets.
 
 Fixed additions: many trap motions carry their own correction of the target, -1.7 to +1.0 m (`140855230`).
 
+## For the patch
+
+| installed | what it does now | instead |
+|---|---|---|
+| `touchAfterSec.offence` 0.05 | Team-mates may take a pass a tenth of a second sooner: one-touch play at close range works. |  |
+| `touchAfterSec.shoot` 0.5, `.shootSpeedBall` 0.75 | Defenders do not touch a shot for half a second and more: more shots get through, fewer lucky blocks. |  |
+| `reactionTrapBall.reaction...` 0.05 to 0.13 | Quick trapping motions are free almost at once, for poor and good men alike; the gap between them is gone. | For a gap: high values for `paraMin`, low ones for `paraMax`. |
+| `offsetPos_...` a quarter of a metre less | The first touch stays closer to the foot. |  |
+
+9 more changed values have no reader or wait for a switch that is off.
+
 ## Fields
 
 `60ths` is frames of 1/60 s; PES converts them to its own 54 steps per second. "Idle, Run, Dash" is how he moves before the
