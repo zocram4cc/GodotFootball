@@ -28,6 +28,7 @@ const SKILL_ROWS := 10
 const COM_STYLE_ROWS := 5
 # How well he knows a position, 0 to 2. INF: the last by PES's picture, the middle one between them.
 const AREA_COLOURS: Array[Color] = [Color.TRANSPARENT, Color(0, 1, 0.76, 0.4), Color(0, 1, 0.76)]
+const HEADING := 0.785
 const COMMON_LINES := 8
 const LINE_BELOW := "cmnPlateUnderLineB"
 const NOTHING := "-"
@@ -101,9 +102,9 @@ func fill() -> void:
 	plan.half().show_details_plate(plan.lists.text(TITLES[_page]))
 	for film: String in [FRAME, FRAME + "/switch", FILMS[FILM_OF_PAGE[_page]]]:
 		plan.menu.show_film("%s/%s" % [half, film], true)
-	_text(FRAME + "/switch", "page_current", str(_page + 1), Page.CENTRE, 1.0, "", Page.DARK)
-	_text(FRAME + "/switch", "page_all", str(TITLES.size()), Page.CENTRE, 1.0, "", Page.DARK)
-	_text(FRAME + "/switch", "slash", "/", Page.CENTRE, 1.0, "", Page.DARK)
+	_text(FRAME + "/switch", "page_current", str(_page + 1), false, "", Page.DARK)
+	_text(FRAME + "/switch", "page_all", str(TITLES.size()), false, "", Page.DARK)
+	_text(FRAME + "/switch", "slash", "/", false, "", Page.DARK)
 	var man: Dictionary = _men()[_at]
 	_show_info(0, man, _position(_at))
 	_show_figure([man])
@@ -118,18 +119,19 @@ func _info_film() -> String:
 func _ink() -> Color:
 	return plan.colours[Page.WHITE]
 
-func _text(film: String, clip: String, text: String, align := Page.CENTRE, scale := 1.0, in_clip := "", colour := Page.WHITE) -> void:
-	plan.menu.set_text("%s/%s" % [plan.half().film(), film], clip, text, align, scale, Page.PES, in_clip, plan.colours[colour])
+func _text(film: String, clip: String, text: String, heading := false, in_clip := "", colour := Page.WHITE) -> void:
+	plan.menu.set_text("%s/%s" % [plan.half().film(), film], clip, text, Page.CENTRE, HEADING if heading else 1.0, Page.MATCH_BOLD if heading else Page.PES,
+			in_clip, plan.colours[colour])
 
 func _show_common(man: Dictionary) -> void:
 	var film := FILMS[0]
 	var details: Dictionary = man["details"]
 	for clip: String in TEXTS_BODY:
-		_text(film, clip, plan.lists.text(TEXTS_BODY[clip]), Page.CENTRE)
+		_text(film, clip, plan.lists.text(TEXTS_BODY[clip]), clip.begins_with("list"))
 	for clip: String in VALUES:
-		_text(film, clip, str(details[VALUES[clip]]), Page.CENTRE, 1.0, "playerInfo_0")
-		_text(film, clip, NOTHING, Page.CENTRE, 1.0, "playerInfo_1")
-	_text(film, "playStyle", plan.lists.text(TEXTS_STYLES[details["playing_style"]]), Page.CENTRE, 1.0, "playerInfo_0")
+		_text(film, clip, str(details[VALUES[clip]]), false, "playerInfo_0")
+		_text(film, clip, NOTHING, false, "playerInfo_1")
+	_text(film, "playStyle", plan.lists.text(TEXTS_STYLES[details["playing_style"]]), false, "playerInfo_0")
 	var whole: String = plan.half().film() + "/" + film
 	plan.menu.play(whole + "/foot", "favorFoot_left" if details["left_footed"] else "favorFoot_right")
 	for i in 3:
@@ -153,7 +155,7 @@ func _show_abilities(man: Dictionary) -> void:
 		var there := row < texts.size()
 		plan.menu.play(_ability_film(), "value_abilityNumber", clip)
 		plan.menu.set_colour(_ability_film(), clip, Color.WHITE if there else Color.TRANSPARENT)
-		_text(FILMS[1], "itemName", plan.lists.text(texts[row]) if there else "", Page.CENTRE, 1.0, clip)
+		_text(FILMS[1], "itemName", plan.lists.text(texts[row]) if there else "", false, clip)
 		if there:
 			var value: int = man["details"]["ability"][before + row]
 			var box := "%s/%d" % [_ability_film(), row]
@@ -166,8 +168,8 @@ func _ability_film() -> String:
 	return "%s/%s" % [plan.half().film(), FILMS[1]]
 
 func _show_skills(man: Dictionary) -> void:
-	_text(FILMS[2], "subHead_text_0", plan.lists.text(TEXT_SKILLS))
-	_text(FILMS[2], "subHead_text_1", plan.lists.text(TEXT_COM_STYLES))
+	_text(FILMS[2], "subHead_text_0", plan.lists.text(TEXT_SKILLS), true)
+	_text(FILMS[2], "subHead_text_1", plan.lists.text(TEXT_COM_STYLES), true)
 	_show_list("skill_%d", SKILL_ROWS, TEXTS_SKILLS, man["details"]["skills"])
 	_show_list("playStyleCom_%d", COM_STYLE_ROWS, TEXTS_COM_STYLES, man["details"]["com_styles"])
 
@@ -175,7 +177,7 @@ func _show_skills(man: Dictionary) -> void:
 func _show_list(clip: String, rows: int, texts: Array[int], has: int) -> void:
 	var own := range(texts.size()).filter(func(i: int) -> bool: return has >> i & 1)
 	for row in rows:
-		_text(FILMS[2], clip % row, plan.lists.text(texts[own[row]]) if row < own.size() else NOTHING, Page.CENTRE, 1.0, "page_0")
+		_text(FILMS[2], clip % row, plan.lists.text(texts[own[row]]) if row < own.size() else NOTHING, false, "page_0")
 
 # --- keys and mouse
 

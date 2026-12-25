@@ -28,6 +28,7 @@ No other flag has to be set. `*(0x14149A470() + 0x12C)`, which skips menus, is 0
 |---|---|---|---|
 | `TEAM level up`, `down` | `+0x70`, 0x6C, 1 or 0 | `0x1404F8350`: team `+0xB8A4`, 0 to 4 | `ThinkUnitTacticsAttackLevelUp`, `Down` |
 | `TEAM tactic N` | `+0x70`, 0x6B, N 1 to 4 | `0x1404FD4B0`: instruction N on or off | `ThinkUnitTacticsInstruction` |
+| `camera KIND ZOOM HEIGHT ANGLE` | PES's kind of camera, 0 to 13, and its steps (docs/re/pes-re-camera-settings.md, 7) |
 | `TEAM plan N` | `+0x70`, 0x2E, N - 1 | `0x140500B90`: preset tactics N of 3 | `ThinkUnitTacticsBack`, `Next` |
 | `TEAM line up`, `down` | `+0x00`, 0x27 or 0x28 | `0x140501260`: brain `+0x54`, 0 to 1 | `ThinkUnitLineControlFront`, `Back` |
 | `TEAM change OFF ON` (shirts) | none: `0x140A3EFA0(team + 0x90, 1, on, off)` | the match, at the next stoppage | `ThinkUnitQucikMemberChange`, whose own number 0x72 (`+0xA0`) holds one change only |
