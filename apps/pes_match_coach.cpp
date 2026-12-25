@@ -56,6 +56,7 @@ constexpr uint64_t kDataSlot = 0x143705E10, kDataTeams = 0x50, kTeamsShown = 0x3
 // The player's data in there: one of its 108 values (record, which, where to); which one says how well he knows a position; the hexagon's corners
 // (record, corner, above 90 too), as PES's page fills it (0x140910C30).
 constexpr uint64_t kPlayerValue = 0x1414C66C0, kKnowsPosition = 0x142978F90, kFigureCorner = 0x141513120, kRating = 0x1415130F0;  // (record, position, 2)
+constexpr uint64_t kDutyRating = 0x14150FD00;  // (record, which): the takers' kinds, then who joins the attack
 constexpr uint32_t kOwnPosition = 0;
 constexpr uint32_t kOnPitch = 11, kSquadMost = 40;
 constexpr uint64_t kTeamsTactics = 0x35960 + 0x138 + 0x460, kTeamsTacticsStride = 0x690;  // of each side the presets PES calls "Default" (0x1408E1760)
@@ -109,6 +110,7 @@ constexpr uint64_t kPlanTakers = 0x20C, kPlanJoiners = 0x212, kPlanCaptain = 0x2
                    kPlanAutoLevel = 0x21A;
 constexpr uint64_t kFormationOfList = 0x141523430;  // (preset, which, phase): one of the fourteen of PES's page "Change Formation"
 constexpr uint64_t kBroughtPreset = 0x1408E1760;    // (record, where to, side, which): the preset as the team's data have it
+constexpr uint64_t kSetTaker = 0x1408E3040;         // (side, kind, man, which side): who had the other of the two short free kicks' places makes room
 constexpr int kListedFormations = 14;
 struct Word { const char* name; int number; };
 constexpr Word kSliderWords[] = {{"support", 0}, {"line", 2}, {"compactness", 3}};
@@ -364,8 +366,9 @@ Writes PlanOrder(Target target, const std::string& is, std::istringstream& words
   if (is == "auto") return AutoOrder(target.team, words);
   if (is == "captain") return SideByte(target.team, kPlanCaptain, ManIn(words, target.team));
   if (is == "taker") {
-    const int kind = NumberIn(words, 0, pes::kTakers - 1);
-    return kind < 0 ? Writes{} : SideByte(target.team, kPlanTakers + uint64_t(kind), ManIn(words, target.team));
+    const int kind = NumberIn(words, 0, pes::kTakers - 1), man = ManIn(words, target.team), team = target.team;
+    if (kind < 0 || man < 0) return {};
+    return [=](uint64_t plan) { return CallPes(kSetTaker, {reinterpret_cast<uint64_t>(SideAt(plan, team)), uint64_t(kind), uint64_t(man), uint64_t(team)}), true; };
   }
   if (is == "join") {
     const int which = NumberIn(words, 1, pes::kJoiners);
@@ -634,7 +637,7 @@ void ReadBoardDuties(uint64_t sheet, const uint8_t (&place_of)[kSquadMost], pes:
 }
 
 // What of a man never changes while he plays; asked of PES once for each.
-struct Gifts { uint32_t id = 0; uint8_t own_position = 0, rating[pes::kPositions] = {}, aptitude[pes::kPositions] = {}, figure[pes::kFigureCorners] = {}; };
+struct Gifts { uint32_t id = 0; uint8_t own_position = 0, rating[pes::kPositions] = {}, aptitude[pes::kPositions] = {}, figure[pes::kFigureCorners] = {}, duty[pes::kDuties] = {}; };
 const Gifts& GiftsOf(int side, uint32_t number, uint32_t id, uint64_t shown) {
   static Gifts known[2][kSquadMost];
   Gifts& of = known[side][number];
@@ -652,13 +655,14 @@ const Gifts& GiftsOf(int side, uint32_t number, uint32_t id, uint64_t shown) {
     of.rating[p] = uint8_t(CallPes(kRating, {shown, reinterpret_cast<uint64_t>(&p), kAsTheMenus}));
   }
   for (uint32_t c = 0; c < uint32_t(pes::kFigureCorners); ++c) of.figure[c] = uint8_t(CallPes(kFigureCorner, {shown, reinterpret_cast<uint64_t>(&c), 0}));
+  for (uint32_t d = 0; d < uint32_t(pes::kDuties); ++d) of.duty[d] = uint8_t(CallPes(kDutyRating, {shown, reinterpret_cast<uint64_t>(&d)}));
   return of;
 }
 
 void SetGifts(const Gifts& gifts, pes::CoachMan& man) {
   man.own_position = gifts.own_position;
   std::memcpy(man.rating, gifts.rating, sizeof man.rating), std::memcpy(man.aptitude, gifts.aptitude, sizeof man.aptitude);
-  std::memcpy(man.figure, gifts.figure, sizeof man.figure);
+  std::memcpy(man.figure, gifts.figure, sizeof man.figure), std::memcpy(man.duty, gifts.duty, sizeof man.duty);
 }
 
 void ReadBoardMan(uint64_t from, uint64_t place, const Gifts& gifts, pes::CoachMan& man) {

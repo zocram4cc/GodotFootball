@@ -42,6 +42,7 @@ void pes_fn_140A3EFA0(PesState& s) {
 uint64_t CallPes(uint64_t va, std::initializer_list<uint64_t> arguments) {
   const uint64_t* const a = arguments.begin();
   if (va == 0x141523430) Word<uint8_t>(a[0] + 0x21 * a[2] + 1) = uint8_t(100 + a[1]);
+  if (va == 0x1408E3040) Word<uint8_t>(a[0] + 0x20C + a[1]) = uint8_t(a[2]);
   if (va == 0x1408E1760) std::memset(reinterpret_cast<void*>(a[1]), int(0x50 + a[3]), 0xA0);
   return 0;
 }
