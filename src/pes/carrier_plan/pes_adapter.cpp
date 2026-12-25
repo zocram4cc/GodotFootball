@@ -35,7 +35,7 @@ struct TeamPlan {  // INF
   uint32_t clock_a, clock_b;
 };
 static_assert(offsetof(TeamPlan, clock_a) == 0x2C);
-struct Thought {
+struct PlanThought {
   uint64_t teams;
   const Himself* he;
   const Senses* senses;
@@ -49,16 +49,16 @@ struct Zone {  // where something may happen: a box on the pitch if its shape is
 };
 constexpr uint64_t kViewPassZone = 0x1D0, kViewCrossZones[] = {0x278, 0x294};
 
-const Thought& ThoughtAt(uint64_t address) { return At<Thought>(address); }
-uint64_t TeamOf(PesState& s, const Thought& t) { return Call<uint64_t>(s, pes_fn_140A48A30, Main(), t.he->side); }
-int Attack(const Thought& t) { return At<int32_t>(t.attack + 0x08); }
+const PlanThought& ThoughtAt(uint64_t address) { return At<PlanThought>(address); }
+uint64_t TeamOf(PesState& s, const PlanThought& t) { return Call<uint64_t>(s, pes_fn_140A48A30, Main(), t.he->side); }
+int Attack(const PlanThought& t) { return At<int32_t>(t.attack + 0x08); }
 void Answer(PesState& s, bool answer) { s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | answer; }
 
 Gifts GiftsAt(uint64_t block) {
   return {.skills = At<uint64_t>(block + kGiftSkills), .styles = At<uint32_t>(block + kGiftStyles), .com_styles = At<uint32_t>(block + kGiftComStyles)};
 }
 
-Carrier CarrierOf(PesState& s, const Thought& t) {
+Carrier CarrierOf(PesState& s, const PlanThought& t) {
   constexpr uint64_t kFinishing = 0x1A, kDribbling = 0x17, kLoftedPass = 0x1C, kSpeed = 0x27, kPhysicalContact = 0x28, kKickingPower = 0x2A;
   const uint64_t block = Call<uint64_t>(s, pes_fn_140A489F0, Main(), t.he->player) + kInfoGifts;
   const uint64_t squad = Call<uint64_t>(s, pes_fn_140A489D0, Main(), t.he->player >= 11);
@@ -72,7 +72,7 @@ Carrier CarrierOf(PesState& s, const Thought& t) {
           .long_build_up = t.he->build_up == 0};
 }
 
-GoalView GoalSeen(const Thought& t) {
+GoalView GoalSeen(const PlanThought& t) {
   const Goal& goal = GoalOf(t.view);
   return {.distance = goal.distance, .angle = goal.angle, .sector = goal.sector, .in_range = goal.IsInRange(), .close = goal.IsClose(), .in_front = goal.IsInFront(),
           .beside_the_goal = goal.depth <= 0 && goal.sector != 0};
@@ -83,9 +83,9 @@ float Bearing(PesState& s, const Vec3& from, const Vec3& to) {
   Call(s, pes_fn_140474C40, AddressOf(from), AddressOf(bearing), AddressOf(to));
   return bearing;
 }
-Vec3 GoalHeAttacks(const Thought& t) { return {int(t.he->forward) == 1 ? FieldAt(kFieldHalfLength) : -FieldAt(kFieldHalfLength), 0, 0}; }
+Vec3 GoalHeAttacks(const PlanThought& t) { return {int(t.he->forward) == 1 ? FieldAt(kFieldHalfLength) : -FieldAt(kFieldHalfLength), 0, 0}; }
 
-Situation SituationOf(PesState& s, const Thought& t) {
+Situation SituationOf(PesState& s, const PlanThought& t) {
   return {.goal = GoalSeen(t),
           .up_the_pitch = t.he->up_the_pitch,
           .box_line = FieldAt(kFieldBoxLine),
@@ -99,18 +99,18 @@ bool IsOnTheRight(float z, float forward) { return (z >= 0) == (forward >= 0); }
 // --- When each plan may start: (the plan, his thought) -> yes or no
 
 void StartBreakthrough(PesState& s) {
-  const Thought& t = ThoughtAt(s.gpr[RDX]);
+  const PlanThought& t = ThoughtAt(s.gpr[RDX]);
   Answer(s, MayBreakThrough(SituationOf(s, t)) && BreakthroughChance(CarrierOf(s, t)) >= Draw(t.senses->moment, kPes.breakthrough.seed));
 }
 
 void StartMiddleShot(PesState& s) {
-  const Thought& t = ThoughtAt(s.gpr[RDX]);
+  const PlanThought& t = ThoughtAt(s.gpr[RDX]);
   const Situation at = SituationOf(s, t);
   Answer(s, MayLookForTheShot(at, t.senses->shot_is_blocked != 0) && MiddleShotChance(CarrierOf(s, t), at) >= Draw(t.senses->moment, kPes.middle_shot.seed));
 }
 
 void StartCurveShot(PesState& s) {
-  const Thought& t = ThoughtAt(s.gpr[RDX]);
+  const PlanThought& t = ThoughtAt(s.gpr[RDX]);
   constexpr int kFootOne = 1;  // INF: which foot he shoots with
   const float forward = t.he->foot == kFootOne ? t.he->forward : -t.he->forward;
   const Carrier he = CarrierOf(s, t);
@@ -127,14 +127,14 @@ bool IsInside(PesState& s, uint64_t zone, const Vec3& ball) { return Call<bool>(
 
 void StartPassThrough(PesState& s) {
   const auto& plan = At<PlanWithAMate>(s.gpr[RCX]);
-  const Thought& t = ThoughtAt(s.gpr[RDX]);
+  const PlanThought& t = ThoughtAt(s.gpr[RDX]);
   Answer(s, IsPlayer(plan.passed_to) && MayPassThrough(SituationOf(s, t)) && !IsInside(s, t.view + kViewPassZone, t.senses->ball));
 }
 
-uint64_t CrossZone(const Thought& t) { return t.view + kViewCrossZones[IsOnTheRight(t.senses->ball.z, -t.he->forward) ? 0 : 1]; }
+uint64_t CrossZone(const PlanThought& t) { return t.view + kViewCrossZones[IsOnTheRight(t.senses->ball.z, -t.he->forward) ? 0 : 1]; }
 
 void StartCross(PesState& s) {
-  const Thought& t = ThoughtAt(s.gpr[RDX]);
+  const PlanThought& t = ThoughtAt(s.gpr[RDX]);
   const auto frames = [&](float seconds) {
     constexpr float kRounding = 0.5f;
     return uint32_t(int64_t(Call<float>(s, pes_fn_141E532D0) * seconds + kRounding));
@@ -154,7 +154,7 @@ void StartCross(PesState& s) {
 
 
 // No long ball: the attack is already up front, the ball is past the middle of his side, nobody presses him, or he has no mate for it.
-bool NoLongBall(PesState& s, const PlanWithAMate& plan, const Thought& t) {
+bool NoLongBall(PesState& s, const PlanWithAMate& plan, const PlanThought& t) {
   constexpr uint64_t kAnalysisMiddles = 0x3C, kAnalysisLineBytes = 0x14;
   if (Attack(t) == 3 || Attack(t) == 4) return true;
   const float middle = At<float>(At<uint64_t>(t.teams + kTeamsAnalysis) + kAnalysisMiddles + t.he->side * kAnalysisLineBytes);
@@ -164,7 +164,7 @@ bool NoLongBall(PesState& s, const PlanWithAMate& plan, const Thought& t) {
 
 void StartLong(PesState& s) {
   const auto& plan = At<PlanWithAMate>(s.gpr[RCX]);
-  const Thought& t = ThoughtAt(s.gpr[RDX]);
+  const PlanThought& t = ThoughtAt(s.gpr[RDX]);
   constexpr int kModeLongBalls = 3;  // INF
   if (NoLongBall(s, plan, t)) return Answer(s, false);
   if (t.team->mode == kModeLongBalls || t.team->long_passer == t.he->player || At<uint8_t>(TeamOf(s, t) + kTeamFlag)) return Answer(s, true);
@@ -173,18 +173,18 @@ void StartLong(PesState& s) {
 void EndLong(PesState& s) { Answer(s, NoLongBall(s, At<PlanWithAMate>(s.gpr[RCX]), ThoughtAt(s.gpr[RDX]))); }
 
 // The mate stands on the side where the ball is not.
-bool IsMateAcross(PesState& s, const Thought& t, uint32_t mate) {
+bool IsMateAcross(PesState& s, const PlanThought& t, uint32_t mate) {
   constexpr uint64_t kSnapshotBytes = 0x80, kSnapshotZ = 0x20;
   alignas(16) uint8_t snapshot[kSnapshotBytes];
   Call(s, pes_fn_14063C560, AddressOf(snapshot), t.teams, mate);
   return (At<float>(AddressOf(snapshot) + kSnapshotZ) >= 0) != (t.senses->ball.z >= 0);
 }
-bool IsTooFarUp(const Thought& t) { return t.he->up_the_pitch > FieldAt(kFieldBoxLine) - kPes.side_change.before_the_box; }
-bool IsBallWide(const Thought& t) { return std::abs(t.senses->ball.z) > FieldAt(kFieldHalfWidth) / kPes.side_change.wide_part; }
+bool IsTooFarUp(const PlanThought& t) { return t.he->up_the_pitch > FieldAt(kFieldBoxLine) - kPes.side_change.before_the_box; }
+bool IsBallWide(const PlanThought& t) { return std::abs(t.senses->ball.z) > FieldAt(kFieldHalfWidth) / kPes.side_change.wide_part; }
 
 void StartSideChange(PesState& s) {
   const auto& plan = At<PlanWithAMate>(s.gpr[RCX]);
-  const Thought& t = ThoughtAt(s.gpr[RDX]);
+  const PlanThought& t = ThoughtAt(s.gpr[RDX]);
   Answer(s, IsPlayer(plan.mate) && !IsTooFarUp(t) && (!IsBallWide(t) || IsMateAcross(s, t, plan.mate)));
 }
 
@@ -192,7 +192,7 @@ void StartSideChange(PesState& s) {
 void CanShootFirstTime(PesState& s) {
   constexpr uint32_t kLastPass = 3, kEvent16 = 16;
   constexpr uint64_t kEventPlayer = 0x04, kEventSpot = 0x50;
-  const Thought& t = ThoughtAt(s.gpr[RDX]);
+  const PlanThought& t = ThoughtAt(s.gpr[RDX]);
   const auto& n = kPes.shot_pass;
   if (t.senses->has_the_ball) return Answer(s, false);
   const uint64_t pass = Call<uint64_t>(s, pes_fn_140A3E190, At<uint64_t>(t.teams + kTeamsBallEvents), 0);
@@ -229,7 +229,7 @@ void CanShootFirstTime(PesState& s) {
 void EndUpFront(PesState& s) { Answer(s, Attack(ThoughtAt(s.gpr[RDX])) < kPes.breakthrough.from_attack); }  // Breakthrough and CurveShot
 
 void EndMiddleShot(PesState& s) {
-  const Thought& t = ThoughtAt(s.gpr[RDX]);
+  const PlanThought& t = ThoughtAt(s.gpr[RDX]);
   Answer(s, GoalOf(t.view).IsClose() || t.senses->shot_is_blocked);
 }
 
@@ -240,7 +240,7 @@ void EndPassThrough(PesState& s) {
 
 void EndCross(PesState& s) {
   constexpr uint64_t kNoZone = 0x1425CF054;  // what PES takes for a zone that is no box
-  const Thought& t = ThoughtAt(s.gpr[RDX]);
+  const PlanThought& t = ThoughtAt(s.gpr[RDX]);
   const Zone& drawn = At<Zone>(CrossZone(t));
   const Zone& zone = drawn.shape == 0 ? drawn : At<Zone>(kNoZone);
   const float length = zone.length + kPes.cross.wider_when_kept, width = std::abs(FieldAt(kFieldHalfWidth) - FieldAt(kFieldBoxHalfWidth));
@@ -254,21 +254,12 @@ void EndCross(PesState& s) {
 
 void EndSideChange(PesState& s) {
   const auto& plan = At<PlanWithAMate>(s.gpr[RCX]);
-  const Thought& t = ThoughtAt(s.gpr[RDX]);
+  const PlanThought& t = ThoughtAt(s.gpr[RDX]);
   Answer(s, !IsPlayer(plan.mate) || IsTooFarUp(t) || (IsBallWide(t) && !IsMateAcross(s, t, plan.mate)));
 }
 
 // --- The choice, every time he thinks
 
-struct Plans {
-  struct Each {
-    uint64_t table, memory;
-  } each[kPlans];
-  int32_t chosen;
-  uint8_t unknown_A4[0x28];
-  int32_t aims_at;  // INF: what the chosen plan answers for the next step
-};
-static_assert(offsetof(Plans, chosen) == 0xA0 && offsetof(Plans, aims_at) == 0xCC);
 enum Question { kForget = 0, kUpdate = 1, kMayStart = 2, kIsOver = 3, kStart = 4, kGoOn = 5, kAim = 7 };
 
 uint64_t Ask(PesState& s, const Plans::Each& plan, Question question, uint64_t thought) {
