@@ -180,6 +180,14 @@ class Build {
   int kept_ = 0, dropped_ = 0, unbound_ = 0;
 };
 
+// What a part shows whose colour picture is not in the install.
+Ref<Texture> MissingPicture() {
+  constexpr float MISSING_GREY = 0.5f;  // provisional: seen on real PES's pitch (73211's dog, stadium 54 at night), not read from its code
+  Ref<Image> grey = Image::create_empty(1, 1, false, Image::FORMAT_RGB8);
+  grey->fill(Color(MISSING_GREY, MISSING_GREY, MISSING_GREY));
+  return ImageTexture::create_from_image(grey);
+}
+
 const CachedTexture* Build::LoadTexture(const pes::FmdlTexture& t) {
   const std::string key = Lower(t.directory + t.filename);
   auto it = resolved_.find(key);
@@ -385,6 +393,11 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       path = it->second;
     }
     Ref<Texture> t = LayeredTexture(path);
+    if (t.is_null() && role == BASE_ROLE) {
+      UtilityFunctions::push_warning("PES texture not found: ", ToGd(m.textures[ti].directory + m.textures[ti].filename));
+      ++unresolved_;
+      mat->set_shader_parameter(ToGd(role), MissingPicture());
+    }
     if (t.is_null()) continue;
     // PES's own head_wet_cbm is a flat black texture on a cube's slot: it reads as nothing.
     if (role == CUBE_ROLE && !Object::cast_to<Cubemap>(*t)) continue;

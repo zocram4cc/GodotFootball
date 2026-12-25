@@ -109,6 +109,7 @@ address given.
 |`pes-re-uniform-params.md`|uniform shader parameters the engine writes at run time: Repetition and pattern, number/name scales|
 |`pes-re-cloth-nets.md`|shirt/pants cloth (`.fclo`, cloth skeletons), goal nets, corner flags, other physics props|
 |`pes-re-fox2-stadium.md`|stadium assembly: Stadium.bin, the scene/pitch/goal/net/corner-flag placements, goal and corner-flag transforms|
+|`pes-re-pitch-people.md`|the staff packs (stewards, ball boys, coaches, cameramen, cranes), their rigs and visibility flags; the fans' banners|
 |`pes-re-fox2-format.md`|the binary fox2 (FoxDataFile) layout: header, string table, entity and property blocks, containers, value types|
 |`pes-re-goalkeeper.md`|goalkeeper body: positioning (live median 0.005 m defending, 0.000 m in possession), rush race and limits, one-on-one zone, pre-save set, all three deflect arms observed (0x44 catch, 0x46 deflect, 0x4a punch), BLOCK_LATE, pickup and throw-carry chains, style and penalty phases; the deflect point is ported; the release kind byte, the MA+0x251fa writer, the 0x81a1 enum and the Block-Late solvers open|
 |`pes-re-keeper-port.md`|the keeper's deflect point (2 m at the requested angle inside 120 degrees of his heading, else 1 m at heading -/+60), the after-catch carry and step, the throw/kick request switch; ported in 703ad29|

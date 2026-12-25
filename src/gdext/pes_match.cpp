@@ -89,6 +89,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("kept_picture"), &PesMatch::kept_picture);
   ClassDB::bind_method(D_METHOD("scene_objects", "alpha"), &PesMatch::scene_objects);
   ClassDB::bind_method(D_METHOD("stadium_shown"), &PesMatch::stadium_shown);
+  ClassDB::bind_method(D_METHOD("scene_hidden"), &PesMatch::scene_hidden);
 }
 
 PesMatch::~PesMatch() { Stop(); }
