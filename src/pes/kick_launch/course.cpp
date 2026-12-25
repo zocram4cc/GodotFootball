@@ -21,10 +21,6 @@ float Turned(float bearing, float by) { return Wrapped(by + Wrapped(bearing)); }
 constexpr float kBellMiddle = 50;
 float FromMiddle(Dice& dice, float spread) { return std::abs(float(dice.RollBell(spread)) - kBellMiddle); }
 float Strays(Dice& dice, const kick_error::Error& error, float certain) {
-  return FromMiddle(dice, error.spread) * (1 - certain) * error.most / kBellMiddle + error.most * certain;
-}
-// PES multiplies in another order for the speed.
-float SpeedStrays(Dice& dice, const kick_error::Error& error, float certain) {
   return FromMiddle(dice, error.spread) * ((1 - certain) * error.most) / kBellMiddle + error.most * certain;
 }
 
@@ -155,7 +151,7 @@ Course DrawErrors(const Kick& kick, float certain, Dice& dice) {
   course.elevation = up * rises + kick.meant.elevation;
   if (kick.style == Style::kChipShot && kick.chosen.height_band <= n.chip.highest_band) course.elevation = course.elevation * ChipKeeps(kick, dice);
 
-  const float faster = SpeedStrays(dice, kick.errors.speed, certain);
+  const float faster = Strays(dice, kick.errors.speed, certain);
   course.speed = (PlusOrMinus(dice, kick.errors.speed.plus_share) * faster + 1) * kick.meant.speed;
   return course;
 }

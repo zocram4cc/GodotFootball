@@ -129,9 +129,10 @@ class Launch {
   }
 
   bool ActionMayStagger() const {
-    constexpr uint64_t kMayStagger = 0x70;  // of the action's virtual functions
+    constexpr uint64_t kMayTurnInto = 0x70;  // of the action's virtual functions: (action, kicker, what)
+    constexpr int kStagger = 16;             // INF
     const uint64_t action = Call<uint64_t>(s_, pes_fn_1406D9010, view_.Address() + kKickerActions, int(he_.action));
-    return Call<bool>(s_, pes_dispatch_lookup(At<uint64_t>(At<uint64_t>(action) + kMayStagger)).fn, action, view_.Address());
+    return Call<bool>(s_, pes_dispatch_lookup(At<uint64_t>(At<uint64_t>(action) + kMayTurnInto)).fn, action, view_.Address(), kStagger);
   }
 
   Footing ReadFooting(Miskick miskick) const {
