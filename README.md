@@ -7,8 +7,8 @@ program of its own. Godot reads each frame from that program and draws it with P
 PES install. No PES file is in this repository. It does hold reverse-engineering reports
 that quote PES values (`docs/re/`).
 
-**This is a developer build, not a game.** A match starts from memory captured in a running PES, and so far only the project's own capture setup has
-made such a capture. You can build everything, but without a capture you cannot start a match yet.
+**This is a developer build, not a game.** A match starts from memory taken once from your own running PES, in its main menu. None of this has been
+tried on a second machine yet.
 
 ## What works (23-12-26)
 
@@ -59,7 +59,13 @@ These steps have not been tried on a second machine or a second copy of PES.
    CMAKE_BUILD_PARALLEL_LEVEL=5 cmake --build build --target pes_match  # translates about 68,000 functions; about 1 GB in build/pes_layer
    ```
 
-4. Get a start state: a directory with the captured memory of a match. See [the start state](docs/architecture.md#the-start-state).
+4. Take a start state, once, while PES is still in its main menu (needs root; PES goes on afterwards). What the directory holds:
+   [the start state](docs/architecture.md#the-start-state).
+
+   ```bash
+   sudo python3 tools/pes21_import/take_state.py /path/to/state /path/to/pes_full.bin
+   ```
+
 5. Run it (absolute paths):
 
    ```bash
