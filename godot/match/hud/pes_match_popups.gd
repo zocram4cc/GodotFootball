@@ -23,6 +23,9 @@ func setup(hud: PesHud, of: PesMatch, sources: Array) -> void:
 	_hud = hud
 	_match = of
 	_sources = sources
+	for source: Array in sources:  # read now: the first screen of one stopped the picture while it was
+		for container: String in source:
+			_hud.preload(container)
 
 func update() -> void:
 	var frame := _match.frame_number()
