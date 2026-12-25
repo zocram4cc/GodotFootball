@@ -111,7 +111,7 @@ adjustRatePassGetFrame | live | factor | Stretches every man's time to the ball.
 searchLengthMin | live | m | Shortest way from the runner to the ball. Higher: never to his feet. 77 for a test made another match at once.
 searchLengthMax_fly | live | m | Longest, lofted ball.
 searchLengthMax | live | m | Longest, ground ball. Lower: nearer to his feet, less behind the line.
-passFrameMargin | live | s | How much sooner than a defender the runner must be there (which side it favours is inferred). Lower: riskier balls. It counts whole steps of 1/54 s.
+passFrameMargin | live | s | How much sooner than a defender the runner must be there (which side it favours is not proven). Lower: riskier balls. It counts whole steps of 1/54 s.
 minFlyDistFromTarget | live | m | Lofted ball: least way past the crossing of the runner's way and the ball's.
 allowAngleWidth[] | live | degrees | By assist level: how far from the stick a direction may be and still win. Higher: more help, less obedience.
 stickTest3 | live | switch | Human only: see above.
@@ -124,7 +124,7 @@ searchMaxDistFly | live | m | As searchMaxDist, for the lofted one.
 searchAngleWidth[] | live | deg | By assist level. If the solved ball goes further from the stick than this, and the man himself stands 40 degrees or more off or the ball 92 or more, the man is dropped and the ball goes where you point. Not asked at full assist, so `[3]` never counts.
 searchTest | live | | Which of two older rules weighs direction. Has a say mostly while searchTest2 is off.
 searchTest2 | live | | On: the current way of weighing the men, by where they run. Off: the older way. Also changes the length of the gauge for other passes (`14067A570`).
-debugDisp | gated | | Read once, for help lines (inferred).
+debugDisp | gated | | Read once, for help lines (not proven).
 ### Without a reader
 adjustDashSpeedRate | dead | | No reader found.
 adjustFlyPassFrame | dead | | No reader found.

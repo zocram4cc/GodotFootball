@@ -22,7 +22,7 @@
 | `TechnicalArea[]`, `ProhibitionArea[]`, `AudiencFixationPoint[]` | `14143BDB0` | where the people around the pitch stand and look |
 | `AwaySeat...`, `BehindTheGoal` | `1404B9730`, `1404B6400` | which part of the stands belongs to the visitors, for scenes with the crowd |
 
-The functions were identified by what they compare with what (inferred from the code around the reads, not worked out line by line).
+The functions were identified by what they compare with what (not proven from the code around the reads, not worked out line by line).
 
 ## Fields
 

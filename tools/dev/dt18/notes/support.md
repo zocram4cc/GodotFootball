@@ -31,7 +31,9 @@ In words: with `distDashQuick` below `distDash` men sprint forwards sooner than 
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `distDash` 20, `distDashQuick` 11, `distRun` 6, all margins larger | Men go to their support places more slowly: they sprint only from 20 m and run from 6 m on. Less stamina used, the carrier waits longer for help. | Stock is 12, 8 and 4. |
 

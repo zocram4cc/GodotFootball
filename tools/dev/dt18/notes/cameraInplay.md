@@ -52,7 +52,7 @@ newWideCamera.paramMax.isCustomize | live | switch | Off: the exe's own table.
 newWideCamera.paramMax.paramTable.isCustomize | live | switch | The same.
 newWideCamera.paramMax.paramTable.Fov | live | degrees | Lens. Lower: closer.
 newWideCamera.paramMax.paramTable.LookY | live | m | Height it looks at.
-newWideCamera.paramMax.paramTable.Mani | live | number | How strongly it turns after the ball (inferred).
+newWideCamera.paramMax.paramTable.Mani | live | number | How strongly it turns after the ball (not proven).
 newWideCamera.paramMax.paramTable.PosY | live | share | Height.
 newWideCamera.paramMax.paramTable.PosZ | live | m | Distance.
 newWideCamera.paramMax.paramTable.X_limit | live | m | How far along the pitch it goes.

@@ -78,7 +78,9 @@ less.
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `paraMinSpeedRate` 0.82, `paraMaxSpeedRate` 0.92 | All ground passes arrive 8 to 9 percent slower than in stock, weak passers' and good ones' alike. | To set poor passers apart from good ones, lower only the first. |
 | `search.searchMinDist` 1 | A pass may go to a man one metre away. |  |

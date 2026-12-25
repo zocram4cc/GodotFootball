@@ -60,7 +60,9 @@ In words: lower values make markers more lively and tire them.
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `remainMarkXLimit` 12 | A marker follows two metres farther up and down the pitch. Since the exe adds up to 20 m in quick moments, it is seen only in calm play. | 30 for man to man, 5 for zones. |
 | `releaseCheckTargetAngle` 40, `continueAddAngleLimit` 26.5 | Men are handed over more easily, but a man once marked is kept a little longer. The two partly cancel out. |  |

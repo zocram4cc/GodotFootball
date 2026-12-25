@@ -34,7 +34,9 @@ It counts only if he has to turn: the way to the ball lies more than 60 degrees 
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `defence.secMin` 0, `.secMax` 0.35, `.paraMin` 20, `.paraMax` 120 | The delay before a defender goes for a pass now depends on Defensive Awareness: 0.28 s for 40, 0.07 s for 99. In stock it is 0.4 s for everybody. **Everybody intercepts more**, good defenders much more. | For the same spread without more interceptions in sum: `secMax` 0.6, `secMin` 0.2, `paraMin` 40, `paraMax` 99. |
 | `ballFollowNeutral...` | Not to be told from stock. |  |
@@ -61,11 +63,11 @@ ballFollowNeutral.ballSpeedMin | live | km/h | And the ball is faster than this.
 ballFollowNeutral.ballSpeedMax | live | km/h | And slower than this. Higher: he follows harder passes instead of standing still.
 ballFollow.eneble | off | | On: a human can ask the receiver to run along with the ball by a button.
 ballFollow.inputR1 | off | | Which button; asked only if `eneble` is on, and both must be on.
-neutralTrapAutoFront | gated | km/h | A receiver faster than this gets another answer for his first touch when the stick is let go (forward, inferred from the name). At stock above any man's speed; 20 would let running receivers take the ball along.
+neutralTrapAutoFront | gated | km/h | A receiver faster than this gets another answer for his first touch when the stick is let go (forward, from the name, not proven). At stock above any man's speed; 20 would let running receivers take the ball along.
 ### Switches of the approach
 thinkPressFilterUntilTargetBallThrough | off | | On: until the ball has passed the point he goes for, he does not look for opponents who press him.
 trapRunReceiveMotionFreeMove | off | | With the next one it selects the motions tried for a trap on the run. Both off or both on: free running and steps. This one alone: only free running.
-trapRunReceiveMotionStepMove | off | | This one alone: only steps. (Which flag stands for which kind is inferred from the names.)
+trapRunReceiveMotionStepMove | off | | This one alone: only steps. (Which flag stands for which kind is from the name, not provens.)
 ### Without a reader
 autoFrontMove.* | dead | | No reader found.
 ballArrivalFastSec | dead | | No reader found.

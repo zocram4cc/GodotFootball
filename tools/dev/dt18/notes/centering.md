@@ -40,7 +40,9 @@ searches for a launch that does it. The two fields per kind are added to those p
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `allowAngleWidth[]` 12.5 / 24.5 / 47.5 | At every assist level the cross of a human goes to a man somewhat more readily, against the stick. | 0 at the lowest level for a cross that only follows the stick. |
 | `adjustAngle` 2.1, `adjustSpeed` 9.84 | Not to be told from stock. | A change that is felt: `adjustSpeed` by 5 and more, `adjustAngle` by 3 and more. |
@@ -73,7 +75,7 @@ adjustStartPointRate[] | dead | | No reader found.
 adjustGage* | dead | | No reader found.
 limit* | dead | | No reader found.
 search*Dist | dead | | No reader found. The search has 12.5 and 50 m in the exe.
-debugDisp | gated | | Two functions read it to draw help lines; nothing of the play hangs on it (inferred from what follows the reads).
+debugDisp | gated | | Two functions read it to draw help lines; nothing of the play hangs on it (not proven from what follows the reads).
 debugDisp_searchBasePoint | dead | | No reader found.
 @end
 

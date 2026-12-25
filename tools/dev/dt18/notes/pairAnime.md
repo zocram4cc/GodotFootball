@@ -1,6 +1,6 @@
 # pairAnime.o (constant_team.bin)
 
-**What it governs.** By its names the shoulder to shoulder of two men. **What is left of it is the shielding**: when a man with the ball puts his body between it and an opponent by himself.
+**What it governs.** Not known. The names would point to: the shoulder to shoulder of two men. That is no evidence. **What is left of it is the shielding**: when a man with the ball puts his body between it and an opponent by himself.
 
 **The strongest knobs**
 
@@ -26,7 +26,7 @@ protectAuto5:  the ball rolls slowly past him at 10 to 45 km/h, and he is nearer
 protectButton: a human shields only while he holds the button. Off at stock
 ```
 
-In words: switched off, men let themselves be pushed off the ball more easily, but turn and pass sooner. The units of the exe's 4, 19 and 22 are not certain; metres squared fits (inferred).
+In words: switched off, men let themselves be pushed off the ball more easily, but turn and pass sooner. The units of the exe's 4, 19 and 22 are not certain; metres squared fits (not proven).
 
 ## For the patch
 

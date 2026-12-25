@@ -1,6 +1,6 @@
 # injury.o (constant_match.bin)
 
-**What it governs.** By its names the damage of an injury by severity and by kind. We found no code that asks for it. Injuries are
+**What it governs.** Not known. The names would point to: the damage of an injury by severity and by kind. That is no evidence. We found no code that asks for it. Injuries are
 decided by numbers in the exe.
 
 **The strongest knobs:** none.

@@ -1,6 +1,6 @@
 # defence.o (constant_team.bin)
 
-**What it governs.** By its names the one against one of a defender (`matchUp...`), the cutting of passing lanes (`courseCut...`) and the doubling up on a carrier (`...Sand...`). **Of its 36 values we found a
+**What it governs.** Not known. The names would point to: the one against one of a defender (`matchUp...`), the cutting of passing lanes (`courseCut...`) and the doubling up on a carrier (`...Sand...`). That is no evidence. **Of its 36 values we found a
 reader for one**, `maxWaitTime`, and that one belongs to the covering of the back line.
 
 **The strongest knob:** `maxWaitTime`.
@@ -23,11 +23,13 @@ a covering man is to be exchanged for another:   wait = maxWaitTime * clamp((50 
 fit = mean of a value from 0 to 99 of each of the two (140A61F40): worked out from the man, the team's manager and the position he plays
 ```
 
-In words (that this is the game's Team Spirit or its kin is inferred): in a team that plays together well the cover changes hands at once; in one of strangers it takes up to `maxWaitTime` steps, during which nobody covers.
+In words (that this is the game's Team Spirit or its kin is not proven): in a team that plays together well the cover changes hands at once; in one of strangers it takes up to `maxWaitTime` steps, during which nobody covers.
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `maxWaitTime` 34.5 | A twelfth of a second longer until a badly fitting pair changes the cover. |  |
 

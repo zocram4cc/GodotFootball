@@ -35,17 +35,17 @@ The 4cc patch replaces three of them: constant_match, constant_player and consta
 
 ## How to read a page
 
-- **For the patch** says what the values of the installed 4cc table that we looked at do, and which value would do what was probably meant. If you have another
+- **For the patch** says what the values of the installed 4cc table that we looked at do, and what some other values would do. If you have another
   version, `tools/dt18_atlas.py` shows yours.
 - **in file** is the offset inside the object's record in the unpacked `.bin`; **in memory** the offset inside the object in the
   running game (the first field lies at +0x8, behind the class pointer). They differ where bools are packed and where lists
   lie apart.
 - **state**: *live*; *read, switched off* (a `use` field of the same object is off in the stock file, so the value waits);
-  *read, result unused* (the exe fetches the value, and what it makes of it goes nowhere: as good as no reader for anyone who tunes);
+  *read, result unused* (the exe fetches the value, and what it makes of it goes nowhere);
   *read, no effect at stock*; *no reader found*; *not explained yet*.
 - **read by** gives the start address of every function that loads the field, in the unpacked image of PES 2021 1.x that the
   rest of `docs/re` uses. An address is evidence: whoever doubts a line can open it there.
-- Statements on a page are seen in code unless they say *measured* or *inferred*. The words for what happens on the pitch are
+- Statements on a page are seen in code unless they say *measured*, *not proven* or *not known*. What follows for a whole match (more goals, fewer fouls) is reasoned from the calculation and proven only where *measured* stands. The words for what happens on the pitch are
   our reading of the calculation.
 - One step of the match is 1/54 s. Abilities are the values in the match, 40 to 99, after condition and tiredness.
 
