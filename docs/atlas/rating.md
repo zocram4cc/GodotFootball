@@ -48,7 +48,7 @@ mark = points gathered in the match, brought to baseRatingMin .. baseRatingMax
 | `distTwoArrow` | f32, m | ? | +0x1fc | live | `140A23C10` | The same for two arrows. |
 | `ratingMax` | f32, mark | ? | +0x260 | live | `140A1D300` | Highest mark there is. |
 | `ratingMin` | f32, mark | ? | +0x264 | live | `140A1D300` | Lowest. |
-| `subValue100percent` | f32, points | ? | +0x268 | live | `140A1D300` | For a man who did not play the whole match: how far his mark is drawn to the middle, by the share he played (inferred from the names; read in `140A1D300`). |
+| `subValue100percent` | f32, points | ? | +0x268 | live | `140A1D300` | Taken off by the share of one of the man's counts in another, in ten steps (`140A1D300`). Which two counts was not worked out. |
 | `subValue10percent` | f32, points | ? | +0x26c | live | `140A1D300` | as the row above |
 | `subValue20percent` | f32, points | ? | +0x270 | live | `140A1D300` | as the row above |
 | `subValue30percent` | f32, points | ? | +0x274 | live | `140A1D300` | as the row above |

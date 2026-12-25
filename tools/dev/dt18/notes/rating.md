@@ -38,6 +38,6 @@ distOneArrow | live | m | How far a man must be moved up or back on average for 
 distTwoArrow | live | m | The same for two arrows.
 ratingMax | live | mark | Highest mark there is.
 ratingMin | live | mark | Lowest.
-subValue* | live | points | For a man who did not play the whole match: how far his mark is drawn to the middle, by the share he played (inferred from the names; read in `140A1D300`).
+subValue* | live | points | Taken off by the share of one of the man's counts in another, in ten steps (`140A1D300`). Which two counts was not worked out.
 * | dead | | No reader found.
 @end

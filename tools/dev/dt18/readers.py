@@ -77,6 +77,9 @@ E_=frozenset()
 VOL=('rax','rcx','rdx','r8','r9','r10','r11')
 RD={}; ESC=set(); NOIDX=set(); ICALL=set(); RETOBJ={}; MEMO={}; SITE={}; GWRAP={}; MAXI=60000
 OVR={0x1408ac5fd:7,0x1409f8d8c:0x3e}   # indices that follow from the branch before the call
+# numbers that come from the match: +0x1c and +0x20 of its settings are the table of the stadium (all alike, 112 stands for them), 140A42F40 the tutorial's
+OVR.update(dict.fromkeys((0x14047606a,0x140476e79,0x14047724c,0x1404b790b,0x1404b98fe,0x1407332d9,0x140791fc3,0x140793dd0,0x1407e3758,0x1407e58c1,0x1407edf6b,0x140943f22,0x1409ef5d0,
+  0x140a0bd67,0x142178498,0x1404b6468,0x1404b8369,0x1405aea01,0x140927193,0x14143be26),112)); OVR.update({0x1404c9ee5:199,0x1421750b4:199})
 FX={}; FXM={}; THIS={}   # objects a function stores behind its arguments; functions that return their first argument
 
 def rn(i,r): return R64.get(i.reg_name(r)) if r else None
