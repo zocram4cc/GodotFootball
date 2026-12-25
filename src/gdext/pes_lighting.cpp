@@ -239,10 +239,15 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
       skyMat->set_shader_parameter("height_mie", float(a.mieHeightScale / 1000.0));
       skyMat->set_shader_parameter("mie_g", float(a.mieAnisotropy));
       skyMat->set_shader_parameter("mie_absorption", float(a.mieAbsorptionRate));
-      skyMat->set_shader_parameter("sun_direction", Vector3(toSun.x, toSun.y, toSun.z));
+      skyMat->set_shader_parameter("cloudiness", float(a.cloudiness));
+      skyMat->set_shader_parameter("beta_rayleigh_cloudy",
+                                   Vector3(a.rayleighScatteringOfCloudySky.x, a.rayleighScatteringOfCloudySky.y, a.rayleighScatteringOfCloudySky.z));
+      skyMat->set_shader_parameter("beta_mie_cloudy", Vector3(a.mieScatteringOfCloudySky.x, a.mieScatteringOfCloudySky.y, a.mieScatteringOfCloudySky.z));
+      skyMat->set_shader_parameter("mie_g_cloudy", float(a.mieAnisotropyOfCloudySky));
       // The sky's sun and moon/airglow intensities are lux·π·skyColorSunScale (sun-radiance §1.6: the live
       // moon slot reads 0.6283 = moonLux·π·0.2); the span's skyLightSunScale is not in them.
-      const pes::SkyIntensities radiance = pes::SkyRadianceScales(s, a, fade);
+      const pes::SkyIntensities radiance = pes::SkyRadianceScales(s, a, pes::SunToDirection(a, useHour, useMinute));
+      skyMat->set_shader_parameter("sun_direction", Vector3(radiance.to_light.x, radiance.to_light.y, radiance.to_light.z));
       skyMat->set_shader_parameter("sun_intensity", float(radiance.sun));
       skyMat->set_shader_parameter("star_intensity", float(radiance.star));
       // Fox's sky-light SH9 (docs/re/pes-re-lighting.md Part B §5): the span's .atsh row, rendered on the

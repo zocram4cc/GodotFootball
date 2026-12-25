@@ -680,8 +680,12 @@ Vec3 SunColour(const LightSettings& settings, const AtshTable* atsh, bool cloudy
   return {c.x * scale, c.y * scale, c.z * scale};
 }
 
-SkyIntensities SkyRadianceScales(const LightSettings& s, const Atmosphere& atmo, double sunFade) {
-  return {s.sunLux * sunFade * kPi * atmo.skyColorSunScale, s.moonLux * kPi * atmo.skyColorSunScale};
+SkyIntensities SkyRadianceScales(const LightSettings& s, const Atmosphere& atmo, const Vec3& to_sun) {
+  constexpr double MOON_FADE_FROM = -0.142629, MOON_FADE_OVER = 0.0103569;  // of the sun's height
+  const Vec3 from_sun = {-to_sun.x, -to_sun.y, -to_sun.z};
+  const double scale = kPi * atmo.skyColorSunScale, star = atmo.starLight * scale;
+  if (const double sun = s.sunLux * SunHorizonFade(from_sun); sun > 0) return {sun * scale, star, to_sun};
+  return {s.moonLux * std::clamp((MOON_FADE_FROM - to_sun.y) / MOON_FADE_OVER, 0.0, 1.0) * scale, star, from_sun};
 }
 
 std::array<Vec3, 9> AtshSkySh(const AtshTable& atsh, bool cloudy, int hour, int minute) {
