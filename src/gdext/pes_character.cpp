@@ -1,5 +1,6 @@
 #include "gdext/pes_character.hpp"
 #include "gdext/pes_mesh.hpp"
+#include "gdext/pes_shadow_body.hpp"
 
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/cubemap.hpp>
@@ -143,7 +144,7 @@ class Build {
   Ref<Texture> LayeredTexture(const std::string& path);
   Ref<Material> MakeCollarShade();
   bool FacesSampleOpaque(const pes::FmdlMesh& mesh, const CachedTexture& tex) const;
-  Ref<ArrayMesh> MakeMesh(const pes::FmdlMesh& mesh, const std::vector<int>& jointOfBone, int* unbound);
+  Array SkinnedSurface(const pes::FmdlMesh& mesh, const std::vector<int>& jointOfBone, int* unbound);
 
   const pes::PesVfs& vfs_;
   const pesrig::Rig& rig_;
@@ -175,6 +176,7 @@ class Build {
   Ref<Skin> skin_;      // parts authored on the render pose (body.skl): aligned by W
   Ref<Skin> animSkin_;  // parts authored on the anim pose (some boots.skl): no alignment
   std::unordered_set<std::string> packBones_;  // the skeleton of the pack being added; empty when it brings none
+  ShadowBody shadowBody_;
   int kept_ = 0, dropped_ = 0, unbound_ = 0;
 };
 
@@ -481,7 +483,7 @@ Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMate
   return mat;
 }
 
-Ref<ArrayMesh> Build::MakeMesh(const pes::FmdlMesh& mesh, const std::vector<int>& jointOfBone, int* unbound) {
+Array Build::SkinnedSurface(const pes::FmdlMesh& mesh, const std::vector<int>& jointOfBone, int* unbound) {
   const int64_t n = int64_t(mesh.pos.size());
   PackedFloat32Array weights;
   PackedInt32Array bones;
@@ -522,10 +524,7 @@ Ref<ArrayMesh> Build::MakeMesh(const pes::FmdlMesh& mesh, const std::vector<int>
   Array arrays = FmdlSurfaceArrays(mesh);
   arrays[Mesh::ARRAY_BONES] = bones;
   arrays[Mesh::ARRAY_WEIGHTS] = weights;
-  Ref<ArrayMesh> am;
-  am.instantiate();
-  am->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
-  return am;
+  return arrays;
 }
 
 void Build::Begin() {
@@ -635,8 +634,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     const std::string label = entryPath + "#" + std::to_string(mi) + " (" + (fm ? fm->name : "?") + ", " + baseStem + ")";
     std::string reason;
     const bool kitSlot = mode_ == Mode::FaceOnly && pes::IsKitSlotTexture(baseStem);
-    if (fm && pes::IsBlurGuard(fm->technique)) reason = "blur guard";
-    else if (mode_ == Mode::FaceOnly && pes::IsEffectTexture(baseStem)) reason = "effect texture";
+    if (mode_ == Mode::FaceOnly && pes::IsEffectTexture(baseStem)) reason = "effect texture";
     else if (mode_ == Mode::FaceOnly && base && !kitSlot) {
       if (const CachedTexture* tex = LoadTexture(*base)) {
         if (tex->maxAlpha <= pes::HIDER_MAX_ALPHA) reason = "kit hider (transparent texture)";
@@ -656,7 +654,10 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
       mat = MakeMaterial(*model, mesh.materialIndex, kitSlot, mesh.alphaFlags);
       for (Ref<ShaderMaterial> sm = mat; sm.is_valid(); sm = sm->get_next_pass()) sm->set_shader_parameter("two_sided", twoSided);
     }
-    Ref<ArrayMesh> am = MakeMesh(mesh, jointOfBone, &unbound_);
+    const Array surface = SkinnedSurface(mesh, jointOfBone, &unbound_);
+    Ref<ArrayMesh> am;
+    am.instantiate();
+    am->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, surface);
     am->surface_set_material(0, mat);
     MeshInstance3D* mi3d = memnew(MeshInstance3D);
     mi3d->set_name(ToGd("mesh_" + part + "_" + std::to_string(mi)));
@@ -667,6 +668,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     skeleton_->add_child(mi3d);
     const bool still = !onHand && OnStillBones(*model, mesh, rig_, packBones_);
     if (!still) mi3d->set_skin(skin);
+    if (!still) shadowBody_.Add(surface, skin);  // meshes that cast no shadow in the sun as well: PES draws them into this one
     mi3d->set_skeleton_path(still ? NodePath() : NodePath(".."));
     UtilityFunctions::print("  keep ", ToGd(label), ": ", int64_t(mesh.pos.size()), " vertices");
     ++kept_;
@@ -674,6 +676,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
 }
 
 Node3D* Build::Finish() {
+  skeleton_->set_meta("shadow_bodies", shadowBody_.Bodies());  // for PesLampShadows
   UtilityFunctions::print("character ", faceId_, ": ", kept_, " meshes kept, ", dropped_, " dropped, ", unbound_,
                           " vertices without a resolvable joint (bound to body), ", unresolved_, " textures unresolved");
   return root_;
@@ -846,8 +849,8 @@ Node3D* Build::Assemble(const pes::KitConfig& kit, const pes::PlayerLook& look) 
 
 void PesCharacterBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build_face_model", "library", "face_id"), &PesCharacterBuilder::build_face_model);
-  ClassDB::bind_method(D_METHOD("build_player", "library", "team_id", "kit_index", "face_id", "number", "name", "goalkeeper"),
-                       &PesCharacterBuilder::build_player, DEFVAL(-1), DEFVAL(String()), DEFVAL(false));
+  ClassDB::bind_method(D_METHOD("build_player", "library", "team_id", "kit_index", "face_id", "number", "name", "goalkeeper", "face_of"),
+                       &PesCharacterBuilder::build_player, DEFVAL(-1), DEFVAL(String()), DEFVAL(false), DEFVAL(-1));
   ClassDB::bind_method(D_METHOD("build_official", "library", "official_id", "kit_config", "assistant"),
                        &PesCharacterBuilder::build_official);
 }
@@ -861,13 +864,13 @@ Node3D* PesCharacterBuilder::build_face_model(const Ref<PesLibrary>& library, in
 }
 
 Node3D* PesCharacterBuilder::build_player(const Ref<PesLibrary>& library, int team_id, int kit_index, int face_id,
-                                          int number, const String& name, bool goalkeeper) {
+                                          int number, const String& name, bool goalkeeper, int face_of) {
   if (library.is_null() || !library->rig()) {
     UtilityFunctions::push_error("PesCharacterBuilder: library is not open");
     return nullptr;
   }
   Build build(library->vfs(), *library->rig(), library->appearances(), face_id, Mode::Player,
-              pes::PlayerFaceFolder(pes::WornId(library->appearances(), face_id)));
+              pes::PlayerFaceFolder(pes::WornId(library->appearances(), face_of < 0 ? face_id : face_of)));
   build.SetMarkings(number, FromGd(name), library->marking_fonts());
   return build.RunPlayer(team_id, kit_index, goalkeeper);
 }

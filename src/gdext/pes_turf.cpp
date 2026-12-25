@@ -125,6 +125,7 @@ Error PesTurf::build(const Ref<PesLibrary>& library, Node* stadium) {
   if (const Surface paint = FindSurface(stadium, DECAL_SHADER, PAINT_MATERIAL); paint.material.is_valid()) {
     if (const auto toUv = GroundToUv(paint)) {
       mat->set_shader_parameter("paint", paint.material->get_shader_parameter("Base_Tex_SRGB"));
+      mat->set_shader_parameter("paint_surface", paint.material->get_shader_parameter("SpecularMap_Tex_LIN"));
       mat->set_shader_parameter("paint_uv", *toUv);
     } else {
       UtilityFunctions::push_warning("PES pitch paint is not laid flat over the ground: the grass stays unpainted");

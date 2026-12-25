@@ -271,11 +271,6 @@ TEST(Fpk, MemberStartingPastEofIsStillRejected) {
 }
 
 // ---- pack rules (GF fmdl_to_fullbody.py conventions) ----
-TEST(PackRules, OnlyTheTechniqueMakesABlurGuard) {
-  EXPECT_TRUE(pes::IsBlurGuard("fox3DDF_Blin_Fuzzblock"));
-  EXPECT_FALSE(pes::IsBlurGuard("fox3DDF_Blin"));  // a whole keeper in a material called "Body antiblur", and most outlines
-}
-
 TEST(PackRules, KitSlotIsDummyKitOrBareUniformSlot) {
   EXPECT_TRUE(pes::IsKitSlotTexture("dummy_kit"));
   EXPECT_TRUE(pes::IsKitSlotTexture("u0XXXp0"));
