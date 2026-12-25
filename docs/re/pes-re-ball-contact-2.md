@@ -31,7 +31,7 @@ not from the decompiler's variable names — that was the bug class this report 
    **0.7 … 0.735**, and it is not a constant — it ramps with the incoming vertical speed.
 4. **OBS — The mode byte writer is `0x140872479` (`mov [rax+0x279d], bl`)**, inside
    `FUN_1408723d0`. It is set from a **3×3 table at `0x14349f718`** indexed by two
-   *sports-config* integers: `[cfg+0x78]` (call it `pitch`) and `[cfg+0x7c]` (call it `weather`).
+   *sports-config* integers: `[cfg+0x78]` (called `pitch` below; it is the grass) and `[cfg+0x7c]` (called `weather` below; it is the pitch, see 3.2).
    Table (`rows = pitch 0..2`, `cols = weather 0..2`):
 
    ```
@@ -400,6 +400,9 @@ Table at `0x14349f718` (raw bytes `02000000 01000000 01000000 02000000 01000000 
 ```
 
 ### 3.2 Which mode is a dry, normal pitch? (OBS + INF)
+
+**The two numbers are not pitch and weather but grass (`[cfg+0x78]`: long, normal, short) and pitch (`[cfg+0x7c]`: dry, normal, wet), see `pes-re-kick.md` 4; the rows of the table are the
+pitch, the columns the grass, and falling rain or snow gives mode 3 without the table.** Normal grass on a normal pitch is 1 and 1, mode 1.
 
 **CORRECTED 24-12-26 (OBS): a dry match has mode 1, not 2.** In all 18 captures of the running PES that were taken inside a frame (six stadiums, environment weather 0 in each)
 `[cfg+0x78]` and `[cfg+0x7c]` are 1 and 1, so the table gives **mode 1**. The constructor `0x14416E580` writes both; in a match loaded by `apps/pes_match` nothing writes the weather
