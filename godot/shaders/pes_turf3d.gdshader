@@ -6,6 +6,7 @@ shader_type spatial;
 render_mode cull_disabled, world_vertex_coords;
 #define PES_ID3
 #include "res://shaders/pes_light.gdshaderinc"
+#include "res://shaders/pes_lamp_shadow.gdshaderinc"
 
 uniform sampler2D Base_Tex_SRGB : filter_linear, repeat_disable;                     // t0 pitch_alp
 uniform sampler2D NormalMap_Tex_NRM : filter_linear_mipmap, repeat_enable;           // t6 turf_nrm
@@ -88,7 +89,7 @@ void vertex() {
 	// APPROX: PES's blades show the paint of the decal they stand on (celebration frame, stadium 29); how it does so is
 	// not decoded. The decal's own blend, on the encoded colour as in GB0.
 	vec4 mark = textureLod(paint, vec2(p.x, p.z) * paint_uv.xz + paint_uv.yw, 0.0);
-	colour.rgb = mix(colour.rgb, mark.rgb, mark.a);
+	colour.rgb = mix(colour.rgb, mark.rgb, mark.a) * pes_lamp_light(p.xz);
 
 	// The normal is the turf's, not the blade's.
 	vec2 nxy = vec2(turfN.r * turfN.a, turfN.g) * 2.0 - 1.0;

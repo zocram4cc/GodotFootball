@@ -1,5 +1,6 @@
 #include "gdext/pes_character.hpp"
 #include "gdext/pes_mesh.hpp"
+#include "gdext/pes_shadow_body.hpp"
 
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/cubemap.hpp>
@@ -143,7 +144,7 @@ class Build {
   Ref<Texture> LayeredTexture(const std::string& path);
   Ref<Material> MakeCollarShade();
   bool FacesSampleOpaque(const pes::FmdlMesh& mesh, const CachedTexture& tex) const;
-  Ref<ArrayMesh> MakeMesh(const pes::FmdlMesh& mesh, const std::vector<int>& jointOfBone, int* unbound);
+  Array SkinnedSurface(const pes::FmdlMesh& mesh, const std::vector<int>& jointOfBone, int* unbound);
 
   const pes::PesVfs& vfs_;
   const pesrig::Rig& rig_;
@@ -175,6 +176,7 @@ class Build {
   Ref<Skin> skin_;      // parts authored on the render pose (body.skl): aligned by W
   Ref<Skin> animSkin_;  // parts authored on the anim pose (some boots.skl): no alignment
   std::unordered_set<std::string> packBones_;  // the skeleton of the pack being added; empty when it brings none
+  ShadowBody shadowBody_;
   int kept_ = 0, dropped_ = 0, unbound_ = 0;
 };
 
@@ -481,7 +483,7 @@ Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMate
   return mat;
 }
 
-Ref<ArrayMesh> Build::MakeMesh(const pes::FmdlMesh& mesh, const std::vector<int>& jointOfBone, int* unbound) {
+Array Build::SkinnedSurface(const pes::FmdlMesh& mesh, const std::vector<int>& jointOfBone, int* unbound) {
   const int64_t n = int64_t(mesh.pos.size());
   PackedFloat32Array weights;
   PackedInt32Array bones;
@@ -522,10 +524,7 @@ Ref<ArrayMesh> Build::MakeMesh(const pes::FmdlMesh& mesh, const std::vector<int>
   Array arrays = FmdlSurfaceArrays(mesh);
   arrays[Mesh::ARRAY_BONES] = bones;
   arrays[Mesh::ARRAY_WEIGHTS] = weights;
-  Ref<ArrayMesh> am;
-  am.instantiate();
-  am->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
-  return am;
+  return arrays;
 }
 
 void Build::Begin() {
@@ -656,7 +655,10 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
       mat = MakeMaterial(*model, mesh.materialIndex, kitSlot, mesh.alphaFlags);
       for (Ref<ShaderMaterial> sm = mat; sm.is_valid(); sm = sm->get_next_pass()) sm->set_shader_parameter("two_sided", twoSided);
     }
-    Ref<ArrayMesh> am = MakeMesh(mesh, jointOfBone, &unbound_);
+    const Array surface = SkinnedSurface(mesh, jointOfBone, &unbound_);
+    Ref<ArrayMesh> am;
+    am.instantiate();
+    am->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, surface);
     am->surface_set_material(0, mat);
     MeshInstance3D* mi3d = memnew(MeshInstance3D);
     mi3d->set_name(ToGd("mesh_" + part + "_" + std::to_string(mi)));
@@ -667,6 +669,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     skeleton_->add_child(mi3d);
     const bool still = !onHand && OnStillBones(*model, mesh, rig_, packBones_);
     if (!still) mi3d->set_skin(skin);
+    if (!still) shadowBody_.Add(surface, skin);  // meshes that cast no shadow in the sun as well: PES draws them into this one
     mi3d->set_skeleton_path(still ? NodePath() : NodePath(".."));
     UtilityFunctions::print("  keep ", ToGd(label), ": ", int64_t(mesh.pos.size()), " vertices");
     ++kept_;
@@ -674,6 +677,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
 }
 
 Node3D* Build::Finish() {
+  skeleton_->set_meta("shadow_bodies", shadowBody_.Bodies());  // for PesLampShadows
   UtilityFunctions::print("character ", faceId_, ": ", kept_, " meshes kept, ", dropped_, " dropped, ", unbound_,
                           " vertices without a resolvable joint (bound to body), ", unresolved_, " textures unresolved");
   return root_;
