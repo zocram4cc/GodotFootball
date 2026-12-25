@@ -25,7 +25,8 @@ Error PesAnimation::load(const Ref<PesLibrary>& library, const String& name_or_h
     return ERR_UNCONFIGURED;
   }
   std::string err;
-  auto blob = pes::FindBodyClip(library->vfs(), pes::ClipId(FromGd(name_or_hash)), &err);
+  auto blob = name_or_hash.contains("/") ? library->vfs().Read(FromGd(name_or_hash), &err)  // a file of its own, as the menus' poses
+                                         : pes::FindBodyClip(library->vfs(), pes::ClipId(FromGd(name_or_hash)), &err);
   if (!blob) return ERR_FILE_NOT_FOUND;
   auto clip = pes::ParseGani(*blob, &err);
   if (!clip) {

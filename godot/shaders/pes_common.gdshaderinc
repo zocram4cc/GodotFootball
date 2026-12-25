@@ -70,3 +70,16 @@ vec4 pes_inscatter(float mu, float nu, float mu_s, vec3 beta_r, float h_r, vec3 
 	float ratio = sum_m * beta_m.r / max(sum_r.r, 1e-6);
 	return vec4(sum_r, ratio);
 }
+
+// What a lit surface's alpha is tested against: PES has no fixed threshold but a tile of 8 x 8 pixels of the screen (g_tex_mesh, t15; discard where
+// alpha < mesh.w * cb0[0].w), so a half transparent surface is a checkerboard and an edge frays instead of ending in a line.
+// ponytail: the tile's values are those of PES's other 8 x 8 tile (gr_dither_nrt_32b, Bayer) and the factor is 1: neither could be read, a
+// picture of the running PES shows the checkerboard they give (docs/ports/pes-port-HandsAndHair.md 5).
+float pes_mesh(vec2 pixel) {
+	uvec2 at = uvec2(pixel) & uvec2(7u);
+	uint across = at.x ^ at.y, rank = 0u;
+	for (uint bit = 0u; bit < 3u; ++bit) {
+		rank |= (((across >> bit) & 1u) << (5u - 2u * bit)) | (((at.y >> bit) & 1u) << (4u - 2u * bit));
+	}
+	return float(4u * rank + 2u) / 255.0;
+}

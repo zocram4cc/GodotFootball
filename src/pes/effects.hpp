@@ -1,11 +1,13 @@
 #pragma once
 
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "pes/locators.hpp"
 #include "pes/vfs.hpp"
 
 namespace pes {
@@ -55,8 +57,9 @@ std::optional<EffectConfig> ParseEffectConfig(std::string_view xml, std::string*
 std::string EffectPackPath(int stadiumId, bool night, bool rain);
 
 // Reads and parses the effect_config.xml inside that pack. Null, with `error` set, when the pack or its
-// config is missing or malformed.
+// config is missing or malformed. `lamps`: the locator models of the pack too, by the path a LightBillboard's locatorPath names.
+using LampFiles = std::map<std::string, std::vector<LampLocator>>;
 std::optional<EffectConfig> LoadEffectConfig(const PesVfs& vfs, int stadiumId, bool night, bool rain,
-                                             std::string* error);
+                                             std::string* error, LampFiles* lamps = nullptr);
 
 }  // namespace pes

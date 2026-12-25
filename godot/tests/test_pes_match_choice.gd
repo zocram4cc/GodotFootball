@@ -1,0 +1,87 @@
+extends SceneTree
+## What the menu before a match offers and orders (match/hud/pes_match_choice.gd), on lists of its own instead of an install's. Exit 0/1.
+
+const Choice := preload("res://match/hud/pes_match_choice.gd")
+const PROGRAM := "team\t701\tOne\t0:ff0000:00ff00,3:0000ff:ffffff\t80\t90,80,70,9\nteam\t702\tTwo\t0:000000:000000\t65535\t50,50,50,2\nteam\t703\tThree\t\t7\t50,50,50,2\n" \
+		+ "setting\tminutes\t10\nsetting\tlevel\t6\nsetting\tseason\t1\nsetting\tweather\t0\nsetting\tstadium\t29\nsetting\tball\t4\nsetting\thome-condition\t5\n" \
+		+ "men\t701\t1\t70101 1 190 - Keeper\t70102 23 175 0aff Two words\n" + "stadium\t29\t1\t0\nstadium\t80\t1\t1\nstadium\t7\t0\t0\n"
+
+## Stands in for PesMatchLists: texts are their numbers, tables small ones.
+class Lists:
+	func balls() -> Array: return [{"number": 1, "name": "B1"}, {"number": 4, "name": "B4"}]
+	func stadiums() -> Array: return [{"number": 29, "name": "S29"}, {"number": 80, "name": "S80"}, {"number": 7, "name": "S7"}]
+	func leagues() -> Array: return [{"competition": 9, "flag": 236, "name": "L", "teams": PackedInt32Array([701, 702])}, {"competition": 8, "flag": 0, "name": "M", "teams": PackedInt32Array([703, 999])}]
+	func text(number: int) -> String: return "t%x" % number
+	func words(address: int, count: int) -> PackedInt32Array:
+		var out := PackedInt32Array()
+		match address:
+			Choice.MINUTES: out = PackedInt32Array([5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 25, 30])
+			Choice.SUBSTITUTIONS: out = PackedInt32Array([0, 1, 2, 3, 3, 4, 5, 6])
+			Choice.EXTRA_SUBSTITUTIONS: out = PackedInt32Array([0, 0, 0, 0, 1, 0, 0, 0])
+			Choice.SEASON_WEATHER:
+				for row in [[2, 3, 0], [0, 3, 0], [0, 0, 0], [0, 1, 1], [0, 1, 2], [1, 3, 0], [1, 0, 0], [1, 1, 1], [1, 1, 2], [1, 2, 2]]:
+					out.append_array(PackedInt32Array(row + [100 + row[0], 200 + row[1]]))
+			_:
+				out.resize(count)
+		return out
+
+var failures := 0
+
+func check(got: Variant, wanted: Variant, what: String) -> void:
+	if got != wanted:
+		failures += 1
+		printerr("FAIL: %s: %s, not %s" % [what, got, wanted])
+
+func _setting(order: String, name: String) -> String:
+	var words := order.split(" ")
+	var at := words.find(name)
+	return words[at + 1] if at >= 0 else ""
+
+func _initialize() -> void:
+	var choice := Choice.new()
+	choice.setup(Lists.new(), PROGRAM)
+	check(choice.leagues.map(func(l: Dictionary) -> Array: return l["teams"]), [[701, 702], [703]], "a league holds the teams PES has")
+	choice.set_team(0, 701)
+	choice.set_team(1, 703)
+	check(choice.kits(0).map(func(k: Dictionary) -> int: return k["number"]), [0, 3], "a team's kits")
+	check([choice.men(0), choice.captain(0)], [[{"number": 70101, "shirt": 1, "height": 190, "look": "-", "name": "Keeper"}, {"number": 70102, "shirt": 23, "height": 175, "look": "0aff", "name": "Two words"}], 1], "a team's eleven")
+	check(choice.men(1), [], "a team without a line-up on file")
+	check(choice.teams[701]["strength"], [90, 80, 70, 9], "strengths")
+	check(choice.kits(1).size(), 1, "a team without kits on file still wears its first")
+
+	var order := choice.order()
+	check(order.begins_with("match 701 703 "), true, "the teams come first: " + order)
+	check([_setting(order, "minutes"), _setting(order, "stadium"), _setting(order, "ball"), _setting(order, "level")], ["10", "29", "4", "6"], "it starts from what PES had")
+
+	choice.step(choice.settings[Choice.TIME], 1)
+	choice.step(choice.settings[Choice.BALL], 1)  # past the last ball: the random one
+	order = choice.order()
+	check(_setting(order, "minutes"), "11", "one step on")
+	check(_setting(order, "ball") in ["1", "4"], true, "a random ball is one of the list")
+	choice.step(choice.settings[Choice.BALL], 1)
+	check(_setting(choice.order(), "ball"), "1", "around the end")
+
+	var weather: Dictionary = choice.surroundings[Choice.WEATHER]
+	check(weather["options"].size(), 9, "no snow where the stadium has none")
+	choice.pick(choice.surroundings[Choice.STADIUM], 1)
+	check(choice.surroundings[Choice.WEATHER]["options"].size(), 10, "snow in a stadium that has it")
+	choice.pick(choice.surroundings[Choice.WEATHER], 9)
+	order = choice.order()
+	check([_setting(order, "season"), _setting(order, "weather"), _setting(order, "night"), _setting(order, "pitch")], ["1", "2", "1", "2"], "snow in winter on a wet pitch; stadium 80 is played in at night")
+	choice.pick(choice.surroundings[Choice.STADIUM], 0)
+	check(int(_setting(choice.order(), "weather")) < 2, true, "the snow is gone with the stadium")
+	choice.pick(choice.surroundings[Choice.STADIUM], 2)
+	choice.pick(choice.surroundings[Choice.WEATHER], 0)
+	for i in 50:
+		if _setting(choice.order(), "weather") != "0":
+			check(false, true, "it never rains in a stadium without rain")
+			break
+
+	choice.pick(choice.surroundings[Choice.STADIUM], 3)
+	check(_setting(choice.order(), "stadium") in ["29", "80", "7"], true, "a random stadium")
+	choice.pick(choice.surroundings[Choice.STADIUM], 4)
+	check([_setting(choice.order(), "stadium"), choice.stadium()], ["80", 80], "the home team's own ground")
+	choice.set_team(0, 702)
+	check([choice.surroundings[Choice.STADIUM]["options"].size(), choice.surroundings[Choice.STADIUM]["at"]], [4, 0], "a team without one: the entry is gone")
+	print("choices checked")
+	quit(1 if failures else 0)

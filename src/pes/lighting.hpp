@@ -73,6 +73,10 @@ struct Atmosphere {
   double starLight = 0, skyLightLuminanceScale = 1, daySkyAmbientScale = 1, cloudiness = 0,
          influenceOfFog = 0;
   double skyColorSunScale = 1;  // TppAtmosphere S: the sun colour's π·S peak (1 if the file omits it)
+  // localFlags (0x141941C40): the sun is a light of its own only with "has a sun" and "enabled" both set; the bad weather's rigs leave it out.
+  static constexpr uint32_t LOCAL_SUN = 0x2 | 0x8, LOCAL_SUN_SHADOW = 0x10;
+  uint32_t localFlags = LOCAL_SUN | LOCAL_SUN_SHADOW;
+  bool HasSunLight() const { return (localFlags & LOCAL_SUN) == LOCAL_SUN; }
   std::string atshPath;  // .atshFilePath, e.g. the light's own AtmosphereSHCoefficients
   double shadowRange = 120, shadowRangeExtra = 80, hiResShadowRange = 35;
   double shadowProjectionRange = 30, shadowFadeRange = 0, selfShadowBias = -15;
@@ -149,6 +153,7 @@ struct LightRig {
   int timeAdvanceMode = 0;
   int previewSlot = 0;
   LightSettings global;
+  bool outdoors = false;  // the file has an atmosphere: a sun, a moon, a sky
   Atmosphere atmosphere;
   std::vector<TimeSpanSettings> spans;  // in TimeOfDay.timeSpans order
   std::vector<RigLight> lights;
@@ -170,6 +175,7 @@ struct LightRig {
 // Parses the fox2 payload of a light rig (.fpkd member ending ".fox2").
 std::optional<LightRig> ParseLightRig(const Fox2File& file, std::string* error);
 
+inline constexpr int kMenuRig = -1;  // in a stadium's place: the light PES has for the men beside its match menu
 // The rig's VFS path for stadium/weather: "f" = fine (report §2.2).
 std::string LightRigPath(int stadiumId, bool rain);
 // Reads and parses the rig. Null (error set) when missing or unreadable.
@@ -202,14 +208,15 @@ Vec3 AtshSunColor(const AtshTable& atsh, bool cloudy, int hour, int minute);
 // The sun on the pitch, PES's cb3[1]: the .atsh light times the span's skyLightSunScale, over π. Without an .atsh, white at
 // sunLux. (sunLux·π·skyColorSunScale is the sky's sun, not this one.)
 Vec3 SunColour(const LightSettings& settings, const AtshTable* atsh, bool cloudy, int hour, int minute);
-// The sky shader's radiance scales (sun-radiance §1.2, §1.6; pes-re-lighting Part B §10): the sun's
-// sunLux·sunFade·π·S and the moon/airglow moonLux·π·S, with S = TppAtmosphere.skyColorSunScale.
+// What lights the sky (sun-radiance §1.2, §1.6; pes-re-lighting Part B §10): the sun at sunLux until it is well below the horizon, then the
+// moon at moonLux from the opposite point, both times pi and TppAtmosphere.skyColorSunScale; the night's glow by starLight. The span's
 // skyLightSunScale is not part of them.
 struct SkyIntensities {
-  double sun = 0;
+  double sun = 0;  // of whichever of the two shines
   double star = 0;
+  Vec3 to_light;
 };
-SkyIntensities SkyRadianceScales(const LightSettings& s, const Atmosphere& atmo, double sunFade);
+SkyIntensities SkyRadianceScales(const LightSettings& s, const Atmosphere& atmo, const Vec3& to_sun);
 // The SH9 row for the rig weather slot, between the two entries around the time. PES's live matrices (capture seq28042,
 // 17:30) are 5/6 of the 17:24 entry and 1/6 of the 18:00 one.
 std::array<Vec3, 9> AtshSkySh(const AtshTable& atsh, bool cloudy, int hour, int minute);

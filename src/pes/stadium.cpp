@@ -135,6 +135,8 @@ bool AddSource(const PesVfs& vfs, const std::string& fpkdPath,
       if (!p->values.empty()) m.direction = static_cast<uint32_t>(p->values[0].i);
     if (const Fox2Property* p = ent.Find("flags"))
       if (!p->values.empty()) m.flags = static_cast<uint32_t>(p->values[0].u);
+    if (const Fox2Property* p = ent.Find("guid"))
+      if (!p->values.empty()) m.guid = p->values[0].s;
     out->push_back(std::move(m));
   }
   return true;

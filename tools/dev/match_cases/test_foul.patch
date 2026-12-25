@@ -1,0 +1,71 @@
+diff --git a/src/pes/foul/pes_adapter.cpp b/src/pes/foul/pes_adapter.cpp
+index 570c5e8de..4cc100a66 100644
+--- a/src/pes/foul/pes_adapter.cpp
++++ b/src/pes/foul/pes_adapter.cpp
+@@ -1,6 +1,8 @@
+ // Where PES's judge weighs a contact: reads what foul.hpp asks for out of PES's match. Everything here knows PES's calling convention and addresses;
+ // nothing else in this directory does. What is known of them: docs/re/pes-re-duels-fouls.md 2.
+ #include <cmath>
++#include <cstdio>
++#include <cstdlib>
+ 
+ #include "../angles.hpp"
+ #include "../pes_call.hpp"
+@@ -11,7 +13,7 @@
+ #define PES_FUNCTIONS(X)                                                                                                                      \
+   X(140A48910) X(140A48A10) X(140A48A30) X(140A489F0) X(140A6C8F0) X(141E532D0) X(140439EF0) X(140458740) X(1405B7390) X(1405B6870)          \
+   X(140A72E70) X(140A3E190) X(140A60530) X(140A62EE0) X(140A57800) X(140A62690) X(140A63F60) X(140A639A0) X(140A489D0) X(140A3AE30)          \
+-  X(140A74E60) X(140A627E0) X(141E532E0) X(1423E7FD0) X(140A3F570) X(1405B8000)
++  X(140A74E60) X(140A627E0) X(141E532E0) X(1423E7FD0) X(140A3F570) X(1405B8000) X(140A3BFC0) X(140481D70)
+ #define DECLARE(va) void pes_fn_##va(PesState& s);
+ PES_FUNCTIONS(DECLARE)
+ #undef DECLARE
+@@ -222,10 +224,47 @@ void WriteKind(uint8_t& kind, const Contact& contact, OffTheBall off_the_ball, c
+   write(his.TackleKind() == Tackle::kLunge ? Kind::kLunge : his.TackleKind() == Tackle::kShoulder ? Kind::kShoulder : Kind::kContact);
+ }
+ 
++// TEST ONLY, never committed. GF_TEST_FOUL="LEVEL:FOULER:VICTIM ...", each once at a contact, the next no sooner than 1200 frames later; -1: as
++// it is; LEVEL 9: a plain foul that hurts the victim. GF_TEST_INJURY: match::Injury in this state. GF_TEST_FROM: not before this frame.
++bool TestFoul(PesState& s, uint64_t judge, uint64_t teams, int& victim, int& other, int& level) {
++  static const char* at = std::getenv("GF_TEST_FOUL");
++  static const uint32_t from = std::getenv("GF_TEST_FROM") ? std::strtoul(std::getenv("GF_TEST_FROM"), nullptr, 0) : 0;
++  static uint32_t last = 0;
++  const uint32_t frame = At<uint32_t>(At<uint64_t>(Main() + kMainMatch) + kMatchFrame);
++  int fouler, hurt, read = 0;
++  if (!at || frame < from || (last && frame - last < 1200) || At<uint8_t>(judge + kJudgePending) || SideOf(victim) == SideOf(other)) return false;
++  if (std::sscanf(at, "%d:%d:%d %n", &level, &fouler, &hurt, &read) != 3) return false;
++  const uint64_t match = At<uint64_t>(Main() + kMainMatch);
++  const auto on = [&](int man) { return man < 0 || At<uint8_t>(match + 0x1748 + man); };
++  if (!on(fouler) || !on(hurt)) std::fprintf(stderr, "TEST skipped %d:%d:%d\n", level, fouler, hurt), at += read, last = 0;
++  if (fouler >= 0) other = fouler;
++  if (hurt >= 0) victim = hurt;
++  if (SideOf(victim) == SideOf(other)) return false;
++  at += read, last = frame;
++  std::fprintf(stderr, "TEST frame %u level %d fouler %d victim %d on the pitch %d %d\n", frame, level, other, victim,
++               Call<int32_t>(s, pes_fn_140A3BFC0, match, 0), Call<int32_t>(s, pes_fn_140A3BFC0, match, 1));
++  if (level == 9) {
++    level = 1;
++    const uint64_t injury = std::strtoull(std::getenv("GF_TEST_INJURY"), nullptr, 0);
++    const uint64_t man = uint64_t(Warning::IndexOf(s, victim));
++    At<float>(injury + 0x18 * man + 0x0C) = 255;
++    Call(s, pes_fn_140481D70, injury, teams, victim, other);
++    std::fprintf(stderr, "TEST hurt: state %d\n", At<int32_t>(injury + 0xDCC + 0x28 * man));
++  }
++  return true;
++}
++
+ // (judge, the victim, the man who challenged him): makes the contact a pending foul if it is one.
+ void JudgeContact(PesState& s) {
+   const uint64_t judge = s.gpr[RCX], teams = At<uint64_t>(At<uint64_t>(judge + kJudgeTeams)), record = At<uint64_t>(judge + kJudgeRecord);
+-  const int victim = int32_t(s.gpr[RDX]), other = int32_t(s.gpr[R8]);
++  int victim = int32_t(s.gpr[RDX]), other = int32_t(s.gpr[R8]), forced = 0;
++  if (TestFoul(s, judge, teams, victim, other, forced)) {
++    At<uint8_t>(record + kRecordSet) = 1;
++    float where[3];
++    Call(s, pes_fn_1405B6870, reinterpret_cast<uint64_t>(where), teams, victim, other);
++    Call(s, pes_fn_1405B8000, judge, reinterpret_cast<uint64_t>(where), other, victim, forced, forced == 4 ? 110 : forced == 3 ? 80 : 50, false, 0);
++    return;
++  }
+   const Body his(s, other), victims(s, victim);
+   const uint64_t info = Info(s, other);
+   At<uint8_t>(record + kRecordSet) = 1;

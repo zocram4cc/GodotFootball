@@ -51,6 +51,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("frame_number"), &PesMatch::frame_number);
   ClassDB::bind_method(D_METHOD("man_count"), &PesMatch::man_count);
   ClassDB::bind_method(D_METHOD("man_present", "index"), &PesMatch::man_present);
+  ClassDB::bind_method(D_METHOD("referee_props"), &PesMatch::referee_props);
   ClassDB::bind_method(D_METHOD("man_id", "index"), &PesMatch::man_id);
   ClassDB::bind_method(D_METHOD("man_position", "index", "alpha"), &PesMatch::man_position);
   ClassDB::bind_method(D_METHOD("man_heading", "index", "alpha"), &PesMatch::man_heading);
@@ -60,6 +61,11 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("man_keeper", "index"), &PesMatch::man_keeper);
   ClassDB::bind_method(D_METHOD("man_number", "index"), &PesMatch::man_number);
   ClassDB::bind_method(D_METHOD("stadium"), &PesMatch::stadium);
+  ClassDB::bind_method(D_METHOD("ball_id"), &PesMatch::ball_id);
+  ClassDB::bind_method(D_METHOD("night"), &PesMatch::night);
+  ClassDB::bind_method(D_METHOD("weather"), &PesMatch::weather);
+  ClassDB::bind_method(D_METHOD("season"), &PesMatch::season);
+  ClassDB::bind_method(D_METHOD("over"), &PesMatch::over);
   ClassDB::bind_method(D_METHOD("man_name", "index"), &PesMatch::man_name);
   ClassDB::bind_method(D_METHOD("man_look", "index"), &PesMatch::man_look);
   ClassDB::bind_method(D_METHOD("official_kit"), &PesMatch::official_kit);

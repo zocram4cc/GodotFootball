@@ -263,11 +263,8 @@ std::optional<LightRig> ParseLightRig(const Fox2File& file, std::string* error) 
   // reachable through their own `parent` link.
   std::vector<std::vector<std::string>> spanGroups;
   const Fox2Property* tsp = tod->Find("timeSpans");
-  if (!tsp || tsp->values.empty()) {
-    if (error) *error = "TimeOfDay has no timeSpans";
-    return std::nullopt;
-  }
-  for (const Fox2Value& v : tsp->values) {
+  if (!tsp || tsp->values.empty()) rig.spans.push_back({.name = "whole_day", .settings = rig.global});  // the menus' rig has no hours
+  else for (const Fox2Value& v : tsp->values) {
     const Fox2Entity* span = file.ByAddress(v.u);
     if (!span) continue;  // a dangling authoring ref: not a span we can use
     TimeSpanSettings s;
@@ -299,6 +296,7 @@ std::optional<LightRig> ParseLightRig(const Fox2File& file, std::string* error) 
     break;  // one per rig
   }
 
+  rig.outdoors = atmo != nullptr;
   if (atmo) {
     Atmosphere& a = rig.atmosphere;
     a.rayleighScattering = V3(*atmo, "rayleighScatteringCoefficient", a.rayleighScattering);
@@ -327,6 +325,7 @@ std::optional<LightRig> ParseLightRig(const Fox2File& file, std::string* error) 
     a.day = Int(*atmo, "day", a.day);
     a.starLight = Num(*atmo, "starLight", a.starLight);
     a.skyColorSunScale = Num(*atmo, "skyColorSunScale", a.skyColorSunScale);
+    a.localFlags = uint32_t(Num(*atmo, "localFlags", a.localFlags));
     a.skyLightLuminanceScale = Num(*atmo, "skyLightLuminanceScale", a.skyLightLuminanceScale);
     a.daySkyAmbientScale = Num(*atmo, "daySkyAmbientScale", a.daySkyAmbientScale);
     a.cloudiness = Num(*atmo, "cloudiness", a.cloudiness);
@@ -441,6 +440,7 @@ std::optional<LightRig> ParseLightRig(const Fox2File& file, std::string* error) 
 }
 
 std::string LightRigPath(int stadiumId, bool rain) {
+  if (stadiumId == kMenuRig) return "Asset/model/light/#Win/MatchMenu.fpkd";
   char buf[96];
   std::snprintf(buf, sizeof buf, "Asset/model/bg/st%03d/light/#Win/light_st%03d_a%c.fpkd",
                 stadiumId, stadiumId, rain ? 'r' : 'f');
@@ -681,8 +681,12 @@ Vec3 SunColour(const LightSettings& settings, const AtshTable* atsh, bool cloudy
   return {c.x * scale, c.y * scale, c.z * scale};
 }
 
-SkyIntensities SkyRadianceScales(const LightSettings& s, const Atmosphere& atmo, double sunFade) {
-  return {s.sunLux * sunFade * kPi * atmo.skyColorSunScale, s.moonLux * kPi * atmo.skyColorSunScale};
+SkyIntensities SkyRadianceScales(const LightSettings& s, const Atmosphere& atmo, const Vec3& to_sun) {
+  constexpr double MOON_FADE_FROM = -0.142629, MOON_FADE_OVER = 0.0103569;  // of the sun's height
+  const Vec3 from_sun = {-to_sun.x, -to_sun.y, -to_sun.z};
+  const double scale = kPi * atmo.skyColorSunScale, star = atmo.starLight * scale;
+  if (const double sun = s.sunLux * SunHorizonFade(from_sun); sun > 0) return {sun * scale, star, to_sun};
+  return {s.moonLux * std::clamp((MOON_FADE_FROM - to_sun.y) / MOON_FADE_OVER, 0.0, 1.0) * scale, star, from_sun};
 }
 
 std::array<Vec3, 9> AtshSkySh(const AtshTable& atsh, bool cloudy, int hour, int minute) {

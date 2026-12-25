@@ -19,6 +19,7 @@ const int COLUMN_ROWS = 8192;
 
 varying flat vec4 person;  // face, clothes, palette column, team colour
 varying flat float shirt;
+varying vec2 bump_uv;
 
 mat4 bone(int b, int row) {
 	int x = row / COLUMN_ROWS * 48 + b * 3;
@@ -47,6 +48,13 @@ void vertex() {
 	BINORMAL = normalize(mat3(skin) * BINORMAL);
 	person = vec4(INSTANCE_CUSTOM.xyz, COLOR.x);
 	shirt = COLOR.y;
+	// The sheet's upper half: six cloth cells on the left, six face cells on the right (3 x 2 each).
+	bump_uv = UV;
+	if (UV.y < 0.5) {
+		float side = UV.x < 0.5 ? 0.0 : 0.5;
+		vec2 cell = vec2(mod(COLOR.a, 3.0), floor(COLOR.a / 3.0));
+		bump_uv = vec2(side + (UV.x - side) * 0.334, UV.y * 0.5) + cell * vec2(0.167, 0.25);
+	}
 }
 
 // The mask's channels name the palette row (R 0-3, G 4-7, B 8-11) and the shade inside it.
@@ -79,15 +87,12 @@ void fragment() {
 		colour = clothes(UV);
 	}
 	ALBEDO = srgb_to_linear(colour);
-	// APPROX: the upper half's normals come from the cell of the man's cloth and face variant, which is
-	// not read here; the first cell stands for all of them (the lower half uses its own UV, as PES).
-	vec2 at = UV.y < 0.5 ? vec2(mod(UV.x, 0.5) * 0.334, UV.y * 0.5) : UV;
-	vec3 n = pes_normal(texture(bumps, at));
+	vec3 n = pes_normal(texture(bumps, bump_uv));
 	vec3 nw = normalize(TANGENT * n.x + BINORMAL * n.y + NORMAL * n.z);
 	vec3 srm = texture(surface, UV).rgb;
 	ROUGHNESS = pes_f(srm.g);
 	SPECULAR = pes_specular(srm.r);
 	BACKLIGHT = vec3(floor(srm.b * 63.0 + 0.5) / 63.0, srm.r, 0.0);
-	IRRADIANCE = pes_sky_light(nw, INV_VIEW_MATRIX);
+	IRRADIANCE = pes_sky_light(nw, INV_VIEW_MATRIX, VERTEX);
 	NORMAL_MAP = n * 0.5 + 0.5;
 }

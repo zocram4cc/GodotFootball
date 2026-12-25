@@ -10,11 +10,12 @@ inline float Wrapped(float bearing) {
   return bearing >= kFullTurn ? bearing - kFullTurn : bearing;
 }
 
-inline float AngleBetween(float a, float b) {
+// To between -180 and 180.
+inline float Signed(float angle) {
   constexpr float kFullTurn = 360.0f, kHalfTurn = 180.0f;
-  float angle = b - a;
-  if (std::abs(angle) > kHalfTurn) angle -= angle < 0 ? -kFullTurn : kFullTurn;
-  return std::abs(angle);
+  return std::abs(angle) > kHalfTurn ? angle - (angle < 0 ? -kFullTurn : kFullTurn) : angle;
 }
+
+inline float AngleBetween(float a, float b) { return std::abs(Signed(b - a)); }
 
 }  // namespace pes

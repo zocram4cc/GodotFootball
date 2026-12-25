@@ -56,7 +56,11 @@ target_include_directories(pes_match_sound_test PRIVATE ${CMAKE_SOURCE_DIR}/apps
 target_link_libraries(pes_match_sound_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_match_sound_test)
 
-add_executable(pes_match_coach_test pes_match_coach_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_coach.cpp)
+add_executable(pes_match_lists_test pes_match_lists_test.cpp)
+target_link_libraries(pes_match_lists_test PRIVATE pesfmt GTest::gtest_main)
+gtest_discover_tests(pes_match_lists_test)
+
+add_executable(pes_match_coach_test pes_match_coach_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_coach.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_teams.cpp)
 target_include_directories(pes_match_coach_test PRIVATE ${CMAKE_SOURCE_DIR}/apps ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/pes/translated)
 target_link_options(pes_match_coach_test PRIVATE LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState)
 target_link_libraries(pes_match_coach_test PRIVATE GTest::gtest_main)
@@ -92,9 +96,9 @@ set_tests_properties(godot_textures_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 
 add_test(NAME godot_pes_coach_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_coach.gd)
 set_tests_properties(godot_pes_coach_test PROPERTIES TIMEOUT 120)
-add_test(NAME godot_pes_next_match_test
-  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_next_match.gd)
-set_tests_properties(godot_pes_next_match_test PROPERTIES TIMEOUT 120)
+add_test(NAME godot_pes_match_choice_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_match_choice.gd)
+set_tests_properties(godot_pes_match_choice_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_model_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_model.gd)
 set_tests_properties(godot_model_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
@@ -145,6 +149,10 @@ add_executable(pes_effects_test pes_effects_test.cpp)
 target_link_libraries(pes_effects_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_effects_test)
 
+add_executable(pes_locators_test pes_locators_test.cpp)
+target_link_libraries(pes_locators_test PRIVATE pesfmt GTest::gtest_main)
+gtest_discover_tests(pes_locators_test)
+
 # Godot-side checks run the real extension headless; 77 = skipped (no PES21_ROOT).
 add_test(NAME godot_effects_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_effects.gd)
@@ -165,9 +173,9 @@ add_test(NAME godot_post_meter_test
 set_tests_properties(godot_post_meter_test PROPERTIES PASS_REGULAR_EXPRESSION "post meter: 0 failure" FAIL_REGULAR_EXPRESSION "FAIL:;SCRIPT ERROR" TIMEOUT 900)
 
 # Recorded-call emulator entry (frame_trace.run_recorded): synthetic snapshots, emulated with unicorn in the
-# harness Python. Without GF_DIFF_PYTHON, or without the image (PES_EXE), the test skips (77).
+# harness Python. Without GF_DIFF_PYTHON (with unicorn), or without the image (PES_EXE), the test skips (77).
 add_test(NAME translate_recorded_call_test
-  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] && [ -f \"$PES_EXE\" ] || exit 77; \
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] && [ -f \"$PES_EXE\" ] && \"$GF_DIFF_PYTHON\" -c 'import unicorn' 2>/dev/null || exit 77; \
 \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_recorded_call.py'")
 set_tests_properties(translate_recorded_call_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
@@ -243,12 +251,10 @@ add_test(NAME capsets_test
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/capsets/test_capsets.py)
 set_tests_properties(capsets_test PROPERTIES TIMEOUT 60)
 
-# readset.py's --windows classification: imports unicorn, so it runs under the harness Python (GF_DIFF_PYTHON) only.
-if(DEFINED ENV{GF_DIFF_PYTHON})
-  add_test(NAME readset_windows_test
-    COMMAND $ENV{GF_DIFF_PYTHON} ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_readset_windows.py)
-  set_tests_properties(readset_windows_test PROPERTIES TIMEOUT 120)
-endif()
+# readset.py's --windows classification: imports unicorn, so it skips (77) without a GF_DIFF_PYTHON that has it.
+add_test(NAME readset_windows_test
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] && \"$GF_DIFF_PYTHON\" -c 'import unicorn' 2>/dev/null || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_readset_windows.py'")
+set_tests_properties(readset_windows_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
 # The list of the functions the PES frame's library holds (layer_list.py), tools/build_pes_layer.sh's refusal of another image, and its units.
 add_test(NAME translate_layer_list_test
@@ -307,9 +313,9 @@ add_test(NAME translate_libm_models
   COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_libm_models.py'")
 set_tests_properties(translate_libm_models PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
 
-# The ucrtbase sqrtf model (sqrtss) against the correctly rounded single-precision root; needs the harness python only.
+# The ucrtbase sqrtf model (sqrtss) against the correctly rounded single-precision root; needs the harness python with unicorn.
 add_test(NAME translate_sqrt_model
-  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_sqrt_model.py'")
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] && \"$GF_DIFF_PYTHON\" -c 'import unicorn' 2>/dev/null || exit 77; \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_sqrt_model.py'")
 set_tests_properties(translate_sqrt_model PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
 # finish_one's coverage record skips an undecodable function (block_coverage's None), never unpacks it (plain python3).
@@ -344,4 +350,9 @@ if(_pes_frame_layer AND EXISTS "${_pes_frame_layer}")
   target_include_directories(pes_native_heap_test PRIVATE ${CMAKE_SOURCE_DIR}/src/pes/translated)
   target_link_libraries(pes_native_heap_test PRIVATE ${_pes_frame_layer} GTest::gtest_main)
   gtest_discover_tests(pes_native_heap_test PROPERTIES LABELS layer)
+  # The conditions of a match, set by hand and read by PES's own functions.
+  add_executable(pes_match_env_test pes_match_env_test.cpp ${CMAKE_SOURCE_DIR}/src/pes/guarded/match_env.cpp ${CMAKE_SOURCE_DIR}/src/pes/guarded/guarded.cpp)
+  target_include_directories(pes_match_env_test PRIVATE ${CMAKE_SOURCE_DIR}/src/pes/translated)
+  target_link_libraries(pes_match_env_test PRIVATE ${_pes_frame_layer} GTest::gtest_main)
+  gtest_discover_tests(pes_match_env_test PROPERTIES LABELS layer)
 endif()

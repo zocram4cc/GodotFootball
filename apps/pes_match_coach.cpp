@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -112,8 +113,19 @@ bool g_skip = false;
 
 bool Take(const std::string& text) {
   if (text == "skip") return g_skip = true;
-  if (NextMatch next; text == "leave" || (std::sscanf(text.c_str(), "match %u %u", &next.home, &next.away) == 2 && next.home && next.away))
+  if (text == "leave") return g_next_match = NextMatch{}, true;
+  if (std::istringstream words(text); std::string(text, 0, 6) == "match ") {
+    NextMatch next;
+    std::string name;
+    if (!(words >> name >> next.home >> next.away) || !next.home || !next.away) return false;
+    while (words >> name) {
+      std::optional<uint32_t>* const setting = Setting(next.settings, name);
+      uint32_t value = 0;
+      if (!setting || !(words >> value)) return false;
+      *setting = value;
+    }
     return g_next_match = next, true;
+  }
   int team = 0, n = 0;
   char what[16] = {}, value[16] = {};
   if (std::sscanf(text.c_str(), "%d %15s %15s", &team, what, value) != 3 || team < 1 || team > 2) return false;
@@ -214,12 +226,6 @@ void TickPlan(int frame) {
   }
 }
 
-// PES's own coach changes his men, hurt ones first of all (0x140521000, 0x140523910), also where a pad coaches the side.
-void ChangeAutomatically() {
-  for (int side = 0; side < 2; ++side)
-    if (const uint64_t team = Between(kTeams, kTeamHead, side)) std::memcpy(Bytes(team + kSheet + kSheetChanges), &kChangesAutomatic, sizeof kChangesAutomatic);
-}
-
 // The lines that have come in on the standard input since the last call; a terminal is not listened to.
 std::vector<std::string> Arrived() {
   static bool open = [] {
@@ -289,7 +295,6 @@ void ReadCoach(int frame) {
     if (!Take(line)) std::fprintf(stderr, "pes_match: frame %d: no such order: %s\n", frame, line.c_str());
     else if (log) std::fprintf(log, "%d %s\n", frame, line.c_str()), std::fflush(log);
   }
-  ChangeAutomatically();
   TickPlan(frame);
 }
 
@@ -346,6 +351,9 @@ bool CoachWaits() { return !g_orders[0].empty() || !g_orders[1].empty() || !g_ch
 void __wrap_team_tick(PesState& s) {
   const uint64_t brain = s.gpr[RCX], commands = At<uint64_t>(s.gpr[RDX] + kContextCommands), pads = At<uint64_t>(At<uint64_t>(kGameSlot) + kGamePads);
   const uint32_t side = At<uint32_t>(brain + kBrainSide);
+  // PES's own coach changes his men, hurt ones first of all (0x140521000, 0x140523910), also where a pad coaches the side. The setting has to stand
+  // in this record: the copy the others read is made from it in every frame of play (0x1404161E0).
+  std::memcpy(Bytes(s.gpr[R8] + kSheet + kSheetChanges), &kChangesAutomatic, sizeof kChangesAutomatic);
   if (side < 2 && !g_changes[side].empty()) AskForChanges(s, side, s.gpr[R8]);
   if (side > 1 || g_orders[side].empty() || !commands || !pads) return __real_team_tick(s);
   for (uint64_t pad = 0; pad < kPads; ++pad) {

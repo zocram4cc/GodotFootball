@@ -50,12 +50,23 @@ the sides what stands in it when the menu closes. We send what the menu sends, a
 | 0x1050015 | `0x141FCEC10`: back to the match | 0 |
 
 **Hurt men, and changes the coach does not order** (C, seen). PES's setting "automatic changes" is the word `+0x1460` of a side's sheet (`0x1408C4FF0`; 0 off). We
-switch it on for both sides: then PES's own coach changes men there too (`0x140521000`), as for a side of the computer's, hurt ones first (`0x140523910`), at the next
+switch it on for both sides, in the record the side's tick works on (its `R8`, `__wrap_team_tick`): PES makes the copy everybody reads from it in every frame of
+play (`0x1404161E0`), so a value set in the copy held in some stoppages only. Then PES's own coach changes men there too (`0x140521000`), as for a side of the computer's, hurt ones first (`0x140523910`), at the next
 stoppage that suits it. The coach's own orders go on working. Seen: 741-707, seed 1712141912, a yellow and a hurt man at frame 23108: he goes off, and the change comes
 at the goal of frame 26439 with PES's scene `change_injury_referee`.
 With it off, the match's step 0x23 (`0x140448E50`) opens the game plan (0x1050012) for a side that a person holds, a coach's pad too, if it has a hurt man and a change
 left, and stands still until the menu is left; so this match hung for good. It does the same for a keeper who is hurt or sent off (`0x140444220`), also with the setting on
 when no change is left (read, not seen). Nobody sees that menu here: it is closed as it stands. A hurt man in the field with no change left opens nothing.
+
+**A side without its keeper, a side too small** (C, seen with a test switch, tools/dev/match_cases).
+- Hurt, changes left: at that stoppage another man comes on in his place (`0x140523910`, `0x140521930`), a man for the field if the bench has no keeper.
+- Sent off, changes left: a man for the field makes way for the reserve keeper (`0x140523A10`, `0x140523210`). No reserve keeper: no change.
+- No change made: the game plan opens and is closed (`0x140444220`, only while the side has more than 7 men), the keeper is off, and two frames later one of the men on the pitch has the keeper's position (`0x140447B50`).
+- A second yellow sends the man off. A side with 6 men: three frames after the fifth has gone the match is over (period 10, stop reason 2), and the
+  after-match scenes follow; with 7 it goes on. The score stays what it was (seen 0:1 and 1:1); The 3-0: the match decides it (`0x140447B50`)
+  and keeps it apart from the goals: `MI+0x14D0` the short side (2: none), `+0x14D4` 1 or 2, `+0x14D8` the two scores, here 0 and 3 (C, seen by marking the bytes and
+  searching the memory). Only PES's after-match menu shows it: `menu::MatchStatsMenuRegularContent` (`0x1404EF310`, `0x1404E8040`) writes these two into `score_home`,
+  `score_away` when a side is short (C, read; the same function holds the `--:--` of the clock). That menu does not run here, so our picture ends with the played score.
 
 It takes 5 frames, any time in play, and counts at once; there is no need to wait for a stoppage. At a break PES does the same with 0x105001C and 0x105001E.
 An edit that writes what is there already leaves every man and the ball of the next 2,800 frames as they were.
@@ -93,6 +104,8 @@ The program computes ahead of the picture as far as the pipe holds, so an order 
 
 Two orders are for the match: `leave` ends it (`0x1050005`, the menus' word; PES then stands without a match) and `match HOME AWAY` loads the next one
 after that, or at once when there is none. They wait while a match is loading.
+After full time PES shows the match's replays (about 6,900 frames after five goals), then waits in its menu (owner state 0x13, step 2) until somebody leaves; with
+`--one-match` the program leaves there by itself, without it the match stands until `leave` or `match` comes.
 
 **Why a change can wait long (24-12-26).** PES asks at a stoppage whether changes are due (`0x140482210`); it answers yes only for some of them. C, read in the
 instructions, words of the match's record: restart `+0x1554`, reason `+0x1574`, foul kind `+0x1588`.

@@ -2,7 +2,7 @@ extends Node3D
 ## Shows one PES 2021 character from the user's install, optionally animated.
 ## Args after `--`: --pes21-root DIR --face ID [--team ID [--kit N]] [--clip NAME|0xHASH] [--in-place]
 ##   [--hide PART,...] [--number N --name NAME] [--yaw DEG] [--edit-save EDIT00000000] [--distance M]
-##   [--stadium N] [--weather W] [--time-zone T] [--season S] [--hour H] [--minute M] [--target-y M]
+##   [--stadium N] [--weather W] [--night T] [--season S] [--hour H] [--minute M] [--target-y M]
 ##   [--engine-pose DUMP --engine-label LABEL]: poses the skeleton with PES's anime engine output (GF_ENGINE_POSE_DUMP of pes_anime_engine_test)
 ## Each player's look comes from the user's save. --distance moves the camera (default 3.2 m, the
 ## whole figure; about 1.5 m frames a kit). The light is the stadium's rig, as pes_match.tscn builds it
@@ -45,7 +45,7 @@ func _ready() -> void:
 		return
 	var lighting: PesLighting = get_node("PesLighting")
 	if not lighting.setup(library, int(args.get("stadium", str(LIGHT_STADIUM_ID))),
-			int(args.get("weather", str(LIGHT_WEATHER_FINE))), int(args.get("time-zone", str(LIGHT_TIME_DAY))),
+			int(args.get("weather", str(LIGHT_WEATHER_FINE))), int(args.get("night", str(LIGHT_TIME_DAY))),
 			int(args.get("season", str(LIGHT_SEASON_SUMMER))), int(args.get("hour", "-1")),
 			int(args.get("minute", "0"))):
 		get_tree().quit(1)

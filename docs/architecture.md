@@ -71,7 +71,7 @@ state again. 600 frames played after loading equalled the unbroken run.
 |---|---|
 | `mem.bin` | the memory of a running PES, taken as it was about to run one frame (function `0x141B4F730`) |
 | `native_ctx.bin`, `native_maps.txt` | that moment's registers and the page list; `tools/dev/translate/native_replay.py stack CAPTURE --image "$PES_EXE"` writes them into the capture directory |
-| `start.txt` | lines `set ADDRESS VALUE`, `tick ADDRESS`, `at FRAME ADDRESS VALUE`: words the capture lacks and screen fades PES's drawing would advance |
+| `start.txt` | lines `set ADDRESS VALUE`, `at FRAME ADDRESS VALUE`: words the capture lacks; empty for a state from the main menu |
 
 A saved state also has `heap.txt`, and `sounds.txt` with what plays; one saved before PES's sound ran here lacks it, and its match is silent.
 
@@ -81,9 +81,19 @@ random numbers start from the computer's clock. A state in which no match runs l
 `PES_SAVE="90 DIR"` in the environment, from a state whose `start.txt` has the line `post 1 1050005` ("leave the match"); 90 is the frame after which
 it is saved. What is known of the way there: [ports/pes-port-KickOff.md](ports/pes-port-KickOff.md), [ports/pes-port-AnyTeams.md](ports/pes-port-AnyTeams.md).
 
-**What this means for other users:** you still need one capture of your own PES with a match in it, taken under Wine with sider (a PES add-on
-loader) and the tools in [tools/dev/rendezvous](../tools/dev/rendezvous/README.md); the hook for the frame function is not in `hook_plan.py`'s list, `start.txt`
-is written by hand, and none of this has been done on a second machine. It holds PES itself, started and with its database read; the match in it is not used.
+**What another user needs, who has only his PES folder.** At run time:
+
+| file | from | shareable |
+|---|---|---|
+| the PES 2021 folder: `Data/*.cpk`, and `download/` if there | his own install; only read | no |
+| the image (`pes_full.bin`) | his own running PES, once: `sudo python3 tools/pes21_import/dump_image.py IMAGE` | no |
+| the start state: `mem.bin`, `native_maps.txt`, `native_ctx.bin`, `start.txt` (about 700 MB) | the same PES in its main menu, once: `sudo python3 tools/pes21_import/take_state.py STATE_DIR IMAGE` | no |
+| `build/apps/pes_match` | built here from his image; it needs no library of the system | no: it is PES's code, translated |
+
+Then `pes_match STATE_DIR IMAGE PES_ROOT --home TEAM --away TEAM`. `--home` and `--away` are required with such a state, as no match is in it.
+PES need not run any more. The image must be of the same build of PES as the project's address list ([../README.md](../README.md)).
+Tried on 25-12-26: from such a state the program played three matches in a row, each to the final whistle.
+Not done yet: none of this has been tried on a second machine or with a second copy of PES.
 
 ## The frame record
 

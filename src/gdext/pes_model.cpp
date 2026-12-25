@@ -3,8 +3,10 @@
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
+#include <godot_cpp/classes/image_texture3d.hpp>
 #include <godot_cpp/classes/json.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -13,6 +15,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include <algorithm>
+#include <cstring>
 #include <string_view>
 #include <unordered_map>
 
@@ -22,6 +25,7 @@
 #include "pes/fpk.hpp"
 #include "pes/pack_rules.hpp"
 #include "pes/stadium.hpp"
+#include "pes/stadium_light.hpp"
 
 namespace godot {
 namespace {
@@ -38,12 +42,18 @@ constexpr const char* GOAL_NET_PICTURE = "Asset/model/bg/common/goal/sourceimage
 constexpr const char* GLOSS_ROLE = "SpecularMap_Tex_LIN";
 constexpr const char* PITCH_SHADER = "res://shaders/pes_pitch.gdshader";
 constexpr const char* GGX_DECAL_SHADER = "res://shaders/pes_ggx_decal.gdshader";
+constexpr const char* GLASS_SHADER = "res://shaders/pes_glass.gdshader";
+constexpr const char *GLOW_SHADER = "res://shaders/pes_glow_blend.gdshader", *ADDED_GLOW_SHADER = "res://shaders/pes_glow_add.gdshader";
 constexpr const char* BLIN_DECAL_SHADER = "res://shaders/pes_blin_decal.gdshader";
 constexpr const char* TEXANIM_SHADER = "res://shaders/pes_texanim.gdshader";
 constexpr const char* TEXANIM_TECHNIQUE = "fox3DDF_GGX_TexAnim_NC";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
 constexpr const char* PRESET_PARAM = "MatParamIndex_0";
 constexpr int NO_FACE = 0;  // static models have no face folder to fall back on
+
+bool EndsWith(std::string_view s, std::string_view tail) {
+  return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
+}
 
 // Fox technique -> shader. ConstantSRGB is unlit; "_Solid" is the opaque
 // variant. fox3DDC_GGX and fox3DDC_Blin are Deferred_Decal techniques (the
@@ -56,14 +66,15 @@ const char* ShaderFor(const std::string& technique) {
   if (technique == "fox3DFW_ConstantSRGB_NDR_Solid" || technique == "fox3DFW_Constant_NDR") return CONSTANT_SHADER;
   if (technique == "fox3DDC_GGX") return GGX_DECAL_SHADER;
   if (technique == "fox3DDC_Blin") return BLIN_DECAL_SHADER;
+  if (technique == "pes3DDC_Puddle_GGX" || technique == "pes3DDC_Puddle") return "res://shaders/pes_puddle.gdshader";
+  if (technique.starts_with("pes3DDC_Adjust")) return EndsWith(technique, "_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER;
+  if (technique.starts_with("pes3DFW_Glass2") || technique.starts_with("pes3DFW_Glass3")) return GLASS_SHADER;
+  if (technique == "fox3DFW_ConstantSRGB" || technique == "fox3DFW_Constant") return GLOW_SHADER;
+  if (technique == "fox3DFW_Lambert") return "res://shaders/pes_lambert.gdshader";
   if (technique == "fox3DFW_ConstantSRGB_NDR" || technique == "fox3DFW_Constant_NDR") return CONSTANT_BLEND_SHADER;
   if (technique == TEXANIM_TECHNIQUE) return TEXANIM_SHADER;
   if (technique.rfind("fox3DD", 0) == 0) return BLIN_SHADER;
   return nullptr;
-}
-
-bool EndsWith(std::string_view s, std::string_view tail) {
-  return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
 }
 
 // A baked-cloth mesh: each vertex's joint goes into UV2.x for the shader, and the bounds take in the whole motion.
@@ -105,8 +116,11 @@ class StaticBuild {
       mat->set_shader_parameter(ToGd("has_" + role), true);
       if (role == BILL_ROLE) mat->set_shader_parameter("pictures", Array::make(t->tex));  // a hoarding with a picture of its own
       if (role == BASE_ROLE) mat->set_shader_parameter("alpha_tested", t->hasAlpha);
+      if (t->hasAlpha && shaderPath == CONSTANT_SHADER)  // unlit surfaces blend by alpha
+        mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_BLEND_SHADER));
     }
     if (shaderPath == GOAL_NET_SHADER) PaintNet(mat);
+    if (shaderPath == GLASS_SHADER) mat->set_shader_parameter("normal_by_uv2", EndsWith(fm.technique, "_NrmUV"));
     return mat;
   }
 
@@ -213,17 +227,30 @@ Ref<ShaderMaterial> ForMesh(const Ref<ShaderMaterial>& mat, const pes::FmdlMater
     whole->set_shader_parameter("alpha_tested", false);
     return whole;
   }
-  if (!(mesh.alphaFlags & pes::FmdlMesh::TWO_SIDED) || fm.technique.rfind("fox3DFW_Constant", 0) != 0) return mat;
+  const bool two_sided = mesh.alphaFlags & pes::FmdlMesh::TWO_SIDED, added = mesh.Adds() && ShaderFor(fm.technique) == GLOW_SHADER;
+  if (fm.technique.starts_with("fox3DD") || !(two_sided || added)) return mat;
   Ref<ShaderMaterial> copy = mat->duplicate();
-  copy->set_shader_parameter("two_sided", true);
+  if (two_sided) copy->set_shader_parameter("two_sided", true);
+  if (added) copy->set_shader(ResourceLoader::get_singleton()->load(ADDED_GLOW_SHADER));
   return copy;
+}
+
+// Which models of a pack take a stadium's precomputed light, and where each of their vertices does; the texture's own normals.
+struct LightPlaces {
+  std::unordered_map<std::string, const std::vector<pes::Vec2>*> of;  // by pack member
+  Ref<ImageTexture> normals;
+};
+
+Ref<ImageTexture> TextureOf(int width, int height, Image::Format format, const PackedByteArray& pixels) {
+  const Ref<Image> image = Image::create_from_data(width, height, false, format, pixels);
+  return image.is_valid() ? ImageTexture::create_from_image(image) : Ref<ImageTexture>();
 }
 
 // Every fmdl of a pack (or only `want` when set) as one Node3D per fmdl, named
 // after the fmdl and holding its meshes as MeshInstance3Ds, so a caller can
 // place a stadium member by name and reuse the rest.
 Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<const uint8_t> pack,
-                    const std::string& name, const std::string& want = std::string()) {
+                    const std::string& name, const std::string& want = std::string(), const LightPlaces& light = {}) {
   Node3D* root = memnew(Node3D);
   root->set_name(ToGd(name));
   std::string err;
@@ -249,10 +276,18 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
       for (size_t i = 0; i < materials.size(); ++i)
         if (m->materials[i].technique == BILL_TECHNIQUE)
           build.HangPictures(materials[i], ToGd(e.path.substr(e.path.find_last_of('/') + 1)), schedule, pictures);
+    size_t points = 0, lit = 0;
+    for (const auto& mesh : m->meshes) points += mesh.pos.size();
+    const auto places = light.of.find(e.path);
+    const bool takes_light = places != light.of.end() && places->second->size() == points;
+    if (takes_light)
+      for (const auto& mat : materials) mat->set_shader_parameter("light_normal", light.normals);
     Node3D* group = memnew(Node3D);
     group->set_name(ToGd(e.path.substr(e.path.find_last_of('/') + 1)));
     group->set_meta("pes_member", ToGd(e.path));
     for (const auto& mesh : m->meshes) {
+      const size_t first = lit;
+      lit += mesh.pos.size();
       if (mesh.indices.empty()) continue;
       Ref<ArrayMesh> am;
       am.instantiate();
@@ -262,6 +297,11 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
         AABB bounds;
         AddTexAnim(mesh, m->materials[mesh.materialIndex], &arrays, &bounds);
         am->set_custom_aabb(bounds);
+      }
+      if (takes_light) {
+        PackedVector2Array at;
+        for (size_t i = first; i < lit; ++i) at.push_back(Vector2((*places->second)[i].x, (*places->second)[i].y));
+        arrays[Mesh::ARRAY_TEX_UV2] = at;
       }
       am->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
       if (mesh.materialIndex >= 0 && mesh.materialIndex < int(materials.size()))
@@ -291,6 +331,8 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
 void PesModelBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build_model", "library", "fpk_path", "member"), &PesModelBuilder::build_model);
   ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather", "home_team"), &PesModelBuilder::build_stadium, DEFVAL(-1));
+  ClassDB::bind_method(D_METHOD("has_own_light", "stadium"), &PesModelBuilder::has_own_light);
+  ClassDB::bind_method(D_METHOD("light_stadium", "stadium", "file"), &PesModelBuilder::light_stadium);
 }
 
 Node3D* PesModelBuilder::build_model(const Ref<PesLibrary>& library, const String& fpk_path, const String& member) const {
@@ -324,6 +366,17 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
   // two of its members are placed, and every material in it loads its textures
   // through StaticBuild's cache.
   std::unordered_map<std::string, Node3D*> meshed;  // pack member path -> its meshes
+  const auto precomputed = pes::LoadStadiumLight(library->vfs(), stadium_id);
+  LightPlaces light;
+  if (precomputed) {
+    PackedByteArray normals;
+    normals.resize(int64_t(precomputed->normals.size()));
+    std::copy(precomputed->normals.begin(), precomputed->normals.end(), normals.ptrw());
+    light.normals = TextureOf(precomputed->width, precomputed->height, Image::FORMAT_RGBA8, normals);
+    for (const auto& m : *models)
+      if (const auto it = precomputed->places.find(m.guid); it != precomputed->places.end()) light.of[m.member] = &it->second;
+  }
+  if (light.normals.is_valid()) root->set_meta("pes_light_normal", light.normals);
   for (const auto& m : *models) {
     // A MobCharacterModel carries sklFile (docs/re/pes-re-fox2-format.md 191):
     // the cornerflag rig is a skinned model PES positions at runtime, so its
@@ -344,7 +397,7 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
           // One child per fmdl of the pack, in pack order, each named after it
           // so every placement of one member re-uses the same subtree.
           StaticBuild build(library->vfs());
-          group = MeshMembers(build, *fpk, *pack, m.fpk.substr(m.fpk.find_last_of('/') + 1));
+          group = MeshMembers(build, *fpk, *pack, m.fpk.substr(m.fpk.find_last_of('/') + 1), {}, light);
           if (group != nullptr)
             for (int i = 0; i < group->get_child_count(); ++i) {
               Node3D* c = Object::cast_to<Node3D>(group->get_child(i));
@@ -369,6 +422,56 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
     root->add_child(placed);
   }
   return root;
+}
+
+bool PesModelBuilder::has_own_light(Node* stadium) const { return stadium->has_meta("pes_light_normal"); }
+
+// The file `pes_match --stadium-light` writes (StadiumLightFile in apps/pes_match_light.hpp). From then on every stand with a place on the light
+// takes it, and everything else the probes', instead of the open sky. No file, or an empty one: the open sky again.
+bool PesModelBuilder::light_stadium(Node* stadium, const PackedByteArray& file) const {
+  constexpr int64_t kHead = 16, kGrid = 64, kGridDepth = kGrid * 7, kAtlas = 96;
+  constexpr uint32_t kMark = 0x314C5350;  // "PSL1"
+  RenderingServer* server = RenderingServer::get_singleton();
+  server->global_shader_parameter_set("pes_probe_cell", 0.0f);
+  if (file.size() < kHead || file.decode_u32(0) != kMark) return false;
+  const int width = int(file.decode_u32(4)), height = int(file.decode_u32(8));
+  const double cell_m = file.decode_float(12);
+  const int64_t map = int64_t(width) * height * 4, grid = kGrid * kGrid * kGridDepth * 4, atlas = kAtlas * kAtlas * kAtlas * 8;
+  if (file.size() != kHead + 2 * map + grid + 3 * atlas) return false;
+  // R11G11B10F: unsigned halves with fewer digits, 6, 6 and 5 of 10.
+  PackedByteArray halves;
+  halves.resize(2 * map);
+  for (int64_t i = 0; i < map / 4; ++i) {
+    const uint32_t v = file.decode_u32(kHead + 4 * i);
+    constexpr uint16_t kOne = 0x3C00;
+    const uint16_t texel[4] = {uint16_t((v & 0x7FF) << 4), uint16_t((v >> 11 & 0x7FF) << 4), uint16_t((v >> 22) << 5), kOne};
+    std::memcpy(halves.ptrw() + 8 * i, texel, sizeof texel);
+  }
+  const Ref<ImageTexture> light = TextureOf(width, height, Image::FORMAT_RGBAH, halves),
+                          from = TextureOf(width, height, Image::FORMAT_RGBA8, file.slice(kHead + map, kHead + 2 * map));
+  const TypedArray<Node> meshes = stadium->find_children("*", "MeshInstance3D", true, false);
+  for (int64_t i = 0; i < meshes.size(); ++i) {
+    const Ref<Mesh> mesh = Object::cast_to<MeshInstance3D>(meshes[i])->get_mesh();
+    const Ref<ShaderMaterial> mat = mesh.is_valid() ? Ref<ShaderMaterial>(mesh->surface_get_material(0)) : Ref<ShaderMaterial>();
+    if (mat.is_null() || mat->get_shader_parameter("light_normal").get_type() == Variant::NIL) continue;
+    mat->set_shader_parameter("light_map", light);
+    mat->set_shader_parameter("light_direction", from);
+    mat->set_shader_parameter("has_light_map", true);
+  }
+  if (cell_m <= 0) return true;
+  const auto upload = [&](const char* name, int64_t size, int64_t depth, Image::Format format, int64_t at, int64_t bytes) {
+    TypedArray<Image> slices;
+    for (int64_t z = 0; z < depth; ++z)
+      slices.push_back(Image::create_from_data(int(size), int(size), false, format, file.slice(at + z * bytes / depth, at + (z + 1) * bytes / depth)));
+    Ref<ImageTexture3D> texture;
+    texture.instantiate();
+    if (texture->create(format, int(size), int(size), int(depth), false, slices) == OK) server->global_shader_parameter_set(name, texture);
+  };
+  int64_t at = kHead + 2 * map;
+  upload("pes_probe_grid", kGrid, kGridDepth, Image::FORMAT_RGBA8, at, grid), at += grid;
+  for (const char* name : {"pes_probe_r", "pes_probe_g", "pes_probe_b"}) upload(name, kAtlas, kAtlas, Image::FORMAT_RGBAH, at, atlas), at += atlas;
+  server->global_shader_parameter_set("pes_probe_cell", cell_m);
+  return true;
 }
 
 }  // namespace godot

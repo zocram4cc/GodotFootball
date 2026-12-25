@@ -74,7 +74,7 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 	_hud.play(SCORE, "scoreTime_losstime_off")
 	_hud.play(SCORE, "scoreTime_aggregate_off")
 	_hud.play(SCORE, "scoreTime_time_show")
-	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # without the smaller mipmaps, as PES: they blur the letters
 	_canvas.draw.connect(_draw_hud)
 	add_child(_canvas)
 	for i in PLATES.size():
