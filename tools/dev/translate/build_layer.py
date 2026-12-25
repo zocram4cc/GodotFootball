@@ -93,7 +93,7 @@ def groups(addresses, wrapped):
         yield run
 
 
-OWN_FUNCTION = re.compile(r"^(?:void pes_fn_([0-9A-F]{9})\(PesState& \w*\) \{|PES_(?:REPLACE(?:_ANSWERS)?|GUARDED)\(([0-9A-F]{9})[,)])", re.M)
+OWN_FUNCTION = re.compile(r"^(?:void pes_fn_([0-9A-F]{9})\(PesState& \w*\) \{|PES_(?:REPLACE(?:_ANSWERS(?:_FLOAT)?)?|GUARDED)\(([0-9A-F]{9})[,)])", re.M)
 
 
 def replaced_functions():
