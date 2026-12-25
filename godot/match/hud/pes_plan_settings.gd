@@ -6,6 +6,7 @@ const Page := preload("res://match/hud/pes_menu_page.gd")
 const PlanSide := preload("res://match/hud/pes_plan_side.gd")
 const Orders := preload("res://match/hud/pes_plan_orders.gd")
 const Rows := preload("res://match/hud/pes_plan_rows.gd")
+const Saves := preload("res://match/hud/pes_plan_saves.gd")
 const Men := preload("res://match/hud/pes_plan_men.gd")
 
 const WITH_THE_BALL := 1  # the formation PES shows for the player settings
@@ -19,6 +20,8 @@ const TEXT_SUPPORT := 0x320019
 const TEXTS_AUTOMATIC := {"level": 0x42004C, "trap": 0x13004A, "preset": 0x420046}
 const TEXT_AUTOMATIC_CHANGES := 0x3C0070
 const TEXT_DATA := 0x3C002F
+const TEXT_SAVE := 0x6D0005
+const TEXT_LOAD := 0x6D0004
 const TEXT_DEFAULT := 0x6C0038
 const TEXT_OFF := 0x6C000B
 const TEXT_ON := 0x6C000A
@@ -39,12 +42,13 @@ func players() -> Rows:
 		var side: Dictionary = _orders().sides[_plan.side]
 		var rows := [{"label": _text(TEXT_CAPTAIN), "now": [side["captain"]], "taken": func(place: int) -> void: _orders().captain(_plan.side, place)}]
 		for kind in TEXTS_TAKERS.size():
-			rows.append({"label": _text(TEXTS_TAKERS[kind]), "now": [side["takers"][kind]], "taken": func(place: int) -> void: _orders().taker(_plan.side, kind, place)})
-		return rows + [{"label": _text(TEXT_JOINERS), "now": side["joiners"], "taken": _take_joiner, "many": true}]
+			rows.append({"label": _text(TEXTS_TAKERS[kind]), "now": [side["takers"][kind]], "duty": kind, "taken": func(place: int) -> void: _orders().taker(_plan.side, kind, place)})
+		return rows + [{"label": _text(TEXT_JOINERS), "now": side["joiners"], "duty": TEXTS_TAKERS.size(), "taken": _take_joiner, "many": true}]
 	# Those chosen now are framed.
 	page.on_row = func(row: Dictionary) -> void:
 		for place: int in row["now"]:
 			_plan.half().framed[place] = "selected"
+		_plan.half().duty = row.get("duty", -1)
 	page.taken.connect(func(row: Dictionary) -> void:
 		_plan.open_page(Men.pick(row["label"], WITH_THE_BALL, false, func(place: int) -> void:
 			row["taken"].call(place)
@@ -84,10 +88,15 @@ func data() -> Rows:
 	var page := Rows.new()
 	page.beside = PlanSide.Beside.BENCH
 	page.title = func() -> String: return _text(TEXT_DATA)
-	page.rows = func() -> Array: return [{"label": _text(TEXT_DEFAULT)}]
-	page.taken.connect(func(_row: Dictionary) -> void:
-		_orders().bring_back(_plan.side)
-		_plan.leave_page(false))
+	page.rows = func() -> Array: return [{"label": _text(TEXT_SAVE)}, {"label": _text(TEXT_LOAD)}, {"label": _text(TEXT_DEFAULT)}]
+	page.taken.connect(func(row: Dictionary) -> void:
+		if row["label"] == _text(TEXT_DEFAULT):
+			_orders().bring_back(_plan.side)
+			_plan.leave_page(false)
+		elif row["label"] == _text(TEXT_SAVE):
+			_plan.open_page(Saves.open(TEXT_SAVE, true), false)
+		elif Saves.any():
+			_plan.open_page(Saves.open(TEXT_LOAD, false), false))
 	return page
 
 func _text(number: int) -> String:

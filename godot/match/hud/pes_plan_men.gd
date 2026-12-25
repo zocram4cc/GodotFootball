@@ -24,7 +24,6 @@ const ROW_HEIGHT := 42.0
 const PITCH_CORNER := Vector2(24, 216)
 const BENCH_CORNER := Vector2(528, 224)
 const PORTRAIT_MIDDLE := Vector2(0, -46)
-const STAMINA := Color8(56, 224, 48)  # INF: read off PES's picture
 # The hexagon in a square picture; playerGraph (180 x 213) has its middle at (90, 106) and its corners 60 from it.
 const GRAPH_SIZE := 180
 const GRAPH_MIDDLE := Vector2(90, 90)
@@ -79,7 +78,6 @@ static func add(menu: PesMenu, half: String) -> void:
 			menu.add_film_in("%s/%s" % [half, INFO], "iconPosition_%d" % which, icon, "%s/%s/%d/%d" % [half, INFO, i, which], PlanSide.POSITIONS_SMALL,
 					"cmnIconPositionGmPlan", false)
 		menu.add_film_in("%s/%s" % [half, INFO], "cmnParamChangeArrow", icon, "%s/%s/%d/becomes" % [half, INFO, i], ARROW, "cmnParamChangeArrowDark", false)
-		menu.set_texture("%s/%s" % [half, INFO], "gauge_bar", _stamina_bar(), icon)
 	menu.add_film_in("%s/%s" % [half, INFO], "playerGraph", "", "%s/%s/graph" % [half, INFO], GRAPH, "playerGraph", false)
 	for corner in TEXTS_FIGURE.size():
 		menu.move_clip("%s/%s/graph" % [half, INFO], "xywh_%d" % (corner + 1), Vector2(-CORNER_WIDENED, 0), "", CORNER_WIDENED)
@@ -98,16 +96,25 @@ func fill() -> void:
 		_phase = plan.phase
 	var bench := PlanSide.Beside.BENCH if _with_bench else PlanSide.Beside.NOTHING
 	_frame_men()
-	plan.half().turned_about = _of_other
-	plan.show_side(plan.lists.text(TEXT_SHEET) if _is_sheet else _title.call(), bench, _phase, not _with_bench, _whose())
+	plan.half().turned_about = _of_other and _side_shown() != plan.side
+	plan.show_side(plan.lists.text(TEXT_SHEET) if _is_sheet else _title.call(), bench, _phase, not _with_bench, _side_shown())
 	plan.half().framed = {}
+	plan.half().duty = -1
 	plan.half().turned_about = false
 	plan.half().rated_at = -1
 	_shade_pitch()
 	_show_hand()
-	_show_info(0, _held if _held >= 0 else _at)
-	_show_info(1, _at if _held >= 0 else -1)
-	_show_figure([_held, _at] if _held >= 0 else [_at])
+	_show_people()
+
+func _show_people() -> void:
+	var first := _held if _held >= 0 else _at
+	_show_info(0, _men()[first], _position(first), _would_play(first, _at))
+	_show_info(1, _men()[_at] if _held >= 0 else {}, _position(_at), _would_play(_at, _held))
+	_show_figure([_men()[first], _men()[_at]] if _held >= 0 else [_men()[_at]])
+
+# Whose name stands above.
+func _side_shown() -> int:
+	return _whose()
 
 func _whose() -> int:
 	return 1 - plan.side if _of_other else plan.side
@@ -167,29 +174,26 @@ func _shade_pitch() -> void:
 			image.fill_rect(Rect2i(Rect2(from, PlanSide.spot(areas[4 * i] - 0.5, areas[4 * i + 3] + 0.5) - from)), Color.TRANSPARENT)
 	plan.menu.set_texture(film, "areaPanel_0", ImageTexture.create_from_image(image))
 
-func _show_info(which: int, at: int) -> void:
+func _show_info(which: int, man: Dictionary, position := -1, would := -1) -> void:
 	var film: String = plan.below(INFO)
 	var clip := "playerInfo_%d" % which
-	var there := at >= 0 and at < _men().size()
+	var there := not man.is_empty()
 	var ink: Color = plan.colours[Page.DARK]
 	for icon in 2:
 		plan.menu.show_film("%s/%d/%d" % [film, which, icon], false)
 	plan.menu.play(film, "scene_usual", clip)
 	plan.menu.play(film, "staminaGauge_on" if there else "staminaGauge_off", clip)
 	plan.menu.show_film("%s/%d/becomes" % [film, which], there)
-	plan.menu.move_clip(film, "gauge_bar", Vector2.ZERO, clip, _men()[at]["stamina"] / 100.0 if there else 0.0)
+	plan.menu.set_texture(film, "gauge_bar", PlanSide.stamina_bar(man["stamina"]) if there else null, clip)
 	plan.menu.play(film, "cardWarning_off", clip)
 	if not there:
 		for text: String in ["playerName", "overall_0", "overall_1"]:
 			plan.menu.set_text(film, text, "", Page.LEFT, 1.0, Page.PES, clip, ink)
 		plan.menu.set_texture(film, "player", null, clip)
 		return
-	var man: Dictionary = _men()[at]
-	var position := _position(at)
 	plan.menu.set_picture(film, "player", PlanSide.PORTRAIT % man["id"], clip)
 	plan.menu.set_text(film, "playerName", "%d %s" % [man["shirt"], man["shown_name"]], Page.LEFT, 1.0, Page.PES, clip, ink)
 	plan.menu.set_text(film, "overall_0", PlanSide.rating(man, position), Page.CENTRE, 1.0, Page.MATCH_BOLD, clip, ink)
-	var would := _would_play(which, at)
 	plan.menu.set_text(film, "overall_1", PlanSide.rating(man, would) if would >= 0 else "-", Page.CENTRE, 1.0, Page.MATCH_BOLD, clip, ink)
 	for icon in 2:
 		var shown := position if icon == 0 else would
@@ -199,13 +203,13 @@ func _show_info(which: int, at: int) -> void:
 
 # The hexagon of what a man can do (0x140910C30), its corners from the top clockwise; of two men the second's outline. INF: that his numbers come in the
 # corners' order, and the colours.
-func _show_figure(places: Array) -> void:
+func _show_figure(men: Array) -> void:
 	for corner in TEXTS_FIGURE.size():
 		plan.menu.set_text(plan.below(INFO) + "/graph", "xywh_%d" % (corner + 1), plan.lists.text(TEXTS_FIGURE[corner]), Page.CENTRE, CORNER_SCALE, Page.PES, "",
 				plan.colours[Page.DARK])
 	var image := Image.create(GRAPH_SIZE, GRAPH_SIZE, false, Image.FORMAT_RGBA8)
-	for i in places.size():
-		var figure: PackedByteArray = _men()[places[i]]["figure"]
+	for i in men.size():
+		var figure: PackedByteArray = men[i]["figure"]
 		var corners := PackedVector2Array()
 		for corner in figure.size():
 			corners.append(GRAPH_MIDDLE + Vector2.UP.rotated(TAU * corner / figure.size()) * GRAPH_REACH * figure[corner] / 100.0)
@@ -219,19 +223,11 @@ func _show_figure(places: Array) -> void:
 
 static func _draw_line(image: Image, from: Vector2, to: Vector2, colour: Color) -> void:
 	for step in ceili(from.distance_to(to)) + 1:
-		image.fill_rect(Rect2i(Vector2i(from.move_toward(to, step)), Vector2i(2, 2)).intersection(Rect2i(0, 0, GRAPH_SIZE, GRAPH_SIZE)), colour)
+		image.fill_rect(Rect2i(Vector2i(from.move_toward(to, step)), Vector2i(2, 2)).intersection(Rect2i(Vector2i.ZERO, image.get_size())), colour)
 
-static func _stamina_bar() -> Texture2D:
-	var image := Image.create(1, 1, false, Image.FORMAT_RGBA8)
-	image.fill(STAMINA)
-	return ImageTexture.create_from_image(image)
-
-# Where he would play if the man held were put down now; -1: nowhere else.
-func _would_play(which: int, at: int) -> int:
-	if _held < 0 or _held == _at:
-		return -1
-	var other := _at if which == 0 else _held
-	return _formation()["position"][other] if other < ON_PITCH and at != other else -1
+# Where he would play if the man held were put down now, in the other's place; -1: nowhere else.
+func _would_play(at: int, other: int) -> int:
+	return _formation()["position"][other] if _held >= 0 and at != other and other < ON_PITCH else -1
 
 # --- keys and mouse
 
@@ -247,7 +243,7 @@ func _next(way: Vector2) -> int:
 	var from := _hand_place(_at)
 	var best := _at
 	var least := INF
-	for at in _count():
+	for at in range(_count()).filter(_may_stand_at):
 		var off := _hand_place(at) - from
 		var ahead := off.dot(way)
 		if ahead > 1.0:
@@ -256,6 +252,9 @@ func _next(way: Vector2) -> int:
 				least = far
 				best = at
 	return best
+
+func _may_stand_at(_at_man: int) -> bool:
+	return true
 
 func _count() -> int:
 	return mini(_men().size(), ON_PITCH + (PlanSide.BENCH if _with_bench else 0))
@@ -298,9 +297,13 @@ func click(at: Vector2) -> void:
 		confirm()
 
 func _under(at: Vector2) -> int:
-	var film: String = plan.half().film()
 	for i in range(_count() - 1, -1, -1):
-		var box: Rect2 = plan.menu.box_of("%s/pitch/%d/Name" % [film, i], "playerImage") if i < ON_PITCH else plan.menu.box_of(film + "/bench", "gmPlanPartsPenalty_%d" % (i - ON_PITCH))
-		if box.has_point(at):
+		if _may_stand_at(i) and _box(i).has_point(at):
 			return i
 	return -1
+
+func _box(at: int) -> Rect2:
+	var film: String = plan.half().film()
+	if at < ON_PITCH:
+		return plan.menu.box_of("%s/pitch/%d/Name" % [film, at], "playerImage")
+	return plan.menu.box_of(film + "/bench", "gmPlanPartsPenalty_%d" % (at - ON_PITCH))
