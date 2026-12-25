@@ -188,6 +188,7 @@ void CarryOutOrders(Orders& orders) {
   orders.leaving = orders.leaving && !MatchRuns() && !NoMatchStands();
   if (orders.teams_wait && NoMatchStands()) {
     if (!PutTeams(CallPes, orders.home, orders.away, orders.settings)) Die("the install lacks a team, or both");
+    OrdersIntoTheTeams();
     StartMatch(CallPes);
     orders.teams_wait = false;
   }
