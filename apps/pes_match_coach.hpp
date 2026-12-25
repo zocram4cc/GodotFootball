@@ -17,16 +17,24 @@
 // and, through PES's game plan, for the preset tactics in use:
 //   TEAM slider support|line|compactness 1..10
 //   TEAM style attack|build-up|area|positioning|defence|containment|pressure 0|1
-//   TEAM instruction N WHICH [SHIRT]     what instruction N (1 and 2 in attack, 3 and 4 in defence) is; 0 none
-//   TEAM swap SHIRT SHIRT                two men on the pitch change places
-//   TEAM place SHIRT POSITION DEPTH WIDTH   position 1 to 12, depth 0 to 52 from the own goal, width 0 (left) to 104
+//   TEAM instruction N WHICH [MAN]       what instruction N (1 and 2 in attack, 3 and 4 in defence) is; 0 none
+//   TEAM swap MAN MAN                    two men change places; with one from the bench it is a change
+//   TEAM place MAN POSITION DEPTH WIDTH [PHASE]   position 1 to 12, depth 0 to 52 from the own goal, width 0 (left) to 104
+//   TEAM formation WHICH [PHASE]         1 to 14 of PES's list; 0 the team's own. PHASE: kick-off, attack, defence; none: all three
+//   TEAM fluid on|off                    a formation for each phase, or the kick-off's for all
+//   TEAM mark MAN OPPONENT|none
+// each also for preset tactics that are not in use: TEAM in N slider ...; and for the side:
+//   TEAM copy N N | TEAM default         one preset over another; all three as the team brought them
+//   TEAM captain MAN | TEAM taker 0..5 MAN | TEAM join 1..3 MAN|none
+//   TEAM auto level|preset|trap|switch on|off | TEAM auto changes 0..3     what the computer does for the coach
+// MAN is a shirt number or #PLACE, his place in the squad; he is the one who has it when the order comes in.
 // and for the match itself:
 //   breaks wait                          from now on a break between two periods lasts until "continue"; before that the program ends it by itself
 //   continue                             the next period
 //   leave                                it is over: PES takes it down and stands without one
 //   match HOME AWAY [NAME VALUE]...      the same, then the match of these two teams is loaded; from no match too. NAME: a setting of
 //                                        pes_match_teams.hpp, "stadium 29 ball 4"; one that is not named stays as it was
-// TEAM 1 is the home side, 2 the away side. Lines come in on the standard input, when that is a pipe or a socket, and count for the frame about
+// TEAM 1 is the home side, 2 the away side; what is ordered for them behind `match` is in its game plan from the start. Lines come in on the standard input, when that is a pipe or a socket, and count for the frame about
 // to run. PES_COACH_LOG=FILE: each one is written there behind its frame's number. PES_COACH_PLAY=FILE gives such a file's commands again.
 
 // Takes the commands for this logic frame; before it runs.
@@ -41,9 +49,16 @@ bool AskedSkip();
 // "continue": since the last call? And whether a break waits for it.
 bool AskedContinue();
 bool BreaksWait();
+// The computer's changes of men, 0 (off) to 3, as ordered: part of a saved state.
+uint32_t ComputerChanges(int side);
+void SetComputerChanges(int side, uint32_t when);
 // Orders are on their way: not a moment to save the match.
 bool CoachWaits();
 // PES hides its HUD behind the game plan's menu, which is not here: the HUD's last frame stays while the coach's edits go through it. Asked once a frame.
 bool CoachPlanOpen();
+// The held orders of the game plan into the data PutTeams has laid down, before the match is loaded from them.
+void OrdersIntoTheTeams();
+// Both teams' men and game plans as PutTeams has laid them down, while no match runs; no conditions: they are rolled for each match.
+void ReadPlansBeforeTheMatch(pes::MatchCoach (&out)[2]);
 // Both sides' squads and tactics, after a frame.
 void ReadCoachBoard(pes::MatchCoach (&out)[2]);

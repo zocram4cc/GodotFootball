@@ -130,14 +130,49 @@ struct MatchPopups {
   PopupField field[kPopupFields];
 };
 
-// What a side's coach decides on (docs/ports/pes-port-CoachMode.md): PES's squad and the preset tactics in use.
-inline constexpr int kSquadMen = 23, kOnPitch = 11, kInstructions = 4, kChangesWaiting = 6;
+// What a side's coach decides on (docs/ports/pes-port-CoachMode.md 9): all PES's Game Plan shows and changes. A man is named by his place in
+// MatchCoach::man; kNobody where there is none.
+inline constexpr int kSquadMen = 23, kOnPitch = 11, kInstructions = 4, kChangesWaiting = 6, kPlanPresets = 3, kPlanPhases = 3, kPositions = 13, kTakers = 6,
+                     kJoiners = 3, kFigureCorners = 6, kDuties = kTakers + 1,
+                     kAbilities = 29, kSkills = 41, kComStyles = 7;
+inline constexpr uint8_t kNobody = 0xFF, kNotKnown = 0xFF;
+// PES's four pages "Player Details"; its text numbers for all of it: section 9 of the document.
+struct CoachDetails {
+  uint64_t skills = 0;          // a bit each, from the lowest, in the order of the page
+  uint16_t style_fits = 0;      // a bit a position: there his playing style shows
+  uint8_t com_styles = 0;       // a bit each
+  uint8_t playing_style = 0;    // 0 none, to 21
+  uint8_t age = 0, height_cm = 0, weight_kg = 0, left_footed = 0;
+  uint8_t inspire[3] = {};      // stars, 0 to 2: dribbling through, low pass, lofted pass
+  uint8_t ability[kAbilities] = {};  // as the page shows them: seventeen of its page 2, twelve of page 3
+};
 struct CoachMan {
   uint32_t id = 0;                    // PES's player number
   uint16_t shirt = 0;                 // up to 999: some teams of this install have such numbers
   uint8_t position = 0;               // PES's 0 to 12, GK to CF; of the first eleven only
   uint8_t stamina = 0, may_play = 0;  // percent; 0: not from the bench any more
   char name[39] = {};                 // as PES's HUD has it, UTF-8
+  uint8_t own_position = kNotKnown;   // what he is in the database, 0 to 12: the bench shows it
+  uint8_t condition = kNotKnown;      // the arrow, 0 (down) to 4 (up)
+  uint8_t rating[kPositions] = {};    // PES's overall rating of him at each position
+  uint8_t aptitude[kPositions] = {};  // how well he knows each: 0 not, 1 half, 2 well
+  uint8_t figure[kFigureCorners] = {};  // the hexagon, to 100: in the order of PES's own list (0x141513120)
+  uint8_t duty[kDuties] = {};           // PES's rating of him as a taker of each kind (MatchCoach::taker), last as one who joins the attack
+  uint8_t yellow = 0, red = 0, hurt = 0;
+  uint8_t came_on = 0, went_off = 0;  // in a change of this match
+  CoachDetails details;
+};
+struct CoachFormation {  // by place, 0 the keeper
+  uint8_t position[kOnPitch] = {};
+  uint8_t depth[kOnPitch] = {}, width[kOnPitch] = {};  // 0 to 52 from the own goal line to the middle; 0 (left) to 104
+};
+struct CoachPreset {
+  CoachFormation phase[kPlanPhases];  // at kick-off, with the ball, without it
+  uint8_t fluid = 0;                  // 0: the kick-off's formation holds in all three
+  uint8_t mark[kOnPitch] = {};        // the place of the opponent the man in this place marks, 0 to 10 of the other side, or kNobody
+  uint8_t slider[5] = {}, style[7] = {};
+  uint8_t instruction[kInstructions] = {}, instruction_on[kInstructions] = {};  // PES's number of each, 0 none
+  uint8_t instruction_man[kInstructions] = {};                                  // whom it is about (number 14: of the other side), or kNobody
 };
 struct MatchCoach {
   uint8_t men = 0;           // in PES's order: the places on the pitch, then the bench
@@ -145,10 +180,20 @@ struct MatchCoach {
   uint8_t plan = 0;          // which preset tactics are in use, from 0
   uint8_t waiting = 0;       // changes that wait for the next stoppage
   uint8_t off[kChangesWaiting] = {}, on[kChangesWaiting] = {};  // their places in `man`
-  uint8_t instruction[kInstructions] = {};                      // PES's number of each, 0 none
+  uint8_t instruction[kInstructions] = {};                      // of the preset in use, as the three below: the same is in preset[plan]
   uint8_t instruction_on[kInstructions] = {};
   uint8_t slider[5] = {}, style[7] = {};
   CoachMan man[kSquadMen];
+  CoachPreset preset[kPlanPresets];
+  uint8_t place_of[kOnPitch] = {};  // of each man on the pitch his place in a formation, 0 to 10: the row of PES's formations that is his
+  CoachFormation standard[kPlanPhases];  // what PES's list of formations calls "Default" (order "formation 0"), by place
+  uint8_t captain = kNobody;
+  uint8_t taker[kTakers] = {kNobody, kNobody, kNobody, kNobody, kNobody, kNobody};  // the kinds: section 9 of the document
+  uint8_t joiner[kJoiners] = {kNobody, kNobody, kNobody};                           // who joins the attack at a set piece
+  uint8_t auto_changes = 0;                                                         // substitutions by the computer, 0 (off) to 3
+  uint8_t auto_level = 0, auto_preset = 0, auto_trap = 0;                           // attack level, preset tactics, offside trap by the computer
+  uint8_t pad_preset = 0;                                                           // PES's "Switch Preset Tactics"
+  uint8_t changes_allowed = 0, changes_used = 0;
 };
 
 struct MatchDebug {

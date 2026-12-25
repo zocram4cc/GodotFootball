@@ -182,50 +182,123 @@ the rule above.
 The defensive line order moves brain `+0x54` (base 0.4 here) by 0.00625 an order and PES sets it back 40 frames after the last one: it is made to be held. Single presses do nothing one can see.
 Held for 3 s (an order every other frame, one start only): the centre-backs +2.3 and +6.4 m with "up", -1.9 and +0.3 m with "down". A held key repeats.
 
-## 9. The rest of the Game Plan: where PES keeps it (25-12-26; nothing of this has an order yet)
+## 9. The rest of the Game Plan (25-12-26)
 
-All of it travels the way section 3 describes: the menu's record (`*0x1436F38A0`, side k at `+0x14 + 0x248 k`) is given to the sides' sheets (team `+0x8E08`) by
-`0x141FC1590` when the menu closes. So a new order is a write into the record between opening and closing, like `slider`; no new way in is needed.
-C here means read in the instructions; none of these values has been changed in a running match yet. "Record" is counted from the side's start, "sheet" from the sheet's.
+Everything travels the way section 3 describes: the menu's record (`*0x1436F38A0`, side k at `+0x14 + 0x248 k`) is filled from the sides' sheets when the menu opens
+(`0x141FC26E0`) and given back to them (team `+0x8E08`) by `0x141FC1590` when it closes. An order is a write into the record in between; one opening carries as many orders
+as wait. Pad orders (`level`, `line`, `tactic`, `plan`) and these keep the order in which they were given. C: read in the instructions. SEEN: the order was given in a
+running match and the sheet had it afterwards. "Record" is counted from the side's start, "sheet" from the sheet's.
 
-| what | record | read by | setter, and what it checks | sheet, reader | who uses it in the match | order |
-|---|---|---|---|---|---|---|
-| captain | byte `+0x215` | `0x1408E1380` | `0x1408C5C50`: 0 to 39, or 255 | `+0x1438`, `0x1408C5020` | `0x140520930` gives it on after a change; 16 others, not read | no |
-| six takers | bytes `+0x20C` to `+0x211` | `0x1408E1B40` | `0x1408C5CF0`: kind 0 to 5, man 0 to 39 or 255; same order in both (`0x141FC06D0`) | `+0x143C + 4 kind`, `0x1408C5080` | free kick `0x1404A8AD0`, corner `0x1404A8620`, penalty `0x1404A90D0`; he must be on the pitch, else the best rated | no |
-| three who join the attack | bytes `+0x212` to `+0x214` | `0x1408E1D30` | `0x1408C5CB0`: 0 to 2, man 0 to 39 or 255 | `+0x1454 + 4 i`, `0x1408C5060` | `0x14051B8B0`, `0x1405F63C0`, `0x1405FC860`, `0x140A63220` | no |
-| marks, per preset | eleven bytes, preset `+0x91`: whom the man in this place marks | in `0x141FC1590` | `0x1408C5D10`: own man 0 to 10, opponent 0 to 10 or 255 for none; an opponent on the bench is left out | `+0x844 + 4 (11 preset + man)`, `0x1408C50A0` | the marking: `0x14052E310`, `0x14052EAB0`, `0x1405027A0` and more | no |
-| fluid formation, per preset | byte, preset `+0x9C` | `0x1408E2430` | `0x1408C5EF0`: preset 0 to 2 | `+0x1469 + preset`, `0x1408C5900` | the team's shape: `0x1405CD0F0`, `0x1405CE930` and more | no |
-| substitutions by the computer | byte `+0x216`, 0 to 3 | `0x1408E1320` | `0x1408C5C20`: 0 to 3 | `+0x1460`, `0x1408C4FF0` | `0x140521000`; section 3 | no; fixed at 3 by us, in every tick, so an order must replace that line |
-| offside trap by itself | byte `+0x217` | `0x1408E1330` | `0x1408C5C30`: on or off | `+0x1464`, `0x1408C5000` | `0x1404F6720` | no |
-| preset by the computer | byte `+0x218` | `0x1408E1340` | `0x1408C5C40`: on or off | `+0x1465`, `0x1408C5010` | `0x140500B90` | no; `plan N` changes it by hand |
-| a further switch, meaning OPEN | byte `+0x219` | `0x1408E2130` | `0x1408C5EE0`: on or off | `+0x1468`, `0x1408C5360` | `0x1406006D0`, `0x1408AF820` | no |
-| attack level by the computer | byte `+0x21A` | `0x1408E1310` | `0x1408C5C10`: on or off | `+0x1466`, `0x1408C4FE0` | `0x1404F8350` | no; `level` changes it by hand |
+| what | record | PES's setter, and what it checks | sheet | who uses it in the match | |
+|---|---|---|---|---|---|
+| captain | byte `+0x215` | `0x1408C5C50`: 0 to 39, or 255 | `+0x1438` | 12 functions, among them `0x1405346E0` (how fast a mark is handed on), `0x141F52AD0` (the armband) | SEEN |
+| six takers | `+0x20C` to `+0x211` | the menu's is `0x1408E3040`: who is named short taker and holds "second", or the other way round, makes room there for the best of the others | `+0x143C + 4 kind` | free kick `0x1404A8AD0`, corner `0x1404A8620`, penalty `0x1404A90D0` | SEEN |
+| three who join the attack | `+0x212` to `+0x214` | `0x1408C5CB0` | `+0x1454 + 4 i` | `0x14051B8B0`, `0x1405F63C0`, `0x1405FC860`, `0x140A63220` | SEEN |
+| marks, per preset | preset `+0x91`: eleven places of the opponent, by own place | `0x1408EE630`: three at most on one opponent, a fourth takes the last one's mark away | `+0x844 + 4 (11 preset + man)` | the marking: `0x14052E310`, `0x14052EAB0`, `0x1405027A0` and more | SEEN |
+| fluid formation, per preset | preset `+0x9C` | `0x1408C5EF0` | `+0x1469 + preset` | the team's shape: `0x1405CD0F0`, `0x1405CE930` and more | SEEN |
+| positions | preset `+0x21 phase`, eleven bytes | `0x1408C5E90`, and the limits of section 3 | `+0x8C8 + 4 (3 (11 preset + man) + phase)` | a copy at `+0x28`, see below | SEEN |
+| places | preset `+0x0B + 0x21 phase`, eleven pairs depth, width | `0x1408C5D50` | `+0x1B4`, `+0x268`, u16 each, `+ 2 (3 (10 preset + place - 1) + phase)`; none for the keeper | the same | SEEN |
+| substitutions by the computer | `+0x216`: 0 off, 1 late, 2 usual, 3 early (`src/pes/computer_coach`) | `0x1408C5C20` | `+0x1460` | `0x140521000`, `0x140520DE0` | SEEN |
+| offside trap by itself | `+0x217` | `0x1408C5C30` | `+0x1464` | `0x1404F6720` | SEEN |
+| preset by the computer | `+0x218` | `0x1408C5C40` | `+0x1465` | `0x140500B90` | SEEN |
+| attack level by the computer | `+0x21A` | `0x1408C5C10` | `+0x1466` | `0x1404F8350` | SEEN |
+| Switch Preset Tactics | `+0x219`, 1 on | `0x1408C5EE0` | `+0x1468` | the pads: `0x1408AF820` gives a side's pad two more orders (0x13, 0x14) when it is on | |
 
-Seen in a captured match, both sides, record and sheet alike: takers 9, 9, 0, 9, 9, 9, captain 0, nobody joins, no marks, every switch off. Only the takers differ
-from the empty values, so they are the only fields whose place this confirms.
+- **Men and places are two things.** In the record a formation's places name their men (`+0x1E4`, by number in the squad). In the sheet positions and marks go by the man's
+  place in the squad, depth and width by the place in the formation, and `+0x147C` (a byte a man) joins the two. After a swap they differ. A mark is kept by the places of both
+  men, so it stays with the place when two men swap (C: `0x141FC1590`, and the page's swap `0x1408EC600` leaves the marks alone; it only finds a new captain or taker for one who has left the eleven).
+- **While a change of men waits**, or the keeper is another one, PES does not carry the new positions over into the copy the match plays by (`0x141FCF130`; the carrying is
+  `0x1408C5920`): they count with the change. Seen: with a change waiting the copy stayed as it was. The board shows the plan as set.
+- **Which corner taker and which switch is which** is settled by the page's rows (PES's own pictures): Captain, Long FK Taker, Short FK Taker, FK Taker 2, Left CK Taker,
+  Right CK Taker, PK Taker, Players to Join Attack; Auto Change Attack/Defence Level, Auto Substitution, Auto Offside Trap, Auto change Preset Tactics. That the record keeps the
+  takers in the page's order is C (`0x141FC06D0`). Switch Preset Tactics is `+0x219`: the only
+  one that is on in the matches seen, as in the picture, and a saved plan with it off also loses "preset by the computer" (`0x1408FB2B0`); that the two pad orders are Back and Next is INF.
+  Our `plan N` works whatever it says: a page that offers the switch has to hold `plan` back itself.
+- **PES uses them** (seen, 757-721, takers ordered at frame 1,000): with every kind given to place 2 at home and 5 away, all three corners that came were taken by just these (seed 12,
+  frame 13,275; seed 13, frames 8,630 and 28,210); the sheets had 9 and 10, 3 and 4 there. A free kick deep in the own half was taken by the keeper all the same.
+- **Marks** (seen, the same start with and without the order at frame 1,310, some 7,500 frames of play each): with the ball in the own half the man stood within 3 m of the
+  opponent he was given in 29, 34 and 11 % of the frames, against 3, 1 and 0 %; mean distance 9.7, 13.1 and 18.0 m against 23.1, 26.1 and 33.7.
+- **A saved state** keeps all of it: 90 frames after 27 such orders the state was saved, and the 500 frames from it had the same men, ball, HUD and boards as the unbroken run (only
+  the sounds' own numbers differ, and one byte of the camera in the first frame).
+- **Without an order nothing changes:** a whole match (757-721, seed 7, 39,270 frames to the end of its after-match scenes) gives the same hash in every frame as the program before
+  this work; the boards themselves, whose layout is new, are left out of the hash.
+- The computer's substitutions: ours are on from the start (1), because of the menu for a hurt man that nobody would see (section 3). `auto changes 0` turns that off again.
+  The value is written to the side in every tick; a saved state has it in `start.txt` (`changes SIDE VALUE`).
 
-**Only inferred**
+### Formations
 
-- The takers' names: 0 long free kick, 1 short, 2 second man, 3 corner left, 4 corner right, 5 penalty. That 3 and 4 are corners and 5 the penalty is read in their choosers
-  ([pes-re-taker-map.md](../re/pes-re-taker-map.md)); left and right, and 0 to 2, are not.
-- The three at `+0x1454` are those who join the attack: from their count and their readers. An older note calls them takers.
-- `+0x1464` is the offside trap: PES has a class `ActionOffsideTrap`, and `0x1404F6720` compares men's places only in normal play. The class was not followed to it.
-- `+0x1469` is the fluid formation: it is per preset, and where it is off the giver also asks `0x1414C6220` about the preset's three phases. That function was not read.
-- A man in captain, takers and joiners is his number in the team's list of 40 (`0x140A3B000` looks him up there), not his shirt. That it is the squad record's `+0x34` is not checked.
+- PES's list (page "Change Formation", `0x14090CE70`): with one formation for all phases "Default" and fourteen; with fluid formation also the two other phases of the team, between
+  them (C and pictures). The fourteen are tables in the program, read by `0x141523430` (preset, which, phase): positions `0x1429803F0`, eleven u32 each; places `0x143508980`, eleven
+  pairs of bytes each; names `0x142619960`. Row i goes to the man in place i: nobody is moved (`0x1408ED5C0`).
+- "Default" (`0x1408E1760`) is **not** the team's own plan but a plain 4-2-3-1 out of the match's team data (`+0x35960 + 0x138 + 0x690 k + 0x460`), as in PES's picture, whose team plays
+  4-2-1-3. Data Management's default (`0x1408E2770`) gives the same to all three presets. `formation 0` and `default` do that.
+- The team's own plan, as a match begins with it: `+0x35960 + 0xE58 + 0x258 k` of the match's data, laid out like the menu's record from `+0x3C` on. `--plan` reads it.
+- A formation's name is a count of positions: 1 to 3, 4 and 5, 6 to 8, 9 to 12, groups of none left out (`0x14152B200`); the first number of the long form counts likewise.
 
-**OPEN**
+### What a man shows
 
-- The list of formations: not found. A formation is only its eleven positions and places per phase (section 3); `docs/re/pes-re-sheet-triple.md` names the file `TacticsFormation.bin` as
-  their source. Whether the menu's list comes from there is not read.
-- What the menu itself refuses (a keeper as corner taker, the same man twice). The setters check the range only. Its pages are the classes `matchPlan::SelectCaptain`,
-  `SelectSetPlayKicker`, `SelectSetPlay`, `SelectMark`, `SelectRole`, `EasyTacticsSelect`; their functions are not read.
-- What the values 1 and 2 of the substitutions mean, and whether a mark follows its man when two men change places.
+| field | from |
+|---|---|
+| rating at each position | `0x1415130F0` (his record, position, 2). Same as in PES's pictures: CF 109, SS 103, CB 81, back 85, keeper 70. The thirteen bytes a preset at squad man `+0x8E` are not it: they are filled for one mode only, else 99 |
+| how well he knows a position | `0x1414C66C0` with the number at `0x142978F90 + 4 position`: 0, 1, 2 |
+| own position | the same with 0 |
+| how good he is at a duty | `0x14150FD00` (record, kind): 0 to 5 the takers' kinds, 6 joining the attack. 77, 88, 99 as in the picture. The ground of a number: `0x1409156D0`, label and limit at `0x142629E60`: `abilityNumberBg_0` up to 74, `_1` to 84, `_2` to 94, `_3` above |
+| hexagon | `0x141513120` (record, corner, 0) |
+| condition | squad man `+0x88`: 0 the best, 4 the worst; the menu turns it round (`0x141FC05A0`) |
+| cards, hurt, came on or went off | squad man `+0x00`, `+0x01`; `+0x18`; `+0x120` |
+| changes allowed | the match's settings (game slot `+0x2C0`) `+0x18` |
 
-**Order to build in**
+His record is `*(*0x143705E10 + 0x50) + 0x35960 + 0x1308 + 0x188 (40 k + number)`. All of these are asked of PES's functions once a man, between two frames.
 
-1. The board tells the page all of these values, and the men's numbers of 40: every page needs that, and it changes nothing in the match.
-2. `captain SHIRT`, `taker KIND SHIRT`, `join N SHIRT|none`: plain bytes, the same edit as `slider`. Proof: the next corner or penalty is taken by the man named.
-3. `auto level|preset|trap on|off` and `auto changes 0..3`: also plain bytes; the last one needs our fixed 3 to become the start value.
-4. `mark SHIRT SHIRT|none`, after the question of the exchanged places.
-5. `fluid N on|off`, then `place` for each of the three phases (today it is one order for a man), then the list of formations.
-6. Copying a preset and Data Management: the record's preset of 0xA0 bytes as a whole.
+### Player Details
+
+`CoachMan::details`, asked of PES as its four pages do (from `0x140911C90` on). His record has 108 values, read by `0x1414C66C0` (record, which, where to); tables say which.
+
+| what | which value | PES's texts |
+|---|---|---|
+| age; height, weight; foot | 0x2D; table `0x142979058`; 0x2A | |
+| the 29 abilities, in the page's order: 17 of page 2, 12 of page 3; the last four are steps the page counts from 1 | table `0x142978FD0` | 0x240071, 0x240074, 0x2300B3, 0x240097, 0x240093, 0x240092, 0x240075, 0x240026, 0x24006C, 0x24002C, 0x24005E, 0x24006A, 0x24006B, 0x240028, 0x240096, 0x240095, 0x240006, 0x240072, 0x240078, 0x240098, 0x240073, 0x1C0095, 0x1C0096, 0x1C0097, 0x1C0098, 0x240044, 0x240046, 0x240048, 0x24007B |
+| three Inspire stars | `0x141513A50` (record, 0 to 2) | |
+| playing style, 0 to 21; whether it shows at a position | `0x1414C0300`; `0x1414C0460` (style, position) | `0x140EA67B0`: 0x19003D ("-"), 0x1600015, 0x1600016, 0x160001B, 0x250002, 0x25005E, 0x25005F, 0x250069, 0x25006A, 0x1600009, 0x250060, 0x250061, 0x250062, 0x25006B, 0x160003B, 0x250064, 0x25006C, 0x250066, 0x250065, 0x160003E, 0x250067, 0x250068 |
+| 41 skills, a bit each; the page shows the first ten | table `0x142979100` | `0x140EA67F0`: 0x160004E, 0x1600067, 0x160002C, 0x160004F, 0x1600050, 0x1600068, 0x160005E, 0x160005F, 0x1600069, 0x1600061, 0x160003D, 0x160006A, 0x1600072, 0x1600042, 0x160006B, 0x160006C, 0x1600052, 0x1600062, 0x1600053, 0x1600054, 0x1600073, 0x1600055, 0x1600056, 0x1600057, 0x1600063, 0x160006D, 0x1600064, 0x1600058, 0x160006E, 0x25001B, 0x160004B, 0x160006F, 0x1600070, 0x1600065, 0x250023, 0x160003F, 0x1600071, 0x1600066, 0x1600059, 0x1600030, 0x1600060 |
+| 7 COM playing styles, a bit each; the page shows the first five | table `0x1429790D8` | `0x1415132B0`: 0x160000B, 0x160000D, 0x160004C, 0x1600012, 0x160004D, 0x160000F, 0x1600013 |
+
+### 9a. The orders and fields: the contract with the screens
+
+`MAN` is a shirt number, or `#PLACE`, his place in `MatchCoach::man` from 0 (two men of a team may wear one number: the screens send `#PLACE`): the one who has it when the
+order comes in. `PHASE` is `kick-off`, `attack` (with the ball) or `defence` (without it); left out: all three. `in N` before an order means preset tactics N, 1 to 3; left
+out: the one in use. A line that is not taken is named on the error output and changes nothing.
+
+| order | does |
+|---|---|
+| `TEAM plan N` | uses preset tactics N |
+| `TEAM level up\|down` | attack level |
+| `TEAM change MAN MAN` | who goes, who comes, at the next stoppage |
+| `TEAM swap MAN MAN` | two men change places; one of them from the bench: the same as `change` |
+| `TEAM [in N] slider support\|line\|compactness 1..10` | |
+| `TEAM [in N] style NAME 0\|1` | names in section 3 |
+| `TEAM [in N] instruction 1..4 WHICH [MAN]` | WHICH 0: none |
+| `TEAM [in N] place MAN POSITION DEPTH WIDTH [PHASE]` | position 1 to 12, depth 0 to 52, width 0 to 104 |
+| `TEAM [in N] fluid on\|off` | three formations by phase, or the kick-off's for all |
+| `TEAM [in N] formation WHICH [PHASE]` | 1 to 14 of PES's list, 0 PES's default |
+| `TEAM [in N] mark MAN MAN\|none` | own man, opponent |
+| `TEAM copy N M` | preset N over preset M |
+| `TEAM default` | all three presets: PES's default |
+| `TEAM captain MAN` | |
+| `TEAM taker KIND MAN` | 0 long free kick, 1 short, 2 second man, 3 corner left, 4 right, 5 penalty |
+| `TEAM join 1..3 MAN\|none` | who joins the attack at a set piece |
+| `TEAM auto level\|preset\|trap on\|off` | the computer does it |
+| `TEAM auto switch on\|off` | PES's Switch Preset Tactics |
+| `TEAM auto changes 0..3` | off, late, usual, early |
+
+Orders for a side sent behind `match HOME AWAY` go into the teams' own plans before PES loads the match from them, so a `swap` with the bench there costs no change of
+men, and hands on the duties of a man who leaves the eleven as PES's page does (`0x1408EC600`). The match is loaded once a frame has brought no more lines: send all of them at once.
+`plan`, `level`, `tactic`, `line`, `change`, and whatever comes later, count from the kick-off (seen written 6 frames after PES reaches the kick-off's state, the clock at 0).
+`pes_match STATE IMAGE --plan --home TEAM --away TEAM` writes both teams' `pes::MatchCoach` to the standard output, without a match:
+men, places, takers, captain and presets were those of the running match. No conditions: they are rolled for each match.
+
+Fields: `src/pes/match_frame.hpp`. `kNotKnown` or a rating of 0: draw nothing there.
+
+Captain, takers and joiners have to be on the pitch: PES's pages offer no others.
+
+**OPEN:** Auto Lineup Select (its work is `0x1408EEE80` with a method out of `0x142621590`, called by `0x1408FC3C0`; it wants the menu's record, which there is none of before a match); saving and loading a plan (Data Management).
