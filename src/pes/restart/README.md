@@ -16,8 +16,8 @@ PES's judge stops play and writes down what comes next, written by hand in place
 | `0x14050E320` | a throw-in |
 | `0x14050B2D0` | the ball went in, but the scorer was offside |
 
-A free kick in the side's own goal area is taken from the goal kick's place. Who scored and who assisted (`0x14050CDA0`, `0x140A3CED0`) is still
-translated code.
+A free kick in the side's own goal area is taken from the goal kick's place. Who scored and
+who assisted: [goal](../goal/README.md).
 
 Proof: `pes_match_check` ([developing](../../../docs/developing.md)) with a development harness (not in the repository) that puts random situations
 into a running match's memory: 0 of 73,500 differ, among them 8,909 goals, 22,040 whistles and 18,404 stoppages with every restart. Every line here

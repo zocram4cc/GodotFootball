@@ -1,15 +1,17 @@
 // The tick of PES's judge: a pending foul, the advantage, the whistle, the ball out of play. Reads what advantage.hpp asks for out of PES's match. Everything here knows PES's calling
 // convention and addresses; nothing else in this directory does. What is known of them: docs/re/pes-re-duels-fouls.md 3.
+#include <algorithm>
 #include <cmath>
 
 #include "../ball_flight/pes_memory.hpp"
+#include "../pending_foul.hpp"
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "advantage.hpp"
 
 // PES's functions these call.
 #define PES_FUNCTIONS(X)                                                                                                                      \
-  X(14050CD70) X(140A489D0) X(140A3AF90) X(140A73E20) X(140A48A30) X(1405103E0) X(140A3E190) X(14050F580) X(140A48910) X(140A6E0F0)          \
+  X(14050CD70) X(140A489D0) X(140A3AF90) X(140A73E20) X(140A48A30) X(14050F7E0) X(140A81B70) X(140A81B30) X(140A3E190) X(14050F580) X(140A48910) X(140A6E0F0)          \
   X(140A60530) X(140A48A10) X(140A57800) X(140A6CBD0) X(140A6A3B0) X(14050E110) X(14050E020) X(14050E320) X(14050EC90) X(14050B2D0)          \
   X(14050B0E0) X(1405B89F0) X(14050DF20) X(140A627E0) X(140A62EA0) X(140A489F0) X(141E532E0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
@@ -64,8 +66,9 @@ Point PointAt(uint64_t vector) { return {At<float>(vector), At<float>(vector + 8
 // A yellow card PES keeps for the next stoppage when a foul is waved on.
 struct LateCard {
   uint8_t waits;
-  uint32_t fouler, victim;
-  uint32_t place[3];
+  int32_t fouler, victim;
+  int32_t foulers_pad, victims_pad;
+  uint32_t moment;  // of the replay
   uint32_t frame;
 };
 constexpr uint64_t kJudgeLateCard = 0xA8;
@@ -82,7 +85,7 @@ struct Judge {
 void ForgetLateCard(const Judge& judge) {
   LateCard& card = At<LateCard>(judge.at + kJudgeLateCard);
   card.waits = 0, card.fouler = card.victim = 255;
-  card.place[0] = card.place[1] = 24, card.place[2] = 0, card.frame = 0;
+  card.foulers_pad = card.victims_pad = 24, card.moment = card.frame = 0;
 }
 
 bool OnTheGoalkeeper(PesState& s, const Judge& judge) {
@@ -91,6 +94,29 @@ bool OnTheGoalkeeper(PesState& s, const Judge& judge) {
   const uint64_t man = Call<uint64_t>(s, pes_fn_140A3AF90, squad, judge.Victim());
   if (At<int32_t>(Call<uint64_t>(s, pes_fn_140A73E20, man)) != kVictimState3) return false;
   return At<int32_t>(Call<uint64_t>(s, pes_fn_140A48A30, Main(), side) + kTeamPlaceKinds + 4 * place) == kGoalkeeper;
+}
+
+// Whether the foul is mild enough for what play promises. A yellow card is kept for the next stoppage.
+bool MildEnough(PesState& s, const Judge& judge, bool already_waved_on) {
+  constexpr uint8_t kDown[] = {0x10, 0x11, 0x50, 0x52, 0x57};  // his action: staggering, falling and the like
+  constexpr uint64_t kManCards = 0x00;  // INF
+  pes::PendingFoul& foul = At<pes::PendingFoul>(judge.at + kJudgeFoul);
+  const Severity severity = Severity(foul.level);
+  const uint64_t squad = Call<uint64_t>(s, pes_fn_140A489D0, Main(), SideOf(foul.fouler));
+  const bool is_booked = At<uint8_t>(Call<uint64_t>(s, pes_fn_140A3AF90, squad, foul.fouler) + kManCards) != 0;
+  const uint8_t action = At<uint8_t>(Call<uint64_t>(s, pes_fn_140A48910, Main(), foul.victim) + kAiState);
+  const Asks asks = WhatWavingOnTakes(severity, foul.restart == pes::kPenalty, is_booked, std::ranges::find(kDown, action) != std::end(kDown));
+  if (asks == Asks::kNever || asks == Asks::kAnything) return asks == Asks::kAnything;
+  if (Call<int8_t>(s, pes_fn_14050F7E0, judge.Teams(), judge.at + kJudgeFoul, asks == Asks::kClearChance, already_waved_on) <= 0) return false;
+  if (severity == Severity::kYellow) {
+    LateCard& card = At<LateCard>(judge.at + kJudgeLateCard);
+    const uint64_t kept = Call<uint64_t>(s, pes_fn_140A81B70, pes::KeptMoments(judge.at), foul.moment);
+    card = {.waits = 1, .fouler = foul.fouler, .victim = foul.victim, .foulers_pad = foul.foulers_pad, .victims_pad = foul.victims_pad,
+            .moment = kept ? Call<uint32_t>(s, pes_fn_140A81B30, pes::KeptMoments(judge.at), kept) : pes::KeepThisMoment(s, judge.at, pes_fn_140A81B30),
+            .frame = foul.frame};
+    if (!kept) foul.moment = card.moment;
+  }
+  return true;
 }
 
 Chase ChaseOf(PesState& s, const Judge& judge, int fouled, int fouling, uint64_t event) {
@@ -112,7 +138,7 @@ bool PlaysAdvantage(PesState& s, const Judge& judge) {
                             .on_a_diver = At<uint8_t>(judge.at + kJudgeDiver) != 0};
   if (!MayWaveOn(foul)) return false;
   if (foul.kind == FoulKind::kDirect && OnTheGoalkeeper(s, judge)) return false;
-  if (!Call<bool>(s, pes_fn_1405103E0, judge.at, 0)) return false;
+  if (!MildEnough(s, judge, false)) return false;
 
   const uint64_t event = Call<uint64_t>(s, pes_fn_140A3E190, At<uint64_t>(At<uint64_t>(judge.Teams()) + kTeamsBallEvents), 0);
   const int side = SideOf(judge.Fouler());
@@ -193,7 +219,7 @@ bool StillAnAdvantage(PesState& s, const Judge& judge, const Foul& foul) {
     return false;
   }
   if (KeeperHasIt(teams, owner, !side)) return true;
-  if (!Call<bool>(s, pes_fn_1405103E0, judge.at, 1)) return false;
+  if (!MildEnough(s, judge, true)) return false;
   const uint64_t event = NewestEvent(s, teams);
   const uint32_t number = At<uint32_t>(event);
   constexpr uint32_t kLastOfAPlayer = 7;
