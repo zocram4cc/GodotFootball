@@ -5,8 +5,7 @@ motions he takes) is drawn from it, in the order he does it. The same seed and t
 
 | file | holds |
 |---|---|
-| `dice.hpp` | the generator and the ways to throw it. The mean of several shares stays nearer to the middle: that is how PES makes small errors likely and large ones rare |
-| `pes_memory.hpp` | where PES keeps a man's seed |
+| `../dice.hpp` | the generator and the ways to throw it. The mean of several shares stays nearer to the middle: that is how PES makes small errors likely and large ones rare |
 | `pes_adapter.cpp` | the three functions of PES's that throw it: 0 to n, up or down from 0, a chance in percent |
 
 Not in here: the chances PES draws from the clock of the match, which are the same for everybody at one moment.

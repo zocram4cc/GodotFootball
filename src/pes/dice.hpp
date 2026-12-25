@@ -23,6 +23,17 @@ struct Dice {  // PES's math::Random; a player's lies at +0x32D0 of his match::A
   int Roll(int sides) { return Draw() % (sides ? sides : 1); }
   // 0x1406EBF30
   bool Chance(int percent) { return Draw() % 100 < percent; }
+  // Evenly from 0 to 1.
+  float Share() {
+    constexpr int kSides = 27277;
+    return float(Roll(kSides)) / float(kSides);
+  }
+  // 0x140861060: the mean of so many shares; the more, the nearer to a half.
+  float MeanShare(int draws) {
+    float sum = 0;
+    for (int n = 0; n < draws; ++n) sum += Share();
+    return sum / float(draws);
+  }
   // 0x1406EAA10: as likely below 0 as above
   int RollEitherSide(int sides) {
     const bool above = Chance(50);
