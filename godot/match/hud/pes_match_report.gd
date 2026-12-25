@@ -38,8 +38,6 @@ const TEXT_MATCH_ENDS := 0x1A0174
 const TEXT_MINUTE := 0xA0094
 const TEXT_MINUTE_ADDED := 0xA00BD
 const TEXT_OWN_GOAL := 0xA0009
-const PAD_LEFT := "\uE006"  # of the pad's shoulders
-const PAD_RIGHT := "\uE004"
 const GOAL := 0
 const CARD := 1
 

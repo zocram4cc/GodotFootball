@@ -1,7 +1,7 @@
 extends "res://match/hud/pes_menu_page.gd"
 ## PES's game plan over a match that stands still (general/gamePlan.bin): both teams, and in the half worked on a pile of pages: the opening view's symbols,
 ## the lists of preset tactics, the team sheet and so on (pes_plan_*.gd). Films, texts and values: docs/re/pes-re-game-plan.md.
-## C changes between position and rating, and condition and stamina; V turns through a fluid formation's three; Page Up and Down change to the other team, for one person coaches both here.
+## Y shows one man's pages, C changes between position and rating, and condition and stamina; V turns through a fluid formation's three; Page Up and Down change to the other team, for one person coaches both here.
 
 signal left
 
@@ -11,6 +11,7 @@ const Orders := preload("res://match/hud/pes_plan_orders.gd")
 const PlanPage := preload("res://match/hud/pes_plan_page.gd")
 const Symbols := preload("res://match/hud/pes_plan_symbols.gd")
 const Rows := preload("res://match/hud/pes_plan_rows.gd")
+const Details := preload("res://match/hud/pes_plan_details.gd")
 const Marks := preload("res://match/hud/pes_plan_marks.gd")
 const Men := preload("res://match/hud/pes_plan_men.gd")
 const Tactics := preload("res://match/hud/pes_plan_tactics.gd")
@@ -27,6 +28,8 @@ const BELOW := {
 }
 const TEXT_PHASE := 0x3E0020  # "Variant Formation": the right stick pressed, here V
 const TEXT_ICONS := 0x3E001F  # "Switch Player Icons": the triggers, here C
+const TEXT_DETAILS := 0x3C0052
+const PAD_DETAILS := "\uE003"
 const PAD_ICONS := "LT RT"
 const PAD_PHASE := "RS"
 const BELOW_PLACE := Vector2(0, 812)
@@ -67,6 +70,7 @@ func setup(library: PesLibrary) -> Error:
 		Rows.add(_menu, "%s/%s" % [FILMS[i], Rows.FILM])
 		Men.add(_menu, FILMS[i])
 		Marks.add(_menu, FILMS[i])
+		Details.add(_menu, FILMS[i])
 		Saves.add(_menu, "%s/%s" % [FILMS[i], Saves.FILM])
 		Tactics.add(_menu, FILMS[i])
 	_menu.add_film("footer", FOLDER % COMPOSITE, "cmnFooter")
@@ -151,6 +155,7 @@ func _fill() -> void:
 		Tactics.hide(_menu, FILMS[i])
 		Men.hide(_menu, FILMS[i])
 		Marks.hide(_menu, FILMS[i])
+		Details.hide(_menu, FILMS[i])
 	var other := 1 - side
 	_sides[other].show_heading(_team.call(other), _team_name.call(other), "", false)
 	_sides[other].show_plan(orders.sides[other], 0, PlanSide.Beside.BENCH, false)
@@ -162,6 +167,8 @@ func _fill() -> void:
 	if orders.preset(side)["fluid"] and page.any_phase:
 		entries.append([PAD_PHASE, TEXT_PHASE, _press_other.bind(KEY_V)])
 	entries.append([PAD_ICONS, TEXT_ICONS, _press_other.bind(KEY_C)])
+	if page.man_at_hand() >= 0:
+		entries.append([PAD_DETAILS, TEXT_DETAILS, _press_other.bind(KEY_Y)])
 	_fill_footer(entries)
 
 func _move(across: int, down: int) -> void:
@@ -179,6 +186,10 @@ func _press_other(key: Key) -> bool:
 		side = 1 - side
 		sound(SOUND_MOVE)
 		_start()
+		return true
+	if key == KEY_Y and _pages.back().man_at_hand() >= 0:
+		sound(SOUND_CONFIRM)
+		open_page(Details.of(_pages.back().man_at_hand()), false)
 		return true
 	if key == KEY_C:
 		for half_of in _sides:

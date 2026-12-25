@@ -64,6 +64,7 @@ var _in_menu := false  # PES's match stands still meanwhile
 var _filming := OS.has_feature("movie")
 var _report := preload("res://match/hud/pes_match_report.gd").new()  # PES's screens at a break and after the match
 var _plan := preload("res://match/hud/pes_game_plan.gd").new()
+const StartTrouble := preload("res://match/pes_start_trouble.gd")
 const PlanOffer := preload("res://match/hud/pes_plan_offer.gd")
 var _offer: PlanOffer  # the plan made in the menu for the match to come
 var _settings := preload("res://match/hud/pes_system_settings.gd").new()
@@ -93,14 +94,16 @@ func _ready() -> void:
 		args = _parse_args(OS.get_cmdline_user_args())
 	if not args.has("pes-state"):
 		args["pes-state"] = OS.get_environment("PES_STATE")
-	if not args.has("pes21-root") or args["pes-state"].is_empty() or _image().is_empty():
-		push_error("usage: -- --pes21-root DIR [--pes-state DIR, else $PES_STATE] [--pes-image FILE, else $PES_EXE]")
-		get_tree().quit(2)
+	var trouble := StartTrouble.of(String(args.get("pes21-root", "")), args["pes-state"], _image(), _program())
+	if trouble:
+		_tell(trouble)
 		return
 	library = PesLibrary.new()
-	if library.open(args["pes21-root"]) != OK \
-			or (args.has("edit-save") and library.load_edit_save(args["edit-save"]) != OK):
-		get_tree().quit(1)
+	if library.open(args["pes21-root"]) != OK:
+		_tell("PES 2021's data cannot be read from this folder:\n%s" % args["pes21-root"])
+		return
+	if args.has("edit-save") and library.load_edit_save(args["edit-save"]) != OK:
+		_tell("This edit save cannot be read:\n%s" % args["edit-save"])
 		return
 	# The program inherits them (apps/pes_match_coach.hpp).
 	OS.set_environment("PES_COACH_LOG", String(args.get("coach-log", ProjectSettings.globalize_path(COACH_LOG))))
@@ -118,9 +121,13 @@ func _ready() -> void:
 		push_error("PES's game plan did not load")
 	_plan.sounded.connect(_sound.menu_sound)
 	_settings.apply_all()
-	if _add_menu() == NO_MATCH_IN_STATE and not args.has("home"):
+	var listed := _add_menu()
+	if listed != 0 and listed != NO_MATCH_IN_STATE:
+		_tell(StartTrouble.told_by(_program(), args["pes-state"], _image()))
+		return
+	if listed == NO_MATCH_IN_STATE and not args.has("home"):
 		if _menu == null:
-			get_tree().quit(1)
+			_tell("PES 2021's menus did not load from this folder:\n%s" % args["pes21-root"])
 			return
 		_menu.open(0, 0)
 		_take_order(await _menu.chosen)
@@ -129,7 +136,7 @@ func _ready() -> void:
 		_menu.chosen.connect(_play_next)
 		_menu.left.connect(_leave_menu)
 	if not _start_match():
-		get_tree().quit(1)
+		_tell("The match program did not start:\n%s" % _program())
 		return
 	_build_players()
 	add_child(_scene_objects)
@@ -150,6 +157,11 @@ func _ready() -> void:
 	_add_kept_picture()
 	_show_frame(0.0)
 	set_process(true)
+
+func _tell(trouble: String) -> void:
+	var page := StartTrouble.new()
+	add_child(page)
+	page.tell(trouble)
 
 func _name_of_team(side: int) -> String:
 	return _menu.team_name(_team(side)) if _menu else pes_match.hud()["sides"][side]["team"]
@@ -183,7 +195,6 @@ func _add_menu() -> int:
 	var listed: Array = []
 	var result := OS.execute(_program(), [args["pes-state"], _image(), "--menu"], listed)
 	if result != 0 and result != NO_MATCH_IN_STATE:
-		push_warning("no menus: the match program lists nothing")
 		return result
 	_menu = preload("res://match/hud/pes_match_menu.gd").new()
 	add_child(_menu)
@@ -397,9 +408,8 @@ func _process(delta: float) -> void:
 			break
 		if pes_match.step() != OK:
 			if pes_match.frame_number() == 0:
-				push_error("PES's match did not start")
 				pes_match = null
-				get_tree().quit(1)
+				_tell("The match program ended before its first picture; the terminal says why.")
 				return
 			# ponytail: the translated code still lacks parts of PES, and the program stops where it meets one; until it does not, the match starts over.
 			push_error("PES's match ended after frame %d; starting over" % pes_match.frame_number())
