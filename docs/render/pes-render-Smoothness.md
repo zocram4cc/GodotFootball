@@ -54,6 +54,21 @@ in a match); an i5-3470 is perhaps 2.5 times slower for this code, over the 18.5
 GPU: an HD 7870 has about a fifth of an RX 6900 XT's speed; 7 ms here would be 35 ms there at 1080p, less at 720p: under 60 fps.
 Memory fits 8 GB; a 2 GB card is at its limit. **60 fps on such hardware is not reached today.**
 
+## 165 a second: steps
+
+The crowd is the largest cost by far. PES draws small men with fewer triangles ([pes-re-crowd-lod.md](../re/pes-re-crowd-lod.md)); ours
+switched once, at 30 m.
+
+- PES's seven levels, each man by its size on screen, its four low bodies and their shader. Stadium 29, frozen pictures, old and new in turn
+  in one run, GPU ms a picture at the median (load 9 to 11): corner view at night 7.73 to 4.49, by day 7.68 to 4.46, rain 7.87 to 4.58; near
+  stand 4.63 to 4.27; PES's broadcast camera 3.38 to 3.49 (little crowd). A running match: picture 4.3 ms median, 7.6 at p99 in play,
+  8.6% of pictures over 6.06 ms. At PES's broadcast camera the far stand now matches PES's own picture of that camera; the bright yellow and
+  blue speckle the fuller bodies gave is gone.
+
+- Tried and dropped: the far crowd skinned once a picture for each model and pose in a compute pass, not once for each man. Same picture
+  (534 of 2M pixels off by more than 32, against 65 between two pictures of one build), but only 0.2 ms: 7.59 to 7.39 ms a picture at the
+  median, both in turn in one run, play camera at night (load 10). The bodies' texture reads cost about what the bones' did.
+
 ## Open, in order
 
 1. The rest of the menu (about 4 ms of the 12 unloaded): the menu screens' update, `0x140E93AB0` and `0x140E93C80` under DrawListener

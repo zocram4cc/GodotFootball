@@ -19,7 +19,7 @@ The match that runs today ([../architecture.md](../architecture.md)).
 |[`readable-positioning.md`](readable-positioning.md)|how PES places the men without the ball, step by step, which steps are readable C++ and what is left|current|
 |[`pes-port-BallAtTheFoot.md`](pes-port-BallAtTheFoot.md)|the first touch, who may take the ball and which team has it, by hand: what is proven, what comes next|current; open: the choice of the first touch, the dribble, the contest of two men, a whole match compared|
 |[`pes-port-CleanMatchFlow.md`](pes-port-CleanMatchFlow.md)|the match as a sequence by hand: step list, periods and clock, the computer's coach, set piece takers and the wall; how orders are compared|current; open: the single steps, the other players' places|
-|[`pes-port-CoachMode.md`](pes-port-CoachMode.md)|the two coaches' orders: tactics, changes, game plan; keys; the log that repeats a match|current; open: PES's game-plan screen, set-piece tactics|
+|[`pes-port-CoachMode.md`](pes-port-CoachMode.md)|the two coaches' orders: tactics, changes, game plan; keys; the log that repeats a match|current; section 9a: every order of the game plan and `--plan`|
 |[`pes-port-MatchPeople.md`](pes-port-MatchPeople.md)|how the 25 men are dressed|current; open: flag cloth, captain's armband, accessories|
 |[`pes-port-ManDetails.md`](pes-port-ManDetails.md)|the ball's turn, a man's face pack and boots, eyes and mouth, the hands|current; hands corrected by HandsAndHair|
 |[`pes-port-HandsAndHair.md`](pes-port-HandsAndHair.md)|the turn of hands and forearms, hair, beards, boots and metal|current; open: the hair's blur, glass|

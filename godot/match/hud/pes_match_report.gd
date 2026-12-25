@@ -5,7 +5,7 @@ extends "res://match/hud/pes_menu_page.gd"
 
 signal chosen(what: What)
 
-enum What { GO_ON, SYSTEM, REMATCH, TEAMS, LEAVE }
+enum What { GO_ON, GAME_PLAN, SYSTEM, REMATCH, TEAMS, LEAVE }
 enum Kind { PAUSE, BREAK, RESULT }
 enum Part { RECORD, TIMELINE }
 
@@ -38,25 +38,26 @@ const TEXT_MATCH_ENDS := 0x1A0174
 const TEXT_MINUTE := 0xA0094
 const TEXT_MINUTE_ADDED := 0xA00BD
 const TEXT_OWN_GOAL := 0xA0009
-const PAD_LEFT := "\uE006"  # of the pad's shoulders
-const PAD_RIGHT := "\uE004"
 const GOAL := 0
 const CARD := 1
 
 const TEXT_NEXT := {2: 0xA0115, 4: 0xA0113, 6: 0xA0113, 8: 0xB0124}  # what "go on" is called in a break: the second half, extra time, the shoot-out
-const TEXTS := {What.SYSTEM: 0x3A2000D, What.REMATCH: 0xC008B, What.TEAMS: 0x21001A, What.LEAVE: 0x3A20039}
-const ICONS_OF := {What.GO_ON: "proceed", What.SYSTEM: "generalSetting", What.REMATCH: "replay",
+const TEXTS := {What.GAME_PLAN: 0x100025, What.SYSTEM: 0x3A2000D, What.REMATCH: 0xC008B, What.TEAMS: 0x21001A, What.LEAVE: 0x3A20039}
+const ICONS_OF := {What.GO_ON: "proceed", What.GAME_PLAN: "gamePlan", What.SYSTEM: "generalSetting", What.REMATCH: "replay",
 		What.TEAMS: "toTeamSelect", What.LEAVE: "toTopmenu"}
-const CHOICES := {Kind.PAUSE: [What.SYSTEM, What.LEAVE], Kind.BREAK: [What.SYSTEM, What.LEAVE, What.GO_ON],
+const CHOICES := {Kind.PAUSE: [What.GAME_PLAN, What.SYSTEM, What.LEAVE], Kind.BREAK: [What.SYSTEM, What.GO_ON, What.GAME_PLAN, What.LEAVE],
 		Kind.RESULT: [What.REMATCH, What.TEAMS]}
 const BUTTONS := {true: "pauseMenuSelect3", false: "pauseMenuSelect4"}  # by whether there are three (0x1404E61FB)
 const FIRST_BUTTON := 2  # the film's clip c_button_2 is the first that shows
 # INF: by PES's picture of its pause menu.
+const STATS_SCALE := 0.786  # the heights of the film's boxes
+const STATS_SCORE_SCALE := 2.14
 const TITLE_SCALE := 0.88
 const TIME_SCALE := 0.8
 const SCORE_SCALE := 1.9
 const EVENTS_SHOWN := 5  # rows of the course's film
 
+var emblem := ""  # the competition's, on the statistics; "": none
 var _match: Object  # PesMatch
 var _team: Callable       # a side's number of its team
 var _team_name: Callable
@@ -129,17 +130,19 @@ func _open_statistics() -> bool:
 		_licence = licence
 	_menu.show_film(STATS, true)
 	_menu.play(STATS, "frameInProceed")
-	_menu.set_text(STATS, "result", _lists.text(_title(hud)), CENTRE, 1.0, MATCH_BOLD, "", _colours[WHITE])
+	_menu.set_text(STATS, "result", _lists.text(_title(hud)), CENTRE, STATS_SCALE, MATCH_BOLD, "", _colours[WHITE])
+	_menu.play(STATS, "emblemCompe_usual", "emblemCompe")
+	_menu.set_picture(STATS, "emblemCompe", emblem)
 	var report: Dictionary = _match.report()
 	for side in 2:
-		_menu.set_text(STATS, "teamName_" + LEFT_RIGHT[side], _team_name.call(_team.call(side)), CENTRE, 1.0, MATCH_BOLD, "", _colours[WHITE])
+		_menu.set_text(STATS, "teamName_" + LEFT_RIGHT[side], _team_name.call(_team.call(side)), CENTRE, STATS_SCALE, MATCH_BOLD, "", _colours[WHITE])
 		_menu.set_picture(STATS, "emblem_" + LEFT_RIGHT[side], CREST % _team.call(side))
 	var rows: Array = [TEXT_GOALS, TEXT_POSSESSION] + ROWS.keys()
 	for i in rows.size():
 		var row := "c_item_%d" % i
 		if rows[i] == TEXT_GOALS:  # the score, large and without a word (0x1404E13F0)
 			for side in 2:
-				_menu.set_text(STATS, "value" + SIDES[side].capitalize(), str(hud["sides"][side]["score"]), CENTRE, 1.0, MATCH_BOLD, row, _colours[WHITE])
+				_menu.set_text(STATS, "value" + SIDES[side].capitalize(), str(hud["sides"][side]["score"]), CENTRE, STATS_SCORE_SCALE, MATCH_BOLD, row, _colours[WHITE])
 			continue
 		_menu.set_text(STATS, "itemName", _lists.text(rows[i]), CENTRE, 1.0, PES, row, _colours[WHITE])
 		for side in 2:
@@ -280,7 +283,7 @@ func _press_other(key: Key) -> bool:
 
 func _turn_part() -> void:
 	_part = Part.TIMELINE if _part == Part.RECORD else Part.RECORD
-	sounded.emit(SOUND_MOVE)
+	sounded.emit(SOUND_PAGE)
 	_show_panel(true)
 
 func _confirm() -> void:
@@ -290,7 +293,7 @@ func _confirm() -> void:
 		_show_panel(true)
 	else:
 		var what: What = CHOICES[_kind][_at]
-		if what == What.SYSTEM:
+		if what in [What.GAME_PLAN, What.SYSTEM]:
 			step_aside()
 		chosen.emit(what)
 

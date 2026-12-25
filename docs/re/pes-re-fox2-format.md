@@ -82,9 +82,10 @@ the u32 at +0x28.
   (`dataList`), type 13, container 2, count 3, block size 80, data at 224.
 - Block size law (OBS, holds for all 8,963 properties in all 7 files):
   `blockSize = align16(32 + count * stride)` where stride = element bytes
-  for containers 0/1/3 and (8 + element bytes) for container 2 (StringMap
-  items are u64 key + value). E.g. count-1 u64 scalar: 32 + 8 = 40, aligned
-  to 48; the `dataList` above: 32 + 3 * 16 = 80.
+  for containers 0/1/3 and align16(8 + element bytes) for container 2 (StringMap
+  items are u64 key + value, each padded to 16: the staff packs' 32-byte
+  EntityLinks are 48 apart, pes-re-pitch-people.md). E.g. count-1 u64 scalar:
+  32 + 8 = 40, aligned to 48; the `dataList` above: 32 + 3 * 16 = 80.
 - Container ids (OBS): 0 scalar (single value; every StadiumModel field);
   1 dynamic array (`models` 13×4 in cornerflag entity 11, `animeFiles`
   20×1, `spotLights` 13×10 and `timeSpans` 22×9 in light_af);

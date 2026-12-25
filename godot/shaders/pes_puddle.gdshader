@@ -21,16 +21,21 @@ uniform vec4 PuddleSpeed2U;
 uniform vec4 PuddleSpeed2V;
 
 const float PUDDLE_METALLIC = 0.01;  // o2.z
+const float GRASS_ROUGHNESS = 0.75, GRASS_GLOSS = 0.3;  // provisional: about what the pitch shader gives; the grass under this decal cannot be read here
 
 void fragment() {
 	vec3 n = normalize(pes_normal(texture(NormalMap_Tex_NRM, UV + vec2(PuddleSpeed1U.x, PuddleSpeed1V.x) * TIME))
 			+ pes_normal(texture(SubNormalMap_Tex_NRM, UV + vec2(PuddleSpeed2U.x, PuddleSpeed2V.x) * TIME)));
 	vec4 srm = texture(SpecularMap_Tex_LIN, UV);
 	ALBEDO = vec3(0.0);
-	ALPHA = texture(Mask_Tex_LIN, UV2).a;
-	ROUGHNESS = srm.g;
-	SPECULAR = srm.r;
-	BACKLIGHT = vec3(0.0, srm.r, 0.0);  // for light(), as in pes_ggx_decal
+	// The mask mixes the water's surface into the grass's before any light falls on it: a little water makes the grass a little smoother.
+	// Mixing the lit pictures instead would show a faint mirror.
+	float water = texture(Mask_Tex_LIN, UV2).a;
+	float gloss = mix(GRASS_GLOSS, srm.r, water);
+	ALPHA = water;
+	ROUGHNESS = mix(GRASS_ROUGHNESS, srm.g, water);
+	SPECULAR = gloss;
+	BACKLIGHT = vec3(0.0, gloss, 0.0);  // for light(), as in pes_ggx_decal
 	METALLIC = PUDDLE_METALLIC;
 	NORMAL_MAP = n * 0.5 + 0.5;
 }

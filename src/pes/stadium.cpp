@@ -39,22 +39,6 @@ std::string SceneFpkdPath(int id) {
   return "Asset/model/bg/" + folder + "/#Win/" + folder + ".fpkd";
 }
 
-// The model's TransformEntity: scale (WideVec3), rotation (Quat), translation
-// (WideVec3). A missing or unresolvable transform is the Fox identity — PES
-// leaves unrotated models exactly that way.
-void ExtractTransform(const Fox2File& file, const Fox2Entity& model, Transform* t) {
-  const Fox2Property* tr = model.Find("transform");
-  if (!tr || tr->values.empty()) return;
-  const Fox2Entity* te = file.ByAddress(tr->values[0].u);
-  if (!te) return;
-  if (const Fox2Property* p = te->Find("transform_scale"))
-    if (!p->values.empty()) t->scale = p->values[0].v3;
-  if (const Fox2Property* p = te->Find("transform_rotation_quat"))
-    if (!p->values.empty()) t->rotation = p->values[0].q;
-  if (const Fox2Property* p = te->Find("transform_translation"))
-    if (!p->values.empty()) t->translation = p->values[0].v3;
-}
-
 // The fmdl a model places: its modelFile FilePtr resolved against the sibling
 // .fpk's members. The FilePtr is "/Assets/.../x.fmdl"; FpkEntry::path is the
 // same with the leading '/' stripped. Returns nullopt when the pack does not
@@ -112,7 +96,7 @@ bool AddSource(const PesVfs& vfs, const std::string& fpkdPath,
     m.className = ent.className;
     m.fpk = fpkPath;
     m.member = member->path;
-    ExtractTransform(*file, ent, &m.transform);
+    m.transform = FoxTransform(*file, ent);
     if (const Fox2Property* p = ent.Find("kind"))
       if (!p->values.empty()) m.kind = static_cast<uint32_t>(p->values[0].i);
     if (const Fox2Property* p = ent.Find("direction"))
@@ -149,6 +133,24 @@ bool ShownInWeather(const std::string& member, int weather) {
 }
 
 }  // namespace
+
+// The model's TransformEntity: scale (WideVec3), rotation (Quat), translation
+// (WideVec3). A missing or unresolvable transform is the Fox identity — PES
+// leaves unrotated models exactly that way.
+Transform FoxTransform(const Fox2File& file, const Fox2Entity& model) {
+  Transform t;
+  const Fox2Property* tr = model.Find("transform");
+  if (!tr || tr->values.empty()) return t;
+  const Fox2Entity* te = file.ByAddress(tr->values[0].u);
+  if (!te) return t;
+  if (const Fox2Property* p = te->Find("transform_scale"))
+    if (!p->values.empty()) t.scale = p->values[0].v3;
+  if (const Fox2Property* p = te->Find("transform_rotation_quat"))
+    if (!p->values.empty()) t.rotation = p->values[0].q;
+  if (const Fox2Property* p = te->Find("transform_translation"))
+    if (!p->values.empty()) t.translation = p->values[0].v3;
+  return t;
+}
 
 std::vector<StadiumInfo> ParseStadiumRecords(std::span<const uint8_t> blob,
                                              std::string* error) {

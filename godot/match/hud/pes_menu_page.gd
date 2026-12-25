@@ -6,6 +6,7 @@ extends CanvasLayer
 signal sounded(cue: String)  # one of PES's menu sounds
 
 const LAYER := 95  # above the match's curtain
+const UPPER_LAYER := 96  # above the page it was opened from
 const STAGE := Vector2(1920, 1080)
 const FILM_HZ := 60.0
 const PES := 0        # PES's numbers of its fonts
@@ -32,20 +33,35 @@ const TEXT_CONFIRM := 0x6C0023
 const TEXT_RETURN := 0x6C0029
 const PAD_CONFIRM := "\uE001"
 const PAD_RETURN := "\uE000"
+const PAD_LEFT := "\uE006"  # of the pad's shoulders
+const PAD_RIGHT := "\uE004"
 
+# By name in SE_System.acb. Which belongs to what: from the callers of 0x140E51290 (it asks for one by its row in the names from 0x1427B6660): the pad's
+# buttons and shoulders 0x140E3C810, a choice left and right 0x140E3EAA0, the game plan's other formation 0x14090F960.
 const SOUND_MOVE := "SE_SYS_CURSOR"
+const SOUND_VALUE := "SE_SYS_VALUE_CHANGE"
+const SOUND_PAGE := "SE_SYS_PAGE_CHANGE"
+const SOUND_TRIGGERS := "SE_SYS_L2R2"
+const SOUND_FORMATION := "SE_SYS_CHANGE_FORMATION"
 const SOUND_CONFIRM := "SE_SYS_DECIDE"
+const SOUND_ERROR := "SE_SYS_ERROR"
 const SOUND_RETURN := "SE_SYS_CANCEL"
 
 const HELP_WIDTH := 1350.0  # the help box without its margins
 const HELP_TEXT_MOVED := Vector2(-7.1, 0)  # cmnHelpBox is stretched from 1142 to 1422, its text's margin of 36 is not
 const SELECTOR_WIDENED := Vector2(257, 0)  # cmnSelector is 400 wide, its place in a row 657
 
+const BLOCKS := Vector2i(512, 12)
+const BLOCK_GAP := 3
+const BLOCK_ROWS := Vector2i(3, 6)  # from, how many
+const BLOCK_EMPTY := Color8(82, 82, 82)
+
 var _lists := PesMatchLists.new()
 var _menu := PesMenu.new()
 var _canvas := Node2D.new()
 var _colours: Array[Color] = []
 var _frames := 0.0
+var _gauges := {}  # textures by [at, most]
 var _footer: Array[Array] = []  # from, to (stage), what a click there does
 var _aside := false  # another page stands in its place
 
@@ -184,14 +200,27 @@ func _set_count(film: String, clip: String, at: int, of: int) -> void:
 	_menu.set_text(film, "slash", "/", CENTRE, 1.0, MATCH_BOLD, clip, _colours[WHITE])
 	_menu.set_text(film, "number_all", str(of), LEFT, 1.0, MATCH_BOLD, clip, _colours[WHITE])
 
+# The blocks of a bar of PES's (cmnSlider), some of them lit.
+func gauge(at: int, most: int) -> Texture2D:
+	if not _gauges.has([at, most]):
+		var image := Image.create(BLOCKS.x, BLOCKS.y, false, Image.FORMAT_RGBA8)
+		for block in most:
+			var from := roundi(block * BLOCKS.x / float(most))
+			var place := Rect2i(from, BLOCK_ROWS.x, roundi((block + 1) * BLOCKS.x / float(most)) - from - BLOCK_GAP, BLOCK_ROWS.y)
+			var colour := _colours[CHOSEN] if block < at else BLOCK_EMPTY
+			image.fill_rect(place.grow_individual(0, 1, 0, 1), Color(colour, 0.5))
+			image.fill_rect(place, colour)
+		_gauges[[at, most]] = ImageTexture.create_from_image(image)
+	return _gauges[[at, most]]
+
 # Lines no longer than the help box; always more than one, which PesMenu then draws from the box's top.
-func _broken(text: String) -> String:
+func broken(text: String, width := HELP_WIDTH) -> String:
 	var lines := PackedStringArray()
 	for paragraph in text.split("\n"):
 		var line := ""
 		for word in paragraph.split(" "):
 			var longer := word if line.is_empty() else line + " " + word
-			if _menu.text_width(longer, PES, 1.0) > HELP_WIDTH:
+			if _menu.text_width(longer, PES, 1.0) > width:
 				lines.append(line)
 				longer = word
 			line = longer

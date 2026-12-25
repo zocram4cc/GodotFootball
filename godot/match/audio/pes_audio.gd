@@ -9,6 +9,7 @@ const SILENT_DB := -80.0
 const MENU_BANKS: PackedStringArray = ["SE_System", "SE_Mode"]
 
 var _audio := PesAudio.new()
+var _music := preload("res://match/audio/pes_menu_music.gd").new()
 var _match: PesMatch
 var _log := false
 var _running := {}  # PES's handle -> its waves' players
@@ -19,6 +20,8 @@ func start(scene: Node) -> void:
 	_match = scene.pes_match
 	_log = scene.args.has("sound-log")
 	scene.add_child(self)
+	add_child(_music)
+	_music.setup(_audio)
 
 ## One of the sounds of PES's menus.
 func menu_sound(cue: String) -> void:
@@ -27,6 +30,10 @@ func menu_sound(cue: String) -> void:
 		if not sound.get("waves", []).is_empty():
 			_play_all(sound)
 			return
+
+## The songs behind the menus.
+func menu_music(on: bool) -> void:
+	_music.play(on)
 
 ## How loud the player wants some categories of PES's mixer (PES2021.acf), 0 to 1.
 func set_volume(categories: Array, level: float) -> void:
@@ -38,6 +45,7 @@ func set_volume(categories: Array, level: float) -> void:
 		for i in mini(players.size(), volumes.size()):
 			if players[i] != null:
 				players[i].volume_db = maxf(linear_to_db(volumes[i]), SILENT_DB)
+	_music.follow_volume()
 
 ## The match's sounds stand still with it.
 func pause(on: bool) -> void:

@@ -57,11 +57,22 @@ void BackStack() {
       g_ranges.push_back({p, kPage, 0});
 }
 
+// Whether the file is the image dump_image.py makes, byte for byte as the program lies in memory, and of the version translated: PES2021.exe itself has
+// this record's name elsewhere.
+bool IsImage(int exe) {
+  constexpr uint64_t kName = 0x14259CB98;
+  constexpr char kText[] = "CAMERASETTINGS";
+  char there[sizeof kText];
+  return pread(exe, there, sizeof there, off_t(kName - kImageBase)) == ssize_t(sizeof there) && !std::memcmp(there, kText, sizeof there);
+}
+
 void Map(const std::string& dir, const char* image) {
   const int ctx = open((dir + "/native_ctx.bin").c_str(), O_RDONLY), mem = open((dir + "/mem.bin").c_str(), O_RDONLY),
             exe = open(image, O_RDONLY);
   if (ctx < 0 || read(ctx, &g_capture, sizeof g_capture) != ssize_t(sizeof g_capture)) Die("the state has no native_ctx.bin");
-  if (mem < 0 || exe < 0) Die("the state's mem.bin or the image cannot be opened");
+  if (mem < 0) Die("the state has no mem.bin");
+  if (exe < 0) Die("the image cannot be opened");
+  if (!IsImage(exe)) Die("the image is not the one tools/pes21_import/dump_image.py takes from the PES 2021 this was translated from");
   MapRanges(dir, mem, exe);
   g_mem = mem;
   BackStack();
@@ -133,6 +144,7 @@ void WriteLists(const std::string& to) {
   std::fclose(sounds);
   g_heap.Write(heap);
   std::fprintf(start, "frame %x\nseed %llx\n", g_frame_number, static_cast<unsigned long long>(g_seed));
+  for (int side = 0; side < 2; ++side) std::fprintf(start, "changes %x %x\n", side, ComputerChanges(side));
   std::fclose(heap), std::fclose(start);
 }
 
@@ -170,6 +182,7 @@ StartScript ReadStartScript(const std::string& dir, std::optional<uint64_t>& see
     if (!std::strcmp(what, "seed")) seed = seed.value_or(at);  // in hex like every value; without the line, or --seed, every match is another
     else if (!std::strcmp(what, "frame")) g_frame_number = int(at);  // of a saved state, in hex like every value: the frame it was saved after
     else if (!std::strcmp(what, "set") && std::fscanf(start, "%llx", &value) == 1) Store(at, uint32_t(value));
+    else if (!std::strcmp(what, "changes") && at < 2 && std::fscanf(start, "%llx", &value) == 1) SetComputerChanges(int(at), uint32_t(value));
     else Die("start.txt: a line is none of the ones above", at);
   }
   std::fclose(start);

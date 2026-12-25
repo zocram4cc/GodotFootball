@@ -54,8 +54,8 @@ The green man of the walk-out (72111) is right: the pale mask is painted on his 
 
 1. The reconstruction's 5 x 5 blur of the lit hair is not drawn; it needs a copy of the lit picture. Strands look a little sharper than in PES.
 2. `cb0[0].w`, the scale of the alpha test, is still not read: hair may be a little denser or thinner than in PES.
-3. The second normal map of `MicroRoughness` and of `Wet`; `pes3DFW_Glass2`, `_Glass3`, `fox3DFW_Lambert` and `fox3DFW_ConstantSRGB_Plain` (rare, in boots packs) still
-   fall back to a plain material.
+3. The second normal map of `MicroRoughness` and of `Wet`; `fox3DFW_Lambert` (rare, in boots packs) still
+   falls back to a plain material.
 4. The winged man's robe (boots pack `k0602`, `fox3DFW_Constant_NDR`): two white robes (alpha 1, two-sided), each in a yellow
    hull (alpha 0.5) that is one-sided and wound the other way round (C, from the mesh). Such a hull shows only its far side, so a rim is
    left once the robe hides the rest by depth. PES's picture of this man on stadium 29 shows that: white with a yellow rim. We wrote no
