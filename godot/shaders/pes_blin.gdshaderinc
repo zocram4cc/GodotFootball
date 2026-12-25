@@ -10,9 +10,6 @@ uniform sampler2D Translucent_Tex_LIN : hint_default_black, filter_linear_mipmap
 uniform sampler2D MetalnessMap_Tex_LIN : hint_default_black, filter_linear_mipmap;  // GGX
 uniform bool raw_roughness = false;
 uniform bool alpha_tested = false;
-// ponytail: PES's alpha-test threshold is a runtime constant not yet resolved
-// (pes-re-shaders.md 8); 0.5 until it is.
-const float ALPHA_TEST = 0.5;
 const float SPECULAR_AA_MAX = 0.30001;
 
 void fragment() {
@@ -21,9 +18,8 @@ void fragment() {
 #endif
 	vec4 base = texture(Base_Tex_SRGB, UV);
 	ALBEDO = base.rgb;
-	if (alpha_tested) {
-		ALPHA = base.a;
-		ALPHA_SCISSOR_THRESHOLD = ALPHA_TEST;
+	if (alpha_tested && base.a < pes_mesh(FRAGCOORD.xy)) {
+		discard;
 	}
 	vec4 srm = texture(SpecularMap_Tex_LIN, UV);
 	vec3 n = has_NormalMap_Tex_NRM ? pes_normal(texture(NormalMap_Tex_NRM, UV)) : vec3(0.0, 0.0, 1.0);

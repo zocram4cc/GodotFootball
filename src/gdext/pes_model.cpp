@@ -105,6 +105,8 @@ class StaticBuild {
       mat->set_shader_parameter(ToGd("has_" + role), true);
       if (role == BILL_ROLE) mat->set_shader_parameter("pictures", Array::make(t->tex));  // a hoarding with a picture of its own
       if (role == BASE_ROLE) mat->set_shader_parameter("alpha_tested", t->hasAlpha);
+      if (t->hasAlpha && shaderPath == CONSTANT_SHADER)  // unlit surfaces blend by alpha
+        mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_BLEND_SHADER));
     }
     if (shaderPath == GOAL_NET_SHADER) PaintNet(mat);
     return mat;

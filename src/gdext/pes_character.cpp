@@ -353,7 +353,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"pes3DDF_Hair2_NrmUV", HAIR_SHADER},
       {"fox3DFW_Constant_NDR", CONSTANT_BLEND_SHADER},
       {"fox3DFW_ConstantSRGB_NDR", CONSTANT_BLEND_SHADER},
-      {"fox3DFW_ConstantSRGB_NDR_Solid", CONSTANT_SHADER},
+      {"fox3DFW_ConstantSRGB_NDR_Solid", CONSTANT_BLEND_SHADER},
   };
   const TechniqueShader* ts = nullptr;
   for (const auto& t : SHADERS)
@@ -390,8 +390,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
     if (base || role == LINEAR_BASE_ROLE)
       if (const CachedTexture* c = LoadTexturePath(path)) {
         // The unlit shaders blend by alpha whatever the flag says; the lit ones write no alpha and test it where the mesh asks for it.
-        const bool unlit = ts->shader == CONSTANT_SHADER || ts->shader == CONSTANT_BLEND_SHADER;
-        mat->set_shader_parameter("alpha_tested", c->hasAlpha && (unlit || (alphaFlags & pes::FmdlMesh::ALPHA_TESTED)));
+        mat->set_shader_parameter("alpha_tested", c->hasAlpha && (alphaFlags & pes::FmdlMesh::ALPHA_TESTED));
         // Nothing to blend: drawn solid, so that the parts of the body hide each other by depth.
         if (!c->hasAlpha && ts->shader == CONSTANT_BLEND_SHADER)
           mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_SHADER));
