@@ -17,6 +17,15 @@ special moves. Both hang on lists of single players PES asks in the same functio
 
 PES's own man keeps what he has: each rule asks "his number, or the skill". With no list given nothing is changed at all.
 
+**Measured** so far, in four pairs of whole matches (757 against 721, five-minute halves): each man plays one match of a pair with the skill and one without.
+The margins are 95 %.
+
+- All Out: top speed off the ball +0.6 km/h (margin 0.2, from 26.6). Distance covered and time above 20 km/h: no change we could tell from chance.
+- Sweeper Keeper: on average 3.1 m farther from his goal line (margin 0.6, from 8.5); for 95 % of the time within 21 m instead of 16.
+- Feint Artist, Lurker, Storming Full Back, Thunder Free Kick: **not tried out in a match yet.**
+
+Nobody has a skill: a whole match equals PES's own functions byte for byte.
+
 ## Who has which
 
 A text file, given to the match program with `--skills FILE`. One player a line: his number in PES's database, a colon, his skills:
