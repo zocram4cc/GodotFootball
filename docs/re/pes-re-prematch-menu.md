@@ -105,9 +105,12 @@ Beside the match menu and on the strips page stands a man of each side in the ch
   size; the height is the byte `+0x14D` behind his number in the record, over 100 cm.
 - **How he stands**: a motion of `common/demo/anime/FoxAnim/Interface/`, by number from the names at `0x143528F80` (five a motion: body, eyes, face, hands). Match menu
   (`0x140C54640`): `match_home06` to `11` (numbers 30 to 35), `match_away06` to `11` (24 to 29), by chance; strips (`0x140C54AA0`): `uniselect_home_02`, `uniselect_away_02`.
-- **The camera**: rows of 36 bytes at `0x142C6D5C4`: angle in degrees, 0, eye, what it looks at, 0. Rows 2 to 7 and 8 to 13 for the poses above, 18 and 19 for the strips. The angle
-  lies across a film of 3:2 (INF: PES's picture of its match menu gives 1.475 for the same man, strip and pose).
-- **The light**: `Asset/model/light/#Win/MatchMenu.fpkd`, seven lamps, no sun, no sky, no hours; the exposure stands at its compensation, -7.1 EV (INF by the picture). The lamps
+- **The camera**: rows of 36 bytes from `0x142C6D5C0` (`0x1423E3A90`; read by `0x1423E1A50`): kind, angle in degrees, whether it goes with the man's height, eye, what it looks at.
+  Rows 2 to 7 and 8 to 13 for the poses above, 18 and 19 for the strips. The angle lies across a picture of 16:9 whatever the man's own picture is (`0x1423E1D70`), which is
+  1.2778 (match menu, `0x14271026C`) or 0.5056 (strips, `0x142710268`) times as wide as high. Eye and target are raised by the man's height less 180 cm (`0x140DDDF35`). PES's
+  picture and ours then lie on each other for the same strip and pose.
+- **The light**: `Asset/model/light/#Win/MatchMenu.fpkd` beside the match menu, `Default.fpkd` on the strips page (numbers 3 and 0 at `0x142710090`, names `0x141ED3130`); lamps, no
+  sun, no sky, no hours; the exposure is fixed at -7.1 EV (`0x1423E1DB6`). The lamps
   point at the man's chest when their local -Y is turned by their own rotation. That held for the stadiums' floodlights too, which ours had turned the wrong way round.
 
 ## 7. A team's strength (C)
@@ -134,7 +137,7 @@ left with.
 
 ## 10. Ours
 
-`godot/match/hud/pes_match_menu.gd` (pages, keys, mouse), `pes_match_choice.gd` (what there is to choose, the order), `pes_menu_models.gd` (the two men), `src/gdext/pes_menu.*`
+`godot/match/hud/pes_menu_page.gd` (films, keys and mouse of any of PES's pages), `pes_match_menu.gd` (these pages), `pes_match_choice.gd` (what there is to choose, the order), `pes_menu_models.gd` (the two men), `src/gdext/pes_menu.*`
 (films in films), `src/pes/match_lists.*` (the install's lists and texts). Films, pictures, fonts, texts, lists, sounds, cameras and light come from the user's install and
 image when it runs.
 
@@ -144,4 +147,4 @@ It opens when the start state holds no match, with `F2` over a running one, and 
 - No game plan and no camera among the buttons, no kick-off side, no user data, no Live Update.
 - The start of the match menu on `Kick Off`, and the help text's margin and line height, are PES 2017's: no picture of 2021 shows them.
 - PES's pad buttons stand at the foot although keys and mouse work it (Enter, Escape, R); a click on them works too.
-- The men stand some 15 of 720 lines lower than in PES's picture, and lack its colour grading (more contrast). Each of the ten is as likely. Fingers rest.
+- Real cloth and skin are about half as bright as in PES's picture and have a grey sheen PES's lack (OPEN); drawn men match it. Each of the ten is as likely. Fingers rest.

@@ -1,0 +1,322 @@
+extends "res://match/hud/pes_menu_page.gd"
+## PES's screens over a match that stands still: the pause, half-time and what comes after the match. First, after a period, its statistics over the
+## picture; then its panel with the statistics, the course of the match and what one can do. docs/re/pes-re-match-report.md.
+## Keys beside the common ones: Page Up and Down turn the panel's pages.
+
+signal chosen(what: What)
+
+enum What { GO_ON, SYSTEM, REMATCH, TEAMS, LEAVE }
+enum Kind { PAUSE, BREAK, RESULT }
+enum Part { RECORD, TIMELINE }
+
+const STATS := "stats"
+const PANEL := "general/pauseMenu"
+const ICON := "general/matchMenuIcon_tex/matchMenuIcon_%s"
+const CREST := "common/render/symbol/flag/e_%06d_r_ll.png"
+const LICENCE_FILM := "resultTeamRecord%s"  # by PesMatchHud.LICENCES; the European Championship's two have one
+const TEXTURES_OF_LICENCE := "licence/licenceTexture%s"
+
+const SIDES: Array[String] = ["home", "away"]
+const LEFT_RIGHT: Array[String] = ["left", "right"]
+# The rows of PES's statistics (0x1404E1380, 0x1404EB2F0) and which of PesMatch.report()'s counts stand in each: one, or one with a part of it in brackets.
+const TEXT_GOALS := 0xA0081
+const TEXT_POSSESSION := 0xA0008
+const ROWS := {0xA00BE: [0, 1], 0xA00BF: [2, 3], 0xA0090: [4], 0xA00BB: [5], 0xA00CC: [6, 7], 0xA0108: [8], 0xA00BA: [9], 0x3800C4: [10], 0xA007C: [11]}
+const TEXT_WITH_PART := 0xB011F  # "%d (%d)"
+const TEXT_PERCENT := "%d%%"
+# What a period is called when it is over (0x1404E24B0), by PES's number of it.
+const TEXT_PAUSE := 0xC0086
+const TEXT_HALF_TIME := 0xB000C
+const TEXT_FULL_TIME := 0x38012E
+const TEXTS_OVER := {2: TEXT_HALF_TIME, 4: 0x1A016F, 6: 0xA010D}
+const TEXT_AFTER_EXTRA_TIME := 0x38012D
+const TEXTS_PARTS: Array[int] = [0x1A0247, 0xA0114]
+# The headings between the periods in the course of the match (0x1404EBD10).
+const TEXT_KICK_OFF := 0x12C0215
+const TEXTS_BETWEEN: Array[int] = [0xB000C, 0x1A016F, 0xA010D]
+const TEXT_MATCH_ENDS := 0x1A0174
+const TEXT_MINUTE := 0xA0094
+const TEXT_MINUTE_ADDED := 0xA00BD
+const TEXT_OWN_GOAL := 0xA0009
+const PAD_LEFT := "\uE006"  # of the pad's shoulders
+const PAD_RIGHT := "\uE004"
+const GOAL := 0
+const CARD := 1
+
+const TEXT_NEXT := {2: 0xA0115, 4: 0xA0113, 6: 0xA0113, 8: 0xB0124}  # what "go on" is called in a break: the second half, extra time, the shoot-out
+const TEXTS := {What.SYSTEM: 0x3A2000D, What.REMATCH: 0xC008B, What.TEAMS: 0x21001A, What.LEAVE: 0x3A20039}
+const ICONS_OF := {What.GO_ON: "proceed", What.SYSTEM: "generalSetting", What.REMATCH: "replay",
+		What.TEAMS: "toTeamSelect", What.LEAVE: "toTopmenu"}
+const CHOICES := {Kind.PAUSE: [What.SYSTEM, What.LEAVE], Kind.BREAK: [What.SYSTEM, What.LEAVE, What.GO_ON],
+		Kind.RESULT: [What.REMATCH, What.TEAMS]}
+const BUTTONS := {true: "pauseMenuSelect3", false: "pauseMenuSelect4"}  # by whether there are three (0x1404E61FB)
+const FIRST_BUTTON := 2  # the film's clip c_button_2 is the first that shows
+# INF: by PES's picture of its pause menu.
+const TITLE_SCALE := 0.88
+const TIME_SCALE := 0.8
+const SCORE_SCALE := 1.9
+const EVENTS_SHOWN := 5  # rows of the course's film
+
+var _match: Object  # PesMatch
+var _team: Callable       # a side's number of its team
+var _team_name: Callable
+var _kind := Kind.PAUSE
+var _statistics := false  # the full picture's, before the panel
+var _part := Part.RECORD
+var _at := 0
+var _first_event := 0
+var _licence := ""
+
+## of: PesMatch. team: the number of a side's team; team_name: its name.
+func setup(library: PesLibrary, of: Object, team: Callable, team_name: Callable) -> Error:
+	_match = of
+	_team = team
+	_team_name = team_name
+	var err := _open_films(library)
+	if err == OK:
+		err = _menu.add_film("info", FOLDER % PANEL, "pauseMenuInfo")
+	if err != OK:
+		return err
+	_menu.add_film("record", FOLDER % PANEL, "pauseMenu_teamRecord")
+	_menu.add_film("timeline", FOLDER % PANEL, "pauseMenu_timeline")
+	for three: bool in BUTTONS:
+		_menu.add_film(BUTTONS[three], FOLDER % PANEL, BUTTONS[three])
+	_menu.add_film("footer", FOLDER % COMPOSITE, "cmnFooter")
+	return OK
+
+func open(kind: Kind) -> void:
+	_kind = kind
+	_at = CHOICES[kind].find(What.GO_ON) if kind == Kind.BREAK else 0
+	_part = Part.RECORD
+	_statistics = kind != Kind.PAUSE and _open_statistics()
+	_show_panel(not _statistics)
+	_menu.play("footer", "frameInProceed")
+	visible = true
+
+func close() -> void:
+	visible = false
+
+func _buttons() -> String:
+	return BUTTONS[CHOICES[_kind].size() == 3]
+
+func _title(hud: Dictionary) -> int:
+	if _kind == Kind.PAUSE:
+		return TEXT_PAUSE
+	if _kind == Kind.RESULT and _extra_time():
+		return TEXT_AFTER_EXTRA_TIME
+	return TEXTS_OVER.get(int(hud["period"]), TEXT_FULL_TIME)
+
+func _extra_time() -> bool:
+	return _match.report()["events"].any(func(e: Dictionary) -> bool: return e["period"] > 1)
+
+# A side's words in a row of the statistics.
+func _value(report: Dictionary, text: int, side: int) -> String:
+	if text == TEXT_POSSESSION:
+		return TEXT_PERCENT % report["possession"][side]
+	var counts: PackedInt32Array = report["counts"][side]
+	var of: Array = ROWS[text]
+	return str(counts[of[0]]) if of.size() == 1 else _lists.text(TEXT_WITH_PART) % [counts[of[0]], counts[of[1]]]
+
+# --- the statistics over the picture
+
+func _open_statistics() -> bool:
+	var hud: Dictionary = _match.hud()
+	var licence: String = PesMatchHud.LICENCES[mini(hud["licence"], PesMatchHud.EURO2 - 1)]
+	if licence != _licence:
+		if _menu.add_textures(FOLDER % (TEXTURES_OF_LICENCE % licence)) != OK \
+				or _menu.add_film(STATS, FOLDER % ("licence/" + LICENCE_FILM % licence), LICENCE_FILM % licence) != OK:
+			return false
+		_licence = licence
+	_menu.show_film(STATS, true)
+	_menu.play(STATS, "frameInProceed")
+	_menu.set_text(STATS, "result", _lists.text(_title(hud)), CENTRE, 1.0, MATCH_BOLD, "", _colours[WHITE])
+	var report: Dictionary = _match.report()
+	for side in 2:
+		_menu.set_text(STATS, "teamName_" + LEFT_RIGHT[side], _team_name.call(_team.call(side)), CENTRE, 1.0, MATCH_BOLD, "", _colours[WHITE])
+		_menu.set_picture(STATS, "emblem_" + LEFT_RIGHT[side], CREST % _team.call(side))
+	var rows: Array = [TEXT_GOALS, TEXT_POSSESSION] + ROWS.keys()
+	for i in rows.size():
+		var row := "c_item_%d" % i
+		if rows[i] == TEXT_GOALS:  # the score, large and without a word (0x1404E13F0)
+			for side in 2:
+				_menu.set_text(STATS, "value" + SIDES[side].capitalize(), str(hud["sides"][side]["score"]), CENTRE, 1.0, MATCH_BOLD, row, _colours[WHITE])
+			continue
+		_menu.set_text(STATS, "itemName", _lists.text(rows[i]), CENTRE, 1.0, PES, row, _colours[WHITE])
+		for side in 2:
+			_menu.set_text(STATS, "value" + SIDES[side].capitalize(), _value(report, rows[i], side), CENTRE, 1.0, PES, row, _colours[WHITE])
+	_fill_footer([[PAD_CONFIRM, TEXT_CONFIRM, _confirm]])
+	return true
+
+# --- the panel
+
+func _show_panel(on: bool) -> void:
+	if not _licence.is_empty() and on:
+		_menu.show_film(STATS, false)
+	var choices: Array = CHOICES[_kind]
+	for film: String in BUTTONS.values():
+		_menu.show_film(film, on and film == _buttons())
+	_menu.show_film("info", on)
+	_menu.show_film("record", on and _part == Part.RECORD)
+	_menu.show_film("timeline", on and _part == Part.TIMELINE)
+	if not on:
+		return
+	_menu.play(_buttons(), "ready_off", "groupButton")
+	_menu.play(_buttons(), "setNumChoices_%d" % choices.size(), "buttonGroup_0")
+	_menu.play(_buttons(), "scroll_stop")
+	_menu.play("record", "show")
+	_menu.play("timeline", "show")
+	_fill_info()
+	_fill_part()
+	_fill_buttons()
+	_fill_footer([[PAD_CONFIRM, TEXT_CONFIRM, _confirm]] + ([[PAD_RETURN, TEXT_RETURN, _return]] if _kind == Kind.PAUSE else []))
+
+func _fill_info() -> void:
+	var hud: Dictionary = _match.hud()
+	var report: Dictionary = _match.report()
+	_menu.set_text("info", "matchState", _lists.text(_title(hud)), CENTRE, TITLE_SCALE, MATCH_BOLD, "", _colours[WHITE])
+	_menu.set_text("info", "time", "%d:%02d" % [hud["minute"], hud["second"]], CENTRE, TIME_SCALE, MATCH_BOLD, "", _colours[WHITE])
+	_menu.play("info", "aggregate_off", "agreegate")
+	var shoot_out: Array = report["shoot_out"]
+	_menu.play("info", "pkScore_off" if shoot_out.is_empty() else "pkScore_on", "scoreTime")
+	for side in 2:
+		_menu.set_picture("info", "emblem_" + SIDES[side], CREST % _team.call(side))
+		_menu.set_text("info", "teamName_" + SIDES[side], _team_name.call(_team.call(side)), CENTRE, 1.0, PES, "", _colours[WHITE])
+		_menu.set_text("info", "score_" + SIDES[side], str(hud["sides"][side]["score"]), CENTRE, SCORE_SCALE, MATCH_BOLD, "", _colours[WHITE])
+		if not shoot_out.is_empty():
+			_menu.set_text("info", "pkScore_" + SIDES[side], str(shoot_out[side]), CENTRE, 1.0, PES, "", _colours[WHITE])
+
+func _fill_part() -> void:
+	_menu.play("info", "LR_on", "listHeader")
+	_menu.set_text("info", "listHeader_L1", PAD_LEFT, CENTRE, 1.0, PES, "listHeader", _colours[WHITE])
+	_menu.set_text("info", "listHeader_R1", PAD_RIGHT, CENTRE, 1.0, PES, "listHeader", _colours[WHITE])
+	_menu.set_text("info", "listHeader", _lists.text(TEXTS_PARTS[_part]), CENTRE, 1.0, PES, "listHeader", _colours[WHITE])
+	if _part == Part.TIMELINE:
+		_fill_timeline()
+		return
+	var report: Dictionary = _match.report()
+	var rows: Array = [TEXT_POSSESSION] + ROWS.keys()
+	for i in rows.size():
+		var row := "choice_%d" % i
+		_menu.set_text("record", "teamRecord_item", _lists.text(rows[i]), CENTRE, 1.0, PES, row, _colours[WHITE])
+		for side in 2:
+			_menu.set_text("record", "teamRecord_value_" + SIDES[side], _value(report, rows[i], side), CENTRE, 1.0, PES, row, _colours[WHITE])
+
+# The headings and events of the match so far, as PES lists them (0x1404EBD10).
+func _course() -> Array:
+	var period: int = _match.hud()["period"]
+	var events: Array = _match.report()["events"]
+	var rows: Array = [TEXT_KICK_OFF]
+	for part in 4:
+		rows.append_array(events.filter(func(e: Dictionary) -> bool: return e["period"] == part))
+		if part < TEXTS_BETWEEN.size() and period >= 2 * part + 2 and (part == 0 or period < 8 or _extra_time()):
+			rows.append(TEXTS_BETWEEN[part])
+	if period >= 10:
+		rows.append(TEXT_MATCH_ENDS)
+	return rows
+
+func _fill_timeline() -> void:
+	var rows := _course()
+	_first_event = clampi(_first_event, 0, maxi(0, rows.size() - EVENTS_SHOWN))
+	_menu.clear_fields("timeline")
+	for i in EVENTS_SHOWN:
+		var row := "choice_%d" % i
+		var n := _first_event + i
+		if n >= rows.size():
+			_menu.play("timeline", "timeline_none", row)
+			_menu.play("timeline", "line_none", row)
+			continue
+		_menu.play("timeline", "line_first" if n == 0 else "line_last" if n == rows.size() - 1 else "line_default", row)
+		if rows[n] is int:
+			_menu.play("timeline", "timeline_text", row)
+			_menu.set_text("timeline", "timeline_text", _lists.text(rows[n]), CENTRE, 1.0, PES, row, _colours[WHITE])
+		else:
+			_menu.play("timeline", "timeline_event", row)
+			_fill_event(row, rows[n])
+
+# The film has a clip for either side in a row and shows one: what is said of the row goes to both.
+func _fill_event(row: String, event: Dictionary) -> void:
+	_menu.play("timeline", "eventSide_" + SIDES[event["side"]], row)
+	var time := _lists.text(TEXT_MINUTE) % event["minute"] if event["added"] == 0 else _lists.text(TEXT_MINUTE_ADDED) % [event["minute"], event["added"]]
+	_menu.set_text("timeline", "timeline_time", time, CENTRE, 1.0, PES, row, _colours[WHITE])
+	var other: String = _lists.text(TEXT_OWN_GOAL) if event["own_goal"] else event["other"]
+	var kind: String = {GOAL: "goalAssist" if other else "goal", CARD: "cardRed" if event["red"] else "cardYellow"}.get(event["kind"], "memberChange")
+	_menu.play("timeline", "eventType_" + kind, row)
+	var align := RIGHT if event["side"] == 0 else LEFT
+	_menu.set_text("timeline", "playerName_0", event["name"], align, 1.0, PES, row, _colours[WHITE])
+	_menu.set_text("timeline", "playerName_1", other, align, 1.0, PES, row, _colours[WHITE])
+
+func _fill_buttons() -> void:
+	var choices: Array = CHOICES[_kind]
+	var film := _buttons()
+	for i in choices.size():
+		var button := "c_button_%d" % (FIRST_BUTTON + i)
+		var text: int = TEXT_NEXT.get(int(_match.hud()["period"]), TEXT_NEXT[2]) if choices[i] == What.GO_ON else TEXTS[choices[i]]
+		_menu.play(film, "cursorOver" if i == _at else "cursorOut", button)
+		_menu.set_text(film, "itemName", _lists.text(text), CENTRE, 1.0, PES, button, _colours[CHOSEN if i == _at else DARK])
+		_menu.set_sheet(film, "loaderTex", FOLDER % (ICON % ICONS_OF[choices[i]]), button)
+
+# --- keys and mouse
+
+func _move(across: int, down: int) -> void:
+	if _statistics:
+		return
+	if across:
+		_go_to(posmod(_at + across, CHOICES[_kind].size()))
+	elif _part == Part.TIMELINE:
+		_first_event += down
+		_fill_timeline()
+
+func _go_to(button: int) -> void:
+	if button != _at:
+		_at = button
+		sounded.emit(SOUND_MOVE)
+		_fill_buttons()
+
+func _press_other(key: Key) -> bool:
+	if key not in [KEY_PAGEUP, KEY_PAGEDOWN] or _statistics:
+		return false
+	_turn_part()
+	return true
+
+func _turn_part() -> void:
+	_part = Part.TIMELINE if _part == Part.RECORD else Part.RECORD
+	sounded.emit(SOUND_MOVE)
+	_show_panel(true)
+
+func _confirm() -> void:
+	sounded.emit(SOUND_CONFIRM)
+	if _statistics:
+		_statistics = false
+		_show_panel(true)
+	else:
+		var what: What = CHOICES[_kind][_at]
+		if what == What.SYSTEM:
+			step_aside()
+		chosen.emit(what)
+
+func _return() -> void:
+	if _kind == Kind.PAUSE:
+		sounded.emit(SOUND_RETURN)
+		chosen.emit(What.GO_ON)
+
+func _button_under(at: Vector2) -> int:
+	for i in CHOICES[_kind].size():
+		if _menu.box_of(_buttons(), "rect", "c_button_%d" % (FIRST_BUTTON + i)).has_point(at):
+			return i
+	return -1
+
+func _point(at: Vector2) -> void:
+	if not _statistics and _button_under(at) >= 0:
+		_go_to(_button_under(at))
+
+func _click_at(at: Vector2) -> void:
+	if _statistics:
+		_confirm()
+	elif _button_under(at) >= 0:
+		_go_to(_button_under(at))
+		_confirm()
+	elif _menu.box_of("info", "listHeader_L1", "listHeader").has_point(at) or _menu.box_of("info", "listHeader_R1", "listHeader").has_point(at):
+		_turn_part()
+
+func _turn_wheel(by: int) -> void:
+	_move(0, by)

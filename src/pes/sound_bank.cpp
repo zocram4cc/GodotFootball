@@ -591,11 +591,14 @@ bool SoundMix::Open(std::vector<uint8_t> acf, std::string* error) {
   if (controls.Parse(header.Data(0, "AisacControlNameTable")))
     for (uint32_t i = 0; i < controls.rows; ++i) controls_[controls.Str(i, "AisacControlName")] = controls.Int(i, "AisacControlId");
   categories_.clear();
+  category_ids_.clear();
   for (uint32_t i = 0; i < categories.rows; ++i) {
     SoundRoute route;
     SoundBank::Apply(commands, categories.Int(i, "CommandIndex", ~0u), &route);
-    categories_[categories.Int(i, "Id")] = route.volume;
+    categories_[categories.Int(i, "Id")] = {.volume = route.volume};
   }
+  if (SoundBank::Table names; names.Parse(header.Data(0, "CategoryNameTable")))
+    for (uint32_t i = 0; i < names.rows; ++i) category_ids_[names.Str(i, "Name")] = categories.Int(names.Int(i, "Index"), "Id");
   const uint32_t first = settings.Int(0, "StartIndex"), count = settings.Int(0, "NumBuses");
   std::vector<float> volume(count, 0.0f);
   for (uint32_t i = 0; i < count && first + i < buses.rows; ++i) {
@@ -629,6 +632,13 @@ uint32_t SoundMix::ControlId(const std::string& name) const {
   return found == controls_.end() ? 0 : found->second;
 }
 
+bool SoundMix::SetVolume(const std::string& category, float level) {
+  const auto id = category_ids_.find(category);
+  if (id == category_ids_.end()) return false;
+  categories_[id->second].set = level;
+  return true;
+}
+
 float SoundMix::Gain(const SoundRoute& route, const std::unordered_map<uint32_t, float>& controls) const {
   float gain = route.volume;
   for (const SoundCurve& curve : route.controls) {
@@ -636,7 +646,7 @@ float SoundMix::Gain(const SoundRoute& route, const std::unordered_map<uint32_t,
     gain *= curve.At(set == controls.end() ? 0.0f : set->second);
   }
   for (const uint32_t id : route.categories)
-    if (const auto found = categories_.find(id); found != categories_.end()) gain *= found->second;
+    if (const auto found = categories_.find(id); found != categories_.end()) gain *= found->second.volume * found->second.set;
   float path = 0;
   for (const auto& [bus, level] : route.sends)
     if (bus >= 0 && size_t(bus) < buses_.size()) path = std::max(path, level * buses_[bus]);
