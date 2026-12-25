@@ -111,7 +111,7 @@ constexpr uint64_t kPlanTakers = 0x20C, kPlanJoiners = 0x212, kPlanCaptain = 0x2
 constexpr uint64_t kFormationOfList = 0x141523430;  // (preset, which, phase): one of the fourteen of PES's page "Change Formation"
 constexpr uint64_t kBroughtPreset = 0x1408E1760;    // (record, where to, side, which): the preset as the team's data have it
 constexpr uint64_t kSetTaker = 0x1408E3040;         // (side, kind, man, which side): who had the other of the two short free kicks' places makes room
-constexpr int kListedFormations = 14;
+constexpr int kListedFormations = 14, kMarkersMost = 3;  // 0x1426195B1
 struct Word { const char* name; int number; };
 constexpr Word kSliderWords[] = {{"support", 0}, {"line", 2}, {"compactness", 3}};
 constexpr Word kStyleWords[] = {{"attack", 0}, {"build-up", 1}, {"area", 2}, {"positioning", 3}, {"defence", 4}, {"containment", 5}, {"pressure", 6}};
@@ -230,6 +230,15 @@ Writes SideByte(int team, uint64_t at, int value) {
   if (value < 0) return {};
   return [=](uint64_t plan) { return SideAt(plan, team)[at] = uint8_t(value), true; };
 }
+// One of the side's duties, for a man on the pitch (PES's pages offer no others) or kNobody.
+Writes Duty(int team, uint64_t at, int man) {
+  if (man < 0) return {};
+  return [=](uint64_t plan) {
+    if (man != kNobody && PlaceOf(plan, team, man) < 0) return false;
+    SideAt(plan, team)[at] = uint8_t(man);
+    return true;
+  };
+}
 // One of the preset's.
 Writes PresetByte(Target target, uint64_t at, int value) {
   if (value < 0) return {};
@@ -311,14 +320,22 @@ Writes FormationOrder(Target target, std::istringstream& words) {
   };
 }
 
-// MAN OPPONENT|none: PES keeps a mark by the two men's places, so it stays with the place when they change.
+// MAN OPPONENT|none: PES keeps a mark by the two men's places, so it stays with the place when they change. A fourth man on one opponent takes the
+// last one's mark away, as on PES's page (0x1408EE630).
 Writes MarkOrder(Target target, std::istringstream& words) {
   const int man = ManIn(words, target.team), opponent = ManOrNobodyIn(words, 1 - target.team);
   if (man < 0 || opponent < 0) return {};
   return [=](uint64_t plan) {
     const int place = PlaceOf(plan, target.team, man), his = opponent == kNobody ? kNobody : PlaceOf(plan, 1 - target.team, opponent);
     if (place < 0 || his < 0) return false;
-    PresetAt(plan, target)[kPresetMarks + uint64_t(place)] = uint8_t(his);
+    uint8_t* const marks = PresetAt(plan, target) + kPresetMarks;
+    if (his != kNobody && marks[place] != his && std::count(marks, marks + kOnPitch, uint8_t(his)) >= kMarkersMost)
+      for (int last = kOnPitch - 1; last > 0; --last)
+        if (marks[last] == his) {
+          marks[last] = kNobody;
+          break;
+        }
+    marks[place] = uint8_t(his);
     return true;
   };
 }
@@ -364,15 +381,19 @@ Writes PlanOrder(Target target, const std::string& is, std::istringstream& words
   if (is == "copy") return CopyOrder(target.team, words);
   if (is == "default") return DefaultOrder(target.team);
   if (is == "auto") return AutoOrder(target.team, words);
-  if (is == "captain") return SideByte(target.team, kPlanCaptain, ManIn(words, target.team));
+  if (is == "captain") return Duty(target.team, kPlanCaptain, ManIn(words, target.team));
   if (is == "taker") {
     const int kind = NumberIn(words, 0, pes::kTakers - 1), man = ManIn(words, target.team), team = target.team;
     if (kind < 0 || man < 0) return {};
-    return [=](uint64_t plan) { return CallPes(kSetTaker, {reinterpret_cast<uint64_t>(SideAt(plan, team)), uint64_t(kind), uint64_t(man), uint64_t(team)}), true; };
+    return [=](uint64_t plan) {
+      if (PlaceOf(plan, team, man) < 0) return false;
+      CallPes(kSetTaker, {reinterpret_cast<uint64_t>(SideAt(plan, team)), uint64_t(kind), uint64_t(man), uint64_t(team)});
+      return true;
+    };
   }
   if (is == "join") {
     const int which = NumberIn(words, 1, pes::kJoiners);
-    return which < 0 ? Writes{} : SideByte(target.team, kPlanJoiners + uint64_t(which - 1), ManOrNobodyIn(words, target.team));
+    return which < 0 ? Writes{} : Duty(target.team, kPlanJoiners + uint64_t(which - 1), ManOrNobodyIn(words, target.team));
   }
   return {};
 }

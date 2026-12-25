@@ -61,6 +61,7 @@ const bool g_log = [] {
       "50 1 captain 5\n50 1 taker 3 #2\n50 1 join 2 9\n50 1 join 1 none\n50 1 auto level on\n50 1 auto changes 3\n50 1 taker 6 5\n50 1 captain 77\n"
       "50 1 in 3 fluid on\n50 1 in 3 place 4 5 20 30 attack\n50 1 mark 3 6\n50 1 mark #0 21\n50 2 formation 4 defence\n50 2 in 2 formation 0\n"
       "50 2 copy 2 3\n50 2 in 2 captain 5\n"
+      "80 1 mark 2 9\n80 1 mark 3 9\n80 1 mark 4 9\n80 1 mark 5 9\n80 1 mark 5 9\n80 1 captain 21\n"
       "70 match 701 702\n70 1 captain 5\n"
       "60 1 slider line 3\n60 1 plan 2\n60 1 slider line 4\n";
   const bool written = write(file, text.data(), text.size()) == ssize_t(text.size());
@@ -251,6 +252,16 @@ TEST_F(CoachPlan, APresetIsChangedWhetherItIsInUseOrNot) {
   EXPECT_EQ(Word<uint8_t>(away + preset), 0x51) << "the team's own second preset";
   EXPECT_EQ(Word<uint8_t>(away + 2 * preset), 0x51) << "copied after that";
   SetComputerChanges(0, 1);
+}
+
+TEST_F(CoachPlan, AtMostThreeMarkOneOpponent) {
+  const uint64_t home = plan_ + 0x14, marks = home + 4 + 0x91;
+  std::memset(reinterpret_cast<void*>(marks), 0xFF, 11);
+  Through(80);
+  const auto marking = [&](int place) { return Word<uint8_t>(marks + uint64_t(place)) == 9; };  // shirt 9 has place 9
+  EXPECT_TRUE(marking(0) && marking(2) && marking(5)) << "shirts 2, 4 and the fourth to come, 5";
+  EXPECT_FALSE(marking(3)) << "the last place among the three before him";
+  EXPECT_EQ(Word<uint8_t>(home + 0x215), 0) << "no captain from the bench";
 }
 
 TEST_F(CoachPlan, OrdersForTheNextMatchWaitForIt) {
