@@ -332,12 +332,20 @@ std::string EffectPackPath(int stadiumId, bool night, bool rain) {
 }
 
 std::optional<EffectConfig> LoadEffectConfig(const PesVfs& vfs, int stadiumId, bool night, bool rain,
-                                             std::string* error) {
+                                             std::string* error, LampFiles* lamps) {
   const std::string path = EffectPackPath(stadiumId, night, rain);
   auto blob = vfs.Read(path, error);
   if (!blob) return std::nullopt;
   auto fpk = FpkArchive::Parse(*blob, error);
   if (!fpk) return std::nullopt;
+  if (lamps) {
+    for (const auto& e : fpk->entries) {
+      if (e.path.find("/locator/") == std::string::npos || !e.path.ends_with(".model")) continue;
+      auto read = ParseLampLocators(std::span(*blob).subspan(e.offset, e.size), error);
+      if (!read) return std::nullopt;
+      (*lamps)["/" + e.path] = std::move(*read);
+    }
+  }
   for (const auto& e : fpk->entries) {
     if (e.path.ends_with("effect_config.xml"))
       return ParseEffectConfig(std::string_view(reinterpret_cast<const char*>(blob->data() + e.offset), e.size), error);

@@ -17,8 +17,7 @@ const RAIN_PARTICLE_VFS := "Asset/model/bg/common/effect/texture/#windx11/tex_ra
 const ST002 := 2
 const WEATHER_RAIN := 1  # 0 fine, 1 rain, 2 snow
 const TIME_DAY := 0  # 0 day, 1 night
-const DAY_RAIN_PLACED := ["MultiUvScrollScreen", "RainDemo", "Vignetting"]  # sorted
-const DAY_RAIN_UNPLACED := ["LensFlare", "LensFlare", "LightBillboard", "LightBillboard"]  # sorted
+const DAY_RAIN_PLACED := ["LensFlare", "LensFlare", "LightBillboard", "LightBillboard", "MultiUvScrollScreen", "RainDemo", "Vignetting"]  # sorted
 
 var failures := 0
 
@@ -46,9 +45,7 @@ func _initialize() -> void:
 		var placed_types: Array = report["placed"].map(func(e): return e["type"])
 		placed_types.sort()
 		check(placed_types == DAY_RAIN_PLACED, "placed: %s" % [placed_types])
-		var unplaced_types: Array = report["unplaced"].map(func(c): return c["type"])
-		unplaced_types.sort()
-		check(unplaced_types == DAY_RAIN_UNPLACED, "unplaced: %s" % [unplaced_types])
+		check(report["unplaced"].is_empty(), "unplaced: %s" % [report["unplaced"]])
 		check(report["orphans"].is_empty(), "no create lacks its setting")
 		var rain: Array = report["placed"].filter(func(e): return e["type"] == "RainDemo")
 		check(rain.size() == 1 and Effects.text(rain[0]["setting"], "texturePath") != "",
