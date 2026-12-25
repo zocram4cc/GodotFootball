@@ -97,54 +97,7 @@ All 48 are switched on. 21 of them are off in the stock game. Of these, 19 becom
 ## Fields
 
 @fields
-subConcept[0] | void | switch | PossessionMfJoinDefenceLine: never starts, its start test is a function that always says no.
-subConcept[1] | live | switch | ChangeTriangle. Only for teams with Flexible.
-subConcept[2] | live | switch | CounterAfterGkCatch. Only for teams with Counter Attack.
-subConcept[3] | live | switch | SideCounter. Only for teams with Counter Attack.
-subConcept[4] | live | switch | ReverseSideCounter. Only for teams with Counter Attack.
-subConcept[5] | void | switch | FastCounter: never starts, its start test is a function that always says no.
-subConcept[6] | live | switch | LongPassFlick. Only for teams with Long Pass.
-subConcept[7] | live | switch | LongPassLayOffAndToSide. Only for teams with Long Pass.
-subConcept[8] | live | switch | LongPassLayOffAndBreakthroughToDefenceLine. Only for teams with Long Pass.
-subConcept[9] | live | switch | LongPassLayOffAndShoot. Only for teams with Long Pass.
-subConcept[10] | live | switch | EarlyCross. Only for teams with Long Pass.
-subConcept[11] | live | switch | OneTwoPassFromSideToCenter. Only for teams with Short Pass.
-subConcept[12] | live | switch | PassAndGoTriangle. Only for teams with Short Pass.
-subConcept[13] | live | switch | ForwardPassAndLayOff. Only for teams with Short Pass.
-subConcept[14] | live | switch | OneTwoPassCutIn. Only for teams with Short Pass.
-subConcept[15] | void | switch | SupportBackOneTwo: never starts, its start test is a function that always says no.
-subConcept[16] | live | switch | PenetrateInsideOneTwo. Only for teams with Short Pass.
-subConcept[17] | live | switch | ToCenterDecoySide. Only for teams with Centre.
-subConcept[18] | live | switch | SpaceRunRelaySquarePass. Only for teams with Centre.
-subConcept[19] | live | switch | DisorderByOneTwo. Only for teams with Centre.
-subConcept[20] | void | switch | Empty: the game has no concept of this number.
-subConcept[21] | live | switch | CreateSpaceOneTwo. Only for teams with Short Pass.
-subConcept[22] | live | switch | SideChangeToWeakSide. Only for teams with Wide.
-subConcept[23] | live | switch | SpaceRunToCenterForCreateSideSpace. Only for teams with Wide.
-subConcept[24] | live | switch | SideOverlapAndSupport. Only for teams with Wide.
-subConcept[25] | live | switch | SideOverlapAndSpaceRun. Only for teams with Wide.
-subConcept[26] | void | switch | SideLongitudinalOneTwo: never starts, its start test is a function that always says no.
-subConcept[27] | live | switch | SideInnerlap. Only for teams with Wide.
-subConcept[28] | void | switch | SideRunMakeSpace: never starts, its start test is a function that always says no.
-subConcept[29] | live | switch | SpaceRunToCreateSpaceForOneTouchPass. Only for teams with Flexible.
-subConcept[30] | live | switch | MoveDownMakeSpaceSide. Only for teams with Flexible.
-subConcept[31] | live | switch | SideCrossRunning. Only for teams with Flexible.
-subConcept[32] | void | switch | DiagonalPostPlay: never starts, its start test is a function that always says no.
-subConcept[33] | live | switch | ForeCheckPress. Only for teams with Frontline Pressure.
-subConcept[34] | live | switch | ForeCheckLineDown. Only for teams with Frontline Pressure.
-subConcept[35] | live | switch | ForeCheckLineUp. Only for teams with Frontline Pressure.
-subConcept[36] | live | switch | TransitionChase. Only for teams with Frontline Pressure.
-subConcept[37] | live | switch | RetreatBlockCreate. Only for teams with All-out Defence.
-subConcept[38] | void | switch | RetreatPressBack: never starts, its start test is a function that always says no.
-subConcept[39] | void | switch | RetreatBlockForwardPass: never starts, its start test is a function that always says no.
-subConcept[40] | void | switch | RetreatCrossBlockCreate: never starts, its start test is a function that always says no.
-subConcept[41] | live | switch | NetDefenceInducementIntoTheCenter. Only for teams with Containment Middle.
-subConcept[42] | void | switch | NetDefenceCentralSurroundingPress: never starts, its start test is a function that always says no.
-subConcept[43] | void | switch | PassCut: never starts, its start test is a function that always says no.
-subConcept[44] | live | switch | SealOffInducementToTheSides. Only for teams with Containment Wide.
-subConcept[45] | live | switch | SealOffSideSurroundingPress. Only for teams with Containment Wide.
-subConcept[46] | void | switch | DoublePress: never starts, its start test is a function that always says no.
-subConcept[47] | void | switch | Empty: the game has no concept of this number.
+subConcept[] | live | switch | One switch for each of the 48 moves of the table; 14 of them do nothing.
 subConcept_passRequest_all_off | live | switch | See above.
 subConcept_passRequest_off | live | switch | See above.
 @end
