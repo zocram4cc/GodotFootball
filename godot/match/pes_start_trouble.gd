@@ -14,7 +14,7 @@ static func of(root: String, state: String, image: String, program: String) -> S
 	if root.is_empty():
 		return "No PES 2021 folder is named: start with  -- --pes21-root DIR"
 	if not FileAccess.file_exists(root.path_join(EXE)) or not DirAccess.dir_exists_absolute(root.path_join(DATA)):
-		return "This is not PES 2021's folder, it lacks %s or %s:\n%s" % [EXE, DATA, root]
+		return "%s\nis not PES 2021's folder: it lacks %s or %s." % [root, EXE, DATA]
 	if state.is_empty():
 		return "No start state is named: start with  --pes-state DIR  or set PES_STATE"
 	if not DirAccess.dir_exists_absolute(state):
