@@ -20,6 +20,11 @@ struct Transform {
   Vec3 translation = {0, 0, 0};
 };
 
+struct Fox2File;
+struct Fox2Entity;
+// A model entity's placement: its TransformEntity, or the identity when it names none.
+Transform FoxTransform(const Fox2File& file, const Fox2Entity& model);
+
 // One model a stadium's fox2 files place: a fmdl inside a sibling .fpk with a
 // transform. fpk is the VFS path of the .fpk; member is the FpkEntry::path of
 // the .fmdl inside it (the modelFile FilePtr, leading '/' stripped).

@@ -204,8 +204,9 @@ std::optional<Fox2File> ParseFox2(std::span<const uint8_t> blob, std::string* er
       }
       // Block size check: align16(dataAt + payload) must equal blockSize, so
       // truncated or overrunning counts fail instead of decoding garbage.
-      // StringMap items are u64 key + value element; the rest pack tightly.
-      const size_t stride = container == FOX2_STRING_MAP ? 8 + elem : elem;
+      // StringMap items are u64 key + value element, each padded to 16 bytes
+      // (the staff packs' links are 48 apart); the rest pack tightly.
+      const size_t stride = container == FOX2_STRING_MAP ? (8 + elem + FOX2_ALIGN - 1) & ~(FOX2_ALIGN - 1) : elem;
       const uint64_t payload = uint64_t(count) * stride;
       if (dataAt + ((payload + FOX2_ALIGN - 1) & ~(FOX2_ALIGN - 1)) != blockSize)
         return fail("fox2 property size mismatch");

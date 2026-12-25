@@ -16,6 +16,7 @@
 #include "gdext/pes_library.hpp"
 #include "gdext/pes_movie.hpp"
 #include "gdext/pes_model.hpp"
+#include "gdext/pes_staff.hpp"
 #include "gdext/pes_turf.hpp"
 #include "gdext/pes_lighting.hpp"
 
@@ -41,6 +42,7 @@ static void initialize_module(ModuleInitializationLevel level) {
   GDREGISTER_CLASS(PesModelBuilder);
   GDREGISTER_CLASS(PesTurf);
   GDREGISTER_CLASS(PesAudienceBuilder);
+  GDREGISTER_CLASS(PesStaff);
   GDREGISTER_CLASS(PesLighting);
   GDREGISTER_CLASS(PesEffects);
   GDREGISTER_CLASS(PesHud);
