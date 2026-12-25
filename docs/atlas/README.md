@@ -9,7 +9,7 @@ value, the installed value and the line from these pages.
 
 ## Progress
 
-1968 fields in all (families counted once); 1033 explained on 41 pages: 480 live, 159 read without effect, 394 without a reader; **935 not explained yet**.
+1968 fields in all (families counted once); 1253 explained on 42 pages: 599 live, 160 read without effect, 494 without a reader; **715 not explained yet**.
 
 Lists count as one field (`normalShootGageMax[0..5]`). "With a reader" is the result of the search alone (see below). A field counts as explained only when the calculation at its
 readers has been read; an object without a page is not explained, whatever the search found.
@@ -116,7 +116,7 @@ readers has been read; an object without a page is not explained, whatever the s
 
 | object | fields | with a reader | live | no effect | no reader | not explained yet | page | older docs |
 |---|---|---|---|---|---|---|---|---|
-| basePosition | 220 | 120 |  |  |  | 220 | - | [constant-team](../re/pes-re-constant-team.md), [defence-leftovers](../re/pes-re-defence-leftovers.md), [defensive-shape-port](../re/pes-re-defensive-shape-port.md), [defensive-shape](../re/pes-re-defensive-shape.md) |
+| basePosition | 220 | 120 | 119 | 1 | 100 | 0 | [basePosition](basePosition.md) | [constant-team](../re/pes-re-constant-team.md), [defence-leftovers](../re/pes-re-defence-leftovers.md), [defensive-shape-port](../re/pes-re-defensive-shape-port.md), [defensive-shape](../re/pes-re-defensive-shape.md) |
 | centeringGet | 1 | 0 | 0 | 0 | 1 | 0 | [centeringGet](centeringGet.md) | [constant-team](../re/pes-re-constant-team.md) |
 | combination | 11 (57 values) | 0 | 0 | 0 | 11 | 0 | [combination](combination.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [team-plans](../re/pes-re-team-plans.md) |
 | defence | 36 | 1 | 1 | 0 | 35 | 0 | [defence](defence.md) | [constant-team](../re/pes-re-constant-team.md), [matchlogic](../re/pes-re-matchlogic.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
