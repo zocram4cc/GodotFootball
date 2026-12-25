@@ -59,7 +59,7 @@ func _initialize() -> void:
 		check(absf(b.size.x * 0.5 - BALL_RENDER_RADIUS_M) < TOLERANCE_M, "ball radius 0.110 (%s)" % b)
 		var mat = meshes_of(ball)[0].mesh.surface_get_material(0)
 		check(mat is ShaderMaterial and mat.get_shader_parameter("Base_Tex_SRGB") != null, "ball base texture bound")
-		check(shader_of(meshes_of(ball)[0]) == "res://shaders/pes_blin.gdshader", "ball draws with fox3DDF_Blin")
+		check(shader_of(meshes_of(ball)[0]) == "res://shaders/pes_blin_layered.gdshader", "ball draws with fox3DDF_Blin_NrmUV_LNM: the seams in the second texture space (%s)" % shader_of(meshes_of(ball)[0]))
 
 	var goal: Node3D = builder.build_model(library, GOAL_PACK, "goal.fmdl")  # the pack also holds shadow.fmdl
 	check(goal != null, "goal builds")
