@@ -146,7 +146,7 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   k = 0;
   for (const Written& w : written) {
     const auto* our_memory = reinterpret_cast<const uint8_t*>(w.at);
-    for (uint64_t b = 0; b < w.bytes; ++b)
+    for (uint64_t b = 0; b < w.bytes && !w.scratch; ++b)
       if (our_memory[b] != their_memory[k][b]) {
         differ("byte", b, their_memory[k][b], our_memory[b]);
         break;
