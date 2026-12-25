@@ -64,6 +64,17 @@ Kinds: knuckle shot 10 in 100 with the skill, volley 65 in 100. He aims inside t
 - The mate needs a free way to the goal, or he runs at it with more than 14 km/h.
 - **Attacking Area decides between two:** the wider man for the wings, the more central one for the middle.
 
+**To a mate in front of the goal** ([carrier_in_front](../../src/pes/carrier_in_front/README.md)):
+
+- He keeps the ball if he has the goal straight in front of him, or 20 m of free way to it.
+- The mate must be less than 15 m straight in front of the goal in half a second, with nobody right on him. The one with the most room gets it.
+
+**The one-two** ([carrier_one_two](../../src/pes/carrier_one_two/README.md)):
+
+- Only with an opponent to go past, less than 10 m before the line of the defence.
+- **The team level decides how many:** none at 0 to 3, one at 4, two at 5 and 6. A higher attack level or an attack further up allows one more, from level 2 on.
+- The mate must be near (3 to 20 m), open, and beside the attack, not straight ahead.
+
 ## Odd, and kept
 
 - A playing style for runs makes a man go past his opponent less often: one of the best dribblers starts at 70, with Mazing Run at 20.
@@ -72,4 +83,4 @@ Kinds: knuckle shot 10 in 100 with the skill, volley 65 in 100. He aims inside t
 
 ## Not read yet
 
-How he finds the pass in front of goal, one-two, safe and long, the cross, the clearance and the dribble; and how well he hits the ball.
+How he starts the one-two as a thought of its own, the safe and the long pass, the cross, the clearance and the dribble; and how well he hits the ball.

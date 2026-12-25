@@ -3,15 +3,13 @@
 #include <cmath>
 #include <cstdint>
 
-#include "../angles.hpp"
-#include "../carrier_memory.hpp"
+#include "../carrier_man.hpp"
 #include "../pes_replace.hpp"
 #include "space.hpp"
 
-#define PES_FUNCTIONS(X)                                                                                                                           \
-  X(140A48A10) X(140A48A30) X(140A8F890) X(14063DE20) X(140A4EE40) X(140A57800) X(14211CB00) X(14063E270) X(14063E010) X(140A4F720) X(1404C8E00)    \
-  X(140439F90) X(140477130) X(140458740) X(14061E7C0) X(14063C560) X(140698CC0) X(140698D10) X(1404C8EA0) X(140439EF0) X(140A8F7C0) X(14063CD90) \
-  X(140474C40) X(14063D2F0) X(142139650) X(141E532D0) X(141E532E0)
+#define PES_FUNCTIONS(X)                                                                                                                          \
+  X(140A4EE40) X(140A57800) X(14211CB00) X(14063E270) X(14063E010) X(140A4F720) X(1404C8E00) X(140439F90) X(14061E7C0) X(1404C8EA0) X(140439EF0) \
+  X(140A8F7C0) X(14063CD90) X(140474C40) X(14063D2F0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -27,36 +25,11 @@ using pes::Wrapped;
 
 enum { RAX = 0, RCX = 1, RDX = 2, R8 = 8 };
 
-constexpr uint32_t kNobody = 255;
-constexpr uint64_t kFieldHalfLength = 0x00, kFieldGoalAreaHalfWidth = 0x14, kFieldBoxLine = 0x18, kFieldSpotLine = 0x20;  // 52.56, 9.16, 36.14 and 41.56 m
-constexpr uint64_t kMotionFacing = 0x554, kMotionVelocity = 0x574, kMotionAction = 0x5D0;  // metres a tick
 constexpr uint64_t kViewInDanger = 0x31C1, kViewUnknown_31C0 = 0x31C0;
-constexpr float kRound = 0.5f;
 
-struct Answer {
-  int32_t act, unknown_04, receiver, how;
-};
-constexpr int kPass = 2;
-enum How { kToFeet = 0, kThrough = 3 };
-
-// The opponents in some part of the pitch.
-struct Found {
-  uint32_t looked_at = kNobody, count = 0;
-  struct {
-    uint32_t player = kNobody;
-    float squared_distance = 0;  // INF
-  } man[kTeamSize];
-};
-static_assert(sizeof(Found) == 0x60);
-
-float Squared(float x, float z) { return z * z + x * x; }
-
-class Space {
+class Space : Man {
  public:
-  Space(PesState& s, const Thought& t)
-      : s_(s), thought_(t), he_(*t.he), senses_(*t.senses), plans_(*t.plans), teams_(t.teams), view_(t.view), analysis_(At<uint64_t>(teams_ + kTeamsAnalysis)),
-        passes_(At<Passes>(view_ + kViewPasses)), goal_(GoalOf(view_)), attack_(At<float>(Call<uint64_t>(s, pes_fn_140A48A30, Main(), SideOf(uint32_t(he_.player))) + kTeamAttack)),
-        ticks_(Call<uint32_t>(s, pes_fn_141E532E0)), ticks_s_(Call<float>(s, pes_fn_141E532D0)) {}
+  Space(PesState& s, const Thought& t) : Man(s, t), attack_(At<float>(Team(SideOf(Me())) + kTeamAttack)) {}
 
   void Think(Answer& answer) {
     constexpr int kPlayThrough = 4;  // INF: the plan that has a mate for it already
@@ -74,8 +47,8 @@ class Space {
   uint32_t Best() {
     uint32_t best = kNobody;
     for (int nth = 0; nth < kTeamSize; ++nth) {
-      const uint32_t mate = uint32_t(SideOf(uint32_t(he_.player)) * kTeamSize + nth);
-      if (mate == uint32_t(he_.player) || !CanBePlayedTo(mate) || !IsWorthIt(mate)) continue;
+      const uint32_t mate = Mate(nth);
+      if (mate == Me() || !CanBePlayedTo(mate) || !IsWorthIt(mate)) continue;
       if (!IsPlayer(best) || IsBetter(mate, best)) best = mate;
     }
     return best;
@@ -83,25 +56,23 @@ class Space {
 
   bool IsBehindTheDefence(uint32_t mate) {
     if (!IsPlayer(mate)) return false;
-    constexpr uint64_t kViewDefence = 0x2B0;  // a line across the pitch: how far up it is at each z
-    const Vec3& at = Place(mate);
-    return he_.forward * at.x - he_.forward * Call<float>(s_, pes_fn_142139650, view_ + kViewDefence, at.z) >= 0;
+    return BeyondTheDefence(Place(mate)) >= 0;
   }
 
   bool CanBePlayedTo(uint32_t mate) {
     const auto& n = n_.mate;
     if (!IsPlayer(mate) || passes_.mate[mate % kTeamSize] != kCanGetIt) return false;
     const PassTo& pass = passes_.into_space[mate % kTeamSize];
-    const Vec3 &his = Place(mate), &mine = Place(uint32_t(he_.player));
+    const Vec3 &his = Place(mate), &mine = Place(Me());
     constexpr uint64_t kOffsideLine = 0x44, kOfASide = 0x14;
     if (he_.forward * his.x > At<float>(analysis_ + kOffsideLine + Others() * kOfASide) * he_.forward) return false;
     if (he_.forward * pass.to.x > FieldAt(kFieldSpotLine)) return false;
-    if (ScoreAsReceiver(uint32_t(he_.player)) > ScoreAsReceiver(mate)) return false;
+    if (ScoreAsReceiver(Me()) > ScoreAsReceiver(mate)) return false;
     if (plans_.unknown_C4 == kThroughTheMiddle && SeesTheGoalWorse(mate)) return false;
 
     const float distance = std::sqrt(Squared(senses_.ball.x - pass.to.x, senses_.ball.z - pass.to.z));
     if (distance < n.nearest) return false;
-    if (Call<float>(s_, pes_fn_1404C8EA0, analysis_, he_.player, mate) < n.beside_squared && RunsApart(uint32_t(he_.player), mate) < n.same_way) return false;
+    if (Call<float>(s_, pes_fn_1404C8EA0, analysis_, he_.player, mate) < n.beside_squared && RunsApart(Me(), mate) < n.same_way) return false;
     const float along = std::abs(senses_.ball.x - his.x), across = std::abs(senses_.ball.z - his.z);
     if (along > n.along || across + along > n.along_and_across || pass.difficulty > n.difficulty) return false;
     if (distance >= n.far || pass.openness < n.wide_open) {
@@ -117,43 +88,16 @@ class Space {
   static constexpr uint64_t kTeamAttack = 0x250;
   static constexpr int kThroughTheMiddle = 1;  // INF
 
-  uint64_t Motion(uint32_t player) { return Call<uint64_t>(s_, pes_fn_140A48A10, Main(), player); }
-  const Vec3& Place(uint32_t player) { return At<Vec3>(Motion(player) + kMotionPosition); }
-  Vec3 PlaceIn(uint32_t player, uint32_t ticks) {
-    const uint64_t motion = Motion(player);
-    const Vec3 &at = At<Vec3>(motion + kMotionPosition), &v = At<Vec3>(motion + kMotionVelocity);
-    const float t = float(ticks);
-    return {t * v.x + at.x, t * v.y + at.y, t * v.z + at.z};
-  }
-  uint32_t TicksIn(float seconds) const { return uint32_t(int64_t(ticks_s_ * seconds + kRound)); }
-  int Others() const { return he_.side == 0; }
-  int Way() const { return int(he_.forward); }
-  static int Nth(uint32_t player) { return IsPlayer(player) ? int(player % kTeamSize) : 0; }
-  float SquaredTo(const Vec3& a, const Vec3& b) { return Call<float>(s_, pes_fn_140A8F890, AddressOf(a), AddressOf(b)); }
-  float Kmh(uint32_t player) { return Call<float>(s_, pes_fn_140477130, Motion(player)); }
   float ToTheGoal(uint32_t player) { return Call<float>(s_, pes_fn_1404C8E00, analysis_, Way(), player); }
-  // Where he runs to; where he looks, when he is slower than that.
-  float RunsTo(uint32_t player) {
-    constexpr float kSlowest_mPerS = 2.5f / 3.6f;
-    return Call<float>(s_, pes_fn_140458740, Motion(player), kSlowest_mPerS / ticks_s_);
-  }
-  static float Turned(float from, float to) { return std::abs(Signed(Wrapped(to) - Wrapped(from))); }
   float RunsApart(uint32_t a, uint32_t b) { return Turned(RunsTo(a), RunsTo(b)); }
   float ScoreAsReceiver(uint32_t player) const {
     constexpr uint64_t kScores = 0x898, kEach = 0x1C;
     return At<float>(view_ + kScores + kEach * uint64_t(Nth(player)));
   }
-  // Nobody of the other team in the way of so long and wide a lane, so many ticks ahead.
-  bool IsFree(uint32_t player, const Vec3& from, float bearing, float length, float angle, float width, uint32_t ticks) {
-    constexpr uint32_t kNobodyLeftOut = 0xFFFFFFFF;
-    const float direction = Wrapped(bearing);
-    return Call<bool>(s_, pes_fn_14063DE20, teams_, player, AddressOf(from), AddressOf(direction), length, angle, width, 0, ticks, 0, kNobodyLeftOut);
-  }
-
   bool GoesHimself() {
     const auto& n = n_.goes_himself;
-    if (!goal_.IsInRange() || !IsFree(uint32_t(he_.player), Place(uint32_t(he_.player)), attack_, n.lane, n.lane_angle, n.lane_width, 0)) return false;
-    const uint32_t opponent = Call<uint32_t>(s_, pes_fn_140A4EE40, teams_, SideOf(uint32_t(he_.player)) ^ 1, AddressOf(senses_.ball), 0);
+    if (!goal_.IsInRange() || !IsFree(Me(), Place(Me()), attack_, n.lane, n.lane_angle, n.lane_width, 0)) return false;
+    const uint32_t opponent = Call<uint32_t>(s_, pes_fn_140A4EE40, teams_, SideOf(Me()) ^ 1, AddressOf(senses_.ball), 0);
     return IsPlayer(opponent) && SquaredTo(PlaceIn(opponent, ticks_ / n.opponent_ahead_ticks), senses_.ball) > n.opponent_from_ball * n.opponent_from_ball;
   }
 
@@ -179,7 +123,7 @@ class Space {
     const auto& n = n_.choice;
     if (!IsWhereItHurts(mate)) return false;
     const float to_goal = ToTheGoal(mate);
-    if (ToTheGoal(uint32_t(he_.player)) > to_goal && !goal_.IsInFront() && to_goal < n.at_the_goal &&
+    if (ToTheGoal(Me()) > to_goal && !goal_.IsInFront() && to_goal < n.at_the_goal &&
         Call<bool>(s_, pes_fn_14063E010, teams_, mate, ticks_ / n.seen_ahead_ticks))
       return true;
     return HasAWayToTheGoal(mate, to_goal);
@@ -187,16 +131,14 @@ class Space {
 
   bool HasAWayToTheGoal(uint32_t mate, float to_goal) {
     const auto& n = n_.choice;
-    constexpr int kAction30 = 30, kAction37 = 37;  // INF: he starts his run
-    const uint64_t motion = Motion(mate);
-    const int action = At<int32_t>(motion + kMotionAction);
-    if (action == kAction30 || action == kAction37) return true;
-    const Vec3 &mine = Place(uint32_t(he_.player)), &his = At<Vec3>(motion + kMotionPosition), &to = passes_.into_space[mate % kTeamSize].to;
+    const int action = Action(mate);
+    if (action == kSpaceRunChance || action == kOneTwoRun) return true;
+    const Vec3 &mine = Place(Me()), &his = Place(mate), &to = passes_.into_space[mate % kTeamSize].to;
     const uint32_t ahead = ticks_ / n.ahead_ticks;
     const Vec3 then = PlaceIn(mate, ahead);
     const bool place_is_near = std::sqrt(Squared(mine.x - to.x, mine.z - to.z)) < n.near;
     if (!place_is_near && !(std::sqrt(Squared(mine.x - his.x, mine.z - his.z)) < n.near) &&
-        Call<bool>(s_, pes_fn_140A4F720, teams_, AddressOf(then), SideOf(uint32_t(he_.player)) ^ 1, n.alone_within, uint8_t(ahead), 0))
+        Call<bool>(s_, pes_fn_140A4F720, teams_, AddressOf(then), SideOf(Me()) ^ 1, n.alone_within, uint8_t(ahead), 0))
       return false;
     const float kmh = Kmh(mate), turned = Turned(attack_, RunsTo(mate));
     if (turned < n.runs_at_goal && (kmh > n.runs || (place_is_near && kmh > n.runs_near))) return true;
@@ -220,19 +162,8 @@ class Space {
     const auto& n = n_.mate;
     if (goal_.depth > 1 && !(he_.forward * senses_.ball.x > FieldAt(kFieldBoxLine) - n.from_box_line)) return false;
     if (At<uint8_t>(view_ + kViewUnknown_31C0)) return true;
-    struct alignas(16) {
-      uint8_t bytes[0x60];
-    } player;
-    struct alignas(16) {
-      uint8_t unknown_000[0x16C];
-      Goal goal;
-    } seen;
-    constexpr uint64_t kViewOwnGoal = 0x10C;  // INF
-    Call(s_, pes_fn_14063C560, AddressOf(player), teams_, mate);
-    Call(s_, pes_fn_140698CC0, AddressOf(seen));
-    const Vec3 then = PlaceIn(mate, TicksIn(n.ahead_s));
-    Call(s_, pes_fn_140698D10, AddressOf(seen), teams_, AddressOf(player), AddressOf(then), view_ + kViewOwnGoal, 0);
-    return seen.goal.sector > goal_.sector || (seen.goal.sector == goal_.sector && seen.goal.distance - goal_.distance > 0);
+    const Goal seen = GoalSeenBy(mate, TicksIn(n.ahead_s));
+    return seen.sector > goal_.sector || (seen.sector == goal_.sector && seen.distance - goal_.distance > 0);
   }
 
   bool NobodyWhereItStarts(const PassTo& pass) {
@@ -279,17 +210,7 @@ class Space {
     return PlaceIn(opponent, ahead).x * he_.forward > (across > mate_across ? n.outside_start : 0.0f) + PlaceIn(mate, ahead).x * he_.forward;
   }
 
-  PesState& s_;
-  const Thought& thought_;
-  const Himself& he_;
-  const Senses& senses_;
-  const Plans& plans_;
-  uint64_t teams_, view_, analysis_;
-  const Passes& passes_;
-  const Goal& goal_;
-  float attack_;     // the direction of his team's attack
-  uint32_t ticks_;   // of a second
-  float ticks_s_;
+  float attack_;  // the direction of his team's attack
 };
 
 // (PES's thought of a pass into space, room for the answer, what he knows)

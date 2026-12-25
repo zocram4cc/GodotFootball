@@ -412,7 +412,9 @@ ball's 30/60/80 is the other way round than "engagement" suggests: 80 when he is
 **The marks, the order and the forward pass are by hand and proven too:** [carrier_passes](../../src/pes/carrier_passes/README.md) (`0x142117C30`,
 `0x1421174F0`, `0x142118700`), [carrier_list](../../src/pes/carrier_list/README.md) (`0x1421111B0`, `0x142110AC0`),
 [carrier_forward](../../src/pes/carrier_forward/README.md) (`0x14212A700`, `0x142125C80`, `0x142127FF0`, `0x142124CC0`),
-[carrier_space](../../src/pes/carrier_space/README.md) (`0x142129110`, `0x142125140`, `0x1421226C0`, `0x1421225E0`). Corrections to section 4.5: the
+[carrier_space](../../src/pes/carrier_space/README.md) (`0x142129110`, `0x142125140`, `0x1421226C0`, `0x1421225E0`),
+[carrier_in_front](../../src/pes/carrier_in_front/README.md) (`0x14212ABA0`, `0x1421265C0`),
+[carrier_one_two](../../src/pes/carrier_one_two/README.md) (`0x142128C10`, `0x142124950`: not "one touch", but can he run on, can the mate give it back; answer `+0x10`). Corrections to section 4.5: the
 room of 8 m asks `0x14063E140` of the nearest **opponent**, not of the mate, and `0x140587E70` is asked for the **mate**; slot 0 of a pressure entry is the
 opponents' first man (records of 28 B from `entry+0x3C`); in the pass into space the choice by `|z|` takes the later mate either way.
 
@@ -493,7 +495,7 @@ action layer chooses a header animation from ball height was not traced.)
 
 **PassForward — kind 4, `0x14212a700` (OBS raw).** Gate: (own or `press.cls < 2`) and not
 `close`. Attempts in order:
-1. **short forward** `0x142125c80` → pass(i, 0), `f10` = one-touch flag when
+1. **short forward** `0x142125c80` → pass(i, 0), `f10` = one-two flag when
    `0x142128c10 && 0x142124950`;
 2. else, if the carrier's team-table value (`0x140a714c0` side table, INF "free space") exceeds 40.0: **through**
    `0x142127ff0(ctx, 0)` → pass(i, 3) with `f12` = 1;
@@ -538,7 +540,7 @@ if danger(+0x31C1) or diff <= 1.0:
 `k = (press.n1 ≠ 0 ? 2 : press.n2 > 1 ? 1 : 0) + (|carrier facing − plan angle| > 135°)`;
 a free lane from the ball along the attack angle + 180° (`0x14063de20`, 80 m, 3.0) → no
 answer. Then `i = 0x142126b70(ctx, 1, 1)` (short safe receiver); if `k ≥ 1`, try
-`j = 0x142128490` (safe through) → pass(j, 3, `f12`), else pass(i, 0) with the one-touch flag.
+`j = 0x142128490` (safe through) → pass(j, 3, `f12`), else pass(i, 0) with the one-two flag.
 `0x142126b70` filters mates by openness class against the pressure count, distance windows
 5/10/15/25/30 m, turn limits 45°–135° and a lane test of width `clamp(dist/5, 4, 12)`, and
 breaks ties by the **smaller turn angle when the carrier is pressed** (nearest opponent
@@ -564,7 +566,7 @@ ahead (`0x14063de20` along the attack angle, 20 m, 80°) means **no** pass; else
 
 **PassOneTwo — kind 10, `0x14212aeb0` (OBS).** If an opponent closes within 6 m in
 `int(gameSpeed×0.3+0.5) = 16` frames (`0x140a4e720`) or the carrier faces within 90° of the
-attack direction, and `0x142128c10` (one-touch ok): `0x142126a80` → pass(i, 0) with the
+attack direction, and `0x142128c10` (he can run on: the one-two): `0x142126a80` → pass(i, 0) with the
 wall-pass flag `f10`.
 
 **PassDirectHighBall — kind 11, `0x142129be0` (partial).** First-time pass while receiving
@@ -760,7 +762,7 @@ the player-stat read-back of `g(LowPass)` per player was not completed.
    `0x142133ed0`, GKCoaching `0x142133950`, the wide-shot evaluator `0x142120e60`, the aim
    point `0x14211f090`, the shot-lane test `0x14211faf0`, the through choosers
    `0x142127ff0` / `0x142128490`, `0x142126b70` in full, the long validity `0x1421240b0`,
-   `0x142124cc0`, `0x142124950`/`0x142128c10` (one-touch flag), `0x142108630` (clear angle).
+   `0x142124cc0`, `0x142124950`/`0x142128c10` (one-two flag), `0x142108630` (clear angle).
 2. **Dribble sub-kind choice** `0x14212f1c0` (481 lines) and the shield branch
    `0x142130ee0`: when MOVE_STOP_FRONT/GOAL (shield) is answered.
 3. **Plan targets**: slot 7 of each image unit (`+0xCC`) and `0x14211c380` (desired angle);
