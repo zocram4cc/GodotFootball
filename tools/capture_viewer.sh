@@ -8,8 +8,8 @@ cd "$(dirname "$0")/.."
 
 DEFAULT_FRAMES=60          # two seconds at the capture rate
 CAPTURE_FPS=30
-WIDTH=1280
-HEIGHT=720
+WIDTH=1920  # the project's window, godot/project.godot
+HEIGHT=1080
 
 usage() { echo "usage: PES21_ROOT=DIR $0 (--face ID [--clip NAME] | --scene RES) [--frames N] [--out DIR] [-- args]" >&2; exit 2; }
 [ -n "${PES21_ROOT:-}" ] || usage
