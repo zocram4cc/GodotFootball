@@ -16,6 +16,22 @@ func _init(of: Object) -> void:
 	_match = of
 	sides = of.coach().duplicate(true)
 
+## A formation's rows as those of the men: PES keeps them by place, and which of them is a man's says "place_of".
+static func by_man(side: Dictionary, formation: Dictionary) -> Dictionary:
+	var places: PackedByteArray = side["place_of"]
+	var out := {}
+	for key: String in formation:
+		var rows := PackedByteArray()
+		for man in ON_PITCH:
+			rows.append(formation[key][places[man]])
+		out[key] = rows
+	return out
+
+## How the men stand in a phase; without a fluid formation always as at the kick-off.
+func shape(side: int, phase: int) -> Dictionary:
+	var now := preset(side)
+	return by_man(sides[side], now["phases"][phase if now["fluid"] else 0])
+
 func preset(side: int) -> Dictionary:
 	return sides[side]["presets"][sides[side]["plan"]]
 
@@ -43,23 +59,31 @@ func swap(side: int, one: int, other: int) -> bool:
 		man(side, on)["may_play"] = false
 		man(side, on)["went_off"] = true
 		man(side, bench)["came_on"] = true
-	var men: Array = sides[side]["men"]
-	var held: Dictionary = men[on]
-	men[on] = men[bench]
-	men[bench] = held
+	if bench < ON_PITCH:
+		var places: PackedByteArray = sides[side]["place_of"]
+		var place := places[on]
+		places[on] = places[bench]
+		places[bench] = place
+		sides[side]["place_of"] = places
+	else:
+		var men: Array = sides[side]["men"]
+		var held: Dictionary = men[on]
+		men[on] = men[bench]
+		men[bench] = held
 	_order(side, "%s #%d #%d" % ["change" if bench >= ON_PITCH else "swap", on, bench])
 	return true
 
-## One of PES's formations, by its number in PES's list from 0; shape: its positions and places.
+## One of PES's formations, by its number in PES's list from 1, or its "Default" (0); shape: its positions and places.
 func formation(side: int, phase: int, which: int, shape: Dictionary) -> void:
 	preset(side)["phases"][phase] = shape.duplicate(true)
-	_order(side, "%s formation %d %s" % [_in(side), which + 1, PHASES[phase]])
+	_order(side, "%s formation %d %s" % [_in(side), which, PHASES[phase]])
 
 func place(side: int, at: int, phase: int, position: int, depth: int, width: int) -> void:
 	var formation: Dictionary = preset(side)["phases"][phase]
+	var row: int = sides[side]["place_of"][at]
 	for value: Array in [["position", position], ["depth", depth], ["width", width]]:
 		var bytes: PackedByteArray = formation[value[0]]
-		bytes[at] = value[1]
+		bytes[row] = value[1]
 		formation[value[0]] = bytes
 	_order(side, "%s place #%d %d %d %d %s" % [_in(side), at, position, depth, width, PHASES[phase]])
 

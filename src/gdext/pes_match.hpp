@@ -71,6 +71,8 @@ class PesMatch : public RefCounted {
   // pes::MatchCoach of both sides, its fields by their names there: "men" (by place), "presets" (each with its "phases"), "captain", "takers" and so on.
   // A condition or own position PES's memory did not give is -1, a rating 0, a place that names nobody 255.
   Array coach() const;
+  // The same of two teams before their match: from a run of the program, which writes pes::MatchCoach[2]. Empty when it fails.
+  static Array plans(const String& program, const PackedStringArray& arguments);
   // pes::MatchReport: "possession" (home, away), "counts" (home, away: a number for each pes::Count), "shoot_out" (goals home and away; empty without
   // one), "events" (kind 0 goal, 1 card, 2 change; side, period, minute, added, own_goal, red, name, other).
   Dictionary report() const;

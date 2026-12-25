@@ -64,6 +64,8 @@ var _in_menu := false  # PES's match stands still meanwhile
 var _filming := OS.has_feature("movie")
 var _report := preload("res://match/hud/pes_match_report.gd").new()  # PES's screens at a break and after the match
 var _plan := preload("res://match/hud/pes_game_plan.gd").new()
+const PlanOffer := preload("res://match/hud/pes_plan_offer.gd")
+var _offer: PlanOffer  # the plan made in the menu for the match to come
 var _settings := preload("res://match/hud/pes_system_settings.gd").new()
 var turf_on := true
 var _break_answered := false  # PES takes some frames to go on
@@ -111,6 +113,10 @@ func _ready() -> void:
 	if _settings.setup(library, self) != OK:
 		push_error("PES's list of settings did not load")
 	_settings.sounded.connect(_sound.menu_sound)
+	add_child(_plan)
+	if _plan.setup(library) != OK:
+		push_error("PES's game plan did not load")
+	_plan.sounded.connect(_sound.menu_sound)
 	_settings.apply_all()
 	if _add_menu() == NO_MATCH_IN_STATE and not args.has("home"):
 		if _menu == null:
@@ -145,19 +151,17 @@ func _ready() -> void:
 	_show_frame(0.0)
 	set_process(true)
 
+func _name_of_team(side: int) -> String:
+	return _menu.team_name(_team(side)) if _menu else pes_match.hud()["sides"][side]["team"]
+
 # PES's pages over a match that stands still.
 func _add_pages() -> void:
-	var team_name := func(side: int) -> String: return _menu.team_name(_team(side)) if _menu else pes_match.hud()["sides"][side]["team"]
 	add_child(_report)
-	if _report.setup(library, pes_match, _team, team_name) != OK:
+	if _report.setup(library, pes_match, _team, _name_of_team) != OK:
 		push_error("PES's pages over a match did not load")
 	_report.sounded.connect(_sound.menu_sound)
 	_report.chosen.connect(_leave_report)
 	_settings.left.connect(_report.come_back)
-	add_child(_plan)
-	if _plan.setup(library, pes_match, _team, team_name) != OK:
-		push_error("PES's game plan did not load")
-	_plan.sounded.connect(_sound.menu_sound)
 	_plan.left.connect(_report.come_back)
 	_settings.apply_all()
 
@@ -185,6 +189,8 @@ func _add_menu() -> int:
 	add_child(_menu)
 	_menu.sounded.connect(_sound.menu_sound)
 	_menu.system_asked.connect(_settings.open)
+	_menu.plan_asked.connect(_offer_plan)
+	_plan.left.connect(_menu.come_back)
 	_settings.left.connect(_menu.come_back)
 	var err: Error = _menu.setup(library, listed[0])
 	if err != OK:
@@ -192,6 +198,26 @@ func _add_menu() -> int:
 		_menu.queue_free()
 		_menu = null
 	return result
+
+# The game plan before the match: PES's own of these teams, or what was made of it a moment ago.
+func _offer_plan() -> void:
+	var teams := _menu.teams() as Array[int]
+	if _offer == null or _offer.teams != teams:
+		var sides := PesMatch.plans(_program(), [args["pes-state"], _image(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1])])
+		if sides.is_empty():
+			push_error("the match program gives no plans")
+			_menu.come_back()
+			return
+		_offer = PlanOffer.new(teams.duplicate(), sides, _menu.kit_colours())
+	_plan.look_at(_offer, func(side: int) -> int: return teams[side], func(side: int) -> String: return _menu.team_name(teams[side]))
+	_plan.open(0)
+
+# After "match": they count from its kick-off.
+func _give_planned_orders() -> void:
+	if _offer and _offer.teams == ([int(args["home"]), int(args["away"])] as Array[int]):
+		for order in _offer.orders:
+			pes_match.order(order)
+	_offer = null
 
 # "match HOME AWAY NAME VALUE ...": should the program stop, it starts over with these.
 func _take_order(order: String) -> void:
@@ -206,6 +232,7 @@ func _play_next(order: String) -> void:
 	_take_order(order)
 	pes_match.order("breaks wait")
 	pes_match.order(order)
+	_give_planned_orders()
 	_loading = true
 	_old_gone = false
 	_curtain.visible = true
@@ -231,7 +258,9 @@ func _open_pause() -> void:
 func _leave_report(what: int) -> void:
 	match what:
 		_report.What.SYSTEM: _settings.open()
-		_report.What.GAME_PLAN: _plan.open(0)
+		_report.What.GAME_PLAN:
+			_plan.look_at(pes_match, _team, _name_of_team)
+			_plan.open(0)
 		_report.What.GO_ON:
 			if _in_menu:
 				_run_match(true)
@@ -354,6 +383,7 @@ func _start_match() -> bool:
 	if pes_match.start(library, _program(), args["pes-state"], _image(), options) == OK:
 		if _order:
 			pes_match.order("breaks wait")
+			_give_planned_orders()
 		return true
 	push_error("PES's match did not start")
 	return false

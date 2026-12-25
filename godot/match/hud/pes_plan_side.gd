@@ -3,6 +3,7 @@ extends RefCounted
 ## What fills which clip, and from where: docs/re/pes-re-game-plan.md. A value PES's memory did not give is left empty.
 
 const Page := preload("res://match/hud/pes_menu_page.gd")
+const Orders := preload("res://match/hud/pes_plan_orders.gd")
 const PLAN := "common/menu/general/gamePlan.bin"
 const POSITION_PLATES := "eng/menu/parts/cmnIconPositionGmPlanPitch.bin"  # with room for the rating
 const POSITIONS_SMALL := "eng/menu/parts/cmnIconPositionGmPlan.bin"
@@ -115,7 +116,7 @@ func show_heading(team: int, name: String, title: String, small: bool) -> void:
 ## middle: the pitch stands in the middle, alone.
 func show_plan(side: Dictionary, phase: int, beside: Beside, worked_on: bool, middle := false, instead := {}) -> void:
 	var preset: Dictionary = side["presets"][side["plan"]]
-	var formation: Dictionary = instead if instead else preset["phases"][phase]
+	var formation := Orders.by_man(side, instead if instead else preset["phases"][phase if preset["fluid"] else 0])
 	var men: Array = side["men"]
 	for i in ON_PITCH:
 		_menu.show_film(_part("pitch", i, "Name"), i < men.size())

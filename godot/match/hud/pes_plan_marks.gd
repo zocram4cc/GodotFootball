@@ -34,8 +34,8 @@ func _shade_pitch() -> void:
 	var film: String = plan.half().film() + "/" + DARK
 	plan.menu.show_film(film, true)
 	var image := Image.create(480, 573, false, Image.FORMAT_RGBA8)
-	var ours: Dictionary = plan.orders.preset(plan.side)["phases"][WITHOUT_THE_BALL]
-	var theirs: Dictionary = plan.orders.preset(1 - plan.side)["phases"][WITHOUT_THE_BALL]
+	var ours: Dictionary = plan.orders.shape(plan.side, WITHOUT_THE_BALL)
+	var theirs: Dictionary = plan.orders.shape(1 - plan.side, WITHOUT_THE_BALL)
 	var marked := _marked()
 	for place in marked.size():
 		if marked[place] < ON_PITCH:
