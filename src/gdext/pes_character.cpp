@@ -181,11 +181,15 @@ class Build {
   int kept_ = 0, dropped_ = 0, unbound_ = 0;
 };
 
+bool SamePoints(const pes::FmdlMesh& a, const pes::FmdlMesh& b) {
+  return std::equal(a.pos.begin(), a.pos.end(), b.pos.begin(), b.pos.end(), [](const pes::Vec3& p, const pes::Vec3& q) { return p.x == q.x && p.y == q.y && p.z == q.z; });
+}
+
 // Packs lay a copy over a part, in a technique that PES draws a hair further away: behind the part, so it is seen only where there is no such part.
 bool IsHiddenCopy(const pes::Fmdl& model, size_t copy) {
   for (const auto& part : model.meshes) {
     if (part.materialIndex < 0 || part.materialIndex >= int(model.materials.size())) continue;
-    if (model.materials[part.materialIndex].technique != COPY_TECHNIQUE && part.pos.size() == model.meshes[copy].pos.size()) return true;
+    if (model.materials[part.materialIndex].technique != COPY_TECHNIQUE && SamePoints(part, model.meshes[copy])) return true;
   }
   return false;
 }
@@ -375,6 +379,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"fox3DFW_Constant_NDR", CONSTANT_BLEND_SHADER},
       {"fox3DFW_ConstantSRGB_NDR", CONSTANT_BLEND_SHADER},
       {"fox3DFW_ConstantSRGB_NDR_Solid", CONSTANT_BLEND_SHADER},
+      {"fox3DFW_ConstantSRGB_Plain", CONSTANT_BLEND_SHADER},  // the texture and nothing else, past the exposure like _NDR
   };
   const TechniqueShader* ts = nullptr;
   for (const auto& t : SHADERS)
