@@ -161,7 +161,19 @@ if(_pes_frame_layer)
       src/pes/kick_pressure/pressure.cpp
       src/pes/kick_pressure/pes_adapter.cpp
       src/pes/kick_speed/speed.cpp
-      src/pes/kick_speed/pes_adapter.cpp)
+      src/pes/kick_speed/pes_adapter.cpp
+      src/pes/set_pieces/takers.cpp
+      src/pes/set_pieces/wall.cpp
+      src/pes/set_pieces/pes_adapter.cpp
+      src/pes/computer_coach/style.cpp
+      src/pes/computer_coach/substitutions.cpp
+      src/pes/computer_coach/pes_adapter.cpp
+      src/pes/match_periods/periods.cpp
+      src/pes/match_periods/clock.cpp
+      src/pes/match_periods/final_whistle.cpp
+      src/pes/match_periods/pes_adapter.cpp
+      src/pes/match_steps/stoppages.cpp
+      src/pes/match_steps/pes_adapter.cpp)
   list(APPEND _pes_by_hand src/pes/dice/pes_adapter.cpp src/pes/trap_error/error.cpp src/pes/trap_error/pes_adapter.cpp
        src/pes/trap_target/target.cpp src/pes/trap_target/pes_adapter.cpp
        src/pes/ball_owner/owner.cpp src/pes/ball_owner/pes_adapter.cpp
