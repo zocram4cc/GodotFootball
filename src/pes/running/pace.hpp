@@ -52,7 +52,7 @@ float PaceBesideAStrongerMan(float pace, const Shoulder& shoulder, const Numbers
 
 // What he runs for.
 enum class Errand {
-  kAllOut,    // the goalkeeper, everybody while an attack runs, and Usain Bolt
+  kAllOut,    // the goalkeeper, everybody while an attack runs, and who has the skill "All Out", like Usain Bolt
   kBusy,      // he has the ball or is to get it, goes to the man who has it, covers a mate, or is steered by a pad
   kAttacks,   // any other man of the side with the ball
   kDefends,   // and of the side without

@@ -7,6 +7,7 @@
 
 #include "../angles.hpp"
 #include "../pes_replace.hpp"
+#include "../player_skills/skills.hpp"
 #include "../runner_memory.hpp"
 #include "curve.hpp"
 #include "pace.hpp"
@@ -43,7 +44,7 @@ using pes::runner::Vec3;
 
 enum { RAX = 0, RCX = 1, RDX = 2, R8 = 8 };
 
-constexpr uint64_t kInfoFlags = 0x08, kInfoAbilities = 0x70;
+constexpr uint64_t kInfoFlags = 0x08, kInfoAbilities = 0x70, kSkills = 0x40;  // the last: of the abilities
 constexpr uint64_t kInfoIsJostling = uint64_t{1} << 27;  // set while his run is one of the jostling styles (0x1406F6CE0)
 constexpr int kDefensiveAwareness = 0x15, kSpeed = 0x27, kPhysicalContact = 0x28, kAcceleration = 0x2B;
 constexpr int kFullBreath_percent = 100;
@@ -201,12 +202,19 @@ class Man {
     return he_.IsPlayer() ? ShareHeRunsWith(errand, Ability(kDefensiveAwareness), Energy()) : ShareHeRunsWith(errand, 0, 0);
   }
 
+  // PES gives it to one man by his number.
+  bool HasAllOut() {
+    if (!he_.IsPlayer()) return false;
+    if (Call<int>(s_, pes_fn_140A62D90, he_.Teams(), he_.Number(), 0) == kUsainBolt) return true;
+    return pes::player_skills::Has(At<uint64_t>(Condition(he_.Number()) + kInfoAbilities + kSkills), pes::player_skills::Skill::kAllOut);
+  }
+
   Errand HisErrand() {
     const int me = he_.Number(), side = he_.Side();
     const uint64_t team = Team(side);
     if (Call<int>(s_, pes_fn_140A62690, he_.Teams(), side) == me) return Errand::kAllOut;
     if (At<uint8_t>(team + kTeamAttackRuns) || At<uint8_t>(Team(side ^ 1) + kTeamAttackRuns)) return Errand::kAllOut;
-    if (he_.IsPlayer() && Call<int>(s_, pes_fn_140A62D90, he_.Teams(), me, 0) == kUsainBolt) return Errand::kAllOut;
+    if (HasAllOut()) return Errand::kAllOut;
     if (he_.Action() == kAction74) return Errand::kAllOut;
     if (!he_.IsPlayer()) return Errand::kOfficial;
     if (IsBusy(team)) return Errand::kBusy;

@@ -117,6 +117,11 @@ add_executable(pes_uniform_test pes_uniform_test.cpp)
 target_link_libraries(pes_uniform_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_uniform_test)
 
+add_executable(pes_player_skills_test pes_player_skills_test.cpp ${CMAKE_SOURCE_DIR}/src/pes/player_skills/skills.cpp)
+target_include_directories(pes_player_skills_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(pes_player_skills_test PRIVATE GTest::gtest_main)
+gtest_discover_tests(pes_player_skills_test)
+
 add_executable(pes_editsave_test pes_editsave_test.cpp)
 target_link_libraries(pes_editsave_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_editsave_test)

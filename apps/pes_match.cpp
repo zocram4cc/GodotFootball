@@ -1,8 +1,9 @@
 // pes_match: PES's own match, run by the translated C++, one pes::MatchFrame per logic frame on the standard output.
 //
-//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | --home TEAM --away TEAM] [--seed N]
+//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | --home TEAM --away TEAM] [--seed N] [--skills FILE]
 //
 // --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --menu: the same for the menus before a match (pes_match_teams.hpp). --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
+// --skills: who has which player skill of ours (src/pes/player_skills/README.md).
 // PES_ROOT: the game's directory, for the files the match reads while it plays (a goal's scenes). Without it PES waits for them and goes on.
 // STATE_DIR holds the match's memory: native_maps.txt and native_ctx.bin (native_replay.py writes both), mem.bin, and start.txt, whose lines are
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
@@ -30,11 +31,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <fstream>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
 
 #include "pes/match_frame.hpp"
+#include "pes/player_skills/give.hpp"
 #include "pes_match_addresses.hpp"
 #include "pes_match_answers.hpp"
 #include "pes_match_coach.hpp"
@@ -62,7 +66,7 @@ constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a 
 constexpr int kNoMatch = 3;  // what --teams and --menu exit with for such a state
 
 constexpr const char* kUsage =
-    "usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | --home TEAM --away TEAM] [--seed N] [--one-match]\n"
+    "usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | --home TEAM --away TEAM] [--seed N] [--one-match] [--skills FILE]\n"
     "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--ball N] [--night 0|1] [--weather 0|1|2] [--season 0|1] [--grass 0|1|2] [--pitch 0|1|2]\n"
     "       [--level N] [--injuries 0|1] [--substitutions N] [--extra-substitutions N] [--home-condition N] [--away-condition N] [--home-kit N] [--away-kit N]";
 
@@ -75,6 +79,7 @@ struct Options {
   std::optional<uint64_t> seed;
   MatchSettings settings;
   bool one_match = false, teams_only = false, for_menus = false;
+  const char* skills_file = nullptr;
   const char* light_file = nullptr;  // only work out the light of --stadium, for --night, --weather and --season, into this file
 };
 
@@ -91,10 +96,10 @@ Options ParseOptions(int argc, char** argv) {
       (option == "--teams" ? options.teams_only : options.for_menus) = true, plain = std::min(plain, i);
       continue;
     }
-    if (option == "--stadium-light") {
+    if (option == "--stadium-light" || option == "--skills") {
       plain = std::min(plain, i);
       if (++i == argc) break;
-      options.light_file = argv[i];
+      (option == "--skills" ? options.skills_file : options.light_file) = argv[i];
       continue;
     }
     std::optional<uint32_t>* const setting = option.starts_with("--") ? Setting(options.settings, option.substr(2)) : nullptr;
@@ -196,6 +201,16 @@ void SolveLight(const Options& options) {
   if (!vfs.Mount(options.game_root, &error) || !SolveStadiumLight(g_cpu, vfs, wish, options.light_file, &error)) Die(error.c_str());
 }
 
+pes::player_skills::SkillList ReadSkills(const char* path) {
+  if (!path) return {};
+  std::ifstream file(path);
+  if (!file) Die("cannot read the file of player skills");
+  const std::string text(std::istreambuf_iterator<char>(file), {});
+  pes::player_skills::SkillList list = pes::player_skills::ReadSkillList(text);
+  for (const std::string& problem : list.problems) std::fprintf(stderr, "pes_match: player skills, %s\n", problem.c_str());
+  return list;
+}
+
 // One logic frame after another until the reader goes, each sent to it.
 int PlayFrames(const Options& options, const StartScript& script, Orders& orders) {
   const uint64_t graph = g_capture.gpr[RCX];
@@ -250,6 +265,7 @@ int main(int argc, char** argv) {
   g_seed = seed ? *seed : ClockMs();
   std::fprintf(stderr, "pes_match: a match loaded in this run has the seed %llu\n", static_cast<unsigned long long>(g_seed));
 
+  pes::player_skills::HandOut(ReadSkills(options.skills_file));
   SetUpCpu();
   if (options.for_menus) return ListForMenus(CallPes), NoMatchStands() ? kNoMatch : 0;
   if (g_capture.entry != kGraphRun) Die("the state is not one of a frame about to run its graph", g_capture.entry);
