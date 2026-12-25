@@ -22,6 +22,27 @@ vec4 pes_sky_light(vec3 view_normal, mat4 inv_view) {
 	return vec4(max(vec3(dot(v, pes_ambient_r * v), dot(v, pes_ambient_g * v), dot(v, pes_ambient_b * v)), 0.0), 1.0);
 }
 
+// A stadium's precomputed light in place of the sky's (docs/re/pes-re-stadium-light.md, fox3ddf_ggx_en): `at` is the point's place on it.
+uniform bool has_light_map = false;
+uniform sampler2D light_map : filter_linear, repeat_disable;
+uniform sampler2D light_direction : filter_linear, repeat_disable;
+uniform sampler2D light_normal : filter_linear, repeat_disable;
+
+float pes_light_share(float c) {
+	float h = 0.5 * (c + 1.0), h3 = h * h * h;
+	return (2.0 * h3 - h3 * h) * 3.33333325 - 1.0;
+}
+
+vec4 pes_map_light(vec2 at, vec3 view_normal, vec3 albedo, mat4 inv_view) {
+	vec3 n = normalize(mat3(inv_view) * view_normal);
+	vec3 face = normalize(texture(light_normal, at).xyz * 2.0 - 1.0);
+	vec3 from = normalize(texture(light_direction, at).xyz * 2.0 - 1.0);
+	float k = min(dot(face, from), 0.0) + 1.0;
+	float ratio = (1.0 + k * pes_light_share(dot(n, from))) / (1.0 + k * pes_light_share(dot(face, from)));
+	float away = 0.5 - 0.5 * dot(face, n);
+	return vec4(texture(light_map, at).rgb * (ratio * (1.0 - away) + albedo * away), 1.0);
+}
+
 #ifndef PES_OWN_LIGHT
 // PES's Fresnel is a table (g_lut1) that is not found; Schlick stands in for it.
 void light() {
