@@ -21,13 +21,17 @@ const float SPECULAR_AA_MAX = 0.30001;
 uniform bool two_sided = false;  // the mesh's flag (pes::FmdlMesh::TWO_SIDED)
 
 
+// pes3DDC_Adjust_*: the share of the colour in the mix (cb4[1].x; pes3ddc_adjust_111.ps). NormalBlendRate and SpeRgmBlendRate, the shares of
+// the normal and the gloss, would need PES's G-buffer: here all three go by the colour's.
+uniform vec4 AlbedoBlendRate = vec4(1.0);
+
 void fragment() {
 	if (!two_sided && !FRONT_FACING) {
 		discard;
 	}
 	vec4 base = texture(Base_Tex_SRGB, UV);
 	ALBEDO = srgb_to_linear(base.rgb);
-	ALPHA = base.a;  // decal weight: GB2.w = base.a (report 4, line 422)
+	ALPHA = base.a * AlbedoBlendRate.x;  // decal weight: GB2.w = base.a (report 4, line 422)
 
 	vec3 n = vec3(0.0, 0.0, 1.0);
 	if (has_NormalMap_Tex_NRM) {
