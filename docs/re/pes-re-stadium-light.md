@@ -31,8 +31,25 @@ Read to the last byte: 19 pieces. 18 have exactly the number of vertices of one 
 share 5767, so the id has to tell them apart). One of 5223 points has no model yet; it is not the pitch (5162). The `*_probe` models are not in the list:
 [INFERENCE] they take their light from the probe sets.
 
+## How the shader uses it (`fox3ddf_ggx_en`, against `fox3ddf_ggx`)
+
+The models of these stadiums are drawn with the `_en` version of their shader. It has the point's place on the light texture as a second pair of coordinates and
+three more textures: t12 the light, t13 its direction, t14 a normal per texel (`.rnt` by its look, [INFERENCE]). It writes a fifth target, the light from all
+around, which `EnlightenSky` fills from the sky's SH9 for everything else.
+
+```
+N = normalize(t14 * 2 - 1),  D = normalize(t13 * 2 - 1),  n = the pixel's normal from its normal map      all in view space
+q(x) = (2 h^3 - h^4) * 10/3 - 1        with h = (x + 1) / 2
+k = min(N.D, 0) + 1
+ratio = (1 + k q(n.D)) / (1 + k q(N.D))
+w = 0.5 - 0.5 N.n
+target = t12 * (ratio * (1 - w) + albedo * w) * exposure (cb2[23].z)
+```
+
+In words: a surface takes the light of its texel, more of it if its own bumps turn towards where that light comes from; what turns away from the texel's normal
+takes a little of the surface's own colour instead.
+
 ## Open
 
 - where the id stands in the model or the `.fox2`; the piece with 5223 points;
-- how PES's shader mixes this light with the sun, the sky and the direction texture;
 - a comparison with a PES frame of such a stadium.
