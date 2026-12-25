@@ -30,6 +30,7 @@ const SIDE := 11
 const PITCH_HALF_LENGTH_M := 52.56
 const PITCH_HALF_WIDTH_M := 34.06
 const NO_MATCH_IN_STATE := 3  # pes_match --teams
+const GLASS_LAYER := -1
 const CURTAIN_LAYER := 80  # above PES's HUD, below our own lists
 const COACH_LOG := "user://coach_orders.txt"
 const MAX_LAG_TICKS := 3  # a slower machine plays slower; it does not try to catch up
@@ -45,6 +46,8 @@ var _camera: Camera3D
 var _fixed_pose := false
 var _accumulator := 0.0
 var _nets: Array[ArrayMesh] = []  # the goal at -x first
+var _air: Node3D  # under the camera: what falls between it and the pitch
+var _glass: CanvasLayer  # over the picture, below everything 2D: PES's vignette
 var _stadium_parts: Array[Node3D] = []  # stadium, pitch, crowd: hidden while a scene plays in a set of its own
 var _stadium_for: Array = []  # what they were built from: _surroundings()
 var _scene_objects := preload("res://match/pes_scene_objects.gd").new()
@@ -228,6 +231,19 @@ func _build_surroundings() -> void:
 						_nets.append(member.find_children("*", "MeshInstance3D", true, false)[0].mesh)
 						break
 	_setup_lighting()
+	_add_weather()
+
+func _add_weather() -> void:
+	if _air:
+		_air.queue_free()
+		_glass.queue_free()
+	_air = Node3D.new()
+	_glass = CanvasLayer.new()
+	_glass.layer = GLASS_LAYER
+	_camera.add_child(_air)
+	add_child(_glass)
+	var effects: Dictionary = PesEffects.placement(library, _stadium_id(), pes_match.weather(), pes_match.night())
+	preload("res://effects/effect_entries.gd").build_entries(_air, _glass, library, effects.get("placed", []))
 
 # What the scene hands on to the match program as it stands.
 const MATCH_OPTIONS: PackedStringArray = ["home", "away", "seed", "minutes", "extra-time", "shoot-out", "stadium", "ball", "night", "weather", "season",
@@ -338,6 +354,9 @@ func _show_frame(alpha: float) -> void:
 		part.visible = pes_match.stadium_shown()
 	ball.visible = pes_match.stadium_shown() and pes_match.ball_known()
 	_show_camera(alpha)
+	if _air:
+		_air.visible = pes_match.stadium_shown()
+		_air.global_basis = Basis(Vector3.UP, _camera.global_rotation.y)  # rain falls down, however the camera looks
 
 # Card, note, pen and whistle, when PES has the referee hold them.
 func _show_referee_props() -> void:
