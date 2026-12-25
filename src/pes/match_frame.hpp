@@ -165,8 +165,20 @@ struct MatchObject {
   float position[3] = {};
   float rotation[4] = {};  // x, y, z, w
 };
+// What a scene's Env record switches, one byte each in DemoPlayEnvData's order; the flags from 26 on do not fit its 156 bytes.
+enum MatchShown : uint32_t {
+  kShownStadium = 0,      // off: the scene has a set of its own (the tunnel), and PES does not draw the stadium with its pitch
+  kShownCrane = 7,        // the camera cranes left and right
+  kShownStands = 9,       // by side: main, back, left, right
+  kShownCameramen = 13,   // by side
+  kShownOthers = 17,      // stewards, ball boys, walkers, by side
+  kShownCoaches = 21,
+  kShownBench = 22,
+  kShownEntranceRoute = 23,
+  kShownFlags = 26,
+};
 struct MatchObjects {
-  uint32_t no_stadium = 0;  // 1: the scene has a set of its own (the tunnel), and PES does not draw the stadium with its pitch
+  uint32_t hidden = 0;  // a bit per MatchShown flag the scene switches off
   uint32_t count = 0;
   MatchObject object[kMatchObjects];
 };
