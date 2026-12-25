@@ -1,14 +1,15 @@
 // pes_match: PES's own match, run by the translated C++, one pes::MatchFrame per logic frame on the standard output.
 //
-//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | --home TEAM --away TEAM] [--seed N]
+//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N]
 //
-// --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --menu: the same for the menus before a match (pes_match_teams.hpp). --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
+// --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --menu: the same for the menus before a match (pes_match_teams.hpp). --plan: both teams' game plans in place of a match (docs/ports/pes-port-CoachMode.md 9a). --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
 // PES_ROOT: the game's directory, for the files the match reads while it plays (a goal's scenes). Without it PES waits for them and goes on.
 // STATE_DIR holds the match's memory: native_maps.txt and native_ctx.bin (native_replay.py writes both), mem.bin, and start.txt, whose lines are
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
 //   at FRAME ADDRESS VALUE   a 4-byte word set before that frame (decimal, from 1)
 //   post FRAME MESSAGE  a message PES's menus send into the match, sent in that frame
 //   call FIRST LAST FUNCTION RCX   a function of PES's called before each of these frames
+//   changes SIDE VALUE  the computer's changes of men on a side (order "auto changes"), as a saved state has it
 // IMAGE is the unpacked game image.
 //
 // The memory sits at the addresses it had in the game, which only a process of its own can promise. No page of it is executable: every
@@ -62,7 +63,7 @@ constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a 
 constexpr int kNoMatch = 3;  // what --teams and --menu exit with for such a state
 
 constexpr const char* kUsage =
-    "usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | --home TEAM --away TEAM] [--seed N] [--one-match]\n"
+    "usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--one-match]\n"
     "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--ball N] [--night 0|1] [--weather 0|1|2] [--season 0|1] [--grass 0|1|2] [--pitch 0|1|2]\n"
     "       [--level N] [--injuries 0|1] [--substitutions N] [--extra-substitutions N] [--home-condition N] [--away-condition N] [--home-kit N] [--away-kit N]";
 
@@ -75,6 +76,7 @@ struct Options {
   std::optional<uint64_t> seed;
   MatchSettings settings;
   bool one_match = false, teams_only = false, for_menus = false;
+  bool plans_only = false;          // both teams' pes::MatchCoach on the standard output, in place of a match
   const char* light_file = nullptr;  // only work out the light of --stadium, for --night, --weather and --season, into this file
 };
 
@@ -89,6 +91,10 @@ Options ParseOptions(int argc, char** argv) {
     }
     if (option == "--teams" || option == "--menu") {
       (option == "--teams" ? options.teams_only : options.for_menus) = true, plain = std::min(plain, i);
+      continue;
+    }
+    if (option == "--plan") {
+      options.plans_only = true, plain = std::min(plain, i);
       continue;
     }
     if (option == "--stadium-light") {
@@ -106,7 +112,7 @@ Options ParseOptions(int argc, char** argv) {
     else if (option == "--seed") options.seed = value;
     else (option == "--home" ? options.home : options.away) = uint32_t(value);
   }
-  if ((plain != 3 && plain != 4) || !options.home != !options.away) Die(kUsage);
+  if ((plain != 3 && plain != 4) || !options.home != !options.away || (options.plans_only && !options.home)) Die(kUsage);
   options.state_dir = argv[1];
   options.image = argv[2];
   options.game_root = argc > 3 ? argv[3] : nullptr;
@@ -182,6 +188,7 @@ void CarryOutOrders(Orders& orders) {
   orders.leaving = orders.leaving && !MatchRuns() && !NoMatchStands();
   if (orders.teams_wait && NoMatchStands()) {
     if (!PutTeams(CallPes, orders.home, orders.away, orders.settings)) Die("the install lacks a team, or both");
+    OrdersIntoTheTeams();
     StartMatch(CallPes);
     orders.teams_wait = false;
   }
@@ -194,6 +201,15 @@ void SolveLight(const Options& options) {
   const MatchSettings& settings = options.settings;
   const StadiumLightWish wish{int(settings.stadium.value_or(0)), int(settings.season.value_or(0)), settings.night.value_or(0) != 0, settings.weather.value_or(0) != 0};
   if (!vfs.Mount(options.game_root, &error) || !SolveStadiumLight(g_cpu, vfs, wish, options.light_file, &error)) Die(error.c_str());
+}
+
+// --plan: how the two teams would come into a match.
+void WritePlans(const Options& options) {
+  if (!NoMatchStands()) Die("a match stands in this state: its frames hold the plans");
+  if (!PutTeams(CallPes, options.home, options.away, options.settings, false)) Die("the install lacks a team, or both");
+  static pes::MatchCoach plans[2];
+  ReadPlansBeforeTheMatch(plans);
+  std::fwrite(plans, sizeof plans, 1, stdout);
 }
 
 // One logic frame after another until the reader goes, each sent to it.
@@ -252,6 +268,7 @@ int main(int argc, char** argv) {
 
   SetUpCpu();
   if (options.for_menus) return ListForMenus(CallPes), NoMatchStands() ? kNoMatch : 0;
+  if (options.plans_only) return WritePlans(options), 0;
   if (g_capture.entry != kGraphRun) Die("the state is not one of a frame about to run its graph", g_capture.entry);
   Orders orders{options.home, options.away, options.settings, options.one_match, options.home != 0};
   if (!options.light_file && (!orders.teams_wait && NoMatchStands())) Die("no match runs in this state: name two teams with --home and --away");

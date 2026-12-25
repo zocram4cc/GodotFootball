@@ -37,6 +37,14 @@ void pes_fn_140A3EFA0(PesState& s) {
   Word<uint32_t>(entry) = uint32_t(s.gpr[RDX]), Word<uint32_t>(entry + 4) = uint32_t(s.gpr[R9]), Word<uint32_t>(entry + 8) = uint32_t(s.gpr[R8]);
 }
 
+// PES's functions the coach asks for: a man's values, a listed formation, the presets as the team brought them.
+[[noreturn]] void Die(const char* what, unsigned long long) { std::abort(); }
+uint64_t CallPes(uint64_t va, std::initializer_list<uint64_t> arguments) {
+  const uint64_t* const a = arguments.begin();
+  if (va == 0x141523430) Word<uint8_t>(a[0] + 0x21 * a[2] + 1) = uint8_t(100 + a[1]);
+  return 0;
+}
+
 namespace {
 
 // The orders of all tests, read once: each test has frames of its own.
@@ -47,7 +55,14 @@ const bool g_log = [] {
       "10 2 level up\n11 1 nonsense 3\n11 1 tactic 5\n"
       "20 1 change 7 21\n21 1 change 7 22\n22 1 change 8 23\n23 1 change 8 22\n24 1 change 9 24\n"
       "30 1 slider line 9\n30 1 swap 1 2\n30 2 instruction 3 13\n30 2 instruction 1 8\n"
-      "40 match 701 702\n41 match 701 702 stadium 29 ball 4 season 1\n42 match 701 702 moon 1\n43 match 701 702 ball\n44 match 0 702 ball 4\n";
+      "40 match 701 702\n41 match 701 702 stadium 29 ball 4 season 1\n42 match 701 702 moon 1\n43 match 701 702 ball\n44 match 0 702 ball 4\n"
+      "50 1 captain 5\n50 1 taker 3 #2\n50 1 join 2 9\n50 1 join 1 none\n50 1 auto level on\n50 1 auto changes 3\n50 1 taker 6 5\n50 1 captain 77\n"
+      "50 1 in 3 fluid on\n50 1 in 3 place 4 5 20 30 attack\n50 1 mark 3 6\n50 1 mark #0 21\n50 2 formation 4 defence\n50 2 in 2 formation 0\n"
+      "50 2 copy 2 3\n50 2 in 2 captain 5\n"
+      "90 match 701 702\n90 1 swap 4 21\n90 1 plan 2\n90 1 slider line 7\n"
+      "80 1 mark 2 9\n80 1 mark 3 9\n80 1 mark 4 9\n80 1 mark 5 9\n80 1 mark 5 9\n80 1 captain 21\n"
+      "70 match 701 702\n70 1 captain 5\n"
+      "60 1 slider line 3\n60 1 plan 2\n60 1 slider line 4\n";
   const bool written = write(file, text.data(), text.size()) == ssize_t(text.size());
   close(file);
   setenv("PES_COACH_PLAY", path, 1);
@@ -82,8 +97,10 @@ class Coach : public testing::Test {
       }
     }
     g_seen.clear(), g_queued.clear();
+    Word<uint8_t>(owner_ + 0x28) = 0x11;  // a match runs, and shows a replay
   }
   void TearDown() override {
+    Word<uint8_t>(owner_ + 0x28) = 0, ReadCoach(0);  // the match is over: the next test's is another
     for (uint64_t page : {kGamePage, kOwnerPage, kDataPage}) munmap(reinterpret_cast<void*>(page), 0x1000);
   }
   uint64_t New(size_t bytes) { return reinterpret_cast<uint64_t>(blocks_.emplace_back(bytes / 8 + 1).data()); }
@@ -146,11 +163,12 @@ TEST_F(Coach, AChangeIsAskedByTheMensNumbers) {
 }
 
 TEST_F(Coach, AMatchIsOrderedWithItsSettings) {
-  ReadCoach(40);
+  const auto order = [](int frame) { ReadCoach(frame), ReadCoach(0); };  // it waits for a frame without another line
+  order(40);
   auto next = AskedMatch();
   ASSERT_TRUE(next);
   EXPECT_FALSE(next->settings.stadium) << "what is not named stays as it was";
-  ReadCoach(41);
+  order(41);
   next = AskedMatch();
   ASSERT_TRUE(next);
   EXPECT_EQ(next->away, 702u);
@@ -159,7 +177,7 @@ TEST_F(Coach, AMatchIsOrderedWithItsSettings) {
   EXPECT_EQ(next->settings.season, 1u);
   EXPECT_FALSE(next->settings.minutes);
   for (int wrong : {42, 43, 44}) {
-    ReadCoach(wrong);
+    order(wrong);
     EXPECT_FALSE(AskedMatch()) << "frame " << wrong << ": no setting of that name, one without its value, no such team";
   }
 }
@@ -187,6 +205,113 @@ TEST_F(Coach, AnEditGoesThroughPesGamePlan) {
   EXPECT_TRUE(CoachWaits());
   Word<uint32_t>(owner_ + 0x110) = 0;
   ReadCoach(34);
+  EXPECT_FALSE(CoachWaits());
+}
+
+class CoachPlan : public Coach {
+ protected:
+  void SetUp() override {
+    Coach::SetUp();
+    Word<uint8_t>(owner_ + 0x28) = 0x10, Word<uint8_t>(owner_ + 0x29) = 2, Word<uint8_t>(owner_ + 0xD7) = Word<uint8_t>(owner_ + 0xD9) = 1;
+  }
+  // PES's game plan once open and shut again, `frame` being the one the orders come in.
+  void Through(int frame) {
+    for (uint32_t step : {0, 2, 3, 0}) Word<uint32_t>(owner_ + 0x110) = step, ReadCoach(frame++), CoachMessages();
+  }
+};
+
+TEST_F(CoachPlan, TheSidesDutiesGoIntoTheRecordByNumber) {
+  const uint64_t home = plan_ + 0x14;
+  std::memset(reinterpret_cast<void*>(home + 0x20C), 0x77, 0x0F);
+  Through(50);
+  EXPECT_EQ(Word<uint8_t>(home + 0x215), 4) << "shirt 5; a shirt nobody has changes nothing";
+  EXPECT_EQ(Word<uint8_t>(home + 0x20C + 3), 3) << "place 2 is number 3's";
+  EXPECT_EQ(Word<uint8_t>(home + 0x212), 0xFF);
+  EXPECT_EQ(Word<uint8_t>(home + 0x213), 8);
+  EXPECT_EQ(Word<uint8_t>(home + 0x21A), 1);
+  EXPECT_EQ(Word<uint8_t>(home + 0x216), 3);
+  Tick(0);
+  EXPECT_EQ(Word<uint32_t>(team_[0] + 0x8E08 + 0x1460), 3u) << "and the tick keeps the computer's changes so";
+  Tick(1);
+  EXPECT_EQ(Word<uint32_t>(team_[1] + 0x8E08 + 0x1460), 1u);
+  SetComputerChanges(0, 1);
+}
+
+TEST_F(CoachPlan, APresetIsChangedWhetherItIsInUseOrNot) {
+  const uint64_t home = plan_ + 0x14 + 4, away = home + 0x248, preset = 0xA0, phase = 0x21;
+  std::memset(reinterpret_cast<void*>(home + 0x91), 0xFF, 11);
+  std::memset(reinterpret_cast<void*>(shown_ + 0x35960 + 0x138 + 0x460 + 0x690 + 0xA0), 0x51, 0xA0);  // the away side's second default
+  Through(50);
+  EXPECT_EQ(Word<uint8_t>(home + 2 * preset + 0x9C), 1);
+  EXPECT_EQ(Word<uint8_t>(home + 0x9C), 0) << "only preset 3";
+  EXPECT_EQ(Word<uint8_t>(home + 2 * preset + phase + 2), 5) << "shirt 4 has place 2";
+  EXPECT_EQ(Word<uint8_t>(home + 2 * preset + 2), 0) << "not at the kick-off";
+  EXPECT_EQ(Word<uint8_t>(home + 0x91 + 3), 4) << "shirt 3, place 3, marks shirt 6, place 4";
+  EXPECT_EQ(Word<uint8_t>(home + 0x91), 0xFF) << "nobody marks a man on the bench";
+  EXPECT_EQ(Word<uint8_t>(away + 2 * phase + 1), 103);
+  EXPECT_EQ(Word<uint8_t>(away + 1), 0) << "of PES's list only the phase asked for";
+  EXPECT_EQ(Word<uint8_t>(away + preset), 0x51) << "the team's own second preset";
+  EXPECT_EQ(Word<uint8_t>(away + 2 * preset), 0x51) << "copied after that";
+  SetComputerChanges(0, 1);
+}
+
+TEST_F(CoachPlan, AtMostThreeMarkOneOpponent) {
+  const uint64_t home = plan_ + 0x14, marks = home + 4 + 0x91;
+  std::memset(reinterpret_cast<void*>(marks), 0xFF, 11);
+  Through(80);
+  const auto marking = [&](int place) { return Word<uint8_t>(marks + uint64_t(place)) == 9; };  // shirt 9 has place 9
+  EXPECT_TRUE(marking(0) && marking(2) && marking(5)) << "shirts 2, 4 and the fourth to come, 5";
+  EXPECT_FALSE(marking(3)) << "the last place among the three before him";
+  EXPECT_EQ(Word<uint8_t>(home + 0x215), 0) << "no captain from the bench";
+}
+
+TEST_F(CoachPlan, OrdersForTheNextMatchWaitForIt) {
+  const uint64_t home = plan_ + 0x14;
+  Through(70);
+  EXPECT_EQ(Word<uint8_t>(home + 0x215), 0) << "the old match still runs";
+  Word<uint8_t>(owner_ + 0x28) = 0;
+  ReadCoach(74);
+  Word<uint8_t>(owner_ + 0x28) = 0x10;
+  Through(75);
+  EXPECT_EQ(Word<uint8_t>(home + 0x215), 4);
+  AskedMatch();
+}
+
+TEST_F(CoachPlan, OrdersInTimeGoIntoTheTeamsThemselves) {
+  const uint64_t home = shown_ + 0x35960 + 0xE58 + 0x3C, shirts = shown_ + 0x35960 + 0x138 + 0x29A;
+  for (uint32_t n = 0; n < 23; ++n) {
+    Word<uint8_t>(home + 0x1E4 + n) = uint8_t(n), Word<uint16_t>(shirts + 2 * n) = uint16_t(n + 1);
+    Word<uint32_t>(shown_ + 0x35960 + 0x1308 + kShownStride * n + 0x30) = 100 + n;
+  }
+  Word<uint8_t>(home + 0x215) = 3;
+  Word<uint8_t>(owner_ + 0x28) = 0;
+  ReadCoach(90);
+  EXPECT_FALSE(AskedMatch()) << "more lines may follow";
+  ReadCoach(0);
+  EXPECT_TRUE(AskedMatch());
+  OrdersIntoTheTeams();
+  EXPECT_EQ(Word<uint8_t>(home + 0x1E4 + 3), 20) << "shirt 21 from the bench, without a change of men";
+  EXPECT_EQ(Word<uint8_t>(home + 0x1E4 + 20), 3);
+  EXPECT_NE(Word<uint8_t>(home + 0x215), 3) << "the captain has left the pitch";
+  EXPECT_EQ(Word<uint8_t>(home + 4 + 0xA0 + 0x8C + 2), 7) << "of the preset chosen before";
+  Word<uint8_t>(owner_ + 0x28) = 0x10;
+  ReadCoach(0);
+  Tick(0);
+  EXPECT_EQ(g_seen, (std::vector<std::array<int, 2>>{{0x2E, 1}}));
+  EXPECT_TRUE(g_queued.empty());
+}
+
+TEST_F(CoachPlan, OrdersOfBothKindsArriveInTheirOrder) {
+  const uint64_t line = plan_ + 0x14 + 4 + 0x8C + 2;
+  Through(60);
+  EXPECT_EQ(Word<uint8_t>(line), 3) << "the second slider waits for the preset between them";
+  EXPECT_TRUE(CoachWaits());
+  Tick(0);
+  ASSERT_EQ(g_seen.size(), 1u);
+  EXPECT_EQ(g_seen[0], (std::array<int, 2>{0x2E, 1}));
+  Word<uint32_t>(plan_ + 0xB34) = 1;  // what PES does with it
+  Through(64);
+  EXPECT_EQ(Word<uint8_t>(line + 0xA0), 4);
   EXPECT_FALSE(CoachWaits());
 }
 
