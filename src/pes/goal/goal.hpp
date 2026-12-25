@@ -19,6 +19,7 @@ struct Man {
 struct Touch {
   Kind kind = Kind::kNothing;
   bool by_a_man = false;
+  bool has_left = false;  // he is no longer on the pitch
   Man man;
   uint32_t frame = 0;
   float x = 0, z = 0;  // where the ball was, metres
