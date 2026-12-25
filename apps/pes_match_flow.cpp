@@ -4,21 +4,24 @@
 #include <utility>
 
 #include "pes_match_addresses.hpp"
+#include "pes_match_answers.hpp"
 #include "pes_match_coach.hpp"
 
 namespace {
 
 constexpr uint64_t kFadeTick = 0x141F16540;                              // (fade, xmm1 = seconds)
-// The owner's state 0x13 is the break between two periods; in its step 2 the scene runs behind the menu until somebody presses "continue".
-constexpr uint8_t kBreak = 0x13, kBreakWaits = 2, kContinue = 1;
+// The owner's state 0x13 is the break between two periods; in its step 2 the scene runs behind the menu until the menus say that theirs is closed.
+constexpr uint8_t kBreak = 0x13, kBreakWaits = 2;
 constexpr int kBreakShown_frames = 10 * 60;  // ours, for a run nobody watches (BreaksWait)
 
 }  // namespace
 
-bool WaitsAtBreak() {
+bool InBreak() {
   const uint64_t owner = At<uint64_t>(kMatchOwner);
-  return owner && At<uint8_t>(owner + kOwnerState) == kBreak && At<uint8_t>(owner + kOwnerStep) == kBreakWaits;
+  return owner && At<uint8_t>(owner + kOwnerState) == kBreak;
 }
+
+bool WaitsAtBreak() { return InBreak() && At<uint8_t>(At<uint64_t>(kMatchOwner) + kOwnerStep) == kBreakWaits; }
 
 Fades ScreenFades() {
   constexpr uint64_t kScreens = 0x1437F5CA8, kFades = 0x18;
@@ -94,7 +97,7 @@ void PressContinue() {
   if (!WaitsAtBreak()) shown = 0;
   else if (!WaitsAfterTheMatch() && (asked || (++shown >= kBreakShown_frames && !BreaksWait()))) {
     shown = 0;
-    *reinterpret_cast<uint8_t*>(At<uint64_t>(kMatchOwner) + kOwnerCommand) = kContinue;
+    SendToMatch(kCloseBreakMenu);
   }
 }
 

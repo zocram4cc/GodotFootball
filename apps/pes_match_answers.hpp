@@ -4,6 +4,7 @@
 
 #include "pes_state.hpp"
 
+constexpr uint32_t kCloseBreakMenu = 0x1050020;  // the menu of a break is closed: PES goes on with the next period
 constexpr uint32_t kLeaveMatch = 0x1050005;  // what the menus send when a match is over for them: its owner takes it down
 
 void SendToMatch(uint32_t message);  // sent at the mode controller's next tick, as a message of the menus'
