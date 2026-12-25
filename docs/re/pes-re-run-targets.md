@@ -399,6 +399,9 @@ a4fea0/a4fbc0, a4c9a0, a4e250, 5951b0, a50250, a63950, 5a4830, 5969b0, a8f7c0, a
   `-s3.md` (22 done; 5a40a0 tail-calls 5a3080).
 ## 7b. Correction to the §0 key table (from `pes-re-attack-leftovers.md` §1.5, the dumped `o_spaceRun.o`)
 
+> **Settled (dt18 atlas):** the table of §0 is right and the correction below is wrong. PES's own loaders, run in an emulator, put `chanceScore` at +0x1c
+> and `chanceScore_good` at +0x20 (102 and 88 with the patch). See [atlas/spaceRun.md](../atlas/spaceRun.md).
+
 The key names in §0 were read against a PES19 key ordering, so several values are attached to the wrong keys. The corrected pairs are **chanceScore 40 / 69** (+0x1c/0x20, not 102/88), checkBallDist_chance 19/25 (27.5/33.0 = checkBackDist_second), checkLastLineDist_chance 6/11 (24/30 = checkInterceptScore) and checkZ 125/24 (41.5 = checkSpaceRunCount). §0's "102/88 chanceScore" entry and the "killed: chanceScore = 40.0 float" hypothesis at §4 fall with it: the score limit `FUN_14059ba60` reads is the float 40.0.
 
 ## 8. Status

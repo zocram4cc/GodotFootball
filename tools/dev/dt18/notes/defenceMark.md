@@ -5,7 +5,7 @@
 **The strongest knobs**
 
 1. `checkRearOffenceDist` and `needMarkAngleBase`: up to how far from the last line an opponent is marked at all.
-2. `remainMarkXLimit` and `remainMarkZLimit`: how far a marker follows out of his zone.
+2. `remainMarkXLimit`: how far up and down the pitch a marker follows out of his zone.
 3. `distDash`, `distRun`, `distJog`: when he sprints, runs or jogs to his place.
 4. `needMarkOverLastLineDist`: when a man behind the last line is still taken.
 
@@ -13,6 +13,8 @@
 
 - 45 of the 77 values have no reader: all of `zoneMark...`, `markContinue...`, `approachRateMax...`, `...Margin`, `..._course`, `checkZone...` and more.
 - The distance to the marked man is **2 m near the own goal and 6 m far up the pitch**, plus 2 m with one of the pressing settings (docs/re/pes-re-defensive-shape.md 14.3, `140623750`). Nothing in dt18 changes it.
+- `remainMarkZLimit`, `checkBackFollowRemainDist` and `adjustDistBoxToBox` (and their `_BoxToBox` twins) are **fetched and then not used**: `140533BC0` copies four values,
+  the function that gets them, `140528380`, reads only the first, `remainMarkXLimit`. How far a marker follows **across** the pitch cannot be set here.
 - `..._BoxToBox` needs two things at once: the marker has the playing style **Box-to-Box**, and his man is **on the ball** or about to be. In all other cases the plain values hold.
 - Many values are added to one another. `continueAdd...` only counts for an opponent who was marked a moment ago; that is what keeps markers from changing all the time.
 
@@ -37,14 +39,16 @@ In words: near the own goal everybody in a wide window gets a man; farther up on
 ### Keeping and changing the marker, `140533BC0`, `14052F720`, `140528380`, `1405276C0`, `140527140`, `14052DD90`
 
 ```
-the old marker stays while   his man is within remainMarkXLimit in depth and remainMarkZLimit across of the marker's zone,
-                             or within checkBackFollowDist of him (a human's man), at most checkBackFollowRemainDist
+the old marker stays while   his man is not deeper beyond the marker's zone than  L
+    L = remainMarkXLimit * 1.5  (* 3 for a midfielder in a team told to press with three at the back, * 0.5 in one state of the team)
+        + 2 to 20 m in the exe:  for a man marked before, near the own area, in the first moments after the ball changed sides
+                             or within checkBackFollowDist of him (a human's man)
 two markers exchange men     when their ways cross:  5 m - adjustCrossDistTeamWork * clamp((50 - fit) / 40) of room is asked for
                              not within noCrossCheckDist of the last line, for a last line that has 3 men
 handed over                  to a man who stands better by releaseCheckTargetAngle, seen from the ball to the goal
 ```
 
-In words: small limits are zonal marking, large ones man to man.
+In words: a small limit is zonal marking, a large one man to man. Since the exe adds up to 20 m in quick moments, even 0 does not give pure zones.
 
 ### How fast he goes, `14096CC90`
 
@@ -60,11 +64,11 @@ In words: lower values make markers more lively and tire them.
 addAngleKickOff | live | degrees | Extra angle in the first 15 s of a half.
 adjustContinueDistTeamWork | live | m | Extra depth behind the last line for a pair that fits badly together.
 adjustCrossDistTeamWork | live | m | How much sooner a badly fitting pair may exchange men.
-adjustDistBoxToBox | live | m | Handed on with the Box-to-Box limits: extra room when his marker is looked for.
+adjustDistBoxToBox | void | m | Copied, never used.
 checkBackFollowDist | live | m | A human's marker keeps his man within this distance.
 checkBackFollowDist_BoxToBox | live | m | The same for a Box-to-Box marker against the man on the ball.
-checkBackFollowRemainDist | live | m | Longest way a marker goes back with his man.
-checkBackFollowRemainDist_BoxToBox | live | m | The same for a Box-to-Box marker against the man on the ball.
+checkBackFollowRemainDist | void | m | Copied, never used.
+checkBackFollowRemainDist_BoxToBox | void | m | Copied, never used.
 checkCenterPlayZPosRemain | live | m | With the ball this much inside the goal area's width a marker leaves a man who pulls him to the side.
 checkRearOffenceDist | live | m | Distance from the last line up to which everybody is marked. Higher: marking begins higher up.
 checkRearOffenceDistFar | live | m | From here on the angle decides.
@@ -84,8 +88,8 @@ preLastDistForGap | live | m | See above.
 releaseCheckTargetAngle | live | degrees | How much better placed the other must be. Higher: men are handed over more easily.
 remainMarkXLimit | live | m | How far in depth he follows. Higher: man to man.
 remainMarkXLimit_BoxToBox | live | m | The same for a Box-to-Box marker against the man on the ball.
-remainMarkZLimit | live | m | How far across he follows.
-remainMarkZLimit_BoxToBox | live | m | The same for a Box-to-Box marker against the man on the ball.
+remainMarkZLimit | void | m | Copied, never used.
+remainMarkZLimit_BoxToBox | void | m | Copied, never used.
 reverseSideAddWideLimit | live | m | Extra width on the far side.
 targetLineDistForLineUp | live | m | How near the back line's height a man must be to be taken over by it.
 useCoverMoveSpeed | live | switch | On: covering men get their speed from the cover's own rule when that is higher (`14096DFC0`).
@@ -94,4 +98,4 @@ useCoverMoveSpeed | live | switch | On: covering men get their speed from the co
 
 ## Worth measuring
 
-`remainMarkXLimit` 12 and `remainMarkZLimit` 13.5 against 25 and 25 (mean distance marker to man). `checkRearOffenceDist` 21 against 40.
+`remainMarkXLimit` 12 against 30 (mean distance marker to man), `remainMarkZLimit` 13.5 against 1: the code says the same match. `checkRearOffenceDist` 21 against 40.
