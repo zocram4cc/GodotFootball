@@ -168,16 +168,26 @@ another sheet, whose length counts. Before that, PES asked again for what it bel
 
 **The conditions.** 99 functions, 24 bytes a row from `0x142952DA8`, called by `0x14144A190`. 20 of the 23 that were answered "not so" are PES's own again: their bodies had
 only been moved into the packed part (constants there are `xor`ed with a word of data) and translate like any other: possession, foul, own goal, powerful team and
-sixteen more. So a jump into the packed part does not mean that a function is hidden; `pushfq` on its way does. Behind the check are (RE-APPROX, `src/pes/guarded/sound.cpp`):
+sixteen more. So a jump into the packed part does not mean that a function is hidden; `pushfq` on its way does. Behind the check are (`src/pes/guarded/sound.cpp`):
 
 | function | question | asked by | answer |
 |---|---|---|---|
-| `0x141467170` | `CheckDerbyId` | commentary | no |
-| `0x14147D6F0` | kinds 25 to 29 of a cup match | `CheckCompetitionKindEx` | no |
-| `0x141E56200` | something about a competition that is no league and no cup; matters for three qualifier kinds only | the same, `CheckPlayoffLeagueVariousData` | no |
-| `0x141E55E40`, `0x141E55E60` | two more about the competition | the choice of banks | no |
+| `0x141467170` | `CheckDerbyId(number, 0)` | commentary | **C.** The match's competition record holds "a derby" at `+0xC31B` and its number at `+0xC320`; 0 asks for any derby |
+| `0x141E56200` | the play-offs of the leagues with two half seasons (71, 72, 76, 77) | `CheckCompetitionKindEx`, `CheckPlayoffLeagueVariousData` | **C**, what the readable ones leave |
+| `0x14147D6F0` | a cup's finals, knock-out with or without groups before it, not the first leg | `CheckCompetitionKindEx`, kinds 25 to 29 | INF; the match for the third place is still answered no |
+| `0x141E55E40`, `0x141E55E60` | a whole cup, a whole league | the champions' music, `BGM1_*_CHAMP_CP_` or `LG_` | INF |
 
-The crowd, the chants, the stadium's speaker and the effects ask none of the first three with a kind they can change; the commentary does.
+**Derbies.** `Derby.bin` (254 rows of 12 bytes: two clubs, then number in 10 bits and kind) is file 10 of the database (`0x1414F2CE0`). `0x1414BB110` looks two clubs up,
+`0x141FC6710` notes the result for the match, in an exhibition too. Clubs that are not in the file have no derby: none of the 210 of the install at hand is.
+
+**Competitions.** The number (0 to 217) is 0 in an exhibition. PES takes it from the match's place in a league or cup (settings `+0x08`, `+0x0A`, 0xFFFF for none; `0x141FC64E0`,
+`0x141E53910`), and only in a game mode that has them (`0x141FDFF10`, mode at `*0x143704E38 +0xF0`: 7 is the exhibition). So nothing in our menus can choose one. The conditions'
+**kind** (`+0x8C`) is another thing: settings `+0x28`, 1 to 6, from those same modes.
+
+**The commentary is chosen, but never heard (C, OPEN).** In a match PES's `Commentary` part is made, runs every frame and picks sentences (`0x14143E7D0`, `0x1414433E0`; 10 in the first
+1,500 frames of an exhibition, 14 with the competition set to the Champions League's knock-out), yet no cue of its sheets is ever asked for. The way from the picked sentence to an
+order (`0x141443600` on) has not been followed. That is the next step for the commentary. The derby is only asked about in the introduction (trees `RC_01_*`), which a match that starts
+at the kick-off does not reach; `CheckDerbyId` itself was called directly on a derby put into PES's table: yes for its number and for 0, no for another.
 
 **Also in the way, once:** `strtok_s`; the commentary's files in a folder `xxx` that stands for its language (the install has `eng`); the chant's name `0x141491440`; the
 middleware's ears `0x141489930`, left out; closing a sheet, where CRI waits for players of its own that play nothing here (`pes_match_sound.cpp`, at the end).

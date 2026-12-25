@@ -18,9 +18,7 @@ Considered is a mate 6 to 45 m away, within 30 degrees of where he is going. The
 
 He does not think of it close to the goal, nor while the ball is still coming to him and nobody is near.
 
-## Still translated
-
-When it is played first time.
+A pass to the feet becomes a **one-two** when both can do it ([carrier_one_two](../carrier_one_two/README.md)).
 
 ## Proof
 
