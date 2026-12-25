@@ -9,7 +9,7 @@ value, the installed value and the line from these pages.
 
 ## Progress
 
-1968 fields in all (families counted once); 142 explained on 2 pages: 100 live, 16 switched off, 26 without a reader; **1826 not explained yet**.
+1968 fields in all (families counted once); 285 explained on 6 pages: 188 live, 22 switched off, 75 without a reader; **1683 not explained yet**.
 
 Lists count as one field (`normalShootGageMax[0..5]`). "With a reader" is the result of the search alone (see below). A field counts as explained only when the calculation at its
 readers has been read; an object without a page is not explained, whatever the search found.
@@ -63,20 +63,20 @@ readers has been read; an object without a page is not explained, whatever the s
 | ballplayerSetplay | 9 | 6 |  |  |  | 9 | - | [setpiece-choreography](../re/pes-re-setpiece-choreography.md), [setpiece-kicker](../re/pes-re-setpiece-kicker.md), [setpiece-referee](../re/pes-re-setpiece-referee.md), [taker-release](../re/pes-re-taker-release.md) |
 | ballplayerShoot | 1 | 0 |  |  |  | 1 | - | [header-contact-live](../re/pes-re-header-contact-live.md) |
 | block | 12 | 12 |  |  |  | 12 | - | [defender-decisions-port](../re/pes-re-defender-decisions-port.md), [defender-decisions](../re/pes-re-defender-decisions.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
-| centering | 28 (40 values) | 13 |  |  |  | 28 | - |  |
+| centering | 28 (40 values) | 13 | 12 | 1 | 15 | 0 | [centering](centering.md) |  |
 | contact | 18 | 18 |  |  |  | 18 | - | [pes-ai-map](../re/pes-ai-map.md), [contact-2](../re/pes-re-contact-2.md), [contact](../re/pes-re-contact.md), [duels-fouls](../re/pes-re-duels-fouls.md) |
 | dribble | 25 | 19 |  |  |  | 25 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | feint | 4 | 2 |  |  |  | 4 | - | [contact-2](../re/pes-re-contact-2.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
-| flypass | 37 (52 values) | 34 |  |  |  | 37 | - |  |
+| flypass | 37 (52 values) | 34 | 34 | 0 | 3 | 0 | [flypass](flypass.md) |  |
 | freekick | 3 | 0 |  |  |  | 3 | - | [cutscene-roles](../re/pes-re-cutscene-roles.md), [foul-choreography](../re/pes-re-foul-choreography.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 | freemove | 14 | 10 |  |  |  | 14 | - | [a3helpers](../re/pes-re-a3helpers.md), [movestep-wave1](../re/pes-re-movestep-wave1.md) |
 | gk | 29 | 23 |  |  |  | 29 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md), [keeper-port](../re/pes-re-keeper-port.md) |
 | goalKick | 8 | 8 |  |  |  | 8 | - | [setpiece-choreography](../re/pes-re-setpiece-choreography.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
-| grounderpass | 35 (46 values) | 28 |  |  |  | 35 | - |  |
+| grounderpass | 35 (46 values) | 28 | 28 | 0 | 7 | 0 | [grounderpass](grounderpass.md) |  |
 | matchup | 12 | 0 |  |  |  | 12 | - | [header-contact-live](../re/pes-re-header-contact-live.md), [injury-fatigue](../re/pes-re-injury-fatigue.md) |
 | motivation | 2 | 0 |  |  |  | 2 | - | [header-contact-live](../re/pes-re-header-contact-live.md), [injury-fatigue](../re/pes-re-injury-fatigue.md), [matchlogic](../re/pes-re-matchlogic.md) |
 | moveOnPass | 5 | 2 |  |  |  | 5 | - |  |
-| passget | 43 | 19 |  |  |  | 43 | - |  |
+| passget | 43 | 19 | 14 | 5 | 24 | 0 | [passget](passget.md) |  |
 | penaltykick | 13 | 13 |  |  |  | 13 | - | [setpiece-choreography](../re/pes-re-setpiece-choreography.md), [setpiece-referee](../re/pes-re-setpiece-referee.md) |
 | playStyle | 1 (462 values) | 0 |  |  |  | 1 | - | [playing-styles](../re/pes-re-playing-styles.md), [style-census](../re/pes-re-style-census.md) |
 | press | 1 | 0 |  |  |  | 1 | - | [injury-fatigue](../re/pes-re-injury-fatigue.md) |

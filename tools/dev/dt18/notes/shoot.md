@@ -40,6 +40,9 @@ speed += 3 * clamp((gauge - 0.4) / 0.2) * ((KickingPower - 40) / 59)^2          
 launch = clamp(speed, lowest, highest)                                                  from 14071ECF0
 ```
 
+In words: distance picks a row of the table, the gauge picks the speed within the row, and the kicking motion cuts off what is too
+fast for it. The further out, the less a soft gauge counts as soft.
+
 The array index is the distance: `[0]` at the goal line, `[1]` 5 m, `[2]` 10 m, `[3]` 15 m, `[4]` 20 m, `[5]` 25 m and
 everything beyond.
 
@@ -80,7 +83,7 @@ controlShootGageMin[] | live | km/h | As above, for the controlled shot. The ent
 controlShootGageMid[] | live | km/h | As above.
 controlShootGageMax[] | live | km/h | As above. Long Range Drive adds up to 3 km/h on top.
 ### Height of the shot (not used by Advanced Shooting, where the target sets the height)
-normal_dy.gageMin | live | km/h upwards | `up = Min + (Max - Min) * g^(rate + 1)`, `g = clamp((gauge - 0.1) / 0.9)`; the angle is `asin(up / speed)`. This is the lift of the softest shot. Higher: even a tap leaves the ground.
+normal_dy.gageMin | live | km/h upwards | `up = Min + (Max - Min) * g^(rate + 1)`, `g = clamp((gauge - 0.1) / 0.9)`; the angle is `asin(up / speed)`. In words: the gauge sets how fast the ball climbs, not its angle. This is the lift of the softest shot. Higher: even a tap leaves the ground.
 normal_dy.gageMax | live | km/h upwards | Lift at full gauge, for ordinary **and** controlled shots (the controlled one adds -0.2 to +0.75 by distance 15 to 25 m). As a speed, not an angle: the same lift on a faster shot is a flatter shot. Raising it sends long shots over the bar, lowering it keeps them down. Within 15 m the exe adds up to half of the angle on top, beyond 10 m a little for the distance.
 normal_dy.interpolateRate | live | exponent - 1 | How late the lift comes. 0 = straight line; the stock 0.5 = power 1.5. Higher: shots stay low until the gauge is nearly full, then rise fast. Values below 0 count as 0.
 control_dy.gageMin | live | km/h upwards | Lift of the softest controlled shot.

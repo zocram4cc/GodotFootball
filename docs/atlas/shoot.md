@@ -40,6 +40,9 @@ speed += 3 * clamp((gauge - 0.4) / 0.2) * ((KickingPower - 40) / 59)^2          
 launch = clamp(speed, lowest, highest)                                                  from 14071ECF0
 ```
 
+In words: distance picks a row of the table, the gauge picks the speed within the row, and the kicking motion cuts off what is too
+fast for it. The further out, the less a soft gauge counts as soft.
+
 The array index is the distance: `[0]` at the goal line, `[1]` 5 m, `[2]` 10 m, `[3]` 15 m, `[4]` 20 m, `[5]` 25 m and
 everything beyond.
 
@@ -90,7 +93,7 @@ finesse 0.6 to 0.9, chip 0.55 to 0.75).
 
 | field | type, unit | in file | in memory | state | read by | what it does |
 |---|---|---|---|---|---|---|
-| `normal_dy.gageMin` | f32, km/h upwards | +0x134 | +0xd0 | live | `14080EFC0` | `up = Min + (Max - Min) * g^(rate + 1)`, `g = clamp((gauge - 0.1) / 0.9)`; the angle is `asin(up / speed)`. This is the lift of the softest shot. Higher: even a tap leaves the ground. |
+| `normal_dy.gageMin` | f32, km/h upwards | +0x134 | +0xd0 | live | `14080EFC0` | `up = Min + (Max - Min) * g^(rate + 1)`, `g = clamp((gauge - 0.1) / 0.9)`; the angle is `asin(up / speed)`. In words: the gauge sets how fast the ball climbs, not its angle. This is the lift of the softest shot. Higher: even a tap leaves the ground. |
 | `normal_dy.gageMax` | f32, km/h upwards | +0x130 | +0xcc | live | `14080EFC0` | Lift at full gauge, for ordinary **and** controlled shots (the controlled one adds -0.2 to +0.75 by distance 15 to 25 m). As a speed, not an angle: the same lift on a faster shot is a flatter shot. Raising it sends long shots over the bar, lowering it keeps them down. Within 15 m the exe adds up to half of the angle on top, beyond 10 m a little for the distance. |
 | `normal_dy.interpolateRate` | f32, exponent - 1 | +0x138 | +0xd4 | live | `14080EFC0` | How late the lift comes. 0 = straight line; the stock 0.5 = power 1.5. Higher: shots stay low until the gauge is nearly full, then rise fast. Values below 0 count as 0. |
 | `control_dy.gageMin` | f32, km/h upwards | +0xb4 | +0x6c | live | `14080EFC0` | Lift of the softest controlled shot. |
