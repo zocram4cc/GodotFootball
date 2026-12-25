@@ -1639,8 +1639,8 @@ int main(int argc, char** argv) {
   // Windows' page of shared data: PES takes the time out of it to scramble numbers (0x140A3B640). In a state without it the time is 0.
   constexpr uint64_t kSharedData = 0x7FFE0000, kSharedDataBytes = 0x1000;
   mmap(reinterpret_cast<void*>(kSharedData), kSharedDataBytes, PROT_READ, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-  // The library that works out a stadium's light looks at its start for GEO_DISABLE_FMA4 in the environment (0x140225CF0). Set: the layer does not hold
-  // the instructions of AMD's FMA4.
+  // The library that works out a stadium's light looks at its start for GEO_DISABLE_FMA4 in the environment (0x140225CF0). Set: on a CPU
+  // with AMD's FMA4 (its test: 0x142391570) PES would use instructions the layer does not hold; without it, as on most, nothing changes.
   constexpr uint64_t kNoFma4 = 0x143AB3170;
   *reinterpret_cast<uint8_t*>(kNoFma4) = 1;
   g_heap.Reserve();
