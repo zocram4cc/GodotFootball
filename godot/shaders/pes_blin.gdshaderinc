@@ -36,7 +36,7 @@ void fragment() {
 #endif
 	SPECULAR = pes_specular(srm.r);
 	BACKLIGHT = vec3(round(texture(Translucent_Tex_LIN, UV).g * 63.0) / 63.0, srm.r, texture(MetalnessMap_Tex_LIN, UV).r);
-	IRRADIANCE = pes_sky_light(nw, INV_VIEW_MATRIX);
+	IRRADIANCE = has_light_map ? pes_map_light(UV2, nw, base.rgb, INV_VIEW_MATRIX) : pes_sky_light(nw, INV_VIEW_MATRIX);
 	if (has_NormalMap_Tex_NRM) {
 		NORMAL_MAP = n * 0.5 + 0.5;
 	}

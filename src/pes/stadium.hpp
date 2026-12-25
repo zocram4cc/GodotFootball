@@ -32,6 +32,7 @@ struct PlacedModel {
   uint32_t kind = 0;       // fox2 "kind" (0 scene/center, 1 weather overlay, ...)
   uint32_t direction = 0;  // fox2 "direction" (0..4 compass)
   uint32_t flags = 0;      // fox2 "flags"
+  std::string guid;        // fox2 "guid", what the stadium's precomputed light calls it (StadiumLight::places)
 };
 
 // One row of common/etc/pesdb/Stadium.bin: the stadium id. Its content folder

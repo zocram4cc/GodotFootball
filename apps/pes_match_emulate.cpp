@@ -18,7 +18,7 @@ namespace {
 constexpr uint64_t kPage = 0x1000, kChunk = 0x100000;
 constexpr int kGpr[16] = {UC_X86_REG_RAX, UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_RBX, UC_X86_REG_RSP, UC_X86_REG_RBP, UC_X86_REG_RSI, UC_X86_REG_RDI,
                           UC_X86_REG_R8,  UC_X86_REG_R9,  UC_X86_REG_R10, UC_X86_REG_R11, UC_X86_REG_R12, UC_X86_REG_R13, UC_X86_REG_R14, UC_X86_REG_R15};
-constexpr int RSP = 4;
+constexpr int RCX = 1, RSP = 4;
 enum Flag : uint64_t { kCarry = 1, kAlwaysSet = 2, kParity = 4, kZero = 0x40, kSign = 0x80, kInterrupts = 0x200, kOverflow = 0x800 };
 
 uc_engine* g_uc;
@@ -141,6 +141,14 @@ void PrintEntries() {
   std::fprintf(stderr, "\n");
 }
 
+// The compiler's check of a function's stack at its end. Translated functions carry it in themselves, so the layer's own is only a stop.
+constexpr uint64_t kStackGuard = 0x14159F3E0, kStackCookie = 0x14350B340;
+void CheckStackGuard(PesState& s) {
+  if (s.gpr[RCX] == Word(kStackCookie)) return;
+  std::fprintf(stderr, "pes_match: emulator: PES's code wrote past its stack, found at %#llx\n", static_cast<unsigned long long>(Word(s.gpr[RSP])));
+  std::abort();
+}
+
 // Runs from g_entry until the code returns to C++: like a translated function it leaves the return address on top of the stack.
 void Emulate(PesState& s) {
   const uint64_t entered = g_entry;
@@ -186,7 +194,7 @@ void Emulate(PesState& s) {
         }
         returned = false, jump = true;
       }
-      const auto held = g_held(at);
+      const auto held = at == kStackGuard ? CheckStackGuard : g_held(at);
       if (!held) {
         if (!InCode(at)) {
           std::fprintf(stderr, "pes_match: emulator: the code entered at %#llx leaves PES's image for %#llx\n", static_cast<unsigned long long>(entered),
