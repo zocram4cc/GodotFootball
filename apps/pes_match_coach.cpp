@@ -58,6 +58,10 @@ constexpr uint64_t kDataSlot = 0x143705E10, kDataTeams = 0x50, kTeamsShown = 0x3
 constexpr uint64_t kPlayerValue = 0x1414C66C0, kKnowsPosition = 0x142978F90, kFigureCorner = 0x141513120, kRating = 0x1415130F0;  // (record, position, 2)
 constexpr uint32_t kOwnPosition = 0;
 constexpr uint32_t kOnPitch = 11, kSquadMost = 40;
+constexpr uint64_t kTeamsTactics = 0x35960 + 0x138 + 0x460, kTeamsTacticsStride = 0x690;  // of each side the presets PES calls "Default" (0x1408E1760)
+constexpr uint64_t kTeamsPlans = 0x35960 + 0xE58, kTeamsPlansStride = 0x258, kTeamsPlanSide = 0x3C;  // its own game plan as the match begins with it
+constexpr uint64_t kTeamsShirts = 0x35960 + 0x138 + 0x29A, kTeamsChanges = 0x35960 + 0x31;           // u16 a man; how many changes a side has
+constexpr uint64_t kShownId = 0x30;
 constexpr uint64_t kCopyData = 0x10, kSquadHead = 8, kTeamHead = 4;
 // registry::TeamAIInfo: how many changes the side has left, and the ones waiting for the next stoppage, at most six (0x140A3EFA0).
 constexpr uint64_t kTeams = 0x1928, kChangesLeft = 0x8D, kChanges = 0x90, kChangeStride = 0x0C, kChangeOff = 4, kChangeOn = 8;
@@ -400,6 +404,18 @@ bool QueueChange(int side, const char* value, const std::string& text) {
   return g_changes[side].push_back({off, on, false}), true;
 }
 
+// The sides' orders given before their match runs: they count from its kick-off on.
+std::deque<std::string> g_before_the_match;
+bool g_match_ordered = false;  // and the one before it still stands
+
+bool SidesStand() {
+  constexpr uint8_t kDown = 0x15;  // the owner's states from the kick-off's on to this one
+  const uint64_t owner = At<uint64_t>(kMatchOwner);
+  const bool run = owner && At<uint8_t>(owner + kOwnerState) >= kPlay && At<uint8_t>(owner + kOwnerState) < kDown;
+  if (owner && At<uint8_t>(owner + kOwnerState) == 0) g_match_ordered = false;
+  return run && !g_match_ordered && RecordBetweenFrames(kSquads, kSquadHead, 1);
+}
+
 // One line of the coach's; false: it is no order.
 bool Take(const std::string& text) {
   ++g_given;
@@ -408,11 +424,12 @@ bool Take(const std::string& text) {
   if (text == "breaks wait") return g_breaks_wait = true;
   if (text == "leave" || text.starts_with("match ")) g_computer_changes[0] = g_computer_changes[1] = 1;  // the next match starts anew
   if (text == "leave") return g_next_match = NextMatch{}, true;
-  if (text.starts_with("match ")) return TakeMatchOrder(text);
+  if (text.starts_with("match ")) return TakeMatchOrder(text) && (g_before_the_match.clear(), g_match_ordered = true);
   std::istringstream words(text);
   int team = 0;
   std::string is;
   if (!(words >> team >> is) || team < 1 || team > 2) return false;
+  if (!SidesStand()) return g_before_the_match.push_back(text), true;
   Target target{team - 1, -1};
   if (is == "in") {
     const int preset = NumberIn(words, 1, kPlans);
@@ -539,6 +556,9 @@ void ReadCoach(int frame) {
   std::vector<std::string> lines = ArrivedLines();
   for (const Line& l : again)
     if (l.frame == frame) lines.push_back(l.text);
+  if (SidesStand())
+    for (const std::string& line : std::exchange(g_before_the_match, {}))
+      if (!Take(line)) std::fprintf(stderr, "pes_match: frame %d: no such order: %s\n", frame, line.c_str());
   for (std::string& line : lines) {
     line.erase(line.find_last_not_of("\r\n ") + 1);
     if (!Take(line)) std::fprintf(stderr, "pes_match: frame %d: no such order: %s\n", frame, line.c_str());
@@ -594,6 +614,7 @@ void ReadBoardPreset(uint64_t sheet, uint64_t plan, pes::CoachPreset& preset) {
 void ReadBoardSheet(uint64_t sheet, pes::MatchCoach& board) {
   board.plan = uint8_t(std::min<uint32_t>(At<uint32_t>(sheet), kPlans - 1));
   for (uint64_t plan = 0; plan < pes::kPlanPresets; ++plan) ReadBoardPreset(sheet, plan, board.preset[plan]);
+  std::memcpy(board.place_of, Bytes(sheet + kSheetPlacesOf), sizeof board.place_of);
   const pes::CoachPreset& used = board.preset[board.plan];
   std::memcpy(board.slider, used.slider, sizeof board.slider), std::memcpy(board.style, used.style, sizeof board.style);
   std::memcpy(board.instruction, used.instruction, sizeof board.instruction), std::memcpy(board.instruction_on, used.instruction_on, sizeof board.instruction_on);
@@ -634,15 +655,19 @@ const Gifts& GiftsOf(int side, uint32_t number, uint32_t id, uint64_t shown) {
   return of;
 }
 
+void SetGifts(const Gifts& gifts, pes::CoachMan& man) {
+  man.own_position = gifts.own_position;
+  std::memcpy(man.rating, gifts.rating, sizeof man.rating), std::memcpy(man.aptitude, gifts.aptitude, sizeof man.aptitude);
+  std::memcpy(man.figure, gifts.figure, sizeof man.figure);
+}
+
 void ReadBoardMan(uint64_t from, uint64_t place, const Gifts& gifts, pes::CoachMan& man) {
   man.shirt = At<uint16_t>(from + kManShirt), man.stamina = At<uint8_t>(from + kManStamina), man.may_play = place < kOnPitch || MayComeOn(from);
   man.id = At<uint32_t>(from + kManId);
   if (const uint32_t condition = At<uint32_t>(from + kManCondition); condition <= kWorstCondition) man.condition = uint8_t(kWorstCondition - condition);
   man.yellow = At<uint8_t>(from + kManYellow), man.red = At<uint8_t>(from + kManRed), man.hurt = At<uint32_t>(from + kManHurt) != 0;
   if (At<uint8_t>(from + kManChanged)) (place < kOnPitch ? man.came_on : man.went_off) = 1;
-  man.own_position = gifts.own_position;
-  std::memcpy(man.rating, gifts.rating, sizeof man.rating);
-  std::memcpy(man.aptitude, gifts.aptitude, sizeof man.aptitude), std::memcpy(man.figure, gifts.figure, sizeof man.figure);
+  SetGifts(gifts, man);
 }
 
 // The squad in the places' order; place_of: where each of the squad's records stands.
@@ -671,7 +696,75 @@ void ReadBoardChanges(uint64_t team, const uint8_t (&place_of)[kSquadMost], pes:
   }
 }
 
+// Three formations as the game plan's record keeps them.
+void ReadFormations(uint64_t preset, pes::CoachFormation (&phases)[pes::kPlanPhases]) {
+  for (uint64_t phase = 0; phase < pes::kPlanPhases; ++phase)
+    for (uint64_t place = 0; place < kOnPitch; ++place) {
+      const uint8_t* const at = Bytes(preset + kPhaseStride * phase);
+      phases[phase].position[place] = at[place];
+      phases[phase].depth[place] = at[kPhasePlaces + 2 * place], phases[phase].width[place] = at[kPhasePlaces + 2 * place + 1];
+    }
+}
+
+// The presets of a side of the record, which names men by number, and with them everything else that is a preset's.
+void ReadPlanPreset(uint64_t preset, const uint8_t (&place_of)[2][kSquadMost], int side, pes::CoachPreset& out) {
+  ReadFormations(preset, out.phase);
+  std::memcpy(out.slider, Bytes(preset + kSliders), sizeof out.slider), std::memcpy(out.style, Bytes(preset + kStyles), sizeof out.style);
+  for (uint64_t i = 0; i < kOnPitch; ++i) out.mark[i] = Bytes(preset + kPresetMarks)[i] < kOnPitch ? Bytes(preset + kPresetMarks)[i] : pes::kNobody;
+  out.fluid = Bytes(preset + kPresetFluid)[0];
+  for (uint64_t i = 0; i < pes::kInstructions; ++i) {
+    const uint8_t* const at = Bytes(preset + kInstructionsAt + kInstructionStride * i);
+    const bool for_one = std::count(std::begin(kForOneMan), std::end(kForOneMan), at[0]) > 0;
+    const uint8_t man = for_one ? at[kInstructionMan] : kNobody;
+    out.instruction[i] = at[0], out.instruction_on[i] = at[0] != 0;
+    out.instruction_man[i] = man < kSquadMost ? place_of[at[0] == kMarkHard ? 1 - side : side][man] : pes::kNobody;
+  }
+}
+
+void ReadPlanMen(uint64_t data, int side, const uint8_t* men, pes::MatchCoach& board, uint8_t (&place_of)[kSquadMost]) {
+  std::fill(std::begin(place_of), std::end(place_of), pes::kNobody);
+  constexpr uint8_t kFresh = 100;
+  for (uint64_t place = 0; place < pes::kSquadMen && men[place] < kSquadMost; ++place) {
+    const uint8_t number = men[place];
+    const uint64_t he = data + kTeamsShown + kShownStride * (kSquadMost * uint64_t(side) + number);
+    const uint32_t id = At<uint32_t>(he + kShownId);
+    if (!id) break;
+    place_of[number] = uint8_t(place);
+    pes::CoachMan& man = board.man[board.men++];
+    man.id = id, man.stamina = kFresh, man.may_play = 1;
+    man.shirt = At<uint16_t>(data + kTeamsShirts + kTeamsTacticsStride * uint64_t(side) + 2 * uint64_t(number));
+    SetGifts(GiftsOf(side, number, id, he), man);
+    std::strncpy(man.name, Text(he + kShownName), sizeof man.name - 1);
+  }
+}
+
 }  // namespace
+
+void ReadPlansBeforeTheMatch(pes::MatchCoach (&out)[2]) {
+  const uint64_t data = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams);
+  uint8_t place_of[2][kSquadMost];
+  const auto plan = [&](int side) { return data + kTeamsPlans + kTeamsPlansStride * uint64_t(side) + kTeamsPlanSide; };
+  for (int side = 0; side < 2; ++side) out[side] = {}, ReadPlanMen(data, side, Bytes(plan(side) + kPlaces), out[side], place_of[side]);
+  for (int side = 0; side < 2; ++side) {
+    pes::MatchCoach& board = out[side];
+    const auto place = [&](uint64_t at) {
+      const uint8_t number = Bytes(plan(side) + at)[0];
+      return number < kSquadMost ? place_of[side][number] : pes::kNobody;
+    };
+    for (uint64_t which = 0; which < pes::kPlanPresets; ++which) ReadPlanPreset(plan(side) + kPresets + kPresetStride * which, place_of, side, board.preset[which]);
+    const pes::CoachPreset& used = board.preset[board.plan];
+    std::memcpy(board.slider, used.slider, sizeof board.slider), std::memcpy(board.style, used.style, sizeof board.style);
+    std::memcpy(board.instruction, used.instruction, sizeof board.instruction), std::memcpy(board.instruction_on, used.instruction_on, sizeof board.instruction_on);
+    for (uint8_t i = 0; i < kOnPitch; ++i) board.place_of[i] = i, board.man[i].position = used.phase[0].position[i];
+    board.captain = place(kPlanCaptain);
+    for (uint64_t i = 0; i < pes::kTakers; ++i) board.taker[i] = place(kPlanTakers + i);
+    for (uint64_t i = 0; i < pes::kJoiners; ++i) board.joiner[i] = place(kPlanJoiners + i);
+    board.auto_changes = uint8_t(g_computer_changes[side]), board.auto_level = Bytes(plan(side) + kPlanAutoLevel)[0];
+    board.auto_preset = Bytes(plan(side) + kPlanAutoPreset)[0], board.auto_trap = Bytes(plan(side) + kPlanAutoTrap)[0];
+    board.changes_allowed = board.changes_left = At<uint8_t>(data + kTeamsChanges);
+    ReadFormations(data + kTeamsTactics + kTeamsTacticsStride * uint64_t(side), board.standard);
+  }
+}
 
 void ReadCoachBoard(pes::MatchCoach (&out)[2]) {
   for (int side = 0; side < 2; ++side) {
@@ -688,6 +781,7 @@ void ReadCoachBoard(pes::MatchCoach (&out)[2]) {
     uint8_t place_of[kSquadMost] = {};
     ReadBoardSquad(squad, side, board, place_of);
     ReadBoardDuties(sheet, place_of, board);
+    ReadFormations(At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams) + kTeamsTactics + kTeamsTacticsStride * uint64_t(side), board.standard);
     ReadBoardChanges(team, place_of, board);
   }
 }
@@ -701,7 +795,7 @@ bool AskedSkip() { return std::exchange(g_skip, false); }
 
 std::optional<NextMatch> AskedMatch() { return std::exchange(g_next_match, std::nullopt); }
 std::vector<uint32_t> CoachMessages() { return std::exchange(g_messages, {}); }
-bool CoachWaits() { return !g_orders[0].empty() || !g_orders[1].empty() || !g_changes[0].empty() || !g_changes[1].empty() || !g_edits.empty() || g_plan != Plan::kNone; }
+bool CoachWaits() { return !g_before_the_match.empty() || !g_orders[0].empty() || !g_orders[1].empty() || !g_changes[0].empty() || !g_changes[1].empty() || !g_edits.empty() || g_plan != Plan::kNone; }
 
 // match::ai::Team's tick (brain, context, team data): the side's next order stands where its coach's pad would have put it, for this tick only.
 void __wrap_team_tick(PesState& s) {

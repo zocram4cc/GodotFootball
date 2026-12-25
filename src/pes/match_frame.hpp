@@ -168,6 +168,8 @@ struct MatchCoach {
   uint8_t slider[5] = {}, style[7] = {};
   CoachMan man[kSquadMen];
   CoachPreset preset[kPlanPresets];
+  uint8_t place_of[kOnPitch] = {};  // of each man on the pitch his place in a formation, 0 to 10: the row of PES's formations that is his
+  CoachFormation standard[kPlanPhases];  // what PES's list of formations calls "Default" (order "formation 0"), by place
   uint8_t captain = kNobody;
   uint8_t taker[kTakers] = {kNobody, kNobody, kNobody, kNobody, kNobody, kNobody};  // the kinds: section 9 of the document
   uint8_t joiner[kJoiners] = {kNobody, kNobody, kNobody};                           // who joins the attack at a set piece
