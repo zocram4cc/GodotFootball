@@ -1,16 +1,34 @@
 # Documentation
 
-| page | what it is | state |
-|---|---|---|
-| [../README.md](../README.md) | what the project is, what works, how to run it | current |
-| [architecture.md](architecture.md) | from your `PES2021.exe` to the picture | current |
-| [developing.md](developing.md) | changing code, finding faults, tests | current |
-| [ports/README.md](ports/README.md) | index of the implementation reports | each page's state is given there |
-| [re/README.md](re/README.md) | how PES 2021 does things: reverse-engineering reports, each claim marked observed (OBS) or inferred (INF) | reference; later reports correct earlier ones |
-| `render/` | studies of PES's rendering: pitch, grass, shaders, grading, effects | reference |
-| [plans/godotfootball-foundation-plan.md](plans/godotfootball-foundation-plan.md), [plans/engine-port-plan.md](plans/engine-port-plan.md), [plans/pes-plan-integration-map.md](plans/pes-plan-integration-map.md), other `plans/` | plans for the older simulation (removed) and the first Godot port | history: PES's own match now runs instead |
-| [../tools/pes21_import/README.md](../tools/pes21_import/README.md) | dumping and checking the PES image | current |
-| [../tools/dev/README.md](../tools/dev/README.md) | translation checks, development tools | current |
-| [../tools/dev/rendezvous/README.md](../tools/dev/rendezvous/README.md) | capturing a running PES | current |
-| [../tools/dev/diffharness/README.md](../tools/dev/diffharness/README.md) | function-by-function comparison in an emulator | current |
-| `../tasks/` | day logs: state, orders and open points by date; the newest is the truth about what is open | log |
+New here? [The project's README](../README.md) says what works and how to get to a first match.
+
+## How PES does it
+
+Each of these pages goes subject by subject (passing, shooting, goalkeepers, the referee, camera, light and so on): first what PES does, in plain words, then
+the detailed files.
+
+| page | what you find there |
+|---|---|
+| [re/README.md](re/README.md) | how PES 2021 does things, as read in its program and its files |
+| [atlas/README.md](atlas/README.md) | what every tuning value in PES's `dt18` files changes in a match; for people who tune or mod them |
+| [ports/README.md](ports/README.md) | what has been built from those findings: today's match, and the history before it |
+| [render/README.md](render/README.md) | how PES draws a match: light, grass, colour, weather and materials |
+| [plans/README.md](plans/README.md) | old plans; all of them history |
+
+Two pages are written to be read from start to end: [how a player decides](ports/how-players-decide.md) and
+[where players stand without the ball](ports/readable-positioning.md). Each folder in [src/pes](../src/pes) with a README explains one rule of PES that has
+been rewritten by hand.
+
+## This project
+
+| page | what you find there |
+|---|---|
+| [architecture.md](architecture.md) | how PES's match gets from your copy of the game to the picture |
+| [developing.md](developing.md) | changing the code: where things are, replacing a PES function, finding why a match stops, tests |
+| [../tools/pes21_import/README.md](../tools/pes21_import/README.md) | taking the two memory pictures of PES and checking them |
+| [../tools/dev/README.md](../tools/dev/README.md) | checking the translation, playing many matches unattended, other development tools |
+| [../tools/dev/rendezvous/README.md](../tools/dev/rendezvous/README.md) | capturing a running PES |
+| [../tools/dev/diffharness/README.md](../tools/dev/diffharness/README.md) | comparing single functions with PES's own in an emulator |
+| [../tools/dev/dt18/README.md](../tools/dev/dt18/README.md) | how the atlas of tuning values is made |
+
+The day logs in [../tasks](../tasks) record what was done, ordered and left open, day by day; the newest one is the truth about what is open.
