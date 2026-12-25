@@ -4,7 +4,7 @@
 #include <cmath>
 #include <functional>
 
-#include "../ramps.hpp"
+#include "../bands.hpp"
 #include "lines.hpp"
 
 namespace pes::team_lines {
@@ -30,7 +30,7 @@ void DropWithTheCoveringMan(Lines& lines, std::span<const CoveringMan> covering,
 float MidfieldersBack(std::span<const float> midfielders, float rear) {
   std::array<float, kMidfieldersCounted + 1> highest{};
   for (const float x : midfielders) {
-    highest.back() = x > rear ? Fall(std::abs(x - rear), kBack_m, kStillUp_m) * kBackScore : kBackScore;
+    highest.back() = x > rear ? Fall(std::abs(x - rear), {kBack_m, kStillUp_m}) * kBackScore : kBackScore;
     std::sort(highest.begin(), highest.end(), std::greater<>());
   }
   float sum = 0;
@@ -40,7 +40,7 @@ float MidfieldersBack(std::span<const float> midfielders, float rear) {
 
 void StepUpBehindTheMidfield(Lines& lines, float midfielders_back, const Tuning& tuning) {
   const float gap = std::abs(lines.midfielders.rear - lines.defenders.rear);
-  const float up = Fall(midfielders_back, tuning.few_are_back, kEnoughAreBack) * (gap / tuning.step_up_divisor);
+  const float up = Fall(midfielders_back, {tuning.few_are_back, kEnoughAreBack}) * (gap / tuning.step_up_divisor);
   lines.defenders.front += up;
   lines.defenders.rear += up;
 }

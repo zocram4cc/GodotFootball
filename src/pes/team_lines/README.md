@@ -1,7 +1,7 @@
 # The three lines of the team
 
 How high the back line, the midfield and the forwards stand, for the team without the ball and for the team with it. Every man's place starts from
-here. PES's own rules, written by hand in place of the translated line builder and its eleven parts.
+here. PES's own rules, written by hand in place of the translated line builder `0x1405FBCB0` and its eleven parts.
 
 | file | holds |
 |---|---|
@@ -58,7 +58,7 @@ Back line / front of the midfield / forwards, by the ball's place, with the numb
   of the pitch. With Frontline Pressure each step counts the same; with All-out Defence the last steps count most.
 - **Defensive Style** is worth more than the slider: All-out Defence stands 3.5 m deeper, is 4 m shorter (`lengthDf_Retreat`) and keeps the midfield at
   40 percent of the way instead of `closeRate_DF_FW` (52).
-- **Compactness** shortens the block by `adjustXCompactFW` (0.33 m) a step, 3 m from end to end. The width is another matter.
+- **Compactness** shortens the block by `adjustXCompactFW` (0.33 m) a step, 3 m from end to end. What it does to the width: [line_width](../line_width/README.md).
 - **Attack level** 2 is an exception in PES's rules: only there the line is 5 m deeper (3.75 m at 0 and 1), so the step from 2 to 3 lifts the whole
   back line by about 5 m, and the midfield is then no longer held at 40 percent. Level 4 moves only the midfield further. With the ball a level is
   worth 1.8 m of height when the ball is deep, nothing when it is at the opponents' box.
@@ -79,8 +79,8 @@ Back line / front of the midfield / forwards, by the ball's place, with the numb
 
 ## Proof
 
-`pes_match_check` with a development harness (not in the repository) that puts random situations into a running match's memory: 0 of 236,752 calls
-differ (13,552 of the match itself, 223,200 random), and every line here ran. Three stretches, 7,500 frames, are the same with PES's function and with
+`pes_match_check` with a development harness (not in the repository) that puts random situations into a running match's memory: 0 of 182,368 calls
+differ (4,448 of the match itself, the rest random), and every line here ran. Three stretches, 7,500 frames, are the same with PES's function and with
 ours, byte for byte.
 
 Kept as PES has it, though surely not meant: the speed at which a ball counts as played away is a 54th of the 30 km/h written there; at a throw-in
