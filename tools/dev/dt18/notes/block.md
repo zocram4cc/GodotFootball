@@ -1,0 +1,55 @@
+# block.o (constant_player.bin)
+
+**What it governs.** The outstretched leg or body in the way of a kick: until how long after the kick it may still be tried, and how far a man who is not pressing goes out of his way for it.
+
+**The strongest knobs**
+
+1. `press.checkDistShoot`: how near the line of the shot a defender must stand to throw himself in.
+2. `press.checkDist`: the same for passes.
+3. `touchAfterSec.normal`: how long after a kick blocks are still tried.
+
+**Traps**
+
+- The `press.*` values are for the men who do **not** press. A man who presses is not held back by them.
+- The switches in `press.target` turn the **limit** on, not the block. `target.shoot` off: every man within 6.5 m of the line of a shot tries to block it. On: only within `checkDistShoot`.
+  Turning them all on makes a team block less.
+- So a low `checkDistShoot` means fewer blocked shots, not tighter defending.
+
+## The calculation
+
+`140A0B350`, first of all, each frame and man: no block at all with `exec` off, below a level of the computer, for a man who still waits out his reaction time, or within 0.2 s of his own team's kick.
+
+`140A08EA0`:
+
+```
+free ball:   time since the kick < touchAfterSec.speedBall   if the ball is faster than 70 km/h  (55 for a man who guards the goal, against a shot)
+                                 < touchAfterSec.normal      if slower
+reach:       distance from the man to the nearest point of the ball's line that he can get to:  never more than 6.5 m
+limit:       with press.enable, for a man without the order to press, if the kick is of a kind switched on in press.target:
+             reach < checkDistShoot   for shots,   < checkDist   for the others
+             checkArea 1: this limit holds only near his own penalty area; everywhere else he goes the 6.5 m
+```
+
+In words: a defender next to the shot sticks a leg out; one three metres off does so only if `checkDistShoot` lets him. A kick just struck by a man on the ball has rules of its own, in the exe: within 1.3 m of him, 3 m when
+pressing, a third more for a shot.
+
+## Fields
+
+@fields
+exec | live | switch | Off: nobody blocks.
+press.checkArea | live | 0 or 1 | 1: the limit only near the own penalty area.
+press.checkDist | live | m | How far a man who does not press goes to block a pass or a cross. Higher: more passes cut out. No effect beyond 6.5.
+press.checkDistShoot | live | m | The same for a shot. Higher: more shots blocked.
+press.enable | live | switch | Off: no limit but the 6.5 m, for all kicks.
+press.target.centering | live | switch | On: the limit holds against crosses from the wing.
+press.target.longPass | live | switch | On: it holds against long passes.
+press.target.shoot | live | switch | On: it holds against shots, with `checkDistShoot`.
+press.target.shortPass | live | switch | On: it holds against short passes already struck.
+press.target.shortPassForecast | live | switch | On: it holds against short passes about to be struck.
+touchAfterSec.normal | live | s | How long after a slower kick a block is still tried. Higher: more passes cut out late on their way.
+touchAfterSec.speedBall | live | s | The same for a hard kick.
+@end
+
+## Worth measuring
+
+`press.checkDistShoot` 0.9 against 3.0 (shots on goal per shot).
