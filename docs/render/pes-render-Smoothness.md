@@ -56,10 +56,14 @@ Memory fits 8 GB; a 2 GB card is at its limit. **60 fps on such hardware is not 
 
 ## 165 a second: steps
 
-The crowd is the largest cost by far. Night, stadium 29, the play camera, one frozen picture: GPU 8.4 ms, of which the crowd 5.6 (about 16 million
-triangles with the depth pass), and of that the skinning of each man 2.0. PES saves by drawing smaller men with fewer triangles, down to
-`audiLow_model.fpk`, and draws no impostors in a match ([pes-re-crowd-lod.md](../re/pes-re-crowd-lod.md)); the pixel scale of its levels and the
-shader of the low bodies are not read, so ours still switches once, at 30 m.
+The crowd is the largest cost by far. PES draws small men with fewer triangles ([pes-re-crowd-lod.md](../re/pes-re-crowd-lod.md)); ours
+switched once, at 30 m.
+
+- PES's seven levels, each man by its size on screen, its four low bodies and their shader. Stadium 29, frozen pictures, old and new in turn
+  in one run, GPU ms a picture at the median (load 9 to 11): corner view at night 7.73 to 4.49, by day 7.68 to 4.46, rain 7.87 to 4.58; near
+  stand 4.63 to 4.27; PES's broadcast camera 3.38 to 3.49 (little crowd). A running match: picture 4.3 ms median, 7.6 at p99 in play,
+  8.6% of pictures over 6.06 ms. At PES's broadcast camera the far stand now matches PES's own picture of that camera; the bright yellow and
+  blue speckle the fuller bodies gave is gone.
 
 - Tried and dropped: the far crowd skinned once a picture for each model and pose in a compute pass, not once for each man. Same picture
   (534 of 2M pixels off by more than 32, against 65 between two pictures of one build), but only 0.2 ms: 7.59 to 7.39 ms a picture at the

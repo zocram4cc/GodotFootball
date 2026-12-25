@@ -34,7 +34,9 @@ namespace {
 
 constexpr const char* kShader = "res://shaders/pes_audience.gdshader";
 constexpr const char* kModelPack = "Asset/model/bg/common/audi/#Win/audi_model.fpk";
-constexpr const char* kTextures = "Asset/model/bg/common/audi/sourceimages/#windx11/au_h_";
+constexpr const char* kLowPack = "Asset/model/bg/common/audi/#Win/audiLow_model.fpk";
+constexpr const char* kLowModel = "au_Low.fmdl";
+constexpr const char* kTextureDir = "Asset/model/bg/common/audi/sourceimages/#windx11/au_";
 constexpr const char* kMotions = "common/mob/audience_BB/motion/";
 constexpr int kLayout = 0;  // the support column PES's exhibition match had in the capture; 1 is the one with an away section
 constexpr const char* kSkeleton = "common/mob/audience_BB/skeleton/mob_high_skeletons.hkx";
@@ -60,7 +62,25 @@ constexpr const char* kAnimeSets = "common/mob/audience_BB/animeSet/audi_animese
 constexpr const char* kTransitions = "common/mob/audience_BB/transitionTable/audi_transition.bin";
 constexpr const char* kControl = "common/mob/control/mob_anime_control.xml";
 constexpr const char* kIdle = "idole";
-constexpr float kNear_m = 30.0f;  // the full mesh up to here (PES's own switch distance is in its CrowdRenderingSettings, not read)
+// PES's distance levels (docs/re/pes-re-crowd-lod.md): a man's size on a picture 1280 wide is that of the box (-1..1)^3, s =
+// size x 640 x P00 / depth; below kFarSize, level = 1 + 5 t^2 with t from kFarSize down to kNearSize, at most 6.
+constexpr int kLevels = 7, kBodyLevels = 3, kLowLevels = kLevels - kBodyLevels;  // the last four draw au_Low's bodies
+constexpr double kBoxSize = 3.4641016, kHalfWidth_px = 640.0;
+constexpr double kFarSize = 200.0, kNearSize = 30.0, kLevelSteps = 5.0;  // CrowdRenderingSettings in a match
+// Each drawn mesh and the levels it serves: the full body, its lighter one (levels 1 and 2 are 854 and 808 triangles; the
+// larger stands for both), the four low bodies.
+struct Band { int from, to; };
+constexpr Band kBands[] = {{0, 0}, {1, 2}, {3, 3}, {4, 4}, {5, 5}, {6, 6}};
+constexpr int kBandCount = int(std::size(kBands)), kBodyBands = 2;
+// Depth along the view where a level begins, for P00 = 1.
+double LevelDepth(int level) {
+  if (level <= 0) return 0.0;
+  const double t = std::sqrt((level - 1) / kLevelSteps);
+  return kBoxSize * kHalfWidth_px / (kFarSize - (kFarSize - kNearSize) * t);
+}
+// A node is skipped by its distance from the eye, which is at least a man's depth and at most this much more (to the corner
+// of a picture up to 60 degrees high). The shader takes each man by his own depth.
+constexpr double kDistancePerDepth = 1.6;
 constexpr float kPosToMetres = 1.0f / 16384.0f;  // crowd gani vectors, read off PES's posed bones
 
 // One au00.skl bone against PES's Havok skeleton: a crowd motion's units are that skeleton's bones, and
@@ -198,12 +218,13 @@ Ref<ArrayMesh> SpectatorMesh(const pes::Fmdl& m, const pes::FmdlMesh& mesh, cons
 }  // namespace
 
 void PesAudienceBuilder::_bind_methods() {
-  ClassDB::bind_method(D_METHOD("build", "library", "stadium_id", "team_colours"), &PesAudienceBuilder::build);
+  ClassDB::bind_method(D_METHOD("build", "library", "stadium_id", "team_colours", "season"), &PesAudienceBuilder::build);
+  ClassDB::bind_method(D_METHOD("view", "p00"), &PesAudienceBuilder::view);
   ClassDB::bind_method(D_METHOD("update", "seconds"), &PesAudienceBuilder::update);
   ClassDB::bind_method(D_METHOD("cue", "name"), &PesAudienceBuilder::cue);
 }
 
-Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id, const PackedColorArray& team_colours) {
+Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id, const PackedColorArray& team_colours, int season) {
   if (library.is_null() || team_colours.size() < 4) return nullptr;
   const auto& vfs = library->vfs();
   std::string err;
@@ -246,6 +267,25 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
     }
   }
   if (meshes.empty()) return nullptr;
+  // au_Low's four bodies, the fuller first: levels 3 to 6.
+  std::vector<Ref<ArrayMesh>> low;
+  const auto lowPack = vfs.Read(kLowPack, &err);
+  const auto lowFpk = lowPack ? pes::FpkArchive::Parse(*lowPack, &err) : std::nullopt;
+  if (lowFpk)
+    for (const auto& e : lowFpk->entries) {
+      if (!e.path.ends_with(kLowModel)) continue;
+      if (const auto m = pes::ParseFmdl(std::span(*lowPack).subspan(e.offset, e.size), &err)) {
+        std::vector<const pes::FmdlMesh*> by;
+        for (const auto& mesh : m->meshes)
+          if (!mesh.indices.empty()) by.push_back(&mesh);
+        std::sort(by.begin(), by.end(), [](const auto* a, const auto* b) { return a->indices.size() > b->indices.size(); });
+        for (const auto* mesh : by) low.push_back(SpectatorMesh(*m, *mesh, *skl));
+      }
+    }
+  if (low.size() != kLowLevels) {
+    UtilityFunctions::push_warning("PES crowd's low bodies unreadable: ", String(kLowPack), " ", String(err.c_str()));
+    return nullptr;
+  }
 
   const auto hkx = vfs.Read(kSkeleton, &err);
   std::optional<std::vector<pes::HavokBone>> havok;
@@ -341,20 +381,35 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
   material.instantiate();
   material->set_shader(ResourceLoader::get_singleton()->load(kShader));
   material->set_shader_parameter("poses", ImageTexture::create_from_image(poses));
-  const auto texture = [&](const char* uniform, const char* file) {
-    material->set_shader_parameter(uniform, library->load_texture(String(kTextures) + file + ".ftex"));
+  const auto texture = [&](const Ref<ShaderMaterial>& of, const char* uniform, const String& file) {
+    of->set_shader_parameter(uniform, library->load_texture(String(kTextureDir) + file + ".ftex"));
   };
-  texture("face_atlas", "face_bsm");
-  texture("clothes_mask", "mask_nomip_rgba32");
-  texture("palette", "col_bsm_rgba32");
-  texture("surface", "srm");
-  texture("bumps", "nrm");
+  texture(material, "face_atlas", "h_face_bsm");
+  texture(material, "clothes_mask", "h_mask_nomip_rgba32");
+  texture(material, "palette", "h_col_bsm_rgba32");
+  texture(material, "surface", "h_srm");
+  texture(material, "bumps", "h_nrm");
   SetMaterialPreset(vfs, material.ptr(), preset);
   material->set_shader_parameter("team_colours", team_colours);
-  material_ = material;
+  materials_.clear();
+  for (int b = 0; b < kBandCount; ++b) {
+    Ref<ShaderMaterial> of = material->duplicate();
+    of->set_shader_parameter("level_from", kBands[b].from);
+    of->set_shader_parameter("level_to", kBands[b].to);
+    if (b >= kBodyBands) {
+      of->set_shader_parameter("low_body", true);
+      // ponytail: au_l_mask_ns and _nw, the national teams' as their names say, are not used: no match here tells.
+      texture(of, "clothes_mask", season == 1 ? "l_mask_w_alp_nomip_rgba32" : "l_mask_s_alp_nomip_rgba32");
+      texture(of, "palette", "l_col_bsm_rgba32");
+      texture(of, "surface", "l_srm");
+      texture(of, "bumps", "l_nrm");
+    }
+    materials_.push_back(of);
+  }
   update(0);
   for (const auto& levels : meshes)
-    for (const auto& mesh : levels) mesh->surface_set_material(0, material);
+    for (int b = 0; b < kBodyBands; ++b) levels[b]->surface_set_material(0, materials_[b]);
+  for (int b = kBodyBands; b < kBandCount; ++b) low[b - kBodyBands]->surface_set_material(0, materials_[b]);
 
   const auto seats = pes::AudienceSeatsOf(*rows, kLayout, int(meshes.size()));
   std::map<std::pair<int, int>, std::vector<const pes::AudienceSeat*>> groups;  // (block of rows, model)
@@ -362,44 +417,70 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
 
   Node3D* root = memnew(Node3D);
   root->set_name("Audience");
+  nodes_.clear();
+  p00_ = 0;
+  struct Man { Transform3D at; Color custom, colour; };
+  const auto add = [&](int band, const Ref<ArrayMesh>& mesh, const std::vector<Man>& men) {
+    Ref<MultiMesh> mm;
+    mm.instantiate();
+    mm->set_transform_format(MultiMesh::TRANSFORM_3D);
+    mm->set_use_colors(true);
+    mm->set_use_custom_data(true);
+    mm->set_mesh(mesh);
+    mm->set_instance_count(int(men.size()));
+    AABB box(men.front().at.origin, Vector3());
+    for (int i = 0; i < int(men.size()); ++i) {
+      mm->set_instance_transform(i, men[i].at);
+      mm->set_instance_custom_data(i, men[i].custom);
+      mm->set_instance_color(i, men[i].colour);
+      box.expand_to(men[i].at.origin);
+    }
+    MultiMeshInstance3D* mi = memnew(MultiMeshInstance3D);
+    mi->set_multimesh(mm);
+    mi->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+    mi->set_extra_cull_margin(1.0);  // arms raised in a goal motion reach past the bind pose's box
+    root->add_child(mi);
+    nodes_.push_back({mi->get_instance_id(), band, box.size.length() * 0.5f});
+  };
+  // The full bodies by block of rows and model, the low one by block: there is one for all.
+  std::map<int, std::vector<Man>> blocks;
   uint32_t phase = 0;
   for (const auto& [key, group] : groups) {
-    const uint32_t before = phase;
-    for (int level = 0; level < 2; ++level) {
-      phase = before;
-      Ref<MultiMesh> mm;
-      mm.instantiate();
-      mm->set_transform_format(MultiMesh::TRANSFORM_3D);
-      mm->set_use_colors(true);
-      mm->set_use_custom_data(true);
-      mm->set_mesh(meshes[key.second][level]);
-      mm->set_instance_count(int(group.size()));
-      for (int i = 0; i < int(group.size()); ++i) {
-        const pes::AudienceSeat& s = *group[i];
-        mm->set_instance_transform(i, Transform3D(Basis(Vector3(0, 1, 0), s.yaw), Vector3(s.pos.x, s.pos.y, s.pos.z)));
-        const uint32_t pick = (++phase * 2654435761u) >> 16;  // which of the group's models he is
-        const int slot = (s.away ? kSideSlots : 0) +
-                         (s.standing ? kSeatedModels + int(pick % kStandingModels) : int(pick % kSeatedModels));
-        mm->set_instance_custom_data(i, Color(s.face, s.clothes, s.colour, float(slot)));
-        mm->set_instance_color(i, Color(s.teamColour, s.shirt, s.away, float(NormalCellOf(slot))));
-      }
-      MultiMeshInstance3D* mi = memnew(MultiMeshInstance3D);
-      mi->set_multimesh(mm);
-      mi->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
-      mi->set_extra_cull_margin(1.0);  // arms raised in a goal motion reach past the bind pose's box
-      if (level == 0)
-        mi->set_visibility_range_end(kNear_m);
-      else
-        mi->set_visibility_range_begin(kNear_m);
-      root->add_child(mi);
+    std::vector<Man> men;
+    for (const pes::AudienceSeat* at : group) {
+      const pes::AudienceSeat& s = *at;
+      const uint32_t pick = (++phase * 2654435761u) >> 16;  // which of the group's models he is
+      const int slot = (s.away ? kSideSlots : 0) +
+                       (s.standing ? kSeatedModels + int(pick % kStandingModels) : int(pick % kSeatedModels));
+      men.push_back({Transform3D(Basis(Vector3(0, 1, 0), s.yaw), Vector3(s.pos.x, s.pos.y, s.pos.z)),
+                     Color(s.face, s.clothes, s.colour, float(slot)), Color(s.teamColour, s.shirt, s.away, float(NormalCellOf(slot)))});
     }
+    for (int b = 0; b < kBodyBands; ++b) add(b, meshes[key.second][b], men);
+    auto& block = blocks[key.first];
+    block.insert(block.end(), men.begin(), men.end());
   }
+  for (const auto& [block, men] : blocks)
+    for (int b = kBodyBands; b < kBandCount; ++b) add(b, low[b - kBodyBands], men);
   root->set_meta("people", int64_t(seats.size()));
   return root;
 }
 
+void PesAudienceBuilder::view(double p00) {
+  if (p00 <= 0 || std::abs(p00 - p00_) < 0.02 * p00_) return;  // within the margin below
+  p00_ = p00;
+  for (const Node& node : nodes_) {
+    auto* mi = Object::cast_to<MultiMeshInstance3D>(ObjectDB::get_instance(node.id));
+    if (!mi) continue;
+    const Band band = kBands[node.band];
+    const double begin = LevelDepth(band.from) * p00 * 0.98 - node.radius_m;
+    const double end = band.to == kLevels - 1 ? 0.0 : LevelDepth(band.to + 1) * p00 * 1.02 * kDistancePerDepth + node.radius_m;
+    mi->set_visibility_range_begin(float(std::max(0.0, begin)));
+    mi->set_visibility_range_end(float(end));  // 0: no end
+  }
+}
+
 void PesAudienceBuilder::update(double seconds) {
-  if (material_.is_null()) return;
+  if (materials_.empty()) return;
   now_ = seconds * kMotionFps;
   PackedVector3Array poses;
   for (int i = 0; i < int(slots_.size()); ++i) {
@@ -427,7 +508,7 @@ void PesAudienceBuilder::update(double seconds) {
     const double current = row(p.clip, p.start);
     poses.push_back(Vector3(w < 1.0 ? row(p.from, p.fromStart) : current, current, w));
   }
-  material_->set_shader_parameter("slot_pose", poses);
+  for (const Ref<ShaderMaterial>& material : materials_) material->set_shader_parameter("slot_pose", poses);
 }
 
 void PesAudienceBuilder::cue(const String& name) {
