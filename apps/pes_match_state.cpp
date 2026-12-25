@@ -133,6 +133,7 @@ void WriteLists(const std::string& to) {
   std::fclose(sounds);
   g_heap.Write(heap);
   std::fprintf(start, "frame %x\nseed %llx\n", g_frame_number, static_cast<unsigned long long>(g_seed));
+  for (int side = 0; side < 2; ++side) std::fprintf(start, "changes %x %x\n", side, ComputerChanges(side));
   std::fclose(heap), std::fclose(start);
 }
 
@@ -170,6 +171,7 @@ StartScript ReadStartScript(const std::string& dir, std::optional<uint64_t>& see
     if (!std::strcmp(what, "seed")) seed = seed.value_or(at);  // in hex like every value; without the line, or --seed, every match is another
     else if (!std::strcmp(what, "frame")) g_frame_number = int(at);  // of a saved state, in hex like every value: the frame it was saved after
     else if (!std::strcmp(what, "set") && std::fscanf(start, "%llx", &value) == 1) Store(at, uint32_t(value));
+    else if (!std::strcmp(what, "changes") && at < 2 && std::fscanf(start, "%llx", &value) == 1) SetComputerChanges(int(at), uint32_t(value));
     else Die("start.txt: a line is none of the ones above", at);
   }
   std::fclose(start);
