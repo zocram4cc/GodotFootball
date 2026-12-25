@@ -49,4 +49,4 @@ tools/godot.sh res://match/pes_match.tscn -- --pes21-root DIR --pes-state DIR
 ```
 
 `--pes-state`: `mem.bin`, `native_ctx.bin`, `native_maps.txt` (the last two by `native_replay.py stack CAPTURE --image "$PES_EXE"`) and `start.txt`
-(`set ADDRESS VALUE`, `tick ADDRESS`, `at FRAME ADDRESS VALUE`; format in `apps/pes_match.cpp`). `../architecture.md` says what that means.
+(`set ADDRESS VALUE`, `at FRAME ADDRESS VALUE`; format in `apps/pes_match.cpp`). `../architecture.md` says what that means.

@@ -6,7 +6,6 @@
 // PES_ROOT: the game's directory, for the files the match reads while it plays (a goal's scenes). Without it PES waits for them and goes on.
 // STATE_DIR holds the match's memory: native_maps.txt and native_ctx.bin (native_replay.py writes both), mem.bin, and start.txt, whose lines are
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
-//   tick ADDRESS        a screen fade PES's drawing advances, hex
 //   at FRAME ADDRESS VALUE   a 4-byte word set before that frame (decimal, from 1)
 //   post FRAME MESSAGE  a message PES's menus send into the match, sent in that frame
 //   call FIRST LAST FUNCTION RCX   a function of PES's called before each of these frames
@@ -27,6 +26,7 @@
 #include <xmmintrin.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -173,7 +173,6 @@ struct Context {  // native_ctx.bin
 
 Context g_start;
 PesState g_state;
-std::vector<uint64_t> g_fades;
 int g_frame = 0;
 float g_frame_ms = 0;  // what the last logic frame took
 
@@ -994,16 +993,28 @@ void Run(const Call& call) {
   if (g_state.gpr[RSP] != rsp) Die("a call returned with another stack pointer", call.va);
 }
 
+// PES's three screens, each with five kinds of fade (made in 0x141F15650); all 0 before PES has made them.
+using Fades = std::array<uint64_t, 3 * 5>;
+Fades ScreenFades() {
+  constexpr uint64_t kScreens = 0x1437F5CA8, kFades = 0x18;
+  Fades fades{};
+  if (const uint64_t screens = At<uint64_t>(kScreens))
+    for (size_t i = 0; i < fades.size(); ++i) fades[i] = At<uint64_t>(At<uint64_t>(screens + i / 5 * 8) + kFades + i % 5 * 8);
+  return fades;
+}
+
 // One frame of PES's. Its drawing (0x141F17B70) ticks the cross-fades; one tick more than PES's would halve them and bare a new scene's first frames.
 // Ticked here: a wipe, which PES holds until its film has played (it does not play in this program; the replay waits for the end), and a fade PES
 // did not draw.
 void RunFrame(const Call& frame) {
-  std::vector<std::pair<int32_t, float>> before;
-  for (uint64_t fade : g_fades) before.emplace_back(At<int32_t>(fade + kFadeState), At<float>(fade + kFadeElapsed_s));
+  const Fades fades = ScreenFades();
+  std::array<std::pair<int32_t, float>, std::tuple_size_v<Fades>> before;
+  for (size_t i = 0; i < fades.size(); ++i)
+    if (fades[i]) before[i] = {At<int32_t>(fades[i] + kFadeState), At<float>(fades[i] + kFadeElapsed_s)};
   Run(frame);
-  for (size_t i = 0; i < g_fades.size(); ++i)
-    if (At<uint64_t>(g_fades[i]) == kWipeVtable || before[i] == std::pair(At<int32_t>(g_fades[i] + kFadeState), At<float>(g_fades[i] + kFadeElapsed_s)))
-      Run({kFadeTick, g_fades[i], g_start.gpr[RDX], kDrawStep_s});
+  for (size_t i = 0; i < fades.size(); ++i)
+    if (fades[i] && (At<uint64_t>(fades[i]) == kWipeVtable || before[i] == std::pair(At<int32_t>(fades[i] + kFadeState), At<float>(fades[i] + kFadeElapsed_s))))
+      Run({kFadeTick, fades[i], g_start.gpr[RDX], kDrawStep_s});
 }
 
 // From the kick-off's state to the last one before a match is taken down (0x15): there its owner takes kLeaveMatch.
@@ -1134,7 +1145,6 @@ void Save() {
   std::fclose(sounds);
   g_heap.Write(heap);
   std::fprintf(start, "frame %x\nseed %llx\n", g_frame, static_cast<unsigned long long>(g_seed));
-  for (uint64_t fade : g_fades) std::fprintf(start, "tick %llx\n", static_cast<unsigned long long>(fade));
   std::fclose(heap), std::fclose(start);
   std::fprintf(stderr, "pes_match: state after frame %d saved to %s\n", g_frame, dir);
 }
@@ -1441,7 +1451,8 @@ uint64_t ReplayOnScreen() {
 // ponytail: a wipe uncovers with a movie of PES's, which nothing here plays: its picture goes at once.
 float KeptPicture() {
   float kept = 0;
-  for (uint64_t fade : g_fades) {
+  for (uint64_t fade : ScreenFades()) {
+    if (!fade) continue;
     const uint64_t kind = At<uint64_t>(fade);
     if (kind != kCrossFadeVtable && kind != kWipeVtable) continue;
     const int32_t state = At<int32_t>(fade + kFadeState);
@@ -1654,8 +1665,8 @@ int main(int argc, char** argv) {
       continue;
     }
     if (std::fscanf(start, "%llx", &at) != 1) Die("start.txt: a line has no address");
-    if (!std::strcmp(what, "tick")) g_fades.push_back(at);
-    else if (!std::strcmp(what, "seed")) seed = seed.value_or(at);  // in hex like every value; without the line, or --seed, every match is another
+    if (!std::strcmp(what, "tick")) continue;  // older states name the fades; ScreenFades finds them
+    if (!std::strcmp(what, "seed")) seed = seed.value_or(at);  // in hex like every value; without the line, or --seed, every match is another
     else if (!std::strcmp(what, "frame")) g_frame = int(at);  // of a saved state, in hex like every value: the frame it was saved after
     else if (!std::strcmp(what, "set") && std::fscanf(start, "%llx", &value) == 1) {
       const uint32_t word = uint32_t(value);
