@@ -15,6 +15,7 @@ uniform sampler2D SlopeTable_Tex_LIN : filter_linear_mipmap, repeat_disable;    
 uniform sampler2D Grain_Tex_LIN : filter_linear, repeat_disable;                     // t2 pitch_grain
 uniform sampler2D Grass_DiffuseMap_Tex_SRGB : filter_linear_mipmap, repeat_enable;   // t7 grassfin
 uniform sampler2D paint : hint_default_transparent, filter_linear_mipmap, repeat_disable;  // the pitch_scratch decal's colour
+uniform sampler2D paint_surface : hint_default_black, filter_linear_mipmap, repeat_enable;  // its gloss: R specular scale, G roughness
 uniform vec4 paint_uv;     // ground to its UV: u = x * .x + .y, v = z * .z + .w
 uniform vec2 focus;       // cb4[2].yx, the disc's centre, x and z
 uniform vec3 ball_from;   // cb4[3]
@@ -33,6 +34,8 @@ const vec4 V7_W_POLY = vec4(3.92868012e-01, 1.66708007e-02, 1.17833703e-03, -2.0
 varying vec4 colour;      // o3: albedo, w = how plain the turf is
 varying vec4 surface;     // o1.w translucency, o5.y roughness, o5.x specular scale, o2.w
 varying float height;     // o2.y
+varying vec4 mark;        // the paint here: colour, how much it covers
+varying vec2 mark_surface;
 
 
 void vertex() {
@@ -86,10 +89,10 @@ void vertex() {
 	vec3 c = 1.0 - (1.0 - base) * (1.0 - slope.g * match);
 	vec3 lit = c * col;
 	colour = vec4(clamp(clamp(2.0 * plain0, 0.0, 1.0) * (0.2 * plain + 0.6 - lit) + lit, 0.0, 1.0), plain);
-	// APPROX: PES's blades show the paint of the decal they stand on (celebration frame, stadium 29); how it does so is
-	// not decoded. The decal's own blend, on the encoded colour as in GB0.
-	vec4 mark = textureLod(paint, vec2(p.x, p.z) * paint_uv.xz + paint_uv.yw, 0.0);
-	colour.rgb = mix(colour.rgb, mark.rgb, mark.a) * pes_lamp_light(p.xz);
+	colour.rgb *= pes_lamp_light(p.xz);
+	vec2 painted = p.xz * paint_uv.xz + paint_uv.yw;
+	mark = textureLod(paint, painted, 0.0);
+	mark_surface = textureLod(paint_surface, painted, 0.0).rg;
 
 	// The normal is the turf's, not the blade's.
 	vec2 nxy = vec2(turfN.r * turfN.a, turfN.g) * 2.0 - 1.0;
@@ -116,9 +119,11 @@ void fragment() {
 	float foot = mix(2.0 * fin.g, 1.0, colour.w);
 	vec2 dx = dFdxCoarse(UV * 128.0), dy = dFdyCoarse(UV * 128.0);
 	float near = clamp(1.2 - 0.2 * log2(max(dot(dx, dx), dot(dy, dy))), 0.0, 1.0) * clamp(1.0 - 0.6 * surface.w, 0.0, 1.0);
-	ALBEDO = srgb_to_linear(clamp(colour.rgb * (foot < 1.0 ? mix(1.0, foot, near) : foot), 0.0, 1.0));
-	ROUGHNESS = mix(fin.b * surface.y, surface.y, colour.w);
-	float spec = mix(fin.r + surface.z, surface.z, colour.w);
+	vec3 grass = clamp(colour.rgb * (foot < 1.0 ? mix(1.0, foot, near) : foot), 0.0, 1.0);
+	// The painted marks are a decal over the blades: it mixes into all of the G-buffer, the colour as it is encoded there.
+	ALBEDO = srgb_to_linear(mix(grass, mark.rgb, mark.a));
+	ROUGHNESS = mix(mix(fin.b * surface.y, surface.y, colour.w), mark_surface.g, mark.a);
+	float spec = mix(mix(fin.r + surface.z, surface.z, colour.w), mark_surface.r, mark.a);
 	SPECULAR = pes_specular(spec);
 	METALLIC = 0.0;
 	BACKLIGHT = vec3(surface.x, spec, 0.0);  // for light()
