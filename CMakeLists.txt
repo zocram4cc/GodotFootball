@@ -79,6 +79,7 @@ if(_pes_frame_layer)
   set(_pes_by_hand
       src/pes/stamina/stamina.cpp
       src/pes/stamina/pes_adapter.cpp
+      src/pes/footwork/style.cpp
       src/pes/running/pace.cpp
       src/pes/running/curve.cpp
       src/pes/running/pes_adapter.cpp
