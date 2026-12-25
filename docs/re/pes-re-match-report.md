@@ -51,10 +51,11 @@ Proven on two saved matches, one at half-time and one after the end: all 13 numb
 
 Not here, or different:
 
-- Buttons without a page of ours are left out: sides, help, replay, camera, highlights. The panel has two of PES's pages, the statistics and the course of the match.
+- Buttons without a page of ours are left out: sides, help, replay, camera, highlights. The panel has two of PES's pages, the statistics and
+  the course of the match; ratings, attacking areas and ball-winning areas are not here, nor the individual match records (pictures: `pes-re-live-captures.md`).
 - The card beside a booked man's name: the film names `cmnIconPenaltyCard`, which was not found in the containers searched (`parts`, `system`, `general`).
 - Window, full screen, resolution scale and anti-aliasing: PES sets most of this outside the game, so these rows are ours in PES's list. Never tried in a window on a desktop.
-- The music's volume acts on PES's category `DefVol_Menu_Music`; the menus play no music yet.
+- The music's volume acts on PES's category `DefVol_Menu_Music`.
 
 ## 5. The game plan
 

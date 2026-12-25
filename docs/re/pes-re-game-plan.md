@@ -30,15 +30,15 @@ Bases: **sheet** = the side's `registry::TeamAIInfo` `+0x8E08`; **squad** = its 
 | crest, team's name | `gmPlanMain`: `emblem`, `teamHeadlineText` | the team | there |
 | title | `titleHeadlineTextB` (INF: the row above the plate) | the page's name: 0x100025 ">Game Plan" | text only |
 | which formation | `gmPlanMainTacticsName`: `tacticsNameText` | 0x110015 "At Kick-off", 0x110016 "When in possession", 0x110017 "When out of possession" | text only |
-| the three dots | same film: `pageIcon_0`, `_1`, `_2`, `_none`; `changableFormation_on`, `_off` | the phase shown; off when the formation does not change (INF) | OPEN: the switch |
+| the three dots | same film: `pageIcon_0`, `_1`, `_2`, `_none`; `changableFormation_on`, `_off` | the phase shown; off when the formation does not change (INF) | both |
 | formation | `gmPlanPitchFormation`: `formation` | counted (`0x14152B200`, written by `0x14150F220`): positions 1 to 3, 4 and 5, 6 to 8, 9 to 12; a middle row without a man is left out | counted here |
 | a man's place | `gmPlanPitchFigure`: `player_0` to `_10` | depth 4 to 47 and width 5 to 99 (`0x1434A1560`) fill `..._area` of `gmPlanMain`; the keeper stands on `..._areaGK`. Equal to PES's pictures to the pixel | presets |
 | portrait | `gmPlanPartsNamePitch`: `playerImage` | `common/render/symbol/player/<id>.dds` (`0x1427BF390`); the badge of rank is part of that picture | id |
 | name, on the pitch and on the bench | `pitchPlayerName`; `gmPlanPartsNameSub`: `subPlayerName` | the shown name: `*(*0x143705E10 + 0x50) + 0x35960 + 0x1308`, a side 40 x 0x188, `+0x38`; a colour stands in the text itself (0x11, `c`, eight digits). Up to 45 wider than its place it is narrowed, else it rolls once: after 1.65 s, 60 a second, five spaces before it comes again (`0x140915D10`, `0x140E48BF0`, `0x140E49BB0`) | "shown_name" |
 | position | `gmPlanPartsPositionPitch`, `gmPlanPartsPositionSub`: `cmnIconPositionGmPlan`, from `parts/cmnIconPositionGmPlan*.bin`, labels `position_GK` to `position_CF` | sheet `+0x28 + 4(3(11 plan + place) + phase)`, 0 to 12; of the bench his own position | "position", the eleven only |
 | rating | pitch: `overall` of `cmnIconPositionGmPlanPitch`; bench: `overall` | his rating at that position; while a man is held, everybody's at the held man's | "rating" |
-| captain | `gmPlanPartsCaptain`, moved onto the man | the plan's record `+0x251`, his place in the squad | the line-up list has it before a match; the running match OPEN |
-| condition, stamina | `gmPlanPartsConditionPitch`: `iconCondition` (`condition_0` to `_4`), `gauge_bar` | arrow: OPEN, see `pes-re-condition-arrows.md`; stamina: squad man `+0x8D`, percent | "stamina" |
+| captain | `gmPlanPartsCaptain`, moved onto the man | the plan's record `+0x251`, his place in the squad | there |
+| condition, stamina | `gmPlanPartsConditionPitch`: `iconCondition` (`condition_0` to `_4`), `gauge_bar` | stamina: squad man `+0x8D`, percent; the arrow is rolled for each match (`pes-re-condition-arrows.md`), so none is shown before it | there |
 | cards, injury | `gmPlanPartsPenaltyPitch`: `loaderSwf` (`penaltyCard_y1`, `_r1`, `_none`) | the match's record of cards (`pes-re-match-report.md`, 3) | `report()` "events" |
 | changes left | `gmPlanSubMember`: `text_0` "Subs.", `text_1` "3/3" | 0x15000F and team `+0x8D`; the number after the stroke is the match's setting (INF) | "changes_left" |
 | lines between the bench's rows | `separator_0` to `_12`, `separator_off` | how many there are (INF) | |
@@ -102,16 +102,16 @@ fills when it opens (0x1050012) and gives back (0x1050013, then 0x1050015): `doc
 ## 5. Ours
 
 `godot/match/hud/pes_game_plan.gd` keeps a pile of pages, `pes_plan_side.gd` draws one team's half, `pes_plan_symbols.gd` the opening view, `pes_plan_rows.gd` the lists, `pes_plan_men.gd` the
-team sheet and choosing a man, `pes_plan_marks.gd`, `pes_plan_tactics.gd`, `pes_plan_settings.gd` what the lists hold; `pes_plan_orders.gd` changes our copy of the plan at once and gives PES the
+team sheet and choosing a man, `pes_plan_marks.gd` the marks with both sides, `pes_plan_details.gd` a man's four pages, `pes_plan_saves.gd` saved plans,
+`pes_plan_tactics.gd` and `pes_plan_settings.gd` what the lists hold; before a match `pes_plan_offer.gd` stands for the match, with the plans `pes_match --plan` gives; `pes_plan_orders.gd` changes our copy of the plan at once and gives PES the
 coach's order, which it takes when the match goes on.
 
 What differs from PES's screens, seen side by side:
 
-- PES's help, tip "Hold Down", icons of condition and stamina on the pitch (LT, RT), player details and "Go to Simple Settings" are not here.
-- Player settings: PES shows a number a man for the kind of taker on green, orange or red. Its source is OPEN.
-- Marks: PES shows both teams at once; here they take turns.
-- Data management: saving and loading are not here.
-- The formation the team brought ("Default") is not in the list of formations.
+- PES's help, the tip "Hold Down", "Go to Simple Settings" and "Auto Lineup Select" are not here (the last asks a record of the menus that nothing here keeps).
+- PES's icons change in three steps (LT, RT); here `C` changes between two, position with rating and condition with stamina.
+- Saved plans lie in Godot's user folder, not in PES's save; they hold the three presets, not the men.
+- A mark's lines before a man is chosen, the ground of the four small numbers of page 3 and the order in which the hand begins are INF.
 - One help text breaks its line a word later than PES.
 - INF: sizes of the bold letters, colours of the hexagon and the stamina bar, the words for how often the computer changes men, the order of the last three defensive instructions.
 - V turns through the three formations of a fluid one (PES: right stick), Page Up and Down change to the other team, which PES does not let one person do.
