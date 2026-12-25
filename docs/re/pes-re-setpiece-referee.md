@@ -433,6 +433,9 @@ Clips: `gkgoalkick_idle_0_0` (m1709) wait, `gkgoalkick_inside_0_0_000/045/f045` 
 and `gkgoalkick_instep_0_0[_f045]` (m1713/4) the kick, `goalkick_coaching_up/lower_l/r`
 @0x1425ffd98 for the waiting outfielders.
 
+> **Correction (dt18 atlas):** the names below are paired with the wrong values, and the "INF (med)" reading does not hold. PES's own
+> loader gives the pairing; what each field does is in [atlas/goalKick.md](../atlas/goalKick.md).
+
 **Constants (`goalKick.o`, 32 B, OBS layout §1.6 and shipped values):**
 `angleBase` 0.0, `angleDelta` 0.0, `distMaxBase` 5.0, `distMaxDelta` 3.0,
 `distMinBase` 32.0, `distMinDelta` 25.0, `freekickDebug` 0, `goalKickMode` 0,
@@ -517,6 +520,9 @@ keeper `ThinkUnitKeeperPenaltykickMove` (n=3) / `…Action` / `…Layer`; `Think
 (n=3).
 
 Clips §1.10 (`pk_enclose_*` rituals, `pk_idle*`, `pk_runup*`, `pk_kamae_loop_001..005`).
+
+> **Correction (dt18 atlas):** the names below are paired with the wrong values, and nothing is unnamed padding. The pairing from PES's
+> own loader and the speed formula are in [atlas/penaltykick.md](../atlas/penaltykick.md).
 
 Constants (`penaltykick.o`, 80 B, §1.6, **OBS values**): the object's data words are at
 **+0x08…+0x38** (+0x00/+0x04 are the Fox object header). Shipped:

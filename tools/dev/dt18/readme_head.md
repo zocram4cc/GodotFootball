@@ -39,6 +39,7 @@ The 4cc patch replaces three of them: constant_match, constant_player and consta
   running game (the first field lies at +0x8, behind the class pointer). They differ where bools are packed and where lists
   lie apart.
 - **state**: *live*; *read, switched off* (a `use` field of the same object is off in the stock file, so the value waits);
+  *read, result unused* (the exe fetches the value, and what it makes of it goes nowhere: as good as no reader for anyone who tunes);
   *read, no effect at stock*; *no reader found*; *not explained yet*.
 - **read by** gives the start address of every function that loads the field, in the unpacked image of PES 2021 1.x that the
   rest of `docs/re` uses. An address is evidence: whoever doubts a line can open it there.
