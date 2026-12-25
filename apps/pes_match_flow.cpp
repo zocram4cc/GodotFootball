@@ -12,6 +12,7 @@ namespace {
 constexpr uint64_t kFadeTick = 0x141F16540;                              // (fade, xmm1 = seconds)
 // The owner's state 0x13 is the break between two periods; in its step 2 the scene runs behind the menu until the menus say that theirs is closed.
 constexpr uint8_t kBreak = 0x13, kBreakWaits = 2;
+constexpr uint64_t kOwnerShowsHighlights = 0x2C;  // a byte: from the break into the replays instead of the next period (0x141FD08F0, step 5)
 constexpr int kBreakShown_frames = 10 * 60;  // ours, for a run nobody watches (BreaksWait)
 
 }  // namespace
@@ -93,10 +94,11 @@ bool WaitsAfterTheMatch() {
 
 void PressContinue() {
   static int shown = 0;
-  const bool asked = AskedContinue();
+  const bool highlights = AskedHighlights(), asked = AskedContinue() || highlights;
   if (!WaitsAtBreak()) shown = 0;
   else if (!WaitsAfterTheMatch() && (asked || (++shown >= kBreakShown_frames && !BreaksWait()))) {
     shown = 0;
+    Store(At<uint64_t>(kMatchOwner) + kOwnerShowsHighlights, uint8_t(highlights));
     SendToMatch(kCloseBreakMenu);
   }
 }

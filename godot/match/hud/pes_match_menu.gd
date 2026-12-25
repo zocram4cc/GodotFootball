@@ -301,7 +301,7 @@ func _add_match_page() -> void:
 		_menu.play("match", label)
 
 func _fill_match_page() -> void:
-	_menu.set_picture("match", "emblemCompe", EMBLEM % _choice.leagues[_league[0]]["competition"])
+	_menu.set_picture("match", "emblemCompe", competition_emblem())
 	for side in 2:
 		var info := "d_teamInfo_%d" % side
 		_menu.set_picture("match", "emblem", CREST % _choice.team[side], info)
@@ -337,6 +337,9 @@ func _show_match_page(on: bool) -> void:
 ## The two teams, and the first colour of the strip each wears.
 func teams() -> Array[int]:
 	return _choice.team
+
+func competition_emblem() -> String:
+	return EMBLEM % _choice.leagues[_league[0]]["competition"]
 
 func kit_colours() -> Array[Color]:
 	return [_choice.kits(0)[_choice.kit[0]]["colours"][0], _choice.kits(1)[_choice.kit[1]]["colours"][0]]

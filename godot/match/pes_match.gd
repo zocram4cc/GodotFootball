@@ -131,6 +131,7 @@ func _ready() -> void:
 			return
 		_menu.open(0, 0)
 		_take_order(await _menu.chosen)
+		_report.emblem = _menu.competition_emblem()
 		await RenderingServer.frame_post_draw  # black, before the start holds the picture: a menu left standing seems to lose keys
 	if _menu:
 		_menu.chosen.connect(_play_next)
@@ -244,6 +245,7 @@ func _take_order(order: String) -> void:
 		args[words[i]] = words[i + 1]
 
 func _play_next(order: String) -> void:
+	_report.emblem = _menu.competition_emblem() if _menu else ""
 	_take_order(order)
 	pes_match.order("breaks wait")
 	pes_match.order(order)
@@ -282,6 +284,10 @@ func _leave_report(what: int) -> void:
 			else:
 				pes_match.order("continue")
 				_break_answered = true
+			_report.close()
+		_report.What.HIGHLIGHTS:
+			pes_match.order("highlights")
+			_break_answered = true
 			_report.close()
 		_report.What.REMATCH:
 			_report.close()

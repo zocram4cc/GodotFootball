@@ -32,6 +32,7 @@
 //   breaks wait                          from now on a break between two periods lasts until "continue"; before that the program ends it by itself
 //   camera KIND ZOOM HEIGHT ANGLE        PES's kind of camera, 0 to 13, and its three steps, 0 to 10; for this match and those after it
 //   continue                             the next period
+//   highlights                           in a break: PES shows the goals and chances so far
 //   leave                                it is over: PES takes it down and stands without one
 //   match HOME AWAY [NAME VALUE]...      the same, then the match of these two teams is loaded; from no match too. NAME: a setting of
 //                                        pes_match_teams.hpp, "stadium 29 ball 4"; one that is not named stays as it was
@@ -49,6 +50,7 @@ std::optional<NextMatch> AskedMatch();
 bool AskedSkip();
 // "continue": since the last call? And whether a break waits for it.
 bool AskedContinue();
+bool AskedHighlights();  // "highlights", likewise
 bool BreaksWait();
 // The computer's changes of men, 0 (off) to 3, as ordered: part of a saved state.
 uint32_t ComputerChanges(int side);
