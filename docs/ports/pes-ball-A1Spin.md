@@ -51,5 +51,5 @@ Gate not run (Main gates).
 ## Items for Main
 1. `src/sim/onthepitch/match.cpp` edited, 5 lines in the constructor after `pesBallConstants` is made. Sets `contactMode` via `ContactModeForConfig` and `spinYPump = pesLoop`. It is on the do-not-touch list for this assignment. Please review at merge, or move it to whichever agent owns `match.cpp`.
 2. Kick spin (section 2) is blocked on the kicker-record fields and the live simBall read. Needs a separate RE task.
-3. Which of `cfg+0x78` / `cfg+0x7c` is pitch and which is weather: OPEN (needs Match Settings read).
+3. `cfg+0x78` is the grass and `cfg+0x7c` the pitch (`docs/re/pes-re-kick.md` 4).
 4. No overlap with BugFix's files. Their message was acknowledged. `ball.cpp` untouched.

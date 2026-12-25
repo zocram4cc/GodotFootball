@@ -104,7 +104,7 @@ Disasm (`dis_1408723d0.txt`):
 
 **Correction to contact-2 §3:** the doc set `idx = pitch·3 + weather` with pitch = `[cfg+0x78]`. The disasm gives `idx = [cfg+0x7c]·3 + [cfg+0x78]`. The doc's table orientation is transposed.
 
-Semantics: which of `[cfg+0x78]` and `[cfg+0x7c]` is pitch and which is weather: OPEN. The doc's "dry = mode 2 (weather = 0)" depends on it. The live `cfg` read returned 0 (the match context was not live: replay). **Next step:** read `i32[cfg+0x78]`, `i32[cfg+0x7c]` in an open-play match and compare with the Match Settings screen.
+Semantics: neither is the weather. `[cfg+0x78]` is the menu's **grass** (0 long, 1 normal, 2 short), `[cfg+0x7c]` its **pitch** (0 dry, 1 normal, 2 wet); falling rain or snow (`[cfg+0x85]`) gives mode 3 before the table is asked. The loader `0x141FB9FB0` hands over grass, then pitch, and reads the two back in that order; the menu's settings and the match's statistics (`0x140A0E940`) have them in the same order. Were the two the other way round, only a dry pitch with normal grass and a normal pitch with long grass would change places (modes 1 and 2).
 
 ## 5. Goal-frame path shares the accumulator (item 4): CONFIRMED
 
