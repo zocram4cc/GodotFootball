@@ -45,6 +45,17 @@ constexpr double kMotionFps = 60.0;  // APPROX: the rate PES's crowd motions pla
 // one pose. Orders 0-11 of a set are seated graphs, 12-15 standing ones.
 constexpr int kSeatedModels = 25, kStandingModels = 14, kSideSlots = kSeatedModels + kStandingModels;
 constexpr int kSeatedOrders = 12, kStandingOrders = 4;
+
+// Cloth and face cells of the normal sheet. PES numbers its 157 crowd models through: 0 unused, then four
+// groups of 25 (seated) and four of 14 (standing), each four home, other home, away, other away; model m
+// takes cell (m - 1) % 6 (its ModelInfo table, AudienceImpl + 0x10, read from a captured match).
+constexpr int kNormalCells = 6, kFirstAwayGroup = 2, kGroups = 4;
+int NormalCellOf(int slot) {
+  const int model = slot % kSideSlots, group = slot < kSideSlots ? 0 : kFirstAwayGroup;
+  const int before = model < kSeatedModels ? group * kSeatedModels + model
+                                           : kGroups * kSeatedModels + group * kStandingModels + model - kSeatedModels;
+  return before % kNormalCells;
+}
 constexpr const char* kAnimeSets = "common/mob/audience_BB/animeSet/audi_animeset.bin";
 constexpr const char* kTransitions = "common/mob/audience_BB/transitionTable/audi_transition.bin";
 constexpr const char* kControl = "common/mob/control/mob_anime_control.xml";
@@ -370,7 +381,7 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
         const int slot = (s.away ? kSideSlots : 0) +
                          (s.standing ? kSeatedModels + int(pick % kStandingModels) : int(pick % kSeatedModels));
         mm->set_instance_custom_data(i, Color(s.face, s.clothes, s.colour, float(slot)));
-        mm->set_instance_color(i, Color(s.teamColour, s.shirt, s.away, 1));
+        mm->set_instance_color(i, Color(s.teamColour, s.shirt, s.away, float(NormalCellOf(slot))));
       }
       MultiMeshInstance3D* mi = memnew(MultiMeshInstance3D);
       mi->set_multimesh(mm);
