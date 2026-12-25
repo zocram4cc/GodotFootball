@@ -191,6 +191,10 @@ Verdicts on selection (CONFIRMED where stated):
 - `_dummyRunner` Diagonal branch `0x140613CC0`: selected by the Diagonal
   quality gate `0x1405C0F00(…,0x21)` — **NOT the style bit** (no style
   gate in `0x140613910`).
+> **Correction (dt18 atlas):** both blocks **are** chosen by the playing style. `FUN_1405C0F00(man, action)` is a switch from the action to a style
+> number, tested through `FUN_140A64030`: 0x3A tests style 10 (Box-to-Box), 0x21 style 1. For `_BoxToBox` the man marked must also be on the
+> ball (`FUN_14052C440`). See [atlas/defenceMark.md](../atlas/defenceMark.md).
+
 - `_lineBreaker`: readers at the seven `edx=0xBE` sites — OPEN.
 - `approachRateMax_buildUp`, `buildUpShort`: readers untraced — OPEN.
 - Japanese names: COLD — English keys only, no JP pack installed, no JP

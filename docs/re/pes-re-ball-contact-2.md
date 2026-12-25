@@ -16,6 +16,12 @@ not from the decompiler's variable names — that was the bug class this report 
 
 ## 0. Headline
 
+> **Corrected (dt18 atlas, [atlas/ball.md](../atlas/ball.md)):** items 1, 2 and 4 and the table of 1.3 have the two cases the wrong way round.
+> `0x1408771f9` is `minss` of two negative numbers, `-natualBound` and `vy`, and so takes the one of larger size. A normal bounce (`|vy| > natualBound`)
+> gives `F * |vy|`, a true restitution of 0.7; `F * natualBound` is the **least** bounce, for slow contacts. And mode 1 is the normal pitch, not mode 2:
+> the two settings are named TURF_LENGTH (LONG, NORMAL, SHORT) and PITCH_CONDITION (DRY, NORMAL, WET) in the exe, the middle of the table is 1, and the
+> live match had 1. That the two settings are these is inferred from the names and from the friction, which is highest in mode 2 and lowest in mode 0.
+
 1. **OBS — The post-contact `vy` is a reflection, not a coefficient, and not a second routine.**
    The contact tick computes `vy_out = −F·x`, where `x` comes from
    `min(−natualBound, vy_trimmed)` at `0x1408771f9`. Because `natualBound` is a **constant
