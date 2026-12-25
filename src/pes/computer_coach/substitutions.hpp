@@ -4,6 +4,7 @@
 #include <span>
 
 #include "../match_periods/periods.hpp"
+#include "../role.hpp"
 
 namespace pes::computer_coach {
 
@@ -24,9 +25,6 @@ enum class Position : int32_t {
   kStriker,
 };
 inline constexpr int kPositions = 13;
-
-// The same, seen by the coach who counts the tired: PES knows only ten.
-enum class Role : int32_t { kGoalkeeper = 0, kCentreBack, kFullBack, kDefensiveMidfielder, kCentralMidfielder, kSideMidfielder, kAttackingMidfielder, kSecondStriker, kWinger, kStriker };
 
 // How readily a coach changes tired men: a setting of the team's, or of the player's own line-up.
 enum class Readiness : int32_t { kNever = 0, kLate = 1, kUsual = 2, kEarly = 3 };

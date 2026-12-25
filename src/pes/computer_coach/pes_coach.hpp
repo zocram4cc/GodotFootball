@@ -8,10 +8,10 @@
 #include "substitutions.hpp"
 
 // PES's functions these call.
-#define COACH_FUNCTIONS(X)                                                                                                                  \
-  X(1405208E0) X(140520350) X(140523390) X(140523A10) X(1406006D0) X(1408C51B0) X(1408C8F50) X(1408C9DF0) X(1408CA920) X(140A3AC20) X(140A3B000) X(140A3B320) X(140A3B520) X(140A3C050) X(140A3E940) \
-  X(140A3EFA0) X(140A3EFE0) X(140A3F050) X(140A3F130) X(140A3F360) X(140A3F390) X(140A621F0)                                               \
-  X(140A3F570) X(140A48A30) X(140A489F0) X(140A55CF0) X(140A58550) X(140A61E70) X(141E53540)
+#define COACH_FUNCTIONS(X)                                                                                                          \
+  X(140520350) X(1405208E0) X(140523390) X(140523A10) X(1406006D0) X(1408C51B0) X(1408C8F50) X(1408C9DF0) X(1408CA920) X(140A3AC20) \
+  X(140A3B000) X(140A3B320) X(140A3B520) X(140A3C050) X(140A3E940) X(140A3EFA0) X(140A3EFE0) X(140A3F050) X(140A3F130) X(140A3F360) \
+  X(140A3F390) X(140A3F570) X(140A489F0) X(140A48A30) X(140A55CF0) X(140A58550) X(140A61E70) X(140A621F0) X(141E53540)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 COACH_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -326,7 +326,7 @@ class Coach {
     }
     for (int number = 0; number < squad_.men; ++number) {
       const Man& man = squad_.ByNumber(number);
-      if (IsThere(man) && man.may_play) bench_.most_goals = std::max(bench_.most_goals, uint32_t(CountOfMan(number, kGoals)));
+      if (IsThere(man) && man.may_play && HasPlayed_INF(number)) bench_.most_goals = std::max(bench_.most_goals, uint32_t(CountOfMan(number, kGoals)));
     }
   }
 
@@ -345,10 +345,17 @@ class Coach {
     constexpr int kInAll = 5;
     return Call<int32_t>(s_, pes_fn_1408C8F50, HisStatistics().Of(side), what, kInAll);
   }
-  int CountOfMan(int number, int what) {
+  uint64_t StatisticsOfMan(int number) const {
     constexpr uint64_t kMen = 0x64D8, kManBytes = 0x2134;
+    return HisStatistics().Of(bench_.side) + kMen + uint64_t(number) * kManBytes;
+  }
+  int CountOfMan(int number, int what) {
     constexpr int kInAll = 5;
-    return Call<int32_t>(s_, pes_fn_1408CA920, HisStatistics().Of(bench_.side) + kMen + uint64_t(number) * kManBytes, what, kInAll);
+    return Call<int32_t>(s_, pes_fn_1408CA920, StatisticsOfMan(number), what, kInAll);
+  }
+  bool HasPlayed_INF(int number) const {
+    constexpr uint64_t kPlayedSince = 0x18EC;
+    return At<int8_t>(StatisticsOfMan(number) + kPlayedSince) != -1;
   }
 
   Readiness HisReadiness() {

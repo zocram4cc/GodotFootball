@@ -7,7 +7,7 @@
 #include "style.hpp"
 
 // PES's functions these call.
-#define PES_FUNCTIONS(X) \
+#define PES_FUNCTIONS(X)                                                        \
   X(1408C71B0) X(140A3C050) X(140A7D420) X(140A7D450) X(140A7F0F0) X(140A924E0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
@@ -104,18 +104,22 @@ void ThinkOfStyle(PesState& s) {
 
 // --- Whom he changes
 
-// (the side's changes)
-void ChangeTheTired(PesState& s) { Coach(s, s.gpr[RCX]).ChangeTheTired(); }
-void ChangeForTheScore(PesState& s) { Coach(s, s.gpr[RCX]).ChangeForTheScore(); }
-void ChangeTheInjured(PesState& s) { Coach(s, s.gpr[RCX]).ChangeTheInjured(); }
-void ChangeWhoHasLeft(PesState& s) { Coach(s, s.gpr[RCX]).ChangeWhoHasLeft(); }
 // (the side's changes, what happened)
-void Hear(PesState& s) { Coach(s, s.gpr[RCX]).Hear(At<Event>(s.gpr[RDX])); }
+void Hear(PesState& s) {
+  const Event& event = At<Event>(s.gpr[RDX]);
+  Coach(s, s.gpr[RCX]).Hear(event);
+}
 // (the side's changes, the place that gets free, why)
-void WhoComesOn(PesState& s) { s.gpr[RAX] = uint32_t(Coach(s, s.gpr[RCX]).WhoComesOn(int32_t(s.gpr[RDX]), Change::Kind(int32_t(s.gpr[R8])))); }
+void WhoComesOn(PesState& s) {
+  const int place = int32_t(s.gpr[RDX]);
+  const Change::Kind why = Change::Kind(int32_t(s.gpr[R8]));
+  s.gpr[RAX] = uint32_t(Coach(s, s.gpr[RCX]).WhoComesOn(place, why));
+}
 // (the side's changes, who comes on, who goes off, why)
 void WantChange(PesState& s) {
-  const bool is_noted = Coach(s, s.gpr[RCX]).Want(int32_t(s.gpr[RDX]), int32_t(s.gpr[R8]), Change::Kind(int32_t(s.gpr[R9])));
+  const int comes_on = int32_t(s.gpr[RDX]), goes_off = int32_t(s.gpr[R8]);
+  const Change::Kind why = Change::Kind(int32_t(s.gpr[R9]));
+  const bool is_noted = Coach(s, s.gpr[RCX]).Want(comes_on, goes_off, why);
   s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | is_noted;
 }
 
@@ -125,9 +129,5 @@ PES_REPLACE(14051E910, ThinkOfStyle, {s.gpr[RCX], 0x40})
 constexpr uint64_t kTeamBytes = 0xC148;
 #define THE_BENCH {s.gpr[RCX], sizeof(Bench)}
 PES_REPLACE_ORDERS(140521090, Hear, THE_BENCH, {At<Bench>(s.gpr[RCX]).team, kTeamBytes})
-PES_REPLACE(140523B60, ChangeTheTired, THE_BENCH)
-PES_REPLACE(1405242A0, ChangeForTheScore, THE_BENCH)
-PES_REPLACE(140523110, ChangeTheInjured, THE_BENCH)
-PES_REPLACE(140523910, ChangeWhoHasLeft, THE_BENCH)
 PES_REPLACE_ANSWERS(140521930, WhoComesOn, 4, THE_BENCH)
 PES_REPLACE_ANSWERS(14051F5F0, WantChange, 1, THE_BENCH)
