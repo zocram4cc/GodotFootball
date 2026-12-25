@@ -129,7 +129,7 @@ struct MatchPopups {
 // What a side's coach decides on (docs/ports/pes-port-CoachMode.md 9): all PES's Game Plan shows and changes. A man is named by his place in
 // MatchCoach::man; kNobody where there is none.
 inline constexpr int kSquadMen = 23, kOnPitch = 11, kInstructions = 4, kChangesWaiting = 6, kPlanPresets = 3, kPlanPhases = 3, kPositions = 13, kTakers = 6,
-                     kJoiners = 3, kFigureCorners = 6;
+                     kJoiners = 3, kFigureCorners = 6, kDuties = kTakers + 1;
 inline constexpr uint8_t kNobody = 0xFF, kNotKnown = 0xFF;
 struct CoachMan {
   uint32_t id = 0;                    // PES's player number
@@ -142,6 +142,7 @@ struct CoachMan {
   uint8_t rating[kPositions] = {};    // PES's overall rating of him at each position
   uint8_t aptitude[kPositions] = {};  // how well he knows each: 0 not, 1 half, 2 well
   uint8_t figure[kFigureCorners] = {};  // the hexagon, to 100: in the order of PES's own list (0x141513120)
+  uint8_t duty[kDuties] = {};           // PES's rating of him as a taker of each kind (MatchCoach::taker), last as one who joins the attack
   uint8_t yellow = 0, red = 0, hurt = 0;
   uint8_t came_on = 0, went_off = 0;  // in a change of this match
 };
