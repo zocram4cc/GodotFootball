@@ -285,10 +285,6 @@ func _leave_report(what: int) -> void:
 				pes_match.order("continue")
 				_break_answered = true
 			_report.close()
-		_report.What.HIGHLIGHTS:
-			pes_match.order("highlights")
-			_break_answered = true
-			_report.close()
 		_report.What.REMATCH:
 			_report.close()
 			_play_next(_order if _order else "match %d %d" % [_team(0), _team(1)])

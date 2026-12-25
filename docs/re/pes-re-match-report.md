@@ -45,6 +45,8 @@ Proven on two saved matches, one at half-time and one after the end: all 13 numb
   is closed do they answer 0x1050020, which sets the owner's step to 3. Until 25-12-26 our stand-in for the menus sent that last answer at once, so PES went
   through the break in four frames. It is now sent by "continue" (`PressContinue`). The byte `+0x2C`, which "continue" wrote before, means the highlights:
   with it at 1 step 5 leads to the replay (state 0x11) instead of the next period. The menu's button "Highlights" is therefore that byte and then 0x1050020 (INF).
+  Tried 25-12-26, after a half with a goal: PES does go to state 0x11, but leaves it after 16 frames and starts the next period, showing nothing and without coming
+  back to the break. So the replay is asked for something first, probably by the menus (`MatchHalftimeHighlight`): OPEN, and there is no such button.
 - **After the match:** PES waits in the same place with period 10 (`over`); the menus or the rematch leave it.
 
 Not here, or different:

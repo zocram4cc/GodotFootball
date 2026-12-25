@@ -5,7 +5,7 @@ extends "res://match/hud/pes_menu_page.gd"
 
 signal chosen(what: What)
 
-enum What { GO_ON, GAME_PLAN, SYSTEM, REMATCH, TEAMS, LEAVE, HIGHLIGHTS }
+enum What { GO_ON, GAME_PLAN, SYSTEM, REMATCH, TEAMS, LEAVE }
 enum Kind { PAUSE, BREAK, RESULT }
 enum Part { RECORD, TIMELINE }
 
@@ -42,10 +42,10 @@ const GOAL := 0
 const CARD := 1
 
 const TEXT_NEXT := {2: 0xA0115, 4: 0xA0113, 6: 0xA0113, 8: 0xB0124}  # what "go on" is called in a break: the second half, extra time, the shoot-out
-const TEXTS := {What.GAME_PLAN: 0x100025, What.SYSTEM: 0x3A2000D, What.REMATCH: 0xC008B, What.TEAMS: 0x21001A, What.LEAVE: 0x3A20039, What.HIGHLIGHTS: 0xB0016}
+const TEXTS := {What.GAME_PLAN: 0x100025, What.SYSTEM: 0x3A2000D, What.REMATCH: 0xC008B, What.TEAMS: 0x21001A, What.LEAVE: 0x3A20039}
 const ICONS_OF := {What.GO_ON: "proceed", What.GAME_PLAN: "gamePlan", What.SYSTEM: "generalSetting", What.REMATCH: "replay",
-		What.TEAMS: "toTeamSelect", What.LEAVE: "toTopmenu", What.HIGHLIGHTS: "highlight"}
-const CHOICES := {Kind.PAUSE: [What.GAME_PLAN, What.SYSTEM, What.LEAVE], Kind.BREAK: [What.HIGHLIGHTS, What.SYSTEM, What.GO_ON, What.GAME_PLAN, What.LEAVE],
+		What.TEAMS: "toTeamSelect", What.LEAVE: "toTopmenu"}
+const CHOICES := {Kind.PAUSE: [What.GAME_PLAN, What.SYSTEM, What.LEAVE], Kind.BREAK: [What.SYSTEM, What.GO_ON, What.GAME_PLAN, What.LEAVE],
 		Kind.RESULT: [What.REMATCH, What.TEAMS]}
 const BUTTONS := {true: "pauseMenuSelect3", false: "pauseMenuSelect4"}  # by whether there are three (0x1404E61FB)
 const FIRST_BUTTON := 2  # the film's clip c_button_2 is the first that shows
