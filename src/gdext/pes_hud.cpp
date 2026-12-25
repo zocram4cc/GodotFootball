@@ -1,4 +1,5 @@
 #include "gdext/pes_hud.hpp"
+#include "gdext/pes_film.hpp"
 
 #include <algorithm>
 
@@ -15,9 +16,6 @@ using pes::afp::Sheet;
 constexpr double kFontUnit = 0.5;  // a text of scale 1 shows half a font pixel's size (measured on the live text nodes, pes-port-MatchHud.md 4)
 constexpr int kLetterMargin = 1;  // clear font pixels around a letter: a filtered edge fades out over one
 
-Transform2D T(const pes::afp::Matrix& m) { return Transform2D(m.a, m.b, m.c, m.d, m.tx, m.ty); }
-Color C(const pes::afp::Colour& c) { return Color(c.r, c.g, c.b, c.a); }
-
 Ref<Image> ImageOf(const Sheet& sheet) {
   PackedByteArray bytes;
   bytes.resize(int64_t(sheet.pixels.size()));
@@ -29,17 +27,6 @@ Ref<Image> ImageOf(const Sheet& sheet) {
   if (image->is_compressed()) image->decompress();
   return image;
 }
-
-// The entry for the clip path[at]: under its own name, or as "outer/name" with a clip it lies in.
-template <class V>
-const V* Entry(const std::map<std::string, V>& entries, const std::vector<const std::string*>& path, size_t at) {
-  if (entries.empty()) return nullptr;
-  if (const auto found = entries.find(*path[at]); found != entries.end()) return &found->second;
-  for (size_t outer = 0; outer < at; ++outer)
-    if (const auto found = entries.find(*path[outer] + "/" + *path[at]); found != entries.end()) return &found->second;
-  return nullptr;
-}
-std::string KeyOf(const String& in, const String& clip) { return in.is_empty() ? FromGd(clip) : FromGd(in) + "/" + FromGd(clip); }
 
 }  // namespace
 

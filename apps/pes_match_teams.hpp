@@ -43,6 +43,11 @@ bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& s
 
 // The install's teams, "NUMBER<tab>NAME" a line.
 void ListTeams();
+// For the menus before a match, a line each, its words between tabs:
+//   team NUMBER NAME KITS STADIUM    the install's teams; KITS "NUMBER:RRGGBB:RRGGBB,...", the men's; STADIUM their own one's number, 65535 for none
+//   stadium NUMBER RAIN SNOW         whether it may rain or snow there, 0 or 1
+//   setting NAME VALUE               what the settings above were left at
+void ListForMenus();
 
 // The owner of the match has taken the old one down and waits for the command to begin another.
 bool NoMatchStands();
