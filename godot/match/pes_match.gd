@@ -34,9 +34,9 @@ const GLASS_LAYER := -1
 const CURTAIN_LAYER := 80  # above PES's HUD, below our own lists
 const COACH_LOG := "user://coach_orders.txt"
 # A picture takes in at most this many of PES's frames: enough for real time down to 27 pictures a second. Behind that, or when PES has
-# not finished its next frame, the match runs late: the picture holds the last frame, and nothing is waited for or caught up.
+# not finished its next frame, the match runs late: the picture holds the last frame, and nothing is waited for or caught up. A film
+# (--write-movie) is not watched as it is made: there each picture waits for its frames, and the same match makes the same film.
 const MAX_STEPS_PER_PICTURE := 2
-const NO_TASK := -1
 
 var args := {}
 var library: PesLibrary
@@ -56,12 +56,11 @@ var _stadium_for: Array = []  # what they were built from: _surroundings()
 var _scene_objects := preload("res://match/pes_scene_objects.gd").new()
 var _own_faces: Array[int] = []  # PES's own players, looked up when first needed
 var _dressed: Array[Array] = []  # what each man was built from: _dress()
-var _tailoring := NO_TASK  # the threads that build the men of _orders
-var _orders: Array[Dictionary] = []
 var _hud: PesMatchHud
 var _hud_added := false
 var _menu: Object  # PES's menus before a match; null when they cannot be shown
 var _in_menu := false  # PES's match stands still meanwhile
+var _filming := OS.has_feature("movie")
 var _curtain := CanvasLayer.new()  # black until the first match stands
 var _loading := false  # PES loads the ordered match and sends no pictures; the scene does not wait for one
 var _old_gone := true  # the match before it has left PES's frames
@@ -72,6 +71,8 @@ const WIPE_FILM_FPS := 60.0
 const WIPE_COVERS_FROM := 6  # the film's picture from which the kept one goes: *(*0x1437F5CF8 + 0x10) + 0x24
 const WIPE_GOES_S := 0.5  # what a replay asks for (0x1420B2B70); ponytail: the kick-off asks for 1.0, and the frame does not say
 var _kept: TextureRect  # the picture PES keeps on the screen while it changes the scene
+var _kept_copy := Texture2DRD.new()
+var _kept_size := Vector3.ZERO
 var _kept_amount := 0.0
 var _wipe: TextureRect
 var _wipe_film: PesMovie
@@ -183,8 +184,6 @@ func _run_match(on: bool) -> void:
 	_sound.pause(not on)
 
 func _open_menu() -> void:
-	if _tailoring != NO_TASK:  # the menus' men take looks of their own into the library
-		_take_men()
 	_run_match(false)
 	_menu.open(_team(0), _team(SIDE), not pes_match.over())
 
@@ -267,12 +266,9 @@ func _start_match() -> bool:
 func _process(delta: float) -> void:
 	if pes_match == null or _in_menu:
 		return
-	_accumulator = minf(_accumulator + delta, MAX_STEPS_PER_PICTURE * TICK_S)
-	if _curtain.visible and _tailoring != NO_TASK and range(PLAYERS).all(func(i: int) -> bool: return pes_match.man_id(i) != 0):
-		_accumulator = 0.0  # every man is named: PES's match waits behind the curtain until they stand, and no walk-in is missed
-	while _accumulator >= TICK_S:
-		if not pes_match.frame_waits():
-			_accumulator = TICK_S
+	_accumulator += delta
+	for taken in MAX_STEPS_PER_PICTURE:
+		if _accumulator < TICK_S or not pes_match.frame_waits() and (_loading or not _filming):
 			break
 		if pes_match.step() != OK:
 			if pes_match.frame_number() == 0:
@@ -292,6 +288,7 @@ func _process(delta: float) -> void:
 				_play_next("match %s %s" % [next[1], next[2]])
 		_accumulator -= TICK_S
 		_audience_cues(_sound.logic_frame())
+	_accumulator = minf(_accumulator, TICK_S)  # what is left over is not caught up: the match runs late by it
 	if not _hud_added and pes_match.frame_number() > 0:  # the first frame names the scoreboard's licence
 		_add_hud()
 	if _curtain.visible and not _stadium_for.is_empty() and _men_stand():
@@ -365,7 +362,7 @@ func _show_frame(alpha: float) -> void:
 	for net in _nets.size():
 		pes_match.shape_net(_nets[net], net, alpha)
 	_scene_objects.expect(pes_match.take_opened_cuts())
-	_scene_objects.show_frame(pes_match.scene_objects())
+	_scene_objects.show_frame(pes_match.scene_objects(alpha))
 	for part in _stadium_parts:
 		part.visible = pes_match.stadium_shown()
 	ball.visible = pes_match.stadium_shown() and pes_match.ball_known()
@@ -417,16 +414,34 @@ func _add_kept_picture() -> void:
 		_wipe_film = null
 
 # The 3D picture alone: PES's 2D screens go on over the kept one, so they must not stand in it as well. The scene is still the last frame's
-# and is drawn once more without what lies over it.
+# and is drawn once more without what lies over it. The graphics card copies it: reading it back held the picture up for 40 ms.
 func _keep_picture() -> void:
 	_wipe.visible = false
 	var over := get_children().filter(func(node: Node) -> bool: return node is CanvasLayer and node.visible)
 	for layer: CanvasLayer in over:
 		layer.visible = false
 	RenderingServer.force_draw(false)
-	_kept.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	var device := RenderingServer.get_rendering_device()
+	var view := RenderingServer.texture_get_rd_texture(get_viewport().get_texture().get_rid())
+	var format := device.texture_get_format(view)
+	var size := Vector3(format.width, format.height, 1)
+	if _kept_size != size:
+		_free_kept()
+		format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
+		_kept_copy.texture_rd_rid = device.texture_create(format, RDTextureView.new())
+		_kept_size = size
+	device.texture_copy(view, _kept_copy.texture_rd_rid, Vector3.ZERO, Vector3.ZERO, size, 0, 0, 0, 0)
+	_kept.texture = _kept_copy
 	for layer: CanvasLayer in over:
 		layer.visible = true
+
+func _free_kept() -> void:
+	var rid := _kept_copy.texture_rd_rid
+	if rid.is_valid():
+		_kept.texture = null
+		_kept_copy.texture_rd_rid = RID()
+		RenderingServer.get_rendering_device().free_rid(rid)
+		_kept_size = Vector3.ZERO
 
 func _show_kept_picture(amount: float, alpha: float) -> void:
 	var now_s: float = (pes_match.frame_number() + alpha) * TICK_S
@@ -443,8 +458,6 @@ func _show_kept_picture(amount: float, alpha: float) -> void:
 	_kept.visible = amount > 0.0
 	_kept.modulate.a = amount
 
-# A man's body takes PES's files a tenth of a second and more to build: threads build the ones PES has named, while the picture goes on.
-# Until his stands, the place keeps what it had: nobody before a match, the man before him at a substitution.
 func _build_players() -> void:
 	for i in pes_match.man_count():
 		var place := Node3D.new()
@@ -465,80 +478,56 @@ func _men_stand() -> bool:
 	for i in PLAYERS:
 		if pes_match.man_id(i) == 0 or _dress(i) != _dressed[i]:
 			return false
-	return _tailoring == NO_TASK
+	return true
 
 # Another man took a place (a substitution), or a new match began.
+# ponytail: built in the picture that needs him, 0.15-0.5 s; threads built them without stopping the picture, but hung the quit that
+# came while they ran (branch Smoothness-wip).
 func _dress_men() -> void:
-	if _tailoring != NO_TASK:
-		if not WorkerThreadPool.is_group_task_completed(_tailoring):
-			return
-		_take_men()
-	var orders: Array[Dictionary] = []
 	for i in pes_match.man_count():
 		if pes_match.man_id(i) != 0 and _dress(i) != _dressed[i]:  # 0: PES has nobody there now, as while it sets a new match's men up
-			orders.append(_order_man(i))
-	if orders.is_empty():
-		return
-	_orders = orders
-	_tailoring = WorkerThreadPool.add_group_task(_tailor.bind(orders), orders.size(), -1, true, "PES men")
+			_replace_player(i)
 
-# Kit, looks, number and name as PES's match holds them. The threads read the looks the library takes here: none while they run.
-func _order_man(i: int) -> Dictionary:
-	var order := {"man": i, "dress": _dress(i), "id": pes_match.man_id(i), "body": null}
-	if i >= PLAYERS:
-		order["kit"] = pes_match.official_kit()
-		return order
+func _replace_player(i: int) -> void:
+	var id := pes_match.man_id(i)
+	var body: Node3D = _build_official(i) if i >= PLAYERS else _build_player(i)
+	if body == null:
+		push_error("man %d failed to build" % id)
+		body = Node3D.new()
+	players[i].queue_free()
+	add_child(body)
+	players[i] = body
+	_skeletons[i] = body.get_node_or_null("Skeleton")
+	pes_match.rest_hands(_skeletons[i], i > REFEREE)
+	_dressed[i] = _dress(i)
+
+func _build_official(i: int) -> Node3D:
+	return PesCharacterBuilder.new().build_official(library, pes_match.man_id(i), pes_match.official_kit(), i != REFEREE)
+
+# Kit, looks, number and name as PES's match holds them.
+func _build_player(i: int) -> Node3D:
+	var kit := pes_match.man_kit(i)
+	var id := pes_match.man_id(i)
+	var team := id / TEAM_ID_FACTOR
+	var number := pes_match.man_number(i)
+	var print_name := pes_match.man_name(i)
+	var keeper := pes_match.man_keeper(i)
 	library.set_appearance(pes_match.man_look(i))
-	order.merge({"kit": pes_match.man_kit(i), "number": pes_match.man_number(i), "name": pes_match.man_name(i), "keeper": pes_match.man_keeper(i)})
-	return order
-
-# In a thread.
-func _tailor(n: int, orders: Array[Dictionary]) -> void:
-	var order := orders[n]
-	if order["man"] >= PLAYERS:
-		order["body"] = PesCharacterBuilder.new().build_official(library, order["id"], order["kit"], order["man"] != REFEREE)
-	else:
-		order["body"] = _build_player(order, order["id"])
-
-func _build_player(order: Dictionary, face: int) -> Node3D:
-	return PesCharacterBuilder.new().build_player(library, order["id"] / TEAM_ID_FACTOR, order["kit"], face, order["number"],
-			order["name"], order["keeper"])
-
-# Waits for the threads, if they are still at it: what they ask of the renderer, this thread serves.
-func _take_men() -> void:
-	while not WorkerThreadPool.is_group_task_completed(_tailoring):
-		RenderingServer.force_sync()
-	WorkerThreadPool.wait_for_group_task_completion(_tailoring)
-	_tailoring = NO_TASK
-	for order in _orders:
-		var i: int = order["man"]
-		var body: Node3D = order["body"]
-		if body == null and i < PLAYERS:
-			body = _stand_in(order)
-		if body == null:
-			push_error("man %d failed to build" % order["id"])
-			body = Node3D.new()
-		players[i].queue_free()
-		add_child(body)
-		players[i] = body
-		_skeletons[i] = body.get_node_or_null("Skeleton")
-		pes_match.rest_hands(_skeletons[i], i > REFEREE)
-		_dressed[i] = order["dress"]
-	_orders = []
-
-# ponytail: no face pack, neither his own nor the one his record names: PES makes this face from his edit data (Montage), which has
-# no builder yet (docs/ports/pes-port-ManDetails.md 3); a team mate's stands in for it, else one of PES's own players'.
-func _stand_in(order: Dictionary) -> Node3D:
-	var faces := _faces(str(order["id"] / TEAM_ID_FACTOR))
-	if faces.is_empty():  # nobody in his team has one
-		if _own_faces.is_empty():
-			_own_faces = _faces("").filter(func(id: int) -> bool: return id < FIRST_PACK_FACE)
-		faces = _own_faces
-	return null if faces.is_empty() else _build_player(order, faces[order["man"] % faces.size()])
+	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper)
+	if body == null:
+		# ponytail: no face pack, neither his own nor the one his record names: PES makes this face from his edit data (Montage), which has
+		# no builder yet (docs/ports/pes-port-ManDetails.md 3); a team mate's stands in for it, else one of PES's own players'.
+		var faces := _faces(str(team))
+		if faces.is_empty():  # nobody in his team has one
+			if _own_faces.is_empty():
+				_own_faces = _faces("").filter(func(id: int) -> bool: return id < FIRST_PACK_FACE)
+			faces = _own_faces
+		if not faces.is_empty():
+			body = PesCharacterBuilder.new().build_player(library, team, kit, faces[i % faces.size()], number, print_name, keeper)
+	return body
 
 func _exit_tree() -> void:
-	if _tailoring != NO_TASK:
-		_take_men()
+	_free_kept()
 
 func _set_fixed_camera() -> void:
 	if not args.has("camera-pose"):

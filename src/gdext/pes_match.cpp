@@ -6,7 +6,6 @@
 #include <signal.h>
 #include <spawn.h>
 #include <poll.h>
-#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -84,7 +83,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("debug"), &PesMatch::debug);
   ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
   ClassDB::bind_method(D_METHOD("kept_picture"), &PesMatch::kept_picture);
-  ClassDB::bind_method(D_METHOD("scene_objects"), &PesMatch::scene_objects);
+  ClassDB::bind_method(D_METHOD("scene_objects", "alpha"), &PesMatch::scene_objects);
   ClassDB::bind_method(D_METHOD("stadium_shown"), &PesMatch::stadium_shown);
 }
 
@@ -138,14 +137,11 @@ Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, con
   posix_spawn_file_actions_destroy(&files);
   close(ends[1]), close(orders[1]);
   pipe_ = ends[0], orders_ = orders[0];
-  // Two whole frames fit, so the program works ahead while pictures are drawn: a picture that takes in two steps finds both. Without it, the
-  // program waits mid-frame for the reader. Failing leaves the kernel's 64 KiB, and frame_waits() would never see a whole frame.
+  // Read without waiting, so frame_waits() takes what there is. Room for two whole frames lets the program work ahead while pictures are
+  // drawn; the kernel refuses it to a user whose pipes already hold much (pipe-user-pages-soft), and then the frames come in pieces.
   constexpr int kFramesAhead = 2;
-  if (fcntl(pipe_, F_SETPIPE_SZ, kFramesAhead * int(sizeof(pes::MatchFrame))) < 0) {
-    Stop();
-    UtilityFunctions::push_error("PesMatch: cannot widen the pipe: ", strerror(errno));
-    return ERR_CANT_CREATE;
-  }
+  fcntl(pipe_, F_SETFL, O_NONBLOCK);
+  fcntl(pipe_, F_SETPIPE_SZ, kFramesAhead * int(sizeof(pes::MatchFrame)));
   if (failed) {
     child_ = -1;
     Stop();
@@ -153,26 +149,25 @@ Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, con
     return ERR_CANT_FORK;
   }
   now_ = before_ = {};
+  got_ = 0;
   return OK;
 }
 
 Error PesMatch::step() {
   if (pipe_ < 0) return ERR_UNCONFIGURED;
+  while (!frame_waits()) {
+    pollfd in = {pipe_, POLLIN, 0};
+    poll(&in, 1, -1);
+  }
+  if (got_ < sizeof next_) {
+    Stop();
+    return ERR_FILE_EOF;
+  }
+  got_ = 0;
   before_ = now_;
   posesBefore_ = posesNow_;
   fingersBefore_ = fingersNow_;
-  pes::MatchFrame next;
-  char* p = reinterpret_cast<char*>(&next);
-  for (size_t left = sizeof next; left > 0;) {
-    const ssize_t n = read(pipe_, p, left);
-    if (n < 0 && errno == EINTR) continue;
-    if (n <= 0) {
-      Stop();
-      return ERR_FILE_EOF;
-    }
-    p += n;
-    left -= size_t(n);
-  }
+  const pes::MatchFrame& next = next_;
   if (next.magic != pes::kMatchFrameMagic) {
     UtilityFunctions::push_error("PesMatch: the program writes another frame format; build both together");
     Stop();
@@ -196,12 +191,15 @@ Error PesMatch::step() {
   return OK;
 }
 
-bool PesMatch::frame_waits() const {
+bool PesMatch::frame_waits() {
   if (pipe_ < 0) return false;
-  int ready = 0;
-  if (ioctl(pipe_, FIONREAD, &ready) == 0 && size_t(ready) >= sizeof(pes::MatchFrame)) return true;
-  pollfd in = {pipe_, POLLIN, 0};
-  return poll(&in, 1, 0) == 1 && in.revents & POLLHUP;  // the program has gone: step() tells
+  while (got_ < sizeof next_) {
+    const ssize_t n = read(pipe_, reinterpret_cast<char*>(&next_) + got_, sizeof next_ - got_);
+    if (n > 0) got_ += size_t(n);
+    else if (n < 0 && errno == EAGAIN) return false;
+    else if (n == 0 || errno != EINTR) return true;  // the program has gone: step() tells
+  }
+  return true;
 }
 
 void PesMatch::order(const String& text) {
@@ -406,13 +404,15 @@ Dictionary PesMatch::debug() const {
   return d;
 }
 
-Array PesMatch::scene_objects() const {
+Array PesMatch::scene_objects(double alpha) const {
   Array out;
   for (uint32_t i = 0; i < now_.objects.count; ++i) {
     const pes::MatchObject& o = now_.objects.object[i];
+    const pes::MatchObject* was = i < before_.objects.count ? &before_.objects.object[i] : &o;
+    if (std::strcmp(was->model, o.model) != 0 || V(was->position).distance_squared_to(V(o.position)) >= kJump_m * kJump_m) was = &o;  // a new scene placed it
     Dictionary d;
     d["model"] = String::utf8(o.model);
-    d["transform"] = Transform3D(Basis(Quaternion(o.rotation[0], o.rotation[1], o.rotation[2], o.rotation[3])), V(o.position));
+    d["transform"] = Transform3D(Basis(Q(was->rotation).slerp(Q(o.rotation), real_t(alpha))), V(was->position).lerp(V(o.position), real_t(alpha)));
     out.push_back(d);
   }
   return out;
