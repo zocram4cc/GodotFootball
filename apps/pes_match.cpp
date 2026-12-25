@@ -43,6 +43,7 @@
 
 #include "pes/match_frame.hpp"
 #include "pes/guarded/guarded.hpp"
+#include "pes/pes_replace.hpp"
 #include "pes_match_coach.hpp"
 #include "pes_match_debug.hpp"
 #include "pes_match_drawing.hpp"
@@ -242,12 +243,14 @@ class Heap {
         free[i] = free.back();
         free.pop_back();
         std::memset(reinterpret_cast<void*>(va), 0, size);  // PesHeap::Alloc's contract: a block is zero
+        pes::HeapTaken(va, size);
         return va;
       }
     const uint64_t va = (next_ + kUnit + to - 1) & ~(to - 1);
     if (va + size > PesHeap::kArenaVa + kBytes) Die("the heap is full; bytes asked", size);
     next_ = va + size;
     std::memcpy(reinterpret_cast<void*>(va - kUnit), &size, sizeof size);
+    pes::HeapTaken(va, size);
     return va;
   }
   uint64_t Resize(uint64_t va, uint64_t size) {
@@ -271,6 +274,7 @@ class Heap {
     while (std::fscanf(from, "%llx %llx", &size, &va) == 2) free_[size].push_back(va);
   }
   void Free(uint64_t va) {
+    if (va) pes::HeapGivenBack(va);
     if (Holds(va)) free_[At<uint64_t>(va - kUnit)].push_back(va);
   }
 

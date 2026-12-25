@@ -52,6 +52,9 @@ definition wins at link time. `src/pes/ball_flight` (gravity, drag, spin, bounce
    - in a match: `cmake --build build --target pes_match_check`, then run the scene with
      `--pes-program "$PWD/build/apps/pes_match_check"`; the call counts come when the match is closed.
 
+   "PES also writes" means PES's function changes memory you did not name in `PES_REPLACE`: name it, or your function leaves something out. Memory
+   it takes from the heap and gives back itself does not count.
+
    After a wanted change they differ, of course.
 
 ## Add functions the layer lacks
