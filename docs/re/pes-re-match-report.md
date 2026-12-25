@@ -44,6 +44,8 @@ Proven on two saved matches, one at half-time and one after the end: all 13 numb
   **OPEN:** played from shortly before the half-time whistle, PES passed through the break in four frames, so no page came. The break is `0x141FD08F0` (the owner's state 0x13):
   step 0 starts the scene behind the menu, 1 waits until it is loaded, 2 waits until the owner's `+0x2C` is 1, then 3, 5 and 7 lead on. So the byte was 1 already, or step 2 found
   no scene (`+0x18F40`); which, and since when, is not known (saved states of 23-12 wait). Next: watch that byte from the whistle on.
+  Also open: `continue` writes that byte alone. PES's own word 0x1050037 calls `0x1421763B0` with 2 before it does so (`0x141FBF359`); without that a saved state inside the
+  break stayed in period 2 (that this is why: INF).
 - **After the match:** PES waits in the same place with period 10 (`over`); the menus or the rematch leave it.
 
 Not here, or different:
@@ -54,6 +56,8 @@ Not here, or different:
 - The music's volume acts on PES's category `DefVol_Menu_Music`; the menus play no music yet.
 
 ## 5. The game plan: what PES's screen holds (C); nothing of it is built
+
+Its opening view, field by field: [pes-re-game-plan.md](pes-re-game-plan.md). Pictures and keys: `pes-re-live-captures.md`.
 
 Films: `general/gamePlan.bin` (47; the page is `gmPlanBase`, with `gmPlanMain` and `gmPlanSubMember` in its places) and `general/gamePlanAnime.bin` (the animated pitch beside an
 instruction). Its states, by the names in the code:
