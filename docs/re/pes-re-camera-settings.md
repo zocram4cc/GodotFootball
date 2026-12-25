@@ -111,3 +111,31 @@ Only the plugin + code-path columns are OBS; **every name in the last column is 
 - Tools: `pdis.py` on the disk exe for all branch-sensitive reads; `dec.sh`+`annot.py` for 10 functions (`0x14087ab70/0x14087ac70/0x14087b000/0x14087a930/0x1404437e0/0x1404439a0/0x140443a90/0x140443c10/0x141794410/0x140a4c0f0` + thunks/blobs); exhaustive E8 scans for ctor/wrapper/thunk callers; MSVC RVA-RTTI walk from TD → COL → vtable → `memcmp`.
 - OPEN: (a) writer of `[matchstruct+0x44]` — next: decompile the vtable owner of manager `0x14087a930` (or live-break it); (b) `+0x10/+0x12` meanings + their readers; (c) whether live `+0x04` is 2×f32 or f64 (read the save-value path or the menu writer); (d) exact menu names for 0/1/7–9/`0xC`.
 - Scratch: the <YourName> scratch dir (`notes.txt` + VAs above). No builds, no tests (per task). `docs/re` untouched.
+
+## 7. From the menu's kind to the camera (25-12-26, read in the image; tried in a running match)
+
+The menu counts its kinds 0 to 13 (names `0x140EA0820`, order in the list `0x1425B2B18`); the record counts them otherwise. `0x141FC07F0` turns the first into the
+second, `0x140A74C60` the second into the mode of section 6, so the names there are no longer inferred. Zoom, height and angle are steps of 0 to 10, fixed for some
+kinds (`0x1404D5CF0`, `0x1404D5D60`, `0x1404D5F40`), else the player's.
+
+| menu | name | record | mode | zoom, height, angle |
+|---|---|---|---|---|
+| 0 | Mid Range | 6 | 1 | 9, 7, 0 |
+| 1 | Long | 7 | 1 | 5, 7, 0 |
+| 2 | Wide | 0 | 1 | 1, 7, 0 |
+| 3 | Pitch Side | 2 | 1 | 2, 2, 0 |
+| 4 | Custom | 9 | 1 | own |
+| 5 | Dynamic Wide | 10 | 5 | 2, 2, 0 |
+| 6 | Dynamic Wide Custom | 11 | 5 | own |
+| 7 | Live Broadcast | 5 | 3 | own |
+| 8 | Fan View | 8 | 4 | own |
+| 9 | Vertical | 3 | 7 | own |
+| 10 | Player | 4 | 8 | own |
+| 11 | Blimp | 1 | 2 | own |
+| 12 | Stadium | 12 | 6 | 2, 3, 6 |
+| 13 | Stadium (Custom) | 13 | 6 | own |
+
+"Own" is what the functions fall through to: the first three steps of the 14 bytes the menu keeps for each way of playing. The live record begins with kind, a
+switch, zoom, height, angle (a byte each; section 1's "pair of floats" is wrong). `0x140447B50` (a match is loaded) and `0x141FB8AF0` (the menu is left) write what
+the camera is made by: mode at `+0x44`, `1 - zoom / 10` at `+0x48`, `height / 10` at `+0x4C`, `angle / 10` at `+0x50`; `0x14087AB70` makes a new camera when the
+mode changes. `apps/pes_match_camera.cpp` does the same for the order `camera`.
