@@ -194,7 +194,7 @@ running match and the sheet had it afterwards. "Record" is counted from the side
 | captain | byte `+0x215` | `0x1408C5C50`: 0 to 39, or 255 | `+0x1438` | 12 functions, among them `0x1405346E0` (how fast a mark is handed on), `0x141F52AD0` (the armband) | SEEN |
 | six takers | `+0x20C` to `+0x211` | the menu's is `0x1408E3040`: who is named short taker and holds "second", or the other way round, makes room there for the best of the others | `+0x143C + 4 kind` | free kick `0x1404A8AD0`, corner `0x1404A8620`, penalty `0x1404A90D0` | SEEN |
 | three who join the attack | `+0x212` to `+0x214` | `0x1408C5CB0` | `+0x1454 + 4 i` | `0x14051B8B0`, `0x1405F63C0`, `0x1405FC860`, `0x140A63220` | SEEN |
-| marks, per preset | preset `+0x91`: eleven places of the opponent, by own place | `0x1408C5D10`; an opponent on the bench is left out | `+0x844 + 4 (11 preset + man)` | the marking: `0x14052E310`, `0x14052EAB0`, `0x1405027A0` and more | SEEN |
+| marks, per preset | preset `+0x91`: eleven places of the opponent, by own place | `0x1408EE630`: three at most on one opponent, a fourth takes the last one's mark away | `+0x844 + 4 (11 preset + man)` | the marking: `0x14052E310`, `0x14052EAB0`, `0x1405027A0` and more | SEEN |
 | fluid formation, per preset | preset `+0x9C` | `0x1408C5EF0` | `+0x1469 + preset` | the team's shape: `0x1405CD0F0`, `0x1405CE930` and more | SEEN |
 | positions | preset `+0x21 phase`, eleven bytes | `0x1408C5E90`, and the limits of section 3 | `+0x8C8 + 4 (3 (11 preset + man) + phase)` | a copy at `+0x28`, see below | SEEN |
 | places | preset `+0x0B + 0x21 phase`, eleven pairs depth, width | `0x1408C5D50` | `+0x1B4`, `+0x268`, u16 each, `+ 2 (3 (10 preset + place - 1) + phase)`; none for the keeper | the same | SEEN |
@@ -206,7 +206,7 @@ running match and the sheet had it afterwards. "Record" is counted from the side
 
 - **Men and places are two things.** In the record a formation's places name their men (`+0x1E4`, by number in the squad). In the sheet positions and marks go by the man's
   place in the squad, depth and width by the place in the formation, and `+0x147C` (a byte a man) joins the two. After a swap they differ. A mark is kept by the places of both
-  men, so it stays with the place when two men swap (C: `0x141FC1590`); whether PES's page moves it along is OPEN.
+  men, so it stays with the place when two men swap (C: `0x141FC1590`, and the page's swap `0x1408EC600` leaves the marks alone; it only finds a new captain or taker for one who has left the eleven).
 - **While a change of men waits**, or the keeper is another one, PES does not carry the new positions over into the copy the match plays by (`0x141FCF130`; the carrying is
   `0x1408C5920`): they count with the change. Seen: with a change waiting the copy stayed as it was. The board shows the plan as set.
 - **Which corner taker and which switch is which** is settled by the page's rows (PES's own pictures): Captain, Long FK Taker, Short FK Taker, FK Taker 2, Left CK Taker,
@@ -275,4 +275,6 @@ men, places, takers, captain and presets were those of the running match. No con
 
 Fields: `src/pes/match_frame.hpp`. `kNotKnown` or a rating of 0: draw nothing there.
 
-**OPEN:** what the pages themselves refuse (a keeper as corner taker); saving and loading a plan (Data Management).
+Captain, takers and joiners have to be on the pitch: PES's pages offer no others.
+
+**OPEN:** saving and loading a plan (Data Management).
