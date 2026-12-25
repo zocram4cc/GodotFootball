@@ -831,9 +831,7 @@ PesDispatch Known(uint64_t va) {
   if (const auto stand_in = PesStandIn ? PesStandIn(va) : nullptr) return {stand_in};
 #endif
   if (const auto math = NetMath(va)) return {math};
-#ifdef PES_EMULATE
   if (const auto light = LightService(va)) return {light};
-#endif
   if (va == kModeController) return {ModeController};
   if (va == kSound && !g_listens) return {Sound};
   for (uint64_t skipped : kSkippedListeners)
@@ -1362,6 +1360,16 @@ void ReadReplayMan(uint64_t man, pes::MatchMan& out) {
   ReadBones(bones, out);
 }
 
+// The scene's player keeps a byte per kind of timing record, 1 while one of that kind runs (0x141F401B0); kinds 1 to 7 are the props the
+// referee holds.
+constexpr uint64_t kTimingRuns = 0xA80;
+constexpr int kFirstProp = 1, kRefereeProps = 7;
+uint32_t ReadRefereeProps(uint64_t player) {
+  uint32_t held = 0;
+  for (int i = 0; player && i < kRefereeProps; ++i) held |= uint32_t(At<uint8_t>(player + kTimingRuns + kFirstProp + i)) << i;
+  return held;
+}
+
 bool Shown(uint64_t human) {
   const uint64_t model = human ? At<uint64_t>(human + kHumanModel) : 0;
   return model && At<uint8_t>(model + kModelShown);
@@ -1406,6 +1414,7 @@ void ReadScene(pes::MatchFrame& frame) {
   const uint64_t main = scene ? At<uint64_t>(scene + kSceneMain) : 0;
   ReadObjects(main, frame);
   ReadNets(frame.nets);
+  frame.referee_props = ReadRefereeProps(main);
   if (!main) return;
   bool taken[pes::kMatchMen] = {};
   for (const bool of_the_match : {true, false})
@@ -1570,6 +1579,7 @@ int main(int argc, char** argv) {
   std::optional<uint64_t> seed;
   bool one_match = false;
   bool teams_only = false, for_menus = false;
+  const char* light_file = nullptr;  // only work out the light of --stadium, for --night, --weather and --season, into this file
   MatchSettings settings;
   for (int i = 1; i < argc; ++i) {
     const std::string_view option = argv[i];
@@ -1579,6 +1589,12 @@ int main(int argc, char** argv) {
     }
     if (option == "--teams" || option == "--menu") {
       (option == "--teams" ? teams_only : for_menus) = true, plain = std::min(plain, i);
+      continue;
+    }
+    if (option == "--stadium-light") {
+      plain = std::min(plain, i);
+      if (++i == argc) break;
+      light_file = argv[i];
       continue;
     }
     std::optional<uint32_t>* const setting = option.starts_with("--") ? Setting(settings, option.substr(2)) : nullptr;
@@ -1608,6 +1624,10 @@ int main(int argc, char** argv) {
   // Windows' page of shared data: PES takes the time out of it to scramble numbers (0x140A3B640). In a state without it the time is 0.
   constexpr uint64_t kSharedData = 0x7FFE0000, kSharedDataBytes = 0x1000;
   mmap(reinterpret_cast<void*>(kSharedData), kSharedDataBytes, PROT_READ, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+  // The library that works out a stadium's light looks at its start for GEO_DISABLE_FMA4 in the environment (0x140225CF0). Set: the layer does not hold
+  // the instructions of AMD's FMA4.
+  constexpr uint64_t kNoFma4 = 0x143AB3170;
+  *reinterpret_cast<uint8_t*>(kNoFma4) = 1;
   g_heap.Reserve();
   for (const Range& r : g_over)
     if (mmap(reinterpret_cast<void*>(r.va), r.size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED | MAP_NORESERVE, g_mem, r.at) == MAP_FAILED)
@@ -1681,7 +1701,7 @@ int main(int argc, char** argv) {
   Call frame = g_frame ? whole_frame : Call{kGraphRun, graph, g_start.gpr[RDX]};  // the capture was taken inside a frame, a saved state after one
   bool teams_wait = home != 0;
   bool leaving = false, skip = false, left = false;
-  if (!teams_wait && NoMatchStands()) Die("no match runs in this state: name two teams with --home and --away");
+  if (!light_file && (!teams_wait && NoMatchStands())) Die("no match runs in this state: name two teams with --home and --away");
   if (teams_wait) SeedProgram();
   if (teams_wait && !NoMatchStands()) g_answers.push_back(kLeaveMatch);
   for (++g_frame;; ++g_frame) {
@@ -1717,17 +1737,13 @@ int main(int argc, char** argv) {
     ReadFiles();
     const uint32_t alone = 0;
     std::memcpy(reinterpret_cast<void*>(graph + kGraphWorkers), &alone, sizeof alone);  // one frame's setting: the graph takes it and leaves "all"
-#ifdef PES_EMULATE
-    if (const char* dir = std::getenv("PES_LIGHT")) {
-      CallPes(0x1416F0750, {});
+    if (light_file) {
       pes::PesVfs vfs;
       std::string error;
-      if (!vfs.Mount(argv[3], &error)) Die(error.c_str());
-      const char* stadium = std::getenv("PES_LIGHT_STADIUM");
-      SolveLight(g_state, dir, DayOf(vfs, stadium ? std::atoi(stadium) : 29));
+      const StadiumLightWish wish{int(settings.stadium.value_or(0)), int(settings.season.value_or(0)), settings.night.value_or(0) != 0, settings.weather.value_or(0) != 0};
+      if (!vfs.Mount(argv[3], &error) || !SolveStadiumLight(g_state, vfs, wish, light_file, &error)) Die(error.c_str());
       return 0;
     }
-#endif
     RunFrame(frame);
     frame = whole_frame;
     StepNets(g_state, kDrawStep_s);

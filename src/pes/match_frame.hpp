@@ -204,6 +204,8 @@ struct MatchFrame {
   MatchNets nets;
   MatchCuts cuts;
   MatchCues cues;
+  // What the referee holds, a bit each: yellow and red card, yellow and red note, pen, whistle in his mouth, whistle in his hand.
+  uint32_t referee_props = 0;
 };
 // "PMF3" and the frame's size: a program and an extension built from different headers do not understand each other.
 inline constexpr uint32_t kMatchFrameMagic = 0x33464D50 ^ uint32_t(sizeof(MatchFrame));

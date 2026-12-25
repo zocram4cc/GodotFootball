@@ -35,6 +35,11 @@ NOT_COMPARED = re.compile(r"^(j\w+|call|ret|loop\w*|int3|int|hlt|rdtscp?|ud2|sys
                           r"ins\w*|iretd?|retf\w*|wait|f\w+)$")
 # Forms no listed function has (CPUID, STMXCSR, LDMXCSR).
 EXTRA_VAS = ["0x14016C140", "0x1422D2470", "0x1422D272C"]
+# Forms left as a stop on purpose: (mnemonic, number of operands): why. A stop is __builtin_trap, never a wrong value.
+LEFT_AS_STOPS = {
+    ("vfmaddps", 4): "AMD's FMA4, which hardly any CPU runs, this one not either: nothing to compare with. Only 0x14237F570, in the solver of a stadium's light, holds it,"
+                     " and pes_match sets the library's own switch against it (GEO_DISABLE_FMA4, the byte 0x143AB3170), so its SSE code runs",
+}
 SHIFTS = ("shl", "shr", "sar", "rol", "ror", "rcl", "rcr", "shld", "shrd", "sal")
 FLAGS = ("OF", "SF", "ZF", "CF", "PF")
 
@@ -190,11 +195,15 @@ def main():
     samples, counts = group(args.image, cached_scan(args.image, layer_vas() + EXTRA_VAS, args.out_dir))
     img = xlate.Image(args.image)
     skipped, missing, codes, table = collections.Counter(), {}, [], []
+    stops = collections.Counter()
     for form in sorted(samples, key=lambda f: (f[0], f[1])):
         if NOT_COMPARED.match(form[0].split()[-1]):
             skipped[form[0]] += counts[form]
             continue
         if args.only and form[0] not in args.only:
+            continue
+        if (form[0], len(form[1])) in LEFT_AS_STOPS:
+            stops[form[0], len(form[1])] += counts[form]
             continue
         for _, (va, ins) in sorted(samples[form].items(), key=lambda x: repr(x[0]))[:args.samples]:
             try:
@@ -217,6 +226,8 @@ def main():
         print(ran.stderr[-2000:], file=sys.stderr)
     print("forms: %d in %d in-scope instructions; %d encodings compared; not implemented: %d; control flow and system, not compared: %s"
           % (len(samples), sum(counts.values()), len(table), len(missing), ", ".join("%s %d" % x for x in skipped.most_common(40))))
+    for key, n in stops.items():
+        print("left as a stop: %s with %d operands, %d uses: %s" % (*key, n, LEFT_AS_STOPS[key]))
     for (m, kinds), (n, where) in sorted(missing.items(), key=lambda x: -x[1][0]):
         print("NOT IMPLEMENTED %s %s: %d uses, e.g. %s" % (m, ",".join(kinds), n, where))
     return 1 if ran.returncode or missing else 0

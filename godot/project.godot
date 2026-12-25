@@ -20,6 +20,8 @@ window/size/viewport_height=1080
 [rendering]
 
 renderer/rendering_method="forward_plus"
+; PES smooths its finished frame (pes-port-HandsAndHair.md 5): FXAA.
+anti_aliasing/quality/screen_space_aa=1
 ; The rig's sun lux and floodlight lumens need physical units (§7.2).
 lights_and_shadows/use_physical_light_units=true
 

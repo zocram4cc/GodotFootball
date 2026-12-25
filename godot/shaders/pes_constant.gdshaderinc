@@ -8,9 +8,6 @@ uniform sampler2D Base_Tex_SRGB : filter_linear_mipmap_anisotropic;
 uniform sampler2D Base_Tex_LIN : filter_linear_mipmap_anisotropic;  // fox3DFW_Constant_NDR: used as it is, not decoded
 uniform bool has_Base_Tex_LIN = false;
 uniform bool two_sided = false;  // the mesh's flag (pes::FmdlMesh::TWO_SIDED)
-uniform bool alpha_tested = false;
-// ponytail: PES's alpha-test threshold is unresolved (pes-re-shaders.md 8); 0.5 as pes_blin.
-const float ALPHA_TEST = 0.5;
 
 void fragment() {
 	if (!two_sided && !FRONT_FACING) {
@@ -19,11 +16,9 @@ void fragment() {
 	vec4 base = has_Base_Tex_LIN ? texture(Base_Tex_LIN, UV) : texture(Base_Tex_SRGB, UV);
 	ALBEDO = (has_Base_Tex_LIN ? base.rgb : srgb_to_linear(base.rgb)) / pes_exposure;
 #ifdef CONSTANT_BLEND
-	ALPHA = base.a;
-#else
-	if (alpha_tested) {
-		ALPHA = base.a;
-		ALPHA_SCISSOR_THRESHOLD = ALPHA_TEST;
+	if (base.a <= 0.0) {
+		discard;
 	}
+	ALPHA = base.a;
 #endif
 }
