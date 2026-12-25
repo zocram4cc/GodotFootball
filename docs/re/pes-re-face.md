@@ -139,7 +139,7 @@ Killed hypotheses:
 6. Scale the eyeballs by `scale` about `skf_eye_l/r`. **INF (medium):** `EyeConstraint` applies it. Not traced further.
 
    The eye and eyelid angles only matter for eye/blink animation.
-7. Use mesh LOD 0. Skip the antiblur/outline duplicates (4cc), as in GodotFootball `pack_rules`.
+7. Use mesh LOD 0. Draw the packs' "antiblur" and "outline" parts too: `fox3DDF_Blin_Fuzzblock` has `fox3DDF_Blin`'s pixel shader to the byte, and some parts exist only with it.
 
 ---
 
