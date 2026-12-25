@@ -1716,7 +1716,11 @@ int main(int argc, char** argv) {
 #ifdef PES_EMULATE
     if (const char* dir = std::getenv("PES_LIGHT")) {
       CallPes(0x1416F0750, {});
-      SolveLight(g_state, dir);
+      pes::PesVfs vfs;
+      std::string error;
+      if (!vfs.Mount(argv[3], &error)) Die(error.c_str());
+      const char* stadium = std::getenv("PES_LIGHT_STADIUM");
+      SolveLight(g_state, dir, DayOf(vfs, stadium ? std::atoi(stadium) : 29));
       return 0;
     }
 #endif
