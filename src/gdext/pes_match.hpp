@@ -66,7 +66,7 @@ class PesMatch : public RefCounted {
   Array popups() const;    // pes::MatchPopups: a dictionary for each screen that is up
   // An order of a side's coach (apps/pes_match_coach.hpp says which there are), for the next frame the program runs: some frames after the shown one.
   void order(const String& text);
-  bool frame_waits() const;  // step() would not have to wait for the program: a whole frame is here, or the program has gone
+  bool frame_waits();  // takes in what the program has written; true when step() would not wait: a whole frame is here, or the program has gone
   // pes::MatchCoach of both sides: "men" (shirt, name, position, stamina, may_play), "changes_left", "plan", "waiting" (pairs of places), "instructions",
   // "instructions_on", "sliders", "styles".
   Array coach() const;
@@ -76,7 +76,7 @@ class PesMatch : public RefCounted {
   // How much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not.
   double kept_picture() const { return now_.camera.kept; }
   bool stadium_shown() const { return !now_.objects.no_stadium; }
-  Array scene_objects() const;  // of {model: PES's path, transform}: the rigid objects of the scene PES plays
+  Array scene_objects(double alpha) const;  // of {model: PES's path, transform}: the rigid objects of the scene PES plays
   // The side (0 home, 1 away) that PES's referee gave a goal on this logic frame, else -1.
   const pes::MatchFrame& frame() const { return now_; }  // for the native readers of the frame (PesAudio)
 
@@ -96,6 +96,8 @@ class PesMatch : public RefCounted {
   int pipe_ = -1;    // the frames, from the program
   int orders_ = -1;  // to its standard input
   pes::MatchFrame before_, now_;
+  pes::MatchFrame next_;  // the one coming in; its first got_ bytes are here
+  size_t got_ = 0;
   PackedStringArray cuts_;
   std::vector<pes::MatchCue> soundCues_;
   uint64_t net_still_[pes::kMatchNets] = {};  // the mesh that has the places the net came to rest in
