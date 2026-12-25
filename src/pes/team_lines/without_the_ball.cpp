@@ -184,7 +184,8 @@ class WithoutTheBall {
       percent = PartOfTheWay(percent, kBlockPercent, Caution());
     }
     const float free_kick = LongFreeKick();
-    percent = percent + free_kick * kFreeKickPercent - (1 - free_kick) * Fall(now_.ball.x, {kBallInBox_m - pitch_.box, kBallInHalf_m}) * tuning_.midfield_drops_behind_ball;
+    const float ball_behind = Fall(now_.ball.x, {kBallInBox_m - pitch_.box, kBallInHalf_m});
+    percent = percent + free_kick * kFreeKickPercent - (1 - free_kick) * ball_behind * tuning_.midfield_drops_behind_ball;
     constexpr float kAll = 100;
     if (!coach_.swarms_the_box) percent = percent > kAll ? kAll : std::max(tuning_.midfield_percent - tuning_.midfield_drops_behind_ball, percent);
     if (AgainstLongGoalKick()) percent = std::min(percent, kGoalKickPercent);

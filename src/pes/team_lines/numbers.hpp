@@ -107,7 +107,7 @@ inline constexpr float kCautiousDropFull_m = 2, kCautiousDropNone_m = 8;  // the
 inline constexpr float kFluidDepthNone_m = 5, kFluidDepthFull_m = 12, kFluidPercent = 10, kFluidRearDrops = 0.65f;  // by the drawn depth of the midfield
 inline constexpr float kBackLineDepth_m = 3, kBackLineReachPercent = 50;  // front of the back line: 3 m up, at most half the way to the midfield
 inline constexpr float kWideNone_m = 10, kWideFull_m = 22, kWideRearDrops = 0.06f;  // the ball so far from the middle: the midfield's rear drops
-inline constexpr float kRearDropsNear_m = 20, kRearDropsFar_m = 40;  // by midfield_rear_drops, the ball ahead of the own offside line
+inline constexpr float kRearDropsFar_m = 40;             // midfield_rear_drops ends with the ball so far ahead of the own offside line; in full up to kNearOffsideLine_m
 inline constexpr float kGapWhenSwarming_m = 2, kGapGoalKick_m = 5;   // instead of gap_to_midfield
 inline constexpr float kTrapGap_m = 6;                   // INF: with the offside trap sprung
 

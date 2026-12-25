@@ -80,7 +80,8 @@ void DistanceOfTheHelper(PesState& s) {
 class Judging {
  public:
   Judging(PesState& s, uint64_t manager, const Shape& shape, uint64_t copy, uint32_t man, uint32_t cell_x, uint32_t cell_z)
-      : s_(s), manager_(manager), shape_(shape), copy_(copy), man_(man), place_(PlaceOf(man)), carrier_(At<uint32_t>(manager + kCarrier)), cell_x_(cell_x), cell_z_(cell_z) {}
+      : s_(s), manager_(manager), shape_(shape), copy_(copy), man_(man), place_(PlaceOf(man)), carrier_(At<uint32_t>(manager + kCarrier)),
+        cell_x_(cell_x), cell_z_(cell_z) {}
 
   float Cost(bool counts_all) {
     const Vec3 carrier_at = SoonAt(carrier_), man_at = SoonAt(man_);

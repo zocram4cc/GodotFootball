@@ -42,7 +42,10 @@ Tuning TuningOf(const Shape& shape) {
 }
 
 Pitch PitchOf(const Shape& shape) {
-  return {.box = shape.OfPitch(kPitchBox), .goal_area_side = shape.OfPitch(kPitchGoalAreaAcross), .box_side = shape.OfPitch(kPitchBoxAcross), .touch_line = shape.OfPitch(kPitchTouchLine)};
+  return {.box = shape.OfPitch(kPitchBox),
+          .goal_area_side = shape.OfPitch(kPitchGoalAreaAcross),
+          .box_side = shape.OfPitch(kPitchBoxAcross),
+          .touch_line = shape.OfPitch(kPitchTouchLine)};
 }
 
 Team TeamOf(PesState& s, const Shape& shape) {
@@ -92,7 +95,11 @@ void WidthAsDrawn(PesState& s) {
   const float wider = WiderByCompactness(shape.Setting(kCompactness), TuningOf(shape));
   for (int i = 0; i < kLines; ++i) {
     const Reach& drawn = shape.drawn->line[i];
-    const AsDrawn line{.half = (drawn.right - drawn.left) * 0.5f, .wider = wider, .with_the_ball = shape.with_the_ball != 0, .ball_x = shape.ball_x, .ball_from_middle = shape.ball_from_middle};
+    const AsDrawn line{.half = (drawn.right - drawn.left) * 0.5f,
+                       .wider = wider,
+                       .with_the_ball = shape.with_the_ball != 0,
+                       .ball_x = shape.ball_x,
+                       .ball_from_middle = shape.ball_from_middle};
     Across across{men.line[i].left, men.line[i].right};
     if (i == kMidfielders) across = MidfieldAsDrawn(line, pitch);
     else if (i == kForwards) across = ForwardsAsDrawn(line, pitch);
