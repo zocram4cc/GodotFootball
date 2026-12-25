@@ -53,6 +53,9 @@ definition wins at link time. `src/pes/ball_flight` (gravity, drag, spin, bounce
    - in a match: `cmake --build build --target pes_match_check`, then run the scene with
      `--pes-program "$PWD/build/apps/pes_match_check"`; the call counts come when the match is closed.
 
+   A function that gives orders (starts a film, sends a message, writes the next step) cannot be run twice on the same match: use
+   `PES_REPLACE_ORDERS`, which compares nothing, and write into the module's README how it was proven.
+
    "PES also writes" means PES's function changes memory you did not name in `PES_REPLACE`: name it, or your function leaves something out. Memory
    it takes from the heap and gives back itself does not count.
 

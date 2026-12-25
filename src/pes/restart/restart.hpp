@@ -3,7 +3,7 @@
 
 namespace pes::restart {
 
-enum class Restart { kNone = 0, kKickOff = 1, kThrowIn = 2, kGoalKick = 3, kCorner = 4, kFreeKick = 5, kPenalty = 6 };  // PES's numbers
+enum class Restart { kNone = 0, kKickOff = 1, kThrowIn = 2, kGoalKick = 3, kCorner = 4, kFreeKick = 5, kPenalty = 6, kPeriodEnd = 7 };  // PES's numbers
 
 struct Spot {
   float x = 0, y = 0, z = 0;  // metres: along the pitch, up, across it; the centre is 0
