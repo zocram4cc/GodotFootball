@@ -49,7 +49,7 @@ class PesHud : public RefCounted {
  protected:
   static void _bind_methods();
 
- private:
+ protected:  // PesMenu draws with them
   struct Loaded {
     pes::afp::Container data;
     std::vector<Ref<Image>> sheets;

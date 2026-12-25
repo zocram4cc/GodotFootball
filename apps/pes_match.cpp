@@ -1,8 +1,8 @@
 // pes_match: PES's own match, run by the translated C++, one pes::MatchFrame per logic frame on the standard output.
 //
-//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --home TEAM --away TEAM] [--seed N]
+//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | --home TEAM --away TEAM] [--seed N]
 //
-// --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
+// --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --menu: the same for the menus before a match (pes_match_teams.hpp). --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
 // PES_ROOT: the game's directory, for the files the match reads while it plays (a goal's scenes). Without it PES waits for them and goes on.
 // STATE_DIR holds the match's memory: native_maps.txt and native_ctx.bin (native_replay.py writes both), mem.bin, and start.txt, whose lines are
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
@@ -1538,11 +1538,12 @@ void OnFault(int sig, siginfo_t* info, void*) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  constexpr int kNoMatch = 3;  // what --teams exits with for such a state
+  constexpr int kNoMatch = 3;  // what --teams and --menu exit with for such a state
   uint32_t home = 0, away = 0;
   int plain = argc;  // the arguments before the first option
   std::optional<uint64_t> seed;
-  bool list = false, one_match = false;
+  bool one_match = false;
+  void (*list)() = nullptr;
   MatchSettings settings;
   for (int i = 1; i < argc; ++i) {
     const std::string_view option = argv[i];
@@ -1550,8 +1551,8 @@ int main(int argc, char** argv) {
       one_match = true, plain = std::min(plain, i);
       continue;
     }
-    if (option == "--teams") {
-      list = true, plain = std::min(plain, i);
+    if (option == "--teams" || option == "--menu") {
+      list = option == "--teams" ? ListTeams : ListForMenus, plain = std::min(plain, i);
       continue;
     }
     std::optional<uint32_t>* const setting = option.starts_with("--") ? Setting(settings, option.substr(2)) : nullptr;
@@ -1563,7 +1564,7 @@ int main(int argc, char** argv) {
     else if (option == "--seed") seed = value;
     else (option == "--home" ? home : away) = uint32_t(value);
   }
-  if ((plain != 3 && plain != 4) || !home != !away) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --home TEAM --away TEAM] [--seed N] [--one-match]\n"
+  if ((plain != 3 && plain != 4) || !home != !away) Die("usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | --home TEAM --away TEAM] [--seed N] [--one-match]\n"
         "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--ball N] [--night 0|1] [--weather 0|1|2] [--season 0|1] [--grass 0|1|2] [--pitch 0|1|2]\n"
         "       [--level N] [--injuries 0|1] [--substitutions N] [--extra-substitutions N] [--home-condition N] [--away-condition N] [--home-kit N] [--away-kit N]");
   if (const int now = personality(0xFFFFFFFF); !(now & ADDR_NO_RANDOMIZE)) {  // a fixed layout: this program never lands on the state's ranges
@@ -1592,7 +1593,7 @@ int main(int argc, char** argv) {
     std::fclose(sounds);
     g_listens = true;
   }
-  if (list) return ListTeams(), NoMatchStands() ? kNoMatch : 0;
+  if (list) return list(), NoMatchStands() ? kNoMatch : 0;
   ReadRuntimeSlots(argv[2]);
   if (plain == 4) {  // a layer without the scenes' functions plays on without their files
     if (__real_lookup(kSceneCameraKey).fn) g_files.Mount(argv[3]);

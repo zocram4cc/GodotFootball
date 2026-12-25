@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 namespace {
 
@@ -29,9 +30,14 @@ constexpr uint64_t kSeason = 0x0C, kGrass = 0x74, kPitch = 0x78;
 // the getters are plain (0x1414C0AB0, 0x1414C1980).
 constexpr uint64_t kSetLevel = 0x1421B29B0, kSetSubstitutions = 0x140E29980, kSetExtraSubstitutions = 0x1414C1D20;
 constexpr uint64_t kBall = 0x36, kInjuries = 0x1D, kCondition = 0x130;  // u16; u8; u32 a side
+// Where those setters leave them, and what the stadium menu's was left at (0x140C4F840; the environment above is made of it).
+constexpr uint64_t kLevel = 0x18, kMinutes = 0x1C, kExtraTime = 0x2C, kShootOut = 0x2F, kSubstitutions = 0x31, kExtraSubstitutions = 0x32;
+constexpr uint64_t kChosenStadium = 0x34, kChosenNight = 0x38, kChosenWeather = 0x3C, kChosenSeason = 0x44, kChosenGrass = 0x48, kChosenPitch = 0x4C;
 // The owner makes the ball's number good in its state 8 (0x141FBA4FD): the default ball's for one the menu left open.
 constexpr uint64_t kOwnerBall = 0x18EB8;
 constexpr uint32_t kNoBall = 0xFFFF;
+constexpr uint64_t kKits = 10;
+constexpr uint64_t kTable = 0xADF4BC, kCount = 0xD0BCEC, kName = 4;  // of the install: the teams 0x1414BCA80 searches
 
 template <class T>
 T At(uint64_t va) {
@@ -51,7 +57,7 @@ void Put(uint64_t va, uint32_t v) { PutAs<uint32_t>(va, v); }
 // A kit of the team's by number, or its first.
 uint64_t Kit(uint64_t teams, uint64_t side, uint64_t key, uint32_t number) {
   const uint64_t entries = teams + kTeam + kTeamStride * side + kKitColours;
-  for (uint64_t i = 0; i < 10; ++i)
+  for (uint64_t i = 0; i < kKits; ++i)
     if (At<uint8_t>(entries + 8 * i) == number << 4 && !(At<uint8_t>(entries + 8 * i + 1) & 1)) return key | number;
   return key;
 }
@@ -75,11 +81,39 @@ void ReadSurroundings(pes::MatchFrame& frame) {
   frame.night = At<uint32_t>(environment + kNight), frame.weather = At<uint32_t>(environment + kWeather), frame.season = At<uint32_t>(environment + kSeason);
 }
 
-void ListTeams() {  // the table 0x1414BCA80 searches
-  constexpr uint64_t kTable = 0xADF4BC, kCount = 0xD0BCEC, kStride = 0x690, kName = 4;
+void ListTeams() {
   const uint64_t install = At<uint64_t>(At<uint64_t>(kDatabaseSlot) + kInstall);
-  for (uint64_t i = 0, record = install + kTable; i < At<uint32_t>(install + kCount); ++i, record += kStride)
+  for (uint64_t i = 0, record = install + kTable; i < At<uint32_t>(install + kCount); ++i, record += kTeamStride)
     std::printf("%u\t%s\n", At<uint32_t>(record) >> kTeamShift, reinterpret_cast<const char*>(record + kName));
+}
+
+void ListForMenus() {
+  constexpr uint64_t kOwnStadium = 0x294, kStadiumNumber = 4;
+  constexpr uint64_t kStadiums = 0x18378A0, kStadiumCount = 0x183AB68, kStadiumStride = 0xC8;           // the stadiums 0x1414BB3C0 searches
+  constexpr uint64_t kRain = 0xC1, kSnow = 0xC2;                                                        // 0x14151D8C0, 0x14151D900
+  const uint64_t database = At<uint64_t>(kDatabaseSlot), install = At<uint64_t>(database + kInstall), teams = At<uint64_t>(database + kMatchData) + kTeams;
+  for (uint64_t i = 0, record = install + kTable; i < At<uint32_t>(install + kCount); ++i, record += kTeamStride) {
+    std::printf("team\t%u\t%s\t", At<uint32_t>(record) >> kTeamShift, reinterpret_cast<const char*>(record + kName));
+    const char* between = "";
+    for (uint64_t k = 0; k < kKits; ++k) {
+      const uint64_t kit = record + kKitColours + 8 * k;
+      if (At<uint8_t>(kit) & 0xF || At<uint8_t>(kit + 1) & 1) continue;  // an empty entry, or the keeper's
+      std::printf("%s%u", between, At<uint8_t>(kit) >> 4);
+      for (uint64_t colour = kit + 2; colour < kit + 8; colour += 3) std::printf(":%02x%02x%02x", At<uint8_t>(colour), At<uint8_t>(colour + 1), At<uint8_t>(colour + 2));
+      between = ",";
+    }
+    std::printf("\t%u\n", At<uint16_t>(record + kOwnStadium));
+  }
+  for (uint64_t i = 0, record = install + kStadiums; i < At<uint32_t>(install + kStadiumCount); ++i, record += kStadiumStride)
+    std::printf("stadium\t%u\t%d\t%d\n", At<uint16_t>(record + kStadiumNumber), At<uint8_t>(record + kRain) != 0, At<uint8_t>(record + kSnow) != 0);
+  const std::pair<const char*, uint32_t> left_at[] = {
+      {"level", At<uint32_t>(teams + kLevel)}, {"minutes", At<uint8_t>(teams + kMinutes)}, {"injuries", At<uint8_t>(teams + kInjuries)},
+      {"extra-time", At<uint8_t>(teams + kExtraTime)}, {"shoot-out", At<uint8_t>(teams + kShootOut)}, {"substitutions", At<uint8_t>(teams + kSubstitutions)},
+      {"extra-substitutions", At<uint8_t>(teams + kExtraSubstitutions)}, {"home-condition", At<uint32_t>(teams + kCondition)},
+      {"away-condition", At<uint32_t>(teams + kCondition + 4)}, {"stadium", At<uint16_t>(teams + kChosenStadium)}, {"ball", At<uint16_t>(teams + kBall)},
+      {"night", At<uint32_t>(teams + kChosenNight)}, {"weather", At<uint32_t>(teams + kChosenWeather)}, {"season", At<uint32_t>(teams + kChosenSeason)},
+      {"grass", At<uint32_t>(teams + kChosenGrass)}, {"pitch", At<uint32_t>(teams + kChosenPitch)}};
+  for (const auto& [name, value] : left_at) std::printf("setting\t%s\t%u\n", name, value);
 }
 
 bool NoMatchStands() {
