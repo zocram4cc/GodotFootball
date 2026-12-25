@@ -60,4 +60,4 @@ void AnswerPressure(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS_FLOAT(140723320, AnswerPressure)
+PES_REPLACE_ANSWERS_A_FLOAT(140723320, AnswerPressure)
