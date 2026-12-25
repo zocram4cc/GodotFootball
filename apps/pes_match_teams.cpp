@@ -1,8 +1,14 @@
 #include "pes_match_teams.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <numeric>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -23,6 +29,20 @@ constexpr uint64_t kSetMinutes = 0x1414C1D00, kSetExtraTime = 0x140A59F80, kSetS
 // The match's environment, a part of the teams' record; the owner copies it in its state 6 (0x1414C07B0). Stadium, night and rain in this order go
 // into the names of the stadium's files (0x141ED2F60).
 constexpr uint64_t kEnvironment = 0x70, kStadium = 0x00, kNight = 0x04, kWeather = 0x08;
+// Its season, grass and pitch, as PES's stadium menu leaves them there (0x140C4F0F0).
+constexpr uint64_t kSeason = 0x0C, kGrass = 0x74, kPitch = 0x78;
+// The rest of what the menu of match settings writes (0x140AD6270). Ball and injuries by address: their setters run Denuvo's code (0x1414C1BA0, 0x1414C1CA0),
+// the getters are plain (0x1414C0AB0, 0x1414C1980).
+constexpr uint64_t kSetLevel = 0x1421B29B0, kSetSubstitutions = 0x140E29980, kSetExtraSubstitutions = 0x1414C1D20;
+constexpr uint64_t kBall = 0x36, kInjuries = 0x1D, kCondition = 0x130;  // u16; u8; u32 a side
+// Where those setters leave them, and what the stadium menu's was left at (0x140C4F840; the environment above is made of it).
+constexpr uint64_t kLevel = 0x18, kMinutes = 0x1C, kExtraTime = 0x2C, kShootOut = 0x2F, kSubstitutions = 0x31, kExtraSubstitutions = 0x32;
+constexpr uint64_t kChosenStadium = 0x34, kChosenNight = 0x38, kChosenWeather = 0x3C, kChosenSeason = 0x44, kChosenGrass = 0x48, kChosenPitch = 0x4C;
+// The owner makes the ball's number good in its state 8 (0x141FBA4FD): the default ball's for one the menu left open.
+constexpr uint64_t kOwnerBall = 0x18EB8;
+constexpr uint32_t kNoBall = 0xFFFF;
+constexpr uint64_t kKits = 10;
+constexpr uint64_t kTable = 0xADF4BC, kCount = 0xD0BCEC, kName = 4;  // of the install: the teams 0x1414BCA80 searches
 
 template <class T>
 T At(uint64_t va) {
@@ -31,12 +51,18 @@ T At(uint64_t va) {
   return v;
 }
 
-void Put(uint64_t va, uint32_t v) { std::memcpy(reinterpret_cast<void*>(va), &v, sizeof v); }
+template <class T>
+void PutAs(uint64_t va, uint32_t v) {
+  const T narrow = T(v);
+  std::memcpy(reinterpret_cast<void*>(va), &narrow, sizeof narrow);
+}
+
+void Put(uint64_t va, uint32_t v) { PutAs<uint32_t>(va, v); }
 
 // A kit of the team's by number, or its first.
 uint64_t Kit(uint64_t teams, uint64_t side, uint64_t key, uint32_t number) {
   const uint64_t entries = teams + kTeam + kTeamStride * side + kKitColours;
-  for (uint64_t i = 0; i < 10; ++i)
+  for (uint64_t i = 0; i < kKits; ++i)
     if (At<uint8_t>(entries + 8 * i) == number << 4 && !(At<uint8_t>(entries + 8 * i + 1) & 1)) return key | number;
   return key;
 }
@@ -45,21 +71,154 @@ uint64_t Kit(uint64_t teams, uint64_t side, uint64_t key, uint32_t number) {
 // the match waits after a goal before its scene (0x1404294C0). Pad 0 for home and pad 1 for away, as in the match these fields were read from.
 // Whoever has a side keeps it. The table is copied into the match by 0x141FB9040.
 void GivePads(uint64_t match_data) {
-  constexpr uint64_t kPads = 0x3F308, kSide = 0x2D, kDevice = 0x45, kPlayer = 0x180, kFirst = 0x1B4;
+  constexpr uint64_t kPads = 0x3F308, kSides = 0x2C, kSide = 0x2D, kDevice = 0x45, kPlayer = 0x180, kFirst = 0x1B4;
   constexpr int kPadCount = 24;
   auto* pads = reinterpret_cast<uint8_t*>(match_data + kPads);
   for (int i = 0; i < kPadCount; ++i)
     if (pads[kSide + i]) return;
-  for (uint8_t i = 0; i < 2; ++i) pads[kSide + i] = i + 1, pads[kDevice + i] = i, pads[kPlayer + i] = i, pads[kFirst + i] = 0;
+  pads[kSides] = 2;
+  for (uint8_t i = 0; i < 2; ++i) pads[kSide + i] = i + 1, pads[kDevice + i] = i, pads[kPlayer + i] = i, pads[kFirst + i] = i;
 }
 
 }  // namespace
 
-void ListTeams() {  // the table 0x1414BCA80 searches
-  constexpr uint64_t kTable = 0xADF4BC, kCount = 0xD0BCEC, kStride = 0x690, kName = 4;
+// The record of `id` in one of PES's tables, which are sorted by id and end with a zero one; 0 when it has none.
+// ponytail: a linear walk, once a man; PES's own search when the men change every frame.
+uint64_t Record(uint64_t table, uint64_t stride, uint32_t id) {
+  for (uint64_t at = table;; at += stride)
+    if (const uint32_t here = At<uint32_t>(at); here == id) return at;
+    else if (here == 0 || here > id) return 0;
+}
+
+std::optional<uint32_t>* Setting(MatchSettings& settings, std::string_view name) {
+  for (const SettingName& s : kSettingNames)
+    if (name == s.name) return &(settings.*s.value);
+  return nullptr;
+}
+
+void Update(MatchSettings& settings, const MatchSettings& with) {
+  for (const SettingName& s : kSettingNames)
+    if (with.*s.value) settings.*s.value = with.*s.value;
+}
+
+void ReadSurroundings(pes::MatchFrame& frame) {
+  const uint64_t owner = At<uint64_t>(kOwnerSlot), environment = At<uint64_t>(At<uint64_t>(kDatabaseSlot) + kMatchData) + kTeams + kEnvironment;
+  frame.ball_id = owner && At<uint64_t>(owner + kOwnerMatch) ? At<uint16_t>(owner + kOwnerBall) : kNoBall;
+  frame.night = At<uint32_t>(environment + kNight), frame.weather = At<uint32_t>(environment + kWeather), frame.season = At<uint32_t>(environment + kSeason);
+}
+
+void ListTeams() {
   const uint64_t install = At<uint64_t>(At<uint64_t>(kDatabaseSlot) + kInstall);
-  for (uint64_t i = 0, record = install + kTable; i < At<uint32_t>(install + kCount); ++i, record += kStride)
+  for (uint64_t i = 0, record = install + kTable; i < At<uint32_t>(install + kCount); ++i, record += kTeamStride)
     std::printf("%u\t%s\n", At<uint32_t>(record) >> kTeamShift, reinterpret_cast<const char*>(record + kName));
+}
+
+namespace {
+
+// FW, MF, DF of a team as the menus show them, 0 to 100 (0x141513CC0, 0x1415089E0): of its best men of a class, and of its keepers in the defence.
+int Strength(PesCall call, uint64_t install, uint64_t team, uint32_t kind) {
+  constexpr uint64_t kFindPlayer = 0x1414BB2A0, kPosition = 0x1414C66C0, kRating = 0x1414E2120;  // (install, key); (player, 0, out u32); (player, u32*, 2): u8
+  constexpr uint64_t kBestOf = 0x14297FB78;                                                         // two rows of a byte a kind: how many of its best count
+  constexpr uint64_t kSquadCount = 0x426, kSquadKeys = 0x14C, kDefence = 0;
+  constexpr uint64_t kNobody = 0x14259BE2C, kLess = 0x142572348, kHalf = 0x142565600, kQuarter = 0x142592228;  // floats
+  constexpr uint64_t kLeast = 0x14259BE34, kMost = 0x14253EE30, kFrom = 0x14259BE1C, kStretch = 0x142980D20;
+  static const uint32_t overall = 13;
+  std::vector<uint32_t> own, keepers;
+  for (uint64_t i = 0; i < (At<uint16_t>(team + kSquadCount) & 0x7Fu); ++i) {
+    const uint64_t man = call(kFindPlayer, {install, At<uint64_t>(team + kSquadKeys + 8 * i)});
+    uint32_t position = 12;
+    call(kPosition, {man, 0, reinterpret_cast<uint64_t>(&position)});
+    const uint32_t of = position == 0 || position > 12 ? 3 : position < 4 ? 0 : position < 9 ? 1 : 2;  // 0x141513880
+    if (of != kind && (of != 3 || kind != kDefence)) continue;
+    (of == kind ? own : keepers).push_back(uint8_t(call(kRating, {man, reinterpret_cast<uint64_t>(&overall), 2})));
+  }
+  std::sort(own.rbegin(), own.rend());
+  std::sort(keepers.rbegin(), keepers.rend());
+  // The mean of the best n; for a man who is missing the last value again, less.
+  const auto mean = [](const std::vector<uint32_t>& best, size_t n) {
+    float sum = 0, last = 0;
+    for (size_t i = 0; i < n; ++i) sum += last = i < best.size() ? float(best[i]) : last == 0 ? At<float>(kNobody) : last * At<float>(kLess);
+    return sum / float(n);
+  };
+  const auto first = [](const std::vector<uint32_t>& best) { return best.empty() ? 0.f : float(best[0]); };
+  const float several = mean(own, size_t(At<uint8_t>(kBestOf + kind)) + At<uint8_t>(kBestOf + 4 + kind));
+  const float all = kind == kDefence ? (first(keepers) + mean(keepers, 2) + several + first(own)) * At<float>(kQuarter) : (first(own) + several) * At<float>(kHalf);
+  const float shown = std::clamp(all, At<float>(kLeast), At<float>(kMost)) - At<float>(kFrom);
+  return std::min(100, int(shown * At<float>(kStretch) + At<float>(kHalf)));
+}
+
+// Its stars, in halves (0x141519780, 0x140EA1A10).
+int HalfStars(PesCall call, uint32_t key) {
+  constexpr uint64_t kTeamRating = 0x141519780, kSteps = 0x1427D2C30, kStepCount = 8;
+  const uint32_t of_all = 6;
+  uint32_t unused = 0;
+  const uint8_t rating = uint8_t(call(kTeamRating, {reinterpret_cast<uint64_t>(&key), reinterpret_cast<uint64_t>(&of_all), reinterpret_cast<uint64_t>(&unused)}));
+  uint64_t step = 0;
+  while (step < kStepCount && rating >= At<uint8_t>(kSteps + step)) ++step;
+  return int(std::min<uint64_t>(10, step + 2));
+}
+
+}  // namespace
+
+void ListForMenus(PesCall call) {
+  constexpr uint64_t kOwnStadium = 0x294, kStadiumNumber = 4;
+  constexpr uint64_t kSquad = 0x14C;                                                                    // of a team: 8 bytes a man, his number the upper 4
+  constexpr uint64_t kShirts = 0x29A;                                                                   // u16 a man
+  constexpr uint64_t kPlayers = 0x30, kPlayerStride = 0x17C, kPlayerName = 0x8, kPlayerHeight = 0x14D;  // the players 0x1414BC9A0 searches; cm over 100
+  constexpr uint64_t kDatabaseLooks = 0x60, kLooksTable = 0x50910;
+  constexpr uint64_t kFormations = 0xC4CA0C, kFormationCount = 0xD0BCF0, kFormationStride = 0x258, kFormationTeam = 0x04;  // 0x1414BC780
+  constexpr uint64_t kPositions = 0x40, kLineUp = 0x220, kCaptain = 0x251, kEleven = 11;                // the game plan's +0x1E4 and +0x215 (0x140AA9960)
+  constexpr uint64_t kStadiums = 0x18378A0, kStadiumCount = 0x183AB68, kStadiumStride = 0xC8;           // the stadiums 0x1414BB3C0 searches
+  constexpr uint64_t kRain = 0xC1, kSnow = 0xC2;                                                        // 0x14151D8C0, 0x14151D900
+  const uint64_t database = At<uint64_t>(kDatabaseSlot), install = At<uint64_t>(database + kInstall), teams = At<uint64_t>(database + kMatchData) + kTeams;
+  for (uint64_t i = 0, record = install + kTable; i < At<uint32_t>(install + kCount); ++i, record += kTeamStride) {
+    std::printf("team\t%u\t%s\t", At<uint32_t>(record) >> kTeamShift, reinterpret_cast<const char*>(record + kName));
+    const char* between = "";
+    for (uint64_t k = 0; k < kKits; ++k) {
+      const uint64_t kit = record + kKitColours + 8 * k;
+      if (At<uint8_t>(kit) & 0xF || At<uint8_t>(kit + 1) & 1) continue;  // an empty entry, or the keeper's
+      std::printf("%s%u", between, At<uint8_t>(kit) >> 4);
+      for (uint64_t colour = kit + 2; colour < kit + 8; colour += 3) std::printf(":%02x%02x%02x", At<uint8_t>(colour), At<uint8_t>(colour + 1), At<uint8_t>(colour + 2));
+      between = ",";
+    }
+    std::printf("\t%u\t%d,%d,%d,%d\n", At<uint16_t>(record + kOwnStadium), Strength(call, install, record, 2), Strength(call, install, record, 1),
+                Strength(call, install, record, 0), HalfStars(call, At<uint32_t>(record)));
+  }
+  const uint64_t looks = At<uint64_t>(database + kDatabaseLooks) + kLooksTable;
+  std::unordered_map<uint32_t, uint64_t> formations;
+  for (uint64_t i = 0, record = install + kFormations; i < At<uint32_t>(install + kFormationCount); ++i, record += kFormationStride)
+    formations.emplace(At<uint32_t>(record + kFormationTeam), record);
+  for (uint64_t i = 0, record = install + kTable; i < At<uint32_t>(install + kCount); ++i, record += kTeamStride) {
+    const auto formation = formations.find(At<uint32_t>(record) >> kTeamShift);
+    if (formation == formations.end()) continue;
+    // By position, as PES's match menu lists them. ponytail: it sorts with qsort, which leaves two of one position in an order of its own.
+    std::array<uint8_t, kEleven> places;
+    std::iota(places.begin(), places.end(), uint8_t(0));
+    std::stable_sort(places.begin(), places.end(), [&](uint8_t a, uint8_t b) {
+      return At<uint8_t>(formation->second + kPositions + a) < At<uint8_t>(formation->second + kPositions + b);
+    });
+    const auto in_squad = [&](uint8_t place) { return At<uint8_t>(formation->second + kLineUp + place); };
+    const auto captain = std::find_if(places.begin(), places.end(), [&](uint8_t place) { return in_squad(place) == At<uint8_t>(formation->second + kCaptain); });
+    std::printf("men\t%u\t%d", formation->first, captain == places.end() ? 255 : int(captain - places.begin()));
+    for (const uint8_t place : places) {
+      const uint32_t man = At<uint32_t>(record + kSquad + 8 * uint64_t(in_squad(place)) + 4);
+      const uint64_t look = Record(looks, pes::kLookBytes, man), player = Record(install + kPlayers, kPlayerStride, man);
+      std::printf("\t%u %u %u ", man, At<uint16_t>(record + kShirts + 2 * uint64_t(in_squad(place))), player ? 100u + At<uint8_t>(player + kPlayerHeight) : 180u);
+      for (uint64_t byte = 0; look && byte < pes::kLookBytes; ++byte) std::printf("%02x", At<uint8_t>(look + byte));
+      std::printf("%s %s", look ? "" : "-", player ? reinterpret_cast<const char*>(player + kPlayerName) : "");
+    }
+    std::printf("\n");
+  }
+  for (uint64_t i = 0, record = install + kStadiums; i < At<uint32_t>(install + kStadiumCount); ++i, record += kStadiumStride)
+    std::printf("stadium\t%u\t%d\t%d\n", At<uint16_t>(record + kStadiumNumber), At<uint8_t>(record + kRain) != 0, At<uint8_t>(record + kSnow) != 0);
+  const std::pair<const char*, uint32_t> left_at[] = {
+      {"level", At<uint32_t>(teams + kLevel)}, {"minutes", At<uint8_t>(teams + kMinutes)}, {"injuries", At<uint8_t>(teams + kInjuries)},
+      {"extra-time", At<uint8_t>(teams + kExtraTime)}, {"shoot-out", At<uint8_t>(teams + kShootOut)}, {"substitutions", At<uint8_t>(teams + kSubstitutions)},
+      {"extra-substitutions", At<uint8_t>(teams + kExtraSubstitutions)}, {"home-condition", At<uint32_t>(teams + kCondition)},
+      {"away-condition", At<uint32_t>(teams + kCondition + 4)}, {"stadium", At<uint16_t>(teams + kChosenStadium)}, {"ball", At<uint16_t>(teams + kBall)},
+      {"night", At<uint32_t>(teams + kChosenNight)}, {"weather", At<uint32_t>(teams + kChosenWeather)}, {"season", At<uint32_t>(teams + kChosenSeason)},
+      {"grass", At<uint32_t>(teams + kChosenGrass)}, {"pitch", At<uint32_t>(teams + kChosenPitch)}};
+  for (const auto& [name, value] : left_at) std::printf("setting\t%s\t%u\n", name, value);
 }
 
 bool NoMatchStands() {
@@ -73,7 +232,9 @@ bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& s
   for (uint64_t k : key)
     if (!call(kFindTeam, {At<uint64_t>(database + kInstall), k})) return false;
   for (uint64_t side = 0; side < 2; ++side) {
-    if (roll) call(kRollCondition, {key[side], kAtRandom, 0, 0});
+    const uint32_t condition = (side ? settings.away_condition : settings.home_condition).value_or(kAtRandom);
+    if (roll) call(kRollCondition, {key[side], condition, 0, 0});
+    Put(teams + kCondition + 4 * side, condition);
     call(kPutTeam, {key[side], side, 0});
     // ponytail: the first kits unless asked; PES's menu chooses others when the two are alike.
     call(kSetKit, {teams, side, Kit(teams, side, key[side], (side ? settings.away_kit : settings.home_kit).value_or(0))});
@@ -86,6 +247,14 @@ bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& s
   if (settings.stadium) Put(teams + kEnvironment + kStadium, *settings.stadium);
   if (settings.night) Put(teams + kEnvironment + kNight, *settings.night);
   if (settings.weather) Put(teams + kEnvironment + kWeather, *settings.weather);
+  if (settings.season) Put(teams + kEnvironment + kSeason, *settings.season);
+  if (settings.grass) Put(teams + kEnvironment + kGrass, *settings.grass);
+  if (settings.pitch) Put(teams + kEnvironment + kPitch, *settings.pitch);
+  if (settings.level) call(kSetLevel, {teams, *settings.level});
+  if (settings.substitutions) call(kSetSubstitutions, {teams, *settings.substitutions});
+  if (settings.extra_substitutions) call(kSetExtraSubstitutions, {teams, *settings.extra_substitutions});
+  if (settings.ball) PutAs<uint16_t>(teams + kBall, *settings.ball);
+  if (settings.injuries) PutAs<uint8_t>(teams + kInjuries, *settings.injuries);
   return true;
 }
 

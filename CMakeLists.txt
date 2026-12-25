@@ -34,7 +34,7 @@ add_library(pesfmt STATIC
   src/pes/strcode.cpp src/pes/cpk.cpp src/pes/fpk.cpp src/pes/vfs.cpp src/pes/usm.cpp src/pes/ask.cpp src/pes/skl.cpp
   src/pes/ftex.cpp src/pes/fmdl.cpp src/pes/pack_rules.cpp src/pes/mtar.cpp src/pes/gani.cpp src/pes/clips.cpp
   src/pes/fdc.cpp
-  src/pes/anim_names.cpp src/pes/uniform.cpp src/pes/editsave.cpp src/pes/exe.cpp src/pes/handseq.cpp src/pes/marking.cpp src/pes/fox2.cpp src/pes/stadium.cpp src/pes/stadium_light.cpp src/pes/lighting.cpp src/pes/effects.cpp src/pes/afp.cpp src/pes/audience.cpp src/pes/sound_bank.cpp src/pes/sound_places.cpp)
+  src/pes/anim_names.cpp src/pes/uniform.cpp src/pes/editsave.cpp src/pes/exe.cpp src/pes/handseq.cpp src/pes/marking.cpp src/pes/fox2.cpp src/pes/stadium.cpp src/pes/stadium_light.cpp src/pes/lighting.cpp src/pes/effects.cpp src/pes/afp.cpp src/pes/audience.cpp src/pes/sound_bank.cpp src/pes/sound_places.cpp src/pes/match_lists.cpp)
 target_include_directories(pesfmt PUBLIC src)
 target_link_libraries(pesfmt PUBLIC ZLIB::ZLIB)
 
@@ -47,7 +47,7 @@ set_target_properties(pesfmt_dump PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BI
 
 add_library(godotfootball SHARED
   src/gdext/register_types.cpp src/gdext/pes_library.cpp src/gdext/pes_texture.cpp src/gdext/pes_character.cpp
-  src/gdext/pes_animation.cpp src/gdext/pes_marking.cpp src/gdext/pes_match.cpp src/gdext/pes_movie.cpp src/gdext/pes_hud.cpp src/gdext/pes_mesh.cpp src/gdext/pes_model.cpp src/gdext/pes_lighting.cpp src/gdext/pes_effects.cpp src/gdext/pes_turf.cpp src/gdext/pes_audience.cpp src/gdext/pes_audio.cpp src/gdext/pes_sound_stream.cpp src/gdext/pes_turf.cpp)
+  src/gdext/pes_animation.cpp src/gdext/pes_marking.cpp src/gdext/pes_match.cpp src/gdext/pes_movie.cpp src/gdext/pes_hud.cpp src/gdext/pes_menu.cpp src/gdext/pes_match_lists.cpp src/gdext/pes_mesh.cpp src/gdext/pes_model.cpp src/gdext/pes_lighting.cpp src/gdext/pes_effects.cpp src/gdext/pes_turf.cpp src/gdext/pes_audience.cpp src/gdext/pes_audio.cpp src/gdext/pes_sound_stream.cpp src/gdext/pes_turf.cpp)
 target_include_directories(godotfootball SYSTEM PRIVATE src/third_party)
 # The commit the debug overlay names.
 add_custom_target(build_commit ${CMAKE_COMMAND} -DSOURCE=${CMAKE_SOURCE_DIR} -DOUT=${CMAKE_BINARY_DIR}/commit/build_commit.h

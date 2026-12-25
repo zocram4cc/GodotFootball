@@ -7,8 +7,8 @@ program of its own. Godot reads each frame from that program and draws it with P
 PES install. No PES file is in this repository. It does hold reverse-engineering reports
 that quote PES values (`docs/re/`).
 
-**This is a developer build, not a game.** A match starts from memory captured in a running PES, and so far only the project's own capture setup has
-made such a capture. You can build everything, but without a capture you cannot start a match yet.
+**This is a developer build, not a game.** A match starts from memory taken once from your own running PES, in its main menu. None of this has been
+tried on a second machine yet.
 
 ## What works (23-12-26)
 
@@ -59,17 +59,26 @@ These steps have not been tried on a second machine or a second copy of PES.
    CMAKE_BUILD_PARALLEL_LEVEL=5 cmake --build build --target pes_match  # translates about 68,000 functions; about 1 GB in build/pes_layer
    ```
 
-4. Get a start state: a directory with the captured memory of a match. See [the start state](docs/architecture.md#the-start-state).
+4. Take a start state, once, while PES is still in its main menu (needs root; PES goes on afterwards). What the directory holds:
+   [the start state](docs/architecture.md#the-start-state).
+
+   ```bash
+   sudo python3 tools/pes21_import/take_state.py /path/to/state /path/to/pes_full.bin
+   ```
+
 5. Run it (absolute paths):
 
    ```bash
    tools/godot.sh res://match/pes_match.tscn -- --pes21-root /path/to/PES2021 --pes-state /path/to/state --debug
    ```
 
-   `--home TEAM --away TEAM` (PES's team numbers) makes PES load a match of two other teams of your install; without them the state's own match goes on.
+   With a state that holds no match PES's own menus open: teams, strips, stadium, ball, time, season and weather, match settings. Arrow keys, `Enter`, `Escape`, `R` for a random
+   team, or the mouse. After the match they are back. With `PES_STATE=/path/to/state` set as well, `tools/godot.sh -- --pes21-root /path/to/PES2021` is enough.
+
+   `--home TEAM --away TEAM` (PES's team numbers) starts a match of two teams without the menus; with a state that holds a match, that one goes on without them.
    `build/apps/pes_match /path/to/state "$PES_EXE" --teams` lists the numbers.
 
-   `F1` shows the keys with which two people give the teams' orders (coach mode), `F2` lists the teams for the next match, `Space` skips the walk-in, `F3` switches the debug overlay. The scene expects the match program at `build/apps/pes_match`; `--pes-program FILE` names another.
+   `F1` shows the keys with which two people give the teams' orders (coach mode), `F2` opens the menus for another match, `Space` skips the walk-in, `F3` switches the debug overlay. The scene expects the match program at `build/apps/pes_match`; `--pes-program FILE` names another.
 
 ## Without a start state
 

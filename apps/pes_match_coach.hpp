@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "pes/match_frame.hpp"
+#include "pes_match_teams.hpp"
 
 // The coach's input for both teams while PES's match runs (docs/ports/pes-port-CoachMode.md). A command is a line of text,
 //   TEAM level up | TEAM level down      the attack level, one step
@@ -21,7 +22,8 @@
 //   TEAM place SHIRT POSITION DEPTH WIDTH   position 1 to 12, depth 0 to 52 from the own goal, width 0 (left) to 104
 // and for the match itself:
 //   leave                                it is over: PES takes it down and stands without one
-//   match HOME AWAY                      the same, then the match of these two teams is loaded; from no match too
+//   match HOME AWAY [NAME VALUE]...      the same, then the match of these two teams is loaded; from no match too. NAME: a setting of
+//                                        pes_match_teams.hpp, "stadium 29 ball 4"; one that is not named stays as it was
 // TEAM 1 is the home side, 2 the away side. Lines come in on the standard input, when that is a pipe or a socket, and count for the frame about
 // to run. PES_COACH_LOG=FILE: each one is written there behind its frame's number. PES_COACH_PLAY=FILE gives such a file's commands again.
 
@@ -30,7 +32,7 @@ void ReadCoach(int frame);
 // What PES's menus would send the match's owner for him, at the mode controller's next tick.
 std::vector<uint32_t> CoachMessages();
 // The last `match` or `leave` since the call before.
-struct NextMatch { uint32_t home = 0, away = 0; };  // 0: none
+struct NextMatch { uint32_t home = 0, away = 0; MatchSettings settings; };  // teams 0: none
 std::optional<NextMatch> AskedMatch();
 // "skip", the button that ends the walk-in: pressed since the last call?
 bool AskedSkip();

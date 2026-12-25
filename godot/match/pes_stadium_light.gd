@@ -17,7 +17,7 @@ func start(stadium: Node3D, stadium_id: int, night: bool, season: int, weather: 
 		return
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	OS.create_process(program[0], program.slice(1) + PackedStringArray(["--stadium-light", ProjectSettings.globalize_path(_path),
-			"--stadium", str(stadium_id), "--night", str(int(night)), "--weather", str(weather), "--light-season", str(season)]))
+			"--stadium", str(stadium_id), "--night", str(int(night)), "--weather", str(weather), "--season", str(season)]))
 	var timer := Timer.new()
 	add_child(timer)
 	timer.timeout.connect(func() -> void: if _show(): timer.queue_free())

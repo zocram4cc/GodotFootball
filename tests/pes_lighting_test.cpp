@@ -267,26 +267,35 @@ TEST(LightingRig, SkyColorSunScaleIsTheTppAtmosphereProperty) {
 TEST(LightingSky, SkyScalesAreLuxPiSkyColorScale) {
   pes::LightSettings s{.sunLux = 150000, .moonLux = 1, .skyLightSunScale = 0.1};  // must not be used
   pes::Atmosphere atmo;
-  atmo.skyColorSunScale = 0.2;
-  const pes::SkyIntensities k = pes::SkyRadianceScales(s, atmo, 1.0);
+  atmo.skyColorSunScale = 0.2, atmo.starLight = 1;
+  const pes::SkyIntensities k = pes::SkyRadianceScales(s, atmo, {0, 1, 0});
   EXPECT_NEAR(k.sun, 150000 * M_PI * 0.2, 1e-6 * k.sun);
   EXPECT_NEAR(k.star, M_PI * 0.2, 1e-9);
+  const pes::SkyIntensities night = pes::SkyRadianceScales(s, atmo, {0, -1, 0});
+  EXPECT_NEAR(night.sun, 0.62832, 1e-5);  // live, sun down: the moon's 1 lux
+  EXPECT_DOUBLE_EQ(night.to_light.y, 1);
 }
 
-// The install's 15:00 span: its skyLightSunScale (0.1) and the TppAtmosphere S differ, so this fails
-// if the sky takes the span's value.
-TEST(LightingRig, St021SkyScalesUseTheTppAtmosphereSkyColorScale) {
+// Stadium 21's rig puts the sun deep below the horizon at 15:00 (its longitude is 90 degrees east, its clock Europe's), so the moon lights
+// the sky; the running game had 0.62832 there.
+TEST(LightingRig, St021SkyIsLitByTheMoon) {
   if (!Vfs()) GTEST_SKIP() << "PES21_ROOT not set";
   std::string err;
   auto rig = pes::LoadLightRig(*Vfs(), 21, false, &err);
   ASSERT_TRUE(rig) << err;
-  const pes::TimeSpanSettings& span = rig->SpanForTime(15, 0);
-  ASSERT_NE(span.settings.skyLightSunScale, rig->atmosphere.skyColorSunScale);
-  const pes::Vec3 toSun = pes::SunToDirection(rig->atmosphere, 15, 0);
-  const double fade = pes::SunHorizonFade({-toSun.x, -toSun.y, -toSun.z});
-  const pes::SkyIntensities k = pes::SkyRadianceScales(span.settings, rig->atmosphere, fade);
-  EXPECT_NEAR(k.sun, span.settings.sunLux * fade * M_PI * rig->atmosphere.skyColorSunScale, 1e-6 * k.sun);
-  EXPECT_NEAR(k.star, span.settings.moonLux * M_PI * rig->atmosphere.skyColorSunScale, 1e-9);
+  const pes::SkyIntensities k = pes::SkyRadianceScales(rig->SpanForTime(15, 0).settings, rig->atmosphere, pes::SunToDirection(rig->atmosphere, 15, 0));
+  EXPECT_NEAR(k.sun, 0.62832, 1e-5);
+  EXPECT_NEAR(k.star, 0.62832, 1e-5);
+}
+
+// 0x141941C40: bits 1 and 3 of localFlags together make the sun a light; the rain's rig of stadium 29 has bit 3 clear.
+TEST(LightingRig, NoSunLightInTheRain) {
+  if (!Vfs()) GTEST_SKIP() << "PES21_ROOT not set";
+  std::string err;
+  const auto fine = pes::LoadLightRig(*Vfs(), 29, false, &err), rain = pes::LoadLightRig(*Vfs(), 29, true, &err);
+  ASSERT_TRUE(fine && rain) << err;
+  EXPECT_TRUE(fine->atmosphere.HasSunLight());
+  EXPECT_FALSE(rain->atmosphere.HasSunLight());
 }
 
 }  // namespace

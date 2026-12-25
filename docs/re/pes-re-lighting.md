@@ -268,9 +268,15 @@ Two sections were written by sub-agents and are appended below (their scratch di
 | Point `PL_Plate*` | 50 | 3000 | 4200 | 3 | 0.05 | — | — | — | no / no |
 | Room / gate / console / TV spots | 3–13 each | 3560–10000 | 4000–5200 | 4–20 | — | 160–179.5 | — | 1.5 | — |
 
-- **Godot (INF, the spot shader was not decoded):**
+- **PES's formula (decoded: `SSLighting_Spot*`, `SSLighting_Point*`, constants from `0x1417188B0` and `0x141719970`):**
+  - light at distance d: `clamp(1/d^2 - d^2/R^4, 0, cap)`, R = outerRange; no exponent in it;
+  - cone: `((cos a - cos(umbra/2)) / (cos(penumbra/2) - cos(umbra/2)))^attenuationExponent`, clamped to 0..1;
+  - colour: `color * temperature (relative to 6500 K) * lumen / pi` for a spot (`0x14168DA20`), `lumen / (4 pi^2)` for a point (`0x14168DC70`).
+- **Which are on:** a span's proxies switch the groups they name; a group that no span names stays on. In this install's rigs that is `Light_Pich`, the ten pitch spots:
+  [INFERENCE] from the data; without them a winter night's pitch is black.
+- **Godot:**
   - `SpotLight3D` with `light_intensity_lumens = lumen` (physical units), `light_temperature = temperature`;
-  - `spot_range = outerRange`, `spot_angle = umbraAngle/2`, `spot_attenuation ≈ attenuationExponent`;
+  - `spot_range = outerRange`, `spot_angle = umbraAngle/2`, `spot_attenuation = 2`, `spot_angle_attenuation` fitted to the cone's exponent;
   - `light_size = lightSize`, `shadow_enabled = castShadow`, `light_specular = hasSpecular ? 1 : 0`;
   - visibility toggled per span by the proxy lists.
 - **`LightOccludeCube`** (19 in st002): box occluders (`occlusionRate` 0.4, inner scales) that dim the lights inside them. Godot: none, approximate by hand.

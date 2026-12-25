@@ -7,6 +7,7 @@
 #include "gdext/pes_lighting.hpp"
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 #include <godot_cpp/classes/compositor.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
@@ -40,15 +41,16 @@ Transform3D Placement(const pes::Transform& t) {
   b.scale(Vector3(t.scale.x, t.scale.y, t.scale.z));
   return Transform3D(b, ToGd(t.translation));
 }
-// Spot axis: the rig's spots shine along local −Y (report §4.2); Godot's
-// SpotLight3D shines along −Z, so a +90° X rotation maps −Y to −Z.
-Basis SpotBasis(const Quaternion& q) { return Basis(Vector3(1, 0, 0), 1.57079632679f) * Basis(q); }
+// Spot axis: the rig's spots shine along local −Y (report §4.2); Godot's SpotLight3D shines along −Z, so its −Z is first laid on −Y and the
+// rig's turn follows. (The menus' lamps then point at the man's chest, and the floodlights at the pitch.)
+Basis SpotBasis(const Quaternion& q) { return Basis(q) * Basis(Vector3(1, 0, 0), -1.57079632679f); }
 
-bool GroupOn(const std::vector<std::string>& chain, const std::vector<std::string>& on) {
-  for (const auto& g : chain)
-    for (const auto& e : on)
-      if (g == e) return true;
-  return chain.empty();  // ungrouped (root-level) lights stay as authored
+// A span switches the groups of lights and probes it names. What no span of the rig names is never switched: it stays on (the pitch's own spots in most rigs).
+bool GroupOn(const std::vector<std::string>& chain, const pes::TimeSpanSettings& span, const pes::LightRig& rig) {
+  const auto names = [](const pes::TimeSpanSettings& s, const std::string& group) { return std::find(s.groups.begin(), s.groups.end(), group) != s.groups.end(); };
+  return std::all_of(chain.begin(), chain.end(), [&](const std::string& group) {
+    return names(span, group) || std::none_of(rig.spans.begin(), rig.spans.end(), [&](const auto& s) { return names(s, group); });
+  });
 }
 
 void ClearChildren(Node3D* n) {
@@ -74,8 +76,10 @@ PackedFloat32Array PostParams(const pes::LightSettings& s, const pes::PluginSett
   p.resize(kPostParamFloats);
   p[0] = float(s.gameKeyValue);
   p[1] = float(s.gameExposureCompensation);
-  p[2] = float(s.gameMinExposure);
-  p[3] = float(s.gameMaxExposure);
+  // A rig that lets the exposure go nowhere (the menus') has it at its compensation; INF: that lights the men as PES's own picture of the menu.
+  const bool fixed = s.gameMinExposure == s.gameMaxExposure;
+  p[2] = float(fixed ? s.gameExposureCompensation : s.gameMinExposure);
+  p[3] = float(fixed ? s.gameExposureCompensation : s.gameMaxExposure);
   p[4] = float(plugin.tonemapSpeed);
   // The adaptation step gain 1 − 0.98^(60·dt), dt = 1/60 per rendered frame.
   p[5] = float(1.0 - std::pow(kAdaptDecayBase, kAdaptRatePerSecond * kAdaptDtSeconds));
@@ -121,7 +125,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   const pes::Vec3 toSun = pes::KeyLightToDirection(rig->atmosphere, useHour, useMinute);
   const pes::Vec3 lightDir = {-toSun.x, -toSun.y, -toSun.z};
   const double fade = pes::SunHorizonFade(lightDir);
-  const bool sunOn = s.sunLightMode != pes::LightSettings::SUN_DISABLE && fade > 0;
+  const bool sunOn = rig->outdoors && rig->atmosphere.HasSunLight() && s.sunLightMode != pes::LightSettings::SUN_DISABLE && fade > 0;
   const std::optional<pes::AtshTable> atsh = pes::LoadAtsh(library->vfs(), stadium_id, rain, &err);
   const pes::Vec3 sunColour =
       pes::SunColour(s, atsh ? &*atsh : nullptr, rain, useHour, useMinute);
@@ -138,7 +142,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   sun->set_color(Color(sunColour.x / peak, sunColour.y / peak, sunColour.z / peak).linear_to_srgb());
   // No angular size: PES's shadow filter does not widen with distance (SSLighting_Sun_PrecomputeShadow: 8 taps within two
   // texels, or the precomputed map), and the sun row's disk, cb3[1].w, is 0 in capture seq28042.
-  sun->set_shadow(true);
+  sun->set_shadow(rig->atmosphere.localFlags & pes::Atmosphere::LOCAL_SUN_SHADOW);
   sun->set("directional_shadow_mode", DirectionalLight3D::SHADOW_PARALLEL_4_SPLITS);
   sun->set("directional_shadow_max_distance", float(rig->atmosphere.shadowRange));  // ≈ shadowRange (§7.3)
   sun->set_param(Light3D::PARAM_SHADOW_BLUR, float(rig->shadows.shadowBlurRadius));
@@ -154,11 +158,13 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   moon->set("light_intensity_lux", float(s.moonLux));
   moon->set_color(Color(rig->atmosphere.moonColor.x, rig->atmosphere.moonColor.y,
                         rig->atmosphere.moonColor.z));
-  moon->set_visible(!sunOn);
+  moon->set_visible(rig->outdoors && !sunOn);
   add_child(moon);
 
-  // Floodlights (§4.2): physical lumens, temperature, ranges, cone and
-  // falloff from the file; visibility from the span's proxy groups.
+  // Floodlights (§4.2): temperature, ranges, cone and falloff from the file; visibility from the span's proxy groups. PES's light at a distance d
+  // (SSLighting_Spot, SSLighting_Point): 1/d^2 - d^2/R^4, no exponent; Godot's is (1 - (d/R)^4)^2 d^-n, so n = 2. The cone falls as
+  // ((cos - cos of the rim) / (1 - cos of the rim))^attenuationExponent, Godot's as 1 - (1 - that)^m: the same in the middle of the cone.
+  constexpr float kFalloff = 2.0f;
   for (const pes::RigLight& l : rig->lights) {
     if (!l.enable) continue;
     Light3D* node = nullptr;
@@ -166,24 +172,26 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
       SpotLight3D* spot = memnew(SpotLight3D);
       spot->set("spot_range", float(l.outerRange));
       spot->set("spot_angle", float(l.umbraAngle) / 2.0f);
-      spot->set("spot_attenuation", float(l.attenuationExponent));
+      spot->set("spot_attenuation", kFalloff);
+      spot->set("spot_angle_attenuation", -std::log2(1.0f - std::pow(0.5f, std::max(float(l.attenuationExponent), 0.1f))));
       spot->set_transform(Transform3D(SpotBasis(ToGd(l.transform.rotation)),
                                       ToGd(l.transform.translation)));
       node = spot;
     } else {
       OmniLight3D* omni = memnew(OmniLight3D);
       omni->set("omni_range", float(l.outerRange));
-      omni->set("omni_attenuation", float(l.attenuationExponent));
+      omni->set("omni_attenuation", kFalloff);
       node = omni;
     }
     node->set_name(String(l.name.c_str()));
-    node->set("light_intensity_lumens", float(l.lumen * l.powerScale));
+    // PES divides a spot's lumens by pi and a point's by 4 pi^2 (0x14168DA20, 0x14168DC70, 0x1417188B0); Godot by pi and by 4 pi.
+    node->set("light_intensity_lumens", float(l.lumen * l.powerScale / (l.spot ? 1.0 : std::numbers::pi)));
     node->set_color(Color(float(l.color.x), float(l.color.y), float(l.color.z)));
     node->set_temperature(float(l.temperature));
     node->set_param(Light3D::PARAM_SPECULAR, l.hasSpecular ? 1.0f : 0.0f);
     node->set_param(Light3D::PARAM_SIZE, float(l.lightSize));
     node->set_shadow(l.castShadow);
-    node->set_visible(GroupOn(l.groups, span.groups));
+    node->set_visible(GroupOn(l.groups, span, *rig));
     if (!l.spot) node->set_transform(Transform3D(Basis(), ToGd(l.transform.translation)));
     add_child(node);
   }
@@ -209,7 +217,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
     probe->set_enable_box_projection(true);
     probe->set_as_interior(false);
     probe->set_update_mode(ReflectionProbe::UPDATE_ONCE);
-    probe->set_visible(GroupOn(p.groups, span.groups));
+    probe->set_visible(GroupOn(p.groups, span, *rig));
     add_child(probe);
   }
 
@@ -231,19 +239,27 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
       skyMat->set_shader_parameter("height_mie", float(a.mieHeightScale / 1000.0));
       skyMat->set_shader_parameter("mie_g", float(a.mieAnisotropy));
       skyMat->set_shader_parameter("mie_absorption", float(a.mieAbsorptionRate));
-      skyMat->set_shader_parameter("sun_direction", Vector3(toSun.x, toSun.y, toSun.z));
+      skyMat->set_shader_parameter("cloudiness", float(a.cloudiness));
+      skyMat->set_shader_parameter("beta_rayleigh_cloudy",
+                                   Vector3(a.rayleighScatteringOfCloudySky.x, a.rayleighScatteringOfCloudySky.y, a.rayleighScatteringOfCloudySky.z));
+      skyMat->set_shader_parameter("beta_mie_cloudy", Vector3(a.mieScatteringOfCloudySky.x, a.mieScatteringOfCloudySky.y, a.mieScatteringOfCloudySky.z));
+      skyMat->set_shader_parameter("mie_g_cloudy", float(a.mieAnisotropyOfCloudySky));
       // The sky's sun and moon/airglow intensities are lux·π·skyColorSunScale (sun-radiance §1.6: the live
       // moon slot reads 0.6283 = moonLux·π·0.2); the span's skyLightSunScale is not in them.
-      const pes::SkyIntensities radiance = pes::SkyRadianceScales(s, a, fade);
+      const pes::SkyIntensities radiance = pes::SkyRadianceScales(s, a, pes::SunToDirection(a, useHour, useMinute));
+      skyMat->set_shader_parameter("sun_direction", Vector3(radiance.to_light.x, radiance.to_light.y, radiance.to_light.z));
       skyMat->set_shader_parameter("sun_intensity", float(radiance.sun));
       skyMat->set_shader_parameter("star_intensity", float(radiance.star));
       // Fox's sky-light SH9 (docs/re/pes-re-lighting.md Part B §5): the span's .atsh row, rendered on the
       // sky's AT_CUBEMAP pass (pes_sky.gdshader), so Godot's sky ambient is its convolution.
       skyMat->set_shader_parameter("ambient_scale", float(a.skyLightLuminanceScale));
-      if (atsh) {
+      const char* const NAMES[] = {"pes_ambient_r", "pes_ambient_g", "pes_ambient_b"};
+      if (!atsh) {
+        const Projection none(Vector4(), Vector4(), Vector4(), Vector4());
+        for (const char* name : NAMES) RenderingServer::get_singleton()->global_shader_parameter_set(name, none);
+      } else {
         const auto row = pes::AtshSkySh(*atsh, rain, useHour, useMinute);
         const auto m = pes::SkyIrradiance(row, a.daySkyAmbientScale * a.skyLightLuminanceScale);
-        const char* const NAMES[] = {"pes_ambient_r", "pes_ambient_g", "pes_ambient_b"};
         for (int c = 0; c < 3; ++c) {
           Projection p;
           for (int i = 0; i < 4; ++i) p.columns[i] = Vector4(m[c][i][0], m[c][i][1], m[c][i][2], m[c][i][3]);
