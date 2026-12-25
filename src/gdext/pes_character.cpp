@@ -64,6 +64,7 @@ constexpr const char* HAIR_BLEND_SHADER = "res://shaders/pes_hair_blend.gdshader
 constexpr const char* BLIN_TECHNIQUE = "fox3DDF_Blin";  // boots packs name such parts like the kit's own ("uni_pants")
 constexpr const char* UNIFORM_SHADER = "res://shaders/pes_uniform.gdshader";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
+constexpr const char* COPY_TECHNIQUE = "fox3DDF_Blin_Fuzzblock";
 constexpr const char* LINEAR_BASE_ROLE = "Base_Tex_LIN";  // the *_Constant_NDR techniques: not decoded
 constexpr const char* KIT_PLACEHOLDER = "dummy_kit";      // a whole body's Suit (boots pack) wears the team's kit atlas
 constexpr const char* PRESET_PARAM = "MatParamIndex_0";
@@ -179,6 +180,15 @@ class Build {
   ShadowBody shadowBody_;
   int kept_ = 0, dropped_ = 0, unbound_ = 0;
 };
+
+// Packs lay a copy over a part, in a technique that PES draws a hair further away: behind the part, so it is seen only where there is no such part.
+bool IsHiddenCopy(const pes::Fmdl& model, size_t copy) {
+  for (const auto& part : model.meshes) {
+    if (part.materialIndex < 0 || part.materialIndex >= int(model.materials.size())) continue;
+    if (model.materials[part.materialIndex].technique != COPY_TECHNIQUE && part.pos.size() == model.meshes[copy].pos.size()) return true;
+  }
+  return false;
+}
 
 // What a part shows whose colour picture is not in the install.
 Ref<Texture> MissingPicture() {
@@ -344,7 +354,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"pes3DDF_Skin", SKIN, SKIN_TWO_SIDED},
       {FACE_TECHNIQUE, SKIN, SKIN_TWO_SIDED},
       {"fox3DDF_Blin", BLIN, BLIN_TWO_SIDED},
-      {"fox3DDF_Blin_Fuzzblock", BLIN, BLIN_TWO_SIDED},  // the same instructions as fox3ddf_blin
+      {"fox3DDF_Blin_Fuzzblock", BLIN, BLIN_TWO_SIDED},  // fox3ddf_blin, a hair further away: IsHiddenCopy
       // ponytail: its fine second normal map (SubNormalMap, URepeat_UV) is not drawn.
       {"fox3DDF_Blin_MicroRoughness_SubNorm_LNM", BLIN, BLIN_TWO_SIDED},
       {"fox3DDF_Blin_Translucent", BLIN, BLIN_TWO_SIDED},
@@ -644,10 +654,11 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
         if ((role.find("Base_Tex") != std::string::npos || EndsWith(role, "_SRGB")) && ti >= 0 && ti < int(model->textures.size()))
           base = &model->textures[ti];
     const std::string baseStem = base ? TextureStem(base->filename) : "";
-    const std::string label = entryPath + "#" + std::to_string(mi) + " (" + (fm ? fm->name : "?") + ", " + baseStem + ")";
+    const std::string label = entryPath + "#" + std::to_string(mi) + " (" + (fm ? fm->name + ", " + fm->technique : "?") + ", " + baseStem + ")";
     std::string reason;
     const bool kitSlot = mode_ == Mode::FaceOnly && pes::IsKitSlotTexture(baseStem);
-    if (mode_ == Mode::FaceOnly && pes::IsEffectTexture(baseStem)) reason = "effect texture";
+    if (fm && fm->technique == COPY_TECHNIQUE && IsHiddenCopy(*model, mi)) reason = "copy behind its part";
+    else if (mode_ == Mode::FaceOnly && pes::IsEffectTexture(baseStem)) reason = "effect texture";
     else if (mode_ == Mode::FaceOnly && base && !kitSlot) {
       if (const CachedTexture* tex = LoadTexture(*base)) {
         if (tex->maxAlpha <= pes::HIDER_MAX_ALPHA) reason = "kit hider (transparent texture)";
