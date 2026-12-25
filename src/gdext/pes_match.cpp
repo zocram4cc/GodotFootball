@@ -82,6 +82,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("order", "text"), &PesMatch::order);
   ClassDB::bind_method(D_METHOD("frame_waits"), &PesMatch::frame_waits);
   ClassDB::bind_method(D_METHOD("coach"), &PesMatch::coach);
+  ClassDB::bind_static_method("PesMatch", D_METHOD("plans", "program", "arguments"), &PesMatch::plans);
   ClassDB::bind_method(D_METHOD("debug"), &PesMatch::debug);
   ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
   ClassDB::bind_method(D_METHOD("kept_picture"), &PesMatch::kept_picture);
@@ -271,15 +272,17 @@ Dictionary ManOf(const pes::CoachMan& m) {
   return man;
 }
 
+Dictionary FormationOf(const pes::CoachFormation& f) {
+  Dictionary phase;
+  phase["position"] = Bytes(f.position);
+  phase["depth"] = Bytes(f.depth);
+  phase["width"] = Bytes(f.width);
+  return phase;
+}
+
 Dictionary PresetOf(const pes::CoachPreset& p) {
   Array phases;
-  for (const pes::CoachFormation& f : p.phase) {
-    Dictionary phase;
-    phase["position"] = Bytes(f.position);
-    phase["depth"] = Bytes(f.depth);
-    phase["width"] = Bytes(f.width);
-    phases.append(phase);
-  }
+  for (const pes::CoachFormation& f : p.phase) phases.append(FormationOf(f));
   Dictionary preset;
   preset["phases"] = phases;
   preset["fluid"] = p.fluid != 0;
@@ -292,11 +295,9 @@ Dictionary PresetOf(const pes::CoachPreset& p) {
   return preset;
 }
 
-}  // namespace
-
-Array PesMatch::coach() const {
+Array PlansOf(const pes::MatchCoach (&of)[2]) {
   Array sides;
-  for (const pes::MatchCoach& c : now_.coach) {
+  for (const pes::MatchCoach& c : of) {
     Array men, waiting, presets;
     for (int i = 0; i < std::min<int>(c.men, pes::kSquadMen); ++i) men.append(ManOf(c.man[i]));
     for (int i = 0; i < std::min<int>(c.waiting, pes::kChangesWaiting); ++i) waiting.append(Vector2i(c.off[i], c.on[i]));
@@ -320,9 +321,28 @@ Array PesMatch::coach() const {
     side["auto_level"] = c.auto_level != 0;
     side["auto_preset"] = c.auto_preset != 0;
     side["auto_trap"] = c.auto_trap != 0;
+    side["place_of"] = Bytes(c.place_of);
+    Array standard;
+    for (const pes::CoachFormation& f : c.standard) standard.append(FormationOf(f));
+    side["standard"] = standard;
     sides.append(side);
   }
   return sides;
+}
+
+}  // namespace
+
+Array PesMatch::coach() const { return PlansOf(now_.coach); }
+
+Array PesMatch::plans(const String& program, const PackedStringArray& arguments) {
+  const auto quoted = [](const String& word) { return "'" + word.replace("'", "'\\''") + "'"; };
+  String line = quoted(program);
+  for (const String& word : arguments) line += " " + quoted(word);
+  FILE* const out = popen(line.utf8().get_data(), "r");
+  if (!out) return Array();
+  pes::MatchCoach sides[2];
+  const bool whole = fread(sides, sizeof sides, 1, out) == 1;
+  return pclose(out) == 0 && whole ? PlansOf(sides) : Array();
 }
 
 bool PesMatch::Continuous(int index) const {

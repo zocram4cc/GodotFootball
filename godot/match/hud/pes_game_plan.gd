@@ -5,6 +5,7 @@ extends "res://match/hud/pes_menu_page.gd"
 
 signal left
 
+const Offer := preload("res://match/hud/pes_plan_offer.gd")
 const PlanSide := preload("res://match/hud/pes_plan_side.gd")
 const Orders := preload("res://match/hud/pes_plan_orders.gd")
 const PlanPage := preload("res://match/hud/pes_plan_page.gd")
@@ -44,11 +45,7 @@ var _pages: Array[PlanPage] = []
 var _tactics := Tactics.new(self)
 var _settings := Settings.new(self)
 
-## of: PesMatch. team: the number of a side's team; team_name: its name.
-func setup(library: PesLibrary, of: Object, team: Callable, team_name: Callable) -> Error:
-	_match = of
-	_team = team
-	_team_name = team_name
+func setup(library: PesLibrary) -> Error:
 	var err := _open_films(library)
 	if err == OK:
 		err = _menu.add_film("base", PlanSide.PLAN, "gmPlanBase")
@@ -68,6 +65,12 @@ func setup(library: PesLibrary, of: Object, team: Callable, team_name: Callable)
 	_menu.add_film("footer", FOLDER % COMPOSITE, "cmnFooter")
 	return OK
 
+## of: PesMatch, or pes_plan_offer.gd before a match. team: the number of a side's team; team_name: its name.
+func look_at(of: Object, team: Callable, team_name: Callable) -> void:
+	_match = of
+	_team = team
+	_team_name = team_name
+
 func open(of_side: int) -> void:
 	side = of_side
 	orders = Orders.new(_match)
@@ -77,6 +80,8 @@ func open(of_side: int) -> void:
 
 func close() -> void:
 	visible = false
+	if _match is Offer:
+		_match.keep(orders.sides)
 
 func _start() -> void:
 	phase = 0

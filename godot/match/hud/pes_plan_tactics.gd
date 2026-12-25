@@ -21,6 +21,7 @@ const TEXT_ATTACK := 0x3D0083
 const TEXT_DEFENCE := 0x3D0084
 const TEXT_ADVANCED := 0x13004B
 const TEXT_CHANGE := 0x13003E
+const TEXT_DEFAULT := 0x6C0038
 const TEXT_FLUID := 0x420047
 const TEXT_COPY := 0x130041
 const TEXTS_SWITCH: Array[int] = [0x6C000B, 0x6C000A]  # off, on
@@ -125,17 +126,22 @@ func _formations(phase: int) -> Rows:
 	page.middle = true
 	page.phase = phase
 	page.title = func() -> String: return _text(TEXT_CHANGE)
-	page.rows = func() -> Array: return _other_phases(phase) + range(FORMATIONS.size()).map(
-		func(which: int) -> Dictionary: return {"label": _long_name(FORMATIONS[which]), "formation": formation(which), "which": which})
+	page.rows = func() -> Array: return _default(phase) + _other_phases(phase) + range(FORMATIONS.size()).map(
+		func(which: int) -> Dictionary: return {"label": _long_name(FORMATIONS[which]), "formation": formation(which), "which": which + 1})
 	page.on_row = func(row: Dictionary) -> void: page.formation = row["formation"]
 	page.taken.connect(func(row: Dictionary) -> void:
 		if row.has("which"):
 			_orders().formation(_plan.side, phase, row["which"], row["formation"])
 		else:
 			for place in range(1, Orders.ON_PITCH):
-				_orders().place(_plan.side, place, phase, row["formation"]["position"][place], row["formation"]["depth"][place], row["formation"]["width"][place])
+				var row_of: int = _side()["place_of"][place]
+				_orders().place(_plan.side, place, phase, row["formation"]["position"][row_of], row["formation"]["depth"][row_of], row["formation"]["width"][row_of])
 		_plan.leave_page(false))
 	return page
+
+func _default(phase: int) -> Array:
+	var shape: Dictionary = _side()["standard"][phase]
+	return [{"label": "%s %s" % [_long_name(PlanSide.name_of(shape["position"])), _text(TEXT_DEFAULT)], "formation": shape, "which": 0}]
 
 # Of a fluid formation the other two stand before PES's own.
 func _other_phases(phase: int) -> Array:

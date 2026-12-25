@@ -5,6 +5,7 @@ extends "res://match/hud/pes_menu_page.gd"
 
 signal chosen(order: String)  # for PesMatch.order
 signal left  # without a choice
+signal plan_asked  # the game plan of the two teams chosen
 signal system_asked  # the system settings, which are not a match's
 
 const Choice := preload("res://match/hud/pes_match_choice.gd")
@@ -21,6 +22,7 @@ const STADIUM_RANDOM := "common/render/thumbnail/stadium/st_random.dds"
 const TEXT_SIDES: Array[int] = [0x2BC01CC, 0x2BC01CD]
 const TEXT_STRIPS := 0x12C0213
 const TEXT_STADIUM := 0x12C0214
+const TEXT_PLAN := 0x12C0216
 const TEXT_KICK_OFF := 0x12C0215
 const TEXT_SETTINGS := 0x12C0217
 const TEXT_SYSTEM := 0x3A2000D
@@ -45,11 +47,12 @@ enum Page { TEAMS, MATCH, STRIPS, STADIUM, SETTINGS }
 enum Step { LEAGUE, TEAM, READY }
 const FILMS := {Page.TEAMS: "teams", Page.MATCH: "match", Page.STRIPS: "strips", Page.STADIUM: "stadium", Page.SETTINGS: "settings"}
 
-# The match menu's buttons, left to right; PES has the game plan and the camera among them, which are not here.
-const BUTTONS: Array[int] = [TEXT_STRIPS, TEXT_STADIUM, TEXT_KICK_OFF, TEXT_SETTINGS, TEXT_SYSTEM]
-const BUTTON_PAGES: Array[int] = [Page.STRIPS, Page.STADIUM, -1, Page.SETTINGS, -1]
+# The match menu's buttons, left to right; PES has the camera among them, which is not here.
+const BUTTONS: Array[int] = [TEXT_STRIPS, TEXT_STADIUM, TEXT_KICK_OFF, TEXT_PLAN, TEXT_SETTINGS, TEXT_SYSTEM]
+const BUTTON_PAGES: Array[int] = [Page.STRIPS, Page.STADIUM, -1, -1, Page.SETTINGS, -1]
 const KICK_OFF := 2
-const SYSTEM := 4
+const PLAN := 3
+const SYSTEM := 5
 const FIRST_BUTTON := 2  # the film's clip c_button_2 is the first that shows
 
 const STRIP_ICONS: Array[String] = ["icon_home", "icon_away"]
@@ -331,12 +334,22 @@ func _show_match_page(on: bool) -> void:
 	for film: String in [FILMS[Page.MATCH], "footer"]:
 		_menu.show_film(film, on)
 
+## The two teams, and the first colour of the strip each wears.
+func teams() -> Array[int]:
+	return _choice.team
+
+func kit_colours() -> Array[Color]:
+	return [_choice.kits(0)[_choice.kit[0]]["colours"][0], _choice.kits(1)[_choice.kit[1]]["colours"][0]]
+
 func _confirm_button() -> void:
 	var at: int = _row[Page.MATCH]
-	if at == SYSTEM:
+	if at in [PLAN, SYSTEM]:
 		sounded.emit(SOUND_CONFIRM)
 		step_aside()
-		system_asked.emit()
+		if at == PLAN:
+			plan_asked.emit()
+		else:
+			system_asked.emit()
 		return
 	if at != KICK_OFF:
 		sounded.emit(SOUND_CONFIRM)

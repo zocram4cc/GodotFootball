@@ -116,7 +116,7 @@ func _men() -> Array:
 	return plan.orders.sides[_whose()]["men"]
 
 func _formation() -> Dictionary:
-	return plan.orders.preset(_whose())["phases"][_phase]
+	return plan.orders.shape(_whose(), _phase)
 
 # While a man is held everybody's rating is the one at his position, and those who know it are framed.
 func _frame_men() -> void:
