@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -296,6 +297,36 @@ TEST(LightingRig, NoSunLightInTheRain) {
   ASSERT_TRUE(fine && rain) << err;
   EXPECT_TRUE(fine->atmosphere.HasSunLight());
   EXPECT_FALSE(rain->atmosphere.HasSunLight());
+}
+
+// 0x14168DA20: a lamp's temperature turns its colour, not its luminance.
+TEST(Lamp, TemperatureKeepsTheLuminance) {
+  const auto luminance = [](const pes::Vec3& c) { return 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z; };
+  pes::RigLight lamp;
+  lamp.lumen = 1000;
+  const pes::Vec3 white = pes::LampLight(lamp);
+  EXPECT_NEAR(white.x, white.y, 1e-9);
+  EXPECT_NEAR(white.z, white.y, 1e-9);
+  EXPECT_NEAR(luminance(white), 1000 / 3.14159265, 6);  // PES keeps the green of 6500 K, 0.984
+  lamp.temperature = 10000;
+  const pes::Vec3 cold = pes::LampLight(lamp);
+  EXPECT_GT(cold.z, 1.2 * cold.x);
+  EXPECT_NEAR(luminance(cold), luminance(white), 15);
+}
+
+// The corner of a cone that is flat within its penumbra is rounded off; the floodlights have none.
+TEST(Lamp, FittedConeIsPes) {
+  for (const auto [umbra, penumbra, exponent] : {std::array{110.0, 0.0, 1.2}, {90.0, 0.0, 1.2}, {60.0, 20.0, 3.0}, {80.0, 15.0, 3.0}, {23.0, 20.0, 3.0}, {179.5, 0.0, 1.5}}) {
+    pes::RigLight lamp;
+    lamp.umbraAngle = umbra, lamp.penumbraAngle = penumbra, lamp.attenuationExponent = exponent;
+    const pes::LampCone cone = pes::FitCone(lamp);
+    const auto cosine = [](double degrees) { return std::cos(degrees * 3.14159265358979 / 180); };
+    for (double a = 0; a <= umbra / 2; a += umbra / 200) {
+      const double pes = std::pow(std::clamp((cosine(a) - cosine(umbra / 2)) / (cosine(penumbra / 2) - cosine(umbra / 2)), 0.0, 1.0), exponent);
+      const double ours = std::max(0.0, 1 - std::pow((1 - cosine(a)) / (1 - cosine(cone.halfAngle)), cone.exponent));
+      EXPECT_NEAR(ours, pes, penumbra > 0 ? 0.17 : 0.07) << umbra << " at " << a;
+    }
+  }
 }
 
 }  // namespace

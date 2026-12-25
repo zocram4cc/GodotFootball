@@ -441,6 +441,7 @@ std::optional<LightRig> ParseLightRig(const Fox2File& file, std::string* error) 
 
 std::string LightRigPath(int stadiumId, bool rain) {
   if (stadiumId == kMenuRig) return "Asset/model/light/#Win/MatchMenu.fpkd";
+  if (stadiumId == kStripsRig) return "Asset/model/light/#Win/Default.fpkd";
   char buf[96];
   std::snprintf(buf, sizeof buf, "Asset/model/bg/st%03d/light/#Win/light_st%03d_a%c.fpkd",
                 stadiumId, stadiumId, rain ? 'r' : 'f');
@@ -531,6 +532,36 @@ double SunHorizonFade(const Vec3& lightDir) {
   if (e >= -0.137444) return 1.0;
   double f = 1.0 - (-0.137444 - e) / 0.00518455;
   return f < 0.0 ? 0.0 : f;
+}
+
+namespace {
+// A black body's colour at luminance 1, linear sRGB: its chromaticity after Kim et al. (2002), as PES has it (0x14168D870, 0x14168DDB0).
+Vec3 BlackBody(double kelvin) {
+  const double t = 1000.0 / kelvin, t2 = t * t, t3 = t2 * t;
+  const double x = kelvin <= 4000 ? -0.2661239 * t3 - 0.2343580 * t2 + 0.8776956 * t + 0.179910 : -3.0258469 * t3 + 2.1070379 * t2 + 0.2226347 * t + 0.240390;
+  const double y = kelvin <= 2222   ? ((-1.1063814 * x - 1.34811020) * x + 2.18555832) * x - 0.20219683
+                   : kelvin <= 4000 ? ((-0.9549476 * x - 1.37418593) * x + 2.09137015) * x - 0.16748867
+                                    : ((3.0817580 * x - 5.87338670) * x + 3.75112997) * x - 0.37001483;
+  const double X = x / y, Z = (1.0 - x - y) / y;
+  return {3.2404542 * X - 1.5371385 - 0.4985314 * Z, -0.9692660 * X + 1.8760108 + 0.0415560 * Z, 0.0556434 * X - 0.2040259 + 1.0572252 * Z};
+}
+}  // namespace
+
+Vec3 LampLight(const RigLight& lamp) {
+  constexpr double WHITE_KELVIN = 6500;
+  const Vec3 body = BlackBody(lamp.temperature), white = BlackBody(WHITE_KELVIN);
+  const double scale = white.y * lamp.lumen * lamp.powerScale / (lamp.spot ? kPi : 4.0 * kPi * kPi);
+  return {lamp.color.x * body.x / white.x * scale, lamp.color.y * body.y / white.y * scale, lamp.color.z * body.z / white.z * scale};
+}
+
+LampCone FitCone(const RigLight& lamp) {
+  constexpr double HALF_DEGREE = kPi / 360.0;
+  const double rim = 1.0 - std::cos(lamp.umbraAngle * HALF_DEGREE);  // of 1 - cos a, as all below
+  const double falling = (std::cos(lamp.penumbraAngle * HALF_DEGREE) - 1.0 + rim) / rim, power = 1.0 / std::max(lamp.attenuationExponent, 0.1);
+  const double at34 = 1.0 - falling * std::pow(0.75, power), at14 = 1.0 - falling * std::pow(0.25, power);
+  const double exponent = std::log(3.0) / std::log(at14 / at34);
+  const double end = std::min(rim * at14 / std::pow(0.75, 1.0 / exponent), 1.0);
+  return {std::acos(1.0 - end) / HALF_DEGREE / 2.0, exponent};
 }
 
 namespace {
