@@ -20,7 +20,7 @@ using ball_flight::Vec3;
 
 inline constexpr uint64_t kMatchMain = 0x1436F3DC8, kMainBall = 0x40, kMainField = 0x2AA8;
 inline constexpr uint64_t kTeamsAnalysis = 0x18;
-inline constexpr uint64_t kFieldGoalHeight = 0x0C, kFieldBoxLine = 0x18;  // the penalty area's line, from the middle of the pitch
+inline constexpr uint64_t kFieldHalfGoal = 0x08, kFieldGoalHeight = 0x0C, kFieldBoxLine = 0x18;  // the penalty area's line, from the middle of the pitch
 
 // What the ball is hit with. The names are those of PES's own clips.
 enum class Part : int8_t {
@@ -70,6 +70,8 @@ inline const Technique& TechniqueOf(int kind) {
 inline bool IsCurveKind(int kind) { return kind >= 100 && kind <= 104; }
 inline bool IsStretchedKind(int kind) { return (kind >= 10 && kind <= 13) || (kind >= 121 && kind <= 134); }  // 0x140724590: he only just gets there
 inline bool IsBackwardKind(int kind) { return (kind >= 14 && kind <= 16) || (kind >= 135 && kind <= 142); }    // 0x140726610: of a ball behind him
+inline bool IsJostledKick(int kind) { return kind == 55 || kind == 63; }                                         // clips named "jostle": with a man on him
+inline bool IsScoop(int kind) { return kind == 38 || kind == 106 || kind == 107; }                                 // chips off the ground
 inline bool IsLateKick(int kind) {  // 0x1407240F0: clips named "late", he strikes the ball when it is already beside him
   for (const int late : {29, 30, 35, 37, 40, 41, 54, 62, 71, 138, 140, 143, 146})
     if (kind == late) return true;
@@ -118,6 +120,7 @@ enum class Style : uint8_t {
   kKnuckleShot = 12,
   kShot13 = 13,
   kShot14 = 14,
+  kStaggers = 15,       // INF: he was knocked off his balance while he kicked
 };
 
 enum class Ability : int { kFinishing = 0x1A, kLowPass = 0x1B, kLoftedPass = 0x1C, kHeading = 0x1D, kWeakFootUse = 0x26, kPhysicalContact = 0x28, kKickingPower = 0x2A, kStrongFoot = 0x34 };
@@ -150,8 +153,7 @@ struct Choice {
 
 struct Kicker {
   uint8_t unknown_0000[0x08];
-  Vec3 position;
-  uint8_t unknown_0014[0x20 - 0x14];
+  Vec3 position, position_before;       // now and a step ago
   float facing;
   uint8_t unknown_0024[0xAC9 - 0x24];
   Action action;                        // Action; PES asks for this and the next four by the virtual functions at 0x1425E3508
@@ -169,7 +171,8 @@ struct Kicker {
   int8_t number, order;                 // the order: INF
   uint8_t unknown_245A[2];
   Style style;
-  uint8_t unknown_245D[3];
+  Style style_before;
+  uint8_t unknown_245E[2];
   uint32_t flags;                       // kLate, kHammered
   uint8_t unknown_2464[0x2472 - 0x2464];
   bool with_left;                       // the clips are made for the right foot; this one is mirrored
