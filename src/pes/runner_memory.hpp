@@ -73,19 +73,40 @@ struct Request {
   uint8_t by_gait;             // the gait counts, not the speed
   uint8_t unknown_2D[0x2B];
   int32_t order;               // what he is about, as motion +0x5D0
-  uint8_t unknown_5C[0x14];
+  uint8_t unknown_5C[0x0C];
+  float in_step_s, stays_s;    // how long he has been in his step, and how long he has to stay
   struct Run {
-    int32_t unknown_00;
+    uint8_t by_gait;
     float speed_kmh;
-    int32_t unknown_08, gait, unknown_10;
+    Stance stance;
+    int32_t gait;
+    float unknown_10;
   } run, run_before;
-  uint8_t unknown_98[0x90];
+  uint8_t mirrored;
+  uint8_t unknown_99[0x1B];
+  float idle_s, stays_idle_s;  // INF
+  // What the rules decided. PES starts the motion after them.
+  uint8_t changes_motion;
+  int32_t motion;
+  uint8_t shows_mirrored;
+  float blend_s, begins_at_s;
+  uint8_t unknown_D0[4];
+  float playing;
+  int32_t transition;
+  int32_t mixed_style;         // a motion mixed in this style; kSingleMotion: only `motion`
+  uint8_t changes_step;
+  int32_t next_step;
+  uint8_t unknown_E8[8];
+  uint8_t turns_body;          // INF
+  uint8_t unknown_F1[0x37];
   float pace, steps_per_second, step;  // the step he turns in his curve
   float lean_legs, lean_chest;
-  uint8_t unknown_13C[4];
+  float phase;                 // where in the stride a mixed run begins
   Style style;
 };
-static_assert(offsetof(Request, direction_of_bend) == 0x20 && offsetof(Request, by_gait) == 0x2C && offsetof(Request, order) == 0x58 && offsetof(Request, run) == 0x70 && offsetof(Request, run_before) == 0x84 &&
-              offsetof(Request, pace) == 0x128 && offsetof(Request, lean_legs) == 0x134 && offsetof(Request, style) == 0x140);
+static_assert(offsetof(Request, direction_of_bend) == 0x20 && offsetof(Request, by_gait) == 0x2C && offsetof(Request, order) == 0x58 && offsetof(Request, stays_s) == 0x6C && offsetof(Request, run) == 0x70 && offsetof(Request, run_before) == 0x84 && offsetof(Request, mirrored) == 0x98 &&
+              offsetof(Request, idle_s) == 0xB4 && offsetof(Request, changes_motion) == 0xBC && offsetof(Request, blend_s) == 0xC8 && offsetof(Request, playing) == 0xD4 &&
+              offsetof(Request, mixed_style) == 0xDC && offsetof(Request, next_step) == 0xE4 && offsetof(Request, turns_body) == 0xF0 &&
+              offsetof(Request, pace) == 0x128 && offsetof(Request, lean_legs) == 0x134 && offsetof(Request, phase) == 0x13C && offsetof(Request, style) == 0x140);
 
 }  // namespace pes::runner
