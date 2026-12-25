@@ -5,6 +5,7 @@ extends "res://match/hud/pes_menu_page.gd"
 
 signal chosen(order: String)  # for PesMatch.order
 signal left  # without a choice
+signal system_asked  # the system settings, which are not a match's
 
 const Choice := preload("res://match/hud/pes_match_choice.gd")
 const Models := preload("res://match/hud/pes_menu_models.gd")
@@ -22,6 +23,7 @@ const TEXT_STRIPS := 0x12C0213
 const TEXT_STADIUM := 0x12C0214
 const TEXT_KICK_OFF := 0x12C0215
 const TEXT_SETTINGS := 0x12C0217
+const TEXT_SYSTEM := 0x3A2000D
 const TEXT_KEEPER := 0x650001
 const TEXT_LINES: Array[int] = [0x65001F, 0x650011, 0x650003]  # FW, MF, DF
 const TEXT_OK := 0x6C0019
@@ -44,17 +46,16 @@ enum Step { LEAGUE, TEAM, READY }
 const FILMS := {Page.TEAMS: "teams", Page.MATCH: "match", Page.STRIPS: "strips", Page.STADIUM: "stadium", Page.SETTINGS: "settings"}
 
 # The match menu's buttons, left to right; PES has the game plan and the camera among them, which are not here.
-const BUTTONS: Array[int] = [TEXT_STRIPS, TEXT_STADIUM, TEXT_KICK_OFF, TEXT_SETTINGS]
-const BUTTON_PAGES: Array[int] = [Page.STRIPS, Page.STADIUM, -1, Page.SETTINGS]
+const BUTTONS: Array[int] = [TEXT_STRIPS, TEXT_STADIUM, TEXT_KICK_OFF, TEXT_SETTINGS, TEXT_SYSTEM]
+const BUTTON_PAGES: Array[int] = [Page.STRIPS, Page.STADIUM, -1, Page.SETTINGS, -1]
 const KICK_OFF := 2
+const SYSTEM := 4
 const FIRST_BUTTON := 2  # the film's clip c_button_2 is the first that shows
 
 const STRIP_ICONS: Array[String] = ["icon_home", "icon_away"]
 const STADIUM_ICONS: Array[String] = ["icon_stadium", "icon_time", "icon_weather", "icon_grassLength", "icon_pitchCondition"]
 const SETTING_ICONS: Array[String] = ["icon_matchLevel", "icon_matchTime", "icon_ExtraTime", "icon_PK", "icon_numSubs", "icon_conditionHome", "icon_conditionAway",
 		"icon_injury", "icon_ball"]
-const HELP_WIDTH := 1350.0  # the help box without its margins
-const HELP_TEXT_MOVED := Vector2(-7.1, 0)  # cmnHelpBox is stretched from 1142 to 1422, its text's margin of 36 is not
 const WEATHER_PICTURE := "general/matchMenuStadium_tex/matchMenuStadium_%s"
 const WEATHERS: Array[String] = ["random", "sun", "cloud", "rain", "snow"]  # down the picture (0x140ABA5D0)
 
@@ -316,8 +317,27 @@ func _fill_match_page() -> void:
 		_menu.play("match", "cursorOver" if on else "cursorOut", button)
 		_menu.set_text("match", "itemName", _lists.text(BUTTONS[i]), CENTRE, 1.0, PES, button, _colours[CHOSEN if on else DARK])
 
+# Its background stays behind the page it makes room for.
+func step_aside() -> void:
+	_aside = true
+	_show_match_page(false)
+
+func come_back() -> void:
+	if _aside:
+		_aside = false
+		_show_match_page(true)
+
+func _show_match_page(on: bool) -> void:
+	for film: String in [FILMS[Page.MATCH], "footer"]:
+		_menu.show_film(film, on)
+
 func _confirm_button() -> void:
 	var at: int = _row[Page.MATCH]
+	if at == SYSTEM:
+		sounded.emit(SOUND_CONFIRM)
+		step_aside()
+		system_asked.emit()
+		return
 	if at != KICK_OFF:
 		sounded.emit(SOUND_CONFIRM)
 		_turn_to(BUTTON_PAGES[at], false)
@@ -387,20 +407,6 @@ func _fill_settings() -> void:
 	_set_count("settings", "d_count", balls["at"], balls["options"].size())
 	_menu.set_texture("settings", "loaderTex", null)
 	_menu.set_picture("settings", "loaderTex", BALL_PICTURE % ball["set"]["ball"] if ball.has("set") else BALL_RANDOM)
-
-# Lines no longer than the help box; always more than one, which PesMenu then draws from the box's top.
-func _broken(text: String) -> String:
-	var lines := PackedStringArray()
-	for paragraph in text.split("\n"):
-		var line := ""
-		for word in paragraph.split(" "):
-			var longer := word if line.is_empty() else line + " " + word
-			if _menu.text_width(longer, PES, 1.0) > HELP_WIDTH:
-				lines.append(line)
-				longer = word
-			line = longer
-		lines.append(line)
-	return "\n".join(lines) + "\n"
 
 # --- the men in the strips
 

@@ -121,10 +121,16 @@ class SoundMix {
   // The linear level a wave reaches the output with: its own volume, its categories', and its loudest send's
   // way to the master bus. The buses' effects are not run. controls: where the game has them (0 if it never set one).
   float Gain(const SoundRoute& route, const std::unordered_map<uint32_t, float>& controls = {}) const;
+  // What the player has set for a category ("DefVol_Chant"), times the mixer's own; false: there is none of this name.
+  bool SetVolume(const std::string& category, float level);
   uint32_t ControlId(const std::string& name) const;  // 0: PES has none of this name
 
  private:
-  std::unordered_map<uint32_t, float> categories_;
+  struct Category {
+    float volume = 1, set = 1;
+  };
+  std::unordered_map<uint32_t, Category> categories_;
+  std::unordered_map<std::string, uint32_t> category_ids_;
   std::unordered_map<std::string, uint32_t> controls_;
   std::vector<float> buses_;  // by bus number: the level from this bus to the output
 };

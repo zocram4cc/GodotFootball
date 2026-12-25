@@ -109,6 +109,11 @@ PackedFloat32Array PesAudio::Volumes(const Running& sound) const {
   return out;
 }
 
+PackedFloat32Array PesAudio::volumes(int64_t handle) const {
+  const auto sound = running_.find(uint64_t(handle));
+  return sound == running_.end() ? PackedFloat32Array() : Volumes(sound->second);
+}
+
 Array PesAudio::events(const Ref<PesMatch>& match) {
   Array out;
   ERR_FAIL_COND_V(match.is_null(), out);
@@ -180,6 +185,8 @@ Dictionary PesAudio::menu_sound(const String& bank, const String& cue) {
 
 void PesAudio::_bind_methods() {
   ClassDB::bind_method(D_METHOD("menu_sound", "bank", "cue"), &PesAudio::menu_sound);
+  ClassDB::bind_method(D_METHOD("set_volume", "category", "level"), &PesAudio::set_volume);
+  ClassDB::bind_method(D_METHOD("volumes", "handle"), &PesAudio::volumes);
   ClassDB::bind_method(D_METHOD("load", "library"), &PesAudio::load);
   ClassDB::bind_method(D_METHOD("events", "match"), &PesAudio::events);
 }
