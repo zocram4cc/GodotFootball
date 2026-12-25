@@ -2,7 +2,7 @@
 // SH_SphereMap's sky light. DeferredRendering adds them up as albedo * diffuse + specular; no term has a 1/pi.
 //
 // A shader that includes this writes in fragment():
-//   IRRADIANCE = pes_sky_light(shading normal in view space, INV_VIEW_MATRIX);
+//   IRRADIANCE = pes_sky_light(shading normal in view space, INV_VIEW_MATRIX, VERTEX);
 //   BACKLIGHT = vec3(translucency T, specular scale GB2.y, 0.0);  // light() cannot read SPECULAR
 // PES_ID3 (turf) and PES_ID1 (metal) before the include choose PES's shading model; the default is 0, by material preset.
 #include "res://shaders/pes_common.gdshaderinc"
@@ -16,8 +16,39 @@ global uniform mat4 pes_ambient_b;
 uniform float preset_f0 = 0.0392157;             // A.x
 uniform vec4 preset_tint = vec4(1.0, 1.0, 1.0, 0.0);  // B: specular tint, wrap weight
 
-vec4 pes_sky_light(vec3 view_normal, mat4 inv_view) {
+// The probes of a stadium with precomputed light (EnlightenPPPI, docs/re/pes-re-stadium-light.md): PES's own textures. The grid names the
+// brick of 3 x 3 x 3 probes around a place and its size; a brick's texel holds the light and which way it comes from, a texture a channel.
+global uniform float pes_probe_cell;  // metres of the grid's finest cell; 0: this stadium has none
+global uniform sampler3D pes_probe_grid;
+global uniform sampler3D pes_probe_r;
+global uniform sampler3D pes_probe_g;
+global uniform sampler3D pes_probe_b;
+const float PROBE_GRID = 64.0, PROBE_LEVELS = 7.0, PROBE_BRICKS = 32.0;
+
+float pes_probe_channel(vec4 probe, vec3 n) {
+	float along = length(probe.yzw);
+	if (along == 0.0) return probe.x;
+	float r = along / probe.x, even = (1.0 - r) / (1.0 + r);
+	float turned = pow(max(0.5 * dot(n, probe.yzw / along) + 0.5, 1e-5), 1.0 + 2.0 * r) * (2.0 + 2.0 * r);
+	return probe.x * mix(turned, 1.0, even);
+}
+
+// What the sky and all around give a surface of that normal at a place, both in view space.
+vec4 pes_sky_light(vec3 view_normal, mat4 inv_view, vec3 view_place) {
 	vec3 n = normalize(mat3(inv_view) * view_normal);
+	if (pes_probe_cell > 0.0) {
+		vec3 cell = (inv_view * vec4(view_place, 1.0)).xyz / pes_probe_cell, at = cell / PROBE_GRID;
+		float level = floor(max(log2(4.0 * max(max(abs(at.x), abs(at.y)), abs(at.z))), 0.0));
+		if (level < PROBE_LEVELS) {
+			vec3 texel = floor(fract(at / exp2(level)) * PROBE_GRID);
+			vec4 brick = round(texelFetch(pes_probe_grid, ivec3(texel + vec3(0.0, 0.0, level * PROBE_GRID)), 0) * 255.0);
+			if (brick.a > 0.0) {
+				vec3 where = (brick.xyz + fract(cell / brick.a) * (2.0 / 3.0) + 1.0 / 6.0) / PROBE_BRICKS;
+				return vec4(max(vec3(pes_probe_channel(textureLod(pes_probe_r, where, 0.0), n), pes_probe_channel(textureLod(pes_probe_g, where, 0.0), n),
+						pes_probe_channel(textureLod(pes_probe_b, where, 0.0), n)), 0.0), 1.0);
+			}
+		}
+	}
 	vec4 v = vec4(-n.x, -n.z, n.y, 1.0);  // SH_SphereMap asm 10-14
 	return vec4(max(vec3(dot(v, pes_ambient_r * v), dot(v, pes_ambient_g * v), dot(v, pes_ambient_b * v)), 0.0), 1.0);
 }

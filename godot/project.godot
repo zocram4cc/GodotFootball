@@ -19,6 +19,8 @@ window/size/viewport_height=1080
 [rendering]
 
 renderer/rendering_method="forward_plus"
+; PES smooths its finished frame (pes-port-HandsAndHair.md 5): FXAA.
+anti_aliasing/quality/screen_space_aa=1
 ; The rig's sun lux and floodlight lumens need physical units (§7.2).
 lights_and_shadows/use_physical_light_units=true
 
@@ -33,6 +35,27 @@ pes_exposure={
 pes_bill_intensity={
 "type": "float",
 "value": 0.0
+}
+; The light probes of a stadium that brings them, set by PesModelBuilder.light_probes.
+pes_probe_cell={
+"type": "float",
+"value": 0.0
+}
+pes_probe_grid={
+"type": "sampler3D",
+"value": ""
+}
+pes_probe_r={
+"type": "sampler3D",
+"value": ""
+}
+pes_probe_g={
+"type": "sampler3D",
+"value": ""
+}
+pes_probe_b={
+"type": "sampler3D",
+"value": ""
 }
 ; PES's sky light (cb7), set by PesLighting.
 pes_ambient_r={

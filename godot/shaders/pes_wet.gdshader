@@ -27,5 +27,5 @@ void fragment() {
 	ROUGHNESS = clamp(Roughness.x, 0.0, 1.0);
 	SPECULAR = pes_specular(Specular.x);
 	BACKLIGHT = vec3(0.0, Specular.x, 0.0);
-	IRRADIANCE = pes_sky_light(n, INV_VIEW_MATRIX);
+	IRRADIANCE = pes_sky_light(n, INV_VIEW_MATRIX, VERTEX);
 }

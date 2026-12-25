@@ -51,6 +51,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("frame_number"), &PesMatch::frame_number);
   ClassDB::bind_method(D_METHOD("man_count"), &PesMatch::man_count);
   ClassDB::bind_method(D_METHOD("man_present", "index"), &PesMatch::man_present);
+  ClassDB::bind_method(D_METHOD("referee_props"), &PesMatch::referee_props);
   ClassDB::bind_method(D_METHOD("man_id", "index"), &PesMatch::man_id);
   ClassDB::bind_method(D_METHOD("man_position", "index", "alpha"), &PesMatch::man_position);
   ClassDB::bind_method(D_METHOD("man_heading", "index", "alpha"), &PesMatch::man_heading);

@@ -31,6 +31,7 @@ class PesMatch : public RefCounted {
 
   int man_count() const { return pes::kMatchMen; }  // 11 home, 11 away, the referee, his assistants
   bool man_present(int index) const;
+  int referee_props() const { return int(now_.referee_props); }
   int man_id(int index) const;  // PES's player number; it changes when another man takes the place
   Vector3 man_position(int index, double alpha) const;
   double man_heading(int index, double alpha) const;  // radians about y, 0 faces +z

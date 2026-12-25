@@ -181,7 +181,7 @@ void fragment() {
 	SPECULAR = pes_specular(specScale);                                      // Godot's own ambient reflection
 	METALLIC = 0.0;                                                          // GB2.z (asm 179)
 	BACKLIGHT = vec3(m3 * tr, specScale, 0.0);                               // for light()
-	IRRADIANCE = pes_sky_light(NORMAL, INV_VIEW_MATRIX);
+	IRRADIANCE = pes_sky_light(NORMAL, INV_VIEW_MATRIX, VERTEX);
 	// [DEVIATION 3] GB3/GB4 (velocity) are not ported: Godot's motion vectors replace them.
 	// [DEVIATION 5] MatParamIndex_0 (205 on st002) is read by no instruction of the
 	// PS (report 5.1), so no preset is applied and the parameter is not declared.
