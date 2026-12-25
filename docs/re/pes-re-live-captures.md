@@ -44,7 +44,11 @@ with `tools/capture_viewer.sh` and `--pes-state <capture>`, a few frames for eac
 
 1920x1080 pictures with a `list.txt` beside them: file, screen, keys.
 
-Keys of this install: arrows; Return = confirm; Escape = back; `\` = Start (pause, skip a replay, leave the highlights); `'` = one of LB/RB.
+Keys of this install: arrows; Return or `n` = A, confirm; Escape or `m` = B, back; `b` = X; `v` = Y; `\` = Start (pause, skip a replay, leave the
+highlights); `'` = LB (pages run backwards); `[` and `]` = LT and RT.
+
+Memory dumps of single pages, made like the captures above: `half_stats`, `full_stats`, `gp_open` (game plan, opening view), `gp_tactics` (preset
+tactics opened).
 
 ### Before a match
 
@@ -55,7 +59,10 @@ Keys of this install: arrows; Return = confirm; Escape = back; `\` = Start (paus
 - Camera settings: one camera for each kind of match.
 - System settings: match screen, audio, game speed, brightness, video, controller vibration, official competition.
 
-### Game plan (in the pause; at half time the opening view, team sheet and preset tactics)
+### Game plan
+
+Every list was opened from the pause. Before a match (from the match page and from Rematch) and at half time: the opening view, the team sheet and
+the preset tactics, and from Rematch also symbols 3 to 5; their lists were not opened again there.
 
 Two halves, one for each team; the player's own side has a row of five symbols:
 
@@ -64,15 +71,19 @@ Two halves, one for each team; the player's own side has a row of five symbols:
    Instructions (style, containment area, pressuring, defensive line, compactness), Advanced Instructions (attack 1 and 2, defence 1 and 2, each a
    list that starts with Off), Mark Settings, Fluid Formation (on/off), Copy Preset Tactics.
 2. **Team sheet / edit position.** A man is picked up with confirm; the others then show the strength they would have in his place. Confirm on a
-   substitute makes the change: a green arrow, and "Subs." counts down.
+   substitute makes the change: a green arrow, and "Subs." counts down. X on a man: the positions he can take, each with his strength there. Y:
+   player details, four pages (information, two of abilities, skills and playing styles). LT/RT changes what the small icons show.
 3. **Player settings:** captain, long and short free kick, second free kick taker, left and right corner, penalty, players to join the attack.
 4. **Support settings:** go to simple settings, switch preset tactics, auto change of attack/defence level, auto substitution, auto offside trap,
-   auto change of preset tactics.
+   auto change of preset tactics. Before a match also Auto Lineup Select, which the pause does not have.
 5. **Data management:** save, load, default.
 
-### Pause, half time
+### Pause, half time, full time
 
 - Pause: Select Sides, Help, Game Plan, Replay (greyed out at 0:00), Camera Settings, System Settings. Above it three pages: team statistics, ball
   winning areas, attacking areas.
 - Half time: first the score with the team statistics, then a menu: Highlights, Individual Match Records, 2nd Half, Game Plan, Top Menu.
 - Individual match records: a page for each team, one man at a time; the ratings are "-" at half time.
+- Full time: score and team statistics, then a menu: Highlights, Individual Match Records, Rematch, Select Team, Top Menu. Its pages: player ratings
+  (a star marks one man, the one with the highest rating here), ball winning areas, attacking areas, match events. The highlights were captured at half time only.
+- Rematch: Start Match, Game Plan, Return to Top Menu.
