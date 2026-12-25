@@ -51,6 +51,7 @@ var _accumulator := 0.0
 var _nets: Array[ArrayMesh] = []  # the goal at -x first
 var _air: Node3D  # under the camera: what falls between it and the pitch
 var _glow: Node3D  # of the stadium's lamps
+var _lamp_shadows: PesLampShadows  # by night
 var _glass: CanvasLayer  # over the picture, below everything 2D: PES's vignette
 var _stadium_parts: Array[Node3D] = []  # stadium, pitch, crowd: hidden while a scene plays in a set of its own
 var _stadium_for: Array = []  # what they were built from: _surroundings()
@@ -465,7 +466,7 @@ func _crowd_colours() -> PackedColorArray:
 
 func _add_audience() -> void:
 	_crowd = PesAudienceBuilder.new()
-	var crowd: Node3D = _crowd.build(library, _stadium_id(), _crowd_colours())
+	var crowd: Node3D = _crowd.build(library, _stadium_id(), _crowd_colours(), pes_match.season())
 	if crowd == null:
 		push_warning("no PES crowd for stadium %d" % _stadium_id())
 		_crowd = null
@@ -477,6 +478,7 @@ func _update_audience(delta: float) -> void:
 	if _crowd == null:
 		return
 	_crowd_clock += delta
+	_crowd.view(_camera.get_camera_projection()[0][0])
 	_crowd.update(_crowd_clock)
 
 # The sound cues of one logic frame: PES's crowd animation is set off by the same names.
@@ -515,6 +517,8 @@ func _show_frame(alpha: float) -> void:
 		part.visible = pes_match.stadium_shown()
 	ball.visible = pes_match.stadium_shown() and pes_match.ball_known()
 	_show_camera(alpha)
+	if _lamp_shadows:
+		_lamp_shadows.update(_skeletons, _camera)
 	if _air:
 		_air.visible = pes_match.stadium_shown()
 		_glow.visible = _air.visible
@@ -665,14 +669,11 @@ func _build_player(i: int) -> Node3D:
 	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper)
 	if body == null:
 		# ponytail: no face pack, neither his own nor the one his record names: PES makes this face from his edit data (Montage), which has
-		# no builder yet (docs/ports/pes-port-ManDetails.md 3); a team mate's stands in for it, else one of PES's own players'.
-		var faces := _faces(str(team))
-		if faces.is_empty():  # nobody in his team has one
-			if _own_faces.is_empty():
-				_own_faces = _faces("").filter(func(id: int) -> bool: return id < FIRST_PACK_FACE)
-			faces = _own_faces
-		if not faces.is_empty():
-			body = PesCharacterBuilder.new().build_player(library, team, kit, faces[i % faces.size()], number, print_name, keeper)
+		# no builder yet (docs/ports/pes-port-ManDetails.md 3); one of PES's own players' stands in for it.
+		if _own_faces.is_empty():
+			_own_faces = _faces("").filter(func(id: int) -> bool: return id < FIRST_PACK_FACE)
+		if not _own_faces.is_empty():
+			body = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper, _own_faces[id % _own_faces.size()])
 	return body
 
 func _exit_tree() -> void:
@@ -695,6 +696,13 @@ func _setup_lighting() -> void:
 	if not _settings.on("shadows"):
 		for light: Light3D in $PesLighting.find_children("*", "Light3D", true, false):
 			light.shadow_enabled = false
+	if _lamp_shadows:
+		_lamp_shadows.free()
+		_lamp_shadows = null
+	if pes_match.night() and _settings.on("shadows"):
+		_lamp_shadows = PesLampShadows.new()
+		add_child(_lamp_shadows)
+		_lamp_shadows.start(library)
 
 # The match's own ball; another match may bring another.
 func _build_ball() -> void:

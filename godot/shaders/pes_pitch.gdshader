@@ -17,6 +17,7 @@
 shader_type spatial;
 #define PES_ID3
 #include "res://shaders/pes_light.gdshaderinc"
+#include "res://shaders/pes_lamp_shadow.gdshaderinc"
 
 // ---- material params, by the fmdl's names (values read from st002) ----------
 uniform vec4 AOParamX = vec4(1.0);
@@ -150,7 +151,8 @@ void fragment() {
 	vec3 n = c * y;                                                           // asm 107
 	vec3 tOut = n * m2;                                                       // asm 110
 	vec3 uOut = vec3(0.8) - tOut;                                             // asm 111
-	ALBEDO = srgb_to_linear(clamp(ao * uOut + tOut, 0.0, 1.0));               // asm 112; GB0 is read as sRGB
+	float lamps = pes_lamp_light((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz);
+	ALBEDO = srgb_to_linear(clamp(ao * uOut + tOut, 0.0, 1.0) * lamps);       // asm 112; GB0 is read as sRGB
 
 	// ---- normal (asm 114-152) -----------------------------------------------
 	// n1 is the turf normal, tiled (asm 114-121); g is the flattened grain normal

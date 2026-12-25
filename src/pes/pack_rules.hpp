@@ -27,9 +27,6 @@ inline std::string FacePackPath(int faceId) { return FacePackPath(PlayerFaceFold
 inline std::string FaceTextureDir(int faceId) { return FaceTextureDir(PlayerFaceFolder(faceId)); }
 std::string TextureStem(const std::string& file);  // file name without directory or extension
 
-// A copy of the model that packs lay over it against PES's smoothing in time; it shows nothing of its own. What a pack calls its materials does
-// not matter: of this install's 788 "antiblur" ones one is a whole man, and all 911 "outline" ones have ordinary techniques.
-bool IsBlurGuard(std::string_view technique);
 bool IsEffectTexture(const std::string& stem);       // aura, effect, fx_, smoke, flare
 bool IsKitSlotTexture(const std::string& stem);      // dummy_kit, or the bare u0<team>p0
 bool IsPlaceholderTexture(const std::string& stem);  // dummy*
