@@ -16,6 +16,9 @@ inline float Signed(float angle) {
   return std::abs(angle) > kHalfTurn ? angle - (angle < 0 ? -kFullTurn : kFullTurn) : angle;
 }
 
+// PES's 0x14043A0A0.
+inline float TurnFromTo(float from, float to) { return Signed(Wrapped(to) - Wrapped(from)); }
+
 inline float AngleBetween(float a, float b) { return std::abs(Signed(b - a)); }
 
 }  // namespace pes
