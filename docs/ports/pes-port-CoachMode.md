@@ -229,3 +229,33 @@ from the empty values, so they are the only fields whose place this confirms.
 4. `mark SHIRT SHIRT|none`, after the question of the exchanged places.
 5. `fluid N on|off`, then `place` for each of the three phases (today it is one order for a man), then the list of formations.
 6. Copying a preset and Data Management: the record's preset of 0xA0 bytes as a whole.
+
+## 9a. The Game Plan's orders and fields: the contract with the screens (25-12-26)
+
+`MAN` is a shirt number, or `#PLACE`, his place in `MatchCoach::man` from 0 (two men of a team may wear one number: the screens send `#PLACE`). `PHASE` is `kick-off`,
+`attack` (with the ball) or `defence` (without it); left out: all three. `in N` before an order means preset tactics N, 1 to 3; left out: the one in use.
+"takes": the program takes the order today. A line it does not take is named on its error output and changes nothing.
+
+| order | does | takes |
+|---|---|---|
+| `TEAM plan N` | uses preset tactics N | yes |
+| `TEAM level up\|down` | attack level | yes |
+| `TEAM change MAN MAN` | who goes, who comes, at the next stoppage | yes |
+| `TEAM swap MAN MAN` | two men change places; one of them from the bench: the same as `change` | on the pitch |
+| `TEAM [in N] slider support\|line\|compactness 1..10` | | without `in N` |
+| `TEAM [in N] style NAME 0\|1` | names in section 3 | without `in N` |
+| `TEAM [in N] instruction 1..4 WHICH [MAN]` | WHICH 0: none | without `in N` |
+| `TEAM [in N] place MAN POSITION DEPTH WIDTH [PHASE]` | position 1 to 12, depth 0 to 52, width 0 to 104 | all phases at once |
+| `TEAM [in N] fluid on\|off` | one formation, or three by phase | no |
+| `TEAM [in N] formation WHICH [PHASE]` | one of PES's list | no; the list is OPEN |
+| `TEAM [in N] mark MAN MAN\|none` | own man, opponent | no |
+| `TEAM copy N M` | preset N over preset M | no |
+| `TEAM default` | the plan as the team brought it into the match | no; what PES's own does is OPEN |
+| `TEAM captain MAN` | | no |
+| `TEAM taker KIND MAN` | KIND 0 to 5 (0 long free kick, 1 short, 2 second man, 3 corner left, 4 right, 5 penalty; 0 to 4 INF) | no |
+| `TEAM join 1..3 MAN\|none` | who joins the attack at a set piece | no |
+| `TEAM auto level\|preset\|trap on\|off` | the computer does it | no |
+| `TEAM auto changes 0..3` | 0 off; what 1 and 2 mean is OPEN | no; fixed at 1 |
+
+Fields: `pes::MatchCoach` and what stands in it, `src/pes/match_frame.hpp`. A field whose source is not known keeps `kNotKnown` (condition, own position) or 0 (rating):
+draw nothing there, no guess. Not in the frame, because OPEN: the list of formations, a formation's name, the rank badge, the portrait's path.
