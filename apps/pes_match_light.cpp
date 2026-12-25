@@ -14,6 +14,7 @@
 
 #include "pes_dispatch.hpp"
 #include "pes_state.hpp"
+#include "pes/lighting.hpp"
 
 uint64_t pes_native_block(PesState&, uint64_t bytes, uint64_t align);
 
@@ -82,7 +83,24 @@ void Unlock(PesState&) {}
 
 PesFn LightService(uint64_t va) { return !g_s ? nullptr : va == 0x14167E480 ? Lock : va == 0x14167E6B0 ? Unlock : nullptr; }
 
-void SolveLight(PesState& state, const std::string& dir) {
+StadiumDay DayOf(const pes::PesVfs& vfs, int stadium) {
+  StadiumDay day;
+  std::string error;
+  const auto rig = pes::LoadLightRig(vfs, stadium, false, &error);
+  const auto sky = pes::LoadAtsh(vfs, stadium, false, &error);
+  if (!rig || !sky) return day;
+  const pes::TimeSpanSettings& span = rig->SpanForDayNight(false, 0);
+  const pes::LightSettings& s = span.settings;
+  const int hour = s.overrideDateTime ? s.dateTimeHour : span.startHour, minute = s.overrideDateTime ? s.dateTimeMinute : span.startMinute;
+  day.to_sun = pes::KeyLightToDirection(rig->atmosphere, hour, minute);
+  day.sun = pes::SunColour(s, &*sky, false, hour, minute);
+  day.sky = pes::AtshSkySh(*sky, false, hour, minute);
+  const double scale = rig->atmosphere.daySkyAmbientScale * rig->atmosphere.skyLightLuminanceScale;
+  for (auto& c : day.sky) c = {c.x * scale, c.y * scale, c.z * scale};
+  return day;
+}
+
+void SolveLight(PesState& state, const std::string& dir, const StadiumDay& day) {
   g_s = &state;
   const FloatMode entered;
   std::fprintf(stderr, "LIGHT entered with MXCSR %#x, x87 %#x\n", entered.sse, entered.x87);
@@ -112,9 +130,13 @@ void SolveLight(PesState& state, const std::string& dir) {
   g_pitch = w * 4, g_texture[0] = Block(w * h * 4), g_texture[1] = Block(w * h * 4);
   const uint64_t light = Block(0x40), lights = Block(8), visible = Block(8);
   Put<uint32_t>(light, 2);
-  // PES's own record of the sun and its sky cube at 17:30, out of the captured match
-  const uint64_t sun = At<uint64_t>(0x262B1CE0 + 0x90), env = At<uint64_t>(0x27F64980 + 0x18);
-  std::memcpy(reinterpret_cast<void*>(light + 0x10), reinterpret_cast<const void*>(sun + 0x10), 0x20);
+  const auto put3 = [](uint64_t at, const pes::Vec3& v, float w) { Put(at, float(v.x)), Put(at + 4, float(v.y)), Put(at + 8, float(v.z)), Put(at + 12, w); };
+  put3(light + 0x10, {-day.to_sun.x, -day.to_sun.y, -day.to_sun.z}, 1), put3(light + 0x20, day.sun, 1);
+  // The sky as PES gives it: its nine coefficients, turned into a cube of 2 x 2 texels a side.
+  const uint64_t sky = Block(0x40), sky_rows = Block(9 * 16), made = Block(8);
+  for (size_t i = 0; i < day.sky.size(); ++i) put3(sky_rows + 16 * i, day.sky[i], 0);
+  Call(0x14178F3F0, {sky}), Call(0x14178FA70, {sky, made, 2, 0}), Call(0x14178F4F0, {sky, sky_rows, 1});
+  const uint64_t env = At<uint64_t>(sky + 0x18);
   Put(lights, light);
   std::vector<uint64_t> sets;
   for (int i = 0;; ++i) {

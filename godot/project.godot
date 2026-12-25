@@ -11,6 +11,11 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 ; GameplayFootball's fixed 10 ms simulation tick.
 common/physics_ticks_per_second=100
 
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+
 [rendering]
 
 renderer/rendering_method="forward_plus"
