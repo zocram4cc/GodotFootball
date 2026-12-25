@@ -6,6 +6,7 @@
 #include "../carrier_memory.hpp"
 #include "../pes_replace.hpp"
 #include "choice.hpp"
+#include "thoughts.hpp"
 
 // PES's functions these call.
 #define PES_FUNCTIONS(X)                                                                                                                      \
@@ -35,35 +36,10 @@ constexpr uint64_t kAnalysisBallExpected = 0x2482C, kAnalysisBearings = 0x228D4,
 constexpr int kOneTouchShoot = 11, kOneTouchPass = 12, kPinpointCrossing = 14, kHeight = 0x31;
 constexpr int kEverybodyPlaysFirstTime = 20;  // of the things a team's level allows
 
-struct Answer {
-  Act act;
-  int32_t unknown_04, receiver;  // a dribble keeps here how good it is
-  float direction;
-  uint8_t unknown_10[0x0C];
-};
-static_assert(sizeof(Answer) == 28);
-
-struct Thoughts {
-  uint32_t count;
-  int32_t kind[kNothing];
-  int8_t place[kNothing];  // of each kind in the list, below 0: not in it
-  uint8_t unknown_81[3];
-  Answer answer[kNothing];
-};
-static_assert(offsetof(Thoughts, place) == 0x68 && offsetof(Thoughts, answer) == 0x84);
-
-struct PassTo {
-  int32_t openness;
-  uint8_t unknown_04[0xDC];
-  float direction, from_attack, from_his_facing, unknown_EC[3];
-};
-static_assert(sizeof(PassTo) == 248 && offsetof(PassTo, direction) == 0xE0);
-
 // Where the parts of PES's thinking man lie that this choice reads.
 constexpr uint64_t kManHimself = 0x1C, kManSenses = 0x78, kManView = 0xEC, kManAttack = 0x32B0, kManCourse = 0x3380, kManThoughts = 0x3E20, kManDoing = 0x41E4,
                    kManDribble = 0x4204;
-constexpr uint64_t kViewPasses = 0xB6C, kViewInDanger = 0x31C1;
-constexpr uint64_t kPassesByFoot = 0x68, kPassesHigh = 0xB10;  // INF: two answers for every mate
+constexpr uint64_t kViewInDanger = 0x31C1;
 
 
 class Choice {
@@ -119,6 +95,7 @@ class Choice {
   }
   bool Has(int skill) { return Call<bool>(s_, pes_fn_14063E960, teams_, Me(), skill); }
   const Pressed& PressureOnHim() const { return PressureOnTheCarrier(at_ + kManView); }
+  const Passes& MatesPasses() const { return At<Passes>(at_ + kManView + kViewPasses); }
   bool IsCloseToGoal() const { return GoalOf(at_ + kManView).IsClose(); }
   int Attack() const { return At<int32_t>(at_ + kManAttack + 0x08); }
   float Course() const { return At<float>(at_ + kManCourse); }
@@ -190,8 +167,8 @@ class Choice {
   int OpenMate(float opponents_direction, bool in_own_box) {
     int most = 0;
     for (int mate = 0; mate < kTeamSize; ++mate) {
-      for (const uint64_t table : {kPassesByFoot, kPassesHigh}) {
-        const PassTo& pass = At<PassTo>(at_ + kManView + kViewPasses + table + mate * sizeof(PassTo));
+      for (const PassTo* table : {MatesPasses().to_feet, MatesPasses().into_space}) {
+        const PassTo& pass = table[mate];
         most = MostOpen(most, {.openness = pass.openness, .from_his_facing = pass.from_his_facing, .from_the_opponent = AngleBetween(opponents_direction, pass.direction)},
                         in_own_box);
       }
@@ -220,7 +197,7 @@ class Choice {
       if (IsCloseToGoal()) return true;
       if (Attack() == kPes.back_pass.through) {
         if (pass.act != Act::kPass || uint32_t(pass.receiver) >= kPlayers) return true;
-        const PassTo& way = At<PassTo>(at_ + kManView + kViewPasses + kPassesByFoot + pass.receiver % kTeamSize * sizeof(PassTo));
+        const PassTo& way = MatesPasses().to_feet[pass.receiver % kTeamSize];
         return GivesUpThroughBall({.from_attack = way.from_attack, .he_from_course = AngleBetween(Facing(), Course()),
                                    .dribble_from_course = AngleBetween(Dribble().direction, Course()), .can_dribble = Dribble().act != Act::kNone});
       }

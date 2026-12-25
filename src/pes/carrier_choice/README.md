@@ -28,7 +28,9 @@ In a running match the dribble was never in the list, so its rules are proven on
 
 ## Still translated
 
-What makes the list: finding the mates, how open each is, the crosses, the clearance. The shot is by hand: [carrier_shot](../carrier_shot/README.md).
+The passes into space, in front of goal, one-two, safe and long, the crosses and the clearance. By hand are what he sees of the mates
+([carrier_passes](../carrier_passes/README.md)), the order of the list ([carrier_list](../carrier_list/README.md)), the shot
+([carrier_shot](../carrier_shot/README.md)) and the pass forward ([carrier_forward](../carrier_forward/README.md)).
 
 ## Proof
 

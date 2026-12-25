@@ -174,6 +174,12 @@ Supersedes §0.5, §4 (closing cap, partner fields), §7 (freemove.o live) and �
 
 **Correction to §0.5 (class word).** The class word is byte `0x7c` = word `0x1f`. CONFIRMED: `FUN_1406c2f80(P, req)` reads `*(int*)(req+0x7c)` (a byte offset, `req` is `longlong`), tests `< 3`, and INIT writes `= 1` (`1406c2f80` line 123, 169). Ramp (`param_2[0x1f]`, `int*`) and dwell (`*(int*)(param_2+0x7c)`) agree. Repo mismatch: `moveword::kFootBandSide = 0x7c` is used as a WORD index (`MoveReq::U(word) = words_[word]`, `movestep.hpp:184`), so every reader reads byte `0x1f0`, not `0x7c`. The right word is `0x1f`. The name is also suspect: this word is the 0..3 class used by the dwell, ramp and step tables, and the repo labels it "foot band side". Its reader `FUN_1406c2f80` is the class test. Readers to fix: `movestep_run.cpp:2259,2396`, `movestep_step.cpp:111,174,333,361`, `movestep_turn.cpp:1258,1293,3145`. Verdict: the class word (PES byte 0x7c) is right; `kFootBandSide = 0x7c` is wrong. Whether the repo's foot-band use is a second field that shares this word is OPEN.
 
+**CORRECTION (hardware watch on a falling man, bit 2): `hu+8` IS a copy of `P+0xAD0`.** The block `P+0xAC8` is copied by `0x140430500` (called from
+`0x1406FA780`, `rdx = P+0xAC8`) into the action's block, and from there by `0x140432D30` (from `0x1404336C0`) into `hu`. So the writer of the flags is
+`0x1406F6CE0` (`r14 = P+0xAC8`, word `[r14+8]`), bit 27 included. **Bit 2 = the body is near the ground**: joints 7 and 10 both at most
+0.56 m x `P+0x3B18` high, or one of them at most 0.335 m x it (`0x140A6D400`, rows 2 and 1). CONFIRMED (code; seen set in action 17 FALL_DOWN from
+frame 20 on). Which joints 7 and 10 are: open. The paragraph below is superseded.
+
 **1. `hu+8` publisher: bit 27 is NOT P+0xad0 by offset (INF-high, source OPEN).**
 - Object chain: `hu(i) = G+(i+0xa5)*0x28` is the published copy of the match-player block `PM+0xc8` (EV-CONTACT-0013). PM is the match::Player (vtable 0x1426329a8); the AnimePlayer is `P = PM+0x7d8`. So `P+0xad0` is `PM+0x12a8`, not `PM+0xd0`.
 - Writers of bit 27 at disp32 `0xd0` (or/and/bts/btr with the immediate): 0 functions (`tools/bit27c.py`).

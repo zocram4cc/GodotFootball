@@ -17,7 +17,8 @@ inline constexpr uint64_t kMotionPosition = 0x55C;
 inline constexpr int kTeamSize = 11, kPlayers = 2 * kTeamSize;
 
 struct Himself {
-  int32_t player, unknown_04, side, number, unknown_10;
+  int32_t player, unknown_04, side, number;
+  float heading;  // of his team's attack
   float forward;
   Vec3 position;
   float up_the_pitch;
@@ -63,21 +64,76 @@ struct Pressed {
   float rings[3];
   uint8_t unknown_20[0x10];
   uint32_t within[3];  // opponents, of the rings
-  uint8_t unknown_3C[0x10];
   struct {
-    float distance, direction;
-    uint8_t unknown_08[0x14];
-  } opponent[kTeamSize];
-  uint8_t unknown_180[4];
+    uint8_t counts, unknown_01[3];  // 0: not on the pitch, lying or injured
+    Vec3 at;
+    float distance, direction;      // metres, not squared
+    uint32_t frames_ahead;
+  } opponent[kTeamSize];            // by their number in the team, 0 is the goalkeeper at the kick-off
 };
-static_assert(offsetof(Pressed, within) == 0x30 && offsetof(Pressed, opponent) == 0x4C);
+static_assert(sizeof(Pressed) == 0x170 && offsetof(Pressed, within) == 0x30 && offsetof(Pressed, opponent) == 0x3C);
 inline constexpr uint64_t kViewPressure = 0x2124;
-inline const Pressed& PressureOnTheCarrier(uint64_t view) {
-  constexpr uint64_t kEntries = 0xCC, kEntryBytes = 0x170;
-  const uint64_t table = view + kViewPressure;
-  const int carrier = At<int32_t>(table);
-  return At<Pressed>(table + kEntries + (carrier < kTeamSize ? carrier * int64_t(kEntryBytes) : 0));
+inline const Pressed& PressureOn(uint64_t view, int number) {
+  constexpr uint64_t kEntries = 0xCC;
+  return At<Pressed>(view + kViewPressure + kEntries + (number < kTeamSize ? number * int64_t(sizeof(Pressed)) : 0));
 }
+inline const Pressed& PressureOnTheCarrier(uint64_t view) { return PressureOn(view, At<int32_t>(view + kViewPressure)); }
+
+// His plans, and what the chosen one says of the next step.
+struct Plans {
+  struct Each {
+    uint64_t table, memory;
+  } each[10];
+  int32_t chosen;
+  uint8_t unknown_A4[0x1C];
+  float course;  // where he is going
+  int32_t unknown_C4, unknown_C8, aims_at;
+  float to_target;
+  uint8_t unknown_D4[4], may_cross_or_play_safe, holds_target, unknown_DA[2];
+  uint32_t unknown_DC;  // INF, all but the chosen one and his course
+};
+static_assert(offsetof(Plans, chosen) == 0xA0 && offsetof(Plans, course) == 0xC0 && offsetof(Plans, aims_at) == 0xCC && offsetof(Plans, holds_target) == 0xD9 && offsetof(Plans, unknown_DC) == 0xDC);
+
+// What every one of his thoughts is given.
+struct Thought {
+  const Himself* he;
+  uint64_t teams, unknown_10, team_plan;
+  const Senses* senses;
+  uint64_t view, attack;
+  const Plans* plans;
+};
+static_assert(sizeof(Thought) == 0x40);
+
+// What he makes of a pass to one mate at one place (carrier_passes).
+struct PassTo {
+  int32_t openness;  // 0 an opponent is in the way, 5 wide open
+  int32_t way;       // seen from the attack: 0 forward, 1 back, 2 across
+  int32_t side;      // seen from where he looks: 3 ahead, 4 to the side, 5 behind him
+  Vec3 to;
+  struct Man {
+    int32_t player;
+    float distance;
+  } men[2][kTeamSize];  // both teams by their distance to the place when the ball leaves him
+  uint8_t men_count[2], place[kPlayers];
+  float direction, from_attack, from_his_facing, distance;
+  float difficulty;  // how badly he is placed for a pass at all; lets opponents reach farther
+  float room;        // of the opponent nearest to it, in percent of what he reaches
+};
+static_assert(sizeof(PassTo) == 0xF8 && offsetof(PassTo, men_count) == 0xC8 && offsetof(PassTo, direction) == 0xE0);
+
+enum Mate : int32_t { kNotLookedAt = 0, kNotPlaying = 1, kHimself = 2, kOffThePitch = 4, kTakesTheKick = 5, kOffside = 6, kHandlesTheBall = 7, kDown = 8, kInjured = 9, kInAScene = 10, kCanGetIt = 11 };
+
+struct Passes {
+  int32_t with_openness[6];  // how many mates of each openness, by the pass to the feet
+  int32_t with_way[6];       // and of each way and side
+  uint32_t offside_frames;   // the offside line is where it will be so many frames from now
+  float offside_line;
+  uint32_t kick_frames;      // until the ball can leave him
+  Mate mate[kTeamSize];
+  PassTo to_feet[kTeamSize], into_space[kTeamSize];
+};
+static_assert(sizeof(Passes) == 0x15B8 && offsetof(Passes, to_feet) == 0x68 && offsetof(Passes, into_space) == 0xB10);
+inline constexpr uint64_t kViewPasses = 0xB6C;
 
 inline uint64_t AddressOf(const auto& v) { return reinterpret_cast<uint64_t>(&v); }
 inline uint64_t Main() { return At<uint64_t>(kMatchMain); }
