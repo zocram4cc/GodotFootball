@@ -45,4 +45,7 @@ A ball one of our own men has (`1421153C0`), whether a ball is high (`1405083A0`
 `pes_match_check` ([developing](../../../docs/developing.md)) with a development harness (not in the repository) that puts random situations into a running match's
 memory: 0 of 110,440 calls differ (he comes out in 10,127 of them), and every line here ran.
 
+A whole match, 39,270 frames, is the same with PES's functions and with ours (defender_press, defender_tackle, keeper_rush and keeper_save together),
+byte by byte.
+
 Evidence: [pes-re-goalkeeper](../../../docs/re/pes-re-goalkeeper.md), sections 11 and 12. That report takes the number 33185 for a state of the ball; it is a player's.
