@@ -216,6 +216,12 @@ running match and the sheet had it afterwards. "Record" is counted from the side
   Our `plan N` works whatever it says: a page that offers the switch has to hold `plan` back itself.
 - **PES uses them** (seen, 757-721, takers ordered at frame 1,000): with every kind given to place 2 at home and 5 away, all three corners that came were taken by just these (seed 12,
   frame 13,275; seed 13, frames 8,630 and 28,210); the sheets had 9 and 10, 3 and 4 there. A free kick deep in the own half was taken by the keeper all the same.
+- **Marks** (seen, the same start with and without the order at frame 1,310, some 7,500 frames of play each): with the ball in the own half the man stood within 3 m of the
+  opponent he was given in 29, 34 and 11 % of the frames, against 3, 1 and 0 %; mean distance 9.7, 13.1 and 18.0 m against 23.1, 26.1 and 33.7.
+- **A saved state** keeps all of it: 90 frames after 27 such orders the state was saved, and the 500 frames from it had the same men, ball, HUD and boards as the unbroken run (only
+  the sounds' own numbers differ, and one byte of the camera in the first frame).
+- **Without an order nothing changes:** a whole match (757-721, seed 7, 39,270 frames to the end of its after-match scenes) gives the same hash in every frame as the program before
+  this work; the boards themselves, whose layout is new, are left out of the hash.
 - The computer's substitutions: ours are on from the start (1), because of the menu for a hurt man that nobody would see (section 3). `auto changes 0` turns that off again.
   The value is written to the side in every tick; a saved state has it in `start.txt` (`changes SIDE VALUE`).
 
