@@ -65,6 +65,8 @@ class PesMenu : public PesHud {
   void DrawShape(const RID& item, const Transform2D& at, const Loaded& from, const std::string& image, const Color& colour);
 
   std::map<const pes::afp::Region*, Ref<ImageTexture>> shapes_;
+  static Ref<Texture2D> WhiteOf(const Ref<Image>& shape);
+  std::map<uint64_t, Ref<Texture2D>> whites_;  // of set pictures, by their number
   std::map<std::string, Film> films_;
   std::vector<std::string> roots_;
   std::vector<RID> items_;

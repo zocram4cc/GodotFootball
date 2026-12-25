@@ -21,6 +21,7 @@ class PesHud : public RefCounted {
   static constexpr int kMatchBold = 21;  // PES's number for the font of its scoreboard and plates
   void open(const Ref<PesLibrary>& library);
   Error add_textures(const String& container);  // pictures that the movies of every screen may use
+  Error preload(const String& container);       // read and cut before a screen of it shows: add_screen then takes no time
   Error add_font(int number, const String& path);
   // movie of container, placed where the layout file has `place`.
   Error add_screen(const String& container, const String& movie, const String& layout, const String& place);
@@ -51,10 +52,11 @@ class PesHud : public RefCounted {
   static void _bind_methods();
 
  protected:  // PesMenu draws with them
+  struct Cut { Ref<Image> image; Ref<ImageTexture> texture; Size2 size; };  // the texture is made when the region is first drawn
   struct Loaded {
     pes::afp::Container data;
     std::vector<Ref<Image>> sheets;
-    mutable std::map<std::string, Ref<ImageTexture>> cuts;  // each region that was drawn, by name
+    mutable std::map<const pes::afp::Region*, Cut> cuts;  // each region of the sheets
   };
   struct Text { String text; int align; double scale; int font; Color colour; };
   struct Screen {
@@ -73,6 +75,7 @@ class PesHud : public RefCounted {
     Vector2 ball;
   };
   const Loaded* Load(const String& path);
+  static void CutRegions(Loaded& of);
   Screen* Find(const String& movie);
   // Where a film's picture lies: on its own container's sheets or on the shared ones.
   const pes::afp::Region* FindRegion(const Loaded& from, const std::string& image, const Loaded** holder) const;

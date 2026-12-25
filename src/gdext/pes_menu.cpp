@@ -186,6 +186,15 @@ void PesMenu::NextItem(Pen& pen, const Rect2* mask) {
   server->canvas_item_set_custom_rect(pen.item, mask != nullptr, mask ? *mask : Rect2());
 }
 
+// The picture's shape alone, to be drawn in any colour.
+Ref<Texture2D> PesMenu::WhiteOf(const Ref<Image>& shape) {
+  if (shape->is_compressed()) shape->decompress();
+  shape->convert(Image::FORMAT_RGBA8);
+  for (int y = 0; y < shape->get_height(); ++y)
+    for (int x = 0; x < shape->get_width(); ++x) shape->set_pixel(x, y, Color(1, 1, 1, shape->get_pixel(x, y).a));
+  return ImageTexture::create_from_image(shape);
+}
+
 void PesMenu::DrawShape(const RID& item, const Transform2D& at, const Loaded& from, const std::string& image, const Color& colour) {
   const Loaded* holder;
   const pes::afp::Region* const region = FindRegion(from, image, &holder);
@@ -194,11 +203,7 @@ void PesMenu::DrawShape(const RID& item, const Transform2D& at, const Loaded& fr
   const Rect2i cut(r.left, r.top, r.right - r.left, r.bottom - r.top);
   const auto [own, first] = shapes_.try_emplace(&r);
   if (const Ref<Image>& sheet = holder->sheets[size_t(r.sheet)]; first && sheet.is_valid() && cut.has_area()) {
-    const Ref<Image> shape = sheet->get_region(cut);
-    shape->convert(Image::FORMAT_RGBA8);
-    for (int y = 0; y < cut.size.y; ++y)
-      for (int x = 0; x < cut.size.x; ++x) shape->set_pixel(x, y, Color(1, 1, 1, shape->get_pixel(x, y).a));
-    own->second = ImageTexture::create_from_image(shape);
+    own->second = WhiteOf(sheet->get_region(cut));
   }
   if (own->second.is_null()) return;
   RenderingServer* server = RenderingServer::get_singleton();
@@ -252,8 +257,14 @@ void PesMenu::DrawFilm(Pen& pen, const std::string& film, const Transform2D& at,
       DrawFilm(pen, guest->film, guest->stretched ? here * Transform2D(d.width / size.x, 0, 0, d.height / size.y, 0, 0) : corner, ink);
     }
     if (const Ref<Texture2D>* picture = Entry(screen->pictures, d.path, d.path.size() - 1)) {
+      Ref<Texture2D> shown = *picture;
+      if (d.multiply.r == 0 && d.multiply.g == 0 && d.multiply.b == 0) {  // recoloured, as a chosen button's icon
+        const auto [own, first] = whites_.try_emplace(shown->get_instance_id());
+        if (const Ref<Image> image = first ? shown->get_image() : Ref<Image>(); image.is_valid()) own->second = WhiteOf(image);
+        if (own->second.is_valid()) shown = own->second, ink = Color(d.add.r, d.add.g, d.add.b, ink.a);
+      }
       server->canvas_item_add_set_transform(pen.item, here);
-      server->canvas_item_add_texture_rect(pen.item, box, (*picture)->get_rid(), false, ink);
+      server->canvas_item_add_texture_rect(pen.item, box, shown->get_rid(), false, ink);
     } else if (text) {  // the clip's rectangle is stretched to the text's box; the letters are not
       // A film may colour its texts; a text with a colour of its own keeps that.
       const Color white(1, 1, 1);

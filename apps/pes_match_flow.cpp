@@ -1,0 +1,110 @@
+#include "pes_match_flow.hpp"
+
+#include <cstdio>
+#include <utility>
+
+#include "pes_match_addresses.hpp"
+#include "pes_match_coach.hpp"
+
+namespace {
+
+constexpr uint64_t kFadeTick = 0x141F16540;                              // (fade, xmm1 = seconds)
+// The owner's state 0x13 is the break between two periods; in its step 2 the scene runs behind the menu until somebody presses "continue".
+constexpr uint8_t kBreak = 0x13, kBreakWaits = 2, kContinue = 1;
+constexpr int kBreakShown_frames = 10 * 60;  // ours, for a run nobody watches (BreaksWait)
+
+}  // namespace
+
+bool WaitsAtBreak() {
+  const uint64_t owner = At<uint64_t>(kMatchOwner);
+  return owner && At<uint8_t>(owner + kOwnerState) == kBreak && At<uint8_t>(owner + kOwnerStep) == kBreakWaits;
+}
+
+Fades ScreenFades() {
+  constexpr uint64_t kScreens = 0x1437F5CA8, kFades = 0x18;
+  constexpr size_t kKinds = 5;
+  Fades fades{};
+  if (const uint64_t screens = At<uint64_t>(kScreens))
+    for (size_t i = 0; i < fades.size(); ++i) fades[i] = At<uint64_t>(At<uint64_t>(screens + i / kKinds * 8) + kFades + i % kKinds * 8);
+  return fades;
+}
+
+// One frame of PES's. Its drawing (0x141F17B70) ticks the cross-fades; one tick more than PES's would halve them and bare a new scene's first frames.
+// Ticked here: a wipe, which PES holds until its film has played (it does not play in this program; the replay waits for the end), and a fade PES
+// did not draw.
+void RunFrame(const Call& frame) {
+  const Fades fades = ScreenFades();
+  std::array<std::pair<int32_t, float>, std::tuple_size_v<Fades>> before;
+  for (size_t i = 0; i < fades.size(); ++i)
+    if (fades[i]) before[i] = {At<int32_t>(fades[i] + kFadeState), At<float>(fades[i] + kFadeElapsed_s)};
+  Run(frame);
+  for (size_t i = 0; i < fades.size(); ++i)
+    if (fades[i] && (At<uint64_t>(fades[i]) == kWipeVtable || before[i] == std::pair(At<int32_t>(fades[i] + kFadeState), At<float>(fades[i] + kFadeElapsed_s))))
+      Run({kFadeTick, fades[i], g_capture.gpr[RDX], kDrawStep_s});
+}
+
+// From the kick-off's state to the last one before a match is taken down (0x15): there its owner takes kLeaveMatch.
+bool MatchRuns() {
+  constexpr uint8_t kPlay = 0x10, kDown = 0x15;
+  const uint64_t owner = At<uint64_t>(kMatchOwner);
+  return owner && At<uint8_t>(owner + kOwnerState) >= kPlay && At<uint8_t>(owner + kOwnerState) < kDown;
+}
+// PES's video thread (0x141B6C6F0) carries out what the game asks of a movie's player. It is not here and no movie is decoded, but a player asked to
+// stop has to say so: before the owner loads a match it waits until every movie of sys::MovieManager is closed (0x14149D1D0).
+constexpr uint64_t kMovieManager = 0x143704EA8, kMovieList = 8, kMovieOfNode = 0x10, kPlayerOfMovie = 0x18, kPlayerImpl = 0x10;
+constexpr uint64_t kPlayerStatus = 0xEA, kPlayerRequests = 0xEC;
+constexpr uint32_t kStopRequests = 0x207;  // the bits 0x141B6C7D9 tests
+constexpr uint8_t kPlayerStopped = 0;
+
+void StopMovies() {
+  const uint64_t manager = At<uint64_t>(kMovieManager);
+  if (!manager) return;
+  const uint64_t end = At<uint64_t>(manager + kMovieList);
+  for (uint64_t node = At<uint64_t>(end); node != end; node = At<uint64_t>(node)) {
+    const uint64_t player = At<uint64_t>(At<uint64_t>(node + kMovieOfNode) + kPlayerOfMovie), impl = player ? At<uint64_t>(player + kPlayerImpl) : 0;
+    if (!impl || !(At<uint32_t>(impl + kPlayerRequests) & kStopRequests)) continue;
+    *reinterpret_cast<uint32_t*>(impl + kPlayerRequests) = 0;
+    *reinterpret_cast<uint8_t*>(impl + kPlayerStatus) = kPlayerStopped;
+  }
+}
+
+// A button during the walk-in: its scenes' player (0x141F59380) sees this byte at its next step and ends them all, once everything is loaded and as
+// long as PES lets them be skipped.
+// False: PES still loads the match, and the button waits.
+bool SkipWalkIn() {
+  constexpr uint8_t kWalkIn = 0x0E, kWalkInRuns = 7;
+  constexpr uint64_t kScenes = 0x18F38, kSkipPressed = 0x56;
+  const uint64_t owner = At<uint64_t>(kMatchOwner);
+  if (!owner || At<uint8_t>(owner + kOwnerState) < kWalkIn) return false;
+  if (At<uint8_t>(owner + kOwnerState) > kWalkIn) return true;
+  if (At<uint8_t>(owner + kOwnerStep) < kWalkInRuns) return false;
+  if (const uint64_t scenes = At<uint64_t>(owner + kScenes)) *reinterpret_cast<uint8_t*>(scenes + kSkipPressed) = 1;
+  return true;
+}
+
+// The same menu when the match and its replays are over. No period comes then: "continue" would show the end's scenes over and over; the match waits to be left.
+bool WaitsAfterTheMatch() {
+  constexpr uint32_t kFullTime = 10;
+  return WaitsAtBreak() && At<uint32_t>(At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameMatchInfo) + kInfoBlock) + kBlockHeader + kInfoPeriod) == kFullTime;
+}
+
+void PressContinue() {
+  static int shown = 0;
+  const bool asked = AskedContinue();
+  if (!WaitsAtBreak()) shown = 0;
+  else if (!WaitsAfterTheMatch() && (asked || (++shown >= kBreakShown_frames && !BreaksWait()))) {
+    shown = 0;
+    *reinterpret_cast<uint8_t*>(At<uint64_t>(kMatchOwner) + kOwnerCommand) = kContinue;
+  }
+}
+
+#ifdef PES_EMULATE
+void TraceOwner() {  // every change of the owner's state and step, and of the match's load step
+  constexpr uint64_t kMatchLoadStep = 0x08;  // match::Match, a u32: 0 to 0x1C it loads, 0x1D it plays (docs/ports/pes-port-MatchLife.md 2)
+  static uint32_t last = ~0u;
+  const uint64_t owner = At<uint64_t>(kMatchOwner), match = At<uint64_t>(kMatchSlot);
+  const uint32_t now = uint32_t(owner ? At<uint16_t>(owner + kOwnerState) : 0xFFFF) << 16 | (match ? At<uint16_t>(match + kMatchLoadStep) : 0xFFFFu);
+  if (now != last) std::fprintf(stderr, "pes_match: frame %d: owner %x step %x, match step %x\n", g_frame_number, now >> 16 & 0xFF, now >> 24, now & 0xFFFF);
+  last = now;
+}
+#endif

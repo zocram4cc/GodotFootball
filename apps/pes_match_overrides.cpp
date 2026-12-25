@@ -1,0 +1,105 @@
+// Functions of PES's that this program answers itself, because what they ask (the renderer, the sound middleware, the clock, the
+// stadium packs) is not here or is done another way.
+#include <algorithm>
+#include <cstring>
+#include <iterator>
+
+#include "pes_match_addresses.hpp"
+#include "pes_match_process.hpp"
+#include "pes_match_system.hpp"
+
+// The linker sends the layer's calls of these here (CMakeLists.txt: --wrap).
+extern "C++" {
+void __real_pose(PesState& s) __asm__("__real__Z16pes_fn_14195D010R8PesState");
+void __real_pose_now(PesState& s) __asm__("__real__Z16pes_fn_14195D080R8PesState");
+void __wrap_pose_now(PesState& s) __asm__("__wrap__Z16pes_fn_14195D080R8PesState");
+void __wrap_pose(PesState& s) __asm__("__wrap__Z16pes_fn_14195D010R8PesState");
+void __real_anime(PesState& s) __asm__("__real__Z27pes_service_anime_singletonR8PesState");
+void __wrap_anime(PesState& s) __asm__("__wrap__Z27pes_service_anime_singletonR8PesState");
+}
+
+namespace {
+
+// Lets PES hand out the next buffer of a ring of poses at once.
+void ReleasePose(PesState& s) {
+  constexpr uint64_t kRing = 0x08, kBuffers = 0x08, kBuffersEnd = 0x10, kNextBuffer = 0x20, kReaders = 0x2C;
+  const uint64_t ring = s.rd(s.gpr[RCX] + kRing, 8), first = s.rd(ring + kBuffers, 8);
+  if (first != s.rd(ring + kBuffersEnd, 8)) s.wr(s.rd(first + 8 * s.rd(ring + kNextBuffer, 4), 8) + kReaders, 0, 4);
+}
+
+}  // namespace
+
+// sys::PreReadStadium takes another stadium (this, number): PES gives back the old stadium's pack to CRI's file system and opens the new one's. Here the
+// files of every stadium's pack are at hand from the start (PesVfs), so only the number is left to do. 0x45: PES's own exception.
+void pes_fn_1414A8420(PesState& s) {
+  constexpr uint32_t kKeeps = 0x45;
+  if (const uint32_t stadium = uint32_t(s.gpr[RDX]); stadium != kKeeps) s.wr(s.gpr[RCX] + kStadiumId, stadium, 4);
+}
+
+// Both hand out the next buffer of a ring of poses, but only when the renderer has read it (its reader count at +0x2C is 0): 0x14195D010 waits
+// for that (the bodies), 0x14195D080 goes without (hands and faces). Godot reads a copy, so the count is taken to 0 first.
+void __wrap_pose(PesState& s) {
+  ReleasePose(s);
+  __real_pose(s);
+}
+void __wrap_pose_now(PesState& s) {
+  ReleasePose(s);
+  __real_pose_now(s);
+}
+// Functions whose body the packer hides behind a check outside PES's image. That check is not run: what the function does is written out here. The
+// library's functions are weak symbols, so these stand in for them everywhere.
+// 0x14195C270 copies two arrays into a packet for PES's renderer and returns. The renderer is not here and its allocator answers "no memory"
+// (tools/dev/translate/stubs.json, 141957C50), which PES does not expect in this place: it writes into the packet all the same.
+void pes_fn_14195C270(PesState& s) {}
+// 0x141978560 asks the renderer's scene whether it still draws parts of a stadium. PES waits for a "no" before it loads another match's; the parts leave
+// the scene in a step of the renderer's, which is not here, long after the loader (0x141E8B390) gave them up.
+void pes_fn_141978560(PesState& s) { s.gpr[RAX] = 0; }
+// 0x141AE8590, asked in the same place: are the eight lists of cobra::And::AnimManager empty? Two hold the one entry they had when the state was captured,
+// and nobody here takes it out (which step of PES's does is open).
+void pes_fn_141AE8590(PesState& s) { s.gpr[RAX] = 1; }
+// 0x141489930 hands the middleware the ears, the camera's place and direction, once a frame (0x14143BDB0). Godot has its own.
+void pes_fn_141489930(PesState& s) {}
+// PES's clock, in ticks of 0.1 us (0x141B34AD0 makes milliseconds of them): the time of the match's frames, so that a run repeats. Its timers wait by
+// it, the crowd's cheer 250 ms after a goal among them.
+constexpr uint64_t kClockTicksPerS = 10'000'000, kClockFramesPerS = 60;
+void pes_fn_141B34A30(PesState& s) { s.gpr[RAX] = uint64_t(g_frame_number) * kClockTicksPerS / kClockFramesPerS; }
+// The match's random numbers start from the clock's milliseconds in these calls, so in PES no two matches are the same: the match's own (0x140441FC0,
+// 0x1404357E0, 0x140504100, 0x14051E400), every player's (0x1406EB670; his kicks scatter by it) and the program's (0x1415870F0). Here the seed is added
+// to the time of the match's frames: the computer's clock, one value a run, or the one asked for. So a second match of a run is another one too.
+constexpr uint64_t kSeedReturns[] = {0x14043581A, 0x1404422A7, 0x140504311, 0x14051E501, 0x1406EBAC9, 0x14158713C};
+void pes_generated_141B34AD0(PesState& s);
+void pes_fn_141B34AD0(PesState& s) {
+  const bool seeds = std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) != std::end(kSeedReturns);
+  pes_generated_141B34AD0(s);
+  if (seeds) s.gpr[RAX] += g_seed;
+}
+// The program's generator is made once, long before a state is saved, and every state brings the same one along: the men's condition for the day
+// comes from it. This makes it anew from the seed, as 0x1415870F0 does.
+void SeedProgram() {
+  constexpr uint64_t kSlot = 0x1437066A8;
+  const uint32_t start[] = {uint32_t(g_seed), 362436069, 521288629, 88675123};  // the other three words of an xorshift128
+  if (const uint64_t generator = At<uint64_t>(kSlot)) std::memcpy(reinterpret_cast<void*>(generator), start, sizeof start);
+}
+// The layer's service stands for 0x141AEB7C0, which makes the animation's own system, and with it fox::ph::Daemon, the physics' one, where there is none
+// (0x141AEACBE). The service leaves that out: a match that was taken down whole took it along, and the next one's nets and flags ask for it.
+// The animation's system then says which bodies may touch (its record +0x28, 0x141AEB0E2) and has touching bodies share an island (0x141AEAFDB). With
+// the physics' own rule everything touches everything: that filled the physics' memory within minutes, no body moved any more, and players whose
+// ragdoll was on were drawn metres away from where they were.
+void __wrap_anime(PesState& s) {
+  constexpr uint64_t kAnimation = 0x1437CEA40, kPhysics = 0x1437785B0, kMakePhysics = 0x141861380, kStartPhysics = 0x1418631E0, kSwitches = 0xA8;
+  constexpr uint64_t kSystem = 0x38, kWorld = 0x48, kWorldFlags = 0x344, kWhoTouches = 0x28, kSetWhoTouches = 0x1418791D0;
+  constexpr uint32_t kIslands = 2;
+  __real_anime(s);
+  if (At<uint64_t>(kPhysics)) return;
+  const uint64_t made = s.gpr[RAX];
+  CallBack(s, kMakePhysics, 0, 0);
+  s.wr(At<uint64_t>(kPhysics) + kSwitches, 0x101, 2);
+  CallBack(s, kStartPhysics, At<uint64_t>(kPhysics), 0);
+  const uint64_t system = At<uint64_t>(At<uint64_t>(kPhysics) + kSystem), flags = At<uint64_t>(system + kWorld) + kWorldFlags;
+  s.wr(flags, At<uint32_t>(flags) | kIslands, 4);
+  CallBack(s, kSetWhoTouches, system, At<uint64_t>(At<uint64_t>(kAnimation) + kWhoTouches));
+  s.gpr[RAX] = made;
+}
+// 0x141481FD0: is the sound still busy loading a match's banks? The match's owner waits for it (its state 0xD). The banks are the sound middleware's, which
+// does not run here: Godot plays the sounds, and nobody would ever say they are there.
+void pes_fn_141481FD0(PesState& s) { s.gpr[RAX] = 0; }

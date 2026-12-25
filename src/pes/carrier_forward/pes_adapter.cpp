@@ -36,7 +36,7 @@ constexpr uint64_t kViewInDanger = 0x31C1;
 
 struct Answer {
   int32_t act, unknown_04, receiver, how;
-  uint8_t first_time, unknown_11, into_space, unknown_13[9];
+  uint8_t one_two, unknown_11, into_space, unknown_13[9];
 };
 static_assert(sizeof(Answer) == 28);
 constexpr int kPass = 2;
@@ -60,7 +60,7 @@ class Forward {
     if (const uint32_t mate = ToFeet(); mate != kNobody) {
       answer.act = kPass, answer.receiver = int32_t(mate), answer.how = kToFeet;
       const uint64_t thought = AddressOf(thought_);
-      if (Call<bool>(s_, pes_fn_142128C10, thought) && Call<bool>(s_, pes_fn_142124950, thought, mate)) answer.first_time = 1;
+      if (Call<bool>(s_, pes_fn_142128C10, thought) && Call<bool>(s_, pes_fn_142124950, thought, mate)) answer.one_two = 1;
       return;
     }
     if (!IsPlayer(he_.player) || !(OwnGoalSquared(he_.player) > n_.from_own_goal)) return;

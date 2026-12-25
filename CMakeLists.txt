@@ -31,10 +31,10 @@ FetchContent_MakeAvailable(googletest)
 find_package(ZLIB REQUIRED)
 
 add_library(pesfmt STATIC
-  src/pes/strcode.cpp src/pes/cpk.cpp src/pes/fpk.cpp src/pes/vfs.cpp src/pes/usm.cpp src/pes/ask.cpp src/pes/skl.cpp
+  src/pes/strcode.cpp src/pes/cpk.cpp src/pes/fpk.cpp src/pes/vfs.cpp src/pes/vfs_sider.cpp src/pes/usm.cpp src/pes/ask.cpp src/pes/skl.cpp
   src/pes/ftex.cpp src/pes/fmdl.cpp src/pes/pack_rules.cpp src/pes/mtar.cpp src/pes/gani.cpp src/pes/clips.cpp
   src/pes/fdc.cpp
-  src/pes/anim_names.cpp src/pes/uniform.cpp src/pes/editsave.cpp src/pes/exe.cpp src/pes/handseq.cpp src/pes/locators.cpp src/pes/marking.cpp src/pes/fox2.cpp src/pes/stadium.cpp src/pes/stadium_light.cpp src/pes/lighting.cpp src/pes/effects.cpp src/pes/afp.cpp src/pes/audience.cpp src/pes/sound_bank.cpp src/pes/sound_places.cpp src/pes/match_lists.cpp)
+  src/pes/anim_names.cpp src/pes/uniform.cpp src/pes/uniform_parts.cpp src/pes/uniform_shader.cpp src/pes/editsave.cpp src/pes/exe.cpp src/pes/handseq.cpp src/pes/locators.cpp src/pes/marking.cpp src/pes/fox2.cpp src/pes/stadium.cpp src/pes/stadium_light.cpp src/pes/lighting.cpp src/pes/atsh.cpp src/pes/sun_sky.cpp src/pes/effects.cpp src/pes/afp.cpp src/pes/afp_movie.cpp src/pes/afp_player.cpp src/pes/afp_font.cpp src/pes/audience.cpp src/pes/sound_bank.cpp src/pes/hca.cpp src/pes/sound_mix.cpp src/pes/sound_places.cpp src/pes/match_lists.cpp src/pes/match_report.cpp)
 target_include_directories(pesfmt PUBLIC src)
 target_link_libraries(pesfmt PUBLIC ZLIB::ZLIB)
 
@@ -76,11 +76,111 @@ if(_pes_frame_layer)
   # What stands in the place of translated functions, written by hand (src/pes/pes_replace.hpp). Bit for bit PES's arithmetic: no fused steps.
   # No check run has proven these: PES's own stay in pes_match.
   set(_pes_by_hand_unproven)
-  set(_pes_by_hand src/pes/stamina/stamina.cpp src/pes/stamina/pes_adapter.cpp src/pes/running/pace.cpp src/pes/running/curve.cpp src/pes/running/pes_adapter.cpp src/pes/avoidance/avoidance.cpp src/pes/avoidance/pes_adapter.cpp src/pes/footwork/direction.cpp src/pes/footwork/style.cpp src/pes/footwork/pes_adapter.cpp src/pes/ball_flight/flight.cpp src/pes/ball_flight/ground.cpp src/pes/ball_flight/track.cpp src/pes/ball_flight/pes_adapter.cpp
-      src/pes/dive/dive.cpp src/pes/dive/pes_adapter.cpp src/pes/foul/foul.cpp src/pes/foul/pes_adapter.cpp src/pes/carrier_choice/choice.cpp src/pes/carrier_choice/pes_adapter.cpp src/pes/carrier_passes/passes.cpp src/pes/carrier_passes/pes_adapter.cpp src/pes/carrier_list/list.cpp src/pes/carrier_list/pes_adapter.cpp src/pes/carrier_space/space.cpp src/pes/carrier_space/pes_adapter.cpp src/pes/carrier_forward/forward.cpp src/pes/carrier_forward/pes_adapter.cpp src/pes/carrier_plan/plan.cpp src/pes/carrier_plan/pes_adapter.cpp src/pes/carrier_shot/shot.cpp src/pes/carrier_shot/pes_adapter.cpp src/pes/goal/goal.cpp src/pes/goal/pes_adapter.cpp src/pes/offside/line.cpp src/pes/offside/offside.cpp src/pes/offside/pes_adapter.cpp src/pes/referee/advantage.cpp src/pes/referee/chance.cpp src/pes/referee/pes_adapter.cpp src/pes/restart/restart.cpp src/pes/restart/pes_adapter.cpp
-      src/pes/guarded/constants.cpp src/pes/guarded/guarded.cpp src/pes/guarded/match_env.cpp src/pes/guarded/match_objects.cpp src/pes/guarded/physics.cpp src/pes/guarded/sound.cpp src/pes/guarded/registry.cpp src/pes/guarded/scene_settings.cpp src/pes/guarded/stadium.cpp)
+  set(_pes_by_hand
+      src/pes/stamina/stamina.cpp
+      src/pes/stamina/pes_adapter.cpp
+      src/pes/footwork/style.cpp
+      src/pes/running/pace.cpp
+      src/pes/running/curve.cpp
+      src/pes/running/pes_adapter.cpp
+      src/pes/avoidance/avoidance.cpp
+      src/pes/avoidance/pes_adapter.cpp
+      src/pes/ball_flight/flight.cpp
+      src/pes/ball_flight/ground.cpp
+      src/pes/ball_flight/track.cpp
+      src/pes/ball_flight/pes_adapter.cpp
+      src/pes/dive/dive.cpp
+      src/pes/dive/pes_adapter.cpp
+      src/pes/foul/foul.cpp
+      src/pes/foul/pes_adapter.cpp
+      src/pes/carrier_choice/choice.cpp
+      src/pes/carrier_choice/pes_adapter.cpp
+      src/pes/carrier_passes/passes.cpp
+      src/pes/carrier_passes/pes_adapter.cpp
+      src/pes/carrier_list/list.cpp
+      src/pes/carrier_list/pes_adapter.cpp
+      src/pes/carrier_space/space.cpp
+      src/pes/carrier_space/pes_adapter.cpp
+      src/pes/carrier_forward/forward.cpp
+      src/pes/carrier_forward/pes_adapter.cpp
+      src/pes/carrier_plan/plan.cpp
+      src/pes/carrier_plan/pes_adapter.cpp
+      src/pes/carrier_shot/shot.cpp
+      src/pes/carrier_shot/pes_adapter.cpp
+      src/pes/goal/goal.cpp
+      src/pes/goal/pes_adapter.cpp
+      src/pes/offside/line.cpp
+      src/pes/offside/offside.cpp
+      src/pes/offside/pes_adapter.cpp
+      src/pes/referee/advantage.cpp
+      src/pes/referee/chance.cpp
+      src/pes/referee/pes_adapter.cpp
+      src/pes/restart/restart.cpp
+      src/pes/restart/pes_adapter.cpp
+      src/pes/guarded/constants.cpp
+      src/pes/guarded/guarded.cpp
+      src/pes/guarded/match_env.cpp
+      src/pes/guarded/match_objects.cpp
+      src/pes/guarded/physics.cpp
+      src/pes/guarded/sound.cpp
+      src/pes/guarded/registry.cpp
+      src/pes/guarded/scene_settings.cpp
+      src/pes/guarded/stadium.cpp
+      src/pes/line_places/heights.cpp
+      src/pes/line_places/pes_adapter.cpp
+      src/pes/line_places/places.cpp
+      src/pes/line_width/pes_adapter.cpp
+      src/pes/line_width/width.cpp
+      src/pes/team_lines/corrections.cpp
+      src/pes/team_lines/pes_adapter.cpp
+      src/pes/team_lines/with_the_ball.cpp
+      src/pes/team_lines/without_the_ball.cpp
+      src/pes/support/pes_adapter.cpp
+      src/pes/support/support.cpp
+      src/pes/defender_tackle/tackle.cpp
+      src/pes/defender_tackle/pes_adapter.cpp
+      src/pes/keeper_save/save.cpp
+      src/pes/keeper_save/pes_adapter.cpp
+      src/pes/keeper_rush/rush.cpp
+      src/pes/keeper_rush/pes_adapter.cpp
+      src/pes/defender_press/press.cpp
+      src/pes/defender_press/pes_adapter.cpp
+      src/pes/footwork/direction.cpp
+      src/pes/footwork/pes_adapter.cpp
+      src/pes/carrier_in_front/pes_adapter.cpp
+      src/pes/carrier_one_two/pes_adapter.cpp
+      src/pes/kick_skill/skill.cpp
+      src/pes/kick_skill/pes_adapter.cpp
+      src/pes/kick_contact/contact.cpp
+      src/pes/kick_contact/pes_adapter.cpp
+      src/pes/kick_error/by_clip.cpp
+      src/pes/kick_error/error.cpp
+      src/pes/kick_error/placing.cpp
+      src/pes/kick_error/quality.cpp
+      src/pes/kick_error/sides.cpp
+      src/pes/kick_error/pes_adapter.cpp
+      src/pes/kick_pressure/pressure.cpp
+      src/pes/kick_pressure/pes_adapter.cpp
+      src/pes/kick_speed/speed.cpp
+      src/pes/kick_speed/pes_adapter.cpp
+      src/pes/set_pieces/takers.cpp
+      src/pes/set_pieces/wall.cpp
+      src/pes/set_pieces/pes_adapter.cpp
+      src/pes/computer_coach/style.cpp
+      src/pes/computer_coach/substitutions.cpp
+      src/pes/computer_coach/pes_adapter.cpp
+      src/pes/match_periods/periods.cpp
+      src/pes/match_periods/clock.cpp
+      src/pes/match_periods/final_whistle.cpp
+      src/pes/match_periods/pes_adapter.cpp
+      src/pes/match_steps/stoppages.cpp
+      src/pes/match_steps/pes_adapter.cpp)
+  list(APPEND _pes_by_hand src/pes/dice/pes_adapter.cpp src/pes/trap_error/error.cpp src/pes/trap_error/pes_adapter.cpp
+       src/pes/trap_target/target.cpp src/pes/trap_target/pes_adapter.cpp
+       src/pes/ball_owner/owner.cpp src/pes/ball_owner/pes_adapter.cpp
+       src/pes/trap_permission/permission.cpp src/pes/trap_permission/pes_adapter.cpp)
   set_source_files_properties(${_pes_by_hand} ${_pes_by_hand_unproven} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-  add_executable(pes_match apps/pes_match.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_jobs.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_light.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_teams.cpp src/pes/vfs.cpp src/pes/cpk.cpp src/pes/lighting.cpp src/pes/fox2.cpp src/pes/fpk.cpp src/pes/strcode.cpp src/pes/sound_bank.cpp
+  add_executable(pes_match apps/pes_match.cpp apps/pes_match_answers.cpp apps/pes_match_crt.cpp apps/pes_match_dispatch.cpp apps/pes_match_files.cpp apps/pes_match_flow.cpp apps/pes_match_frame.cpp apps/pes_match_heap.cpp apps/pes_match_hud.cpp apps/pes_match_men.cpp apps/pes_match_overrides.cpp apps/pes_match_people.cpp apps/pes_match_process.cpp apps/pes_match_state.cpp apps/pes_match_streams.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_jobs.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_light.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_teams.cpp src/pes/vfs.cpp src/pes/vfs_sider.cpp src/pes/cpk.cpp src/pes/lighting.cpp src/pes/atsh.cpp src/pes/sun_sky.cpp src/pes/fox2.cpp src/pes/fpk.cpp src/pes/strcode.cpp src/pes/sound_bank.cpp src/pes/hca.cpp src/pes/sound_mix.cpp src/pes/match_report.cpp
                  ${_pes_by_hand})
   if(TARGET pes_layer)
     set_target_properties(pes_match PROPERTIES EXCLUDE_FROM_ALL ON)
@@ -96,7 +196,8 @@ if(_pes_frame_layer)
                       LINKER:--wrap=_Z16pes_fn_140E5A870R8PesState LINKER:--wrap=_Z16pes_fn_140E8FAF0R8PesState LINKER:--wrap=_Z16pes_fn_140E508C0R8PesState LINKER:--wrap=_Z16pes_fn_140E534E0R8PesState LINKER:--wrap=_Z16pes_fn_140E8E920R8PesState
                       LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState LINKER:--wrap=_Z16pes_fn_14038E6F0R8PesState
                       LINKER:--wrap=_Z24pes_service_fs_op_createR8PesState LINKER:--wrap=_Z25pes_service_fs_op_destroyR8PesState
-                      LINKER:--wrap=_Z27pes_service_anime_singletonR8PesState)
+                      LINKER:--wrap=_Z27pes_service_anime_singletonR8PesState
+                      LINKER:--wrap=_Z16pes_fn_14001DC20R8PesState)
   set_target_properties(pes_match PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
 endif()
 # Two development builds of it.

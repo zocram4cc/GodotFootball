@@ -2,6 +2,8 @@
 #include "gdext/pes_film.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <thread>
 
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -29,9 +31,35 @@ Ref<Image> ImageOf(const Sheet& sheet) {
 
 }  // namespace
 
+// Cut out, not drawn from the sheet: a filtered edge would take in the neighbour on the sheet. All of them as the container is read, side
+// by side: fix_alpha_edges takes some 70 ns a pixel, and a screen that cut its own when it first showed stopped the picture for 0.1 s.
+void PesHud::CutRegions(Loaded& of) {
+  std::vector<std::pair<const pes::afp::Region*, Rect2i>> wanted;
+  for (const auto& [name, r] : of.data.regions) {
+    const Rect2i cut(r.left, r.top, r.right - r.left, r.bottom - r.top);
+    if (of.sheets[size_t(r.sheet)].is_valid() && cut.has_area()) wanted.emplace_back(&r, cut);
+  }
+  std::vector<Ref<Image>> images(wanted.size());
+  std::atomic<size_t> next{0};
+  const auto work = [&] {
+    for (size_t i; (i = next++) < wanted.size();) {
+      images[i] = of.sheets[size_t(wanted[i].first->sheet)]->get_region(wanted[i].second);
+      images[i]->fix_alpha_edges();
+    }
+  };
+  {
+    std::vector<std::jthread> others(std::min<size_t>(wanted.size(), std::thread::hardware_concurrency()));
+    for (std::jthread& other : others) other = std::jthread(work);
+  }  // they end here
+  for (size_t i = 0; i < wanted.size(); ++i) of.cuts.emplace(wanted[i].first, Cut{images[i], {}, wanted[i].second.size});
+}
+
+Error PesHud::preload(const String& container) { return !library_.is_null() && Load(container) ? OK : ERR_CANT_OPEN; }
+
 void PesHud::_bind_methods() {
   ClassDB::bind_method(D_METHOD("open", "library"), &PesHud::open);
   ClassDB::bind_method(D_METHOD("add_textures", "container"), &PesHud::add_textures);
+  ClassDB::bind_method(D_METHOD("preload", "container"), &PesHud::preload);
   ClassDB::bind_method(D_METHOD("add_font", "number", "path"), &PesHud::add_font);
   ClassDB::bind_method(D_METHOD("remove_screen", "movie"), &PesHud::remove_screen);
   ClassDB::bind_method(D_METHOD("clear_fields", "movie"), &PesHud::clear_fields);
@@ -83,6 +111,7 @@ const PesHud::Loaded* PesHud::Load(const String& path) {
     loaded->sheets.push_back(ImageOf(sheet));
     sheet.pixels = {};
   }
+  CutRegions(*loaded);
   return (containers_[key] = std::move(loaded)).get();
 }
 
@@ -198,18 +227,13 @@ void PesHud::DrawImage(const RID& item, const Transform2D& at, const Loaded& fro
   const pes::afp::Region* const region = FindRegion(from, image, &holder);
   if (!region) return;
   const auto& r = *region;
-  const Rect2i cut(r.left, r.top, r.right - r.left, r.bottom - r.top);
-  const auto [own, first] = holder->cuts.try_emplace(image);
-  if (const Ref<Image>& sheet = holder->sheets[size_t(r.sheet)]; first && sheet.is_valid() && cut.has_area()) {
-    // Cut out, not drawn from the sheet: a filtered edge would take in the neighbour on the sheet.
-    const Ref<Image> image = sheet->get_region(cut);
-    image->fix_alpha_edges();
-    own->second = ImageTexture::create_from_image(image);
-  }
-  if (own->second.is_null()) return;
+  const auto at_cut = holder->cuts.find(&r);
+  if (at_cut == holder->cuts.end()) return;  // no sheet, or no area
+  Cut& own = at_cut->second;
+  if (own.texture.is_null()) own.texture = ImageTexture::create_from_image(own.image), own.image.unref();
   RenderingServer* server = RenderingServer::get_singleton();
   server->canvas_item_add_set_transform(item, at);
-  server->canvas_item_add_texture_rect(item, Rect2(Point2(), cut.size), own->second->get_rid(), false, colour);
+  server->canvas_item_add_texture_rect(item, Rect2(Point2(), own.size), own.texture->get_rid(), false, colour);
 }
 
 double PesHud::TextWidth(const Face& face, const std::string& utf8) const {
