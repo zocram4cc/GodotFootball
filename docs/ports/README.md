@@ -17,6 +17,7 @@ The match that runs today ([../architecture.md](../architecture.md)).
 |[`pes-port-MatchHud.md`](pes-port-MatchHud.md)|PES's HUD, popup screens, names, debug overlay|current; open: parts of the popups, power gauge|
 |[`how-players-decide.md`](how-players-decide.md)|for the owner, in plain words: how a player on the ball, a defender and the goalkeeper decide, each rule with its number|current; open: the other passes, the clearance, the dribble|
 |[`readable-positioning.md`](readable-positioning.md)|how PES places the men without the ball, step by step, which steps are readable C++ and what is left|current|
+|[`pes-port-BallAtTheFoot.md`](pes-port-BallAtTheFoot.md)|the first touch, who may take the ball and which team has it, by hand: what is proven, what comes next|current; open: the choice of the first touch, the dribble, the contest of two men, a whole match compared|
 |[`pes-port-CoachMode.md`](pes-port-CoachMode.md)|the two coaches' orders: tactics, changes, game plan; keys; the log that repeats a match|current; open: PES's game-plan screen, set-piece tactics|
 |[`pes-port-MatchPeople.md`](pes-port-MatchPeople.md)|how the 25 men are dressed|current; open: flag cloth, captain's armband, accessories|
 |[`pes-port-ManDetails.md`](pes-port-ManDetails.md)|the ball's turn, a man's face pack and boots, eyes and mouth, the hands|current; hands corrected by HandsAndHair|

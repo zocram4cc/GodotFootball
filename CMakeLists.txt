@@ -162,6 +162,10 @@ if(_pes_frame_layer)
       src/pes/kick_pressure/pes_adapter.cpp
       src/pes/kick_speed/speed.cpp
       src/pes/kick_speed/pes_adapter.cpp)
+  list(APPEND _pes_by_hand src/pes/dice/pes_adapter.cpp src/pes/trap_error/error.cpp src/pes/trap_error/pes_adapter.cpp
+       src/pes/trap_target/target.cpp src/pes/trap_target/pes_adapter.cpp
+       src/pes/ball_owner/owner.cpp src/pes/ball_owner/pes_adapter.cpp
+       src/pes/trap_permission/permission.cpp src/pes/trap_permission/pes_adapter.cpp)
   set_source_files_properties(${_pes_by_hand} ${_pes_by_hand_unproven} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
   add_executable(pes_match apps/pes_match.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_jobs.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_light.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_teams.cpp src/pes/vfs.cpp src/pes/cpk.cpp src/pes/lighting.cpp src/pes/match_report.cpp src/pes/fox2.cpp src/pes/fpk.cpp src/pes/strcode.cpp src/pes/sound_bank.cpp
                  ${_pes_by_hand})
