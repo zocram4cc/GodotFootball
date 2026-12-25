@@ -22,10 +22,11 @@ def value(run, name):
 def compare(a, b, *names):
     a, b = ({(r['of_seed'], r['run']): r for r in map(json.loads, open(p)) if r['ended'] == 'whistle and leave' and r.get('counts')} for p in (a, b))
     both = sorted(set(a) & set(b)); n = len(both); print('%d matches from both folders' % n)
+    if n < 12: sys.exit('fewer than 12: no verdict')
     print('%-20s %9s %7s   %9s %7s   %9s %8s' % ('', 'A: mean', 'spread', 'B: mean', 'spread', 'B - A', '+- (95%)'))
     for name in names or NAMES:
         x, y = [value(a[k], name) for k in both], [value(b[k], name) for k in both]; d = [q - p for p, q in zip(x, y)]
-        t = {11: 2.20, 23: 2.07}.get(n - 1, 2.26 if n < 12 else 2.1); e = t * statistics.stdev(d) / n ** .5
+        t = 2.20 if n < 24 else 2.07; e = t * statistics.stdev(d) / n ** .5
         print('%-20s %9.2f %7.2f   %9.2f %7.2f   %+9.2f %8.2f  %s' % (name, statistics.mean(x), statistics.stdev(x), statistics.mean(y), statistics.stdev(y), statistics.mean(d), e,
               'differs' if abs(statistics.mean(d)) > e else 'within the spread'))
 if sys.argv[1:2] == ['--compare']: compare(*sys.argv[2:]); sys.exit()

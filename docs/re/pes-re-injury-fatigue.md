@@ -115,7 +115,11 @@ PesSmart, SetplayGuideCornerKick, CameraInplay.
 values individually finds **no runtime copy** in `.data`/`.bss`, i.e. the object is parsed into a heap
 instance whose consumers I could not locate — see §7.)
 
-Candidate readings of those ten numbers (all **INF**, none confirmed):
+> **Corrected by the dt18 atlas ([injury](../atlas/injury.md)).** The readings below are wrong. PES's own loader (`141E78E50`) names every number:
+> +0x00 `dummy`, then `levelDamage` Micro, Middle, Minor, Serious (+0x04 to +0x10) and `symptomDamage` Bruise, Fracture, Inflammation,
+> Laceration, Ligament, TearMuscle (+0x14 to +0x28). They are neither pairs nor times. No code that reads them was found.
+
+Earlier readings of those ten numbers (kept for the record):
 - 5 × (min,max) pairs starting at +0x04: `(120,220) (180,240) (120,250) (160,220) (240,230)`; field 0
   and field 11 are 0. If the unit is **0.1 s** the pairs read 12.0–22.0 s, 18.0–24.0 s,
   12.0–25.0 s, 16.0–22.0 s, 24.0–23.0 s — i.e. per-severity **time-out ranges** in the 12–25 s band
