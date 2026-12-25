@@ -5,7 +5,7 @@
 
 ## PES's solver runs
 
-`pes_match STATE IMAGE ROOT --stadium-light FILE --stadium N [--night 1] [--weather 1] [--light-season N]` (`apps/pes_match_light.cpp`) calls PES's own functions on
+`pes_match STATE IMAGE ROOT --stadium-light FILE --stadium N [--night 1] [--weather 1] [--season N]` (`apps/pes_match_light.cpp`) calls PES's own functions on
 the user's own files and writes one file, in about a second. The viewer keeps it under `user://stadium_light` (`godot/match/pes_stadium_light.gd`).
 
 | step | function |

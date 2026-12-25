@@ -26,6 +26,8 @@ class PesAudio : public RefCounted {
   // What PES's sound did since this was last asked, in order. {do: "start", handle, cue, position, waves, volumes,
   // fade_ms}, {do: "volume", handle, volumes, fade_ms}, {do: "stop", handle, fade_ms}.
   Array events(const Ref<PesMatch>& match);
+  // A sound of PES's menus, by its bank ("SE_System") and cue: {cue, position: null, waves, volumes}.
+  Dictionary menu_sound(const String& bank, const String& cue);
 
  protected:
   static void _bind_methods();

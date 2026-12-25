@@ -17,6 +17,7 @@ class PesHud : public RefCounted {
   GDCLASS(PesHud, RefCounted)
 
  public:
+  static constexpr int kIcons = -1;  // our number for the font of coloured pictures, which the texts of every other font may hold
   static constexpr int kMatchBold = 21;  // PES's number for the font of its scoreboard and plates
   void open(const Ref<PesLibrary>& library);
   Error add_textures(const String& container);  // pictures that the movies of every screen may use
@@ -28,7 +29,7 @@ class PesHud : public RefCounted {
 
   void play(const String& movie, const String& label, const String& in = "");  // in: only inside the clip of this name
   void finish(const String& movie);  // the end of what runs, at once
-  void advance(int frames);          // 1/60 s each
+  virtual void advance(int frames);          // 1/60 s each
 
   // What the program writes into a named clip; in: only where it lies in the clip of this name. text: with align 0 left, 1 centre,
   // 2 right and the text's scale.
@@ -49,7 +50,7 @@ class PesHud : public RefCounted {
  protected:
   static void _bind_methods();
 
- private:
+ protected:  // PesMenu draws with them
   struct Loaded {
     pes::afp::Container data;
     std::vector<Ref<Image>> sheets;
@@ -64,7 +65,7 @@ class PesHud : public RefCounted {
     std::map<std::string, std::string> images;
     std::map<std::string, Color> colours;
     std::map<std::string, std::pair<double, Color>> gauges;
-    std::map<std::string, Ref<ImageTexture>> pictures;
+    std::map<std::string, Ref<Texture2D>> pictures;
     pes::afp::Movie dot;
     std::unique_ptr<pes::afp::Player> dot_player;
     PackedVector2Array dots;
@@ -73,16 +74,19 @@ class PesHud : public RefCounted {
   };
   const Loaded* Load(const String& path);
   Screen* Find(const String& movie);
+  // Where a film's picture lies: on its own container's sheets or on the shared ones.
+  const pes::afp::Region* FindRegion(const Loaded& from, const std::string& image, const Loaded** holder) const;
   void DrawImage(const RID& item, const Transform2D& at, const Loaded& from, const std::string& image, const Color& colour) const;
   void DrawText(const RID& item, const Transform2D& at, const Size2& box, const Text& text, const Color& colour) const;
 
   Ref<PesLibrary> library_;
-  struct Letter { Ref<ImageTexture> image; int left, top, advance; };
+  struct Letter { Ref<ImageTexture> image; int left, top, advance; bool coloured; };
   struct Face {
     pes::afp::Font font;
     mutable std::map<uint32_t, Letter> letters;
   };
   std::map<int, Face> faces_;
+  double TextWidth(const Face& face, const std::string& utf8) const;  // font pixels
   std::map<std::string, Ref<ImageTexture>> files_;  // the pictures read so far
   struct Tag { Text text; Vector2 middle; };
   std::map<std::string, Tag> tags_;

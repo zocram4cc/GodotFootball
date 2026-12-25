@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -112,8 +113,19 @@ bool g_skip = false;
 
 bool Take(const std::string& text) {
   if (text == "skip") return g_skip = true;
-  if (NextMatch next; text == "leave" || (std::sscanf(text.c_str(), "match %u %u", &next.home, &next.away) == 2 && next.home && next.away))
+  if (text == "leave") return g_next_match = NextMatch{}, true;
+  if (std::istringstream words(text); std::string(text, 0, 6) == "match ") {
+    NextMatch next;
+    std::string name;
+    if (!(words >> name >> next.home >> next.away) || !next.home || !next.away) return false;
+    while (words >> name) {
+      std::optional<uint32_t>* const setting = Setting(next.settings, name);
+      uint32_t value = 0;
+      if (!setting || !(words >> value)) return false;
+      *setting = value;
+    }
     return g_next_match = next, true;
+  }
   int team = 0, n = 0;
   char what[16] = {}, value[16] = {};
   if (std::sscanf(text.c_str(), "%d %15s %15s", &team, what, value) != 3 || team < 1 || team > 2) return false;

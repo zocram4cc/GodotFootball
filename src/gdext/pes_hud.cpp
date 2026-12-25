@@ -1,4 +1,5 @@
 #include "gdext/pes_hud.hpp"
+#include "gdext/pes_film.hpp"
 
 #include <algorithm>
 
@@ -12,11 +13,7 @@ namespace {
 using pes::afp::Player;
 using pes::afp::Sheet;
 
-constexpr double kFontUnit = 0.5;  // a text of scale 1 shows half a font pixel's size (measured on the live text nodes, pes-port-MatchHud.md 4)
 constexpr int kLetterMargin = 1;  // clear font pixels around a letter: a filtered edge fades out over one
-
-Transform2D T(const pes::afp::Matrix& m) { return Transform2D(m.a, m.b, m.c, m.d, m.tx, m.ty); }
-Color C(const pes::afp::Colour& c) { return Color(c.r, c.g, c.b, c.a); }
 
 Ref<Image> ImageOf(const Sheet& sheet) {
   PackedByteArray bytes;
@@ -29,17 +26,6 @@ Ref<Image> ImageOf(const Sheet& sheet) {
   if (image->is_compressed()) image->decompress();
   return image;
 }
-
-// The entry for the clip path[at]: under its own name, or as "outer/name" with a clip it lies in.
-template <class V>
-const V* Entry(const std::map<std::string, V>& entries, const std::vector<const std::string*>& path, size_t at) {
-  if (entries.empty()) return nullptr;
-  if (const auto found = entries.find(*path[at]); found != entries.end()) return &found->second;
-  for (size_t outer = 0; outer < at; ++outer)
-    if (const auto found = entries.find(*path[outer] + "/" + *path[at]); found != entries.end()) return &found->second;
-  return nullptr;
-}
-std::string KeyOf(const String& in, const String& clip) { return in.is_empty() ? FromGd(clip) : FromGd(in) + "/" + FromGd(clip); }
 
 }  // namespace
 
@@ -194,19 +180,26 @@ void PesHud::set_dots(const String& movie, const PackedVector2Array& places, con
   s->ball = ball;
 }
 
-void PesHud::DrawImage(const RID& item, const Transform2D& at, const Loaded& from, const std::string& image, const Color& colour) const {
+const pes::afp::Region* PesHud::FindRegion(const Loaded& from, const std::string& image, const Loaded** holder) const {
   std::string name = image;
   std::replace(name.begin(), name.end(), '_', '-');
-  const Loaded* holder = &from;
+  *holder = &from;
   auto region = from.data.regions.find(name);
-  for (size_t i = 0; region == holder->data.regions.end(); ++i) {
-    if (i == shared_.size()) return;
-    holder = shared_[i];
-    region = holder->data.regions.find(name);
+  for (size_t i = 0; region == (*holder)->data.regions.end(); ++i) {
+    if (i == shared_.size()) return nullptr;
+    *holder = shared_[i];
+    region = (*holder)->data.regions.find(name);
   }
-  const auto& r = region->second;
+  return &region->second;
+}
+
+void PesHud::DrawImage(const RID& item, const Transform2D& at, const Loaded& from, const std::string& image, const Color& colour) const {
+  const Loaded* holder;
+  const pes::afp::Region* const region = FindRegion(from, image, &holder);
+  if (!region) return;
+  const auto& r = *region;
   const Rect2i cut(r.left, r.top, r.right - r.left, r.bottom - r.top);
-  const auto [own, first] = holder->cuts.try_emplace(name);
+  const auto [own, first] = holder->cuts.try_emplace(image);
   if (const Ref<Image>& sheet = holder->sheets[size_t(r.sheet)]; first && sheet.is_valid() && cut.has_area()) {
     // Cut out, not drawn from the sheet: a filtered edge would take in the neighbour on the sheet.
     const Ref<Image> image = sheet->get_region(cut);
@@ -219,14 +212,23 @@ void PesHud::DrawImage(const RID& item, const Transform2D& at, const Loaded& fro
   server->canvas_item_add_texture_rect(item, Rect2(Point2(), cut.size), own->second->get_rid(), false, colour);
 }
 
+double PesHud::TextWidth(const Face& face, const std::string& utf8) const {
+  const auto icons = faces_.find(kIcons);
+  double width = 0;
+  for (uint32_t c : pes::afp::Font::Characters(pes::afp::Plain(utf8)))
+    width += face.font.Advance(c).value_or(icons == faces_.end() ? 0 : icons->second.font.Advance(c).value_or(0));
+  return width;
+}
+
 void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, const Text& text, const Color& colour) const {
   const auto face = faces_.find(text.font);
   if (face == faces_.end()) return;
   const pes::afp::Font& font = face->second.font;
   std::map<uint32_t, Letter>& letters = face->second.letters;
+  const auto icons = faces_.find(kIcons);
   RenderingServer* server = RenderingServer::get_singleton();
   const std::string utf8 = FromGd(text.text);
-  const double size = text.scale * kFontUnit, width = font.Width(utf8) * size;
+  const double size = text.scale * kFontUnit, width = TextWidth(face->second, utf8) * size;
   if (width <= 0) return;
   const double squeeze = std::min(1.0, box.x / width);  // PES narrows a text that is wider than its box
   const auto digit = font.Find('0');
@@ -238,10 +240,17 @@ void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, 
     for (uint32_t c : pes::afp::Font::Characters(run.text)) {
       auto letter = letters.find(c);
       if (letter == letters.end()) {
-        const auto glyph = font.Find(c);
+        auto glyph = font.Find(c);
+        if (!glyph && icons != faces_.end()) glyph = icons->second.font.Find(c);
         if (!glyph) continue;
-        Letter made{{}, glyph->left - kLetterMargin, glyph->top + kLetterMargin, glyph->advance};
-        if (glyph->width > 0 && glyph->height > 0) {
+        const bool coloured = !glyph->rgba.empty();
+        Letter made{{}, glyph->left - (coloured ? 0 : kLetterMargin), glyph->top + (coloured ? 0 : kLetterMargin), glyph->advance, coloured};
+        if (coloured) {
+          PackedByteArray pixels;
+          pixels.resize(int64_t(glyph->rgba.size()));
+          std::copy(glyph->rgba.begin(), glyph->rgba.end(), pixels.ptrw());
+          made.image = ImageTexture::create_from_image(Image::create_from_data(glyph->width, glyph->height, false, Image::FORMAT_RGBA8, pixels));
+        } else if (glyph->width > 0 && glyph->height > 0) {
           const int width = glyph->width + 2 * kLetterMargin, height = glyph->height + 2 * kLetterMargin;
           PackedByteArray pixels;
           pixels.resize(int64_t(width) * height * 2);
@@ -259,7 +268,7 @@ void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, 
         server->canvas_item_add_set_transform(item, at);
         server->canvas_item_add_texture_rect(
             item, Rect2(real_t(x + l.left * size * squeeze), real_t(base - l.top * size), real_t(l.image->get_width() * size * squeeze), real_t(l.image->get_height() * size)),
-            l.image->get_rid(), false, ink);
+            l.image->get_rid(), false, l.coloured ? Color(1, 1, 1, ink.a) : ink);
       }
       x += l.advance * size * squeeze;
     }
@@ -295,7 +304,7 @@ void PesHud::draw(const RID& item, const Transform2D& stage) const {
           server->canvas_item_add_rect(item, Rect2(Point2(), Size2(real_t(size.x * part), size.y)), fill * colour);
           continue;
         }
-        if (const Ref<ImageTexture>* picture = d.path.empty() ? nullptr : Entry(screen->pictures, d.path, d.path.size() - 1)) {
+        if (const Ref<Texture2D>* picture = d.path.empty() ? nullptr : Entry(screen->pictures, d.path, d.path.size() - 1)) {
           RenderingServer::get_singleton()->canvas_item_add_set_transform(item, at);
           RenderingServer::get_singleton()->canvas_item_add_texture_rect(item, Rect2(Point2(), size), (*picture)->get_rid(), false, colour);
           continue;

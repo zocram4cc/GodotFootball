@@ -197,6 +197,9 @@ struct MatchFrame {
   MatchObjects objects;
   MatchDebug debug;
   uint32_t stadium = 0;  // where PES plays the match: its scenes' cameras stand on this stadium's stands
+  uint32_t night = 0, weather = 0, season = 0;  // 1: by floodlight; 0 fine, 1 rain, 2 snow; 0 summer, 1 winter
+  uint32_t over = 0;     // 1: the match and its replays are over, and PES waits in its menu after a match to be left (the order "leave")
+  uint32_t ball_id = 0;  // the ball's number in Ball.bin; 0xFFFF: no match has one yet
   float ball_rotation[4] = {0, 0, 0, 1};  // x, y, z, w: how PES draws the ball turned (0x141EBE030's third argument)
   MatchNets nets;
   MatchCuts cuts;

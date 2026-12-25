@@ -60,6 +60,7 @@ const char* ShaderFor(const std::string& technique) {
   if (technique == "fox3DFW_ConstantSRGB_NDR_Solid" || technique == "fox3DFW_Constant_NDR") return CONSTANT_SHADER;
   if (technique == "fox3DDC_GGX") return GGX_DECAL_SHADER;
   if (technique == "fox3DDC_Blin") return BLIN_DECAL_SHADER;
+  if (technique == "pes3DDC_Puddle_GGX") return "res://shaders/pes_puddle.gdshader";
   if (technique == "fox3DFW_ConstantSRGB_NDR" || technique == "fox3DFW_Constant_NDR") return CONSTANT_BLEND_SHADER;
   if (technique == TEXANIM_TECHNIQUE) return TEXANIM_SHADER;
   if (technique.rfind("fox3DD", 0) == 0) return BLIN_SHADER;
@@ -414,7 +415,7 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
   return root;
 }
 
-bool PesModelBuilder::has_own_light(Node* stadium) const { return stadium->get_meta("pes_light_normal", Variant()).get_type() != Variant::NIL; }
+bool PesModelBuilder::has_own_light(Node* stadium) const { return stadium->has_meta("pes_light_normal"); }
 
 // The file `pes_match --stadium-light` writes (StadiumLightFile in apps/pes_match_light.hpp). From then on every stand with a place on the light
 // takes it, and everything else the probes', instead of the open sky. No file, or an empty one: the open sky again.

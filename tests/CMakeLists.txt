@@ -56,7 +56,11 @@ target_include_directories(pes_match_sound_test PRIVATE ${CMAKE_SOURCE_DIR}/apps
 target_link_libraries(pes_match_sound_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_match_sound_test)
 
-add_executable(pes_match_coach_test pes_match_coach_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_coach.cpp)
+add_executable(pes_match_lists_test pes_match_lists_test.cpp)
+target_link_libraries(pes_match_lists_test PRIVATE pesfmt GTest::gtest_main)
+gtest_discover_tests(pes_match_lists_test)
+
+add_executable(pes_match_coach_test pes_match_coach_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_coach.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_teams.cpp)
 target_include_directories(pes_match_coach_test PRIVATE ${CMAKE_SOURCE_DIR}/apps ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/pes/translated)
 target_link_options(pes_match_coach_test PRIVATE LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState)
 target_link_libraries(pes_match_coach_test PRIVATE GTest::gtest_main)
@@ -92,9 +96,9 @@ set_tests_properties(godot_textures_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 
 add_test(NAME godot_pes_coach_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_coach.gd)
 set_tests_properties(godot_pes_coach_test PROPERTIES TIMEOUT 120)
-add_test(NAME godot_pes_next_match_test
-  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_next_match.gd)
-set_tests_properties(godot_pes_next_match_test PROPERTIES TIMEOUT 120)
+add_test(NAME godot_pes_match_choice_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_match_choice.gd)
+set_tests_properties(godot_pes_match_choice_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_model_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_model.gd)
 set_tests_properties(godot_model_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
