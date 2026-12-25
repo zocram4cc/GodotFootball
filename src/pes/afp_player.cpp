@@ -1,0 +1,116 @@
+// A movie as it is shown: which clips stand where, frame by frame.
+#include <algorithm>
+#include <cmath>
+#include <tuple>
+
+#include "pes/afp.hpp"
+
+namespace pes::afp {
+
+Player::Player(const Movie& movie) : movie_(movie), root_(Make(movie.root)) {}
+
+std::unique_ptr<Player::Node> Player::Make(const Clip& clip) const {
+  auto node = std::make_unique<Node>();
+  node->clip = &clip;
+  Go(*node, 0);
+  return node;
+}
+
+// The display list of a frame is what the frames up to it have placed. A child that is already there stays the same one.
+void Player::Go(Node& node, int frame) const {
+  const bool on = frame == node.frame + 1 && !node.children.empty();
+  std::map<int, Child> before;
+  if (!on) before.swap(node.children);
+  for (int f = on ? frame : 0; f <= frame; ++f)
+    for (const Placement& p : node.clip->frames[size_t(f)]) {
+      if (p.remove) {
+        node.children.erase(p.depth);
+        continue;
+      }
+      const auto at = node.children.find(p.depth);
+      if (p.source < 0 || p.update) {
+        if (at == node.children.end()) continue;
+        Placement& now = at->second.placed;
+        if (p.matrix) now.matrix = p.matrix;
+        if (p.multiply) now.multiply = p.multiply, now.add = p.add;
+        if (p.source < 0 || p.source == now.source) continue;
+      }
+      Child child{p, nullptr};
+      const auto was = before.find(p.depth);
+      if (was != before.end() && was->second.node && was->second.placed.source == p.source && was->second.placed.object == p.object)
+        child.node = std::move(was->second.node);
+      else if (const auto clip = movie_.clips.find(p.source); clip != movie_.clips.end())
+        child.node = Make(clip->second);
+      node.children[p.depth] = std::move(child);
+    }
+  node.frame = frame;
+  node.playing = !node.clip->StopsAt(frame);
+}
+
+bool Player::Advance(Node& node) const {
+  bool moved = node.playing;
+  if (node.playing) Go(node, (node.frame + 1) % int(node.clip->frames.size()));
+  for (auto& [depth, child] : node.children)
+    if (child.node && Advance(*child.node)) moved = moved || !child.node->clip->labels.empty();
+  return moved;
+}
+void Player::Advance() { Advance(*root_); }
+
+void Player::Finish() {
+  constexpr int kLongest_frames = 600;
+  for (int i = 0; i < kLongest_frames && Advance(*root_); ++i) {}
+}
+
+void Player::Hold(Node& node, const std::string& name, const std::string& clip, const std::string& in, float part) const {
+  for (auto& [depth, child] : node.children) {
+    if (!child.node) continue;
+    if (name == in && child.placed.name == clip) {
+      Go(*child.node, int(std::lround(std::clamp(part, 0.f, 1.f) * float(child.node->clip->frames.size() - 1))));
+      child.node->playing = false;
+    } else {
+      Hold(*child.node, child.placed.name, clip, in, part);
+    }
+  }
+}
+void Player::Hold(const std::string& clip, const std::string& in, float part) { Hold(*root_, "", clip, in, part); }
+
+void Player::Play(Node& node, const std::string& label, const std::string& in) const {
+  if (const auto at = node.clip->labels.find(label); in.empty() && at != node.clip->labels.end() && at->second < int(node.clip->frames.size())) Go(node, at->second);
+  for (auto& [depth, child] : node.children)
+    if (child.node) Play(*child.node, label, child.placed.name == in ? "" : in);
+}
+void Player::Play(const std::string& label, const std::string& in) { Play(*root_, label, in); }
+
+void Player::Draw(const Node& node, const Matrix& matrix, const Colour& multiply, const Colour& add, std::vector<const std::string*>& path,
+                  std::vector<Drawn>& out) const {
+  for (const auto& [depth, child] : node.children) {
+    const Placement& p = child.placed;
+    const Matrix m = p.matrix ? matrix * *p.matrix : matrix;
+    const Colour by = p.multiply.value_or(Colour{}), plus = p.add.value_or(kNoAdd);
+    const Colour mul{multiply.r * by.r, multiply.g * by.g, multiply.b * by.b, multiply.a * by.a};
+    const Colour sum{add.r + multiply.r * plus.r, add.g + multiply.g * plus.g, add.b + multiply.b * plus.b, add.a + multiply.a * plus.a};
+    if (child.node) {
+      if (!p.name.empty()) path.push_back(&p.name);
+      Draw(*child.node, m, mul, sum, path, out);
+      if (!p.name.empty()) path.pop_back();
+      continue;
+    }
+    Drawn d;
+    d.path = path;
+    d.matrix = m;
+    d.multiply = mul;
+    d.add = sum;
+    if (const auto image = movie_.images.find(p.source); image != movie_.images.end()) d.image = &image->second;
+    else if (const auto shape = movie_.shapes.find(p.source); shape != movie_.shapes.end()) std::tie(d.width, d.height) = shape->second;
+    else continue;
+    out.push_back(std::move(d));
+  }
+}
+std::vector<Player::Drawn> Player::Draw() const {
+  std::vector<Drawn> out;
+  std::vector<const std::string*> path;
+  Draw(*root_, {}, {}, kNoAdd, path, out);
+  return out;
+}
+
+}  // namespace pes::afp
