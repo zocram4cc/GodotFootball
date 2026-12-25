@@ -25,7 +25,7 @@ Nothing here is left to chance, and no ability of a player counts.
 ## Proof
 
 `pes_match_check` ([developing](../../../docs/developing.md)) in two stretches, and a development harness (not in the repository) that changes what PES's
-functions read and compares the whole memory of the match: 263,994 changed states, 0 differ, every line ran. 9,000 frames of two stretches are the
+functions read and compares the whole memory of the match: 356,494 changed states, 0 differ, every line ran. 9,000 frames of two stretches are the
 same with PES's functions and with these, byte for byte.
 
 Not known: a flag of a man (+0x1470 of his info) that lets the other side keep the ball, and what marks the events that count at the start of play.

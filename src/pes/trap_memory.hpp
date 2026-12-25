@@ -95,7 +95,7 @@ struct Ball {
 };
 static_assert(offsetof(Ball, track) == 0x88 && sizeof(Ball::Place) == 0x28 && offsetof(Ball, heading) == 0x2944);
 
-// trap.o of PES's constants, number 0x3E (docs/atlas/trap.md on branch Dt18Atlas).
+// trap.o of PES's constants, number 0x3E (docs/atlas/trap.md on branch Dt18Atlas). Its switches are bytes, on when they are not 0.
 struct Constants {
   uint8_t unknown_000[0x38];
   float control_rate, weak_foot_costs;  // ballControlRate, ballControlWeekFootDownLimit
@@ -105,7 +105,7 @@ struct Constants {
   } ahead;
   struct {                              // ballForceDirect.blendStartSpeed
     float burst, dash_of_run, speed_0, speed_15, speed_28;
-    bool use;
+    uint8_t use;
   } by_speed;
   struct Stretch {
     float max, min, ratio;
@@ -116,13 +116,30 @@ struct Constants {
   } ahead_for_a_kick;
   uint8_t unknown_0C0[4];
   Stretch run_dash;                     // ballForceDirect.runDashSetting
-  uint8_t unknown_0D0[0x110 - 0xD0];
+  uint8_t unknown_0D0[0xD8 - 0xD0];
+  struct {                              // busyTrapControl
+    float seconds;
+    uint8_t own_passes_too;
+    float turn_when_running, turn_when_standing;
+    uint8_t use;
+  } busy;
+  uint32_t unknown_0EC;
+  struct {                              // defenseTrap
+    float ball_height, reach, ball_rises_kmh;
+    uint8_t unknown_0C[0x1C - 0x0C];
+    uint8_t use;
+  } at_their_feet;
   struct {                              // hitAfterCancel, sixtieths of a second and points of Ball Control
     int32_t frame_range, frame_limit, ability_max, ability_min;
   } tied;
+  uint8_t unknown_120[0x1B4 - 0x120];
+  struct {                              // touchAfterSec
+    float theirs, theirs_at_the_feet, mates, shot, fast_shot;
+  } wait_s;
 };
 static_assert(offsetof(Constants, ahead) == 0x44 && offsetof(Constants, by_speed) == 0x68 && offsetof(Constants, burst) == 0x80 && offsetof(Constants, ahead_for_a_kick) == 0xB4 &&
-              offsetof(Constants, run_dash) == 0xC4 && offsetof(Constants, tied) == 0x110);
+              offsetof(Constants, run_dash) == 0xC4 && offsetof(Constants, busy) == 0xD8 && offsetof(Constants, at_their_feet) == 0xF0 && offsetof(Constants, tied) == 0x110 &&
+              offsetof(Constants, wait_s) == 0x1B4);
 inline const Constants& ConstantsOf(PesState& s) {
   constexpr uint64_t kRegistry = 0x1437F4808;
   constexpr int kTrap = 0x3E;
