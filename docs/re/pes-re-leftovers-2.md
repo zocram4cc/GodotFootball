@@ -92,7 +92,13 @@ RNG. Do **not** add a rotation or RNG model until step 1 lands.
 
 ---
 
-## 2. What reads `injury.o` — field table CLOSED, reader still OPEN, access path EXCLUDED
+## 2. What reads `injury.o` — field table CLOSED, no reader found
+
+> **Corrected by the dt18 atlas ([injury](../atlas/injury.md)).** No code that reads this object was found.
+> Two functions hand out an object by its number, `141E5CA20` and `141E5D4C0`, 379 calls in all; the second was missing here. At 376 the
+> number is known, and none asks for 11 (`injury.o`). The other three take it from a variable: `140450B5A` (stadium), `140434407` (position
+> table) and `14048DE41` (training exercise). In the memory image of a running match only the registry holds a pointer to the object, and a whole
+> match with nonsense in it was the same picture by picture. Nobody was hurt in that match; one with an injury is still to be played.
 
 ### 2.1 The real field table (OBS — new, supersedes the brief's field names)
 
