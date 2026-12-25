@@ -64,6 +64,8 @@ Back line / front of the midfield / forwards, by the ball's place, with the numb
   worth 1.8 m of height when the ball is deep, nothing when it is at the opponents' box.
 - **Gegenpress** also lifts the deepest place of the line by 5 m. **Swarm the Box** holds the midfield at 40 percent and lets it drop to 2 m from the
   back line.
+- **A fluid formation** (one drawn with the ball, one without) puts the midfield up to 10 percent of the way farther up, the deeper the coach drew it: from
+  5 m between its foremost and rearmost man on, all of it at 12 m.
 - **Teams of a low level** play a longer block: 10, 7.5, 5 and 2.5 m more at levels 0 to 3.
 - Support Range, Build Up, Attacking Area, Positioning, Containment Area and Pressuring do nothing here.
 

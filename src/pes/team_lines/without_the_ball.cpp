@@ -170,7 +170,7 @@ class WithoutTheBall {
 
   // Teams with fluid formations: by the depth the coach drew within the midfield.
   float FluidShare() const {
-    return coach_.fluid_formation && tuning_.mirrors_the_opponents ? Rise(team_.drawn.midfielders.Depth(), {kFluidDepthNone_m, kFluidDepthFull_m}) : 0;
+    return coach_.fluid_formation && tuning_.follows_the_drawing ? Rise(team_.drawn.midfielders.Depth(), {kFluidDepthNone_m, kFluidDepthFull_m}) : 0;
   }
 
   // While pressing the ball back the normal levels are no more cautious than the attacking ones.

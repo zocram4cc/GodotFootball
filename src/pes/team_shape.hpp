@@ -39,7 +39,7 @@ inline constexpr uint64_t kTeamChaser = 0x78, kTeamTrapLine = 0x13C, kTeamTrap =
 // The numbers and switches of the team sheet, and the instructions, by PES's numbers (docs/re/pes-re-tactics.md 1, 2, 6).
 enum SheetNumber { kDefensiveLine = 2, kCompactness = 3 };
 enum SheetSwitch { kDefensiveStyle = 4 };
-enum Instruction { kSwarmTheBox = 11, kGegenpress = 13 };
+enum Instruction { kSwarmTheBox = 11, kDeepDefensiveLine = 12, kGegenpress = 13, kCounterTarget = 15 };
 inline constexpr uint32_t kWholeTeam = 0xFF;
 
 // How far a line of the formation reaches as the coach drew it (0x1405FA7C0); across in the team's own frame.
@@ -104,7 +104,8 @@ struct Shape {
   }
   int Setting(PesState& s, SheetSwitch which) const { return Call<int32_t>(s, pes_fn_140A62180, teams, side, int(which)); }
   bool Told(PesState& s, Instruction what, uint32_t man = kWholeTeam) const { return Call<bool>(s, pes_fn_140A63950, teams, side, int(what), man); }
-  // INF: a formation that changes with the ball; a byte for each plan (0x1408C5900).
+  // INF: the coach drew one formation with the ball and another without it, and wants both; a byte for each plan (0x1408C5900). PES takes the drawing of
+  // the phase it draws in any case (0x1404F5F10); this only decides how closely it keeps to it.
   bool HasFluidFormation() const {
     constexpr uint64_t kFluid = 0x1469;
     constexpr uint32_t kPlans = 3;

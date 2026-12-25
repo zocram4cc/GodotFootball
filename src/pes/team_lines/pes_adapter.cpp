@@ -67,7 +67,7 @@ Tuning TuningOf(const Shape& shape) {
       .midfield_rear_drops = shape.OfTuning(0x260),
       .gap_to_midfield = shape.OfTuning(0x278),
       .gap_to_midfield_cautious = shape.OfTuning(0x27C),
-      .mirrors_the_opponents = shape.SwitchedOn(0x109),
+      .follows_the_drawing = shape.SwitchedOn(0x109),
       .cover_drop_divisor = shape.OfTuning(0xFC),
       .few_are_back = shape.OfTuning(0x26C),
       .step_up_divisor = shape.OfTuning(0x30),
