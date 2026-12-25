@@ -137,7 +137,9 @@ class Thinking {
   float ToTheGoal() { return Call<float>(s_, pes_fn_140439F90, analysis_, Way(), Me()); }
 
   bool HasKeeper() const { return IsPlayer(keeper_); }
-  bool KeeperIsReady() {  // INF
+  // He is on the ground, or in the middle of something he cannot break off: a dive, a catch, a punch, a kick, a tackle. PES sets the bit from the height
+  // of two joints of his body (0x1406F6CE0); the actions it asks for are the free ones, moving and standing among them.
+  bool KeeperIsBusy() {
     if (!HasKeeper()) return false;
     const uint64_t keeper = Info(keeper_);
     return (At<uint8_t>(keeper + kInfoFlags) >> 2 & 1) || !Call<bool>(s_, pes_fn_140A6E3F0, int(At<int8_t>(keeper + kInfoAction)));
@@ -175,7 +177,7 @@ class Thinking {
     if (Call<bool>(s_, pes_fn_140A4C930, teams_, Me(), BallNow().x)) return true;  // INF: the ball is over the goal line
     constexpr int kAction18 = 18;
     if (At<int8_t>(info_ + kInfoAction) == kAction18) return true;
-    if (!goal_.IsInSight() && !KeeperIsReady()) return true;
+    if (!goal_.IsInSight() && !KeeperIsBusy()) return true;
     if (!senses_.has_the_ball && TheBallComesBadly()) return true;
     return plans_.to_target < n.keeps_a_target_nearer_than && plans_.holds_target && plans_.unknown_DC == 0 && !(goal_.distance < n.but_shoots_nearer_than);
   }
@@ -213,7 +215,7 @@ class Thinking {
   bool IsHeader() const { return memory_.above_his_head && goal_.IsInSight() && goal_.distance <= goal_.for_a_header; }
   bool Always() {
     const auto& n = n_.always;
-    if (goal_.distance < n.nearer_than && goal_.angle < n.within_angle && KeeperIsReady()) return true;
+    if (goal_.distance < n.nearer_than && goal_.angle < n.within_angle && KeeperIsBusy()) return true;
     return goal_.IsAtTheGoal() || IsHeader() || plans_.chosen == kShotPassFromGoal;
   }
 
@@ -258,7 +260,7 @@ class Thinking {
     if (goal_.IsClose()) {
       memory_.could_get_nearer = 1;
       if (AngleBetween(to_aim, LooksTo()) > TurnAllowedClose(n.turned - goal_.angle, goal_.distance, goal_.front_near, n.turned_less_when_far, n.far_from)) return kNoShot;
-      if (!senses_.has_the_ball && KeeperIsReady()) return kNoShot;
+      if (!senses_.has_the_ball && KeeperIsBusy()) return kNoShot;
       if (!TakesItClose(has_time, keeper)) return kNoShot;
       return CloseShotBecomes(senses_.ball.y, goal_.distance, Percent());
     }
@@ -282,7 +284,7 @@ class Thinking {
     const auto& n = n_.in_front;
     if (!has_time) return Call<bool>(s_, pes_fn_140A4E720, teams_, Me(), to_aim, n.half_turn, n.room_to_swing, 0, 0, 0.0f);
     if (IsLongRanger()) return true;
-    return (senses_.has_the_ball || KeeperIsReady() || Has(kFirstTimeShot)) && !(keeper < Square(n.keeper_near));
+    return (senses_.has_the_ball || KeeperIsBusy() || Has(kFirstTimeShot)) && !(keeper < Square(n.keeper_near));
   }
 
   // Close to the goal: at once, or does he go nearer first?

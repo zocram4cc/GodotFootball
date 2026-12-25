@@ -27,7 +27,7 @@ struct Numbers {
 
   // He just shoots, whatever is in the way: at the goal (11 m), a ball for the head near it (12 m), or
   struct Always {
-    float nearer_than = 20, within_angle = 40;  // with a keeper who is not beaten (INF)
+    float nearer_than = 20, within_angle = 40;  // with a goalkeeper who is on the ground or busy
   } always;
 
   // Looking for the shot from outside, the middle shot plan.
