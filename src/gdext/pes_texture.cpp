@@ -206,23 +206,26 @@ Ref<Image> LoadPesPixels(const pes::PesVfs& vfs, const std::string& path, std::s
 
 PesPicture LoadPesPicture(const pes::PesVfs& vfs, const std::string& path, std::string* error) {
   constexpr int kAlpha = 3, kChannels = 4;
-  const std::lock_guard<std::mutex> lock(g_holding);
+  std::unique_lock<std::mutex> lock(g_holding);
   Held& held = g_pictures[{&vfs, path}];
   if (const Ref<ImageTexture> texture = StillHeld<ImageTexture>(held); texture.is_valid()) return {texture, held.minAlpha, held.maxAlpha};
   const bool known = held.texture.is_valid();  // the file does not change: its alpha is looked at once
+  PesPicture picture;
+  picture.minAlpha = held.minAlpha, picture.maxAlpha = held.maxAlpha;
+  lock.unlock();  // the men are built side by side, and a new texture may wait for the main thread: nobody waits for another's
   const Ref<Image> image = LoadPesImage(vfs, path, error);
   if (image.is_null() || image->is_empty()) return {};
-  PesPicture picture;
   picture.gpu = ImageTexture::create_from_image(image);
   picture.gpu->set_name(String::utf8(path.c_str()));
   if (!known) {
     const PackedByteArray pixels = Pixels(image)->get_data();
-    held.minAlpha = 255, held.maxAlpha = 0;
+    picture.minAlpha = 255, picture.maxAlpha = 0;
     const uint8_t* const p = pixels.ptr();
-    for (int64_t i = kAlpha; i < pixels.size(); i += kChannels) held.minAlpha = std::min<int>(held.minAlpha, p[i]), held.maxAlpha = std::max<int>(held.maxAlpha, p[i]);
+    for (int64_t i = kAlpha; i < pixels.size(); i += kChannels)
+      picture.minAlpha = std::min<int>(picture.minAlpha, p[i]), picture.maxAlpha = std::max<int>(picture.maxAlpha, p[i]);
   }
-  held.texture = ObjectID(picture.gpu->get_instance_id());
-  picture.minAlpha = held.minAlpha, picture.maxAlpha = held.maxAlpha;
+  lock.lock();
+  held = {ObjectID(picture.gpu->get_instance_id()), picture.minAlpha, picture.maxAlpha};
   return picture;
 }
 

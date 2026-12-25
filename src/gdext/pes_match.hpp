@@ -23,7 +23,8 @@ class PesMatch : public RefCounted {
  public:
   ~PesMatch() override;
 
-  // program: apps/pes_match; state: the directory the match starts from; image: PES's unpacked image. Waits for the first frame.
+  // program: apps/pes_match; state: the directory the match starts from; image: PES's unpacked image. Does not wait for the first frame:
+  // PES may load for seconds. Until it comes, frame_number() is 0 and nobody is there.
   Error start(const Ref<PesLibrary>& library, const String& program, const String& state, const String& image, const PackedStringArray& options);  // options: pes_match's own
   // The next logic frame (1/54 s of play). ERR_FILE_EOF when the match has ended; its program has said why on the standard error output.
   Error step();
@@ -65,7 +66,7 @@ class PesMatch : public RefCounted {
   Array popups() const;    // pes::MatchPopups: a dictionary for each screen that is up
   // An order of a side's coach (apps/pes_match_coach.hpp says which there are), for the next frame the program runs: some frames after the shown one.
   void order(const String& text);
-  bool frame_waits() const;  // step() would not have to wait for the program
+  bool frame_waits() const;  // step() would not have to wait for the program: a whole frame is here, or the program has gone
   // pes::MatchCoach of both sides: "men" (shirt, name, position, stamina, may_play), "changes_left", "plan", "waiting" (pairs of places), "instructions",
   // "instructions_on", "sliders", "styles".
   Array coach() const;

@@ -6,6 +6,7 @@
 #include <signal.h>
 #include <spawn.h>
 #include <poll.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -137,18 +138,22 @@ Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, con
   posix_spawn_file_actions_destroy(&files);
   close(ends[1]), close(orders[1]);
   pipe_ = ends[0], orders_ = orders[0];
+  // Two whole frames fit, so the program works ahead while pictures are drawn: a picture that takes in two steps finds both. Without it, the
+  // program waits mid-frame for the reader. Failing leaves the kernel's 64 KiB, and frame_waits() would never see a whole frame.
+  constexpr int kFramesAhead = 2;
+  if (fcntl(pipe_, F_SETPIPE_SZ, kFramesAhead * int(sizeof(pes::MatchFrame))) < 0) {
+    Stop();
+    UtilityFunctions::push_error("PesMatch: cannot widen the pipe: ", strerror(errno));
+    return ERR_CANT_CREATE;
+  }
   if (failed) {
     child_ = -1;
     Stop();
     UtilityFunctions::push_error("PesMatch: cannot run ", program, ": ", strerror(failed));
     return ERR_CANT_FORK;
   }
-  now_ = {};
-  const Error first = step();
-  before_ = now_;
-  posesBefore_ = posesNow_;
-  fingersBefore_ = fingersNow_;
-  return first;
+  now_ = before_ = {};
+  return OK;
 }
 
 Error PesMatch::step() {
@@ -173,6 +178,7 @@ Error PesMatch::step() {
     Stop();
     return ERR_FILE_UNRECOGNIZED;
   }
+  const bool first = now_.magic != pes::kMatchFrameMagic;
   now_ = next;
   soundCues_.insert(soundCues_.end(), now_.cues.cue, now_.cues.cue + now_.cues.count);
   for (uint32_t i = 0; i < now_.cuts.count; ++i) cuts_.push_back(String::utf8(now_.cuts.file[i]));
@@ -182,12 +188,20 @@ Error PesMatch::step() {
     if (!now_.hands.known[i]) continue;
     for (const bool right : {false, true}) fingersNow_[size_t(i)][right] = pesrig::LocalFingersOf(*library_->rig(), now_.hands.finger[i][right], right);
   }
+  if (first) {  // nothing to come from yet
+    before_ = now_;
+    posesBefore_ = posesNow_;
+    fingersBefore_ = fingersNow_;
+  }
   return OK;
 }
 
 bool PesMatch::frame_waits() const {
+  if (pipe_ < 0) return false;
+  int ready = 0;
+  if (ioctl(pipe_, FIONREAD, &ready) == 0 && size_t(ready) >= sizeof(pes::MatchFrame)) return true;
   pollfd in = {pipe_, POLLIN, 0};
-  return pipe_ >= 0 && poll(&in, 1, 0) == 1;  // also when the program has gone: step() tells
+  return poll(&in, 1, 0) == 1 && in.revents & POLLHUP;  // the program has gone: step() tells
 }
 
 void PesMatch::order(const String& text) {
