@@ -10,12 +10,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <functional>
 #include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "pes_match_memory.hpp"
+#include "pes_match_process.hpp"
 #include "pes_state.hpp"
 
 extern "C++" {
@@ -40,23 +42,38 @@ constexpr uint8_t kLineFrontOrder = 0x27, kLineBackOrder = 0x28;  // LineControl
 constexpr int kPlans = 3, kInstructions = 4, kInstructionMost = 16, kMarkHard = 14;
 constexpr int kForOneMan[] = {8, 10, kMarkHard, 15};  // the instructions' numbers: docs/re/pes-re-tactics.md 6.2
 
-struct Order { uint8_t id, argument; uint64_t at = kTeamOrder; };
+int g_given = 0;  // lines taken so far: the pads' orders and the game plan's go two ways into PES, and must arrive as they were given
+struct Order { uint8_t id, argument; uint64_t at = kTeamOrder; int given = g_given; };
 std::deque<Order> g_orders[2];  // the team tick takes one a frame, as from a pad
 
 // registry::OrderInfo, a side's squad: the places' men (0 to 10 on the pitch, then the bench) as numbers of its player records.
 constexpr uint64_t kSquads = 0x1978, kReferenceStride = 0x28, kSquadPlaces = 0x04, kSquadMen = 0xA8, kManStride = 0x128, kManShirt = 0xB6, kSquadSize = 0x2EE8;
 constexpr uint64_t kManAvailable = 0x8C, kManStamina = 0x8D, kManId = 0x34, kManChanged = 0x120;  // the last: went off or came on
+constexpr uint64_t kManYellow = 0x00, kManRed = 0x01, kManHurt = 0x18, kManCondition = 0x88;  // the condition: 0 the best, 4 the worst (0x141FC05A0)
+constexpr uint8_t kWorstCondition = 4;
 // The names PES's HUD and menus show (0x1414C2170, 0x1414C0280); the squad's own are the ones on the shirts.
 constexpr uint64_t kDataSlot = 0x143705E10, kDataTeams = 0x50, kTeamsShown = 0x35960 + 0x1308, kShownStride = 0x188, kShownName = 0x38;
+// The player's data in there: one of its 108 values (record, which, where to); which one says how well he knows a position; the hexagon's corners
+// (record, corner, above 90 too), as PES's page fills it (0x140910C30).
+constexpr uint64_t kPlayerValue = 0x1414C66C0, kKnowsPosition = 0x142978F90, kFigureCorner = 0x141513120, kRating = 0x1415130F0;  // (record, position, 2)
+constexpr uint32_t kOwnPosition = 0;
 constexpr uint32_t kOnPitch = 11, kSquadMost = 40;
 constexpr uint64_t kCopyData = 0x10, kSquadHead = 8, kTeamHead = 4;
 // registry::TeamAIInfo: how many changes the side has left, and the ones waiting for the next stoppage, at most six (0x140A3EFA0).
 constexpr uint64_t kTeams = 0x1928, kChangesLeft = 0x8D, kChanges = 0x90, kChangeStride = 0x0C, kChangeOff = 4, kChangeOn = 8;
-// The side's team sheet (docs/re/pes-re-tactics.md 1): which preset tactics are in use, and of each the sliders, styles, positions, instructions.
-constexpr uint64_t kSheet = 0x8E08, kSheetSliders = 0x04, kSheetStyles = 0x13, kSheetPositions = 0x28, kSheetInstructions = 0xEF8, kSheetInstructionStride = 0x70,
+// The side's team sheet (docs/re/pes-re-tactics.md 1). Its positions as the game plan has them; the match plays by a copy at +0x28, which PES makes at
+// once or, while a change of men waits, with that change (0x1408C5920): which preset tactics are in use, and of each the sliders, styles, positions, instructions.
+constexpr uint64_t kSheet = 0x8E08, kSheetSliders = 0x04, kSheetStyles = 0x13, kSheetPositions = 0x8C8, kSheetInstructions = 0xEF8, kSheetInstructionStride = 0x70,
                    kSheetInstructionOn = 0x30;
 constexpr uint64_t kSheetChanges = 0x1460;  // PES's setting "automatic changes" (0x1408C4FF0): 0 off
-constexpr uint32_t kChangesAutomatic = 1;
+constexpr uint64_t kMatchSetting = 0x2C0, kSettingHead = 4, kSettingChanges = 0x18;  // the match's settings: how many changes a side has
+constexpr uint32_t kChangesMost = 3;  // late, usual, early (src/pes/computer_coach)
+// On from the start: nobody sees the menu PES opens for a hurt man where it is off.
+uint32_t g_computer_changes[2] = {1, 1};
+constexpr uint64_t kSheetPlacesOf = 0x147C;  // a byte a man on the pitch: his place in the formation; positions and marks go by man, depth and width by place
+constexpr uint64_t kSheetDepth = 0x1B4, kSheetWidth = 0x268, kSheetMarks = 0x844, kSheetFluid = 0x1469;
+constexpr uint64_t kSheetCaptain = 0x1438, kSheetTakers = 0x143C, kSheetJoiners = 0x1454, kSheetAutoTrap = 0x1464, kSheetAutoPreset = 0x1465, kSheetAutoLevel = 0x1466;
+constexpr uint64_t kInstructionMen = 4, kInstructionOpponent = 0x2C;  // of an instruction: a byte a man of the side; the opponent, 0 to 21
 constexpr uint32_t kChangeByCoach = 1;  // the kind PES's own screen for quick changes gives (0x1420ECD40); 2 to 6 are the computer's reasons
 // A side's record between two frames, when the registry's reference is not bound: what its Copy, one word before it, holds, behind that type's head
 // (4 bytes for TeamAIInfo in 0x14087B360, 8 for OrderInfo in 0x14042DC40). 0: there is none yet, a match is being made.
@@ -82,11 +99,22 @@ constexpr uint64_t kPresets = 0x04, kPresetStride = 0xA0, kPlaces = 0x1E4;  // o
 constexpr uint64_t kPhaseStride = 0x21, kPhasePlaces = 0x0B, kStyles = 0x63, kInstructionsAt = 0x6C, kInstructionStride = 8, kInstructionMan = 4, kSliders = 0x8C;
 constexpr int kPhases = 3, kPositions = 13, kSliderMost = 10, kDepthMost = 52, kWidthMost = 104;
 constexpr uint8_t kNobody = 0xFF;
+constexpr uint64_t kPresetMarks = 0x91, kPresetFluid = 0x9C, kFormationBytes = kPhaseStride * 3;
+// Of a side: men by their number in the squad.
+constexpr uint64_t kPlanTakers = 0x20C, kPlanJoiners = 0x212, kPlanCaptain = 0x215, kPlanAutoChanges = 0x216, kPlanAutoTrap = 0x217, kPlanAutoPreset = 0x218,
+                   kPlanAutoLevel = 0x21A;
+constexpr uint64_t kFormationOfList = 0x141523430;  // (preset, which, phase): one of the fourteen of PES's page "Change Formation"
+constexpr uint64_t kBroughtPreset = 0x1408E1760;    // (record, where to, side, which): the preset as the team's data have it
+constexpr int kListedFormations = 14;
 struct Word { const char* name; int number; };
 constexpr Word kSliderWords[] = {{"support", 0}, {"line", 2}, {"compactness", 3}};
 constexpr Word kStyleWords[] = {{"attack", 0}, {"build-up", 1}, {"area", 2}, {"positioning", 3}, {"defence", 4}, {"containment", 5}, {"pressure", 6}};
-struct Edit { int team; std::string what, value; int n[4]; };
-std::vector<Edit> g_edits;
+constexpr Word kPhaseWords[] = {{"kick-off", 0}, {"attack", 1}, {"defence", 2}};
+constexpr Word kSwitchWords[] = {{"off", 0}, {"on", 1}};
+constexpr Word kAutoWords[] = {{"level", int(kPlanAutoLevel)}, {"preset", int(kPlanAutoPreset)}, {"trap", int(kPlanAutoTrap)}};
+// What an order writes into the open game plan's record; false: it does not take, a man is not on the pitch.
+struct Edit { int team, given; std::string text; std::function<bool(uint64_t plan)> write; };
+std::deque<Edit> g_edits;
 constexpr int kPlanSettles_frames = 8;  // measured: from the menu's leaving until PES's plates name their men again
 enum class Plan { kNone, kOpening, kClosing, kLeaving } g_plan = Plan::kNone;
 std::vector<uint32_t> g_messages;
@@ -130,12 +158,238 @@ bool QueuePadOrder(std::deque<Order>& orders, const std::string& is, const char*
   return false;
 }
 
-bool ChangesThePlan(const std::string& is) { return is == "slider" || is == "style" || is == "instruction" || is == "swap" || is == "place"; }
+// ---- the orders that go through the game plan ----
 
-void QueuePlanEdit(int side, const std::string& is, const char* value, const std::string& text) {
-  Edit edit{side, is, value, {-1, -1, -1, -1}};
-  std::sscanf(text.c_str(), "%*d %*s %*s %d %d %d %d", &edit.n[0], &edit.n[1], &edit.n[2], &edit.n[3]);
-  g_edits.push_back(edit);
+// Which side's, and which preset tactics': -1 the ones in use.
+struct Target { int team, preset; };
+
+uint8_t* SideAt(uint64_t plan, int team) { return Bytes(plan + kPlanSides + kPlanSideStride * uint64_t(team)); }
+uint8_t* PresetAt(uint64_t plan, const Target& target) {
+  const uint64_t which = target.preset >= 0 ? uint64_t(target.preset) : At<uint32_t>(plan + kPlanChosen + kPlanChosenStride * uint64_t(target.team));
+  return SideAt(plan, target.team) + kPresets + kPresetStride * which;
+}
+// The place in the formation of the man with this number in the squad, or -1.
+int PlaceOf(uint64_t plan, int team, int number) {
+  const uint8_t* const men = SideAt(plan, team) + kPlaces;
+  const uint8_t* const at = std::find(men, men + kOnPitch, uint8_t(number));
+  return at == men + kOnPitch ? -1 : int(at - men);
+}
+
+// A number between the two, or -1.
+int NumberIn(std::istringstream& words, int least, int most) {
+  int n = 0;
+  return words >> n && n >= least && n <= most ? n : -1;
+}
+template <size_t N>
+int WordIn(std::istringstream& words, const Word (&names)[N]) {
+  std::string name;
+  return words >> name ? NumberOf(std::begin(names), std::end(names), name) : -1;
+}
+
+// "SHIRT" or "#PLACE": the man's number in the squad, as it stands when the order comes; -1: there is none.
+int ManIn(std::istringstream& words, int team) {
+  std::string word;
+  const uint64_t squad = RecordBetweenFrames(kSquads, kSquadHead, team);
+  if (!squad || !(words >> word)) return -1;
+  const bool by_place = word[0] == '#';
+  const int wanted = std::atoi(word.c_str() + by_place);
+  for (uint32_t place = 0; place < std::min(At<uint32_t>(squad + kSquadSize), kSquadMost); ++place) {
+    const uint32_t man = At<uint32_t>(squad + kSquadPlaces + 4 * place);
+    if (man < kSquadMost && wanted == (by_place ? int(place) : At<uint16_t>(squad + kSquadMen + kManStride * man + kManShirt))) return int(man);
+  }
+  return -1;
+}
+// The same, or "none": kNobody.
+int ManOrNobodyIn(std::istringstream& words, int team) {
+  const auto at = words.tellg();
+  if (std::string word; words >> word && word == "none") return kNobody;
+  words.clear(), words.seekg(at);
+  return ManIn(words, team);
+}
+
+// "attack" and the like, or nothing: every phase. False: a word that is no phase.
+bool PhasesIn(std::istringstream& words, uint64_t& from, uint64_t& to) {
+  from = 0, to = uint64_t(kPhases);
+  if ((words >> std::ws).eof()) return true;
+  const int phase = WordIn(words, kPhaseWords);
+  if (phase < 0) return false;
+  from = uint64_t(phase), to = from + 1;
+  return true;
+}
+
+using Writes = std::function<bool(uint64_t plan)>;  // empty: the line is no order
+
+// One of the side's bytes.
+Writes SideByte(int team, uint64_t at, int value) {
+  if (value < 0) return {};
+  return [=](uint64_t plan) { return SideAt(plan, team)[at] = uint8_t(value), true; };
+}
+// One of the preset's.
+Writes PresetByte(Target target, uint64_t at, int value) {
+  if (value < 0) return {};
+  return [=](uint64_t plan) { return PresetAt(plan, target)[at] = uint8_t(value), true; };
+}
+
+Writes SliderOrder(Target target, std::istringstream& words) {
+  const int which = WordIn(words, kSliderWords);
+  return which < 0 ? Writes{} : PresetByte(target, kSliders + uint64_t(which), NumberIn(words, 1, kSliderMost));
+}
+Writes StyleOrder(Target target, std::istringstream& words) {
+  const int which = WordIn(words, kStyleWords);
+  return which < 0 ? Writes{} : PresetByte(target, kStyles + uint64_t(which), NumberIn(words, 0, 1));
+}
+
+// Which of the four; its number (0: none); for one man's, him.
+Writes InstructionOrder(Target target, std::istringstream& words) {
+  const int slot = NumberIn(words, 1, kInstructions), number = NumberIn(words, 0, kInstructionMost);
+  if (slot < 0 || number < 0) return {};
+  const int whose = number == kMarkHard ? 1 - target.team : target.team;  // marking hard names a man of the other side
+  const bool for_one = std::count(std::begin(kForOneMan), std::end(kForOneMan), number) > 0;
+  const int man = for_one ? ManIn(words, whose) : kNobody;
+  if (man < 0) return {};
+  return [=](uint64_t plan) {
+    if (for_one && PlaceOf(plan, whose, man) < 0) return false;
+    uint8_t* const at = PresetAt(plan, target) + kInstructionsAt + kInstructionStride * uint64_t(slot - 1);
+    at[0] = uint8_t(number), at[1] = at[2] = at[3] = 0;
+    at[kInstructionMan] = uint8_t(man);
+    return true;
+  };
+}
+
+// Two men on the pitch change places.
+Writes SwapOrder(int team, int one, int other) {
+  return [=](uint64_t plan) {
+    const int a = PlaceOf(plan, team, one), b = PlaceOf(plan, team, other);
+    if (a < 0 || b < 0) return false;
+    std::swap(SideAt(plan, team)[kPlaces + uint64_t(a)], SideAt(plan, team)[kPlaces + uint64_t(b)]);
+    return true;
+  };
+}
+
+// MAN POSITION DEPTH WIDTH [PHASE]; not for the keeper, who has place 0.
+Writes PlaceOrder(Target target, std::istringstream& words) {
+  const int man = ManIn(words, target.team), position = NumberIn(words, 1, kPositions - 1), depth = NumberIn(words, 0, kDepthMost), width = NumberIn(words, 0, kWidthMost);
+  uint64_t from, to;
+  if (man < 0 || position < 0 || depth < 0 || width < 0 || !PhasesIn(words, from, to)) return {};
+  return [=](uint64_t plan) {
+    const int place = PlaceOf(plan, target.team, man);
+    if (place < 1) return false;
+    for (uint64_t phase = from; phase < to; ++phase) {
+      uint8_t* const at = PresetAt(plan, target) + kPhaseStride * phase;
+      at[place] = uint8_t(position);
+      at[kPhasePlaces + 2 * uint64_t(place)] = uint8_t(depth), at[kPhasePlaces + 2 * uint64_t(place) + 1] = uint8_t(width);
+    }
+    return true;
+  };
+}
+
+// The preset as the team brought it.
+void BroughtPreset(uint64_t plan, int team, uint64_t which, uint8_t (&preset)[kPresetStride]) {
+  CallPes(kBroughtPreset, {plan, reinterpret_cast<uint64_t>(preset), uint64_t(team), which});
+}
+
+// WHICH [PHASE]: 1 to 14 of PES's list, 0 the team's own (its page "Change Formation": 0x1408ED5C0).
+Writes FormationOrder(Target target, std::istringstream& words) {
+  const int which = NumberIn(words, 0, kListedFormations);
+  uint64_t from, to;
+  if (which < 0 || !PhasesIn(words, from, to)) return {};
+  return [=](uint64_t plan) {
+    uint8_t* const preset = PresetAt(plan, target);
+    alignas(16) uint8_t own[kPresetStride];
+    if (which == 0) BroughtPreset(plan, target.team, uint64_t(preset - SideAt(plan, target.team) - kPresets) / kPresetStride, own);
+    for (uint64_t phase = from; phase < to; ++phase) {
+      if (which > 0) CallPes(kFormationOfList, {reinterpret_cast<uint64_t>(preset), uint64_t(which - 1), phase});
+      else std::memcpy(preset + kPhaseStride * phase, own + kPhaseStride * phase, kPhaseStride);
+    }
+    return true;
+  };
+}
+
+// MAN OPPONENT|none: PES keeps a mark by the two men's places, so it stays with the place when they change.
+Writes MarkOrder(Target target, std::istringstream& words) {
+  const int man = ManIn(words, target.team), opponent = ManOrNobodyIn(words, 1 - target.team);
+  if (man < 0 || opponent < 0) return {};
+  return [=](uint64_t plan) {
+    const int place = PlaceOf(plan, target.team, man), his = opponent == kNobody ? kNobody : PlaceOf(plan, 1 - target.team, opponent);
+    if (place < 0 || his < 0) return false;
+    PresetAt(plan, target)[kPresetMarks + uint64_t(place)] = uint8_t(his);
+    return true;
+  };
+}
+
+Writes CopyOrder(int team, std::istringstream& words) {
+  const int from = NumberIn(words, 1, kPlans), to = NumberIn(words, 1, kPlans);
+  if (from < 0 || to < 0) return {};
+  return [=](uint64_t plan) { return std::memmove(PresetAt(plan, {team, to - 1}), PresetAt(plan, {team, from - 1}), kPresetStride), true; };
+}
+
+Writes DefaultOrder(int team) {
+  return [=](uint64_t plan) {
+    alignas(16) uint8_t own[kPresetStride];
+    for (int which = 0; which < kPlans; ++which) {
+      BroughtPreset(plan, team, uint64_t(which), own);
+      std::memcpy(PresetAt(plan, {team, which}), own, sizeof own);
+    }
+    return true;
+  };
+}
+
+Writes AutoOrder(int team, std::istringstream& words) {
+  const auto at = words.tellg();
+  if (std::string word; words >> word && word == "changes") {
+    const int when = NumberIn(words, 0, int(kChangesMost));
+    if (when < 0) return {};
+    return [=](uint64_t plan) { return g_computer_changes[team] = uint32_t(when), SideAt(plan, team)[kPlanAutoChanges] = uint8_t(when), true; };
+  }
+  words.clear(), words.seekg(at);
+  const int which = WordIn(words, kAutoWords);
+  return which < 0 ? Writes{} : SideByte(team, uint64_t(which), WordIn(words, kSwitchWords));
+}
+
+Writes PlanOrder(Target target, const std::string& is, std::istringstream& words) {
+  if (is == "slider") return SliderOrder(target, words);
+  if (is == "style") return StyleOrder(target, words);
+  if (is == "instruction") return InstructionOrder(target, words);
+  if (is == "place") return PlaceOrder(target, words);
+  if (is == "formation") return FormationOrder(target, words);
+  if (is == "mark") return MarkOrder(target, words);
+  if (is == "fluid") return PresetByte(target, kPresetFluid, WordIn(words, kSwitchWords));
+  if (target.preset >= 0) return {};
+  if (is == "copy") return CopyOrder(target.team, words);
+  if (is == "default") return DefaultOrder(target.team);
+  if (is == "auto") return AutoOrder(target.team, words);
+  if (is == "captain") return SideByte(target.team, kPlanCaptain, ManIn(words, target.team));
+  if (is == "taker") {
+    const int kind = NumberIn(words, 0, pes::kTakers - 1);
+    return kind < 0 ? Writes{} : SideByte(target.team, kPlanTakers + uint64_t(kind), ManIn(words, target.team));
+  }
+  if (is == "join") {
+    const int which = NumberIn(words, 1, pes::kJoiners);
+    return which < 0 ? Writes{} : SideByte(target.team, kPlanJoiners + uint64_t(which - 1), ManOrNobodyIn(words, target.team));
+  }
+  return {};
+}
+
+bool QueueEdit(int team, const std::string& text, Writes writes) {
+  if (!writes) return false;
+  g_edits.push_back({team, g_given, text, std::move(writes)});
+  return true;
+}
+
+// "swap MAN MAN": on the pitch through the game plan; with a man from the bench it is a change.
+bool QueueSwap(int team, const std::string& text, std::istringstream& words) {
+  const int one = ManIn(words, team), other = ManIn(words, team);
+  if (one < 0 || other < 0) return false;
+  const uint64_t squad = RecordBetweenFrames(kSquads, kSquadHead, team);
+  const auto place = [&](int man) {
+    int at = 0;
+    while (At<uint32_t>(squad + kSquadPlaces + 4 * uint64_t(at)) != uint32_t(man)) ++at;
+    return at;
+  };
+  const int a = std::min(place(one), place(other)), b = std::max(place(one), place(other));
+  if (a >= int(kOnPitch)) return false;
+  if (b < int(kOnPitch)) return QueueEdit(team, text, SwapOrder(team, one, other));
+  return g_changes[team].push_back({a, b, true}), true;
 }
 
 // "change #OFF #ON" by places in the squad, "change OFF ON" by shirt numbers.
@@ -148,19 +402,30 @@ bool QueueChange(int side, const char* value, const std::string& text) {
 
 // One line of the coach's; false: it is no order.
 bool Take(const std::string& text) {
+  ++g_given;
   if (text == "skip") return g_skip = true;
   if (text == "continue") return g_continue = true;
   if (text == "breaks wait") return g_breaks_wait = true;
+  if (text == "leave" || text.starts_with("match ")) g_computer_changes[0] = g_computer_changes[1] = 1;  // the next match starts anew
   if (text == "leave") return g_next_match = NextMatch{}, true;
   if (text.starts_with("match ")) return TakeMatchOrder(text);
+  std::istringstream words(text);
   int team = 0;
-  char what[16] = {}, value[16] = {};
-  if (std::sscanf(text.c_str(), "%d %15s %15s", &team, what, value) != 3 || team < 1 || team > 2) return false;
-  const int side = team - 1;
-  const std::string is = what;
-  if (ChangesThePlan(is)) return QueuePlanEdit(side, is, value, text), true;
-  if (is == "change") return QueueChange(side, value, text);
-  return QueuePadOrder(g_orders[side], is, value);
+  std::string is;
+  if (!(words >> team >> is) || team < 1 || team > 2) return false;
+  Target target{team - 1, -1};
+  if (is == "in") {
+    const int preset = NumberIn(words, 1, kPlans);
+    if (preset < 0 || !(words >> is)) return false;
+    target.preset = preset - 1;
+  } else if (is == "swap") {
+    return QueueSwap(target.team, text, words);
+  } else if (is == "change" || is == "level" || is == "line" || is == "tactic" || is == "plan") {
+    char value[16] = {};
+    if (std::sscanf(text.c_str(), "%*d %*s %15s", value) != 1) return false;
+    return is == "change" ? QueueChange(target.team, value, text) : QueuePadOrder(g_orders[target.team], is, value);
+  }
+  return QueueEdit(target.team, text, PlanOrder(target, is, words));
 }
 
 std::vector<Line> ReadLog(const char* path) {
@@ -176,85 +441,32 @@ std::vector<Line> ReadLog(const char* path) {
   return lines;
 }
 
-// The place in the plan of the man with this shirt, or -1.
-int PlaceOf(uint64_t side, int team, int shirt, int from, int to) {
-  const uint64_t squad = RecordBetweenFrames(kSquads, kSquadHead, team);
-  for (int place = from; place < to; ++place)
-    if (const uint8_t man = Bytes(side + kPlaces)[place]; man < kSquadMost && At<uint16_t>(squad + kSquadMen + kManStride * man + kManShirt) == shirt) return place;
-  return -1;
-}
+// Whether this edit's turn has come: no order of that side's pad was given before it.
+bool IsDue(const Edit& edit) { return g_orders[edit.team].empty() || g_orders[edit.team].front().given > edit.given; }
 
-bool SetSlider(uint8_t* preset, const Edit& edit) {
-  const int which = NumberOf(std::begin(kSliderWords), std::end(kSliderWords), edit.value);
-  if (which < 0 || edit.n[0] < 1 || edit.n[0] > kSliderMost) return false;
-  preset[kSliders + uint64_t(which)] = uint8_t(edit.n[0]);
-  return true;
-}
-
-bool SetStyle(uint8_t* preset, const Edit& edit) {
-  const int which = NumberOf(std::begin(kStyleWords), std::end(kStyleWords), edit.value);
-  if (which < 0 || edit.n[0] < 0 || edit.n[0] > 1) return false;
-  preset[kStyles + uint64_t(which)] = uint8_t(edit.n[0]);
-  return true;
-}
-
-// VALUE: which of the four; then its number (0: none) and, for one man's, his shirt.
-bool SetInstruction(uint8_t* preset, uint64_t plan, const Edit& edit) {
-  const int value = std::atoi(edit.value.c_str());
-  if (value < 1 || value > kInstructions || edit.n[0] < 0 || edit.n[0] > kInstructionMost) return false;
-  const int whose = edit.n[0] == kMarkHard ? 1 - edit.team : edit.team;  // marking hard names a man of the other side
-  const uint64_t of = plan + kPlanSides + kPlanSideStride * uint64_t(whose);
-  const int place = edit.n[1] < 0 ? -1 : PlaceOf(of, whose, edit.n[1], 0, kOnPitch);
-  if (place < 0 && std::count(std::begin(kForOneMan), std::end(kForOneMan), edit.n[0])) return false;
-  uint8_t* const at = preset + kInstructionsAt + kInstructionStride * uint64_t(value - 1);
-  at[0] = uint8_t(edit.n[0]), at[1] = at[2] = at[3] = 0;
-  at[kInstructionMan] = place < 0 ? kNobody : Bytes(of + kPlaces)[place];
-  return true;
-}
-
-// VALUE and the first number: the two shirts.
-bool SwapMen(uint64_t side, const Edit& edit) {
-  const int a = PlaceOf(side, edit.team, std::atoi(edit.value.c_str()), 0, kOnPitch), b = PlaceOf(side, edit.team, edit.n[0], 0, kOnPitch);
-  if (a < 0 || b < 0) return false;
-  std::swap(Bytes(side + kPlaces)[a], Bytes(side + kPlaces)[b]);
-  return true;
-}
-
-// SHIRT POSITION DEPTH WIDTH, in all three phases; not for the keeper, who has place 0.
-bool MoveMan(uint8_t* preset, uint64_t side, const Edit& edit) {
-  const int place = PlaceOf(side, edit.team, std::atoi(edit.value.c_str()), 1, kOnPitch);
-  if (place < 0 || edit.n[0] < 1 || edit.n[0] >= kPositions || edit.n[1] < 0 || edit.n[1] > kDepthMost || edit.n[2] < 0 || edit.n[2] > kWidthMost) return false;
-  for (uint64_t phase = 0; phase < kPhases; ++phase) {
-    uint8_t* const at = preset + kPhaseStride * phase;
-    at[place] = uint8_t(edit.n[0]);
-    at[kPhasePlaces + 2 * uint64_t(place)] = uint8_t(edit.n[1]), at[kPhasePlaces + 2 * uint64_t(place) + 1] = uint8_t(edit.n[2]);
+// The edits due, in the order they were given, into the record of PES's open game plan.
+void WriteEdits(int frame) {
+  const uint64_t plan = At<uint64_t>(kPlanSlot);
+  bool waits[2] = {};
+  std::deque<Edit> later;
+  for (Edit& edit : std::exchange(g_edits, {})) {
+    if (waits[edit.team] |= !IsDue(edit)) later.push_back(std::move(edit));
+    else if (!edit.write(plan)) std::fprintf(stderr, "pes_match: frame %d: the game plan does not take: %s\n", frame, edit.text.c_str());
   }
-  return true;
-}
-
-// Into the record of PES's open game plan, on the side's chosen preset; false: the edit does not take.
-bool Write(const Edit& edit) {
-  const uint64_t plan = At<uint64_t>(kPlanSlot), side = plan + kPlanSides + kPlanSideStride * uint64_t(edit.team);
-  uint8_t* const preset = Bytes(side + kPresets + kPresetStride * At<uint32_t>(plan + kPlanChosen + kPlanChosenStride * uint64_t(edit.team)));
-  if (edit.what == "slider") return SetSlider(preset, edit);
-  if (edit.what == "style") return SetStyle(preset, edit);
-  if (edit.what == "instruction") return SetInstruction(preset, plan, edit);
-  if (edit.what == "swap") return SwapMen(side, edit);
-  return MoveMan(preset, side, edit);
+  g_edits = std::move(later);
 }
 
 void TickPlan(int frame) {
   const uint64_t owner = At<uint64_t>(kMatchOwner);
   if (!owner) return;
   const uint32_t state = At<uint32_t>(owner + kOwnerPlan);
-  if (g_plan == Plan::kNone && !g_edits.empty() && state == kPlanShut && !At<uint32_t>(owner + kOwnerBreakPlan) && At<uint8_t>(owner + kOwnerState) == kPlay &&
+  if (g_plan == Plan::kNone && std::any_of(g_edits.begin(), g_edits.end(), IsDue) && state == kPlanShut && !At<uint32_t>(owner + kOwnerBreakPlan) && At<uint8_t>(owner + kOwnerState) == kPlay &&
       At<uint8_t>(owner + kOwnerStep) == kPlayRuns && At<uint8_t>(owner + kOwnerInMatch) && At<uint8_t>(owner + kOwnerTakesPlans)) {
     g_messages.push_back(kOpenPlan), g_plan = Plan::kOpening;
   } else if (g_plan == Plan::kNone && state == kPlanOpen) {  // the match has opened it, for a side without a fit keeper (0x140448E50), and waits
     g_messages.push_back(kClosePlan), g_plan = Plan::kClosing;
   } else if (g_plan == Plan::kOpening && state == kPlanOpen) {
-    for (const Edit& edit : std::exchange(g_edits, {}))
-      if (!Write(edit)) std::fprintf(stderr, "pes_match: frame %d: the plan of side %d does not take: %s %s\n", frame, edit.team, edit.what.c_str(), edit.value.c_str());
+    WriteEdits(frame);
     g_messages.push_back(kClosePlan), g_plan = Plan::kClosing;
   } else if (g_plan == Plan::kClosing && (state == kPlanGiven || state == kPlanGivenLater)) {
     g_messages.push_back(kLeavePlan), g_plan = Plan::kLeaving;
@@ -343,31 +555,109 @@ bool CoachPlanOpen() {
 
 namespace {
 
-// The preset in use: its sliders, styles and instructions.
-void ReadBoardSheet(uint64_t sheet, pes::MatchCoach& board) {
-  board.plan = uint8_t(std::min<uint32_t>(At<uint32_t>(sheet), kPlans - 1));
-  const uint64_t plan = board.plan;
-  std::memcpy(board.slider, Bytes(sheet + kSheetSliders + sizeof board.slider * plan), sizeof board.slider);
-  std::memcpy(board.style, Bytes(sheet + kSheetStyles + sizeof board.style * plan), sizeof board.style);
+// Whom one of PES's instructions is about, by his place: a mark on each man of the side; for marking hard the opponent's number, 0 to 21.
+uint8_t InstructionMan(uint64_t instruction) {
+  const uint8_t number = At<uint8_t>(instruction);
+  if (number == kMarkHard) {
+    const uint32_t opponent = At<uint32_t>(instruction + kInstructionOpponent);
+    return opponent < 2 * kOnPitch ? uint8_t(opponent % kOnPitch) : pes::kNobody;
+  }
+  if (!std::count(std::begin(kForOneMan), std::end(kForOneMan), number)) return pes::kNobody;
+  const uint8_t* const men = Bytes(instruction + kInstructionMen);
+  const auto he = std::find_if(men, men + kOnPitch, [](uint8_t is) { return is != 0; });
+  return he == men + kOnPitch ? pes::kNobody : uint8_t(he - men);
+}
+
+void ReadBoardPreset(uint64_t sheet, uint64_t plan, pes::CoachPreset& preset) {
+  constexpr uint8_t kKeeperDepth = 3, kKeeperWidth = 52;  // the sheet has none for him; in all of PES's formations it is this (0x143508980)
+  for (uint64_t man = 0; man < kOnPitch; ++man) {
+    const uint64_t place = At<uint8_t>(sheet + kSheetPlacesOf + man), row = kOnPitch * plan + man;
+    for (uint64_t phase = 0; phase < pes::kPlanPhases; ++phase) {
+      pes::CoachFormation& f = preset.phase[phase];
+      f.position[man] = At<uint8_t>(sheet + kSheetPositions + 4 * (kPhases * row + phase));
+      const uint64_t at = 2 * (kPhases * ((kOnPitch - 1) * plan + place - 1) + phase);
+      const bool in_field = place >= 1 && place < kOnPitch;
+      f.depth[man] = in_field ? At<uint8_t>(sheet + kSheetDepth + at) : kKeeperDepth, f.width[man] = in_field ? At<uint8_t>(sheet + kSheetWidth + at) : kKeeperWidth;
+    }
+    const uint32_t opponent = At<uint32_t>(sheet + kSheetMarks + 4 * row);
+    preset.mark[man] = opponent < kOnPitch ? uint8_t(opponent) : pes::kNobody;
+  }
+  preset.fluid = At<uint8_t>(sheet + kSheetFluid + plan);
+  std::memcpy(preset.slider, Bytes(sheet + kSheetSliders + sizeof preset.slider * plan), sizeof preset.slider);
+  std::memcpy(preset.style, Bytes(sheet + kSheetStyles + sizeof preset.style * plan), sizeof preset.style);
   for (uint64_t i = 0; i < pes::kInstructions; ++i) {
     const uint64_t at = sheet + kSheetInstructions + kSheetInstructionStride * (pes::kInstructions * plan + i);
-    board.instruction[i] = At<uint8_t>(at), board.instruction_on[i] = At<uint8_t>(at + kSheetInstructionOn);
+    preset.instruction[i] = At<uint8_t>(at), preset.instruction_on[i] = At<uint8_t>(at + kSheetInstructionOn), preset.instruction_man[i] = InstructionMan(at);
   }
 }
 
+void ReadBoardSheet(uint64_t sheet, pes::MatchCoach& board) {
+  board.plan = uint8_t(std::min<uint32_t>(At<uint32_t>(sheet), kPlans - 1));
+  for (uint64_t plan = 0; plan < pes::kPlanPresets; ++plan) ReadBoardPreset(sheet, plan, board.preset[plan]);
+  const pes::CoachPreset& used = board.preset[board.plan];
+  std::memcpy(board.slider, used.slider, sizeof board.slider), std::memcpy(board.style, used.style, sizeof board.style);
+  std::memcpy(board.instruction, used.instruction, sizeof board.instruction), std::memcpy(board.instruction_on, used.instruction_on, sizeof board.instruction_on);
+  board.auto_changes = At<uint8_t>(sheet + kSheetChanges), board.auto_level = At<uint8_t>(sheet + kSheetAutoLevel);
+  board.auto_preset = At<uint8_t>(sheet + kSheetAutoPreset), board.auto_trap = At<uint8_t>(sheet + kSheetAutoTrap);
+}
+
+// Captain, takers and joiners, in the sheet by their numbers in the squad.
+void ReadBoardDuties(uint64_t sheet, const uint8_t (&place_of)[kSquadMost], pes::MatchCoach& board) {
+  const auto place = [&](uint64_t at) {
+    const uint32_t number = At<uint32_t>(sheet + at);
+    return number < kSquadMost ? place_of[number] : pes::kNobody;
+  };
+  board.captain = place(kSheetCaptain);
+  for (uint64_t i = 0; i < pes::kTakers; ++i) board.taker[i] = place(kSheetTakers + 4 * i);
+  for (uint64_t i = 0; i < pes::kJoiners; ++i) board.joiner[i] = place(kSheetJoiners + 4 * i);
+}
+
+// What of a man never changes while he plays; asked of PES once for each.
+struct Gifts { uint32_t id = 0; uint8_t own_position = 0, rating[pes::kPositions] = {}, aptitude[pes::kPositions] = {}, figure[pes::kFigureCorners] = {}; };
+const Gifts& GiftsOf(int side, uint32_t number, uint32_t id, uint64_t shown) {
+  static Gifts known[2][kSquadMost];
+  Gifts& of = known[side][number];
+  if (of.id == id) return of;
+  of.id = id;
+  const auto value = [&](uint32_t which) {
+    uint32_t v = 0;
+    CallPes(kPlayerValue, {shown, which, reinterpret_cast<uint64_t>(&v)});
+    return uint8_t(v);
+  };
+  of.own_position = value(kOwnPosition);
+  constexpr uint64_t kAsTheMenus = 2;
+  for (uint32_t p = 0; p < uint32_t(pes::kPositions); ++p) {
+    of.aptitude[p] = value(At<uint32_t>(kKnowsPosition + 4 * p));
+    of.rating[p] = uint8_t(CallPes(kRating, {shown, reinterpret_cast<uint64_t>(&p), kAsTheMenus}));
+  }
+  for (uint32_t c = 0; c < uint32_t(pes::kFigureCorners); ++c) of.figure[c] = uint8_t(CallPes(kFigureCorner, {shown, reinterpret_cast<uint64_t>(&c), 0}));
+  return of;
+}
+
+void ReadBoardMan(uint64_t from, uint64_t place, const Gifts& gifts, pes::CoachMan& man) {
+  man.shirt = At<uint16_t>(from + kManShirt), man.stamina = At<uint8_t>(from + kManStamina), man.may_play = place < kOnPitch || MayComeOn(from);
+  man.id = At<uint32_t>(from + kManId);
+  if (const uint32_t condition = At<uint32_t>(from + kManCondition); condition <= kWorstCondition) man.condition = uint8_t(kWorstCondition - condition);
+  man.yellow = At<uint8_t>(from + kManYellow), man.red = At<uint8_t>(from + kManRed), man.hurt = At<uint32_t>(from + kManHurt) != 0;
+  if (At<uint8_t>(from + kManChanged)) (place < kOnPitch ? man.came_on : man.went_off) = 1;
+  man.own_position = gifts.own_position;
+  std::memcpy(man.rating, gifts.rating, sizeof man.rating);
+  std::memcpy(man.aptitude, gifts.aptitude, sizeof man.aptitude), std::memcpy(man.figure, gifts.figure, sizeof man.figure);
+}
+
 // The squad in the places' order; place_of: where each of the squad's records stands.
-void ReadBoardSquad(uint64_t squad, uint64_t sheet, int side, pes::MatchCoach& board, uint8_t (&place_of)[kSquadMost]) {
+void ReadBoardSquad(uint64_t squad, int side, pes::MatchCoach& board, uint8_t (&place_of)[kSquadMost]) {
+  std::fill(std::begin(place_of), std::end(place_of), pes::kNobody);
   const uint64_t shown = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams) + kTeamsShown + kShownStride * kSquadMost * uint64_t(side);
   for (uint64_t place = 0; place < std::min<uint64_t>(At<uint32_t>(squad + kSquadSize), pes::kSquadMen); ++place) {
     const uint32_t number = At<uint32_t>(squad + kSquadPlaces + 4 * place);
     if (number >= kSquadMost) break;
     place_of[number] = uint8_t(place);
-    const uint64_t from = squad + kSquadMen + kManStride * number;
+    const uint64_t from = squad + kSquadMen + kManStride * number, he = shown + kShownStride * number;
     pes::CoachMan& man = board.man[board.men++];
-    man.shirt = At<uint16_t>(from + kManShirt), man.stamina = At<uint8_t>(from + kManStamina), man.may_play = place < kOnPitch || MayComeOn(from);
-    if (place < kOnPitch) man.position = At<uint8_t>(sheet + kSheetPositions + 4 * kPhases * (kOnPitch * board.plan + place));
-    man.id = At<uint32_t>(from + kManId);
-    std::strncpy(man.name, Text(shown + kShownStride * number + kShownName), sizeof man.name - 1);
+    ReadBoardMan(from, place, GiftsOf(side, number, At<uint32_t>(from + kManId), he), man);
+    if (place < kOnPitch) man.position = board.preset[board.plan].phase[0].position[place];
+    std::strncpy(man.name, Text(he + kShownName), sizeof man.name - 1);
   }
 }
 
@@ -376,7 +666,7 @@ void ReadBoardChanges(uint64_t team, const uint8_t (&place_of)[kSquadMost], pes:
   for (uint64_t i = 0; i < std::min<uint64_t>(At<uint32_t>(team + kChanges), pes::kChangesWaiting); ++i) {
     const uint64_t change = team + kChanges + 4 + kChangeStride * i;
     const uint32_t off = At<uint32_t>(change + kChangeOff), on = At<uint32_t>(change + kChangeOn);
-    if (off >= kSquadMost || on >= kSquadMost) continue;
+    if (off >= kSquadMost || on >= kSquadMost || place_of[off] == pes::kNobody || place_of[on] == pes::kNobody) continue;
     board.off[board.waiting] = place_of[off], board.on[board.waiting++] = place_of[on];
   }
 }
@@ -390,12 +680,20 @@ void ReadCoachBoard(pes::MatchCoach (&out)[2]) {
     const uint64_t team = RecordBetweenFrames(kTeams, kTeamHead, side), squad = RecordBetweenFrames(kSquads, kSquadHead, side), sheet = team + kSheet;
     if (!team || !squad) continue;
     board.changes_left = At<uint8_t>(team + kChangesLeft);
+    if (const uint64_t setting = RecordBetweenFrames(kMatchSetting, kSettingHead, 0)) {
+      board.changes_allowed = At<uint8_t>(setting + kSettingChanges);
+      board.changes_used = uint8_t(std::max(board.changes_allowed - board.changes_left, 0));
+    }
     ReadBoardSheet(sheet, board);
     uint8_t place_of[kSquadMost] = {};
-    ReadBoardSquad(squad, sheet, side, board, place_of);
+    ReadBoardSquad(squad, side, board, place_of);
+    ReadBoardDuties(sheet, place_of, board);
     ReadBoardChanges(team, place_of, board);
   }
 }
+
+uint32_t ComputerChanges(int side) { return g_computer_changes[side]; }
+void SetComputerChanges(int side, uint32_t when) { g_computer_changes[side] = std::min(when, kChangesMost); }
 
 bool AskedContinue() { return std::exchange(g_continue, false); }
 bool BreaksWait() { return g_breaks_wait; }
@@ -411,9 +709,12 @@ void __wrap_team_tick(PesState& s) {
   const uint32_t side = At<uint32_t>(brain + kBrainSide);
   // PES's own coach changes his men, hurt ones first of all (0x140521000, 0x140523910), also where a pad coaches the side. The setting has to stand
   // in this record: the copy the others read is made from it in every frame of play (0x1404161E0).
-  std::memcpy(Bytes(s.gpr[R8] + kSheet + kSheetChanges), &kChangesAutomatic, sizeof kChangesAutomatic);
+  if (side < 2) Store(s.gpr[R8] + kSheet + kSheetChanges, g_computer_changes[side]);
   if (side < 2 && !g_changes[side].empty()) AskForChanges(s, side, s.gpr[R8]);
-  if (side > 1 || g_orders[side].empty() || !commands || !pads) return __real_team_tick(s);
+  // Not into an open game plan, which gives the side its preset back when it closes, nor before an edit that was given first.
+  const auto first = side < 2 ? std::find_if(g_edits.begin(), g_edits.end(), [&](const Edit& e) { return e.team == int(side); }) : g_edits.end();
+  const bool waits = g_plan != Plan::kNone || (side < 2 && first != g_edits.end() && !g_orders[side].empty() && first->given < g_orders[side].front().given);
+  if (side > 1 || waits || g_orders[side].empty() || !commands || !pads) return __real_team_tick(s);
   for (uint64_t pad = 0; pad < kPads; ++pad) {
     const uint64_t slot = pads + pad * kPadStride;
     if (!At<uint8_t>(slot + kPadIsCoach) || At<uint8_t>(slot + kPadSide) != (side ? kPadSideAway : 0)) continue;
