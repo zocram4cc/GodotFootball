@@ -45,7 +45,7 @@ graph TD
 
 | report | said | is |
 |---|---|---|
-| pes-re-defensive-shape, -defender-decisions | team `+0x255`: steered by a human | the team has the ball; written by `1404FE9C0` alone (setter `140A428D0`) |
+| pes-re-defensive-shape, -defender-decisions | team `+0x255`: steered by a human | the team has the ball; `1404FE9C0` works it out every tick (setter `140A428D0`), `1404167C0` copies it; `1415D983E` and `14215D395` write it too and are not read |
 | pes-re-press-coord | field `+0x14`: half the width of the box | half the width of the goal area, 9.16 m; the box is `+0x1C`, 20.12 m |
 | pes-re-press-coord | one team record | two: the orders of the last frame stand in the match's record (`140A62960`), the new ones are worked out on a copy |
 | pes-re-defender-decisions 3 | the slide wants an angle of 11 to 22 | a speed towards the ball of 11 to 22 km/h |
@@ -55,3 +55,15 @@ graph TD
 | pes-re-goalkeeper 11.4 | `0x81A1` a state of the ball | the number of a player, 33185 |
 
 Not certain: what ball events 8 and 11 are, team byte `+0xB8A2`, and which of the goalkeeper's places of meeting the ball (`+0x1408`, `+0x1414`, `+0x143C`) is which.
+
+## How to go on
+
+Next in the order of what one sees: the block of a shot (`140A08EA0`, about 4.6 KB, reads the `block` object of dt18), then the two covering men (`1406315B0`), then who
+marks whom (`1405325E0` and the three after it).
+
+1. Decompile the function and read its branches against the disassembly; compared distances are often squared, and the decompiler drops arguments passed on the stack.
+2. Copy the split of `src/pes/defender_tackle`: `numbers.hpp`, the rules without addresses, `pes_adapter.cpp`. What the match is asked is in `defence_match.hpp` already.
+3. The layer must hold the function as replaceable (`PES_REPLACE` in the adapter and a new layer build, [developing](../developing.md)).
+4. `pes_match_check` on a running match, then on random ones: after each real call change the memory the function reads, call PES's and ours, put everything back. That
+   harness is not in the repository. Look with `gcov` whether every line ran; where a question to another function nearly never says yes, make its answer up for both sides.
+5. Last a whole match with and without the module: every frame has to be the same.
