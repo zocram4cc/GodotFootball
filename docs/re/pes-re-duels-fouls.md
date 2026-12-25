@@ -416,7 +416,7 @@ control flow; field meanings INF-medium where marked):
    - If the fouled team counts 0, the count is redone around the key player's own position; still 0 → **0xfd**.
 4. **Clear lane:** when the key player is within 35 m of the goal centre (`field[0..]`), the bearing to goal is
    computed (`atan2`, wrapped, ×57.2958); each of up to 11 opponents from the distance-sorted table
-   `ctx18+0x22e4c + key·200` within 5 m (10 m when `p4`), predicted `gs·0.1+0.5` frames ahead, clears the
+   `ctx18+0x22e4c + key·200` within 10 m (5 m when `p4`), predicted `gs·0.1+0.5` frames ahead, clears the
    "lane free" flag when its bearing is within 50° (60° when far) of the goal bearing and it is not in
    actions 0x11/0x14/0x52/0x57 (bitmask `0x8000000000000009` from 0x11).
 5. **Final-third shortcut:** if `|ball.z|` is inside `field[7]` and the ball is beyond `field[6] − 10` or
@@ -426,9 +426,8 @@ control flow; field meanings INF-medium where marked):
 7. **Last ball event** (`FUN_140a3e190(ctx+0xe0, 0)`): kinds 4, 10..13 → 1; 1/2/3/5 → 1 if by the fouled team;
    6/7 → 1 if the key player is on the fouled side; otherwise 0xfb/0xfc.
 
-**Status:** structure and constants OBS; the meanings of `field+0x44`, the `+0x22e4c` table and the event kinds
-are INF-medium, so GodotFootball keeps its distance-only advantage test (ponytail in `pesjudge.cpp`) until those
-are pinned.
+**Status:** by hand and proven, [src/pes/referee](../../src/pes/referee/README.md). `+0x44` is the offside line, `+0x22e4c` each player's list of
+the others by distance, the event kinds are in 2.9. Step 5 returns before step 7: the last touch is not asked then.
 
 ## 4. Handball
 
