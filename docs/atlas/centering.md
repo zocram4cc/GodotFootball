@@ -40,7 +40,9 @@ searches for a launch that does it. The two fields per kind are added to those p
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `allowAngleWidth[]` 12.5 / 24.5 / 47.5 | At every assist level the cross of a human goes to a man somewhat more readily, against the stick. | 0 at the lowest level for a cross that only follows the stick. |
 | `adjustAngle` 2.1, `adjustSpeed` 9.84 | Not to be told from stock. | A change that is felt: `adjustSpeed` by 5 and more, `adjustAngle` by 3 and more. |
@@ -89,7 +91,7 @@ searches for a launch that does it. The two fields per kind are added to those p
 | `limitZRate[0..3]` | f32 | +0x90+0x4i | +0x74+0x4i | no reader found | - | as the row above |
 | `searchMaxDist` | f32 | +0x4c | +0x84 | no reader found | - | No reader found. The search has 12.5 and 50 m in the exe. |
 | `searchMinDist` | f32 | +0x50 | +0x88 | no reader found | - | as the row above |
-| `debugDisp` | bool | +0x38 | +0x64 | read, no effect at stock | `14097E310`, `140981970` | Two functions read it to draw help lines; nothing of the play hangs on it (inferred from what follows the reads). |
+| `debugDisp` | bool | +0x38 | +0x64 | read, no effect at stock | `14097E310`, `140981970` | Two functions read it to draw help lines; nothing of the play hangs on it (not proven from what follows the reads). |
 | `debugDisp_searchBasePoint` | bool | +0x39 | +0x65 | no reader found | - | No reader found. |
 
 ## Worth measuring

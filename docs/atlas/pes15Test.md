@@ -28,7 +28,7 @@ lofted pass          longPass           fkLongPass
 through ball         throughPass        fkThroughPass
 shot                 shoot              fkShoot
 cross                cross              cross
-others               0.3 s (exe)        1 s for a throw-in or a keeper's kick (exe, which of them is inferred)
+others               0.3 s (exe)        1 s for a throw-in or a keeper's kick (exe, which of them is not proven)
 ```
 
 In words: at stock a full shot takes a quarter of a second, a full pass three tenths, a free kick about four tenths. Higher values are easier to dose and slower to play.

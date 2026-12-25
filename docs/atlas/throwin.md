@@ -20,7 +20,7 @@
 length = distNear .. distMiddle   for the bar from 0 to gageMiddle,   distMiddle .. distFar   for the rest          1409BB360
 speed  = (baseMinKph + p * (baseMaxKph - baseMinKph)) + adjustSpeed * clamp((way - adjustDistMin) / (adjustDistMax - adjustDistMin))
          p = 0.8, with Long Throw 1                                                                                 14081C640
-receiver: mode 1: the man nearest to the point aimed at, counting angles above 15 degrees as distance, and twice the marked ones (inferred);
+receiver: mode 1: the man nearest to the point aimed at, counting angles above 15 degrees as distance, and twice the marked ones (not proven);
           mode 0: only within 5 m of it and 30 degrees                                                              1409BB950
 quick throw: ball within seamlessThrowin.dist of him and not more than touchLineDist farther out                    1407945C0
 ```

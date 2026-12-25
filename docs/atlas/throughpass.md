@@ -121,7 +121,7 @@ stretches or shortens it all.
 | `searchLengthMin` | f32, m | +0x128 | +0x184 | live | `140653FC0` | Shortest way from the runner to the ball. Higher: never to his feet. 77 for a test made another match at once. |
 | `searchLengthMax_fly` | f32, m | +0x124 | +0x180 | live | `140653FC0` | Longest, lofted ball. |
 | `searchLengthMax` | f32, m | +0x120 | +0x17c | live | `140653FC0` | Longest, ground ball. Lower: nearer to his feet, less behind the line. |
-| `passFrameMargin` | f32, s | +0xe0 | +0x130 | live | `140651430` | How much sooner than a defender the runner must be there (which side it favours is inferred). Lower: riskier balls. It counts whole steps of 1/54 s. |
+| `passFrameMargin` | f32, s | +0xe0 | +0x130 | live | `140651430` | How much sooner than a defender the runner must be there (which side it favours is not proven). Lower: riskier balls. It counts whole steps of 1/54 s. |
 | `minFlyDistFromTarget` | f32, m | +0xcc | +0x11c | live | `140653FC0` | Lofted ball: least way past the crossing of the runner's way and the ball's. |
 | `allowAngleWidth[0..3]` | f32, degrees | +0x180+0x4i | +0x3c+0x4i | live | `14064A690` | By assist level: how far from the stick a direction may be and still win. Higher: more help, less obedience. |
 | `stickTest3` | bool, switch | +0x13f | +0x19b | live | `14064A690` | Human only: see above. |
@@ -138,7 +138,7 @@ stretches or shortens it all.
 | `searchAngleWidth[0..3]` | f32, deg | +0x1d0+0x4i | +0x16c+0x4i | live | `14065B9D0`, `1409751E0` | By assist level. If the solved ball goes further from the stick than this, and the man himself stands 40 degrees or more off or the ball 92 or more, the man is dropped and the ball goes where you point. Not asked at full assist, so `[3]` never counts. |
 | `searchTest` | bool | +0x13c | +0x198 | live | `1405C8070` | Which of two older rules weighs direction. Has a say mostly while searchTest2 is off. |
 | `searchTest2` | bool | +0x13d | +0x199 | live | `1405C8070`, `14067A570` | On: the current way of weighing the men, by where they run. Off: the older way. Also changes the length of the gauge for other passes (`14067A570`). |
-| `debugDisp` | bool | +0x74 | +0x94 | read, no effect at stock | `140656270`, `1409760F0` | Read once, for help lines (inferred). |
+| `debugDisp` | bool | +0x74 | +0x94 | read, no effect at stock | `140656270`, `1409760F0` | Read once, for help lines (not proven). |
 
 ### Without a reader
 

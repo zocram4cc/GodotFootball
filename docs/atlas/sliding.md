@@ -26,7 +26,9 @@ In words: the slide can be steered a little and drawn a little; Ball Winning add
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `animeAccelLimitSpeed` 4, `animeAdjustLimitAngle` 1 | Slides get twice the help towards the ball and bend a third more after a carrier who cuts away: more of them reach it. |  |
 

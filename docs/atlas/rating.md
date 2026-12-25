@@ -1,6 +1,6 @@
 # rating.o (constant_match.bin)
 
-**What it governs.** The mark from 0 to 10 that a man gets at the end of the match. **Nothing in the match itself**, but form and value in career modes follow from it (inferred).
+**What it governs.** The mark from 0 to 10 that a man gets at the end of the match. **Nothing in the match itself**. What else uses the mark was not followed.
 
 **The strongest knobs**
 
@@ -44,7 +44,7 @@ mark = points gathered in the match, brought to baseRatingMin .. baseRatingMax
 | `baseRatingMax` | f32, mark | ? | +0x38 | live | `140A1D300` | See above. |
 | `baseRatingMedian` | f32 | ? | +0x3c | no reader found | - | No reader found. |
 | `baseRatingMin` | f32, mark | ? | +0x40 | live | `140A1D300` | See above. |
-| `distOneArrow` | f32, m | ? | +0x1f8 | live | `140A23C10` | How far a man must be moved up or back on average for one arrow in the report after the match (inferred from the name; read in `140A23C10`). |
+| `distOneArrow` | f32, m | ? | +0x1f8 | live | `140A23C10` | How far a man must be moved up or back on average for one arrow in the report after the match (not proven: only the name says so; read in `140A23C10`). |
 | `distTwoArrow` | f32, m | ? | +0x1fc | live | `140A23C10` | The same for two arrows. |
 | `ratingMax` | f32, mark | ? | +0x260 | live | `140A1D300` | Highest mark there is. |
 | `ratingMin` | f32, mark | ? | +0x264 | live | `140A1D300` | Lowest. |

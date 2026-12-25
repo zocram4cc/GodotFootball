@@ -19,7 +19,7 @@ It has three callers. We looked at every access to that block in each of them:
 | `140A670A0` | works out two points along the ball's first metres from `rot.*` | these points go back to `140816DB0`, which never reads them |
 
 In words: the tables are fetched at every dead ball and then not used. The kick itself runs on numbers built into the exe; they are on the
-page of [freekick](freekick.md). (Inferred: the points were meant for the guide line of older games.)
+page of [freekick](freekick.md). (Not proven: the points were meant for the guide line of older games.)
 
 ```
 140A670A0:  rise = rot.base [+ rot.adjustDist.addValue * clamp((distance to goal - distMin) / (distMax - distMin))]

@@ -1,6 +1,6 @@
 # ballplayerGk.o (constant_player.bin)
 
-**What it governs.** By its names what the computer's keeper does with the ball in his hands: throw, kick long, clear, and how long he waits. **We found no code that asks for this object**: not by number, not by name, and in the memory of a running match nobody but the table of all objects holds it.
+**What it governs.** Not known. The names would point to: what the computer's keeper does with the ball in his hands: throw, kick long, clear, and how long he waits. That is no evidence. **We found no code that asks for this object**: not by number, not by name, and in the memory of a running match nobody but the table of all objects holds it.
 
 **The strongest knobs:** none.
 

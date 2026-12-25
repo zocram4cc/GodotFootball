@@ -40,7 +40,9 @@ In words: a small `deltaZMax` turns the run into a sprint straight for goal soon
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `fanFar_dummyRunner` 13, `distXBpMax_dummyRunner` 11 | Dummy Runners start from a wider area, but no longer from as far ahead of the ball. |  |
 | `fanAngle` 16, `fanFar` 6, `moveKPHMin` 8 | For everybody else about the same number of runs as stock: narrower but longer area. |  |

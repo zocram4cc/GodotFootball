@@ -100,7 +100,9 @@ length = throwRangeNormalMin + (Max - throwRangeNormalMin) * gauge       Max = t
 
 ## For the patch
 
-| installed | what it does now | instead |
+Worked out from the code with the installed values. What it changes over a whole match is known only where this page says *measured*.
+
+| installed | what the code makes of it | other values |
 |---|---|---|
 | `waitTimeAddMin` 4.85, `waitTimeAddMax` 25.15 | Every keeper reacts a seventieth of a second later than in stock, one with GK Awareness 40 a twentieth. | For keepers who are beaten more often, `Min` 10 and more is felt. |
 | all `...AdjustAngleLimit` a quarter lower | Keepers turn less into the ball during a save: more natural, less reach. |  |

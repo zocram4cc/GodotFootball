@@ -37,16 +37,18 @@ In words: everything on this page is read when the exercise begins; the match en
 ### When is an attempt over, `14048FE40`, `14048BE60`, `14048E6D0`
 
 ```
-the ball is out of play                        and isLineOutEnd
-a goal by the team that does not practise      and isOppGoalEnd
-a foul, and the other team has the ball        and isFoulEnd
-a cone was knocked over                        and isPylonEnd
+event 4                                        and isLineOutEnd
+event 3 of the referee's record, wrong side    and isOppGoalEnd
+event 5, and one team has had the ball since   and isFoulEnd
+a flag that one exercise sets (`1404C0FC0`)     and isPylonEnd
 the time is up                                 and isTimeoutEnd
 the ball has been loose for more than looseBallTime          (0: never)
 the other team has had the ball for more than takingBallTime (0: never)
 
 "loose":  the ball is slower than looseBallLimitSpeed  and  no player is within looseBallLimitDistance of it
 ```
+
+The events are set in `140454570`. That 3, 4 and 5 are goal, ball out and foul, and that the flag is a fallen cone, is what the names of the switches say; it was not proven.
 
 All times count the steps of the attempt and are turned into milliseconds (`1404901D0`).
 
@@ -85,10 +87,10 @@ In words: a ball that lies about counts as lost only if it is slow **and** nobod
 | `looseBallLimitSpeed` | f32, km/h | ? | +0xd7c | live | - | Slower than this it may count as loose. |
 | `looseBallLimitDistance` | f32, m | ? | +0xd78 | live | - | And with nobody nearer than this. |
 | `takingBallTime` | u32, ms | ? | +0x174c | live | - | How long the other team may have the ball. 0: for ever. |
-| `successWaitTime` | u32, ms (inferred) | ? | +0x1748 | live | - | Pause after a success. |
-| `successDemoTime` | u32, ms (inferred) | ? | +0x1744 | live | - | Length of the scene after a success. |
-| `failureWaitTime` | u32, ms (inferred) | ? | +0xd0c | live | - | Pause after a failure. |
-| `failureDemoTime` | u32, ms (inferred) | ? | +0xd08 | live | - | Length of the scene after a failure. |
+| `successWaitTime` | u32, not known | ? | +0x1748 | live | - | Pause after a success. |
+| `successDemoTime` | u32, not known | ? | +0x1744 | live | - | Length of the scene after a success. |
+| `failureWaitTime` | u32, not known | ? | +0xd0c | live | - | Pause after a failure. |
+| `failureDemoTime` | u32, not known | ? | +0xd08 | live | - | Length of the scene after a failure. |
 | `maxContinueCount` | u32, number | ? | +0xdc8 | live | - | Attempts in a row; the display counts them down (`1420F9360`). |
 | `setupCount` | u32, number | ? | +0x1734 | live | - | How many different set-ups the exercise goes through, one after the other (`1404911E0`). |
 | `startPlayerNo` | u32, player | ? | +0x1740 | live | - | The man the user steers. 0 to 10 one team, 11 to 21 the other. |
@@ -104,7 +106,7 @@ In words: a ball that lies about counts as lost only if it is slow **and** nobod
 | `nowConeCount` | u32, number | ? | +0xdcc | live | - | Cones on the pitch, at most 60. |
 | `coneData[0..59].posX` | f32, m | ? | +0x1e8+0x30i | live | - | Where the cone stands. |
 | `coneData[0..59].posZ` | f32, m | ? | +0x1ec+0x30i | live | - | as the row above |
-| `coneData[0..59].radius` | f32, m (inferred) | ? | +0x1f0+0x30i | live | - | Its size; two set-up functions ask for it (`14048EB20`, `1404A0B90`). |
+| `coneData[0..59].radius` | f32, m | ? | +0x1f0+0x30i | live | - | Its radius: one exercise sets the second point two radii beside the first (`1404A0B90`). |
 | `nowPanelCount` | u32, number | ? | +0xdd0 | live | - | Target panels in the goal, at most 9. |
 | `panelType` | u32, number | ? | +0x13e8 | live | `142175020` | Kind of the panels. |
 | `panelData[0..8].height` | f32, m | ? | +0x1358+0x10i | live | - | Place and size of the panel. |

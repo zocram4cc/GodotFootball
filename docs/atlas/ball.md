@@ -29,7 +29,7 @@ The game looks up two match settings, each 0 to 2, in a table in the exe (`14349
 | 1 | 2 | 1 | 0 |
 | 2 | 1 | 0 | 0 |
 
-By their names in the exe they are the length of the grass (long, normal, short) and the pitch (dry, normal, wet) (inferred); normal and normal gives 1. A live match had 1 too. 3 is taken in one special mode.
+By their names in the exe they are the length of the grass (long, normal, short) and the pitch (dry, normal, wet) (not proven); normal and normal gives 1. A live match had 1 too. 3 is taken in one special mode.
 
 ## The calculation
 
