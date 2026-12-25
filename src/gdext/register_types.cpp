@@ -5,6 +5,8 @@
 #include <godot_cpp/godot.hpp>
 
 #include "gdext/pes_hud.hpp"
+#include "gdext/pes_match_lists.hpp"
+#include "gdext/pes_menu.hpp"
 #include "gdext/pes_match.hpp"
 #include "gdext/pes_animation.hpp"
 #include "gdext/pes_audio.hpp"
@@ -42,6 +44,8 @@ static void initialize_module(ModuleInitializationLevel level) {
   GDREGISTER_CLASS(PesLighting);
   GDREGISTER_CLASS(PesEffects);
   GDREGISTER_CLASS(PesHud);
+  GDREGISTER_CLASS(PesMenu);
+  GDREGISTER_CLASS(PesMatchLists);
   GDREGISTER_CLASS(PesSoundStream);
   GDREGISTER_CLASS(PesSoundPlayback);
   GDREGISTER_CLASS(PesAudio);

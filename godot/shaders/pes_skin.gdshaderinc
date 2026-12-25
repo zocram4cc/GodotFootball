@@ -42,5 +42,5 @@ void fragment() {
 	// T = TRM.g, quantised to 6 bits as the G-buffer stores it (pes-re-shaders.md 2.1).
 	SSS_STRENGTH = round(texture(Translucent_Tex_LIN, UV).g * 63.0) / 63.0;
 	BACKLIGHT = vec3(SSS_STRENGTH, srm.r, 0.0);
-	IRRADIANCE = pes_sky_light(n, INV_VIEW_MATRIX);
+	IRRADIANCE = pes_sky_light(n, INV_VIEW_MATRIX, VERTEX);
 }

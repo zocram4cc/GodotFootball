@@ -52,6 +52,9 @@ definition wins at link time. `src/pes/ball_flight` (gravity, drag, spin, bounce
    - in a match: `cmake --build build --target pes_match_check`, then run the scene with
      `--pes-program "$PWD/build/apps/pes_match_check"`; the call counts come when the match is closed.
 
+   "PES also writes" means PES's function changes memory you did not name in `PES_REPLACE`: name it, or your function leaves something out. Memory
+   it takes from the heap and gives back itself does not count.
+
    After a wanted change they differ, of course.
 
 ## Add functions the layer lacks
@@ -93,7 +96,15 @@ The match program says why on the terminal that started Godot; the scene then re
 ## Which tests
 
 Run what covers your change. Test programs are in `build/tests/` (`cmake --build build --target NAME && build/tests/NAME`); tests that need PES skip
-without `PES21_ROOT` / `PES_EXE`.
+without what they need:
+
+| set | what then runs |
+|---|---|
+| nothing | formats, poses and scripts on made-up data, the scan for personal data |
+| `PES21_ROOT` | the readers and Godot classes on your install (a minute); `PES21_EDIT_SAVE` for the EDIT save |
+| `PES_EXE`, `GF_DIFF_PYTHON` with `capstone` | the translator, the image's hashes; `translate_insn_check` takes a minute or more |
+| the same Python with `unicorn` too | `readset_windows_test`, `translate_recorded_call_test`, `translate_sqrt_model` |
+| all three and a built `pes_layer` (run `cmake` again after it) | `pes_layer_answers_like_pes`: half an hour; `pes_native_heap_test` |
 
 | part | tests |
 |---|---|

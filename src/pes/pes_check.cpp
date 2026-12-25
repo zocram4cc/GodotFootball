@@ -24,6 +24,17 @@ struct Tally {
 };
 std::map<std::string, Tally> g_tally;
 int g_reports = 0;
+std::vector<std::pair<uint64_t, uint8_t>> g_stores;  // what PES's function wrote, in its order
+
+struct Block {
+  uint64_t at, bytes;
+  size_t from, to = SIZE_MAX;  // the stores while it was taken
+};
+struct HeapUse {
+  std::vector<Block> blocks;
+  uint64_t not_its_own = 0;  // a block given back that was taken before the call
+};
+HeapUse* g_heap_use = nullptr;  // of the call that is watched
 
 void Report() {
   for (const auto& [name, t] : g_tally)
@@ -53,6 +64,19 @@ Registers RegistersOf(const PesState& s) {
 
 }  // namespace
 
+void HeapTaken(uint64_t at, uint64_t bytes) {
+  if (g_heap_use) g_heap_use->blocks.push_back({at, bytes, g_stores.size()});
+}
+void HeapGivenBack(uint64_t at) {
+  if (!g_heap_use) return;
+  for (Block& b : g_heap_use->blocks)
+    if (b.at == at && b.to == SIZE_MAX) {
+      b.to = g_stores.size();
+      return;
+    }
+  g_heap_use->not_its_own = at;
+}
+
 uint64_t ReplacedDiffer() {
   uint64_t n = 0;
   for (const auto& [name, t] : g_tally) n += t.differ;
@@ -77,15 +101,23 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   const Registers before = RegistersOf(s);
   const uint64_t rsp = before.gpr[kRsp];
   const auto memory_before = Copy(written);
-  static std::vector<std::pair<uint64_t, uint8_t>> stores;
-  stores.clear();
-  s.mem.wlog = &stores;
-  theirs(s);
+  const auto watched = [&](void (*function)(PesState&)) {
+    HeapUse use, *const outer = g_heap_use;
+    g_heap_use = &use;
+    function(s);
+    g_heap_use = outer;
+    return use;
+  };
+  g_stores.clear();
+  s.mem.wlog = &g_stores;
+  const HeapUse their_heap = watched(theirs);
   s.mem.wlog = nullptr;
   inside = false;  // what ours calls is checked in its turn
-  for (const auto& [at, value] : stores) {
+  for (size_t n = 0; n < g_stores.size(); ++n) {
+    const auto [at, value] = g_stores[n];
     bool expected = at - (rsp - kStackBytes) < kStackBytes + kHomeBytes;
     for (const Written& w : written) expected |= at - w.at < w.bytes;
+    for (const Block& b : their_heap.blocks) expected |= at - b.at < b.bytes && n >= b.from && n < b.to;
     if (!expected) differ("PES also writes", at, value, 0);
   }
   const Registers their_registers = RegistersOf(s);
@@ -95,7 +127,12 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   std::memcpy(s.xmm, before.xmm, sizeof before.xmm);
   size_t k = 0;
   for (const Written& w : written) std::memcpy(reinterpret_cast<void*>(w.at), memory_before[k++].data(), w.bytes);
-  ours(s);
+  const HeapUse our_heap = watched(ours);
+  for (const HeapUse* use : {&their_heap, &our_heap}) {
+    for (const Block& b : use->blocks)
+      if (b.to == SIZE_MAX) differ("a block kept", b.at, use == &their_heap ? b.bytes : 0, use == &our_heap ? b.bytes : 0);
+    if (use->not_its_own) differ("a block given back", use->not_its_own, use == &their_heap, use == &our_heap);
+  }
 
   for (int r : kKeptGpr)
     if (s.gpr[r] != their_registers.gpr[r]) differ("register", r, their_registers.gpr[r], s.gpr[r]);

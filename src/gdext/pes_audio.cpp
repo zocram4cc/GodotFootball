@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <utility>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -158,7 +159,27 @@ Array PesAudio::events(const Ref<PesMatch>& match) {
   return out;
 }
 
+Dictionary PesAudio::menu_sound(const String& bank, const String& cue) {
+  Dictionary d;
+  const auto path = paths_.find(FromGd(bank));
+  if (path == paths_.end()) return d;
+  const std::vector<size_t> match_order = std::exchange(order_, {});  // the match looks only in the banks it opened
+  OpenBank(path->second);
+  std::vector<Part> parts;
+  Gather(FromGd(cue), 0, pes::SoundRoute(), 0, {}, &parts);
+  order_ = match_order;
+  Running sound;
+  Array waves;
+  for (Part& part : parts) waves.push_back(part.stream), sound.routes.push_back(std::move(part.route));
+  d["cue"] = cue;
+  d["position"] = Variant();
+  d["waves"] = waves;
+  d["volumes"] = Volumes(sound);
+  return d;
+}
+
 void PesAudio::_bind_methods() {
+  ClassDB::bind_method(D_METHOD("menu_sound", "bank", "cue"), &PesAudio::menu_sound);
   ClassDB::bind_method(D_METHOD("load", "library"), &PesAudio::load);
   ClassDB::bind_method(D_METHOD("events", "match"), &PesAudio::events);
 }

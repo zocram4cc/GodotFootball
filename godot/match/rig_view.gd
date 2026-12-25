@@ -1,7 +1,7 @@
 extends Node3D
 ## Minimal lighting inspection scene: a stadium (or fallback plane) under the
 ## rig PesLighting builds, with an orbit-free fixed camera. Args (after `--`):
-## --pes21-root DIR --stadium N [--weather 0/1/2] [--time-zone 0/1]
+## --pes21-root DIR --stadium N [--weather 0/1/2] [--night 0/1]
 ## [--season 0/1] [--hour H --minute M] [--yaw DEG] [--pitch DEG] [--dist M]
 ## [--target "x,y,z"].
 const DEFAULT_STADIUM_ID := 2
@@ -38,7 +38,7 @@ func _ready() -> void:
 		return
 	var rig := PesLighting.new()
 	add_child(rig)
-	if not rig.setup(library, stadium_id, int(args.get("weather", 0)), int(args.get("time-zone", 0)), int(args.get("season", 0)), int(args.get("hour", -1)), int(args.get("minute", 0))):
+	if not rig.setup(library, stadium_id, int(args.get("weather", 0)), int(args.get("night", 0)), int(args.get("season", 0)), int(args.get("hour", -1)), int(args.get("minute", 0))):
 		get_tree().quit(1)
 		return
 	print("rig children: ", rig.get_child_count())

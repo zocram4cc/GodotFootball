@@ -386,10 +386,39 @@ is a deterministic function of `ctx4+0x18` (INF: a carrier clock), the roll is r
 | 3 CurveShot `0x14211af20` | state > 2; zone angle ≤ 0; carrier on the side that matches `BallPlayer+0x64` (INF foot side) | 30 if COM **4 INCISIVE_RUN** + 30 if skill **7 LONG_RANGE_DRIVE** (= "Long-range curler"); + 10·clamp01((x−70)/29) for 0x2A, 0x1A; clamp 5..70; then requires skill 7 or COM 4 unless team flag |
 | 4 PassThrough `0x14211b7b0` | plan target valid; not `mid`; X ≤ PA line − 3; ball outside zone `imageA+0x1D0` | — |
 | 5 Cross `0x14211ab10` | ball inside the cross zone of its side | 50 if style **7 CROSSER**, COM **3 EARLY_CROSS** or skill **14 PINPOINT_CROSS** (or team instruction `BallPlayer+0x70` = 1 → 50, = 2 → 70); + 20·clamp01((x−70)/29) for 0x2A and 0x1A; clamp 40..80; plus timing gates (270/540 frames) |
-| 6 Long `0x14211b1d0` | not already vetoed (`0x14211a570`), team mode ≠ 3, not designated | base by carrier pressure class: 0–1 → 30, 2 → 60, 3 → 80; + 50 COM **6 LONG_PASS**, + 50 skill **13 WEIGHTED_PASS**, + 50 skill **17 LOW_LOB**; + 20/40 for `BallPlayer+0x70` = 1/2; + 10·clamp01((LoP 0x1C − 70)/29). If `BallPlayer+0x58` ≠ 0: only 10+10 for skills 13/17 + the stat term |
-| 7 SideChange `0x14211b870` | target valid; X ≤ PA line − 5; `|ball z| > halfWidth/3`; target on the far side | — |
-| 8 ShotPassFromGoal `0x14211a030` | (not decoded) | — |
+| 6 Long `0x14211b1d0` | not already vetoed (`0x14211a570`). Team mode 3, designated or `+0xB8A2` start it **without a roll** | base by carrier pressure class: 0–1 → 30, 2 → 60, 3 → 80; + 50 COM **6 LONG_PASS**, + 50 skill **13 WEIGHTED_PASS**, + 50 skill **17 LOW_LOB**; + 20/40 for `BallPlayer+0x70` = 1/2; + 10·clamp01((LoP 0x1C − 70)/29). If `BallPlayer+0x58` ≠ 0: only 10+10 for skills 13/17 + the stat term |
+| 7 SideChange `0x14211b870` | target valid; X ≤ PA line − 5; if `|ball z| > halfWidth/3` the target must be on the far side (a central ball asks for no side) | — |
+| 8 ShotPassFromGoal `0x14211a030` | a mate's pass (kind 1 to 3 or 16) from within 17 m of the goal comes at ≥ 15 km/h; he is straight in front and farther than 15 m, or close, nearer than 20 m and within 60°; facing within 80° of the goal; pass and goal ≤ 60° apart; the ball rolls ≤ 45° past him | — |
 | 9 BackDFLine `0x14211a7f0` | plan target valid | — |
+
+**By hand and proven: [src/pes/carrier_plan](../../src/pes/carrier_plan/README.md).** For the cross the row above leaves out that `BallPlayer+0x58 == 0`
+also gives the base of 50.
+
+**What `BallPlayer+0x54..+0x70` are (CONFIRMED at the writer `0x14063C9F0`, which fills `BallPlayer+0x1C..`; checked on made-up players, 0 of 35,800
+differ for each field).** `+0x54/+0x58/+0x5C` = the team's settings 0 Attacking Style, 1 Build Up (0 long passes, 1 short), 2 Attacking Area
+([pes-re-tactics](pes-re-tactics.md), section 2; `0x140A62180`). `+0x68/+0x6C/+0x70` = three grades 0..2 of the player, no instructions:
+`rec+0xDC+4k`, set by `0x1408C7780` from `0x141513A50(player record, k)` when the match is loaded (`0x141FE3830`).
+
+| k | value | grade 1 from | grade 2 from |
+|---|---|---|---|
+| 0 dribbling | mean(fields 17, 33, 37) rounded; -2 if field 17 or 33 < 82; +1 each for skill fields 67, 68, 69, 99, 104, 105, at most +3 | 83 | 88 |
+| 1 short pass | Low Pass (field 21); +3 Through Passing, +2 One-touch Pass, +1 No Look Pass | 83; 82 at positions 0..3 and 9..12 | 88 |
+| 2 long pass | Lofted Pass (field 22); +2 Weighted Pass, +2 Pinpoint Crossing, +1 Low Lofted Pass | 83; 82 at positions 0, 1 and 9..12 | 88 |
+
+**Pressure class** (`entry+0x10`, read at the writer `0x14069A500`): 0 an opponent in the inner ring, 1 in the second, 2 in the third, 3 free. So the long
+ball's 30/60/80 is the other way round than "engagement" suggests: 80 when he is free. **The choice (section 3) and the shot (section 4) are by hand too:**
+[carrier_choice](../../src/pes/carrier_choice/README.md), [carrier_shot](../../src/pes/carrier_shot/README.md).
+
+**The marks, the order and the forward pass are by hand and proven too:** [carrier_passes](../../src/pes/carrier_passes/README.md) (`0x142117C30`,
+`0x1421174F0`, `0x142118700`), [carrier_list](../../src/pes/carrier_list/README.md) (`0x1421111B0`, `0x142110AC0`),
+[carrier_forward](../../src/pes/carrier_forward/README.md) (`0x14212A700`, `0x142125C80`, `0x142127FF0`, `0x142124CC0`),
+[carrier_space](../../src/pes/carrier_space/README.md) (`0x142129110`, `0x142125140`, `0x1421226C0`, `0x1421225E0`). Corrections to section 4.5: the
+room of 8 m asks `0x14063E140` of the nearest **opponent**, not of the mate, and `0x140587E70` is asked for the **mate**; slot 0 of a pressure entry is the
+opponents' first man (records of 28 B from `entry+0x3C`); in the pass into space the choice by `|z|` takes the later mate either way.
+
+**The goalkeeper in the shot** (`0x142121920`): `hu+8` bit 2 (body near the ground, [pes-re-a3helpers](pes-re-a3helpers.md)) or an action outside
+`0x140A6E3F0`'s set, mask `0x610003B` over the table `0x1426484F0`: the set is the free actions (move, step, dribble, trap, feint, waiting loops,
+KP_MOVE, KP_PRE_JUMP). So the test means **on the ground or busy**, not ready. CONFIRMED (names from `0x1434A5470`).
 
 The plan id then selects which pass units are listed (§3) and gives Dribble its preferred
 direction and weight (§5.4). Live (2,454 snapshots): plans 0 (80 %), 4 (17 %), 6, 1 seen.
@@ -736,7 +765,7 @@ the player-stat read-back of `g(LowPass)` per player was not completed.
    `0x142130ee0`: when MOVE_STOP_FRONT/GOAL (shield) is answered.
 3. **Plan targets**: slot 7 of each image unit (`+0xCC`) and `0x14211c380` (desired angle);
    ShotPassFromGoal start `0x14211a030`; end conditions (slot 3).
-4. **Unknown fields**: `BallPlayer+0x58/+0x64/+0x68/+0x70` (INF team instructions / foot),
+4. **Unknown fields**: `BallPlayer+0x64` (INF foot; +0x54..+0x5C and +0x68..+0x70 are known, section 4.4),
    `+0x8C` (INF possession frames), `+0xB4`, `ctx4+0x18` (plan-roll seed),
    `ctx4+0x6D/+0x6E/+0x6F`, image state `+0x32B0+8` (0..4, `0x1421197b0`), the
    frame-random byte `*(ctx+0x360)+4`, team floats `+0x2470C`, `+0x228D4`, `+0x2482C`.

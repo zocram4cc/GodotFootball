@@ -46,7 +46,7 @@ PES_GUARDED(14143C300) {
 PES_GUARDED(14143C480) { GetSwitch(s, kStadiumAnnouncement); }
 PES_GUARDED(14143C4A0) { GetSwitch(s, kSequence); }
 // The commentary's number (0 to 15) of a language (0 to 23): the reverse of the readable 0x1414964B0. English, language 0, is 1, as in the captured match.
-// INF: 16 for a language without commentary, the first number 0x141453140 refuses.
+// INF: 16 for a language without commentary, the first number 0x141453140 refuses. English never gets there.
 PES_GUARDED(14143C4C0) {
   constexpr uint32_t kLanguageOfCommentary[] = {5, 0, 1, 2, 4, 3, 11, 10, 16, 13, 19, 20, 21, 22, 23, 6};
   uint32_t commentary = 0;
@@ -88,7 +88,8 @@ PES_GUARDED(1414C4810) { At<uint32_t>(s.gpr[RCX] + 0x148) = At<uint32_t>(s.gpr[R
 PES_GUARDED(1414C4750) { At<uint16_t>(s.gpr[RCX] + 0x1B90) = uint16_t(s.gpr[RDX]); }
 // One of three men's numbers in the team record of the application's data (+0x1836AB8), by index, written to rdx as its neighbour 0x1414D8550 does with
 // the ten at +0xD68. INF: that it is the three at +0xD5C, the only numbers of the record no readable function returns. All men's numbers there are "none"
-// (-1) in the captured match, which has no saved team of the user's, so another place among them would give the same.
+// (-1) in the captured match, which has no saved team of the user's, so another place among them would give the same. Asked only for such a team
+// (0x141FDE570 in 0x141FCC050): no other match can go wrong by it.
 PES_GUARDED(1414D8600) {
   constexpr uint32_t kMen = 3, kNone = ~0u;
   const uint32_t man = uint32_t(s.gpr[R8]);
@@ -204,7 +205,8 @@ PES_GUARDED(14042BBF0) {
 // The constructors 0x140A0C580 calls for its observers. What the words mean is read from each one's own method (the second entry of its table), which
 // compares them with the match and writes an event into the record when they differ.
 
-// ObserverMatchPhase (0x140A14280): the phase last seen. INF: 0, before the first half, where every match starts; the captured match is in phase 1.
+// ObserverMatchPhase (0x140A14280): the phase last seen. INF: 0, before the first half, where every match starts; the captured match is in phase 1. Another
+// value would add one event of phase 0 at the first frame: PES's record of a kick-off would show it, but the captured one has already dropped those.
 PES_GUARDED(140A13260) { MakeObserver(s, 0x142640660, {0}); }
 // ObserverMatchTime (0x140A143D0): the minute last written; the method itself sets it to -1 while the phase is 0.
 PES_GUARDED(140A132A0) { MakeObserver(s, 0x142640688, {0xFFFFFFFF}); }
@@ -231,7 +233,8 @@ PES_GUARDED(140A13360) {
 }
 // ObserverFeint (0x140A15D30): man and feint last seen; 0xFF and 0x97 are what the method sets for "none", and what the captured match has.
 PES_GUARDED(140A15480) { MakeObserver(s, 0x142640B90, {0xFF, 0x97}); }
-// ObserverTransition (0x140A14D40): a byte, whether side 0's switch +0x255 was on when last seen. INF: 0 as in the captured match.
+// ObserverTransition (0x140A14D40): a byte, whether side 0's switch +0x255 was on when last seen. INF: 0 as in the captured match, whose
+// record ends with the event of the switch going off. A wrong value would add one such event at the first frame.
 PES_GUARDED(140A133C0) {
   MakeObserver(s, 0x142640700, {});
   At<uint8_t>(s.gpr[RCX] + 8) = 0;

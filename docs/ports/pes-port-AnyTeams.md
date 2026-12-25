@@ -102,6 +102,9 @@ unless marked. `0x141FC35B0` makes the running match's settings E of them.
 The owner copies the environment (0xA0 bytes, constructor `0x1414C13A0`) in its state 6, step 0 (`0x1414C07B0`). That `+4` is night and `+8` the weather is INF, strong:
 `0x141EACD80` takes three words in a row as the stadium, night and rain of a file's name (`0x141ED2F60`), and the match is wet when `+8` is 1 or 2 and one more word is above 1.
 
+**The weather does not change the play (C, 24-12-26).** 757 against 721, seed 1, 5,500 frames from the state without a match: ball and men are the same to the last bit in dry
+weather, rain and snow. The ball's rule for the ground (`0x1408723D0`) gets pitch 1 and weather 1 in all three, as in every capture of the running PES (`pes-re-ball-contact-2.md` 3.2).
+
 **Which stadiums load** (24-12-26, 755 against 767, 9 to 25 s of each, so the load and the walk-out, not a match): all 56 tried send frames. Three things stood in the way:
 
 - `0x1414A81B0` puts a pack's name together with a `std::stringstream` (models in `apps/pes_match.cpp`).
@@ -117,11 +120,12 @@ The owner copies the environment (0xA0 bytes, constructor `0x1414C13A0`) in its 
 PES's thread answers after `0x1402B0360` has returned, `pes_match` before. The two functions of the layer that call it (`0x1402B0000`, `0x1402B0270`) read only its result code
 before they return, and that is 0 both ways. Code further up was not read. Not modelled: PES's errors for a request it cannot make (`0x84E8905B`) and for a read that fails (`0x84E8905E`).
 
+Season, ball, grass, pitch, level, injuries, substitutions and conditions have options too since 25-12-26: `docs/re/pes-re-prematch-menu.md` 4 and 5.
+
 Not known, so no option:
 
-- **Season:** environment `+0xC` (INF: it is handed on beside night and weather by `0x141FBA24D`'s function; no code that names it was read).
-- Environment `+0x10` to `+0x98`: `+0x10` is a team's key, `+0x18` to `+0x20` hold 1 to 3 and are carried to the stadium's load; meanings open.
-- T `+0x1D` (sets E `+0x72` and `+0x73`), `+0x32` and `+0x33` (pairs from `0x14267A618` and `0x14267A638`: INF the number of substitutions), `+0x34`, `+0x3C`.
+- Environment `+0x10` to `+0x98` but for grass (`+0x74`) and pitch (`+0x78`): `+0x10` is a team's key, `+0x18` to `+0x20` hold 1 to 3 and are carried to the stadium's load; meanings open.
+- T `+0x33`.
 
 **Own formations.** At the kick-off of 743 against 757 the 21 men stand on the places of their own teams' plans in the database (section 1), not on
 those of the captured pair; in the scenes before it they stand where the captured pair's rematch has them.

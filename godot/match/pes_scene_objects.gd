@@ -48,6 +48,9 @@ func _model(path: String) -> Node3D:
 	return _models[path]
 
 func _take_built() -> void:
+	# The thread may itself be waiting for the renderer to make a texture, which this thread does: serve it until the models stand.
+	while not WorkerThreadPool.is_task_completed(_task):
+		RenderingServer.force_sync()
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = NO_TASK
 	for path: String in _built:

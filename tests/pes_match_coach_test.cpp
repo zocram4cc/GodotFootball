@@ -46,7 +46,8 @@ const bool g_log = [] {
   const std::string text =
       "10 2 level up\n11 1 nonsense 3\n11 1 tactic 5\n"
       "20 1 change 7 21\n21 1 change 7 22\n22 1 change 8 23\n23 1 change 8 22\n24 1 change 9 24\n"
-      "30 1 slider line 9\n30 1 swap 1 2\n30 2 instruction 3 13\n30 2 instruction 1 8\n";
+      "30 1 slider line 9\n30 1 swap 1 2\n30 2 instruction 3 13\n30 2 instruction 1 8\n"
+      "40 match 701 702\n41 match 701 702 stadium 29 ball 4 season 1\n42 match 701 702 moon 1\n43 match 701 702 ball\n44 match 0 702 ball 4\n";
   const bool written = write(file, text.data(), text.size()) == ssize_t(text.size());
   close(file);
   setenv("PES_COACH_PLAY", path, 1);
@@ -142,6 +143,25 @@ TEST_F(Coach, AChangeIsAskedByTheMensNumbers) {
   Word<uint64_t>(game_ + 0x1928 - 8) = 0;  // a match being made
   ReadCoachBoard(board);
   EXPECT_EQ(board[0].men, 0);
+}
+
+TEST_F(Coach, AMatchIsOrderedWithItsSettings) {
+  ReadCoach(40);
+  auto next = AskedMatch();
+  ASSERT_TRUE(next);
+  EXPECT_FALSE(next->settings.stadium) << "what is not named stays as it was";
+  ReadCoach(41);
+  next = AskedMatch();
+  ASSERT_TRUE(next);
+  EXPECT_EQ(next->away, 702u);
+  EXPECT_EQ(next->settings.stadium, 29u);
+  EXPECT_EQ(next->settings.ball, 4u);
+  EXPECT_EQ(next->settings.season, 1u);
+  EXPECT_FALSE(next->settings.minutes);
+  for (int wrong : {42, 43, 44}) {
+    ReadCoach(wrong);
+    EXPECT_FALSE(AskedMatch()) << "frame " << wrong << ": no setting of that name, one without its value, no such team";
+  }
 }
 
 TEST_F(Coach, AnEditGoesThroughPesGamePlan) {

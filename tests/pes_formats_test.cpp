@@ -271,11 +271,9 @@ TEST(Fpk, MemberStartingPastEofIsStillRejected) {
 }
 
 // ---- pack rules (GF fmdl_to_fullbody.py conventions) ----
-TEST(PackRules, NonRenderPassesMatchWholeWords) {
-  EXPECT_TRUE(pes::IsNonRenderPass("outline", ""));
-  EXPECT_TRUE(pes::IsNonRenderPass("player antiblur", "nico"));
-  EXPECT_TRUE(pes::IsNonRenderPass("player", "body_outline"));
-  EXPECT_FALSE(pes::IsNonRenderPass("player", "outlined_crest"));
+TEST(PackRules, OnlyTheTechniqueMakesABlurGuard) {
+  EXPECT_TRUE(pes::IsBlurGuard("fox3DDF_Blin_Fuzzblock"));
+  EXPECT_FALSE(pes::IsBlurGuard("fox3DDF_Blin"));  // a whole keeper in a material called "Body antiblur", and most outlines
 }
 
 TEST(PackRules, KitSlotIsDummyKitOrBareUniformSlot) {

@@ -81,6 +81,8 @@ constexpr const char* COMMON_EYES = "eye_new";
 constexpr const char* COMMON_MOUTH = "mouth";
 constexpr const char* OWN_MOUTH = "oral";  // a face pack's, in place of the common one (0x141A7B020)
 constexpr const char* WATCH_PROP = "/common/referee_prop.fmdl";
+// What the referee takes in hand, shown when PES says so (MatchFrame::referee_props, in its order).
+constexpr const char* REFEREE_PROPS[] = {"card_yellow", "card_red", "note_yellow", "note_red", "pen", "whistle_mouth", "whistle_hand"};
 constexpr const char* FLAG_PROP = "/referee_flag/scenes/referee_flag.fmdl";
 constexpr const char* FLAG_BONE = "sk_hand_l";
 constexpr const char* STATIC_BONE = "static";  // the render skeleton's root: at the man's feet, never animated
@@ -343,6 +345,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"fox3DDF_GGX", GGX, GGX_TWO_SIDED},
       {"fox3DDF_GGX_LNM", GGX, GGX_TWO_SIDED},
       {"fox3DDC_Blin", "res://shaders/pes_blin_decal.gdshader"},
+      {"pes3DDC_Adjust_100", "res://shaders/pes_blin_decal.gdshader"},
       {"pes3DDC_Wet", "res://shaders/pes_wet.gdshader"},
       {"pes3DFW_Glass2", "res://shaders/pes_glass.gdshader"},
       {"pes3DFW_Glass3", "res://shaders/pes_glass.gdshader"},
@@ -351,7 +354,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"pes3DDF_Hair2_NrmUV", HAIR_SHADER},
       {"fox3DFW_Constant_NDR", CONSTANT_BLEND_SHADER},
       {"fox3DFW_ConstantSRGB_NDR", CONSTANT_BLEND_SHADER},
-      {"fox3DFW_ConstantSRGB_NDR_Solid", CONSTANT_SHADER},
+      {"fox3DFW_ConstantSRGB_NDR_Solid", CONSTANT_BLEND_SHADER},
   };
   const TechniqueShader* ts = nullptr;
   for (const auto& t : SHADERS)
@@ -388,8 +391,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
     if (base || role == LINEAR_BASE_ROLE)
       if (const CachedTexture* c = LoadTexturePath(path)) {
         // The unlit shaders blend by alpha whatever the flag says; the lit ones write no alpha and test it where the mesh asks for it.
-        const bool unlit = ts->shader == CONSTANT_SHADER || ts->shader == CONSTANT_BLEND_SHADER;
-        mat->set_shader_parameter("alpha_tested", c->hasAlpha && (unlit || (alphaFlags & pes::FmdlMesh::ALPHA_TESTED)));
+        mat->set_shader_parameter("alpha_tested", c->hasAlpha && (alphaFlags & pes::FmdlMesh::ALPHA_TESTED));
         // Nothing to blend: drawn solid, so that the parts of the body hide each other by depth.
         if (!c->hasAlpha && ts->shader == CONSTANT_BLEND_SHADER)
           mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_SHADER));
@@ -629,9 +631,8 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     const std::string baseStem = base ? TextureStem(base->filename) : "";
     const std::string label = entryPath + "#" + std::to_string(mi) + " (" + (fm ? fm->name : "?") + ", " + baseStem + ")";
     std::string reason;
-    // Outline/antiblur passes need their own shaders: a known gap in both modes.
     const bool kitSlot = mode_ == Mode::FaceOnly && pes::IsKitSlotTexture(baseStem);
-    if (pes::IsNonRenderPass(fm ? fm->name : "", baseStem)) reason = "non-render pass";
+    if (fm && pes::IsBlurGuard(fm->technique)) reason = "blur guard";
     else if (mode_ == Mode::FaceOnly && pes::IsEffectTexture(baseStem)) reason = "effect texture";
     else if (mode_ == Mode::FaceOnly && base && !kitSlot) {
       if (const CachedTexture* tex = LoadTexture(*base)) {
@@ -738,6 +739,15 @@ Node3D* Build::RunOfficial(const std::string& kitConfig, bool assistant) {
   AddCommonModel(WATCH_PROP, skin_);
   // ponytail: the cloth of the flag keeps its rest shape; PES simulates it (CharacterClothProp, 0x142AB71D0).
   if (assistant) AddCommonModel(FLAG_PROP, HandPropSkin(FLAG_BONE), true);
+  if (!assistant)
+    for (const char* const& prop : REFEREE_PROPS) {
+      const int before = skeleton_->get_child_count();
+      AddCommonModel(std::string("/common/") + prop + ".fmdl", skin_);
+      for (int i = before; i < skeleton_->get_child_count(); ++i) {
+        Node3D* mesh = Object::cast_to<Node3D>(skeleton_->get_child(i));
+        if (mesh) mesh->set_visible(false), mesh->set_meta("prop", int(&prop - REFEREE_PROPS));
+      }
+    }
   return body;
 }
 

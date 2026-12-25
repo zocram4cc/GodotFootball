@@ -26,8 +26,8 @@ Around the points:
 - In the box he has to fall, or it was meant. The penalty spares the card; stopping a chance there is yellow, not red.
 - A foul already waiting for the whistle is replaced only by one of as many points.
 
-The foul's record (`0x1405B8000`) and the whistle (`0x14050B490`) are still translated code.
+The foul then waits for the whistle ([pending_foul.hpp](../pending_foul.hpp), [referee](../referee/README.md)).
 
 Proof: `pes_match_check` runs PES's function and ours one after the other ([developing](../../../docs/developing.md)). Play has few contacts (4 calls),
-so a development harness (not in the repository) put random ones into a running match's memory: 0 of 120,000 differ, 30,045 of them fouls, of every
+so a development harness (not in the repository) put random ones into a running match's memory: 0 of 161,951 differ, 40,012 of them fouls, of every
 level and kind, and every line here ran. Evidence: [pes-re-duels-fouls](../../../docs/re/pes-re-duels-fouls.md), section 2.

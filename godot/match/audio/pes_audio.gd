@@ -6,6 +6,7 @@ extends Node
 ## is not read; no fade with distance stands in for it (a fade over our camera's 50-70 m put the ball's kicks under the crowd).
 
 const SILENT_DB := -80.0
+const MENU_BANKS: PackedStringArray = ["SE_System", "SE_Mode"]
 
 var _audio := PesAudio.new()
 var _match: PesMatch
@@ -18,6 +19,21 @@ func start(scene: Node) -> void:
 	_match = scene.pes_match
 	_log = scene.args.has("sound-log")
 	scene.add_child(self)
+
+## One of the sounds of PES's menus.
+func menu_sound(cue: String) -> void:
+	for bank in MENU_BANKS:
+		var sound := _audio.menu_sound(bank, cue)
+		if not sound.get("waves", []).is_empty():
+			_play_all(sound)
+			return
+
+## The match's sounds stand still with it.
+func pause(on: bool) -> void:
+	for handle: int in _running:
+		for player: Node in _alive(handle):
+			if player != null:
+				player.stream_paused = on
 
 ## Returns the names of the cues of this logic frame: PES's crowd animation answers them too.
 func logic_frame() -> PackedStringArray:

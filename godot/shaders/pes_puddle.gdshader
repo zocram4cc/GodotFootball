@@ -1,0 +1,36 @@
+// PES pes3DDC_Puddle_GGX: the water on the pitch in the rain. A Deferred_Decal, ported from the install's DXBC
+// (PesShaders pes3ddf_puddle_ggx_decal): shading model 1 as fox3DDC_GGX, the normal and the gloss with the mask's alpha as
+// weight, the colour with the base texture's alpha, which is 0 everywhere in the packs: the grass keeps its colour.
+//
+// [DEVIATION 1] A deferred decal mixes the grass's normal and gloss with the water's before the light; here the water's own
+// gloss is added with the same weight, and the grass keeps all of its own.
+// [DEVIATION 2] The PS's dither coverage is not ported, as in pes_ggx_decal.
+// PuddleCurTime's unit is not read from PES: seconds are assumed.
+shader_type spatial;
+render_mode blend_add, depth_draw_never, shadows_disabled;
+#define PES_ID1
+#include "res://shaders/pes_light.gdshaderinc"
+
+uniform sampler2D NormalMap_Tex_NRM : filter_linear_mipmap_anisotropic, repeat_enable;     // t1 (x = R*A, y = G)
+uniform sampler2D SubNormalMap_Tex_NRM : filter_linear_mipmap_anisotropic, repeat_enable;  // t5
+uniform sampler2D SpecularMap_Tex_LIN : filter_linear_mipmap_anisotropic, repeat_enable;   // t2: R specular, G roughness
+uniform sampler2D Mask_Tex_LIN : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;  // t4, by the second UV
+uniform vec4 PuddleSpeed1U;
+uniform vec4 PuddleSpeed1V;
+uniform vec4 PuddleSpeed2U;
+uniform vec4 PuddleSpeed2V;
+
+const float PUDDLE_METALLIC = 0.01;  // o2.z
+
+void fragment() {
+	vec3 n = normalize(pes_normal(texture(NormalMap_Tex_NRM, UV + vec2(PuddleSpeed1U.x, PuddleSpeed1V.x) * TIME))
+			+ pes_normal(texture(SubNormalMap_Tex_NRM, UV + vec2(PuddleSpeed2U.x, PuddleSpeed2V.x) * TIME)));
+	vec4 srm = texture(SpecularMap_Tex_LIN, UV);
+	ALBEDO = vec3(0.0);
+	ALPHA = texture(Mask_Tex_LIN, UV2).a;
+	ROUGHNESS = srm.g;
+	SPECULAR = srm.r;
+	BACKLIGHT = vec3(0.0, srm.r, 0.0);  // for light(), as in pes_ggx_decal
+	METALLIC = PUDDLE_METALLIC;
+	NORMAL_MAP = n * 0.5 + 0.5;
+}

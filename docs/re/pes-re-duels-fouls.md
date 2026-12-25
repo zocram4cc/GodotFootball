@@ -309,6 +309,27 @@ When the ball player (or last toucher) is in action **DIVE 0xf** outside his own
 
 ---
 
+### 2.9 The ball events, who scored, who assisted (OBS `FUN_14050cda0`, `FUN_14050d8c0`, `FUN_140a3ced0`)
+
+The list at `teams+0xe0` keeps the last 8 events (`FUN_140a3e190(list, i)`, 0 the newest; count at `+0x1900`), 0x64 bytes each: kind `+0`, man
+`+4` (side) and `+8` (squad number), frame `+0x10`, body part `+0x20`, `+0x2c` set on a shot that will go in (INF: 1 on both goals watched, 0 on a
+blocked shot), ball position `+0x50` (three int16, 1/16 m).
+
+| kind | meaning | how known |
+|---|---|---|
+| 1, 2 | pass; long pass or cross | written by the kick maker `FUN_140a18940` from `ball+0x27dc`, with the receiver at `+0x38`; watched in play |
+| 3 | a kick without a sure receiver (INF: into space, or cleared) | same |
+| 5 | shot | same |
+| 6, 7 | dribbling touch; control | same |
+| 8 | the ball in somebody's hands or at rest (`ball+0x2920 == 4`, INF) | `FUN_140a19120` |
+| 10, 11, 12, 13 | the ball strikes a man: hands or arms (10, 12) and a block (11) by his action (INF), 13 any other part | contact maker `FUN_140a18690` |
+| 14 | the ball strikes something that is none of the 22 (object at `ball+0x2915`); it has no man | same |
+| 17 | placed for a restart (`ball+0x2920 == 2`, taker `MI+0x173c`) | `FUN_140a19120` |
+
+The rules in plain words, by hand and proven: [src/pes/goal](../../src/pes/goal/README.md). Numbers: ball radius 0.10868593 (`0x142598958`), 0.1 s
+(`0x142588200`), 2.0 m beside the post (`0x142565604`), 4 s = `gs << 2`, 5 touches (the sixth ends the search). `FUN_14050d8c0` also holds a branch for a
+keeper (class 0, kind 8 or 10): it cannot be reached.
+
 ## 3. Advantage (OBS: Judge update `FUN_14050b490`, decision `FUN_14050ff50`, conditions `FUN_1405103e0`, continuation `FUN_1405105c0`, whistle gate `FUN_14050dd10`)
 
 Judge state: `+0x08` pending foul, record at `+0x14` (§2.7); `+0x0c` advantage timer; `+0x10` whistle hold;
@@ -395,7 +416,7 @@ control flow; field meanings INF-medium where marked):
    - If the fouled team counts 0, the count is redone around the key player's own position; still 0 → **0xfd**.
 4. **Clear lane:** when the key player is within 35 m of the goal centre (`field[0..]`), the bearing to goal is
    computed (`atan2`, wrapped, ×57.2958); each of up to 11 opponents from the distance-sorted table
-   `ctx18+0x22e4c + key·200` within 5 m (10 m when `p4`), predicted `gs·0.1+0.5` frames ahead, clears the
+   `ctx18+0x22e4c + key·200` within 10 m (5 m when `p4`), predicted `gs·0.1+0.5` frames ahead, clears the
    "lane free" flag when its bearing is within 50° (60° when far) of the goal bearing and it is not in
    actions 0x11/0x14/0x52/0x57 (bitmask `0x8000000000000009` from 0x11).
 5. **Final-third shortcut:** if `|ball.z|` is inside `field[7]` and the ball is beyond `field[6] − 10` or
@@ -405,9 +426,8 @@ control flow; field meanings INF-medium where marked):
 7. **Last ball event** (`FUN_140a3e190(ctx+0xe0, 0)`): kinds 4, 10..13 → 1; 1/2/3/5 → 1 if by the fouled team;
    6/7 → 1 if the key player is on the fouled side; otherwise 0xfb/0xfc.
 
-**Status:** structure and constants OBS; the meanings of `field+0x44`, the `+0x22e4c` table and the event kinds
-are INF-medium, so GodotFootball keeps its distance-only advantage test (ponytail in `pesjudge.cpp`) until those
-are pinned.
+**Status:** by hand and proven, [src/pes/referee](../../src/pes/referee/README.md). `+0x44` is the offside line, `+0x22e4c` each player's list of
+the others by distance, the event kinds are in 2.9. Step 5 returns before step 7: the last touch is not asked then.
 
 ## 4. Handball
 

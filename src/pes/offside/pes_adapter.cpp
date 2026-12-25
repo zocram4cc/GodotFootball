@@ -1,18 +1,22 @@
-// Where PES's judge looks for an offside to punish: reads what offside.hpp asks for out of PES's match. Everything here knows PES's calling
+// Where PES draws the offside line, marks who is beyond it, and where its judge punishes one of them: reads what line.hpp and offside.hpp ask for
+// out of PES's match. Everything here knows PES's calling
 // convention and addresses; nothing else in this directory does. What is known of them: docs/re/pes-re-duels-fouls.md 5, pes-re-offside.md.
 #include <algorithm>
 #include <cmath>
 #include <iterator>
 
 #include "../ball_flight/pes_memory.hpp"
+#include "../pending_foul.hpp"
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
+#include "line.hpp"
 #include "offside.hpp"
 
 // PES's functions these call.
 #define PES_FUNCTIONS(X)                                                                                                                      \
   X(140A3E190) X(140A62EA0) X(140A627E0) X(140A62690) X(140A48A30) X(140A48A10) X(140A489F0) X(140A48910) X(141E532D0) X(141E532E0)          \
-  X(140439E50) X(140458740) X(140A6C6D0) X(140A75740) X(140A907C0) X(140A90D80)
+  X(140439E50) X(140458740) X(140A6C6D0) X(140A75740) X(140A907C0) X(140A90D80) X(140A53F90) X(140A60300) X(140A62F20) X(140A629C0) X(140A6C270)          \
+  X(140A6C360) X(140A60530) X(140A7BEE0) X(140A57800)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -25,7 +29,7 @@ using pes::Call;
 using pes::ball_flight::BallTrack;
 using pes::ball_flight::Vec3;
 
-enum { RAX = 0, RCX = 1 };
+enum { RCX = 1 };
 
 constexpr uint64_t kMatchMain = 0x1436F3DC8;
 constexpr uint64_t kMainBall = 0x40, kMainMatch = 0x270, kMainSettings = 0x2C0, kMainPractice = 0x400, kMainField = 0x2AA8;
@@ -251,12 +255,168 @@ int ManToPunish(PesState& s, const Judge& judge) {
   return found;
 }
 
-// (judge) -> the player's number, 255 for nobody
-void Offside(PesState& s) {
-  const int player = ManToPunish(s, Judge(s.gpr[RCX]));
-  s.gpr[RAX] = uint32_t(player);
+uint64_t OffsideSnapshot(uint64_t analysis) { return analysis + 0x254FC; }
+
+void KeepOffside(PesState& s, uint64_t at, const Judge& judge, int player) {
+  constexpr uint64_t kAnalysisOffsideFrame = 0x253BC, kAnalysisOffsideLine = 0x254EC;
+  constexpr int kPlain = 1;
+  const int side = player >= kTeamSize;
+  int degree = 0;
+  while (degree < kDegrees && !judge.IsOffside(player, degree)) ++degree;
+  const pes::WhenOffside when = {.frame = At<uint32_t>(judge.analysis + kAnalysisOffsideFrame + 4 * side), .moment = OffsideSnapshot(judge.analysis),
+                                 .line = At<float>(judge.analysis + kAnalysisOffsideLine + 4 * side), .degree = degree};
+  const Vec3 spot = At<Vec3>(Motion(s, player) + kMotionPosition);
+  pes::KeepFoul(s, at, {.fouler = player, .victim = kNobody, .restart = pes::kFreeKick, .kind = pes::kOffsideFoul, .level = kPlain,
+                        .spot = {spot.x, spot.y, spot.z}, .offside = &when});
 }
+
+// (judge), once a tick: finds an offside to punish, or drops the one that waits when the other side has the ball safely (INF).
+void CallOffside(PesState& s) {
+  constexpr uint64_t kJudgePending = 0x08, kJudgeHold = 0x10, kJudgeFoul = 0x14;
+  const uint64_t at = s.gpr[RCX];
+  const Judge judge(at);
+  if (!At<uint8_t>(at + kJudgePending)) {
+    if (const int player = ManToPunish(s, judge); player != kNobody) KeepOffside(s, at, judge, player);
+    return;
+  }
+  const int32_t anybody = kNobody;
+  if (At<pes::PendingFoul>(at + kJudgeFoul).kind == pes::kOffsideFoul && Call<bool>(s, pes_fn_140A53F90, judge.teams, AddressOf(anybody)))
+    At<uint32_t>(at + kJudgeHold) = 0, At<uint8_t>(at + kJudgePending) = 0;
+}
+
+// --- PES's analysis of the match: the line every tick, the marks at every ball event.
+
+struct Analysis {
+  uint64_t context, results;
+  explicit Analysis(uint64_t at) : context(At<uint64_t>(at + 0x08)), results(At<uint64_t>(at + 0x508)) {}
+  uint64_t Match() const { return At<uint64_t>(context); }
+  uint64_t Field() const { return At<uint64_t>(context + 0x10); }
+  uint64_t Ball() const { return At<uint64_t>(context + 0x20); }
+  uint64_t Events() const { return At<uint64_t>(context + 0x38); }
+  uint64_t Motion(int player) const { return At<uint64_t>(context + 0x40 + 8 * player); }
+  uint64_t Body(int player) const { return At<uint64_t>(context + 0x1A0 + 8 * player); }
+  uint64_t Squad(int side) const { return At<uint64_t>(context + 0x250 + 8 * side); }
+  uint64_t Team(int side) const { return At<uint64_t>(context + 0x260 + 8 * side); }
+  float Forward(int side) const { return At<int8_t>(Team(side) + 0x254); }
+  bool IsOnThePitch(int player) const { return At<uint8_t>(Match() + kMatchOnPitch + player) != 0; }
+  float& Line(int side) const { return At<float>(results + 0x44 + 0x14 * side); }
+};
+constexpr uint64_t kResultsLines = 0x44, kResultsMarks = 0x253BC;
+
+struct Marks {
+  uint32_t frame[2];
+  uint32_t beyond[2][kDegrees];  // a bit a player
+  Vec3 foremost[2][kTeamSize];
+  float line[2];
+};
+static_assert(offsetof(Marks, beyond) == 0x08 && offsetof(Marks, foremost) == 0x28 && offsetof(Marks, line) == 0x130);
+
+struct Figure {
+  BodyPoint point[11];
+  Figure(PesState& s, uint64_t motion, uint64_t body) {
+    constexpr uint64_t kTrunk[] = {0xC4, 0x70}, kUpperArms[] = {0x94, 0xA0}, kLowerArms[] = {0x7C, 0x88};  // INF: which is which
+    int n = 0;
+    const auto add = [&](Part part, uint64_t address) { point[n++] = {part, At<Place>(address)}; };
+    const auto tip = [&](Part part, void (*of)(PesState&), int which) {
+      Place at;
+      Call(s, of, body, AddressOf(at), which);
+      point[n++] = {part, at};
+    };
+    add(Part::kFeet, motion + kMotionPosition);
+    for (const uint64_t p : kTrunk) add(Part::kTrunk, body + p);
+    for (const uint64_t p : kUpperArms) add(Part::kArm, body + p);
+    for (const int which : {0, 1}) tip(Part::kToe, pes_fn_140A6C270, which);
+    for (const int which : {0, 1}) tip(Part::kHand, pes_fn_140A6C360, which);
+    for (const uint64_t p : kLowerArms) add(Part::kArm, body + p);
+  }
+};
+
+bool Defends(const Analysis& analysis, int player) {
+  constexpr uint8_t kAway = 88;  // INF: PES's number for a man who is off the pitch
+  const uint64_t body = analysis.Body(player);
+  if (!analysis.IsOnThePitch(player) || At<uint8_t>(body + 0x01) == kAway) return false;
+  return At<uint8_t>(body + 0x03) != kAway || std::abs(At<Vec3>(analysis.Motion(player) + kMotionPosition).z) <= At<float>(analysis.Field() + kFieldHalfWidth);
+}
+
+// (analysis)
+void DrawTheLines(PesState& s) {
+  const Analysis analysis(s.gpr[RCX]);
+  const float half_length = At<float>(analysis.Field() + kFieldHalfLength), ball_x = At<float>(Call<uint64_t>(s, pes_fn_140A57800, analysis.Ball()));
+  for (const int side : {0, 1}) {
+    const float forward = analysis.Forward(side);
+    float hindmost[kTeamSize];
+    size_t men = 0;
+    for (int player = side * kTeamSize; player < (side + 1) * kTeamSize; ++player)
+      if (Defends(analysis, player)) hindmost[men++] = Hindmost(Figure(s, analysis.Motion(player), analysis.Body(player)).point, forward);
+    analysis.Line(side) = forward ? OffsideLine({hindmost, men}, half_length, ball_x, forward) : 0;
+  }
+}
+
+constexpr uint32_t kEventsOfARestart[] = {1, 2, 3, 4};  // kick-off, throw-in, goal kick, corner: nobody is offside from them
+constexpr uint32_t kOutOfPlayEvent = 14, kPlayedOnPurpose[] = {1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 16};
+
+// Whether this ball event decides anew who is offside.
+bool DecidesAnew(PesState& s, const Analysis& analysis, uint64_t event, const Marks& marks) {
+  constexpr uint64_t kMatchRestart = 0x1554, kEventVariant = 0x1C, kFieldOwnBoxLine = 0x18, kTeamHolds = 0x4BD4;
+  constexpr uint32_t kEvent16 = 16, kLooseBalls[] = {10, 13};  // INF: a keeper's hands, a deflection
+  if (At<int32_t>(analysis.Match() + kMatchPlay) != kInPlay && Among(kEventsOfARestart, At<uint32_t>(analysis.Match() + kMatchRestart))) return false;
+  const uint32_t kind = At<uint32_t>(event);
+  const uint64_t who = event + kEventPlayer;
+  if (!Call<bool>(s, pes_fn_140A60530, who) || (kind == kEvent16 && At<int32_t>(event + kEventVariant) == 2) || kind == kOutOfPlayEvent) return false;
+  const int side = At<int32_t>(who), place = Call<int32_t>(s, pes_fn_140A629C0, analysis.Squad(side), At<uint64_t>(who));
+  const int player = side * kTeamSize + place;
+  const bool holds = At<int32_t>(analysis.Team(side) + kTeamHolds + (place < kTeamSize ? 4 * place : 0)) != 0;  // INF
+  if (!holds && Among(kLooseBalls, kind) &&
+      analysis.Forward(side) * At<float>(analysis.Motion(player) + kMotionPosition) < -At<float>(analysis.Field() + kFieldOwnBoxLine))
+    return false;
+  constexpr int kBits = 32;  // PES tests some bit even for a man who is no longer on the pitch
+  for (int degree = 0; degree < kPunishable; ++degree)
+    if (marks.beyond[side][degree] >> (player % kBits) & 1) return false;  // an offside man played it: that is for the judge
+  return true;
+}
+
+// Marks the mates of the man who touched the ball last.
+void MeasureAttackers(PesState& s, const Analysis& analysis, Marks& marks) {
+  constexpr uint64_t kEventsLastPlayer = 0x180700;
+  const uint64_t who = At<uint64_t>(analysis.Events() + kEventsLastPlayer);
+  const int side = int32_t(who);
+  if (side > 1) return;
+  const float forward = analysis.Forward(side), line = analysis.Line(!side);
+  if (!forward) return;
+  for (int place = 0; place < kTeamSize; ++place) {
+    const int player = side * kTeamSize + place;
+    const uint64_t he = Call<uint64_t>(s, pes_fn_140A62F20, analysis.Squad(side), player);
+    if (Call<bool>(s, pes_fn_140A60300, AddressOf(he), AddressOf(who)) || !analysis.IsOnThePitch(player)) continue;
+    const Attacker man = MeasureAttacker(Figure(s, analysis.Motion(player), analysis.Body(player)).point, line, forward);
+    if (man.degree != kOnside) marks.beyond[side][man.degree] |= 1u << player;
+    marks.foremost[side][place] = {man.foremost.x, man.foremost.y, man.foremost.z};
+  }
+  marks.line[side] = line;
+}
+
+// (analysis), at every ball event
+void MarkOffside(PesState& s) {
+  if (!At<uint64_t>(At<uint64_t>(s.gpr[RCX] + 0x08)) || !At<uint64_t>(s.gpr[RCX] + 0x508)) return;  // no match yet
+  const Analysis analysis(s.gpr[RCX]);
+  Marks& marks = At<Marks>(analysis.results + kResultsMarks);
+  const uint64_t event = Call<uint64_t>(s, pes_fn_140A3E190, analysis.Events(), 0);
+  if (!DecidesAnew(s, analysis, event, marks)) return;
+  const int side = At<int32_t>(event + kEventPlayer);
+  std::fill_n(marks.beyond[side], kDegrees, 0);
+  if (Among(kPlayedOnPurpose, At<uint32_t>(event))) std::fill_n(marks.beyond[!side], kDegrees, 0);
+
+  MeasureAttackers(s, analysis, marks);
+  if (marks.beyond[side][kFar] || marks.beyond[side][pes::offside::kBeyond] || marks.beyond[side][kTight])
+    Call(s, pes_fn_140A7BEE0, analysis.results + 0x25378, analysis.Ball(), analysis.Match(), analysis.context + 0x250, analysis.context + 0x40,
+         analysis.context + 0xF0, analysis.context + 0x1A0, analysis.context + 0x260);  // the moment, for the replay
+  marks.frame[side] = At<uint32_t>(analysis.Match() + kMatchFrame);
+}
+
+constexpr uint64_t kJudgeBytes = 0x3C0, kJudgeRecord = 0x3C0, kRecordBytes = 0xD10, kSnapshotBytes = 996;
+uint64_t ResultsOf(uint64_t analysis) { return At<uint64_t>(analysis + 0x508); }
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(1405B6490, Offside, 4)
+PES_REPLACE(14050DF20, CallOffside, {s.gpr[RCX], kJudgeBytes}, {pes::At<uint64_t>(s.gpr[RCX] + kJudgeRecord), kRecordBytes})
+PES_REPLACE(14045CF30, DrawTheLines, {ResultsOf(s.gpr[RCX]) + kResultsLines, 0x18})
+PES_REPLACE(1404621D0, MarkOffside, {ResultsOf(s.gpr[RCX]) + kResultsMarks, sizeof(Marks)}, {OffsideSnapshot(ResultsOf(s.gpr[RCX])), kSnapshotBytes})

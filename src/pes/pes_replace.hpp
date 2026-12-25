@@ -15,10 +15,18 @@ struct Written {  // memory a function writes for its caller
 };
 
 // The check build (target pes_match_check): PES's function and ours one after the other on the same state. They have to leave the same
-// memory and the registers a caller relies on; PES's may write nothing but `written` and its own stack. The match goes on with ours.
+// memory and the registers a caller relies on; PES's may write nothing but `written`, its own stack and blocks of the heap it takes and gives
+// back within the call (a block is zeroed when it is taken, so nobody finds them there). The match goes on with ours.
 void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written,
                    int answer_bytes = 0);
 uint64_t ReplacedDiffer();  // the calls so far that left something else
+#ifdef PES_CHECK
+void HeapTaken(uint64_t at, uint64_t bytes);  // the match's heap tells the check
+void HeapGivenBack(uint64_t at);
+#else
+inline void HeapTaken(uint64_t, uint64_t) {}
+inline void HeapGivenBack(uint64_t) {}
+#endif
 
 }  // namespace pes
 

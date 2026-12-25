@@ -18,6 +18,12 @@ uniform vec3 beta_mie = vec3(0.004);
 uniform float height_mie = 1.2; // km
 uniform float mie_g = 0.8;
 uniform float mie_absorption = 0.1;
+// The bad weather's atmosphere (§10): PES builds a second pair of tables from it and mixes both by the rig's cloudiness. The cloud dome
+// over it (§7) is not drawn: its texture is one plain colour in this install, 2 % of the sky's light in fine weather.
+uniform float cloudiness = 0.0;
+uniform vec3 beta_rayleigh_cloudy = vec3(0.0058, 0.0135, 0.0331);
+uniform vec3 beta_mie_cloudy = vec3(0.05, 0.05, 0.03);
+uniform float mie_g_cloudy = 0.2;
 uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
 uniform float sun_intensity = 471239.0; // lux·π·skyColorSunScale (§10): 150000·π·1
 uniform float star_intensity = 0.0; // starLight·π·skyColorSunScale
@@ -33,6 +39,8 @@ uniform vec3 ambient_sh9_7 = vec3(0.0);  // L21
 uniform vec3 ambient_sh9_8 = vec3(0.0);  // L22
 uniform float ambient_scale = 1.0; // skyLightLuminanceScale
 
+const float CLOUDY_HEIGHT_RAYLEIGH = 8.0;  // km, the engine's own (§10)
+const float CLOUDY_HEIGHT_MIE = 3.0;       // km, the engine's own (§10)
 const float Rg = 6360.0;
 const float Rt = 6420.0;
 const int STEPS = 32;
@@ -67,10 +75,16 @@ void sky() {
 	float nu = dot(normalize(vec3(v.x, mu, v.z)), sun_direction);
 	vec3 T = pes_transmittance(mu, beta_rayleigh, height_rayleigh, beta_mie / (1.0 - mie_absorption), height_mie);
 	vec4 S4 = pes_inscatter(mu, nu, sun_direction.y, beta_rayleigh, height_rayleigh, beta_mie, height_mie, mie_g);
+	if (cloudiness > 0.0) {
+		T = mix(T, pes_transmittance(mu, beta_rayleigh_cloudy, CLOUDY_HEIGHT_RAYLEIGH, beta_mie_cloudy / (1.0 - mie_absorption), CLOUDY_HEIGHT_MIE), cloudiness);
+		S4 = mix(S4, pes_inscatter(mu, nu, sun_direction.y, beta_rayleigh_cloudy, CLOUDY_HEIGHT_RAYLEIGH, beta_mie_cloudy, CLOUDY_HEIGHT_MIE,
+				mie_g_cloudy), cloudiness);
+	}
 	vec3 S = S4.rgb;
 	vec3 mie_part = S * S4.a / max(S.r, 1e-4) * (beta_rayleigh.r / max(beta_rayleigh, vec3(1e-6)));
+	float k = 1.55 * mie_g - 0.55 * mie_g * mie_g * mie_g;  // 0.9584 live for g = 0.8 (§10)
 	vec3 L = S * 0.0596831031 * (1.0 + nu * nu) // Rayleigh 3/(16π)
-		+ mie_part * (1.0 - mie_g * mie_g) * 0.0795774683 / pow(max(1.0 - mie_g * nu, 1e-4), 2.0); // Schlick
+		+ mie_part * (1.0 - k * k) * 0.0795774683 / pow(max(1.0 - k * nu, 1e-4), 2.0); // Schlick
 	L = max(L, vec3(0.0)) * sun_intensity;
 	float disk = step(0.999847690, nu); // the 1° disk (§2)
 	L += (10.0 * sun_intensity * T) * disk;

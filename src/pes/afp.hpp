@@ -71,6 +71,7 @@ class Player {
 
   void Play(const std::string& label, const std::string& in = "");  // every clip that has the label (inside the clip `in`) runs from it
   void Finish();                        // straight to the end of what runs
+  void Hold(const std::string& clip, const std::string& in, float part);  // the clips of that name right inside `in` stand at this part of their time: PES's gauges
   void Advance();                       // one frame (1/60 s)
 
   struct Drawn {
@@ -95,6 +96,7 @@ class Player {
     std::map<int, Child> children;  // by depth
   };
   std::unique_ptr<Node> Make(const Clip& clip) const;
+  void Hold(Node& node, const std::string& name, const std::string& clip, const std::string& in, float part) const;
   void Go(Node& node, int frame) const;
   bool Advance(Node& node) const;
   void Play(Node& node, const std::string& label, const std::string& in) const;
@@ -105,10 +107,11 @@ class Player {
   std::unique_ptr<Node> root_;
 };
 
-// A bitmap font (common/menu/font/*_fnt.bin, "WFNT"): 4 bits of coverage a pixel.
+// A bitmap font (common/menu/font/*_fnt.bin, "WFNT"): 4 bits of coverage a pixel, or pictures of their own colours (ext_fnt.bin: the pad's buttons, arrows).
 struct Glyph {
   int width = 0, height = 0, left = 0, top = 0, advance = 0;  // top: above the base line
-  std::vector<uint8_t> coverage;                              // 0 to 255, width * height
+  std::vector<uint8_t> coverage;                              // 0 to 255, width * height; empty when it has colours
+  std::vector<uint8_t> rgba;
 };
 // A text may carry colours: the byte 0x11, 'c' and eight hexadecimal digits, RRGGBBAA, colour what follows. INF: read off the names of the install's
 // players ("fc94afFF" before "Pink Fluffy Leader"); PES's own reader of the tag is not decoded.
@@ -124,11 +127,13 @@ class Font {
   static std::optional<Font> Load(std::span<const uint8_t> file, std::string* error);
   std::optional<Glyph> Find(uint32_t utf8) const;  // the character's UTF-8 bytes, the last one lowest
   static std::vector<uint32_t> Characters(const std::string& text);
+  std::optional<int> Advance(uint32_t utf8) const;
   int Width(const std::string& text) const;  // the sum of the advances, tags left out
 
  private:
   std::vector<uint8_t> data_;
   std::map<uint32_t, uint32_t> records_;
+  bool coloured_ = false;
   const uint8_t* RecordOf(uint32_t utf8) const;
 };
 
