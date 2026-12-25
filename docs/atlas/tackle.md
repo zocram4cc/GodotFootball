@@ -83,7 +83,7 @@ farther than 0.8 to 1.8 m from the carrier, less for aggressive men.
 
 ## Measured
 
-12 matches of 5 minutes a half, each played twice, with the same teams and seed: once with `check_SaftyRate_Last_Line` 2.6 and `check_SaftyRate_No_Cover` 2.5 (installed), once with 0.5 and 0.4 (stock). Both sides together, a match:
+12 matches with the length setting 5 (29703 to 48880 pictures each), each played twice, with the same teams and seed: once with `check_SaftyRate_Last_Line` 2.6 and `check_SaftyRate_No_Cover` 2.5 (installed), once with 0.5 and 0.4 (stock). Both sides together, a match:
 
 | | 2.6 / 2.5 | 0.5 / 0.4 | difference, 95 percent range |
 |---|---|---|---|
