@@ -149,6 +149,10 @@ add_executable(pes_effects_test pes_effects_test.cpp)
 target_link_libraries(pes_effects_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_effects_test)
 
+add_executable(pes_locators_test pes_locators_test.cpp)
+target_link_libraries(pes_locators_test PRIVATE pesfmt GTest::gtest_main)
+gtest_discover_tests(pes_locators_test)
+
 # Godot-side checks run the real extension headless; 77 = skipped (no PES21_ROOT).
 add_test(NAME godot_effects_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_effects.gd)

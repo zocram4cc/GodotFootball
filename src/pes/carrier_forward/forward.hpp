@@ -4,8 +4,6 @@
 
 namespace pes::carrier_forward {
 
-float Signed(float angle);  // to between -180 and 180
-
 struct Ways {
   float to_mate, attack, his;  // bearings
 };

@@ -32,6 +32,11 @@ pes_exposure={
 "type": "float",
 "value": 1.0
 }
+; How strongly PES lets the lamps glow at that exposure, set by PesPostEffect.
+pes_lamp_strength={
+"type": "float",
+"value": 1.0
+}
 ; How bright the stadium's light rig wants the hoardings, set by PesLighting.
 pes_bill_intensity={
 "type": "float",
