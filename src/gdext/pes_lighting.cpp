@@ -40,9 +40,9 @@ Transform3D Placement(const pes::Transform& t) {
   b.scale(Vector3(t.scale.x, t.scale.y, t.scale.z));
   return Transform3D(b, ToGd(t.translation));
 }
-// Spot axis: the rig's spots shine along local −Y (report §4.2); Godot's
-// SpotLight3D shines along −Z, so a +90° X rotation maps −Y to −Z.
-Basis SpotBasis(const Quaternion& q) { return Basis(Vector3(1, 0, 0), 1.57079632679f) * Basis(q); }
+// Spot axis: the rig's spots shine along local −Y (report §4.2); Godot's SpotLight3D shines along −Z, so its −Z is first laid on −Y and the
+// rig's turn follows. (The floodlights then point at the pitch.)
+Basis SpotBasis(const Quaternion& q) { return Basis(q) * Basis(Vector3(1, 0, 0), -1.57079632679f); }
 
 bool GroupOn(const std::vector<std::string>& chain, const std::vector<std::string>& on) {
   for (const auto& g : chain)
