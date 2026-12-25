@@ -309,6 +309,27 @@ When the ball player (or last toucher) is in action **DIVE 0xf** outside his own
 
 ---
 
+### 2.9 The ball events, who scored, who assisted (OBS `FUN_14050cda0`, `FUN_14050d8c0`, `FUN_140a3ced0`)
+
+The list at `teams+0xe0` keeps the last 8 events (`FUN_140a3e190(list, i)`, 0 the newest; count at `+0x1900`), 0x64 bytes each: kind `+0`, man
+`+4` (side) and `+8` (squad number), frame `+0x10`, body part `+0x20`, `+0x2c` set on a shot that will go in (INF: 1 on both goals watched, 0 on a
+blocked shot), ball position `+0x50` (three int16, 1/16 m).
+
+| kind | meaning | how known |
+|---|---|---|
+| 1, 2 | pass; long pass or cross | written by the kick maker `FUN_140a18940` from `ball+0x27dc`, with the receiver at `+0x38`; watched in play |
+| 3 | a kick without a sure receiver (INF: into space, or cleared) | same |
+| 5 | shot | same |
+| 6, 7 | dribbling touch; control | same |
+| 8 | the ball in somebody's hands or at rest (`ball+0x2920 == 4`, INF) | `FUN_140a19120` |
+| 10, 11, 12, 13 | the ball strikes a man: hands or arms (10, 12) and a block (11) by his action (INF), 13 any other part | contact maker `FUN_140a18690` |
+| 14 | the ball strikes something that is none of the 22 (object at `ball+0x2915`); it has no man | same |
+| 17 | placed for a restart (`ball+0x2920 == 2`, taker `MI+0x173c`) | `FUN_140a19120` |
+
+The rules in plain words, by hand and proven: [src/pes/goal](../../src/pes/goal/README.md). Numbers: ball radius 0.10868593 (`0x142598958`), 0.1 s
+(`0x142588200`), 2.0 m beside the post (`0x142565604`), 4 s = `gs << 2`, 5 touches (the sixth ends the search). `FUN_14050d8c0` also holds a branch for a
+keeper (class 0, kind 8 or 10): it cannot be reached.
+
 ## 3. Advantage (OBS: Judge update `FUN_14050b490`, decision `FUN_14050ff50`, conditions `FUN_1405103e0`, continuation `FUN_1405105c0`, whistle gate `FUN_14050dd10`)
 
 Judge state: `+0x08` pending foul, record at `+0x14` (§2.7); `+0x0c` advantage timer; `+0x10` whistle hold;
