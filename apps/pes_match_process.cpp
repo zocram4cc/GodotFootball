@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 #include "pes_dispatch.hpp"
 
@@ -17,11 +18,9 @@ void Die(const char* what, unsigned long long at) {
 }
 
 void CopyText(uint64_t string, char* to, size_t room) {
-  // MSVC's std::string: the text in place while its capacity is below 16, else a pointer to it; then size and capacity.
-  constexpr uint64_t kSize = 0x10, kCapacity = 0x18, kInPlaceBelow = 0x10;
-  const uint64_t size = At<uint64_t>(string + kSize), from = At<uint64_t>(string + kCapacity) < kInPlaceBelow ? string : At<uint64_t>(string);
+  const std::string_view text = MsvcString(string);
   std::memset(to, 0, room);
-  std::memcpy(to, reinterpret_cast<const void*>(from), std::min<uint64_t>(size, room - 1));
+  std::memcpy(to, text.data(), std::min(text.size(), room - 1));
 }
 
 namespace {

@@ -13,7 +13,7 @@ namespace {
 constexpr uint64_t kUniformSlot = 0x1437F5C08, kUniformImpl = 0x8;           // draw::util::Uniform*, its Impl*
 constexpr uint64_t kUniformKits = 0x10, kUniformCompetitions = 0x20;         // Impl: four kit ids; the two teams' competition codes
 constexpr uint64_t kOfficialColours = 0x1437F4868, kColoursOwner = 0x8, kColoursMap = 0x28;  // RefereeColor.bin as std::map<category, colours>
-constexpr uint64_t kNodeLeft = 0x0, kNodeParent = 0x8, kNodeRight = 0x10, kNodeIsNil = 0x19, kNodeKey = 0x1C, kNodeValue = 0x20;  // MSVC's tree
+constexpr uint64_t kNodeKey = 0x1C, kNodeValue = 0x20;                                            // in a node of that map
 constexpr uint64_t kOfficialKitPick = 0x14152B2C0;                           // (colours): which of them stands out best from both teams' shirts
 constexpr const char* kOfficialKitPath = "common/character0/model/character/uniform/team/referee/referee";
 constexpr uint64_t kDatabaseSlot = 0x143705E10;                              // the edit data: +0x48 players and teams, +0x60 appearances

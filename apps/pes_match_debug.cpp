@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
+#include "pes_match_memory.hpp"
 #include "build_commit.h"
 
 namespace {
@@ -13,12 +14,6 @@ constexpr uint64_t kReplayState = 0x08, kReplayAngle = 0x0C, kReplayScene = 0x35
 constexpr uint64_t kDirectorScene = 0x1E0;
 constexpr uint64_t kSceneStep = 0x1D8, kReplaySceneFile = 0x2B0;                  // both kinds of scene; text, the replay's only
 
-template <class T>
-T At(uint64_t va) {
-  T v;
-  std::memcpy(&v, reinterpret_cast<const void*>(va), sizeof v);
-  return v;
-}
 
 template <size_t N>
 void Put(char (&to)[N], const char* text) {  // the end of a path says more than its start

@@ -2,30 +2,18 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <initializer_list>
 
+#include "pes_match_memory.hpp"
 #include "pes_state.hpp"
 
 constexpr uint64_t kPage = 0x1000;
 constexpr uint64_t kImageBase = 0x140000000;
 constexpr uint64_t kTebStackBase = 0x08, kTebStackLimit = 0x10;          // NT_TIB: the thread's stack range
-enum Register { RAX, RCX, RDX, RBX, RSP, RBP, RSI, RDI, R8, R9 };
 
 // Says what went wrong and at which address or value, and ends the program.
 [[noreturn]] void Die(const char* what, unsigned long long at = 0);
 
-template <class T>
-T At(uint64_t va) {
-  T v;
-  std::memcpy(&v, reinterpret_cast<const void*>(va), sizeof v);
-  return v;
-}
-template <class T>
-void Store(uint64_t va, const T& v) {
-  std::memcpy(reinterpret_cast<void*>(va), &v, sizeof v);
-}
-inline const char* Text(uint64_t va) { return reinterpret_cast<const char*>(va); }
 // A std::string of MSVC's at `string` into `to`, cut to fit and filled up with zeros.
 void CopyText(uint64_t string, char* to, size_t room);
 

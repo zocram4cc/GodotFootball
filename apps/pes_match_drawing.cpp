@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "pes_match_memory.hpp"
 namespace {
 
 constexpr uint64_t kResources = 0x1437F4810;                     // the manager 0x141E92C20 returns, a pointer
@@ -12,12 +13,6 @@ constexpr uint64_t kEntryFile = 0x30, kFilePackage = 0x18;       // draw::LightC
 constexpr uint64_t kPackageLoad = 0x10;                          // what the drawing loads; its first word is the state
 constexpr uint32_t kLoaded = 4;                                  // the state 0x1419C91D0 asks for
 
-template <class T>
-T At(uint64_t va) {
-  T v;
-  std::memcpy(&v, reinterpret_cast<const void*>(va), sizeof v);
-  return v;
-}
 
 }  // namespace
 
