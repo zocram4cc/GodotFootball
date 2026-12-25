@@ -45,6 +45,7 @@ A line of four without the ball, from its left to its right end, with the number
 - **Attack level** 0 takes off 6 m on either side and level 1 half of that. From 2 on it does nothing.
 - **Swarm the Box** changes no width: the whole line goes 10 m farther over, up to the touch line (not a back line of three).
 - **Teams of a low level** (0 and 1) hardly close up.
+- **A fluid formation** (one drawn with the ball, one without) lets the forwards stand as wide as drawn without the ball, up to 40 m to either side.
 - No other setting changes the width without the ball.
 
 ## With the ball

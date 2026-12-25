@@ -37,7 +37,7 @@ Tuning TuningOf(const Shape& shape) {
       .closes_up_near_ball = shape.OfTuning(0x218),
       .width_when_closed = shape.OfTuning(0x154),
       .keeps_the_drawn_width = shape.SwitchedOn(0x108),
-      .mirrors_the_opponents = shape.SwitchedOn(0x109),
+      .follows_the_drawing = shape.SwitchedOn(0x109),
   };
 }
 

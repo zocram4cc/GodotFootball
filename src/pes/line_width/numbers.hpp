@@ -15,7 +15,7 @@ struct Tuning {
   float closes_up_near_ball;         // lastLineCloseMaxRate: share of the closing up that a ball near the back line brings; behind it always
   float width_when_closed;           // dfLineCloseRate: of the width is left when the line has closed up
   bool keeps_the_drawn_width;        // defenceFormationTest1: forwards as wide as drawn
-  bool mirrors_the_opponents;        // defenceFormationTest2: teams with fluid formations
+  bool follows_the_drawing;        // defenceFormationTest2: a team with a fluid formation keeps more of what the coach drew for play without the ball
 };
 
 // The rest is in PES's program.

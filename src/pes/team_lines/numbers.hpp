@@ -30,7 +30,7 @@ struct Tuning {
   float midfield_rear_drops;         // mfAdjustMaxRateX: with the ball near the own offside line the rear drops by this share of the gap to the back line
   float gap_to_midfield;             // minDistMF_DF: least metres between back line and midfield
   float gap_to_midfield_cautious;    // minDistMF_DF_stratagy_defensive: the same at the normal attack level and below
-  bool mirrors_the_opponents;        // defenceFormationTest2: teams with fluid formations
+  bool follows_the_drawing;        // defenceFormationTest2: a team with a fluid formation keeps more of what the coach drew for play without the ball
   // Corrections of the back line
   float cover_drop_divisor;          // coverLimitXRate: a covering midfielder may pull his line down by the gap to the back line over this
   float few_are_back;                // mfLineScore_adjustMax: up to this score of midfielders back in place the back line steps up in full
