@@ -14,14 +14,13 @@ tried on a second machine yet.
 
 - One run from minute 11 of a captured match through half-time into the second half: both goals with their goal scenes and replays, the half-time
   scene, the change of ends and the kick-off. The run was ended by its frame limit at about minute 73.
+- Any two teams of your install, chosen in PES's own menus, from the walk-in to the final whistle, and the next match after it.
 - Men, joints and ball equal PES's own, bit for bit, at frames 1,420 and 9,800 of that capture.
 - Drawn and played: the 22 players in their kits, the officials, ball, stadium, 3D grass and corner flags, crowd, PES's HUD and popup screens, its
   cameras, replays and wipes, ball and crowd sounds.
 
 ## What does not work yet
 
-- **Starting a match.** Always the captured moment, teams and stadium. Kick-off from the start and a choice of teams are not done.
-- Full time has not been reached. Extra time, penalties, cards, injuries and substitutions have not been run.
 - Nobody can play: both sides are PES's AI; there is no pause or tactics menu.
 - Where the translation still lacks a PES function, the match program stops and the scene starts the match over.
 - Picture: the walk-out has none of PES's titles; shaded grass is darker than PES's and there is no ambient occlusion; the ball does not spin; faces
@@ -35,35 +34,48 @@ tried on a second machine yet.
 - Linux x86_64 and a GPU with Vulkan.
 - Your own PES 2021 (PC) install. The match needs the same build of `PES2021.exe` that the project's address list was made from; another is refused.
 - PES running once on this machine (Wine or Proton), to dump its program image.
-- CMake ≥ 3.24, Ninja, a C++20 compiler, `clang++` and `ar`, zlib, Python 3 with `capstone`, git, curl, unzip.
+- CMake ≥ 3.24, Ninja, a C++20 compiler, `clang++` and `ar`, zlib, Python 3 (with `venv`), git, curl, unzip, and the network while building.
+  Tried with GCC 16, clang 23, Python 3.14. `gamescope` only for `tools/capture_viewer.sh`.
+- Building with 4 jobs took 19 minutes on a Ryzen 7 5800X3D (8 for the tools, 11 for PES's code), at most 2.5 GB of memory and 3.4 GB of disk; image and state
+  add 1.1 GB, Godot 0.4 GB.
   Godot 4.8 is downloaded and checksum-verified on first use (`tools/fetch_godot.sh`).
 
 ## From checkout to a running match
 
-These steps have not been tried on a second machine or a second copy of PES.
+Tried from a fresh clone with an empty home directory on 25-12-26, but not on a second machine or with a second copy of PES.
 
-1. `git submodule update --init`
-2. Dump the image. Start PES, go to the main menu, then (the script only reads the game's memory, which needs root):
+1. Get the source. The branch matters: `main` is an older project.
 
    ```bash
-   sudo python3 tools/pes21_import/dump_image.py /path/to/pes_full.bin
+   git clone -b OpeningWhistle https://github.com/zocram4cc/GodotFootball.git
+   cd GodotFootball
+   git submodule update --init
    ```
 
-3. Build. `PES_EXE` is that dump; `GF_DIFF_PYTHON` names a Python with `capstone` (leave it out if `python3` has it). Set `PES_EXE` before the
-   first `cmake` run; later, pass `-DPES_EXE=...`.
+2. Start PES and go to its main menu. Take both of these there, once; the scripts only read the game's memory, which needs root. PES goes on afterwards
+   and is not needed again.
 
    ```bash
-   export PES_EXE=/path/to/pes_full.bin GF_DIFF_PYTHON=/path/to/python
+   sudo python3 tools/pes21_import/dump_image.py /path/to/pes_full.bin                     # the program image
+   sudo python3 tools/pes21_import/take_state.py /path/to/state /path/to/pes_full.bin      # the start state, about 700 MB
+   ```
+
+   What the state holds: [the start state](docs/architecture.md#the-start-state).
+
+3. A Python with `capstone`, for the translator:
+
+   ```bash
+   python3 -m venv /path/to/venv
+   /path/to/venv/bin/pip install capstone
+   ```
+
+4. Build. Set both variables before the first `cmake` run and in every shell you build or play from; `PES_EXE` is the image, not `PES2021.exe`.
+
+   ```bash
+   export PES_EXE=/path/to/pes_full.bin GF_DIFF_PYTHON=/path/to/venv/bin/python
    cmake -S . -B build -G Ninja
    cmake --build build                                                  # tools and the Godot extension
-   CMAKE_BUILD_PARALLEL_LEVEL=5 cmake --build build --target pes_match  # translates about 68,000 functions; about 1 GB in build/pes_layer
-   ```
-
-4. Take a start state, once, while PES is still in its main menu (needs root; PES goes on afterwards). What the directory holds:
-   [the start state](docs/architecture.md#the-start-state).
-
-   ```bash
-   sudo python3 tools/pes21_import/take_state.py /path/to/state /path/to/pes_full.bin
+   CMAKE_BUILD_PARALLEL_LEVEL=4 cmake --build build --target pes_match  # translates about 76,000 functions; interrupted, it goes on where it was
    ```
 
 5. Run it (absolute paths):
