@@ -137,7 +137,7 @@ left with.
 
 ## 10. Ours
 
-`godot/match/hud/pes_match_menu.gd` (pages, keys, mouse), `pes_match_choice.gd` (what there is to choose, the order), `pes_menu_models.gd` (the two men), `src/gdext/pes_menu.*`
+`godot/match/hud/pes_menu_page.gd` (films, keys and mouse of any of PES's pages), `pes_match_menu.gd` (these pages), `pes_match_choice.gd` (what there is to choose, the order), `pes_menu_models.gd` (the two men), `src/gdext/pes_menu.*`
 (films in films), `src/pes/match_lists.*` (the install's lists and texts). Films, pictures, fonts, texts, lists, sounds, cameras and light come from the user's install and
 image when it runs.
 

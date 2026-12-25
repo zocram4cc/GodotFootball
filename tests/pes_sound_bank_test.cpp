@@ -59,13 +59,14 @@ Bytes Acb() {
 // Category 9 at 80 of 100; bus 0 (master) at 0.5, bus 1 at 1 and linked into it.
 Bytes Acf() {
   const auto bits = [](float v) { uint32_t u; std::memcpy(&u, &v, 4); return u; };
-  return Utf({{"CategoryTable", 0xB}, {"CommandTable", 0xB}, {"BusTable", 0xB}, {"BusLinkTable", 0xB}, {"DspSettingTable", 0xB}},
+  return Utf({{"CategoryTable", 0xB}, {"CommandTable", 0xB}, {"BusTable", 0xB}, {"BusLinkTable", 0xB}, {"DspSettingTable", 0xB}, {"CategoryNameTable", 0xB}},
              {{{.data = Utf({{"Id", 4}, {"CommandIndex", 2}}, {{{.number = 9}, {.number = 0}}})},
                {.data = Utf({{"Command", 0xB}}, {{{.data = Bytes{0x00, 87, 2, 0, 80}}}})},
                {.data = Utf({{"Volume", 8}, {"StartBusLinkIndex", 2}, {"NumBusLinks", 2}},
                             {{{.number = bits(0.5f)}, {.number = 0}, {.number = 0}}, {{.number = bits(1.0f)}, {.number = 0}, {.number = 1}}})},
                {.data = Utf({{"SendBusNo", 2}, {"SendLevel", 8}}, {{{.number = 0}, {.number = bits(1.0f)}}})},
-               {.data = Utf({{"StartIndex", 2}, {"NumBuses", 2}}, {{{.number = 0}, {.number = 2}}})}}});
+               {.data = Utf({{"StartIndex", 2}, {"NumBuses", 2}}, {{{.number = 0}, {.number = 2}}})},
+               {.data = Utf({{"Name", 0xA}, {"Index", 2}}, {{{.text = "Crowd"}, {.number = 0}}})}}});
 }
 
 TEST(PesSoundBank, ACueLeadsToItsWaveAfterItsDelay) {
@@ -92,6 +93,9 @@ TEST(PesSoundBank, TheMixerTakesTheCuesVolumeItsCategoryAndItsBus) {
   const auto waves = bank.Cue("KICK", 0);
   ASSERT_EQ(waves.size(), 1u);
   EXPECT_NEAR(mix.Gain(waves[0].route), 0.5f * 0.8f * 0.5f, 1e-6f);
+  EXPECT_FALSE(mix.SetVolume("Choir", 0));
+  EXPECT_TRUE(mix.SetVolume("Crowd", 0.25f));
+  EXPECT_NEAR(mix.Gain(waves[0].route), 0.5f * 0.8f * 0.25f * 0.5f, 1e-6f);
 }
 
 // A timetable like EC_GOAL_*: no wave, two marks after waits, the second with a text.

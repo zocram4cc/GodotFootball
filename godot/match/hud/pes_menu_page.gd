@@ -37,6 +37,8 @@ const SOUND_MOVE := "SE_SYS_CURSOR"
 const SOUND_CONFIRM := "SE_SYS_DECIDE"
 const SOUND_RETURN := "SE_SYS_CANCEL"
 
+const HELP_WIDTH := 1350.0  # the help box without its margins
+const HELP_TEXT_MOVED := Vector2(-7.1, 0)  # cmnHelpBox is stretched from 1142 to 1422, its text's margin of 36 is not
 const SELECTOR_WIDENED := Vector2(257, 0)  # cmnSelector is 400 wide, its place in a row 657
 
 var _lists := PesMatchLists.new()
@@ -45,6 +47,7 @@ var _canvas := Node2D.new()
 var _colours: Array[Color] = []
 var _frames := 0.0
 var _footer: Array[Array] = []  # from, to (stage), what a click there does
+var _aside := false  # another page stands in its place
 
 func _open_films(library: PesLibrary) -> Error:
 	layer = LAYER
@@ -64,6 +67,18 @@ func _open_films(library: PesLibrary) -> Error:
 	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(_canvas)
 	return err
+
+## Out of the way of another page, and back when that is left.
+func step_aside() -> void:
+	_aside = true
+	visible = false
+
+func come_back() -> void:
+	visible = visible or _aside
+	_aside = false
+
+func is_up() -> bool:
+	return visible or _aside
 
 func _process(delta: float) -> void:
 	if not visible:
@@ -122,9 +137,9 @@ func _fill_footer(entries: Array) -> void:
 
 # --- rows
 
-func _add_headline(film: String, text: String) -> void:
+func _add_headline(film: String, text: String, align := CENTRE) -> void:
 	_menu.add_film_in(film, "headline", "", film + "/headline", FOLDER % PARTS, "cmnHeadline", true)
-	_menu.set_text(film + "/headline", "title", text, CENTRE, 1.0, MATCH_BOLD, "", _colours[WHITE])
+	_menu.set_text(film + "/headline", "title", text, align, 1.0, MATCH_BOLD, "", _colours[WHITE])
 
 func _add_plate(film: String, clip: String, plate: String, in_clip := "") -> String:
 	var name := "/".join([film, in_clip, clip])
@@ -169,13 +184,30 @@ func _set_count(film: String, clip: String, at: int, of: int) -> void:
 	_menu.set_text(film, "slash", "/", CENTRE, 1.0, MATCH_BOLD, clip, _colours[WHITE])
 	_menu.set_text(film, "number_all", str(of), LEFT, 1.0, MATCH_BOLD, clip, _colours[WHITE])
 
+# Lines no longer than the help box; always more than one, which PesMenu then draws from the box's top.
+func _broken(text: String) -> String:
+	var lines := PackedStringArray()
+	for paragraph in text.split("\n"):
+		var line := ""
+		for word in paragraph.split(" "):
+			var longer := word if line.is_empty() else line + " " + word
+			if _menu.text_width(longer, PES, 1.0) > HELP_WIDTH:
+				lines.append(line)
+				longer = word
+			line = longer
+		lines.append(line)
+	return "\n".join(lines) + "\n"
+
 # --- keys and mouse
 
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or _aside:
 		return
-	if event is InputEventKey and event.pressed:
-		if _press(event.physical_keycode if event.physical_keycode else event.keycode, event.echo):
+	if event is InputEventKey:
+		var key: Key = event.physical_keycode if event.physical_keycode else event.keycode
+		if event.pressed:
+			_press(key, event.echo)
+		if key < KEY_F1 or key > KEY_F12:  # nothing under the page answers to its keys
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		_point(_stage().affine_inverse() * event.position)

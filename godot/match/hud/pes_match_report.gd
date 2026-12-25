@@ -5,7 +5,7 @@ extends "res://match/hud/pes_menu_page.gd"
 
 signal chosen(what: What)
 
-enum What { GO_ON, GAME_PLAN, CAMERA, SYSTEM, REMATCH, TEAMS, LEAVE }
+enum What { GO_ON, SYSTEM, REMATCH, TEAMS, LEAVE }
 enum Kind { PAUSE, BREAK, RESULT }
 enum Part { RECORD, TIMELINE }
 
@@ -38,17 +38,23 @@ const TEXT_MATCH_ENDS := 0x1A0174
 const TEXT_MINUTE := 0xA0094
 const TEXT_MINUTE_ADDED := 0xA00BD
 const TEXT_OWN_GOAL := 0xA0009
+const PAD_LEFT := "\uE006"  # of the pad's shoulders
+const PAD_RIGHT := "\uE004"
 const GOAL := 0
 const CARD := 1
 
 const TEXT_NEXT := {2: 0xA0115, 4: 0xA0113, 6: 0xA0113, 8: 0xB0124}  # what "go on" is called in a break: the second half, extra time, the shoot-out
-const TEXTS := {What.GAME_PLAN: 0x100025, What.CAMERA: 0xC0087, What.SYSTEM: 0x3A2000D, What.REMATCH: 0xC008B, What.TEAMS: 0x21001A, What.LEAVE: 0x3A20039}
-const ICONS_OF := {What.GO_ON: "proceed", What.GAME_PLAN: "gamePlan", What.CAMERA: "cameraSetting", What.SYSTEM: "generalSetting", What.REMATCH: "replay",
+const TEXTS := {What.SYSTEM: 0x3A2000D, What.REMATCH: 0xC008B, What.TEAMS: 0x21001A, What.LEAVE: 0x3A20039}
+const ICONS_OF := {What.GO_ON: "proceed", What.SYSTEM: "generalSetting", What.REMATCH: "replay",
 		What.TEAMS: "toTeamSelect", What.LEAVE: "toTopmenu"}
-const CHOICES := {Kind.PAUSE: [What.GAME_PLAN, What.CAMERA, What.SYSTEM, What.LEAVE], Kind.BREAK: [What.GAME_PLAN, What.SYSTEM, What.LEAVE, What.GO_ON],
+const CHOICES := {Kind.PAUSE: [What.SYSTEM, What.LEAVE], Kind.BREAK: [What.SYSTEM, What.LEAVE, What.GO_ON],
 		Kind.RESULT: [What.REMATCH, What.TEAMS]}
 const BUTTONS := {true: "pauseMenuSelect3", false: "pauseMenuSelect4"}  # by whether there are three (0x1404E61FB)
 const FIRST_BUTTON := 2  # the film's clip c_button_2 is the first that shows
+# INF: by PES's picture of its pause menu.
+const TITLE_SCALE := 0.88
+const TIME_SCALE := 0.8
+const SCORE_SCALE := 1.9
 const EVENTS_SHOWN := 5  # rows of the course's film
 
 var _match: Object  # PesMatch
@@ -167,20 +173,22 @@ func _show_panel(on: bool) -> void:
 func _fill_info() -> void:
 	var hud: Dictionary = _match.hud()
 	var report: Dictionary = _match.report()
-	_menu.set_text("info", "matchState", _lists.text(_title(hud)), CENTRE, 1.0, PES, "", _colours[WHITE])
-	_menu.set_text("info", "time", "%d:%02d" % [hud["minute"], hud["second"]], CENTRE, 1.0, PES, "", _colours[WHITE])
+	_menu.set_text("info", "matchState", _lists.text(_title(hud)), CENTRE, TITLE_SCALE, MATCH_BOLD, "", _colours[WHITE])
+	_menu.set_text("info", "time", "%d:%02d" % [hud["minute"], hud["second"]], CENTRE, TIME_SCALE, MATCH_BOLD, "", _colours[WHITE])
 	_menu.play("info", "aggregate_off", "agreegate")
 	var shoot_out: Array = report["shoot_out"]
 	_menu.play("info", "pkScore_off" if shoot_out.is_empty() else "pkScore_on", "scoreTime")
 	for side in 2:
 		_menu.set_picture("info", "emblem_" + SIDES[side], CREST % _team.call(side))
 		_menu.set_text("info", "teamName_" + SIDES[side], _team_name.call(_team.call(side)), CENTRE, 1.0, PES, "", _colours[WHITE])
-		_menu.set_text("info", "score_" + SIDES[side], str(hud["sides"][side]["score"]), CENTRE, 1.0, MATCH_BOLD, "", _colours[WHITE])
+		_menu.set_text("info", "score_" + SIDES[side], str(hud["sides"][side]["score"]), CENTRE, SCORE_SCALE, MATCH_BOLD, "", _colours[WHITE])
 		if not shoot_out.is_empty():
 			_menu.set_text("info", "pkScore_" + SIDES[side], str(shoot_out[side]), CENTRE, 1.0, PES, "", _colours[WHITE])
 
 func _fill_part() -> void:
 	_menu.play("info", "LR_on", "listHeader")
+	_menu.set_text("info", "listHeader_L1", PAD_LEFT, CENTRE, 1.0, PES, "listHeader", _colours[WHITE])
+	_menu.set_text("info", "listHeader_R1", PAD_RIGHT, CENTRE, 1.0, PES, "listHeader", _colours[WHITE])
 	_menu.set_text("info", "listHeader", _lists.text(TEXTS_PARTS[_part]), CENTRE, 1.0, PES, "listHeader", _colours[WHITE])
 	if _part == Part.TIMELINE:
 		_fill_timeline()
@@ -281,7 +289,10 @@ func _confirm() -> void:
 		_statistics = false
 		_show_panel(true)
 	else:
-		chosen.emit(CHOICES[_kind][_at])
+		var what: What = CHOICES[_kind][_at]
+		if what == What.SYSTEM:
+			step_aside()
+		chosen.emit(what)
 
 func _return() -> void:
 	if _kind == Kind.PAUSE:
