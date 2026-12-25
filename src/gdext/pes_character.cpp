@@ -345,6 +345,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"fox3DDF_GGX", GGX, GGX_TWO_SIDED},
       {"fox3DDF_GGX_LNM", GGX, GGX_TWO_SIDED},
       {"fox3DDC_Blin", "res://shaders/pes_blin_decal.gdshader"},
+      {"pes3DDC_Adjust_100", "res://shaders/pes_blin_decal.gdshader"},
       {"pes3DDC_Wet", "res://shaders/pes_wet.gdshader"},
       {"pes3DFW_Glass2", "res://shaders/pes_glass.gdshader"},
       {"pes3DFW_Glass3", "res://shaders/pes_glass.gdshader"},

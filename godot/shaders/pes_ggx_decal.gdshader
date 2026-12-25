@@ -27,10 +27,14 @@ uniform sampler2D MetalnessMap_Tex_LIN : hint_default_black, filter_linear_mipma
 const float SPECULAR_AA_MAX = 0.30001;
 
 
+// pes3DDC_Adjust_*: the share of the colour in the mix (cb4[1].x; pes3ddc_adjust_111.ps). NormalBlendRate and SpeRgmBlendRate, the shares of
+// the normal and the gloss, would need PES's G-buffer: here all three go by the colour's.
+uniform vec4 AlbedoBlendRate = vec4(1.0);
+
 void fragment() {
 	vec4 base = texture(Base_Tex_SRGB, UV);
 	ALBEDO = srgb_to_linear(base.rgb);
-	ALPHA = base.a;  // decal weight: GB0.a = GB2.w = base.a (asm 34, 81-82)
+	ALPHA = base.a * AlbedoBlendRate.x;  // decal weight: GB0.a = GB2.w = base.a (asm 34, 81-82)
 
 	vec3 n = vec3(0.0, 0.0, 1.0);
 	if (has_NormalMap_Tex_NRM) {
