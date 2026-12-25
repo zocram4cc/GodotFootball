@@ -16,7 +16,7 @@ The questions come in this order. **Nowhere is there a draw whether he shoots:**
 | question | answer |
 |---|---|
 | Must he not? | no shot if the ball comes badly to him (from behind, or still more than 20 m from the goal), or if his plan still has a target he can reach, unless he is within 16 m |
-| Does he shoot whatever is in the way? | yes within 11 m; with a ball for the head within 12 m; within 20 m and 40 degrees if the goalkeeper is up and ready (INF); at the end of the plan "one touch at the goal" |
+| Does he shoot whatever is in the way? | yes within 11 m; with a ball for the head within 12 m; within 20 m and 40 degrees **if the goalkeeper is on the ground or busy** (diving, catching, punching, kicking); at the end of the plan "one touch at the goal" |
 | Is he looking for the middle shot? | that plan ([carrier_plan](../carrier_plan/README.md)) shoots as soon as he sees part of the goal and is turned to it; a weak foot of 3 or more doubles how far he may be turned |
 | In front, **close** (18 m, more for a good finisher) | if he is turned to the goal and half the way to where he aims is free. Free and farther out than 11 m he goes nearer first, when the way is open |
 | In front, **in range** (24 m) | two thirds of the way free. **Before the box only with Knuckle Shot, Dropping Shot, Rising Shot or as Long Ranger** |
