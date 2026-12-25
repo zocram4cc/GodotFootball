@@ -51,5 +51,7 @@ looks at, where he runs).
 running match's memory: 0 of 133,067 to 161,416 calls differ for each of the 14 questions (may it start, is it over), 0 of 35,088 for the choice, and
 each plan but "behind the line" was chosen in it at least 256 times. Every line here ran. Four stretches of play, 9,000 frames with two goals, are the
 same with PES's functions and with ours, byte for byte.
+What PES's function changes was compared over the whole memory of the match too (every 2nd to 997th call, 0.2 to 2.4 GB): the same bytes as with ours, and
+nothing outside his plans.
 
 Evidence: [pes-re-carrier-ai](../../../docs/re/pes-re-carrier-ai.md), section 4.4; [pes-re-com-styles](../../../docs/re/pes-re-com-styles.md).

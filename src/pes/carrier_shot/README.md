@@ -47,5 +47,7 @@ PES compares some plain distances with squared ones, surely by mistake; that is 
 `pes_match_check` ([developing](../../../docs/developing.md)) with a development harness (not in the repository) that puts random situations into a
 running match's memory: 0 of 155,918 calls differ, about a third of them shots of all five kinds, and every line here ran. Four stretches of play, 9,000
 frames with two goals, are the same with PES's function and with ours, byte for byte.
+On 199 of them the whole memory of the match was compared too (0.2 to 2 GB): the same bytes change, but for a cell PES's sort takes from the heap and
+gives back.
 
 Evidence: [pes-re-carrier-ai](../../../docs/re/pes-re-carrier-ai.md), section 4.

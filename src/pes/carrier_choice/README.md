@@ -35,5 +35,6 @@ What makes the list: finding the mates, how open each is, the crosses, the clear
 `pes_match_check` ([developing](../../../docs/developing.md)) with a development harness (not in the repository) that puts random situations into a
 running match's memory: 0 of 372,930 calls differ, and every line here ran. Four stretches of play, 9,000 frames with two goals, are the same with PES's
 function and with ours, byte for byte.
+On 169 of them the whole memory of the match was compared too (0.2 to 2.4 GB): neither changes any of it.
 
 Evidence: [pes-re-carrier-ai](../../../docs/re/pes-re-carrier-ai.md), section 3.
