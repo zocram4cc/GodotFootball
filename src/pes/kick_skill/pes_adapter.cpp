@@ -75,4 +75,4 @@ void AnswerSkill(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS_FLOAT(14071D770, AnswerSkill)
+PES_REPLACE_ANSWERS_A_FLOAT(14071D770, AnswerSkill)
