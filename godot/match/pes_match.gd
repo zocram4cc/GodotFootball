@@ -685,7 +685,7 @@ func _build_players() -> void:
 func _dress(i: int) -> Array:
 	if i >= PLAYERS:
 		return [pes_match.man_id(i), pes_match.official_kit()]
-	return [pes_match.man_id(i), pes_match.man_kit(i), pes_match.man_number(i)]
+	return [pes_match.man_id(i), pes_match.man_kit(i), pes_match.man_number(i), pes_match.man_captain(i)]
 
 # Every man PES names stands as he is: what the curtain waits for.
 func _men_stand() -> bool:
@@ -726,15 +726,16 @@ func _build_player(i: int) -> Node3D:
 	var number := pes_match.man_number(i)
 	var print_name := pes_match.man_name(i)
 	var keeper := pes_match.man_keeper(i)
+	var captain := pes_match.man_captain(i)
 	library.set_appearance(pes_match.man_look(i))
-	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper)
+	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper, -1, captain)
 	if body == null:
 		# ponytail: no face pack, neither his own nor the one his record names: PES makes this face from his edit data (Montage), which has
 		# no builder yet (docs/ports/pes-port-ManDetails.md 3); one of PES's own players' stands in for it.
 		if _own_faces.is_empty():
 			_own_faces = _faces("").filter(func(id: int) -> bool: return id < FIRST_PACK_FACE)
 		if not _own_faces.is_empty():
-			body = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper, _own_faces[id % _own_faces.size()])
+			body = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper, _own_faces[id % _own_faces.size()], captain)
 	return body
 
 func _exit_tree() -> void:

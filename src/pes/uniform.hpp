@@ -121,6 +121,7 @@ struct PlayerLook {
   int bootsId = 0;  // boots/k%04d, 0 = look the player up in BootsList.bin
   int skin = 1;     // 1..6, arm_N_bsm / thigh_N_bsm
   bool official = false;  // UniformUnit +0xB8 is 1 or 2: referee_collar_%03d, no shirt part (FUN_141a89120)
+  bool captain = false;   // UniformUnit +0xD4, the match's and not his record's: the sleeve with the armband (0x141A85A00)
 };
 
 // An official's appearance, as PES's three live UniformUnits hold it: long sleeves, short socks, shirt in, and his number plus 9900
