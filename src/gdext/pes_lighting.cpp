@@ -9,6 +9,8 @@
 #include <cmath>
 #include <cstring>
 #include <numbers>
+#include <thread>
+#include <vector>
 
 #include <godot_cpp/classes/compositor.hpp>
 #include <godot_cpp/classes/cubemap.hpp>
@@ -30,6 +32,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include "pes/lighting.hpp"
+#include "pes/sky_tables.hpp"
 #include "pes/rpd.hpp"
 
 namespace godot {
@@ -95,6 +98,33 @@ PackedFloat32Array PostParams(const pes::ExposureSettings& s, const pes::PluginS
   p[8] = 1.0f;
   p[9] = 1.0f;
   return p;
+}
+
+// The table Sky_Draw looks the sky up in: both weathers' sets mixed by the cloudiness (PES mixes
+// the two look-ups, which is the same), the unused one not built.
+Ref<ImageTexture> SkyTableTexture(const pes::Atmosphere& a) {
+  auto colour = [](const pes::Vec3& v) { return pes::SkyColour{float(v.x), float(v.y), float(v.z)}; };
+  const float cloudiness = float(a.cloudiness);
+  const unsigned threads = std::max(1u, std::thread::hardware_concurrency());
+  std::vector<float> table;
+  if (cloudiness < 1) {
+    table = pes::BuildSkyTable({colour(a.rayleighScattering), float(a.rayleighHeightScale), colour(a.mieScattering),
+                                float(a.mieHeightScale / 1000.0), float(a.mieAnisotropy), float(a.mieAbsorptionRate)},
+                               a.multiScatteringOrder, threads);
+  }
+  if (cloudiness > 0) {
+    const std::vector<float> cloudy = pes::BuildSkyTable(
+        {colour(a.rayleighScatteringOfCloudySky), pes::CLOUDY_HEIGHT_RAYLEIGH, colour(a.mieScatteringOfCloudySky),
+         pes::CLOUDY_HEIGHT_MIE, float(a.mieAnisotropyOfCloudySky), float(a.mieAbsorptionRate)},
+        a.multiScatteringOrder, threads);
+    if (table.empty()) table = cloudy;
+    for (size_t i = 0; i < table.size(); i++) table[i] += (cloudy[i] - table[i]) * cloudiness;
+  }
+  PackedByteArray data;
+  data.resize(int64_t(table.size() * sizeof(float)));
+  std::memcpy(data.ptrw(), table.data(), table.size() * sizeof(float));
+  return ImageTexture::create_from_image(
+      Image::create_from_data(pes::SKY_WIDTH, pes::SKY_HEIGHT, false, Image::FORMAT_RGBAF, data));
 }
 
 }  // namespace
@@ -316,7 +346,9 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
       skyMat->set_shader_parameter("beta_rayleigh_cloudy",
                                    Vector3(a.rayleighScatteringOfCloudySky.x, a.rayleighScatteringOfCloudySky.y, a.rayleighScatteringOfCloudySky.z));
       skyMat->set_shader_parameter("beta_mie_cloudy", Vector3(a.mieScatteringOfCloudySky.x, a.mieScatteringOfCloudySky.y, a.mieScatteringOfCloudySky.z));
-      skyMat->set_shader_parameter("mie_g_cloudy", float(a.mieAnisotropyOfCloudySky));
+      skyMat->set_shader_parameter("height_rayleigh_cloudy", pes::CLOUDY_HEIGHT_RAYLEIGH);
+      skyMat->set_shader_parameter("height_mie_cloudy", pes::CLOUDY_HEIGHT_MIE);
+      skyMat->set_shader_parameter("sky_table", SkyTableTexture(a));
       // The sky's sun and moon/airglow intensities are lux·π·skyColorSunScale (sun-radiance §1.6: the live
       // moon slot reads 0.6283 = moonLux·π·0.2); the span's skyLightSunScale is not in them.
       const pes::SkyIntensities radiance = pes::SkyRadianceScales(s, a, pes::SunToDirection(a, useHour, useMinute));
