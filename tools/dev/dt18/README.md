@@ -1,6 +1,10 @@
 # How the dt18 atlas is made
 
-`docs/atlas` is generated. The text is in `notes/<object>.md` and `readme_head.md`; `page.py` and `work.py` add the places in the file and the readers.
+The pages of [docs/atlas](../../../docs/atlas/README.md) are generated. Their text is in `notes/<object>.md`; `page.py` and `work.py` add the places in the
+file and the readers.
+
+The atlas's own [README](../../../docs/atlas/README.md) has since been written by hand for readers. `work.py readme()` would overwrite it with what it makes
+from the `readme_head.md` of the maker's work folder.
 
 | tool | for |
 |---|---|
