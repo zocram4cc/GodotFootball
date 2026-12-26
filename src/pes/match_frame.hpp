@@ -45,6 +45,8 @@ struct MatchReport {
   MatchEvent event[kMatchEvents];  // as they came
 };
 
+inline constexpr int kPrintNameBytes = 64;   // PES keeps 61
+
 // What PES's in-match HUD shows (docs/ports/pes-port-MatchHud.md): its own record, read after each frame. Times are in 1/60 s of play.
 struct MatchHud {
   uint32_t licence = 0;  // whose scoreboard: 0 PES's own, 1 UCL, 2 England, 3 France, 4 Italy, 5 Spain, 6 Brazil, 7 and 8 EURO
@@ -61,17 +63,20 @@ struct MatchHud {
   uint8_t attack_level[2] = {}, tactics[2] = {};  // 0 to 4; a bit for each of the four tactics that is on, in the order up, down, left, right
   uint8_t stamina[2] = {}, stamina_colour[2][4] = {};  // the man in control's, in percent; r g b a
   uint8_t tag_shown[2] = {};          // his name over his head
-  float tag_place[2][2] = {};         // its middle, in PES's picture of 1280 x 720
+  float tag_place[2][2] = {};         // its middle, on PES's stage of 1920 x 1080
   int32_t plate_number[2] = {};       // the man in control on each side: his shirt number, -1 for none
   float radar_colour[2][4] = {};
-  char plate_name[2][48] = {};        // UTF-8
+  char plate_name[2][kPrintNameBytes] = {};  // UTF-8, with PES's colour tags
+  // PES's triangles over the men in control (model2D::ModelCursor), those that are up: its middle on the stage, r g b a.
+  uint32_t markers = 0;
+  float marker_place[2][2] = {};
+  uint8_t marker_colour[2][4] = {};
   char team_name[2][16] = {};         // the scoreboard's short names
 };
 
 // How PES dresses the men (docs/ports/pes-port-MatchPeople.md).
 inline constexpr int kUniformSlots = 4;      // home, home keeper, away, away keeper
 inline constexpr int kLookBytes = 72;        // PES's appearance record (pes::AppearanceRecord)
-inline constexpr int kPrintNameBytes = 64;   // PES keeps 61
 struct MatchPeople {
   uint32_t kit[kUniformSlots] = {};          // PES's kit ids: team << 14 | keeper << 7 | index
   char official_kit[128] = {};               // the officials' kit config, a VFS path

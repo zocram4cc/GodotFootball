@@ -68,6 +68,9 @@ class PesMatch : public RefCounted {
   Dictionary hud() const;  // what PES's HUD shows after this frame (pes::MatchHud), the clock as its scoreboard's time
   // Where the name over the man in control stands, as parts of the picture; side 0 home, 1 away. Only when hud() says it is shown.
   Vector2 tag_place(int side, double alpha) const;
+  // PES's triangles over the men in control: one a colour; its middle on the 1920 x 1080 stage.
+  Vector2 marker_place(int marker, double alpha) const;
+  PackedColorArray marker_colours() const;
   Array popups() const;    // pes::MatchPopups: a dictionary for each screen that is up
   // An order of a side's coach (apps/pes_match_coach.hpp says which there are), for the next frame the program runs: some frames after the shown one.
   void order(const String& text);

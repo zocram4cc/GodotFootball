@@ -82,6 +82,8 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("ball_known"), &PesMatch::ball_known);
   ClassDB::bind_method(D_METHOD("hud"), &PesMatch::hud);
   ClassDB::bind_method(D_METHOD("tag_place", "side", "alpha"), &PesMatch::tag_place);
+  ClassDB::bind_method(D_METHOD("marker_place", "marker", "alpha"), &PesMatch::marker_place);
+  ClassDB::bind_method(D_METHOD("marker_colours"), &PesMatch::marker_colours);
   ClassDB::bind_method(D_METHOD("popups"), &PesMatch::popups);
   ClassDB::bind_method(D_METHOD("order", "text"), &PesMatch::order);
   ClassDB::bind_method(D_METHOD("frame_waits"), &PesMatch::frame_waits);
@@ -480,10 +482,25 @@ void PesMatch::shape_net(const Ref<ArrayMesh>& mesh, int net, double alpha) {
 
 bool PesMatch::ball_known() const { return Q(now_.ball_rotation).length_squared() > 0; }
 
+Vector2 PesMatch::marker_place(int marker, double alpha) const {
+  const pes::MatchHud &a = before_.hud, &b = now_.hud;
+  if (marker < 0 || marker >= int(b.markers)) return Vector2();
+  const Vector2 to(b.marker_place[marker][0], b.marker_place[marker][1]);
+  if (marker >= int(a.markers) || !now_.camera.moved) return to;
+  return Vector2(a.marker_place[marker][0], a.marker_place[marker][1]).lerp(to, real_t(alpha));
+}
+PackedColorArray PesMatch::marker_colours() const {
+  PackedColorArray colours;
+  for (uint32_t i = 0; i < now_.hud.markers; ++i) {
+    const uint8_t* c = now_.hud.marker_colour[i];
+    colours.push_back(Color(c[0] / 255.0f, c[1] / 255.0f, c[2] / 255.0f, c[3] / 255.0f));
+  }
+  return colours;
+}
 Vector2 PesMatch::tag_place(int side, double alpha) const {
   if (side < 0 || side > 1) return Vector2();
   const pes::MatchHud &a = before_.hud, &b = now_.hud;
-  static const Vector2 PICTURE(1280, 720);  // the size PES computes screen places for
+  static const Vector2 PICTURE(1920, 1080);  // PES's stage, which the places are given on
   const Vector2 to = Vector2(b.tag_place[side][0], b.tag_place[side][1]) / PICTURE;
   if (!a.tag_shown[side] || !now_.camera.moved || a.plate_number[side] != b.plate_number[side]) return to;
   return (Vector2(a.tag_place[side][0], a.tag_place[side][1]) / PICTURE).lerp(to, real_t(alpha));

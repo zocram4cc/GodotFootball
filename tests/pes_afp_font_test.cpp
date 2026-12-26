@@ -21,3 +21,11 @@ TEST(PesFont, AColourTagColoursWhatFollows) {
   EXPECT_EQ(pes::afp::Plain("\x11" "cfc94zzFFa"), "\x11" "cfc94zzFFa");
   EXPECT_EQ(pes::afp::Plain(""), "");
 }
+
+// A long name is narrowed into PES's room for it, never cut; a short one keeps its own width.
+TEST(PesFont, ALongNameOverAManIsNarrowedIntoItsRoom) {
+  EXPECT_EQ(pes::afp::NameTagRoom(90), 90);
+  EXPECT_EQ(pes::afp::NameTagRoom(180), 162);  // over the narrow node, under the texture's 256 pixels
+  EXPECT_EQ(pes::afp::NameTagRoom(250), 250);  // the wide node
+  EXPECT_EQ(pes::afp::NameTagRoom(900), 324);
+}
