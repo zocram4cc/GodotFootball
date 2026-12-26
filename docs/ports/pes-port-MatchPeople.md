@@ -126,7 +126,9 @@ After PES's lamp strength, sky light and scene exposure came in (`main`, bbb616d
 In the wet PES adds 30 to 80 of nearly white light to the paint and none to the grass beside it. So the blend state of the decal is not the cause (killed), nor its colour.
 Killed too: the reflection probe over the pitch. Its box stands on the pitch in the rain rig alone (in the dry one it hangs at 30 to 47 m), which fits, but by night it holds
 only 30 to 45 cd/m² over the paint, less than what is missing. No texture is exchanged for rain (names in memory compared).
-Left to try: the lamps on paint made smoother by the puddle decal's G-buffer mix (its mask over the circle; our puddle assumes grass under it, `GRASS_ROUGHNESS`).
+Killed as well: the puddle layer. It lies over the whole pitch and writes material type 1, but its mask is 0 everywhere within 40 m of the middle.
+Seen, not explained: the added light is strongest where the shown picture comes near white (the exposure stops at 2^-8 in the wet night), so the step from light to picture
+(bloom, the display mapping) is the next place to look.
 
 ## 8. PES's reflection probes (C unless said)
 
