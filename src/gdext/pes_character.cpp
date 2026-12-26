@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <set>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -67,7 +68,6 @@ constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
 constexpr const char* COPY_TECHNIQUE = "fox3DDF_Blin_Fuzzblock";
 constexpr const char* LINEAR_BASE_ROLE = "Base_Tex_LIN";  // the *_Constant_NDR techniques: not decoded
 constexpr const char* KIT_PLACEHOLDER = "dummy_kit";      // a whole body's Suit (boots pack) wears the team's kit atlas
-constexpr const char* PRESET_PARAM = "MatParamIndex_0";
 constexpr const char* CONSTANT_SHADER = "res://shaders/pes_constant.gdshader";
 constexpr const char* CONSTANT_BLEND_SHADER = "res://shaders/pes_constant_blend.gdshader";
 // The cloth presets PES writes over the fmdl's (0x141A87F50) for a kit whose fabric number is 0.
@@ -106,6 +106,13 @@ struct CachedTexture {
   bool hasAlpha = false;
   int maxAlpha = 0;
 };
+
+// A mesh whose technique has no shader of ours is drawn as Godot's standard material: said once per technique, not silently.
+void WarnOfStandIn(const std::string& technique) {
+  static std::set<std::string> said;
+  if (said.insert(technique).second)
+    UtilityFunctions::push_warning("PES technique without a shader, drawn as Blin: ", ToGd(technique));
+}
 
 // FaceOnly: a face pack alone, cleaned with GF's 4cc pack rules (hiders,
 // effect textures, grey kit slot). Player: the parts PES selects, drawn as PES
@@ -285,6 +292,7 @@ Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot, u
     if (wholeBody_ && role == BASE_ROLE && ti >= 0 && ti < int(m.textures.size()) && Lower(TextureStem(m.textures[ti].filename)) == KIT_PLACEHOLDER)
       skin = kitAtlasPath_;
   if (Ref<Material> pes = MakeTechniqueMaterial(m, fm, skin, alphaFlags); pes.is_valid()) return pes;
+  if (!eyeShade) WarnOfStandIn(fm.technique);
   if (!skin.empty())
     if (const CachedTexture* tex = LoadTexturePath(skin)) mat->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, tex->gpu);
   for (const auto& [role, texIndex] : fm.textures) {
@@ -362,7 +370,6 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {FACE_TECHNIQUE, SKIN, SKIN_TWO_SIDED},
       {"fox3DDF_Blin", BLIN, BLIN_TWO_SIDED},
       {"fox3DDF_Blin_Fuzzblock", BLIN, BLIN_TWO_SIDED},  // fox3ddf_blin, a hair further away: IsHiddenCopy
-      // ponytail: its fine second normal map (SubNormalMap, URepeat_UV) is not drawn.
       {"fox3DDF_Blin_MicroRoughness_SubNorm_LNM", BLIN, BLIN_TWO_SIDED},
       {"fox3DDF_Blin_Translucent", BLIN, BLIN_TWO_SIDED},
       {"pes3DDF_Boots", BLIN, BLIN_TWO_SIDED},
@@ -381,6 +388,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"pes3DDC_Wet", "res://shaders/pes_wet.gdshader"},
       {"pes3DFW_Glass2", "res://shaders/pes_glass.gdshader"},
       {"pes3DFW_Glass3", "res://shaders/pes_glass.gdshader"},
+      {"fox3DFW_Glass_LNM", "res://shaders/pes_glass_cube.gdshader"},
       {"pes3DDF_Eye", "res://shaders/pes_eye.gdshader"},
       {"pes3DDF_Hair2", HAIR_SHADER},
       {"pes3DDF_Hair2_NrmUV", HAIR_SHADER},
@@ -388,6 +396,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"fox3DFW_ConstantSRGB_NDR", CONSTANT_BLEND_SHADER},
       {"fox3DFW_ConstantSRGB_NDR_Solid", CONSTANT_BLEND_SHADER},
       {"fox3DFW_ConstantSRGB_Plain", CONSTANT_BLEND_SHADER},  // the texture and nothing else, past the exposure like _NDR
+      {"pes3DFW_Constant_Color_NDR", CONSTANT_BLEND_SHADER},
       {"fox3DFW_ConstantSRGB", GLOW},
       {"fox3DFW_ConstantSRGB_UVScroll", GLOW},
       {"fox3DFW_Constant", GLOW},
@@ -405,8 +414,9 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
   mat->set_shader_parameter("is_face", fm.technique == FACE_TECHNIQUE);
   mat->set_shader_parameter("raw_roughness", fm.technique.starts_with(BOOTS_TECHNIQUE));
   for (const auto& [name, v] : fm.params) mat->set_shader_parameter(ToGd(name), Vector4(v.x, v.y, v.z, v.w));
-  for (const auto& [name, v] : fm.params)
-    if (name == PRESET_PARAM) SetMaterialPreset(vfs_, mat.ptr(), int(v.x));
+  SetMaterialPresets(vfs_, mat.ptr(), fm);
+  mat->set_shader_parameter("self_colored", fm.technique == "pes3DFW_Constant_Color_NDR");
+  mat->set_shader_parameter("micro_roughness", fm.technique.find("MicroRoughness") != std::string::npos);
   for (const auto& [role, ti] : fm.textures) {
     if (ti < 0 || ti >= int(m.textures.size())) continue;
     const bool base = role == BASE_ROLE || role == LINEAR_BASE_ROLE;

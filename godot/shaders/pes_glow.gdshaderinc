@@ -11,8 +11,12 @@ uniform bool two_sided = false;  // the mesh's flag (pes::FmdlMesh::TWO_SIDED)
 uniform vec4 UV0_Speed_U = vec4(0.0);  // the _UVScroll techniques: pictures a second
 uniform vec4 UV0_Speed_V = vec4(0.0);
 uniform vec4 Offset = vec4(0.0);
+// pes3DFW_ConstantSRGB_UvMatrix (pes3dfw_constant_srgb_uvmat.vs): u and v are each a row (x, y, w) of (u, v, 1).
+uniform vec4 UvMatrix_0 = vec4(1.0, 0.0, 0.0, 0.0);
+uniform vec4 UvMatrix_1 = vec4(0.0, 1.0, 0.0, 0.0);
 
 void vertex() {
+	UV = vec2(dot(UvMatrix_0.xyw, vec3(UV, 1.0)), dot(UvMatrix_1.xyw, vec3(UV, 1.0)));
 	UV += (Offset.x + TIME) * vec2(UV0_Speed_U.x, UV0_Speed_V.x);
 }
 
