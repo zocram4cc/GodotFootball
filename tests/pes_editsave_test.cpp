@@ -709,6 +709,27 @@ TEST(EditFaceInstall, RecordsNameHairTheInstallShips) {
   EXPECT_EQ(face->parts, "af_sb1");
   EXPECT_TRUE(pack(face->hair));
 
+  // The layers on the skin: eyebrow 3 Thin, beard 11, lids 6 and 2 of skin colour 3, all of which the install ships.
+  pes::AppearanceRecord layered = EditRecord((3u << 8) | (11u << 19) | (5u << 27), color, 1 | (2u << 14) | (3u << 22) | (18u << 8), 1 | (1 << 3),
+                                             (1u << 25) | (2u << 28));
+  const uint32_t lids = 1u | (0u << 16), browHigh = 2u << 30;  // (0 x 3 + 2) x 3 + 2 = 8
+  uint32_t kind;
+  std::memcpy(&kind, &layered[0xC + 0x2C], sizeof kind);
+  kind |= browHigh;
+  std::memcpy(&layered[0xC + 0x2C], &kind, sizeof kind);
+  std::memcpy(&layered[0xC + 0x24], &lids, sizeof lids);
+  face = pes::DecodeEditFace(layered, *names);
+  ASSERT_TRUE(face);
+  EXPECT_EQ(face->brow, "Eyebrow003Thin");
+  EXPECT_EQ(face->beard, "Beard11");
+  EXPECT_EQ(face->upperLid, "EyelidU06C3");
+  EXPECT_EQ(face->lowerLid, "EyelidL02C3");
+  EXPECT_NEAR(face->browColor[3], 1.0f, 1e-6f);
+  const std::string montage = "Asset/model/character/face/montage/";
+  for (const std::string& file : {"eyebrow/#windx11/" + face->brow, "beard/#windx11/" + face->beard, "eyelid/#windx11/" + face->upperLid,
+                                  "eyelid/#windx11/" + face->lowerLid})
+    EXPECT_TRUE(vfs.Exists(montage + file + ".ftex")) << file;
+
   // No face set: PES names nothing.
   EXPECT_FALSE(pes::DecodeEditFace(EditRecord(1u << 8, color, 1, 1, 0), *names));
 }

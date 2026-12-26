@@ -25,9 +25,14 @@ struct EditFace {
   std::string partsMaps;  // the strands' normal, gloss and translucency beside it
   std::array<float, 3> hairColor{};  // as stored in the record, 0..1
   int skinPicture = 100;             // FaceSKIN<n>Montage: skin colour x 100 + skin type
+  // What PES lays on that picture, file stems under face/montage/: eyebrow/, beard/, eyelid/ (upper, lower).
+  std::string brow, beard, upperLid, lowerLid;
+  std::array<float, 4> browColor{};  // alpha: how thick it lies
+  std::array<float, 3> beardColor{};
 };
 
-// 0x141ADA5F0 (the names; the builder's arguments are the record's body, at +0x0C) and 0x141AD90D0 (the skin picture's number).
+// 0x141ADA5F0 (the names; the builder's arguments are the record's body, at +0x0C), 0x141AD90D0 (the skin picture's number) and
+// 0x141AD7DB0 (the layers on it).
 // nullopt where PES's function names no hairstyle: a field it needs is 0.
 std::optional<EditFace> DecodeEditFace(const AppearanceRecord& record, const HairNames& names);
 
