@@ -55,6 +55,7 @@ const TEXT_NEXT := {2: 0xA0115, 4: 0xA0113, 6: 0xA0113, 8: 0xB0124}  # what "go 
 const TEXT_HIGHLIGHTS := 0xB0016
 const TEXT_NEXT_HIGHLIGHT := 0x1B0000
 const PAD_MENU := "\uE008"  # the pad's "≡"
+const SONG_TICKS := 31 + 145  # the bar's way in (its film's frames), then 2,416 ms at 60 a second
 const TEXTS := {What.GAME_PLAN: 0x100025, What.SYSTEM: 0x3A2000D, What.REMATCH: 0xC008B, What.TEAMS: 0x21001A, What.LEAVE: 0x3A20039, What.RECORDS: 0xA0040,
 		What.HIGHLIGHTS: TEXT_HIGHLIGHTS}
 const ICONS_OF := {What.GO_ON: "proceed", What.GAME_PLAN: "gamePlan", What.SYSTEM: "generalSetting", What.REMATCH: "proceed",
@@ -85,6 +86,7 @@ var _first_event := 0
 var _first_rating := 0
 var _licence := ""
 var _watching := false  # PES's highlights play under the foot
+var _song_ticks := 0    # until PES's bar with the song's name leaves
 
 ## of: PesMatch. team: the number of a side's team; team_name: its name.
 func setup(library: PesLibrary, of: Object, team: Callable, team_name: Callable) -> Error:
@@ -106,7 +108,25 @@ func setup(library: PesLibrary, of: Object, team: Callable, team_name: Callable)
 	for film: String in [BUTTONS[3], BUTTONS[4]]:
 		_menu.add_film(film, FOLDER % PANEL, film)
 	_menu.add_film("footer", FOLDER % COMPOSITE, "cmnFooter")
+	_menu.add_film("bgm", FOLDER % "system/cmnPartsHud", "cmnBgmBar")
+	_menu.show_film("bgm", false)
 	return OK
+
+## PES names the song that begins under its highlights: the bar flies in, stays 2,416 ms and leaves (0x140E7E9D0).
+func show_song(title: String, artist: String) -> void:
+	if not _watching:
+		return
+	_menu.show_film("bgm", true)
+	_menu.play("bgm", "bgmBar_frameIn")
+	_menu.set_text("bgm", "title", title, LEFT, 1.0, PES, "title", _colours[WHITE])
+	_menu.set_text("bgm", "artist", artist, RIGHT, 1.0, PES, "artist", _colours[WHITE])
+	_song_ticks = SONG_TICKS
+
+func _tick() -> void:
+	if _song_ticks > 0:
+		_song_ticks -= 1
+		if _song_ticks == 0:
+			_menu.play("bgm", "bgmBar_frameOut")
 
 ## statistics: the full picture first, as after a period; PES comes back to the panel from its highlights.
 func open(kind: Kind, statistics := true) -> void:
@@ -117,6 +137,8 @@ func open(kind: Kind, statistics := true) -> void:
 	_first_event = 0
 	_first_rating = 0
 	_watching = false
+	_song_ticks = 0
+	_menu.show_film("bgm", false)
 	_statistics = statistics and kind != Kind.PAUSE and _open_statistics()
 	_show_panel(not _statistics)
 	_menu.play("footer", "frameInProceed")

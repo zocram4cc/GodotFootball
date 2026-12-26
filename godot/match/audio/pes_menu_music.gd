@@ -1,19 +1,22 @@
 extends Node
-## The songs behind PES's menus: the cues of its playlist "Menu", one after the other from any of them on, with the playlist's pause between.
-## INF: that PES keeps the order; its list says nothing of chance.
+## The songs behind PES's menus and under its highlights: the cues of a list of its playlist ("Menu", "Highlight"), one after the other from any
+## of them on, with the playlist's pause between; a list with OffsetStart begins each song at its Offset.
+## INF: that PES keeps the order; its lists say nothing of chance.
+
+signal song(title: String, artist: String)  # one begins
 
 const BANK := "BGM_P2P"
-const LIST := "Menu"
 
+var list := "Menu"  # before setup
 var _audio: PesAudio
-var _songs: Array[Dictionary] = []  # {"cue", "pause_s"}
+var _songs: Array[Dictionary] = []  # {"cue", "pause_s", "from_s", "title", "artist"}
 var _at := 0
 var _players: Array[AudioStreamPlayer] = []
 var _pause := Timer.new()
 
 func setup(audio: PesAudio) -> void:
 	_audio = audio
-	_songs = _read_list(_audio.menu_playlist())
+	_songs = read_list(_audio.menu_playlist(), list)
 	if not _songs.is_empty():
 		_at = randi() % _songs.size()
 	_pause.one_shot = true
@@ -47,7 +50,8 @@ func _start() -> void:
 	_set_volumes(sound["volumes"])
 	_players[0].finished.connect(_go_on)
 	for player in _players:
-		player.play()
+		player.play(_songs[_at]["from_s"])
+	song.emit(_songs[_at]["title"], _songs[_at]["artist"])
 
 func _go_on() -> void:
 	var pause_s: float = _songs[_at]["pause_s"]
@@ -64,22 +68,30 @@ func _set_volumes(volumes: PackedFloat32Array) -> void:
 	for i in _players.size():
 		_players[i].volume_db = linear_to_db(volumes[i])
 
-static func _read_list(xml: PackedByteArray) -> Array[Dictionary]:
+static func read_list(xml: PackedByteArray, wanted: String) -> Array[Dictionary]:
 	var songs := {}  # by Id
 	var order: Array[Dictionary] = []
 	var parser := XMLParser.new()
 	if xml.is_empty() or parser.open_buffer(xml) != OK:
 		return order
-	var list := ""
+	var in_list := ""
+	var from_offset := false
 	while parser.read() == OK:
 		if parser.get_node_type() != XMLParser.NODE_ELEMENT:
 			continue
 		if parser.get_node_name() == "List":
-			list = parser.get_named_attribute_value_safe("ListName")
+			in_list = parser.get_named_attribute_value_safe("ListName")
+			from_offset = parser.get_named_attribute_value_safe("OffsetStart") == "1"
 		elif parser.get_node_name() == "Label":
 			var id := parser.get_named_attribute_value_safe("Id")
 			if parser.has_attribute("CueName"):
-				songs[id] = {"cue": parser.get_named_attribute_value("CueName"), "pause_s": parser.get_named_attribute_value_safe("FadeoutWaitTime").to_int() / 1000.0}
-			elif list == LIST and songs.has(id):
-				order.append(songs[id])
+				songs[id] = {"cue": parser.get_named_attribute_value("CueName"),
+						"pause_s": parser.get_named_attribute_value_safe("FadeoutWaitTime").to_int() / 1000.0,
+						"offset_s": parser.get_named_attribute_value_safe("Offset").to_int() / 1000.0,
+						"title": parser.get_named_attribute_value_safe("Title").strip_edges(),
+						"artist": parser.get_named_attribute_value_safe("Artist").strip_edges()}
+			elif in_list == wanted and songs.has(id):
+				var one: Dictionary = songs[id].duplicate()
+				one["from_s"] = one["offset_s"] if from_offset else 0.0
+				order.append(one)
 	return order

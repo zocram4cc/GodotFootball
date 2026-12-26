@@ -182,6 +182,7 @@ func _add_pages() -> void:
 	if _report.setup(library, pes_match, _team, _name_of_team) != OK:
 		push_error("PES's pages over a match did not load")
 	_report.sounded.connect(_sound.menu_sound)
+	_sound.highlights.song.connect(_report.show_song)
 	_report.chosen.connect(_leave_report)
 	_settings.left.connect(_report.come_back)
 	_plan.left.connect(_report.come_back)
@@ -308,10 +309,12 @@ func _leave_report(what: int) -> void:
 			_run_match(true)
 			pes_match.order("highlights")
 			_report.watch_highlights()
+			_sound.highlights.play(true)
 		_report.What.NEXT_HIGHLIGHT:
 			pes_match.order("highlights next")
 		_report.What.END_HIGHLIGHTS:
 			pes_match.order("highlights end")
+			_sound.highlights.play(false)
 			_report.close()
 		_report.What.GAME_PLAN:
 			_plan.look_at(pes_match, _team, _name_of_team)
@@ -482,6 +485,7 @@ func _process(delta: float) -> void:
 	if _highlights:
 		if waits and not _break_answered:  # PES is back at the break
 			_highlights = false
+			_sound.highlights.play(false)
 			_report.open(_report.Kind.RESULT if pes_match.over() else _report.Kind.BREAK, false)
 	elif waits != (_report.is_up() or _break_answered):
 		if waits:
