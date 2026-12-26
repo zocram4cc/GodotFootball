@@ -7,9 +7,11 @@
 #include <cstdio>
 #include <cstring>
 #include <iterator>
+#include <new>
 #include <utility>
 
 #include "pes_dispatch.hpp"
+#include "pes_match_heap.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_system.hpp"
 
@@ -25,14 +27,15 @@ struct Object {
   uint8_t description[64];  // the longest of a resource's: D3D11_TEXTURE2D_DESC has 44 bytes
 };
 
+// The tables and the objects lie in PES's heap: a saved state holds them.
 const uint64_t* MethodsOf(Interface kind) {
-  static const auto tables = [] {
-    std::array<std::array<uint64_t, kMethods>, kInterfaces> t;
-    for (uint64_t i = 0; i < kInterfaces; ++i)
-      for (uint64_t m = 0; m < kMethods; ++m) t[i][m] = kFirstMethod + i * kMethods + m;
+  static const uint64_t* const tables = [] {
+    constexpr uint64_t kAll = uint64_t{kInterfaces} * kMethods;
+    auto* t = reinterpret_cast<uint64_t*>(g_heap.Alloc(kAll * sizeof(uint64_t), PesHeap::kMinAlign));
+    for (uint64_t m = 0; m < kAll; ++m) t[m] = kFirstMethod + m;
     return t;
   }();
-  return tables[kind].data();
+  return tables + kind * kMethods;
 }
 
 // The n-th argument of a method, the object itself being the first (0).
@@ -43,7 +46,7 @@ uint64_t Argument(const PesState& s, int n) {
 }
 
 uint64_t Make(Interface kind, uint64_t description = 0, size_t bytes = 0) {
-  auto* made = new Object{MethodsOf(kind), {}};
+  auto* made = new (reinterpret_cast<void*>(g_heap.Alloc(sizeof(Object), PesHeap::kMinAlign))) Object{MethodsOf(kind), {}};
   if (description) std::memcpy(made->description, reinterpret_cast<const void*>(description), bytes);
   return reinterpret_cast<uint64_t>(made);
 }

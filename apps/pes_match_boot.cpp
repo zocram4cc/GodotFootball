@@ -25,6 +25,7 @@
 
 #include "pes_dispatch.hpp"
 #include "pes_match_answers.hpp"
+#include "pes_match_state.hpp"
 #include "pes_match_teams.hpp"
 #include "pes_match_sound.hpp"
 #include "pes_match_popups.hpp"
@@ -626,10 +627,9 @@ void ReadClockRate(PesState&) {
 }
 
 // A millisecond passes with each question, so that what waits for a time comes to an end and every start is the same.
-uint64_t Now_ms() {
-  static uint64_t now_ms = 600'000;  // the uptime the layer's own answers give
-  return ++now_ms;
-}
+uint64_t g_now_ms = 600'000;  // the uptime the layer's own answers give
+uint64_t Now_ms() { return ++g_now_ms; }
+bool g_own_start = false;  // this process runs PES's own start, or goes on from one
 // The time now, to `rcx`: milliseconds, and once the clock's rate is read, its ticks.
 void TimeNow(PesState& s) {
   constexpr uint64_t kTicksPerSecond = 0x1436EDE58;
@@ -1748,7 +1748,22 @@ static void KickOff(uint64_t page) {
   constexpr uint64_t kOkPressed = 0x188;
   CallPes(At<uint64_t>(At<uint64_t>(page) + kOkPressed), {page});
 }
+// PES_BOOT_SAVE=DIR: PES at the menu before a match, mode, sides and coaches chosen by its own menus and no match loaded, as a state the match program starts from, in place of one
+// taken out of the running game. The processor is noted as at the call of the frame's graph, whose caller's two arguments it finds in rbx and rdi.
+static void SaveBeforeTheMatch(const char* to) {
+  constexpr uint64_t kGame = 0x1436F0250, kThread = 0x50, kKernel = 0x18, kFrameArguments = 0x20, kGraphOfKernel = 0x18, kTimeOfKernel = 0x20;
+  const uint64_t thread = At<uint64_t>(At<uint64_t>(kGame) + kThread), kernel = At<uint64_t>(thread + kKernel);
+  g_capture.entry = kGraphRun;
+  g_capture.gpr[RCX] = At<uint64_t>(kernel + kGraphOfKernel);
+  g_capture.gpr[RDX] = kernel + kTimeOfKernel;
+  g_capture.gpr[RBX] = kernel;
+  g_capture.gpr[RDI] = thread + kFrameArguments;
+  SaveState(to, false);
+  std::_Exit(0);
+}
 static void UseMenus() {
+  static const char* const save = std::getenv("PES_BOOT_SAVE");
+  if (save && OpenPage("Exhibition/ExhibiMatchMenu")) return CanSaveState() ? SaveBeforeTheMatch(save) : void();
   static struct { const char* page; void (*use)(uint64_t); bool done; } ways[] = {
       {"TopMenu/TopMenuNew", ChooseExhibition}, {"Exhibition/ExhibiSideSetting", ChooseSides}, {"Exhibition/ExhibiTeamSel", ChooseTeams}, {"Exhibition/ExhibiMatchMenu", KickOff}};
   for (auto& way : ways)
@@ -1780,10 +1795,17 @@ static void TellCoaches() {
     std::fprintf(stderr, "boot: frame %d: in the match pad 1 is on side %u, coach %u; pad 2 on side %u, coach %u\n", g_frame_number, now & 0xFF, now >> 8 & 0xFF, now >> 16 & 0xFF, now >> 24);
 }
 
-void BootPes() {
-  ChangeWay();
+void GoOnFromOwnStart(uint64_t clock_ms) {
+  g_own_start = true;
+  g_now_ms = clock_ms;
   ReadImports();
   PutInOurs();
+}
+uint64_t OwnClock_ms() { return g_own_start ? g_now_ms : 0; }
+
+void BootPes() {
+  ChangeWay();
+  GoOnFromOwnStart(g_now_ms);
   LetMenusRun();
   SetSoundListenerRuns(true);
   int ran = 0, failed = 0;

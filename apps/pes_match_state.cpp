@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "pes_match_answers.hpp"
+#include "pes_match_boot.hpp"
 #include "pes_match_coach.hpp"
 #include "pes_match_files.hpp"
 #include "pes_match_heap.hpp"
@@ -135,7 +136,7 @@ void WriteMemory(const std::string& to) {
 }
 
 // heap.txt, start.txt and, while the sound listener runs, sounds.txt.
-void WriteLists(const std::string& to) {
+void WriteLists(const std::string& to, bool with_seed) {
   FILE* heap = std::fopen((to + "/heap.txt").c_str(), "w");
   FILE* start = std::fopen((to + "/start.txt").c_str(), "w");
   FILE* sounds = SoundListenerRuns() ? std::fopen((to + "/sounds.txt").c_str(), "w") : nullptr;
@@ -143,7 +144,9 @@ void WriteLists(const std::string& to) {
   WriteSounds(sounds);
   std::fclose(sounds);
   g_heap.Write(heap);
-  std::fprintf(start, "frame %x\nseed %llx\n", g_frame_number, static_cast<unsigned long long>(g_seed));
+  std::fprintf(start, "frame %x\n", g_frame_number);
+  if (const uint64_t clock_ms = OwnClock_ms ? OwnClock_ms() : 0) std::fprintf(start, "own %llx\n", static_cast<unsigned long long>(clock_ms));
+  if (with_seed) std::fprintf(start, "seed %llx\n", static_cast<unsigned long long>(g_seed));
   for (int side = 0; side < 2; ++side) std::fprintf(start, "changes %x %x\n", side, ComputerChanges(side));
   std::fclose(heap), std::fclose(start);
 }
@@ -186,6 +189,7 @@ StartScript ReadStartScript(const std::string& dir, std::optional<uint64_t>& see
     if (std::fscanf(start, "%llx", &at) != 1) Die("start.txt: a line has no address");
     if (!std::strcmp(what, "tick")) continue;  // older states name the fades; ScreenFades finds them
     if (!std::strcmp(what, "seed")) seed = seed.value_or(at);  // in hex like every value; without the line, or --seed, every match is another
+    else if (!std::strcmp(what, "own")) script.own_clock_ms = at;
     else if (!std::strcmp(what, "frame")) g_frame_number = int(at);  // of a saved state, in hex like every value: the frame it was saved after
     else if (!std::strcmp(what, "set") && std::fscanf(start, "%llx", &value) == 1) Store(at, uint32_t(value));
     else if (!std::strcmp(what, "changes") && at < 2 && std::fscanf(start, "%llx", &value) == 1) SetComputerChanges(int(at), uint32_t(value));
@@ -204,17 +208,22 @@ void StartScript::Apply(int frame) const {
     if (r.first <= frame && frame <= r.last) Run(r.call);
 }
 
+bool CanSaveState() { return g_files.Report(0).waiting.empty() && !AnswersWait() && !CoachWaits(); }
+
+void SaveState(const std::string& to, bool with_seed) {
+  mkdir(to.c_str(), 0755);
+  WriteMemory(to);
+  WriteLists(to, with_seed);
+  std::fprintf(stderr, "pes_match: state after frame %d saved to %s\n", g_frame_number, to.c_str());
+}
+
 void SaveStateIfAsked() {
   static const char* wish = std::getenv("PES_SAVE");
   static char dir[512];
   static int frame = 0;
   if (!wish) return;
   if (!frame && std::sscanf(wish, "%d %511s", &frame, dir) != 2) Die("PES_SAVE is not FRAME DIR");
-  if (g_frame_number < frame || !g_files.Report(0).waiting.empty() || AnswersWait() || CoachWaits()) return;
+  if (g_frame_number < frame || !CanSaveState()) return;
   wish = nullptr;
-  const std::string to = dir;
-  mkdir(dir, 0755);
-  WriteMemory(to);
-  WriteLists(to);
-  std::fprintf(stderr, "pes_match: state after frame %d saved to %s\n", g_frame_number, dir);
+  SaveState(dir, true);
 }

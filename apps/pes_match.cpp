@@ -65,7 +65,7 @@
 
 namespace {
 
-constexpr uint64_t kGraphRun = 0x141B4F730, kKernelFrame = 0x141B55FB0;  // one run of the frame's job graph; its caller, which readies it first
+constexpr uint64_t kKernelFrame = 0x141B55FB0;                           // the caller of kGraphRun, which readies the graph first
 constexpr uint64_t kGraphWorkers = 0x78;                                 // graph: how many workers share the next run (0: the caller does it all)
 constexpr unsigned kFrameLimit_s = 20;  // a frame takes milliseconds, the first one reads its pages from the disk: one that takes this long loops
 constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a goal's scene reaches: a camera key between two others
@@ -306,6 +306,10 @@ int main(int argc, char** argv) {
 #ifdef PES_EMULATE
   if (std::getenv("PES_BOOT")) return SetInstall(options.game_root), BootPes(), 0;
 #endif
+  if (script.own_clock_ms) {
+    if (!GoOnFromOwnStart) Die("the state is one of PES's own start, which this program cannot go on from");
+    GoOnFromOwnStart(script.own_clock_ms);
+  }
   if (options.for_menus) return ListForMenus(CallPes), NoMatchStands() ? kNoMatch : 0;
   if (options.plans_only) return WritePlans(options), 0;
   if (g_capture.entry != kGraphRun) Die("the state is not one of a frame about to run its graph", g_capture.entry);
