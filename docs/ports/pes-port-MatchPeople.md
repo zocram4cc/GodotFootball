@@ -83,5 +83,18 @@ lower.
   a rainy day none of the wet ones. Snow has no pack of its own and takes fine's.
 - **OPEN: the dugouts' and the tunnel's glass** is paler and less blue than PES's: PES mirrors its reflection probe in it
   (`pes3dfw_glass3`, times `GlassReflectionMask` and `ReflectionIntensity`), ours Godot's sky.
-- **OPEN: the staff clips' phases.** PES's start of each man's clip is not read (`StadiumAnimeBody`, 0x142A66B38, is where to start).
+
+## 6. The clips' phases of the people round the pitch (C unless said)
+
+Read in the captures from the bone matrices of the drawn men: `StadiumAnimeImpl` (vtable 0x142A8EEB0), its models at `+0x30`
+(count `+0x28`), a model's 17 matrices at `+0xE0`; one `cobra::And::GenAnimControl` for each `StadiumAnime`.
+
+- All men of one `StadiumAnime` have the same pose, to the bit of the printout, in every group of stadium 54 (10, 17, 18, 19, 4 men).
+- One clock for all animes, from frame 0 of every clip: in play (`54nf_play`, `54nr_play`) the walkers, standing stewards, coaches
+  and cameramen fit their clips at frames 4189 and 4409 modulo each clip's length (hips within 8 mm; the bones' turns between
+  the two captures within 0.1 to 4 degrees), and at the start of a walk-in every clip stands at the same frame (120, 97).
+- So `PesStaff` plays one pose per clip, from the match's start. We spread the men over the clip before: invented.
+- RE-APPROX: 30 clip frames a second; PES's rate is not read.
+- OPEN: an anime with two clips (the seated ball boys, the crane). Neither clip alone nor the two one after the other fits the ball
+  boys' two captures (8 to 40 degrees); ours plays the first.
 
