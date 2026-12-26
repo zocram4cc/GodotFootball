@@ -22,7 +22,11 @@ The margins are 95 %.
 
 - All Out: top speed off the ball +0.55 km/h (margin 0.14, from 26.8). Distance covered and time above 20 km/h: no change we could tell from chance.
 - Sweeper Keeper: on average 2.8 m farther from his goal line (margin 0.4, from 8.6); for 95 % of the time within 21 m instead of 16.
-- Feint Artist, Lurker, Storming Full Back, Thunder Free Kick: **not tried out in a match yet.**
+- Thunder Free Kick: a free kick at goal leaves at 124 km/h instead of 106 (one real kick); more swerve with the outside of the foot.
+- Feint Artist: **no effect in a match between computers**: they never ask for the two feints it changes.
+- Lurker and Storming Full Back: PES's rules answer differently, but **no difference in play could be shown** (13 and 11 pairs of matches).
+
+The figures: [pes-port-PlayerSkills](../../../docs/ports/pes-port-PlayerSkills.md).
 
 Nobody has a skill: a whole match equals PES's own functions byte for byte.
 
