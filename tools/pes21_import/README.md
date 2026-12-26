@@ -2,7 +2,7 @@
 
 A match needs two pictures of the memory of your own running PES 2021 ([how a match uses them](../../docs/architecture.md)):
 
-- the **image**: PES's program as it stands in memory once it has unpacked itself. The match program is translated from it when you build
+- the **image**: PES's program as it stands in memory while it runs. The match program is translated from it when you build
   (`tools/build_pes_layer.sh`) and reads its constants from it while it runs;
 - the **start state**: the whole memory of PES waiting in its main menu. A match starts from it.
 

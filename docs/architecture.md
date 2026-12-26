@@ -5,7 +5,7 @@ PES's program does the playing and Godot does the drawing. PES's code is transla
 
 Words used here:
 
-- **image**: a dump of `PES2021.exe` as it stands in memory while it runs. The file on disk is packed, so it cannot be used. `PES_EXE` points at the image.
+- **image**: a dump of `PES2021.exe` as it stands in memory while it runs. The file on disk will not do as it is: Windows fills in the addresses of its own functions when it loads the program. `PES_EXE` points at the image.
 - **start state**: the memory of a running PES, from which a match starts.
 - **VA**: an address in the image, e.g. `0x141B4F730`. PES's functions are named by it.
 - **logic frame**: one step of the match, 1/54 s of play.
