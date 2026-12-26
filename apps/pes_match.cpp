@@ -38,6 +38,7 @@
 #include "pes/match_frame.hpp"
 #include "pes_match_addresses.hpp"
 #include "pes_match_answers.hpp"
+#include "pes_match_boot.hpp"
 #include "pes_match_camera.hpp"
 #include "pes_match_coach.hpp"
 #include "pes_match_drawing.hpp"
@@ -269,6 +270,9 @@ int main(int argc, char** argv) {
   std::fprintf(stderr, "pes_match: a match loaded in this run has the seed %llu\n", static_cast<unsigned long long>(g_seed));
 
   SetUpCpu();
+#ifdef PES_EMULATE
+  if (std::getenv("PES_BOOT")) return BootPes(), 0;
+#endif
   if (options.for_menus) return ListForMenus(CallPes), NoMatchStands() ? kNoMatch : 0;
   if (options.plans_only) return WritePlans(options), 0;
   if (g_capture.entry != kGraphRun) Die("the state is not one of a frame about to run its graph", g_capture.entry);

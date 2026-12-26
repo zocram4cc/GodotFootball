@@ -5,6 +5,7 @@
 #include <unicorn/unicorn.h>
 #include <xmmintrin.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
@@ -94,6 +95,12 @@ void MaskExceptions(uint64_t after) {
 }
 
 void Found(uint64_t va);
+// Functions of PES's own that only lie among the packer's code, read one by one: a flag's test, a table, a constructor, an address.
+bool IsPlain(uint64_t va) {
+  constexpr uint64_t kPlain[] = {0x14EB13010, 0x14EB125A0, 0x15B7772C0, 0x15B82B8A0, 0x15B93F500, 0x14EB11F20, 0x15B941BF0};
+  constexpr uint64_t kLongest = 0x90;
+  return std::any_of(std::begin(kPlain), std::end(kPlain), [va](uint64_t at) { return va >= at && va < at + kLongest; });
+}
 // Stops the emulator wherever the code goes on elsewhere than behind the last block and that place is held in C++, or the last block ended in a
 // return or a call: Emulate then decides what it is.
 void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
@@ -105,6 +112,14 @@ void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
       r.at = address;
       uc_emu_stop(uc);
       return;
+    }
+    if (address >= kPesPackedLow && !IsPlain(address) && std::getenv("PES_BOOT")) {  // the packer's own code is never run in a start: a person decides what it is
+      std::fprintf(stderr, "boot: %#llx leads into packed code at %#llx\n", static_cast<unsigned long long>(r.left), static_cast<unsigned long long>(address));
+      std::fprintf(stderr, "boot:   the calls there:");
+      for (uint64_t at = Reg(UC_X86_REG_RSP), shown = 0; shown < 10 && at < Reg(UC_X86_REG_RSP) + 0x1000; at += 8)
+        if (const uint64_t from = Word(at); from >= kPesCodeLow && from < 0x142530000) std::fprintf(stderr, " %#llx", static_cast<unsigned long long>(from)), ++shown;
+      std::fprintf(stderr, "\n");
+      std::_Exit(2);
     }
     if (address != r.left && address >= kPesPackedLow) Found(address);  // the packer's code goes on by branches grow_layer.py cannot tell from decoys
   }
