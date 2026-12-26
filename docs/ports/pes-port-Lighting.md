@@ -142,8 +142,9 @@ frame shows; GF had put them on the nearest joint.
 ## Against PES's own memory (26-12-26)
 
 Ten captures of PES 2021 (stadiums 29 and 54, day and night, dry and wet, the walk-in and play), each a picture and the memory of the same second. The state of the
-exposure is `*(*(0x1437C9238) + 0xA0)`: +0x4C4 EV, +0x4C8 least, +0x4CC most, +0x4D0 compensation, +0x410 the metered mean. A picture's light before exposure is its
-linear colour x 2^-EV, and that is what is compared here.
+exposure is `*(*(0x1437C9238) + 0xA0)`: +0x4C4 EV, +0x4C8 least, +0x4CC most, +0x4D0 compensation, +0x410 the metered mean. A picture is multiplied by
+2^(EV + compensation): the limits hold for EV alone, the compensation comes on top. 0x141A00DA0 reckons so, and the menus' rig proves it: limits 0 to 0,
+compensation -7.1. What is compared here is the light before that, a picture's linear colour x 2^-(EV + compensation).
 
 - **Lamps.** A spot's lumens are spread over its cone: / pi / (2 pi ((1 - cos penumbra) + (cos penumbra - cos umbra) / (1 + exponent))). 227 of 227 lamps in dry
   weather and the twenty pitch lamps in rain have PES's strength to its last digit; before, they were 16 to 72 % too strong.
@@ -155,14 +156,15 @@ linear colour x 2^-EV, and that is what is compared here.
   Here the fourth split covers the stadium.
 - The sun's colour was right: the same three numbers at 132 places of PES's memory.
 
-| in play | EV PES | EV ours | grass, green, PES | ours |
+| in play | exposure (EV + compensation) PES | ours | grass PES (R G B) | ours |
 |---|---|---|---|---|
-| 54 dry night | -9.06 | -9.03 | 113 | 102 |
-| 54 wet night | -8.14 | -8.23 | 59 | 55 |
-| 29 wet day | -9.91 | -9.80 | 184 | 171 |
-| 54 wet day | -10.14 | -10.69 | 193 | 272 |
-| 29 dry night | -8.67 | -9.24 | 56 | 77 |
-| 29 wet night | -8.00 | -7.73 | 62 | 47 |
+| 29 wet night | -7.67 | -7.68 | 28 49 5 | 29 47 5 |
+| 54 wet night | -8.14 | -8.23 | 35 59 6 | 35 55 7 |
+| 54 dry night | -9.06 | -9.03 | 63 113 14 | 59 102 9 |
+| 29 dry night | -9.00 | -9.25 | 40 70 8 | 47 77 8 |
+| 29 wet day | -9.91 | -9.80 | 96 184 24 | 94 171 20 |
+| 54 wet day | -10.44 | -10.38 | 120 237 31 | 117 221 26 |
 
-OPEN: the last three. Lamps, sun and the table's row are PES's there; the cloudy half of the sky table is the same as the clear one in all 116 files, so it is not the clouds.
-Left to look at: what the solver gives the pitch's probes (openness, second bounce) and how the wet turf reflects.
+OPEN: the walk-in of 29 on a dry night: ours closes 0.6 further (-9.73 to -9.15); the haze of light round the lamps before the far stand is 1.4 times PES's there.
+Killed: clouds (both halves of the sky table are the same in all 116 files); colour tables (the rig names some for evening, cloud and scenes, but the mean PES meters
+is the mean on the screen, 1.00 to 1.10 with the display on it); lamps that cast shadows (none does).

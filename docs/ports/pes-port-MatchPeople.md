@@ -119,11 +119,11 @@ After PES's lamp strength, sky light and scene exposure came in (`main`, bbb616d
 
 | stadium 29 | ring PES | ring ours | clover PES | clover ours | grass PES | grass ours |
 |---|---|---|---|---|---|---|
-| dry night | 51 191 55 | 37 209 50 | 144 265 44 | 176 334 40 | 36 62 8 | 56 88 12 |
-| wet night | 92 221 86 | 22 114 28 | 156 255 65 | 97 183 23 | 36 61 8 | 32 49 7 |
+| dry night | 64 240 69 | 37 209 50 | 181 333 55 | 176 334 40 | 45 78 10 | 56 88 12 |
+| wet night | 73 176 68 | 22 114 28 | 124 203 52 | 97 183 23 | 29 49 6 | 32 49 7 |
 | wet day | 246 645 284 | 72 516 150 | 430 814 218 | 377 848 120 | 103 188 33 | 105 183 27 |
 
-In the wet PES adds 30 to 80 of nearly white light to the paint and none to the grass beside it. So the blend state of the decal is not the cause (killed), nor its colour.
+PES adds nearly white light to the paint and none to the grass beside it: 20 to 30 in the dry, 30 to 60 in the wet night, 130 to 170 by day. So the blend state of the decal is not the cause (killed), nor its colour.
 Killed too: the reflection probe over the pitch. Its box stands on the pitch in the rain rig alone (in the dry one it hangs at 30 to 47 m), which fits, but by night it holds
 only 30 to 45 cd/m² over the paint, less than what is missing. No texture is exchanged for rain (names in memory compared).
 Killed as well: the puddle layer. It lies over the whole pitch and writes material type 1, but its mask is 0 everywhere within 40 m of the middle.
