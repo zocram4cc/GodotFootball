@@ -49,9 +49,25 @@ His record is the man's block of `registry::EventInfo` (side every `0x59650`, ma
 - **Play area:** 14 rows by 10, counts from `+0x1938` with their total 0x230 further; the display's top row is the data's last. A cell's share takes the first of
   the five steps `0x1425B69E0` it does not pass (`0x1404DC690`), labels `playDistance_1` to `_5`: the film's yellow (`ffff00bf`, in the shape's own colour) at
   the step's alpha.
-- A film's own shapes carry a fill colour in their `GE2D` draw command; most are clear. A placement with a clip depth is a mask and is not painted.
+- A film's own shapes carry a fill colour in their `GE2D` draw command; most are clear. A placement with a clip depth is a mask and is not painted. PES's
+  program hides some of the filled ones (a `fullHDChecker` in the settings' list, the game plan's twelve area panels), so ours paints them only for the
+  records' film (`PesMenu.paint_shapes`).
 - **SEEN:** ours beside PES's pictures at half-time and after the match (`gf-pes-screens/half_records*`, `full_records`, `full_menu`), one minute match /vt/ against
   /k/: the rows, the order of the men, the star and the yellow of the goal area agree in kind; the matches are not the same one. INF: the plates of the page.
+
+## 3c. The areas (C, 26-12-26)
+
+The panel's pages, in PES's order: pause: statistics, ball winning, attacking; full time: ratings, ball winning, attacking, events (its pictures `p_tab*`,
+`full_tab*`). INF: half-time's are statistics, ball winning, attacking, events.
+
+- **Attacking areas** (`pauseMenu_attackingArea`, `0x1404EE590`, `0x1404EE490`): a side's block (`+0x59650` a side) `+0xAE8`, five grids of 14 rows by 10
+  words, one `0x11A0` after the other (`0x1408C9770` sums them). `0x1408C8980` counts the low half of each word of the five rows next to the other goal: columns
+  0 to 2 left, 3 to 6 centre, 7 to 9 right. `0x1408C85A0` cuts the shares to whole percent and gives the points missing from 100 to the largest
+  remainders. The largest number has the label `percentText_normal`, the others `percentText_weak`; text `0x2320027` "%d％".
+- **Ball winning areas** (`pauseMenu_ballWinning`, `0x1404EECE0`): at `+0x6308` of the side a ring: how many, the next slot, 32 floats along the pitch
+  and 32 across (`0x1408CB2E0`). A win stands at x = across, y = 1 - along of the pitch's box (`0x1404EEE50`), marked with `pauseMenu_plot` at its own 30 x 30.
+- **SEEN:** ours beside `p_tab1`, `p_tab2`, `full_tab1`, `full_tab2` (/vt/ against /k/, three minutes, other matches than PES's): the boxes, the thirds, the
+  stronger letters and the marks' size are PES's. Read back from the running match: the dots and shares change as the match goes.
 
 ## 4. Ours
 
@@ -71,8 +87,7 @@ His record is the man's block of `registry::EventInfo` (side every `0x59650`, ma
 
 Not here, or different:
 
-- Buttons without a page of ours are left out: sides, help, replay, camera, highlights. The panel's attacking areas and ball-winning areas are not here
-  (pictures: `pes-re-live-captures.md`).
+- Buttons without a page of ours are left out: sides, help, replay, camera, highlights.
 - The card beside a booked man's name: the film names `cmnIconPenaltyCard`, which was not found in the containers searched (`parts`, `system`, `general`).
 - Window, full screen, resolution scale and anti-aliasing: PES sets most of this outside the game, so these rows are ours in PES's list. Never tried in a window on a desktop.
 - The music's volume acts on PES's category `DefVol_Menu_Music`.

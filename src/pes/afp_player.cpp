@@ -76,8 +76,9 @@ void Player::Hold(const std::string& clip, const std::string& in, float part) { 
 
 void Player::Play(Node& node, const std::string& label, const std::string& in) const {
   if (const auto at = node.clip->labels.find(label); in.empty() && at != node.clip->labels.end() && at->second < int(node.clip->frames.size())) Go(node, at->second);
+  const size_t cut = in.find('/');  // "outer/inner": the clip `inner` that lies in one called `outer`
   for (auto& [depth, child] : node.children)
-    if (child.node) Play(*child.node, label, child.placed.name == in ? "" : in);
+    if (child.node) Play(*child.node, label, child.placed.name != in.substr(0, cut) ? in : cut == std::string::npos ? "" : in.substr(cut + 1));
 }
 void Player::Play(const std::string& label, const std::string& in) { Play(*root_, label, in); }
 

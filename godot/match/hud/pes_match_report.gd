@@ -8,9 +8,13 @@ signal chosen(what: What)
 
 enum What { GO_ON, GAME_PLAN, SYSTEM, REMATCH, TEAMS, LEAVE, RECORDS }
 enum Kind { PAUSE, BREAK, RESULT }
-enum Part { RECORD, TIMELINE, RATINGS }
-# PES's pages over each panel, the one it opens with first (its pictures: pause three with the areas, full time four; INF: half-time's).
-const PARTS_OF := {Kind.PAUSE: [Part.RECORD], Kind.BREAK: [Part.RECORD, Part.TIMELINE], Kind.RESULT: [Part.RATINGS, Part.TIMELINE]}
+enum Part { RECORD, TIMELINE, RATINGS, WINS, ATTACK }
+# PES's pages over each panel, the one it opens with first (its pictures: pause three, full time four; INF: half-time's).
+const PARTS_OF := {Kind.PAUSE: [Part.RECORD, Part.WINS, Part.ATTACK], Kind.BREAK: [Part.RECORD, Part.WINS, Part.ATTACK, Part.TIMELINE],
+		Kind.RESULT: [Part.RATINGS, Part.WINS, Part.ATTACK, Part.TIMELINE]}
+const FILMS_OF := {Part.RECORD: "record", Part.TIMELINE: "timeline", Part.RATINGS: "ratings", Part.WINS: "wins", Part.ATTACK: "attack"}
+const TEXT_ATTACK_SHARE := 0x2320027  # "%d％"
+const WIN_MARK := "pauseMenu_plot"
 const RATINGS_SHOWN := 11  # men of each side on the ratings' page; the film has a place for each side by turns
 
 const Records := preload("res://match/hud/pes_match_records.gd")
@@ -36,7 +40,7 @@ const TEXT_HALF_TIME := 0xB000C
 const TEXT_FULL_TIME := 0x38012E
 const TEXTS_OVER := {2: TEXT_HALF_TIME, 4: 0x1A016F, 6: 0xA010D}
 const TEXT_AFTER_EXTRA_TIME := 0x38012D
-const TEXTS_PARTS: Array[int] = [0x1A0247, 0xA0114, 0x1A00CF]
+const TEXTS_PARTS: Array[int] = [0x1A0247, 0xA0114, 0x1A00CF, 0x1A0241, 0x1A0240]  # by Part
 # The headings between the periods in the course of the match (0x1404EBD10).
 const TEXT_KICK_OFF := 0x12C0215
 const TEXTS_BETWEEN: Array[int] = [0xB000C, 0x1A016F, 0xA010D]
@@ -89,6 +93,8 @@ func setup(library: PesLibrary, of: Object, team: Callable, team_name: Callable)
 	_menu.add_film("record", FOLDER % PANEL, "pauseMenu_teamRecord")
 	_menu.add_film("timeline", FOLDER % PANEL, "pauseMenu_timeline")
 	_menu.add_film("ratings", FOLDER % PANEL, "pauseMenu_playerStats")
+	_menu.add_film("wins", FOLDER % PANEL, "pauseMenu_ballWinning")
+	_menu.add_film("attack", FOLDER % PANEL, "pauseMenu_attackingArea")
 	for i in 2 * RATINGS_SHOWN:
 		_menu.add_film_in("ratings", "loaderSwf_cmnIconMOM", "choice_%d" % i, "ratings/mom_%d" % i, FOLDER % Records.MOM, "cmnIconMOM", false)
 	for three: bool in BUTTONS:
@@ -175,17 +181,15 @@ func _show_panel(on: bool) -> void:
 	for film: String in BUTTONS.values():
 		_menu.show_film(film, on and film == _buttons())
 	_menu.show_film("info", on)
-	_menu.show_film("record", on and _part() == Part.RECORD)
-	_menu.show_film("timeline", on and _part() == Part.TIMELINE)
-	_menu.show_film("ratings", on and _part() == Part.RATINGS)
+	for part: Part in FILMS_OF:
+		_menu.show_film(FILMS_OF[part], on and _part() == part)
 	if not on:
 		return
 	_menu.play(_buttons(), "ready_off", "groupButton")
 	_menu.play(_buttons(), "setNumChoices_%d" % choices.size(), "buttonGroup_0")
 	_menu.play(_buttons(), "scroll_stop")
-	_menu.play("record", "show")
-	_menu.play("timeline", "show")
-	_menu.play("ratings", "show")
+	for film: String in FILMS_OF.values():
+		_menu.play(film, "show")
 	_fill_info()
 	_fill_part()
 	_fill_buttons()
@@ -211,12 +215,14 @@ func _fill_part() -> void:
 	_menu.set_text("info", "listHeader_L1", PAD_LEFT, CENTRE, 1.0, PES, "listHeader", _colours[WHITE])
 	_menu.set_text("info", "listHeader_R1", PAD_RIGHT, CENTRE, 1.0, PES, "listHeader", _colours[WHITE])
 	_menu.set_text("info", "listHeader", _lists.text(TEXTS_PARTS[_part()]), CENTRE, 1.0, PES, "listHeader", _colours[WHITE])
-	if _part() == Part.TIMELINE:
-		_fill_timeline()
-		return
-	if _part() == Part.RATINGS:
-		_fill_ratings()
-		return
+	match _part():
+		Part.TIMELINE: _fill_timeline()
+		Part.RATINGS: _fill_ratings()
+		Part.WINS: _fill_wins()
+		Part.ATTACK: _fill_attack()
+		_: _fill_record()
+
+func _fill_record() -> void:
 	var report: Dictionary = _match.report()
 	var rows: Array = [TEXT_POSSESSION] + ROWS.keys()
 	for i in rows.size():
@@ -224,6 +230,28 @@ func _fill_part() -> void:
 		_menu.set_text("record", "teamRecord_item", _lists.text(rows[i]), CENTRE, 1.0, PES, row, _colours[WHITE])
 		for side in 2:
 			_menu.set_text("record", "teamRecord_value_" + SIDES[side], _value(report, rows[i], side), CENTRE, 1.0, PES, row, _colours[WHITE])
+
+# PES's "Ball Winning Areas" (0x1404EECE0, 0x1404EEE50): where each side won the ball, its own goal below.
+func _fill_wins() -> void:
+	var won: Array = _match.report()["won"]
+	for side in 2:
+		var places := PackedVector2Array()
+		for at: Vector2 in won[side]:  # along the pitch, across it
+			places.append(Vector2(at.y, 1.0 - at.x))
+		_menu.set_marks("wins", "area", "choice_%d" % side, WIN_MARK, places)
+
+# PES's "Attacking Areas" (0x1404EE590): the share of each third, the largest in the stronger letters.
+func _fill_attack() -> void:
+	var shares: Array = _match.report()["attack"]
+	for side in 2:
+		var most := 0
+		for share: int in shares[side]:
+			most = maxi(most, share)
+		for third in 3:
+			var box := "choice_%d/d_percent_%d" % [side, third]
+			var share: int = shares[side][third]
+			_menu.play("attack", "percentText_normal" if share and share == most else "percentText_weak", box)
+			_menu.set_text("attack", "value", _lists.text(TEXT_ATTACK_SHARE) % share, CENTRE, 1.0, PES, box, _colours[WHITE])
 
 # PES's "Player Ratings" (0x1404ECA50): both sides beside each other, in the records' order.
 func _fill_ratings() -> void:
