@@ -9,11 +9,11 @@ reports in `docs/` quote numbers and names from the game as evidence.
 **This is a developer build, not a finished game.** It has been tried on one PC and with one copy of PES. A match starts from two pictures of the memory of
 your own PES, which you take once.
 
-## What works (25 December 2026)
+## What works (26 December 2026)
 
 - Any two teams of your PES folder, chosen in PES's own menus together with strips, stadium, ball, time of day, season, weather and match settings: from the
   walk-in to the final whistle, and then the next match. Whole matches have ended properly by day and night, in rain and snow, and with extra time and a
-  penalty shoot-out. The newest changes, from the evening of 25 December, have not yet been through a whole match.
+  penalty shoot-out.
 - Your tactics: PES's game plan before the match, at half-time and when you stop play, with substitutions. Two people can also give the two teams' orders from
   the keyboard while the match runs.
 - On the screen: the players in their kits with their own body shapes, the officials, the people round the pitch, ball, stadium, 3D grass, corner flags, crowd,
@@ -38,7 +38,7 @@ your own PES, which you take once.
 - Linux on x86_64 and a graphics card with Vulkan.
 - Your own PES 2021 (PC). Its `PES2021.exe` must be the same version as the one this project was made from; another is refused.
 - PES running once on this PC, under Wine or Proton, so that the two memory pictures can be taken. Taking them needs `sudo`:
-  - the **program image**: PES's program as it stands in memory once it has unpacked itself (the file on disk is packed);
+  - the **program image**: PES's program as it stands in memory while it runs;
   - the **start state**: the memory of PES waiting in its main menu, with everything it set up while it started. A match starts from it.
 - CMake 3.24 or newer, Ninja, a C++20 compiler, `clang++` and `ar`, zlib, Python 3 with `venv`, git, curl, unzip, and a network connection while building.
   Tried with GCC 16, clang 23 and Python 3.14.
