@@ -125,6 +125,7 @@ class Build {
   void SetMarkings(int number, std::string name, const MarkingFonts* fonts) {
     number_ = number, name_ = std::move(name), fonts_ = fonts;
   }
+  void SetCaptain(bool captain) { captain_ = captain; }
 
  private:
   void Begin();
@@ -163,6 +164,7 @@ class Build {
   int kitPattern_ = 0;
   bool wholeBody_ = false;  // RunPlayer: the player's body is a whole body from its boots pack
   int number_ = -1;
+  bool captain_ = false;
   std::string name_;
   const MarkingFonts* fonts_ = nullptr;
   std::optional<pes::KitConfig> kit_;
@@ -758,7 +760,8 @@ Node3D* Build::RunPlayer(int teamId, int kitIndex, bool goalkeeper) {
   // The look the game shows: the EDIT save, else PlayerAppearance.bin. 4cc
   // players' ids equal their face ids (pes-kit-assembly.md 7.1).
   auto appearance = appearances_.find(uint32_t(faceId_));
-  const pes::PlayerLook look = appearance != appearances_.end() ? pes::DecodeLook(appearance->second) : pes::PlayerLook{};
+  pes::PlayerLook look = appearance != appearances_.end() ? pes::DecodeLook(appearance->second) : pes::PlayerLook{};
+  look.captain = captain_;
   return Assemble(*kit, look);
 }
 
@@ -888,8 +891,8 @@ Node3D* Build::Assemble(const pes::KitConfig& kit, const pes::PlayerLook& look) 
 
 void PesCharacterBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build_face_model", "library", "face_id"), &PesCharacterBuilder::build_face_model);
-  ClassDB::bind_method(D_METHOD("build_player", "library", "team_id", "kit_index", "face_id", "number", "name", "goalkeeper", "face_of"),
-                       &PesCharacterBuilder::build_player, DEFVAL(-1), DEFVAL(String()), DEFVAL(false), DEFVAL(-1));
+  ClassDB::bind_method(D_METHOD("build_player", "library", "team_id", "kit_index", "face_id", "number", "name", "goalkeeper", "face_of", "captain"),
+                       &PesCharacterBuilder::build_player, DEFVAL(-1), DEFVAL(String()), DEFVAL(false), DEFVAL(-1), DEFVAL(false));
   ClassDB::bind_method(D_METHOD("build_official", "library", "official_id", "kit_config", "assistant"),
                        &PesCharacterBuilder::build_official);
 }
@@ -903,7 +906,7 @@ Node3D* PesCharacterBuilder::build_face_model(const Ref<PesLibrary>& library, in
 }
 
 Node3D* PesCharacterBuilder::build_player(const Ref<PesLibrary>& library, int team_id, int kit_index, int face_id,
-                                          int number, const String& name, bool goalkeeper, int face_of) {
+                                          int number, const String& name, bool goalkeeper, int face_of, bool captain) {
   if (library.is_null() || !library->rig()) {
     UtilityFunctions::push_error("PesCharacterBuilder: library is not open");
     return nullptr;
@@ -911,6 +914,7 @@ Node3D* PesCharacterBuilder::build_player(const Ref<PesLibrary>& library, int te
   Build build(library->vfs(), *library->rig(), library->appearances(), face_id, Mode::Player,
               pes::PlayerFaceFolder(pes::WornId(library->appearances(), face_of < 0 ? face_id : face_of)));
   build.SetMarkings(number, FromGd(name), library->marking_fonts());
+  build.SetCaptain(captain);
   return build.RunPlayer(team_id, kit_index, goalkeeper);
 }
 

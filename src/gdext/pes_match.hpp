@@ -44,6 +44,7 @@ class PesMatch : public RefCounted {
   // and his appearance record for PesLibrary.set_appearance. The officials share one kit config (a VFS path).
   int man_kit(int index) const;
   bool man_keeper(int index) const;
+  bool man_captain(int index) const;  // PES's sheet names him: he wears the armband
   int man_number(int index) const;
   int ball_id() const { return now_.ball_id == 0xFFFF ? -1 : int(now_.ball_id); }  // PES's number of the match's ball; -1: none yet
   int night() const { return int(now_.night); }      // 1: by floodlight

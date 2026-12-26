@@ -93,7 +93,10 @@ The panel's pages, in PES's order: pause: statistics, ball winning, attacking; f
 Not here, or different:
 
 - Buttons without a page of ours are left out: sides, help, replay, camera.
-- While the highlights play, PES names a song at the foot; we show none, and play no music then (OPEN: what the menus do there).
+- **The highlights' music** (C for the files, seen 26-12-26): PES's `Playlist.xml` has a list `Highlight` beside `Menu`, with `OffsetStart`: each song begins at its
+  `Offset`. The bar with title and artist is the film `cmnBgmBar` of `system/cmnPartsHud.bin`; it flies in, stays 2,416 ms and leaves (`0x140E7E9D0`). Ours keeps
+  the list's order from any song on (INF: PES's order is not read). Seen at half time (/vrpg/ against VGL 23, seed 917242457, two shots): the clips, their captions,
+  the bar as in PES's picture, and back to the panel.
 - The card beside a booked man's name: the film names `cmnIconPenaltyCard`, which was not found in the containers searched (`parts`, `system`, `general`).
 - Window, full screen, resolution scale and anti-aliasing: PES sets most of this outside the game, so these rows are ours in PES's list. Never tried in a window on a desktop.
 - The music's volume acts on PES's category `DefVol_Menu_Music`.

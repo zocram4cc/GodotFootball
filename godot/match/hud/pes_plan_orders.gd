@@ -158,6 +158,14 @@ func joiner(side: int, which: int, at: int) -> void:
 func given_before() -> int:
 	return _match.orders.size()
 
+## PES's Simple Settings, before a match only: PES makes the style's preset tactics and picks the men.
+func simple(side: int, choice: int, from: int) -> void:
+	var made: Array = _match.simple(side, choice, from)
+	if made.is_empty():
+		push_error("the match program gives no plans")
+		return
+	sides[side] = made[side]
+
 ## PES's Auto Lineup Select, before a match only: PES picks the men, their captain and takers.
 func lineup(side: int, option: int, from: int) -> void:
 	var made: Array = _match.lineup(side, option, from)
