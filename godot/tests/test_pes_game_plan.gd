@@ -4,6 +4,7 @@ extends SceneTree
 
 const PlanSide := preload("res://match/hud/pes_plan_side.gd")
 const Orders := preload("res://match/hud/pes_plan_orders.gd")
+const Offer := preload("res://match/hud/pes_plan_offer.gd")
 const NOBODY := Orders.NOBODY
 
 class Match:
@@ -58,5 +59,18 @@ func _initialize() -> void:
 	before.before_match = true
 	check(before.swap(0, 3, 12), true, "before a match anybody of the bench may begin")
 	check(before.sides[0]["changes_left"], 1, "and it costs no change")
+	# Auto Lineup Select: a choice takes the place of the one made on the same page, "Unedited" takes it away.
+	var asked: Array[String] = []
+	var offer := Offer.new([1, 2] as Array[int], Match.new().coach(), [] as Array[Color], func(orders: Array[String]) -> Array:
+		asked.assign(orders)
+		return Match.new().coach())
+	offer.order("2 captain #3")
+	var opened := offer.orders.size()
+	offer.lineup(1, 1, opened)
+	offer.lineup(1, 3, opened)
+	check(asked, ["2 captain #3", "2 lineup 3"] as Array[String], "the last choice alone")
+	offer.lineup(1, 0, opened)
+	check(asked, ["2 captain #3"] as Array[String], "unedited")
+
 	print("game plan: %d failure(s)" % failures)
 	quit(1 if failures else 0)

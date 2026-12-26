@@ -62,8 +62,8 @@ Read off this install's own packs (the user's PES21_ROOT, never committed). **OB
 
 ## 4. Not read yet (marked RE-APPROX in `src/gdext/pes_staff.cpp`)
 
-- How PES starts and offsets the clips, and which of a group's two clips a man takes. Ours: the men of one `StadiumAnime`
-  take its clips in turn and are spread evenly over them; 30 frames a second.
+- Which of an anime's two clips PES plays (the start and the phases are read: `docs/ports/pes-port-MatchPeople.md` 6), and the
+  clips' frame rate (ours 30 a second).
 - What `LimitedRotatableObjectLinks` turn after. Ours: the ball.
 - Which competitions take the `_cl` pack.
 
@@ -74,6 +74,5 @@ Drawn; how PES composes their pictures is in `docs/ports/pes-port-MatchPeople.md
 ## 6. What still differs from PES's frames
 
 - The dugouts' roofs are see-through, PES's are milky.
-- The clips' phases differ (4).
 - A few non-finite normals in the staff meshes are drawn as zero (eight warnings at load).
 - Frame cost is not measured.

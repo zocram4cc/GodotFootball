@@ -338,6 +338,9 @@ func _show_match_page(on: bool) -> void:
 func teams() -> Array[int]:
 	return _choice.team
 
+func conditions() -> PackedStringArray:
+	return _choice.conditions()
+
 func competition_emblem() -> String:
 	return EMBLEM % _choice.leagues[_league[0]]["competition"]
 

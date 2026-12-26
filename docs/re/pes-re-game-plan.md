@@ -108,7 +108,7 @@ coach's order, which it takes when the match goes on.
 
 What differs from PES's screens, seen side by side:
 
-- PES's help, the tip "Hold Down", "Go to Simple Settings" and "Auto Lineup Select" are not here (the last asks a record of the menus that nothing here keeps).
+- PES's help, the tip "Hold Down" and "Go to Simple Settings" are not here.
 - PES's icons change in three steps (LT, RT); here `C` changes between two, position with rating and condition with stamina.
 - Saved plans lie in Godot's user folder, not in PES's save; they hold the three presets, not the men.
 - A mark's lines before a man is chosen, the ground of the four small numbers of page 3 and the order in which the hand begins are INF.

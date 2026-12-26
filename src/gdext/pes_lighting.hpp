@@ -27,6 +27,9 @@ class PesLighting : public Node3D {
 
  protected:
   static void _bind_methods();
+
+ private:
+  Array mirrors_;  // the probes' cubemaps and their places, alive while the shaders read them
 };
 
 }  // namespace godot

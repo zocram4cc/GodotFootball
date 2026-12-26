@@ -82,8 +82,11 @@ void light() {
 	float f0 = 0.04;
 	vec4 tint = vec4(0.9, 1.0, 0.8, 1.0);
 #elif defined(PES_ID1)
-	float f0 = 0.04 + 0.96 * max(METALLIC, BACKLIGHT.b);  // BACKLIGHT.b: metalness that leaves the albedo alone, as PES does
-	vec4 tint = vec4(1.0, 1.0, 1.0, 0.0);
+	// DR_VolFog_TppTonemap puts the picture together: metal has no colour of its own (Godot takes 1 - METALLIC of the diffuse light too), and its
+	// reflections take the picture's, less towards the rim.
+	float f0 = 0.04 + 0.96 * METALLIC;
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	vec4 tint = vec4(mix(vec3(1.0), ALBEDO, METALLIC * (1.0 - rim)), 0.0);
 	T = 0.0;
 #else
 	float f0 = preset_f0;

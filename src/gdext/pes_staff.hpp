@@ -44,7 +44,6 @@ class PesStaff : public Node3D {
   struct Pose {
     Skeleton3D* skeleton = nullptr;
     int rig = 0, clip = 0;
-    double start = 0;  // the clip's frame at second 0
   };
   struct Man {
     Node3D* node = nullptr;

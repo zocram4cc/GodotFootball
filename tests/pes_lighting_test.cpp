@@ -11,6 +11,7 @@
 #include "pes/fpk.hpp"
 #include "pes/fox2.hpp"
 #include "pes/lighting.hpp"
+#include "pes/rpd.hpp"
 #include "pes/vfs.hpp"
 
 namespace {
@@ -338,6 +339,26 @@ TEST(Lamp, FittedConeIsPes) {
       EXPECT_NEAR(ours, pes, penumbra > 0 ? 0.17 : 0.07) << umbra << " at " << a;
     }
   }
+}
+
+// Every probe of stadium 54's rain rig has a baked cubemap for each of the rig's time spans: the names are what key them.
+TEST(ProbeCubes, EveryProbeHasACubeForEverySpan) {
+  if (!Vfs()) GTEST_SKIP() << "PES21_ROOT not set";
+  std::string err;
+  const auto rig = pes::LoadLightRig(*Vfs(), 54, true, &err);
+  ASSERT_TRUE(rig) << err;
+  std::string path = pes::LightRigPath(54, true);
+  path.pop_back();
+  const auto pack = Vfs()->Read(path, &err);
+  ASSERT_TRUE(pack) << err;
+  const pes::ProbeCubes cubes = pes::ParseProbeCubes(*pack, &err);
+  ASSERT_FALSE(cubes.cubes.empty()) << err;
+  for (const auto& span : rig->spans)
+    for (const auto& probe : rig->probes) {
+      const pes::ProbeCube* cube = cubes.Find(probe.name, span.name);
+      ASSERT_NE(cube, nullptr) << probe.name << " " << span.name;
+      EXPECT_EQ(cubes.Face(*cube, 5).data() + cubes.Face(*cube, 5).size(), cubes.file.data() + cube->offset + 6 * cubes.Face(*cube, 0).size());
+    }
 }
 
 }  // namespace

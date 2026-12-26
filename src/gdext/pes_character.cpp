@@ -702,7 +702,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     mi3d->set_name(ToGd("mesh_" + part + "_" + std::to_string(mi)));
     mi3d->set_meta("part", ToGd(part));
     mi3d->set_mesh(am);
-    if (mesh.shadowFlags & pes::FmdlMesh::CASTS_NO_SHADOW)
+    if (!mesh.CastsShadow())
       mi3d->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
     skeleton_->add_child(mi3d);
     const bool still = !onHand && OnStillBones(*model, mesh, rig_, packBones_);
