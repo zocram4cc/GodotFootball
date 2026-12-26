@@ -3,7 +3,7 @@
 //
 // A shader that includes this writes in fragment():
 //   IRRADIANCE = pes_sky_light(shading normal in view space, INV_VIEW_MATRIX, VERTEX);
-//   BACKLIGHT = vec3(translucency T, specular scale GB2.y, 0.0);  // light() cannot read SPECULAR
+//   BACKLIGHT = vec3(translucency T, specular scale GB2.y, 0.0);  // light() cannot read SPECULAR; PES_ID3: .b = metal GB2.z
 // PES_ID3 (turf) and PES_ID1 (metal) before the include choose PES's shading model; the default is 0, by material preset.
 #include "res://shaders/pes_common.gdshaderinc"
 
@@ -87,7 +87,7 @@ vec4 pes_map_light(vec2 at, vec3 view_normal, vec3 albedo, mat4 inv_view) {
 void light() {
 	float T = BACKLIGHT.r;
 #if defined(PES_ID3)
-	float f0 = 0.04;
+	float f0 = 0.04 + 0.96 * BACKLIGHT.b;  // GB2.z: 0 on grass, the paint's alpha where a decal lies on it
 	vec4 tint = vec4(0.9, 1.0, 0.8, 1.0);
 #elif defined(PES_ID1)
 	// DR_VolFog_TppTonemap puts the picture together: metal has no colour of its own (Godot takes 1 - METALLIC of the diffuse light too), and its
