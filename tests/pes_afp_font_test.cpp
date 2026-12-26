@@ -7,6 +7,25 @@ TEST(PesFont, ACharactersKeyReadsLikeItsBytes) {
   EXPECT_EQ(pes::afp::Font::Characters("9\xEF\xBC\x85\xC3\xA9"), (std::vector<uint32_t>{0x39, 0xEFBC85, 0xC3A9}));
 }
 
+// Four bits a pixel, the left one in the byte's high half: the halves swapped fray every letter's edge.
+TEST(PesFont, AGlyphsLeftPixelIsTheByteUpperHalf) {
+  std::vector<uint8_t> file(16 + 50, 0);
+  const auto put = [&](size_t at, uint32_t v) {
+    for (int i = 0; i < 4; ++i) file[at + size_t(i)] = uint8_t(v >> (8 * i));
+  };
+  put(8, 16);                                  // the font's place in the file
+  put(16, 0x544E4657);                         // "WFNT"
+  file[16 + 8] = 4;                            // bits a pixel
+  put(16 + 12, 1), put(16 + 20, 32);           // one glyph record, and where
+  put(16 + 32, 'a'), put(16 + 32 + 12, 48);    // its character and pixels
+  file[16 + 32 + 6] = 3, file[16 + 32 + 7] = 1;  // three wide, one high
+  file[16 + 48] = 0x1F, file[16 + 49] = 0x80;
+  std::string error;
+  const auto font = pes::afp::Font::Load(file, &error);
+  ASSERT_TRUE(font) << error;
+  EXPECT_EQ(font->Find('a')->coverage, (std::vector<uint8_t>{0x11, 0xFF, 0x88}));
+}
+
 // The names of a real squad: "\x11cfc94afFFPink Fluffy Leader". What only looks like a tag stays text.
 TEST(PesFont, AColourTagColoursWhatFollows) {
   const auto runs = pes::afp::Runs("11  \x11" "cfc94afFFPink \x11" "c00ff0080Leader");

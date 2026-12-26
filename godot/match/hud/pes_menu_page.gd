@@ -48,7 +48,7 @@ const SOUND_ERROR := "SE_SYS_ERROR"
 const SOUND_RETURN := "SE_SYS_CANCEL"
 
 const HELP_WIDTH := 1350.0  # the help box without its margins
-const HELP_TEXT_MOVED := Vector2(-7.1, 0)  # cmnHelpBox is stretched from 1142 to 1422, its text's margin of 36 is not
+const HELP_TEXT_MOVED := Vector2(-12, 0)  # where PES 2021's picture of the match settings has the help text
 const SELECTOR_WIDENED := Vector2(257, 0)  # cmnSelector is 400 wide, its place in a row 657
 
 const BLOCKS := Vector2i(512, 12)
