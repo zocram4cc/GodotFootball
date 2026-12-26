@@ -245,6 +245,9 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   sun->set_param(Light3D::PARAM_SHADOW_OPACITY, float(rig->shadows.shadowOpacity));
   sun->set_visible(sunOn);
   add_child(sun);
+  // PES's composition of the grass knows the sun's direction and whether the match has one (pes_grass_sheen.gdshaderinc).
+  RenderingServer::get_singleton()->global_shader_parameter_set(
+      "pes_sun_travel", Vector4(float(lightDir.x), float(lightDir.y), float(lightDir.z), sunOn ? 1.0f : 0.0f));
 
   // The moon takes over when the sun is out (Part B §10): straight down,
   // moonLux × moonColor. Negligible next to the floodlights; kept for the sky.

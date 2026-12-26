@@ -196,6 +196,22 @@ TEST(PesAudience, TheSupportersColoursAreThoseOfTheFirstAndSecondKit) {
   EXPECT_FALSE(pes::AudienceTeamColours(table, 101));
 }
 
+// PES's corner stands are quads turned to the pitch: its men face square to the front edge, not to the side of the slot.
+TEST(PesAudience, AManFacesSquareToTheFrontEdgeOfHisQuad) {
+  pes::AudienceRow row;
+  row.tenRows = 0.1f;
+  row.share[0] = 0.5f;
+  // front edge turned 30 degrees: A - D = (-cos 30, 0, sin 30) x 11 m, the seats rising away from the pitch behind it
+  const float x = 9.5263f, z = 5.5f;
+  row.corner[3] = {x, 1, 40};
+  row.corner[0] = {0, 1, 40 + z};
+  row.corner[1] = {2.5f, 5, 44.33f + z};
+  row.corner[2] = {x + 2.5f, 5, 44.33f};
+  const auto seats = pes::AudienceSeatsOf(std::span(&row, 1), 0, {});
+  ASSERT_FALSE(seats.empty());
+  for (const auto& s : seats) EXPECT_NEAR(s.yaw, -150.0f * 3.14159265f / 180.0f, 1e-3f);
+}
+
 // A packfile with one skeleton of two bones, "a" and its child "b".
 Blob Skeleton() {
   Blob f;

@@ -129,6 +129,10 @@ only 30 to 45 cd/m² over the paint, less than what is missing. No texture is ex
 Killed as well: the puddle layer. It lies over the whole pitch and writes material type 1, but its mask is 0 everywhere within 40 m of the middle.
 Seen, not explained: the added light is strongest where the shown picture comes near white (the exposure stops at 2^-8 in the wet night), so the step from light to picture
 (bloom, the display mapping) is the next place to look.
+Since read: `DR_VolFog_TppTonemap` also multiplies the specular light of a pixel that is neither grass nor metal and whose
+GB2.w is 200/255 by 3 to 7. Paint that lands there would gain white light, most in the wet. Who writes 200/255 is not found
+(no shader of the four packs holds it as a number; the decal writes its texture's alpha); the grass sheen
+(`pes-port-MatchGrass.md`) adds no blue and does not explain the circle.
 
 ## 8. PES's reflection probes (C unless said)
 
