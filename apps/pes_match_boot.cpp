@@ -179,6 +179,8 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_14149D400(PesState&);
 [[gnu::weak]] void pes_fn_140A96360(PesState&);
 [[gnu::weak]] void pes_fn_1442B0500(PesState&);
+[[gnu::weak]] void pes_fn_14130D320(PesState&);
+[[gnu::weak]] void pes_fn_144791C10(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -1279,6 +1281,8 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x14149D400, pes_fn_14149D400, FilmsEnd},
     {0x140A96360, pes_fn_140A96360, FirstStartPages},
     {0x1442B0500, pes_fn_1442B0500, FirstStartPages},
+    {0x14130D320, pes_fn_14130D320, Nothing},  // the start of the step that loads SYSTEM. OPEN: INF it begins the look at the disk (its steps 0 to 2, which nothing readable begins); the constructor sets 3, the loading
+    {0x144791C10, pes_fn_144791C10, Nothing},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
