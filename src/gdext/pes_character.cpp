@@ -352,7 +352,8 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
   struct TechniqueShader { const char* technique; const char* shader; const char* twoSided = nullptr; };
   static constexpr const char *SKIN = "res://shaders/pes_skin.gdshader", *SKIN_TWO_SIDED = "res://shaders/pes_skin_two_sided.gdshader",
                               *BLIN = "res://shaders/pes_blin.gdshader", *BLIN_TWO_SIDED = "res://shaders/pes_blin_two_sided.gdshader",
-                              *GGX = "res://shaders/pes_ggx.gdshader", *GGX_TWO_SIDED = "res://shaders/pes_ggx_two_sided.gdshader";
+                              *GGX = "res://shaders/pes_ggx.gdshader", *GGX_TWO_SIDED = "res://shaders/pes_ggx_two_sided.gdshader",
+                              *GLOW = "res://shaders/pes_glow_figure.gdshader", *ADDED_GLOW = "res://shaders/pes_glow_add.gdshader";
   static constexpr TechniqueShader SHADERS[] = {
       {"pes3DDF_Skin_Occ", SKIN, SKIN_TWO_SIDED},
       {"pes3DDF_Skin", SKIN, SKIN_TWO_SIDED},
@@ -368,6 +369,11 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"pes3DDF_Boots_GGX_LNM", GGX, GGX_TWO_SIDED},
       {"fox3DDF_GGX", GGX, GGX_TWO_SIDED},
       {"fox3DDF_GGX_LNM", GGX, GGX_TWO_SIDED},
+      {"fox3DDF_GGX_UVScroll", "res://shaders/pes_ggx_layered.gdshader", "res://shaders/pes_ggx_layered_two_sided.gdshader"},
+      {"fox3DDF_Blin_LNM", BLIN, BLIN_TWO_SIDED},
+      {"fox3DDF_Blin_Translucent_LNM", BLIN, BLIN_TWO_SIDED},
+      {"pes3DDF_Blin", BLIN, BLIN_TWO_SIDED},
+      {"pes3DDF_Blin_LNM", BLIN, BLIN_TWO_SIDED},
       {"fox3DDC_Blin", "res://shaders/pes_blin_decal.gdshader"},
       {"pes3DDC_Adjust_100", "res://shaders/pes_blin_decal.gdshader"},
       {"pes3DDC_Wet", "res://shaders/pes_wet.gdshader"},
@@ -380,6 +386,10 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"fox3DFW_ConstantSRGB_NDR", CONSTANT_BLEND_SHADER},
       {"fox3DFW_ConstantSRGB_NDR_Solid", CONSTANT_BLEND_SHADER},
       {"fox3DFW_ConstantSRGB_Plain", CONSTANT_BLEND_SHADER},  // the texture and nothing else, past the exposure like _NDR
+      {"fox3DFW_ConstantSRGB", GLOW},
+      {"fox3DFW_ConstantSRGB_UVScroll", GLOW},
+      {"fox3DFW_Constant", GLOW},
+      {"fox3DFW_Lambert", "res://shaders/pes_lambert.gdshader"},
   };
   const TechniqueShader* ts = nullptr;
   for (const auto& t : SHADERS)
@@ -388,8 +398,8 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
   Ref<ShaderMaterial> mat;
   mat.instantiate();
   mat->set_name(ToGd(fm.name));
-  const bool twoSided = ts->twoSided && (alphaFlags & pes::FmdlMesh::TWO_SIDED);
-  mat->set_shader(ResourceLoader::get_singleton()->load(twoSided ? ts->twoSided : ts->shader));  // cached by the loader
+  const bool turned = alphaFlags & pes::FmdlMesh::TWO_SIDED, added = ts->shader == GLOW && pes::FmdlMesh::Adds(alphaFlags);
+  mat->set_shader(ResourceLoader::get_singleton()->load(added ? ADDED_GLOW : turned && ts->twoSided ? ts->twoSided : ts->shader));  // cached by the loader
   mat->set_shader_parameter("is_face", fm.technique == FACE_TECHNIQUE);
   mat->set_shader_parameter("raw_roughness", fm.technique.starts_with(BOOTS_TECHNIQUE));
   for (const auto& [name, v] : fm.params) mat->set_shader_parameter(ToGd(name), Vector4(v.x, v.y, v.z, v.w));
