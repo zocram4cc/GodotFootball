@@ -19,6 +19,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "pes_dispatch.hpp"
 #include "pes_match_files.hpp"
@@ -111,6 +112,17 @@ bool LayerHolds(uint64_t va);
 [[gnu::weak]] void pes_fn_14014B390(PesState&);
 [[gnu::weak]] void pes_fn_143D38000(PesState&);
 [[gnu::weak]] void pes_fn_140169C10(PesState&);
+[[gnu::weak]] void pes_fn_1403DFE10(PesState&);
+[[gnu::weak]] void pes_fn_141957C80(PesState&);
+[[gnu::weak]] void pes_fn_1415CFE80(PesState&);
+[[gnu::weak]] void pes_fn_1414A54A0(PesState&);
+[[gnu::weak]] void pes_fn_1449F0FD0(PesState&);
+[[gnu::weak]] void pes_fn_1414A1B10(PesState&);
+[[gnu::weak]] void pes_fn_1449EDDE0(PesState&);
+[[gnu::weak]] void pes_fn_141B38980(PesState&);
+[[gnu::weak]] void pes_fn_141B389D0(PesState&);
+[[gnu::weak]] void pes_fn_141B38A10(PesState&);
+[[gnu::weak]] void pes_fn_1423D90E0(PesState&);
 [[gnu::weak]] void pes_fn_14016C000(PesState&);
 [[gnu::weak]] void pes_fn_14012BF70(PesState&);
 [[gnu::weak]] void pes_fn_14013AEC0(PesState&);
@@ -152,7 +164,7 @@ constexpr uint64_t kInitializers = 0x142530878, kInitializersEnd = 0x14253DE50; 
 
 // The table PES's init (0x1403FF7A0) goes through, and what it calls around each step.
 constexpr uint64_t kSteps = 0x1434452D0, kStepBytes = 0x20, kStepCount = 15, kStepInit = 0x08, kStepName = 0x00;
-constexpr uint64_t kBeforeSteps = 0x1404064D0, kMakeTimer = 0x141AE0790, kStartTimer = 0x141AE0E30, kTimer = 0x1437CE958, kTimerBytes = 0x80;
+constexpr uint64_t kBeforeSteps = 0x1404064D0, kStartTasks = 0x1404013D0, kAddTasks = 0x1403FFA90, kFrame = 0x1403FF860, kMakeTimer = 0x141AE0790, kStartTimer = 0x141AE0E30, kTimer = 0x1437CE958, kTimerBytes = 0x80;
 
 // Windows' calls of the start. One not named here answers 0, "there is none", and is told once.
 void Zero(PesState& s) { s.gpr[RAX] = 0; }
@@ -200,7 +212,10 @@ void NoInputDevices(PesState& s) {
 }
 void SomeHandle(PesState& s) { s.gpr[RAX] = 1; }
 
+void CounterNow(PesState& s);
+void CounterRate(PesState& s);
 constexpr struct { std::string_view name; void (*model)(PesState&); } kModels[] = {
+    {"kernel32.dll!QueryPerformanceCounter", CounterNow}, {"kernel32.dll!QueryPerformanceFrequency", CounterRate},
     {"dinput8.dll!DirectInput8Create", NoInputDevices}, {"user32.dll!RegisterDeviceNotificationW", SomeHandle}, {"user32.dll!SetWindowsHookExW", SomeHandle},
     {"iphlpapi.dll!GetAdaptersAddresses", OneEmptyAdapter}, {"kernel32.dll!GetTimeZoneInformation", UniversalTime},
     {"dxgi.dll!CreateDXGIFactory1", CreateNoFactory}, {"d3d11.dll!D3D11CreateDevice", CreateNoDevice},
@@ -249,6 +264,17 @@ bool Survives(uint64_t va) {
         std::fprintf(stderr, which == SIGALRM ? "boot: does not end; the calls there:" : "boot: fell; the calls there:");
         TellPesCallers();
         TellWords("rcx", g_cpu.gpr[RCX]);
+        if (const char* look = std::getenv("PES_BOOT_LOOK")) {  // NUMBER OF A REGISTER,OFFSET,WORDS: more of what a piece stands on
+          unsigned number = 0;
+          long long offset = 0;
+          unsigned words = 0;
+          if (std::sscanf(look, "%u,%lli,%u", &number, &offset, &words) == 3)
+            for (unsigned i = 0; i < words; i += 4) {
+              const uint64_t at = g_cpu.gpr[number] + offset + i * 8;
+              std::fprintf(stderr, "boot:   look %#x: %llx %llx %llx %llx\n", i * 8, static_cast<unsigned long long>(At<uint64_t>(at)), static_cast<unsigned long long>(At<uint64_t>(at + 8)),
+                           static_cast<unsigned long long>(At<uint64_t>(at + 16)), static_cast<unsigned long long>(At<uint64_t>(at + 24)));
+            }
+        }
         if (which == SIGALRM) TellWords("*(rcx+0x10)", At<uint64_t>(g_cpu.gpr[RCX] + 0x10));
         void* frames[24];
         for (int i = 2, n = backtrace(frames, int(std::size(frames))); i < n; ++i)
@@ -317,6 +343,77 @@ void TimeNow(PesState& s) {
   s.gpr[RAX] = s.gpr[RCX];
 }
 
+// PES's semaphores (their handle at +0), counted as Windows does: made with a count, one taken without waiting, some given. The start runs on one
+// thread, so a wait for one nobody has given is told and goes on.
+std::map<uint64_t, uint32_t> g_semaphores;  // handle, count
+void MakeSemaphore(PesState& s) {
+  constexpr uint64_t kFirst = 0x10000, kStep = 4;  // as Windows counts handles
+  const uint64_t handle = uint32_t(s.gpr[R8]) ? kFirst + g_semaphores.size() * kStep : 0;
+  if (handle) g_semaphores[handle] = std::min(uint32_t(s.gpr[RDX]), uint32_t(s.gpr[R8]));
+  Store(s.gpr[RCX], handle);
+  s.gpr[RAX] = s.gpr[RCX];
+}
+constexpr uint32_t kNoHandle = 0x18000003;
+void TryTake(PesState& s) {
+  constexpr uint32_t kNothingThere = 0x18000002;
+  const auto it = g_semaphores.find(At<uint64_t>(s.gpr[RCX]));
+  if (it == g_semaphores.end()) return void(s.gpr[RAX] = kNoHandle);
+  s.gpr[RAX] = it->second ? 0 : kNothingThere;
+  if (it->second) --it->second;
+}
+void GiveSemaphore(PesState& s) {
+  const auto it = g_semaphores.find(At<uint64_t>(s.gpr[RCX]));
+  if (it == g_semaphores.end()) return void(s.gpr[RAX] = kNoHandle);
+  it->second += uint32_t(s.gpr[RDX]);
+  s.gpr[RAX] = 0;
+}
+void TakeSemaphore(PesState& s) {
+  const uint64_t from = At<uint64_t>(s.gpr[RSP]);
+  TryTake(s);
+  static std::map<uint64_t, bool> told;
+  if (s.gpr[RAX] && s.gpr[RAX] != kNoHandle && !std::exchange(told[from], true))
+    std::fprintf(stderr, "boot: %#llx waits for a semaphore nobody has given to\n", static_cast<unsigned long long>(from));
+  if (s.gpr[RAX] != kNoHandle) s.gpr[RAX] = 0;
+}
+
+// The next job of fox's group at `rcx` that is ready, 0 when none is: as 0x1403DFE10, but whichever worker a job is meant for (the mask in
+// `edx`), for here one thread does the work of all.
+void TakeReadyJob(PesState& s) {
+  constexpr uint64_t kQueues = 0x1C8, kQueueBytes = 0x40, kQueueCount = 3, kEnd = 0x18, kReady = 0x30;  // a queue: its first node, its last, how many
+  constexpr uint64_t kNodeJob = 0x00, kNodeBefore = 0x08, kNodeNext = 0x10;
+  constexpr uint64_t kTaken = 0x64, kJobState = 0x1C;
+  constexpr uint32_t kRunning = 4;
+  const uint64_t group = s.gpr[RCX];
+  s.gpr[RAX] = 0;
+  for (uint64_t queue = group + kQueues; queue < group + kQueues + kQueueCount * kQueueBytes; queue += kQueueBytes) {
+    const uint64_t node = At<uint64_t>(queue + kNodeNext);
+    if (!At<uint32_t>(queue + kReady) || node == queue + kEnd) continue;
+    const uint64_t before = At<uint64_t>(node + kNodeBefore), next = At<uint64_t>(node + kNodeNext), job = At<uint64_t>(node + kNodeJob);
+    Store(before + kNodeNext, next);
+    Store(next + kNodeBefore, before);
+    Store(node + kNodeBefore, uint64_t{0});
+    Store(node + kNodeNext, uint64_t{0});
+    Store(queue + kReady, At<uint32_t>(queue + kReady) - 1);
+    Store(group + kTaken, At<uint32_t>(group + kTaken) + 1);
+    Store(job + kJobState, kRunning);
+    s.gpr[RAX] = job;
+    return;
+  }
+}
+
+// Whether the card can draw (0: it can). Ours cannot, Godot draws: the main loop (0x1403FF898) then leaves a frame's drawing out.
+void CannotDraw(PesState& s) { s.gpr[RAX] = 1; }
+
+// Windows' counter, to `rcx`, and how many ticks it does in a second.
+void CounterNow(PesState& s) {
+  Store(s.gpr[RCX], Now_ms() * (kWindowsTicks / 1000));
+  s.gpr[RAX] = 1;
+}
+void CounterRate(PesState& s) {
+  Store(s.gpr[RCX], kWindowsTicks);
+  s.gpr[RAX] = 1;
+}
+
 // AVS's lock at `rcx`, free, with a handle in it, for AVS gives up without one. CreateEventA itself goes on answering "none" to everybody: with an
 // event PES hands its work to a second thread and waits for that; without, it does the work at once.
 void MakeAvsLock(PesState& s) {
@@ -378,6 +475,18 @@ void IsOwnLog(PesState& s) {
 // A part's own variables, empty.
 template <uint64_t kVariables, size_t kBytes>
 void StartEmpty(PesState&) { std::memset(reinterpret_cast<void*>(kVariables), 0, kBytes); }
+
+// The commentary's language, `ecx`: as 0x1414A1B60 beside it does for the texts, with the two languages the commentary has an own number for, and the
+// one PES would choose by itself (0x1414A19A0) when this one is not installed and `dl` does not insist.
+void SetCommentaryLanguage(PesState& s) {
+  constexpr uint64_t kLanguage = 0x1434FCE68, kInstalled = 0x143704F14, kBestInstalled = 0x1414A19A0;
+  constexpr uint32_t kText7 = 7, kCommentary7 = 0x17, kText12 = 0x12, kCommentary12 = 0x16;
+  uint32_t language = uint32_t(s.gpr[RCX]);
+  if (language == kText7) language = kCommentary7;
+  if (language == kText12) language = kCommentary12;
+  if (!uint8_t(s.gpr[RDX]) && !(At<uint32_t>(kInstalled) >> (language & 31) & 1)) language = uint32_t(CallBack(s, kBestInstalled, 0, 0));
+  Store(kLanguage, language);
+}
 
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
 void AvsGivesUp(PesState& s) {
@@ -566,6 +675,20 @@ void MakeEmpty(PesState& s) {
   s.gpr[RAX] = s.gpr[RCX];
 }
 
+// Makes the one object of a class that its variable names, of nothing but its methods and zeroes, from cobra's memory.
+template <uint64_t kVariable, uint64_t kMethods, uint64_t kBytes>
+void MakeOnlyOne(PesState& s) {
+  constexpr uint64_t kAllocate = 0x1403FB410, kAlign = 0x10;
+  static const uint32_t kind = 1;
+  if (At<uint64_t>(kVariable)) return;
+  s.gpr[R8] = kAlign;
+  const uint64_t object = CallBack(s, kAllocate, reinterpret_cast<uint64_t>(&kind), kBytes);
+  std::memset(reinterpret_cast<void*>(object), 0, kBytes);
+  Store(object, kMethods);
+  Store(kVariable, object);
+  s.gpr[RAX] = object;
+}
+
 // The common part of the shadow renderers, as 0x141755FA0 sets it up in place: one split of three ones, four pictures.
 void MakeShadowRenderer(PesState& s) {
   constexpr uint64_t kMethods = 0x141755FC8 + 0x12CAFC8, kBytes = 0x30;
@@ -729,6 +852,17 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x14014B390, pes_fn_14014B390, PackedNameLength},
     {0x143D38000, pes_fn_143D38000, PackedNameLength},
     {0x140169C10, pes_fn_140169C10, TicksNow},
+    {0x1403DFE10, pes_fn_1403DFE10, TakeReadyJob},
+    {0x141957C80, pes_fn_141957C80, CannotDraw},
+    {0x1415CFE80, pes_fn_1415CFE80, Zero},  // was the window told to close? There is none
+    {0x1414A54A0, pes_fn_1414A54A0, MakeOnlyOne<0x143705070, 0x14296BB38, 0x10>},  // the achievements' manager: its methods do nothing
+    {0x1449F0FD0, pes_fn_1449F0FD0, MakeOnlyOne<0x143705070, 0x14296BB38, 0x10>},
+    {0x1414A1B10, pes_fn_1414A1B10, SetCommentaryLanguage},
+    {0x1449EDDE0, pes_fn_1449EDDE0, SetCommentaryLanguage},
+    {0x141B38980, pes_fn_141B38980, MakeSemaphore},
+    {0x141B389D0, pes_fn_141B389D0, TryTake},
+    {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
+    {0x1423D90E0, pes_fn_1423D90E0, TakeSemaphore},
     {0x14016C000, pes_fn_14016C000, TicksNow},
     {0x14012BF70, pes_fn_14012BF70, AvsGivesUp},
     {0x14013AEC0, pes_fn_14013AEC0, MakeAvsLock},
@@ -811,6 +945,11 @@ void BootPes() {
     const uint64_t step = kSteps + i * kStepBytes;
     if (const uint64_t va = At<uint64_t>(step + kStepInit)) RunPiece("step", i, reinterpret_cast<const char*>(At<uint64_t>(step + kStepName)), va);
   }
+  RunPiece("behind the steps", 0, "", kStartTasks);
+  RunPiece("behind the steps", 1, "", kAddTasks);
+  const char* frames = std::getenv("PES_BOOT_FRAMES");
+  for (uint64_t frame = 0; frame < (frames ? std::strtoull(frames, nullptr, 10) : 0); ++frame)
+    if (!RunPiece("frame", frame, "", kFrame)) break;
   if (const char* path = std::getenv("PES_BOOT_VARIABLES")) {  // the program's own variables as this start leaves them, to compare with a finished one
     constexpr uint64_t kVariables = 0x14339B000, kVariableBytes = 0x72A000;
     std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(kVariables), kVariableBytes);
