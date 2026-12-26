@@ -1,4 +1,5 @@
 // PES's bitmap fonts (WFNT), and the colour tags in the texts they draw.
+#include <algorithm>
 #include <charconv>
 #include <stdexcept>
 
@@ -77,6 +78,11 @@ std::string Plain(const std::string& text) {
   std::string plain;
   for (const Run& run : Runs(text)) plain += run.text;
   return plain;
+}
+
+double NameTagRoom(double natural) {
+  constexpr double kNode = 216, kTexture = 256, kShown = 0.75;
+  return std::min(natural, kNode * (natural < kTexture * kShown ? kShown : 2 * kShown));
 }
 
 std::vector<uint32_t> Font::Characters(const std::string& text) {

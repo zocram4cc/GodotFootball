@@ -11,6 +11,7 @@
 #include "pes/fpk.hpp"
 #include "pes/fox2.hpp"
 #include "pes/lighting.hpp"
+#include "pes/rpd.hpp"
 #include "pes/vfs.hpp"
 
 namespace {
@@ -121,7 +122,7 @@ TEST(LightingRig, St002SpansAndGroups) {
   EXPECT_EQ(day.name, "TimeSpan1500_day");
   const pes::TimeSpanSettings& night = rig->SpanForDayNight(true, 1);
   EXPECT_EQ(night.name, "TimeSpan1900_night_w");
-  EXPECT_EQ(night.settings.gameInitialExposureValue, -9);
+  EXPECT_EQ(night.settings.gameExposure.initial, -9);
   EXPECT_DOUBLE_EQ(day.settings.sunLux, 100000);  // span overrideAtmosphere
   // Proxy enable lists (report §4.2): the day spans name the ReflectionProbe
   // subtree; the late spans add the interior-light subtree.
@@ -304,14 +305,25 @@ TEST(Lamp, TemperatureKeepsTheLuminance) {
   const auto luminance = [](const pes::Vec3& c) { return 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z; };
   pes::RigLight lamp;
   lamp.lumen = 1000;
+  lamp.umbraAngle = 110, lamp.penumbraAngle = 0, lamp.attenuationExponent = 1.2;  // a floodlight: fills 1.2179 sr
   const pes::Vec3 white = pes::LampLight(lamp);
   EXPECT_NEAR(white.x, white.y, 1e-9);
   EXPECT_NEAR(white.z, white.y, 1e-9);
-  EXPECT_NEAR(luminance(white), 1000 / 3.14159265, 6);  // PES keeps the green of 6500 K, 0.984
+  EXPECT_NEAR(luminance(white), 1000 / 3.14159265 / 1.2179, 6);
   lamp.temperature = 10000;
   const pes::Vec3 cold = pes::LampLight(lamp);
   EXPECT_GT(cold.z, 1.2 * cold.x);
   EXPECT_NEAR(luminance(cold), luminance(white), 15);
+}
+
+// PES's own numbers, out of its memory at stadium 54 and 29.
+TEST(Lamp, LightIsSpreadOverTheCone) {
+  pes::RigLight lamp;
+  lamp.temperature = 6500, lamp.lumen = 8e6, lamp.powerScale = 0.8;
+  lamp.umbraAngle = 110, lamp.penumbraAngle = 0, lamp.attenuationExponent = 1.2;
+  EXPECT_NEAR(pes::LampLight(lamp).y, 1645600, 50);
+  lamp.penumbraAngle = 1;
+  EXPECT_NEAR(pes::LampLight(lamp).y, 1645400, 50);
 }
 
 // The corner of a cone that is flat within its penumbra is rounded off; the floodlights have none.
@@ -327,6 +339,26 @@ TEST(Lamp, FittedConeIsPes) {
       EXPECT_NEAR(ours, pes, penumbra > 0 ? 0.17 : 0.07) << umbra << " at " << a;
     }
   }
+}
+
+// Every probe of stadium 54's rain rig has a baked cubemap for each of the rig's time spans: the names are what key them.
+TEST(ProbeCubes, EveryProbeHasACubeForEverySpan) {
+  if (!Vfs()) GTEST_SKIP() << "PES21_ROOT not set";
+  std::string err;
+  const auto rig = pes::LoadLightRig(*Vfs(), 54, true, &err);
+  ASSERT_TRUE(rig) << err;
+  std::string path = pes::LightRigPath(54, true);
+  path.pop_back();
+  const auto pack = Vfs()->Read(path, &err);
+  ASSERT_TRUE(pack) << err;
+  const pes::ProbeCubes cubes = pes::ParseProbeCubes(*pack, &err);
+  ASSERT_FALSE(cubes.cubes.empty()) << err;
+  for (const auto& span : rig->spans)
+    for (const auto& probe : rig->probes) {
+      const pes::ProbeCube* cube = cubes.Find(probe.name, span.name);
+      ASSERT_NE(cube, nullptr) << probe.name << " " << span.name;
+      EXPECT_EQ(cubes.Face(*cube, 5).data() + cubes.Face(*cube, 5).size(), cubes.file.data() + cube->offset + 6 * cubes.Face(*cube, 0).size());
+    }
 }
 
 }  // namespace

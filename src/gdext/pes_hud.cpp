@@ -199,7 +199,8 @@ void PesHud::set_gauge(const String& movie, const String& clip, double part, con
 }
 void PesHud::set_tag(const String& name, const String& text, const Vector2& middle, double scale) {
   if (text.is_empty()) tags_.erase(FromGd(name));
-  else tags_[FromGd(name)] = {{text, 1, scale, kMatchBold, Color(1, 1, 1)}, middle};
+  // PES draws a name over a man white whatever colour its tags give it on the plate.
+  else tags_[FromGd(name)] = {{ToGd(pes::afp::Plain(FromGd(text))), 1, scale, kMatchBold, Color(1, 1, 1)}, middle};
 }
 void PesHud::set_dots(const String& movie, const PackedVector2Array& places, const PackedColorArray& colours, const Vector2& ball) {
   Screen* s = Find(movie);
@@ -363,7 +364,7 @@ void PesHud::draw(const RID& item, const Transform2D& stage) const {
   const auto tag_face = faces_.find(kMatchBold);
   for (const auto& [name, tag] : tags_) {
     if (tag_face == faces_.end()) break;
-    const Size2 box(real_t(tag_face->second.font.Width(FromGd(tag.text.text)) * tag.text.scale * kFontUnit), 0);
+    const Size2 box(real_t(pes::afp::NameTagRoom(tag_face->second.font.Width(FromGd(tag.text.text)) * tag.text.scale * kFontUnit)), 0);
     const Vector2 corner = tag.middle - box / 2;
     for (const Vector2& edge : {Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)})
       DrawText(item, stage * Transform2D(0, corner + edge), box, tag.text, Color(0, 0, 0, 0.5));

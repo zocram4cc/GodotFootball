@@ -27,6 +27,39 @@ lights_and_shadows/use_physical_light_units=true
 
 [shader_globals]
 
+pes_mirrors={
+"type": "float",
+"value": 0.0
+}
+pes_mirror_places={
+"type": "sampler2D",
+"value": ""
+}
+pes_mirror_0={
+"type": "samplerCube",
+"value": ""
+}
+pes_mirror_1={
+"type": "samplerCube",
+"value": ""
+}
+pes_mirror_2={
+"type": "samplerCube",
+"value": ""
+}
+pes_mirror_3={
+"type": "samplerCube",
+"value": ""
+}
+pes_mirror_4={
+"type": "samplerCube",
+"value": ""
+}
+pes_mirror_5={
+"type": "samplerCube",
+"value": ""
+}
+
 ; PES's exposure 2^EV of the frame being drawn, set by PesPostEffect.
 pes_exposure={
 "type": "float",
