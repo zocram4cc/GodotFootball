@@ -98,6 +98,8 @@ Refused with a line on the error output: a man not on the pitch, one who has bee
 ## 5. The way in, and the log
 
 Orders are lines on the standard input of `pes_match`, when that is a pipe or a socket; they count for the frame about to run. `PesMatch.order(text)` sends one.
+(Besides the coach's, the menus send `skip`, `continue`, `breaks wait`, `highlights`, `highlights next` and `highlights end`:
+[pes-re-match-report.md](../re/pes-re-match-report.md) 4.)
 The program computes ahead of the picture as far as the pipe holds, so an order shows some tenths of a second later.
 
 `PES_COACH_LOG=FILE` writes every order with its frame, `PES_COACH_PLAY=FILE` gives such a file's orders again: state and log are the same match. The scene writes

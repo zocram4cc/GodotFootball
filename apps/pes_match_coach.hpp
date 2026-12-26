@@ -49,6 +49,9 @@ std::optional<NextMatch> AskedMatch();
 bool AskedSkip();
 // "continue": since the last call? And whether a break waits for it.
 bool AskedContinue();
+// The orders "highlights" (PES shows them from a break's menu), "highlights next" and "highlights end" (its two buttons while they play).
+enum class Highlights : uint8_t { kNone, kShow, kNext, kEnd };
+Highlights AskedHighlights();
 bool BreaksWait();
 // The computer's changes of men, 0 (off) to 3, as ordered: part of a saved state.
 uint32_t ComputerChanges(int side);

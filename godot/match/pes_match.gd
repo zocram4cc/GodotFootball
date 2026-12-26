@@ -72,6 +72,7 @@ var _offer: PlanOffer  # the plan made in the menu for the match to come
 var _settings := preload("res://match/hud/pes_system_settings.gd").new()
 var turf_on := true
 var _break_answered := false  # PES takes some frames to go on
+var _highlights := false      # PES shows them; it comes back to the break's panel
 var _order := ""  # of the menus; none when the match came from the command line, which nobody need watch
 var _curtain := CanvasLayer.new()  # black until the first match stands
 var _loading := false  # PES loads the ordered match and sends no pictures; the scene does not wait for one
@@ -300,6 +301,17 @@ func _leave_report(what: int) -> void:
 	match what:
 		_report.What.SYSTEM: _settings.open()
 		_report.What.RECORDS: _records.open()
+		_report.What.HIGHLIGHTS:
+			_highlights = true
+			_break_answered = true
+			_run_match(true)
+			pes_match.order("highlights")
+			_report.watch_highlights()
+		_report.What.NEXT_HIGHLIGHT:
+			pes_match.order("highlights next")
+		_report.What.END_HIGHLIGHTS:
+			pes_match.order("highlights end")
+			_report.close()
 		_report.What.GAME_PLAN:
 			_plan.look_at(pes_match, _team, _name_of_team)
 			_plan.open(0)
@@ -464,7 +476,11 @@ func _process(delta: float) -> void:
 		_curtain.visible = false
 	var waits: bool = (pes_match.at_break() or pes_match.over()) and not _loading
 	_break_answered = _break_answered and waits
-	if waits != (_report.is_up() or _break_answered):
+	if _highlights:
+		if waits and not _break_answered:  # PES is back at the break
+			_highlights = false
+			_report.open(_report.Kind.RESULT if pes_match.over() else _report.Kind.BREAK, false)
+	elif waits != (_report.is_up() or _break_answered):
 		if waits:
 			_report.open(_report.Kind.RESULT if pes_match.over() else _report.Kind.BREAK)
 		else:

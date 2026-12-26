@@ -141,6 +141,7 @@ int NumberOf(const Word* from, const Word* to, const std::string& name) {
 
 std::optional<NextMatch> g_next_match, g_match_comes;  // the second: until a frame brings no more lines, for the orders that follow it
 bool g_skip = false, g_continue = false, g_breaks_wait = false;
+Highlights g_highlights = Highlights::kNone;
 
 // "match HOME AWAY [NAME VALUE]..."
 bool TakeMatchOrder(const std::string& text) {
@@ -546,6 +547,9 @@ bool ReadHead(std::istringstream& words, Target& target, std::string& is) {
 bool Take(const std::string& text) {
   ++g_given;
   if (text == "skip") return g_skip = true;
+  if (text == "highlights") return g_highlights = Highlights::kShow, true;
+  if (text == "highlights next") return g_highlights = Highlights::kNext, true;
+  if (text == "highlights end") return g_highlights = Highlights::kEnd, true;
   if (text == "continue") return g_continue = true;
   if (text == "breaks wait") return g_breaks_wait = true;
   if (text.starts_with("camera ")) return TakeCameraOrder(text);
@@ -993,6 +997,7 @@ void OrderBeforeTheMatch(const std::string& line) { g_before_the_match.push_back
 bool AskedContinue() { return std::exchange(g_continue, false); }
 bool BreaksWait() { return g_breaks_wait; }
 bool AskedSkip() { return std::exchange(g_skip, false); }
+Highlights AskedHighlights() { return std::exchange(g_highlights, Highlights::kNone); }
 
 std::optional<NextMatch> AskedMatch() { return std::exchange(g_next_match, std::nullopt); }
 std::vector<uint32_t> CoachMessages() { return std::exchange(g_messages, {}); }
