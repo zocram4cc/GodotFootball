@@ -304,7 +304,7 @@ int main(int argc, char** argv) {
   pes::player_skills::HandOut(ReadSkills(options.skills_file));
   SetUpCpu();
 #ifdef PES_EMULATE
-  if (std::getenv("PES_BOOT")) return BootPes(), 0;
+  if (std::getenv("PES_BOOT")) return SetInstall(options.game_root), BootPes(), 0;
 #endif
   if (options.for_menus) return ListForMenus(CallPes), NoMatchStands() ? kNoMatch : 0;
   if (options.plans_only) return WritePlans(options), 0;

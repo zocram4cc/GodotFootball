@@ -155,6 +155,8 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_141B379C0(PesState&);
 [[gnu::weak]] void pes_fn_1414EA570(PesState&);
 [[gnu::weak]] void pes_fn_144A9CA40(PesState&);
+[[gnu::weak]] void pes_fn_14140C250(PesState&);
+[[gnu::weak]] void pes_fn_144833920(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -360,7 +362,7 @@ void ReadImports() {
   unsigned long long slot, address;
   char name[512];
   while (std::fscanf(list, "%llx %llx %511s", &slot, &address, name) == 3) {
-    Import import{name, nullptr};
+    Import import{name, WindowsFolders(name)};
     for (const auto& m : kModels)
       if (m.name == import.name) import.model = m.model;
     g_imports[address] = import;
@@ -741,6 +743,13 @@ void SplitByNumber(PesState& s) {
   const auto [low, high] = SplitForSort(reinterpret_cast<uint64_t*>(s.gpr[RDX]), reinterpret_cast<uint64_t*>(s.gpr[R8]), [](uint64_t record) { return At<uint16_t>(record + kNumber); });
   Store(s.gpr[RCX], reinterpret_cast<uint64_t>(low)), Store(s.gpr[RCX] + 8, reinterpret_cast<uint64_t>(high));
   s.gpr[RAX] = s.gpr[RCX];
+}
+
+// std::wstring's own: the text at `rdx` becomes that of the string at `rcx`.
+void AssignWide(PesState& s) {
+  constexpr uint64_t kAssign = 0x141412030;  // (string, text, letters)
+  s.gpr[R8] = std::char_traits<char16_t>::length(reinterpret_cast<const char16_t*>(s.gpr[RDX]));
+  s.gpr[RAX] = CallBack(s, kAssign, s.gpr[RCX], s.gpr[RDX]);
 }
 
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
@@ -1147,6 +1156,8 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x141B379C0, pes_fn_141B379C0, StartThread},
     {0x1414EA570, pes_fn_1414EA570, SplitByNumber},
     {0x144A9CA40, pes_fn_144A9CA40, SplitByNumber},
+    {0x14140C250, pes_fn_14140C250, AssignWide},
+    {0x144833920, pes_fn_144833920, AssignWide},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
