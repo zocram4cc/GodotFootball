@@ -385,7 +385,8 @@ V3 From(SkyColour c) { return {c.r, c.g, c.b}; }
 
 }  // namespace
 
-std::vector<float> BuildSkyTable(const SkyAtmosphere& atmosphere, int orders, unsigned threads) {
+std::vector<float> BuildSkyTable(const SkyAtmosphere& atmosphere, int passes, unsigned threads) {
+  const int orders = passes + 1;
   Atmosphere a;
   a.betaR = From(atmosphere.betaRayleigh);
   a.betaM = From(atmosphere.betaMie);
