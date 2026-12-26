@@ -131,6 +131,12 @@ void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
     if (address != r.left && address >= kPesPackedLow) Found(address);  // the packer's code goes on by branches grow_layer.py cannot tell from decoys
   }
   g_blocks[g_block++ % std::size(g_blocks)] = address;
+  static const auto traced = [] {  // PES_TRACE=FROM-TO: which way the emulated code there goes
+    unsigned long long from = 1, to = 0;
+    if (const char* wish = std::getenv("PES_TRACE")) std::sscanf(wish, "%llx-%llx", &from, &to);
+    return std::pair<uint64_t, uint64_t>(from, to);
+  }();
+  if (address >= traced.first && address < traced.second) std::fprintf(stderr, "trace %#llx rax %#llx\n", static_cast<unsigned long long>(address), static_cast<unsigned long long>(Reg(UC_X86_REG_RAX)));
   r.started = true;
   r.left = address + size;
 }
