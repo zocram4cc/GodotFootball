@@ -68,6 +68,9 @@ class PesMatch : public RefCounted {
   Dictionary hud() const;  // what PES's HUD shows after this frame (pes::MatchHud), the clock as its scoreboard's time
   // Where the name over the man in control stands, as parts of the picture; side 0 home, 1 away. Only when hud() says it is shown.
   Vector2 tag_place(int side, double alpha) const;
+  // PES's triangles over the men in control: one a colour; its middle on the 1920 x 1080 stage.
+  Vector2 marker_place(int marker, double alpha) const;
+  PackedColorArray marker_colours() const;
   Array popups() const;    // pes::MatchPopups: a dictionary for each screen that is up
   // An order of a side's coach (apps/pes_match_coach.hpp says which there are), for the next frame the program runs: some frames after the shown one.
   void order(const String& text);
@@ -87,6 +90,7 @@ class PesMatch : public RefCounted {
   // How much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not.
   double kept_picture() const { return now_.camera.kept; }
   bool stadium_shown() const { return !(now_.objects.hidden & 1u << pes::kShownStadium); }
+  bool play_camera() const { return now_.debug.owner_state == pes::kOwnerPlays && !now_.debug.scene; }  // the match's own camera, no scene's or replay's
   int64_t scene_hidden() const { return now_.objects.hidden; }  // a bit per pes::MatchShown flag
   Array scene_objects(double alpha) const;  // of {model: PES's path, transform}: the rigid objects of the scene PES plays
   // The side (0 home, 1 away) that PES's referee gave a goal on this logic frame, else -1.

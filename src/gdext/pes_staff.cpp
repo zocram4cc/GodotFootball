@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
-#include <tuple>
 
 #include "gdext/pes_model.hpp"
 #include "gdext/pes_texture.hpp"
@@ -273,10 +272,7 @@ void PesStaff::Add(const Ref<PesLibrary>& library, const std::string& path, uint
   if (std::any_of(staff->men.begin(), staff->men.end(), [](const pes::StaffMan& m) { return m.anime < 0; }))
     still = builder->build_model(library, String(path.c_str()), "");
 
-  std::map<std::tuple<int, int, int>, int> pose_of;  // rig, clip, start frame
-  std::vector<int> anime_men(staff->animes.size(), 0);
-  for (const pes::StaffMan& m : staff->men)
-    if (m.anime >= 0) ++anime_men[size_t(m.anime)];
+  std::map<std::pair<int, int>, int> pose_of;  // rig, clip
   for (const pes::StaffMan& m : staff->men) {
     const Rig* rig = m.anime >= 0 ? anime_rig[size_t(m.anime)] : nullptr;
     Node3D* model = model_of(rig ? rig->models : still, m.model);
@@ -285,7 +281,10 @@ void PesStaff::Add(const Ref<PesLibrary>& library, const std::string& path, uint
     if (rig) {
       const pes::StaffAnime& anime = staff->animes[size_t(m.anime)];
       if (rig->bones < 0 || anime.clips.empty()) continue;
-      const std::string& name = anime.clips[size_t(m.place) % anime.clips.size()];
+      // PES gives the men of one StadiumAnime one pose (their bone matrices are alike), from one clock that starts at the clips'
+      // first frame (docs/ports/pes-port-MatchPeople.md 6). OPEN: what it does with the second clip of an anime that lists two
+      // (the seated ball boys and the crane); ours plays the first.
+      const std::string& name = anime.clips.front();
       const auto [clip, fresh] = clip_of.try_emplace(name, -1);
       if (fresh) {
         auto parsed = pes::ParseGani(member(name), &err);
@@ -297,16 +296,13 @@ void PesStaff::Add(const Ref<PesLibrary>& library, const std::string& path, uint
         }
       }
       if (clip->second < 0) continue;
-      // RE-APPROX(pes-re-pitch-people.md): PES's start of each man's clip is not read; a StadiumAnime's men are spread evenly over it.
-      const uint32_t frames = clips_[size_t(clip->second)].frameCount;
-      const int start = int(uint64_t(m.place) * frames / uint64_t(std::max(anime_men[size_t(m.anime)], 1)));
-      const auto [known, first] = pose_of.try_emplace({rig->bones, clip->second, start}, int(poses_.size()));
+      const auto [known, first] = pose_of.try_emplace({rig->bones, clip->second}, int(poses_.size()));
       if (first) {
         Skeleton3D* skeleton = memnew(Skeleton3D);
         skeleton->set_name("Pose" + String::num_int64(int64_t(poses_.size())));
         for (size_t b = 0; b < rigs_[size_t(rig->bones)].size(); ++b) skeleton->add_bone("b" + String::num_int64(int64_t(b)));
         add_child(skeleton);
-        poses_.push_back({skeleton, rig->bones, clip->second, double(start)});
+        poses_.push_back({skeleton, rig->bones, clip->second});
       }
       pose = known->second;
     }
@@ -345,7 +341,7 @@ void PesStaff::update(double seconds, const Vector3& ball, int64_t hidden) {
   seconds_ = seconds;
   for (const Pose& p : poses_) {
     const pes::Gani& clip = clips_[size_t(p.clip)];
-    const double frame = std::fmod(p.start + seconds * kClipFps, double(clip.frameCount));
+    const double frame = std::fmod(seconds * kClipFps, double(clip.frameCount));
     const std::vector<Bone>& bones = rigs_[size_t(p.rig)];
     std::vector<Quaternion> turn(bones.size());
     std::vector<Vector3> at(bones.size());

@@ -128,6 +128,9 @@ struct Run {
 };
 std::vector<Run> Runs(const std::string& text);
 std::string Plain(const std::string& text);  // without the tags
+// The room PES gives a name over a man, `natural` wide on its stage: a name's node, 216 wide, shown at 0.75, or at 1.5 for a
+// name of 256 pixels of its texture and more (0x1420DC6A0). A wider name is narrowed into it.
+double NameTagRoom(double natural);
 
 class Font {
  public:
