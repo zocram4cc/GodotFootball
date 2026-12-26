@@ -197,6 +197,8 @@ uint32_t g_chosen_before[2];                    // the preset tactics the orders
 
 // PES's "Auto Lineup Select" of the support settings before a match (0x1409072E0): 0x1408FC3C0 picks the men by place and their duties in the
 // menu's record. Before a match there is none: one of ours, made by PES's constructor, filled as the match's owner fills it (0x141FCE150).
+// Its "Simple Settings" (0x1408FA730) is the same call with a choice, 1 to 11, which makes the style's preset tactics first; in an exhibition it
+// picks the men with option 2, and the mode (0x1408EA680) is one whose default comes from the team's data.
 constexpr uint64_t kMakePlanRecord = 0x1408E09B0, kAutoLineup = 0x1408FC3C0, kTeamOfSide = 0x1414C10B0, kMatchTeams = 0x35960;
 constexpr uint64_t kRecordBytes = 0x1110, kRecordMode = 0x08, kRecordTeams = 0x1108;
 constexpr uint64_t kPlanBytes = 0x21C;  // of a side in a team's own plan; the record's side is longer
@@ -204,8 +206,9 @@ constexpr uint64_t kPlanLineup = 0x21B;  // the method that was taken: 0 none, e
 constexpr uint32_t kExhibition = 1;
 // The option of PES's list (0x142619DB8: Unedited, By Ability, No Preference, By Form) that a method stands for (0x1408FC2D0).
 uint8_t LineupOption(uint8_t method) { return method >= 2 && method <= 4 ? uint8_t(method - 1) : 0; }
+constexpr uint32_t kSimpleLineup = 2, kSimpleChoices = 11;
 
-void AutoLineup(const PlanView& plan, int team, uint32_t option) {
+void AutoLineup(const PlanView& plan, int team, uint32_t option, uint32_t simple = 0) {
   alignas(16) static uint8_t record[kRecordBytes];
   const uint64_t at = reinterpret_cast<uint64_t>(record), before = At<uint64_t>(kPlanSlot);
   const uint64_t data = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams);
@@ -220,7 +223,7 @@ void AutoLineup(const PlanView& plan, int team, uint32_t option) {
   const uint64_t side = at + kPlanSides + kPlanSideStride * uint64_t(team), chosen = plan.chosen[team];
   std::memcpy(Bytes(side), plan.side[team], kPlanBytes);
   Store(at + kPlanChosen + kPlanChosenStride * uint64_t(team), uint32_t(chosen));
-  CallPes(kAutoLineup, {uint64_t(team), side + kPlaces, side + kPresets + kPresetStride * chosen, chosen, option, 0, 0});
+  CallPes(kAutoLineup, {uint64_t(team), side + kPlaces, side + kPresets + kPresetStride * chosen, chosen, option, simple, simple != 0});
   std::memcpy(plan.side[team], Bytes(side), kPlanBytes);
   Store(kPlanSlot, before);
 }
@@ -923,10 +926,11 @@ void OrdersIntoTheTeams() {
       g_before_the_match.push_back(line);
       continue;
     }
-    if (is == "lineup") {
-      const int option = NumberIn(words, 1, 3);
-      if (option > 0) AutoLineup(plan, target.team, uint32_t(option)), bring(target.team);
-      else std::fprintf(stderr, "pes_match: the teams' plans do not take: %s\n", line.c_str());
+    if (is == "lineup" || is == "simple") {
+      const int value = NumberIn(words, 1, is == "lineup" ? 3 : int(kSimpleChoices));
+      if (value <= 0) std::fprintf(stderr, "pes_match: the teams' plans do not take: %s\n", line.c_str());
+      else if (is == "lineup") AutoLineup(plan, target.team, uint32_t(value)), bring(target.team);
+      else AutoLineup(plan, target.team, kSimpleLineup, uint32_t(value)), bring(target.team);
       continue;
     }
     const auto swap = [&] {

@@ -71,6 +71,10 @@ func _initialize() -> void:
 	check(asked, ["2 captain #3", "2 lineup 3"] as Array[String], "the last choice alone")
 	offer.lineup(1, 0, opened)
 	check(asked, ["2 captain #3"] as Array[String], "unedited")
+	# Simple Settings: each choice starts from the plan the page was opened with.
+	offer.simple(1, 4, opened)
+	offer.simple(1, 7, opened)
+	check(asked, ["2 captain #3", "2 simple 7"] as Array[String], "the last simple setting alone")
 
 	print("game plan: %d failure(s)" % failures)
 	quit(1 if failures else 0)
