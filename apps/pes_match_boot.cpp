@@ -152,6 +152,7 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_141FA6730(PesState&);
 [[gnu::weak]] void pes_fn_14149F8D0(PesState&);
 [[gnu::weak]] void pes_fn_1449E1600(PesState&);
+[[gnu::weak]] void pes_fn_141B379C0(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -308,6 +309,29 @@ void SprintfS(PesState& s) {
   const uint64_t values = s.gpr[RSP] + kFifthArgument - 8;  // the fourth argument's place, then the stack's
   Store(values, s.gpr[R9]);
   s.gpr[RAX] = PutText(Printed(s.gpr[R8], values), s.gpr[RCX], s.gpr[RDX], kNone);
+}
+
+// Starts the thread `rcx` as `rdx` describes it (its name first). PES's threads that do one piece of work and end do it here, at once. The others only get
+// their handle: for those that wait for work, who hands it out does it, and the network has none.
+void StartThread(PesState& s) {
+  constexpr std::string_view kEnds[] = {"SetTmpdbThread", "ModeDataCreationThread", "PreMainCheckThread", "UpdatePostMatchThread", "UpdateDayBeginThread",
+      "UpdateDayEndThread", "SaveSystemBaseFileUtility::Read", "SaveSystemBaseFileUtility::Write", "SaveSystemBaseFileUtility::GetFilePathList", "TextureConvert",
+      "EditManagerDPThread", "EditManagerExportThread", "EditManagerImportThread", "EditDataImportThread", "LoadOtherCategoryData", "SetLivePlayerDataThread",
+      "TransferBeforeTeamSelect", "LoadIdleThread"};
+  constexpr uint64_t kAllocate = 0x1403FB410, kCounted = 0x141B37CC0, kHandleMethods = 0x142AC0820, kHandleBytes = 0x20;
+  constexpr uint64_t kHandle = 0x10, kRun = 0x10, kResult = 0x10, kWindows = 0x18, kAnyHandle = 0x20, kLength = 0x10, kRoom = 0x18, kShort = 0x10;
+  static const uint32_t kind = 1;
+  const uint64_t thread = s.gpr[RCX], about = s.gpr[RDX];
+  const std::string name(reinterpret_cast<const char*>(At<uint64_t>(about + kRoom) >= kShort ? At<uint64_t>(about) : about), At<uint64_t>(about + kLength));
+  const bool ends = std::ranges::count(kEnds, std::string_view(name)) != 0;
+  std::fprintf(stderr, "boot: thread %s%s\n", name.c_str(), ends ? "" : " is not made");
+  s.gpr[R8] = 0;
+  const uint64_t handle = CallBack(s, kAllocate, reinterpret_cast<uint64_t>(&kind), kHandleBytes);
+  CallBack(s, kCounted, handle, 0);
+  Store(handle, kHandleMethods), Store(handle + kResult, uint64_t{0}), Store(handle + kWindows, kAnyHandle);
+  Store(thread + kHandle, handle);
+  if (ends) Store(handle + kResult, CallBack(s, At<uint64_t>(At<uint64_t>(thread) + kRun), thread, 0));
+  s.gpr[RAX] = 0;
 }
 
 void CounterNow(PesState& s);
@@ -1062,6 +1086,7 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x141FA6730, pes_fn_141FA6730, Keep<0x1437F89B0>},
     {0x14149F8D0, pes_fn_14149F8D0, MakeEmpty<0x0C>},  // which of five data packs are here
     {0x1449E1600, pes_fn_1449E1600, MakeEmpty<0x0C>},
+    {0x141B379C0, pes_fn_141B379C0, StartThread},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
