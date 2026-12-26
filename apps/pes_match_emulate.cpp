@@ -245,6 +245,8 @@ void Emulate(PesState& s) {
 
 }  // namespace
 
+bool IsPlainCode(uint64_t va) { return IsPlain(va); }
+
 void (*PesEmulate(uint64_t va, void (*(*held)(uint64_t))(PesState&)))(PesState&) {
   if (!InCode(va)) return nullptr;
   if (!g_uc) Open();

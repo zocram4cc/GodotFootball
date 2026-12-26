@@ -64,6 +64,7 @@ void PrintPesCallers() {
 void TellPesCallers() { PrintPesCallers(); }
 
 bool LayerHolds(uint64_t va) { return __real_lookup(va).fn != nullptr; }
+void (*LayerFunction(uint64_t va))(PesState&) { return __real_lookup(va).fn; }
 
 PesDispatch __wrap_lookup(uint64_t va) {
   if (const PesDispatch d = Known(va); d.fn) return d;
