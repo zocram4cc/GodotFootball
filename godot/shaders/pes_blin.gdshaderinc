@@ -1,5 +1,5 @@
 // The pixel half of fox3DDF_Blin, shared by pes_blin*.gdshader and pes_texanim.gdshader. With PES_ID1 it is fox3DDF_GGX (the metal shading
-// model: roughness as it is, metalness raises F0 alone), with raw_roughness pes3DDF_Boots (pes-re-shaders.md 3.12).
+// model: roughness as it is, METALLIC), with raw_roughness pes3DDF_Boots (pes-re-shaders.md 3.12).
 #include "res://shaders/pes_light.gdshaderinc"
 
 uniform sampler2D Base_Tex_SRGB : source_color, filter_linear_mipmap_anisotropic;
@@ -56,6 +56,15 @@ vec3 pes_layered(vec3 base, vec2 uv) {
 }
 #endif
 
+#ifdef PES_BEHIND_CROWD
+const float BEHIND_m = 0.5;  // INF: a sitting man's hip is 0.37 m behind the strip (PES's bone matrices); its lower part goes behind the step, as in PES's picture
+void vertex() {
+	vec3 eye = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec4 behind = PROJECTION_MATRIX * vec4(eye + normalize(eye) * BEHIND_m, 1.0);
+	POSITION = PROJECTION_MATRIX * vec4(eye, 1.0);
+	POSITION.z = behind.z / behind.w * POSITION.w;
+}
+#endif
 #ifdef PES_TWO_SIDED
 uniform bool turns_back_normal = false;  // the _NC techniques light a back face by its own side
 #endif
@@ -86,7 +95,8 @@ void fragment() {
 	ROUGHNESS = raw_roughness ? srm.g : pes_f(sqrt(srm.g * srm.g + 2.0 * s * s));
 #endif
 	SPECULAR = pes_specular(srm.r);
-	BACKLIGHT = vec3(round(translucency * 63.0) / 63.0, srm.r, texture(MetalnessMap_Tex_LIN, UV).r);
+	BACKLIGHT = vec3(round(translucency * 63.0) / 63.0, srm.r, 0.0);
+	METALLIC = texture(MetalnessMap_Tex_LIN, UV).r;
 	IRRADIANCE = has_light_map ? pes_map_light(UV2, nw, base.rgb, INV_VIEW_MATRIX) : pes_sky_light(nw, INV_VIEW_MATRIX, VERTEX);
 	if (has_NormalMap_Tex_NRM) {
 		NORMAL_MAP = n * 0.5 + 0.5;
