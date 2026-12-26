@@ -235,7 +235,12 @@ running match and the sheet had it afterwards. "Record" is counted from the side
   | `auto switch on` | nothing differs: only the pads read it, and nobody holds one |
   | `auto preset on` | the computer changes preset tactics: in whole matches /k/ went to preset 2 at 45' (seed 11; without the order preset 1 all match) |
 
-  The armband is not drawn: our men carry no captain's band yet.
+- **The armband** (C; seen 26-12-26). The captain is the man of the side's sheet (`+0x1438`, getter `0x1408C5020`). PES moves it on itself: when the computer takes
+  him off, the man coming on has it (`0x140520930`), and when he is no longer on the pitch the fittest for it (`0x140521090`); the game plan page does the same for a
+  coach's change (`0x1408EC600`). He wears `sleeve_*_cap_*` where the others wear `sleeve_*` (`0x141A85A00`; [pes-re-markings.md](../re/pes-re-markings.md) 4): a
+  second mesh on the left arm, textured from the kit's atlas. Seen on the kit's sleeves of /vt/; a team's own player model that covers or replaces the sleeve hides it,
+  as it does in PES. Seen in a match: after `captain` and a change of the captain the band's owner followed. The Champions League's own armband
+  (`cap_sleeve_*`, competition 0x21 only) is left out.
 - **Marks** (seen, the same start with and without the order at frame 1,310, some 7,500 frames of play each): with the ball in the own half the man stood within 3 m of the
   opponent he was given in 29, 34 and 11 % of the frames, against 3, 1 and 0 %; mean distance 9.7, 13.1 and 18.0 m against 23.1, 26.1 and 33.7.
 - **A saved state** keeps all of it: 90 frames after 27 such orders the state was saved, and the 500 frames from it had the same men, ball, HUD and boards as the unbroken run (only

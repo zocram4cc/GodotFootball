@@ -60,6 +60,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("rest_hands", "skeleton", "holds_flag"), &PesMatch::rest_hands, DEFVAL(false));
   ClassDB::bind_method(D_METHOD("man_kit", "index"), &PesMatch::man_kit);
   ClassDB::bind_method(D_METHOD("man_keeper", "index"), &PesMatch::man_keeper);
+  ClassDB::bind_method(D_METHOD("man_captain", "index"), &PesMatch::man_captain);
   ClassDB::bind_method(D_METHOD("man_number", "index"), &PesMatch::man_number);
   ClassDB::bind_method(D_METHOD("stadium"), &PesMatch::stadium);
   ClassDB::bind_method(D_METHOD("ball_id"), &PesMatch::ball_id);
@@ -420,6 +421,11 @@ int PesMatch::man_id(int index) const { return Known(index) ? int(now_.men[index
 int PesMatch::man_kit(int index) const { return IsPlayer(index) ? int(now_.people.kit[UniformSlot(index)] & kKitIndexMask) : 0; }
 bool PesMatch::man_keeper(int index) const { return IsPlayer(index) && now_.people.kit[UniformSlot(index)] & kKitKeeperBit; }
 int PesMatch::man_number(int index) const { return IsPlayer(index) ? int(now_.people.number[index]) : 0; }
+bool PesMatch::man_captain(int index) const {
+  if (!IsPlayer(index)) return false;
+  const pes::MatchCoach& side = now_.coach[index / pes::kOnPitch];
+  return side.captain < pes::kSquadMen && side.man[side.captain].id == now_.men[index].id;
+}
 PackedColorArray PesMatch::banner_colours() const {
   PackedColorArray colours;
   for (const auto& side : now_.people.banner_colour)
