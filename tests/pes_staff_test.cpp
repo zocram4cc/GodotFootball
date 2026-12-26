@@ -1,5 +1,22 @@
 #include <gtest/gtest.h>
 
+#include "pes/match_frame.hpp"
+
+// The walk-in's Env record as PES holds it (stadium 54): its cameramen, coaches and bench are off, its banners on. PES's frame
+// of that moment has only the cameramen's bags at the foot of the stands.
+TEST(PesStaff, TheWalkInSwitchesOffEveryCameraman) {
+  const uint8_t record[pes::kShownBytes] = {1, 0x0F, 1, 1, 0x0C, 0x0F, 0, 0x0F, 0, 0, 1, 1, 1};
+  const uint32_t hidden = pes::SceneHidden(record);
+  for (uint32_t side = 0; side < 4; ++side) {
+    EXPECT_TRUE(hidden >> (pes::kShownCameramen + side) & 1);
+    EXPECT_FALSE(hidden >> (pes::kShownOthers + side) & 1);
+    EXPECT_FALSE(hidden >> (pes::kShownStands + side) & 1);
+  }
+  EXPECT_TRUE(hidden >> pes::kShownCoaches & 1);
+  EXPECT_TRUE(hidden >> pes::kShownBench & 1);
+  EXPECT_FALSE(hidden >> pes::kShownCheer & 1);
+}
+
 #include "pes/ask.hpp"
 #include "pes/fpk.hpp"
 #include "pes/gani.hpp"

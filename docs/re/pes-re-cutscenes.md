@@ -374,9 +374,10 @@ The fields from +0x1a4 on are INF med.
 **Env (type 1, 156 B):**
 - +0x00 u16;
 - +0x02 `char[128]` lightPath (e.g. a `light_config_*.xml` under `fixdemoobj/`; empty in 1,344 of 1,444);
-- +0x82.. 39 u8 flags in DemoPlayEnvData order: stadiumDisp, stadiumBill{Main,Back,Left,Right}, CornerFlag, Cheer, CameraCrane{L,R}, Stand{Main,Back,Left,Right}, Cameraman×4, Others×4, Coach, Bench, EntranceRoute, DemoParts, BackGroundParts, audiDirectionCamera, audiResolutionHigh, audiLod (enum), farGrass, haloType (enum), starFilter, lensFlare, rainType (enum), antiAliasing (enum), vignetting, shadowMap, mobShadow, motionBlur.
-
-Field alignment from +0x82 is INF med.
+- +0x82.. the switches, packed (CONFIRMED: PES's writer of this record from a `DemoPlayEnvData`, 0x141F64D70, and the walk-in's live record):
+  `stadiumDisp`; `stadiumBill{Main,Back,Left,Right}` as bits 1, 2, 4, 8; `CornerFlag`; `Cheer`; `CameraCrane{L,R}` as bits 4, 8;
+  `Stand`, `Cameraman`, `Others` each a byte with the four sides as bits 1, 2, 4, 8; `Coach`; `Bench`; `EntranceRoute`; `DemoParts`;
+  `BackGroundParts`. What follows (audience, effects, lens) starts at +0x8F, not read here.
 
 **Effect (type 3, 188 B):** DemoPlayEffectData order:
 - position, rotation, scale, type, no;

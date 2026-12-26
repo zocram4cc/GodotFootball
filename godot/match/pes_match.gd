@@ -6,7 +6,7 @@ extends Node3D
 ##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers, without the menus; [--seed N] the same match again;
 ##   [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] the match's length and what follows a draw
 ## [--home-kit N --away-kit N] [--stadium N] [--ball N] [--night 0|1] and the other settings of MATCH_OPTIONS [--edit-save FILE] [--follow MAN (0-24)] [--follow-scale S]
-## [--camera-pose px,py,pz,fx,fy,fz,fovdeg]: pins the camera there.
+## [--camera-pose px,py,pz,fx,fy,fz,fovdeg]: pins the camera there. --still N: the match stands from its frame N on, the picture goes on (its exposure settles).
 ## --debug: the debug overlay from the start (F3 switches it). F1: the coaches' keys. F2: the menus for another match. Space: ends the walk-in. --next-match "FRAME HOME AWAY": orders it
 ## then, for tests and captures. --coach-log FILE: where the match writes the coaches' orders
 ## (else user://coach_orders.txt); --coach-play FILE: gives such a file's orders again.
@@ -49,6 +49,7 @@ var _camera: Camera3D
 var _fixed_pose := false
 var _accumulator := 0.0
 var _nets: Array[ArrayMesh] = []  # the goal at -x first
+@onready var _exposure: PesPostEffect = $Camera3D.compositor.compositor_effects.filter(func(effect: CompositorEffect) -> bool: return effect is PesPostEffect)[0]
 var _air: Node3D  # under the camera: what falls between it and the pitch
 var _glow: Node3D  # of the stadium's lamps
 var _lamp_shadows: PesLampShadows  # by night
@@ -415,6 +416,8 @@ func _process(delta: float) -> void:
 		return
 	_accumulator += delta
 	for taken in MAX_STEPS_PER_PICTURE:
+		if args.has("still") and pes_match.frame_number() >= int(args["still"]):
+			break
 		if _accumulator < TICK_S or not pes_match.frame_waits() and (_loading or not _filming):
 			break
 		if pes_match.step() != OK:
@@ -466,6 +469,8 @@ func _add_staff() -> void:
 		_staff = null
 		return
 	print("staff: %d placed" % _staff.get_meta("placed"))
+	_staff.add_banners(library, _stadium_id(), pes_match.banner_teams(), pes_match.banner_colours(), pes_match.banner_slogans())
+	print("banners: %d walls" % _staff.get_meta("banners", 0))
 	add_child(_staff)
 
 # PES's crowd on the stadium's seats; its colours are the two kits', and PES's goal gets both sides reacting.
@@ -533,9 +538,12 @@ func _show_frame(alpha: float) -> void:
 	_show_camera(alpha)
 	if _lamp_shadows:
 		_lamp_shadows.update(_skeletons, _camera)
+	_exposure.in_scene = not pes_match.play_camera()
 	if _air:
 		_air.visible = pes_match.stadium_shown()
-		_glow.visible = _air.visible
+		# PES hides the lamps' light with the parts of the stands the camera has no use for (effect_config.xml's floor and dir, the mask 0x141A2AFD0 takes).
+		# ponytail: who works that mask out is not read. PES's captures say: every light in the walk-in, none before the match's own camera.
+		_glow.visible = _air.visible and not pes_match.play_camera()
 		_air.global_basis = Basis(Vector3.UP, _camera.global_rotation.y)  # rain falls down, however the camera looks
 
 # Card, note, pen and whistle, when PES has the referee hold them.
@@ -738,7 +746,7 @@ func _build_ball() -> void:
 func _build_stadium() -> void:
 	var stadium_id := _stadium_id()
 	var builder := PesModelBuilder.new()
-	var stadium: Node3D = builder.build_stadium(library, stadium_id, pes_match.weather(), int(args["home-team"]))
+	var stadium: Node3D = builder.build_stadium(library, stadium_id, pes_match.weather(), pes_match.night() != 0, int(args["home-team"]))
 	if stadium == null:
 		push_error("stadium %d missing from this install; fallback plane drawn" % stadium_id)
 		var plane := PlaneMesh.new()
@@ -751,6 +759,8 @@ func _build_stadium() -> void:
 		add_child(ground)
 		return
 	add_child(stadium)
+	var has_screens := stadium.get_children().any(func(placed: Node) -> bool: return "/tv_st" in String(placed.get_meta("pes_member", "")))
+	_exposure.shows_on_screens = has_screens
 	builder.light_stadium(stadium, PackedByteArray())
 	if builder.has_own_light(stadium):
 		var light: Node = preload("res://match/pes_stadium_light.gd").new()

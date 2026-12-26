@@ -34,7 +34,7 @@ add_library(pesfmt STATIC
   src/pes/strcode.cpp src/pes/cpk.cpp src/pes/fpk.cpp src/pes/vfs.cpp src/pes/vfs_sider.cpp src/pes/usm.cpp src/pes/ask.cpp src/pes/skl.cpp
   src/pes/ftex.cpp src/pes/fmdl.cpp src/pes/pack_rules.cpp src/pes/mtar.cpp src/pes/gani.cpp src/pes/clips.cpp
   src/pes/fdc.cpp
-  src/pes/anim_names.cpp src/pes/uniform.cpp src/pes/uniform_parts.cpp src/pes/uniform_shader.cpp src/pes/editsave.cpp src/pes/exe.cpp src/pes/handseq.cpp src/pes/locators.cpp src/pes/marking.cpp src/pes/fox2.cpp src/pes/staff.cpp src/pes/stadium.cpp src/pes/stadium_light.cpp src/pes/lighting.cpp src/pes/atsh.cpp src/pes/sun_sky.cpp src/pes/effects.cpp src/pes/afp.cpp src/pes/afp_movie.cpp src/pes/afp_player.cpp src/pes/afp_font.cpp src/pes/audience.cpp src/pes/sound_bank.cpp src/pes/hca.cpp src/pes/sound_mix.cpp src/pes/sound_places.cpp src/pes/match_lists.cpp src/pes/match_report.cpp)
+  src/pes/anim_names.cpp src/pes/uniform.cpp src/pes/uniform_parts.cpp src/pes/uniform_shader.cpp src/pes/editsave.cpp src/pes/exe.cpp src/pes/handseq.cpp src/pes/locators.cpp src/pes/marking.cpp src/pes/fox2.cpp src/pes/staff.cpp src/pes/banner.cpp src/pes/stadium.cpp src/pes/stadium_light.cpp src/pes/lighting.cpp src/pes/atsh.cpp src/pes/sun_sky.cpp src/pes/effects.cpp src/pes/afp.cpp src/pes/afp_movie.cpp src/pes/afp_player.cpp src/pes/afp_font.cpp src/pes/audience.cpp src/pes/sound_bank.cpp src/pes/hca.cpp src/pes/sound_mix.cpp src/pes/sound_places.cpp src/pes/match_lists.cpp src/pes/match_report.cpp)
 target_include_directories(pesfmt PUBLIC src)
 target_link_libraries(pesfmt PUBLIC ZLIB::ZLIB)
 
@@ -226,10 +226,14 @@ if(_pes_frame_layer)
     target_link_libraries(pes_match_emulate PRIVATE ${UNICORN_LIBRARY})
     set(_pes_match_emulate pes_match_emulate)
   endif()
+  # pes_match_reads: which words of the state a match reads (apps/pes_match_reads.hpp).
+  add_executable(pes_match_reads EXCLUDE_FROM_ALL ${_sources} apps/pes_match_reads.cpp)
+  target_compile_definitions(pes_match_reads PRIVATE PES_READS)
+  target_link_options(pes_match_reads PRIVATE ${_link_options})
   # The same check on random balls, without a match: pes_ball_flight_check "$PES_EXE".
   add_executable(pes_ball_flight_check EXCLUDE_FROM_ALL tests/pes_ball_flight_check.cpp ${_pes_by_hand} src/pes/pes_check.cpp)
   target_compile_definitions(pes_ball_flight_check PRIVATE PES_CHECK)
-  foreach(_program pes_match_check ${_pes_match_emulate} pes_ball_flight_check)
+  foreach(_program pes_match_check ${_pes_match_emulate} pes_match_reads pes_ball_flight_check)
     target_include_directories(${_program} PRIVATE src src/pes/translated ${CMAKE_BINARY_DIR}/commit)
     add_dependencies(${_program} build_commit)
     if(TARGET pes_layer)

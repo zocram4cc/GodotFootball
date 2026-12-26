@@ -86,3 +86,21 @@ What PES does with the alpha of a surface, read from its shaders and from the fl
 - **The white rim is PES's too:** the referee's ring in that picture has it, broken up by the tile. It is the colour of the texture behind its transparent part.
 - **Smoothing:** in that picture the dark squares are half mixed with the light ones. PES ends its frame with FXAA or a TAA of its own (`pes-re-lighting.md`, the chain after the
   tonemap); which one ran there is not known. Godot's FXAA gives that picture, its TAA smears the ring.
+
+## Every technique a man's parts can have (26-12-26)
+
+All 16,263 models of the install were read and their techniques held against the table in `pes_character.cpp`. Without an entry a part fell to Godot's own material, which
+a night's exposure turns black. Added:
+
+| technique | parts, packs | drawn with |
+|---|---|---|
+| `fox3DFW_ConstantSRGB`, `_UVScroll`, `fox3DFW_Constant` | 53 parts of about 40 packs, lit with 250 to 10,000,000 | `pes_glow_figure.gdshader`, added light where the mesh asks for it |
+| `fox3DDF_GGX_UVScroll` | 31 of 12, whole figures | `pes_ggx_layered*.gdshader`: the picture moves by `UV0_Speed` a second |
+| `fox3DFW_Lambert` | 2 of 1 | `pes_lambert.gdshader` |
+| `pes3DDF_Blin`, the `_LNM` twins of Blin | 322 of 306 (hair ornaments), 19 of the common pack | `pes_blin*.gdshader` |
+
+Seen in a match by night, stadium 54, teams 706 and 709, before and after: a chart and an outline that were black glow, a black figure is almost invisible as its pack has it.
+INF: that these glows write depth is taken from `fox3DFW_ConstantSRGB_NDR`.
+
+Still on Godot's own material, 1,470 parts: `pes3DDC_Hair2` (944, the shade under the hair of players made in PES's editor), cloth (`fox3DDF_Cloth*`, `pes3DDF_Cloth*`,
+500, PES's own managers and generic people) and 26 single parts. Not looked at in a frame.

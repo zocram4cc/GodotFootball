@@ -32,7 +32,7 @@ constexpr size_t STRING_INFO_BYTES = 8, BUFFER_OFFSET_BYTES = 16;
 constexpr size_t VEC4_BYTES = 16;
 
 // Vertex attribute types.
-enum Attr : uint8_t { POSITION = 0, BONE_WEIGHTS = 1, NORMAL = 2, BONE_INDICES = 7, UV0 = 8, UV1 = 9, TANGENT = 0xE };
+enum Attr : uint8_t { POSITION = 0, BONE_WEIGHTS = 1, NORMAL = 2, BONE_INDICES = 7, UV0 = 8, UV1 = 9, UV2 = 10, TANGENT = 0xE };
 // Vertex attribute encodings, the byte at vfAt+1 (OBS: the VERTEX_FORMATS
 // tables of pitch_st002, goal_post and face.fpk). Only the UV encodings differ
 // between the packs: f32x2 on the pitch, half2 everywhere else.
@@ -244,6 +244,9 @@ std::optional<Fmdl> ParseFmdl(std::span<const uint8_t> blob, std::string* error)
               break;
             case UV1:
               mesh.uv1.push_back(fmt == kFmtF32x2 ? Vec2{f(0), f(1)} : Vec2{h(0), h(1)});
+              break;
+            case UV2:
+              mesh.uv2.push_back(fmt == kFmtF32x2 ? Vec2{f(0), f(1)} : Vec2{h(0), h(1)});
               break;
             case BONE_WEIGHTS:
               mesh.weights.push_back({u8(0) / UNORM8_MAX, u8(1) / UNORM8_MAX, u8(2) / UNORM8_MAX, u8(3) / UNORM8_MAX});

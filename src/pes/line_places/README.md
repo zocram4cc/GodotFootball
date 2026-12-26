@@ -54,3 +54,5 @@ keeps the best it has found, so **the last forward in the squad order leads**. T
 
 `pes_match_check` with a development harness (not in the repository) that puts random situations, formations and tuning into a running match's memory: 0 of
 33,773 calls differ, and every line here ran. Three stretches, 7,500 frames, are the same with PES's function and with ours, byte for byte.
+In a whole match on 26-12-26 six calls before the first kick differ in the sign of a zero: where the defenders are (`+0x7D58`) is 0 in PES and -0 here. Nothing depends on it:
+whole matches are the same byte for byte.
