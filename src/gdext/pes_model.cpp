@@ -46,6 +46,7 @@ constexpr const char *TWO_SIDED_METAL_SHADER = "res://shaders/pes_ggx_two_sided.
 constexpr const char* GLASS_SHADER = "res://shaders/pes_glass.gdshader";
 constexpr const char *GLOW_SHADER = "res://shaders/pes_glow_blend.gdshader", *ADDED_GLOW_SHADER = "res://shaders/pes_glow_add.gdshader";
 constexpr const char* BLIN_DECAL_SHADER = "res://shaders/pes_blin_decal.gdshader";
+constexpr const char* PITCH_PAINT_SHADER = "res://shaders/pes_pitch_paint.gdshader";
 constexpr const char* TEXANIM_SHADER = "res://shaders/pes_texanim.gdshader";
 constexpr const char* TEXANIM_TECHNIQUE = "fox3DDF_GGX_TexAnim_NC";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
@@ -252,6 +253,21 @@ class StaticBuild {
   std::unordered_map<std::string, Ref<godot::Texture>> pictures_;  // of hoardings, by file name
 };
 
+// The Blin decals of a pitch (its paint and lines) lie on its grass and are lit with it (pes_pitch_paint.gdshader).
+void LayPaintOnGrass(const std::vector<pes::FmdlMaterial>& of, const std::vector<Ref<ShaderMaterial>>& materials) {
+  const auto pitch = std::ranges::find(of, PITCH_TECHNIQUE, &pes::FmdlMaterial::technique);
+  if (pitch == of.end()) return;
+  const Ref<ShaderMaterial>& grass = materials[size_t(pitch - of.begin())];
+  for (const auto& mat : materials) {
+    if (mat->get_shader()->get_path() != BLIN_DECAL_SHADER) continue;
+    mat->set_shader(ResourceLoader::get_singleton()->load(PITCH_PAINT_SHADER));
+    for (const char* role : {"Base_Tex_SRGB", "Base_Tex_2_SRGB", "Grain_Tex_LIN", "SlopeTable_Tex_LIN", "RepairColor",
+                             "WithersParameter0", "WithersParameter1", "WithersParameter2", "WithersParameter3",
+                             "WithersParameter4", "WithersParameter5"})
+      mat->set_shader_parameter(String("turf_") + role, grass->get_shader_parameter(role));
+  }
+}
+
 // What a mesh's own flags change in its material: it gets a copy.
 Ref<ShaderMaterial> ForMesh(const Ref<ShaderMaterial>& mat, const pes::FmdlMaterial& fm, const pes::FmdlMesh& mesh) {
   if (fm.technique == PITCH_TECHNIQUE && !(mesh.alphaFlags & pes::FmdlMesh::ALPHA_TESTED)) {
@@ -333,6 +349,7 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
       materials.push_back(build.Material(*m, fm));
       if (fm.technique == BILL_TECHNIQUE) materials.back()->set_shader_parameter("board", BoardOf(name));
     }
+    LayPaintOnGrass(m->materials, materials);
     if (!schedule.is_empty())
       for (size_t i = 0; i < materials.size(); ++i)
         if (m->materials[i].technique == BILL_TECHNIQUE)

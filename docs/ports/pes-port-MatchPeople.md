@@ -96,43 +96,28 @@ Read in the captures from the bone matrices of the drawn men: `StadiumAnimeImpl`
 - OPEN: an anime with two clips (the seated ball boys, the crane). Neither clip alone nor the two one after the other fits the ball
   boys' two captures (8 to 40 degrees); ours plays the first.
 
-## 7. The painted centre circle of stadium 29 (OPEN)
+## 7. The painted centre circle of stadium 29 (solved 26-12-26)
 
-`29nf_play` against ours held at its third frame for 150 frames (`--still 3`), sRGB values of 7x5 boxes:
+PES's paint was nearly white light brighter than ours, wet and dry. The cause is in the paint's G-buffer, not its colour:
 
-| place | PES | ours |
-|---|---|---|
-| ring, left / right / front | 100 185 103 / 84 174 92 / 82 166 88 | 73 154 83 / 66 148 80 / 64 135 71 |
-| heart, far / near | 170 221 102 / 155 203 90 | 144 189 79 / 137 182 74 |
-| grass inside the ring | 76 102 32 | 77 98 39 |
+- `fox3ddf_blin_decal` writes metal 1 (`o2.z`), by the colour's alpha. The decal pass's blend state (in a captured match's
+  memory: write masks RGB, RG, RGB) keeps the grass's shading model, translucency and sheen weight.
+- `SSLighting_Sun` reads F0 = 0.04 + 0.96 metal for shading model 3 too. On paint at alpha 0.5 that is 0.52, thirteen times
+  the grass's: a white sheen of the lamps, the sun and the sky.
+- The albedo is mixed as the G-buffer holds it, encoded; mixed in linear light it comes out a quarter brighter.
 
-The grass agrees, the paint is about two thirds of PES's in linear light. Known (C): the marks are the `pitch_scratch` decal alone
-(`fox3DDC_Blin`), one layer; its texture's alpha is 128 of 255 over every mark, and PES's pixel shader (`fox3ddf_blin_decal`) writes
-colour and alpha as the texture has them, the weight our shader takes too. No 3D blades are drawn at this view. PES's values are what a
-weight of about 0.7 to 0.8 would give; why is not read. What would settle it: the blend state PES draws this decal with, or its albedo
-target at the ring from a GPU capture. Nothing was changed.
+Ported: `godot/shaders/pes_pitch_paint.gdshader` (the Blin decals of a pitch) and the same F0 on the 3D blades. Paint over
+grass (green, each against the grass box beside it, ring / line), play views:
 
-After PES's lamp strength, sky light and scene exposure came in (`main`, bbb616db7), the same boxes of ours: ring 69 159 81 /
-61 153 77 / 60 139 68, heart 148 197 75 / 141 189 70, grass inside 75 98 23. The difference stands.
+| | PES | before | now |
+|---|---|---|---|
+| 29 dry night | 3.0 / 6.2 | 2.3 / 4.3 | 3.2 / 5.6 |
+| 29 wet night | 3.4 / (clipped) | 1.8 | 3.5 |
+| 29 wet day | 3.3 / (clipped) | 2.3 | 2.9 |
 
-**26-12-26, with PES's own exposure read from its memory:** the paint is right when the pitch is dry and wrong when it is wet. Light before exposure (R G B, cd/m²):
-
-| stadium 29 | ring PES | ring ours | clover PES | clover ours | grass PES | grass ours |
-|---|---|---|---|---|---|---|
-| dry night | 64 240 69 | 37 209 50 | 181 333 55 | 176 334 40 | 45 78 10 | 56 88 12 |
-| wet night | 73 176 68 | 22 114 28 | 124 203 52 | 97 183 23 | 29 49 6 | 32 49 7 |
-| wet day | 246 645 284 | 72 516 150 | 430 814 218 | 377 848 120 | 103 188 33 | 105 183 27 |
-
-PES adds nearly white light to the paint and none to the grass beside it: 20 to 30 in the dry, 30 to 60 in the wet night, 130 to 170 by day. So the blend state of the decal is not the cause (killed), nor its colour.
-Killed too: the reflection probe over the pitch. Its box stands on the pitch in the rain rig alone (in the dry one it hangs at 30 to 47 m), which fits, but by night it holds
-only 30 to 45 cd/m² over the paint, less than what is missing. No texture is exchanged for rain (names in memory compared).
-Killed as well: the puddle layer. It lies over the whole pitch and writes material type 1, but its mask is 0 everywhere within 40 m of the middle.
-Seen, not explained: the added light is strongest where the shown picture comes near white (the exposure stops at 2^-8 in the wet night), so the step from light to picture
-(bloom, the display mapping) is the next place to look.
-Since read: `DR_VolFog_TppTonemap` also multiplies the specular light of a pixel that is neither grass nor metal and whose
-GB2.w is 200/255 by 3 to 7. Paint that lands there would gain white light, most in the wet. Who writes 200/255 is not found
-(no shader of the four packs holds it as a number; the decal writes its texture's alpha); the grass sheen
-(`pes-port-MatchGrass.md`) adds no blue and does not explain the circle.
+Not ruled in: the branch of `DR_VolFog_TppTonemap` for GB2.w 200/255 (stadium 29's pitch has `MatParamIndex_0` 200, but
+`pes3ddf_pitch_2020` writes the sheen weight to GB2.w and never that number, and painted grass stays shading model 3, which the
+branch leaves alone). Shortcut: the painted pixel's normal is the paint's, not a mix.
 
 ## 8. PES's reflection probes (C unless said)
 
