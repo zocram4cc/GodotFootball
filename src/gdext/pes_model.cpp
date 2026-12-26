@@ -94,8 +94,8 @@ const char* ShaderFor(const std::string& technique) {
   if (technique.starts_with("fox3DDC_")) return Contains(technique, "_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER;
   if (technique == "pes3DDC_Puddle_GGX" || technique == "pes3DDC_Puddle") return "res://shaders/pes_puddle.gdshader";
   if (technique.starts_with("pes3DDC_Adjust")) return EndsWith(technique, "_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER;
-  if (technique.starts_with("pes3DFW_Glass2") || technique.starts_with("pes3DFW_Glass3")) return GLASS_SHADER;
-  if (technique == "fox3DFW_ConstantSRGB" || technique == "fox3DFW_Constant") return GLOW_SHADER;
+  if (technique.starts_with("pes3DFW_Glass2") || technique.starts_with("pes3DFW_Glass3") || Contains(technique, "_GlassColor")) return GLASS_SHADER;
+  if (technique == "fox3DFW_ConstantSRGB" || technique == "fox3DFW_ConstantSRGB_UVScroll" || technique == "fox3DFW_Constant") return GLOW_SHADER;
   if (technique == "fox3DFW_Lambert") return "res://shaders/pes_lambert.gdshader";
   if (technique == "fox3DFW_ConstantSRGB_NDR" || technique == "fox3DFW_Constant_NDR") return CONSTANT_BLEND_SHADER;
   if (technique == TEXANIM_TECHNIQUE) return TEXANIM_SHADER;
@@ -297,6 +297,9 @@ void AddSkin(const pes::Fmdl& m, const pes::FmdlMesh& mesh, const PackedStringAr
   (*arrays)[Mesh::ARRAY_WEIGHTS] = weights;
 }
 
+// pes_bill.gdshader's `board`: what kind of board a pack holds.
+int BoardOf(const std::string& pack) { return pack.starts_with("ad_") ? 1 : pack.starts_with("tv_") ? 2 : 0; }
+
 // Every fmdl of a pack (or only `want` when set) as one Node3D per fmdl, named
 // after the fmdl and holding its meshes as MeshInstance3Ds, so a caller can
 // place a stadium member by name and reuse the rest. With `bones` the weighted
@@ -324,7 +327,10 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
       continue;
     }
     std::vector<Ref<ShaderMaterial>> materials;
-    for (const auto& fm : m->materials) materials.push_back(build.Material(*m, fm));
+    for (const auto& fm : m->materials) {
+      materials.push_back(build.Material(*m, fm));
+      if (fm.technique == BILL_TECHNIQUE) materials.back()->set_shader_parameter("board", BoardOf(name));
+    }
     if (!schedule.is_empty())
       for (size_t i = 0; i < materials.size(); ++i)
         if (m->materials[i].technique == BILL_TECHNIQUE)
@@ -402,8 +408,7 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
 
 void PesModelBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build_model", "library", "fpk_path", "member", "bones"), &PesModelBuilder::build_model, DEFVAL(PackedStringArray()));
-  ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather", "home_team", "night"), &PesModelBuilder::build_stadium,
-                       DEFVAL(-1), DEFVAL(false));
+  ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather", "night", "home_team"), &PesModelBuilder::build_stadium, DEFVAL(-1));
   ClassDB::bind_method(D_METHOD("has_own_light", "stadium"), &PesModelBuilder::has_own_light);
   ClassDB::bind_method(D_METHOD("light_stadium", "stadium", "file"), &PesModelBuilder::light_stadium);
 }
@@ -425,10 +430,10 @@ Node3D* PesModelBuilder::build_model(const Ref<PesLibrary>& library, const Strin
   return MeshMembers(build, *fpk, *pack, packPath.substr(packPath.find_last_of('/') + 1), want, {}, bones);
 }
 
-Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadium_id, int weather, int home_team, bool night) const {
+Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadium_id, int weather, bool night, int home_team) const {
   if (library.is_null()) return nullptr;
   std::string err;
-  const auto models = pes::LoadStadiumScene(library->vfs(), stadium_id, weather, &err, home_team, night);
+  const auto models = pes::LoadStadiumScene(library->vfs(), stadium_id, weather, night, &err, home_team);
   if (!models) {
     UtilityFunctions::push_error("PES stadium not readable: ", ToGd(err));
     return nullptr;

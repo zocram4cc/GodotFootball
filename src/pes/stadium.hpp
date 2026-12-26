@@ -90,9 +90,12 @@ int TeamStadiumId(const PesVfs& vfs, int teamId);
 // ResolveStadiumId checks against. ponytail: stand-in, see ResolveStadiumId.
 std::vector<int> ValidStadiumIds(const PesVfs& vfs);
 
+// How PES names what belongs to a time of day and a weather: df, dr, nf, nr; snow has none of its own and takes fine's (0x141ED2F60).
+std::string ConditionSuffix(bool night, int weather);
+
 // Assemble one stadium's model placements from its fox2 files, in this order:
-// the scene (<folder>.fpkd), the day/fine overlay (<folder>_df.fpkd, when the
-// pack ships one), the pitch (pitch/<folder>.fpkd), the goals (common goal_post
+// the scene (<folder>.fpkd), the overlay of the time of day and the weather (<folder>_{d,n}{f,r}.fpkd,
+// when the pack ships one), the advertising ring (common/ad), the screens (tv), the pitch (pitch/<folder>.fpkd), the goals (common goal_post
 // .fpkd: post + shadow meshes), the two nets (common goalnet_{l,r}.fpkd), and
 // the corner flags (a per-stadium override when present, else common). Models
 // whose fmdl member is not packaged in the sibling .fpk are dropped — PES
@@ -102,8 +105,8 @@ std::vector<int> ValidStadiumIds(const PesVfs& vfs);
 std::optional<std::vector<PlacedModel>> LoadStadiumScene(const PesVfs& vfs,
                                                          int stadiumId,
                                                          int weather,
+                                                         bool night,
                                                          std::string* error,
-                                                         int homeTeam = -1,
-                                                         bool night = false);
+                                                         int homeTeam = -1);
 
 }  // namespace pes

@@ -1,33 +1,38 @@
 # Changing the code
 
-Read [architecture.md](architecture.md) first. Rules for contributions (no personal data, no PES files, no magic numbers, test first, look at every
-picture you claim) are in [AGENTS.md](../AGENTS.md).
+Read [architecture.md](architecture.md) first: it explains the words used here (image, VA, layer, logic frame). The rules for contributions (no personal
+data, no PES files, no magic numbers, test first, look at every picture you make a claim about) are in [AGENTS.md](../AGENTS.md).
 
-## Where which part lives
+This page covers where each part is, replacing a PES function with your own, adding functions the program lacks, finding out why a match stops, and which
+tests to run.
+
+## Where which part is
 
 | you want to change | look in |
 |---|---|
 | reading PES files (archives, models, textures, animations, databases) | `src/pes/`, tried with `apps/pesfmt_dump.cpp` |
 | skeletons and posing | `src/rig/` |
-| running PES's match: memory, file service, menu answers, half-time, saving | `apps/pes_match.cpp` |
+| running PES's match: memory and options | `apps/pes_match.cpp` |
+| serving PES's files, answering for its menus, breaks, saving | `apps/pes_match_files.cpp`, `pes_match_answers.cpp`, `pes_match_flow.cpp`, `pes_match_state.cpp` |
 | the coaches' orders | `apps/pes_match_coach.cpp`; keys and lists: `godot/match/hud/pes_coach.gd` |
-| popup screens, debug values, light packages a scene waits for | `apps/pes_match_popups.cpp`, `pes_match_debug.cpp`, `pes_match_drawing.cpp` |
+| popup screens, debug values, loading a scene's light | `apps/pes_match_popups.cpp`, `pes_match_debug.cpp`, `pes_match_drawing.cpp` |
+| who the players are and how they are dressed | `apps/pes_match_people.cpp`, `pes_match_builds.cpp` |
 | what goes from the match to Godot | `src/pes/match_frame.hpp` |
 | Godot classes (characters, lighting, crowd, HUD data, audio, cameras) | `src/gdext/` |
 | the scene, HUD drawing, audio playback, shaders, post-processing | `godot/match/`, `godot/shaders/`, `godot/post/` |
-| a PES function rewritten by hand | `src/pes/<topic>/` (`ball_flight` is the example) |
+| a PES function rewritten by hand | `src/pes/<topic>/` (`ball_flight` is the worked example) |
 | the translator and the layer build | `tools/dev/translate/`, `tools/build_pes_layer.sh` |
 | capturing a running PES | `tools/dev/rendezvous/` |
 
-How PES itself does something: [re/README.md](re/README.md). What was built here and what it left open: [ports/README.md](ports/README.md).
-How smoothly it runs, how that is measured and what is open: [render/pes-render-Smoothness.md](render/pes-render-Smoothness.md).
+How PES itself does something: [re/README.md](re/README.md). What was built here and what it left open: [ports/README.md](ports/README.md). How smoothly it
+runs, how that is measured and what is open: [render/pes-render-Smoothness.md](render/pes-render-Smoothness.md).
 
 ## Replace a translated PES function with your own
 
-A function written by hand takes the translated one's place for every caller. The build makes exactly those translated functions *weak*, so your
-definition wins at link time. `src/pes/ball_flight` (gravity, drag, spin, bounce, roll) is the worked example; its
+A function written by hand takes the translated one's place for every caller: the build marks exactly those translated functions as *weak*, so your
+definition wins when the program is linked. `src/pes/ball_flight` (gravity, drag, spin, bounce, roll) is the worked example; its
 [README](../src/pes/ball_flight/README.md) says which number changes what, and
-[ports/pes-port-LayerBuild.md](ports/pes-port-LayerBuild.md) how to choose and cut the next subsystem.
+[ports/pes-port-LayerBuild.md](ports/pes-port-LayerBuild.md) how to choose the next part of PES to rewrite.
 
 1. The function's VA must be in `tools/dev/translate/layer_addresses.txt`, or the layer build refuses.
 2. Write the behaviour in plain C++ under `src/pes/<topic>/`, taking structs and numbers, not registers.
@@ -63,7 +68,7 @@ definition wins at link time. `src/pes/ball_flight` (gravity, drag, spin, bounce
 
 ## Add functions the layer lacks
 
-The program ends with `frame N reaches a function the layer does not hold` and `untranslated (0x...)`.
+The match program ends with `frame N reaches a function the layer does not hold` and `untranslated (0x...)`.
 
 - One address: `"$GF_DIFF_PYTHON" tools/dev/translate/grow_layer.py --exe "$PES_EXE" VA` (a Python that has `capstone`) adds it and everything it
   calls to `layer_addresses.txt`; build again.
@@ -75,7 +80,7 @@ Commit the longer list: it holds addresses only.
 
 ## Find why a match stops
 
-The match program says why on the terminal that started Godot; the scene then reports `PES's match ended after frame N; starting over`.
+The match program says why it stopped on the terminal that started Godot; the scene then reports `PES's match ended after frame N; starting over`.
 
 | message of `pes_match` | meaning | next |
 |---|---|---|
