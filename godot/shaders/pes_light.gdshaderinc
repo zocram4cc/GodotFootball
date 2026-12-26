@@ -15,6 +15,10 @@ global uniform mat4 pes_ambient_b;
 // The material's preset in material_params.fmtt (MatParamIndex_0), set by the builder; preset 0 until then.
 uniform float preset_f0 = 0.0392157;             // A.x
 uniform vec4 preset_tint = vec4(1.0, 1.0, 1.0, 0.0);  // B: specular tint, wrap weight
+#ifdef PES_4MT
+uniform float preset_f0s[4];  // MatParamIndex_0..3
+uniform vec4 preset_tints[4];
+#endif
 
 // The probes of a stadium with precomputed light (EnlightenPPPI, docs/re/pes-re-stadium-light.md): PES's own textures. The grid names the
 // brick of 3 x 3 x 3 probes around a place and its size; a brick's texel holds the light and which way it comes from, a texture a channel.
@@ -92,6 +96,10 @@ void light() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 	vec4 tint = vec4(mix(vec3(1.0), ALBEDO, METALLIC * (1.0 - rim)), 0.0);
 	T = 0.0;
+#elif defined(PES_4MT)
+	int slot = int(BACKLIGHT.b + 0.5);
+	float f0 = preset_f0s[slot];
+	vec4 tint = preset_tints[slot];
 #else
 	float f0 = preset_f0;
 	vec4 tint = preset_tint;

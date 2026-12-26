@@ -2,6 +2,7 @@
 // and one column a joint. The corner flag's cloth. The shader has no wind input: the motion is the file's.
 // The pixels draw as Blin, as every GGX technique here does until its own is mapped (pes_model.cpp).
 shader_type spatial;
+#define PES_ID1  // fox3DDF_GGX_TexAnim: fox3ddf_ggx_texanim_nc.ps writes the metalness map to GB2.z and the roughness as it is
 #include "res://shaders/pes_blin.gdshaderinc"
 
 uniform sampler2D Position_Tex_LIN : filter_linear, repeat_enable;   // t0; its last column holds the joints at rest
