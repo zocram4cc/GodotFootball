@@ -40,6 +40,12 @@ const TEXTS_SKILLS: Array[int] = [0x160004E, 0x1600067, 0x160002C, 0x160004F, 0x
 		0x1600055, 0x1600056, 0x1600057, 0x1600063, 0x160006D, 0x1600064, 0x1600058, 0x160006E, 0x25001B, 0x160004B, 0x160006F, 0x1600070,
 		0x1600065, 0x250023, 0x160003F, 0x1600071, 0x1600066, 0x1600059, 0x1600030, 0x1600060]
 const TEXTS_COM_STYLES: Array[int] = [0x160000B, 0x160000D, 0x160004C, 0x1600012, 0x160004D, 0x160000F, 0x1600013]
+# Skills of ours (src/pes/player_skills), which PES has no texts for: in the order of their bits, from the one behind PES's last.
+# A line is all the page has for a card, so what a computer player cannot use is said in it (docs/re/pes-re-special-players.md, inferred).
+const CARDS: Array[String] = ["All Out", "Sweeper Keeper", "Feint Artist (no effect on COM players)", "Lurker", "Storming Full Back",
+		"Thunder Free Kick", "Joga Bonito (feints: no effect on COM players)", "Step Master (feints: no effect on COM players)", "Cut-in Touch",
+		"Curl Master", "Show Fall", "Sole Trap", "Roulette Touch", "Chapeau Touch", "Sombrero Touch", "Turning Lean", "Raw Strike", "Box Crosser",
+		"Eighth Move", "Switch Turn", "Nedved Drive", "Outside Touch", "Robben Drive"]
 # The film's fields in the order of PES's positions.
 const AREAS_OF_FILM: Array[String] = ["GK", "CB", "LSB", "RSB", "DMF", "CMF", "LMF", "RMF", "OMF", "LWF", "RWF", "ST", "CF"]
 const FILM_PLACE := Vector2(0, 101)  # the films, 878 high, in the middle of the screen's 1080
@@ -170,14 +176,17 @@ func _ability_film() -> String:
 func _show_skills(man: Dictionary) -> void:
 	_text(FILMS[2], "subHead_text_0", plan.lists.text(TEXT_SKILLS), true)
 	_text(FILMS[2], "subHead_text_1", plan.lists.text(TEXT_COM_STYLES), true)
-	_show_list("skill_%d", SKILL_ROWS, TEXTS_SKILLS, man["details"]["skills"])
+	_show_list("skill_%d", SKILL_ROWS, TEXTS_SKILLS, man["details"]["skills"], CARDS)
 	_show_list("playStyleCom_%d", COM_STYLE_ROWS, TEXTS_COM_STYLES, man["details"]["com_styles"])
 
-# has: a bit for each of the texts.
-func _show_list(clip: String, rows: int, texts: Array[int], has: int) -> void:
-	var own := range(texts.size()).filter(func(i: int) -> bool: return has >> i & 1)
+# has: a bit for each of the texts, then for each of our names behind them.
+func _show_list(clip: String, rows: int, texts: Array[int], has: int, names: Array[String] = []) -> void:
+	var own := range(texts.size() + names.size()).filter(func(i: int) -> bool: return has >> i & 1)
 	for row in rows:
-		_text(FILMS[2], clip % row, plan.lists.text(texts[own[row]]) if row < own.size() else NOTHING, false, "page_0")
+		var line := NOTHING
+		if row < own.size():
+			line = plan.lists.text(texts[own[row]]) if own[row] < texts.size() else names[own[row] - texts.size()]
+		_text(FILMS[2], clip % row, line, false, "page_0")
 
 # --- keys and mouse
 

@@ -25,3 +25,13 @@ TEST(PlayerSkills, NamesWhatItDoesNotUnderstandAndKeepsTheRest) {
 }
 
 TEST(PlayerSkills, APlayerNamedTwiceHasBoth) { EXPECT_EQ(ReadSkillList("9: All Out\n9: All Out").of_player.size(), 1u); }
+
+// PES's skill word has 23 bits to spare: a card too many, or two on one bit, would silently give a man another card's rule.
+TEST(PlayerSkills, EveryCardHasABitOfItsOwn) {
+  const SkillList list = ReadSkillList(
+      "1: All Out, Sweeper Keeper, Feint Artist, Lurker, Storming Full Back, Thunder Free Kick, Joga Bonito, Step Master, Cut-in Touch, Curl Master\n"
+      "1: Show Fall, Sole Trap, Roulette Touch, Chapeau Touch, Sombrero Touch, Turning Lean, Raw Strike, Box Crosser, Eighth Move, Switch Turn\n"
+      "1: Nedved Drive, Outside Touch, Robben Drive");
+  EXPECT_TRUE(list.problems.empty());
+  EXPECT_EQ(list.of_player.at(1), ~kPesSkills);
+}

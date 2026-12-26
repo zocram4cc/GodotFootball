@@ -1,6 +1,8 @@
-// Where the skills of ours meet PES: they go in where PES makes a man's row of the squad out of the save or the database, and most of them work by PES's
-// own rule for a single player. Everything here knows PES's calling convention and addresses; nothing else in this directory does. What is known of
-// them: docs/re/pes-re-special-players.md and pes-re-special-players-decode.md.
+// Where the skills of ours meet PES: they go in where PES makes a man's row of the squad out of the save or the database, and they work by PES's own
+// rules for single players. PES asks a man's number, or whether he is number N; where it asks for a rule, a man with the card answers as the player the
+// rule was made for. Everything here knows PES's calling convention and addresses; nothing else in this directory does. What is known of them:
+// docs/re/pes-re-special-players.md.
+#include <algorithm>
 #include <utility>
 
 #include "../pes_call.hpp"
@@ -13,48 +15,29 @@
 
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_ROW_PARTS(DECLARE)
-DECLARE(140A489D0) DECLARE(140A3AF90)
 #undef DECLARE
 // PES's own of the functions replaced below.
-void pes_generated_1409DF7D0(PesState& s);
-void pes_generated_1409E0390(PesState& s);
-void pes_generated_140585020(PesState& s);
-void pes_generated_142104C90(PesState& s);
-void pes_generated_14054C400(PesState& s);
-void pes_generated_1405571C0(PesState& s);
-void pes_generated_140563040(PesState& s);
-void pes_generated_1405DC350(PesState& s);
-void pes_generated_1405948D0(PesState& s);
-void pes_generated_1405A5B20(PesState& s);
-void pes_generated_140641690(PesState& s);
-void pes_generated_140994090(PesState& s);
-void pes_generated_140994C30(PesState& s);
-void pes_generated_14080E9D0(PesState& s);
-void pes_generated_14081CBE0(PesState& s);
-void pes_generated_1407D9570(PesState& s);
+void pes_generated_140A62D90(PesState& s);
+void pes_generated_140A641D0(PesState& s);
+void pes_generated_1406B3920(PesState& s);
+void pes_generated_1406B3560(PesState& s);
 
 namespace {
 
 using namespace pes::player_skills;
 using pes::At;
 using pes::Call;
-using pes::carrier::kPlayers;
-using pes::carrier::Main;
-using pes::carrier::SideOf;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
-
-SkillList g_list;
 
 // --- A man gets his skills
 
 constexpr uint64_t kRowBytes = 0x50, kRowSkills = 0x40;
 
-// Before the row stands the man's identity; its upper half is his number, with two bits that say how he was made (0x141FE40CF takes them off).
+// Before the row stands the man's identity; its upper half is his number.
 uint32_t PlayerOfRow(uint64_t row) {
   constexpr uint64_t kNumberBeforeRow = 4;
-  constexpr uint32_t kNumber = 0x800BFFFF;
-  return At<uint32_t>(row - kNumberBeforeRow) & kNumber;
+  return At<uint32_t>(row - kNumberBeforeRow);
 }
 
 // (maker, row, record, which)
@@ -64,94 +47,127 @@ void MakeRow(PesState& s) {
 #define MAKE_PART(va) Call(s, pes_fn_##va, maker, row, record, which);
   PES_ROW_PARTS(MAKE_PART)
 #undef MAKE_PART
-  if (const auto has = g_list.of_player.find(PlayerOfRow(row)); has != g_list.of_player.end()) At<uint64_t>(row + kRowSkills) |= has->second;
+  At<uint64_t>(row + kRowSkills) |= SkillsOf(PlayerOfRow(row));
 }
 
-// --- Skills that work by PES's rule for one player
+// --- The places where PES asks for one player
 
-constexpr uint32_t kNeuer = 33185, kInzaghi = 972, kRobertoCarlos = 1624;
+constexpr uint32_t kBeckham = 815, kInzaghi = 972, kRobertoCarlos = 1624, kRomario = 1630, kRonaldinho = 1631, kCristiano = 4522, kFigo = 840,
+                   kNoName = 2344, kNeuer = 33185, kDiegoSouza = 34873, kMarcelo = 34908, kNeymar = 40352, kInsigne = 46235, kIniesta = 114584,
+                   kNedved = 990, kOutsideKicker = 3582, kRobben = 3997;
 
-// The number PES compares (0x140A62D90).
-uint32_t& NumberOf(PesState& s, uint32_t player) {
-  constexpr uint64_t kSquadManNumber = 0x118;
-  const uint64_t squad = Call<uint64_t>(s, pes_fn_140A489D0, Main(), SideOf(player));
-  return At<uint32_t>(Call<uint64_t>(s, pes_fn_140A3AF90, squad, player) + kSquadManNumber);
+// A call, the player PES made the rule behind it for, and the skill that now counts like him. In the order of the addresses.
+struct Place {
+  uint32_t call;  // the low half of its address, 0x14...
+  uint32_t number;
+  Skill skill;
+};
+constexpr uint32_t At32(uint64_t va) { return uint32_t(va - 0x140000000); }
+#define P(va, number, skill) {At32(va), number, Skill::skill}
+constexpr Place kPlaces[] = {
+    P(0x14047B163, kNeymar, kFeintArtist),       P(0x14054C575, kInzaghi, kLurker),            P(0x1405573A2, kInzaghi, kLurker),
+    P(0x140563219, kInzaghi, kLurker),           P(0x14058629A, kNeuer, kSweeperKeeper),       P(0x1405948E2, kInzaghi, kLurker),
+    P(0x1405A5B2B, kInzaghi, kLurker),           P(0x1405DC5C5, kInzaghi, kLurker),            P(0x1405F2165, kInzaghi, kLurker),
+    P(0x14061ECF7, kInzaghi, kLurker),           P(0x14061EFEE, kInzaghi, kLurker),            P(0x1406419E6, kRobertoCarlos, kStormingFullBack),
+    P(0x140641BDD, kRobertoCarlos, kStormingFullBack), P(0x1406639E7, kInzaghi, kLurker),      P(0x14066A3FB, kInzaghi, kLurker),
+    P(0x14066D368, kInzaghi, kLurker),           P(0x14066DAF1, kInzaghi, kLurker),            P(0x1406F08F7, kFigo, kTurningLean),
+    P(0x1406F5117, kFigo, kTurningLean),         P(0x1406F6623, kFigo, kTurningLean),          P(0x14071E5BE, kBeckham, kCurlMaster),
+    P(0x14072702C, kCristiano, kStepMaster),     P(0x14072703B, kRonaldinho, kJogaBonito),     P(0x14074D42B, kNeuer, kSweeperKeeper),
+    P(0x1407AC95D, kRonaldinho, kJogaBonito),    P(0x1407D9798, kRonaldinho, kJogaBonito),     P(0x1407D97DB, kRonaldinho, kJogaBonito),
+    P(0x1407D981E, kRonaldinho, kJogaBonito),    P(0x1407D9861, kRonaldinho, kJogaBonito),     P(0x1407D98A1, kCristiano, kStepMaster),
+    P(0x1407D98E0, kCristiano, kStepMaster),     P(0x1407D9CFE, kNeymar, kFeintArtist),        P(0x1407D9D64, kNeymar, kFeintArtist),
+    P(0x1407DA269, kRonaldinho, kJogaBonito),    P(0x1407DA873, kRonaldinho, kJogaBonito),     P(0x1407DAB3B, kRonaldinho, kJogaBonito),
+    P(0x1407DAE34, kRomario, kCutInTouch),       P(0x1407DB424, kRomario, kCutInTouch),        P(0x1407DDF64, kNeymar, kFeintArtist),
+    P(0x1407DDFAC, kRonaldinho, kJogaBonito),    P(0x14080EA4F, kRobertoCarlos, kThunderFreeKick), P(0x14081CEC6, kRobertoCarlos, kThunderFreeKick),
+    P(0x140823A60, kCristiano, kStepMaster),     P(0x14082E625, kRonaldinho, kJogaBonito),     P(0x14084D939, kDiegoSouza, kSombreroTouch),
+    P(0x1408505B5, kRonaldinho, kJogaBonito),    P(0x14085068E, kCristiano, kStepMaster),      P(0x140850899, kRonaldinho, kJogaBonito),
+    P(0x1408508C4, kMarcelo, kSoleTrap),         P(0x1408509CF, kIniesta, kRouletteTouch),     P(0x140850BF7, kRonaldinho, kJogaBonito),
+    P(0x14085168A, kInsigne, kChapeauTouch),     P(0x14085EE49, kNoName, kRawStrike),          P(0x14095C5C5, kInzaghi, kLurker),
+    P(0x14096010E, kInzaghi, kLurker),           P(0x140983ABD, kInzaghi, kLurker),            P(0x140985835, kInzaghi, kLurker),
+    P(0x140988A9C, kInzaghi, kLurker),           P(0x14098EDD0, kInzaghi, kLurker),            P(0x1409945C0, kRobertoCarlos, kStormingFullBack),
+    P(0x140995195, kRobertoCarlos, kStormingFullBack), P(0x1409AE211, kInzaghi, kLurker),      P(0x1409CD4E6, kInzaghi, kLurker),
+    P(0x1409CD874, kInzaghi, kLurker),           P(0x1409DF929, kNeuer, kSweeperKeeper),       P(0x1409E062E, kNeuer, kSweeperKeeper),
+    P(0x142106015, kNeuer, kSweeperKeeper),
+};
+#undef P
+static_assert(std::ranges::is_sorted(kPlaces, {}, &Place::call));
+
+// The place whose call the function just entered returns behind, or nothing. A call of PES's is five bytes.
+const Place* PlaceOfCall(const PesState& s) {
+  constexpr uint64_t kCallBytes = 5;
+  const uint64_t call = At<uint64_t>(s.gpr[RSP]) - kCallBytes - 0x140000000;
+  const auto* place = std::ranges::lower_bound(kPlaces, call, {}, [](const Place& p) { return uint64_t(p.call); });
+  return place != std::end(kPlaces) && place->call == call ? place : nullptr;
 }
 
-// RE-SHIM: while `rule` runs, PES takes everybody who has the skill for the player it made the rule for. That is exact because nothing the rule asks
-// depends on another player's number.
-void ByTheRuleFor(uint32_t one, Skill skill, PesState& s, void (*rule)(PesState&)) {
-  if (g_list.of_player.empty()) return rule(s);
-  struct Borrowed {
-    uint32_t* number;
-    uint32_t his_own;
-  } borrowed[kPlayers];
-  int count = 0;
+bool Holds(PesState& s, uint32_t player, Skill skill) {
   const PesState asked = s;
-  for (uint32_t player = 0; player < kPlayers; ++player) {
-    if (!HasOnThePitch(s, player, skill)) continue;
-    uint32_t& number = NumberOf(s, player);
-    borrowed[count++] = {&number, std::exchange(number, one)};
+  const bool has_it = HasOnThePitch(s, player, skill);
+  s = asked;
+  return has_it;
+}
+
+// (teams, player on the pitch, flags): his number. 0x1406EA7B0, a man's own number, ends in a jump here, so its callers are seen too.
+void Number(PesState& s) {
+  const Place* place = NoneGiven() ? nullptr : PlaceOfCall(s);
+  const uint32_t player = uint32_t(s.gpr[RDX]);
+  pes_generated_140A62D90(s);
+  if (place && Holds(s, player, place->skill)) s.gpr[RAX] = place->number;
+}
+
+// (teams, player on the pitch, number): is he that player?
+void IsThatPlayer(PesState& s) {
+  const Place* place = NoneGiven() ? nullptr : PlaceOfCall(s);
+  const uint32_t player = uint32_t(s.gpr[RDX]), number = uint32_t(s.gpr[R8]);
+  pes_generated_140A641D0(s);
+  if (place && place->number == number && !uint8_t(s.gpr[RAX]) && Holds(s, player, place->skill)) s.gpr[RAX] = 1;
+}
+
+// (lists, player's number, kind): has he the special move of this kind? (Definedatatable.bin)
+struct Move {
+  uint32_t kind;
+  Skill skill;
+};
+constexpr Move kMoves[] = {{1, Skill::kFeintArtist}, {2, Skill::kBoxCrosser},   {8, Skill::kEighthMove},
+                           {17, Skill::kShowFall},   {18, Skill::kSwitchTurn},  {23, Skill::kCutInTouch}};
+
+void HasSpecialMove(PesState& s) {
+  const uint32_t number = uint32_t(s.gpr[RDX]), kind = uint32_t(s.gpr[R8]);
+  pes_generated_1406B3920(s);
+  const uint64_t skills = SkillsOf(number);
+  for (const Move& move : kMoves)
+    if (move.kind == kind && Has(skills, move.skill)) s.gpr[RAX] = 1;
+}
+
+// (lists, player's number, motion, list): the motion PES plays in its place for this player (Derivationdatatable.bin).
+struct Namesake {
+  Skill skill;
+  uint32_t number;
+};
+constexpr Namesake kMotionsOf[] = {{Skill::kCurlMaster, kBeckham},   {Skill::kJogaBonito, kRonaldinho}, {Skill::kStepMaster, kCristiano},
+                                   {Skill::kFeintArtist, kNeymar},   {Skill::kNedvedDrive, kNedved},    {Skill::kOutsideTouch, kOutsideKicker},
+                                   {Skill::kRobbenDrive, kRobben}};
+
+void OwnMotion(PesState& s) {
+  const uint64_t skills = SkillsOf(uint32_t(s.gpr[RDX]));
+  if (!skills) return pes_generated_1406B3560(s);
+  const PesState asked = s;
+  const uint32_t motion = uint32_t(s.gpr[R8]);
+  for (const Namesake& one : kMotionsOf) {
+    if (!Has(skills, one.skill)) continue;
+    s = asked;
+    s.gpr[RDX] = one.number;
+    pes_generated_1406B3560(s);
+    if (uint32_t(s.gpr[RAX]) != motion) return;
   }
   s = asked;
-  rule(s);
-  while (count--) *borrowed[count].number = borrowed[count].his_own;
-}
-
-// PES has two feints for Neymar, and for who has its skills 1, 2 and 3 together: kinds of its own in place of two others, one for each side (INF).
-struct Feint {
-  int32_t plain, fine;
-};
-constexpr Feint kNeymars[] = {{0x5B, 0x7F}, {0x5C, 0x80}};
-
-// (., runner, kind, direction, variant): the kind
-void ChooseFeint(PesState& s) {
-  constexpr uint64_t kVariant = 0x28;  // the fifth argument, on the stack
-  const int32_t kind = int32_t(s.gpr[R8]);
-  for (const Feint& feint : kNeymars) {
-    if (kind != feint.plain || At<int32_t>(s.gpr[RSP] + kVariant) != 0) continue;
-    const PesState asked = s;
-    const bool has_it = HasOnThePitch(s, uint32_t(pes::runner::RunnerOf(asked.gpr[RDX]).Number()), Skill::kFeintArtist);
-    s = asked;
-    if (!has_it) break;
-    s.gpr[RAX] = uint32_t(feint.fine);
-    return;
-  }
-  pes_generated_1407D9570(s);
+  pes_generated_1406B3560(s);
 }
 
 }  // namespace
 
-void pes::player_skills::HandOut(SkillList list) { g_list = std::move(list); }
-
 PES_REPLACE(141FE9B00, MakeRow, {s.gpr[RDX], kRowBytes})
-
-// PES's functions that ask for one player by his number, each for one only, and the skill that now counts like it.
-// How far out he stands.
-void pes_fn_1409DF7D0(PesState& s) { ByTheRuleFor(kNeuer, Skill::kSweeperKeeper, s, pes_generated_1409DF7D0); }
-// The same, in a second place.
-void pes_fn_1409E0390(PesState& s) { ByTheRuleFor(kNeuer, Skill::kSweeperKeeper, s, pes_generated_1409E0390); }
-// Clears the ball, or keeps it in play.
-void pes_fn_140585020(PesState& s) { ByTheRuleFor(kNeuer, Skill::kSweeperKeeper, s, pes_generated_140585020); }
-// Stays out after a clearance.
-void pes_fn_142104C90(PesState& s) { ByTheRuleFor(kNeuer, Skill::kSweeperKeeper, s, pes_generated_142104C90); }
-// Three choices of a mate for a task: he, up front, is left out.
-void pes_fn_14054C400(PesState& s) { ByTheRuleFor(kInzaghi, Skill::kLurker, s, pes_generated_14054C400); }
-void pes_fn_1405571C0(PesState& s) { ByTheRuleFor(kInzaghi, Skill::kLurker, s, pes_generated_1405571C0); }
-void pes_fn_140563040(PesState& s) { ByTheRuleFor(kInzaghi, Skill::kLurker, s, pes_generated_140563040); }
-void pes_fn_1405DC350(PesState& s) { ByTheRuleFor(kInzaghi, Skill::kLurker, s, pes_generated_1405DC350); }
-// Waits by the box.
-void pes_fn_1405948D0(PesState& s) { ByTheRuleFor(kInzaghi, Skill::kLurker, s, pes_generated_1405948D0); }
-// May always start his run.
-void pes_fn_1405A5B20(PesState& s) { ByTheRuleFor(kInzaghi, Skill::kLurker, s, pes_generated_1405A5B20); }
-// Overtakes the man with the ball, two questions.
-void pes_fn_140641690(PesState& s) { ByTheRuleFor(kRobertoCarlos, Skill::kStormingFullBack, s, pes_generated_140641690); }
-// INF: where he runs while he does.
-void pes_fn_140994090(PesState& s) { ByTheRuleFor(kRobertoCarlos, Skill::kStormingFullBack, s, pes_generated_140994090); }
-void pes_fn_140994C30(PesState& s) { ByTheRuleFor(kRobertoCarlos, Skill::kStormingFullBack, s, pes_generated_140994C30); }
-// The speed of a free kick at goal.
-void pes_fn_14080E9D0(PesState& s) { ByTheRuleFor(kRobertoCarlos, Skill::kThunderFreeKick, s, pes_generated_14080E9D0); }
-// Its spin with the outside of the foot.
-void pes_fn_14081CBE0(PesState& s) { ByTheRuleFor(kRobertoCarlos, Skill::kThunderFreeKick, s, pes_generated_14081CBE0); }
-// Which feint he does.
-void pes_fn_1407D9570(PesState& s) { ChooseFeint(s); }
+void pes_fn_140A62D90(PesState& s) { Number(s); }
+void pes_fn_140A641D0(PesState& s) { IsThatPlayer(s); }
+void pes_fn_1406B3920(PesState& s) { HasSpecialMove(s); }
+void pes_fn_1406B3560(PesState& s) { OwnMotion(s); }
