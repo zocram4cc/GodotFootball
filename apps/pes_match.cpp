@@ -49,6 +49,9 @@
 #include "pes_match_nets.hpp"
 #include "pes_match_popups.hpp"
 #include "pes_match_process.hpp"
+#ifdef PES_READS
+#include "pes_match_reads.hpp"
+#endif
 #include "pes_match_sound.hpp"
 #include "pes_match_state.hpp"
 #include "pes_match_system.hpp"
@@ -231,6 +234,9 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
     SetPopupFrame(g_frame_number);
     SetSoundFrame(g_frame_number);
     const auto began = std::chrono::steady_clock::now();
+#ifdef PES_READS
+    GuardStateAgain();
+#endif
     script.Apply(g_frame_number);
     TakeOrders(orders);
     CarryOutOrders(orders);
@@ -265,6 +271,9 @@ int main(int argc, char** argv) {
   FixAddressLayout(argv);
   CatchFaults();
   LoadState(options.state_dir, options.image);
+#ifdef PES_READS
+  GuardState();
+#endif
   if (options.teams_only) return ListTeams(), NoMatchStands() ? kNoMatch : 0;
   ReadRuntimeSlots(options.image);
   if (options.reads_game_files) {  // a layer without the scenes' functions plays on without their files
