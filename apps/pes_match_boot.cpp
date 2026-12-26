@@ -31,6 +31,7 @@
 #include "pes_match_nets.hpp"
 #include "pes_match_drawing.hpp"
 #include "pes_match_camera.hpp"
+#include "pes_match_coach.hpp"
 #include "pes_match_files.hpp"
 #include "pes_match_no_graphics.hpp"
 #include "pes_match_addresses.hpp"
@@ -948,7 +949,14 @@ void FilmsEnd(PesState& s) {
   constexpr uint64_t kName = 0x08, kNameRoom = 0x20, kShort = 0x10;  // of a source
   static uint8_t source[0x80];
   static const uint32_t kind = 2;
+  // As the step itself begins: until movie/fade/settings.json is read, which names the film of each wipe. A replay waits behind one for its file.
+  constexpr uint64_t kRuns = 0x48, kSettings = 0x50, kReadSettings = 0x1414B3190, kSettingsRead = 0x1414B2CF0;
   const uint64_t manager = s.gpr[RCX], list = At<uint64_t>(manager + kFilms), taken = reinterpret_cast<uint64_t>(source);
+  if (!At<uint8_t>(manager + kRuns)) return;
+  if (const uint64_t settings = At<uint64_t>(manager + kSettings)) {
+    CallBack(s, kReadSettings, settings, 0);
+    if (!uint8_t(CallBack(s, kSettingsRead, settings, 0))) return;
+  }
   for (uint64_t node = At<uint64_t>(list); node != list; node = At<uint64_t>(node)) {
     const uint64_t film = At<uint64_t>(node + kFilm);
     if (At<uint8_t>(film + kGivenBack)) return void(CallBack(s, kRemove, manager, film));
@@ -1802,8 +1810,8 @@ void BootPes() {
     if (in_match) SetPopupFrame(g_frame_number), SetSoundFrame(g_frame_number), SetCamera(), AnswerLightPackages();
     static bool walked_in = !std::getenv("PES_BOOT_SKIP_WALK_IN");
     if (in_match && !walked_in) walked_in = SkipWalkIn();  // as the program does when it is asked to skip it
-    CallPes(kFrame, {});
-    RunGameFrame();
+    ReadCoach(g_frame_number);
+    WithFades([] { CallPes(kFrame, {}), RunGameFrame(); });
     if (in_match) StepNets(g_cpu, kDrawStep_s), StepSounds(), PressContinue();
     UseMenus();
     TraceOwner();
