@@ -1,7 +1,12 @@
 #include "gdext/pes_staff.hpp"
 
+#include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
+#include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/skin.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -11,6 +16,8 @@
 #include <tuple>
 
 #include "gdext/pes_model.hpp"
+#include "gdext/pes_texture.hpp"
+#include "pes/banner.hpp"
 #include "pes/fpk.hpp"
 #include "pes/match_frame.hpp"
 #include "pes/skl.hpp"
@@ -107,22 +114,93 @@ uint32_t FlagOf(const pes::StaffMan& m) {
   }
 }
 
+// The pictures the banners are composed of, as 8-bit RGBA.
+pes::Picture Pixels(Ref<Image> image) {
+  if (image.is_null()) return {};
+  if (image->is_compressed()) image->decompress();
+  image->convert(Image::FORMAT_RGBA8);
+  const PackedByteArray data = image->get_data();
+  const int width = image->get_width(), height = image->get_height();
+  return {width, height, {data.ptr(), data.ptr() + size_t(width) * height * 4}};
+}
+
+Ref<ImageTexture> Uploaded(const pes::Picture& p) {
+  PackedByteArray data;
+  data.resize(int64_t(p.rgba.size()));
+  std::memcpy(data.ptrw(), p.rgba.data(), p.rgba.size());
+  Ref<Image> image = Image::create_from_data(p.width, p.height, false, Image::FORMAT_RGBA8, data);
+  image->generate_mipmaps();
+  return ImageTexture::create_from_image(image);
+}
+
 }  // namespace
 
 void PesStaff::_bind_methods() {
+  ClassDB::bind_method(D_METHOD("add_banners", "library", "stadium_id", "teams", "colours", "slogans"), &PesStaff::add_banners);
   ClassDB::bind_method(D_METHOD("build", "library", "stadium_id"), &PesStaff::build);
   ClassDB::bind_method(D_METHOD("update", "seconds", "ball", "hidden"), &PesStaff::update);
 }
 
 bool PesStaff::build(const Ref<PesLibrary>& library, int stadium_id) {
   if (library.is_null()) return false;
-  for (const std::string& path : pes::StaffPacks(stadium_id)) Add(library, path);
+  for (const std::string& path : pes::StaffPacks(stadium_id)) Add(library, path, pes::kShownFlags);
   set_meta("placed", int64_t(men_.size()));
   update(0, Vector3(), 0);
   return !men_.empty();
 }
 
-void PesStaff::Add(const Ref<PesLibrary>& library, const std::string& path) {
+void PesStaff::add_banners(const Ref<PesLibrary>& library, int stadium_id, const PackedInt32Array& teams,
+                           const PackedColorArray& colours, const PackedInt32Array& slogans) {
+  if (library.is_null() || teams.size() < 2 || colours.size() < 4 || slogans.size() < 2) return;
+  const size_t first = men_.size();
+  Add(library, pes::CheerPack(stadium_id), pes::kShownCheer);
+  if (men_.size() == first) return;
+
+  const auto& vfs = library->vfs();
+  std::string err;
+  const pes::BannerPictures load = [&](const std::string& name) {
+    const Ref<Texture2D> t = LoadPesTexture(vfs, "Asset/model/bg/common/cheer/sourceimages/#windx11/" + name + ".ftex", &err);
+    return t.is_valid() ? Pixels(t->get_image()) : pes::Picture();
+  };
+  std::array<pes::BannerTeam, 2> sides;
+  for (int s = 0; s < 2; ++s) {
+    for (int c = 0; c < 2; ++c) {
+      const Color colour = colours[s * 2 + c];
+      sides[s].colour[c][0] = uint8_t(colour.get_r8()), sides[s].colour[c][1] = uint8_t(colour.get_g8()),
+      sides[s].colour[c][2] = uint8_t(colour.get_b8());
+    }
+    sides[s].slogans = int(slogans[s]);
+    const String crest = String("common/render/symbol/flag/e_") + String::num_int64(teams[s]).lpad(6, "0") + "_r.png";
+    if (const auto png = vfs.Read(std::string(crest.utf8().get_data()), &err)) {
+      PackedByteArray data;
+      data.resize(int64_t(png->size()));
+      std::memcpy(data.ptrw(), png->data(), png->size());
+      Ref<Image> image;
+      image.instantiate();
+      if (image->load_png_from_buffer(data) == OK) sides[s].crest = Pixels(image);
+    }
+  }
+  const auto atlases = pes::ComposeBanners(sides, load);
+  const Ref<ImageTexture> banner = Uploaded(atlases[0]), banner2 = Uploaded(atlases[1]);
+
+  // The meshes' own pictures name the slots; PES hangs the composed atlases in their place.
+  for (size_t i = first; i < men_.size(); ++i) {
+    const TypedArray<Node> meshes = men_[i].node->find_children("*", "MeshInstance3D", true, false);
+    for (int64_t m = 0; m < meshes.size(); ++m) {
+      const Ref<Mesh> mesh = Object::cast_to<MeshInstance3D>(meshes[m])->get_mesh();
+      for (int surface = 0; surface < mesh->get_surface_count(); ++surface) {
+        ShaderMaterial* material = Object::cast_to<ShaderMaterial>(mesh->surface_get_material(surface).ptr());
+        if (!material) continue;
+        const String name = material->get_name();
+        if (name == "banner_shader") material->set_shader_parameter("Base_Tex_SRGB", banner);
+        else if (name == "banner_shader2") material->set_shader_parameter("Base_Tex_SRGB", banner2);
+      }
+    }
+  }
+  set_meta("banners", int64_t(men_.size() - first));
+}
+
+void PesStaff::Add(const Ref<PesLibrary>& library, const std::string& path, uint32_t flag) {
   const auto& vfs = library->vfs();
   std::string err;
   const auto fpkd = vfs.Read(path + "d", &err);
@@ -241,7 +319,7 @@ void PesStaff::Add(const Ref<PesLibrary>& library, const std::string& path) {
     man.yaw = std::atan2(ahead.x, ahead.z);
     man.turn = Math::deg_to_rad(double(m.turn_deg));
     man.turn_speed = Math::deg_to_rad(double(m.turn_degps));
-    man.flag = FlagOf(m);
+    man.flag = flag == pes::kShownFlags ? FlagOf(m) : flag;
     man.node = memnew(Node3D);
     man.node->set_transform(man.placed);
     man.node->add_child(model->duplicate());

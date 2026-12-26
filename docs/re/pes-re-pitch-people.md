@@ -72,16 +72,7 @@ Read off this install's own packs (the user's PES21_ROOT, never committed). **OB
 
 ## 5. The fans' banners and the boards at the foot of the stands
 
-- **OBS.** They are of the same kind of pack: `stNNN/cheer/#Win/cheer_stNNN_h_a{1,2}.fpk/.fpkd`, one `StadiumModel`
-  (kind 3) a side and tier, meshes along the walls (st054: z ±43 to ±88, x ±75 to ±132, lower tier 0–9 m, upper 19–26 m).
-- **OBS. Their textures are placeholders.** `stNNN/sourceimages/tga/banner_dumy_bsm` (128×128) names the atlas' slots:
-  for home (red) and away (blue) each `B1 B2` (4:1), `A1 A2 A3` (2:1) and `C1 C2 C3` (6:1); `banner2_dumy_bsm`: home 1–4,
-  away 1–4 (4:1).
-- **OBS. PES composes the atlas at run time** from `common/cheer/sourceimages/`: `banner_pattern_01..04` (cloth patterns,
-  in alpha), `b_txt_{b,w,x}NN` (512×256, ready slogans) and `bN_txt_*_partN`, `name0N` (an alphabet for the team's name),
-  the two teams' colours and emblems. The 4cc install puts its slogans into those files.
-- **OPEN.** The composition (which piece, colour and pattern goes to which slot) is code in the exe. Nothing is drawn for
-  the banners, upper tier and wall round the track, until it is read.
+Drawn; how PES composes their pictures is in `docs/ports/pes-port-MatchPeople.md` 4.
 
 ## 6. What still differs from PES's frames
 
@@ -89,6 +80,6 @@ Read off this install's own packs (the user's PES21_ROOT, never committed). **OB
   their bags are there. Its mask switches `CameramanMain` off, so either the side of a man is not his `direction`, or PES
   drops them by another rule. **Next:** the exe's use of `m_stadiumCameramanMain`.
 - The dugouts' roofs are see-through, PES's are milky.
-- No banners (5). The clips' phases differ (4).
+- The clips' phases differ (4).
 - A few non-finite normals in the staff meshes are drawn as zero (eight warnings at load).
 - Frame cost is not measured.

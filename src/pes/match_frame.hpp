@@ -78,6 +78,10 @@ struct MatchPeople {
   uint32_t number[kMatchPlayers] = {};       // shirt number
   char name[kMatchPlayers][kPrintNameBytes] = {};  // print name, UTF-8
   uint8_t look[kMatchPlayers][kLookBytes] = {};
+  // What the fans' banners are made of (docs/re/pes-re-pitch-people.md 5); home, away.
+  uint32_t team[2] = {};                      // the team's number
+  uint8_t banner_colour[2][2][3] = {};        // the team record's two colours, r g b
+  uint32_t banner_slogans[2] = {};            // which slogan set, b_txt_*NN
 };
 
 // The camera PES draws this frame through, whichever of its cameras that is: in play, kick-off, a scene's, the replay's.
@@ -217,6 +221,7 @@ struct MatchObject {
 // What a scene's Env record switches, one byte each in DemoPlayEnvData's order; the flags from 26 on do not fit its 156 bytes.
 enum MatchShown : uint32_t {
   kShownStadium = 0,      // off: the scene has a set of its own (the tunnel), and PES does not draw the stadium with its pitch
+  kShownCheer = 6,        // the fans' banners
   kShownCrane = 7,        // the camera cranes left and right
   kShownStands = 9,       // by side: main, back, left, right
   kShownCameramen = 13,   // by side
