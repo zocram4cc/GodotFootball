@@ -22,7 +22,7 @@
 // (PES functions written out), dispatch (which code a call runs), answers (in place of the menus), flow (the match's course), frame,
 // men, hud and people (what Godot is told), and coach, sound, popups, teams, light, nets, objects, drawing, debug, emulate.
 //
-// ponytail: the match starts from a captured state. PES's own loading (docs/ports/pes-port-MatchLife.md 2, 3) replaces STATE_DIR.
+// The state is PES's own start's (tools/pes21_import/make_state.py), or was taken out of a running PES.
 #include <signal.h>
 #include <sys/personality.h>
 #include <unistd.h>
@@ -304,11 +304,11 @@ int main(int argc, char** argv) {
   pes::player_skills::HandOut(ReadSkills(options.skills_file));
   SetUpCpu();
 #ifdef PES_EMULATE
-  if (std::getenv("PES_BOOT")) return SetInstall(options.game_root), BootPes(), 0;
+  if (std::getenv("PES_BOOT")) return SetInstall(options.game_root), BootPes(options.state_dir), 0;
 #endif
   if (script.own_clock_ms) {
     if (!GoOnFromOwnStart) Die("the state is one of PES's own start, which this program cannot go on from");
-    GoOnFromOwnStart(script.own_clock_ms);
+    GoOnFromOwnStart(options.state_dir, script.own_clock_ms);
   }
   if (options.for_menus) return ListForMenus(CallPes), NoMatchStands() ? kNoMatch : 0;
   if (options.plans_only) return WritePlans(options), 0;

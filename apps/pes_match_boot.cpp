@@ -1,4 +1,4 @@
-// PES's own start, run from a blank state (tools/dev/blank_state.py): what Windows' runtime and WinMain (0x140227990) do before the first frame.
+// PES's own start, run from a blank state (tools/pes21_import/make_state.py): what Windows' runtime and WinMain (0x140227990) do before the first frame.
 // Development builds only. Each piece runs in a copy of the process first; one that fails there is told and left out.
 #include "pes_match_boot.hpp"
 
@@ -514,11 +514,10 @@ constexpr struct { std::string_view name; void (*model)(PesState&); } kModels[] 
 struct Import { std::string name; void (*model)(PesState&); };
 std::map<uint64_t, Import> g_imports;  // by the address the program calls
 
-// PES_IMPORTS: a line for each of the program's imports, "SLOT ADDRESS NAME".
-void ReadImports() {
-  const char* path = std::getenv("PES_IMPORTS");
-  FILE* list = path ? std::fopen(path, "r") : nullptr;
-  if (!list) Die("PES_IMPORTS names no list");
+// imports.txt of the state: a line for each of the program's imports, "SLOT ADDRESS NAME".
+void ReadImports(const std::string& dir) {
+  FILE* list = std::fopen((dir + "/imports.txt").c_str(), "r");
+  if (!list) Die("the state has no imports.txt");
   unsigned long long slot, address;
   char name[512];
   while (std::fscanf(list, "%llx %llx %511s", &slot, &address, name) == 3) {
@@ -1795,17 +1794,17 @@ static void TellCoaches() {
     std::fprintf(stderr, "boot: frame %d: in the match pad 1 is on side %u, coach %u; pad 2 on side %u, coach %u\n", g_frame_number, now & 0xFF, now >> 8 & 0xFF, now >> 16 & 0xFF, now >> 24);
 }
 
-void GoOnFromOwnStart(uint64_t clock_ms) {
+void GoOnFromOwnStart(const std::string& dir, uint64_t clock_ms) {
   g_own_start = true;
   g_now_ms = clock_ms;
-  ReadImports();
+  ReadImports(dir);
   PutInOurs();
 }
 uint64_t OwnClock_ms() { return g_own_start ? g_now_ms : 0; }
 
-void BootPes() {
+void BootPes(const std::string& dir) {
   ChangeWay();
-  GoOnFromOwnStart(g_now_ms);
+  GoOnFromOwnStart(dir, g_now_ms);
   LetMenusRun();
   SetSoundListenerRuns(true);
   int ran = 0, failed = 0;
