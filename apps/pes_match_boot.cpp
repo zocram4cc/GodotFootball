@@ -119,6 +119,9 @@ bool LayerHolds(uint64_t va);
 [[gnu::weak]] void pes_fn_1449F0FD0(PesState&);
 [[gnu::weak]] void pes_fn_1414A1B10(PesState&);
 [[gnu::weak]] void pes_fn_1449EDDE0(PesState&);
+[[gnu::weak]] void pes_fn_1414AFC60(PesState&);
+[[gnu::weak]] void pes_fn_1413F95A0(PesState&);
+[[gnu::weak]] void pes_fn_144822980(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -486,6 +489,19 @@ void SetCommentaryLanguage(PesState& s) {
   if (language == kText12) language = kCommentary12;
   if (!uint8_t(s.gpr[RDX]) && !(At<uint32_t>(kInstalled) >> (language & 31) & 1)) language = uint32_t(CallBack(s, kBestInstalled, 0, 0));
   Store(kLanguage, language);
+}
+
+// Hands work (a std::function at `rdx`) to the thread of a queue (0x1414AFA10): done at once, there is one thread.
+void WorkAtOnce(PesState& s) {
+  constexpr uint64_t kCallee = 0x38, kCall = 0x10;
+  const uint64_t callee = At<uint64_t>(s.gpr[RDX] + kCallee);
+  if (callee) CallBack(s, At<uint64_t>(At<uint64_t>(callee) + kCall), callee, 0);
+}
+
+// Whether the save data's handler at `rcx` still works: set by its constructor (0x1413F87EE), cleared by its work.
+void StillWorks(PesState& s) {
+  constexpr uint64_t kWorks = 0x10;
+  s.gpr[RAX] = At<uint8_t>(s.gpr[RCX] + kWorks);
 }
 
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
@@ -859,6 +875,9 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x1449F0FD0, pes_fn_1449F0FD0, MakeOnlyOne<0x143705070, 0x14296BB38, 0x10>},
     {0x1414A1B10, pes_fn_1414A1B10, SetCommentaryLanguage},
     {0x1449EDDE0, pes_fn_1449EDDE0, SetCommentaryLanguage},
+    {0x1414AFC60, pes_fn_1414AFC60, WorkAtOnce},
+    {0x1413F95A0, pes_fn_1413F95A0, StillWorks},
+    {0x144822980, pes_fn_144822980, StillWorks},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
