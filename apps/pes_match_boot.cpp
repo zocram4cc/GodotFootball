@@ -122,6 +122,8 @@ bool LayerHolds(uint64_t va);
 [[gnu::weak]] void pes_fn_1414AFC60(PesState&);
 [[gnu::weak]] void pes_fn_1413F95A0(PesState&);
 [[gnu::weak]] void pes_fn_144822980(PesState&);
+[[gnu::weak]] void pes_fn_1419586C0(PesState&);
+[[gnu::weak]] void pes_fn_1414815E0(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -167,7 +169,7 @@ constexpr uint64_t kInitializers = 0x142530878, kInitializersEnd = 0x14253DE50; 
 
 // The table PES's init (0x1403FF7A0) goes through, and what it calls around each step.
 constexpr uint64_t kSteps = 0x1434452D0, kStepBytes = 0x20, kStepCount = 15, kStepInit = 0x08, kStepName = 0x00;
-constexpr uint64_t kBeforeSteps = 0x1404064D0, kStartTasks = 0x1404013D0, kAddTasks = 0x1403FFA90, kFrame = 0x1403FF860, kMakeTimer = 0x141AE0790, kStartTimer = 0x141AE0E30, kTimer = 0x1437CE958, kTimerBytes = 0x80;
+constexpr uint64_t kBeforeSteps = 0x1404064D0, kStartTasks = 0x1404013D0, kAddTasks = 0x1403FFA90, kFrame = 0x1403FF860, kReadyStep = 0x1436F0070, kBaseStep = 0x1436F032C, kMakeTimer = 0x141AE0790, kStartTimer = 0x141AE0E30, kTimer = 0x1437CE958, kTimerBytes = 0x80;
 
 // Windows' calls of the start. One not named here answers 0, "there is none", and is told once.
 void Zero(PesState& s) { s.gpr[RAX] = 0; }
@@ -256,34 +258,39 @@ void TellWords(const char* name, uint64_t from) {
   std::fputc('\n', stderr);
 }
 
+// From here on: a piece that falls or does not end says how the start came there, and ends the process.
+void TellWhatStops() {
+  constexpr unsigned kLongest_s = 12;  // the longest piece that ends takes under a second
+  alarm(kLongest_s);
+  for (const int fault : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGALRM})
+    std::signal(fault, [](int which) {  // the copy is lost anyway: say how the start came here
+      std::fprintf(stderr, which == SIGALRM ? "boot: does not end; the calls there:" : "boot: fell; the calls there:");
+      TellPesCallers();
+      TellWords("rcx", g_cpu.gpr[RCX]);
+      if (const char* look = std::getenv("PES_BOOT_LOOK")) {  // NUMBER OF A REGISTER,OFFSET,WORDS: more of what a piece stands on
+        unsigned number = 0;
+        long long offset = 0;
+        unsigned words = 0;
+        if (std::sscanf(look, "%u,%lli,%u", &number, &offset, &words) == 3)
+          for (unsigned i = 0; i < words; i += 4) {
+            const uint64_t at = g_cpu.gpr[number] + offset + i * 8;
+            std::fprintf(stderr, "boot:   look %#x: %llx %llx %llx %llx\n", i * 8, static_cast<unsigned long long>(At<uint64_t>(at)), static_cast<unsigned long long>(At<uint64_t>(at + 8)),
+                         static_cast<unsigned long long>(At<uint64_t>(at + 16)), static_cast<unsigned long long>(At<uint64_t>(at + 24)));
+          }
+      }
+      if (which == SIGALRM) TellWords("*(rcx+0x10)", At<uint64_t>(g_cpu.gpr[RCX] + 0x10));
+      void* frames[24];
+      for (int i = 2, n = backtrace(frames, int(std::size(frames))); i < n; ++i)
+        std::fprintf(stderr, "boot:   pes_match+%#tx\n", static_cast<const char*>(frames[i]) - &__executable_start);
+      std::_Exit(3);
+    });
+}
+
 bool Survives(uint64_t va) {
   std::fflush(nullptr);
   const pid_t copy = fork();
   if (copy == 0) {
-    constexpr unsigned kLongest_s = 12;  // the longest piece that ends takes under a second
-    alarm(kLongest_s);
-    for (const int fault : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGALRM})
-      std::signal(fault, [](int which) {  // the copy is lost anyway: say how the start came here
-        std::fprintf(stderr, which == SIGALRM ? "boot: does not end; the calls there:" : "boot: fell; the calls there:");
-        TellPesCallers();
-        TellWords("rcx", g_cpu.gpr[RCX]);
-        if (const char* look = std::getenv("PES_BOOT_LOOK")) {  // NUMBER OF A REGISTER,OFFSET,WORDS: more of what a piece stands on
-          unsigned number = 0;
-          long long offset = 0;
-          unsigned words = 0;
-          if (std::sscanf(look, "%u,%lli,%u", &number, &offset, &words) == 3)
-            for (unsigned i = 0; i < words; i += 4) {
-              const uint64_t at = g_cpu.gpr[number] + offset + i * 8;
-              std::fprintf(stderr, "boot:   look %#x: %llx %llx %llx %llx\n", i * 8, static_cast<unsigned long long>(At<uint64_t>(at)), static_cast<unsigned long long>(At<uint64_t>(at + 8)),
-                           static_cast<unsigned long long>(At<uint64_t>(at + 16)), static_cast<unsigned long long>(At<uint64_t>(at + 24)));
-            }
-        }
-        if (which == SIGALRM) TellWords("*(rcx+0x10)", At<uint64_t>(g_cpu.gpr[RCX] + 0x10));
-        void* frames[24];
-        for (int i = 2, n = backtrace(frames, int(std::size(frames))); i < n; ++i)
-          std::fprintf(stderr, "boot:   pes_match+%#tx\n", static_cast<const char*>(frames[i]) - &__executable_start);
-        std::_Exit(3);
-      });
+    TellWhatStops();
     CallPes(va, {});
     std::_Exit(0);
   }
@@ -502,6 +509,24 @@ void WorkAtOnce(PesState& s) {
 void StillWorks(PesState& s) {
   constexpr uint64_t kWorks = 0x10;
   s.gpr[RAX] = At<uint8_t>(s.gpr[RCX] + kWorks);
+}
+
+// "Yes", to a question about what only a drawing card has.
+void Yes(PesState& s) { s.gpr[RAX] = 1; }
+
+// Starts the sound: what 0x1414815E0 does, in its order, without the library behind it (CRI ADX2, its threads and Windows' output), for Godot plays
+// the sounds PES orders (pes_match_sound.cpp).
+void StartSound(PesState& s) {
+  constexpr uint64_t kMarks = 0x14148D590, kMarkCount = 8, kLoader = 0x14148CC10, kVolumeOf = 0x141484F90;
+  constexpr uint64_t kParts[] = {0x14148A810, 0x14148B650, 0x141488020}, kMoreParts[] = {0x141489250, 0x1414847E0, 0x141481A40, 0x1414834F0};
+  constexpr uint64_t kStarted = 0x143700A88;
+  CallBack(s, kMarks, kMarkCount, 0);
+  CallBack(s, kLoader, 0, 0);
+  for (const uint64_t part : kParts) CallBack(s, part, 0, 0);
+  for (const uint64_t group : {0, 1, 4}) CallBack(s, kVolumeOf, group, 0);
+  for (const uint64_t part : kMoreParts) CallBack(s, part, 0, 0);
+  Store(kStarted, uint8_t{1});
+  s.gpr[RAX] = 0;
 }
 
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
@@ -878,6 +903,8 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x1414AFC60, pes_fn_1414AFC60, WorkAtOnce},
     {0x1413F95A0, pes_fn_1413F95A0, StillWorks},
     {0x144822980, pes_fn_144822980, StillWorks},
+    {0x1419586C0, pes_fn_1419586C0, Yes},  // whether the shaders and effects are loaded; nothing here draws with them
+    {0x1414815E0, pes_fn_1414815E0, StartSound},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
@@ -949,6 +976,28 @@ void PutInOurs() {
   }
 }
 
+// One frame of the game's own thread (0x141B3F840), once the game has started it: the kernel's frame, as the match program calls it, within a list of
+// drawing orders begun once, for nobody draws from it.
+static void RunGameFrame() {
+  constexpr uint64_t kGame = 0x1436F0250, kThread = 0x50, kStarted = 0x58;
+  constexpr uint64_t kKernel = 0x18, kFrameArguments = 0x20, kElapsed_us = 0x28, kRate = 0x30, kStep_us = 0x38, kWantedRate = 0x70;  // of the thread
+  constexpr uint64_t kBeginList = 0x10, kFrameOfKernel = 0x28, kGraphOfKernel = 0x18, kGraphWorkers = 0x78;
+  const uint64_t game = At<uint64_t>(kGame);
+  if (!game || !At<uint8_t>(game + kStarted)) return;
+  const uint64_t thread = At<uint64_t>(game + kThread), kernel = At<uint64_t>(thread + kKernel);
+  static bool begun = false;
+  if (!std::exchange(begun, true)) {
+    const uint32_t rate = At<uint32_t>(thread + kWantedRate);
+    Store(thread + kRate, rate);
+    Store(thread + kStep_us, 1e6 / rate);
+    const uint64_t list = At<uint64_t>(thread + kFrameArguments);
+    CallPes(At<uint64_t>(At<uint64_t>(list) + kBeginList), {list});
+  }
+  Store(At<uint64_t>(kernel + kGraphOfKernel) + kGraphWorkers, uint32_t{0});
+  CallPes(At<uint64_t>(At<uint64_t>(kernel) + kFrameOfKernel), {kernel, thread + kFrameArguments, uint64_t(At<double>(thread + kElapsed_us))});
+  Store(thread + kElapsed_us, At<double>(thread + kElapsed_us) + At<double>(thread + kStep_us));
+}
+
 void BootPes() {
   ReadImports();
   PutInOurs();
@@ -967,8 +1016,17 @@ void BootPes() {
   RunPiece("behind the steps", 0, "", kStartTasks);
   RunPiece("behind the steps", 1, "", kAddTasks);
   const char* frames = std::getenv("PES_BOOT_FRAMES");
-  for (uint64_t frame = 0; frame < (frames ? std::strtoull(frames, nullptr, 10) : 0); ++frame)
-    if (!RunPiece("frame", frame, "", kFrame)) break;
+  for (uint64_t frame = 0; frame < (frames ? std::strtoull(frames, nullptr, 10) : 0); ++frame) {
+    TellWhatStops();
+    ++g_frame_number;  // PES's clock (0x141B34A30)
+    ReadFiles();
+    CallPes(kFrame, {});
+    RunGameFrame();
+    static uint64_t before = ~uint64_t{0};
+    if (const uint64_t now = uint64_t{At<uint32_t>(kReadyStep)} << 32 | At<uint32_t>(kBaseStep); std::exchange(before, now) != now)
+      std::fprintf(stderr, "boot: frame %llu: part %u readies itself, base at %u\n", static_cast<unsigned long long>(frame), At<uint32_t>(kReadyStep), At<uint32_t>(kBaseStep));
+  }
+  alarm(0);
   if (const char* path = std::getenv("PES_BOOT_VARIABLES")) {  // the program's own variables as this start leaves them, to compare with a finished one
     constexpr uint64_t kVariables = 0x14339B000, kVariableBytes = 0x72A000;
     std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(kVariables), kVariableBytes);
