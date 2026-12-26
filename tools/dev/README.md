@@ -1,6 +1,17 @@
 # tools/dev
 
-Developer scripts.
+Scripts for people who work on the project. The match itself is explained in [architecture](../../docs/architecture.md).
+
+On this page:
+
+- **Is the translation right?** Four checks that compare the translated C++ with PES's own code.
+- **Many matches unattended** (`soak.py`): finds where a match stops.
+- **Survey mode**: lists what the translated code reaches without a translation.
+- **Synthetic states** and **diff caches**: how test inputs are made up and how results are kept.
+
+The folders beside this page: [rendezvous](rendezvous/README.md) (capturing a running PES), [diffharness](diffharness/README.md) (single functions in an
+emulator), [match_cases](match_cases/README.md) (making a match reach a rare case), [match_frames](match_frames/README.md) (small readers of a match's
+frames) and [dt18](dt18/README.md) (how the [atlas of tuning values](../../docs/atlas/README.md) is made).
 
 ## Diff caches
 
