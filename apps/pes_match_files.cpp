@@ -149,6 +149,10 @@ bool GameFiles::Load(const char* path) {
   auto bytes = vfs_.Read(Installed(path), &error);
   if (!bytes) return false;
   bytes_ = std::move(*bytes);
+  for (const auto& change : changes_)
+    if (change.path == path)
+      if (const auto at = std::search(bytes_.begin(), bytes_.end(), change.was.begin(), change.was.end()); at != bytes_.end())
+        bytes_.insert(bytes_.erase(at, at + ptrdiff_t(change.was.size())), change.now.begin(), change.now.end());
   loaded_ = path;
   return true;
 }
