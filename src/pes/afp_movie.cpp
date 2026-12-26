@@ -40,7 +40,7 @@ struct Ap2 {
     if (flags & kHasSource) p.source = t.u16(o), o += 2;
     if (flags & kHasRatio) o += 2;
     if (flags & kHasName) p.name = String(t.u16(o)), o += 2;
-    if (flags & kHasClipDepth) o += 2;
+    if (flags & kHasClipDepth) p.mask = true, o += 2;
     if (flags & kHasBlendMode) o += 1;  // ponytail: the blend mode is not read; every HUD movie so far blends normally
     o = (o + 3) & ~size_t(3);
     const auto next = [&](float unit) { o += 4; return float(int32_t(t.u32(o - 4))) / unit; };

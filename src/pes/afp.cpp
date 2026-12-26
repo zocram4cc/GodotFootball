@@ -155,7 +155,15 @@ void ReadShapes(const Bytes& f, const Contents& c, Container& out) {
     float width = 0, height = 0;
     const size_t corners = g.u16(20), from = g.u32(32);
     for (size_t c = 0; c < corners; ++c) width = std::max(width, number(from + 8 * c)), height = std::max(height, number(from + 8 * c + 4));
-    movie->second.shapes[std::atoi(name.c_str() + cut + 6)] = {width, height};
+    // The draw command: a byte of kind, a byte of flags, the texture, the counts, then with flag 8 the fill's r g b a.
+    constexpr uint32_t kHasColour = 0x08;
+    Colour fill{0, 0, 0, 0};
+    if (const size_t draw = g.u32(48); g.u32(draw) >> 16 & kHasColour) {
+      const uint32_t rgba = g.u32(draw + 8);
+      const auto part = [&](int shift) { return float(rgba >> shift & 0xFF) / 255.0f; };
+      fill = {part(24), part(16), part(8), part(0)};
+    }
+    movie->second.shapes[std::atoi(name.c_str() + cut + 6)] = {width, height, fill};
   }
 }
 

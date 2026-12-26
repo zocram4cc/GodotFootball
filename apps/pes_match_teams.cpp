@@ -278,7 +278,14 @@ void ApplySettings(PesCall call, uint64_t teams, const MatchSettings& settings) 
 
 }  // namespace
 
+void SeedProgram(uint64_t seed) {
+  constexpr uint64_t kSlot = 0x1437066A8;
+  const uint32_t start[] = {uint32_t(seed), 362436069, 521288629, 88675123};  // the other three words of an xorshift128
+  if (const uint64_t generator = At<uint64_t>(kSlot)) std::memcpy(reinterpret_cast<void*>(generator), start, sizeof start);
+}
+
 bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& settings, bool roll) {
+  if (settings.condition_seed) SeedProgram(*settings.condition_seed), roll = true;
   const uint64_t database = At<uint64_t>(kDatabaseSlot), teams = At<uint64_t>(database + kMatchData) + kTeams;
   const uint64_t key[2] = {uint64_t(home) << kTeamShift, uint64_t(away) << kTeamShift};
   for (uint64_t k : key)
