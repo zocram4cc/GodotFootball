@@ -340,6 +340,7 @@ Array PlansOf(const pes::MatchCoach (&of)[2]) {
     side["auto_preset"] = c.auto_preset != 0;
     side["auto_trap"] = c.auto_trap != 0;
     side["auto_switch"] = c.pad_preset != 0;
+    side["lineup"] = c.lineup;
     side["place_of"] = Bytes(c.place_of);
     Array standard;
     for (const pes::CoachFormation& f : c.standard) standard.append(FormationOf(f));

@@ -116,6 +116,16 @@ func order() -> String:
 		words.append_array([name, str(chosen[name])])
 	return " ".join(words)
 
+## The settings the men's conditions come from, as the match program's options: a plan made before the match has to take the same.
+func conditions() -> PackedStringArray:
+	var out := PackedStringArray()
+	for row in settings:
+		var values: Dictionary = row["options"][row["at"]].get("set", {})
+		for name: String in ["home-condition", "away-condition"]:
+			if values.has(name):
+				out.append_array(["--" + name, str(values[name])])
+	return out
+
 # A random option is one of the others.
 func _values(row: Dictionary) -> Dictionary:
 	var option: Dictionary = row["options"][row["at"]]

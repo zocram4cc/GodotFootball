@@ -50,9 +50,16 @@ void Run(const Call& call) {
 
 uint64_t CallPes(uint64_t va, std::initializer_list<uint64_t> arguments) {
   constexpr Register kInRegister[] = {RCX, RDX, R8, R9};
+  constexpr uint64_t kBelow_bytes = 0x100, kFifthArgument = 0x28;  // past the return address and the four registers' room
   StartFromCapture();
+  // More than four go onto the stack; below the captured one, whose own room for arguments may be shorter.
+  if (arguments.size() > std::size(kInRegister)) g_cpu.gpr[RSP] -= kBelow_bytes;
   size_t n = 0;
-  for (uint64_t argument : arguments) g_cpu.gpr[kInRegister[n++]] = argument;
+  for (uint64_t argument : arguments) {
+    if (n < std::size(kInRegister)) g_cpu.gpr[kInRegister[n]] = argument;
+    else Store(g_cpu.gpr[RSP] + kFifthArgument + 8 * (n - std::size(kInRegister)), argument);
+    ++n;
+  }
   CallOnCapturedStack(va);
   return g_cpu.gpr[RAX];
 }

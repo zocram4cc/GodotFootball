@@ -17,6 +17,8 @@ const TEXT_CAPTAIN := 0x3E0018
 const TEXTS_TAKERS: Array[int] = [0x14000A, 0x14000B, 0x14001E, 0x14000C, 0x14000D, 0x14000E]
 const TEXT_JOINERS := 0x3C003D
 const TEXT_SUPPORT := 0x320019
+const TEXT_LINEUP := 0x10002F
+const TEXTS_LINEUP: Array[int] = [0x6C000D, 0x420027, 0x420025, 0x420026]  # Unedited, By Ability, No Preference, By Form (0x142619DB8)
 const TEXTS_AUTOMATIC := {"switch": 0x3800EC, "level": 0x42004C, "trap": 0x13004A, "preset": 0x420046}
 const CHANGES_ROW := 2  # among them
 const TEXT_AUTOMATIC_CHANGES := 0x3C0070
@@ -72,14 +74,19 @@ func support() -> Rows:
 	var page := Rows.new()
 	page.beside = PlanSide.Beside.BENCH
 	page.title = func() -> String: return _text(TEXT_SUPPORT)
+	var from := _orders().given_before() if _orders().before_match else 0  # "Unedited" goes back to the lineup the page was opened with
 	page.rows = func() -> Array:
 		var side: Dictionary = _orders().sides[_plan.side]
 		var rows := TEXTS_AUTOMATIC.keys().map(func(what: String) -> Dictionary:
 			return {"label": _text(TEXTS_AUTOMATIC[what]), "options": [_text(TEXT_OFF), _text(TEXT_ON)], "at": int(side["auto_" + what]), "what": what})
 		rows.insert(CHANGES_ROW, {"label": _text(TEXT_AUTOMATIC_CHANGES), "options": TEXTS_CHANGES.map(_text), "at": side["auto_changes"]})
+		if _orders().before_match:  # PES has it before a match only
+			rows.push_front({"label": _text(TEXT_LINEUP), "options": TEXTS_LINEUP.map(_text), "at": side["lineup"], "lineup": true})
 		return rows
 	page.changed.connect(func(row: Dictionary) -> void:
-		if row.has("what"):
+		if row.has("lineup"):
+			_orders().lineup(_plan.side, row["at"], from)
+		elif row.has("what"):
 			_orders().automatic(_plan.side, row["what"], row["at"] == 1)
 		else:
 			_orders().automatic_changes(_plan.side, row["at"]))

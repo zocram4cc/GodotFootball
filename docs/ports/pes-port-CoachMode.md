@@ -291,6 +291,7 @@ out: the one in use. A line that is not taken is named on the error output and c
 | `TEAM auto level\|preset\|trap on\|off` | the computer does it |
 | `TEAM auto switch on\|off` | PES's Switch Preset Tactics |
 | `TEAM auto changes 0..3` | off, late, usual, early |
+| `TEAM lineup 1..3` | before a match only: PES's Auto Lineup Select, by ability, no preference, by form |
 
 Orders for a side sent behind `match HOME AWAY` go into the teams' own plans before PES loads the match from them, so a `swap` with the bench there costs no change of
 men, and hands on the duties of a man who leaves the eleven as PES's page does (`0x1408EC600`). The match is loaded once a frame has brought no more lines: send all of them at once.
@@ -302,4 +303,22 @@ Fields: `src/pes/match_frame.hpp`. `kNotKnown` or a rating of 0: draw nothing th
 
 Captain, takers and joiners have to be on the pitch: PES's pages offer no others.
 
-**OPEN:** Auto Lineup Select (its work is `0x1408EEE80` with a method out of `0x142621590`, called by `0x1408FC3C0`; it wants the menu's record, which there is none of before a match); saving and loading a plan (Data Management).
+### Auto Lineup Select (26-12-26, C and SEEN)
+
+PES has it in the support settings before a match only (the pause menu's list has no such row, pictures). The page (`0x1409072E0`) calls `0x1408FC3C0(side, lineup record,
+preset, preset number, option, 0, 0)` with the option of its list (`0x142619DB8`: Unedited, By Ability, No Preference, By Form; four in an exhibition, `0x1408E9530`).
+`0x1408FC3C0` takes the method `0x142621590[option]` = {0, 2, 3, 4}, stores it at the side's `+0x21B`, and `0x1408EEE80` picks the men by place, the captain and the
+takers for the squad of the match's data (`0x141504580`). Formation, positions and marks stay.
+
+`TEAM lineup 1|2|3`, before the match only, is that call. There is no record of the menu's then: ours is made by PES's constructor `0x1408E09B0`, filled with mode 1 and
+the two teams' numbers as the match's owner fills it (`0x141FCE150`), and the team's own plan goes in and out of it (`0x21C` bytes a side, laid out as the record's).
+"Unedited" is the order left away. The ties between equal men go by the day's condition, so the page's plan and the match have to roll the same one:
+
+- `condition-seed N` (also `--condition-seed N`) makes PES's program generator anew from N before the men's conditions are rolled (`0x141526F70`). The menu draws one N
+  for each pair of teams, asks `pes_match --plan --condition-seed N --order "..."` for the sides, and hands N to the match.
+- With it the plan has the conditions: bits 24 to 26 of the word at `+0x144` of a man's record, 0 the arrow down to 4 up.
+
+SEEN: /vt/ against /k/, `--condition-seed 12345`, `2 lineup 1`: the plan and the loaded match have the same men in the same places, the same conditions, captain and takers.
+By Form differs from By Ability for /3/ and /a/ (seed 99); for /k/ every method gives the same men. No picture of PES after a choice exists, only of the page as it opens.
+
+**OPEN:** saving and loading a plan (Data Management). PES's "Go to Simple Settings" page.
