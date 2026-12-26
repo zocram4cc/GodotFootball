@@ -238,8 +238,8 @@ running match and the sheet had it afterwards. "Record" is counted from the side
 - **The armband** (C; seen 26-12-26). The captain is the man of the side's sheet (`+0x1438`, getter `0x1408C5020`). PES moves it on itself: when the computer takes
   him off, the man coming on has it (`0x140520930`), and when he is no longer on the pitch the fittest for it (`0x140521090`); the game plan page does the same for a
   coach's change (`0x1408EC600`). He wears `sleeve_*_cap_*` where the others wear `sleeve_*` (`0x141A85A00`; [pes-re-markings.md](../re/pes-re-markings.md) 4): a
-  second mesh on the left arm, textured from the kit's atlas. Seen on the kit's sleeves of /vt/; a team's own player model that covers or replaces the sleeve hides it,
-  as it does in PES. Seen in a match: after `captain` and a change of the captain the band's owner followed. The Champions League's own armband
+  second mesh on the left arm, textured from the kit's atlas. Seen on the kit's sleeves of /vt/; a team's own player model that covers or replaces the sleeve hides it (INF:
+  PES's own picture of such a man was not compared). Seen in a match: after `captain` and a change of the captain the band's owner followed. The Champions League's own armband
   (`cap_sleeve_*`, competition 0x21 only) is left out.
 - **Marks** (seen, the same start with and without the order at frame 1,310, some 7,500 frames of play each): with the ball in the own half the man stood within 3 m of the
   opponent he was given in 29, 34 and 11 % of the frames, against 3, 1 and 0 %; mean distance 9.7, 13.1 and 18.0 m against 23.1, 26.1 and 33.7.
@@ -359,5 +359,5 @@ Ours has the row before a match only. PES has it in its pause menu too (picture)
 No picture of PES's list exists: its title (0x3DE008E) and look are INF, drawn with the film PES's other lists use.
 
 **Saving and loading** (Data Management, seen 26-12-26): Save, Load and Default, PES's `gmPlanSaveData` page with up to ten plans, three in sight; a plan is the team's
-name and its three preset tactics, kept in `user://game_plans.cfg`, not in PES's save. Saved and loaded in a running match. **OPEN:** whether PES's saved plan also
+name and its three preset tactics, kept in `user://game_plans.cfg`, not in PES's save. Saved and loaded in a running match; /k/'s presets loaded onto /vt/ are what the match holds afterwards. **OPEN:** whether PES's saved plan also
 holds the eleven, captain and takers (its save and load code is not read).
