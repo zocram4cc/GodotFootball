@@ -16,7 +16,13 @@ constexpr uint64_t kScoreShown = 0x9C, kScore = 0x9E, kClock = 0xA0, kIsOver = 0
 constexpr uint64_t kPlateStamina = 0x19, kPalette = 0x1434C08D0;  // 0x1420E1610: which of PES's colours the gauge has, 4 bytes each
 constexpr uint32_t kStaminaLow = 0x10, kColourLow = 0x3B, kColourHigh = 0x3E;
 // The name over the man in control (0x1420DD3E0, 0x1420DC6A0): model2D::ModelCursorName and its node for each side.
-constexpr uint64_t kScreenCursorName = 0x1248, kCursorNameNodes = 0x100, kNodeMiddle = 0x2C, kControlShown = 0x4B0, kControlStride = 0x20;
+// ModelCursorName's nodes (0x1420DC530): at +0xA0 one for each of the men 0 to 11 and at +0x100 one for each side's cursor; a node
+// with a name up has its byte +0x18 set. Its places are window pixels: the record's +0xCF4 is how many of those one pixel of
+// PES's 1920 x 1080 stage is (0x1420DC6A0).
+constexpr uint64_t kScreenCursorName = 0x1248, kManNameNodes = 0xA0, kCursorNameNodes = 0x100, kNodeMiddle = 0x2C, kNodeUp = 0x18;
+constexpr uint64_t kControlShown = 0x4B0, kControlStride = 0x20, kManCursors = 0x1B0, kManCursorStride = 0x20, kManCursorSide = 4;
+constexpr uint64_t kStageScale = 0xCF4, kScreenCursors = 0x1228;
+constexpr uint64_t kPooledMen = 12;
 constexpr uint64_t kInfoSceneStands = 0x177F, kInfoNoNames = 0x1777, kNamesOff = 0x13016;
 constexpr uint64_t kPlateTeam = 0x50, kPlateNumber = 0xB0, kPlateName = 0xB8;  // match2D::NamePlate: what it shows; the name is a std::string
 constexpr uint64_t kLicence = 0x1437F965C, kPesOwnScoreboard = 0x1437F968A;
@@ -75,13 +81,33 @@ void ReadPlate(uint64_t record, int side, pes::MatchHud& out) {
   std::memcpy(out.stamina_colour[side], reinterpret_cast<const void*>(kPalette + 4 * (out.stamina[side] > kStaminaLow ? kColourHigh : kColourLow)), 4);
 }
 
-// The name over the man in control, where the screen has it.
+// The name over the man in control, on PES's stage. It is up on the side's own node, or else on the node of that man.
 void ReadNameTag(uint64_t record, uint64_t tags, int side, pes::MatchHud& out) {
   const uint64_t s = uint64_t(side);
-  const uint64_t node = tags ? At<uint64_t>(tags + kCursorNameNodes + 8 * s) : 0;
-  if (!node || !At<uint8_t>(record + kControlShown + kControlStride * s)) return;
+  if (!tags || !At<uint8_t>(record + kControlShown + kControlStride * s)) return;
+  const auto up = [](uint64_t node) { return node && At<uint8_t>(node + kNodeUp); };
+  uint64_t node = At<uint64_t>(tags + kCursorNameNodes + 8 * s);
+  for (uint64_t man = 0; !up(node) && man < kPooledMen; ++man)
+    if (At<uint32_t>(record + kManCursors + kManCursorStride * man + kManCursorSide) == s) node = At<uint64_t>(tags + kManNameNodes + 8 * man);
+  const float scale = At<float>(record + kStageScale);
+  if (!up(node) || !(scale > 0)) return;
   out.tag_shown[side] = 1;
-  std::memcpy(out.tag_place[side], reinterpret_cast<const void*>(node + kNodeMiddle), sizeof out.tag_place[side]);
+  for (int axis = 0; axis < 2; ++axis) out.tag_place[side][axis] = At<float>(node + kNodeMiddle + 4 * uint64_t(axis)) / scale;
+}
+
+// The triangles over the men in control: ModelCursor (+0x1228) has a node a man at +0x98, the ones up as the names' are; a
+// node's colour is four bytes at +0x44, its place as a name's.
+void ReadMarkers(uint64_t record, uint64_t cursors, pes::MatchHud& out) {
+  constexpr uint64_t kMarkerNodes = 0x98, kNodeColour = 0x44, kNodes = 22;
+  const float scale = At<float>(record + kStageScale);
+  if (!cursors || !(scale > 0)) return;
+  for (uint64_t i = 0; i < kNodes && out.markers < 2; ++i) {
+    const uint64_t node = At<uint64_t>(cursors + kMarkerNodes + 8 * i);
+    if (!node || !At<uint8_t>(node + kNodeUp)) continue;
+    for (int axis = 0; axis < 2; ++axis) out.marker_place[out.markers][axis] = At<float>(node + kNodeMiddle + 4 * uint64_t(axis)) / scale;
+    std::memcpy(out.marker_colour[out.markers], reinterpret_cast<const void*>(node + kNodeColour), sizeof out.marker_colour[0]);
+    ++out.markers;
+  }
 }
 
 // The two plates themselves, which go by their place on the screen: whose each is, and the number and name on it.
@@ -119,4 +145,5 @@ void ReadHud(pes::MatchHud& out) {
     ReadNameTag(record, names ? tags : 0, side, out);
   }
   ReadNamePlates(screens, out);
+  ReadMarkers(record, At<uint64_t>(screens + kScreenCursors), out);
 }

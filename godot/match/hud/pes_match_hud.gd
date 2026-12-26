@@ -26,6 +26,9 @@ const CENTRE := 1
 const RIGHT := 2
 const SCORE_TEXT_SCALE := 0.688  # the movies' own settings for their texts, read from PES's live text nodes
 const PLATE_TEXT_SCALE := 0.5
+# PES's triangle over a man in control (model2D::ModelCursor): its picture, 27 of a name node's pixels shown at 0.75.
+const MARKER := "Asset/model/game2d/d2_cursor_a/sourceimages/tga/#windx11/d2_cursor_a_alp_nomip.ftex"
+const MARKER_SIZE := 20.25
 const TAG_TEXT_SCALE := 0.35  # PES draws the names over the men into textures of 256 x 42 and shows those 162 x 26 large
 const DIGIT := "MatchPlate_texFont_digit%d"
 const MAX_CARDS := 4
@@ -37,6 +40,9 @@ const MEN := 22
 var hidden := {}  # the parts the player does not want: movies, TAGS
 var _match: PesMatch
 var _hud := PesHud.new()
+var _marker: Texture2D
+var _markers: Array[Rect2] = []
+var _marker_colours := PackedColorArray()
 var _popups := preload("res://match/hud/pes_match_popups.gd").new()
 var _half_pitch: Vector2
 var _canvas := Node2D.new()
@@ -55,6 +61,7 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 	var general := GENERAL % ""
 	var general_layout := GENERAL % "Layout"
 	_hud.open(library)
+	_marker = library.load_texture(MARKER)
 	var err := OK
 	for number: int in FONTS:
 		if err == OK:
@@ -100,6 +107,11 @@ func update(delta: float, alpha := 1.0) -> void:
 	for i in SIDES.size():
 		var side: Dictionary = now["sides"][i]
 		_hud.set_tag(SIDES[i], side["man_name"] if side["tag_shown"] and not hidden.has(TAGS) else "", _match.tag_place(i, alpha) * STAGE, TAG_TEXT_SCALE)
+	_markers.clear()
+	_marker_colours = _match.marker_colours()
+	var size := Vector2(MARKER_SIZE, MARKER_SIZE)
+	for i in _marker_colours.size():
+		_markers.append(Rect2(_match.marker_place(i, alpha) - size / 2, size))
 	_popups.update()
 	_frames = minf(_frames + delta * MOVIE_HZ, MOVIE_HZ)
 	_hud.advance(int(_frames))
@@ -199,4 +211,10 @@ func _on_radar(place: Vector3) -> Vector2:
 func _draw_hud() -> void:
 	var window := _canvas.get_viewport_rect().size
 	var scale := minf(window.x / STAGE.x, window.y / STAGE.y)
-	_hud.draw(_canvas.get_canvas_item(), Transform2D(0.0, Vector2(scale, scale), 0.0, (window - STAGE * scale) / 2.0))
+	var stage := Transform2D(0.0, Vector2(scale, scale), 0.0, (window - STAGE * scale) / 2.0)
+	if _marker:
+		_canvas.draw_set_transform_matrix(stage)
+		for i in _markers.size():
+			_canvas.draw_texture_rect(_marker, _markers[i], false, _marker_colours[i])
+		_canvas.draw_set_transform_matrix(Transform2D())
+	_hud.draw(_canvas.get_canvas_item(), stage)
