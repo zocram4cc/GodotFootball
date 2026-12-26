@@ -390,6 +390,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"pes3DFW_Glass3", "res://shaders/pes_glass.gdshader"},
       {"fox3DFW_Glass_LNM", "res://shaders/pes_glass_cube.gdshader"},
       {"pes3DDF_Eye", "res://shaders/pes_eye.gdshader"},
+      {"pes3DDC_Hair2", "res://shaders/pes_hair_decal.gdshader"},
       {"pes3DDF_Hair2", HAIR_SHADER},
       {"pes3DDF_Hair2_NrmUV", HAIR_SHADER},
       {"fox3DFW_Constant_NDR", CONSTANT_BLEND_SHADER},
