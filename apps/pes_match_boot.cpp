@@ -175,6 +175,7 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_1423535F0(PesState&);
 [[gnu::weak]] void pes_fn_141B37E50(PesState&);
 [[gnu::weak]] void pes_fn_141B37DA0(PesState&);
+[[gnu::weak]] void pes_fn_1414A8D60(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -814,6 +815,9 @@ void AwaitSignal(PesState& s) {
   s.gpr[RAX] = 0;
 }
 
+// Whether the game has the file `rcx`: 0x1414A8D60 asks CRI's packs or fox's.
+void FileExists(PesState& s) { s.gpr[RAX] = g_files.Exists(reinterpret_cast<const char*>(s.gpr[RCX])); }
+
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
 void AvsGivesUp(PesState& s) {
   std::fprintf(stderr, "boot: AVS gives up: %s: %s (%#llx, %#llx) at %#llx\n", reinterpret_cast<const char*>(s.gpr[RCX]), reinterpret_cast<const char*>(s.gpr[RDX]),
@@ -1238,6 +1242,7 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x1423535F0, pes_fn_1423535F0, PrintInto<0x400, 0, 0, 2>},
     {0x141B37E50, pes_fn_141B37E50, GiveSignal},
     {0x141B37DA0, pes_fn_141B37DA0, AwaitSignal},
+    {0x1414A8D60, pes_fn_1414A8D60, FileExists},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
