@@ -54,6 +54,10 @@ struct AudienceMan {
 // more), `supporters` the percentage of the quad's men who support its side.
 AudienceMan DrawAudienceMan(uint32_t& seed, int body, bool home, int supporters);
 
+// A team's two supporter colours (RGB), as PES's crowd holds them: the first colour of its first kit and of its
+// second, out of UniColor.bin. They are row 15 of the crowd's palette.
+std::optional<std::array<std::array<uint8_t, 3>, 2>> AudienceTeamColours(std::span<const uint8_t> uniColor, int team);
+
 // The match's weather and season pick the bodies PES dresses its crowd in.
 struct AudienceWeather {
   bool winter = false, rain = false;  // rain: any weather but fine

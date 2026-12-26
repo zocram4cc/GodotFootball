@@ -73,6 +73,23 @@ bool Woman(int body) { return body < 2 * kSeasonBodies ? body % kWomanEvery == k
 
 }  // namespace
 
+std::optional<std::array<std::array<uint8_t, 3>, 2>> AudienceTeamColours(std::span<const uint8_t> uniColor, int team) {
+  constexpr size_t kTeamBytes = 85, kEntries = 5, kEntryBytes = 8, kColourAt = 2;  // UniColor.bin's records
+  for (size_t at = 0; at + kTeamBytes <= uniColor.size(); at += kTeamBytes) {
+    Reader r{uniColor.subspan(at, kTeamBytes)};
+    if (r.At<uint32_t>(0) != uint32_t(team)) continue;
+    std::optional<std::array<uint8_t, 3>> kit[2];
+    for (size_t i = 0; i < r.At<uint8_t>(4); ++i) {
+      const size_t entry = kEntries + i * kEntryBytes;
+      const uint8_t number = r.At<uint8_t>(entry);
+      if (number < 2 && !kit[number]) kit[number] = r.At<std::array<uint8_t, 3>>(entry + kColourAt);
+    }
+    if (!kit[0] || !r.ok) return std::nullopt;
+    return std::array<std::array<uint8_t, 3>, 2>{*kit[0], kit[1].value_or(*kit[0])};
+  }
+  return std::nullopt;
+}
+
 AudienceMan DrawAudienceMan(uint32_t& seed, int body, bool home, int supporters) {
   Rng rng{seed};
   const auto draw = [&](uint32_t n) { return rng.Next() % n; };
