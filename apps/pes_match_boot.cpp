@@ -181,6 +181,10 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_1442B0500(PesState&);
 [[gnu::weak]] void pes_fn_14130D320(PesState&);
 [[gnu::weak]] void pes_fn_144791C10(PesState&);
+[[gnu::weak]] void pes_fn_141EAEFA0(PesState&);
+[[gnu::weak]] void pes_fn_15B542CC0(PesState&);
+[[gnu::weak]] void pes_fn_141EFB190(PesState&);
+[[gnu::weak]] void pes_fn_15B575DD0(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -853,6 +857,41 @@ void FirstStartPages(PesState& s) {
   for (uint64_t page = 0; page < kCount; ++page) CallBack(s, kMakeKnown, kPages + page * kPageBytes, 0);
 }
 
+// The picture's brightness for a level 0 to 100, between the steps of PES's table: 0x141EAF050 beside it reads the second number of each step this way,
+// and this one, INF, the first. Only the renderer uses it, and Godot draws.
+void BrightnessOfLevel(PesState& s) {
+  struct Step { uint32_t level; float first, second; };
+  const auto* const steps = reinterpret_cast<const Step*>(uint64_t{0x142B67090});
+  constexpr int kSteps = 5;
+  const auto level = uint8_t(s.gpr[RCX]);
+  float value = steps[kSteps - 1].first;
+  for (int i = 1; i < kSteps; ++i)
+    if (level >= steps[i - 1].level && level <= steps[i].level) {
+      value = steps[i - 1].first + (steps[i].first - steps[i - 1].first) * float(level - steps[i - 1].level) / float(steps[i].level - steps[i - 1].level);
+      break;
+    }
+  std::memset(s.xmm[0], 0, sizeof s.xmm[0]), std::memcpy(s.xmm[0], &value, sizeof value);
+}
+
+// edit::LoadData is taken away (its +8): what a cancelled one still holds is let go of, as edit::DataImport's own does with its thread (0x141F15300) and
+// as the steps 8 and 9 of 0x141EFAF60 do with an edit manager made for the loading. Yes, it may go.
+void EditLoadingGoes(PesState& s) {
+  constexpr uint64_t kOwnManager = 0x70, kThread = 0x88, kJoin = 0x141B37860, kUses = 0x08, kImports = 0x140E4B2F0, kManager = 0x141EF2250, kDrop = 0x141EEDAA0;
+  const uint64_t loading = s.gpr[RCX];
+  if (const uint64_t thread = At<uint64_t>(loading + kThread)) {
+    CallBack(s, kJoin, thread, 0);
+    Store(thread + kUses, At<uint32_t>(thread + kUses) - 1);
+    if (At<int32_t>(thread + kUses) == 0) CallBack(s, At<uint64_t>(At<uint64_t>(thread)), thread, 0);
+    Store(loading + kThread, uint64_t{0});
+    CallBack(s, kImports, 0, 0);
+  }
+  if (At<uint8_t>(loading + kOwnManager)) {
+    Store(loading + kOwnManager, uint8_t{0});
+    if (const uint64_t manager = CallBack(s, kManager, 0, 0)) CallBack(s, kDrop, manager, 0);
+  }
+  s.gpr[RAX] = 1;
+}
+
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
 void AvsGivesUp(PesState& s) {
   std::fprintf(stderr, "boot: AVS gives up: %s: %s (%#llx, %#llx) at %#llx\n", reinterpret_cast<const char*>(s.gpr[RCX]), reinterpret_cast<const char*>(s.gpr[RDX]),
@@ -1283,6 +1322,10 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x1442B0500, pes_fn_1442B0500, FirstStartPages},
     {0x14130D320, pes_fn_14130D320, Nothing},  // the start of the step that loads SYSTEM. OPEN: INF it begins the look at the disk (its steps 0 to 2, which nothing readable begins); the constructor sets 3, the loading
     {0x144791C10, pes_fn_144791C10, Nothing},
+    {0x141EAEFA0, pes_fn_141EAEFA0, BrightnessOfLevel},
+    {0x15B542CC0, pes_fn_15B542CC0, BrightnessOfLevel},
+    {0x141EFB190, pes_fn_141EFB190, EditLoadingGoes},
+    {0x15B575DD0, pes_fn_15B575DD0, EditLoadingGoes},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
