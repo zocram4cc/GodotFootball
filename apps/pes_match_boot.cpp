@@ -1658,9 +1658,25 @@ static void ChooseSides(uint64_t page) {
   tell("as it is left");
   Tell(page, kGoOn);
 }
+// The team selection: each half's team, PES_BOOT_TEAMS=HOME,AWAY by their numbers, else those it opens with; then both are decided, and the page stores
+// them and goes on by itself.
+static void ChooseTeams(uint64_t page) {
+  constexpr uint64_t kHalves = 0xA0, kShowTeam = 0x140C9F2B0, kTeamOf = 0x140C94FF0, kDecide = 0x140C962A0;
+  constexpr int kTeamShift = 14;  // a team's number in the teams' keys, above the league's
+  const char* const wish = std::getenv("PES_BOOT_TEAMS");
+  unsigned wanted[2] = {};
+  const bool asked = wish && std::sscanf(wish, "%u,%u", &wanted[0], &wanted[1]) == 2;
+  static uint32_t team;
+  for (uint64_t half = 0; half < 2; ++half) {
+    if (asked) CallPes(kShowTeam, {page, half, uint64_t{wanted[half]} << kTeamShift, 0});
+    CallPes(kTeamOf, {At<uint64_t>(page + kHalves + 8 * half), reinterpret_cast<uint64_t>(&team)});
+    std::fprintf(stderr, "boot: %s plays with team %u\n", half ? "away" : "home", team >> kTeamShift);
+  }
+  for (uint64_t half = 0; half < 2; ++half) CallPes(kDecide, {At<uint64_t>(page + kHalves + 8 * half), 1});
+}
 static void UseMenus() {
   static struct { const char* page; void (*use)(uint64_t); bool done; } ways[] = {
-      {"TopMenu/TopMenuNew", ChooseExhibition}, {"Exhibition/ExhibiSideSetting", ChooseSides}};
+      {"TopMenu/TopMenuNew", ChooseExhibition}, {"Exhibition/ExhibiSideSetting", ChooseSides}, {"Exhibition/ExhibiTeamSel", ChooseTeams}};
   for (auto& way : ways)
     if (const uint64_t page = way.done ? 0 : OpenPage(way.page)) {
       std::fprintf(stderr, "boot: frame %d: %s is open and used\n", g_frame_number, way.page);
