@@ -20,6 +20,7 @@ from capstone import x86
 ACCESS = struct.Struct("<QQiI4Q")  # address, instruction, frame, whether it writes, return addresses
 HEADER = struct.Struct("<Q")
 PAGE = 0x1000
+WORD = 4  # the recorder notes each of these once: a later read of its other bytes is not in the file
 IMAGE_BASE = 0x140000000
 UNKNOWN, READ, WRITTEN = 0, 1, 2
 MB = 1 << 20
@@ -79,7 +80,10 @@ def replay(accesses, program):
     pages, firsts = collections.defaultdict(lambda: bytearray(PAGE)), {}
     for va, instruction, frame, writes, *callers in accesses:
         size, reads_too = program.access(instruction)
-        for at in range(va, va + size):
+        first, last = va, va + size
+        if reads_too or not writes:
+            first, last = first // WORD * WORD, (last + WORD - 1) // WORD * WORD
+        for at in range(first, last):
             marks = pages[at // PAGE]
             if marks[at % PAGE] != UNKNOWN:
                 continue
