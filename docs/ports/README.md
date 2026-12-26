@@ -355,6 +355,7 @@ Turning PES's code into C++ and proving it equal.
 - [a fault of the old test gate](pes-port-GateFix1.md)
 - [a missing part of the image in the tools](pes-port-ImageGap.md)
 - [a start-up detail of the translated program](pes-port-BootAtexit.md)
+- [the program from PES2021.exe, without a memory dump of it](pes-port-ProgramFile.md)
 - [captures with the engine's lists](pes-port-RegCapture.md)
 - [comparing calls on their own memory](pes-port-SnapDiff.md)
 - corrections carried into older reports: [1](pes-doc-propagation.md) [2](pes-doc-propagation-r3.md) [3](pes-doc-propagation-r4.md)

@@ -2,7 +2,7 @@
 """seedtest.py PROGRAM STATE OUT [LAST]: which of teams, seed and weather changes a match loaded from STATE (one without a match)? Two runs at a time, each
 to frame LAST (6500); OUT takes the little it writes.
 Prints the generators' start values, what differs between the squads, and for each pair of runs the first frame where men and ball differ.
-PES_EXE and PES21_ROOT are read from the environment."""
+PES21_ROOT is read from the environment."""
 import concurrent.futures
 import json
 import os
@@ -45,7 +45,7 @@ def layout():
 
 def play(name, at):
     home, away, seed, more = RUNS[name]
-    command = ["nice", "-n", "39", PROGRAM, STATE, os.environ["PES_EXE"], os.environ["PES21_ROOT"], "--home", str(home), "--away", str(away), "--seed", str(seed),
+    command = ["nice", "-n", "39", PROGRAM, STATE, os.environ["PES21_ROOT"] + "/PES2021.exe", os.environ["PES21_ROOT"], "--home", str(home), "--away", str(away), "--seed", str(seed),
                "--minutes", "5", "--extra-time", "0", "--shoot-out", "0", *more]
     track, seen = {}, {}
     with open(OUT + "/" + name + ".err", "w") as err:

@@ -2,7 +2,7 @@ extends Node3D
 ## PES's own match: every man, his pose and the ball come from PES's code (PesMatch, apps/pes_match), and this scene draws them. Which 22
 ## men play comes from the match too: a PES player number is his team's number times 100 plus his own.
 ## With a state that holds no match it opens PES's menus before one (match/hud/pes_match_menu.gd), and again after each match.
-## Args (after `--`): --pes21-root DIR [--pes-state DIR] (else $PES_STATE) [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
+## Args (after `--`): --pes21-root DIR [--pes-state DIR] (else $PES_STATE) [--pes-program FILE]
 ##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers, without the menus; [--seed N] the same match again;
 ##   [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] the match's length and what follows a draw
 ## [--home-kit N --away-kit N] [--stadium N] [--ball N] [--night 0|1] and the other settings of MATCH_OPTIONS [--edit-save FILE] [--follow MAN (0-24)] [--follow-scale S]
@@ -98,7 +98,7 @@ func _ready() -> void:
 		args = _parse_args(OS.get_cmdline_user_args())
 	if not args.has("pes-state"):
 		args["pes-state"] = OS.get_environment("PES_STATE")
-	var trouble := StartTrouble.of(String(args.get("pes21-root", "")), args["pes-state"], _image(), _program())
+	var trouble := StartTrouble.of(String(args.get("pes21-root", "")), args["pes-state"], _program())
 	if trouble:
 		_tell(trouble)
 		return
@@ -128,7 +128,7 @@ func _ready() -> void:
 	_settings.apply_all()
 	var listed := _add_menu()
 	if listed != 0 and listed != NO_MATCH_IN_STATE:
-		_tell(StartTrouble.told_by(_program(), args["pes-state"], _image()))
+		_tell(StartTrouble.told_by(_program(), args["pes-state"], _exe()))
 		return
 	if listed == NO_MATCH_IN_STATE and not args.has("home"):
 		if _menu == null:
@@ -204,12 +204,13 @@ func _add_curtain() -> void:
 func _program() -> String:
 	return String(args.get("pes-program", ProjectSettings.globalize_path(DEFAULT_PROGRAM)))
 
-func _image() -> String:
-	return String(args.get("pes-image", OS.get_environment("PES_EXE")))
+## The install's own program, which the match program reads PES's constants from.
+func _exe() -> String:
+	return String(args["pes21-root"]).path_join(StartTrouble.EXE)
 
 func _add_menu() -> int:
 	var listed: Array = []
-	var result := OS.execute(_program(), [args["pes-state"], _image(), "--menu"], listed)
+	var result := OS.execute(_program(), [args["pes-state"], _exe(), "--menu"], listed)
 	if result != 0 and result != NO_MATCH_IN_STATE:
 		return result
 	_menu = preload("res://match/hud/pes_match_menu.gd").new()
@@ -231,7 +232,7 @@ func _add_menu() -> int:
 func _offer_plan() -> void:
 	var teams := _menu.teams() as Array[int]
 	var rolled: int = randi() if _offer == null or _offer.teams != teams else _offer.condition_seed
-	var run: PackedStringArray = PackedStringArray([args["pes-state"], _image(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1]),
+	var run: PackedStringArray = PackedStringArray([args["pes-state"], _exe(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1]),
 			"--condition-seed", str(rolled)]) + _menu.conditions()
 	if _offer == null or _offer.teams != teams or _offer.run != run:
 		var plans := func(orders: Array[String]) -> Array:
@@ -440,7 +441,7 @@ func _start_match() -> bool:
 	for option in MATCH_OPTIONS:
 		if args.has(option):
 			options.append_array(["--" + option, str(args[option])])
-	if pes_match.start(library, _program(), args["pes-state"], _image(), options) == OK:
+	if pes_match.start(library, _program(), args["pes-state"], _exe(), options) == OK:
 		pes_match.order(_settings.camera_order())
 		if _order:
 			pes_match.order("breaks wait")
@@ -811,7 +812,7 @@ func _build_stadium() -> void:
 		var light: Node = preload("res://match/pes_stadium_light.gd").new()
 		stadium.add_child(light)
 		light.start(stadium, stadium_id, pes_match.night() != 0, pes_match.season(), pes_match.weather(),
-				[_program(), args["pes-state"], _image(), args["pes21-root"]])
+				[_program(), args["pes-state"], _exe(), args["pes21-root"]])
 
 # One PES face per GF slot, in folder order: real/<team><NN>.
 # ponytail: squad order and shirt numbers are not read yet (PES team/squad db).

@@ -7,7 +7,7 @@
 
 DIR/results.jsonl gets one line a run. Run number N of a seed is always the same match: teams, PES's seed and the coach's orders come from both numbers,
 and the orders are given at fixed frames (PES_COACH_PLAY). A run cut off by --until does not count and is played again by the next call.
-The state is one without a match (pes_match --teams ends with 3 for it). PES_EXE and PES21_ROOT are read from the environment.
+The state is one without a match (pes_match --teams ends with 3 for it). PES21_ROOT is read from the environment.
 """
 import argparse
 import collections
@@ -462,9 +462,10 @@ def main():
     args = ap.parse_args()
     if args.report:
         return report(args.out)
-    args.exe, args.root = os.environ.get("PES_EXE"), os.environ.get("PES21_ROOT")
+    args.root = os.environ.get("PES21_ROOT")
+    args.exe = args.root and os.path.join(args.root, "PES2021.exe")
     if not (args.program and args.state and args.until and args.exe and args.root):
-        ap.error("--program, --state, --until, and PES_EXE and PES21_ROOT in the environment are needed")
+        ap.error("--program, --state, --until, and PES21_ROOT in the environment are needed")
     hour, minute = map(int, args.until.split(":"))
     now = datetime.datetime.now()
     args.until = now.replace(hour=hour, minute=minute, second=0, microsecond=0)

@@ -15,13 +15,14 @@
 #include "pes_match_coach.hpp"
 #include "pes_match_files.hpp"
 #include "pes_match_heap.hpp"
+#include "pes_match_program.hpp"
 #include "pes_match_sound.hpp"
 
 namespace {
 
 constexpr uint64_t kOsArena = 0x3000000000, kOsArenaBytes = 0x100000000;  // import_stubs.json os_arena: what the VirtualAlloc model hands out
 
-constexpr int kSavedArena = 2;
+constexpr int kDumpPage = 1, kSavedArena = 2, kProgram = 3;  // native_maps.txt's sources; 0 is mem.bin
 struct Range { uint64_t va, size; off_t at; };
 std::vector<Range> g_ranges, g_over;  // what this process holds of PES's memory; what a saved state lays over the reserved arenas
 int g_mem = -1;
@@ -32,19 +33,22 @@ void MapRange(uint64_t va, uint64_t size, int fd, uint64_t offset) {
     Die("a range of the state is taken in this process", va);
 }
 
-// The ranges native_maps.txt names, from mem.bin or the image.
-void MapRanges(const std::string& dir, int mem, int exe) {
+// The ranges native_maps.txt names, from mem.bin or the program.
+void MapRanges(const std::string& dir, int mem) {
   FILE* maps = std::fopen((dir + "/native_maps.txt").c_str(), "r");
   if (!maps) Die("the state has no native_maps.txt");
   unsigned long long va, size, offset;
-  int source;  // 0: mem.bin, 1: the image, kSavedArena: mem.bin, over an arena this program reserves
+  int source;  // 0: mem.bin, kProgram: the program at va, kSavedArena: mem.bin, over an arena this program reserves
   while (std::fscanf(maps, "%llx %llx %llx %d", &va, &size, &offset, &source) == 4) {
     if (source == kSavedArena) {
       g_over.push_back({va, size, off_t(offset)});
       continue;
     }
+    // A page of a dump is not the file's: the dump holds the variables of the game it was taken from.
+    if (source == kDumpPage) Die("the start state was taken against a memory dump of PES: take it again, or convert it (tools/pes21_import/convert_state.py)");
     g_ranges.push_back({va, size, 0});
-    MapRange(va, size, source ? exe : mem, offset);
+    if (source != kProgram) MapRange(va, size, mem, offset);
+    else if (!MapProgram(va, size)) Die("a range of the program is taken in this process", va);
   }
   std::fclose(maps);
 }
@@ -57,23 +61,13 @@ void BackStack() {
       g_ranges.push_back({p, kPage, 0});
 }
 
-// Whether the file is the image dump_image.py makes, byte for byte as the program lies in memory, and of the version translated: PES2021.exe itself has
-// this record's name elsewhere.
-bool IsImage(int exe) {
-  constexpr uint64_t kName = 0x14259CB98;
-  constexpr char kText[] = "CAMERASETTINGS";
-  char there[sizeof kText];
-  return pread(exe, there, sizeof there, off_t(kName - kImageBase)) == ssize_t(sizeof there) && !std::memcmp(there, kText, sizeof there);
-}
-
-void Map(const std::string& dir, const char* image) {
-  const int ctx = open((dir + "/native_ctx.bin").c_str(), O_RDONLY), mem = open((dir + "/mem.bin").c_str(), O_RDONLY),
-            exe = open(image, O_RDONLY);
+void Map(const std::string& dir, const char* exe) {
+  std::string why;
+  if (!OpenProgram(exe, why)) Die(why.c_str());
+  const int ctx = open((dir + "/native_ctx.bin").c_str(), O_RDONLY), mem = open((dir + "/mem.bin").c_str(), O_RDONLY);
   if (ctx < 0 || read(ctx, &g_capture, sizeof g_capture) != ssize_t(sizeof g_capture)) Die("the state has no native_ctx.bin");
   if (mem < 0) Die("the state has no mem.bin");
-  if (exe < 0) Die("the image cannot be opened");
-  if (!IsImage(exe)) Die("the image is not the one tools/pes21_import/dump_image.py takes from the PES 2021 this was translated from");
-  MapRanges(dir, mem, exe);
+  MapRanges(dir, mem);
   g_mem = mem;
   BackStack();
   if (mmap(reinterpret_cast<void*>(kOsArena), kOsArenaBytes, PROT_READ | PROT_WRITE,
@@ -150,8 +144,8 @@ void WriteLists(const std::string& to) {
 
 }  // namespace
 
-void LoadState(const std::string& dir, const char* image) {
-  Map(dir, image);
+void LoadState(const std::string& dir, const char* exe) {
+  Map(dir, exe);
   MapWindowsSharedData();
   DisableFma4();
   LoadSavedParts(dir);

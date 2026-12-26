@@ -47,7 +47,7 @@ Quaternion Q(const float* q) { return Quaternion(q[0], q[1], q[2], q[3]); }
 }  // namespace
 
 void PesMatch::_bind_methods() {
-  ClassDB::bind_method(D_METHOD("start", "library", "program", "state", "image", "options"), &PesMatch::start, DEFVAL(PackedStringArray()));
+  ClassDB::bind_method(D_METHOD("start", "library", "program", "state", "exe", "options"), &PesMatch::start, DEFVAL(PackedStringArray()));
   ClassDB::bind_method(D_METHOD("step"), &PesMatch::step);
   ClassDB::bind_method(D_METHOD("frame_number"), &PesMatch::frame_number);
   ClassDB::bind_method(D_METHOD("man_count"), &PesMatch::man_count);
@@ -113,7 +113,7 @@ void PesMatch::Stop() {
   child_ = -1;
 }
 
-Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, const String& state, const String& image,
+Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, const String& state, const String& exe,
                       const PackedStringArray& options) {
   Stop();
   if (library.is_null() || !library->rig()) {
@@ -127,10 +127,10 @@ Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, con
     close(ends[0]), close(ends[1]);
     return ERR_CANT_CREATE;
   }
-  std::string path = FromGd(program), from = FromGd(state), exe = FromGd(image), root = library->vfs().Root();
+  std::string path = FromGd(program), from = FromGd(state), pes = FromGd(exe), root = library->vfs().Root();
   std::vector<std::string> option;
   for (const String& o : options) option.push_back(FromGd(o));
-  std::vector<char*> argv = {path.data(), from.data(), exe.data(), root.data()};
+  std::vector<char*> argv = {path.data(), from.data(), pes.data(), root.data()};
   for (std::string& o : option) argv.push_back(o.data());
   argv.push_back(nullptr);
   posix_spawn_file_actions_t files;

@@ -37,12 +37,11 @@ your own PES, which you take once.
 
 - Linux on x86_64 and a graphics card with Vulkan.
 - Your own PES 2021 (PC). Its `PES2021.exe` must be the same version as the one this project was made from; another is refused.
-- PES running once on this PC, under Wine or Proton, so that the two memory pictures can be taken. Taking them needs `sudo`:
-  - the **program image**: PES's program as it stands in memory while it runs;
-  - the **start state**: the memory of PES waiting in its main menu, with everything it set up while it started. A match starts from it.
+- PES running once on this PC, under Wine or Proton, so that the **start state** can be taken: the memory of PES waiting in its main menu, with everything it
+  set up while it started. A match starts from it. Taking it needs `sudo`. PES's program itself is read from your `PES2021.exe`.
 - CMake 3.24 or newer, Ninja, a C++20 compiler, `clang++` and `ar`, zlib, Python 3 with `venv`, git, curl, unzip, and a network connection while building.
   Tried with GCC 16, clang 23 and Python 3.14.
-- With four jobs the build took 19 minutes on a Ryzen 7 5800X3D, at most 2.5 GB of memory and 3.4 GB of disk. The two pictures add 1.1 GB and Godot 0.4 GB.
+- With four jobs the build took 19 minutes on a Ryzen 7 5800X3D, at most 2.5 GB of memory and 3.9 GB of disk. The start state adds 0.6 GB and Godot 0.4 GB.
   Godot 4.8 is downloaded and checked on first use.
 
 ## From checkout to a running match
@@ -55,11 +54,10 @@ your own PES, which you take once.
    git submodule update --init
    ```
 
-2. Start PES, go to its main menu and take both pictures there. The scripts only read the game's memory, and PES carries on afterwards; you do not need it again.
+2. Start PES, go to its main menu and take the start state there. The script only reads the game's memory, and PES carries on afterwards; you do not need it again.
 
    ```bash
-   sudo python3 tools/pes21_import/dump_image.py /path/to/pes_full.bin                  # the program image
-   sudo python3 tools/pes21_import/take_state.py /path/to/state /path/to/pes_full.bin   # the start state
+   sudo python3 tools/pes21_import/take_state.py /path/to/state /path/to/PES2021/PES2021.exe
    ```
 
    `/path/to/state` is a folder that does not exist yet.
@@ -71,10 +69,11 @@ your own PES, which you take once.
    /path/to/venv/bin/pip install capstone
    ```
 
-4. Build. Set both variables before the first `cmake` run and in every shell you build or play from. `PES_EXE` is the program image, not `PES2021.exe`.
+4. Build. Set both variables before the first `cmake` run and in every shell you build from. `PES21_ROOT` is your PES 2021 folder, the one that holds
+   `PES2021.exe`.
 
    ```bash
-   export PES_EXE=/path/to/pes_full.bin GF_DIFF_PYTHON=/path/to/venv/bin/python
+   export PES21_ROOT=/path/to/PES2021 GF_DIFF_PYTHON=/path/to/venv/bin/python
    cmake -S . -B build -G Ninja
    cmake --build build                                                    # tools and the Godot extension
    CMAKE_BUILD_PARALLEL_LEVEL=4 cmake --build build --target pes_match    # translates PES's match, about 76,000 functions
@@ -105,11 +104,15 @@ The same screens come by themselves at half-time and after the match. In the gam
 formation, `C` shows condition and stamina, and `Y` opens a player's pages. Camera, picture, sound and on-screen settings, and saved game plans, are kept in
 Godot's user folder.
 
-To start a match without the menus, add `--home` and `--away` with PES's team numbers; `build/apps/pes_match /path/to/state "$PES_EXE" --teams` lists them.
+To start a match without the menus, add `--home` and `--away` with PES's team numbers;
+`build/apps/pes_match /path/to/state "$PES21_ROOT/PES2021.exe" --teams` lists them.
+
+If the game cannot start, the screen says why: no PES folder, no `PES2021.exe` or no `Data` in it, another version of `PES2021.exe`, no start state, or a
+match program that is not built.
 
 ## Looking at players without a match
 
-This needs only the plain `cmake --build build` of step 4, not the memory pictures. `gamescope` draws the pictures without opening a window.
+This needs only the plain `cmake --build build` of step 4, not the start state. `gamescope` draws the pictures without opening a window.
 
 ```bash
 export PES21_ROOT=/path/to/PES2021

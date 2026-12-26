@@ -59,6 +59,11 @@ target_include_directories(pes_match_sound_test PRIVATE ${CMAKE_SOURCE_DIR}/apps
 target_link_libraries(pes_match_sound_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_match_sound_test)
 
+add_executable(pes_match_program_test pes_match_program_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_program.cpp)
+target_include_directories(pes_match_program_test PRIVATE ${CMAKE_SOURCE_DIR}/apps)
+target_link_libraries(pes_match_program_test PRIVATE GTest::gtest_main)
+gtest_discover_tests(pes_match_program_test)
+
 add_executable(pes_match_lists_test pes_match_lists_test.cpp)
 target_link_libraries(pes_match_lists_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_match_lists_test)

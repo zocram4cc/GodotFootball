@@ -1,6 +1,6 @@
 // pes_match: PES's own match, run by the translated C++, one pes::MatchFrame per logic frame on the standard output.
 //
-//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--skills FILE]
+//   pes_match STATE_DIR PES2021.exe [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--skills FILE]
 //
 // --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --menu: the same for the menus before a match (pes_match_teams.hpp). --plan: both teams' game plans in place of a match (docs/ports/pes-port-CoachMode.md 9a). --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
 // --order TEXT, with --plan: a coach's order for the teams' plans, as before a match; may repeat.
@@ -12,7 +12,7 @@
 //   post FRAME MESSAGE  a message PES's menus send into the match, sent in that frame
 //   call FIRST LAST FUNCTION RCX   a function of PES's called before each of these frames
 //   changes SIDE VALUE  the computer's changes of men on a side (order "auto changes"), as a saved state has it
-// IMAGE is the unpacked game image.
+// PES2021.exe is the install's own: the program PES reads its constants and tables from (pes_match_program.hpp).
 //
 // The memory sits at the addresses it had in the game, which only a process of its own can promise. No page of it is executable: every
 // instruction that runs is this program's. The pipe is the clock: a frame is computed as soon as there is room for it, so the match stays a
@@ -72,13 +72,13 @@ constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a 
 constexpr int kNoMatch = 3;  // what --teams and --menu exit with for such a state
 
 constexpr const char* kUsage =
-    "usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--one-match] [--skills FILE]\n"
+    "usage: pes_match STATE_DIR PES2021.exe [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--one-match] [--skills FILE]\n"
     "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--ball N] [--night 0|1] [--weather 0|1|2] [--season 0|1] [--grass 0|1|2] [--pitch 0|1|2]\n"
     "       [--level N] [--injuries 0|1] [--substitutions N] [--extra-substitutions N] [--home-condition N] [--away-condition N] [--home-kit N] [--away-kit N]";
 
 struct Options {
   const char* state_dir = nullptr;
-  const char* image = nullptr;
+  const char* exe = nullptr;
   const char* game_root = nullptr;  // the third argument, when there is one
   bool reads_game_files = false;    // it is PES_ROOT, not an option
   uint32_t home = 0, away = 0;
@@ -129,7 +129,7 @@ Options ParseOptions(int argc, char** argv) {
   }
   if ((plain != 3 && plain != 4) || !options.home != !options.away || (options.plans_only && !options.home)) Die(kUsage);
   options.state_dir = argv[1];
-  options.image = argv[2];
+  options.exe = argv[2];
   options.game_root = argc > 3 ? argv[3] : nullptr;
   options.reads_game_files = plain == 4;
   return options;
@@ -285,12 +285,12 @@ int main(int argc, char** argv) {
   const Options options = ParseOptions(argc, argv);
   FixAddressLayout(argv);
   CatchFaults();
-  LoadState(options.state_dir, options.image);
+  LoadState(options.state_dir, options.exe);
 #ifdef PES_READS
   GuardState();
 #endif
   if (options.teams_only) return ListTeams(), NoMatchStands() ? kNoMatch : 0;
-  ReadRuntimeSlots(options.image);
+  BindRuntime();
   if (options.reads_game_files) {  // a layer without the scenes' functions plays on without their files
     if (LayerHolds(kSceneCameraKey)) g_files.Mount(options.game_root);
     else std::fprintf(stderr, "pes_match: the layer holds no goal scenes; they are not played\n");

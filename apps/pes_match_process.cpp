@@ -13,7 +13,7 @@ int g_frame_number = 0;
 uint64_t g_seed = 0;
 
 void Die(const char* what, unsigned long long at) {
-  std::fprintf(stderr, "pes_match: %s (%#llx)\n", what, at);
+  std::fprintf(stderr, at ? "pes_match: %s (%#llx)\n" : "pes_match: %s\n", what, at);
   std::_Exit(1);
 }
 

@@ -25,7 +25,7 @@ print('MatchControl %x Flow %x DC %x MI %x' % (MC, F, DC, MI))
 at_ = json.loads(subprocess.run([os.path.join(SCRATCH, 'layout')], capture_output=True, text=True).stdout)
 env = dict(os.environ)
 if orders: env['PES_COACH_PLAY'] = orders
-p = subprocess.Popen(['nice', '-n', '19', prog, state, os.environ['PES_EXE'], os.environ['PES21_ROOT'], *sys.argv[5:]], stdout=subprocess.PIPE, stderr=open(os.environ.get('ERR', '/dev/null'), 'w'), stdin=subprocess.DEVNULL, env=env)
+p = subprocess.Popen(['nice', '-n', '19', prog, state, os.environ['PES21_ROOT'] + '/PES2021.exe', os.environ['PES21_ROOT'], *sys.argv[5:]], stdout=subprocess.PIPE, stderr=open(os.environ.get('ERR', '/dev/null'), 'w'), stdin=subprocess.DEVNULL, env=env)
 g0 = s.d(0x14373EA80)
 mem = soak.Memory(p.pid); last = None; n = 0
 def rep(mem,OW):

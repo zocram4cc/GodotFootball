@@ -154,8 +154,26 @@ class Image:
             raise SystemExit("xlate: image unreadable at %#x" % va)
         return blob
 
+    def _import_tables(self):
+        """The two import tables as (first, behind the last): the header's (its data directory 12), and the linker's at the
+        start of .rdata, which in PES2021.exe holds names' places below BASE and runs to the first word that is an address."""
+        pe = BASE + int.from_bytes(self.read(BASE + 0x3C, 4), "little")
+        directory = 24 + 112 + 8 * 12  # in the headers, from the PE signature
+        at = size = 0
+        if int.from_bytes(self.read(pe + 20, 2), "little") >= directory + 8 - 24:  # a test's made image has no directories
+            at, size = (int.from_bytes(self.read(pe + directory + k, 4), "little") for k in (0, 4))
+        tables = [(BASE + at, BASE + at + size)] if size else []
+        for sva, ssize, _, name in self._secs:
+            if name == b".rdata":
+                end = sva
+                while end < sva + ssize and ((word := int.from_bytes(self.read(end, 8), "little")) < BASE or word >> 63):
+                    end += 8
+                tables.append((sva, end))
+        return tables
+
     def writable(self, va):
-        """True if the VA lives in a writable image section (.data etc).
+        """True if the VA lives in a writable image section (.data etc) or in an import table, which the loader of the program fills
+        (apps/pes_match_program.hpp): no constant is baked from either.
 
         Reads the section table from the image itself (no bridge). The
         unpacked dump keeps the packed layout's section table, so VAs
@@ -165,7 +183,7 @@ class Image:
         the image's words in every capture, so they bake like read-only data; a volatile page stays a live read.
         """
         if self._secs is None:
-            self._secs = []
+            self._secs, self._imports = [], []
             try:
                 self.f.seek(0x3C)
                 pe = int.from_bytes(self.f.read(4), "little")
@@ -186,14 +204,16 @@ class Image:
                     flags = int.from_bytes(raw[36:40], "little")
                     size = max(vsize, rsize)
                     if size and rsize:
-                        self._secs.append((base + rva, size, bool(flags & 0x80000000),
-                                           raw[:8].rstrip(b"\0") == b".impdata"))
+                        self._secs.append((base + rva, size, bool(flags & 0x80000000), raw[:8].rstrip(b"\0")))
+                self._imports = self._import_tables()
             except OSError:
                 pass
         from full_snapshot import IMPDATA_VOLATILE_RVA
-        for sva, ssize, wr, imp in self._secs:
+        if any(lo <= va < hi for lo, hi in self._imports):
+            return True
+        for sva, ssize, wr, name in self._secs:
             if sva <= va < sva + ssize:
-                return wr and not (imp and (va - BASE) & ~0xFFF not in IMPDATA_VOLATILE_RVA)
+                return wr and not (name == b".impdata" and (va - BASE) & ~0xFFF not in IMPDATA_VOLATILE_RVA)
         return True
 
 

@@ -31,7 +31,7 @@ pages of the state it touches (38 MB) kept and every other byte 0xCC, all its 24
 
 ```
 cmake --build build --target pes_match_reads
-PES_READS="reads.bin 500" build/apps/pes_match_reads STATE "$PES_EXE" PES_ROOT --home A --away B --one-match > /dev/null
+PES_READS="reads.bin 500" build/apps/pes_match_reads STATE PES_ROOT/PES2021.exe PES_ROOT --home A --away B --one-match > /dev/null
 python tools/dev/state_reads.py reads.bin build/apps/pes_match_reads STATE "$PES_EXE" --out list.json     # needs capstone
 python tools/dev/state_roots.py list.json STATE "$PES_EXE"                                                 # needs numpy
 ```
