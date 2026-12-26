@@ -28,6 +28,7 @@
 #include "pes_match_files.hpp"
 #include "pes_match_no_graphics.hpp"
 #include "pes_match_process.hpp"
+#include "pes_match_streams.hpp"
 #include "pes_match_system.hpp"
 
 extern "C" const char __executable_start;
@@ -185,6 +186,8 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_15B542CC0(PesState&);
 [[gnu::weak]] void pes_fn_141EFB190(PesState&);
 [[gnu::weak]] void pes_fn_15B575DD0(PesState&);
+[[gnu::weak]] void pes_fn_141F0B630(PesState&);
+[[gnu::weak]] void pes_fn_15B582E70(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -388,6 +391,59 @@ void StartThread(PesState& s) {
   s.gpr[RAX] = 0;
 }
 
+// The C library's plain functions on texts and numbers, for the parts of PES that run in the emulator (the layer has its own of most).
+constexpr uint32_t kTooSmall = 34;  // ERANGE
+template <class Letter>
+void CopyTextS(PesState& s) {  // strcpy_s(to, room, from)
+  const auto to = reinterpret_cast<Letter*>(s.gpr[RCX]);
+  const std::basic_string_view<Letter> from = reinterpret_cast<const Letter*>(s.gpr[R8]);
+  const bool fits = from.size() < s.gpr[RDX];
+  if (fits) std::copy_n(from.data(), from.size() + 1, to);
+  else if (s.gpr[RDX]) *to = 0;
+  s.gpr[RAX] = fits ? 0 : kTooSmall;
+}
+void AddWideS(PesState& s) {  // wcsncat_s(to, room, from, at most)
+  constexpr uint64_t kAsFits = ~uint64_t{0};
+  const auto to = reinterpret_cast<char16_t*>(s.gpr[RCX]);
+  const uint64_t has = std::u16string_view(to).size(), room = s.gpr[RDX];
+  const auto from = std::u16string_view(reinterpret_cast<const char16_t*>(s.gpr[R8])).substr(0, s.gpr[R9]);
+  const uint64_t adds = s.gpr[R9] == kAsFits ? std::min<uint64_t>(from.size(), room - has - 1) : from.size();
+  if (has + adds >= room) return void((*to = 0, s.gpr[RAX] = kTooSmall));
+  std::copy_n(from.data(), adds, to + has), to[has + adds] = 0;
+  s.gpr[RAX] = 0;
+}
+template <class Letter, bool kNoCase, bool kAtMost>
+void CompareTexts(PesState& s) {
+  const auto a = reinterpret_cast<const Letter*>(s.gpr[RCX]), b = reinterpret_cast<const Letter*>(s.gpr[RDX]);
+  const auto of = [](Letter c) { const auto n = std::make_unsigned_t<std::conditional_t<sizeof(Letter) == 1, char, short>>(c); return kNoCase && n >= 'A' && n <= 'Z' ? n + 32 : int(n); };
+  const uint64_t most = kAtMost ? s.gpr[R8] : ~uint64_t{0};
+  int differ = 0;
+  for (uint64_t i = 0; i < most && !differ && (differ = of(a[i]) - of(b[i]), a[i]); ++i) {}
+  s.gpr[RAX] = uint32_t(differ);
+}
+void Toupper(PesState& s) { s.gpr[RAX] = s.gpr[RCX] >= 'a' && s.gpr[RCX] <= 'z' ? s.gpr[RCX] - 32 : uint32_t(s.gpr[RCX]); }
+template <auto kParse>
+void ParseWhole(PesState& s) {  // (text, where it ends, base)
+  char* end;
+  const char* const text = reinterpret_cast<const char*>(s.gpr[RCX]);
+  s.gpr[RAX] = uint64_t(kParse(text, &end, int(s.gpr[R8])));
+  if (s.gpr[RDX]) Store(s.gpr[RDX], reinterpret_cast<uint64_t>(end));
+}
+void ParseFloat(PesState& s) {
+  char* end;
+  const float value = std::strtof(reinterpret_cast<const char*>(s.gpr[RCX]), &end);
+  if (s.gpr[RDX]) Store(s.gpr[RDX], reinterpret_cast<uint64_t>(end));
+  std::memset(s.xmm[0], 0, sizeof s.xmm[0]), std::memcpy(s.xmm[0], &value, sizeof value);
+}
+// rand and srand as Microsoft's library has them; a start draws the same numbers every time.
+uint32_t g_random = 1;
+void SeedRandom(PesState& s) { g_random = uint32_t(s.gpr[RCX]); }
+void Random(PesState& s) {
+  constexpr uint32_t kTimes = 214013, kPlus = 2531011, kMost = 0x7FFF;
+  g_random = g_random * kTimes + kPlus;
+  s.gpr[RAX] = g_random >> 16 & kMost;
+}
+
 void CounterNow(PesState& s);
 void CounterRate(PesState& s);
 constexpr struct { std::string_view name; void (*model)(PesState&); } kModels[] = {
@@ -398,6 +454,20 @@ constexpr struct { std::string_view name; void (*model)(PesState&); } kModels[] 
     {"kernel32.dll!GetCurrentProcess", ThisProcess}, {"api-ms-win-crt-time-l1-1-0.dll!_time64", Time64},
     {"kernel32.dll!GetModuleFileNameW", ModuleFileName}, {"kernel32.dll!GetTempPathW", TempPath},
     {"api-ms-win-crt-environment-l1-1-0.dll!getenv", Zero}, {"winmm.dll!timeBeginPeriod", Zero},
+    {"api-ms-win-crt-string-l1-1-0.dll!strcpy_s", CopyTextS<char>}, {"api-ms-win-crt-string-l1-1-0.dll!wcsncat_s", AddWideS},
+    {"api-ms-win-crt-string-l1-1-0.dll!strncmp", CompareTexts<char, false, true>}, {"api-ms-win-crt-string-l1-1-0.dll!wcsncmp", CompareTexts<char16_t, false, true>},
+    {"api-ms-win-crt-string-l1-1-0.dll!wcscmp", CompareTexts<char16_t, false, false>}, {"api-ms-win-crt-string-l1-1-0.dll!_wcsicmp", CompareTexts<char16_t, true, false>},
+    {"api-ms-win-crt-string-l1-1-0.dll!_wcsnicmp", CompareTexts<char16_t, true, true>}, {"api-ms-win-crt-string-l1-1-0.dll!toupper", Toupper},
+    {"api-ms-win-crt-convert-l1-1-0.dll!_strtoui64", ParseWhole<std::strtoull>}, {"api-ms-win-crt-convert-l1-1-0.dll!_strtoi64", ParseWhole<std::strtoll>},
+    {"api-ms-win-crt-convert-l1-1-0.dll!strtof", ParseFloat}, {"api-ms-win-crt-utility-l1-1-0.dll!rand", Random}, {"api-ms-win-crt-utility-l1-1-0.dll!srand", SeedRandom},
+    {"msvcp140.dll!??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@I@Z", PutNumber<uint32_t>},
+    {"msvcp140.dll!??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@G@Z", PutNumber<uint16_t>},
+    {"msvcp140.dll!??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@_K@Z", PutNumber<uint64_t>},
+    {"msvcp140.dll!??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@M@Z", PutNumber<float>},
+    {"msvcp140.dll!??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@N@Z", PutNumber<double>},
+    {"msvcp140.dll!??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@_N@Z", PutBool},
+    {"msvcp140.dll!??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@P6AAEAV01@AEAV01@@Z@Z", PutByStream},
+    {"msvcp140.dll!??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@P6AAEAVios_base@1@AEAV21@@Z@Z", PutByIos},
     {"api-ms-win-crt-stdio-l1-1-0.dll!__stdio_common_vsprintf", VSprintf}, {"api-ms-win-crt-stdio-l1-1-0.dll!__stdio_common_vsprintf_s", VSprintf},
     {"api-ms-win-crt-stdio-l1-1-0.dll!__stdio_common_vsnprintf_s", VSnprintfS},
 };
@@ -892,6 +962,19 @@ void EditLoadingGoes(PesState& s) {
   s.gpr[RAX] = 1;
 }
 
+// edit::LoadOtherCategoryData is taken away (its +8): its thread is told to stop, waited for and let go of, as 0x141F0B680 does before it makes another.
+void OtherLoadingGoes(PesState& s) {
+  constexpr uint64_t kThread = 0x70, kStop = 0x140E7DE40, kJoin = 0x141B37860, kUses = 0x08;
+  const uint64_t loading = s.gpr[RCX];
+  if (const uint64_t thread = At<uint64_t>(loading + kThread)) {
+    CallBack(s, kStop, thread, 0), CallBack(s, kJoin, thread, 0);
+    Store(thread + kUses, At<uint32_t>(thread + kUses) - 1);
+    if (At<int32_t>(thread + kUses) == 0) CallBack(s, At<uint64_t>(At<uint64_t>(thread)), thread, 0);
+    Store(loading + kThread, uint64_t{0});
+  }
+  s.gpr[RAX] = 1;
+}
+
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
 void AvsGivesUp(PesState& s) {
   std::fprintf(stderr, "boot: AVS gives up: %s: %s (%#llx, %#llx) at %#llx\n", reinterpret_cast<const char*>(s.gpr[RCX]), reinterpret_cast<const char*>(s.gpr[RDX]),
@@ -1326,6 +1409,8 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x15B542CC0, pes_fn_15B542CC0, BrightnessOfLevel},
     {0x141EFB190, pes_fn_141EFB190, EditLoadingGoes},
     {0x15B575DD0, pes_fn_15B575DD0, EditLoadingGoes},
+    {0x141F0B630, pes_fn_141F0B630, OtherLoadingGoes},
+    {0x15B582E70, pes_fn_15B582E70, OtherLoadingGoes},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
