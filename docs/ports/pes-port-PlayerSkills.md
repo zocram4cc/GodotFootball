@@ -41,6 +41,7 @@ Margins are 95 %. All Out and Sweeper Keeper were measured on 25.12., the others
 - Pairs: the same teams and seed, five-minute halves, once without and once with the card for the men it is meant for (both teams' forwards for Lurker, full
   backs for Storming Full Back). Places are read from the frames while play runs.
 - Rules: a program of its own (not committed) asked PES's function twice on the same memory, with and without the card, and left PES's answer standing.
+  Asking twice itself leaves traces: the match it counted in drifts from the one without it. The counts compare the two answers to one question.
 
 ### Lurker
 
