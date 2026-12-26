@@ -177,8 +177,8 @@ struct Man {
   uint8_t position, can_play[13];  // PES's 13 positions; 2 well, 1 somewhat, 0 not at all
   uint8_t unknown_46[0x29], form;  // 0 to 7; PES shows 1 to 8
   uint8_t unknown_70[8];
-  uint32_t skills;
-  uint8_t unknown_7C[0x10], may_play, unknown_8D[0x2B];
+  uint64_t skills;             // one bit each (player_skills/skills.hpp)
+  uint8_t unknown_80[0x0C], may_play, unknown_8D[0x2B];
   uint8_t rating[13], overall;  // in each position, and in his own
   uint8_t set_piece[6];         // how good he is at each (set_pieces/takers.hpp)
   uint8_t unknown_CC[0x54], unknown_120, unknown_121[7];

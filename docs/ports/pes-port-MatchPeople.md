@@ -115,6 +115,21 @@ target at the ring from a GPU capture. Nothing was changed.
 After PES's lamp strength, sky light and scene exposure came in (`main`, bbb616db7), the same boxes of ours: ring 69 159 81 /
 61 153 77 / 60 139 68, heart 148 197 75 / 141 189 70, grass inside 75 98 23. The difference stands.
 
+**26-12-26, with PES's own exposure read from its memory:** the paint is right when the pitch is dry and wrong when it is wet. Light before exposure (R G B, cd/m²):
+
+| stadium 29 | ring PES | ring ours | clover PES | clover ours | grass PES | grass ours |
+|---|---|---|---|---|---|---|
+| dry night | 51 191 55 | 37 209 50 | 144 265 44 | 176 334 40 | 36 62 8 | 56 88 12 |
+| wet night | 92 221 86 | 22 114 28 | 156 255 65 | 97 183 23 | 36 61 8 | 32 49 7 |
+| wet day | 246 645 284 | 72 516 150 | 430 814 218 | 377 848 120 | 103 188 33 | 105 183 27 |
+
+In the wet PES adds 30 to 80 of nearly white light to the paint and none to the grass beside it. So the blend state of the decal is not the cause (killed), nor its colour.
+Killed too: the reflection probe over the pitch. Its box stands on the pitch in the rain rig alone (in the dry one it hangs at 30 to 47 m), which fits, but by night it holds
+only 30 to 45 cd/m² over the paint, less than what is missing. No texture is exchanged for rain (names in memory compared).
+Killed as well: the puddle layer. It lies over the whole pitch and writes material type 1, but its mask is 0 everywhere within 40 m of the middle.
+Seen, not explained: the added light is strongest where the shown picture comes near white (the exposure stops at 2^-8 in the wet night), so the step from light to picture
+(bloom, the display mapping) is the next place to look.
+
 ## 8. PES's reflection probes (C unless said)
 
 `light_stNNN_a{f,r}.fpk` holds a `.rpd`: a BC6H cubemap for each probe of the light rig and each time span, keyed by the low 48
