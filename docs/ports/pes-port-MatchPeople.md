@@ -112,6 +112,9 @@ colour and alpha as the texture has them, the weight our shader takes too. No 3D
 weight of about 0.7 to 0.8 would give; why is not read. What would settle it: the blend state PES draws this decal with, or its albedo
 target at the ring from a GPU capture. Nothing was changed.
 
+After PES's lamp strength, sky light and scene exposure came in (`main`, bbb616db7), the same boxes of ours: ring 69 159 81 /
+61 153 77 / 60 139 68, heart 148 197 75 / 141 189 70, grass inside 75 98 23. The difference stands.
+
 ## 8. PES's reflection probes (C unless said)
 
 `light_stNNN_a{f,r}.fpk` holds a `.rpd`: a BC6H cubemap for each probe of the light rig and each time span, keyed by the low 48
