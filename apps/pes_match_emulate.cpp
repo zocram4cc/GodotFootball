@@ -125,6 +125,7 @@ void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
       for (uint64_t at = Reg(UC_X86_REG_RSP), shown = 0; shown < 10 && at < Reg(UC_X86_REG_RSP) + 0x1000; at += 8)
         if (const uint64_t from = Word(at); from >= kPesCodeLow && from < 0x142530000) std::fprintf(stderr, " %#llx", static_cast<unsigned long long>(from)), ++shown;
       std::fprintf(stderr, "\n");
+      std::fprintf(stderr, "boot:   entered at %#llx, to return to %#llx\n", static_cast<unsigned long long>(r.entry), static_cast<unsigned long long>(r.from));
       std::_Exit(2);
     }
     if (address != r.left && address >= kPesPackedLow) Found(address);  // the packer's code goes on by branches grow_layer.py cannot tell from decoys

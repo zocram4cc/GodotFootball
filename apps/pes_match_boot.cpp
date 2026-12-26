@@ -107,6 +107,34 @@ bool LayerHolds(uint64_t va);
 [[gnu::weak]] void pes_fn_143DE65C0(PesState&);
 [[gnu::weak]] void pes_fn_1403241B0(PesState&);
 [[gnu::weak]] void pes_fn_143DDC3D0(PesState&);
+[[gnu::weak]] void pes_fn_14014B390(PesState&);
+[[gnu::weak]] void pes_fn_143D38000(PesState&);
+[[gnu::weak]] void pes_fn_140169C10(PesState&);
+[[gnu::weak]] void pes_fn_14016C000(PesState&);
+[[gnu::weak]] void pes_fn_14012BF70(PesState&);
+[[gnu::weak]] void pes_fn_14013AEC0(PesState&);
+[[gnu::weak]] void pes_fn_140153390(PesState&);
+[[gnu::weak]] void pes_fn_143D423D0(PesState&);
+[[gnu::weak]] void pes_fn_1401534D0(PesState&);
+[[gnu::weak]] void pes_fn_143D44230(PesState&);
+[[gnu::weak]] void pes_fn_140153660(PesState&);
+[[gnu::weak]] void pes_fn_143D45040(PesState&);
+[[gnu::weak]] void pes_fn_1401304D0(PesState&);
+[[gnu::weak]] void pes_fn_143D2A6C0(PesState&);
+[[gnu::weak]] void pes_fn_1401304E0(PesState&);
+[[gnu::weak]] void pes_fn_143D2BF00(PesState&);
+[[gnu::weak]] void pes_fn_1401304F0(PesState&);
+[[gnu::weak]] void pes_fn_143D2CD10(PesState&);
+[[gnu::weak]] void pes_fn_140191E40(PesState&);
+[[gnu::weak]] void pes_fn_143D57500(PesState&);
+[[gnu::weak]] void pes_fn_14016D380(PesState&);
+[[gnu::weak]] void pes_fn_143D4FA50(PesState&);
+[[gnu::weak]] void pes_fn_1401A71C0(PesState&);
+[[gnu::weak]] void pes_fn_143DB4730(PesState&);
+[[gnu::weak]] void pes_fn_140139170(PesState&);
+[[gnu::weak]] void pes_fn_143D34860(PesState&);
+[[gnu::weak]] void pes_fn_14013B3D0(PesState&);
+[[gnu::weak]] void pes_fn_143D36980(PesState&);
 #define EFFECT(maker, scrambled, methods, bytes) [[gnu::weak]] void pes_fn_##maker(PesState&), pes_fn_##scrambled(PesState&);
 #include "pes_match_boot_effects.def"
 #undef EFFECT
@@ -135,6 +163,12 @@ uint64_t PutWide(uint64_t to, uint64_t room, std::u16string_view text) {
 void ModuleFileName(PesState& s) { s.gpr[RAX] = PutWide(s.gpr[RDX], uint32_t(s.gpr[R8]), u"\\PES\\PES2021.exe"); }
 void TempPath(PesState& s) { s.gpr[RAX] = PutWide(s.gpr[RDX], uint32_t(s.gpr[RCX]), u"\\Temp\\"); }
 
+// GetTimeZoneInformation: no difference to universal time and no summer time, on every PC.
+void UniversalTime(PesState& s) {
+  constexpr size_t kTimeZoneInformationBytes = 172;
+  std::memset(reinterpret_cast<void*>(s.gpr[RCX]), 0, kTimeZoneInformationBytes);
+  s.gpr[RAX] = 0;  // TIME_ZONE_ID_UNKNOWN
+}
 // GetAdaptersAddresses: one network adapter with nothing in it, as PES walks the list without asking whether there is one.
 void OneEmptyAdapter(PesState& s) {
   constexpr uint32_t kBytes = 0x200;
@@ -161,7 +195,7 @@ void SomeHandle(PesState& s) { s.gpr[RAX] = 1; }
 
 constexpr struct { std::string_view name; void (*model)(PesState&); } kModels[] = {
     {"dinput8.dll!DirectInput8Create", NoInputDevices}, {"user32.dll!RegisterDeviceNotificationW", SomeHandle}, {"user32.dll!SetWindowsHookExW", SomeHandle},
-    {"iphlpapi.dll!GetAdaptersAddresses", OneEmptyAdapter},
+    {"iphlpapi.dll!GetAdaptersAddresses", OneEmptyAdapter}, {"kernel32.dll!GetTimeZoneInformation", UniversalTime},
     {"dxgi.dll!CreateDXGIFactory1", CreateNoFactory}, {"d3d11.dll!D3D11CreateDevice", CreateNoDevice},
     {"kernel32.dll!GetCurrentProcess", ThisProcess}, {"api-ms-win-crt-time-l1-1-0.dll!_time64", Time64},
     {"kernel32.dll!GetModuleFileNameW", ModuleFileName}, {"kernel32.dll!GetTempPathW", TempPath},
@@ -256,22 +290,93 @@ void ListEntry(PesState& s) {
 }
 
 // The clock behind PES's times: Windows' ticks in a second, and a tick in seconds.
+constexpr uint64_t kWindowsTicks = 10'000'000;
 void ReadClockRate(PesState&) {
-  constexpr uint64_t kTicksPerSecond = 0x1436EDE58, kSecondsPerTick = 0x1436EDE60, kWindowsTicks = 10'000'000;
+  constexpr uint64_t kTicksPerSecond = 0x1436EDE58, kSecondsPerTick = 0x1436EDE60;
   Store(kTicksPerSecond, kWindowsTicks);
   Store(kSecondsPerTick, 1.0 / kWindowsTicks);
 }
 
-// The time now, to `rcx`: milliseconds, and once the clock's rate is read, its ticks. A millisecond passes with each question, so that what waits
-// for a time comes to an end and every start is the same.
+// A millisecond passes with each question, so that what waits for a time comes to an end and every start is the same.
+uint64_t Now_ms() {
+  static uint64_t now_ms = 600'000;  // the uptime the layer's own answers give
+  return ++now_ms;
+}
+// The time now, to `rcx`: milliseconds, and once the clock's rate is read, its ticks.
 void TimeNow(PesState& s) {
-  constexpr uint64_t kTicksPerSecond = 0x1436EDE58, kUptime_ms = 600'000;  // the uptime the layer's own answers give
-  static uint64_t now_ms = kUptime_ms;
-  ++now_ms;
-  const uint64_t rate = At<uint64_t>(kTicksPerSecond);
+  constexpr uint64_t kTicksPerSecond = 0x1436EDE58;
+  const uint64_t now_ms = Now_ms(), rate = At<uint64_t>(kTicksPerSecond);
   Store(s.gpr[RCX], rate ? now_ms * (rate / 1000) : now_ms);
   s.gpr[RAX] = s.gpr[RCX];
 }
+
+// AVS's lock at `rcx`, free, with a handle in it, for AVS gives up without one. CreateEventA itself goes on answering "none" to everybody: with an
+// event PES hands its work to a second thread and waits for that; without, it does the work at once.
+void MakeAvsLock(PesState& s) {
+  constexpr uint64_t kOwner = 0x00, kEvent = 0x08, kDepth = 0x10, kWaiting = 0x14, kSomeHandle = 1;
+  Store(s.gpr[RCX] + kOwner, uint64_t{0});
+  Store(s.gpr[RCX] + kEvent, kSomeHandle);
+  Store(s.gpr[RCX] + kDepth, uint32_t{0});
+  Store(s.gpr[RCX] + kWaiting, uint32_t{0});
+  s.gpr[RAX] = 0;
+}
+
+// Two watchers of AVS's heap at `rcx`, one for memory given out and one for memory given back, as a finished heap (0x14372DDD8) holds them. Each is
+// on no list yet and so points to itself; 0x140131E53 and on hangs them in by their order if the settings ask for them.
+template <uint64_t kGiven, uint64_t kReturned, uint16_t kOrder>
+void MakeHeapWatchers(PesState& s) {
+  constexpr uint64_t kNext = 0x00, kCall = 0x08, kSecond = 0x10, kPlace = 0x18, kWatcherBytes = 0x20;
+  constexpr uint64_t kNothing = 0x14012B6A0;
+  constexpr uint32_t kOn = 0x1'0000;  // the byte behind the order, which 0x140153302 asks for before it calls
+  uint64_t watcher = s.gpr[RCX];
+  for (const uint64_t call : {kGiven, kReturned}) {
+    Store(watcher + kNext, watcher);
+    Store(watcher + kCall, call);
+    Store(watcher + kSecond, kNothing);
+    Store(watcher + kPlace, uint64_t{kOn | kOrder});
+    watcher += kWatcherBytes;
+  }
+}
+
+// The address of a text in the record at `rcx`.
+template <uint64_t kText>
+void AddressOf(PesState& s) { s.gpr[RAX] = s.gpr[RCX] + kText; }
+
+// The file system behind the one last asked for, 0 behind the last: 0x140191E70 beside it asks AVS's array for the first (command 9 of
+// 0x140192F50), this is command 11, which goes on from there.
+void NextFileSystem(PesState& s) {
+  constexpr uint64_t kArrayOf = 0x140192C20, kWord = 0x1429D65F4, kNext = 0x140193900;
+  const uint64_t array = CallBack(s, kArrayOf, uint32_t(s.gpr[RCX]), kWord);
+  s.gpr[RAX] = array ? CallBack(s, kNext, array, 0) : 0;
+}
+
+// The word "posix" among a file system's options (their table is 0x1435125A0): the first of the two switches at `rcx`. "vf" is the second, 0x14016D3A0.
+void PosixOption(PesState& s) { Store(s.gpr[RCX], uint8_t(uint8_t(s.gpr[R8]) != 0)); }
+
+// Takes the longest-waiting thread off the list at `rcx`, 0 when nobody waits. 0x1401A70C0 puts them at the end, 0x1401A70F0 takes one out.
+void FirstWaiting(PesState& s) {
+  constexpr uint64_t kTakeOut = 0x1401A70F0;
+  const uint64_t first = At<uint64_t>(s.gpr[RCX]);
+  if (first) CallBack(s, kTakeOut, s.gpr[RCX], first);
+  s.gpr[RAX] = first;
+}
+
+// Whether a log is AVS's own ("default"): only through that one may the whole log system be set up. A finished start holds what PES asked for so
+// (0x141F9FC20 at 0x14372DE98), so the answer for it is yes.
+void IsOwnLog(PesState& s) {
+  constexpr uint64_t kOwnLog = 0x14372DDE8;
+  s.gpr[RAX] = s.gpr[RCX] == kOwnLog;
+}
+
+// AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
+void AvsGivesUp(PesState& s) {
+  std::fprintf(stderr, "boot: AVS gives up: %s: %s (%#llx, %#llx) at %#llx\n", reinterpret_cast<const char*>(s.gpr[RCX]), reinterpret_cast<const char*>(s.gpr[RDX]),
+               static_cast<unsigned long long>(s.gpr[R8]), static_cast<unsigned long long>(s.gpr[R9]), static_cast<unsigned long long>(At<uint64_t>(s.gpr[RSP])));
+  std::_Exit(2);
+}
+
+// AVS's two clocks, Windows' counter and the processor's: AVS measures the second by the first, and gets the same answer on every PC.
+void TicksNow(PesState& s) { s.gpr[RAX] = Now_ms() * (kWindowsTicks / 1000); }
 
 // std::vector's own: room for `rdx` entries of 24 bytes in the empty vector at `rcx` (first, behind the last, end of the room). Answers whether any.
 void RoomFor24(PesState& s) {
@@ -496,6 +601,13 @@ void FindBucket(PesState& s) {
   s.gpr[RAX] = pointer;
 }
 
+// How many bits of a name packed at six bits a letter are used, and one: 0x140149E60 writes it, 0x14014AF20 reads it itself for the same sum
+// that 0x14014B140 does with this answer.
+void PackedNameLength(PesState& s) {
+  constexpr uint64_t kLength = 0x18;
+  s.gpr[RAX] = At<uint8_t>(s.gpr[RCX] + kLength);
+}
+
 // The common part of the object at 0x143768AC0; 0x1417A3680 fills in all but the start. Two ones there in a finished start, and then the
 // picture's size, which whoever changes it writes. Its methods are its class's, put in by the caller.
 void MakeSharedStates(PesState& s) {
@@ -603,6 +715,34 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x143DE65C0, pes_fn_143DE65C0, SetMainGame},
     {0x1403241B0, pes_fn_1403241B0, FindBucket},
     {0x143DDC3D0, pes_fn_143DDC3D0, FindBucket},
+    {0x14014B390, pes_fn_14014B390, PackedNameLength},
+    {0x143D38000, pes_fn_143D38000, PackedNameLength},
+    {0x140169C10, pes_fn_140169C10, TicksNow},
+    {0x14016C000, pes_fn_14016C000, TicksNow},
+    {0x14012BF70, pes_fn_14012BF70, AvsGivesUp},
+    {0x14013AEC0, pes_fn_14013AEC0, MakeAvsLock},
+    {0x14013B3D0, pes_fn_14013B3D0, IsOwnLog},
+    {0x143D36980, pes_fn_143D36980, IsOwnLog},
+    {0x140139170, pes_fn_140139170, Nothing},  // writes what AVS said so far into its new log
+    {0x143D34860, pes_fn_143D34860, Nothing},
+    {0x1401A71C0, pes_fn_1401A71C0, FirstWaiting},
+    {0x143DB4730, pes_fn_143DB4730, FirstWaiting},
+    {0x14016D380, pes_fn_14016D380, PosixOption},
+    {0x143D4FA50, pes_fn_143D4FA50, PosixOption},
+    {0x140191E40, pes_fn_140191E40, NextFileSystem},
+    {0x143D57500, pes_fn_143D57500, NextFileSystem},
+    {0x1401304D0, pes_fn_1401304D0, AddressOf<0x10>},  // of AVS's own record (0x1429D0D8C): its revision, "r7883"
+    {0x143D2A6C0, pes_fn_143D2A6C0, AddressOf<0x10>},
+    {0x1401304E0, pes_fn_1401304E0, AddressOf<0x16>},  // when it was built
+    {0x143D2BF00, pes_fn_143D2BF00, AddressOf<0x16>},
+    {0x1401304F0, pes_fn_1401304F0, AddressOf<0x2C>},  // for what, "WIN7"
+    {0x143D2CD10, pes_fn_143D2CD10, AddressOf<0x2C>},
+    {0x140153390, pes_fn_140153390, MakeHeapWatchers<0x1401532F0, 0x140153340, 35000>},  // empty the memory
+    {0x143D423D0, pes_fn_143D423D0, MakeHeapWatchers<0x1401532F0, 0x140153340, 35000>},
+    {0x1401534D0, pes_fn_1401534D0, MakeHeapWatchers<0x1401533E0, 0x140153470, 10000>},  // write it down
+    {0x143D44230, pes_fn_143D44230, MakeHeapWatchers<0x1401533E0, 0x140153470, 10000>},
+    {0x140153660, pes_fn_140153660, MakeHeapWatchers<0x140153520, 0x1401535F0, 60000>},  // look for lost memory
+    {0x143D45040, pes_fn_143D45040, MakeHeapWatchers<0x140153520, 0x1401535F0, 60000>},
     {0x1415CEDB0, pes_fn_1415CEDB0, Nothing},  // the same connection: a switch, given 0
     {0x1415CF190, pes_fn_1415CF190, Nothing},  // the address of a debugger's connection, 127.0.0.1
     {0x144B4D520, pes_fn_144B4D520, Nothing},
