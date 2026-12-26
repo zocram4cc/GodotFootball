@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,7 @@
 #include "pes/fox2.hpp"
 #include "pes/lighting.hpp"
 #include "pes/rpd.hpp"
+#include "pes/sky_tables.hpp"
 #include "pes/vfs.hpp"
 
 namespace {
@@ -359,6 +361,182 @@ TEST(ProbeCubes, EveryProbeHasACubeForEverySpan) {
       ASSERT_NE(cube, nullptr) << probe.name << " " << span.name;
       EXPECT_EQ(cubes.Face(*cube, 5).data() + cubes.Face(*cube, 5).size(), cubes.file.data() + cube->offset + 6 * cubes.Face(*cube, 0).size());
     }
+}
+
+// ---- PES's sky table against a brute-force Monte Carlo of the same atmosphere --------------
+
+constexpr double PI_D = 3.14159265358979, RG = 6360, RT = 6420, CAMERA_R = 6360.01;
+struct D3 {
+  double x, y, z;
+};
+D3 Add(D3 a, D3 b, double k = 1) { return {a.x + b.x * k, a.y + b.y * k, a.z + b.z * k}; }
+double Dot(D3 a, D3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+// The clear set of st002 / st054 (Part B §10), planet centre at the origin, z through the camera.
+struct BruteSky {
+  double betaR[3] = {0.0058, 0.0135, 0.0331}, betaM = 0.004, hR = 4, hM = 1.2, g = 0.8;
+  D3 sun;
+  std::mt19937 random{1};
+  double Uniform() { return std::uniform_real_distribution<double>(0, 1)(random); }
+
+  double RayEnd(D3 p, D3 v, bool* ground) const {
+    const double b = Dot(p, v), c = Dot(p, p);
+    const double g2 = b * b - c + RG * RG;
+    *ground = g2 >= 0 && -b - std::sqrt(g2) > 0;
+    return *ground ? -b - std::sqrt(g2) : -b + std::sqrt(std::max(b * b - c + RT * RT, 0.0));
+  }
+  std::array<double, 3> Through(D3 p, D3 v, double d) const {
+    const int steps = 12;
+    // steps crowd toward p, where the air is thickest
+    double depthR = 0, depthM = 0, last = 0;
+    for (int i = 1; i <= steps; i++) {
+      const double t = d * (double(i) / steps) * (double(i) / steps);
+      const D3 q = Add(p, v, (t + last) / 2);
+      const double altitude = std::max(std::sqrt(Dot(q, q)) - RG, 0.0);
+      depthR += std::exp(-altitude / hR) * (t - last);
+      depthM += std::exp(-altitude / hM) * (t - last);
+      last = t;
+    }
+    std::array<double, 3> out;
+    for (int c = 0; c < 3; c++) out[c] = std::exp(-(betaR[c] * depthR + betaM / 0.9 * depthM));
+    return out;
+  }
+  std::array<double, 3> Sunlight(D3 p) const {
+    bool ground = false;
+    const double d = RayEnd(p, sun, &ground);
+    return ground ? std::array<double, 3>{} : Through(p, sun, d);
+  }
+  D3 Sphere() {
+    const double z = 2 * Uniform() - 1, a = 2 * PI_D * Uniform(), s = std::sqrt(1 - z * z);
+    return {s * std::cos(a), s * std::sin(a), z};
+  }
+  // Radiance seen from p along v of light scattered `order` times (a ground bounce is one).
+  std::array<double, 3> Radiance(int order, D3 p, D3 v) {
+    bool ground = false;
+    const double end = RayEnd(p, v, &ground);
+    // distance drawn with density 1 / ((t + 5) ln(1 + end / 5)): more points near the eye
+    const double span = std::log1p(end / 5);
+    const double t = 5 * std::expm1(Uniform() * span);
+    const double weight = (t + 5) * span;
+    const D3 q = Add(p, v, t);
+    const double altitude = std::max(std::sqrt(Dot(q, q)) - RG, 0.0);
+    const std::array<double, 3> view = Through(p, v, t);
+    const D3 from = order == 1 ? sun : Sphere();
+    const std::array<double, 3> incoming = order == 1 ? Sunlight(q) : Incoming(order - 1, q, from);
+    const double nu = Dot(v, from);
+    const double phaseR = 3 / (16 * PI_D) * (1 + nu * nu);
+    const double phaseM = 3 / (8 * PI_D) * (1 - g * g) * (1 + nu * nu) / ((2 + g * g) * std::pow(1 + g * g - 2 * g * nu, 1.5));
+    const double sphere = order == 1 ? 1 : 4 * PI_D;
+    std::array<double, 3> out;
+    for (int c = 0; c < 3; c++) {
+      const double scatter = betaR[c] * std::exp(-altitude / hR) * phaseR + betaM * std::exp(-altitude / hM) * phaseM;
+      out[c] = view[c] * scatter * incoming[c] * sphere * weight;
+    }
+    return out;
+  }
+  // Light of the given order arriving at q from direction w, the ground's reflection included.
+  std::array<double, 3> Incoming(int order, D3 q, D3 w) {
+    std::array<double, 3> out = Radiance(order, q, w);
+    bool ground = false;
+    const double end = RayEnd(q, w, &ground);
+    if (!ground) return out;
+    const D3 hit = Add(q, w, end);
+    const double r = std::sqrt(Dot(hit, hit));
+    const D3 up = {hit.x / r, hit.y / r, hit.z / r};
+    const D3 lifted = Add(hit, up, 1e-4);
+    std::array<double, 3> irradiance{};
+    if (order == 1) {
+      irradiance = Sunlight(lifted);
+      for (double& e : irradiance) e *= std::max(Dot(up, sun), 0.0);
+    } else {
+      D3 s = Sphere();
+      if (Dot(s, up) < 0) s = {-s.x, -s.y, -s.z};
+      irradiance = Radiance(order - 1, lifted, s);
+      for (double& e : irradiance) e *= Dot(s, up) * 2 * PI_D;
+    }
+    const std::array<double, 3> back = Through(q, w, end);
+    for (int c = 0; c < 3; c++) out[c] += back[c] * irradiance[c] * 0.1 / PI_D;
+    return out;
+  }
+};
+
+pes::SkyAtmosphere ClearSky() {
+  return {{0.0058f, 0.0135f, 0.0331f}, 4, {0.004f, 0.004f, 0.004f}, 1.2f, 0.8f, 0.1f};
+}
+
+TEST(SkyTable, OrdersTwoAndThreeMatchABruteForceEstimate) {
+  // With rays integrated finely, the tables must give what the physics gives; PES's own coarse
+  // 12 intervals are pinned below.
+  pes::SkyAtmosphere fine = ClearSky();
+  fine.rayIntervals = 96;
+  const std::vector<float> single = pes::BuildSkyTable(fine, 1, 4);
+  const std::vector<float> all = pes::BuildSkyTable(fine, 3, 4);
+  // view cosine, sun cosine, view-sun cosine
+  for (const auto& [mu, muS, nu] : {std::array<float, 3>{1.0f, 0.5f, 0.5f}, {0.3f, 0.5f, 0.0f}, {0.6f, 0.15f, -0.5f}}) {
+    BruteSky brute;
+    brute.sun = {std::sqrt(1 - double(muS) * muS), 0, muS};
+    const double x = (nu - double(mu) * muS) / brute.sun.x;
+    const D3 view = {x, std::sqrt(std::max(1 - x * x - double(mu) * mu, 0.0)), mu};
+    std::array<double, 3> once{}, more{};
+    const int samples = 300000;
+    for (int i = 0; i < samples; i++) {
+      const auto one = brute.Radiance(1, {0, 0, CAMERA_R}, view);
+      const auto two = brute.Radiance(2, {0, 0, CAMERA_R}, view);
+      const auto three = brute.Radiance(3, {0, 0, CAMERA_R}, view);
+      for (int c = 0; c < 3; c++) once[c] += one[c] / samples, more[c] += (two[c] + three[c]) / samples;
+    }
+    const pes::SkySample s = pes::SampleSkyTable(single, mu, muS, nu, 0.01f);
+    const pes::SkySample a = pes::SampleSkyTable(all, mu, muS, nu, 0.01f);
+    const double phaseR = 3 / (16 * PI_D) * (1 + nu * nu);
+    const double phaseM = 3 / (8 * PI_D) * (1 - 0.64) * (1 + nu * nu) / (2.64 * std::pow(1.64 - 1.6 * nu, 1.5));
+    const float singles[] = {s.rayleigh.r, s.rayleigh.g, s.rayleigh.b}, totals[] = {a.rayleigh.r, a.rayleigh.g, a.rayleigh.b};
+    for (int c = 0; c < 3; c++) {
+      const double mie = s.mie * 0.0058 / brute.betaR[c];  // the red Mie share, as Bruneton recovers it
+      const double mieSingle = mie * singles[c] / s.rayleigh.r;
+      const double tableOnce = singles[c] * phaseR + mieSingle * phaseM;
+      const double tableMore = (totals[c] - singles[c]) * phaseR;
+      SCOPED_TRACE(testing::Message() << "mu " << mu << " muS " << muS << " nu " << nu << " channel " << c << ": once "
+                                      << tableOnce << " / " << once[c] << ", more " << tableMore << " / " << more[c]);
+      EXPECT_NEAR(tableOnce, once[c], 0.10 * once[c]);
+      EXPECT_NEAR(tableMore, more[c], 0.30 * more[c]);  // PES's 8 x 16 directions are coarse: worst seen 25 % (low sun)
+    }
+  }
+}
+
+// Sunlight on level ground plus the sky's light on it cannot exceed what arrives from space, and the
+// higher orders add to it. Also pins the zenith for a sun 60 degrees from it.
+TEST(SkyTable, SkyAndSunTogetherDoNotExceedTheSun) {
+  const std::vector<float> single = pes::BuildSkyTable(ClearSky(), 1, 4);
+  const std::vector<float> all = pes::BuildSkyTable(ClearSky(), 3, 4);
+  const float muS = 0.5f;
+  auto skyIrradianceBlue = [&](const std::vector<float>& table) {
+    double sum = 0;
+    const int rings = 32, turns = 64;
+    for (int i = 0; i < rings; i++) {
+      const double theta = (i + 0.5) / rings * PI_D / 2;
+      for (int j = 0; j < turns; j++) {
+        const float mu = float(std::cos(theta));
+        const float nu = float(std::sin(theta) * std::cos((j + 0.5) / turns * 2 * PI_D) * std::sqrt(1 - muS * muS) + mu * muS);
+        const pes::SkySample s = pes::SampleSkyTable(table, mu, muS, nu, 0.01f);
+        const double phaseR = 3 / (16 * PI_D) * (1 + nu * nu);
+        const double phaseM = 3 / (8 * PI_D) * 0.36 * (1 + nu * nu) / (2.64 * std::pow(1.64 - 1.6 * nu, 1.5));
+        const double mie = s.mie * s.rayleigh.b / s.rayleigh.r * 0.0058 / 0.0331;
+        sum += (s.rayleigh.b * phaseR + mie * phaseM) * mu * std::sin(theta) * (PI_D / 2 / rings) * (2 * PI_D / turns);
+      }
+    }
+    return sum;
+  };
+  BruteSky brute;
+  brute.sun = {std::sqrt(0.75), 0, 0.5};
+  const double direct = brute.Sunlight({0, 0, CAMERA_R})[2] * muS;
+  EXPECT_GT(skyIrradianceBlue(all), 1.15 * skyIrradianceBlue(single));
+  EXPECT_LT(direct + skyIrradianceBlue(all), muS);  // PES's 12 intervals still keep it
+
+  const pes::SkySample zenith = pes::SampleSkyTable(all, 1.0f, muS, muS, 0.01f);
+  EXPECT_NEAR(zenith.rayleigh.r, 0.0307f, 0.0003f);
+  EXPECT_NEAR(zenith.rayleigh.g, 0.0705f, 0.0007f);
+  EXPECT_NEAR(zenith.rayleigh.b, 0.1675f, 0.0017f);
+  EXPECT_NEAR(zenith.mie, 0.00990f, 0.0001f);
 }
 
 }  // namespace
