@@ -91,6 +91,10 @@ class PesMatch : public RefCounted {
   // How much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not.
   double kept_picture() const { return now_.camera.kept; }
   bool stadium_shown() const { return !(now_.objects.hidden & 1u << pes::kShownStadium); }
+  // Which parts of the stadium PES draws now, to compare with the last picture's; and whether one is among them: `stand` is its fox2 kind and direction.
+  PackedInt32Array stands() const;
+  bool stand_shown(Vector2i stand) const;
+  bool hidden_stands_cast() const { return !now_.camera.stands.no_shadow; }
   bool play_camera() const { return now_.debug.owner_state == pes::kOwnerPlays && !now_.debug.scene; }  // the match's own camera, no scene's or replay's
   int64_t scene_hidden() const { return now_.objects.hidden; }  // a bit per pes::MatchShown flag
   Array scene_objects(double alpha) const;  // of {model: PES's path, transform}: the rigid objects of the scene PES plays

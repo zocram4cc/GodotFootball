@@ -92,6 +92,8 @@ var _kept: TextureRect  # the picture PES keeps on the screen while it changes t
 var _kept_copy := Texture2DRD.new()
 var _kept_size := Vector3.ZERO
 var _kept_amount := 0.0
+var _stands := {}  # node of a stand, a block of the crowd or a hoarding -> its meshes, each with how it throws shadows
+var _stands_shown := PackedInt32Array()
 var _wipe: TextureRect
 var _wipe_film: PesMovie
 var _wipe_start_s := 0.0
@@ -434,6 +436,7 @@ func _build_surroundings() -> void:
 					if str(member.get_meta("pes_member", "")).ends_with(net):  # the placement, and the model in it: one mesh
 						_nets.append(member.find_children("*", "MeshInstance3D", true, false)[0].mesh)
 						break
+	_find_stands()
 	_setup_lighting()
 	_add_weather()
 
@@ -598,6 +601,7 @@ func _show_frame(alpha: float) -> void:
 	_scene_objects.show_frame(pes_match.scene_objects(alpha))
 	for part in _stadium_parts:
 		part.visible = pes_match.stadium_shown()
+	_show_stands()
 	if _staff:
 		_staff.update(_crowd_clock, ball.global_position, pes_match.scene_hidden())
 	ball.visible = pes_match.stadium_shown() and pes_match.ball_known()
@@ -611,6 +615,33 @@ func _show_frame(alpha: float) -> void:
 		# ponytail: who works that mask out is not read. PES's captures say: every light in the walk-in, none before the match's own camera.
 		_glow.visible = _air.visible and not pes_match.play_camera()
 		_air.global_basis = Basis(Vector3.UP, _camera.global_rotation.y)  # rain falls down, however the camera looks
+
+# The stands, the crowd on them and the hoardings PES draws for its camera: not the near side in play. What it leaves out still throws its shadow.
+func _show_stands() -> void:
+	var now: PackedInt32Array = pes_match.stands()
+	if now == _stands_shown:
+		return
+	_stands_shown = now
+	for stand: Node3D in _stands:
+		var shown: bool = pes_match.stand_shown(stand.get_meta("pes_stand"))
+		for mesh: GeometryInstance3D in _stands[stand]:
+			var casts: GeometryInstance3D.ShadowCastingSetting = _stands[stand][mesh]
+			var for_shadow: bool = casts != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and pes_match.hidden_stands_cast()
+			mesh.visible = shown or for_shadow
+			mesh.cast_shadow = casts if shown else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+# Every part with a side of the pitch, and its meshes with how they throw shadows.
+func _find_stands() -> void:
+	_stands.clear()
+	_stands_shown = PackedInt32Array()
+	for part in _stadium_parts:
+		for stand: Node3D in part.find_children("*", "Node3D", true, false):
+			if not stand.has_meta("pes_stand"):
+				continue
+			var meshes := {}
+			for mesh: GeometryInstance3D in stand.find_children("*", "GeometryInstance3D", true, false) + ([stand] if stand is GeometryInstance3D else []):
+				meshes[mesh] = mesh.cast_shadow
+			_stands[stand] = meshes
 
 # Card, note, pen and whistle, when PES has the referee hold them.
 func _show_referee_props() -> void:

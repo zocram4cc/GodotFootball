@@ -465,7 +465,9 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
   nodes_.clear();
   p00_ = 0;
   struct Man { Transform3D at; Color custom, colour; };
-  const auto add = [&](int band, const Ref<ArrayMesh>& mesh, const std::vector<Man>& men) {
+  std::map<int, Vector2i> stands;  // of a block of rows: its tier, as a stand's kind, and its side
+  for (const auto& row : *rows) stands.emplace(row.block, Vector2i(row.tier, row.side));
+  const auto add = [&](int band, const Ref<ArrayMesh>& mesh, const std::vector<Man>& men, int block) {
     Ref<MultiMesh> mm;
     mm.instantiate();
     mm->set_transform_format(MultiMesh::TRANSFORM_3D);
@@ -484,6 +486,7 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
     mi->set_multimesh(mm);
     mi->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
     mi->set_extra_cull_margin(1.0);  // arms raised in a goal motion reach past the bind pose's box
+    mi->set_meta("pes_stand", stands[block]);
     root->add_child(mi);
     nodes_.push_back({mi->get_instance_id(), band, box.size.length() * 0.5f});
   };
@@ -501,12 +504,12 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
                      Color(s.man.face, s.man.clothes, s.man.colour, float(slot)),
                      Color(s.man.teamColour, s.man.shirt, s.away, float(s.body))});
     }
-    for (int b = 0; b < kBodyBands; ++b) add(b, meshes[key.second][b], men);
+    for (int b = 0; b < kBodyBands; ++b) add(b, meshes[key.second][b], men, key.first);
     auto& block = blocks[key.first];
     block.insert(block.end(), men.begin(), men.end());
   }
   for (const auto& [block, men] : blocks)
-    for (int b = kBodyBands; b < kBandCount; ++b) add(b, low[b - kBodyBands], men);
+    for (int b = kBodyBands; b < kBandCount; ++b) add(b, low[b - kBodyBands], men, block);
   root->set_meta("people", int64_t(seats.size()));
   return root;
 }

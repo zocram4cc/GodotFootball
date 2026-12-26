@@ -542,6 +542,7 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
     placed->set_transform(Transform3D(b, Vector3(t.translation.x, t.translation.y, t.translation.z)));
     placed->set_meta("pes_class", ToGd(m.className));
     placed->set_meta("pes_member", ToGd(m.member));
+    if (m.className.ends_with("StadiumModel")) placed->set_meta("pes_stand", Vector2i(int(m.kind), int(m.direction)));  // PesMatch::stand_shown
     placed->set_meta("pes_rotation_y", q.get_euler(EULER_ORDER_YXZ).y);
     root->add_child(placed);
   }

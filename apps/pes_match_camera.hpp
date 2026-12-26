@@ -5,6 +5,8 @@
 #include <optional>
 #include <string>
 
+#include "pes/match_frame.hpp"
+
 // What match::registry::CameraSettings holds of it and what the camera is made by.
 struct MatchCameraChoice {
   uint8_t kind = 0, zoom = 0, height = 0, angle = 0;  // kind: the settings' own number, not the menu's; steps of 0 to 10
@@ -19,3 +21,6 @@ std::optional<MatchCameraChoice> CameraOfMenu(int menu_kind, int zoom, int heigh
 bool TakeCameraOrder(const std::string& text);
 // Between two frames.
 void SetCamera();
+
+// The parts of the stadium PES asked for with its last camera.
+const pes::MatchStands& Stands();

@@ -148,6 +148,7 @@ std::optional<std::vector<AudienceRow>> ParseAudienceArea(std::span<const uint8_
         const size_t rec = sub + kBoundsBytes + 4 + k * kRecordBytes;
         AudienceRow row;
         row.side = slot / kAudienceTiers;
+        row.tier = slot % kAudienceTiers;
         row.block = block;
         row.tenRows = r.At<float>(rec + 4);
         row.share[0] = r.At<float>(rec + 8);

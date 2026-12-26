@@ -97,6 +97,9 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("scene_objects", "alpha"), &PesMatch::scene_objects);
   ClassDB::bind_method(D_METHOD("stadium_shown"), &PesMatch::stadium_shown);
   ClassDB::bind_method(D_METHOD("play_camera"), &PesMatch::play_camera);
+  ClassDB::bind_method(D_METHOD("stands"), &PesMatch::stands);
+  ClassDB::bind_method(D_METHOD("stand_shown", "stand"), &PesMatch::stand_shown);
+  ClassDB::bind_method(D_METHOD("hidden_stands_cast"), &PesMatch::hidden_stands_cast);
   ClassDB::bind_method(D_METHOD("scene_hidden"), &PesMatch::scene_hidden);
 }
 
@@ -671,6 +674,29 @@ void PesMatch::place_camera(Camera3D* camera, double alpha) const {
   const real_t t = real_t(alpha);
   camera->look_at_from_position(V(from.eye).lerp(V(to.eye), t), V(from.target).lerp(V(to.target), t), V(from.up).lerp(V(to.up), t));
   camera->set_perspective(Math::rad_to_deg(Math::lerp(from.fov_rad, to.fov_rad, float(t))), to.near_m, to.far_m);
+}
+
+PackedInt32Array PesMatch::stands() const {
+  const pes::MatchStands& s = now_.camera.stands;
+  PackedInt32Array all;
+  for (const uint32_t word : {s.tier[0], s.tier[1], s.tier[2], s.board_face, s.board_back, s.in_scenes, s.no_shadow}) all.push_back(int32_t(word));
+  return all;
+}
+
+bool PesMatch::stand_shown(Vector2i stand) const {
+  enum Kind { kLower, kMiddle, kUpper, kCheer, kBoardFace, kBoardBack, kGame = 14, kScene = 15 };  // StadiumModel_Kind
+  const pes::MatchStands& s = now_.camera.stands;
+  const auto on = [&](uint32_t left_out) { return !(left_out & 1u << (stand.y & 31)); };
+  switch (stand.x) {
+    case kLower: case kCheer: return on(s.tier[0]);
+    case kMiddle: return on(s.tier[1]);
+    case kUpper: return on(s.tier[2]);
+    case kBoardFace: return on(s.board_face);
+    case kBoardBack: return on(s.board_back);
+    case kGame: return s.in_scenes == 0;
+    case kScene: return s.in_scenes != 0;
+    default: return true;
+  }
 }
 
 }  // namespace godot

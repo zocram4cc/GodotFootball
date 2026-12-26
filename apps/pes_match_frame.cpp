@@ -13,6 +13,7 @@
 
 #include "pes_match_addresses.hpp"
 #include "pes_match_builds.hpp"
+#include "pes_match_camera.hpp"
 #include "pes_match_coach.hpp"
 #include "pes_match_debug.hpp"
 #include "pes_match_files.hpp"
@@ -65,6 +66,7 @@ float KeptPicture() {
 void ReadCamera(pes::MatchCamera& out) {
   static uint64_t last = 0;
   out = {};
+  out.stands = Stands();
   const uint64_t view = ViewOnScreen();
   if (!view) return;
   const uint64_t camera = At<uint64_t>(view + kViewCamera);

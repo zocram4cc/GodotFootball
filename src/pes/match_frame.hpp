@@ -110,6 +110,15 @@ struct MatchPeople {
   uint32_t banner_slogans[2] = {};            // which slogan set, b_txt_*NN
 };
 
+// Which parts of the stadium PES leaves out for its camera (0x141E9D2F0): the near stands and every upper tier in play, and what stands in a scene's
+// way. A bit for each side of the pitch as fox2's "direction" numbers them: 0 main, 1 back, 2 left, 3 right, 4 the middle.
+struct MatchStands {
+  uint32_t tier[3] = {};    // lower, middle, upper; the crowd on them too
+  uint32_t board_face = 0, board_back = 0;  // the hoardings round the pitch
+  uint32_t in_scenes = 0;   // 1: the parts made for scenes are drawn, 0: the ones made for play
+  uint32_t no_shadow = 0;   // 1: what is left out throws no shadow either
+};
+
 // The camera PES draws this frame through, whichever of its cameras that is: in play, kick-off, a scene's, the replay's.
 struct MatchCamera {
   float eye[3] = {};
@@ -119,6 +128,7 @@ struct MatchCamera {
   float near_m = 0, far_m = 0;
   uint32_t moved = 0;  // 1: it moved here from the last frame's place; 0: a cut
   float kept = 0;      // how much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not
+  MatchStands stands;
 };
 
 // The men's hands as PES's renderer gets them (docs/ports/pes-port-MatchCamera.md 8): each finger joint's rotation (x, y, z, w) against the
