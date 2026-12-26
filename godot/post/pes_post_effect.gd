@@ -24,6 +24,15 @@ var shows_on_screens := false:
 		if on and _screen.is_valid():
 			_hang_screen()
 
+## PES keeps limits and a compensation of their own for its scenes.
+var in_scene := false:
+	set(value):
+		if value == in_scene:
+			return
+		in_scene = value
+		_take_params()
+var exposure_ev := 0.0  ## of the picture some frames ago, to compare with PES's
+
 var _rd: RenderingDevice
 var _screen := RID()
 var _screen_texture := Texture2DRD.new()
@@ -33,7 +42,9 @@ var _pipeline := {}
 var _sets := {}
 var _ev := RID()           # two EV slots; the read and write slot swap each frame
 var _params_buf := RID()
-var _params := PackedFloat32Array()
+var _params := PackedFloat32Array()  # one of the next two
+var _play_params := PackedFloat32Array()
+var _scene_params := PackedFloat32Array()
 var _params_dirty := false
 var _initial_ev := -14.0
 var _ev_dirty := true
@@ -52,14 +63,19 @@ func _init() -> void:
 	_rd = RenderingServer.get_rendering_device()
 
 
-## post: {"params": PackedFloat32Array(PARAM_FLOATS), "initial_ev": float}. Resets the
+## post: {"params": PackedFloat32Array(PARAM_FLOATS), "scene_params": the same for scenes, "initial_ev": float}. Resets the
 ## adaptation to the rig's initial exposure.
 func configure(post: Dictionary) -> void:
-	_params = post["params"]
-	_params_dirty = true
+	_play_params = post["params"]
+	_scene_params = post["scene_params"]
+	_take_params()
 	_initial_ev = float(post["initial_ev"])
 	_set_exposure(_initial_ev)
 	_ev_dirty = true
+
+func _take_params() -> void:
+	_params = _scene_params if in_scene else _play_params
+	_params_dirty = true
 
 
 func _render_callback(effect_callback_type: int, render_data: RenderData) -> void:
@@ -122,6 +138,7 @@ func _set_exposure(ev: float) -> void:
 	const DARK := 256.0  # 2 ^ 8
 	const MOST_STRENGTH := 32.0
 	RenderingServer.global_shader_parameter_set(&"pes_exposure", pow(2.0, ev))
+	exposure_ev = ev
 	var bright := clampf((pow(2.0, -(ev + _params[COMPENSATION])) - DARK) / (BRIGHT - DARK), 0.0, 1.0)  # rises with the light of the scene
 	RenderingServer.global_shader_parameter_set(&"pes_lamp_strength", lerpf(1.0, MOST_STRENGTH, bright))
 

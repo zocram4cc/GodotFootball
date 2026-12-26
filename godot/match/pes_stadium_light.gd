@@ -2,7 +2,7 @@ extends Node
 ## The light of a stadium that brings precomputed light: PES's own solver works it out once for each stadium, time of day, season and weather
 ## (pes_match --stadium-light), beside the running match, and the result is kept for the next time. Until it is there the open sky lights the stands.
 
-const FOLDER := "user://stadium_light"
+const FOLDER := "user://stadium_light_2"  # a new number whenever pes_match works the light out differently
 const LOOK_EVERY_S := 0.5
 
 var _path: String

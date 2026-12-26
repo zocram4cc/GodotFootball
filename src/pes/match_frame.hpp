@@ -205,6 +205,7 @@ struct MatchCoach {
   uint8_t changes_allowed = 0, changes_used = 0;
 };
 
+inline constexpr uint8_t kOwnerPlays = 0x10;
 struct MatchDebug {
   uint8_t owner_state = 0, owner_step = 0;                      // PES's match owner: 0x10 play, 0x11 replay
   uint8_t replay = 0, replay_state = 0, replay_angle = 0;       // replay: there is one; the angles from 0
