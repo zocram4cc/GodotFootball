@@ -1607,19 +1607,6 @@ static uint64_t OpenPage(std::string_view name) {  // the page of that name once
     });
   return found && At<uint32_t>(At<uint64_t>(found + kPageState) + kStateOfPage) == kReady ? found : 0;
 }
-// The top menu, with "Exhibition" chosen: its handler of the OK button stores the mode and leaves by the exit of that name.
-static void ChooseExhibition() {
-  constexpr uint64_t kDepth = 0x98, kChosen = 0x9C, kOkPressed = 0x188;
-  constexpr uint32_t kExhibitionItem = 1;  // of the list at 0x1436F57A8
-  static bool chosen = false;
-  if (chosen) return;
-  const uint64_t page = OpenPage("TopMenu/TopMenuNew");
-  if (!page) return;
-  Store(page + kDepth, uint32_t{0}), Store(page + kChosen, kExhibitionItem);
-  CallPes(At<uint64_t>(At<uint64_t>(page) + kOkPressed), {page});
-  std::fprintf(stderr, "boot: frame %d: Exhibition is chosen\n", g_frame_number);
-  chosen = true;
-}
 static void TellTasks() {
   for (uint64_t root = 0; root < kTaskRoots; ++root)
     EachTask(FirstTask(root), 0, [&](uint64_t task, int depth) {
@@ -1627,6 +1614,58 @@ static void TellTasks() {
       std::fprintf(stderr, "task %llu %*s%#llx %.*s class %#llx\n", static_cast<unsigned long long>(root), 2 * depth, "", static_cast<unsigned long long>(task), int(name.size()), name.data(),
           static_cast<unsigned long long>(At<uint64_t>(task)));
     });
+}
+constexpr uint64_t kMessageKind = 0x1425B76A0;  // the class of the messages between the menus' tasks
+struct Message {
+  uint64_t kind = kMessageKind;
+  uint32_t what;
+  uint8_t handled = 1;
+  uint64_t from = 0;
+};
+constexpr uint32_t kGoOn = 0x1081001;  // "the pages before this one are done", as the guide bar's button says it
+static void Tell(uint64_t page, uint32_t what) {
+  constexpr uint64_t kHear = 0x110;
+  static Message message;
+  message = {.what = what};
+  CallPes(At<uint64_t>(At<uint64_t>(page) + kHear), {page, reinterpret_cast<uint64_t>(&message)});
+}
+// The top menu, with "Exhibition" chosen: its handler of the OK button stores the mode and leaves by the exit of that name.
+static void ChooseExhibition(uint64_t page) {
+  constexpr uint64_t kDepth = 0x98, kChosen = 0x9C, kOkPressed = 0x188;
+  constexpr uint32_t kExhibitionItem = 1;  // of the list at 0x1436F57A8
+  Store(page + kDepth, uint32_t{0}), Store(page + kChosen, kExhibitionItem);
+  CallPes(At<uint64_t>(At<uint64_t>(page) + kOkPressed), {page});
+}
+// The side selection as the owner plays it: the first pad on the home side, the second on the away side, Coach Mode ticked for both. (Two pads left in
+// the middle would be the computer against itself, without coaches.)
+static void ChooseSides(uint64_t page) {
+  constexpr uint64_t kPads = 0x90, kConnected = 0x90, kSide = 0xA4, kSidesAllowed = 0xA8, kCoach = 0xB8;  // the boxes in the page; the rest in a box
+  constexpr uint64_t kMoveTo = 0x140C68830, kCoachPressed = 0x1A0;
+  constexpr uint32_t kSideOfPad[] = {0, 2};  // home, away; 1 is the middle
+  const auto tell = [&](const char* when) {
+    for (uint64_t pad = 0; pad < std::size(kSideOfPad); ++pad) {
+      const uint64_t box = At<uint64_t>(page + kPads + 8 * pad);
+      std::fprintf(stderr, "boot: pad %llu %s: connected %u side %u allowed %#x coach %u\n", static_cast<unsigned long long>(pad + 1), when, At<uint8_t>(box + kConnected), At<uint32_t>(box + kSide),
+          At<uint32_t>(box + kSidesAllowed), At<uint8_t>(box + kCoach));
+    }
+  };
+  tell("as the page opens");
+  for (uint64_t pad = 0; pad < std::size(kSideOfPad); ++pad) {
+    const uint64_t box = At<uint64_t>(page + kPads + 8 * pad);
+    CallPes(kMoveTo, {box, kSideOfPad[pad], At<uint8_t>(box + kSidesAllowed)});
+    if (!At<uint8_t>(box + kCoach)) CallPes(At<uint64_t>(At<uint64_t>(box) + kCoachPressed), {box});
+  }
+  tell("as it is left");
+  Tell(page, kGoOn);
+}
+static void UseMenus() {
+  static struct { const char* page; void (*use)(uint64_t); bool done; } ways[] = {
+      {"TopMenu/TopMenuNew", ChooseExhibition}, {"Exhibition/ExhibiSideSetting", ChooseSides}};
+  for (auto& way : ways)
+    if (const uint64_t page = way.done ? 0 : OpenPage(way.page)) {
+      std::fprintf(stderr, "boot: frame %d: %s is open and used\n", g_frame_number, way.page);
+      way.use(page), way.done = true;
+    }
 }
 
 // The menus' way is in PES's scripts (common/script/flow). The title pages stay out: they ask Steam and play films, and there is neither here. The step
@@ -1660,7 +1699,7 @@ void BootPes() {
     ReadFiles();
     CallPes(kFrame, {});
     RunGameFrame();
-    ChooseExhibition();
+    UseMenus();
     static uint64_t before = ~uint64_t{0};
     if (const uint64_t now = uint64_t{At<uint32_t>(kReadyStep)} << 32 | At<uint32_t>(kBaseStep); std::exchange(before, now) != now)
       std::fprintf(stderr, "boot: frame %llu: part %u readies itself, base at %u\n", static_cast<unsigned long long>(frame), At<uint32_t>(kReadyStep), At<uint32_t>(kBaseStep));
