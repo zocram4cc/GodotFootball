@@ -173,6 +173,8 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_141EC9A10(PesState&);
 [[gnu::weak]] void pes_fn_142353590(PesState&);
 [[gnu::weak]] void pes_fn_1423535F0(PesState&);
+[[gnu::weak]] void pes_fn_141B37E50(PesState&);
+[[gnu::weak]] void pes_fn_141B37DA0(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -790,6 +792,28 @@ void AssignWide(PesState& s) {
   s.gpr[RAX] = CallBack(s, kAssign, s.gpr[RCX], s.gpr[RDX]);
 }
 
+// The save manager's own thread (0x1413F7790): it waits for a signal, does each job in its list, and waits again. Who gives the signal, having let go of
+// the list, does the round here: the thread's function runs until it would wait a second time, and is then told to end.
+constexpr uint64_t kSaveManager = 0x143700810, kSaveSignal = 0x30, kSaveEnds = 0x68;
+int g_save_waits = -1;  // how often it has waited in this round; -1: no round
+void GiveSignal(PesState& s) {
+  constexpr uint64_t kThread = 0x08, kRun = 0x1413F7790;
+  constexpr uint32_t kNoEvent = 0x18000003;
+  const uint64_t signal = s.gpr[RCX], manager = At<uint64_t>(kSaveManager);
+  if (manager && signal == manager + kSaveSignal && g_save_waits < 0) {
+    g_save_waits = 0;
+    CallBack(s, kRun, manager + kThread, 0);
+    g_save_waits = -1;
+    Store(manager + kSaveEnds, uint32_t{0});
+  }
+  s.gpr[RAX] = At<uint64_t>(signal) ? 0 : kNoEvent;
+}
+void AwaitSignal(PesState& s) {
+  const uint64_t manager = At<uint64_t>(kSaveManager);
+  if (g_save_waits >= 0 && s.gpr[RCX] == manager + kSaveSignal && g_save_waits++ > 0) Store(manager + kSaveEnds, uint32_t{1});
+  s.gpr[RAX] = 0;
+}
+
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
 void AvsGivesUp(PesState& s) {
   std::fprintf(stderr, "boot: AVS gives up: %s: %s (%#llx, %#llx) at %#llx\n", reinterpret_cast<const char*>(s.gpr[RCX]), reinterpret_cast<const char*>(s.gpr[RDX]),
@@ -1212,6 +1236,8 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x141EC9A10, pes_fn_141EC9A10, PrintInto<0x80, 0, 0, 2>},
     {0x142353590, pes_fn_142353590, PrintInto<0x06, 0, 0, 2>},
     {0x1423535F0, pes_fn_1423535F0, PrintInto<0x400, 0, 0, 2>},
+    {0x141B37E50, pes_fn_141B37E50, GiveSignal},
+    {0x141B37DA0, pes_fn_141B37DA0, AwaitSignal},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
