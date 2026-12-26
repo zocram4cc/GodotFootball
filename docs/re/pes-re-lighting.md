@@ -474,6 +474,20 @@ out   = sky + bayer8x8(inMesh)*(1/128);                          // 7.8125e-3 di
 - Exact route: a Godot `shader_type sky` running the Bruneton lookup above, with transmittance (256×64) and inscatter (256×2048, or the 4-layer 256×512 slice) generated offline in Python by porting the precompute shaders.
 - Sky energy: `sky_energy_multiplier` = sun intensity × exposure scale.
 
+**The engine's table (`src/pes/sky_tables.cpp`, `godot/shaders/pes_sky.gdshader`).** The passes of §1 with PES's resolutions and sample counts, on the CPU at match load, both sets mixed by `cloudiness`; the sky reads it as `Sky_Draw` does, from the two lowest layers. `Sky_Draw`'s constants in the captured 54nf walk-in: camera altitude `cb4[4].y` = 0.02957 km, `cb4[5]` = 0.18, sun intensity 62832, Mie 0.9584 / 0.9.
+- **PES's 12 ray intervals are coarse.** Straight up a step is 5 km, wider than the scale heights: its zenith red single scatter is 0.0255 where the integral is about 0.022. With 96 intervals the tables agree with a Monte Carlo of the same atmosphere (`tests/pes_lighting_test.cpp`): single scattering within 10 %, orders 2+3 within 30 %.
+- **Cost:** 0.5 s of loading on 16 threads, 0.9 s on 6 (twice that for a partly cloudy rig); frame time of the 54nf walk-in unchanged (13.4 ms).
+- **Against PES (54nf walk-in, light before exposure R G B; blue 683 = cut off).**
+
+| place in picture | PES | before | orders 1–3 | PES's single scatter only |
+|---|---|---|---|---|
+| 0.5, 0.05 | 191 360 618 | 179 304 426 | 193 404 683 | 174 344 573 |
+| 0.7, 0.05 | 191 360 612 | 211 327 431 | 196 404 683 | 174 335 551 |
+| 0.3, 0.15 | 327 630 683 | 297 541 683 | 356 683 683 | 324 635 683 |
+| 0.5, 0.24 | 316 595 683 | 286 509 683 | 340 683 683 | 300 584 683 |
+
+- **Open: our green and blue are 9–15 % above PES's.** The orders 2+3 add about 10 % red, 16 % green, 19 % blue here; PES's picture looks as if it had less of them in green and blue. Not the cause: camera altitude (in), order 3 (it adds about 2 %). Not checked: PES's table itself (GPU memory, not in the captures) and the order loop that fills `cb4[3].x`.
+
 ### 3. Aerial perspective / atmospheric fog (`Primitive_AtmosphericFog_NonSky.ps.asm`)
 
 This runs as a deferred full-screen pass. t1 = depth, t0 = inscatter atlas (as in §2), t12 = froxel volume. OBS:
