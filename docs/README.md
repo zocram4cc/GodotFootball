@@ -16,8 +16,8 @@ the detailed files.
 | [plans/README.md](plans/README.md) | old plans; all of them history |
 
 Two pages are written to be read from start to end: [how a player decides](ports/how-players-decide.md) and
-[where players stand without the ball](ports/readable-positioning.md). Each folder in [src/pes](../src/pes) with a README explains one rule of PES that has
-been rewritten by hand.
+[where players stand without the ball](ports/readable-positioning.md). Each folder in [src/pes](../src/pes) with a README explains one part of PES's rules that
+has been rewritten by hand.
 
 ## This project
 

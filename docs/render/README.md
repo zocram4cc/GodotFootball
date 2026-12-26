@@ -2,8 +2,8 @@
 
 Studies of PES's picture: the pitch and grass, the light, the colours, rain and effects, the kits, and how smoothly this project's version runs.
 
-Most of them were written in October 2026 to match PES with the project's earlier match scene, which is gone. What they say about PES still holds; their
-"GF" comparisons, branches and tests are **history**. The two current reports are [the players' shadows](pes-render-PlanarShadow.md) and
+Most of them were written in October 2026 to make the project's earlier match scene look like PES's. That scene is gone: what they say about PES still holds,
+and their comparisons with "GF" (that scene), their branches and tests are **history**. The two current reports are [the players' shadows](pes-render-PlanarShadow.md) and
 [how smoothly it runs](pes-render-Smoothness.md), both of 25 December 2026. How today's match is lit: [the port's lighting](../ports/pes-port-Lighting.md).
 
 For the data PES draws from, see the [overview of how PES does things](../re/README.md#stadium-pitch-grass-light-and-weather), above all
@@ -15,7 +15,7 @@ PES draws the pitch as a flat surface with its own lines and scratches, and lays
 
 - [the pitch material compared with PES's](pes-render-PitchMaterial.md)
 - [the grass blades](pes-render-TurfFins.md), [where they are placed](pes-render-TurfPlacer.md), [the mask that shapes them](pes-render-TurfMask.md)
-- [why our grass was darker than PES's](pes-render-DarkTurf.md), [and too bright](pes-render-LumaResidual.md)
+- [why our dark grass came out too bright](pes-render-DarkTurf.md), [what was left of the difference in brightness](pes-render-LumaResidual.md)
 - [fog on the pitch](pes-pitch-PitchV7.md)
 
 ## Sun, sky and lamps
@@ -23,7 +23,7 @@ PES draws the pitch as a flat surface with its own lines and scratches, and lays
 Each stadium has its own light rig; the sun stands where the date and the place put it, and the sky gives its share of the light.
 
 - [the match light rig](pes-render-b2lighting.md)
-- [the strength of the sun](pes-render-sun-radiance.md), [the sun brought into line](pes-render-SunPort.md)
+- [the strength of PES's sun](pes-render-sun-radiance.md), [bringing our sun to it](pes-render-SunPort.md)
 - [the light from the sky](pes-render-SkyAmbient.md)
 
 ## Shadows

@@ -8,7 +8,8 @@ The values themselves are not listed here. `python3 tools/dt18_atlas.py --pes21-
 value's stock number, your install's number and the line from these pages. It needs the project built first ([README](../../README.md), step 4).
 `--only tackle,trap` limits it to some objects, `--changed` to the values your install changes.
 
-1968 fields in all (families counted once); 1968 explained on 86 pages: 917 live, 161 read without effect, 890 without a reader; **0 not explained yet**.
+In all there are 1968 values (a family of like objects counted once), each explained on one of 86 pages: 917 have an effect, 161 are read and then not used,
+and 890 are read by nothing.
 
 ## Subjects
 
@@ -70,7 +71,7 @@ speed or the sharpness of dribbling.
 | [the close dribble](dribble.md) | 25 | 19 |
 | [one switch for the dribble](feint.md) | 4 | 2 |
 | [which stick movements make which feint](feintCommand.md) | 10 (1332 values) | 8 |
-| [how far the ball runs at a touch, for the computer's carrier](ballplayer.md) | 23 (18772 values) | 4 |
+| [how far the ball runs at a touch, for the computer's man on the ball](ballplayer.md) | 23 (18772 values) | 4 |
 
 ## Tackling, blocking and marking
 
@@ -131,7 +132,7 @@ How high the back line stands, how far apart and how wide the lines are, the run
 
 ## The computer's players and their mood
 
-Most of these names suggest the computer's behaviour or a team's mood, but no code reads them; PES decides those things with numbers in its program.
+Most of these names suggest how the computer's players behave or how a team feels, but no code reads them.
 
 | page | values | of them with an effect |
 |---|---|---|
@@ -141,7 +142,7 @@ Most of these names suggest the computer's behaviour or a team's mood, but no co
 | [team mood (no code asks for it)](teamEmotion.md) | 8 (28 values) | 0 |
 | [how well a human plays (no code asks for it)](pesSmart.md) | 93 | 0 |
 | [a human's habits (no code asks for it)](userPlayTendencyTest.md) | 21 | 0 |
-| [the computer's carrier: analysis (empty)](ballplayerAnalyze.md) | 1 | 0 |
+| [the computer's man on the ball: analysis (empty)](ballplayerAnalyze.md) | 1 | 0 |
 | [clearances (empty)](ballplayerClear.md) | 1 | 0 |
 | [dribbling (empty)](ballplayerDribble.md) | 1 | 0 |
 | [feints (empty)](ballplayerFeint.md) | 1 | 0 |

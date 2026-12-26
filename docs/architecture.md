@@ -77,15 +77,15 @@ again. 600 frames played after loading equalled the unbroken run.
 |---|---|
 | `mem.bin` | the memory of a running PES, taken as it was about to run one frame (function `0x141B4F730`) |
 | `native_ctx.bin`, `native_maps.txt` | the registers at that moment, and the list of memory pages |
-| `start.txt` | lines `set ADDRESS VALUE` and `at FRAME ADDRESS VALUE` for words the capture lacks; empty for a state taken in the main menu |
+| `start.txt` | lines `set ADDRESS VALUE` and `at FRAME ADDRESS VALUE` for values the memory picture lacks; empty for a state taken in the main menu |
 
 `tools/pes21_import/take_state.py` writes all four. A state saved by `pes_match` also has `heap.txt`, and `sounds.txt` with the sounds that are playing; one
 saved before PES's sound ran in this program lacks it, and its match is silent.
 
-**Any two teams.** `pes_match STATE_DIR IMAGE PES_ROOT --home TEAM --away TEAM` lets PES take down the match the state holds, then loads the two teams of
+**Any two teams.** `pes_match STATE_DIR IMAGE PES_ROOT --home TEAM --away TEAM` lets PES end the match the state holds, then loads the two teams of
 your install and plays from the walk-out on. The numbers are PES's team numbers. `--seed N` repeats a match; without it PES's random numbers start from the
-computer's clock. A state taken in the main menu holds no match, so it loads the teams at once. A match can also be made into such a state: run with
-`PES_SAVE="90 DIR"` from a state whose `start.txt` has the line `post 1 1050005` ("leave the match"). What is known of the way a match is loaded:
+computer's clock. A state taken in the main menu holds no match, so it loads the teams at once. You can also make such a state from one with a match in it:
+run with `PES_SAVE="90 DIR"` from a state whose `start.txt` has the line `post 1 1050005` ("leave the match"). What is known of the way a match is loaded:
 [ports/pes-port-KickOff.md](ports/pes-port-KickOff.md), [ports/pes-port-AnyTeams.md](ports/pes-port-AnyTeams.md).
 
 ### What a match needs from your PES
