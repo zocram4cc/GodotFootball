@@ -231,7 +231,9 @@ specularLight = lightColor · F·D·Vis·sat(NdotL)·0.25 · GB2.y · tint     (
   - The LUT texture was not found in the VFS or the image. Its coordinates (`u = H·L`, `v = F0`) are what a Schlick table needs.
   - The only Fresnel generator seen (`SH_FresnelMap`) is Schlick with F0 = 0.02, power 5.
 - Composition (`DeferredRendering`): `out = GB0.rgb·diffuseLight + specularLight`, then height fog.
-- **Metals (ID 1) keep their albedo in the diffuse term.** The GGX PS does not darken albedo by metalness. In PES, metalness only moves F0.
+- **Metals (ID 1): the material and the lights leave the albedo alone, the composition does not** (corrected 26-12-26; the note here had stopped at the lights).
+  `DR_VolFog_TppTonemap` reads metal m = GB2.z for ID 1 alone: diffuse x (1 - m); specular x lerp(1, albedo, m (1 - (1 - n.v)^4)). The railings and boxes of
+  stadium 29 are metal 1 all over: black and green in PES's picture, the stand and the pitch in them.
 
 ### 2.4 Skin subsurface (`SubSurfaceScattering`, OBS)
 
@@ -711,7 +713,7 @@ Prefer a `ShaderMaterial` with a custom `light()` to reach exact parity. `Standa
   - Uniforms: add the wrinkle-array slice normal plus the weave normal on UV1 as in §3.1. With the live params this is roughly slice 0 at double xy strength.
 - **Roughness:** `SRM.g`. Through `f()` for skin, face, blin (arms), hair and eye; raw for uniform and boots. Godot's `roughness` is perceptual, matching PES's α = r².
 - **Specular:** PES specular = `SRM.r · tint · F(F0_preset)`. With `StandardMaterial3D`: `specular = sqrt(SRM.r·F0_preset/0.16)` per pixel (INF: Godot dielectric F0 = 0.16·specular²). That loses the grazing cap at SRM.r; a custom `light()` reproduces it exactly with the §2.3 formulas.
-- **Metallic:** 0 everywhere except the GGX shaders (`MetalnessMap.r`). Even there PES keeps the albedo diffuse, so Godot `metallic` darkens more than PES does.
+- **Metallic:** 0 everywhere except the GGX shaders (`MetalnessMap.r`), where Godot's `METALLIC` does what PES's composition does.
 - **Translucency/wrap** (in `light()`): `diffuse = max(sat(NdotL + T(1−NdotL²)), wrapW·T)`.
   - Cloth: T = 6/63, wrapW = 0.698.
   - Skin and hair: T = TRM.g, wrapW = 0.

@@ -76,8 +76,9 @@ void Player::Hold(const std::string& clip, const std::string& in, float part) { 
 
 void Player::Play(Node& node, const std::string& label, const std::string& in) const {
   if (const auto at = node.clip->labels.find(label); in.empty() && at != node.clip->labels.end() && at->second < int(node.clip->frames.size())) Go(node, at->second);
+  const size_t cut = in.find('/');  // "outer/inner": the clip `inner` that lies in one called `outer`
   for (auto& [depth, child] : node.children)
-    if (child.node) Play(*child.node, label, child.placed.name == in ? "" : in);
+    if (child.node) Play(*child.node, label, child.placed.name != in.substr(0, cut) ? in : cut == std::string::npos ? "" : in.substr(cut + 1));
 }
 void Player::Play(const std::string& label, const std::string& in) { Play(*root_, label, in); }
 
@@ -108,7 +109,10 @@ void Player::Draw(const Node& node, const Matrix& matrix, const Colour& multiply
     d.multiply = mul;
     d.add = sum;
     if (const auto image = movie_.images.find(p.source); image != movie_.images.end()) d.image = &image->second;
-    else if (const auto shape = movie_.shapes.find(p.source); shape != movie_.shapes.end()) std::tie(d.width, d.height) = shape->second;
+    else if (const auto shape = movie_.shapes.find(p.source); shape != movie_.shapes.end()) {
+      d.width = shape->second.width, d.height = shape->second.height;
+      if (!p.mask) d.fill = shape->second.fill;
+    }
     else continue;
     out.push_back(std::move(d));
   }

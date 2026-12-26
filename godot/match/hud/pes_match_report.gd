@@ -1,13 +1,23 @@
 extends "res://match/hud/pes_menu_page.gd"
 ## PES's screens over a match that stands still: the pause, half-time and what comes after the match. First, after a period, its statistics over the
-## picture; then its panel with the statistics, the course of the match and what one can do. docs/re/pes-re-match-report.md.
+## picture; then its panel with its pages (the statistics, after the match the ratings, the course of the match) and what one can do.
+## docs/re/pes-re-match-report.md.
 ## Keys beside the common ones: Page Up and Down turn the panel's pages.
 
 signal chosen(what: What)
 
-enum What { GO_ON, GAME_PLAN, SYSTEM, REMATCH, TEAMS, LEAVE }
+enum What { GO_ON, GAME_PLAN, SYSTEM, REMATCH, TEAMS, LEAVE, RECORDS, HIGHLIGHTS, NEXT_HIGHLIGHT, END_HIGHLIGHTS }
 enum Kind { PAUSE, BREAK, RESULT }
-enum Part { RECORD, TIMELINE }
+enum Part { RECORD, TIMELINE, RATINGS, WINS, ATTACK }
+# PES's pages over each panel, the one it opens with first (its pictures: pause three, full time four; INF: half-time's).
+const PARTS_OF := {Kind.PAUSE: [Part.RECORD, Part.WINS, Part.ATTACK], Kind.BREAK: [Part.RECORD, Part.WINS, Part.ATTACK, Part.TIMELINE],
+		Kind.RESULT: [Part.RATINGS, Part.WINS, Part.ATTACK, Part.TIMELINE]}
+const FILMS_OF := {Part.RECORD: "record", Part.TIMELINE: "timeline", Part.RATINGS: "ratings", Part.WINS: "wins", Part.ATTACK: "attack"}
+const TEXT_ATTACK_SHARE := 0x2320027  # "%d％"
+const WIN_MARK := "pauseMenu_plot"
+const RATINGS_SHOWN := 11  # men of each side on the ratings' page; the film has a place for each side by turns
+
+const Records := preload("res://match/hud/pes_match_records.gd")
 
 const STATS := "stats"
 const PANEL := "general/pauseMenu"
@@ -30,7 +40,7 @@ const TEXT_HALF_TIME := 0xB000C
 const TEXT_FULL_TIME := 0x38012E
 const TEXTS_OVER := {2: TEXT_HALF_TIME, 4: 0x1A016F, 6: 0xA010D}
 const TEXT_AFTER_EXTRA_TIME := 0x38012D
-const TEXTS_PARTS: Array[int] = [0x1A0247, 0xA0114]
+const TEXTS_PARTS: Array[int] = [0x1A0247, 0xA0114, 0x1A00CF, 0x1A0241, 0x1A0240]  # by Part
 # The headings between the periods in the course of the match (0x1404EBD10).
 const TEXT_KICK_OFF := 0x12C0215
 const TEXTS_BETWEEN: Array[int] = [0xB000C, 0x1A016F, 0xA010D]
@@ -42,12 +52,18 @@ const GOAL := 0
 const CARD := 1
 
 const TEXT_NEXT := {2: 0xA0115, 4: 0xA0113, 6: 0xA0113, 8: 0xB0124}  # what "go on" is called in a break: the second half, extra time, the shoot-out
-const TEXTS := {What.GAME_PLAN: 0x100025, What.SYSTEM: 0x3A2000D, What.REMATCH: 0xC008B, What.TEAMS: 0x21001A, What.LEAVE: 0x3A20039}
-const ICONS_OF := {What.GO_ON: "proceed", What.GAME_PLAN: "gamePlan", What.SYSTEM: "generalSetting", What.REMATCH: "replay",
-		What.TEAMS: "toTeamSelect", What.LEAVE: "toTopmenu"}
-const CHOICES := {Kind.PAUSE: [What.GAME_PLAN, What.SYSTEM, What.LEAVE], Kind.BREAK: [What.SYSTEM, What.GO_ON, What.GAME_PLAN, What.LEAVE],
-		Kind.RESULT: [What.REMATCH, What.TEAMS]}
-const BUTTONS := {true: "pauseMenuSelect3", false: "pauseMenuSelect4"}  # by whether there are three (0x1404E61FB)
+const TEXT_HIGHLIGHTS := 0xB0016
+const TEXT_NEXT_HIGHLIGHT := 0x1B0000
+const PAD_MENU := "\uE008"  # the pad's "≡"
+const TEXTS := {What.GAME_PLAN: 0x100025, What.SYSTEM: 0x3A2000D, What.REMATCH: 0xC008B, What.TEAMS: 0x21001A, What.LEAVE: 0x3A20039, What.RECORDS: 0xA0040,
+		What.HIGHLIGHTS: TEXT_HIGHLIGHTS}
+const ICONS_OF := {What.GO_ON: "proceed", What.GAME_PLAN: "gamePlan", What.SYSTEM: "generalSetting", What.REMATCH: "proceed",
+		What.TEAMS: "toTeamSelect", What.LEAVE: "toTopmenu", What.RECORDS: "playerRecord", What.HIGHLIGHTS: "highlight"}
+# PES's buttons in its order (its pictures).
+const CHOICES := {Kind.PAUSE: [What.GAME_PLAN, What.SYSTEM, What.LEAVE],
+		Kind.BREAK: [What.HIGHLIGHTS, What.RECORDS, What.GO_ON, What.GAME_PLAN, What.LEAVE],
+		Kind.RESULT: [What.HIGHLIGHTS, What.RECORDS, What.REMATCH, What.TEAMS, What.LEAVE]}
+const BUTTONS := {3: "pauseMenuSelect3", 4: "pauseMenuSelect4", 5: "pauseMenuSelect4"}  # 3 and any other number (0x1404E61FB)
 const FIRST_BUTTON := 2  # the film's clip c_button_2 is the first that shows
 # INF: by PES's picture of its pause menu.
 const STATS_SCALE := 0.786  # the heights of the film's boxes
@@ -63,10 +79,12 @@ var _team: Callable       # a side's number of its team
 var _team_name: Callable
 var _kind := Kind.PAUSE
 var _statistics := false  # the full picture's, before the panel
-var _part := Part.RECORD
+var _page := 0  # of PARTS_OF
 var _at := 0
 var _first_event := 0
+var _first_rating := 0
 var _licence := ""
+var _watching := false  # PES's highlights play under the foot
 
 ## of: PesMatch. team: the number of a side's team; team_name: its name.
 func setup(library: PesLibrary, of: Object, team: Callable, team_name: Callable) -> Error:
@@ -80,16 +98,26 @@ func setup(library: PesLibrary, of: Object, team: Callable, team_name: Callable)
 		return err
 	_menu.add_film("record", FOLDER % PANEL, "pauseMenu_teamRecord")
 	_menu.add_film("timeline", FOLDER % PANEL, "pauseMenu_timeline")
-	for three: bool in BUTTONS:
-		_menu.add_film(BUTTONS[three], FOLDER % PANEL, BUTTONS[three])
+	_menu.add_film("ratings", FOLDER % PANEL, "pauseMenu_playerStats")
+	_menu.add_film("wins", FOLDER % PANEL, "pauseMenu_ballWinning")
+	_menu.add_film("attack", FOLDER % PANEL, "pauseMenu_attackingArea")
+	for i in 2 * RATINGS_SHOWN:
+		_menu.add_film_in("ratings", "loaderSwf_cmnIconMOM", "choice_%d" % i, "ratings/mom_%d" % i, FOLDER % Records.MOM, "cmnIconMOM", false)
+	for film: String in [BUTTONS[3], BUTTONS[4]]:
+		_menu.add_film(film, FOLDER % PANEL, film)
 	_menu.add_film("footer", FOLDER % COMPOSITE, "cmnFooter")
 	return OK
 
-func open(kind: Kind) -> void:
+## statistics: the full picture first, as after a period; PES comes back to the panel from its highlights.
+func open(kind: Kind, statistics := true) -> void:
 	_kind = kind
-	_at = CHOICES[kind].find(What.GO_ON) if kind == Kind.BREAK else 0
-	_part = Part.RECORD
-	_statistics = kind != Kind.PAUSE and _open_statistics()
+	if statistics:
+		_at = CHOICES[kind].find(What.GO_ON) if kind == Kind.BREAK else CHOICES[kind].find(What.REMATCH) if kind == Kind.RESULT else 0
+	_page = 0
+	_first_event = 0
+	_first_rating = 0
+	_watching = false
+	_statistics = statistics and kind != Kind.PAUSE and _open_statistics()
 	_show_panel(not _statistics)
 	_menu.play("footer", "frameInProceed")
 	visible = true
@@ -97,8 +125,19 @@ func open(kind: Kind) -> void:
 func close() -> void:
 	visible = false
 
+## PES's highlights: only their two buttons stand, at the foot.
+func watch_highlights() -> void:
+	_watching = true
+	_statistics = false
+	_show_panel(false)
+	_fill_footer([[PAD_MENU, TEXT_RETURN, _return], [PAD_CONFIRM, TEXT_NEXT_HIGHLIGHT, _confirm]])
+	visible = true
+
+func _part() -> Part:
+	return PARTS_OF[_kind][_page]
+
 func _buttons() -> String:
-	return BUTTONS[CHOICES[_kind].size() == 3]
+	return BUTTONS[CHOICES[_kind].size()]
 
 func _title(hud: Dictionary) -> int:
 	if _kind == Kind.PAUSE:
@@ -135,7 +174,7 @@ func _open_statistics() -> bool:
 	_menu.set_picture(STATS, "emblemCompe", emblem)
 	var report: Dictionary = _match.report()
 	for side in 2:
-		_menu.set_text(STATS, "teamName_" + LEFT_RIGHT[side], _team_name.call(_team.call(side)), CENTRE, STATS_SCALE, MATCH_BOLD, "", _colours[WHITE])
+		_menu.set_text(STATS, "teamName_" + LEFT_RIGHT[side], _team_name.call(side), CENTRE, STATS_SCALE, MATCH_BOLD, "", _colours[WHITE])
 		_menu.set_picture(STATS, "emblem_" + LEFT_RIGHT[side], CREST % _team.call(side))
 	var rows: Array = [TEXT_GOALS, TEXT_POSSESSION] + ROWS.keys()
 	for i in rows.size():
@@ -156,18 +195,18 @@ func _show_panel(on: bool) -> void:
 	if not _licence.is_empty() and on:
 		_menu.show_film(STATS, false)
 	var choices: Array = CHOICES[_kind]
-	for film: String in BUTTONS.values():
+	for film: String in [BUTTONS[3], BUTTONS[4]]:
 		_menu.show_film(film, on and film == _buttons())
 	_menu.show_film("info", on)
-	_menu.show_film("record", on and _part == Part.RECORD)
-	_menu.show_film("timeline", on and _part == Part.TIMELINE)
+	for part: Part in FILMS_OF:
+		_menu.show_film(FILMS_OF[part], on and _part() == part)
 	if not on:
 		return
 	_menu.play(_buttons(), "ready_off", "groupButton")
 	_menu.play(_buttons(), "setNumChoices_%d" % choices.size(), "buttonGroup_0")
 	_menu.play(_buttons(), "scroll_stop")
-	_menu.play("record", "show")
-	_menu.play("timeline", "show")
+	for film: String in FILMS_OF.values():
+		_menu.play(film, "show")
 	_fill_info()
 	_fill_part()
 	_fill_buttons()
@@ -183,7 +222,7 @@ func _fill_info() -> void:
 	_menu.play("info", "pkScore_off" if shoot_out.is_empty() else "pkScore_on", "scoreTime")
 	for side in 2:
 		_menu.set_picture("info", "emblem_" + SIDES[side], CREST % _team.call(side))
-		_menu.set_text("info", "teamName_" + SIDES[side], _team_name.call(_team.call(side)), CENTRE, 1.0, PES, "", _colours[WHITE])
+		_menu.set_text("info", "teamName_" + SIDES[side], _team_name.call(side), CENTRE, 1.0, PES, "", _colours[WHITE])
 		_menu.set_text("info", "score_" + SIDES[side], str(hud["sides"][side]["score"]), CENTRE, SCORE_SCALE, MATCH_BOLD, "", _colours[WHITE])
 		if not shoot_out.is_empty():
 			_menu.set_text("info", "pkScore_" + SIDES[side], str(shoot_out[side]), CENTRE, 1.0, PES, "", _colours[WHITE])
@@ -192,10 +231,15 @@ func _fill_part() -> void:
 	_menu.play("info", "LR_on", "listHeader")
 	_menu.set_text("info", "listHeader_L1", PAD_LEFT, CENTRE, 1.0, PES, "listHeader", _colours[WHITE])
 	_menu.set_text("info", "listHeader_R1", PAD_RIGHT, CENTRE, 1.0, PES, "listHeader", _colours[WHITE])
-	_menu.set_text("info", "listHeader", _lists.text(TEXTS_PARTS[_part]), CENTRE, 1.0, PES, "listHeader", _colours[WHITE])
-	if _part == Part.TIMELINE:
-		_fill_timeline()
-		return
+	_menu.set_text("info", "listHeader", _lists.text(TEXTS_PARTS[_part()]), CENTRE, 1.0, PES, "listHeader", _colours[WHITE])
+	match _part():
+		Part.TIMELINE: _fill_timeline()
+		Part.RATINGS: _fill_ratings()
+		Part.WINS: _fill_wins()
+		Part.ATTACK: _fill_attack()
+		_: _fill_record()
+
+func _fill_record() -> void:
 	var report: Dictionary = _match.report()
 	var rows: Array = [TEXT_POSSESSION] + ROWS.keys()
 	for i in rows.size():
@@ -203,6 +247,46 @@ func _fill_part() -> void:
 		_menu.set_text("record", "teamRecord_item", _lists.text(rows[i]), CENTRE, 1.0, PES, row, _colours[WHITE])
 		for side in 2:
 			_menu.set_text("record", "teamRecord_value_" + SIDES[side], _value(report, rows[i], side), CENTRE, 1.0, PES, row, _colours[WHITE])
+
+# PES's "Ball Winning Areas" (0x1404EECE0, 0x1404EEE50): where each side won the ball, its own goal below.
+func _fill_wins() -> void:
+	var won: Array = _match.report()["won"]
+	for side in 2:
+		var places := PackedVector2Array()
+		for at: Vector2 in won[side]:  # along the pitch, across it
+			places.append(Vector2(at.y, 1.0 - at.x))
+		_menu.set_marks("wins", "area", "choice_%d" % side, WIN_MARK, places)
+
+# PES's "Attacking Areas" (0x1404EE590): the share of each third, the largest in the stronger letters.
+func _fill_attack() -> void:
+	var shares: Array = _match.report()["attack"]
+	for side in 2:
+		var most := 0
+		for share: int in shares[side]:
+			most = maxi(most, share)
+		for third in 3:
+			var box := "choice_%d/d_percent_%d" % [side, third]
+			var share: int = shares[side][third]
+			_menu.play("attack", "percentText_normal" if share and share == most else "percentText_weak", box)
+			_menu.set_text("attack", "value", _lists.text(TEXT_ATTACK_SHARE) % share, CENTRE, 1.0, PES, box, _colours[WHITE])
+
+# PES's "Player Ratings" (0x1404ECA50): both sides beside each other, in the records' order.
+func _fill_ratings() -> void:
+	var records: Array = _match.records()
+	_first_rating = clampi(_first_rating, 0, maxi(0, maxi(records[0].size(), records[1].size()) - RATINGS_SHOWN))
+	_menu.clear_fields("ratings")
+	for i in 2 * RATINGS_SHOWN:
+		var row := "choice_%d" % i
+		var men: Array = records[i % 2]
+		var n := _first_rating + i / 2
+		var man: Dictionary = men[n] if n < men.size() else {}
+		_menu.show_film("ratings/mom_%d" % i, not man.is_empty())
+		if man.is_empty():
+			continue
+		_menu.set_text("ratings", "stats_uniformNumber", str(man["shirt"]), RIGHT, 1.0, PES, row, _colours[WHITE])
+		_menu.set_text("ratings", "stats_playerName", man["name"], LEFT, 1.0, PES, row, _colours[WHITE])
+		_menu.set_text("ratings", "stats_rating", Records.rating(man, _match.over()), RIGHT, 1.0, PES, row, _colours[WHITE])
+		_menu.play("ratings/mom_%d" % i, "MOM_on" if _match.over() and man["man_of_the_match"] and man["rating"] > 0.0 else "MOM_off")
 
 # The headings and events of the match so far, as PES lists them (0x1404EBD10).
 func _course() -> Array:
@@ -265,9 +349,12 @@ func _move(across: int, down: int) -> void:
 		return
 	if across:
 		_go_to(posmod(_at + across, CHOICES[_kind].size()))
-	elif _part == Part.TIMELINE:
+	elif _part() == Part.TIMELINE:
 		_first_event += down
 		_fill_timeline()
+	elif _part() == Part.RATINGS:
+		_first_rating += down
+		_fill_ratings()
 
 func _go_to(button: int) -> void:
 	if button != _at:
@@ -278,27 +365,33 @@ func _go_to(button: int) -> void:
 func _press_other(key: Key) -> bool:
 	if key not in [KEY_PAGEUP, KEY_PAGEDOWN] or _statistics:
 		return false
-	_turn_part()
+	_turn_part(1 if key == KEY_PAGEDOWN else -1)
 	return true
 
-func _turn_part() -> void:
-	_part = Part.TIMELINE if _part == Part.RECORD else Part.RECORD
+func _turn_part(by: int) -> void:
+	_page = posmod(_page + by, PARTS_OF[_kind].size())
 	sounded.emit(SOUND_PAGE)
 	_show_panel(true)
 
 func _confirm() -> void:
 	sounded.emit(SOUND_CONFIRM)
+	if _watching:
+		chosen.emit(What.NEXT_HIGHLIGHT)
+		return
 	if _statistics:
 		_statistics = false
 		_show_panel(true)
 	else:
 		var what: What = CHOICES[_kind][_at]
-		if what in [What.GAME_PLAN, What.SYSTEM]:
+		if what in [What.GAME_PLAN, What.SYSTEM, What.RECORDS]:
 			step_aside()
 		chosen.emit(what)
 
 func _return() -> void:
-	if _kind == Kind.PAUSE:
+	if _watching:
+		sounded.emit(SOUND_RETURN)
+		chosen.emit(What.END_HIGHLIGHTS)
+	elif _kind == Kind.PAUSE:
 		sounded.emit(SOUND_RETURN)
 		chosen.emit(What.GO_ON)
 
@@ -318,8 +411,10 @@ func _click_at(at: Vector2) -> void:
 	elif _button_under(at) >= 0:
 		_go_to(_button_under(at))
 		_confirm()
-	elif _menu.box_of("info", "listHeader_L1", "listHeader").has_point(at) or _menu.box_of("info", "listHeader_R1", "listHeader").has_point(at):
-		_turn_part()
+	elif _menu.box_of("info", "listHeader_L1", "listHeader").has_point(at):
+		_turn_part(-1)
+	elif _menu.box_of("info", "listHeader_R1", "listHeader").has_point(at):
+		_turn_part(1)
 
 func _turn_wheel(by: int) -> void:
 	_move(0, by)

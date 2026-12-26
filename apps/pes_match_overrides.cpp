@@ -73,13 +73,6 @@ void pes_fn_141B34AD0(PesState& s) {
   pes_generated_141B34AD0(s);
   if (seeds) s.gpr[RAX] += g_seed;
 }
-// The program's generator is made once, long before a state is saved, and every state brings the same one along: the men's condition for the day
-// comes from it. This makes it anew from the seed, as 0x1415870F0 does.
-void SeedProgram() {
-  constexpr uint64_t kSlot = 0x1437066A8;
-  const uint32_t start[] = {uint32_t(g_seed), 362436069, 521288629, 88675123};  // the other three words of an xorshift128
-  if (const uint64_t generator = At<uint64_t>(kSlot)) std::memcpy(reinterpret_cast<void*>(generator), start, sizeof start);
-}
 // The layer's service stands for 0x141AEB7C0, which makes the animation's own system, and with it fox::ph::Daemon, the physics' one, where there is none
 // (0x141AEACBE). The service leaves that out: a match that was taken down whole took it along, and the next one's nets and flags ask for it.
 // The animation's system then says which bodies may touch (its record +0x28, 0x141AEB0E2) and has touching bodies share an island (0x141AEAFDB). With

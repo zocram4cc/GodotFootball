@@ -42,6 +42,7 @@ constexpr const char* GOAL_NET_PICTURE = "Asset/model/bg/common/goal/sourceimage
 constexpr const char* GLOSS_ROLE = "SpecularMap_Tex_LIN";
 constexpr const char* PITCH_SHADER = "res://shaders/pes_pitch.gdshader";
 constexpr const char* GGX_DECAL_SHADER = "res://shaders/pes_ggx_decal.gdshader";
+constexpr const char *TWO_SIDED_METAL_SHADER = "res://shaders/pes_ggx_two_sided.gdshader", *BEHIND_CROWD_SHADER = "res://shaders/pes_ggx_behind_crowd.gdshader";
 constexpr const char* GLASS_SHADER = "res://shaders/pes_glass.gdshader";
 constexpr const char *GLOW_SHADER = "res://shaders/pes_glow_blend.gdshader", *ADDED_GLOW_SHADER = "res://shaders/pes_glow_add.gdshader";
 constexpr const char* BLIN_DECAL_SHADER = "res://shaders/pes_blin_decal.gdshader";
@@ -262,7 +263,8 @@ Ref<ShaderMaterial> ForMesh(const Ref<ShaderMaterial>& mat, const pes::FmdlMater
   if (!(two_sided || added)) return mat;
   Ref<ShaderMaterial> copy = mat->duplicate();
   if (fm.technique != TEXANIM_TECHNIQUE && ShaderFor(fm.technique) == SurfaceShader(fm.technique, false)) {
-    copy->set_shader(ResourceLoader::get_singleton()->load(SurfaceShader(fm.technique, true)));
+    const String surface = SurfaceShader(fm.technique, true);
+    copy->set_shader(ResourceLoader::get_singleton()->load(mesh.BehindCrowd() && surface == TWO_SIDED_METAL_SHADER ? BEHIND_CROWD_SHADER : surface));
     copy->set_shader_parameter("turns_back_normal", EndsWith(fm.technique, "_NC"));
     return copy;
   }
@@ -389,9 +391,9 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
       const bool shadowOnly = e.path.find("_ShadowModel") != std::string::npos;
       // Stands and roofs are one-sided and still stop the sun from behind (PES's stadium 21 frame).
       if (shadowOnly) mi->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_SHADOWS_ONLY);
-      else mi->set_cast_shadows_setting(mesh.shadowFlags & pes::FmdlMesh::CASTS_NO_SHADOW
-                                       ? GeometryInstance3D::SHADOW_CASTING_SETTING_OFF
-                                       : GeometryInstance3D::SHADOW_CASTING_SETTING_DOUBLE_SIDED);
+      else mi->set_cast_shadows_setting(mesh.CastsShadow()
+                                       ? GeometryInstance3D::SHADOW_CASTING_SETTING_DOUBLE_SIDED
+                                       : GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
       group->add_child(mi);
       built = true;
     }

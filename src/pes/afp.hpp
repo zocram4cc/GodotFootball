@@ -34,6 +34,7 @@ struct Region {
 
 struct Placement {  // one PLACE_OBJECT, or a removal
   bool remove = false, update = false;
+  bool mask = false;  // it has a clip depth: it cuts what lies above it and is not painted itself
   int depth = 0, object = 0;
   int source = -1;  // the id of a clip, an image or a shape
   std::string name;
@@ -52,7 +53,11 @@ struct Movie {
   Clip root;
   std::map<int, Clip> clips;
   std::map<int, std::string> images;  // the region's name
-  std::map<int, std::pair<float, float>> shapes;  // width and height of a plain rectangle; it marks the place of a text or a value
+  struct Shape {
+    float width = 0, height = 0;
+    Colour fill{0, 0, 0, 0};
+  };
+  std::map<int, Shape> shapes;  // plain rectangles; a clear one marks the place of a text or a value
   const Clip* ClipWith(const std::string& child) const;  // the clip that holds a child of this name, for the ones the program attaches
 };
 
@@ -76,8 +81,9 @@ class Player {
   void Advance();                       // one frame (1/60 s)
 
   struct Drawn {
-    const std::string* image = nullptr;  // a region's name, or null: a plain rectangle of width and height, which PES does not paint
+    const std::string* image = nullptr;  // a region's name, or null: a plain rectangle of width and height
     float width = 0, height = 0;
+    Colour fill{0, 0, 0, 0};  // the rectangle's own colour; most are clear and only mark a place
     std::vector<const std::string*> path;  // the names of the clips it lies in, the outermost first
     Matrix matrix;
     Colour multiply, add;
@@ -122,6 +128,9 @@ struct Run {
 };
 std::vector<Run> Runs(const std::string& text);
 std::string Plain(const std::string& text);  // without the tags
+// The room PES gives a name over a man, `natural` wide on its stage: a name's node, 216 wide, shown at 0.75, or at 1.5 for a
+// name of 256 pixels of its texture and more (0x1420DC6A0). A wider name is narrowed into it.
+double NameTagRoom(double natural);
 
 class Font {
  public:
