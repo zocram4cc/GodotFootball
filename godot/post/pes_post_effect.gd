@@ -137,9 +137,10 @@ func _set_exposure(ev: float) -> void:
 	const BRIGHT := 8192.0  # 2 ^ 13
 	const DARK := 256.0  # 2 ^ 8
 	const MOST_STRENGTH := 32.0
-	RenderingServer.global_shader_parameter_set(&"pes_exposure", pow(2.0, ev))
+	var exposure := pow(2.0, ev + _params[COMPENSATION])
 	exposure_ev = ev
-	var bright := clampf((pow(2.0, -(ev + _params[COMPENSATION])) - DARK) / (BRIGHT - DARK), 0.0, 1.0)  # rises with the light of the scene
+	RenderingServer.global_shader_parameter_set(&"pes_exposure", exposure)
+	var bright := clampf((1.0 / exposure - DARK) / (BRIGHT - DARK), 0.0, 1.0)  # rises with the light of the scene
 	RenderingServer.global_shader_parameter_set(&"pes_lamp_strength", lerpf(1.0, MOST_STRENGTH, bright))
 
 
@@ -202,7 +203,7 @@ func _create_targets(size: Vector2i, color: RID) -> void:
 	_sets["law"] = _rd.uniform_set_create([
 		_storage(0, _partials), _storage(1, _ev), _storage(2, _params_buf)], _shader["law"], 0)
 	_sets["compose"] = _rd.uniform_set_create([
-		_image(0, color), _storage(1, _ev)], _shader["compose"], 0)
+		_image(0, color), _storage(1, _ev), _storage(2, _params_buf)], _shader["compose"], 0)
 	_sets["screen"] = _rd.uniform_set_create([_image(0, color), _image(1, _screen)], _shader["screen"], 0)
 	_size = size
 	_color = color
