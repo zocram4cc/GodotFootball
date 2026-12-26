@@ -221,8 +221,10 @@ running match and the sheet had it afterwards. "Record" is counted from the side
   frame 13,275; seed 13, frames 8,630 and 28,210); the sheets had 9 and 10, 3 and 4 there. A free kick deep in the own half was taken by the keeper all the same.
 - **Free kicks** (seen 26-12-26, /vt/ against /k/, seeds 11 to 24, five-minute halves; long and short taker place 2, second man place 3, both sides): of 15 free
   kicks the named men took 10, the keepers 2 (deep), other men 3. Neither team named any of them before.
-- **Penalty taker** (C only): `0x1404A90D0` asks the sheet's taker of kind 5 (getter `0x1408C5080`, `+0x143C + 4 kind`), and takes him if he is on the pitch. No penalty
-  came in 18 such matches, so it has not been seen.
+- **Penalty taker** (C, and SEEN 26-12-26): `0x1404A90D0` asks the sheet's taker of kind 5 (getter `0x1408C5080`, `+0x143C + 4 kind`), and takes him if he is on the pitch.
+  Seen in soak run 7 of seed 26 (888 against 896, the soak's own settings and orders), which has a penalty for 888. As it is, the sheet names 88810 (place 9) and he
+  takes it: the nearest man to the ball as it leaves the spot, 0.8 m at frame 36,913. With `1 taker 5 #7` added at frame 35,100 the sheet names 88808 (place 7) from
+  frame 35,103 and he takes it, same frames. The ball is on the spot from frame 36,514 in both. No unforced penalty for the away side is in the soak logs.
 - **Seen to act on the match** (26-12-26): from one state (frame 8,000, seed 7), 6,000 frames with one order and without it, the ball and all men compared a frame.
   Naming the captain he already is changes nothing, so a difference is the order's.
 
