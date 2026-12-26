@@ -7,16 +7,26 @@ extends CompositorEffect
 ## grain.
 
 const SHADER_PATH := "res://post/pes_post.glsl"
-const PASSES := ["reduce", "law", "compose"]
+const PASSES := ["reduce", "law", "compose", "screen"]
 const PARAM_FLOATS := 10  # Params layout: see pes_post.glsl and pes_lighting.cpp
 const PARAM_BYTES := 40
 const COMPENSATION := 1  # in them
 const PUSH_BYTES := 16    # two vec2 push constants
 const REDUCE_TILE := 16   # reduce kernel's local size
 const WORK_TILE := 8      # compose kernel's local size
+const SCREEN_SIZE := Vector2i(480, 270)  # the picture for the stadium's screens
 const LAW_THREADS := 256  # law kernel's local size, one group
 
+## Whether the stadium has screens: they show the picture as pes_screen.
+var shows_on_screens := false:
+	set(on):
+		shows_on_screens = on
+		if on and _screen.is_valid():
+			_hang_screen()
+
 var _rd: RenderingDevice
+var _screen := RID()
+var _screen_texture := Texture2DRD.new()
 var _compiled := false
 var _shader := {}
 var _pipeline := {}
@@ -92,6 +102,10 @@ func _run(size: Vector2i) -> void:
 	_pass(list, "law", Vector3i(1, 1, 1), slots, ext)
 	_rd.compute_list_add_barrier(list)
 	_pass(list, "compose", work_groups, slots, ext)
+	if shows_on_screens:
+		_rd.compute_list_add_barrier(list)
+		_pass(list, "screen", Vector3i((SCREEN_SIZE.x + WORK_TILE - 1) / WORK_TILE, (SCREEN_SIZE.y + WORK_TILE - 1) / WORK_TILE, 1),
+				Vector2(size) / Vector2(SCREEN_SIZE), ext)
 	_rd.compute_list_end()
 	_ev_read = ev_write
 	# Unlit materials need the exposure (pes_constant.gdshaderinc). It arrives some frames late; it moves slowly.
@@ -146,6 +160,19 @@ func _ensure_base() -> void:
 		return
 	_ev = _rd.storage_buffer_create(8, PackedFloat32Array([_initial_ev, _initial_ev]).to_byte_array())
 	_params_buf = _rd.storage_buffer_create(PARAM_BYTES, _params.to_byte_array())
+	var format := RDTextureFormat.new()
+	format.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
+	format.width = SCREEN_SIZE.x
+	format.height = SCREEN_SIZE.y
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+	_screen = _rd.texture_create(format, RDTextureView.new())
+	if shows_on_screens:
+		_hang_screen.call_deferred()
+
+
+func _hang_screen() -> void:
+	_screen_texture.texture_rd_rid = _screen
+	RenderingServer.global_shader_parameter_set(&"pes_screen", _screen_texture)
 
 
 func _create_targets(size: Vector2i, color: RID) -> void:
@@ -159,6 +186,7 @@ func _create_targets(size: Vector2i, color: RID) -> void:
 		_storage(0, _partials), _storage(1, _ev), _storage(2, _params_buf)], _shader["law"], 0)
 	_sets["compose"] = _rd.uniform_set_create([
 		_image(0, color), _storage(1, _ev)], _shader["compose"], 0)
+	_sets["screen"] = _rd.uniform_set_create([_image(0, color), _image(1, _screen)], _shader["screen"], 0)
 	_size = size
 	_color = color
 

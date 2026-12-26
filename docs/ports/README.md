@@ -17,6 +17,7 @@ today; "open" names what it left undone.
 |---|---|---|
 | [the match program and the Godot scene](pes-port-MatchInGf.md) | how the match gets on the screen | current; fingers, spin and faces continue in the player details below |
 | [building PES's code](pes-port-LayerBuild.md) | turning the whole frame into C++ with one command | current |
+| [starting without the captured menu state](pes-port-StartWithoutState.md) | what a match takes from it, who made that, and how far PES's own start gets | list done, not built |
 | [our own code cut into readable parts](pes-port-CleanOwnCode.md) | where the code of the match program moved | current |
 | [what translating a whole frame left out](pes-port-TranslatorGaps.md) | translator gaps | history: the layer is now built from a list of functions |
 

@@ -20,6 +20,12 @@ constexpr uint64_t kDatabaseSlot = 0x143705E10;                              // 
 constexpr uint64_t kDatabasePlayers = 0x48, kPlayersTable = 0x30, kPlayerStride = 0x17C, kPlayerPrintName = 0x45, kPrintNameMax = 61;
 constexpr uint64_t kDatabaseLooks = 0x60, kLooksTable = 0x50910;
 constexpr uint64_t kManNumber = 0x7C;                                        // match::Player: shirt number
+// The match's copy of the teams (docs/re/pes-re-pitch-people.md 5): a record's key (team number above 14 bits) and, at +0x444,
+// its two colours. The slogan sets are two of its environment's numbers, 3 and 3 in every capture read: INF, their writer
+// is not traced; a match whose banners show another set would settle it.
+constexpr uint64_t kDatabaseMatch = 0x50, kMatchTeams = 0x35960, kTeamRecord = 0x138, kTeamRecordStride = 0x690, kTeamColours = 0x444;
+constexpr uint64_t kSlogans = 0x70 + 0x4C;
+constexpr int kTeamShift = 14;
 
 // The officials' kit category of a competition, and its tag in the config's name (0x141EA2160; tags at 0x14351E460).
 struct KitCategory { uint32_t key; const char* tag; };
@@ -66,6 +72,13 @@ void ReadPeople(const pes::MatchFrame& frame, pes::MatchPeople& out) {
   if (!out.official_kit[0] || std::memcmp(out.kit, kits, sizeof out.kit)) {  // the officials' goes by the teams' shirts: a new match, a new pick
     std::memcpy(out.kit, kits, sizeof out.kit);
     ReadOfficialKit(uniform, out.official_kit);
+  }
+  const uint64_t teams = At<uint64_t>(database + kDatabaseMatch) + kMatchTeams;
+  for (int side = 0; side < 2; ++side) {
+    const uint64_t record = teams + kTeamRecord + kTeamRecordStride * uint64_t(side);
+    out.team[side] = At<uint32_t>(record) >> kTeamShift;
+    std::memcpy(out.banner_colour[side], reinterpret_cast<const void*>(record + kTeamColours), sizeof out.banner_colour[side]);
+    out.banner_slogans[side] = At<uint32_t>(teams + kSlogans + 4 * uint64_t(side));
   }
   for (int i = 0; i < pes::kMatchPlayers; ++i) {
     const uint32_t id = frame.men[i].id;

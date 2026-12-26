@@ -48,6 +48,7 @@ constexpr const char* BLIN_DECAL_SHADER = "res://shaders/pes_blin_decal.gdshader
 constexpr const char* TEXANIM_SHADER = "res://shaders/pes_texanim.gdshader";
 constexpr const char* TEXANIM_TECHNIQUE = "fox3DDF_GGX_TexAnim_NC";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
+constexpr const char* PUDDLE_TECHNIQUE = "pes3DDC_Puddle_GGX";
 constexpr const char* PRESET_PARAM = "MatParamIndex_0";
 constexpr int NO_FACE = 0;  // static models have no face folder to fall back on
 
@@ -93,8 +94,8 @@ const char* ShaderFor(const std::string& technique) {
   if (technique.starts_with("fox3DDC_")) return Contains(technique, "_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER;
   if (technique == "pes3DDC_Puddle_GGX" || technique == "pes3DDC_Puddle") return "res://shaders/pes_puddle.gdshader";
   if (technique.starts_with("pes3DDC_Adjust")) return EndsWith(technique, "_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER;
-  if (technique.starts_with("pes3DFW_Glass2") || technique.starts_with("pes3DFW_Glass3")) return GLASS_SHADER;
-  if (technique == "fox3DFW_ConstantSRGB" || technique == "fox3DFW_Constant") return GLOW_SHADER;
+  if (technique.starts_with("pes3DFW_Glass2") || technique.starts_with("pes3DFW_Glass3") || Contains(technique, "_GlassColor")) return GLASS_SHADER;
+  if (technique == "fox3DFW_ConstantSRGB" || technique == "fox3DFW_ConstantSRGB_UVScroll" || technique == "fox3DFW_Constant") return GLOW_SHADER;
   if (technique == "fox3DFW_Lambert") return "res://shaders/pes_lambert.gdshader";
   if (technique == "fox3DFW_ConstantSRGB_NDR" || technique == "fox3DFW_Constant_NDR") return CONSTANT_BLEND_SHADER;
   if (technique == TEXANIM_TECHNIQUE) return TEXANIM_SHADER;
@@ -296,6 +297,9 @@ void AddSkin(const pes::Fmdl& m, const pes::FmdlMesh& mesh, const PackedStringAr
   (*arrays)[Mesh::ARRAY_WEIGHTS] = weights;
 }
 
+// pes_bill.gdshader's `board`: what kind of board a pack holds.
+int BoardOf(const std::string& pack) { return pack.starts_with("ad_") ? 1 : pack.starts_with("tv_") ? 2 : 0; }
+
 // Every fmdl of a pack (or only `want` when set) as one Node3D per fmdl, named
 // after the fmdl and holding its meshes as MeshInstance3Ds, so a caller can
 // place a stadium member by name and reuse the rest. With `bones` the weighted
@@ -323,7 +327,10 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
       continue;
     }
     std::vector<Ref<ShaderMaterial>> materials;
-    for (const auto& fm : m->materials) materials.push_back(build.Material(*m, fm));
+    for (const auto& fm : m->materials) {
+      materials.push_back(build.Material(*m, fm));
+      if (fm.technique == BILL_TECHNIQUE) materials.back()->set_shader_parameter("board", BoardOf(name));
+    }
     if (!schedule.is_empty())
       for (size_t i = 0; i < materials.size(); ++i)
         if (m->materials[i].technique == BILL_TECHNIQUE)
@@ -352,6 +359,13 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
       }
       if (!bones.is_empty() && mesh.weights.size() == mesh.pos.size() && mesh.joints.size() == mesh.pos.size())
         AddSkin(*m, mesh, bones, &arrays);
+      // PES's puddle decal reads its mask by the third texture space (pes3ddf_puddle_ggx_decal's TEXCOORD2).
+      if (mesh.materialIndex >= 0 && mesh.materialIndex < int(m->materials.size()) && mesh.uv2.size() == mesh.pos.size() &&
+          m->materials[mesh.materialIndex].technique == PUDDLE_TECHNIQUE) {
+        PackedVector2Array third;
+        for (const pes::Vec2& v : mesh.uv2) third.push_back(Vector2(v.x, v.y));
+        arrays[Mesh::ARRAY_TEX_UV2] = third;
+      }
       if (takes_light) {
         PackedVector2Array at;
         for (size_t i = first; i < lit; ++i) at.push_back(Vector2((*places->second)[i].x, (*places->second)[i].y));
@@ -394,7 +408,7 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
 
 void PesModelBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build_model", "library", "fpk_path", "member", "bones"), &PesModelBuilder::build_model, DEFVAL(PackedStringArray()));
-  ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather", "home_team"), &PesModelBuilder::build_stadium, DEFVAL(-1));
+  ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather", "night", "home_team"), &PesModelBuilder::build_stadium, DEFVAL(-1));
   ClassDB::bind_method(D_METHOD("has_own_light", "stadium"), &PesModelBuilder::has_own_light);
   ClassDB::bind_method(D_METHOD("light_stadium", "stadium", "file"), &PesModelBuilder::light_stadium);
 }
@@ -416,10 +430,10 @@ Node3D* PesModelBuilder::build_model(const Ref<PesLibrary>& library, const Strin
   return MeshMembers(build, *fpk, *pack, packPath.substr(packPath.find_last_of('/') + 1), want, {}, bones);
 }
 
-Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadium_id, int weather, int home_team) const {
+Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadium_id, int weather, bool night, int home_team) const {
   if (library.is_null()) return nullptr;
   std::string err;
-  const auto models = pes::LoadStadiumScene(library->vfs(), stadium_id, weather, &err, home_team);
+  const auto models = pes::LoadStadiumScene(library->vfs(), stadium_id, weather, night, &err, home_team);
   if (!models) {
     UtilityFunctions::push_error("PES stadium not readable: ", ToGd(err));
     return nullptr;
