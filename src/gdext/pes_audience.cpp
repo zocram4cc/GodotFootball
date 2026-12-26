@@ -28,6 +28,7 @@
 #include "pes/fpk.hpp"
 #include "pes/gani.hpp"
 #include "pes/skl.hpp"
+#include "pes/uniform.hpp"
 
 namespace godot {
 namespace {
@@ -37,6 +38,8 @@ constexpr const char* kModelPack = "Asset/model/bg/common/audi/#Win/audi_model.f
 constexpr const char* kLowPack = "Asset/model/bg/common/audi/#Win/audiLow_model.fpk";
 constexpr const char* kLowModel = "au_Low.fmdl";
 constexpr const char* kTextureDir = "Asset/model/bg/common/audi/sourceimages/#windx11/au_";
+constexpr const char* kKitTextureDir = "Asset/model/character/uniform/texture/#windx11/";
+constexpr const char* kUniColor = "common/character0/model/character/uniform/team/UniColor.bin";
 constexpr const char* kMotions = "common/mob/audience_BB/motion/";
 constexpr int kLayout = 0;  // the support column PES's exhibition match had in the capture; 1 is the one with an away section
 constexpr const char* kSkeleton = "common/mob/audience_BB/skeleton/mob_high_skeletons.hkx";
@@ -48,16 +51,7 @@ constexpr double kMotionFps = 60.0;  // APPROX: the rate PES's crowd motions pla
 constexpr int kSeatedModels = 25, kStandingModels = 14, kSideSlots = kSeatedModels + kStandingModels;
 constexpr int kSeatedOrders = 12, kStandingOrders = 4;
 
-// Cloth and face cells of the normal sheet. PES numbers its 157 crowd models through: 0 unused, then four
-// groups of 25 (seated) and four of 14 (standing), each four home, other home, away, other away; model m
-// takes cell (m - 1) % 6 (its ModelInfo table, AudienceImpl + 0x10, read from a captured match).
-constexpr int kNormalCells = 6, kFirstAwayGroup = 2, kGroups = 4;
-int NormalCellOf(int slot) {
-  const int model = slot % kSideSlots, group = slot < kSideSlots ? 0 : kFirstAwayGroup;
-  const int before = model < kSeatedModels ? group * kSeatedModels + model
-                                           : kGroups * kSeatedModels + group * kStandingModels + model - kSeatedModels;
-  return before % kNormalCells;
-}
+constexpr int kBodies = 14;  // audi_model.fpk's: six for summer, six for winter, two for rain
 constexpr const char* kAnimeSets = "common/mob/audience_BB/animeSet/audi_animeset.bin";
 constexpr const char* kTransitions = "common/mob/audience_BB/transitionTable/audi_transition.bin";
 constexpr const char* kControl = "common/mob/control/mob_anime_control.xml";
@@ -215,17 +209,63 @@ Ref<ArrayMesh> SpectatorMesh(const pes::Fmdl& m, const pes::FmdlMesh& mesh, cons
   return am;
 }
 
+// The teams' colours of the clothes palette's row 15: two a side, `kits` as build() takes them.
+PackedVector4Array Row15(const pes::PesVfs& vfs, const PackedInt32Array& kits) {
+  std::string err;
+  const auto table = vfs.Read(kUniColor, &err);
+  PackedVector4Array out;
+  for (int side = 0; side < 2; ++side) {
+    const auto colours = table ? pes::AudienceTeamColours(*table, kits[2 * side]) : std::nullopt;
+    if (!colours) UtilityFunctions::push_warning("PES crowd: no team colours for team ", kits[2 * side], " in ", String(kUniColor));
+    for (int c = 0; c < 2; ++c) {
+      const std::array<uint8_t, 3> rgb = colours ? (*colours)[c] : std::array<uint8_t, 3>{255, 255, 255};
+      out.push_back(Vector4(rgb[0] / 255.0f, rgb[1] / 255.0f, rgb[2] / 255.0f, 1.0f));
+    }
+  }
+  return out;
+}
+
+// The kit textures of the shirts, `kits` as build() takes them. PES's AudienceTextureCompositor (0x141a9c2f0) puts
+// each side's worn kit into the first cell and, in the second, the file named like it with "p2" for "p1".
+void SetKits(const pes::PesVfs& vfs, const Ref<PesLibrary>& library, const Ref<ShaderMaterial>& material,
+             const PackedInt32Array& kits) {
+  std::string err;
+  const auto table = vfs.Read(pes::kUniformParameterPath, &err);
+  const auto uniforms = table ? pes::ParseUniformTable(*table, &err) : std::nullopt;
+  if (!uniforms) {
+    UtilityFunctions::push_warning("PES crowd's shirts unreadable: ", String(err.c_str()));
+    return;
+  }
+  const char* sides[2] = {"kit_home", "kit_away"};
+  for (int side = 0; side < 2; ++side) {
+    const auto kit = pes::ResolveKitConfig(vfs, *uniforms, kits[2 * side], kits[2 * side + 1], false, &err);
+    if (!kit) {
+      UtilityFunctions::push_warning("PES crowd's shirts unreadable: ", String(err.c_str()));
+      continue;
+    }
+    std::string second = kit->kit.kitFile;
+    if (const size_t at = second.find("p1"); at != std::string::npos) second.replace(at, 2, "p2");
+    const auto path = [](const std::string& file) { return String(kKitTextureDir) + file.c_str() + ".ftex"; };
+    const bool hasSecond = vfs.Exists(path(second).utf8().get_data());
+    material->set_shader_parameter(sides[side], library->load_texture(path(kit->kit.kitFile)));
+    material->set_shader_parameter(String(sides[side]) + "_second",
+                                   library->load_texture(path(hasSecond ? second : kit->kit.kitFile)));
+  }
+}
+
 }  // namespace
 
 void PesAudienceBuilder::_bind_methods() {
-  ClassDB::bind_method(D_METHOD("build", "library", "stadium_id", "team_colours", "season"), &PesAudienceBuilder::build);
+  ClassDB::bind_method(D_METHOD("build", "library", "stadium_id", "season", "weather", "kits"),
+                       &PesAudienceBuilder::build);
   ClassDB::bind_method(D_METHOD("view", "p00"), &PesAudienceBuilder::view);
   ClassDB::bind_method(D_METHOD("update", "seconds"), &PesAudienceBuilder::update);
   ClassDB::bind_method(D_METHOD("cue", "name"), &PesAudienceBuilder::cue);
 }
 
-Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id, const PackedColorArray& team_colours, int season) {
-  if (library.is_null() || team_colours.size() < 4) return nullptr;
+Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id, int season, int weather,
+                                  const PackedInt32Array& kits) {
+  if (library.is_null() || kits.size() < 4) return nullptr;
   const auto& vfs = library->vfs();
   std::string err;
   char path[128];
@@ -266,7 +306,10 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
       if (!by.empty()) meshes.push_back({SpectatorMesh(*m, *by[0], *skl), SpectatorMesh(*m, *by[std::min<size_t>(1, by.size() - 1)], *skl)});
     }
   }
-  if (meshes.empty()) return nullptr;
+  if (meshes.size() != kBodies) {
+    UtilityFunctions::push_warning("PES crowd's bodies unreadable: ", String(kModelPack), " ", String(err.c_str()));
+    return nullptr;
+  }
   // au_Low's four bodies, the fuller first: levels 3 to 6.
   std::vector<Ref<ArrayMesh>> low;
   const auto lowPack = vfs.Read(kLowPack, &err);
@@ -386,11 +429,13 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
   };
   texture(material, "face_atlas", "h_face_bsm");
   texture(material, "clothes_mask", "h_mask_nomip_rgba32");
+  // au_Low's mask is read through PES's point sampler, the full body's through its linear one.
   texture(material, "palette", "h_col_bsm_rgba32");
   texture(material, "surface", "h_srm");
   texture(material, "bumps", "h_nrm");
   SetMaterialPreset(vfs, material.ptr(), preset);
-  material->set_shader_parameter("team_colours", team_colours);
+  SetKits(vfs, library, material, kits);
+  material->set_shader_parameter("team_colours", Row15(vfs, kits));
   materials_.clear();
   for (int b = 0; b < kBandCount; ++b) {
     Ref<ShaderMaterial> of = material->duplicate();
@@ -399,7 +444,7 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
     if (b >= kBodyBands) {
       of->set_shader_parameter("low_body", true);
       // ponytail: au_l_mask_ns and _nw, the national teams' as their names say, are not used: no match here tells.
-      texture(of, "clothes_mask", season == 1 ? "l_mask_w_alp_nomip_rgba32" : "l_mask_s_alp_nomip_rgba32");
+      texture(of, "low_mask", season == 1 ? "l_mask_w_alp_nomip_rgba32" : "l_mask_s_alp_nomip_rgba32");
       texture(of, "palette", "l_col_bsm_rgba32");
       texture(of, "surface", "l_srm");
       texture(of, "bumps", "l_nrm");
@@ -411,9 +456,9 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
     for (int b = 0; b < kBodyBands; ++b) levels[b]->surface_set_material(0, materials_[b]);
   for (int b = kBodyBands; b < kBandCount; ++b) low[b - kBodyBands]->surface_set_material(0, materials_[b]);
 
-  const auto seats = pes::AudienceSeatsOf(*rows, kLayout, int(meshes.size()));
-  std::map<std::pair<int, int>, std::vector<const pes::AudienceSeat*>> groups;  // (block of rows, model)
-  for (const auto& s : seats) groups[{s.block, s.model}].push_back(&s);
+  const auto seats = pes::AudienceSeatsOf(*rows, kLayout, {.winter = season == 1, .rain = weather != 0});
+  std::map<std::pair<int, int>, std::vector<const pes::AudienceSeat*>> groups;  // (block of rows, body)
+  for (const auto& s : seats) groups[{s.block, s.body}].push_back(&s);
 
   Node3D* root = memnew(Node3D);
   root->set_name("Audience");
@@ -442,7 +487,7 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
     root->add_child(mi);
     nodes_.push_back({mi->get_instance_id(), band, box.size.length() * 0.5f});
   };
-  // The full bodies by block of rows and model, the low one by block: there is one for all.
+  // The full bodies by block of rows and body, the low one by block: there is one for all.
   std::map<int, std::vector<Man>> blocks;
   uint32_t phase = 0;
   for (const auto& [key, group] : groups) {
@@ -453,7 +498,8 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
       const int slot = (s.away ? kSideSlots : 0) +
                        (s.standing ? kSeatedModels + int(pick % kStandingModels) : int(pick % kSeatedModels));
       men.push_back({Transform3D(Basis(Vector3(0, 1, 0), s.yaw), Vector3(s.pos.x, s.pos.y, s.pos.z)),
-                     Color(s.face, s.clothes, s.colour, float(slot)), Color(s.teamColour, s.shirt, s.away, float(NormalCellOf(slot)))});
+                     Color(s.man.face, s.man.clothes, s.man.colour, float(slot)),
+                     Color(s.man.teamColour, s.man.shirt, s.away, float(s.body))});
     }
     for (int b = 0; b < kBodyBands; ++b) add(b, meshes[key.second][b], men);
     auto& block = blocks[key.first];

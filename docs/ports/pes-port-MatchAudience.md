@@ -22,17 +22,62 @@ Row i of n starts at D + i(C−D)/n and ends at A + i(B−A)/n; floor(length / 0
 seat in. A standing quad has 1.2 n rows, staggered, each man up to 0.45 of a row back. The crowd's vertex shader draws a man 0.1 m
 below his seat. A side faces the pitch as one (`0x141ad09e6`), corner quads too.
 
-Who he is (`0x141a3e430`): share = (e^4p − 1)/(e^4 − 1) x 0.8, p = 2.5 x (value − 0.6) for home, 2.5 x (0.4 − value) for away.
-A supporter wears the shirt (half) or clothes in the team's colours.
+Who he is: below. Every seat is taken.
 
-Seats, people and colours are read from the code and the shader, not compared with PES's per-instance buffer (no copy of it was
-found in the capture): inferred, where the motions below are proven. Next: hook the job that fills it (`CrowdInstanceUpdateJob`).
+## A man's record (`0x141a3e430`, 48 bytes; `t0` of the crowd's vertex shader)
 
-## Look (`Crowd_InstancingModelDeferred_High`, `PesShaders_dx11.fsop`)
+One array of 45,506 in memory (st029), one a seat, in the order PES builds them.
 
-Face atlas `au_h_face_bsm` (5 x 8), clothes mask `au_h_mask_nomip_rgba32` (8 x 8 cells; R/G/B name palette rows 0–3/4–7/8–11 and the
-shade), palette `au_h_col_bsm_rgba32` (128 x 16 parts x 2 shades). Row 15 is the two teams' colours: PES composes it per match, here
-it comes from the match's kit colours. Roughness is PES's remap of `au_h_srm.g`.
+| off | value | read by the body shaders as |
+|---|---|---|
+| 0, 16 | place (his seat) and w; quaternion | place (drawn 0.1 m below), facing; w is not read |
+| 32 | pose model 1..100 | bone buffer |
+| 33 | 0; 1, 2 home colours; 3, 4 away colours | where the mask names part 0: palette row 15, column n - 1 |
+| 34 | 0..63 | cell of the clothes mask: x = n & 7, y = n >> 3 |
+| 35 | 0..39 | cell of the face atlas (5 a row); au_Low: the column of the skin and hair rows 7, 8 |
+| 36 | bits 0-1: team shirt 0, 1, 2; bit 2: away side; bit 3: a coin; bit 6: the same as w, in 69 of 100 | shirt and composite cell (bits 0-2) |
+| 37 | body 1..14 (`audi_model.fpk`'s order) | cloth cell of the normal sheet; au_Low: block of mask cells |
+| 38 | 0..127 | column of the clothes palette |
+| 39 | 0..2 | not read |
+| 40, 44 | two RGBA8 colours from the stadium's map (the choreography's) | not read |
+
+The draws, from PES's xorshift (`x ^= x << 13; x ^= x >> 7; x ^= x << 5`), a man: skin group (`% 100 < 51` is the side's own, here
+the first; else `& 3`); face (`& 7`, skipping column 4; women `% 10` in cells 30..39; bodies 4 and 10 one more draw, column 4
+or 9; a woman is every third dry body and the second rain body); supporter (`% 100 < share`), and for one a team shirt
+(`< 50`, the second in 11 of 100) or clothes in team colours (the second in 11 of 100); column `& 127`; clothes `& 63`; byte 36 bit 3; byte
+39 `% 3`; w (`% 100 > 30`). share = (e^4p − 1)/(e^4 − 1) x 0.8 in whole percent, p = 2.5 x (value − 0.6) home, 2.5 x (0.4 − value) away.
+
+Proven on the captured match 29nr: from the generator state 1841551205 these draws give bytes 33-36, 38, 39 and w of all
+45,506 records in order (given each man's body, side and whether he supports; up to a few other draws lie between two men), and
+every quad's supporters are exactly those whose draw is below the share above.
+
+Bodies: 0-5 summer, 6-11 winter, 12 and 13 the rain's (in dry captures only 0-5, in rain 0, 2, 3, 4, 12, 13). PES draws a body
+for each of its 100 pose models (`0x141a40520`) and shares the men among them; here each man draws his own, evenly among six,
+and in rain the two rain bodies take 22 of 100 (20.1 to 23.6 in four captures). Against 29nr's records our draws differ by at
+most 0.2 points in any clothes cell or column, 1 point in a face, 4.5 in a body (PES's own split between the two rain bodies
+is one match's 8 and 15).
+
+## Look (`Crowd_InstancingModelDeferred_High` / `_Low`, `PesShaders_dx11.fsop`)
+
+Face atlas `au_h_face_bsm` (5 x 8), clothes mask `au_h_mask_nomip_rgba32` (8 x 8 cells, linear sampler), palette
+`au_h_col_bsm_rgba32` (128 x 16 parts x 2 shades, linear: a shade between the rows blends). A mask texel: code = max(R x 4,
+G x 4 + 4, B x 4 + 8 where not zero), part = whole, shade = fraction. au_Low (PES's levels 3 to 6, all but the near stand):
+mask `au_l_mask_s` / `_w` through the point sampler, 32 x 16 cells, an 8 x 8 block a body (0-5, then 12 and 13), palette
+`au_l_col_bsm`. Roughness is PES's remap of `au_h_srm.g`.
+
+A team shirt samples a whole kit texture: PES's `AudienceTextureCompositor` (`0x141a9c2f0`, `0x141a9cff0`) draws two kits a side
+into 398 x 398 cells of a 1024 sheet, which the shader reads at UV x 0.777 + (shirt - 1, away) x 0.389: the worn kit, and the
+file named like it with "p2" for "p1".
+
+Row 15 of the palette is composed per match (`AudienceColorTextureCompositor`, `0x141a9c890`): column n - 1 of record byte 33 is
+the first colour of a team's first kit (1, 3) or of its second (2, 4), out of `UniColor.bin` (u32 team, u8 kits, then 8 bytes a
+kit: number, kind, two RGB colours); its first shade row is that colour, its second a light grey under a dark colour
+(luminance below 0.5) and a dark grey under a light one. In memory the match holds those four colours as the file has them for
+both teams of 29nr; whether "first and second kit" still holds when a team wears its second is inferred.
+
+Proof by picture: with 29nr's records fed to our crowd (not kept), each man of the far stand wears PES's clothes, colours, team
+colours and shirt in the same seat; saturation and brightness of the stand are within 2 % of PES's picture. With our own draws
+the stand's saturation is 67.3 to PES's 68.2 (62.5 before).
 
 Each fmdl holds the body several times; the fullest is the near mesh, the next the far one. The sheet with UV v > 1 is a
 choreography card and is left out.
@@ -70,14 +115,16 @@ cross-fades), about half of them mirrored (left and right swapped).
   of frames 1-4500 the events are 1423 and 4399).
 - Light: the crowd now takes PES's one light (`pes_light.gdshaderinc`): colour on the encoded texels, normal from `au_h_nrm`,
   roughness, specular and translucency from `au_h_srm` as `Crowd_InstancingModelDeferred_High` writes them, preset
-  `MatParamIndex_0` = 10 of the fmdl. The upper half's normals come from a cell per cloth and face variant: crowd model `m` of
-  PES's 157 takes cell `(m - 1) % 6` (record byte `+0x25`, written at `0x141a3e430`'s caller from the model table at
-  `AudienceImpl + 0x10`, 0x1c bytes each: `+0` variant, `+4` a factor 0.89-1.03, probably the height, not used here).
+  `MatParamIndex_0` = 10 of the fmdl. The upper half's normals come from a cell per body.
   Open: no occlusion, and the roof's shadow is Godot's.
-- Far crowd: `au_Low` and PES's switch distance (ours is 30 m). Next: read `CrowdRenderingSettings`.
 - Layout: the area file has two support columns; the captured exhibition match used column 0 (no away section), as here.
-- The team shirt is PES's composite of the kit (`AudienceTextureCompositor`); here the kit's first colour. Next: port the composite.
-- Not ported: chairs, stand flags, choreography cards, PES's random seed, the per-model cloth flags.
+- Bodies: the men's share among PES's 100 pose models (why the rain bodies get more men than their models' number), and the
+  winter's redraws and rain bodies. Next: read the quota loop of `0x141a3a640` and `0x141a40520` for winter.
+- Shirt sheet: the compositor's other draws, right of the kit cells (numbers, shorts; no body shader reads them).
+- Byte 36 bit 3, byte 39 and the colours at 40 / 44 are for other draws (`Crowd_InstancingModelDeferred_Color`, cards, flags):
+  not ported.
+- Facing: PES's records turn some men 5 to 15 degrees from our side's direction (seats are not this port's part of today).
+- Not ported: chairs, stand flags, choreography cards, PES's random seed.
 
 ## Cost (RX 6900 XT, 1920x1080, 45,506 people, lit, in pose groups)
 

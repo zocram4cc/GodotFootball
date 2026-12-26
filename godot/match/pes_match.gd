@@ -377,7 +377,7 @@ func _team(side: int) -> int:
 
 # The stadium, its boards and the crowd follow the match PES plays: where, whose home, in which colours.
 func _surroundings() -> Array:
-	return [_stadium_id(), pes_match.night(), pes_match.weather(), pes_match.season(), _team(0), _team(1), _crowd_colours()]
+	return [_stadium_id(), pes_match.night(), pes_match.weather(), pes_match.season(), _team(0), _team(1), _crowd_kits()]
 
 func _build_surroundings() -> void:
 	if _team(0) == 0 or _team(1) == 0:  # no match, or PES still sets its men up
@@ -516,14 +516,13 @@ func _add_staff() -> void:
 var _crowd: PesAudienceBuilder
 var _crowd_clock := 0.0
 
-func _crowd_colours() -> PackedColorArray:
-	var sides: Array = pes_match.hud()["sides"]
-	return PackedColorArray([sides[0]["first_colour"], sides[0]["second_colour"],
-			sides[1]["first_colour"], sides[1]["second_colour"]])
+# The kits whose shirts the supporters wear: home team and kit, away team and kit.
+func _crowd_kits() -> PackedInt32Array:
+	return PackedInt32Array([_team(0), pes_match.man_kit(0), _team(1), pes_match.man_kit(SIDE)])
 
 func _add_audience() -> void:
 	_crowd = PesAudienceBuilder.new()
-	var crowd: Node3D = _crowd.build(library, _stadium_id(), _crowd_colours(), pes_match.season())
+	var crowd: Node3D = _crowd.build(library, _stadium_id(), pes_match.season(), pes_match.weather(), _crowd_kits())
 	if crowd == null:
 		push_warning("no PES crowd for stadium %d" % _stadium_id())
 		_crowd = null

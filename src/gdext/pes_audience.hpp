@@ -21,9 +21,11 @@ class PesAudienceBuilder : public RefCounted {
   GDCLASS(PesAudienceBuilder, RefCounted)
 
  public:
-  // `team_colours`: home first, home second, away first, away second. The node carries meta "people".
+  // The node carries meta "people".
   // Null when the install has no crowd for the stadium. Keep the builder: update() moves the crowd.
-  Node3D* build(const Ref<PesLibrary>& library, int stadium_id, const PackedColorArray& team_colours, int season);  // 1: winter
+  // `season`: 1 winter. `weather`: 0 fine; in any other PES dresses part of the crowd for rain. `kits`: the home team
+  // and its kit's index, the away team and its.
+  Node3D* build(const Ref<PesLibrary>& library, int stadium_id, int season, int weather, const PackedInt32Array& kits);
   // The picture's horizontal scale (the camera projection's [0][0]): which nodes can hold men of which of PES's levels.
   void view(double p00);
   // Once a frame, `seconds` on the match's clock.
