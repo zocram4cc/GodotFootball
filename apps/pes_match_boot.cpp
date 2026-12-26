@@ -20,6 +20,7 @@
 #include <string_view>
 
 #include "pes_dispatch.hpp"
+#include "pes_match_files.hpp"
 #include "pes_match_no_graphics.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_system.hpp"
@@ -85,6 +86,30 @@ bool LayerHolds(uint64_t va);
 [[gnu::weak]] void pes_fn_14EB1C140(PesState&);
 [[gnu::weak]] void pes_fn_141683170(PesState&);
 [[gnu::weak]] void pes_fn_14EB1B180(PesState&);
+[[gnu::weak]] void pes_fn_14029EF20(PesState&);
+[[gnu::weak]] void pes_fn_141719E40(PesState&);
+[[gnu::weak]] void pes_fn_14EB955C0(PesState&);
+[[gnu::weak]] void pes_fn_141712560(PesState&);
+[[gnu::weak]] void pes_fn_14EB5AF40(PesState&);
+[[gnu::weak]] void pes_fn_14171ABB0(PesState&);
+[[gnu::weak]] void pes_fn_14EB96C00(PesState&);
+[[gnu::weak]] void pes_fn_141755EF0(PesState&);
+[[gnu::weak]] void pes_fn_14EBABED0(PesState&);
+[[gnu::weak]] void pes_fn_14174E050(PesState&);
+[[gnu::weak]] void pes_fn_14EBA6D60(PesState&);
+[[gnu::weak]] void pes_fn_1417D41F0(PesState&);
+[[gnu::weak]] void pes_fn_14EBDC420(PesState&);
+[[gnu::weak]] void pes_fn_14175EA70(PesState&);
+[[gnu::weak]] void pes_fn_14EBB2580(PesState&);
+[[gnu::weak]] void pes_fn_1416FB300(PesState&);
+[[gnu::weak]] void pes_fn_14EB43E50(PesState&);
+[[gnu::weak]] void pes_fn_1403290A0(PesState&);
+[[gnu::weak]] void pes_fn_143DE65C0(PesState&);
+[[gnu::weak]] void pes_fn_1403241B0(PesState&);
+[[gnu::weak]] void pes_fn_143DDC3D0(PesState&);
+#define EFFECT(maker, scrambled, methods, bytes) [[gnu::weak]] void pes_fn_##maker(PesState&), pes_fn_##scrambled(PesState&);
+#include "pes_match_boot_effects.def"
+#undef EFFECT
 
 namespace {
 
@@ -405,6 +430,102 @@ void SetCamerasNumber(PesState& s) {
   Store(s.gpr[RCX] + kNumber, uint32_t(s.gpr[RDX]));
 }
 
+// Reads a whole script file (its path at `rcx`) into the buffer at `rdx` and answers its size, 0 when there is none.
+void ReadScript(PesState& s) {
+  constexpr uint64_t kMakeRoom = 0x1403D3A00, kBytesOf = 0x1403D3910;
+  const uint64_t buffer = s.gpr[RDX];
+  const char* const path = GameFiles::InPacks(reinterpret_cast<const char*>(s.gpr[RCX]));
+  const int64_t size = g_files.Size(path);
+  std::fprintf(stderr, "boot: script %s: %lld bytes\n", path, static_cast<long long>(size));
+  if (size <= 0) return void(s.gpr[RAX] = 0);
+  CallBack(s, kMakeRoom, buffer, uint64_t(size));
+  g_files.Read(path, 0, reinterpret_cast<uint8_t*>(CallBack(s, kBytesOf, buffer, 0)), uint64_t(size));
+  s.gpr[RAX] = uint64_t(size);
+}
+
+// The common part of an object, of which the caller and its class fill in the rest: empty.
+template <uint64_t kBytes>
+void MakeEmpty(PesState& s) {
+  std::memset(reinterpret_cast<void*>(s.gpr[RCX]), 0, kBytes);
+  s.gpr[RAX] = s.gpr[RCX];
+}
+
+// The common part of the shadow renderers, as 0x141755FA0 sets it up in place: one split of three ones, four pictures.
+void MakeShadowRenderer(PesState& s) {
+  constexpr uint64_t kMethods = 0x141755FC8 + 0x12CAFC8, kBytes = 0x30;
+  const uint64_t renderer = s.gpr[RCX];
+  std::memset(reinterpret_cast<void*>(renderer), 0, kBytes);
+  Store(renderer, kMethods);
+  Store(renderer + 0x08, 1.0f), Store(renderer + 0x10, 1.0f), Store(renderer + 0x18, 1.0f), Store(renderer + 0x2C, uint32_t{4});
+  s.gpr[RAX] = renderer;
+}
+
+// The C++ library's sort of pairs (a number, what belongs to it) between `rcx` and `rdx`, by the number (0x1417D4070 compares).
+void SortByNumber(PesState& s) {
+  struct Pair { uint32_t number, value; };
+  std::sort(reinterpret_cast<Pair*>(s.gpr[RCX]), reinterpret_cast<Pair*>(s.gpr[RDX]), [](Pair a, Pair b) { return a.number < b.number; });
+}
+
+// fox::Application::SetMainGame(result, game): where 0x140328F6E, which takes a game away, looks for it.
+void SetMainGame(PesState& s) {
+  constexpr uint64_t kMainGame = 0x120;
+  Store(s.gpr[RCX] + kMainGame, At<uint64_t>(s.gpr[R8]));
+  Store(s.gpr[RDX], uint32_t{0});
+  s.gpr[RAX] = s.gpr[RDX];
+}
+
+// fox's table of objects by name (as 0x140327610 searches it): the first entry of each slot, the entries, the objects. 0 when the name is not there.
+uint64_t FindByName(uint64_t table, uint64_t name) {
+  constexpr uint64_t kRoom = 0x04, kSlots = 0x18, kEntries = 0x20, kObjects = 0x28;
+  constexpr uint64_t kEntryBytes = 24, kNext = 0x10, kHash = 0x10;  // of the name's own data
+  constexpr uint32_t kEnd = ~uint32_t{0};
+  const uint32_t room = At<uint32_t>(table + kRoom);
+  if (!room) return 0;
+  const uint64_t hash = At<uint64_t>(At<uint64_t>(name) + kHash), entries = At<uint64_t>(table + kEntries);
+  uint32_t at = At<uint32_t>(At<uint64_t>(table + kSlots) + hash % (uint64_t{room} * 2) * sizeof(uint32_t));
+  while (at != kEnd && At<uint64_t>(At<uint64_t>(entries + at * kEntryBytes) + kHash) != hash) at = At<uint32_t>(entries + at * kEntryBytes + kNext);
+  return at == kEnd ? 0 : At<uint64_t>(At<uint64_t>(table + kObjects) + at * sizeof(uint64_t));
+}
+
+// A game's bucket of a name: a counted pointer to it at `rdx`, to nothing when there is none.
+void FindBucket(PesState& s) {
+  constexpr uint64_t kBuckets = 0x28, kPointTo = 0x1402647D0;
+  const uint64_t pointer = s.gpr[RDX], bucket = FindByName(s.gpr[RCX] + kBuckets, s.gpr[R8]);
+  Store(pointer, uint64_t{0});
+  CallBack(s, kPointTo, pointer, bucket);
+  s.gpr[RAX] = pointer;
+}
+
+// The common part of the object at 0x143768AC0; 0x1417A3680 fills in all but the start. Two ones there in a finished start, and then the
+// picture's size, which whoever changes it writes. Its methods are its class's, put in by the caller.
+void MakeSharedStates(PesState& s) {
+  constexpr uint64_t kOnes = 0x08, kBytes = 0xBC;
+  const uint64_t made = s.gpr[RCX];
+  std::memset(reinterpret_cast<void*>(made), 0, kBytes);
+  Store(made + kOnes, uint32_t{1}), Store(made + kOnes + 4, uint32_t{1});
+  s.gpr[RAX] = made;
+}
+
+// The picture the graphics device (DgDx11) draws the scene into: +0x210, as the object 0x14170BF60 makes of it shows in a finished start. That the
+// flag which 0x141712510 asks turns to the second of the pair here too is INF.
+void ScenePicture(PesState& s) {
+  constexpr uint64_t kFlags = 0x1F0, kFirst = 0x210, kSecond = 0x218;
+  constexpr uint32_t kSecondInUse = 0x40;
+  const uint64_t device = s.gpr[RCX];
+  s.gpr[RAX] = At<uint64_t>(device + (At<uint32_t>(device + kFlags) & kSecondInUse ? kSecond : kFirst));
+}
+
+// Makes a graphics effect: an object of its class, empty otherwise. As the readable maker 0x14170C6D0 does.
+template <uint64_t kMethods, uint64_t kBytes>
+void MakeEffect(PesState& s) {
+  constexpr uint64_t kAllocate = 0x1403CF740, kAlign = 0x08, kTag = 0x10001;
+  s.gpr[R8] = kTag;
+  const uint64_t effect = CallBack(s, kAllocate, kBytes, kAlign);
+  std::memset(reinterpret_cast<void*>(effect), 0, kBytes);
+  Store(effect, kMethods);
+  s.gpr[RAX] = effect;
+}
+
 // By the function's address and by the scrambled place it jumps to.
 const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); } kWrittenAnew[] = {  // theirs: null where the layer has none
     {0x1414A1310, pes_fn_1414A1310, SettingsDefaults},
@@ -457,6 +578,31 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x14EB1C140, pes_fn_14EB1C140, SetCurrentCanvas},
     {0x141683170, pes_fn_141683170, SetCamerasNumber},
     {0x14EB1B180, pes_fn_14EB1B180, SetCamerasNumber},
+    {0x14029EF20, pes_fn_14029EF20, ReadScript},
+#define EFFECT(maker, scrambled, methods, bytes) \
+  {0x##maker, pes_fn_##maker, MakeEffect<methods, bytes>}, {0x##scrambled, pes_fn_##scrambled, MakeEffect<methods, bytes>},
+#include "pes_match_boot_effects.def"
+#undef EFFECT
+    {0x141719E40, pes_fn_141719E40, MakeSharedStates},
+    {0x14EB955C0, pes_fn_14EB955C0, MakeSharedStates},
+    {0x141712560, pes_fn_141712560, ScenePicture},
+    {0x14EB5AF40, pes_fn_14EB5AF40, ScenePicture},
+    {0x14171ABB0, pes_fn_14171ABB0, MakeEmpty<0x30>},  // the object at 0x143748078
+    {0x14EB96C00, pes_fn_14EB96C00, MakeEmpty<0x30>},
+    {0x141755EF0, pes_fn_141755EF0, MakeShadowRenderer},
+    {0x14EBABED0, pes_fn_14EBABED0, MakeShadowRenderer},
+    {0x14174E050, pes_fn_14174E050, MakeEmpty<0x10>},  // the pictures the filters after drawing share (PostFilterWorkBuffer)
+    {0x14EBA6D60, pes_fn_14EBA6D60, MakeEmpty<0x10>},
+    {0x1417D41F0, pes_fn_1417D41F0, SortByNumber},
+    {0x14EBDC420, pes_fn_14EBDC420, SortByNumber},
+    {0x14175EA70, pes_fn_14175EA70, MakeEmpty<0x50>},  // the tone filter (TonemapFilterDx11); the numbers it draws with, if any stand here, are OPEN
+    {0x14EBB2580, pes_fn_14EBB2580, MakeEmpty<0x50>},
+    {0x1416FB300, pes_fn_1416FB300, Nothing},  // loads a font of Fox's own writing on the picture (the script's FontSystemLoad)
+    {0x14EB43E50, pes_fn_14EB43E50, Nothing},
+    {0x1403290A0, pes_fn_1403290A0, SetMainGame},
+    {0x143DE65C0, pes_fn_143DE65C0, SetMainGame},
+    {0x1403241B0, pes_fn_1403241B0, FindBucket},
+    {0x143DDC3D0, pes_fn_143DDC3D0, FindBucket},
     {0x1415CEDB0, pes_fn_1415CEDB0, Nothing},  // the same connection: a switch, given 0
     {0x1415CF190, pes_fn_1415CF190, Nothing},  // the address of a debugger's connection, 127.0.0.1
     {0x144B4D520, pes_fn_144B4D520, Nothing},
