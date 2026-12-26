@@ -78,7 +78,7 @@ func _initialize() -> void:
 		# line_alp_dds1 is fox3DDC_GGX (the install's lua: Deferred_Decal, fox3ddf_ggx_decal);
 		# pitch_scratch is fox3DDC_Blin (fox3ddf_blin_decal). Both are decals, not opaque Blin.
 		check(shaders.has("res://shaders/pes_ggx_decal.gdshader"), "lines draw as the GGX decal (%s)" % str(shaders.keys()))
-		check(shaders.has("res://shaders/pes_blin_decal.gdshader"), "pitch_scratch draws as the Blin decal (%s)" % str(shaders.keys()))
+		check(shaders.has("res://shaders/pes_pitch_paint.gdshader"), "pitch_scratch is lit as paint on the grass (%s)" % str(shaders.keys()))
 		var turf := PesTurf.new()
 		check(turf.build(library, pitch) == OK, "the 3D grass builds on the pitch")
 		var to_uv: Variant = turf.multimesh.mesh.surface_get_material(0).get_shader_parameter("paint_uv")
