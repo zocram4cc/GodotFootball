@@ -266,7 +266,7 @@ void TellWords(const char* name, uint64_t from) {
 
 // From here on: a piece that falls or does not end says how the start came there, and ends the process.
 void TellWhatStops() {
-  constexpr unsigned kLongest_s = 12;  // the longest piece that ends takes under a second
+  constexpr unsigned kLongest_s = 200;  // the menu films run in the emulator
   alarm(kLongest_s);
   for (const int fault : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGALRM})
     std::signal(fault, [](int which) {  // the copy is lost anyway: say how the start came here
@@ -322,6 +322,9 @@ void SettingsDefaults(PesState& s) {
   std::memset(reinterpret_cast<void*>(settings), 0, kBytes);
   constexpr float kBackground = 19.0f / 30;  // +0x00: two equal numbers in a finished one; INF a colour
   Store(settings + 0x00, kBackground), Store(settings + 0x04, kBackground);
+  // Changed later by 0x1414A1820 and 0x1414A1840; every caller that names the first one says 60. The films of the menus step by its reciprocal.
+  constexpr uint32_t kPictures_hz = 60, kSetBy1414A1840 = 2;  // the second as in a finished one
+  Store(settings + 0x9C, kPictures_hz), Store(settings + 0xA4, kSetBy1414A1840);
   s.gpr[RAX] = settings;
 }
 void Nothing(PesState&) {}  // what it set shows nowhere in a finished settings object
