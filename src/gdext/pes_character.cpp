@@ -61,9 +61,11 @@ constexpr const char* FACE_TECHNIQUE = "pes3DDF_Skin_Face";
 constexpr const char* BOOTS_TECHNIQUE = "pes3DDF_Boots";
 constexpr const char* CUBE_ROLE = "CubeMap_Tex_LIN";
 // A man without a face pack: PES's common head and neck, the hairstyle pack and pictures of his record (docs/re/pes-re-face.md 8).
+constexpr const char* MONTAGE_TECHNIQUE = "pes3DDF_Skin_Montage";
 constexpr const char* EDIT_HEAD = "/common/facial.fmdl";
 constexpr const char* EDIT_NECK = "/common/neck.fmdl";
 constexpr const char* EDIT_HAIR_DIR = "Asset/model/character/face/edithair/";
+constexpr const char* FACE_MONTAGE_DIR = "Asset/model/character/face/montage/";
 constexpr const char* FACE_SKIN_DIR = "Asset/model/character/face/montage/face_skin/#windx11/";
 constexpr const char* FACE_COMMON_DIR = "Asset/model/character/face/common/#windx11/";
 constexpr const char* HAIR_SHADER = "res://shaders/pes_hair.gdshader";
@@ -508,7 +510,20 @@ void Build::DressEditFace(ShaderMaterial* mat, const pes::FmdlMaterial& fm) {
   // The head, the neck and the hair pack's patch of skin name no picture of their own.
   if (fm.technique.starts_with("pes3DDF_Skin")) {
     bind(BASE_ROLE, std::string(FACE_SKIN_DIR) + "FaceSKIN" + picture + "Montage.ftex");
-    bind("NormalMap_Tex_NRM", std::string(FACE_SKIN_DIR) + "FaceSKIN" + picture + "MontageNml.ftex");
+    const bool montage = fm.technique.starts_with(MONTAGE_TECHNIQUE);
+    mat->set_shader_parameter("maps_by_uv2", montage);
+    if (montage) {
+      const std::string layers = FACE_MONTAGE_DIR;
+      bind("UpperLid_Tex", layers + "eyelid/#windx11/" + editFace_->upperLid + ".ftex");
+      bind("LowerLid_Tex", layers + "eyelid/#windx11/" + editFace_->lowerLid + ".ftex");
+      const auto& b = editFace_->browColor;
+      if (bind("Brow_Tex", layers + "eyebrow/#windx11/" + editFace_->brow + ".ftex"))
+        mat->set_shader_parameter("BrowColor", Vector4(b[0], b[1], b[2], b[3]));
+      const auto& s = editFace_->beardColor;
+      if (bind("Beard_Tex", layers + "beard/#windx11/" + editFace_->beard + ".ftex"))
+        mat->set_shader_parameter("BeardColor", Vector4(s[0], s[1], s[2], 1));
+    }
+    if (montage) bind("NormalMap_Tex_NRM", std::string(FACE_SKIN_DIR) + "FaceSKIN" + picture + "MontageNml.ftex");
     // INF: the gloss map of the skin colour (pes-re-face.md 4).
     bind("SpecularMap_Tex_LIN", std::string(FACE_COMMON_DIR) + "head_" + picture.substr(0, 1) + "_srm.ftex");
   }
