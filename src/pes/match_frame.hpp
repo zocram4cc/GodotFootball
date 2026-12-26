@@ -218,7 +218,7 @@ struct MatchObject {
   float position[3] = {};
   float rotation[4] = {};  // x, y, z, w
 };
-// What a scene's Env record switches, one byte each in DemoPlayEnvData's order; the flags from 26 on do not fit its 156 bytes.
+// What a scene's Env record switches, in DemoPlayEnvData's order: a bit of MatchObjects::hidden each.
 enum MatchShown : uint32_t {
   kShownStadium = 0,      // off: the scene has a set of its own (the tunnel), and PES does not draw the stadium with its pitch
   kShownCheer = 6,        // the fans' banners
@@ -231,6 +231,21 @@ enum MatchShown : uint32_t {
   kShownEntranceRoute = 23,
   kShownFlags = 26,
 };
+
+// The record packs them (PES's own writer, 0x141F64D70): from its byte +0x82 the stadium, the boards of the four sides as bits,
+// the corner flags, the banners, the cranes (4 left, 8 right), then stands, cameramen and others as a bit a side each, and one
+// byte each for the coaches, the bench, the way in, the scene's parts and the background's.
+inline constexpr int kShownBytes = 13;
+inline uint32_t SceneHidden(const uint8_t (&record)[kShownBytes]) {
+  // A flag each: its byte and the bit in it, 0 for the whole byte.
+  constexpr struct { uint8_t byte, bit; } kAt[kShownFlags] = {
+      {0, 0}, {1, 1}, {1, 2}, {1, 4}, {1, 8}, {2, 0}, {3, 0}, {4, 4}, {4, 8}, {5, 1}, {5, 2}, {5, 4}, {5, 8},
+      {6, 1}, {6, 2}, {6, 4}, {6, 8}, {7, 1}, {7, 2}, {7, 4}, {7, 8}, {8, 0}, {9, 0}, {10, 0}, {11, 0}, {12, 0}};
+  uint32_t hidden = 0;
+  for (uint32_t flag = 0; flag < kShownFlags; ++flag)
+    if (!(record[kAt[flag].byte] & (kAt[flag].bit ? kAt[flag].bit : 0xFF))) hidden |= 1u << flag;
+  return hidden;
+}
 struct MatchObjects {
   uint32_t hidden = 0;  // a bit per MatchShown flag the scene switches off
   uint32_t count = 0;

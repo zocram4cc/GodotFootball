@@ -52,12 +52,9 @@ Read off this install's own packs (the user's PES21_ROOT, never committed). **OB
 
 ## 3. What plays when
 
-- **OBS.** A scene's Env record switches groups on and off. Its u8 flags from +0x82 are `DemoPlayEnvData`'s, in order; the
-  first 26 fill the 156-byte record: `stadiumDisp`, `stadiumBill{Main,Back,Left,Right}`, `CornerFlag`, `Cheer`,
-  `CameraCrane{L,R}`, `Stand{Main,Back,Left,Right}`, `Cameraman{Main,Back,Left,Right}`, `Others{Main,Back,Left,Right}`
-  (the exe's names), `Coach`, `Bench`, `EntranceRoute`, `DemoParts`, `BackGroundParts`. `pes_match` hands them on
-  (`pes::MatchShown`). The 76 Env cut files of the install give coherent patterns with this alignment; this walk-in's mask
-  (`Cheer`, `CameraCraneR`, `StandMain`, `CameramanMain`, `DemoParts`, `BackGroundParts`) is that of `ent_010` / `ent_011`.
+- **CONFIRMED.** A scene's Env record switches groups on and off; it packs `DemoPlayEnvData`'s switches, a bit a side
+  (`pes-re-cutscenes.md`, Env; `pes::SceneHidden`). The walk-in of stadium 54 has every cameraman, the coaches and the bench
+  off and the rest on: PES's frame of it has only the cameramen's bags at the foot of the stands, and ours now too.
 - **INF (high), from the files:** `demoGroup` names the flag: 1 `Bench`, 2 `EntranceRoute` (the men on the players' way),
   3 `Stand`, 4 `Cameraman`, 5 `Others`. Coaches (kind 11) and cranes (kind 12) take `Coach` and `CameraCrane`.
 - **INF (medium, and see 6):** the four of a kind are by side, in the files' `direction` order.
@@ -76,9 +73,6 @@ Drawn; how PES composes their pictures is in `docs/ports/pes-port-MatchPeople.md
 
 ## 6. What still differs from PES's frames
 
-- The walk-in draws the photographers of the left end (x −58, z +23 to +34, `direction` 2) that PES's frame does not; only
-  their bags are there. Its mask switches `CameramanMain` off, so either the side of a man is not his `direction`, or PES
-  drops them by another rule. **Next:** the exe's use of `m_stadiumCameramanMain`.
 - The dugouts' roofs are see-through, PES's are milky.
 - The clips' phases differ (4).
 - A few non-finite normals in the staff meshes are drawn as zero (eight warnings at load).
