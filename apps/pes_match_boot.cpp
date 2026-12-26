@@ -35,6 +35,7 @@
 #include "pes_match_no_graphics.hpp"
 #include "pes_match_addresses.hpp"
 #include "pes_match_flow.hpp"
+#include "pes_match_frame.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_streams.hpp"
 #include "pes_match_system.hpp"
@@ -1771,14 +1772,17 @@ void BootPes() {
     TellWhatStops();
     ++g_frame_number;  // PES's clock (0x141B34A30)
     ReadFiles();
-    const bool in_match = !NoMatchStands();  // or on the way into one: then what the match program does around each of its frames is due here too
+    const bool in_match = At<uint64_t>(kMatchOwner) && !NoMatchStands();  // or on the way into one: then what the match program does around each of its frames is due here too
     if (in_match) SetPopupFrame(g_frame_number), SetSoundFrame(g_frame_number), SetCamera(), AnswerLightPackages();
+    static bool walked_in = !std::getenv("PES_BOOT_SKIP_WALK_IN");
+    if (in_match && !walked_in) walked_in = SkipWalkIn();  // as the program does when it is asked to skip it
     CallPes(kFrame, {});
     RunGameFrame();
     if (in_match) StepNets(g_cpu, kDrawStep_s), StepSounds(), PressContinue();
     UseMenus();
     TraceOwner();
     TellCoaches();
+    if (in_match && std::getenv("PES_BOOT_SEND")) SendFrame(g_frame_number, 0);  // to Godot, or whoever reads the standard output
     static uint64_t before = ~uint64_t{0};
     if (const uint64_t now = uint64_t{At<uint32_t>(kReadyStep)} << 32 | At<uint32_t>(kBaseStep); std::exchange(before, now) != now)
       std::fprintf(stderr, "boot: frame %llu: part %u readies itself, base at %u\n", static_cast<unsigned long long>(frame), At<uint32_t>(kReadyStep), At<uint32_t>(kBaseStep));
