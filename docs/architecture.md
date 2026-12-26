@@ -6,7 +6,7 @@ PES's program does the playing and Godot does the drawing. PES's code is transla
 Words used here:
 
 - **image**: a dump of `PES2021.exe` as it stands in memory while it runs. The file on disk will not do as it is: Windows fills in the addresses of its own functions when it loads the program. `PES_EXE` points at the image.
-- **start state**: the memory of a running PES, from which a match starts.
+- **start state**: the memory of a PES that has started and waits in its menu before a match. PES's own start makes it here; a match starts from it.
 - **VA**: an address in the image, e.g. `0x141B4F730`. PES's functions are named by it.
 - **logic frame**: one step of the match, 1/54 s of play.
 - **layer**: the library of PES functions translated to C++.
@@ -14,7 +14,7 @@ Words used here:
 ```mermaid
 flowchart LR
   PES[PES 2021 running] -->|dump_image.py| IMG[image]
-  PES -->|take_state.py| STATE[start state]
+  IMG -->|make_state.py: PES's own start| STATE[start state]
   IMG -->|translator| LIB[libpestranslated.a]
   LIB --> PM[pes_match program]
   STATE --> PM
@@ -94,7 +94,7 @@ run with `PES_SAVE="90 DIR"` from a state whose `start.txt` has the line `post 1
 |---|---|---|
 | the PES 2021 folder: `Data/*.cpk`, and `download/` if there | your own install; only read | no |
 | the image (`pes_full.bin`) | your running PES, once: `sudo python3 tools/pes21_import/dump_image.py IMAGE` | no |
-| the start state | the same PES in its main menu, once: `sudo python3 tools/pes21_import/take_state.py STATE_DIR IMAGE` | no |
+| the start state | PES's own start, run by `tools/pes21_import/make_state.py PES_ROOT IMAGE STATE_DIR`; the Godot scene calls it | no |
 | `build/apps/pes_match` | built here from your image | no: it is PES's code, translated |
 
 PES does not need to run any more. The image must be of the same version of PES as the project's list of functions. With a state from the main menu,
@@ -123,7 +123,7 @@ Arguments after `--`:
 | argument | means |
 |---|---|
 | `--pes21-root DIR` | your PES folder (required) |
-| `--pes-state DIR` | the start state; default `$PES_STATE` |
+| `--pes-state DIR` | the start state; default `$PES_STATE`, else the scene makes one in Godot's user folder |
 | `--pes-image FILE` | the image; default `$PES_EXE` |
 | `--pes-program FILE` | another match program than `build/apps/pes_match` |
 | `--home TEAM --away TEAM` | two teams without the menus |

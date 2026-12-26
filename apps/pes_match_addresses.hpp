@@ -3,6 +3,7 @@
 #pragma once
 #include <cstdint>
 
+constexpr uint64_t kGraphRun = 0x141B4F730;  // one run of the frame's job graph (the graph, the frame's time)
 constexpr float kDrawStep_s = 1.0f / 60.0f;                              // PES draws at 60 Hz
 // The match in PES's memory (docs/ports/pes-port-MatchInGf.md).
 constexpr uint64_t kMatchSlot = 0x1436F3F78, kMenSlots = 0x1436F3FC0;  // match::Match*; its 25 men: 22 match::Player*, then the officials

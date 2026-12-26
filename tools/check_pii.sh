@@ -14,13 +14,13 @@ path_patterns=(
   '/hom[e]/' '(^|[^A-Za-z0-9_])mn[t]/' '/run/medi[a]/' '/User[s]/'
   '\.claud[e]' 'claude-[0-9]' '[~]/' '<hom[e]>/' 'ghidra-project[s]' '\.om[p]/'
 )
-# A Windows drive path is a machine path. The two translator files below quote PES's own OS answers (the image's executable
+# A Windows drive path is a machine path. The files below quote PES's own OS answers (the folders the start gives PES, the image's executable
 # path, in JSON-escaped or plain form, and the root directory its code reads back); those exact strings are removed from a
 # hit line before the pattern is tested again, so any other drive path in the same files still fails.
 drive_pattern='(^|[^A-Za-z0-9_])[A-Za-z]:\\'
-drive_exempt_files=(tools/dev/translate/import_stubs.json tools/dev/translate/xlate.py)
+drive_exempt_files=(tools/dev/translate/import_stubs.json tools/dev/translate/xlate.py apps/pes_match_boot_folders.cpp)
 # (each literal is split after its first letter so this line does not match the pattern it exempts)
-drive_exempt_strings=('C'':\\PES2021.exe' 'C'':\PES2021.exe' 'L\"C'':\\\"' 'L"C'':\\"')
+drive_exempt_strings=('C'':\\PES2021.exe' 'C'':\PES2021.exe' 'L\"C'':\\\"' 'L"C'':\\"' 'C'':\Folder' 'c'':\\documents\\konami' 'C'':\\ProgramData' 'C'':\\Documents')
 user_patterns=()
 [ -n "${USER:-}" ] && user_patterns+=("/${USER}/" "-${USER}-")
 host=$(hostname 2>/dev/null || true)

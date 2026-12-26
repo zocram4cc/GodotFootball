@@ -37,12 +37,11 @@ your own PES, which you take once.
 
 - Linux on x86_64 and a graphics card with Vulkan.
 - Your own PES 2021 (PC). Its `PES2021.exe` must be the same version as the one this project was made from; another is refused.
-- PES running once on this PC, under Wine or Proton, so that the two memory pictures can be taken. Taking them needs `sudo`:
-  - the **program image**: PES's program as it stands in memory while it runs;
-  - the **start state**: the memory of PES waiting in its main menu, with everything it set up while it started. A match starts from it.
+- PES running once on this PC, under Wine or Proton, so that the **program image** can be taken: PES's program as it stands in memory while it runs.
+  Taking it needs `sudo`.
 - CMake 3.24 or newer, Ninja, a C++20 compiler, `clang++` and `ar`, zlib, Python 3 with `venv`, git, curl, unzip, and a network connection while building.
   Tried with GCC 16, clang 23 and Python 3.14.
-- With four jobs the build took 19 minutes on a Ryzen 7 5800X3D, at most 2.5 GB of memory and 3.4 GB of disk. The two pictures add 1.1 GB and Godot 0.4 GB.
+- With four jobs the build took 19 minutes on a Ryzen 7 5800X3D, at most 2.5 GB of memory and 3.4 GB of disk. The program image and the start state add 4.5 GB and Godot 0.4 GB.
   Godot 4.8 is downloaded and checked on first use.
 
 ## From checkout to a running match
@@ -55,20 +54,17 @@ your own PES, which you take once.
    git submodule update --init
    ```
 
-2. Start PES, go to its main menu and take both pictures there. The scripts only read the game's memory, and PES carries on afterwards; you do not need it again.
+2. Start PES, go to its main menu and take the program image there. The script only reads the game's memory, and PES carries on afterwards; you do not need it again.
 
    ```bash
-   sudo python3 tools/pes21_import/dump_image.py /path/to/pes_full.bin                  # the program image
-   sudo python3 tools/pes21_import/take_state.py /path/to/state /path/to/pes_full.bin   # the start state
+   sudo python3 tools/pes21_import/dump_image.py /path/to/pes_full.bin
    ```
 
-   `/path/to/state` is a folder that does not exist yet.
-
-3. Make a Python environment with `capstone`, which the translator needs:
+3. Make a Python environment with `capstone`, which the translator needs, and `unicorn`, which runs the parts of PES's start that are not translated:
 
    ```bash
    python3 -m venv /path/to/venv
-   /path/to/venv/bin/pip install capstone
+   /path/to/venv/bin/pip install capstone unicorn
    ```
 
 4. Build. Set both variables before the first `cmake` run and in every shell you build or play from. `PES_EXE` is the program image, not `PES2021.exe`.
@@ -77,7 +73,7 @@ your own PES, which you take once.
    export PES_EXE=/path/to/pes_full.bin GF_DIFF_PYTHON=/path/to/venv/bin/python
    cmake -S . -B build -G Ninja
    cmake --build build                                                    # tools and the Godot extension
-   CMAKE_BUILD_PARALLEL_LEVEL=4 cmake --build build --target pes_match    # translates PES's match, about 76,000 functions
+   CMAKE_BUILD_PARALLEL_LEVEL=4 cmake --build build --target pes_match pes_match_emulate    # translates PES's match, about 76,000 functions
    ```
 
    If the last step is interrupted, run it again: it goes on where it was.
@@ -85,8 +81,11 @@ your own PES, which you take once.
 5. Play, with full paths:
 
    ```bash
-   tools/godot.sh res://match/pes_match.tscn -- --pes21-root /path/to/PES2021 --pes-state /path/to/state
+   tools/godot.sh res://match/pes_match.tscn -- --pes21-root /path/to/PES2021
    ```
+
+   The first time, PES's own start runs for about a minute and leaves the **start state** every match begins from, with your teams from `Documents/KONAMI`
+   (only read). It is made again when your saves change.
 
    PES's own menus open. Choose the teams and the rest with the arrow keys, `Enter` and `Escape` (or the mouse; `R` picks a random team), then Kick Off.
    After the match the menus come back.

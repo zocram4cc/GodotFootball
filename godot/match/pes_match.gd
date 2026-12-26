@@ -2,7 +2,7 @@ extends Node3D
 ## PES's own match: every man, his pose and the ball come from PES's code (PesMatch, apps/pes_match), and this scene draws them. Which 22
 ## men play comes from the match too: a PES player number is his team's number times 100 plus his own.
 ## With a state that holds no match it opens PES's menus before one (match/hud/pes_match_menu.gd), and again after each match.
-## Args (after `--`): --pes21-root DIR [--pes-state DIR] (else $PES_STATE) [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
+## Args (after `--`): --pes21-root DIR [--pes-state DIR] (else $PES_STATE, else PES's own start makes one) [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
 ##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers, without the menus; [--seed N] the same match again;
 ##   [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] the match's length and what follows a draw
 ## [--home-kit N --away-kit N] [--stadium N] [--ball N] [--night 0|1] and the other settings of MATCH_OPTIONS [--edit-save FILE] [--follow MAN (0-24)] [--follow-scale S]
@@ -21,6 +21,10 @@ const FACE_DIR := "Asset/model/character/face/real/"
 const FOLLOW_OFFSET := Vector3(4.0, 2.2, 6.0)  # inspection camera, metres from the followed player
 const FOLLOW_TARGET_HEIGHT_M := 1.0
 const DEFAULT_PROGRAM := "res://../build/apps/pes_match"
+const OWN_PROGRAM := "res://../build/apps/pes_match_emulate"  # plays from a state PES's own start made: it holds the start's functions
+const STATE := "user://pes_start"
+const STATE_MAKER := "res://../tools/pes21_import/make_state.py"
+const STATE_MARK := "imports.txt"  # in every state it made
 const TEAM_ID_FACTOR := 100
 const FIRST_PACK_FACE := 70000  # PES's own players lie below; a pack's teams start at 701, their men at 70101
 const PLAYERS := 22  # then the referee and his two assistants
@@ -98,7 +102,12 @@ func _ready() -> void:
 		args = _parse_args(OS.get_cmdline_user_args())
 	if not args.has("pes-state"):
 		args["pes-state"] = OS.get_environment("PES_STATE")
-	var trouble := StartTrouble.of(String(args.get("pes21-root", "")), args["pes-state"], _image(), _program())
+	var made_here := String(args["pes-state"]).is_empty()
+	if made_here:
+		args["pes-state"] = ProjectSettings.globalize_path(STATE)
+	var trouble := StartTrouble.of(String(args.get("pes21-root", "")), "" if made_here else String(args["pes-state"]), _image(), _program(made_here))
+	if not trouble and made_here:
+		trouble = await _make_state()
 	if trouble:
 		_tell(trouble)
 		return
@@ -201,8 +210,23 @@ func _add_curtain() -> void:
 	_curtain.add_child(black)
 	add_child(_curtain)
 
-func _program() -> String:
-	return String(args.get("pes-program", ProjectSettings.globalize_path(DEFAULT_PROGRAM)))
+func _program(own_start := false) -> String:
+	own_start = own_start or FileAccess.file_exists(String(args["pes-state"]).path_join(STATE_MARK))
+	return String(args.get("pes-program", ProjectSettings.globalize_path(OWN_PROGRAM if own_start else DEFAULT_PROGRAM)))
+
+## PES's own start, which leaves the state every match begins from; at once when the last one is newer than the saves. "" or what went wrong.
+func _make_state() -> String:
+	var maker := OS.create_process("python3", [ProjectSettings.globalize_path(STATE_MAKER), args["pes21-root"], _image(), args["pes-state"],
+			"--program", _program(true)])
+	if maker < 0:
+		return "PES's start needs Python 3, which was not found."
+	var notice := StartTrouble.new()
+	add_child(notice)
+	notice.wait_for("PES 2021 starts for the first time, or your saves have changed.\nThis takes about a minute.")
+	while OS.is_process_running(maker):
+		await get_tree().process_frame
+	notice.queue_free()
+	return "" if OS.get_process_exit_code(maker) == 0 else "PES's own start failed; this file says how far it came:\n%s.log" % args["pes-state"]
 
 func _image() -> String:
 	return String(args.get("pes-image", OS.get_environment("PES_EXE")))

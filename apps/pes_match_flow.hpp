@@ -1,6 +1,7 @@
 // The course of a match as this program follows it: its logic frame, where its owner stands, and what a player of the game would
 // press or skip.
 #pragma once
+#include <functional>
 #include <array>
 #include <cstdint>
 
@@ -10,6 +11,7 @@
 using Fades = std::array<uint64_t, 3 * 5>;
 Fades ScreenFades();
 void RunFrame(const Call& frame);  // one logic frame of PES's
+void WithFades(const std::function<void()>& frame);  // the same round a frame that is called otherwise
 bool MatchRuns();                  // from the kick-off until it is taken down
 void StopMovies();
 bool SkipWalkIn();                 // false: PES still loads the match, and the button waits
