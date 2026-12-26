@@ -37,18 +37,41 @@ struct HavokBone {
 };
 std::optional<std::vector<HavokBone>> ParseHavokSkeleton(std::span<const uint8_t> blob, std::string* error);
 
+// What PES draws for one man (0x141a3e430): bytes 0x21-0x27 of his 48-byte record.
+struct AudienceMan {
+  uint8_t teamColour = 0;  // +0x21: 0 own clothes, 1-2 home colours, 3-4 away colours
+  uint8_t clothes = 0;     // +0x22: cell of the clothes mask atlas, 0..63
+  uint8_t face = 0;        // +0x23: cell of the face atlas, 0..39
+  uint8_t shirt = 0;       // +0x24 bits 0-1: 0 no team shirt, 1 or 2 which of the two
+  bool half = false;       // +0x24 bit 3; no shader of the crowd's bodies reads it
+  uint8_t colour = 0;      // +0x26: column of the clothes palette, 0..127
+  uint8_t third = 0;       // +0x27: 0..2; no shader of the crowd's bodies reads it
+  // +0x24 bit 6 and the w of his place, set for 69 in 100. PES draws him either way (its picture of a captured match
+  // has every seat taken); what it is for is open.
+  bool flagged = false;
+};
+// `seed` is PES's generator (AudienceImpl + 0x1CC), `body` 0..13 in audi_model.fpk's order (record +0x25 is one
+// more), `supporters` the percentage of the quad's men who support its side.
+AudienceMan DrawAudienceMan(uint32_t& seed, int body, bool home, int supporters);
+
+// A team's two supporter colours (RGB), as PES's crowd holds them: the first colour of its first kit and of its
+// second, out of UniColor.bin. They are row 15 of the crowd's palette.
+std::optional<std::array<std::array<uint8_t, 3>, 2>> AudienceTeamColours(std::span<const uint8_t> uniColor, int team);
+
+// The match's weather and season pick the bodies PES dresses its crowd in.
+struct AudienceWeather {
+  bool winter = false, rain = false;  // rain: any weather but fine
+};
+int DrawAudienceBody(uint32_t& seed, AudienceWeather weather);
+
 struct AudienceSeat {
   Vec3 pos;           // the spectator's feet, Fox space (metres)
   float yaw = 0;      // about +Y; the models face +z
   int block = 0;
-  uint8_t model = 0;    // index into the spectator models
-  uint8_t face = 0;     // cell of the face atlas
-  uint8_t clothes = 0;  // cell of the clothes mask atlas
-  uint8_t colour = 0;   // column of the clothes palette
-  uint8_t teamColour = 0;  // 0 own clothes, 1-2 home colours, 3-4 away colours
-  uint8_t shirt = 0;       // 1: wears his team's shirt
-  uint8_t away = 0;        // sits with the away support
-  uint8_t standing = 0;    // on a standing quad
+  uint8_t body = 0;      // index into audi_model.fpk's bodies
+  uint8_t away = 0;      // sits with the away support (+0x24 bit 2)
+  uint8_t standing = 0;  // on a standing quad
+  AudienceMan man;
 };
 
 // The crowd's animation data (common/mob/audience_BB). A .bin of it is a WESYS pack of XML files.
@@ -87,6 +110,6 @@ struct AnimePlayer {
 };
 
 // Every seat of every row, in PES's order of rows and seats. `layout` picks share[0] or [1].
-std::vector<AudienceSeat> AudienceSeatsOf(std::span<const AudienceRow> rows, int layout, int models);
+std::vector<AudienceSeat> AudienceSeatsOf(std::span<const AudienceRow> rows, int layout, AudienceWeather weather);
 
 }  // namespace pes

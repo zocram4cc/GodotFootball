@@ -92,6 +92,12 @@ std::array<std::string, 2> StaffPacks(int stadiumId) {
   return packs;
 }
 
+std::string CheerPack(int stadiumId) {
+  char path[96];
+  std::snprintf(path, sizeof path, "Asset/model/bg/st%03d/cheer/#Win/cheer_st%03d_h_a1.fpk", stadiumId, stadiumId);
+  return path;
+}
+
 std::optional<Staff> ReadStaff(std::span<const uint8_t> fpkd, std::string* error) {
   const auto pack = FpkArchive::Parse(fpkd, error);
   if (!pack) return std::nullopt;

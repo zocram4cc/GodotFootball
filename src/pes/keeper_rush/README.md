@@ -32,7 +32,8 @@ parts of it.
 
 ## Odd, and kept
 
-- One player of PES's database, by his number (33185), comes out for balls every other goalkeeper leaves.
+- M. Neuer, by his number (33185), comes out for balls every other goalkeeper leaves; so does who has our skill "Sweeper Keeper"
+  ([player_skills](../player_skills/README.md)).
 - For a ball that lies still behind the line, PES divides by zero and takes the answer for "goes into the goal".
 - Whether a ball at an opponent's feet is far to the side is compared with the goal area's distance from the middle line (47 m), so it never is.
 

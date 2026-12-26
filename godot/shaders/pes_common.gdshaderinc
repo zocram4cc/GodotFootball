@@ -18,15 +18,18 @@ float pes_specular(float srm_r) {
 	return sqrt(max(srm_r, 0.0)) * 0.5;
 }
 
+// The same for grass whose metal is not 0 (paint on the pitch): F0 = 0.04 + 0.96 metal, as PES's light has it.
+float pes_specular_metal(float srm_r, float metal) {
+	return sqrt(max(srm_r, 0.0) * (0.04 + 0.96 * metal) / 0.16);
+}
+
 vec3 srgb_to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
 
-// Match atmosphere (docs/re/pes-re-lighting.md Part B §1-2): Bruneton
-// analytic single scatter in km (Rg 6360, Rt 6420). Optical depth integrates
-// the exponential density along the view ray (8 march steps from the camera
-// at 10 m altitude, like the fog shader's r0 = 6360.00977 in §3); the
-// inscatter .a is the Mie/Rayleigh ratio the sky shader splits getMie-style.
+// Match atmosphere (docs/re/pes-re-lighting.md Part B §1-2), in km (Rg 6360, Rt 6420): the
+// transmittance to space the sun disk shows, the optical depth of the exponential density in 8
+// march steps from the camera at 10 m altitude (r0 = 6360.00977 in §3).
 float pes_density(float h, float y) {
 	return exp(-max(y, 0.0) / h);
 }
@@ -51,24 +54,6 @@ float pes_optical_depth(float mu, float h) {
 
 vec3 pes_transmittance(float mu, vec3 beta_r, float h_r, vec3 beta_m_ext, float h_m) {
 	return exp(-(beta_r * pes_optical_depth(mu, h_r) + beta_m_ext * pes_optical_depth(mu, h_m)));
-}
-
-// Rayleigh single scatter toward v with cosine nu to the sun at cosine mu_s.
-vec4 pes_inscatter(float mu, float nu, float mu_s, vec3 beta_r, float h_r, vec3 beta_m, float h_m, float g) {
-	float len = pes_ray_length(mu);
-	vec3 sum_r = vec3(0.0);
-	float sum_m = 0.0;
-	for (int i = 0; i < 16; i++) {
-		float s = (float(i) + 0.5) / 16.0 * len;
-		float y = sqrt(max(6360.00977 * 6360.00977 + s * s + 2.0 * 6360.00977 * mu * s, 0.0)) - 6360.0;
-		vec3 t_view = exp(-min(beta_r * pes_optical_depth(mu, h_r) * (s / max(len, 1e-6)) + beta_m * (s / max(len, 1e-6)), vec3(20.0)));
-		vec3 t_sun = pes_transmittance(mu_s, beta_r, h_r, beta_m / (1.0 - 0.1), h_m);
-		sum_r += t_view * t_sun * pes_density(h_r, y) * (len / 16.0);
-		sum_m += pes_density(h_m, y) * (len / 16.0);
-	}
-	sum_r *= beta_r;
-	float ratio = sum_m * beta_m.r / max(sum_r.r, 1e-6);
-	return vec4(sum_r, ratio);
 }
 
 // What a lit surface's alpha is tested against: PES has no fixed threshold but a tile of 8 x 8 pixels of the screen (g_tex_mesh, t15; discard where

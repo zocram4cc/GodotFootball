@@ -27,6 +27,39 @@ lights_and_shadows/use_physical_light_units=true
 
 [shader_globals]
 
+pes_mirrors={
+"type": "float",
+"value": 0.0
+}
+pes_mirror_places={
+"type": "sampler2D",
+"value": ""
+}
+pes_mirror_0={
+"type": "samplerCube",
+"value": ""
+}
+pes_mirror_1={
+"type": "samplerCube",
+"value": ""
+}
+pes_mirror_2={
+"type": "samplerCube",
+"value": ""
+}
+pes_mirror_3={
+"type": "samplerCube",
+"value": ""
+}
+pes_mirror_4={
+"type": "samplerCube",
+"value": ""
+}
+pes_mirror_5={
+"type": "samplerCube",
+"value": ""
+}
+
 ; PES's exposure 2^EV of the frame being drawn, set by PesPostEffect.
 pes_exposure={
 "type": "float",
@@ -37,15 +70,24 @@ pes_lamp_strength={
 "type": "float",
 "value": 1.0
 }
-; How bright the stadium's light rig wants the hoardings, set by PesLighting.
-pes_bill_intensity={
-"type": "float",
-"value": 0.0
+; How bright the stadium's light rig wants the hoardings, the advertising ring and the screens, set by PesLighting.
+pes_board_intensity={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+; The picture before this one, small, for the stadium's screens, set by PesPostEffect.
+pes_screen={
+"type": "sampler2D",
+"value": ""
 }
 ; The light probes of a stadium that brings them, set by PesModelBuilder.light_probes.
 pes_probe_cell={
 "type": "float",
 "value": 0.0
+}
+pes_sun_travel={
+"type": "vec4",
+"value": Vector4(0, -1, 0, 0)
 }
 pes_probe_grid={
 "type": "sampler3D",

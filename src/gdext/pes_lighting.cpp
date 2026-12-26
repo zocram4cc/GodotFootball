@@ -7,9 +7,15 @@
 #include "gdext/pes_lighting.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <numbers>
+#include <thread>
+#include <vector>
 
 #include <godot_cpp/classes/compositor.hpp>
+#include <godot_cpp/classes/cubemap.hpp>
+#include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/directional_light3d.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -26,6 +32,8 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include "pes/lighting.hpp"
+#include "pes/sky_tables.hpp"
+#include "pes/rpd.hpp"
 
 namespace godot {
 namespace {
@@ -71,15 +79,13 @@ constexpr double kAdaptDtSeconds = 1.0 / 60.0;
 // law and the adaptation rate, plus PES's Tonemap_Lum metering rect cb5[12] (xy offset, zw scale;
 // FUN_141805840, ComposePath §4). The grading pair takes none.
 constexpr int kPostParamFloats = 10;  // godot/post/pes_post_effect.gd PARAM_FLOATS
-PackedFloat32Array PostParams(const pes::LightSettings& s, const pes::PluginSettings& plugin) {
+PackedFloat32Array PostParams(const pes::ExposureSettings& s, const pes::PluginSettings& plugin) {
   PackedFloat32Array p;
   p.resize(kPostParamFloats);
-  p[0] = float(s.gameKeyValue);
-  p[1] = float(s.gameExposureCompensation);
-  // A rig that lets the exposure go nowhere (the menus') has it at its compensation; INF: that lights the men as PES's own picture of the menu.
-  const bool fixed = s.gameMinExposure == s.gameMaxExposure;
-  p[2] = float(fixed ? s.gameExposureCompensation : s.gameMinExposure);
-  p[3] = float(fixed ? s.gameExposureCompensation : s.gameMaxExposure);
+  p[0] = float(s.key);
+  p[1] = float(s.compensation);
+  p[2] = float(s.min);
+  p[3] = float(s.max);
   p[4] = float(plugin.tonemapSpeed);
   // The adaptation step gain 1 − 0.98^(60·dt), dt = 1/60 per rendered frame.
   p[5] = float(1.0 - std::pow(kAdaptDecayBase, kAdaptRatePerSecond * kAdaptDtSeconds));
@@ -94,12 +100,95 @@ PackedFloat32Array PostParams(const pes::LightSettings& s, const pes::PluginSett
   return p;
 }
 
+// The table Sky_Draw looks the sky up in: both weathers' sets mixed by the cloudiness (PES mixes
+// the two look-ups, which is the same), the unused one not built.
+Ref<ImageTexture> SkyTableTexture(const pes::Atmosphere& a) {
+  auto colour = [](const pes::Vec3& v) { return pes::SkyColour{float(v.x), float(v.y), float(v.z)}; };
+  const float cloudiness = float(a.cloudiness);
+  const unsigned threads = std::max(1u, std::thread::hardware_concurrency());
+  std::vector<float> table;
+  if (cloudiness < 1) {
+    table = pes::BuildSkyTable({colour(a.rayleighScattering), float(a.rayleighHeightScale), colour(a.mieScattering),
+                                float(a.mieHeightScale / 1000.0), float(a.mieAnisotropy), float(a.mieAbsorptionRate)},
+                               a.multiScatteringOrder, threads);
+  }
+  if (cloudiness > 0) {
+    const std::vector<float> cloudy = pes::BuildSkyTable(
+        {colour(a.rayleighScatteringOfCloudySky), pes::CLOUDY_HEIGHT_RAYLEIGH, colour(a.mieScatteringOfCloudySky),
+         pes::CLOUDY_HEIGHT_MIE, float(a.mieAnisotropyOfCloudySky), float(a.mieAbsorptionRate)},
+        a.multiScatteringOrder, threads);
+    if (table.empty()) table = cloudy;
+    for (size_t i = 0; i < table.size(); i++) table[i] += (cloudy[i] - table[i]) * cloudiness;
+  }
+  PackedByteArray data;
+  data.resize(int64_t(table.size() * sizeof(float)));
+  std::memcpy(data.ptrw(), table.data(), table.size() * sizeof(float));
+  return ImageTexture::create_from_image(
+      Image::create_from_data(pes::SKY_WIDTH, pes::SKY_HEIGHT, false, Image::FORMAT_RGBAF, data));
+}
+
 }  // namespace
 
 void PesLighting::_bind_methods() {
   ClassDB::bind_method(D_METHOD("setup", "library", "stadium_id", "weather", "time_zone",
                                 "season", "hour", "minute"),
                        &PesLighting::setup);
+}
+
+// The probes' own baked cubemaps of this time span, for the surfaces that mirror sharply (pes_mirror.gdshaderinc): PES's
+// foremost probe first, the one over all (priority as the rest, a box of 1 m) last. Kept alive by `kept`.
+void SetMirrors(const pes::PesVfs& vfs, int stadium_id, bool rain, const pes::LightRig& rig, const std::string& span,
+                Array* kept) {
+  RenderingServer* server = RenderingServer::get_singleton();
+  server->global_shader_parameter_set("pes_mirrors", 0.0);
+  kept->clear();
+  std::string path = pes::LightRigPath(stadium_id, rain), err;
+  path.pop_back();  // .fpkd -> .fpk
+  const auto pack = vfs.Read(path, &err);
+  if (!pack) return;
+  const pes::ProbeCubes cubes = pes::ParseProbeCubes(*pack, &err);
+  if (cubes.cubes.empty()) return;
+
+  std::vector<const pes::RigProbe*> probes;
+  for (const pes::RigProbe& p : rig.probes)
+    if (p.enable && cubes.Find(p.name, span)) probes.push_back(&p);
+  constexpr size_t kMirrors = 6;
+  std::stable_sort(probes.begin(), probes.end(), [](const pes::RigProbe* a, const pes::RigProbe* b) {
+    const auto rank = [](const pes::RigProbe* p) { return std::make_pair(p->box.x * p->box.y * p->box.z > 1.0f, p->priority); };
+    return rank(a) > rank(b);
+  });
+  if (probes.empty()) return;
+  if (probes.size() > kMirrors) probes.erase(probes.begin() + kMirrors - 1, probes.end() - 1);
+
+  PackedByteArray places;
+  places.resize(int64_t(probes.size()) * 3 * 16);
+  for (size_t i = 0; i < probes.size(); ++i) {
+    const pes::RigProbe& p = *probes[i];
+    const float row[12] = {p.origin.x, p.origin.y, p.origin.z, 0, p.box.x, p.box.y, p.box.z, float(p.intensity),
+                           p.capture.x, p.capture.y, p.capture.z, 0};
+    std::memcpy(places.ptrw() + i * sizeof row, row, sizeof row);
+
+    const pes::ProbeCube& cube = *cubes.Find(p.name, span);
+    Array faces;
+    for (int f = 0; f < 6; ++f) {
+      const auto mips = cubes.Face(cube, f);
+      PackedByteArray data;
+      data.resize(int64_t(mips.size()) + 2 * 16);  // the file stops at 4x4; Godot wants 2x2 and 1x1 too, a block each
+      std::memcpy(data.ptrw(), mips.data(), mips.size());
+      for (int k = 0; k < 2; ++k) std::memcpy(data.ptrw() + mips.size() + 16 * k, mips.data() + mips.size() - 16, 16);
+      faces.push_back(Image::create_from_data(cube.size, cube.size, true, Image::FORMAT_BPTC_RGBFU, data));
+    }
+    Ref<Cubemap> map;
+    map.instantiate();
+    map->create_from_images(faces);
+    kept->push_back(map);
+    server->global_shader_parameter_set(String("pes_mirror_") + String::num_int64(int64_t(i)), map);
+  }
+  const Ref<ImageTexture> table = ImageTexture::create_from_image(
+      Image::create_from_data(3, int(probes.size()), false, Image::FORMAT_RGBAF, places));
+  kept->push_back(table);
+  server->global_shader_parameter_set("pes_mirror_places", table);
+  server->global_shader_parameter_set("pes_mirrors", double(probes.size()));
 }
 
 bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weather,
@@ -144,11 +233,21 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   // texels, or the precomputed map), and the sun row's disk, cb3[1].w, is 0 in capture seq28042.
   sun->set_shadow(rig->atmosphere.localFlags & pes::Atmosphere::LOCAL_SUN_SHADOW);
   sun->set("directional_shadow_mode", DirectionalLight3D::SHADOW_PARALLEL_4_SPLITS);
-  sun->set("directional_shadow_max_distance", float(rig->atmosphere.shadowRange));  // ≈ shadowRange (§7.3)
+  // PES's moving shadows end at shadowRange, but a map of the whole stadium's own shadow, made once, darkens every place beyond as well
+  // (SSLighting_Sun_PrecomputeShadow, t4). Here the last split does that map's work.
+  constexpr float kWholeStadium_m = 400, kNearest = 0.35f;  // the longest look across a stadium; the first split's share of the fine range
+  sun->set("directional_shadow_max_distance", kWholeStadium_m);
+  sun->set("directional_shadow_split_1", kNearest * float(rig->atmosphere.hiResShadowRange) / kWholeStadium_m);
+  sun->set("directional_shadow_split_2", float(rig->atmosphere.hiResShadowRange) / kWholeStadium_m);
+  sun->set("directional_shadow_split_3", float(rig->atmosphere.shadowRange) / kWholeStadium_m);
+  sun->set("directional_shadow_fade_start", 1.0f);
   sun->set_param(Light3D::PARAM_SHADOW_BLUR, float(rig->shadows.shadowBlurRadius));
   sun->set_param(Light3D::PARAM_SHADOW_OPACITY, float(rig->shadows.shadowOpacity));
   sun->set_visible(sunOn);
   add_child(sun);
+  // PES's composition of the grass knows the sun's direction and whether the match has one (pes_grass_sheen.gdshaderinc).
+  RenderingServer::get_singleton()->global_shader_parameter_set(
+      "pes_sun_travel", Vector4(float(lightDir.x), float(lightDir.y), float(lightDir.z), sunOn ? 1.0f : 0.0f));
 
   // The moon takes over when the sun is out (Part B §10): straight down,
   // moonLux × moonColor. Negligible next to the floodlights; kept for the sky.
@@ -223,6 +322,8 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
     add_child(probe);
   }
 
+  SetMirrors(library->vfs(), stadium_id, rain, *rig, span.name, &mirrors_);
+
   // Sky + environment on the sibling WorldEnvironment named by the scene; the
   // shader carries the decoded TppAtmosphere coefficients and the sun state.
   Node* parent = get_parent();
@@ -245,7 +346,9 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
       skyMat->set_shader_parameter("beta_rayleigh_cloudy",
                                    Vector3(a.rayleighScatteringOfCloudySky.x, a.rayleighScatteringOfCloudySky.y, a.rayleighScatteringOfCloudySky.z));
       skyMat->set_shader_parameter("beta_mie_cloudy", Vector3(a.mieScatteringOfCloudySky.x, a.mieScatteringOfCloudySky.y, a.mieScatteringOfCloudySky.z));
-      skyMat->set_shader_parameter("mie_g_cloudy", float(a.mieAnisotropyOfCloudySky));
+      skyMat->set_shader_parameter("height_rayleigh_cloudy", pes::CLOUDY_HEIGHT_RAYLEIGH);
+      skyMat->set_shader_parameter("height_mie_cloudy", pes::CLOUDY_HEIGHT_MIE);
+      skyMat->set_shader_parameter("sky_table", SkyTableTexture(a));
       // The sky's sun and moon/airglow intensities are lux·π·skyColorSunScale (sun-radiance §1.6: the live
       // moon slot reads 0.6283 = moonLux·π·0.2); the span's skyLightSunScale is not in them.
       const pes::SkyIntensities radiance = pes::SkyRadianceScales(s, a, pes::SunToDirection(a, useHour, useMinute));
@@ -261,7 +364,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
         for (const char* name : NAMES) RenderingServer::get_singleton()->global_shader_parameter_set(name, none);
       } else {
         const auto row = pes::AtshSkySh(*atsh, rain, useHour, useMinute);
-        const auto m = pes::SkyIrradiance(row, a.daySkyAmbientScale * a.skyLightLuminanceScale);
+        const auto m = pes::SkyIrradiance(row, a.daySkyAmbientScale);
         for (int c = 0; c < 3; ++c) {
           Projection p;
           for (int i = 0; i < 4; ++i) p.columns[i] = Vector4(m[c][i][0], m[c][i][1], m[c][i][2], m[c][i][3]);
@@ -291,15 +394,16 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
       // Only for materials without PES's light (pes_light.gdshaderinc has its own from cb7): Godot convolves the
       // rows once more, so their directional part is weaker than PES's here.
       env->set_ambient_light_energy(float(a.daySkyAmbientScale));
-      // Global height fog (§7.5): density/1000, height scale/1000.
+      // Global height fog (Fog_DrawVolume): density/1000, height scale/1000, in a colour of its own that is next to nothing beside a lit stadium: over
+      // 70 m it takes 1.4 % of the light. Godot's aerial perspective would put as much of the sky's light in its place, and that shows.
       env->set_fog_enabled(s.globalFogEnabled);
       env->set_fog_mode(Environment::FOG_MODE_EXPONENTIAL);
       env->set_fog_light_color(
           Color(float(s.globalFogColor.x), float(s.globalFogColor.y), float(s.globalFogColor.z)));
       env->set_fog_density(float(s.globalFogDensity / 1000.0));
       env->set_fog_height_density(float(s.globalFogHeightScale / 1000.0));
-      env->set_fog_aerial_perspective(1.0f);
-      env->set_fog_sky_affect(1.0f);
+      env->set_fog_aerial_perspective(0.0f);
+      env->set_fog_sky_affect(0.0f);
       // Tonemap stays LINEAR: the post chain (PesPostEffect) grades the frame, so
       // Godot's own tonemapper is an identity here.
       env->set_tonemapper(Environment::TONE_MAPPER_LINEAR);
@@ -308,12 +412,13 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   }
   // Exposure and the grading pair belong to the post chain: the PesPostEffect
   // on the camera's compositor takes the rig's values (godot/post/pes_post_effect.gd).
-  RenderingServer::get_singleton()->global_shader_parameter_set("pes_bill_intensity", float(s.modelIntensityBillNormal));
+  RenderingServer::get_singleton()->global_shader_parameter_set("pes_board_intensity", Vector3(s.modelIntensityBillNormal, s.modelIntensityAd, s.modelIntensityTvBox));
   Camera3D* camera = parent ? Object::cast_to<Camera3D>(parent->get_node_or_null("Camera3D")) : nullptr;
   if (camera && camera->get_compositor().is_valid()) {
     Dictionary post;
-    post["params"] = PostParams(s, rig->plugin);
-    post["initial_ev"] = s.gameInitialExposureValue;
+    post["params"] = PostParams(s.gameExposure, rig->plugin);
+    post["scene_params"] = PostParams(s.demoExposure, rig->plugin);
+    post["initial_ev"] = s.gameExposure.initial;
     Array effects = camera->get_compositor()->get("compositor_effects");
     for (int i = 0; i < effects.size(); ++i) {
       Object* effect = effects[i];

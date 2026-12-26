@@ -10,6 +10,5 @@ void ReadRuntimeSlots(const char* image);
 // The model for the system function at `va`; nullptr when there is none.
 void (*RuntimeModel(uint64_t va))(PesState&);
 // Makes PES's random generator anew from g_seed.
-void SeedProgram();
 // Does the layer itself hold the function at `va`?
 bool LayerHolds(uint64_t va);

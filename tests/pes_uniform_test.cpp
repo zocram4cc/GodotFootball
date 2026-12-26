@@ -315,6 +315,15 @@ TEST(SelectUniformParts, BuildsTheShortSleeveDrawList) {
   EXPECT_EQ(Paths(pes::SelectUniformParts(ShortSleeveKit(), look)), want);
 }
 
+// The captain's armband is part of his sleeve model: sleeve_*_cap_* stands where the others wear sleeve_* (PES, 0x141A85A00).
+TEST(SelectUniformParts, TheCaptainWearsTheSleeveWithTheArmband) {
+  const pes::PlayerLook look{.longSleeves = false, .shirtTailOut = true, .captain = true};
+  const auto p = Paths(pes::SelectUniformParts(ShortSleeveKit(), look));
+  auto has = [&](const std::string& s) { return std::find(p.begin(), p.end(), s) != p.end(); };
+  EXPECT_TRUE(has(NOCLOTH + "sleeve_short_cap_001.fmdl"));
+  EXPECT_FALSE(has(NOCLOTH + "sleeve_short_001.fmdl"));
+}
+
 TEST(SelectUniformParts, LongSleevesUseTheLongSlotAndWinterCollar) {
   pes::PlayerLook look;
   look.longSleeves = true;

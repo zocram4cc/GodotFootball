@@ -13,6 +13,12 @@ constexpr uint64_t kFadeTick = 0x141F16540;                              // (fad
 // The owner's state 0x13 is the break between two periods; in its step 2 the scene runs behind the menu until the menus say that theirs is closed.
 constexpr uint8_t kBreak = 0x13, kBreakWaits = 2;
 constexpr int kBreakShown_frames = 10 * 60;  // ours, for a run nobody watches (BreaksWait)
+// Highlights: the break menu's button (0x1404D1E36) sends this to the owner, which makes its replay's kind 2 and ends the break's menu; the replay
+// (state 0x11) plays its clips over and over until it is ended, then comes back to the break. The byte +0x2C (setter 0x140A59F80) is read by
+// 0x141FDB520: 1 ends the clip that plays, 6 ends them all, as PES's "return" of the replay does (0x141FDAAAF).
+constexpr uint32_t kShowHighlights = 0x1050037;
+constexpr uint8_t kReplay = 0x11, kHighlightsKind = 2, kNextClip = 1, kEndReplay = 6;
+constexpr uint64_t kOwnerReplayKind = 0x2D, kOwnerReplayEnds = 0x2C;
 
 }  // namespace
 
@@ -94,7 +100,13 @@ bool WaitsAfterTheMatch() {
 void PressContinue() {
   static int shown = 0;
   const bool asked = AskedContinue();
-  if (!WaitsAtBreak()) shown = 0;
+  const Highlights highlights = AskedHighlights();
+  if (highlights == Highlights::kShow && WaitsAtBreak()) SendToMatch(kShowHighlights);
+  const uint64_t owner = At<uint64_t>(kMatchOwner);
+  if ((highlights == Highlights::kNext || highlights == Highlights::kEnd) && owner && At<uint8_t>(owner + kOwnerState) == kReplay &&
+      At<uint8_t>(owner + kOwnerReplayKind) == kHighlightsKind)
+    Store(owner + kOwnerReplayEnds, highlights == Highlights::kNext ? kNextClip : kEndReplay);
+  if (!WaitsAtBreak() || highlights != Highlights::kNone) shown = 0;
   else if (!WaitsAfterTheMatch() && (asked || (++shown >= kBreakShown_frames && !BreaksWait()))) {
     shown = 0;
     SendToMatch(kCloseBreakMenu);

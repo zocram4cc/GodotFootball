@@ -6,7 +6,7 @@ extends Node3D
 ##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers, without the menus; [--seed N] the same match again;
 ##   [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] the match's length and what follows a draw
 ## [--home-kit N --away-kit N] [--stadium N] [--ball N] [--night 0|1] and the other settings of MATCH_OPTIONS [--edit-save FILE] [--follow MAN (0-24)] [--follow-scale S]
-## [--camera-pose px,py,pz,fx,fy,fz,fovdeg]: pins the camera there.
+## [--camera-pose px,py,pz,fx,fy,fz,fovdeg]: pins the camera there. --still N: the match stands from its frame N on, the picture goes on (its exposure settles).
 ## --debug: the debug overlay from the start (F3 switches it). F1: the coaches' keys. F2: the menus for another match. Space: ends the walk-in. --next-match "FRAME HOME AWAY": orders it
 ## then, for tests and captures. --coach-log FILE: where the match writes the coaches' orders
 ## (else user://coach_orders.txt); --coach-play FILE: gives such a file's orders again.
@@ -49,6 +49,7 @@ var _camera: Camera3D
 var _fixed_pose := false
 var _accumulator := 0.0
 var _nets: Array[ArrayMesh] = []  # the goal at -x first
+@onready var _exposure: PesPostEffect = $Camera3D.compositor.compositor_effects.filter(func(effect: CompositorEffect) -> bool: return effect is PesPostEffect)[0]
 var _air: Node3D  # under the camera: what falls between it and the pitch
 var _glow: Node3D  # of the stadium's lamps
 var _lamp_shadows: PesLampShadows  # by night
@@ -64,6 +65,7 @@ var _menu: Object  # PES's menus before a match; null when they cannot be shown
 var _in_menu := false  # PES's match stands still meanwhile
 var _filming := OS.has_feature("movie")
 var _report := preload("res://match/hud/pes_match_report.gd").new()  # PES's screens at a break and after the match
+var _records := preload("res://match/hud/pes_match_records.gd").new()  # PES's individual match records
 var _plan := preload("res://match/hud/pes_game_plan.gd").new()
 const StartTrouble := preload("res://match/pes_start_trouble.gd")
 const PlanOffer := preload("res://match/hud/pes_plan_offer.gd")
@@ -71,6 +73,7 @@ var _offer: PlanOffer  # the plan made in the menu for the match to come
 var _settings := preload("res://match/hud/pes_system_settings.gd").new()
 var turf_on := true
 var _break_answered := false  # PES takes some frames to go on
+var _highlights := false      # PES shows them; it comes back to the break's panel
 var _order := ""  # of the menus; none when the match came from the command line, which nobody need watch
 var _curtain := CanvasLayer.new()  # black until the first match stands
 var _loading := false  # PES loads the ordered match and sends no pictures; the scene does not wait for one
@@ -179,9 +182,15 @@ func _add_pages() -> void:
 	if _report.setup(library, pes_match, _team, _name_of_team) != OK:
 		push_error("PES's pages over a match did not load")
 	_report.sounded.connect(_sound.menu_sound)
+	_sound.highlights.song.connect(_report.show_song)
 	_report.chosen.connect(_leave_report)
 	_settings.left.connect(_report.come_back)
 	_plan.left.connect(_report.come_back)
+	add_child(_records)
+	if _records.setup(library, pes_match, _team, _name_of_team) != OK:
+		push_error("PES's individual records did not load")
+	_records.sounded.connect(_sound.menu_sound)
+	_records.left.connect(_report.come_back)
 	_settings.apply_all()
 
 func _add_curtain() -> void:
@@ -221,13 +230,25 @@ func _add_menu() -> int:
 # The game plan before the match: PES's own of these teams, or what was made of it a moment ago.
 func _offer_plan() -> void:
 	var teams := _menu.teams() as Array[int]
-	if _offer == null or _offer.teams != teams:
-		var sides := PesMatch.plans(_program(), [args["pes-state"], _image(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1])])
+	var rolled: int = randi() if _offer == null or _offer.teams != teams else _offer.condition_seed
+	var run: PackedStringArray = PackedStringArray([args["pes-state"], _image(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1]),
+			"--condition-seed", str(rolled)]) + _menu.conditions()
+	if _offer == null or _offer.teams != teams or _offer.run != run:
+		var plans := func(orders: Array[String]) -> Array:
+			var words := run.duplicate()
+			for order: String in orders:
+				words.append_array(["--order", order])
+			return PesMatch.plans(_program(), words)
+		var orders: Array[String] = _offer.orders if _offer and _offer.teams == teams else ([] as Array[String])
+		var sides: Array = plans.call(orders)
 		if sides.is_empty():
 			push_error("the match program gives no plans")
 			_menu.come_back()
 			return
-		_offer = PlanOffer.new(teams.duplicate(), sides, _menu.kit_colours())
+		_offer = PlanOffer.new(teams.duplicate(), sides, _menu.kit_colours(), plans)
+		_offer.orders = orders
+		_offer.run = run
+		_offer.condition_seed = rolled
 	_plan.look_at(_offer, func(side: int) -> int: return teams[side], func(side: int) -> String: return _menu.team_name(teams[side]))
 	_plan.open(0)
 
@@ -246,12 +267,15 @@ func _take_order(order: String) -> void:
 	args["away"] = words[2]
 	for i in range(3, words.size() - 1, 2):
 		args[words[i]] = words[i + 1]
+	args.erase("condition-seed")
+	if _offer and _offer.teams == ([int(words[1]), int(words[2])] as Array[int]):
+		args["condition-seed"] = str(_offer.condition_seed)  # the men as the game plan showed them
 
 func _play_next(order: String) -> void:
 	_report.emblem = _menu.competition_emblem() if _menu else ""
 	_take_order(order)
 	pes_match.order("breaks wait")
-	pes_match.order(order)
+	pes_match.order(order + (" condition-seed %s" % args["condition-seed"] if args.has("condition-seed") else ""))
 	_give_planned_orders()
 	_loading = true
 	_old_gone = false
@@ -278,6 +302,20 @@ func _open_pause() -> void:
 func _leave_report(what: int) -> void:
 	match what:
 		_report.What.SYSTEM: _settings.open()
+		_report.What.RECORDS: _records.open()
+		_report.What.HIGHLIGHTS:
+			_highlights = true
+			_break_answered = true
+			_run_match(true)
+			pes_match.order("highlights")
+			_report.watch_highlights()
+			_sound.highlights.play(true)
+		_report.What.NEXT_HIGHLIGHT:
+			pes_match.order("highlights next")
+		_report.What.END_HIGHLIGHTS:
+			pes_match.order("highlights end")
+			_sound.highlights.play(false)
+			_report.close()
 		_report.What.GAME_PLAN:
 			_plan.look_at(pes_match, _team, _name_of_team)
 			_plan.open(0)
@@ -342,7 +380,7 @@ func _team(side: int) -> int:
 
 # The stadium, its boards and the crowd follow the match PES plays: where, whose home, in which colours.
 func _surroundings() -> Array:
-	return [_stadium_id(), pes_match.night(), pes_match.weather(), pes_match.season(), _team(0), _team(1), _crowd_colours()]
+	return [_stadium_id(), pes_match.night(), pes_match.weather(), pes_match.season(), _team(0), _team(1), _crowd_kits()]
 
 func _build_surroundings() -> void:
 	if _team(0) == 0 or _team(1) == 0:  # no match, or PES still sets its men up
@@ -394,7 +432,8 @@ func _add_weather() -> void:
 
 # What the scene hands on to the match program as it stands.
 const MATCH_OPTIONS: PackedStringArray = ["home", "away", "seed", "minutes", "extra-time", "shoot-out", "stadium", "ball", "night", "weather", "season",
-		"grass", "pitch", "level", "injuries", "substitutions", "extra-substitutions", "home-condition", "away-condition", "home-kit", "away-kit"]
+		"grass", "pitch", "level", "injuries", "substitutions", "extra-substitutions", "home-condition", "away-condition", "home-kit", "away-kit",
+		"condition-seed", "skills"]
 
 func _start_match() -> bool:
 	var options := PackedStringArray()
@@ -415,6 +454,8 @@ func _process(delta: float) -> void:
 		return
 	_accumulator += delta
 	for taken in MAX_STEPS_PER_PICTURE:
+		if args.has("still") and pes_match.frame_number() >= int(args["still"]):
+			break
 		if _accumulator < TICK_S or not pes_match.frame_waits() and (_loading or not _filming):
 			break
 		if pes_match.step() != OK:
@@ -441,7 +482,12 @@ func _process(delta: float) -> void:
 		_curtain.visible = false
 	var waits: bool = (pes_match.at_break() or pes_match.over()) and not _loading
 	_break_answered = _break_answered and waits
-	if waits != (_report.is_up() or _break_answered):
+	if _highlights:
+		if waits and not _break_answered:  # PES is back at the break
+			_highlights = false
+			_sound.highlights.play(false)
+			_report.open(_report.Kind.RESULT if pes_match.over() else _report.Kind.BREAK, false)
+	elif waits != (_report.is_up() or _break_answered):
 		if waits:
 			_report.open(_report.Kind.RESULT if pes_match.over() else _report.Kind.BREAK)
 		else:
@@ -466,20 +512,21 @@ func _add_staff() -> void:
 		_staff = null
 		return
 	print("staff: %d placed" % _staff.get_meta("placed"))
+	_staff.add_banners(library, _stadium_id(), pes_match.banner_teams(), pes_match.banner_colours(), pes_match.banner_slogans())
+	print("banners: %d walls" % _staff.get_meta("banners", 0))
 	add_child(_staff)
 
 # PES's crowd on the stadium's seats; its colours are the two kits', and PES's goal gets both sides reacting.
 var _crowd: PesAudienceBuilder
 var _crowd_clock := 0.0
 
-func _crowd_colours() -> PackedColorArray:
-	var sides: Array = pes_match.hud()["sides"]
-	return PackedColorArray([sides[0]["first_colour"], sides[0]["second_colour"],
-			sides[1]["first_colour"], sides[1]["second_colour"]])
+# The kits whose shirts the supporters wear: home team and kit, away team and kit.
+func _crowd_kits() -> PackedInt32Array:
+	return PackedInt32Array([_team(0), pes_match.man_kit(0), _team(1), pes_match.man_kit(SIDE)])
 
 func _add_audience() -> void:
 	_crowd = PesAudienceBuilder.new()
-	var crowd: Node3D = _crowd.build(library, _stadium_id(), _crowd_colours(), pes_match.season())
+	var crowd: Node3D = _crowd.build(library, _stadium_id(), pes_match.season(), pes_match.weather(), _crowd_kits())
 	if crowd == null:
 		push_warning("no PES crowd for stadium %d" % _stadium_id())
 		_crowd = null
@@ -533,9 +580,12 @@ func _show_frame(alpha: float) -> void:
 	_show_camera(alpha)
 	if _lamp_shadows:
 		_lamp_shadows.update(_skeletons, _camera)
+	_exposure.in_scene = not pes_match.play_camera()
 	if _air:
 		_air.visible = pes_match.stadium_shown()
-		_glow.visible = _air.visible
+		# PES hides the lamps' light with the parts of the stands the camera has no use for (effect_config.xml's floor and dir, the mask 0x141A2AFD0 takes).
+		# ponytail: who works that mask out is not read. PES's captures say: every light in the walk-in, none before the match's own camera.
+		_glow.visible = _air.visible and not pes_match.play_camera()
 		_air.global_basis = Basis(Vector3.UP, _camera.global_rotation.y)  # rain falls down, however the camera looks
 
 # Card, note, pen and whistle, when PES has the referee hold them.
@@ -566,6 +616,8 @@ func _add_kept_picture() -> void:
 	_kept = TextureRect.new()
 	_kept.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_kept.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_kept.material = ShaderMaterial.new()
+	_kept.material.shader = preload("res://shaders/pes_kept_picture.gdshader")
 	_kept.visible = false
 	add_child(layer)
 	layer.add_child(_kept)
@@ -623,7 +675,7 @@ func _show_kept_picture(amount: float, alpha: float) -> void:
 		if film_s >= 0.0:
 			amount = clampf(1.0 - (film_s - WIPE_COVERS_FROM / WIPE_FILM_FPS) / WIPE_GOES_S, 0.0, 1.0)
 	_kept.visible = amount > 0.0
-	_kept.modulate.a = amount
+	_kept.material.set_shader_parameter("cover", amount)
 
 func _build_players() -> void:
 	for i in pes_match.man_count():
@@ -638,7 +690,7 @@ func _build_players() -> void:
 func _dress(i: int) -> Array:
 	if i >= PLAYERS:
 		return [pes_match.man_id(i), pes_match.official_kit()]
-	return [pes_match.man_id(i), pes_match.man_kit(i), pes_match.man_number(i)]
+	return [pes_match.man_id(i), pes_match.man_kit(i), pes_match.man_number(i), pes_match.man_captain(i)]
 
 # Every man PES names stands as he is: what the curtain waits for.
 func _men_stand() -> bool:
@@ -679,15 +731,16 @@ func _build_player(i: int) -> Node3D:
 	var number := pes_match.man_number(i)
 	var print_name := pes_match.man_name(i)
 	var keeper := pes_match.man_keeper(i)
+	var captain := pes_match.man_captain(i)
 	library.set_appearance(pes_match.man_look(i))
-	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper)
+	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper, -1, captain)
 	if body == null:
-		# ponytail: no face pack, neither his own nor the one his record names: PES makes this face from his edit data (Montage), which has
-		# no builder yet (docs/ports/pes-port-ManDetails.md 3); one of PES's own players' stands in for it.
+		# ponytail: no face pack and no hair PES's rule names for his record (docs/re/pes-re-face.md 8): another man's face
+		# stands in for his.
 		if _own_faces.is_empty():
 			_own_faces = _faces("").filter(func(id: int) -> bool: return id < FIRST_PACK_FACE)
 		if not _own_faces.is_empty():
-			body = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper, _own_faces[id % _own_faces.size()])
+			body = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper, _own_faces[id % _own_faces.size()], captain)
 	return body
 
 func _exit_tree() -> void:
@@ -738,7 +791,7 @@ func _build_ball() -> void:
 func _build_stadium() -> void:
 	var stadium_id := _stadium_id()
 	var builder := PesModelBuilder.new()
-	var stadium: Node3D = builder.build_stadium(library, stadium_id, pes_match.weather(), int(args["home-team"]))
+	var stadium: Node3D = builder.build_stadium(library, stadium_id, pes_match.weather(), pes_match.night() != 0, int(args["home-team"]))
 	if stadium == null:
 		push_error("stadium %d missing from this install; fallback plane drawn" % stadium_id)
 		var plane := PlaneMesh.new()
@@ -751,6 +804,8 @@ func _build_stadium() -> void:
 		add_child(ground)
 		return
 	add_child(stadium)
+	var has_screens := stadium.get_children().any(func(placed: Node) -> bool: return "/tv_st" in String(placed.get_meta("pes_member", "")))
+	_exposure.shows_on_screens = has_screens
 	builder.light_stadium(stadium, PackedByteArray())
 	if builder.has_own_light(stadium):
 		var light: Node = preload("res://match/pes_stadium_light.gd").new()

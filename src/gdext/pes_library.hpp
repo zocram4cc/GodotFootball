@@ -6,6 +6,7 @@
 #include <array>
 #include <optional>
 
+#include "pes/edit_face.hpp"
 #include "pes/editsave.hpp"
 #include "gdext/pes_marking.hpp"
 #include "pes/handseq.hpp"
@@ -49,6 +50,8 @@ class PesLibrary : public RefCounted {
   const pesrig::Rig* rig() const { return rig_ ? &*rig_ : nullptr; }
   // Save over PlayerAppearance.bin, by player id.
   const pes::AppearanceTable& appearances() const { return appearances_; }
+  // The pieces of PES's hair names (from PES2021.exe); null without the exe.
+  const pes::HairNames* hair_names() const { return hairNames_ ? &*hairNames_ : nullptr; }
   // Hand rig: motionNo -> clip name (from PES2021.exe), per-clip hand timelines
   // and the 162 hand poses. Null when the install lacks them; hands then rest.
   const std::vector<std::string>* motion_names() const { return motionNames_ ? &*motionNames_ : nullptr; }
@@ -65,6 +68,7 @@ class PesLibrary : public RefCounted {
  private:
   pes::PesVfs vfs_;
   std::optional<pesrig::Rig> rig_;
+  std::optional<pes::HairNames> hairNames_;
   pes::AppearanceTable appearances_;
   std::optional<std::vector<std::string>> motionNames_;
   std::optional<pes::HandSequences> handSequences_;

@@ -70,7 +70,7 @@ std::vector<UniformPart> SelectUniformParts(const KitConfig& kit, const PlayerLo
   std::vector<UniformPart> parts = {
       loose(numbered("pants", kit.shortsModel)),
       loose(numbered(look.official ? "referee_collar" : "collar", look.longSleeves ? kit.winterCollar : kit.collar)),
-      loose(SleeveModelName(sleeve, look.gloveId != 0, false, kit.tight)),
+      loose(SleeveModelName(sleeve, look.gloveId != 0, look.captain, kit.tight)),
       common(SOCKS[look.socks & 3]),
       common(THIGHS[look.socks & 3]),
       common("eye_new"),

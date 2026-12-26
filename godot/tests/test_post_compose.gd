@@ -13,7 +13,9 @@ const TOLERANCE := 5e-4
 const ALPHA := 0.75             # exact in half precision; the pair must pass it through
 const RAMP_LOW := -0.25         # below 0 clips to 0
 const RAMP_HIGH := 1.75         # above 1 clips to 1
-const EV_CASES := [0.0, -1.0]   # exposure: 2^EV scales the scene before the pair (EV -1 halves it)
+# EV and compensation: 2^(EV + compensation) scales the scene before the pair. The last is the menus' rig: EV held at 0, the compensation does it all.
+const EXPOSURE_CASES := [Vector2(0.0, 0.0), Vector2(-1.0, 0.0), Vector2(-1.0, 0.33), Vector2(0.0, -7.1)]
+const PARAM_FLOATS := 10        # as in pes_post_effect.gd; [1] is the compensation
 const PUSH_FLOATS := 4          # slots (vec2) + ext (vec2) push block
 const HALF_BYTES := 2
 const CHANNELS := 4
@@ -36,8 +38,8 @@ func _initialize() -> void:
 	var shader := _compile(rd)
 	check(shader.is_valid(), "COMPOSE pass compiles")
 	if shader.is_valid():
-		for ev: float in EV_CASES:
-			_run_case(rd, shader, ev)
+		for exposure: Vector2 in EXPOSURE_CASES:
+			_run_case(rd, shader, exposure.x, exposure.y)
 	print("post compose: %d failure(s)" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -56,7 +58,7 @@ func _compile(rd: RenderingDevice) -> RID:
 
 ## One ramp row through the pass at a given EV; every channel follows its own affine ramp so a
 ## channel swap or a per-channel error shows up.
-func _run_case(rd: RenderingDevice, shader: RID, ev: float) -> void:
+func _run_case(rd: RenderingDevice, shader: RID, ev: float, compensation: float) -> void:
 	var input := PackedFloat32Array()
 	for i in WIDTH:
 		var s := RAMP_LOW + (RAMP_HIGH - RAMP_LOW) * float(i) / float(WIDTH - 1)
@@ -89,7 +91,15 @@ func _run_case(rd: RenderingDevice, shader: RID, ev: float) -> void:
 	ev_u.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
 	ev_u.binding = 1
 	ev_u.add_id(ev_buf)
-	var set := rd.uniform_set_create([image, ev_u], shader, 0)
+	var params := PackedFloat32Array()
+	params.resize(PARAM_FLOATS)
+	params[1] = compensation
+	var params_buf := rd.storage_buffer_create(PARAM_FLOATS * 4, params.to_byte_array())
+	var params_u := RDUniform.new()
+	params_u.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
+	params_u.binding = 2
+	params_u.add_id(params_buf)
+	var set := rd.uniform_set_create([image, ev_u, params_u], shader, 0)
 	var pipeline := rd.compute_pipeline_create(shader)
 
 	var list := rd.compute_list_begin()
@@ -108,7 +118,7 @@ func _run_case(rd: RenderingDevice, shader: RID, ev: float) -> void:
 	for i in WIDTH:
 		for c in 3:
 			var x := stored[i * CHANNELS + c]
-			var want := clampf(x * pow(2.0, ev), 0.0, 1.0)
+			var want := clampf(x * pow(2.0, ev + compensation), 0.0, 1.0)
 			var got := out.decode_half((i * CHANNELS + c) * HALF_BYTES)
 			var err := absf(got - want)
 			worst = maxf(worst, err)
@@ -120,8 +130,9 @@ func _run_case(rd: RenderingDevice, shader: RID, ev: float) -> void:
 		if absf(alpha - ALPHA) > TOLERANCE:
 			bad += 1
 	print("ev=%.1f: worst colour error %.6f, bad values %d" % [ev, worst, bad])
-	check(bad == 0, "compose at ev %.1f matches clamp(2^ev * in, 0, 1), alpha kept" % ev)
+	check(bad == 0, "compose at ev %.1f, compensation %.2f matches clamp(2^(ev + compensation) * in, 0, 1), alpha kept" % [ev, compensation])
 	rd.free_rid(set)
 	rd.free_rid(pipeline)
+	rd.free_rid(params_buf)
 	rd.free_rid(ev_buf)
 	rd.free_rid(color)

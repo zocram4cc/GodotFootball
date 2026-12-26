@@ -10,6 +10,7 @@ const MENU_BANKS: PackedStringArray = ["SE_System", "SE_Mode"]
 
 var _audio := PesAudio.new()
 var _music := preload("res://match/audio/pes_menu_music.gd").new()
+var highlights := preload("res://match/audio/pes_menu_music.gd").new()  # what plays under PES's highlights
 var _match: PesMatch
 var _log := false
 var _running := {}  # PES's handle -> its waves' players
@@ -22,6 +23,9 @@ func start(scene: Node) -> void:
 	scene.add_child(self)
 	add_child(_music)
 	_music.setup(_audio)
+	highlights.list = "Highlight"
+	add_child(highlights)
+	highlights.setup(_audio)
 
 ## One of the sounds of PES's menus.
 func menu_sound(cue: String) -> void:
@@ -46,6 +50,7 @@ func set_volume(categories: Array, level: float) -> void:
 			if players[i] != null:
 				players[i].volume_db = maxf(linear_to_db(volumes[i]), SILENT_DB)
 	_music.follow_volume()
+	highlights.follow_volume()
 
 ## The match's sounds stand still with it.
 func pause(on: bool) -> void:

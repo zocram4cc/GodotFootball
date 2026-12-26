@@ -8,7 +8,7 @@ namespace {
 
 // FixDemoMain: its FixDemoCutFile*, and the std::map of its parameters' object records (slot -> record).
 constexpr uint64_t kCutFile = 0x10, kRecords = 0xB48;
-constexpr uint64_t kEnvironments = 0xAF8, kShown = 0xB2;  // the std::map of its Env records; in a node: the record's u8 flags (MatchShown)
+constexpr uint64_t kEnvironments = 0xAF8, kShown = 0xB2;  // the std::map of its Env records; in a node: the record's packed flags
 constexpr uint64_t kObjects = 0x48;  // cut file: the std::map slot -> ObjectData*
 // In its std::map nodes.
 constexpr uint64_t kKey = 0x20, kValue = 0x28;
@@ -60,8 +60,11 @@ void ReadObjects(uint64_t player, pes::MatchFrame& frame) {
   const uint64_t records = player ? At<uint64_t>(player + kRecords) : 0;
   if (const uint64_t environments = player ? At<uint64_t>(player + kEnvironments) : 0) {
     const uint64_t first = At<uint64_t>(environments);  // the lowest: a cut's later ones change its lens, none the stadium
-    for (uint32_t flag = 0; first != environments && flag < pes::kShownFlags; ++flag)
-      if (!At<uint8_t>(first + kShown + flag)) out.hidden |= 1u << flag;
+    if (first != environments) {
+      uint8_t record[pes::kShownBytes];
+      std::memcpy(record, reinterpret_cast<const void*>(first + kShown), sizeof record);
+      out.hidden = pes::SceneHidden(record);
+    }
   }
   if (objects && records) Read(At<uint64_t>(objects + kNodeParent), records, frame);
 }

@@ -22,6 +22,10 @@ class PesStaff : public Node3D {
  public:
   // Builds them as children; false when the install has neither pack for the stadium. Meta "placed": how many.
   bool build(const Ref<PesLibrary>& library, int stadium_id);
+  // The fans' banners (the stadium's cheer packs) under it, lettered as PES composes them. `teams`: the two team numbers;
+  // `colours`: home first, home second, away first, away second; `slogans`: home, away.
+  void add_banners(const Ref<PesLibrary>& library, int stadium_id, const PackedInt32Array& teams, const PackedColorArray& colours,
+                   const PackedInt32Array& slogans);
   // Once a frame: `seconds` on the match's clock, the ball the cameramen turn after, and what the scene switches off
   // (PesMatch.scene_hidden).
   void update(double seconds, const Vector3& ball, int64_t hidden);
@@ -30,7 +34,8 @@ class PesStaff : public Node3D {
   static void _bind_methods();
 
  private:
-  void Add(const Ref<PesLibrary>& library, const std::string& pack_path);
+  // `flag`: the bit of `hidden` that switches them all off; kShownFlags: each by its own kind and side.
+  void Add(const Ref<PesLibrary>& library, const std::string& pack_path, uint32_t flag);
   struct Bone {
     int parent = -1;
     Vector3 anim;  // the clips' rest pose, model space
@@ -39,7 +44,6 @@ class PesStaff : public Node3D {
   struct Pose {
     Skeleton3D* skeleton = nullptr;
     int rig = 0, clip = 0;
-    double start = 0;  // the clip's frame at second 0
   };
   struct Man {
     Node3D* node = nullptr;
