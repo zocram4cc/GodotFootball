@@ -47,4 +47,6 @@ asked was compared as well.
 A whole match, 39,270 frames, is the same with PES's functions and with ours (defender_press, defender_tackle, keeper_rush and keeper_save together),
 byte by byte.
 
+In a whole match the first call differs in twelve bytes of `0x1436F3314` and `0x14350B358`: PES builds a table there on its first use, which whoever reads it next does as well.
+
 Evidence: [pes-re-goalkeeper](../../../docs/re/pes-re-goalkeeper.md), sections 11 and 12.

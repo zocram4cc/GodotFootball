@@ -251,10 +251,13 @@ std::string HoardingSet(const PesVfs& vfs, int stadiumId, int homeTeam) {
   return {};
 }
 
+std::string ConditionSuffix(bool night, int weather) { return std::string(night ? "n" : "d") + (weather == kWeatherRain ? "r" : "f"); }
+
 std::optional<std::vector<PlacedModel>> LoadStadiumScene(const PesVfs& vfs,
                                                          int stadiumId,
                                                          int weather,
-                                                         std::string* error, int homeTeam, bool night) {
+                                                         bool night,
+                                                         std::string* error, int homeTeam) {
   const std::string folder = StadiumFolder(stadiumId);
   const std::string bg = "Asset/model/bg/";
   std::vector<PlacedModel> models;
@@ -271,9 +274,12 @@ std::optional<std::vector<PlacedModel>> LoadStadiumScene(const PesVfs& vfs,
   if (!AddSource(vfs, sceneFpkd, &models, error)) return std::nullopt;
   // The rest are best-effort: a source PES did not ship for this stadium is
   // skipped, but a corrupt one is still an error.
-  // PES names the files of a match by its hour and weather (0x141ED2F60); snow has no overlay of its own and takes fine's.
-  const std::string overlay = std::string("_") + (night ? 'n' : 'd') + (weather == kWeatherRain ? 'r' : 'f');
-  if (!AddSource(vfs, bg + folder + "/#Win/" + folder + overlay + ".fpkd", &models, error)) return std::nullopt;
+  if (!AddSource(vfs, bg + folder + "/#Win/" + folder + "_" + ConditionSuffix(night, weather) + ".fpkd", &models, error))
+    return std::nullopt;  // what the time of day and the weather add: lit rooms and signs, glass
+  // The ring of electronic advertising and the lights that come with it. ponytail: PES has other packs for some competitions (adkindcondition: _cl, _el,
+  // _sc, _acl, _olc, _eu); every match here takes the one of a friendly.
+  if (!AddSource(vfs, bg + "common/ad/#Win/ad_" + folder + "_normal.fpkd", &models, error)) return std::nullopt;
+  if (!AddSource(vfs, bg + folder + "/tv/#Win/tv_" + folder + ".fpkd", &models, error)) return std::nullopt;  // the screens' pictures
   if (!AddSource(vfs, bg + folder + "/pitch/#Win/pitch_" + folder + ".fpkd", &models,
                  error))
     return std::nullopt;

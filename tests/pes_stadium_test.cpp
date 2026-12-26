@@ -88,7 +88,7 @@ TEST(StadiumInstall, AssemblesStadiumTwoWithPitchAndTwoGoals) {
   const pes::PesVfs* vfs = Vfs();
   if (!vfs) GTEST_SKIP() << "PES21_ROOT not set or mount failed";
   std::string err;
-  auto models = pes::LoadStadiumScene(*vfs, 2, pes::kWeatherFine, &err);
+  auto models = pes::LoadStadiumScene(*vfs, 2, pes::kWeatherFine, false, &err);
   ASSERT_TRUE(models.has_value()) << err;
   const auto& ms = *models;
 
@@ -166,22 +166,22 @@ TEST(StadiumInstall, WeatherOnlyLayersAreKeptOnlyInTheirWeather) {
   const std::string snowLayer = "center1_snow.fmdl";
   std::string err;
 
-  auto fine = pes::LoadStadiumScene(*vfs, 29, pes::kWeatherFine, &err);
+  auto fine = pes::LoadStadiumScene(*vfs, 29, pes::kWeatherFine, false, &err);
   ASSERT_TRUE(fine.has_value()) << err;
   EXPECT_FALSE(placed(*fine, rainDecal)) << "puddle decal placed in fine weather";
   EXPECT_FALSE(placed(*fine, snowLayer)) << "snow layer placed in fine weather";
 
-  auto rain = pes::LoadStadiumScene(*vfs, 29, pes::kWeatherRain, &err);
+  auto rain = pes::LoadStadiumScene(*vfs, 29, pes::kWeatherRain, false, &err);
   ASSERT_TRUE(rain.has_value()) << err;
   EXPECT_TRUE(placed(*rain, rainDecal)) << "puddle decal missing in rain";
   EXPECT_FALSE(placed(*rain, snowLayer)) << "snow layer placed in rain";
 
-  auto snow = pes::LoadStadiumScene(*vfs, 29, pes::kWeatherSnow, &err);
+  auto snow = pes::LoadStadiumScene(*vfs, 29, pes::kWeatherSnow, false, &err);
   ASSERT_TRUE(snow.has_value()) << err;
   EXPECT_TRUE(placed(*snow, snowLayer)) << "snow layer missing in snow";
   EXPECT_FALSE(placed(*snow, rainDecal)) << "puddle decal placed in snow";
 
-  auto night = pes::LoadStadiumScene(*vfs, 54, pes::kWeatherFine, &err, -1, true);
+  auto night = pes::LoadStadiumScene(*vfs, 54, pes::kWeatherFine, true, &err);
   ASSERT_TRUE(night.has_value()) << err;
   EXPECT_TRUE(placed(*night, "center1_nf.fmdl")) << "night's models missing by night";
   EXPECT_FALSE(placed(*night, "center1_df.fmdl")) << "the day's models placed by night";

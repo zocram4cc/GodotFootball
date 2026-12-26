@@ -1,5 +1,5 @@
 shader_type spatial;
-// Halo: PES's Primitive_Halo, a sheet of light in the air before a lamp, turned to the screen; with `upright` only about its own second axis.
+// Halo: PES's Primitive_Halo, a sheet of light that hangs in the air along a row of lamps; with `upright` it turns to the eye about its own second axis.
 render_mode unshaded, blend_add, cull_disabled, depth_test_disabled, depth_draw_never, fog_disabled;
 #include "res://effects/lamp_glow.gdshaderinc"
 
@@ -44,7 +44,7 @@ float seen_from(vec3 to_eye, vec3 second) {
 
 void vertex() {
 	vec3 back = INV_VIEW_MATRIX[2].xyz;
-	vec3 facing = upright ? normalize(dot(back, axes[0]) * axes[0] + dot(back, axes[2]) * axes[2]) : back;
+	vec3 facing = upright ? normalize(dot(back, axes[0]) * axes[0] + dot(back, axes[2]) * axes[2]) : axes[2];
 	vec3 first = turned(axes[0], axes[2], facing);
 	vec3 second = turned(axes[1], axes[2], facing);
 	vec2 corner = (VERTEX.xy * 2.0 - pivot.xy) * size.xy;

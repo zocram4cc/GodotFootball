@@ -159,3 +159,24 @@ void main() {
 	imageStore(color, px, vec4(display, src.a));
 }
 #endif
+
+#ifdef PASS_SCREEN
+// The finished picture, small, for the stadium's screens: the mean of 4 x 4 of the pixels each of its own covers, encoded for its 8 bits.
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(rgba16f, set = 0, binding = 0) uniform readonly image2D color;
+layout(rgba8, set = 0, binding = 1) uniform writeonly image2D screen;
+
+const int SAMPLES = 4;
+
+void main() {
+	ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+	if (any(greaterThanEqual(px, imageSize(screen)))) return;
+	vec2 covers = pc.slots;
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < SAMPLES * SAMPLES; ++i) {
+		vec2 at = (vec2(px) + (vec2(i % SAMPLES, i / SAMPLES) + 0.5) / float(SAMPLES)) * covers;
+		sum += imageLoad(color, ivec2(at)).rgb;
+	}
+	imageStore(screen, px, vec4(srgb_encode_piecewise(sum / float(SAMPLES * SAMPLES)), 1.0));
+}
+#endif

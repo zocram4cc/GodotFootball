@@ -11,6 +11,9 @@
 // Lays the state's memory, and the image, down at the addresses they had in the game.
 void LoadState(const std::string& dir, const char* image);
 
+// The state's ranges of memory in this process, each by its address and its bytes.
+std::vector<std::pair<uint64_t, uint64_t>> StateRanges();
+
 // What start.txt says beyond the words it sets at once.
 struct StartScript {
   struct Word { int frame; uint64_t va; uint32_t value; };  // set before that frame

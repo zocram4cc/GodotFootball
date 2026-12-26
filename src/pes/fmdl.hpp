@@ -36,7 +36,8 @@ struct FmdlMesh {
   static constexpr uint8_t BLEND_MODE = 0x0F;  // of a blended mesh: 0 over what lies behind; 1 added to it (INF: only glows, lamps and signs use it)
   static constexpr uint8_t CASTS_NO_SHADOW = 0x01;                                 // shadowFlags
   uint8_t alphaFlags = 0, shadowFlags = 0;  // the render state PES makes of the alpha flags: 0x141736D50
-  bool Adds() const { return (alphaFlags & BLENDED) && (alphaFlags & BLEND_MODE) == 1; }
+  static constexpr bool Adds(uint8_t flags) { return (flags & BLENDED) && (flags & BLEND_MODE) == 1; }
+  bool Adds() const { return Adds(alphaFlags); }
   std::vector<int> boneGroup;  // local joint index -> fmdl bone index
   std::vector<Vec3> pos, nrm;
   std::vector<Vec4> tan;
