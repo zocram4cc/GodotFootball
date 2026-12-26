@@ -1674,9 +1674,14 @@ static void ChooseTeams(uint64_t page) {
   }
   for (uint64_t half = 0; half < 2; ++half) CallPes(kDecide, {At<uint64_t>(page + kHalves + 8 * half), 1});
 }
+// The menu before the match, whose first item, where it opens, is the kick-off.
+static void KickOff(uint64_t page) {
+  constexpr uint64_t kOkPressed = 0x188;
+  CallPes(At<uint64_t>(At<uint64_t>(page) + kOkPressed), {page});
+}
 static void UseMenus() {
   static struct { const char* page; void (*use)(uint64_t); bool done; } ways[] = {
-      {"TopMenu/TopMenuNew", ChooseExhibition}, {"Exhibition/ExhibiSideSetting", ChooseSides}, {"Exhibition/ExhibiTeamSel", ChooseTeams}};
+      {"TopMenu/TopMenuNew", ChooseExhibition}, {"Exhibition/ExhibiSideSetting", ChooseSides}, {"Exhibition/ExhibiTeamSel", ChooseTeams}, {"Exhibition/ExhibiMatchMenu", KickOff}};
   for (auto& way : ways)
     if (const uint64_t page = way.done ? 0 : OpenPage(way.page)) {
       std::fprintf(stderr, "boot: frame %d: %s is open and used\n", g_frame_number, way.page);
