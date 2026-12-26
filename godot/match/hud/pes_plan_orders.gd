@@ -154,6 +154,19 @@ func joiner(side: int, which: int, at: int) -> void:
 	_order(side, "join %d %s" % [which + 1, "none" if at == NOBODY else "#%d" % at])
 
 ## what: "level", "preset" or "trap".
+## How many orders stand before the match; what lineup() goes back to.
+func given_before() -> int:
+	return _match.orders.size()
+
+## PES's Auto Lineup Select, before a match only: PES picks the men, their captain and takers.
+func lineup(side: int, option: int, from: int) -> void:
+	var made: Array = _match.lineup(side, option, from)
+	if made.is_empty():
+		push_error("the match program gives no plans")
+		return
+	for key: String in ["men", "captain", "takers", "joiners", "lineup"]:
+		sides[side][key] = made[side][key]
+
 func automatic(side: int, what: String, on: bool) -> void:
 	sides[side]["auto_" + what] = on
 	_order(side, "auto %s %s" % [what, "on" if on else "off"])

@@ -37,12 +37,33 @@ struct MatchEvent {
   char other[48] = {};          // who set the goal up or came on; empty for none
 };
 inline constexpr int kMatchEvents = 48;
+// A man's record of the match, as PES's "Individual Match Records" shows it: its rows in PES's order (0x1404DCA70), of which 11, 13 and 14 have
+// fields of their own.
+inline constexpr int kRecordRows = 19, kRecordMen = 17;  // PES lists at most so many of a side (0x1404EAD30)
+inline constexpr int kWins = 32;                         // PES keeps the places of a side's last ball wins, so many
+struct Place {
+  float along = 0, across = 0;  // 0 to 1: towards the other goal, and from the left
+};
+inline constexpr int kAreaCells = 140;                   // the play area: 14 rows from the other goal line to his own, 10 across
+struct ManRecord {
+  char name[64] = {};  // as PES shows it, with the colour a team gave it
+  uint16_t shirt = 0;
+  uint8_t position = 0, man_of_the_match = 0, keeper = 0, minutes = 0;
+  uint16_t value[kRecordRows] = {}, of[kRecordRows] = {};  // and the part in brackets, where PES has one
+  float rating = 0, dribbled_m = 0, speed_kmh = 0;
+  uint8_t area[kAreaCells] = {};  // 0 to 4: PES's five greens
+};
 struct MatchReport {
   uint8_t possession[2] = {};  // percent
   uint8_t shoot_out = 0, shoot_out_goals[2] = {};
   uint8_t events = 0;
   uint16_t count[2][int(Count::kAll)] = {};
   MatchEvent event[kMatchEvents];  // as they came
+  uint8_t men[2] = {};             // of `man`, in PES's order: those who began by position, then those who came on
+  ManRecord man[2][kRecordMen];
+  uint8_t attack[2][3] = {};       // where a side attacked, percent: left, centre, right (0x1408C8980)
+  uint8_t wins[2] = {};            // of `won`
+  Place won[2][kWins] = {};        // where a side won the ball
 };
 
 inline constexpr int kPrintNameBytes = 64;   // PES keeps 61
@@ -202,6 +223,7 @@ struct MatchCoach {
   uint8_t auto_changes = 0;                                                         // substitutions by the computer, 0 (off) to 3
   uint8_t auto_level = 0, auto_preset = 0, auto_trap = 0;                           // attack level, preset tactics, offside trap by the computer
   uint8_t pad_preset = 0;                                                           // PES's "Switch Preset Tactics"
+  uint8_t lineup = 0;  // before a match, PES's "Auto Lineup Select": 0 unedited, 1 by ability, 2 no preference, 3 by form
   uint8_t changes_allowed = 0, changes_used = 0;
 };
 

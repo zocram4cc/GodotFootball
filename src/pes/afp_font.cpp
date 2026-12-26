@@ -53,7 +53,8 @@ std::optional<Glyph> Font::Find(uint32_t utf8) const {
 
 std::vector<Run> Runs(const std::string& text) {
   constexpr char kTag[] = "\x11" "c";
-  constexpr size_t kTagStart = 2, kDigits = 8;
+  constexpr char kWidthTag[] = "\x11" "w";  // and two digits, before "Play Area" (0xA0036): PES shows no letters of it; what it does is not known
+  constexpr size_t kTagStart = 2, kDigits = 8, kWidthDigits = 2;
   constexpr float kFull = 255;
   std::vector<Run> runs(1);
   for (size_t i = 0; i < text.size();) {
@@ -64,6 +65,8 @@ std::vector<Run> Runs(const std::string& text) {
       if (!runs.back().text.empty()) runs.emplace_back();
       runs.back().colour = Colour{part(24), part(16), part(8), part(0)};
       i += kTagStart + kDigits;
+    } else if (text.compare(i, kTagStart, kWidthTag) == 0) {
+      i += kTagStart + kWidthDigits;
     } else {
       runs.back().text += text[i++];
     }
