@@ -1,13 +1,14 @@
 // Windows' files and folders for PES's own start. PES reads the user's own EDIT and SYSTEM where they are, or in the folder PES_SAVES names; the rest is in
 // this process's memory alone, and so is what PES writes, those two included. PES's own archives do not come through here (pes_match_files.cpp).
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <cwctype>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <map>
 #include <string>
 #include <vector>
@@ -22,10 +23,31 @@ constexpr uint32_t kNoAttributes = ~uint32_t{0}, kFolder = 0x10, kArchive = 0x20
 constexpr uint32_t kNotFound = 2, kNoPath = 3, kNoMoreFiles = 18, kExists = 183;  // GetLastError's
 constexpr uint64_t kFifthArgument = 0x28;  // [rsp + 0x28] at a function's entry
 
+// A file's bytes: this process's own, or a real file's until PES writes. A real one is mapped privately: nothing PES does to it reaches the disk.
 struct Entry {
   bool folder = false;
-  std::vector<uint8_t> bytes;
-  std::filesystem::path real;  // where its bytes come from when it is first opened; empty: it has them
+  std::filesystem::path real;  // empty: `own` has the bytes
+  std::vector<uint8_t> own;
+  uint8_t* mapped = nullptr;
+  uint64_t mapped_bytes = 0;
+
+  uint64_t Size() const { return real.empty() ? own.size() : std::filesystem::file_size(real); }
+  uint8_t* Bytes() {
+    if (real.empty() || mapped || Size() == 0) return real.empty() ? own.data() : mapped;
+    const int file = open(real.c_str(), O_RDONLY);
+    void* const at = file < 0 ? MAP_FAILED : mmap(nullptr, Size(), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_NORESERVE, file, 0);
+    if (file >= 0) close(file);
+    if (at == MAP_FAILED) Die("a file of the user cannot be read");
+    mapped_bytes = Size();
+    return mapped = static_cast<uint8_t*>(at);
+  }
+  std::vector<uint8_t>& Own() {  // to write
+    if (!real.empty()) {
+      if (Bytes()) own.assign(mapped, mapped + mapped_bytes);
+      real.clear();  // a view PES still has open stays valid
+    }
+    return own;
+  }
 };
 struct Open { std::u16string path; uint64_t at = 0; };
 struct Search { std::vector<std::u16string> names; std::u16string folder; size_t next = 0; };
@@ -153,11 +175,7 @@ void OpenFile(PesState& s) {
   if (!here && (how == kOpenExisting || how == kTruncate)) return Answer(s, kNoHandle, kNotFound);
   if (!here && !IsFolder(FolderOf(path))) return Answer(s, kNoHandle, kNoPath);
   Entry& entry = g_entries[path];
-  if (!entry.real.empty()) {
-    std::ifstream real(entry.real, std::ios::binary);
-    entry.bytes.assign(std::istreambuf_iterator<char>(real), {}), entry.real.clear();
-  }
-  if (how == kCreateAlways || how == kTruncate) entry.bytes.clear();
+  if (how == kCreateAlways || how == kTruncate) entry.real.clear(), entry.own.clear();
   g_open[g_next_handle] = {path}, Answer(s, g_next_handle++, here ? kExists : 0);
 }
 Entry* Of(uint64_t handle) {
@@ -166,11 +184,12 @@ Entry* Of(uint64_t handle) {
 }
 // ReadFile and WriteFile(handle, memory, bytes, how many it became, overlapped)
 void Read(PesState& s) {
-  const Entry* entry = Of(s.gpr[RCX]);
+  Entry* entry = Of(s.gpr[RCX]);
   if (!entry) return Answer(s, 0, kNotFound);
   uint64_t& at = g_open[s.gpr[RCX]].at;
-  const auto bytes = uint32_t(std::min<uint64_t>(uint32_t(s.gpr[R8]), entry->bytes.size() - std::min<uint64_t>(at, entry->bytes.size())));
-  std::memcpy(reinterpret_cast<void*>(s.gpr[RDX]), entry->bytes.data() + at, bytes), at += bytes;
+  const uint64_t size = entry->Size();
+  const auto bytes = uint32_t(std::min<uint64_t>(uint32_t(s.gpr[R8]), size - std::min(at, size)));
+  if (bytes) std::memcpy(reinterpret_cast<void*>(s.gpr[RDX]), entry->Bytes() + at, bytes), at += bytes;
   if (s.gpr[R9]) Store(s.gpr[R9], bytes);
   Answer(s, 1);
 }
@@ -179,31 +198,52 @@ void Write(PesState& s) {
   if (!entry) return Answer(s, 0, kNotFound);
   uint64_t& at = g_open[s.gpr[RCX]].at;
   const auto bytes = uint32_t(s.gpr[R8]);
-  if (entry->bytes.size() < at + bytes) entry->bytes.resize(at + bytes);
-  std::memcpy(entry->bytes.data() + at, reinterpret_cast<const void*>(s.gpr[RDX]), bytes), at += bytes;
+  auto& own = entry->Own();
+  if (own.size() < at + bytes) own.resize(at + bytes);
+  std::memcpy(own.data() + at, reinterpret_cast<const void*>(s.gpr[RDX]), bytes), at += bytes;
   if (s.gpr[R9]) Store(s.gpr[R9], bytes);
   Answer(s, 1);
 }
 void SizeEx(PesState& s) {
   const Entry* entry = Of(s.gpr[RCX]);
   if (!entry) return Answer(s, 0, kNotFound);
-  Store(s.gpr[RDX], uint64_t(entry->bytes.size())), Answer(s, 1);
+  Store(s.gpr[RDX], entry->Size()), Answer(s, 1);
 }
 void Size(PesState& s) {
   const Entry* entry = Of(s.gpr[RCX]);
   if (!entry) return Answer(s, kNoAttributes, kNotFound);
-  if (s.gpr[RDX]) Store(s.gpr[RDX], uint32_t{0});
-  Answer(s, entry->bytes.size());
+  if (s.gpr[RDX]) Store(s.gpr[RDX], uint32_t(entry->Size() >> 32));
+  Answer(s, uint32_t(entry->Size()));
 }
 // SetFilePointer(handle, way, the way's upper half, from: 0 the beginning, 1 here, 2 the end)
 void Move(PesState& s) {
   const Entry* entry = Of(s.gpr[RCX]);
   if (!entry) return Answer(s, kNoAttributes, kNotFound);
   uint64_t& at = g_open[s.gpr[RCX]].at;
-  at = uint64_t(int64_t(s.gpr[R9] == 0 ? 0 : s.gpr[R9] == 1 ? at : entry->bytes.size()) + int32_t(s.gpr[RDX]));
+  at = uint64_t(int64_t(s.gpr[R9] == 0 ? 0 : s.gpr[R9] == 1 ? at : entry->Size()) + int32_t(s.gpr[RDX]));
   Answer(s, uint32_t(at));
 }
-void Close(PesState& s) { g_open.erase(s.gpr[RCX]), Answer(s, 1); }
+// CreateFileMappingW(file, security, protection, size's upper half, lower half, name), MapViewOfFile(mapping, access, offset's upper half, lower half, bytes),
+// UnmapViewOfFile(memory): the memory is the file's own bytes, which nothing moves while a view is open: PES maps what it reads and writes what it makes anew.
+std::map<uint64_t, std::u16string> g_mappings;
+void MapFile(PesState& s) {
+  const auto open = g_open.find(s.gpr[RCX]);
+  if (open == g_open.end()) return Answer(s, 0, kNotFound);
+  constexpr uint64_t kLowerHalf = kFifthArgument;
+  const uint64_t bytes = s.gpr[R9] << 32 | At<uint32_t>(s.gpr[RSP] + kLowerHalf);
+  Entry& entry = g_entries[open->second.path];
+  if (entry.Size() < bytes) entry.Own().resize(bytes);
+  g_mappings[g_next_handle] = open->second.path, Answer(s, g_next_handle++);
+}
+void View(PesState& s) {
+  const auto mapping = g_mappings.find(s.gpr[RCX]);
+  if (mapping == g_mappings.end()) return Answer(s, 0, kNotFound);
+  Answer(s, reinterpret_cast<uint64_t>(g_entries[mapping->second].Bytes()) + (uint64_t(uint32_t(s.gpr[R8])) << 32 | uint32_t(s.gpr[R9])));
+}
+void Unview(PesState& s) { Answer(s, 1); }
+void Close(PesState& s) {
+  g_mappings.erase(s.gpr[RCX]), g_open.erase(s.gpr[RCX]), Answer(s, 1);
+}
 template <auto kPath>
 void Delete(PesState& s) { g_entries.erase(kPath(s.gpr[RCX])) ? Answer(s, 1) : Answer(s, 0, kNotFound); }
 template <auto kPath>
@@ -224,7 +264,7 @@ bool Tell(Search& search, uint64_t data) {
   const std::u16string& name = search.names[search.next++];
   const Entry& entry = g_entries[search.folder + u'\\' + name];
   std::memset(reinterpret_cast<void*>(data), 0, kBytes);
-  Store(data, entry.folder ? kFolder : kArchive), Store(data + kSizeLow, uint32_t(entry.real.empty() ? entry.bytes.size() : std::filesystem::file_size(entry.real)));
+  Store(data, entry.folder ? kFolder : kArchive), Store(data + kSizeLow, uint32_t(entry.folder ? 0 : entry.Size()));
   std::memcpy(reinterpret_cast<void*>(data + kName), name.data(), name.size() * sizeof(char16_t));
   return true;
 }
@@ -291,7 +331,8 @@ constexpr struct { std::string_view name; void (*model)(PesState&); } kModels[] 
     {"kernel32.dll!GetFileAttributesW", Attributes<Wide>}, {"kernel32.dll!GetFileAttributesA", Attributes<Narrow>},
     {"kernel32.dll!SetFileAttributesW", SetAttributes}, {"kernel32.dll!CreateFileW", OpenFile<Wide>}, {"kernel32.dll!CreateFileA", OpenFile<Narrow>},
     {"kernel32.dll!ReadFile", Read}, {"kernel32.dll!WriteFile", Write}, {"kernel32.dll!GetFileSizeEx", SizeEx}, {"kernel32.dll!GetFileSize", Size},
-    {"kernel32.dll!SetFilePointer", Move}, {"kernel32.dll!CloseHandle", Close}, {"kernel32.dll!DeleteFileW", Delete<Wide>},
+    {"kernel32.dll!SetFilePointer", Move}, {"kernel32.dll!CloseHandle", Close}, {"kernel32.dll!CreateFileMappingW", MapFile},
+    {"kernel32.dll!MapViewOfFile", View}, {"kernel32.dll!UnmapViewOfFile", Unview}, {"kernel32.dll!DeleteFileW", Delete<Wide>},
     {"kernel32.dll!DeleteFileA", Delete<Narrow>}, {"kernel32.dll!MoveFileW", Rename<Wide>}, {"kernel32.dll!MoveFileA", Rename<Narrow>},
     {"kernel32.dll!MoveFileExW", Rename<Wide>}, {"kernel32.dll!FindFirstFileW", FindFirst}, {"kernel32.dll!FindNextFileW", FindNext},
     {"kernel32.dll!FindClose", FindClose}, {"kernel32.dll!GetLastError", LastError}, {"kernel32.dll!GetDiskFreeSpaceW", FreeSpace},
