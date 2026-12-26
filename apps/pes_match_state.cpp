@@ -157,6 +157,12 @@ void LoadState(const std::string& dir, const char* image) {
   LoadSavedParts(dir);
 }
 
+std::vector<std::pair<uint64_t, uint64_t>> StateRanges() {
+  std::vector<std::pair<uint64_t, uint64_t>> ranges;
+  for (const Range& r : g_ranges) ranges.emplace_back(r.va, r.size);
+  return ranges;
+}
+
 StartScript ReadStartScript(const std::string& dir, std::optional<uint64_t>& seed) {
   FILE* start = std::fopen((dir + "/start.txt").c_str(), "r");
   if (!start) Die("the state has no start.txt");
