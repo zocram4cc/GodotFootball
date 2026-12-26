@@ -188,6 +188,10 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_15B575DD0(PesState&);
 [[gnu::weak]] void pes_fn_141F0B630(PesState&);
 [[gnu::weak]] void pes_fn_15B582E70(PesState&);
+[[gnu::weak]] void pes_fn_141EED870(PesState&);
+[[gnu::weak]] void pes_fn_15B56DBC0(PesState&);
+[[gnu::weak]] void pes_fn_141EED800(PesState&);
+[[gnu::weak]] void pes_fn_15B56CD70(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -975,6 +979,20 @@ void OtherLoadingGoes(PesState& s) {
   s.gpr[RAX] = 1;
 }
 
+// Deletes the object the edit manager holds at `kPlace`, when it does: the counterpart of 0x141EEBC90 (ExportTeamData) and 0x141EEBC30 (ExportCompeData).
+template <uint64_t kPlace>
+void DeleteHeld(PesState& s) {
+  constexpr uint64_t kScopeBegins = 0x1403FB730, kScopeEnds = 0x1403FB710, kDeleteItself = 1;
+  static const uint32_t kind = 0x23;  // of the memory, as everywhere in the edit manager
+  static uint64_t scope[2];
+  const uint64_t manager = s.gpr[RCX], held = At<uint64_t>(manager + kPlace);
+  if (!held) return;
+  CallBack(s, kScopeBegins, reinterpret_cast<uint64_t>(scope), reinterpret_cast<uint64_t>(&kind));
+  CallBack(s, At<uint64_t>(At<uint64_t>(held)), held, kDeleteItself);
+  CallBack(s, kScopeEnds, reinterpret_cast<uint64_t>(scope), 0);
+  Store(manager + kPlace, uint64_t{0});
+}
+
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
 void AvsGivesUp(PesState& s) {
   std::fprintf(stderr, "boot: AVS gives up: %s: %s (%#llx, %#llx) at %#llx\n", reinterpret_cast<const char*>(s.gpr[RCX]), reinterpret_cast<const char*>(s.gpr[RDX]),
@@ -1411,6 +1429,10 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x15B575DD0, pes_fn_15B575DD0, EditLoadingGoes},
     {0x141F0B630, pes_fn_141F0B630, OtherLoadingGoes},
     {0x15B582E70, pes_fn_15B582E70, OtherLoadingGoes},
+    {0x141EED870, pes_fn_141EED870, DeleteHeld<0x208>},
+    {0x15B56DBC0, pes_fn_15B56DBC0, DeleteHeld<0x208>},
+    {0x141EED800, pes_fn_141EED800, DeleteHeld<0x230>},
+    {0x15B56CD70, pes_fn_15B56CD70, DeleteHeld<0x230>},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
