@@ -193,6 +193,7 @@ struct MatchCoach {
   uint8_t auto_changes = 0;                                                         // substitutions by the computer, 0 (off) to 3
   uint8_t auto_level = 0, auto_preset = 0, auto_trap = 0;                           // attack level, preset tactics, offside trap by the computer
   uint8_t pad_preset = 0;                                                           // PES's "Switch Preset Tactics"
+  uint8_t lineup = 0;  // before a match, PES's "Auto Lineup Select": 0 unedited, 1 by ability, 2 no preference, 3 by form
   uint8_t changes_allowed = 0, changes_used = 0;
 };
 

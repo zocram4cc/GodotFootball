@@ -221,13 +221,25 @@ func _add_menu() -> int:
 # The game plan before the match: PES's own of these teams, or what was made of it a moment ago.
 func _offer_plan() -> void:
 	var teams := _menu.teams() as Array[int]
-	if _offer == null or _offer.teams != teams:
-		var sides := PesMatch.plans(_program(), [args["pes-state"], _image(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1])])
+	var rolled: int = randi() if _offer == null or _offer.teams != teams else _offer.condition_seed
+	var run: PackedStringArray = PackedStringArray([args["pes-state"], _image(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1]),
+			"--condition-seed", str(rolled)]) + _menu.conditions()
+	if _offer == null or _offer.teams != teams or _offer.run != run:
+		var plans := func(orders: Array[String]) -> Array:
+			var words := run.duplicate()
+			for order: String in orders:
+				words.append_array(["--order", order])
+			return PesMatch.plans(_program(), words)
+		var orders: Array[String] = _offer.orders if _offer and _offer.teams == teams else ([] as Array[String])
+		var sides: Array = plans.call(orders)
 		if sides.is_empty():
 			push_error("the match program gives no plans")
 			_menu.come_back()
 			return
-		_offer = PlanOffer.new(teams.duplicate(), sides, _menu.kit_colours())
+		_offer = PlanOffer.new(teams.duplicate(), sides, _menu.kit_colours(), plans)
+		_offer.orders = orders
+		_offer.run = run
+		_offer.condition_seed = rolled
 	_plan.look_at(_offer, func(side: int) -> int: return teams[side], func(side: int) -> String: return _menu.team_name(teams[side]))
 	_plan.open(0)
 
@@ -246,12 +258,15 @@ func _take_order(order: String) -> void:
 	args["away"] = words[2]
 	for i in range(3, words.size() - 1, 2):
 		args[words[i]] = words[i + 1]
+	args.erase("condition-seed")
+	if _offer and _offer.teams == ([int(words[1]), int(words[2])] as Array[int]):
+		args["condition-seed"] = str(_offer.condition_seed)  # the men as the game plan showed them
 
 func _play_next(order: String) -> void:
 	_report.emblem = _menu.competition_emblem() if _menu else ""
 	_take_order(order)
 	pes_match.order("breaks wait")
-	pes_match.order(order)
+	pes_match.order(order + (" condition-seed %s" % args["condition-seed"] if args.has("condition-seed") else ""))
 	_give_planned_orders()
 	_loading = true
 	_old_gone = false
@@ -394,7 +409,8 @@ func _add_weather() -> void:
 
 # What the scene hands on to the match program as it stands.
 const MATCH_OPTIONS: PackedStringArray = ["home", "away", "seed", "minutes", "extra-time", "shoot-out", "stadium", "ball", "night", "weather", "season",
-		"grass", "pitch", "level", "injuries", "substitutions", "extra-substitutions", "home-condition", "away-condition", "home-kit", "away-kit"]
+		"grass", "pitch", "level", "injuries", "substitutions", "extra-substitutions", "home-condition", "away-condition", "home-kit", "away-kit",
+		"condition-seed"]
 
 func _start_match() -> bool:
 	var options := PackedStringArray()

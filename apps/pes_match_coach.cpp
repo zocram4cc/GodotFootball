@@ -66,6 +66,7 @@ constexpr uint64_t kTeamsTactics = 0x35960 + 0x138 + 0x460, kTeamsTacticsStride 
 constexpr uint64_t kTeamsPlans = 0x35960 + 0xE58, kTeamsPlansStride = 0x258, kTeamsPlanSide = 0x3C;  // its own game plan as the match begins with it
 constexpr uint64_t kTeamsShirts = 0x35960 + 0x138 + 0x29A, kTeamsChanges = 0x35960 + 0x31;           // u16 a man; how many changes a side has
 constexpr uint64_t kShownId = 0x30;
+constexpr uint64_t kShownCondition = 0x144;  // bits 24 to 26, as 0x141526F70 rolls them: 0 the arrow down, 4 up (seen against the match's squad)
 constexpr uint64_t kCopyData = 0x10, kSquadHead = 8, kTeamHead = 4;
 // registry::TeamAIInfo: how many changes the side has left, and the ones waiting for the next stoppage, at most six (0x140A3EFA0).
 constexpr uint64_t kTeams = 0x1928, kChangesLeft = 0x8D, kChanges = 0x90, kChangeStride = 0x0C, kChangeOff = 4, kChangeOn = 8;
@@ -191,6 +192,37 @@ struct Squad {
   uint16_t shirt[kSquadMost] = {};
 };
 std::optional<std::array<Squad, 2>> g_brought;  // set while orders go into the teams' data
+uint32_t g_chosen_before[2];                    // the preset tactics the orders before the match chose
+
+// PES's "Auto Lineup Select" of the support settings before a match (0x1409072E0): 0x1408FC3C0 picks the men by place and their duties in the
+// menu's record. Before a match there is none: one of ours, made by PES's constructor, filled as the match's owner fills it (0x141FCE150).
+constexpr uint64_t kMakePlanRecord = 0x1408E09B0, kAutoLineup = 0x1408FC3C0, kTeamOfSide = 0x1414C10B0, kMatchTeams = 0x35960;
+constexpr uint64_t kRecordBytes = 0x1110, kRecordMode = 0x08, kRecordTeams = 0x1108;
+constexpr uint64_t kPlanBytes = 0x21C;  // of a side in a team's own plan; the record's side is longer
+constexpr uint64_t kPlanLineup = 0x21B;  // the method that was taken: 0 none, else 0x142621590's
+constexpr uint32_t kExhibition = 1;
+// The option of PES's list (0x142619DB8: Unedited, By Ability, No Preference, By Form) that a method stands for (0x1408FC2D0).
+uint8_t LineupOption(uint8_t method) { return method >= 2 && method <= 4 ? uint8_t(method - 1) : 0; }
+
+void AutoLineup(const PlanView& plan, int team, uint32_t option) {
+  alignas(16) static uint8_t record[kRecordBytes];
+  const uint64_t at = reinterpret_cast<uint64_t>(record), before = At<uint64_t>(kPlanSlot);
+  const uint64_t data = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams);
+  CallPes(kMakePlanRecord, {at});
+  Store(kPlanSlot, at);
+  Store(at + kRecordMode, kExhibition);
+  for (int side = 0; side < 2; ++side) {
+    int which = side;
+    const uint64_t of = CallPes(kTeamOfSide, {data + kMatchTeams, reinterpret_cast<uint64_t>(&which)});
+    Store(at + kRecordTeams + 4 * uint64_t(side), At<uint32_t>(of));
+  }
+  const uint64_t side = at + kPlanSides + kPlanSideStride * uint64_t(team), chosen = plan.chosen[team];
+  std::memcpy(Bytes(side), plan.side[team], kPlanBytes);
+  Store(at + kPlanChosen + kPlanChosenStride * uint64_t(team), uint32_t(chosen));
+  CallPes(kAutoLineup, {uint64_t(team), side + kPlaces, side + kPresets + kPresetStride * chosen, chosen, option, 0, 0});
+  std::memcpy(plan.side[team], Bytes(side), kPlanBytes);
+  Store(kPlanSlot, before);
+}
 
 Squad SquadOf(int team) {
   if (g_brought) return (*g_brought)[size_t(team)];
@@ -835,7 +867,7 @@ void ReadPlanPreset(uint64_t preset, const uint8_t (&place_of)[2][kSquadMost], i
   }
 }
 
-void ReadPlanMen(uint64_t data, int side, const uint8_t* men, pes::MatchCoach& board, uint8_t (&place_of)[kSquadMost]) {
+void ReadPlanMen(uint64_t data, int side, const uint8_t* men, bool conditions_rolled, pes::MatchCoach& board, uint8_t (&place_of)[kSquadMost]) {
   std::fill(std::begin(place_of), std::end(place_of), pes::kNobody);
   constexpr uint8_t kFresh = 100;
   for (uint64_t place = 0; place < pes::kSquadMen && men[place] < kSquadMost; ++place) {
@@ -849,6 +881,8 @@ void ReadPlanMen(uint64_t data, int side, const uint8_t* men, pes::MatchCoach& b
     man.shirt = At<uint16_t>(data + kTeamsShirts + kTeamsTacticsStride * uint64_t(side) + 2 * uint64_t(number));
     SetGifts(GiftsOf(side, number, id, he), man);
     std::strncpy(man.name, Text(he + kShownName), sizeof man.name - 1);
+    if (const uint32_t condition = At<uint32_t>(he + kShownCondition) >> 24 & 7; conditions_rolled && condition <= kWorstCondition)
+      man.condition = uint8_t(condition);
   }
 }
 
@@ -859,16 +893,21 @@ void OrdersIntoTheTeams() {
   const uint64_t data = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams);
   PlanView plan = {};
   g_brought.emplace();
-  for (int side = 0; side < 2; ++side) {
-    plan.side[side] = Bytes(data + kTeamsPlans + kTeamsPlansStride * uint64_t(side) + kTeamsPlanSide);
+  // Who stands where, for the orders that name a man.
+  const auto bring = [&](int side) {
     Squad& squad = (*g_brought)[size_t(side)];
-    for (; squad.men < pes::kSquadMen; ++squad.men) {
+    for (squad.men = 0; squad.men < pes::kSquadMen; ++squad.men) {
       const uint8_t number = plan.side[side][kPlaces + squad.men];
       if (number >= kSquadMost || !At<uint32_t>(ShownMan(side, number) + kShownId)) break;
       squad.number[squad.men] = number;
       squad.shirt[squad.men] = At<uint16_t>(data + kTeamsShirts + kTeamsTacticsStride * uint64_t(side) + 2 * uint64_t(number));
     }
+  };
+  for (int side = 0; side < 2; ++side) {
+    plan.side[side] = Bytes(data + kTeamsPlans + kTeamsPlansStride * uint64_t(side) + kTeamsPlanSide);
+    bring(side);
   }
+  g_chosen_before[0] = g_chosen_before[1] = 0;
   for (const std::string& line : std::exchange(g_before_the_match, {})) {
     std::istringstream words(line);
     Target target;
@@ -876,8 +915,14 @@ void OrdersIntoTheTeams() {
     int preset = 0;
     ReadHead(words, target, is);
     if (ByPad(is)) {  // for the match itself; but what follows a preset's choice is meant for that preset
-      if (is == "plan" && (preset = NumberIn(words, 1, kPlans)) > 0) plan.chosen[target.team] = uint32_t(preset - 1);
+      if (is == "plan" && (preset = NumberIn(words, 1, kPlans)) > 0) g_chosen_before[target.team] = plan.chosen[target.team] = uint32_t(preset - 1);
       g_before_the_match.push_back(line);
+      continue;
+    }
+    if (is == "lineup") {
+      const int option = NumberIn(words, 1, 3);
+      if (option > 0) AutoLineup(plan, target.team, uint32_t(option)), bring(target.team);
+      else std::fprintf(stderr, "pes_match: the teams' plans do not take: %s\n", line.c_str());
       continue;
     }
     const auto swap = [&] {
@@ -890,11 +935,11 @@ void OrdersIntoTheTeams() {
   g_brought.reset();
 }
 
-void ReadPlansBeforeTheMatch(pes::MatchCoach (&out)[2]) {
+void ReadPlansBeforeTheMatch(pes::MatchCoach (&out)[2], bool conditions_rolled) {
   const uint64_t data = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams);
   uint8_t place_of[2][kSquadMost];
   const auto plan = [&](int side) { return data + kTeamsPlans + kTeamsPlansStride * uint64_t(side) + kTeamsPlanSide; };
-  for (int side = 0; side < 2; ++side) out[side] = {}, ReadPlanMen(data, side, Bytes(plan(side) + kPlaces), out[side], place_of[side]);
+  for (int side = 0; side < 2; ++side) out[side] = {}, ReadPlanMen(data, side, Bytes(plan(side) + kPlaces), conditions_rolled, out[side], place_of[side]);
   for (int side = 0; side < 2; ++side) {
     pes::MatchCoach& board = out[side];
     const auto place = [&](uint64_t at) {
@@ -902,6 +947,7 @@ void ReadPlansBeforeTheMatch(pes::MatchCoach (&out)[2]) {
       return number < kSquadMost ? place_of[side][number] : pes::kNobody;
     };
     for (uint64_t which = 0; which < pes::kPlanPresets; ++which) ReadPlanPreset(plan(side) + kPresets + kPresetStride * which, place_of, side, board.preset[which]);
+    board.plan = uint8_t(g_chosen_before[side]);
     const pes::CoachPreset& used = board.preset[board.plan];
     std::memcpy(board.slider, used.slider, sizeof board.slider), std::memcpy(board.style, used.style, sizeof board.style);
     std::memcpy(board.instruction, used.instruction, sizeof board.instruction), std::memcpy(board.instruction_on, used.instruction_on, sizeof board.instruction_on);
@@ -912,6 +958,7 @@ void ReadPlansBeforeTheMatch(pes::MatchCoach (&out)[2]) {
     board.auto_changes = uint8_t(g_computer_changes[side]), board.auto_level = Bytes(plan(side) + kPlanAutoLevel)[0];
     board.auto_preset = Bytes(plan(side) + kPlanAutoPreset)[0], board.auto_trap = Bytes(plan(side) + kPlanAutoTrap)[0];
     board.pad_preset = Bytes(plan(side) + kPlanPadPreset)[0];
+    board.lineup = LineupOption(Bytes(plan(side) + kPlanLineup)[0]);
     board.changes_allowed = board.changes_left = At<uint8_t>(data + kTeamsChanges);
     ReadFormations(data + kTeamsTactics + kTeamsTacticsStride * uint64_t(side), board.standard);
   }
@@ -940,6 +987,7 @@ void ReadCoachBoard(pes::MatchCoach (&out)[2]) {
 uint32_t ComputerChanges(int side) { return g_computer_changes[side]; }
 void SetComputerChanges(int side, uint32_t when) { g_computer_changes[side] = std::min(when, kChangesMost); }
 
+void OrderBeforeTheMatch(const std::string& line) { g_before_the_match.push_back(line); }
 bool AskedContinue() { return std::exchange(g_continue, false); }
 bool BreaksWait() { return g_breaks_wait; }
 bool AskedSkip() { return std::exchange(g_skip, false); }
