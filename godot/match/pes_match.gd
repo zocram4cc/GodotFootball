@@ -468,6 +468,8 @@ func _add_staff() -> void:
 		_staff = null
 		return
 	print("staff: %d placed" % _staff.get_meta("placed"))
+	_staff.add_banners(library, _stadium_id(), pes_match.banner_teams(), pes_match.banner_colours(), pes_match.banner_slogans())
+	print("banners: %d walls" % _staff.get_meta("banners", 0))
 	add_child(_staff)
 
 # PES's crowd on the stadium's seats; its colours are the two kits', and PES's goal gets both sides reacting.

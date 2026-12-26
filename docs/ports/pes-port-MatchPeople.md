@@ -40,3 +40,48 @@ whose stored name has 2 bytes has an empty one live (OPEN).
    Whistle, cards, notes and pen wait for the same events.
 3. The captain's armband (unit `+0xD4`) and the accessory slots (inner top, high neck, tape).
 4. In the capture the hand of the drawn body is up to 7 cm from the animation's joint. Not explained.
+
+## 4. The fans' banners (C unless said)
+
+`src/pes/banner.cpp`, `PesStaff::add_banners`. Compared with PES's frame of the same moment (capture `54nf_play`): every banner along
+the far side hangs where PES's does with the same words, colours and crests. Ours are a little paler than PES's, as is the whole
+upper wall behind them (the stadium's picture, not the banners').
+
+**What hangs.** `stNNN/cheer/#Win/cheer_stNNN_h_a1.fpk`, one `StadiumModel` a side and tier, is what PES had loaded in every capture
+read (its path stands in the match's stadium descriptor). `_h_a2` is the same walls with the left half taken by the away team; what
+picks it is OPEN. The meshes' materials `banner_shader` and `banner_shader2` name placeholder pictures (`banner_dumy_bsm`,
+`banner2_dumy_bsm`); PES puts its composed atlas in their place.
+
+**Composed by** 0x1419E95A0, one object a picture (ctor 0x1419E8E00, parameters from the stadium's set-up message, 0x1419AF7C0):
+pictures of `common/cheer/sourceimages/` drawn by their alpha into a canvas cleared to white, home into the upper half, away into the
+lower.
+
+- **Colours:** the two of the team record (`+0x444`, r g b twice), each channel `round(c * 0.7451) + 40` (0x1419C1140). Read in the live
+  banner object's team block and in the records of both teams.
+- **Lettering:** by the luma of the first colour (0.2125, 0.7154, 0.0721): from 0.5 up the dark set `b` and grey 40, below it the light
+  set `w` and grey 215.
+- **`banner` (1024x1024, slots B1 B2 A1-3 C1-3):** `banner_pattern_01` in the first colour, `_02` in the second, `_03` in the grey,
+  then `b_txt_xNN` and `b_txt_{b|w}NN` as they are, then the crest (`common/render/symbol/flag/e_<team>_r.png`) five times: 128 px at
+  (898, 0), (578, 128), (258, 384), (898, 384) and 108 px at (76, 384) of the team's half.
+- **`banner2` (512x1024, slots 1-4):** the half filled with the first colour, then `b2_txt_{b|w}NN_part0K` in four 512x128 rows. PES takes
+  1024x256 texels of each whatever its size (0x1419EAFEC), so this install's 256x64 words stand 4x4 times in a slot, as in its frame.
+- **NN** is per team, 3 for both in every capture read. INF: read from the match's environment `+0x4C` and `+0x50`, the writer of the
+  message's two numbers is not traced. A match whose banners show another set would settle it.
+- **OPEN:** a team with four names of its own (edit data) gets them lettered from `name0K` instead of the `b2` words (0x1419E95A0, the
+  glyph table at 0x142A97C40); no team of this install has any. Flag-shaped crests (type 1 and 2) are cut differently by PES.
+
+**Cost.** GPU at 1920x1080, the kick-off view, 300 frames: 16.1 ms with the banners, 16.9 ms without, so under what this run can see
+(8 walls). The atlases are composed once, at the start of the match.
+
+## 5. Found while comparing frames (C)
+
+- **The puddles' mask** is read by the mesh's third texture space (`TEXCOORD2` of `pes3ddf_puddle_ggx_decal`), which spans the pitch
+  once; we read it by the first, which tiles the ripple maps, so the water lay as specks. Now the puddles beside the pitch lie where
+  PES's do (stadium 54, rain by day, capture `54dr_w1`): the mean grey of three puddles, scaled by the dry pad's to the same
+  exposure, is within 7 % of PES's. The mirror itself is still Godot's sky, not PES's probe (`pes_puddle.gdshader`, deviation 1).
+- **The stadium's models go by hour and weather:** `stNNN_{d,n}{f,r}.fpk`. We always took `_df`, so a night had the day's glass and
+  a rainy day none of the wet ones. Snow has no pack of its own and takes fine's.
+- **OPEN: the dugouts' and the tunnel's glass** is paler and less blue than PES's: PES mirrors its reflection probe in it
+  (`pes3dfw_glass3`, times `GlassReflectionMask` and `ReflectionIntensity`), ours Godot's sky.
+- **OPEN: the staff clips' phases.** PES's start of each man's clip is not read (`StadiumAnimeBody`, 0x142A66B38, is where to start).
+

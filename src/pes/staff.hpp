@@ -48,6 +48,9 @@ struct Staff {
 // The two packs of a stadium: the people are not in its scene. ponytail: the `_cl` twins (arm bands for bibs, Champions League by
 // their files' names) are not chosen; an exhibition match takes these.
 std::array<std::string, 2> StaffPacks(int stadiumId);  // staff, scarecrow
+// The fans' banners and boards, a pack of the same kind: one StadiumModel a side and tier. PES loaded `_h_a1` in every
+// capture read; its `_h_a2` gives the away team the left half (OPEN: what picks it).
+std::string CheerPack(int stadiumId);
 
 // Everything a pack's .fpkd places (the fox2 files beside the .fpk).
 std::optional<Staff> ReadStaff(std::span<const uint8_t> fpkd, std::string* error);
