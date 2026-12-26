@@ -86,6 +86,7 @@ class PesMatch : public RefCounted {
   // How much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not.
   double kept_picture() const { return now_.camera.kept; }
   bool stadium_shown() const { return !(now_.objects.hidden & 1u << pes::kShownStadium); }
+  bool play_camera() const { return now_.debug.owner_state == pes::kOwnerPlays && !now_.debug.scene; }  // the match's own camera, no scene's or replay's
   int64_t scene_hidden() const { return now_.objects.hidden; }  // a bit per pes::MatchShown flag
   Array scene_objects(double alpha) const;  // of {model: PES's path, transform}: the rigid objects of the scene PES plays
   // The side (0 home, 1 away) that PES's referee gave a goal on this logic frame, else -1.

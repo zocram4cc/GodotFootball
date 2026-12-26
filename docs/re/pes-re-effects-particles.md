@@ -700,6 +700,10 @@ For each effect: **source** (file), **trigger**, **emitter parameters**,
   towards the screen's normal (corrected 26-12-26 from the matrices in a capture of stadium 29 by night: `[80 0 0] [0 22.7 10.6] [0 -0.42 0.91]`, the bare quaternion). c = |to the eye . third axis|, with fixRotY sqrt(1 - (to the eye . second axis)^2); light x min(1, (c / cos alphaAngle)
   ^ alphaFalloff). With fixRotY and both 0: 1 - |to the eye . second axis| against cos 60 degrees. Light x what is behind it / 60 m. Not drawn by day in fine
   weather in stadiums 1, 7, 16, 22, 30, 38 (0x141AC0CA0).
+- **When they show** (26-12-26): each effect holds a mask of its part of the stands (`floor`, `dir` in the XML, wrapper +0x18) and is not drawn while the picture side's
+  mask has one of its bits (message 0xFA of 0x1419C4260 -> 0x141A2AFD0 -> 0x141A00EB0). OPEN: who sends it. In the captures the halos are worked out anew in the walk-in (owner state 14)
+  (their light is `colour x 24 x strength x fade` to the last digit) and hold an old strength in every picture of the match's own
+  camera (owner state 16, no scene): they are off there. Replays are not captured; we show the light in them [INFERENCE].
 - **LensFlare** (0x141AB58E0, 0x141AB5CE0): a layer's quad stands at the lamp, scale x layerScale wide; the vertex shader multiplies its place on the screen by
   layerPosition. Light = intensity / layerNum x peak colour / (layerPosition x layerScale)^2 x cone between innerAngle and outerAngle (not halved) of the camera's direction.
   Nothing when the lamp is off the screen. `layerAutoRotation` adds the lamp's direction from the middle. By day in fine weather the lamp is the sun, except in
