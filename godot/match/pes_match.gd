@@ -6,7 +6,7 @@ extends Node3D
 ##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers, without the menus; [--seed N] the same match again;
 ##   [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] the match's length and what follows a draw
 ## [--home-kit N --away-kit N] [--stadium N] [--ball N] [--night 0|1] and the other settings of MATCH_OPTIONS [--edit-save FILE] [--follow MAN (0-24)] [--follow-scale S]
-## [--camera-pose px,py,pz,fx,fy,fz,fovdeg]: pins the camera there.
+## [--camera-pose px,py,pz,fx,fy,fz,fovdeg]: pins the camera there. --still N: the match stands from its frame N on, the picture goes on (its exposure settles).
 ## --debug: the debug overlay from the start (F3 switches it). F1: the coaches' keys. F2: the menus for another match. Space: ends the walk-in. --next-match "FRAME HOME AWAY": orders it
 ## then, for tests and captures. --coach-log FILE: where the match writes the coaches' orders
 ## (else user://coach_orders.txt); --coach-play FILE: gives such a file's orders again.
@@ -415,6 +415,8 @@ func _process(delta: float) -> void:
 		return
 	_accumulator += delta
 	for taken in MAX_STEPS_PER_PICTURE:
+		if args.has("still") and pes_match.frame_number() >= int(args["still"]):
+			break
 		if _accumulator < TICK_S or not pes_match.frame_waits() and (_loading or not _filming):
 			break
 		if pes_match.step() != OK:
@@ -738,7 +740,7 @@ func _build_ball() -> void:
 func _build_stadium() -> void:
 	var stadium_id := _stadium_id()
 	var builder := PesModelBuilder.new()
-	var stadium: Node3D = builder.build_stadium(library, stadium_id, pes_match.weather(), int(args["home-team"]))
+	var stadium: Node3D = builder.build_stadium(library, stadium_id, pes_match.weather(), pes_match.night() != 0, int(args["home-team"]))
 	if stadium == null:
 		push_error("stadium %d missing from this install; fallback plane drawn" % stadium_id)
 		var plane := PlaneMesh.new()
@@ -751,6 +753,10 @@ func _build_stadium() -> void:
 		add_child(ground)
 		return
 	add_child(stadium)
+	var has_screens := stadium.get_children().any(func(placed: Node) -> bool: return "/tv_st" in String(placed.get_meta("pes_member", "")))
+	for effect: CompositorEffect in $Camera3D.compositor.compositor_effects:
+		if effect is PesPostEffect:
+			effect.shows_on_screens = has_screens
 	builder.light_stadium(stadium, PackedByteArray())
 	if builder.has_own_light(stadium):
 		var light: Node = preload("res://match/pes_stadium_light.gd").new()

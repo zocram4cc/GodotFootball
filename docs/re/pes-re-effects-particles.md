@@ -696,8 +696,8 @@ For each effect: **source** (file), **trigger**, **emitter parameters**,
   2 x |first axis|, light 1, as nothing updates it (setting byte 0x102 is 0). The quarter of the 2 x 2 sheet comes from the locator.
   Seen: the root of the mean of four depth probes at the lamp's middle, at +-1 and +-1/2 of a radius of 1/2 (circle 1/4) of the first axis to the side.
 - **Locator model** (`src/pes/locators.cpp`): groups of {name, matrices, records, count}; 3 x 4 matrices with the translation last; a record holds the sheet's quarter.
-- **Halo** (0x141AC1180): corners (+-1, +-1), less the pivot, x scale, turned by the shortest way from the quaternion's third axis to the screen's normal (`fixRotY`:
-  only about its second axis), at trans + pivot. c = |to the eye . third axis|, with fixRotY sqrt(1 - (to the eye . second axis)^2); light x min(1, (c / cos alphaAngle)
+- **Halo** (0x141AC1180): corners (+-1, +-1), less the pivot, x scale, turned by the quaternion, at trans + pivot. Only with `fixRotY` it also turns, about its second axis,
+  towards the screen's normal (corrected 26-12-26 from the matrices in a capture of stadium 29 by night: `[80 0 0] [0 22.7 10.6] [0 -0.42 0.91]`, the bare quaternion). c = |to the eye . third axis|, with fixRotY sqrt(1 - (to the eye . second axis)^2); light x min(1, (c / cos alphaAngle)
   ^ alphaFalloff). With fixRotY and both 0: 1 - |to the eye . second axis| against cos 60 degrees. Light x what is behind it / 60 m. Not drawn by day in fine
   weather in stadiums 1, 7, 16, 22, 30, 38 (0x141AC0CA0).
 - **LensFlare** (0x141AB58E0, 0x141AB5CE0): a layer's quad stands at the lamp, scale x layerScale wide; the vertex shader multiplies its place on the screen by
