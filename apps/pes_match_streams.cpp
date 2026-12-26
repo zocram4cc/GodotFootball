@@ -71,16 +71,50 @@ void Setw(PesState& s) {
   s.gpr[RAX] = s.gpr[RCX];
 }
 void SetWidth(PesState& s) { s.wr(s.gpr[RCX] + kIosWidth, s.gpr[RDX], 8); }
-// ostream << a whole number of 32 bits, as the streams of MakeOstream are set: decimal, filled up on the left. Whether PES's entry takes signed ones is not
-// known, and the one caller seen writes a stadium's number.
-void PutNumber(PesState& s) {
-  constexpr uint64_t kBuffer = 0x48, kFill = 0x58;
+// What a stream writes for a number, by its flags, precision and width, filled up on the left unless it is told otherwise.
+void PutFormatted(PesState& s, std::string text) {
+  constexpr uint64_t kFlags = 0x18, kBuffer = 0x48, kFill = 0x58;
+  constexpr uint32_t kLeft = 0x40;
   const uint64_t stream = s.gpr[RCX], ios = stream + int32_t(At<uint32_t>(At<uint64_t>(stream) + 4)), buffer = At<uint64_t>(ios + kBuffer);
-  if (int32_t(s.gpr[RDX]) < 0) Die("a stream is given a number above 31 bits", s.gpr[RDX]);
-  std::string digits = std::to_string(uint32_t(s.gpr[RDX]));
   const uint64_t width = At<uint64_t>(ios + kIosWidth);
-  if (digits.size() < width) digits.insert(0, width - digits.size(), char(At<uint8_t>(ios + kFill)));
-  for (char c : digits) Put(s, buffer, uint8_t(c));
+  if (text.size() < width) text.insert(At<uint32_t>(ios + kFlags) & kLeft ? text.size() : 0, width - text.size(), char(At<uint8_t>(ios + kFill)));
+  for (char c : text) Put(s, buffer, uint8_t(c));
   s.wr(ios + kIosWidth, 0, 8);
   s.gpr[RAX] = stream;
+}
+template <class Number>
+void PutNumber(PesState& s) {
+  constexpr uint64_t kFlags = 0x18, kPrecision = 0x20;
+  constexpr uint32_t kUpper = 0x04, kOctal = 0x400, kHex = 0x800, kScientific = 0x1000, kFixed = 0x2000;
+  const uint64_t stream = s.gpr[RCX], ios = stream + int32_t(At<uint32_t>(At<uint64_t>(stream) + 4));
+  const uint32_t flags = At<uint32_t>(ios + kFlags);
+  char text[400];
+  if constexpr (std::is_floating_point_v<Number>) {
+    Number value;
+    std::memcpy(&value, s.xmm[1], sizeof value);
+    const char* const how = flags & kFixed ? "%.*f" : flags & kScientific ? "%.*e" : "%.*g";
+    std::snprintf(text, sizeof text, how, int(At<uint64_t>(ios + kPrecision)), double(value));
+  } else {
+    const auto value = Number(s.gpr[RDX]);
+    using Bits = std::conditional_t<sizeof(Number) == 8, uint64_t, std::conditional_t<sizeof(Number) == 2, uint16_t, uint32_t>>;
+    if (flags & (kHex | kOctal)) std::snprintf(text, sizeof text, flags & kOctal ? "%llo" : flags & kUpper ? "%llX" : "%llx", static_cast<unsigned long long>(Bits(value)));
+    else std::snprintf(text, sizeof text, "%s", std::to_string(value).c_str());
+  }
+  PutFormatted(s, text);
+}
+template void PutNumber<int32_t>(PesState&);
+template void PutNumber<uint32_t>(PesState&);
+template void PutNumber<uint16_t>(PesState&);
+template void PutNumber<uint64_t>(PesState&);
+template void PutNumber<float>(PesState&);
+template void PutNumber<double>(PesState&);
+void PutBool(PesState& s) { PutFormatted(s, uint8_t(s.gpr[RDX]) ? "1" : "0"); }
+// ostream << a function: one that takes the stream, or its ios_base (std::hex and its like). The answer is the stream.
+void PutByStream(PesState& s) {
+  const uint64_t stream = s.gpr[RCX];
+  s.gpr[RAX] = (CallBack(s, s.gpr[RDX], stream, 0), stream);
+}
+void PutByIos(PesState& s) {
+  const uint64_t stream = s.gpr[RCX];
+  s.gpr[RAX] = (CallBack(s, s.gpr[RDX], stream + int32_t(At<uint32_t>(At<uint64_t>(stream) + 4)), 0), stream);
 }

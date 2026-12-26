@@ -18,4 +18,8 @@ void ForwardSputn(PesState& s);
 void Setstate(PesState& s);
 void Setw(PesState& s);
 void SetWidth(PesState& s);
+template <class Number>
 void PutNumber(PesState& s);
+void PutBool(PesState& s);
+void PutByStream(PesState& s);
+void PutByIos(PesState& s);
