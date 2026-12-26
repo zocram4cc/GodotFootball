@@ -22,6 +22,8 @@ struct MatchSettings {
     std::optional<uint32_t> home_condition, away_condition;  // of all the side's men; 5: each man's own at random
     std::optional<uint32_t> condition_seed;                  // the men's conditions are rolled from it, so that a plan and its match agree
   std::optional<uint32_t> home_kit, away_kit;              // a team's kits from 0; the first when it has no such one
+  // The cutscenes of General Settings (pes/cutscenes/chosen.hpp); a scene of 0 leaves them to PES.
+  std::optional<uint32_t> entrance_scene, entrance_cup, entrance_stage, ending_scene, ending_cup, ending_stage;
 };
 // Their names, as options of the program (behind "--") and in the order "match HOME AWAY [NAME VALUE]...".
 struct SettingName { const char* name; std::optional<uint32_t> MatchSettings::*value; };
@@ -31,7 +33,9 @@ inline constexpr SettingName kSettingNames[] = {
     {"grass", &MatchSettings::grass}, {"pitch", &MatchSettings::pitch}, {"ball", &MatchSettings::ball}, {"level", &MatchSettings::level},
     {"injuries", &MatchSettings::injuries}, {"substitutions", &MatchSettings::substitutions}, {"extra-substitutions", &MatchSettings::extra_substitutions},
     {"home-condition", &MatchSettings::home_condition}, {"away-condition", &MatchSettings::away_condition},
-    {"home-kit", &MatchSettings::home_kit}, {"away-kit", &MatchSettings::away_kit}, {"condition-seed", &MatchSettings::condition_seed}};
+    {"home-kit", &MatchSettings::home_kit}, {"away-kit", &MatchSettings::away_kit}, {"condition-seed", &MatchSettings::condition_seed},
+    {"entrance-scene", &MatchSettings::entrance_scene}, {"entrance-cup", &MatchSettings::entrance_cup}, {"entrance-stage", &MatchSettings::entrance_stage},
+    {"ending-scene", &MatchSettings::ending_scene}, {"ending-cup", &MatchSettings::ending_cup}, {"ending-stage", &MatchSettings::ending_stage}};
 // The program's generator is made once, long before a state is saved, and every state brings the same one along: the men's condition for the day
 // comes from it. This makes it anew from a seed, as 0x1415870F0 does.
 void SeedProgram(uint64_t seed);
