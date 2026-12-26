@@ -17,11 +17,13 @@
 #include <iterator>
 #include <fstream>
 #include <map>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
 
 #include "pes_dispatch.hpp"
+#include "pes_match_answers.hpp"
 #include "pes_match_files.hpp"
 #include "pes_match_no_graphics.hpp"
 #include "pes_match_process.hpp"
@@ -124,6 +126,10 @@ bool LayerHolds(uint64_t va);
 [[gnu::weak]] void pes_fn_144822980(PesState&);
 [[gnu::weak]] void pes_fn_1419586C0(PesState&);
 [[gnu::weak]] void pes_fn_1414815E0(PesState&);
+[[gnu::weak]] void pes_fn_140E8CDA0(PesState&);
+[[gnu::weak]] void pes_fn_14442B3D0(PesState&);
+[[gnu::weak]] void pes_fn_140E8CEC0(PesState&);
+[[gnu::weak]] void pes_fn_144451390(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -529,6 +535,10 @@ void StartSound(PesState& s) {
   s.gpr[RAX] = 0;
 }
 
+// The address of a thing in the program, for functions that answer nothing else.
+template <uint64_t kThing>
+void This(PesState& s) { s.gpr[RAX] = kThing; }
+
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
 void AvsGivesUp(PesState& s) {
   std::fprintf(stderr, "boot: AVS gives up: %s: %s (%#llx, %#llx) at %#llx\n", reinterpret_cast<const char*>(s.gpr[RCX]), reinterpret_cast<const char*>(s.gpr[RDX]),
@@ -905,6 +915,10 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x144822980, pes_fn_144822980, StillWorks},
     {0x1419586C0, pes_fn_1419586C0, Yes},  // whether the shaders and effects are loaded; nothing here draws with them
     {0x1414815E0, pes_fn_1414815E0, StartSound},
+    {0x140E8CDA0, pes_fn_140E8CDA0, This<0x1427BB380>},  // the name of a kind of menu part (NodeRectLRSwitchDef), "uirLRSwitch"
+    {0x14442B3D0, pes_fn_14442B3D0, This<0x1427BB380>},
+    {0x140E8CEC0, pes_fn_140E8CEC0, This<0x1427CAE30>},  // the same (NodeRectPlateHeadlineListDef), "uirPlateHeadlineList"
+    {0x144451390, pes_fn_144451390, This<0x1427CAE30>},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
@@ -978,6 +992,7 @@ void PutInOurs() {
 
 // One frame of the game's own thread (0x141B3F840), once the game has started it: the kernel's frame, as the match program calls it, within a list of
 // drawing orders begun once, for nobody draws from it.
+static std::string g_peek;
 static void RunGameFrame() {
   constexpr uint64_t kGame = 0x1436F0250, kThread = 0x50, kStarted = 0x58;
   constexpr uint64_t kKernel = 0x18, kFrameArguments = 0x20, kElapsed_us = 0x28, kRate = 0x30, kStep_us = 0x38, kWantedRate = 0x70;  // of the thread
@@ -1001,6 +1016,8 @@ static void RunGameFrame() {
 void BootPes() {
   ReadImports();
   PutInOurs();
+  LetMenusRun();
+  SetSoundListenerRuns(true);
   int ran = 0, failed = 0;
   for (uint64_t at = kInitializers; at < kInitializersEnd; at += 8)
     if (const uint64_t va = At<uint64_t>(at)) {
@@ -1027,6 +1044,15 @@ void BootPes() {
       std::fprintf(stderr, "boot: frame %llu: part %u readies itself, base at %u\n", static_cast<unsigned long long>(frame), At<uint32_t>(kReadyStep), At<uint32_t>(kBaseStep));
   }
   alarm(0);
+  if (const char* asked = std::getenv("PES_BOOT_PEEK"))  // words of memory after the last frame: ADDRESS[+OFFSET...], an offset behind the word there; hexadecimal, by commas
+    for (std::istringstream list(asked); std::getline(list, g_peek, ',');) {
+      std::istringstream steps(g_peek);
+      steps >> std::hex;
+      uint64_t at = 0, offset = 0;
+      steps >> at;
+      while (steps.ignore(1) && steps >> offset) at = at < 0x1000 ? 0 : At<uint64_t>(at) + offset;
+      TellWords(g_peek.c_str(), at);
+    }
   if (const char* path = std::getenv("PES_BOOT_VARIABLES")) {  // the program's own variables as this start leaves them, to compare with a finished one
     constexpr uint64_t kVariables = 0x14339B000, kVariableBytes = 0x72A000;
     std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(kVariables), kVariableBytes);
