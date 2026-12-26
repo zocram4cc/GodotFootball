@@ -117,10 +117,17 @@ void TellSound(pes::MatchCues& cues) {
 
 void ReadReport(pes::MatchReport& out) {
   constexpr uint64_t kGameEvents = 0x2A28, kEventsInBlock = 0x10, kEventsHeader = 8, kStatistics = 0x750D0;  // registry::EventInfo
-  constexpr uint64_t kNames = kTeams + 0x1308;
+  constexpr uint64_t kNames = kTeams + 0x1308, kShirts = kTeams + 0x138 + 0x29A, kShirtsStride = 0x690, kAreaSteps = 0x1425B69E0;
   const uint64_t events = At<uint64_t>(At<uint64_t>(At<uint64_t>(kGameSlot) + kGameEvents) + kEventsInBlock) + kEventsHeader;
-  const uint64_t names = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams) + kNames;
-  pes::ReadMatchReport(reinterpret_cast<const uint8_t*>(events + kStatistics), reinterpret_cast<const uint8_t*>(names), out);
+  const uint64_t data = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams);
+  pes::ReportTeams teams;
+  teams.names = Bytes(data + kNames);
+  for (int side = 0; side < 2; ++side) {
+    teams.shirts[side] = Bytes(data + kShirts + kShirtsStride * uint64_t(side));
+    if (const uint64_t squad = SquadRecord(side)) teams.squads[side] = Bytes(squad);
+  }
+  teams.area_steps = reinterpret_cast<const float*>(kAreaSteps);
+  pes::ReadMatchReport(reinterpret_cast<const uint8_t*>(events + kStatistics), teams, out);
 }
 
 // What this frame tells besides the pictures of the men and the ball.

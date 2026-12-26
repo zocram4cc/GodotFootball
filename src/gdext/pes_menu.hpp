@@ -30,6 +30,8 @@ class PesMenu : public PesHud {
   void hold_clip(const String& film, const String& clip, const String& in, double part);  // right inside `in`: at this part of its time, as PES's stars
   void stand_film(const String& film, const String& label);  // stays at this label of the movie's own
   void advance(int frames) override;
+  void set_marks(const String& film, const String& clip, const String& in, const String& image, const PackedVector2Array& places);  // an image of the textures at each place
+  void paint_shapes(const String& film);
   void set_texture(const String& film, const String& clip, const Ref<Texture2D>& texture, const String& in = "");  // in the clip's rectangle; null: none
   Error set_sheet(const String& film, const String& clip, const String& container, const String& in = "");  // the one picture of a container without a movie
   double text_width(const String& text, int font, double scale) const;  // on the stage

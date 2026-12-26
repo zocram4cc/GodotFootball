@@ -51,6 +51,8 @@ void PesMenu::_bind_methods() {
   ClassDB::bind_method(D_METHOD("move_clip", "film", "clip", "by", "in", "stretch"), &PesMenu::move_clip, DEFVAL(""), DEFVAL(1.0));
   ClassDB::bind_method(D_METHOD("hold_clip", "film", "clip", "in", "part"), &PesMenu::hold_clip);
   ClassDB::bind_method(D_METHOD("set_texture", "film", "clip", "texture", "in"), &PesMenu::set_texture, DEFVAL(""));
+  ClassDB::bind_method(D_METHOD("set_marks", "film", "clip", "in", "image", "places"), &PesMenu::set_marks);
+  ClassDB::bind_method(D_METHOD("paint_shapes", "film"), &PesMenu::paint_shapes);
   ClassDB::bind_method(D_METHOD("set_sheet", "film", "clip", "container", "in"), &PesMenu::set_sheet, DEFVAL(""));
   ClassDB::bind_method(D_METHOD("stand_film", "film", "label"), &PesMenu::stand_film);
   ClassDB::bind_method(D_METHOD("space_lines", "film", "clip", "height"), &PesMenu::space_lines);
@@ -141,6 +143,14 @@ void PesMenu::move_clip(const String& film, const String& clip, const Vector2& b
 
 void PesMenu::hold_clip(const String& film, const String& clip, const String& in, double part) {
   if (Screen* const screen = Find(film)) screen->player->Hold(FromGd(clip), FromGd(in), float(part));
+}
+
+void PesMenu::paint_shapes(const String& film) {
+  if (Screen* screen = Find(film)) screen->paints_shapes = true;
+}
+
+void PesMenu::set_marks(const String& film, const String& clip, const String& in, const String& image, const PackedVector2Array& places) {
+  if (Screen* screen = Find(film)) screen->marks[KeyOf(in, clip)] = {FromGd(image), places};
 }
 
 void PesMenu::set_texture(const String& film, const String& clip, const Ref<Texture2D>& texture, const String& in) {
@@ -280,6 +290,7 @@ void PesMenu::DrawFilm(Pen& pen, const std::string& film, const Transform2D& at,
     const std::string* image = d.image;
     for (size_t i = 0; i < d.path.size(); ++i) {
       if (const Text* t = Entry(screen->texts, d.path, i)) text = t;
+      if (const Text* t = DeepEntry(screen->deep_texts, d.path, i)) text = t;
       if (const std::string* other = Entry(screen->images, d.path, i)) image = other;
       if (const Color* c = Entry(screen->colours, d.path, i)) ink *= *c;
     }
@@ -289,6 +300,10 @@ void PesMenu::DrawFilm(Pen& pen, const std::string& film, const Transform2D& at,
       if (shape) DrawShape(pen.item, here, *screen->from, *image, Color(d.add.r, d.add.g, d.add.b, ink.a));
       else if (!image->empty()) DrawImage(pen.item, here, *screen->from, *image, ink);
       continue;
+    }
+    if (screen->paints_shapes && d.fill.a > 0) {  // a shape with a colour of its own, as the greens of the play area
+      server->canvas_item_add_set_transform(pen.item, here);
+      server->canvas_item_add_rect(pen.item, box, Color(d.fill.r * d.multiply.r + d.add.r, d.fill.g * d.multiply.g + d.add.g, d.fill.b * d.multiply.b + d.add.b, d.fill.a * ink.a));
     }
     if (d.path.empty()) {  // a rectangle of the film's own: seen when it is coloured, as the bars beside the game plan's instructions
       if (d.multiply.r != 0 || d.multiply.g != 0 || d.multiply.b != 0) continue;
@@ -301,6 +316,14 @@ void PesMenu::DrawFilm(Pen& pen, const std::string& film, const Transform2D& at,
       for (const Guest& guest : *guests_here) {
         const Size2 size = films_.at(guest.film).size;
         DrawFilm(pen, guest.film, guest.stretched ? here * Transform2D(d.width / size.x, 0, 0, d.height / size.y, 0, 0) : corner, ink);
+      }
+    }
+    if (const Screen::Marks* marks = Entry(screen->marks, d.path, d.path.size() - 1)) {
+      const Loaded* holder;
+      if (const pes::afp::Region* region = FindRegion(*screen->from, marks->image, &holder)) {
+        const Vector2 half(float(region->right - region->left) / 2, float(region->bottom - region->top) / 2);
+        for (const Vector2& place : marks->places)  // the image at its own size, whatever the clip's rectangle is stretched by
+          DrawImage(pen.item, Transform2D(0, base.get_scale(), 0, here.xform(box.position + place * box.size) - base.basis_xform(half)), *screen->from, marks->image, ink);
       }
     }
     if (const Ref<Texture2D>* picture = Entry(screen->pictures, d.path, d.path.size() - 1)) {

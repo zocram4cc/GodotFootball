@@ -65,6 +65,7 @@ var _menu: Object  # PES's menus before a match; null when they cannot be shown
 var _in_menu := false  # PES's match stands still meanwhile
 var _filming := OS.has_feature("movie")
 var _report := preload("res://match/hud/pes_match_report.gd").new()  # PES's screens at a break and after the match
+var _records := preload("res://match/hud/pes_match_records.gd").new()  # PES's individual match records
 var _plan := preload("res://match/hud/pes_game_plan.gd").new()
 const StartTrouble := preload("res://match/pes_start_trouble.gd")
 const PlanOffer := preload("res://match/hud/pes_plan_offer.gd")
@@ -72,6 +73,7 @@ var _offer: PlanOffer  # the plan made in the menu for the match to come
 var _settings := preload("res://match/hud/pes_system_settings.gd").new()
 var turf_on := true
 var _break_answered := false  # PES takes some frames to go on
+var _highlights := false      # PES shows them; it comes back to the break's panel
 var _order := ""  # of the menus; none when the match came from the command line, which nobody need watch
 var _curtain := CanvasLayer.new()  # black until the first match stands
 var _loading := false  # PES loads the ordered match and sends no pictures; the scene does not wait for one
@@ -183,6 +185,11 @@ func _add_pages() -> void:
 	_report.chosen.connect(_leave_report)
 	_settings.left.connect(_report.come_back)
 	_plan.left.connect(_report.come_back)
+	add_child(_records)
+	if _records.setup(library, pes_match, _team, _name_of_team) != OK:
+		push_error("PES's individual records did not load")
+	_records.sounded.connect(_sound.menu_sound)
+	_records.left.connect(_report.come_back)
 	_settings.apply_all()
 
 func _add_curtain() -> void:
@@ -222,13 +229,25 @@ func _add_menu() -> int:
 # The game plan before the match: PES's own of these teams, or what was made of it a moment ago.
 func _offer_plan() -> void:
 	var teams := _menu.teams() as Array[int]
-	if _offer == null or _offer.teams != teams:
-		var sides := PesMatch.plans(_program(), [args["pes-state"], _image(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1])])
+	var rolled: int = randi() if _offer == null or _offer.teams != teams else _offer.condition_seed
+	var run: PackedStringArray = PackedStringArray([args["pes-state"], _image(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1]),
+			"--condition-seed", str(rolled)]) + _menu.conditions()
+	if _offer == null or _offer.teams != teams or _offer.run != run:
+		var plans := func(orders: Array[String]) -> Array:
+			var words := run.duplicate()
+			for order: String in orders:
+				words.append_array(["--order", order])
+			return PesMatch.plans(_program(), words)
+		var orders: Array[String] = _offer.orders if _offer and _offer.teams == teams else ([] as Array[String])
+		var sides: Array = plans.call(orders)
 		if sides.is_empty():
 			push_error("the match program gives no plans")
 			_menu.come_back()
 			return
-		_offer = PlanOffer.new(teams.duplicate(), sides, _menu.kit_colours())
+		_offer = PlanOffer.new(teams.duplicate(), sides, _menu.kit_colours(), plans)
+		_offer.orders = orders
+		_offer.run = run
+		_offer.condition_seed = rolled
 	_plan.look_at(_offer, func(side: int) -> int: return teams[side], func(side: int) -> String: return _menu.team_name(teams[side]))
 	_plan.open(0)
 
@@ -247,12 +266,15 @@ func _take_order(order: String) -> void:
 	args["away"] = words[2]
 	for i in range(3, words.size() - 1, 2):
 		args[words[i]] = words[i + 1]
+	args.erase("condition-seed")
+	if _offer and _offer.teams == ([int(words[1]), int(words[2])] as Array[int]):
+		args["condition-seed"] = str(_offer.condition_seed)  # the men as the game plan showed them
 
 func _play_next(order: String) -> void:
 	_report.emblem = _menu.competition_emblem() if _menu else ""
 	_take_order(order)
 	pes_match.order("breaks wait")
-	pes_match.order(order)
+	pes_match.order(order + (" condition-seed %s" % args["condition-seed"] if args.has("condition-seed") else ""))
 	_give_planned_orders()
 	_loading = true
 	_old_gone = false
@@ -279,6 +301,18 @@ func _open_pause() -> void:
 func _leave_report(what: int) -> void:
 	match what:
 		_report.What.SYSTEM: _settings.open()
+		_report.What.RECORDS: _records.open()
+		_report.What.HIGHLIGHTS:
+			_highlights = true
+			_break_answered = true
+			_run_match(true)
+			pes_match.order("highlights")
+			_report.watch_highlights()
+		_report.What.NEXT_HIGHLIGHT:
+			pes_match.order("highlights next")
+		_report.What.END_HIGHLIGHTS:
+			pes_match.order("highlights end")
+			_report.close()
 		_report.What.GAME_PLAN:
 			_plan.look_at(pes_match, _team, _name_of_team)
 			_plan.open(0)
@@ -395,7 +429,8 @@ func _add_weather() -> void:
 
 # What the scene hands on to the match program as it stands.
 const MATCH_OPTIONS: PackedStringArray = ["home", "away", "seed", "minutes", "extra-time", "shoot-out", "stadium", "ball", "night", "weather", "season",
-		"grass", "pitch", "level", "injuries", "substitutions", "extra-substitutions", "home-condition", "away-condition", "home-kit", "away-kit"]
+		"grass", "pitch", "level", "injuries", "substitutions", "extra-substitutions", "home-condition", "away-condition", "home-kit", "away-kit",
+		"condition-seed"]
 
 func _start_match() -> bool:
 	var options := PackedStringArray()
@@ -444,7 +479,11 @@ func _process(delta: float) -> void:
 		_curtain.visible = false
 	var waits: bool = (pes_match.at_break() or pes_match.over()) and not _loading
 	_break_answered = _break_answered and waits
-	if waits != (_report.is_up() or _break_answered):
+	if _highlights:
+		if waits and not _break_answered:  # PES is back at the break
+			_highlights = false
+			_report.open(_report.Kind.RESULT if pes_match.over() else _report.Kind.BREAK, false)
+	elif waits != (_report.is_up() or _break_answered):
 		if waits:
 			_report.open(_report.Kind.RESULT if pes_match.over() else _report.Kind.BREAK)
 		else:

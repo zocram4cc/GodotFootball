@@ -83,6 +83,7 @@ class PesMatch : public RefCounted {
   // pes::MatchReport: "possession" (home, away), "counts" (home, away: a number for each pes::Count), "shoot_out" (goals home and away; empty without
   // one), "events" (kind 0 goal, 1 card, 2 change; side, period, minute, added, own_goal, red, name, other).
   Dictionary report() const;
+  Array records() const;  // each side's men with their match records, in PES's order
   Dictionary debug() const;  // pes::MatchDebug, for the debug overlay
   // PES's own camera: place, direction, field of view, near and far. Before a cut there is no way between: the camera stands behind it at once.
   void place_camera(Camera3D* camera, double alpha) const;
