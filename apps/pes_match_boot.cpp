@@ -153,6 +153,8 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_14149F8D0(PesState&);
 [[gnu::weak]] void pes_fn_1449E1600(PesState&);
 [[gnu::weak]] void pes_fn_141B379C0(PesState&);
+[[gnu::weak]] void pes_fn_1414EA570(PesState&);
+[[gnu::weak]] void pes_fn_144A9CA40(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -685,6 +687,62 @@ void DefaultMusic(PesState& s) {
 template <uint64_t kVariable>
 void Keep(PesState& s) { Store(kVariable, s.gpr[RCX]); }
 
+// The splitting step of the C++ library's sort as PES has it (Microsoft's of 2015), over pointers to records: its order among equal records counts. The
+// middle, all equal to one of them, comes out as [first, behind the last). 0x1414EA770 beside this one is the same by another number, and readable.
+template <class Key>
+std::pair<uint64_t*, uint64_t*> SplitForSort(uint64_t* first, uint64_t* last, Key key) {
+  const auto less = [&](const uint64_t* a, const uint64_t* b) { return key(*a) < key(*b); };
+  const auto median = [&](uint64_t* a, uint64_t* b, uint64_t* c) {
+    if (less(b, a)) std::swap(*b, *a);
+    if (!less(c, b)) return;
+    std::swap(*c, *b);
+    if (less(b, a)) std::swap(*b, *a);
+  };
+  uint64_t *const middle = first + (last - first) / 2, *const end = last - 1;
+  constexpr ptrdiff_t kFew = 40;
+  if (end - first > kFew) {
+    const ptrdiff_t step = (end - first + 1) / 8;
+    median(first, first + step, first + 2 * step), median(middle - step, middle, middle + step), median(end - 2 * step, end - step, end);
+    median(first + step, middle, end - step);
+  } else {
+    median(first, middle, end);
+  }
+  uint64_t *low = middle, *high = middle + 1;
+  while (first < low && !less(low - 1, low) && !less(low, low - 1)) --low;
+  while (high < last && !less(high, low) && !less(low, high)) ++high;
+  uint64_t *right = high, *left = low;
+  for (;;) {
+    for (; right < last; ++right) {
+      if (less(low, right)) continue;
+      if (less(right, low)) break;
+      if (high++ != right) std::swap(high[-1], *right);
+    }
+    for (; first < left; --left) {
+      if (less(left - 1, low)) continue;
+      if (less(low, left - 1)) break;
+      if (--low != left - 1) std::swap(*low, left[-1]);
+    }
+    if (left == first && right == last) return {low, high};
+    if (left == first) {
+      if (high != right) std::swap(*low, *high);
+      ++high;
+      std::swap(*low++, *right++);
+    } else if (right == last) {
+      if (--left != --low) std::swap(*left, *low);
+      std::swap(*low, *--high);
+    } else {
+      std::swap(*right++, *--left);
+    }
+  }
+}
+// Records by the 16 bits at +4 (result, first, behind the last).
+void SplitByNumber(PesState& s) {
+  constexpr uint64_t kNumber = 4;
+  const auto [low, high] = SplitForSort(reinterpret_cast<uint64_t*>(s.gpr[RDX]), reinterpret_cast<uint64_t*>(s.gpr[R8]), [](uint64_t record) { return At<uint16_t>(record + kNumber); });
+  Store(s.gpr[RCX], reinterpret_cast<uint64_t>(low)), Store(s.gpr[RCX] + 8, reinterpret_cast<uint64_t>(high));
+  s.gpr[RAX] = s.gpr[RCX];
+}
+
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
 void AvsGivesUp(PesState& s) {
   std::fprintf(stderr, "boot: AVS gives up: %s: %s (%#llx, %#llx) at %#llx\n", reinterpret_cast<const char*>(s.gpr[RCX]), reinterpret_cast<const char*>(s.gpr[RDX]),
@@ -1087,6 +1145,8 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x14149F8D0, pes_fn_14149F8D0, MakeEmpty<0x0C>},  // which of five data packs are here
     {0x1449E1600, pes_fn_1449E1600, MakeEmpty<0x0C>},
     {0x141B379C0, pes_fn_141B379C0, StartThread},
+    {0x1414EA570, pes_fn_1414EA570, SplitByNumber},
+    {0x144A9CA40, pes_fn_144A9CA40, SplitByNumber},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
