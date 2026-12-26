@@ -394,7 +394,8 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
 
 void PesModelBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build_model", "library", "fpk_path", "member", "bones"), &PesModelBuilder::build_model, DEFVAL(PackedStringArray()));
-  ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather", "home_team"), &PesModelBuilder::build_stadium, DEFVAL(-1));
+  ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather", "home_team", "night"), &PesModelBuilder::build_stadium,
+                       DEFVAL(-1), DEFVAL(false));
   ClassDB::bind_method(D_METHOD("has_own_light", "stadium"), &PesModelBuilder::has_own_light);
   ClassDB::bind_method(D_METHOD("light_stadium", "stadium", "file"), &PesModelBuilder::light_stadium);
 }
@@ -416,10 +417,10 @@ Node3D* PesModelBuilder::build_model(const Ref<PesLibrary>& library, const Strin
   return MeshMembers(build, *fpk, *pack, packPath.substr(packPath.find_last_of('/') + 1), want, {}, bones);
 }
 
-Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadium_id, int weather, int home_team) const {
+Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadium_id, int weather, int home_team, bool night) const {
   if (library.is_null()) return nullptr;
   std::string err;
-  const auto models = pes::LoadStadiumScene(library->vfs(), stadium_id, weather, &err, home_team);
+  const auto models = pes::LoadStadiumScene(library->vfs(), stadium_id, weather, &err, home_team, night);
   if (!models) {
     UtilityFunctions::push_error("PES stadium not readable: ", ToGd(err));
     return nullptr;
