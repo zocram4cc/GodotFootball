@@ -36,8 +36,9 @@ constexpr int SKY_WIDTH = SKY_NU * SKY_MU_S, SKY_HEIGHT = SKY_ROWS * SKY_LAYERS;
 // The bad weather's scale heights (Part B §10): engine constants, TppAtmosphere has no field.
 constexpr float CLOUDY_HEIGHT_RAYLEIGH = 8, CLOUDY_HEIGHT_MIE = 3;  // km
 
-// orders is TppAtmosphere.multiScatteringOrder (1 = single scattering only).
-std::vector<float> BuildSkyTable(const SkyAtmosphere& atmosphere, int orders, unsigned threads);
+// passes is TppAtmosphere.multiScatteringOrder: PES runs that many scattering passes after the single
+// one (0x1417F68D0, counter param+0x1d8 against param+0x1ac = 3), so 3 adds the orders 2, 3 and 4.
+std::vector<float> BuildSkyTable(const SkyAtmosphere& atmosphere, int passes, unsigned threads);
 
 struct SkySample {
   SkyColour rayleigh;  // the table's rgb
