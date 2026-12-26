@@ -66,6 +66,20 @@ std::optional<EditFace> DecodeEditFace(const AppearanceRecord& record, const Hai
   const unsigned skinColor = (skinWord >> 8) & 7, skinType = (skinWord >> 11) & 31;
   out.skinPicture = int((skinColor ? skinColor : 1) * 100 + (skinType < 6 ? skinType : 0));
 
+  // Layers: eyebrow 1..24 in three widths, beard 0..19, the lids by their number and the skin's colour.
+  const uint32_t stubble = word(0x30), lids = word(0x24);
+  const unsigned brow = (((lids >> 16) & 31) * 3 + (kind >> 30)) * 3 + ((kind >> 14) & 3);
+  static constexpr const char* BROW_WIDTH[] = {"Middle", "Thick", "Thin"};  // the exe's table 0x143518000
+  out.brow = Number("Eyebrow%03u", brow / 3 + 1) + BROW_WIDTH[brow % 3];
+  for (int i = 0; i < 3; ++i) {
+    out.browColor[i] = float(((kind >> (8 + 8 * i)) & 63) << 2) / 255.0f;
+    out.beardColor[i] = float(((stubble >> (12 + 6 * i)) & 63) << 2) / 255.0f;
+  }
+  out.browColor[3] = float((((kind >> 22) & 3) << 6) + 63) / 255.0f;
+  out.beard = Number("Beard%02u", (skinWord >> 19) & 31);
+  out.upperLid = Number("EyelidU%02u", (skinWord >> 27) + 1) + Number("C%u", out.skinPicture / 100);
+  out.lowerLid = Number("EyelidL%02u", (lids & 15) + 1) + Number("C%u", out.skinPicture / 100);
+
   if (category == SPECIAL) {
     if (!special) return std::nullopt;
     out.hair = out.parts = out.partsMaps = Number("sp_ty%03u", special);

@@ -469,11 +469,29 @@ picture but two (`mh_sb0`, `mh_sb3`: the install ships none for `mh`).
 (as for arms and thighs). The type is INF: bits 11-15 of the same word, the next field of the struct 0x141AD9FC0's caller builds,
 and it takes exactly 0-5 over these men.
 
+**UV sets (OBS, `pes3ddf_skin_montage.ps`).** The colour picture alone is read by the first set; the normal map, gloss,
+translucency and dirt by the second. Reading the normal map by the first printed its ears on the cheeks.
+
+**Layers on the picture (0x141AD7DB0).** Its struct's fields come from the record's body as above:
+
+| layer (`face/montage/`) | record |
+|---|---|
+| `eyebrow/Eyebrow<n/3+1><Middle,Thick,Thin by n%3>`, widths at table `0x143518000` | `n = ((w24>>16 & 31) x 3 + w2C>>30) x 3 + (w2C>>14 & 3)` |
+| brow colour | `+0x2C` bytes at bits 8, 16, 24 (six bits, times 4); density bits 22-23 (`x 64 + 63`) |
+| `beard/Beard<nn>` | `w20>>19 & 31` |
+| beard colour | `+0x30` bits 12, 18, 24 |
+| `eyelid/EyelidU<n+1>C<skin>` | `n = w20>>27` |
+| `eyelid/EyelidL<n+1>C<skin>` | `n = w24 & 15` |
+
+The defaults (brow 8, beard 0, lids 5 and 1, colour 72 56 40) and every file they name agree with what the install ships.
+INF: PES's compositing pass was not found. The lids are laid over by their alpha; brows and beard, grey about 1/2, take the
+record's colour times twice the grey, over their alpha (the brow's times its density).
+
 **What is drawn.** `common/facial.fmdl` and `neck.fmdl` with that skin picture, the hairstyle pack with its shell and strand
 pictures in the record's colour. INF: the gloss map `head_<colour>_srm`; `HairColor.w = 0` with screen 0 and multiply 1.
 
 **Open, so these men do not yet look like PES's:**
 - the form of the face: `montage/skin/Skin_<c>_<t>.bin`, the seven part patches and the lattice (2, 3.6, 6);
-- what PES composites onto the skin picture: eyebrows, eyelids, beard and its colour;
+- the compositing pass itself; the layers' normal maps, `wrinkles/` and `forehead/`;
 - the lids' shade (which `EyeOcclusion0N`), the eyes' colour, `HairColor_Screen` and `_Multiply`, the strands' motion;
 - no PES frame of such a man to compare with (`PES_EXE` captures hold real faces only).
