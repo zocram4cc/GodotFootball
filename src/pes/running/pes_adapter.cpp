@@ -7,6 +7,7 @@
 
 #include "../angles.hpp"
 #include "../pes_replace.hpp"
+#include "../player_skills/on_the_pitch.hpp"
 #include "../runner_memory.hpp"
 #include "curve.hpp"
 #include "pace.hpp"
@@ -201,12 +202,18 @@ class Man {
     return he_.IsPlayer() ? ShareHeRunsWith(errand, Ability(kDefensiveAwareness), Energy()) : ShareHeRunsWith(errand, 0, 0);
   }
 
+  // PES gives it to one man by his number.
+  bool HasAllOut() {
+    if (he_.IsPlayer() && Call<int>(s_, pes_fn_140A62D90, he_.Teams(), he_.Number(), 0) == kUsainBolt) return true;
+    return pes::player_skills::HasOnThePitch(s_, he_.Number(), pes::player_skills::Skill::kAllOut);
+  }
+
   Errand HisErrand() {
     const int me = he_.Number(), side = he_.Side();
     const uint64_t team = Team(side);
     if (Call<int>(s_, pes_fn_140A62690, he_.Teams(), side) == me) return Errand::kAllOut;
     if (At<uint8_t>(team + kTeamAttackRuns) || At<uint8_t>(Team(side ^ 1) + kTeamAttackRuns)) return Errand::kAllOut;
-    if (he_.IsPlayer() && Call<int>(s_, pes_fn_140A62D90, he_.Teams(), me, 0) == kUsainBolt) return Errand::kAllOut;
+    if (HasAllOut()) return Errand::kAllOut;
     if (he_.Action() == kAction74) return Errand::kAllOut;
     if (!he_.IsPlayer()) return Errand::kOfficial;
     if (IsBusy(team)) return Errand::kBusy;

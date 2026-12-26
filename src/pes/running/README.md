@@ -19,7 +19,8 @@ that pace, and the motion carries him.
 - **Turning** takes away what he runs faster than pace 0.5, all of it at a right angle. The faster he is, the wider his curve.
 - **Without a task at the ball** he runs at 93 % of his top pace at most, down to 88 % when tired or when he defends badly. The man with the ball, the one
   it is played to, the one who goes to the carrier and the one a pad steers have all of it, 96 % when tired. Nobody is held back while an attack of
-  either side runs. Neither is Usain Bolt, whom PES knows by his number.
+  either side runs. Neither is Usain Bolt, whom PES
+  knows by his number, nor who has our skill "All Out" ([player_skills](../player_skills/README.md)).
 - **Shoulder to shoulder** a man with more Physical Contact slows him by up to a fifth.
 
 What is taken from the match but not understood keeps its address in its name (`kTeamUnknown_B8C4`). Names marked `INF` are our reading.

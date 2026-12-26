@@ -545,33 +545,39 @@ conflation happened.
 
 ---
 
-## §6 Inzaghi (972) and Roberto Carlos (1624) — the team-AI band
+## §6 Inzaghi (972) and Roberto Carlos (1624)
 
-**Both use `FUN_140A62D90` (the team slot's id), not `FUN_1406EA7B0`.** All six Inzaghi sites
-are in the team-AI band code; the first is at `0x14054C57A`:
+Rewritten on the evening of 25 December from the decompile; the version before spoke of a "special band" and a "lane". There is no lane table.
+**OBS**: read in the code. **INF**: inferred. `T` is the side's record; the man's number comes from `FUN_140A62D90`.
 
-```
-14054C56A: MOV EBP,dword ptr [RCX + RAX*0x8 + 0x8828]
-14054C571: MOV RCX,qword ptr [R13]
-14054C575: CALL 0x140a62d90             ; the slot's player id
-14054C57A: CMP EAX,0x3cc                ; 972 (Inzaghi)
-14054C57F: JNZ 0x14054c58a
-14054C581: CMP EBP,0x2
-14054C584: JZ 0x14054c6dd              ; -> the special branch
-```
+### Inzaghi: he waits up front, and nobody calls him away
 
-**=> for Inzaghi, and only when the band's value `EBP` is 2, the team-AI band takes the special
-branch.** The other five sites (`0x1405573A7`, `0x14056321E`, `0x1405948E7`, `0x1405A5B30`,
-`0x1405DC5CA`) are the same `CMP EAX,0x3CC` test in the other five band checks.
+"Partner" below: the entry of the man at `T + 0x8828` is 2. INF: he is one of a pair of forwards (docs/re/pes-re-community-qa.md, T5).
 
-The **Roberto Carlos** sites are the same shape with `0x658` (1624): `0x1406419EB`, `0x140641BE2`
-(both in the function at `0x140641690`), `0x14080EA54`, `0x14081CECB`, `0x1409945C5`, and
-`0x14099519A`.
+| place | everybody else | he |
+|---|---|---|
+| `0x1405A5B20` may he start his run | only with the skill or style PES asks for with number 0 (`0x140A64030`; INF: Goal Poacher), and only if his last run of certain kinds took more than 2.5 s | **always** (OBS) |
+| `0x1405948D0` waits by the box | never | yes, if he is a partner, at most 5 m short of the penalty area's line or beyond it, no wider than the value `+0x14` of the field record (INF: the goal area), and a distance PES keeps for him is at most 64 (OBS; INF: squared, so 8 m from the ball) |
+| `0x14054C400`, `0x1405571C0`, `0x140563040` | the search takes the first suitable mate by distance | passed over while he is a partner (OBS). What the chosen mate is wanted for: open |
+| `0x1405DC350` | a mate with that skill or style 0 is passed over, except in one case | always passed over (OBS) |
 
-**=> Inzaghi and Roberto Carlos both have a **special band** in the team AI**: the band whose
-value is the player's own, used to keep that player in a specific lane. The exact lane
-constants are OPEN — this pass reduced the *gate* (the id test and the band-value test) but not
-the lane table.
+### Roberto Carlos: two different things
+
+| place | everybody else | he |
+|---|---|---|
+| `0x140641690`, two questions: overtaking the man with the ball | not when the ball carrier is already farther forward in one case, and not under one of the team's settings (`T + 0xA508`) | both conditions do not count (OBS for the exceptions; "overtaking" INF) |
+| `0x140994090`, `0x140994C30`: INF where he runs then | one more condition on how wide he is, 6 m; and he stops when he was the last but one with the ball | neither counts (OBS) |
+| `0x14080E9D0`: the speed of a **free kick at goal**, km/h | starts from 93; at most 100 + 20 x (a value of the kick from 40 to 95)² | **starts from 110, at most 140** (OBS). For both, up to 20 more from 20 to 40 m and something for the kick itself |
+| `0x14081CBE0`: the spin of a kick | with the outside of the foot the quality is the square of his abilities (0.6 of the one, 0.4 of the other) | with the outside of the foot always full (OBS; "outside" INF, the sign of the kick's value `+0x13C`) |
+
+### As cards
+
+- **Lurker**: Inzaghi's six places.
+- **Storming Full Back**: Roberto Carlos's three functions of running.
+- **Thunder Free Kick**: his two of kicking. Apart, because one is of use without the other.
+
+Below none of these functions PES asks for another player's number (followed through all direct calls, not through calls by table), so they work by PES's own rule:
+[player_skills](../../src/pes/player_skills/README.md).
 
 ---
 
