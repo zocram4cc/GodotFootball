@@ -1,46 +1,53 @@
-# pes21_import: the PES 2021 image
+# pes21_import: the two memory pictures of your PES
 
-The image is a read-only dump of the running game's memory
-(`tools/pes21_import/dump_image.py`), not a decryption of the file on disk. It
-is what PES's match is translated from at build time (`tools/build_pes_layer.sh`)
-and what both matches map at run time.
+A match needs two pictures of the memory of your own running PES 2021 ([how a match uses them](../../docs/architecture.md)):
 
-## Making the image
+- the **image**: PES's program as it stands in memory once it has unpacked itself. The match program is translated from it when you build
+  (`tools/build_pes_layer.sh`) and reads its constants from it while it runs;
+- the **start state**: the whole memory of PES waiting in its main menu. A match starts from it.
 
-1. Start PES 2021 (the `PES2021.exe` process) and reach the main menu.
-2. Dump it (needs read access to the game's memory):
-   `sudo -n python3 tools/pes21_import/dump_image.py /path/to/pes_full.bin`
-   This reads `/proc/<pid>/mem` read-only, never writes to the game, and
-   writes the flat dump (file offset = VA − 0x140000000) plus a `.maps` file.
-   It refuses to overwrite an existing dump without `--force`.
-3. Point the build at it: `export PES_EXE=/path/to/pes_full.bin`
-   (with `GF_DIFF_PYTHON` set, as `tools/dev/diffharness/README.md` says).
+Both are taken by reading `/proc/<pid>/mem`, which needs `sudo`. Nothing of PES is written, and neither picture belongs in the repository.
 
-## A match needs the image
+## Taking them
 
-PES's own match (`pes_match`) needs it: `docs/architecture.md`.
+1. Start PES 2021 (the `PES2021.exe` process) and go to its main menu.
+2. The image:
+
+   ```bash
+   sudo python3 tools/pes21_import/dump_image.py /path/to/pes_full.bin
+   ```
+
+   It does not pause the game. It writes a flat dump (file offset = address − 0x140000000) and a `.maps` file beside it, and refuses to overwrite an existing
+   dump without `--force`. `--pid PID` picks a process if there are several.
+3. The start state, with the image of the same PES:
+
+   ```bash
+   sudo python3 tools/pes21_import/take_state.py /path/to/state /path/to/pes_full.bin
+   ```
+
+   `/path/to/state` must not exist yet. PES stands still for some seconds while its memory is read and then goes on.
+4. Point the build and the game at the image: `export PES_EXE=/path/to/pes_full.bin`. The build also needs `GF_DIFF_PYTHON`, a Python with `capstone`
+   ([the project's README](../../README.md)).
 
 ## Checking the image
 
-`python3 tools/pes21_import/verify_image.py --image $PES_EXE` hashes every
-stable section against `tools/pes21_import/image_hashes.json` (SHA-256 hashes
-only, no PES bytes) and names any section that differs. The `diff_image_verify`
-ctest runs it whenever `PES_EXE` is set.
+`python3 tools/pes21_import/verify_image.py --image "$PES_EXE"` hashes every stable section against `image_hashes.json` (SHA-256 hashes only, no PES bytes)
+and names any section that differs. The `diff_image_verify` test runs it whenever `PES_EXE` is set.
 
-## Interoperability basis
+## Why this is allowed
 
-The project reads the user's own running copy for interoperability: the format of the
-dump (flat, offset = VA − 0x140000000) is the project's, and the hashes pin the image
-the translator's facts were taken from. No PES bytes ship in this repo;
-everything PES-derived regenerates from the user's install by script.
+The project reads your own running copy for interoperability: the format of the dump is the project's, and the hashes pin the image the translator's facts
+were taken from. No PES bytes are in this repository; everything derived from PES is made again from your install by script.
 
 ## `.impdata`: code at 0x143D14000..0x15B952000 is in the image
 
-The dump carries the whole `.impdata` section (the protector's section, which holds 2,273 relocated game functions
-reached through `jmp rel32` thunks in `.trace`). It is plain code, byte-identical in `PES2021.exe`, the dump and every
-full capture except a few state words (31 pages in all). The Ghidra bridge's program ends at 0x143D13FFF, so the
-bridge cannot decompile it (`thunk_EXT_FUN_144...`); the image can be decoded, and `translate/pdata.py` does so (a function
-with no `.pdata` entry gets its extent from a linear decode; a VM entry or opaque-return body is refused by name).
-A slim capture drops these pages; `full_snapshot.py` serves them from the image except `IMPDATA_VOLATILE_RVA`, the
-31 pages that differ in any full capture. After a new dump or build, regenerate that constant:
-`python3 tools/pes21_import/volatile_pages.py --image $PES_EXE FULL_CAPTURE_DIR [FULL_CAPTURE_DIR ...]`.
+The dump carries the whole `.impdata` section (the protector's section, which holds 2,273 relocated game functions reached through `jmp rel32` thunks in
+`.trace`). It is plain code, byte-identical in `PES2021.exe`, the dump and every full capture except a few state words (31 pages in all). The Ghidra bridge's
+program ends at 0x143D13FFF, so the bridge cannot decompile it (`thunk_EXT_FUN_144...`); the image can be decoded, and `../dev/translate/pdata.py` does so (a
+function with no `.pdata` entry gets its extent from a linear decode; a VM entry or opaque-return body is refused by name). A slim capture drops these pages;
+`full_snapshot.py` serves them from the image except `IMPDATA_VOLATILE_RVA`, the 31 pages that differ in any full capture. After a new dump or a new build of
+the game, make that constant again:
+
+```bash
+python3 tools/pes21_import/volatile_pages.py --image "$PES_EXE" FULL_CAPTURE_DIR [FULL_CAPTURE_DIR ...]
+```
