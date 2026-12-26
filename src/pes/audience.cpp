@@ -22,6 +22,24 @@ constexpr float kStandingJitter = 0.05f;   // 0x1429f9120, times rand % 10, towa
 constexpr float kHomeFrom = 0.6f, kAwayUpTo = 0.4f;  // 0x141a3ad17, 0x141a3b7f1
 constexpr float kShareScale = 250.0f;      // support value -> percent, 0x141a3b7d9
 constexpr float kShareCurve = 4.0f, kShareTop = 0.8f;  // 0x1425656c0, 0x142572348 (0x141a3e430)
+// The draws of a man (0x141a3e430), percentages out of 100.
+constexpr uint32_t kSkinFirstPercent = 51;    // below it the side's skin group, here the first
+constexpr uint32_t kShirtPercent = 50;        // of supporters: a team shirt, the others clothes in its colours
+constexpr uint32_t kSecondPercent = 11;       // of either: the second shirt or colour
+constexpr uint32_t kFlagAbove = 30;           // a draw above it sets his flag
+constexpr int kSkinGroups = 4, kFaceColumns = 10;  // faces: 10 a skin group, the first two groups share one
+constexpr int kWomenFaces = 30;               // cells 30..39
+// Which bodies take which faces (by body, 0x142aa4430 and 0x142aa4440): every third of the twelve dry ones and the
+// second rain body are women, the fifth of each six takes faces 4 or 9 of its skin group.
+constexpr int kSeasonBodies = 6, kWomanRainBody = 13;
+constexpr int kWomanEvery = 3, kTwoFaceBody = 4, kTwoFaces[2] = {4, 9};
+// In rain the two rain bodies stand in for some of the men of the second and sixth: the others wear the first, third,
+// fourth and fifth. Measured, the rain bodies' share of the men was 20.1, 22.0, 23.6 and 23.6 % in four captured rain
+// matches. PES draws a body for each of its 100 pose models (0x141a40520, tables at 0x142aa4378 and 0x142aa43a8) and
+// then shares the men out among the models; that sharing is not read, so the men are dressed by the measured share.
+// shortcut: PES's winter bodies (the second six) are drawn evenly, rain or not; no captured match was in winter.
+constexpr uint32_t kRainBodiesPercent = 22;
+constexpr int kRainBodies[2] = {12, 13}, kBodiesInRain[4] = {0, 2, 3, 4};
 
 struct Reader {
   std::span<const uint8_t> b;
@@ -51,7 +69,54 @@ struct Rng {
 Vec3 Lerp(const Vec3& a, const Vec3& b, float t) { return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t}; }
 float Distance(const Vec3& a, const Vec3& b) { return std::hypot(a.x - b.x, a.y - b.y, a.z - b.z); }
 
+bool Woman(int body) { return body < 2 * kSeasonBodies ? body % kWomanEvery == kWomanEvery - 1 : body == kWomanRainBody; }
+
 }  // namespace
+
+AudienceMan DrawAudienceMan(uint32_t& seed, int body, bool home, int supporters) {
+  Rng rng{seed};
+  const auto draw = [&](uint32_t n) { return rng.Next() % n; };
+  AudienceMan man;
+  const int skin = draw(100) < kSkinFirstPercent ? 0 : int(draw(kSkinGroups));
+  int face;
+  if (Woman(body)) {
+    face = kWomenFaces + int(draw(kFaceColumns));
+  } else {
+    face = int(draw(kFaceColumns - 2));  // columns 0..3 and 5..8 ...
+    if (face >= 4) ++face;
+    if (body < 2 * kSeasonBodies && body % kSeasonBodies == kTwoFaceBody) face = kTwoFaces[draw(2)];  // ... or 4 and 9
+    face += std::max(skin - 1, 0) * kFaceColumns;
+  }
+  man.face = uint8_t(face);
+  if (draw(100) < uint32_t(supporters)) {
+    if (draw(100) < kShirtPercent)
+      man.shirt = draw(100) < kSecondPercent ? 2 : 1;
+    else
+      man.teamColour = uint8_t((draw(100) < kSecondPercent ? 2 : 1) + (home ? 0 : 2));
+  }
+  man.colour = uint8_t(rng.Next() & 0x7f);
+  man.clothes = uint8_t(rng.Next() & 0x3f);
+  man.half = !(rng.Next() & 1);
+  man.third = uint8_t(draw(3));
+  man.flagged = draw(100) > kFlagAbove;
+  seed = rng.x;
+  return man;
+}
+
+int DrawAudienceBody(uint32_t& seed, AudienceWeather weather) {
+  Rng rng{seed};
+  int body;
+  if (weather.winter)
+    body = kSeasonBodies + int(rng.Next() % kSeasonBodies);
+  else if (!weather.rain)
+    body = int(rng.Next() % kSeasonBodies);
+  else if (rng.Next() % 100 < kRainBodiesPercent)
+    body = kRainBodies[rng.Next() % 2];
+  else
+    body = kBodiesInRain[rng.Next() % 4];
+  seed = rng.x;
+  return body;
+}
 
 std::optional<std::vector<AudienceRow>> ParseAudienceArea(std::span<const uint8_t> blob, std::string* error) {
   Reader r{blob};
@@ -270,13 +335,12 @@ bool AnimePlayer::Advance(const std::vector<int>& clips, const std::vector<int>&
   return graph != nullptr;
 }
 
-std::vector<AudienceSeat> AudienceSeatsOf(std::span<const AudienceRow> rows, int layout, int models) {
+std::vector<AudienceSeat> AudienceSeatsOf(std::span<const AudienceRow> rows, int layout, AudienceWeather weather) {
   // Facing per side as PES sets it (0x141ad09e6): towards the pitch.
   constexpr float pi = std::numbers::pi_v<float>;
   constexpr float kYaw[kAudienceSides] = {pi, 0.0f, pi / 2, -pi / 2};
   std::vector<AudienceSeat> seats;
   Rng rng{0x2545F491u};  // PES's seed is the clock's; any non-zero one gives the same kind of crowd
-  int lastModel = -1;
   for (const AudienceRow& row : rows) {
     // The integer part of the support value marks a standing quad (0x141a3b707..0x141a3b781).
     const float raw = std::trunc(row.share[layout & 1] * 1000.0f) / 1000.0f;
@@ -305,23 +369,9 @@ std::vector<AudienceSeat> AudienceSeatsOf(std::span<const AudienceRow> rows, int
         seat.standing = standing;
         seat.block = row.block;
 
-        int model = models > 0 ? int(rng.Next() % uint32_t(models)) : 0;
-        if (model == lastModel && models > 1) model = (model + 1) % models;  // never the same twice in a row
-        seat.model = uint8_t(lastModel = model);
-        // 0x141a3e430 with the match's default settings: skin group, face, then whether he supports.
-        const int skin = rng.Next() % 100 < 51 ? 0 : int(rng.Next() & 3);
-        int face = int(rng.Next() & 7);
-        if (face >= 4) ++face;
-        seat.face = uint8_t(std::max(skin - 1, 0) * 10 + face);
-        seat.clothes = uint8_t(rng.Next() & 0x3f);
-        seat.colour = uint8_t(rng.Next() & 0x7f);
         seat.away = home ? 0 : 1;
-        if (rng.Next() % 100 < supporters) {
-          if (rng.Next() % 100 < 50)
-            seat.shirt = 1;
-          else
-            seat.teamColour = uint8_t((rng.Next() % 100 < 11 ? 2 : 1) + (home ? 0 : 2));
-        }
+        seat.body = uint8_t(DrawAudienceBody(rng.x, weather));
+        seat.man = DrawAudienceMan(rng.x, seat.body, home, int(supporters));
         seats.push_back(seat);
       }
     }
