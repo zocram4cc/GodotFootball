@@ -297,7 +297,7 @@ func _return_from_teams() -> bool:
 
 func _add_match_page() -> void:
 	_menu.add_film("match", FOLDER % "general/matchMenu", "matchMenu")
-	for label: String in ["emblemCompe_on", "coach_on", "ready_off", "setNumChoices_%d" % BUTTONS.size(), "scroll_stop", "playerModel_show"]:
+	for label: String in ["emblemCompe_on", "coach_off", "ready_off", "setNumChoices_%d" % BUTTONS.size(), "scroll_stop", "playerModel_show"]:
 		_menu.play("match", label)
 
 func _fill_match_page() -> void:

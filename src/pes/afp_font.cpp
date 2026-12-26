@@ -46,7 +46,7 @@ std::optional<Glyph> Font::Find(uint32_t utf8) const {
   for (int y = 0; y < g.height; ++y)
     for (int x = 0; x < g.width; ++x) {
       const uint8_t pair = data_[from + row * size_t(y) + size_t(x) / 2];
-      g.coverage[size_t(y) * size_t(g.width) + size_t(x)] = uint8_t((x & 1 ? pair >> 4 : pair & 0xF) * 0x11);
+      g.coverage[size_t(y) * size_t(g.width) + size_t(x)] = uint8_t((x & 1 ? pair & 0xF : pair >> 4) * 0x11);  // the high half is the left pixel
     }
   return g;
 }
