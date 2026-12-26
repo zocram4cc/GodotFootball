@@ -161,8 +161,8 @@ missed. The new scan follows the number through every branch from each call that
 It could miss: code in the packer's virtual machine; a number first stored in an object and compared later; a number passed to another function that
 compares it with a value from memory; a compare against a number below 20000 that is read by some other path.
 
-Who it acts on: **COM** = reached by computer players too; **pad** = only a human's input reaches it. The pad-only ones rest on this (inferred, not
-measured): the computer's think units build feint answers with the command numbers 0x0C, 0x11 and 0x14 only (`0x14212CC20`, `0x14212D180`, `0x1421314A0`,
+Who it acts on: **COM** = reached by computer players too; **pad** = only a human's input reaches it. **The pad entries are doubtful** (see below the
+tables). They rest on this (inferred): the computer's think units build feint answers with the command numbers 0x0C, 0x11 and 0x14 only (`0x14212CC20`, `0x14212D180`, `0x1421314A0`,
 `0x14213647D`), and the table at `0x1425EC130` turns a command into the kind of a feint. The feints below need commands 0x09, 0x0A, 0x18, 0x1A, 0x1C, 0x1D.
 
 ### By number, in the code
@@ -220,6 +220,13 @@ The goal celebration table (in the object at `0x1436F4FB8`, `+0x438`, number to 
 card cannot say whose celebration; the owner or Main has to decide.
 
 Ronaldo (R9: 61327, 104488, 109566, 110562): no rule in the code and no entry in the three tables.
+
+**Counted afterwards** (one match, 818 against 833, seed 1239390786, every card for every man): these hooks answered: Sweeper Keeper, Lurker (21 of its
+places), Storming Full Back, Thunder Free Kick (swerve), Joga Bonito (`1407DA269`, `1408505B5`, `140850899`, `140850BF7`), Step Master (`140823A60`),
+Cut-in Touch, Curl Master, Roulette Touch, Turning Lean, Raw Strike, Box Crosser, Eighth Move, Switch Turn, Outside Touch. None: Feint Artist, Show
+Fall, Sole Trap, Chapeau Touch, Sombrero Touch, Nedved Drive and Robben Drive (behind Curl Master or Joga Bonito in the motion order); All Out is by
+hand and was not counted. **`1407DA269` answering shows that the computer's command numbers above are not all**: it lies behind commands 0x08, 0x09
+or 0x0B, marked "pad" above. Until the computer's commands are read completely, no "pad" entry is proven.
 
 ## Rules bound to a team (26 December)
 

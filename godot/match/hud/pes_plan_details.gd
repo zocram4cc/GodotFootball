@@ -43,7 +43,7 @@ const TEXTS_COM_STYLES: Array[int] = [0x160000B, 0x160000D, 0x160004C, 0x1600012
 # Skills of ours (src/pes/player_skills), which PES has no texts for: in the order of their bits, from the one behind PES's last.
 # A line is all the page has for a card, so what a computer player cannot use is said in it (docs/re/pes-re-special-players.md, inferred).
 const CARDS: Array[String] = ["All Out", "Sweeper Keeper", "Feint Artist (no effect on COM players)", "Lurker", "Storming Full Back",
-		"Thunder Free Kick", "Joga Bonito (feints: no effect on COM players)", "Step Master (feints: no effect on COM players)", "Cut-in Touch",
+		"Thunder Free Kick", "Joga Bonito", "Step Master", "Cut-in Touch",
 		"Curl Master", "Show Fall", "Sole Trap", "Roulette Touch", "Chapeau Touch", "Sombrero Touch", "Turning Lean", "Raw Strike", "Box Crosser",
 		"Eighth Move", "Switch Turn", "Nedved Drive", "Outside Touch", "Robben Drive"]
 # The film's fields in the order of PES's positions.
