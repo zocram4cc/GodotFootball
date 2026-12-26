@@ -817,7 +817,13 @@ void AwaitSignal(PesState& s) {
 }
 
 // Whether the game has the file `rcx`: 0x1414A8D60 asks CRI's packs or fox's.
-void FileExists(PesState& s) { s.gpr[RAX] = g_files.Exists(reinterpret_cast<const char*>(s.gpr[RCX])); }
+void FileExists(PesState& s) {
+  const std::string_view path = reinterpret_cast<const char*>(s.gpr[RCX]);
+  s.gpr[RAX] = g_files.Exists(path.data());
+  // The menus' way is in these scripts; one is asked for when the menus go there.
+  constexpr std::string_view kScripts = "/script/flow/";
+  if (const size_t at = path.find(kScripts); at != path.npos) std::fprintf(stderr, "boot: frame %d: the menus go to %s\n", g_frame_number, path.data() + at + kScripts.size());
+}
 
 // Films (sys::MovieManager's step, 0x14149D400): CRI plays them for PES, and it is not here. Each one asked for has ended at once: its source is taken from
 // the queue as at the end of a film, and the film stands idle again.
@@ -1408,16 +1414,6 @@ static void RunGameFrame() {
   Store(thread + kElapsed_us, At<double>(thread + kElapsed_us) + At<double>(thread + kStep_us));
 }
 
-// The menus' script begins when PES's reset listener hears this word; the script's name is its own then ("ProcRoot"). INF: the readable part of the program
-// only hears it, so the scrambled one says it once everything is ready.
-constexpr uint32_t kReadySteps = 15;
-static void BeginMenus() {
-  constexpr uint64_t kTaskManager = 0x143704E88, kSend = 0x14149B790;
-  constexpr uint32_t kReset = 0x1010001;
-  static const char kItsOwn[] = "";
-  CallPes(kSend, {At<uint64_t>(kTaskManager), kReset, reinterpret_cast<uint64_t>(kItsOwn)});
-}
-
 void BootPes() {
   ReadImports();
   PutInOurs();
@@ -1445,8 +1441,6 @@ void BootPes() {
     CallPes(kFrame, {});
     RunGameFrame();
     static uint64_t before = ~uint64_t{0};
-    static bool begun = false;
-    if (At<uint32_t>(kReadyStep) == kReadySteps && !std::exchange(begun, true)) BeginMenus();
     if (const uint64_t now = uint64_t{At<uint32_t>(kReadyStep)} << 32 | At<uint32_t>(kBaseStep); std::exchange(before, now) != now)
       std::fprintf(stderr, "boot: frame %llu: part %u readies itself, base at %u\n", static_cast<unsigned long long>(frame), At<uint32_t>(kReadyStep), At<uint32_t>(kBaseStep));
   }
