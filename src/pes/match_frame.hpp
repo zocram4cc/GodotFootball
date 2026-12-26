@@ -40,6 +40,10 @@ inline constexpr int kMatchEvents = 48;
 // A man's record of the match, as PES's "Individual Match Records" shows it: its rows in PES's order (0x1404DCA70), of which 11, 13 and 14 have
 // fields of their own.
 inline constexpr int kRecordRows = 19, kRecordMen = 17;  // PES lists at most so many of a side (0x1404EAD30)
+inline constexpr int kWins = 32;                         // PES keeps the places of a side's last ball wins, so many
+struct Place {
+  float along = 0, across = 0;  // 0 to 1: towards the other goal, and from the left
+};
 inline constexpr int kAreaCells = 140;                   // the play area: 14 rows from the other goal line to his own, 10 across
 struct ManRecord {
   char name[64] = {};  // as PES shows it, with the colour a team gave it
@@ -57,6 +61,9 @@ struct MatchReport {
   MatchEvent event[kMatchEvents];  // as they came
   uint8_t men[2] = {};             // of `man`, in PES's order: those who began by position, then those who came on
   ManRecord man[2][kRecordMen];
+  uint8_t attack[2][3] = {};       // where a side attacked, percent: left, centre, right (0x1408C8980)
+  uint8_t wins[2] = {};            // of `won`
+  Place won[2][kWins] = {};        // where a side won the ball
 };
 
 // What PES's in-match HUD shows (docs/ports/pes-port-MatchHud.md): its own record, read after each frame. Times are in 1/60 s of play.

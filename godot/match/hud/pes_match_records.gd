@@ -49,6 +49,7 @@ func setup(library: PesLibrary, of: Object, team: Callable, team_name: Callable)
 		err = _menu.add_film(FILM, FOLDER % "general/resultPlayerStats", MOVIE)
 	if err != OK:
 		return err
+	_menu.paint_shapes(FILM)  # the yellow of the play area is the film's own shapes
 	for head in 2:
 		_menu.add_film_in(FILM, "headline_%d" % head, "", _head(head), FOLDER % PARTS, "cmnHeadline", true)
 	# INF: the plates by PES's picture of the page, whose panels have the headline's colour.

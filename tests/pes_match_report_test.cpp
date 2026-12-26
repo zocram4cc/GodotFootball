@@ -123,6 +123,28 @@ TEST(MatchReport, AManIsListedAsPesListsHimWithHisOwnCounts) {
   EXPECT_EQ(he.area[4], 0);
 }
 
+TEST(MatchReport, AttacksAreSharedToAHundredAndBallWinsComeFromTheRing) {
+  Record record;
+  record.NobodyOn();
+  const auto cell = [&](int side, int period, int row, int column, uint16_t n) {
+    record.Set(0x59650 * side + 0xAE8 + 0x11A0 * period + 4 * (column + 10 * row), n);
+  };
+  cell(0, 0, 9, 0, 1), cell(0, 4, 13, 5, 1), cell(0, 1, 10, 9, 1);
+  cell(0, 0, 8, 1, 100);  // behind the attacking rows: not counted
+  record.Set(0x59650 + 0x6308, 2u), record.Set(0x59650 + 0x630C, 1u);  // two wins, the next goes into slot 1
+  record.Set(0x59650 + 0x6310, 0.25f), record.Set(0x59650 + 0x6390, 0.75f);
+  record.Set(0x59650 + 0x6310 + 4 * 31, 0.5f), record.Set(0x59650 + 0x6390 + 4 * 31, 0.1f);
+  const pes::MatchReport r = record.Read();
+  EXPECT_EQ(r.attack[0][0], 34);
+  EXPECT_EQ(r.attack[0][1], 33);
+  EXPECT_EQ(r.attack[0][2], 33);
+  EXPECT_EQ(r.attack[1][0] + r.attack[1][1] + r.attack[1][2], 0);
+  ASSERT_EQ(r.wins[1], 2);
+  EXPECT_FLOAT_EQ(r.won[1][0].along, 0.25f);
+  EXPECT_FLOAT_EQ(r.won[1][1].across, 0.1f);
+  EXPECT_EQ(r.wins[0], 0);
+}
+
 TEST(MatchReport, ShootOut) {
   Record record;
   record.Count(1, 8, 0, 8, 1);

@@ -69,6 +69,14 @@ class PesHud : public RefCounted {
     std::map<std::string, Color> colours;
     std::map<std::string, std::pair<double, Color>> gauges;
     std::map<std::string, Ref<Texture2D>> pictures;
+    struct Marks {
+      std::string image;
+      PackedVector2Array places;  // 0 to 1 of the clip's rectangle
+    };
+    std::map<std::string, Marks> marks;
+    // A menu film's rectangles with a colour of their own are painted only where asked: PES's program hides some (the game plan's area panels, a
+    // "fullHDChecker" in the settings' list), and which was compared with its pictures for the individual records alone.
+    bool paints_shapes = false;
     pes::afp::Movie dot;
     std::unique_ptr<pes::afp::Player> dot_player;
     PackedVector2Array dots;

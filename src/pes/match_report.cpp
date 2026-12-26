@@ -31,6 +31,11 @@ constexpr size_t kCameOn = 0x18EC, kWentOff = 0x18ED, kBegan = 0x1933, kRating =
 constexpr uint8_t kNeverOn = 0xFF;
 constexpr int kAreaRows = 14, kAreaColumns = 10, kAreaSteps = 5;
 constexpr size_t kBestMan = 0x108DA4, kSquadMen = 0xA8, kSquadStride = 0x128, kSquadKey = 0x30;  // the key: a u16, and a u32 at +4
+// Of a side: where the ball was while it attacked, a grid of 14 rows towards the other goal by 10, one for each of five periods (0x1408C9770);
+// PES counts the five rows next to that goal and the low half of each word (0x1408C8980). And the places of its last ball wins, a ring: how many,
+// the next one's slot, then 32 along the pitch and 32 across (0x1408CB2E0).
+constexpr size_t kAttackGrid = 0xAE8, kAttackPeriod = 0x11A0, kWinsRing = 0x6308, kWinsAcross = 8 + sizeof(float) * kWins;
+constexpr int kPeriods = 5, kFirstAttackingRow = 9, kFirstCentre = 3, kFirstRight = 7;
 // PES's rows: the kind of event that fills each, and the one in its brackets; -1: none (0x1404DCA70).
 struct Row { int row, kind, of; };
 constexpr Row kRecordKinds[] = {{0, 0x00, -1}, {1, 0x03, -1}, {2, 0x02, -1}, {3, 0x04, -1}, {4, 0x06, 0x11}, {5, 0x16, 0x17}, {6, 0x1E, -1}, {7, 0x37, 0x38},
@@ -111,6 +116,37 @@ void ReadManRecord(const uint8_t* from, const float* area_steps, ManRecord& to) 
 }
 
 // The men of a side in PES's order (0x1404EACC0).
+// PES's percentages add to a hundred: the whole parts, then one more for the largest remainders.
+void ReadAttack(const uint8_t* side, uint8_t (&out)[3]) {
+  uint32_t third[3] = {};
+  for (int period = 0; period < kPeriods; ++period)
+    for (int row = kFirstAttackingRow; row < kAreaRows; ++row)
+      for (int column = 0; column < kAreaColumns; ++column)
+        third[column < kFirstCentre ? 0 : column < kFirstRight ? 1 : 2] += At<uint16_t>(side + kAttackGrid + kAttackPeriod * period + 4 * (column + kAreaColumns * row));
+  const uint32_t all = third[0] + third[1] + third[2];
+  float share[3] = {};
+  int sum = 0;
+  for (int i = 0; i < 3; ++i) {
+    share[i] = all ? float(third[i]) / float(all) * 100.0f : 0;
+    out[i] = uint8_t(share[i]);
+    share[i] -= float(out[i]);
+    sum += out[i];
+  }
+  int order[3] = {0, 1, 2};
+  std::stable_sort(order, order + 3, [&](int a, int b) { return share[a] > share[b]; });
+  for (int i = 0; sum && i < 100 - sum && i < 3; ++i) ++out[order[i]];
+}
+
+void ReadWins(const uint8_t* side, uint8_t& n, Place (&out)[kWins]) {
+  const uint8_t* const ring = side + kWinsRing;
+  const uint32_t count = At<uint32_t>(ring), next = At<uint32_t>(ring + 4);
+  n = uint8_t(std::min<uint32_t>(count, kWins));
+  for (uint32_t i = 0; i < n; ++i) {
+    const uint32_t slot = (next - i - 1) % kWins;
+    out[i] = {At<float>(ring + 8 + sizeof(float) * slot), At<float>(ring + kWinsAcross + sizeof(float) * slot)};
+  }
+}
+
 void ReadManRecords(const uint8_t* record, const ReportTeams& teams, int side, MatchReport& out) {
   struct Listed { int man, began, position, came_on; } listed[kRecordMen];
   int n = 0;
@@ -136,7 +172,11 @@ void ReadManRecords(const uint8_t* record, const ReportTeams& teams, int side, M
 }  // namespace
 
 void ReadMatchReport(const uint8_t* record, const ReportTeams& teams, MatchReport& out) {
-  for (int side = 0; side < 2; ++side) ReadManRecords(record, teams, side, out);
+  for (int side = 0; side < 2; ++side) {
+    ReadManRecords(record, teams, side, out);
+    ReadAttack(record + kSideStride * side, out.attack[side]);
+    ReadWins(record + kSideStride * side, out.wins[side], out.won[side]);
+  }
   double had[2] = {};
   for (int side = 0; side < 2; ++side)
     for (int i = 0; i < kMinutes; ++i) had[side] += At<float>(record + kPossession[side] + sizeof(float) * i);
