@@ -6,7 +6,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
-#include <numbers>
 
 namespace pes {
 namespace {
@@ -353,9 +352,6 @@ bool AnimePlayer::Advance(const std::vector<int>& clips, const std::vector<int>&
 }
 
 std::vector<AudienceSeat> AudienceSeatsOf(std::span<const AudienceRow> rows, int layout, AudienceWeather weather) {
-  // Facing per side as PES sets it (0x141ad09e6): towards the pitch.
-  constexpr float pi = std::numbers::pi_v<float>;
-  constexpr float kYaw[kAudienceSides] = {pi, 0.0f, pi / 2, -pi / 2};
   std::vector<AudienceSeat> seats;
   Rng rng{0x2545F491u};  // PES's seed is the clock's; any non-zero one gives the same kind of crowd
   for (const AudienceRow& row : rows) {
@@ -382,7 +378,7 @@ std::vector<AudienceSeat> AudienceSeatsOf(std::span<const AudienceRow> rows, int
         seat.pos = Lerp(from, to, (offset + float(s)) / float(n));
         if (standing) seat.pos = Lerp(seat.pos, Lerp(fromNext, toNext, (offset + float(s)) / float(n)), float(rng.Next() % 10) * kStandingJitter);
         seat.pos.y -= kSink_m;
-        seat.yaw = kYaw[row.side];
+        seat.yaw = std::atan2(D.z - A.z, A.x - D.x);  // square to the front edge, as in every record of a captured match
         seat.standing = standing;
         seat.block = row.block;
 

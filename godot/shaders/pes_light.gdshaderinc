@@ -78,6 +78,10 @@ vec4 pes_map_light(vec2 at, vec3 view_normal, vec3 albedo, mat4 inv_view) {
 	return vec4(texture(light_map, at).rgb * (ratio * (1.0 - away) + albedo * away), 1.0);
 }
 
+#if defined(PES_ID3)
+#include "res://shaders/pes_grass_sheen.gdshaderinc"
+#endif
+
 #ifndef PES_OWN_LIGHT
 // PES's Fresnel is a table (g_lut1) that is not found; Schlick stands in for it.
 void light() {
@@ -105,7 +109,21 @@ void light() {
 	float NdotV = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 H = normalize(LIGHT + VIEW);
 	float NdotH = clamp(dot(NORMAL, H), 0.0, 1.0);
-	DIFFUSE_LIGHT += clamp(max(NdotL + T * (1.0 - NdotL * NdotL), tint.w * T), 0.0, 1.0) * LIGHT_COLOR * ATTENUATION;
+	vec3 diffuse = clamp(max(NdotL + T * (1.0 - NdotL * NdotL), tint.w * T), 0.0, 1.0) * LIGHT_COLOR * ATTENUATION;
+	DIFFUSE_LIGHT += diffuse;
+	float spec_share = 1.0;
+#if defined(PES_ID3)
+	// In a match with a sun the grass's sheen and specular light follow the sun's shadow (pes_grass_sheen.gdshaderinc).
+	// Godot shows fragment() no shadow, so it sets both as in the shade and the sun's light adds the rest.
+	if (pes_sun_travel.w > 0.5) {
+		spec_share = SHEEN_SHADOW_SPEC;
+		if (LIGHT_IS_DIRECTIONAL) {
+			spec_share = mix(SHEEN_SHADOW_SPEC, SHEEN_SUN_SPEC, ATTENUATION);
+			// shortcut: the sheen's share of the sky's light stays as in the shade (the sky's is added outside light()).
+			DIFFUSE_LIGHT += diffuse * ATTENUATION * pes_sun_extra / max(ALBEDO, vec3(1e-4));
+		}
+	}
+#endif
 
 	float r = max(ROUGHNESS, 0.02);
 	float a = r * r;
@@ -114,6 +132,6 @@ void light() {
 	float k = a * 0.5;
 	float vis = 1.0 / ((sNdotL * (1.0 - k) + k) * (NdotV * (1.0 - k) + k));
 	float F = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(H, LIGHT), 0.0, 1.0), 5.0);
-	SPECULAR_LIGHT += min(LIGHT_COLOR * F * D * vis * sNdotL * 0.25 * BACKLIGHT.g * tint.rgb * ATTENUATION, vec3(1e4));
+	SPECULAR_LIGHT += min(LIGHT_COLOR * F * D * vis * sNdotL * 0.25 * BACKLIGHT.g * spec_share * tint.rgb * ATTENUATION, vec3(1e4));
 }
 #endif

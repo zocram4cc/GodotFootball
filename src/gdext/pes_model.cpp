@@ -168,7 +168,10 @@ class StaticBuild {
     }
     if (shaderPath == GOAL_NET_SHADER) PaintNet(mat);
     if (fm.technique == "pes3DFW_Constant_Color_NDR") mat->set_shader_parameter("self_colored", true);
-    if (shaderPath == GLASS_SHADER) mat->set_shader_parameter("normal_by_uv2", EndsWith(fm.technique, "_NrmUV"));
+    if (shaderPath == GLASS_SHADER) {
+      mat->set_shader_parameter("normal_by_uv2", EndsWith(fm.technique, "_NrmUV"));
+      mat->set_shader_parameter("mirrors", false);
+    }
     if (shaderPath == CUBE_GLASS_SHADER) mat->set_shader_parameter("box_projected", fm.technique.starts_with("pes3DFW"));
     if (ReadsSecondSpace(fm.technique)) {
       mat->set_shader_parameter("normal_by_uv1", Contains(fm.technique, "_NrmUV"));

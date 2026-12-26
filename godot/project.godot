@@ -85,6 +85,10 @@ pes_probe_cell={
 "type": "float",
 "value": 0.0
 }
+pes_sun_travel={
+"type": "vec4",
+"value": Vector4(0, -1, 0, 0)
+}
 pes_probe_grid={
 "type": "sampler3D",
 "value": ""
