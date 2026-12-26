@@ -61,6 +61,8 @@ void PrintPesCallers() {
 
 }  // namespace
 
+void TellPesCallers() { PrintPesCallers(); }
+
 bool LayerHolds(uint64_t va) { return __real_lookup(va).fn != nullptr; }
 
 PesDispatch __wrap_lookup(uint64_t va) {

@@ -95,11 +95,17 @@ void MaskExceptions(uint64_t after) {
 }
 
 void Found(uint64_t va);
-// Functions of PES's own that only lie among the packer's code, read one by one: a flag's test, a table, a constructor, an address.
+// Functions of PES's own that only lie among the packer's code. PES_PLAIN: their instructions' addresses, from tools/dev/packed_places.py.
 bool IsPlain(uint64_t va) {
-  constexpr uint64_t kPlain[] = {0x14EB13010, 0x14EB125A0, 0x15B7772C0, 0x15B82B8A0, 0x15B93F500, 0x14EB11F20, 0x15B941BF0};
-  constexpr uint64_t kLongest = 0x90;
-  return std::any_of(std::begin(kPlain), std::end(kPlain), [va](uint64_t at) { return va >= at && va < at + kLongest; });
+  static const std::set<uint64_t> plain = [] {
+    std::set<uint64_t> read;
+    if (FILE* list = std::getenv("PES_PLAIN") ? std::fopen(std::getenv("PES_PLAIN"), "r") : nullptr) {
+      for (unsigned long long at; std::fscanf(list, "%llx", &at) == 1;) read.insert(at);
+      std::fclose(list);
+    }
+    return read;
+  }();
+  return plain.contains(va);
 }
 // Stops the emulator wherever the code goes on elsewhere than behind the last block and that place is held in C++, or the last block ended in a
 // return or a call: Emulate then decides what it is.
