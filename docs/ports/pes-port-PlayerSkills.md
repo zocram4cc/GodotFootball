@@ -108,6 +108,34 @@ The lower figure without the card is a kicker of power 60, capped by it; the upp
 Swerve: 12 real kicks, asked again as taken with the outside of the foot. PES's spin figure is 2.0 to 7.8 times as large with the card in 9, the same in 3.
 As the kicks were actually taken in the four matches of the paired rules (8 of them), the answer was the same with and without the card.
 
+## Handover, 26 December (sprint ended mid-work)
+
+**Order standing (owner):** every special-player rule becomes a generic card; where computer players cannot reach it, the card's description in the game says so
+("No effect on COM players."); Feint Artist stays; no invented cards; team rules are to be reported, not built.
+
+**Built, not measured:** 23 cards, every rule of [pes-re-special-players](../re/pes-re-special-players.md), "All places, scanned again", except the goal
+celebrations and the crowd's "star" cue; skill bits 41 to 63 are all used. One hook on `0x140A62D90` and `0x140A641D0` picks the answer by
+the place that asks (table `kPlaces`, checked sorted at compile time). The player page lists the cards. The three pad-only cases say "no effect on COM
+players" in their line. Grouping: Neymar's feints, list feint, sole feints and goal-scene value are Feint Artist (Marcelo's turn goes with it, the same
+rule), his fall is Show Fall; Neuer's motion flag went into Sweeper Keeper.
+
+**Missing:**
+1. The player page with cards has **no picture**: long lines may be cut or squeezed. The note is in the name line, not in a description of its own.
+2. No test that each card answers as PES does for its player, none for the note; no measured effect of any new card, nor of Lurker with its 22 places.
+3. The COM notes rest on the computer's feint commands read from the code, not on a counter in a running match.
+4. The goal celebrations (35 players) are not carded: the owner's or Main's decision.
+5. Names of the cards for unnamed players (2344, 2560, 43297, 9612, 3582) are working names; what "Eighth Move" changes is unknown.
+
+**Next step:** a picture of the player page with a `--skills` file; count in a running match which of the new hooks ever answer (a temporary counter, printed
+on each answer: the program ends without running destructors).
+
+**Traps:** `0x1425EC290` and its neighbours hold motion numbers, and several equal player numbers (1630, 1631): a compare with `+0x90` or `+0x48` of an object is a motion,
+not a player. `keeper_rush` and `running` are by hand and ask `HasOnThePitch` themselves.
+
+**Commands:** layer `tools/build_pes_layer.sh --exe $PES_EXE --out build/pes_layer` with a temporary `src/pes/zz_layer/pes_adapter.cpp` of `PES_REPLACE(ADDR)`
+lines for functions that must be replaceable; the one of this day is `libpestranslated-36.a` (the next to number is 37), built from main of 26.12.
+morning, and it has every function the cards replace. Then `cmake -B build -DGF_PES_FRAME_LAYER=<that file>` and build.
+
 ## Open
 
 1. Feint Artist has nothing to do in a match between computers. To drop it, or to find what else of Neymar could be a card (his kind `0x9` at `0x1407DDD10`,

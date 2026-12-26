@@ -21,6 +21,7 @@
 #include "pes_match_memory.hpp"
 #include "pes_match_process.hpp"
 #include "pes_state.hpp"
+#include "pes/player_skills/give.hpp"
 
 extern "C++" {
 void pes_fn_140A3EFA0(PesState& s);
@@ -803,6 +804,7 @@ const Gifts& GiftsOf(int side, uint32_t number, uint32_t id, uint64_t shown) {
   }
   for (uint32_t c = 0; c < uint32_t(pes::kFigureCorners); ++c) of.figure[c] = uint8_t(CallPes(kFigureCorner, {shown, reinterpret_cast<uint64_t>(&c), 0}));
   of.details = DetailsOf(shown, value);
+  of.details.skills |= pes::player_skills::SkillsOf(id);  // the page shows ours behind PES's 41
   for (uint32_t d = 0; d < uint32_t(pes::kDuties); ++d) of.duty[d] = uint8_t(CallPes(kDutyRating, {shown, reinterpret_cast<uint64_t>(&d)}));
   return of;
 }

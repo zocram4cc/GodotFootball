@@ -151,3 +151,87 @@ So most of these are **motions PES gives by skill as well**: no card needed, the
 their further steps), his motion in `0x1407ABBF0` and his way in `0x14082E370`. They all hang on this one question, `0x140A641D0`, so one card there would open them together.
 
 In the same function Neymar's two feints (0x5B to 0x7F, 0x5C to 0x80, when the fifth argument is 0) are also open to who has PES's skills 1, 2 and 3 together.
+
+## All places, scanned again (26 December)
+
+The lists above are **not complete**. Section 4 and the decode pass called them complete; that was wrong: Inzaghi has 22 places, not 6, and Luís Figo (840) was
+missed. The new scan follows the number through every branch from each call that reads it (`0x1406EA7B0`, `0x140A62D90`, and the man's records at `+0xE8`,
+`+0x118`, `+4`), takes the callers of `0x140A641D0`, reads the three data tables, and searches compares with every database number from 20000 up.
+
+It could miss: code in the packer's virtual machine; a number first stored in an object and compared later; a number passed to another function that
+compares it with a value from memory; a compare against a number below 20000 that is read by some other path.
+
+Who it acts on: **COM** = reached by computer players too; **pad** = only a human's input reaches it. The pad-only ones rest on this (inferred, not
+measured): the computer's think units build feint answers with the command numbers 0x0C, 0x11 and 0x14 only (`0x14212CC20`, `0x14212D180`, `0x1421314A0`,
+`0x14213647D`), and the table at `0x1425EC130` turns a command into the kind of a feint. The feints below need commands 0x09, 0x0A, 0x18, 0x1A, 0x1C, 0x1D.
+
+### By number, in the code
+
+| player | places | what the rule does | acts on | card |
+|---|---|---|---|---|
+| Bolt 115894 | `1406CC720` | top pace away from the ball | COM | All Out |
+| Neuer 33185 | `14058629F`, `1409DF937`, `1409E0633`, `14210601A`, `1421164C2` | sweeper keeper (decode document, 7) | COM | Sweeper Keeper |
+| Neuer | `14074D430` | a flag (0x20) in his motion request; effect unknown | COM | none yet |
+| Inzaghi 972 | `14054C57A`, `1405573A7`, `14056321E`, `1405948E7`, `1405A5B30`, `1405DC5CA` | waits up front, is not called away | COM | Lurker (**only these six**) |
+| Inzaghi | `1405F216A`, `14061ECFE`, `14061EFF3`, `1406639EC`, `14066A400`, `14066D36F`, `14066DAF6`, `14095C5CA`, `140960113`, `140983AC2`, `14098583A`, `140988AA1`, `14098EDD5`, `1409AE216`, `1409CD4EB`, `1409CD879` | further places of the same kind (read: the four first; a forward of a pair, `T+0x8828` = 2) | COM | **missing from Lurker** |
+| R. Carlos 1624 | `1406419EB`, `140641BE2`, `1409945C5`, `14099519A` | overtakes the man with the ball | COM | Storming Full Back |
+| R. Carlos | `14080EA54`, `14081CECB` | free kick speed and swerve | COM, pad | Thunder Free Kick |
+| Figo 840 | `1406F0904`, `1406F5124`, `1406F6630` | his own table of body angles while turning (motion kinds 4, 5, 7 to 10, 0x12) | COM | none yet |
+| Beckham 815, 118718, 123447, 134448, 134563 | `14071E5C3` to `14071E5FF`; `1406B36C1` to `1406B371D` | curled long kick of 2002 | COM | Curl Master |
+| Ronaldinho 1631 | `1407D9570` (four), `1407DA269` | four feints and a further step | pad | Joga Bonito |
+| Ronaldinho | `1407DA873`, `1407DAB3B` | turns 0x6D, 0x6E | COM | Joga Bonito |
+| Ronaldinho | `1407DDFAC` (also Neymar `1407DDF69`, Marcelo `1407DDF7C`) | a sharp turn takes kind 0x11 instead of 9 beyond 112.5 degrees | pad (command 0x1A) | Joga Bonito; Neymar's and Marcelo's: none yet |
+| Ronaldinho | `1407AC95D`; `14082E625`; `1408505B5`, `140850899`, `140850BF7` | one way of falling; one way of taking the ball down; three trap motions | COM | Joga Bonito |
+| Ronaldinho, C. Ronaldo 4522 | `140727040`, `140727031`, `140823A65` | two flags, the same as skill 28 (No Look Pass) | COM | PES's own skill |
+| C. Ronaldo | `1407D98A6`, `1407D98E5` | feint kinds 0x93, 0x94 | pad | Step Master |
+| C. Ronaldo | `14085068E` | a trap on the back | COM | Step Master |
+| Romario 1630, Mastour 102618 | `1407DAE2A`/`39`, `1407DB41A`/`29` | a double-touch cut | COM | Cut-in Touch |
+| Neymar 40352 | `1407D9D03`, `1407D9D69` | two feints (0x7F, 0x80) | pad | Feint Artist |
+| Neymar | `14047B172` | a value of the goal scene | scene only | none |
+| Marcelo 34908 | `1408508C4` | a high ball under the sole | COM | none yet |
+| Iniesta 114584 | `1408509CF` | roulette on the first touch | COM | none yet |
+| Insigne 46235 | `14085168A` | two `feint_chapeau` motions | COM | none yet |
+| Diego Souza 34873 | `14084D93E` | counts as having Sombrero in one trap choice | COM | none yet |
+| 2344 (no name) | `14085EE4E` | the kick solver skips a correction of the aim unless he touched the ball last (INF) | COM | none yet |
+| 40323, 4073, 15320, 36718, 58759, 114584 to 114588 | `14048A774` on | chooses the crowd's cue for a "star" | sound | none (not a skill) |
+
+### By a list of single players (data tables)
+
+`common/anime/playerID/bin/Definedatatable.bin`, "has he special move N" (`0x1406B3920`, all 11 callers):
+
+| kind | players | asked at | acts on | card |
+|---|---|---|---|---|
+| 1 | 40352 | `1407D994E`, `1407D99DB` (feints 0x69, 0x6A) | pad | none yet |
+| 2 | 2560 | `14072C080`: a flag in a motion request for a ball into the box (INF) | COM | none yet |
+| 8 | 43297 | `14074D41B`: flag 0x20 in a motion request; effect unknown | COM | none yet |
+| 17 | 40352 | `1407AC9B2`, `1407BFC15`, `1407DC6BB` (one way of falling) | COM | none yet |
+| 18 | 9612 | `1407DB017`, `1407DB60D` (turns 0x67, 0x68) | COM | none yet |
+| 23 | 3582, 3997, 8822, 8937, 38937, 41083, 55282 | `1407DAE05`, `1407DB3F5` (the cut) | COM | Cut-in Touch |
+
+Kinds 0, 3 to 7, 9 to 16 and 19 to 22 stand in the file (C. Ronaldo has 22) and no code asks for them.
+
+`Derivationdatatable.bin` (motions of his own): Neymar, 8 sole feints (pad; none yet); Nedved 990, curled long kick (none yet); Ronaldinho 1631 and 130523,
+kick, free kick, penalty (Joga Bonito); Beckham, kick and free kick (Curl Master); C. Ronaldo, two instep kicks (Step Master); 3582, an outside kick, and 3997,
+an instep kick (none yet). The decode document's line for player 1632 is wrong: the file has no entry for him.
+
+The goal celebration table (in the object at `0x1436F4FB8`, `+0x438`, number to scene; read by `0x140478190`), 35 entries, from the menu state:
+815, 857, 866, 970, 1631, 2089, 2380, 2453, 2586, 2826, 3497, 4251, 7511 (Messi), 8639, 36714, 42641, 113370, 115976, 117559, 118718, 121864, 123447,
+125740, 130523, 133704, 134567, 134583, 134622, 134632, 134666, 134671, 134684, 136057, 136067, 136074. About twenty different scenes: **not carded**, and a
+card cannot say whose celebration; the owner or Main has to decide.
+
+Ronaldo (R9: 61327, 104488, 109566, 110562): no rule in the code and no entry in the three tables.
+
+## Rules bound to a team (26 December)
+
+Scanned: every `>> 14` and `& 0x3FFF` of a team key and compares of whole keys in the match, scene and computer code, and the readers of the derby flag.
+It could miss: a team number read from data and compared with data; lookups that take the number as an argument; packed code.
+
+| place | team | rule | kind |
+|---|---|---|---|
+| `0x141FC6710` sets match setup `+0xC31B`; `0x14051E7A0` | a pair in `Derby.bin` | the computer's strategy takes mode 2: it starts attacking (strategy 3) | **match, COM** |
+| `0x1405AE761` and scenes, commentary | a derby | other sound and scenes | sound, scenes |
+| `0x14048AF40` | 103, 108, 110, 138, 1240, 1247, 1248 | another crowd cue | sound |
+| `0x141F50450`, `0x141F4E5A1`, `0x141F4F81C` | a list of teams; 4971 | other cut scenes | scenes |
+| `0x1404070A0` | 4971, 5050, 5051, 5129, 5604, 5607, 5610, 5619 | reads the kit entries | kits |
+
+No rule bound to one team number was found in the simulation, the computer's play (beyond the derby) or the motions.
