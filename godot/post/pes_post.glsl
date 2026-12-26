@@ -90,7 +90,9 @@ void main() {
 		ivec2 srcPx = ivec2(min(uv * vec2(size), vec2(size) - 1));
 		srcPx = ivec2(max(srcPx, ivec2(0)));
 		float scale = exp2(ev[int(pc.slots.x)] + prm.v[1]);  // EV within its limits, the compensation on top (0x141A00DA0)
-		value = max(dot(imageLoad(color, srcPx).rgb, LUMA) * scale, LUMA_FLOOR);
+		// PES's picture ends at 1 (a 10-bit target): the glare of lamps and sky above it is cut off before the meter sees it. In ten captures what
+		// it metered is never more than the mean of the screen.
+		value = max(dot(min(imageLoad(color, srcPx).rgb * scale, vec3(1.0)), LUMA), LUMA_FLOOR);
 	}
 	tile[gl_LocalInvocationIndex] = value;
 	barrier();
