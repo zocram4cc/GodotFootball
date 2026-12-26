@@ -37,8 +37,8 @@ uint64_t PutWide(uint64_t to, uint64_t room, std::u16string_view text) {
   Store(to + text.size() * sizeof(char16_t), char16_t{0});
   return text.size();
 }
-void ModuleFileName(PesState& s) { s.gpr[RAX] = PutWide(s.gpr[RDX], uint32_t(s.gpr[R8]), u"C:\\PES\\PES2021.exe"); }
-void TempPath(PesState& s) { s.gpr[RAX] = PutWide(s.gpr[RDX], uint32_t(s.gpr[RCX]), u"C:\\Temp\\"); }
+void ModuleFileName(PesState& s) { s.gpr[RAX] = PutWide(s.gpr[RDX], uint32_t(s.gpr[R8]), u"\\PES\\PES2021.exe"); }
+void TempPath(PesState& s) { s.gpr[RAX] = PutWide(s.gpr[RDX], uint32_t(s.gpr[RCX]), u"\\Temp\\"); }
 
 constexpr struct { std::string_view name; void (*model)(PesState&); } kModels[] = {
     {"kernel32.dll!GetCurrentProcess", ThisProcess}, {"api-ms-win-crt-time-l1-1-0.dll!_time64", Time64},
