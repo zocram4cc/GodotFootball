@@ -1760,12 +1760,13 @@ static void LookForPads() {
 // before them goes on to the one behind them, which loads the user's SYSTEM.
 static void ChangeWay() { g_files.Change("common/script/flow/PreStartup.json", "Intro/MenuPreTitle", "Intro/ProcSystemDataLoad"); }
 
-// Once, when the match has its pads (registry::CursorInfo): on which side each of the first two is, and whether as its coach.
+// Whenever it changes: on which side the match has its first two pads (registry::CursorInfo), and whether each is a coach. Between two frames the game's
+// reference to them is empty, and what its Copy, one word before it, holds is asked.
 static void TellCoaches() {
-  constexpr uint64_t kGameSlot = 0x1436F3DC8, kGamePads = 0x180, kPadStride = 0x74, kPadIsCoach = 0x06;
+  constexpr uint64_t kPadCopy = 0x178, kCopyData = 0x10, kPadHead = 4, kPadStride = 0x74, kPadIsCoach = 0x06;
   static uint32_t told = ~uint32_t{0};
-  const uint64_t game = At<uint64_t>(kGameSlot), pads = game ? At<uint64_t>(game + kGamePads) : 0;
-  if (!pads) return;
+  const uint64_t game = At<uint64_t>(kGameSlot), copy = game ? At<uint64_t>(game + kPadCopy) : 0, data = copy ? At<uint64_t>(copy + kCopyData) : 0, pads = data + kPadHead;
+  if (!data) return;
   const uint32_t now = At<uint8_t>(pads) | At<uint8_t>(pads + kPadIsCoach) << 8 | At<uint8_t>(pads + kPadStride) << 16 | uint32_t{At<uint8_t>(pads + kPadStride + kPadIsCoach)} << 24;
   if (std::exchange(told, now) != now)
     std::fprintf(stderr, "boot: frame %d: in the match pad 1 is on side %u, coach %u; pad 2 on side %u, coach %u\n", g_frame_number, now & 0xFF, now >> 8 & 0xFF, now >> 16 & 0xFF, now >> 24);
