@@ -115,14 +115,16 @@ As the kicks were actually taken in the four matches of the paired rules (8 of t
 
 **Built, not measured:** 23 cards, every rule of [pes-re-special-players](../re/pes-re-special-players.md), "All places, scanned again", except the goal
 celebrations and the crowd's "star" cue; skill bits 41 to 63 are all used. One hook on `0x140A62D90` and `0x140A641D0` picks the answer by
-the place that asks (table `kPlaces`, checked sorted at compile time). The player page lists the cards. The three pad-only cases say "no effect on COM
-players" in their line. Grouping: Neymar's feints, list feint, sole feints and goal-scene value are Feint Artist (Marcelo's turn goes with it, the same
+the place that asks (table `kPlaces`, checked sorted at compile time). The player page lists the cards. Only Feint Artist says "no effect on COM
+players" in its line. Checked: whole test suite 381 of 381 passed (3 install tests skipped, `pes_layer_answers` not run); without `--skills` the first
+5,000 frames of a match equal main's byte for byte; with every card for everybody the match differs (25,275 against 28,331 frames). Grouping: Neymar's feints, list feint, sole feints and goal-scene value are Feint Artist (Marcelo's turn goes with it, the same
 rule), his fall is Show Fall; Neuer's motion flag went into Sweeper Keeper.
 
 **Missing:**
 1. The player page with cards has **no picture**: long lines may be cut or squeezed. The note is in the name line, not in a description of its own.
 2. No test that each card answers as PES does for its player, none for the note; no measured effect of any new card, nor of Lurker with its 22 places.
-3. The COM notes rest on the computer's feint commands read from the code, not on a counter in a running match.
+3. COM notes: a counter shows the computer reaching one rule that the code reading had called pad-only (`1407DA269`), so that reading is incomplete. Joga
+   Bonito and Step Master therefore carry no note; Feint Artist's rests on matches, not on the code path. Read the computer's feint commands completely.
 4. The goal celebrations (35 players) are not carded: the owner's or Main's decision.
 5. Names of the cards for unnamed players (2344, 2560, 43297, 9612, 3582) are working names; what "Eighth Move" changes is unknown.
 

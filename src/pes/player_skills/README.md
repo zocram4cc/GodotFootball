@@ -29,7 +29,8 @@ becomes a skill anybody can have, in the same word, on bits PES leaves unused (4
 | Outside Touch | player 3582 | his short pass with the outside of the foot |
 | Robben Drive | player 3997 | his instep long kick |
 
-Feint Artist is for human players only: the computer never asks for its feints (inferred from the code). So are the feints in Joga Bonito and Step Master.
+Feint Artist does nothing for computer players: they never ask for its feints (seen in matches; not proven from the code). Which feints of Joga Bonito and
+Step Master a computer player uses is open.
 Where each rule stands, and what a computer player reaches: [pes-re-special-players](../../../docs/re/pes-re-special-players.md), "All places, scanned
 again". Only All Out, Sweeper Keeper and Thunder Free Kick have a measured effect, the first two from before this page's list grew.
 
