@@ -616,6 +616,8 @@ func _add_kept_picture() -> void:
 	_kept = TextureRect.new()
 	_kept.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_kept.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_kept.material = ShaderMaterial.new()
+	_kept.material.shader = preload("res://shaders/pes_kept_picture.gdshader")
 	_kept.visible = false
 	add_child(layer)
 	layer.add_child(_kept)
