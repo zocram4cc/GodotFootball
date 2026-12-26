@@ -964,6 +964,8 @@ void ReadPlansBeforeTheMatch(pes::MatchCoach (&out)[2], bool conditions_rolled) 
   }
 }
 
+uint64_t SquadRecord(int side) { return RecordBetweenFrames(kSquads, kSquadHead, side); }
+
 void ReadCoachBoard(pes::MatchCoach (&out)[2]) {
   for (int side = 0; side < 2; ++side) {
     pes::MatchCoach& board = out[side];

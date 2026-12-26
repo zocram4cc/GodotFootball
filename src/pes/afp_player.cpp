@@ -108,7 +108,10 @@ void Player::Draw(const Node& node, const Matrix& matrix, const Colour& multiply
     d.multiply = mul;
     d.add = sum;
     if (const auto image = movie_.images.find(p.source); image != movie_.images.end()) d.image = &image->second;
-    else if (const auto shape = movie_.shapes.find(p.source); shape != movie_.shapes.end()) std::tie(d.width, d.height) = shape->second;
+    else if (const auto shape = movie_.shapes.find(p.source); shape != movie_.shapes.end()) {
+      d.width = shape->second.width, d.height = shape->second.height;
+      if (!p.mask) d.fill = shape->second.fill;
+    }
     else continue;
     out.push_back(std::move(d));
   }

@@ -280,6 +280,7 @@ void PesMenu::DrawFilm(Pen& pen, const std::string& film, const Transform2D& at,
     const std::string* image = d.image;
     for (size_t i = 0; i < d.path.size(); ++i) {
       if (const Text* t = Entry(screen->texts, d.path, i)) text = t;
+      if (const Text* t = DeepEntry(screen->deep_texts, d.path, i)) text = t;
       if (const std::string* other = Entry(screen->images, d.path, i)) image = other;
       if (const Color* c = Entry(screen->colours, d.path, i)) ink *= *c;
     }
@@ -289,6 +290,10 @@ void PesMenu::DrawFilm(Pen& pen, const std::string& film, const Transform2D& at,
       if (shape) DrawShape(pen.item, here, *screen->from, *image, Color(d.add.r, d.add.g, d.add.b, ink.a));
       else if (!image->empty()) DrawImage(pen.item, here, *screen->from, *image, ink);
       continue;
+    }
+    if (d.fill.a > 0) {  // a shape with a colour of its own, as the greens of the play area
+      server->canvas_item_add_set_transform(pen.item, here);
+      server->canvas_item_add_rect(pen.item, box, Color(d.fill.r * d.multiply.r + d.add.r, d.fill.g * d.multiply.g + d.add.g, d.fill.b * d.multiply.b + d.add.b, d.fill.a * ink.a));
     }
     if (d.path.empty()) {  // a rectangle of the film's own: seen when it is coloured, as the bars beside the game plan's instructions
       if (d.multiply.r != 0 || d.multiply.g != 0 || d.multiply.b != 0) continue;

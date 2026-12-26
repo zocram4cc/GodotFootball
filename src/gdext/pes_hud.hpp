@@ -64,6 +64,7 @@ class PesHud : public RefCounted {
     pes::afp::Matrix place;
     std::unique_ptr<pes::afp::Player> player;
     std::map<std::string, Text> texts;
+    std::map<std::string, Text> deep_texts;  // "outer/inner/clip": where the name of one clip around it does not say which
     std::map<std::string, std::string> images;
     std::map<std::string, Color> colours;
     std::map<std::string, std::pair<double, Color>> gauges;

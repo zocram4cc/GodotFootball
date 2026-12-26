@@ -10,7 +10,18 @@ namespace {
 
 // A record as PES lays it out (the addresses are in match_report.cpp), with nothing in it but what a test writes.
 struct Record {
-  std::vector<uint8_t> bytes = std::vector<uint8_t>(0x10B600), names = std::vector<uint8_t>(0x188 * 80);
+  std::vector<uint8_t> bytes = std::vector<uint8_t>(0x10B600), names = std::vector<uint8_t>(0x188 * 80), shirts = std::vector<uint8_t>(2 * 80),
+                       squads = std::vector<uint8_t>(2 * 0x2EE8);
+  static constexpr float kSteps[] = {0.0001f, 0.01071f, 0.01428f, 0.03333f, 1.0f};
+  // A man who has been on: from which minute to which, whether he began, at which position.
+  void On(int side, int man, int from, int to, bool began, int position) {
+    const size_t at = 0x59650 * side + 0x64D8 + 0x2134 * man;
+    Set(at + 0x18EC, uint8_t(from)), Set(at + 0x18ED, uint8_t(to)), Set(at + 0x1933, uint8_t(began)), Set(at + 0x18F8, position);
+  }
+  void NobodyOn() {
+    for (int side = 0; side < 2; ++side)
+      for (int man = 0; man < 40; ++man) Set(0x59650 * side + 0x64D8 + 0x2134 * man + 0x18EC, uint8_t(0xFF));
+  }
 
   template <class T>
   void Set(size_t at, T value) { std::memcpy(&bytes[at], &value, sizeof value); }
@@ -21,7 +32,8 @@ struct Record {
   void Name(int side, int man, const char* name) { std::strcpy(reinterpret_cast<char*>(&names[0x188 * (40 * side + man) + 0x38]), name); }
   pes::MatchReport Read() const {
     pes::MatchReport out;
-    pes::ReadMatchReport(bytes.data(), names.data(), out);
+    pes::ReportTeams teams{names.data(), {shirts.data(), shirts.data() + 80}, {squads.data(), squads.data() + 0x2EE8}, kSteps};
+    pes::ReadMatchReport(bytes.data(), teams, out);
     return out;
   }
 };
@@ -74,6 +86,41 @@ TEST(MatchReport, EventsComeInTheirOrderWithNamesAndMinutes) {
   EXPECT_EQ(r.event[3].own_goal, 1);
   EXPECT_EQ(std::string(r.event[3].other), "");
   EXPECT_EQ(r.event[3].added, 2);
+}
+
+TEST(MatchReport, AManIsListedAsPesListsHimWithHisOwnCounts) {
+  Record record;
+  record.NobodyOn();
+  record.On(0, 4, 0, 90, true, 12), record.On(0, 7, 0, 60, true, 0), record.On(0, 22, 75, 90, false, 1), record.On(0, 30, 60, 90, false, 8);
+  record.Name(0, 4, "FORWARD"), record.Set(0x59650 * 0 + 0x64D8 + 0x2134 * 4 + 0x1934, 7.5f);
+  record.shirts[2 * 4] = 9;
+  record.Count(0, 4, 0x06, 2, 3), record.Count(0, 4, 0x11, 6, 2), record.Count(0, 4, 0x85, 0, 4);
+  // The man of the match: the squad's man with the record's key.
+  record.Set(0x108DA4, uint16_t(5)), record.Set(0x108DA8, 1234u);
+  const size_t key = 0xA8 + 0x128 * 4 + 0x30;
+  record.squads[key] = 5, record.squads[key + 4] = 1234 & 0xFF, record.squads[key + 5] = 1234 >> 8;
+  // Half his time in the cell before his own goal, the rest nowhere the grid holds.
+  const size_t area = 0x64D8 + 0x2134 * 4 + 0x1938;
+  record.Set(area + 4 * 4, 1u), record.Set(area + 0x230, 2u);
+  const pes::MatchReport r = record.Read();
+  ASSERT_EQ(r.men[0], 4);
+  EXPECT_EQ(r.men[1], 0);
+  EXPECT_EQ(r.man[0][0].position, 0);
+  EXPECT_EQ(r.man[0][1].position, 12);
+  EXPECT_EQ(r.man[0][2].position, 8);  // of those who came on, the one who came first
+  EXPECT_EQ(r.man[0][3].position, 1);
+  const pes::ManRecord& he = r.man[0][1];
+  EXPECT_STREQ(he.name, "FORWARD");
+  EXPECT_EQ(he.shirt, 9);
+  EXPECT_EQ(he.minutes, 90);
+  EXPECT_FLOAT_EQ(he.rating, 7.5f);
+  EXPECT_EQ(he.man_of_the_match, 1);
+  EXPECT_EQ(r.man[0][0].man_of_the_match, 0);
+  EXPECT_EQ(he.value[4], 3);
+  EXPECT_EQ(he.of[4], 2);
+  EXPECT_EQ(he.value[18], 0);      // saves are a keeper's
+  EXPECT_EQ(he.area[134], 4);      // the lowest row is his own goal line's
+  EXPECT_EQ(he.area[4], 0);
 }
 
 TEST(MatchReport, ShootOut) {

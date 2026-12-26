@@ -109,6 +109,9 @@ set_tests_properties(godot_pes_game_plan_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_pes_match_choice_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_match_choice.gd)
 set_tests_properties(godot_pes_match_choice_test PROPERTIES TIMEOUT 120)
+add_test(NAME godot_pes_match_records_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_match_records.gd)
+set_tests_properties(godot_pes_match_records_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_model_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_model.gd)
 set_tests_properties(godot_model_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
