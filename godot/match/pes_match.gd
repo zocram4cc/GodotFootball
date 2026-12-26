@@ -616,6 +616,8 @@ func _add_kept_picture() -> void:
 	_kept = TextureRect.new()
 	_kept.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_kept.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_kept.material = ShaderMaterial.new()
+	_kept.material.shader = preload("res://shaders/pes_kept_picture.gdshader")
 	_kept.visible = false
 	add_child(layer)
 	layer.add_child(_kept)
@@ -673,7 +675,7 @@ func _show_kept_picture(amount: float, alpha: float) -> void:
 		if film_s >= 0.0:
 			amount = clampf(1.0 - (film_s - WIPE_COVERS_FROM / WIPE_FILM_FPS) / WIPE_GOES_S, 0.0, 1.0)
 	_kept.visible = amount > 0.0
-	_kept.modulate.a = amount
+	_kept.material.set_shader_parameter("cover", amount)
 
 func _build_players() -> void:
 	for i in pes_match.man_count():

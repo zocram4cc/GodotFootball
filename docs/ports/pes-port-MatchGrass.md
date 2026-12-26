@@ -61,11 +61,13 @@ Light before exposure, PES / ours before / with the sheen (26-12-26):
 | play 54 dry night, whole pitch | | 63 / 58 / 70 | 116 / 100 / 126 |
 | play 29 wet night, whole pitch | | 28 / 29 / 34 | 50 / 48 / 59 |
 
-So the flat view is nearly PES's, and from the match's camera under lamps the pitch is now up to a fifth brighter than PES's
+So the flat view is nearly PES's, and from the match's camera under lamps the pitch is now up to a quarter brighter than PES's
 (29 wet night), where it had been right without the sheen. PES's constants leave the sheen whole in that view, so the excess
-is in another term; which one is OPEN. Also open: the blades near by are still a sixth short, wet and dry; PES's shadow
+is in another term; which one is OPEN. It is not the grass's specular light: without any, that view's pitch is 2 % darker. Also open: the blades near by are still a sixth short, wet and dry; PES's shadow
 target (`t14`) is not captured, we take the sun's shadow for it (29's low evening sun reaches none of the pitch); in a sun-lit
 place the sheen's share of the sky's light stays as in the shade (Godot shows `fragment()` no shadow).
+
+Paint and lines on the pitch are grass with metal (`pes_pitch_paint.gdshader`, `pes-port-MatchPeople.md` 7).
 
 ## Corner flags (`godot/shaders/pes_texanim.gdshader`)
 

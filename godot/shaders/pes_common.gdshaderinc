@@ -18,6 +18,11 @@ float pes_specular(float srm_r) {
 	return sqrt(max(srm_r, 0.0)) * 0.5;
 }
 
+// The same for grass whose metal is not 0 (paint on the pitch): F0 = 0.04 + 0.96 metal, as PES's light has it.
+float pes_specular_metal(float srm_r, float metal) {
+	return sqrt(max(srm_r, 0.0) * (0.04 + 0.96 * metal) / 0.16);
+}
+
 vec3 srgb_to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
