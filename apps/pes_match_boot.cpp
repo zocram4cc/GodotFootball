@@ -1578,6 +1578,57 @@ static void RunGameFrame() {
   Store(thread + kElapsed_us, At<double>(thread + kElapsed_us) + At<double>(thread + kStep_us));
 }
 
+// Who sits at the menus: finds the page in front among PES's tasks and presses what leads to an exhibition match, through the page's own methods.
+static uint64_t FirstTask(uint64_t root) {
+  constexpr uint64_t kTaskManager = 0x143704E88, kRoots = 0x28;
+  return At<uint64_t>(At<uint64_t>(kTaskManager) + kRoots + 8 * root);
+}
+static std::string_view TaskName(uint64_t task) {  // a std::string of PES's
+  constexpr uint64_t kName = 0x08, kLength = 0x10, kRoom = 0x18, kShort = 0x10;
+  const uint64_t name = task + kName;
+  return {reinterpret_cast<const char*>(At<uint64_t>(name + kRoom) < kShort ? name : At<uint64_t>(name)), At<uint64_t>(name + kLength)};
+}
+template <class Visit>
+static void EachTask(uint64_t first, int depth, const Visit& visit) {  // it and those beside it, which stand in a ring, each with those under it
+  constexpr uint64_t kFirstChild = 0x40, kNext = 0x48;
+  uint64_t task = first;
+  while (task) {
+    visit(task, depth), EachTask(At<uint64_t>(task + kFirstChild), depth + 1, visit);
+    if ((task = At<uint64_t>(task + kNext)) == first) break;
+  }
+}
+constexpr uint64_t kTaskRoots = 3;
+static uint64_t OpenPage(std::string_view name) {  // the page of that name once it takes orders, else 0
+  constexpr uint64_t kPageState = 0x78, kStateOfPage = 0x54, kPageClass = 0x141FA0F90, kReady = 10;  // as 0x141FA1640 asks
+  uint64_t found = 0;
+  for (uint64_t root = 0; root < kTaskRoots; ++root)
+    EachTask(FirstTask(root), 0, [&](uint64_t task, int) {
+      if (!found && TaskName(task) == name && At<uint64_t>(At<uint64_t>(task)) == kPageClass) found = task;
+    });
+  return found && At<uint32_t>(At<uint64_t>(found + kPageState) + kStateOfPage) == kReady ? found : 0;
+}
+// The top menu, with "Exhibition" chosen: its handler of the OK button stores the mode and leaves by the exit of that name.
+static void ChooseExhibition() {
+  constexpr uint64_t kDepth = 0x98, kChosen = 0x9C, kOkPressed = 0x188;
+  constexpr uint32_t kExhibitionItem = 1;  // of the list at 0x1436F57A8
+  static bool chosen = false;
+  if (chosen) return;
+  const uint64_t page = OpenPage("TopMenu/TopMenuNew");
+  if (!page) return;
+  Store(page + kDepth, uint32_t{0}), Store(page + kChosen, kExhibitionItem);
+  CallPes(At<uint64_t>(At<uint64_t>(page) + kOkPressed), {page});
+  std::fprintf(stderr, "boot: frame %d: Exhibition is chosen\n", g_frame_number);
+  chosen = true;
+}
+static void TellTasks() {
+  for (uint64_t root = 0; root < kTaskRoots; ++root)
+    EachTask(FirstTask(root), 0, [&](uint64_t task, int depth) {
+      const auto name = TaskName(task);
+      std::fprintf(stderr, "task %llu %*s%#llx %.*s class %#llx\n", static_cast<unsigned long long>(root), 2 * depth, "", static_cast<unsigned long long>(task), int(name.size()), name.data(),
+          static_cast<unsigned long long>(At<uint64_t>(task)));
+    });
+}
+
 // The menus' way is in PES's scripts (common/script/flow). The title pages stay out: they ask Steam and play films, and there is neither here. The step
 // before them goes on to the one behind them, which loads the user's SYSTEM.
 static void ChangeWay() { g_files.Change("common/script/flow/PreStartup.json", "Intro/MenuPreTitle", "Intro/ProcSystemDataLoad"); }
@@ -1609,11 +1660,13 @@ void BootPes() {
     ReadFiles();
     CallPes(kFrame, {});
     RunGameFrame();
+    ChooseExhibition();
     static uint64_t before = ~uint64_t{0};
     if (const uint64_t now = uint64_t{At<uint32_t>(kReadyStep)} << 32 | At<uint32_t>(kBaseStep); std::exchange(before, now) != now)
       std::fprintf(stderr, "boot: frame %llu: part %u readies itself, base at %u\n", static_cast<unsigned long long>(frame), At<uint32_t>(kReadyStep), At<uint32_t>(kBaseStep));
   }
   alarm(0);
+  if (std::getenv("PES_BOOT_TASKS")) TellTasks();
   if (const char* asked = std::getenv("PES_BOOT_PEEK"))  // words of memory after the last frame: ADDRESS[+OFFSET...], an offset behind the word there; hexadecimal, by commas
     for (std::istringstream list(asked); std::getline(list, g_peek, ',');) {
       std::istringstream steps(g_peek);

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "pes_packed.hpp"
+#include "pes_match_process.hpp"
 
 namespace {
 
@@ -137,6 +138,15 @@ void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
     return std::pair<uint64_t, uint64_t>(from, to);
   }();
   if (address >= traced.first && address < traced.second) std::fprintf(stderr, "trace %#llx rax %#llx\n", static_cast<unsigned long long>(address), static_cast<unsigned long long>(Reg(UC_X86_REG_RAX)));
+  static const auto watched = [] {  // PES_WATCH=ADDRESS,ADDRESS...: who calls these functions, and with what
+    std::set<uint64_t> all;
+    if (const char* wish = std::getenv("PES_WATCH"))
+      for (char* at = const_cast<char*>(wish); *at; at += *at == ',') all.insert(std::strtoull(at, &at, 16));
+    return all;
+  }();
+  if (!watched.empty() && watched.count(address))
+    std::fprintf(stderr, "watch frame %d %#llx rcx %#llx rdx %#llx r8 %#llx from %#llx\n", int(g_frame_number), static_cast<unsigned long long>(address), static_cast<unsigned long long>(Reg(UC_X86_REG_RCX)),
+        static_cast<unsigned long long>(Reg(UC_X86_REG_RDX)), static_cast<unsigned long long>(Reg(UC_X86_REG_R8)), static_cast<unsigned long long>(Word(Reg(UC_X86_REG_RSP))));
   r.started = true;
   r.left = address + size;
 }
