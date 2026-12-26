@@ -21,6 +21,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "pes_dispatch.hpp"
 #include "pes_match_answers.hpp"
@@ -32,6 +33,8 @@
 extern "C" const char __executable_start;
 void TellPesCallers();
 bool LayerHolds(uint64_t va);
+void (*LayerFunction(uint64_t va))(PesState&);  // null where the layer has none
+bool IsPlainCode(uint64_t va);
 
 // The layer's translations of the functions written anew below, where it has them.
 [[gnu::weak]] void pes_fn_1414A1310(PesState&);
@@ -130,6 +133,25 @@ bool LayerHolds(uint64_t va);
 [[gnu::weak]] void pes_fn_14442B3D0(PesState&);
 [[gnu::weak]] void pes_fn_140E8CEC0(PesState&);
 [[gnu::weak]] void pes_fn_144451390(PesState&);
+[[gnu::weak]] void pes_fn_1403CF8B0(PesState&);
+[[gnu::weak]] void pes_fn_14040E090(PesState&);
+[[gnu::weak]] void pes_fn_143ED8FB0(PesState&);
+[[gnu::weak]] void pes_fn_14040EBF0(PesState&);
+[[gnu::weak]] void pes_fn_143EDA5C0(PesState&);
+[[gnu::weak]] void pes_fn_1414C52E0(PesState&);
+[[gnu::weak]] void pes_fn_144A50980(PesState&);
+[[gnu::weak]] void pes_fn_1414C5490(PesState&);
+[[gnu::weak]] void pes_fn_144A51010(PesState&);
+[[gnu::weak]] void pes_fn_141B761F0(PesState&);
+[[gnu::weak]] void pes_fn_15B252A40(PesState&);
+[[gnu::weak]] void pes_fn_140C513E0(PesState&);
+[[gnu::weak]] void pes_fn_14432E1C0(PesState&);
+[[gnu::weak]] void pes_fn_141850220(PesState&);
+[[gnu::weak]] void pes_fn_15AFB7550(PesState&);
+[[gnu::weak]] void pes_fn_141FA0A50(PesState&);
+[[gnu::weak]] void pes_fn_141FA6730(PesState&);
+[[gnu::weak]] void pes_fn_14149F8D0(PesState&);
+[[gnu::weak]] void pes_fn_1449E1600(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -223,6 +245,71 @@ void NoInputDevices(PesState& s) {
 }
 void SomeHandle(PesState& s) { s.gpr[RAX] = 1; }
 
+// PES's texts made from a pattern and values, as Windows' C library makes them: `values` are words of 8 bytes. Wide texts are taken for plain ones.
+std::string Printed(uint64_t pattern, uint64_t values) {
+  std::string all;
+  const auto next = [&] { return std::exchange(values, values + 8); };
+  for (const char* at = reinterpret_cast<const char*>(pattern); *at; ++at) {
+    if (*at != '%') { all += *at; continue; }
+    if (at[1] == '%') { all += *at++; continue; }
+    std::string how = "%";
+    while (*++at && std::strchr("-+ #0123456789.*", *at)) *at == '*' ? how += std::to_string(At<int32_t>(next())) : how += *at;
+    bool eight = false;  // bytes; Windows' `long` has four
+    while (*at && std::strchr("hlLqjztIw", *at)) {
+      eight |= std::strchr("qjzt", *at) || (at[0] == 'l' && at[1] == 'l') || (at[0] == 'I' && at[1] != '3');
+      at += at[0] == 'I' && (at[1] == '6' || at[1] == '3') ? 3 : 1;
+    }
+    char text[512];  // of a number: Windows' longest
+    if (*at == 's') {
+      const auto from = At<const char*>(next());
+      const size_t dot = how.find('.');
+      std::string value = !from ? "(null)" : dot == std::string::npos ? std::string(from) : std::string(from, strnlen(from, std::strtoul(how.c_str() + dot + 1, nullptr, 10)));
+      const long width = std::strtol(how.c_str() + std::min(how.find_first_not_of("%+ #0"), how.size()), nullptr, 10);
+      if (value.size() < size_t(std::labs(width))) value.insert(width < 0 ? value.size() : 0, size_t(std::labs(width)) - value.size(), ' ');
+      all += value;
+      continue;
+    }
+    if (*at == 'c') { all += At<char>(next()); continue; }
+    if (*at == 'p') std::snprintf(text, sizeof text, "%016llX", static_cast<unsigned long long>(At<uint64_t>(next())));
+    else if (std::strchr("eEfFgGaA", *at)) std::snprintf(text, sizeof text, (how + *at).c_str(), At<double>(next()));
+    else if (*at == 'd' || *at == 'i') { const uint64_t v = next(); std::snprintf(text, sizeof text, (how + "lld").c_str(), eight ? At<long long>(v) : At<int32_t>(v)); }
+    else if (*at && std::strchr("uxXo", *at)) { const uint64_t v = next(); std::snprintf(text, sizeof text, (how + "ll" + *at).c_str(), eight ? At<unsigned long long>(v) : At<uint32_t>(v)); }
+    else Die("a text's pattern asks for something unknown", pattern);
+    all += text;
+  }
+  return all;
+}
+// What fits goes into `to`; the answer where it does not is `too_long`.
+uint64_t PutText(const std::string& text, uint64_t to, uint64_t bytes, uint64_t too_long) {
+  if (to && bytes) {
+    const uint64_t fit = std::min<uint64_t>(text.size(), bytes - 1);
+    std::memcpy(reinterpret_cast<void*>(to), text.data(), fit);
+    Store(to + fit, char{0});
+  }
+  return text.size() < bytes ? text.size() : too_long;
+}
+constexpr uint64_t kFifthArgument = 0x28, kNone = uint32_t(-1);  // [rsp + 0x28] at a function's entry, the others behind it
+// __stdio_common_vsprintf(options, to, bytes, pattern, locale, values): with option 2 the answer is the length there would have been.
+void VSprintf(PesState& s) {
+  constexpr uint64_t kTellsLength = 2;
+  const std::string text = Printed(s.gpr[R9], At<uint64_t>(s.gpr[RSP] + kFifthArgument + 8));
+  s.gpr[RAX] = PutText(text, s.gpr[RDX], s.gpr[R8], s.gpr[RCX] & kTellsLength || !s.gpr[RDX] ? text.size() : kNone);
+}
+// __stdio_common_vsnprintf_s(options, to, bytes, at most, pattern, locale, values)
+void VSnprintfS(PesState& s) {
+  std::string text = Printed(At<uint64_t>(s.gpr[RSP] + kFifthArgument), At<uint64_t>(s.gpr[RSP] + kFifthArgument + 16));
+  const bool cut = text.size() > s.gpr[R9];
+  if (cut) text.resize(s.gpr[R9]);
+  const uint64_t length = PutText(text, s.gpr[RDX], s.gpr[R8], kNone);
+  s.gpr[RAX] = cut ? kNone : length;
+}
+// sprintf_s(to, bytes, pattern, values...): the layer's own holds a smaller model of Windows' function, which ends at `%zu`.
+void SprintfS(PesState& s) {
+  const uint64_t values = s.gpr[RSP] + kFifthArgument - 8;  // the fourth argument's place, then the stack's
+  Store(values, s.gpr[R9]);
+  s.gpr[RAX] = PutText(Printed(s.gpr[R8], values), s.gpr[RCX], s.gpr[RDX], kNone);
+}
+
 void CounterNow(PesState& s);
 void CounterRate(PesState& s);
 constexpr struct { std::string_view name; void (*model)(PesState&); } kModels[] = {
@@ -233,6 +320,8 @@ constexpr struct { std::string_view name; void (*model)(PesState&); } kModels[] 
     {"kernel32.dll!GetCurrentProcess", ThisProcess}, {"api-ms-win-crt-time-l1-1-0.dll!_time64", Time64},
     {"kernel32.dll!GetModuleFileNameW", ModuleFileName}, {"kernel32.dll!GetTempPathW", TempPath},
     {"api-ms-win-crt-environment-l1-1-0.dll!getenv", Zero}, {"winmm.dll!timeBeginPeriod", Zero},
+    {"api-ms-win-crt-stdio-l1-1-0.dll!__stdio_common_vsprintf", VSprintf}, {"api-ms-win-crt-stdio-l1-1-0.dll!__stdio_common_vsprintf_s", VSprintf},
+    {"api-ms-win-crt-stdio-l1-1-0.dll!__stdio_common_vsnprintf_s", VSnprintfS},
 };
 struct Import { std::string name; void (*model)(PesState&); };
 std::map<uint64_t, Import> g_imports;  // by the address the program calls
@@ -542,6 +631,36 @@ void StartSound(PesState& s) {
 template <uint64_t kThing>
 void This(PesState& s) { s.gpr[RAX] = kThing; }
 
+// The user's options (0xE4 bytes at +0x130A4 of the game's user data), as in a finished start.
+void DefaultOptions(PesState& s) {
+  constexpr uint32_t kOptions[] = {
+      0x5010A06, 0x3010005, 0x1701, 0xC00000, 0xB70000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+      0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFE,
+      0x1010000, 0xFFFD, 0x1010000, 0x12, 0x1010000, 0x1D, 0x1010000, 0x37, 0x1010000, 2, 0x1010000, 0x1002F,
+      0x1010000, 0x10032, 0x1010000, 0x1002B, 0x1010000, 0x10040, 0x1010000, 0x302FFFF, 0x1010200, 0x16FFFD, 0x90023, 0x2B000A,
+      0x80002, 0x180013, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 1, 0,
+  };
+  std::memcpy(reinterpret_cast<void*>(s.gpr[RCX]), kOptions, sizeof kOptions);
+}
+// The menus' music (+0x13188 there): two lists of the same 25 pieces, each piece on, and how many.
+void DefaultMusic(PesState& s) {
+  constexpr uint64_t kBytes = 0x12A0, kLists[] = {0x289, 0xA89}, kPieceBytes = 0x20, kCounts = 0x1289;
+  constexpr uint8_t kPieces = 25;
+  const uint64_t music = s.gpr[RCX];
+  std::memset(reinterpret_cast<void*>(music), 0, kBytes);
+  Store(music, uint32_t{1});
+  for (const uint64_t list : kLists)
+    for (int piece = 0; piece < kPieces; ++piece)
+      std::snprintf(reinterpret_cast<char*>(music + list + piece * kPieceBytes), kPieceBytes, "BGM0_LIC_MENU_%02d", piece + 1);
+  Store(music + kCounts, kPieces), Store(music + kCounts + 1, kPieces);
+  constexpr uint32_t kBoth = 5;  // two numbers of a finished start
+  Store(music + 0x1294, kBoth), Store(music + 0x1298, kBoth);
+}
+
+// Keeps its argument at `kVariable`.
+template <uint64_t kVariable>
+void Keep(PesState& s) { Store(kVariable, s.gpr[RCX]); }
+
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
 void AvsGivesUp(PesState& s) {
   std::fprintf(stderr, "boot: AVS gives up: %s: %s (%#llx, %#llx) at %#llx\n", reinterpret_cast<const char*>(s.gpr[RCX]), reinterpret_cast<const char*>(s.gpr[RDX]),
@@ -552,9 +671,10 @@ void AvsGivesUp(PesState& s) {
 // AVS's two clocks, Windows' counter and the processor's: AVS measures the second by the first, and gets the same answer on every PC.
 void TicksNow(PesState& s) { s.gpr[RAX] = Now_ms() * (kWindowsTicks / 1000); }
 
-// std::vector's own: room for `rdx` entries of 24 bytes in the empty vector at `rcx` (first, behind the last, end of the room). Answers whether any.
-void RoomFor24(PesState& s) {
-  constexpr uint64_t kAllocate = 0x1403CF740, kAlign = 0x10, kTag = 0xB0001, kEntryBytes = 24;
+// std::vector's own: room for `rdx` entries in the empty vector at `rcx` (first, behind the last, end of the room). Answers whether any.
+template <uint64_t kEntryBytes, uint64_t kAllocate, uint64_t kTag>
+void RoomFor(PesState& s) {
+  constexpr uint64_t kAlign = 0x10;
   const uint64_t vector = s.gpr[RCX], bytes = s.gpr[RDX] * kEntryBytes;
   if (bytes == 0) return void(s.gpr[RAX] = 0);
   s.gpr[R8] = kTag;
@@ -562,6 +682,7 @@ void RoomFor24(PesState& s) {
   Store(vector, room), Store(vector + 8, room), Store(vector + 16, room + bytes);
   s.gpr[RAX] = 1;
 }
+constexpr uint64_t kAllocateTagged = 0x1403CF740;
 
 // The place before the first entry of the linked list at rcx + 8, for a walk over it: the list, and its first link.
 void ListBegin(PesState& s) {
@@ -843,8 +964,8 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x1403E8890, pes_fn_1403E8890, ReadClockRate},
     {0x143E93650, pes_fn_143E93650, ReadClockRate},
     {0x1403E8800, pes_fn_1403E8800, TimeNow},
-    {0x1403FA490, pes_fn_1403FA490, RoomFor24},
-    {0x143EB2190, pes_fn_143EB2190, RoomFor24},
+    {0x1403FA490, pes_fn_1403FA490, RoomFor<24, kAllocateTagged, 0xB0001>},
+    {0x143EB2190, pes_fn_143EB2190, RoomFor<24, kAllocateTagged, 0xB0001>},
     {0x1403EF410, pes_fn_1403EF410, ListBegin},
     {0x143E9DBA0, pes_fn_143E9DBA0, ListBegin},
     {0x141B57880, pes_fn_141B57880, MakePads},
@@ -922,6 +1043,25 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x14442B3D0, pes_fn_14442B3D0, This<0x1427BB380>},
     {0x140E8CEC0, pes_fn_140E8CEC0, This<0x1427CAE30>},  // the same (NodeRectPlateHeadlineListDef), "uirPlateHeadlineList"
     {0x144451390, pes_fn_144451390, This<0x1427CAE30>},
+    {0x1403CF8B0, pes_fn_1403CF8B0, SprintfS},  // sprintf_s
+    {0x14040E090, pes_fn_14040E090, Zero},  // a word about this machine, for the network's report
+    {0x143ED8FB0, pes_fn_143ED8FB0, Zero},
+    {0x14040EBF0, pes_fn_14040EBF0, Zero},
+    {0x143EDA5C0, pes_fn_143EDA5C0, Zero},
+    {0x1414C52E0, pes_fn_1414C52E0, DefaultOptions},
+    {0x144A50980, pes_fn_144A50980, DefaultOptions},
+    {0x1414C5490, pes_fn_1414C5490, DefaultMusic},
+    {0x144A51010, pes_fn_144A51010, DefaultMusic},
+    {0x141B761F0, pes_fn_141B761F0, RoomFor<0x158, kAllocateTagged, 0xB0001>},
+    {0x15B252A40, pes_fn_15B252A40, RoomFor<0x158, kAllocateTagged, 0xB0001>},
+    {0x140C513E0, pes_fn_140C513E0, Nothing},  // a destructor
+    {0x14432E1C0, pes_fn_14432E1C0, Nothing},
+    {0x141850220, pes_fn_141850220, Nothing},  // a switch of the network's voice chat
+    {0x15AFB7550, pes_fn_15AFB7550, Nothing},
+    {0x141FA0A50, pes_fn_141FA0A50, Keep<0x1437F89B0>},  // whom the menus' flow tells that the network has gone
+    {0x141FA6730, pes_fn_141FA6730, Keep<0x1437F89B0>},
+    {0x14149F8D0, pes_fn_14149F8D0, MakeEmpty<0x0C>},  // which of five data packs are here
+    {0x1449E1600, pes_fn_1449E1600, MakeEmpty<0x0C>},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
@@ -967,10 +1107,57 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
 
 }  // namespace
 
+// Where a function's code is scrambled: it begins with a jump into the packer's part, to a place that is not PES's own plain code.
+static uint64_t ScrambledAt(uint64_t va) {
+  constexpr uint64_t kPackedLow = 0x143A00000;
+  constexpr uint8_t kJump = 0xE9;
+  if (At<uint8_t>(va) != kJump) return 0;
+  const uint64_t to = va + 5 + int64_t(At<int32_t>(va + 1));
+  return to >= kPackedLow && to < kPesCodeHigh && !IsPlainCode(to) ? to : 0;
+}
+constexpr uint64_t kFunctionsBegin = 0x10;  // every so many bytes
+
+// The network stays out: PES sees a machine without one, and goes the way it has for that. Each network function whose code is scrambled does nothing
+// and says no: not connected, not logged in, no notice, no newer squads. Who waits for one to END is listed by name, else PES would wait for ever.
+static void NetworkSaysNo(PesState& s) { s.gpr[RAX] = 0; }
+static void NetworkMakes(PesState& s) { s.gpr[RAX] = s.gpr[RCX]; }  // a constructor: what it made
+static const std::map<uint64_t, void (*)(PesState&)>& Network() {
+  static const auto network = [] {
+    std::map<uint64_t, void (*)(PesState&)> all;
+    constexpr struct { uint64_t low, high; } kCode[] = {{0x140CA0000, 0x140CE0000}, {0x140FD0000, 0x141230000}};  // onlinemode and onlinelogin; onlinesystem
+    constexpr uint64_t kMakers[] = {0x1411CE940, 0x1411D0610, 0x1411DCBD0, 0x140FF39E0, 0x140FEF250, 0x141007280, 0x14100B720, 0x14100BBB0, 0x14100BF10, 0x141021380,
+        0x1410457E0, 0x141048B00, 0x14104E2A0, 0x1410638D0, 0x141091EE0, 0x1410928E0, 0x141092A20, 0x141092AB0, 0x141092E20};
+    for (const auto& code : kCode)
+      for (uint64_t va = code.low; va < code.high; va += kFunctionsBegin)
+        if (const uint64_t to = ScrambledAt(va)) all[va] = all[to] = std::ranges::count(kMakers, va) ? NetworkMakes : NetworkSaysNo;
+    return all;
+  }();
+  return network;
+}
+
+// PES_BOOT_SKIP: a file of functions nobody has written yet, one address a line, which answer 0, to see what comes behind them. No start of PES's.
+static const std::vector<uint64_t>& Skipped() {
+  static const auto skipped = [] {
+    std::vector<uint64_t> all;
+    const char* path = std::getenv("PES_BOOT_SKIP");
+    if (FILE* list = path && *path ? std::fopen(path, "r") : nullptr) {
+      for (unsigned long long va; std::fscanf(list, "%llx%*[^\n]", &va) == 1;) {
+        all.push_back(va);
+        if (const uint64_t to = ScrambledAt(va)) all.push_back(to);
+      }
+      std::fclose(list);
+    }
+    return all;
+  }();
+  return skipped;
+}
+
 void (*PesStandIn(uint64_t va))(PesState&) {
   for (const auto& written : kWrittenAnew)
     if (written.va == va) return written.ours;
   if (const auto method = NoGraphicsMethod(va)) return method;
+  if (const auto network = Network().find(va); network != Network().end()) return network->second;
+  if (std::ranges::count(Skipped(), va)) return Zero;
   const auto import = g_imports.find(va);
   if (import == g_imports.end() || RuntimeModel(va)) return nullptr;
   if (import->second.model) return import->second.model;
@@ -979,18 +1166,22 @@ void (*PesStandIn(uint64_t va))(PesState&) {
 }
 
 // The layer's functions call each other directly, so ours have to stand at the entry of theirs. (In a layer made for the start they are PES_REPLACE.)
-void PutInOurs() {
+static void PutIn(void (*theirs)(PesState&), void (*ours)(PesState&), uint64_t va) {
   constexpr uint8_t kJump = 0xE9;  // and 32 bits, from behind them
   constexpr uint64_t kPageBytes = 0x1000;
-  for (const auto& written : kWrittenAnew) {
-    if (!written.theirs) continue;  // PesStandIn answers for it
-    const auto theirs = reinterpret_cast<uint64_t>(written.theirs);
-    const int32_t way = int32_t(reinterpret_cast<uint64_t>(written.ours) - (theirs + 5));
-    const uint64_t page = theirs & ~(kPageBytes - 1);
-    if (mprotect(reinterpret_cast<void*>(page), 2 * kPageBytes, PROT_READ | PROT_WRITE | PROT_EXEC) != 0) Die("a function of the layer stays closed", written.va);
-    Store(theirs, kJump);
-    Store(theirs + 1, way);
-  }
+  const auto from = reinterpret_cast<uint64_t>(theirs);
+  const int32_t way = int32_t(reinterpret_cast<uint64_t>(ours) - (from + 5));
+  if (mprotect(reinterpret_cast<void*>(from & ~(kPageBytes - 1)), 2 * kPageBytes, PROT_READ | PROT_WRITE | PROT_EXEC) != 0) Die("a function of the layer stays closed", va);
+  Store(from, kJump);
+  Store(from + 1, way);
+}
+void PutInOurs() {
+  for (const auto& written : kWrittenAnew)
+    if (written.theirs) PutIn(written.theirs, written.ours, written.va);  // PesStandIn answers for the others
+  for (const auto& [va, ours] : Network())
+    if (const auto theirs = LayerFunction(va)) PutIn(theirs, ours, va);
+  for (const uint64_t va : Skipped())
+    if (const auto theirs = LayerFunction(va)) PutIn(theirs, Zero, va);
 }
 
 // One frame of the game's own thread (0x141B3F840), once the game has started it: the kernel's frame, as the match program calls it, within a list of
