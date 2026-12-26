@@ -93,8 +93,8 @@ const char* ShaderFor(const std::string& technique) {
   if (technique.starts_with("fox3DDC_")) return Contains(technique, "_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER;
   if (technique == "pes3DDC_Puddle_GGX" || technique == "pes3DDC_Puddle") return "res://shaders/pes_puddle.gdshader";
   if (technique.starts_with("pes3DDC_Adjust")) return EndsWith(technique, "_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER;
-  if (technique.starts_with("pes3DFW_Glass2") || technique.starts_with("pes3DFW_Glass3")) return GLASS_SHADER;
-  if (technique == "fox3DFW_ConstantSRGB" || technique == "fox3DFW_Constant") return GLOW_SHADER;
+  if (technique.starts_with("pes3DFW_Glass2") || technique.starts_with("pes3DFW_Glass3") || Contains(technique, "_GlassColor")) return GLASS_SHADER;
+  if (technique == "fox3DFW_ConstantSRGB" || technique == "fox3DFW_ConstantSRGB_UVScroll" || technique == "fox3DFW_Constant") return GLOW_SHADER;
   if (technique == "fox3DFW_Lambert") return "res://shaders/pes_lambert.gdshader";
   if (technique == "fox3DFW_ConstantSRGB_NDR" || technique == "fox3DFW_Constant_NDR") return CONSTANT_BLEND_SHADER;
   if (technique == TEXANIM_TECHNIQUE) return TEXANIM_SHADER;
