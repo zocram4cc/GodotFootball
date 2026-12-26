@@ -174,6 +174,7 @@ too far, the lamps' strength rose with that (0x141A00DA0), and their halos close
 | 29 | -9.15 | -8.81 | 122 137 148 | 116 124 136 |
 | 54 | -9.42 | -9.48 | 164 286 463 | 166 259 347 |
 
-OPEN: the grass before the camera is 0.7 of PES's in the walk-in of 29 (the blades near by; from the match's camera it is right), the sky 0.75 in blue at 54.
+The grass seen flat was 0.7 of PES's: the composition's sheen for shading model 3 was missing (`pes-port-MatchGrass.md`).
+OPEN: the sky 0.75 in blue at 54.
 Killed: clouds (both halves of the sky table are the same in all 116 files); colour tables (the rig names some for evening, cloud and scenes, but the mean PES meters
 is the mean on the screen, 1.00 to 1.10 with the display on it); lamps that cast shadows (none does).
