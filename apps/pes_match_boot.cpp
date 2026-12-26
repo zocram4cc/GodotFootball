@@ -177,6 +177,8 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_141B37DA0(PesState&);
 [[gnu::weak]] void pes_fn_1414A8D60(PesState&);
 [[gnu::weak]] void pes_fn_14149D400(PesState&);
+[[gnu::weak]] void pes_fn_140A96360(PesState&);
+[[gnu::weak]] void pes_fn_1442B0500(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -843,6 +845,12 @@ void FilmsEnd(PesState& s) {
   }
 }
 
+// Makes the pages of the first start known (language, controls, brightness), as 0x140A95F30 beside this one does with its own table.
+void FirstStartPages(PesState& s) {
+  constexpr uint64_t kPages = 0x1434AA940, kPageBytes = 40, kCount = 6, kMakeKnown = 0x140E9FC90;
+  for (uint64_t page = 0; page < kCount; ++page) CallBack(s, kMakeKnown, kPages + page * kPageBytes, 0);
+}
+
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
 void AvsGivesUp(PesState& s) {
   std::fprintf(stderr, "boot: AVS gives up: %s: %s (%#llx, %#llx) at %#llx\n", reinterpret_cast<const char*>(s.gpr[RCX]), reinterpret_cast<const char*>(s.gpr[RDX]),
@@ -1269,6 +1277,8 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x141B37DA0, pes_fn_141B37DA0, AwaitSignal},
     {0x1414A8D60, pes_fn_1414A8D60, FileExists},
     {0x14149D400, pes_fn_14149D400, FilmsEnd},
+    {0x140A96360, pes_fn_140A96360, FirstStartPages},
+    {0x1442B0500, pes_fn_1442B0500, FirstStartPages},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
@@ -1414,7 +1424,12 @@ static void RunGameFrame() {
   Store(thread + kElapsed_us, At<double>(thread + kElapsed_us) + At<double>(thread + kStep_us));
 }
 
+// The menus' way is in PES's scripts (common/script/flow). The title pages stay out: they ask Steam and play films, and there is neither here. The step
+// before them goes on to the one behind them, which loads the user's SYSTEM.
+static void ChangeWay() { g_files.Change("common/script/flow/PreStartup.json", "Intro/MenuPreTitle", "Intro/ProcSystemDataLoad"); }
+
 void BootPes() {
+  ChangeWay();
   ReadImports();
   PutInOurs();
   LetMenusRun();

@@ -22,6 +22,8 @@ class GameFiles : public PesFileSource {
   // A file the install lacks is never read: PES waits for it as long as it would for a slow disk, and goes on without it.
   void Queue(uint64_t handle, const char* path);
   static const char* InPacks(const char* path);  // without what PES puts before a file of its packs
+  // From now on the file at `path` reads as if it said `now` where the install's says `was`.
+  void Change(std::string path, std::string was, std::string now) { changes_.push_back({std::move(path), std::move(was), std::move(now)}); }
   bool Exists(const char* path) const { return vfs_.Exists(Installed(InPacks(path))); }
   bool Drop(uint64_t handle);  // PES cannot wait for it to be read between two frames; false: there is none, or the install lacks it
   std::vector<Asked> Take() { return std::exchange(waiting_, {}); }
@@ -38,6 +40,8 @@ class GameFiles : public PesFileSource {
   std::string Installed(const std::string& path) const { return path.starts_with("xxx/") ? language_ + path.substr(3) : path; }
   bool Load(const char* path);
   pes::PesVfs vfs_;
+  struct Changed { std::string path, was, now; };
+  std::vector<Changed> changes_;
   bool mounted_ = false;
   std::vector<Asked> waiting_;
   std::vector<uint64_t> absent_;
