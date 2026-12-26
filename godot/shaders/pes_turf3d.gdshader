@@ -129,10 +129,10 @@ void fragment() {
 	vec3 add = pes_grass_sheen(sheen, VIEW_MATRIX);
 	pes_sun_extra = pes_grass_sun_extra(add) * (1.0 - mark.a);
 	ALBEDO = srgb_to_linear(mix(grass, mark.rgb, mark.a)) + add * (1.0 - mark.a);
-	ROUGHNESS = mix(mix(fin.b * surface.y, surface.y, colour.w), mark_surface.g, mark.a);
+	ROUGHNESS = mix(mix(fin.b * surface.y, surface.y, colour.w), pes_f(mark_surface.g), mark.a);
 	float spec = mix(mix(fin.r + surface.z, surface.z, colour.w), mark_surface.r, mark.a);
-	SPECULAR = pes_specular(spec * pes_grass_spec());
+	SPECULAR = pes_specular_metal(spec * pes_grass_spec(), mark.a);
 	METALLIC = 0.0;
-	BACKLIGHT = vec3(surface.x, spec, 0.0);  // for light()
+	BACKLIGHT = vec3(surface.x, spec, mark.a);  // for light(); the decal writes metal 1 (pes_pitch_paint.gdshader)
 	IRRADIANCE = pes_sky_light(NORMAL, INV_VIEW_MATRIX, VERTEX);
 }
