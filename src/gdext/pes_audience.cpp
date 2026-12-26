@@ -39,6 +39,7 @@ constexpr const char* kLowPack = "Asset/model/bg/common/audi/#Win/audiLow_model.
 constexpr const char* kLowModel = "au_Low.fmdl";
 constexpr const char* kTextureDir = "Asset/model/bg/common/audi/sourceimages/#windx11/au_";
 constexpr const char* kKitTextureDir = "Asset/model/character/uniform/texture/#windx11/";
+constexpr const char* kUniColor = "common/character0/model/character/uniform/team/UniColor.bin";
 constexpr const char* kMotions = "common/mob/audience_BB/motion/";
 constexpr int kLayout = 0;  // the support column PES's exhibition match had in the capture; 1 is the one with an away section
 constexpr const char* kSkeleton = "common/mob/audience_BB/skeleton/mob_high_skeletons.hkx";
@@ -208,8 +209,24 @@ Ref<ArrayMesh> SpectatorMesh(const pes::Fmdl& m, const pes::FmdlMesh& mesh, cons
   return am;
 }
 
-// The kit textures of the shirts, `kits` as build() takes them. PES's AudienceTextureCompositor draws each side's
-// worn kit and, by its "p1", the team's first into the cells the shirts are read from.
+// The teams' colours of the clothes palette's row 15: two a side, `kits` as build() takes them.
+PackedVector4Array Row15(const pes::PesVfs& vfs, const PackedInt32Array& kits) {
+  std::string err;
+  const auto table = vfs.Read(kUniColor, &err);
+  PackedVector4Array out;
+  for (int side = 0; side < 2; ++side) {
+    const auto colours = table ? pes::AudienceTeamColours(*table, kits[2 * side]) : std::nullopt;
+    if (!colours) UtilityFunctions::push_warning("PES crowd: no team colours for team ", kits[2 * side], " in ", String(kUniColor));
+    for (int c = 0; c < 2; ++c) {
+      const std::array<uint8_t, 3> rgb = colours ? (*colours)[c] : std::array<uint8_t, 3>{255, 255, 255};
+      out.push_back(Vector4(rgb[0] / 255.0f, rgb[1] / 255.0f, rgb[2] / 255.0f, 1.0f));
+    }
+  }
+  return out;
+}
+
+// The kit textures of the shirts, `kits` as build() takes them. PES's AudienceTextureCompositor (0x141a9c2f0) puts
+// each side's worn kit into the first cell and, in the second, the file named like it with "p2" for "p1".
 void SetKits(const pes::PesVfs& vfs, const Ref<PesLibrary>& library, const Ref<ShaderMaterial>& material,
              const PackedInt32Array& kits) {
   std::string err;
@@ -221,31 +238,34 @@ void SetKits(const pes::PesVfs& vfs, const Ref<PesLibrary>& library, const Ref<S
   }
   const char* sides[2] = {"kit_home", "kit_away"};
   for (int side = 0; side < 2; ++side) {
-    for (const bool first : {false, true}) {
-      const auto kit = pes::ResolveKitConfig(vfs, *uniforms, kits[2 * side], first ? 0 : kits[2 * side + 1], false, &err);
-      if (!kit) {
-        UtilityFunctions::push_warning("PES crowd's shirts unreadable: ", String(err.c_str()));
-        continue;
-      }
-      material->set_shader_parameter(String(sides[side]) + (first ? "_first" : ""),
-                                     library->load_texture(String(kKitTextureDir) + kit->kit.kitFile.c_str() + ".ftex"));
+    const auto kit = pes::ResolveKitConfig(vfs, *uniforms, kits[2 * side], kits[2 * side + 1], false, &err);
+    if (!kit) {
+      UtilityFunctions::push_warning("PES crowd's shirts unreadable: ", String(err.c_str()));
+      continue;
     }
+    std::string second = kit->kit.kitFile;
+    if (const size_t at = second.find("p1"); at != std::string::npos) second.replace(at, 2, "p2");
+    const auto path = [](const std::string& file) { return String(kKitTextureDir) + file.c_str() + ".ftex"; };
+    const bool hasSecond = vfs.Exists(path(second).utf8().get_data());
+    material->set_shader_parameter(sides[side], library->load_texture(path(kit->kit.kitFile)));
+    material->set_shader_parameter(String(sides[side]) + "_second",
+                                   library->load_texture(path(hasSecond ? second : kit->kit.kitFile)));
   }
 }
 
 }  // namespace
 
 void PesAudienceBuilder::_bind_methods() {
-  ClassDB::bind_method(D_METHOD("build", "library", "stadium_id", "team_colours", "season", "weather", "kits"),
+  ClassDB::bind_method(D_METHOD("build", "library", "stadium_id", "season", "weather", "kits"),
                        &PesAudienceBuilder::build);
   ClassDB::bind_method(D_METHOD("view", "p00"), &PesAudienceBuilder::view);
   ClassDB::bind_method(D_METHOD("update", "seconds"), &PesAudienceBuilder::update);
   ClassDB::bind_method(D_METHOD("cue", "name"), &PesAudienceBuilder::cue);
 }
 
-Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id, const PackedColorArray& team_colours, int season,
-                                  int weather, const PackedInt32Array& kits) {
-  if (library.is_null() || team_colours.size() < 4 || kits.size() < 4) return nullptr;
+Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id, int season, int weather,
+                                  const PackedInt32Array& kits) {
+  if (library.is_null() || kits.size() < 4) return nullptr;
   const auto& vfs = library->vfs();
   std::string err;
   char path[128];
@@ -415,7 +435,7 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
   texture(material, "bumps", "h_nrm");
   SetMaterialPreset(vfs, material.ptr(), preset);
   SetKits(vfs, library, material, kits);
-  material->set_shader_parameter("team_colours", team_colours);
+  material->set_shader_parameter("team_colours", Row15(vfs, kits));
   materials_.clear();
   for (int b = 0; b < kBandCount; ++b) {
     Ref<ShaderMaterial> of = material->duplicate();

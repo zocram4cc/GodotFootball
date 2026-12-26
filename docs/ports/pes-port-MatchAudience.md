@@ -65,14 +65,19 @@ G x 4 + 4, B x 4 + 8 where not zero), part = whole, shade = fraction. au_Low (PE
 mask `au_l_mask_s` / `_w` through the point sampler, 32 x 16 cells, an 8 x 8 block a body (0-5, then 12 and 13), palette
 `au_l_col_bsm`. Roughness is PES's remap of `au_h_srm.g`.
 
-A team shirt samples the whole kit texture: PES's `AudienceTextureCompositor` draws each side's kits into 398 x 398 cells of a
-1024 sheet, which the shader reads at UV x 0.777 + (shirt - 1, away) x 0.389. Cell 1 is the worn kit; cell 2 is taken to be the
-team's first kit (the loader names "p1"): inferred. Row 15 of the palette is PES's `AudienceColorTextureCompositor`; here the
-match's two kit colours a side, one shade.
+A team shirt samples a whole kit texture: PES's `AudienceTextureCompositor` (`0x141a9c2f0`, `0x141a9cff0`) draws two kits a side
+into 398 x 398 cells of a 1024 sheet, which the shader reads at UV x 0.777 + (shirt - 1, away) x 0.389: the worn kit, and the
+file named like it with "p2" for "p1".
 
-Proof by picture: with 29nr's records fed to our crowd (not kept), each man of the far stand wears PES's clothes, colours and
-striped shirt in the same seat; saturation and brightness of the stand are within 1 % of PES's picture. With our own draws the
-stand's saturation is 66.5 to PES's 68.2 (62.8 before).
+Row 15 of the palette is composed per match (`AudienceColorTextureCompositor`, `0x141a9c890`): column n - 1 of record byte 33 is
+the first colour of a team's first kit (1, 3) or of its second (2, 4), out of `UniColor.bin` (u32 team, u8 kits, then 8 bytes a
+kit: number, kind, two RGB colours); its first shade row is that colour, its second a light grey under a dark colour
+(luminance below 0.5) and a dark grey under a light one. In memory the match holds those four colours as the file has them for
+both teams of 29nr; whether "first and second kit" still holds when a team wears its second is inferred.
+
+Proof by picture: with 29nr's records fed to our crowd (not kept), each man of the far stand wears PES's clothes, colours, team
+colours and shirt in the same seat; saturation and brightness of the stand are within 2 % of PES's picture. With our own draws
+the stand's saturation is 67.3 to PES's 68.2 (62.5 before).
 
 Each fmdl holds the body several times; the fullest is the near mesh, the next the far one. The sheet with UV v > 1 is a
 choreography card and is left out.
@@ -115,8 +120,7 @@ cross-fades), about half of them mirrored (left and right swapped).
 - Layout: the area file has two support columns; the captured exhibition match used column 0 (no away section), as here.
 - Bodies: the men's share among PES's 100 pose models (why the rain bodies get more men than their models' number), and the
   winter's redraws and rain bodies. Next: read the quota loop of `0x141a3a640` and `0x141a40520` for winter.
-- Shirts and row 15: the composite's other draws (right of the kit cells: numbers, shorts; no body shader reads them) and PES's
-  two shades of row 15. Next: port `0x141a9cff0` / `0x141a9c890`.
+- Shirt sheet: the compositor's other draws, right of the kit cells (numbers, shorts; no body shader reads them).
 - Byte 36 bit 3, byte 39 and the colours at 40 / 44 are for other draws (`Crowd_InstancingModelDeferred_Color`, cards, flags):
   not ported.
 - Facing: PES's records turn some men 5 to 15 degrees from our side's direction (seats are not this port's part of today).

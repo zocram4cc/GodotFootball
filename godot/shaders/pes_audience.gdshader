@@ -12,13 +12,13 @@ uniform sampler2D low_mask : filter_nearest, repeat_disable;     // au_l_mask (P
 uniform sampler2D palette : filter_linear, repeat_disable;       // its two shade rows blend
 uniform sampler2D surface : filter_linear_mipmap;
 uniform sampler2D bumps : hint_normal, filter_linear_mipmap;
-uniform vec4 team_colours[4];  // home first, home second, away first, away second
-// PES's shirt composite (AudienceTextureCompositor) holds the whole kit texture a cell: the worn kit (shirt 1) and
-// the team's first (shirt 2), of each side.
+uniform vec4 team_colours[4];  // row 15 of the palette: the home team's two, the away team's two
+// PES's shirt composite (AudienceTextureCompositor) holds a whole kit texture a cell: each side's worn kit (shirt 1)
+// and its "p2" (shirt 2).
 uniform sampler2D kit_home : filter_linear_mipmap, repeat_disable;
-uniform sampler2D kit_home_first : filter_linear_mipmap, repeat_disable;
+uniform sampler2D kit_home_second : filter_linear_mipmap, repeat_disable;
 uniform sampler2D kit_away : filter_linear_mipmap, repeat_disable;
-uniform sampler2D kit_away_first : filter_linear_mipmap, repeat_disable;
+uniform sampler2D kit_away_second : filter_linear_mipmap, repeat_disable;
 // By model (39 a side): the frame faded from, the frame shown, the weight of the second.
 uniform vec3 slot_pose[78];
 // PES's distance levels this mesh serves, and whether it is one of au_Low's bodies (Crowd_InstancingModelDeferred_Low):
@@ -96,7 +96,11 @@ vec3 clothes(vec3 m) {
 	float part = floor(code);
 	float team = person.w;
 	if (part == 0.0 && team > 0.5) {
-		return team_colours[int(team + 0.5) - 1].rgb;  // PES's palette row 15
+		// PES's palette row 15 (AudienceColorTextureCompositor, 0x141a9c890): the team's colour in the first shade row,
+		// in the second a light grey under a dark colour and a dark one under a light; the shade blends them.
+		vec3 colour = team_colours[int(team + 0.5) - 1].rgb;
+		float contrast = dot(colour, vec3(0.2125, 0.7154, 0.0721)) < 0.5 ? 0.847 : 0.157;  // 0x142a98190, 0x142a98180
+		return mix(colour, vec3(contrast), fract(code));
 	}
 	// au_Low's skin and hair rows (7, 8) have a column a face; every other row takes his own.
 	float column = low_body && (part == 7.0 || part == 8.0) ? person.x : person.z;
@@ -111,9 +115,9 @@ vec2 clothes_cell() {
 // His team's shirt: `uv` over the whole kit texture.
 vec3 team_shirt(vec2 uv, float away) {
 	if (away > 0.5) {
-		return shirt > 1.5 ? texture(kit_away_first, uv).rgb : texture(kit_away, uv).rgb;
+		return shirt > 1.5 ? texture(kit_away_second, uv).rgb : texture(kit_away, uv).rgb;
 	}
-	return shirt > 1.5 ? texture(kit_home_first, uv).rgb : texture(kit_home, uv).rgb;
+	return shirt > 1.5 ? texture(kit_home_second, uv).rgb : texture(kit_home, uv).rgb;
 }
 
 void fragment() {

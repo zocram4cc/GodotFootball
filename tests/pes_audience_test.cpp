@@ -175,6 +175,27 @@ TEST(PesAudience, TheWeatherPicksTheBodies) {
   EXPECT_EQ(winter.rbegin()->first, 11);
 }
 
+// UniColor.bin holds 85 bytes a team: u32 number, u8 kits, ten entries of kit, kind and two colours.
+TEST(PesAudience, TheSupportersColoursAreThoseOfTheFirstAndSecondKit) {
+  std::vector<uint8_t> table(2 * 85, 0);
+  const auto team = [&](size_t at, uint32_t number, std::initializer_list<std::array<uint8_t, 8>> kits) {
+    std::memcpy(&table[at], &number, sizeof number);
+    table[at + 4] = uint8_t(kits.size());
+    size_t entry = at + 5;
+    for (const auto& kit : kits) std::memcpy(&table[entry], kit.data(), kit.size()), entry += kit.size();
+  };
+  team(0, 100, {{0, 3, 1, 2, 3, 4, 5, 6}});
+  team(85, 732, {{0, 3, 10, 11, 12, 13, 14, 15}, {1, 3, 20, 21, 22, 23, 24, 25}, {2, 3, 30, 31, 32, 33, 34, 35}});
+  const auto colours = pes::AudienceTeamColours(table, 732);
+  ASSERT_TRUE(colours);
+  EXPECT_EQ((*colours)[0], (std::array<uint8_t, 3>{10, 11, 12}));
+  EXPECT_EQ((*colours)[1], (std::array<uint8_t, 3>{20, 21, 22}));
+  const auto one = pes::AudienceTeamColours(table, 100);  // a team of one kit wears it twice
+  ASSERT_TRUE(one);
+  EXPECT_EQ((*one)[1], (std::array<uint8_t, 3>{1, 2, 3}));
+  EXPECT_FALSE(pes::AudienceTeamColours(table, 101));
+}
+
 // A packfile with one skeleton of two bones, "a" and its child "b".
 Blob Skeleton() {
   Blob f;
