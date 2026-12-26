@@ -179,6 +179,11 @@ TEST(StadiumInstall, WeatherOnlyLayersAreKeptOnlyInTheirWeather) {
   ASSERT_TRUE(snow.has_value()) << err;
   EXPECT_TRUE(placed(*snow, snowLayer)) << "snow layer missing in snow";
   EXPECT_FALSE(placed(*snow, rainDecal)) << "puddle decal placed in snow";
+
+  auto night = pes::LoadStadiumScene(*vfs, 54, pes::kWeatherFine, &err, -1, true);
+  ASSERT_TRUE(night.has_value()) << err;
+  EXPECT_TRUE(placed(*night, "center1_nf.fmdl")) << "night's models missing by night";
+  EXPECT_FALSE(placed(*night, "center1_df.fmdl")) << "the day's models placed by night";
 }
 
 // Team.bin: one 1532-byte record per team, u32 team id at +8, u16 home stadium

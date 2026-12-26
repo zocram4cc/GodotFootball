@@ -254,7 +254,7 @@ std::string HoardingSet(const PesVfs& vfs, int stadiumId, int homeTeam) {
 std::optional<std::vector<PlacedModel>> LoadStadiumScene(const PesVfs& vfs,
                                                          int stadiumId,
                                                          int weather,
-                                                         std::string* error, int homeTeam) {
+                                                         std::string* error, int homeTeam, bool night) {
   const std::string folder = StadiumFolder(stadiumId);
   const std::string bg = "Asset/model/bg/";
   std::vector<PlacedModel> models;
@@ -271,8 +271,9 @@ std::optional<std::vector<PlacedModel>> LoadStadiumScene(const PesVfs& vfs,
   if (!AddSource(vfs, sceneFpkd, &models, error)) return std::nullopt;
   // The rest are best-effort: a source PES did not ship for this stadium is
   // skipped, but a corrupt one is still an error.
-  if (!AddSource(vfs, bg + folder + "/#Win/" + folder + "_df.fpkd", &models, error))
-    return std::nullopt;  // day/fine overlay
+  // PES names the files of a match by its hour and weather (0x141ED2F60); snow has no overlay of its own and takes fine's.
+  const std::string overlay = std::string("_") + (night ? 'n' : 'd') + (weather == kWeatherRain ? 'r' : 'f');
+  if (!AddSource(vfs, bg + folder + "/#Win/" + folder + overlay + ".fpkd", &models, error)) return std::nullopt;
   if (!AddSource(vfs, bg + folder + "/pitch/#Win/pitch_" + folder + ".fpkd", &models,
                  error))
     return std::nullopt;

@@ -740,7 +740,7 @@ func _build_ball() -> void:
 func _build_stadium() -> void:
 	var stadium_id := _stadium_id()
 	var builder := PesModelBuilder.new()
-	var stadium: Node3D = builder.build_stadium(library, stadium_id, pes_match.weather(), int(args["home-team"]))
+	var stadium: Node3D = builder.build_stadium(library, stadium_id, pes_match.weather(), int(args["home-team"]), pes_match.night() != 0)
 	if stadium == null:
 		push_error("stadium %d missing from this install; fallback plane drawn" % stadium_id)
 		var plane := PlaneMesh.new()
