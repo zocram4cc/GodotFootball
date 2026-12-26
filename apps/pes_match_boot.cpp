@@ -192,6 +192,12 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_15B56DBC0(PesState&);
 [[gnu::weak]] void pes_fn_141EED800(PesState&);
 [[gnu::weak]] void pes_fn_15B56CD70(PesState&);
+[[gnu::weak]] void pes_fn_1414C1CA0(PesState&);
+[[gnu::weak]] void pes_fn_144A360D0(PesState&);
+[[gnu::weak]] void pes_fn_1414C1E00(PesState&);
+[[gnu::weak]] void pes_fn_144A3B670(PesState&);
+[[gnu::weak]] void pes_fn_1414C10A0(PesState&);
+[[gnu::weak]] void pes_fn_144A29C50(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -993,6 +999,18 @@ void DeleteHeld(PesState& s) {
   Store(manager + kPlace, uint64_t{0});
 }
 
+// Of the settings a match is loaded from: the setters of its injuries and of its neutral ground, both given a bool's address. An exhibition match holds 1
+// in both, as in the captured ones; the getters beside them are readable (0x1414C1980, 0x1414C1990).
+template <uint64_t kPlace>
+void SetSettingFrom(PesState& s) { Store(s.gpr[RCX] + kPlace, At<uint8_t>(s.gpr[RDX])); }
+
+// The last word of the settings' match environment (+0x70 +0x98): its readers hand it to the choice of kits (0x141523FF0), which puts it back in that place
+// of the environment it writes. 0 in every captured match.
+void EnvironmentEnd(PesState& s) {
+  constexpr uint64_t kEnvironmentEnd = 0x70 + 0x98;
+  s.gpr[RAX] = At<uint64_t>(s.gpr[RCX] + kEnvironmentEnd);
+}
+
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
 void AvsGivesUp(PesState& s) {
   std::fprintf(stderr, "boot: AVS gives up: %s: %s (%#llx, %#llx) at %#llx\n", reinterpret_cast<const char*>(s.gpr[RCX]), reinterpret_cast<const char*>(s.gpr[RDX]),
@@ -1433,6 +1451,12 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x15B56DBC0, pes_fn_15B56DBC0, DeleteHeld<0x208>},
     {0x141EED800, pes_fn_141EED800, DeleteHeld<0x230>},
     {0x15B56CD70, pes_fn_15B56CD70, DeleteHeld<0x230>},
+    {0x1414C1CA0, pes_fn_1414C1CA0, SetSettingFrom<0x1D>},
+    {0x144A360D0, pes_fn_144A360D0, SetSettingFrom<0x1D>},
+    {0x1414C1E00, pes_fn_1414C1E00, SetSettingFrom<0x14>},
+    {0x144A3B670, pes_fn_144A3B670, SetSettingFrom<0x14>},
+    {0x1414C10A0, pes_fn_1414C10A0, EnvironmentEnd},
+    {0x144A29C50, pes_fn_144A29C50, EnvironmentEnd},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
