@@ -79,15 +79,21 @@ The panel's pages, in PES's order: pause: statistics, ball winning, attacking; f
   `--one-match` and runs nobody watches go on as before.
   PES's own order (`0x141FBF060`, the owner's messages): 0x105001C "a period is over", the menus answer 0x105001E; 0x105001F "ready", and only when the menu
   is closed do they answer 0x1050020, which sets the owner's step to 3. Until 25-12-26 our stand-in for the menus sent that last answer at once, so PES went
-  through the break in four frames. It is now sent by "continue" (`PressContinue`). The byte `+0x2C`, which "continue" wrote before, means the highlights:
-  with it at 1 step 5 leads to the replay (state 0x11) instead of the next period. The menu's button "Highlights" is therefore that byte and then 0x1050020 (INF).
-  Tried 25-12-26, after a half with a goal: PES does go to state 0x11, but leaves it after 16 frames and starts the next period, showing nothing and without coming
-  back to the break. So the replay is asked for something first, probably by the menus (`MatchHalftimeHighlight`): OPEN, and there is no such button.
+  through the break in four frames. It is now sent by "continue" (`PressContinue`).
+- **Highlights** (C, 26-12-26, state after a half and after full time): the break menu's button (`0x1404D1E36`, "match_highlight") sends the owner **0x1050037**.
+  That makes the replay's kind (byte `+0x2D`) 2 and sets the byte `+0x2C`; the owner goes to its replay (state 0x11), shows PES's clips with PES's own caption
+  ("Match Highlights", minute, scorer), and, after the last one, starts again with the first: unattended it does not end (6000 frames watched). The byte `+0x2C`
+  (read by `0x141FDB520`) ends things: 1 the clip that plays ("Next"), 6 all of them ("Return", which is what PES's replay's own return writes at `0x141FDAAAF`).
+  Then PES is back at the same break, and its menu shows the panel, not the statistics. After a half with nothing to show (no shot) it is back by itself after
+  57 frames. The earlier try (25-12-26) wrote only the byte and 0x1050020, so the kind
+  stayed 1 and the replay left after 16 frames. Orders: `highlights`, `highlights next`, `highlights end`. In the scene the break panel has the button, and while
+  they play only "Return" (Escape) and "Next" (Enter) stand at the foot.
 - **After the match:** PES waits in the same place with period 10 (`over`); the menus or the rematch leave it.
 
 Not here, or different:
 
-- Buttons without a page of ours are left out: sides, help, replay, camera, highlights.
+- Buttons without a page of ours are left out: sides, help, replay, camera.
+- While the highlights play, PES names a song at the foot; we show none, and play no music then (OPEN: what the menus do there).
 - The card beside a booked man's name: the film names `cmnIconPenaltyCard`, which was not found in the containers searched (`parts`, `system`, `general`).
 - Window, full screen, resolution scale and anti-aliasing: PES sets most of this outside the game, so these rows are ours in PES's list. Never tried in a window on a desktop.
 - The music's volume acts on PES's category `DefVol_Menu_Music`.
