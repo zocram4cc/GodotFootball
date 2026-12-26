@@ -49,6 +49,7 @@ var _camera: Camera3D
 var _fixed_pose := false
 var _accumulator := 0.0
 var _nets: Array[ArrayMesh] = []  # the goal at -x first
+@onready var _exposure: PesPostEffect = $Camera3D.compositor.compositor_effects.filter(func(effect: CompositorEffect) -> bool: return effect is PesPostEffect)[0]
 var _air: Node3D  # under the camera: what falls between it and the pitch
 var _glow: Node3D  # of the stadium's lamps
 var _lamp_shadows: PesLampShadows  # by night
@@ -537,9 +538,12 @@ func _show_frame(alpha: float) -> void:
 	_show_camera(alpha)
 	if _lamp_shadows:
 		_lamp_shadows.update(_skeletons, _camera)
+	_exposure.in_scene = not pes_match.play_camera()
 	if _air:
 		_air.visible = pes_match.stadium_shown()
-		_glow.visible = _air.visible
+		# PES hides the lamps' light with the parts of the stands the camera has no use for (effect_config.xml's floor and dir, the mask 0x141A2AFD0 takes).
+		# ponytail: who works that mask out is not read. PES's captures say: every light in the walk-in, none before the match's own camera.
+		_glow.visible = _air.visible and not pes_match.play_camera()
 		_air.global_basis = Basis(Vector3.UP, _camera.global_rotation.y)  # rain falls down, however the camera looks
 
 # Card, note, pen and whistle, when PES has the referee hold them.
@@ -756,9 +760,7 @@ func _build_stadium() -> void:
 		return
 	add_child(stadium)
 	var has_screens := stadium.get_children().any(func(placed: Node) -> bool: return "/tv_st" in String(placed.get_meta("pes_member", "")))
-	for effect: CompositorEffect in $Camera3D.compositor.compositor_effects:
-		if effect is PesPostEffect:
-			effect.shows_on_screens = has_screens
+	_exposure.shows_on_screens = has_screens
 	builder.light_stadium(stadium, PackedByteArray())
 	if builder.has_own_light(stadium):
 		var light: Node = preload("res://match/pes_stadium_light.gd").new()

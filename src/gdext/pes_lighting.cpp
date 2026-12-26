@@ -76,15 +76,15 @@ constexpr double kAdaptDtSeconds = 1.0 / 60.0;
 // law and the adaptation rate, plus PES's Tonemap_Lum metering rect cb5[12] (xy offset, zw scale;
 // FUN_141805840, ComposePath §4). The grading pair takes none.
 constexpr int kPostParamFloats = 10;  // godot/post/pes_post_effect.gd PARAM_FLOATS
-PackedFloat32Array PostParams(const pes::LightSettings& s, const pes::PluginSettings& plugin) {
+PackedFloat32Array PostParams(const pes::ExposureSettings& s, const pes::PluginSettings& plugin) {
   PackedFloat32Array p;
   p.resize(kPostParamFloats);
-  p[0] = float(s.gameKeyValue);
-  p[1] = float(s.gameExposureCompensation);
+  p[0] = float(s.key);
+  p[1] = float(s.compensation);
   // A rig that lets the exposure go nowhere (the menus') has it at its compensation; INF: that lights the men as PES's own picture of the menu.
-  const bool fixed = s.gameMinExposure == s.gameMaxExposure;
-  p[2] = float(fixed ? s.gameExposureCompensation : s.gameMinExposure);
-  p[3] = float(fixed ? s.gameExposureCompensation : s.gameMaxExposure);
+  const bool fixed = s.min == s.max;
+  p[2] = float(fixed ? s.compensation : s.min);
+  p[3] = float(fixed ? s.compensation : s.max);
   p[4] = float(plugin.tonemapSpeed);
   // The adaptation step gain 1 − 0.98^(60·dt), dt = 1/60 per rendered frame.
   p[5] = float(1.0 - std::pow(kAdaptDecayBase, kAdaptRatePerSecond * kAdaptDtSeconds));
@@ -205,7 +205,14 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   // texels, or the precomputed map), and the sun row's disk, cb3[1].w, is 0 in capture seq28042.
   sun->set_shadow(rig->atmosphere.localFlags & pes::Atmosphere::LOCAL_SUN_SHADOW);
   sun->set("directional_shadow_mode", DirectionalLight3D::SHADOW_PARALLEL_4_SPLITS);
-  sun->set("directional_shadow_max_distance", float(rig->atmosphere.shadowRange));  // ≈ shadowRange (§7.3)
+  // PES's moving shadows end at shadowRange, but a map of the whole stadium's own shadow, made once, darkens every place beyond as well
+  // (SSLighting_Sun_PrecomputeShadow, t4). Here the last split does that map's work.
+  constexpr float kWholeStadium_m = 400, kNearest = 0.35f;  // the longest look across a stadium; the first split's share of the fine range
+  sun->set("directional_shadow_max_distance", kWholeStadium_m);
+  sun->set("directional_shadow_split_1", kNearest * float(rig->atmosphere.hiResShadowRange) / kWholeStadium_m);
+  sun->set("directional_shadow_split_2", float(rig->atmosphere.hiResShadowRange) / kWholeStadium_m);
+  sun->set("directional_shadow_split_3", float(rig->atmosphere.shadowRange) / kWholeStadium_m);
+  sun->set("directional_shadow_fade_start", 1.0f);
   sun->set_param(Light3D::PARAM_SHADOW_BLUR, float(rig->shadows.shadowBlurRadius));
   sun->set_param(Light3D::PARAM_SHADOW_OPACITY, float(rig->shadows.shadowOpacity));
   sun->set_visible(sunOn);
@@ -324,7 +331,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
         for (const char* name : NAMES) RenderingServer::get_singleton()->global_shader_parameter_set(name, none);
       } else {
         const auto row = pes::AtshSkySh(*atsh, rain, useHour, useMinute);
-        const auto m = pes::SkyIrradiance(row, a.daySkyAmbientScale * a.skyLightLuminanceScale);
+        const auto m = pes::SkyIrradiance(row, a.daySkyAmbientScale);
         for (int c = 0; c < 3; ++c) {
           Projection p;
           for (int i = 0; i < 4; ++i) p.columns[i] = Vector4(m[c][i][0], m[c][i][1], m[c][i][2], m[c][i][3]);
@@ -354,15 +361,16 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
       // Only for materials without PES's light (pes_light.gdshaderinc has its own from cb7): Godot convolves the
       // rows once more, so their directional part is weaker than PES's here.
       env->set_ambient_light_energy(float(a.daySkyAmbientScale));
-      // Global height fog (§7.5): density/1000, height scale/1000.
+      // Global height fog (Fog_DrawVolume): density/1000, height scale/1000, in a colour of its own that is next to nothing beside a lit stadium: over
+      // 70 m it takes 1.4 % of the light. Godot's aerial perspective would put as much of the sky's light in its place, and that shows.
       env->set_fog_enabled(s.globalFogEnabled);
       env->set_fog_mode(Environment::FOG_MODE_EXPONENTIAL);
       env->set_fog_light_color(
           Color(float(s.globalFogColor.x), float(s.globalFogColor.y), float(s.globalFogColor.z)));
       env->set_fog_density(float(s.globalFogDensity / 1000.0));
       env->set_fog_height_density(float(s.globalFogHeightScale / 1000.0));
-      env->set_fog_aerial_perspective(1.0f);
-      env->set_fog_sky_affect(1.0f);
+      env->set_fog_aerial_perspective(0.0f);
+      env->set_fog_sky_affect(0.0f);
       // Tonemap stays LINEAR: the post chain (PesPostEffect) grades the frame, so
       // Godot's own tonemapper is an identity here.
       env->set_tonemapper(Environment::TONE_MAPPER_LINEAR);
@@ -375,8 +383,9 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   Camera3D* camera = parent ? Object::cast_to<Camera3D>(parent->get_node_or_null("Camera3D")) : nullptr;
   if (camera && camera->get_compositor().is_valid()) {
     Dictionary post;
-    post["params"] = PostParams(s, rig->plugin);
-    post["initial_ev"] = s.gameInitialExposureValue;
+    post["params"] = PostParams(s.gameExposure, rig->plugin);
+    post["scene_params"] = PostParams(s.demoExposure, rig->plugin);
+    post["initial_ev"] = s.gameExposure.initial;
     Array effects = camera->get_compositor()->get("compositor_effects");
     for (int i = 0; i < effects.size(); ++i) {
       Object* effect = effects[i];
