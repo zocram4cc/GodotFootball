@@ -15,7 +15,7 @@ Seen on 26.12.: the scene starts `pes_match` with `--skills` and the given path.
 
 ## Without a file nothing changes
 
-- Four whole matches, main's `pes_match` (`912e16d62`) against this branch's, same seeds, every frame hashed: **149,393 frames equal**. Fine day (757-721, seed 7),
+- Four whole matches, main's `pes_match` (`bbb616db7`) against this branch's, same seeds, every frame hashed: **149,393 frames equal**. Fine day (757-721, seed 7),
   rain (730-747, seed 11, stadium 29), extra time allowed (712-744, seed 13), with coach orders (740-703, seed 14).
 - `pes_match_check`, the first 39,000 frames of seed 7: the replaced functions this branch touches have **0 differing calls**: the squad row `0x141FE9B00`
   (46 calls), running (13 functions, `0x1406CBF70` 112,930 calls among them), coming out for a ball `0x142115100` (6,775).
@@ -34,7 +34,7 @@ Seen on 26.12.: the scene starts `pes_match` with `--skills` and the given path.
 | Storming Full Back | R. Carlos's three, `0x140641690`, `0x140994090`, `0x140994C30` | overtaking allowed 6 times as often; place does not change measurably | 11 pairs | **not shown** |
 | Thunder Free Kick | R. Carlos's free kick, `0x14080E9D0`, spin `0x14081CBE0` | a free kick at goal leaves at 124 km/h instead of 106; more swerve with the outside of the foot | 1 real kick, staged figures | shown |
 
-Margins are 95 %. All Out and Sweeper Keeper were measured before the merge of 26.12., the others after it.
+Margins are 95 %. All Out and Sweeper Keeper were measured on 25.12., the others on 26.12. (with main's `912e16d62` merged in).
 
 ### How it was measured
 
