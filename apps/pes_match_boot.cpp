@@ -27,6 +27,8 @@
 #include "pes_match_answers.hpp"
 #include "pes_match_files.hpp"
 #include "pes_match_no_graphics.hpp"
+#include "pes_match_addresses.hpp"
+#include "pes_match_flow.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_streams.hpp"
 #include "pes_match_system.hpp"
@@ -198,6 +200,7 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_144A3B670(PesState&);
 [[gnu::weak]] void pes_fn_1414C10A0(PesState&);
 [[gnu::weak]] void pes_fn_144A29C50(PesState&);
+[[gnu::weak]] void pes_fn_1415A3200(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -1011,6 +1014,14 @@ void EnvironmentEnd(PesState& s) {
   s.gpr[RAX] = At<uint64_t>(s.gpr[RCX] + kEnvironmentEnd);
 }
 
+// criFsBinder_GetStatus(package, where to put the answer): a match's loader waits for its sound packages, which lie in memory by then, to be opened by
+// CRI's library (0x1414A7A30). That library is not here, for Godot plays the sounds and opens the packages itself: every package counts as open.
+void SoundPackageIsOpen(PesState& s) {
+  constexpr uint32_t kComplete = 2;
+  Store(s.gpr[RDX], kComplete);
+  s.gpr[RAX] = 0;
+}
+
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
 void AvsGivesUp(PesState& s) {
   std::fprintf(stderr, "boot: AVS gives up: %s: %s (%#llx, %#llx) at %#llx\n", reinterpret_cast<const char*>(s.gpr[RCX]), reinterpret_cast<const char*>(s.gpr[RDX]),
@@ -1457,6 +1468,7 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x144A3B670, pes_fn_144A3B670, SetSettingFrom<0x14>},
     {0x1414C10A0, pes_fn_1414C10A0, EnvironmentEnd},
     {0x144A29C50, pes_fn_144A29C50, EnvironmentEnd},
+    {0x1415A3200, pes_fn_1415A3200, SoundPackageIsOpen},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
@@ -1632,7 +1644,7 @@ static uint64_t OpenPage(std::string_view name) {  // the page of that name once
   return found && At<uint32_t>(At<uint64_t>(found + kPageState) + kStateOfPage) == kReady ? found : 0;
 }
 static void TellTasks() {
-  for (uint64_t root = 0; root < kTaskRoots; ++root)
+  constexpr uint64_t root = 1;  // the menus' own; a match's tasks under the others keep no names
     EachTask(FirstTask(root), 0, [&](uint64_t task, int depth) {
       const auto name = TaskName(task);
       std::fprintf(stderr, "task %llu %*s%#llx %.*s class %#llx\n", static_cast<unsigned long long>(root), 2 * depth, "", static_cast<unsigned long long>(task), int(name.size()), name.data(),
@@ -1717,6 +1729,17 @@ static void UseMenus() {
 // before them goes on to the one behind them, which loads the user's SYSTEM.
 static void ChangeWay() { g_files.Change("common/script/flow/PreStartup.json", "Intro/MenuPreTitle", "Intro/ProcSystemDataLoad"); }
 
+// Once, when the match has its pads (registry::CursorInfo): on which side each of the first two is, and whether as its coach.
+static void TellCoaches() {
+  constexpr uint64_t kGameSlot = 0x1436F3DC8, kGamePads = 0x180, kPadStride = 0x74, kPadIsCoach = 0x06;
+  static uint32_t told = ~uint32_t{0};
+  const uint64_t game = At<uint64_t>(kGameSlot), pads = game ? At<uint64_t>(game + kGamePads) : 0;
+  if (!pads) return;
+  const uint32_t now = At<uint8_t>(pads) | At<uint8_t>(pads + kPadIsCoach) << 8 | At<uint8_t>(pads + kPadStride) << 16 | uint32_t{At<uint8_t>(pads + kPadStride + kPadIsCoach)} << 24;
+  if (std::exchange(told, now) != now)
+    std::fprintf(stderr, "boot: frame %d: in the match pad 1 is on side %u, coach %u; pad 2 on side %u, coach %u\n", g_frame_number, now & 0xFF, now >> 8 & 0xFF, now >> 16 & 0xFF, now >> 24);
+}
+
 void BootPes() {
   ChangeWay();
   ReadImports();
@@ -1745,6 +1768,8 @@ void BootPes() {
     CallPes(kFrame, {});
     RunGameFrame();
     UseMenus();
+    TraceOwner();
+    TellCoaches();
     static uint64_t before = ~uint64_t{0};
     if (const uint64_t now = uint64_t{At<uint32_t>(kReadyStep)} << 32 | At<uint32_t>(kBaseStep); std::exchange(before, now) != now)
       std::fprintf(stderr, "boot: frame %llu: part %u readies itself, base at %u\n", static_cast<unsigned long long>(frame), At<uint32_t>(kReadyStep), At<uint32_t>(kBaseStep));
