@@ -77,9 +77,17 @@ Compared with a picture of PES's own HUD between the same two teams: crest, numb
 
 - Stamina of the man in control: percent, a byte at `R+0x509+0x3C k` (0x1420E0C90). `model2D::ModelPlate` paints it over the clip `gaugeUpper`: black, and from the left
   the colour of 0x1420E1610: above 16 % palette 0x3E (0, 255, 0), else 0x3B (255, 0, 0); palette `0x1434C08D0`, r g b a.
-- Name over the man in control: `model2D::ModelCursorName` (`S+0x1248`), a node a side at `+0x100`; the middle of the name in a picture of 1280 x 720 at node `+0x2C`.
+- Name over the man in control: `model2D::ModelCursorName` (`S+0x1248`). It has a node for each of the men 0 to 11 at `+0xA0` and one
+  for each side's cursor at `+0x100` (0x1420DC530); a name is up on a node whose byte `+0x18` is set, and in play it is often the man's
+  node, not the side's (reading only `+0x100` lost one side's name). The middle of the name is at node `+0x2C`, in window pixels:
+  `R+0xCF4` of those make one of PES's 1920 x 1080 stage (0x1420DC6A0).
   Shown (0x1420DD3E0) when `R+0x4B0+0x20 k` is set, MatchInfo `+0x177F` and `+0x1777` are 0 and the setting `*(*0x143705E10 + 0x50) + 0x13016` is not 1.
-  PES draws it into a texture of 256 x 42 (a longer one 512) and shows that at 162 x 26 of 1920 x 1080. The dark edge is taken from the picture (INF).
+  PES draws it into a texture of 256 x 42 (a longer one 512) and shows that at 162 x 26 of 1920 x 1080; a name wider than the node,
+  216 times 0.75 (1.5 from 256 pixels up), is narrowed into it (`pes::afp::NameTagRoom`). The dark edge is taken from the picture (INF).
+  It is white even for a name whose colour tag makes the plate's gold (PES's frames of two 4cc teams).
+- The plate's name keeps PES's colour tag and its whole 61 bytes.
+- The triangle over a man in control: `model2D::ModelCursor` (`S+0x1228`), 22 nodes at `+0x98`, up and placed as the names', the colour
+  four bytes at node `+0x44`. The picture is `d2_cursor_a`, shown 27 x 0.75 pixels square; PES's frame has it 13 pixels wide, ours too.
 - One 4cc match has names in gold and silver on the plates, over the men and in the goal box. Nothing in this match's data carries a colour. OPEN.
 
 ## 6. The debug overlay (ours, not PES's)

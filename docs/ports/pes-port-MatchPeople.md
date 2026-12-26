@@ -78,10 +78,56 @@ lower.
 - **The puddles' mask** is read by the mesh's third texture space (`TEXCOORD2` of `pes3ddf_puddle_ggx_decal`), which spans the pitch
   once; we read it by the first, which tiles the ripple maps, so the water lay as specks. Now the puddles beside the pitch lie where
   PES's do (stadium 54, rain by day, capture `54dr_w1`): the mean grey of three puddles, scaled by the dry pad's to the same
-  exposure, is within 7 % of PES's. The mirror itself is still Godot's sky, not PES's probe (`pes_puddle.gdshader`, deviation 1).
+  exposure, is within 7 % of PES's. What it mirrors: section 8.
 - **The stadium's models go by hour and weather:** `stNNN_{d,n}{f,r}.fpk`. We always took `_df`, so a night had the day's glass and
   a rainy day none of the wet ones. Snow has no pack of its own and takes fine's.
-- **OPEN: the dugouts' and the tunnel's glass** is paler and less blue than PES's: PES mirrors its reflection probe in it
-  (`pes3dfw_glass3`, times `GlassReflectionMask` and `ReflectionIntensity`), ours Godot's sky.
-- **OPEN: the staff clips' phases.** PES's start of each man's clip is not read (`StadiumAnimeBody`, 0x142A66B38, is where to start).
 
+## 6. The clips' phases of the people round the pitch (C unless said)
+
+Read in the captures from the bone matrices of the drawn men: `StadiumAnimeImpl` (vtable 0x142A8EEB0), its models at `+0x30`
+(count `+0x28`), a model's 17 matrices at `+0xE0`; one `cobra::And::GenAnimControl` for each `StadiumAnime`.
+
+- All men of one `StadiumAnime` have the same pose, to the bit of the printout, in every group of stadium 54 (10, 17, 18, 19, 4 men).
+- One clock for all animes, from frame 0 of every clip: in play (`54nf_play`, `54nr_play`) the walkers, standing stewards, coaches
+  and cameramen fit their clips at frames 4189 and 4409 modulo each clip's length (hips within 8 mm; the bones' turns between
+  the two captures within 0.1 to 4 degrees), and at the start of a walk-in every clip stands at the same frame (120, 97).
+- So `PesStaff` plays one pose per clip, from the match's start. We spread the men over the clip before: invented.
+- RE-APPROX: 30 clip frames a second; PES's rate is not read.
+- OPEN: an anime with two clips (the seated ball boys, the crane). Neither clip alone nor the two one after the other fits the ball
+  boys' two captures (8 to 40 degrees); ours plays the first.
+
+## 7. The painted centre circle of stadium 29 (OPEN)
+
+`29nf_play` against ours held at its third frame for 150 frames (`--still 3`), sRGB values of 7x5 boxes:
+
+| place | PES | ours |
+|---|---|---|
+| ring, left / right / front | 100 185 103 / 84 174 92 / 82 166 88 | 73 154 83 / 66 148 80 / 64 135 71 |
+| heart, far / near | 170 221 102 / 155 203 90 | 144 189 79 / 137 182 74 |
+| grass inside the ring | 76 102 32 | 77 98 39 |
+
+The grass agrees, the paint is about two thirds of PES's in linear light. Known (C): the marks are the `pitch_scratch` decal alone
+(`fox3DDC_Blin`), one layer; its texture's alpha is 128 of 255 over every mark, and PES's pixel shader (`fox3ddf_blin_decal`) writes
+colour and alpha as the texture has them, the weight our shader takes too. No 3D blades are drawn at this view. PES's values are what a
+weight of about 0.7 to 0.8 would give; why is not read. What would settle it: the blend state PES draws this decal with, or its albedo
+target at the ring from a GPU capture. Nothing was changed.
+
+After PES's lamp strength, sky light and scene exposure came in (`main`, bbb616db7), the same boxes of ours: ring 69 159 81 /
+61 153 77 / 60 139 68, heart 148 197 75 / 141 189 70, grass inside 75 98 23. The difference stands.
+
+## 8. PES's reflection probes (C unless said)
+
+`light_stNNN_a{f,r}.fpk` holds a `.rpd`: a BC6H cubemap for each probe of the light rig and each time span, keyed by the low 48
+bits of `StrCode64` of the probe's name and of the span's (`src/pes/rpd.cpp`; radiance / 2^12). No second rendering is needed.
+
+- **Puddles:** mirror these cubes now (`pes_mirror.gdshaderinc`): the foremost probe whose box holds the place (`RP_Pich`, priority
+  10000, covers the pitch and its sides), the ray followed to the box as `ReflectionProbe_ParallaxCorrected.ps` does. RE-APPROX:
+  Schlick's Fresnel for PES's split-sum table. Against PES (stadium 54, rain by day, held frame): three puddles over the dry pad,
+  grey: PES 1.36 1.38 1.32, ours 1.67 1.33 1.38 (with Godot's own probes: 1.43 1.28 1.24, at an unsettled exposure).
+- **Glass: tried and not kept.** With the cube of the probe at the place (`RP_F_Stnd`) and `pes3dfw_glass3`'s Fresnel,
+  `ReflectionIntensity` and mask, the dugout roofs hardly changed, and the tunnel's cover went milky white where PES's is nearly
+  clear (twice PES's brightness over the pad beside it). PES's shader has the same terms, so which cube it binds for the forward
+  glass, or with what share, is OPEN; a GPU capture's `t11` for that draw would settle it. The glass mirrors Godot's probes as before.
+
+
+Cost: GPU 24.02 ms with the cubes, 24.05 ms without (54dr_play, 1920x1080, 300 frames): nothing this run can see.
