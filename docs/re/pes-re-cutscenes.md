@@ -826,3 +826,53 @@ Writers were found with `<scratch>/CutsceneRE/cond/scan.py`, plus coverage scans
    - `python3 <scratch>/callers.py <va>` for call sites;
    - `bin/lea.py <va>` for RIP-relative references;
    - `bin/vt.py <RTTI-substring>` for vtables.
+
+---
+
+## 9. The two pickers and the competition number (CutsceneSelector, 26-12-26)
+
+Image: `pes_full.bin` (the layer's). Tags as above. Decompiles of the four functions below; the competition-key to file-name table was read from the install's `table_ent.bin` / `table_end.bin` by `tools/dev/cutscene/scene_map.py`.
+
+### 9.1 Who picks what
+
+| function | what it does |
+|---|---|
+| `0x1423F0AE0` | Entrance picker (OBS). `+8` of its argument points at the scene number. Acts only on `0x10000` ("any entrance", or `<= 0x10001` with context byte `+0x522F`). Writes the entrance by the competition (`ctx+0x5170`), round (`+0x5179`, 5 = final) and tie (`+0x5178`); for finals and league digests it also sets the featured man (`+0x5214/+0x5218`). `0x10033` = none. |
+| `0x141F608F0` | Ending picker (OBS). Turns the plain ceremony `0x70001` (`0x70002` after a shoot-out) into the competition's scene by `ctx+0x5170`; for `0x70026/0x70027` (retirement) it picks the man (for `0x70027` from the side in `ctx+0x51D8`). |
+| `0x141F4D2F0` | Condition evaluator (Appendix A). Condition `0x02` is the competition: it picks each cut's trophy, boards and flags from `ctx+0x5174` (family), `+0x5170` and `+0x5179`. `category` 1 = entrance, 7 = ending. |
+| `0x1404879B0` | "Is there a ceremony?" (OBS), asked at full time by `0x140486B10` (argument `r9b` = 0) and after a shoot-out by `0x1404878F0` (1). Returns the scene, 0 for none; the result's `+0x200` is the side the scene is about, `+0x208 + side*4` its "shown" flags. It judges by the side that holds a pad (`0x140487320`), so an exhibition gets 0. |
+
+`ctx = *0x1437F5D50` (`0x141F500D0`). `ctx+0x5174 = 0x141E554B0(ctx+0x5170)`, the family a competition number belongs to (1, 9..0xE → 8; 2, 0x10..0x15 → 0xF; 3, 0x18..0x1A → 0x17; …).
+
+**The competition number in the translated match (OBS).** The store of `ctx+0x5170` sits in code the unpacked image holds only as a stub, `0x14252E6F0`: `mov ecx, 0x22; mov [rdi+0x5170], ecx`. So every match of ours reads competition `0x22` (AFC Champions League), whatever the match's setup says, and "Normal" walks in with `0x10031 ENT_ACL_CMN_CHOREO` (seen in every run). Nothing else in the image writes `+0x5170` besides the context's reset. Open: whether PES itself would read another number for an exhibition.
+
+### 9.2 Competition numbers (`ctx+0x5170`) with their cuts
+
+INF: names from the file words of the cuts each condition value selects (`cupclubeur`, `cupclubsouth`, `acl`, `lgita`, …) and from the ending picker's cases. Not the numbers of `Competition.bin`.
+
+| number | competition | condition value | ceremony (`table_end.bin`) |
+|---|---|---|---|
+| 8 | European club cup, first (Champions League) | 0x217 | 0x7000E END_CUPCLUBEUR_A |
+| 0xF | European club cup, second (Europa League) | 0x219 | 0x70010 END_CUPCLUBEUR_B |
+| 0x16 | European Super Cup | 0x21B | 0x70001 END_CMN |
+| 0x17 | Copa Libertadores | 0x214 | 0x70012 END_CUPCLUBSOUTH |
+| 0x1B / 0x1F | Sudamericana / Recopa | 0x211 / 0x212: no entrance or ending cut is keyed by either | the Libertadores scene, generic cuts |
+| 0x20 | AFC Champions League | 0x210 | 0x70014 END_ACL |
+| 0x75 | International Champions Cup | 0x21C | 0x70009 END_CUP_ICC |
+| 0xB0 | Club World Cup | 0x207 | 0x7000A END_CUP_INTERCLUB |
+| 0xB1 | national teams' World Cup | 0x201 | 0x70005 END_CUP_INTER |
+| 0xC0 / 0xC4 / 0xC8 / 0xC9 | Euro / Asian / African / American national cups | 0x202 (and 0x213) / 0x203 / 0x204 / 0x205 | 0x70007 END_CUP_CMN |
+| 0xD3 | KONAMI Cup | 0x206 | 0x7000C END_CUP_KONAMI |
+| 0x31 0x35 0x37 0x38 0x3B 0x41 0x49 0x4E 0x4F 0x50 0x51 0x54 0x55 0x5A 0x5E | leagues: Italy, France, Netherlands, Portugal, Brazil, Chile, Colombia, Russia, Turkey, Switzerland, China, Thailand, Belgium, Scotland, Denmark | 0x234 0x221 0x222 0x225 0x22B 0x22C 0x22D 0x226 0x229 0x21E 0x22F 0x232 0x21D 0x227 0x21F | 0x70016 END_LG_LICENSE |
+| 0x32 0x36 0x3C | second divisions: Italy, France, Brazil | 0x235 0x233 0x236 | 0x7001A END_LG_LICENSE_D2 |
+| 0x29 / 0x2A / 0x3E | leagues without own cuts: first, second division, South American | — | 0x70017 END_LG / 0x7001C END_LG_D2 / 0x7001B END_LG_SOUTH |
+| 0x4C | league play-off | — | 0x70018 END_LGPLAYOFF_LICENSE |
+| 0x7B / 0x99 | Italian cup / super cup | 0x237 / 0x238 | 0x70003 END_LGCUP_LICENSE (PES gives it only with `ctx+0x5280` > 99) |
+
+Other endings of `table_end.bin`: 0x7001F runners-up and 0x70024 relegation (about the loser), 0x70021 third place, 0x70023 promotion, 0x70025 last day, 0x70027 retirement. A scene's shoot-out form is the next number (`_PK`).
+
+Entrances by the picker (final / other round): 8..0x15 → 0x10017 ENT_CUPCLUBEUR_FIN / 0x10008 ENT_CLUB_DERBY; 0x16 → 0x10018 ENT_CUPCLUBEUR_C_FIN; 3, 4, 0x17..0x1E → 0x10028 / 0x10027 (CLUBSOUTH); 5, 0x20..0x22 → 0x10032 / 0x10030 (ACL, choreography 0x10031); national teams → 0x10029..0x1002D / 0x10002..0x10006; leagues → the digest scenes 0x1000B..0x10012 (South American 0x1001B..0x10022) and 0x10019; cups' finals 0x10013..0x10016, 0x10023..0x10026.
+
+### 9.3 Forcing a choice (`src/pes/cutscenes/pes_adapter.cpp`)
+
+PADS's PES 2017 design. While a picker or the evaluator runs, `ctx+0x5170/+0x5174/+0x5179` hold the chosen competition, family and round; after the picker, the scene number is replaced by the chosen one; `0x1404879B0` is answered "yes" when a side has won (full time by PES's scoreboard, after a shoot-out by the kicks in `*(*0x1436F3DC8+0x310)+0x18`). Without a choice every function runs untouched.

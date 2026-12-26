@@ -39,6 +39,7 @@
 #include <string>
 #include <string_view>
 
+#include "pes/cutscenes/chosen.hpp"
 #include "pes/match_frame.hpp"
 #include "pes/player_skills/give.hpp"
 #include "pes_match_addresses.hpp"
@@ -183,11 +184,18 @@ struct Orders {
   bool leaving = false, skip = false, left = false;
 };
 
+void ChooseCutscenes(const MatchSettings& settings) {
+  pes::cutscenes::Choose({settings.entrance_scene.value_or(0), settings.entrance_cup.value_or(0), settings.entrance_stage.value_or(0)},
+                         {settings.ending_scene.value_or(0), settings.ending_cup.value_or(0), settings.ending_stage.value_or(0)});
+}
+
 void TakeOrders(Orders& orders) {
   ReadCoach(g_frame_number);
-  if (const auto next = AskedMatch())
+  if (const auto next = AskedMatch()) {
     orders.home = next->home, orders.away = next->away, Update(orders.settings, next->settings), orders.teams_wait = orders.home != 0, orders.leaving = true,
     orders.left = !orders.teams_wait;
+    ChooseCutscenes(orders.settings);
+  }
   if (orders.one_match && orders.left && NoMatchStands()) {  // left at its end, or by the order "leave"; without the option the program waits for another match
     std::fprintf(stderr, "pes_match: frame %d: the match is taken down\n", g_frame_number);
     std::_Exit(0);
@@ -306,6 +314,7 @@ int main(int argc, char** argv) {
   if (options.plans_only) return WritePlans(options), 0;
   if (g_capture.entry != kGraphRun) Die("the state is not one of a frame about to run its graph", g_capture.entry);
   Orders orders{options.home, options.away, options.settings, options.one_match, options.home != 0};
+  ChooseCutscenes(orders.settings);
   if (!options.light_file && (!orders.teams_wait && NoMatchStands())) Die("no match runs in this state: name two teams with --home and --away");
   if (orders.teams_wait) SeedProgram(g_seed);
   if (orders.teams_wait && !NoMatchStands()) SendToMatch(kLeaveMatch);

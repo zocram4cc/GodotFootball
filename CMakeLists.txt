@@ -81,6 +81,7 @@ if(_pes_frame_layer)
       src/pes/stamina/pes_adapter.cpp
       src/pes/footwork/style.cpp
       src/pes/player_skills/pes_adapter.cpp
+      src/pes/cutscenes/pes_adapter.cpp
       src/pes/player_skills/skills.cpp
       src/pes/running/pace.cpp
       src/pes/running/curve.cpp
