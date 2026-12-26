@@ -23,6 +23,35 @@
 
 extern "C" const char __executable_start;
 void TellPesCallers();
+bool LayerHolds(uint64_t va);
+
+// The layer's translations of the functions written anew below, where it has them.
+[[gnu::weak]] void pes_fn_1414A1310(PesState&);
+[[gnu::weak]] void pes_fn_1449E6DE0(PesState&);
+[[gnu::weak]] void pes_fn_1414A17A0(PesState&);
+[[gnu::weak]] void pes_fn_1449E9030(PesState&);
+[[gnu::weak]] void pes_fn_1414B0440(PesState&);
+[[gnu::weak]] void pes_fn_144A14570(PesState&);
+[[gnu::weak]] void pes_fn_141480AA0(PesState&);
+[[gnu::weak]] void pes_fn_14494E5D0(PesState&);
+[[gnu::weak]] void pes_fn_1415A3800(PesState&);
+[[gnu::weak]] void pes_fn_144B415A0(PesState&);
+[[gnu::weak]] void pes_fn_141B04830(PesState&);
+[[gnu::weak]] void pes_fn_15B226E10(PesState&);
+[[gnu::weak]] void pes_fn_1403E8890(PesState&);
+[[gnu::weak]] void pes_fn_143E93650(PesState&);
+[[gnu::weak]] void pes_fn_1403FA490(PesState&);
+[[gnu::weak]] void pes_fn_143EB2190(PesState&);
+[[gnu::weak]] void pes_fn_1403EF410(PesState&);
+[[gnu::weak]] void pes_fn_143E9DBA0(PesState&);
+[[gnu::weak]] void pes_fn_141B57880(PesState&);
+[[gnu::weak]] void pes_fn_15B23E080(PesState&);
+[[gnu::weak]] void pes_fn_1415CEDB0(PesState&);
+[[gnu::weak]] void pes_fn_1415CF190(PesState&);
+[[gnu::weak]] void pes_fn_144B4D520(PesState&);
+[[gnu::weak]] void pes_fn_140408D20(PesState&);
+[[gnu::weak]] void pes_fn_1404058D0(PesState&);
+[[gnu::weak]] void pes_fn_14040AEC0(PesState&);
 
 namespace {
 
@@ -48,7 +77,17 @@ uint64_t PutWide(uint64_t to, uint64_t room, std::u16string_view text) {
 void ModuleFileName(PesState& s) { s.gpr[RAX] = PutWide(s.gpr[RDX], uint32_t(s.gpr[R8]), u"\\PES\\PES2021.exe"); }
 void TempPath(PesState& s) { s.gpr[RAX] = PutWide(s.gpr[RDX], uint32_t(s.gpr[RCX]), u"\\Temp\\"); }
 
+// GetAdaptersAddresses: one network adapter with nothing in it, as PES walks the list without asking whether there is one.
+void OneEmptyAdapter(PesState& s) {
+  constexpr uint32_t kBytes = 0x200;
+  constexpr uint64_t kSizeArgument = 0x28;  // the fifth, behind the return address and the four registers' room
+  if (s.gpr[R9]) std::memset(reinterpret_cast<void*>(s.gpr[R9]), 0, kBytes);
+  Store(At<uint64_t>(s.gpr[RSP] + kSizeArgument), kBytes);
+  s.gpr[RAX] = 0;
+}
+
 constexpr struct { std::string_view name; void (*model)(PesState&); } kModels[] = {
+    {"iphlpapi.dll!GetAdaptersAddresses", OneEmptyAdapter},
     {"kernel32.dll!GetCurrentProcess", ThisProcess}, {"api-ms-win-crt-time-l1-1-0.dll!_time64", Time64},
     {"kernel32.dll!GetModuleFileNameW", ModuleFileName}, {"kernel32.dll!GetTempPathW", TempPath},
     {"api-ms-win-crt-environment-l1-1-0.dll!getenv", Zero}, {"winmm.dll!timeBeginPeriod", Zero},
@@ -138,7 +177,8 @@ void RoomFor24(PesState& s) {
   constexpr uint64_t kAllocate = 0x1403CF740, kAlign = 0x10, kTag = 0xB0001, kEntryBytes = 24;
   const uint64_t vector = s.gpr[RCX], bytes = s.gpr[RDX] * kEntryBytes;
   if (bytes == 0) return void(s.gpr[RAX] = 0);
-  const uint64_t room = CallPes(kAllocate, {bytes, kAlign, kTag});
+  s.gpr[R8] = kTag;
+  const uint64_t room = CallBack(s, kAllocate, bytes, kAlign);
   Store(vector, room), Store(vector + 8, room), Store(vector + 16, room + bytes);
   s.gpr[RAX] = 1;
 }
@@ -159,21 +199,41 @@ void NoPads(PesState& s) {
   s.gpr[RAX] = s.gpr[RCX];
 }
 
-// By the function's address and by the scrambled place it jumps to: the layer's translation of the jump asks for the latter.
-constexpr struct { uint64_t va, scrambled; void (*ours)(PesState&); } kWrittenAnew[] = {
-    {0x1414A1310, 0x1449E6DE0, SettingsDefaults}, {0x1414A17A0, 0x1449E9030, Nothing}, {0x1414B0440, 0x144A14570, Nothing},
-    {0x141480AA0, 0x14494E5D0, OpenArchives},     {0x1415A3800, 0x144B415A0, Nothing},  // sets a variable of the library to 0, which it is
-    {0x141B04830, 0x15B226E10, ListEntry},        {0x1403E8890, 0x143E93650, ReadClockRate},
-    {0x1403FA490, 0x143EB2190, RoomFor24},        {0x1403EF410, 0x143E9DBA0, ListBegin},
-    {0x141B57880, 0x15B23E080, NoPads},
-    {0x140408D20, 0, Nothing},  // puts the picture's settings into words, for the settings window
-    {0x1404058D0, 0, Nothing},  // the step `platform`: makes the window
-    {0x14040AEC0, 0, Nothing},  // asks Windows for the screen's modes; `status` takes an empty list
+// By the function's address and by the scrambled place it jumps to.
+const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); } kWrittenAnew[] = {  // theirs: null where the layer has none
+    {0x1414A1310, pes_fn_1414A1310, SettingsDefaults},
+    {0x1449E6DE0, pes_fn_1449E6DE0, SettingsDefaults},
+    {0x1414A17A0, pes_fn_1414A17A0, Nothing},
+    {0x1449E9030, pes_fn_1449E9030, Nothing},
+    {0x1414B0440, pes_fn_1414B0440, Nothing},
+    {0x144A14570, pes_fn_144A14570, Nothing},
+    {0x141480AA0, pes_fn_141480AA0, OpenArchives},
+    {0x14494E5D0, pes_fn_14494E5D0, OpenArchives},
+    {0x1415A3800, pes_fn_1415A3800, Nothing},  // sets a variable of the library to 0, which it is
+    {0x144B415A0, pes_fn_144B415A0, Nothing},
+    {0x141B04830, pes_fn_141B04830, ListEntry},
+    {0x15B226E10, pes_fn_15B226E10, ListEntry},
+    {0x1403E8890, pes_fn_1403E8890, ReadClockRate},
+    {0x143E93650, pes_fn_143E93650, ReadClockRate},
+    {0x1403FA490, pes_fn_1403FA490, RoomFor24},
+    {0x143EB2190, pes_fn_143EB2190, RoomFor24},
+    {0x1403EF410, pes_fn_1403EF410, ListBegin},
+    {0x143E9DBA0, pes_fn_143E9DBA0, ListBegin},
+    {0x141B57880, pes_fn_141B57880, NoPads},
+    {0x15B23E080, pes_fn_15B23E080, NoPads},
+    {0x1415CEDB0, pes_fn_1415CEDB0, Nothing},  // the same connection: a switch, given 0
+    {0x1415CF190, pes_fn_1415CF190, Nothing},  // the address of a debugger's connection, 127.0.0.1
+    {0x144B4D520, pes_fn_144B4D520, Nothing},
+    {0x140408D20, pes_fn_140408D20, Nothing},  // puts the picture's settings into words, for the settings window
+    {0x1404058D0, pes_fn_1404058D0, Nothing},  // the step `platform`: makes the window
+    {0x14040AEC0, pes_fn_14040AEC0, Nothing},  // asks Windows for the screen's modes; `status` takes an empty list
 };
 
 }  // namespace
 
 void (*PesStandIn(uint64_t va))(PesState&) {
+  for (const auto& written : kWrittenAnew)
+    if (written.va == va) return written.ours;
   const auto import = g_imports.find(va);
   if (import == g_imports.end() || RuntimeModel(va)) return nullptr;
   if (import->second.model) return import->second.model;
@@ -185,17 +245,15 @@ void (*PesStandIn(uint64_t va))(PesState&) {
 void PutInOurs() {
   constexpr uint8_t kJump = 0xE9;  // and 32 bits, from behind them
   constexpr uint64_t kPageBytes = 0x1000;
-  for (const auto& written : kWrittenAnew)
-    for (const uint64_t va : {written.va, written.scrambled}) {
-      if (va == 0) continue;  // not scrambled
-      const auto theirs = reinterpret_cast<uint64_t>(pes_dispatch_lookup(va).fn);
-      if (!theirs) continue;
-      const int32_t way = int32_t(reinterpret_cast<uint64_t>(written.ours) - (theirs + 5));
-      const uint64_t page = theirs & ~(kPageBytes - 1);
-      if (mprotect(reinterpret_cast<void*>(page), 2 * kPageBytes, PROT_READ | PROT_WRITE | PROT_EXEC) != 0) Die("a function of the layer stays closed", va);
-      Store(theirs, kJump);
-      Store(theirs + 1, way);
-    }
+  for (const auto& written : kWrittenAnew) {
+    if (!written.theirs) continue;  // PesStandIn answers for it
+    const auto theirs = reinterpret_cast<uint64_t>(written.theirs);
+    const int32_t way = int32_t(reinterpret_cast<uint64_t>(written.ours) - (theirs + 5));
+    const uint64_t page = theirs & ~(kPageBytes - 1);
+    if (mprotect(reinterpret_cast<void*>(page), 2 * kPageBytes, PROT_READ | PROT_WRITE | PROT_EXEC) != 0) Die("a function of the layer stays closed", written.va);
+    Store(theirs, kJump);
+    Store(theirs + 1, way);
+  }
 }
 
 void BootPes() {
