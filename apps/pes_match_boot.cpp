@@ -25,6 +25,12 @@
 
 #include "pes_dispatch.hpp"
 #include "pes_match_answers.hpp"
+#include "pes_match_teams.hpp"
+#include "pes_match_sound.hpp"
+#include "pes_match_popups.hpp"
+#include "pes_match_nets.hpp"
+#include "pes_match_drawing.hpp"
+#include "pes_match_camera.hpp"
 #include "pes_match_files.hpp"
 #include "pes_match_no_graphics.hpp"
 #include "pes_match_addresses.hpp"
@@ -1765,8 +1771,11 @@ void BootPes() {
     TellWhatStops();
     ++g_frame_number;  // PES's clock (0x141B34A30)
     ReadFiles();
+    const bool in_match = !NoMatchStands();  // or on the way into one: then what the match program does around each of its frames is due here too
+    if (in_match) SetPopupFrame(g_frame_number), SetSoundFrame(g_frame_number), SetCamera(), AnswerLightPackages();
     CallPes(kFrame, {});
     RunGameFrame();
+    if (in_match) StepNets(g_cpu, kDrawStep_s), StepSounds(), PressContinue();
     UseMenus();
     TraceOwner();
     TellCoaches();
