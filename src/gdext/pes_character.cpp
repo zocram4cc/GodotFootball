@@ -60,6 +60,12 @@ constexpr const char* COMMON_TEXTURE_DIR = "Asset/model/character/common/sourcei
 constexpr const char* FACE_TECHNIQUE = "pes3DDF_Skin_Face";
 constexpr const char* BOOTS_TECHNIQUE = "pes3DDF_Boots";
 constexpr const char* CUBE_ROLE = "CubeMap_Tex_LIN";
+// A man without a face pack: PES's common head and neck, the hairstyle pack and pictures of his record (docs/re/pes-re-face.md 8).
+constexpr const char* EDIT_HEAD = "/common/facial.fmdl";
+constexpr const char* EDIT_NECK = "/common/neck.fmdl";
+constexpr const char* EDIT_HAIR_DIR = "Asset/model/character/face/edithair/";
+constexpr const char* FACE_SKIN_DIR = "Asset/model/character/face/montage/face_skin/#windx11/";
+constexpr const char* FACE_COMMON_DIR = "Asset/model/character/face/common/#windx11/";
 constexpr const char* HAIR_SHADER = "res://shaders/pes_hair.gdshader";
 constexpr const char* HAIR_BLEND_SHADER = "res://shaders/pes_hair_blend.gdshader";  // its second pass
 constexpr const char* BLIN_TECHNIQUE = "fox3DDF_Blin";  // boots packs name such parts like the kit's own ("uni_pants")
@@ -127,6 +133,8 @@ class Build {
         faceFolder_(faceFolder.empty() ? pes::PlayerFaceFolder(faceId) : std::move(faceFolder)), resolver_(vfs, faceFolder_) {}
 
   Node3D* RunFace();
+  // What a man without a face pack is built from; false where PES's rule names no hair the install ships.
+  bool UseEditFace(const pes::HairNames* names);
   Node3D* RunPlayer(int teamId, int kitIndex, bool goalkeeper);
   Node3D* RunOfficial(const std::string& kitConfig, bool assistant);
   void SetMarkings(int number, std::string name, const MarkingFonts* fonts) {
@@ -169,6 +177,9 @@ class Build {
   int unresolved_ = 0;
   std::string kitAtlasPath_, armSkinPath_, thighSkinPath_, collarShadePath_;  // Player mode overrides
   int kitPattern_ = 0;
+  std::optional<pes::EditFace> editFace_;
+  // The pictures PES hands an edit face's materials, which name none of their own.
+  void DressEditFace(ShaderMaterial* mat, const pes::FmdlMaterial& fm);
   bool wholeBody_ = false;  // RunPlayer: the player's body is a whole body from its boots pack
   int number_ = -1;
   bool captain_ = false;
@@ -367,6 +378,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
   static constexpr TechniqueShader SHADERS[] = {
       {"pes3DDF_Skin_Occ", SKIN, SKIN_TWO_SIDED},
       {"pes3DDF_Skin", SKIN, SKIN_TWO_SIDED},
+      {"pes3DDF_Skin_Montage_LNM", SKIN, SKIN_TWO_SIDED},
       {FACE_TECHNIQUE, SKIN, SKIN_TWO_SIDED},
       {"fox3DDF_Blin", BLIN, BLIN_TWO_SIDED},
       {"fox3DDF_Blin_Fuzzblock", BLIN, BLIN_TWO_SIDED},  // fox3ddf_blin, a hair further away: IsHiddenCopy
@@ -384,6 +396,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
       {"pes3DDF_Blin", BLIN, BLIN_TWO_SIDED},
       {"pes3DDF_Blin_LNM", BLIN, BLIN_TWO_SIDED},
       {"fox3DDC_Blin", "res://shaders/pes_blin_decal.gdshader"},
+      {"fox3DDC_Blin_LNM", "res://shaders/pes_blin_decal.gdshader"},
       {"pes3DDC_Adjust_100", "res://shaders/pes_blin_decal.gdshader"},
       {"pes3DDC_Wet", "res://shaders/pes_wet.gdshader"},
       {"pes3DFW_Glass2", "res://shaders/pes_glass.gdshader"},
@@ -452,12 +465,53 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
   }
   // The engine-bound skin replaces a Base role the fmdl may not even name.
   if (!baseOverride.empty()) mat->set_shader_parameter(BASE_ROLE, LayeredTexture(baseOverride));
+  if (editFace_) DressEditFace(mat.ptr(), fm);
   if (ts->shader == HAIR_SHADER) {
     Ref<ShaderMaterial> thin = mat->duplicate();
     thin->set_shader(ResourceLoader::get_singleton()->load(HAIR_BLEND_SHADER));
     mat->set_next_pass(thin);
   }
   return mat;
+}
+
+bool Build::UseEditFace(const pes::HairNames* names) {
+  const auto record = appearances_.find(uint32_t(faceId_));
+  if (!names || record == appearances_.end()) return false;
+  auto face = pes::DecodeEditFace(record->second, *names);
+  if (!face || !vfs_.Exists(std::string(EDIT_HAIR_DIR) + "model/" + face->hair + "/#Win/face.fpk")) return false;
+  editFace_ = std::move(face);
+  return true;
+}
+
+void Build::DressEditFace(ShaderMaterial* mat, const pes::FmdlMaterial& fm) {
+  const auto bind = [&](const char* role, const std::string& path) {
+    Ref<Texture> t = LayeredTexture(path);
+    if (t.is_null()) return false;
+    mat->set_shader_parameter(role, t);
+    mat->set_shader_parameter(String("has_") + role, true);
+    return true;
+  };
+  const std::string hairDir = EDIT_HAIR_DIR, picture = std::to_string(editFace_->skinPicture);
+  const bool scalp = fm.technique == "pes3DDC_Hair2", strands = fm.technique == "pes3DDF_Hair2";
+  if (scalp || strands) {
+    const std::string dir = hairDir + (scalp ? "shell/#windx11/" : "parts/#windx11/");
+    const std::string base = scalp ? editFace_->shell : editFace_->parts, maps = scalp ? editFace_->shell : editFace_->partsMaps;
+    // No picture, no hair: the shader's unbound sampler would paint the head white.
+    if (!bind(BASE_ROLE, dir + base + "_bsm_alp.ftex")) bind(BASE_ROLE, std::string(COMMON_TEXTURE_DIR) + "dummy_black_alp.ftex");
+    bind("NormalMap_Tex_NRM", dir + maps + "_nrm.ftex");
+    bind("SpecularMap_Tex_LIN", dir + maps + "_srm.ftex");
+    bind("Translucent_Tex_LIN", dir + maps + "_trm.ftex");
+    // HairColor.w == 0 is the shaders' sign to recolour.
+    mat->set_shader_parameter("HairColor", Vector4(editFace_->hairColor[0], editFace_->hairColor[1], editFace_->hairColor[2], 0));
+    return;
+  }
+  // The head, the neck and the hair pack's patch of skin name no picture of their own.
+  if (fm.technique.starts_with("pes3DDF_Skin")) {
+    bind(BASE_ROLE, std::string(FACE_SKIN_DIR) + "FaceSKIN" + picture + "Montage.ftex");
+    bind("NormalMap_Tex_NRM", std::string(FACE_SKIN_DIR) + "FaceSKIN" + picture + "MontageNml.ftex");
+    // INF: the gloss map of the skin colour (pes-re-face.md 4).
+    bind("SpecularMap_Tex_LIN", std::string(FACE_COMMON_DIR) + "head_" + picture.substr(0, 1) + "_srm.ftex");
+  }
 }
 
 // PES's uniform shader (godot/shaders/pes_uniform.gdshader). Parameters start
@@ -686,6 +740,8 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     std::string reason;
     const bool kitSlot = mode_ == Mode::FaceOnly && pes::IsKitSlotTexture(baseStem);
     if (fm && fm->technique == COPY_TECHNIQUE && IsHiddenCopy(*model, mi)) reason = "copy behind its part";
+    else if (editFace_ && fm && fm->technique == EYE_SHADE_TECHNIQUE && pes::IsPlaceholderTexture(baseStem))
+      reason = "lids' shade without PES's picture";  // OPEN: which EyeOcclusion0N the engine binds
     else if (mode_ == Mode::FaceOnly && pes::IsEffectTexture(baseStem)) reason = "effect texture";
     else if (mode_ == Mode::FaceOnly && base && !kitSlot) {
       if (const CachedTexture* tex = LoadTexture(*base)) {
@@ -873,7 +929,11 @@ Node3D* Build::Assemble(const pes::KitConfig& kit, const pes::PlayerLook& look) 
   Begin();
   // The face pack is the head, and it is kept for a whole body too: its hair_high is the
   // monitor head that team 760's players wear in PES (the 0.6 x 0.4 m box of that pack).
-  if (!AddPack(pes::FacePackPath(faceFolder_))) {
+  if (editFace_) {
+    AddCommonModel(EDIT_HEAD, skin_);
+    AddCommonModel(EDIT_NECK, skin_);
+    AddPack(std::string(EDIT_HAIR_DIR) + "model/" + editFace_->hair + "/#Win/face.fpk");
+  } else if (!AddPack(pes::FacePackPath(faceFolder_))) {
     memdelete(root_);
     return nullptr;
   }
@@ -926,6 +986,9 @@ Node3D* PesCharacterBuilder::build_player(const Ref<PesLibrary>& library, int te
               pes::PlayerFaceFolder(pes::WornId(library->appearances(), face_of < 0 ? face_id : face_of)));
   build.SetMarkings(number, FromGd(name), library->marking_fonts());
   build.SetCaptain(captain);
+  // PES builds a head from the record for a man whose face pack is not there (pes-re-face.md 2.1).
+  const int worn = pes::WornId(library->appearances(), face_of < 0 ? face_id : face_of);
+  if (face_of < 0 && !library->vfs().Exists(pes::FacePackPath(pes::PlayerFaceFolder(worn)))) build.UseEditFace(library->hair_names());
   return build.RunPlayer(team_id, kit_index, goalkeeper);
 }
 
