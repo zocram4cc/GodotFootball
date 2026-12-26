@@ -448,3 +448,32 @@ Edit-face confirmation: **not possible in either state.** No head had `+0x68 == 
 | `C` arrays in `parts.bin` / `facebonepoint.bin`, `texproj.bin`, `skull.bin` flag array | not decoded | — |
 | Resource 0xf93ca219a4a9 (first load in `FUN_141a7b020`) | unresolved | Not a stem of any fpk member or common model name. |
 | Hair-name builder (appearance → `vs_nr_up_00_NM`) | not traced | Grammar inferred from file names only. |
+
+---
+
+## 8. Men without a face pack: what their record names (26-12-26)
+
+**How many.** Of the 210 teams the match menu lists (4830 men in the save), 1376 have their own face pack, 5 wear another man's and
+**3449 have none**: 906 of the 2277 of teams 7xx, all of teams 8xx (2300), 243 of 253 of teams 9xx. 3317 of them carry the same
+record (shaved, `sh_WD`, the default). Officials have packs (`referee%03d`); the bench is the same squad.
+
+**Hair names (OBS, 0x141ADA5F0).** The argument is the record's body (record + 0x0C). Its pieces come from pointer tables in the
+exe: category `0x143518020`, length `0x143518060`, base `0x143518090`, direction `0x1435180D0`, tail `0x1435180F0`, shell picture
+`0x143518128`, face `0x143518148`, band `0x143518168`, part `0x143518190`. Body words: `+0x28` hair colour (bits 14, 20, 26, six
+bits each, times 4: R, G, B); `+0x2C` category (0-3), part (4-7); `+0x30` length (0-2), base (3-5), accessory (bit 8); `+0x34`
+special number (4-11), direction (16-18), tail (19-21), band (22-24), shell picture (25-27), face (28-29).
+`pes::DecodeEditFace` is the function; over the 3449 men every hairstyle pack and scalp picture it names exists, and every strand
+picture but two (`mh_sb0`, `mh_sb3`: the install ships none for `mh`).
+
+**Skin picture (0x141AD90D0, caller 0x141AD7BB0).** `FaceSKIN<colour x 100 + type>`, type under 6. Colour is body `+0x20` bits 8-10
+(as for arms and thighs). The type is INF: bits 11-15 of the same word, the next field of the struct 0x141AD9FC0's caller builds,
+and it takes exactly 0-5 over these men.
+
+**What is drawn.** `common/facial.fmdl` and `neck.fmdl` with that skin picture, the hairstyle pack with its shell and strand
+pictures in the record's colour. INF: the gloss map `head_<colour>_srm`; `HairColor.w = 0` with screen 0 and multiply 1.
+
+**Open, so these men do not yet look like PES's:**
+- the form of the face: `montage/skin/Skin_<c>_<t>.bin`, the seven part patches and the lattice (2, 3.6, 6);
+- what PES composites onto the skin picture: eyebrows, eyelids, beard and its colour;
+- the lids' shade (which `EyeOcclusion0N`), the eyes' colour, `HairColor_Screen` and `_Multiply`, the strands' motion;
+- no PES frame of such a man to compare with (`PES_EXE` captures hold real faces only).
