@@ -157,6 +157,22 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_144A9CA40(PesState&);
 [[gnu::weak]] void pes_fn_14140C250(PesState&);
 [[gnu::weak]] void pes_fn_144833920(PesState&);
+[[gnu::weak]] void pes_fn_141EC5D80(PesState&);
+[[gnu::weak]] void pes_fn_141852240(PesState&);
+[[gnu::weak]] void pes_fn_1403D5050(PesState&);
+[[gnu::weak]] void pes_fn_140B4D360(PesState&);
+[[gnu::weak]] void pes_fn_140C021C0(PesState&);
+[[gnu::weak]] void pes_fn_140C2BEE0(PesState&);
+[[gnu::weak]] void pes_fn_140C85130(PesState&);
+[[gnu::weak]] void pes_fn_140D6F930(PesState&);
+[[gnu::weak]] void pes_fn_140D83B00(PesState&);
+[[gnu::weak]] void pes_fn_140E9FDB0(PesState&);
+[[gnu::weak]] void pes_fn_140EB0B50(PesState&);
+[[gnu::weak]] void pes_fn_1414AD720(PesState&);
+[[gnu::weak]] void pes_fn_1420A31E0(PesState&);
+[[gnu::weak]] void pes_fn_141EC9A10(PesState&);
+[[gnu::weak]] void pes_fn_142353590(PesState&);
+[[gnu::weak]] void pes_fn_1423535F0(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -241,6 +257,13 @@ void Refuse(PesState& s) {
   constexpr uint32_t kFailed = 0x80004005;  // E_FAIL
   s.gpr[RAX] = kFailed;
 }
+// CoCreateInstance(class, outer, where, interface, the object): Windows' media decoders, which nobody needs here.
+void NoSuchClass(PesState& s) {
+  constexpr uint32_t kNotInstalled = 0x80040154;  // REGDB_E_CLASSNOTREG
+  constexpr uint64_t kObject = 0x28;              // the fifth argument, [rsp + 0x28] at the entry
+  Store(At<uint64_t>(s.gpr[RSP] + kObject), uint64_t{0});
+  s.gpr[RAX] = kNotInstalled;
+}
 void NoInputDevices(PesState& s) {
   static uint64_t methods[32], object;
   std::fill(std::begin(methods), std::end(methods), kRefusing);
@@ -250,7 +273,7 @@ void NoInputDevices(PesState& s) {
 }
 void SomeHandle(PesState& s) { s.gpr[RAX] = 1; }
 
-// PES's texts made from a pattern and values, as Windows' C library makes them: `values` are words of 8 bytes. Wide texts are taken for plain ones.
+// PES's texts made from a pattern and values, as Windows' C library makes them: `values` are words of 8 bytes.
 std::string Printed(uint64_t pattern, uint64_t values) {
   std::string all;
   const auto next = [&] { return std::exchange(values, values + 8); };
@@ -259,16 +282,20 @@ std::string Printed(uint64_t pattern, uint64_t values) {
     if (at[1] == '%') { all += *at++; continue; }
     std::string how = "%";
     while (*++at && std::strchr("-+ #0123456789.*", *at)) *at == '*' ? how += std::to_string(At<int32_t>(next())) : how += *at;
-    bool eight = false;  // bytes; Windows' `long` has four
+    bool eight = false, wide = false;  // eight bytes, for Windows' `long` has four; a text of 16-bit letters
     while (*at && std::strchr("hlLqjztIw", *at)) {
       eight |= std::strchr("qjzt", *at) || (at[0] == 'l' && at[1] == 'l') || (at[0] == 'I' && at[1] != '3');
+      wide |= *at == 'l' || *at == 'w';
       at += at[0] == 'I' && (at[1] == '6' || at[1] == '3') ? 3 : 1;
     }
     char text[512];  // of a number: Windows' longest
     if (*at == 's') {
-      const auto from = At<const char*>(next());
-      const size_t dot = how.find('.');
-      std::string value = !from ? "(null)" : dot == std::string::npos ? std::string(from) : std::string(from, strnlen(from, std::strtoul(how.c_str() + dot + 1, nullptr, 10)));
+      const auto from = At<uint64_t>(next());
+      const size_t dot = how.find('.'), most = dot == std::string::npos ? std::string::npos : std::strtoul(how.c_str() + dot + 1, nullptr, 10);
+      std::string value = from ? "" : "(null)";
+      if (from && !wide) value.assign(reinterpret_cast<const char*>(from), strnlen(reinterpret_cast<const char*>(from), most));
+      if (from && wide)
+        for (auto letter = reinterpret_cast<const char16_t*>(from); *letter && value.size() < most; ++letter) value += char(*letter);
       const long width = std::strtol(how.c_str() + std::min(how.find_first_not_of("%+ #0"), how.size()), nullptr, 10);
       if (value.size() < size_t(std::labs(width))) value.insert(width < 0 ? value.size() : 0, size_t(std::labs(width)) - value.size(), ' ');
       all += value;
@@ -308,11 +335,22 @@ void VSnprintfS(PesState& s) {
   const uint64_t length = PutText(text, s.gpr[RDX], s.gpr[R8], kNone);
   s.gpr[RAX] = cut ? kNone : length;
 }
-// sprintf_s(to, bytes, pattern, values...): the layer's own holds a smaller model of Windows' function, which ends at `%zu`.
-void SprintfS(PesState& s) {
-  const uint64_t values = s.gpr[RSP] + kFifthArgument - 8;  // the fourth argument's place, then the stack's
-  Store(values, s.gpr[R9]);
-  s.gpr[RAX] = PutText(Printed(s.gpr[R8], values), s.gpr[RCX], s.gpr[RDX], kNone);
+// PES's own small functions round Windows' three, which the layer has with a smaller model of those that ends at `%zu` or `%.2f`. The arguments stand in the
+// registers' places above the return address, then on the stack: number 1 is `to`. kBytes 0: the room is argument 2. kAtMost: the argument that says how
+// many letters at most, 0 when the room does; kLess of it are for the end.
+constexpr uint64_t kArgumentBytes = 8;
+template <uint64_t kBytes, int kAtMost, uint64_t kLess, int kPattern, bool kValuesApart = false>
+void PrintInto(PesState& s) {
+  const uint64_t first = s.gpr[RSP] + kArgumentBytes;
+  const auto argument = [&](int number) { return first + (number - 1) * kArgumentBytes; };
+  Store(argument(1), s.gpr[RCX]), Store(argument(2), s.gpr[RDX]), Store(argument(3), s.gpr[R8]), Store(argument(4), s.gpr[R9]);
+  const uint64_t values = argument(kPattern + 1);
+  std::string text = Printed(At<uint64_t>(argument(kPattern)), kValuesApart ? At<uint64_t>(values) : values);
+  const uint64_t room = kBytes ? kBytes : s.gpr[RDX], most = kAtMost ? At<uint64_t>(argument(kAtMost ? kAtMost : 1)) - kLess : room - 1;
+  const bool cut = text.size() > most;
+  if (cut) text.resize(most);
+  const uint64_t length = PutText(text, s.gpr[RCX], room, kNone);
+  s.gpr[RAX] = cut ? kNone : length;
 }
 
 // Starts the thread `rcx` as `rdx` describes it (its name first). PES's threads that do one piece of work and end do it here, at once. The others only get
@@ -341,7 +379,7 @@ void StartThread(PesState& s) {
 void CounterNow(PesState& s);
 void CounterRate(PesState& s);
 constexpr struct { std::string_view name; void (*model)(PesState&); } kModels[] = {
-    {"kernel32.dll!QueryPerformanceCounter", CounterNow}, {"kernel32.dll!QueryPerformanceFrequency", CounterRate},
+    {"ole32.dll!CoCreateInstance", NoSuchClass}, {"kernel32.dll!QueryPerformanceCounter", CounterNow}, {"kernel32.dll!QueryPerformanceFrequency", CounterRate},
     {"dinput8.dll!DirectInput8Create", NoInputDevices}, {"user32.dll!RegisterDeviceNotificationW", SomeHandle}, {"user32.dll!SetWindowsHookExW", SomeHandle},
     {"iphlpapi.dll!GetAdaptersAddresses", OneEmptyAdapter}, {"kernel32.dll!GetTimeZoneInformation", UniversalTime},
     {"dxgi.dll!CreateDXGIFactory1", CreateNoFactory}, {"d3d11.dll!D3D11CreateDevice", CreateNoDevice},
@@ -1134,7 +1172,7 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x14442B3D0, pes_fn_14442B3D0, This<0x1427BB380>},
     {0x140E8CEC0, pes_fn_140E8CEC0, This<0x1427CAE30>},  // the same (NodeRectPlateHeadlineListDef), "uirPlateHeadlineList"
     {0x144451390, pes_fn_144451390, This<0x1427CAE30>},
-    {0x1403CF8B0, pes_fn_1403CF8B0, SprintfS},  // sprintf_s
+    {0x1403CF8B0, pes_fn_1403CF8B0, PrintInto<0, 0, 0, 3>},  // sprintf_s
     {0x14040E090, pes_fn_14040E090, Zero},  // a word about this machine, for the network's report
     {0x143ED8FB0, pes_fn_143ED8FB0, Zero},
     {0x14040EBF0, pes_fn_14040EBF0, Zero},
@@ -1158,6 +1196,22 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x144A9CA40, pes_fn_144A9CA40, SplitByNumber},
     {0x14140C250, pes_fn_14140C250, AssignWide},
     {0x144833920, pes_fn_144833920, AssignWide},
+    {0x141EC5D80, pes_fn_141EC5D80, PrintInto<0, 3, 1, 4>},
+    {0x141852240, pes_fn_141852240, PrintInto<0, 3, 0, 4>},
+    {0x1403D5050, pes_fn_1403D5050, PrintInto<0, 0, 0, 3, true>},
+    {0x140B4D360, pes_fn_140B4D360, PrintInto<0x20, 2, 1, 3>},
+    {0x140C021C0, pes_fn_140C021C0, PrintInto<0x10, 2, 1, 3>},
+    {0x140C2BEE0, pes_fn_140C2BEE0, PrintInto<0x08, 2, 1, 3>},
+    {0x140C85130, pes_fn_140C85130, PrintInto<0x05, 2, 1, 3>},
+    {0x140D6F930, pes_fn_140D6F930, PrintInto<0x30, 2, 1, 3>},
+    {0x140D83B00, pes_fn_140D83B00, PrintInto<0x40, 2, 1, 3>},
+    {0x140E9FDB0, pes_fn_140E9FDB0, PrintInto<0x0C, 2, 1, 3>},
+    {0x140EB0B50, pes_fn_140EB0B50, PrintInto<0x100, 2, 1, 3>},
+    {0x1414AD720, pes_fn_1414AD720, PrintInto<0x0B, 2, 1, 3>},
+    {0x1420A31E0, pes_fn_1420A31E0, PrintInto<0x20, 2, 0, 3>},
+    {0x141EC9A10, pes_fn_141EC9A10, PrintInto<0x80, 0, 0, 2>},
+    {0x142353590, pes_fn_142353590, PrintInto<0x06, 0, 0, 2>},
+    {0x1423535F0, pes_fn_1423535F0, PrintInto<0x400, 0, 0, 2>},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
