@@ -89,8 +89,10 @@ void main() {
 			+ vec2(prm.v[6], prm.v[7]);
 		ivec2 srcPx = ivec2(min(uv * vec2(size), vec2(size) - 1));
 		srcPx = ivec2(max(srcPx, ivec2(0)));
-		float scale = exp2(ev[int(pc.slots.x)]);
-		value = max(dot(imageLoad(color, srcPx).rgb, LUMA) * scale, LUMA_FLOOR);
+		float scale = exp2(ev[int(pc.slots.x)] + prm.v[1]);  // EV within its limits, the compensation on top (0x141A00DA0)
+		// PES's picture ends at 1 (a 10-bit target): the glare of lamps and sky above it is cut off before the meter sees it. In ten captures what
+		// it metered is never more than the mean of the screen.
+		value = max(dot(min(imageLoad(color, srcPx).rgb * scale, vec3(1.0)), LUMA), LUMA_FLOOR);
 	}
 	tile[gl_LocalInvocationIndex] = value;
 	barrier();
@@ -146,13 +148,14 @@ void main() {
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout(rgba16f, set = 0, binding = 0) uniform image2D color;
 layout(std430, set = 0, binding = 1) readonly buffer Ev { float ev[2]; };
+layout(std430, set = 0, binding = 2) readonly buffer Params { float v[10]; } prm;
 
 void main() {
 	ivec2 px = ivec2(gl_GlobalInvocationID.xy);
 	ivec2 size = imageSize(color);
 	if (any(greaterThanEqual(px, size))) return;
 	vec4 src = imageLoad(color, px);
-	vec3 scene = src.rgb * exp2(ev[int(pc.slots.x)]);
+	vec3 scene = src.rgb * exp2(ev[int(pc.slots.x)] + prm.v[1]);
 	// The display's linear value is clipped to [0, 1]: highlights are the exposure plus this
 	// clip. Godot's final pass sRGB-encodes the colour buffer, so the stored value is linear.
 	vec3 display = clamp(sdr_display_mapping(cube_lut_stub(scene)), 0.0, 1.0);

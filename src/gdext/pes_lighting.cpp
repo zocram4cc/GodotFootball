@@ -81,10 +81,8 @@ PackedFloat32Array PostParams(const pes::ExposureSettings& s, const pes::PluginS
   p.resize(kPostParamFloats);
   p[0] = float(s.key);
   p[1] = float(s.compensation);
-  // A rig that lets the exposure go nowhere (the menus') has it at its compensation; INF: that lights the men as PES's own picture of the menu.
-  const bool fixed = s.min == s.max;
-  p[2] = float(fixed ? s.compensation : s.min);
-  p[3] = float(fixed ? s.compensation : s.max);
+  p[2] = float(s.min);
+  p[3] = float(s.max);
   p[4] = float(plugin.tonemapSpeed);
   // The adaptation step gain 1 − 0.98^(60·dt), dt = 1/60 per rendered frame.
   p[5] = float(1.0 - std::pow(kAdaptDecayBase, kAdaptRatePerSecond * kAdaptDtSeconds));
