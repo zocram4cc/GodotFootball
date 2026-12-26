@@ -33,6 +33,26 @@ PES's match record is `registry::EventInfo` (`*(*0x1436F3DC8 + 0x2A28)`, its blo
 
 Proven on two saved matches, one at half-time and one after the end: all 13 numbers of each side equal what PES's own functions return on the same memory (run in an emulator).
 
+## 3b. A man's record (C, 26-12-26)
+
+"Individual Match Records" is film `general/resultPlayerStats.bin`; the panel's "Player Ratings" is `pauseMenu_playerStats` (rows `0x1404ECA50`, a place for each
+side by turns). Both take the side's list `0x1404EAD30` builds: at most 17 men who have been on (byte `+0x18EC` of his record, 0xFF: never), those who began by
+position, then those who came on by their minute (`0x1404EACC0`).
+
+His record is the man's block of `registry::EventInfo` (side every `0x59650`, man every `0x2134` from `+0x64D8`). The page's rows, `0x1404DCA70`: goals (kind
+0), penalties and free kicks scored (3, 2), assists (4), shots and those on target (6, 0x11), passes (0x16, 0x17), crosses (0x1E), fouls and offsides (0x37,
+0x38), free kicks (0x3D), corners (0x3F), interceptions (0x4E), minutes (`+0x18ED` less `+0x18EC`), touches (0x43), distance dribbled (`+0x1B90`), average speed
+(`+0x1B6C`), tackles won (0x31, 0x32), clearances (0x36); a keeper (`+0x18FC`) has shots faced (0x83, 0x84) and saves (0x85), others a dash.
+
+- **Rating:** float `+0x1934`, position `+0x18F8`. PES keeps it all through the match and shows it only when the match is over (period 10), "-" before.
+- **Man of the match** (the star): the key of 8 bytes at record `+0x108DA4`, found among the side's squad records' keys at `+0x30` (`0x140A3AE50`).
+- **Play area:** 14 rows by 10, counts from `+0x1938` with their total 0x230 further; the display's top row is the data's last. A cell's share takes the first of
+  the five steps `0x1425B69E0` it does not pass (`0x1404DC690`), labels `playDistance_1` to `_5`: the film's yellow (`ffff00bf`, in the shape's own colour) at
+  the step's alpha.
+- A film's own shapes carry a fill colour in their `GE2D` draw command; most are clear. A placement with a clip depth is a mask and is not painted.
+- **SEEN:** ours beside PES's pictures at half-time and after the match (`gf-pes-screens/half_records*`, `full_records`, `full_menu`), one minute match /vt/ against
+  /k/: the rows, the order of the men, the star and the yellow of the goal area agree in kind; the matches are not the same one. INF: the plates of the page.
+
 ## 4. Ours
 
 `src/pes/match_report.*` reads the record, `MatchFrame::report` carries it, `PesMatch.report()` hands it to `godot/match/hud/pes_match_report.gd` (the screens).
@@ -51,8 +71,8 @@ Proven on two saved matches, one at half-time and one after the end: all 13 numb
 
 Not here, or different:
 
-- Buttons without a page of ours are left out: sides, help, replay, camera, highlights. The panel has two of PES's pages, the statistics and
-  the course of the match; ratings, attacking areas and ball-winning areas are not here, nor the individual match records (pictures: `pes-re-live-captures.md`).
+- Buttons without a page of ours are left out: sides, help, replay, camera, highlights. The panel's attacking areas and ball-winning areas are not here
+  (pictures: `pes-re-live-captures.md`).
 - The card beside a booked man's name: the film names `cmnIconPenaltyCard`, which was not found in the containers searched (`parts`, `system`, `general`).
 - Window, full screen, resolution scale and anti-aliasing: PES sets most of this outside the game, so these rows are ours in PES's list. Never tried in a window on a desktop.
 - The music's volume acts on PES's category `DefVol_Menu_Music`.

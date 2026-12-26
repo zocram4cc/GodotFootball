@@ -65,3 +65,5 @@ void OrderBeforeTheMatch(const std::string& line);
 void ReadPlansBeforeTheMatch(pes::MatchCoach (&out)[2], bool conditions_rolled);
 // Both sides' squads and tactics, after a frame.
 void ReadCoachBoard(pes::MatchCoach (&out)[2]);
+// registry::OrderInfo's data of a side between two frames; 0 while there is none.
+uint64_t SquadRecord(int side);

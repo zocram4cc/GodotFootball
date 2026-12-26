@@ -24,6 +24,15 @@ const V* Entry(const std::map<std::string, V>& entries, const std::vector<const 
     if (const auto found = entries.find(*path[outer] + "/" + *path[at]); found != entries.end()) return &found->second;
   return nullptr;
 }
+// The entry for the clip path[at] under "outer/inner/name", with two of the clips it lies in.
+template <class V>
+const V* DeepEntry(const std::map<std::string, V>& entries, const std::vector<const std::string*>& path, size_t at) {
+  if (entries.empty()) return nullptr;
+  for (size_t outer = 0; outer < at; ++outer)
+    for (size_t inner = outer + 1; inner < at; ++inner)
+      if (const auto found = entries.find(*path[outer] + "/" + *path[inner] + "/" + *path[at]); found != entries.end()) return &found->second;
+  return nullptr;
+}
 inline std::string KeyOf(const String& in, const String& clip) { return in.is_empty() ? FromGd(clip) : FromGd(in) + "/" + FromGd(clip); }
 
 }  // namespace godot

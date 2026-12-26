@@ -69,6 +69,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("over"), &PesMatch::over);
   ClassDB::bind_method(D_METHOD("at_break"), &PesMatch::at_break);
   ClassDB::bind_method(D_METHOD("report"), &PesMatch::report);
+  ClassDB::bind_method(D_METHOD("records"), &PesMatch::records);
   ClassDB::bind_method(D_METHOD("man_name", "index"), &PesMatch::man_name);
   ClassDB::bind_method(D_METHOD("man_look", "index"), &PesMatch::man_look);
   ClassDB::bind_method(D_METHOD("official_kit"), &PesMatch::official_kit);
@@ -351,6 +352,34 @@ Array PlansOf(const pes::MatchCoach (&of)[2]) {
 }
 
 }  // namespace
+
+Array PesMatch::records() const {
+  Array out;
+  for (int side = 0; side < 2; ++side) {
+    Array men;
+    for (int i = 0; i < std::min<int>(now_.report.men[side], pes::kRecordMen); ++i) {
+      const pes::ManRecord& r = now_.report.man[side][i];
+      PackedInt32Array value, of;
+      for (int row = 0; row < pes::kRecordRows; ++row) value.append(r.value[row]), of.append(r.of[row]);
+      Dictionary man;
+      man["name"] = String::utf8(r.name);  // with the colour a team gave it
+      man["shirt"] = r.shirt;
+      man["position"] = r.position;
+      man["man_of_the_match"] = r.man_of_the_match != 0;
+      man["keeper"] = r.keeper != 0;
+      man["minutes"] = r.minutes;
+      man["value"] = value;
+      man["of"] = of;
+      man["rating"] = r.rating;
+      man["dribbled_m"] = r.dribbled_m;
+      man["speed_kmh"] = r.speed_kmh;
+      man["area"] = Bytes(r.area);
+      men.append(man);
+    }
+    out.append(men);
+  }
+  return out;
+}
 
 Array PesMatch::coach() const { return PlansOf(now_.coach); }
 
