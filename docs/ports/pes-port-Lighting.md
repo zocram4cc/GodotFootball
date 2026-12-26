@@ -165,6 +165,15 @@ compensation -7.1. What is compared here is the light before that, a picture's l
 | 29 wet day | -9.91 | -9.80 | 96 184 24 | 94 171 20 |
 | 54 wet day | -10.44 | -10.38 | 120 237 31 | 117 221 26 |
 
-OPEN: the walk-in of 29 on a dry night: ours closes 0.6 further (-9.73 to -9.15); the haze of light round the lamps before the far stand is 1.4 times PES's there.
+**The meter sees the picture cut off at 1.** PES's picture is a 10-bit target; what lamps and sky have above white is gone before `Tonemap_Lum` reads it. In ten captures the
+metered mean is never more than the screen's (0.173 to 0.174 without a scoreboard, below it with one). Ours counted the glare in full: in the walk-in of stadium 29 it closed 0.6
+too far, the lamps' strength rose with that (0x141A00DA0), and their halos closed it further.
+
+| walk-in, dry night | exposure PES | ours | stand by the lamps PES (R G B) | ours |
+|---|---|---|---|---|
+| 29 | -9.15 | -8.81 | 122 137 148 | 116 124 136 |
+| 54 | -9.42 | -9.48 | 164 286 463 | 166 259 347 |
+
+OPEN: the grass before the camera is 0.7 of PES's in the walk-in of 29 (the blades near by; from the match's camera it is right), the sky 0.75 in blue at 54.
 Killed: clouds (both halves of the sky table are the same in all 116 files); colour tables (the rig names some for evening, cloud and scenes, but the mean PES meters
 is the mean on the screen, 1.00 to 1.10 with the display on it); lamps that cast shadows (none does).
