@@ -21,7 +21,7 @@ class PesModelBuilder : public RefCounted {
   // under a Node3D carrying the fox2 transform. `weather` (0 fine, 1 rain, 2
   // snow) picks the weather-only layers. Null when the install has no such
   // stadium.
-  Node3D* build_stadium(const Ref<PesLibrary>& library, int stadium_id, int weather, int home_team) const;
+  Node3D* build_stadium(const Ref<PesLibrary>& library, int stadium_id, int weather, bool night, int home_team) const;
   bool has_own_light(Node* stadium) const;  // it brings precomputed light (docs/re/pes-re-stadium-light.md)
   bool light_stadium(Node* stadium, const PackedByteArray& file) const;
 

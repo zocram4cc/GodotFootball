@@ -98,6 +98,8 @@ LightSettings ReadSettings(const Fox2Entity& e) {
   s.saoContrast = Number(e, "saoContrast", 0);
   s.overrideModelIntensity = Flag(e, "overrideModelIntensity");
   s.modelIntensityBillNormal = Number(e, "modelIntensityBillNormal", 0);
+  s.modelIntensityAd = Number(e, "modelIntensityAd", 0);
+  s.modelIntensityTvBox = Number(e, "modelIntensityTvBox", 0);
   return s;
 }
 
@@ -424,6 +426,8 @@ LightSettings MergeLightSettings(const LightSettings& base, const LightSettings&
   if (span.overrideModelIntensity) {
     m.overrideModelIntensity = true;
     m.modelIntensityBillNormal = span.modelIntensityBillNormal;
+    m.modelIntensityAd = span.modelIntensityAd;
+    m.modelIntensityTvBox = span.modelIntensityTvBox;
   }
   if (span.overrideAmbientObscurance) {
     m.overrideAmbientObscurance = true;

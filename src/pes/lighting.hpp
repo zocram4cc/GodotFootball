@@ -46,7 +46,8 @@ struct LightSettings {
   double objFogRgbAmpFuncScale = 1000;
   bool overrideAmbientObscurance = false;
   bool overrideModelIntensity = false;
-  double modelIntensityBillNormal = 0;  // the hoardings' own light (pes3DFW_Constant_SRGB_Bill)
+  // What the boards shine with (pes3DFW_Constant_SRGB_Bill): the hoardings, the advertising ring, the stadium's screens.
+  double modelIntensityBillNormal = 0, modelIntensityAd = 0, modelIntensityTvBox = 0;
   double saoRadius = 0, saoBias = 0, saoIntensity = 0, saoContrast = 0;
 };
 
