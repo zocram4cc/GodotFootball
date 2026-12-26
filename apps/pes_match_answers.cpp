@@ -82,8 +82,11 @@ bool AnswersWait() { return !g_answers.empty(); }
 void SetSoundListenerRuns(bool runs) { g_listens = runs; }
 bool SoundListenerRuns() { return g_listens; }
 
+static bool g_menus_run = false;
+void LetMenusRun() { g_menus_run = true; }
+
 void (*AnswerListener(uint64_t va))(PesState&) {
-  if (va == kModeController) return StandInModeController;
+  if (va == kModeController && !g_menus_run) return StandInModeController;
   if (va == kSound && !g_listens) return StandInSoundListener;
   return nullptr;
 }
