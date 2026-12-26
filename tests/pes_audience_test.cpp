@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <map>
 #include <set>
 
 #include "pes/audience.hpp"
@@ -67,8 +68,8 @@ TEST(PesAudience, SeatsFillTheSlopeAndTheLayoutPicksTheSide) {
   std::string err;
   const auto rows = pes::ParseAudienceArea(Area(0).b, &err);
   ASSERT_TRUE(rows) << err;
-  const auto home = pes::AudienceSeatsOf(*rows, 0, 14);
-  const auto away = pes::AudienceSeatsOf(*rows, 1, 14);
+  const auto home = pes::AudienceSeatsOf(*rows, 0, {});
+  const auto away = pes::AudienceSeatsOf(*rows, 1, {});
   ASSERT_FALSE(home.empty());
   ASSERT_EQ(home.size(), away.size());
   std::set<float> heights;
@@ -83,12 +84,95 @@ TEST(PesAudience, SeatsFillTheSlopeAndTheLayoutPicksTheSide) {
     EXPECT_GT(s.pos.y, onSlope - 0.2f);
     EXPECT_EQ(s.away, 0);
     EXPECT_EQ(away[i].away, 1);
-    EXPECT_LE(s.teamColour, 2);
-    EXPECT_TRUE(away[i].teamColour == 0 || away[i].teamColour >= 3);
+    EXPECT_LE(s.man.teamColour, 2);
+    EXPECT_TRUE(away[i].man.teamColour == 0 || away[i].man.teamColour >= 3);
   }
   EXPECT_EQ(heights.size(), 5u);
   // one seat width per man in a row
   EXPECT_NEAR(float(home.size()) / 5.0f, 11.0f / 0.55f, 1.0f);
+}
+
+// The first two of the 45,506 records of PES's crowd in one captured match (stadium 29, rain), from the generator
+// state they were drawn from; two other draws lie between them.
+TEST(PesAudience, AManIsDrawnAsInPesRecords) {
+  uint32_t seed = 1841551205u;
+  const pes::AudienceMan first = pes::DrawAudienceMan(seed, 13, true, 2);
+  EXPECT_EQ(first.teamColour, 0);
+  EXPECT_EQ(first.shirt, 0);
+  EXPECT_EQ(first.clothes, 24);
+  EXPECT_EQ(first.face, 36);
+  EXPECT_EQ(first.colour, 100);
+  EXPECT_TRUE(first.half);
+  EXPECT_EQ(first.third, 0);
+  EXPECT_FALSE(first.flagged);
+  for (int skipped = 0; skipped < 2; ++skipped) seed ^= seed << 13, seed ^= seed >> 7, seed ^= seed << 5;
+  const pes::AudienceMan second = pes::DrawAudienceMan(seed, 4, true, 2);
+  EXPECT_EQ(second.clothes, 25);
+  EXPECT_EQ(second.face, 14);
+  EXPECT_EQ(second.colour, 41);
+  EXPECT_TRUE(second.half);
+  EXPECT_EQ(second.third, 1);
+  EXPECT_TRUE(second.flagged);
+}
+
+// Shares as PES's builder draws them (0x141a3e430), over many men.
+TEST(PesAudience, TheBytesSpreadAsPesDrawsThem) {
+  constexpr int kMen = 200000;
+  constexpr int kSupporters = 9;
+  uint32_t seed = 1;
+  for (const int body : {0, 4, 13}) {
+    std::map<int, int> tens, ones, team, shirt;
+    std::set<int> clothes, colours;
+    int flagged = 0;
+    for (int i = 0; i < kMen; ++i) {
+      const pes::AudienceMan m = pes::DrawAudienceMan(seed, body, false, kSupporters);
+      ++tens[m.face / 10], ++ones[m.face % 10], ++team[m.teamColour], ++shirt[m.shirt];
+      clothes.insert(m.clothes), colours.insert(m.colour);
+      flagged += m.flagged;
+    }
+    const auto percent = [&](int n) { return 100.0 * n / kMen; };
+    if (body == 13) {  // a woman's faces are cells 30..39
+      EXPECT_EQ(tens.size(), 1u);
+      EXPECT_EQ(tens[3], kMen);
+      EXPECT_EQ(ones.size(), 10u);
+    } else {
+      EXPECT_NEAR(percent(tens[0]), 75.5, 0.5);
+      EXPECT_NEAR(percent(tens[1]), 12.25, 0.3);
+      EXPECT_NEAR(percent(tens[2]), 12.25, 0.3);
+      EXPECT_EQ(ones.size(), body == 4 ? 2u : 8u);  // body 4 has faces 4 and 9 only, the others all but those
+      EXPECT_EQ(ones.count(4), body == 4 ? 1u : 0u);
+    }
+    EXPECT_EQ(clothes.size(), 64u);
+    EXPECT_EQ(colours.size(), 128u);
+    EXPECT_NEAR(percent(shirt[1] + shirt[2]), kSupporters * 0.50, 0.2);
+    EXPECT_NEAR(percent(shirt[2]), kSupporters * 0.50 * 0.11, 0.1);
+    EXPECT_NEAR(percent(team[3] + team[4]), kSupporters * 0.50, 0.2);  // away colours
+    EXPECT_NEAR(percent(team[4]), kSupporters * 0.50 * 0.11, 0.1);
+    EXPECT_EQ(team[1] + team[2], 0);
+    EXPECT_NEAR(percent(flagged), 69.0, 0.5);
+  }
+}
+
+// Six bodies for summer, six for winter; in rain two rain bodies take 22 % of the men, as in PES's captured matches.
+TEST(PesAudience, TheWeatherPicksTheBodies) {
+  constexpr int kMen = 200000;
+  const auto shares = [](pes::AudienceWeather weather) {
+    uint32_t seed = 7;
+    std::map<int, double> out;
+    for (int i = 0; i < kMen; ++i) out[pes::DrawAudienceBody(seed, weather)] += 100.0 / kMen;
+    return out;
+  };
+  const auto dry = shares({});
+  ASSERT_EQ(dry.size(), 6u);
+  for (int body = 0; body < 6; ++body) EXPECT_NEAR(dry.at(body), 100.0 / 6, 0.5);
+  const auto rain = shares({.rain = true});
+  ASSERT_EQ(rain.size(), 6u);
+  for (const int body : {0, 2, 3, 4}) EXPECT_NEAR(rain.at(body), 19.5, 0.5);
+  for (const int body : {12, 13}) EXPECT_NEAR(rain.at(body), 11.0, 0.3);
+  const auto winter = shares({.winter = true});
+  ASSERT_EQ(winter.size(), 6u);
+  EXPECT_EQ(winter.begin()->first, 6);
+  EXPECT_EQ(winter.rbegin()->first, 11);
 }
 
 // A packfile with one skeleton of two bones, "a" and its child "b".
