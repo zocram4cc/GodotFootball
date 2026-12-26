@@ -20,6 +20,7 @@
 #include <string_view>
 
 #include "pes_dispatch.hpp"
+#include "pes_match_no_graphics.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_system.hpp"
 
@@ -71,6 +72,19 @@ bool LayerHolds(uint64_t va);
 [[gnu::weak]] void pes_fn_14036BF80(PesState&);
 [[gnu::weak]] void pes_fn_143DF7C10(PesState&);
 [[gnu::weak]] void pes_fn_1403E8800(PesState&);
+[[gnu::weak]] void pes_fn_1403DC740(PesState&);
+[[gnu::weak]] void pes_fn_143E91CD0(PesState&);
+[[gnu::weak]] void pes_fn_1417A7BC0(PesState&);
+[[gnu::weak]] void pes_fn_14EBD1840(PesState&);
+[[gnu::weak]] void pes_fn_1415CFF40(PesState&);
+[[gnu::weak]] void pes_fn_141711A80(PesState&);
+[[gnu::weak]] void pes_fn_14EB53440(PesState&);
+[[gnu::weak]] void pes_fn_141791CF0(PesState&);
+[[gnu::weak]] void pes_fn_14EBCA900(PesState&);
+[[gnu::weak]] void pes_fn_141686C00(PesState&);
+[[gnu::weak]] void pes_fn_14EB1C140(PesState&);
+[[gnu::weak]] void pes_fn_141683170(PesState&);
+[[gnu::weak]] void pes_fn_14EB1B180(PesState&);
 
 namespace {
 
@@ -123,6 +137,7 @@ void SomeHandle(PesState& s) { s.gpr[RAX] = 1; }
 constexpr struct { std::string_view name; void (*model)(PesState&); } kModels[] = {
     {"dinput8.dll!DirectInput8Create", NoInputDevices}, {"user32.dll!RegisterDeviceNotificationW", SomeHandle}, {"user32.dll!SetWindowsHookExW", SomeHandle},
     {"iphlpapi.dll!GetAdaptersAddresses", OneEmptyAdapter},
+    {"dxgi.dll!CreateDXGIFactory1", CreateNoFactory}, {"d3d11.dll!D3D11CreateDevice", CreateNoDevice},
     {"kernel32.dll!GetCurrentProcess", ThisProcess}, {"api-ms-win-crt-time-l1-1-0.dll!_time64", Time64},
     {"kernel32.dll!GetModuleFileNameW", ModuleFileName}, {"kernel32.dll!GetTempPathW", TempPath},
     {"api-ms-win-crt-environment-l1-1-0.dll!getenv", Zero}, {"winmm.dll!timeBeginPeriod", Zero},
@@ -329,6 +344,67 @@ void MakeBufferDescription(PesState& s) {
   s.gpr[RAX] = description;
 }
 
+// The core a thread shall run on, in its description (0x1403DC390 makes it: -1, any).
+void SetCore(PesState& s) {
+  constexpr uint64_t kCore = 0x18;
+  Store(s.gpr[RCX] + kCore, uint32_t(s.gpr[RDX]));
+}
+
+// Two empty lists to be filled and emptied in turn, larger than those of 0x1417A7B40: a lock, both lists, the one in use, the rest empty.
+void MakeListPair(PesState& s) {
+  constexpr uint64_t kLists = 0x10, kInUse = 0x70, kBytes = 0xE8;
+  const uint64_t pair = s.gpr[RCX];
+  std::memset(reinterpret_cast<void*>(pair), 0, kBytes);
+  Store(pair + kInUse, pair + kLists);
+  s.gpr[RAX] = pair;
+}
+
+// Sends a message to PES's window. There is none; the one message with something to do is "work off the graphics jobs" (0x141712F28), which
+// waits for its end: done here at once, a job's first method and then the word that it is finished.
+void WindowsWork(PesState& s) {
+  constexpr uint32_t kWorkOffJobs = 0x8201;
+  constexpr uint64_t kJobs = 0x143747EA0, kTakeJob = 0x1417141E0, kTellFinished = 0x14184D3F0, kFinished = 0x10;
+  if (uint32_t(s.gpr[RDX]) == kWorkOffJobs)
+    if (const uint64_t job = CallBack(s, kTakeJob, At<uint64_t>(kJobs), 0)) {
+      CallBack(s, At<uint64_t>(At<uint64_t>(job)), job, 0);
+      if (const uint64_t finished = At<uint64_t>(job + kFinished)) {
+        static uint64_t answer;
+        s.gpr[R8] = 1;
+        CallBack(s, kTellFinished, finished, reinterpret_cast<uint64_t>(&answer));
+      }
+    }
+  s.gpr[RAX] = 1;
+}
+
+// Makes the chain of pictures a window shows and leaves the library's wrapper of it (0x141FEBD80) at +0x38 of the window's object.
+void MakePictureChain(PesState& s) {
+  constexpr uint64_t kChain = 0x38, kWidth = 0x74, kHeight = 0x78, kWindowed = 0x80, kWrap = 0x141FEBD80;
+  constexpr uint32_t kColours = 0x1D, kExchange = 3;  // of a finished one: R8G8B8A8_UNORM_SRGB, FLIP_SEQUENTIAL
+  const uint64_t window = s.gpr[RCX];
+  uint32_t description[18] = {At<uint32_t>(window + kWidth), At<uint32_t>(window + kHeight), 0, 0, kColours, 0, 0, /*samples*/ 1, 0,
+                              /*drawn to*/ 0x20, /*pictures*/ 2};
+  description[14] = At<uint8_t>(window + kWindowed), description[15] = kExchange;
+  Store(window + kChain, CallBack(s, kWrap, MakeNoSwapChain(description), reinterpret_cast<uint64_t>(description)));
+}
+
+// Whether an object got the memory it asked for (its result goes to `rdx`): here it always does.
+void GotItsMemory(PesState& s) {
+  Store(s.gpr[RDX], uint32_t{0});
+  s.gpr[RAX] = s.gpr[RDX];
+}
+
+// Makes a canvas the current one, beside the main one 0x1416853D0 has just set.
+void SetCurrentCanvas(PesState& s) {
+  constexpr uint64_t kGraphics = 0x14373EA98, kCurrentCanvas = 0x28;
+  Store(At<uint64_t>(kGraphics) + kCurrentCanvas, s.gpr[RCX]);
+}
+
+// A number of a camera, 0x3E for the main one: at +0x67C in a finished start. What it counts is OPEN.
+void SetCamerasNumber(PesState& s) {
+  constexpr uint64_t kNumber = 0x67C;
+  Store(s.gpr[RCX] + kNumber, uint32_t(s.gpr[RDX]));
+}
+
 // By the function's address and by the scrambled place it jumps to.
 const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); } kWrittenAnew[] = {  // theirs: null where the layer has none
     {0x1414A1310, pes_fn_1414A1310, SettingsDefaults},
@@ -368,6 +444,19 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x15B01DC10, pes_fn_15B01DC10, MakeTwoFours},
     {0x14036BF80, pes_fn_14036BF80, MakeBufferDescription},
     {0x143DF7C10, pes_fn_143DF7C10, MakeBufferDescription},
+    {0x1403DC740, pes_fn_1403DC740, SetCore},
+    {0x143E91CD0, pes_fn_143E91CD0, SetCore},
+    {0x1417A7BC0, pes_fn_1417A7BC0, MakeListPair},
+    {0x14EBD1840, pes_fn_14EBD1840, MakeListPair},
+    {0x1415CFF40, pes_fn_1415CFF40, WindowsWork},
+    {0x141711A80, pes_fn_141711A80, MakePictureChain},
+    {0x14EB53440, pes_fn_14EB53440, MakePictureChain},
+    {0x141791CF0, pes_fn_141791CF0, GotItsMemory},  // the texture storage (TextureStorageManagerDx11)
+    {0x14EBCA900, pes_fn_14EBCA900, GotItsMemory},
+    {0x141686C00, pes_fn_141686C00, SetCurrentCanvas},
+    {0x14EB1C140, pes_fn_14EB1C140, SetCurrentCanvas},
+    {0x141683170, pes_fn_141683170, SetCamerasNumber},
+    {0x14EB1B180, pes_fn_14EB1B180, SetCamerasNumber},
     {0x1415CEDB0, pes_fn_1415CEDB0, Nothing},  // the same connection: a switch, given 0
     {0x1415CF190, pes_fn_1415CF190, Nothing},  // the address of a debugger's connection, 127.0.0.1
     {0x144B4D520, pes_fn_144B4D520, Nothing},
@@ -381,6 +470,7 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
 void (*PesStandIn(uint64_t va))(PesState&) {
   for (const auto& written : kWrittenAnew)
     if (written.va == va) return written.ours;
+  if (const auto method = NoGraphicsMethod(va)) return method;
   const auto import = g_imports.find(va);
   if (import == g_imports.end() || RuntimeModel(va)) return nullptr;
   if (import->second.model) return import->second.model;
