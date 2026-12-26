@@ -78,11 +78,9 @@ lower.
 - **The puddles' mask** is read by the mesh's third texture space (`TEXCOORD2` of `pes3ddf_puddle_ggx_decal`), which spans the pitch
   once; we read it by the first, which tiles the ripple maps, so the water lay as specks. Now the puddles beside the pitch lie where
   PES's do (stadium 54, rain by day, capture `54dr_w1`): the mean grey of three puddles, scaled by the dry pad's to the same
-  exposure, is within 7 % of PES's. The mirror itself is still Godot's sky, not PES's probe (`pes_puddle.gdshader`, deviation 1).
+  exposure, is within 7 % of PES's. What it mirrors: section 8.
 - **The stadium's models go by hour and weather:** `stNNN_{d,n}{f,r}.fpk`. We always took `_df`, so a night had the day's glass and
   a rainy day none of the wet ones. Snow has no pack of its own and takes fine's.
-- **OPEN: the dugouts' and the tunnel's glass** is paler and less blue than PES's: PES mirrors its reflection probe in it
-  (`pes3dfw_glass3`, times `GlassReflectionMask` and `ReflectionIntensity`), ours Godot's sky.
 
 ## 6. The clips' phases of the people round the pitch (C unless said)
 
@@ -114,3 +112,19 @@ colour and alpha as the texture has them, the weight our shader takes too. No 3D
 weight of about 0.7 to 0.8 would give; why is not read. What would settle it: the blend state PES draws this decal with, or its albedo
 target at the ring from a GPU capture. Nothing was changed.
 
+## 8. PES's reflection probes (C unless said)
+
+`light_stNNN_a{f,r}.fpk` holds a `.rpd`: a BC6H cubemap for each probe of the light rig and each time span, keyed by the low 48
+bits of `StrCode64` of the probe's name and of the span's (`src/pes/rpd.cpp`; radiance / 2^12). No second rendering is needed.
+
+- **Puddles:** mirror these cubes now (`pes_mirror.gdshaderinc`): the foremost probe whose box holds the place (`RP_Pich`, priority
+  10000, covers the pitch and its sides), the ray followed to the box as `ReflectionProbe_ParallaxCorrected.ps` does. RE-APPROX:
+  Schlick's Fresnel for PES's split-sum table. Against PES (stadium 54, rain by day, held frame): three puddles over the dry pad,
+  grey: PES 1.36 1.38 1.32, ours 1.67 1.33 1.38 (with Godot's own probes: 1.43 1.28 1.24, at an unsettled exposure).
+- **Glass: tried and not kept.** With the cube of the probe at the place (`RP_F_Stnd`) and `pes3dfw_glass3`'s Fresnel,
+  `ReflectionIntensity` and mask, the dugout roofs hardly changed, and the tunnel's cover went milky white where PES's is nearly
+  clear (twice PES's brightness over the pad beside it). PES's shader has the same terms, so which cube it binds for the forward
+  glass, or with what share, is OPEN; a GPU capture's `t11` for that draw would settle it. The glass mirrors Godot's probes as before.
+
+
+Cost: GPU 24.02 ms with the cubes, 24.05 ms without (54dr_play, 1920x1080, 300 frames): nothing this run can see.

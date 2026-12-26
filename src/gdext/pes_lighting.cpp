@@ -7,9 +7,13 @@
 #include "gdext/pes_lighting.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <numbers>
 
 #include <godot_cpp/classes/compositor.hpp>
+#include <godot_cpp/classes/cubemap.hpp>
+#include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/directional_light3d.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -26,6 +30,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include "pes/lighting.hpp"
+#include "pes/rpd.hpp"
 
 namespace godot {
 namespace {
@@ -100,6 +105,62 @@ void PesLighting::_bind_methods() {
   ClassDB::bind_method(D_METHOD("setup", "library", "stadium_id", "weather", "time_zone",
                                 "season", "hour", "minute"),
                        &PesLighting::setup);
+}
+
+// The probes' own baked cubemaps of this time span, for the surfaces that mirror sharply (pes_mirror.gdshaderinc): PES's
+// foremost probe first, the one over all (priority as the rest, a box of 1 m) last. Kept alive by `kept`.
+void SetMirrors(const pes::PesVfs& vfs, int stadium_id, bool rain, const pes::LightRig& rig, const std::string& span,
+                Array* kept) {
+  RenderingServer* server = RenderingServer::get_singleton();
+  server->global_shader_parameter_set("pes_mirrors", 0.0);
+  kept->clear();
+  std::string path = pes::LightRigPath(stadium_id, rain), err;
+  path.pop_back();  // .fpkd -> .fpk
+  const auto pack = vfs.Read(path, &err);
+  if (!pack) return;
+  const pes::ProbeCubes cubes = pes::ParseProbeCubes(*pack, &err);
+  if (cubes.cubes.empty()) return;
+
+  std::vector<const pes::RigProbe*> probes;
+  for (const pes::RigProbe& p : rig.probes)
+    if (p.enable && cubes.Find(p.name, span)) probes.push_back(&p);
+  constexpr size_t kMirrors = 6;
+  std::stable_sort(probes.begin(), probes.end(), [](const pes::RigProbe* a, const pes::RigProbe* b) {
+    const auto rank = [](const pes::RigProbe* p) { return std::make_pair(p->box.x * p->box.y * p->box.z > 1.0f, p->priority); };
+    return rank(a) > rank(b);
+  });
+  if (probes.empty()) return;
+  if (probes.size() > kMirrors) probes.erase(probes.begin() + kMirrors - 1, probes.end() - 1);
+
+  PackedByteArray places;
+  places.resize(int64_t(probes.size()) * 3 * 16);
+  for (size_t i = 0; i < probes.size(); ++i) {
+    const pes::RigProbe& p = *probes[i];
+    const float row[12] = {p.origin.x, p.origin.y, p.origin.z, 0, p.box.x, p.box.y, p.box.z, float(p.intensity),
+                           p.capture.x, p.capture.y, p.capture.z, 0};
+    std::memcpy(places.ptrw() + i * sizeof row, row, sizeof row);
+
+    const pes::ProbeCube& cube = *cubes.Find(p.name, span);
+    Array faces;
+    for (int f = 0; f < 6; ++f) {
+      const auto mips = cubes.Face(cube, f);
+      PackedByteArray data;
+      data.resize(int64_t(mips.size()) + 2 * 16);  // the file stops at 4x4; Godot wants 2x2 and 1x1 too, a block each
+      std::memcpy(data.ptrw(), mips.data(), mips.size());
+      for (int k = 0; k < 2; ++k) std::memcpy(data.ptrw() + mips.size() + 16 * k, mips.data() + mips.size() - 16, 16);
+      faces.push_back(Image::create_from_data(cube.size, cube.size, true, Image::FORMAT_BPTC_RGBFU, data));
+    }
+    Ref<Cubemap> map;
+    map.instantiate();
+    map->create_from_images(faces);
+    kept->push_back(map);
+    server->global_shader_parameter_set(String("pes_mirror_") + String::num_int64(int64_t(i)), map);
+  }
+  const Ref<ImageTexture> table = ImageTexture::create_from_image(
+      Image::create_from_data(3, int(probes.size()), false, Image::FORMAT_RGBAF, places));
+  kept->push_back(table);
+  server->global_shader_parameter_set("pes_mirror_places", table);
+  server->global_shader_parameter_set("pes_mirrors", double(probes.size()));
 }
 
 bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weather,
@@ -222,6 +283,8 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
     probe->set_visible(GroupOn(p.groups, span, *rig));
     add_child(probe);
   }
+
+  SetMirrors(library->vfs(), stadium_id, rain, *rig, span.name, &mirrors_);
 
   // Sky + environment on the sibling WorldEnvironment named by the scene; the
   // shader carries the decoded TppAtmosphere coefficients and the sun state.
