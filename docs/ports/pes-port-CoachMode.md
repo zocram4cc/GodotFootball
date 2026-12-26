@@ -219,6 +219,23 @@ running match and the sheet had it afterwards. "Record" is counted from the side
   Our `plan N` works whatever it says: a page that offers the switch has to hold `plan` back itself.
 - **PES uses them** (seen, 757-721, takers ordered at frame 1,000): with every kind given to place 2 at home and 5 away, all three corners that came were taken by just these (seed 12,
   frame 13,275; seed 13, frames 8,630 and 28,210); the sheets had 9 and 10, 3 and 4 there. A free kick deep in the own half was taken by the keeper all the same.
+- **Free kicks** (seen 26-12-26, /vt/ against /k/, seeds 11 to 24, five-minute halves; long and short taker place 2, second man place 3, both sides): of 15 free
+  kicks the named men took 10, the keepers 2 (deep), other men 3. Neither team named any of them before.
+- **Penalty taker** (C only): `0x1404A90D0` asks the sheet's taker of kind 5 (getter `0x1408C5080`, `+0x143C + 4 kind`), and takes him if he is on the pitch. No penalty
+  came in 18 such matches, so it has not been seen.
+- **Seen to act on the match** (26-12-26): from one state (frame 8,000, seed 7), 6,000 frames with one order and without it, the ball and all men compared a frame.
+  Naming the captain he already is changes nothing, so a difference is the order's.
+
+  | order | |
+  |---|---|
+  | `captain` another man | differs from frame 4,213 |
+  | `formation` for attack and defence, fluid off | nothing differs |
+  | the same with `fluid on` | differs from frame 19 |
+  | `default` | differs from frame 17 |
+  | `auto switch on` | nothing differs: only the pads read it, and nobody holds one |
+  | `auto preset on` | the computer changes preset tactics: in whole matches /k/ went to preset 2 at 45' (seed 11; without the order preset 1 all match) |
+
+  The armband is not drawn: our men carry no captain's band yet.
 - **Marks** (seen, the same start with and without the order at frame 1,310, some 7,500 frames of play each): with the ball in the own half the man stood within 3 m of the
   opponent he was given in 29, 34 and 11 % of the frames, against 3, 1 and 0 %; mean distance 9.7, 13.1 and 18.0 m against 23.1, 26.1 and 33.7.
 - **A saved state** keeps all of it: 90 frames after 27 such orders the state was saved, and the 500 frames from it had the same men, ball, HUD and boards as the unbroken run (only
