@@ -4,8 +4,8 @@ New here? [The project's README](../README.md) says what works and how to get to
 
 ## How PES does it
 
-Each of these pages goes subject by subject (passing, shooting, goalkeepers, the referee, camera, light and so on): first what PES does, in plain words, then
-the detailed files.
+The overviews go subject by subject (passing, shooting, goalkeepers, the referee, camera, light and so on): first what PES does, in plain words, then the
+detailed files.
 
 | page | what you find there |
 |---|---|
