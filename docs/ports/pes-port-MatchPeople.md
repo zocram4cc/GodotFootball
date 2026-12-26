@@ -98,3 +98,19 @@ Read in the captures from the bone matrices of the drawn men: `StadiumAnimeImpl`
 - OPEN: an anime with two clips (the seated ball boys, the crane). Neither clip alone nor the two one after the other fits the ball
   boys' two captures (8 to 40 degrees); ours plays the first.
 
+## 7. The painted centre circle of stadium 29 (OPEN)
+
+`29nf_play` against ours held at its third frame for 150 frames (`--still 3`), sRGB values of 7x5 boxes:
+
+| place | PES | ours |
+|---|---|---|
+| ring, left / right / front | 100 185 103 / 84 174 92 / 82 166 88 | 73 154 83 / 66 148 80 / 64 135 71 |
+| heart, far / near | 170 221 102 / 155 203 90 | 144 189 79 / 137 182 74 |
+| grass inside the ring | 76 102 32 | 77 98 39 |
+
+The grass agrees, the paint is about two thirds of PES's in linear light. Known (C): the marks are the `pitch_scratch` decal alone
+(`fox3DDC_Blin`), one layer; its texture's alpha is 128 of 255 over every mark, and PES's pixel shader (`fox3ddf_blin_decal`) writes
+colour and alpha as the texture has them, the weight our shader takes too. No 3D blades are drawn at this view. PES's values are what a
+weight of about 0.7 to 0.8 would give; why is not read. What would settle it: the blend state PES draws this decal with, or its albedo
+target at the ring from a GPU capture. Nothing was changed.
+
