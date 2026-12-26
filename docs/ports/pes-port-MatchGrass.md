@@ -32,6 +32,41 @@ Frame time, 1920x1080, RX 6900 XT, 300 frames, one run each on a shared machine 
 | Straight down, 6 m | 2.77 ms | 3.68 ms | 299 |
 | TV | 2.37 ms | 2.74 ms | 0 in both, so the difference is noise |
 
+## The sheen (`godot/shaders/pes_grass_sheen.gdshaderinc`, 26-12-26)
+
+`DR_VolFog_TppTonemap`, the pass that puts the picture together, has a branch for shading model 3 (ground and blades alike):
+
+    albedo += GB2.w x colour x scale x F        specular light x M
+
+- GB2.w: `lin` (the turf's alpha ^ 1/2.2) x the slope table's **blue** x mix(v^0.1, v^17.094, V.y^0.05), v = lin x pitch red
+  (`pes3ddf_pitch_2020` PS, `pes3ddf_turf3d_2020` VS `o5.z`).
+- With a sun (`cb4[2]` = its direction of travel in view space, w 1): F = (0.5 z + 0.5)^1.2 with z against the light, x 1 lit and
+  0.5 in its shadow; scale 1.55, colour (0.45, 1, 0); M = 2 lit, 0.5 in the shadow.
+- Under lamps alone (`cb4[2]` = world up, `cb4[6]` = the pitch's long axis, both in view space): F = sat(5 x (1 - 0.85 |along|) x
+  (1 - |up|)); scale 0.7, colour (0.49, 1, 0); M = 1.
+- The numbers: the composition object `*0x1437C8EB0` (`+0x20`.. with a sun, `+0x30`.. without; built at `0x1419511C0`, the sun
+  set's defaults at `0x141923BE0`), the same in all 14 captures, and the constant buffers uploaded in their memory hold them.
+  A match has the sun set when its rig lights by the sun (stadium 29 on a fine evening; no captured rain or stadium 54).
+
+Light before exposure, PES / ours before / with the sheen (26-12-26):
+
+| view | grass | R | G |
+|---|---|---|---|
+| walk-in 29 dry night, blades | near | 26 / 18 / 23 | 66 / 44 / 54 |
+| walk-in 29 dry night, painted | far | 72 / 49 / 65 | 151 / 100 / 136 |
+| walk-in 29 wet night | near | 20 / 10 / 17 | 41 / 23 / 34 |
+| walk-in 29 wet night | far | 54 / 37 / 60 | 97 / 58 / 103 |
+| walk-in 54 dry night, wide | | 87 / 68 / 86 | 158 / 116 / 150 |
+| play 29 dry night, whole pitch (median) | | 42 / 48 / 44 | 74 / 81 / 79 |
+| play 54 dry night, whole pitch | | 63 / 58 / 70 | 116 / 100 / 126 |
+| play 29 wet night, whole pitch | | 28 / 29 / 34 | 50 / 48 / 59 |
+
+So the flat view is nearly PES's, and from the match's camera under lamps the pitch is now up to a fifth brighter than PES's
+(29 wet night), where it had been right without the sheen. PES's constants leave the sheen whole in that view, so the excess
+is in another term; which one is OPEN. Also open: the blades near by are still a sixth short, wet and dry; PES's shadow
+target (`t14`) is not captured, we take the sun's shadow for it (29's low evening sun reaches none of the pitch); in a sun-lit
+place the sheen's share of the sky's light stays as in the shade (Godot shows `fragment()` no shadow).
+
 ## Corner flags (`godot/shaders/pes_texanim.gdshader`)
 
 `cf_common_2019E_vatB.fmdl`, technique `fox3DDF_GGX_TexAnim_NC`: 256 frames at 30 a second in a position and a rotation

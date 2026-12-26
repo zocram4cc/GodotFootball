@@ -129,6 +129,10 @@ only 30 to 45 cd/m² over the paint, less than what is missing. No texture is ex
 Killed as well: the puddle layer. It lies over the whole pitch and writes material type 1, but its mask is 0 everywhere within 40 m of the middle.
 Seen, not explained: the added light is strongest where the shown picture comes near white (the exposure stops at 2^-8 in the wet night), so the step from light to picture
 (bloom, the display mapping) is the next place to look.
+Since read: `DR_VolFog_TppTonemap` also multiplies the specular light of a pixel that is neither grass nor metal and whose
+GB2.w is 200/255 by 3 to 7. Paint that lands there would gain white light, most in the wet. Who writes 200/255 is not found
+(no shader of the four packs holds it as a number; the decal writes its texture's alpha); the grass sheen
+(`pes-port-MatchGrass.md`) adds no blue and does not explain the circle.
 
 ## 8. PES's reflection probes (C unless said)
 
@@ -143,6 +147,10 @@ bits of `StrCode64` of the probe's name and of the span's (`src/pes/rpd.cpp`; ra
   `ReflectionIntensity` and mask, the dugout roofs hardly changed, and the tunnel's cover went milky white where PES's is nearly
   clear (twice PES's brightness over the pad beside it). PES's shader has the same terms, so which cube it binds for the forward
   glass, or with what share, is OPEN; a GPU capture's `t11` for that draw would settle it. The glass mirrors Godot's probes as before.
+- **The bright dome before the camera (54dr walk-in)** is `st054_canopyglass_dr` (`front1_dr`, `pes3DFW_Glass3_NrmUV`): base colour with alpha 0.1, mask plain white, `ReflectionIntensity` 1. All of its shine is the mirror: with the mirror
+  and its Fresnel cover taken out, ours is close to PES (light R G B on two patches: PES 36 62 48 and 34 58 47, ours 41 72 51 and 35 64 46, with the mirror 109 182 247 and 128 211 297). With the mirror empty and the Fresnel
+  cover kept it is 36 62 44 against PES's 36 62 48. The dugout roofs and the tunnel's cover say the same, so a stadium's glass mirrors nothing here (`mirrors`, INF from three
+  panes); why PES's `t11` adds nothing there is OPEN.
 
 
 Cost: GPU 24.02 ms with the cubes, 24.05 ms without (54dr_play, 1920x1080, 300 frames): nothing this run can see.

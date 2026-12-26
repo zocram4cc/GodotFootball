@@ -20,7 +20,8 @@ A block: u16 id, u16 n, n u32 sub-block offsets (absolute). A sub-block: 6 f32 b
 
 Row i of n starts at D + i(C−D)/n and ends at A + i(B−A)/n; floor(length / 0.55 m) men (`xmm9` at `0x141a3b61e`), the first half a
 seat in. A standing quad has 1.2 n rows, staggered, each man up to 0.45 of a row back. The crowd's vertex shader draws a man 0.1 m
-below his seat. A side faces the pitch as one (`0x141ad09e6`), corner quads too.
+below his seat. Every man faces square to his quad's front edge (D to A), so the corner stands turn towards the pitch: the
+quaternions of all 45,506 records of 29nr agree within 0.02 degrees.
 
 Who he is: below. Every seat is taken.
 
@@ -123,7 +124,6 @@ cross-fades), about half of them mirrored (left and right swapped).
 - Shirt sheet: the compositor's other draws, right of the kit cells (numbers, shorts; no body shader reads them).
 - Byte 36 bit 3, byte 39 and the colours at 40 / 44 are for other draws (`Crowd_InstancingModelDeferred_Color`, cards, flags):
   not ported.
-- Facing: PES's records turn some men 5 to 15 degrees from our side's direction (seats are not this port's part of today).
 - Not ported: chairs, stand flags, choreography cards, PES's random seed.
 
 ## Cost (RX 6900 XT, 1920x1080, 45,506 people, lit, in pose groups)
