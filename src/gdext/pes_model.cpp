@@ -148,7 +148,10 @@ class StaticBuild {
         mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_BLEND_SHADER));
     }
     if (shaderPath == GOAL_NET_SHADER) PaintNet(mat);
-    if (shaderPath == GLASS_SHADER) mat->set_shader_parameter("normal_by_uv2", EndsWith(fm.technique, "_NrmUV"));
+    if (shaderPath == GLASS_SHADER) {
+      mat->set_shader_parameter("normal_by_uv2", EndsWith(fm.technique, "_NrmUV"));
+      mat->set_shader_parameter("mirrors", false);
+    }
     if (ReadsSecondSpace(fm.technique)) {
       mat->set_shader_parameter("normal_by_uv1", Contains(fm.technique, "_NrmUV"));
       mat->set_shader_parameter("layer_mode", LayerModeOf(fm.technique));

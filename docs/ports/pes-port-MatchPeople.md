@@ -144,8 +144,9 @@ bits of `StrCode64` of the probe's name and of the span's (`src/pes/rpd.cpp`; ra
   clear (twice PES's brightness over the pad beside it). PES's shader has the same terms, so which cube it binds for the forward
   glass, or with what share, is OPEN; a GPU capture's `t11` for that draw would settle it. The glass mirrors Godot's probes as before.
 - **The bright dome before the camera (54dr walk-in)** is `st054_canopyglass_dr` (`front1_dr`, `pes3DFW_Glass3_NrmUV`): base colour with alpha 0.1, mask plain white, `ReflectionIntensity` 1. All of its shine is the mirror: with the mirror
-  and its Fresnel cover taken out, ours is close to PES (light R G B on two patches: PES 36 62 48 and 34 58 47, ours 41 72 51 and 35 64 46, with the mirror 109 182 247 and 128 211 297). So in this draw PES adds next to nothing from `t11`; why
-  is the same OPEN as above, and the shader is left as PES's code reads.
+  and its Fresnel cover taken out, ours is close to PES (light R G B on two patches: PES 36 62 48 and 34 58 47, ours 41 72 51 and 35 64 46, with the mirror 109 182 247 and 128 211 297). With the mirror empty and the Fresnel
+  cover kept it is 36 62 44 against PES's 36 62 48. The dugout roofs and the tunnel's cover say the same, so a stadium's glass mirrors nothing here (`mirrors`, INF from three
+  panes); why PES's `t11` adds nothing there is OPEN.
 
 
 Cost: GPU 24.02 ms with the cubes, 24.05 ms without (54dr_play, 1920x1080, 300 frames): nothing this run can see.

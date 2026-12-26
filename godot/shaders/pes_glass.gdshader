@@ -14,6 +14,7 @@ uniform bool normal_by_uv2 = false;  // the _NrmUV techniques
 uniform vec4 GlassColor = vec4(1.0);  // the _GlassColor techniques: times the picture and its alpha
 uniform vec4 GlassRoughness = vec4(0.0);
 uniform vec4 GlassFlatness = vec4(0.0);  // 1: the mesh's own normal
+uniform bool mirrors = true;             // a stadium's glass does not: PES's cube is there in the shader but adds nothing on any of the three panes compared
 uniform bool two_sided = false;          // the mesh's flag (pes::FmdlMesh::TWO_SIDED)
 
 void fragment() {
@@ -29,7 +30,7 @@ void fragment() {
 	ALPHA = 1.0 - (1.0 - base.a) * (1.0 - fresnel) * (1.0 - fresnel);
 	NORMAL = n;
 	ROUGHNESS = GlassRoughness.x;
-	SPECULAR = 0.5;  // F0 0.04
+	SPECULAR = mirrors ? 0.5 : 0.0;  // F0 0.04
 	METALLIC = 0.0;
 	BACKLIGHT = vec3(base.a, exp2(12.0 - 11.0 * GlassRoughness.x), 0.0);  // for light()
 	IRRADIANCE = pes_sky_light(n, INV_VIEW_MATRIX, VERTEX);
