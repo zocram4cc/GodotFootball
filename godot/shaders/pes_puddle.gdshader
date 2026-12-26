@@ -14,7 +14,7 @@ render_mode blend_add, depth_draw_never, shadows_disabled;
 uniform sampler2D NormalMap_Tex_NRM : filter_linear_mipmap_anisotropic, repeat_enable;     // t1 (x = R*A, y = G)
 uniform sampler2D SubNormalMap_Tex_NRM : filter_linear_mipmap_anisotropic, repeat_enable;  // t5
 uniform sampler2D SpecularMap_Tex_LIN : filter_linear_mipmap_anisotropic, repeat_enable;   // t2: R specular, G roughness
-uniform sampler2D Mask_Tex_LIN : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;  // t4, by the second UV
+uniform sampler2D Mask_Tex_LIN : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;  // t4, by the third UV (in UV2)
 uniform vec4 PuddleSpeed1U;
 uniform vec4 PuddleSpeed1V;
 uniform vec4 PuddleSpeed2U;
