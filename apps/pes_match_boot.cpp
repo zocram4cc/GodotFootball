@@ -176,6 +176,7 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_141B37E50(PesState&);
 [[gnu::weak]] void pes_fn_141B37DA0(PesState&);
 [[gnu::weak]] void pes_fn_1414A8D60(PesState&);
+[[gnu::weak]] void pes_fn_14149D400(PesState&);
 [[gnu::weak]] void pes_fn_141B38980(PesState&);
 [[gnu::weak]] void pes_fn_141B389D0(PesState&);
 [[gnu::weak]] void pes_fn_141B38A10(PesState&);
@@ -818,6 +819,24 @@ void AwaitSignal(PesState& s) {
 // Whether the game has the file `rcx`: 0x1414A8D60 asks CRI's packs or fox's.
 void FileExists(PesState& s) { s.gpr[RAX] = g_files.Exists(reinterpret_cast<const char*>(s.gpr[RCX])); }
 
+// Films (sys::MovieManager's step, 0x14149D400): CRI plays them for PES, and it is not here. Each one asked for has ended at once: its source is taken from
+// the queue as at the end of a film, and the film stands idle again.
+void FilmsEnd(PesState& s) {
+  constexpr uint64_t kFilms = 0x08, kFilm = 0x10, kSources = 0x10, kGivenBack = 0x40, kTake = 0x14149D8A0, kRemove = 0x14149E100, kFree = 0x1403FB5B0;
+  constexpr uint64_t kName = 0x08, kNameRoom = 0x20, kShort = 0x10;  // of a source
+  static uint8_t source[0x80];
+  static const uint32_t kind = 2;
+  const uint64_t manager = s.gpr[RCX], list = At<uint64_t>(manager + kFilms), taken = reinterpret_cast<uint64_t>(source);
+  for (uint64_t node = At<uint64_t>(list); node != list; node = At<uint64_t>(node)) {
+    const uint64_t film = At<uint64_t>(node + kFilm);
+    if (At<uint8_t>(film + kGivenBack)) return void(CallBack(s, kRemove, manager, film));
+    while (At<uint64_t>(film + kSources)) {
+      CallBack(s, kTake, film, taken);
+      if (At<uint64_t>(taken + kNameRoom) >= kShort) CallBack(s, kFree, reinterpret_cast<uint64_t>(&kind), At<uint64_t>(taken + kName));
+    }
+  }
+}
+
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
 void AvsGivesUp(PesState& s) {
   std::fprintf(stderr, "boot: AVS gives up: %s: %s (%#llx, %#llx) at %#llx\n", reinterpret_cast<const char*>(s.gpr[RCX]), reinterpret_cast<const char*>(s.gpr[RDX]),
@@ -1243,6 +1262,7 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x141B37E50, pes_fn_141B37E50, GiveSignal},
     {0x141B37DA0, pes_fn_141B37DA0, AwaitSignal},
     {0x1414A8D60, pes_fn_1414A8D60, FileExists},
+    {0x14149D400, pes_fn_14149D400, FilmsEnd},
     {0x141B38980, pes_fn_141B38980, MakeSemaphore},
     {0x141B389D0, pes_fn_141B389D0, TryTake},
     {0x141B38A10, pes_fn_141B38A10, GiveSemaphore},
