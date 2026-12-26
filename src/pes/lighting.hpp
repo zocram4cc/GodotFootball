@@ -52,7 +52,7 @@ struct LightSettings {
   bool overrideAmbientObscurance = false;
   bool overrideModelIntensity = false;
   // What the boards shine with (pes3DFW_Constant_SRGB_Bill): the hoardings, the advertising ring, the stadium's screens.
-  double modelIntensityBillNormal = 0, modelIntensityAd = 0, modelIntensityTvBox = 0;
+  double modelIntensityBillNormal = 0, modelIntensityBillMovie = 0, modelIntensityAd = 0, modelIntensityTvBox = 0;
   double saoRadius = 0, saoBias = 0, saoIntensity = 0, saoContrast = 0;
 };
 

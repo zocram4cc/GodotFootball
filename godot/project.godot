@@ -75,6 +75,11 @@ pes_board_intensity={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+; The same of the hoardings that show a film.
+pes_film_intensity={
+"type": "float",
+"value": 0.0
+}
 ; The picture before this one, small, for the stadium's screens, set by PesPostEffect.
 pes_screen={
 "type": "sampler2D",

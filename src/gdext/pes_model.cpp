@@ -20,6 +20,7 @@
 #include <unordered_map>
 
 #include "gdext/pes_mesh.hpp"
+#include "gdext/pes_movie.hpp"
 #include "gdext/pes_texture.hpp"
 #include "pes/fmdl.hpp"
 #include "pes/fpk.hpp"
@@ -52,6 +53,8 @@ constexpr const char *GLOW_SHADER = "res://shaders/pes_glow_blend.gdshader", *AD
 constexpr const char* BLIN_DECAL_SHADER = "res://shaders/pes_blin_decal.gdshader";
 constexpr const char* PITCH_PAINT_SHADER = "res://shaders/pes_pitch_paint.gdshader";
 constexpr const char* TEXANIM_SHADER = "res://shaders/pes_texanim.gdshader";
+constexpr const char* FILM_TECHNIQUE = "pes3DFW_Constant_SRGB_Movie";
+constexpr const char* FILM_SHADER = "res://shaders/pes_board_film.gdshader";
 constexpr const char* TEXANIM_TECHNIQUE = "fox3DDF_GGX_TexAnim_NC";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
 constexpr const char* PUDDLE_TECHNIQUE = "pes3DDC_Puddle_GGX";
@@ -101,6 +104,7 @@ const char* SurfaceShader(std::string_view technique, bool two_sided) {
 const char* ShaderFor(const std::string& technique) {
   if (technique == PITCH_TECHNIQUE) return PITCH_SHADER;
   if (technique == BILL_TECHNIQUE) return "res://shaders/pes_bill.gdshader";
+  if (technique == FILM_TECHNIQUE) return FILM_SHADER;
   if (technique.starts_with("pes3DFW_Goalnet_Tess")) return GOAL_NET_SHADER;
   if (technique == "fox3DFW_ConstantSRGB_NDR_Solid" || technique == "fox3DFW_Constant_NDR") return CONSTANT_SHADER;
   if (technique.starts_with("fox3DDC_")) return Contains(technique, "_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER;
@@ -166,7 +170,12 @@ class StaticBuild {
       if (role == BASE_ROLE) mat->set_shader_parameter("alpha_tested", t->hasAlpha);
       if (t->hasAlpha && shaderPath == CONSTANT_SHADER)  // unlit surfaces blend by alpha
         mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_BLEND_SHADER));
+      // Blended, but with a picture nothing shows through: drawn as solid it is the same, and no longer painted over what stands before it and writes
+      // no depth (stadium 14's walls over the strips of advertising on them). It comes after the lit surfaces, as in PES, and wins where it lies in one.
+      if (role == BASE_ROLE && !t->hasAlpha && fm.technique == "fox3DFW_ConstantSRGB_NDR") mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_SHADER));
     }
+    if (mat->get_shader()->get_path() == CONSTANT_SHADER) mat->set_render_priority(1);
+    if (shaderPath == FILM_SHADER) mat->set_render_priority(-1);  // behind every other glass and glow: a film can be the sky
     if (shaderPath == GOAL_NET_SHADER) PaintNet(mat);
     if (fm.technique == "pes3DFW_Constant_Color_NDR") mat->set_shader_parameter("self_colored", true);
     if (shaderPath == GLASS_SHADER) {
@@ -449,6 +458,25 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
   return root;
 }
 
+// The film of a pack of hoardings on every mesh that shows one.
+void PlayFilm(const Ref<PesLibrary>& library, const pes::PlacedModel& model, int weather, bool night, Node3D* placed) {
+  PesBoardFilm* film = nullptr;
+  const TypedArray<Node> meshes = placed->find_children("*", "MeshInstance3D", true, false);
+  for (int i = 0; i < meshes.size(); ++i) {
+    const Ref<ShaderMaterial> mat = Object::cast_to<MeshInstance3D>(meshes[i])->get_mesh()->surface_get_material(0);
+    if (mat.is_null() || mat->get_shader()->get_path() != FILM_SHADER) continue;
+    if (!film) {
+      const std::string set = model.fpk.substr(model.fpk.find_last_of('/') + 1);
+      const std::string path = pes::HoardingFilm(library->vfs(), set.substr(0, set.find('.')), weather, night);
+      if (path.empty()) return;
+      film = memnew(PesBoardFilm);
+      if (film->open(library, ToGd(path)) != OK) return memdelete(film);
+      placed->add_child(film);
+    }
+    film->show_on(mat);
+  }
+}
+
 }  // namespace
 
 void PesModelBuilder::_bind_methods() {
@@ -542,8 +570,9 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
     placed->set_transform(Transform3D(b, Vector3(t.translation.x, t.translation.y, t.translation.z)));
     placed->set_meta("pes_class", ToGd(m.className));
     placed->set_meta("pes_member", ToGd(m.member));
-    if (m.className.ends_with("StadiumModel")) placed->set_meta("pes_stand", Vector2i(int(m.kind), int(m.direction)));  // PesMatch::stand_shown
+    if (m.className.ends_with("StadiumModel") || m.className == "BillModel") placed->set_meta("pes_stand", Vector2i(int(m.kind), int(m.direction)));  // PesMatch::stand_shown
     placed->set_meta("pes_rotation_y", q.get_euler(EULER_ORDER_YXZ).y);
+    if (m.className == "BillModel") PlayFilm(library, m, weather, night, placed);
     root->add_child(placed);
   }
   return root;

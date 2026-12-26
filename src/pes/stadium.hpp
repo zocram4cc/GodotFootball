@@ -55,6 +55,10 @@ std::vector<StadiumInfo> ParseStadiumRecords(std::span<const uint8_t> blob,
 // its records. Returns an empty vector (with *error set) on failure.
 std::vector<StadiumInfo> ReadStadiumList(const PesVfs& vfs, std::string* error);
 
+// The film the hoardings of this pack show ("biz": common/bg/model/bg/bill/biz/biz_df.xml), a VFS path; "" without one. A stadium's makers also use such a
+// hoarding for a sky that moves.
+std::string HoardingFilm(const PesVfs& vfs, const std::string& set, int weather, bool night);
+
 // The match's weather, as PES numbers it (PesLighting reads the same values):
 // fine, rain or snow. A weather-only layer is placed in its weather alone.
 inline constexpr int kWeatherFine = 0;
