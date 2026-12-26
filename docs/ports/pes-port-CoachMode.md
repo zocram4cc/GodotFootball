@@ -316,6 +316,7 @@ out: the one in use. A line that is not taken is named on the error output and c
 | `TEAM auto switch on\|off` | PES's Switch Preset Tactics |
 | `TEAM auto changes 0..3` | off, late, usual, early |
 | `TEAM lineup 1..3` | before a match only: PES's Auto Lineup Select, by ability, no preference, by form |
+| `TEAM simple 1..11` | before a match only: a choice of PES's Simple Settings |
 
 Orders for a side sent behind `match HOME AWAY` go into the teams' own plans before PES loads the match from them, so a `swap` with the bench there costs no change of
 men, and hands on the duties of a man who leaves the eleven as PES's page does (`0x1408EC600`). The match is loaded once a frame has brought no more lines: send all of them at once.
@@ -345,6 +346,18 @@ the two teams' numbers as the match's owner fills it (`0x141FCE150`), and the te
 SEEN: /vt/ against /k/, `--condition-seed 12345`, `2 lineup 1`: the plan and the loaded match have the same men in the same places, the same conditions, captain and takers.
 By Form differs from By Ability for /3/ and /a/ (seed 99); for /k/ every method gives the same men. No picture of PES after a choice exists, only of the page as it opens.
 
+### Simple Settings (26-12-26, C and SEEN)
+
+"Go to Simple Settings" of the support settings opens `matchPlan::EasyTacticsSelect` (`0x1408F9E70`): a list of styles. Their numbers and texts (`0x142619DC8`):
+1 Switch Formation Only, 2 Default, 3 Long Ball, 4 Quick Counter, 5 Possession Game, 6 All-out Defence, 7 All-out Attack, 8 and 9 Out Wide (Offensive, Defensive),
+10 and 11 Down Middle (Offensive, Defensive). Taking one (`0x1408FA730`) puts back the plan as the page found it and calls the Auto Lineup Select's function
+`0x1408FC3C0` with that number: PES makes the style's preset tactics (2: the team's default), then picks the men, captain and takers with its option "No
+Preference" (an exhibition's). `TEAM simple N` is that call. SEEN: the eleven give different formations, sliders and styles for /k/; after `2 simple 7` and
+`2 simple 2` the plan shown and the loaded match have the same formation, sliders, styles, men and captain.
+
+Ours has the row before a match only. PES has it in its pause menu too (picture); what it does with the men on the pitch there is not read, so it is left out.
+No picture of PES's list exists: its title (0x3DE008E) and look are INF, drawn with the film PES's other lists use.
+
 **Saving and loading** (Data Management, seen 26-12-26): Save, Load and Default, PES's `gmPlanSaveData` page with up to ten plans, three in sight; a plan is the team's
 name and its three preset tactics, kept in `user://game_plans.cfg`, not in PES's save. Saved and loaded in a running match. **OPEN:** whether PES's saved plan also
-holds the eleven, captain and takers (its save and load code is not read), and its "Go to Simple Settings" page.
+holds the eleven, captain and takers (its save and load code is not read).
