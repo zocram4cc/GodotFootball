@@ -298,7 +298,8 @@ void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, 
       if (l.image.is_valid()) {
         server->canvas_item_add_set_transform(item, at);
         const int margin = l.coloured ? 0 : kLetterMargin;  // `left` counts the image's clear rim in
-        const double edge = whole(x + (l.left + margin) * size * squeeze, at.columns[0].x, at.columns[2].x) - margin * size * squeeze;
+        const double left = x + (l.left + margin) * size * squeeze;  // a narrowed text keeps its own places: rounding thins its strokes
+        const double edge = (squeeze < 1 ? left : whole(left, at.columns[0].x, at.columns[2].x)) - margin * size * squeeze;
         server->canvas_item_add_texture_rect(
             item, Rect2(real_t(edge), real_t(base - l.top * size), real_t(l.image->get_width() * size * squeeze), real_t(l.image->get_height() * size)),
             l.image->get_rid(), false, l.coloured ? Color(1, 1, 1, ink.a) : ink);
