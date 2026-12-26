@@ -1,15 +1,9 @@
 // pes_match: PES's own match, run by the translated C++, one pes::MatchFrame per logic frame on the standard output.
 //
-<<<<<<< HEAD
-//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | --home TEAM --away TEAM] [--seed N] [--skills FILE]
-//
-// --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --menu: the same for the menus before a match (pes_match_teams.hpp). --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
-// --skills: who has which player skill of ours (src/pes/player_skills/README.md).
-=======
-//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N]
+//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--skills FILE]
 //
 // --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --menu: the same for the menus before a match (pes_match_teams.hpp). --plan: both teams' game plans in place of a match (docs/ports/pes-port-CoachMode.md 9a). --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
->>>>>>> 29c064b3a
+// --skills: who has which player skill of ours (src/pes/player_skills/README.md).
 // PES_ROOT: the game's directory, for the files the match reads while it plays (a goal's scenes). Without it PES waits for them and goes on.
 // STATE_DIR holds the match's memory: native_maps.txt and native_ctx.bin (native_replay.py writes both), mem.bin, and start.txt, whose lines are
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
@@ -74,11 +68,7 @@ constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a 
 constexpr int kNoMatch = 3;  // what --teams and --menu exit with for such a state
 
 constexpr const char* kUsage =
-<<<<<<< HEAD
-    "usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | --home TEAM --away TEAM] [--seed N] [--one-match] [--skills FILE]\n"
-=======
-    "usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--one-match]\n"
->>>>>>> 29c064b3a
+    "usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--one-match] [--skills FILE]\n"
     "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--ball N] [--night 0|1] [--weather 0|1|2] [--season 0|1] [--grass 0|1|2] [--pitch 0|1|2]\n"
     "       [--level N] [--injuries 0|1] [--substitutions N] [--extra-substitutions N] [--home-condition N] [--away-condition N] [--home-kit N] [--away-kit N]";
 
@@ -91,11 +81,8 @@ struct Options {
   std::optional<uint64_t> seed;
   MatchSettings settings;
   bool one_match = false, teams_only = false, for_menus = false;
-<<<<<<< HEAD
-  const char* skills_file = nullptr;
-=======
   bool plans_only = false;          // both teams' pes::MatchCoach on the standard output, in place of a match
->>>>>>> 29c064b3a
+  const char* skills_file = nullptr;
   const char* light_file = nullptr;  // only work out the light of --stadium, for --night, --weather and --season, into this file
 };
 
@@ -112,15 +99,11 @@ Options ParseOptions(int argc, char** argv) {
       (option == "--teams" ? options.teams_only : options.for_menus) = true, plain = std::min(plain, i);
       continue;
     }
-<<<<<<< HEAD
-    if (option == "--stadium-light" || option == "--skills") {
-=======
     if (option == "--plan") {
       options.plans_only = true, plain = std::min(plain, i);
       continue;
     }
-    if (option == "--stadium-light") {
->>>>>>> 29c064b3a
+    if (option == "--stadium-light" || option == "--skills") {
       plain = std::min(plain, i);
       if (++i == argc) break;
       (option == "--skills" ? options.skills_file : options.light_file) = argv[i];
@@ -226,7 +209,6 @@ void SolveLight(const Options& options) {
   if (!vfs.Mount(options.game_root, &error) || !SolveStadiumLight(g_cpu, vfs, wish, options.light_file, &error)) Die(error.c_str());
 }
 
-<<<<<<< HEAD
 pes::player_skills::SkillList ReadSkills(const char* path) {
   if (!path) return {};
   std::ifstream file(path);
@@ -235,7 +217,8 @@ pes::player_skills::SkillList ReadSkills(const char* path) {
   pes::player_skills::SkillList list = pes::player_skills::ReadSkillList(text);
   for (const std::string& problem : list.problems) std::fprintf(stderr, "pes_match: player skills, %s\n", problem.c_str());
   return list;
-=======
+}
+
 // --plan: how the two teams would come into a match.
 void WritePlans(const Options& options) {
   if (!NoMatchStands()) Die("a match stands in this state: its frames hold the plans");
@@ -243,7 +226,6 @@ void WritePlans(const Options& options) {
   static pes::MatchCoach plans[2];
   ReadPlansBeforeTheMatch(plans);
   std::fwrite(plans, sizeof plans, 1, stdout);
->>>>>>> 29c064b3a
 }
 
 // One logic frame after another until the reader goes, each sent to it.
