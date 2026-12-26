@@ -345,4 +345,6 @@ the two teams' numbers as the match's owner fills it (`0x141FCE150`), and the te
 SEEN: /vt/ against /k/, `--condition-seed 12345`, `2 lineup 1`: the plan and the loaded match have the same men in the same places, the same conditions, captain and takers.
 By Form differs from By Ability for /3/ and /a/ (seed 99); for /k/ every method gives the same men. No picture of PES after a choice exists, only of the page as it opens.
 
-**OPEN:** saving and loading a plan (Data Management). PES's "Go to Simple Settings" page.
+**Saving and loading** (Data Management, seen 26-12-26): Save, Load and Default, PES's `gmPlanSaveData` page with up to ten plans, three in sight; a plan is the team's
+name and its three preset tactics, kept in `user://game_plans.cfg`, not in PES's save. Saved and loaded in a running match. **OPEN:** whether PES's saved plan also
+holds the eleven, captain and takers (its save and load code is not read), and its "Go to Simple Settings" page.
