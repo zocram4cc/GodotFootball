@@ -41,6 +41,7 @@ struct FmdlMesh {
   std::vector<Vec3> pos, nrm;
   std::vector<Vec4> tan;
   std::vector<Vec2> uv0, uv1;  // uv1: uniform wrinkle/weave space
+  std::vector<Vec2> uv2;       // the third set: the puddle decal's mask
   std::vector<std::array<uint16_t, 4>> joints;  // indices into boneGroup
   std::vector<Vec4> weights;
   std::vector<uint32_t> indices;  // LOD 0 only

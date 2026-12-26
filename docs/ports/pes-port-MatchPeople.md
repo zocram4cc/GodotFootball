@@ -72,3 +72,16 @@ lower.
 
 **Cost.** GPU at 1920x1080, the kick-off view, 300 frames: 16.1 ms with the banners, 16.9 ms without, so under what this run can see
 (8 walls). The atlases are composed once, at the start of the match.
+
+## 5. Found while comparing frames (C)
+
+- **The puddles' mask** is read by the mesh's third texture space (`TEXCOORD2` of `pes3ddf_puddle_ggx_decal`), which spans the pitch
+  once; we read it by the first, which tiles the ripple maps, so the water lay as specks. Now the puddles beside the pitch lie where
+  PES's do (stadium 54, rain by day, capture `54dr_w1`): the mean grey of three puddles, scaled by the dry pad's to the same
+  exposure, is within 7 % of PES's. The mirror itself is still Godot's sky, not PES's probe (`pes_puddle.gdshader`, deviation 1).
+- **The stadium's models go by hour and weather:** `stNNN_{d,n}{f,r}.fpk`. We always took `_df`, so a night had the day's glass and
+  a rainy day none of the wet ones. Snow has no pack of its own and takes fine's.
+- **OPEN: the dugouts' and the tunnel's glass** is paler and less blue than PES's: PES mirrors its reflection probe in it
+  (`pes3dfw_glass3`, times `GlassReflectionMask` and `ReflectionIntensity`), ours Godot's sky.
+- **OPEN: the staff clips' phases.** PES's start of each man's clip is not read (`StadiumAnimeBody`, 0x142A66B38, is where to start).
+

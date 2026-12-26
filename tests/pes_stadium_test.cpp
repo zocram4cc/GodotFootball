@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "pes/fmdl.hpp"
 #include "pes/fpk.hpp"
 #include "pes/stadium.hpp"
 #include "pes/vfs.hpp"
@@ -236,4 +237,32 @@ TEST(StadiumInstall, EveryTeamResolvesItsStoredStadium) {
   }
   if (!fallbackExercised)
     GTEST_SKIP() << "no team in this install stores 0 or an id without a pack, so the fallback is not exercised";
+}
+
+// PES's puddle decal reads its water mask by the mesh's third texture space, which spans the whole decal once; the first one
+// tiles the ripple maps over it.
+TEST(StadiumInstall, ThePuddleMaskCoordinatesSpanTheDecalOnce) {
+  const pes::PesVfs* vfs = Vfs();
+  if (!vfs) GTEST_SKIP() << "PES21_ROOT not set or mount failed";
+  std::string err;
+  const auto pack = vfs->Read("Asset/model/bg/st054/#Win/st054.fpk", &err);
+  ASSERT_TRUE(pack.has_value()) << err;
+  const auto fpk = pes::FpkArchive::Parse(*pack, &err);
+  ASSERT_TRUE(fpk.has_value()) << err;
+  for (const auto& e : fpk->entries) {
+    if (!e.path.ends_with("center1_rain.fmdl")) continue;
+    const auto model = pes::ParseFmdl(std::span(*pack).subspan(e.offset, e.size), &err);
+    ASSERT_TRUE(model.has_value()) << err;
+    for (const auto& mesh : model->meshes) {
+      ASSERT_EQ(mesh.uv2.size(), mesh.pos.size());
+      for (const auto& uv : mesh.uv2) {
+        EXPECT_GE(uv.x, 0.0f);
+        EXPECT_LE(uv.x, 1.0f);
+        EXPECT_GE(uv.y, 0.0f);
+        EXPECT_LE(uv.y, 1.0f);
+      }
+    }
+    return;
+  }
+  FAIL() << "no puddle decal in stadium 54's pack";
 }

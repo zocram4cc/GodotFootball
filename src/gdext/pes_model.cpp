@@ -48,6 +48,7 @@ constexpr const char* BLIN_DECAL_SHADER = "res://shaders/pes_blin_decal.gdshader
 constexpr const char* TEXANIM_SHADER = "res://shaders/pes_texanim.gdshader";
 constexpr const char* TEXANIM_TECHNIQUE = "fox3DDF_GGX_TexAnim_NC";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
+constexpr const char* PUDDLE_TECHNIQUE = "pes3DDC_Puddle_GGX";
 constexpr const char* PRESET_PARAM = "MatParamIndex_0";
 constexpr int NO_FACE = 0;  // static models have no face folder to fall back on
 
@@ -352,6 +353,13 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
       }
       if (!bones.is_empty() && mesh.weights.size() == mesh.pos.size() && mesh.joints.size() == mesh.pos.size())
         AddSkin(*m, mesh, bones, &arrays);
+      // PES's puddle decal reads its mask by the third texture space (pes3ddf_puddle_ggx_decal's TEXCOORD2).
+      if (mesh.materialIndex >= 0 && mesh.materialIndex < int(m->materials.size()) && mesh.uv2.size() == mesh.pos.size() &&
+          m->materials[mesh.materialIndex].technique == PUDDLE_TECHNIQUE) {
+        PackedVector2Array third;
+        for (const pes::Vec2& v : mesh.uv2) third.push_back(Vector2(v.x, v.y));
+        arrays[Mesh::ARRAY_TEX_UV2] = third;
+      }
       if (takes_light) {
         PackedVector2Array at;
         for (size_t i = first; i < lit; ++i) at.push_back(Vector2((*places->second)[i].x, (*places->second)[i].y));
