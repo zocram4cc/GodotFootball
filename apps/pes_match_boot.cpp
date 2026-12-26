@@ -15,6 +15,7 @@
 #include <cstring>
 #include <ctime>
 #include <iterator>
+#include <fstream>
 #include <map>
 #include <string>
 #include <string_view>
@@ -135,6 +136,12 @@ bool LayerHolds(uint64_t va);
 [[gnu::weak]] void pes_fn_143D34860(PesState&);
 [[gnu::weak]] void pes_fn_14013B3D0(PesState&);
 [[gnu::weak]] void pes_fn_143D36980(PesState&);
+[[gnu::weak]] void pes_fn_1400DBE20(PesState&);
+[[gnu::weak]] void pes_fn_143D1BDB0(PesState&);
+[[gnu::weak]] void pes_fn_1400E67A0(PesState&);
+[[gnu::weak]] void pes_fn_143D1E3D0(PesState&);
+[[gnu::weak]] void pes_fn_1400E9F90(PesState&);
+[[gnu::weak]] void pes_fn_143D23970(PesState&);
 #define EFFECT(maker, scrambled, methods, bytes) [[gnu::weak]] void pes_fn_##maker(PesState&), pes_fn_##scrambled(PesState&);
 #include "pes_match_boot_effects.def"
 #undef EFFECT
@@ -367,6 +374,10 @@ void IsOwnLog(PesState& s) {
   constexpr uint64_t kOwnLog = 0x14372DDE8;
   s.gpr[RAX] = s.gpr[RCX] == kOwnLog;
 }
+
+// A part's own variables, empty.
+template <uint64_t kVariables, size_t kBytes>
+void StartEmpty(PesState&) { std::memset(reinterpret_cast<void*>(kVariables), 0, kBytes); }
 
 // AVS's last words before it stops the program for good: the part's name and the message, unfilled, with its first two values.
 void AvsGivesUp(PesState& s) {
@@ -721,6 +732,12 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x14016C000, pes_fn_14016C000, TicksNow},
     {0x14012BF70, pes_fn_14012BF70, AvsGivesUp},
     {0x14013AEC0, pes_fn_14013AEC0, MakeAvsLock},
+    {0x1400DBE20, pes_fn_1400DBE20, StartEmpty<0x14372D8B8, 0x18>},  // the menu films' loader; its lists grow by themselves. 0x1400DB2F7 ends it so too
+    {0x143D1BDB0, pes_fn_143D1BDB0, StartEmpty<0x14372D8B8, 0x18>},
+    {0x1400E67A0, pes_fn_1400E67A0, StartEmpty<0x14372D8E0, 0x20>},  // their sounds; 0x1400E6937 ends them so too
+    {0x143D1E3D0, pes_fn_143D1E3D0, StartEmpty<0x14372D8E0, 0x20>},
+    {0x1400E9F90, pes_fn_1400E9F90, Nothing},  // OPEN: sound as well; no variable of its own found, nor a trace in a finished start
+    {0x143D23970, pes_fn_143D23970, Nothing},
     {0x14013B3D0, pes_fn_14013B3D0, IsOwnLog},
     {0x143D36980, pes_fn_143D36980, IsOwnLog},
     {0x140139170, pes_fn_140139170, Nothing},  // writes what AVS said so far into its new log
@@ -793,5 +810,9 @@ void BootPes() {
   for (uint64_t i = 0; i < kStepCount; ++i) {
     const uint64_t step = kSteps + i * kStepBytes;
     if (const uint64_t va = At<uint64_t>(step + kStepInit)) RunPiece("step", i, reinterpret_cast<const char*>(At<uint64_t>(step + kStepName)), va);
+  }
+  if (const char* path = std::getenv("PES_BOOT_VARIABLES")) {  // the program's own variables as this start leaves them, to compare with a finished one
+    constexpr uint64_t kVariables = 0x14339B000, kVariableBytes = 0x72A000;
+    std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(kVariables), kVariableBytes);
   }
 }
