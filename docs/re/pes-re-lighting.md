@@ -342,7 +342,7 @@ Not readable: the current exposure value. Adaptation runs on the GPU (`Tonemap_L
    - Exact: a custom sky shader with Bruneton tables generated offline from the TppAtmosphere coefficients, plus `.atsh` SH9 for ambient.
    - `ambient_light_source = SKY`; `ReflectionProbe`s per fox2 probe (Part B §5–7).
 5. **Fog.**
-   - Approximate: `fog_mode` exponential with height; density = `globalFogDensity`/1000 per m; `fog_height_density` = `globalFogHeightScale`/1000; colour = `globalFogColor`; aerial perspective on.
+   - Approximate (26-12-26: without aerial perspective, which added 1.4 % of the sky's light to the grass at 70 m where PES's formula adds nothing): `fog_mode` exponential with height; density = `globalFogDensity`/1000 per m; `fog_height_density` = `globalFogHeightScale`/1000; colour = `globalFogColor`; aerial perspective off, sky not affected.
    - Exact: a compositor pass running the Part B integrals.
 6. **Exposure.** Fox pre-exposes the scene by 2^EV, with EV clamped to [min, max]; key 0.18; compensation (Part C §1).
    - With physical light units: `CameraAttributesPractical.auto_exposure_enabled`, scale = 0.18·2^comp, min/max sensitivity from the EV clamps.

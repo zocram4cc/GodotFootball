@@ -138,3 +138,31 @@ frame shows; GF had put them on the nearest joint.
    the sky black wherever the stadium brings no sky of its own, because GF does not draw PES's sky dome. Next: draw `sky_dome.fmdl`, then correct it.
 4. **Ad boards** are not drawn; see stadium 21 above.
 5. The stripes; the black wedge beside the goal line.
+
+## Against PES's own memory (26-12-26)
+
+Ten captures of PES 2021 (stadiums 29 and 54, day and night, dry and wet, the walk-in and play), each a picture and the memory of the same second. The state of the
+exposure is `*(*(0x1437C9238) + 0xA0)`: +0x4C4 EV, +0x4C8 least, +0x4CC most, +0x4D0 compensation, +0x410 the metered mean. A picture's light before exposure is its
+linear colour x 2^-EV, and that is what is compared here.
+
+- **Lamps.** A spot's lumens are spread over its cone: / pi / (2 pi ((1 - cos penumbra) + (cos penumbra - cos umbra) / (1 + exponent))). 227 of 227 lamps in dry
+  weather and the twenty pitch lamps in rain have PES's strength to its last digit; before, they were 16 to 72 % too strong.
+- **The sky's light** on the stands and through the probes is the SH row x `daySkyAmbientScale`. `skyLightLuminanceScale` goes to the exposure meter only
+  (0x141683A70 -> +0x4A8 -> 0x141805840); it had made stadium 54, and 29 in rain by day, 2.5 times too dark in the shade.
+- **Two exposures.** Scenes have the `demo...` limits and compensation, play the `game...` ones; the walk-in's and play's in memory are those of the file.
+- **Haze.** PES's height fog takes 1.4 % at 70 m and adds next to nothing. Godot's aerial perspective had put 1.4 % of the sky's light there.
+- **The sun's shadow** reaches everywhere: PES takes the darker of its cascades and of a map of the whole stadium made once (`SSLighting_Sun_PrecomputeShadow`, t4).
+  Here the fourth split covers the stadium.
+- The sun's colour was right: the same three numbers at 132 places of PES's memory.
+
+| in play | EV PES | EV ours | grass, green, PES | ours |
+|---|---|---|---|---|
+| 54 dry night | -9.06 | -9.03 | 113 | 102 |
+| 54 wet night | -8.14 | -8.23 | 59 | 55 |
+| 29 wet day | -9.91 | -9.80 | 184 | 171 |
+| 54 wet day | -10.14 | -10.69 | 193 | 272 |
+| 29 dry night | -8.67 | -9.24 | 56 | 77 |
+| 29 wet night | -8.00 | -7.73 | 62 | 47 |
+
+OPEN: the last three. Lamps, sun and the table's row are PES's there; the cloudy half of the sky table is the same as the clear one in all 116 files, so it is not the clouds.
+Left to look at: what the solver gives the pitch's probes (openness, second bounce) and how the wet turf reflects.

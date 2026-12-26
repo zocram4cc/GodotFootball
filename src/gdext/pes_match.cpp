@@ -72,6 +72,9 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("man_name", "index"), &PesMatch::man_name);
   ClassDB::bind_method(D_METHOD("man_look", "index"), &PesMatch::man_look);
   ClassDB::bind_method(D_METHOD("official_kit"), &PesMatch::official_kit);
+  ClassDB::bind_method(D_METHOD("banner_teams"), &PesMatch::banner_teams);
+  ClassDB::bind_method(D_METHOD("banner_slogans"), &PesMatch::banner_slogans);
+  ClassDB::bind_method(D_METHOD("banner_colours"), &PesMatch::banner_colours);
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
   ClassDB::bind_method(D_METHOD("ball_rotation", "alpha"), &PesMatch::ball_rotation);
   ClassDB::bind_method(D_METHOD("take_opened_cuts"), &PesMatch::take_opened_cuts);
@@ -89,6 +92,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("kept_picture"), &PesMatch::kept_picture);
   ClassDB::bind_method(D_METHOD("scene_objects", "alpha"), &PesMatch::scene_objects);
   ClassDB::bind_method(D_METHOD("stadium_shown"), &PesMatch::stadium_shown);
+  ClassDB::bind_method(D_METHOD("play_camera"), &PesMatch::play_camera);
   ClassDB::bind_method(D_METHOD("scene_hidden"), &PesMatch::scene_hidden);
 }
 
@@ -375,6 +379,12 @@ int PesMatch::man_id(int index) const { return Known(index) ? int(now_.men[index
 int PesMatch::man_kit(int index) const { return IsPlayer(index) ? int(now_.people.kit[UniformSlot(index)] & kKitIndexMask) : 0; }
 bool PesMatch::man_keeper(int index) const { return IsPlayer(index) && now_.people.kit[UniformSlot(index)] & kKitKeeperBit; }
 int PesMatch::man_number(int index) const { return IsPlayer(index) ? int(now_.people.number[index]) : 0; }
+PackedColorArray PesMatch::banner_colours() const {
+  PackedColorArray colours;
+  for (const auto& side : now_.people.banner_colour)
+    for (const auto& c : side) colours.push_back(Color(c[0] / 255.0f, c[1] / 255.0f, c[2] / 255.0f));
+  return colours;
+}
 String PesMatch::man_name(int index) const { return IsPlayer(index) ? String::utf8(now_.people.name[index]) : String(); }
 PackedByteArray PesMatch::man_look(int index) const {
   PackedByteArray look;

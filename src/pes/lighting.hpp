@@ -18,7 +18,13 @@ namespace pes {
 // §0-8): the TimeOfDay spans with their settings, the sun inputs, the cloud
 // dome, the floodlights, the reflection probes, the shadow and plugin
 // settings. Carries only the groups the lighting uses; the colour-grading,
-// demo-exposure, model-intensity and alpha-reflection groups stay in the file for the post chain.
+// model-intensity and alpha-reflection groups stay in the file for the post chain.
+
+// How the eye settles on a picture's brightness; in powers of two but for the key.
+struct ExposureSettings {
+  double compensation = 0, min = -14, max = -7;
+  double key = 0.18, maxLuminance = 32, initial = -14;
+};
 
 // One lighting group of a TimeOfDaySettings entity (report §2.4): a span's
 // settings replace the global entity's group only where the group's
@@ -31,9 +37,8 @@ struct LightSettings {
   int sunLightMode = SUN_ALL;
   bool overrideAtmosphere = false;
   double sunLux = 150000, moonLux = 1, skyLightSunScale = 1, enlightenOutputScale = 1;
-  bool overrideGameExposure = false;
-  double gameExposureCompensation = 0, gameMinExposure = -14, gameMaxExposure = -7;
-  double gameKeyValue = 0.18, gameMaxLuminanceValue = 32, gameInitialExposureValue = -14;
+  bool overrideGameExposure = false, overrideDemoExposure = false;
+  ExposureSettings gameExposure, demoExposure;  // in play; in scenes
   bool overrideGlobalFog = false;
   bool globalFogEnabled = true;
   Vec4 globalFogColor = {1, 1, 1, 1};
@@ -46,7 +51,8 @@ struct LightSettings {
   double objFogRgbAmpFuncScale = 1000;
   bool overrideAmbientObscurance = false;
   bool overrideModelIntensity = false;
-  double modelIntensityBillNormal = 0;  // the hoardings' own light (pes3DFW_Constant_SRGB_Bill)
+  // What the boards shine with (pes3DFW_Constant_SRGB_Bill): the hoardings, the advertising ring, the stadium's screens.
+  double modelIntensityBillNormal = 0, modelIntensityAd = 0, modelIntensityTvBox = 0;
   double saoRadius = 0, saoBias = 0, saoIntensity = 0, saoContrast = 0;
 };
 
@@ -194,7 +200,8 @@ Vec3 KeyLightToDirection(const Atmosphere& atmo, int hour, int minute);
 // Sun below-horizon fade × 1 (report Part B §10): I_sun = sunLux * fadeSun.
 double SunHorizonFade(const Vec3& lightDir);
 
-// What a lamp sends along its axis (0x14168DA20): colour * temperature against 6500 K at the same luminance * lumens / pi; a point's over 4 pi^2 (0x14168DC70).
+// What a lamp sends along its axis (0x14168DA20): colour * temperature against 6500 K at the same luminance * lumens / pi / the solid angle it fills, a point's 4 pi
+// (0x14168DC70), a spot's its cone weighted by its falloff: PES's own numbers for 227 lamps of stadiums 29 and 54.
 Vec3 LampLight(const RigLight& lamp);
 // PES's cone, ((cos a - cos of the umbra's half) / (cos of the penumbra's half - the same))^attenuationExponent, as the renderer's:
 // 1 - ((1 - cos a) / (1 - cos halfAngle))^exponent. Equal where PES's is 3/4 and 1/4.
