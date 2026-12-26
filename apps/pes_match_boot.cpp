@@ -411,6 +411,23 @@ void StartThread(PesState& s) {
   s.gpr[RAX] = 0;
 }
 
+// Two controllers are plugged in, one for each coach, and nobody touches them: without them PES stops a running match, asks for the sides again and takes
+// the coaches off. The packet's number never changes, as with a pad at rest.
+constexpr uint32_t kControllers = 2, kNotConnected = 1167;  // ERROR_DEVICE_NOT_CONNECTED
+void ControllerState(PesState& s) {  // XInputGetState(which, state)
+  constexpr size_t kStateBytes = 0x10;
+  const bool there = uint32_t(s.gpr[RCX]) < kControllers;
+  if (there) std::memset(reinterpret_cast<void*>(s.gpr[RDX]), 0, kStateBytes);
+  s.gpr[RAX] = there ? 0 : kNotConnected;
+}
+void ControllerAbilities(PesState& s) {  // XInputGetCapabilities(which, flags, abilities): an Xbox 360 pad's
+  constexpr uint8_t kPad360[0x14] = {1, 1, 0, 0, 0xFF, 0xF3, 0xFF, 0xFF, 0xC0, 0xFF, 0xC0, 0xFF, 0xC0, 0xFF, 0xC0, 0xFF, 0xFF, 0, 0xFF, 0};
+  const bool there = uint32_t(s.gpr[RCX]) < kControllers;
+  if (there) std::memcpy(reinterpret_cast<void*>(s.gpr[R8]), kPad360, sizeof kPad360);
+  s.gpr[RAX] = there ? 0 : kNotConnected;
+}
+void ControllerShakes(PesState& s) { s.gpr[RAX] = uint32_t(s.gpr[RCX]) < kControllers ? 0 : kNotConnected; }  // XInputSetState
+
 // The C library's plain functions on texts and numbers, for the parts of PES that run in the emulator (the layer has its own of most).
 constexpr uint32_t kTooSmall = 34;  // ERANGE
 template <class Letter>
@@ -467,6 +484,7 @@ void Random(PesState& s) {
 void CounterNow(PesState& s);
 void CounterRate(PesState& s);
 constexpr struct { std::string_view name; void (*model)(PesState&); } kModels[] = {
+    {"xinput1_3.dll!#2", ControllerState}, {"xinput1_3.dll!#3", ControllerShakes}, {"xinput1_3.dll!#4", ControllerAbilities},
     {"ole32.dll!CoCreateInstance", NoSuchClass}, {"kernel32.dll!QueryPerformanceCounter", CounterNow}, {"kernel32.dll!QueryPerformanceFrequency", CounterRate},
     {"dinput8.dll!DirectInput8Create", NoInputDevices}, {"user32.dll!RegisterDeviceNotificationW", SomeHandle}, {"user32.dll!SetWindowsHookExW", SomeHandle},
     {"iphlpapi.dll!GetAdaptersAddresses", OneEmptyAdapter}, {"kernel32.dll!GetTimeZoneInformation", UniversalTime},
@@ -1732,6 +1750,12 @@ static void UseMenus() {
     }
 }
 
+// One round of the thread "cobra::hid::updator" (0x141B5C880), which looks for pads and reads them every 10 ms: here once a frame.
+static void LookForPads() {
+  constexpr uint64_t kDevices = 0x1437F0AF8, kRound = 0x141B5DB50;
+  if (const uint64_t devices = At<uint64_t>(kDevices)) CallPes(kRound, {devices});
+}
+
 // The menus' way is in PES's scripts (common/script/flow). The title pages stay out: they ask Steam and play films, and there is neither here. The step
 // before them goes on to the one behind them, which loads the user's SYSTEM.
 static void ChangeWay() { g_files.Change("common/script/flow/PreStartup.json", "Intro/MenuPreTitle", "Intro/ProcSystemDataLoad"); }
@@ -1771,6 +1795,7 @@ void BootPes() {
   for (uint64_t frame = 0; frame < (frames ? std::strtoull(frames, nullptr, 10) : 0); ++frame) {
     TellWhatStops();
     ++g_frame_number;  // PES's clock (0x141B34A30)
+    LookForPads();
     ReadFiles();
     const bool in_match = At<uint64_t>(kMatchOwner) && !NoMatchStands();  // or on the way into one: then what the match program does around each of its frames is due here too
     if (in_match) SetPopupFrame(g_frame_number), SetSoundFrame(g_frame_number), SetCamera(), AnswerLightPackages();
