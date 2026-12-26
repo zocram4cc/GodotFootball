@@ -163,10 +163,10 @@ void PesHud::advance(int frames) {
     for (auto& [name, screen] : screens_) screen->player->Advance();
 }
 void PesHud::set_text(const String& movie, const String& clip, const String& text, int align, double scale, int font, const String& in, const Color& colour) {
-  if (Screen* s = Find(movie)) s->texts[KeyOf(in, clip)] = {text, align, scale, font, colour};
+  if (Screen* s = Find(movie)) (in.contains("/") ? s->deep_texts : s->texts)[KeyOf(in, clip)] = {text, align, scale, font, colour};
 }
 void PesHud::clear_fields(const String& movie) {
-  if (Screen* s = Find(movie)) s->texts.clear(), s->pictures.clear();
+  if (Screen* s = Find(movie)) s->texts.clear(), s->deep_texts.clear(), s->pictures.clear();
 }
 void PesHud::set_image(const String& movie, const String& clip, const String& image) { if (Screen* s = Find(movie)) s->images[FromGd(clip)] = FromGd(image); }
 Error PesHud::set_picture(const String& movie, const String& clip, const String& path, const String& in) {

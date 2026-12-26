@@ -69,6 +69,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("over"), &PesMatch::over);
   ClassDB::bind_method(D_METHOD("at_break"), &PesMatch::at_break);
   ClassDB::bind_method(D_METHOD("report"), &PesMatch::report);
+  ClassDB::bind_method(D_METHOD("records"), &PesMatch::records);
   ClassDB::bind_method(D_METHOD("man_name", "index"), &PesMatch::man_name);
   ClassDB::bind_method(D_METHOD("man_look", "index"), &PesMatch::man_look);
   ClassDB::bind_method(D_METHOD("official_kit"), &PesMatch::official_kit);
@@ -219,36 +220,6 @@ void PesMatch::order(const String& text) {
     UtilityFunctions::push_warning("PesMatch: the order was not taken: ", text);
 }
 
-Dictionary PesMatch::report() const {
-  const pes::MatchReport& r = now_.report;
-  Array counts, events;
-  for (const auto& side : r.count) {
-    PackedInt32Array row;
-    for (const uint16_t n : side) row.append(n);
-    counts.append(row);
-  }
-  for (int i = 0; i < std::min<int>(r.events, pes::kMatchEvents); ++i) {
-    const pes::MatchEvent& e = r.event[i];
-    Dictionary event;
-    event["kind"] = int(e.kind);
-    event["side"] = e.side;
-    event["period"] = e.period;
-    event["minute"] = e.minute;
-    event["added"] = e.added;
-    event["own_goal"] = e.own_goal != 0;
-    event["red"] = e.red != 0;
-    event["name"] = String::utf8(pes::afp::Plain(e.name).c_str());
-    event["other"] = String::utf8(pes::afp::Plain(e.other).c_str());
-    events.append(event);
-  }
-  Dictionary out;
-  out["possession"] = Vector2i(r.possession[0], r.possession[1]);
-  out["counts"] = counts;
-  out["shoot_out"] = r.shoot_out ? Array::make(r.shoot_out_goals[0], r.shoot_out_goals[1]) : Array();
-  out["events"] = events;
-  return out;
-}
-
 namespace {
 
 template <class T>
@@ -346,6 +317,7 @@ Array PlansOf(const pes::MatchCoach (&of)[2]) {
     side["auto_preset"] = c.auto_preset != 0;
     side["auto_trap"] = c.auto_trap != 0;
     side["auto_switch"] = c.pad_preset != 0;
+    side["lineup"] = c.lineup;
     side["place_of"] = Bytes(c.place_of);
     Array standard;
     for (const pes::CoachFormation& f : c.standard) standard.append(FormationOf(f));
@@ -356,6 +328,73 @@ Array PlansOf(const pes::MatchCoach (&of)[2]) {
 }
 
 }  // namespace
+
+Array PesMatch::records() const {
+  Array out;
+  for (int side = 0; side < 2; ++side) {
+    Array men;
+    for (int i = 0; i < std::min<int>(now_.report.men[side], pes::kRecordMen); ++i) {
+      const pes::ManRecord& r = now_.report.man[side][i];
+      PackedInt32Array value, of;
+      for (int row = 0; row < pes::kRecordRows; ++row) value.append(r.value[row]), of.append(r.of[row]);
+      Dictionary man;
+      man["name"] = String::utf8(r.name);  // with the colour a team gave it
+      man["shirt"] = r.shirt;
+      man["position"] = r.position;
+      man["man_of_the_match"] = r.man_of_the_match != 0;
+      man["keeper"] = r.keeper != 0;
+      man["minutes"] = r.minutes;
+      man["value"] = value;
+      man["of"] = of;
+      man["rating"] = r.rating;
+      man["dribbled_m"] = r.dribbled_m;
+      man["speed_kmh"] = r.speed_kmh;
+      man["area"] = Bytes(r.area);
+      men.append(man);
+    }
+    out.append(men);
+  }
+  return out;
+}
+
+Dictionary PesMatch::report() const {
+  const pes::MatchReport& r = now_.report;
+  Array counts, events;
+  for (const auto& side : r.count) {
+    PackedInt32Array row;
+    for (const uint16_t n : side) row.append(n);
+    counts.append(row);
+  }
+  for (int i = 0; i < std::min<int>(r.events, pes::kMatchEvents); ++i) {
+    const pes::MatchEvent& e = r.event[i];
+    Dictionary event;
+    event["kind"] = int(e.kind);
+    event["side"] = e.side;
+    event["period"] = e.period;
+    event["minute"] = e.minute;
+    event["added"] = e.added;
+    event["own_goal"] = e.own_goal != 0;
+    event["red"] = e.red != 0;
+    event["name"] = String::utf8(pes::afp::Plain(e.name).c_str());
+    event["other"] = String::utf8(pes::afp::Plain(e.other).c_str());
+    events.append(event);
+  }
+  Dictionary out;
+  out["possession"] = Vector2i(r.possession[0], r.possession[1]);
+  out["counts"] = counts;
+  out["shoot_out"] = r.shoot_out ? Array::make(r.shoot_out_goals[0], r.shoot_out_goals[1]) : Array();
+  out["events"] = events;
+  Array attack, won;
+  for (int side = 0; side < 2; ++side) {
+    attack.append(Bytes(r.attack[side]));
+    PackedVector2Array places;
+    for (int i = 0; i < std::min<int>(r.wins[side], pes::kWins); ++i) places.append(Vector2(r.won[side][i].along, r.won[side][i].across));
+    won.append(places);
+  }
+  out["attack"] = attack;
+  out["won"] = won;
+  return out;
+}
 
 Array PesMatch::coach() const { return PlansOf(now_.coach); }
 
