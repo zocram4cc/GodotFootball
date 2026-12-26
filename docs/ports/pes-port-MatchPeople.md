@@ -40,3 +40,102 @@ whose stored name has 2 bytes has an empty one live (OPEN).
    Whistle, cards, notes and pen wait for the same events.
 3. The captain's armband (unit `+0xD4`) and the accessory slots (inner top, high neck, tape).
 4. In the capture the hand of the drawn body is up to 7 cm from the animation's joint. Not explained.
+
+## 4. The fans' banners (C unless said)
+
+`src/pes/banner.cpp`, `PesStaff::add_banners`. Compared with PES's frame of the same moment (capture `54nf_play`): every banner along
+the far side hangs where PES's does with the same words, colours and crests. Ours are a little paler than PES's, as is the whole
+upper wall behind them (the stadium's picture, not the banners').
+
+**What hangs.** `stNNN/cheer/#Win/cheer_stNNN_h_a1.fpk`, one `StadiumModel` a side and tier, is what PES had loaded in every capture
+read (its path stands in the match's stadium descriptor). `_h_a2` is the same walls with the left half taken by the away team; what
+picks it is OPEN. The meshes' materials `banner_shader` and `banner_shader2` name placeholder pictures (`banner_dumy_bsm`,
+`banner2_dumy_bsm`); PES puts its composed atlas in their place.
+
+**Composed by** 0x1419E95A0, one object a picture (ctor 0x1419E8E00, parameters from the stadium's set-up message, 0x1419AF7C0):
+pictures of `common/cheer/sourceimages/` drawn by their alpha into a canvas cleared to white, home into the upper half, away into the
+lower.
+
+- **Colours:** the two of the team record (`+0x444`, r g b twice), each channel `round(c * 0.7451) + 40` (0x1419C1140). Read in the live
+  banner object's team block and in the records of both teams.
+- **Lettering:** by the luma of the first colour (0.2125, 0.7154, 0.0721): from 0.5 up the dark set `b` and grey 40, below it the light
+  set `w` and grey 215.
+- **`banner` (1024x1024, slots B1 B2 A1-3 C1-3):** `banner_pattern_01` in the first colour, `_02` in the second, `_03` in the grey,
+  then `b_txt_xNN` and `b_txt_{b|w}NN` as they are, then the crest (`common/render/symbol/flag/e_<team>_r.png`) five times: 128 px at
+  (898, 0), (578, 128), (258, 384), (898, 384) and 108 px at (76, 384) of the team's half.
+- **`banner2` (512x1024, slots 1-4):** the half filled with the first colour, then `b2_txt_{b|w}NN_part0K` in four 512x128 rows. PES takes
+  1024x256 texels of each whatever its size (0x1419EAFEC), so this install's 256x64 words stand 4x4 times in a slot, as in its frame.
+- **NN** is per team, 3 for both in every capture read. INF: read from the match's environment `+0x4C` and `+0x50`, the writer of the
+  message's two numbers is not traced. A match whose banners show another set would settle it.
+- **OPEN:** a team with four names of its own (edit data) gets them lettered from `name0K` instead of the `b2` words (0x1419E95A0, the
+  glyph table at 0x142A97C40); no team of this install has any. Flag-shaped crests (type 1 and 2) are cut differently by PES.
+
+**Cost.** GPU at 1920x1080, the kick-off view, 300 frames: 16.1 ms with the banners, 16.9 ms without, so under what this run can see
+(8 walls). The atlases are composed once, at the start of the match.
+
+## 5. Found while comparing frames (C)
+
+- **The puddles' mask** is read by the mesh's third texture space (`TEXCOORD2` of `pes3ddf_puddle_ggx_decal`), which spans the pitch
+  once; we read it by the first, which tiles the ripple maps, so the water lay as specks. Now the puddles beside the pitch lie where
+  PES's do (stadium 54, rain by day, capture `54dr_w1`): the mean grey of three puddles, scaled by the dry pad's to the same
+  exposure, is within 7 % of PES's. What it mirrors: section 8.
+- **The stadium's models go by hour and weather:** `stNNN_{d,n}{f,r}.fpk`. We always took `_df`, so a night had the day's glass and
+  a rainy day none of the wet ones. Snow has no pack of its own and takes fine's.
+
+## 6. The clips' phases of the people round the pitch (C unless said)
+
+Read in the captures from the bone matrices of the drawn men: `StadiumAnimeImpl` (vtable 0x142A8EEB0), its models at `+0x30`
+(count `+0x28`), a model's 17 matrices at `+0xE0`; one `cobra::And::GenAnimControl` for each `StadiumAnime`.
+
+- All men of one `StadiumAnime` have the same pose, to the bit of the printout, in every group of stadium 54 (10, 17, 18, 19, 4 men).
+- One clock for all animes, from frame 0 of every clip: in play (`54nf_play`, `54nr_play`) the walkers, standing stewards, coaches
+  and cameramen fit their clips at frames 4189 and 4409 modulo each clip's length (hips within 8 mm; the bones' turns between
+  the two captures within 0.1 to 4 degrees), and at the start of a walk-in every clip stands at the same frame (120, 97).
+- So `PesStaff` plays one pose per clip, from the match's start. We spread the men over the clip before: invented.
+- RE-APPROX: 30 clip frames a second; PES's rate is not read.
+- OPEN: an anime with two clips (the seated ball boys, the crane). Neither clip alone nor the two one after the other fits the ball
+  boys' two captures (8 to 40 degrees); ours plays the first.
+
+## 7. The painted centre circle of stadium 29 (solved 26-12-26)
+
+PES's paint was nearly white light brighter than ours, wet and dry. The cause is in the paint's G-buffer, not its colour:
+
+- `fox3ddf_blin_decal` writes metal 1 (`o2.z`), by the colour's alpha. The decal pass's blend state (in a captured match's
+  memory: write masks RGB, RG, RGB) keeps the grass's shading model, translucency and sheen weight.
+- `SSLighting_Sun` reads F0 = 0.04 + 0.96 metal for shading model 3 too. On paint at alpha 0.5 that is 0.52, thirteen times
+  the grass's: a white sheen of the lamps, the sun and the sky.
+- The albedo is mixed as the G-buffer holds it, encoded; mixed in linear light it comes out a quarter brighter.
+
+Ported: `godot/shaders/pes_pitch_paint.gdshader` (the Blin decals of a pitch) and the same F0 on the 3D blades. Paint over
+grass (green, each against the grass box beside it, ring / line), play views:
+
+| | PES | before | now |
+|---|---|---|---|
+| 29 dry night | 3.0 / 6.2 | 2.3 / 4.3 | 3.2 / 5.6 |
+| 29 wet night | 3.4 / (clipped) | 1.8 | 3.5 |
+| 29 wet day | 3.3 / (clipped) | 2.3 | 2.9 |
+
+Not ruled in: the branch of `DR_VolFog_TppTonemap` for GB2.w 200/255 (stadium 29's pitch has `MatParamIndex_0` 200, but
+`pes3ddf_pitch_2020` writes the sheen weight to GB2.w and never that number, and painted grass stays shading model 3, which the
+branch leaves alone). Shortcut: the painted pixel's normal is the paint's, not a mix.
+
+## 8. PES's reflection probes (C unless said)
+
+`light_stNNN_a{f,r}.fpk` holds a `.rpd`: a BC6H cubemap for each probe of the light rig and each time span, keyed by the low 48
+bits of `StrCode64` of the probe's name and of the span's (`src/pes/rpd.cpp`; radiance / 2^12). No second rendering is needed.
+
+- **Puddles:** mirror these cubes now (`pes_mirror.gdshaderinc`): the foremost probe whose box holds the place (`RP_Pich`, priority
+  10000, covers the pitch and its sides), the ray followed to the box as `ReflectionProbe_ParallaxCorrected.ps` does. RE-APPROX:
+  Schlick's Fresnel for PES's split-sum table. Against PES (stadium 54, rain by day, held frame): three puddles over the dry pad,
+  grey: PES 1.36 1.38 1.32, ours 1.67 1.33 1.38 (with Godot's own probes: 1.43 1.28 1.24, at an unsettled exposure).
+- **Glass: tried and not kept.** With the cube of the probe at the place (`RP_F_Stnd`) and `pes3dfw_glass3`'s Fresnel,
+  `ReflectionIntensity` and mask, the dugout roofs hardly changed, and the tunnel's cover went milky white where PES's is nearly
+  clear (twice PES's brightness over the pad beside it). PES's shader has the same terms, so which cube it binds for the forward
+  glass, or with what share, is OPEN; a GPU capture's `t11` for that draw would settle it. The glass mirrors Godot's probes as before.
+- **The bright dome before the camera (54dr walk-in)** is `st054_canopyglass_dr` (`front1_dr`, `pes3DFW_Glass3_NrmUV`): base colour with alpha 0.1, mask plain white, `ReflectionIntensity` 1. All of its shine is the mirror: with the mirror
+  and its Fresnel cover taken out, ours is close to PES (light R G B on two patches: PES 36 62 48 and 34 58 47, ours 41 72 51 and 35 64 46, with the mirror 109 182 247 and 128 211 297). With the mirror empty and the Fresnel
+  cover kept it is 36 62 44 against PES's 36 62 48. The dugout roofs and the tunnel's cover say the same, so a stadium's glass mirrors nothing here (`mirrors`, INF from three
+  panes); why PES's `t11` adds nothing there is OPEN.
+
+
+Cost: GPU 24.02 ms with the cubes, 24.05 ms without (54dr_play, 1920x1080, 300 frames): nothing this run can see.

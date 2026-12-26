@@ -37,13 +37,36 @@ struct MatchEvent {
   char other[48] = {};          // who set the goal up or came on; empty for none
 };
 inline constexpr int kMatchEvents = 48;
+// A man's record of the match, as PES's "Individual Match Records" shows it: its rows in PES's order (0x1404DCA70), of which 11, 13 and 14 have
+// fields of their own.
+inline constexpr int kRecordRows = 19, kRecordMen = 17;  // PES lists at most so many of a side (0x1404EAD30)
+inline constexpr int kWins = 32;                         // PES keeps the places of a side's last ball wins, so many
+struct Place {
+  float along = 0, across = 0;  // 0 to 1: towards the other goal, and from the left
+};
+inline constexpr int kAreaCells = 140;                   // the play area: 14 rows from the other goal line to his own, 10 across
+struct ManRecord {
+  char name[64] = {};  // as PES shows it, with the colour a team gave it
+  uint16_t shirt = 0;
+  uint8_t position = 0, man_of_the_match = 0, keeper = 0, minutes = 0;
+  uint16_t value[kRecordRows] = {}, of[kRecordRows] = {};  // and the part in brackets, where PES has one
+  float rating = 0, dribbled_m = 0, speed_kmh = 0;
+  uint8_t area[kAreaCells] = {};  // 0 to 4: PES's five greens
+};
 struct MatchReport {
   uint8_t possession[2] = {};  // percent
   uint8_t shoot_out = 0, shoot_out_goals[2] = {};
   uint8_t events = 0;
   uint16_t count[2][int(Count::kAll)] = {};
   MatchEvent event[kMatchEvents];  // as they came
+  uint8_t men[2] = {};             // of `man`, in PES's order: those who began by position, then those who came on
+  ManRecord man[2][kRecordMen];
+  uint8_t attack[2][3] = {};       // where a side attacked, percent: left, centre, right (0x1408C8980)
+  uint8_t wins[2] = {};            // of `won`
+  Place won[2][kWins] = {};        // where a side won the ball
 };
+
+inline constexpr int kPrintNameBytes = 64;   // PES keeps 61
 
 // What PES's in-match HUD shows (docs/ports/pes-port-MatchHud.md): its own record, read after each frame. Times are in 1/60 s of play.
 struct MatchHud {
@@ -61,23 +84,30 @@ struct MatchHud {
   uint8_t attack_level[2] = {}, tactics[2] = {};  // 0 to 4; a bit for each of the four tactics that is on, in the order up, down, left, right
   uint8_t stamina[2] = {}, stamina_colour[2][4] = {};  // the man in control's, in percent; r g b a
   uint8_t tag_shown[2] = {};          // his name over his head
-  float tag_place[2][2] = {};         // its middle, in PES's picture of 1280 x 720
+  float tag_place[2][2] = {};         // its middle, on PES's stage of 1920 x 1080
   int32_t plate_number[2] = {};       // the man in control on each side: his shirt number, -1 for none
   float radar_colour[2][4] = {};
-  char plate_name[2][48] = {};        // UTF-8
+  char plate_name[2][kPrintNameBytes] = {};  // UTF-8, with PES's colour tags
+  // PES's triangles over the men in control (model2D::ModelCursor), those that are up: its middle on the stage, r g b a.
+  uint32_t markers = 0;
+  float marker_place[2][2] = {};
+  uint8_t marker_colour[2][4] = {};
   char team_name[2][16] = {};         // the scoreboard's short names
 };
 
 // How PES dresses the men (docs/ports/pes-port-MatchPeople.md).
 inline constexpr int kUniformSlots = 4;      // home, home keeper, away, away keeper
 inline constexpr int kLookBytes = 72;        // PES's appearance record (pes::AppearanceRecord)
-inline constexpr int kPrintNameBytes = 64;   // PES keeps 61
 struct MatchPeople {
   uint32_t kit[kUniformSlots] = {};          // PES's kit ids: team << 14 | keeper << 7 | index
   char official_kit[128] = {};               // the officials' kit config, a VFS path
   uint32_t number[kMatchPlayers] = {};       // shirt number
   char name[kMatchPlayers][kPrintNameBytes] = {};  // print name, UTF-8
   uint8_t look[kMatchPlayers][kLookBytes] = {};
+  // What the fans' banners are made of (docs/re/pes-re-pitch-people.md 5); home, away.
+  uint32_t team[2] = {};                      // the team's number
+  uint8_t banner_colour[2][2][3] = {};        // the team record's two colours, r g b
+  uint32_t banner_slogans[2] = {};            // which slogan set, b_txt_*NN
 };
 
 // The camera PES draws this frame through, whichever of its cameras that is: in play, kick-off, a scene's, the replay's.
@@ -193,9 +223,11 @@ struct MatchCoach {
   uint8_t auto_changes = 0;                                                         // substitutions by the computer, 0 (off) to 3
   uint8_t auto_level = 0, auto_preset = 0, auto_trap = 0;                           // attack level, preset tactics, offside trap by the computer
   uint8_t pad_preset = 0;                                                           // PES's "Switch Preset Tactics"
+  uint8_t lineup = 0;  // before a match, PES's "Auto Lineup Select": 0 unedited, 1 by ability, 2 no preference, 3 by form
   uint8_t changes_allowed = 0, changes_used = 0;
 };
 
+inline constexpr uint8_t kOwnerPlays = 0x10;
 struct MatchDebug {
   uint8_t owner_state = 0, owner_step = 0;                      // PES's match owner: 0x10 play, 0x11 replay
   uint8_t replay = 0, replay_state = 0, replay_angle = 0;       // replay: there is one; the angles from 0
@@ -214,9 +246,10 @@ struct MatchObject {
   float position[3] = {};
   float rotation[4] = {};  // x, y, z, w
 };
-// What a scene's Env record switches, one byte each in DemoPlayEnvData's order; the flags from 26 on do not fit its 156 bytes.
+// What a scene's Env record switches, in DemoPlayEnvData's order: a bit of MatchObjects::hidden each.
 enum MatchShown : uint32_t {
   kShownStadium = 0,      // off: the scene has a set of its own (the tunnel), and PES does not draw the stadium with its pitch
+  kShownCheer = 6,        // the fans' banners
   kShownCrane = 7,        // the camera cranes left and right
   kShownStands = 9,       // by side: main, back, left, right
   kShownCameramen = 13,   // by side
@@ -226,6 +259,21 @@ enum MatchShown : uint32_t {
   kShownEntranceRoute = 23,
   kShownFlags = 26,
 };
+
+// The record packs them (PES's own writer, 0x141F64D70): from its byte +0x82 the stadium, the boards of the four sides as bits,
+// the corner flags, the banners, the cranes (4 left, 8 right), then stands, cameramen and others as a bit a side each, and one
+// byte each for the coaches, the bench, the way in, the scene's parts and the background's.
+inline constexpr int kShownBytes = 13;
+inline uint32_t SceneHidden(const uint8_t (&record)[kShownBytes]) {
+  // A flag each: its byte and the bit in it, 0 for the whole byte.
+  constexpr struct { uint8_t byte, bit; } kAt[kShownFlags] = {
+      {0, 0}, {1, 1}, {1, 2}, {1, 4}, {1, 8}, {2, 0}, {3, 0}, {4, 4}, {4, 8}, {5, 1}, {5, 2}, {5, 4}, {5, 8},
+      {6, 1}, {6, 2}, {6, 4}, {6, 8}, {7, 1}, {7, 2}, {7, 4}, {7, 8}, {8, 0}, {9, 0}, {10, 0}, {11, 0}, {12, 0}};
+  uint32_t hidden = 0;
+  for (uint32_t flag = 0; flag < kShownFlags; ++flag)
+    if (!(record[kAt[flag].byte] & (kAt[flag].bit ? kAt[flag].bit : 0xFF))) hidden |= 1u << flag;
+  return hidden;
+}
 struct MatchObjects {
   uint32_t hidden = 0;  // a bit per MatchShown flag the scene switches off
   uint32_t count = 0;

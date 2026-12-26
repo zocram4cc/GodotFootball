@@ -231,7 +231,9 @@ specularLight = lightColor · F·D·Vis·sat(NdotL)·0.25 · GB2.y · tint     (
   - The LUT texture was not found in the VFS or the image. Its coordinates (`u = H·L`, `v = F0`) are what a Schlick table needs.
   - The only Fresnel generator seen (`SH_FresnelMap`) is Schlick with F0 = 0.02, power 5.
 - Composition (`DeferredRendering`): `out = GB0.rgb·diffuseLight + specularLight`, then height fog.
-- **Metals (ID 1) keep their albedo in the diffuse term.** The GGX PS does not darken albedo by metalness. In PES, metalness only moves F0.
+- **Metals (ID 1): the material and the lights leave the albedo alone, the composition does not** (corrected 26-12-26; the note here had stopped at the lights).
+  `DR_VolFog_TppTonemap` reads metal m = GB2.z for ID 1 alone: diffuse x (1 - m); specular x lerp(1, albedo, m (1 - (1 - n.v)^4)). The railings and boxes of
+  stadium 29 are metal 1 all over: black and green in PES's picture, the stand and the pitch in them.
 
 ### 2.4 Skin subsurface (`SubSurfaceScattering`, OBS)
 
@@ -711,7 +713,7 @@ Prefer a `ShaderMaterial` with a custom `light()` to reach exact parity. `Standa
   - Uniforms: add the wrinkle-array slice normal plus the weave normal on UV1 as in §3.1. With the live params this is roughly slice 0 at double xy strength.
 - **Roughness:** `SRM.g`. Through `f()` for skin, face, blin (arms), hair and eye; raw for uniform and boots. Godot's `roughness` is perceptual, matching PES's α = r².
 - **Specular:** PES specular = `SRM.r · tint · F(F0_preset)`. With `StandardMaterial3D`: `specular = sqrt(SRM.r·F0_preset/0.16)` per pixel (INF: Godot dielectric F0 = 0.16·specular²). That loses the grazing cap at SRM.r; a custom `light()` reproduces it exactly with the §2.3 formulas.
-- **Metallic:** 0 everywhere except the GGX shaders (`MetalnessMap.r`). Even there PES keeps the albedo diffuse, so Godot `metallic` darkens more than PES does.
+- **Metallic:** 0 everywhere except the GGX shaders (`MetalnessMap.r`), where Godot's `METALLIC` does what PES's composition does.
 - **Translucency/wrap** (in `light()`): `diffuse = max(sat(NdotL + T(1−NdotL²)), wrapW·T)`.
   - Cloth: T = 6/63, wrapW = 0.698.
   - Skin and hair: T = TRM.g, wrapW = 0.
@@ -741,3 +743,188 @@ Open (what was tried):
 5. **Default texture `0xb8a0bf169f98`:** path and content unresolved (§5).
 6. **Live technique of `arm_mat`:** whether the engine swaps `fox3DDF_Blin` for a skin technique to use the Dirty/Incidence params it sets. The fmdl says Blin, and no swap was observed. Checking needs the live Model → shader binding, which was not traced.
 7. **FxShaders pack** not parsed (not character-related).
+
+## 9. Which techniques the install uses, and how we draw them (26-12-26)
+
+Counted over every `.fmdl` of the mounted install (PES 2021 with the 4cc packs): a material is a row's unit, not a mesh or a
+draw. "Stand-in" is the plain Blin of `ShaderFor` (models) or Godot's standard material (characters); both now warn once a
+technique, so none falls back silently.
+
+### 9.1 Ported on 26-12-26, and what showed it
+
+Each was rendered before (`origin/main`) and after from the same pack. No PES picture of the same thing was captured, so
+these show the change, not parity. The pairs are in the user cache, `gf-MaterialRest`.
+
+| port | from | before -> after |
+|---|---|---|
+| `fox3DFW_Glass` (spectacles) | `fox3dfw_glass.ps` | solid white lenses -> tinted see-through lenses mirroring their cube |
+| `pes3DFW_Glass` (tunnel windows) | `pes3dfw_glass.ps` | white pane -> dark pane. **Open**: the shader covers by the picture's alpha (0.88) times the instance's (`cb5[8].w`; no vertex colour), and no PES picture of this pane says whether it is that dark |
+| `pes3DDF_Bill_Analog_NrmUV` | `pes3ddf_bill_analog_nrmuv.ps` | blank grey LED boards -> their advertisements |
+| `pes3DDF_WavingSurface` | `pes3ddf_waving_surface.vs` | flat flag -> four waves. INF: its clock is taken as seconds |
+| `pes3DDC_Hair2` (hair painted on the scalp) | `pes3ddf_hair2_decal.ps` | a hard opaque cap at the hairline -> laid on the skin by its alpha, lit as hair |
+| `_Color_NDR` | `pes3dfw_constant_color_ndr.ps` | lit white -> the picture times `SelfColor`, alpha too |
+| `_UvMatrix` | `pes3dfw_constant_srgb_uvmat.vs` | substitute board's digits lit as a surface -> unlit at `SelfColorIntensity` |
+| `_MaskUV` | `fox3ddf_ggx_layer_bl_mu.ps` | straight dark streaks across stadium 54's walls -> mottled dirt |
+| `_SubNorm`, `_MicroRoughness` | `fox3ddf_micro_subnorm.ps`, `fox3ddf_ggx_subnorm.ps` | a boot model loses the broad grey sheen at the rim; faint on ribbons |
+| `_4MT`, `_3MT` | `fox3ddf_blin_4mt.ps`, `_3mt.ps` | barely visible on the bench men (the presets differ little) |
+| TexAnim as metal | `fox3ddf_ggx_texanim_nc.ps` (GB2.z = metalness map) | no visible change on the corner flag (black map) |
+
+**Metal (GB2.z).** The GGX shaders write their metalness map (`pes3ddf_boots_ggx`: times a dirt overlay's cover, which we
+do not draw); Blin, cloth and the rest write a constant 1 on shading model 0, where the composition does not read it; the
+`pes3DDC_Adjust*` decals write no GB2 at all. Only TexAnim was missing it.
+
+**Open:** the officials' `*_Cloth*` materials (shader `fox3ddf_cloth.ps`: a weave in the second UV space, a sheen
+`pow(1 - n.v, Incidence_Roughness) x spec` towards `Incidence_Color`) wait for a loader of their fmdls. `_4MT` combined with
+GGX, layers or `_SubNorm` takes the first preset.
+
+**Vertex colour.** The fmdl reader skips it, and nothing we draw needs it yet. Of the shaders behind the table's techniques
+these read `COLOR`: `pes3ddf_hair2` and `_nrmuv` (red and blue move the vertices, by engine constants `cb4[6..7]`; INF:
+wind and motion), `pes3dfw_eyeocclusion` (red picks between two engine values, `cb4[0].xy` from `Rotations`, that darken
+or lighten the lids' shade; the fmdl carries none), the crowd's (another lane) and the goal net's. The uniform, skin and hair
+decal vertex shaders pass it on, but their pixel shaders do not take it in; the glass shaders' `v2.w` is `cb5[8].w`.
+
+### 9.2 The table
+
+| technique | materials | player | stadium | cutscene | other | how it is drawn |
+|---|--:|--:|--:|--:|--:|---|
+| `fox3DDF_GGX` | 12114 | 124 | 10823 | 1161 | 6 | GGX |
+| `pes3DDF_Hair2` | 5640 | 5640 | 0 | 0 | 0 | hair shader |
+| `pes3DDF_Skin_Face` | 5591 | 5591 | 0 | 0 | 0 | skin |
+| `fox3DDF_Blin` | 5201 | 2820 | 2202 | 173 | 6 | Blin |
+| `fox3DDF_GGX_LNM` | 3536 | 2 | 3220 | 313 | 1 | GGX |
+| `pes3DFW_Constant_SRGB_Bill` | 2770 | 0 | 2770 | 0 | 0 | `pes_bill` |
+| `fox3DDC_Blin` | 2379 | 2270 | 106 | 3 | 0 | decal |
+| `pes3DFW_EyeOcclusion` | 2252 | 2252 | 0 | 0 | 0 | eye shade |
+| `pes3DDC_Adjust_100` | 2245 | 2236 | 4 | 5 | 0 | decal (colour blend rate) |
+| `pes3DDC_Wet` | 2236 | 2236 | 0 | 0 | 0 | wet (characters) |
+| `fox3DDC_GGX` | 1920 | 0 | 1873 | 47 | 0 | decal |
+| `pes3DDC_Hair2` | 944 | 944 | 0 | 0 | 0 | ported now: `pes_hair_decal`. The 896 of the edit hairstyles name no picture and no loader reads those packs |
+| `fox3DFW_ConstantSRGB_NDR` | 820 | 637 | 180 | 2 | 1 | constant / glow |
+| `fox3DFW_ConstantSRGB_NDR_Solid` | 648 | 603 | 42 | 0 | 3 | constant / glow |
+| `pes3DDF_Hair2_NrmUV` | 560 | 560 | 0 | 0 | 0 | hair shader |
+| `fox3DDF_GGX_NC` | 539 | 0 | 439 | 100 | 0 | GGX |
+| `fox3DDF_Blin_LNM` | 510 | 2 | 341 | 135 | 32 | Blin |
+| `fox3DDF_Blin_Fuzzblock` | 506 | 468 | 36 | 0 | 2 | Blin |
+| `fox3DFW_ConstantSRGB` | 476 | 32 | 346 | 97 | 1 | constant / glow |
+| `fox3DDF_Blin_LayerMul` | 411 | 0 | 411 | 0 | 0 | Blin |
+| `fox3DDF_Blin_MicroRoughness_SubNorm_LNM` | 330 | 330 | 0 | 0 | 0 | ported now: sub normal + micro roughness |
+| `fox3DDF_GGX_LayerSRGBBl` | 329 | 0 | 310 | 19 | 0 | GGX |
+| `pes3DDF_Blin` | 322 | 321 | 1 | 0 | 0 | Blin |
+| `fox3DFW_Constant` | 277 | 5 | 210 | 62 | 0 | constant / glow |
+| `fox3DDF_GGX_NrmUV_NC` | 249 | 0 | 243 | 6 | 0 | GGX |
+| `fox3DDF_Blin_4MT` | 218 | 0 | 208 | 10 | 0 | ported now: preset per texel |
+| `fox3DDF_Blin_Translucent` | 202 | 134 | 11 | 57 | 0 | Blin |
+| `fox3DFW_Constant_NDR` | 202 | 172 | 29 | 0 | 1 | constant / glow |
+| `pes3DFW_Glass3` | 190 | 6 | 161 | 23 | 0 | glass |
+| `pes3DDC_Adjust_GGX` | 175 | 0 | 115 | 60 | 0 | decal (colour blend rate) |
+| `tpp3DFW_Constant_Sky` | 147 | 0 | 125 | 20 | 2 | the sky is `pes_sky` from the atmosphere; a sky model warns |
+| `pes3DDF_Collar_NC` | 144 | 144 | 0 | 0 | 0 | uniform shader for `uni_*` materials, else stand-in (warns) |
+| `pes3DDF_Boots` | 117 | 117 | 0 | 0 | 0 | Blin |
+| `pes3DFW_Glass2` | 114 | 1 | 102 | 11 | 0 | glass |
+| `pes3DFW_Glass3_NrmUV` | 105 | 0 | 98 | 7 | 0 | glass |
+| `fox3DDF_GGX_NrmUV` | 89 | 0 | 80 | 4 | 5 | GGX |
+| `pes3DDF_Boots_GGX` | 77 | 77 | 0 | 0 | 0 | GGX |
+| `fox3DDF_Blin_LayerMul_LNM` | 75 | 0 | 75 | 0 | 0 | Blin |
+| `pes3DDF_Shirt_NB_NC` | 72 | 72 | 0 | 0 | 0 | uniform shader for `uni_*` materials, else stand-in (warns) |
+| `fox3DDF_Cloth` | 71 | 71 | 0 | 0 | 0 | not drawn: in loose officials' fmdls no loader reads (would warn) |
+| `fox3DDF_Blin_NC` | 66 | 0 | 62 | 4 | 0 | Blin |
+| `fox3DFW_Lambert` | 63 | 1 | 54 | 8 | 0 | lambert |
+| `fox3DDF_Blin_NrmUV` | 61 | 0 | 9 | 0 | 52 | Blin |
+| `fox3DDF_Cloth_NC` | 55 | 55 | 0 | 0 | 0 | not drawn: in loose officials' fmdls no loader reads (would warn) |
+| `fox3DDF_Blin_4MT_LNM` | 53 | 0 | 31 | 22 | 0 | ported now: preset per texel |
+| `fox3DFW_ConstantSRGB_Plain` | 52 | 52 | 0 | 0 | 0 | constant / glow |
+| `pes3DDF_Boots_LNM` | 52 | 52 | 0 | 0 | 0 | Blin |
+| `pes3DFW_Glass2_NrmUV` | 52 | 0 | 51 | 1 | 0 | glass |
+| `fox3DDF_Blin_Translucent_NC` | 51 | 0 | 18 | 33 | 0 | Blin |
+| `fox3DDF_GGX_TexAnim_NC` | 47 | 0 | 45 | 2 | 0 | texanim; now as metal (GB2.z) |
+| `pes3DDC_Adjust_100_GGX` | 45 | 0 | 30 | 15 | 0 | decal (colour blend rate) |
+| `pes3DDF_Bill_Analog_NrmUV` | 44 | 0 | 44 | 0 | 0 | ported now: first picture, lit |
+| `pes3DDF_Cloth_Emblem` | 42 | 42 | 0 | 0 | 0 | not drawn: in loose officials' fmdls no loader reads (would warn) |
+| `pes3DFW_ConstantSRGB_UvMatrix` | 42 | 0 | 4 | 38 | 0 | ported now: glow with the UV matrix |
+| `pes3DDF_Pitch2020` | 36 | 0 | 32 | 4 | 0 | pitch |
+| `pes3DFW_Constant_SRGB_Movie` | 35 | 0 | 35 | 0 | 0 | **stand-in** (warns): the picture is a video the engine feeds |
+| `pes3DDF_Sleeve_NC` | 34 | 34 | 0 | 0 | 0 | uniform shader for `uni_*` materials, else stand-in (warns) |
+| `fox3DDF_TempolaryAlbedoView` | 30 | 0 | 19 | 11 | 0 | lambert |
+| `pes3DDF_Cloth_Translucent_NC` | 30 | 30 | 0 | 0 | 0 | not drawn: in loose officials' fmdls no loader reads (would warn) |
+| `pes3DDF_Instancing_Crowd` | 30 | 0 | 30 | 0 | 0 | crowd (`pes_audience`, another lane); the model builder warns |
+| `pes3DDF_Cloth_Color` | 28 | 28 | 0 | 0 | 0 | not drawn: in loose officials' fmdls no loader reads (would warn) |
+| `fox3DFW_ConstantSRGB_UVScroll` | 27 | 11 | 15 | 1 | 0 | constant / glow |
+| `pes3DDF_Uniform` | 27 | 27 | 0 | 0 | 0 | uniform shader for `uni_*` materials, else stand-in (warns) |
+| `pes3DDC_Adjust` | 26 | 1 | 25 | 0 | 0 | decal (colour blend rate) |
+| `fox3DDF_TempolaryView` | 25 | 0 | 8 | 17 | 0 | **stand-in** (warns) |
+| `pes3DDC_Adjust_110_GGX` | 22 | 0 | 13 | 9 | 0 | decal (colour blend rate) |
+| `pes3DDF_Skin_Occ` | 22 | 22 | 0 | 0 | 0 | skin |
+| `fox3DDF_Blin_Translucent_SubTrm` | 20 | 0 | 20 | 0 | 0 | Blin |
+| `pes3DDF_WavingSurface` | 20 | 0 | 20 | 0 | 0 | ported now: `pes_waving` |
+| `fox3DDF_GGX_UVScroll` | 19 | 13 | 5 | 0 | 1 | GGX |
+| `pes3DDF_Pants_NB_NC` | 19 | 19 | 0 | 0 | 0 | uniform shader for `uni_*` materials, else stand-in (warns) |
+| `pes3DFW_Constant_Color_NDR` | 19 | 1 | 0 | 1 | 17 | ported now: times SelfColor |
+| `fox3DDF_GGX_LayerSRGBBl_NC` | 16 | 0 | 0 | 16 | 0 | GGX |
+| `pes3DDF_SleeveInner_NrmUV_NC` | 16 | 16 | 0 | 0 | 0 | uniform shader for `uni_*` materials, else stand-in (warns) |
+| `pes3DDC_Adjust_110` | 15 | 0 | 15 | 0 | 0 | decal (colour blend rate) |
+| `pes3DDF_Pants_NB` | 14 | 14 | 0 | 0 | 0 | uniform shader for `uni_*` materials, else stand-in (warns) |
+| `fox3DDC_Blin_LNM` | 13 | 1 | 3 | 9 | 0 | decal |
+| `pes3DFW_GlassColor` | 13 | 0 | 10 | 3 | 0 | glass |
+| `fox3DDF_MicroRoughness_LNM` | 12 | 0 | 0 | 12 | 0 | ported now: micro roughness |
+| `pes3DDC_Puddle_GGX` | 12 | 0 | 12 | 0 | 0 | puddle |
+| `pes3DDF_Cloth_Translucent` | 12 | 12 | 0 | 0 | 0 | not drawn: in loose officials' fmdls no loader reads (would warn) |
+| `pes3DDF_Crowd` | 12 | 0 | 0 | 12 | 0 | crowd (`pes_audience`, another lane); the model builder warns |
+| `pes3DDF_Crowd_Mob` | 12 | 0 | 0 | 12 | 0 | crowd (`pes_audience`, another lane); the model builder warns |
+| `fox3DDF_Blin_Translucent_LNM` | 11 | 10 | 0 | 0 | 1 | Blin |
+| `fox3DDF_GGX_LayerBl_MaskUV_NrmUV` | 10 | 0 | 9 | 1 | 0 | ported now: mask in the third UV space |
+| `fox3DDC_GGX_AlphaMask` | 9 | 0 | 9 | 0 | 0 | decal **without its two masks** (warns) |
+| `fox3DDF_Blin_3MT` | 9 | 0 | 9 | 0 | 0 | ported now: preset per texel |
+| `pes3DDC_Puddle` | 9 | 0 | 9 | 0 | 0 | puddle |
+| `fox3DDF_Blin_Translucent_SubTrm_NC` | 8 | 0 | 6 | 2 | 0 | Blin |
+| `pes3DDF_Boots_GGX_LNM` | 8 | 8 | 0 | 0 | 0 | GGX |
+| `pes3DDF_WavingSurface_LNM` | 8 | 0 | 8 | 0 | 0 | ported now: `pes_waving` |
+| `pes3DFW_Goalnet_Tess_LNM` | 8 | 0 | 8 | 0 | 0 | goal net |
+| `fox3DDF_GGX_Emissive` | 7 | 0 | 0 | 7 | 0 | GGX **without its light** (warns) |
+| `fox3DDF_GGX_LayerMul` | 7 | 0 | 4 | 3 | 0 | GGX |
+| `fox3DDF_GGX_SubNorm` | 7 | 0 | 1 | 6 | 0 | ported now: sub normal |
+| `fox3DFW_Glass_LNM` | 7 | 7 | 0 | 0 | 0 | ported now: `pes_glass_cube` |
+| `pes3DDF_Blin_LNM` | 7 | 7 | 0 | 0 | 0 | Blin |
+| `pes3DDF_Shirt_NB` | 7 | 7 | 0 | 0 | 0 | uniform shader for `uni_*` materials, else stand-in (warns) |
+| `fox3DDF_GGX_NrmUV_LR` | 6 | 0 | 0 | 6 | 0 | GGX |
+| `fox3DDF_GGX_LayerSRGBBl_NrmUV` | 5 | 0 | 0 | 5 | 0 | GGX |
+| `fox3DDF_GGX_TexAnim` | 5 | 0 | 1 | 4 | 0 | texanim; now as metal (GB2.z) |
+| `pes3DDF_Collar` | 5 | 5 | 0 | 0 | 0 | uniform shader for `uni_*` materials, else stand-in (warns) |
+| `pes3DDF_Instancing_Crowd_Low` | 5 | 0 | 5 | 0 | 0 | crowd (`pes_audience`, another lane); the model builder warns |
+| `pes3DDF_Skin` | 5 | 5 | 0 | 0 | 0 | skin |
+| `fox3DDF_Blin_NrmUV_LNM` | 4 | 0 | 0 | 0 | 4 | Blin |
+| `fox3DDF_GGX_LR` | 4 | 0 | 0 | 4 | 0 | GGX |
+| `fox3DDF_GGX_LayerMul_MaskUV` | 4 | 0 | 4 | 0 | 0 | ported now: mask in the third UV space |
+| `pes3DDF_Eye` | 4 | 4 | 0 | 0 | 0 | eye |
+| `pes3DDF_Sleeve` | 4 | 4 | 0 | 0 | 0 | uniform shader for `uni_*` materials, else stand-in (warns) |
+| `pes3DFW_Glass_LNM` | 4 | 0 | 0 | 4 | 0 | ported now: `pes_glass_cube` |
+| `fox3DDF_Blin_LayerBl_SubNorm_MaskUV` | 3 | 0 | 3 | 0 | 0 | ported now: sub normal |
+| `fox3DDF_GGX_LayerMul_NrmUV_NC` | 3 | 0 | 3 | 0 | 0 | GGX |
+| `fox3DDF_GGX_SubNorm_LR` | 3 | 0 | 0 | 3 | 0 | ported now: sub normal |
+| `fox3DDF_GGX_SubNorm_NrmUV_NC` | 3 | 0 | 0 | 3 | 0 | ported now: sub normal |
+| `pes3DDF_Blin_NrmUV` | 3 | 3 | 0 | 0 | 0 | Blin; in characters stand-in (warns) |
+| `pes3DDF_Blin_Translucent_NrmUV_NC` | 3 | 3 | 0 | 0 | 0 | Blin; in characters stand-in (warns) |
+| `pes3DFW_GlassColor_LNM` | 3 | 0 | 0 | 3 | 0 | glass |
+| `fox3DDF_Blin_3MT_LNM` | 2 | 0 | 0 | 2 | 0 | ported now: preset per texel |
+| `fox3DDF_Blin_LayerBl_MaskUV` | 2 | 0 | 2 | 0 | 0 | ported now: mask in the third UV space |
+| `fox3DDF_GGX_LayerBl_MaskUV` | 2 | 0 | 2 | 0 | 0 | ported now: mask in the third UV space |
+| `fox3DDF_GGX_SubNorm_NrmUV` | 2 | 0 | 0 | 2 | 0 | ported now: sub normal |
+| `fox3DFW_GlassColor_CommonRef` | 2 | 0 | 2 | 0 | 0 | **stand-in** (warns) |
+| `fox3DDC_Blin_AlphaMask` | 1 | 0 | 1 | 0 | 0 | decal **without its two masks** (warns) |
+| `fox3DDF_Blin_2MT_LNM` | 1 | 0 | 0 | 1 | 0 | Blin |
+| `fox3DDF_Blin_LayerMul_MaskUV` | 1 | 0 | 1 | 0 | 0 | ported now: mask in the third UV space |
+| `fox3DDF_Blin_SubNorm` | 1 | 0 | 0 | 1 | 0 | ported now: sub normal |
+| `fox3DDF_Blin_Translucent_NC_LNM` | 1 | 0 | 0 | 0 | 1 | Blin |
+| `fox3DDF_GGX_Emissive_UVScroll` | 1 | 0 | 0 | 1 | 0 | GGX **without its light** (warns) |
+| `fox3DDF_GGX_LayerBl_NrmUV` | 1 | 0 | 0 | 1 | 0 | GGX |
+| `fox3DDF_GGX_LayerBl_SubNorm_MaskUV` | 1 | 0 | 1 | 0 | 0 | ported now: sub normal |
+| `fox3DDF_GGX_LayerSRGBBl_MaskUV` | 1 | 0 | 1 | 0 | 0 | ported now: mask in the third UV space |
+| `fox3DDF_GGX_NC_LR` | 1 | 0 | 0 | 1 | 0 | GGX |
+| `fox3DDF_GGX_NrmUV_NC_LR` | 1 | 0 | 0 | 1 | 0 | GGX |
+| `fox3DFW_Glass_CommonRef_LNM` | 1 | 0 | 0 | 1 | 0 | **stand-in** (warns) |
+| `fox3DFW_ParallaxReflection` | 1 | 0 | 0 | 0 | 1 | **stand-in** (warns) |
+| `pes3DDC_Adjust_LNM` | 1 | 0 | 0 | 0 | 1 | decal (colour blend rate) |
+| `pes3DDF_Blin_Reflect` | 1 | 1 | 0 | 0 | 0 | Blin; in characters stand-in (warns) |
+| `pes3DDF_Blin_Translucent_NC` | 1 | 1 | 0 | 0 | 0 | Blin; in characters stand-in (warns) |
+| `pes3DDF_Pitch2019_V2` | 1 | 0 | 1 | 0 | 0 | **stand-in** (warns) |
+| `pes3DDF_Skin_Montage_LNM` | 1 | 1 | 0 | 0 | 0 | **stand-in** (warns) |
+| `pes3DDF_SleeveInner_NrmUV` | 1 | 1 | 0 | 0 | 0 | uniform shader for `uni_*` materials, else stand-in (warns) |

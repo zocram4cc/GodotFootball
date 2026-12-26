@@ -34,6 +34,7 @@ const vec4 V7_W_POLY = vec4(3.92868012e-01, 1.66708007e-02, 1.17833703e-03, -2.0
 varying vec4 colour;      // o3: albedo, w = how plain the turf is
 varying vec4 surface;     // o1.w translucency, o5.y roughness, o5.x specular scale, o2.w
 varying float height;     // o2.y
+varying float sheen;      // o5.z: GB2.w, the weight of the composition's sheen
 varying vec4 mark;        // the paint here: colour, how much it covers
 varying vec2 mark_surface;
 
@@ -89,7 +90,8 @@ void vertex() {
 	vec3 c = 1.0 - (1.0 - base) * (1.0 - slope.g * match);
 	vec3 lit = c * col;
 	colour = vec4(clamp(clamp(2.0 * plain0, 0.0, 1.0) * (0.2 * plain + 0.6 - lit) + lit, 0.0, 1.0), plain);
-	colour.rgb *= pes_lamp_light(p.xz);
+	float lamps = pes_lamp_light(p.xz);
+	colour.rgb *= lamps;
 	vec2 painted = p.xz * paint_uv.xz + paint_uv.yw;
 	mark = textureLod(paint, painted, 0.0);
 	mark_surface = textureLod(paint_surface, painted, 0.0).rg;
@@ -100,6 +102,9 @@ void vertex() {
 
 	float h = max(lod, 0.0);
 	vec4 hp = vec4(1.0, h, h * h, h * h * h);
+	// EmissiveParam0..2 of the pitch's material, as the VS has them: V.y ^ 0.05 between the match's powers 0.1 and 17.094.
+	// The lamps' shadows take the sheen's light as they take the albedo's.
+	sheen = lin * slope.b * mix(e.x, exp2(vlog * 17.094), pow(max(V.y, 1e-5), 0.05)) * srgb_to_linear(vec3(lamps)).r;
 	surface = vec4(srm.z,
 	               srm.y + clamp(dot(V7_W_POLY, hp) + 0.5, 0.0, 1.0) - 0.5,
 	               slope.r * match * (srm.x + clamp(dot(V7_Z_POLY, hp) + 0.5, 0.0, 1.0) - 0.5),
@@ -121,11 +126,13 @@ void fragment() {
 	float near = clamp(1.2 - 0.2 * log2(max(dot(dx, dx), dot(dy, dy))), 0.0, 1.0) * clamp(1.0 - 0.6 * surface.w, 0.0, 1.0);
 	vec3 grass = clamp(colour.rgb * (foot < 1.0 ? mix(1.0, foot, near) : foot), 0.0, 1.0);
 	// The painted marks are a decal over the blades: it mixes into all of the G-buffer, the colour as it is encoded there.
-	ALBEDO = srgb_to_linear(mix(grass, mark.rgb, mark.a));
-	ROUGHNESS = mix(mix(fin.b * surface.y, surface.y, colour.w), mark_surface.g, mark.a);
+	vec3 add = pes_grass_sheen(sheen, VIEW_MATRIX);
+	pes_sun_extra = pes_grass_sun_extra(add) * (1.0 - mark.a);
+	ALBEDO = srgb_to_linear(mix(grass, mark.rgb, mark.a)) + add * (1.0 - mark.a);
+	ROUGHNESS = mix(mix(fin.b * surface.y, surface.y, colour.w), pes_f(mark_surface.g), mark.a);
 	float spec = mix(mix(fin.r + surface.z, surface.z, colour.w), mark_surface.r, mark.a);
-	SPECULAR = pes_specular(spec);
+	SPECULAR = pes_specular_metal(spec * pes_grass_spec(), mark.a);
 	METALLIC = 0.0;
-	BACKLIGHT = vec3(surface.x, spec, 0.0);  // for light()
+	BACKLIGHT = vec3(surface.x, spec, mark.a);  // for light(); the decal writes metal 1 (pes_pitch_paint.gdshader)
 	IRRADIANCE = pes_sky_light(NORMAL, INV_VIEW_MATRIX, VERTEX);
 }

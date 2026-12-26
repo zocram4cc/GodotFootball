@@ -11,6 +11,8 @@
 #include <utility>
 #include <vector>
 
+#include "pes/edit_face.hpp"
+#include "pes/vfs.hpp"
 #include "pes/editsave.hpp"
 #include "pes/exe.hpp"
 
@@ -661,4 +663,52 @@ TEST(EditRowInstall, TheTableEqualsTheExesDescriptorGettersAndBuilderTables) {
       EXPECT_EQ(pes::DecodeEditRow(rec).flagMask, 1u << u32At(0x14352AC10 + 12 * t)) << "flag " << k;
     }
   }
+}
+
+namespace {
+// Body +0x20 skin colour (bits 8-10) and type (11-15); +0x28 colour; +0x2C category (0-3), shell pattern (4-7); +0x30 length (0-2),
+// base (3-5), accessory (8); +0x34 direction (16), tail (19), band (22), shell picture (25), face (28).
+pes::AppearanceRecord EditRecord(uint32_t skin, uint32_t color, uint32_t kind, uint32_t size, uint32_t cut) {
+  pes::AppearanceRecord r{};
+  const std::pair<size_t, uint32_t> words[] = {{0x20, skin}, {0x28, color}, {0x2C, kind}, {0x30, size}, {0x34, cut}};
+  for (const auto& [at, v] : words) std::memcpy(&r[0xC + at], &v, sizeof v);
+  return r;
+}
+}  // namespace
+
+// Every name the records of an install's men lead to has to be a hairstyle pack it ships: the check of the rule.
+TEST(EditFaceInstall, RecordsNameHairTheInstallShips) {
+  const char* root = std::getenv("PES21_ROOT");
+  if (root == nullptr) GTEST_SKIP() << "PES21_ROOT unset";
+  std::string error;
+  const auto exe = pes::PeImage::Open(std::string(root) + "/PES2021.exe", &error);
+  ASSERT_TRUE(exe) << error;
+  const auto names = pes::HairNames::Read(*exe, &error);
+  ASSERT_TRUE(names) << error;
+  pes::PesVfs vfs;
+  ASSERT_TRUE(vfs.Mount(root, &error, {})) << error;
+  const auto pack = [&](const std::string& hair) { return vfs.Exists("Asset/model/character/face/edithair/model/" + hair + "/#Win/face.fpk"); };
+
+  // Shaved: the pack goes by the face alone, the pictures by base, shell and pattern. Skin colour 3, type 5; colour 56, 40, 28.
+  const uint32_t color = ((56u >> 2) | (40u >> 2) << 6 | (28u >> 2) << 12) << 14;
+  auto face = pes::DecodeEditFace(EditRecord((3u << 8) | (5u << 11), color, 1 | (1 << 4), 1 | (1 << 3), (1u << 25) | (2u << 28)), *names);
+  ASSERT_TRUE(face);
+  EXPECT_EQ(face->hair, "sh_NM");
+  EXPECT_EQ(face->shell, "S_sh_st1_O_NM_pt10");
+  EXPECT_EQ(face->parts, "st1_sb3");
+  EXPECT_EQ(face->skinPicture, 305);
+  EXPECT_NEAR(face->hairColor[0], 56.0f / 255.0f, 1e-6f);
+  EXPECT_NEAR(face->hairColor[2], 28.0f / 255.0f, 1e-6f);
+  EXPECT_TRUE(pack(face->hair));
+
+  // Long afro with a band: curled, so the base is cl2 and the strands are the category's.
+  face = pes::DecodeEditFace(EditRecord(1u << 8, color, 4 | (1 << 4), 5 | (1 << 8), (3u << 16) | (2u << 22) | (1u << 25) | (2u << 28)), *names);
+  ASSERT_TRUE(face);
+  EXPECT_EQ(face->hair, "lg_af_bk_NM_acc");
+  EXPECT_EQ(face->shell, "S_cl2_O_NM_pt10");
+  EXPECT_EQ(face->parts, "af_sb1");
+  EXPECT_TRUE(pack(face->hair));
+
+  // No face set: PES names nothing.
+  EXPECT_FALSE(pes::DecodeEditFace(EditRecord(1u << 8, color, 1, 1, 0), *names));
 }

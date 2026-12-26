@@ -52,12 +52,9 @@ Read off this install's own packs (the user's PES21_ROOT, never committed). **OB
 
 ## 3. What plays when
 
-- **OBS.** A scene's Env record switches groups on and off. Its u8 flags from +0x82 are `DemoPlayEnvData`'s, in order; the
-  first 26 fill the 156-byte record: `stadiumDisp`, `stadiumBill{Main,Back,Left,Right}`, `CornerFlag`, `Cheer`,
-  `CameraCrane{L,R}`, `Stand{Main,Back,Left,Right}`, `Cameraman{Main,Back,Left,Right}`, `Others{Main,Back,Left,Right}`
-  (the exe's names), `Coach`, `Bench`, `EntranceRoute`, `DemoParts`, `BackGroundParts`. `pes_match` hands them on
-  (`pes::MatchShown`). The 76 Env cut files of the install give coherent patterns with this alignment; this walk-in's mask
-  (`Cheer`, `CameraCraneR`, `StandMain`, `CameramanMain`, `DemoParts`, `BackGroundParts`) is that of `ent_010` / `ent_011`.
+- **CONFIRMED.** A scene's Env record switches groups on and off; it packs `DemoPlayEnvData`'s switches, a bit a side
+  (`pes-re-cutscenes.md`, Env; `pes::SceneHidden`). The walk-in of stadium 54 has every cameraman, the coaches and the bench
+  off and the rest on: PES's frame of it has only the cameramen's bags at the foot of the stands, and ours now too.
 - **INF (high), from the files:** `demoGroup` names the flag: 1 `Bench`, 2 `EntranceRoute` (the men on the players' way),
   3 `Stand`, 4 `Cameraman`, 5 `Others`. Coaches (kind 11) and cranes (kind 12) take `Coach` and `CameraCrane`.
 - **INF (medium, and see 6):** the four of a kind are by side, in the files' `direction` order.
@@ -65,30 +62,17 @@ Read off this install's own packs (the user's PES21_ROOT, never committed). **OB
 
 ## 4. Not read yet (marked RE-APPROX in `src/gdext/pes_staff.cpp`)
 
-- How PES starts and offsets the clips, and which of a group's two clips a man takes. Ours: the men of one `StadiumAnime`
-  take its clips in turn and are spread evenly over them; 30 frames a second.
+- Which of an anime's two clips PES plays (the start and the phases are read: `docs/ports/pes-port-MatchPeople.md` 6), and the
+  clips' frame rate (ours 30 a second).
 - What `LimitedRotatableObjectLinks` turn after. Ours: the ball.
 - Which competitions take the `_cl` pack.
 
 ## 5. The fans' banners and the boards at the foot of the stands
 
-- **OBS.** They are of the same kind of pack: `stNNN/cheer/#Win/cheer_stNNN_h_a{1,2}.fpk/.fpkd`, one `StadiumModel`
-  (kind 3) a side and tier, meshes along the walls (st054: z ±43 to ±88, x ±75 to ±132, lower tier 0–9 m, upper 19–26 m).
-- **OBS. Their textures are placeholders.** `stNNN/sourceimages/tga/banner_dumy_bsm` (128×128) names the atlas' slots:
-  for home (red) and away (blue) each `B1 B2` (4:1), `A1 A2 A3` (2:1) and `C1 C2 C3` (6:1); `banner2_dumy_bsm`: home 1–4,
-  away 1–4 (4:1).
-- **OBS. PES composes the atlas at run time** from `common/cheer/sourceimages/`: `banner_pattern_01..04` (cloth patterns,
-  in alpha), `b_txt_{b,w,x}NN` (512×256, ready slogans) and `bN_txt_*_partN`, `name0N` (an alphabet for the team's name),
-  the two teams' colours and emblems. The 4cc install puts its slogans into those files.
-- **OPEN.** The composition (which piece, colour and pattern goes to which slot) is code in the exe. Nothing is drawn for
-  the banners, upper tier and wall round the track, until it is read.
+Drawn; how PES composes their pictures is in `docs/ports/pes-port-MatchPeople.md` 4.
 
 ## 6. What still differs from PES's frames
 
-- The walk-in draws the photographers of the left end (x −58, z +23 to +34, `direction` 2) that PES's frame does not; only
-  their bags are there. Its mask switches `CameramanMain` off, so either the side of a man is not his `direction`, or PES
-  drops them by another rule. **Next:** the exe's use of `m_stadiumCameramanMain`.
 - The dugouts' roofs are see-through, PES's are milky.
-- No banners (5). The clips' phases differ (4).
 - A few non-finite normals in the staff meshes are drawn as zero (eight warnings at load).
 - Frame cost is not measured.

@@ -69,12 +69,13 @@ LightSettings ReadSettings(const Fox2Entity& e) {
   s.skyLightSunScale = Number(e, "skyLightSunScale", 1);
   s.enlightenOutputScale = Number(e, "enlightenOutputScale", 1);
   s.overrideGameExposure = Flag(e, "overrideGameExposure");
-  s.gameExposureCompensation = Number(e, "gameExposureCompensation", 0);
-  s.gameMinExposure = Number(e, "gameMinExposure", -14);
-  s.gameMaxExposure = Number(e, "gameMaxExposure", -7);
-  s.gameKeyValue = Number(e, "gameKeyValue", 0.18);
-  s.gameMaxLuminanceValue = Number(e, "gameMaxLuminanceValue", 32);
-  s.gameInitialExposureValue = Number(e, "gameInitialExposureValue", -14);
+  s.overrideDemoExposure = Flag(e, "overrideDemoExposure");
+  const auto exposure = [&e](const std::string& of) -> ExposureSettings {
+    return {Number(e, of + "ExposureCompensation", 0), Number(e, of + "MinExposure", -14), Number(e, of + "MaxExposure", -7),
+            Number(e, of + "KeyValue", 0.18), Number(e, of + "MaxLuminanceValue", 32), Number(e, of + "InitialExposureValue", -14)};
+  };
+  s.gameExposure = exposure("game");
+  s.demoExposure = exposure("demo");
   s.overrideGlobalFog = Flag(e, "overrideGlobalFog");
   s.globalFogEnabled = Flag(e, "globalFogEnabled");
   s.globalFogColor = Vector4(e, "globalFogColor", {1, 1, 1, 1});
@@ -98,6 +99,8 @@ LightSettings ReadSettings(const Fox2Entity& e) {
   s.saoContrast = Number(e, "saoContrast", 0);
   s.overrideModelIntensity = Flag(e, "overrideModelIntensity");
   s.modelIntensityBillNormal = Number(e, "modelIntensityBillNormal", 0);
+  s.modelIntensityAd = Number(e, "modelIntensityAd", 0);
+  s.modelIntensityTvBox = Number(e, "modelIntensityTvBox", 0);
   return s;
 }
 
@@ -394,12 +397,11 @@ LightSettings MergeLightSettings(const LightSettings& base, const LightSettings&
   }
   if (span.overrideGameExposure) {
     m.overrideGameExposure = true;
-    m.gameExposureCompensation = span.gameExposureCompensation;
-    m.gameMinExposure = span.gameMinExposure;
-    m.gameMaxExposure = span.gameMaxExposure;
-    m.gameKeyValue = span.gameKeyValue;
-    m.gameMaxLuminanceValue = span.gameMaxLuminanceValue;
-    m.gameInitialExposureValue = span.gameInitialExposureValue;
+    m.gameExposure = span.gameExposure;
+  }
+  if (span.overrideDemoExposure) {
+    m.overrideDemoExposure = true;
+    m.demoExposure = span.demoExposure;
   }
   if (span.overrideGlobalFog) {
     m.overrideGlobalFog = true;
@@ -424,6 +426,8 @@ LightSettings MergeLightSettings(const LightSettings& base, const LightSettings&
   if (span.overrideModelIntensity) {
     m.overrideModelIntensity = true;
     m.modelIntensityBillNormal = span.modelIntensityBillNormal;
+    m.modelIntensityAd = span.modelIntensityAd;
+    m.modelIntensityTvBox = span.modelIntensityTvBox;
   }
   if (span.overrideAmbientObscurance) {
     m.overrideAmbientObscurance = true;
@@ -508,7 +512,10 @@ Vec3 BlackBody(double kelvin) {
 Vec3 LampLight(const RigLight& lamp) {
   constexpr double WHITE_KELVIN = 6500;
   const Vec3 body = BlackBody(lamp.temperature), white = BlackBody(WHITE_KELVIN);
-  const double scale = white.y * lamp.lumen * lamp.powerScale / (lamp.spot ? std::numbers::pi : 4.0 * std::numbers::pi * std::numbers::pi);
+  constexpr double HALF_DEGREE = std::numbers::pi / 360.0;
+  const double rim = std::cos(lamp.umbraAngle * HALF_DEGREE), full = std::cos(lamp.penumbraAngle * HALF_DEGREE);
+  const double solid_angle = lamp.spot ? 2.0 * std::numbers::pi * (1.0 - full + (full - rim) / (1.0 + lamp.attenuationExponent)) : 4.0 * std::numbers::pi;
+  const double scale = white.y * lamp.lumen * lamp.powerScale / (std::numbers::pi * solid_angle);
   return {lamp.color.x * body.x / white.x * scale, lamp.color.y * body.y / white.y * scale, lamp.color.z * body.z / white.z * scale};
 }
 

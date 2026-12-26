@@ -44,6 +44,7 @@ class PesMatch : public RefCounted {
   // and his appearance record for PesLibrary.set_appearance. The officials share one kit config (a VFS path).
   int man_kit(int index) const;
   bool man_keeper(int index) const;
+  bool man_captain(int index) const;  // PES's sheet names him: he wears the armband
   int man_number(int index) const;
   int ball_id() const { return now_.ball_id == 0xFFFF ? -1 : int(now_.ball_id); }  // PES's number of the match's ball; -1: none yet
   int night() const { return int(now_.night); }      // 1: by floodlight
@@ -55,6 +56,10 @@ class PesMatch : public RefCounted {
   String man_name(int index) const;
   PackedByteArray man_look(int index) const;
   String official_kit() const { return String::utf8(now_.people.official_kit); }
+  // What the fans' banners are made of; home, away (the colours: each team's first and second).
+  PackedInt32Array banner_teams() const { return {int32_t(now_.people.team[0]), int32_t(now_.people.team[1])}; }
+  PackedInt32Array banner_slogans() const { return {int32_t(now_.people.banner_slogans[0]), int32_t(now_.people.banner_slogans[1])}; }
+  PackedColorArray banner_colours() const;
   Vector3 ball_position(double alpha) const;
   Quaternion ball_rotation(double alpha) const;
   std::vector<pes::MatchCue> take_cues() { return std::exchange(soundCues_, {}); }  // what PES's sound did since this was last asked
@@ -64,6 +69,9 @@ class PesMatch : public RefCounted {
   Dictionary hud() const;  // what PES's HUD shows after this frame (pes::MatchHud), the clock as its scoreboard's time
   // Where the name over the man in control stands, as parts of the picture; side 0 home, 1 away. Only when hud() says it is shown.
   Vector2 tag_place(int side, double alpha) const;
+  // PES's triangles over the men in control: one a colour; its middle on the 1920 x 1080 stage.
+  Vector2 marker_place(int marker, double alpha) const;
+  PackedColorArray marker_colours() const;
   Array popups() const;    // pes::MatchPopups: a dictionary for each screen that is up
   // An order of a side's coach (apps/pes_match_coach.hpp says which there are), for the next frame the program runs: some frames after the shown one.
   void order(const String& text);
@@ -76,12 +84,14 @@ class PesMatch : public RefCounted {
   // pes::MatchReport: "possession" (home, away), "counts" (home, away: a number for each pes::Count), "shoot_out" (goals home and away; empty without
   // one), "events" (kind 0 goal, 1 card, 2 change; side, period, minute, added, own_goal, red, name, other).
   Dictionary report() const;
+  Array records() const;  // each side's men with their match records, in PES's order
   Dictionary debug() const;  // pes::MatchDebug, for the debug overlay
   // PES's own camera: place, direction, field of view, near and far. Before a cut there is no way between: the camera stands behind it at once.
   void place_camera(Camera3D* camera, double alpha) const;
   // How much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not.
   double kept_picture() const { return now_.camera.kept; }
   bool stadium_shown() const { return !(now_.objects.hidden & 1u << pes::kShownStadium); }
+  bool play_camera() const { return now_.debug.owner_state == pes::kOwnerPlays && !now_.debug.scene; }  // the match's own camera, no scene's or replay's
   int64_t scene_hidden() const { return now_.objects.hidden; }  // a bit per pes::MatchShown flag
   Array scene_objects(double alpha) const;  // of {model: PES's path, transform}: the rigid objects of the scene PES plays
   // The side (0 home, 1 away) that PES's referee gave a goal on this logic frame, else -1.

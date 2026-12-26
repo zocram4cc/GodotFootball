@@ -98,6 +98,8 @@ Refused with a line on the error output: a man not on the pitch, one who has bee
 ## 5. The way in, and the log
 
 Orders are lines on the standard input of `pes_match`, when that is a pipe or a socket; they count for the frame about to run. `PesMatch.order(text)` sends one.
+(Besides the coach's, the menus send `skip`, `continue`, `breaks wait`, `highlights`, `highlights next` and `highlights end`:
+[pes-re-match-report.md](../re/pes-re-match-report.md) 4.)
 The program computes ahead of the picture as far as the pipe holds, so an order shows some tenths of a second later.
 
 `PES_COACH_LOG=FILE` writes every order with its frame, `PES_COACH_PLAY=FILE` gives such a file's orders again: state and log are the same match. The scene writes
@@ -217,6 +219,28 @@ running match and the sheet had it afterwards. "Record" is counted from the side
   Our `plan N` works whatever it says: a page that offers the switch has to hold `plan` back itself.
 - **PES uses them** (seen, 757-721, takers ordered at frame 1,000): with every kind given to place 2 at home and 5 away, all three corners that came were taken by just these (seed 12,
   frame 13,275; seed 13, frames 8,630 and 28,210); the sheets had 9 and 10, 3 and 4 there. A free kick deep in the own half was taken by the keeper all the same.
+- **Free kicks** (seen 26-12-26, /vt/ against /k/, seeds 11 to 24, five-minute halves; long and short taker place 2, second man place 3, both sides): of 15 free
+  kicks the named men took 10, the keepers 2 (deep), other men 3. Neither team named any of them before.
+- **Penalty taker** (C only): `0x1404A90D0` asks the sheet's taker of kind 5 (getter `0x1408C5080`, `+0x143C + 4 kind`), and takes him if he is on the pitch. No penalty
+  came in 18 such matches, so it has not been seen.
+- **Seen to act on the match** (26-12-26): from one state (frame 8,000, seed 7), 6,000 frames with one order and without it, the ball and all men compared a frame.
+  Naming the captain he already is changes nothing, so a difference is the order's.
+
+  | order | |
+  |---|---|
+  | `captain` another man | differs from frame 4,213 |
+  | `formation` for attack and defence, fluid off | nothing differs |
+  | the same with `fluid on` | differs from frame 19 |
+  | `default` | differs from frame 17 |
+  | `auto switch on` | nothing differs: only the pads read it, and nobody holds one |
+  | `auto preset on` | the computer changes preset tactics: in whole matches /k/ went to preset 2 at 45' (seed 11; without the order preset 1 all match) |
+
+- **The armband** (C; seen 26-12-26). The captain is the man of the side's sheet (`+0x1438`, getter `0x1408C5020`). PES moves it on itself: when the computer takes
+  him off, the man coming on has it (`0x140520930`), and when he is no longer on the pitch the fittest for it (`0x140521090`); the game plan page does the same for a
+  coach's change (`0x1408EC600`). He wears `sleeve_*_cap_*` where the others wear `sleeve_*` (`0x141A85A00`; [pes-re-markings.md](../re/pes-re-markings.md) 4): a
+  second mesh on the left arm, textured from the kit's atlas. Seen on the kit's sleeves of /vt/; a team's own player model that covers or replaces the sleeve hides it (INF:
+  PES's own picture of such a man was not compared). Seen in a match: after `captain` and a change of the captain the band's owner followed. The Champions League's own armband
+  (`cap_sleeve_*`, competition 0x21 only) is left out.
 - **Marks** (seen, the same start with and without the order at frame 1,310, some 7,500 frames of play each): with the ball in the own half the man stood within 3 m of the
   opponent he was given in 29, 34 and 11 % of the frames, against 3, 1 and 0 %; mean distance 9.7, 13.1 and 18.0 m against 23.1, 26.1 and 33.7.
 - **A saved state** keeps all of it: 90 frames after 27 such orders the state was saved, and the 500 frames from it had the same men, ball, HUD and boards as the unbroken run (only
@@ -291,6 +315,8 @@ out: the one in use. A line that is not taken is named on the error output and c
 | `TEAM auto level\|preset\|trap on\|off` | the computer does it |
 | `TEAM auto switch on\|off` | PES's Switch Preset Tactics |
 | `TEAM auto changes 0..3` | off, late, usual, early |
+| `TEAM lineup 1..3` | before a match only: PES's Auto Lineup Select, by ability, no preference, by form |
+| `TEAM simple 1..11` | before a match only: a choice of PES's Simple Settings |
 
 Orders for a side sent behind `match HOME AWAY` go into the teams' own plans before PES loads the match from them, so a `swap` with the bench there costs no change of
 men, and hands on the duties of a man who leaves the eleven as PES's page does (`0x1408EC600`). The match is loaded once a frame has brought no more lines: send all of them at once.
@@ -302,4 +328,36 @@ Fields: `src/pes/match_frame.hpp`. `kNotKnown` or a rating of 0: draw nothing th
 
 Captain, takers and joiners have to be on the pitch: PES's pages offer no others.
 
-**OPEN:** Auto Lineup Select (its work is `0x1408EEE80` with a method out of `0x142621590`, called by `0x1408FC3C0`; it wants the menu's record, which there is none of before a match); saving and loading a plan (Data Management).
+### Auto Lineup Select (26-12-26, C and SEEN)
+
+PES has it in the support settings before a match only (the pause menu's list has no such row, pictures). The page (`0x1409072E0`) calls `0x1408FC3C0(side, lineup record,
+preset, preset number, option, 0, 0)` with the option of its list (`0x142619DB8`: Unedited, By Ability, No Preference, By Form; four in an exhibition, `0x1408E9530`).
+`0x1408FC3C0` takes the method `0x142621590[option]` = {0, 2, 3, 4}, stores it at the side's `+0x21B`, and `0x1408EEE80` picks the men by place, the captain and the
+takers for the squad of the match's data (`0x141504580`). Formation, positions and marks stay.
+
+`TEAM lineup 1|2|3`, before the match only, is that call. There is no record of the menu's then: ours is made by PES's constructor `0x1408E09B0`, filled with mode 1 and
+the two teams' numbers as the match's owner fills it (`0x141FCE150`), and the team's own plan goes in and out of it (`0x21C` bytes a side, laid out as the record's).
+"Unedited" is the order left away. The ties between equal men go by the day's condition, so the page's plan and the match have to roll the same one:
+
+- `condition-seed N` (also `--condition-seed N`) makes PES's program generator anew from N before the men's conditions are rolled (`0x141526F70`). The menu draws one N
+  for each pair of teams, asks `pes_match --plan --condition-seed N --order "..."` for the sides, and hands N to the match.
+- With it the plan has the conditions: bits 24 to 26 of the word at `+0x144` of a man's record, 0 the arrow down to 4 up.
+
+SEEN: /vt/ against /k/, `--condition-seed 12345`, `2 lineup 1`: the plan and the loaded match have the same men in the same places, the same conditions, captain and takers.
+By Form differs from By Ability for /3/ and /a/ (seed 99); for /k/ every method gives the same men. No picture of PES after a choice exists, only of the page as it opens.
+
+### Simple Settings (26-12-26, C and SEEN)
+
+"Go to Simple Settings" of the support settings opens `matchPlan::EasyTacticsSelect` (`0x1408F9E70`): a list of styles. Their numbers and texts (`0x142619DC8`):
+1 Switch Formation Only, 2 Default, 3 Long Ball, 4 Quick Counter, 5 Possession Game, 6 All-out Defence, 7 All-out Attack, 8 and 9 Out Wide (Offensive, Defensive),
+10 and 11 Down Middle (Offensive, Defensive). Taking one (`0x1408FA730`) puts back the plan as the page found it and calls the Auto Lineup Select's function
+`0x1408FC3C0` with that number: PES makes the style's preset tactics (2: the team's default), then picks the men, captain and takers with its option "No
+Preference" (an exhibition's). `TEAM simple N` is that call. SEEN: the eleven give different formations, sliders and styles for /k/; after `2 simple 7` and
+`2 simple 2` the plan shown and the loaded match have the same formation, sliders, styles, men and captain.
+
+Ours has the row before a match only. PES has it in its pause menu too (picture); what it does with the men on the pitch there is not read, so it is left out.
+No picture of PES's list exists: its title (0x3DE008E) and look are INF, drawn with the film PES's other lists use.
+
+**Saving and loading** (Data Management, seen 26-12-26): Save, Load and Default, PES's `gmPlanSaveData` page with up to ten plans, three in sight; a plan is the team's
+name and its three preset tactics, kept in `user://game_plans.cfg`, not in PES's save. Saved and loaded in a running match; /k/'s presets loaded onto /vt/ are what the match holds afterwards. **OPEN:** whether PES's saved plan also
+holds the eleven, captain and takers (its save and load code is not read).

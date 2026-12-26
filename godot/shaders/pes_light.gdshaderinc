@@ -3,7 +3,7 @@
 //
 // A shader that includes this writes in fragment():
 //   IRRADIANCE = pes_sky_light(shading normal in view space, INV_VIEW_MATRIX, VERTEX);
-//   BACKLIGHT = vec3(translucency T, specular scale GB2.y, 0.0);  // light() cannot read SPECULAR
+//   BACKLIGHT = vec3(translucency T, specular scale GB2.y, 0.0);  // light() cannot read SPECULAR; PES_ID3: .b = metal GB2.z
 // PES_ID3 (turf) and PES_ID1 (metal) before the include choose PES's shading model; the default is 0, by material preset.
 #include "res://shaders/pes_common.gdshaderinc"
 
@@ -15,6 +15,10 @@ global uniform mat4 pes_ambient_b;
 // The material's preset in material_params.fmtt (MatParamIndex_0), set by the builder; preset 0 until then.
 uniform float preset_f0 = 0.0392157;             // A.x
 uniform vec4 preset_tint = vec4(1.0, 1.0, 1.0, 0.0);  // B: specular tint, wrap weight
+#ifdef PES_4MT
+uniform float preset_f0s[4];  // MatParamIndex_0..3
+uniform vec4 preset_tints[4];
+#endif
 
 // The probes of a stadium with precomputed light (EnlightenPPPI, docs/re/pes-re-stadium-light.md): PES's own textures. The grid names the
 // brick of 3 x 3 x 3 probes around a place and its size; a brick's texel holds the light and which way it comes from, a texture a channel.
@@ -74,17 +78,28 @@ vec4 pes_map_light(vec2 at, vec3 view_normal, vec3 albedo, mat4 inv_view) {
 	return vec4(texture(light_map, at).rgb * (ratio * (1.0 - away) + albedo * away), 1.0);
 }
 
+#if defined(PES_ID3)
+#include "res://shaders/pes_grass_sheen.gdshaderinc"
+#endif
+
 #ifndef PES_OWN_LIGHT
 // PES's Fresnel is a table (g_lut1) that is not found; Schlick stands in for it.
 void light() {
 	float T = BACKLIGHT.r;
 #if defined(PES_ID3)
-	float f0 = 0.04;
+	float f0 = 0.04 + 0.96 * BACKLIGHT.b;  // GB2.z: 0 on grass, the paint's alpha where a decal lies on it
 	vec4 tint = vec4(0.9, 1.0, 0.8, 1.0);
 #elif defined(PES_ID1)
-	float f0 = 0.04 + 0.96 * max(METALLIC, BACKLIGHT.b);  // BACKLIGHT.b: metalness that leaves the albedo alone, as PES does
-	vec4 tint = vec4(1.0, 1.0, 1.0, 0.0);
+	// DR_VolFog_TppTonemap puts the picture together: metal has no colour of its own (Godot takes 1 - METALLIC of the diffuse light too), and its
+	// reflections take the picture's, less towards the rim.
+	float f0 = 0.04 + 0.96 * METALLIC;
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	vec4 tint = vec4(mix(vec3(1.0), ALBEDO, METALLIC * (1.0 - rim)), 0.0);
 	T = 0.0;
+#elif defined(PES_4MT)
+	int slot = int(BACKLIGHT.b + 0.5);
+	float f0 = preset_f0s[slot];
+	vec4 tint = preset_tints[slot];
 #else
 	float f0 = preset_f0;
 	vec4 tint = preset_tint;
@@ -94,7 +109,21 @@ void light() {
 	float NdotV = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 H = normalize(LIGHT + VIEW);
 	float NdotH = clamp(dot(NORMAL, H), 0.0, 1.0);
-	DIFFUSE_LIGHT += clamp(max(NdotL + T * (1.0 - NdotL * NdotL), tint.w * T), 0.0, 1.0) * LIGHT_COLOR * ATTENUATION;
+	vec3 diffuse = clamp(max(NdotL + T * (1.0 - NdotL * NdotL), tint.w * T), 0.0, 1.0) * LIGHT_COLOR * ATTENUATION;
+	DIFFUSE_LIGHT += diffuse;
+	float spec_share = 1.0;
+#if defined(PES_ID3)
+	// In a match with a sun the grass's sheen and specular light follow the sun's shadow (pes_grass_sheen.gdshaderinc).
+	// Godot shows fragment() no shadow, so it sets both as in the shade and the sun's light adds the rest.
+	if (pes_sun_travel.w > 0.5) {
+		spec_share = SHEEN_SHADOW_SPEC;
+		if (LIGHT_IS_DIRECTIONAL) {
+			spec_share = mix(SHEEN_SHADOW_SPEC, SHEEN_SUN_SPEC, ATTENUATION);
+			// shortcut: the sheen's share of the sky's light stays as in the shade (the sky's is added outside light()).
+			DIFFUSE_LIGHT += diffuse * ATTENUATION * pes_sun_extra / max(ALBEDO, vec3(1e-4));
+		}
+	}
+#endif
 
 	float r = max(ROUGHNESS, 0.02);
 	float a = r * r;
@@ -103,6 +132,6 @@ void light() {
 	float k = a * 0.5;
 	float vis = 1.0 / ((sNdotL * (1.0 - k) + k) * (NdotV * (1.0 - k) + k));
 	float F = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(H, LIGHT), 0.0, 1.0), 5.0);
-	SPECULAR_LIGHT += min(LIGHT_COLOR * F * D * vis * sNdotL * 0.25 * BACKLIGHT.g * tint.rgb * ATTENUATION, vec3(1e4));
+	SPECULAR_LIGHT += min(LIGHT_COLOR * F * D * vis * sNdotL * 0.25 * BACKLIGHT.g * spec_share * tint.rgb * ATTENUATION, vec3(1e4));
 }
 #endif

@@ -138,3 +138,43 @@ frame shows; GF had put them on the nearest joint.
    the sky black wherever the stadium brings no sky of its own, because GF does not draw PES's sky dome. Next: draw `sky_dome.fmdl`, then correct it.
 4. **Ad boards** are not drawn; see stadium 21 above.
 5. The stripes; the black wedge beside the goal line.
+
+## Against PES's own memory (26-12-26)
+
+Ten captures of PES 2021 (stadiums 29 and 54, day and night, dry and wet, the walk-in and play), each a picture and the memory of the same second. The state of the
+exposure is `*(*(0x1437C9238) + 0xA0)`: +0x4C4 EV, +0x4C8 least, +0x4CC most, +0x4D0 compensation, +0x410 the metered mean. A picture is multiplied by
+2^(EV + compensation): the limits hold for EV alone, the compensation comes on top. 0x141A00DA0 reckons so, and the menus' rig proves it: limits 0 to 0,
+compensation -7.1. What is compared here is the light before that, a picture's linear colour x 2^-(EV + compensation).
+
+- **Lamps.** A spot's lumens are spread over its cone: / pi / (2 pi ((1 - cos penumbra) + (cos penumbra - cos umbra) / (1 + exponent))). 227 of 227 lamps in dry
+  weather and the twenty pitch lamps in rain have PES's strength to its last digit; before, they were 16 to 72 % too strong.
+- **The sky's light** on the stands and through the probes is the SH row x `daySkyAmbientScale`. `skyLightLuminanceScale` goes to the exposure meter only
+  (0x141683A70 -> +0x4A8 -> 0x141805840); it had made stadium 54, and 29 in rain by day, 2.5 times too dark in the shade.
+- **Two exposures.** Scenes have the `demo...` limits and compensation, play the `game...` ones; the walk-in's and play's in memory are those of the file.
+- **Haze.** PES's height fog takes 1.4 % at 70 m and adds next to nothing. Godot's aerial perspective had put 1.4 % of the sky's light there.
+- **The sun's shadow** reaches everywhere: PES takes the darker of its cascades and of a map of the whole stadium made once (`SSLighting_Sun_PrecomputeShadow`, t4).
+  Here the fourth split covers the stadium.
+- The sun's colour was right: the same three numbers at 132 places of PES's memory.
+
+| in play | exposure (EV + compensation) PES | ours | grass PES (R G B) | ours |
+|---|---|---|---|---|
+| 29 wet night | -7.67 | -7.68 | 28 49 5 | 29 47 5 |
+| 54 wet night | -8.14 | -8.23 | 35 59 6 | 35 55 7 |
+| 54 dry night | -9.06 | -9.03 | 63 113 14 | 59 102 9 |
+| 29 dry night | -9.00 | -9.25 | 40 70 8 | 47 77 8 |
+| 29 wet day | -9.91 | -9.80 | 96 184 24 | 94 171 20 |
+| 54 wet day | -10.44 | -10.38 | 120 237 31 | 117 221 26 |
+
+**The meter sees the picture cut off at 1.** PES's picture is a 10-bit target; what lamps and sky have above white is gone before `Tonemap_Lum` reads it. In ten captures the
+metered mean is never more than the screen's (0.173 to 0.174 without a scoreboard, below it with one). Ours counted the glare in full: in the walk-in of stadium 29 it closed 0.6
+too far, the lamps' strength rose with that (0x141A00DA0), and their halos closed it further.
+
+| walk-in, dry night | exposure PES | ours | stand by the lamps PES (R G B) | ours |
+|---|---|---|---|---|
+| 29 | -9.15 | -8.81 | 122 137 148 | 116 124 136 |
+| 54 | -9.42 | -9.48 | 164 286 463 | 166 259 347 |
+
+The grass seen flat was 0.7 of PES's: the composition's sheen for shading model 3 was missing (`pes-port-MatchGrass.md`).
+OPEN: the sky 0.75 in blue at 54.
+Killed: clouds (both halves of the sky table are the same in all 116 files); colour tables (the rig names some for evening, cloud and scenes, but the mean PES meters
+is the mean on the screen, 1.00 to 1.10 with the display on it); lamps that cast shadows (none does).

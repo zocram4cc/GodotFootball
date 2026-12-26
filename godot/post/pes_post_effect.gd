@@ -7,23 +7,44 @@ extends CompositorEffect
 ## grain.
 
 const SHADER_PATH := "res://post/pes_post.glsl"
-const PASSES := ["reduce", "law", "compose"]
+const PASSES := ["reduce", "law", "compose", "screen"]
 const PARAM_FLOATS := 10  # Params layout: see pes_post.glsl and pes_lighting.cpp
 const PARAM_BYTES := 40
 const COMPENSATION := 1  # in them
 const PUSH_BYTES := 16    # two vec2 push constants
 const REDUCE_TILE := 16   # reduce kernel's local size
 const WORK_TILE := 8      # compose kernel's local size
+const SCREEN_SIZE := Vector2i(480, 270)  # the picture for the stadium's screens
 const LAW_THREADS := 256  # law kernel's local size, one group
 
+## Whether the stadium has screens: they show the picture as pes_screen.
+var shows_on_screens := false:
+	set(on):
+		shows_on_screens = on
+		if on and _screen.is_valid():
+			_hang_screen()
+
+## PES keeps limits and a compensation of their own for its scenes.
+var in_scene := false:
+	set(value):
+		if value == in_scene:
+			return
+		in_scene = value
+		_take_params()
+var exposure_ev := 0.0  ## of the picture some frames ago, to compare with PES's
+
 var _rd: RenderingDevice
+var _screen := RID()
+var _screen_texture := Texture2DRD.new()
 var _compiled := false
 var _shader := {}
 var _pipeline := {}
 var _sets := {}
 var _ev := RID()           # two EV slots; the read and write slot swap each frame
 var _params_buf := RID()
-var _params := PackedFloat32Array()
+var _params := PackedFloat32Array()  # one of the next two
+var _play_params := PackedFloat32Array()
+var _scene_params := PackedFloat32Array()
 var _params_dirty := false
 var _initial_ev := -14.0
 var _ev_dirty := true
@@ -42,14 +63,19 @@ func _init() -> void:
 	_rd = RenderingServer.get_rendering_device()
 
 
-## post: {"params": PackedFloat32Array(PARAM_FLOATS), "initial_ev": float}. Resets the
+## post: {"params": PackedFloat32Array(PARAM_FLOATS), "scene_params": the same for scenes, "initial_ev": float}. Resets the
 ## adaptation to the rig's initial exposure.
 func configure(post: Dictionary) -> void:
-	_params = post["params"]
-	_params_dirty = true
+	_play_params = post["params"]
+	_scene_params = post["scene_params"]
+	_take_params()
 	_initial_ev = float(post["initial_ev"])
 	_set_exposure(_initial_ev)
 	_ev_dirty = true
+
+func _take_params() -> void:
+	_params = _scene_params if in_scene else _play_params
+	_params_dirty = true
 
 
 func _render_callback(effect_callback_type: int, render_data: RenderData) -> void:
@@ -92,6 +118,10 @@ func _run(size: Vector2i) -> void:
 	_pass(list, "law", Vector3i(1, 1, 1), slots, ext)
 	_rd.compute_list_add_barrier(list)
 	_pass(list, "compose", work_groups, slots, ext)
+	if shows_on_screens:
+		_rd.compute_list_add_barrier(list)
+		_pass(list, "screen", Vector3i((SCREEN_SIZE.x + WORK_TILE - 1) / WORK_TILE, (SCREEN_SIZE.y + WORK_TILE - 1) / WORK_TILE, 1),
+				Vector2(size) / Vector2(SCREEN_SIZE), ext)
 	_rd.compute_list_end()
 	_ev_read = ev_write
 	# Unlit materials need the exposure (pes_constant.gdshaderinc). It arrives some frames late; it moves slowly.
@@ -107,8 +137,10 @@ func _set_exposure(ev: float) -> void:
 	const BRIGHT := 8192.0  # 2 ^ 13
 	const DARK := 256.0  # 2 ^ 8
 	const MOST_STRENGTH := 32.0
-	RenderingServer.global_shader_parameter_set(&"pes_exposure", pow(2.0, ev))
-	var bright := clampf((pow(2.0, -(ev + _params[COMPENSATION])) - DARK) / (BRIGHT - DARK), 0.0, 1.0)  # rises with the light of the scene
+	var exposure := pow(2.0, ev + _params[COMPENSATION])
+	exposure_ev = ev
+	RenderingServer.global_shader_parameter_set(&"pes_exposure", exposure)
+	var bright := clampf((1.0 / exposure - DARK) / (BRIGHT - DARK), 0.0, 1.0)  # rises with the light of the scene
 	RenderingServer.global_shader_parameter_set(&"pes_lamp_strength", lerpf(1.0, MOST_STRENGTH, bright))
 
 
@@ -146,6 +178,19 @@ func _ensure_base() -> void:
 		return
 	_ev = _rd.storage_buffer_create(8, PackedFloat32Array([_initial_ev, _initial_ev]).to_byte_array())
 	_params_buf = _rd.storage_buffer_create(PARAM_BYTES, _params.to_byte_array())
+	var format := RDTextureFormat.new()
+	format.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
+	format.width = SCREEN_SIZE.x
+	format.height = SCREEN_SIZE.y
+	format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+	_screen = _rd.texture_create(format, RDTextureView.new())
+	if shows_on_screens:
+		_hang_screen.call_deferred()
+
+
+func _hang_screen() -> void:
+	_screen_texture.texture_rd_rid = _screen
+	RenderingServer.global_shader_parameter_set(&"pes_screen", _screen_texture)
 
 
 func _create_targets(size: Vector2i, color: RID) -> void:
@@ -158,7 +203,8 @@ func _create_targets(size: Vector2i, color: RID) -> void:
 	_sets["law"] = _rd.uniform_set_create([
 		_storage(0, _partials), _storage(1, _ev), _storage(2, _params_buf)], _shader["law"], 0)
 	_sets["compose"] = _rd.uniform_set_create([
-		_image(0, color), _storage(1, _ev)], _shader["compose"], 0)
+		_image(0, color), _storage(1, _ev), _storage(2, _params_buf)], _shader["compose"], 0)
+	_sets["screen"] = _rd.uniform_set_create([_image(0, color), _image(1, _screen)], _shader["screen"], 0)
 	_size = size
 	_color = color
 

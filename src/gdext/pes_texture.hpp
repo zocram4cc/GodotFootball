@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "pes/fmdl.hpp"
 #include "pes/vfs.hpp"
 
 namespace godot {
@@ -33,5 +34,7 @@ Ref<Image> LoadPesPixels(const pes::PesVfs& vfs, const std::string& path, std::s
 
 // Gives a material drawn with pes_light.gdshaderinc its row of PES's preset table (MatParamIndex_0).
 void SetMaterialPreset(const pes::PesVfs& vfs, ShaderMaterial* material, int index);
+// The same from the fmdl's own parameters, and for the _4MT and _3MT techniques the rows their MatParamMap picks between.
+void SetMaterialPresets(const pes::PesVfs& vfs, ShaderMaterial* material, const pes::FmdlMaterial& fm);
 
 }  // namespace godot

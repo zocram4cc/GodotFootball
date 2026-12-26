@@ -18,6 +18,7 @@ shader_type spatial;
 #define PES_ID3
 #include "res://shaders/pes_light.gdshaderinc"
 #include "res://shaders/pes_lamp_shadow.gdshaderinc"
+#include "res://shaders/pes_grass_albedo.gdshaderinc"
 
 // ---- material params, by the fmdl's names (values read from st002) ----------
 uniform vec4 AOParamX = vec4(1.0);
@@ -139,20 +140,16 @@ void fragment() {
 	float m4 = 1.0 - clamp(maskRgb.b, 0.0, 1.0);
 
 	// ---- albedo (asm 97-112) ------------------------------------------------
-	vec3 c = vec3(1.0) - (vec3(1.0) - base) * spend;                         // asm 97-98
-	vec3 repaired = base + grainRaw.a * (RepairColor.rgb - base);            // asm 99-100
-	vec3 curve = clamp(vec3(base.r * WithersParameter0.x + WithersParameter3.x,
-	                        base.g * WithersParameter1.x + WithersParameter4.x,
-	                        base.b * WithersParameter2.x + WithersParameter5.x), 0.0, 1.0);   // asm 101-102
-	vec3 tint = curve - repaired;                                             // asm 103
-	float ao = max(raw0.a, maskRgb.r);                                        // asm 105
-	float gW = max(pitchRgb.g, maskRgb.g);                                    // asm 105
-	vec3 y = gW * tint + repaired;                                            // asm 106
-	vec3 n = c * y;                                                           // asm 107
-	vec3 tOut = n * m2;                                                       // asm 110
-	vec3 uOut = vec3(0.8) - tOut;                                             // asm 111
+	vec3 albedo = pes_grass_albedo(base, raw0, grainRaw.a, spend, RepairColor.rgb,
+			vec3(WithersParameter0.x, WithersParameter1.x, WithersParameter2.x),
+			vec3(WithersParameter3.x, WithersParameter4.x, WithersParameter5.x), maskRgb.r, maskRgb.g, m2);
 	float lamps = pes_lamp_light((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz);
-	ALBEDO = srgb_to_linear(clamp(ao * uOut + tOut, 0.0, 1.0) * lamps);       // asm 112; GB0 is read as sRGB
+	// GB2.w, the sheen's weight (asm 72-75, 86-91, 170-175): the slope table's blue by the match of EmissiveParam1 and 2.
+	float sheen = lin * slope.b * mix(em1, em2, pw);
+	// the lamps' shadows take the sheen's light as they take the albedo's
+	vec3 add = pes_grass_sheen(sheen, VIEW_MATRIX) * srgb_to_linear(vec3(lamps));
+	pes_sun_extra = pes_grass_sun_extra(add);
+	ALBEDO = srgb_to_linear(albedo * lamps) + add;  // GB0 is read as sRGB
 
 	// ---- normal (asm 114-152) -----------------------------------------------
 	// n1 is the turf normal, tiled (asm 114-121); g is the flattened grain normal
@@ -180,7 +177,7 @@ void fragment() {
 	float tr = clamp(lin * SrmParameter2.x + SrmParameter5.x, 0.0, 1.0);     // asm 164
 	float specScale = m4 * slope.r * match * (s0 + pes_v7.x);                 // GB2.y (asm 166, 176-178)
 	ROUGHNESS = s1 + pes_v7.y;                                                // GB2.x (asm 166, 177)
-	SPECULAR = pes_specular(specScale);                                      // Godot's own ambient reflection
+	SPECULAR = pes_specular(specScale * pes_grass_spec());                   // Godot's own ambient reflection
 	METALLIC = 0.0;                                                          // GB2.z (asm 179)
 	BACKLIGHT = vec3(m3 * tr, specScale, 0.0);                               // for light()
 	IRRADIANCE = pes_sky_light(NORMAL, INV_VIEW_MATRIX, VERTEX);

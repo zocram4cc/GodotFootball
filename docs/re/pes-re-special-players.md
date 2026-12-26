@@ -88,13 +88,20 @@ Seen:
 - Reads of the word without either function, looked for only right after the getter `0x14124DAD0`: `140503020` bit 36, `140698DA9` 39, `140698DBE`,
   `140817A40` and `1408B9F68` 33, `142130A47` 37, `142130C0D` 32. `1405077AB` keeps the whole word; which bits it takes was not read.
 
-Inferred: bits 41 to 63 have no meaning in PES. Nothing that uses one was found.
-Not known, and to be settled before a card relies on it:
-- whether the row is zeroed before the builder (`0x1408C6560`, `0x1422ED920` run before it): if not, a "free" bit may hold rubbish;
-- who copies the row into the in-match block, and whether as a whole; whether anything counts the bits or compares whole rows (online checks, saves);
-- the 19 calls above.
-The save has no place for a new bit: the table's keys are save fields. A new card has to bring its own list of players, or its own field.
-Quickest proof: in a loaded match, read the word of all 22 men and see that bits 41 to 63 are 0, then watch it for a match.
+**Settled on the evening of 25 December: the bits are free.**
+
+Seen in the code:
+- The row starts at zero: `0x1408C75E0`, called for each man just before the builder, resets it with `0x1408CB080`, which clears all 0x50 bytes.
+- The row is copied whole, `0x140A58F00`, 0x50 bytes, from the squad's man (his skills at +0x78) to the condition of the man who plays (+0xB0), at the
+  start and when he comes on.
+- The 19 calls above, followed up: they ask for numbers up to 0x26. `0x142130704` asks for 0.
+
+Measured, a whole match (39,270 frames, 757 against 721, loaded from PES's menu):
+- 22 million looks at the words of both squads and of the 22 on the pitch: no bit above 40 was ever set.
+- The same match with bit 41 set for everybody, before anything asked for it: every frame the same, byte for byte.
+
+Not looked at: what PES would do with such a bit in an online match or in its own editor. Our program has neither.
+The save has no field for a skill of ours, so who has one stands in a file of its own ([player_skills](../../src/pes/player_skills/README.md)).
 
 ### R. Romário (1630) and H. Mastour (102618)
 
@@ -108,3 +115,39 @@ player's number and the low 5 bits of its byte +2 are the kind asked for, here 2
 Inferred: Mastour stands in the code because his number does not fit the list (16 bits, he has 102618). Why Romário does too is not known; his would fit.
 Not read: where the list is loaded from, who is in it, and what move kind 23 is.
 For a card: "in the list, or one of the two, or has the new skill" at these two places. The list itself might serve for the other special moves as well.
+
+### A second way to ask for one player (25 December, evening; read only)
+
+`0x140A641D0(teams, player, number)` answers whether a man on the pitch has that number. The scan of section 4 looked only for a compare after the two getters and so
+missed its 17 callers:
+
+| number | places |
+|---|---|
+| 1631 Ronaldinho | `1407AC95D`; four in `0x1407D9570`; `1407DA269`; `1407DA873`, `1407DAB3B`; `1407DDFAC`; `14082E625`; `1408505B5`, `140850899`, `140850BF7` |
+| 4522 C. Ronaldo | `14085068E` |
+| 34908 Marcelo | `1408508C4` |
+| 114584 (not looked up) | `1408509CF` |
+| 46235 (not looked up) | `14085168A` |
+
+Seen, in `0x1407D9570`, which turns the kind of a feint into another: for Ronaldinho, or for everybody while the owner's setting `test_personal_feint` of `feint.o` is 1,
+the kinds 0x35, 0x36, 0x49 and 0x4A become 0x4C, 0x4B, 0x4D and 0x4E. **Four feints are his alone**, and no skill opens them.
+So "No Look Pass covers Ronaldinho" (section 3) holds for his two flags only.
+
+**The other places** (read on the same evening, OBS unless marked):
+
+| place | what is his | open to others |
+|---|---|---|
+| `0x1407D9F90`, `0x1407DA3C0` (three) | three further steps of the same feints: other kinds (0x91, 0x92; 0x6D, 0x6E) | only by `test_personal_feint` |
+| `0x1407DDD10` | the same function as Neymar's and Marcelo's kind 0x9 | not read |
+| `0x1407ABBF0` | always one way of falling (`fall_upbody_3_0_000`) where others get one of two or more by chance | nobody |
+| `0x14082E370` | one more way to take the ball down (0x51), under conditions of its place | nobody |
+| `0x14084F990`: may he do this motion | `trap_0_0_000_y6_shoulder_rest_ver21` and `trap_0_3_000_y6_shoulder_rest_ver21`, the ball resting on the shoulder (1631) | with the skills 28 and 3 and a third test |
+| | `trap_0_0_000_y0_lobball_sole_ver23`, a high ball under the sole (1631, 34908) | with the skills 32 and 28, or 32 and a fast ball |
+| | `feint_trap_0_3_f270_y5_back_ver12`, `..f315..`, taking it on the back (4522) | with skill 28 and a third test |
+| | `feintrun_trap_roulette_3_3_360_y0_in_ver23`, a roulette on the first touch (114584) | with the skills 2 and 4 |
+| `0x140851580` | two of the motions `feint_chapeau_..` (46235) | with skill 10 |
+
+So most of these are **motions PES gives by skill as well**: no card needed, the player gets PES's own skills. What nobody else can have are **Ronaldinho's feints** (four kinds and
+their further steps), his motion in `0x1407ABBF0` and his way in `0x14082E370`. They all hang on this one question, `0x140A641D0`, so one card there would open them together.
+
+In the same function Neymar's two feints (0x5B to 0x7F, 0x5C to 0x80, when the fifth argument is 0) are also open to who has PES's skills 1, 2 and 3 together.

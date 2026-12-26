@@ -10,11 +10,12 @@ shader_type spatial;
 render_mode blend_add, depth_draw_never, shadows_disabled;
 #define PES_ID1
 #include "res://shaders/pes_light.gdshaderinc"
+#include "res://shaders/pes_mirror.gdshaderinc"
 
 uniform sampler2D NormalMap_Tex_NRM : filter_linear_mipmap_anisotropic, repeat_enable;     // t1 (x = R*A, y = G)
 uniform sampler2D SubNormalMap_Tex_NRM : filter_linear_mipmap_anisotropic, repeat_enable;  // t5
 uniform sampler2D SpecularMap_Tex_LIN : filter_linear_mipmap_anisotropic, repeat_enable;   // t2: R specular, G roughness
-uniform sampler2D Mask_Tex_LIN : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;  // t4, by the second UV
+uniform sampler2D Mask_Tex_LIN : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;  // t4, by the third UV (in UV2)
 uniform vec4 PuddleSpeed1U;
 uniform vec4 PuddleSpeed1V;
 uniform vec4 PuddleSpeed2U;
@@ -38,4 +39,13 @@ void fragment() {
 	BACKLIGHT = vec3(0.0, gloss, 0.0);  // for light(), as in pes_ggx_decal
 	METALLIC = PUDDLE_METALLIC;
 	NORMAL_MAP = n * 0.5 + 0.5;
+	if (pes_mirrors > 0.0) {
+		SPECULAR = 0.0;  // not Godot's surroundings as well
+		float rough = ROUGHNESS, f0 = 0.04 + 0.96 * PUDDLE_METALLIC;
+		vec3 wn = normalize(mat3(INV_VIEW_MATRIX) * normalize(TANGENT * n.x + BINORMAL * n.y + NORMAL * n.z));
+		vec3 eye = mat3(INV_VIEW_MATRIX) * VIEW, place = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		// RE-APPROX: PES's split-sum table (g_LookupTexture) is not read; Schlick's with the roughness's cap.
+		float share = f0 + (max(1.0 - rough, f0) - f0) * pow(1.0 - clamp(dot(wn, eye), 0.0, 1.0), 5.0);
+		EMISSION = pes_mirrored(place, reflect(-eye, wn), rough) * share;
+	}
 }

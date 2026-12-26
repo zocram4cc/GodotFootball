@@ -49,6 +49,9 @@ std::optional<NextMatch> AskedMatch();
 bool AskedSkip();
 // "continue": since the last call? And whether a break waits for it.
 bool AskedContinue();
+// The orders "highlights" (PES shows them from a break's menu), "highlights next" and "highlights end" (its two buttons while they play).
+enum class Highlights : uint8_t { kNone, kShow, kNext, kEnd };
+Highlights AskedHighlights();
 bool BreaksWait();
 // The computer's changes of men, 0 (off) to 3, as ordered: part of a saved state.
 uint32_t ComputerChanges(int side);
@@ -59,7 +62,11 @@ bool CoachWaits();
 bool CoachPlanOpen();
 // The held orders of the game plan into the data PutTeams has laid down, before the match is loaded from them.
 void OrdersIntoTheTeams();
+// An order for a side of the match that is to be loaded, as OrdersIntoTheTeams takes it.
+void OrderBeforeTheMatch(const std::string& line);
 // Both teams' men and game plans as PutTeams has laid them down, while no match runs; no conditions: they are rolled for each match.
-void ReadPlansBeforeTheMatch(pes::MatchCoach (&out)[2]);
+void ReadPlansBeforeTheMatch(pes::MatchCoach (&out)[2], bool conditions_rolled);
 // Both sides' squads and tactics, after a frame.
 void ReadCoachBoard(pes::MatchCoach (&out)[2]);
+// registry::OrderInfo's data of a side between two frames; 0 while there is none.
+uint64_t SquadRecord(int side);

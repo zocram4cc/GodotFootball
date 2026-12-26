@@ -109,6 +109,12 @@ set_tests_properties(godot_pes_game_plan_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_pes_match_choice_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_match_choice.gd)
 set_tests_properties(godot_pes_match_choice_test PROPERTIES TIMEOUT 120)
+add_test(NAME godot_pes_match_records_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_match_records.gd)
+set_tests_properties(godot_pes_match_records_test PROPERTIES TIMEOUT 120)
+add_test(NAME godot_pes_menu_music_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_menu_music.gd)
+set_tests_properties(godot_pes_menu_music_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_model_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_model.gd)
 set_tests_properties(godot_model_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
@@ -123,6 +129,11 @@ set_tests_properties(godot_animation_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT
 add_executable(pes_uniform_test pes_uniform_test.cpp)
 target_link_libraries(pes_uniform_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_uniform_test)
+
+add_executable(pes_player_skills_test pes_player_skills_test.cpp ${CMAKE_SOURCE_DIR}/src/pes/player_skills/skills.cpp)
+target_include_directories(pes_player_skills_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(pes_player_skills_test PRIVATE GTest::gtest_main)
+gtest_discover_tests(pes_player_skills_test)
 
 add_executable(pes_editsave_test pes_editsave_test.cpp)
 target_link_libraries(pes_editsave_test PRIVATE pesfmt GTest::gtest_main)
@@ -144,6 +155,9 @@ add_executable(pes_fox2_test pes_fox2_test.cpp)
 target_link_libraries(pes_fox2_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_fox2_test)
 
+add_executable(pes_banner_test pes_banner_test.cpp)
+target_link_libraries(pes_banner_test PRIVATE pesfmt GTest::gtest_main)
+gtest_discover_tests(pes_banner_test)
 add_executable(pes_staff_test pes_staff_test.cpp)
 target_link_libraries(pes_staff_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_staff_test)

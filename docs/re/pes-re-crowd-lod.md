@@ -30,7 +30,8 @@ Buckets (`0x14176D8A0`): levels 0 to 2 have six each (the six cloth variants), l
 `audi_model.fpk`'s bodies (about 1600, 850, 800 triangles), levels 3 to 6 the four of `au_Low.fmdl` in `audiLow_model.fpk` (416, 137, 85, 62).
 Inferred from the counts and the bucket layout; the draw itself is not traced. One low body for all models.
 
-`Crowd_InstancingModelDeferred_Low` differs from High in the cloth and colour: mask `au_l_mask_s` or `_w` (32 x 16 cells; a man's clothes
-cell is in the first 8 x 8 for every variant 0 to 5), no face atlas (rows 7 and 8 of `au_l_col_bsm` are skin and hair, their column the
-man's variant), `au_l_nrm` and `au_l_srm` at the plain UV, the team shirt where the mask's alpha is set. `au_l_mask_ns` / `_nw` (national
-teams, by name) and the composite kit are not read.
+`Crowd_InstancingModelDeferred_Low` differs from High in the cloth and colour: mask `au_l_mask_s` or `_w` (32 x 16 cells, an 8 x 8 block
+a body: bodies 0 to 5 in order, then the two rain bodies; a man's clothes cell lies inside his body's block), no face atlas (rows 7
+and 8 of `au_l_col_bsm` are skin and hair, their column the man's face, record byte `+0x23`), `au_l_nrm` and `au_l_srm` at the plain
+UV, the team shirt where the mask's alpha is set. `au_l_mask_ns` / `_nw` (national
+teams, by name) are not read.

@@ -19,7 +19,8 @@ struct MatchSettings {
   std::optional<uint32_t> ball;                            // its number in Ball.bin; the install's default ball when there is no such one
   std::optional<uint32_t> level, injuries;                 // the computer's, from 0; 0 or 1
   std::optional<uint32_t> substitutions, extra_substitutions;  // a side's, and how many more in extra time
-  std::optional<uint32_t> home_condition, away_condition;  // of all the side's men; 5: each man's own at random
+    std::optional<uint32_t> home_condition, away_condition;  // of all the side's men; 5: each man's own at random
+    std::optional<uint32_t> condition_seed;                  // the men's conditions are rolled from it, so that a plan and its match agree
   std::optional<uint32_t> home_kit, away_kit;              // a team's kits from 0; the first when it has no such one
 };
 // Their names, as options of the program (behind "--") and in the order "match HOME AWAY [NAME VALUE]...".
@@ -30,7 +31,10 @@ inline constexpr SettingName kSettingNames[] = {
     {"grass", &MatchSettings::grass}, {"pitch", &MatchSettings::pitch}, {"ball", &MatchSettings::ball}, {"level", &MatchSettings::level},
     {"injuries", &MatchSettings::injuries}, {"substitutions", &MatchSettings::substitutions}, {"extra-substitutions", &MatchSettings::extra_substitutions},
     {"home-condition", &MatchSettings::home_condition}, {"away-condition", &MatchSettings::away_condition},
-    {"home-kit", &MatchSettings::home_kit}, {"away-kit", &MatchSettings::away_kit}};
+    {"home-kit", &MatchSettings::home_kit}, {"away-kit", &MatchSettings::away_kit}, {"condition-seed", &MatchSettings::condition_seed}};
+// The program's generator is made once, long before a state is saved, and every state brings the same one along: the men's condition for the day
+// comes from it. This makes it anew from a seed, as 0x1415870F0 does.
+void SeedProgram(uint64_t seed);
 // The setting of that name, or null.
 std::optional<uint32_t>* Setting(MatchSettings& settings, std::string_view name);
 // What `with` gives, over what `settings` has.
