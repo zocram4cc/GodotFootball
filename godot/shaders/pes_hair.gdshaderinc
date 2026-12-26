@@ -9,6 +9,8 @@
 // a'^0.75. What stays of the pattern is its mean, which is what is blended here.
 // Two passes of ours: pes_hair.gdshader draws what is nearly covered solid, so that strands hide each other by depth, and
 // pes_hair_blend.gdshader (HAIR_BLEND) blends the rest over it.
+// HAIR_DECAL, pes3DDC_Hair2 (pes3ddf_hair2_decal.ps: the hair painted on the scalp): the same colour, laid on the skin by the picture's
+// alpha, read no coarser than mip 5; what the Bayer pattern cuts (alpha under 0.7 x its cell) is again taken by its mean.
 // ponytail: the reconstruction's 5x5 blur of the lit hair is not drawn; needs a copy of the lit picture.
 #include "res://shaders/pes_light.gdshaderinc"
 
@@ -43,6 +45,10 @@ void fragment() {
 	if (!two_sided && !FRONT_FACING) {
 		discard;
 	}
+#ifdef HAIR_DECAL
+	vec4 base = textureLod(Base_Tex_SRGB, UV, min(textureQueryLod(Base_Tex_SRGB, UV).y, 5.0));
+	ALPHA = base.a * min(base.a / DITHER_SPAN, 1.0);
+#else
 	vec4 base = texture(Base_Tex_SRGB, UV);
 	float coverage = hair_coverage(base.a);
 #ifdef HAIR_BLEND
@@ -54,6 +60,7 @@ void fragment() {
 	if (coverage < SOLID_COVERAGE) {
 		discard;
 	}
+#endif
 #endif
 	if (has_Base_Tex_2_SRGB) {
 		base.rgb = texture(Base_Tex_2_SRGB, UV2).rgb;

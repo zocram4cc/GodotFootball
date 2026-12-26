@@ -758,9 +758,10 @@ these show the change, not parity. The pairs are in the user cache, `gf-Material
 | port | from | before -> after |
 |---|---|---|
 | `fox3DFW_Glass` (spectacles) | `fox3dfw_glass.ps` | solid white lenses -> tinted see-through lenses mirroring their cube |
-| `pes3DFW_Glass` (tunnel windows) | `pes3dfw_glass.ps` | white pane -> dark pane. **Open**: the fmdl reader skips vertex colour, whose alpha multiplies the picture's 0.88 |
+| `pes3DFW_Glass` (tunnel windows) | `pes3dfw_glass.ps` | white pane -> dark pane. **Open**: the shader covers by the picture's alpha (0.88) times the instance's (`cb5[8].w`; no vertex colour), and no PES picture of this pane says whether it is that dark |
 | `pes3DDF_Bill_Analog_NrmUV` | `pes3ddf_bill_analog_nrmuv.ps` | blank grey LED boards -> their advertisements |
 | `pes3DDF_WavingSurface` | `pes3ddf_waving_surface.vs` | flat flag -> four waves. INF: its clock is taken as seconds |
+| `pes3DDC_Hair2` (hair painted on the scalp) | `pes3ddf_hair2_decal.ps` | a hard opaque cap at the hairline -> laid on the skin by its alpha, lit as hair |
 | `_Color_NDR` | `pes3dfw_constant_color_ndr.ps` | lit white -> the picture times `SelfColor`, alpha too |
 | `_UvMatrix` | `pes3dfw_constant_srgb_uvmat.vs` | substitute board's digits lit as a surface -> unlit at `SelfColorIntensity` |
 | `_MaskUV` | `fox3ddf_ggx_layer_bl_mu.ps` | straight dark streaks across stadium 54's walls -> mottled dirt |
@@ -775,6 +776,12 @@ do not draw); Blin, cloth and the rest write a constant 1 on shading model 0, wh
 **Open:** the officials' `*_Cloth*` materials (shader `fox3ddf_cloth.ps`: a weave in the second UV space, a sheen
 `pow(1 - n.v, Incidence_Roughness) x spec` towards `Incidence_Color`) wait for a loader of their fmdls. `_4MT` combined with
 GGX, layers or `_SubNorm` takes the first preset.
+
+**Vertex colour.** The fmdl reader skips it, and nothing we draw needs it yet. Of the shaders behind the table's techniques
+these read `COLOR`: `pes3ddf_hair2` and `_nrmuv` (red and blue move the vertices, by engine constants `cb4[6..7]`; INF:
+wind and motion), `pes3dfw_eyeocclusion` (red picks between two engine values, `cb4[0].xy` from `Rotations`, that darken
+or lighten the lids' shade; the fmdl carries none), the crowd's (another lane) and the goal net's. The uniform, skin and hair
+decal vertex shaders pass it on, but their pixel shaders do not take it in; the glass shaders' `v2.w` is `cb5[8].w`.
 
 ### 9.2 The table
 
@@ -791,7 +798,7 @@ GGX, layers or `_SubNorm` takes the first preset.
 | `pes3DDC_Adjust_100` | 2245 | 2236 | 4 | 5 | 0 | decal (colour blend rate) |
 | `pes3DDC_Wet` | 2236 | 2236 | 0 | 0 | 0 | wet (characters) |
 | `fox3DDC_GGX` | 1920 | 0 | 1873 | 47 | 0 | decal |
-| `pes3DDC_Hair2` | 944 | 944 | 0 | 0 | 0 | **stand-in** in characters (warns); hair is another lane |
+| `pes3DDC_Hair2` | 944 | 944 | 0 | 0 | 0 | ported now: `pes_hair_decal`. The 896 of the edit hairstyles name no picture and no loader reads those packs |
 | `fox3DFW_ConstantSRGB_NDR` | 820 | 637 | 180 | 2 | 1 | constant / glow |
 | `fox3DFW_ConstantSRGB_NDR_Solid` | 648 | 603 | 42 | 0 | 3 | constant / glow |
 | `pes3DDF_Hair2_NrmUV` | 560 | 560 | 0 | 0 | 0 | hair shader |
