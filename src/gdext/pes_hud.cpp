@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <thread>
 
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -259,7 +260,12 @@ void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, 
   const auto digit = font.Find('0');
   const double cap = digit ? digit->top * size : 0;
   double x = (box.x - width * squeeze) * text.align / 2.0;
-  const double base = (box.y + cap) / 2;  // INF: PES's vertical place inside the box is not decoded
+  double base = (box.y + cap) / 2;  // INF: PES's vertical place inside the box is not decoded
+  // PES sets each glyph's left edge and the base line on whole pixels (read off its pictures): a font of twice the size then
+  // falls two by two into the pixels, where a letter between them comes out blurred with a pale line beside it.
+  const bool upright = at.columns[0].y == 0 && at.columns[1].x == 0 && at.columns[0].x != 0 && at.columns[1].y != 0;
+  const auto whole = [upright](double local, double scale, double origin) { return upright ? (std::round(origin + scale * local) - origin) / scale : local; };
+  base = whole(base, at.columns[1].y, at.columns[2].y);
   for (const pes::afp::Run& run : pes::afp::Runs(utf8)) {
     const Color ink = run.colour ? Color(run.colour->r, run.colour->g, run.colour->b, run.colour->a * colour.a) : colour;
     for (uint32_t c : pes::afp::Font::Characters(run.text)) {
@@ -291,8 +297,10 @@ void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, 
       const Letter& l = letter->second;
       if (l.image.is_valid()) {
         server->canvas_item_add_set_transform(item, at);
+        const int margin = l.coloured ? 0 : kLetterMargin;  // `left` counts the image's clear rim in
+        const double edge = whole(x + (l.left + margin) * size * squeeze, at.columns[0].x, at.columns[2].x) - margin * size * squeeze;
         server->canvas_item_add_texture_rect(
-            item, Rect2(real_t(x + l.left * size * squeeze), real_t(base - l.top * size), real_t(l.image->get_width() * size * squeeze), real_t(l.image->get_height() * size)),
+            item, Rect2(real_t(edge), real_t(base - l.top * size), real_t(l.image->get_width() * size * squeeze), real_t(l.image->get_height() * size)),
             l.image->get_rid(), false, l.coloured ? Color(1, 1, 1, ink.a) : ink);
       }
       x += l.advance * size * squeeze;
