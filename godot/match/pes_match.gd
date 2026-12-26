@@ -675,7 +675,7 @@ func _show_kept_picture(amount: float, alpha: float) -> void:
 		if film_s >= 0.0:
 			amount = clampf(1.0 - (film_s - WIPE_COVERS_FROM / WIPE_FILM_FPS) / WIPE_GOES_S, 0.0, 1.0)
 	_kept.visible = amount > 0.0
-	_kept.modulate.a = amount
+	_kept.material.set_shader_parameter("cover", amount)
 
 func _build_players() -> void:
 	for i in pes_match.man_count():
