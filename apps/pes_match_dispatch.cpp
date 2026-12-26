@@ -69,6 +69,8 @@ PesDispatch __wrap_lookup(uint64_t va) {
   if (va >= kPesCodeLow && va < kPesCodeHigh)  // elsewhere is a system call nobody models, or no address at all
     if (const auto f = PesEmulate(va, [](uint64_t a) { return Known(a).fn; })) return {f};
 #endif
+  if (const auto import = ImportName(va); !import.empty())
+    std::fprintf(stderr, "pes_match: the import %.*s has no model\n", int(import.size()), import.data());
   std::fprintf(stderr, "pes_match: frame %d reaches a function the layer does not hold, from pes_match+%#tx (nm -n names it); PES's calls so far:", g_frame_number,
                static_cast<const char*>(__builtin_return_address(0)) - &__executable_start);
   PrintPesCallers();

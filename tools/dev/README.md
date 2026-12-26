@@ -58,7 +58,7 @@ The same spec and seed write the same bytes. The spec is documented in the modul
   differences: the lock wrappers, the clock and the thread id, and whatever reaches a GF service (`stubs.json`: the graphics allocator).
 - Before each check the runner changes 2,600 pages in a child and refuses to go on unless its own comparison sees every one. To doubt a
   result, run PES against itself (both children native): it must be all identical.
-- A function "entered but not in the layer" is work left, not a failure: `grow_layer.py --exe PES_EXE ADDRESS` adds it.
+- A function "entered but not in the layer" is work left, not a failure: `grow_layer.py --exe PES2021.exe ADDRESS` adds it.
 
 ## Many matches unattended: `soak.py`
 

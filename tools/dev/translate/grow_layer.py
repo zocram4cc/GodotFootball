@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """grow_layer.py: functions the PES layer lacks, with all they call, into layer_addresses.txt.
 
-Usage: grow_layer.py --exe PES_EXE VA...
+Usage: grow_layer.py --exe PES2021.exe VA...
 """
 import argparse
 import os
 import re
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -92,13 +93,16 @@ def closure(image, vas, held):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--exe", required=True, help="the dump of the running game (tools/pes21_import/README.md)")
+    ap.add_argument("--exe", required=True, help="PES2021.exe of PES 2021")
     ap.add_argument("vas", nargs="+", metavar="VA")
     args = ap.parse_args()
     made_for, listed = layer_list.read()
-    layer_list.check_image(args.exe, made_for)
+    layer_list.check_exe(args.exe, made_for)
     listed = {"0x" + va for va in listed}
-    found = closure(args.exe, ["0x%X" % int(va, 16) for va in args.vas], listed)
+    with tempfile.TemporaryDirectory() as d:
+        laid = os.path.join(d, "PES2021.laid")
+        layer_list.lay_out(args.exe, laid)
+        found = closure(laid, ["0x%X" % int(va, 16) for va in args.vas], listed)
     new = layer_list.add(args.exe, {va[2:] for va in found})
     print("%s: %d functions, %d of them new to the list" % (" ".join(args.vas), len(found), new), file=sys.stderr)
 

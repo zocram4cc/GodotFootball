@@ -10,7 +10,7 @@ const DATA := "Data"
 const EXIT_CODE := 2
 
 ## What can be seen without starting anything; "" when nothing is missing.
-static func of(root: String, state: String, image: String, program: String) -> String:
+static func of(root: String, state: String, program: String) -> String:
 	if root.is_empty():
 		return "No PES 2021 folder is named: start with  -- --pes21-root DIR"
 	if not FileAccess.file_exists(root.path_join(EXE)) or not DirAccess.dir_exists_absolute(root.path_join(DATA)):
@@ -19,20 +19,16 @@ static func of(root: String, state: String, image: String, program: String) -> S
 		return "No start state is named: start with  --pes-state DIR  or set PES_STATE"
 	if not DirAccess.dir_exists_absolute(state):
 		return "The start state does not exist:\n%s" % state
-	if image.is_empty():
-		return "No program image is named: start with  --pes-image FILE  or set PES_EXE"
-	if not FileAccess.file_exists(image):
-		return "The program image does not exist:\n%s" % image
 	if not FileAccess.file_exists(program):
 		return "The match program is not built yet:\n%s" % program
 	return ""
 
-## What the match program says when it is asked for its menus and ends at once.
-static func told_by(program: String, state: String, image: String) -> String:
+## What the match program says when it is asked for its menus and ends at once: a PES2021.exe of another version among it.
+static func told_by(program: String, state: String, exe: String) -> String:
 	var told: Array = []
-	OS.execute(program, [state, image, "--menu"], told, true)
+	OS.execute(program, [state, exe, "--menu"], told, true)
 	var lines := String(told[0]).strip_edges().split("\n")
-	return "The match program cannot start from this state and image:\n%s\n%s\n%s" % [lines[-1], state, image]
+	return "The match program cannot start from this state and PES 2021:\n%s\n%s\n%s" % [lines[-1], state, exe]
 
 func tell(trouble: String) -> void:
 	push_error(trouble)

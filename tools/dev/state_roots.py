@@ -39,7 +39,7 @@ class Memory:
         if i < 0 or va + size > self.ranges[i][0] + self.ranges[i][1]:
             return None
         start, _, offset, source = self.ranges[i]
-        return self.maps[source][offset + va - start:offset + va - start + size]
+        return self.maps[source != 0][offset + va - start:offset + va - start + size]  # 1 and 3: the program, at its address in the image
 
     def word(self, va):
         raw = self.read(va, 8)

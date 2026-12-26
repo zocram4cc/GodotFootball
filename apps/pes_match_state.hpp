@@ -8,8 +8,8 @@
 
 #include "pes_match_process.hpp"
 
-// Lays the state's memory, and the image, down at the addresses they had in the game.
-void LoadState(const std::string& dir, const char* image);
+// Lays the state's memory, and the program from PES2021.exe (pes_match_program.hpp), down at the addresses they had in the game.
+void LoadState(const std::string& dir, const char* exe);
 
 // The state's ranges of memory in this process, each by its address and its bytes.
 std::vector<std::pair<uint64_t, uint64_t>> StateRanges();

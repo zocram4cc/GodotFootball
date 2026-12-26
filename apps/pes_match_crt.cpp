@@ -1,8 +1,5 @@
 // The C runtime and Windows calls the layer has no model for: rcx, rdx or xmm0, xmm1 in, rax or xmm0 out. The table of them by
-// their import slots stands at the end.
-#include <unistd.h>
-#include <fcntl.h>
-
+// the imports' names stands at the end.
 #include <xmmintrin.h>
 
 #include <algorithm>
@@ -16,6 +13,7 @@
 
 #include "pes_match_heap.hpp"
 #include "pes_match_process.hpp"
+#include "pes_match_program.hpp"
 #include "pes_match_streams.hpp"
 #include "pes_match_system.hpp"
 
@@ -233,39 +231,56 @@ void Finite(PesState& s) {
   double v;
   std::memcpy(&v, s.xmm[0], sizeof v), s.gpr[RAX] = std::isfinite(v);
 }
-constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
-    {0x14252F428, CounterRate}, {0x14252F430, Counter}, {0x1425301D0, Finite}, {0x142530350, ControlFloats},  // the light's solver
-    {0x142530708, Swap16}, {0x142530700, Swap32}, {0x142530710, Swap64},  // the big-endian menu movies
-    {0x142530118, Malloc}, {0x142530148, Calloc}, {0x142530110, Realloc}, {0x142530120, AlignedMalloc}, {0x142530108, FreeBlock},
-    {0x142530128, FreeBlock}, {0x142530268, Fmod}, {0x142530190, Single<std::round>}, {0x1425301B0, Single<std::log10>},
-    {0x142530258, Single<std::exp>}, {0x1425302C0, Real<std::log10>}, {0x1425302C8, Real<std::exp>}, {0x1425302E8, Real<std::log>},
-    {0x1425302B8, Real<std::sin>}, {0x1425302D8, Real<std::cos>}, {0x1425302A0, Real<std::tan>}, {0x1425300A0, Strtol}, {0x142530098, Strtoul},
-    {0x14252FC90, NoSuchThing},
-    {0x1425305C0, Tolower}, {0x142530628, Isspace}, {0x14252FD60, Strchr}, {0x14252FD58, Strrchr}, {0x14252FDA8, Strstr}, {0x14252FDC8, Memchr}, {0x142530670, StrtokS}, {0x15B9606C0, StrtokS},
-    {0x142530070, Atol},   {0x142530090, Strtod},   {0x15B960100, Strtod},     {0x1425300B0, Atof},     {0x142530158, FreeLocale}, {0x142530160, CreateLocale},
-    {0x142530198, Fmodf},  {0x1425301E0, Pow},  {0x142530248, Ceil},     {0x142530260, Floor},      {0x1425305A0, Strcmp},
-    {0x1425305B0, Isdigit}, {0x1425305B8, Isalpha}, {0x142530608, Iscntrl},
-    {0x14252F390, Sleep},  {0x15B960E20, Sleep}, {0x15B960F00, Chkstk}, 
-    {0x142530250, Modf}, {0x15B960300, Modf}, {0x142530210, Frexp}, {0x15B9602D0, Frexp}, {0x142530220, Ldexp}, {0x15B9602D8, Ldexp}, {0x142530188, OfFloat<::cbrtf>}, {0x15B960268, OfFloat<::cbrtf>}, {0x1425301F8, OfFloat<::tanf>}, {0x15B960350, OfFloat<::tanf>}, {0x142530208, OfFloat<::cosf>}, {0x15B960288, OfFloat<::cosf>}, {0x142530218, OfFloat<::sinf>}, {0x15B960328, OfFloat<::sinf>}, {0x142530228, OfFloat<::acosf>}, {0x15B960230, OfFloat<::acosf>}, {0x142530230, OfFloat<::asinf>}, {0x15B960240, OfFloat<::asinf>}, {0x142530240, OfFloat<::atanf>}, {0x15B960260, OfFloat<::atanf>}, {0x142530278, OfFloat<::logf>}, {0x15B9602F8, OfFloat<::logf>}, {0x142530238, OfFloats<::atan2f>}, {0x15B960258, OfFloats<::atan2f>}, {0x142530290, OfFloats<::powf>}, {0x15B960310, OfFloats<::powf>}, {0x1425301A0, OfDouble<::fabs>}, {0x15B9602A8, OfDouble<::fabs>}, {0x142530270, OfDouble<::acos>}, {0x15B960228, OfDouble<::acos>}, {0x142530280, OfDouble<::asin>}, {0x15B960238, OfDouble<::asin>}, {0x142530288, OfDouble<::atan>}, {0x15B960248, OfDouble<::atan>}, {0x142530298, OfDouble<::tanh>}, {0x15B960358, OfDouble<::tanh>}, {0x1425302B0, OfDouble<::sinh>}, {0x15B960330, OfDouble<::sinh>}, {0x1425302D0, OfDouble<::cosh>}, {0x15B960290, OfDouble<::cosh>},
-    {0x1425306F8, Qsort}, {0x15B960768, Qsort}, 
-    {0x1425305C8, StrncpyS}, {0x15B9606A0, StrncpyS}, {0x1425305D0, StrncatS}, {0x15B960688, StrncatS}, {0x142530658, StrcatS}, {0x15B960650, StrcatS}, {0x142530630, Strncpy}, {0x15B960698, Strncpy}, {0x142530668, Strncat}, {0x15B960680, Strncat}, {0x142530648, Strnlen}, {0x15B9606A8, Strnlen}, {0x142530678, Strspn}, {0x15B9606B8, Strspn}, {0x142530640, Strcspn}, {0x15B960670, Strcspn}, {0x142530618, Strpbrk}, {0x15B9606B0, Strpbrk}, {0x142530588, Stricmp}, {0x15B9605E0, Stricmp}, {0x142530590, Strnicmp}, {0x15B9605E8, Strnicmp}, {0x142530680, Wcslen}, {0x15B9606E0, Wcslen},
-    {0x1425305F8, Isupper}, {0x15B960640, Isupper}, {0x142530688, Islower}, {0x15B960628, Islower}, {0x142530610, Isalnum}, {0x15B960608, Isalnum}, {0x1425305E0, Ispunct}, {0x15B960630, Ispunct}, {0x1425305F0, Isxdigit}, {0x15B960648, Isxdigit},
-    {0x14252FA10, MakeStreambuf}, {0x15B960F98, MakeStreambuf}, {0x14252F940, MakeOstream}, {0x15B960F90, MakeOstream}, {0x14252FAC8, MakeIostream}, {0x14252FAB0, Unmake}, {0x14252F990, Setw}, {0x14252F918, PutNumber}, {0x14252F948, Unmake}, {0x15B960F78, Unmake}, {0x14252FA08, Unmake}, {0x15B960FD8, Unmake}, {0x14252F930, Unmake}, {0x15B960FD0, Unmake}, {0x14252F968, Unmake}, {0x15B960FB8, Unmake},
-    {0x14252F9F0, Sputc}, {0x15B961240, Sputc}, {0x14252F8D8, Sputn}, {0x15B9612A8, Sputn}, {0x14252F958, Setstate}, {0x15B961218, Setstate}, {0x14252FA48, No}, {0x15B961280, No}, {0x14252F7C0, Unmake}, {0x14252F7C8, Unmake}, {0x14252F7D0, Unmake}, {0x15B9610D8, Unmake}, {0x15B961118, Unmake}, {0x15B9611C8, Unmake}, {0x14252F928, Unmake}, {0x15B9610E0, Unmake},
-    {0x14252F9E8, ForwardSputn}, {0x15B961248, ForwardSputn}, {0x14252F418, LocalTime}, {0x15B960B20, LocalTime}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1A8, MakeMutex}, {0x15B9609B0, MakeMutex}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
-std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: the state's import, or the one the layer was built from
+constexpr struct { std::string_view name; void (*model)(PesState&); } kRuntime[] = {
+    {"QueryPerformanceFrequency", CounterRate}, {"QueryPerformanceCounter", Counter}, {"_finite", Finite}, {"_controlfp", ControlFloats},  // the light's solver
+    {"_byteswap_ushort", Swap16}, {"_byteswap_ulong", Swap32}, {"_byteswap_uint64", Swap64},  // the big-endian menu movies
+    {"malloc", Malloc}, {"calloc", Calloc}, {"realloc", Realloc}, {"_aligned_malloc", AlignedMalloc}, {"free", FreeBlock}, {"_aligned_free", FreeBlock}, {"fmod", Fmod}, {"roundf", Single<std::round>},
+    {"log10f", Single<std::log10>}, {"expf", Single<std::exp>}, {"log10", Real<std::log10>}, {"exp", Real<std::exp>}, {"log", Real<std::log>},
+    {"sin", Real<std::sin>}, {"cos", Real<std::cos>}, {"tan", Real<std::tan>}, {"strtol", Strtol}, {"strtoul", Strtoul}, {"GetSystemMetrics", NoSuchThing},
+    {"tolower", Tolower}, {"isspace", Isspace}, {"strchr", Strchr}, {"strrchr", Strrchr}, {"strstr", Strstr}, {"memchr", Memchr}, {"strtok_s", StrtokS},
+    {"atoi", Atol}, {"atol", Atol}, {"strtod", Strtod}, {"atof", Atof}, {"_free_locale", FreeLocale}, {"_create_locale", CreateLocale}, {"fmodf", Fmodf}, {"pow", Pow},
+    {"ceil", Ceil}, {"floor", Floor}, {"strcmp", Strcmp}, {"isdigit", Isdigit}, {"isalpha", Isalpha}, {"iscntrl", Iscntrl}, {"Sleep", Sleep},
+    {"__chkstk", Chkstk}, {"modf", Modf}, {"frexp", Frexp}, {"ldexp", Ldexp}, {"cbrtf", OfFloat<::cbrtf>}, {"tanf", OfFloat<::tanf>},
+    {"cosf", OfFloat<::cosf>}, {"sinf", OfFloat<::sinf>}, {"acosf", OfFloat<::acosf>}, {"asinf", OfFloat<::asinf>}, {"atanf", OfFloat<::atanf>},
+    {"logf", OfFloat<::logf>}, {"atan2f", OfFloats<::atan2f>}, {"powf", OfFloats<::powf>}, {"fabs", OfDouble<::fabs>}, {"acos", OfDouble<::acos>},
+    {"asin", OfDouble<::asin>}, {"atan", OfDouble<::atan>}, {"tanh", OfDouble<::tanh>}, {"sinh", OfDouble<::sinh>}, {"cosh", OfDouble<::cosh>},
+    {"qsort", Qsort}, {"strncpy_s", StrncpyS}, {"strncat_s", StrncatS}, {"strcat_s", StrcatS}, {"strncpy", Strncpy}, {"strncat", Strncat},
+    {"strnlen", Strnlen}, {"strspn", Strspn}, {"strcspn", Strcspn}, {"strpbrk", Strpbrk}, {"_stricmp", Stricmp}, {"_strnicmp", Strnicmp}, {"wcslen", Wcslen},
+    {"isupper", Isupper}, {"islower", Islower}, {"isalnum", Isalnum}, {"ispunct", Ispunct}, {"isxdigit", Isxdigit},
+    // PES's C++ streams
+    {"??0?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAA@XZ", MakeStreambuf},
+    {"??0?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z", MakeOstream},
+    {"??0?$basic_iostream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@@Z", MakeIostream},
+    {"??1?$basic_iostream@DU?$char_traits@D@std@@@std@@UEAA@XZ", Unmake}, {"?setw@std@@YA?AU?$_Smanip@_J@1@_J@Z", Setw},
+    {"??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@H@Z", PutNumber}, {"??0?$basic_ios@DU?$char_traits@D@std@@@std@@IEAA@XZ", Unmake},
+    {"??1?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAA@XZ", Unmake}, {"??1?$basic_ostream@DU?$char_traits@D@std@@@std@@UEAA@XZ", Unmake},
+    {"??1?$basic_ios@DU?$char_traits@D@std@@@std@@UEAA@XZ", Unmake}, {"?sputc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHD@Z", Sputc},
+    {"?xsputn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA_JPEBD_J@Z", Sputn},
+    {"?setstate@?$basic_ios@DU?$char_traits@D@std@@@std@@QEAAXH_N@Z", Setstate}, {"?uncaught_exception@std@@YA_NXZ", No},
+    {"?imbue@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAXAEBVlocale@2@@Z", Unmake},
+    {"?_Unlock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAAXXZ", Unmake}, {"?_Lock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAAXXZ", Unmake},
+    {"?_Osfx@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAXXZ", Unmake},
+    {"?sputn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAA_JPEBD_J@Z", ForwardSputn}, {"GetLocalTime", LocalTime},
+    {"InitializeCriticalSection", InitializeLock}, {"InitializeCriticalSectionEx", InitializeLock}, {"CreateMutexW", MakeMutex},
+    {"TryEnterCriticalSection", Yes}, {"memcpy", Memcpy}, {"memmove", Memcpy}, {"memset", Memset}};
+std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches
+std::map<uint64_t, std::string> g_imported;          // every address that stands for an import, with its name
 
 }  // namespace
 
-void ReadRuntimeSlots(const char* image) {
-  const int exe = open(image, O_RDONLY);
-  for (const auto& r : kRuntime) {
-    uint64_t built = 0;
-    if (pread(exe, &built, sizeof built, off_t(r.slot - kImageBase)) != ssize_t(sizeof built)) Die("the image lacks an import slot", r.slot);
-    g_runtime[built] = g_runtime[At<uint64_t>(r.slot)] = r.model;
+void BindRuntime() {
+  std::map<std::string_view, void (*)(PesState&)> models;
+  for (const auto& r : kRuntime) models.emplace(r.name, r.model);
+  for (Import& i : BindImports()) {
+    if (const auto model = models.find(i.name); model != models.end()) g_runtime[i.address] = model->second;
+    g_imported[i.address] = std::move(i.name);
   }
   g_runtime[kSetw] = SetWidth;
-  close(exe);
+}
+
+std::string_view ImportName(uint64_t va) {
+  const auto import = g_imported.find(va);
+  return import != g_imported.end() ? std::string_view(import->second) : std::string_view();
 }
 
 void (*RuntimeModel(uint64_t va))(PesState&) {

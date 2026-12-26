@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""build_layer.py: libpestranslated.a, every function of layer_addresses.txt translated from the user's image and compiled.
+"""build_layer.py: libpestranslated.a, every function of layer_addresses.txt translated from the user's PES2021.exe and compiled.
 
-Usage: tools/build_pes_layer.sh --exe PES_EXE --out DIR [--jobs N]
+Usage: tools/build_pes_layer.sh --exe PES2021.exe --out DIR [--jobs N]
 
 DIR/units holds the generated C++ (several functions a file), DIR/obj an object for each, both named by the hash of what they are made
 from; DIR/runs keeps the translation of each group of functions with what it asked of the list. So a second run translates only the groups a
-change of the list touches (all of them when the image or the translator differ), and compiles only the units whose text, headers or compiler
-differ. The generated text holds constants of the user's image: DIR is a build directory, never committed.
+change of the list touches (all of them when the exe or the translator differ), and compiles only the units whose text, headers or compiler
+differ. DIR/PES2021.laid is the exe as it lies in memory, which the translator reads. The generated text holds constants of the user's
+exe: DIR is a build directory, never committed.
 """
 import argparse
 import concurrent.futures
@@ -144,7 +145,7 @@ def translate_run(exe, run):
     for va in run:
         text, why = translate("0x" + va)
         outside = outside_calls(exe, text) if text else []
-        out.append((None, "0x%s calls %s, not in the list: grow_layer.py --exe PES_EXE %s adds it" % (va, " ".join(outside), " ".join(outside)))
+        out.append((None, "0x%s calls %s, not in the list: grow_layer.py --exe PES2021.exe %s adds it" % (va, " ".join(outside), " ".join(outside)))
                    if outside else (text, why))
     return out
 
@@ -197,7 +198,8 @@ def translated_units(exe, image, addresses, out, jobs):
     unknown = replaced - set(addresses)
     if unknown:
         raise SystemExit("pes_match replaces functions that are not in the address list: %s" % " ".join(sorted(unknown)))
-    made_by = digest(image, *contents(sources + [os.path.join(HERE, "function_starts.txt")]))
+    sources += [os.path.join(HERE, "function_starts.txt"), layer_list.LAY_OUT]
+    made_by = digest(image, *contents(sources))
     key = digest(made_by, *addresses, *sorted(wrapped), " ".join(sorted(replaced)))
     listing = os.path.join(out, "units.txt")
     if os.path.exists(listing):
@@ -240,17 +242,19 @@ def translated_units(exe, image, addresses, out, jobs):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--exe", required=True, help="the dump of the running game (tools/pes21_import/README.md)")
+    ap.add_argument("--exe", required=True, help="PES2021.exe of the user's PES 2021")
     ap.add_argument("--out", required=True, help="the directory of the library and everything it is made from")
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or os.cpu_count()))
     args = ap.parse_args()
     made_for, addresses = layer_list.read()
-    layer_list.check_image(args.exe, made_for)
+    layer_list.check_exe(args.exe, made_for)
     if not shutil.which(COMPILE[0]):
         raise SystemExit("there is no %s in PATH: the layer is compiled with it" % COMPILE[0])
-    exe, out = os.path.abspath(args.exe), os.path.abspath(args.out)
+    out = os.path.abspath(args.out)
     for d in ("units", "obj", "runs"):
         os.makedirs(os.path.join(out, d), exist_ok=True)
+    exe = os.path.join(out, "PES2021.laid")
+    layer_list.lay_out(args.exe, exe)
 
     units = translated_units(exe, made_for, addresses, out, args.jobs)
     with open(os.path.join(RUNTIME, "pes_native.cpp")) as f:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The start state of a match program: the memory of your own running PES 2021, taken as it begins a frame.
 
-Usage: sudo python3 take_state.py STATE_DIR IMAGE.bin [--pid PID]        IMAGE.bin: dump_image.py's, of the same PES
+Usage: sudo python3 take_state.py STATE_DIR PES2021.exe [--pid PID]        PES2021.exe: the running game's own
 
 PES must be up, past its title screen. Every thread gets a hardware breakpoint on the frame function; the thread that reaches it is the
 game's own, and all stand still while the memory is read (some seconds). Then PES goes on as if nothing had been. Nothing of PES is
@@ -15,9 +15,11 @@ import os
 import signal
 import struct
 import sys
+import tempfile
 import time
 
 from dump_image import find_pid
+from lay_out import lay_out
 
 IMAGE_BASE = 0x140000000
 FRAME = 0x141B4F730  # PES's whole frame, called once a frame by its logic thread; rcx is the job graph
@@ -155,11 +157,11 @@ def ranges(pid):
                 yield begin, end
 
 
-def write_memory(pid, image_path, out):
-    """mem.bin and native_maps.txt: runs of (va, size, offset, source), source 1 for pages that are the image file's."""
+def write_memory(pid, laid_path, out):
+    """mem.bin and native_maps.txt: runs of (va, size, offset, source), source 3 for pages that are the program's as PES2021.exe lays it."""
     zero, runs, at = bytes(PAGE), [], 0
-    with open("/proc/%d/mem" % pid, "rb", 0) as mem, open(image_path, "rb") as f, open(os.path.join(out, "mem.bin"), "wb") as to:
-        image = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+    with open("/proc/%d/mem" % pid, "rb", 0) as mem, open(laid_path, "rb") as f, open(os.path.join(out, "mem.bin"), "wb") as to:
+        program = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
         for begin, end in ranges(pid):
             for start in range(begin, end, CHUNK):
                 size = min(CHUNK, end - start)
@@ -170,8 +172,8 @@ def write_memory(pid, image_path, out):
                     continue
                 for i in range(0, len(block), PAGE):
                     va, page, rva = start + i, block[i:i + PAGE], start + i - IMAGE_BASE
-                    if 0 <= rva < len(image) and page == image[rva:rva + PAGE]:
-                        source, offset = 1, rva
+                    if 0 <= rva < len(program) and page == program[rva:rva + PAGE]:
+                        source, offset = 3, rva
                     else:
                         source, offset = 0, at
                         if page != zero:
@@ -192,19 +194,22 @@ def write_memory(pid, image_path, out):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("state")
-    ap.add_argument("image")
+    ap.add_argument("exe")
     ap.add_argument("--pid", type=int)
     ap.add_argument("--entry", type=lambda s: int(s, 16), default=FRAME, help=argparse.SUPPRESS)
     args = ap.parse_args()
     os.makedirs(args.state)  # never over another state
     pid = args.pid or find_pid()
-    with Stopped(pid, args.entry) as stopped:
-        r = general(stopped.tid)
-        fp = registers(stopped.tid, NT_PRFPREG, 512)
-        with open("/proc/%d/mem" % pid, "rb", 0) as mem:
-            mem.seek(r["rsp"])
-            back = struct.unpack("<Q", mem.read(8))[0]
-        size = write_memory(pid, args.image, args.state)
+    with tempfile.TemporaryDirectory() as d:
+        laid = os.path.join(d, "PES2021.laid")
+        lay_out(args.exe, laid)
+        with Stopped(pid, args.entry) as stopped:
+            r = general(stopped.tid)
+            fp = registers(stopped.tid, NT_PRFPREG, 512)
+            with open("/proc/%d/mem" % pid, "rb", 0) as mem:
+                mem.seek(r["rsp"])
+                back = struct.unpack("<Q", mem.read(8))[0]
+            size = write_memory(pid, laid, args.state)
     with open(os.path.join(args.state, "native_ctx.bin"), "wb") as f:
         # The debugger's own flag (RF) is not PES's.
         f.write(struct.pack("<5Q", args.entry, back, r["gs_base"], r["eflags"] & ~0x10000, struct.unpack_from("<I", fp, 24)[0]))

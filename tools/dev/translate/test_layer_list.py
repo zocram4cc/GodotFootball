@@ -2,7 +2,7 @@
 """test_layer_list.py: the list of the functions the PES layer holds, and its update from a scratch layer.
 
 An update adds every pes_fn_<VA>.cpp of the directories it is given: sorted, each once, what the list held before kept.
-A list that is out of order, or that was made for another image, is refused and stays as it was. Exit 0 green, 1 red.
+A list that is out of order, or that was made for another exe, is refused and stays as it was. Exit 0 green, 1 red.
 """
 import os
 import subprocess
@@ -53,7 +53,7 @@ def main():
             f.write(image)
         r = update(path, other, os.path.join(d, "a"))
         with open(path) as f:
-            check("another image is refused, and the list is as it was", r.returncode != 0 and f.read() == before)
+            check("another exe is refused, and the list is as it was", r.returncode != 0 and f.read() == before)
         with open(path, "w") as f:
             f.write(before + "140001000\n")
         r = update(path, exe, os.path.join(d, "a"))
