@@ -616,6 +616,8 @@ func _add_kept_picture() -> void:
 	_kept = TextureRect.new()
 	_kept.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_kept.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_kept.material = ShaderMaterial.new()
+	_kept.material.shader = preload("res://shaders/pes_kept_picture.gdshader")
 	_kept.visible = false
 	add_child(layer)
 	layer.add_child(_kept)
@@ -673,7 +675,7 @@ func _show_kept_picture(amount: float, alpha: float) -> void:
 		if film_s >= 0.0:
 			amount = clampf(1.0 - (film_s - WIPE_COVERS_FROM / WIPE_FILM_FPS) / WIPE_GOES_S, 0.0, 1.0)
 	_kept.visible = amount > 0.0
-	_kept.modulate.a = amount
+	_kept.material.set_shader_parameter("cover", amount)
 
 func _build_players() -> void:
 	for i in pes_match.man_count():
@@ -733,8 +735,8 @@ func _build_player(i: int) -> Node3D:
 	library.set_appearance(pes_match.man_look(i))
 	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper, -1, captain)
 	if body == null:
-		# ponytail: no face pack, neither his own nor the one his record names: PES makes this face from his edit data (Montage), which has
-		# no builder yet (docs/ports/pes-port-ManDetails.md 3); one of PES's own players' stands in for it.
+		# ponytail: no face pack and no hair PES's rule names for his record (docs/re/pes-re-face.md 8): another man's face
+		# stands in for his.
 		if _own_faces.is_empty():
 			_own_faces = _faces("").filter(func(id: int) -> bool: return id < FIRST_PACK_FACE)
 		if not _own_faces.is_empty():

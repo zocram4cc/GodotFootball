@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <optional>
 #include <map>
 #include <mutex>
 #include <utility>
@@ -252,20 +253,58 @@ Ref<Texture> MakeTexture(const pes::PesVfs& vfs, const std::string& path, std::s
 
 }  // namespace
 
-void SetMaterialPreset(const pes::PesVfs& vfs, ShaderMaterial* material, int index) {
-  // 256 presets of two float4 (docs/re/pes-re-shaders.md 2.2): A.x is F0, B the specular tint and the wrap weight.
+namespace {
+
+// 256 presets of two float4 (docs/re/pes-re-shaders.md 2.2): A.x is F0, B the specular tint and the wrap weight.
+struct Preset {
+  float f0;
+  Vector4 tint;
+};
+
+std::optional<Preset> ReadPreset(const pes::PesVfs& vfs, int index) {
   constexpr const char* TABLE = "Fox/Asset/#Win/material_params.fmtt";
   constexpr size_t PRESETS = 256, PRESET_FLOATS = 8;
   std::string err;
   const auto blob = vfs.Read(TABLE, &err);
   if (!blob || blob->size() < PRESETS * PRESET_FLOATS * sizeof(float) || index < 0 || index >= int(PRESETS)) {
     UtilityFunctions::push_warning("PES material preset ", index, " unreadable: ", String(err.c_str()));
-    return;
+    return std::nullopt;
   }
   float p[PRESET_FLOATS];
   std::memcpy(p, blob->data() + index * sizeof p, sizeof p);
-  material->set_shader_parameter("preset_f0", p[0]);
-  material->set_shader_parameter("preset_tint", Vector4(p[4], p[5], p[6], p[7]));
+  return Preset{p[0], Vector4(p[4], p[5], p[6], p[7])};
+}
+
+}  // namespace
+
+void SetMaterialPreset(const pes::PesVfs& vfs, ShaderMaterial* material, int index) {
+  if (const auto preset = ReadPreset(vfs, index)) {
+    material->set_shader_parameter("preset_f0", preset->f0);
+    material->set_shader_parameter("preset_tint", preset->tint);
+  }
+}
+
+void SetMaterialPresets(const pes::PesVfs& vfs, ShaderMaterial* material, const pes::FmdlMaterial& fm) {
+  constexpr int SLOTS = 4;  // pes_light.gdshaderinc's preset_f0s
+  int index[SLOTS] = {-1, -1, -1, -1};
+  for (const auto& [name, v] : fm.params)
+    for (int slot = 0; slot < SLOTS; ++slot)
+      if (name == "MatParamIndex_" + std::to_string(slot)) index[slot] = int(v.x);
+  if (index[0] < 0) return;
+  SetMaterialPreset(vfs, material, index[0]);
+  if (index[1] < 0) return;
+  PackedFloat32Array f0s;
+  PackedVector4Array tints;
+  Preset last{};
+  for (int slot = 0; slot < SLOTS; ++slot) {
+    // _3MT names three: its map's upper half is the third (fox3ddf_blin_3mt.ps).
+    if (index[slot] >= 0)
+      if (const auto preset = ReadPreset(vfs, index[slot])) last = *preset;
+    f0s.push_back(last.f0);
+    tints.push_back(last.tint);
+  }
+  material->set_shader_parameter("preset_f0s", f0s);
+  material->set_shader_parameter("preset_tints", tints);
 }
 
 }  // namespace godot

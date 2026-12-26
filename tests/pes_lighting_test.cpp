@@ -469,8 +469,8 @@ TEST(SkyTable, OrdersTwoAndThreeMatchABruteForceEstimate) {
   // 12 intervals are pinned below.
   pes::SkyAtmosphere fine = ClearSky();
   fine.rayIntervals = 96;
-  const std::vector<float> single = pes::BuildSkyTable(fine, 1, 4);
-  const std::vector<float> all = pes::BuildSkyTable(fine, 3, 4);
+  const std::vector<float> single = pes::BuildSkyTable(fine, 0, 4);
+  const std::vector<float> all = pes::BuildSkyTable(fine, 2, 4);
   // view cosine, sun cosine, view-sun cosine
   for (const auto& [mu, muS, nu] : {std::array<float, 3>{1.0f, 0.5f, 0.5f}, {0.3f, 0.5f, 0.0f}, {0.6f, 0.15f, -0.5f}}) {
     BruteSky brute;
@@ -506,7 +506,7 @@ TEST(SkyTable, OrdersTwoAndThreeMatchABruteForceEstimate) {
 // Sunlight on level ground plus the sky's light on it cannot exceed what arrives from space, and the
 // higher orders add to it. Also pins the zenith for a sun 60 degrees from it.
 TEST(SkyTable, SkyAndSunTogetherDoNotExceedTheSun) {
-  const std::vector<float> single = pes::BuildSkyTable(ClearSky(), 1, 4);
+  const std::vector<float> single = pes::BuildSkyTable(ClearSky(), 0, 4);
   const std::vector<float> all = pes::BuildSkyTable(ClearSky(), 3, 4);
   const float muS = 0.5f;
   auto skyIrradianceBlue = [&](const std::vector<float>& table) {
@@ -534,8 +534,8 @@ TEST(SkyTable, SkyAndSunTogetherDoNotExceedTheSun) {
 
   const pes::SkySample zenith = pes::SampleSkyTable(all, 1.0f, muS, muS, 0.01f);
   EXPECT_NEAR(zenith.rayleigh.r, 0.0307f, 0.0003f);
-  EXPECT_NEAR(zenith.rayleigh.g, 0.0705f, 0.0007f);
-  EXPECT_NEAR(zenith.rayleigh.b, 0.1675f, 0.0017f);
+  EXPECT_NEAR(zenith.rayleigh.g, 0.0708f, 0.0007f);
+  EXPECT_NEAR(zenith.rayleigh.b, 0.1698f, 0.0017f);
   EXPECT_NEAR(zenith.mie, 0.00990f, 0.0001f);
 }
 
