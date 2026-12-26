@@ -152,7 +152,12 @@ void fragment() {
 	vec3 tOut = n * m2;                                                       // asm 110
 	vec3 uOut = vec3(0.8) - tOut;                                             // asm 111
 	float lamps = pes_lamp_light((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz);
-	ALBEDO = srgb_to_linear(clamp(ao * uOut + tOut, 0.0, 1.0) * lamps);       // asm 112; GB0 is read as sRGB
+	// GB2.w, the sheen's weight (asm 72-75, 86-91, 170-175): the slope table's blue by the match of EmissiveParam1 and 2.
+	float sheen = lin * slope.b * mix(em1, em2, pw);
+	// the lamps' shadows take the sheen's light as they take the albedo's
+	vec3 add = pes_grass_sheen(sheen, VIEW_MATRIX) * srgb_to_linear(vec3(lamps));
+	pes_sun_extra = pes_grass_sun_extra(add);
+	ALBEDO = srgb_to_linear(clamp(ao * uOut + tOut, 0.0, 1.0) * lamps) + add;  // asm 112; GB0 is read as sRGB
 
 	// ---- normal (asm 114-152) -----------------------------------------------
 	// n1 is the turf normal, tiled (asm 114-121); g is the flattened grain normal
@@ -180,7 +185,7 @@ void fragment() {
 	float tr = clamp(lin * SrmParameter2.x + SrmParameter5.x, 0.0, 1.0);     // asm 164
 	float specScale = m4 * slope.r * match * (s0 + pes_v7.x);                 // GB2.y (asm 166, 176-178)
 	ROUGHNESS = s1 + pes_v7.y;                                                // GB2.x (asm 166, 177)
-	SPECULAR = pes_specular(specScale);                                      // Godot's own ambient reflection
+	SPECULAR = pes_specular(specScale * pes_grass_spec());                   // Godot's own ambient reflection
 	METALLIC = 0.0;                                                          // GB2.z (asm 179)
 	BACKLIGHT = vec3(m3 * tr, specScale, 0.0);                               // for light()
 	IRRADIANCE = pes_sky_light(NORMAL, INV_VIEW_MATRIX, VERTEX);
