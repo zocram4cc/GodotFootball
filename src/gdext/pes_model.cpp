@@ -37,6 +37,9 @@ constexpr const char* CONSTANT_BLEND_SHADER = "res://shaders/pes_constant_blend.
 constexpr const char* GOAL_NET_SHADER = "res://shaders/pes_goalnet.gdshader";
 constexpr const char* PITCH_TECHNIQUE = "pes3DDF_Pitch2020";
 constexpr const char* BILL_ROLE = "Base_Tex_SRGB_1";
+// The LED boards, lit (pes3ddf_bill_analog_nrmuv.ps): the first picture, turned to the second times FadeColor outside its first tile
+// or by FadeValue. ponytail: here the first picture alone; of this install's the two are one file and FadeValue is 0.
+constexpr const char* ANALOG_BILL_TECHNIQUE = "pes3DDF_Bill_Analog_NrmUV";
 constexpr const char* BILL_TECHNIQUE = "pes3DFW_Constant_SRGB_Bill";
 constexpr const char* GOAL_NET_PICTURE = "Asset/model/bg/common/goal/sourceimages/x_netPat00.png";
 constexpr const char* GLOSS_ROLE = "SpecularMap_Tex_LIN";
@@ -44,13 +47,13 @@ constexpr const char* PITCH_SHADER = "res://shaders/pes_pitch.gdshader";
 constexpr const char* GGX_DECAL_SHADER = "res://shaders/pes_ggx_decal.gdshader";
 constexpr const char *TWO_SIDED_METAL_SHADER = "res://shaders/pes_ggx_two_sided.gdshader", *BEHIND_CROWD_SHADER = "res://shaders/pes_ggx_behind_crowd.gdshader";
 constexpr const char* GLASS_SHADER = "res://shaders/pes_glass.gdshader";
+constexpr const char* CUBE_GLASS_SHADER = "res://shaders/pes_glass_cube.gdshader";
 constexpr const char *GLOW_SHADER = "res://shaders/pes_glow_blend.gdshader", *ADDED_GLOW_SHADER = "res://shaders/pes_glow_add.gdshader";
 constexpr const char* BLIN_DECAL_SHADER = "res://shaders/pes_blin_decal.gdshader";
 constexpr const char* TEXANIM_SHADER = "res://shaders/pes_texanim.gdshader";
 constexpr const char* TEXANIM_TECHNIQUE = "fox3DDF_GGX_TexAnim_NC";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
 constexpr const char* PUDDLE_TECHNIQUE = "pes3DDC_Puddle_GGX";
-constexpr const char* PRESET_PARAM = "MatParamIndex_0";
 constexpr int NO_FACE = 0;  // static models have no face folder to fall back on
 
 bool EndsWith(std::string_view s, std::string_view tail) {
@@ -61,10 +64,15 @@ bool EndsWith(std::string_view s, std::string_view tail) {
 // variant. fox3DDC_* are Deferred_Decal techniques (the pitch lines and scratch).
 // The solid surfaces fox3DDF_* are two shading models, Blin and GGX (metal), with
 // a layered twin of each for those that read the second texture space.
-// ponytail: _4MT/_3MT take their first material preset everywhere, _SubNorm lacks its fine second normal map.
 bool Contains(std::string_view s, std::string_view part) { return s.find(part) != std::string_view::npos; }
 
+// fox3ddf_blin_4mt and _3mt. ponytail: their GGX, layered and _SubNorm combinations take the first preset everywhere.
+bool PicksPreset(std::string_view technique) {
+  return technique.starts_with("fox3DDF_Blin_4MT") || technique.starts_with("fox3DDF_Blin_3MT");
+}
+
 bool ReadsSecondSpace(std::string_view technique) {
+  if (technique == ANALOG_BILL_TECHNIQUE) return true;  // its normal map
   return technique.starts_with("fox3DDF_") && (Contains(technique, "_Layer") || Contains(technique, "_NrmUV") ||
                                                Contains(technique, "_SubTrm") || Contains(technique, "_UVScroll"));
 }
@@ -78,11 +86,14 @@ int LayerModeOf(std::string_view technique) {
 
 const char* SurfaceShader(std::string_view technique, bool two_sided) {
   const bool metal = technique.starts_with("fox3DDF_GGX");
+  if (technique.starts_with("pes3DDF_WavingSurface"))
+    return two_sided ? "res://shaders/pes_waving_two_sided.gdshader" : "res://shaders/pes_waving.gdshader";
   if (ReadsSecondSpace(technique)) {
     if (metal) return two_sided ? "res://shaders/pes_ggx_layered_two_sided.gdshader" : "res://shaders/pes_ggx_layered.gdshader";
     return two_sided ? "res://shaders/pes_blin_layered_two_sided.gdshader" : "res://shaders/pes_blin_layered.gdshader";
   }
   if (metal) return two_sided ? "res://shaders/pes_ggx_two_sided.gdshader" : "res://shaders/pes_ggx.gdshader";
+  if (PicksPreset(technique)) return two_sided ? "res://shaders/pes_blin_4mt_two_sided.gdshader" : "res://shaders/pes_blin_4mt.gdshader";
   return two_sided ? "res://shaders/pes_blin_two_sided.gdshader" : BLIN_SHADER;
 }
 
@@ -91,17 +102,21 @@ const char* ShaderFor(const std::string& technique) {
   if (technique == BILL_TECHNIQUE) return "res://shaders/pes_bill.gdshader";
   if (technique.starts_with("pes3DFW_Goalnet_Tess")) return GOAL_NET_SHADER;
   if (technique == "fox3DFW_ConstantSRGB_NDR_Solid" || technique == "fox3DFW_Constant_NDR") return CONSTANT_SHADER;
-  // ponytail: _AlphaMask also multiplies in a mask in two further spaces (fox3ddf_*_decal_alphamask.ps), not drawn.
   if (technique.starts_with("fox3DDC_")) return Contains(technique, "_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER;
   if (technique == "pes3DDC_Puddle_GGX" || technique == "pes3DDC_Puddle") return "res://shaders/pes_puddle.gdshader";
   if (technique.starts_with("pes3DDC_Adjust")) return EndsWith(technique, "_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER;
   if (technique.starts_with("pes3DFW_Glass2") || technique.starts_with("pes3DFW_Glass3") || Contains(technique, "_GlassColor")) return GLASS_SHADER;
+  if (technique == "pes3DFW_Glass" || technique == "pes3DFW_Glass_LNM" || technique == "fox3DFW_Glass_LNM") return CUBE_GLASS_SHADER;
+  if (technique == "pes3DFW_ConstantSRGB_UvMatrix") return GLOW_SHADER;
   if (technique == "fox3DFW_ConstantSRGB" || technique == "fox3DFW_ConstantSRGB_UVScroll" || technique == "fox3DFW_Constant") return GLOW_SHADER;
   if (technique == "fox3DFW_Lambert") return "res://shaders/pes_lambert.gdshader";
-  if (technique == "fox3DFW_ConstantSRGB_NDR" || technique == "fox3DFW_Constant_NDR") return CONSTANT_BLEND_SHADER;
+  if (technique == "fox3DFW_ConstantSRGB_NDR" || technique == "fox3DFW_Constant_NDR" || technique == "pes3DFW_Constant_Color_NDR")
+    return CONSTANT_BLEND_SHADER;
   if (technique == TEXANIM_TECHNIQUE) return TEXANIM_SHADER;
   if (technique == "fox3DDF_TempolaryAlbedoView") return "res://shaders/pes_lambert.gdshader";  // no gloss of its own
-  if (technique.starts_with("fox3DD")) return SurfaceShader(technique, false);
+  if (technique.starts_with("fox3DD") || technique == ANALOG_BILL_TECHNIQUE || technique == "pes3DDF_Blin" || technique == "pes3DDF_Blin_LNM" ||
+      technique.starts_with("pes3DDF_WavingSurface"))
+    return SurfaceShader(technique, false);
   return nullptr;
 }
 
@@ -127,14 +142,17 @@ class StaticBuild {
     if (!shaderPath) {
       UtilityFunctions::push_warning("PES technique without a shader, drawn as Blin: ", ToGd(fm.technique));
       shaderPath = BLIN_SHADER;
+    } else if (Contains(fm.technique, "_AlphaMask") || Contains(fm.technique, "_Emissive")) {
+      // ponytail: fox3ddf_*_decal_alphamask.ps's two masks and fox3ddf_ggx_emissive.ps's light are not drawn (19 materials).
+      UtilityFunctions::push_warning("PES technique drawn without what its suffix adds: ", ToGd(fm.technique));
     }
     Ref<ShaderMaterial> mat;
     mat.instantiate();
     mat->set_name(ToGd(fm.name));
     mat->set_shader(ResourceLoader::get_singleton()->load(shaderPath));  // cached by the loader
     for (const auto& [name, v] : fm.params) mat->set_shader_parameter(ToGd(name), Vector4(v.x, v.y, v.z, v.w));
-    for (const auto& [name, v] : fm.params)
-      if (name == PRESET_PARAM) SetMaterialPreset(vfs_, mat.ptr(), int(v.x));
+    SetMaterialPresets(vfs_, mat.ptr(), fm);
+    mat->set_shader_parameter("micro_roughness", Contains(fm.technique, "MicroRoughness"));
     for (const auto& [role, ti] : fm.textures) {
       if (ti < 0 || ti >= int(m.textures.size())) continue;
       if (fm.technique == BILL_TECHNIQUE && resolver_.Resolve(m.textures[ti]).empty()) continue;  // a name PES fills in: HangPictures
@@ -142,16 +160,20 @@ class StaticBuild {
       if (!t) continue;
       mat->set_shader_parameter(ToGd(role), t->tex);
       mat->set_shader_parameter(ToGd("has_" + role), true);
+      if (role == BILL_ROLE && fm.technique == ANALOG_BILL_TECHNIQUE) mat->set_shader_parameter(BASE_ROLE, t->tex);
       if (role == BILL_ROLE) mat->set_shader_parameter("pictures", Array::make(t->tex));  // a hoarding with a picture of its own
       if (role == BASE_ROLE) mat->set_shader_parameter("alpha_tested", t->hasAlpha);
       if (t->hasAlpha && shaderPath == CONSTANT_SHADER)  // unlit surfaces blend by alpha
         mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_BLEND_SHADER));
     }
     if (shaderPath == GOAL_NET_SHADER) PaintNet(mat);
+    if (fm.technique == "pes3DFW_Constant_Color_NDR") mat->set_shader_parameter("self_colored", true);
     if (shaderPath == GLASS_SHADER) mat->set_shader_parameter("normal_by_uv2", EndsWith(fm.technique, "_NrmUV"));
+    if (shaderPath == CUBE_GLASS_SHADER) mat->set_shader_parameter("box_projected", fm.technique.starts_with("pes3DFW"));
     if (ReadsSecondSpace(fm.technique)) {
       mat->set_shader_parameter("normal_by_uv1", Contains(fm.technique, "_NrmUV"));
       mat->set_shader_parameter("layer_mode", LayerModeOf(fm.technique));
+      mat->set_shader_parameter("mask_by_uv2", Contains(fm.technique, "_MaskUV"));
     }
     return mat;
   }
@@ -376,12 +398,13 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
       uint64_t format = 0;
       if (mesh.materialIndex >= 0 && mesh.materialIndex < int(m->materials.size()) && mesh.uv1.size() == mesh.pos.size() &&
           ReadsSecondSpace(m->materials[mesh.materialIndex].technique)) {
-        PackedFloat32Array second;
-        second.resize(int64_t(mesh.uv1.size()) * 2);
-        for (size_t i = 0; i < mesh.uv1.size(); ++i)
-          second.set(int64_t(i) * 2, mesh.uv1[i].x), second.set(int64_t(i) * 2 + 1, mesh.uv1[i].y);
-        arrays[Mesh::ARRAY_CUSTOM0] = second;
-        format = uint64_t(Mesh::ARRAY_CUSTOM_RG_FLOAT) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT;
+        PackedFloat32Array spaces;  // the second in xy, the third (the _MaskUV techniques') in zw
+        for (size_t i = 0; i < mesh.uv1.size(); ++i) {
+          const pes::Vec2 third = i < mesh.uv2.size() ? mesh.uv2[i] : mesh.uv1[i];
+          for (const float c : {mesh.uv1[i].x, mesh.uv1[i].y, third.x, third.y}) spaces.push_back(c);
+        }
+        arrays[Mesh::ARRAY_CUSTOM0] = spaces;
+        format = uint64_t(Mesh::ARRAY_CUSTOM_RGBA_FLOAT) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT;
       }
       am->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays, TypedArray<Array>(), Dictionary(), format);
       if (mesh.materialIndex >= 0 && mesh.materialIndex < int(materials.size()))
