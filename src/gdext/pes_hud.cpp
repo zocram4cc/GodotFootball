@@ -60,6 +60,7 @@ Error PesHud::preload(const String& container) { return !library_.is_null() && L
 void PesHud::_bind_methods() {
   ClassDB::bind_method(D_METHOD("open", "library"), &PesHud::open);
   ClassDB::bind_method(D_METHOD("add_textures", "container"), &PesHud::add_textures);
+  ClassDB::bind_method(D_METHOD("has_image", "image"), &PesHud::has_image);
   ClassDB::bind_method(D_METHOD("preload", "container"), &PesHud::preload);
   ClassDB::bind_method(D_METHOD("add_font", "number", "path"), &PesHud::add_font);
   ClassDB::bind_method(D_METHOD("remove_screen", "movie"), &PesHud::remove_screen);
@@ -209,6 +210,11 @@ void PesHud::set_dots(const String& movie, const PackedVector2Array& places, con
   s->dots = places;
   s->dot_colours = colours;
   s->ball = ball;
+}
+
+bool PesHud::has_image(const String& image) const {
+  const Loaded* holder;
+  return !shared_.empty() && FindRegion(*shared_.front(), FromGd(image), &holder);
 }
 
 const pes::afp::Region* PesHud::FindRegion(const Loaded& from, const std::string& image, const Loaded** holder) const {

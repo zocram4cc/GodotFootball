@@ -10,7 +10,6 @@ signal system_asked  # the system settings, which are not a match's
 
 const Choice := preload("res://match/hud/pes_match_choice.gd")
 const Models := preload("res://match/hud/pes_menu_models.gd")
-const MATCH_BACKGROUND := "system/systemBg_tex/systemBgMlFavoritePlayers"  # INF: the one PES's pictures of the match menu show
 const EMBLEM := "common/render/symbol/emblemLc/emb_%04d_ll.png"
 const CREST := "common/render/symbol/flag/e_%06d_r_ll.png"
 const FLAG := "common/render/symbol/flag/flag_%03d_ll.png"

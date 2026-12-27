@@ -21,6 +21,7 @@ class PesHud : public RefCounted {
   static constexpr int kMatchBold = 21;  // PES's number for the font of its scoreboard and plates
   void open(const Ref<PesLibrary>& library);
   Error add_textures(const String& container);  // pictures that the movies of every screen may use
+  bool has_image(const String& image) const;  // among the textures added
   Error preload(const String& container);       // read and cut before a screen of it shows: add_screen then takes no time
   Error add_font(int number, const String& path);
   // movie of container, placed where the layout file has `place`.

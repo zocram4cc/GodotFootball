@@ -79,7 +79,11 @@ var turf_on := true
 var _break_answered := false  # PES takes some frames to go on
 var _highlights := false      # PES shows them; it comes back to the break's panel
 var _order := ""  # of the menus; none when the match came from the command line, which nobody need watch
-var _curtain := CanvasLayer.new()  # black until the first match stands
+var _curtain := CanvasLayer.new()  # black until the match stands
+var _black := ColorRect.new()
+var _loading_page := preload("res://match/hud/pes_loading_page.gd").new()  # over it
+var _uncovers := false  # the match stands, and the two are going: the page first, then the black
+var _black_goes_s := 0.0
 var _loading := false  # PES loads the ordered match and sends no pictures; the scene does not wait for one
 var _old_gone := true  # the match before it has left PES's frames
 var _sound := preload("res://match/audio/pes_audio.gd").new()
@@ -87,6 +91,7 @@ var _sound := preload("res://match/audio/pes_audio.gd").new()
 const WIPE_FILM := "movie/fade/WEPESwipe_hd.usm"
 const WIPE_FILM_FPS := 60.0
 const WIPE_COVERS_FROM := 6  # the film's picture from which the kept one goes: *(*0x1437F5CF8 + 0x10) + 0x24
+const BLACK_GOES_S := 0.5  # INF: by PES's pictures, 0.7 s apart
 const WIPE_GOES_S := 0.5  # what a replay asks for (0x1420B2B70); ponytail: the kick-off asks for 1.0, and the frame does not say
 var _kept: TextureRect  # the picture PES keeps on the screen while it changes the scene
 var _kept_copy := Texture2DRD.new()
@@ -137,6 +142,10 @@ func _ready() -> void:
 	_plan.layer = _plan.UPPER_LAYER
 	_plan.sounded.connect(_sound.menu_sound)
 	_settings.apply_all()
+	add_child(_loading_page)
+	if _loading_page.setup(library) != OK:
+		push_error("PES's loading page did not load")
+	_loading_page.gone.connect(_uncover)
 	var listed := _add_menu()
 	if listed != 0 and listed != NO_MATCH_IN_STATE:
 		_tell(StartTrouble.told_by(_program(), args["pes-state"], _image()))
@@ -155,6 +164,8 @@ func _ready() -> void:
 	if not _start_match():
 		_tell("The match program did not start:\n%s" % _program())
 		return
+	_loading_page.open()
+	await _loading_page.stands  # PES loads meanwhile; what is built from here on stops the picture
 	_build_players()
 	add_child(_scene_objects)
 	_scene_objects.setup(library)
@@ -205,12 +216,20 @@ func _add_pages() -> void:
 	_settings.apply_all()
 
 func _add_curtain() -> void:
-	var black := ColorRect.new()
-	black.color = Color.BLACK
-	black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_black.color = Color.BLACK
+	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_curtain.layer = CURTAIN_LAYER
-	_curtain.add_child(black)
+	_curtain.add_child(_black)
 	add_child(_curtain)
+
+func _cover() -> void:
+	_uncovers = false
+	_black.modulate.a = 1.0
+	_curtain.visible = true
+	_loading_page.open()
+
+func _uncover() -> void:
+	_black_goes_s = BLACK_GOES_S
 
 func _program(own_start := false) -> String:
 	own_start = own_start or FileAccess.file_exists(String(args["pes-state"]).path_join(STATE_MARK))
@@ -310,7 +329,7 @@ func _play_next(order: String) -> void:
 	_give_planned_orders()
 	_loading = true
 	_old_gone = false
-	_curtain.visible = true
+	_cover()
 	_stadium_for = []  # it is built anew, and lit: the menus' men have a light of their own
 	_run_match(true)
 
@@ -510,8 +529,14 @@ func _process(delta: float) -> void:
 	_accumulator = minf(_accumulator, TICK_S)  # what is left over is not caught up: the match runs late by it
 	if not _hud_added and pes_match.frame_number() > 0:  # the first frame names the scoreboard's licence
 		_add_hud()
-	if _curtain.visible and not _stadium_for.is_empty() and _men_stand():
-		_curtain.visible = false
+	if _curtain.visible and not _uncovers and not _stadium_for.is_empty() and _men_stand():
+		_uncovers = true
+		_loading_page.close()
+	if _black_goes_s > 0.0:
+		_black_goes_s -= delta
+		_black.modulate.a = maxf(_black_goes_s / BLACK_GOES_S, 0.0)
+		_curtain.visible = _black_goes_s > 0.0
+		_uncovers = _curtain.visible
 	var waits: bool = (pes_match.at_break() or pes_match.over()) and not _loading
 	_break_answered = _break_answered and waits
 	if _highlights:
@@ -766,12 +791,15 @@ func _men_stand() -> bool:
 	return true
 
 # Another man took a place (a substitution), or a new match began.
+# While the loading page stands one of them a picture, so that it goes on; else
 # ponytail: built in the picture that needs him, 0.15-0.5 s; threads built them without stopping the picture, but hung the quit that
 # came while they ran (branch Smoothness-wip).
 func _dress_men() -> void:
 	for i in pes_match.man_count():
 		if pes_match.man_id(i) != 0 and _dress(i) != _dressed[i]:  # 0: PES has nobody there now, as while it sets a new match's men up
 			_replace_player(i)
+			if _curtain.visible and not _uncovers:
+				return
 
 func _replace_player(i: int) -> void:
 	var id := pes_match.man_id(i)

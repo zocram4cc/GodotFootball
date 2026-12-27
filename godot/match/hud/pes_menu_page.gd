@@ -16,6 +16,7 @@ const FONTS := {PES: "common/menu/font/pes_fnt.bin", MATCH_BOLD: "common/menu/fo
 const FOLDER := "common/menu/%s.bin"
 const TEXTURES: PackedStringArray = ["system/cmnTexture", "system/cmnTexturePes", "system/cmnPlate", "system/systemBgAnime_0_tex"]
 const PLATES := "system/cmnPlate"
+const MATCH_BACKGROUND := "system/systemBg_tex/systemBgMlFavoritePlayers"  # by PES's pictures of the match menu and of the page while a match loads
 const PARTS := "system/cmnPartsPrimitive"
 const COMPOSITE := "system/cmnPartsComposite"
 const LEFT := 0

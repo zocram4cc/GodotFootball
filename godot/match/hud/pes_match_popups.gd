@@ -4,11 +4,12 @@ extends RefCounted
 
 const PICTURE := "common/render/symbol/flag/%s.png"
 const FILE := "common/render/%s"
-# PES puts these into the place of its statistics box (0x140D90A90 and 0x1420F29A0 return 7, game2d_stats); the others have their own.
+# PES puts these into the place of its statistics box (0x140D90A90 and 0x1420F29A0 return 7, game2d_stats), and the winners banner (row 5) into one that is
+# written another way; the others have their own.
 # The films hold no stop, so a clip PES never plays runs to its last label. PES darkens the shoot-out's left lamps itself and leaves the right ones to this
 # (0x1420EAA50; both rows are grey in the game at 0-0). ponytail: PesHud rests such clips on their first picture; only this film shows the difference.
 const RUN_OUT := {"game2d_pkScore": "lamp_off"}
-const PLACES := {"game2d_card": "game2d_stats", "game2d_memberChange": "game2d_stats", "game2d_goal": "game2d_stats"}
+const PLACES := {"game2dCompeWinner": "game2d_compeWinner", "game2d_card": "game2d_stats", "game2d_memberChange": "game2d_stats", "game2d_goal": "game2d_stats"}
 const NEW_TICKS := 4  # a screen whose last label is older than this was up before we looked
 
 var _hud: PesHud
