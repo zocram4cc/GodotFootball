@@ -27,14 +27,14 @@ PAGE = full_snapshot.PAGE
 
 
 def image_id(exe):
-    """The hash of what every dump of the same game holds alike: all sections but .data (the game's variables), the sites the game
-    patches in itself taken as zero (image_hashes.json's masks, .impdata's volatile pages)."""
+    """The hash of what every dump of the same game holds alike: all sections but .data (the game's variables) and .impdata (the packer writes
+    a few bytes into some hundred of its pages at every start), the sites the game patches in itself and its tables of Windows' functions
+    taken as zero (image_hashes.json's masks)."""
     with open(os.path.join(IMPORT_DIR, "image_hashes.json")) as f:
         masks = {name: [(int(va, 16), size) for va, size in s.get("mask", ())] for name, s in json.load(f)["sections"].items()}
-    masks[full_snapshot.IMPDATA.decode()] = [(verify_image.BASE + rva, PAGE) for rva in full_snapshot.IMPDATA_VOLATILE_RVA]
     whole = hashlib.sha256()
     for name, va, size in verify_image.section_bounds(exe):
-        if name != ".data":
+        if name not in (".data", full_snapshot.IMPDATA.decode()):
             whole.update(("%s %x %x %s\n" % (name, va, size, verify_image.hash_range(exe, va, size, masks.get(name, ())))).encode())
     return whole.hexdigest()
 
