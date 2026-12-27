@@ -228,6 +228,11 @@ Fall, Sole Trap, Chapeau Touch, Sombrero Touch, Nedved Drive and Robben Drive (b
 hand and was not counted. **`1407DA269` answering shows that the computer's command numbers above are not all**: it lies behind commands 0x08, 0x09
 or 0x0B, marked "pad" above. Until the computer's commands are read completely, no "pad" entry is proven.
 
+**Carded since (27 December).** The 35 celebrations: `0x140478190` uses the number it asks at `0x14047826F` and `0x1404782DB` for nothing but the table lookup
+(read to the end of both asks); the scene goes to its object `+0x138`. Both calls ask only when bit 18 of the man's flags (`0x140A632F0`) is clear. The star cue:
+`0x140A3B1F0` writes the man's identity to the caller's buffer, number in the upper half; `0x14048A580` only compares it there. Marcelo's turn:
+the call at `0x1407DDF77`.
+
 ## Rules bound to a team (26 December)
 
 Scanned: every `>> 14` and `& 0x3FFF` of a team key and compares of whole keys in the match, scene and computer code, and the readers of the derby flag.

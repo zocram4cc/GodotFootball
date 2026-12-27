@@ -110,8 +110,13 @@ As the kicks were actually taken in the four matches of the paired rules (8 of t
 
 ## What computer players reach (27-12-26)
 
-Every rule of [pes-re-special-players](../re/pes-re-special-players.md) is a card, 23 in all, except the goal celebrations of 35 players and the crowd's "star" cue; skill bits
-41 to 63 are all used. One hook on `0x140A62D90` and `0x140A641D0` picks the answer by the place that asks (`kPlaces`). Neymar's feints are Feint Artist, his fall is Show Fall.
+Every rule of [pes-re-special-players](../re/pes-re-special-players.md) can be given to any player: 23 cards (skill bits 41 to 63, all used) and, beside them
+in the same file, `Star` and `Celebration of NUMBER`. One hook on `0x140A62D90` and `0x140A641D0` picks the answer by the place that asks (`kPlaces`). Neymar's feints
+are Feint Artist, his fall is Show Fall, Marcelo's sharp turn is part of Sole Trap.
+
+**Celebration, seen** (`pes_match_emulate`, 701-702, 6 minutes, temporary prints): scorer 70201, seed 4, given 7511: PES asks, is answered 7511 and stores
+scene 196893; seed 2, given 1631: scene 196934; without a celebration the stored scene is 0. Not seen: the scene on screen, and a comparison with PES's table.
+**Star, never seen:** no run reached `0x14048A76C` (no call in seeds 1 to 4); only read. Marcelo's turn: only read.
 
 Counted in sixteen whole matches of the computer against itself (ten minutes each): how often a card gave the answer where PES asks. PES may have answered the same without it, and
 an answer is not yet something one sees in play. In the first eight every man had sixteen cards and one of the seven with motions of their own; in the other eight every man had the

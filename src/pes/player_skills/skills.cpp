@@ -64,6 +64,13 @@ const Card* CardNamed(std::string_view name) {
   return card == std::end(kCards) ? nullptr : card;
 }
 
+// The men PES has a goal celebration scene for (the table it reads at 0x140478190), by number.
+constexpr uint32_t kCelebrated[] = {815,    857,    866,    970,    1631,   2089,   2380,   2453,   2586,   2826,   3497,   4251,
+                                    7511,   8639,   36714,  42641,  113370, 115976, 117559, 118718, 121864, 123447, 125740, 130523,
+                                    133704, 134567, 134583, 134622, 134632, 134666, 134671, 134684, 136057, 136067, 136074};
+static_assert(std::ranges::is_sorted(kCelebrated));
+constexpr std::string_view kStar = "Star", kCelebrationOf = "Celebration of ";
+
 std::optional<uint32_t> NumberIn(std::string_view text) {
   uint32_t number = 0;
   const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), number);
@@ -72,18 +79,27 @@ std::optional<uint32_t> NumberIn(std::string_view text) {
 
 std::string Quoted(std::string_view text) { return '"' + std::string(text) + '"'; }
 
+// A number as it stands in PES's memory, without two bits that say how the man was made (PES: 0x141FE40CF takes them off).
+constexpr uint32_t Plain(uint32_t player_number) { return player_number & 0x800BFFFF; }
+
 }  // namespace
 
 void HandOut(SkillList list) { g_given = std::move(list); }
 
 uint64_t SkillsOf(uint32_t player_number) {
   if (g_given.of_player.empty()) return 0;
-  constexpr uint32_t kNumber = 0x800BFFFF;  // without two bits that say how the man was made (PES: 0x141FE40CF takes them off)
-  const auto has = g_given.of_player.find(player_number & kNumber);
+  const auto has = g_given.of_player.find(Plain(player_number));
   return has == g_given.of_player.end() ? 0 : has->second;
 }
 
-bool NoneGiven() { return g_given.of_player.empty(); }
+uint32_t CelebrationOf(uint32_t player_number) {
+  const auto has = g_given.celebration_of.find(Plain(player_number));
+  return has == g_given.celebration_of.end() ? 0 : has->second;
+}
+
+bool IsStar(uint32_t player_number) { return g_given.stars.contains(Plain(player_number)); }
+
+bool NoneGiven() { return g_given.of_player.empty() && g_given.celebration_of.empty() && g_given.stars.empty(); }
 
 SkillList ReadSkillList(std::string_view text) {
   SkillList list;
@@ -104,8 +120,18 @@ SkillList ReadSkillList(std::string_view text) {
     }
     while (!line.empty()) {
       const std::string_view name = Trimmed(TakeUntil(line, ','));
-      if (const Card* card = CardNamed(name)) list.of_player[*number] |= BitOf(card->skill);
-      else problem("no skill " + Quoted(name));
+      if (const Card* card = CardNamed(name)) {
+        list.of_player[*number] |= BitOf(card->skill);
+      } else if (IsSameName(name, kStar)) {
+        list.stars.insert(*number);
+      } else if (IsSameName(name.substr(0, kCelebrationOf.size()), kCelebrationOf)) {
+        const std::string_view whose = Trimmed(name.substr(kCelebrationOf.size()));
+        const auto celebrated = NumberIn(whose);
+        if (celebrated && std::ranges::binary_search(kCelebrated, *celebrated)) list.celebration_of[*number] = *celebrated;
+        else problem("PES has no goal celebration of " + Quoted(whose));
+      } else {
+        problem("no skill " + Quoted(name));
+      }
     }
   }
   return list;
