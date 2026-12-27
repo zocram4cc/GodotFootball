@@ -3,6 +3,7 @@
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/texture.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
+#include <godot_cpp/variant/typed_array.hpp>
 #include <array>
 #include <optional>
 
@@ -24,7 +25,7 @@ class PesLibrary : public RefCounted {
   Error open(const String& root);
   String mount_report() const;
   PackedStringArray list(const String& prefix) const;
-  PackedStringArray cut_models(const String& cut_file) const;  // the models of the rigid objects a cut file (.fdc) names; may run in a thread
+  TypedArray<PackedStringArray> cut_models(const String& cut_file) const;  // of each object of a cut file (.fdc): its model, and the skeleton that moves it, if one does
   // The user's EDIT00000000: each player's appearance as the game shows it.
   // Without it, players fall back to PlayerAppearance.bin, as in the game.
   Error load_edit_save(const String& path);

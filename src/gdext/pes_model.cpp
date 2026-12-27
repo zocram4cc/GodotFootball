@@ -10,6 +10,7 @@
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/classes/skeleton3d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -20,11 +21,14 @@
 #include <unordered_map>
 
 #include "gdext/pes_mesh.hpp"
+#include "gdext/pes_skin.hpp"
 #include "gdext/pes_movie.hpp"
 #include "gdext/pes_texture.hpp"
+#include "pes/ask.hpp"
 #include "pes/fmdl.hpp"
 #include "pes/fpk.hpp"
 #include "pes/pack_rules.hpp"
+#include "pes/skl.hpp"
 #include "pes/stadium.hpp"
 #include "pes/stadium_light.hpp"
 
@@ -496,6 +500,7 @@ void PlayFilm(const Ref<PesLibrary>& library, const pes::PlacedModel& model, int
 }  // namespace
 
 void PesModelBuilder::_bind_methods() {
+  ClassDB::bind_method(D_METHOD("build_moved", "library", "fpk_path", "skeleton_path"), &PesModelBuilder::build_moved);
   ClassDB::bind_method(D_METHOD("build_model", "library", "fpk_path", "member", "bones"), &PesModelBuilder::build_model, DEFVAL(PackedStringArray()));
   ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather", "night", "home_team"), &PesModelBuilder::build_stadium, DEFVAL(-1));
   ClassDB::bind_method(D_METHOD("has_own_light", "stadium"), &PesModelBuilder::has_own_light);
@@ -517,6 +522,36 @@ Node3D* PesModelBuilder::build_model(const Ref<PesLibrary>& library, const Strin
   }
   StaticBuild build(vfs);
   return MeshMembers(build, *fpk, *pack, packPath.substr(packPath.find_last_of('/') + 1), want, {}, bones);
+}
+
+Node3D* PesModelBuilder::build_moved(const Ref<PesLibrary>& library, const String& fpk_path, const String& skeleton_path) const {
+  if (library.is_null()) return nullptr;
+  std::string err;
+  const auto ask = library->vfs().Read(FromGd(skeleton_path), &err), pack = library->vfs().Read(FromGd(fpk_path), &err);
+  const auto names = ask ? pes::ParseAsk(*ask, &err) : std::nullopt;
+  const auto fpk = pack ? pes::FpkArchive::Parse(*pack, &err) : std::nullopt;
+  if (!names || !fpk) return nullptr;
+  std::vector<pes::SklBone> skl;
+  for (const auto& e : fpk->entries)
+    if (e.path.ends_with(".skl")) skl = pes::ParseSkl(std::span(*pack).subspan(e.offset, e.size), &err).value_or(skl);
+  PackedStringArray bones;
+  for (const pes::AskBone& b : *names) bones.push_back(ToGd(b.name));
+  Node3D* models = build_model(library, fpk_path, "", bones);
+  if (!models) return nullptr;
+  Skeleton3D* skeleton = memnew(Skeleton3D);
+  skeleton->set_name("Pose");
+  for (int64_t i = 0; i < bones.size(); ++i) skeleton->add_bone("b" + String::num_int64(i));
+  const Ref<Skin> skin = SkinOntoClips(*names, skl);
+  const TypedArray<Node> meshes = models->find_children("*", "MeshInstance3D", true, false);
+  for (int64_t i = 0; i < meshes.size(); ++i) {
+    MeshInstance3D* mesh = Object::cast_to<MeshInstance3D>(meshes[i]);
+    mesh->set_skin(skin);
+    mesh->set_skeleton_path(NodePath("../../../Pose"));  // out of its fmdl's node and the pack's
+  }
+  Node3D* root = memnew(Node3D);
+  root->add_child(skeleton);
+  root->add_child(models);
+  return root;
 }
 
 Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadium_id, int weather, bool night, int home_team) const {

@@ -291,6 +291,24 @@ struct MatchObjects {
   MatchObject object[kMatchObjects];
 };
 
+// What a scene moves by a skeleton: the cup, flags, the press and its cameras, people. The fullest of PES's 4,925 cuts
+// (ent_011_st074_cmn_mob.fdc) has 59 of them with 1,003 joints.
+inline constexpr int kMovedObjects = 64, kMovedJoints = 1024;
+struct MovedObject {
+  char model[128] = {};     // as MatchObject's
+  char skeleton[128] = {};  // PES's path of the .ask its joints follow
+  uint32_t slot = 0;        // its number in the cut
+  uint32_t first = 0, joints = 0;  // its joints in the arrays below
+  float position[3] = {};
+  float rotation[4] = {};  // x, y, z, w
+};
+struct MatchMoved {
+  uint32_t count = 0, joints = 0;
+  MovedObject object[kMovedObjects];
+  float joint[kMovedJoints][3] = {};     // model space
+  float rotation[kMovedJoints][4] = {};  // model space; x, y, z, w
+};
+
 // The goal nets as PES's cloth has them, the goal at -x first: where each point is now, and which point each corner of the net's model follows.
 constexpr int kMatchNets = 2, kNetPoints = 633, kNetCorners = 3546;
 struct MatchNets {
@@ -337,6 +355,7 @@ struct MatchFrame {
   MatchCoach coach[2];  // home, away
   MatchReport report;
   MatchObjects objects;
+  MatchMoved moved;
   MatchDebug debug;
   uint32_t stadium = 0;  // where PES plays the match: its scenes' cameras stand on this stadium's stands
   uint32_t night = 0, weather = 0, season = 0;  // 1: by floodlight; 0 fine, 1 rain, 2 snow; 0 summer, 1 winter

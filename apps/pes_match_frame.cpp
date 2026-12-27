@@ -130,6 +130,7 @@ void ReadReport(pes::MatchReport& out) {
 void ReadNews(int number, float frame_ms, pes::MatchFrame& frame) {
   frame.number = uint32_t(number);
   frame.objects.hidden = frame.objects.count = 0;
+  frame.moved.count = frame.moved.joints = 0;
   frame.stadium = At<uint32_t>(At<uint64_t>(kPreReadStadium) + kStadiumId);
   ReadSurroundings(frame);
   frame.over = WaitsAfterTheMatch();

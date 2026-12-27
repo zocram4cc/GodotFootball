@@ -16,22 +16,23 @@ Branch `CutsceneSelector`, from `origin/main` 12bf2abf1. **Unfinished (WIP).** T
   crowd and empty stadium only. The scene behind the result (`0x80003`, `0x80004`) hangs there too, so what PES leaves out for it is now left out. Filmed: the shoot-out's celebration,
   the men with the photographers, on the goal's net; and the usual ending beside it.
 
+- **What a skeleton moves is drawn** (27-12-26): cups, flags, the press and its cameras, people. PES keeps the finished pose of such an object in its `draw::DemoCharacter` (`+0xC0` of a
+  `FixDemoObject`): a ring of poses at `+8`, as a man's, and a byte at `+0x2C` that shows it; the place is the object's `+0x68` and `+0x74` (`0x141F82F10`, `0x1423E2A90`). Over all 4,925
+  cuts a scene has at most 59 of them with 1,003 joints. The models hang their arms and are turned onto the clips' rest pose as the staff at the pitch is (`src/gdext/pes_skin.cpp`).
+  Two of one kind are two now; before, a scene's second photographer of a kind was left out.
+
 ## Not done
 
 - **No menu rows, no list, no storing, no tests of the feature, no player's document.**
-- **The cup is missing in the ceremony** (27-12-26). The men lift their arms with nothing in their hands. `apps/pes_match_objects.cpp` leaves out every object with a skeleton,
-  because its pose is not read. Printed from a whole match with this ceremony, what PES shows and we leave out: the cup (`prop/cup_club_south_hi`, skeleton
-  `cup_conmebol_libe_hi_anim_skel.ask`), the flag on the centre circle (`prop/circleflag_uefa_cl_01`), the press's cameras (`prop/mob_prop_camera01`, `mob_prop_tvcamera00`,
-  `mob_prop_tvcamera01`), a groundsman's rake and people (`mob/mob_high_*`, `mob/mob_low_*`, all on `mob_high_anim_skel.ask`). So this is worth more than the cup.
+- **PES's winners banner is not drawn.** During the ceremony PES loads a `common/menu/licence/game2dEnglandCompeWi...` file. The owner wants it, with the name of the competition played.
 - "A draw plays no ending" is by the code (`Winner()` answers 2) and by headless runs that drew; not filmed.
 - The winner at full time comes from PES's scoreboard record (read as 1:0 and 0:1 in headless runs).
 - Retirement (`0x70027`), runners-up and relegation sides are written from PADS's design and have never run.
 
 ## Exact next step
 
-1. Find where PES keeps the pose of a `FixDemoObject` (`0x142BB13F0`) with a skeleton. Its place at `+8` is 0, 0, 0 for the cup, so the pose holds the whole movement. Send it
-   with the frame and pose the model in `godot/match`.
-2. Film the ceremony again and look for the cup, also at full time with a winner (`--minutes 6`, seeds 1 to 4 all have one with 701 against 702).
+1. The winners banner.
+2. Film a ceremony at full time with a winner (`--minutes 6`, seeds 1 to 4 all have one with 701 against 702).
 3. The list: C++ beside `src/pes/match_lists.cpp` (`PesMatchLists`), entries `{name, table scene name, scene, cup, stage, condition value}` from the table in section 9.2. Offer an entry only when the install's table holds that scene name, its cuts hold the condition value, and their `.fdc` files exist. Sudamericana and Recopa have no cuts of their own.
 4. The rows: `godot/match/hud/pes_match_choice.gd` (`_add_settings`), options `{text, set: {…six names…}}`. The film `matchMenuSettingList` was laid out for nine rows: look at what eleven do. Store the chosen *names* in `user://` (as `pes_system_settings.gd` does); an unknown name is "Normal".
 5. Tests (every entry resolves; unknown name gives Normal), player's document, the six entrances, six endings, a draw and the menu page on film.
