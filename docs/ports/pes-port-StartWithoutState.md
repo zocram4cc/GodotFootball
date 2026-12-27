@@ -81,6 +81,14 @@ Branch `Boot`: `tools/dev/blank_state.py` makes a state from `PES2021.exe` and t
 Functions the layer lacks: 581 for the init and the frame loop, 4,918 for the initializers, by direct calls; it holds 75,706 (C). What is called through
 tables comes on top (OPEN).
 
+### The sound
+
+The first version of this start left the sound library out whole, and the match was silent: PES looks for each cue in the open cue sheets, and none could open.
+Godot plays the sounds, so what is needed of the library is only what opens a sheet (`StartSound` in `apps/pes_match_boot.cpp`): its lock (`0x143AAB690`), the size of its
+record of a sheet (`0x141B7E780`), room for the records, and the first half of PES's thread for the sheets (`0x141484E90`, whose scrambled part `0x141490B60` marks the table
+of 64 sheets as ready). PES's own layer above it refuses every order until the top bit of `0x1437F1340` is set, then steps its voices (none: `0x1437F18E0` below 0) and
+its listener (`0x1437F1918`, `0x1437F1930`). Checked: the cues of the walk-in are the captured state's, two matches after each other open and close their sheets.
+
 ## What it means for the job
 
 Realistic, and smaller than feared. In this order:
