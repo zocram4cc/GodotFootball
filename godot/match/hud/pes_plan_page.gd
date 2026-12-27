@@ -1,5 +1,5 @@
 extends RefCounted
-## One page of PES's game plan: what stands in the half worked on, and what keys and mouse do there. pes_game_plan.gd keeps them in a pile.
+## One page of PES's game plan: what stands in a team's half, and what keys and mouse do there. pes_game_plan.gd keeps a pile of them for each team.
 
 const Page := preload("res://match/hud/pes_menu_page.gd")
 const PlanSide := preload("res://match/hud/pes_plan_side.gd")

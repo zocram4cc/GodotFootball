@@ -146,7 +146,7 @@ func _fill_footer(entries: Array) -> void:
 	var from := _menu.box_of("footer", "text", "button_0").position.x
 	for entry: Array in entries:
 		var start := from + _menu.text_width(line, PES, 1.0)
-		line += "%s %s" % [entry[0], _lists.text(entry[1])]
+		line += "%s %s" % [entry[0], entry[1] if entry[1] is String else _lists.text(entry[1])]
 		_footer.append([start, from + _menu.text_width(line, PES, 1.0), entry[2]])
 		line += "  "
 	_menu.set_text("footer", "text", line, LEFT, 1.0, PES, "button_0", _colours[WHITE])

@@ -29,7 +29,7 @@ becomes a skill anybody can have, in the same word, on bits PES leaves unused (4
 | Outside Touch | player 3582 | his short pass with the outside of the foot |
 | Robben Drive | player 3997 | his instep long kick |
 
-Computer players hardly ever use five of them: Feint Artist, Show Fall, Chapeau Touch, Sombrero Touch and Robben Drive came up once in sixteen whole matches; the player page says so.
+Computer players hardly ever use five of them: Feint Artist, Show Fall, Chapeau Touch, Sombrero Touch and Robben Drive came up once in sixteen whole matches; their description on the player page says so.
 The others came up (All Out was measured, not counted). Only All Out, Sweeper Keeper and Thunder Free Kick have a measured effect on play.
 
 PES's own man keeps what he has: where PES asks a man's number for one of these rules, one who has the card answers with the number the rule was made
