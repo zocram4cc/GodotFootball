@@ -58,6 +58,13 @@ const STRIP_ICONS: Array[String] = ["icon_home", "icon_away"]
 const STADIUM_ICONS: Array[String] = ["icon_stadium", "icon_time", "icon_weather", "icon_grassLength", "icon_pitchCondition"]
 const SETTING_ICONS: Array[String] = ["icon_matchLevel", "icon_matchTime", "icon_ExtraTime", "icon_PK", "icon_numSubs", "icon_conditionHome", "icon_conditionAway",
 		"icon_injury", "icon_ball"]
+# PES's film has nine rows: two more stand below them, out of the same film hung into it again.
+const MORE_SETTINGS := "settings/more"
+const MORE_ICONS: Array[String] = ["icon_numSubs", "icon_matchLevel"]
+const ROW_HEIGHT := 45.0
+const OFF_STAGE := Vector2(0, 4000)
+const CUTSCENE_FILE := "user://cutscenes.cfg"
+const CUTSCENE_SECTION := "cutscenes"
 const WEATHER_PICTURE := "general/matchMenuStadium_tex/matchMenuStadium_%s"
 const WEATHERS: Array[String] = ["random", "sun", "cloud", "rain", "snow"]  # down the picture (0x140ABA5D0)
 
@@ -79,6 +86,7 @@ func setup(library: PesLibrary, program: String) -> Error:
 	if err != OK:
 		return err
 	_choice.setup(_lists, program)
+	_recall_cutscenes()
 	if _choice.leagues.is_empty():
 		return ERR_DOES_NOT_EXIST
 	err = _menu.add_film("background", FOLDER % "system/systemBgAnime", "systemBgAnime")
@@ -362,6 +370,7 @@ func _confirm_button() -> void:
 		return
 	sounded.emit(SOUND_KICK_OFF)
 	close()
+	_keep_cutscenes()
 	chosen.emit(_choice.order())
 
 # --- strips
@@ -414,10 +423,29 @@ func _add_settings_page() -> void:
 	_menu.move_clip("settings/help", "text", HELP_TEXT_MOVED)
 	_add_plate("settings", "plate", "cmnPlateHelpBox", "helpBoxBall")
 	_add_rows("settings", SETTING_ICONS)
+	_menu.add_film_in("settings", "headline", "", MORE_SETTINGS, FOLDER % "general/matchMenuSettingList", "matchMenuSettingList", false)  # a clip there is once
+	var down := Vector2(0, ROW_HEIGHT * SETTING_ICONS.size()) - _menu.box_of("settings", "headline").position
+	for i in SETTING_ICONS.size():
+		_menu.move_clip(MORE_SETTINGS, "choice_%d" % i, down if i < MORE_ICONS.size() else OFF_STAGE)
+	_menu.move_clip(MORE_SETTINGS, "helpBoxBall", OFF_STAGE)
+	_add_rows(MORE_SETTINGS, MORE_ICONS, true, SETTING_ICONS.size())
+
+func _recall_cutscenes() -> void:
+	var file := ConfigFile.new()
+	if file.load(CUTSCENE_FILE) == OK:
+		_choice.choose_cutscenes(PackedStringArray([file.get_value(CUTSCENE_SECTION, "entrance", ""), file.get_value(CUTSCENE_SECTION, "ending", "")]))
+
+func _keep_cutscenes() -> void:
+	var file := ConfigFile.new()
+	var names := _choice.cutscenes()
+	file.set_value(CUTSCENE_SECTION, "entrance", names[0])
+	file.set_value(CUTSCENE_SECTION, "ending", names[1])
+	file.save(CUTSCENE_FILE)
 
 func _fill_settings() -> void:
 	var at: int = _row[Page.SETTINGS]
-	_fill_rows("settings", _choice.settings, at)
+	_fill_rows("settings", _choice.settings.slice(0, SETTING_ICONS.size()), at)
+	_fill_rows(MORE_SETTINGS, _choice.settings.slice(SETTING_ICONS.size()), at - SETTING_ICONS.size())
 	_menu.play("settings", "help_ball" if at == Choice.BALL else "help_text")
 	_menu.set_text("settings/help", "text", broken(_choice.settings[at]["help"]), LEFT, 1.0, PES, "", _colours[WHITE])
 	var balls: Dictionary = _choice.settings[Choice.BALL]
@@ -507,10 +535,15 @@ func _point(at: Vector2) -> void:
 
 func _row_under(at: Vector2) -> int:
 	for i in _row_count():
-		var clip := "c_button_%d" % (FIRST_BUTTON + i) if _page == Page.MATCH else "choice_%d" % i
-		if _menu.box_of(FILMS[_page], "rect", clip).has_point(at):
+		if _page == Page.MATCH and _menu.box_of(FILMS[_page], "rect", "c_button_%d" % (FIRST_BUTTON + i)).has_point(at) \
+				or _page != Page.MATCH and _box_in_row(i, "rect").has_point(at):
 			return i
 	return -1
+
+func _box_in_row(row: int, clip: String) -> Rect2:
+	if _page == Page.SETTINGS and row >= SETTING_ICONS.size():
+		return _menu.box_of(MORE_SETTINGS, clip, "choice_%d" % (row - SETTING_ICONS.size()))
+	return _menu.box_of(FILMS[_page], clip, "choice_%d" % row)
 
 func _press_other(key: Key) -> bool:
 	match key:
@@ -528,9 +561,8 @@ func _click_at(at: Vector2) -> void:
 		if _page == Page.MATCH:
 			_confirm()
 		elif at.x >= STAGE.x / 2.0:  # the choices' half: before their middle the one before
-			var clip := "choice_%d" % _row[_page]
-			var values := _menu.box_of(FILMS[_page], "arrow_0", clip).merge(_menu.box_of(FILMS[_page], "arrow_1", clip)) \
-					if _page == Page.STRIPS else _menu.box_of(FILMS[_page], "selector", clip)
+			var row: int = _row[_page]
+			var values := _box_in_row(row, "arrow_0").merge(_box_in_row(row, "arrow_1")) if _page == Page.STRIPS else _box_in_row(row, "selector")
 			_change_choice(-1 if at.x < values.get_center().x else 1)
 
 func _turn_wheel(by: int) -> void:

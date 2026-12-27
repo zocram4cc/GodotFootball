@@ -43,7 +43,11 @@ const MUCH := 2          # rain that leaves the pitch wet
 const WET := 2
 const ONLY_AT_NIGHT := 80  # the stadium that is always played in by floodlight
 
-enum { LEVEL, TIME, EXTRA_TIME, SHOOT_OUT, SUBSTITUTION, HOME_CONDITION, AWAY_CONDITION, INJURIES, BALL }
+enum { LEVEL, TIME, EXTRA_TIME, SHOOT_OUT, SUBSTITUTION, HOME_CONDITION, AWAY_CONDITION, INJURIES, BALL, ENTRANCE, ENDING }
+const PES_SETTINGS := ENTRANCE  # so many rows are PES's own; the two of cutscenes behind them are not, and PES has no words for them
+const Cutscenes := preload("res://match/hud/pes_cutscene_list.gd")
+const CUTSCENE_ROWS := {"entrance": ["Cutscenes : Entrance", "Choose which competition's entrance scenes to play."],
+		"ending": ["Cutscenes : Full Time", "Choose which scenes to play when a team wins."]}
 enum { STADIUM, DAYTIME, WEATHER, GRASS, PITCH }
 
 var teams := {}  # by number: name, kits [{number, colours}], stadium, strength [FW, MF, DF, half stars]
@@ -226,6 +230,18 @@ func _add_settings(had: Dictionary) -> void:
 			changes, _named(_texts(CONDITIONS, CONDITION_CHOICES), "home-condition"), _named(_texts(CONDITIONS, CONDITION_CHOICES), "away-condition"),
 			_named(_texts(OFF_ON_INJURIES, 2), "injuries"), balls]:
 		settings.append(_row(labels[settings.size()], helps[settings.size()], options, had))
+	for which: String in CUTSCENE_ROWS:
+		settings.append(_row(CUTSCENE_ROWS[which][0], CUTSCENE_ROWS[which][1], Cutscenes.options(which), had))
+
+## The chosen cutscenes by name, to be kept for another day.
+func cutscenes() -> PackedStringArray:
+	return PackedStringArray(settings.slice(PES_SETTINGS).map(func(row: Dictionary) -> String: return row["options"][row["at"]]["text"]))
+
+## Names no longer known are the first, PES's own choice.
+func choose_cutscenes(names: PackedStringArray) -> void:
+	for i in mini(names.size(), settings.size() - PES_SETTINGS):
+		var row := settings[PES_SETTINGS + i]
+		row["at"] = maxi(row["options"].map(func(o: Dictionary) -> String: return o["text"]).find(names[i]), 0)
 
 func _add_surroundings(had: Dictionary) -> void:
 	var labels := _texts(STADIUM_LABELS, 5)

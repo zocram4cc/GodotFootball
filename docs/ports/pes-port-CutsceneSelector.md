@@ -1,6 +1,6 @@
 # Cutscene selector: state and hand-over (26-12-26)
 
-Branch `CutsceneSelector`, from `origin/main` 12bf2abf1. **Unfinished (WIP).** The owner's order: two rows at the bottom of General Settings, "Cutscenes : Entrance" and "Cutscenes : Full Time", "Normal" first, copied from PADS's PES 2017 design (`Rigbot/twelfth-man`, read only). The reverse engineering is in `docs/re/pes-re-cutscenes.md` section 9.
+Branch `CutsceneSelector`, from `origin/main` 12bf2abf1. The owner's order: two rows at the bottom of General Settings, "Cutscenes : Entrance" and "Cutscenes : Full Time", "Normal" first, copied from PADS's PES 2017 design (`Rigbot/twelfth-man`, read only). The reverse engineering is in `docs/re/pes-re-cutscenes.md` section 9.
 
 ## Done
 
@@ -21,21 +21,19 @@ Branch `CutsceneSelector`, from `origin/main` 12bf2abf1. **Unfinished (WIP).** T
   cuts a scene has at most 59 of them with 1,003 joints. The models hang their arms and are turned onto the clips' rest pose as the staff at the pitch is (`src/gdext/pes_skin.cpp`).
   Two of one kind are two now; before, a scene's second photographer of a kind was left out.
 
+- **The menu's two rows** (27-12-26): `godot/match/hud/pes_cutscene_list.gd` names 50 entrances and 21 endings with their scene, competition and round.
+  PES's page has nine rows; the two more are the same film hung into it a second time, at its headline, with its unused rows moved off the stage. The chosen names are
+  kept in `user://cutscenes.cfg` at the kick-off; a name no longer in the list means "Normal". Keys, mouse and the turn from the last row to the first were seen on film.
+- **The winners' banner** is drawn with the name of the competition.
+- **Every entrance was played headless** for 4,600 PES frames (701 against 702). The European Cup's two led into a function PES keeps locked, `0x141A0F150`: the setter of
+  the four colours of a scene's model. It is written by hand now (`src/pes/guarded/scene_settings.cpp`), so a prebuilt library older than number 39 no longer links.
+
 ## Not done
 
-- **No menu rows, no list, no storing, no tests of the feature, no player's document.**
-- **PES's winners banner is not drawn.** During the ceremony PES loads a `common/menu/licence/game2dEnglandCompeWi...` file. The owner wants it, with the name of the competition played.
+
 - "A draw plays no ending" is by the code (`Winner()` answers 2) and by headless runs that drew; not filmed.
 - The winner at full time comes from PES's scoreboard record (read as 1:0 and 0:1 in headless runs).
 - Retirement (`0x70027`), runners-up and relegation sides are written from PADS's design and have never run.
-
-## Exact next step
-
-1. The winners banner.
-2. Film a ceremony at full time with a winner (`--minutes 6`, seeds 1 to 4 all have one with 701 against 702).
-3. The list: C++ beside `src/pes/match_lists.cpp` (`PesMatchLists`), entries `{name, table scene name, scene, cup, stage, condition value}` from the table in section 9.2. Offer an entry only when the install's table holds that scene name, its cuts hold the condition value, and their `.fdc` files exist. Sudamericana and Recopa have no cuts of their own.
-4. The rows: `godot/match/hud/pes_match_choice.gd` (`_add_settings`), options `{text, set: {…six names…}}`. The film `matchMenuSettingList` was laid out for nine rows: look at what eleven do. Store the chosen *names* in `user://` (as `pes_system_settings.gd` does); an unknown name is "Normal".
-5. Tests (every entry resolves; unknown name gives Normal), player's document, the six entrances, six endings, a draw and the menu page on film.
 
 ## Traps
 

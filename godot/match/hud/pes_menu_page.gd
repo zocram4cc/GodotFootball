@@ -171,10 +171,11 @@ func _add_arrows(film: String, in_clip: String) -> void:
 		_menu.play(arrow, "cursorOver")
 
 # The rows of a page: a plate each, by turns of two shades, a picture, and a selector.
-func _add_rows(film: String, icons: Array[String], selectors := true) -> void:
+# above: rows of another film over these, for the stripes to go on.
+func _add_rows(film: String, icons: Array[String], selectors := true, above := 0) -> void:
 	for i in icons.size():
 		var row := "choice_%d" % i
-		_menu.play(_add_plate(film, "plate", "cmnPlateChoiceArea", row), "color_%d" % (i % 2))
+		_menu.play(_add_plate(film, "plate", "cmnPlateChoiceArea", row), "color_%d" % ((i + above) % 2))
 		_menu.play(film, icons[i], row)
 		if selectors:
 			var selector := "%s/%s/selector" % [film, row]

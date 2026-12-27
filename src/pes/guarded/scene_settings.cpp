@@ -193,3 +193,14 @@ PES_GUARDED(141A0BE60) { s.gpr[RAX] = (At<uint64_t>(Target(s) + 0xA0) - At<uint6
 // The two words the reader 0x141A0CCD0 fills last, -1 as made. INF: which is which goes by the order the node takes them in.
 PES_GUARDED(141A0BE40) { GetWord(s, 0xF8); }
 PES_GUARDED(141A0BE30) { GetWord(s, 0xFC); }
+
+// Setter of the four colours of a model a cutscene shows (0x40 bytes, constructor 0x141A0ECA0): the words at +0x14 to +0x20, handed over by address, and
+// at +0x24 that there are any. The readable getter 0x141A0EF90 takes the same addresses in the same order and returns that byte; the only caller,
+// 0x141ECDB30, comes here only for a model with colours.
+PES_GUARDED(141A0F150) {
+  constexpr uint64_t kFirstColour = 0x14, kHasColours = 0x24, kFifthArgument = 0x28;
+  const uint64_t colours[] = {s.gpr[RDX], s.gpr[R8], s.gpr[R9], At<uint64_t>(s.gpr[RSP] + kFifthArgument)};
+  const uint64_t model = Target(s);
+  for (uint64_t i = 0; i < 4; ++i) At<uint32_t>(model + kFirstColour + 4 * i) = At<uint32_t>(colours[i]);
+  At<uint8_t>(model + kHasColours) = 1;
+}
