@@ -14,6 +14,7 @@
 #include "pes_match_coach.hpp"
 #include "pes_match_files.hpp"
 #include "pes_match_heap.hpp"
+#include "pes_match_nets.hpp"
 #include "pes_match_sound.hpp"
 
 namespace {
@@ -138,6 +139,7 @@ void WriteLists(const std::string& to, bool with_seed) {
   std::fprintf(start, "frame %x\n", g_frame_number);
   if (const uint64_t clock_ms = OwnClock_ms ? OwnClock_ms() : 0) std::fprintf(start, "own %llx\n", static_cast<unsigned long long>(clock_ms));
   if (with_seed) std::fprintf(start, "seed %llx\n", static_cast<unsigned long long>(g_seed));
+  for (const uint64_t net : KeptNets()) std::fprintf(start, "net %llx\n", static_cast<unsigned long long>(net));
   for (int side = 0; side < 2; ++side) std::fprintf(start, "changes %x %x\n", side, ComputerChanges(side));
   std::fclose(heap), std::fclose(start);
 }
@@ -180,6 +182,7 @@ StartScript ReadStartScript(const std::string& dir, std::optional<uint64_t>& see
     if (std::fscanf(start, "%llx", &at) != 1) Die("start.txt: a line has no address");
     if (!std::strcmp(what, "tick")) continue;  // older states name the fades; ScreenFades finds them
     if (!std::strcmp(what, "seed")) seed = seed.value_or(at);  // in hex like every value; without the line, or --seed, every match is another
+    else if (!std::strcmp(what, "net")) KeepNet(at);
     else if (!std::strcmp(what, "own")) script.own_clock_ms = at;
     else if (!std::strcmp(what, "frame")) g_frame_number = int(at);  // of a saved state, in hex like every value: the frame it was saved after
     else if (!std::strcmp(what, "set") && std::fscanf(start, "%llx", &value) == 1) Store(at, uint32_t(value));

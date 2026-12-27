@@ -22,8 +22,8 @@ namespace {
 constexpr uint64_t kNodeType = 0x142AA2880, kNodeState = 0x80, kNodeHandle = 0x190;  // SceneGoalnetNodeImpl, its GoalnetHandle*
 constexpr uint32_t kReady = 7;
 // The match's draw::GoalNet*, null between matches; the drawing side's scene, whose nodes lie in a std::map by handle (0x141978510).
-// A match's nets are new nodes in PES. Here nobody makes them: the drawing side that would does not run, nor does it take the
-// captured match's two down. Those serve every match, for all stadiums share one pair of net models.
+// A match's nets are new nodes in PES. Here the drawing side that makes them does not run: two serve every match, for all stadiums share one pair of
+// net models. PES's own start makes them (pes_match_boot_nets.cpp); a state from a running game has that game's in its scene.
 constexpr uint64_t kGoalNet = 0x1437F4940, kScene = 0x1437CB108, kSceneNodes = 0x10;
 constexpr uint64_t kAddSphere = 0x14199DB50, kClear = 0x14199DC90, kStep = 0x14199EA20;  // of the handle: 0x141A323E0, 0x141A32410, 0x141A33970
 constexpr uint64_t kSeconds = 0x38, kPoints = 0x88, kPointCorners = 0x10, kPointModelPlace = 0x30, kPointPlace = 0x50;  // GoalnetHandle; GoalnetClothPoint: a vector of uint32_t
@@ -35,13 +35,12 @@ constexpr uint32_t kClothSide[] = {2, 0, 1};
 struct Sphere { uint32_t side; float place[3], radius; uint8_t follows; };  // follows: moves from the place it had last
 struct Net { uint64_t handle = 0; std::vector<Sphere> spheres; bool clear = false; uint16_t follows[pes::kNetCorners] = {}; };
 Net g_nets[pes::kMatchNets];
+std::vector<uint64_t> g_kept;
 uint64_t g_goals = 0;  // the match's first draw::GoalNet, for which they were found
 
 uint64_t Point(const Net& net, int i) { return At<uint64_t>(At<uint64_t>(net.handle + kPoints) + 8 * uint64_t(i)); }
 
-void TakeNode(uint64_t node) {
-  if (At<uint64_t>(node) != kNodeType || At<uint32_t>(node + kNodeState) != kReady) return;
-  const uint64_t handle = At<uint64_t>(node + kNodeHandle);
+void TakeHandle(uint64_t handle) {
   Net& net = g_nets[At<float>(At<uint64_t>(At<uint64_t>(handle + kPoints)) + kPointModelPlace) > 0];  // PES's goal 1 is the one at +x (0x141EADDE0)
   net.handle = handle;
   for (int i = 0; i < pes::kNetPoints; ++i) {
@@ -49,6 +48,9 @@ void TakeNode(uint64_t node) {
     for (uint64_t at = At<uint64_t>(corners); at < At<uint64_t>(corners + 8); at += sizeof(uint32_t))
       if (const uint32_t corner = At<uint32_t>(at); corner < pes::kNetCorners) net.follows[corner] = uint16_t(i);
   }
+}
+void TakeNode(uint64_t node) {
+  if (At<uint64_t>(node) == kNodeType && At<uint32_t>(node + kNodeState) == kReady) TakeHandle(At<uint64_t>(node + kNodeHandle));
 }
 void TakeNodes(uint64_t entry) {  // of the scene's std::map
   constexpr uint64_t kValue = 0x28;
@@ -62,7 +64,9 @@ void FindNets() {
   if (goals == g_goals) return;
   g_goals = goals;
   for (Net& net : g_nets) net.handle = 0;
-  if (const uint64_t scene = goals ? At<uint64_t>(kScene) : 0) TakeNodes(At<uint64_t>(At<uint64_t>(scene + kSceneNodes) + kNodeParent));
+  if (goals)
+    for (const uint64_t handle : g_kept) TakeHandle(handle);
+  if (const uint64_t scene = goals && g_kept.empty() ? At<uint64_t>(kScene) : 0) TakeNodes(At<uint64_t>(At<uint64_t>(scene + kSceneNodes) + kNodeParent));
 }
 
 void Call(PesState& s, uint64_t va, uint64_t handle, const Sphere* sphere = nullptr) {
@@ -115,6 +119,9 @@ void StepNets(PesState& s, float seconds) {
     net.clear = false;
   }
 }
+
+void KeepNet(uint64_t handle) { g_kept.push_back(handle); }
+const std::vector<uint64_t>& KeptNets() { return g_kept; }
 
 void ReadNets(pes::MatchNets& nets) {
   for (int n = 0; n < pes::kMatchNets; ++n) {

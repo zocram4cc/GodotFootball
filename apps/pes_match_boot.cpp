@@ -1774,6 +1774,7 @@ static void SaveBeforeTheMatch(const char* to) {
   g_capture.gpr[RDX] = kernel + kTimeOfKernel;
   g_capture.gpr[RBX] = kernel;
   g_capture.gpr[RDI] = thread + kFrameArguments;
+  MakeNets();
   SaveState(to, false);
   std::_Exit(0);
 }
