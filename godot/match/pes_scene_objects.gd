@@ -5,8 +5,10 @@ extends Node3D
 const CPK_PREFIX := "cpk_dat/"
 const PLATFORM_DIR := "#Win/"
 const NO_TASK := -1
+const SHADERS := "res://shaders"
 
 var _library: PesLibrary
+var _shaders: Array[Shader] = []  # kept, so that the thread finds them loaded
 var _models := {}  # [PES's model path, its skeleton's or ""] -> as many of it as a scene has shown at once; none when the install lacks it
 var _cuts := PackedStringArray()  # PES's cut files whose models are still to be built
 var _task := NO_TASK  # a thread builds what one of them names
@@ -14,6 +16,10 @@ var _built := {}  # what it built so far; the thread's until it is done
 
 func setup(library: PesLibrary) -> void:
 	_library = library
+	# A shader's first load in a thread waits for the main thread's queue, and the main thread may be waiting for that thread (_take_built): both for ever.
+	for file in ResourceLoader.list_directory(SHADERS):
+		if file.ends_with(".gdshader"):
+			_shaders.append(load(SHADERS.path_join(file)))
 
 ## PES opens a scene's cut files seconds before it plays them: their models are built meanwhile.
 func expect(cuts: PackedStringArray) -> void:
