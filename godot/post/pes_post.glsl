@@ -1,31 +1,30 @@
 #version 450
 // PES post chain (docs/re/pes-re-lighting.md Part C; the grading pair is
 // docs/render/pes-render-grading-lut.md §1.3 and §3). One kernel per PASS_* define, compiled by
-// pes_post_effect.gd. Per frame, in order: REDUCE (tile sums of the pre-exposed luminance over
-// PES's Tonemap_Lum cb5[12] sub-rectangle), LAW (one group: the exposure step, EV state), COMPOSE
+// pes_post_effect.gd. Per frame, in order: REDUCE (PES's meter: 32x32 values of
+// the light in the picture), LAW (one group: their mean, the exposure step, EV state), COMPOSE
 // (the exposure, then PES's grading pair: the ColorCorrection_CubeLut stub and SdrDisplayMapping),
 // written back to the colour buffer.
 //
-// Params buffer (10 floats, std430; written by src/gdext/pes_lighting.cpp):
+// Params buffer (7 floats, std430; written by src/gdext/pes_lighting.cpp):
 //   [0..3]  exposure: key, compensation, minEV, maxEV
 //   [4..5]  tonemapSpeed, stepGain (1 − 0.98^(60·dt), dt = 1/60)
-//   [6..9]  metering rect cb5[12] (xy offset, zw scale): FUN_141805840's upload inputs
-//            (ComposePath §4: xy = (0.5/W, 0.5/H) + comp[0x8c..]*bss, zw = comp[0x94..] clamped [0,1]).
-//            // ponytail: full-frame static inputs until the live comp-block rect is read.
-// Push constants: slots = (EV read slot, EV write slot), ext = (pixel count, partial count).
+//   [6]     what bare sky counts to the meter, before the exposure (pes::SkyMeterLuminance)
+// Push constants: slots = (EV read slot, EV write slot); in SCREEN how many pixels a point covers.
 //
 // ponytail: not applied: AA (FXAA/TAA), sharpen and grain (Part C §5). The 33³ grading LUT is
-// bound by PES's stub but never sampled (grading-lut §1.3), so there is nothing to port. The
-// reduction omits the 32·a² alpha term (Godot's alpha is not PES's bright-pixel code).
+// bound by PES's stub but never sampled (grading-lut §1.3), so there is nothing to port.
 
 layout(push_constant, std430) uniform Push {
 	vec2 slots;
-	vec2 ext;
+	vec2 unused;  // a push constant is sixteen bytes long
 } pc;
 
 // Tonemap_Lum weights (OBS, pes-re-lighting.md §1).
 const vec3 LUMA = vec3(0.2125, 0.7154, 0.0721);
-const float LUMA_FLOOR = 0.001;        // Tonemap_Lum's floor
+const int METER_SIDE = 32;             // the last of the meter's textures
+const int METER_CELLS = METER_SIDE * METER_SIDE;
+const float METER_LOG_OFFSET = 2.0;    // 0x142565604: the CPU averages log(light + 2)
 const float ADAPT_KEY_FLOOR = 0.001;   // log2(key + 0.001) (§1)
 const float ADAPT_MAX_STEP = 0.5;      // min(|Δ|, 0.5) (§1)
 const float ADAPT_TARGET_HALF = 0.5;   // the target takes half the log error (§1)
@@ -68,56 +67,56 @@ vec3 sdr_display_mapping(vec3 v) {
 }
 
 #ifdef PASS_REDUCE
-layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+// PES's meter, a pass for each of its three textures there: a quarter of the picture (4x4 pixels a point), 128x128 points of that, and 32x32 of
+// those. Of the 128 the last takes a quarter of the four at its corner and three quarters of the four at the next corner, over the edge from the
+// other side. What the CPU averages are the logarithms (0x141683610), so a small bright spot counts for little.
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout(rgba16f, set = 0, binding = 0) uniform readonly image2D color;
-layout(std430, set = 0, binding = 1) writeonly buffer Partials { float sums[]; };
+layout(std430, set = 0, binding = 1) writeonly buffer Partials { float logs[]; };
 layout(std430, set = 0, binding = 2) readonly buffer Ev { float ev[2]; };
-layout(std430, set = 0, binding = 3) readonly buffer Params { float v[10]; } prm;
+layout(std430, set = 0, binding = 3) readonly buffer Params { float v[7]; } prm;
+layout(set = 0, binding = 4) uniform sampler2D depth;
 
-shared float tile[256];
+const int QUARTER = 4;
+const int POINTS = 128;
+const int STEP = POINTS / METER_SIDE;
+
+// One of the 128x128. Where the depth is empty a number of the rig's counts and not the picture: neither the sky nor the halos of lamps before it do.
+float point_light(ivec2 at) {
+	vec2 quarters = vec2(imageSize(color) / QUARTER);
+	vec2 half_texel = 0.5 / quarters;
+	vec2 uv = (vec2((at + POINTS) % POINTS) + 0.5) / float(POINTS) * (1.0 - half_texel) + half_texel;
+	ivec2 corner = ivec2(uv * quarters) * QUARTER;
+	if (texelFetch(depth, ivec2(uv * vec2(textureSize(depth, 0))), 0).r <= 0.0) return prm.v[6];
+	vec3 light = vec3(0.0);
+	for (int y = 0; y < QUARTER; ++y)
+		for (int x = 0; x < QUARTER; ++x) light += imageLoad(color, corner + ivec2(x, y)).rgb;
+	return dot(light, LUMA) / float(QUARTER * QUARTER);
+}
+
+float corner_light(ivec2 at) {
+	return 0.25 * (point_light(at) + point_light(at - ivec2(1, 0)) + point_light(at - ivec2(0, 1)) + point_light(at - ivec2(1)));
+}
 
 void main() {
-	ivec2 size = imageSize(color);
-	ivec2 px = ivec2(gl_GlobalInvocationID.xy);
-	float value = 0.0;
-	if (all(lessThan(px, size))) {
-		// Tonemap_Lum UV (asm): uv = (ndc*(0.5,-0.5)+0.5)*cb5[12].zw + cb5[12].xy, point-sampled
-		// (s8) from the source. Every meter pixel gathers one rect texel; the mean over the
-		// meter target is the rect content's mean.
-		vec2 ndc = (vec2(px) + vec2(0.5)) / vec2(size) * 2.0 - 1.0;
-		vec2 uv = (ndc * vec2(0.5, -0.5) + vec2(0.5)) * vec2(prm.v[8], prm.v[9])
-			+ vec2(prm.v[6], prm.v[7]);
-		ivec2 srcPx = ivec2(min(uv * vec2(size), vec2(size) - 1));
-		srcPx = ivec2(max(srcPx, ivec2(0)));
-		float scale = exp2(ev[int(pc.slots.x)] + prm.v[1]);  // EV within its limits, the compensation on top (0x141A00DA0)
-		// PES's picture ends at 1 (a 10-bit target): the glare of lamps and sky above it is cut off before the meter sees it. In ten captures what
-		// it metered is never more than the mean of the screen.
-		value = max(dot(min(imageLoad(color, srcPx).rgb * scale, vec3(1.0)), LUMA), LUMA_FLOOR);
-	}
-	tile[gl_LocalInvocationIndex] = value;
-	barrier();
-	for (uint s = 128u; s > 0u; s >>= 1u) {
-		if (gl_LocalInvocationIndex < s) tile[gl_LocalInvocationIndex] += tile[gl_LocalInvocationIndex + s];
-		barrier();
-	}
-	if (gl_LocalInvocationIndex == 0u) {
-		sums[gl_WorkGroupID.y * gl_NumWorkGroups.x + gl_WorkGroupID.x] = tile[0];
-	}
+	ivec2 cell = ivec2(gl_GlobalInvocationID.xy);
+	float scale = exp2(ev[int(pc.slots.x)] + prm.v[1]);  // EV within its limits, the compensation on top (0x141A00DA0)
+	float light = mix(corner_light(cell * STEP), corner_light(cell * STEP + ivec2(STEP, 0)), 0.75) * scale;
+	logs[cell.y * METER_SIDE + cell.x] = log(light + METER_LOG_OFFSET);
 }
 #endif
 
 #ifdef PASS_LAW
 layout(local_size_x = 256, local_size_y = 1, local_size_z = 1) in;
-layout(std430, set = 0, binding = 0) readonly buffer Partials { float sums[]; };
+layout(std430, set = 0, binding = 0) readonly buffer Partials { float logs[]; };
 layout(std430, set = 0, binding = 1) buffer Ev { float ev[2]; };
-layout(std430, set = 0, binding = 2) readonly buffer Params { float v[10]; } prm;
+layout(std430, set = 0, binding = 2) readonly buffer Params { float v[7]; } prm;
 
 shared float acc[256];
 
 void main() {
-	uint count = uint(pc.ext.y);
 	float total = 0.0;
-	for (uint i = gl_LocalInvocationIndex; i < count; i += 256u) total += sums[i];
+	for (uint i = gl_LocalInvocationIndex; i < uint(METER_CELLS); i += 256u) total += logs[i];
 	acc[gl_LocalInvocationIndex] = total;
 	barrier();
 	for (uint s = 128u; s > 0u; s >>= 1u) {
@@ -125,10 +124,9 @@ void main() {
 		barrier();
 	}
 	if (gl_LocalInvocationIndex != 0u) return;
-	// The adaptation law (OBS, FUN_1416c7930; §1). Lmeas is the mean of the
-	// pre-exposed luminance gathered from PES's metered rect; the EV state moves toward its
-	// target by a fraction of the error.
-	float lmeas = acc[0] / pc.ext.x;
+	// The adaptation law (OBS, FUN_1416c7930; §1): the EV state moves toward its target by a fraction of the error.
+	// PES caps each logarithm at the rig's `MaxLuminanceValue`, which is 32: no light comes near e^32.
+	float lmeas = exp(acc[0] / float(METER_CELLS)) - METER_LOG_OFFSET;
 	float key = prm.v[0];
 	float compensation = prm.v[1];
 	float minEv = prm.v[2];
@@ -148,7 +146,7 @@ void main() {
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout(rgba16f, set = 0, binding = 0) uniform image2D color;
 layout(std430, set = 0, binding = 1) readonly buffer Ev { float ev[2]; };
-layout(std430, set = 0, binding = 2) readonly buffer Params { float v[10]; } prm;
+layout(std430, set = 0, binding = 2) readonly buffer Params { float v[7]; } prm;
 
 void main() {
 	ivec2 px = ivec2(gl_GlobalInvocationID.xy);

@@ -129,6 +129,7 @@ struct MatchCamera {
   uint32_t moved = 0;  // 1: it moved here from the last frame's place; 0: a cut
   float kept = 0;      // how much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not
   MatchStands stands;
+  uint32_t scene_exposure = 0;  // 1: PES meters the light with the rig's limits for scenes; 0: with those for play
 };
 
 // The men's hands as PES's renderer gets them (docs/ports/pes-port-MatchCamera.md 8): each finger joint's rotation (x, y, z, w) against the

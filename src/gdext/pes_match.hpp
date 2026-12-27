@@ -93,6 +93,7 @@ class PesMatch : public RefCounted {
   PackedInt32Array stands() const;
   bool stand_shown(Vector2i stand) const;
   bool hidden_stands_cast() const { return !now_.camera.stands.no_shadow; }
+  bool scene_exposure() const { return now_.camera.scene_exposure; }
   bool play_camera() const { return now_.debug.owner_state == pes::kOwnerPlays && !now_.debug.scene; }  // the match's own camera, no scene's or replay's
   int64_t scene_hidden() const { return now_.objects.hidden; }  // a bit per pes::MatchShown flag
   Array scene_objects(double alpha) const;  // of {model: PES's path, transform}: the rigid objects of the scene PES plays

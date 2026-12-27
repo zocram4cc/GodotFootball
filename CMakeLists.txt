@@ -220,7 +220,7 @@ if(_pes_frame_layer)
   endif()
   target_link_options(pes_match PRIVATE ${_place} LINKER:--wrap=_Z19pes_dispatch_lookup${_address} LINKER:--wrap=_Z20pes_dispatch_missing${_address} LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState LINKER:--wrap=_Z16pes_fn_14167E480R8PesState LINKER:--wrap=_Z16pes_fn_14167E6B0R8PesState
-                      LINKER:--wrap=_Z16pes_fn_141EAE180R8PesState LINKER:--wrap=_Z16pes_fn_141EAE080R8PesState LINKER:--wrap=_Z16pes_fn_14195D080R8PesState LINKER:--wrap=_Z16pes_fn_141E9D2F0R8PesState
+                      LINKER:--wrap=_Z16pes_fn_141EAE180R8PesState LINKER:--wrap=_Z16pes_fn_141EAE080R8PesState LINKER:--wrap=_Z16pes_fn_14195D080R8PesState LINKER:--wrap=_Z16pes_fn_141E9D2F0R8PesState LINKER:--wrap=_Z16pes_fn_1419C9320R8PesState
                       LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState LINKER:--wrap=_Z16pes_fn_141B3BD20R8PesState
                       LINKER:--wrap=_Z16pes_fn_140E5A870R8PesState LINKER:--wrap=_Z16pes_fn_140E8FAF0R8PesState LINKER:--wrap=_Z16pes_fn_140E508C0R8PesState LINKER:--wrap=_Z16pes_fn_140E534E0R8PesState LINKER:--wrap=_Z16pes_fn_140E8E920R8PesState
                       LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState LINKER:--wrap=_Z16pes_fn_14038E6F0R8PesState

@@ -165,9 +165,21 @@ compensation -7.1. What is compared here is the light before that, a picture's l
 | 29 wet day | -9.91 | -9.80 | 96 184 24 | 94 171 20 |
 | 54 wet day | -10.44 | -10.38 | 120 237 31 | 117 221 26 |
 
-**The meter sees the picture cut off at 1.** PES's picture is a 10-bit target; what lamps and sky have above white is gone before `Tonemap_Lum` reads it. In ten captures the
-metered mean is never more than the screen's (0.173 to 0.174 without a scoreboard, below it with one). Ours counted the glare in full: in the walk-in of stadium 29 it closed 0.6
-too far, the lamps' strength rose with that (0x141A00DA0), and their halos closed it further.
+**The meter** (27-12-26; three captured frames, stadium 14 by day and 29 by night, each step against PES's own texture):
+
+1. A quarter of the picture, 4x4 pixels a point (`0x141805840`).
+2. 128x128 points of that, each one texel, nothing averaged. The rectangle is the whole picture less half a texel. Where the depth is empty the point counts as the sky's
+   number x the exposure, whatever is seen there: `0.2821 x luminance of the .atsh row's even part x daySkyAmbientScale x skyLightLuminanceScale` (`0x141683A70`, viewport +0x4A8;
+   1130.47 at 17:30, 450.8 at 18:00).
+3. 32x32 of those: a quarter of the four points around a corner and three quarters of the four around the next corner to the right, with the sampler going over the edge
+   to the other side. So a quarter of the points in each direction is never looked at in full.
+4. The CPU (`0x141683610`) averages `log(x + 2)`, each at most the rig's `MaxLuminanceValue` (32, never reached), and takes `exp(mean) - 2`.
+
+From PES's raw picture this gives 0.1757 where its memory held 0.17499. At stadium 14's kick-off PES rests at EV -7.95 to -8.00; ours -8.02, before -8.57.
+Killed: "the meter sees the picture cut off at 1". It is the logarithm that keeps bright spots small, and the sky counts by its number.
+
+**Which exposure is in force** PES says itself: `0x1419C9320(0 play, 1 scenes)`, given by `0x141E9DC70` with every change of view (its table's +0x6C is 2 for play). In the running PES
+it changes in the same frame in which the match's owner goes to state 0x10; replays have play's. The EV itself goes on from where it was.
 
 | walk-in, dry night | exposure PES | ours | stand by the lamps PES (R G B) | ours |
 |---|---|---|---|---|

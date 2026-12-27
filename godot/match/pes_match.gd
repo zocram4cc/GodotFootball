@@ -611,7 +611,7 @@ func _show_frame(alpha: float) -> void:
 	_show_camera(alpha)
 	if _lamp_shadows:
 		_lamp_shadows.update(_skeletons, _camera)
-	_exposure.in_scene = not pes_match.play_camera()
+	_exposure.in_scene = pes_match.scene_exposure()
 	if _air:
 		_air.visible = pes_match.stadium_shown()
 		# PES hides the lamps' light with the parts of the stands the camera has no use for (effect_config.xml's floor and dir, the mask 0x141A2AFD0 takes).

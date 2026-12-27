@@ -66,6 +66,7 @@ void ReadCamera(pes::MatchCamera& out) {
   static uint64_t last = 0;
   out = {};
   out.stands = Stands();
+  out.scene_exposure = SceneExposure();
   const uint64_t view = ViewOnScreen();
   if (!view) return;
   const uint64_t camera = At<uint64_t>(view + kViewCamera);
