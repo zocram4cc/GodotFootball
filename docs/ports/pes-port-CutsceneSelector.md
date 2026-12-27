@@ -20,14 +20,17 @@ Branch `CutsceneSelector`, from `origin/main` 12bf2abf1. **Unfinished (WIP).** T
 
 - **No menu rows, no list, no storing, no tests of the feature, no player's document.**
 - **The cup is missing in the ceremony** (27-12-26). The men lift their arms with nothing in their hands. `apps/pes_match_objects.cpp` leaves out every object with a skeleton,
-  because its pose is not read. INFERENCE: the cup is one of them; its record has not been looked at.
+  because its pose is not read. Printed from a whole match with this ceremony, what PES shows and we leave out: the cup (`prop/cup_club_south_hi`, skeleton
+  `cup_conmebol_libe_hi_anim_skel.ask`), the flag on the centre circle (`prop/circleflag_uefa_cl_01`), the press's cameras (`prop/mob_prop_camera01`, `mob_prop_tvcamera00`,
+  `mob_prop_tvcamera01`), a groundsman's rake and people (`mob/mob_high_*`, `mob/mob_low_*`, all on `mob_high_anim_skel.ask`). So this is worth more than the cup.
 - "A draw plays no ending" is by the code (`Winner()` answers 2) and by headless runs that drew; not filmed.
 - The winner at full time comes from PES's scoreboard record (read as 1:0 and 0:1 in headless runs).
 - Retirement (`0x70027`), runners-up and relegation sides are written from PADS's design and have never run.
 
 ## Exact next step
 
-1. Print the records with a skeleton while a ceremony runs (`kRecordSkeleton` in `apps/pes_match_objects.cpp`), find where PES keeps such an object's pose, and send it with the frame.
+1. Find where PES keeps the pose of a `FixDemoObject` (`0x142BB13F0`) with a skeleton. Its place at `+8` is 0, 0, 0 for the cup, so the pose holds the whole movement. Send it
+   with the frame and pose the model in `godot/match`.
 2. Film the ceremony again and look for the cup, also at full time with a winner (`--minutes 6`, seeds 1 to 4 all have one with 701 against 702).
 3. The list: C++ beside `src/pes/match_lists.cpp` (`PesMatchLists`), entries `{name, table scene name, scene, cup, stage, condition value}` from the table in section 9.2. Offer an entry only when the install's table holds that scene name, its cuts hold the condition value, and their `.fdc` files exist. Sudamericana and Recopa have no cuts of their own.
 4. The rows: `godot/match/hud/pes_match_choice.gd` (`_add_settings`), options `{text, set: {…six names…}}`. The film `matchMenuSettingList` was laid out for nine rows: look at what eleven do. Store the chosen *names* in `user://` (as `pes_system_settings.gd` does); an unknown name is "Normal".
