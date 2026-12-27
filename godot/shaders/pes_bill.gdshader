@@ -1,7 +1,7 @@
 // PES's hoardings, pes3DFW_Constant_SRGB_Bill (pes3dfw_const_srgb_bill.ps): the picture, decoded, times the board's light and the lamps' grid.
 // The grid counts twice, and is the opacity too: between the lamps the lit panel behind shows (the mesh is a blended one, premultiplied).
 // The advertising ring and the stadium's screens are boards of the same kind; a screen shows the match's own picture, a picture late.
-// INF: the rig's modelIntensityBillNormal, modelIntensityAd and modelIntensityTvBox take the place of the model's SelfColorIntensity.
+// As PES does (0x141A27CC0, 0x1419B2CC0): the rig's modelIntensityBillNormal, modelIntensityAd and modelIntensityTvBox take the place of the model's SelfColorIntensity.
 // The pictures follow bill_anime.json on a clock of frame time, as in PES (0x141AA65E0): one stands, leaves by scrolling, the next stands.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never;

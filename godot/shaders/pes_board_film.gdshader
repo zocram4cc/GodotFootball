@@ -1,6 +1,6 @@
 // PES's hoardings that show a film, pes3DFW_Constant_SRGB_Movie (pes3dfw_const_srgb_movie.ps): the film's colours, video's own, times the lamps' grid while
 // they are still encoded, then decoded, times the board's light. From 50 m on the grid is a mean value. Fog left out, as on every board.
-// INF: the rig's modelIntensityBillMovie takes the place of the model's SelfColorIntensity, as with pes_bill.gdshader.
+// As PES does (0x141A27CC0): the rig's modelIntensityBillMovie takes the place of the model's SelfColorIntensity, as with pes_bill.gdshader.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never;
 #include "res://shaders/pes_common.gdshaderinc"

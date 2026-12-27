@@ -37,6 +37,7 @@
 #include "pes_match_no_graphics.hpp"
 #include "pes_match_addresses.hpp"
 #include "pes_match_flow.hpp"
+#include "pes_match_heap.hpp"
 #include "pes_match_frame.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_streams.hpp"
@@ -141,6 +142,10 @@ bool IsPlainCode(uint64_t va);
 [[gnu::weak]] void pes_fn_144822980(PesState&);
 [[gnu::weak]] void pes_fn_1419586C0(PesState&);
 [[gnu::weak]] void pes_fn_1414815E0(PesState&);
+[[gnu::weak]] void pes_fn_141B7D530(PesState&);
+[[gnu::weak]] void pes_fn_1422F75B8(PesState&);
+[[gnu::weak]] void pes_fn_1422F7A68(PesState&);
+[[gnu::weak]] void pes_fn_141B7D7B0(PesState&);
 [[gnu::weak]] void pes_fn_140E8CDA0(PesState&);
 [[gnu::weak]] void pes_fn_14442B3D0(PesState&);
 [[gnu::weak]] void pes_fn_140E8CEC0(PesState&);
@@ -799,8 +804,13 @@ void StillWorks(PesState& s) {
 void Yes(PesState& s) { s.gpr[RAX] = 1; }
 
 // Starts the sound: what 0x1414815E0 does, in its order, without the library behind it (CRI ADX2, its threads and Windows' output), for Godot plays
-// the sounds PES orders (pes_match_sound.cpp).
+// the sounds PES orders (pes_match_sound.cpp). Of the library it needs what opens a cue sheet: PES looks up in the open ones what it may play.
 void StartSound(PesState& s) {
+  constexpr uint64_t kSheetGuard = 0x143AAB690, kGuardBytes = 0x30, kMeasureSheet = 0x141B7E780;  // the library's lock; how much room its record of a sheet takes
+  Store(kSheetGuard, g_heap.Alloc(kGuardBytes, 0x10));
+  uint32_t sheet_bytes = 0;
+  CallBack(s, kMeasureSheet, 0, reinterpret_cast<uint64_t>(&sheet_bytes));
+  if (!sheet_bytes) Die("the room for a cue sheet cannot be measured");
   constexpr uint64_t kMarks = 0x14148D590, kMarkCount = 8, kLoader = 0x14148CC10, kVolumeOf = 0x141484F90;
   constexpr uint64_t kParts[] = {0x14148A810, 0x14148B650, 0x141488020}, kMoreParts[] = {0x141489250, 0x1414847E0, 0x141481A40, 0x1414834F0};
   constexpr uint64_t kStarted = 0x143700A88;
@@ -809,9 +819,32 @@ void StartSound(PesState& s) {
   for (const uint64_t part : kParts) CallBack(s, part, 0, 0);
   for (const uint64_t group : {0, 1, 4}) CallBack(s, kVolumeOf, group, 0);
   for (const uint64_t part : kMoreParts) CallBack(s, part, 0, 0);
+  // What its thread for the sheets (0x14148DC30) does before its first step; the steps are StepSounds'.
+  constexpr uint64_t kReadySheets = 0x141484E90, kIsPreview = 0x141480B90;
+  CallBack(s, kReadySheets, uint8_t(CallBack(s, kIsPreview, 0, 0)), 0);
   Store(kStarted, uint8_t{1});
+  constexpr uint64_t kSystem = 0x1437F1340;  // of the part below, which refuses every order without this bit
+  constexpr uint32_t kSystemRuns = 0x80000000;
+  Store(kSystem, kSystemRuns);
+  constexpr uint64_t kPlayingVoices = 0x1437F18E0;  // the first and last of its voices that play, then of the free ones, by number: it has none
+  Store(kPlayingVoices, ~uint64_t{0});
+  // The places it hears from (0x141B83680 without the library's side of them): what PES sets, and what counts since the last step.
+  constexpr uint64_t kListenersSet = 0x1437F1918, kListeners = 0x1437F1930, kListenerCount = 0x14351AC08, kResize = 0x141B83C40;
+  for (const uint64_t list : {kListenersSet, kListeners}) CallBack(s, kResize, list, At<uint8_t>(kListenerCount));
   s.gpr[RAX] = 0;
 }
+
+// Readies the table of the sheets that are open or on their way (64 entries at 0x143704010), scrambled; what ends it (0x141490C20) gives its entries back
+// and takes this mark away. The entries are empty from the program's initializers on; the lock at 0x143703FD0 may be missing, and one thread needs none.
+void ReadySheets(PesState& s) {
+  constexpr uint64_t kReady = 0x143703FF0;
+  Store(kReady, uint8_t{1});
+  s.gpr[RAX] = 0;
+}
+
+// The room for the library's record of an open cue sheet (0x141B7E9A0), which PES takes out of a stretch of its own for the library, and gives back.
+void RoomForSheet(PesState& s) { s.gpr[RAX] = g_heap.Alloc(uint32_t(s.gpr[RCX]), 0x10); }
+void RoomOfSheetBack(PesState& s) { g_heap.Free(s.gpr[RCX]); }
 
 // The address of a thing in the program, for functions that answer nothing else.
 template <uint64_t kThing>
@@ -1432,6 +1465,11 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x144822980, pes_fn_144822980, StillWorks},
     {0x1419586C0, pes_fn_1419586C0, Yes},  // whether the shaders and effects are loaded; nothing here draws with them
     {0x1414815E0, pes_fn_1414815E0, StartSound},
+    {0x141490B60, nullptr, ReadySheets},
+    {0x1422F75B8, pes_fn_1422F75B8, Yes},      // the library's: opens the streamed waves beside a sheet. Godot reads them, and the sheet closes without them
+    {0x1422F7A68, pes_fn_1422F7A68, Nothing},  // the library's: ends what its players still play from a sheet that closes. It has none
+    {0x141B7D530, pes_fn_141B7D530, RoomForSheet},
+    {0x141B7D7B0, pes_fn_141B7D7B0, RoomOfSheetBack},
     {0x140E8CDA0, pes_fn_140E8CDA0, This<0x1427BB380>},  // the name of a kind of menu part (NodeRectLRSwitchDef), "uirLRSwitch"
     {0x14442B3D0, pes_fn_14442B3D0, This<0x1427BB380>},
     {0x140E8CEC0, pes_fn_140E8CEC0, This<0x1427CAE30>},  // the same (NodeRectPlateHeadlineListDef), "uirPlateHeadlineList"
