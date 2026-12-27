@@ -2,9 +2,11 @@
 """Read-only dump of the running PES 2021 executable image.
 
 Usage: sudo -n python3 dump_image.py OUT.bin [--force] [--pid PID]
+       On Windows, without sudo: python dump_image.py OUT.bin
 
 Finds the PES2021.exe process, reads its whole image range through
-/proc/<pid>/mem (opened O_RDONLY; never writes, never pauses the game),
+/proc/<pid>/mem (opened O_RDONLY; on Windows with ReadProcessMemory;
+never writes, never pauses the game),
 and writes a flat dump: file offset = VA - 0x140000000. Also writes
 OUT.bin.maps (the mappings used, the PE section table, unreadable ranges).
 
@@ -16,6 +18,7 @@ are zero-filled and listed in the .maps file.
 Refuses to overwrite an existing OUT.bin without --force.
 """
 import argparse
+import csv
 import os
 import struct
 import subprocess
@@ -26,7 +29,65 @@ PAGE = 0x1000
 CHUNK = 1 << 22  # 4 MiB per read: the dump streams, never held whole
 
 
+class WindowsProcess:
+    """The process's memory as read_mem reads a file, and its mappings as /proc/PID/maps lists them. Windows only."""
+    QUERY_AND_READ = 0x0410
+    COMMITTED, GUARD, NO_ACCESS = 0x1000, 0x100, 0x01
+
+    def __init__(self, pid):
+        import ctypes
+        from ctypes import wintypes
+        self.ctypes, self.kernel = ctypes, ctypes.WinDLL("kernel32", use_last_error=True)
+        self.kernel.OpenProcess.restype = wintypes.HANDLE
+        self.kernel.ReadProcessMemory.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
+        self.kernel.VirtualQueryEx.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t]
+        self.kernel.VirtualQueryEx.restype = ctypes.c_size_t
+        self.handle = wintypes.HANDLE(self.kernel.OpenProcess(self.QUERY_AND_READ, False, pid))
+        if not self.handle:
+            raise SystemExit("dump_image: Windows refuses to read process %d (error %d); run this as administrator"
+                             % (pid, ctypes.get_last_error()))
+        self.at = 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.kernel.CloseHandle(self.handle)
+
+    def seek(self, va):
+        self.at = va
+
+    def read(self, n):
+        buffer, got = self.ctypes.create_string_buffer(n), self.ctypes.c_size_t()
+        if not self.kernel.ReadProcessMemory(self.handle, self.at, buffer, n, self.ctypes.byref(got)):
+            raise OSError("no memory at %#x" % self.at)
+        return buffer.raw[:got.value]
+
+    def maps(self, end):
+        """(from, to, protection) of the readable ranges from BASE to end."""
+        va, about = BASE, self.ctypes.create_string_buffer(48)  # MEMORY_BASIC_INFORMATION
+        while va < end and self.kernel.VirtualQueryEx(self.handle, va, about, len(about)):
+            start, _, _, _, _, size, state, protect, _, _ = struct.unpack("<QQIHHQIIII", about.raw)
+            if state == self.COMMITTED and not protect & (self.GUARD | self.NO_ACCESS):
+                yield start, start + size, "%#x" % protect
+            va = start + size
+
+
+def linux_maps(pid):
+    for line in open("/proc/%d/maps" % pid):
+        rng, perm = line.split()[:2]
+        lo, hi = (int(x, 16) for x in rng.split("-"))
+        if hi > BASE:
+            yield lo, hi, perm
+
+
 def find_pid():
+    if os.name == "nt":
+        listed = subprocess.check_output(["tasklist", "/fo", "csv", "/nh"], text=True)
+        for name, pid, *_ in csv.reader(listed.splitlines()):
+            if name.lower() == "pes2021.exe":
+                return int(pid)
+        raise SystemExit("dump_image: PES2021.exe does not run (start PES 2021 and reach the main menu first)")
     out = subprocess.check_output(["pgrep", "-x", "PES2021.exe"]).split()
     if not out:
         raise SystemExit("dump_image: no PES2021.exe process found "
@@ -99,18 +160,9 @@ def main():
                          % (args.out + ".maps"))
 
     pid = args.pid or find_pid()
-    maps = []
-    for line in open("/proc/%d/maps" % pid):
-        rng, perm = line.split()[:2]
-        lo, hi = (int(x, 16) for x in rng.split("-"))
-        if hi > BASE:
-            maps.append((lo, hi, perm))
-    if not maps:
-        raise SystemExit("dump_image: no mappings at/above %#x for pid %d"
-                         % (BASE, pid))
-
-    with open("/proc/%d/mem" % pid, "rb", buffering=0) as mem:
+    with WindowsProcess(pid) if os.name == "nt" else open("/proc/%d/mem" % pid, "rb", buffering=0) as mem:
         end, sections = image_end(mem)
+        maps = list(mem.maps(end) if os.name == "nt" else linux_maps(pid))
         kept = [(max(lo, BASE), min(hi, end), perm)
                 for lo, hi, perm in maps if lo < end]
         bad = []

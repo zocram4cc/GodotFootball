@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """build_layer.py: libpestranslated.a, every function of layer_addresses.txt translated from the user's image and compiled.
 
-Usage: tools/build_pes_layer.sh --exe PES_EXE --out DIR [--jobs N]
+Usage: tools/build_pes_layer.sh --exe PES_EXE --out DIR [--jobs N] [--windows]
 
 DIR/units holds the generated C++ (several functions a file), DIR/obj an object for each, both named by the hash of what they are made
 from; DIR/runs keeps the translation of each group of functions with what it asked of the list. So a second run translates only the groups a
@@ -28,6 +28,7 @@ import layer_list  # noqa: E402
 REPO = os.path.join(HERE, "..", "..", "..")
 RUNTIME = os.path.join(REPO, "src", "pes", "translated")  # the headers the generated code includes, and pes_native.cpp
 COMPILE = ["clang++", "-std=c++20", "-O1", "-fPIE", "-w", "-I" + RUNTIME, "-c"]
+FOR_WINDOWS = ["--target=x86_64-w64-mingw32"]  # with MinGW-w64's headers
 UNIT_FUNCTIONS, UNIT_MAX = 64, 256
 
 
@@ -243,7 +244,9 @@ def main():
     ap.add_argument("--exe", required=True, help="the dump of the running game (tools/pes21_import/README.md)")
     ap.add_argument("--out", required=True, help="the directory of the library and everything it is made from")
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or os.cpu_count()))
+    ap.add_argument("--windows", action="store_true", help="for a pes_match.exe, compiled here with MinGW-w64's headers")
     args = ap.parse_args()
+    target_flags, archiver = (FOR_WINDOWS, "x86_64-w64-mingw32-ar") if args.windows else ([], "ar")
     made_for, addresses = layer_list.read()
     layer_list.check_image(args.exe, made_for)
     if not shutil.which(COMPILE[0]):
@@ -266,14 +269,14 @@ def main():
 
     @functools.lru_cache(None)
     def with_headers(names):
-        return digest(compiler, *COMPILE[1:5], *contents(included(names)))
+        return digest(compiler, *COMPILE[1:5], *target_flags, *contents(included(names)))
 
     objects = {u: "%s-%s.o" % (u, built_with(u)) for u in units}
     todo = [u for u in units if not os.path.exists(os.path.join(out, "obj", objects[u]))]
 
     def compile_unit(u):
         target = os.path.join(out, "obj", objects[u])
-        r = subprocess.run(COMPILE + ["-o", target + ".new", os.path.join(out, "units", u + ".cc")], capture_output=True, text=True)
+        r = subprocess.run(COMPILE + target_flags + ["-o", target + ".new", os.path.join(out, "units", u + ".cc")], capture_output=True, text=True)
         if r.returncode == 0:
             os.replace(target + ".new", target)
             return None
@@ -293,7 +296,7 @@ def main():
     if todo or not os.path.exists(library) or not os.path.exists(members) or open(members).read() != names:
         if os.path.exists(library + ".new"):
             os.remove(library + ".new")
-        subprocess.run(["ar", "rcsD", library + ".new", *objects.values()], cwd=os.path.join(out, "obj"), check=True)
+        subprocess.run([archiver, "rcsD", library + ".new", *objects.values()], cwd=os.path.join(out, "obj"), check=True)
         os.replace(library + ".new", library)
         put(members, names)
     for d, wanted in (("units", {u + ".cc" for u in units}), ("obj", set(objects.values()))):

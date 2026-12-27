@@ -9,18 +9,26 @@ Branch `CutsceneSelector`, from `origin/main` 12bf2abf1. **Unfinished (WIP).** T
 - **The match program** takes six settings, as options and in the order `match HOME AWAY NAME VALUE...`: `entrance-scene entrance-cup entrance-stage ending-scene ending-cup ending-stage` (decimal). A scene of 0, or nothing, leaves PES alone. `godot/match/pes_match.gd` passes them on.
 - **One entrance seen on film**: `--entrance-scene 65559 --entrance-cup 8 --entrance-stage 5` (ENT_CUPCLUBEUR_FIN, Champions League, final): the walk-in shows a cup on a plinth, the tunnel and the line-up behind it. The cup renders almost black; whether that is this cup's look or a fault of our material is open.
 
+- **Endings run to the end** (27-12-26, main merged, library 37): ten matches after a shoot-out and four with a winner at full time, END_CUPCLUBSOUTH, none with missing code. Ten
+  draws without a shoot-out played no ceremony, frame for frame as long as without a choice. A match without a choice is the same as main's in all 5,995 frames; that was compared
+  before the next point.
+- **The people of a ceremony are seen.** PES plays it in the match owner's state 18, and its scene hangs at the owner's `+0x18F40` (made at `0x141FD02E0`), where we had not looked:
+  crowd and empty stadium only. The scene behind the result (`0x80003`, `0x80004`) hangs there too, so what PES leaves out for it is now left out. Filmed: the shoot-out's celebration,
+  the men with the photographers, on the goal's net; and the usual ending beside it.
+
 ## Not done
 
 - **No menu rows, no list, no storing, no tests of the feature, no player's document.**
-- **No ending has been seen on film.** Headless, a forced ceremony at full time (seed 2, 1:0, END_CUPCLUBSOUTH) now runs until the match is taken down, after `0x1420F2110`, `0x1420F2120`, `0x1420F2050` and their table's other methods went into the layer's list. After a shoot-out (seed 1) the ceremony was chosen (`0x70013`) but that match last stopped on `0x1420F2110`, before the last addition; it has not been run since.
+- **The cup is missing in the ceremony** (27-12-26). The men lift their arms with nothing in their hands. `apps/pes_match_objects.cpp` leaves out every object with a skeleton,
+  because its pose is not read. INFERENCE: the cup is one of them; its record has not been looked at.
 - "A draw plays no ending" is by the code (`Winner()` answers 2) and by headless runs that drew; not filmed.
 - The winner at full time comes from PES's scoreboard record (read as 1:0 and 0:1 in headless runs).
 - Retirement (`0x70027`), runners-up and relegation sides are written from PADS's design and have never run.
 
 ## Exact next step
 
-1. Run the shoot-out ceremony headless until it ends without `untranslated` (commands below); add what is missing with `tools/dev/translate/grow_layer.py`. Other ceremonies may reach more.
-2. Film one ending and look at it (cup, boards, flags). `ENDING_LAYER` below.
+1. Print the records with a skeleton while a ceremony runs (`kRecordSkeleton` in `apps/pes_match_objects.cpp`), find where PES keeps such an object's pose, and send it with the frame.
+2. Film the ceremony again and look for the cup, also at full time with a winner (`--minutes 6`, seeds 1 to 4 all have one with 701 against 702).
 3. The list: C++ beside `src/pes/match_lists.cpp` (`PesMatchLists`), entries `{name, table scene name, scene, cup, stage, condition value}` from the table in section 9.2. Offer an entry only when the install's table holds that scene name, its cuts hold the condition value, and their `.fdc` files exist. Sudamericana and Recopa have no cuts of their own.
 4. The rows: `godot/match/hud/pes_match_choice.gd` (`_add_settings`), options `{text, set: {…six names…}}`. The film `matchMenuSettingList` was laid out for nine rows: look at what eleven do. Store the chosen *names* in `user://` (as `pes_system_settings.gd` does); an unknown name is "Normal".
 5. Tests (every entry resolves; unknown name gives Normal), player's document, the six entrances, six endings, a draw and the menu page on film.

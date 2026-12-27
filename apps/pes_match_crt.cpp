@@ -1,12 +1,10 @@
 // The C runtime and Windows calls the layer has no model for: rcx, rdx or xmm0, xmm1 in, rax or xmm0 out. The table of them by
 // their import slots stands at the end.
-#include <unistd.h>
-#include <fcntl.h>
-
 #include <xmmintrin.h>
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -14,6 +12,8 @@
 #include <map>
 #include <string>
 
+#include "os/file.hpp"
+#include "os/program.hpp"
 #include "pes_match_heap.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_streams.hpp"
@@ -152,14 +152,12 @@ void OfFloats(PesState& s) { s.set_x_f32(0, kOf(s.x_f32(0), s.x_f32(1))); }
 template <double (*kOf)(double)>
 void OfDouble(PesState& s) { s.set_x_f64(0, kOf(s.x_f64(0))); }
 void LocalTime(PesState& s) {  // rcx: a SYSTEMTIME; the date on the match's record (0x14213A420)
-  timespec now;
-  clock_gettime(CLOCK_REALTIME, &now);
-  tm t;
-  localtime_r(&now.tv_sec, &t);
+  const auto now = std::chrono::system_clock::now();
+  const auto second = std::chrono::floor<std::chrono::seconds>(now);
+  const tm t = os::LocalTime(std::chrono::system_clock::to_time_t(second));
   constexpr int kFirstYear = 1900;
-  constexpr long kNsPerMs = 1'000'000;
   const uint16_t fields[] = {uint16_t(t.tm_year + kFirstYear), uint16_t(t.tm_mon + 1), uint16_t(t.tm_wday), uint16_t(t.tm_mday),
-                             uint16_t(t.tm_hour), uint16_t(t.tm_min), uint16_t(t.tm_sec), uint16_t(now.tv_nsec / kNsPerMs)};
+                             uint16_t(t.tm_hour), uint16_t(t.tm_min), uint16_t(t.tm_sec), uint16_t(std::chrono::duration_cast<std::chrono::milliseconds>(now - second).count())};
   std::memcpy(reinterpret_cast<void*>(s.gpr[RCX]), fields, sizeof fields);
 }
 void Chkstk(PesState&) {}  // touches the stack's pages below rsp, changes no register
@@ -217,9 +215,8 @@ void Swap64(PesState& s) { s.gpr[RAX] = __builtin_bswap64(s.gpr[RCX]); }
 constexpr uint64_t kCounterRate = 10000000;  // Windows' own on today's machines: 10 MHz
 void CounterRate(PesState& s) { std::memcpy(reinterpret_cast<void*>(s.gpr[RCX]), &kCounterRate, sizeof kCounterRate), s.gpr[RAX] = 1; }
 void Counter(PesState& s) {
-  timespec now;
-  clock_gettime(CLOCK_MONOTONIC, &now);
-  const uint64_t ticks = uint64_t(now.tv_sec) * kCounterRate + uint64_t(now.tv_nsec) / (1000000000 / kCounterRate);
+  using Tick = std::chrono::duration<uint64_t, std::ratio<1, kCounterRate>>;
+  const uint64_t ticks = std::chrono::duration_cast<Tick>(std::chrono::steady_clock::now().time_since_epoch()).count();
   std::memcpy(reinterpret_cast<void*>(s.gpr[RCX]), &ticks, sizeof ticks), s.gpr[RAX] = 1;
 }
 // _controlfp(new, mask) for what the solver asks of it: numbers too small for a normal exponent count as zero, and back.
@@ -250,7 +247,7 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x1425306F8, Qsort}, {0x15B960768, Qsort}, 
     {0x1425305C8, StrncpyS}, {0x15B9606A0, StrncpyS}, {0x1425305D0, StrncatS}, {0x15B960688, StrncatS}, {0x142530658, StrcatS}, {0x15B960650, StrcatS}, {0x142530630, Strncpy}, {0x15B960698, Strncpy}, {0x142530668, Strncat}, {0x15B960680, Strncat}, {0x142530648, Strnlen}, {0x15B9606A8, Strnlen}, {0x142530678, Strspn}, {0x15B9606B8, Strspn}, {0x142530640, Strcspn}, {0x15B960670, Strcspn}, {0x142530618, Strpbrk}, {0x15B9606B0, Strpbrk}, {0x142530588, Stricmp}, {0x15B9605E0, Stricmp}, {0x142530590, Strnicmp}, {0x15B9605E8, Strnicmp}, {0x142530680, Wcslen}, {0x15B9606E0, Wcslen},
     {0x1425305F8, Isupper}, {0x15B960640, Isupper}, {0x142530688, Islower}, {0x15B960628, Islower}, {0x142530610, Isalnum}, {0x15B960608, Isalnum}, {0x1425305E0, Ispunct}, {0x15B960630, Ispunct}, {0x1425305F0, Isxdigit}, {0x15B960648, Isxdigit},
-    {0x14252FA10, MakeStreambuf}, {0x15B960F98, MakeStreambuf}, {0x14252F940, MakeOstream}, {0x15B960F90, MakeOstream}, {0x14252FAC8, MakeIostream}, {0x14252FAB0, Unmake}, {0x14252F990, Setw}, {0x14252F918, PutNumber}, {0x14252F948, Unmake}, {0x15B960F78, Unmake}, {0x14252FA08, Unmake}, {0x15B960FD8, Unmake}, {0x14252F930, Unmake}, {0x15B960FD0, Unmake}, {0x14252F968, Unmake}, {0x15B960FB8, Unmake},
+    {0x14252FA10, MakeStreambuf}, {0x15B960F98, MakeStreambuf}, {0x14252F940, MakeOstream}, {0x15B960F90, MakeOstream}, {0x14252FAC8, MakeIostream}, {0x14252FAB0, Unmake}, {0x14252F990, Setw}, {0x14252F918, PutNumber<int32_t>}, {0x14252F948, Unmake}, {0x15B960F78, Unmake}, {0x14252FA08, Unmake}, {0x15B960FD8, Unmake}, {0x14252F930, Unmake}, {0x15B960FD0, Unmake}, {0x14252F968, Unmake}, {0x15B960FB8, Unmake},
     {0x14252F9F0, Sputc}, {0x15B961240, Sputc}, {0x14252F8D8, Sputn}, {0x15B9612A8, Sputn}, {0x14252F958, Setstate}, {0x15B961218, Setstate}, {0x14252FA48, No}, {0x15B961280, No}, {0x14252F7C0, Unmake}, {0x14252F7C8, Unmake}, {0x14252F7D0, Unmake}, {0x15B9610D8, Unmake}, {0x15B961118, Unmake}, {0x15B9611C8, Unmake}, {0x14252F928, Unmake}, {0x15B9610E0, Unmake},
     {0x14252F9E8, ForwardSputn}, {0x15B961248, ForwardSputn}, {0x14252F418, LocalTime}, {0x15B960B20, LocalTime}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1A8, MakeMutex}, {0x15B9609B0, MakeMutex}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
 std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: the state's import, or the one the layer was built from
@@ -258,14 +255,14 @@ std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call rea
 }  // namespace
 
 void ReadRuntimeSlots(const char* image) {
-  const int exe = open(image, O_RDONLY);
+  std::FILE* const exe = std::fopen(image, "rb");
   for (const auto& r : kRuntime) {
     uint64_t built = 0;
-    if (pread(exe, &built, sizeof built, off_t(r.slot - kImageBase)) != ssize_t(sizeof built)) Die("the image lacks an import slot", r.slot);
+    if (!exe || !os::SeekFile(exe, r.slot - kImageBase) || std::fread(&built, sizeof built, 1, exe) != 1) Die("the image lacks an import slot", r.slot);
     g_runtime[built] = g_runtime[At<uint64_t>(r.slot)] = r.model;
   }
   g_runtime[kSetw] = SetWidth;
-  close(exe);
+  std::fclose(exe);
 }
 
 void (*RuntimeModel(uint64_t va))(PesState&) {

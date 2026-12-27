@@ -52,6 +52,7 @@ static void initialize_module(ModuleInitializationLevel level) {
   GDREGISTER_CLASS(PesSoundPlayback);
   GDREGISTER_CLASS(PesAudio);
   GDREGISTER_CLASS(PesMovie);
+  GDREGISTER_CLASS(PesBoardFilm);
 }
 
 static void uninitialize_module(ModuleInitializationLevel) {}

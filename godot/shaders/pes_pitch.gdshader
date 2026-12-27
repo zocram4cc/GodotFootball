@@ -59,13 +59,9 @@ uniform sampler2D Mask_Tex_SRGB : hint_default_black, filter_nearest_mipmap, rep
 uniform sampler2D Grain_Tex_LIN : filter_nearest_mipmap, repeat_enable;              // t7 pitch_grain_alp, untiled, point (s7)
 
 // ---- constants the PS hard-codes ------------------------------------------
-// [DEVIATION 4] PES discards where pitch_alp.B < t15.w * cb0[0].w (both open,
-// pes-re-shaders.md 8.1). B is 0 or 255 on 97% of st002's texels (the border
-// band and the playable area), so any threshold between them decides only the
-// edge texels; 0.5 is the midpoint.
-const float VISIBILITY_THRESHOLD = 0.5;
 // The mask counts only on a mesh with the alpha-tested flag: stadium 29's pitch has it, 21's and 33's do not and their grass runs on to the boards.
 uniform bool alpha_tested = true;
+uniform bool fixed_test = false;
 const vec3 UP = vec3(0.0, 1.0, 0.0);
 
 // PES's VS outputs o7.z and o7.w (VS asm 107-129), the fog-height terms the PS adds
@@ -98,8 +94,8 @@ void vertex() {
 void fragment() {
 	vec4 raw0 = texture(Base_Tex_SRGB, UV);
 	vec3 pitchRgb = raw0.rgb;
-	if (alpha_tested && pitchRgb.b < VISIBILITY_THRESHOLD) {
-		discard;  // outside the playable area (B channel mask, see DEVIATION 4)
+	if (alpha_tested && pitchRgb.b < (fixed_test ? PES_FIXED_TEST : pes_mesh(FRAGCOORD.xy))) {
+		discard;  // outside the playable area
 	}
 
 	// ---- view and grain frame (asm 44-75) ---------------------------------

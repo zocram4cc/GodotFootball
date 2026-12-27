@@ -42,10 +42,10 @@ def main():
         with open(image_path, "wb") as f:
             f.write(image)
         check("other values of the game's variables are the same image", layer_list.image_id(image_path) == made_for)
-        image[0x5000] ^= 1  # .impdata: code
+        image[0x5000] ^= 1  # .impdata
         with open(image_path, "wb") as f:
             f.write(image)
-        check("other relocated code is another image", layer_list.image_id(image_path) != made_for)
+        check("what the packer writes into .impdata at a start is the same image", layer_list.image_id(image_path) == made_for)
     return 1 if failed else 0
 
 

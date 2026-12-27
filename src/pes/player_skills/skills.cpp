@@ -4,9 +4,14 @@
 #include <cctype>
 #include <charconv>
 #include <optional>
+#include <utility>
+
+#include "give.hpp"
 
 namespace pes::player_skills {
 namespace {
+
+SkillList g_given;
 
 struct Card {
   std::string_view name;
@@ -17,7 +22,24 @@ constexpr Card kCards[] = {{"All Out", Skill::kAllOut},
                            {"Feint Artist", Skill::kFeintArtist},
                            {"Lurker", Skill::kLurker},
                            {"Storming Full Back", Skill::kStormingFullBack},
-                           {"Thunder Free Kick", Skill::kThunderFreeKick}};
+                           {"Thunder Free Kick", Skill::kThunderFreeKick},
+                           {"Joga Bonito", Skill::kJogaBonito},
+                           {"Step Master", Skill::kStepMaster},
+                           {"Cut-in Touch", Skill::kCutInTouch},
+                           {"Curl Master", Skill::kCurlMaster},
+                           {"Show Fall", Skill::kShowFall},
+                           {"Sole Trap", Skill::kSoleTrap},
+                           {"Roulette Touch", Skill::kRouletteTouch},
+                           {"Chapeau Touch", Skill::kChapeauTouch},
+                           {"Sombrero Touch", Skill::kSombreroTouch},
+                           {"Turning Lean", Skill::kTurningLean},
+                           {"Raw Strike", Skill::kRawStrike},
+                           {"Box Crosser", Skill::kBoxCrosser},
+                           {"Eighth Move", Skill::kEighthMove},
+                           {"Switch Turn", Skill::kSwitchTurn},
+                           {"Nedved Drive", Skill::kNedvedDrive},
+                           {"Outside Touch", Skill::kOutsideTouch},
+                           {"Robben Drive", Skill::kRobbenDrive}};
 
 std::string_view Trimmed(std::string_view text) {
   constexpr std::string_view kSpace = " \t\r";
@@ -51,6 +73,17 @@ std::optional<uint32_t> NumberIn(std::string_view text) {
 std::string Quoted(std::string_view text) { return '"' + std::string(text) + '"'; }
 
 }  // namespace
+
+void HandOut(SkillList list) { g_given = std::move(list); }
+
+uint64_t SkillsOf(uint32_t player_number) {
+  if (g_given.of_player.empty()) return 0;
+  constexpr uint32_t kNumber = 0x800BFFFF;  // without two bits that say how the man was made (PES: 0x141FE40CF takes them off)
+  const auto has = g_given.of_player.find(player_number & kNumber);
+  return has == g_given.of_player.end() ? 0 : has->second;
+}
+
+bool NoneGiven() { return g_given.of_player.empty(); }
 
 SkillList ReadSkillList(std::string_view text) {
   SkillList list;

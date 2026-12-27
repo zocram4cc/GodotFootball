@@ -1,0 +1,18 @@
+// The graphics effects whose makers are scrambled: EFFECT(maker, the place it jumps to, its class's methods, its bytes). Each makes an object of its
+// class with nothing in it. The class of a readable maker has its destructor 0x60 before the maker; so do these, but for the first two and two more.
+EFFECT(14174E960, 14EBA8800, 0x142A1FCA0, 8)  // AntiAliasing
+EFFECT(14174E990, 14EBA9600, 0x142A1FCF8, 8)  // AntiAliasingPreprocess
+EFFECT(141758230, 14EBADDB0, 0x142A21150, 8)  // ShrinkGBuffer
+EFFECT(141776710, 14EBBF1D0, 0x142A252F8, 8)  // ReflectionProbeRenderer
+EFFECT(141790880, 14EBC84A0, 0x142A26860, 8)  // EnlightenPppiRenderer
+EFFECT(1417D83D0, 14EBE3D00, 0x142A30FE8, 8)  // AmbientObscuranceSSAOPluginDx11
+EFFECT(1417DAB80, 14EBEB800, 0x142A315F8, 8)  // ColorCorrectionDx11
+EFFECT(1417E6270, 14EC42CC0, 0x142A32150, 8)  // GlobalLightRenderingDx11
+EFFECT(1417E6C60, 14EC9D950, 0x142A32348, 8)  // GlobalVolumetricFogDx11
+EFFECT(1417F3270, 14ECE3D80, 0x142A33608, 8)  // PesShadowRenderingDx11
+EFFECT(1417F3740, 14ECE6F20, 0x142A33768, 8)  // PitchEffectRenderingDx11
+EFFECT(1417F4940, 14ECF0F30, 0x142A33930, 8)  // PlanarShadowCombinerDx11
+EFFECT(1417F5240, 14ECF43F0, 0x142A33C38, 24)  // PlanarShadowRenderingDx11
+EFFECT(1417FDFD0, 15AF9BFB0, 0x142A34860, 8)  // SkyRenderingDx11
+EFFECT(141801F70, 15AFA0CD0, 0x142A37F98, 8)  // SubSurfaceScatterPluginDx11
+EFFECT(141802AE0, 15AFA6400, 0x142A381A0, 8)  // SunLightRenderingDx11

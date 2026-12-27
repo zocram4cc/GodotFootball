@@ -20,6 +20,7 @@ inline constexpr int kAudienceAwaySide = 3;  // PES marks slots 9..11 apart (0x1
 // One 96-byte record: a sloped quad of seat rows.
 struct AudienceRow {
   int side = 0;       // 0 +z, 1 -z, 2 -x, 3 +x (slot / 3, 0x141ad0630)
+  int tier = 0;       // 0 lower, 1 middle, 2 upper (slot % 3)
   int block = 0;      // running number of the sub-block the record lies in
   float tenRows = 0;  // rows / 10
   float share[2] = {};  // the two layouts' support value of this quad (see AudienceSeatsOf)

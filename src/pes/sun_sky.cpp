@@ -108,6 +108,13 @@ std::array<Vec3, 9> AtshSkySh(const AtshTable& atsh, bool cloudy, int hour, int 
   return out;
 }
 
+double SkyMeterLuminance(const std::array<Vec3, 9>& sh, const Atmosphere& atmosphere) {
+  constexpr double kEvenPart = 0.282094806;                                  // 1 / (2 sqrt(pi)): 0x1429FB7E0
+  constexpr double kRed = 0.2126729, kGreen = 0.7151522, kBlue = 0.0721750;  // 0x1429FB7D0
+  const Vec3& even = sh[0];
+  return kEvenPart * (kRed * even.x + kGreen * even.y + kBlue * even.z) * atmosphere.daySkyAmbientScale * atmosphere.skyLightLuminanceScale;
+}
+
 std::array<SkyMatrix, 3> SkyIrradiance(const std::array<Vec3, 9>& sh, double scale) {
   // The SH basis constants at 0x142A26568-0x142A26580.
   constexpr float Y00 = 0.282094806f, Y20 = 0.315391570f, Y1 = 0.488602519f, Y22 = 0.546274245f, Y2X = 1.09254849f;

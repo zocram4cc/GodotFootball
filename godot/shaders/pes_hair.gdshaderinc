@@ -4,13 +4,12 @@
 // cube reflected in the normal-mapped normal. Hair takes no SSS blur (only skin's material preset does, 2.4); its translucency TRM.g is
 // light()'s T.
 //
-// Coverage. PES draws hair twice: into the G-buffer where a' = max(a * 157/255, a >= 250/255) passes 0.7 x an 8x8 Bayer pattern
-// (cb0[0].w taken as 1), then pes3ddf_hair2_HairReconstruction lays the hair's own colour, smoothed over the neighbours, on the gaps by
+// Coverage. PES draws hair twice: into the G-buffer where a' = max(a * 157/255, a >= 250/255) passes 0.7 x its 8x8 tile (pes_mesh), then pes3ddf_hair2_HairReconstruction lays the hair's own colour, smoothed over the neighbours, on the gaps by
 // a'^0.75. What stays of the pattern is its mean, which is what is blended here.
 // Two passes of ours: pes_hair.gdshader draws what is nearly covered solid, so that strands hide each other by depth, and
 // pes_hair_blend.gdshader (HAIR_BLEND) blends the rest over it.
 // HAIR_DECAL, pes3DDC_Hair2 (pes3ddf_hair2_decal.ps: the hair painted on the scalp): the same colour, laid on the skin by the picture's
-// alpha, read no coarser than mip 5; what the Bayer pattern cuts (alpha under 0.7 x its cell) is again taken by its mean.
+// alpha, read no coarser than mip 5; what the tile cuts (alpha under 0.7 x its cell) is again taken by its mean.
 // ponytail: the reconstruction's 5x5 blur of the lit hair is not drawn; needs a copy of the lit picture.
 #include "res://shaders/pes_light.gdshaderinc"
 
@@ -31,7 +30,7 @@ uniform vec4 AlbedoCubeScale = vec4(0.0);
 
 uniform bool two_sided = false;  // the mesh's flag (pes::FmdlMesh::TWO_SIDED)
 
-const float DITHER_SPAN = 0.7;           // hair2.ps: the Bayer pattern's reach
+const float DITHER_SPAN = 0.7 * PES_MESH_REACH;  // hair2.ps
 const float RECONSTRUCTION_POWER = 0.75;  // hair2_HairReconstruction.ps
 const float SOLID_COVERAGE = 0.75;        // ours: from here on a strand hides what is behind it
 

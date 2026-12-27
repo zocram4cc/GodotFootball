@@ -22,6 +22,9 @@ window/size/viewport_height=1080
 renderer/rendering_method="forward_plus"
 ; PES smooths its finished frame (pes-port-HandsAndHair.md 5): FXAA.
 anti_aliasing/quality/screen_space_aa=1
+; A stadium's sky can be a film of 2560 x 2560, 60 pictures a second (14): in Godot's pieces of 64 x 64 one took 4 ms to hand over.
+rendering_device/staging_buffer/block_size_kb=8192
+rendering_device/staging_buffer/texture_upload_region_size_px=2048
 ; The rig's sun lux and floodlight lumens need physical units (§7.2).
 lights_and_shadows/use_physical_light_units=true
 
@@ -74,6 +77,11 @@ pes_lamp_strength={
 pes_board_intensity={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
+}
+; The same of the hoardings that show a film.
+pes_film_intensity={
+"type": "float",
+"value": 0.0
 }
 ; The picture before this one, small, for the stadium's screens, set by PesPostEffect.
 pes_screen={

@@ -297,4 +297,17 @@ std::optional<std::vector<PlacedModel>> LoadStadiumScene(const PesVfs& vfs,
   return models;
 }
 
+std::string HoardingFilm(const PesVfs& vfs, const std::string& set, int weather, bool night) {
+  const std::string folder = "common/bg/model/bg/bill/" + set + "/";
+  std::string err;
+  const auto file = vfs.Read(folder + set + "_" + ConditionSuffix(night, weather) + ".xml", &err);
+  if (!file) return {};
+  const std::string text(file->begin(), file->end());
+  static const std::regex MOVIE(R"re(<movie\s+path="(?:\./)?([^"]+)")re");
+  std::smatch found;
+  if (!std::regex_search(text, found, MOVIE)) return {};
+  const std::string path = folder + found[1].str();
+  return vfs.Exists(path) ? path : std::string();
+}
+
 }  // namespace pes

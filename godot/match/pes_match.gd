@@ -2,7 +2,7 @@ extends Node3D
 ## PES's own match: every man, his pose and the ball come from PES's code (PesMatch, apps/pes_match), and this scene draws them. Which 22
 ## men play comes from the match too: a PES player number is his team's number times 100 plus his own.
 ## With a state that holds no match it opens PES's menus before one (match/hud/pes_match_menu.gd), and again after each match.
-## Args (after `--`): --pes21-root DIR [--pes-state DIR] (else $PES_STATE) [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
+## Args (after `--`): --pes21-root DIR [--pes-state DIR] (else $PES_STATE, else PES's own start makes one) [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
 ##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers, without the menus; [--seed N] the same match again;
 ##   [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] the match's length and what follows a draw
 ## [--home-kit N --away-kit N] [--stadium N] [--ball N] [--night 0|1] and the other settings of MATCH_OPTIONS [--edit-save FILE] [--follow MAN (0-24)] [--follow-scale S]
@@ -21,6 +21,10 @@ const FACE_DIR := "Asset/model/character/face/real/"
 const FOLLOW_OFFSET := Vector3(4.0, 2.2, 6.0)  # inspection camera, metres from the followed player
 const FOLLOW_TARGET_HEIGHT_M := 1.0
 const DEFAULT_PROGRAM := "res://../build/apps/pes_match"
+const OWN_PROGRAM := "res://../build/apps/pes_match_emulate"  # plays from a state PES's own start made: it holds the start's functions
+const STATE := "user://pes_start"
+const STATE_MAKER := "res://../tools/pes21_import/make_state.py"
+const STATE_MARK := "imports.txt"  # in every state it made
 const TEAM_ID_FACTOR := 100
 const FIRST_PACK_FACE := 70000  # PES's own players lie below; a pack's teams start at 701, their men at 70101
 const PLAYERS := 22  # then the referee and his two assistants
@@ -88,6 +92,8 @@ var _kept: TextureRect  # the picture PES keeps on the screen while it changes t
 var _kept_copy := Texture2DRD.new()
 var _kept_size := Vector3.ZERO
 var _kept_amount := 0.0
+var _stands := {}  # node of a stand, a block of the crowd or a hoarding -> its meshes, each with how it throws shadows; none when none does
+var _stands_shown := PackedInt32Array()
 var _wipe: TextureRect
 var _wipe_film: PesMovie
 var _wipe_start_s := 0.0
@@ -98,7 +104,12 @@ func _ready() -> void:
 		args = _parse_args(OS.get_cmdline_user_args())
 	if not args.has("pes-state"):
 		args["pes-state"] = OS.get_environment("PES_STATE")
-	var trouble := StartTrouble.of(String(args.get("pes21-root", "")), args["pes-state"], _image(), _program())
+	var made_here := String(args["pes-state"]).is_empty()
+	if made_here:
+		args["pes-state"] = ProjectSettings.globalize_path(STATE)
+	var trouble := StartTrouble.of(String(args.get("pes21-root", "")), "" if made_here else String(args["pes-state"]), _image(), _program(made_here))
+	if not trouble and made_here:
+		trouble = await _make_state()
 	if trouble:
 		_tell(trouble)
 		return
@@ -201,8 +212,26 @@ func _add_curtain() -> void:
 	_curtain.add_child(black)
 	add_child(_curtain)
 
-func _program() -> String:
-	return String(args.get("pes-program", ProjectSettings.globalize_path(DEFAULT_PROGRAM)))
+func _program(own_start := false) -> String:
+	own_start = own_start or FileAccess.file_exists(String(args["pes-state"]).path_join(STATE_MARK))
+	var ours := OWN_PROGRAM if own_start else DEFAULT_PROGRAM
+	if OS.has_feature("windows"):
+		ours = ours.replace("/build/", "/build-windows/") + ".exe"
+	return String(args.get("pes-program", ProjectSettings.globalize_path(ours)))
+
+## PES's own start, which leaves the state every match begins from; at once when the last one is newer than the saves. "" or what went wrong.
+func _make_state() -> String:
+	var maker := OS.create_process("python" if OS.has_feature("windows") else "python3", [ProjectSettings.globalize_path(STATE_MAKER), args["pes21-root"], _image(), args["pes-state"],
+			"--program", _program(true)])
+	if maker < 0:
+		return "PES's start needs Python 3, which was not found."
+	var notice := StartTrouble.new()
+	add_child(notice)
+	notice.wait_for("PES 2021 starts for the first time, or your saves have changed.\nThis takes about a minute.")
+	while OS.is_process_running(maker):
+		await get_tree().process_frame
+	notice.queue_free()
+	return "" if OS.get_process_exit_code(maker) == 0 else "PES's own start failed; this file says how far it came:\n%s.log" % args["pes-state"]
 
 func _image() -> String:
 	return String(args.get("pes-image", OS.get_environment("PES_EXE")))
@@ -233,6 +262,8 @@ func _offer_plan() -> void:
 	var rolled: int = randi() if _offer == null or _offer.teams != teams else _offer.condition_seed
 	var run: PackedStringArray = PackedStringArray([args["pes-state"], _image(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1]),
 			"--condition-seed", str(rolled)]) + _menu.conditions()
+	if args.has("skills"):
+		run.append_array(["--skills", str(args["skills"])])
 	if _offer == null or _offer.teams != teams or _offer.run != run:
 		var plans := func(orders: Array[String]) -> Array:
 			var words := run.duplicate()
@@ -410,6 +441,7 @@ func _build_surroundings() -> void:
 					if str(member.get_meta("pes_member", "")).ends_with(net):  # the placement, and the model in it: one mesh
 						_nets.append(member.find_children("*", "MeshInstance3D", true, false)[0].mesh)
 						break
+	_find_stands()
 	_setup_lighting()
 	_add_weather()
 
@@ -574,19 +606,51 @@ func _show_frame(alpha: float) -> void:
 	_scene_objects.show_frame(pes_match.scene_objects(alpha))
 	for part in _stadium_parts:
 		part.visible = pes_match.stadium_shown()
+	_show_stands()
 	if _staff:
 		_staff.update(_crowd_clock, ball.global_position, pes_match.scene_hidden())
 	ball.visible = pes_match.stadium_shown() and pes_match.ball_known()
 	_show_camera(alpha)
 	if _lamp_shadows:
 		_lamp_shadows.update(_skeletons, _camera)
-	_exposure.in_scene = not pes_match.play_camera()
+	_exposure.in_scene = pes_match.scene_exposure()
 	if _air:
 		_air.visible = pes_match.stadium_shown()
 		# PES hides the lamps' light with the parts of the stands the camera has no use for (effect_config.xml's floor and dir, the mask 0x141A2AFD0 takes).
 		# ponytail: who works that mask out is not read. PES's captures say: every light in the walk-in, none before the match's own camera.
 		_glow.visible = _air.visible and not pes_match.play_camera()
 		_air.global_basis = Basis(Vector3.UP, _camera.global_rotation.y)  # rain falls down, however the camera looks
+
+# The stands, the crowd on them and the hoardings PES draws for its camera: not the near side in play. What it leaves out still throws its shadow.
+func _show_stands() -> void:
+	var now: PackedInt32Array = pes_match.stands()
+	if now == _stands_shown:
+		return
+	_stands_shown = now
+	for stand: Node3D in _stands:
+		var shown: bool = pes_match.stand_shown(stand.get_meta("pes_stand"))
+		if _stands[stand].is_empty():
+			stand.visible = shown
+			continue
+		for mesh: GeometryInstance3D in _stands[stand]:
+			var casts: GeometryInstance3D.ShadowCastingSetting = _stands[stand][mesh]
+			var for_shadow: bool = casts != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and pes_match.hidden_stands_cast()
+			mesh.visible = shown or for_shadow
+			mesh.cast_shadow = casts if shown else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+# Every part with a side of the pitch, and its meshes with how they throw shadows.
+func _find_stands() -> void:
+	_stands.clear()
+	_stands_shown = PackedInt32Array()
+	for part in _stadium_parts:
+		for stand: Node3D in part.find_children("*", "Node3D", true, false):
+			if not stand.has_meta("pes_stand"):
+				continue
+			var meshes := {}
+			for mesh: GeometryInstance3D in stand.find_children("*", "GeometryInstance3D", true, false) + ([stand] if stand is GeometryInstance3D else []):
+				meshes[mesh] = mesh.cast_shadow
+			var casts := func(kind: GeometryInstance3D.ShadowCastingSetting) -> bool: return kind != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_stands[stand] = meshes if meshes.values().any(casts) else {}
 
 # Card, note, pen and whistle, when PES has the referee hold them.
 func _show_referee_props() -> void:
@@ -672,6 +736,8 @@ func _show_kept_picture(amount: float, alpha: float) -> void:
 	if _wipe.visible:
 		var film_s := now_s - _wipe_start_s
 		_wipe.visible = film_s >= 0.0 and _wipe_film.show(int(film_s * WIPE_FILM_FPS))
+		if not _wipe.visible:
+			_wipe_film.rewind()  # so that the next wipe finds its first pictures decoded
 		if film_s >= 0.0:
 			amount = clampf(1.0 - (film_s - WIPE_COVERS_FROM / WIPE_FILM_FPS) / WIPE_GOES_S, 0.0, 1.0)
 	_kept.visible = amount > 0.0

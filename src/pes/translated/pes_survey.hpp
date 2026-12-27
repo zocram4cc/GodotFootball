@@ -16,7 +16,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#ifdef _WIN32
+extern "C" const char __ImageBase;
+#else
 #include <link.h>
+#endif
 #include <map>
 #include <tuple>
 
@@ -81,12 +85,16 @@ inline State& Get() {
     const char* path = std::getenv("GF_PES_SURVEY");
     if (path != nullptr && *path != '\0') {
       st->path = path;
+#ifdef _WIN32
+      st->exeBase = reinterpret_cast<uintptr_t>(&__ImageBase);
+#else
       dl_iterate_phdr(
           [](dl_phdr_info* info, size_t, void* out) {
             *static_cast<uintptr_t*>(out) = info->dlpi_addr;
             return 1;  // the executable is the first object
           },
           &st->exeBase);
+#endif
       PesMem::miss = &NoteMiss;
       std::atexit([] {
         WriteList(Get());

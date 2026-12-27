@@ -1,19 +1,16 @@
 #include "pes_match_heap.hpp"
 
-#include <sys/mman.h>
-
 #include <algorithm>
 #include <cstring>
 
+#include "os/fixed_memory.hpp"
 #include "pes/pes_replace.hpp"
 #include "pes_match_process.hpp"
 
 Heap g_heap;
 
 void Heap::Reserve() {
-  if (mmap(reinterpret_cast<void*>(PesHeap::kArenaVa), kBytes, PROT_READ | PROT_WRITE,
-           MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) != reinterpret_cast<void*>(PesHeap::kArenaVa))
-    Die("the heap's range is taken in this process", PesHeap::kArenaVa);
+  if (!os::LayZeros(PesHeap::kArenaVa, kBytes)) Die("the heap's range is taken in this process", PesHeap::kArenaVa);
 }
 
 uint64_t Heap::Alloc(uint64_t size, uint64_t align) {

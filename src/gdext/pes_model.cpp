@@ -20,6 +20,7 @@
 #include <unordered_map>
 
 #include "gdext/pes_mesh.hpp"
+#include "gdext/pes_movie.hpp"
 #include "gdext/pes_texture.hpp"
 #include "pes/fmdl.hpp"
 #include "pes/fpk.hpp"
@@ -52,6 +53,8 @@ constexpr const char *GLOW_SHADER = "res://shaders/pes_glow_blend.gdshader", *AD
 constexpr const char* BLIN_DECAL_SHADER = "res://shaders/pes_blin_decal.gdshader";
 constexpr const char* PITCH_PAINT_SHADER = "res://shaders/pes_pitch_paint.gdshader";
 constexpr const char* TEXANIM_SHADER = "res://shaders/pes_texanim.gdshader";
+constexpr const char* FILM_TECHNIQUE = "pes3DFW_Constant_SRGB_Movie";
+constexpr const char* FILM_SHADER = "res://shaders/pes_board_film.gdshader";
 constexpr const char* TEXANIM_TECHNIQUE = "fox3DDF_GGX_TexAnim_NC";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
 constexpr const char* PUDDLE_TECHNIQUE = "pes3DDC_Puddle_GGX";
@@ -101,6 +104,7 @@ const char* SurfaceShader(std::string_view technique, bool two_sided) {
 const char* ShaderFor(const std::string& technique) {
   if (technique == PITCH_TECHNIQUE) return PITCH_SHADER;
   if (technique == BILL_TECHNIQUE) return "res://shaders/pes_bill.gdshader";
+  if (technique == FILM_TECHNIQUE) return FILM_SHADER;
   if (technique.starts_with("pes3DFW_Goalnet_Tess")) return GOAL_NET_SHADER;
   if (technique == "fox3DFW_ConstantSRGB_NDR_Solid" || technique == "fox3DFW_Constant_NDR") return CONSTANT_SHADER;
   if (technique.starts_with("fox3DDC_")) return Contains(technique, "_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER;
@@ -163,10 +167,15 @@ class StaticBuild {
       mat->set_shader_parameter(ToGd("has_" + role), true);
       if (role == BILL_ROLE && fm.technique == ANALOG_BILL_TECHNIQUE) mat->set_shader_parameter(BASE_ROLE, t->tex);
       if (role == BILL_ROLE) mat->set_shader_parameter("pictures", Array::make(t->tex));  // a hoarding with a picture of its own
-      if (role == BASE_ROLE) mat->set_shader_parameter("alpha_tested", t->hasAlpha);
+      if (role == BASE_ROLE) mat->set_shader_parameter("alpha_tested", t->hasAlpha);  // where the mesh asks for it: ForMesh
       if (t->hasAlpha && shaderPath == CONSTANT_SHADER)  // unlit surfaces blend by alpha
         mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_BLEND_SHADER));
+      // Blended, but with a picture nothing shows through: drawn as solid it is the same, and no longer painted over what stands before it and writes
+      // no depth (stadium 14's walls over the strips of advertising on them). It comes after the lit surfaces, as in PES, and wins where it lies in one.
+      if (role == BASE_ROLE && !t->hasAlpha && fm.technique == "fox3DFW_ConstantSRGB_NDR") mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_SHADER));
     }
+    if (mat->get_shader()->get_path() == CONSTANT_SHADER) mat->set_render_priority(1);
+    if (shaderPath == FILM_SHADER) mat->set_render_priority(-1);  // behind every other glass and glow: a film can be the sky
     if (shaderPath == GOAL_NET_SHADER) PaintNet(mat);
     if (fm.technique == "pes3DFW_Constant_Color_NDR") mat->set_shader_parameter("self_colored", true);
     if (shaderPath == GLASS_SHADER) {
@@ -295,15 +304,30 @@ void LayPaintOnGrass(const std::vector<pes::FmdlMaterial>& of, const std::vector
 
 // What a mesh's own flags change in its material: it gets a copy.
 Ref<ShaderMaterial> ForMesh(const Ref<ShaderMaterial>& mat, const pes::FmdlMaterial& fm, const pes::FmdlMesh& mesh) {
-  if (fm.technique == PITCH_TECHNIQUE && !(mesh.alphaFlags & pes::FmdlMesh::ALPHA_TESTED)) {
-    Ref<ShaderMaterial> whole = mat->duplicate();
-    whole->set_shader_parameter("alpha_tested", false);
-    return whole;
+  if (fm.technique == PITCH_TECHNIQUE) {
+    Ref<ShaderMaterial> own = mat->duplicate();
+    own->set_shader_parameter("alpha_tested", mesh.TestsAlpha());
+    own->set_shader_parameter("fixed_test", mesh.TestsFixedAlpha());
+    return own;
   }
   const bool two_sided = mesh.alphaFlags & pes::FmdlMesh::TWO_SIDED, added = mesh.Adds() && ShaderFor(fm.technique) == GLOW_SHADER;
-  if (!(two_sided || added)) return mat;
+  const bool surface_shader = ShaderFor(fm.technique) == SurfaceShader(fm.technique, false), see_through = mat->get_shader_parameter("alpha_tested");
+  // A lit surface flagged blended (the pipes painted for a tunnel's wall) is laid over what lies behind by its alpha, as a decal is.
+  if (surface_shader && see_through && (mesh.alphaFlags & pes::FmdlMesh::BLENDED)) {
+    Ref<ShaderMaterial> laid = mat->duplicate();
+    laid->set_shader(ResourceLoader::get_singleton()->load(fm.technique.starts_with("fox3DDF_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER));
+    laid->set_shader_parameter("two_sided", two_sided);
+    return laid;
+  }
+  const bool own_test = surface_shader && see_through && (!mesh.TestsAlpha() || mesh.TestsFixedAlpha());
+  if (!(two_sided || added || own_test)) return mat;
   Ref<ShaderMaterial> copy = mat->duplicate();
-  if (fm.technique != TEXANIM_TECHNIQUE && ShaderFor(fm.technique) == SurfaceShader(fm.technique, false)) {
+  if (own_test) {
+    copy->set_shader_parameter("alpha_tested", mesh.TestsAlpha());
+    copy->set_shader_parameter("fixed_test", mesh.TestsFixedAlpha());
+    if (!two_sided) return copy;
+  }
+  if (fm.technique != TEXANIM_TECHNIQUE && surface_shader) {
     const String surface = SurfaceShader(fm.technique, true);
     copy->set_shader(ResourceLoader::get_singleton()->load(mesh.BehindCrowd() && surface == TWO_SIDED_METAL_SHADER ? BEHIND_CROWD_SHADER : surface));
     copy->set_shader_parameter("turns_back_normal", EndsWith(fm.technique, "_NC"));
@@ -449,6 +473,26 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
   return root;
 }
 
+// The film of a pack of hoardings on every mesh that shows one.
+void PlayFilm(const Ref<PesLibrary>& library, const pes::PlacedModel& model, int weather, bool night, Node3D* placed) {
+  PesBoardFilm* film = nullptr;
+  const TypedArray<Node> meshes = placed->find_children("*", "MeshInstance3D", true, false);
+  for (int i = 0; i < meshes.size(); ++i) {
+    MeshInstance3D* mesh = Object::cast_to<MeshInstance3D>(meshes[i]);
+    const Ref<ShaderMaterial> mat = mesh->get_mesh()->surface_get_material(0);
+    if (mat.is_null() || mat->get_shader()->get_path() != FILM_SHADER) continue;
+    if (!film) {
+      const std::string set = model.fpk.substr(model.fpk.find_last_of('/') + 1);
+      const std::string path = pes::HoardingFilm(library->vfs(), set.substr(0, set.find('.')), weather, night);
+      if (path.empty()) return;
+      film = memnew(PesBoardFilm);
+      if (film->open(library, ToGd(path)) != OK) return memdelete(film);
+      placed->add_child(film);
+    }
+    film->show_on(mesh);
+  }
+}
+
 }  // namespace
 
 void PesModelBuilder::_bind_methods() {
@@ -542,7 +586,9 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
     placed->set_transform(Transform3D(b, Vector3(t.translation.x, t.translation.y, t.translation.z)));
     placed->set_meta("pes_class", ToGd(m.className));
     placed->set_meta("pes_member", ToGd(m.member));
+    if (m.className.ends_with("StadiumModel") || m.className == "BillModel") placed->set_meta("pes_stand", Vector2i(int(m.kind), int(m.direction)));  // PesMatch::stand_shown
     placed->set_meta("pes_rotation_y", q.get_euler(EULER_ORDER_YXZ).y);
+    if (m.className == "BillModel") PlayFilm(library, m, weather, night, placed);
     root->add_child(placed);
   }
   return root;

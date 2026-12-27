@@ -4,6 +4,7 @@
 #include <cstring>
 #include <iterator>
 
+#include "pes_match_camera.hpp"
 #include "pes_match_addresses.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_system.hpp"
@@ -96,3 +97,44 @@ void __wrap_anime(PesState& s) {
 // 0x141481FD0: is the sound still busy loading a match's banks? The match's owner waits for it (its state 0xD). The banks are the sound middleware's, which
 // does not run here: Godot plays the sounds, and nobody would ever say they are there.
 void pes_fn_141481FD0(PesState& s) { s.gpr[RAX] = 0; }
+
+namespace {
+pes::MatchStands g_stands;
+}
+const pes::MatchStands& Stands() { return g_stands; }
+
+// 0x141E9D2F0(the stadium's drawing, what to leave out): with every camera, also a scene's and the replay's. A word of 0 leaves its part as it was; kSet
+// alone says "nothing".
+extern "C++" {
+void __real_stands(PesState& s) __asm__("__real__Z16pes_fn_141E9D2F0R8PesState");
+void __wrap_stands(PesState& s) __asm__("__wrap__Z16pes_fn_141E9D2F0R8PesState");
+}
+void __wrap_stands(PesState& s) {
+  constexpr uint64_t kTiers = 0x00, kBoardFace = 0x0C, kBoardBack = 0x10, kShadows = 0x14, kSceneParts = 0x34;
+  constexpr uint32_t kSet = 0x0F000000;
+  const uint64_t asked = s.gpr[RDX];
+  const auto take = [asked](uint64_t at, uint32_t& kept) {
+    if (const uint32_t sides = At<uint32_t>(asked + at)) kept = sides & ~kSet;
+  };
+  for (uint64_t tier = 0; tier < std::size(g_stands.tier); ++tier) take(kTiers + tier * sizeof(uint32_t), g_stands.tier[tier]);
+  take(kBoardFace, g_stands.board_face), take(kBoardBack, g_stands.board_back);
+  g_stands.no_shadow = (At<uint32_t>(asked + kShadows) & ~kSet) != 0;
+  if (const uint32_t scene = At<uint32_t>(asked + kSceneParts)) g_stands.in_scenes = (scene & ~kSet) == 0;
+  __real_stands(s);
+}
+
+namespace {
+bool g_scene_exposure = false;
+}
+bool SceneExposure() { return g_scene_exposure; }
+
+// 0x1419C9320(which): the order to the renderer that sets the rig's exposure in force, 0 the one for play and 1 the one for scenes. 0x141E9DC70 gives it with
+// every change of view; the men waiting for the kick-off still have the scenes'.
+extern "C++" {
+void __real_exposure(PesState& s) __asm__("__real__Z16pes_fn_1419C9320R8PesState");
+void __wrap_exposure(PesState& s) __asm__("__wrap__Z16pes_fn_1419C9320R8PesState");
+}
+void __wrap_exposure(PesState& s) {
+  g_scene_exposure = uint32_t(s.gpr[RCX]) != 0;
+  __real_exposure(s);
+}

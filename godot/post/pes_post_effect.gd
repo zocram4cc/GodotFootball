@@ -8,12 +8,12 @@ extends CompositorEffect
 
 const SHADER_PATH := "res://post/pes_post.glsl"
 const PASSES := ["reduce", "law", "compose", "screen"]
-const PARAM_FLOATS := 10  # Params layout: see pes_post.glsl and pes_lighting.cpp
-const PARAM_BYTES := 40
+const PARAM_FLOATS := 7  # Params layout: see pes_post.glsl and pes_lighting.cpp
+const PARAM_BYTES := 28
 const COMPENSATION := 1  # in them
 const PUSH_BYTES := 16    # two vec2 push constants
-const REDUCE_TILE := 16   # reduce kernel's local size
-const WORK_TILE := 8      # compose kernel's local size
+const METER_SIDE := 32    # reduce: the last of the meter's textures
+const WORK_TILE := 8      # the local size of reduce, compose and screen
 const SCREEN_SIZE := Vector2i(480, 270)  # the picture for the stadium's screens
 const LAW_THREADS := 256  # law kernel's local size, one group
 
@@ -51,9 +51,9 @@ var _ev_dirty := true
 var _ev_read := 0
 var _size := Vector2i.ZERO
 var _color := RID()
+var _depth := RID()
+var _depth_sampler := RID()
 var _partials := RID()
-var _partial_count := 0
-var _pixel_count := 0
 
 
 func _init() -> void:
@@ -88,14 +88,15 @@ func _render_callback(effect_callback_type: int, render_data: RenderData) -> voi
 		return
 	var size := buffers.get_internal_size()
 	var color := buffers.get_color_layer(0)
-	if size.x < 1 or size.y < 1 or not color.is_valid():
+	var depth := buffers.get_depth_layer(0)
+	if size.x < 1 or size.y < 1 or not color.is_valid() or not depth.is_valid():
 		return
 	if not _compiled and not _compile():
 		return
 	_ensure_base()
-	if size != _size or color != _color:
+	if size != _size or color != _color or depth != _depth:
 		_free_targets()
-		_create_targets(size, color)
+		_create_targets(size, color, depth)
 	if _params_dirty:
 		_rd.buffer_update(_params_buf, 0, PARAM_BYTES, _params.to_byte_array())
 		_params_dirty = false
@@ -109,19 +110,17 @@ func _render_callback(effect_callback_type: int, render_data: RenderData) -> voi
 func _run(size: Vector2i) -> void:
 	var ev_write := 1 - _ev_read
 	var slots := Vector2(_ev_read, ev_write)
-	var ext := Vector2(_pixel_count, _partial_count)
-	var reduce_groups := Vector3i((size.x + REDUCE_TILE - 1) / REDUCE_TILE, (size.y + REDUCE_TILE - 1) / REDUCE_TILE, 1)
 	var work_groups := Vector3i((size.x + WORK_TILE - 1) / WORK_TILE, (size.y + WORK_TILE - 1) / WORK_TILE, 1)
 	var list := _rd.compute_list_begin()
-	_pass(list, "reduce", reduce_groups, slots, ext)
+	_pass(list, "reduce", Vector3i(METER_SIDE / WORK_TILE, METER_SIDE / WORK_TILE, 1), slots)
 	_rd.compute_list_add_barrier(list)
-	_pass(list, "law", Vector3i(1, 1, 1), slots, ext)
+	_pass(list, "law", Vector3i(1, 1, 1), slots)
 	_rd.compute_list_add_barrier(list)
-	_pass(list, "compose", work_groups, slots, ext)
+	_pass(list, "compose", work_groups, slots)
 	if shows_on_screens:
 		_rd.compute_list_add_barrier(list)
 		_pass(list, "screen", Vector3i((SCREEN_SIZE.x + WORK_TILE - 1) / WORK_TILE, (SCREEN_SIZE.y + WORK_TILE - 1) / WORK_TILE, 1),
-				Vector2(size) / Vector2(SCREEN_SIZE), ext)
+				Vector2(size) / Vector2(SCREEN_SIZE))
 	_rd.compute_list_end()
 	_ev_read = ev_write
 	# Unlit materials need the exposure (pes_constant.gdshaderinc). It arrives some frames late; it moves slowly.
@@ -144,10 +143,10 @@ func _set_exposure(ev: float) -> void:
 	RenderingServer.global_shader_parameter_set(&"pes_lamp_strength", lerpf(1.0, MOST_STRENGTH, bright))
 
 
-func _pass(list: int, pass_name: String, groups: Vector3i, slots: Vector2, ext: Vector2) -> void:
+func _pass(list: int, pass_name: String, groups: Vector3i, slots: Vector2) -> void:
 	_rd.compute_list_bind_compute_pipeline(list, _pipeline[pass_name])
 	_rd.compute_list_bind_uniform_set(list, _sets[pass_name], 0)
-	var push := PackedFloat32Array([slots.x, slots.y, ext.x, ext.y])
+	var push := PackedFloat32Array([slots.x, slots.y, 0.0, 0.0])
 	_rd.compute_list_set_push_constant(list, push.to_byte_array(), PUSH_BYTES)
 	_rd.compute_list_dispatch(list, groups.x, groups.y, groups.z)
 
@@ -193,13 +192,12 @@ func _hang_screen() -> void:
 	RenderingServer.global_shader_parameter_set(&"pes_screen", _screen_texture)
 
 
-func _create_targets(size: Vector2i, color: RID) -> void:
-	var reduce_groups := Vector2i((size.x + REDUCE_TILE - 1) / REDUCE_TILE, (size.y + REDUCE_TILE - 1) / REDUCE_TILE)
-	_partial_count = reduce_groups.x * reduce_groups.y
-	_partials = _rd.storage_buffer_create(_partial_count * 4)
-	_pixel_count = size.x * size.y
+func _create_targets(size: Vector2i, color: RID, depth: RID) -> void:
+	if not _depth_sampler.is_valid():
+		_depth_sampler = _rd.sampler_create(RDSamplerState.new())  # nearest
+	_partials = _rd.storage_buffer_create(METER_SIDE * METER_SIDE * 4)
 	_sets["reduce"] = _rd.uniform_set_create([
-		_image(0, color), _storage(1, _partials), _storage(2, _ev), _storage(3, _params_buf)], _shader["reduce"], 0)
+		_image(0, color), _storage(1, _partials), _storage(2, _ev), _storage(3, _params_buf), _sampled(4, depth)], _shader["reduce"], 0)
 	_sets["law"] = _rd.uniform_set_create([
 		_storage(0, _partials), _storage(1, _ev), _storage(2, _params_buf)], _shader["law"], 0)
 	_sets["compose"] = _rd.uniform_set_create([
@@ -207,6 +205,7 @@ func _create_targets(size: Vector2i, color: RID) -> void:
 	_sets["screen"] = _rd.uniform_set_create([_image(0, color), _image(1, _screen)], _shader["screen"], 0)
 	_size = size
 	_color = color
+	_depth = depth
 
 
 func _free_targets() -> void:
@@ -218,6 +217,7 @@ func _free_targets() -> void:
 	_partials = RID()
 	_size = Vector2i.ZERO
 	_color = RID()
+	_depth = RID()
 
 
 func _image(binding: int, tex: RID) -> RDUniform:
@@ -227,6 +227,14 @@ func _image(binding: int, tex: RID) -> RDUniform:
 	u.add_id(tex)
 	return u
 
+
+func _sampled(binding: int, tex: RID) -> RDUniform:
+	var u := RDUniform.new()
+	u.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+	u.binding = binding
+	u.add_id(_depth_sampler)
+	u.add_id(tex)
+	return u
 
 func _storage(binding: int, buf: RID) -> RDUniform:
 	var u := RDUniform.new()
