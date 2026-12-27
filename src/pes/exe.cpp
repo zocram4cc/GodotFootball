@@ -1,5 +1,7 @@
 #include "pes/exe.hpp"
 
+#include "os/file.hpp"
+
 #include <cstring>
 #include <fstream>
 #include <memory>
@@ -66,7 +68,7 @@ std::optional<PeImage> PeImage::Parse(std::vector<uint8_t> file, std::string* er
 }
 
 std::optional<PeImage> PeImage::Open(const std::string& path, std::string* error) {
-  auto f = std::make_shared<std::ifstream>(path, std::ios::binary);
+  auto f = std::make_shared<std::ifstream>(os::PathOf(path), std::ios::binary);
   if (!*f) {
     *error = "cannot open " + path;
     return std::nullopt;

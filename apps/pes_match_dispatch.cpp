@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <map>
 
+#include "os/program.hpp"
 #include "pes/guarded/guarded.hpp"
 #include "pes_match_answers.hpp"
 #include "pes_match_emulate.hpp"
@@ -12,15 +13,19 @@
 #include "pes_match_process.hpp"
 #include "pes_match_system.hpp"
 
-extern "C" const char __executable_start;
 #ifdef PES_EMULATE
 [[gnu::weak]] void (*PesStandIn(uint64_t va))(PesState&);
 #endif
 
 extern "C++" {
-PesDispatch __real_lookup(uint64_t va) __asm__("__real__Z19pes_dispatch_lookupm");
-PesDispatch __wrap_lookup(uint64_t va) __asm__("__wrap__Z19pes_dispatch_lookupm");
-void __wrap_missing(uint64_t va) __asm__("__wrap__Z20pes_dispatch_missingm");
+#ifdef _WIN32  // an address is a `long long` there
+#define ADDRESS_LETTER "y"
+#else
+#define ADDRESS_LETTER "m"
+#endif
+PesDispatch __real_lookup(uint64_t va) __asm__("__real__Z19pes_dispatch_lookup" ADDRESS_LETTER);
+PesDispatch __wrap_lookup(uint64_t va) __asm__("__wrap__Z19pes_dispatch_lookup" ADDRESS_LETTER);
+void __wrap_missing(uint64_t va) __asm__("__wrap__Z20pes_dispatch_missing" ADDRESS_LETTER);
 }
 
 namespace {
@@ -73,7 +78,7 @@ PesDispatch __wrap_lookup(uint64_t va) {
     if (const auto f = PesEmulate(va, [](uint64_t a) { return Known(a).fn; })) return {f};
 #endif
   std::fprintf(stderr, "pes_match: frame %d reaches a function the layer does not hold, from pes_match+%#tx (nm -n names it); PES's calls so far:", g_frame_number,
-               static_cast<const char*>(__builtin_return_address(0)) - &__executable_start);
+               static_cast<const char*>(__builtin_return_address(0)) - os::ProgramStart());
   PrintPesCallers();
   Die("untranslated", va);
 }

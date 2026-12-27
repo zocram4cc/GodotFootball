@@ -23,22 +23,19 @@
 // men, hud and people (what Godot is told), and coach, sound, popups, teams, light, nets, objects, drawing, debug, emulate.
 //
 // The state is PES's own start's (tools/pes21_import/make_state.py), or was taken out of a running PES.
-#include <signal.h>
-#include <sys/personality.h>
-#include <unistd.h>
-
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <ctime>
 #include <fstream>
 #include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
 
+#include "os/fixed_memory.hpp"
+#include "os/program.hpp"
 #include "pes/match_frame.hpp"
 #include "pes/player_skills/give.hpp"
 #include "pes_match_addresses.hpp"
@@ -136,35 +133,15 @@ Options ParseOptions(int argc, char** argv) {
   return options;
 }
 
-// A fixed layout: this program never lands on the state's ranges.
-void FixAddressLayout(char** argv) {
-  constexpr unsigned long kAskOnly = 0xFFFFFFFF;
-  const int now = personality(kAskOnly);
-  if (now & ADDR_NO_RANDOMIZE) return;
-  if (personality((unsigned long)(now) | ADDR_NO_RANDOMIZE) == -1) Die("cannot fix the address layout");
-  execv("/proc/self/exe", argv);
-  Die("cannot restart with a fixed address layout");
-}
-
-void OnFault(int sig, siginfo_t* info, void*) {
+void OnTrouble(const char* what, uint64_t at, bool time_ran_out) {
   char line[128];
-  const int n = std::snprintf(line, sizeof line, "pes_match: frame %d: %s at %p\n", g_frame_number, sig == SIGALRM ? "loops" : strsignal(sig), info->si_addr);
-  (void)!write(STDERR_FILENO, line, size_t(n));
-  _exit(1);
-}
-
-void CatchFaults() {
-  struct sigaction on_fault{};
-  on_fault.sa_sigaction = OnFault;
-  on_fault.sa_flags = SA_SIGINFO;
-  for (int sig : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGALRM}) sigaction(sig, &on_fault, nullptr);
+  std::snprintf(line, sizeof line, "pes_match: frame %d: %s at %#llx\n", g_frame_number, time_ran_out ? "loops" : what, static_cast<unsigned long long>(at));
+  std::fputs(line, stderr);
+  std::_Exit(1);
 }
 
 uint64_t ClockMs() {
-  timespec now;
-  clock_gettime(CLOCK_MONOTONIC, &now);
-  constexpr uint64_t kMsPerS = 1000, kNsPerMs = 1'000'000;
-  return uint64_t(now.tv_sec) * kMsPerS + uint64_t(now.tv_nsec) / kNsPerMs;
+  return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
 }
 
 // PES's functions run on the captured thread's block, on memory where every address is itself.
@@ -237,7 +214,7 @@ void WritePlans(const Options& options) {
   OrdersIntoTheTeams();
   static pes::MatchCoach plans[2];
   ReadPlansBeforeTheMatch(plans, options.settings.condition_seed.has_value());
-  std::fwrite(plans, sizeof plans, 1, stdout);
+  os::WriteOut(plans, sizeof plans);
 }
 
 // One logic frame after another until the reader goes, each sent to it.
@@ -246,7 +223,7 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
   const Call whole_frame = {kKernelFrame, g_capture.gpr[RBX], g_capture.gpr[RDI]};  // its two arguments, which it held there when it called the graph
   Call frame = g_frame_number ? whole_frame : Call{kGraphRun, graph, g_capture.gpr[RDX]};  // the capture was taken inside a frame, a saved state after one
   for (++g_frame_number;; ++g_frame_number) {
-    alarm(kFrameLimit_s);
+    os::EndAfter(kFrameLimit_s);
     SetPopupFrame(g_frame_number);
     SetSoundFrame(g_frame_number);
     const auto began = std::chrono::steady_clock::now();
@@ -272,7 +249,7 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
     PressContinue();
     SaveStateIfAsked();
     const float frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
-    alarm(0);  // waiting for the reader is not looping
+    os::EndAfter(0);  // waiting for the reader is not looping
 #ifdef PES_EMULATE
     TraceOwner();
 #endif
@@ -284,8 +261,8 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
 
 int main(int argc, char** argv) {
   const Options options = ParseOptions(argc, argv);
-  FixAddressLayout(argv);
-  CatchFaults();
+  if (!os::KeepClear(argv)) Die("cannot fix the address layout");
+  os::OnTrouble(OnTrouble);
   LoadState(options.state_dir, options.image);
 #ifdef PES_READS
   GuardState();

@@ -56,8 +56,13 @@ struct SnapView {
     uint64_t lo = std::max(r->va, addr & ~(kBlock - 1));
     uint64_t hi = std::min(r->va + r->size, lo + kBlock);
     Block nb{lo, std::vector<uint8_t>(hi - lo)};
+#ifdef _WIN32
+    if (_lseeki64(fd, (int64_t)(r->off + (lo - r->va)), SEEK_SET) < 0 || read(fd, nb.bytes.data(), (unsigned)(hi - lo)) != (int)(hi - lo))
+      return nullptr;
+#else
     if (pread(fd, nb.bytes.data(), hi - lo, (off_t)(r->off + (lo - r->va))) != (ssize_t)(hi - lo))
       return nullptr;
+#endif
     auto pos = std::upper_bound(blocks.begin(), blocks.end(), lo, by_va);
     pos = blocks.insert(pos, std::move(nb));
     return pos->bytes.data() + (addr - lo);

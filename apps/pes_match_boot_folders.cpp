@@ -1,17 +1,17 @@
 // Windows' files and folders for PES's own start. PES reads the user's own EDIT and SYSTEM where they are, or in the folder PES_SAVES names; the rest is in
 // this process's memory alone, and so is what PES writes, those two included. PES's own archives do not come through here (pes_match_files.cpp).
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <unistd.h>
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <cwctype>
 #include <filesystem>
+#include <fstream>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
+#include "os/program.hpp"
 #include "pes_dispatch.hpp"
 #include "pes_match_boot.hpp"
 #include "pes_match_process.hpp"
@@ -23,27 +23,26 @@ constexpr uint32_t kNoAttributes = ~uint32_t{0}, kFolder = 0x10, kArchive = 0x20
 constexpr uint32_t kNotFound = 2, kNoPath = 3, kNoMoreFiles = 18, kExists = 183;  // GetLastError's
 constexpr uint64_t kFifthArgument = 0x28;  // [rsp + 0x28] at a function's entry
 
-// A file's bytes: this process's own, or a real file's until PES writes. A real one is mapped privately: nothing PES does to it reaches the disk.
+// A file's bytes: this process's own, or a copy of a real file's until PES writes: nothing PES does to it reaches the disk.
 struct Entry {
   bool folder = false;
   std::filesystem::path real;  // empty: `own` has the bytes
   std::vector<uint8_t> own;
-  uint8_t* mapped = nullptr;
-  uint64_t mapped_bytes = 0;
+  std::shared_ptr<std::vector<uint8_t>> copy;  // of the real file; for good, a view PES has open points into it
 
   uint64_t Size() const { return real.empty() ? own.size() : std::filesystem::file_size(real); }
   uint8_t* Bytes() {
-    if (real.empty() || mapped || Size() == 0) return real.empty() ? own.data() : mapped;
-    const int file = open(real.c_str(), O_RDONLY);
-    void* const at = file < 0 ? MAP_FAILED : mmap(nullptr, Size(), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_NORESERVE, file, 0);
-    if (file >= 0) close(file);
-    if (at == MAP_FAILED) Die("a file of the user cannot be read");
-    mapped_bytes = Size();
-    return mapped = static_cast<uint8_t*>(at);
+    if (real.empty()) return own.data();
+    if (!copy) {
+      copy = std::make_shared<std::vector<uint8_t>>(Size());
+      std::ifstream file(real, std::ios::binary);
+      if (!file.read(reinterpret_cast<char*>(copy->data()), std::streamsize(copy->size()))) Die("a file of the user cannot be read");
+    }
+    return copy->data();
   }
   std::vector<uint8_t>& Own() {  // to write
     if (!real.empty()) {
-      if (Bytes()) own.assign(mapped, mapped + mapped_bytes);
+      Bytes(), own = *copy;
       real.clear();  // a view PES still has open stays valid
     }
     return own;
@@ -82,11 +81,10 @@ std::u16string Plain(std::u16string path) {
 constexpr const char* kGame = "eFootball PES 2021 SEASON UPDATE";
 std::filesystem::path SavesFolder() {
   if (const char* wished = std::getenv("PES_SAVES")) return wished;
-  const char* home = std::getenv("HOME");
   std::filesystem::path newest;
   std::filesystem::file_time_type when = std::filesystem::file_time_type::min();
   std::error_code none;
-  for (const auto& account : std::filesystem::directory_iterator(std::filesystem::path(home ? home : ".") / "Documents/KONAMI" / kGame, none)) {
+  for (const auto& account : std::filesystem::directory_iterator(os::Documents() / "KONAMI" / kGame, none)) {
     const auto folder = account.path() / "save";
     const auto written = std::filesystem::last_write_time(folder / "SYSTEM00000000", none);
     if (!none && written > when) newest = folder, when = written;

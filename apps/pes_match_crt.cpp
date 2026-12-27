@@ -1,12 +1,10 @@
 // The C runtime and Windows calls the layer has no model for: rcx, rdx or xmm0, xmm1 in, rax or xmm0 out. The table of them by
 // their import slots stands at the end.
-#include <unistd.h>
-#include <fcntl.h>
-
 #include <xmmintrin.h>
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -14,6 +12,8 @@
 #include <map>
 #include <string>
 
+#include "os/file.hpp"
+#include "os/program.hpp"
 #include "pes_match_heap.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_streams.hpp"
@@ -152,14 +152,12 @@ void OfFloats(PesState& s) { s.set_x_f32(0, kOf(s.x_f32(0), s.x_f32(1))); }
 template <double (*kOf)(double)>
 void OfDouble(PesState& s) { s.set_x_f64(0, kOf(s.x_f64(0))); }
 void LocalTime(PesState& s) {  // rcx: a SYSTEMTIME; the date on the match's record (0x14213A420)
-  timespec now;
-  clock_gettime(CLOCK_REALTIME, &now);
-  tm t;
-  localtime_r(&now.tv_sec, &t);
+  const auto now = std::chrono::system_clock::now();
+  const auto second = std::chrono::floor<std::chrono::seconds>(now);
+  const tm t = os::LocalTime(std::chrono::system_clock::to_time_t(second));
   constexpr int kFirstYear = 1900;
-  constexpr long kNsPerMs = 1'000'000;
   const uint16_t fields[] = {uint16_t(t.tm_year + kFirstYear), uint16_t(t.tm_mon + 1), uint16_t(t.tm_wday), uint16_t(t.tm_mday),
-                             uint16_t(t.tm_hour), uint16_t(t.tm_min), uint16_t(t.tm_sec), uint16_t(now.tv_nsec / kNsPerMs)};
+                             uint16_t(t.tm_hour), uint16_t(t.tm_min), uint16_t(t.tm_sec), uint16_t(std::chrono::duration_cast<std::chrono::milliseconds>(now - second).count())};
   std::memcpy(reinterpret_cast<void*>(s.gpr[RCX]), fields, sizeof fields);
 }
 void Chkstk(PesState&) {}  // touches the stack's pages below rsp, changes no register
@@ -217,9 +215,8 @@ void Swap64(PesState& s) { s.gpr[RAX] = __builtin_bswap64(s.gpr[RCX]); }
 constexpr uint64_t kCounterRate = 10000000;  // Windows' own on today's machines: 10 MHz
 void CounterRate(PesState& s) { std::memcpy(reinterpret_cast<void*>(s.gpr[RCX]), &kCounterRate, sizeof kCounterRate), s.gpr[RAX] = 1; }
 void Counter(PesState& s) {
-  timespec now;
-  clock_gettime(CLOCK_MONOTONIC, &now);
-  const uint64_t ticks = uint64_t(now.tv_sec) * kCounterRate + uint64_t(now.tv_nsec) / (1000000000 / kCounterRate);
+  using Tick = std::chrono::duration<uint64_t, std::ratio<1, kCounterRate>>;
+  const uint64_t ticks = std::chrono::duration_cast<Tick>(std::chrono::steady_clock::now().time_since_epoch()).count();
   std::memcpy(reinterpret_cast<void*>(s.gpr[RCX]), &ticks, sizeof ticks), s.gpr[RAX] = 1;
 }
 // _controlfp(new, mask) for what the solver asks of it: numbers too small for a normal exponent count as zero, and back.
@@ -258,14 +255,14 @@ std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call rea
 }  // namespace
 
 void ReadRuntimeSlots(const char* image) {
-  const int exe = open(image, O_RDONLY);
+  std::FILE* const exe = std::fopen(image, "rb");
   for (const auto& r : kRuntime) {
     uint64_t built = 0;
-    if (pread(exe, &built, sizeof built, off_t(r.slot - kImageBase)) != ssize_t(sizeof built)) Die("the image lacks an import slot", r.slot);
+    if (!exe || !os::SeekFile(exe, r.slot - kImageBase) || std::fread(&built, sizeof built, 1, exe) != 1) Die("the image lacks an import slot", r.slot);
     g_runtime[built] = g_runtime[At<uint64_t>(r.slot)] = r.model;
   }
   g_runtime[kSetw] = SetWidth;
-  close(exe);
+  std::fclose(exe);
 }
 
 void (*RuntimeModel(uint64_t va))(PesState&) {
