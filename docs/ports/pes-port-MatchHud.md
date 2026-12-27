@@ -201,3 +201,13 @@ the same bit for bit, right after the call and 15 frames later, and the movie's 
 **Pictures by path.** The competition's crest (`NodeRectEmblemCompe`) keeps its name at `+0xE8` once loaded, as a team's crest does; `+0x168` holds it only
 while it loads. The captured pack shows none of it: it scales the clip to 0 and has the cup's logo in its plate (PES's own card: 1.17). The `banner` has
 no path in PES in this match either.
+
+## 9. The page while a match loads (27-12-26)
+
+`menusystem`'s page (constructor 0x140E4A290, set-up 0x140E4AB10) draws `common/menu/system/loadingBg.bin`: "Game Tips", a tip's headline and its text. The tips are the table
+at 0x1434C2590, 253 entries of condition, headline and text; the texts are the install's own, so a pack's tips come by themselves. An entry whose text is "NoString" is left out.
+Behind it stands the menus' background (`systemBgTexture.bin` with a picture of `systemBg_tex`), and `cmnLoadingSet` of `firstBind.bin` turns at the foot.
+
+Seen in PES on 27-12-26 with the 4cc pack, a picture every 0.6 s: the window comes over the menu's background, the page goes into black, the stadium comes out of black.
+`pes_loading_page.gd` does the same, and `pes_match.gd` dresses the men behind it. INF: the headline's scale, 0.6, and the black's 0.5 s, both by those pictures.
+OPEN: the conditions of the tips are not looked at, any written tip may come; the stadium is still built in one piece, so the ball stands still meanwhile.
