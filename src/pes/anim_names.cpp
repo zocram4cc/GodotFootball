@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 
+#include "os/file.hpp"
 #include "pes/mtar.hpp"
 #include "pes/strcode.hpp"
 
@@ -88,7 +89,7 @@ std::optional<AnimNameIndex> AnimNameIndex::Build(const PesVfs& vfs, const std::
   std::string json;
   if (auto j = vfs.Read(ANIM_INFOS, error)) json.assign(j->begin(), j->end());
   std::vector<uint8_t> exe;
-  if (std::ifstream in{std::filesystem::path(installRoot) / GAME_EXE, std::ios::binary | std::ios::ate}) {
+  if (std::ifstream in{os::PathOf(installRoot) / GAME_EXE, std::ios::binary | std::ios::ate}) {
     exe.resize(size_t(in.tellg()));
     in.seekg(0);
     in.read(reinterpret_cast<char*>(exe.data()), std::streamsize(exe.size()));

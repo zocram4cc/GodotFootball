@@ -2,13 +2,12 @@
 // XOR obfuscation, CRILAYLA decompression and the TOC base-offset rule.
 #include "pes/cpk.hpp"
 
-#include <sys/mman.h>
-#include <unistd.h>
-
 #include <mutex>
 #include <algorithm>
 #include <cstring>
 #include <unordered_map>
+
+#include "os/file.hpp"
 
 namespace pes {
 namespace {
@@ -136,7 +135,7 @@ bool ReadAt(std::FILE* f, uint64_t offset, size_t size, std::vector<uint8_t>* ou
   static std::mutex one;  // the place in the file is one for all threads
   out->resize(size);
   const std::lock_guard<std::mutex> lock(one);
-  return std::fseek(f, long(offset), SEEK_SET) == 0 && std::fread(out->data(), 1, size, f) == size;
+  return os::SeekFile(f, offset) && std::fread(out->data(), 1, size, f) == size;
 }
 
 uint64_t Get(const UtfRow& row, const char* name) {
@@ -212,7 +211,7 @@ std::optional<std::vector<uint8_t>> CrilaylaDecompress(const std::vector<uint8_t
 bool CpkArchive::Open(const std::string& path, std::string* error, uint64_t at, uint64_t length) {
   path_ = path;
   entries_.clear();
-  file_.reset(std::fopen(path.c_str(), "rb"));
+  file_.reset(os::OpenFile(path, "rb"));
   if (!file_) { *error = "cannot open " + path; return false; }
   std::FILE* f = file_.get();
   // A nested cpk is read in place inside its parent's file: every offset below
@@ -221,8 +220,7 @@ bool CpkArchive::Open(const std::string& path, std::string* error, uint64_t at, 
   auto read = [&](uint64_t offset, size_t n) { return ReadAt(f, at + offset, n, &buf); };
 
   if (!read(0, 4) || std::memcmp(buf.data(), "CPK ", 4) != 0) { *error = path + ": not a CPK"; return false; }
-  std::fseek(f, 0, SEEK_END);
-  const uint64_t fileSize = length ? length : uint64_t(std::ftell(f)) - at;
+  const uint64_t fileSize = length ? length : os::FileSize(f) - at;
   const size_t headerBytes = std::min<size_t>(HEADER_UTF_BYTES, size_t(fileSize - HEADER_UTF_OFFSET));
   std::vector<UtfRow> header;
   if (!read(HEADER_UTF_OFFSET, headerBytes) || !StripCrypt(buf) || !ReadUtf(buf, &header, error) ||
@@ -273,11 +271,8 @@ std::optional<FileView> Holding(std::optional<std::vector<uint8_t>> read) {
 
 std::optional<FileView> CpkArchive::View(const CpkEntry& entry, std::string* error) const {
   if (entry.extractSize != entry.size || entry.size == 0) return Holding(Read(entry, error));
-  const uint64_t begin = entry.offset & ~uint64_t(sysconf(_SC_PAGESIZE) - 1), size = entry.offset + entry.size - begin;
-  void* const at = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fileno(file_.get()), off_t(begin));
-  if (at == MAP_FAILED) return Holding(Read(entry, error));
-  const std::shared_ptr<const void> keep(at, [size](const void* p) { munmap(const_cast<void*>(p), size); });
-  const std::span<const uint8_t> bytes(static_cast<const uint8_t*>(at) + (entry.offset - begin), entry.size);
+  const auto [keep, bytes] = os::MapFilePart(file_.get(), entry.offset, entry.size);
+  if (!keep) return Holding(Read(entry, error));
   if (bytes.size() >= 8 && std::memcmp(bytes.data(), "CRILAYLA", 8) == 0) return Holding(Read(entry, error));
   return FileView{keep, bytes};
 }

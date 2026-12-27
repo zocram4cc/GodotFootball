@@ -8,6 +8,7 @@
 #include <regex>
 #include <sstream>
 
+#include "os/file.hpp"
 #include "pes/vfs_text.hpp"
 
 namespace fs = std::filesystem;
@@ -124,7 +125,7 @@ SiderIni ReadSiderIni(const fs::path& path) {
 }  // namespace
 
 bool PesVfs::MountSider(const VfsOptions& options, std::string* error) {
-  const SiderIni ini = ReadSiderIni(fs::path(root_) / "sider.ini");
+  const SiderIni ini = ReadSiderIni(os::PathOf(root_) / "sider.ini");
   if (!ini.livecpk) return true;
   MountCpkRoots(ini.roots);
   // The Lua modules are asked before the roots (sider have_content, then have_live_file).
@@ -133,7 +134,7 @@ bool PesVfs::MountSider(const VfsOptions& options, std::string* error) {
 
 // sider's cpk.root folders: the first listed root that has the file wins, so mount in reverse.
 void PesVfs::MountCpkRoots(const std::vector<std::string>& roots) {
-  const fs::path rootPath(root_);
+  const fs::path rootPath = os::PathOf(root_);
   for (auto it = roots.rbegin(); it != roots.rend(); ++it) {
     std::string r = *it;
     if (std::regex_search(r, WINDOWS_ABSOLUTE)) {
@@ -142,13 +143,13 @@ void PesVfs::MountCpkRoots(const std::vector<std::string>& roots) {
     }
     std::replace(r.begin(), r.end(), '\\', '/');
     const fs::path dir = (rootPath / r).lexically_normal();
-    if (fs::is_directory(dir)) MountLooseRoot(dir.string());
+    if (fs::is_directory(dir)) MountLooseRoot(os::Utf8Of(dir));
     else report_ += "sider root " + r + "  absent\n";
   }
 }
 
 bool PesVfs::MountGameplayLoader(const std::string& src, const std::string& label, const VfsOptions& options, std::string* error) {
-  const fs::path rootPath(root_);
+  const fs::path rootPath = os::PathOf(root_);
   const auto content = LuaStringVar(src, "contentPath");
   const auto patterns = GameplayFilePatterns(src);
   if (!content || !patterns) {
@@ -174,7 +175,7 @@ bool PesVfs::MountGameplayLoader(const std::string& src, const std::string& labe
     return true;
   }
   // livecpk_make_key keys only the files isGameplayFile accepts; the match is on the backslash path.
-  MountLooseRoot(dir.string(), [&](const std::string& rel) {
+  MountLooseRoot(os::Utf8Of(dir), [&](const std::string& rel) {
     std::string win = rel;
     std::replace(win.begin(), win.end(), '/', '\\');
     return std::any_of(patterns->begin(), patterns->end(), [&](const std::regex& p) { return std::regex_search(win, p); });
@@ -184,14 +185,14 @@ bool PesVfs::MountGameplayLoader(const std::string& src, const std::string& labe
 
 // netblock.lua keys by the requested name: it serves content_root/<name> when that file exists.
 void PesVfs::MountNetblock(const std::string& src, const std::string& label) {
-  const fs::path rootPath(root_);
+  const fs::path rootPath = os::PathOf(root_);
   const auto dir = LuaStringVar(src, "content_root");
-  if (dir && fs::is_directory(rootPath / SiderRelDir(*dir))) MountLooseRoot((rootPath / SiderRelDir(*dir)).string(), {}, label);
+  if (dir && fs::is_directory(rootPath / SiderRelDir(*dir))) MountLooseRoot(os::Utf8Of(rootPath / SiderRelDir(*dir)), {}, label);
   else report_ += label + "  content folder not found\n";
 }
 
 bool PesVfs::MountModules(const std::vector<std::string>& modules, const VfsOptions& options, std::string* error) {
-  const fs::path rootPath(root_);
+  const fs::path rootPath = os::PathOf(root_);
   // sider asks the modules in listed order and takes the first file that exists: mount in reverse.
   for (auto it = modules.rbegin(); it != modules.rend(); ++it) {
     const std::string& name = *it;

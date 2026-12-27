@@ -2,7 +2,11 @@
 // See pes_native.hpp.
 #include "pes_native.hpp"
 
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <sys/mman.h>
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -37,9 +41,22 @@ void PesHeap::Store64(uint8_t* mem, uint64_t off, uint64_t v) { std::memcpy(mem 
 namespace {
 // An anonymous private mapping of `bytes` zero bytes, committed as the heap touches it (the arena reads as zero until PES uses it).
 uint8_t* MapZeroed(uint64_t bytes) {
+#ifdef _WIN32
+  void* const p = VirtualAlloc(nullptr, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+  if (!p) Die("cannot map a heap of bytes", bytes);
+#else
   void* p = ::mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   if (p == MAP_FAILED) Die("cannot map a heap of bytes", bytes);
+#endif
   return static_cast<uint8_t*>(p);
+}
+void Unmap(uint8_t* p, [[maybe_unused]] uint64_t bytes) {
+  if (!p) return;
+#ifdef _WIN32
+  VirtualFree(p, 0, MEM_RELEASE);
+#else
+  ::munmap(p, bytes);
+#endif
 }
 }  // namespace
 
@@ -71,8 +88,8 @@ PesHeap::PesHeap(uint64_t arenaBytes, Adopt)
 }
 
 PesHeap::~PesHeap() {
-  if (page_) ::munmap(page_, kPageBytes);
-  if (arena_) ::munmap(arena_, arenaBytes_);
+  Unmap(page_, kPageBytes);
+  Unmap(arena_, arenaBytes_);
 }
 
 void PesHeap::Attach(PesState& s) {

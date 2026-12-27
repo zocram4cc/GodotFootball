@@ -29,10 +29,10 @@ RSP = 4
 MXCSR_START = 0x1F80           # every exception masked, as Windows starts a thread
 FLAGS_START = 0x202
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROGRAM = os.path.join(HERE, "../../build/apps/pes_match_emulate")
+PROGRAM = os.path.join(HERE, "../../build-windows/apps/pes_match_emulate.exe" if os.name == "nt" else "../../build/apps/pes_match_emulate")
 PLAIN_PLACES = os.path.join(HERE, "plain_places.txt")  # tools/dev/packed_places.py's: PES's own code among the packer's
 EXE = "PES2021.exe"
-SAVES = "Documents/KONAMI/eFootball PES 2021 SEASON UPDATE"
+SAVES = "KONAMI/eFootball PES 2021 SEASON UPDATE"  # in the user's folder of documents
 SAVE_FILES = ("SYSTEM00000000", "EDIT00000000")
 IMPORTS = "imports.txt"        # what marks a state as one of ours, too
 FRAMES_MOST = 5000             # the menu before the match comes at frame 647
@@ -130,11 +130,20 @@ def lay_down_blank(exe_file, image, to):
             imports.write("%x %x %s\n" % (slot, struct.unpack("<Q", held.read(8))[0], name))
 
 
+def documents():
+    if os.name != "nt":
+        return os.path.join(os.path.expanduser("~"), "Documents")
+    import ctypes  # Windows keeps the folder where the user has put it
+    personal, path = 5, ctypes.create_unicode_buffer(260)
+    ctypes.windll.shell32.SHGetFolderPathW(None, personal, None, 0, path)
+    return path.value
+
+
 def saves_folder():
     """The folder of the account that played last, "" without one: apps/pes_match_boot_folders.cpp's choice."""
     if os.environ.get("PES_SAVES"):
         return os.environ["PES_SAVES"]
-    root = os.path.join(os.path.expanduser("~"), SAVES)
+    root = os.path.join(documents(), SAVES)
     folders = [os.path.join(root, account, "save") for account in os.listdir(root)] if os.path.isdir(root) else []
     played = [f for f in folders if os.path.exists(os.path.join(f, SAVE_FILES[0]))]
     return max(played, key=lambda f: os.path.getmtime(os.path.join(f, SAVE_FILES[0])), default="")

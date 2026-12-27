@@ -1,15 +1,8 @@
 // PES's own start, run from a blank state (tools/pes21_import/make_state.py): what Windows' runtime and WinMain (0x140227990) do before the first frame.
-// Development builds only. Each piece runs in a copy of the process first; one that fails there is told and left out.
+// Development builds only.
 #include "pes_match_boot.hpp"
 
-#include <execinfo.h>
-#include <sys/mman.h>
-#include <sys/uio.h>
-#include <sys/wait.h>
-#include <unistd.h>
-
 #include <algorithm>
-#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -23,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+#include "os/fixed_memory.hpp"
+#include "os/program.hpp"
 #include "pes_dispatch.hpp"
 #include "pes_match_answers.hpp"
 #include "pes_match_state.hpp"
@@ -43,7 +38,6 @@
 #include "pes_match_streams.hpp"
 #include "pes_match_system.hpp"
 
-extern "C" const char __executable_start;
 void TellPesCallers();
 bool LayerHolds(uint64_t va);
 void (*LayerFunction(uint64_t va))(PesState&);  // null where the layer has none
@@ -539,8 +533,7 @@ void TellWords(const char* name, uint64_t from) {
   constexpr int kWords = 16;
   std::fprintf(stderr, "boot:   %s = %#llx:", name, static_cast<unsigned long long>(from));
   uint64_t words[kWords];
-  const iovec here{words, sizeof words}, there{reinterpret_cast<void*>(from), sizeof words};
-  if (process_vm_readv(getpid(), &here, 1, &there, 1, 0) != ssize_t(sizeof words)) return void(std::fputs(" no memory\n", stderr));
+  if (!os::TryRead(from, words, sizeof words)) return void(std::fputs(" no memory\n", stderr));
   for (const uint64_t word : words) std::fprintf(stderr, " %llx", static_cast<unsigned long long>(word));
   std::fputc('\n', stderr);
 }
@@ -548,10 +541,10 @@ void TellWords(const char* name, uint64_t from) {
 // From here on: a piece that falls or does not end says how the start came there, and ends the process.
 void TellWhatStops() {
   constexpr unsigned kLongest_s = 200;  // the menu films run in the emulator
-  alarm(kLongest_s);
-  for (const int fault : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGALRM})
-    std::signal(fault, [](int which) {  // the copy is lost anyway: say how the start came here
-      std::fprintf(stderr, which == SIGALRM ? "boot: does not end; the calls there:" : "boot: fell; the calls there:");
+  os::EndAfter(kLongest_s);
+  os::OnTrouble([](const char* what, uint64_t at, bool time_ran_out) {
+      if (time_ran_out) std::fprintf(stderr, "boot: does not end; the calls there:");
+      else std::fprintf(stderr, "boot: fell, %s at %#llx; the calls there:", what, static_cast<unsigned long long>(at));
       TellPesCallers();
       TellWords("rcx", g_cpu.gpr[RCX]);
       if (const char* look = std::getenv("PES_BOOT_LOOK")) {  // NUMBER OF A REGISTER,OFFSET,WORDS: more of what a piece stands on
@@ -565,33 +558,20 @@ void TellWhatStops() {
                          static_cast<unsigned long long>(At<uint64_t>(at + 16)), static_cast<unsigned long long>(At<uint64_t>(at + 24)));
           }
       }
-      if (which == SIGALRM) TellWords("*(rcx+0x10)", At<uint64_t>(g_cpu.gpr[RCX] + 0x10));
+      if (time_ran_out) TellWords("*(rcx+0x10)", At<uint64_t>(g_cpu.gpr[RCX] + 0x10));
       void* frames[24];
-      for (int i = 2, n = backtrace(frames, int(std::size(frames))); i < n; ++i)
-        std::fprintf(stderr, "boot:   pes_match+%#tx\n", static_cast<const char*>(frames[i]) - &__executable_start);
+      for (int i = 2, n = os::Callers(frames, int(std::size(frames))); i < n; ++i)
+        std::fprintf(stderr, "boot:   pes_match+%#tx\n", static_cast<const char*>(frames[i]) - os::ProgramStart());
       std::_Exit(3);
     });
 }
 
-bool Survives(uint64_t va) {
-  std::fflush(nullptr);
-  const pid_t copy = fork();
-  if (copy == 0) {
-    TellWhatStops();
-    CallPes(va, {});
-    std::_Exit(0);
-  }
-  int status = 0;
-  waitpid(copy, &status, 0);
-  return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+void RunPiece(const char* kind, uint64_t number, const char* name, uint64_t va) {
+  CallPes(va, {});
+  std::fprintf(stderr, "boot: %s %llu %s %#llx ran\n", kind, static_cast<unsigned long long>(number), name, static_cast<unsigned long long>(va));
 }
-
-bool RunPiece(const char* kind, uint64_t number, const char* name, uint64_t va) {
-  const bool fine = Survives(va);
-  std::fprintf(stderr, "boot: %s %llu %s %#llx %s\n", kind, static_cast<unsigned long long>(number), name, static_cast<unsigned long long>(va), fine ? "ran" : "FAILED");
-  if (fine) CallPes(va, {});
-  return fine;
-}
+// The two of the program's initializers that cannot run here; OPEN what they make, nothing has missed it.
+constexpr uint64_t kLeftOut[] = {0x14020EB10, 0x140227130};
 
 // Small functions of the game whose code is scrambled, written anew from what their callers expect of them.
 
@@ -1645,10 +1625,9 @@ void (*PesStandIn(uint64_t va))(PesState&) {
 // The layer's functions call each other directly, so ours have to stand at the entry of theirs. (In a layer made for the start they are PES_REPLACE.)
 static void PutIn(void (*theirs)(PesState&), void (*ours)(PesState&), uint64_t va) {
   constexpr uint8_t kJump = 0xE9;  // and 32 bits, from behind them
-  constexpr uint64_t kPageBytes = 0x1000;
   const auto from = reinterpret_cast<uint64_t>(theirs);
   const int32_t way = int32_t(reinterpret_cast<uint64_t>(ours) - (from + 5));
-  if (mprotect(reinterpret_cast<void*>(from & ~(kPageBytes - 1)), 2 * kPageBytes, PROT_READ | PROT_WRITE | PROT_EXEC) != 0) Die("a function of the layer stays closed", va);
+  if (!os::OpenCode(from, 1 + sizeof way)) Die("a function of the layer stays closed", va);
   Store(from, kJump);
   Store(from + 1, way);
 }
@@ -1845,13 +1824,14 @@ void BootPes(const std::string& dir) {
   GoOnFromOwnStart(dir, g_now_ms);
   LetMenusRun();
   SetSoundListenerRuns(true);
-  int ran = 0, failed = 0;
+  TellWhatStops();
+  int ran = 0;
   for (uint64_t at = kInitializers; at < kInitializersEnd; at += 8)
     if (const uint64_t va = At<uint64_t>(at)) {
-      if (Survives(va)) CallPes(va, {}), ++ran;
-      else std::fprintf(stderr, "boot: initializer %#llx FAILED\n", static_cast<unsigned long long>(va)), ++failed;
+      if (std::ranges::count(kLeftOut, va)) continue;
+      CallPes(va, {}), ++ran;
     }
-  std::fprintf(stderr, "boot: %d initializers ran, %d failed\n", ran, failed);
+  std::fprintf(stderr, "boot: %d initializers ran\n", ran);
   RunPiece("before the steps", 0, "", kBeforeSteps);
   for (uint64_t i = 0; i < kStepCount; ++i) {
     const uint64_t step = kSteps + i * kStepBytes;
@@ -1880,7 +1860,7 @@ void BootPes(const std::string& dir) {
     if (const uint64_t now = uint64_t{At<uint32_t>(kReadyStep)} << 32 | At<uint32_t>(kBaseStep); std::exchange(before, now) != now)
       std::fprintf(stderr, "boot: frame %llu: part %u readies itself, base at %u\n", static_cast<unsigned long long>(frame), At<uint32_t>(kReadyStep), At<uint32_t>(kBaseStep));
   }
-  alarm(0);
+  os::EndAfter(0);
   if (std::getenv("PES_BOOT_TASKS")) TellTasks();
   if (const char* asked = std::getenv("PES_BOOT_PEEK"))  // words of memory after the last frame: ADDRESS[+OFFSET...], an offset behind the word there; hexadecimal, by commas
     for (std::istringstream list(asked); std::getline(list, g_peek, ',');) {

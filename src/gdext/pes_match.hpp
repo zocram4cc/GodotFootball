@@ -1,7 +1,5 @@
 #pragma once
 
-#include <sys/types.h>
-
 #include <array>
 #include <utility>
 #include <godot_cpp/classes/array_mesh.hpp>
@@ -9,6 +7,7 @@
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/skeleton3d.hpp>
 
+#include "os/child.hpp"
 #include "gdext/pes_library.hpp"
 #include "pes/match_frame.hpp"
 #include "rig/joint_pose.hpp"
@@ -21,7 +20,6 @@ class PesMatch : public RefCounted {
   GDCLASS(PesMatch, RefCounted)
 
  public:
-  ~PesMatch() override;
 
   // program: apps/pes_match; state: the directory the match starts from; image: PES's unpacked image. Does not wait for the first frame:
   // PES may load for seconds. Until it comes, frame_number() is 0 and nobody is there.
@@ -110,12 +108,10 @@ class PesMatch : public RefCounted {
   // False across a jump (a restart, another man in the place): the drawing then shows the last frame, not a slide between the two.
   bool Continuous(int index) const;
   bool BallContinuous() const;
-  void Stop();
+  bool TakeFrame(bool wait);
 
   Ref<PesLibrary> library_;  // keeps the rig alive
-  pid_t child_ = -1;
-  int pipe_ = -1;    // the frames, from the program
-  int orders_ = -1;  // to its standard input
+  os::Child program_;  // its output is the frames, its input the orders
   pes::MatchFrame before_, now_;
   pes::MatchFrame next_;  // the one coming in; its first got_ bytes are here
   size_t got_ = 0;

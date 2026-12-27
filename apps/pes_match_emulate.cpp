@@ -1,7 +1,6 @@
 // Development builds only (PES_EMULATE): what the layer lacks runs in a CPU emulator on the match's own memory, so one run finds all of it.
 #include "pes_match_emulate.hpp"
 
-#include <sys/mman.h>
 #include <unicorn/unicorn.h>
 #include <xmmintrin.h>
 
@@ -12,6 +11,7 @@
 #include <set>
 #include <vector>
 
+#include "os/fixed_memory.hpp"
 #include "pes_packed.hpp"
 #include "pes_match_process.hpp"
 
@@ -67,8 +67,7 @@ void Store(PesState& s) {
 }
 
 bool Map(uc_engine* uc, uint64_t at, uint64_t bytes) {
-  static unsigned char present[kChunk / kPage];
-  if (mincore(reinterpret_cast<void*>(at), bytes, present) != 0) return false;  // this process has no memory there
+  if (!os::Holds(at, bytes)) return false;  // this process has no memory there
   const uc_err e = uc_mem_map_ptr(uc, at, bytes, UC_PROT_ALL, reinterpret_cast<void*>(at));
   return e == UC_ERR_OK || (e == UC_ERR_MAP && bytes == kPage);  // the first page of an access over two may be mapped already
 }
@@ -157,7 +156,7 @@ void Open() {
   Check(uc_hook_add(g_uc, &block, UC_HOOK_BLOCK, reinterpret_cast<void*>(OnBlock), nullptr, 1, 0), "block hook");
   Check(uc_hook_add(g_uc, &unmapped, UC_HOOK_MEM_UNMAPPED, reinterpret_cast<void*>(OnUnmapped), nullptr, 1, 0), "memory hook");
   const char* path = std::getenv("PES_FOUND");
-  g_found = std::fopen(path ? path : "/dev/stderr", "a");
+  g_found = path ? std::fopen(path, "a") : stderr;
 }
 
 void Found(uint64_t va) {

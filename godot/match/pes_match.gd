@@ -214,11 +214,14 @@ func _add_curtain() -> void:
 
 func _program(own_start := false) -> String:
 	own_start = own_start or FileAccess.file_exists(String(args["pes-state"]).path_join(STATE_MARK))
-	return String(args.get("pes-program", ProjectSettings.globalize_path(OWN_PROGRAM if own_start else DEFAULT_PROGRAM)))
+	var ours := OWN_PROGRAM if own_start else DEFAULT_PROGRAM
+	if OS.has_feature("windows"):
+		ours = ours.replace("/build/", "/build-windows/") + ".exe"
+	return String(args.get("pes-program", ProjectSettings.globalize_path(ours)))
 
 ## PES's own start, which leaves the state every match begins from; at once when the last one is newer than the saves. "" or what went wrong.
 func _make_state() -> String:
-	var maker := OS.create_process("python3", [ProjectSettings.globalize_path(STATE_MAKER), args["pes21-root"], _image(), args["pes-state"],
+	var maker := OS.create_process("python" if OS.has_feature("windows") else "python3", [ProjectSettings.globalize_path(STATE_MAKER), args["pes21-root"], _image(), args["pes-state"],
 			"--program", _program(true)])
 	if maker < 0:
 		return "PES's start needs Python 3, which was not found."

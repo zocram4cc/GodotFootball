@@ -6,3 +6,4 @@ compatibility_minimum = "4.8"
 [libraries]
 
 linux.debug.x86_64 = "res://bin/libgodotfootball.so"
+windows.debug.x86_64 = "res://bin/libgodotfootball.dll"
