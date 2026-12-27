@@ -28,6 +28,9 @@ global uniform sampler3D pes_probe_r;
 global uniform sampler3D pes_probe_g;
 global uniform sampler3D pes_probe_b;
 const float PROBE_GRID = 64.0, PROBE_LEVELS = 7.0, PROBE_BRICKS = 32.0;
+// The pitch lies at height 0, where two bricks meet: rounding put it now in the one above, now in the one below the ground, picture by picture. So the light is
+// asked for a little off the surface. Ours, and far above the rounding; how PES keeps clear of it is not known.
+const float PROBE_LIFT_M = 0.01;
 
 float pes_probe_channel(vec4 probe, vec3 n) {
 	float along = length(probe.yzw);
@@ -41,7 +44,7 @@ float pes_probe_channel(vec4 probe, vec3 n) {
 vec4 pes_sky_light(vec3 view_normal, mat4 inv_view, vec3 view_place) {
 	vec3 n = normalize(mat3(inv_view) * view_normal);
 	if (pes_probe_cell > 0.0) {
-		vec3 cell = (inv_view * vec4(view_place, 1.0)).xyz / pes_probe_cell, at = cell / PROBE_GRID;
+		vec3 cell = ((inv_view * vec4(view_place, 1.0)).xyz + n * PROBE_LIFT_M) / pes_probe_cell, at = cell / PROBE_GRID;
 		float level = floor(max(log2(4.0 * max(max(abs(at.x), abs(at.y)), abs(at.z))), 0.0));
 		if (level < PROBE_LEVELS) {
 			vec3 texel = floor(fract(at / exp2(level)) * PROBE_GRID);
