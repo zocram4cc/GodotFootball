@@ -1,6 +1,6 @@
 # GodotFootball
 
-PES 2021's own football match on Linux, drawn by the Godot 4.8 engine. The computer plays both sides; you pick the teams and give them their tactics.
+PES 2021's own football match on Linux and Windows, drawn by the Godot 4.8 engine. The computer plays both sides; you pick the teams and give them their tactics.
 
 Players, ball, referee, team tactics and cameras are PES's own program. It is translated into C++ from your copy of the game and runs beside Godot, which draws
 each moment of the match with PES's models, textures, animations and sounds, read straight from your PES folder. No PES file is in this repository; the
@@ -35,7 +35,7 @@ your own PES, which you take once.
 
 ## What you need
 
-- Linux on x86_64 and a graphics card with Vulkan.
+- Linux or Windows on x86_64 and a graphics card with Vulkan. For Windows see [docs/windows.md](docs/windows.md); the steps below are Linux's.
 - Your own PES 2021 (PC). Its `PES2021.exe` must be the same version as the one this project was made from; another is refused.
 - PES running once on this PC, under Wine or Proton, so that the **program image** can be taken: PES's program as it stands in memory while it runs.
   Taking it needs `sudo`.
