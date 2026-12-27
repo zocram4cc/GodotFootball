@@ -128,4 +128,5 @@ cross-fades), about half of them mirrored (left and right swapped).
 
 ## Cost (RX 6900 XT, 1920x1080, 45,506 people, lit, in pose groups)
 
-GPU render time, crowd shown / hidden: broadcast camera 7.6 / 5.5 ms, goal-end view 10.6 / 4.2 ms. 60 fps held.
+In play at stadium 54, 27-12-26: 0.2 ms of 2.3. Before, 3.0 of 5.3: a block of rows was one part to the card, there a whole side of the stadium, so 9,675 people were handed over
+in six levels of detail each (30 million triangles) for the 633 in the picture. Now a part is a square of 12 m, for the full bodies of 24 m.

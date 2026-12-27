@@ -15,7 +15,7 @@ const RAMP_LOW := -0.25         # below 0 clips to 0
 const RAMP_HIGH := 1.75         # above 1 clips to 1
 # EV and compensation: 2^(EV + compensation) scales the scene before the pair. The last is the menus' rig: EV held at 0, the compensation does it all.
 const EXPOSURE_CASES := [Vector2(0.0, 0.0), Vector2(-1.0, 0.0), Vector2(-1.0, 0.33), Vector2(0.0, -7.1)]
-const PARAM_FLOATS := 10        # as in pes_post_effect.gd; [1] is the compensation
+const PARAM_FLOATS := 7         # as in pes_post_effect.gd; [1] is the compensation
 const PUSH_FLOATS := 4          # slots (vec2) + ext (vec2) push block
 const HALF_BYTES := 2
 const CHANNELS := 4

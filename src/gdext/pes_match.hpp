@@ -1,7 +1,5 @@
 #pragma once
 
-#include <sys/types.h>
-
 #include <array>
 #include <utility>
 #include <godot_cpp/classes/array_mesh.hpp>
@@ -9,6 +7,7 @@
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/skeleton3d.hpp>
 
+#include "os/child.hpp"
 #include "gdext/pes_library.hpp"
 #include "pes/match_frame.hpp"
 #include "rig/joint_pose.hpp"
@@ -21,7 +20,6 @@ class PesMatch : public RefCounted {
   GDCLASS(PesMatch, RefCounted)
 
  public:
-  ~PesMatch() override;
 
   // program: apps/pes_match; state: the directory the match starts from; image: PES's unpacked image. Does not wait for the first frame:
   // PES may load for seconds. Until it comes, frame_number() is 0 and nobody is there.
@@ -91,6 +89,11 @@ class PesMatch : public RefCounted {
   // How much the picture PES keeps from before a change of scene covers this one: 1 wholly, 0 not.
   double kept_picture() const { return now_.camera.kept; }
   bool stadium_shown() const { return !(now_.objects.hidden & 1u << pes::kShownStadium); }
+  // Which parts of the stadium PES draws now, to compare with the last picture's; and whether one is among them: `stand` is its fox2 kind and direction.
+  PackedInt32Array stands() const;
+  bool stand_shown(Vector2i stand) const;
+  bool hidden_stands_cast() const { return !now_.camera.stands.no_shadow; }
+  bool scene_exposure() const { return now_.camera.scene_exposure; }
   bool play_camera() const { return now_.debug.owner_state == pes::kOwnerPlays && !now_.debug.scene; }  // the match's own camera, no scene's or replay's
   int64_t scene_hidden() const { return now_.objects.hidden; }  // a bit per pes::MatchShown flag
   Array scene_objects(double alpha) const;  // of {model: PES's path, transform}: the rigid objects of the scene PES plays
@@ -106,12 +109,10 @@ class PesMatch : public RefCounted {
   // False across a jump (a restart, another man in the place): the drawing then shows the last frame, not a slide between the two.
   bool Continuous(int index) const;
   bool BallContinuous() const;
-  void Stop();
+  bool TakeFrame(bool wait);
 
   Ref<PesLibrary> library_;  // keeps the rig alive
-  pid_t child_ = -1;
-  int pipe_ = -1;    // the frames, from the program
-  int orders_ = -1;  // to its standard input
+  os::Child program_;  // its output is the frames, its input the orders
   pes::MatchFrame before_, now_;
   pes::MatchFrame next_;  // the one coming in; its first got_ bytes are here
   size_t got_ = 0;

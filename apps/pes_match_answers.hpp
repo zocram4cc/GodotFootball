@@ -9,6 +9,7 @@ constexpr uint32_t kLeaveMatch = 0x1050005;  // what the menus send when a match
 
 void SendToMatch(uint32_t message);  // sent at the mode controller's next tick, as a message of the menus'
 bool AnswersWait();                  // some are not sent yet
+void LetMenusRun();  // from now on PES's own mode controller (sys::TaskManager) runs, and with it the menus: in PES's own start
 void SetSoundListenerRuns(bool runs);
 bool SoundListenerRuns();
 void StepSounds();                   // PES's sound, after each frame, while its listener runs

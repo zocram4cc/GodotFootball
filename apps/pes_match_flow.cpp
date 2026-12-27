@@ -1,6 +1,7 @@
 #include "pes_match_flow.hpp"
 
 #include <cstdio>
+#include <functional>
 #include <utility>
 
 #include "pes_match_addresses.hpp"
@@ -41,15 +42,19 @@ Fades ScreenFades() {
 // One frame of PES's. Its drawing (0x141F17B70) ticks the cross-fades; one tick more than PES's would halve them and bare a new scene's first frames.
 // Ticked here: a wipe, which PES holds until its film has played (it does not play in this program; the replay waits for the end), and a fade PES
 // did not draw.
-void RunFrame(const Call& frame) {
+void WithFades(const std::function<void()>& frame) {
   const Fades fades = ScreenFades();
   std::array<std::pair<int32_t, float>, std::tuple_size_v<Fades>> before;
   for (size_t i = 0; i < fades.size(); ++i)
     if (fades[i]) before[i] = {At<int32_t>(fades[i] + kFadeState), At<float>(fades[i] + kFadeElapsed_s)};
-  Run(frame);
+  frame();
   for (size_t i = 0; i < fades.size(); ++i)
     if (fades[i] && (At<uint64_t>(fades[i]) == kWipeVtable || before[i] == std::pair(At<int32_t>(fades[i] + kFadeState), At<float>(fades[i] + kFadeElapsed_s))))
       Run({kFadeTick, fades[i], g_capture.gpr[RDX], kDrawStep_s});
+}
+
+void RunFrame(const Call& frame) {
+  WithFades([&] { Run(frame); });
 }
 
 // From the kick-off's state to the last one before a match is taken down (0x15): there its owner takes kLeaveMatch.

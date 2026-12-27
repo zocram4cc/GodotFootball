@@ -1,17 +1,19 @@
 // Development builds only (PES_EMULATE): what the layer lacks runs in a CPU emulator on the match's own memory, so one run finds all of it.
 #include "pes_match_emulate.hpp"
 
-#include <sys/mman.h>
 #include <unicorn/unicorn.h>
 #include <xmmintrin.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
 #include <set>
 #include <vector>
 
+#include "os/fixed_memory.hpp"
 #include "pes_packed.hpp"
+#include "pes_match_process.hpp"
 
 namespace {
 
@@ -65,8 +67,7 @@ void Store(PesState& s) {
 }
 
 bool Map(uc_engine* uc, uint64_t at, uint64_t bytes) {
-  static unsigned char present[kChunk / kPage];
-  if (mincore(reinterpret_cast<void*>(at), bytes, present) != 0) return false;  // this process has no memory there
+  if (!os::Holds(at, bytes)) return false;  // this process has no memory there
   const uc_err e = uc_mem_map_ptr(uc, at, bytes, UC_PROT_ALL, reinterpret_cast<void*>(at));
   return e == UC_ERR_OK || (e == UC_ERR_MAP && bytes == kPage);  // the first page of an access over two may be mapped already
 }
@@ -94,6 +95,18 @@ void MaskExceptions(uint64_t after) {
 }
 
 void Found(uint64_t va);
+// Functions of PES's own that only lie among the packer's code. PES_PLAIN: their instructions' addresses, from tools/dev/packed_places.py.
+bool IsPlain(uint64_t va) {
+  static const std::set<uint64_t> plain = [] {
+    std::set<uint64_t> read;
+    if (FILE* list = std::getenv("PES_PLAIN") ? std::fopen(std::getenv("PES_PLAIN"), "r") : nullptr) {
+      for (unsigned long long at; std::fscanf(list, "%llx", &at) == 1;) read.insert(at);
+      std::fclose(list);
+    }
+    return read;
+  }();
+  return plain.contains(va);
+}
 // Stops the emulator wherever the code goes on elsewhere than behind the last block and that place is held in C++, or the last block ended in a
 // return or a call: Emulate then decides what it is.
 void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
@@ -106,9 +119,33 @@ void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
       uc_emu_stop(uc);
       return;
     }
+    if (address >= kPesPackedLow && !IsPlain(address) && std::getenv("PES_BOOT")) {  // the packer's own code is never run in a start: a person decides what it is
+      std::fprintf(stderr, "boot: %#llx leads into packed code at %#llx\n", static_cast<unsigned long long>(r.left), static_cast<unsigned long long>(address));
+      std::fprintf(stderr, "boot:   the calls there:");
+      for (uint64_t at = Reg(UC_X86_REG_RSP), shown = 0; shown < 10 && at < Reg(UC_X86_REG_RSP) + 0x1000; at += 8)
+        if (const uint64_t from = Word(at); from >= kPesCodeLow && from < 0x142530000) std::fprintf(stderr, " %#llx", static_cast<unsigned long long>(from)), ++shown;
+      std::fprintf(stderr, "\n");
+      std::fprintf(stderr, "boot:   entered at %#llx, to return to %#llx\n", static_cast<unsigned long long>(r.entry), static_cast<unsigned long long>(r.from));
+      std::_Exit(2);
+    }
     if (address != r.left && address >= kPesPackedLow) Found(address);  // the packer's code goes on by branches grow_layer.py cannot tell from decoys
   }
   g_blocks[g_block++ % std::size(g_blocks)] = address;
+  static const auto traced = [] {  // PES_TRACE=FROM-TO: which way the emulated code there goes
+    unsigned long long from = 1, to = 0;
+    if (const char* wish = std::getenv("PES_TRACE")) std::sscanf(wish, "%llx-%llx", &from, &to);
+    return std::pair<uint64_t, uint64_t>(from, to);
+  }();
+  if (address >= traced.first && address < traced.second) std::fprintf(stderr, "trace %#llx rax %#llx\n", static_cast<unsigned long long>(address), static_cast<unsigned long long>(Reg(UC_X86_REG_RAX)));
+  static const auto watched = [] {  // PES_WATCH=ADDRESS,ADDRESS...: who calls these functions, and with what
+    std::set<uint64_t> all;
+    if (const char* wish = std::getenv("PES_WATCH"))
+      for (char* at = const_cast<char*>(wish); *at; at += *at == ',') all.insert(std::strtoull(at, &at, 16));
+    return all;
+  }();
+  if (!watched.empty() && watched.count(address))
+    std::fprintf(stderr, "watch frame %d %#llx rcx %#llx rdx %#llx r8 %#llx from %#llx\n", int(g_frame_number), static_cast<unsigned long long>(address), static_cast<unsigned long long>(Reg(UC_X86_REG_RCX)),
+        static_cast<unsigned long long>(Reg(UC_X86_REG_RDX)), static_cast<unsigned long long>(Reg(UC_X86_REG_R8)), static_cast<unsigned long long>(Word(Reg(UC_X86_REG_RSP))));
   r.started = true;
   r.left = address + size;
 }
@@ -119,7 +156,7 @@ void Open() {
   Check(uc_hook_add(g_uc, &block, UC_HOOK_BLOCK, reinterpret_cast<void*>(OnBlock), nullptr, 1, 0), "block hook");
   Check(uc_hook_add(g_uc, &unmapped, UC_HOOK_MEM_UNMAPPED, reinterpret_cast<void*>(OnUnmapped), nullptr, 1, 0), "memory hook");
   const char* path = std::getenv("PES_FOUND");
-  g_found = std::fopen(path ? path : "/dev/stderr", "a");
+  g_found = path ? std::fopen(path, "a") : stderr;
 }
 
 void Found(uint64_t va) {
@@ -222,6 +259,8 @@ void Emulate(PesState& s) {
 }
 
 }  // namespace
+
+bool IsPlainCode(uint64_t va) { return IsPlain(va); }
 
 void (*PesEmulate(uint64_t va, void (*(*held)(uint64_t))(PesState&)))(PesState&) {
   if (!InCode(va)) return nullptr;

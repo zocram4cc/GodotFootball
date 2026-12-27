@@ -52,7 +52,7 @@ struct LightSettings {
   bool overrideAmbientObscurance = false;
   bool overrideModelIntensity = false;
   // What the boards shine with (pes3DFW_Constant_SRGB_Bill): the hoardings, the advertising ring, the stadium's screens.
-  double modelIntensityBillNormal = 0, modelIntensityAd = 0, modelIntensityTvBox = 0;
+  double modelIntensityBillNormal = 0, modelIntensityBillMovie = 0, modelIntensityAd = 0, modelIntensityTvBox = 0;
   double saoRadius = 0, saoBias = 0, saoIntensity = 0, saoContrast = 0;
 };
 
@@ -242,6 +242,9 @@ std::array<Vec3, 9> AtshSkySh(const AtshTable& atsh, bool cloudy, int hour, int 
 // channel. The .atsh rows are irradiance already: no cosine convolution. `scale` is daySkyAmbientScale * skyLightLuminanceScale.
 using SkyMatrix = std::array<std::array<float, 4>, 4>;
 std::array<SkyMatrix, 3> SkyIrradiance(const std::array<Vec3, 9>& sh, double scale);
+// What PES's exposure meter counts for a point with nothing but sky, before the exposure (0x141683A70), whatever the picture shows there: the
+// luminance of the row's even part. The meter's shader puts it where the depth is empty.
+double SkyMeterLuminance(const std::array<Vec3, 9>& sh, const Atmosphere& atmosphere);
 // Reads `memberSuffix` (e.g. an .atsh) from an .fpk already in memory.
 std::optional<std::vector<uint8_t>> FpkMember(std::span<const uint8_t> fpkBlob,
                                               std::string_view memberSuffix, std::string* error);

@@ -465,7 +465,10 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
   nodes_.clear();
   p00_ = 0;
   struct Man { Transform3D at; Color custom, colour; };
-  const auto add = [&](int band, const Ref<ArrayMesh>& mesh, const std::vector<Man>& men) {
+  std::map<int, Vector2i> stands;  // of a block of rows: its tier, as a stand's kind, and its side
+  for (const auto& row : *rows) stands.emplace(row.block, Vector2i(row.tier, row.side));
+  std::map<int, Node3D*> parts;  // by block: what is shown and hidden as one
+  const auto add = [&](int band, const Ref<ArrayMesh>& mesh, const std::vector<Man>& men, int block) {
     Ref<MultiMesh> mm;
     mm.instantiate();
     mm->set_transform_format(MultiMesh::TRANSFORM_3D);
@@ -484,29 +487,44 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
     mi->set_multimesh(mm);
     mi->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
     mi->set_extra_cull_margin(1.0);  // arms raised in a goal motion reach past the bind pose's box
-    root->add_child(mi);
+    Node3D*& part = parts[block];
+    if (!part) {
+      part = memnew(Node3D);
+      part->set_meta("pes_stand", stands[block]);
+      root->add_child(part);
+    }
+    part->add_child(mi);
     nodes_.push_back({mi->get_instance_id(), band, box.size.length() * 0.5f});
   };
-  // The full bodies by block of rows and body, the low one by block: there is one for all.
-  std::map<int, std::vector<Man>> blocks;
+  // The full bodies by square of a block of rows and by body, the low one by square: there is one for all. A square is what the card can leave out as one,
+  // for being outside the picture or at another distance; a block can be a whole side of the stadium.
+  // The full bodies' are larger: few of them are near enough, and there are a dozen bodies to a square.
+  constexpr float kSquare_m = 12.0f, kBodySquare_m = 24.0f;
+  using Square = std::array<int, 3>;  // block of rows, and where in it
+  const auto square_of = [](int block, const Vector3& at, float side_m) {
+    return Square{block, int(std::floor(at.x / side_m)), int(std::floor(at.z / side_m))};
+  };
+  std::map<Square, std::vector<Man>> squares;
   uint32_t phase = 0;
   for (const auto& [key, group] : groups) {
-    std::vector<Man> men;
+    std::map<Square, std::vector<Man>> men;
     for (const pes::AudienceSeat* at : group) {
       const pes::AudienceSeat& s = *at;
       const uint32_t pick = (++phase * 2654435761u) >> 16;  // which of the group's models he is
       const int slot = (s.away ? kSideSlots : 0) +
                        (s.standing ? kSeatedModels + int(pick % kStandingModels) : int(pick % kSeatedModels));
-      men.push_back({Transform3D(Basis(Vector3(0, 1, 0), s.yaw), Vector3(s.pos.x, s.pos.y, s.pos.z)),
+      const Vector3 place(s.pos.x, s.pos.y, s.pos.z);
+      men[square_of(key.first, place, kBodySquare_m)].push_back({Transform3D(Basis(Vector3(0, 1, 0), s.yaw), place),
                      Color(s.man.face, s.man.clothes, s.man.colour, float(slot)),
                      Color(s.man.teamColour, s.man.shirt, s.away, float(s.body))});
     }
-    for (int b = 0; b < kBodyBands; ++b) add(b, meshes[key.second][b], men);
-    auto& block = blocks[key.first];
-    block.insert(block.end(), men.begin(), men.end());
+    for (const auto& [square, here] : men) {
+      for (int b = 0; b < kBodyBands; ++b) add(b, meshes[key.second][b], here, key.first);
+      for (const Man& man : here) squares[square_of(key.first, man.at.origin, kSquare_m)].push_back(man);
+    }
   }
-  for (const auto& [block, men] : blocks)
-    for (int b = kBodyBands; b < kBandCount; ++b) add(b, low[b - kBodyBands], men);
+  for (const auto& [square, men] : squares)
+    for (int b = kBodyBands; b < kBandCount; ++b) add(b, low[b - kBodyBands], men, square[0]);
   root->set_meta("people", int64_t(seats.size()));
   return root;
 }

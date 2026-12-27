@@ -881,7 +881,7 @@ plugin+0x108 = Lc                                      // debug/readout
   - `speed = 10`. INF high: this is `PesPluginSettings.tonemapSpeed` (st002 fox2 says 30; the live st009 rig is unread).
 - INF high: `cb2[23].x = 2^EV` (Lmeas is measured on the pre-exposed buffer, and the loop only converges if exposure scales Lmeas by 2^EV). Not observed directly.
 - `maxLuminanceValue` (32) and `initialExposureValue` are not read here. INF: 32 is the shader literal in `Tonemap_Lum`, and initial EV is applied on `ResetAdaptation`.
-- The reduction type (arithmetic vs log mean) is in the GPU copy chain and was not decoded.
+- The reduction, decoded on 27-12-26 (mean of `log(x + 2)` on the CPU, `0x141683610`): `docs/ports/pes-port-Lighting.md`, "The meter".
 
 **Godot mapping**
 - `CameraAttributesPractical.auto_exposure_enabled = true`.
@@ -1196,7 +1196,7 @@ Godot: compositor or a CanvasLayer overlay, only for event effects.
 2. **CubeLut body, 33³ LUT input domain and output encoding.** The extracted SHEX is a stub (STAT 70 instructions vs ~17 present).
    - Next step: dump the live D3D pixel shader for `ColorCorrection_CubeLut` (find the shader object for name entry @0x1b78f20 → bytecode), or check whether a patch `.fsop` overrides GrSystemShaders.
    - Also: what `cb5[13] = (gamma 1.0, contrast 1.06)` and `cb5[14].x = 300` mean in that shader.
-3. **Luminance reduction type** (arithmetic vs log mean) in the GPU copy chain after `Tonemap_Lum`, and the readback into vp+0x410.
+3. **Luminance reduction type:** settled, see `docs/ports/pes-port-Lighting.md`, "The meter".
    - The adaptation law itself is closed (§1, OBS).
    - `cb2[23].x = 2^EV` is INF.
    - The EV→offset table vp+0x6c4 is zero live; its source is unknown.

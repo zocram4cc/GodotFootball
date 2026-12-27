@@ -1,8 +1,6 @@
 // One frame for Godot: what PES's logic frame left, gathered from the match, the replay or the scene that is on the screen.
 #include "pes_match_frame.hpp"
 
-#include <unistd.h>
-
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -11,8 +9,10 @@
 #include <iterator>
 #include <string>
 
+#include "os/program.hpp"
 #include "pes_match_addresses.hpp"
 #include "pes_match_builds.hpp"
+#include "pes_match_camera.hpp"
 #include "pes_match_coach.hpp"
 #include "pes_match_debug.hpp"
 #include "pes_match_files.hpp"
@@ -65,6 +65,8 @@ float KeptPicture() {
 void ReadCamera(pes::MatchCamera& out) {
   static uint64_t last = 0;
   out = {};
+  out.stands = Stands();
+  out.scene_exposure = SceneExposure();
   const uint64_t view = ViewOnScreen();
   if (!view) return;
   const uint64_t camera = At<uint64_t>(view + kViewCamera);
@@ -80,13 +82,7 @@ void ReadCamera(pes::MatchCamera& out) {
 }
 
 void Write(const pes::MatchFrame& frame) {
-  const char* p = reinterpret_cast<const char*>(&frame);
-  for (size_t left = sizeof frame; left > 0;) {
-    const ssize_t n = write(STDOUT_FILENO, p, left);
-    if (n <= 0) std::_Exit(0);  // the reader is gone
-    p += n;
-    left -= size_t(n);
-  }
+  if (!os::WriteOut(&frame, sizeof frame)) std::_Exit(0);  // the reader is gone
 }
 
 // The owner can take the match down (state 0x15) and build another one (0 to 0xD). PES shows its loading screen then: there is nothing to draw.

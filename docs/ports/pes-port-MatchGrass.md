@@ -32,6 +32,9 @@ Frame time, 1920x1080, RX 6900 XT, 300 frames, one run each on a shared machine 
 | Straight down, 6 m | 2.77 ms | 3.68 ms | 299 |
 | TV | 2.37 ms | 2.74 ms | 0 in both, so the difference is noise |
 
+These are from before 27-12-26. The model has every blade twice, once for either side, and the shader draws both sides: each is drawn once now, and corners alike are one. In
+replays at stadium 54 the blades take about 3 ms where they took 4 to 5; the picture is the same.
+
 ## The sheen (`godot/shaders/pes_grass_sheen.gdshaderinc`, 26-12-26)
 
 `DR_VolFog_TppTonemap`, the pass that puts the picture together, has a branch for shading model 3 (ground and blades alike):

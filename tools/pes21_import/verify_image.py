@@ -8,7 +8,8 @@ from the dump at file offset = VA - 0x140000000, hashes it, and compares
 with tools/pes21_import/image_hashes.json. Exits 1 naming every section
 that differs, so the user knows their dump is not the image the pilot
 specs were authored against. Sections the game self-patches at a few sites
-(the code section .trace and .rdata) are hashed with those sites zeroed
+(the code section .trace and .rdata), and the two import tables, which hold
+where Windows put its functions in that run, are hashed zeroed
 (each entry's "mask": [va, length] pairs), so the bytes the translator
 reads are still verified. .data (live globals) and .impdata are checked for
 presence only, never hashed.

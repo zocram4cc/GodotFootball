@@ -1,9 +1,5 @@
 #include "pes_match_coach.hpp"
 
-#include <poll.h>
-#include <sys/stat.h>
-#include <unistd.h>
-
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -17,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "os/program.hpp"
 #include "pes_match_camera.hpp"
 #include "pes_match_memory.hpp"
 #include "pes_match_process.hpp"
@@ -624,18 +621,9 @@ void TickPlan(int frame) {
 
 // The lines that have come in on the standard input since the last call; a terminal is not listened to.
 std::vector<std::string> ArrivedLines() {
-  static bool open = [] {
-    struct stat s;
-    return fstat(STDIN_FILENO, &s) == 0 && (S_ISFIFO(s.st_mode) || S_ISSOCK(s.st_mode));
-  }();
   static std::string pending;
   std::vector<std::string> lines;
-  for (pollfd in = {STDIN_FILENO, POLLIN, 0}; open && poll(&in, 1, 0) == 1;) {
-    char bytes[512];
-    const ssize_t n = read(STDIN_FILENO, bytes, sizeof bytes);
-    if (n <= 0) open = false;
-    else pending.append(bytes, size_t(n));
-  }
+  pending += os::ArrivedInput();
   for (size_t end; (end = pending.find('\n')) != std::string::npos; pending.erase(0, end + 1)) lines.push_back(pending.substr(0, end));
   return lines;
 }

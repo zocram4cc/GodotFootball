@@ -7,6 +7,7 @@
 #include <regex>
 #include <tuple>
 
+#include "os/file.hpp"
 #include "pes/vfs_text.hpp"
 
 namespace fs = std::filesystem;
@@ -69,22 +70,22 @@ void PesVfs::MountLooseRoot(const std::string& dir, const std::function<bool(con
   looseRoots_.push_back(dir);
   size_t count = 0;
   std::error_code ec;
-  for (auto it = fs::recursive_directory_iterator(dir, ec); !ec && it != fs::recursive_directory_iterator();
+  for (auto it = fs::recursive_directory_iterator(os::PathOf(dir), ec); !ec && it != fs::recursive_directory_iterator();
        it.increment(ec)) {
     if (!it->is_regular_file()) continue;
-    const std::string rel = fs::relative(it->path(), dir).generic_string();
+    const std::string rel = os::Utf8Of(fs::relative(it->path(), os::PathOf(dir)).generic_u8string());
     if (accept && !accept(rel)) continue;
     Add(rel, {LOOSE, uint32_t(loose_.size())});
     loose_.push_back(rel);
     looseRootOf_.push_back(rootId);
     ++count;
   }
-  report_ += label + " " + fs::relative(dir, root_).generic_string() + "  " + std::to_string(count) + " files\n";
+  report_ += label + " " + os::Utf8Of(fs::relative(os::PathOf(dir), os::PathOf(root_)).generic_u8string()) + "  " + std::to_string(count) + " files\n";
 }
 
 // Data/: by number, then the _4K_ variant after its base so 4K wins, then name.
 void PesVfs::MountData() {
-  const fs::path rootPath(root_);
+  const fs::path rootPath = os::PathOf(root_);
   std::vector<std::tuple<int, bool, std::string>> data;
   for (const auto& e : fs::directory_iterator(rootPath / "Data")) {
     const std::string name = e.path().filename().string();
@@ -93,12 +94,12 @@ void PesVfs::MountData() {
       data.emplace_back(std::stoi(m[1]), name.find("_4K_") != std::string::npos, name);
   }
   std::sort(data.begin(), data.end());
-  for (const auto& [num, is4k, name] : data) MountCpk((rootPath / "Data" / name).string(), "data " + name);
+  for (const auto& [num, is4k, name] : data) MountCpk(os::Utf8Of(rootPath / "Data" / name), "data " + name);
 }
 
 // download/ in DpFileList.bin order.
 void PesVfs::MountDownload() {
-  const fs::path rootPath(root_);
+  const fs::path rootPath = os::PathOf(root_);
   const fs::path dl = rootPath / "download";
   if (auto list = Slurp(dl / "DpFileList.bin");
       list && list->size() >= DPFILELIST_RECORDS_OFFSET) {
@@ -111,7 +112,7 @@ void PesVfs::MountDownload() {
         break;
       }
       const std::string name(list->c_str() + at, strnlen(list->c_str() + at, DPFILELIST_RECORD_BYTES));
-      if (fs::is_regular_file(dl / name)) MountCpk((dl / name).string(), "download " + name);
+      if (fs::is_regular_file(dl / name)) MountCpk(os::Utf8Of(dl / name), "download " + name);
       else report_ += "download " + name + "  listed but absent\n";
     }
   } else {
@@ -125,7 +126,7 @@ bool PesVfs::Mount(const std::string& root, std::string* error, const VfsOptions
     *error = "gameplayMod needs VfsOptions::sider: GameplayLoader.lua is a sider module";
     return false;
   }
-  const fs::path rootPath(root);
+  const fs::path rootPath = os::PathOf(root);
   if (!fs::is_directory(rootPath / "Data")) {
     *error = "no Data/ folder under the PES21 root";
     return false;
@@ -150,7 +151,7 @@ std::optional<uint64_t> PesVfs::Size(const std::string& path) const {
   const Source& s = it->second;
   if (s.archive != LOOSE) return archives_[s.archive].Entries()[s.entry].extractSize;
   std::error_code ec;
-  const auto size = fs::file_size(fs::path(looseRoots_[looseRootOf_[s.entry]]) / loose_[s.entry], ec);
+  const auto size = fs::file_size(os::PathOf(looseRoots_[looseRootOf_[s.entry]]) / os::PathOf(loose_[s.entry]), ec);
   return ec ? std::nullopt : std::optional<uint64_t>(size);
 }
 
@@ -166,7 +167,7 @@ std::optional<std::vector<uint8_t>> PesVfs::Read(const std::string& path, std::s
   }
   const Source& s = it->second;
   if (s.archive != LOOSE) return archives_[s.archive].Read(archives_[s.archive].Entries()[s.entry], error);
-  auto bytes = Slurp(fs::path(looseRoots_[looseRootOf_[s.entry]]) / loose_[s.entry]);
+  auto bytes = Slurp(os::PathOf(looseRoots_[looseRootOf_[s.entry]]) / os::PathOf(loose_[s.entry]));
   if (!bytes) {
     *error = "cannot read live file " + path;
     return std::nullopt;

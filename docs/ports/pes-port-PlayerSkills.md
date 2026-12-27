@@ -29,7 +29,7 @@ Seen on 26.12.: the scene starts `pes_match` with `--skills` and the given path.
 |---|---|---|---|---|
 | All Out | Bolt is not held to 93 % of his top pace without a task, `0x1406CC720` | top speed off the ball +0.55 km/h (±0.14, from 26.8) | 8 pairs | shown |
 | Sweeper Keeper | Neuer's five places, `0x1409DF7D0`, `0x1409E0390`, `0x1421162C0`, `0x140585020`, `0x142104C90` | 2.8 m farther from his goal line (±0.4, from 8.6) | 8 pairs | shown |
-| Feint Artist | Neymar's kinds `0x5B`, `0x5C` become `0x7F`, `0x80`, `0x1407D9570` | computer players never ask for these two: 0 of 333 feint questions. Staged: the ball takes another flight | 5; staged 3 pairs | **no effect in computer play** |
+| Feint Artist | Neymar's kinds `0x5B`, `0x5C` become `0x7F`, `0x80`, `0x1407D9570` | computer players never ask for these two: 0 of 333 feint questions. Staged: the ball takes another flight | 5; staged 3 pairs | **hardly any in computer play** (below) |
 | Lurker | Inzaghi's six places, `0x1405A5B20`, `0x1405948D0`, `0x14054C400`, `0x1405571C0`, `0x140563040`, `0x1405DC350` | the rules answer differently; place and runs do not change measurably | 13 pairs | **not shown** |
 | Storming Full Back | R. Carlos's three, `0x140641690`, `0x140994090`, `0x140994C30` | overtaking allowed 6 times as often; place does not change measurably | 11 pairs | **not shown** |
 | Thunder Free Kick | R. Carlos's free kick, `0x14080E9D0`, spin `0x14081CBE0` | a free kick at goal leaves at 124 km/h instead of 106; more swerve with the outside of the foot | 1 real kick, staged figures | shown |
@@ -108,35 +108,34 @@ The lower figure without the card is a kicker of power 60, capped by it; the upp
 Swerve: 12 real kicks, asked again as taken with the outside of the foot. PES's spin figure is 2.0 to 7.8 times as large with the card in 9, the same in 3.
 As the kicks were actually taken in the four matches of the paired rules (8 of them), the answer was the same with and without the card.
 
-## Handover, 26 December (sprint ended mid-work)
+## What computer players reach (27-12-26)
 
-**Order standing (owner):** every special-player rule becomes a generic card; where computer players cannot reach it, the card's description in the game says so
-("No effect on COM players."); Feint Artist stays; no invented cards; team rules are to be reported, not built.
+Every rule of [pes-re-special-players](../re/pes-re-special-players.md) is a card, 23 in all, except the goal celebrations of 35 players and the crowd's "star" cue; skill bits
+41 to 63 are all used. One hook on `0x140A62D90` and `0x140A641D0` picks the answer by the place that asks (`kPlaces`). Neymar's feints are Feint Artist, his fall is Show Fall.
 
-**Built, not measured:** 23 cards, every rule of [pes-re-special-players](../re/pes-re-special-players.md), "All places, scanned again", except the goal
-celebrations and the crowd's "star" cue; skill bits 41 to 63 are all used. One hook on `0x140A62D90` and `0x140A641D0` picks the answer by
-the place that asks (table `kPlaces`, checked sorted at compile time). The player page lists the cards. Only Feint Artist says "no effect on COM
-players" in its line. Checked: whole test suite 381 of 381 passed (3 install tests skipped, `pes_layer_answers` not run); without `--skills` the first
-5,000 frames of a match equal main's byte for byte; with every card for everybody the match differs (25,275 against 28,331 frames). Grouping: Neymar's feints, list feint, sole feints and goal-scene value are Feint Artist (Marcelo's turn goes with it, the same
-rule), his fall is Show Fall; Neuer's motion flag went into Sweeper Keeper.
+Counted in sixteen whole matches of the computer against itself (ten minutes each): how often a card gave the answer where PES asks. PES may have answered the same without it, and
+an answer is not yet something one sees in play. In the first eight every man had sixteen cards and one of the seven with motions of their own; in the other eight every man had the
+five that had not come up. The number is the busiest place in the busiest match, rounded down to a power of two.
 
-**Missing:**
-1. The player page with cards has **no picture**: long lines may be cut or squeezed. The note is in the name line, not in a description of its own.
-2. No test that each card answers as PES does for its player, none for the note; no measured effect of any new card, nor of Lurker with its 22 places.
-3. COM notes: a counter shows the computer reaching one rule that the code reading had called pad-only (`1407DA269`), so that reading is incomplete. Joga
-   Bonito and Step Master therefore carry no note; Feint Artist's rests on matches, not on the code path. Read the computer's feint commands completely.
-4. The goal celebrations (35 players) are not carded: the owner's or Main's decision.
-5. Names of the cards for unnamed players (2344, 2560, 43297, 9612, 3582) are working names; what "Eighth Move" changes is unknown.
+| card | answers | card | answers |
+|---|---|---|---|
+| Turning Lean | 4,194,304 | Outside Touch | 256 |
+| Lurker | 131,072 | Raw Strike | 128 |
+| Curl Master | 65,536 | Step Master | 64 |
+| Sweeper Keeper, Eighth Move | 8,192 | Nedved Drive | 32 |
+| Storming Full Back, Box Crosser | 2,048 | Cut-in Touch, Switch Turn | 8 |
+| Joga Bonito, Sole Trap, Roulette Touch | 1,024 | Thunder Free Kick (free kicks at goal are rare) | 4 |
+| Feint Artist (a motion, not a feint) | 1 | Show Fall, Chapeau Touch, Sombrero Touch, Robben Drive | 0 |
 
-**Next step:** a picture of the player page with a `--skills` file; count in a running match which of the new hooks ever answer (a temporary counter, printed
-on each answer: the program ends without running destructors).
+All Out was not counted: it works in the port of the running pace, not in these hooks. Its effect is measured above.
 
-**Traps:** `0x1425EC290` and its neighbours hold motion numbers, and several equal player numbers (1630, 1631): a compare with `+0x90` or `+0x48` of an object is a motion,
-not a player. `keeper_rush` and `running` are by hand and ask `HasOnThePitch` themselves.
+PES's code would let a computer player do the last five, so their line on the player page says "hardly ever used by COM", not "no effect". An effect on play is
+shown for the three in the table at the top only.
 
-**Commands:** layer `tools/build_pes_layer.sh --exe $PES_EXE --out build/pes_layer` with a temporary `src/pes/zz_layer/pes_adapter.cpp` of `PES_REPLACE(ADDR)`
-lines for functions that must be replaceable; the one of this day is `libpestranslated-36.a` (the next to number is 37), built from main of 26.12.
-morning, and it has every function the cards replace. Then `cmake -B build -DGF_PES_FRAME_LAYER=<that file>` and build.
+**On the player page** (seen, `--skills`): ours stand first, because the page has ten lines and a man can have more skills; the long lines are narrowed, not cut.
+
+**Not known:** what Eighth Move changes. The names of the cards for players without a name (2344, 2560, 43297, 9612, 3582) are ours. **Traps:** `0x1425EC290` and its neighbours hold
+motion numbers, and several equal player numbers (1630, 1631): a compare with `+0x90` or `+0x48` of an object is a motion, not a player.
 
 ## Open
 

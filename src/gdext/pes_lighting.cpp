@@ -76,10 +76,9 @@ constexpr double kAdaptRatePerSecond = 60.0;
 constexpr double kAdaptDtSeconds = 1.0 / 60.0;
 
 // The post chain's GPU parameters, in the layout godot/post/pes_post.glsl reads: the exposure
-// law and the adaptation rate, plus PES's Tonemap_Lum metering rect cb5[12] (xy offset, zw scale;
-// FUN_141805840, ComposePath §4). The grading pair takes none.
-constexpr int kPostParamFloats = 10;  // godot/post/pes_post_effect.gd PARAM_FLOATS
-PackedFloat32Array PostParams(const pes::ExposureSettings& s, const pes::PluginSettings& plugin) {
+// law, the adaptation rate and what bare sky counts. The grading pair takes none.
+constexpr int kPostParamFloats = 7;  // godot/post/pes_post_effect.gd PARAM_FLOATS
+PackedFloat32Array PostParams(const pes::ExposureSettings& s, const pes::PluginSettings& plugin, double sky) {
   PackedFloat32Array p;
   p.resize(kPostParamFloats);
   p[0] = float(s.key);
@@ -89,14 +88,7 @@ PackedFloat32Array PostParams(const pes::ExposureSettings& s, const pes::PluginS
   p[4] = float(plugin.tonemapSpeed);
   // The adaptation step gain 1 − 0.98^(60·dt), dt = 1/60 per rendered frame.
   p[5] = float(1.0 - std::pow(kAdaptDecayBase, kAdaptRatePerSecond * kAdaptDtSeconds));
-  // PES's decoded static upload inputs (ComposePath §4): xy = (0.5/W, 0.5/H) + comp[0x8c..]·bss,
-  // zw = comp[0x94..] clamped [0,1]. The comp block's rect writer is untraced, so the offsets are
-  // zero and bss is 1.0 (live) — a full-frame rect — until the live values are read.
-  // ponytail: full-frame static inputs until the live comp-block rect is read.
-  p[6] = 0.0f;
-  p[7] = 0.0f;
-  p[8] = 1.0f;
-  p[9] = 1.0f;
+  p[6] = float(sky);
   return p;
 }
 
@@ -413,11 +405,13 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   // Exposure and the grading pair belong to the post chain: the PesPostEffect
   // on the camera's compositor takes the rig's values (godot/post/pes_post_effect.gd).
   RenderingServer::get_singleton()->global_shader_parameter_set("pes_board_intensity", Vector3(s.modelIntensityBillNormal, s.modelIntensityAd, s.modelIntensityTvBox));
+  RenderingServer::get_singleton()->global_shader_parameter_set("pes_film_intensity", s.modelIntensityBillMovie);
   Camera3D* camera = parent ? Object::cast_to<Camera3D>(parent->get_node_or_null("Camera3D")) : nullptr;
   if (camera && camera->get_compositor().is_valid()) {
     Dictionary post;
-    post["params"] = PostParams(s.gameExposure, rig->plugin);
-    post["scene_params"] = PostParams(s.demoExposure, rig->plugin);
+    const double sky = atsh ? pes::SkyMeterLuminance(pes::AtshSkySh(*atsh, rain, useHour, useMinute), rig->atmosphere) : 0.0;
+    post["params"] = PostParams(s.gameExposure, rig->plugin, sky);
+    post["scene_params"] = PostParams(s.demoExposure, rig->plugin, sky);
     post["initial_ev"] = s.gameExposure.initial;
     Array effects = camera->get_compositor()->get("compositor_effects");
     for (int i = 0; i < effects.size(); ++i) {

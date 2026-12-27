@@ -22,11 +22,16 @@ struct StartScript {
   std::vector<Word> words;
   std::vector<Post> posts;
   std::vector<Repeated> calls;
+  uint64_t own_clock_ms = 0;  // of a state PES's own start made (BootPes): its clock then. 0: the state was taken out of the running game
   void Apply(int frame) const;
 };
 // Sets the words the state did not hold, and g_frame_number for a saved state; `seed` is the file's when none is given.
 StartScript ReadStartScript(const std::string& dir, std::optional<uint64_t>& seed);
 
-// PES_SAVE="FRAME DIR": writes the state after that frame into DIR, as LoadState and ReadStartScript read one (only while no file
-// and no answer is on its way).
+// Whether nothing is on its way that this program keeps outside PES's memory: no file, no answer, no order of a coach.
+bool CanSaveState();
+// Writes the state into the directory `to`, as LoadState and ReadStartScript read one. Without its seed every match from it is another.
+void SaveState(const std::string& to, bool with_seed);
+
+// PES_SAVE="FRAME DIR": writes the state into DIR after that frame, or the first behind it that can be saved.
 void SaveStateIfAsked();

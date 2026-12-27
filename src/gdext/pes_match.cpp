@@ -2,16 +2,8 @@
 
 #include <cmath>
 
-#include <fcntl.h>
-#include <signal.h>
-#include <spawn.h>
-#include <poll.h>
-#include <sys/socket.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 #include <algorithm>
-#include <cerrno>
 #include <cstring>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/math.hpp>
@@ -23,7 +15,6 @@
 #include "pes/shown_clock.hpp"
 #include "rig/clip_pose.hpp"
 
-extern char** environ;
 
 namespace godot {
 namespace {
@@ -97,68 +88,26 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("scene_objects", "alpha"), &PesMatch::scene_objects);
   ClassDB::bind_method(D_METHOD("stadium_shown"), &PesMatch::stadium_shown);
   ClassDB::bind_method(D_METHOD("play_camera"), &PesMatch::play_camera);
+  ClassDB::bind_method(D_METHOD("scene_exposure"), &PesMatch::scene_exposure);
+  ClassDB::bind_method(D_METHOD("stands"), &PesMatch::stands);
+  ClassDB::bind_method(D_METHOD("stand_shown", "stand"), &PesMatch::stand_shown);
+  ClassDB::bind_method(D_METHOD("hidden_stands_cast"), &PesMatch::hidden_stands_cast);
   ClassDB::bind_method(D_METHOD("scene_hidden"), &PesMatch::scene_hidden);
-}
-
-PesMatch::~PesMatch() { Stop(); }
-
-void PesMatch::Stop() {
-  if (pipe_ >= 0) close(pipe_);
-  if (orders_ >= 0) close(orders_);
-  pipe_ = orders_ = -1;
-  if (child_ > 0) {
-    kill(child_, SIGKILL);
-    waitpid(child_, nullptr, 0);
-  }
-  child_ = -1;
 }
 
 Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, const String& state, const String& image,
                       const PackedStringArray& options) {
-  Stop();
+  program_.Stop();
   if (library.is_null() || !library->rig()) {
     UtilityFunctions::push_error("PesMatch: library is not open");
     return ERR_UNCONFIGURED;
   }
   library_ = library;
-  int ends[2], orders[2];
-  if (pipe2(ends, O_CLOEXEC) != 0) return ERR_CANT_CREATE;
-  if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, orders) != 0) {  // not a pipe: writing to a program that is gone must not raise SIGPIPE here
-    close(ends[0]), close(ends[1]);
-    return ERR_CANT_CREATE;
-  }
-  std::string path = FromGd(program), from = FromGd(state), exe = FromGd(image), root = library->vfs().Root();
-  std::vector<std::string> option;
-  for (const String& o : options) option.push_back(FromGd(o));
-  std::vector<char*> argv = {path.data(), from.data(), exe.data(), root.data()};
-  for (std::string& o : option) argv.push_back(o.data());
-  argv.push_back(nullptr);
-  posix_spawn_file_actions_t files;
-  posix_spawn_file_actions_init(&files);
-  posix_spawn_file_actions_adddup2(&files, orders[1], STDIN_FILENO);
-  posix_spawn_file_actions_adddup2(&files, ends[1], STDOUT_FILENO);
-  // Whatever Godot does with SIGPIPE, the program ends when the pipe closes.
-  posix_spawnattr_t attributes;
-  posix_spawnattr_init(&attributes);
-  sigset_t defaults;
-  sigemptyset(&defaults);
-  sigaddset(&defaults, SIGPIPE);
-  posix_spawnattr_setsigdefault(&attributes, &defaults);
-  posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGDEF);
-  const int failed = posix_spawn(&child_, path.c_str(), &files, &attributes, argv.data(), environ);
-  posix_spawnattr_destroy(&attributes);
-  posix_spawn_file_actions_destroy(&files);
-  close(ends[1]), close(orders[1]);
-  pipe_ = ends[0], orders_ = orders[0];
-  // Read without waiting, so frame_waits() takes what there is. Room for two whole frames lets the program work ahead while pictures are
-  // drawn; the kernel refuses it to a user whose pipes already hold much (pipe-user-pages-soft), and then the frames come in pieces.
-  constexpr int kFramesAhead = 2;
-  fcntl(pipe_, F_SETFL, O_NONBLOCK);
-  fcntl(pipe_, F_SETPIPE_SZ, kFramesAhead * int(sizeof(pes::MatchFrame)));
-  if (failed) {
-    child_ = -1;
-    Stop();
-    UtilityFunctions::push_error("PesMatch: cannot run ", program, ": ", strerror(failed));
+  std::vector<std::string> argv = {FromGd(program), FromGd(state), FromGd(image), library->vfs().Root()};
+  for (const String& o : options) argv.push_back(FromGd(o));
+  constexpr size_t kFramesAhead = 2;  // lets the program work ahead while pictures are drawn
+  if (const std::string trouble = program_.Start(argv, kFramesAhead * sizeof(pes::MatchFrame)); !trouble.empty()) {
+    UtilityFunctions::push_error("PesMatch: cannot run ", program, ": ", trouble.c_str());
     return ERR_CANT_FORK;
   }
   now_ = before_ = {};
@@ -167,13 +116,10 @@ Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, con
 }
 
 Error PesMatch::step() {
-  if (pipe_ < 0) return ERR_UNCONFIGURED;
-  while (!frame_waits()) {
-    pollfd in = {pipe_, POLLIN, 0};
-    poll(&in, 1, -1);
-  }
+  if (!program_.Runs()) return ERR_UNCONFIGURED;
+  TakeFrame(true);
   if (got_ < sizeof next_) {
-    Stop();
+    program_.Stop();
     return ERR_FILE_EOF;
   }
   got_ = 0;
@@ -183,7 +129,7 @@ Error PesMatch::step() {
   const pes::MatchFrame& next = next_;
   if (next.magic != pes::kMatchFrameMagic) {
     UtilityFunctions::push_error("PesMatch: the program writes another frame format; build both together");
-    Stop();
+    program_.Stop();
     return ERR_FILE_UNRECOGNIZED;
   }
   const bool first = now_.magic != pes::kMatchFrameMagic;
@@ -204,21 +150,23 @@ Error PesMatch::step() {
   return OK;
 }
 
-bool PesMatch::frame_waits() {
-  if (pipe_ < 0) return false;
+bool PesMatch::frame_waits() { return program_.Runs() && TakeFrame(false); }
+
+// The rest of the frame coming in, as far as it is there or, with `wait`, all of it. True when step() has something to do: a frame, or a program that is gone.
+bool PesMatch::TakeFrame(bool wait) {
   while (got_ < sizeof next_) {
-    const ssize_t n = read(pipe_, reinterpret_cast<char*>(&next_) + got_, sizeof next_ - got_);
-    if (n > 0) got_ += size_t(n);
-    else if (n < 0 && errno == EAGAIN) return false;
-    else if (n == 0 || errno != EINTR) return true;  // the program has gone: step() tells
+    size_t n = 0;
+    switch (program_.Read(reinterpret_cast<char*>(&next_) + got_, sizeof next_ - got_, wait, &n)) {
+      case os::Child::Got::kBytes: got_ += n; break;
+      case os::Child::Got::kNothingYet: return false;
+      case os::Child::Got::kGone: return true;
+    }
   }
   return true;
 }
 
 void PesMatch::order(const String& text) {
-  const std::string line = FromGd(text) + '\n';
-  if (orders_ >= 0 && send(orders_, line.data(), line.size(), MSG_NOSIGNAL | MSG_DONTWAIT) != ssize_t(line.size()))
-    UtilityFunctions::push_warning("PesMatch: the order was not taken: ", text);
+  if (program_.Runs() && !program_.Write(FromGd(text) + '\n')) UtilityFunctions::push_warning("PesMatch: the order was not taken: ", text);
 }
 
 namespace {
@@ -400,14 +348,14 @@ Dictionary PesMatch::report() const {
 Array PesMatch::coach() const { return PlansOf(now_.coach); }
 
 Array PesMatch::plans(const String& program, const PackedStringArray& arguments) {
-  const auto quoted = [](const String& word) { return "'" + word.replace("'", "'\\''") + "'"; };
-  String line = quoted(program);
-  for (const String& word : arguments) line += " " + quoted(word);
-  FILE* const out = popen(line.utf8().get_data(), "r");
-  if (!out) return Array();
+  std::vector<std::string> argv = {FromGd(program)};
+  for (const String& word : arguments) argv.push_back(FromGd(word));
   pes::MatchCoach sides[2];
-  const bool whole = fread(sides, sizeof sides, 1, out) == 1;
-  return pclose(out) == 0 && whole ? PlansOf(sides) : Array();
+  os::Child teller;
+  if (!teller.Start(argv, sizeof sides).empty()) return Array();
+  size_t got = 0;
+  for (size_t n = 0; got < sizeof sides && teller.Read(reinterpret_cast<char*>(sides) + got, sizeof sides - got, true, &n) == os::Child::Got::kBytes;) got += n;
+  return got == sizeof sides ? PlansOf(sides) : Array();
 }
 
 bool PesMatch::Continuous(int index) const {
@@ -671,6 +619,29 @@ void PesMatch::place_camera(Camera3D* camera, double alpha) const {
   const real_t t = real_t(alpha);
   camera->look_at_from_position(V(from.eye).lerp(V(to.eye), t), V(from.target).lerp(V(to.target), t), V(from.up).lerp(V(to.up), t));
   camera->set_perspective(Math::rad_to_deg(Math::lerp(from.fov_rad, to.fov_rad, float(t))), to.near_m, to.far_m);
+}
+
+PackedInt32Array PesMatch::stands() const {
+  const pes::MatchStands& s = now_.camera.stands;
+  PackedInt32Array all;
+  for (const uint32_t word : {s.tier[0], s.tier[1], s.tier[2], s.board_face, s.board_back, s.in_scenes, s.no_shadow}) all.push_back(int32_t(word));
+  return all;
+}
+
+bool PesMatch::stand_shown(Vector2i stand) const {
+  enum Kind { kLower, kMiddle, kUpper, kCheer, kBoardFace, kBoardBack, kGame = 14, kScene = 15 };  // StadiumModel_Kind
+  const pes::MatchStands& s = now_.camera.stands;
+  const auto on = [&](uint32_t left_out) { return !(left_out & 1u << (stand.y & 31)); };
+  switch (stand.x) {
+    case kLower: case kCheer: return on(s.tier[0]);
+    case kMiddle: return on(s.tier[1]);
+    case kUpper: return on(s.tier[2]);
+    case kBoardFace: return on(s.board_face);
+    case kBoardBack: return on(s.board_back);
+    case kGame: return s.in_scenes == 0;
+    case kScene: return s.in_scenes != 0;
+    default: return true;
+  }
 }
 
 }  // namespace godot

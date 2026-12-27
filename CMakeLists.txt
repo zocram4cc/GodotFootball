@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.24)
 project(GodotFootball LANGUAGES C CXX)
+if(WIN32)
+  enable_language(RC)
+endif()
 
 # ccache (with base_dir set to the worktrees' parent and hash_dir=false in the user's ccache.conf) shares objects across worktrees.
 # An explicit launcher wins.
@@ -28,9 +31,22 @@ FetchContent_Declare(googletest
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
-find_package(ZLIB REQUIRED)
+if(WIN32)  # no system copy there
+  FetchContent_Declare(zlib URL https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz
+                       URL_HASH SHA256=9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23 EXCLUDE_FROM_ALL)
+  set(ZLIB_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  FetchContent_MakeAvailable(zlib)
+  target_include_directories(zlibstatic PUBLIC $<BUILD_INTERFACE:${zlib_SOURCE_DIR}> $<BUILD_INTERFACE:${zlib_BINARY_DIR}>)
+  add_library(ZLIB::ZLIB ALIAS zlibstatic)
+else()
+  find_package(ZLIB REQUIRED)
+endif()
 
+# What differs between Linux and Windows; each file is empty on the other one.
+set(GF_OS src/os/file.cpp src/os/child_posix.cpp src/os/child_windows.cpp)
+set(GF_OS_MATCH src/os/file.cpp src/os/fixed_memory_posix.cpp src/os/fixed_memory_windows.cpp src/os/program_posix.cpp src/os/program_windows.cpp)
 add_library(pesfmt STATIC
+  ${GF_OS}
   src/pes/strcode.cpp src/pes/cpk.cpp src/pes/fpk.cpp src/pes/vfs.cpp src/pes/vfs_sider.cpp src/pes/usm.cpp src/pes/ask.cpp src/pes/skl.cpp
   src/pes/ftex.cpp src/pes/fmdl.cpp src/pes/pack_rules.cpp src/pes/mtar.cpp src/pes/gani.cpp src/pes/clips.cpp
   src/pes/fdc.cpp
@@ -58,7 +74,8 @@ target_link_libraries(godotfootball PRIVATE pesrig godot-cpp pesfmt)
 set_target_properties(godotfootball PROPERTIES
   PREFIX lib
   OUTPUT_NAME godotfootball
-  LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/godot/bin)
+  LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/godot/bin
+  RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/godot/bin)  # where Windows' .dll counts
 
 # PES's own match in a process of its own (src/gdext/pes_match.hpp reads it). It needs the translated layer of the whole frame, which is made
 # from the user's own image (PES_EXE) by tools/build_pes_layer.sh: `cmake --build build --target pes_match` runs that first (the first time
@@ -69,8 +86,8 @@ set(PES_EXE "$ENV{PES_EXE}" CACHE FILEPATH "the dump of the running game (tools/
 set(_pes_frame_layer "${GF_PES_FRAME_LAYER}")
 if(NOT _pes_frame_layer AND PES_EXE)
   set(_pes_frame_layer ${CMAKE_BINARY_DIR}/pes_layer/libpestranslated.a)
-  add_custom_target(pes_layer COMMAND ${CMAKE_SOURCE_DIR}/tools/build_pes_layer.sh --exe ${PES_EXE} --out ${CMAKE_BINARY_DIR}/pes_layer
-                    BYPRODUCTS ${_pes_frame_layer} USES_TERMINAL VERBATIM)
+  add_custom_target(pes_layer COMMAND ${CMAKE_SOURCE_DIR}/tools/build_pes_layer.sh --exe ${PES_EXE} --out ${CMAKE_BINARY_DIR}/pes_layer $<$<BOOL:${WIN32}>:--windows>
+                    BYPRODUCTS ${_pes_frame_layer} USES_TERMINAL VERBATIM COMMAND_EXPAND_LISTS)
 endif()
 if(_pes_frame_layer)
   # What stands in the place of translated functions, written by hand (src/pes/pes_replace.hpp). Bit for bit PES's arithmetic: no fused steps.
@@ -183,7 +200,7 @@ if(_pes_frame_layer)
        src/pes/trap_permission/permission.cpp src/pes/trap_permission/pes_adapter.cpp)
   set_source_files_properties(${_pes_by_hand} ${_pes_by_hand_unproven} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
   add_executable(pes_match apps/pes_match.cpp apps/pes_match_answers.cpp apps/pes_match_builds.cpp apps/pes_match_camera.cpp apps/pes_match_crt.cpp apps/pes_match_dispatch.cpp apps/pes_match_files.cpp apps/pes_match_flow.cpp apps/pes_match_frame.cpp apps/pes_match_heap.cpp apps/pes_match_hud.cpp apps/pes_match_men.cpp apps/pes_match_overrides.cpp apps/pes_match_people.cpp apps/pes_match_process.cpp apps/pes_match_state.cpp apps/pes_match_streams.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_jobs.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_light.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_teams.cpp src/pes/vfs.cpp src/pes/vfs_sider.cpp src/pes/cpk.cpp src/pes/lighting.cpp src/pes/atsh.cpp src/pes/sun_sky.cpp src/pes/fox2.cpp src/pes/fpk.cpp src/pes/strcode.cpp src/pes/sound_bank.cpp src/pes/hca.cpp src/pes/sound_mix.cpp src/pes/match_report.cpp
-                 ${_pes_by_hand})
+                 ${GF_OS_MATCH} ${_pes_by_hand})
   if(TARGET pes_layer)
     set_target_properties(pes_match PROPERTIES EXCLUDE_FROM_ALL ON)
     add_dependencies(pes_match pes_layer)
@@ -191,9 +208,19 @@ if(_pes_frame_layer)
   target_include_directories(pes_match PRIVATE src src/pes/translated ${CMAKE_BINARY_DIR}/commit)
   add_dependencies(pes_match build_commit)
   target_link_libraries(pes_match PRIVATE ${_pes_frame_layer})
-  target_link_options(pes_match PRIVATE -static-pie LINKER:--wrap=_Z19pes_dispatch_lookupm LINKER:--wrap=_Z20pes_dispatch_missingm LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
+  if(WIN32)
+    set(_address y)  # how the compiler writes an address's type into a name
+    # Its own place far from PES's image at 0x140000000, and Windows' choices for the rest low; the stack as deep as Linux gives it.
+    set(_place LINKER:--image-base=0x10000000000 LINKER:--disable-dynamicbase LINKER:--disable-high-entropy-va LINKER:--stack=0x4000000
+        LINKER:--allow-multiple-definition)  # what is weak in the layer is not in a Windows object: ours come first
+    target_sources(pes_match PRIVATE apps/pes_match_windows.rc)
+  else()
+    set(_address m)
+    set(_place -static-pie)
+  endif()
+  target_link_options(pes_match PRIVATE ${_place} LINKER:--wrap=_Z19pes_dispatch_lookup${_address} LINKER:--wrap=_Z20pes_dispatch_missing${_address} LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState LINKER:--wrap=_Z16pes_fn_14167E480R8PesState LINKER:--wrap=_Z16pes_fn_14167E6B0R8PesState
-                      LINKER:--wrap=_Z16pes_fn_141EAE180R8PesState LINKER:--wrap=_Z16pes_fn_141EAE080R8PesState LINKER:--wrap=_Z16pes_fn_14195D080R8PesState 
+                      LINKER:--wrap=_Z16pes_fn_141EAE180R8PesState LINKER:--wrap=_Z16pes_fn_141EAE080R8PesState LINKER:--wrap=_Z16pes_fn_14195D080R8PesState LINKER:--wrap=_Z16pes_fn_141E9D2F0R8PesState LINKER:--wrap=_Z16pes_fn_1419C9320R8PesState
                       LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState LINKER:--wrap=_Z16pes_fn_141B3BD20R8PesState
                       LINKER:--wrap=_Z16pes_fn_140E5A870R8PesState LINKER:--wrap=_Z16pes_fn_140E8FAF0R8PesState LINKER:--wrap=_Z16pes_fn_140E508C0R8PesState LINKER:--wrap=_Z16pes_fn_140E534E0R8PesState LINKER:--wrap=_Z16pes_fn_140E8E920R8PesState
                       LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState LINKER:--wrap=_Z16pes_fn_14038E6F0R8PesState
@@ -212,18 +239,27 @@ if(_pes_frame_layer)
   add_executable(pes_match_check EXCLUDE_FROM_ALL ${_sources} ${_pes_by_hand_unproven} src/pes/pes_check.cpp)
   target_compile_definitions(pes_match_check PRIVATE PES_CHECK)
   target_link_options(pes_match_check PRIVATE ${_link_options})
-  if(DEFINED ENV{GF_DIFF_PYTHON})
+  if(WIN32)  # the emulator's own package for Windows, whichever system builds
+    FetchContent_Declare(unicorn DOWNLOAD_NAME unicorn.zip URL_HASH SHA256=3ed28682a80af74165e7536dc1407fb4cd21250ccea41c1930f66a91b5b0683c
+      URL https://files.pythonhosted.org/packages/27/fa/5c8fc1725ca1c98eaefaf8f9ac27e1e5b4e919bf0862f26f3b8a14b6886e/unicorn-2.1.0-py2.py3-none-win_amd64.whl)
+    FetchContent_MakeAvailable(unicorn)
+    set(UNICORN_INCLUDE_DIR ${unicorn_SOURCE_DIR}/unicorn/include)
+    set(UNICORN_LIBRARY ${unicorn_SOURCE_DIR}/unicorn/lib/unicorn.dll)
+  elseif(DEFINED ENV{GF_DIFF_PYTHON})
     execute_process(COMMAND $ENV{GF_DIFF_PYTHON} -c "import os, unicorn; print(os.path.dirname(unicorn.__file__))"
                     OUTPUT_VARIABLE _unicorn OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
   endif()
   find_path(UNICORN_INCLUDE_DIR unicorn/unicorn.h HINTS ${_unicorn}/include)
   find_library(UNICORN_LIBRARY NAMES libunicorn.a unicorn HINTS ${_unicorn}/lib)
   if(UNICORN_INCLUDE_DIR AND UNICORN_LIBRARY)
-    add_executable(pes_match_emulate EXCLUDE_FROM_ALL ${_sources} apps/pes_match_emulate.cpp)
+    add_executable(pes_match_emulate EXCLUDE_FROM_ALL ${_sources} apps/pes_match_emulate.cpp apps/pes_match_boot.cpp apps/pes_match_boot_folders.cpp apps/pes_match_no_graphics.cpp)
     target_compile_definitions(pes_match_emulate PRIVATE PES_EMULATE)
     target_include_directories(pes_match_emulate PRIVATE ${UNICORN_INCLUDE_DIR})
     target_link_options(pes_match_emulate PRIVATE ${_link_options})
     target_link_libraries(pes_match_emulate PRIVATE ${UNICORN_LIBRARY})
+    if(WIN32)  # its .dll goes beside the program
+      add_custom_command(TARGET pes_match_emulate POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${UNICORN_LIBRARY} $<TARGET_FILE_DIR:pes_match_emulate>)
+    endif()
     set(_pes_match_emulate pes_match_emulate)
   endif()
   # pes_match_reads: which words of the state a match reads (apps/pes_match_reads.hpp).
@@ -244,5 +280,8 @@ if(_pes_frame_layer)
   endforeach()
 endif()
 
+if(WIN32)  # the layer is clang's and the rest GCC's: what both make of an inline variable is one thing under two marks there
+  add_link_options(LINKER:--allow-multiple-definition)
+endif()
 enable_testing()
 add_subdirectory(tests)
