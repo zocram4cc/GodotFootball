@@ -247,8 +247,10 @@ Read 24-12-26 (C = instructions or the captured match).
 - **In GF:** `apps/pes_match_nets.cpp` does the receiver's part after PES's frame; the points and PES's corner lists travel in `MatchFrame.nets`, and
   `PesMatch.shape_net` moves the mesh. **Which nodes (C):** the match's `draw::GoalNet` (`*0x1437F4940`,
   null between matches) says that there is a match with nets; the nodes are found by type in the drawing side's scene, `*0x1437CB108`, whose `+0x10` is a `std::map`
-  from handle to node (0x141978510). PES makes two new nodes a match; here nobody does, for the drawing side does not run, and for the same reason nobody takes the
-  captured match's two down. They serve every match of a run: all stadiums share one pair of net models. The goal at +x is PES's number 1 (0x141EADDE0).
+  from handle to node (0x141978510). PES makes two new nodes a match; here nobody does, for the drawing side does not run. In a
+  state from a running game that game's two serve every match of a run: all stadiums share one pair of net models. A state PES's own start made has no such scene:
+  `apps/pes_match_boot_nets.cpp` makes the two `GoalnetHandle`s as the node's loading does (0x141A32A20: 0x14199D380 with the `.cloth`, 0x14199E640, 0x14199DE10, 0x14199B300), and
+  `start.txt` names them (`net ADDRESS`). The goal at +x is PES's number 1 (0x141EADDE0).
   Step: 1.2 to 2.8 ms while moving, 0.09 ms asleep.
 - **OPEN:** message 0x56B (0x1423D4420, slot +0x80, 0x141A32430); messages 0x568 and 0x569, sent when a ball or man is at the net and when the ball is away from both
   goals (0x141EAE330), which GF does not hand on; the net's normals keep the model's shape; a replay's net (`match::GoalnetFilm`, 80).
