@@ -21,11 +21,11 @@ Branch `CutsceneSelector`, from `origin/main` 12bf2abf1. The owner's order: two 
   cuts a scene has at most 59 of them with 1,003 joints. The models hang their arms and are turned onto the clips' rest pose as the staff at the pitch is (`src/gdext/pes_skin.cpp`).
   Two of one kind are two now; before, a scene's second photographer of a kind was left out.
 
-- **The menu's two rows** (27-12-26): `godot/match/hud/pes_cutscene_list.gd` names 50 entrances and 21 endings with their scene, competition and round.
+- **The menu's two rows** (27-12-26): `godot/match/hud/pes_cutscene_list.gd` names 51 entrances and 21 endings with their scene, competition and round.
   PES's page has nine rows; the two more are the same film hung into it a second time, at its headline, with its unused rows moved off the stage. The chosen names are
   kept in `user://cutscenes.cfg` at the kick-off; a name no longer in the list means "Normal". Keys, mouse and the turn from the last row to the first were seen on film.
 - **The winners' banner** is drawn with the name of the competition.
-- **Every entrance was played headless** for 4,600 PES frames (701 against 702). The European Cup's two led into a function PES keeps locked, `0x141A0F150`: the setter of
+- **Every entrance was played headless** for 4,600 PES frames and every ending to its end (701 against 702). The European Cup's two entrances and the league title led into a function PES keeps locked, `0x141A0F150`: the setter of
   the four colours of a scene's model. It is written by hand now (`src/pes/guarded/scene_settings.cpp`), so a prebuilt library older than number 39 no longer links.
 
 ## Not done
@@ -33,7 +33,7 @@ Branch `CutsceneSelector`, from `origin/main` 12bf2abf1. The owner's order: two 
 
 - "A draw plays no ending" is by the code (`Winner()` answers 2) and by headless runs that drew; not filmed.
 - The winner at full time comes from PES's scoreboard record (read as 1:0 and 0:1 in headless runs).
-- Retirement (`0x70027`), runners-up and relegation sides are written from PADS's design and have never run.
+- Retirement (`0x70027`) is written from PADS's design, has never run and is not offered.
 
 ## Traps
 
