@@ -21,6 +21,7 @@ void pes_generated_140A62D90(PesState& s);
 void pes_generated_140A641D0(PesState& s);
 void pes_generated_1406B3920(PesState& s);
 void pes_generated_1406B3560(PesState& s);
+void pes_generated_140A3B1F0(PesState& s);
 
 namespace {
 
@@ -78,7 +79,8 @@ constexpr Place kPlaces[] = {
     P(0x1407D98E0, kCristiano, kStepMaster),     P(0x1407D9CFE, kNeymar, kFeintArtist),        P(0x1407D9D64, kNeymar, kFeintArtist),
     P(0x1407DA269, kRonaldinho, kJogaBonito),    P(0x1407DA873, kRonaldinho, kJogaBonito),     P(0x1407DAB3B, kRonaldinho, kJogaBonito),
     P(0x1407DAE34, kRomario, kCutInTouch),       P(0x1407DB424, kRomario, kCutInTouch),        P(0x1407DDF64, kNeymar, kFeintArtist),
-    P(0x1407DDFAC, kRonaldinho, kJogaBonito),    P(0x14080EA4F, kRobertoCarlos, kThunderFreeKick), P(0x14081CEC6, kRobertoCarlos, kThunderFreeKick),
+    P(0x1407DDF77, kMarcelo, kSoleTrap),          P(0x1407DDFAC, kRonaldinho, kJogaBonito),
+    P(0x14080EA4F, kRobertoCarlos, kThunderFreeKick), P(0x14081CEC6, kRobertoCarlos, kThunderFreeKick),
     P(0x140823A60, kCristiano, kStepMaster),     P(0x14082E625, kRonaldinho, kJogaBonito),     P(0x14084D939, kDiegoSouza, kSombreroTouch),
     P(0x1408505B5, kRonaldinho, kJogaBonito),    P(0x14085068E, kCristiano, kStepMaster),      P(0x140850899, kRonaldinho, kJogaBonito),
     P(0x1408508C4, kMarcelo, kSoleTrap),         P(0x1408509CF, kIniesta, kRouletteTouch),     P(0x140850BF7, kRonaldinho, kJogaBonito),
@@ -92,11 +94,14 @@ constexpr Place kPlaces[] = {
 #undef P
 static_assert(std::ranges::is_sorted(kPlaces, {}, &Place::call));
 
-// The place whose call the function just entered returns behind, or nothing. A call of PES's is five bytes.
-const Place* PlaceOfCall(const PesState& s) {
+// The call the function just entered returns behind. A call of PES's is five bytes.
+uint32_t CallOf(const PesState& s) {
   constexpr uint64_t kCallBytes = 5;
-  const uint64_t call = At<uint64_t>(s.gpr[RSP]) - kCallBytes - 0x140000000;
-  const auto* place = std::ranges::lower_bound(kPlaces, call, {}, [](const Place& p) { return uint64_t(p.call); });
+  return At32(At<uint64_t>(s.gpr[RSP]) - kCallBytes);
+}
+
+const Place* PlaceOfCall(uint32_t call) {
+  const auto* place = std::ranges::lower_bound(kPlaces, call, {}, &Place::call);
   return place != std::end(kPlaces) && place->call == call ? place : nullptr;
 }
 
@@ -107,17 +112,25 @@ bool Holds(PesState& s, uint32_t player, Skill skill) {
   return has_it;
 }
 
+// The two calls of 0x140478190 that ask the scorer's number to look up his goal celebration; the number is used for nothing else there.
+constexpr uint32_t kAsksWhoseCelebration[] = {At32(0x14047826F), At32(0x1404782DB)};
+
 // (teams, player on the pitch, flags): his number. 0x1406EA7B0, a man's own number, ends in a jump here, so its callers are seen too.
 void Number(PesState& s) {
-  const Place* place = NoneGiven() ? nullptr : PlaceOfCall(s);
+  const uint32_t call = NoneGiven() ? 0 : CallOf(s);
+  const Place* place = call ? PlaceOfCall(call) : nullptr;
   const uint32_t player = uint32_t(s.gpr[RDX]);
   pes_generated_140A62D90(s);
-  if (place && Holds(s, player, place->skill)) s.gpr[RAX] = place->number;
+  if (place) {
+    if (Holds(s, player, place->skill)) s.gpr[RAX] = place->number;
+  } else if (std::ranges::find(kAsksWhoseCelebration, call) != std::end(kAsksWhoseCelebration)) {
+    if (const uint32_t whose = CelebrationOf(uint32_t(s.gpr[RAX]))) s.gpr[RAX] = whose;
+  }
 }
 
 // (teams, player on the pitch, number): is he that player?
 void IsThatPlayer(PesState& s) {
-  const Place* place = NoneGiven() ? nullptr : PlaceOfCall(s);
+  const Place* place = NoneGiven() ? nullptr : PlaceOfCall(CallOf(s));
   const uint32_t player = uint32_t(s.gpr[RDX]), number = uint32_t(s.gpr[R8]);
   pes_generated_140A641D0(s);
   if (place && place->number == number && !uint8_t(s.gpr[RAX]) && Holds(s, player, place->skill)) s.gpr[RAX] = 1;
@@ -164,6 +177,19 @@ void OwnMotion(PesState& s) {
   pes_generated_1406B3560(s);
 }
 
+// --- The crowd's cue for a star
+
+// (squads, out, man): his identity, written to out, which it returns; the upper half is his number. 0x14048A580 compares it with its stars'.
+void Identity(PesState& s) {
+  constexpr uint32_t kAsksForAStar = At32(0x14048A76C), kOneOfPesStars = 40323;
+  const bool asks = !NoneGiven() && CallOf(s) == kAsksForAStar;
+  pes_generated_140A3B1F0(s);
+  if (!asks) return;
+  constexpr uint64_t kNumber = 4;
+  uint32_t& number = At<uint32_t>(s.gpr[RAX] + kNumber);
+  if (IsStar(number)) number = kOneOfPesStars;
+}
+
 }  // namespace
 
 PES_REPLACE(141FE9B00, MakeRow, {s.gpr[RDX], kRowBytes})
@@ -171,3 +197,4 @@ void pes_fn_140A62D90(PesState& s) { Number(s); }
 void pes_fn_140A641D0(PesState& s) { IsThatPlayer(s); }
 void pes_fn_1406B3920(PesState& s) { HasSpecialMove(s); }
 void pes_fn_1406B3560(PesState& s) { OwnMotion(s); }
+void pes_fn_140A3B1F0(PesState& s) { Identity(s); }

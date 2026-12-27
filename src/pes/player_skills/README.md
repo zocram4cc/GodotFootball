@@ -73,6 +73,8 @@ What a skill does stands where the rule is, if the rule is by hand: All Out in [
 [keeper_rush](../keeper_rush/README.md). The other rules are still PES's own functions. `pes_adapter.cpp` answers them in the two functions that tell a
 man's number (`0x140A62D90`, `0x140A641D0`), by the place that asks, and in the two that read PES's lists of single players.
 
-There is no bit left for a further skill.
+There is no bit left for a further skill. Beside the skills' names a line may hold two things that have no bit:
+`Star` (the crowd greets him as it does PES's stars; never seen, only read) and `Celebration of NUMBER` (the goal celebration of one of the
+35 players PES has one for; another number is reported). Example: `115: Star, Celebration of 7511`.
 
 That PES leaves the bits alone, and how it was proven: [pes-re-special-players](../../../docs/re/pes-re-special-players.md).
