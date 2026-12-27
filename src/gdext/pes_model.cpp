@@ -167,7 +167,7 @@ class StaticBuild {
       mat->set_shader_parameter(ToGd("has_" + role), true);
       if (role == BILL_ROLE && fm.technique == ANALOG_BILL_TECHNIQUE) mat->set_shader_parameter(BASE_ROLE, t->tex);
       if (role == BILL_ROLE) mat->set_shader_parameter("pictures", Array::make(t->tex));  // a hoarding with a picture of its own
-      if (role == BASE_ROLE) mat->set_shader_parameter("alpha_tested", t->hasAlpha);
+      if (role == BASE_ROLE) mat->set_shader_parameter("alpha_tested", t->hasAlpha);  // where the mesh asks for it: ForMesh
       if (t->hasAlpha && shaderPath == CONSTANT_SHADER)  // unlit surfaces blend by alpha
         mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_BLEND_SHADER));
       // Blended, but with a picture nothing shows through: drawn as solid it is the same, and no longer painted over what stands before it and writes
@@ -304,15 +304,30 @@ void LayPaintOnGrass(const std::vector<pes::FmdlMaterial>& of, const std::vector
 
 // What a mesh's own flags change in its material: it gets a copy.
 Ref<ShaderMaterial> ForMesh(const Ref<ShaderMaterial>& mat, const pes::FmdlMaterial& fm, const pes::FmdlMesh& mesh) {
-  if (fm.technique == PITCH_TECHNIQUE && !(mesh.alphaFlags & pes::FmdlMesh::ALPHA_TESTED)) {
-    Ref<ShaderMaterial> whole = mat->duplicate();
-    whole->set_shader_parameter("alpha_tested", false);
-    return whole;
+  if (fm.technique == PITCH_TECHNIQUE) {
+    Ref<ShaderMaterial> own = mat->duplicate();
+    own->set_shader_parameter("alpha_tested", mesh.TestsAlpha());
+    own->set_shader_parameter("fixed_test", mesh.TestsFixedAlpha());
+    return own;
   }
   const bool two_sided = mesh.alphaFlags & pes::FmdlMesh::TWO_SIDED, added = mesh.Adds() && ShaderFor(fm.technique) == GLOW_SHADER;
-  if (!(two_sided || added)) return mat;
+  const bool surface_shader = ShaderFor(fm.technique) == SurfaceShader(fm.technique, false), see_through = mat->get_shader_parameter("alpha_tested");
+  // A lit surface flagged blended (the pipes painted for a tunnel's wall) is laid over what lies behind by its alpha, as a decal is.
+  if (surface_shader && see_through && (mesh.alphaFlags & pes::FmdlMesh::BLENDED)) {
+    Ref<ShaderMaterial> laid = mat->duplicate();
+    laid->set_shader(ResourceLoader::get_singleton()->load(fm.technique.starts_with("fox3DDF_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER));
+    laid->set_shader_parameter("two_sided", two_sided);
+    return laid;
+  }
+  const bool own_test = surface_shader && see_through && (!mesh.TestsAlpha() || mesh.TestsFixedAlpha());
+  if (!(two_sided || added || own_test)) return mat;
   Ref<ShaderMaterial> copy = mat->duplicate();
-  if (fm.technique != TEXANIM_TECHNIQUE && ShaderFor(fm.technique) == SurfaceShader(fm.technique, false)) {
+  if (own_test) {
+    copy->set_shader_parameter("alpha_tested", mesh.TestsAlpha());
+    copy->set_shader_parameter("fixed_test", mesh.TestsFixedAlpha());
+    if (!two_sided) return copy;
+  }
+  if (fm.technique != TEXANIM_TECHNIQUE && surface_shader) {
     const String surface = SurfaceShader(fm.technique, true);
     copy->set_shader(ResourceLoader::get_singleton()->load(mesh.BehindCrowd() && surface == TWO_SIDED_METAL_SHADER ? BEHIND_CROWD_SHADER : surface));
     copy->set_shader_parameter("turns_back_normal", EndsWith(fm.technique, "_NC"));
