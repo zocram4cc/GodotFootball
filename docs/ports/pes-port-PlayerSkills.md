@@ -115,7 +115,8 @@ in the same file, `Star` and `Celebration of NUMBER`. One hook on `0x140A62D90` 
 are Feint Artist, his fall is Show Fall, Marcelo's sharp turn is part of Sole Trap.
 
 **Celebration, seen** (`pes_match_emulate`, 701-702, 6 minutes, temporary prints): scorer 70201, seed 4, given 7511: PES asks, is answered 7511 and stores
-scene 196893; seed 2, given 1631: scene 196934; without a celebration the stored scene is 0. Not seen: the scene on screen, and a comparison with PES's table.
+scene 196893; seed 2, given 1631: scene 196934; without a celebration the stored scene is 0. On film (28-12-26, seed 2 from the game's own start): scorer 70220, given 1631, plays
+another scene at the same goal than without. Not seen: a comparison with PES's picture.
 **Star, never seen:** no run reached `0x14048A76C` (no call in seeds 1 to 4); only read. Marcelo's turn: only read.
 
 Counted in sixteen whole matches of the computer against itself (ten minutes each): how often a card gave the answer where PES asks. PES may have answered the same without it, and
