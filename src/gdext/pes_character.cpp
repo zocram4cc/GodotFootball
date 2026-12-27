@@ -207,6 +207,13 @@ bool SamePoints(const pes::FmdlMesh& a, const pes::FmdlMesh& b) {
   return std::equal(a.pos.begin(), a.pos.end(), b.pos.begin(), b.pos.end(), [](const pes::Vec3& p, const pes::Vec3& q) { return p.x == q.x && p.y == q.y && p.z == q.z; });
 }
 
+// Packs with heads of their own hide PES's eyes and mouth by a face record that puts them metres below the feet. On the head's bone they would swing out
+// of the ground whenever the man bends, and throw their shadows there.
+bool LiesUnderground(const pes::FmdlMesh& mesh) {
+  constexpr float kBelowTheSoles_m = -1.0f;
+  return !mesh.pos.empty() && std::all_of(mesh.pos.begin(), mesh.pos.end(), [](const pes::Vec3& p) { return p.y < kBelowTheSoles_m; });
+}
+
 // Packs lay a copy over a part, in a technique that PES draws a hair further away: behind the part, so it is seen only where there is no such part.
 bool IsHiddenCopy(const pes::Fmdl& model, size_t copy) {
   for (const auto& part : model.meshes) {
@@ -755,6 +762,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     std::string reason;
     const bool kitSlot = mode_ == Mode::FaceOnly && pes::IsKitSlotTexture(baseStem);
     if (fm && fm->technique == COPY_TECHNIQUE && IsHiddenCopy(*model, mi)) reason = "copy behind its part";
+    else if (LiesUnderground(mesh)) reason = "put underground to hide it";
     else if (editFace_ && fm && fm->technique == EYE_SHADE_TECHNIQUE && pes::IsPlaceholderTexture(baseStem))
       reason = "lids' shade without PES's picture";  // OPEN: which EyeOcclusion0N the engine binds
     else if (mode_ == Mode::FaceOnly && pes::IsEffectTexture(baseStem)) reason = "effect texture";

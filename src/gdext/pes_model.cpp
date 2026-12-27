@@ -541,7 +541,7 @@ Node3D* PesModelBuilder::build_moved(const Ref<PesLibrary>& library, const Strin
   Skeleton3D* skeleton = memnew(Skeleton3D);
   skeleton->set_name("Pose");
   for (int64_t i = 0; i < bones.size(); ++i) skeleton->add_bone("b" + String::num_int64(i));
-  const Ref<Skin> skin = SkinOntoClips(*names, skl);
+  const Ref<Skin> skin = SkinOntoPose(*names, skl);
   const TypedArray<Node> meshes = models->find_children("*", "MeshInstance3D", true, false);
   for (int64_t i = 0; i < meshes.size(); ++i) {
     MeshInstance3D* mesh = Object::cast_to<MeshInstance3D>(meshes[i]);

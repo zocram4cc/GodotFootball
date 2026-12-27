@@ -55,11 +55,29 @@ std::vector<Quaternion> Alignment(const std::vector<pes::AskBone>& names, const 
   return turn;
 }
 
-}  // namespace
-
-Ref<Skin> SkinOntoClips(const std::vector<pes::AskBone>& names, const std::vector<pes::SklBone>& skl) {
+std::vector<Vector3> RestPlaces(const std::vector<pes::AskBone>& names) {
   std::vector<Vector3> rest;
   for (const pes::AskBone& b : names) rest.push_back(ToGodot(b.local) + (b.parent >= 0 ? rest[size_t(b.parent)] : Vector3()));
+  return rest;
+}
+
+}  // namespace
+
+Ref<Skin> SkinOntoPose(const std::vector<pes::AskBone>& names, const std::vector<pes::SklBone>& skl) {
+  const std::vector<Vector3> rest = RestPlaces(names);
+  Ref<Skin> skin;
+  skin.instantiate();
+  for (size_t i = 0; i < names.size(); ++i) {
+    Transform3D bind(Basis(), rest[i]);  // of a bone the model does not have
+    for (const pes::SklBone& b : skl)
+      if (const auto& m = b.matrix; b.name == names[i].name) bind = Transform3D(Basis(m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]), ToGodot(b.Position()));
+    skin->add_bind(int(i), bind.affine_inverse());
+  }
+  return skin;
+}
+
+Ref<Skin> SkinOntoClips(const std::vector<pes::AskBone>& names, const std::vector<pes::SklBone>& skl) {
+  const std::vector<Vector3> rest = RestPlaces(names);
   const std::vector<Quaternion> align = Alignment(names, rest, skl);
   Ref<Skin> skin;
   skin.instantiate();
