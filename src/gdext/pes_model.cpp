@@ -478,7 +478,8 @@ void PlayFilm(const Ref<PesLibrary>& library, const pes::PlacedModel& model, int
   PesBoardFilm* film = nullptr;
   const TypedArray<Node> meshes = placed->find_children("*", "MeshInstance3D", true, false);
   for (int i = 0; i < meshes.size(); ++i) {
-    const Ref<ShaderMaterial> mat = Object::cast_to<MeshInstance3D>(meshes[i])->get_mesh()->surface_get_material(0);
+    MeshInstance3D* mesh = Object::cast_to<MeshInstance3D>(meshes[i]);
+    const Ref<ShaderMaterial> mat = mesh->get_mesh()->surface_get_material(0);
     if (mat.is_null() || mat->get_shader()->get_path() != FILM_SHADER) continue;
     if (!film) {
       const std::string set = model.fpk.substr(model.fpk.find_last_of('/') + 1);
@@ -488,7 +489,7 @@ void PlayFilm(const Ref<PesLibrary>& library, const pes::PlacedModel& model, int
       if (film->open(library, ToGd(path)) != OK) return memdelete(film);
       placed->add_child(film);
     }
-    film->show_on(mat);
+    film->show_on(mesh);
   }
 }
 

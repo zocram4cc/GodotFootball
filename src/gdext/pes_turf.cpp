@@ -1,6 +1,7 @@
 #include "gdext/pes_turf.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
@@ -11,7 +12,9 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/plane.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
+#include <map>
 #include <random>
+#include <set>
 
 #include "gdext/pes_texture.hpp"
 #include "pes/fmdl.hpp"
@@ -102,11 +105,23 @@ Error PesTurf::build(const Ref<PesLibrary>& library, Node* stadium) {
   PackedVector3Array pos;
   PackedVector2Array uv;
   PackedInt32Array idx;
+  // The shader draws both sides of a blade, and the model has each blade once for either side: one is enough. Corners alike become one.
+  std::map<std::array<float, 5>, int> corner_of;
+  std::set<std::array<int, 3>> blades;
   for (const auto& m : tile->meshes) {
-    const int first = pos.size();
-    for (const auto& p : m.pos) pos.push_back(Vector3(p.x, p.y, p.z));
-    for (const auto& t : m.uv0) uv.push_back(Vector2(t.x, t.y));
-    for (const uint32_t i : m.indices) idx.push_back(first + int(i));
+    const auto corner = [&](uint32_t i) {
+      const pes::Vec3& p = m.pos[i];
+      const pes::Vec2& t = m.uv0[i];
+      const auto [at, is_new] = corner_of.try_emplace({p.x, p.y, p.z, t.x, t.y}, int(pos.size()));
+      if (is_new) pos.push_back(Vector3(p.x, p.y, p.z)), uv.push_back(Vector2(t.x, t.y));
+      return at->second;
+    };
+    for (size_t i = 0; i + 2 < m.indices.size(); i += 3) {
+      const std::array<int, 3> at = {corner(m.indices[i]), corner(m.indices[i + 1]), corner(m.indices[i + 2])};
+      std::array<int, 3> blade = at;
+      std::ranges::sort(blade);
+      if (blades.insert(blade).second) for (const int c : at) idx.push_back(c);
+    }
   }
   Array arrays;
   arrays.resize(Mesh::ARRAY_MAX);

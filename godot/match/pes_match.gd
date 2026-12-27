@@ -92,7 +92,7 @@ var _kept: TextureRect  # the picture PES keeps on the screen while it changes t
 var _kept_copy := Texture2DRD.new()
 var _kept_size := Vector3.ZERO
 var _kept_amount := 0.0
-var _stands := {}  # node of a stand, a block of the crowd or a hoarding -> its meshes, each with how it throws shadows
+var _stands := {}  # node of a stand, a block of the crowd or a hoarding -> its meshes, each with how it throws shadows; none when none does
 var _stands_shown := PackedInt32Array()
 var _wipe: TextureRect
 var _wipe_film: PesMovie
@@ -627,6 +627,9 @@ func _show_stands() -> void:
 	_stands_shown = now
 	for stand: Node3D in _stands:
 		var shown: bool = pes_match.stand_shown(stand.get_meta("pes_stand"))
+		if _stands[stand].is_empty():
+			stand.visible = shown
+			continue
 		for mesh: GeometryInstance3D in _stands[stand]:
 			var casts: GeometryInstance3D.ShadowCastingSetting = _stands[stand][mesh]
 			var for_shadow: bool = casts != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and pes_match.hidden_stands_cast()
@@ -644,7 +647,8 @@ func _find_stands() -> void:
 			var meshes := {}
 			for mesh: GeometryInstance3D in stand.find_children("*", "GeometryInstance3D", true, false) + ([stand] if stand is GeometryInstance3D else []):
 				meshes[mesh] = mesh.cast_shadow
-			_stands[stand] = meshes
+			var casts := func(kind: GeometryInstance3D.ShadowCastingSetting) -> bool: return kind != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_stands[stand] = meshes if meshes.values().any(casts) else {}
 
 # Card, note, pen and whistle, when PES has the referee hold them.
 func _show_referee_props() -> void:
@@ -730,6 +734,8 @@ func _show_kept_picture(amount: float, alpha: float) -> void:
 	if _wipe.visible:
 		var film_s := now_s - _wipe_start_s
 		_wipe.visible = film_s >= 0.0 and _wipe_film.show(int(film_s * WIPE_FILM_FPS))
+		if not _wipe.visible:
+			_wipe_film.rewind()  # so that the next wipe finds its first pictures decoded
 		if film_s >= 0.0:
 			amount = clampf(1.0 - (film_s - WIPE_COVERS_FROM / WIPE_FILM_FPS) / WIPE_GOES_S, 0.0, 1.0)
 	_kept.visible = amount > 0.0
