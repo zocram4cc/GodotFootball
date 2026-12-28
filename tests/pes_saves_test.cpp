@@ -1,0 +1,478 @@
+// Teams of PES 17 to 21: the team file (docs/team-files.md) and the EDIT saves (src/pes/saves/).
+// Real data is given at run time only: PES_EDIT_SAVES (EDIT00000000 paths, ':' between them) and PES_4CC_SAMPLES (the
+// tests/fixtures folder of 4cc-studio's pes_savefile, whose pesNN_parity.4ccs are 4ccEditor's own export of a team of the same save).
+
+#include <gtest/gtest.h>
+#include <zlib.h>
+
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include "pes/editsave.hpp"
+#include "pes/saves/save_data.hpp"
+
+namespace {
+
+using namespace pes::saves;
+
+std::vector<uint8_t> Bytes(const std::string& path) {
+  std::ifstream in(path, std::ios::binary);
+  EXPECT_TRUE(in) << "cannot open " << path;
+  return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), {});
+}
+
+void ExpectSame(const Team& got, const Team& want) {
+  EXPECT_EQ(got.pes, want.pes);
+  EXPECT_EQ(got.number, want.number);
+  EXPECT_EQ(got.name, want.name);
+  EXPECT_EQ(got.short_name, want.short_name);
+  ASSERT_EQ(got.players.size(), want.players.size());
+  for (size_t i = 0; i < want.players.size(); ++i) EXPECT_TRUE(got.players[i] == want.players[i]) << "player " << i + 1 << " " << want.players[i].name;
+  for (size_t p = 0; p < 3; ++p) EXPECT_TRUE(got.tactics.presets[p] == want.tactics.presets[p]) << "preset " << p + 1;
+  EXPECT_TRUE(got.tactics == want.tactics) << "takers or automatic settings";
+}
+
+void ExpectRoundTrip(const Team& team) {
+  SCOPED_TRACE("team " + std::to_string(team.number) + " " + team.name);
+  const std::string text = WriteTeamFile(team);
+  std::string error;
+  const std::optional<Team> back = ReadTeamFile(text, &error);
+  ASSERT_TRUE(back) << error << "\n" << text;
+  ExpectSame(*back, team);
+}
+
+// Every shape a value can take: names a text format trips on, two men with one number, values without names, abilities a version
+// lacks, a man with his own row of numbers, formations and presets that repeat and that do not.
+Team AwkwardTeam() {
+  Team team;
+  team.pes = 17;
+  team.number = 711;
+  team.name = " /a #1/ \"b\" ";
+  team.short_name = "3\n";
+  const std::string names[] = {"\x11" "cffb50effLORD",  "#REKT", "\"THAT\"", "I M A G I N E ", "two  spaces", "back\\slash", "",
+                               "\xE6\x9A\x81 Records", "bad \xC3 byte", "@3", "a, b | c", "Twelve"};
+  for (size_t i = 0; i < std::size(names); ++i) {
+    Player p;
+    p.id = uint32_t(71101 + i);
+    p.shirt = uint16_t(i < 2 ? 7 : i + 1);  // the first two wear the same number
+    p.name = names[i];
+    p.shirt_name = names[std::size(names) - 1 - i];
+    p.position = i == 0 ? 0 : uint16_t(1 + i % 12);
+    p.ratings[p.position] = 2;
+    p.age = 20;
+    p.height_cm = 180;
+    p.weight_kg = 75;
+    for (size_t a = 0; a < kAbilityCount; ++a)
+      if (a != kTightPossession && a != kAggression) p.abilities[a] = 77;
+    team.players.push_back(p);
+  }
+  Player& odd = team.players[1];
+  for (size_t a = 0; a < kAbilityCount; ++a)
+    if (odd.abilities[a]) odd.abilities[a] = uint8_t(40 + a);  // a row of numbers
+  odd.position = kUnknown + 14;
+  odd.ratings = {};
+  odd.ratings[3] = 1;
+  odd.ratings[5] = 3;
+  odd.style = kUnknown + 3;  // a number that PES21 has a name for, but this version does not
+  odd.left_footed = true;
+  odd.weak_foot_usage = 4;
+  odd.form = 8;
+  odd.injury_resistance = 3;
+  Player& but = team.players[2];
+  but.abilities[kSpeed] = 99;
+  but.abilities[kTightPossession] = 80;  // PES 17 has none: it must be said
+  but.abilities[kFinishing].reset();
+  but.skills = uint64_t{1} << 0 | uint64_t{1} << 4 | uint64_t{1} << 40;
+  but.com_styles = 0x41;
+  but.style = 21;
+  but.ratings[but.position] = 0;  // not even at his own position
+  but.look = Look{7, 16383, 11, 3, 1, 2, true};
+
+  Tactics& t = team.tactics;
+  Preset& first = t.presets[0];
+  first.switches = {1, 0, 1, 0, 1, 0, 2};
+  first.support_range = 1;
+  first.defensive_line = 10;
+  first.numbers_in_attack = 3;
+  first.numbers_in_defence = 0;
+  first.fluid = true;
+  for (size_t i = 0; i < 11; ++i) first.formations[0][i] = {uint16_t(i % 13), uint8_t(10 * i), uint8_t(4 * i)};
+  first.formations[1] = first.formations[0];
+  first.formations[2] = first.formations[0];
+  first.formations[2][10] = {kUnknown + 200, 104, 52};
+  first.attack = {Instruction{15, 11}, Instruction{8, kNobody}};
+  first.defence = {Instruction{14, 9}, Instruction{kUnknown + 13, 200}};
+  first.man_marking[4] = 10;
+  t.presets[1] = first;
+  t.presets[2].formations[0] = first.formations[0];
+  t.presets[2].formations[1] = first.formations[2];
+  t.presets[2].formations[2] = first.formations[2];
+  t.presets[2].attack = {Instruction{1, kNobody}, Instruction{10, 0}};
+  t.captain = 0;
+  t.free_kick_long = 1;
+  t.free_kick_short = 11;
+  t.penalty = 5;
+  t.join_attack = {2, 3, kNobody};
+  t.auto_substitutions = 3;
+  t.auto_offside_trap = true;
+  t.auto_attack_level = true;
+  t.auto_lineup = 2;
+  return team;
+}
+
+TEST(TeamFile, KeepsEveryValue) { ExpectRoundTrip(AwkwardTeam()); }
+
+TEST(TeamFile, KeepsAPes21TeamAndASwitchOnlyLaterVersionsHave) {
+  Team team = AwkwardTeam();
+  team.pes = 21;
+  team.tactics.switch_presets = true;
+  ExpectRoundTrip(team);
+}
+
+TEST(TeamFile, KeepsATeamWithNoSquad) {
+  Team team;
+  team.number = 100;
+  team.name = "EMPTY";
+  ExpectRoundTrip(team);
+}
+
+// A file as a person writes it, with the shorthands.
+const char* const kByHand = R"(# a comment
+team 900 "Test" short "TST" pes 2017
+players
+  1 90001 "One"    "ONE"    GK 25 190 80 right 2 2 4 1 all 70
+  2 90002 "Two"    "TWO"    CB 20 180 75 left  1 1 4 1 all 77 but spd 80, fin 99
+  3 90003 "Three"  "THREE"  CB 20 180 75 right 1 1 4 1 all 77
+  4 90004 "Four"   "FOUR"   RB 20 180 75 right 1 1 4 1 all 77
+  5 90005 "Five"   "FIVE"   LB 20 180 75 right 1 1 4 1 all 77
+  6 90006 "Six"    "SIX"    DMF 20 180 75 right 1 1 4 1 all 77
+  7 90007 "Seven"  "SEVEN"  CMF 20 180 75 right 1 1 4 1 all 77
+  8 90008 "Eight"  "EIGHT"  AMF 20 180 75 right 1 1 4 1 all 77
+  9 90009 "Nine"   "NINE"   SS 20 180 75 right 1 1 4 1 all 77
+ 10 90010 "Ten"    "TEN"    SS 20 180 75 right 1 1 4 1 all 77
+ 11 90011 "Eleven" "ELEVEN" CF 20 180 75 right 1 1 4 1 all 77
+skills
+  2 "Two"  Build Up | heading, long throw | com Trickster | also LB B
+preset 1
+  attacking style Possession Game
+  build up short-pass
+  attacking area Centre
+  positioning flexible
+  defensive style All-out Defence
+  containment area Wide
+  pressuring Conservative
+  support range 3
+  defensive line 7
+  compactness 8
+  numbers in attack many
+  numbers in defence few
+  fluid formation on
+  attack 1 Counter Target 11
+  attack 2 off
+  defence 1 Tight Marking 4
+  defence 2 Gegenpress
+  formation kick-off in possession = kick-off
+    1 GK 52 3   GK 52 3
+    2 CB 63 10  CB 64 11
+    3 CB 41 10  CB 41 10
+    4 RB 89 12  RB 89 12
+    5 LB 15 12  LB 15 12
+    6 DMF 54 18 DMF 54 18
+    7 CMF 37 26 CMF 37 26
+    8 AMF 67 30 AMF 67 30
+    9 SS 23 39  SS 23 39
+    10 SS 81 39 SS 81 39
+    11 CF 52 43 CF 52 45
+preset 2 = preset 1
+preset 3 = preset 1
+set pieces long free kick 11, short free kick 10, 2nd taker 9, left corner 8, right corner 7
+  penalty 11, captain 4, join attack 2 3 -
+auto substitutions off, offside trap on, change preset tactics off, change attack/defence level off, lineup select 2
+)";
+
+TEST(TeamFile, ReadsWhatAPersonWrites) {
+  std::string error;
+  const std::optional<Team> team = ReadTeamFile(kByHand, &error);
+  ASSERT_TRUE(team) << error;
+  const Player& two = team->players.at(1);
+  EXPECT_EQ(two.abilities[kSpeed], 80);
+  EXPECT_EQ(two.abilities[kFinishing], 99);
+  EXPECT_EQ(two.abilities[kOffensiveAwareness], 77);
+  EXPECT_FALSE(two.abilities[kTightPossession]) << "PES 17 has no tight possession";
+  EXPECT_EQ(two.skills, uint64_t{1} << 6 | uint64_t{1} << 19);
+  EXPECT_EQ(two.style, 18);
+  EXPECT_EQ(two.com_styles, 1);
+  EXPECT_EQ(two.ratings[1], 2) << "at his own position";
+  EXPECT_EQ(two.ratings[2], 1);
+  const Preset& preset = team->tactics.presets[0];
+  EXPECT_EQ(preset.switches, (std::array<uint8_t, 7>{1, 1, 1, 1, 1, 1, 1}));
+  EXPECT_EQ(preset.defensive_line, 7);
+  EXPECT_EQ(preset.numbers_in_attack, 3);
+  EXPECT_EQ(preset.numbers_in_defence, 1);
+  EXPECT_EQ(preset.formations[1][10].y, 45);
+  EXPECT_EQ(preset.formations[1][1].x, 64);
+  EXPECT_TRUE(preset.formations[2] == preset.formations[0]);
+  EXPECT_TRUE(preset.attack[0] == (Instruction{15, 10}));
+  EXPECT_TRUE(preset.defence[0] == (Instruction{14, 4}));
+  EXPECT_TRUE(team->tactics.presets[2] == preset);
+  EXPECT_EQ(team->tactics.captain, 3);
+  EXPECT_EQ(team->tactics.join_attack, (std::array<uint8_t, 3>{1, 2, kNobody}));
+  EXPECT_FALSE(team->tactics.switch_presets);
+}
+
+TEST(TeamFile, SaysWhatIsWrongAndWhere) {
+  struct Mistake {
+    const char* from;
+    const char* to;
+    const char* said;
+    const char* at;  // the text of the line the message names
+  };
+  const Mistake mistakes[] = {
+      {"Possession Game", "Posession Game", "unknown attacking style 'posession game'", "attacking style"},
+      {"support range 3", "support range 11", "support range must be 1 to 10", "support range"},
+      {"    11 CF 52 43 CF 52 45\n", "", "has 10 formation lines", "preset 1"},
+      {"  1 90001 \"One\"    \"ONE\"    GK 25 190 80 right 2 2 4 1 all 70\n", "", "the squad has 10 players", "players"},
+      {"long throw", "long thrown", "unknown skill 'long thrown'", "2 \"Two\"  Build"},
+      {"captain 4", "captain 44", "no player wears number 44", "penalty 11"},
+      {"all 77 but spd 80", "all 177 but spd 80", "all must be 40 to 99", "  2 90002"},
+      {"pes 2017", "pes 2016", "pes must be 2017 to 2021", "team 900"},
+      {"  build up short-pass\n", "", "preset 1 has no 'build up'", "preset 1"},
+  };
+  for (const Mistake& m : mistakes) {
+    SCOPED_TRACE(m.said);
+    std::string text = kByHand;
+    const size_t at = text.find(m.from);
+    ASSERT_NE(at, std::string::npos);
+    text.replace(at, std::strlen(m.from), m.to);
+    const size_t named = text.find(m.at);
+    ASSERT_NE(named, std::string::npos);
+    const auto line = 1 + std::count(text.begin(), text.begin() + std::ptrdiff_t(named), '\n');
+    std::string error;
+    EXPECT_FALSE(ReadTeamFile(text, &error));
+    EXPECT_NE(error.find(m.said), std::string::npos) << error;
+    EXPECT_EQ(error.rfind("line " + std::to_string(line) + ":", 0), 0u) << error;
+  }
+}
+
+// An EDIT save of `title` with the given data block and empty other blocks, encrypted as PES writes it.
+std::vector<uint8_t> Container(const std::u16string& title, size_t header_bytes, const std::vector<uint8_t>& data) {
+  constexpr size_t kHeader = 0x140, kSalt = 0x40;
+  std::vector<uint8_t> name;
+  for (char16_t c : title) name.push_back(uint8_t(c)), name.push_back(uint8_t(c >> 8));
+  const std::array<uint8_t, 64> digest = pes::Sha512(name);
+  std::vector<uint8_t> head(kHeader, 0);
+  for (size_t i = 0; i < kSalt; ++i) head[0x100 + i] = uint8_t(3 * i + 1);
+  std::array<uint8_t, 64> key = digest, root{};
+  for (size_t i = 0; i < kSalt; ++i) key[i] ^= head[0x100 + i];
+  for (size_t i = 0; i < kHeader; ++i) root[i % 64] ^= head[i];
+  std::vector<uint8_t> file = pes::CryptStream(key, head);
+  std::copy(head.begin() + 0x100, head.end(), file.begin() + 0x100);
+  const auto add = [&](uint64_t n, const std::vector<uint8_t>& plain) {
+    std::array<uint8_t, 64> k = root;
+    for (size_t i = 0; i < 64; ++i) k[i] ^= uint8_t(n >> (8 * (i % 8)));
+    const std::vector<uint8_t> enc = pes::CryptStream(k, plain);
+    file.insert(file.end(), enc.begin(), enc.end());
+  };
+  std::vector<uint8_t> fileHeader(header_bytes, 0);
+  std::copy(digest.begin(), digest.end(), fileHeader.begin());
+  const uint32_t size = uint32_t(data.size());
+  std::memcpy(&fileHeader[0x40], &size, 4);
+  add(header_bytes, fileHeader);
+  add(2, data);
+  return file;
+}
+
+TEST(EditContainer, OpensEveryVersionsHeaderAndSaysWhenItIsCutOrSomethingElse) {
+  const std::vector<uint8_t> data = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+  const struct {
+    const char16_t* title;
+    size_t header_bytes;
+    int version;
+  } titles[] = {{u"Pro Evolution Soccer 2017", 0xB0, 17}, {u"PRO EVOLUTION SOCCER 2018", 0xD0, 18},
+                {u"PRO EVOLUTION SOCCER 2019", 0xD0, 19}, {u"eFootball PES 2020", 0xD0, 20},
+                {u"eFootball PES 2021 SEASON UPDATE", 0xD0, 21}};
+  for (const auto& t : titles) {
+    SCOPED_TRACE(t.version);
+    std::vector<uint8_t> file = Container(t.title, t.header_bytes, data);
+    std::string error;
+    const auto opened = pes::DecryptEditContainer(file, &error);
+    ASSERT_TRUE(opened) << error;
+    EXPECT_EQ(opened->version, t.version);
+    EXPECT_EQ(opened->blocks[2], data);
+    file.resize(file.size() - 1);
+    EXPECT_FALSE(pes::DecryptEditContainer(file, &error));
+    EXPECT_NE(error.find("cut short"), std::string::npos) << error;
+  }
+  std::string error;
+  EXPECT_FALSE(OpenSave(Container(u"Pro Evolution Soccer 2016", 0xB0, data), &error));
+  EXPECT_NE(error.find("not an EDIT save"), std::string::npos) << error;
+  EXPECT_FALSE(OpenSave(std::vector<uint8_t>(16, 7), &error));
+  EXPECT_NE(error.find("not an EDIT save"), std::string::npos) << error;
+  // A save of the right shape whose data holds no tables.
+  EXPECT_FALSE(OpenSave(Container(u"eFootball PES 2020", 0xD0, data), &error));
+  EXPECT_NE(error.find("tables"), std::string::npos) << error;
+}
+
+TEST(SaveInstall, EveryTeamOfEveryRealSaveSurvivesTheTeamFile) {
+  const char* paths = std::getenv("PES_EDIT_SAVES");
+  if (!paths) GTEST_SKIP() << "PES_EDIT_SAVES unset";
+  std::istringstream list(paths);
+  for (std::string path; std::getline(list, path, ':');) {
+    SCOPED_TRACE(path);
+    std::string error;
+    const std::optional<Save> save = OpenSave(Bytes(path), &error);
+    ASSERT_TRUE(save) << error;
+    ASSERT_FALSE(save->teams.empty());
+    for (const Team& team : save->teams) {
+      ExpectRoundTrip(team);
+      if (HasFatalFailure()) return;
+    }
+    std::printf("PES %d: %zu teams\n", 2000 + save->version, save->teams.size());
+  }
+}
+
+std::vector<uint8_t> Inflate(const std::vector<uint8_t>& packed) {
+  z_stream stream{};
+  EXPECT_EQ(inflateInit(&stream), Z_OK);
+  stream.next_in = const_cast<Bytef*>(packed.data());
+  stream.avail_in = uInt(packed.size());
+  std::vector<uint8_t> out;
+  std::array<uint8_t, 1 << 16> chunk;
+  int state = Z_OK;
+  while (state == Z_OK) {
+    stream.next_out = chunk.data();
+    stream.avail_out = uInt(chunk.size());
+    state = inflate(&stream, Z_NO_FLUSH);
+    out.insert(out.end(), chunk.begin(), chunk.end() - stream.avail_out);
+  }
+  EXPECT_EQ(state, Z_STREAM_END);
+  inflateEnd(&stream);
+  return out;
+}
+
+std::string FromUtf16(const uint8_t* at, size_t bytes) {
+  std::string out;
+  for (size_t i = 0; i + 1 < bytes; i += 2) {
+    uint32_t c = uint32_t(at[i]) | uint32_t(at[i + 1]) << 8;
+    if (!c) break;
+    if (c >= 0xD800 && c < 0xDC00 && i + 3 < bytes) {
+      i += 2;
+      c = 0x10000 + ((c - 0xD800) << 10) + ((uint32_t(at[i]) | uint32_t(at[i + 1]) << 8) - 0xDC00);
+    }
+    if (c < 0x80) out += char(c);
+    else if (c < 0x800) out += {char(0xC0 | c >> 6), char(0x80 | (c & 63))};
+    else if (c < 0x10000) out += {char(0xE0 | c >> 12), char(0x80 | (c >> 6 & 63)), char(0x80 | (c & 63))};
+    else out += {char(0xF0 | c >> 18), char(0x80 | (c >> 12 & 63)), char(0x80 | (c >> 6 & 63)), char(0x80 | (c & 63))};
+  }
+  return out;
+}
+
+// A .4ccs is a second reader's answer: 4ccEditor's own struct per player, 356 bytes, after a five-byte tag, then forty u16 numbers.
+TEST(SaveSamples, ReadAs4ccEditorReadsThem) {
+  const char* folder = std::getenv("PES_4CC_SAMPLES");
+  if (!folder) GTEST_SKIP() << "PES_4CC_SAMPLES unset";
+  constexpr size_t kTag = 5, kRecord = 356, kNumbers = 80;
+  // Where the struct keeps the abilities, in Ability's order.
+  constexpr size_t kAbilityAt[kAbilityCount] = {8,  34, 11, 61, 14, 15, 13, 16, 58, 19, 68, 28, 27,
+                                                37, 26, 25, 67, 9,  35, 62, 10, 20, 21, 22, 40};
+  constexpr size_t kRatingIndex[13] = {12, 9, 10, 11, 5, 6, 7, 8, 4, 2, 3, 1, 0};  // of a position, in its array of thirteen
+  // 4ccEditor's skill order in PES21's numbers, and its playing styles of PES 17-18 and 19 in PES21's.
+  constexpr int kSkill[41] = {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+                              21, 22, 23, 24, 25, 26, 27, 37, 38, 32, 31, 33, 34, 28, 35, 29, 30, 36, 39, 40};
+  constexpr int kStyle18[18] = {0, 1, 2, 3, 6, 9, 10, 11, 14, 12, 19, 15, 17, 4, 5, 18, 20, 21};
+  constexpr int kStyle19[22] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 18, 15, 16, 17, 19, 20, 21};
+  for (int version = 17; version <= 21; ++version) {
+    SCOPED_TRACE(version);
+    const std::string base = std::string(folder) + "/pes" + std::to_string(version);
+    const std::vector<uint8_t> data = Inflate(Bytes(base + "_payload.bin.zz")), ccs = Bytes(base + "_parity.4ccs");
+    std::string error;
+    const auto teams = TeamsFromData(version, data, &error);
+    ASSERT_TRUE(teams) << error;
+    for (const Team& team : *teams) {
+      ExpectRoundTrip(team);
+      if (HasFatalFailure()) return;
+    }
+    std::printf("PES %d sample: %zu teams\n", 2000 + version, teams->size());
+
+    ASSERT_GT(ccs.size(), kTag + kNumbers);
+    const size_t count = (ccs.size() - kTag - kNumbers) / kRecord;
+    ASSERT_GE(count, 11u);
+    size_t compared = 0;
+    for (size_t r = 0; r < count; ++r) {
+      const uint8_t* rec = &ccs[kTag + kRecord * r];
+      const std::string name = FromUtf16(rec + 124, 122);
+      const std::string shirt_name(reinterpret_cast<const char*>(rec + 246), strnlen(reinterpret_cast<const char*>(rec + 246), 21));
+      const Player* mine = nullptr;
+      for (const Team& team : *teams)
+        for (const Player& p : team.players)
+          if (!mine && p.name == name && p.shirt_name == shirt_name) mine = &p;
+      ASSERT_TRUE(mine) << name;
+      SCOPED_TRACE(name);
+      ++compared;
+      for (size_t a = 0; a < kAbilityCount; ++a) {
+        if (mine->abilities[a]) EXPECT_EQ(*mine->abilities[a], rec[kAbilityAt[a]]) << "ability " << a;
+      }
+      EXPECT_EQ(mine->age, rec[31]);
+      EXPECT_EQ(mine->height_cm, rec[4]);
+      EXPECT_EQ(mine->weight_kg, rec[5]);
+      EXPECT_EQ(mine->left_footed, rec[73] != 0);
+      EXPECT_EQ(mine->weak_foot_usage, rec[41] + 1);
+      EXPECT_EQ(mine->weak_foot_accuracy, rec[36] + 1);
+      EXPECT_EQ(mine->form, rec[17] + 1);
+      EXPECT_EQ(mine->injury_resistance, rec[23] + 1);
+      EXPECT_EQ(mine->position, rec[32]);
+      const int style = rec[33];
+      EXPECT_EQ(mine->style, version <= 18 ? kStyle18[style] : version == 19 ? kStyle19[style] : style);
+      for (size_t p = 0; p < 13; ++p) EXPECT_EQ(mine->ratings[p], rec[42 + kRatingIndex[p]]) << "position " << p;
+      for (int k = 0; k < 7; ++k) EXPECT_EQ((mine->com_styles >> k & 1) != 0, rec[75 + k] != 0) << "com style " << k;
+      for (int k = 0; k < 41; ++k) EXPECT_EQ((mine->skills >> kSkill[k] & 1) != 0, rec[82 + k] != 0) << "skill " << k;
+      ASSERT_TRUE(mine->look);
+      uint32_t boots = 0, gloves = 0;
+      std::memcpy(&boots, rec + 272, 4);
+      std::memcpy(&gloves, rec + 276, 4);
+      EXPECT_EQ(mine->look->boots, boots);
+      EXPECT_EQ(mine->look->gloves, gloves);
+      EXPECT_EQ(mine->look->sleeves, rec[345]);
+      EXPECT_EQ(mine->look->inners, rec[346]);
+      EXPECT_EQ(mine->look->socks, rec[347]);
+      EXPECT_EQ(mine->look->untucked, rec[349] != 0);
+      EXPECT_EQ(mine->look->skin, rec[353]);
+    }
+    EXPECT_EQ(compared, count);
+  }
+}
+
+// PES21's own reader of a player's fields (editsave.hpp, checked against the exe) reads the entry we make.
+TEST(Pes21, APlayersEntryReadsBackThroughThePes21Reader) {
+  const Team team = AwkwardTeam();
+  Player p = team.players[2];
+  p.skills = uint64_t{1} << 0 | uint64_t{1} << 37;
+  p.style = 14;
+  const std::array<uint8_t, 0x138> entry = Pes21PlayerEntry(p);
+  pes::EditPlayerRecord record;
+  std::copy(entry.begin(), entry.end(), record.begin());
+  const pes::EditRow row = pes::DecodeEditRow(record);
+  EXPECT_EQ(row.byte[pes::kRowPosition], p.position);
+  EXPECT_EQ(row.byte[pes::kRowSpeed], 99);
+  EXPECT_EQ(row.byte[pes::kRowHeightCm], 180);
+  EXPECT_EQ(row.skills, p.skills);
+  EXPECT_FALSE(row.set[0x1A]) << "an ability the man lacks is left to PES";
+  pes::AppearanceRecord appearance;
+  std::copy(entry.begin() + 0xF0, entry.end(), appearance.begin());
+  const pes::PlayerLook look = pes::DecodeLook(appearance);
+  EXPECT_EQ(look.bootsId, 16383);
+  EXPECT_EQ(look.gloveId, 11);
+  EXPECT_EQ(look.skin, 7);
+  EXPECT_EQ(look.socks, 2);
+  EXPECT_TRUE(look.shirtTailOut);
+}
+
+}  // namespace
