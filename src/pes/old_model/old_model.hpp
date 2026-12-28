@@ -6,17 +6,22 @@
 #include <string>
 
 #include "pes/fmdl.hpp"
+#include "pes/skl.hpp"
 
 namespace pes {
 
 // A .model of PES 14 to 17 (WESYS-packed or plain) with its .mtl, as the engine's own model: bones,
 // meshes and materials in Fmdl's terms and space, so the builder takes it like an .fmdl.
+// - pes21Pose: the bones of the install's body.skl, hand_l.skl and hand_r.skl (common_package.fpk), in
+//   any order. A .model carries its own rest pose; where a bone of it rests elsewhere than in
+//   pes21Pose, the vertices are moved with it. A bone pes21Pose lacks keeps the model's own pose.
 // - Bones carry PES21's names; an older bone with none keeps its own.
 // - A material's technique is the PES21 technique its .mtl shader was mapped to, its shader is the
 //   .mtl's shader name, and its textures have PES21's role names (Base_Tex_SRGB, NormalMap_Tex_NRM,
 //   SpecularMap_Tex_LIN, ...; a sampler without one keeps its .mtl name).
 // - A texture is as the .mtl writes it ("./x.dds", "model/character/..."): `directory` up to and with
 //   the last slash, `filename` after it. The caller resolves it.
-std::optional<Fmdl> ParseOldModel(std::span<const uint8_t> model, std::span<const uint8_t> mtl, std::string* error);
+std::optional<Fmdl> ParseOldModel(std::span<const uint8_t> model, std::span<const uint8_t> mtl,
+                                  std::span<const SklBone> pes21Pose, std::string* error);
 
 }  // namespace pes
