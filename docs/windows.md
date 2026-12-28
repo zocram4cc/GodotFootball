@@ -1,7 +1,7 @@
 # The game on Windows
 
-**Windows has only been tried under Wine** (Wine 11, on one PC), **never on a real Windows PC, and not in the present version.** When it was tried, matches ran
-from the walk-in to the final whistle, with picture and sound, as fast as on Linux.
+**Windows has only been tried under Wine** (Wine 11, on one PC), **never on a real Windows PC.** Last tried on 28 December 2026: PES's own start, a whole match
+without a picture, and the first 25 minutes of one with picture and sound, a goal with its scenes among them.
 
 The programs for Windows are built on Linux. How to build and play: [the install guide](install.md#windows).
 
