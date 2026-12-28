@@ -114,4 +114,4 @@ What differs from PES's screens, seen side by side:
 - A mark's lines before a man is chosen, the ground of the four small numbers of page 3 and the order in which the hand begins are INF.
 - One help text breaks its line a word later than PES.
 - INF: sizes of the bold letters, colours of the hexagon and the stamina bar, the words for how often the computer changes men, the order of the last three defensive instructions.
-- V turns through the three formations of a fluid one (PES: right stick), Page Up and Down change to the other team, which PES does not let one person do.
+- V turns through the three formations of a fluid one (PES: right stick), both halves are worked on at any time: the mouse in the one it points at, the first pad at home and the second away; Page Up or Down (a single pad: Back) moves the keys to the other half, which PES does not let one person do.

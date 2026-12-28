@@ -72,7 +72,7 @@ target_include_directories(pes_match_camera_test PRIVATE ${CMAKE_SOURCE_DIR}/app
 target_link_libraries(pes_match_camera_test PRIVATE GTest::gtest_main)
 gtest_discover_tests(pes_match_camera_test)
 if(NOT WIN32)
-  add_executable(pes_match_coach_test pes_match_coach_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_camera.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_coach.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_teams.cpp ${CMAKE_SOURCE_DIR}/src/os/program_posix.cpp)
+  add_executable(pes_match_coach_test pes_match_coach_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_camera.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_coach.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_teams.cpp ${CMAKE_SOURCE_DIR}/src/os/program_posix.cpp ${CMAKE_SOURCE_DIR}/src/pes/player_skills/skills.cpp)
   target_include_directories(pes_match_coach_test PRIVATE ${CMAKE_SOURCE_DIR}/apps ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/pes/translated)
   target_link_options(pes_match_coach_test PRIVATE LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState)
   target_link_libraries(pes_match_coach_test PRIVATE GTest::gtest_main)
@@ -115,6 +115,9 @@ set_tests_properties(godot_pes_game_plan_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_pes_match_choice_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_match_choice.gd)
 set_tests_properties(godot_pes_match_choice_test PROPERTIES TIMEOUT 120)
+add_test(NAME godot_pes_sides_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_sides.gd)
+set_tests_properties(godot_pes_sides_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_pes_match_records_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_match_records.gd)
 set_tests_properties(godot_pes_match_records_test PROPERTIES TIMEOUT 120)

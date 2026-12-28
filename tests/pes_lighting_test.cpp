@@ -221,6 +221,18 @@ TEST(LightingSky, SkyRowIsBlendedBetweenItsTwoTimes) {
   EXPECT_NEAR(pes::AtshSkySh(t, false, 23, 42)[0].x, 39.0 / 2, 1e-3);
 }
 
+// What the meter counts for bare sky, in PES's memory at night (18:00, a rig that takes 0.4 of the sky): 450.8, from this row.
+TEST(LightingSky, MeterCountsTheEvenPartOfTheSky) {
+  std::array<pes::Vec3, 9> sh{};
+  sh[0] = {3634, 4060, 4436};
+  sh[2] = {1000, 1000, 1000};
+  pes::Atmosphere atmosphere;
+  atmosphere.daySkyAmbientScale = 0.4;
+  EXPECT_NEAR(pes::SkyMeterLuminance(sh, atmosphere), 450.8, 0.5);
+  atmosphere.skyLightLuminanceScale = 0.5;
+  EXPECT_NEAR(pes::SkyMeterLuminance(sh, atmosphere), 225.4, 0.25);
+}
+
 // The quadratic form gives the SH basis back: a sky lit from above is brighter for a normal that points up.
 TEST(LightingSky, SkyIrradianceEvaluatesTheRowForANormal) {
   std::array<pes::Vec3, 9> sh{};

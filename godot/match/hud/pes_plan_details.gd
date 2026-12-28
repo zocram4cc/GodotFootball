@@ -1,6 +1,6 @@
 extends "res://match/hud/pes_plan_men.gd"
 ## One man in PES's four pages: who he is, what he can do (two pages), and his skills and playing styles. Up and down show the next man, left and right
-## the next page. PES's second column, for the man he is held against, stays empty as PES's does with nobody held.
+## the next page. PES's second column, for the man he is held against, stays empty as PES's does with nobody held, but for what our cards do.
 
 const FRAME := "details"
 const FILMS: Array[String] = ["details/common", "details/ability", "details/skills"]
@@ -40,6 +40,34 @@ const TEXTS_SKILLS: Array[int] = [0x160004E, 0x1600067, 0x160002C, 0x160004F, 0x
 		0x1600055, 0x1600056, 0x1600057, 0x1600063, 0x160006D, 0x1600064, 0x1600058, 0x160006E, 0x25001B, 0x160004B, 0x160006F, 0x1600070,
 		0x1600065, 0x250023, 0x160003F, 0x1600071, 0x1600066, 0x1600059, 0x1600030, 0x1600060]
 const TEXTS_COM_STYLES: Array[int] = [0x160000B, 0x160000D, 0x160004C, 0x1600012, 0x160004D, 0x160000F, 0x1600013]
+# Skills of ours (src/pes/player_skills), which PES has no texts for: in the order of their bits, from the one behind PES's last.
+# Each with what it does (src/pes/player_skills/README.md), which PES's empty second column has room for.
+const RARE_FOR_COM := " Hardly ever used by COM."
+const CARDS := {
+	"All Out": "Runs at his top pace without the ball.",
+	"Sweeper Keeper": "Comes far off his line.",
+	"Feint Artist": "Neymar's feints." + RARE_FOR_COM,
+	"Lurker": "Waits by the box, starts runs freely.",
+	"Storming Full Back": "Overtakes the man on the ball.",
+	"Thunder Free Kick": "Harder free kicks with more swerve.",
+	"Joga Bonito": "Ronaldinho's feints and touches.",
+	"Step Master": "Cristiano Ronaldo's feints and kicks.",
+	"Cut-in Touch": "Cuts inside with a double touch.",
+	"Curl Master": "Beckham's curled long kick.",
+	"Show Fall": "Neymar's way of falling." + RARE_FOR_COM,
+	"Sole Trap": "Takes high balls under the sole.",
+	"Roulette Touch": "First touch as a roulette.",
+	"Chapeau Touch": "Flicks the ball over his man." + RARE_FOR_COM,
+	"Sombrero Touch": "Traps the ball as a sombrero." + RARE_FOR_COM,
+	"Turning Lean": "Leans into turns like Figo.",
+	"Raw Strike": "Kicks with less correction of the aim.",
+	"Box Crosser": "A move of his own for balls into the box.",
+	"Eighth Move": "A move of his own; what it does is not known.",
+	"Switch Turn": "Two turns of his own.",
+	"Nedved Drive": "Nedved's curled long kick.",
+	"Outside Touch": "Short passes with the outside of the foot.",
+	"Robben Drive": "Robben's long instep kick." + RARE_FOR_COM,
+}
 # The film's fields in the order of PES's positions.
 const AREAS_OF_FILM: Array[String] = ["GK", "CB", "LSB", "RSB", "DMF", "CMF", "LMF", "RMF", "OMF", "LWF", "RWF", "ST", "CF"]
 const FILM_PLACE := Vector2(0, 101)  # the films, 878 high, in the middle of the screen's 1080
@@ -170,14 +198,21 @@ func _ability_film() -> String:
 func _show_skills(man: Dictionary) -> void:
 	_text(FILMS[2], "subHead_text_0", plan.lists.text(TEXT_SKILLS), true)
 	_text(FILMS[2], "subHead_text_1", plan.lists.text(TEXT_COM_STYLES), true)
-	_show_list("skill_%d", SKILL_ROWS, TEXTS_SKILLS, man["details"]["skills"])
+	_show_list("skill_%d", SKILL_ROWS, TEXTS_SKILLS, man["details"]["skills"], CARDS)
 	_show_list("playStyleCom_%d", COM_STYLE_ROWS, TEXTS_COM_STYLES, man["details"]["com_styles"])
 
-# has: a bit for each of the texts.
-func _show_list(clip: String, rows: int, texts: Array[int], has: int) -> void:
-	var own := range(texts.size()).filter(func(i: int) -> bool: return has >> i & 1)
+# has: a bit for each of the texts, then for each of our cards behind them. Ours are shown first: a man can have more than the page has lines.
+func _show_list(clip: String, rows: int, texts: Array[int], has: int, cards := {}) -> void:
+	var own := (range(texts.size(), texts.size() + cards.size()) + range(texts.size())).filter(func(i: int) -> bool: return has >> i & 1)
 	for row in rows:
-		_text(FILMS[2], clip % row, plan.lists.text(texts[own[row]]) if row < own.size() else NOTHING, false, "page_0")
+		var line := NOTHING
+		var about := ""
+		if row < own.size():
+			var card: String = "" if own[row] < texts.size() else cards.keys()[own[row] - texts.size()]
+			line = card if card else plan.lists.text(texts[own[row]])
+			about = cards.get(card, "")
+		_text(FILMS[2], clip % row, line, false, "page_0")
+		_text(FILMS[2], clip % row, about, false, "page_1")
 
 # --- keys and mouse
 

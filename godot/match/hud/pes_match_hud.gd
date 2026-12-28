@@ -77,8 +77,11 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 		err = _hud.add_screen(LICENCE % [LICENCES[licence], ""], SCORE, layout, SCORE)
 	if err != OK:
 		return err
-	# The last but one holds the titles before the match (match card, commentators, line-ups), the last the shoot-out's.
-	_popups.setup(_hud, of, [[LICENCE % [LICENCES[licence], ""], layout], [general, general_layout], [LICENCE % [shared, "Enter"], layout], [LICENCE % [shared, "Pk"], layout]])
+	# A pack can put PES's own pictures into another competition's textures and leave that one's banner, which then finds none of its own (4cc's England).
+	var winners := "Pes" if _hud.has_image("hudTexPes_plate_1") else shared
+	# Enter holds the titles before the match (match card, commentators, line-ups), Pk the shoot-out's, CompeWinner a ceremony's.
+	_popups.setup(_hud, of, [[LICENCE % [LICENCES[licence], ""], layout], [general, general_layout], [LICENCE % [shared, "Enter"], layout], [LICENCE % [shared, "Pk"], layout],
+			[LICENCE % [winners, "CompeWinner"], layout]])
 	_hud.play(SCORE, "title_pes")
 	_hud.play(SCORE, "scoreTime_losstime_off")
 	_hud.play(SCORE, "scoreTime_aggregate_off")

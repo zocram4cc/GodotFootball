@@ -1,7 +1,9 @@
 extends "res://match/hud/pes_menu_page.gd"
-## PES's game plan over a match that stands still (general/gamePlan.bin): both teams, and in the half worked on a pile of pages: the opening view's symbols,
+## PES's game plan over a match that stands still (general/gamePlan.bin): both teams, each with a pile of pages in its half: the opening view's symbols,
 ## the lists of preset tactics, the team sheet and so on (pes_plan_*.gd). Films, texts and values: docs/re/pes-re-game-plan.md.
-## Y shows one man's pages, C changes between position and rating, and condition and stamina; V turns through a fluid formation's three; Page Up and Down change to the other team, for one person coaches both here.
+## Both halves can be worked on at any time: the mouse in the one it points at, the first pad at home and the second away, the keys and a single pad in one of
+## them until Page Up or Down, or that pad's Back, changes to the other.
+## Y shows one man's pages, C changes between position and rating, and condition and stamina; V turns through a fluid formation's three.
 
 signal left
 
@@ -32,6 +34,12 @@ const TEXT_DETAILS := 0x3C0052
 const PAD_DETAILS := "\uE003"
 const PAD_ICONS := "LT RT"
 const PAD_PHASE := "RS"
+const KEYS_OTHER_SIDE := "PgUp"
+const KEYS_HERE := {JOY_BUTTON_X: KEY_Y, JOY_BUTTON_RIGHT_STICK: KEY_V, JOY_BUTTON_LEFT_SHOULDER: KEY_LEFT, JOY_BUTTON_RIGHT_SHOULDER: KEY_RIGHT,
+		JOY_BUTTON_BACK: KEY_PAGEUP}
+const Sides := preload("res://match/hud/pes_sides.gd")
+const TRIGGERS: Array[JoyAxis] = [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]
+const TRIGGER_PRESSED := 0.5
 const BELOW_PLACE := Vector2(0, 812)
 
 # As pages of the pile see them.
@@ -42,14 +50,19 @@ var lists: PesMatchLists:
 var colours: Array[Color]:
 	get: return _colours
 var orders: Orders
-var side := 0
-var phase := 0  # of a fluid formation, in the views that show any
+var side := 0  # the half that is worked on or drawn just now
+var phase: int:  # of a fluid formation, in the views that show any
+	get: return _phases[side]
+	set(to): _phases[side] = to
 
 var _match: Object  # PesMatch, or a test's stand-in
 var _team: Callable
 var _team_name: Callable
 var _sides: Array[PlanSide] = []
-var _pages: Array[PlanPage] = []
+var _piles: Array[Array] = [[], []]  # of PlanPage, by side
+var _phases: Array[int] = [0, 0]
+var sides := Sides.new()  # which controller coaches which team
+var _pulled := {}  # the triggers held down, by [pad, trigger]
 var _tactics := Tactics.new(self)
 var _settings := Settings.new(self)
 
@@ -98,9 +111,15 @@ func close() -> void:
 		_match.keep(orders.sides)
 
 func _start() -> void:
-	phase = 0
-	_pages.clear()
-	open_page(Symbols.new([_tactics.presets, Men.sheet, _settings.players, _settings.support, _settings.data] as Array[Callable]), false)
+	for of in _piles.size():
+		var first := Symbols.new([_tactics.presets, Men.sheet, _settings.players, _settings.support, _settings.data] as Array[Callable])
+		first.plan = self
+		_piles[of] = [first]
+		_phases[of] = 0
+	_fill()
+
+func _page() -> PlanPage:
+	return _piles[side].back()
 
 # --- for the pages
 
@@ -110,21 +129,21 @@ func open_page(page: PlanPage, with_sound := true) -> void:
 	if with_sound:
 		sound(SOUND_CONFIRM)
 	page.plan = self
-	_pages.append(page)
+	_piles[side].append(page)
 	_fill()
 
 func leave_page(with_sound := true) -> void:
 	if with_sound:
 		sound(SOUND_RETURN)
-	_pages.pop_back()
-	if _pages.is_empty():
+	_piles[side].pop_back()
+	if _piles[side].is_empty():
 		close()
 		left.emit()
 	else:
 		_fill()
 
 func on_top(page: PlanPage) -> bool:
-	return not _pages.is_empty() and _pages.back() == page
+	return not _piles[side].is_empty() and _page() == page
 
 func sound(cue: String) -> void:
 	sounded.emit(cue)
@@ -136,10 +155,10 @@ func below(kind: String) -> String:
 func half() -> PlanSide:
 	return _sides[side]
 
-## The half worked on, under this title.
+## That half, under this title.
 ## of: whose men, for the other side's stand there too. formation: in place of the preset's.
 func show_side(title: String, beside: PlanSide.Beside, phase := 0, middle := false, of := side, formation := {}) -> void:
-	half().show_heading(_team.call(of), _team_name.call(of), title, _pages.back().below() == Rows.FILM)
+	half().show_heading(_team.call(of), _team_name.call(of), title, _page().below() == Rows.FILM)
 	half().show_plan(orders.sides[of], phase, beside, true, middle, formation)
 
 func name_of_team() -> String:
@@ -152,55 +171,62 @@ func kit_colour(of: int) -> Color:
 # --- a page's common part
 
 func _fill() -> void:
-	for i in FILMS.size():
+	var worked_on := side
+	for of in FILMS.size():
+		side = of  # the pages ask for it
 		for kind: String in BELOW:
-			_menu.show_film("%s/%s" % [FILMS[i], kind], false)
-		Tactics.hide(_menu, FILMS[i])
-		Men.hide(_menu, FILMS[i])
-		Marks.hide(_menu, FILMS[i])
-		Details.hide(_menu, FILMS[i])
-	var other := 1 - side
-	_sides[other].show_heading(_team.call(other), _team_name.call(other), "", false)
-	_sides[other].show_plan(orders.sides[other], 0, PlanSide.Beside.BENCH, false)
-	var page := _pages.back() as PlanPage
-	if page.below():
-		_menu.show_film(below(page.below()), true)
-	page.fill()
+			_menu.show_film(below(kind), false)
+		Tactics.hide(_menu, FILMS[of])
+		Men.hide(_menu, FILMS[of])
+		Marks.hide(_menu, FILMS[of])
+		Details.hide(_menu, FILMS[of])
+		if _page().below():
+			_menu.show_film(below(_page().below()), true)
+		_page().fill()
+	side = worked_on
+	_fill_foot()
+
+func _fill_foot() -> void:
+	var page := _page()
 	var entries := [[PAD_CONFIRM, TEXT_CONFIRM, _confirm], [PAD_RETURN, TEXT_RETURN, _return]]
 	if orders.preset(side)["fluid"] and page.any_phase:
 		entries.append([PAD_PHASE, TEXT_PHASE, _press_other.bind(KEY_V)])
 	entries.append([PAD_ICONS, TEXT_ICONS, _press_other.bind(KEY_C)])
 	if page.man_at_hand() >= 0:
 		entries.append([PAD_DETAILS, TEXT_DETAILS, _press_other.bind(KEY_Y)])
+	entries.append([KEYS_OTHER_SIDE, _team_name.call(1 - side), _press_other.bind(KEY_PAGEUP)])
 	_fill_footer(entries)
 
+func _work_on(of: int) -> void:
+	if side != of:
+		side = of
+		_fill_foot()
+
 func _move(across: int, down: int) -> void:
-	_pages.back().move(across, down)
+	_page().move(across, down)
 
 func _confirm() -> void:
-	_pages.back().confirm()
+	_page().confirm()
 
 func _return() -> void:
-	if not _pages.back().back():
+	if not _page().back():
 		leave_page()
 
 func _press_other(key: Key) -> bool:
 	if key in [KEY_PAGEUP, KEY_PAGEDOWN]:
-		side = 1 - side
+		_work_on(1 - side)
 		sound(SOUND_MOVE)
-		_start()
 		return true
-	if key == KEY_Y and _pages.back().man_at_hand() >= 0:
+	if key == KEY_Y and _page().man_at_hand() >= 0:
 		sound(SOUND_CONFIRM)
-		open_page(Details.of(_pages.back().man_at_hand()), false)
+		open_page(Details.of(_page().man_at_hand()), false)
 		return true
 	if key == KEY_C:
-		for half_of in _sides:
-			half_of.shows_condition = not half_of.shows_condition
+		half().shows_condition = not half().shows_condition
 		sound(SOUND_TRIGGERS)
 		_fill()
 		return true
-	if key == KEY_V and orders.preset(side)["fluid"] and _pages.back().any_phase:
+	if key == KEY_V and orders.preset(side)["fluid"] and _page().any_phase:
 		phase = (phase + 1) % Orders.PHASES.size()
 		sound(SOUND_FORMATION)
 		_fill()
@@ -208,7 +234,30 @@ func _press_other(key: Key) -> bool:
 	return false
 
 func _point(at: Vector2) -> void:
-	_pages.back().point(at)
+	_work_on(int(at.x >= STAGE.x / 2))
+	_page().point(at)
 
 func _click_at(at: Vector2) -> void:
-	_pages.back().click(at)
+	_work_on(int(at.x >= STAGE.x / 2))
+	_page().click(at)
+
+func _input(event: InputEvent) -> void:
+	super(event)
+	if not visible or _aside or event is not InputEventJoypadMotion or event.axis not in TRIGGERS:
+		return
+	var pulled: bool = event.axis_value > TRIGGER_PRESSED
+	if pulled and not _pulled.get([event.device, event.axis], false):
+		_press_by_pad(event.device, KEY_C)
+	_pulled[[event.device, event.axis]] = pulled
+
+func _keys_of_pad() -> Dictionary:
+	return KEYS_OF_PAD.merged(KEYS_HERE)
+
+func _press_by_pad(pad: int, key: Key) -> void:
+	if sides.boxes() > 1:
+		if key == KEY_PAGEUP:
+			return  # each has its own side
+		if sides.team_of(pad) < 0:
+			return  # it stands in the middle
+		_work_on(sides.team_of(pad))
+	_press(key, false)

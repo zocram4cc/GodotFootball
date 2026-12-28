@@ -241,6 +241,18 @@ bool NoMatchStands() {
 
 namespace {
 
+// PES's game plan of the match, made anew from the teams just put. Loading fills it only when there is none (0x141FE3A31), and PES's own start leaves the
+// one of the menu's first two teams; PES's menu fills it again itself once the teams are chosen (0x140AA52F4).
+void RefillPlan(PesCall call) {
+  constexpr uint64_t kPlan = 0x1436F38A0, kFill = 0x1408E3ED0, kMode = 0x8, kChanged = 0xC;
+  constexpr uint32_t kBeforeAMatch = 2;
+  const uint64_t plan = At<uint64_t>(kPlan);
+  if (!plan) return;
+  Store(plan + kMode, kBeforeAMatch);
+  Store(plan + kChanged, uint8_t(0));
+  call(kFill, {plan});
+}
+
 // One side of the next match: its men's condition, team, formation, men and kits.
 void PutSide(PesCall call, uint64_t teams, uint64_t side, uint64_t key, const MatchSettings& settings, bool roll) {
   const uint32_t condition = (side ? settings.away_condition : settings.home_condition).value_or(kAtRandom);
@@ -291,6 +303,7 @@ bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& s
   for (uint64_t k : key)
     if (!call(kFindTeam, {At<uint64_t>(database + kInstall), k})) return false;
   for (uint64_t side = 0; side < 2; ++side) PutSide(call, teams, side, key[side], settings, roll);
+  RefillPlan(call);
   GivePads(At<uint64_t>(database + kMatchData));
   ApplySettings(call, teams, settings);
   return true;

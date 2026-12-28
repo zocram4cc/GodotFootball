@@ -18,21 +18,12 @@ constexpr uint64_t kPlacementForward = 0xC0, kPlacementPosition = 0xD0;  // the 
 constexpr uint64_t kJointStride = 16;
 constexpr uint64_t kHumanModel = 0x148, kHumanBones = 0x150;  // cobra::rc::scene::CharacterImpl; the ring of his finished poses
 constexpr uint64_t kModelShown = 0x25;                        // CharacterImpl: a byte
-constexpr uint64_t kRingOf = 0x08, kRingSets = 0x08, kRingSetsEnd = 0x10, kRingNext = 0x20;  // manager: its ring; the ring's sets, the next to be written
 constexpr uint64_t kFaceHandsHands = 0x48;  // its ring of hands: the left and the right one after the other
-constexpr uint64_t kDirector = 0x1436F3F88, kDirectorScene = 0x1E0, kReplayScene = 0x350, kOwnerEntrance = 0x18F38, kSceneMain = 0xE0, kMainMen = 0xC70, kMainMenEnd = 0xC78;
+constexpr uint64_t kDirector = 0x1436F3F88, kDirectorScene = 0x1E0, kReplayScene = 0x350, kOwnerEntrance = 0x18F38, kOwnerEnding = 0x18F40, kSceneMain = 0xE0, kMainMen = 0xC70, kMainMenEnd = 0xC78;
 constexpr uint64_t kSceneManPosition = 0x08, kSceneManHeading_deg = 0x14, kSceneManId = 0x374, kSceneManPlays = 0x41A;
 constexpr float kRadPerDegree = 3.14159265f / 180;
-constexpr uint64_t kBonesJoints = 0x10;                  // CharacterBonesRotTrans: a rotation and a position, 16 bytes each, for every joint but the body
+constexpr uint64_t kBonesJoints = kSetJoints;            // CharacterBonesRotTrans: every joint but the body
 constexpr int kBodyJoint = 0, kMiddleJoint = 8;          // the body has no bone; it is where the middle joint is
-
-// The set of a ring of poses that was finished last, `back` sets before the next one to be written.
-uint64_t FinishedSet(uint64_t manager, uint64_t back) {
-  const uint64_t ring = manager ? At<uint64_t>(manager + kRingOf) : 0, sets = ring ? At<uint64_t>(ring + kRingSets) : 0;
-  if (!sets) return 0;
-  const uint64_t count = (At<uint64_t>(ring + kRingSetsEnd) - sets) / 8;
-  return At<uint64_t>(sets + 8 * ((At<uint32_t>(ring + kRingNext) + count - back) % count));
-}
 
 void ReadBones(uint64_t bones, pes::MatchMan& out) {
   uint64_t at = At<uint64_t>(bones + kBonesJoints);
@@ -97,12 +88,14 @@ void PlaceSceneMan(uint64_t man, bool of_the_match, bool (&taken)[pes::kMatchMen
   ReadHands(At<uint64_t>(man + kSceneManFaceHands), i, frame.hands);
 }
 
-// The player of the scene that is on: a goal's, a replay's last one, or the walk-in's. 0: none.
+// The player of the scene that is on: a goal's, a replay's last one, the walk-in's, or the one after the match (a ceremony, then what is behind the
+// result; made at 0x141FD02E0 and 0x141FD0A02). 0: none.
 uint64_t ScenePlayer() {
   const uint64_t director = At<uint64_t>(kDirector), owner = At<uint64_t>(kMatchOwner), replay = owner ? At<uint64_t>(owner + kOwnerReplay) : 0;
   uint64_t scene = director ? At<uint64_t>(director + kDirectorScene) : 0;
   if (!scene && replay) scene = At<uint64_t>(replay + kReplayScene);
   if (!scene && owner) scene = At<uint64_t>(owner + kOwnerEntrance);
+  if (!scene && owner) scene = At<uint64_t>(owner + kOwnerEnding);
   return scene ? At<uint64_t>(scene + kSceneMain) : 0;
 }
 

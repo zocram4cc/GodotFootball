@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## What PES's menu pages here have in common: its films (PesMenu) on a stage of 1920 x 1080, its fonts, colours, texts and sounds, rows of choices, the
 ## pad's buttons at the foot, keys and mouse. docs/re/pes-re-prematch-menu.md 2.
-## Keys: arrows, Enter, Escape or Backspace. The mouse points and clicks, the right button returns.
+## Keys: arrows, Enter, Escape or Backspace, and what a controller has for them. The mouse points and clicks, the right button returns.
 
 signal sounded(cue: String)  # one of PES's menu sounds
 
@@ -16,6 +16,7 @@ const FONTS := {PES: "common/menu/font/pes_fnt.bin", MATCH_BOLD: "common/menu/fo
 const FOLDER := "common/menu/%s.bin"
 const TEXTURES: PackedStringArray = ["system/cmnTexture", "system/cmnTexturePes", "system/cmnPlate", "system/systemBgAnime_0_tex"]
 const PLATES := "system/cmnPlate"
+const MATCH_BACKGROUND := "system/systemBg_tex/systemBgMlFavoritePlayers"  # by PES's pictures of the match menu and of the page while a match loads
 const PARTS := "system/cmnPartsPrimitive"
 const COMPOSITE := "system/cmnPartsComposite"
 const LEFT := 0
@@ -33,6 +34,8 @@ const TEXT_CONFIRM := 0x6C0023
 const TEXT_RETURN := 0x6C0029
 const PAD_CONFIRM := "\uE001"
 const PAD_RETURN := "\uE000"
+const KEYS_OF_PAD := {JOY_BUTTON_DPAD_UP: KEY_UP, JOY_BUTTON_DPAD_DOWN: KEY_DOWN, JOY_BUTTON_DPAD_LEFT: KEY_LEFT, JOY_BUTTON_DPAD_RIGHT: KEY_RIGHT,
+		JOY_BUTTON_A: KEY_ENTER, JOY_BUTTON_B: KEY_ESCAPE}  # PES's buttons, by what they do here
 const PAD_LEFT := "\uE006"  # of the pad's shoulders
 const PAD_RIGHT := "\uE004"
 
@@ -48,7 +51,7 @@ const SOUND_ERROR := "SE_SYS_ERROR"
 const SOUND_RETURN := "SE_SYS_CANCEL"
 
 const HELP_WIDTH := 1350.0  # the help box without its margins
-const HELP_TEXT_MOVED := Vector2(-7.1, 0)  # cmnHelpBox is stretched from 1142 to 1422, its text's margin of 36 is not
+const HELP_TEXT_MOVED := Vector2(-12, 0)  # where PES 2021's picture of the match settings has the help text
 const SELECTOR_WIDENED := Vector2(257, 0)  # cmnSelector is 400 wide, its place in a row 657
 
 const BLOCKS := Vector2i(512, 12)
@@ -146,7 +149,7 @@ func _fill_footer(entries: Array) -> void:
 	var from := _menu.box_of("footer", "text", "button_0").position.x
 	for entry: Array in entries:
 		var start := from + _menu.text_width(line, PES, 1.0)
-		line += "%s %s" % [entry[0], _lists.text(entry[1])]
+		line += "%s %s" % [entry[0], entry[1] if entry[1] is String else _lists.text(entry[1])]
 		_footer.append([start, from + _menu.text_width(line, PES, 1.0), entry[2]])
 		line += "  "
 	_menu.set_text("footer", "text", line, LEFT, 1.0, PES, "button_0", _colours[WHITE])
@@ -170,10 +173,11 @@ func _add_arrows(film: String, in_clip: String) -> void:
 		_menu.play(arrow, "cursorOver")
 
 # The rows of a page: a plate each, by turns of two shades, a picture, and a selector.
-func _add_rows(film: String, icons: Array[String], selectors := true) -> void:
+# above: rows of another film over these, for the stripes to go on.
+func _add_rows(film: String, icons: Array[String], selectors := true, above := 0) -> void:
 	for i in icons.size():
 		var row := "choice_%d" % i
-		_menu.play(_add_plate(film, "plate", "cmnPlateChoiceArea", row), "color_%d" % (i % 2))
+		_menu.play(_add_plate(film, "plate", "cmnPlateChoiceArea", row), "color_%d" % ((i + above) % 2))
 		_menu.play(film, icons[i], row)
 		if selectors:
 			var selector := "%s/%s/selector" % [film, row]
@@ -238,11 +242,20 @@ func _input(event: InputEvent) -> void:
 			_press(key, event.echo)
 		if key < KEY_F1 or key > KEY_F12:  # nothing under the page answers to its keys
 			get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadButton and event.pressed and _keys_of_pad().has(event.button_index):
+		_press_by_pad(event.device, _keys_of_pad()[event.button_index])
+		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		_point(_stage().affine_inverse() * event.position)
 	elif event is InputEventMouseButton and event.pressed:
 		_click(event.button_index, _stage().affine_inverse() * event.position)
 		get_viewport().set_input_as_handled()
+
+func _keys_of_pad() -> Dictionary:
+	return KEYS_OF_PAD
+
+func _press_by_pad(_pad: int, key: Key) -> void:
+	_press(key, false)
 
 func _press(key: Key, held: bool) -> bool:
 	match key:

@@ -25,3 +25,29 @@ TEST(PlayerSkills, NamesWhatItDoesNotUnderstandAndKeepsTheRest) {
 }
 
 TEST(PlayerSkills, APlayerNamedTwiceHasBoth) { EXPECT_EQ(ReadSkillList("9: All Out\n9: All Out").of_player.size(), 1u); }
+
+TEST(PlayerSkills, WhatHasNoBitStandsBesideTheSkills) {
+  const SkillList list = ReadSkillList("7: star, All Out, celebration of 7511\n8: Celebration of 1631\n8: Celebration of 815");
+  EXPECT_TRUE(list.problems.empty());
+  EXPECT_EQ(list.stars, (std::unordered_set<uint32_t>{7}));
+  EXPECT_EQ(list.celebration_of, (std::unordered_map<uint32_t, uint32_t>{{7, 7511}, {8, 815}}));  // the last line counts
+  EXPECT_EQ(list.of_player.size(), 1u);
+}
+
+// PES has a scene for 35 players only; another number would be read, asked for and silently give nothing.
+TEST(PlayerSkills, ACelebrationOfAManPesHasNoneOfIsNamed) {
+  const SkillList list = ReadSkillList("7: Celebration of 7512, Celebration of Messi, Celebration 7511");
+  EXPECT_EQ(list.problems, (std::vector<std::string>{"line 1: PES has no goal celebration of \"7512\"",
+                                                     "line 1: PES has no goal celebration of \"Messi\"", "line 1: no skill \"Celebration 7511\""}));
+  EXPECT_TRUE(list.celebration_of.empty());
+}
+
+// PES's skill word has 23 bits to spare: a card too many, or two on one bit, would silently give a man another card's rule.
+TEST(PlayerSkills, EveryCardHasABitOfItsOwn) {
+  const SkillList list = ReadSkillList(
+      "1: All Out, Sweeper Keeper, Feint Artist, Lurker, Storming Full Back, Thunder Free Kick, Joga Bonito, Step Master, Cut-in Touch, Curl Master\n"
+      "1: Show Fall, Sole Trap, Roulette Touch, Chapeau Touch, Sombrero Touch, Turning Lean, Raw Strike, Box Crosser, Eighth Move, Switch Turn\n"
+      "1: Nedved Drive, Outside Touch, Robben Drive");
+  EXPECT_TRUE(list.problems.empty());
+  EXPECT_EQ(list.of_player.at(1), ~kPesSkills);
+}

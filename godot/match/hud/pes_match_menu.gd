@@ -10,7 +10,7 @@ signal system_asked  # the system settings, which are not a match's
 
 const Choice := preload("res://match/hud/pes_match_choice.gd")
 const Models := preload("res://match/hud/pes_menu_models.gd")
-const MATCH_BACKGROUND := "system/systemBg_tex/systemBgMlFavoritePlayers"  # INF: the one PES's pictures of the match menu show
+const Sides := preload("res://match/hud/pes_sides.gd")
 const EMBLEM := "common/render/symbol/emblemLc/emb_%04d_ll.png"
 const CREST := "common/render/symbol/flag/e_%06d_r_ll.png"
 const FLAG := "common/render/symbol/flag/flag_%03d_ll.png"
@@ -43,9 +43,15 @@ const PAGE := 7
 const LINES: Array[String] = ["FW", "MF", "DF"]
 const GAUGE_WIDTH := 320.0  # of the strengths' bars, from gauge_min to gauge_max
 
-enum Page { TEAMS, MATCH, STRIPS, STADIUM, SETTINGS }
+enum Page { SIDES, TEAMS, MATCH, STRIPS, STADIUM, SETTINGS }
 enum Step { LEAGUE, TEAM, READY }
-const FILMS := {Page.TEAMS: "teams", Page.MATCH: "match", Page.STRIPS: "strips", Page.STADIUM: "stadium", Page.SETTINGS: "settings"}
+const FILMS := {Page.SIDES: "sides", Page.TEAMS: "teams", Page.MATCH: "match", Page.STRIPS: "strips", Page.STADIUM: "stadium", Page.SETTINGS: "settings"}
+
+# Select Sides: a box for each controller, with a place for it at home, in the middle and away (sideSelect.bin).
+const SIDES_FILM := "general/sideSelect"
+const BOX := "sides/box_%d"
+const PLACES := 3
+const OWN_NAME := "P%d"  # INF: PES writes its users' names there
 
 # The match menu's buttons, left to right; PES has the camera among them, which is not here.
 const BUTTONS: Array[int] = [TEXT_STRIPS, TEXT_STADIUM, TEXT_KICK_OFF, TEXT_PLAN, TEXT_SETTINGS, TEXT_SYSTEM]
@@ -59,9 +65,17 @@ const STRIP_ICONS: Array[String] = ["icon_home", "icon_away"]
 const STADIUM_ICONS: Array[String] = ["icon_stadium", "icon_time", "icon_weather", "icon_grassLength", "icon_pitchCondition"]
 const SETTING_ICONS: Array[String] = ["icon_matchLevel", "icon_matchTime", "icon_ExtraTime", "icon_PK", "icon_numSubs", "icon_conditionHome", "icon_conditionAway",
 		"icon_injury", "icon_ball"]
+# PES's film has nine rows: two more stand below them, out of the same film hung into it again.
+const MORE_SETTINGS := "settings/more"
+const MORE_ICONS: Array[String] = ["icon_numSubs", "icon_matchLevel"]
+const ROW_HEIGHT := 45.0
+const OFF_STAGE := Vector2(0, 4000)
+const CUTSCENE_FILE := "user://cutscenes.cfg"
+const CUTSCENE_SECTION := "cutscenes"
 const WEATHER_PICTURE := "general/matchMenuStadium_tex/matchMenuStadium_%s"
 const WEATHERS: Array[String] = ["random", "sun", "cloud", "rain", "snow"]  # down the picture (0x140ABA5D0)
 
+var sides := Sides.new()  # which controller stands where; the game plan shares it
 var _choice := Choice.new()
 var _models := Models.new()
 var _page := Page.TEAMS
@@ -80,6 +94,7 @@ func setup(library: PesLibrary, program: String) -> Error:
 	if err != OK:
 		return err
 	_choice.setup(_lists, program)
+	_recall_cutscenes()
 	if _choice.leagues.is_empty():
 		return ERR_DOES_NOT_EXIST
 	err = _menu.add_film("background", FOLDER % "system/systemBgAnime", "systemBgAnime")
@@ -90,6 +105,7 @@ func setup(library: PesLibrary, program: String) -> Error:
 	_menu.add_film("match background", FOLDER % "system/systemBgTexture", "systemBgTexture")
 	_menu.set_sheet("match background", "bg", FOLDER % MATCH_BACKGROUND)
 	_menu.show_film("match background", false)
+	_add_sides_page()
 	_add_teams_page()
 	_add_match_page()
 	_add_strips_page()
@@ -113,8 +129,8 @@ func open(home: int, away: int, over_a_match := false) -> void:
 	for side in 2:
 		_stand_on(side, home if side == 0 else away)
 	for page: int in FILMS:
-		_menu.show_film(FILMS[page], page == Page.TEAMS)
-	_page = Page.TEAMS
+		_menu.show_film(FILMS[page], page == Page.SIDES)
+	_page = Page.SIDES
 	_enter_page()
 	_menu.play("footer", "frameInProceed")
 	visible = true
@@ -141,21 +157,67 @@ func _turn_to(page: Page, back: bool) -> void:
 	_enter_page()
 
 func _enter_page() -> void:
-	var before_match := _page == Page.TEAMS
+	var before_match := _page in [Page.SIDES, Page.TEAMS]
 	if before_match != _in_teams:
 		_in_teams = before_match
 		_menu.show_film("match background", not before_match)
 		_menu.play("match background", "bg_fadeIn")
-	match _page:
-		Page.MATCH: _fill_match_page()
-		Page.STRIPS: _fill_strips()
-		Page.STADIUM: _fill_stadium()
-		Page.SETTINGS: _fill_settings()
-	var entries := [[PAD_CONFIRM, TEXT_CONFIRM, _confirm]] if _page in [Page.TEAMS, Page.MATCH] else []
+	_refill()
+	var entries := [[PAD_CONFIRM, TEXT_CONFIRM, _confirm]] if _page in [Page.SIDES, Page.TEAMS, Page.MATCH] else []
 	entries.append([PAD_RETURN, TEXT_RETURN, _return])
 	if _page == Page.TEAMS:
 		entries.append([PAD_RANDOM, TEXT_RANDOM, _pick_random])
 	_fill_footer(entries)
+
+# --- which controller stands where
+
+func _add_sides_page() -> void:
+	_menu.add_film("sides", FOLDER % SIDES_FILM, "sideSelect")
+	for side in 2:
+		_menu.set_text("sides", "text_" + SIDES[side], _lists.text(TEXT_SIDES[side]), CENTRE, 1.0, MATCH_BOLD, "headline", _colours[WHITE])
+	# INF: which plates; the film has one large rectangle and seven lines, and the names on it are dark.
+	_add_plate("sides", "plate_0", "cmnPlateBasePopup")
+	for line in range(1, Sides.BOXES):
+		_add_plate("sides", "plate_%d" % line, "cmnPlateUnderLine")
+	for box in Sides.BOXES:
+		_menu.add_film_in("sides", "sideSelectWindow_%d" % box, "", BOX % box, FOLDER % SIDES_FILM, "sideSelectWindow", false)
+		_add_arrows(BOX % box, "arrows")
+	Input.joy_connection_changed.connect(func(_pad: int, _on: bool) -> void:
+		if _page == Page.SIDES:
+			_fill_sides())
+
+func _fill_sides() -> void:
+	for box in Sides.BOXES:
+		var film := BOX % box
+		var on := box < sides.boxes()
+		_menu.play(film, "pad_connected" if on else "pad_unconnectedSub")
+		var at := sides.place(box)
+		for place in PLACES:
+			var clip := "c_pad_%d" % place
+			_menu.move_clip(film, clip, Vector2.ZERO if on and place == at else OFF_STAGE)
+			_menu.play(film, "padColor_%d" % box, clip)
+			_menu.play(film, "cursorOver", clip)
+			_menu.set_text(film, "personalDataName", OWN_NAME % (box + 1), CENTRE, 1.0, PES, clip, _colours[DARK])
+			# PES draws the empty places of every box, connected or not; of the first one not the middle (0x140C67F32).
+			_menu.play(film, "padShape_off" if box == 0 and place == Sides.MIDDLE else "padShape_on", "d_padShape_%d" % place)
+		for arrow in 2:
+			_menu.show_film("%s/arrows/arrow_%d" % [film, arrow], on and sides.may_go(box, at + (1 if arrow else -1)))
+		_menu.play(film, "manager_home" if at == Sides.HOME else "manager_away")
+		_menu.play(film, "manager_on" if on and at != Sides.MIDDLE else "manager_off")
+
+func _move_pad(box: int, by: int) -> void:
+	if sides.move(box, by):
+		sounded.emit(SOUND_MOVE)
+		_fill_sides()
+
+func _keys_of_pad() -> Dictionary:
+	return KEYS_OF_PAD.merged({JOY_BUTTON_Y: KEY_R})
+
+func _press_by_pad(pad: int, key: Key) -> void:
+	if _page == Page.SIDES and key in [KEY_LEFT, KEY_RIGHT]:
+		_move_pad(sides.box_of(pad), -1 if key == KEY_LEFT else 1)
+	else:
+		super(pad, key)
 
 # --- the two teams
 
@@ -279,25 +341,21 @@ func _confirm_team() -> void:
 				_row[Page.MATCH] = KICK_OFF
 				_turn_to(Page.MATCH, false)
 
-func _return_from_teams() -> bool:
+func _return_from_teams() -> void:
 	if _step[_side] != Step.LEAGUE:
 		_take_step(_side, Step.TEAM if _step[_side] == Step.READY else Step.LEAGUE)
 	elif _side == 1:
 		_side = 0
 		_take_step(0, Step.TEAM)
 		_fill(1)
-	elif _over_a_match:
-		close()
-		left.emit()
 	else:
-		return false
-	return true
+		_turn_to(Page.SIDES, true)
 
 # --- the match menu
 
 func _add_match_page() -> void:
 	_menu.add_film("match", FOLDER % "general/matchMenu", "matchMenu")
-	for label: String in ["emblemCompe_on", "coach_on", "ready_off", "setNumChoices_%d" % BUTTONS.size(), "scroll_stop", "playerModel_show"]:
+	for label: String in ["emblemCompe_on", "coach_off", "ready_off", "setNumChoices_%d" % BUTTONS.size(), "scroll_stop", "playerModel_show"]:
 		_menu.play("match", label)
 
 func _fill_match_page() -> void:
@@ -363,6 +421,7 @@ func _confirm_button() -> void:
 		return
 	sounded.emit(SOUND_KICK_OFF)
 	close()
+	_keep_cutscenes()
 	chosen.emit(_choice.order())
 
 # --- strips
@@ -415,10 +474,29 @@ func _add_settings_page() -> void:
 	_menu.move_clip("settings/help", "text", HELP_TEXT_MOVED)
 	_add_plate("settings", "plate", "cmnPlateHelpBox", "helpBoxBall")
 	_add_rows("settings", SETTING_ICONS)
+	_menu.add_film_in("settings", "headline", "", MORE_SETTINGS, FOLDER % "general/matchMenuSettingList", "matchMenuSettingList", false)  # a clip there is once
+	var down := Vector2(0, ROW_HEIGHT * SETTING_ICONS.size()) - _menu.box_of("settings", "headline").position
+	for i in SETTING_ICONS.size():
+		_menu.move_clip(MORE_SETTINGS, "choice_%d" % i, down if i < MORE_ICONS.size() else OFF_STAGE)
+	_menu.move_clip(MORE_SETTINGS, "helpBoxBall", OFF_STAGE)
+	_add_rows(MORE_SETTINGS, MORE_ICONS, true, SETTING_ICONS.size())
+
+func _recall_cutscenes() -> void:
+	var file := ConfigFile.new()
+	if file.load(CUTSCENE_FILE) == OK:
+		_choice.choose_cutscenes(PackedStringArray([file.get_value(CUTSCENE_SECTION, "entrance", ""), file.get_value(CUTSCENE_SECTION, "ending", "")]))
+
+func _keep_cutscenes() -> void:
+	var file := ConfigFile.new()
+	var names := _choice.cutscenes()
+	file.set_value(CUTSCENE_SECTION, "entrance", names[0])
+	file.set_value(CUTSCENE_SECTION, "ending", names[1])
+	file.save(CUTSCENE_FILE)
 
 func _fill_settings() -> void:
 	var at: int = _row[Page.SETTINGS]
-	_fill_rows("settings", _choice.settings, at)
+	_fill_rows("settings", _choice.settings.slice(0, SETTING_ICONS.size()), at)
+	_fill_rows(MORE_SETTINGS, _choice.settings.slice(SETTING_ICONS.size()), at - SETTING_ICONS.size())
 	_menu.play("settings", "help_ball" if at == Choice.BALL else "help_text")
 	_menu.set_text("settings/help", "text", broken(_choice.settings[at]["help"]), LEFT, 1.0, PES, "", _colours[WHITE])
 	var balls: Dictionary = _choice.settings[Choice.BALL]
@@ -444,6 +522,9 @@ func _show_models() -> void:
 
 func _move(across: int, down: int) -> void:
 	match _page:
+		Page.SIDES:
+			if across:
+				_move_pad(0, across)
 		Page.TEAMS:
 			if down:
 				_turn_list(down)
@@ -468,6 +549,7 @@ func _go_to_row(row: int) -> void:
 
 func _refill() -> void:
 	match _page:
+		Page.SIDES: _fill_sides()
 		Page.MATCH: _fill_match_page()
 		Page.STRIPS: _fill_strips()
 		Page.STADIUM: _fill_stadium()
@@ -484,6 +566,9 @@ func _change_choice(by: int) -> void:
 
 func _confirm() -> void:
 	match _page:
+		Page.SIDES:
+			sounded.emit(SOUND_CONFIRM)
+			_turn_to(Page.TEAMS, false)
 		Page.TEAMS:
 			sounded.emit(SOUND_CONFIRM)
 			_confirm_team()
@@ -491,9 +576,12 @@ func _confirm() -> void:
 
 func _return() -> void:
 	match _page:
-		Page.TEAMS:
-			if not _return_from_teams():
+		Page.SIDES:
+			if not _over_a_match:
 				return
+			close()
+			left.emit()
+		Page.TEAMS: _return_from_teams()
 		Page.MATCH:
 			_take_step(1, Step.TEAM)
 			_turn_to(Page.TEAMS, true)
@@ -501,17 +589,22 @@ func _return() -> void:
 	sounded.emit(SOUND_RETURN)
 
 func _point(at: Vector2) -> void:
-	if _page != Page.TEAMS:
+	if _page not in [Page.SIDES, Page.TEAMS]:
 		var row := _row_under(at)
 		if row >= 0:
 			_go_to_row(row)
 
 func _row_under(at: Vector2) -> int:
 	for i in _row_count():
-		var clip := "c_button_%d" % (FIRST_BUTTON + i) if _page == Page.MATCH else "choice_%d" % i
-		if _menu.box_of(FILMS[_page], "rect", clip).has_point(at):
+		if _page == Page.MATCH and _menu.box_of(FILMS[_page], "rect", "c_button_%d" % (FIRST_BUTTON + i)).has_point(at) \
+				or _page != Page.MATCH and _box_in_row(i, "rect").has_point(at):
 			return i
 	return -1
+
+func _box_in_row(row: int, clip: String) -> Rect2:
+	if _page == Page.SETTINGS and row >= SETTING_ICONS.size():
+		return _menu.box_of(MORE_SETTINGS, clip, "choice_%d" % (row - SETTING_ICONS.size()))
+	return _menu.box_of(FILMS[_page], clip, "choice_%d" % row)
 
 func _press_other(key: Key) -> bool:
 	match key:
@@ -522,6 +615,8 @@ func _press_other(key: Key) -> bool:
 	return true
 
 func _click_at(at: Vector2) -> void:
+	if _page == Page.SIDES:
+		return
 	if _page == Page.TEAMS:
 		_click_list(at)
 	elif _row_under(at) >= 0:
@@ -529,15 +624,14 @@ func _click_at(at: Vector2) -> void:
 		if _page == Page.MATCH:
 			_confirm()
 		elif at.x >= STAGE.x / 2.0:  # the choices' half: before their middle the one before
-			var clip := "choice_%d" % _row[_page]
-			var values := _menu.box_of(FILMS[_page], "arrow_0", clip).merge(_menu.box_of(FILMS[_page], "arrow_1", clip)) \
-					if _page == Page.STRIPS else _menu.box_of(FILMS[_page], "selector", clip)
+			var row: int = _row[_page]
+			var values := _box_in_row(row, "arrow_0").merge(_box_in_row(row, "arrow_1")) if _page == Page.STRIPS else _box_in_row(row, "selector")
 			_change_choice(-1 if at.x < values.get_center().x else 1)
 
 func _turn_wheel(by: int) -> void:
 	if _page == Page.TEAMS:
 		_turn_list(by)
-	elif _page != Page.MATCH:
+	elif _page not in [Page.SIDES, Page.MATCH]:
 		_change_choice(by)
 
 func _click_list(at: Vector2) -> void:

@@ -26,7 +26,7 @@ This moves the hands of every clip played on the rig as well, not `pes_match` al
 
 ## 2. Hair and beards (C)
 
-PES draws hair twice. `pes3ddf_hair2` drops a pixel where a' = max(a x 157/255, a >= 250/255) is under 0.7 x an 8 x 8 Bayer pattern (`cb0[0].w` taken as 1: INF);
+PES draws hair twice. `pes3ddf_hair2` drops a pixel where a' = max(a x 157/255, a >= 250/255) is under 0.7 x the 8 x 8 tile of section 5;
 `pes3ddf_hair2_HairReconstruction` then lays the colour of the hair around it on the gaps, by a'^0.75. We drew the first half with a noise of Godot's own: dots and holes. The
 mean of both is blended now, in two passes: what is covered to 0.75 and more is solid (our number: it lets strands hide each other), the rest is blended over it.
 Hair meshes carry the two-sided flag and were drawn from the front only.
@@ -53,7 +53,7 @@ The green man of the walk-out (72111) is right: the pale mask is painted on his 
 ## 4. OPEN
 
 1. The reconstruction's 5 x 5 blur of the lit hair is not drawn; it needs a copy of the lit picture. Strands look a little sharper than in PES.
-2. `cb0[0].w`, the scale of the alpha test, is still not read: hair may be a little denser or thinner than in PES.
+2. `cb0[0].w`, the scale of the alpha test, is 1 (read, section 5).
 3. The second normal map of `MicroRoughness` and of `Wet`; `fox3DFW_Lambert` (rare, in boots packs) still
    falls back to a plain material.
 4. The winged man's robe (boots pack `k0602`, `fox3DFW_Constant_NDR`): two white robes (alpha 1, two-sided), each in a yellow
@@ -81,8 +81,18 @@ What PES does with the alpha of a surface, read from its shaders and from the fl
 | `fox3DFW_ConstantSRGB_NDR_Solid` | drops alpha 0 and nothing else, writes colour x alpha and alpha (C); 1,007 of 1,008 meshes carry the blend flag (0x10) (C) | cut at 0.5 | blended |
 | the other unlit ones | never drop a pixel, write colour x alpha (C) | blended | the same |
 
-- **The tile itself was not read.** No name in the program leads to it. It varies: the unlit shaders add `t15.w / 128` as noise (C). We take the values of PES's one 8 x 8 dither
-  file, `gr_dither_nrt_32b` (Bayer; it belongs to the sky effects) and the factor 1 (INF). A picture of the running PES agrees: half transparent rings are exact checkerboards.
+- **The tile, read out of two captured frames (27-12-26):** a Bayer pattern whose alpha goes from 1 to 127 in 255, so whatever is half covered or more is solid. We had it from 2 to
+  254, which tore holes into every soft edge: the ring under the referee, railings, hair. `cb0[0].w` is 1 for a mesh that is tested and 0 for one that is not.
+- **Which mesh is tested how** is in its flags (`0x141736D50`, and the captures agree):
+
+  | flags | PES | examples |
+  |---|---|---|
+  | 0x80 | against the pattern | men and what they wear, props |
+  | 0x80 and 0x40 of the second byte | against a fixed 64/255 (another tile, the same number throughout) | a stadium's railings, benches, trees, the pitch's edge |
+  | 0x10 on a lit technique | laid over what is behind by its alpha, as a decal | pipes painted for a tunnel's wall |
+  | none | not at all | |
+
+  Stadiums and props had been tested wherever the picture had any alpha, whatever the flags said.
 - **The white rim is PES's too:** the referee's ring in that picture has it, broken up by the tile. It is the colour of the texture behind its transparent part.
 - **Smoothing:** in that picture the dark squares are half mixed with the light ones. PES ends its frame with FXAA or a TAA of its own (`pes-re-lighting.md`, the chain after the
   tonemap); which one ran there is not known. Godot's FXAA gives that picture, its TAA smears the ring.

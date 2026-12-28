@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <optional>
+#include <cmath>
 #include <thread>
 
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -59,6 +61,7 @@ Error PesHud::preload(const String& container) { return !library_.is_null() && L
 void PesHud::_bind_methods() {
   ClassDB::bind_method(D_METHOD("open", "library"), &PesHud::open);
   ClassDB::bind_method(D_METHOD("add_textures", "container"), &PesHud::add_textures);
+  ClassDB::bind_method(D_METHOD("has_image", "image"), &PesHud::has_image);
   ClassDB::bind_method(D_METHOD("preload", "container"), &PesHud::preload);
   ClassDB::bind_method(D_METHOD("add_font", "number", "path"), &PesHud::add_font);
   ClassDB::bind_method(D_METHOD("remove_screen", "movie"), &PesHud::remove_screen);
@@ -210,6 +213,11 @@ void PesHud::set_dots(const String& movie, const PackedVector2Array& places, con
   s->ball = ball;
 }
 
+bool PesHud::has_image(const String& image) const {
+  const Loaded* holder;
+  return !shared_.empty() && FindRegion(*shared_.front(), FromGd(image), &holder);
+}
+
 const pes::afp::Region* PesHud::FindRegion(const Loaded& from, const std::string& image, const Loaded** holder) const {
   std::string name = image;
   std::replace(name.begin(), name.end(), '_', '-');
@@ -259,7 +267,12 @@ void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, 
   const auto digit = font.Find('0');
   const double cap = digit ? digit->top * size : 0;
   double x = (box.x - width * squeeze) * text.align / 2.0;
-  const double base = (box.y + cap) / 2;  // INF: PES's vertical place inside the box is not decoded
+  double base = (box.y + cap) / 2;  // INF: PES's vertical place inside the box is not decoded
+  // PES sets each glyph's left edge and the base line on whole pixels (read off its pictures): a font of twice the size then
+  // falls two by two into the pixels, where a letter between them comes out blurred with a pale line beside it.
+  const bool upright = at.columns[0].y == 0 && at.columns[1].x == 0 && at.columns[0].x != 0 && at.columns[1].y != 0;
+  const auto whole = [upright](double local, double scale, double origin) { return upright ? (std::round(origin + scale * local) - origin) / scale : local; };
+  base = whole(base, at.columns[1].y, at.columns[2].y);
   for (const pes::afp::Run& run : pes::afp::Runs(utf8)) {
     const Color ink = run.colour ? Color(run.colour->r, run.colour->g, run.colour->b, run.colour->a * colour.a) : colour;
     for (uint32_t c : pes::afp::Font::Characters(run.text)) {
@@ -291,8 +304,11 @@ void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, 
       const Letter& l = letter->second;
       if (l.image.is_valid()) {
         server->canvas_item_add_set_transform(item, at);
+        const int margin = l.coloured ? 0 : kLetterMargin;  // `left` counts the image's clear rim in
+        const double left = x + (l.left + margin) * size * squeeze;  // a narrowed text keeps its own places: rounding thins its strokes
+        const double edge = (squeeze < 1 ? left : whole(left, at.columns[0].x, at.columns[2].x)) - margin * size * squeeze;
         server->canvas_item_add_texture_rect(
-            item, Rect2(real_t(x + l.left * size * squeeze), real_t(base - l.top * size), real_t(l.image->get_width() * size * squeeze), real_t(l.image->get_height() * size)),
+            item, Rect2(real_t(edge), real_t(base - l.top * size), real_t(l.image->get_width() * size * squeeze), real_t(l.image->get_height() * size)),
             l.image->get_rid(), false, l.coloured ? Color(1, 1, 1, ink.a) : ink);
       }
       x += l.advance * size * squeeze;
@@ -300,13 +316,41 @@ void PesHud::DrawText(const RID& item, const Transform2D& at, const Size2& box, 
   }
 }
 
-void PesHud::draw(const RID& item, const Transform2D& stage) const {
+PesHud::~PesHud() {
+  if (RenderingServer* server = RenderingServer::get_singleton())
+    for (const RID& item : items_) server->free_rid(item);
+}
+
+void PesHud::NextItem(Pen& pen, const Rect2* mask) {
+  RenderingServer* server = RenderingServer::get_singleton();
+  if (pen.used == items_.size()) items_.push_back(server->canvas_item_create());
+  pen.item = items_[pen.used++];
+  server->canvas_item_clear(pen.item);
+  server->canvas_item_set_parent(pen.item, pen.parent);
+  server->canvas_item_set_draw_index(pen.item, int32_t(pen.used));
+  server->canvas_item_set_clip(pen.item, mask != nullptr);
+  server->canvas_item_set_custom_rect(pen.item, mask != nullptr, mask ? *mask : Rect2());
+}
+
+void PesHud::ClearRest(const Pen& pen) {
+  for (size_t i = pen.used; i < items_.size(); ++i) RenderingServer::get_singleton()->canvas_item_clear(items_[i]);
+}
+
+void PesHud::draw(const RID& canvas_item, const Transform2D& stage) {
+  Pen pen{canvas_item, 0, {}, stage};
+  NextItem(pen, nullptr);
+  std::optional<Rect2> window;
   for (const auto& [name, screen] : screens_) {
     const Transform2D base = stage * T(screen->place);
     Vector2 half, centre;
     bool dots_drawn = screen->dots.is_empty() || !screen->dot_player;
     for (const Player::Drawn& d : screen->player->Draw()) {
       if (d.multiply.a <= 0) continue;  // ponytail: the added colour is not drawn (a canvas item has none); only flashes use it
+      std::optional<Rect2> lies_in;
+      if (d.window) lies_in = base.xform(Rect2(d.window->left, d.window->top, d.window->right - d.window->left, d.window->bottom - d.window->top));
+      if (lies_in && !lies_in->has_area()) continue;
+      if (lies_in != window) NextItem(pen, lies_in ? &*lies_in : nullptr), window = lies_in;
+      const RID item = pen.item;
       Transform2D at = base * T(d.matrix);
       Color colour = C(d.multiply);
       const Text* text = nullptr;
@@ -361,16 +405,17 @@ void PesHud::draw(const RID& item, const Transform2D& stage) const {
       if (!image->empty()) DrawImage(item, at, *screen->from, *image, colour);
     }
   }
+  if (window) NextItem(pen, nullptr);
   const auto tag_face = faces_.find(kMatchBold);
   for (const auto& [name, tag] : tags_) {
     if (tag_face == faces_.end()) break;
     const Size2 box(real_t(pes::afp::NameTagRoom(tag_face->second.font.Width(FromGd(tag.text.text)) * tag.text.scale * kFontUnit)), 0);
     const Vector2 corner = tag.middle - box / 2;
     for (const Vector2& edge : {Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)})
-      DrawText(item, stage * Transform2D(0, corner + edge), box, tag.text, Color(0, 0, 0, 0.5));
-    DrawText(item, stage * Transform2D(0, corner), box, tag.text, Color(1, 1, 1));
+      DrawText(pen.item, stage * Transform2D(0, corner + edge), box, tag.text, Color(0, 0, 0, 0.5));
+    DrawText(pen.item, stage * Transform2D(0, corner), box, tag.text, Color(1, 1, 1));
   }
-  RenderingServer::get_singleton()->canvas_item_add_set_transform(item, Transform2D());
+  ClearRest(pen);
 }
 
 }  // namespace godot

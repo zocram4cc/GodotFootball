@@ -83,5 +83,16 @@ func _initialize() -> void:
 	check([_setting(choice.order(), "stadium"), choice.stadium()], ["80", 80], "the home team's own ground")
 	choice.set_team(0, 702)
 	check([choice.surroundings[Choice.STADIUM]["options"].size(), choice.surroundings[Choice.STADIUM]["at"]], [4, 0], "a team without one: the entry is gone")
+	check([_setting(choice.order(), "entrance-scene"), _setting(choice.order(), "ending-scene")], ["0", "0"], "PES chooses its scenes unless asked")
+	choice.choose_cutscenes(PackedStringArray(["Copa Libertadores : Final", "No such scene"]))
+	order = choice.order()
+	check(["entrance-scene", "entrance-cup", "entrance-stage", "ending-scene"].map(func(n: String) -> String: return _setting(order, n)),
+			[str(0x10028), str(0x17), "5", "0"], "a kept entrance is found by its name; an unknown name is PES's choice")
+	check(choice.cutscenes(), PackedStringArray(["Copa Libertadores : Final", "Normal"]), "the names to keep")
+	choice.step(choice.settings[Choice.ENTRANCE], 1)
+	check([_setting(choice.order(), "entrance-scene"), _setting(choice.order(), "entrance-stage")], [str(0x10027), "1"], "the next one is no final")
+	for which: String in ["entrance", "ending"]:
+		var names := Choice.Cutscenes.options(which).map(func(o: Dictionary) -> String: return o["text"])
+		check(names.size(), Array(names).reduce(func(seen: Array, n: String) -> Array: return seen if n in seen else seen + [n], []).size(), "no name twice: " + which)
 	print("choices checked")
 	quit(1 if failures else 0)

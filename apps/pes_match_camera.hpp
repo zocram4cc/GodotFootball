@@ -24,3 +24,4 @@ void SetCamera();
 
 // The parts of the stadium PES asked for with its last camera.
 const pes::MatchStands& Stands();
+bool SceneExposure();  // which of the rig's two exposures PES asks its renderer for

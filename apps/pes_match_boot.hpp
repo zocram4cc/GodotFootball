@@ -12,3 +12,7 @@ void BootPes(const std::string& dir);  // `dir`: the blank state, with the list 
 void SetInstall(const char* folder);  // the game's own folder, where PES looks for what it names without a disk
 // What answers for an import that has to do with files and folders ("kernel32.dll!ReadFile"), null for any other.
 void (*WindowsFolders(std::string_view import))(PesState&);
+
+// pes_match_boot_nets.cpp: makes the goal nets' cloth, before the start is saved. NetCorner: what PES asks of their model meanwhile.
+void MakeNets();
+void (*NetCorner(uint64_t va))(PesState&);

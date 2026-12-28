@@ -85,9 +85,12 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("debug"), &PesMatch::debug);
   ClassDB::bind_method(D_METHOD("place_camera", "camera", "alpha"), &PesMatch::place_camera);
   ClassDB::bind_method(D_METHOD("kept_picture"), &PesMatch::kept_picture);
+  ClassDB::bind_method(D_METHOD("moved_objects", "alpha"), &PesMatch::moved_objects);
+  ClassDB::bind_method(D_METHOD("pose_scene_object", "index", "skeleton", "alpha"), &PesMatch::pose_scene_object);
   ClassDB::bind_method(D_METHOD("scene_objects", "alpha"), &PesMatch::scene_objects);
   ClassDB::bind_method(D_METHOD("stadium_shown"), &PesMatch::stadium_shown);
   ClassDB::bind_method(D_METHOD("play_camera"), &PesMatch::play_camera);
+  ClassDB::bind_method(D_METHOD("scene_exposure"), &PesMatch::scene_exposure);
   ClassDB::bind_method(D_METHOD("stands"), &PesMatch::stands);
   ClassDB::bind_method(D_METHOD("stand_shown", "stand"), &PesMatch::stand_shown);
   ClassDB::bind_method(D_METHOD("hidden_stands_cast"), &PesMatch::hidden_stands_cast);
@@ -555,6 +558,42 @@ Dictionary PesMatch::debug() const {
   d["commit"] = String::utf8(m.commit);
   d["drawn_by"] = PES_BUILD_COMMIT;
   return d;
+}
+
+const pes::MovedObject* PesMatch::MovedBefore(const pes::MovedObject& o) const {
+  for (uint32_t i = 0; i < before_.moved.count; ++i) {
+    const pes::MovedObject& was = before_.moved.object[i];
+    if (was.slot == o.slot && was.joints == o.joints && std::strcmp(was.model, o.model) == 0) return &was;
+  }
+  return nullptr;
+}
+
+Array PesMatch::moved_objects(double alpha) const {
+  Array out;
+  for (uint32_t i = 0; i < now_.moved.count; ++i) {
+    const pes::MovedObject& o = now_.moved.object[i];
+    const pes::MovedObject* was = MovedBefore(o);
+    if (!was || V(was->position).distance_squared_to(V(o.position)) >= kJump_m * kJump_m) was = &o;
+    Dictionary d;
+    d["model"] = String::utf8(o.model);
+    d["skeleton"] = String::utf8(o.skeleton);
+    d["transform"] = Transform3D(Basis(Q(was->rotation).slerp(Q(o.rotation), real_t(alpha))), V(was->position).lerp(V(o.position), real_t(alpha)));
+    out.push_back(d);
+  }
+  return out;
+}
+
+void PesMatch::pose_scene_object(int index, Skeleton3D* skeleton, double alpha) const {
+  ERR_FAIL_COND(!skeleton || index < 0 || uint32_t(index) >= now_.moved.count);
+  const pes::MovedObject& o = now_.moved.object[index];
+  const pes::MovedObject* was = MovedBefore(o);
+  for (uint32_t j = 0; j < o.joints && int(j) < skeleton->get_bone_count(); ++j) {
+    const float *at = now_.moved.joint[o.first + j], *turn = now_.moved.rotation[o.first + j];
+    const float *at0 = was ? before_.moved.joint[was->first + j] : at, *turn0 = was ? before_.moved.rotation[was->first + j] : turn;
+    if (V(at0).distance_squared_to(V(at)) >= kJump_m * kJump_m) at0 = at, turn0 = turn;  // another cut
+    skeleton->set_bone_pose_position(int(j), V(at0).lerp(V(at), real_t(alpha)));
+    skeleton->set_bone_pose_rotation(int(j), Q(turn0).slerp(Q(turn), real_t(alpha)));
+  }
 }
 
 Array PesMatch::scene_objects(double alpha) const {

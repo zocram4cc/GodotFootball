@@ -1,4 +1,4 @@
-// The rigid objects of the scene PES is playing: the players' tunnel, staff and helpers that stand still (docs/ports/pes-port-MatchCamera.md).
+// The objects of the scene PES is playing: the players' tunnel, staff that stands still, and what moves by a skeleton (docs/ports/pes-port-MatchCamera.md).
 #pragma once
 #include <cstdint>
 
@@ -6,3 +6,7 @@
 
 // `player`: the FixDemoMain of the scene's running cut, 0 for none. Puts the ball where the scene has one of its own.
 void ReadObjects(uint64_t player, pes::MatchFrame& frame);
+
+// Of a ring of poses (`manager` owns it), the set finished last, `back` sets before the next one to be written. 0: there is none.
+uint64_t FinishedSet(uint64_t manager, uint64_t back);
+constexpr uint64_t kSetJoints = 0x10;  // in a set: a rotation and a position, 16 bytes each, for every joint

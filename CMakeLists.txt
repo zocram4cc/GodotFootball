@@ -63,7 +63,7 @@ set_target_properties(pesfmt_dump PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BI
 
 add_library(godotfootball SHARED
   src/gdext/register_types.cpp src/gdext/pes_library.cpp src/gdext/pes_texture.cpp src/gdext/pes_character.cpp
-  src/gdext/pes_animation.cpp src/gdext/pes_marking.cpp src/gdext/pes_match.cpp src/gdext/pes_build.cpp src/gdext/pes_shadow_body.cpp src/gdext/pes_movie.cpp src/gdext/pes_hud.cpp src/gdext/pes_menu.cpp src/gdext/pes_match_lists.cpp src/gdext/pes_mesh.cpp src/gdext/pes_model.cpp src/gdext/pes_lighting.cpp src/gdext/pes_effects.cpp src/gdext/pes_turf.cpp src/gdext/pes_audience.cpp src/gdext/pes_audio.cpp src/gdext/pes_sound_stream.cpp src/gdext/pes_turf.cpp src/gdext/pes_staff.cpp)
+  src/gdext/pes_animation.cpp src/gdext/pes_marking.cpp src/gdext/pes_match.cpp src/gdext/pes_build.cpp src/gdext/pes_shadow_body.cpp src/gdext/pes_movie.cpp src/gdext/pes_hud.cpp src/gdext/pes_menu.cpp src/gdext/pes_match_lists.cpp src/gdext/pes_mesh.cpp src/gdext/pes_model.cpp src/gdext/pes_lighting.cpp src/gdext/pes_effects.cpp src/gdext/pes_turf.cpp src/gdext/pes_audience.cpp src/gdext/pes_audio.cpp src/gdext/pes_sound_stream.cpp src/gdext/pes_turf.cpp src/gdext/pes_skin.cpp src/gdext/pes_staff.cpp)
 target_include_directories(godotfootball SYSTEM PRIVATE src/third_party)
 # The commit the debug overlay names.
 add_custom_target(build_commit ${CMAKE_COMMAND} -DSOURCE=${CMAKE_SOURCE_DIR} -DOUT=${CMAKE_BINARY_DIR}/commit/build_commit.h
@@ -98,6 +98,7 @@ if(_pes_frame_layer)
       src/pes/stamina/pes_adapter.cpp
       src/pes/footwork/style.cpp
       src/pes/player_skills/pes_adapter.cpp
+      src/pes/cutscenes/pes_adapter.cpp
       src/pes/player_skills/skills.cpp
       src/pes/running/pace.cpp
       src/pes/running/curve.cpp
@@ -220,7 +221,7 @@ if(_pes_frame_layer)
   endif()
   target_link_options(pes_match PRIVATE ${_place} LINKER:--wrap=_Z19pes_dispatch_lookup${_address} LINKER:--wrap=_Z20pes_dispatch_missing${_address} LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState LINKER:--wrap=_Z16pes_fn_14167E480R8PesState LINKER:--wrap=_Z16pes_fn_14167E6B0R8PesState
-                      LINKER:--wrap=_Z16pes_fn_141EAE180R8PesState LINKER:--wrap=_Z16pes_fn_141EAE080R8PesState LINKER:--wrap=_Z16pes_fn_14195D080R8PesState LINKER:--wrap=_Z16pes_fn_141E9D2F0R8PesState
+                      LINKER:--wrap=_Z16pes_fn_141EAE180R8PesState LINKER:--wrap=_Z16pes_fn_141EAE080R8PesState LINKER:--wrap=_Z16pes_fn_14195D080R8PesState LINKER:--wrap=_Z16pes_fn_141E9D2F0R8PesState LINKER:--wrap=_Z16pes_fn_1419C9320R8PesState
                       LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState LINKER:--wrap=_Z16pes_fn_141B3BD20R8PesState
                       LINKER:--wrap=_Z16pes_fn_140E5A870R8PesState LINKER:--wrap=_Z16pes_fn_140E8FAF0R8PesState LINKER:--wrap=_Z16pes_fn_140E508C0R8PesState LINKER:--wrap=_Z16pes_fn_140E534E0R8PesState LINKER:--wrap=_Z16pes_fn_140E8E920R8PesState
                       LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState LINKER:--wrap=_Z16pes_fn_14038E6F0R8PesState
@@ -252,7 +253,7 @@ if(_pes_frame_layer)
   find_path(UNICORN_INCLUDE_DIR unicorn/unicorn.h HINTS ${_unicorn}/include)
   find_library(UNICORN_LIBRARY NAMES libunicorn.a unicorn HINTS ${_unicorn}/lib)
   if(UNICORN_INCLUDE_DIR AND UNICORN_LIBRARY)
-    add_executable(pes_match_emulate EXCLUDE_FROM_ALL ${_sources} apps/pes_match_emulate.cpp apps/pes_match_boot.cpp apps/pes_match_boot_folders.cpp apps/pes_match_no_graphics.cpp)
+    add_executable(pes_match_emulate EXCLUDE_FROM_ALL ${_sources} apps/pes_match_emulate.cpp apps/pes_match_boot.cpp apps/pes_match_boot_folders.cpp apps/pes_match_boot_nets.cpp apps/pes_match_no_graphics.cpp src/pes/fmdl.cpp)
     target_compile_definitions(pes_match_emulate PRIVATE PES_EMULATE)
     target_include_directories(pes_match_emulate PRIVATE ${UNICORN_INCLUDE_DIR})
     target_link_options(pes_match_emulate PRIVATE ${_link_options})

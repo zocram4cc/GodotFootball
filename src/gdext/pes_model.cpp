@@ -10,6 +10,7 @@
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/classes/skeleton3d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -20,11 +21,14 @@
 #include <unordered_map>
 
 #include "gdext/pes_mesh.hpp"
+#include "gdext/pes_skin.hpp"
 #include "gdext/pes_movie.hpp"
 #include "gdext/pes_texture.hpp"
+#include "pes/ask.hpp"
 #include "pes/fmdl.hpp"
 #include "pes/fpk.hpp"
 #include "pes/pack_rules.hpp"
+#include "pes/skl.hpp"
 #include "pes/stadium.hpp"
 #include "pes/stadium_light.hpp"
 
@@ -167,7 +171,7 @@ class StaticBuild {
       mat->set_shader_parameter(ToGd("has_" + role), true);
       if (role == BILL_ROLE && fm.technique == ANALOG_BILL_TECHNIQUE) mat->set_shader_parameter(BASE_ROLE, t->tex);
       if (role == BILL_ROLE) mat->set_shader_parameter("pictures", Array::make(t->tex));  // a hoarding with a picture of its own
-      if (role == BASE_ROLE) mat->set_shader_parameter("alpha_tested", t->hasAlpha);
+      if (role == BASE_ROLE) mat->set_shader_parameter("alpha_tested", t->hasAlpha);  // where the mesh asks for it: ForMesh
       if (t->hasAlpha && shaderPath == CONSTANT_SHADER)  // unlit surfaces blend by alpha
         mat->set_shader(ResourceLoader::get_singleton()->load(CONSTANT_BLEND_SHADER));
       // Blended, but with a picture nothing shows through: drawn as solid it is the same, and no longer painted over what stands before it and writes
@@ -304,15 +308,30 @@ void LayPaintOnGrass(const std::vector<pes::FmdlMaterial>& of, const std::vector
 
 // What a mesh's own flags change in its material: it gets a copy.
 Ref<ShaderMaterial> ForMesh(const Ref<ShaderMaterial>& mat, const pes::FmdlMaterial& fm, const pes::FmdlMesh& mesh) {
-  if (fm.technique == PITCH_TECHNIQUE && !(mesh.alphaFlags & pes::FmdlMesh::ALPHA_TESTED)) {
-    Ref<ShaderMaterial> whole = mat->duplicate();
-    whole->set_shader_parameter("alpha_tested", false);
-    return whole;
+  if (fm.technique == PITCH_TECHNIQUE) {
+    Ref<ShaderMaterial> own = mat->duplicate();
+    own->set_shader_parameter("alpha_tested", mesh.TestsAlpha());
+    own->set_shader_parameter("fixed_test", mesh.TestsFixedAlpha());
+    return own;
   }
   const bool two_sided = mesh.alphaFlags & pes::FmdlMesh::TWO_SIDED, added = mesh.Adds() && ShaderFor(fm.technique) == GLOW_SHADER;
-  if (!(two_sided || added)) return mat;
+  const bool surface_shader = ShaderFor(fm.technique) == SurfaceShader(fm.technique, false), see_through = mat->get_shader_parameter("alpha_tested");
+  // A lit surface flagged blended (the pipes painted for a tunnel's wall) is laid over what lies behind by its alpha, as a decal is.
+  if (surface_shader && see_through && (mesh.alphaFlags & pes::FmdlMesh::BLENDED)) {
+    Ref<ShaderMaterial> laid = mat->duplicate();
+    laid->set_shader(ResourceLoader::get_singleton()->load(fm.technique.starts_with("fox3DDF_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER));
+    laid->set_shader_parameter("two_sided", two_sided);
+    return laid;
+  }
+  const bool own_test = surface_shader && see_through && (!mesh.TestsAlpha() || mesh.TestsFixedAlpha());
+  if (!(two_sided || added || own_test)) return mat;
   Ref<ShaderMaterial> copy = mat->duplicate();
-  if (fm.technique != TEXANIM_TECHNIQUE && ShaderFor(fm.technique) == SurfaceShader(fm.technique, false)) {
+  if (own_test) {
+    copy->set_shader_parameter("alpha_tested", mesh.TestsAlpha());
+    copy->set_shader_parameter("fixed_test", mesh.TestsFixedAlpha());
+    if (!two_sided) return copy;
+  }
+  if (fm.technique != TEXANIM_TECHNIQUE && surface_shader) {
     const String surface = SurfaceShader(fm.technique, true);
     copy->set_shader(ResourceLoader::get_singleton()->load(mesh.BehindCrowd() && surface == TWO_SIDED_METAL_SHADER ? BEHIND_CROWD_SHADER : surface));
     copy->set_shader_parameter("turns_back_normal", EndsWith(fm.technique, "_NC"));
@@ -463,7 +482,8 @@ void PlayFilm(const Ref<PesLibrary>& library, const pes::PlacedModel& model, int
   PesBoardFilm* film = nullptr;
   const TypedArray<Node> meshes = placed->find_children("*", "MeshInstance3D", true, false);
   for (int i = 0; i < meshes.size(); ++i) {
-    const Ref<ShaderMaterial> mat = Object::cast_to<MeshInstance3D>(meshes[i])->get_mesh()->surface_get_material(0);
+    MeshInstance3D* mesh = Object::cast_to<MeshInstance3D>(meshes[i]);
+    const Ref<ShaderMaterial> mat = mesh->get_mesh()->surface_get_material(0);
     if (mat.is_null() || mat->get_shader()->get_path() != FILM_SHADER) continue;
     if (!film) {
       const std::string set = model.fpk.substr(model.fpk.find_last_of('/') + 1);
@@ -473,13 +493,14 @@ void PlayFilm(const Ref<PesLibrary>& library, const pes::PlacedModel& model, int
       if (film->open(library, ToGd(path)) != OK) return memdelete(film);
       placed->add_child(film);
     }
-    film->show_on(mat);
+    film->show_on(mesh);
   }
 }
 
 }  // namespace
 
 void PesModelBuilder::_bind_methods() {
+  ClassDB::bind_method(D_METHOD("build_moved", "library", "fpk_path", "skeleton_path"), &PesModelBuilder::build_moved);
   ClassDB::bind_method(D_METHOD("build_model", "library", "fpk_path", "member", "bones"), &PesModelBuilder::build_model, DEFVAL(PackedStringArray()));
   ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather", "night", "home_team"), &PesModelBuilder::build_stadium, DEFVAL(-1));
   ClassDB::bind_method(D_METHOD("has_own_light", "stadium"), &PesModelBuilder::has_own_light);
@@ -501,6 +522,36 @@ Node3D* PesModelBuilder::build_model(const Ref<PesLibrary>& library, const Strin
   }
   StaticBuild build(vfs);
   return MeshMembers(build, *fpk, *pack, packPath.substr(packPath.find_last_of('/') + 1), want, {}, bones);
+}
+
+Node3D* PesModelBuilder::build_moved(const Ref<PesLibrary>& library, const String& fpk_path, const String& skeleton_path) const {
+  if (library.is_null()) return nullptr;
+  std::string err;
+  const auto ask = library->vfs().Read(FromGd(skeleton_path), &err), pack = library->vfs().Read(FromGd(fpk_path), &err);
+  const auto names = ask ? pes::ParseAsk(*ask, &err) : std::nullopt;
+  const auto fpk = pack ? pes::FpkArchive::Parse(*pack, &err) : std::nullopt;
+  if (!names || !fpk) return nullptr;
+  std::vector<pes::SklBone> skl;
+  for (const auto& e : fpk->entries)
+    if (e.path.ends_with(".skl")) skl = pes::ParseSkl(std::span(*pack).subspan(e.offset, e.size), &err).value_or(skl);
+  PackedStringArray bones;
+  for (const pes::AskBone& b : *names) bones.push_back(ToGd(b.name));
+  Node3D* models = build_model(library, fpk_path, "", bones);
+  if (!models) return nullptr;
+  Skeleton3D* skeleton = memnew(Skeleton3D);
+  skeleton->set_name("Pose");
+  for (int64_t i = 0; i < bones.size(); ++i) skeleton->add_bone("b" + String::num_int64(i));
+  const Ref<Skin> skin = SkinOntoPose(*names, skl);
+  const TypedArray<Node> meshes = models->find_children("*", "MeshInstance3D", true, false);
+  for (int64_t i = 0; i < meshes.size(); ++i) {
+    MeshInstance3D* mesh = Object::cast_to<MeshInstance3D>(meshes[i]);
+    mesh->set_skin(skin);
+    mesh->set_skeleton_path(NodePath("../../../Pose"));  // out of its fmdl's node and the pack's
+  }
+  Node3D* root = memnew(Node3D);
+  root->add_child(skeleton);
+  root->add_child(models);
+  return root;
 }
 
 Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadium_id, int weather, bool night, int home_team) const {

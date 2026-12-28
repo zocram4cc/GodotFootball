@@ -58,13 +58,15 @@ vec3 pes_transmittance(float mu, vec3 beta_r, float h_r, vec3 beta_m_ext, float 
 
 // What a lit surface's alpha is tested against: PES has no fixed threshold but a tile of 8 x 8 pixels of the screen (g_tex_mesh, t15; discard where
 // alpha < mesh.w * cb0[0].w), so a half transparent surface is a checkerboard and an edge frays instead of ending in a line.
-// ponytail: the tile's values are those of PES's other 8 x 8 tile (gr_dither_nrt_32b, Bayer) and the factor is 1: neither could be read, a
-// picture of the running PES shows the checkerboard they give (docs/ports/pes-port-HandsAndHair.md 5).
+// Read out of two captured frames: the factor is 1 where a mesh is tested, and the tile a Bayer pattern of 1 to 127 in 255, so that whatever is half
+// covered or more is solid. A mesh with the flag for it has a tile of 64 throughout (docs/ports/pes-port-HandsAndHair.md 5).
+const float PES_MESH_REACH = 127.0 / 255.0;
+const float PES_FIXED_TEST = 64.0 / 255.0;
 float pes_mesh(vec2 pixel) {
 	uvec2 at = uvec2(pixel) & uvec2(7u);
 	uint across = at.x ^ at.y, rank = 0u;
 	for (uint bit = 0u; bit < 3u; ++bit) {
 		rank |= (((across >> bit) & 1u) << (5u - 2u * bit)) | (((at.y >> bit) & 1u) << (4u - 2u * bit));
 	}
-	return float(4u * rank + 2u) / 255.0;
+	return float(2u * rank + 1u) / 255.0;
 }

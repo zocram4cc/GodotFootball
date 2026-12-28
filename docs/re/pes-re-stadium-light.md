@@ -65,6 +65,11 @@ light = x * (a + (1 - a) (p + 1) q^p)
 
 PES moves the grid with the camera; here it stands round the pitch's middle.
 
+**The ground is a border between bricks** (27-12-26). The pitch lies at height 0, and so does a border. Our shader works a pixel's place back from the camera, a hair above or below 0 by
+rounding, so the pitch took its light now from the bricks above, now from those below the ground, which are up to 5 % darker: a slight flicker over the whole field whenever the camera
+moved, with straight edges. The light is now asked for 1 cm off the surface. Stadium 54 in play, jump from picture to picture: 1.47 brightness steps of 255 before, 0.02 after. Shown not to
+be the cause: the sun's shadow, the lamps, the reflections, the film's compression.
+
 ## Open
 
 - one piece of stadium 29, of 5223 points, has no model in this install (its pitch is a changed one without the id);

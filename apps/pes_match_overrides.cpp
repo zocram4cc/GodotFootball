@@ -122,3 +122,19 @@ void __wrap_stands(PesState& s) {
   if (const uint32_t scene = At<uint32_t>(asked + kSceneParts)) g_stands.in_scenes = (scene & ~kSet) == 0;
   __real_stands(s);
 }
+
+namespace {
+bool g_scene_exposure = false;
+}
+bool SceneExposure() { return g_scene_exposure; }
+
+// 0x1419C9320(which): the order to the renderer that sets the rig's exposure in force, 0 the one for play and 1 the one for scenes. 0x141E9DC70 gives it with
+// every change of view; the men waiting for the kick-off still have the scenes'.
+extern "C++" {
+void __real_exposure(PesState& s) __asm__("__real__Z16pes_fn_1419C9320R8PesState");
+void __wrap_exposure(PesState& s) __asm__("__wrap__Z16pes_fn_1419C9320R8PesState");
+}
+void __wrap_exposure(PesState& s) {
+  g_scene_exposure = uint32_t(s.gpr[RCX]) != 0;
+  __real_exposure(s);
+}

@@ -29,11 +29,15 @@
   ".rdata": {
    "mask": [
     [
+     "0x14252f000",
+     6240
+    ],
+    [
      "0x142647c64",
      8
     ]
    ],
-   "sha256": "e6e1d06d4e6409521c8209b9f9ffdcb11ed42b7cde82106262eaf4da4bf9dbc4",
+   "sha256": "f5391cb12448a5016b9b395ced7bfc04df5406f712e3cebeb75bc00963124f63",
    "va": "0x14252f000",
    "vsz": "0xe6c000"
   },
@@ -68,7 +72,13 @@
    "vsz": "0x1000"
   },
   ".tls$": {
-   "sha256": "26b26351b096abb3935c92b635d43a2146cdb6268d8a703c420898e961e0aca5",
+   "mask": [
+    [
+     "0x15b960000",
+     7024
+    ]
+   ],
+   "sha256": "ddfe98fbc7ef6ea2a3624cdb288fb06eb1d4f9c580f13c1d91da609b0c6979e4",
    "va": "0x15b960000",
    "vsz": "0x8da0"
   },

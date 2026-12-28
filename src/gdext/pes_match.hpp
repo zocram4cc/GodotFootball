@@ -93,8 +93,11 @@ class PesMatch : public RefCounted {
   PackedInt32Array stands() const;
   bool stand_shown(Vector2i stand) const;
   bool hidden_stands_cast() const { return !now_.camera.stands.no_shadow; }
+  bool scene_exposure() const { return now_.camera.scene_exposure; }
   bool play_camera() const { return now_.debug.owner_state == pes::kOwnerPlays && !now_.debug.scene; }  // the match's own camera, no scene's or replay's
   int64_t scene_hidden() const { return now_.objects.hidden; }  // a bit per pes::MatchShown flag
+  Array moved_objects(double alpha) const;  // of {model, skeleton, transform}: those a skeleton moves
+  void pose_scene_object(int index, Skeleton3D* skeleton, double alpha) const;  // the bones of moved_objects()[index]
   Array scene_objects(double alpha) const;  // of {model: PES's path, transform}: the rigid objects of the scene PES plays
   // The side (0 home, 1 away) that PES's referee gave a goal on this logic frame, else -1.
   const pes::MatchFrame& frame() const { return now_; }  // for the native readers of the frame (PesAudio)
@@ -108,6 +111,7 @@ class PesMatch : public RefCounted {
   // False across a jump (a restart, another man in the place): the drawing then shows the last frame, not a slide between the two.
   bool Continuous(int index) const;
   bool BallContinuous() const;
+  const pes::MovedObject* MovedBefore(const pes::MovedObject& o) const;  // the same object in the frame before, or null
   bool TakeFrame(bool wait);
 
   Ref<PesLibrary> library_;  // keeps the rig alive

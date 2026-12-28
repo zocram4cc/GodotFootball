@@ -9,6 +9,7 @@
 #include "pes_match_answers.hpp"
 #include "pes_match_emulate.hpp"
 #include "pes_match_light.hpp"
+#include "pes_match_boot.hpp"
 #include "pes_match_nets.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_system.hpp"
@@ -38,6 +39,7 @@ PesDispatch Known(uint64_t va) {
   if (const auto written = pes::GuardedFunction(va)) return {written};
 #ifdef PES_EMULATE
   if (const auto stand_in = PesStandIn ? PesStandIn(va) : nullptr) return {stand_in};
+  if (const auto corner = NetCorner(va)) return {corner};
 #endif
   if (const auto math = NetMath(va)) return {math};
   if (const auto light = LightService(va)) return {light};

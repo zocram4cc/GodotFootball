@@ -18,6 +18,12 @@ constexpr uint64_t kRecordKind = 0x1D8;  // u8: 2 is a ball (its object owns a d
 constexpr uint8_t kBall = 2;
 constexpr uint64_t kDataObject = 0x38;                         // ObjectData: FixDemoObject* (0x142BB13F0) once it is loaded
 constexpr uint64_t kObjectPosition = 0x08, kObjectRotation = 0x14;  // FixDemoObject: metres; quaternion x, y, z, w
+// One with a skeleton: where it is drawn, its draw::DemoCharacter and the animation that moves that (0x141F82F10, 0x1423E2A90).
+constexpr uint64_t kDrawnPosition = 0x68, kDrawnRotation = 0x74, kCharacter = 0xC0, kAnimation = 0xD0;
+constexpr uint64_t kCharacterPoses = 0x08, kCharacterShown = 0x2C;                              // the ring of its poses; a byte
+constexpr uint64_t kAnimationClip = 0x100, kClipSkeleton = 0x20, kSkeletonJoints = 0xF8;  // as PES counts its joints, 0x141AFF0D0
+constexpr uint64_t kJointBytes = 32, kJointPosition = 16;
+constexpr uint64_t kRingOf = 0x08, kRingSets = 0x08, kRingSetsEnd = 0x10, kRingNext = 0x20;  // manager: its ring; the ring's sets, the next to be written
 
 
 bool IsEnd(uint64_t node) { return At<uint8_t>(node + kNodeIsNil) != 0; }
@@ -32,14 +38,34 @@ uint64_t Find(uint64_t head, uint32_t slot) {
   return 0;
 }
 
+void ReadMoved(uint32_t slot, uint64_t record, uint64_t object, pes::MatchMoved& out) {
+  const uint64_t character = At<uint64_t>(object + kCharacter), animation = At<uint64_t>(object + kAnimation);
+  if (!character || !animation || !At<uint8_t>(character + kCharacterShown)) return;
+  const uint64_t clip = At<uint64_t>(animation + kAnimationClip), skeleton = clip ? At<uint64_t>(clip + kClipSkeleton) : 0;
+  const uint64_t set = FinishedSet(At<uint64_t>(character + kCharacterPoses), 1), joints = set ? At<uint64_t>(set + kSetJoints) : 0;
+  const uint32_t count = skeleton ? At<uint32_t>(skeleton + kSkeletonJoints) : 0;
+  if (!joints || out.count == uint32_t(pes::kMovedObjects) || out.joints + count > uint32_t(pes::kMovedJoints)) return;
+  pes::MovedObject& to = out.object[out.count++];
+  to = {.slot = slot, .first = out.joints, .joints = count};
+  std::memcpy(to.model, reinterpret_cast<const void*>(record + kRecordModel), sizeof to.model - 1);
+  std::memcpy(to.skeleton, reinterpret_cast<const void*>(record + kRecordSkeleton), sizeof to.skeleton - 1);
+  std::memcpy(to.position, reinterpret_cast<const void*>(object + kDrawnPosition), sizeof to.position);
+  std::memcpy(to.rotation, reinterpret_cast<const void*>(object + kDrawnRotation), sizeof to.rotation);
+  for (uint32_t j = 0; j < count; ++j, ++out.joints) {
+    std::memcpy(out.rotation[out.joints], reinterpret_cast<const void*>(joints + j * kJointBytes), sizeof out.rotation[0]);
+    std::memcpy(out.joint[out.joints], reinterpret_cast<const void*>(joints + j * kJointBytes + kJointPosition), sizeof out.joint[0]);
+  }
+}
+
 void Read(uint64_t node, uint64_t records, pes::MatchFrame& frame) {
   pes::MatchObjects& out = frame.objects;
   if (IsEnd(node)) return;
   Read(At<uint64_t>(node + kNodeLeft), records, frame);
   const uint64_t record = Find(records, At<uint16_t>(node + kKey)), object = At<uint64_t>(At<uint64_t>(node + kValue) + kDataObject);
-  // ponytail: with a skeleton it moves, and its pose is not read; a moving ball leaves the match's own in place, which lies there too.
-  const bool shown = record && object && At<uint16_t>(record + kRecordShown) && !At<char>(record + kRecordSkeleton);
-  if (shown && !At<char>(record + kRecordModel)) {
+  const bool shown = record && object && At<uint16_t>(record + kRecordShown), moves = shown && At<char>(record + kRecordSkeleton);
+  if (moves) {  // ponytail: a moving ball leaves the match's own in place, which lies there too
+    if (At<char>(record + kRecordModel)) ReadMoved(At<uint16_t>(node + kKey), record, object, frame.moved);
+  } else if (shown && !At<char>(record + kRecordModel)) {
     if (At<uint8_t>(record + kRecordKind) == kBall)
       std::memcpy(frame.ball, reinterpret_cast<const void*>(object + kObjectPosition), sizeof frame.ball);
   } else if (shown && out.count < uint32_t(pes::kMatchObjects)) {
@@ -53,9 +79,17 @@ void Read(uint64_t node, uint64_t records, pes::MatchFrame& frame) {
 
 }  // namespace
 
+uint64_t FinishedSet(uint64_t manager, uint64_t back) {
+  const uint64_t ring = manager ? At<uint64_t>(manager + kRingOf) : 0, sets = ring ? At<uint64_t>(ring + kRingSets) : 0;
+  if (!sets) return 0;
+  const uint64_t count = (At<uint64_t>(ring + kRingSetsEnd) - sets) / 8;
+  return At<uint64_t>(sets + 8 * ((At<uint32_t>(ring + kRingNext) + count - back) % count));
+}
+
 void ReadObjects(uint64_t player, pes::MatchFrame& frame) {
   pes::MatchObjects& out = frame.objects;
   out = {};
+  frame.moved.count = frame.moved.joints = 0;
   const uint64_t file = player ? At<uint64_t>(player + kCutFile) : 0, objects = file ? At<uint64_t>(file + kObjects) : 0;
   const uint64_t records = player ? At<uint64_t>(player + kRecords) : 0;
   if (const uint64_t environments = player ? At<uint64_t>(player + kEnvironments) : 0) {

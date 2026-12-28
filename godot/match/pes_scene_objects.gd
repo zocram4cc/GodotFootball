@@ -1,19 +1,25 @@
 extends Node3D
-## The rigid objects of the scene PES is playing, where PES puts them: the players' tunnel, staff that stands still.
-## Animated ones (flags, camera crews) are not drawn yet.
+## The objects of the scene PES is playing, where PES puts them: the players' tunnel, staff that stands still, and what a skeleton moves (the cup,
+## flags, the press and its cameras).
 
 const CPK_PREFIX := "cpk_dat/"
 const PLATFORM_DIR := "#Win/"
 const NO_TASK := -1
+const SHADERS := "res://shaders"
 
 var _library: PesLibrary
-var _models := {}  # PES's model path -> its Node3D, or null when the install lacks it
+var _shaders: Array[Shader] = []  # kept, so that the thread finds them loaded
+var _models := {}  # [PES's model path, its skeleton's or ""] -> as many of it as a scene has shown at once; none when the install lacks it
 var _cuts := PackedStringArray()  # PES's cut files whose models are still to be built
 var _task := NO_TASK  # a thread builds what one of them names
 var _built := {}  # what it built so far; the thread's until it is done
 
 func setup(library: PesLibrary) -> void:
 	_library = library
+	# A shader's first load in a thread waits for the main thread's queue, and the main thread may be waiting for that thread (_take_built): both for ever.
+	for file in ResourceLoader.list_directory(SHADERS):
+		if file.ends_with(".gdshader"):
+			_shaders.append(load(SHADERS.path_join(file)))
 
 ## PES opens a scene's cut files seconds before it plays them: their models are built meanwhile.
 func expect(cuts: PackedStringArray) -> void:
@@ -25,27 +31,41 @@ func expect(cuts: PackedStringArray) -> void:
 		_cuts.remove_at(0)
 		_task = WorkerThreadPool.add_task(_build_cut.bind(cut, _models.duplicate()), false, "PES scene objects")
 
-func show_frame(objects: Array) -> void:
-	for model: Node3D in _models.values():
-		if model != null:
+func show_frame(pes_match: PesMatch, alpha: float) -> void:
+	for models: Array in _models.values():
+		for model: Node3D in models:
 			model.visible = false
-	# ponytail: a model that a scene shows twice is drawn once; no scene seen so far does.
-	for object: Dictionary in objects:
-		var model := _model(object["model"])
+	var used := {}
+	for object: Dictionary in pes_match.scene_objects(alpha):
+		_place([object["model"], ""], object["transform"], used)
+	var moved := pes_match.moved_objects(alpha)
+	for i in moved.size():
+		var model := _place([moved[i]["model"], moved[i]["skeleton"]], moved[i]["transform"], used)
 		if model != null:
-			model.transform = object["transform"]
-			model.visible = true
+			pes_match.pose_scene_object(i, model.get_node("Pose"), alpha)
 
 func _exit_tree() -> void:
 	if _task != NO_TASK:
 		_take_built()
 
-func _model(path: String) -> Node3D:
-	if not _models.has(path) and _task != NO_TASK:
+# The next one of its kind that this frame has not used yet.
+func _place(kind: Array, at: Transform3D, used: Dictionary) -> Node3D:
+	if not _models.has(kind) and _task != NO_TASK:
 		_take_built()
-	if not _models.has(path):
-		_stand(path, _build(path))
-	return _models[path]
+	if not _models.has(kind):
+		_stand(kind, _build(kind))
+	var models: Array = _models[kind]
+	if models.is_empty():
+		return null
+	var n: int = used.get(kind, 0)
+	used[kind] = n + 1
+	if n == models.size():
+		models.append(models[0].duplicate())
+		add_child(models[n])
+	var model: Node3D = models[n]
+	model.transform = at
+	model.visible = true
+	return model
 
 func _take_built() -> void:
 	# The thread may itself be waiting for the renderer to make a texture, which this thread does: serve it until the models stand.
@@ -53,25 +73,28 @@ func _take_built() -> void:
 		RenderingServer.force_sync()
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = NO_TASK
-	for path: String in _built:
-		_stand(path, _built[path])
+	for kind: Array in _built:
+		_stand(kind, _built[kind])
 	_built = {}
 
-func _stand(path: String, model: Node3D) -> void:
+func _stand(kind: Array, model: Node3D) -> void:
 	if model != null:
 		model.visible = false
 		add_child(model)
-	_models[path] = model
+	_models[kind] = [] if model == null else [model]
 
 # In the thread.
 func _build_cut(cut: String, known: Dictionary) -> void:
-	for path in _library.cut_models(cut):
-		if not known.has(path):
-			_built[path] = _build(path)
+	for object: PackedStringArray in _library.cut_models(cut):
+		var kind := [object[0], object[1]]
+		if not known.has(kind) and not _built.has(kind):
+			_built[kind] = _build(kind)
 
-func _build(path: String) -> Node3D:
-	var file := path.trim_prefix(CPK_PREFIX)
-	var model: Node3D = PesModelBuilder.new().build_model(_library, file.get_base_dir().path_join(PLATFORM_DIR) + file.get_file(), "")
+func _build(kind: Array) -> Node3D:
+	var file: String = kind[0].trim_prefix(CPK_PREFIX)
+	var pack := file.get_base_dir().path_join(PLATFORM_DIR) + file.get_file()
+	var builder := PesModelBuilder.new()
+	var model: Node3D = builder.build_model(_library, pack, "") if kind[1].is_empty() else builder.build_moved(_library, pack, kind[1].trim_prefix(CPK_PREFIX))
 	if model == null:
-		push_warning("no model of a scene's object: %s" % path)
+		push_warning("no model of a scene's object: %s" % kind[0])
 	return model
