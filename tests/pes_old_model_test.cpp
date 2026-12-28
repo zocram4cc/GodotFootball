@@ -300,7 +300,7 @@ TEST(OldModel, TakesTheShaderStatesAndPicturesOfTheMtl) {
   EXPECT_EQ(texture(hair, "SpecularMap_Tex_LIN"), "./|spe.dds");
   const pes::FmdlMesh& hairMesh = out->meshes[1];
   EXPECT_EQ(hairMesh.alphaFlags, pes::FmdlMesh::TWO_SIDED | pes::FmdlMesh::BLENDED | pes::FmdlMesh::ALPHA_TESTED);
-  EXPECT_FALSE(hairMesh.TestsFixedAlpha());  // its own reference, not PES21's
+  EXPECT_TRUE(hairMesh.TestsFixedAlpha());
   std::map<std::string, float> params;
   for (const auto& [name, v] : hair.params) params[name] = v.x;
   EXPECT_FLOAT_EQ(params.at("AlphaRef"), 254.0f / 255.0f);
@@ -310,6 +310,32 @@ TEST(OldModel, TakesTheShaderStatesAndPicturesOfTheMtl) {
   EXPECT_EQ(texture(out->materials[2], "SpecularMap"), "|%SYS_ZERO");  // the boots' map is not PES21's
   EXPECT_EQ(out->materials[3].technique, "fox3DDC_Blin");           // laid over what is under it
   EXPECT_EQ(out->meshes[0].alphaFlags, 0);
+}
+
+// Headphones, hats and horns have no bones: a face.xml's "head" models are written in the head bone's frame.
+TEST(OldModel, HangsABonelessModelOnTheHead) {
+  TestMesh loose = Triangle();
+  loose.boneGroup.clear();
+  loose.vertices[0] = {.pos = {0.1f, 0, 0.1f}, .nrm = {1, 0, 0}};
+  std::vector<pes::SklBone> pose = Pose(ARM);
+  pose.push_back({"sk_head", -1, {0, 0, -1, 0, 1, 0, 0, 1.64f, 0, -1, 0, 0.054f}});  // x up, y back, z to his right
+  std::string error;
+  auto out = Parse(Model({}, {"skin"}, {loose}), Mtl(Material("skin", "Basic_C", DIFFUSE)), pose, &error);
+  ASSERT_TRUE(out) << error;
+  pes::HangOnHead(*out, pose);
+  const pes::FmdlMesh& mesh = out->meshes[0];
+  ExpectNear(mesh.pos[0], {-0.1f, 1.74f, 0.054f});
+  ExpectNear(mesh.nrm[0], {0, 1, 0});
+  ASSERT_EQ(mesh.boneGroup.size(), 1u);
+  EXPECT_EQ(out->bones[size_t(mesh.boneGroup[0])].name, "sk_head");
+  ASSERT_EQ(mesh.joints.size(), mesh.pos.size());
+  EXPECT_EQ(mesh.weights[2].x, 1);
+
+  auto skinned = Parse(Model(ARM, {"skin"}, {Triangle()}), Mtl(Material("skin", "Basic_C", DIFFUSE)), pose, &error);
+  ASSERT_TRUE(skinned) << error;
+  pes::HangOnHead(*skinned, pose);
+  ExpectNear(skinned->meshes[0].pos[0], {0.2f, 1.4f, 0});
+  EXPECT_EQ(skinned->meshes[0].boneGroup.size(), 3u);
 }
 
 TEST(OldModel, ReadsTheWesysPackedFiles) {

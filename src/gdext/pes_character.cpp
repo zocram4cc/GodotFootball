@@ -825,10 +825,9 @@ void Build::AddMeshes(const pes::Fmdl& model, const std::string& entryPath, cons
       mat = MakeMaterial(model, mesh.materialIndex, kitSlot, mesh.alphaFlags);
       for (Ref<ShaderMaterial> sm = mat; sm.is_valid(); sm = sm->get_next_pass()) {
         sm->set_shader_parameter("two_sided", twoSided);
-        // The older materials that test alpha do so against their own reference.
-        if (older_ && fm)
-          for (const auto& [name, v] : fm->params)
-            if (name == "AlphaRef") sm->set_shader_parameter("older_alpha_ref", v.x);
+        // The older materials that test alpha do so against a fixed value (one material, one test: they are cached by material).
+        // OPEN: their .mtl's own reference (docs/re/pes-old-model.md 6).
+        if (older_) sm->set_shader_parameter("fixed_test", mesh.TestsFixedAlpha());
       }
     }
     const Array surface = SkinnedSurface(mesh, jointOfBone, &unbound_);
@@ -986,6 +985,8 @@ void Build::AddOlderPart(const pes::OldPart& part, const pes::OldSkin& skin) {
     UtilityFunctions::push_warning("older model unreadable: ", ToGd(model), " (", ToGd(err), ")");
     return;
   }
+  // Hats, headphones and their like have no bones and hang on the head (pes-old-model.md 4.3).
+  if (part.type == "head" || part.type == "hair") pes::HangOnHead(*parsed, pose_);
   // Skin with no picture of its own takes the man's colour, and his colour's shine.
   for (pes::FmdlMaterial& m : parsed->materials) {
     if (!m.technique.starts_with(SKIN_TECHNIQUE)) continue;

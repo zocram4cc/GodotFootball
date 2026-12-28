@@ -28,4 +28,9 @@ namespace pes {
 std::optional<Fmdl> ParseOldModel(std::span<const uint8_t> model, std::span<const uint8_t> mtl,
                                   std::span<const SklBone> pes21Pose, std::string* error);
 
+// For a model its face.xml lists as type "head" (and a hair): its meshes without a bone group are written in the head
+// bone's own frame (x up, y back, z to his right). They are put on pes21Pose's sk_head and weighted to it whole; meshes
+// with bones are left alone (docs/re/pes-old-model.md 4.3).
+void HangOnHead(Fmdl& model, std::span<const SklBone> pes21Pose);
+
 }  // namespace pes

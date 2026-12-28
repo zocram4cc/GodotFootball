@@ -16,9 +16,6 @@ void fragment() {
 		discard;
 	}
 	vec4 base = has_Base_Tex_LIN ? texture(Base_Tex_LIN, UV) : texture(Base_Tex_SRGB, UV);
-	if (pes_older_cut(base.a)) {
-		discard;
-	}
 	vec4 tint = self_colored ? SelfColor : vec4(1.0);
 	ALBEDO = (has_Base_Tex_LIN ? base.rgb : srgb_to_linear(base.rgb)) * tint.rgb / pes_exposure;
 #ifdef CONSTANT_BLEND

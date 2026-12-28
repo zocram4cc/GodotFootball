@@ -110,7 +110,7 @@ void fragment() {
 	translucency *= texture(SubTranslucent_Tex_LIN, uv1).r;
 #endif
 	ALBEDO = base.rgb;
-	if (alpha_tested && (older_alpha_ref >= 0.0 ? pes_older_cut(base.a) : base.a < (fixed_test ? PES_FIXED_TEST : pes_mesh(FRAGCOORD.xy)))) {
+	if (alpha_tested && base.a < (fixed_test ? PES_FIXED_TEST : pes_mesh(FRAGCOORD.xy))) {
 		discard;
 	}
 	vec4 srm = texture(SpecularMap_Tex_LIN, UV);

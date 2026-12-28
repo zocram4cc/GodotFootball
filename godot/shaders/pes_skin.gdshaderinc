@@ -37,11 +37,7 @@ void fragment() {
 #ifdef PES_TWO_SIDED
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;  // PES keeps the vertex normal on a back face, Godot turns it
 #endif
-	vec4 colour = texture(Base_Tex_SRGB, UV);
-	if (pes_older_cut(colour.a)) {
-		discard;
-	}
-	vec3 base = colour.rgb;
+	vec3 base = texture(Base_Tex_SRGB, UV).rgb;
 	if (maps_by_uv2) {
 		base = pes_hairs(base, texture(Brow_Tex, UV), BrowColor);
 		base = pes_hairs(base, texture(Beard_Tex, UV), BeardColor);

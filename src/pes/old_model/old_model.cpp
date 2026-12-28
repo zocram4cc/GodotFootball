@@ -23,6 +23,7 @@ constexpr float SAME_POSE = 3e-3f;
 constexpr float AT_ORIGIN = 1e-3f;
 constexpr std::string_view STATIC_BONE = "static";  // the engine's bone that nothing poses
 constexpr std::string_view FACE_BONE_PREFIX = "skf_";
+constexpr std::string_view HEAD_BONE = "sk_head";
 
 // PES15's bones that PES21 has no name for, onto the bone that takes their weight (4cc-studio's skeletons/fold.rs).
 constexpr std::pair<std::string_view, std::string_view> RENAMED[] = {
@@ -277,6 +278,26 @@ std::optional<Fmdl> ParseOldModel(std::span<const uint8_t> model, std::span<cons
     Rebind(mesh, skeleton->moves);
   }
   return out;
+}
+
+void HangOnHead(Fmdl& model, std::span<const SklBone> pes21Pose) {
+  const auto head = std::find_if(pes21Pose.begin(), pes21Pose.end(), [](const SklBone& b) { return b.name == HEAD_BONE; });
+  if (head == pes21Pose.end()) return;
+  for (FmdlMesh& mesh : model.meshes) {
+    if (!mesh.boneGroup.empty()) continue;
+    auto bone = std::find_if(model.bones.begin(), model.bones.end(), [](const FmdlBone& b) { return b.name == HEAD_BONE; });
+    if (bone == model.bones.end())
+      bone = model.bones.insert(bone, {std::string(HEAD_BONE), -1, head->Position(), head->Position()});
+    mesh.boneGroup = {int(bone - model.bones.begin())};
+    mesh.joints.assign(mesh.pos.size(), {0, 0, 0, 0});
+    mesh.weights.assign(mesh.pos.size(), {1, 0, 0, 0});
+    for (Vec3& p : mesh.pos) p = Apply(head->matrix, p, 1);
+    for (Vec3& n : mesh.nrm) n = Apply(head->matrix, n, 0);
+    for (Vec4& t : mesh.tan) {
+      const Vec3 turned = Apply(head->matrix, {t.x, t.y, t.z}, 0);
+      t = {turned.x, turned.y, turned.z, t.w};
+    }
+  }
 }
 
 }  // namespace pes

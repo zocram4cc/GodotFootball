@@ -117,8 +117,8 @@ poses and the look (`man_look`, from the team file) from PES 2021. Chosen here, 
 - A model listed with another folder's `.mtl` takes the materials that one lacks from the `.mtl` of the
   same name beside the model. The AET compiler writes such a `face.xml` for a team's shared models
   (`material="./materials.mtl"`); what PES 2017 does with it is OPEN.
-- A material that tests alpha keeps what lies above its own `alpharef` (INF: the comparison is not read;
-  cgl's references are all 0, and a test that kept them too would test nothing).
+- A material that tests alpha cuts below PES 2021's fixed 64/255, not at its own `alpharef`: what PES 2017
+  does with that is OPEN (`pes-old-model.md` 6).
 
 ## Open
 

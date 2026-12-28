@@ -30,9 +30,6 @@ void fragment() {
 		discard;
 	}
 	vec4 base = texture(Base_Tex_SRGB, UV);
-	if (pes_older_cut(base.a)) {
-		discard;
-	}
 	ALBEDO = srgb_to_linear(base.rgb);
 	ALPHA = base.a * AlbedoBlendRate.x;  // decal weight: GB2.w = base.a (report 4, line 422)
 

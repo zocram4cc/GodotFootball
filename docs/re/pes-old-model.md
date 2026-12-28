@@ -162,8 +162,16 @@ every version (e.g. `dsk_clavicle_*` without `sk_shoulder_*`); the 14 that lack 
 where PES21's rest. Bones that rest at the origin say nothing at all about a pose (the 54 `ValveBiped.*` bones of the
 export `his/.../hair_high_win32.model`): see 5.
 
-A mesh without a bone group (headphones, a television: a few in the 4cc packs) has no joints or weights; the builder
-binds it whole to the body joint, so it does not turn with a head. What PES17 moves such a mesh with is OPEN.
+### 4.3 Models without bones
+
+88 models of the 4cc packs have no bones at all (stock PES17 has them too: banners, the boot editor's boots, the
+referee's closed flag, the 2D face; none of those is a part of a man in a match). Where they lie says what they hang on:
+- Those a `face.xml` lists as type `head` (22: headphones, hats, horns) are written around the origin, in the head bone's
+  own frame: x up, y back, z to his right (`body.skl`'s `sk_head`, as `face.skl`'s). Headphones span 0 to 0.20 in x
+  and -0.10 to 0.10 in z. `HangOnHead` moves them by PES21's `sk_head` bind and weights them to it; the builder calls it
+  for parts of type `head`, and for a hair (three boneless hairs, written the same way).
+- Those listed as `parts`, `part` or `uniform` (37) are written in the man's space (a ball, a door, a car at its place
+  beside him). They stay there, bound to the body joint. INF: PES17's program is not read.
 
 ## 5. Bone names
 
@@ -182,15 +190,19 @@ The install's `.mtl` files name 56 shaders (61 spellings: some are written in bo
 technique nearest to what it does; "blended" is `alphablend` 1, which PES21's opaque lit techniques do not do, so
 such a material takes the decal technique.
 
-States: `twosided` (1, rarely 2) to two-sided; `alphatest` to alpha-tested against the material's own `alpharef` (0 to
-255; the install's are mostly 0, 254 and 64), which goes along as the parameter `AlphaRef` and which the lit, unlit, skin
-and decal shaders test (`older_alpha_ref`, `pes_common.gdshaderinc`): drawn where alpha is above it. INF: PES17's
-comparison is not read (its `ps_3_0` pack tests no alpha, so the test is render state its program sets); "above" is the
-only reading under which a reference of 0 tests anything. The hair shaders do not ask: the stock hair's 254
-(`hairparts_htShader`) marks the solid pass of a hair drawn in two, which PES21's hair shader does itself, and cutting at
-it left three of three men looked at half bald. `alphablend` to blended, with `blendmode` 1 (31 materials, glows of the
-stadium passages; INF) as added; `shadowcaster` 0 to no shadow. Not carried: `ztest`, `zwrite`, and a sampler's `srgb`,
-filters and address modes.
+States: `twosided` (1, rarely 2) to two-sided; `alphatest` to alpha-tested; `alphablend` to blended, with `blendmode` 1
+(31 materials, glows of the stadium passages; INF) as added; `shadowcaster` 0 to no shadow. Not carried: `ztest`,
+`zwrite`, and a sampler's `srgb`, filters and address modes.
+
+**`alpharef` (OPEN).** A tested material cuts below PES21's fixed 64/255 (hair by PES21's own hair rules). Its own
+reference goes along as the parameter `AlphaRef`, which nothing reads, because no rule found for it holds:
+- PES17's own files pair `alphatest` 1, `alpharef` 254 with `alphablend` 0 (1198 hair, 36 hair-transfer and 1 basic
+  material), never with blending, so it is not the usual two passes written in the states.
+- Cutting where alpha is not above the reference cannot be what PES17 does with them: the stock faces' hair pieces
+  (`hairparts_htShader`, `dt36`) have mid alpha over 23 to 81 % of their pictures, one under 0.5 % at or above 254. Drawn
+  that way here, three of three men went half bald, and 71207 (a 4cc `Basic_C` hair at 254) lost a patch at the temple.
+- PES17's hair and basic pixel shaders (`dt15`, `shader_bin/spack.bin`, `ps_3_0`) give the diffuse picture's alpha out
+  unchanged and test none, so what compares it is state its program sets; the program is protected and was not read.
 
 Samplers: `DiffuseMap` to `Base_Tex_SRGB`, `NormalMap` to `NormalMap_Tex_NRM` (PES17's maps hold x in alpha and y in
 green, as PES21's do), `SpecularMap` to `SpecularMap_Tex_LIN`. PES17's face and skin maps hold specular in red and
@@ -275,7 +287,7 @@ PES21's rest pose, the farthest by 49 cm (a mascot face whose whole skeleton sit
 **Against another reader** (`compare_old_models.py`, the pes-model add-on): 219 export models, 699 meshes, 3893885
 vertices: 0 differ.
 
-**Tests**: `pes_old_model_test`, 10 on `.model` files built in code, also run with AddressSanitizer and UBSan; each of 14
+**Tests**: `pes_old_model_test`, 11 on `.model` files built in code, also run with AddressSanitizer and UBSan; each of 14
 single mutations of the reader turned one of them red.
 
 To run:
