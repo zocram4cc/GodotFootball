@@ -343,6 +343,13 @@ TEST(OldModel, LeavesOutWhatHasNoMaterialOrNoFaces) {
   const auto hidden = Parse(model, Mtl(""), Pose(ARM), &error);
   ASSERT_TRUE(hidden) << error;
   EXPECT_TRUE(hidden->meshes.empty());
+  // Two .mtl one after the other: the second fills what the first lacks, the first wins a name both have.
+  Bytes both = Mtl(Material("skin", "Basic_C", DIFFUSE));
+  Append(both, Mtl(Material("skin", "Constant", DIFFUSE) + Material("hidden", "Basic_C", DIFFUSE)));
+  const auto filled = Parse(model, both, Pose(ARM), &error);
+  ASSERT_TRUE(filled) << error;
+  ASSERT_EQ(filled->meshes.size(), 2u);
+  EXPECT_EQ(filled->materials[size_t(filled->meshes[0].materialIndex)].shader, "Basic_C");
 }
 
 // A geometry without vertices may name its data past the end of the file, as the stock ones do.
