@@ -62,6 +62,14 @@ vec3 pes_transmittance(float mu, vec3 beta_r, float h_r, vec3 beta_m_ext, float 
 // covered or more is solid. A mesh with the flag for it has a tile of 64 throughout (docs/ports/pes-port-HandsAndHair.md 5).
 const float PES_MESH_REACH = 127.0 / 255.0;
 const float PES_FIXED_TEST = 64.0 / 255.0;
+// An older material's own alpha reference (PES 14 to 17, the .mtl's `alpharef`): it draws where alpha is above it, in
+// place of PES 2021's test. Below 0: not such a material. INF: the older program's comparison is not read; most of its
+// materials test against 0, which only "above" makes a test. The hair shaders do not ask: the older hair materials' 254
+// marks the solid pass of a hair drawn in two, as PES 2021's own hair shader draws it, and cutting at it thins the head.
+uniform float older_alpha_ref = -1.0;
+bool pes_older_cut(float alpha) {
+	return older_alpha_ref >= 0.0 && alpha <= older_alpha_ref;
+}
 float pes_mesh(vec2 pixel) {
 	uvec2 at = uvec2(pixel) & uvec2(7u);
 	uint across = at.x ^ at.y, rank = 0u;

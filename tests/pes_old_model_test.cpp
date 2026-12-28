@@ -300,7 +300,7 @@ TEST(OldModel, TakesTheShaderStatesAndPicturesOfTheMtl) {
   EXPECT_EQ(texture(hair, "SpecularMap_Tex_LIN"), "./|spe.dds");
   const pes::FmdlMesh& hairMesh = out->meshes[1];
   EXPECT_EQ(hairMesh.alphaFlags, pes::FmdlMesh::TWO_SIDED | pes::FmdlMesh::BLENDED | pes::FmdlMesh::ALPHA_TESTED);
-  EXPECT_TRUE(hairMesh.TestsFixedAlpha());
+  EXPECT_FALSE(hairMesh.TestsFixedAlpha());  // its own reference, not PES21's
   std::map<std::string, float> params;
   for (const auto& [name, v] : hair.params) params[name] = v.x;
   EXPECT_FLOAT_EQ(params.at("AlphaRef"), 254.0f / 255.0f);

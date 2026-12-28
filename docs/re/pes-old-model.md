@@ -47,6 +47,7 @@ Offsets inside a section count from the section's start, unless said otherwise.
 **Section 1**: record array of 16 or 20 bytes `{u32 1, u32 vertex set, u32 face descriptor, u32 0, [u32 extras]}`.
 - Vertex set: record array of one `u32`, the field table.
 - Field table: record array (8-byte header: cloth, 0) of 20 bytes `{u32 data, u32 type, u32 format, u32 count, u32 0}`.
+  A geometry without vertices may name its `data` past the end of the file (six faces of `4cc_40_faces.cpk`).
 
 | type | what | format |
 |---:|---|---|
@@ -69,6 +70,13 @@ of section 4** (so they can be negative). `group array` (from section 4) is a re
 from section 4, pointing at a bone-group entry of section 0.
 
 ## 2. `.mtl`
+
+A part is hidden with an empty `<materialset>` (501 of the install's `.mtl`) or one that names other materials: a mesh
+whose material the `.mtl` does not hold is left out, as is a mesh without faces (INF: that PES17 draws nothing there is
+not read in its program). `ParseOldModel` takes two `.mtl` written one after the other, the first material of a name
+winning: a `face.xml` lists a team's shared model with a `./materials.mtl` that holds only the face's materials, and the
+model's own folder has the rest (`docs/re/pes-old-looks.md`). A `.mtl` without its `</materialset>` is refused as cut
+short (every non-empty one of the install has it).
 
 XML: `<materialset>` of `<material name shader>` with `<sampler name path ...>`, `<state name value>` and
 `<vector name x y z w>`. The install has 11000 of them; 19 are not well-formed XML (stadiums: mismatched closing tags),
@@ -171,10 +179,15 @@ The install's `.mtl` files name 56 shaders (61 spellings: some are written in bo
 technique nearest to what it does; "blended" is `alphablend` 1, which PES21's opaque lit techniques do not do, so
 such a material takes the decal technique.
 
-States: `twosided` (1, rarely 2) to two-sided; `alphatest` to alpha-tested with PES21's fixed reference (64/255), the
-material's own `alpharef` (0, 50, 64, 150, 175, 254) going along as the parameter `AlphaRef`; `alphablend` to blended,
-with `blendmode` 1 (31 materials, glows of the stadium passages; INF) as added; `shadowcaster` 0 to no shadow. Not
-carried: `ztest`, `zwrite`, and a sampler's `srgb`, filters and address modes.
+States: `twosided` (1, rarely 2) to two-sided; `alphatest` to alpha-tested against the material's own `alpharef` (0 to
+255; the install's are mostly 0, 254 and 64), which goes along as the parameter `AlphaRef` and which the lit, unlit, skin
+and decal shaders test (`older_alpha_ref`, `pes_common.gdshaderinc`): drawn where alpha is above it. INF: PES17's
+comparison is not read (its `ps_3_0` pack tests no alpha, so the test is render state its program sets); "above" is the
+only reading under which a reference of 0 tests anything. The hair shaders do not ask: the stock hair's 254
+(`hairparts_htShader`) marks the solid pass of a hair drawn in two, which PES21's hair shader does itself, and cutting at
+it left three of three men looked at half bald. `alphablend` to blended, with `blendmode` 1 (31 materials, glows of the
+stadium passages; INF) as added; `shadowcaster` 0 to no shadow. Not carried: `ztest`, `zwrite`, and a sampler's `srgb`,
+filters and address modes.
 
 Samplers: `DiffuseMap` to `Base_Tex_SRGB`, `NormalMap` to `NormalMap_Tex_NRM` (PES17's maps hold x in alpha and y in
 green, as PES21's do), `SpecularMap` to `SpecularMap_Tex_LIN`. PES17's face and skin maps hold specular in red and
@@ -249,12 +262,25 @@ cloth. PES17's wrinkle, detail and environment maps, and its specular colour and
 
 ## 8. Proof
 
-Not yet run: nothing here has been built. To run:
+**Count** (`pes_old_model_check`, the exports, the compiled cgl CPK, `4cc_40_faces`, `4cc_45_uniform`,
+`4cc_50_other_faces`, `4cc_35_referees`): 8420 `.model` files, all parsed; 16333 meshes drawn, 69756215 vertices,
+86223695 triangles. 1506 meshes of 663 models are left out by the tool's pairing (every `.mtl` of the folder): empty
+placeholder faces, sets naming other materials, and shared models whose materials lie elsewhere. 104 models were moved to
+PES21's rest pose, the farthest by 49 cm (a mascot face whose whole skeleton sits lower). Bones PES21 has not:
+`dsk_hair` (94 models), `dsk_belly_scall`, `dsk_belly_scal1` (13), `static` (445).
+
+**Against another reader** (`compare_old_models.py`, the pes-model add-on): 219 export models, 699 meshes, 3893885
+vertices: 0 differ.
+
+**Tests**: `pes_old_model_test`, 10 on `.model` files built in code, also run with AddressSanitizer and UBSan; each of 14
+single mutations of the reader turned one of them red.
+
+To run:
 
 ```sh
 cmake --build build --target pes_old_model_test pes_old_model_check
 ctest --test-dir build -R OldModel
-build/apps/pes_old_model_check --pes21 "$PES21_ROOT" --dump "$DUMP" EXPORTS_FOLDER 4cc_40_faces.cpk 4cc_50_other_faces.cpk
+build/apps/pes_old_model_check --pes21 "$PES21_ROOT" EXPORTS_FOLDER 4cc_40_faces.cpk 4cc_50_other_faces.cpk
 build/apps/pes_old_model_check --dump "$DUMP_AS_MADE" EXPORTS_FOLDER
 tools/dev/compare_old_models.py ADDON/ModelFile.py "$DUMP_AS_MADE"
 ```

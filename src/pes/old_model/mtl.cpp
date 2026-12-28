@@ -160,9 +160,8 @@ MtlMaterial Convert(Source&& source) {
     if (source.State("blendmode") == "1") out.alphaFlags |= 1;  // added to what lies behind
   }
   if (source.State("alphatest") == "1") {
-    // PES17 tests against the material's own reference; PES21 has one fixed one. The reference goes along as a param.
+    // PES17 tests against the material's own reference, which the shaders read (AlphaRef, pes_common.gdshaderinc).
     out.alphaFlags |= FmdlMesh::ALPHA_TESTED;
-    out.shadowFlags |= FmdlMesh::FIXED_TEST;
     out.material.params.push_back({"AlphaRef", {Number(source.State("alpharef")) / 255.0f, 0, 0, 0}});
   }
   if (source.State("shadowcaster") == "0") out.shadowFlags |= FmdlMesh::CASTS_NO_SHADOW;
