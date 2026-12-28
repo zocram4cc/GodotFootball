@@ -175,6 +175,10 @@ func _add_sides_page() -> void:
 	_menu.add_film("sides", FOLDER % SIDES_FILM, "sideSelect")
 	for side in 2:
 		_menu.set_text("sides", "text_" + SIDES[side], _lists.text(TEXT_SIDES[side]), CENTRE, 1.0, MATCH_BOLD, "headline", _colours[WHITE])
+	# INF: which plates; the film has one large rectangle and seven lines, and the names on it are dark.
+	_add_plate("sides", "plate_0", "cmnPlateBasePopup")
+	for line in range(1, Sides.BOXES):
+		_add_plate("sides", "plate_%d" % line, "cmnPlateUnderLine")
 	for box in Sides.BOXES:
 		_menu.add_film_in("sides", "sideSelectWindow_%d" % box, "", BOX % box, FOLDER % SIDES_FILM, "sideSelectWindow", false)
 		_add_arrows(BOX % box, "arrows")
@@ -193,8 +197,11 @@ func _fill_sides() -> void:
 			_menu.move_clip(film, clip, Vector2.ZERO if on and place == at else OFF_STAGE)
 			_menu.play(film, "padColor_%d" % box, clip)
 			_menu.play(film, "cursorOver", clip)
-			_menu.set_text(film, "personalDataName", OWN_NAME % (box + 1), CENTRE, 1.0, PES, clip, _colours[WHITE])
-			_menu.play(film, "padShape_on" if on and place != at and sides.may_go(box, place) else "padShape_off", "d_padShape_%d" % place)
+			_menu.set_text(film, "personalDataName", OWN_NAME % (box + 1), CENTRE, 1.0, PES, clip, _colours[DARK])
+			# PES draws the empty places of every box, connected or not; of the first one not the middle (0x140C67F32).
+			_menu.play(film, "padShape_off" if box == 0 and place == Sides.MIDDLE else "padShape_on", "d_padShape_%d" % place)
+		for arrow in 2:
+			_menu.show_film("%s/arrows/arrow_%d" % [film, arrow], on and sides.may_go(box, at + (1 if arrow else -1)))
 		_menu.play(film, "manager_home" if at == Sides.HOME else "manager_away")
 		_menu.play(film, "manager_on" if on and at != Sides.MIDDLE else "manager_off")
 
