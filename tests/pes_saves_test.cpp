@@ -321,6 +321,40 @@ TEST(EditContainer, OpensEveryVersionsHeaderAndSaysWhenItIsCutOrSomethingElse) {
   EXPECT_NE(error.find("tables"), std::string::npos) << error;
 }
 
+// The squad is told in line-up order, so whatever points at a man by his slot in the roster (captain, takers, the man of an
+// instruction) has to follow him. A PES 17 data block of one team whose line-up is its roster backwards.
+TEST(EditData, ReferencesFollowTheManWhenTheLineUpReordersTheSquad) {
+  constexpr size_t kPlayers = 0x78, kTeams = 0x3C3E58, kRosters = 0x475A90, kTactics = 0x490640, kMen = 11;
+  std::vector<uint8_t> data(kTactics + 628, 0);
+  const auto put = [&](size_t at, uint32_t v, size_t bytes) { std::memcpy(&data[at], &v, bytes); };
+  put(0x5C, kMen, 2);
+  put(0x60, 1, 2);
+  put(kTeams, 700, 4);
+  put(kRosters, 700, 4);
+  put(kTactics, 700, 4);
+  for (size_t i = 0; i < kMen; ++i) {
+    put(kPlayers + 188 * i, uint32_t(9000 + i), 4);
+    put(kRosters + 4 + 4 * i, uint32_t(9000 + i), 4);
+    data[kRosters + 4 + 4 * 32 + i] = uint8_t(20 + i);  // his shirt
+    data[kTactics + 484 + i] = uint8_t(kMen - 1 - i);    // the line-up
+  }
+  data[kTactics + 516] = 2;       // long free kick: the man of slot 2
+  data[kTactics + 525] = 3;       // captain
+  data[kTactics + 4 + 108] = 12;  // PES 17's counter target, and his slot
+  data[kTactics + 4 + 112] = 1;
+  std::string error;
+  const auto teams = TeamsFromData(17, data, &error);
+  ASSERT_TRUE(teams) << error;
+  const Team& team = teams->at(0);
+  ASSERT_EQ(team.players.size(), kMen);
+  EXPECT_EQ(team.players[0].id, 9010u);
+  EXPECT_EQ(team.players[0].shirt, 30);
+  EXPECT_EQ(team.players.at(team.tactics.free_kick_long).id, 9002u);
+  EXPECT_EQ(team.players.at(team.tactics.captain).id, 9003u);
+  EXPECT_EQ(team.tactics.presets[0].attack[0].what, 15) << "PES21's number for counter target";
+  EXPECT_EQ(team.players.at(team.tactics.presets[0].attack[0].player).id, 9001u);
+}
+
 TEST(SaveInstall, EveryTeamOfEveryRealSaveSurvivesTheTeamFile) {
   const char* paths = std::getenv("PES_EDIT_SAVES");
   if (!paths) GTEST_SKIP() << "PES_EDIT_SAVES unset";
