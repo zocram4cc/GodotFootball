@@ -62,7 +62,8 @@ var _lists: Object
 var _rains := {}  # stadium: [may rain, may snow]
 
 ## lists: PesMatchLists. program: what `pes_match STATE IMAGE --menu` prints of the teams, the stadiums and the settings PES was left with.
-func setup(lists: Object, program: String) -> void:
+## kept: what system.conf says, which counts over PES's.
+func setup(lists: Object, program: String, kept: Dictionary = {}) -> void:
 	_lists = lists
 	var had := {}
 	for line in program.split("\n", false):
@@ -79,6 +80,7 @@ func setup(lists: Object, program: String) -> void:
 		var known := Array(league["teams"]).filter(func(number: int) -> bool: return teams.has(number))
 		if not known.is_empty():
 			leagues.append({"competition": league["competition"], "flag": league["flag"], "name": league["name"], "teams": known})
+	had.merge(kept, true)
 	_add_settings(had)
 	_add_surroundings(had)
 
@@ -103,7 +105,30 @@ func captain(side: int) -> int:
 
 ## One step along a row, around its ends.
 func step(row: Dictionary, by: int) -> void:
+	row["chosen"] = true
 	pick(row, posmod(row["at"] + by, row["options"].size()))
+
+## What the rows the player stepped along say now, by the program's names, for system.conf; "" for a random one and for the home
+## team's own ground, which no number of a file stands for.
+func changed() -> Dictionary:
+	var out := {}
+	for row in settings + surroundings:
+		if not row.has("chosen"):
+			continue
+		var option: Dictionary = row["options"][row["at"]]
+		var values: Dictionary = option.get("set", {})
+		if option.has("season"):
+			var fixed: bool = option["season"] <= WINTER and option["weather"] <= SNOW
+			out["season"] = str(option["season"]) if fixed else ""
+			out["weather"] = str(option["weather"]) if fixed else ""
+		elif option.has("set") and not option.has("home"):
+			for name: String in values:
+				out[name] = str(values[name])
+		else:
+			for other: Dictionary in row["options"]:
+				for name: String in other.get("set", {}):
+					out[name] = ""
+	return out
 
 func pick(row: Dictionary, at: int) -> void:
 	row["at"] = at
@@ -232,16 +257,6 @@ func _add_settings(had: Dictionary) -> void:
 		settings.append(_row(labels[settings.size()], helps[settings.size()], options, had))
 	for which: String in CUTSCENE_ROWS:
 		settings.append(_row(CUTSCENE_ROWS[which][0], CUTSCENE_ROWS[which][1], Cutscenes.options(which), had))
-
-## The chosen cutscenes by name, to be kept for another day.
-func cutscenes() -> PackedStringArray:
-	return PackedStringArray(settings.slice(PES_SETTINGS).map(func(row: Dictionary) -> String: return row["options"][row["at"]]["text"]))
-
-## Names no longer known are the first, PES's own choice.
-func choose_cutscenes(names: PackedStringArray) -> void:
-	for i in mini(names.size(), settings.size() - PES_SETTINGS):
-		var row := settings[PES_SETTINGS + i]
-		row["at"] = maxi(row["options"].map(func(o: Dictionary) -> String: return o["text"]).find(names[i]), 0)
 
 func _add_surroundings(had: Dictionary) -> void:
 	var labels := _texts(STADIUM_LABELS, 5)

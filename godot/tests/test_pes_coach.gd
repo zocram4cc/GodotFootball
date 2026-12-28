@@ -16,6 +16,10 @@ class Match:
 	func hud() -> Dictionary:
 		return {"sides": [{"team": "HOME", "attack_level": 4}, {"team": "AWAY", "attack_level": 2}]}
 
+class Keys:
+	func value(name: String) -> String:
+		return "I" if name == "key-1-up" else ""
+
 var failures := 0
 
 func check(got: Variant, wanted: Variant, what: String) -> void:
@@ -28,13 +32,14 @@ func _initialize() -> void:
 	var coach := preload("res://match/hud/pes_coach.gd").new()
 	root.add_child(coach)
 	coach.setup(played)
+	var at := {"coach": coach}  # a lambda keeps its own copy of a local
 	var keys := func(pressed: Array) -> Array:
 		played.orders.clear()
 		for key: Key in pressed:
 			var event := InputEventKey.new()
 			event.physical_keycode = key
 			event.pressed = true
-			coach._unhandled_key_input(event)
+			at["coach"]._unhandled_key_input(event)
 		return played.orders.duplicate()
 	check(keys.call([KEY_W, KEY_S, KEY_UP, KEY_DOWN]), ["1 level up", "1 level down", "2 level up", "2 level down"], "attack level")
 	check(keys.call([KEY_1, KEY_4, KEY_7, KEY_0]), ["1 tactic 1", "1 tactic 4", "2 tactic 1", "2 tactic 4"], "instructions")
@@ -50,4 +55,11 @@ func _initialize() -> void:
 	var text: PackedStringArray = coach.lines(coach._sides[0], 0, played.coach()[0], played.hud()["sides"][0])
 	check(text.has("  waits: 42 man 12 for 33 man 3"), true, "the waiting change is listed")
 	check(text.has("> GK  30 man 0  90%"), true, "the man marked is listed")
+	# system.conf's keys count over the built-in ones, and the ones it replaces stop working.
+	var own := preload("res://match/hud/pes_coach.gd").new()
+	root.add_child(own)
+	own.setup(played, Keys.new())
+	at["coach"] = own
+	check(keys.call([KEY_I, KEY_W, KEY_S]), ["1 level up", "1 level down"], "the file's key for level up, the built-in one for down")
+	check(own._help.text.contains("I  S"), true, "the help names them")
 	quit(1 if failures else 0)

@@ -9,24 +9,20 @@ const MARGIN := Vector2(12, 150)  # below the scoreboard
 const WIDTH := 430.0
 
 enum { UP, DOWN, BACK, NEXT, LINE_UP, LINE_DOWN, CHANGE, PLAN, LEAVE, FIRST_INSTRUCTION }
-# By place on the keyboard, whatever its layout prints there. Home, away.
+# What system.conf calls the actions, in the order above; the instructions follow.
+const ACTIONS: Array[String] = ["up", "down", "back", "next", "line-up", "line-down", "change", "plan", "leave",
+		"instruction-1", "instruction-2", "instruction-3", "instruction-4"]
+# By place on the keyboard, whatever its layout prints there; system.conf's own count instead. Home, away.
 const KEYS: Array[Dictionary] = [
 	{KEY_W: UP, KEY_S: DOWN, KEY_A: BACK, KEY_D: NEXT, KEY_E: CHANGE, KEY_R: PLAN, KEY_Q: LEAVE, KEY_X: LINE_UP, KEY_Z: LINE_DOWN,
 		KEY_1: FIRST_INSTRUCTION, KEY_2: FIRST_INSTRUCTION + 1, KEY_3: FIRST_INSTRUCTION + 2, KEY_4: FIRST_INSTRUCTION + 3},
 	{KEY_UP: UP, KEY_DOWN: DOWN, KEY_LEFT: BACK, KEY_RIGHT: NEXT, KEY_ENTER: CHANGE, KEY_P: PLAN, KEY_BACKSPACE: LEAVE, KEY_PERIOD: LINE_UP, KEY_COMMA: LINE_DOWN,
 		KEY_7: FIRST_INSTRUCTION, KEY_8: FIRST_INSTRUCTION + 1, KEY_9: FIRST_INSTRUCTION + 2, KEY_0: FIRST_INSTRUCTION + 3},
 ]
-const HELP := """COACH MODE                      team 1     team 2
-attack level up, down           W  S       Up  Down
-preset tactics back, next       A  D       Left  Right
-defensive line up, down         X  Z       .  ,
-instructions 1 to 4 on, off     1 2 3 4    7 8 9 0
-change a man                    E          Enter
-sliders, styles, instructions   R          P
-in a list: choose, set          the four keys above
-in a list: take, leave          E  Q       Enter  Backspace
-Space skips the walk-in
-F1 these keys   F2 match menu   F3 debug"""
+const HELP_ROWS: Array = [["attack level up, down", [UP, DOWN]], ["preset tactics back, next", [BACK, NEXT]],
+	["defensive line up, down", [LINE_UP, LINE_DOWN]],
+	["instructions 1 to 4 on, off", [FIRST_INSTRUCTION, FIRST_INSTRUCTION + 1, FIRST_INSTRUCTION + 2, FIRST_INSTRUCTION + 3]],
+	["change a man", [CHANGE]], ["sliders, styles, instructions", [PLAN]], ["in a list: take, leave", [CHANGE, LEAVE]]]
 
 const PRESETS := 3  # main, offensive, defensive in PES's own menu
 const LEVEL_NAMES: Array[String] = ["-2 all-out defence", "-1", "0", "+1", "+2 all-out attack"]
@@ -60,9 +56,21 @@ var _match: Object  # PesMatch, or a test's stand-in
 var _sides: Array[Bench] = [Bench.new(), Bench.new()]
 var _help := Label.new()
 var _help_on := false
+var _keys: Array[Dictionary] = []  # by side: keycode -> action
+var _help_key := KEY_F1
 
-func setup(of: Object) -> void:
+# `file`: system.conf, whose keys count over KEYS.
+func setup(of: Object, file: Object = null) -> void:
 	_match = of
+	_keys = []
+	for side in KEYS.size():
+		var keys := {}
+		for action in ACTIONS.size():
+			var said: String = file.value("key-%d-%s" % [side + 1, ACTIONS[action]]) if file else ""
+			keys[OS.find_keycode_from_string(said) if said else KEYS[side].find_key(action)] = action
+		_keys.append(keys)
+	if file and file.value("key-coach"):
+		_help_key = OS.find_keycode_from_string(file.value("key-coach"))
 	layer = LAYER
 	for side in _sides.size():
 		_print_with(_sides[side].label)
@@ -76,7 +84,7 @@ func setup(of: Object) -> void:
 	_help.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_help.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_help.offset_bottom = -MARGIN.x
-	_help.text = HELP
+	_help.text = _help_text(file)
 	_help.visible = false
 
 func _print_with(label: Label) -> void:
@@ -92,11 +100,23 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or _match == null:
 		return
-	if key.physical_keycode == KEY_F1 and not key.echo:
+	if key.physical_keycode == _help_key and not key.echo:
 		_help_on = not _help_on
-	for side in KEYS.size():
-		if KEYS[side].has(key.physical_keycode):
-			press(side, KEYS[side][key.physical_keycode])
+	for side in _keys.size():
+		if _keys[side].has(key.physical_keycode):
+			press(side, _keys[side][key.physical_keycode])
+
+func _help_text(file: Object) -> String:
+	var names := func(side: int, actions: Array) -> String:
+		return "  ".join(actions.map(func(action: int) -> String: return OS.get_keycode_string(_keys[side].find_key(action))))
+	var lines := ["%-32s%-16s%s" % ["COACH MODE", "team 1", "team 2"]]
+	for row: Array in HELP_ROWS:
+		lines.append("%-32s%-16s%s" % [row[0], names.call(0, row[1]), names.call(1, row[1])])
+	var other := func(name: String, otherwise: String) -> String: return file.value(name) if file and file.value(name) else otherwise
+	lines.append("in a list: choose, set          the four keys above")
+	lines.append("%s skips the walk-in" % other.call("key-skip", "Space"))
+	lines.append("%s these keys   %s match menu   %s debug" % [OS.get_keycode_string(_help_key), other.call("key-menu", "F2"), other.call("key-debug", "F3")])
+	return "\n".join(lines)
 
 func press(side: int, what: int) -> void:
 	var s := _sides[side]

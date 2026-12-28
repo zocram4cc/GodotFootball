@@ -3,6 +3,7 @@
 //   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--skills FILE]
 //
 // --home-file, --away-file: a team file whose squad, players and tactics stand in place of the install's team of its number (docs/team-files.md).
+// --system FILE: the match's settings that no option gives are taken from this system.conf (docs/system-file.md).
 // --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --menu: the same for the menus before a match (pes_match_teams.hpp). --plan: both teams' game plans in place of a match (docs/ports/pes-port-CoachMode.md 9a). --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
 // --order TEXT, with --plan: a coach's order for the teams' plans, as before a match; may repeat.
 // --skills: who has which player skill of ours (src/pes/player_skills/README.md).
@@ -62,6 +63,7 @@
 #include "pes_match_system.hpp"
 #include "pes_match_team_file.hpp"
 #include "pes_match_teams.hpp"
+#include "pes/saves/system_file.hpp"
 #include "pes/vfs.hpp"
 
 namespace {
@@ -75,7 +77,7 @@ constexpr int kNoMatch = 3;  // what --teams and --menu exit with for such a sta
 
 constexpr const char* kUsage =
     "usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--one-match] [--skills FILE]\n"
-    "       [--home-file TEAM_FILE] [--away-file TEAM_FILE]\n"
+    "       [--home-file TEAM_FILE] [--away-file TEAM_FILE] [--system SYSTEM_CONF]\n"
     "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--ball N] [--night 0|1] [--weather 0|1|2] [--season 0|1] [--grass 0|1|2] [--pitch 0|1|2]\n"
     "       [--level N] [--injuries 0|1] [--substitutions N] [--extra-substitutions N] [--home-condition N] [--away-condition N] [--home-kit N] [--away-kit N]";
 
@@ -93,6 +95,7 @@ struct Options {
   const char* team_files[2] = {};  // --home-file, --away-file: that side's team in place of the install's of its number
   std::vector<std::string> orders;  // --order: the coaches' orders the plans are to hold
   const char* light_file = nullptr;  // only work out the light of --stadium, for --night, --weather and --season, into this file
+  const char* system_file = nullptr;
 };
 
 Options ParseOptions(int argc, char** argv) {
@@ -112,12 +115,13 @@ Options ParseOptions(int argc, char** argv) {
       options.plans_only = true, plain = std::min(plain, i);
       continue;
     }
-    if (option == "--stadium-light" || option == "--skills" || option == "--home-file" || option == "--away-file") {
+    if (option == "--stadium-light" || option == "--skills" || option == "--home-file" || option == "--away-file" || option == "--system") {
       plain = std::min(plain, i);
       if (++i == argc) break;
       (option == "--skills"      ? options.skills_file
        : option == "--home-file" ? options.team_files[0]
        : option == "--away-file" ? options.team_files[1]
+       : option == "--system"    ? options.system_file
                                  : options.light_file) = argv[i];
       continue;
     }
@@ -140,6 +144,20 @@ Options ParseOptions(int argc, char** argv) {
   options.game_root = argc > 3 ? argv[3] : nullptr;
   options.reads_game_files = plain == 4;
   return options;
+}
+
+// The settings of system.conf, under those the command line gives.
+void TakeSystemFile(const char* path, MatchSettings& settings) {
+  if (!path) return;
+  std::ifstream file(path);
+  if (!file) Die("cannot read the system file");
+  const std::string text(std::istreambuf_iterator<char>(file), {});
+  std::vector<std::string> told;
+  const pes::saves::SystemFile system = pes::saves::SystemFile::Read(text, &told);
+  for (const std::string& line : told) std::fprintf(stderr, "pes_match: %s, %s\n", path, line.c_str());
+  for (const SettingName& setting : kSettingNames)
+    if (!(settings.*setting.value))
+      if (const std::optional<std::string> value = system.Value(setting.name)) settings.*setting.value = uint32_t(std::strtoul(value->c_str(), nullptr, 10));
 }
 
 void OnTrouble(const char* what, uint64_t at, bool time_ran_out) {
@@ -309,7 +327,8 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
 }  // namespace
 
 int main(int argc, char** argv) {
-  const Options options = ParseOptions(argc, argv);
+  Options options = ParseOptions(argc, argv);
+  TakeSystemFile(options.system_file, options.settings);
   if (!os::KeepClear(argv)) Die("cannot fix the address layout");
   os::OnTrouble(OnTrouble);
   LoadState(options.state_dir, options.image);

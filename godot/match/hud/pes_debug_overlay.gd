@@ -17,8 +17,11 @@ var _last_ball := Vector3.INF
 var _last_frame := -1
 var _speed_kmh := 0.0
 
-func setup(of: PesMatch, on: bool) -> void:
+var _key := KEY_F3
+
+func setup(of: PesMatch, on: bool, key: Key = KEY_F3) -> void:
 	_match = of
+	_key = key
 	layer = LAYER
 	visible = on
 	_label.position = MARGIN
@@ -28,7 +31,7 @@ func setup(of: PesMatch, on: bool) -> void:
 	add_child(_label)
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == _key:
 		visible = not visible
 
 func _process(_delta: float) -> void:

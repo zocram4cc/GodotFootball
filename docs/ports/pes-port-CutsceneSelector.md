@@ -23,7 +23,7 @@ Branch `CutsceneSelector`, from `origin/main` 32d1b44d6. The owner's order: two 
 
 - **The menu's two rows** (27-12-26): `godot/match/hud/pes_cutscene_list.gd` names 51 entrances and 21 endings with their scene, competition and round.
   PES's page has nine rows; the two more are the same film hung into it a second time, at its headline, with its unused rows moved off the stage. The chosen names are
-  kept in `user://cutscenes.cfg` at the kick-off; a name no longer in the list means "Normal". Keys, mouse and the turn from the last row to the first were seen on film.
+  kept in `system.conf` at the kick-off (scene, competition and stage); one the list no longer has means "Normal". Keys, mouse and the turn from the last row to the first were seen on film.
 - **The winners' banner** is drawn with the name of the competition.
 - **Every entrance was played headless** for 4,600 PES frames and every ending to its end (701 against 702). The European Cup's two entrances and the league title led into a function PES keeps locked, `0x141A0F150`: the setter of
   the four colours of a scene's model. It is written by hand now (`src/pes/guarded/scene_settings.cpp`), so a prebuilt library older than number 39 no longer links.
