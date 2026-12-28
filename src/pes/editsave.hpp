@@ -167,6 +167,16 @@ struct EditRow {
 };
 EditRow DecodeEditRow(const EditPlayerRecord& rec);
 
+// The save file's container, the same from PES 17 to 21: the SHA-512 of the title's name keys the header, the header says how long the
+// four blocks are, each with its own key. Empty, and `error` says why, when no title's key opens it or the file is not as long as its
+// header says.
+struct EditContainer {
+  int version = 0;                                  // 17 to 21, by the title whose key opens it
+  std::array<std::vector<uint8_t>, 4> blocks;       // description, logo, data, serial
+  std::array<std::array<uint8_t, 64>, 4> digests;   // each block's SHA-512, as the header stores it
+};
+std::optional<EditContainer> DecryptEditContainer(std::span<const uint8_t> file, std::string* error);
+
 struct EditSave {
   AppearanceTable appearances;  // by player id
   std::vector<EditPlayerRecord> players;  // save order
