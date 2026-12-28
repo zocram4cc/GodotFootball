@@ -300,8 +300,8 @@ func _offer_plan() -> void:
 	var rolled: int = randi() if _offer == null or _offer.teams != teams else _offer.condition_seed
 	var run: PackedStringArray = PackedStringArray([args["pes-state"], _image(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1]),
 			"--condition-seed", str(rolled)]) + _menu.conditions()
-	if args.has("skills"):
-		run.append_array(["--skills", str(args["skills"])])
+	if args.has("edit"):
+		run.append_array(["--edit", str(args["edit"])])
 	if _offer == null or _offer.teams != teams or _offer.run != run:
 		var plans := func(orders: Array[String]) -> Array:
 			var words := run.duplicate()
@@ -512,7 +512,7 @@ func _add_weather() -> void:
 # What the scene hands on to the match program as it stands.
 const MATCH_OPTIONS: PackedStringArray = ["home", "away", "seed", "minutes", "extra-time", "shoot-out", "stadium", "ball", "night", "weather", "season",
 		"grass", "pitch", "level", "injuries", "substitutions", "extra-substitutions", "home-condition", "away-condition", "home-kit", "away-kit",
-		"condition-seed", "skills", "home-file", "away-file", "entrance-scene", "entrance-cup", "entrance-stage", "ending-scene", "ending-cup", "ending-stage"]
+		"condition-seed", "edit", "home-file", "away-file", "entrance-scene", "entrance-cup", "entrance-stage", "ending-scene", "ending-cup", "ending-stage"]
 
 func _start_match() -> bool:
 	var options := PackedStringArray()
