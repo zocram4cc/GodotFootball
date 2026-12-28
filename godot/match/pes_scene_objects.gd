@@ -6,6 +6,8 @@ const CPK_PREFIX := "cpk_dat/"
 const PLATFORM_DIR := "#Win/"
 const NO_TASK := -1
 const SHADERS := "res://shaders"
+const METAL_SHADERS := "res://shaders/pes_ggx"  # PES's shading model 1: no colour of its own, only what it mirrors
+const BAKED_MIRROR_LAYER := 1 << 18  # PesLighting's reflection probes leave it out
 
 var _library: PesLibrary
 var _shaders: Array[Shader] = []  # kept, so that the thread finds them loaded
@@ -97,4 +99,14 @@ func _build(kind: Array) -> Node3D:
 	var model: Node3D = builder.build_model(_library, pack, "") if kind[1].is_empty() else builder.build_moved(_library, pack, kind[1].trim_prefix(CPK_PREFIX))
 	if model == null:
 		push_warning("no model of a scene's object: %s" % kind[0])
+	else:
+		_mirror_metal(model)
 	return model
+
+# PES lights every pixel from its baked probes. Godot's, rendered at run time, left a cup near black, so a scene's metal reads PES's.
+func _mirror_metal(model: Node3D) -> void:
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var material := mesh.get_active_material(0) as ShaderMaterial
+		if material != null and material.shader.resource_path.begins_with(METAL_SHADERS):
+			material.set_shader_parameter("baked_mirror", true)
+			mesh.layers = BAKED_MIRROR_LAYER

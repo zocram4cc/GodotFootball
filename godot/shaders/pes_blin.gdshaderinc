@@ -1,6 +1,10 @@
 // The pixel half of fox3DDF_Blin, shared by pes_blin*.gdshader and pes_texanim.gdshader. With PES_ID1 it is fox3DDF_GGX (the metal shading
 // model: roughness as it is, METALLIC), with raw_roughness pes3DDF_Boots (pes-re-shaders.md 3.12).
 #include "res://shaders/pes_light.gdshaderinc"
+#ifdef PES_ID1
+#include "res://shaders/pes_mirror.gdshaderinc"
+uniform bool baked_mirror = false;  // a scene's object (pes_scene_objects.gd): it mirrors PES's baked probes
+#endif
 
 uniform sampler2D Base_Tex_SRGB : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D NormalMap_Tex_NRM : hint_normal, filter_linear_mipmap;
@@ -137,6 +141,16 @@ void fragment() {
 	BACKLIGHT = vec3(round(translucency * 63.0) / 63.0, srm.r, slot);
 	METALLIC = texture(MetalnessMap_Tex_LIN, UV).r;
 	IRRADIANCE = has_light_map ? pes_map_light(UV2, nw, base.rgb, INV_VIEW_MATRIX) : pes_sky_light(nw, INV_VIEW_MATRIX, VERTEX);
+#ifdef PES_ID1
+	// ReflectionProbe_ParallaxCorrected.ps: the baked cube along the ray's dominant direction, times the specular map. Godot's
+	// own probes leave these meshes out, and it puts the Fresnel and the albedo on RADIANCE as PES's passes do.
+	if (baked_mirror && pes_mirrors > 0.0) {
+		vec3 n_world = normalize(mat3(INV_VIEW_MATRIX) * nw);
+		float a = sqrt(ROUGHNESS);
+		vec3 ray = mix(n_world, reflect(-normalize(mat3(INV_VIEW_MATRIX) * VIEW), n_world), (1.0 - a) * (sqrt(1.0 - a) + a));
+		RADIANCE = vec4(pes_mirrored((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, ray, ROUGHNESS) * srm.r, 1.0);
+	}
+#endif
 	if (has_NormalMap_Tex_NRM) {
 		NORMAL_MAP = n * 0.5 + 0.5;
 	}

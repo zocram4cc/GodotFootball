@@ -7,7 +7,7 @@ Branch `CutsceneSelector`, from `origin/main` 12bf2abf1. The owner's order: two 
 - **PES 2021's pickers and competition numbers** are found and written down (section 9).
 - **Forcing a choice** in the match: `src/pes/cutscenes/` (`PES_REPLACE`-style wrappers of `0x1423F0AE0`, `0x141F608F0`, `0x141F4D2F0`, `0x1404879B0`).
 - **The match program** takes six settings, as options and in the order `match HOME AWAY NAME VALUE...`: `entrance-scene entrance-cup entrance-stage ending-scene ending-cup ending-stage` (decimal). A scene of 0, or nothing, leaves PES alone. `godot/match/pes_match.gd` passes them on.
-- **One entrance seen on film**: `--entrance-scene 65559 --entrance-cup 8 --entrance-stage 5` (ENT_CUPCLUBEUR_FIN, Champions League, final): the walk-in shows a cup on a plinth, the tunnel and the line-up behind it. The cup renders almost black; whether that is this cup's look or a fault of our material is open.
+- **One entrance seen on film**: `--entrance-scene 65559 --entrance-cup 8 --entrance-stage 5` (ENT_CUPCLUBEUR_FIN, Champions League, final): the walk-in shows a cup on a plinth, the tunnel and the line-up behind it. The cup was almost black until its metal mirrored PES's baked probes (28-12-26).
 
 - **Endings run to the end** (27-12-26, main merged, library 37): ten matches after a shoot-out and four with a winner at full time, END_CUPCLUBSOUTH, none with missing code. Ten
   draws without a shoot-out played no ceremony, frame for frame as long as without a choice. A match without a choice is the same as main's in all 5,995 frames; that was compared

@@ -315,6 +315,13 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   }
 
   SetMirrors(library->vfs(), stadium_id, rain, *rig, span.name, &mirrors_);
+  // With PES's baked cubes, a scene's metal mirrors those (pes_scene_objects.gd puts it on this layer). Without, Godot's.
+  if (!mirrors_.is_empty()) {
+    constexpr uint32_t kAllLayers = 0xFFFFF, kBakedMirrorLayer = 1u << 18;
+    const TypedArray<Node> probes = find_children("*", "ReflectionProbe", false, false);
+    for (int64_t i = 0; i < probes.size(); ++i)
+      Object::cast_to<ReflectionProbe>(probes[i])->set_reflection_mask(kAllLayers & ~kBakedMirrorLayer);
+  }
 
   // Sky + environment on the sibling WorldEnvironment named by the scene; the
   // shader carries the decoded TppAtmosphere coefficients and the sun state.
