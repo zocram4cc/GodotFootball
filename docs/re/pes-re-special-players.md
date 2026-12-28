@@ -192,7 +192,7 @@ tables). They rest on this (inferred): the computer's think units build feint an
 | Iniesta 114584 | `1408509CF` | roulette on the first touch | COM | none yet |
 | Insigne 46235 | `14085168A` | two `feint_chapeau` motions | COM | none yet |
 | Diego Souza 34873 | `14084D93E` | counts as having Sombrero in one trap choice | COM | none yet |
-| 2344 (no name) | `14085EE4E` | the kick solver skips a correction of the aim unless he touched the ball last (INF) | COM | none yet |
+| 2344 (no name) | `14085EE4E` | his first touch gets no error (`1408614C0` is left out) unless he touched the ball last | COM | Raw Strike |
 | 40323, 4073, 15320, 36718, 58759, 114584 to 114588 | `14048A774` on | chooses the crowd's cue for a "star" | sound | none (not a skill) |
 
 ### By a list of single players (data tables)
@@ -202,8 +202,8 @@ tables). They rest on this (inferred): the computer's think units build feint an
 | kind | players | asked at | acts on | card |
 |---|---|---|---|---|
 | 1 | 40352 | `1407D994E`, `1407D99DB` (feints 0x69, 0x6A) | pad | none yet |
-| 2 | 2560 | `14072C080`: a flag in a motion request for a ball into the box (INF) | COM | none yet |
-| 8 | 43297 | `14074D41B`: flag 0x20 in a motion request; effect unknown | COM | none yet |
+| 2 | 2560 | `14072C080`: the block of a shot in the box as a dive (`blockside_3_0_y02_fishdive`) | COM | Box Crosser |
+| 8 | 43297 | `14074D41B`: flag 0x20 in a motion request; no reader found | COM | Eighth Move |
 | 17 | 40352 | `1407AC9B2`, `1407BFC15`, `1407DC6BB` (one way of falling) | COM | none yet |
 | 18 | 9612 | `1407DB017`, `1407DB60D` (turns 0x67, 0x68) | COM | none yet |
 | 23 | 3582, 3997, 8822, 8937, 38937, 41083, 55282 | `1407DAE05`, `1407DB3F5` (the cut) | COM | Cut-in Touch |

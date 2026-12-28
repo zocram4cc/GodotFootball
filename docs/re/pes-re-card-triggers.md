@@ -68,9 +68,9 @@ Their branch (`0x1421306EE` to `0x1421307A6`) needs a value `+0x38` of 0 and a m
 | Chapeau Touch | Insigne | two flick-over motions on a flick trap | NO (INF) | a flick trap: trick 1 or 2, `0x1407A0220` | 0/0/0/0 |
 | Sombrero Touch | Diego Souza | counts as having Sombrero in one trap choice | NO (INF) | trick 2, `0x14084D877` | 0/0/0/0 |
 | Turning Lean | Figo | leaning while he turns | YES, CONFIRMED (answers) | none | not traced |
-| Raw Strike | 2344 | kick aim not corrected when another touched the ball last | YES, CONFIRMED (answers) | another man touched last, `0x14085EE66` | not traced |
-| Box Crosser | 2560 | a motion flag on a ball into the box | YES, CONFIRMED | the crossing state, `0x14072C080` | 2316/2555/2167/2580 |
-| Eighth Move | 43297 | a motion flag | YES, CONFIRMED | none, `0x14074D41B` | 18110/10088/9071/8040 |
+| Raw Strike | 2344 | his first touch has no error when another touched the ball last | YES, CONFIRMED (answers) | another man touched last, `0x14085EE66` | not traced |
+| Box Crosser | 2560 | throws himself in front of a shot in the box | the question YES, CONFIRMED; the dive OPEN (not counted) | a shot not yet struck, and a low block to the side in the box, `0x14072C080`, `0x140728831` | 2316/2555/2167/2580 |
+| Eighth Move | 43297 | a mark on his motions that nothing found reads | the question YES, CONFIRMED | none, `0x14074D41B` | 18110/10088/9071/8040 |
 | Switch Turn | 9612 | two turns of his own | RARELY, CONFIRMED | command 0x0C and a free motion, `0x1407DB017` | asks 0/0/5/8 |
 | Nedved Drive | Nedved | his curled long kick | YES, CONFIRMED | motion 2380 picked | asks 49/38/66/29 |
 | Outside Touch | 3582 | his short pass with the outside of the foot | YES, CONFIRMED | motion 2747, `0x14071E667` | 737/606/419/429 |
@@ -205,10 +205,18 @@ without Heel Trick is asked about Insigne (`0x14085168A`). It passes anyway when
 who turns. **YES, CONFIRMED.**
 
 ### Raw Strike, Box Crosser, Eighth Move
-- Raw Strike: `0x14085E3C0` ← `0x14079BD10` ← the trap state; when `0x140848980` says no (`0x14085EE13`), PES skips the aim correction for him unless he touched
-  the ball last (`0x14085EE66`). **YES, CONFIRMED.**
-- Box Crosser: `0x14072C080` in `0x14072BAE0` ← `0x140729880`, `0x14072C200` (table `0x1425DEF38`): a motion flag on a ball into the box. **YES, CONFIRMED.**
-- Eighth Move: `0x14074D41B` in `0x14074D000` ← `0x140769FE0` (motion request of many states): flag 0x20, no condition. **YES, CONFIRMED.**
+- Raw Strike: `0x14085E3C0` ← `0x14079BD10` ← the trap state: where the ball goes on a first touch. When `0x140848980` says no (`0x14085EE13`), every man's touch
+  is spoilt by `0x1408614C0` ([trap_error](../../src/pes/trap_error/README.md)): to one side, up, too far. The jump at `0x14085EE6E` leaves that call out for him,
+  unless the ball's last toucher (`+0x290C`, set by `0x140872C10`) is himself. It has nothing to do with a kick: the earlier reading, a correction of the aim, was wrong.
+  **YES, CONFIRMED.**
+- Box Crosser: `0x14072C080` in `0x14072BAE0` ← `0x140729880`, `0x14072C200` (table `0x1425DEF38`): not a cross but the **block of a shot**. The mark (`+0x43`) is set
+  when the opponent's action is 10, SHOOT, or of a kind that counts as one, and the ball is not struck yet (`+0x24` = 5), the place of the block lies in the box
+  (`+0x40`), and `0x1407293F0` allows him to go to ground (`+0x41`). Read at `0x14072866B` and `0x140728831` in the choice of the motion `0x140728420`: for a low
+  ball to the side it takes row 0x129, which PES calls `blockside_3_0_y02_fishdive` (names at `0x1434997F0`). The question is asked in every block, **CONFIRMED**;
+  how often a computer man then dives was not counted, **OPEN**.
+- Eighth Move: `0x14074D41B` in `0x14074D000` ← `0x140769FE0` (motion request of the first touch and its neighbours): flag 0x20 of the request's second byte, no
+  condition. **YES, CONFIRMED.** A scan of `0x140738000` to `0x1407A0000` and `0x140810000` to `0x140830000` for reads of that bit found none; the other bits of the
+  byte are read. Reads elsewhere would escape it.
 
 ### Star
 `0x14048A76C` in `0x14048A580` ← `0x14048A9A0`/`0x14048AFE0` ← `0x14048B070` or `0x14048AD20`. All of them hang on the event switch `0x14044A180`, events

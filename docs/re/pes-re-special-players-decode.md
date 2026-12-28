@@ -652,8 +652,8 @@ sub-value**. CONFIRMED.
 
 **=> for the player with id 2344, the function compares the anime player's own value (the
 `vt+0x8` of the `+0xAB8` interface) with the field at `R12+0x290C` and branches away when they
-differ.** The player's *name* is still unknown (not in either 2021 database) and what `+0x290C`
-holds is **OPEN**.
+differ.** The player's *name* is still unknown (not in either 2021 database). `+0x290C` is the ball's last
+toucher; what is left out is the error of a first touch, `0x1408614C0` (pes-re-card-triggers).
 
 **Bolt (115894)** — one site, `0x1406CC720` (fn `0x1406CBF70`):
 

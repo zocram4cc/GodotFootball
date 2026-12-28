@@ -1,67 +1,98 @@
-# Player skills of ours
+# Our 23 extra player skills
 
-PES 2021 has 41 player skills, one bit each in a player's row. Beside them it treats a few single players specially, by their number in the code. Here that
-becomes a skill anybody can have, in the same word, on bits PES leaves unused (41 to 63).
+PES 2021 gives a few real players abilities that no other player can have: Usain Bolt keeps up his top speed, Manuel Neuer plays far off his line, Ronaldinho has feints of his own.
+PES does not list these abilities among its 41 player skills. Here they are skills like any other, and you can give them to any player.
 
-| skill | from | what it does |
+The name in brackets is the player PES made the ability for. For some of them we only know their number in PES's database.
+The last column says whether players controlled by the computer use the skill in a match. "Never seen" means that none of them did in the matches we examined.
+
+## Running and positioning
+
+| Skill | What the player does | Used by the computer? |
 |---|---|---|
-| All Out | Usain Bolt | without a task at the ball he may run at his top pace; PES holds everybody else to 93 % of it, and to less when he is tired |
-| Sweeper Keeper | Manuel Neuer | a goalkeeper stands up to 42 m out where others end at 15 to 20; comes for a ball if he is there first at all, without the lead others want; and with 3 s to spare he keeps the ball in play where others clear it up to 3.9 s |
-| Feint Artist | Neymar | two feints become others that PES gives only to him, or to who has its skills 1, 2 and 3 at once |
-| Lurker | Filippo Inzaghi | he may always start his run, waits by the box, and is not called to other tasks while he is one of two forwards |
-| Storming Full Back | Roberto Carlos | he may overtake the man with the ball where others stay behind |
-| Thunder Free Kick | Roberto Carlos | his free kick at goal starts from 110 km/h instead of 93, up to 140 instead of 100 to 120; with the outside of the foot it swerves fully |
-| Joga Bonito | Ronaldinho | four feints and their further steps, his way of falling and of taking the ball down, three trap motions, his kick, free kick and penalty motions |
-| Step Master | Cristiano Ronaldo | two feints of his own, a trap on the back, his two instep kicks |
-| Cut-in Touch | Romario (and Robben's list) | a double-touch cut |
-| Curl Master | David Beckham | his curled long kick and free kick run-up |
-| Show Fall | Neymar | his own way of falling |
-| Sole Trap | Marcelo | takes a high ball under the sole |
-| Roulette Touch | Iniesta | a roulette on the first touch |
-| Chapeau Touch | Insigne | two flick-over motions |
-| Sombrero Touch | Diego Souza | counts as having PES's Sombrero in one choice of a trap |
-| Turning Lean | Figo | leans by angles of his own while he turns |
-| Raw Strike | player 2344 | the kick's aim is not corrected unless he touched the ball last (inferred) |
-| Box Crosser | player 2560 | a motion flag of his own for a ball into the box (inferred) |
-| Eighth Move | player 43297 | a motion flag of his own; what it changes is unknown |
-| Switch Turn | player 9612 | two turns of his own |
-| Nedved Drive | Nedved | his curled long kick |
-| Outside Touch | player 3582 | his short pass with the outside of the foot |
-| Robben Drive | player 3997 | his instep long kick |
+| **All Out** (Usain Bolt) | Runs at his full top speed even when he is not going for the ball. Everyone else then gets 93 % of theirs at most, and less when tired. | Yes |
+| **Lurker** (Filippo Inzaghi) | A striker who may start a run at any moment. When PES pairs him with a second striker, he also waits at the edge of the box and is not called away to help elsewhere. | Yes |
+| **Storming Full Back** (Roberto Carlos) | A full back who overlaps more often: he also runs past the teammate on the ball in situations where PES holds others back. | Yes |
+| **Sweeper Keeper** (Manuel Neuer) | A goalkeeper who stands up to 42 m from his goal, where others stop at 20 m or less. He comes out for a loose ball if he is only just faster than the opponent; others want a lead of 10 to 30 %. | Yes |
 
-Computer players hardly ever use Feint Artist, Show Fall and Robben Drive, never Chapeau Touch and Sombrero Touch (inferred), and of Joga Bonito and Step Master hardly any
-feints; the descriptions on the player page say so. When each comes up: [pes-re-card-triggers](../../../docs/re/pes-re-card-triggers.md).
-The others came up (All Out was measured, not counted). Only All Out, Sweeper Keeper and Thunder Free Kick have a measured effect on play.
+## Defending
 
-PES's own man keeps what he has: where PES asks a man's number for one of these rules, one who has the card answers with the number the rule was made
-for. With no list given nothing is changed at all.
+| Skill | What the player does | Used by the computer? |
+|---|---|---|
+| **Box Crosser** (player 2560) | Throws himself full length in front of a shot in the penalty area. Others block it standing or with a sliding leg. Despite the name, it has nothing to do with crosses. | Not examined yet |
 
-**Measured** in eight pairs of whole matches (757 against 721, five-minute halves): each man plays one match of a pair with the skill and one without.
-The margins are 95 %. These are from before the cards were moved to one hook and Lurker grew from 6 places to 22; not measured again since.
+## Shots, passes and free kicks
 
-- All Out: top speed off the ball +0.55 km/h (margin 0.14, from 26.8). Distance covered and time above 20 km/h: no change we could tell from chance.
-- Sweeper Keeper: on average 2.8 m farther from his goal line (margin 0.4, from 8.6); for 95 % of the time within 21 m instead of 16.
-- Thunder Free Kick: a free kick at goal leaves at 124 km/h instead of 106 (one real kick); more swerve with the outside of the foot.
-- Feint Artist: **no effect in a match between computers**: they never ask for the two feints it changes.
-- Lurker and Storming Full Back: PES's rules answer differently, but **no difference in play could be shown** (13 and 11 pairs of matches).
+| Skill | What the player does | Used by the computer? |
+|---|---|---|
+| **Thunder Free Kick** (Roberto Carlos) | Hits free kicks at goal harder: 124 km/h instead of 106 in the one we measured. When they bend to one of the two sides, they also swerve more. | Rarely: only with a free kick at goal |
+| **Curl Master** (David Beckham) | Hits curled long balls and free kicks with Beckham's own kick, and has his run-up. | Yes |
+| **Nedved Drive** (Pavel Nedved) | Hits curled long balls with Nedved's own kick. | Yes |
+| **Robben Drive** (player 3997) | Hits some long balls with a kick of his own, struck with the instep. | Never seen |
+| **Outside Touch** (player 3582) | Plays some short passes with a kick of his own, with the outside of the foot. | Yes |
 
-The figures: [pes-port-PlayerSkills](../../../docs/ports/pes-port-PlayerSkills.md).
+## First touch
 
-Nobody has a skill: a whole match equals PES's own functions byte for byte.
+| Skill | What the player does | Used by the computer? |
+|---|---|---|
+| **Raw Strike** (player 2344) | Never miscontrols a ball that comes from someone else. With other players the first touch can go off to one side, bounce up or run too far, depending on their Ball Control. Despite the name, it has nothing to do with shooting. | Yes |
+| **Sole Trap** (Marcelo) | Stops a high ball under the sole of his boot. Others can do that only with the right PES skills. Marcelo's sharp turn on the spot is included. | Yes; the turn was never seen |
+| **Roulette Touch** (Andrés Iniesta) | Spins away in a roulette with his first touch. Others need PES's Roulette and Quick Touch together. | Yes |
+| **Chapeau Touch** (Lorenzo Insigne) | Flicks the ball over his opponent with his first touch. Others need PES's Heel Trick for that. | Never seen |
+| **Sombrero Touch** (Diego Souza) | Can lift the ball over his opponent as he takes it down, without having PES's Sombrero skill. | Never seen |
 
-## Who has which
+## Feints and turns
 
-A text file, given to the match program with `--skills FILE`. One player a line: his number in PES's database, a colon, his skills:
+| Skill | What the player does | Used by the computer? |
+|---|---|---|
+| **Joga Bonito** (Ronaldinho) | Plays like Ronaldinho: his four feints with their follow-ups, his first touches, his long kick, free kick and penalty, and his way of falling. | Yes; the four feints were never seen |
+| **Step Master** (Cristiano Ronaldo) | Has Ronaldo's two feints and his two long kicks with the instep, and controls the ball with his back as he does. | Yes; the feints were never seen |
+| **Feint Artist** (Neymar) | Four of PES's feints become Neymar's versions, and he plays some double touches with the sole. | Rarely, and only the double touches |
+| **Cut-in Touch** (Romário) | Cuts to the side with a double touch. | Rarely |
+| **Switch Turn** (player 9612) | Has two turns of his own. | Rarely |
+| **Turning Lean** (Luís Figo) | Leans into his turns the way Figo does. | Yes |
 
-```
-# number: skills
-115894: All Out
-```
+## Falling
 
-Upper and lower case are the same, a `#` starts a comment. What is not understood is named on the terminal, with its line, and left out; the rest counts.
-The file belongs beside the EDIT save, which is not touched: PES has no field for these, and reads its save as before.
+| Skill | What the player does | Used by the computer? |
+|---|---|---|
+| **Show Fall** (Neymar) | Goes down the way Neymar does. | Never seen |
 
-## How it gets into the match
+## No effect found
+
+**Eighth Move** (player 43297): PES marks many of his movements as special, but we found nothing in its motion code that takes notice of the mark. Do not expect anything from this skill.
+
+Many of these skills change the way a player moves. An effect on play has only been measured for All Out, Sweeper Keeper and Thunder Free Kick.
+For Lurker and Storming Full Back we looked for one in more than ten matches each and could not show it.
+
+## Giving a skill to a player
+
+1. Write a text file with one line for each player: his number, a colon, and his skills with commas between them. Capitals do not matter, and a `#` starts a comment.
+
+   ```
+   # number: skills
+   115894: All Out
+   70220: Lurker, Curl Master
+   ```
+
+   The number is the player's in PES's database. In the 4chan Cup teams it is the team's number followed by two digits: 70220 is player 20 of team 702.
+2. Start the match with the file:
+
+   ```
+   tools/godot.sh res://match/pes_match.tscn -- --pes21-root DIR --home 757 --away 721 --skills /path/to/skills.txt
+   ```
+
+If the game cannot read something in the file, it says so in the terminal and leaves that part out. Your EDIT save is not changed.
+
+A player's line can also hold two things that are not skills:
+
+- `Celebration of 1631`: he celebrates his goals like player 1631. PES has personal celebrations for 35 players; their numbers are in `skills.cpp`, under `kCelebrated`.
+- `Star`: the crowd greets him as one of PES's stars. In PES's program this happens only before a penalty shoot-out. We have not seen it yet.
+
+## For developers: how it works
+
+PES keeps its 41 skills as one bit each in a player's row; ours take the bits it leaves unused, 41 to 63. When each comes up, traced through PES's code:
+[pes-re-card-triggers](../../../docs/re/pes-re-card-triggers.md).
 
 | file | holds |
 |---|---|
@@ -74,8 +105,22 @@ What a skill does stands where the rule is, if the rule is by hand: All Out in [
 [keeper_rush](../keeper_rush/README.md). The other rules are still PES's own functions. `pes_adapter.cpp` answers them in the two functions that tell a
 man's number (`0x140A62D90`, `0x140A641D0`), by the place that asks, and in the two that read PES's lists of single players.
 
-There is no bit left for a further skill. Beside the skills' names a line may hold two things that have no bit:
-`Star` (the crowd greets him as it does PES's stars, before a penalty shoot-out; only read) and `Celebration of NUMBER` (the goal celebration of one of the
-35 players PES has one for; another number is reported). Example: `115: Star, Celebration of 7511`.
+PES's own man keeps what he has: where PES asks a man's number for one of these rules, one who has the skill answers with the number the rule was made for.
+With no list given, a whole match equals PES's own functions byte for byte.
+
+There is no bit left for a further skill; `Star` and the celebrations have none and are kept beside the skills.
 
 That PES leaves the bits alone, and how it was proven: [pes-re-special-players](../../../docs/re/pes-re-special-players.md).
+
+## For developers: what was measured
+
+**Measured** in eight pairs of whole matches (757 against 721, five-minute halves): each man plays one match of a pair with the skill and one without.
+The margins are 95 %. These are from before the skills were moved to one hook and Lurker grew from 6 places to 22; not measured again since.
+
+- All Out: top speed off the ball +0.55 km/h (margin 0.14, from 26.8). Distance covered and time above 20 km/h: no change we could tell from chance.
+- Sweeper Keeper: on average 2.8 m farther from his goal line (margin 0.4, from 8.6); for 95 % of the time within 21 m instead of 16.
+- Thunder Free Kick: a free kick at goal leaves at 124 km/h instead of 106 (one real kick); more swerve with the outside of the foot.
+- Feint Artist: computer players never asked for the first two of its feints, so there was nothing to measure in play.
+- Lurker and Storming Full Back: PES's rules answer differently, but **no difference in play could be shown** (13 and 11 pairs of matches).
+
+The figures: [pes-port-PlayerSkills](../../../docs/ports/pes-port-PlayerSkills.md).
