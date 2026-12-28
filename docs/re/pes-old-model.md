@@ -81,6 +81,8 @@ Texture paths are kept as written (`./x.dds`, `model/character/...`, `%SYS_ZERO`
 
 - **Space**: the same as `.fmdl` and `.skl` (y up, metres, +x the man's left, +z his front). Every bone's inverse bind
   matrix inverts to the `.skl`'s bind.
+- **Meshes**: one `.model` mesh is one `FmdlMesh`. Nothing is split: `FmdlMesh` has no limit of its own on vertices or
+  bones beyond the file's (`u16` vertex numbers, `u8` bone numbers).
 - **Winding**: a `.model`'s triangles run counter-clockwise seen from outside (582k faces measured, all), an `.fmdl`'s
   clockwise (67k faces of `common_package.fpk`, 99.9 %). The second and third index of every face are swapped.
 - **Tangents**: PES21's `.fmdl` tangent runs along +u of the first texture coordinates (98 %), and `w * cross(n, t)`
