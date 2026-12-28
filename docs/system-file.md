@@ -22,7 +22,7 @@ kind     system
 
 camera
   type                  dynamic wide    # stadium | broadcast | ... | custom
-  zoom                  2               # 0 to 10; these three count for the cameras that can be set
+  zoom                  2               # 0 to 10; these three count for the custom cameras
 match
   minutes               default         # 1 to 30 | default; of the whole match
 paths

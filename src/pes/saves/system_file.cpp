@@ -11,15 +11,15 @@ constexpr std::string_view kDefault = "default";
 constexpr std::string_view kKind = "system";
 
 constexpr std::string_view kOnOff[] = {"off", "on"};
-constexpr std::string_view kLevels[] = {"beginner", "amateur", "regular", "professional", "top player", "superstar", "legend"};
+constexpr std::string_view kLevels[] = {"beginner", "amateur", "regular", "professional", "top player", "super star", "legend"};
 constexpr std::string_view kTimes[] = {"day", "night"};
 constexpr std::string_view kWeathers[] = {"fine", "rain", "snow"};
 constexpr std::string_view kSeasons[] = {"summer", "winter"};
-constexpr std::string_view kGrasses[] = {"short", "normal", "long"};
+constexpr std::string_view kGrasses[] = {"long", "normal", "short"};
 constexpr std::string_view kPitches[] = {"dry", "normal", "wet"};
-// PES's camera menu, in its order.
-constexpr std::string_view kCameras[] = {"stadium", "broadcast", "live broadcast", "dynamic wide", "wide", "long", "mid range",
-                                         "close up", "side", "near", "pitch side", "vertical", "custom"};
+// PES's camera menu, in its order and by its names.
+constexpr std::string_view kCameras[] = {"stadium", "stadium custom", "live broadcast", "dynamic wide", "dynamic wide custom", "mid range",
+                                         "long", "wide", "pitch side", "blimp", "fan view", "vertical", "custom"};
 constexpr std::string_view kWindows[] = {"1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160"};
 constexpr std::string_view kScales[] = {"50%", "67%", "75%", "100%"};
 
@@ -71,7 +71,7 @@ constexpr SystemSetting kSettings[] = {
     Number("cutscenes", "ending stage", "ending-stage", 0, kBig, kDefault, {}),
 
     Choice("camera", "type", "camera", kCameras, "dynamic wide", {}),
-    Number("camera", "zoom", "camera-zoom", 0, 10, "2", "these three count for the cameras that can be set"),
+    Number("camera", "zoom", "camera-zoom", 0, 10, "2", "these three count for the custom cameras"),
     Number("camera", "height", "camera-height", 0, 10, "2", {}),
     Number("camera", "angle", "camera-angle", 0, 10, "0", {}),
 
