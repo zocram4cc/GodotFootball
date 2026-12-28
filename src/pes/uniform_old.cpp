@@ -102,7 +102,9 @@ OldConfig ParseOldConfig(std::string_view xml, const std::string& folder) {
       OldPart part{type, full(XmlAttribute(tag, "path")), full(XmlAttribute(tag, "material"))};
       (block.first.empty() ? config.parts : config.blocks[block]).push_back(std::move(part));
     } else if (name == "skin") {
-      config.skins[XmlNumber(tag, "id")] = full(XmlAttribute(tag, "path"));
+      config.skins[XmlNumber(tag, "id")].colour = full(XmlAttribute(tag, "path"));
+    } else if (name == "specular") {
+      config.skins[XmlNumber(tag, "id")].specular = full(XmlAttribute(tag, "path"));
     } else if (name == "hand") {
       if (XmlNumber(tag, "id") == 0) config.hands = full(XmlAttribute(tag, "path"));
     } else if (name == "dif") {
@@ -243,8 +245,8 @@ OldDressing OldInstall::Dress(const KitConfig& kit, const PlayerLook& look, int 
   }
   const std::string boots = Numbered("model/character/boots/k%04d/", ResolveBootsId(look.bootsId, playerId, boots_));
   parts.push_back({"boots", boots + "boots.model", boots + "boots.mtl"});
+  parts.insert(parts.end(), face_.parts.begin(), face_.parts.end());  // eyes, mouth, neck, head
   if (!man.madeFace) {
-    parts.insert(parts.end(), face_.parts.begin(), face_.parts.end());  // eyes, mouth, neck, head
     std::vector<OldPart> own = face.parts;
     // PES loads the hair by its name; face.xml does not list it.
     const std::string hair = std::string(CHARACTER) + folder + "hair_high_win32.model";
@@ -259,10 +261,10 @@ OldDressing OldInstall::Dress(const KitConfig& kit, const PlayerLook& look, int 
   man.parts = std::move(parts);
   const auto skin = [&](const OldConfig& config) {
     const auto it = config.skins.find(look.skin);
-    return it == config.skins.end() ? std::string() : it->second;
+    return it == config.skins.end() ? OldSkin{} : it->second;
   };
-  man.bodySkin = skin(character_);
-  man.headSkin = skin(face_);
+  man.body = skin(character_);
+  man.head = skin(face_);
   return man;
 }
 

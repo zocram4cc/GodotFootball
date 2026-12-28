@@ -106,7 +106,11 @@ install at `ROOT`; each side is built from its own library. The kit, the face fo
 files and the textures come from that install; the skeleton, the shaders, the name glyphs, the hands'
 poses and the look (`man_look`, from the team file) from PES 2021. Chosen here, not read from PES 2017:
 
-- A man with no face folder gets his head from PES 2021's face editor.
+- A man with no face folder gets his head from PES 2021's face editor; when his record names no hair PES
+  2021 ships, he keeps the older install's bare stock head.
+- The stock eyes are PES 2021's: an older `eye.mtl` names no sclera and no iris picture.
+- Skin whose material names no picture takes the colour and specular pictures the XML files list for the
+  man's skin colour.
 - The older kit's cloth shades flat: PES 2021's wrinkle maps lie on other UVs, and the older
   normal maps are not drawn yet.
 

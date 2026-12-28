@@ -187,7 +187,8 @@ TEST(OldInstall, DressesAManAndChangesHisKitPartsWithTheKit) {
   EXPECT_GT(found, 3);
   EXPECT_GT(worn, 0);
   EXPECT_FALSE(man.faceDiff.empty());
-  EXPECT_FALSE(install->Find(man.bodySkin).empty()) << man.bodySkin;
+  EXPECT_FALSE(install->Find(man.body.colour).empty()) << man.body.colour;
+  EXPECT_FALSE(install->Find(man.body.specular).empty()) << man.body.specular;
 }
 
 }  // namespace

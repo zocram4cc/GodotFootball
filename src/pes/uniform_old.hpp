@@ -23,11 +23,16 @@ struct OldPart {
   std::string type, model, material;
 };
 
+// What skin of one colour is drawn with.
+struct OldSkin {
+  std::string colour, specular;  // "" when the install names none
+};
+
 // One of PES's XML files: character_config, uniform_config, face_config, hand_config, a face.xml or a glove.xml.
 struct OldConfig {
   std::vector<OldPart> parts;                                          // outside any block
   std::map<std::pair<std::string, int>, std::vector<OldPart>> blocks;  // <shirt id="1">: {"shirt", 1}
-  std::map<int, std::string> skins;                                    // skin colour -> texture
+  std::map<int, OldSkin> skins;                                        // by skin colour
   std::string hands;                                                   // hand_config.xml: the XML that lists the hands
   std::vector<uint8_t> faceDiff;                                       // a face.xml's <dif>: a FACE block
 };
@@ -42,9 +47,9 @@ std::vector<OldPart> OldWithFace(std::vector<OldPart> stock, const std::vector<O
 // A man of an older install: what to draw of him.
 struct OldDressing {
   std::vector<OldPart> parts;
-  std::string bodySkin, headSkin;  // "" when the install names none for his colour
-  std::vector<uint8_t> faceDiff;   // empty without one
-  bool madeFace = false;           // no face folder: his head is one of the face editor's, which `parts` leaves out
+  OldSkin body, head;             // of his skin colour
+  std::vector<uint8_t> faceDiff;  // empty without one
+  bool madeFace = false;          // no face folder: `parts` holds the stock head, in place of which PES draws one the face editor made
 };
 
 // The user's install of PES 14 to 17, mounted as the game reads it.
