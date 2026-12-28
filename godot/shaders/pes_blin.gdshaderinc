@@ -15,6 +15,7 @@ uniform sampler2D MetalnessMap_Tex_LIN : hint_default_black, filter_linear_mipma
 uniform bool raw_roughness = false;
 uniform bool alpha_tested = false;
 uniform bool fixed_test = false;  // the mesh's flag (pes::FmdlMesh::FIXED_TEST)
+uniform float older_alpha_ref = -1.0;  // PES 14 to 17: the .mtl's own alpharef, whose test keeps what lies above it
 const float SPECULAR_AA_MAX = 0.30001;
 
 // The _SubNorm techniques (fox3ddf_micro_subnorm.ps, fox3ddf_ggx_subnorm.ps): a fine second normal map, tiled, adds
@@ -110,7 +111,7 @@ void fragment() {
 	translucency *= texture(SubTranslucent_Tex_LIN, uv1).r;
 #endif
 	ALBEDO = base.rgb;
-	if (alpha_tested && base.a < (fixed_test ? PES_FIXED_TEST : pes_mesh(FRAGCOORD.xy))) {
+	if (alpha_tested && (older_alpha_ref >= 0.0 ? base.a <= older_alpha_ref : base.a < (fixed_test ? PES_FIXED_TEST : pes_mesh(FRAGCOORD.xy)))) {
 		discard;
 	}
 	vec4 srm = texture(SpecularMap_Tex_LIN, UV);

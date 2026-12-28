@@ -49,8 +49,6 @@ constexpr const char* KIT_TEXTURE_DIR = "Asset/model/character/uniform/texture/#
 // In an older install (PES 14 to 17): its kit textures, and the eyes and mouth every face shares.
 constexpr const char* OLD_KIT_TEXTURES = "model/character/uniform/texture/";
 constexpr const char* OLD_COMMON_FACE = "model/character/face/common/";
-constexpr const char* OLD_TEAM_COMMON = "model/character/uniform/common/";  // a team's shared models, one folder a team
-constexpr const char* OLD_MTL_NAME = "materials.mtl";
 constexpr const char* FACE_ARM_SKIN = "arm_bsm.ftex";  // a face folder's own arm skin
 constexpr const char* THIGH_MATERIAL = "thigh_mat";
 // The lids' shade on the eyeball: unlit, under the exposure like the lit scene, blended by its alpha (pes-re-shaders.md 3.10). ponytail: PES
@@ -827,8 +825,10 @@ void Build::AddMeshes(const pes::Fmdl& model, const std::string& entryPath, cons
       mat = MakeMaterial(model, mesh.materialIndex, kitSlot, mesh.alphaFlags);
       for (Ref<ShaderMaterial> sm = mat; sm.is_valid(); sm = sm->get_next_pass()) {
         sm->set_shader_parameter("two_sided", twoSided);
-        // The older materials that test alpha do so against a fixed value (one material, one test: they are cached by material).
-        if (older_) sm->set_shader_parameter("fixed_test", mesh.TestsFixedAlpha());
+        // The older materials that test alpha do so against their own reference.
+        if (older_ && fm)
+          for (const auto& [name, v] : fm->params)
+            if (name == "AlphaRef") sm->set_shader_parameter("older_alpha_ref", v.x);
       }
     }
     const Array surface = SkinnedSurface(mesh, jointOfBone, &unbound_);
@@ -966,11 +966,13 @@ void Build::AddOlderPart(const pes::OldPart& part, const pes::OldSkin& skin) {
   std::string err;
   const auto modelBytes = older_->Read(model, &err);
   auto mtlBytes = older_->Read(mtl, &err);
-  // A team's shared model may be listed with a .mtl that lacks its materials: the AET compiler names the face folder's. PES's own
-  // rule for that is OPEN; here they come from the materials.mtl beside the model, and a material both name is the listed one's.
-  const std::string beside = part.model.substr(0, part.model.rfind('/') + 1);
-  if (mtlBytes && part.model.starts_with(OLD_TEAM_COMMON) && part.material != beside + OLD_MTL_NAME) {
-    const std::string at = older_->Find(beside + OLD_MTL_NAME);
+  // A model listed with another folder's .mtl may lack materials there: the AET compiler names the face folder's for a team's shared
+  // models. PES's own rule for that is OPEN; here they come from the .mtl of that name beside the model, and a material both name is
+  // the listed one's.
+  const auto folderOf = [](const std::string& path) { return path.substr(0, path.rfind('/') + 1); };
+  const std::string beside = folderOf(part.model);
+  if (mtlBytes && folderOf(part.material) != beside) {
+    const std::string at = older_->Find(beside + part.material.substr(folderOf(part.material).size()));
     if (const auto more = at.empty() ? std::nullopt : older_->Read(at, &err)) {
       std::string text(more->begin(), more->end());
       // Its "./" is its own folder, not the listed one's.
@@ -997,7 +999,7 @@ void Build::AddOlderPart(const pes::OldPart& part, const pes::OldSkin& skin) {
     give(SPECULAR_ROLE, skin.specular);
   }
   // A .mtl's "./" is its own folder. Its textures are looked up here; the material code finds them by the name it has.
-  const std::string folder = part.material.substr(0, part.material.rfind('/') + 1);
+  const std::string folder = folderOf(part.material);
   for (pes::FmdlTexture& t : parsed->textures) {
     if (!t.directory.starts_with("model/")) t.directory = folder + (t.directory.starts_with("./") ? t.directory.substr(2) : t.directory);
     const std::string written = t.directory + t.filename;
