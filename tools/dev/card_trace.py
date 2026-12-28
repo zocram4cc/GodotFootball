@@ -72,5 +72,7 @@ gdb.execute("set breakpoint pending on")
 gdb.execute("handle SIGPIPE nostop noprint pass")
 for va, note in NOTES.items():
     Count(va, note)
-gdb.execute("run > /dev/null 2> " + os.environ.get("TRACE_ERR", "card_trace.err"))
+# "run" with words of its own would forget the program's: they go behind those of --args.
+gdb.execute("set args %s > /dev/null 2> %s" % (gdb.parameter("args"), os.environ.get("TRACE_ERR", "card_trace.err")))
+gdb.execute("run")
 report()
