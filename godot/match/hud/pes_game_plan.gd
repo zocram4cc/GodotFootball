@@ -35,9 +35,9 @@ const PAD_DETAILS := "\uE003"
 const PAD_ICONS := "LT RT"
 const PAD_PHASE := "RS"
 const KEYS_OTHER_SIDE := "PgUp"
-const KEYS_OF_PAD := {JOY_BUTTON_DPAD_UP: KEY_UP, JOY_BUTTON_DPAD_DOWN: KEY_DOWN, JOY_BUTTON_DPAD_LEFT: KEY_LEFT, JOY_BUTTON_DPAD_RIGHT: KEY_RIGHT,
-		JOY_BUTTON_A: KEY_ENTER, JOY_BUTTON_B: KEY_ESCAPE, JOY_BUTTON_X: KEY_Y, JOY_BUTTON_RIGHT_STICK: KEY_V, JOY_BUTTON_LEFT_SHOULDER: KEY_LEFT,
-		JOY_BUTTON_RIGHT_SHOULDER: KEY_RIGHT, JOY_BUTTON_BACK: KEY_PAGEUP}  # PES's buttons, by what they do here
+const KEYS_HERE := {JOY_BUTTON_X: KEY_Y, JOY_BUTTON_RIGHT_STICK: KEY_V, JOY_BUTTON_LEFT_SHOULDER: KEY_LEFT, JOY_BUTTON_RIGHT_SHOULDER: KEY_RIGHT,
+		JOY_BUTTON_BACK: KEY_PAGEUP}
+const Sides := preload("res://match/hud/pes_sides.gd")
 const TRIGGERS: Array[JoyAxis] = [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]
 const TRIGGER_PRESSED := 0.5
 const BELOW_PLACE := Vector2(0, 812)
@@ -61,6 +61,7 @@ var _team_name: Callable
 var _sides: Array[PlanSide] = []
 var _piles: Array[Array] = [[], []]  # of PlanPage, by side
 var _phases: Array[int] = [0, 0]
+var sides := Sides.new()  # which controller coaches which team
 var _pulled := {}  # the triggers held down, by [pad, trigger]
 var _tactics := Tactics.new(self)
 var _settings := Settings.new(self)
@@ -242,22 +243,21 @@ func _click_at(at: Vector2) -> void:
 
 func _input(event: InputEvent) -> void:
 	super(event)
-	if not visible or _aside:
+	if not visible or _aside or event is not InputEventJoypadMotion or event.axis not in TRIGGERS:
 		return
-	var key := KEY_NONE
-	if event is InputEventJoypadButton and event.pressed:
-		key = KEYS_OF_PAD.get(event.button_index, KEY_NONE)
-	elif event is InputEventJoypadMotion and event.axis in TRIGGERS:
-		var pulled: bool = event.axis_value > TRIGGER_PRESSED
-		if pulled and not _pulled.get([event.device, event.axis], false):
-			key = KEY_C
-		_pulled[[event.device, event.axis]] = pulled
-	if key == KEY_NONE:
-		return
-	get_viewport().set_input_as_handled()
-	var pads := Input.get_connected_joypads()
-	if pads.size() > 1:
+	var pulled: bool = event.axis_value > TRIGGER_PRESSED
+	if pulled and not _pulled.get([event.device, event.axis], false):
+		_press_by_pad(event.device, KEY_C)
+	_pulled[[event.device, event.axis]] = pulled
+
+func _keys_of_pad() -> Dictionary:
+	return KEYS_OF_PAD.merged(KEYS_HERE)
+
+func _press_by_pad(pad: int, key: Key) -> void:
+	if sides.boxes() > 1:
 		if key == KEY_PAGEUP:
 			return  # each has its own side
-		_work_on(mini(maxi(pads.find(event.device), 0), 1))
+		if sides.team_of(pad) < 0:
+			return  # it stands in the middle
+		_work_on(sides.team_of(pad))
 	_press(key, false)

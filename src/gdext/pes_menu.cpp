@@ -38,11 +38,6 @@ bool Lies(const std::vector<const std::string*>& path, const std::string& clip, 
 
 }  // namespace
 
-PesMenu::~PesMenu() {
-  if (RenderingServer* server = RenderingServer::get_singleton())
-    for (const RID& item : items_) server->free_rid(item);
-}
-
 void PesMenu::_bind_methods() {
   ClassDB::bind_method(D_METHOD("add_film", "film", "container", "movie", "place"), &PesMenu::add_film, DEFVAL(Vector2()));
   ClassDB::bind_method(D_METHOD("add_film_in", "host", "clip", "in", "film", "container", "movie", "stretched"), &PesMenu::add_film_in);
@@ -225,17 +220,6 @@ const PesHud::Screen* PesMenu::Showing(const std::string& film) const {
   return nullptr;
 }
 
-void PesMenu::NextItem(Pen& pen, const Rect2* mask) {
-  RenderingServer* server = RenderingServer::get_singleton();
-  if (pen.used == items_.size()) items_.push_back(server->canvas_item_create());
-  pen.item = items_[pen.used++];
-  server->canvas_item_clear(pen.item);
-  server->canvas_item_set_parent(pen.item, pen.parent);
-  server->canvas_item_set_draw_index(pen.item, int32_t(pen.used));
-  server->canvas_item_set_clip(pen.item, mask != nullptr);
-  server->canvas_item_set_custom_rect(pen.item, mask != nullptr, mask ? *mask : Rect2());
-}
-
 // The picture's shape alone, to be drawn in any colour.
 Ref<Texture2D> PesMenu::WhiteOf(const Ref<Image>& shape) {
   if (shape->is_compressed()) shape->decompress();
@@ -365,7 +349,7 @@ void PesMenu::draw_menu(const RID& canvas_item, const Transform2D& stage) {
   Pen pen{canvas_item, 0, {}, stage};
   NextItem(pen, nullptr);
   for (const std::string& film : roots_) DrawFilm(pen, film, stage, Color(1, 1, 1));
-  for (size_t i = pen.used; i < items_.size(); ++i) RenderingServer::get_singleton()->canvas_item_clear(items_[i]);
+  ClearRest(pen);
 }
 
 bool PesMenu::FindBox(const std::string& film, const Transform2D& at, const std::string& of, const std::string& clip, const std::string& in, Rect2& box) const {

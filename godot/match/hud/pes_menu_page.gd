@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## What PES's menu pages here have in common: its films (PesMenu) on a stage of 1920 x 1080, its fonts, colours, texts and sounds, rows of choices, the
 ## pad's buttons at the foot, keys and mouse. docs/re/pes-re-prematch-menu.md 2.
-## Keys: arrows, Enter, Escape or Backspace. The mouse points and clicks, the right button returns.
+## Keys: arrows, Enter, Escape or Backspace, and what a controller has for them. The mouse points and clicks, the right button returns.
 
 signal sounded(cue: String)  # one of PES's menu sounds
 
@@ -34,6 +34,8 @@ const TEXT_CONFIRM := 0x6C0023
 const TEXT_RETURN := 0x6C0029
 const PAD_CONFIRM := "\uE001"
 const PAD_RETURN := "\uE000"
+const KEYS_OF_PAD := {JOY_BUTTON_DPAD_UP: KEY_UP, JOY_BUTTON_DPAD_DOWN: KEY_DOWN, JOY_BUTTON_DPAD_LEFT: KEY_LEFT, JOY_BUTTON_DPAD_RIGHT: KEY_RIGHT,
+		JOY_BUTTON_A: KEY_ENTER, JOY_BUTTON_B: KEY_ESCAPE}  # PES's buttons, by what they do here
 const PAD_LEFT := "\uE006"  # of the pad's shoulders
 const PAD_RIGHT := "\uE004"
 
@@ -240,11 +242,20 @@ func _input(event: InputEvent) -> void:
 			_press(key, event.echo)
 		if key < KEY_F1 or key > KEY_F12:  # nothing under the page answers to its keys
 			get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadButton and event.pressed and _keys_of_pad().has(event.button_index):
+		_press_by_pad(event.device, _keys_of_pad()[event.button_index])
+		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		_point(_stage().affine_inverse() * event.position)
 	elif event is InputEventMouseButton and event.pressed:
 		_click(event.button_index, _stage().affine_inverse() * event.position)
 		get_viewport().set_input_as_handled()
+
+func _keys_of_pad() -> Dictionary:
+	return KEYS_OF_PAD
+
+func _press_by_pad(_pad: int, key: Key) -> void:
+	_press(key, false)
 
 func _press(key: Key, held: bool) -> bool:
 	match key:
