@@ -149,8 +149,7 @@ must list `pes_match` and `pes_match_emulate`. Go on with [Starting a match](#st
 
 ## Windows
 
-> **Windows has only been tried under Wine** (Wine 11, on one PC). **It has never run on a real Windows PC, and the present version has not been tried on
-> Windows at all**, not even under Wine. Expect trouble. [More about it](windows.md).
+> **Windows has only been tried under Wine** (Wine 11, on one PC). **It has never run on a real Windows PC.** Expect trouble. [More about it](windows.md).
 
 The programs for Windows are **built on Linux**. A Linux inside Windows ([WSL](https://learn.microsoft.com/en-us/windows/wsl/install)) should do as well; this has
 not been tried.

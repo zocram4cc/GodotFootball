@@ -106,6 +106,9 @@ set_tests_properties(godot_player_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 12
 add_test(NAME godot_textures_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_textures.gd)
 set_tests_properties(godot_textures_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+add_test(NAME godot_scene_objects_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_scene_objects.gd)
+set_tests_properties(godot_scene_objects_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 add_test(NAME godot_pes_coach_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_coach.gd)
 set_tests_properties(godot_pes_coach_test PROPERTIES TIMEOUT 120)
@@ -115,6 +118,9 @@ set_tests_properties(godot_pes_game_plan_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_pes_match_choice_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_match_choice.gd)
 set_tests_properties(godot_pes_match_choice_test PROPERTIES TIMEOUT 120)
+add_test(NAME godot_pes_sides_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_sides.gd)
+set_tests_properties(godot_pes_sides_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_pes_match_records_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_match_records.gd)
 set_tests_properties(godot_pes_match_records_test PROPERTIES TIMEOUT 120)

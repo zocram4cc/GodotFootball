@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <array>
+
 #include "pes/afp.hpp"
 
 // PES's fonts key a character by its UTF-8 bytes, the last one lowest; the yen sign U+FFE5 is the last key of each (0xEFBFA5).
@@ -47,4 +49,27 @@ TEST(PesFont, ALongNameOverAManIsNarrowedIntoItsRoom) {
   EXPECT_EQ(pes::afp::NameTagRoom(180), 162);  // over the narrow node, under the texture's 256 pixels
   EXPECT_EQ(pes::afp::NameTagRoom(250), 250);  // the wide node
   EXPECT_EQ(pes::afp::NameTagRoom(900), 324);
+}
+
+// A mask of 30 x 10 at (5, 20) that reaches to depth 3: the clip at 3 lies in it, the one at 4 does not.
+TEST(PesFilm, AMaskCutsWhatLiesAboveItUpToItsDepth) {
+  using namespace pes::afp;
+  Movie movie;
+  movie.shapes[1] = {.width = 10, .height = 10};
+  movie.clips[2].frames = {{{.depth = 1, .source = 1}}};
+  movie.root.frames = {{{.cuts_to = 3, .depth = 2, .source = 2, .matrix = Matrix{.a = 3, .tx = 5, .ty = 20}},
+                        {.depth = 3, .source = 2, .name = "inside"},
+                        {.depth = 4, .source = 2, .name = "above"}}};
+  int seen = 0;
+  for (const Player::Drawn& d : Player(movie).Draw()) {
+    if (d.path.empty()) continue;
+    ++seen;
+    if (*d.path.back() == "above") {
+      EXPECT_FALSE(d.window);
+      continue;
+    }
+    ASSERT_TRUE(d.window);
+    EXPECT_EQ((std::array{d.window->left, d.window->top, d.window->right, d.window->bottom}), (std::array{5.f, 20.f, 35.f, 30.f}));
+  }
+  EXPECT_EQ(seen, 2);
 }

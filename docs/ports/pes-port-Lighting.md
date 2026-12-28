@@ -121,6 +121,31 @@ discs of 74902 and 74906, sky boxes.
 Those parts hang on bones that neither PES's skeleton nor the pack's has (`props_bone`, `dsk_markerp`). They stay at the man's place, as PES's stadium 29
 frame shows; GF had put them on the nearest joint.
 
+## A scene's metal: the cups and their stands (28-12-26)
+
+The cups came out near black, with sharp white streaks. No material is missing: the Libertadores cup (`cup_club_south_hi.fmdl`, `fox3DDF_GGX`) has its
+base, normal, specular and metalness maps bound, its base colour averages 0.55 and its metalness 0.82 (sRGB values of the files). `cup_club_eur_hi`,
+`cup_int_hi` and `cup_knm_hi` name the same four maps under `fox3DDF_GGX`. `MatParamIndex_0` is not read for shading model 1.
+
+A metal has hardly any colour of its own, so it is what it mirrors (`pes-re-shaders.md` 2.3). PES mirrors the baked `.rpd` cubes on every deferred
+pixel (`ReflectionProbe_ParallaxCorrected.ps`, `pes-re-lighting.md` Part B 6; the renderer is `ReflectionProbeRenderer`, named at VA `0x1402023a9`).
+GF mirrored Godot's probes, rendered at run time.
+
+| Term, shading model 1 | PES | GF before | GF now, a scene's metal |
+|---|---|---|---|
+| Sun, sky, `1 - m` on the diffuse, `lerp(1, albedo, …)` on the sun's gloss | 2.3 | the same | the same |
+| Cube | the light rig's baked `.rpd` | Godot's run-time capture | the baked `.rpd` |
+| Outside every probe's box | the probe over all | nothing (its box is 1 m, the sky mirrors nothing) | the probe over all |
+| Fresnel and colour | split-sum table, F0 `0.04 + 0.96 m`, then albedo | Godot's, F0 the albedo | Godot's, F0 the albedo |
+| Times the specular map (`GB2.y`) | yes | no | yes |
+
+Meshes of a scene's objects drawn with a `pes_ggx*` shader go on layer 19, which Godot's probes leave out, and take the baked cube as `RADIANCE`.
+Stadiums, men, and whatever is not metal keep Godot's probes. A stadium without baked cubes keeps them for the scene's metal too.
+
+Seen in a software-rendered still (stadium 33, 40 frames): the cup near black as in the film with Godot's probes, silver when given the sky to mirror.
+On film (stadium 29, the entrance of a final, the same pictures before and after): near black with Godot's probes after hundreds of pictures too, silver with the baked cubes.
+OPEN: why Godot's capture gives nothing there; a picture of PES beside it.
+
 ## Stadium 33, the stadium of the captured match
 
 - The white and blue area behind the far touchline is the mod's own water: mesh `Water` of `st033_center1.fmdl`, texture `st033/.../water.ftex`, a pale

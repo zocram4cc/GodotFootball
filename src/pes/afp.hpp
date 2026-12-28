@@ -16,6 +16,9 @@ struct Matrix {  // x' = a x + c y + tx, y' = b x + d y + ty
   float a = 1, b = 0, c = 0, d = 1, tx = 0, ty = 0;
 };
 Matrix operator*(const Matrix& outer, const Matrix& inner);
+struct Box {
+  float left = 0, top = 0, right = 0, bottom = 0;
+};
 
 struct Colour {
   float r = 1, g = 1, b = 1, a = 1;
@@ -34,7 +37,7 @@ struct Region {
 
 struct Placement {  // one PLACE_OBJECT, or a removal
   bool remove = false, update = false;
-  bool mask = false;  // it has a clip depth: it cuts what lies above it and is not painted itself
+  int cuts_to = 0;  // a mask, not painted itself: what lies above it is seen only inside its rectangle, up to this depth. 0: no mask
   int depth = 0, object = 0;
   int source = -1;  // the id of a clip, an image or a shape
   std::string name;
@@ -87,6 +90,7 @@ class Player {
     std::vector<const std::string*> path;  // the names of the clips it lies in, the outermost first
     Matrix matrix;
     Colour multiply, add;
+    std::optional<Box> window;  // it lies under masks: seen only in here, in the movie's pixels
   };
   std::vector<Drawn> Draw() const;  // back to front
 
@@ -107,8 +111,11 @@ class Player {
   void Go(Node& node, int frame) const;
   bool Advance(Node& node) const;
   void Play(Node& node, const std::string& label, const std::string& in) const;
-  void Draw(const Node& node, const Matrix& matrix, const Colour& multiply, const Colour& add, std::vector<const std::string*>& path,
-            std::vector<Drawn>& out) const;
+  // The rectangle around what a mask shows; none when it holds a picture, whose size the movie does not know.
+  // ponytail: a slanted mask cuts to the upright rectangle around it.
+  std::optional<Box> Around(const Child& mask, const Matrix& matrix) const;
+  void Draw(const Node& node, const Matrix& matrix, const Colour& multiply, const Colour& add, const std::optional<Box>& window,
+            std::vector<const std::string*>& path, std::vector<Drawn>& out) const;
 
   const Movie& movie_;
   std::unique_ptr<Node> root_;
