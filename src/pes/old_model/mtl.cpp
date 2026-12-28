@@ -196,8 +196,10 @@ std::optional<std::vector<MtlMaterial>> ReadMtl(std::string_view text, std::stri
           {name, {Number(element.Get("x")), Number(element.Get("y")), Number(element.Get("z")), Number(element.Get("w"))}});
     }
   }
-  if (broken || sources.empty()) {
-    *error = broken ? "a tag of the .mtl does not close" : "the .mtl has no materials";
+  // Every .mtl of the install that is not empty ends its set, so a cut one shows. A set without materials is how a
+  // part is hidden.
+  if (broken || (text.find("</materialset>") == std::string_view::npos && text.find("<materialset/>") == std::string_view::npos)) {
+    *error = broken ? "a tag of the .mtl does not close" : "not a .mtl, or one cut short";
     return std::nullopt;
   }
   std::vector<MtlMaterial> out;

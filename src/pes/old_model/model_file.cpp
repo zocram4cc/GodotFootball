@@ -26,8 +26,9 @@ class Reader {
  public:
   explicit Reader(std::span<const uint8_t> data) : data_(data) {}
   bool ok = true;
+  // Reading nothing is never past the end: the stock meshes without vertices name data beyond the file.
   bool Has(size_t at, size_t n) {
-    if (at > data_.size() || n > data_.size() - at) ok = false;
+    if (n && (at > data_.size() || n > data_.size() - at)) ok = false;
     return ok;
   }
   template <typename T>
@@ -143,12 +144,16 @@ bool ReadVertices(Reader& r, size_t section, size_t fields, Mesh& mesh, std::str
       return false;
     }
   }
+  if (!r.ok) {
+    *error = "vertex data past the end of the file";
+    return false;
+  }
   if (mesh.pos.empty() && vertices) {
     *error = "a mesh has no positions";
     return false;
   }
   if (!mesh.joints.empty() && mesh.weights.empty()) mesh.weights.assign(mesh.joints.size(), {1, 0, 0, 0});
-  return r.ok;
+  return true;
 }
 
 // The face stream of one geometry record: the first level of detail, when the file has several.

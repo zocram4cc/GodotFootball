@@ -255,10 +255,9 @@ std::optional<Fmdl> ParseOldModel(std::span<const uint8_t> model, std::span<cons
 
   for (oldmodel::Mesh& source : file->meshes) {
     const oldmodel::MtlMaterial* material = used[size_t(source.material)];
-    if (!material) {
-      *error = "the .mtl has no material " + file->materials[size_t(source.material)];
-      return std::nullopt;
-    }
+    // Nothing to draw: no faces, or a material the .mtl leaves out, as the 4cc packs hide a part (their face.xml names
+    // an empty set for the face they replace). INF: that PES17 draws nothing there is not read in its program.
+    if (!material || source.indices.empty()) continue;
     FmdlMesh& mesh = out.meshes.emplace_back();
     mesh.materialIndex = source.material;
     mesh.alphaFlags = material->alphaFlags;

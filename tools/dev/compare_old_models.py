@@ -38,10 +38,14 @@ def compare(theirs, ours):
     for i, bone in enumerate(theirs.bones):
         if not near(rest_place(bone.matrix), ours['bones'][i]['pos']):
             return ['bone %s rests elsewhere' % bone.name]
-    if len(theirs.meshes) != len(ours['meshes']):
-        return ['%d meshes against %d' % (len(theirs.meshes), len(ours['meshes']))]
+    # A mesh without a face draws nothing: ParseOldModel leaves it out, and one of degenerate faces only is nothing too.
+    mine = [m for m in ours['meshes']
+            if any(len(set(m['indices'][k:k + 3])) == 3 for k in range(0, len(m['indices']), 3))]
+    other = [m for m in theirs.meshes if m.faces]
+    if len(other) != len(mine):
+        return ['%d meshes against %d' % (len(other), len(mine))]
     out = []
-    for n, (a, b) in enumerate(zip(theirs.meshes, ours['meshes'])):
+    for n, (a, b) in enumerate(zip(other, mine)):
         if len(a.vertices) != len(b['pos']):
             out.append('mesh %d: %d vertices against %d' % (n, len(a.vertices), len(b['pos'])))
             continue

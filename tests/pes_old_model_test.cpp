@@ -328,14 +328,48 @@ TEST(OldModel, ReadsTheWesysPackedFiles) {
   EXPECT_EQ(out->meshes[0].pos.size(), 3u);
 }
 
+// The 4cc packs hide a part by naming an .mtl that does not hold its material: the rest of the model is drawn.
+TEST(OldModel, LeavesOutWhatHasNoMaterialOrNoFaces) {
+  std::vector<TestMesh> meshes(3, Triangle());
+  meshes[1].material = 1;
+  meshes[2].vertices.clear();
+  meshes[2].faces.clear();
+  const Bytes model = Model(ARM, {"skin", "hidden"}, meshes);
+  std::string error;
+  const auto out = Parse(model, Mtl(Material("skin", "Basic_C", DIFFUSE)), Pose(ARM), &error);
+  ASSERT_TRUE(out) << error;
+  ASSERT_EQ(out->meshes.size(), 1u);
+  EXPECT_EQ(out->materials[size_t(out->meshes[0].materialIndex)].name, "skin");
+  const auto hidden = Parse(model, Mtl(""), Pose(ARM), &error);
+  ASSERT_TRUE(hidden) << error;
+  EXPECT_TRUE(hidden->meshes.empty());
+}
+
+// A geometry without vertices may name its data past the end of the file, as the stock ones do.
+TEST(OldModel, ReadsAMeshWithoutVerticesNamingDataPastTheEnd) {
+  TestMesh nothing = Triangle();
+  nothing.vertices.clear();
+  nothing.faces.clear();
+  Bytes model = Model(ARM, {"skin"}, {nothing});
+  uint32_t geometry = 0;
+  std::memcpy(&geometry, model.data() + 36 + 4, 4);
+  // The geometry's first field: after the record, the vertex set and the field table's header.
+  Patch(model, 24 + geometry + 12 + 20 + 16 + 20, uint32_t(model.size() * 2));
+  std::string error;
+  const auto out = Parse(model, Mtl(Material("skin", "Basic_C", DIFFUSE)), Pose(ARM), &error);
+  ASSERT_TRUE(out) << error;
+  EXPECT_TRUE(out->meshes.empty());
+}
+
 TEST(OldModel, SaysWhatIsWrongWithABrokenInput) {
   const Bytes model = Model(ARM, {"skin"}, {Triangle()});
   const Bytes mtl = Mtl(Material("skin", "Basic_C", DIFFUSE));
   std::string error;
-  EXPECT_FALSE(Parse(model, Mtl(Material("other", "Basic_C", DIFFUSE)), {}, &error));
-  EXPECT_NE(error.find("skin"), std::string::npos) << error;
-  error.clear();
   EXPECT_FALSE(Parse(model, Mtl("<material name=\"skin\" shader=\"Basic_C"), {}, &error));
+  EXPECT_FALSE(error.empty());
+  const Bytes cut(mtl.begin(), mtl.end() - 15);  // the set does not end
+  error.clear();
+  EXPECT_FALSE(Parse(model, cut, {}, &error));
   EXPECT_FALSE(error.empty());
   TestMesh beyond = Triangle();
   beyond.faces = {0, 1, 3};
