@@ -87,6 +87,15 @@ looks
 What he wears, by the game's own numbers. Skin 7 is no skin.
 
 ```text
+rest
+  9 312 4:ab01 84:504c414345
+```
+
+What a man's record in the save holds that has no name here yet (motions, the face editor's settings): the record's
+size, then, for each stretch that is not zero, its place and its bytes in hex. The game keeps it so that nothing is
+lost. Leave it as it is; a man without such a line has nothing there.
+
+```text
 preset 1
   attacking style     Possession Game          # or Counter Attack
   build up            Short-pass               # or Long-pass

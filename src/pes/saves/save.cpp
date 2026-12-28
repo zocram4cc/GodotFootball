@@ -23,9 +23,13 @@ uint32_t Bits(const uint8_t* record, size_t at, size_t width) {
 }
 
 void SetBits(uint8_t* record, size_t at, size_t width, uint32_t v) {
-  for (size_t i = 0; i < width; ++i)
-    if (v >> i & 1) record[(at + i) / 8] |= uint8_t(1u << ((at + i) % 8));
+  for (size_t i = 0; i < width; ++i) {
+    const uint8_t bit = uint8_t(1u << ((at + i) % 8));
+    record[(at + i) / 8] = uint8_t((v >> i & 1) ? record[(at + i) / 8] | bit : record[(at + i) / 8] & ~bit);
+  }
 }
+
+constexpr size_t kAppearanceAt = 0xF0;  // of a PES 20 or 21 record: his appearance, which begins with an id
 
 constexpr size_t kSkills = 41;
 
@@ -127,6 +131,43 @@ std::string Text(const uint8_t* at, size_t bytes) {
   return std::string(reinterpret_cast<const char*>(at), strnlen(reinterpret_cast<const char*>(at), bytes));
 }
 
+// The record with every field Player holds blanked; empty when nothing is left.
+std::vector<uint8_t> Rest(const uint8_t* record, const PlayerLayout& l) {
+  std::vector<uint8_t> out(record, record + l.record_bytes);
+  const auto clear = [&](size_t at, size_t width) {
+    if (at || width == 32) SetBits(out.data(), at, width, 0);
+  };
+  const auto clear_text = [&](size_t at, size_t bytes) { std::fill_n(out.begin() + at, Text(record + at, bytes).size(), 0); };
+  if (l.record_bytes > kAppearanceAt && Bits(record, kAppearanceAt * 8, 32) == Bits(record, 0, 32)) clear(kAppearanceAt * 8, 32);
+  clear(0, 32);
+  clear_text(l.name, l.name_bytes);
+  clear_text(l.shirt_name, l.shirt_name_bytes);
+  clear(l.position, 4);
+  for (const uint16_t at : l.rating) clear(at, 2);
+  for (const uint16_t at : l.ability) clear(at, 7);
+  for (const uint16_t at : l.skill) clear(at, 1);
+  for (const uint16_t at : l.celebration) clear(at, 8);
+  clear(l.age, 6);
+  clear(l.height, 8);
+  clear(l.weight, 8);
+  clear(l.left_foot, 1);
+  clear(l.weak_usage, 2);
+  clear(l.weak_accuracy, 2);
+  clear(l.form, 3);
+  clear(l.injury, 2);
+  clear(l.style, 5);
+  clear(l.com, 7);
+  clear(l.skin, 3);
+  clear(l.boots, 14);
+  clear(l.gloves, 14);
+  clear(l.sleeves, 2);
+  clear(l.inners, 2);
+  clear(l.socks, 2);
+  clear(l.untucked, 1);
+  if (std::all_of(out.begin(), out.end(), [](uint8_t b) { return b == 0; })) out.clear();
+  return out;
+}
+
 Player ReadPlayer(const uint8_t* r, const PlayerLayout& l, std::span<const uint8_t> styles) {
   Player p;
   p.id = Bits(r, 0, 32);
@@ -158,6 +199,7 @@ Player ReadPlayer(const uint8_t* r, const PlayerLayout& l, std::span<const uint8
   look.socks = uint8_t(Bits(r, l.socks, 2));
   look.untucked = Bits(r, l.untucked, 1);
   p.look = look;
+  p.rest = Rest(r, l);
   return p;
 }
 
@@ -293,9 +335,9 @@ std::optional<Save> OpenSave(std::span<const uint8_t> file, std::string* error) 
 }
 
 std::array<uint8_t, 0x138> Pes21PlayerEntry(const Player& p) {
-  constexpr size_t kAppearanceAt = 0xF0;
   const PlayerLayout& l = kPlayer21;
   std::array<uint8_t, 0x138> out{};
+  if (p.rest.size() == out.size()) std::copy(p.rest.begin(), p.rest.end(), out.begin());
   uint8_t* r = out.data();
   SetBits(r, 0, 32, p.id);
   std::memcpy(r + l.name, p.name.data(), std::min(p.name.size(), size_t(l.name_bytes - 1)));
@@ -312,13 +354,14 @@ std::array<uint8_t, 0x138> Pes21PlayerEntry(const Player& p) {
   SetBits(r, l.injury, 2, p.injury_resistance - 1u);
   for (size_t i = 0; i < kAbilityCount; ++i)
     if (p.abilities[i]) SetBits(r, l.ability[i], 7, *p.abilities[i]);
-  for (size_t i = 0; i < kSkills; ++i) SetBits(r, l.skill[i], 1, uint32_t(p.skills >> i & 1));
+  for (size_t i = 0; i < kSkills; ++i)
+    if (l.skill[i]) SetBits(r, l.skill[i], 1, uint32_t(p.skills >> i & 1));
   if (p.style < std::size(kStyles21)) SetBits(r, l.style, 5, p.style);
   SetBits(r, l.com, 7, p.com_styles);
   for (size_t i = 0; i < p.celebrations.size(); ++i)
     if (p.celebrations[i] <= player_skills::kPesCelebrations) SetBits(r, l.celebration[i], 8, p.celebrations[i]);  // PES knows no others
   if (p.look) {
-    SetBits(r + kAppearanceAt, 0, 32, p.id);
+    if (!Bits(r, kAppearanceAt * 8, 32)) SetBits(r, kAppearanceAt * 8, 32, p.id);  // unless `rest` names another man's
     SetBits(r, l.skin, 3, p.look->skin);
     SetBits(r, l.boots, 14, p.look->boots);
     SetBits(r, l.gloves, 14, p.look->gloves);
@@ -348,7 +391,8 @@ std::array<uint8_t, 0x218> Pes21TacticsBytes(const Tactics& t) {
       const Instruction& order = (k < 2 ? preset.attack : preset.defence)[k % 2];
       if (order.what >= kUnknown) continue;  // a number with no name here is of the save's version, not PES21's
       b[108 + 8 * k] = uint8_t(order.what);
-      b[112 + 8 * k] = PicksOwnMan(order.what) || order.what == kTightMarking ? order.player : 0;
+      const uint8_t who = PicksOwnMan(order.what) || order.what == kTightMarking ? order.player : 0;
+      std::fill_n(b + 112 + 8 * k, who == kNobody ? 4 : 1, who);  // PES's "nobody" fills the word
     }
     b[140] = preset.support_range;
     b[141] = preset.numbers_in_attack;

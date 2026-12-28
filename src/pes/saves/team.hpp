@@ -58,6 +58,9 @@ struct Player {
   uint16_t style = 0;                  // playing style, PES21's number; 0 none
   uint8_t com_styles = 0;              // bits: trickster, mazing run, speeding bullet, incisive run, long ball expert, early cross, long ranger
   std::optional<Look> look;
+  // His record in the save with every value above blanked out: what has no name here yet (motions, face settings, ...). Empty when all
+  // of it is zero; else 188 bytes (PES 17 to 19) or 312 (PES 20 and 21, whose layout Pes21PlayerEntry lays it under).
+  std::vector<uint8_t> rest;
   bool operator==(const Player&) const = default;
 };
 
@@ -132,8 +135,8 @@ std::string WriteTeamFile(const Team& team);
 std::string WriteTeamFiles(std::span<const Team> teams);
 
 // What PES21's own loaders take. A player: the 0x138 bytes of a PES21 save's player entry (player, then his appearance at +0xF0, whose
-// id is set only when he has a look), holding what `player` says and zeros elsewhere. Tactics: bytes 0x004 to 0x21C of a PES21 save's
-// tactics record, the line-up being the squad in order.
+// id is set only when he has a look), holding what `player` says, his `rest` when it is a PES 20 or 21 one, and zeros elsewhere.
+// Tactics: bytes 0x004 to 0x21C of a PES21 save's tactics record, the line-up being the squad in order.
 std::array<uint8_t, 0x138> Pes21PlayerEntry(const Player& player);
 std::array<uint8_t, 0x218> Pes21TacticsBytes(const Tactics& tactics);
 

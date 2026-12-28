@@ -14,6 +14,7 @@
 #include <iterator>
 #include <sstream>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "pes/editsave.hpp"
@@ -239,6 +240,48 @@ TEST(TeamFile, KeepsOurSkillsStarAndCelebrations) {
   ExpectRoundTrip(team);
   const std::string text = WriteTeamFile(team);
   EXPECT_NE(text.find("Sombrero, All Out, Robben Drive, Star"), std::string::npos) << text;
+}
+
+TEST(TeamFile, KeepsTheBytesThatHaveNoName) {
+  Team team = AwkwardTeam();
+  team.players[0].rest.assign(312, 0);
+  team.players[0].rest[4] = 0xAB;
+  team.players[0].rest[8] = 1;  // a gap of three
+  team.players[0].rest[311] = 0xFF;
+  team.players[3].rest.assign(188, 0x5A);
+  ExpectRoundTrip(team);
+}
+
+// A PES 21 man read from a save and laid out for PES again is the record the save held, byte for byte: nothing of it is lost.
+TEST(SaveInstall, APes21PlayersEntryIsTheSavesOwnRecord) {
+  const char* paths = std::getenv("PES_EDIT_SAVES");
+  if (!paths) GTEST_SKIP() << "PES_EDIT_SAVES unset";
+  std::istringstream list(paths);
+  size_t men = 0;
+  for (std::string path; std::getline(list, path, ':');) {
+    std::string error;
+    const std::vector<uint8_t> file = Bytes(path);
+    const auto raw = pes::ReadEditSave(file, &error);
+    if (!raw) continue;  // of another version
+    const std::optional<Save> save = OpenSave(file, &error);
+    ASSERT_TRUE(save) << error;
+    std::unordered_map<uint32_t, const pes::EditPlayerRecord*> by_id;
+    for (const pes::EditPlayerRecord& record : raw->players) {
+      uint32_t id = 0;
+      std::memcpy(&id, record.data(), 4);
+      by_id[id] = &record;
+    }
+    for (const Team& team : save->teams)
+      for (const Player& p : team.players) {
+        const auto record = by_id.find(p.id);
+        if (record == by_id.end()) continue;
+        ++men;
+        const std::array<uint8_t, 0x138> entry = Pes21PlayerEntry(p);
+        for (size_t i = 0; i < entry.size(); ++i)
+          ASSERT_EQ(entry[i], (*record->second)[i]) << "team " << team.number << ", " << p.name << ", byte " << i;
+      }
+  }
+  EXPECT_GT(men, 100u);
 }
 
 TEST(TeamFile, SkipsWhatItDoesNotKnowAndSaysSo) {

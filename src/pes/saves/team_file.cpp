@@ -254,6 +254,33 @@ void WriteLooks(const Team& team, std::string& out) {
   }
 }
 
+// The bytes of each man's record that have no name: its size, then each run that is not zero as place:bytes, in hex.
+void WriteRest(const Team& team, std::string& out) {
+  if (std::all_of(team.players.begin(), team.players.end(), [](const Player& p) { return p.rest.empty(); })) return;
+  out += "\nrest      # what a man's record holds that has no name yet: its size, then place:bytes in hex. Leave it as it is.\n";
+  constexpr char kHex[] = "0123456789abcdef";
+  for (size_t i = 0; i < team.players.size(); ++i) {
+    const std::vector<uint8_t>& rest = team.players[i].rest;
+    if (rest.empty()) continue;
+    out += "  " + Pad(Man(team, i), 3) + " " + std::to_string(rest.size());
+    for (size_t at = 0; at < rest.size();) {
+      if (!rest[at]) {
+        ++at;
+        continue;
+      }
+      std::string run;
+      const size_t from = at;
+      for (size_t last = at; at < rest.size() && at - last < 4; ++at)  // a gap of three zeros does not end a run
+        if (rest[at]) last = at;
+      size_t end = at;
+      while (!rest[end - 1]) --end;
+      for (size_t k = from; k < end; ++k) run += {kHex[rest[k] >> 4], kHex[rest[k] & 15]};
+      out += " " + std::to_string(from) + ":" + run;
+    }
+    out += "\n";
+  }
+}
+
 std::string Order(const Team& team, const Instruction& order) {
   std::string out = Word(order.what, kOrders);
   if (PicksOwnMan(order.what)) return out + " " + Man(team, order.player);
@@ -426,6 +453,7 @@ class Reader {
   void PlayerLine(Span t);
   void SkillLine(Span t);
   void LookLine(Span t);
+  void RestLine(Span t);
   void PresetHeader(Span t);
   void PresetLine(Span t);
   void FormationHeader(Span t);
@@ -508,7 +536,7 @@ class Reader {
     return found == 1 ? uint8_t(place) : kNobody;
   }
 
-  enum class Section { kNone, kPlayers, kSkills, kLooks, kPreset, kTakers, kAuto, kUnknown };
+  enum class Section { kNone, kPlayers, kSkills, kLooks, kRest, kPreset, kTakers, kAuto, kUnknown };
 
   Team team_;
   std::string error_;
@@ -516,7 +544,7 @@ class Reader {
   Section section_ = Section::kNone;
   size_t players_line_ = 0;           // of the 'players' heading; 0 not seen
   std::array<size_t, 3> preset_line_{};  // of each preset's heading; 0 not seen
-  uint64_t with_skills_ = 0, with_look_ = 0;  // the places that have their line
+  uint64_t with_skills_ = 0, with_look_ = 0, with_rest_ = 0;  // the places that have their line
   // What of each preset has been said, by key; a preset that is a copy has all.
   size_t preset_ = 0;
   std::array<std::map<std::string, size_t>, 3> said_;
@@ -670,6 +698,29 @@ void Reader::LookLine(Span t) {
   l.socks = uint8_t(Number(v[5], 0, 3, "socks"));
   l.untucked = OnOff(v[6], "untucked", "yes", "no");
   team_.players[place].look = l;
+}
+
+void Reader::RestLine(Span t) {
+  const uint8_t place = ManAt(t[0].text);
+  if (Failed()) return;
+  if (place == kNobody) return Fail("a rest line begins with a player's number");
+  if (with_rest_ >> place & 1) return Fail("this player has two rest lines");
+  with_rest_ |= uint64_t{1} << place;
+  if (t.size() < 2) return Fail("a rest line is: number size place:bytes ...");
+  std::vector<uint8_t>& rest = team_.players[place].rest;
+  rest.assign(Number(t[1].text, 1, 4096, "the size of a record"), 0);
+  for (size_t i = 2; i < t.size(); ++i) {
+    const std::string& word = t[i].text;
+    const size_t colon = word.find(':');
+    if (colon == std::string::npos || (word.size() - colon - 1) % 2) return Fail("expected place:bytes, found '" + word + "'");
+    size_t at = Number(word.substr(0, colon), 0, uint32_t(rest.size() - 1), "a place in the record");
+    for (size_t k = colon + 1; k < word.size(); k += 2, ++at) {
+      uint8_t byte = 0;
+      const auto [end, problem] = std::from_chars(&word[k], &word[k] + 2, byte, 16);
+      if (problem != std::errc{} || end != &word[k] + 2 || at >= rest.size()) return Fail("'" + word + "' is not bytes within the record");
+      rest[at] = byte;
+    }
+  }
 }
 
 void Reader::PresetHeader(Span t) {
@@ -848,11 +899,16 @@ void Reader::Line(const Tokens& tokens) {
     section_ = Section::kPlayers;
     return;
   }
-  const bool skills = first == "skills" && t.size() == 1, looks = first == "looks" && t.size() == 1,
+  const bool skills = first == "skills" && t.size() == 1, looks = first == "looks" && t.size() == 1, rest = first == "rest" && t.size() == 1,
              takers = Begins(t, "set pieces"), automatic = first == "auto";
-  if (skills || looks || takers || automatic || first == "preset") {
+  if (skills || looks || rest || takers || automatic || first == "preset") {
     if (!players_line_) return Fail("the 'players' list comes first");
-    section_ = skills ? Section::kSkills : looks ? Section::kLooks : takers ? Section::kTakers : automatic ? Section::kAuto : Section::kPreset;
+    section_ = skills      ? Section::kSkills
+               : looks     ? Section::kLooks
+               : rest      ? Section::kRest
+               : takers    ? Section::kTakers
+               : automatic ? Section::kAuto
+                           : Section::kPreset;
     if (first == "preset") return PresetHeader(t);
     if (takers) return Entries(t.subspan(2), true);
     if (automatic) return Entries(t.subspan(1), false);
@@ -868,6 +924,7 @@ void Reader::Line(const Tokens& tokens) {
     case Section::kPlayers: return PlayerLine(t);
     case Section::kSkills: return SkillLine(t);
     case Section::kLooks: return LookLine(t);
+    case Section::kRest: return RestLine(t);
     case Section::kPreset: return PresetLine(t);
     case Section::kTakers: return Entries(t, true);
     case Section::kAuto: return Entries(t, false);
@@ -1006,6 +1063,7 @@ void WriteTeam(const Team& team, std::string& out) {
   WritePlayers(team, out);
   WriteSkills(team, out);
   WriteLooks(team, out);
+  WriteRest(team, out);
   for (size_t n = 0; n < 3; ++n) WritePreset(team, n, out);
 
   const Tactics& t = team.tactics;
