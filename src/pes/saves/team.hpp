@@ -73,6 +73,8 @@ struct Instruction {
   uint8_t player = kNobody;
   bool operator==(const Instruction&) const = default;
 };
+// True for the instructions whose `player` is a man of the squad: defensive (8), anchoring (10), counter target (15).
+constexpr bool PicksOwnMan(uint16_t what) { return what == 8 || what == 10 || what == 15; }
 
 struct Preset {
   // PES's seven switches, 0 or 1: counter attack/possession game, long/short pass, wide/centre attack, maintain/flexible positioning,
@@ -122,9 +124,9 @@ std::optional<Save> OpenSave(std::span<const uint8_t> file, std::string* error);
 std::optional<Team> ReadTeamFile(std::string_view text, std::string* error);
 std::string WriteTeamFile(const Team& team);
 
-// What PES21's own loaders take. A player: the 0x138 bytes of a PES21 save's player entry (player, then his appearance at +0xF0),
-// holding what `player` says and zeros elsewhere. Tactics: bytes 0x004 to 0x21C of a PES21 save's tactics record, the line-up being
-// the squad in order.
+// What PES21's own loaders take. A player: the 0x138 bytes of a PES21 save's player entry (player, then his appearance at +0xF0, whose
+// id is set only when he has a look), holding what `player` says and zeros elsewhere. Tactics: bytes 0x004 to 0x21C of a PES21 save's
+// tactics record, the line-up being the squad in order.
 std::array<uint8_t, 0x138> Pes21PlayerEntry(const Player& player);
 std::array<uint8_t, 0x218> Pes21TacticsBytes(const Tactics& tactics);
 
