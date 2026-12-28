@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "pes_match_abilities.hpp"
 #include "pes_match_memory.hpp"
 
 using namespace pes_records;
@@ -181,7 +182,10 @@ class Changes {
 
 }  // namespace
 
-bool PutTeamFile(PesCall call, const pes::saves::Team& team, std::string* error) {
+bool PutTeamFile(PesCall call, const pes::saves::Team& file, std::string* error) {
+  pes::saves::Team team = file;
+  if (const std::string note = FillMissingAbilities(team); !note.empty())
+    std::fprintf(stderr, "pes_match: team %u: %s\n", team.number, note.c_str());
   const Changes changes(team);
   const uint64_t install = Install();
   for (const pes::saves::Player& player : team.players) PutPlayer(call, install, player);
