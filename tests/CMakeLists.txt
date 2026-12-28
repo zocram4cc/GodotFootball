@@ -115,6 +115,9 @@ set_tests_properties(godot_scene_objects_test PROPERTIES SKIP_RETURN_CODE 77 TIM
 add_test(NAME godot_pes_coach_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_coach.gd)
 set_tests_properties(godot_pes_coach_test PROPERTIES TIMEOUT 120)
+add_test(NAME godot_pes_system_file_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_system_file.gd)
+set_tests_properties(godot_pes_system_file_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_pes_game_plan_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_game_plan.gd)
 set_tests_properties(godot_pes_game_plan_test PROPERTIES TIMEOUT 120)
