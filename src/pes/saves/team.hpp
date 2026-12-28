@@ -52,7 +52,9 @@ struct Player {
   uint8_t form = 4;                    // 1 to 8
   uint8_t injury_resistance = 1;       // 1 to 3
   std::array<std::optional<uint8_t>, kAbilityCount> abilities{};
-  uint64_t skills = 0;                 // bit n: skill n as PES21's match numbers it, 0 scissors feint to 40 through passing
+  uint64_t skills = 0;                 // bit n: skill n as PES21's match numbers it, 0 to 40; 41 on are ours (player_skills/names.hpp)
+  bool star = false;                   // the crowd greets him as it does PES's own stars (ours; no save holds it)
+  std::array<uint8_t, 2> celebrations{};  // his goal celebrations: 0 none, 1 to 162 EDIT's, on from there ours (player_skills/names.hpp)
   uint16_t style = 0;                  // playing style, PES21's number; 0 none
   uint8_t com_styles = 0;              // bits: trickster, mazing run, speeding bullet, incisive run, long ball expert, early cross, long ranger
   std::optional<Look> look;
@@ -120,9 +122,14 @@ struct Save {
 // An EDIT00000000 of PES 17 to 21. Empty, and `error` says why, when the file is not one.
 std::optional<Save> OpenSave(std::span<const uint8_t> file, std::string* error);
 
-// The team file. Empty, and `error` names the line and what was expected.
-std::optional<Team> ReadTeamFile(std::string_view text, std::string* error);
+// Team files (docs/team-files.md). A file holds one team or more. A team with a value that cannot be read is left out and `errors` says why,
+// naming the line; so is the whole file when it is not a team file of a version read here. `warnings` gets what was skipped: words and
+// lines this version does not know.
+std::vector<Team> ReadTeamFiles(std::string_view text, std::vector<std::string>* errors, std::vector<std::string>* warnings);
+// The team of a file that holds exactly one.
+std::optional<Team> ReadTeamFile(std::string_view text, std::string* error, std::vector<std::string>* warnings = nullptr);
 std::string WriteTeamFile(const Team& team);
+std::string WriteTeamFiles(std::span<const Team> teams);
 
 // What PES21's own loaders take. A player: the 0x138 bytes of a PES21 save's player entry (player, then his appearance at +0xF0, whose
 // id is set only when he has a look), holding what `player` says and zeros elsewhere. Tactics: bytes 0x004 to 0x21C of a PES21 save's

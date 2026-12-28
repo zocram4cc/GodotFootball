@@ -146,6 +146,8 @@ TEST(TeamFile, KeepsATeamWithNoSquad) {
 
 // A file as a person writes it, with the shorthands.
 const char* const kByHand = R"(# a comment
+version  v1alpha1
+kind     team
 team 900 "Test" short "TST" pes 2017
 players
   1 90001 "One"    "ONE"    GK 25 190 80 right 2 2 4 1 all 70
@@ -228,6 +230,82 @@ TEST(TeamFile, ReadsWhatAPersonWrites) {
   EXPECT_FALSE(team->tactics.switch_presets);
 }
 
+TEST(TeamFile, KeepsOurSkillsStarAndCelebrations) {
+  Team team = AwkwardTeam();
+  team.players[2].skills = uint64_t{1} << 3 | uint64_t{1} << 41 | uint64_t{1} << 63;  // a PES card, All Out, Robben Drive
+  team.players[2].star = true;
+  team.players[2].celebrations = {197, 12};
+  team.players[3].celebrations = {0, 163};
+  ExpectRoundTrip(team);
+  const std::string text = WriteTeamFile(team);
+  EXPECT_NE(text.find("Sombrero, All Out, Robben Drive, Star"), std::string::npos) << text;
+}
+
+TEST(TeamFile, SkipsWhatItDoesNotKnowAndSaysSo) {
+  std::string text = kByHand;
+  const auto add = [&](const char* after, const std::string& what) {
+    const size_t at = text.find(after);
+    ASSERT_NE(at, std::string::npos);
+    text.insert(at + std::strlen(after), what);
+  };
+  add("heading, long throw", ", one tuch pass");
+  add("  pressuring Conservative\n", "  offside line high\n");
+  add("lineup select 2\n", "mascot\n  2 a duck\nauto\n");
+  std::string error;
+  std::vector<std::string> warnings;
+  const std::optional<Team> team = ReadTeamFile(text, &error, &warnings);
+  ASSERT_TRUE(team) << error;
+  EXPECT_EQ(team->players[1].skills, uint64_t{1} << 6 | uint64_t{1} << 19);
+  ASSERT_EQ(warnings.size(), 3u) << (warnings.empty() ? "" : warnings[0]);
+  EXPECT_NE(warnings[0].find("did you mean 'One-touch Pass'?"), std::string::npos) << warnings[0];
+  EXPECT_NE(warnings[1].find("unknown setting 'offside line high'"), std::string::npos) << warnings[1];
+  EXPECT_NE(warnings[2].find("'mascot'"), std::string::npos) << warnings[2];
+}
+
+TEST(TeamFile, ReadsOnlyItsOwnVersionAndKind) {
+  const struct {
+    const char* from;
+    const char* to;
+    const char* said;
+  } headers[] = {{"version  v1alpha1\n", "", "does not begin with 'version v1alpha1'"},
+                 {"v1alpha1", "v2", "is of version 'v2'; this game reads version v1alpha1"},
+                 {"kind     team\n", "", "the second line is not 'kind team'"},
+                 {"kind     team", "kind     system", "is of kind 'system'"}};
+  for (const auto& h : headers) {
+    SCOPED_TRACE(h.said);
+    std::string text = kByHand;
+    text.replace(text.find(h.from), std::strlen(h.from), h.to);
+    std::string error;
+    EXPECT_FALSE(ReadTeamFile(text, &error));
+    EXPECT_NE(error.find(h.said), std::string::npos) << error;
+  }
+}
+
+TEST(TeamFile, HoldsSeveralTeamsAndLeavesOutOnlyTheBrokenOne) {
+  Team first = AwkwardTeam(), second = AwkwardTeam();
+  second.number = 712;
+  const Team teams[] = {first, second};
+  std::string text = WriteTeamFiles(teams);
+  std::vector<std::string> errors, warnings;
+  std::vector<Team> back = ReadTeamFiles(text, &errors, &warnings);
+  ASSERT_EQ(back.size(), 2u) << (errors.empty() ? "" : errors[0]);
+  ExpectSame(back[1], second);
+
+  text.replace(text.find("defensive line      10"), 22, "defensive line      19");
+  errors.clear();
+  back = ReadTeamFiles(text, &errors, &warnings);
+  ASSERT_EQ(back.size(), 1u);
+  EXPECT_EQ(back[0].number, 712u);
+  ASSERT_EQ(errors.size(), 1u);
+
+  second.number = 711;
+  const Team twins[] = {first, second};
+  errors.clear();
+  EXPECT_EQ(ReadTeamFiles(WriteTeamFiles(twins), &errors, &warnings).size(), 1u);
+  ASSERT_EQ(errors.size(), 1u);
+  EXPECT_NE(errors[0].find("second team 711"), std::string::npos) << errors[0];
+}
+
 TEST(TeamFile, SaysWhatIsWrongAndWhere) {
   struct Mistake {
     const char* from;
@@ -240,7 +318,9 @@ TEST(TeamFile, SaysWhatIsWrongAndWhere) {
       {"support range 3", "support range 11", "support range must be 1 to 10", "support range"},
       {"    11 CF 52 43 CF 52 45\n", "", "has 10 formation lines", "preset 1"},
       {"  1 90001 \"One\"    \"ONE\"    GK 25 190 80 right 2 2 4 1 all 70\n", "", "the squad has 10 players", "players"},
-      {"long throw", "long thrown", "unknown skill 'long thrown'", "2 \"Two\"  Build"},
+      {"| heading, long throw", "| heading, long throw | celebration 198", "celebration must be 0 to 197", "2 \"Two\"  Build"},
+      {"Build Up |", "Bild Up |", "did you mean 'Build Up'?", "| com Trickster"},
+      {"team 900", "team 900 \"Twin\" short \"TWN\"\nplayers\nteam 901", "preset 1 is missing", "players"},
       {"captain 4", "captain 44", "no player wears number 44", "penalty 11"},
       {"all 77 but spd 80", "all 177 but spd 80", "all must be 40 to 99", "  2 90002"},
       {"pes 2017", "pes 2016", "pes must be 2017 to 2021", "team 900"},
@@ -454,6 +534,8 @@ TEST(SaveSamples, ReadAs4ccEditorReadsThem) {
       for (size_t a = 0; a < kAbilityCount; ++a) {
         if (mine->abilities[a]) EXPECT_EQ(*mine->abilities[a], rec[kAbilityAt[a]]) << "ability " << a;
       }
+      EXPECT_EQ(mine->celebrations[0], rec[6]);
+      EXPECT_EQ(mine->celebrations[1], rec[7]);
       EXPECT_EQ(mine->age, rec[31]);
       EXPECT_EQ(mine->height_cm, rec[4]);
       EXPECT_EQ(mine->weight_kg, rec[5]);

@@ -35,10 +35,13 @@ int main(int argc, char** argv) {
   std::string text, error;
   if (args[0] == "--check") {
     if (!Slurp(args[1], &text)) return Fail("cannot read " + args[1]);
-    const auto team = pes::saves::ReadTeamFile(text, &error);
-    if (!team) return Fail(args[1] + ": " + error);
-    std::printf("team %u %s, %zu players: fine\n", team->number, team->name.c_str(), team->players.size());
-    return 0;
+    std::vector<std::string> errors, warnings;
+    const std::vector<pes::saves::Team> teams = pes::saves::ReadTeamFiles(text, &errors, &warnings);
+    for (const std::string& warning : warnings) std::fprintf(stderr, "%s: %s\n", args[1].c_str(), warning.c_str());
+    for (const std::string& wrong : errors) std::fprintf(stderr, "%s: %s\n", args[1].c_str(), wrong.c_str());
+    for (const auto& team : teams)
+      std::printf("team %u %s, %zu players: fine\n", team.number, team.name.c_str(), team.players.size());
+    return errors.empty() ? 0 : 1;
   }
   if (!Slurp(args[0], &text)) return Fail("cannot read " + args[0]);
   const auto save = pes::saves::OpenSave({reinterpret_cast<const uint8_t*>(text.data()), text.size()}, &error);
