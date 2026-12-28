@@ -11,6 +11,20 @@
 // Runs a function of PES's: its integer arguments in order; returns rax.
 using PesCall = uint64_t (*)(uint64_t va, std::initializer_list<uint64_t> arguments);
 
+// The install's records in PES's memory (docs/ports/pes-port-AnyTeams.md 1, docs/re/pes-re-formation-record.md).
+namespace pes_records {
+constexpr uint64_t kDatabaseSlot = 0x143705E10, kInstall = 0x48;  // the install's tables: *(*kDatabaseSlot + kInstall)
+constexpr uint64_t kFindTeam = 0x1414BCA80;                       // (install, key): its record or 0
+constexpr int kTeamShift = 14;                                    // a team's key, and a kit's: the team's number above 14 bits
+// The teams 0x1414BCA80 searches, sorted by key; the key is at +0, the name at +4, the short name at +0x4A.
+constexpr uint64_t kTable = 0xADF4BC, kCount = 0xD0BCEC, kName = 4, kTeamStride = 0x690;
+constexpr uint64_t kSquad = 0x14C;    // of a team: 8 bytes a man, his number the upper 4
+constexpr uint64_t kShirts = 0x29A;   // u16 a man
+constexpr uint64_t kPlayerStride = 0x17C;
+constexpr uint64_t kFormations = 0xC4CA0C, kFormationCount = 0xD0BCF0, kFormationStride = 0x258, kFormationTeam = 0x04;  // 0x1414BC780
+constexpr uint64_t kLineUp = 0x220;   // of a formation: the squad index of the man at each place
+}  // namespace pes_records
+
 // What PES's settings menus choose for a match (docs/ports/pes-port-AnyTeams.md 5). What is not given stays as the state has it.
 struct MatchSettings {
   std::optional<uint32_t> minutes, extra_time, shoot_out;  // minutes: of the whole match, 1 to 30; the others 0 or 1

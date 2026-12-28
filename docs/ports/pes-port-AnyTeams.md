@@ -138,3 +138,17 @@ step 3 for good: OPEN what it waits for, the menus after a match (INF). 757 agai
 off/emubuild.sh OUT WORKTREE            # the build with the emulator
 PES_FOUND=FILE OUT STATE IMAGE ROOT --home 743 --away 757 --seed 0 > frames.bin   # the owner's states appear on the error output
 ```
+
+## 6. A team file in place of a team of the install (28-12-26)
+
+`--home-file` and `--away-file` put a team file into the records of its number before PES takes a match's teams from them
+(`apps/pes_match_team_file.cpp`), so everything after that is PES's own loading.
+
+- **A man:** a blank record of his number (`0x140A9FD00`, `0x1414BC3C0`), then PES's loader of a save's player (`0x141EF8660`), which also
+  writes his looks record. Nothing of the man who had the number stays; a value beyond PES's limits stays blank.
+- **Squad and tactics:** written as PES's own loaders write them (`docs/re/pes-re-formation-record.md`). A man the team already has keeps
+  his squad slot, because PES names men by slot and the file's order is the line-up's.
+- **A team or men the install lacks** are added. PES adds men and formations itself (`0x1414BC3C0`, `0x1414BC270`) but never a team, so the
+  team table is opened by hand, at most 750 teams. A new team has no kit colours of its own.
+- The manager and the kits stay the install's: a team file does not hold them.
+- `PES_TEAM_FILE_DIFF=1` prints every byte of the team's records that the file changed.

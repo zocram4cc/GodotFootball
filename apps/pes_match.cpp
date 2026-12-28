@@ -2,6 +2,7 @@
 //
 //   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--skills FILE]
 //
+// --home-file, --away-file: a team file whose squad, players and tactics stand in place of the install's team of its number (docs/team-files.md).
 // --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --menu: the same for the menus before a match (pes_match_teams.hpp). --plan: both teams' game plans in place of a match (docs/ports/pes-port-CoachMode.md 9a). --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
 // --order TEXT, with --plan: a coach's order for the teams' plans, as before a match; may repeat.
 // --skills: who has which player skill of ours (src/pes/player_skills/README.md).
@@ -58,6 +59,7 @@
 #include "pes_match_sound.hpp"
 #include "pes_match_state.hpp"
 #include "pes_match_system.hpp"
+#include "pes_match_team_file.hpp"
 #include "pes_match_teams.hpp"
 #include "pes/vfs.hpp"
 
@@ -72,6 +74,7 @@ constexpr int kNoMatch = 3;  // what --teams and --menu exit with for such a sta
 
 constexpr const char* kUsage =
     "usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--one-match] [--skills FILE]\n"
+    "       [--home-file TEAM_FILE] [--away-file TEAM_FILE]\n"
     "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--ball N] [--night 0|1] [--weather 0|1|2] [--season 0|1] [--grass 0|1|2] [--pitch 0|1|2]\n"
     "       [--level N] [--injuries 0|1] [--substitutions N] [--extra-substitutions N] [--home-condition N] [--away-condition N] [--home-kit N] [--away-kit N]";
 
@@ -86,6 +89,7 @@ struct Options {
   bool one_match = false, teams_only = false, for_menus = false;
   bool plans_only = false;          // both teams' pes::MatchCoach on the standard output, in place of a match
   const char* skills_file = nullptr;
+  const char* team_files[2] = {};  // --home-file, --away-file: that side's team in place of the install's of its number
   std::vector<std::string> orders;  // --order: the coaches' orders the plans are to hold
   const char* light_file = nullptr;  // only work out the light of --stadium, for --night, --weather and --season, into this file
 };
@@ -107,10 +111,13 @@ Options ParseOptions(int argc, char** argv) {
       options.plans_only = true, plain = std::min(plain, i);
       continue;
     }
-    if (option == "--stadium-light" || option == "--skills") {
+    if (option == "--stadium-light" || option == "--skills" || option == "--home-file" || option == "--away-file") {
       plain = std::min(plain, i);
       if (++i == argc) break;
-      (option == "--skills" ? options.skills_file : options.light_file) = argv[i];
+      (option == "--skills"      ? options.skills_file
+       : option == "--home-file" ? options.team_files[0]
+       : option == "--away-file" ? options.team_files[1]
+                                 : options.light_file) = argv[i];
       continue;
     }
     std::optional<uint32_t>* const setting = option.starts_with("--") ? Setting(options.settings, option.substr(2)) : nullptr;
@@ -214,6 +221,26 @@ pes::player_skills::SkillList ReadSkills(const char* path) {
   return list;
 }
 
+// --home-file, --away-file: the files' teams into the install's records, which keep them for every match of this run.
+void PutTeamFiles(const Options& options) {
+  for (int side = 0; side < 2; ++side) {
+    const char* path = options.team_files[side];
+    if (!path) continue;
+    std::ifstream file(path);
+    if (!file) Die("cannot read a team file");
+    const std::string text(std::istreambuf_iterator<char>(file), {});
+    std::string error;
+    const std::optional<pes::saves::Team> team = pes::saves::ReadTeamFile(text, &error);
+    const uint32_t asked = side ? options.away : options.home;
+    if (team && asked && team->number != asked)
+      std::fprintf(stderr, "pes_match: %s holds team %u, and team %u was asked for\n", path, team->number, asked);
+    if (!team || !PutTeamFile(CallPes, *team, &error)) {
+      std::fprintf(stderr, "pes_match: %s: %s\n", path, error.c_str());
+      Die("cannot take a team file");
+    }
+  }
+}
+
 // --plan: how the two teams would come into a match.
 void WritePlans(const Options& options) {
   if (!NoMatchStands()) Die("a match stands in this state: its frames hold the plans");
@@ -295,6 +322,7 @@ int main(int argc, char** argv) {
     if (!GoOnFromOwnStart) Die("the state is one of PES's own start, which this program cannot go on from");
     GoOnFromOwnStart(options.state_dir, script.own_clock_ms);
   }
+  PutTeamFiles(options);
   if (options.for_menus) return ListForMenus(CallPes), NoMatchStands() ? kNoMatch : 0;
   if (options.plans_only) return WritePlans(options), 0;
   if (g_capture.entry != kGraphRun) Die("the state is not one of a frame about to run its graph", g_capture.entry);

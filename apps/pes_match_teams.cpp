@@ -12,20 +12,20 @@
 
 #include "pes_match_memory.hpp"
 
+using namespace pes_records;
+
 namespace {
 
-constexpr uint64_t kDatabaseSlot = 0x143705E10, kInstall = 0x48, kMatchData = 0x50, kTeams = 0x35960;
+constexpr uint64_t kMatchData = 0x50, kTeams = 0x35960;
 constexpr uint64_t kOwnerSlot = 0x1437F89E0, kOwnerState = 0x28, kOwnerMatch = 0x130;  // game_mode::MatchListener; its match::Match
 constexpr uint8_t kOwnerIdle = 0;                             // 0x141FD5200: nothing loaded; the states after it load
 constexpr uint64_t kOwnerCommand = 0x141FBFBC0, kCommandText = 0x10;  // (owner, context, message)
-constexpr uint64_t kFindTeam = 0x1414BCA80;                   // (install, key): its record or 0
 constexpr uint64_t kRollCondition = 0x141526F70;              // (key, 5: at random, 0, 0): the men's condition arrows, in the install's records
 constexpr uint64_t kAtRandom = 5;
 constexpr uint64_t kPutTeam = 0x141522C30;                    // (key, side, 0): team, formation and men from the install into the match's data
 constexpr uint64_t kSetKit = 0x1414C2010, kSetKeeperKit = 0x1414C2020;  // (teams, side, kit)
-constexpr int kTeamShift = 14;                                // a team's key, and a kit's: the team's number above 14 bits
 constexpr uint32_t kKeeper = 1 << 7;                          // of a kit's key
-constexpr uint64_t kTeam = 0x138, kTeamStride = 0x690, kKitColours = 0x5D8;  // of the teams: ten entries of 8 bytes, the kit's number above 4 bits
+constexpr uint64_t kTeam = 0x138, kKitColours = 0x5D8;        // of the teams: ten entries of 8 bytes, the kit's number above 4 bits
 // The setters PES's menu of match settings calls (0x140AD6270), all (teams, value): 0x141FC35B0 makes the running match's settings of these.
 constexpr uint64_t kSetMinutes = 0x1414C1D00, kSetExtraTime = 0x140A59F80, kSetShootOut = 0x1414C1E30;
 // The match's environment, a part of the teams' record; the owner copies it in its state 6 (0x1414C07B0). Stadium, night and rain in this order go
@@ -44,7 +44,6 @@ constexpr uint64_t kChosenStadium = 0x34, kChosenNight = 0x38, kChosenWeather = 
 constexpr uint64_t kOwnerBall = 0x18EB8;
 constexpr uint32_t kNoBall = 0xFFFF;
 constexpr uint64_t kKits = 10;
-constexpr uint64_t kTable = 0xADF4BC, kCount = 0xD0BCEC, kName = 4;  // of the install: the teams 0x1414BCA80 searches
 
 // A kit of the team's by number, or its first.
 uint64_t Kit(uint64_t teams, uint64_t side, uint64_t key, uint32_t number) {
@@ -151,12 +150,9 @@ namespace {
 
 // The install's tables the menus' lists are read from, and their fields.
 constexpr uint64_t kOwnStadium = 0x294, kStadiumNumber = 4;
-constexpr uint64_t kSquad = 0x14C;                                                                    // of a team: 8 bytes a man, his number the upper 4
-constexpr uint64_t kShirts = 0x29A;                                                                   // u16 a man
-constexpr uint64_t kPlayers = 0x30, kPlayerStride = 0x17C, kPlayerName = 0x8, kPlayerHeight = 0x14D;  // the players 0x1414BC9A0 searches; cm over 100
+constexpr uint64_t kPlayers = 0x30, kPlayerName = 0x8, kPlayerHeight = 0x14D;  // the players 0x1414BC9A0 searches; cm over 100
 constexpr uint64_t kDatabaseLooks = 0x60, kLooksTable = 0x50910;
-constexpr uint64_t kFormations = 0xC4CA0C, kFormationCount = 0xD0BCF0, kFormationStride = 0x258, kFormationTeam = 0x04;  // 0x1414BC780
-constexpr uint64_t kPositions = 0x40, kLineUp = 0x220, kCaptain = 0x251, kEleven = 11;                // the game plan's +0x1E4 and +0x215 (0x140AA9960)
+constexpr uint64_t kPositions = 0x40, kCaptain = 0x251, kEleven = 11;          // the game plan's +0x1E4 and +0x215 (0x140AA9960)
 constexpr uint64_t kStadiums = 0x18378A0, kStadiumCount = 0x183AB68, kStadiumStride = 0xC8;           // the stadiums 0x1414BB3C0 searches
 constexpr uint64_t kRain = 0xC1, kSnow = 0xC2;                                                        // 0x14151D8C0, 0x14151D900
 

@@ -271,7 +271,11 @@ func _image() -> String:
 
 func _add_menu() -> int:
 	var listed: Array = []
-	var result := OS.execute(_program(), [args["pes-state"], _image(), "--menu"], listed)
+	var asked: Array = [args["pes-state"], _image(), "--menu"]
+	for option in ["home-file", "away-file"]:
+		if args.has(option):
+			asked.append_array(["--" + option, str(args[option])])
+	var result := OS.execute(_program(), asked, listed)
 	if result != 0 and result != NO_MATCH_IN_STATE:
 		return result
 	_menu = preload("res://match/hud/pes_match_menu.gd").new()
@@ -508,7 +512,7 @@ func _add_weather() -> void:
 # What the scene hands on to the match program as it stands.
 const MATCH_OPTIONS: PackedStringArray = ["home", "away", "seed", "minutes", "extra-time", "shoot-out", "stadium", "ball", "night", "weather", "season",
 		"grass", "pitch", "level", "injuries", "substitutions", "extra-substitutions", "home-condition", "away-condition", "home-kit", "away-kit",
-		"condition-seed", "skills", "entrance-scene", "entrance-cup", "entrance-stage", "ending-scene", "ending-cup", "ending-stage"]
+		"condition-seed", "skills", "home-file", "away-file", "entrance-scene", "entrance-cup", "entrance-stage", "ending-scene", "ending-cup", "ending-stage"]
 
 func _start_match() -> bool:
 	var options := PackedStringArray()
