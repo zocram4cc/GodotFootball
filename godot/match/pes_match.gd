@@ -261,6 +261,7 @@ func _add_menu() -> int:
 	if result != 0 and result != NO_MATCH_IN_STATE:
 		return result
 	_menu = preload("res://match/hud/pes_match_menu.gd").new()
+	_menu.sides = _plan.sides
 	add_child(_menu)
 	_menu.sounded.connect(_sound.menu_sound)
 	_menu.visibility_changed.connect(func() -> void: _sound.menu_music(_menu.visible))
@@ -387,6 +388,15 @@ func _leave_report(what: int) -> void:
 func _leave_menu() -> void:
 	_run_match(true)
 	_setup_lighting()
+
+# A controller's button for a cutscene's end, and the one for the pause.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is not InputEventJoypadButton or not event.pressed or pes_match == null or _in_menu or _loading or _report.is_up():
+		return
+	if event.button_index == JOY_BUTTON_A:
+		pes_match.order("skip")
+	elif event.button_index == JOY_BUTTON_START and _team(0) != 0:
+		_open_pause()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey

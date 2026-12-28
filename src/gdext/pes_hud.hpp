@@ -17,6 +17,7 @@ class PesHud : public RefCounted {
   GDCLASS(PesHud, RefCounted)
 
  public:
+  ~PesHud() override;
   static constexpr int kIcons = -1;  // our number for the font of coloured pictures, which the texts of every other font may hold
   static constexpr int kMatchBold = 21;  // PES's number for the font of its scoreboard and plates
   void open(const Ref<PesLibrary>& library);
@@ -47,12 +48,20 @@ class PesHud : public RefCounted {
   // The radar: places from -1 to 1 along the pitch's length and width.
   void set_dots(const String& movie, const PackedVector2Array& places, const PackedColorArray& colours, const Vector2& ball);
 
-  void draw(const RID& canvas_item, const Transform2D& stage) const;
+  void draw(const RID& canvas_item, const Transform2D& stage);
 
  protected:
   static void _bind_methods();
 
  protected:  // PesMenu draws with them
+  struct Pen {  // what a mask leaves only a part of is cut by a canvas item of its own
+    RID parent;
+    size_t used = 0;
+    RID item;
+    Transform2D stage;
+  };
+  void NextItem(Pen& pen, const Rect2* mask);
+  void ClearRest(const Pen& pen);  // the items an earlier picture used and this one does not
   struct Cut { Ref<Image> image; Ref<ImageTexture> texture; Size2 size; };  // the texture is made when the region is first drawn
   struct Loaded {
     pes::afp::Container data;
@@ -106,6 +115,7 @@ class PesHud : public RefCounted {
   std::map<std::string, std::unique_ptr<Loaded>> containers_;
   std::vector<const Loaded*> shared_;
   std::vector<std::pair<std::string, std::unique_ptr<Screen>>> screens_;  // drawn in this order
+  std::vector<RID> items_;
 };
 
 }  // namespace godot
