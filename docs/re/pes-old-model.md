@@ -162,6 +162,9 @@ every version (e.g. `dsk_clavicle_*` without `sk_shoulder_*`); the 14 that lack 
 where PES21's rest. Bones that rest at the origin say nothing at all about a pose (the 54 `ValveBiped.*` bones of the
 export `his/.../hair_high_win32.model`): see 5.
 
+A mesh without a bone group (headphones, a television: a few in the 4cc packs) has no joints or weights; the builder
+binds it whole to the body joint, so it does not turn with a head. What PES17 moves such a mesh with is OPEN.
+
 ## 5. Bone names
 
 PES17's names are PES21's. Of PES15's, ten are not in PES21 and are renamed: `dsk_belly`, `tip_belly` to `sk_belly`;
