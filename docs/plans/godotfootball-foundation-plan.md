@@ -60,7 +60,7 @@ Steps 1→2→3→4→5 are sequential. Step 6's copy-and-cut work (6.1–6.2) n
 
 1. `git init` the new directory; branch `main`. Commits use the owner's existing global git identity (approved); never run `git config`.
 2. Files:
-   - `LICENSE`: Apache-2.0 (required — GF fork and Google Research Football are Apache-2.0).
+   - `LICENSE`: AGPL-3.0-only (owner, 28-12-26); the Apache text for what came from GameplayFootball in `LICENSES/`;
    - `NOTICE`: attributions —
      - GameplayFootball (original author's public-domain code + the Google Research Football Apache-2.0 lineage), copied from GF commit `efd50d91`;
      - FMDL-Studio-v2 (MIT) as the fmdl format reference;

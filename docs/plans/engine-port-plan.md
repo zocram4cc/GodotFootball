@@ -372,7 +372,7 @@ run the deletions, then `ctest` once more.
   `USkeletalMeshComponent` + a `FAnimNode` writing bone transforms, and the runtime
   glTF path needs `glTFRuntime` or a cooked-Interchange configuration. Budget the
   extra: re-hosting 54 GTest binaries under UBT, a per-user cook step in
-  `import_team.py`, and an Epic EULA review against the project's Apache-2.0 licence.
+  `import_team.py`, and an Epic EULA review against the project's licence (AGPL-3.0).
 - **Determinism.** Assumed not required beyond what exists today: the sim is
   deterministic in tick units but `random()` calls in animation selection are
   unseeded per match, and the replay buffer stores render poses, not inputs. If

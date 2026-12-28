@@ -61,14 +61,20 @@ void Compress(uint64_t h[8], const uint8_t* block) {
 
 // --- the save cipher ---
 constexpr size_t KEY_BYTES = 64;
-constexpr size_t ENCRYPTION_HEADER = 0x100, SALT = 0x40, FILE_HEADER = 0xD0;
+constexpr size_t ENCRYPTION_HEADER = 0x100, SALT = 0x40;
 constexpr size_t FILE_HEADER_AT = ENCRYPTION_HEADER + SALT;  // 0x140
-constexpr size_t BLOCKS_AT = FILE_HEADER_AT + FILE_HEADER;   // 0x210
+// The file header: its key (the title's digest), then these sizes. PES 17 writes 0xB0 bytes of it, the later ones 0xD0.
 constexpr size_t DATA_SIZE = 0x40, LOGO_SIZE = 0x44, DESC_SIZE = 0x48, SERIAL_UNITS = 0x4C;
-constexpr uint64_t FILE_HEADER_KEY_SALT = 0xD0;  // R xor 0xD0
 enum Block { DESCRIPTION = 0, LOGO = 1, DATA = 2, SERIAL = 3, BLOCK_COUNT = 4 };
-// FUN_1414a18c0: the title whose SHA-512 keys the encryption header.
-constexpr char16_t SAVE_TITLE[] = u"eFootball PES 2021 SEASON UPDATE";
+// The titles whose SHA-512 keys the encryption header (PES21: FUN_1414a18c0).
+struct Title {
+  int version;
+  size_t header_bytes;
+  std::u16string_view name;
+};
+constexpr Title TITLES[] = {{21, 0xD0, u"eFootball PES 2021 SEASON UPDATE"}, {20, 0xD0, u"eFootball PES 2020"},
+                            {19, 0xD0, u"PRO EVOLUTION SOCCER 2019"}, {18, 0xD0, u"PRO EVOLUTION SOCCER 2018"},
+                            {17, 0xB0, u"Pro Evolution Soccer 2017"}};
 
 // data.dat: player count at +0x60, records from +0x7C, 0x138 bytes each, the
 // appearance record at +0xF0 of each.
@@ -159,45 +165,62 @@ std::vector<uint8_t> CryptStream(const std::array<uint8_t, 64>& key, std::span<c
   return out;
 }
 
-std::optional<EditSave> ReadEditSave(std::span<const uint8_t> file, std::string* error) {
-  if (file.size() < BLOCKS_AT) {
-    *error = "EDIT save: shorter than its headers";
-    return std::nullopt;
-  }
-  // K_hdr = salt xor SHA-512(UTF-16LE title).
-  std::vector<uint8_t> title;
-  for (char16_t c : std::u16string_view(SAVE_TITLE)) title.push_back(uint8_t(c)), title.push_back(uint8_t(c >> 8));
-  std::array<uint8_t, KEY_BYTES> key = Sha512(title);
-  for (size_t i = 0; i < KEY_BYTES; ++i) key[i] ^= file[ENCRYPTION_HEADER + i];
-  std::vector<uint8_t> head = CryptStream(key, file.subspan(0, FILE_HEADER_AT));
-  std::memcpy(&head[ENCRYPTION_HEADER], &file[ENCRYPTION_HEADER], SALT);  // the salt stays plain
-  // R = the 0x140 header bytes folded into 64 by XOR.
-  std::array<uint8_t, KEY_BYTES> root{};
-  for (size_t i = 0; i < head.size(); ++i) root[i % KEY_BYTES] ^= head[i];
+std::optional<EditContainer> DecryptEditContainer(std::span<const uint8_t> file, std::string* error) {
+  for (const Title& title : TITLES) {
+    if (file.size() < FILE_HEADER_AT + title.header_bytes) continue;
+    // K_hdr = salt xor SHA-512(UTF-16LE title).
+    std::vector<uint8_t> name;
+    for (char16_t c : title.name) name.push_back(uint8_t(c)), name.push_back(uint8_t(c >> 8));
+    const std::array<uint8_t, KEY_BYTES> digest = Sha512(name);
+    std::array<uint8_t, KEY_BYTES> key = digest;
+    for (size_t i = 0; i < KEY_BYTES; ++i) key[i] ^= file[ENCRYPTION_HEADER + i];
+    std::vector<uint8_t> head = CryptStream(key, file.subspan(0, FILE_HEADER_AT));
+    std::memcpy(&head[ENCRYPTION_HEADER], &file[ENCRYPTION_HEADER], SALT);  // the salt stays plain
+    // R = the 0x140 header bytes folded into 64 by XOR; the file header's key is R xor its own length.
+    std::array<uint8_t, KEY_BYTES> root{};
+    for (size_t i = 0; i < head.size(); ++i) root[i % KEY_BYTES] ^= head[i];
+    const std::vector<uint8_t> fileHeader =
+        CryptStream(XorWord(root, title.header_bytes), file.subspan(FILE_HEADER_AT, title.header_bytes));
+    if (std::memcmp(fileHeader.data(), digest.data(), KEY_BYTES) != 0) continue;
 
-  const std::vector<uint8_t> fileHeader =
-      CryptStream(XorWord(root, FILE_HEADER_KEY_SALT), file.subspan(FILE_HEADER_AT, FILE_HEADER));
-  const size_t sizes[BLOCK_COUNT] = {Load<uint32_t>(&fileHeader[DESC_SIZE]), Load<uint32_t>(&fileHeader[LOGO_SIZE]),
-                                     Load<uint32_t>(&fileHeader[DATA_SIZE]),
-                                     size_t(Load<uint32_t>(&fileHeader[SERIAL_UNITS])) * 2};
-  size_t at = BLOCKS_AT;
-  std::vector<uint8_t> data;
-  for (int b = 0; b < BLOCK_COUNT; ++b) {
-    if (sizes[b] > file.size() - at) {
-      *error = "EDIT save: block " + std::to_string(b) + " runs past the end (wrong key or not a PES 2021 save)";
+    const size_t sizes[BLOCK_COUNT] = {Load<uint32_t>(&fileHeader[DESC_SIZE]), Load<uint32_t>(&fileHeader[LOGO_SIZE]),
+                                       Load<uint32_t>(&fileHeader[DATA_SIZE]),
+                                       size_t(Load<uint32_t>(&fileHeader[SERIAL_UNITS])) * 2};
+    size_t at = FILE_HEADER_AT + title.header_bytes;
+    const size_t needed = at + sizes[0] + sizes[1] + sizes[2] + sizes[3];
+    if (needed > file.size()) {
+      *error = "EDIT save of PES " + std::to_string(title.version) + ": cut short, it needs " + std::to_string(needed) +
+               " bytes and has " + std::to_string(file.size());
       return std::nullopt;
     }
-    std::vector<uint8_t> plain = CryptStream(XorWord(root, uint64_t(b)), file.subspan(at, sizes[b]));
-    // PES's loader (FUN_14140f470) memcmps each block's SHA-512 but skips the
-    // check when the file's flag bit for that block is set; the running game
-    // holds this install's block 2 in memory despite its stale digest, so a
-    // mismatch here is a warning, not a rejection.
-    if (Sha512(plain) != *reinterpret_cast<const std::array<uint8_t, 64>*>(&head[KEY_BYTES * b])) {
-      if (error) *error = "EDIT save: block " + std::to_string(b) + " fails its SHA-512 check (stale digest, kept)";
+    EditContainer out;
+    out.version = title.version;
+    for (int b = 0; b < BLOCK_COUNT; ++b) {
+      std::memcpy(out.digests[b].data(), &head[KEY_BYTES * b], KEY_BYTES);
+      out.blocks[b] = CryptStream(XorWord(root, uint64_t(b)), file.subspan(at, sizes[b]));
+      at += sizes[b];
     }
-    if (b == DATA) data = std::move(plain);
-    at += sizes[b];
+    return out;
   }
+  *error = "not an EDIT save of PES 2017, 2018, 2019, 2020 or 2021 (or cut within its header)";
+  return std::nullopt;
+}
+
+std::optional<EditSave> ReadEditSave(std::span<const uint8_t> file, std::string* error) {
+  std::optional<EditContainer> container = DecryptEditContainer(file, error);
+  if (!container) return std::nullopt;
+  if (container->version != 21) {
+    *error = "EDIT save: of PES " + std::to_string(2000 + container->version) + ", where a PES 2021 one is wanted";
+    return std::nullopt;
+  }
+  // PES's loader (FUN_14140f470) memcmps each block's SHA-512 but skips the
+  // check when the file's flag bit for that block is set; the running game
+  // holds this install's block 2 in memory despite its stale digest, so a
+  // mismatch here is a warning, not a rejection.
+  for (int b = 0; b < BLOCK_COUNT; ++b)
+    if (Sha512(container->blocks[b]) != container->digests[b] && error)
+      *error = "EDIT save: block " + std::to_string(b) + " fails its SHA-512 check (stale digest, kept)";
+  const std::vector<uint8_t>& data = container->blocks[DATA];
 
   if (data.size() < PLAYERS_AT) {
     *error = "EDIT save: data block too short";

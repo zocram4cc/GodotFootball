@@ -154,6 +154,10 @@ add_executable(pes_editsave_test pes_editsave_test.cpp)
 target_link_libraries(pes_editsave_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_editsave_test)
 
+add_executable(pes_saves_test pes_saves_test.cpp)
+target_link_libraries(pes_saves_test PRIVATE pesfmt GTest::gtest_main)
+gtest_discover_tests(pes_saves_test)
+
 add_executable(pes_exe_test pes_exe_test.cpp)
 target_link_libraries(pes_exe_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_exe_test)

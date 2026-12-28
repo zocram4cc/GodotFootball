@@ -1,6 +1,6 @@
 # Cutscene selector: state and hand-over (26-12-26)
 
-Branch `CutsceneSelector`, from `origin/main` 12bf2abf1. The owner's order: two rows at the bottom of General Settings, "Cutscenes : Entrance" and "Cutscenes : Full Time", "Normal" first, copied from PADS's PES 2017 design (`Rigbot/twelfth-man`, read only). The reverse engineering is in `docs/re/pes-re-cutscenes.md` section 9.
+Branch `CutsceneSelector`, from `origin/main` 32d1b44d6. The owner's order: two rows at the bottom of General Settings, "Cutscenes : Entrance" and "Cutscenes : Full Time", "Normal" first, copied from PADS's PES 2017 design (`Rigbot/twelfth-man`, read only). The reverse engineering is in `docs/re/pes-re-cutscenes.md` section 9.
 
 ## Done
 

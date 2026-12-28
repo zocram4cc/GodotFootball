@@ -16,6 +16,7 @@
 #include "pes/fpk.hpp"
 #include "pes/inflate.hpp"
 #include "pes/old_model/old_model.hpp"
+#include "pes/uniform.hpp"
 #include "pes/vfs.hpp"
 
 namespace fs = std::filesystem;
@@ -23,7 +24,7 @@ namespace fs = std::filesystem;
 namespace {
 
 using Bytes = std::vector<uint8_t>;
-constexpr const char* COMMON_PACKAGE = "Asset/model/character/common/common_package.fpk";
+
 
 struct Totals {
   int files = 0, parsed = 0, meshes = 0, reposed = 0;
@@ -197,7 +198,7 @@ bool Archive(Run& run, const std::string& path, const std::string& label, uint64
 bool Pose(const std::string& root, std::vector<pes::SklBone>& pose, std::string* error) {
   pes::PesVfs vfs;
   if (!vfs.Mount(root, error)) return false;
-  const auto package = vfs.Read(COMMON_PACKAGE, error);
+  const auto package = vfs.Read(pes::kCommonPackagePath, error);
   if (!package) return false;
   const auto fpk = pes::FpkArchive::Parse(*package, error);
   if (!fpk) return false;

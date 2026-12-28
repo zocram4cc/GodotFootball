@@ -181,8 +181,14 @@ TEST(OldInstall, DressesAManAndChangesHisKitPartsWithTheKit) {
   int found = 0, worn = 0;
   for (const auto& part : man.parts) {
     const std::string at = install->Find(part.model, first->kitFile), other = install->Find(part.model, second->kitFile);
-    if (!at.empty()) ++found, EXPECT_FALSE(install->Find(part.material, first->kitFile).empty()) << part.material;
-    if (part.model.find("p0_") != std::string::npos && !at.empty()) ++worn, EXPECT_NE(at, other) << part.model;
+    if (!at.empty()) {
+      ++found;
+      EXPECT_FALSE(install->Find(part.material, first->kitFile).empty()) << part.material;
+    }
+    if (part.model.find("p0_") != std::string::npos && !at.empty()) {
+      ++worn;
+      EXPECT_NE(at, other) << part.model;
+    }
   }
   EXPECT_GT(found, 3);
   EXPECT_GT(worn, 0);

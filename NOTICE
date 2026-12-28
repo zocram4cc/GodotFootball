@@ -18,6 +18,10 @@ FMDL-Studio-v2 (MIT License)
   Used as the format reference for the clean-room FMDL reader in src/pes/fmdl.*.
   No code was copied.
 
+4ccEditor (zlib License) and 4cc-studio's pes_savefile crate (MIT or Apache License 2.0)
+  Used as the format references for the EDIT save readers in src/pes/saves/:
+  where each version of PES keeps its teams, players and tactics. No code was copied.
+
 4cc-studio (MIT License or Apache License 2.0)
   Copyright (c) 2026 Shakes4cc and the 4cc Studio contributors.
   Format reference for the .model reader in src/pes/old_model/, and for how it
