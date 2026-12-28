@@ -114,26 +114,28 @@ std::array<uint8_t, kFormationStride - kTactics> Tactics(const pes::saves::Team&
   return bytes;
 }
 
-// As PES copies a save's tactics over the record (0x141F14F70, a preset by 0x1408E0DB0).
-void CopyTactics(uint64_t formation, const std::array<uint8_t, kFormationStride - kTactics>& tactics) {
+// As PES copies a save's tactics over the record (0x141F14F70, a preset by 0x1408E0DB0). The line-up's places beyond the
+// squad's men name nobody, so they stay as the record has them.
+void CopyTactics(uint64_t formation, const std::array<uint8_t, kFormationStride - kTactics>& tactics, size_t men) {
   const auto copy = [&](uint64_t from, uint64_t to) {
     std::memcpy(reinterpret_cast<void*>(formation + kTactics + from), tactics.data() + from, to - from);
   };
   for (uint64_t preset = 0; preset < 3 * kPreset; preset += kPreset) copy(preset, preset + 0x6A), copy(preset + 0x6C, preset + 0x9D);
-  copy(kLineUpOfTactics, tactics.size());
+  copy(kLineUpOfTactics, kLineUpOfTactics + men);
+  copy(kLineUpOfTactics + kSquadRoom, tactics.size());
 }
 
 bool PutFormation(PesCall call, uint64_t install, const pes::saves::Team& team, const std::vector<uint8_t>& slots, std::string* error) {
   const auto tactics = Tactics(team, slots);
   const uint32_t formations = At<uint32_t>(install + kFormationCount);
   for (uint64_t i = 0, record = install + kFormations; i < formations; ++i, record += kFormationStride)
-    if (At<uint32_t>(record + kFormationTeam) == team.number) return CopyTactics(record, tactics), true;
+    if (At<uint32_t>(record + kFormationTeam) == team.number) return CopyTactics(record, tactics, slots.size()), true;
   alignas(16) uint8_t record[kFormationStride] = {};
   const uint64_t at = reinterpret_cast<uint64_t>(record);
   call(kBlankFormation, {at});
   Store(at, uint16_t(0));
   Store(at + kFormationTeam, team.number);
-  CopyTactics(at, tactics);
+  CopyTactics(at, tactics, slots.size());
   call(kPutFormation, {install, at});
   if (At<uint32_t>(install + kFormationCount) == formations) return *error = "PES has no room for another team's tactics", false;
   return true;
