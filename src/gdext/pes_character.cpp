@@ -49,6 +49,8 @@ constexpr const char* KIT_TEXTURE_DIR = "Asset/model/character/uniform/texture/#
 // In an older install (PES 14 to 17): its kit textures, and the eyes and mouth every face shares.
 constexpr const char* OLD_KIT_TEXTURES = "model/character/uniform/texture/";
 constexpr const char* OLD_COMMON_FACE = "model/character/face/common/";
+constexpr const char* OLD_TEAM_COMMON = "model/character/uniform/common/";  // a team's shared models, one folder a team
+constexpr const char* OLD_MTL_NAME = "materials.mtl";
 constexpr const char* FACE_ARM_SKIN = "arm_bsm.ftex";  // a face folder's own arm skin
 constexpr const char* THIGH_MATERIAL = "thigh_mat";
 // The lids' shade on the eyeball: unlit, under the exposure like the lit scene, blended by its alpha (pes-re-shaders.md 3.10). ponytail: PES
@@ -79,6 +81,7 @@ constexpr const char* BLIN_TECHNIQUE = "fox3DDF_Blin";  // boots packs name such
 constexpr const char* UNIFORM_SHADER = "res://shaders/pes_uniform.gdshader";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
 constexpr const char* SPECULAR_ROLE = "SpecularMap_Tex_LIN";
+constexpr const char* NORMAL_ROLE = "NormalMap_Tex_NRM";
 constexpr const char* SKIN_TECHNIQUE = "pes3DDF_Skin";
 constexpr const char* COPY_TECHNIQUE = "fox3DDF_Blin_Fuzzblock";
 constexpr const char* LINEAR_BASE_ROLE = "Base_Tex_LIN";  // the *_Constant_NDR techniques: not decoded
@@ -610,9 +613,17 @@ Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMate
     if (role.find("NormalMap") != std::string::npos && ti >= 0 && ti < int(m.textures.size()))
       normal = std::string(COMMON_TEXTURE_DIR) + Lower(TextureStem(m.textures[ti].filename)) + TEXTURE_EXT;
   if (normal.empty() && !socks) normal = std::string(COMMON_TEXTURE_DIR) + "shirts_normal.ftex";
-  // ponytail: an older kit's cloth shades flat. PES 2021's wrinkle arrays lie on other UVs, and the shader takes no plain normal
-  // map as the older .mtl names one; a second sampler would draw them.
-  if (older_) normal.clear();
+  if (older_) {
+    // The older uniform.mtl names one plain normal map a material, laid over the whole of UV1 (x in alpha, y in green); PES 2021's
+    // wrinkle arrays lie otherwise.
+    normal.clear();
+    for (const auto& [role, ti] : fm.textures)
+      if (role == NORMAL_ROLE && ti >= 0 && ti < int(m.textures.size()))
+        if (const CachedTexture* tex = LoadTexture(m.textures[ti])) {
+          mat->set_shader_parameter("older_normal", tex->gpu);
+          mat->set_shader_parameter("has_older_normal", true);
+        }
+  }
   if (Ref<Texture> t = gpu(normal); t.is_valid()) {
     if (socks) mat->set_shader_parameter("socks_normal", t);
     else mat->set_shader_parameter("wrinkles", t), mat->set_shader_parameter("has_wrinkles", true);
@@ -953,7 +964,21 @@ void Build::AddOlderPart(const pes::OldPart& part, const pes::OldSkin& skin) {
     return;
   }
   std::string err;
-  const auto modelBytes = older_->Read(model, &err), mtlBytes = older_->Read(mtl, &err);
+  const auto modelBytes = older_->Read(model, &err);
+  auto mtlBytes = older_->Read(mtl, &err);
+  // A team's shared model may be listed with a .mtl that lacks its materials: the AET compiler names the face folder's. PES's own
+  // rule for that is OPEN; here they come from the materials.mtl beside the model, and a material both name is the listed one's.
+  const std::string beside = part.model.substr(0, part.model.rfind('/') + 1);
+  if (mtlBytes && part.model.starts_with(OLD_TEAM_COMMON) && part.material != beside + OLD_MTL_NAME) {
+    const std::string at = older_->Find(beside + OLD_MTL_NAME);
+    if (const auto more = at.empty() ? std::nullopt : older_->Read(at, &err)) {
+      std::string text(more->begin(), more->end());
+      // Its "./" is its own folder, not the listed one's.
+      for (size_t k = text.find("\"./"); k != std::string::npos; k = text.find("\"./", k + 1)) text.replace(k + 1, 2, beside);
+      mtlBytes->push_back('\n');
+      mtlBytes->insert(mtlBytes->end(), text.begin(), text.end());
+    }
+  }
   auto parsed = modelBytes && mtlBytes ? pes::ParseOldModel(*modelBytes, *mtlBytes, pose_, &err) : std::nullopt;
   if (!parsed) {
     UtilityFunctions::push_warning("older model unreadable: ", ToGd(model), " (", ToGd(err), ")");
