@@ -2,6 +2,7 @@
 
 The code and the rules are in [src/pes/player_skills](../../src/pes/player_skills/README.md), the decode in
 [pes-re-special-players-decode](../re/pes-re-special-players-decode.md). This document holds the proof and the measurements.
+When a computer player can trigger each card: [pes-re-card-triggers](../re/pes-re-card-triggers.md).
 
 ## Giving them
 
