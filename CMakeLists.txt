@@ -54,6 +54,12 @@ add_library(pesfmt STATIC
 target_include_directories(pesfmt PUBLIC src)
 target_link_libraries(pesfmt PUBLIC ZLIB::ZLIB)
 
+# Teams of PES 17 to 21, from their EDIT saves and from team files (docs/team-files.md).
+target_sources(pesfmt PRIVATE src/pes/saves/save.cpp src/pes/saves/team_file.cpp)
+add_executable(pes_teams apps/pes_teams.cpp)
+target_link_libraries(pes_teams PRIVATE pesfmt)
+set_target_properties(pes_teams PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
+
 add_library(pesrig STATIC src/rig/rig.cpp src/rig/clip_pose.cpp src/rig/joint_pose.cpp)
 target_link_libraries(pesrig PUBLIC pesfmt)
 

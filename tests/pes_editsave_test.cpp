@@ -81,6 +81,7 @@ SaveFile BuildSave(int mutation) {
   for (char16_t c : std::u16string_view(u"eFootball PES 2021 SEASON UPDATE"))
     titleBytes.push_back(uint8_t(c)), titleBytes.push_back(uint8_t(c >> 8));
   const std::array<uint8_t, 64> titleDigest = pes::Sha512(titleBytes);
+  std::memcpy(fileHeader.data(), titleDigest.data(), 64);  // the header begins with the title's key, as every real save does
   std::array<uint8_t, 64> keyHdr;
   for (size_t i = 0; i < 64; ++i) keyHdr[i] = titleDigest[i] ^ salt[i];
 
