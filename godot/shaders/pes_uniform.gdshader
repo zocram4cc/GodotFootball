@@ -19,6 +19,8 @@ uniform sampler2DArray pattern : filter_linear_mipmap;   // uni_pattern
 uniform sampler2DArray wrinkles : filter_linear_mipmap;  // shirts_normal / pants_normal
 uniform bool has_wrinkles = false;
 uniform sampler2D socks_normal : hint_normal, filter_linear_mipmap;  // socks only, UV1
+uniform sampler2D older_normal : filter_linear_mipmap;  // PES 14 to 17: the material's own map on UV1, x in A, y in G
+uniform bool has_older_normal = false;
 uniform vec4 repetition = vec4(25.0, 50.0, 0.0, 0.0);  // RepetitionParam
 uniform vec4 blend_normal_x = vec4(0.0);                // BlendNormalXParam
 uniform vec4 blend_normal_leg = vec4(0.0);              // BlendNormalLegParam
@@ -111,14 +113,17 @@ void fragment() {
 	SPECULAR = pes_specular(spec);
 
 	vec3 n = vec3(0.0, 0.0, 1.0);
-	if (is_socks) {
+	if (has_older_normal) {
+		n = pes_normal_ag(texture(older_normal, UV2));
+	} else if (is_socks) {
 		n = pes_normal(texture(socks_normal, UV2));
 	} else if (has_wrinkles) {
 		n = wrinkle_normal(UV2);
 	}
 	vec3 weave_n = pes_normal(vec4(p0.x, p0.y, 0.0, p0.w));
 	vec3 nd = normalize(mix(weave_n, n, a));
-	vec3 nt = normalize(vec3(nd.xy + n.xy, n.z));
+	// An older map goes on as it is: doubling it is what PES 2021's shader does with its own.
+	vec3 nt = has_older_normal ? n : normalize(vec3(nd.xy + n.xy, n.z));
 	NORMAL_MAP = nt * 0.5 + 0.5;
 	BACKLIGHT = vec3(CLOTH_TRANSLUCENCY, spec, 0.0);
 	IRRADIANCE = pes_sky_light(normalize(TANGENT * nt.x + BINORMAL * nt.y + NORMAL * nt.z), INV_VIEW_MATRIX, VERTEX);

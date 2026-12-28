@@ -79,6 +79,7 @@ constexpr const char* BLIN_TECHNIQUE = "fox3DDF_Blin";  // boots packs name such
 constexpr const char* UNIFORM_SHADER = "res://shaders/pes_uniform.gdshader";
 constexpr const char* BASE_ROLE = "Base_Tex_SRGB";
 constexpr const char* SPECULAR_ROLE = "SpecularMap_Tex_LIN";
+constexpr const char* NORMAL_ROLE = "NormalMap_Tex_NRM";
 constexpr const char* SKIN_TECHNIQUE = "pes3DDF_Skin";
 constexpr const char* COPY_TECHNIQUE = "fox3DDF_Blin_Fuzzblock";
 constexpr const char* LINEAR_BASE_ROLE = "Base_Tex_LIN";  // the *_Constant_NDR techniques: not decoded
@@ -610,9 +611,17 @@ Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMate
     if (role.find("NormalMap") != std::string::npos && ti >= 0 && ti < int(m.textures.size()))
       normal = std::string(COMMON_TEXTURE_DIR) + Lower(TextureStem(m.textures[ti].filename)) + TEXTURE_EXT;
   if (normal.empty() && !socks) normal = std::string(COMMON_TEXTURE_DIR) + "shirts_normal.ftex";
-  // ponytail: an older kit's cloth shades flat. PES 2021's wrinkle arrays lie on other UVs, and the shader takes no plain normal
-  // map as the older .mtl names one; a second sampler would draw them.
-  if (older_) normal.clear();
+  if (older_) {
+    // The older uniform.mtl names one plain normal map a material, laid over the whole of UV1 (x in alpha, y in green); PES 2021's
+    // wrinkle arrays lie otherwise.
+    normal.clear();
+    for (const auto& [role, ti] : fm.textures)
+      if (role == NORMAL_ROLE && ti >= 0 && ti < int(m.textures.size()))
+        if (const CachedTexture* tex = LoadTexture(m.textures[ti])) {
+          mat->set_shader_parameter("older_normal", tex->gpu);
+          mat->set_shader_parameter("has_older_normal", true);
+        }
+  }
   if (Ref<Texture> t = gpu(normal); t.is_valid()) {
     if (socks) mat->set_shader_parameter("socks_normal", t);
     else mat->set_shader_parameter("wrinkles", t), mat->set_shader_parameter("has_wrinkles", true);
@@ -816,8 +825,10 @@ void Build::AddMeshes(const pes::Fmdl& model, const std::string& entryPath, cons
       mat = MakeMaterial(model, mesh.materialIndex, kitSlot, mesh.alphaFlags);
       for (Ref<ShaderMaterial> sm = mat; sm.is_valid(); sm = sm->get_next_pass()) {
         sm->set_shader_parameter("two_sided", twoSided);
-        // The older materials that test alpha do so against a fixed value (one material, one test: they are cached by material).
-        if (older_) sm->set_shader_parameter("fixed_test", mesh.TestsFixedAlpha());
+        // The older materials that test alpha do so against their own reference.
+        if (older_ && fm)
+          for (const auto& [name, v] : fm->params)
+            if (name == "AlphaRef") sm->set_shader_parameter("older_alpha_ref", v.x);
       }
     }
     const Array surface = SkinnedSurface(mesh, jointOfBone, &unbound_);
@@ -953,7 +964,23 @@ void Build::AddOlderPart(const pes::OldPart& part, const pes::OldSkin& skin) {
     return;
   }
   std::string err;
-  const auto modelBytes = older_->Read(model, &err), mtlBytes = older_->Read(mtl, &err);
+  const auto modelBytes = older_->Read(model, &err);
+  auto mtlBytes = older_->Read(mtl, &err);
+  // A model listed with another folder's .mtl may lack materials there: the AET compiler names the face folder's for a team's shared
+  // models. PES's own rule for that is OPEN; here they come from the .mtl of that name beside the model, and a material both name is
+  // the listed one's.
+  const auto folderOf = [](const std::string& path) { return path.substr(0, path.rfind('/') + 1); };
+  const std::string beside = folderOf(part.model);
+  if (mtlBytes && folderOf(part.material) != beside) {
+    const std::string at = older_->Find(beside + part.material.substr(folderOf(part.material).size()));
+    if (const auto more = at.empty() ? std::nullopt : older_->Read(at, &err)) {
+      std::string text(more->begin(), more->end());
+      // Its "./" is its own folder, not the listed one's.
+      for (size_t k = text.find("\"./"); k != std::string::npos; k = text.find("\"./", k + 1)) text.replace(k + 1, 2, beside);
+      mtlBytes->push_back('\n');
+      mtlBytes->insert(mtlBytes->end(), text.begin(), text.end());
+    }
+  }
   auto parsed = modelBytes && mtlBytes ? pes::ParseOldModel(*modelBytes, *mtlBytes, pose_, &err) : std::nullopt;
   if (!parsed) {
     UtilityFunctions::push_warning("older model unreadable: ", ToGd(model), " (", ToGd(err), ")");
@@ -972,7 +999,7 @@ void Build::AddOlderPart(const pes::OldPart& part, const pes::OldSkin& skin) {
     give(SPECULAR_ROLE, skin.specular);
   }
   // A .mtl's "./" is its own folder. Its textures are looked up here; the material code finds them by the name it has.
-  const std::string folder = part.material.substr(0, part.material.rfind('/') + 1);
+  const std::string folder = folderOf(part.material);
   for (pes::FmdlTexture& t : parsed->textures) {
     if (!t.directory.starts_with("model/")) t.directory = folder + (t.directory.starts_with("./") ? t.directory.substr(2) : t.directory);
     const std::string written = t.directory + t.filename;
@@ -1007,16 +1034,18 @@ Node3D* Build::RunOlderPlayer(int teamId, int kitIndex, bool goalkeeper) {
   Begin();
   faceDiff_ = pes::ParseFaceDiff(man.faceDiff);
   // DESIGNED: a man with no face folder gets PES 2021's face editor's head from his record; the older version's own made head is OPEN.
-  if (editFace_) {
+  const bool made = editFace_.has_value();
+  if (made) {
     AddCommonModel(EDIT_HEAD, skin_);
     AddCommonModel(EDIT_NECK, skin_);
     AddPack(std::string(EDIT_HAIR_DIR) + "model/" + editFace_->hair + "/#Win/face.fpk");
     AddCommonModel(std::string("/common/") + COMMON_EYES + ".fmdl", skin_);
     AddCommonModel(std::string("/common/") + COMMON_MOUTH + ".fmdl", skin_);
+    editFace_.reset();  // the face editor's pictures are for its own parts: the older ones carry theirs
   }
   for (const pes::OldPart& part : man.parts) {
     const bool head = part.type == "neck" || part.type == "head" || part.type == "face_neck";
-    if (editFace_ && (head || part.type == "eye" || part.type == "mouth")) continue;
+    if (made && (head || part.type == "eye" || part.type == "mouth")) continue;
     // DESIGNED: the eyes every face shares are PES 2021's. An older eye.mtl names no sclera and no iris picture: its shader,
     // which cannot be read from the packed program, holds them.
     if (part.type == "eye" && part.model.starts_with(OLD_COMMON_FACE)) AddCommonModel(std::string("/common/") + COMMON_EYES + ".fmdl", skin_);

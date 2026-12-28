@@ -111,8 +111,14 @@ poses and the look (`man_look`, from the team file) from PES 2021. Chosen here, 
 - The stock eyes are PES 2021's: an older `eye.mtl` names no sclera and no iris picture.
 - Skin whose material names no picture takes the colour and specular pictures the XML files list for the
   man's skin colour.
-- The older kit's cloth shades flat: PES 2021's wrinkle maps lie on other UVs, and the older
-  normal maps are not drawn yet.
+- Kit cloth takes the older `uniform.mtl`'s normal map for its material, laid over UV1 (x in alpha, y in
+  green: INF, from the textures and the models' UVs). The fabric's weave is still PES 2021's pattern,
+  by the older kit's pattern number.
+- A model listed with another folder's `.mtl` takes the materials that one lacks from the `.mtl` of the
+  same name beside the model. The AET compiler writes such a `face.xml` for a team's shared models
+  (`material="./materials.mtl"`); what PES 2017 does with it is OPEN.
+- A material that tests alpha keeps what lies above its own `alpharef` (INF: the comparison is not read;
+  cgl's references are all 0, and a test that kept them too would test nothing).
 
 ## Open
 
