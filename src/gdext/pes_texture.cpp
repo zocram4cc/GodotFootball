@@ -14,18 +14,16 @@
 #include <mutex>
 #include <utility>
 
+#include "pes/dds.hpp"
 #include "pes/ftex.hpp"
+#include "pes/inflate.hpp"
 
 namespace godot {
 namespace {
 
-constexpr int CUBE_FACE_COUNT = 6;
+using enum pes::FtexFormat;
 
-// ftex pixelFormat values (GF ftex.py FORMATS table).
-enum PesPixelFormat {
-  PF_RGBA8 = 0, PF_R8 = 1, PF_DXT1 = 2, PF_DXT3 = 3, PF_DXT5 = 4, PF_BC4 = 8, PF_BC5 = 9, PF_BC6H = 10,
-  PF_BC7 = 11, PF_RGBA16F = 12, PF_RGBA32F = 13, PF_R10G10B10A2 = 14, PF_R11G11B10F = 15,
-};
+constexpr int CUBE_FACE_COUNT = 6;
 constexpr int BLOCK_DIM = 4;
 constexpr int BC_SMALL_BLOCK_BYTES = 8;   // DXT1, BC4
 constexpr int BC_LARGE_BLOCK_BYTES = 16;  // DXT3/5, BC5, BC6H, BC7
@@ -100,7 +98,9 @@ std::vector<Ref<Image>> LoadPesImages(const pes::PesVfs& vfs, const std::string&
                                       PesTextureKind* kind) {
   auto bytes = vfs.Read(path, error);
   if (!bytes) return {};
-  auto ftex = pes::ParseFtex(*bytes, error);
+  // The older versions' files and mods are WESYS-packed or plain .dds.
+  if (pes::IsWesys(*bytes) && !(bytes = pes::UnwrapWesys(*bytes, path.c_str(), error))) return {};
+  auto ftex = pes::IsDds(*bytes) ? pes::ParseDds(*bytes, error) : pes::ParseFtex(*bytes, error);
   if (!ftex) return {};
   FormatInfo f;
   if (!Lookup(ftex->pixelFormat, &f)) { *error = "unhandled ftex pixel format " + std::to_string(ftex->pixelFormat); return {}; }

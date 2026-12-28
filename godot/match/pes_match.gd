@@ -5,6 +5,7 @@ extends Node3D
 ## Args (after `--`): --pes21-root DIR [--pes-state DIR] (else $PES_STATE, else PES's own start makes one) [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
 ##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers, without the menus; [--seed N] the same match again;
 ##   [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] the match's length and what follows a draw
+##   [--home-looks ROOT] [--away-looks ROOT] that side's faces, kits, boots and gloves from a PES 2014 to 2017 install at ROOT
 ## [--home-kit N --away-kit N] [--stadium N] [--ball N] [--night 0|1] and the other settings of MATCH_OPTIONS [--edit-save FILE] [--follow MAN (0-24)] [--follow-scale S]
 ## [--camera-pose px,py,pz,fx,fy,fz,fovdeg]: pins the camera there. --still N: the match stands from its frame N on, the picture goes on (its exposure settles).
 ## --debug: the debug overlay from the start (F3 switches it). F1: the coaches' keys. F2: the menus for another match. Space: ends the walk-in. --next-match "FRAME HOME AWAY": orders it
@@ -30,6 +31,7 @@ const FIRST_PACK_FACE := 70000  # PES's own players lie below; a pack's teams st
 const PLAYERS := 22  # then the referee and his two assistants
 const REFEREE := 22
 const SIDE := 11
+const LOOKS_OPTIONS: PackedStringArray = ["home-looks", "away-looks"]
 # PES's FieldInfo +0x00 and +0x08 (docs/ports/pes-port-MatchInfo.md, G+0x2AA8): the lines' outer edges.
 const PITCH_HALF_LENGTH_M := 52.56
 const PITCH_HALF_WIDTH_M := 34.06
@@ -44,6 +46,7 @@ const MAX_STEPS_PER_PICTURE := 2
 
 var args := {}
 var library: PesLibrary
+var _side_libraries: Array[PesLibrary] = [null, null]  # home's, away's: an older install's when its looks come from one
 var pes_match: PesMatch
 var players: Array[Node3D] = []
 var ball: Node3D
@@ -125,6 +128,17 @@ func _ready() -> void:
 	if args.has("edit-save") and library.load_edit_save(args["edit-save"]) != OK:
 		_tell("This edit save cannot be read:\n%s" % args["edit-save"])
 		return
+	for side in 2:
+		var root := String(args.get(LOOKS_OPTIONS[side], ""))
+		if root.is_empty():
+			_side_libraries[side] = library
+		elif side == 1 and root == String(args.get(LOOKS_OPTIONS[0], "")):
+			_side_libraries[side] = _side_libraries[0]
+		else:
+			_side_libraries[side] = PesLibrary.new()
+			if _side_libraries[side].open_older(root, library) != OK:
+				_tell("This older PES cannot be read:\n%s" % root)
+				return
 	# The program inherits them (apps/pes_match_coach.hpp).
 	OS.set_environment("PES_COACH_LOG", String(args.get("coach-log", ProjectSettings.globalize_path(COACH_LOG))))
 	if args.has("coach-play"):
@@ -836,9 +850,10 @@ func _build_player(i: int) -> Node3D:
 	var print_name := pes_match.man_name(i)
 	var keeper := pes_match.man_keeper(i)
 	var captain := pes_match.man_captain(i)
-	library.set_appearance(pes_match.man_look(i))
-	var body: Node3D = PesCharacterBuilder.new().build_player(library, team, kit, id, number, print_name, keeper, -1, captain)
-	if body == null:
+	var side_library := _side_libraries[i / SIDE]
+	side_library.set_appearance(pes_match.man_look(i))
+	var body: Node3D = PesCharacterBuilder.new().build_player(side_library, team, kit, id, number, print_name, keeper, -1, captain)
+	if body == null and side_library == library:
 		# ponytail: no face pack and no hair PES's rule names for his record (docs/re/pes-re-face.md 8): another man's face
 		# stands in for his.
 		if _own_faces.is_empty():

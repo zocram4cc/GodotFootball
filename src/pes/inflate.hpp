@@ -36,14 +36,17 @@ constexpr char WESYS_TAG[] = {'W', 'E', 'S', 'Y', 'S'};
 constexpr size_t WESYS_TAG_OFFSET = 3;
 constexpr size_t WESYS_ZLIB_START = 0x10;
 
+inline bool IsWesys(std::span<const uint8_t> blob) {
+  return blob.size() >= WESYS_TAG_OFFSET + sizeof WESYS_TAG &&
+         std::memcmp(blob.data() + WESYS_TAG_OFFSET, WESYS_TAG, sizeof WESYS_TAG) == 0;
+}
+
 // Vanilla WESYS containers (UniformParameter.bin, BootsList.bin, the constant
 // bins, ...) hold the raw payload zlib-inflated; mods ship that payload raw.
 // Unwrap only when the tag is at +3, so a raw payload is never touched.
 inline std::optional<std::vector<uint8_t>> UnwrapWesys(std::span<const uint8_t> blob,
                                                       const char* what, std::string* error) {
-  if (blob.size() < WESYS_TAG_OFFSET + sizeof WESYS_TAG ||
-      std::memcmp(blob.data() + WESYS_TAG_OFFSET, WESYS_TAG, sizeof WESYS_TAG) != 0)
-    return std::vector<uint8_t>(blob.begin(), blob.end());
+  if (!IsWesys(blob)) return std::vector<uint8_t>(blob.begin(), blob.end());
   if (blob.size() < WESYS_ZLIB_START) {
     *error = std::string(what) + ": truncated WESYS header";
     return std::nullopt;

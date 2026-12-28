@@ -7,6 +7,7 @@
 #include "gdext/pes_texture.hpp"
 #include "pes/exe.hpp"
 #include "pes/fdc.hpp"
+#include "pes/fpk.hpp"
 #include "pes/stadium.hpp"
 
 namespace godot {
@@ -36,6 +37,7 @@ void PesLibrary::_bind_methods() {
   ClassDB::bind_method(D_METHOD("load_texture", "path"), &PesLibrary::load_texture);
   ClassDB::bind_method(D_METHOD("team_stadium", "team_id"), &PesLibrary::team_stadium);
   ClassDB::bind_method(D_METHOD("boots_id_of", "face_id"), &PesLibrary::boots_id_of);
+  ClassDB::bind_method(D_METHOD("open_older", "root", "game"), &PesLibrary::open_older);
   ClassDB::bind_method(D_METHOD("set_appearance", "record"), &PesLibrary::set_appearance);
   ClassDB::bind_method(D_METHOD("glove_id_of", "face_id"), &PesLibrary::glove_id_of);
   ClassDB::bind_method(D_METHOD("boots_carries_body", "boots_id"), &PesLibrary::boots_carries_body);
@@ -68,6 +70,33 @@ Error PesLibrary::open(const String& root) {
   auto nameFont = pes::LoadNameFontMap(vfs_, &err);
   if (glyphs && nameFont) markingFonts_ = MarkingFonts{std::move(*glyphs), std::move(*nameFont)};
   else UtilityFunctions::push_warning("PES21 name glyphs unavailable, names not drawn: ", ToGd(err));
+  return OK;
+}
+
+Error PesLibrary::open_older(const String& root, const Ref<PesLibrary>& game) {
+  if (game.is_null() || !game->rig()) {
+    UtilityFunctions::push_error("an older install needs PES 2021's library open first");
+    return ERR_UNCONFIGURED;
+  }
+  std::string err;
+  older_ = pes::OldInstall::Open(FromGd(root), &err);
+  if (!older_) {
+    UtilityFunctions::push_error("older PES not mounted: ", ToGd(err));
+    return ERR_FILE_NOT_FOUND;
+  }
+  game_ = game;
+  const auto common = game->vfs().Read(pes::kCommonPackagePath, &err);
+  const auto fpk = common ? pes::FpkArchive::Parse(*common, &err) : std::nullopt;
+  restPose_.clear();
+  if (fpk)
+    for (const auto& entry : fpk->entries)
+      if (entry.path.ends_with("/body.skl") || entry.path.ends_with("/hand_l.skl") || entry.path.ends_with("/hand_r.skl"))
+        if (const auto bones = pes::ParseSkl(std::span(*common).subspan(entry.offset, entry.size), &err))
+          restPose_.insert(restPose_.end(), bones->begin(), bones->end());
+  if (restPose_.empty()) {
+    UtilityFunctions::push_error("PES 2021's rest pose unreadable: ", ToGd(err));
+    return ERR_PARSE_ERROR;
+  }
   return OK;
 }
 
