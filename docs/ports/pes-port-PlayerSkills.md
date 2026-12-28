@@ -118,7 +118,7 @@ are Feint Artist, his fall is Show Fall, Marcelo's sharp turn is part of Sole Tr
 **Celebration, seen** (`pes_match_emulate`, 701-702, 6 minutes, temporary prints): scorer 70201, seed 4, given 7511: PES asks, is answered 7511 and stores
 scene 196893; seed 2, given 1631: scene 196934; without a celebration the stored scene is 0. On film (28-12-26, seed 2 from the game's own start): scorer 70220, given 1631, plays
 another scene at the same goal than without. Not seen: a comparison with PES's picture.
-**Star, never seen:** no run reached `0x14048A76C` (no call in seeds 1 to 4); only read. Marcelo's turn: only read.
+**Star, never seen:** no run reached `0x14048A76C`; its crowd cue belongs to a match level after extra time, `0x14045076A`. Marcelo's turn: only read.
 
 Counted in sixteen whole matches of the computer against itself (ten minutes each): how often a card gave the answer where PES asks. PES may have answered the same without it, and
 an answer is not yet something one sees in play. In the first eight every man had sixteen cards and one of the seven with motions of their own; in the other eight every man had the
@@ -136,7 +136,8 @@ five that had not come up. The number is the busiest place in the busiest match,
 
 All Out was not counted: it works in the port of the running pace, not in these hooks. Its effect is measured above.
 
-PES's code would let a computer player do the last five, so their description says "hardly ever used by COM", not "no effect". An effect on play is
+Their description says "hardly ever used by COM". Since traced ([pes-re-card-triggers](../re/pes-re-card-triggers.md), 28-12-26): Show Fall and Robben Drive
+can come to a computer man but were never seen; the flick trap behind Chapeau and Sombrero, and Feint Artist's feints, he does not ask for (inferred). An effect on play is
 shown for the three in the table at the top only.
 
 **On the player page** (seen, `--skills`): ours stand first, because the page has ten lines and a man can have more skills. What a card does stands beside its name, in the column PES keeps for a second man.
@@ -146,6 +147,6 @@ motion numbers, and several equal player numbers (1630, 1631): a compare with `+
 
 ## Open
 
-1. Feint Artist has nothing to do in a match between computers. To drop it, or to find what else of Neymar could be a card (his kind `0x9` at `0x1407DDD10`,
+1. Feint Artist's two feints are never asked for between computers; only its sole motions come up. To drop it, or to find what else of Neymar could be a card (his kind `0x9` at `0x1407DDD10`,
    his eight motions).
 2. Lurker and Storming Full Back: a difference in play is not shown. Whoever wants it: more pairs, or a measure for what the mate-choosing rules do.
