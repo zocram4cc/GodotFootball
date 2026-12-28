@@ -812,7 +812,11 @@ void Build::AddMeshes(const pes::Fmdl& model, const std::string& entryPath, cons
     auto& mat = materials[(mesh.materialIndex << 8) | mesh.alphaFlags];
     if (mat.is_null()) {
       mat = MakeMaterial(model, mesh.materialIndex, kitSlot, mesh.alphaFlags);
-      for (Ref<ShaderMaterial> sm = mat; sm.is_valid(); sm = sm->get_next_pass()) sm->set_shader_parameter("two_sided", twoSided);
+      for (Ref<ShaderMaterial> sm = mat; sm.is_valid(); sm = sm->get_next_pass()) {
+        sm->set_shader_parameter("two_sided", twoSided);
+        // The older materials that test alpha do so against a fixed value (one material, one test: they are cached by material).
+        if (older_) sm->set_shader_parameter("fixed_test", mesh.TestsFixedAlpha());
+      }
     }
     const Array surface = SkinnedSurface(mesh, jointOfBone, &unbound_);
     Ref<ArrayMesh> am;
@@ -958,8 +962,8 @@ void Build::AddOlderPart(const pes::OldPart& part, const std::string& skinTextur
   for (pes::FmdlTexture& t : parsed->textures) {
     if (!t.directory.starts_with("model/")) t.directory = folder + (t.directory.starts_with("./") ? t.directory.substr(2) : t.directory);
     const std::string written = t.directory + t.filename;
-    const auto [at, added] = resolved_.emplace(Lower(written), older_->Find(written, kit_->kitFile));
-    if (added && at->second.empty()) {
+    const auto [at, added] = resolved_.try_emplace(Lower(written));
+    if (added && (at->second = older_->Find(written, kit_->kitFile)).empty()) {
       UtilityFunctions::push_warning("PES texture not found: ", ToGd(written));
       ++unresolved_;
     }
