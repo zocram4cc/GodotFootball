@@ -288,6 +288,7 @@ std::optional<std::vector<Team>> TeamsFromData(int version, std::span<const uint
   for (const uint8_t* record : teams) {
     Team team;
     team.pes = version;
+    team.models = version;
     team.number = Bits(record, 0, 32);
     team.name = Text(record + v.team_name, kTeamNameBytes);
     team.short_name = Text(record + v.short_name, kShortNameBytes);

@@ -110,6 +110,7 @@ struct Tactics {
 
 struct Team {
   int pes = 0;  // the PES version it was saved by, 17 to 21; 0 not said
+  int models = 0;  // the install its models, kits, boots and gloves come from, 14 to 21 (line 'models pes 2017'); 0 not said
   uint32_t number = 0;
   std::string name, short_name;
   std::vector<Player> players;  // none, or eleven and the bench

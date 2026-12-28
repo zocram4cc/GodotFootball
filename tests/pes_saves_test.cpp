@@ -32,6 +32,7 @@ std::vector<uint8_t> Bytes(const std::string& path) {
 
 void ExpectSame(const Team& got, const Team& want) {
   EXPECT_EQ(got.pes, want.pes);
+  EXPECT_EQ(got.models, want.models);
   EXPECT_EQ(got.number, want.number);
   EXPECT_EQ(got.name, want.name);
   EXPECT_EQ(got.short_name, want.short_name);
@@ -55,6 +56,7 @@ void ExpectRoundTrip(const Team& team) {
 Team AwkwardTeam() {
   Team team;
   team.pes = 17;
+  team.models = 14;
   team.number = 711;
   team.name = " /a #1/ \"b\" ";
   team.short_name = "3\n";

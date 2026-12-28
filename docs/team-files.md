@@ -36,6 +36,13 @@ The team's number, name and short name. `pes 2019` says which game it came from.
 beginning with its `team` line.
 
 ```text
+models pes 2019
+```
+
+Which install the team's models, kits, boots and gloves come from, PES 2014 to 2021. A team taken out of a save names
+the save's own game; change it if your models are in another one.
+
+```text
 players
 # all 77: every ability 77. One that differs stands behind it: all 77 but spd 80, fin 99
   9   70009  "Some Name"  "NAME"  CF  24 180  75 right 2 3 4 1  all 77 but spd 80
@@ -160,7 +167,8 @@ position, is refused: that team is not taken.
 
 ## What older games lack
 
-A team keeps only what its game had. Nothing is filled in from a later game.
+A team keeps only what its game had. Nothing is filled in from a later game. Where a match needs tight possession or
+aggression and the file has `-`, a number is made up for the match only; write your own to set it.
 
 | game | it has no |
 |---|---|
