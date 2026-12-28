@@ -192,8 +192,8 @@ std::optional<OldInstall> OldInstall::Open(const std::string& root, std::string*
 }
 
 std::optional<std::vector<uint8_t>> OldInstall::Read(const std::string& path, std::string* error) const {
-  const auto blob = vfs_.Read(path, error);
-  return blob ? UnwrapWesys(*blob, path.c_str(), error) : std::nullopt;
+  auto blob = vfs_.Read(path, error);
+  return blob && IsWesys(*blob) ? UnwrapWesys(*blob, path.c_str(), error) : blob;
 }
 
 std::string OldInstall::Find(std::string_view path, const std::string& kitFile) const {

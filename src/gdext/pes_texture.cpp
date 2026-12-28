@@ -99,7 +99,7 @@ std::vector<Ref<Image>> LoadPesImages(const pes::PesVfs& vfs, const std::string&
   auto bytes = vfs.Read(path, error);
   if (!bytes) return {};
   // The older versions' files and mods are WESYS-packed or plain .dds.
-  if (bytes = pes::UnwrapWesys(*bytes, path.c_str(), error); !bytes) return {};
+  if (pes::IsWesys(*bytes) && !(bytes = pes::UnwrapWesys(*bytes, path.c_str(), error))) return {};
   auto ftex = pes::IsDds(*bytes) ? pes::ParseDds(*bytes, error) : pes::ParseFtex(*bytes, error);
   if (!ftex) return {};
   FormatInfo f;
