@@ -22,6 +22,15 @@ FMDL-Studio-v2 (MIT License)
   Used as the format references for the EDIT save readers in src/pes/saves/:
   where each version of PES keeps its teams, players and tactics. No code was copied.
 
+4cc-studio (MIT License or Apache License 2.0)
+  Copyright (c) 2026 Shakes4cc and the 4cc Studio contributors.
+  Format reference for the .model reader in src/pes/old_model/, and for how it
+  moves a model to another rest pose. No code was copied.
+
+pes-model Blender add-on, by foreground (no licence stated)
+  Second reference for the .model layout, and the other reader that
+  tools/dev/compare_old_models.py compares with. No code was copied.
+
 Godot Engine (MIT License)
   Copyright (c) 2014-present Godot Engine contributors.
   Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.

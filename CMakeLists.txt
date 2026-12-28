@@ -63,6 +63,13 @@ set_target_properties(pes_teams PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINA
 add_library(pesrig STATIC src/rig/rig.cpp src/rig/clip_pose.cpp src/rig/joint_pose.cpp)
 target_link_libraries(pesrig PUBLIC pesfmt)
 
+# Models of PES 14 to 17 (docs/re/pes-old-model.md).
+add_library(pesoldmodel STATIC src/pes/old_model/model_file.cpp src/pes/old_model/mtl.cpp src/pes/old_model/old_model.cpp)
+target_link_libraries(pesoldmodel PUBLIC pesrig)
+add_executable(pes_old_model_check apps/pes_old_model_check.cpp)
+target_link_libraries(pes_old_model_check PRIVATE pesoldmodel)
+set_target_properties(pes_old_model_check PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
+
 add_executable(pesfmt_dump apps/pesfmt_dump.cpp)
 target_link_libraries(pesfmt_dump PRIVATE pesrig)
 set_target_properties(pesfmt_dump PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
@@ -77,6 +84,7 @@ add_custom_target(build_commit ${CMAKE_COMMAND} -DSOURCE=${CMAKE_SOURCE_DIR} -DO
 target_include_directories(godotfootball PRIVATE ${CMAKE_BINARY_DIR}/commit)
 add_dependencies(godotfootball build_commit)
 target_link_libraries(godotfootball PRIVATE pesrig godot-cpp pesfmt)
+target_link_libraries(godotfootball PRIVATE pesoldmodel)
 set_target_properties(godotfootball PROPERTIES
   PREFIX lib
   OUTPUT_NAME godotfootball

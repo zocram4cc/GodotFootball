@@ -188,6 +188,10 @@ add_executable(pes_fmdl_uv_test pes_fmdl_uv_test.cpp)
 target_link_libraries(pes_fmdl_uv_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_fmdl_uv_test)
 
+add_executable(pes_old_model_test pes_old_model_test.cpp)
+target_link_libraries(pes_old_model_test PRIVATE pesoldmodel GTest::gtest_main)
+gtest_discover_tests(pes_old_model_test)
+
 add_executable(pes_effects_test pes_effects_test.cpp)
 target_link_libraries(pes_effects_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_effects_test)
