@@ -143,7 +143,8 @@ Meshes of a scene's objects drawn with a `pes_ggx*` shader go on layer 19, which
 Stadiums, men, and whatever is not metal keep Godot's probes. A stadium without baked cubes keeps them for the scene's metal too.
 
 Seen in a software-rendered still (stadium 33, 40 frames): the cup near black as in the film with Godot's probes, silver when given the sky to mirror.
-OPEN: why Godot's capture gives nothing there (40 frames may be too few for its ten probes, the film had thousands), and the picture with the baked cubes.
+On film (stadium 29, the entrance of a final, the same pictures before and after): near black with Godot's probes after hundreds of pictures too, silver with the baked cubes.
+OPEN: why Godot's capture gives nothing there; a picture of PES beside it.
 
 ## Stadium 33, the stadium of the captured match
 
