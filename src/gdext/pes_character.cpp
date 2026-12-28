@@ -1007,16 +1007,18 @@ Node3D* Build::RunOlderPlayer(int teamId, int kitIndex, bool goalkeeper) {
   Begin();
   faceDiff_ = pes::ParseFaceDiff(man.faceDiff);
   // DESIGNED: a man with no face folder gets PES 2021's face editor's head from his record; the older version's own made head is OPEN.
-  if (editFace_) {
+  const bool made = editFace_.has_value();
+  if (made) {
     AddCommonModel(EDIT_HEAD, skin_);
     AddCommonModel(EDIT_NECK, skin_);
     AddPack(std::string(EDIT_HAIR_DIR) + "model/" + editFace_->hair + "/#Win/face.fpk");
     AddCommonModel(std::string("/common/") + COMMON_EYES + ".fmdl", skin_);
     AddCommonModel(std::string("/common/") + COMMON_MOUTH + ".fmdl", skin_);
+    editFace_.reset();  // the face editor's pictures are for its own parts: the older ones carry theirs
   }
   for (const pes::OldPart& part : man.parts) {
     const bool head = part.type == "neck" || part.type == "head" || part.type == "face_neck";
-    if (editFace_ && (head || part.type == "eye" || part.type == "mouth")) continue;
+    if (made && (head || part.type == "eye" || part.type == "mouth")) continue;
     // DESIGNED: the eyes every face shares are PES 2021's. An older eye.mtl names no sclera and no iris picture: its shader,
     // which cannot be read from the packed program, holds them.
     if (part.type == "eye" && part.model.starts_with(OLD_COMMON_FACE)) AddCommonModel(std::string("/common/") + COMMON_EYES + ".fmdl", skin_);
