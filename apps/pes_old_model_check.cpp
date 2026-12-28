@@ -1,7 +1,8 @@
 // Runs ParseOldModel over every .model under folders and .cpk files (.cpk inside .cpk too), and counts what comes out:
 //   pes_old_model_check [--pes21 ROOT] [--dump DIR] PATH...
-// A model gets every .mtl of its folder. With --pes21 it is posed by the install's skeletons and the vertices that moved
-// are measured. With --dump each model is written as DIR/<n>.model with what was read as DIR/<n>.json, for
+// A model gets every .mtl of its folder (the game takes the one its XML names, so a few meshes it hides count as drawn
+// here). With --pes21 it is posed by the install's skeletons and the vertices that moved are measured. With --dump each
+// model is written as DIR/<n>.model with what was read of all its meshes as DIR/<n>.json, for
 // tools/dev/compare_old_models.py.
 #include <algorithm>
 #include <cctype>
@@ -15,6 +16,7 @@
 #include "pes/cpk.hpp"
 #include "pes/fpk.hpp"
 #include "pes/inflate.hpp"
+#include "pes/old_model/model_file.hpp"
 #include "pes/old_model/old_model.hpp"
 #include "pes/uniform.hpp"
 #include "pes/vfs.hpp"
@@ -28,6 +30,7 @@ using Bytes = std::vector<uint8_t>;
 
 struct Totals {
   int files = 0, parsed = 0, meshes = 0, reposed = 0;
+  int leftOut = 0, leftOutModels = 0;  // meshes without faces or whose material no .mtl of the folder holds
   size_t vertices = 0, triangles = 0;
   double farthest = 0;
   std::string farthestModel;
@@ -111,6 +114,9 @@ void Check(Run& run, const std::string& name, const Bytes& model, const Bytes& m
   }
   ++t.parsed;
   t.meshes += int(posed->meshes.size());
+  const auto plain = pes::UnwrapWesys(model, ".model", &error);
+  const auto file = plain ? pes::oldmodel::ReadModelFile(*plain, &error) : std::nullopt;
+  if (const int gone = file ? int(file->meshes.size() - posed->meshes.size()) : 0; gone) t.leftOut += gone, ++t.leftOutModels;
   for (const pes::FmdlMesh& m : posed->meshes) t.vertices += m.pos.size(), t.triangles += m.indices.size() / 3;
   std::set<std::string> foreign;
   if (!run.pose.empty()) {
@@ -132,11 +138,23 @@ void Check(Run& run, const std::string& name, const Bytes& model, const Bytes& m
     if (far > t.farthest) t.farthest = far, t.farthestModel = name;
   }
   for (const std::string& b : foreign) ++t.foreignBones[b];
-  if (!run.dump.empty()) {
+  if (!run.dump.empty() && file) {
+    // The comparison is of what the .model holds, so every material it names is given one.
+    std::string all = "<materialset>";
+    for (const std::string& m : file->materials) all += "<material name=\"" + m + "\" shader=\"Basic_C\"/>";
+    all += "</materialset>";
+    const auto whole = pes::ParseOldModel(model, Bytes(all.begin(), all.end()), run.pose, &error);
+    if (!whole) return;
     const std::string stem = run.dump + "/" + std::to_string(t.parsed);
     std::ofstream(stem + ".model", std::ios::binary).write(reinterpret_cast<const char*>(model.data()), std::streamsize(model.size()));
-    Dump(stem + ".json", *posed);
+    Dump(stem + ".json", *whole);
   }
+}
+
+// What a folder without an .mtl gives: its models are read, and none of their meshes drawn.
+Bytes NoMaterials() {
+  constexpr std::string_view EMPTY = "<materialset></materialset>";
+  return {EMPTY.begin(), EMPTY.end()};
 }
 
 // The .mtl of one folder, one after the other: materials are found by name.
@@ -160,7 +178,7 @@ void Folder(Run& run, const fs::path& root) {
   for (auto& [folder, files] : folders) {
     std::sort(files.first.begin(), files.first.end());
     std::sort(files.second.begin(), files.second.end());
-    Bytes mtl;
+    Bytes mtl = NoMaterials();
     for (const fs::path& m : files.second) Append(mtl, ReadFile(m));
     for (const fs::path& m : files.first) Check(run, m.string(), ReadFile(m), mtl);
   }
@@ -183,7 +201,7 @@ bool Archive(Run& run, const std::string& path, const std::string& label, uint64
     if (lower.ends_with(".mtl")) folders[folder].second.push_back(&e);
   }
   for (const auto& [folder, files] : folders) {
-    Bytes mtl;
+    Bytes mtl = NoMaterials();
     for (const pes::CpkEntry* m : files.second)
       if (const auto data = cpk.Read(*m, &error)) Append(mtl, *data);
     for (const pes::CpkEntry* m : files.first) {
@@ -243,6 +261,7 @@ int main(int argc, char** argv) {
   }
   const Totals& t = run.totals;
   std::printf("%d .model files, %d parsed: %d meshes, %zu vertices, %zu triangles\n", t.files, t.parsed, t.meshes, t.vertices, t.triangles);
+  std::printf("%d meshes of %d models left out: no faces, or no material in the folder's .mtl\n", t.leftOut, t.leftOutModels);
   if (!run.pose.empty()) {
     std::printf("%d re-posed, the farthest vertex by %.2f cm (%s)\n", t.reposed, t.farthest * 100, t.farthestModel.c_str());
     for (const auto& [name, count] : t.foreignBones) std::printf("bone PES21 has not: %s in %d models\n", name.c_str(), count);

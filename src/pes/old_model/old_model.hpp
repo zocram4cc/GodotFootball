@@ -18,6 +18,7 @@ namespace pes {
 //   its own, boots too (PES17's are made on boots.skl and come out on body.skl).
 // - Bones carry PES21's names; a bone PES21 lacks keeps its own, but one resting at the origin (what 4cc
 //   models weigh still parts to) is `static`.
+// - A mesh without faces, or whose material the .mtl does not hold, is left out (4cc hides a part that way).
 // - A material's technique is the PES21 technique its .mtl shader was mapped to, its shader is the
 //   .mtl's shader name, and its textures have PES21's role names (Base_Tex_SRGB, NormalMap_Tex_NRM,
 //   SpecularMap_Tex_LIN, ...; a sampler without one keeps its .mtl name).
