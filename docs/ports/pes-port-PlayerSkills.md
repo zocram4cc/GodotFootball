@@ -136,7 +136,7 @@ five that had not come up. The number is the busiest place in the busiest match,
 
 All Out was not counted: it works in the port of the running pace, not in these hooks. Its effect is measured above.
 
-Their description says "hardly ever used by COM". Since traced ([pes-re-card-triggers](../re/pes-re-card-triggers.md), 28-12-26): Show Fall and Robben Drive
+The player page says of Feint Artist, Show Fall and Robben Drive "hardly ever used by COM", of Chapeau and Sombrero Touch "not used by COM". Traced ([pes-re-card-triggers](../re/pes-re-card-triggers.md), 28-12-26): Show Fall and Robben Drive
 can come to a computer man but were never seen; the flick trap behind Chapeau and Sombrero, and Feint Artist's feints, he does not ask for (inferred). An effect on play is
 shown for the three in the table at the top only.
 

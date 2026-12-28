@@ -29,7 +29,8 @@ becomes a skill anybody can have, in the same word, on bits PES leaves unused (4
 | Outside Touch | player 3582 | his short pass with the outside of the foot |
 | Robben Drive | player 3997 | his instep long kick |
 
-Computer players hardly ever use five of them: Feint Artist, Show Fall, Chapeau Touch, Sombrero Touch and Robben Drive came up once in sixteen whole matches; their description on the player page says so.
+Computer players hardly ever use Feint Artist, Show Fall and Robben Drive, never Chapeau Touch and Sombrero Touch (inferred), and of Joga Bonito and Step Master hardly any
+feints; the descriptions on the player page say so. When each comes up: [pes-re-card-triggers](../../../docs/re/pes-re-card-triggers.md).
 The others came up (All Out was measured, not counted). Only All Out, Sweeper Keeper and Thunder Free Kick have a measured effect on play.
 
 PES's own man keeps what he has: where PES asks a man's number for one of these rules, one who has the card answers with the number the rule was made
@@ -74,7 +75,7 @@ What a skill does stands where the rule is, if the rule is by hand: All Out in [
 man's number (`0x140A62D90`, `0x140A641D0`), by the place that asks, and in the two that read PES's lists of single players.
 
 There is no bit left for a further skill. Beside the skills' names a line may hold two things that have no bit:
-`Star` (the crowd greets him as it does PES's stars; never seen, only read) and `Celebration of NUMBER` (the goal celebration of one of the
+`Star` (the crowd greets him as it does PES's stars, before a penalty shoot-out; only read) and `Celebration of NUMBER` (the goal celebration of one of the
 35 players PES has one for; another number is reported). Example: `115: Star, Celebration of 7511`.
 
 That PES leaves the bits alone, and how it was proven: [pes-re-special-players](../../../docs/re/pes-re-special-players.md).

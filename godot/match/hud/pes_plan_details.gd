@@ -42,23 +42,25 @@ const TEXTS_SKILLS: Array[int] = [0x160004E, 0x1600067, 0x160002C, 0x160004F, 0x
 const TEXTS_COM_STYLES: Array[int] = [0x160000B, 0x160000D, 0x160004C, 0x1600012, 0x160004D, 0x160000F, 0x1600013]
 # Skills of ours (src/pes/player_skills), which PES has no texts for: in the order of their bits, from the one behind PES's last.
 # Each with what it does (src/pes/player_skills/README.md), which PES's empty second column has room for.
+# What the computer does with them: docs/re/pes-re-card-triggers.md.
 const RARE_FOR_COM := " Hardly ever used by COM."
+const NOT_FOR_COM := " Not used by COM."
 const CARDS := {
 	"All Out": "Runs at his top pace without the ball.",
 	"Sweeper Keeper": "Comes far off his line.",
-	"Feint Artist": "Neymar's feints." + RARE_FOR_COM,
+	"Feint Artist": "Neymar's feints and sole touches." + RARE_FOR_COM,
 	"Lurker": "Waits by the box, starts runs freely.",
 	"Storming Full Back": "Overtakes the man on the ball.",
 	"Thunder Free Kick": "Harder free kicks with more swerve.",
-	"Joga Bonito": "Ronaldinho's feints and touches.",
-	"Step Master": "Cristiano Ronaldo's feints and kicks.",
+	"Joga Bonito": "Ronaldinho's feints and touches. COM: feints rarely.",
+	"Step Master": "Cristiano Ronaldo's feints and kicks. COM: no feints.",
 	"Cut-in Touch": "Cuts inside with a double touch.",
 	"Curl Master": "Beckham's curled long kick.",
 	"Show Fall": "Neymar's way of falling." + RARE_FOR_COM,
 	"Sole Trap": "Takes high balls under the sole.",
 	"Roulette Touch": "First touch as a roulette.",
-	"Chapeau Touch": "Flicks the ball over his man." + RARE_FOR_COM,
-	"Sombrero Touch": "Traps the ball as a sombrero." + RARE_FOR_COM,
+	"Chapeau Touch": "Flicks the ball over his man." + NOT_FOR_COM,
+	"Sombrero Touch": "Traps the ball as a sombrero." + NOT_FOR_COM,
 	"Turning Lean": "Leans into turns like Figo.",
 	"Raw Strike": "Kicks with less correction of the aim.",
 	"Box Crosser": "A move of his own for balls into the box.",
