@@ -58,6 +58,12 @@ constexpr uint32_t Plain(uint32_t player_number) { return player_number & 0x800B
 
 void HandOut(SkillList list) { g_given = std::move(list); }
 
+void Give(uint32_t player_number, uint64_t skills, uint32_t celebrated, bool star) {
+  if (skills) g_given.of_player[player_number] |= skills;
+  if (celebrated) g_given.celebration_of[player_number] = celebrated;
+  if (star) g_given.stars.insert(player_number);
+}
+
 uint64_t SkillsOf(uint32_t player_number) {
   if (g_given.of_player.empty()) return 0;
   const auto has = g_given.of_player.find(Plain(player_number));
