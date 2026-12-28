@@ -1,12 +1,12 @@
 # Our own C++ cut into readable parts (branch CleanOwnCode)
 
 Owner's order of 25.12: readable C++, no logic changed. This branch covers the program that runs PES's match and the readers of
-PES's files. It is **not merged** yet: it starts from 7b21e6be0, and four of its files have changed on OpeningWhistle since.
+PES's files. It is **not merged** yet: it starts from db2d0760b, and four of its files have changed on OpeningWhistle since.
 
 ## Next step
 
 Merge the current OpeningWhistle into this branch and carry the others' changes into the new files. Known on 25.12 (branch
-merge-1225, a4704d2a3), found with `git diff 7b21e6be0 <theirs> -- <file>`:
+merge-1225, 4520dca87), found with `git diff db2d0760b <theirs> -- <file>`:
 
 | Conflicting file | What the others changed | Where it goes here |
 |---|---|---|

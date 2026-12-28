@@ -43,7 +43,7 @@ OPEN items, all `ponytail`-marked:
 1. Lit-scene −4.5 stops (B2/B3) — REFRAME: pre-SunPort number. Post-SunPort full-frame is 1.04× PES, grass 1.54×, lines ~1.4× (SunPort §3 F3). The residual is the fin cover (TurfFinPort FIN_NET 0.775, §4), then a GF frame re-measure. Need: one GF frame on current main. OPEN (GF-side render, no owner needed).
 2. Whole-body back name/number on the Suit — need: static RE (marking UV placement on the boots body). OPEN (static RE, est. ~10 req).
 3. Whole-body monitor picture (texture binding) — need: static RE (head material binding for face packs). OPEN (static RE, est. ~5 req).
-4. BNT zero-alpha kit atlas ("confirm the PES rule") — CLOSED this session (§2): PES reads the same `.a` there; the weave term is `lerp(p0.x, 0.85, a)`, so zero alpha takes the weave (0.91 measured) vs 0.85 opaque — ~7% albedo, per the RE coverage rule. Matches `pes-re-shaders.md` §3.1 `a = max(M.a, base.a); alb = base.rgb·lerp(p0.x, 0.85, a)`. No port change (GF `pes_uniform.gdshader:103` already `mix(p0.x, OPAQUE_KIT_ALBEDO, a)` with `0.85` from the original port commit `c61d3ad`).
+4. BNT zero-alpha kit atlas ("confirm the PES rule") — CLOSED this session (§2): PES reads the same `.a` there; the weave term is `lerp(p0.x, 0.85, a)`, so zero alpha takes the weave (0.91 measured) vs 0.85 opaque — ~7% albedo, per the RE coverage rule. Matches `pes-re-shaders.md` §3.1 `a = max(M.a, base.a); alb = base.rgb·lerp(p0.x, 0.85, a)`. No port change (GF `pes_uniform.gdshader:103` already `mix(p0.x, OPAQUE_KIT_ALBEDO, a)` with `0.85` from the original port commit `4b5110f`).
 
 ### 1.5 `pes-render-B7Effects.md` (B7Effects — IN MAIN) + `pes-render-EffectsBinding.md` (IN MAIN)
 - Acceptance never met: no live PES frame of any placed effect. Not placed: LightBillboard (st002 locators 32 zero bytes), LensFlare (layer/scale undecodable), Halo (59, scale units undecoded), emitter templates (cut-triggered `.fdc` type-3). Known fidelity gaps (all in `ShaderFor` mapping): `3d_rain`, `effect_rainModel`, `net_splash`, `pitch_ground`/`pitch_leaf` translucency. Match-scene hook proposed, not wired (`godot/match/**` untouched).
@@ -117,7 +117,7 @@ Consistent (both π·S; moon slot 0.6283 live). No contradiction.
 
 ### 2.1 BNT zero-alpha atlas rule — CLOSED (no port change)
 - `pes-re-shaders.md` §3.1 (on main): `a = max(M.a, base.a); alb = base.rgb·lerp(p0.x, 0.85, a)`.
-- GF `godot/shaders/pes_uniform.gdshader:103`: `ALBEDO = … base.rgb * mix(p0.x, OPAQUE_KIT_ALBEDO, a)` with `OPAQUE_KIT_ALBEDO = 0.85` (from port commit `c61d3ad`). Zero alpha → weave `p0.x` (0.91 measured); opaque → 0.85. ~7% albedo, as the kit-compare doc estimates.
+- GF `godot/shaders/pes_uniform.gdshader:103`: `ALBEDO = … base.rgb * mix(p0.x, OPAQUE_KIT_ALBEDO, a)` with `OPAQUE_KIT_ALBEDO = 0.85` (from port commit `4b5110f`). Zero alpha → weave `p0.x` (0.91 measured); opaque → 0.85. ~7% albedo, as the kit-compare doc estimates.
 - Verdict: GF already implements the PES rule. The doc's OPEN 4 is answered: PES reads the same zero alpha (the `.a` IS the coverage `a0`, same slot t0). No code change.
 
 ### 2.2 Composition pair re-verified from the install — CONFIRMED (no port change)
@@ -199,7 +199,7 @@ Consistent (both π·S; moon slot 0.6283 live). No contradiction.
 - T1 identity: `python3` — `(x·y, y²−1, y·z)` vs `(x·y, −(x²+z²), y·z)` over 100 k random unit normals, worst lane diff 4.8e-13 (§3.3).
 - Caller shape: bridge `xrefs_to?address=0x141804200` → `0x142a383f0` [DATA] only (§2.5).
 - Pitch roles: `pesfmt_dump fmdl Asset/model/bg/st021/pitch/#Win/pitch_st021.fpk` (§2.6).
-- Kit rule: `docs/re/pes-re-shaders.md` §3.1 + `godot/shaders/pes_uniform.gdshader:103` + port commit `c61d3ad` (§2.1).
+- Kit rule: `docs/re/pes-re-shaders.md` §3.1 + `godot/shaders/pes_uniform.gdshader:103` + port commit `4b5110f` (§2.1).
 - Sky ground: `src/pes/lighting.cpp:311`, `src/gdext/pes_lighting.cpp:242`, `Sky_Draw.ps` line 240 `movc … cb4[5]` (§2.4).
 
 ## 7. Report summary

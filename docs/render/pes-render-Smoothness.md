@@ -75,7 +75,7 @@ switched once, at 30 m.
    `0x140E934F0`. Wrapping both away changes frames from number 872 on (the popups), so the match's screens must be told from the menu's.
 2. A substitution costs one picture of 0.15 to 0.5 s (a man is built on the main thread, 40 to 70 ms even with textures cached: kit table,
    `common_package.fpk` and marking are read and composed again each time). Threaded builds worked for the picture but a quit while they ran
-   hung in the wait loop (`force_sync` until `is_group_task_completed`); branch `Smoothness-wip` (commit `47a121203`) has them. `pes_scene_objects.gd`
+   hung in the wait loop (`force_sync` until `is_group_task_completed`); branch `Smoothness-wip` (commit `dcc0a93b3`) has them. `pes_scene_objects.gd`
    waits the same way for its own thread.
 3. GPU: crowd and grass. Main holds the crowd's shader.
 4. The keep-picture time after the change; scene objects watched.
