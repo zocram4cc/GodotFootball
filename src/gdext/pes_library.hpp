@@ -6,23 +6,34 @@
 #include <godot_cpp/variant/typed_array.hpp>
 #include <array>
 #include <optional>
+#include <span>
 
 #include "pes/edit_face.hpp"
 #include "pes/editsave.hpp"
 #include "gdext/pes_marking.hpp"
 #include "pes/handseq.hpp"
 #include "rig/clip_pose.hpp"
+#include "pes/skl.hpp"
+#include "pes/uniform_old.hpp"
 #include "pes/vfs.hpp"
 #include "rig/rig.hpp"
 
 namespace godot {
 
-// The user's PES 2021 install: its file system and the animation rig built from it.
+// The user's PES 2021 install: its file system and the animation rig built from it. Or, opened with open_older, an install of
+// PES 14 to 17 that one side's looks come from.
 class PesLibrary : public RefCounted {
   GDCLASS(PesLibrary, RefCounted)
 
  public:
   Error open(const String& root);
+  // The faces, kits, boots and gloves of the older install at `root`; everything else is `game`'s. Only build_player takes it.
+  Error open_older(const String& root, const Ref<PesLibrary>& game);
+  const pes::OldInstall* older() const { return older_ ? &*older_ : nullptr; }
+  // The PES 2021 library: this one, unless it is an older install's.
+  const PesLibrary& game() const { return game_.is_valid() ? **game_ : *this; }
+  // PES 2021's rest pose of the body and hands, for the older models.
+  std::span<const pes::SklBone> rest_pose() const { return restPose_; }
   String mount_report() const;
   PackedStringArray list(const String& prefix) const;
   TypedArray<PackedStringArray> cut_models(const String& cut_file) const;  // of each object of a cut file (.fdc): its model, and the skeleton that moves it, if one does
@@ -47,7 +58,7 @@ class PesLibrary : public RefCounted {
   // (pes::BootsPackCarriesBody, pes-re-whole-body-uniform.md 3).
   bool boots_carries_body(int boots_id) const;
 
-  const pes::PesVfs& vfs() const { return vfs_; }
+  const pes::PesVfs& vfs() const { return vfs_; }  // empty in an older install's library: older()->vfs() is its own
   const pesrig::Rig* rig() const { return rig_ ? &*rig_ : nullptr; }
   // Save over PlayerAppearance.bin, by player id.
   const pes::AppearanceTable& appearances() const { return appearances_; }
@@ -68,6 +79,9 @@ class PesLibrary : public RefCounted {
 
  private:
   pes::PesVfs vfs_;
+  std::optional<pes::OldInstall> older_;
+  Ref<PesLibrary> game_;
+  std::vector<pes::SklBone> restPose_;
   std::optional<pesrig::Rig> rig_;
   std::optional<pes::HairNames> hairNames_;
   pes::AppearanceTable appearances_;

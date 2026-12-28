@@ -1,6 +1,7 @@
 #pragma once
 
 #include <godot_cpp/classes/image.hpp>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -16,11 +17,17 @@ struct MarkingFonts {
   pes::NameFontMap nameFont;
 };
 
+// Where a kit's textures are, by the names its settings give them: the install's archives and the path in them.
+struct KitTextures {
+  const pes::PesVfs* vfs = nullptr;
+  std::function<std::string(const std::string&)> path;
+};
+
 // The per-player 1600x256 marking texture (name, back number, chest number)
 // and 128x128 leg-number texture (docs/re/pes-re-markings.md 2-3). Null when
 // the kit has no such strips or the number/name draws nothing.
-Ref<Image> ComposeMarking(const pes::PesVfs& vfs, const pes::KitConfig& kit, const MarkingFonts& fonts, int number,
+Ref<Image> ComposeMarking(const KitTextures& textures, const pes::KitConfig& kit, const MarkingFonts& fonts, int number,
                           const std::string& name, float* nameWidthSum);
-Ref<Image> ComposeLegNumber(const pes::PesVfs& vfs, const pes::KitConfig& kit, int number);
+Ref<Image> ComposeLegNumber(const KitTextures& textures, const pes::KitConfig& kit, int number);
 
 }  // namespace godot

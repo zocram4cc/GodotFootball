@@ -465,6 +465,7 @@ Read first: [how a kit is put together](pes-kit-assembly.md), [faces](pes-re-fac
 Reports:
 
 - [how a kit is put together: shirts, shorts, textures, boots, gloves, skin, the save file](pes-kit-assembly.md)
+- [how PES 2017 puts a man together: its XML files, face folders, the FPC method](pes-old-looks.md)
 - [does PES draw one keeper glove solid?](pes-re-KeeperGlove.md)
 - [the face bones, expressions and edited faces](pes-re-face-rig.md)
 - [how a player's head is made: real face packs and editor faces](pes-re-face.md)

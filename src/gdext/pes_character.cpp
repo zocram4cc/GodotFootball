@@ -25,9 +25,11 @@
 #include "gdext/pes_texture.hpp"
 #include "pes/fmdl.hpp"
 #include "pes/fpk.hpp"
+#include "pes/old_model/old_model.hpp"
 #include "pes/pack_rules.hpp"
 #include "pes/skl.hpp"
 #include "pes/uniform.hpp"
+#include "pes/uniform_old.hpp"
 
 namespace godot {
 namespace {
@@ -44,6 +46,9 @@ constexpr float kAlphaScissorThreshold = 0.5f;
 constexpr const char* UNIFORM_MATERIAL_PREFIX = "uni_";
 constexpr const char* ARM_MATERIAL = "arm_mat";
 constexpr const char* KIT_TEXTURE_DIR = "Asset/model/character/uniform/texture/#windx11/";
+// In an older install (PES 14 to 17): its kit textures, and the eyes and mouth every face shares.
+constexpr const char* OLD_KIT_TEXTURES = "model/character/uniform/texture/";
+constexpr const char* OLD_COMMON_FACE = "model/character/face/common/";
 constexpr const char* FACE_ARM_SKIN = "arm_bsm.ftex";  // a face folder's own arm skin
 constexpr const char* THIGH_MATERIAL = "thigh_mat";
 // The lids' shade on the eyeball: unlit, under the exposure like the lit scene, blended by its alpha (pes-re-shaders.md 3.10). ponytail: PES
@@ -138,6 +143,9 @@ class Build {
   // What a man without a face pack is built from; false where PES's rule names no hair the install ships.
   bool UseEditFace(const pes::HairNames* names);
   Node3D* RunPlayer(int teamId, int kitIndex, bool goalkeeper);
+  // His kit, face, boots and gloves from an older install. `pose`: PES 2021's rest pose; `worn`: whose face folder he wears.
+  void UseOlder(const pes::OldInstall& older, std::span<const pes::SklBone> pose, int worn) { older_ = &older, pose_ = pose, worn_ = worn; }
+  Node3D* RunOlderPlayer(int teamId, int kitIndex, bool goalkeeper);
   Node3D* RunOfficial(const std::string& kitConfig, bool assistant);
   void SetMarkings(int number, std::string name, const MarkingFonts* fonts) {
     number_ = number, name_ = std::move(name), fonts_ = fonts;
@@ -149,6 +157,13 @@ class Build {
   bool AddPack(const std::string& packPath);
   // onHand: a prop with a skeleton of its own; every vertex follows bind 0 of `skin`.
   void AddModel(std::span<const uint8_t> blob, const std::string& entryPath, const Ref<Skin>& skin, bool onHand = false);
+  void AddMeshes(const pes::Fmdl& model, const std::string& entryPath, const Ref<Skin>& skin, bool onHand);
+  // A part of an older install's man; `skinTexture` for skin that names no picture of its own.
+  void AddOlderPart(const pes::OldPart& part, const std::string& skinTexture);
+  pes::PlayerLook Look() const;
+  void ComposeMarkings(const pes::KitConfig& kit, const KitTextures& textures);
+  // Where a texture lies: the older install's archives, else PES 2021's.
+  const pes::PesVfs& Source(const std::string& path) const { return older_ && older_->vfs().Exists(path) ? older_->vfs() : vfs_; }
   std::optional<pes::UniformTable> LoadUniformTable();
   Node3D* Assemble(const pes::KitConfig& kit, const pes::PlayerLook& look);
   bool LoadCommonPackage();
@@ -158,7 +173,8 @@ class Build {
   const CachedTexture* LoadTexture(const pes::FmdlTexture& t);
   const CachedTexture* LoadTexturePath(const std::string& path);
   Ref<Material> MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot, uint8_t alphaFlags);
-  Ref<Material> MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMaterial& fm);
+  // `alphaFlags`: an older install's, whose technique does not say whether the cloth has two sides.
+  Ref<Material> MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMaterial& fm, uint8_t alphaFlags);
   Ref<Material> MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMaterial& fm, const std::string& baseOverride, uint8_t alphaFlags);
   Ref<Texture> LayeredTexture(const std::string& path);
   Ref<Material> MakeCollarShade();
@@ -168,6 +184,9 @@ class Build {
   const pes::PesVfs& vfs_;
   const pesrig::Rig& rig_;
   const pes::AppearanceTable& appearances_;
+  const pes::OldInstall* older_ = nullptr;
+  std::span<const pes::SklBone> pose_;
+  int worn_ = 0;
   int faceId_;
   Mode mode_;
   std::string faceFolder_;
@@ -250,7 +269,7 @@ const CachedTexture* Build::LoadTexturePath(const std::string& path) {
   if (it != textures_.end()) return it->second ? &*it->second : nullptr;
   auto& slot = textures_[path];
   std::string err;
-  const PesPicture picture = LoadPesPicture(vfs_, path, &err);
+  const PesPicture picture = LoadPesPicture(Source(path), path, &err);
   if (picture.gpu.is_null()) {
     UtilityFunctions::push_warning("PES texture unreadable: ", ToGd(path), " (", ToGd(err), ")");
     ++unresolved_;
@@ -266,7 +285,7 @@ const CachedTexture* Build::LoadTexturePath(const std::string& path) {
 bool Build::FacesSampleOpaque(const pes::FmdlMesh& mesh, const CachedTexture& tex) const {
   if (mesh.uv0.size() != mesh.pos.size()) return true;
   std::string err;
-  const Ref<Image> rgba = LoadPesPixels(vfs_, tex.path, &err);
+  const Ref<Image> rgba = LoadPesPixels(Source(tex.path), tex.path, &err);
   if (rgba.is_null()) return true;
   const int w = rgba->get_width(), h = rgba->get_height();
   const PackedByteArray px = rgba->get_data();
@@ -300,7 +319,7 @@ Ref<Material> Build::MakeMaterial(const pes::Fmdl& m, int index, bool kitSlot, u
   // Sleeves are not weave cloth: the sleeve inner is NrmUV, and the referee's sleeve
   // keeps its fmdl values (pes-re-uniform-params.md 4, skip list).
   const bool weaveCloth = !fm.name.starts_with(SLEEVE_INNER_MATERIAL) && !fm.name.starts_with(REFEREE_SLEEVE_MATERIAL);
-  if (mode_ == Mode::Player && fm.name.starts_with(UNIFORM_MATERIAL_PREFIX) && !fm.technique.starts_with(BLIN_TECHNIQUE) && weaveCloth) return MakeUniformMaterial(m, fm);
+  if (mode_ == Mode::Player && fm.name.starts_with(UNIFORM_MATERIAL_PREFIX) && !fm.technique.starts_with(BLIN_TECHNIQUE) && weaveCloth) return MakeUniformMaterial(m, fm, alphaFlags);
   std::string skin;
   if (mode_ == Mode::Player && fm.name.starts_with(ARM_MATERIAL)) skin = armSkinPath_;
   else if (mode_ == Mode::Player && fm.name.starts_with(THIGH_MATERIAL)) skin = thighSkinPath_;
@@ -363,11 +382,11 @@ Ref<Material> Build::MakeCollarShade() {
 // does, cloth shades flat.
 // Any PES texture as its Godot type (2D, cube, array), cached by VFS path.
 Ref<Texture> Build::LayeredTexture(const std::string& path) {
-  if (path.empty() || !vfs_.Exists(path)) return {};
+  if (path.empty() || !Source(path).Exists(path)) return {};
   auto it = layered_.find(path);
   if (it == layered_.end()) {
     std::string err;
-    Ref<Texture> t = LoadPesTexture(vfs_, path, &err);
+    Ref<Texture> t = LoadPesTexture(Source(path), path, &err);
     if (t.is_valid()) t->set_name(ToGd(path));
     it = layered_.emplace(path, t).first;
   }
@@ -542,7 +561,7 @@ void Build::DressEditFace(ShaderMaterial* mat, const pes::FmdlMaterial& fm) {
 // ponytail: Repetition.xy for shirts (live 25/50 from a still-unlocated data
 // table), pants/socks .z and BlendNormalX are the fmdl defaults until the
 // runtime rules are documented.
-Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMaterial& fm) {
+Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMaterial& fm, uint8_t alphaFlags) {
   Ref<Shader> shader = ResourceLoader::get_singleton()->load(UNIFORM_SHADER);  // cached by the loader
   Ref<ShaderMaterial> mat;
   mat.instantiate();
@@ -557,10 +576,12 @@ Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMate
   const bool socks = fm.name == SOCKS_MATERIAL;
   mat->set_shader_parameter("is_socks", socks);
   mat->set_shader_parameter("kit_atlas", gpu(kitAtlasPath_));
-  const std::string srm = kitAtlasPath_.substr(0, kitAtlasPath_.size() - std::strlen(TEXTURE_EXT)) + KIT_SRM_SUFFIX;
-  if (Ref<Texture> t = gpu(srm); t.is_valid()) {
-    mat->set_shader_parameter("kit_srm", t);
-    mat->set_shader_parameter("has_kit_srm", true);
+  if (!older_) {  // the older versions' kits have no _srm
+    const std::string srm = kitAtlasPath_.substr(0, kitAtlasPath_.size() - std::strlen(TEXTURE_EXT)) + KIT_SRM_SUFFIX;
+    if (Ref<Texture> t = gpu(srm); t.is_valid()) {
+      mat->set_shader_parameter("kit_srm", t);
+      mat->set_shader_parameter("has_kit_srm", true);
+    }
   }
   mat->set_shader_parameter("pattern", gpu(std::string(COMMON_TEXTURE_DIR) + "uni_pattern.ftex"));
   const pes::ClothPart part = socks ? pes::ClothPart::Socks
@@ -579,7 +600,7 @@ Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMate
       part, {fmdlBlendNormalX.x, fmdlBlendNormalX.y, fmdlBlendNormalX.z, fmdlBlendNormalX.w});
   mat->set_shader_parameter("blend_normal_x", Vector4(blend.x, blend.y, blend.z, blend.w));
   // Non-NC techniques cull back faces in PES; the _NC ones draw them with specular zeroed.
-  mat->set_shader_parameter("is_nc", fm.technique.ends_with("_NC"));
+  mat->set_shader_parameter("is_nc", fm.technique.ends_with("_NC") || (older_ && (alphaFlags & pes::FmdlMesh::TWO_SIDED)));
   // Normal arrays: the fmdl names one (pants, socks); shirts get shirts_normal
   // from the engine (pes-re-shaders.md 3.1).
   std::string normal;
@@ -587,6 +608,9 @@ Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMate
     if (role.find("NormalMap") != std::string::npos && ti >= 0 && ti < int(m.textures.size()))
       normal = std::string(COMMON_TEXTURE_DIR) + Lower(TextureStem(m.textures[ti].filename)) + TEXTURE_EXT;
   if (normal.empty() && !socks) normal = std::string(COMMON_TEXTURE_DIR) + "shirts_normal.ftex";
+  // ponytail: an older kit's cloth shades flat. PES 2021's wrinkle arrays lie on other UVs, and the shader takes no plain normal
+  // map as the older .mtl names one; a second sampler would draw them.
+  if (older_) normal.clear();
   if (Ref<Texture> t = gpu(normal); t.is_valid()) {
     if (socks) mat->set_shader_parameter("socks_normal", t);
     else mat->set_shader_parameter("wrinkles", t), mat->set_shader_parameter("has_wrinkles", true);
@@ -599,7 +623,7 @@ Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMate
       mat->set_shader_parameter("Number_Tex_LIN", legNumber_);
       mat->set_shader_parameter("has_number", true);
       mat->set_shader_parameter("NumberScaleXParam", v4(pes::LegNumberScale(*kit_)));
-    } else if (!pants && !socks && marking_.is_valid() && fm.name != SLEEVE_MATERIAL) {
+    } else if (!pants && !socks && marking_.is_valid() && fm.name != SLEEVE_MATERIAL && !(older_ && fm.name.starts_with(SLEEVE_MATERIAL))) {
       mat->set_shader_parameter("Marking_Tex_LIN", marking_);
       mat->set_shader_parameter("has_marking", true);
       mat->set_shader_parameter("BNumberScaleXParam", v4(pes::BackNumberScale(*kit_)));
@@ -742,26 +766,31 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
   const std::string part = TextureStem(entryPath);
   if (faceDiff_ && part == COMMON_EYES) pes::FitEyes(*model, *faceDiff_, faceSkeleton_);
   if (faceDiff_ && (part == COMMON_MOUTH || part == OWN_MOUTH)) pes::FitMouth(*model, *faceDiff_);
+  AddMeshes(*model, entryPath, skin, onHand);
+}
+
+void Build::AddMeshes(const pes::Fmdl& model, const std::string& entryPath, const Ref<Skin>& skin, bool onHand) {
+  const std::string part = TextureStem(entryPath);
   std::vector<int> jointOfBone;
-  for (const auto& bone : model->bones) {
+  for (const auto& bone : model.bones) {
     auto id = onHand ? std::optional<int>(0) : pesrig::ResolveBone(rig_, bone.name, &bone.worldPos);
     jointOfBone.push_back(id ? *id : -1);
   }
   std::unordered_map<int, Ref<Material>> materials;
-  for (size_t mi = 0; mi < model->meshes.size(); ++mi) {
-    const auto& mesh = model->meshes[mi];
+  for (size_t mi = 0; mi < model.meshes.size(); ++mi) {
+    const auto& mesh = model.meshes[mi];
     const pes::FmdlMaterial* fm =
-        mesh.materialIndex >= 0 && mesh.materialIndex < int(model->materials.size()) ? &model->materials[mesh.materialIndex] : nullptr;
+        mesh.materialIndex >= 0 && mesh.materialIndex < int(model.materials.size()) ? &model.materials[mesh.materialIndex] : nullptr;
     const pes::FmdlTexture* base = nullptr;
     if (fm)
       for (const auto& [role, ti] : fm->textures)
-        if ((role.find("Base_Tex") != std::string::npos || EndsWith(role, "_SRGB")) && ti >= 0 && ti < int(model->textures.size()))
-          base = &model->textures[ti];
+        if ((role.find("Base_Tex") != std::string::npos || EndsWith(role, "_SRGB")) && ti >= 0 && ti < int(model.textures.size()))
+          base = &model.textures[ti];
     const std::string baseStem = base ? TextureStem(base->filename) : "";
     const std::string label = entryPath + "#" + std::to_string(mi) + " (" + (fm ? fm->name + ", " + fm->technique : "?") + ", " + baseStem + ")";
     std::string reason;
     const bool kitSlot = mode_ == Mode::FaceOnly && pes::IsKitSlotTexture(baseStem);
-    if (fm && fm->technique == COPY_TECHNIQUE && IsHiddenCopy(*model, mi)) reason = "copy behind its part";
+    if (fm && fm->technique == COPY_TECHNIQUE && IsHiddenCopy(model, mi)) reason = "copy behind its part";
     else if (LiesUnderground(mesh)) reason = "put underground to hide it";
     else if (editFace_ && fm && fm->technique == EYE_SHADE_TECHNIQUE && pes::IsPlaceholderTexture(baseStem))
       reason = "lids' shade without PES's picture";  // OPEN: which EyeOcclusion0N the engine binds
@@ -782,7 +811,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     const bool twoSided = mesh.alphaFlags & pes::FmdlMesh::TWO_SIDED;
     auto& mat = materials[(mesh.materialIndex << 8) | mesh.alphaFlags];
     if (mat.is_null()) {
-      mat = MakeMaterial(*model, mesh.materialIndex, kitSlot, mesh.alphaFlags);
+      mat = MakeMaterial(model, mesh.materialIndex, kitSlot, mesh.alphaFlags);
       for (Ref<ShaderMaterial> sm = mat; sm.is_valid(); sm = sm->get_next_pass()) sm->set_shader_parameter("two_sided", twoSided);
     }
     const Array surface = SkinnedSurface(mesh, jointOfBone, &unbound_);
@@ -797,7 +826,7 @@ void Build::AddModel(std::span<const uint8_t> blob, const std::string& entryPath
     if (!mesh.CastsShadow())
       mi3d->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
     skeleton_->add_child(mi3d);
-    const bool still = !onHand && OnStillBones(*model, mesh, rig_, packBones_);
+    const bool still = !onHand && OnStillBones(model, mesh, rig_, packBones_);
     if (!still) mi3d->set_skin(skin);
     if (!still) shadowBody_.Add(surface, skin);  // meshes that cast no shadow in the sun as well: PES draws them into this one
     mi3d->set_skeleton_path(still ? NodePath() : NodePath(".."));
@@ -822,6 +851,23 @@ Node3D* Build::RunFace() {
   return Finish();
 }
 
+// The look the game shows: the EDIT save, else PlayerAppearance.bin. 4cc
+// players' ids equal their face ids (pes-kit-assembly.md 7.1).
+pes::PlayerLook Build::Look() const {
+  auto appearance = appearances_.find(uint32_t(faceId_));
+  pes::PlayerLook look = appearance != appearances_.end() ? pes::DecodeLook(appearance->second) : pes::PlayerLook{};
+  look.captain = captain_;
+  return look;
+}
+
+void Build::ComposeMarkings(const pes::KitConfig& kit, const KitTextures& textures) {
+  if (!fonts_ && number_ <= 0) return;
+  static const MarkingFonts NO_FONTS;
+  if (Ref<Image> m = ComposeMarking(textures, kit, fonts_ ? *fonts_ : NO_FONTS, number_, fonts_ ? name_ : "", &nameWidthSum_); m.is_valid())
+    marking_ = ImageTexture::create_from_image(m);
+  if (Ref<Image> l = ComposeLegNumber(textures, kit, number_); l.is_valid()) legNumber_ = ImageTexture::create_from_image(l);
+}
+
 // The kit config comes from UniformParameter.bin, the parts from the PES
 // selection rules, the head from the face pack. When the winning table has no
 // record for the team, PES's own loader keeps looking: the loose file of the
@@ -841,18 +887,8 @@ Node3D* Build::RunPlayer(int teamId, int kitIndex, bool goalkeeper) {
   if (!resolved->fromUniformTable)
     UtilityFunctions::print("  kit ", ToGd(resolved->source), ": not in UniformParameter.bin, loaded from the VFS");
   const pes::KitConfig* kit = &resolved->kit;
-  if (fonts_ || number_ > 0) {
-    static const MarkingFonts NO_FONTS;
-    if (Ref<Image> m = ComposeMarking(vfs_, *kit, fonts_ ? *fonts_ : NO_FONTS, number_, fonts_ ? name_ : "", &nameWidthSum_); m.is_valid())
-      marking_ = ImageTexture::create_from_image(m);
-    if (Ref<Image> l = ComposeLegNumber(vfs_, *kit, number_); l.is_valid()) legNumber_ = ImageTexture::create_from_image(l);
-  }
-  // The look the game shows: the EDIT save, else PlayerAppearance.bin. 4cc
-  // players' ids equal their face ids (pes-kit-assembly.md 7.1).
-  auto appearance = appearances_.find(uint32_t(faceId_));
-  pes::PlayerLook look = appearance != appearances_.end() ? pes::DecodeLook(appearance->second) : pes::PlayerLook{};
-  look.captain = captain_;
-  return Assemble(*kit, look);
+  ComposeMarkings(*kit, {&vfs_, [](const std::string& name) { return KIT_TEXTURE_DIR + name + TEXTURE_EXT; }});
+  return Assemble(*kit, Look());
 }
 
 std::optional<pes::UniformTable> Build::LoadUniformTable() {
@@ -901,6 +937,85 @@ bool Build::LoadCommonPackage() {
     if (EndsWith("/" + e.path, FACE_SKELETON))
       if (auto skeleton = pes::ParseSkl(std::span(*common_).subspan(e.offset, e.size), &err)) faceSkeleton_ = std::move(*skeleton);
   return true;
+}
+
+void Build::AddOlderPart(const pes::OldPart& part, const std::string& skinTexture) {
+  const std::string model = older_->Find(part.model, kit_->kitFile), mtl = older_->Find(part.material, kit_->kitFile);
+  if (model.empty() || mtl.empty()) {
+    // PES leaves the slot empty when a part file is missing.
+    UtilityFunctions::print("  empty slot, no file: ", ToGd(part.model));
+    return;
+  }
+  std::string err;
+  const auto modelBytes = older_->Read(model, &err), mtlBytes = older_->Read(mtl, &err);
+  auto parsed = modelBytes && mtlBytes ? pes::ParseOldModel(*modelBytes, *mtlBytes, pose_, &err) : std::nullopt;
+  if (!parsed) {
+    UtilityFunctions::push_warning("older model unreadable: ", ToGd(model), " (", ToGd(err), ")");
+    return;
+  }
+  // A .mtl's "./" is its own folder. Its textures are looked up here; the material code finds them by the name it has.
+  const std::string folder = part.material.substr(0, part.material.rfind('/') + 1);
+  for (pes::FmdlTexture& t : parsed->textures) {
+    if (!t.directory.starts_with("model/")) t.directory = folder + (t.directory.starts_with("./") ? t.directory.substr(2) : t.directory);
+    const std::string written = t.directory + t.filename;
+    const auto [at, added] = resolved_.emplace(Lower(written), older_->Find(written, kit_->kitFile));
+    if (added && at->second.empty()) {
+      UtilityFunctions::push_warning("PES texture not found: ", ToGd(written));
+      ++unresolved_;
+    }
+  }
+  // Skin with no picture of its own takes the man's colour.
+  if (!skinTexture.empty()) {
+    const size_t slash = skinTexture.rfind('/') + 1;
+    for (pes::FmdlMaterial& m : parsed->materials) {
+      if (std::any_of(m.textures.begin(), m.textures.end(), [](const auto& t) { return t.first == BASE_ROLE; })) continue;
+      m.textures.emplace_back(BASE_ROLE, int(parsed->textures.size()));
+      parsed->textures.push_back({skinTexture.substr(0, slash), skinTexture.substr(slash)});
+      resolved_[Lower(skinTexture)] = older_->Find(skinTexture);
+    }
+  }
+  // The eyes and mouth every face shares are moved to where this face has them.
+  if (faceDiff_ && part.model.starts_with(OLD_COMMON_FACE)) {
+    if (part.type == "eye") pes::FitEyes(*parsed, *faceDiff_, faceSkeleton_);
+    if (part.type == "mouth") pes::FitMouth(*parsed, *faceDiff_);
+  }
+  packBones_.clear();
+  AddMeshes(*parsed, model, skin_, false);
+}
+
+Node3D* Build::RunOlderPlayer(int teamId, int kitIndex, bool goalkeeper) {
+  std::string err;
+  kit_ = older_->Kit(teamId, kitIndex, goalkeeper, &err);
+  if (!kit_) {
+    UtilityFunctions::push_error("older PES kit settings missing: ", ToGd(pes::RealUniName(teamId, kitIndex, goalkeeper)), " (",
+                                 ToGd(err), ")");
+    return nullptr;
+  }
+  const pes::KitConfig& kit = *kit_;
+  const auto texture = [this](const std::string& name) { return older_->Find(OLD_KIT_TEXTURES + name + ".dds", kit_->kitFile); };
+  ComposeMarkings(kit, {&older_->vfs(), texture});
+  const pes::PlayerLook look = Look();
+  const pes::OldDressing man = older_->Dress(kit, look, worn_);
+  kitPattern_ = kit.shirtPattern;
+  kitAtlasPath_ = texture(kit.kitFile);
+  if (!LoadCommonPackage()) return nullptr;  // the face skeleton, and the parts of a made face
+  Begin();
+  faceDiff_ = pes::ParseFaceDiff(man.faceDiff);
+  // DESIGNED: a man with no face folder gets PES 2021's face editor's head from his record; the older version's own made head is OPEN.
+  if (editFace_) {
+    AddCommonModel(EDIT_HEAD, skin_);
+    AddCommonModel(EDIT_NECK, skin_);
+    AddPack(std::string(EDIT_HAIR_DIR) + "model/" + editFace_->hair + "/#Win/face.fpk");
+    AddCommonModel(std::string("/common/") + COMMON_EYES + ".fmdl", skin_);
+    AddCommonModel(std::string("/common/") + COMMON_MOUTH + ".fmdl", skin_);
+  }
+  for (const pes::OldPart& part : man.parts) {
+    const bool head = part.type == "neck" || part.type == "head", face = head || part.type == "eye" || part.type == "mouth";
+    if (editFace_ && face) continue;
+    const bool body = part.type == "arm" || part.type.starts_with("thigh");
+    AddOlderPart(part, body ? man.bodySkin : head ? man.headSkin : std::string());
+  }
+  return Finish();
 }
 
 void Build::AddCommonModel(const std::string& suffix, const Ref<Skin>& skin, bool onHand) {
@@ -1001,17 +1116,22 @@ Node3D* PesCharacterBuilder::build_face_model(const Ref<PesLibrary>& library, in
 
 Node3D* PesCharacterBuilder::build_player(const Ref<PesLibrary>& library, int team_id, int kit_index, int face_id,
                                           int number, const String& name, bool goalkeeper, int face_of, bool captain) {
-  if (library.is_null() || !library->rig()) {
+  if (library.is_null() || !library->game().rig()) {
     UtilityFunctions::push_error("PesCharacterBuilder: library is not open");
     return nullptr;
   }
-  Build build(library->vfs(), *library->rig(), library->appearances(), face_id, Mode::Player,
-              pes::PlayerFaceFolder(pes::WornId(library->appearances(), face_of < 0 ? face_id : face_of)));
-  build.SetMarkings(number, FromGd(name), library->marking_fonts());
+  const PesLibrary& game = library->game();
+  const int worn = pes::WornId(library->appearances(), face_of < 0 ? face_id : face_of);
+  Build build(game.vfs(), *game.rig(), library->appearances(), face_id, Mode::Player, pes::PlayerFaceFolder(worn));
+  build.SetMarkings(number, FromGd(name), game.marking_fonts());
   build.SetCaptain(captain);
   // PES builds a head from the record for a man whose face pack is not there (pes-re-face.md 2.1).
-  const int worn = pes::WornId(library->appearances(), face_of < 0 ? face_id : face_of);
-  if (face_of < 0 && !library->vfs().Exists(pes::FacePackPath(pes::PlayerFaceFolder(worn)))) build.UseEditFace(library->hair_names());
+  if (const pes::OldInstall* older = library->older()) {
+    build.UseOlder(*older, library->rest_pose(), worn);
+    if (face_of < 0 && older->Find("model/character/face/real/" + std::to_string(worn) + "/face.xml").empty()) build.UseEditFace(game.hair_names());
+    return build.RunOlderPlayer(team_id, kit_index, goalkeeper);
+  }
+  if (face_of < 0 && !game.vfs().Exists(pes::FacePackPath(pes::PlayerFaceFolder(worn)))) build.UseEditFace(game.hair_names());
   return build.RunPlayer(team_id, kit_index, goalkeeper);
 }
 

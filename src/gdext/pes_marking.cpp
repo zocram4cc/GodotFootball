@@ -19,7 +19,6 @@ constexpr Region LEG_REGION = {0.0f, 0.0f, 1.0f, 1.0f, 26.0f};
 constexpr float NAME_REGION_W = 0.64f;     // name area: u in [0, 0.64)
 constexpr float NAME_SPACE_W = 512.0f, NAME_SPACE_H = 128.0f;
 constexpr float SPACING_STEPS = 14.0f;     // BackNumberSpacing/14 (FUN_141e58c80)
-constexpr const char* KIT_TEXTURE_DIR = "Asset/model/character/uniform/texture/#windx11/";
 constexpr const char* NAME_EX_SUFFIX = "_ex";
 
 // A decoded RGBA8 source with bilinear sampling in UV.
@@ -39,11 +38,11 @@ struct Rgba {
   }
 };
 
-Rgba Decode(const pes::PesVfs& vfs, const std::string& file) {
+Rgba Decode(const KitTextures& textures, const std::string& file) {
   Rgba out;
   if (file.empty()) return out;
   std::string err;
-  Ref<Image> img = LoadPesImage(vfs, std::string(KIT_TEXTURE_DIR) + file + ".ftex", &err);
+  Ref<Image> img = LoadPesImage(*textures.vfs, textures.path(file), &err);
   if (img.is_null()) return out;
   img->decompress();
   img->clear_mipmaps();
@@ -120,16 +119,16 @@ Ref<Image> Finish(PackedByteArray px, int w, int h) {
 
 }  // namespace
 
-Ref<Image> ComposeMarking(const pes::PesVfs& vfs, const pes::KitConfig& kit, const MarkingFonts& fonts, int number,
+Ref<Image> ComposeMarking(const KitTextures& textures, const pes::KitConfig& kit, const MarkingFonts& fonts, int number,
                           const std::string& name, float* nameWidthSum) {
   PackedByteArray px = Canvas(MARKING_W, MARKING_H);
-  bool drew = DrawNumber(px, MARKING_W, MARKING_H, Decode(vfs, kit.backNumbersFile), BACK_REGION, number, kit, false);
-  drew |= DrawNumber(px, MARKING_W, MARKING_H, Decode(vfs, kit.chestNumbersFile), CHEST_REGION, number, kit, false);
+  bool drew = DrawNumber(px, MARKING_W, MARKING_H, Decode(textures, kit.backNumbersFile), BACK_REGION, number, kit, false);
+  drew |= DrawNumber(px, MARKING_W, MARKING_H, Decode(textures, kit.chestNumbersFile), CHEST_REGION, number, kit, false);
 
   // Name (FUN_1419e1df0): page 0 = _name, page 1 = _name_ex (v over 512 px).
   *nameWidthSum = 0;
-  const Rgba page0 = Decode(vfs, kit.nameFontFile);
-  const Rgba page1 = kit.nameFontFile.empty() ? Rgba{} : Decode(vfs, kit.nameFontFile + NAME_EX_SUFFIX);
+  const Rgba page0 = Decode(textures, kit.nameFontFile);
+  const Rgba page1 = kit.nameFontFile.empty() ? Rgba{} : Decode(textures, kit.nameFontFile + NAME_EX_SUFFIX);
   if (page0.ok() && !name.empty()) {
     // A _name_ex page draws the code points raw; without one every code folds
     // through info_name_font.bin (FUN_1419e4760).
@@ -156,9 +155,9 @@ Ref<Image> ComposeMarking(const pes::PesVfs& vfs, const pes::KitConfig& kit, con
   return drew ? Finish(px, MARKING_W, MARKING_H) : Ref<Image>();
 }
 
-Ref<Image> ComposeLegNumber(const pes::PesVfs& vfs, const pes::KitConfig& kit, int number) {
+Ref<Image> ComposeLegNumber(const KitTextures& textures, const pes::KitConfig& kit, int number) {
   PackedByteArray px = Canvas(LEG_SIZE, LEG_SIZE);
-  if (!DrawNumber(px, LEG_SIZE, LEG_SIZE, Decode(vfs, kit.legNumbersFile), LEG_REGION, number, kit, true)) return {};
+  if (!DrawNumber(px, LEG_SIZE, LEG_SIZE, Decode(textures, kit.legNumbersFile), LEG_REGION, number, kit, true)) return {};
   return Finish(px, LEG_SIZE, LEG_SIZE);
 }
 
