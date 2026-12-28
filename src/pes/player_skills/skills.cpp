@@ -7,39 +7,15 @@
 #include <utility>
 
 #include "give.hpp"
+#include "names.hpp"
 
 namespace pes::player_skills {
 namespace {
 
 SkillList g_given;
 
-struct Card {
-  std::string_view name;
-  Skill skill;
-};
-constexpr Card kCards[] = {{"All Out", Skill::kAllOut},
-                           {"Sweeper Keeper", Skill::kSweeperKeeper},
-                           {"Feint Artist", Skill::kFeintArtist},
-                           {"Lurker", Skill::kLurker},
-                           {"Storming Full Back", Skill::kStormingFullBack},
-                           {"Thunder Free Kick", Skill::kThunderFreeKick},
-                           {"Joga Bonito", Skill::kJogaBonito},
-                           {"Step Master", Skill::kStepMaster},
-                           {"Cut-in Touch", Skill::kCutInTouch},
-                           {"Curl Master", Skill::kCurlMaster},
-                           {"Show Fall", Skill::kShowFall},
-                           {"Sole Trap", Skill::kSoleTrap},
-                           {"Roulette Touch", Skill::kRouletteTouch},
-                           {"Chapeau Touch", Skill::kChapeauTouch},
-                           {"Sombrero Touch", Skill::kSombreroTouch},
-                           {"Turning Lean", Skill::kTurningLean},
-                           {"Raw Strike", Skill::kRawStrike},
-                           {"Box Crosser", Skill::kBoxCrosser},
-                           {"Eighth Move", Skill::kEighthMove},
-                           {"Switch Turn", Skill::kSwitchTurn},
-                           {"Nedved Drive", Skill::kNedvedDrive},
-                           {"Outside Touch", Skill::kOutsideTouch},
-                           {"Robben Drive", Skill::kRobbenDrive}};
+static_assert(std::size(kNames) == int(Skill::kRobbenDrive) - kFirstOfOurs + 1);
+static_assert(std::ranges::is_sorted(kCelebrated));
 
 std::string_view Trimmed(std::string_view text) {
   constexpr std::string_view kSpace = " \t\r";
@@ -59,16 +35,12 @@ bool IsSameName(std::string_view a, std::string_view b) {
   return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](unsigned char x, unsigned char y) { return std::tolower(x) == std::tolower(y); });
 }
 
-const Card* CardNamed(std::string_view name) {
-  const auto* card = std::find_if(std::begin(kCards), std::end(kCards), [&](const Card& c) { return IsSameName(c.name, name); });
-  return card == std::end(kCards) ? nullptr : card;
+std::optional<Skill> SkillNamed(std::string_view name) {
+  for (size_t i = 0; i < std::size(kNames); ++i)
+    if (IsSameName(kNames[i], name)) return Skill(kFirstOfOurs + int(i));
+  return std::nullopt;
 }
 
-// The men PES has a goal celebration scene for (the table it reads at 0x140478190), by number.
-constexpr uint32_t kCelebrated[] = {815,    857,    866,    970,    1631,   2089,   2380,   2453,   2586,   2826,   3497,   4251,
-                                    7511,   8639,   36714,  42641,  113370, 115976, 117559, 118718, 121864, 123447, 125740, 130523,
-                                    133704, 134567, 134583, 134622, 134632, 134666, 134671, 134684, 136057, 136067, 136074};
-static_assert(std::ranges::is_sorted(kCelebrated));
 constexpr std::string_view kStar = "Star", kCelebrationOf = "Celebration of ";
 
 std::optional<uint32_t> NumberIn(std::string_view text) {
@@ -85,6 +57,12 @@ constexpr uint32_t Plain(uint32_t player_number) { return player_number & 0x800B
 }  // namespace
 
 void HandOut(SkillList list) { g_given = std::move(list); }
+
+void Give(uint32_t player_number, uint64_t skills, uint32_t celebrated, bool star) {
+  if (skills) g_given.of_player[player_number] |= skills;
+  if (celebrated) g_given.celebration_of[player_number] = celebrated;
+  if (star) g_given.stars.insert(player_number);
+}
 
 uint64_t SkillsOf(uint32_t player_number) {
   if (g_given.of_player.empty()) return 0;
@@ -120,8 +98,8 @@ SkillList ReadSkillList(std::string_view text) {
     }
     while (!line.empty()) {
       const std::string_view name = Trimmed(TakeUntil(line, ','));
-      if (const Card* card = CardNamed(name)) {
-        list.of_player[*number] |= BitOf(card->skill);
+      if (const std::optional<Skill> skill = SkillNamed(name)) {
+        list.of_player[*number] |= BitOf(*skill);
       } else if (IsSameName(name, kStar)) {
         list.stars.insert(*number);
       } else if (IsSameName(name.substr(0, kCelebrationOf.size()), kCelebrationOf)) {

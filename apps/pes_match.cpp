@@ -40,6 +40,7 @@
 #include "pes/cutscenes/chosen.hpp"
 #include "pes/match_frame.hpp"
 #include "pes/player_skills/give.hpp"
+#include "pes/player_skills/names.hpp"
 #include "pes_match_addresses.hpp"
 #include "pes_match_answers.hpp"
 #include "pes_match_boot.hpp"
@@ -221,6 +222,16 @@ pes::player_skills::SkillList ReadSkills(const char* path) {
   return list;
 }
 
+// What a team file gives a man that PES's record cannot hold: our skills, Star and a player's own goal celebration.
+void GiveOurs(const pes::saves::Player& player) {
+  uint32_t celebrated = 0;
+  for (const uint8_t c : player.celebrations)
+    if (!celebrated && c > pes::player_skills::kPesCelebrations &&
+        c <= pes::player_skills::kPesCelebrations + std::size(pes::player_skills::kCelebrated))
+      celebrated = pes::player_skills::kCelebrated[c - pes::player_skills::kPesCelebrations - 1];
+  pes::player_skills::Give(player.id, player.skills & ~pes::player_skills::kPesSkills, celebrated, player.star);
+}
+
 // --home-file, --away-file: the files' teams into the install's records, which keep them for every match of this run.
 void PutTeamFiles(const Options& options) {
   for (int side = 0; side < 2; ++side) {
@@ -230,7 +241,9 @@ void PutTeamFiles(const Options& options) {
     if (!file) Die("cannot read a team file");
     const std::string text(std::istreambuf_iterator<char>(file), {});
     std::string error;
-    const std::optional<pes::saves::Team> team = pes::saves::ReadTeamFile(text, &error);
+    std::vector<std::string> warnings;
+    const std::optional<pes::saves::Team> team = pes::saves::ReadTeamFile(text, &error, &warnings);
+    for (const std::string& warning : warnings) std::fprintf(stderr, "pes_match: %s: %s\n", path, warning.c_str());
     const uint32_t asked = side ? options.away : options.home;
     if (team && asked && team->number != asked)
       std::fprintf(stderr, "pes_match: %s holds team %u, and team %u was asked for\n", path, team->number, asked);
@@ -238,6 +251,7 @@ void PutTeamFiles(const Options& options) {
       std::fprintf(stderr, "pes_match: %s: %s\n", path, error.c_str());
       Die("cannot take a team file");
     }
+    for (const pes::saves::Player& player : team->players) GiveOurs(player);
   }
 }
 
