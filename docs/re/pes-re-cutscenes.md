@@ -470,10 +470,20 @@ records (7):
    - Unless the period is 9 or certain team checks fail, the per-side celebration mode `goal-ctx[0x54 + side*4]` decides:
      - 0: the scorer's edit setting 1 → `goalEditScene[b−1]`;
      - 1: setting 2;
-     - 2: `FUN_14047a2c0(...,2,1)`;
+     - 2: `FUN_14047a2c0(...,2,1)`, INF the signature celebration: the draw below returns the same 2 for it;
      - 3/4/5: random generic;
      - 7: `FUN_1404ba3d0`;
      - 8: special path. It has golazo variants `GOAL_S_GOLAZO_2019/2020` (0x3013b/c), chosen by `rand(100) > 49` or alternation. It retries `FUN_140471280` / `FUN_14047a2c0`, and with `rand(10000)/100 > 29` it may fall to random generic.
+   - **Mode 8's draw, `FUN_140471280`** (read, not counted in matches). It returns 0 for edit setting 1, 1 for setting 2, 2 for the signature celebration and 4 for
+     none of them, which leads to random generic. With goal-ctx[0] above 2 it is always 4. Otherwise it draws twice from 0 to 99:
+     - first draw: below 20 gives 4 (20 of 100);
+     - second draw: below 30 gives the signature celebration, if he has one: 24 of 100 goals together;
+     - the rest goes to the edit settings; with both set, below 50 is setting 1, from 50 on setting 2. With neither it is 4.
+     - When the previous celebration of the match was one of his, the first draw gives 4 from 80 on, and what remains of the second goes to another of his. After his
+       only edit setting that is the signature celebration, 80 of 100 in all; after the signature celebration it is an edit setting, or 4 without one.
+     - The caller draws again when the scene equals the previous one.
+     The golazo scenes and two further branches (`0x140471590`, `0x1404B59E0`) come before this draw and lower all these numbers.
+   - The modes come from the man's record, `+0x48` (`0x1414C1300`), copied by `0x1404B8C70`. Which button sets which mode is not read.
    - **Random generic** is `FUN_140477400`:
      - start from the pool of all goal scenes with flag bit 6;
      - filter by bit 11, 12 or 13 according to goal-ctx[0] ∈ {0, 1, 2} (INF med: the goal "level");

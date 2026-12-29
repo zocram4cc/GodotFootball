@@ -289,8 +289,9 @@ A player has up to two. Write them at the end of his `skills` line:
 ```
 
 `1` to `162` are the celebrations PES's editor offers, `-` is none. From `163` on come the 35 celebrations PES keeps for
-single players; with these numbers any player can have them. If a player is given two from 163 on, only the first counts. PES does not
-show a player's celebration after every goal.
+single players; with these numbers any player can have them. If a player is given two from 163 on, only the first counts.
+
+PES does not show a player's celebration after every goal. When the computer plays, one from 163 on usually comes after one goal in four, or fewer.
 
 The middle column is the player's number in PES's database. PES has some players more than once, for different times of their career,
 so a name can stand here twice. The celebration is then the same one, except for Beckham's three and Maradona's two: 23 different ones in all.
