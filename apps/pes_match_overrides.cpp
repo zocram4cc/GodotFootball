@@ -1,6 +1,7 @@
 // Functions of PES's that this program answers itself, because what they ask (the renderer, the sound middleware, the clock, the
 // stadium packs) is not here or is done another way.
 #include <algorithm>
+#include <utility>
 #include <cstring>
 #include <iterator>
 
@@ -68,13 +69,21 @@ void pes_fn_141B34A30(PesState& s) { s.gpr[RAX] = uint64_t(g_frame_number) * kCl
 // The match's random numbers start from the clock's milliseconds in these calls, so in PES no two matches are the same: the match's own (0x140441FC0,
 // 0x1404357E0, 0x140504100, 0x14051E400), every player's (0x1406EB670; his kicks scatter by it) and the program's (0x1415870F0). Here the seed is added
 // to the time of the match's frames: the computer's clock, one value a run, or the one asked for. So a second match of a run is another one too.
+// A later match of a run is to be the match it would be if played first, so these calls read the clock as if it were: PES keeps packages loaded from
+// one match to the next, so a later match gets here sooner or later than the first did (11 frames sooner, measured).
 constexpr uint64_t kSeedReturns[] = {0x14043581A, 0x1404422A7, 0x140504311, 0x14051E501, 0x1406EBAC9, 0x14158713C};
 void pes_generated_141B34AD0(PesState& s);
 void pes_fn_141B34AD0(PesState& s) {
-  const bool seeds = std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) != std::end(kSeedReturns);
+  if (std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) == std::end(kSeedReturns)) return pes_generated_141B34AD0(s);
+  static int first = 0, ahead = 0;  // the frame of the first match's first such call, and how many frames later than that this match's came
+  if (std::exchange(g_match_is_new, false)) {
+    if (!first) first = g_frame_number;
+    ahead = g_frame_number - first;
+  }
+  g_frame_number -= ahead;
   pes_generated_141B34AD0(s);
-  constexpr uint64_t kMsPerS = 1000;
-  if (seeds) s.gpr[RAX] += g_seed - uint64_t(g_match_after) * kMsPerS / kClockFramesPerS;
+  g_frame_number += ahead;
+  s.gpr[RAX] += g_seed;
 }
 // The layer's service stands for 0x141AEB7C0, which makes the animation's own system, and with it fox::ph::Daemon, the physics' one, where there is none
 // (0x141AEACBE). The service leaves that out: a match that was taken down whole took it along, and the next one's nets and flags ask for it.
