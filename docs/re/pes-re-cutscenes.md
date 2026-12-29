@@ -844,7 +844,9 @@ Image: `pes_full.bin` (the layer's). Tags as above. Decompiles of the four funct
 
 `ctx = *0x1437F5D50` (`0x141F500D0`). `ctx+0x5174 = 0x141E554B0(ctx+0x5170)`, the family a competition number belongs to (1, 9..0xE → 8; 2, 0x10..0x15 → 0xF; 3, 0x18..0x1A → 0x17; …).
 
-**The competition number in the translated match (OBS).** The store of `ctx+0x5170` sits in code the unpacked image holds only as a stub, `0x14252E6F0`: `mov ecx, 0x22; mov [rdi+0x5170], ecx`. So every match of ours reads competition `0x22` (AFC Champions League), whatever the match's setup says, and "Normal" walks in with `0x10031 ENT_ACL_CMN_CHOREO` (seen in every run). Nothing else in the image writes `+0x5170` besides the context's reset. Open: whether PES itself would read another number for an exhibition.
+**The competition number in the translated match (OBS, mended 29-12-26).** `ctx+0x5170` is written by `0x14252E6F0`, of which the unpacked image holds only a stub: `mov ecx, 0x22; mov [rdi+0x5170], ecx`. Every match read `0x22` (AFC Champions League), so every walk-in had that cup's arch, centre-circle mat and flags. The adapter (`src/pes/cutscenes/pes_adapter.cpp`) now gives the number with PES's own setter `0x141F51180` (a jump to `0x15B597D40`: competition record by id, its type, a switch) from the id PES's start left at `ctx+0x516E` (17 here), which is `0x29`, a league without scenes of its own. INF: what the lost `0x14252E6F0` does with its argument (the match setup's `+0x498`, 0 here); `0x29` and `0` open the same cut files for 711 against 701 at stadium 29.
+
+**The teams' crests in scenes (OBS).** `0x1419B1030` gives a scene's model with meshes of material `symbol_home...` / `symbol_away...` (`0x142A8E378`, `0x142A8E388`) the two teams' emblem textures (base colour). The arches (`tunnelarch_*`) and the home and away mats (`banner_*_home/away`) have them, with stand-in pictures bound ("DUMMY EMBLEM", or what an install's pack put there). `godot/match/pes_scene_objects.gd` hangs `symbol/flag/e_NNNNNN_r_ll.png` there; INF: which size of the emblem PES binds.
 
 ### 9.2 Competition numbers (`ctx+0x5170`) with their cuts
 
