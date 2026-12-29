@@ -21,6 +21,8 @@ constexpr uint32_t kShowHighlights = 0x1050037;
 constexpr uint8_t kReplay = 0x11, kHighlightsKind = 2, kNextClip = 1, kEndReplay = 6;
 constexpr uint64_t kOwnerReplayKind = 0x2D, kOwnerReplayEnds = 0x2C;
 
+bool g_skip_pressed = false;  // the skip button is down for the scene of the match that plays, until the driver below has read it
+
 }  // namespace
 
 bool InBreak() {
@@ -84,12 +86,14 @@ void StopMovies() {
 
 namespace {
 
-// Every film PES plays in a match, the walk-in, a goal's, a card's, a substitution's, a break's, the end's and a replay's, is a fox FixDemo
-// player, and each looks for its button itself while it plays (step 6), in vtable slot 13 (0x141F57440): no for a player that does not listen
-// (+0x4E), no unless slot 20 (0x141F59DC0) says this film may be skipped now, no for a goal's scene whose holder says so (+0x1B0, its
-// object's +0x88), and then the pads' button 8. There are no pads here, so the order goes through the same conditions and does what the
-// button's press does (slot 9, 0x141F18CC0: the bytes +0x54 and +0x56). The player ends its film at that step if it may (+0x4B) and all is
-// loaded. docs/re/pes-re-skip.md.
+// Three kinds of scene, each with a skip button of its own (docs/re/pes-re-skip.md). There are no pads here: the order "skip" is the press.
+// 1. The walk-in's and the end's film, fox FixDemo players of the owner's, look for it themselves while they play (step 6), in vtable slot 13
+//    (0x141F57440): no for a player that does not listen (+0x4E), no unless slot 20 (0x141F59DC0) says this film may be skipped now, no for a
+//    goal's scene whose holder says so (+0x1B0, its object's +0x88), and then the pads' button 8. The order goes through the same conditions
+//    and does what the press does (slot 9, 0x141F18CC0: the bytes +0x54 and +0x56).
+// 2. The director's films (goals, cards, substitutions, breaks) do not listen. His driver asks the pads' orders: __wrap_match_driver.
+// 3. A replay keeps the mark that it is to end (+0x11): 0x1420B4180 answers by it whether the button was pressed, and 0x1420B4460 looks at it
+//    before every clip. Whether this replay may be ended now, 0x1420B4180 asks first.
 bool HeldBack(uint64_t player) {
   constexpr uint64_t kHolder = 0x1B0, kObjectOfHolder = 0x14041B640, kHolderAllows = 0x88, kFilms = 0x08, kFilmsEnd = 0x10;
   constexpr uint32_t kFirstGoalScene = 0x30001, kGoalScenes = 0x1B5;
@@ -122,11 +126,33 @@ bool SkipScene(bool walk_in_only) {
   if (walk_in && At<uint8_t>(owner + kOwnerStep) < kWalkInRuns) return false;
   if (walk_in) return PressSkip(At<uint64_t>(owner + kOwnerEntrance));  // the button waits for the walk-in's film
   if (walk_in_only) return true;
-  const uint64_t director = At<uint64_t>(kDirector), replay = At<uint64_t>(owner + kOwnerReplay);
-  for (const uint64_t player : {director ? At<uint64_t>(director + kDirectorScene) : 0, replay ? At<uint64_t>(replay + kReplayScene) : 0,
-                                At<uint64_t>(owner + kOwnerEntrance), At<uint64_t>(owner + kOwnerEnding)})
-    PressSkip(player);
+  constexpr uint64_t kReplayToEnd = 0x11;
+  const uint64_t replay = At<uint64_t>(owner + kOwnerReplay);
+  const bool highlights = At<uint8_t>(owner + kOwnerReplayKind) == kHighlightsKind;  // they have orders of their own
+  if (At<uint8_t>(owner + kOwnerState) != kReplay) g_skip_pressed = true;
+  else if (replay && !highlights) Store(replay + kReplayToEnd, uint8_t{1});
+  for (const uint64_t player : {At<uint64_t>(owner + kOwnerEntrance), At<uint64_t>(owner + kOwnerEnding)}) PressSkip(player);
   return true;
+}
+
+// 0x140445E90(director, ...) drives what stands between two spells of play, once a frame. It asks the order at +0x30 of every pad
+// (registry::CommandInfo), whether that pad may skip now (0x14047D660), and hands the answer down to the phase that plays (0x14047C2D0), which
+// ends the film, or drops it while it still loads. PES looks only whether an order stands there, not which. Without a scene there is nothing to
+// skip, and the press is dropped.
+extern "C++" {
+void __real_match_driver(PesState& s) __asm__("__real__Z16pes_fn_140445E90R8PesState");
+void __wrap_match_driver(PesState& s) __asm__("__wrap__Z16pes_fn_140445E90R8PesState");
+}
+void __wrap_match_driver(PesState& s) {
+  constexpr uint64_t kContext = 0x17860, kContextCommands = 0x68, kSkipOrder = 0x30;  // the first pad's record
+  constexpr uint8_t kAnyOrder = 1;
+  const uint64_t director = s.gpr[RCX];
+  if (!std::exchange(g_skip_pressed, false) || !At<uint64_t>(director + kDirectorScene)) return __real_match_driver(s);
+  const uint64_t order = At<uint64_t>(At<uint64_t>(At<uint64_t>(director + kContext)) + kContextCommands) + kSkipOrder;
+  const uint8_t before = At<uint8_t>(order);
+  Store(order, kAnyOrder);
+  __real_match_driver(s);
+  Store(order, before);
 }
 
 // The same menu when the match and its replays are over. No period comes then: "continue" would show the end's scenes over and over; the match waits to be left.
