@@ -10,7 +10,7 @@ The first of these that applies:
 
 1. the file given with `--system FILE`;
 2. `system.conf` in the folder given with `--edit FOLDER`;
-3. `system.conf` in the game's user folder: on Linux `~/.local/share/godot/app_userdata/GodotFootball`, on Windows
+3. `system.conf` in the game's user folder: on Linux `$HOME/.local/share/godot/app_userdata/GodotFootball`, on Windows
    `%APPDATA%\Godot\app_userdata\GodotFootball`.
 
 A setting given on the command line takes priority over the file. What neither says is left to PES.
