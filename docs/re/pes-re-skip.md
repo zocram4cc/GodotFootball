@@ -3,7 +3,7 @@
 PES has no pause over a film. Pressing its button during one ends the film, where PES allows it. The order `skip` does the same
 (`apps/pes_match_flow.cpp`, `SkipScene`).
 
-Everything here was read from the image. None of it has been run yet.
+The reading is from the image. Headless matches show that so far only the walk-in ends on the order: see "What the runs showed".
 
 ## How PES reads the button
 
@@ -48,8 +48,40 @@ for the films that poll at that frame and is then dropped, as a button's press i
 
 The highlights shown at a break have orders of their own, next and end, which this change does not touch.
 
+## What the runs showed
+
+Two matches of 711 against 701 at stadium 29 (a draw with extra time and a shoot-out; ten minutes with seven goals), each played with no
+`skip`, with one `skip` into each kind of film, and with one before every frame:
+
+- Without `skip` both matches are equal to main's in every frame.
+- With `skip` both run to their end with the same score.
+- The walk-in is cut from 6,773 frames to 104.
+- No other film ends sooner: goals, half time, full time and the shoot-out's films take as many frames as without the order. The table
+  above says what PES's code allows, not what the order does yet.
+
+## Why the films run on (seen 29-12-26)
+
+A probe of every condition showed one that refused every film after the walk-in: the player is deaf (`+0x4E`). `0x141F60890` (a match's
+film) sets it for every scene but the ceremonies (`0x70001` to `0x7001B`, and `0x7001F` on), `0x141F621A0` (a result's) always, and so
+does the common set-up `0x141F5C9F0` when the context's `+0x522F` is set. INF: PES presses such a film from outside; the code that does
+was not found, so the order leaves a deaf film alone.
+
+The goal's replay does not use its film's button. `0x1420B4180` reads button 8 itself, after PES's permission check, and its callers end
+the replay on a yes.
+
+## Skip and Replay Control
+
+- Skip is PES's button 8: the films' poll `0x141F57440` and the replay's `0x1420B41BA` and `0x1420B4229`. Another replay class also
+  takes button 17 (`0x1420B9DE0`).
+- INF: Replay Control is button 19. The goal replay reads it at `0x1420B79E3` into `+0x669`, and the replay's vtable slot 1
+  (`0x1420B6980`) hands it out. Who asks, and which state follows, was not traced.
+- Which pad button 8 and 19 are was not established. PES's own prompt shows A for Replay Control, so the order `skip` should stay off A:
+  Start on the pad, Space or Escape on the keyboard. Replay Control, when built: A, and the key C (no coach key uses it).
+
 ## Open
 
-- Which films PES lets be skipped, and when. A run that sends `skip` into each kind of film and logs what follows would show it.
-- Whether a replay ends with its film when the button is pressed, or also needs the replay's own order (`0x141FDB520`).
-- When `+0x88` of a goal film's holder is set.
+- The goal's replay: while `skip` is pending, set button 8 in the pad that `0x1420B4180` reads (`0x141B524C0`, the pad manager at
+  `0x1437F0A58`), for that frame alone. Whether a pad stands there in `pes_match` was not seen.
+- The films that are deaf: who presses them in PES.
+- Tried and taken out, not proven: pressing deaf films, and answering `0x1420B4180` by hand. The one build with both, with main's layer
+  built from source, played the ten-minute match without any `skip` to 217:129 where it had been 0:7. Which of them did it is not known.
