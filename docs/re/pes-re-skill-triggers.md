@@ -1,90 +1,97 @@
-# When every player skill triggers, and whether a computer player uses it
+# When each player skill triggers, and whether the computer uses it
 
-The owner, 29-12-26: "I meant to trace when EVERY player skill triggers and why, not just ours". This covers PES 2021's own 41 skills, bits 0 to 40 of a
-man's skill word. Our 23 (bits 41 to 63) are traced in [pes-re-card-triggers](pes-re-card-triggers.md); the first table links them in. Nothing was changed.
+PES 2021 has 41 player skills, and this project adds 23 of its own. The tables below say what each one does in a match, and whether
+the players the computer controls make use of it. The answers come from reading PES's code, so they say what can happen in a match.
+How often it really does has been counted only for some of our 23 and a few feints.
 
-**What the marks mean.** Everything here is **read** from the program image `pes_full.bin` unless it says **INF** (inferred), **measured** (counted in running
-matches, with the source named) or **OPEN**. No match was run for this document. "Read" shows that PES's code asks the skill there and what the code tests;
-it does not show how often that happens in a match. [§5](#5-what-is-open-and-how-to-settle-it) says what runs would add.
+Click a skill's name for the exact conditions and the places in PES's code. What is still unknown is listed in
+[section 5](#5-what-is-open-and-how-to-settle-it).
 
-**Verdicts for the computer player.** YES: computer players reach the place in ordinary play. RARELY: they can, but a named condition is rare. NO: they do
-not, and the condition they lack is named.
+The last column says whether the computer uses the skill:
+
+- **Yes**: it comes up in ordinary play.
+- **Rarely**: it can come up, but only in an uncommon situation.
+- **No** or **never**: the computer does not do what it takes to trigger it.
+- **Probably** in front of an answer: the code points that way, but one step of the proof is missing.
 
 ## 1. All 64 skills
 
-PES's own 41. "Always" means PES applies it to every man with the skill, human or computer, with no decision of anyone's in between.
+### PES's own 41
 
-| # | skill | when it triggers, in plain words | computer players |
+| # | skill | what it does | does the computer use it? |
 |---|---|---|---|
-| 0 | [Scissors Feint](#0-scissors-feint) | scissors feints and their follow-ups, some first-touch motions | RARELY: the feint was never ordered in four matches |
-| 1 | [Flip Flap](#1-flip-flap) | flip flap feints; upgrades to some feints and double touches | RARELY: only as an upgrade of a double touch (INF) |
-| 2 | [Marseille Turn](#2-marseille-turn) | roulette feint, roulette first touch, a turning first-time kick | YES; the feint itself RARELY |
-| 3 | [Sombrero](#3-sombrero) | lifting the ball over an opponent on the first touch; steadier first touch | YES for the first touch; the flick trap NO (INF) |
-| 4 | [Cut Behind & Turn](#4-cut-behind--turn) | cuts and turns with an opponent within 4 m; some first touches | YES |
-| 5 | [Scotch Move](#5-scotch-move) | a special first-time kick behind him; some feints | RARELY (kick only) |
-| 6 | [Heading](#6-heading) | diving at low fast balls; better headers; a target for crosses | YES |
-| 7 | [Long Range Drive](#7-long-range-drive) | curled shots, faster and more accurate | YES |
-| 8 | [Knuckle Shot](#8-knuckle-shot) | 1 shot in 10 aimed where he faces becomes a knuckle ball; knuckle free kicks | YES |
-| 9 | [Acrobatic Finishing](#9-acrobatic-finishing) | overhead and stretched shots, hit cleaner | YES |
-| 10 | [Heel Trick](#10-heel-trick) | backheels when the ball arrives behind him; a heel flick trap | YES for kicks; the flick trap NO (INF) |
-| 11 | [First-time Shot](#11-first-time-shot) | shots hit as the ball comes | YES |
-| 12 | [One-touch Pass](#12-one-touch-pass) | passes played as the ball comes | YES |
-| 13 | [Weighted Pass](#13-weighted-pass) | long passes held up with backspin; better lofted long balls | YES |
-| 14 | [Pinpoint Crossing](#14-pinpoint-crossing) | crosses, and choosing to cross | YES |
-| 15 | [Outside Curler](#15-outside-curler) | passes, crosses, shots and set pieces struck with the outside of the foot | YES |
-| 16 | [Rabona](#16-rabona) | a rabona into the attacking third; a rabona feint | RARELY: kick only; the feint NO (INF) |
-| 17 | [Low Lofted Pass](#17-low-lofted-pass) | lofted passes of more than 32 m, kept low | YES |
-| 18 | [GK Low Punt](#18-gk-low-punt) | keeper's punts, kept low | YES |
-| 19 | [Long Throw](#19-long-throw) | throw-ins reach 37 m instead of 30 | YES |
-| 20 | [GK Long Throw](#20-gk-long-throw) | keeper throws to 40 m instead of 30 | YES |
-| 21 | [Gamesmanship](#21-gamesmanship) | dives in the box; goes down from lighter contact; makes more of a knock | YES; the dive RARELY |
-| 22 | [Man Marking](#22-man-marking) | keeps his mark every moment | YES |
-| 23 | [Track Back](#23-track-back) | helps to defend and press as if he were an excellent defender | YES |
-| 24 | [Acrobatic Clear](#24-acrobatic-clear) | overhead and stretched clearances | YES |
-| 25 | [Captaincy](#25-captaincy) | the captain's side tires later; he geers the men up at kick-off | YES |
-| 26 | [Super-sub](#26-super-sub) | better abilities after coming on; the coach saves him for the second half | YES |
-| 27 | [Fighting Spirit](#27-fighting-spirit) | tires later; dives into low headers; geers men up at kick-off | YES |
-| 28 | [No Look Pass](#28-no-look-pass) | passes played without looking; some first touches | YES |
-| 29 | [Penalty Specialist](#29-penalty-specialist) | penalties scatter less | YES (INF) |
-| 30 | [GK Penalty Saver](#30-gk-penalty-saver) | keeper is 15 points better at penalties | YES |
-| 31 | [Chip Shot Control](#31-chip-shot-control) | chips off the ground, more exact | YES |
-| 32 | [Step On Skill Control](#32-step-on-skill-control) | sole stops and turns while dribbling, sole traps, better double touches | YES |
-| 33 | [Dipping Shot](#33-dipping-shot) | dipping shot motions and free kicks; readier to shoot from far | YES |
-| 34 | [Rising Shots](#34-rising-shots) | readier to shoot from far and from tight angles | YES |
-| 35 | [GK High Punt](#35-gk-high-punt) | keeper's punts, kicked high | YES |
-| 36 | [Interception](#36-interception) | reacts in half the time | YES |
-| 37 | [Double Touch](#37-double-touch) | the double touch, when his dribble asks for it | YES |
-| 38 | [Cross Over Turn](#38-cross-over-turn) | a turn after a feint; three motions of its own | RARELY (INF) |
-| 39 | [Long Range Shooting](#39-long-range-shooting) | shoots from farther out, and is left to do so | YES |
-| 40 | [Through Passing](#40-through-passing) | through balls: tried more widely, hit better | YES |
+| 0 | [Scissors Feint](#0-scissors-feint) | allows scissors feints, the moves that follow them, and some first touches | Rarely; no scissors feint came up in four counted matches |
+| 1 | [Flip Flap](#1-flip-flap) | allows flip flap feints; with Double Touch and Step On Skill Control, also a special double touch | Probably rarely, and only that double touch |
+| 2 | [Marseille Turn](#2-marseille-turn) | allows the roulette, as a feint and as a first touch, and a special kick on the run | Yes, but rarely the feint |
+| 3 | [Sombrero](#3-sombrero) | makes a lifted first touch succeed, steadies the first touch, and allows flicking the ball over an opponent while controlling it | Yes, but probably never the flick |
+| 4 | [Cut Behind & Turn](#4-cut-behind--turn) | allows certain cuts, turns and first touches | Yes |
+| 5 | [Scotch Move](#5-scotch-move) | allows a special kick at low speed, and some feints | Rarely, and only the kick |
+| 6 | [Heading](#6-heading) | allows diving headers at low, fast balls; makes headers at goal better and the player a target for crosses | Yes |
+| 7 | [Long Range Drive](#7-long-range-drive) | makes curled shots better and lets the computer choose them more often | Yes |
+| 8 | [Knuckle Shot](#8-knuckle-shot) | turns 1 in 10 of the computer's central shots into a knuckle shot; allows knuckle free kicks | Yes |
+| 9 | [Acrobatic Finishing](#9-acrobatic-finishing) | allows more stretched shots; overhead kicks and high volleys go over the bar less | Yes |
+| 10 | [Heel Trick](#10-heel-trick) | allows backheels, and a flick with the heel while controlling the ball | Yes, but probably never the flick |
+| 11 | [First-time Shot](#11-first-time-shot) | makes shots without a first touch more accurate | Yes |
+| 12 | [One-touch Pass](#12-one-touch-pass) | makes passes without a first touch more accurate | Yes |
+| 13 | [Weighted Pass](#13-weighted-pass) | gives some longer passes a different curve; the computer plays long balls more often | Yes |
+| 14 | [Pinpoint Crossing](#14-pinpoint-crossing) | makes crosses better and lets the computer cross earlier | Yes |
+| 15 | [Outside Curler](#15-outside-curler) | allows passes, crosses and shots with the outside of the foot; puts more sideways spin on set pieces | Yes |
+| 16 | [Rabona](#16-rabona) | allows rabona kicks near the opponents' penalty area, and a rabona feint | Rarely the kick, probably never the feint |
+| 17 | [Low Lofted Pass](#17-low-lofted-pass) | keeps lofted passes of more than 32 m lower | Yes |
+| 18 | [GK Low Punt](#18-gk-low-punt) | lets the goalkeeper punt low | Yes |
+| 19 | [Long Throw](#19-long-throw) | raises the computer's throw-in range from 30 to 37 m, with a faster throw | Yes |
+| 20 | [GK Long Throw](#20-gk-long-throw) | raises the range of the computer goalkeeper's throws from 30 to 40 m | Yes |
+| 21 | [Gamesmanship](#21-gamesmanship) | makes the player go down from lighter contact; computer players may also dive in the penalty area | Yes, but the dive rarely |
+| 22 | [Man Marking](#22-man-marking) | makes the player follow the man he marks without delay | Yes |
+| 23 | [Track Back](#23-track-back) | counts his Defensive Awareness as 99 while he is the one chasing the ball; he joins the press more readily | Yes |
+| 24 | [Acrobatic Clear](#24-acrobatic-clear) | allows overhead and stretched clearances, with fewer flying wild | Yes |
+| 25 | [Captaincy](#25-captaincy) | as captain, makes the whole team tire later; he rouses the team at kick-off more often | Yes |
+| 26 | [Super-sub](#26-super-sub) | raises his abilities by 3 to 6 % once he has come on; the computer's coach prefers him from the second half on when two substitutes are otherwise equal | Yes |
+| 27 | [Fighting Spirit](#27-fighting-spirit) | makes him tire later, allows stretched headers at low balls; he rouses the team at kick-off more often | Yes |
+| 28 | [No Look Pass](#28-no-look-pass) | allows passes without looking, and some first touches | Yes |
+| 29 | [Penalty Specialist](#29-penalty-specialist) | makes penalties more accurate | Probably yes |
+| 30 | [GK Penalty Saver](#30-gk-penalty-saver) | makes the goalkeeper 15 points better at penalties, up to 99 | Yes |
+| 31 | [Chip Shot Control](#31-chip-shot-control) | allows chips off the ground and makes them better | Yes |
+| 32 | [Step On Skill Control](#32-step-on-skill-control) | allows moves with the sole while dribbling and controlling the ball | Yes |
+| 33 | [Dipping Shot](#33-dipping-shot) | allows shots that dip; the computer shoots from far out more readily | Yes |
+| 34 | [Rising Shots](#34-rising-shots) | the computer shoots more readily from far out and from tight angles | Yes |
+| 35 | [GK High Punt](#35-gk-high-punt) | lets the goalkeeper punt high | Yes |
+| 36 | [Interception](#36-interception) | halves the player's reaction delay | Yes |
+| 37 | [Double Touch](#37-double-touch) | improves the double touch, which anyone can do; the computer only uses it with this skill | Yes |
+| 38 | [Cross Over Turn](#38-cross-over-turn) | allows a turn as a feint, moves that follow a feint, and three motions of its own | Probably rarely |
+| 39 | [Long Range Shooting](#39-long-range-shooting) | the computer shoots from farther out | Yes |
+| 40 | [Through Passing](#40-through-passing) | makes through balls better and lets the computer try more of them | Yes |
 
-Ours. Verdicts and evidence are [pes-re-card-triggers](pes-re-card-triggers.md)'s; its "answers" and film checks stand there.
+### Our 23
 
-| # | skill | when it triggers | computer players |
+PES gives these abilities to a few real players only; here any player can have them. A name leads to its evidence, and
+[Our 23 extra player skills](../../src/pes/player_skills/README.md) describes them more fully.
+
+| # | skill | what it does | does the computer use it? |
 |---|---|---|---|
-| 41 | [All Out](pes-re-card-triggers.md#all-out) | running without a task at the ball | YES |
-| 42 | [Sweeper Keeper](pes-re-card-triggers.md#sweeper-keeper) | keeper placing himself, coming out, clearing | YES |
-| 43 | [Feint Artist](pes-re-card-triggers.md#feint-artist-three-things) | Neymar's feints and sole double touches | feints NO (INF); sole motions RARELY |
-| 44 | [Lurker](pes-re-card-triggers.md#lurker) | a striker of a pair waiting by the box | YES |
-| 45 | [Storming Full Back](pes-re-card-triggers.md#storming-full-back) | full back overtaking the man with the ball | YES |
-| 46 | [Thunder Free Kick](pes-re-card-triggers.md#thunder-free-kick) | a free kick at goal | RARELY |
-| 47 | [Joga Bonito](pes-re-card-triggers.md#joga-bonito) | Ronaldinho's feints, traps, kicks, fall | YES; feints and fall RARELY |
-| 48 | [Step Master](pes-re-card-triggers.md#step-master) | Ronaldo's feints, back trap, long kicks | YES for trap and kicks; feints NO (INF) |
-| 49 | [Cut-in Touch](pes-re-card-triggers.md#cut-in-touch) | a double-touch cut to the side | RARELY |
-| 50 | [Curl Master](pes-re-card-triggers.md#curl-master) | curled long kick, free kick run-up | YES |
-| 51 | [Show Fall](pes-re-card-triggers.md#show-fall-special-move-17) | his way of going down | RARELY (never seen) |
-| 52 | [Sole Trap](pes-re-card-triggers.md#sole-trap-roulette-touch) | high ball taken under the sole; Marcelo's turn | YES; the turn NO (INF) |
-| 53 | [Roulette Touch](pes-re-card-triggers.md#sole-trap-roulette-touch) | roulette on the first touch | YES |
-| 54 | [Chapeau Touch](pes-re-card-triggers.md#chapeau-touch) | flick over on a flick trap | NO (INF) |
-| 55 | [Sombrero Touch](pes-re-card-triggers.md#sombrero-touch) | counts as Sombrero in one trap choice | NO (INF) |
-| 56 | [Turning Lean](pes-re-card-triggers.md#turning-lean) | leaning while he turns | YES |
-| 57 | [Raw Strike](pes-re-card-triggers.md#raw-strike-box-crosser-eighth-move) | no first-touch error on another's ball | YES |
-| 58 | [Box Crosser](pes-re-card-triggers.md#raw-strike-box-crosser-eighth-move) | throws himself at a shot in the box | asked YES; the dive OPEN |
-| 59 | [Eighth Move](pes-re-card-triggers.md#raw-strike-box-crosser-eighth-move) | a mark on his motions that nothing found reads | asked YES |
-| 60 | [Switch Turn](pes-re-card-triggers.md#switch-turn) | two turns of his own | RARELY |
-| 61 | [Nedved Drive](pes-re-card-triggers.md#nedved-drive-outside-touch-robben-drive) | his curled long kick | YES |
-| 62 | [Outside Touch](pes-re-card-triggers.md#nedved-drive-outside-touch-robben-drive) | his outside short pass | YES |
-| 63 | [Robben Drive](pes-re-card-triggers.md#nedved-drive-outside-touch-robben-drive) | his instep long kick | RARELY (never seen) |
+| 41 | [All Out](pes-re-card-triggers.md#all-out) | lets the player run at full top speed even when he is not going for the ball | Yes |
+| 42 | [Sweeper Keeper](pes-re-card-triggers.md#sweeper-keeper) | makes the goalkeeper stand farther off his line and come out more readily | Yes |
+| 43 | [Feint Artist](pes-re-card-triggers.md#feint-artist-three-things) | gives him Neymar's versions of four feints, and some double touches with the sole | Rarely, and only the double touches |
+| 44 | [Lurker](pes-re-card-triggers.md#lurker) | lets a striker start a run at any moment; one of a pair also waits at the edge of the box | Yes |
+| 45 | [Storming Full Back](pes-re-card-triggers.md#storming-full-back) | lets a full back overlap in situations where PES holds others back | Yes |
+| 46 | [Thunder Free Kick](pes-re-card-triggers.md#thunder-free-kick) | makes free kicks at goal harder | Rarely, because it takes a free kick at goal |
+| 47 | [Joga Bonito](pes-re-card-triggers.md#joga-bonito) | gives him Ronaldinho's feints, first touches, kicks and way of falling | Yes, but rarely the feints and the fall |
+| 48 | [Step Master](pes-re-card-triggers.md#step-master) | gives him Cristiano Ronaldo's two feints, his long kicks, and his way of controlling the ball with the back | Yes, but probably never the feints |
+| 49 | [Cut-in Touch](pes-re-card-triggers.md#cut-in-touch) | allows a cut to the side with a double touch | Rarely |
+| 50 | [Curl Master](pes-re-card-triggers.md#curl-master) | gives him Beckham's curled long kick and free kick run-up | Yes |
+| 51 | [Show Fall](pes-re-card-triggers.md#show-fall-special-move-17) | makes him go down the way Neymar does | Rarely; never seen in the matches examined |
+| 52 | [Sole Trap](pes-re-card-triggers.md#sole-trap-roulette-touch) | lets him stop a high ball under his sole, and gives him Marcelo's sharp turn | Yes, but probably never the turn |
+| 53 | [Roulette Touch](pes-re-card-triggers.md#sole-trap-roulette-touch) | allows a roulette with the first touch | Yes |
+| 54 | [Chapeau Touch](pes-re-card-triggers.md#chapeau-touch) | allows flicking the ball over an opponent with the first touch | Probably no |
+| 55 | [Sombrero Touch](pes-re-card-triggers.md#sombrero-touch) | allows lifting the ball over an opponent without PES's Sombrero skill | Probably no |
+| 56 | [Turning Lean](pes-re-card-triggers.md#turning-lean) | makes him lean into his turns | Yes |
+| 57 | [Raw Strike](pes-re-card-triggers.md#raw-strike-box-crosser-eighth-move) | keeps him from miscontrolling a ball that comes from someone else | Yes |
+| 58 | [Box Crosser](pes-re-card-triggers.md#raw-strike-box-crosser-eighth-move) | makes him throw himself in front of shots in the penalty area | Not known yet |
+| 59 | [Eighth Move](pes-re-card-triggers.md#raw-strike-box-crosser-eighth-move) | has no effect that we could find | No effect to use |
+| 60 | [Switch Turn](pes-re-card-triggers.md#switch-turn) | gives him two turns of his own | Rarely |
+| 61 | [Nedved Drive](pes-re-card-triggers.md#nedved-drive-outside-touch-robben-drive) | gives him Nedved's curled long kick | Yes |
+| 62 | [Outside Touch](pes-re-card-triggers.md#nedved-drive-outside-touch-robben-drive) | gives him a short pass of his own with the outside of the foot | Yes |
+| 63 | [Robben Drive](pes-re-card-triggers.md#nedved-drive-outside-touch-robben-drive) | gives him a long kick of his own with the instep | Rarely; never seen in the matches examined |
 
 ## 2. How the readers were found, and how a computer player reaches them
 
