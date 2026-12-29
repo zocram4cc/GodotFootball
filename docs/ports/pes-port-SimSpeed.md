@@ -495,8 +495,16 @@ files the change touches are compiled again (inferred, not timed).
 - The C++ suite passes (438 of 438, 89 of them skipped for lack of game data).
 - A match left in its middle and a second one started in the same run give main's frames too.
 
-**Open, and main does the same:** that second match is not the match it would be if played alone. Ball and players match for about
-5,400 frames of play and then differ; camera, hands and sound cues differ from the start. The cause has not been looked for.
+**Open, and main does the same:** that second match is not the match it would be if played alone. What is known so far:
+
+- **The seeds (ours, mended, unfinished).** PES seeds the match's random numbers from its clock, and our clock is the frame number of
+  the run, so a second match got other seeds. The frames that passed before the match are now left out at the seeding calls. A first
+  match is unchanged by that.
+- **Still different: the second match runs 11 frames ahead.** Both load their match on the same frame of it, and the first difference
+  is at the entrance scene, 587 frames later. With the second match shifted by 11 frames, players and scene objects are the same in
+  all 765 frames compared (up to where the measurement stopped).
+- **Not yet known:** what takes 11 frames less the second time (something that stays loaded is a guess), whether real PES does the
+  same, and why the camera differs at every shift.
 
 ### What it costs to build
 

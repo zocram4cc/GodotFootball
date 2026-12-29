@@ -290,6 +290,9 @@ void CarryOutOrders(Orders& orders, const char* edit_folder) {
     PutFromEdit(edit_folder, orders.home, orders.away);
     if (!PutTeams(CallPes, orders.home, orders.away, orders.settings)) Die("the install lacks a team, or both");
     OrdersIntoTheTeams();
+    static const int first = g_frame_number;
+    g_match_after = g_frame_number - first;
+    std::fprintf(stderr, "EXP match loads at frame %d\n", g_frame_number);
     StartMatch(CallPes);
     orders.teams_wait = false;
   }

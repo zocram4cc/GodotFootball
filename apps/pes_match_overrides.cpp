@@ -73,7 +73,8 @@ void pes_generated_141B34AD0(PesState& s);
 void pes_fn_141B34AD0(PesState& s) {
   const bool seeds = std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) != std::end(kSeedReturns);
   pes_generated_141B34AD0(s);
-  if (seeds) s.gpr[RAX] += g_seed;
+  constexpr uint64_t kMsPerS = 1000;
+  if (seeds) s.gpr[RAX] += g_seed - uint64_t(g_match_after) * kMsPerS / kClockFramesPerS;
 }
 // The layer's service stands for 0x141AEB7C0, which makes the animation's own system, and with it fox::ph::Daemon, the physics' one, where there is none
 // (0x141AEACBE). The service leaves that out: a match that was taken down whole took it along, and the next one's nets and flags ask for it.
