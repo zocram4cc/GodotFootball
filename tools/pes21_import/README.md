@@ -1,14 +1,15 @@
-# pes21_import: the two memory pictures of your PES
+# pes21_import: the memory picture of your PES
 
-A match needs two pictures of the memory of your own running PES 2021 ([how a match uses them](../../docs/architecture.md)):
+A match needs two things made from your own PES 2021 ([how a match uses them](../../docs/architecture.md)):
 
 - the **image**: PES's program as it stands in memory while it runs. The match program is translated from it when you build
   (`tools/build_pes_layer.sh`) and reads its constants from it while it runs;
-- the **start state**: the whole memory of PES waiting in its main menu. A match starts from it.
+- the **start state**: the memory of a PES that has started and waits in its menu. A match starts from it. The game makes it by itself on its first start
+  (`make_state.py`), so you only take the image.
 
-Both are taken by reading `/proc/<pid>/mem`, which needs `sudo`. Nothing of PES is written, and neither picture belongs in the repository.
+The image is taken by reading `/proc/<pid>/mem`, which needs `sudo`. Nothing of PES is written, and neither of the two belongs in the repository.
 
-## Taking them
+## Taking the image
 
 1. Start PES 2021 (the `PES2021.exe` process) and go to its main menu.
 2. The image:
@@ -19,7 +20,7 @@ Both are taken by reading `/proc/<pid>/mem`, which needs `sudo`. Nothing of PES 
 
    It does not pause the game. It writes a flat dump (file offset = address − 0x140000000) and a `.maps` file beside it, and refuses to overwrite an existing
    dump without `--force`. `--pid PID` picks a process if there are several.
-3. The start state, with the image of the same PES:
+3. For development only: a start state out of the running PES, in place of the one the game makes, with the image of the same PES:
 
    ```bash
    sudo python3 tools/pes21_import/take_state.py /path/to/state /path/to/pes_full.bin

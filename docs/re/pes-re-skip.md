@@ -133,17 +133,4 @@ match `st_net` have `X` for A, `A` for X, `D` for B, `W` for Y and `V` for Start
 `0x140402D80`, then lets the pad manager take over what was read (`0x141B53060`). That is a job of every frame (`0x140406EF0`) and runs in our
 matches too: a match of ours saved at frame 12,000 has counted 12,000 of these steps (`+0x13C` of the root). So only the reading is missing.
 
-**What is written.**
-
-1. `godot/match/pes_replay_pad.gd` gathers what the controllers and the keyboard hold and sends it as the order `pad`. The keys are those
-   above; `system.conf` can change those of the buttons. Meanwhile they do nothing for the coaches.
-2. `apps/pes_match_pads.cpp` shows that to PES in a goal's replay alone, as the answer to `XInputGetState`. At any other time both pads are at
-   rest, or the match would take a press for a coach's.
-3. Before each frame of the replay it calls `0x141B5DFA0`, which reads the controllers. PES's whole round (`0x141B5DB50`) would ask
-   DirectInput too, which has no devices here.
-
-Without a `pad` order nothing of this runs. Godot sends the first one at the start of every goal's replay, pressed or not. Start, Space and
-Escape still skip.
-
-**To be seen in the first run.** That the pads in a saved match take new input; that the replay listens to the first pad (its number is the
-byte `+9` of the replay); that a match in which nobody presses anything stays the same.
+**What is written** is on the branch `ReplayControl`, until a match has run with it.
