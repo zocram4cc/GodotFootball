@@ -183,8 +183,9 @@ position, is refused: that team is not taken.
 
 ## What older games lack
 
-A team keeps only what its game had. Nothing is filled in from a later game. Where a match needs tight possession or
-aggression and the file has `-`, a number is made up for the match only; write your own to set it.
+A team keeps only what its game had. Nothing is filled in from a later game. In a match, a man without tight possession
+or aggression gets his one number if all his abilities are the same, and otherwise his dribbling and ball winning; write
+your own into the file to choose others.
 
 | game | it has no |
 |---|---|
