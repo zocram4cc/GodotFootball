@@ -142,6 +142,7 @@ void WritePlayers(const Team& team, std::string& out) {
     columns |= abilities.back().columns;
   }
   out += "\nplayers   # the first eleven start, in this order; the rest are the bench\n";
+  out += "# wfu weak foot use, wfa weak foot accuracy, inj injury resistance.\n";
   out += "# all 77: every ability 77. One that differs stands behind it: all 77 but spd 80, fin 99\n";
   if (columns)
     for (const std::string_view line : kColumnLegend) out += "# " + std::string(line) + "\n";
@@ -203,7 +204,7 @@ void WriteSkills(const Team& team, std::string& out) {
 
 void WriteLooks(const Team& team, std::string& out) {
   if (std::none_of(team.players.begin(), team.players.end(), [](const Player& p) { return p.look.has_value(); })) return;
-  out += "\nlooks     # boots and gloves by their numbers; skin 0 to 6, 7 is no skin; sleeves, inners and socks as PES numbers them\n";
+  out += "\nlooks     # boots and gloves by their numbers; skin 0 to 6, and 7 is the 4chan Cup's invisible skin; sleeves, inners and socks as PES numbers them\n";
   for (size_t i = 0; i < team.players.size(); ++i) {
     if (!team.players[i].look) continue;
     const Look& l = *team.players[i].look;
@@ -216,7 +217,7 @@ void WriteLooks(const Team& team, std::string& out) {
 // The bytes of each man's record that have no name: its size, then each run that is not zero as place:bytes, in hex.
 void WriteRest(const Team& team, std::string& out) {
   if (std::all_of(team.players.begin(), team.players.end(), [](const Player& p) { return p.rest.empty(); })) return;
-  out += "\nrest      # what a man's record holds that has no name yet: its size, then place:bytes in hex. Leave it as it is.\n";
+  out += "\nrest      # what a player's record holds that has no name yet: its size, then place:bytes in hex. Leave it as it is.\n";
   constexpr char kHex[] = "0123456789abcdef";
   for (size_t i = 0; i < team.players.size(); ++i) {
     const std::vector<uint8_t>& rest = team.players[i].rest;
@@ -273,9 +274,9 @@ void WritePreset(const Team& team, size_t n, std::string& out) {
   line("numbers in defence", Word(p.numbers_in_defence, kNumbers), "few, medium or many");
   line("fluid formation", p.fluid ? "on" : "off", "on: the team changes shape with the ball");
   line("attack 1", Order(team, p.attack[0]), "off, Hug the Touchline, False No. 9, False Full Backs, Attacking Full Backs,");
-  line("attack 2", Order(team, p.attack[1]), "Wing Rotation, Tiki-Taka, Centring Targets, Defensive n, False Winger, Anchoring n");
+  line("attack 2", Order(team, p.attack[1]), "Wing Rotation, Tiki-Taka, Centring Targets, False Winger, Defensive n, Anchoring n (n: your player)");
   line("defence 1", Order(team, p.defence[0]), "off, Swarm the Box, Deep Defensive Line, Gegenpress, Wing Back,");
-  line("defence 2", Order(team, p.defence[1]), "Tight Marking n, Counter Target n");
+  line("defence 2", Order(team, p.defence[1]), "Tight Marking n (leave n as it is, or -), Counter Target n (your player)");
   if (std::any_of(p.man_marking.begin(), p.man_marking.end(), [](uint8_t m) { return m != kNobody; })) {
     std::string marks;
     for (const uint8_t m : p.man_marking) marks += (marks.empty() ? "" : " ") + (m == kNobody ? std::string("-") : std::to_string(m));
@@ -289,7 +290,7 @@ void WritePreset(const Team& team, size_t n, std::string& out) {
     head += Pad(same[f] == f ? std::string(kFormations[f]) : "= " + std::string(kFormations[same[f]]), 19);
   }
   head.erase(head.find_last_not_of(' ') + 1);
-  out += head + (first ? "   # position, x 0 left to 104 right, y from our goal line up to 52" : "") + "\n";
+  out += head + (first ? "   # position, x 0 left to 104 right, y from your goal line up to 52" : "") + "\n";
   for (size_t i = 0; i < 11; ++i) {
     std::string row = "    " + Pad(std::to_string(i + 1), 10);
     for (size_t f = 0; f < 3; ++f) {
@@ -361,7 +362,8 @@ class Reader {
     std::string choices;
     for (const std::string_view name : names)
       if (!name.empty()) choices += (choices.empty() ? "" : ", ") + std::string(name);
-    Fail("unknown " + what + " '" + word + "'" + Meant(word, {names}) + " It can be: " + choices);
+    const std::string meant = Meant(word, {names});
+    Fail("unknown " + what + " '" + word + "'" + (meant.empty() ? "." : meant) + " It can be: " + choices);
     return 0;
   }
   bool OnOff(const std::string& word, const std::string& what, std::string_view on = "on", std::string_view off = "off") {
@@ -383,7 +385,7 @@ class Reader {
     for (size_t i = 0; i < team_.players.size(); ++i)
       if (team_.players[i].shirt == shirt) ++found, place = i;
     if (found == 0) Fail("no player wears number " + word);
-    if (found > 1) Fail("more than one player wears number " + word + "; write @ and his place in the list, like @3");
+    if (found > 1) Fail("more than one player wears number " + word + "; write @ and his place in the players list (@3 is the third)");
     return found == 1 ? uint8_t(place) : kNobody;
   }
 
@@ -648,7 +650,7 @@ void Reader::PresetLine(Span t) {
     const Span who = value.subspan(of_name);
     const bool own = PicksOwnMan(order.what), number = order.what == kTightMarking || order.what >= kUnknown;
     if (who.size() != size_t(own || number))
-      return Fail(own || number ? "this instruction wants a number (or -) behind it" : "this instruction picks no man");
+      return Fail(own || number ? "this instruction wants a number (or -) behind it" : "this instruction takes no number");
     if (own)
       order.player = ManAt(who[0].text);
     else if (number)
@@ -895,18 +897,19 @@ namespace {
 
 void WriteTeam(const Team& team, std::string& out) {
   out +=
-      "# A team for GodotFootball: change it in any text editor (docs/edit.md). '#' starts a comment.\n"
-      "# A man is named by his shirt number, or @3 for the third of the list; '-' is nobody.\n"
-      "# A name in the skills list or behind '#' is only a help: the numbers and the order of the players count.\n";
+      "# A team for GodotFootball (docs/edit.md). '#' starts a comment.\n"
+      "# A player is given by his shirt number, or @3 for the third in the players list; '-' is nobody.\n"
+      "# Names in the skills list and behind '#' are there for you to read; the game goes by numbers and order.\n";
   if (team.pes >= 17 && team.pes <= 19)
     out += "# PES 20" + std::to_string(team.pes) + " has no tight possession (tig) and no aggression (agg)" +
-           (team.pes < 19 ? ", and no 'switch preset tactics'." : ".") + " In a match a number is made up\n"
-           "# for the two abilities; write your own to set them.\n";
+           (team.pes < 19 ? ", and no 'switch preset tactics'." : ".") + "\n"
+           "# In a match, a player whose other abilities are all one number gets that number for both; any other gets\n"
+           "# his dribbling as tig and his ball winning as agg. To choose them yourself, write them in.\n";
   out += "team " + std::to_string(team.number) + " " + Quoted(team.name) + " short " + Quoted(team.short_name);
   if (team.pes) out += " pes " + std::to_string(2000 + team.pes);
   out += "\n";
   if (team.models)
-    out += "models pes " + std::to_string(2000 + team.models) + "   # whose install the models, kits, boots and gloves come from\n";
+    out += "models pes " + std::to_string(2000 + team.models) + "   # the team wears the faces, kits, boots and gloves of this PES\n";
   WritePlayers(team, out);
   WriteSkills(team, out);
   WriteLooks(team, out);

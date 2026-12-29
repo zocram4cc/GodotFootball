@@ -50,11 +50,12 @@ get the source, take a picture of your running PES's memory once, build the matc
 
 ## Your own teams and settings
 
-- **EDIT**: a folder with one text file a team. Take it from a PES 2017, 2018, 2019, 2020 or 2021 save, change line-ups,
+- **EDIT**: a folder with one text file for each team. Take it from a PES 2017, 2018, 2019, 2020 or 2021 save, change line-ups,
   tactics, skills and goal celebrations in any text editor, and start the game with `--edit FOLDER`: [your own teams](docs/edit.md).
 - **SYSTEM**: `system.conf`, the game's settings in plain words. The game makes it on the first start:
   [system.conf](docs/system-file.md).
-- **Older models**: faces, kits, boots and gloves of PES 2014 to 2021 work, from your own copy of that game.
+- **Older models**: a team can wear its faces, kits, boots and gloves from PES 2014, 2015, 2016 or 2017, taken from your own copy
+  of that game.
 
 ## During the match
 

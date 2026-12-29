@@ -67,16 +67,16 @@ For Lurker and Storming Full Back we looked for one in more than ten matches eac
 
 ## Giving a skill to a player
 
-1. Take the team out of your save as a team file ([team files](../../../docs/edit.md)), or export the whole save as an
-   EDIT folder.
-2. In its `skills` list, write our skills beside PES's:
+1. Take your teams out of your save, as one team file or as an EDIT folder ([your own teams](../../../docs/edit.md)).
+2. In the team's file, under `skills`, write our skills beside PES's:
 
    ```
    skills
      20  "Some Name"  Goal Poacher | Heading, Lurker, Curl Master
    ```
 
-3. Start the match with the folder or the file:
+3. Type the `export` line of [Starting a match](../../../docs/install.md#starting-a-match), then start the match with
+   the folder or the file. Put your PES 2021 folder in the place of `DIR`:
 
    ```
    tools/godot.sh res://match/pes_match.tscn -- --pes21-root DIR --home 702 --away 721 --edit /path/to/my-edit
@@ -85,7 +85,7 @@ For Lurker and Storming Full Back we looked for one in more than ten matches eac
 
 Your EDIT save is not changed.
 
-The same list can also hold `Star`: the crowd greets him as one of PES's stars. In PES's program this happens only before a
+The same list can also hold `Star`: the crowd greets that player as one of PES's stars. In PES this happens only before a
 penalty shoot-out. We have not seen it yet. A player's own goal celebration is chosen with `celebration` on the same line.
 
 ## For developers: how it works

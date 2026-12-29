@@ -21,7 +21,7 @@ The last column says whether the computer uses the skill:
 | # | skill | what it does | does the computer use it? |
 |---|---|---|---|
 | 0 | [Scissors Feint](#0-scissors-feint) | allows scissors feints, the moves that follow them, and some first touches | Rarely; no scissors feint came up in four counted matches |
-| 1 | [Flip Flap](#1-flip-flap) | allows flip flap feints; with Double Touch and Step On Skill Control, also a special double touch | Probably rarely, and only that double touch |
+| 1 | [Flip Flap](#1-flip-flap) | allows flip flap feints; with Double Touch and Step On Ball Control, also a special double touch | Probably rarely, and only that double touch |
 | 2 | [Marseille Turn](#2-marseille-turn) | allows the roulette, as a feint and as a first touch, and a special kick on the run | Yes, but rarely the feint |
 | 3 | [Sombrero](#3-sombrero) | makes a lifted first touch succeed, steadies the first touch, and allows flicking the ball over an opponent while controlling it | Yes, but probably never the flick |
 | 4 | [Cut Behind & Turn](#4-cut-behind--turn) | allows certain cuts, turns and first touches | Yes |
@@ -52,7 +52,7 @@ The last column says whether the computer uses the skill:
 | 29 | [Penalty Specialist](#29-penalty-specialist) | makes penalties more accurate | Probably yes |
 | 30 | [GK Penalty Saver](#30-gk-penalty-saver) | makes the goalkeeper 15 points better at penalties, up to 99 | Yes |
 | 31 | [Chip Shot Control](#31-chip-shot-control) | allows chips off the ground and makes them better | Yes |
-| 32 | [Step On Skill Control](#32-step-on-skill-control) | allows moves with the sole while dribbling and controlling the ball | Yes |
+| 32 | [Step On Ball Control](#32-step-on-ball-control) | allows moves with the sole while dribbling and controlling the ball | Yes |
 | 33 | [Dipping Shot](#33-dipping-shot) | allows shots that dip; the computer shoots from far out more readily | Yes |
 | 34 | [Rising Shots](#34-rising-shots) | the computer shoots more readily from far out and from tight angles | Yes |
 | 35 | [GK High Punt](#35-gk-high-punt) | lets the goalkeeper punt high | Yes |
@@ -142,7 +142,7 @@ and these were not followed (OPEN; INF: none of them is match play).
 
 - Three grades from 0 to 2 (`0x141513A50`), which the computer uses to choose its plan. Each grade is 1 from a score of 83 (82 at some positions) and
   2 from 88:
-  - dribbling: one point each, at most three, for Scissors Feint, Flip Flap, Marseille Turn, Step On Skill Control, Double Touch and Cross Over Turn;
+  - dribbling: one point each, at most three, for Scissors Feint, Flip Flap, Marseille Turn, Step On Ball Control, Double Touch and Cross Over Turn;
   - short passing: Through Passing 3, One-touch Pass 2, No Look Pass 1;
   - long passing: Weighted Pass 2, Pinpoint Crossing 2, Low Lofted Pass 1.
 - A leadership number from 40 to 99 (`0x1415099A0`), which counts Captaincy and Fighting Spirit.
@@ -536,7 +536,7 @@ With it a man can chip the ball off the ground.
 - **Chipped penalty** (`0x1406B4000`): the scatter grows by 0.2 instead of 0.4.
 - **Computer players: yes.** The computer chips from level 3.
 
-### 32. Step On Skill Control
+### 32. Step On Ball Control
 
 With it a man uses the sole of his boot to stop, turn and trap the ball.
 
@@ -592,9 +592,9 @@ With it a man's double touch turns into a better one.
   ahead of him qualifies.
 - **The upgrades** (`0x1407D9570`), by sector and speed:
   - kinds `0x81`/`0x82` with Double Touch;
-  - kinds `0x83`/`0x84` with Double Touch, Step On Skill Control and Flip Flap. In two sectors to the side, within a distance of 4, Step On Skill Control
+  - kinds `0x83`/`0x84` with Double Touch, Step On Ball Control and Flip Flap. In two sectors to the side, within a distance of 4, Step On Ball Control
     is enough on its own;
-  - kinds `0x73`/`0x74` with Scissors Feint, Cut Behind & Turn, Step On Skill Control and, in some sectors, Rabona. These need no Double Touch;
+  - kinds `0x73`/`0x74` with Scissors Feint, Cut Behind & Turn, Step On Ball Control and, in some sectors, Rabona. These need no Double Touch;
   - kinds `0x77`/`0x78` with Rabona and the other foot.
 - **Plan** (`0x14211A800`): the chance of the computer's plan to break through is 70 in 100.
 - **Computer players: yes** (command `0x11` arrived 0 to 32 times a match, measured).
