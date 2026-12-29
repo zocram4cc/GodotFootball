@@ -59,9 +59,25 @@ Two matches of 711 against 701 at stadium 29 (a draw with extra time and a shoot
 - No other film ends sooner: goals, half time, full time and the shoot-out's films take as many frames as without the order. The table
   above says what PES's code allows, not what the order does yet.
 
-## Open
+## Why the films ran on (seen 29-12-26), and the untested mend
 
-- Which condition refuses the films after the walk-in: the permission check, the goal flag, `+0x4B` or a load bit of `+0x21C` (set by
-  `0x141F571D0`). Logging each of them for every player that polls would show it.
-- Whether a replay ends with its film when the button is pressed, or also needs the replay's own order (`0x141FDB520`).
-- When `+0x88` of a goal film's holder is set.
+A probe of every condition showed one that refused every film after the walk-in: the player is deaf (`+0x4E`). `0x141F60890` (a match's
+film) sets it for every scene but the ceremonies (`0x70001` to `0x7001B`, and `0x7001F` on), `0x141F621A0` (a result's) always, and so
+does the common set-up `0x141F5C9F0` when the context's `+0x522F` is set. INF: PES presses such a film from outside; the code that does
+was not found. The order now presses them after PES's other conditions, deaf or not.
+
+The goal's replay does not use its film's button. `0x1420B4180` reads button 8 itself, after PES's permission check, and its callers end
+the replay on a yes. `pes_match` answers it with a yes while the order stands (`pes_fn_1420B4180`).
+
+**Not proven.** The first build with this mend (layer built from source, current main merged in) played the ten-minute match with no
+`skip` at all to 87,460 frames and a score of 217 to 129, where the build before it gave 74,197 frames and 0 to 7. The cause is not known:
+the replaced replay function, or something in main's from-source layer.
+
+## Skip and Replay Control
+
+- Skip is PES's button 8: the films' poll `0x141F57440` and the replay's `0x1420B41BA` and `0x1420B4229`. Another replay class also
+  takes button 17 (`0x1420B9DE0`).
+- INF: Replay Control is button 19. The goal replay reads it at `0x1420B79E3` into `+0x669`, and the replay's vtable slot 1
+  (`0x1420B6980`) hands it out. Who asks, and which state follows, was not traced.
+- Which pad button 8 and 19 are was not established. PES's own prompt shows A for Replay Control, so the order `skip` should stay off A:
+  Start on the pad, Space or Escape on the keyboard. Replay Control, when built: A, and the key C (no coach key uses it).

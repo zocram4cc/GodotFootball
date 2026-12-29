@@ -7,6 +7,7 @@
 #include "pes_match_addresses.hpp"
 #include "pes_match_answers.hpp"
 #include "pes_match_coach.hpp"
+#include "pes/pes_call.hpp"
 
 namespace {
 
@@ -20,6 +21,8 @@ constexpr int kBreakShown_frames = 10 * 60;  // ours, for a run nobody watches (
 constexpr uint32_t kShowHighlights = 0x1050037;
 constexpr uint8_t kReplay = 0x11, kHighlightsKind = 2, kNextClip = 1, kEndReplay = 6;
 constexpr uint64_t kOwnerReplayKind = 0x2D, kOwnerReplayEnds = 0x2C;
+
+bool g_replay_skip = false;  // the skip button is down for the replay during this frame
 
 }  // namespace
 
@@ -51,6 +54,7 @@ void WithFades(const std::function<void()>& frame) {
   for (size_t i = 0; i < fades.size(); ++i)
     if (fades[i] && (At<uint64_t>(fades[i]) == kWipeVtable || before[i] == std::pair(At<int32_t>(fades[i] + kFadeState), At<float>(fades[i] + kFadeElapsed_s))))
       Run({kFadeTick, fades[i], g_capture.gpr[RDX], kDrawStep_s});
+  g_replay_skip = false;
 }
 
 void RunFrame(const Call& frame) {
@@ -84,12 +88,12 @@ void StopMovies() {
 
 namespace {
 
-// Every film PES plays in a match, the walk-in, a goal's, a card's, a substitution's, a break's, the end's and a replay's, is a fox FixDemo
-// player, and each looks for its button itself while it plays (step 6), in vtable slot 13 (0x141F57440): no for a player that does not listen
-// (+0x4E), no unless slot 20 (0x141F59DC0) says this film may be skipped now, no for a goal's scene whose holder says so (+0x1B0, its
-// object's +0x88), and then the pads' button 8. There are no pads here, so the order goes through the same conditions and does what the
-// button's press does (slot 9, 0x141F18CC0: the bytes +0x54 and +0x56). The player ends its film at that step if it may (+0x4B) and all is
-// loaded. docs/re/pes-re-skip.md.
+// Every film PES plays in a match is a fox FixDemo player. Its button's method (slot 9, 0x141F18CC0: the bytes +0x54 and +0x56) ends the
+// film at its next step if it may be skipped (+0x4B) and all is loaded. A player polls the pads itself (slot 13, 0x141F57440) unless it is
+// deaf (+0x4E), which PES makes every film of a match in play: the walk-in and the ceremonies listen, a goal's, a foul's or a break's do
+// not. So the order asks the poll's other questions, whether this film may be skipped now (slot 20, 0x141F59DC0) and, for a goal's film,
+// whether its holder says no (+0x1B0, its object's +0x88), and presses. The replay has a button of its own, below.
+// docs/re/pes-re-skip.md.
 bool HeldBack(uint64_t player) {
   constexpr uint64_t kHolder = 0x1B0, kObjectOfHolder = 0x14041B640, kHolderAllows = 0x88, kFilms = 0x08, kFilmsEnd = 0x10;
   constexpr uint32_t kFirstGoalScene = 0x30001, kGoalScenes = 0x1B5;
@@ -98,14 +102,14 @@ bool HeldBack(uint64_t player) {
          At<uint32_t>(At<uint64_t>(player + kFilms)) - kFirstGoalScene < kGoalScenes;
 }
 
-// Whether the player looks for its button now; if it does and PES's conditions hold, it is pressed.
+// Whether the player plays its film now; if it does and PES's conditions hold, its button is pressed.
 bool PressSkip(uint64_t player) {
-  constexpr uint64_t kPoll = 0x141F57440, kPollSlot = 13 * 8, kMaySlot = 20 * 8, kStep = 0x1D8, kDeaf = 0x4E, kPressed = 0x54, kByButton = 0x56;
+  constexpr uint64_t kPoll = 0x141F57440, kPollSlot = 13 * 8, kMaySlot = 20 * 8, kStep = 0x1D8, kPressed = 0x54, kByButton = 0x56;
   constexpr uint32_t kPlays = 6;
   if (!player) return false;
   const uint64_t table = At<uint64_t>(player);
   if (At<uint64_t>(table + kPollSlot) != kPoll || At<uint32_t>(player + kStep) != kPlays) return false;
-  if (!At<uint8_t>(player + kDeaf) && uint8_t(CallPes(At<uint64_t>(table + kMaySlot), {player, 1})) && !HeldBack(player)) {
+  if (uint8_t(CallPes(At<uint64_t>(table + kMaySlot), {player, 1})) && !HeldBack(player)) {
     Store(player + kPressed, uint8_t{1});
     Store(player + kByButton, uint8_t{1});
   }
@@ -123,8 +127,8 @@ bool SkipScene(bool walk_in_only) {
   if (walk_in) return PressSkip(At<uint64_t>(owner + kOwnerEntrance));  // the button waits for the walk-in's film
   if (walk_in_only) return true;
   const uint64_t director = At<uint64_t>(kDirector), replay = At<uint64_t>(owner + kOwnerReplay);
-  for (const uint64_t player : {director ? At<uint64_t>(director + kDirectorScene) : 0, replay ? At<uint64_t>(replay + kReplayScene) : 0,
-                                At<uint64_t>(owner + kOwnerEntrance), At<uint64_t>(owner + kOwnerEnding)})
+  g_replay_skip = replay != 0;
+  for (const uint64_t player : {director ? At<uint64_t>(director + kDirectorScene) : 0, At<uint64_t>(owner + kOwnerEntrance), At<uint64_t>(owner + kOwnerEnding)})
     PressSkip(player);
   return true;
 }
@@ -158,4 +162,28 @@ void TraceOwner() {  // every change of the owner's state and step, and of the m
   const uint32_t now = uint32_t(owner ? At<uint16_t>(owner + kOwnerState) : 0xFFFF) << 16 | (match ? At<uint16_t>(match + kMatchLoadStep) : 0xFFFFu);
   if (now != last) std::fprintf(stderr, "pes_match: frame %d: owner %x step %x, match step %x\n", g_frame_number, now >> 16 & 0xFF, now >> 24, now & 0xFFFF);
   last = now;
+}
+
+void pes_fn_141F159F0(PesState& s);  // () -> who says whether a film may be skipped
+void pes_fn_141F15A50(PesState& s);  // (that, the film's kind) -> whether it may
+void pes_fn_1420B4010(PesState& s);  // (replay) -> whether nothing of it stands in the way
+void pes_generated_1420B4180(PesState& s);
+
+// (replay): PES asks every frame of a goal's replay whether it is to be ended, and reads button 8 of the pads to know (0x1420B41BA,
+// 0x1420B4229). There are no pads here: the order "skip" is that button, under PES's two conditions, and its press leaves what PES's
+// does (+0x4C, the pad +0x0D, +0x4F0). PES's caller ends the replay as ever.
+void pes_fn_1420B4180(PesState& s) {
+  constexpr int RAX = 0, RCX = 1, RDX = 2;
+  constexpr uint64_t kKind = 0x14, kWhoPressed = 0x0D, kAsked = 0x4C, kWaiting = 0x4F0;
+  const uint64_t replay = s.gpr[RCX], other = s.gpr[RDX];
+  if (g_replay_skip && pes::Call<bool>(s, pes_fn_141F15A50, pes::Call<uint64_t>(s, pes_fn_141F159F0), pes::At<uint32_t>(replay + kKind)) &&
+      pes::Call<bool>(s, pes_fn_1420B4010, replay)) {
+    pes::At<uint8_t>(replay + kWhoPressed) = 0;
+    pes::At<uint32_t>(replay + kAsked) = 1;
+    pes::At<uint64_t>(replay + kWaiting) = 0;
+    s.gpr[RAX] = 1;
+    return;
+  }
+  s.gpr[RCX] = replay, s.gpr[RDX] = other;
+  pes_generated_1420B4180(s);
 }
