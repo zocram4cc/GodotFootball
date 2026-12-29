@@ -231,6 +231,9 @@ addresses):
 
 No run emulated a function. The branch's C++ suite: 431 of 431 passed.
 
+Again on the head with `main` and the crests' branch `SceneEmblems` merged (the base: the same two, the branch's list of addresses, none
+of SimSpeed's work): 701-702, seed 3, 65,999 frames, all five builds equal. C++ suite 433 of 433.
+
 ## 8. `pes_match` and a start of PES's own
 
 `pes_match` refused a state made by `make_state.py` because the start's stand-ins (`apps/pes_match_boot*.cpp`,
