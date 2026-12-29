@@ -429,9 +429,13 @@ often (profile-guided optimisation). This layer was trained on one match, 705 v 
 Timed on a quiet PC, on the same 3,000 frames as section 0 (median, ms a frame): PES 1.271, the untrained layer 2.910, trained
 2.554, trained with ThinLTO 2.245.
 
-ThinLTO lets the compiler inline small functions across the library's files. Both its matches ended in a segmentation fault while
-the match was being taken down. The cause (read, not yet shown by a fixed build): `pes_match` writes a jump over the entry of some
-functions when it starts, and the inlined copy of such a function never reaches the jump, so PES's own code runs.
+ThinLTO lets the compiler inline small functions across the library's files. Both of those matches ended in a segmentation fault
+while the match was being taken down, because `pes_match` writes a jump over the entry of some functions when it starts and an
+inlined copy never reaches the jump.
+
+With the hooks kept apart (below) and built again, the layer of main at 312e9cd32 with ThinLTO ran the match 701 v 702 to its end,
+with main's frames and no crash. Its cup final was stopped for quiet before it ended. A second match in the same run has not been
+tried in this form.
 
 ### How it is used
 
@@ -495,8 +499,25 @@ files the change touches are compiled again (inferred, not timed).
 - The C++ suite passes (438 of 438, 89 of them skipped for lack of game data).
 - A match left in its middle and a second one started in the same run give main's frames too.
 
-**Open, and main does the same:** that second match is not the match it would be if played alone. Ball and players match for about
-5,400 frames of play and then differ; camera, hands and sound cues differ from the start. The cause has not been looked for.
+### A second match in one run
+
+Every match of a run gets a seed of its own: the first the one asked for or the computer's clock, each further one the next number. `pes_match` prints it. So a
+rematch is another match, as in PES. A first match is unchanged: 701 v 702 (65,546 frames) and a cup final (74,292) equal main's to the end.
+
+Started alone with `--seed` and that number, a later match should be the same match again. What it took, and what is missing:
+
+| what a match left behind | now |
+|---|---|
+| the clock the seeds are read from counts the frames since the run began | the seeding calls get the time at which the first match reached them |
+| the program's random generator went on from where the first match left it | made anew from the match's seed before the teams are put |
+| something not found | open |
+
+With both, a rematch and the same match alone seed at the same distances with the same values, 30 calls each, and roll the same forms. The kick-off is the
+same frame. Of two pairs, one had the ball and the men equal for all 453 frames looked at after the kick-off; in the other the men parted after 117 frames and the
+ball after 183. So a match file can repeat a later match only by playing the matches before it.
+
+An earlier version of this page said the seeds' clock was dealt with. It was not: that version changed the frame number around `0x141B34AD0`, which reads
+no clock but turns the ticks it is given into milliseconds.
 
 ### What it costs to build
 
@@ -508,8 +529,8 @@ Measured once each on the same PC:
 | `pes_match` | 167 MB | 177 MB | 165 MB |
 | linking `pes_match`, also after a change in `apps/` | 0.9 s | 0.9 s | 194 s |
 
-The linker's memory with ThinLTO has not been measured, nor has a ThinLTO cache, which should shorten a relink after a small change
-(inferred). A library built without `-flto=thin` links as fast as today.
+With a ThinLTO cache (`-Wl,--thinlto-cache-dir=DIR`), a link that found the cache filled took 7 s and 1.2 GB of memory. A relink
+after a change of one line has not been timed. A library built without `-flto=thin` links as fast as today.
 
 ### Other compilers
 

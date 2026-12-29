@@ -31,6 +31,7 @@ extern CapturedContext g_capture;
 extern PesState g_cpu;         // the processor PES's functions run on
 extern int g_frame_number;     // the logic frame being computed, counted from 1
 extern uint64_t g_seed;        // what a match loaded in this run is seeded with
+extern bool g_match_is_new;  // a match was just begun and has not yet asked the clock for a seed
 
 // A call of a PES function from outside any other: rcx, rdx and, where it takes a float, xmm1.
 struct Call {
