@@ -429,9 +429,13 @@ often (profile-guided optimisation). This layer was trained on one match, 705 v 
 Timed on a quiet PC, on the same 3,000 frames as section 0 (median, ms a frame): PES 1.271, the untrained layer 2.910, trained
 2.554, trained with ThinLTO 2.245.
 
-ThinLTO lets the compiler inline small functions across the library's files. Both its matches ended in a segmentation fault while
-the match was being taken down. The cause (read, not yet shown by a fixed build): `pes_match` writes a jump over the entry of some
-functions when it starts, and the inlined copy of such a function never reaches the jump, so PES's own code runs.
+ThinLTO lets the compiler inline small functions across the library's files. Both of those matches ended in a segmentation fault
+while the match was being taken down, because `pes_match` writes a jump over the entry of some functions when it starts and an
+inlined copy never reaches the jump.
+
+With the hooks kept apart (below) and built again, the layer of main at 312e9cd32 with ThinLTO ran the match 701 v 702 to its end,
+with main's frames and no crash. Its cup final was stopped for quiet before it ended. A second match in the same run has not been
+tried in this form.
 
 ### How it is used
 
@@ -495,16 +499,25 @@ files the change touches are compiled again (inferred, not timed).
 - The C++ suite passes (438 of 438, 89 of them skipped for lack of game data).
 - A match left in its middle and a second one started in the same run give main's frames too.
 
-**Open, and main does the same:** that second match is not the match it would be if played alone. What is known so far:
+### A second match in one run
 
-- **The seeds (ours, mended, unfinished).** PES seeds the match's random numbers from its clock, and our clock is the frame number of
-  the run, so a second match got other seeds. The frames that passed before the match are now left out at the seeding calls. A first
-  match is unchanged by that.
-- **Still different: the second match runs 11 frames ahead.** Both load their match on the same frame of it, and the first difference
-  is at the entrance scene, 587 frames later. With the second match shifted by 11 frames, players and scene objects are the same in
-  all 765 frames compared (up to where the measurement stopped).
-- **Not yet known:** what takes 11 frames less the second time (something that stays loaded is a guess), whether real PES does the
-  same, and why the camera differs at every shift.
+A match left in its middle and a second one started in the same run: that second match was not the match it would be if played
+first, so it could not be repeated. The cause, read from the program's frames, the loader's steps and the seeding calls:
+
+| what carried over | whose it is | now |
+|---|---|---|
+| the clock the seeds are read from was the number of frames since the run began | ours | a later match reads it as the first one did |
+| the program's random generator went on from where the first match left it | ours (PES's generator, never reseeded by us) | each match starts from it as the first one found it |
+| two loading packages stay loaded (the exhibition match menu's is one), so the match begins 11 frames sooner | PES's own code; whether the real PES keeps them was not checked, since it loads its menus before a first match too (inferred) | kept |
+
+A first match is unchanged by this. With it, the second match agrees with the same match played alone in ball, players and score for
+the first 6,600 frames after its seeding, and wherever the second match is begun in the first one (frame 3,000, 4,000 or 6,000) it
+is the same second match.
+
+**Still not equal.** After those 6,600 frames the two go different ways. Camera, hands, sound cues and a few scene objects differ
+from early on. Something else is carried over, and it has not been found. Ruled out: the loading time, the seeds' clock, the
+program's generator, the frame number itself and how long the first match ran. So until it is found, a match file can repeat a
+later match only by playing the same matches before it.
 
 ### What it costs to build
 
@@ -516,8 +529,8 @@ Measured once each on the same PC:
 | `pes_match` | 167 MB | 177 MB | 165 MB |
 | linking `pes_match`, also after a change in `apps/` | 0.9 s | 0.9 s | 194 s |
 
-The linker's memory with ThinLTO has not been measured, nor has a ThinLTO cache, which should shorten a relink after a small change
-(inferred). A library built without `-flto=thin` links as fast as today.
+With a ThinLTO cache (`-Wl,--thinlto-cache-dir=DIR`), a link that found the cache filled took 7 s and 1.2 GB of memory. A relink
+after a change of one line has not been timed. A library built without `-flto=thin` links as fast as today.
 
 ### Other compilers
 
