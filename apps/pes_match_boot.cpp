@@ -31,6 +31,7 @@
 #include "pes_match_coach.hpp"
 #include "pes_match_files.hpp"
 #include "pes_match_no_graphics.hpp"
+#include "pes_match_pads.hpp"
 #include "pes_match_addresses.hpp"
 #include "pes_match_flow.hpp"
 #include "pes_match_heap.hpp"
@@ -136,6 +137,7 @@ void (*LayerFunction(uint64_t va))(PesState&);
 [[gnu::weak]] void pes_fn_1419586C0(PesState&);
 [[gnu::weak]] void pes_fn_1414815E0(PesState&);
 [[gnu::weak]] void pes_fn_141B7D530(PesState&);
+[[gnu::weak]] void pes_fn_1420C2E60(PesState&);
 [[gnu::weak]] void pes_fn_1422F75B8(PesState&);
 [[gnu::weak]] void pes_fn_1422F7A68(PesState&);
 [[gnu::weak]] void pes_fn_141B7D7B0(PesState&);
@@ -411,13 +413,12 @@ void StartThread(PesState& s) {
   s.gpr[RAX] = 0;
 }
 
-// Two controllers are plugged in, one for each coach, and nobody touches them: without them PES stops a running match, asks for the sides again and takes
-// the coaches off. The packet's number never changes, as with a pad at rest.
+// Two controllers are plugged in, one for each coach: without them PES stops a running match, asks for the sides again and takes the coaches off. Nobody
+// touches them but in a replay (pes_match_pads.hpp).
 constexpr uint32_t kControllers = 2, kNotConnected = 1167;  // ERROR_DEVICE_NOT_CONNECTED
 void ControllerState(PesState& s) {  // XInputGetState(which, state)
-  constexpr size_t kStateBytes = 0x10;
   const bool there = uint32_t(s.gpr[RCX]) < kControllers;
-  if (there) std::memset(reinterpret_cast<void*>(s.gpr[RDX]), 0, kStateBytes);
+  if (there) Store(s.gpr[RDX], PadShown(uint32_t(s.gpr[RCX])));
   s.gpr[RAX] = there ? 0 : kNotConnected;
 }
 void ControllerAbilities(PesState& s) {  // XInputGetCapabilities(which, flags, abilities): an Xbox 360 pad's
@@ -1445,6 +1446,7 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x1419586C0, pes_fn_1419586C0, Yes},  // whether the shaders and effects are loaded; nothing here draws with them
     {0x1414815E0, pes_fn_1414815E0, StartSound},
     {0x141490B60, nullptr, ReadySheets},
+    {0x1420C2E60, pes_fn_1420C2E60, Yes},      // whether the bar of a replay is the menus' window in front; without it the replay takes no buttons
     {0x1422F75B8, pes_fn_1422F75B8, Yes},      // the library's: opens the streamed waves beside a sheet. Godot reads them, and the sheet closes without them
     {0x1422F7A68, pes_fn_1422F7A68, Nothing},  // the library's: ends what its players still play from a sheet that closes. It has none
     {0x141B7D530, pes_fn_141B7D530, RoomForSheet},
@@ -1639,6 +1641,7 @@ static void PutIn(void (*theirs)(PesState&), void (*ours)(PesState&), uint64_t v
   constexpr uint8_t kJump = 0xE9;  // and 32 bits, from behind them
   const auto from = reinterpret_cast<uint64_t>(theirs);
   const int32_t way = int32_t(reinterpret_cast<uint64_t>(ours) - (from + 5));
+  if (!pes_layer_kept_apart(va)) Die("a function written over may be inlined into its callers: build the layer knowing of it (build_layer.py)", va);
   if (!os::OpenCode(from, 1 + sizeof way)) Die("a function of the layer stays closed", va);
   Store(from, kJump);
   Store(from + 1, way);

@@ -273,7 +273,7 @@ Its log is `pes_start.log` beside it.
 | `... listed functions cannot be in the layer:` with `ModuleNotFoundError("No module named 'capstone'")` below | Type the `export` line (`GF_DIFF_PYTHON`) in this terminal and do step 4, then build again. |
 | `there is no clang++ in PATH: the layer is compiled with it` | Install `clang` (step 1). |
 | `... is not an image of the running game: make one with tools/pes21_import/dump_image.py` | `PES_EXE` names `PES2021.exe` or another wrong file. It must be the image from step 3. |
-| `... is another image than the one the address list was made for: ...` | Your PES is another version than this project was made from. That version cannot be used. |
+| `... is not from the PES2021.exe this was made from (it differs in: ...) ...` | Your PES is not the one this project was made from, which carries the 4chan Cup's changes. That PES cannot be used. If you use mods that change the running game, start PES without them and take the image again. |
 | `there is no file ...: --exe takes the dump of the running game` | The place in `PES_EXE` is wrong. |
 | the build stops with `Killed`, or the PC freezes | Out of memory. Run the line again with `CMAKE_BUILD_PARALLEL_LEVEL=2`. |
 

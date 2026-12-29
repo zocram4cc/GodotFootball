@@ -53,6 +53,7 @@
 #include "pes_match_frame.hpp"
 #include "pes_match_light.hpp"
 #include "pes_match_nets.hpp"
+#include "pes_match_pads.hpp"
 #include "pes_match_popups.hpp"
 #include "pes_match_process.hpp"
 #ifdef PES_READS
@@ -330,6 +331,7 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
     script.Apply(g_frame_number);
     TakeOrders(orders);
     CarryOutOrders(orders, options.edit_folder);
+    FeedReplay();
     SetCamera();
     AnswerLightPackages();
     StopMovies();
@@ -367,7 +369,7 @@ int main(int argc, char** argv) {
   GuardState();
 #endif
   if (options.teams_only) return ListTeams(), NoMatchStands() ? kNoMatch : 0;
-  ReadRuntimeSlots(options.image);
+  ReadRuntimeSlots();
   if (options.reads_game_files) {  // a layer without the scenes' functions plays on without their files
     if (LayerHolds(kSceneCameraKey)) g_files.Mount(options.game_root);
     else std::fprintf(stderr, "pes_match: the layer holds no goal scenes; they are not played\n");

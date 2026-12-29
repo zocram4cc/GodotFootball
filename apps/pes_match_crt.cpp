@@ -250,19 +250,13 @@ constexpr struct { uint64_t slot; void (*model)(PesState&); } kRuntime[] = {
     {0x14252FA10, MakeStreambuf}, {0x15B960F98, MakeStreambuf}, {0x14252F940, MakeOstream}, {0x15B960F90, MakeOstream}, {0x14252FAC8, MakeIostream}, {0x14252FAB0, Unmake}, {0x14252F990, Setw}, {0x14252F918, PutNumber<int32_t>}, {0x14252F948, Unmake}, {0x15B960F78, Unmake}, {0x14252FA08, Unmake}, {0x15B960FD8, Unmake}, {0x14252F930, Unmake}, {0x15B960FD0, Unmake}, {0x14252F968, Unmake}, {0x15B960FB8, Unmake},
     {0x14252F9F0, Sputc}, {0x15B961240, Sputc}, {0x14252F8D8, Sputn}, {0x15B9612A8, Sputn}, {0x14252F958, Setstate}, {0x15B961218, Setstate}, {0x14252FA48, No}, {0x15B961280, No}, {0x14252F7C0, Unmake}, {0x14252F7C8, Unmake}, {0x14252F7D0, Unmake}, {0x15B9610D8, Unmake}, {0x15B961118, Unmake}, {0x15B9611C8, Unmake}, {0x14252F928, Unmake}, {0x15B9610E0, Unmake},
     {0x14252F9E8, ForwardSputn}, {0x15B961248, ForwardSputn}, {0x14252F418, LocalTime}, {0x15B960B20, LocalTime}, {0x14252F338, InitializeLock}, {0x15B960C30, InitializeLock}, {0x14252F210, InitializeLock}, {0x15B960C40, InitializeLock}, {0x14252F1A8, MakeMutex}, {0x15B9609B0, MakeMutex}, {0x14252F1D8, Yes}, {0x15B960E80, Yes}, {0x14252FD70, Memcpy}, {0x14252FD68, Memcpy}, {0x14252FD98, Memset}};  // the table and the packer's copy of it
-std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: the state's import, or the one the layer was built from
+std::map<uint64_t, void (*)(PesState&)> g_runtime;  // by the address a call reaches: what the state's import slot holds
 
 }  // namespace
 
-void ReadRuntimeSlots(const char* image) {
-  std::FILE* const exe = std::fopen(image, "rb");
-  for (const auto& r : kRuntime) {
-    uint64_t built = 0;
-    if (!exe || !os::SeekFile(exe, r.slot - kImageBase) || std::fread(&built, sizeof built, 1, exe) != 1) Die("the image lacks an import slot", r.slot);
-    g_runtime[built] = g_runtime[At<uint64_t>(r.slot)] = r.model;
-  }
+void ReadRuntimeSlots() {
+  for (const auto& r : kRuntime) g_runtime[At<uint64_t>(r.slot)] = r.model;
   g_runtime[kSetw] = SetWidth;
-  std::fclose(exe);
 }
 
 void (*RuntimeModel(uint64_t va))(PesState&) {

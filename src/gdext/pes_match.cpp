@@ -92,6 +92,7 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("scene_objects", "alpha"), &PesMatch::scene_objects);
   ClassDB::bind_method(D_METHOD("stadium_shown"), &PesMatch::stadium_shown);
   ClassDB::bind_method(D_METHOD("play_camera"), &PesMatch::play_camera);
+  ClassDB::bind_method(D_METHOD("replays"), &PesMatch::replays);
   ClassDB::bind_method(D_METHOD("scene_exposure"), &PesMatch::scene_exposure);
   ClassDB::bind_method(D_METHOD("stands"), &PesMatch::stands);
   ClassDB::bind_method(D_METHOD("screens"), &PesMatch::screens);

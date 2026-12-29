@@ -40,7 +40,7 @@ int main() { PesState s{}; pes_fn_140001020(s); }
 def replaced():
     """What a program prints that defines two functions the unit holds and calls a third, which calls them."""
     with tempfile.TemporaryDirectory() as d:
-        for name, text in (("unit.cc", build_layer.replaceable(UNIT, {"140001000", "140001010"})), ("program.cc", PROGRAM)):
+        for name, text in (("unit.cc", build_layer.kept_apart(UNIT, {"140001000", "140001010"}, set(), set())), ("program.cc", PROGRAM)):
             with open(os.path.join(d, name), "w") as f:
                 f.write(text)
         subprocess.run([*build_layer.COMPILE, "unit.cc"], cwd=d, check=True)

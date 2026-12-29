@@ -32,7 +32,7 @@ def main():
             f.write("no image\n")
         for name, exe, says in (("a missing file", os.path.join(d, "absent"), "no file"),
                                 ("a file that is no image", text_path, "not an image"),
-                                ("an image with other code", image_path, layer_list.image_id(image_path))):
+                                ("an image with other code", image_path, "is not from the PES2021.exe this was made from")):
             r = subprocess.run(["bash", COMMAND, "--exe", exe, "--out", out], capture_output=True, text=True,
                                env={**os.environ, "GF_DIFF_PYTHON": sys.executable})
             check("%s is refused in one line that says so: %s" % (name, r.stderr.strip()[-300:]),
