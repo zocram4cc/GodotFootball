@@ -8,7 +8,8 @@ a match, with your own teams from Documents/KONAMI (only read). A state that is 
 minute and 4 GB.
 
 First a blank state is laid down: the image gives everything but the program's variables; those come from PES2021.exe, as Windows lays them down
-(.data, its tail zero). Beside them stand one thread's block, its thread-local variables and an empty stack. The program then runs PES's start on it.
+(.data, its tail zero). The slots of the program's imports get an address a function, where the image holds none. Beside them stand one thread's
+block, its thread-local variables and an empty stack. The program then runs PES's start on it.
 """
 import argparse
 import os
@@ -23,6 +24,20 @@ from pes_image import IMAGE_BASE, Image  # noqa: E402
 PAGE = 0x1000
 DATA = b".data"
 IMPORT_DIRECTORY, TLS_DIRECTORY = 1, 9  # their numbers among the data directories of the file's header
+# PES's own import table, in .rdata, with its slots at 0x14252F000. The header names another, whose slots are in .tls$. In the running game both
+# hold the same addresses; in PES2021.exe each slot holds its own function's name.
+OWN_IMPORTS = 0x143394CD8
+# Where the addresses begin of the functions no Windows has given one: no code lies there, and the match program's own such addresses are elsewhere.
+STAND_INS = 0x6FFD00000000
+# Windows holds each of these as one function, and the match program knows it under the second name.
+SAME_FUNCTION = {
+    "api-ms-win-crt-convert-l1-1-0.dll!atoi": "api-ms-win-crt-convert-l1-1-0.dll!atol",
+    "msvcrt.dll!memcpy": "vcruntime140.dll!memcpy",
+    **{"msvcp140.dll!?%s@?$basic_streambuf@DU?$char_traits@D@std@@@std@@%s" % (name, rest): "msvcp140.dll!?_Unlock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAAXXZ"
+       for name, rest in (("_Lock", "UEAAXXZ"), ("imbue", "MEAAXAEBVlocale@2@@Z"))},
+    "msvcp140.dll!??5?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@P6AAEAVios_base@1@AEAV21@@Z@Z":
+        "msvcp140.dll!??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@P6AAEAVios_base@1@AEAV21@@Z@Z",
+}
 THREAD = 0x7F0000000           # where the thread's block, its variables and its stack go: nothing of PES's lies there
 STACK_BYTES = 0x800000
 STACK_ROOM = 0x1000            # left free above the first call
@@ -62,9 +77,8 @@ class File(Image):
         most = 512
         return self.at(va, most).split(b"\0")[0].decode()
 
-    def imports(self):
-        """(slot, "library!function") of everything the program takes from Windows."""
-        library = self.directory(IMPORT_DIRECTORY)
+    def imports(self, library):
+        """(slot, "library!function") of what the import table at `library` takes from Windows."""
         while True:
             names, _, _, name, slots = struct.unpack("<5I", self.at(library, 20))
             if not name:
@@ -81,6 +95,20 @@ class File(Image):
         directory = self.directory(TLS_DIRECTORY) - IMAGE_BASE
         begin, end, index, _, zeros, _ = struct.unpack("<QQQQII", self.at(IMAGE_BASE + directory, 40))
         return self.at(begin, end - begin) + bytes(zeros), index
+
+
+def bind(exe, held):
+    """(slot, address, name) of every slot the program takes a Windows function through. A dump of the running game holds Windows' addresses; in
+    PES2021.exe a slot holds its function's name or number, and gets an address of ours, one for each function."""
+    addresses, slots = {}, []
+    for table in (OWN_IMPORTS, exe.directory(IMPORT_DIRECTORY)):  # of two names for one address, the program takes the later: the header's table
+        for slot, name in exe.imports(table):
+            value = struct.unpack("<Q", held.pread(8, slot - IMAGE_BASE))[0]
+            function = SAME_FUNCTION.get(name, name)
+            if not 1 << 32 <= value < 1 << 63:  # an address in memory is above the 4 GB a name's place lies in, and under an ordinal's mark
+                value = addresses.setdefault(function, STAND_INS + 16 * len(addresses))
+            slots.append((slot, value, name))
+    return slots
 
 
 def lay_down_blank(exe_file, image, to):
@@ -101,24 +129,32 @@ def lay_down_blank(exe_file, image, to):
     struct.pack_into("<Q", thread, pointers - THREAD, block)
     thread[block - THREAD:block - THREAD + len(variables)] = variables
 
-    with open(to + "/mem.bin", "wb") as mem:
-        mem.write(data)
+    slots = bind(exe, held)
+    ours = {data_at: data}  # the image's pages the state holds itself, by their addresses
+    for page in sorted({slot // PAGE * PAGE for slot, _, _ in slots}):
+        ours[page] = bytearray(held.pread(PAGE, page - IMAGE_BASE))
+    for slot, value, _ in slots:
+        struct.pack_into("<Q", ours[slot // PAGE * PAGE], slot % PAGE, value)
+
+    end = IMAGE_BASE + held.size // PAGE * PAGE
+    with open(to + "/mem.bin", "wb") as mem, open(to + "/native_maps.txt", "w") as maps:
+        at = IMAGE_BASE
+        for start, pages in sorted(ours.items()) + [(end, b"")]:
+            if start > at:
+                maps.write("%x %x %x 1\n" % (at, start - at, at - IMAGE_BASE))
+            if pages:
+                maps.write("%x %x %x 0\n" % (start, len(pages), mem.tell()))
+                mem.write(pages)
+            at = start + len(pages)
+        maps.write("%x %x %x 0\n" % (THREAD, len(thread), mem.tell()))
         mem.write(thread)
-    end = held.size // PAGE * PAGE
-    with open(to + "/native_maps.txt", "w") as maps:
-        maps.write("%x %x %x 1\n" % (IMAGE_BASE, va, 0))
-        maps.write("%x %x %x 0\n" % (data_at, len(data), 0))
-        after = va + len(data)
-        maps.write("%x %x %x 1\n" % (IMAGE_BASE + after, end - after, after))
-        maps.write("%x %x %x 0\n" % (THREAD, len(thread), len(data)))
     registers = [0] * 16
     registers[RSP] = top - STACK_ROOM
     with open(to + "/native_ctx.bin", "wb") as ctx:  # CapturedContext: entry, ret, teb, flags, mxcsr, 16 registers, 16 of 128 bits
         ctx.write(struct.pack("<5Q", 0, 0, teb, FLAGS_START, MXCSR_START) + struct.pack("<16Q", *registers) + bytes(16 * 16))
     open(to + "/start.txt", "w").close()
     with open(os.path.join(to, IMPORTS), "w") as imports:
-        for slot, name in exe.imports():
-            imports.write("%x %x %s\n" % (slot, struct.unpack("<Q", held.pread(8, slot - IMAGE_BASE))[0], name))
+        imports.writelines("%x %x %s\n" % line for line in slots)
 
 
 def documents():
