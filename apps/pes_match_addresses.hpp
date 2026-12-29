@@ -16,6 +16,8 @@ constexpr uint64_t kFadeState = 0x08, kFadeLasts_s = 0x0C, kFadeElapsed_s = 0x10
 // The replay (docs/ports/pes-port-MatchCamera.md): its people and ball are objects of its own, played from the recorder's buffer.
 constexpr uint64_t kMatchOwner = 0x1437F89E0, kOwnerReplay = 0x138;                    // game_mode::MatchListener; its match::Replay while there is one
 constexpr uint64_t kOwnerState = 0x28, kOwnerStep = 0x29;
+// The players of PES's films (fox FixDemo): the director's in play, the replay's, and the owner's own for the walk-in and the end.
+constexpr uint64_t kDirector = 0x1436F3F88, kDirectorScene = 0x1E0, kReplayScene = 0x350, kOwnerEntrance = 0x18F38, kOwnerEnding = 0x18F40;
 // Whoever PES draws, a man of the match, of a scene or of a replay, is a draw::util::Human on one shared model per player.
 constexpr uint64_t kManHuman = 0x7D0, kReplayManHuman = 0x48, kSceneManHuman = 0x48;
 constexpr uint64_t kManFaceHands = 0x938, kSceneManFaceHands = 0x58, kReplayManFaceHands = 0x118;  // what moves his face and fingers
