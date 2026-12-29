@@ -1,6 +1,6 @@
 # SimSpeed: what a translated function costs, and the form that costs less
 
-State: the preparation without the PC. **No time was measured**: every number below is a count of instructions (taken from the
+State: the preparation and the byte comparisons (section 7). **No time was measured**: every number below is a count of instructions (taken from the
 processor's own counter or from the compiled objects) or of cache lines (computed). Whether fewer instructions are less time, and
 by how much, is for the measurement runs on a quiet PC.
 
@@ -163,8 +163,12 @@ runs none). Each such access is therefore a place where the match's memory or th
 Hand-written code, the models and the string instructions keep the lookup, and stay lenient.
 
 **Finding them.** `PES_REFUSED=FILE` makes `pes_match` collect every access the lookup refuses, by address, width, direction and
-calling code, with its count (`apps/pes_match_refused.hpp`). `go1.sh` runs it over PES's start and over a whole match. Not run yet:
-**whether a match relies on such a read is not known**, and one match shows only what it reaches.
+calling code, with its count (`apps/pes_match_refused.hpp`). PES's start: none. Two whole matches: none until the match was taken
+down, then 212 reads of 8 bytes at address 0 by CRI's sound library (0x1422EFE80, 0x1422F0CB8, 0x1422F0E0C), and the form with
+plain loads ended there with a fault. **Mended**: these walk two lists named by a table at 0x143AAB720, which CRI's one-time setup
+0x1422F0C40 fills. `pes_match` answers the sound itself, so that setup never ran. A match from a start of PES's own now has the
+table's two pointers written (`apps/pes_match_boot.cpp`); the lists are empty, as PES's are at first. Since then: no refused
+access in either match.
 
 ## 6. `-march`: what it brings, and what a PC has
 
@@ -191,7 +195,7 @@ So nothing so far asks for more than the plain x86-64 build; `go2.sh` times the 
 
 ## Worth doing next (inferred from the counts)
 
-1. `--identity-memory` with `--locals`, if the run shows equal frames, less time and no refused access.
+1. `--identity-memory` with `--locals`, if the run shows less time (section 7: frames equal, no refused access).
 2. Only then -O2/-O3 and LTO: they act on what is left.
 
 ## The measurement runs (not run)
@@ -204,11 +208,37 @@ Two scripts in the lane's scratch folder, for a quiet PC; the times are estimate
 - `go2.sh`, about 4 hours: the other flags and levels, five runs of each, three matches at once, the match of 26-12, byte equality
   of every build over a whole match, and five timed whole matches of the base and of the best form.
 
-Both run `pes_match_emulate` from a start state of PES's own, because `pes_match` cannot go on from such a state. Its chain of
-lookups was longer than `pes_match`'s, so the gain of section 4 there overstates the one in `pes_match`. The first bound uses
-`native_replay.cpp`, which now runs a saved state's first frame as PES's whole frame; it was never tried on a saved state and may
-fail there.
+Both run `pes_match_emulate` for every build, the base included, whose `pes_match` cannot go on from a start of PES's own. Its
+chain of lookups was longer than `pes_match`'s, so the gain of section 4 there overstates the one in `pes_match`. The first bound
+uses `native_replay.cpp`, which now runs a saved state's first frame as PES's whole frame; it was never tried on a saved state and
+may fail there.
 
 6.6 ms against 13 ms is **not explained**. One thing is in an old run's log: its first 6,000 frames took 30 s (5 ms a frame), the
-next 6,000 took 76 s (13 ms), so the part of the match a median covers matters. The script splits play from the rest, runs three
-matches at once and repeats the match of the 6.6.
+next 6,000 took 76 s (13 ms), so the part of the match a median covers matters. The scripts split play from the rest, run three
+matches at once and repeat the match of the 6.6.
+
+## 7. Byte equality over whole matches (run, 29-12-26)
+
+Every byte of every frame but the measured time and the commit, against the base (the branch's starting point, with its list of
+addresses):
+
+| build | 701-702, seed 3: 65,546 frames | 711-701, seed 5, teams from an EDIT folder: 81,635 frames |
+|---|---|---|
+| the branch (one lookup, layer as before) | equal | equal |
+| `--locals --identity-memory`, -O2 | equal | equal |
+| the same, -O3 -march=native | equal | equal |
+| the branch's `pes_match`, no emulator in the program | equal | equal |
+
+No run emulated a function. The branch's C++ suite: 431 of 431 passed.
+
+## 8. `pes_match` and a start of PES's own
+
+`pes_match` refused a state made by `make_state.py` because the start's stand-ins (`apps/pes_match_boot*.cpp`,
+`pes_match_no_graphics.cpp`) were built into `pes_match_emulate` alone. None of them needs the emulator, so both programs have them
+now, and a match from such a state runs in `pes_match` (the table above).
+
+**Making** the state still needs `pes_match_emulate`: PES's start reaches 8,840 functions the layer's list does not hold (8,523 in
+PES's own code, 317 among the packer's), because the list was only ever grown from matches. Tried once: with those added (and what
+they call, 11,138 addresses) the layer builds, after the translator was mended for a function entered behind the `ret` of its
+chained chunk (0x14016D490). The next round of the start then ran into a piece of the packer's code that is not listed as PES's own
+(0x1449B9EA4); the start stops there on purpose, for a person to decide. The growth was not kept.

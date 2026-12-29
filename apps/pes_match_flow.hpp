@@ -19,6 +19,4 @@ bool InBreak();                    // between two periods, or behind the match: 
 bool WaitsAtBreak();               // at the menu of a break, until somebody goes on
 bool WaitsAfterTheMatch();         // at the menu behind the whole match and its replays
 void PressContinue();              // at a break, after it was shown for a while
-#ifdef PES_EMULATE
 void TraceOwner();                 // prints every change of the owner's state and step, and of the match's load step
-#endif

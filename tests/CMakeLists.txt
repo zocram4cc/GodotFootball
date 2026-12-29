@@ -282,6 +282,12 @@ add_test(NAME translate_local_registers_test
 \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_local_registers.py'")
 set_tests_properties(translate_local_registers_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
+# A listed entry behind a ret of its .pdata range is translated from there: synthetic image. Without GF_DIFF_PYTHON the test skips (77).
+add_test(NAME translate_entry_behind_ret_test
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
+\"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_entry_behind_ret.py'")
+set_tests_properties(translate_entry_behind_ret_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+
 # synth.py: one spec on a small fixture writes byte-identical states twice, perturbs only its fields, retargets "as", and refuses
 # an unknown key. Plain python3 (the static path needs no harness Python).
 add_test(NAME translate_synth_test

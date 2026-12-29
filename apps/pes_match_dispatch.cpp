@@ -15,10 +15,6 @@
 #include "pes_match_process.hpp"
 #include "pes_match_system.hpp"
 
-#ifdef PES_EMULATE
-[[gnu::weak]] void (*PesStandIn(uint64_t va))(PesState&);
-#endif
-
 extern "C++" {
 #ifdef _WIN32  // an address is a `long long` there
 #define ADDRESS_LETTER "y"
@@ -38,9 +34,7 @@ void ReturnZero(PesState& s) { s.gpr[RAX] = 0; }
 
 // What answers only while something holds: asked at every call. No other list below holds these addresses.
 PesDispatch WhileItHolds(uint64_t va) {
-#ifdef PES_EMULATE
   if (const auto corner = NetCorner(va)) return {corner};
-#endif
   if (const auto light = LightService(va)) return {light};
   return {AnswerListener(va)};
 }
@@ -48,9 +42,7 @@ PesDispatch WhileItHolds(uint64_t va) {
 // What answers the same for as long as the program runs: asked once an address.
 PesDispatch ForGood(uint64_t va) {
   if (const auto written = pes::GuardedFunction(va)) return {written};
-#ifdef PES_EMULATE
-  if (const auto stand_in = PesStandIn ? PesStandIn(va) : nullptr) return {stand_in};
-#endif
+  if (const auto stand_in = PesStandIn(va)) return {stand_in};
   if (const auto math = NetMath(va)) return {math};
   for (uint64_t skipped : kSkippedListeners)
     if (va == skipped) return {ReturnZero};

@@ -2405,16 +2405,21 @@ def translate_one(image_path, asm_text, va, pilot, capstone_fallback=True,
     lines = parse_lines(asm_text)
     v = va if isinstance(va, int) else int(va, 16)
     start = v  # the function the decoded body belongs to
+    label = None  # v, where the walk from the function's first byte does not come to it
     if not lines and capstone_fallback:
         lines = capstone_decode(image_path, v)
         if not lines:
             lines, start = body_holding(image_path, v), pdata_of(image_path).containing(v)
+            label = v
+        elif not any(a == v for a, _, _ in lines):  # a second entry behind a ret (14016D490)
+            label = v
+            lines = capstone_decode(image_path, v, v)
     if not lines:
         return None, ["// EMPTY: no instructions at %s" % va]
     lines = resolve_rip(lines, image_path, start)
     if capstone_fallback and not asm_text:
         import pdata
-        lines = with_falls(lines, pdata.falls(decoded(image_path, start, v if start != v else None)))
+        lines = with_falls(lines, pdata.falls(decoded(image_path, start, label)))
     labels, jmpreg = prepass(lines, img)
     # The body is emitted in address order: an entry that is not its lowest address (a chunk below the function, a label) is
     # jumped to (1440D2670's switch table is a chained chunk below it, so the body began with the table's bytes).

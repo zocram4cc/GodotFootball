@@ -378,13 +378,8 @@ int main(int argc, char** argv) {
   std::fprintf(stderr, "pes_match: a match loaded in this run has the seed %llu\n", static_cast<unsigned long long>(g_seed));
 
   SetUpCpu();
-#ifdef PES_EMULATE
   if (std::getenv("PES_BOOT")) return SetInstall(options.game_root), BootPes(options.state_dir), 0;
-#endif
-  if (script.own_clock_ms) {
-    if (!GoOnFromOwnStart) Die("the state is one of PES's own start, which this program cannot go on from");
-    GoOnFromOwnStart(options.state_dir, script.own_clock_ms);
-  }
+  if (script.own_clock_ms) GoOnFromOwnStart(options.state_dir, script.own_clock_ms);
   PutTeamFiles(options);
   if (options.for_menus) PutFromEdit(options.edit_folder, 0, 0);
   else if (options.home) PutFromEdit(options.edit_folder, options.home, options.away);
