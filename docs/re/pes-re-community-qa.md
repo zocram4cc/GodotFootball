@@ -92,7 +92,7 @@ Ranked against the open work list in the brief: A5 restarts, A4 carrier units, r
 ### F12. Skill cards with no verified consumer (negative static sweeps)
 
 - **Claim (A, 2026-10-17 to 2026-10-18):** Step On Ball Control (bit 32), Outside Curler (bit 15), No Look Pass (bit 28) and Rabona (bit 16) have no `CheckSkill_Live` caller and no confirmed direct mask read in the sweep. The auditor calls them motion or clip-selection cards, inert in the match logic. Heading (bit 6) is a shoot-only +5 on header kicks. The auditor recommends a CE watchpoint on the mask to close them.
-- **Status:** the four negative results are **NEW** and **PARTIAL**: our skill table lists them with no consumer status (`pes-re-matchlogic.md:149`, `:164`, `:165`, `:166`). Heading +5 for SHOOT **CONFIRMS** `pes-re-contact.md:359` and `pes-re-kick-accuracy-port.md:10`. Not verified by me; the static sweep may miss computed-offset reads.
+- **Status:** the four negative results are **NEW** and **PARTIAL**: our skill table lists them with no consumer status (`pes-re-matchlogic.md:149`, `:164`, `:165`, `:166`). Heading +5 for SHOOT **CONFIRMS** `pes-re-contact.md:359` and `pes-re-kick-accuracy-port.md:10`. Not verified by me; the static sweep may miss computed-offset reads. **Corrected 29-12-26:** it did. All four skills have readers; see [pes-re-skill-triggers](pes-re-skill-triggers.md), sections 15, 16, 28 and 32.
 
 ### F13. Mechanic corrections that stop docs absorbing wrong claims
 
@@ -136,7 +136,7 @@ Columns: ID | date | src | claim | evidence (poster) | status (doc:line) | my ch
 | P9 | 2026-10-17 | A | Track Back: skips widening (bit 23), chaser DA→99 local only | decompile 1405C0630 | PARTIAL anim-select-2:348 | dec (bit 23) |
 | P10 | 2026-10-17 | A | Chip Shot Control halves aim-scatter bump on kind-54 kicks | decompile 1406B4000 | NEW | dec |
 | P11 | 2026-10-17 | A | PK Specialist: base offset 0.5 → 0.4 in same calc | decompile 1406B4000 | NEW | dec |
-| P12 | 2026-10-18 | A | Step On Ball Control, Outside Curler, No Look Pass, Rabona: no consumer found | static sweep | NEW (negative, PARTIAL) | - |
+| P12 | 2026-10-18 | A | Step On Ball Control, Outside Curler, No Look Pass, Rabona: no consumer found | static sweep | WRONG, corrected 29-12-26: all four have readers (pes-re-skill-triggers) | - |
 | P13 | 2026-10-18 | A | Heading card: +5 on header SHOOT only | contact research | CONFIRMS contact:359 | - |
 | P14 | 2026-10-18 | A | Destroyer readers: four sites (tackle, slide) | decompile (A) | PARTIAL: `0x140790441` in playing-styles and style-census; other three NEW | - |
 | P15 | 2026-10-17 | A | Low Lofted Pass: loft factor 3.5 vs 4.2; pass-type weight +1; range 18–50 m | decompile 0x140866F9A / 0x14053C475 / 0x1409805ED | NEW | - |
