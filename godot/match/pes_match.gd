@@ -586,8 +586,9 @@ func _start_match() -> bool:
 			options.append_array(["--" + option, str(args[option])])
 	if pes_match.start(library, _program(), args["pes-state"], _image(), options) == OK:
 		pes_match.order(_settings.camera_order())
-		if _order:
+		if not _filming:  # in a film nobody goes on from a break
 			pes_match.order("breaks wait")
+		if _order:
 			_give_planned_orders()
 		return true
 	push_error("PES's match did not start")

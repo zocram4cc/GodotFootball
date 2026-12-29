@@ -48,7 +48,11 @@ def check_image(exe, made_for):
     except (SystemExit, struct.error):  # verify_image's words for a file that is short or has no PE header
         raise SystemExit("%s is not an image of the running game: make one with tools/pes21_import/dump_image.py" % exe) from None
     if made_for not in (None, found):
-        raise SystemExit("%s is another image than the one the address list was made for: its hash is %s, the list's is %s" % (exe, found, made_for))
+        with open(os.path.join(IMPORT_DIR, "image_hashes.json")) as f:
+            bad, missing = verify_image.verify(exe, json.load(f))
+        differs = " (it differs in: %s)" % ", ".join(bad + missing) if bad + missing else ""
+        raise SystemExit("%s is not from the PES2021.exe this was made from%s. That one carries the 4chan Cup's changes: an exe without them, another "
+                         "version of PES, or an image taken of a modded game is refused." % (exe, differs))
     return found
 
 
