@@ -82,6 +82,11 @@ if(NOT WIN32)
   gtest_discover_tests(pes_match_coach_test)
 endif()
 
+add_executable(pes_match_objects_test pes_match_objects_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_objects.cpp)
+target_include_directories(pes_match_objects_test PRIVATE ${CMAKE_SOURCE_DIR}/apps ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/pes/translated)
+target_link_libraries(pes_match_objects_test PRIVATE GTest::gtest_main)
+gtest_discover_tests(pes_match_objects_test)
+
 add_executable(pes_fdc_test pes_fdc_test.cpp)
 target_link_libraries(pes_fdc_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_fdc_test)

@@ -17,6 +17,7 @@
 #include "pes_match_debug.hpp"
 #include "pes_match_files.hpp"
 #include "pes_match_flow.hpp"
+#include "pes_match_objects.hpp"
 #include "pes_match_popups.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_sound.hpp"
@@ -34,6 +35,7 @@ constexpr uint64_t kCameraMoved = 0x58;  // a byte, by 0x141EAF630: 0 when the e
 constexpr int32_t kFadeKeeps = 2, kFadeGoes = 3;
 constexpr uint64_t kReplayView = 0x20, kReplayBall = 0x170, kReplayMen = 0x178;        // match::ReplayBall, 25 match::ReplayHuman in the men's order
 constexpr uint64_t kReplayBallPosition = 0x20, kReplayBallRotation = 0x2C;  // 0x14217C9B0 turns it between two recorded ones
+constexpr uint64_t kReplayBallDrawn = 0x18;                                 // its draw::Ball (0x14217C870)
 constexpr uint64_t kBallVtable = 0x14259AF10, kBallData = 0x10;     // Copy<BallInfo> and the memory of its two copies (0x14042F230), a place of its own
 constexpr uint64_t kBallPosition = 0x8C, kBallRotation = 0x98;       // in there: sample 0 of the ball's predicted path: where it is now
 
@@ -129,7 +131,7 @@ void ReadReport(pes::MatchReport& out) {
 // What this frame tells besides the pictures of the men and the ball.
 void ReadNews(int number, float frame_ms, pes::MatchFrame& frame) {
   frame.number = uint32_t(number);
-  frame.objects.hidden = frame.objects.count = 0;
+  frame.objects.hidden = frame.objects.count = frame.objects.balls = 0;
   frame.moved.count = frame.moved.joints = 0;
   frame.stadium = At<uint32_t>(At<uint64_t>(kPreReadStadium) + kStadiumId);
   ReadSurroundings(frame);
@@ -149,6 +151,8 @@ void ReadReplay(uint64_t replay, pes::MatchFrame& frame) {
     const uint64_t ball = At<uint64_t>(replay + kReplayBall);
     std::memcpy(frame.ball, reinterpret_cast<const void*>(ball + kReplayBallPosition), sizeof frame.ball);
     std::memcpy(frame.ball_rotation, reinterpret_cast<const void*>(ball + kReplayBallRotation), sizeof frame.ball_rotation);
+    const uint64_t drawn = At<uint64_t>(ball + kReplayBallDrawn);
+    frame.ball_shown = drawn && At<uint8_t>(drawn + kDrawBallShown);
     for (int i = 0; i < pes::kMatchMen; ++i) {
       const uint64_t man = At<uint64_t>(replay + kReplayMen + 8 * uint64_t(i));
       ReadReplayMan(man, frame.men[i]);
@@ -162,6 +166,7 @@ void ReadPlay(pes::MatchFrame& frame) {
   const uint64_t ball = Ball();
   std::memcpy(frame.ball, reinterpret_cast<const void*>(ball + kBallPosition), sizeof frame.ball);
   std::memcpy(frame.ball_rotation, reinterpret_cast<const void*>(ball + kBallRotation), sizeof frame.ball_rotation);
+  frame.ball_shown = MatchBallShown(At<uint64_t>(kMatchSlot));
   for (int i = 0; i < pes::kMatchMen; ++i) {
     const uint64_t man = At<uint64_t>(kMenSlots + 8 * uint64_t(i));
     ReadMan(i, frame.men[i]);

@@ -70,6 +70,8 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("banner_colours"), &PesMatch::banner_colours);
   ClassDB::bind_method(D_METHOD("ball_position", "alpha"), &PesMatch::ball_position);
   ClassDB::bind_method(D_METHOD("ball_rotation", "alpha"), &PesMatch::ball_rotation);
+  ClassDB::bind_method(D_METHOD("ball_shown"), &PesMatch::ball_shown);
+  ClassDB::bind_method(D_METHOD("scene_balls", "alpha"), &PesMatch::scene_balls);
   ClassDB::bind_method(D_METHOD("take_opened_cuts"), &PesMatch::take_opened_cuts);
   ClassDB::bind_method(D_METHOD("shape_net", "mesh", "net", "alpha"), &PesMatch::shape_net);
   ClassDB::bind_method(D_METHOD("ball_known"), &PesMatch::ball_known);
@@ -477,6 +479,21 @@ void PesMatch::shape_net(const Ref<ArrayMesh>& mesh, int net, double alpha) {
 }
 
 bool PesMatch::ball_known() const { return Q(now_.ball_rotation).length_squared() > 0; }
+
+Array PesMatch::scene_balls(double alpha) const {
+  Array out;
+  const pes::SceneBall* const before = before_.objects.ball;
+  for (uint32_t i = 0; i < now_.objects.balls; ++i) {
+    const pes::SceneBall& ball = now_.objects.ball[i];
+    const auto same = [&](const pes::SceneBall& was) {
+      return was.slot == ball.slot && V(was.position).distance_squared_to(V(ball.position)) < kJump_m * kJump_m;  // else a new scene placed it
+    };
+    const pes::SceneBall* found = std::find_if(before, before + before_.objects.balls, same);
+    const pes::SceneBall& was = found != before + before_.objects.balls ? *found : ball;
+    out.push_back(Transform3D(Basis(Q(was.rotation).slerp(Q(ball.rotation), real_t(alpha))), V(was.position).lerp(V(ball.position), real_t(alpha))));
+  }
+  return out;
+}
 
 Vector2 PesMatch::marker_place(int marker, double alpha) const {
   const pes::MatchHud &a = before_.hud, &b = now_.hud;
