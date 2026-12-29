@@ -372,7 +372,11 @@ func _open_menu() -> void:
 	_run_match(false)
 	_menu.open(_team(0), _team(1), not pes_match.over())
 
+# The menus open over play only: in a scene or a replay the button skips it, as in PES.
 func _open_pause() -> void:
+	if not pes_match.play_camera():
+		pes_match.order("skip")
+		return
 	_run_match(false, true)
 	_report.open(_report.Kind.PAUSE)
 
@@ -434,7 +438,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	elif key.physical_keycode == _key("key-pause", KEY_ESCAPE) and _team(0) != 0:
 		_open_pause()
-	elif key.physical_keycode == _key("key-menu", KEY_F2) and _menu:
+	elif key.physical_keycode == _key("key-menu", KEY_F2) and _menu and pes_match.play_camera():
 		_open_menu()
 
 # system.conf: --system FILE, else beside the teams of --edit FOLDER, else in the user's own folder. What no option gives is taken
