@@ -1,5 +1,5 @@
 // Player skills of ours, beside PES's 41 cards: what PES 2021 gives to single players by their number, for anybody. Which player has which stands in
-// his team file (docs/team-files.md). Nothing here knows PES's memory; pes_adapter.cpp does.
+// his team file (docs/edit.md). Nothing here knows PES's memory; pes_adapter.cpp does.
 #pragma once
 #include <cstdint>
 

@@ -67,7 +67,7 @@ For Lurker and Storming Full Back we looked for one in more than ten matches eac
 
 ## Giving a skill to a player
 
-1. Take the team out of your save as a team file ([team files](../../../docs/team-files.md)), or export the whole save as an
+1. Take the team out of your save as a team file ([team files](../../../docs/edit.md)), or export the whole save as an
    EDIT folder.
 2. In its `skills` list, write our skills beside PES's:
 

@@ -55,7 +55,7 @@ add_library(pesfmt STATIC
 target_include_directories(pesfmt PUBLIC src)
 target_link_libraries(pesfmt PUBLIC ZLIB::ZLIB)
 
-# Teams of PES 17 to 21, from their EDIT saves and from team files (docs/team-files.md).
+# Teams of PES 17 to 21, from their EDIT saves and from team files (docs/edit.md).
 target_sources(pesfmt PRIVATE src/pes/saves/save.cpp src/pes/saves/team_file.cpp src/pes/saves/format.cpp src/pes/saves/edit_folder.cpp src/pes/saves/system_file.cpp)
 add_executable(pes_teams apps/pes_teams.cpp)
 target_link_libraries(pes_teams PRIVATE pesfmt)

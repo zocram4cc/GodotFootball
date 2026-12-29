@@ -1,4 +1,4 @@
-// The names of our skills and the goal celebrations of single players: what a team file writes (docs/team-files.md) and skills.cpp reads.
+// The names of our skills and the goal celebrations of single players: what a team file writes (docs/edit.md) and skills.cpp reads.
 #pragma once
 #include <cstdint>
 #include <string_view>

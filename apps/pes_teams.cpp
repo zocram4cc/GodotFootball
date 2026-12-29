@@ -1,4 +1,4 @@
-// The teams of an EDIT save of PES 17 to 21, as team files (docs/team-files.md).
+// The teams of an EDIT save of PES 17 to 21, as team files (docs/edit.md).
 //   pes_teams SAVE                 lists the save's teams
 //   pes_teams SAVE NUMBER [FILE]   writes one team, to FILE or to the screen
 //   pes_teams --check FILE         reads a team file and says what is wrong with it

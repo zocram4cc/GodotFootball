@@ -1,4 +1,4 @@
-// The team file, read and written (docs/team-files.md). Settings, skills and styles carry the names PES 2021's English menu gives them
+// The team file, read and written (docs/edit.md). Settings, skills and styles carry the names PES 2021's English menu gives them
 // (common/menu's all.str); where a value has no name, its number stands.
 
 #include <algorithm>
@@ -895,7 +895,7 @@ namespace {
 
 void WriteTeam(const Team& team, std::string& out) {
   out +=
-      "# A team for GodotFootball: change it in any text editor (docs/team-files.md). '#' starts a comment.\n"
+      "# A team for GodotFootball: change it in any text editor (docs/edit.md). '#' starts a comment.\n"
       "# A man is named by his shirt number, or @3 for the third of the list; '-' is nobody.\n"
       "# A name in the skills list or behind '#' is only a help: the numbers and the order of the players count.\n";
   if (team.pes >= 17 && team.pes <= 19)
