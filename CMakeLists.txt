@@ -257,6 +257,13 @@ if(_pes_frame_layer)
                       LINKER:--wrap=_Z27pes_service_anime_singletonR8PesState
                       LINKER:--wrap=_Z16pes_fn_14001DC20R8PesState)
   set_target_properties(pes_match PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
+  # A layer that does not know of a hook may have inlined the function, and the hook would do nothing without a word.
+  find_package(Python3 COMPONENTS Interpreter REQUIRED)
+  add_custom_target(pes_hooks_check COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/dev/translate/check_hooks.py ${_pes_frame_layer} VERBATIM)
+  if(TARGET pes_layer)
+    add_dependencies(pes_hooks_check pes_layer)
+  endif()
+  add_dependencies(pes_match pes_hooks_check)
 endif()
 # Two development builds of it.
 # pes_match_emulate: what the layer lacks runs in a CPU emulator, and PES_FOUND names the file its addresses go to. Needs unicorn (pip install
