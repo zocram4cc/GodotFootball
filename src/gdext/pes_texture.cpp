@@ -98,6 +98,17 @@ std::vector<Ref<Image>> LoadPesImages(const pes::PesVfs& vfs, const std::string&
                                       PesTextureKind* kind) {
   auto bytes = vfs.Read(path, error);
   if (!bytes) return {};
+  if (path.ends_with(".png")) {  // PES's own crests
+    PackedByteArray data;
+    data.resize(int64_t(bytes->size()));
+    std::memcpy(data.ptrw(), bytes->data(), bytes->size());
+    Ref<Image> png;
+    png.instantiate();
+    if (png->load_png_from_buffer(data) != OK) { *error = "not a PNG: " + path; return {}; }
+    png->generate_mipmaps();
+    if (kind) *kind = PesTextureKind::Flat;
+    return {png};
+  }
   // The older versions' files and mods are WESYS-packed or plain .dds.
   if (pes::IsWesys(*bytes) && !(bytes = pes::UnwrapWesys(*bytes, path.c_str(), error))) return {};
   auto ftex = pes::IsDds(*bytes) ? pes::ParseDds(*bytes, error) : pes::ParseFtex(*bytes, error);
