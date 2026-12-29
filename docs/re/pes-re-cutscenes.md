@@ -483,10 +483,8 @@ records (7):
        only edit setting that is the signature celebration, 80 of 100 in all; after the signature celebration it is an edit setting, or 4 without one.
      - The caller draws again when the scene equals the previous one.
      The golazo scenes and two further branches (`0x140471590`, `0x1404B59E0`) come before this draw and lower all these numbers.
-   - The modes come from the man's record, `+0x48` (`0x1414C1300`), copied by `0x1404B8C70`. Which button sets which mode is not read.
-     Looked for in vain. Of the 78 functions that call the record's finder `0x140A489A0`, a search for plain writes to a `+0x48` found four: two write other numbers,
-     and `0x140472BD0` and `0x140473990` write to their own stack. The writes of 6, 7 and 8 into a `+0x48` that were read are not it (`0x140DF3530` fills a menu's list, `0x142338AA0` and `0x142338E9C` are library code). Next: a match with a button held after a goal,
-     watching the field.
+   - The modes come from the man's record, `+0x48` (`0x1414C1300`), copied by `0x1404B8C70`. In Coach Mode nobody presses a button for a celebration (owner): they are set in
+     the EDIT, and the computer chooses, by the draw of mode 8 (INF: 8 is what the goal's object is filled with, `0x140478B20`). What writes the other modes was not found and is not needed.
    - **Random generic** is `FUN_140477400`:
      - start from the pool of all goal scenes with flag bit 6;
      - filter by bit 11, 12 or 13 according to goal-ctx[0] ∈ {0, 1, 2} (INF med: the goal "level");
