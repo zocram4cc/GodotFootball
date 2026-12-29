@@ -18,6 +18,8 @@ func _initialize() -> void:
 	var state := {"replay": true}  # a lambda keeps its own copy of a local
 	var pad := preload("res://match/pes_replay_pad.gd").new()
 	root.add_child(pad)
+	await process_frame  # from here on it is in the tree
+	pad.set_process(false)  # the test calls it
 	pad.setup(played, func(name: String, key: Key) -> Key: return KEY_J if name == "key-replay-y" else key, func() -> bool: return state["replay"])
 	var press := func(key: Key, down := true) -> void:
 		var event := InputEventKey.new()

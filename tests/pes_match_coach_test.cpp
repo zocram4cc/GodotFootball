@@ -23,6 +23,7 @@ uint64_t g_order_at = 0;  // where PES's tick looks for its coach's order
 std::vector<std::array<int, 2>> g_seen;
 std::vector<std::array<uint32_t, 3>> g_queued;
 std::vector<uint64_t> g_pad_calls;  // PES's functions about the pads, as they were called
+uint64_t g_root = 0;                // PES's own root object
 
 template <class T>
 T& Word(uint64_t at) { return *reinterpret_cast<T*>(at); }
@@ -44,6 +45,7 @@ void pes_fn_140A3EFA0(PesState& s) {
 uint64_t CallPes(uint64_t va, std::initializer_list<uint64_t> arguments) {
   const uint64_t* const a = arguments.begin();
   if (va == 0x141523430) Word<uint8_t>(a[0] + 0x21 * a[2] + 1) = uint8_t(100 + a[1]);
+  if (va == 0x14149A470) return g_root;
   if (va == 0x141B5DFA0) g_pad_calls.push_back(va);
   return 0;
 }
@@ -133,7 +135,9 @@ TEST_F(Coach, AReplayAloneSeesTheController) {
   constexpr uint16_t kX = 0x4000;
   ASSERT_EQ(mmap(reinterpret_cast<void*>(kDevicesPage), 0x1000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0),
             reinterpret_cast<void*>(kDevicesPage));
-  Word<uint64_t>(kDevicesSlot) = New(0x300), Word<uint64_t>(owner_ + 0x138) = New(0x10);
+  const uint64_t replay = New(0x10);
+  g_root = New(0x200), Word<uint64_t>(kDevicesSlot) = New(0x300), Word<uint64_t>(owner_ + 0x138) = replay;
+  Word<uint8_t>(replay + 9) = 1;  // the away team scored
   g_pad_calls.clear();
 
   FeedReplay();
@@ -156,18 +160,20 @@ TEST_F(Coach, AReplayAloneSeesTheController) {
   Word<uint8_t>(owner_ + 0x2D) = 0;
   FeedReplay();
   EXPECT_EQ(g_pad_calls, std::vector<uint64_t>{kRead});
-  const PadState held = PadShown(0);
+  EXPECT_EQ(Word<uint8_t>(g_root + 0xB8), 1) << "PES takes no input while its window is behind";
+  const PadState held = PadShown(1);
   EXPECT_EQ(held.pad, (PadInput{kX, {0, 255}, {-32768, 32767, 0, 1}}));
-  EXPECT_EQ(PadShown(1).pad, PadInput{}) << "the second coach's stays at rest";
+  EXPECT_EQ(PadShown(0).pad, PadInput{}) << "the other coach's stays at rest";
   FeedReplay();
-  EXPECT_EQ(PadShown(0).packet, held.packet) << "nothing changed";
+  EXPECT_EQ(PadShown(1).packet, held.packet) << "nothing changed";
 
   Word<uint8_t>(owner_ + 0x28) = 0x10;
   g_pad_calls.clear();
   FeedReplay();
   EXPECT_EQ(g_pad_calls, std::vector<uint64_t>{kRead}) << "PES hears once that everything is let go";
-  EXPECT_EQ(PadShown(0).pad, PadInput{});
-  EXPECT_NE(PadShown(0).packet, held.packet);
+  EXPECT_EQ(Word<uint8_t>(g_root + 0xB8), 0);
+  EXPECT_EQ(PadShown(1).pad, PadInput{});
+  EXPECT_NE(PadShown(1).packet, held.packet);
   FeedReplay();
   EXPECT_EQ(g_pad_calls.size(), 1u);
   munmap(reinterpret_cast<void*>(kDevicesPage), 0x1000);

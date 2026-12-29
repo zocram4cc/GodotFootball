@@ -137,6 +137,7 @@ void (*LayerFunction(uint64_t va))(PesState&);
 [[gnu::weak]] void pes_fn_1419586C0(PesState&);
 [[gnu::weak]] void pes_fn_1414815E0(PesState&);
 [[gnu::weak]] void pes_fn_141B7D530(PesState&);
+[[gnu::weak]] void pes_fn_1420C2E60(PesState&);
 [[gnu::weak]] void pes_fn_1422F75B8(PesState&);
 [[gnu::weak]] void pes_fn_1422F7A68(PesState&);
 [[gnu::weak]] void pes_fn_141B7D7B0(PesState&);
@@ -1445,6 +1446,7 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
     {0x1419586C0, pes_fn_1419586C0, Yes},  // whether the shaders and effects are loaded; nothing here draws with them
     {0x1414815E0, pes_fn_1414815E0, StartSound},
     {0x141490B60, nullptr, ReadySheets},
+    {0x1420C2E60, pes_fn_1420C2E60, Yes},      // whether the bar of a replay is the menus' window in front; without it the replay takes no buttons
     {0x1422F75B8, pes_fn_1422F75B8, Yes},      // the library's: opens the streamed waves beside a sheet. Godot reads them, and the sheet closes without them
     {0x1422F7A68, pes_fn_1422F7A68, Nothing},  // the library's: ends what its players still play from a sheet that closes. It has none
     {0x141B7D530, pes_fn_141B7D530, RoomForSheet},

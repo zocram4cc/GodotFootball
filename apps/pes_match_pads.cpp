@@ -13,9 +13,16 @@ namespace {
 PadInput g_held;   // as ordered last
 PadState g_shown;  // as PES reads it
 bool g_ordered = false, g_feeds = false;
+uint32_t g_which = 0;  // the controller the replay listens to: the scorers' (INF)
 
 void Show(const PadInput& input) {
   if (std::exchange(g_shown.pad, input) != input) ++g_shown.packet;
+}
+
+// PES's input step (0x140402D80) lets the pads through while the game's window is in front, which this program has not.
+void SetWindowInFront(bool front) {
+  constexpr uint64_t kRoot = 0x14149A470, kWindowInFront = 0xB8;
+  Store(CallPes(kRoot, {}) + kWindowInFront, uint8_t{front});
 }
 
 // Reads the controllers that are plugged in; PES's input step, a job of every frame, takes it from there. PES's whole round (0x141B5DB50) would ask
@@ -49,12 +56,15 @@ bool TakePadOrder(const std::string& text) {
   return g_ordered = true;
 }
 
-PadState PadShown(uint32_t which) { return which == 0 ? g_shown : PadState{}; }
+PadState PadShown(uint32_t which) { return which == g_which ? g_shown : PadState{}; }
 
 void FeedReplay() {
   const bool runs = g_ordered && GoalReplayRuns();
   if (!runs && !g_feeds) return;
+  if (runs != g_feeds) SetWindowInFront(runs);
   g_feeds = runs;
+  constexpr uint64_t kReplayPad = 0x09;
+  if (runs) g_which = At<uint8_t>(At<uint64_t>(At<uint64_t>(kMatchOwner) + kOwnerReplay) + kReplayPad);
   Show(runs ? g_held : PadInput{});
   ReadPads();
 }

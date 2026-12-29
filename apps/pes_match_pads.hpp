@@ -1,5 +1,5 @@
-// The controller in the first coach's hands, for PES's Replay Control (docs/re/pes-re-skip.md). PES sees it in a replay only: in the match its
-// presses would count as a coach's.
+// The player's controller, for PES's Replay Control (docs/re/pes-re-skip.md). PES sees it in a goal's replay only, as the pad that replay listens to:
+// in the match its presses would count as a coach's.
 #pragma once
 #include <cstdint>
 #include <string>

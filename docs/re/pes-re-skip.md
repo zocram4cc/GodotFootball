@@ -81,7 +81,7 @@ replays: each cut goes through the cup's wipe as usual, and the pause menu stays
 
 ## Replay Control
 
-Read from the code on 29-12-26. No match has run with it yet.
+Read from the code and tried in a match on 29-12-26.
 
 **What it is.** A goal's replay asks its pad for button 1, A, in every frame (`0x1420B74FC`). Each press puts the next of four cameras of
 PES's in place: `CameraLow`, `CameraUp`, `CameraPlay`, `CameraWalk`, then the first again. The byte `+0x64C` holds the number of the camera
@@ -130,7 +130,27 @@ not, and it stays so: its page has not been tried here. The larger text comes wh
 match `st_net` have `X` for A, `A` for X, `D` for B, `W` for Y and `V` for Start. The arrow keys are the left stick.
 
 **How the input gets there.** PES reads the controllers in a thread of its own (`0x141B5C880`), which does not run here. Its input step,
-`0x140402D80`, then lets the pad manager take over what was read (`0x141B53060`). That is a job of every frame (`0x140406EF0`) and runs in our
-matches too: a match of ours saved at frame 12,000 has counted 12,000 of these steps (`+0x13C` of the root). So only the reading is missing.
+`0x140402D80`, a job of every frame, takes over what was read. Two questions about windows stand in between, and `pes_match` has no window:
 
-**What is written** is on the branch `ReplayControl`, until a match has run with it.
+- Is the game's window in front? The byte `+0xB8` of the game's root says so. While it is 0, the input step holds all pads at rest
+  (`+0xAC` of the pad manager). In the running PES it is 1.
+- Is the replay's bar the menus' window in front (`0x1420C2E60`)? If not, the owner sets the word at `0x140A86560` to 2, and the replay takes
+  no buttons.
+
+**Whose controller.** The replay listens to one pad, the number in its byte `+9`. In the match tried, the away team's goal named the second pad.
+INF: the scorers' side.
+
+**How it is done here.**
+
+1. `godot/match/pes_replay_pad.gd` gathers what the controllers and the keyboard hold and sends it as the order `pad`. The keys are those
+   above; `system.conf` can change those of the buttons. Meanwhile they do nothing for the coaches.
+2. `apps/pes_match_pads.cpp` shows that to PES in a goal's replay alone, as the pad the replay listens to. At any other time both pads are at
+   rest, or the match would take a press for a coach's.
+3. Before each frame of the replay it calls `0x141B5DFA0`, which reads the controllers. PES's whole round (`0x141B5DB50`) would ask
+   DirectInput too, which has no devices here.
+4. For the length of the replay the byte `+0xB8` is 1. `0x1420C2E60` always answers yes.
+
+Start, Space and Escape still skip.
+
+**Tried** with one goal's replay (teams 711 and 701, seed 3, 6,400 frames): each A put another camera in place, the stick moved it, and RT
+and the right stick were pressed too. Without a press the frames were the same as before the change, with a controller at rest and with none.
