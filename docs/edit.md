@@ -293,7 +293,8 @@ single players; with these numbers any player can have them. If a player is give
 show a player's celebration after every goal.
 
 The middle column is the player's number in PES's database. PES has some players more than once, for different times of their career,
-so a name can stand here twice. What each celebration looks like is not written down yet.
+so a name can stand here twice. The celebration is then the same one, except for Beckham's three and Maradona's two: 23 different ones in all.
+What each looks like is not written down yet.
 
 | celebration | PES player number | player |
 |---|---|---|
@@ -328,7 +329,7 @@ so a name can stand here twice. What each celebration looks like is not written 
 | 191 | 134632 | Frank Rijkaard |
 | 192 | 134666 | Jan Koller |
 | 193 | 134671 | Guti |
-| 194 | 134684 | not known yet |
+| 194 | 134684 | Zlatan Ibrahimović (most likely) |
 | 195 | 136057 | Pep Guardiola |
 | 196 | 136067 | Frank Rijkaard |
 | 197 | 136074 | Xavi |

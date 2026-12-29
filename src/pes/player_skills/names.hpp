@@ -47,7 +47,7 @@ inline constexpr uint32_t kCelebrated[] = {
     134632,  // 191 Frank Rijkaard
     134666,  // 192 Jan Koller
     134671,  // 193 Guti
-    134684,  // 194 no name known
+    134684,  // 194 Zlatan Ibrahimović, inferred: the same scene as 171
     136057,  // 195 Pep Guardiola
     136067,  // 196 Frank Rijkaard
     136074,  // 197 Xavi
