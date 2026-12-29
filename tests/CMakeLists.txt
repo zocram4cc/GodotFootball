@@ -167,6 +167,11 @@ add_executable(pes_match_abilities_test pes_match_abilities_test.cpp ${CMAKE_SOU
 target_include_directories(pes_match_abilities_test PRIVATE ${CMAKE_SOURCE_DIR}/apps)
 target_link_libraries(pes_match_abilities_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_match_abilities_test)
+add_executable(pes_match_calls_test pes_match_calls_test.cpp)
+target_include_directories(pes_match_calls_test PRIVATE ${CMAKE_SOURCE_DIR}/apps ${CMAKE_SOURCE_DIR}/src/pes/translated)
+target_compile_definitions(pes_match_calls_test PRIVATE PES_LAYER_ADDRESSES="${CMAKE_SOURCE_DIR}/tools/dev/translate/layer_addresses.txt")
+target_link_libraries(pes_match_calls_test PRIVATE GTest::gtest_main)
+gtest_discover_tests(pes_match_calls_test)
 
 add_executable(pes_exe_test pes_exe_test.cpp)
 target_link_libraries(pes_exe_test PRIVATE pesfmt GTest::gtest_main)
@@ -274,6 +279,19 @@ add_test(NAME translate_image_reads_test
   COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
 \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_image_reads.py'")
 set_tests_properties(translate_image_reads_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+
+# The translator's form with local registers (xlate.py --locals, pes_regs.hpp) leaves the plain form's registers, flags and memory:
+# a synthetic image, translated both ways, compiled with clang++ and run. Without GF_DIFF_PYTHON the test skips (77).
+add_test(NAME translate_local_registers_test
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
+\"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_local_registers.py'")
+set_tests_properties(translate_local_registers_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+
+# A listed entry behind a ret of its .pdata range is translated from there: synthetic image. Without GF_DIFF_PYTHON the test skips (77).
+add_test(NAME translate_entry_behind_ret_test
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
+\"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_entry_behind_ret.py'")
+set_tests_properties(translate_entry_behind_ret_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
 # synth.py: one spec on a small fixture writes byte-identical states twice, perturbs only its fields, retargets "as", and refuses
 # an unknown key. Plain python3 (the static path needs no harness Python).

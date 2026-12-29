@@ -10,6 +10,7 @@
 #include <iterator>
 #include <fstream>
 #include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -40,9 +41,7 @@
 
 void TellPesCallers();
 bool LayerHolds(uint64_t va);
-void (*LayerFunction(uint64_t va))(PesState&);  // null where the layer has none
-bool IsPlainCode(uint64_t va);
-
+void (*LayerFunction(uint64_t va))(PesState&);  
 // The layer's translations of the functions written anew below, where it has them.
 [[gnu::weak]] void pes_fn_1414A1310(PesState&);
 [[gnu::weak]] void pes_fn_1449E6DE0(PesState&);
@@ -1564,6 +1563,19 @@ const struct { uint64_t va; void (*theirs)(PesState&); void (*ours)(PesState&); 
 
 }  // namespace
 
+// Functions of PES's own that only lie among the packer's code. PES_PLAIN: their instructions' addresses, from tools/dev/packed_places.py.
+bool IsPlainCode(uint64_t va) {
+  static const std::set<uint64_t> plain = [] {
+    std::set<uint64_t> read;
+    if (FILE* list = std::getenv("PES_PLAIN") ? std::fopen(std::getenv("PES_PLAIN"), "r") : nullptr) {
+      for (unsigned long long at; std::fscanf(list, "%llx", &at) == 1;) read.insert(at);
+      std::fclose(list);
+    }
+    return read;
+  }();
+  return plain.contains(va);
+}
+
 // Where a function's code is scrambled: it begins with a jump into the packer's part, to a place that is not PES's own plain code.
 static uint64_t ScrambledAt(uint64_t va) {
   constexpr uint64_t kPackedLow = 0x143A00000;
@@ -1812,11 +1824,20 @@ static void TellCoaches() {
     std::fprintf(stderr, "boot: frame %d: in the match pad 1 is on side %u, coach %u; pad 2 on side %u, coach %u\n", g_frame_number, now & 0xFF, now >> 8 & 0xFF, now >> 16 & 0xFF, now >> 24);
 }
 
+// PES's sound library (CRI) walks two lists of its own when it lets a sound's parts go, as at a match's end. Its one-time setup 0x1422F0C40
+// points a table at them; this program answers the sound itself and that setup never runs, so the walk read the table's zeros: nothing with
+// PesState's lookup, a fault in a layer with plain loads. Both lists stay empty.
+static void ListSoundLibrary() {
+  constexpr uint64_t kTable = 0x143AAB720, kLists[] = {0x143AAB6A0, 0x143AAB6B8};
+  for (size_t i = 0; i < std::size(kLists); ++i) Store(kTable + 8 * i, kLists[i]);
+}
+
 void GoOnFromOwnStart(const std::string& dir, uint64_t clock_ms) {
   g_own_start = true;
   g_now_ms = clock_ms;
   ReadImports(dir);
   PutInOurs();
+  ListSoundLibrary();
 }
 uint64_t OwnClock_ms() { return g_own_start ? g_now_ms : 0; }
 

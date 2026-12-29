@@ -151,7 +151,6 @@ void PressContinue() {
   }
 }
 
-#ifdef PES_EMULATE
 void TraceOwner() {  // every change of the owner's state and step, and of the match's load step
   constexpr uint64_t kMatchLoadStep = 0x08;  // match::Match, a u32: 0 to 0x1C it loads, 0x1D it plays (docs/ports/pes-port-MatchLife.md 2)
   static uint32_t last = ~0u;
@@ -160,4 +159,3 @@ void TraceOwner() {  // every change of the owner's state and step, and of the m
   if (now != last) std::fprintf(stderr, "pes_match: frame %d: owner %x step %x, match step %x\n", g_frame_number, now >> 16 & 0xFF, now >> 24, now & 0xFFFF);
   last = now;
 }
-#endif

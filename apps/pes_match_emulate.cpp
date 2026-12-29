@@ -1,5 +1,6 @@
 // Development builds only (PES_EMULATE): what the layer lacks runs in a CPU emulator on the match's own memory, so one run finds all of it.
 #include "pes_match_emulate.hpp"
+#include "pes_match_boot.hpp"
 
 #include <unicorn/unicorn.h>
 #include <xmmintrin.h>
@@ -95,18 +96,6 @@ void MaskExceptions(uint64_t after) {
 }
 
 void Found(uint64_t va);
-// Functions of PES's own that only lie among the packer's code. PES_PLAIN: their instructions' addresses, from tools/dev/packed_places.py.
-bool IsPlain(uint64_t va) {
-  static const std::set<uint64_t> plain = [] {
-    std::set<uint64_t> read;
-    if (FILE* list = std::getenv("PES_PLAIN") ? std::fopen(std::getenv("PES_PLAIN"), "r") : nullptr) {
-      for (unsigned long long at; std::fscanf(list, "%llx", &at) == 1;) read.insert(at);
-      std::fclose(list);
-    }
-    return read;
-  }();
-  return plain.contains(va);
-}
 // Stops the emulator wherever the code goes on elsewhere than behind the last block and that place is held in C++, or the last block ended in a
 // return or a call: Emulate then decides what it is.
 void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
@@ -119,7 +108,7 @@ void OnBlock(uc_engine* uc, uint64_t address, uint32_t size, void*) {
       uc_emu_stop(uc);
       return;
     }
-    if (address >= kPesPackedLow && !IsPlain(address) && std::getenv("PES_BOOT")) {  // the packer's own code is never run in a start: a person decides what it is
+    if (address >= kPesPackedLow && !IsPlainCode(address) && std::getenv("PES_BOOT")) {  // the packer's own code is never run in a start: a person decides what it is
       std::fprintf(stderr, "boot: %#llx leads into packed code at %#llx\n", static_cast<unsigned long long>(r.left), static_cast<unsigned long long>(address));
       std::fprintf(stderr, "boot:   the calls there:");
       for (uint64_t at = Reg(UC_X86_REG_RSP), shown = 0; shown < 10 && at < Reg(UC_X86_REG_RSP) + 0x1000; at += 8)
@@ -260,7 +249,6 @@ void Emulate(PesState& s) {
 
 }  // namespace
 
-bool IsPlainCode(uint64_t va) { return IsPlain(va); }
 
 void (*PesEmulate(uint64_t va, void (*(*held)(uint64_t))(PesState&)))(PesState&) {
   if (!InCode(va)) return nullptr;

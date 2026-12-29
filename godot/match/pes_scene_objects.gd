@@ -2,6 +2,10 @@ extends Node3D
 ## The objects of the scene PES is playing, where PES puts them: the players' tunnel, staff that stands still, and what a skeleton moves (the cup,
 ## flags, the press and its cameras).
 
+const CREST := "common/render/symbol/flag/e_%06d_r_ll.png"
+const CREST_MATERIALS: Array[String] = ["symbol_home", "symbol_away"]
+const TEAM_ID_FACTOR := 100  # a man's number is his team's times this, and his place
+const AWAY_MAN := 11
 const CPK_PREFIX := "cpk_dat/"
 const PLATFORM_DIR := "#Win/"
 const NO_TASK := -1
@@ -11,6 +15,7 @@ const BAKED_MIRROR_LAYER := 1 << 18  # PesLighting's reflection probes leave it 
 
 var _library: PesLibrary
 var _shaders: Array[Shader] = []  # kept, so that the thread finds them loaded
+var _teams := []  # whose crests hang
 var _models := {}  # [PES's model path, its skeleton's or ""] -> as many of it as a scene has shown at once; none when the install lacks it
 var _cuts := PackedStringArray()  # PES's cut files whose models are still to be built
 var _task := NO_TASK  # a thread builds what one of them names
@@ -34,6 +39,7 @@ func expect(cuts: PackedStringArray) -> void:
 		_task = WorkerThreadPool.add_task(_build_cut.bind(cut, _models.duplicate()), false, "PES scene objects")
 
 func show_frame(pes_match: PesMatch, alpha: float) -> void:
+	_show_crests([pes_match.man_id(0) / TEAM_ID_FACTOR, pes_match.man_id(AWAY_MAN) / TEAM_ID_FACTOR])
 	for models: Array in _models.values():
 		for model: Node3D in models:
 			model.visible = false
@@ -83,7 +89,32 @@ func _stand(kind: Array, model: Node3D) -> void:
 	if model != null:
 		model.visible = false
 		add_child(model)
+		_hang_crests(model)
 	_models[kind] = [] if model == null else [model]
+
+# PES hangs the two teams' crests in its scenes' mats and arches (0x1419B1030): a mesh of the material "symbol_home..." wears the home
+# team's, "symbol_away..." the away team's. The pictures the models come with are stand-ins ("DUMMY EMBLEM").
+func _show_crests(teams: Array) -> void:
+	if teams == _teams or teams.has(0):  # 0: PES has no man there yet
+		return
+	_teams = teams
+	for models: Array in _models.values():
+		for model: Node3D in models:
+			_hang_crests(model)
+
+func _hang_crests(model: Node3D) -> void:
+	if _teams.is_empty():
+		return
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var material := mesh.get_active_material(0) as ShaderMaterial
+		for side in 2:
+			if material != null and material.resource_name.begins_with(CREST_MATERIALS[side]):
+				var crest := _library.load_texture(CREST % _teams[side])
+				if crest == null:
+					continue
+				var own := material.duplicate() as ShaderMaterial  # the model's other copies may be another match's
+				own.set_shader_parameter("Base_Tex_SRGB", crest)
+				mesh.set_surface_override_material(0, own)
 
 # In the thread.
 func _build_cut(cut: String, known: Dictionary) -> void:

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """build_layer.py: libpestranslated.a, every function of layer_addresses.txt translated from the user's image and compiled.
 
-Usage: tools/build_pes_layer.sh --exe PES_EXE --out DIR [--jobs N] [--windows]
+Usage: tools/build_pes_layer.sh --exe PES_EXE --out DIR [--jobs N] [--windows] [--cxxflags FLAGS] [--locals] [--identity-memory]
+
+The last three are for speed measurements and off by default: more compiler flags; each function's registers as its own locals;
+and with --locals, memory as plain loads and stores (pes_regs.hpp says which programs may link that).
 
 DIR/units holds the generated C++ (several functions a file), DIR/obj an object for each, both named by the hash of what they are made
 from; DIR/runs keeps the translation of each group of functions with what it asked of the list. So a second run translates only the groups a
@@ -121,7 +124,7 @@ def load_translator(exe, held):
     def translate(va):
         """(the function's C++, None), or (None, why there is none)."""
         try:
-            lines, why = driver.translate_one(va, "", exe, held, stubs=driver.MODEL_MAP)
+            lines, why = driver.translate_one(va, "", exe, held, stubs=driver.MODEL_MAP, locals_form=in_locals)
         except Exception as e:  # noqa: BLE001 - named with its address, with every other one that fails
             return None, "%s: %r" % (va, e)
         return ("\n".join(lines) + "\n", None) if lines else (None, "%s: %s" % (va, " ".join(why)))
@@ -161,9 +164,12 @@ class Asked:
         return self.answers[va]
 
 
-def hold(held):
-    global listed
-    listed = held
+in_locals = False  # --locals, set in every translating process
+
+
+def hold(held, locals_form=False):
+    global listed, in_locals
+    listed, in_locals = held, locals_form
 
 
 def kept_run(exe, runs_dir, made_by, run):
@@ -190,7 +196,7 @@ def put(path, text):
     os.replace(path + ".new", path)
 
 
-def translated_units(exe, image, addresses, out, jobs):
+def translated_units(exe, image, addresses, out, jobs, locals_form=False):
     """The names of the units of the listed functions and their dispatch table; translates unless `units.txt` was made from the same input."""
     sources = [p for p in glob.glob(os.path.join(HERE, "*.py")) + glob.glob(os.path.join(HERE, "*.json"))
                if not os.path.basename(p).startswith("test_")]
@@ -198,7 +204,7 @@ def translated_units(exe, image, addresses, out, jobs):
     unknown = replaced - set(addresses)
     if unknown:
         raise SystemExit("pes_match replaces functions that are not in the address list: %s" % " ".join(sorted(unknown)))
-    made_by = digest(image, *contents(sources + [os.path.join(HERE, "function_starts.txt")]))
+    made_by = digest(image, *contents(sources + [os.path.join(HERE, "function_starts.txt")]), *(["locals"] if locals_form else []))
     key = digest(made_by, *addresses, *sorted(wrapped), " ".join(sorted(replaced)))
     listing = os.path.join(out, "units.txt")
     if os.path.exists(listing):
@@ -218,7 +224,7 @@ def translated_units(exe, image, addresses, out, jobs):
     unit(gen_dispatch.text(addresses, gen_dispatch.natives()))  # first: it takes longest to compile
     held = frozenset("0x" + va for va in addresses)
     runs_dir, names = os.path.join(out, "runs"), set()
-    with concurrent.futures.ProcessPoolExecutor(jobs, initializer=hold, initargs=(held,)) as pool:
+    with concurrent.futures.ProcessPoolExecutor(jobs, initializer=hold, initargs=(held, locals_form)) as pool:
         runs = list(groups(addresses, wrapped))
         for run, (name, result) in zip(runs, pool.map(functools.partial(kept_run, exe, runs_dir, made_by), runs)):
             names.add(name)
@@ -245,8 +251,14 @@ def main():
     ap.add_argument("--out", required=True, help="the directory of the library and everything it is made from")
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or os.cpu_count()))
     ap.add_argument("--windows", action="store_true", help="for a pes_match.exe, compiled here with MinGW-w64's headers")
+    ap.add_argument("--cxxflags", default="", help="more flags for the compiler, after the build's own (a later -O wins)")
+    ap.add_argument("--locals", action="store_true", help="each function's registers and flags as its own locals (pes_regs.hpp)")
+    ap.add_argument("--identity-memory", action="store_true", help="with --locals: memory as plain loads and stores")
     args = ap.parse_args()
+    if args.identity_memory and not args.locals:
+        ap.error("--identity-memory is a form of --locals")
     target_flags, archiver = (FOR_WINDOWS, "x86_64-w64-mingw32-ar") if args.windows else ([], "ar")
+    more = args.cxxflags.split() + (["-DPES_IDENTITY_MEMORY"] if args.identity_memory else [])
     made_for, addresses = layer_list.read()
     layer_list.check_image(args.exe, made_for)
     if not shutil.which(COMPILE[0]):
@@ -255,7 +267,7 @@ def main():
     for d in ("units", "obj", "runs"):
         os.makedirs(os.path.join(out, d), exist_ok=True)
 
-    units = translated_units(exe, made_for, addresses, out, args.jobs)
+    units = translated_units(exe, made_for, addresses, out, args.jobs, args.locals)
     with open(os.path.join(RUNTIME, "pes_native.cpp")) as f:
         native = f.read()
     units.append(digest(native))
@@ -269,14 +281,14 @@ def main():
 
     @functools.lru_cache(None)
     def with_headers(names):
-        return digest(compiler, *COMPILE[1:5], *target_flags, *contents(included(names)))
+        return digest(compiler, *COMPILE[1:5], *target_flags, *more, *contents(included(names)))
 
     objects = {u: "%s-%s.o" % (u, built_with(u)) for u in units}
     todo = [u for u in units if not os.path.exists(os.path.join(out, "obj", objects[u]))]
 
     def compile_unit(u):
         target = os.path.join(out, "obj", objects[u])
-        r = subprocess.run(COMPILE + target_flags + ["-o", target + ".new", os.path.join(out, "units", u + ".cc")], capture_output=True, text=True)
+        r = subprocess.run(COMPILE + target_flags + more + ["-o", target + ".new", os.path.join(out, "units", u + ".cc")], capture_output=True, text=True)
         if r.returncode == 0:
             os.replace(target + ".new", target)
             return None

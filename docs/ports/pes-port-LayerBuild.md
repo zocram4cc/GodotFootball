@@ -15,9 +15,15 @@ or through CMake, which runs the same command first:
 cmake -S . -B build -G Ninja && CMAKE_BUILD_PARALLEL_LEVEL=5 cmake --build build --target pes_match
 ```
 
+A link that ends at `undefined reference to pes_layer_layout_N` has a library made before `PesState`'s layout changed: build the
+library again.
+
 The CMake target `pes_layer` exists when `PES_EXE` is given and `GF_PES_FRAME_LAYER` is empty; a plain `cmake --build build` builds neither it
 nor `pes_match`. `GF_PES_FRAME_LAYER=FILE` links a library that is already made, and `pes_match` is then part of a plain build, as before.
 The default job count is `CMAKE_BUILD_PARALLEL_LEVEL`, else every core.
+
+For speed measurements, off by default: `--cxxflags=FLAGS`, `--locals` and `--identity-memory` (`pes-port-SimSpeed.md`; a library built
+with `--identity-memory` is not for `pes_match_check`).
 
 ## What it does
 

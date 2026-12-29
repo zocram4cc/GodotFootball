@@ -209,6 +209,7 @@ void SaveState(const std::string& to, bool with_seed) {
   std::filesystem::create_directory(to, there_already);
   WriteMemory(to);
   WriteLists(to, with_seed);
+  WriteRefused();  // the start's run ends here, without coming to a frame of the match
   std::fprintf(stderr, "pes_match: state after frame %d saved to %s\n", g_frame_number, to.c_str());
 }
 

@@ -11,6 +11,10 @@ constexpr uint64_t kPage = 0x1000;
 constexpr uint64_t kImageBase = 0x140000000;
 constexpr uint64_t kTebStackBase = 0x08, kTebStackLimit = 0x10;          // NT_TIB: the thread's stack range
 
+// With PES_REFUSED=FILE: collects the accesses PesState's lookup refuses, and WriteRefused puts them into FILE (pes_match_refused.hpp).
+void ListenForRefused();
+void WriteRefused();
+
 // Says what went wrong and at which address or value, and ends the program.
 [[noreturn]] void Die(const char* what, unsigned long long at = 0);
 

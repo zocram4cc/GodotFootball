@@ -180,6 +180,7 @@ void SetUpCpu() {
   g_cpu.mem.flat = reinterpret_cast<uint8_t*>(1);
   g_cpu.mem.flat_base = 1;
   g_cpu.mem.flat_size = ~0ULL >> 1;
+  ListenForRefused();
 }
 
 // What was asked of this run's matches, on the command line and by the coaches, and how far it is carried out.
@@ -205,6 +206,7 @@ void TakeOrders(Orders& orders) {
   }
   if (orders.one_match && orders.left && NoMatchStands()) {  // left at its end, or by the order "leave"; without the option the program waits for another match
     std::fprintf(stderr, "pes_match: frame %d: the match is taken down\n", g_frame_number);
+    WriteRefused();
     std::_Exit(0);
   }
   if (orders.one_match && !orders.left && WaitsAfterTheMatch()) orders.leaving = orders.left = true;  // its replays are over; nobody will come and leave
@@ -348,6 +350,7 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
 #ifdef PES_EMULATE
     TraceOwner();
 #endif
+    WriteRefused();  // before the frame goes: the reader may end the program by leaving
     SendFrame(g_frame_number, frame_ms);
   }
 }
@@ -375,13 +378,8 @@ int main(int argc, char** argv) {
   std::fprintf(stderr, "pes_match: a match loaded in this run has the seed %llu\n", static_cast<unsigned long long>(g_seed));
 
   SetUpCpu();
-#ifdef PES_EMULATE
   if (std::getenv("PES_BOOT")) return SetInstall(options.game_root), BootPes(options.state_dir), 0;
-#endif
-  if (script.own_clock_ms) {
-    if (!GoOnFromOwnStart) Die("the state is one of PES's own start, which this program cannot go on from");
-    GoOnFromOwnStart(options.state_dir, script.own_clock_ms);
-  }
+  if (script.own_clock_ms) GoOnFromOwnStart(options.state_dir, script.own_clock_ms);
   PutTeamFiles(options);
   if (options.for_menus) PutFromEdit(options.edit_folder, 0, 0);
   else if (options.home) PutFromEdit(options.edit_folder, options.home, options.away);

@@ -21,6 +21,8 @@
 #include "pes_native.hpp"
 #include "pes_state.hpp"
 
+PES_LINKS_THE_LAYER
+
 // Of the layer (tools/build_pes_layer.sh).
 void pes_fn_1403FB410(PesState& s);
 void pes_fn_1403FB5B0(PesState& s);
