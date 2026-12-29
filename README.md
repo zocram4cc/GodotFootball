@@ -61,8 +61,8 @@ get the source, take a picture of your running PES's memory once, build the matc
 
 | key | does |
 |---|---|
-| `Space` | skips the walk-in |
-| `Escape` | stops the match: game plan, statistics, the course of the match, system settings, or back to the menus |
+| `Space` | skips the scene on the screen: the walk-in, a celebration, a replay, the ceremony |
+| `Escape` | stops the match: game plan, statistics, the course of the match, system settings, or back to the menus. During a scene it skips, like `Space` |
 | `F1` | shows the keys for coaching both teams while the match runs |
 | `F2` | opens the menus for another match |
 | `F3` | shows debug information |

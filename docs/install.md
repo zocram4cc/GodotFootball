@@ -229,7 +229,7 @@ The second line is needed once only.
 1. A window. The first time it says `PES 2021 starts for the first time, or your saves have changed.`: PES's own start runs for a minute or two and leaves the
    **start state** every match begins from (3.5 GB in Godot's user folder), with your teams from `Documents/KONAMI`, which is only read.
 2. PES's own menus. Choose the teams and the rest with the arrow keys, `Enter` and `Escape`, or the mouse (`R` picks a random team), then **Kick Off**.
-3. The match. `Space` skips the walk-in and `Escape` stops the match; [the other keys](../README.md#during-the-match). After the match the menus come back.
+3. The match. `Space` skips a scene, such as the walk-in or a celebration, and `Escape` stops the match; [the other keys](../README.md#during-the-match). After the match the menus come back.
 
 To play again later, type the same lines; the Windows line with `--import` is not needed.
 
