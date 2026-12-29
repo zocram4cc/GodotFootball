@@ -1,7 +1,8 @@
 # SimSpeed: what a translated function costs, and the form that costs less
 
 Where sections 0 to 8 write `--locals --identity-memory`, or "the new form", they mean what `tools/build_pes_layer.sh` now builds
-by default. Those two flags no longer exist. "Today's" or "the old" form is what `--by-lookup` builds now.
+by default. Those two flags no longer exist. "Today's" or "the old" form is what `--by-lookup` builds now. Since then the default
+also writes back less around direct calls (section 10); the tables of sections 0 to 8 are from before that.
 
 State: **measured** (section 0). Sections 1 to 6 are counts of instructions and cache lines from the preparation; 7 is byte
 equality, 8 the pure start.
@@ -49,9 +50,17 @@ Both sides use the runner's own stand-ins for Windows, and the layer borrows thr
 0x14149B870). Afterwards both forms' memory differs from PES's in the same 28 words. PES's code does not run on a start of PES's own,
 so this capture is the bound.
 
+Timed again on a quiet PC with the narrower write-backs of section 10, now the default (same 3,000 frames, five runs each in turn):
+
+| ms a frame | median | mean | worst 1% | spread of the run medians | times PES (median) |
+|---|---|---|---|---|---|
+| PES's own code | 1.235 | 1.619 | 2.73 | 1.232 to 1.250 | 1 |
+| the layer before section 10 | 3.077 | 3.952 | 7.01 | 3.067 to 3.126 | 2.5 |
+| the layer now | 2.869 | 3.729 | 6.52 | 2.840 to 2.924 | 2.3 |
+
 ### Where the default form's time over PES's lies
 
-From samples of the cycles. Of 2.3 ms a frame more than PES (mean):
+Before section 10; section 11 sorts the gap as it is now. From samples of the cycles. Of 2.3 ms a frame more than PES (mean):
 - 1.8 ms is inside PES's functions (PES 1.31, default 3.14). The 30 functions below hold 0.72 of it; the rest is spread thinly.
 - 0.45 ms more is outside them. Finding the function for a call through a table takes 0.44 ms (`pes_dispatch_lookup` 0.24, the
   runner's wrapper in front of it 0.19). `pes_match` has its own, shorter lookup (section 4), so this part is the runner's.
@@ -153,8 +162,8 @@ Read from the table:
 `tools/build_pes_layer.sh` builds it unless told `--by-lookup` (`pes-port-LayerBuild.md`, "The two forms of the library").
 
 - A function's registers and flags are its own variables (`src/pes/translated/pes_regs.hpp`). What it changed is written back before
-  every call and at its return, and all of it is read again after the call. So it leaves what the old form leaves, whatever PES does
-  with its registers.
+  a call and at its return, and read again after the call: all of it at a call through a table, only what the callee needs at a
+  direct call (section 10). So it leaves what the old form leaves, whatever PES does with its registers.
 - A read or write is a plain load or store at PES's address (`-DPES_IDENTITY_MEMORY`).
 - Compiled with `-O2`.
 
@@ -200,8 +209,8 @@ everything again. That also covers the rest:
 - **`-march=native`** allows fused multiply-add in C++ expressions. The translated float instructions are single SSE instructions
   and are not affected; the frames have to be compared all the same.
 
-A shorter form than this one would need each function's true inputs and outputs, found across the whole program. The counts above
-are what that analysis would have to get right.
+A shorter form than writing everything needs each function's true inputs and outputs, found across the whole program. The counts
+above are what that analysis has to get right. Section 10 does it, from the C++ the translator wrote rather than from PES's code.
 
 ## 4. Calls through a table: one lookup (on by default)
 
@@ -351,12 +360,12 @@ chained chunk (0x14016D490). The next round of the start then ran into a piece o
 6. Speed, not started: the store-forwarding stall (write a vector register in one 16-byte store), -O3 and the instruction levels
    without `-march=native` (`go2.sh`), PGO and LTO, matches at once on 8 cores.
 
-## 10. Narrower write-backs around direct calls (off until timed: `build_layer.py --call-sets`)
+## 10. Narrower write-backs around direct calls (on by default, not in `--by-lookup`)
 
 A direct call stores only the registers its callee may read before writing, or writes on some paths only, and loads again only what
 it may write. `tools/dev/translate/regsets.py` works these sets out from the generated C++. Calls through a table, wrapped, replaced
 and packed functions move everything. Counted over the 30 heaviest functions (each place once, not per execution): 47% fewer moves.
-Estimated, not measured: 0.3 to 0.6 ms of the capture's 4.0 ms mean.
+Measured: 7% less time a frame (median 3.077 to 2.869 ms, mean 3.952 to 3.729, section 0).
 
 **Equal to main's form** (main at 70f076637 built from a clean checkout; every byte of every frame but its measured time and the program's commit):
 
@@ -375,8 +384,33 @@ Working out the sets adds about 10 s to a layer build. The first version took 34
 each other holds 327,000 instructions and it solved whole functions again for every change. It now solves one instruction at a
 time, and gives the same sets for all 75,888 functions.
 
-**Not done:** the timing. Until it shows a gain, the sets stay off.
+## 11. Where the time over PES's lies now, by cause (nothing here is started)
 
-After that, not started: inlining the small callees into their callers. A call of a small `math` function costs our code 20 cycles
-more than PES's (72 against 54 for 0x140A92C80) plus about 11 for a level of calls; inlining could bring some 0.1 to 0.3 ms
-(a guess from the 30 heaviest, not counted).
+Cycle samples of PES's own code and of the layer (with section 10) on the same 3,000 frames, each sample sorted by the kind of
+instruction it hit and scaled to the measured means of section 0: **3.729 ms a frame against 1.619, 2.11 ms more**. The medians
+differ by 1.63 ms. A sample can land an instruction or two late, so the split between neighbouring kinds is rough (inferred).
+
+The first row belongs to the timing program, not to the game: `native_replay` looks a table call up the long way, `pes_match` has
+the short lookup of section 4. In the game that row is nearer 0.1 ms (inferred from 62 instructions against 339), and the gap
+nearer 1.75 ms.
+
+"Could bring" is a guess in every row. None was tried.
+
+| cause | ms over PES | what could be done | could bring, ms | what it costs, and the risk |
+|---|---|---|---|---|
+| finding the function of a table call (timing program only) | 0.43 | give `native_replay` the lookup of section 4 | 0 in the game; about 0.35 off the measurement | small; only the timing program changes |
+| saved registers stored and loaded at a function's entry and return | 0.37 | at a return, write only what some caller reads afterwards (section 10, the other way round) | 0.1 to 0.2 | medium: the same analysis turned round; a function called through a table still writes everything. A wrong set shows only where a match reaches it |
+| the compiler's own spills to its stack (16 of PES's registers and 5 flags do not fit) | 0.31 | profile-guided build (train on a match, build again) | unknown, maybe 0.1 to 0.3 for the whole program | small to try; the library takes two builds and a match |
+| saved registers around direct calls | 0.25 | inline small callees into callers | 0.1 to 0.2, with part of the call row | medium: wrapped and replaced functions have to stay apart; build time and size grow |
+| float arithmetic | 0.11 | none known: one instruction of PES is one of ours; the rest is probably compares that work out flags (inferred) | little | - |
+| vector arithmetic, lane moves and shuffles (PES's code is SSE already; nothing for wider vectors to add, section 6) | 0.10 | keep vector registers as one 16-byte value instead of two 8-byte halves | up to 0.1, and some spills | large: the text of every vector instruction changes |
+| memory reads and writes | 0.14 | leave out the return address written at each call | under 0.05 | unsafe: something may read it, and nothing here shows that nothing does |
+| branches | 0.12 | fewer tests for NaN and fewer flag branches | under 0.05 | small to medium |
+| calls, returns, stack frames | 0.09 | inlining, as above | counted above | - |
+| saved registers around table calls | 0.07 | know the possible targets of each call | under 0.05 | large, and a wrong target list is a silent error |
+| integer work, flags worked out | 0.11 | nothing single | - | - |
+| hand-written code, libraries, the rest | 0.01 | - | - | - |
+
+Across the rows: **writing the heaviest functions by hand** (`PES_REPLACE`). By hand, the five functions of section 2 came near PES's
+instruction counts. Before section 10 the 30 heaviest held 0.72 ms of the 1.8 ms over PES inside PES's functions. It costs work for
+each function and a check of each against PES's own result, and it can be stopped after any one.

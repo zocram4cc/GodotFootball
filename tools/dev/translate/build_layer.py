@@ -3,9 +3,10 @@
 
 Usage: tools/build_pes_layer.sh --exe PES_EXE --out DIR [--jobs N] [--windows] [--by-lookup] [--cxxflags FLAGS]
 
-By default a function's registers are its own locals and memory is plain loads and stores, at -O2 (pes_regs.hpp). --by-lookup builds
-the slower form at -O1, every access through PesMem, for the check builds, which compare what is read and written. --cxxflags adds
-compiler flags, for speed measurements.
+By default a function's registers are its own locals and memory is plain loads and stores, at -O2 (pes_regs.hpp), and a direct call
+moves only the registers its callee needs (regsets.py). --by-lookup builds the slower form at -O1, every access through PesMem and
+every register moved, for the check builds, which compare what is read and written. --cxxflags adds compiler flags, for speed
+measurements.
 
 DIR/units holds the generated C++ (several functions a file), DIR/obj an object for each, both named by the hash of what they are made
 from; DIR/runs keeps the translation of each group of functions with what it asked of the list. So a second run translates only the groups a
@@ -218,7 +219,7 @@ def put(path, text):
     os.replace(path + ".new", path)
 
 
-def translated_units(exe, image, addresses, out, jobs, locals_form=False, call_sets=False):
+def translated_units(exe, image, addresses, out, jobs, locals_form=False):
     """The names of the units of the listed functions and their dispatch table; translates unless `units.txt` was made from the same input."""
     sources = [p for p in glob.glob(os.path.join(HERE, "*.py")) + glob.glob(os.path.join(HERE, "*.json"))
                if not os.path.basename(p).startswith("test_")]
@@ -227,7 +228,7 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False, call_s
     if unknown:
         raise SystemExit("pes_match replaces functions that are not in the address list: %s" % " ".join(sorted(unknown)))
     made_by = digest(image, *contents(sources + [os.path.join(HERE, "function_starts.txt")]), *(["locals"] if locals_form else []))
-    key = digest(made_by, *addresses, *sorted(wrapped), " ".join(sorted(replaced)), *(["call-sets"] if call_sets else []))
+    key = digest(made_by, *addresses, *sorted(wrapped), " ".join(sorted(replaced)))
     listing = os.path.join(out, "units.txt")
     if os.path.exists(listing):
         with open(listing) as f:
@@ -254,7 +255,7 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False, call_s
             done += len(run)
             if len(results) % 50 == 0:
                 print("translated %d of %d functions" % (done, len(addresses)), flush=True)
-        if call_sets and locals_form:
+        if locals_form:
             results = narrowed(results, runs, replaced | {"%X" % int(w, 16) for w in wrapped})
         for run, (name, result, _) in zip(runs, results):
             names.add(name)
@@ -280,8 +281,6 @@ def main():
     ap.add_argument("--windows", action="store_true", help="for a pes_match.exe, compiled here with MinGW-w64's headers")
     ap.add_argument("--cxxflags", default="", help="more flags for the compiler, after the build's own (a later -O wins)")
     ap.add_argument("--by-lookup", action="store_true", help="every access through PesMem, for the check builds (slower)")
-    ap.add_argument("--call-sets", action="store_true",
-                    help="not yet timed (regsets.py): a direct call moves only what its callee needs; not for --by-lookup")
     args = ap.parse_args()
     target_flags, archiver = (FOR_WINDOWS, "x86_64-w64-mingw32-ar") if args.windows else ([], "ar")
     more = (BY_LOOKUP_FLAGS if args.by_lookup else PLAIN_FLAGS) + args.cxxflags.split()
@@ -293,7 +292,7 @@ def main():
     for d in ("units", "obj", "runs"):
         os.makedirs(os.path.join(out, d), exist_ok=True)
 
-    units = translated_units(exe, made_for, addresses, out, args.jobs, not args.by_lookup, args.call_sets)
+    units = translated_units(exe, made_for, addresses, out, args.jobs, not args.by_lookup)
     with open(os.path.join(RUNTIME, "pes_native.cpp")) as f:
         native = f.read()
     units.append(digest(native))
