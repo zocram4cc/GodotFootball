@@ -142,6 +142,18 @@ void ReadAll(const std::string& path, T& out) {
   close(fd);
 }
 
+// A state pes_match saved (its start.txt names the frame) was taken after a frame, not inside one: its first frame too is PES's whole
+// frame (pes_match.cpp PlayFrames).
+bool SavedBetweenFrames(const std::string& dir) {
+  FILE* f = fopen((dir + "/start.txt").c_str(), "r");
+  if (!f) return false;
+  char line[128];
+  bool saved = false;
+  while (!saved && fgets(line, sizeof line, f)) saved = !strncmp(line, "frame ", 6);
+  fclose(f);
+  return saved;
+}
+
 void MapSnapshot(const std::string& dir) {
   FILE* f = fopen((dir + "/native_maps.txt").c_str(), "r");
   if (!f) Die("no native_maps.txt: run native_replay.py");
@@ -935,6 +947,7 @@ int main(int argc, char** argv) {
     g_in = in;
     g_target = g_ctx.entry;
   };
+  const bool between_frames = SavedBetweenFrames(dir);
   const double t0 = Now();
   if (sigsetjmp(g_stop, 1)) {
     alarm(0);
@@ -961,7 +974,7 @@ int main(int argc, char** argv) {
         if (state < kWaitsRead || state > kWaitsDecode) g_handles.erase(g_handles.begin() + (long)k);
         else ++k;
       }
-      if (i && g_ctx.entry == kGraphRun) {
+      if ((i || between_frames) && g_ctx.entry == kGraphRun) {
         g_target = kKernelFrame;
         *(uint32_t*)(in.gpr[1] + kGraphWorkers) = 0;  // one frame's setting: the graph takes it and leaves "all workers"
         g_in.gpr[1] = in.gpr[3];  // rcx, rdx: its two arguments, which it holds in rbx and rdi when it calls the graph

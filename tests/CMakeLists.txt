@@ -162,6 +162,11 @@ add_executable(pes_match_abilities_test pes_match_abilities_test.cpp ${CMAKE_SOU
 target_include_directories(pes_match_abilities_test PRIVATE ${CMAKE_SOURCE_DIR}/apps)
 target_link_libraries(pes_match_abilities_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_match_abilities_test)
+add_executable(pes_match_calls_test pes_match_calls_test.cpp)
+target_include_directories(pes_match_calls_test PRIVATE ${CMAKE_SOURCE_DIR}/apps ${CMAKE_SOURCE_DIR}/src/pes/translated)
+target_compile_definitions(pes_match_calls_test PRIVATE PES_LAYER_ADDRESSES="${CMAKE_SOURCE_DIR}/tools/dev/translate/layer_addresses.txt")
+target_link_libraries(pes_match_calls_test PRIVATE GTest::gtest_main)
+gtest_discover_tests(pes_match_calls_test)
 
 add_executable(pes_exe_test pes_exe_test.cpp)
 target_link_libraries(pes_exe_test PRIVATE pesfmt GTest::gtest_main)

@@ -1,8 +1,8 @@
 # SimSpeed: what a translated function costs, and the form that costs less
 
-State: the preparation without the PC. **No time was measured**: every number below is a count of instructions, taken from the
-processor's own counter or from the compiled objects. Whether fewer instructions are less time, and by how much, is for the
-measurement run on a quiet PC.
+State: the preparation without the PC. **No time was measured**: every number below is a count of instructions (taken from the
+processor's own counter or from the compiled objects) or of cache lines (computed). Whether fewer instructions are less time, and
+by how much, is for the measurement runs on a quiet PC.
 
 ## 1. What a translated function costs (read from the code)
 
@@ -17,12 +17,13 @@ five flags.
 | 16 bytes | `rd128` / `wr128`, a call of about 35 instructions; the value comes back in two general registers and is put together again |
 | a vector instruction | load from `PesState`, the instruction itself, store to `PesState` |
 | `CALL` | the return address written through `Write<8>`, then a call that takes the state |
-| a call through a table | also `pes_dispatch_lookup`: a binary search over 75,841 addresses, **194 instructions** (counted over 65,536 random targets). In `pes_match` the call first passes the program's own list (`apps/pes_match_dispatch.cpp`: a `std::map` of 147 guarded functions, four comparisons), not counted |
+| a call through a table | also `pes_dispatch_lookup`: a binary search over 75,841 addresses, **194 instructions** (counted over 65,536 random targets). `pes_match` put its own list in front of it (guarded functions in a `std::map`, four more comparisons): **339 instructions** together. Both are one lookup now, section 4 |
 
-## Five functions
+## 2. Five functions
 
-Instructions executed for one call, callees included, the same inputs for every column. All forms give PES's own result on 20,000
-random inputs each (return value, the matrix written, the stack pointer, a kept register).
+Instructions executed for one call, callees included, the same inputs for every column, with the layer's own lookup at calls through
+a table. All forms give PES's own result on 20,000 random inputs each (return value, the matrix written, the stack pointer, a kept
+register).
 
 | function | what it is | PES | layer -O1 (today) | -O2 | -O3 | -O1 -march=native | -O3 -march=native | `--locals` | `--locals --identity-memory` | same, -O3 -march=native | by hand, -O1 | by hand, -O3 -march=native |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -47,7 +48,8 @@ Read from the table:
 - Local registers without plain memory bring nothing (column `--locals`): the registers have to be saved around every access call.
 - Both together come near the hand-written form. The hand form also writes back only what the Windows x64 rule lets a caller see,
   which section 3 shows is not allowed in general.
-- 0x1403FB410 stays at six times PES: about 194 of its 255 instructions are the one lookup of the call through a table.
+- 0x1403FB410 stays at six times PES: about 194 of its 255 instructions are the one lookup of the call through a table. In
+  `pes_match` that lookup is section 4's now.
 
 ## The switch
 
@@ -58,7 +60,7 @@ to the byte as before and as in an already built layer.
   unchanged. What the function changed is written back before every call and at the return, all of it is read again after the call.
   Unknown callers and callees need nothing else: the form leaves what the plain form leaves, whatever PES does with its registers.
 - `--identity-memory` (only with `--locals`): a read or write is a plain load or store at PES's address.
-- `--cxxflags "-O3 -march=native"`: more compiler flags.
+- `--cxxflags=...`: more compiler flags, written with the `=`.
 
 Checked: `tools/dev/translate/test_local_registers.py` (in ctest as `translate_local_registers_test`) translates functions that
 break the calling rule, compiles all three forms and compares registers, flags and memory; it fails when the write before a call,
@@ -102,21 +104,110 @@ everything again. That also covers the rest:
 A shorter form than this one would need each function's true inputs and outputs, found across the whole program. The counts above
 are what that analysis would have to get right.
 
+## 4. Calls through a table: one lookup (on by default)
+
+`apps/pes_match_dispatch.cpp` remembers what it answered for an address (`apps/pes_match_answered.hpp`): one probe of a table that
+holds only what the match has called. Only the first call of an address walks the old chain. It changes no result, needs no switch,
+and `pes_match_check` and `pes_match_emulate` build from the same files.
+
+Three answers hold only while something holds (the sound listener or the menus not running, the stadium's light being worked out,
+the nets of a start). They are asked at every call, before the table, and are never kept.
+
+| per call of an address, in `pes_match` | before | now |
+|---|---|---|
+| instructions | 339 | 62 |
+
+Cache lines of 64 bytes touched when a set of targets is called (computed from the 75,841 addresses; targets drawn in runs of eight
+neighbours):
+
+| targets called | binary search of the layer's table | the new table |
+|---|---|---|
+| 500 | 649 | 224 (16 KB) |
+| 2,000 | 1,987 | 913 (64 KB) |
+| 8,000 | 5,897 | 3,597 (256 KB) |
+
+How many targets a match calls is not known. The other way considered, a remembered target at each call site checked by one compare,
+is shorter when it hits. It was left out: the answers that change would have to be forgotten at every site (38,347 of them), and a
+call through a virtual table with many classes would miss often (inferred).
+
+Checked:
+- `pes_match_calls_test`: every address of the layer's list keeps its own function, no other address has one.
+- Once, outside the tests, with the program's real lookup files of before and after linked into one program: 75,851 addresses, asked
+  again across the changes of the sound listener and the menus, give the same function. The only difference is one address that
+  answers with a function returning 0, of which each of the two halves has its own copy. Four unknown addresses end with the same
+  `untranslated` message and status.
+
+Hooks, `--wrap` and `PES_REPLACE` act on the symbols the table points to and are untouched.
+
+## 5. `--identity-memory`: whether memory lies at PES's address
+
+**Why it does (read).**
+- `pes_match`: `LoadState` maps every range of the state at its recorded address and ends the program if one is taken; the image's
+  pages at 0x140000000; the heap and the system's arenas at fixed addresses; Windows' page of shared data. `SetUpCpu` gives
+  `PesState` one region, all of memory from address 1 with offset 0, and no service, window, image or segment region. So the lookup
+  itself already answers every address with itself.
+- `pes_match_emulate`: the same files and the same set-up; the emulator is given the same pages (`uc_mem_map_ptr`).
+- Windows: the ranges are reserved at the same addresses and a page is filled at its first touch by a fault handler
+  (`src/os/fixed_memory_windows.cpp`); the program is linked far from the image. A plain load faults and goes on as the lookup's own
+  load, which is one too.
+
+**A read or write outside it.**
+
+| the address | today | with `--identity-memory` |
+|---|---|---|
+| exactly 0, or in the upper half of the address space | a read gives 0, a write is dropped, without a word | fault: `pes_match` names the frame and the address and ends |
+| any other that nothing is mapped at | fault, the same message | the same |
+
+So only address 0 (and the upper half) differs. PES's own code faults there too, unless a handler of its own catches it (the layer
+runs none). Each such access is therefore a place where the match's memory or the layer is not PES's, and has to be found.
+Hand-written code, the models and the string instructions keep the lookup, and stay lenient.
+
+**Finding them.** `PES_REFUSED=FILE` makes `pes_match` collect every access the lookup refuses, by address, width, direction and
+calling code, with its count (`apps/pes_match_refused.hpp`). `go1.sh` runs it over PES's start and over a whole match. Not run yet:
+**whether a match relies on such a read is not known**, and one match shows only what it reaches.
+
+## 6. `-march`: what it brings, and what a PC has
+
+The programs are given away, so `-march=native` (the owner's 5800X3D) is for measuring only.
+
+| built with `--locals --identity-memory -O3` | five functions, executed | 651 functions in 11 units, instructions in the objects |
+|---|---|---|
+| nothing more (every x86-64 PC) | 44, 71, 613, 255, 433 | 152,128 |
+| `-march=x86-64-v2` (SSE4.2) | 44, 71, 613, 255, 438 | 144,618 (-4.9%) |
+| `-march=x86-64-v3` (AVX2, BMI2) | 43, 71, 613, 255, 434 | 139,731 (-8.2%) |
+| `-march=native` | 43, 71, 613, 255, 434 | 140,114 |
+
+- On the five functions no level brings anything. (What `-O3 -march=native` gained there in section 2 is `-O3`.)
+- What gets shorter in the units is the copying of the registers around calls, in moves of 16 bytes (v2) and 32 bytes (v3) in place
+  of 8. AVX alone on top of v2 and BMI alone add nothing.
+- The fused multiply-add rounds once where PES rounds twice. No fused instruction appeared in those units or in `pes_native.cpp`
+  even where allowed; every `-march` build still says `-ffp-contract=off`, as the hand-written functions do already.
+- The translated float instructions are the old SSE forms. Next to 32-byte moves some Intel processors pay for that; the 5800X3D
+  cannot show it (inferred).
+- Steam's [hardware survey of November 2026](https://store.steampowered.com/hwsurvey/Steam-Hardware-Software-Survey-Welcome-to-Steam):
+  SSE4.2 on 97.8% of players' PCs, AVX2 on 95.3%, BMI2 on 95.3%.
+
+So nothing so far asks for more than the plain x86-64 build; `go2.sh` times the levels.
+
 ## Worth doing next (inferred from the counts)
 
-1. `--identity-memory` with `--locals`, if the run shows equal frames and less time.
-2. A direct table from address to function in place of the binary search, and in front of it no `std::map`.
-3. Only then -O2/-O3 and LTO: they act on what is left.
+1. `--identity-memory` with `--locals`, if the run shows equal frames, less time and no refused access.
+2. Only then -O2/-O3 and LTO: they act on what is left.
 
-## The measurement run (not run)
+## The measurement runs (not run)
 
-A script in the lane's scratch folder, for a quiet PC: builds the layer as it is, -O2, -O3, -O3 with `-march=native`, the new form
-and the new form with -O3; then for each the stretch of 3,000 frames five times, `perf stat` and `perf record` by function and by
-PES's module (modules inferred from the run-time type names), and whole matches (701 against 702, seed 3) five times with every
-frame compared. It also runs PES's own machine code on the stretch's state (`native_replay.cpp`, modes `model` and `cpp`) as the
-first bound; whether that runner carries a state saved by `pes_match_emulate` is not tried.
+Two scripts in the lane's scratch folder, for a quiet PC; the times are estimates.
+- `go1.sh`, about an hour: builds of the branch's starting point, of the branch, and of the new form at -O2 and at -O3 with
+  `-march=native`; the refused accesses; the stretch of 3,000 frames three times each; `perf stat` and `perf record` by function and
+  by PES's module (modules inferred from the run-time type names); PES's own machine code on the stretch's state as the first bound;
+  one whole match of each build, compared byte for byte.
+- `go2.sh`, about 4 hours: the other flags and levels, five runs of each, three matches at once, the match of 26-12, byte equality
+  of every build over a whole match, and five timed whole matches of the base and of the best form.
 
-It runs `pes_match_emulate` from a start state of PES's own, because `pes_match` cannot go on from such a state.
+Both run `pes_match_emulate` from a start state of PES's own, because `pes_match` cannot go on from such a state. Its chain of
+lookups was longer than `pes_match`'s, so the gain of section 4 there overstates the one in `pes_match`. The first bound uses
+`native_replay.cpp`, which now runs a saved state's first frame as PES's whole frame; it was never tried on a saved state and may
+fail there.
 
 6.6 ms against 13 ms is **not explained**. One thing is in an old run's log: its first 6,000 frames took 30 s (5 ms a frame), the
 next 6,000 took 76 s (13 ms), so the part of the match a median covers matters. The script splits play from the rest, runs three

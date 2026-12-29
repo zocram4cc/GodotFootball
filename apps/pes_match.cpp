@@ -180,6 +180,7 @@ void SetUpCpu() {
   g_cpu.mem.flat = reinterpret_cast<uint8_t*>(1);
   g_cpu.mem.flat_base = 1;
   g_cpu.mem.flat_size = ~0ULL >> 1;
+  ListenForRefused();
 }
 
 // What was asked of this run's matches, on the command line and by the coaches, and how far it is carried out.
@@ -205,6 +206,7 @@ void TakeOrders(Orders& orders) {
   }
   if (orders.one_match && orders.left && NoMatchStands()) {  // left at its end, or by the order "leave"; without the option the program waits for another match
     std::fprintf(stderr, "pes_match: frame %d: the match is taken down\n", g_frame_number);
+    WriteRefused();
     std::_Exit(0);
   }
   if (orders.one_match && !orders.left && WaitsAfterTheMatch()) orders.leaving = orders.left = true;  // its replays are over; nobody will come and leave
@@ -348,6 +350,7 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
 #ifdef PES_EMULATE
     TraceOwner();
 #endif
+    WriteRefused();  // before the frame goes: the reader may end the program by leaving
     SendFrame(g_frame_number, frame_ms);
   }
 }
