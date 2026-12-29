@@ -102,6 +102,7 @@ LightSettings ReadSettings(const Fox2Entity& e) {
   s.modelIntensityBillMovie = Number(e, "modelIntensityBillMovie", 0);
   s.modelIntensityAd = Number(e, "modelIntensityAd", 0);
   s.modelIntensityTvBox = Number(e, "modelIntensityTvBox", 0);
+  s.modelIntensityTvLine = Number(e, "modelIntensityTvLine", 0);
   return s;
 }
 
@@ -430,6 +431,7 @@ LightSettings MergeLightSettings(const LightSettings& base, const LightSettings&
     m.modelIntensityBillMovie = span.modelIntensityBillMovie;
     m.modelIntensityAd = span.modelIntensityAd;
     m.modelIntensityTvBox = span.modelIntensityTvBox;
+    m.modelIntensityTvLine = span.modelIntensityTvLine;
   }
   if (span.overrideAmbientObscurance) {
     m.overrideAmbientObscurance = true;

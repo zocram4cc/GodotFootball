@@ -353,6 +353,16 @@ struct MatchCues {
   char bank[kBanks][MatchCue::kName] = {};  // "SE_Movement" for SE_Movement.acb; PES looks a cue up in this order
 };
 
+// What PES has last told the stadium's screens (0x141EAD690, 0x141EAD610): what each of its four screen pictures shows, TV_BOX00, TV_BOX01, TV_LINE00 and
+// TV_LINE01, and the score they write. PES tells nothing to the second of each pair (0x1419B0B8A): those stay off.
+struct MatchScreens {
+  static constexpr int kScreens = 4;
+  // PES's numbers: off, the live picture, and the pictures put together by the names of the stadium's tv template.
+  enum Mode : uint8_t { kOff, kLive, kMatchLarge, kMatchScoreLarge, kScoreLarge, kMatchSmall, kMatchScoreSmall, kScoreSmall };
+  Mode mode[kScreens] = {};
+  uint8_t goals[2] = {};  // home, away; PES shows no more than 99 (0x1419ECBA0)
+};
+
 struct MatchFrame {
   uint32_t magic = 0;   // kMatchFrameMagic
   uint32_t number = 0;  // from 1
@@ -380,6 +390,7 @@ struct MatchFrame {
   MatchCues cues;
   // What the referee holds, a bit each: yellow and red card, yellow and red note, pen, whistle in his mouth, whistle in his hand.
   uint32_t referee_props = 0;
+  MatchScreens screens;
 };
 // "PMF3" and the frame's size: a program and an extension built from different headers do not understand each other.
 inline constexpr uint32_t kMatchFrameMagic = 0x33464D50 ^ uint32_t(sizeof(MatchFrame));

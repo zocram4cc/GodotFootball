@@ -32,6 +32,7 @@ void PesLibrary::_bind_methods() {
   ClassDB::bind_method(D_METHOD("open", "root"), &PesLibrary::open);
   ClassDB::bind_method(D_METHOD("mount_report"), &PesLibrary::mount_report);
   ClassDB::bind_method(D_METHOD("list", "prefix"), &PesLibrary::list);
+  ClassDB::bind_method(D_METHOD("read", "path"), &PesLibrary::read);
   ClassDB::bind_method(D_METHOD("cut_models", "cut_file"), &PesLibrary::cut_models);
   ClassDB::bind_method(D_METHOD("load_edit_save", "path"), &PesLibrary::load_edit_save);
   ClassDB::bind_method(D_METHOD("load_texture", "path"), &PesLibrary::load_texture);
@@ -120,6 +121,16 @@ String PesLibrary::mount_report() const { return ToGd(vfs_.MountReport()); }
 PackedStringArray PesLibrary::list(const String& prefix) const {
   PackedStringArray out;
   for (const auto& p : vfs_.List(FromGd(prefix))) out.push_back(ToGd(p));
+  return out;
+}
+
+PackedByteArray PesLibrary::read(const String& path) const {
+  std::string err;
+  PackedByteArray out;
+  const auto file = vfs_.Read(FromGd(path), &err);
+  if (!file) return out;
+  out.resize(int64_t(file->size()));
+  std::copy(file->begin(), file->end(), out.ptrw());
   return out;
 }
 

@@ -93,6 +93,7 @@ class PesMatch : public RefCounted {
   bool stadium_shown() const { return !(now_.objects.hidden & 1u << pes::kShownStadium); }
   // Which parts of the stadium PES draws now, to compare with the last picture's; and whether one is among them: `stand` is its fox2 kind and direction.
   PackedInt32Array stands() const;
+  Dictionary screens() const;  // what PES has told the stadium's screens: "modes" (pes::MatchScreens), "goals" home and away
   bool stand_shown(Vector2i stand) const;
   bool hidden_stands_cast() const { return !now_.camera.stands.no_shadow; }
   bool scene_exposure() const { return now_.camera.scene_exposure; }

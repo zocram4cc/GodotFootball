@@ -422,6 +422,7 @@ Reports:
 - [the camera settings of the options menu](pes-re-camera-settings.md)
 - [what the match camera looks at](pes-re-camera-target.md)
 - [stadium, pitch, crowd and the match camera](pes-re-stadium-camera.md)
+- [what the stadium's big screens show, and when](pes-re-stadium-screens.md)
 
 ## Sound and crowd
 
