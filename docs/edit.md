@@ -75,9 +75,8 @@ To play one file without a folder, use `--home-file FILE` or `--away-file FILE`.
 number. Two files with the same team are refused. The game reads your files and never writes them.
 
 **Models of older games.** A team's line `models pes 2017` (or 2014 to 2021) says whose faces, kits, boots and gloves it
-wears. It works with `--home-file` and `--away-file`, when `system.conf` names that PES's folder under `paths`, as
-`pes17` ([system.conf](system-file.md#older-installs)). With `--edit`, give the folder yourself: `--home-looks "/path/to/PES 2017"`,
-or `--away-looks`.
+wears. For PES 2014 to 2017, name that PES's folder in `system.conf` under `paths`, as `pes17`
+([system.conf](system-file.md#older-installs)). Without it the team is drawn from PES 2021.
 
 ## The team file
 

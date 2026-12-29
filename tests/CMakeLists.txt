@@ -411,3 +411,8 @@ if(_pes_frame_layer AND EXISTS "${_pes_frame_layer}")
   target_link_libraries(pes_match_env_test PRIVATE ${_pes_frame_layer} GTest::gtest_main)
   gtest_discover_tests(pes_match_env_test PROPERTIES LABELS layer)
 endif()
+
+# A script error ends only the function it happens in: the test goes on and leaves with 0. So the words themselves fail it.
+get_property(_tests DIRECTORY PROPERTY TESTS)
+list(FILTER _tests INCLUDE REGEX "^godot_")
+set_tests_properties(${_tests} PROPERTIES FAIL_REGULAR_EXPRESSION "SCRIPT ERROR")
