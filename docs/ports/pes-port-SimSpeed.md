@@ -244,10 +244,10 @@ So nothing so far asks for more than the plain x86-64 build; `go2.sh` times the 
 1. Make `--locals --identity-memory` at -O2 the way the layer is built: 4.8 against 16.1 ms, frames equal, no refused access.
 2. Find why -O3 -march=native loses, then PGO/LTO on what is left.
 
-## The measurement runs (not run)
+## The measurement scripts (`go1.sh` run, `go2.sh` not)
 
-Two scripts in the lane's scratch folder, for a quiet PC; the times are estimates.
-- `go1.sh`, about an hour: builds of the branch's starting point, of the branch, and of the new form at -O2 and at -O3 with
+Two scripts in the lane's scratch folder, for a quiet PC. `go1.sh` gave section 0.
+- `go1.sh`, about half an hour: builds of the branch's starting point, of the branch, and of the new form at -O2 and at -O3 with
   `-march=native`; the refused accesses; the stretch of 3,000 frames three times each; `perf stat` and `perf record` by function and
   by PES's module (modules inferred from the run-time type names); PES's own machine code on the stretch's state as the first bound;
   one whole match of each build, compared byte for byte.
@@ -255,9 +255,8 @@ Two scripts in the lane's scratch folder, for a quiet PC; the times are estimate
   of every build over a whole match, and five timed whole matches of the base and of the best form.
 
 Both run `pes_match_emulate` for every build, the base included, whose `pes_match` cannot go on from a start of PES's own. Its
-chain of lookups was longer than `pes_match`'s, so the gain of section 4 there overstates the one in `pes_match`. The first bound
-uses `native_replay.cpp`, which now runs a saved state's first frame as PES's whole frame; it was never tried on a saved state and
-may fail there.
+chain of lookups was longer than `pes_match`'s, so the gain of section 4 there overstates the one in `pes_match`. The first bound uses
+`native_replay.cpp` on a capture of the running game: it cannot run a start of PES's own.
 
 6.6 ms against 13 ms is **not explained**. One thing is in an old run's log: its first 6,000 frames took 30 s (5 ms a frame), the
 next 6,000 took 76 s (13 ms), so the part of the match a median covers matters. The scripts split play from the rest, run three
