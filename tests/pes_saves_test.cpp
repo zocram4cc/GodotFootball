@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -18,6 +19,7 @@
 #include <vector>
 
 #include "pes/editsave.hpp"
+#include "pes/player_skills/names.hpp"
 #include "pes/saves/save_data.hpp"
 
 namespace {
@@ -284,6 +286,50 @@ TEST(SaveInstall, APes21PlayersEntryIsTheSavesOwnRecord) {
       }
   }
   EXPECT_GT(men, 100u);
+}
+
+// PES's skill word has 23 bits to spare: a card too many, or two on one bit, would silently give a man another card's rule.
+TEST(TeamFile, EverySkillOfOursHasABitOfItsOwn) {
+  std::string text = kByHand, all;
+  for (const std::string_view name : pes::player_skills::kNames) all += ", " + std::string(name);
+  text.insert(text.find("heading, long throw") + 19, all);
+  std::string error;
+  const std::optional<Team> team = ReadTeamFile(text, &error);
+  ASSERT_TRUE(team) << error;
+  EXPECT_EQ(team->players[1].skills & ~((uint64_t{1} << 41) - 1), ~((uint64_t{1} << 41) - 1));
+}
+
+// The export writes one file a team, keeps a user's file name, and writes over nothing unless told; the folder reads back whole.
+TEST(EditFolder, ExportsWithoutWritingOverAndReadsBack) {
+  const std::filesystem::path folder = std::filesystem::temp_directory_path() / "gf_edit_test";
+  std::filesystem::remove_all(folder);
+  Save save{17, {AwkwardTeam(), AwkwardTeam()}};
+  save.teams[1].number = 712;
+  save.teams[1].name = "/Cm/ & co";
+  std::string error;
+  ASSERT_TRUE(ExportTeams(save, folder, false, &error)) << error;
+  EXPECT_TRUE(std::filesystem::exists(folder / "teams" / "712-cm-co.team"));
+  std::filesystem::rename(folder / "teams" / "712-cm-co.team", folder / "teams" / "712-mine.team");
+  EXPECT_FALSE(ExportTeams(save, folder, false, &error));
+  EXPECT_NE(error.find("there already"), std::string::npos) << error;
+  ASSERT_TRUE(ExportTeams(save, folder, true, &error)) << error;
+  EXPECT_FALSE(std::filesystem::exists(folder / "teams" / "712-cm-co.team"));
+
+  std::vector<std::string> errors, warnings;
+  const std::vector<Team> back = ReadEditFolder(folder, &errors, &warnings);
+  EXPECT_TRUE(errors.empty()) << errors[0];
+  ASSERT_EQ(back.size(), 2u);
+  ExpectSame(back[0], save.teams[0]);
+  ExpectSame(back[1], save.teams[1]);
+
+  std::filesystem::copy_file(folder / "teams" / "712-mine.team", folder / "teams" / "713-wrong.team");
+  std::filesystem::copy_file(folder / "teams" / "712-mine.team", folder / "teams" / "twin.team");
+  errors.clear();
+  EXPECT_EQ(ReadEditFolder(folder, &errors, &warnings).size(), 2u);
+  ASSERT_EQ(errors.size(), 2u);
+  EXPECT_NE(errors[0].find("says team 713"), std::string::npos) << errors[0];
+  EXPECT_NE(errors[1].find("twin.team: team 712 is in"), std::string::npos) << errors[1];
+  std::filesystem::remove_all(folder);
 }
 
 TEST(TeamFile, SkipsWhatItDoesNotKnowAndSaysSo) {

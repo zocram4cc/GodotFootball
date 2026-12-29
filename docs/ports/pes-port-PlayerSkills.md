@@ -6,13 +6,8 @@ When a computer player can trigger each card: [pes-re-card-triggers](../re/pes-r
 
 ## Giving them
 
-A text file, one player a line (`115894: All Out`), given to the match program with `--skills FILE`. The Godot match scene hands the option on:
-
-```
-tools/godot.sh res://match/pes_match.tscn -- --pes21-root DIR --home 757 --away 721 --skills /path/to/skills.txt
-```
-
-Seen on 26.12.: the scene starts `pes_match` with `--skills` and the given path.
+In the man's team file, in the list `skills` beside PES's ([team files](../team-files.md)), given to the match program with
+`--edit FOLDER` or `--home-file`/`--away-file`. The file of skills and `--skills` are gone (29.12.).
 
 ## Without a file nothing changes
 
@@ -140,7 +135,7 @@ The player page says of Feint Artist, Show Fall and Robben Drive "hardly ever us
 can come to a computer man but were never seen; the flick trap behind Chapeau and Sombrero, and Feint Artist's feints, he does not ask for (inferred). An effect on play is
 shown for the three in the table at the top only.
 
-**On the player page** (seen, `--skills`): ours stand first, because the page has ten lines and a man can have more skills. What a card does stands beside its name, in the column PES keeps for a second man.
+**On the player page** (seen, skills given by file): ours stand first, because the page has ten lines and a man can have more skills. What a card does stands beside its name, in the column PES keeps for a second man.
 
 **Eighth Move:** no reader of its mark was found. The names of the cards for players without a name (2344, 2560, 43297, 9612, 3582) are ours. **Traps:** `0x1425EC290` and its neighbours hold
 motion numbers, and several equal player numbers (1630, 1631): a compare with `+0x90` or `+0x48` of an object is a motion, not a player.

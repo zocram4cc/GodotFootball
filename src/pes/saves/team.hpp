@@ -13,6 +13,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
@@ -134,6 +135,12 @@ std::vector<Team> ReadTeamFiles(std::string_view text, std::vector<std::string>*
 std::optional<Team> ReadTeamFile(std::string_view text, std::string* error, std::vector<std::string>* warnings = nullptr);
 std::string WriteTeamFile(const Team& team);
 std::string WriteTeamFiles(std::span<const Team> teams);
+
+// The EDIT folder: teams/NUMBER-name.team, one file a team or several teams a file. Errors and warnings name the file and the line;
+// a team that cannot be read, or that a file before it holds already, is left out.
+std::vector<Team> ReadEditFolder(const std::filesystem::path& folder, std::vector<std::string>* errors, std::vector<std::string>* warnings);
+// Every team of the save into the folder. Without `force` nothing is written when one of them is there already.
+bool ExportTeams(const Save& save, const std::filesystem::path& folder, bool force, std::string* error);
 
 // What PES21's own loaders take. A player: the 0x138 bytes of a PES21 save's player entry (player, then his appearance at +0xF0, whose
 // id is set only when he has a look), holding what `player` says, his `rest` when it is a PES 20 or 21 one, and zeros elsewhere.

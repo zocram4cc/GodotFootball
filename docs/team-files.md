@@ -16,6 +16,22 @@ pes_teams --check my.team                       # reads the file and says what i
 
 `pes_teams` is built into `build/apps/`.
 
+## A whole save as an EDIT folder
+
+```sh
+pes_teams --export path/to/EDIT00000000 my-edit
+```
+
+writes every team of the save into `my-edit/teams/`, one file a team, named by its number and name (`702-a.team`). Add
+`--force` to write over files that are there; without it nothing is written when one of the teams is.
+
+Start a match with `--edit my-edit`: each side's team comes from the folder when it has it, else from the installed
+game. A team without players stays the game's. `--home-file` and `--away-file` take one file each and go before the
+folder. The files are yours alone: the game reads them and never writes them.
+
+In the folder the number at the start of a file's name counts and the rest is for you; the team inside must have that
+number. Two files with the same team are refused.
+
 ## The file
 
 `#` starts a comment. The file is read from the top, in this order.
@@ -167,8 +183,9 @@ position, is refused: that team is not taken.
 
 ## What older games lack
 
-A team keeps only what its game had. Nothing is filled in from a later game. Where a match needs tight possession or
-aggression and the file has `-`, a number is made up for the match only; write your own to set it.
+A team keeps only what its game had. Nothing is filled in from a later game. In a match, a man without tight possession
+or aggression gets his one number if all his abilities are the same, and otherwise his dribbling and ball winning; write
+your own into the file to choose others.
 
 | game | it has no |
 |---|---|
