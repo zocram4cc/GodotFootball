@@ -96,36 +96,48 @@ to 1 (`0x140A86570`) and goes to step 5. No menu page has to answer.
 | axes 2 and 3 | `0x142179EEB`, `0x142179F45`, `0x14217BABA` | the camera's two directions (INF) |
 | buttons 3, 4, 5, 7, 10, 11 | `0x1421741BF`, `0x14217B21A`, `0x14217BA0C` to `0x14217BA9A`, `0x14217C3F6` | not traced one by one |
 
-**Which button is which.** PES numbers the buttons itself. A saved match (`st_net`) holds the table for an Xbox controller, four bytes a
-button, in its merged pad at `+0xC0`. INF: the table's sources follow the order of XInput's bits. Then PES's skip button, 8, is Start:
+**Which button is which.** PES numbers the buttons itself, and a text says what each number stands for: `B19B14` is "number 19 is the
+controller's button 14". The kinds are `B` a button, `A` an analog one, `M` and `P` the ends of a stick, `K` a key of the keyboard
+(`0x14258F8B0`). There are two such texts for an Xbox controller:
+
+| text | numbers | when |
+|---|---|---|
+| `0x142AC5CC0` | 0 to 17 | what the pads' library gives a new pad |
+| `0x14258F640` | 0 to 51 | what the game puts in its place (`0x140402660`) |
 
 | number | button | number | button |
 |---|---|---|---|
-| 0 | X | 8 | Start |
-| 1 | A | 9 | Back |
-| 2 | B | 10, 11 | left, right stick pressed |
-| 3 | Y | 12, 13 | up, down |
+| 0, 19 | X | 8, 27 | Start |
+| 1, 20 | A | 9, 28 | Back |
+| 2, 21 | B | 10, 11 | left, right stick pressed |
+| 3, 22 | Y | 12, 13 | up, down |
 | 4, 5 | LT, RT | 14, 15 | left, right |
 | 6, 7 | LB, RB | 16, 17 | B and A again |
 
-**Button 19 is not on it.** Both pads of the saved match have 18 buttons, and a pad answers "not pressed" for any number beyond its own
-(`0x141B526C0`). So input alone does not start Replay Control here. PES asks for numbers up to 37 in other places (`0x1414ADE90`), so some
-pad of its own has more. INF: the one with the keyboard in it, as `pes_match` tells PES that there is none (`NoInputDevices`). While nobody
-steers, A moves the replay on through up to four settings (`+0x64C`), and LT and RT are read too; what they change was not traced.
+The controller's own order is taken to be that of XInput's bits (INF). Then PES's skip button, 8, is Start, and **Replay Control is X**.
 
-**What is missing here.** The input, and a pad that has button 19. `pes_match` already answers for Windows' controllers: `ControllerState` in
-`apps/pes_match_boot.cpp` stands for `XInputGetState` and shows two pads at rest. A saved match holds PES's pad manager (`0x1437F0A58`), made
-when PES started. But `LookForPads`, the round in which PES reads its controllers, runs only in PES's own start, not in a match.
+**The keyboard is part of pad 1.** For the first pad `0x140402660` adds the keys of the user's settings to the text, and `B16K1` and
+`B17K28`, by DirectInput's codes Escape for "back" and Enter for "confirm". The settings in the saved match `st_net` have `A` for 0 and 19, `X` for 1,
+`D` for 2, `W` for 3 and `V` for 8. So on that keyboard `A` is Replay Control and `V` skips.
+
+**What is missing here.** Two things:
+
+- **The larger text.** `0x140402660` works only when the byte `+0xBA` of the game's root (`0x14149A470`) differs from the one it kept at
+  `0x1436F0288`. In a running PES the kept one is 1. In our saved matches both are 0, so it never ran: their pads have 18 buttons, and a pad
+  answers "not pressed" for any number beyond its own (`0x141B526C0`). Button 19 cannot come.
+- **The input.** `ControllerState` in `apps/pes_match_boot.cpp` stands for `XInputGetState` and shows two pads at rest. `NoInputDevices` says
+  that there is no keyboard. `LookForPads`, the round in which PES reads its controllers, runs only in PES's own start, not in a match.
 
 To build it:
 
-1. Godot sends the buttons and sticks, from the keyboard or a controller.
-2. `ControllerState` hands them to PES, in replays alone. At any other time both pads stay at rest, or the match would take a press for a
+1. Set `+0xBA` to 1 and call `0x140402D80`, PES's own way to renew the texts.
+2. Godot sends the buttons and sticks, from the keyboard or a controller.
+3. `ControllerState` hands them to PES, in replays alone. At any other time both pads stay at rest, or the match would take a press for a
    coach's.
-3. The match calls `LookForPads` once a frame.
-4. Something answers yes for button 19: PES's own keyboard pad, once found, or the replay's word `+0x669`, set as PES sets it.
+4. The match calls `LookForPads` once a frame.
 
-INF: PES then steers its replay itself. To be seen in the first run: that the pads in a saved match still take new input.
+INF: PES then steers its replay itself. To be seen in the first run: that the pads in a saved match take the new text and new input.
 
-**Open.** Where the pad with more than 18 buttons is made, and which key is 19 on it. Which button leaves Replay Control: the owner goes on to
-step 6 when the replay says it is over (`0x1420B2B70`). Until this is built, A sends `skip`.
+**Open.** Which button leaves Replay Control: the owner goes on to step 6 when the replay says it is over (`0x1420B2B70`). What A, LT and RT
+change while nobody steers: A moves the replay through up to four settings (`+0x64C`). Until this is built, A sends `skip` here; in PES it
+does not.
