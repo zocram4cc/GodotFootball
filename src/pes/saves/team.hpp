@@ -1,6 +1,6 @@
 #pragma once
 
-// A team of PES 17 to 21, read from an EDIT save or from a team file (docs/team-files.md).
+// A team of PES 17 to 21, read from an EDIT save or from a team file (docs/edit.md).
 //
 // Every value is kept by what it means and numbered as PES21 numbers it, so a team of an older version goes into a PES21 match as it
 // is. What a version does not have stays absent. A value with no name here is kept as kUnknown + the save's own number.
@@ -127,7 +127,7 @@ struct Save {
 // An EDIT00000000 of PES 17 to 21. Empty, and `error` says why, when the file is not one.
 std::optional<Save> OpenSave(std::span<const uint8_t> file, std::string* error);
 
-// Team files (docs/team-files.md). A file holds one team or more. A team with a value that cannot be read is left out and `errors` says why,
+// Team files (docs/edit.md). A file holds one team or more. A team with a value that cannot be read is left out and `errors` says why,
 // naming the line; so is the whole file when it is not a team file of a version read here. `warnings` gets what was skipped: words and
 // lines this version does not know.
 std::vector<Team> ReadTeamFiles(std::string_view text, std::vector<std::string>* errors, std::vector<std::string>* warnings);

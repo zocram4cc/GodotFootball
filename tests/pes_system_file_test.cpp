@@ -50,6 +50,17 @@ TEST(SystemFile, WordsBecomeTheGamesNumbers) {
   EXPECT_EQ(file.Value("minutes"), std::nullopt);
 }
 
+TEST(SystemFile, ASceneOfTheMenuIsThereAtTheNextStart) {
+  SystemFile file = SystemFile::New();
+  ASSERT_TRUE(file.Set("entrance-scene", "65576"));  // Copa Libertadores: Final
+  ASSERT_TRUE(file.Set("ending-scene", "458770"));
+  std::vector<std::string> told;
+  const SystemFile next = SystemFile::Read(file.Text(), &told);
+  EXPECT_TRUE(told.empty()) << told.front();
+  EXPECT_EQ(next.Value("entrance-scene"), "65576");
+  EXPECT_EQ(next.Value("ending-scene"), "458770");
+}
+
 TEST(SystemFile, WhatCannotBeTakenIsToldOnceAndLeftAtItsDefault) {
   std::vector<std::string> told;
   const SystemFile file = SystemFile::Read(

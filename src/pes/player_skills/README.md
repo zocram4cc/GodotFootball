@@ -37,7 +37,7 @@ The last column says whether players controlled by the computer use the skill in
 |---|---|---|
 | **Raw Strike** (player 2344) | Never miscontrols a ball that comes from someone else. With other players the first touch can go off to one side, bounce up or run too far, depending on their Ball Control. Despite the name, it has nothing to do with shooting. | Yes |
 | **Sole Trap** (Marcelo) | Stops a high ball under the sole of his boot. Others can do that only with the right PES skills. Marcelo's sharp turn on the spot is included. | Yes; the turn was never seen |
-| **Roulette Touch** (Andrés Iniesta) | Spins away in a roulette with his first touch. Others need PES's Roulette and Quick Touch together. | Yes |
+| **Roulette Touch** (Andrés Iniesta) | Spins away in a roulette with his first touch. Others need PES's Marseille Turn and Cut Behind & Turn together. | Yes |
 | **Chapeau Touch** (Lorenzo Insigne) | Flicks the ball over his opponent with his first touch. Others need PES's Heel Trick for that. | Never seen |
 | **Sombrero Touch** (Diego Souza) | Can lift the ball over his opponent as he takes it down, without having PES's Sombrero skill. | Never seen |
 
@@ -67,7 +67,7 @@ For Lurker and Storming Full Back we looked for one in more than ten matches eac
 
 ## Giving a skill to a player
 
-1. Take the team out of your save as a team file ([team files](../../../docs/team-files.md)), or export the whole save as an
+1. Take the team out of your save as a team file ([team files](../../../docs/edit.md)), or export the whole save as an
    EDIT folder.
 2. In its `skills` list, write our skills beside PES's:
 

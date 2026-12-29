@@ -14,15 +14,21 @@ void PesSystemFile::_bind_methods() {
   ClassDB::bind_method(D_METHOD("problems"), &PesSystemFile::problems);
   ClassDB::bind_method(D_METHOD("value", "key"), &PesSystemFile::value);
   ClassDB::bind_method(D_METHOD("put", "key", "value"), &PesSystemFile::put);
-  ClassDB::bind_method(D_METHOD("team_models", "team_file"), &PesSystemFile::team_models);
+  ClassDB::bind_method(D_METHOD("team_models", "path"), &PesSystemFile::team_models);
 }
 
-int PesSystemFile::team_models(const String& team_file) const {
-  const Ref<FileAccess> in = FileAccess::open(team_file, FileAccess::READ);
-  if (in.is_null()) return 0;
-  std::string error;
-  const std::optional<pes::saves::Team> team = pes::saves::ReadTeamFile(FromGd(in->get_as_text()), &error);
-  return team ? team->models : 0;
+Dictionary PesSystemFile::team_models(const String& path) const {
+  std::vector<std::string> errors, warnings;  // the match program reads the same files and tells them
+  std::vector<pes::saves::Team> teams;
+  if (DirAccess::dir_exists_absolute(path)) {
+    teams = pes::saves::ReadEditFolder(FromGd(path), &errors, &warnings);
+  } else if (const Ref<FileAccess> in = FileAccess::open(path, FileAccess::READ); in.is_valid()) {
+    teams = pes::saves::ReadTeamFiles(FromGd(in->get_as_text()), &errors, &warnings);
+  }
+  Dictionary models;
+  for (const pes::saves::Team& team : teams)
+    if (team.models) models[int64_t(team.number)] = int64_t(team.models);
+  return models;
 }
 
 Error PesSystemFile::open(const String& path) {

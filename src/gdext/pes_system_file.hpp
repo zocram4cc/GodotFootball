@@ -21,8 +21,8 @@ class PesSystemFile : public RefCounted {
   String value(const String& key) const;
   // Puts the value into the file and writes it; "" leaves the setting to PES.
   Error put(const String& key, const String& value);
-  // The PES version a team file's `models` line names (14 to 21); 0 when it says none or the file cannot be read.
-  int team_models(const String& team_file) const;
+  // team number: the PES version (14 to 21) its `models` line names, for every team of a team file or an EDIT folder that has the line.
+  Dictionary team_models(const String& path) const;
 
  protected:
   static void _bind_methods();

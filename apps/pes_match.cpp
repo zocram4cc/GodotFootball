@@ -2,11 +2,11 @@
 //
 //   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--edit FOLDER]
 //
-// --home-file, --away-file: a team file whose squad, players and tactics stand in place of the install's team of its number (docs/team-files.md).
+// --home-file, --away-file: a team file whose squad, players and tactics stand in place of the install's team of its number (docs/edit.md).
 // --system FILE: the match's settings that no option gives are taken from this system.conf (docs/system-file.md).
 // --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --menu: the same for the menus before a match (pes_match_teams.hpp). --plan: both teams' game plans in place of a match (docs/ports/pes-port-CoachMode.md 9a). --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
 // --order TEXT, with --plan: a coach's order for the teams' plans, as before a match; may repeat.
-// --edit: an EDIT folder (docs/team-files.md): the sides' teams come from it when it has them, else from the install.
+// --edit: an EDIT folder (docs/edit.md): the sides' teams come from it when it has them, else from the install.
 // PES_ROOT: the game's directory, for the files the match reads while it plays (a goal's scenes). Without it PES waits for them and goes on.
 // STATE_DIR holds the match's memory: native_maps.txt and native_ctx.bin (native_replay.py writes both), mem.bin, and start.txt, whose lines are
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex

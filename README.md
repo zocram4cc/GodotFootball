@@ -48,6 +48,14 @@ The programs to install and the details are in [the install guide](docs/install.
 you have never built a program: what to type, what you should see, and [what each error message means](docs/install.md#when-something-goes-wrong). In short, you
 get the source, take a picture of your running PES's memory once, build the match from it, and [start the game](docs/install.md#starting-a-match).
 
+## Your own teams and settings
+
+- **EDIT**: a folder with one text file a team. Take it from a PES 2017, 2018, 2019, 2020 or 2021 save, change line-ups,
+  tactics, skills and goal celebrations in any text editor, and start the game with `--edit FOLDER`: [your own teams](docs/edit.md).
+- **SYSTEM**: `system.conf`, the game's settings in plain words. The game makes it on the first start:
+  [system.conf](docs/system-file.md).
+- **Older models**: faces, kits, boots and gloves of PES 2014 to 2021 work, from your own copy of that game.
+
 ## During the match
 
 | key | does |

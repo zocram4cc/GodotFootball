@@ -6,7 +6,7 @@ When a computer player can trigger each card: [pes-re-card-triggers](../re/pes-r
 
 ## Giving them
 
-In the man's team file, in the list `skills` beside PES's ([team files](../team-files.md)), given to the match program with
+In the man's team file, in the list `skills` beside PES's ([team files](../edit.md)), given to the match program with
 `--edit FOLDER` or `--home-file`/`--away-file`. The file of skills and `--skills` are gone (29.12.).
 
 ## Without a file nothing changes

@@ -1,4 +1,4 @@
-// Teams of PES 17 to 21: the team file (docs/team-files.md) and the EDIT saves (src/pes/saves/).
+// Teams of PES 17 to 21: the team file (docs/edit.md) and the EDIT saves (src/pes/saves/).
 // Real data is given at run time only: PES_EDIT_SAVES (EDIT00000000 paths, ':' between them) and PES_4CC_SAMPLES (the
 // tests/fixtures folder of 4cc-studio's pes_savefile, whose pesNN_parity.4ccs are 4ccEditor's own export of a team of the same save).
 

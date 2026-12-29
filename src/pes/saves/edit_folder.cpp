@@ -1,4 +1,4 @@
-// The EDIT folder: one file a team, teams/NUMBER-name.team (docs/team-files.md).
+// The EDIT folder: one file a team, teams/NUMBER-name.team (docs/edit.md).
 
 #include <algorithm>
 #include <fstream>

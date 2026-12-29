@@ -51,7 +51,9 @@ const MAX_STEPS_PER_PICTURE := 2
 var args := {}
 var library: PesLibrary
 var system := PesSystemFile.new()
-var _side_libraries: Array[PesLibrary] = [null, null]  # home's, away's: an older install's when its looks come from one
+var _side_libraries: Array[PesLibrary] = [null, null]  # home's, away's: the older install an option names for that side, else null
+var _models := {}  # team number: the PES version its models come from, as the team files say
+var _older := {}  # a version: the library of its install, or PES 2021's when there is none
 var pes_match: PesMatch
 var players: Array[Node3D] = []
 var ball: Node3D
@@ -137,7 +139,7 @@ func _ready() -> void:
 	for side in 2:
 		var root := String(args.get(LOOKS_OPTIONS[side], ""))
 		if root.is_empty():
-			_side_libraries[side] = library
+			continue
 		elif side == 1 and root == String(args.get(LOOKS_OPTIONS[0], "")):
 			_side_libraries[side] = _side_libraries[0]
 		else:
@@ -451,18 +453,28 @@ func _read_system_file() -> void:
 		var said := system.value(key)
 		if not args.has(key) and not said.is_empty():
 			args[key] = said
-	# A team file's 'models pes 20NN' takes that side's looks from the install of that version.
-	for side in 2:
-		if args.has(LOOKS_OPTIONS[side]) or not args.has(FILE_OPTIONS[side]):
-			continue
-		var version := system.team_models(args[FILE_OPTIONS[side]])
-		if version == 0 or version == 21:
-			continue
+	for option in ["edit"] + Array(FILE_OPTIONS):  # a single file goes before the folder
+		if args.has(option):
+			_models.merge(system.team_models(args[option]), true)
+
+# Whose models a man of this side and team wears: the install an option names, else the one of the version his team's file says.
+func _looks_library(side: int, team: int) -> PesLibrary:
+	if _side_libraries[side] != null:
+		return _side_libraries[side]
+	var version: int = _models.get(team, 21)
+	if version == 21:
+		return library
+	if not _older.has(version):
+		_older[version] = library
 		var root := system.value("pes%d-root" % version)
+		var older := PesLibrary.new()
 		if root.is_empty():
-			push_warning("%s: no folder of PES 20%d under 'paths'; its team is drawn from PES 2021" % [path, version])
+			push_warning("no folder of PES 20%d under 'paths' in system.conf; its teams are drawn from PES 2021" % version)
+		elif older.open_older(root, library) != OK:
+			push_warning("PES 20%d cannot be read from %s; its teams are drawn from PES 2021" % [version, root])
 		else:
-			args[LOOKS_OPTIONS[side]] = root
+			_older[version] = older
+	return _older[version]
 
 func _key(name: String, otherwise: Key) -> Key:
 	var said := system.value(name)
@@ -902,7 +914,7 @@ func _build_player(i: int) -> Node3D:
 	var print_name := pes_match.man_name(i)
 	var keeper := pes_match.man_keeper(i)
 	var captain := pes_match.man_captain(i)
-	var side_library := _side_libraries[i / SIDE]
+	var side_library := _looks_library(i / SIDE, team)
 	side_library.set_appearance(pes_match.man_look(i))
 	var body: Node3D = PesCharacterBuilder.new().build_player(side_library, team, kit, id, number, print_name, keeper, -1, captain)
 	if body == null and side_library == library:

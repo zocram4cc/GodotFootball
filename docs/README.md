@@ -25,7 +25,7 @@ has been rewritten by hand.
 |---|---|
 | [architecture.md](architecture.md) | how PES's match gets from your copy of the game to the picture |
 | [developing.md](developing.md) | changing the code: where things are, replacing a PES function, finding why a match stops, tests |
-| [team-files.md](team-files.md) | taking a team out of a PES 2017 to 2021 save, and changing it in a text editor |
+| [edit.md](edit.md) | your own teams: changing a line-up, taking teams out of PES 2017 to 2021 saves, skills and goal celebrations |
 | [system-file.md](system-file.md) | the game's settings in plain words: `system.conf` |
 | [../tools/pes21_import/README.md](../tools/pes21_import/README.md) | taking the two memory pictures of PES and checking them |
 | [../tools/dev/README.md](../tools/dev/README.md) | checking the translation, playing many matches unattended, other development tools |

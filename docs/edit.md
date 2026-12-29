@@ -1,38 +1,84 @@
-# Team files
+# EDIT: your own teams
 
-A team file holds one team in plain text: its squad, its players and its tactics. You can take a team out of a save of
-PES 2017, 2018, 2019, 2020 or 2021, change it in any text editor, and play it in a match in place of the team of the
-same number.
+An **EDIT** is a folder of plain text files, one for each team: its squad, players and tactics. You change a team in any
+text editor, and it plays in a match in place of the team of the same number. Your PES saves are only read.
 
-## Taking a team out of a save
-
-The save is the file `EDIT00000000` in the game's `save` folder under `Documents/KONAMI`. It is only read.
-
-```sh
-pes_teams path/to/EDIT00000000                  # the teams in the save, with their numbers
-pes_teams path/to/EDIT00000000 711 my.team      # team 711 as a team file
-pes_teams --check my.team                       # reads the file and says what is wrong, with the line
+```text
+my-edit/
+  teams/702-a.team      one file a team
+  teams/711-cgl.team
+  system.conf           the game's settings (the game makes it)
 ```
 
-`pes_teams` is built into `build/apps/`.
+- [Change a line-up](#change-a-line-up), if you already have the folder
+- [Get the folder from a save](#get-the-folder-from-a-save)
+- [Play with it](#play-with-it)
+- [The team file](#the-team-file), every part of it
+- [Skills](#skills) and [goal celebrations](#goal-celebrations)
+- [SYSTEM: the game's settings](#system-the-games-settings)
 
-## A whole save as an EDIT folder
+## Change a line-up
+
+Open the team's file in `teams/`. Under `players`, **the first eleven lines start and the rest are the bench, in this
+order**. To swap two men, swap their lines. Save the file and start a match. That is all.
+
+The first line of the list plays where line 1 of each formation stands, the second where line 2 stands, and so on. The
+names behind `#` beside a formation are not read, so they may be out of date after a swap. Captain, takers and
+instructions are told by shirt number and stay with their man.
+
+To check a file before a match:
 
 ```sh
-pes_teams --export path/to/EDIT00000000 my-edit
+build/apps/pes_teams --check my-edit/teams/702-a.team
 ```
 
-writes every team of the save into `my-edit/teams/`, one file a team, named by its number and name (`702-a.team`). Add
-`--force` to write over files that are there; without it nothing is written when one of the teams is.
+It says `fine`, or names the line that is wrong.
 
-Start a match with `--edit my-edit`: each side's team comes from the folder when it has it, else from the installed
-game. A team without players stays the game's. `--home-file` and `--away-file` take one file each and go before the
-folder. The files are yours alone: the game reads them and never writes them.
+## Get the folder from a save
 
-In the folder the number at the start of a file's name counts and the rest is for you; the team inside must have that
-number. Two files with the same team are refused.
+First the game must be installed as [the install guide](install.md) says. The tool that reads saves is not part of that
+guide's build; build it once, in the game's folder:
 
-## The file
+```sh
+cmake --build build --target pes_teams
+```
+
+The commands here are for Linux. The save is the file `EDIT00000000` in the PES game's `save` folder under
+`Documents/KONAMI`. Saves of PES 2017, 2018, 2019, 2020 and 2021 can be read. Put your own paths in:
+
+```sh
+build/apps/pes_teams --export "/path/to/EDIT00000000" "$HOME/my-edit"     # every team of the save
+build/apps/pes_teams "/path/to/EDIT00000000"                              # the teams in it, with their numbers
+build/apps/pes_teams "/path/to/EDIT00000000" 702 "$HOME/702.team"         # one team only
+```
+
+The export writes nothing when one of the teams is in the folder already, so that it does not undo your changes.
+`--force` at the end writes over those files.
+
+## Play with it
+
+Start the game as in [Starting a match](install.md#starting-a-match), with `--edit` and your folder behind it:
+
+```sh
+tools/godot.sh res://match/pes_match.tscn -- --pes21-root "/path/to/PES 2021" --edit "$HOME/my-edit"
+```
+
+Or write the folder once into the `system.conf` of the game's user folder, under `paths`, as `edit folder`; then you do
+not need `--edit`.
+
+Each side's team comes from your folder when it has it, else from the installed PES 2021. A team without players stays
+the installed one. The menus still list the installed game's teams and names; choose the team with your team's number.
+
+To play one file without a folder, use `--home-file FILE` or `--away-file FILE`. Such a file goes before the folder.
+
+**The number** at the start of a file's name counts and the rest of the name is for you. The team inside must have that
+number. Two files with the same team are refused. The game reads your files and never writes them.
+
+**Models of older games.** A team's line `models pes 2017` (or 2014 to 2021) says whose faces, kits, boots and gloves it
+wears. For PES 2014 to 2017, name that PES's folder in `system.conf` under `paths`, as `pes17`
+([system.conf](system-file.md#older-installs)). Without it the team is drawn from PES 2021.
+
+## The team file
 
 `#` starts a comment. The file is read from the top, in this order.
 
@@ -93,14 +139,7 @@ The man's number, his name (only there for you to read), his playing style (`-` 
 any, the computer's playing styles (`com`), the other positions he can play (`also`, `A` or `B`) and his goal
 celebrations (`celebration 12, 163`). At his own position he is an `A` without saying.
 
-Our own skills stand in the same list as PES's: All Out, Sweeper Keeper, Feint Artist, Lurker, Storming Full Back,
-Thunder Free Kick, Joga Bonito, Step Master, Cut-in Touch, Curl Master, Show Fall, Sole Trap, Roulette Touch, Chapeau
-Touch, Sombrero Touch, Turning Lean, Raw Strike, Box Crosser, Eighth Move, Switch Turn, Nedved Drive, Outside Touch and
-Robben Drive. `Star` makes the crowd greet him as it does PES's stars.
-[What they do](../src/pes/player_skills/README.md).
-
-A goal celebration is a number: 1 to 162 are the ones PES's editor offers, `-` is none. On from 163 come the
-celebrations PES keeps for single players; the game writes behind `#` whose each one is.
+See [Skills](#skills) and [goal celebrations](#goal-celebrations) below.
 
 ```text
 looks
@@ -116,7 +155,7 @@ rest
 
 What a man's record in the save holds that has no name here yet (motions, the face editor's settings): the record's
 size, then, for each stretch that is not zero, its place and its bytes in hex. The game keeps it so that nothing is
-lost. Leave it as it is; a man without such a line has nothing there.
+lost. It is long: scroll past it to the presets, and leave it as it is. A man without such a line has nothing there.
 
 ```text
 preset 1
@@ -194,5 +233,82 @@ your own into the file to choose others.
 | PES 2019 | tight possession and aggression; the skills Long Range Shooting and Through Passing; Anchoring |
 | PES 2020 | nothing that PES 2021 has |
 
-A team file holds no kits, colours, manager, goal celebrations, kicking and running styles or face shapes. In a match
-those come from the installed game.
+A team file holds no kits, colours, manager or stadium. In a match those come from the installed game. A man's
+motions and face settings are in `rest`.
+
+## Skills
+
+A man's skills stand on his line in the `skills` list, with commas between them. To give him one, write its name there:
+
+```text
+skills
+  9  "Some Name"  Goal Poacher | Heading, Lurker, Curl Master
+```
+
+PES's skills carry the names of PES 2021's menus. Our 23 extra skills go in the same list: All Out, Sweeper Keeper, Feint
+Artist, Lurker, Storming Full Back, Thunder Free Kick, Joga Bonito, Step Master, Cut-in Touch, Curl Master, Show Fall,
+Sole Trap, Roulette Touch, Chapeau Touch, Sombrero Touch, Turning Lean, Raw Strike, Box Crosser, Eighth Move, Switch
+Turn, Nedved Drive, Outside Touch and Robben Drive. [What each does, and whether you will see it](../src/pes/player_skills/README.md).
+
+`Star`, written in the same list, makes the crowd greet him as it does PES's stars. In PES this happens only before a
+penalty shoot-out; we have not seen it yet.
+
+## Goal celebrations
+
+A man has up to two. Write them at the end of his `skills` line:
+
+```text
+  9  "Some Name"  Goal Poacher | Heading | celebration 12, 163
+```
+
+`1` to `162` are the celebrations PES's editor offers, `-` is none. From `163` on come the 35 celebrations PES keeps for
+single players; with these numbers any man can have them. A man with a number from 163 on is given that one as his own;
+of two such numbers, the first. PES does not show a man's celebration after every goal.
+
+The last column names the player where we know him; the middle one is his number in PES's database. Nobody has written
+down yet what each celebration looks like.
+
+| celebration | PES player number | player |
+|---|---|---|
+| 163 | 815 |  |
+| 164 | 857 |  |
+| 165 | 866 |  |
+| 166 | 970 |  |
+| 167 | 1631 | Ronaldinho |
+| 168 | 2089 |  |
+| 169 | 2380 |  |
+| 170 | 2453 |  |
+| 171 | 2586 |  |
+| 172 | 2826 |  |
+| 173 | 3497 |  |
+| 174 | 4251 |  |
+| 175 | 7511 | Messi |
+| 176 | 8639 |  |
+| 177 | 36714 |  |
+| 178 | 42641 |  |
+| 179 | 113370 |  |
+| 180 | 115976 |  |
+| 181 | 117559 |  |
+| 182 | 118718 |  |
+| 183 | 121864 |  |
+| 184 | 123447 |  |
+| 185 | 125740 |  |
+| 186 | 130523 | Ronaldinho |
+| 187 | 133704 |  |
+| 188 | 134567 |  |
+| 189 | 134583 |  |
+| 190 | 134622 |  |
+| 191 | 134632 |  |
+| 192 | 134666 |  |
+| 193 | 134671 |  |
+| 194 | 134684 |  |
+| 195 | 136057 |  |
+| 196 | 136067 |  |
+| 197 | 136074 |  |
+
+## SYSTEM: the game's settings
+
+`system.conf` holds the match settings (minutes, level, injuries and so on), stadium and weather, cutscenes, camera,
+screen, sound, picture, keys and the folders of your games. The game makes it on the first start with every setting in it
+and its choices beside it; change it in a text editor or in the game's menus. With `--edit`, the one in your folder
+counts. [Everything about it](system-file.md).

@@ -17,6 +17,39 @@ func check(got: Variant, wanted: Variant, what: String) -> void:
 		failures += 1
 		printerr("FAIL: %s: %s, not %s" % [what, got, wanted])
 
+const TACTICS := """  attacking style     Counter Attack
+  build up            Short-pass
+  attacking area      Centre
+  positioning         Flexible
+  defensive style     Frontline Pressure
+  containment area    Centre
+  pressuring          Aggressive
+  support range       4
+  defensive line      6
+  compactness         5
+  numbers in attack   many
+  numbers in defence  many
+  fluid formation     off
+  attack 1            off
+  attack 2            off
+  defence 1           off
+  defence 2           off
+  formation   kick-off   = kick-off   = kick-off
+"""
+
+const SET_PIECES := """set pieces   long free kick -, short free kick -, 2nd taker -, left corner -, right corner -, penalty -, captain -, join attack - - -
+auto         substitutions off, offside trap off, change preset tactics off, change attack/defence level off, lineup select off
+"""
+
+# The smallest team file that reads.
+func empty_team(number: int, pes: int) -> String:
+	var text := "version v1alpha1\nkind team\nteam %d \"A\" short \"A\" pes %d\nmodels pes %d\nplayers\n" % [number, pes, pes]
+	for preset in range(1, 4):
+		text += "preset %d\n%s" % [preset, TACTICS]
+		for place in range(1, 12):
+			text += "    %d   CMF  52  %d\n" % [place, place]
+	return text + SET_PIECES
+
 func _initialize() -> void:
 	var path := OS.get_cache_dir().path_join("pes_system_file_test_%d.conf" % OS.get_process_id())
 	var first := PesSystemFile.new()
@@ -37,6 +70,17 @@ func _initialize() -> void:
 	check(FileAccess.get_file_as_string(path), mine.replace("crowd                 4 ", "crowd                 9 "), "its value alone is rewritten")
 	check(FileAccess.file_exists(path + ".new"), false, "nothing is left beside it")
 	DirAccess.remove_absolute(path)
+
+	var edit := path.get_basename()
+	DirAccess.make_dir_recursive_absolute(edit.path_join("teams"))
+	var one := edit.path_join("teams/711.team")
+	FileAccess.open(one, FileAccess.WRITE).store_string(empty_team(711, 2017))
+	FileAccess.open(edit.path_join("teams/701.team"), FileAccess.WRITE).store_string(empty_team(701, 2021))
+	check(file.team_models(edit), {701: 21, 711: 17}, "whose models each team of an EDIT folder wears")
+	check(file.team_models(one), {711: 17}, "and the team of a single file")
+	check(file.team_models(edit.path_join("nothing")), {}, "none, where there is no file")
+	for gone in ["teams/711.team", "teams/701.team", "teams", ""]:
+		DirAccess.remove_absolute(edit.path_join(gone))
 	settings.free()
 	scene.free()
 	quit(1 if failures else 0)
