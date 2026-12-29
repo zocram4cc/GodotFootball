@@ -71,7 +71,9 @@ else default; `d_83CC30.c` lines 102-123). CONFIRMED (writer scan) / INF (which 
 
 - Request built by `FUN_140833CD0(req, player, cmd)`: `req[0] = cmd[0]` = **anime action id** (W6 checks
   `vt+0x28() == order[1]` and passes it as the request type), `req[1] = FUN_1407204E0(cmd.ptr, type, cmd[7])` = subtype,
-  `req[0xb] = FUN_140837FC0(player)` → result[3] → `+0x2756` (first-time byte). CONFIRMED.
+  `req[0xb] = FUN_140837FC0(player)` → result[3] → `+0x2756`. CONFIRMED. Corrected 29-12-26: this byte says the man is **on the run** (faster than about
+  12 km/h; 11, 16 or 20 in some states), not that he plays the ball first time, which this document called it. The "first-time window" below is
+  another thing and was not checked.
 - Kick action ids: only **8, 9, 10** have flag bit 16 in the action table `0x1426484F0` (getter `0x140A6E340`). CONFIRMED.
 - Subtypes `FUN_1407204E0`: type 8: cmd[7]==0x15→8; byte cmd.ptr+0x149: 0→7, 3→6, else 5. type 9: +0x14A==2→4;
   +0x14C&0x10→2; cmd[7]==0x18→3; else 1. type 10: +0x14A==1→10, ==2→11, else 9. CONFIRMED (meaning of the bytes OPEN).
@@ -99,7 +101,7 @@ else default; `d_83CC30.c` lines 102-123). CONFIRMED (writer scan) / INF (which 
 | kind | `ap+0x2752` s16 | W5/W6 (`FUN_1408364D0` result[0]); W4 0x96; reset -1 by W1/W2/W3 | CONFIRMED |
 | +0x2754 byte | `ap+0x2754` | result[1] = `FUN_140838CA0(...)` float→int in the tester (default 0xC) | CONFIRMED (site), meaning OPEN |
 | **uVar14** | `ap+0x2755` | result[2] = `FUN_140723DE0(signed turn angle, kind, req[0x24])` in `FUN_140829E80` (two sites); default 0x12. Captures 9, 13, 11, 2, 4 are its outputs (a direction bucket of the kick angle); Q's motion switch (0x9BE→0xF, 0xA20/0xA7D→0xD, 0x9B0/0x9B4/0xA41/0xA42/0xA45 with kind 0x2B/0x3A→9) overrides it after entry | CONFIRMED (writer), INF (bucket meaning) |
-| firstTime | `ap+0x2756` | result[3] = req[0xb] = `FUN_140837FC0(player)` | CONFIRMED |
+| on the run (was: firstTime) | `ap+0x2756` | result[3] = req[0xb] = `FUN_140837FC0(player)` | CONFIRMED |
 | class / subclass | row bytes 13 / 12 of `0x14344E380 + kind·16` (getters `0x1407205A0` / `0x14071E520`; out-of-range row `0x14344E620`) | install table | CONFIRMED |
 | gate predicates | `0x1407240F0` (exclude), `0x140724590`, `0x140726610`, `0x140726640` | pure functions of kind (sets in the kind table) | CONFIRMED (asm) |
 | window | `ap+0x2764` | 720.0 by W1 and W3; decreasing timer otherwise (writer of the countdown OPEN) | CONFIRMED / OPEN |

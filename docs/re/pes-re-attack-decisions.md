@@ -351,6 +351,10 @@ scan the 11 opponent slots (FUN_140507740 table):
 (TB/TA angle gates, line-value test).** The `0x27`/`0x0` skill-ish args to
 `FUN_14063e960`/`FUN_14063e270` are passed as immediates (OBS).
 
+Corrected 29-12-26: the last two `need` lines of the pseudocode above are wrong (`0x14212BFE3` to `0x14212C08E`). The mate is passed to when any one of
+these holds: he lacks skill `0x27` (Long Range Shooting); `0x14063E270` says yes for him; or his speed is above 15 and the bearing match is below 45.
+See [pes-re-skill-triggers](pes-re-skill-triggers.md), section 39.
+
 ### 2.5 Cross target pickers (OBS, `misc2.c`, `misc3.c`)
 
 - `FUN_142125ab0` (Cross): over the 11 opponent-half mates (`uVar8 = team·0xb + i`,
