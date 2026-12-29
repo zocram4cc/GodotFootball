@@ -146,7 +146,7 @@ Bit numbering: absolute bit index from record start, LSB-first (`(int.from_bytes
 | 0x4d | 0x141f0f710 | 287 | 35.7 | 1 | 0 | 0..1 | skill: Cross Over Turn |
 | 0x4e | 0x141f10560 | 528 | 66.0 | 1 | 0 | 0..1 | skill: Cut Behind & Turn |
 | 0x4f | 0x141f10500 | 525 | 65.5 | 1 | 0 | 0..1 | skill: Scotch Move |
-| 0x50 | 0x141f10200 | 500 | 62.4 | 1 | 0 | 0..1 | skill: Step On Skill Control |
+| 0x50 | 0x141f10200 | 500 | 62.4 | 1 | 0 | 0..1 | skill: Step On Ball Control |
 | 0x51 | 0x141f10180 | 495 | 61.7 | 1 | 0 | 0..1 | skill: Heading |
 | 0x52 | 0x141f10540 | 527 | 65.7 | 1 | 0 | 0..1 | skill: Long Range Drive |
 | 0x53 | 0x141f102c0 | 506 | 63.2 | 1 | 0 | 0..1 | skill: Chip Shot Control |
