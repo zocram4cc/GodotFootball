@@ -260,6 +260,8 @@ void PutSide(PesCall call, uint64_t teams, uint64_t side, uint64_t key, const Ma
   call(kSetKeeperKit, {teams, side, key | kKeeper});
 }
 
+bool g_all_styles = false;
+
 // What was asked of the match itself; what was not stays as PES left it.
 void ApplySettings(PesCall call, uint64_t teams, const MatchSettings& settings) {
   const auto set = [&](uint64_t setter, const std::optional<uint32_t>& value) {
@@ -282,9 +284,12 @@ void ApplySettings(PesCall call, uint64_t teams, const MatchSettings& settings) 
   set(kSetExtraSubstitutions, settings.extra_substitutions);
   if (settings.ball) Store(teams + kBall, uint16_t(*settings.ball));
   if (settings.injuries) Store(teams + kInjuries, uint8_t(*settings.injuries));
+  g_all_styles = settings.all_styles.value_or(0) != 0;
 }
 
 }  // namespace
+
+bool AllStylesCount() { return g_all_styles; }
 
 void SeedProgram(uint64_t seed) {
   constexpr uint64_t kSlot = 0x1437066A8;

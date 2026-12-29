@@ -65,9 +65,9 @@ const STRIP_ICONS: Array[String] = ["icon_home", "icon_away"]
 const STADIUM_ICONS: Array[String] = ["icon_stadium", "icon_time", "icon_weather", "icon_grassLength", "icon_pitchCondition"]
 const SETTING_ICONS: Array[String] = ["icon_matchLevel", "icon_matchTime", "icon_ExtraTime", "icon_PK", "icon_numSubs", "icon_conditionHome", "icon_conditionAway",
 		"icon_injury", "icon_ball"]
-# PES's film has nine rows: two more stand below them, out of the same film hung into it again.
+# PES's film has nine rows: ours stand below them, out of the same film hung into it again.
 const MORE_SETTINGS := "settings/more"
-const MORE_ICONS: Array[String] = ["icon_numSubs", "icon_matchLevel"]
+const MORE_ICONS: Array[String] = ["icon_numSubs", "icon_matchLevel", "icon_conditionHome"]
 const ROW_HEIGHT := 45.0
 const OFF_STAGE := Vector2(0, 4000)
 const WEATHER_PICTURE := "general/matchMenuStadium_tex/matchMenuStadium_%s"
