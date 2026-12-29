@@ -189,7 +189,7 @@ std::optional<EditContainer> DecryptEditContainer(std::span<const uint8_t> file,
     size_t at = FILE_HEADER_AT + title.header_bytes;
     const size_t needed = at + sizes[0] + sizes[1] + sizes[2] + sizes[3];
     if (needed > file.size()) {
-      *error = "EDIT save of PES " + std::to_string(title.version) + ": cut short, it needs " + std::to_string(needed) +
+      *error = "EDIT save of PES " + std::to_string(2000 + title.version) + ": cut short, it needs " + std::to_string(needed) +
                " bytes and has " + std::to_string(file.size());
       return std::nullopt;
     }
@@ -202,7 +202,7 @@ std::optional<EditContainer> DecryptEditContainer(std::span<const uint8_t> file,
     }
     return out;
   }
-  *error = "not an EDIT save of PES 2017, 2018, 2019, 2020 or 2021 (or cut within its header)";
+  *error = "not an EDIT save of PES 2017, 2018, 2019, 2020 or 2021 (or it is cut off in its header)";
   return std::nullopt;
 }
 
@@ -219,7 +219,7 @@ std::optional<EditSave> ReadEditSave(std::span<const uint8_t> file, std::string*
   // mismatch here is a warning, not a rejection.
   for (int b = 0; b < BLOCK_COUNT; ++b)
     if (Sha512(container->blocks[b]) != container->digests[b] && error)
-      *error = "EDIT save: block " + std::to_string(b) + " fails its SHA-512 check (stale digest, kept)";
+      *error = "EDIT save: block " + std::to_string(b) + " fails its SHA-512 check; it is read all the same";
   const std::vector<uint8_t>& data = container->blocks[DATA];
 
   if (data.size() < PLAYERS_AT) {

@@ -50,9 +50,9 @@ constexpr SystemSetting kSettings[] = {
     Switch("match", "extra time", "extra-time", kDefault),
     Switch("match", "penalties", "shoot-out", kDefault),
     Switch("match", "injuries", "injuries", kDefault),
-    Number("match", "substitutions", "substitutions", 0, 23, kDefault, "a side's"),
-    Number("match", "extra substitutions", "extra-substitutions", 0, 23, kDefault, "how many more in extra time"),
-    Number("match", "home condition", "home-condition", 0, 4, kDefault, "as PES's menu counts them, or random: each man's own", "random", 5),
+    Number("match", "substitutions", "substitutions", 0, 23, kDefault, "for each team"),
+    Number("match", "extra substitutions", "extra-substitutions", 0, 23, kDefault, "more allowed in extra time"),
+    Number("match", "home condition", "home-condition", 0, 4, kDefault, "PES's menu choices, counted from 0; random: each player his own", "random", 5),
     Number("match", "away condition", "away-condition", 0, 4, kDefault, {}, "random", 5),
 
     Number("stadium", "stadium", "stadium", 0, kBig, kDefault, "PES's number of the stadium"),
@@ -63,7 +63,7 @@ constexpr SystemSetting kSettings[] = {
     Choice("stadium", "pitch", "pitch", kPitches, kDefault, "how wet"),
     Number("stadium", "ball", "ball", 0, kBig, kDefault, "PES's number of the ball"),
 
-    Number("cutscenes", "entrance scene", "entrance-scene", 0, kBig, kDefault, "the match menu writes these; scene 0 leaves it to PES"),
+    Number("cutscenes", "entrance scene", "entrance-scene", 0, kBig, kDefault, {}),
     Number("cutscenes", "entrance cup", "entrance-cup", 0, kBig, kDefault, {}),
     Number("cutscenes", "entrance stage", "entrance-stage", 0, kBig, kDefault, {}),
     Number("cutscenes", "ending scene", "ending-scene", 0, kBig, kDefault, {}),
@@ -71,7 +71,7 @@ constexpr SystemSetting kSettings[] = {
     Number("cutscenes", "ending stage", "ending-stage", 0, kBig, kDefault, {}),
 
     Choice("camera", "type", "camera", kCameras, "dynamic wide", {}),
-    Number("camera", "zoom", "camera-zoom", 0, 10, "2", "these three count for the custom cameras"),
+    Number("camera", "zoom", "camera-zoom", 0, 10, "2", "zoom, height and angle count for the custom cameras"),
     Number("camera", "height", "camera-height", 0, 10, "2", {}),
     Number("camera", "angle", "camera-angle", 0, 10, "0", {}),
 
@@ -90,7 +90,7 @@ constexpr SystemSetting kSettings[] = {
 
     Switch("picture", "full screen", "full-screen", "off"),
     Choice("picture", "window", "window", kWindows, "1920x1080", "the window's size when not full screen"),
-    Choice("picture", "scale", "scale", kScales, "100%", "of the window's lines, what the match is drawn with"),
+    Choice("picture", "scale", "scale", kScales, "100%", "the 3D picture's resolution, as a share of the window's"),
     Switch("picture", "anti-aliasing", "smooth", "on"),
     Switch("picture", "ambient occlusion", "obscurance", "on"),
     Switch("picture", "shadows", "shadows", "on"),
@@ -109,7 +109,7 @@ constexpr SystemSetting kSettings[] = {
     KeyOf("team 1 next", "key-1-next", "D"),
     KeyOf("team 1 line up", "key-1-line-up", "X", "defensive line"),
     KeyOf("team 1 line down", "key-1-line-down", "Z"),
-    KeyOf("team 1 change", "key-1-change", "E", "change a man; choose in a list"),
+    KeyOf("team 1 change", "key-1-change", "E", "substitute a player; choose in a list"),
     KeyOf("team 1 plan", "key-1-plan", "R", "sliders, styles, instructions"),
     KeyOf("team 1 leave", "key-1-leave", "Q", "leave a list"),
     KeyOf("team 1 instruction 1", "key-1-instruction-1", "1"),
@@ -131,25 +131,27 @@ constexpr SystemSetting kSettings[] = {
     KeyOf("team 2 instruction 4", "key-2-instruction-4", "0"),
 
     Path("paths", "pes21", "pes21-root", "the folder of PES 2021"),
-    Path("paths", "pes17", "pes17-root", "the folders of older installs, for the teams whose file says 'models pes 2017'"),
+    Path("paths", "pes17", "pes17-root", "your PES 2017, for teams whose file says 'models pes 2017'; likewise below"),
     Path("paths", "pes16", "pes16-root", {}),
     Path("paths", "pes15", "pes15-root", {}),
     Path("paths", "pes14", "pes14-root", {}),
-    Path("paths", "program image", "pes-image", "PES's unpacked program, which the match runs"),
-    Path("paths", "edit folder", "edit", "the folder of teams/"),
+    Path("paths", "program image", "pes-image", "the program image (the install guide, step 3)"),
+    Path("paths", "edit folder", "edit", "your EDIT folder, the one that holds teams/"),
 };
 
 // What the file says above a section.
 constexpr std::pair<std::string_view, std::string_view> kSections[] = {
     {"match", "A match's settings, as PES's match screen has them. 'default' leaves one to PES."},
-    {"stadium", "Where and under what sky."},
-    {"cutscenes", "The scenes before and after the match."},
-    {"camera", "The camera in play."},
+    {"stadium", "Where the match is played, and the weather."},
+    {"cutscenes", "The scenes before and after the match. Choose them in the match menu, which writes these numbers.\n"
+                  "# To go back to PES's own choice, write default."},
+    {"camera", "The camera during play."},
     {"screen", "What PES shows over the picture."},
     {"sound", "Volumes."},
     {"picture", "The window and what is drawn."},
     {"controls", "Keys, by their place on the keyboard. A pad's buttons are PES's own and are not set here: A choose, B back,\n"
-                 "# X and Y as each screen says, L1/R1 pages, L2/R2 turn, the d-pad and left stick move, Start pause, Back and right stick."},
+                 "# X and Y as each screen says, L1/R1 pages, L2/R2 turn, the d-pad and left stick move, Start pause.\n"
+                 "# In the game plan, Back turns to the other team and pressing the right stick changes the formation shown."},
     {"paths", "Folders and files. A path with spaces or # stands in quotes."},
 };
 
@@ -292,7 +294,7 @@ SystemFile SystemFile::Read(std::string_view text, std::vector<std::string>* tol
     std::string wrong;
     if (header.Takes(tokens, &wrong)) {
       if (wrong.empty()) continue;
-      tell(wrong + "; the whole file is left alone");
+      tell(wrong + "; the file is not used");
       file.writable_ = false;
       return file;
     }
@@ -330,12 +332,12 @@ SystemFile SystemFile::Read(std::string_view text, std::vector<std::string>* tol
       tell(std::string(setting.name) + " takes " + Choices(setting) + ", not '" + Words(t.subspan(words)) + "'; the default is used");
       continue;
     }
-    if (said[size_t(found)]) tell(std::string(setting.name) + " is said twice; this line counts");
+    if (said[size_t(found)]) tell(std::string(setting.name) + " is there twice; this line is used");
     said[size_t(found)] = true;
     line.value = *value;
   }
   if (const std::string unfinished = header.Unfinished(); !unfinished.empty()) {
-    if (told) told->push_back(unfinished + "; the whole file is left alone");
+    if (told) told->push_back(unfinished + "; the file is not used");
     file.writable_ = false;
   }
   return file;
@@ -344,7 +346,7 @@ SystemFile SystemFile::Read(std::string_view text, std::vector<std::string>* tol
 SystemFile SystemFile::New() {
   std::string text =
       "# GodotFootball's settings. Change them here or in the game's menus, which keep your lines and comments.\n"
-      "# An option on the command line counts over this file.\n\n" +
+      "# An option on the command line takes priority over this file.\n\n" +
       FileHeader(kKind);
   for (const auto& [section, help] : kSections) {
     text += "\n# " + std::string(help) + "\n" + std::string(section) + "\n";

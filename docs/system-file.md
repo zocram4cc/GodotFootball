@@ -1,6 +1,6 @@
 # system.conf: the game's settings
 
-`system.conf` holds the settings of the game and of the match program in plain words. The game makes it on the first start, with every
+`system.conf` holds the game's settings in plain words. The game makes it on the first start, with every
 setting in it and its choices beside it. Change it in any text editor, or in the game's menus: a menu rewrites only the value you
 changed, and keeps your lines, their order and your comments.
 
@@ -10,9 +10,10 @@ The first of these that applies:
 
 1. the file given with `--system FILE`;
 2. `system.conf` in the folder given with `--edit FOLDER`;
-3. `system.conf` in the game's user folder.
+3. `system.conf` in the game's user folder: on Linux `~/.local/share/godot/app_userdata/GodotFootball`, on Windows
+   `%APPDATA%\Godot\app_userdata\GodotFootball`.
 
-A setting given on the command line counts over the file. What neither says is left to PES.
+A setting given on the command line takes priority over the file. What neither says is left to PES.
 
 ## What a file looks like
 
@@ -21,8 +22,8 @@ version  v1alpha1
 kind     system
 
 camera
-  type                  dynamic wide    # stadium | broadcast | ... | custom
-  zoom                  2               # 0 to 10; these three count for the custom cameras
+  type                  dynamic wide    # stadium | stadium custom | live broadcast | ... | custom
+  zoom                  2               # 0 to 10; zoom, height and angle count for the custom cameras
 match
   minutes               default         # 1 to 30 | default; of the whole match
 paths
@@ -32,19 +33,14 @@ paths
 A name starts its line indented, under its section's name; the value follows after two or more spaces, and `#` starts a comment.
 `default` leaves a setting to PES. A folder with spaces or `#` in it stands in quotes.
 
-The sections are `match`, `stadium`, `cutscenes`, `camera`, `screen`, `sound`, `picture`, `controls` and `paths`. A file made by the
-game lists every setting of each.
+The sections are `match`, `stadium`, `cutscenes`, `camera`, `screen`, `sound`, `picture`, `controls` and `paths`.
+`pes14` to `pes17` under `paths` are your older PES games, for [teams that wear their faces and kits](edit.md#play-with-it).
 
 ## When something is wrong
 
-The game starts anyway and says what it did not take, one line each with the line's number: an unknown section or setting is skipped
-(with the nearest name), and a value out of range leaves that setting at its default. A file that does not begin with
+The game starts anyway and says in the terminal what it did not take, each with its line number. An unknown section or setting is
+skipped, and the message names the nearest one; a value out of range leaves its setting at the default. A file that does not begin with
 `version  v1alpha1` and `kind  system` is not used and never written.
-
-## Older installs
-
-A team file that says `models pes 2017` (or 2014 to 2016) is drawn with that version's faces, kits and boots. Put the install's folder
-under `paths`, as `pes17` (`pes16`, `pes15`, `pes14`). `--home-looks` and `--away-looks` still override it.
 
 ## Not in the file
 

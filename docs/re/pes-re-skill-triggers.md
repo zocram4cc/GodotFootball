@@ -48,7 +48,7 @@ PES's own 41. "Always" means PES applies it to every man with the skill, human o
 | 29 | [Penalty Specialist](#29-penalty-specialist) | penalties scatter less | YES (INF) |
 | 30 | [GK Penalty Saver](#30-gk-penalty-saver) | keeper is 15 points better at penalties | YES |
 | 31 | [Chip Shot Control](#31-chip-shot-control) | chips off the ground, more exact | YES |
-| 32 | [Step On Skill Control](#32-step-on-skill-control) | sole stops and turns while dribbling, sole traps, better double touches | YES |
+| 32 | [Step On Ball Control](#32-step-on-ball-control) | sole stops and turns while dribbling, sole traps, better double touches | YES |
 | 33 | [Dipping Shot](#33-dipping-shot) | dipping shot motions and free kicks; readier to shoot from far | YES |
 | 34 | [Rising Shots](#34-rising-shots) | readier to shoot from far and from tight angles | YES |
 | 35 | [GK High Punt](#35-gk-high-punt) | keeper's punts, kicked high | YES |
@@ -153,7 +153,7 @@ Feint kinds are PES's numbers. "Sector" is the order's direction against the man
 - Command `0x22` becomes the flip flap kinds `0x57`/`0x58` only with it (`0x1407D9F90`, `0x1407DA144`). Commands `0x1C`/`0x1D` give kinds `0x53` to `0x56`,
   which `0x1407D9570` turns into `0x4F` to `0x52` with it (`0x54` of one player into `0x94`).
 - `0x1407D81A0` picks `0x22` (or Rabona's `0x1F`) from the skills and a 1-in-some roll; `0x1407DC3B0` (families 3, 4) gives `0x1C` with it.
-- Upgrades a double touch: with Double Touch and Step On Skill Control, kind `0x3F`/`0x40` becomes `0x83`/`0x84` (§ Double Touch).
+- Upgrades a double touch: with Double Touch and Step On Ball Control, kind `0x3F`/`0x40` becomes `0x83`/`0x84` (§ Double Touch).
 - **Computer: RARELY (INF).** No think unit orders `0x18`, `0x1C`, `0x1D` or `0x22`; families 3 and 4 are written by the set-play unit (`0x142136330`) and
   none arrived in four matches. What is left is the double-touch upgrade.
 
@@ -393,7 +393,7 @@ Feint kinds are PES's numbers. "Sector" is the order's direction against the man
   `0x14083A735`). **Penalty chip** (`0x1406B4000`): scatter grows by 0.2 instead of 0.4.
 - **Computer: YES**: it chips from level 3.
 
-### 32. Step On Skill Control
+### 32. Step On Ball Control
 
 - **Dribbling** (`0x1407BE200`, `0x1407C00F0`, `0x1407C6330`, `0x1407D6DA0`, `0x1407D8A70`): sole motions while dribbling and in feints.
 - **Computer's dribble** (`0x142130C15`): another dribble mode (3 for 4) on a turn under 120° (also a dribbling ability of 80 or the COM style Mazing Run).
@@ -461,7 +461,7 @@ Feint kinds are PES's numbers. "Sector" is the order's direction against the man
   screens (INF). `0x141465220`: "has skill N" for a data-driven condition table; what uses it was not traced (OPEN).
 
 **Corrections to earlier notes, found here.** `0x140A64030` tests a **playing style** against the man's position (`block+0x48`), not a skill.
-[Community Q&A](pes-re-community-qa.md) P12 found no consumer for Step On Skill Control, Outside Curler, No Look Pass and Rabona: they are above. The
+[Community Q&A](pes-re-community-qa.md) P12 found no consumer for Step On Ball Control, Outside Curler, No Look Pass and Rabona: they are above. The
 special pass (`0x14212BB00`) does not require Long Range Shooting of the mate, as [attack decisions](pes-re-attack-decisions.md) §2.4 has it.
 [carrier_plan](../../src/pes/carrier_plan/README.md) named "Cut Behind & Turn" among the dribbling grade's skills; the code reads Cross Over Turn (corrected).
 

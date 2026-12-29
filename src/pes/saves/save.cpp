@@ -256,7 +256,7 @@ Tactics ReadTactics(const uint8_t* t, const Version& v, const std::array<uint8_t
 std::optional<std::vector<Team>> TeamsFromData(int version, std::span<const uint8_t> data, std::string* error) {
   const auto found = std::find_if(std::begin(kVersions), std::end(kVersions), [&](const Version& v) { return v.version == version; });
   if (found == std::end(kVersions)) {
-    *error = "EDIT save: PES " + std::to_string(version) + " is not one of 17 to 21";
+    *error = "EDIT save: PES " + std::to_string(2000 + version) + " is not one of 2017 to 2021";
     return std::nullopt;
   }
   const Version& v = *found;
@@ -273,7 +273,7 @@ std::optional<std::vector<Team>> TeamsFromData(int version, std::span<const uint
   if (!table(v.players_at, v.player_count_at, v.player->record_bytes, &players) ||
       !table(v.teams_at, v.team_count_at, v.team_bytes, &teams) || !table(v.rosters_at, v.team_count_at, v.roster_bytes, &rosters) ||
       !table(v.tactics_at, v.team_count_at, kTacticsBytes, &tactics)) {
-    *error = "EDIT save of PES " + std::to_string(version) + ": its tables run past the end of the data";
+    *error = "EDIT save of PES " + std::to_string(2000 + version) + ": its tables run past the end of the data";
     return std::nullopt;
   }
   const auto by_id = [](const std::vector<const uint8_t*>& records) {
