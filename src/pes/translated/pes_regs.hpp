@@ -8,6 +8,7 @@
 // and an access to address 0 ends the program where PesMem reads 0.
 #pragma once
 #include <cstddef>
+#include <cstdio>
 #include <utility>
 
 #include "pes_state.hpp"
@@ -20,11 +21,12 @@ struct PesRegs : PesCpu {
   [[gnu::always_inline]] explicit PesRegs(PesState& s) : PesCpu(s), state(s), taken(s), gs_base(s.gs_base) {}
   [[gnu::always_inline]] ~PesRegs() { out(); }
 
-  // Only for a value the compiler proves equal to the one read: everything else is stored.
+  // Only for a value the compiler proves equal to the one read: everything else is stored. `before` follows what is stored, so that
+  // it stays what the state holds: a call that does not load a stored register again may be followed by the old value returning.
   template <class T>
-  [[gnu::always_inline]] static void keep(T& to, T now, T before) {
+  [[gnu::always_inline]] static void keep(T& to, T now, T& before) {
     if (__builtin_constant_p(now == before) && now == before) return;
-    to = now;
+    to = before = now;
   }
   template <size_t... I>
   [[gnu::always_inline]] void out_numbered(std::index_sequence<I...>) {
@@ -43,15 +45,97 @@ struct PesRegs : PesCpu {
     static_cast<PesCpu&>(*this) = state;
     taken = state;
   }
-  // The state as an argument of anything that takes it: what it reads is written first, what it changes is read at the end of the
-  // statement that lent it.
+  // The sets of a call (regsets.py): bits 0-15 the general registers, 16-31 the XMM registers, 32-36 zf pf cf sf of.
+  static constexpr uint64_t kAll = (uint64_t(1) << 37) - 1;
+  template <uint64_t M, size_t... I>
+  [[gnu::always_inline]] void store(std::index_sequence<I...>) {
+    ((M >> I & 1 ? keep(state.gpr[I], gpr[I], taken.gpr[I]) : void()), ...);
+    ((M >> (16 + I) & 1 ? (keep(state.xmm[I][0], xmm[I][0], taken.xmm[I][0]), keep(state.xmm[I][1], xmm[I][1], taken.xmm[I][1])) : void()), ...);
+  }
+  template <uint64_t M, size_t... I>
+  [[gnu::always_inline]] void load(std::index_sequence<I...>) {
+    ((M >> I & 1 ? void(taken.gpr[I] = gpr[I] = state.gpr[I]) : void()), ...);
+    ((M >> (16 + I) & 1 ? void((taken.xmm[I][0] = xmm[I][0] = state.xmm[I][0], taken.xmm[I][1] = xmm[I][1] = state.xmm[I][1])) : void()), ...);
+  }
+#ifdef PES_REGS_POISON
+  // The proof of the sets: what a call does not store holds rubbish while it runs, and what it does not load again must come back
+  // as it was. A callee that reads more gives other frames; one that writes more ends the program here.
+  uint64_t held_gpr[16], held_xmm[16][2];
+  bool held_flags[5];
+  static constexpr uint64_t kRubbish = 0xDEADBEEF7FA00000ULL;
+  bool* flag(int i) { return i == 0 ? &state.zf : i == 1 ? &state.pf : i == 2 ? &state.cf : i == 3 ? &state.sf : &state.of; }
+  void poison(uint64_t stored, uint64_t loaded) {
+    for (int i = 0; i < 16; ++i) {
+      if (!(stored >> i & 1)) state.gpr[i] = kRubbish;
+      if (!(loaded >> i & 1)) held_gpr[i] = state.gpr[i];
+      if (!(stored >> (16 + i) & 1)) state.xmm[i][0] = state.xmm[i][1] = kRubbish;
+      if (!(loaded >> (16 + i) & 1)) held_xmm[i][0] = state.xmm[i][0], held_xmm[i][1] = state.xmm[i][1];
+    }
+    for (int i = 0; i < 5; ++i) {
+      if (!(stored >> (32 + i) & 1)) *flag(i) = !*flag(i);
+      if (!(loaded >> (32 + i) & 1)) held_flags[i] = *flag(i);
+    }
+  }
+  void unpoison(uint64_t stored, uint64_t loaded) {
+    const auto written = [](int slot) {
+      std::fprintf(stderr, "PES_REGS_POISON: a callee wrote slot %d, which its set does not hold\n", slot);
+      __builtin_trap();
+    };
+    for (int i = 0; i < 16; ++i) {
+      if (!(loaded >> i & 1)) {
+        if (state.gpr[i] != held_gpr[i]) written(i);
+        if (!(stored >> i & 1)) state.gpr[i] = taken.gpr[i];
+      }
+      if (!(loaded >> (16 + i) & 1)) {
+        if (state.xmm[i][0] != held_xmm[i][0] || state.xmm[i][1] != held_xmm[i][1]) written(16 + i);
+        if (!(stored >> (16 + i) & 1)) state.xmm[i][0] = taken.xmm[i][0], state.xmm[i][1] = taken.xmm[i][1];
+      }
+    }
+    const bool before[5] = {taken.zf, taken.pf, taken.cf, taken.sf, taken.of};
+    for (int i = 0; i < 5; ++i)
+      if (!(loaded >> (32 + i) & 1)) {
+        if (*flag(i) != held_flags[i]) written(32 + i);
+        if (!(stored >> (32 + i) & 1)) *flag(i) = before[i];
+      }
+  }
+#endif
+  // The state as an argument of anything that takes it: what the callee may need is stored first, what it may change is loaded at
+  // the end of the statement that lent it. A call without sets moves everything.
+  template <uint64_t Stored, uint64_t Loaded>
   struct Lent {
     PesRegs* regs;
-    [[gnu::always_inline]] ~Lent() { regs->in(); }
+    [[gnu::always_inline]] ~Lent() {
+#ifdef PES_REGS_POISON
+      regs->unpoison(Stored, Loaded);
+#endif
+      if constexpr (Loaded == kAll) {
+        regs->in();
+      } else {
+        regs->template load<Loaded>(std::make_index_sequence<16>{});
+        if constexpr (Loaded >> 32 & 1) regs->zf = regs->taken.zf = regs->state.zf;
+        if constexpr (Loaded >> 33 & 1) regs->pf = regs->taken.pf = regs->state.pf;
+        if constexpr (Loaded >> 34 & 1) regs->cf = regs->taken.cf = regs->state.cf;
+        if constexpr (Loaded >> 35 & 1) regs->sf = regs->taken.sf = regs->state.sf;
+        if constexpr (Loaded >> 36 & 1) regs->of = regs->taken.of = regs->state.of;
+      }
+    }
     [[gnu::always_inline]] operator PesState&() const { return regs->state; }
   };
-  [[gnu::always_inline]] Lent lend() {
-    out();
+  template <uint64_t Stored = kAll, uint64_t Loaded = kAll>
+  [[gnu::always_inline]] Lent<Stored, Loaded> lend() {
+    if constexpr (Stored == kAll) {
+      out();
+    } else {
+      store<Stored>(std::make_index_sequence<16>{});
+      if constexpr (Stored >> 32 & 1) keep(state.zf, zf, taken.zf);
+      if constexpr (Stored >> 33 & 1) keep(state.pf, pf, taken.pf);
+      if constexpr (Stored >> 34 & 1) keep(state.cf, cf, taken.cf);
+      if constexpr (Stored >> 35 & 1) keep(state.sf, sf, taken.sf);
+      if constexpr (Stored >> 36 & 1) keep(state.of, of, taken.of);
+    }
+#ifdef PES_REGS_POISON
+    poison(Stored, Loaded);
+#endif
     return {this};
   }
 

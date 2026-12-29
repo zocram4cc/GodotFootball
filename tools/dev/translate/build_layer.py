@@ -28,6 +28,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import layer_list  # noqa: E402
+import regsets  # noqa: E402
 
 REPO = os.path.join(HERE, "..", "..", "..")
 RUNTIME = os.path.join(REPO, "src", "pes", "translated")  # the headers the generated code includes, and pes_native.cpp
@@ -174,21 +175,40 @@ def hold(held, locals_form=False):
     listed, in_locals = held, locals_form
 
 
+def facts_of(run):
+    """What regsets needs of each function of the run just translated (in_locals)."""
+    if not in_locals:
+        return [None] * len(run)
+    import xlate
+    return [xlate.FACTS.pop(int(va, 16), None) for va in run]
+
+
 def kept_run(exe, runs_dir, made_by, run):
-    """(name, translate_run's result), from runs_dir if this translator made it and the list still answers what it asked as it did then."""
+    """(name, translate_run's result, facts_of(run)), from runs_dir if this translator made it and the list still answers what it asked as it did then."""
     name = digest(made_by, *run) + ".json"
     path = os.path.join(runs_dir, name)
     if os.path.exists(path):
         with open(path) as f:
             kept = json.load(f)
         if all((va in listed) == answer for va, answer in kept["asked"].items()):
-            return name, [(text, None) for text in kept["texts"]]
+            return name, [(text, None) for text in kept["texts"]], kept["facts"]
     asked = Asked(listed)
     load_translator(exe, asked)
     result = translate_run(exe, run)
+    facts = facts_of(run)
     if not any(why for _, why in result):
-        put(path, json.dumps({"asked": asked.answers, "texts": [text for text, _ in result]}))
-    return name, result
+        put(path, json.dumps({"asked": asked.answers, "texts": [text for text, _ in result], "facts": facts}))
+    return name, result, facts
+
+
+def narrowed(results, runs, full):
+    """The results with every direct call moving only what its callee needs (regsets). full: the addresses (hex) that take all."""
+    functions = {}
+    for run, (_, _, facts) in zip(runs, results):
+        for va, fact in zip(run, facts):
+            functions[int(va, 16)] = (None, 0) if fact is None or va in full else tuple(fact)
+    found = regsets.summaries(functions)
+    return [(name, [(text and regsets.narrow(text, found), why) for text, why in result], facts) for name, result, facts in results]
 
 
 def put(path, text):
@@ -198,7 +218,7 @@ def put(path, text):
     os.replace(path + ".new", path)
 
 
-def translated_units(exe, image, addresses, out, jobs, locals_form=False):
+def translated_units(exe, image, addresses, out, jobs, locals_form=False, call_sets=False):
     """The names of the units of the listed functions and their dispatch table; translates unless `units.txt` was made from the same input."""
     sources = [p for p in glob.glob(os.path.join(HERE, "*.py")) + glob.glob(os.path.join(HERE, "*.json"))
                if not os.path.basename(p).startswith("test_")]
@@ -207,7 +227,7 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False):
     if unknown:
         raise SystemExit("pes_match replaces functions that are not in the address list: %s" % " ".join(sorted(unknown)))
     made_by = digest(image, *contents(sources + [os.path.join(HERE, "function_starts.txt")]), *(["locals"] if locals_form else []))
-    key = digest(made_by, *addresses, *sorted(wrapped), " ".join(sorted(replaced)))
+    key = digest(made_by, *addresses, *sorted(wrapped), " ".join(sorted(replaced)), *(["call-sets"] if call_sets else []))
     listing = os.path.join(out, "units.txt")
     if os.path.exists(listing):
         with open(listing) as f:
@@ -228,15 +248,20 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False):
     runs_dir, names = os.path.join(out, "runs"), set()
     with concurrent.futures.ProcessPoolExecutor(jobs, initializer=hold, initargs=(held, locals_form)) as pool:
         runs = list(groups(addresses, wrapped))
-        for run, (name, result) in zip(runs, pool.map(functools.partial(kept_run, exe, runs_dir, made_by), runs)):
+        results = []
+        for run, result in zip(runs, pool.map(functools.partial(kept_run, exe, runs_dir, made_by), runs)):
+            results.append(result)
+            done += len(run)
+            if len(results) % 50 == 0:
+                print("translated %d of %d functions" % (done, len(addresses)), flush=True)
+        if call_sets and locals_form:
+            results = narrowed(results, runs, replaced | {"%X" % int(w, 16) for w in wrapped})
+        for run, (name, result, _) in zip(runs, results):
             names.add(name)
             failed += [why for _, why in result if why]
             unit(replaceable("".join(text for text, _ in result if text), replaced))
             originals += [text.replace("\nvoid pes_fn_%s(PesState& s) {" % va, "\nvoid pes_generated_%s(PesState& s) {" % va)
                           for va, (text, _) in zip(run, result) if va in replaced and text]
-            done += len(result)
-            if len(units) % 50 == 0:
-                print("translated %d of %d functions" % (done, len(addresses)), flush=True)
     if failed:
         raise SystemExit("%d listed functions cannot be in the layer:\n%s" % (len(failed), "\n".join(failed[:20])))
     unit("".join(originals))  # PES's side of the check build (pes_replace.hpp)
@@ -255,6 +280,8 @@ def main():
     ap.add_argument("--windows", action="store_true", help="for a pes_match.exe, compiled here with MinGW-w64's headers")
     ap.add_argument("--cxxflags", default="", help="more flags for the compiler, after the build's own (a later -O wins)")
     ap.add_argument("--by-lookup", action="store_true", help="every access through PesMem, for the check builds (slower)")
+    ap.add_argument("--call-sets", action="store_true",
+                    help="unfinished (regsets.py): a direct call moves only what its callee needs; not for --by-lookup")
     args = ap.parse_args()
     target_flags, archiver = (FOR_WINDOWS, "x86_64-w64-mingw32-ar") if args.windows else ([], "ar")
     more = (BY_LOOKUP_FLAGS if args.by_lookup else PLAIN_FLAGS) + args.cxxflags.split()
@@ -266,7 +293,7 @@ def main():
     for d in ("units", "obj", "runs"):
         os.makedirs(os.path.join(out, d), exist_ok=True)
 
-    units = translated_units(exe, made_for, addresses, out, args.jobs, not args.by_lookup)
+    units = translated_units(exe, made_for, addresses, out, args.jobs, not args.by_lookup, args.call_sets)
     with open(os.path.join(RUNTIME, "pes_native.cpp")) as f:
         native = f.read()
     units.append(digest(native))

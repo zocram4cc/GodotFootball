@@ -20,11 +20,12 @@ RUNTIME = os.path.join(HERE, "..", "..", "..", "src", "pes", "translated")
 sys.path.insert(0, HERE)
 import pdata  # noqa: E402
 pdata.KNOWN = frozenset()  # the synthetic image uses no ledger
+import regsets  # noqa: E402
 import xlate  # noqa: E402
 
 BASE = pdata.IMAGE_BASE
-FN, CALLEE, TAIL, VIRTUAL = BASE + 0x1000, BASE + 0x1100, BASE + 0x1200, BASE + 0x1300
-FUNCTIONS = (FN, CALLEE, TAIL, VIRTUAL)
+FN, CALLEE, TAIL, VIRTUAL, RESTORES, READS = (BASE + 0x1000 + 0x100 * i for i in range(6))
+FUNCTIONS = (FN, CALLEE, TAIL, VIRTUAL, RESTORES, READS)
 UNWIND = 0x600
 
 # rcx: a buffer of 0x60 bytes (four numbers, two vectors, the results, at +0x50 the address of VIRTUAL); edx: how many numbers.
@@ -51,6 +52,13 @@ next:
   setc byte ptr [rsi + 0x48]
   mov dword ptr [rsi + 0x44], r10d
   mov rcx, rsi
+  call start + 0x400
+  mov r11d, 0x77
+  mov r9d, 0x11
+  call start + 0x100
+  mov dword ptr [rsi + 0x58], r11d
+  mov dword ptr [rsi + 0x30], r9d
+  mov rcx, rsi
   call qword ptr [rsi + 0x50]
   add rsp, 0x28
   pop rsi
@@ -60,6 +68,13 @@ next:
   movups xmm0, xmmword ptr [rcx + 0x10]
   mulps xmm0, xmm0
   add r10d, 7
+  test rcx, rcx
+  jnz past
+  mov r11d, 5
+past:
+  jz over
+  mov r9d, 9
+over:
   mov edx, 3
   cmp edx, r10d
   ret
@@ -74,6 +89,16 @@ next:
   pop rbx
   ret
   .org start + 0x400, 0xcc
+  mov r8, rsi
+  mov esi, 1234
+  call start + 0x500
+  mov rsi, r8
+  mov dword ptr [rcx + 0x5c], eax
+  ret
+  .org start + 0x500, 0xcc
+  mov eax, esi
+  ret
+  .org start + 0x600, 0xcc
 """
 
 # Both memory forms of the program's two worlds see one address space: every address is itself, as in pes_match.
@@ -150,16 +175,22 @@ class LocalRegisters(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.dir)
 
-    def run_form(self, name, locals_form, flags=()):
+    def run_form(self, name, locals_form, flags=(), sets=False):
         """What the program of one form prints: the machine and its memory after FN."""
         pilot = {"0x%X" % va for va in FUNCTIONS}
-        sources = []
+        sources, texts = [], {}
         for va in FUNCTIONS:
             text, why = xlate.translate_one(self.image, "", "0x%X" % va, pilot, locals_form=locals_form)
             self.assertEqual(why, [])
+            texts[va] = "\n".join(text)
+        if sets:
+            found = regsets.summaries({va: xlate.FACTS[va] for va in FUNCTIONS})
+            texts = {va: regsets.narrow(text, found) for va, text in texts.items()}
+            self.assertIn("s.lend<0x", texts[FN])
+        for va in FUNCTIONS:
             sources.append(os.path.join(self.dir, "%s_%X.cpp" % (name, va)))
             with open(sources[-1], "w") as f:
-                f.write("\n".join(text))
+                f.write(texts[va])
         sources.append(os.path.join(self.dir, name + "_main.cpp"))
         with open(sources[-1], "w") as f:
             f.write(MAIN % {"declarations": "".join("void pes_fn_%X(PesState&);\n" % va for va in FUNCTIONS),
@@ -176,6 +207,11 @@ class LocalRegisters(unittest.TestCase):
         self.assertIn("+4c 00000063", plain)  # the call through memory arrived
         self.assertEqual(self.run_form("locals", True), plain)
         self.assertEqual(self.run_form("identity", True, ["-DPES_IDENTITY_MEMORY"]), plain)
+        self.assertIn("+58 00000077", plain)  # r11 as set before a call that writes it on a path not taken
+        self.assertIn("+5c 000004d2", plain)  # what the callee read
+        self.assertIn("+30 00000009", plain)  # what the callee wrote on the path it took only
+        self.assertEqual(self.run_form("sets", True, ["-DPES_IDENTITY_MEMORY"], sets=True), plain)
+        self.assertEqual(self.run_form("poison", True, ["-DPES_IDENTITY_MEMORY", "-DPES_REGS_POISON"], sets=True), plain)
 
 
 if __name__ == "__main__":

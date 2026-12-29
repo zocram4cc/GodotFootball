@@ -350,3 +350,21 @@ chained chunk (0x14016D490). The next round of the start then ran into a piece o
 5. A match saved from a start of PES's own lacks `imports.txt`, so it cannot be loaded as it is.
 6. Speed, not started: the store-forwarding stall (write a vector register in one 16-byte store), -O3 and the instruction levels
    without `-march=native` (`go2.sh`), PGO and LTO, matches at once on 8 cores.
+
+## 10. Narrower write-backs around direct calls (unfinished, off: `build_layer.py --call-sets`)
+
+A direct call stores only the registers its callee may read before writing, or writes on some paths only, and loads again only what
+it may write (`tools/dev/translate/regsets.py`, read from the generated C++). Calls through a table, wrapped, replaced and packed
+functions move everything. Counted over the 30 heaviest functions (each place once, not per execution): 47% fewer moves. Estimated,
+not measured: 0.3 to 0.6 ms of the capture's 4.0 ms mean.
+
+Proven so far: `translate_local_registers_test` (a made-up program). With `-DPES_REGS_POISON` (every skipped register filled with
+rubbish during the call, and checked after it) one match ran 24,637 frames equal to the reference, with no trap and no refused access,
+and was then stopped for time. **Not done:** the rest of that match, a second match, a build without the filling, any timing.
+
+Next step: `sets.sh poison --cxxflags=-DPES_REGS_POISON` to the end of the match, then `sets.sh callsets`
+(the lane's scratch folder; it passes `--call-sets`), then `capture.sh`'s timing on the capture.
+
+After that, not started: inlining the small callees into their callers. A call of a small `math` function costs our code 20 cycles
+more than PES's (72 against 54 for 0x140A92C80) plus about 11 for a level of calls; inlining could bring some 0.1 to 0.3 ms
+(a guess from the 30 heaviest, not counted).
