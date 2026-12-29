@@ -40,7 +40,13 @@ viewer_args=(--pes21-root "$PES21_ROOT")
 [ -n "$face" ] && viewer_args+=(--face "$face")
 [ -n "$clip" ] && viewer_args+=(--clip "$clip")
 
-gamescope --backend "$backend" -W "$WIDTH" -H "$HEIGHT" -- "$GODOT" --path godot \
+# A film nobody plays (headless) sees no controllers: a pad used in another window would play in it too.
+no_pads=()
+if [ "$backend" = headless ]; then
+  command -v bwrap >/dev/null || { echo "bwrap (bubblewrap) is needed to keep controllers out of a capture" >&2; exit 1; }
+  no_pads=(bwrap --dev-bind / / --tmpfs /dev/input)
+fi
+gamescope --backend "$backend" -W "$WIDTH" -H "$HEIGHT" -- "${no_pads[@]}" "$GODOT" --path godot \
   --write-movie "$out/$movie" --fixed-fps "$CAPTURE_FPS" --quit-after "$frames" \
   "$scene" -- "${viewer_args[@]}" "${extra[@]}" >"$out/godot.log" 2>&1 || true
 
