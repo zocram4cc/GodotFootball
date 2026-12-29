@@ -292,9 +292,10 @@ func _add_menu() -> int:
 		return result
 	_menu = preload("res://match/hud/pes_match_menu.gd").new()
 	_menu.sides = _plan.sides
+	_menu.sides_left.connect(_report.come_back)
 	add_child(_menu)
 	_menu.sounded.connect(_sound.menu_sound)
-	_menu.visibility_changed.connect(func() -> void: _sound.menu_music(_menu.visible))
+	_menu.visibility_changed.connect(func() -> void: _sound.menu_music(_menu.visible and not _menu.sides_alone))
 	_menu.system_asked.connect(_settings.open)
 	_menu.plan_asked.connect(_offer_plan)
 	_plan.left.connect(_menu.come_back)
@@ -382,11 +383,14 @@ func _open_pause() -> void:
 		pes_match.order("skip")
 		return
 	_run_match(false, true)
+	_report.has_sides = _menu != null
 	_report.open(_report.Kind.PAUSE)
 
 func _leave_report(what: int) -> void:
 	match what:
 		_report.What.SYSTEM: _settings.open()
+		_report.What.CAMERA: _settings.open(_settings.CAMERA_PAGE)
+		_report.What.SIDES: _menu.open_sides()
 		_report.What.RECORDS: _records.open()
 		_report.What.HIGHLIGHTS:
 			_highlights = true

@@ -6,7 +6,7 @@ extends "res://match/hud/pes_menu_page.gd"
 
 signal chosen(what: What)
 
-enum What { GO_ON, GAME_PLAN, SYSTEM, REMATCH, TEAMS, LEAVE, RECORDS, HIGHLIGHTS, NEXT_HIGHLIGHT, END_HIGHLIGHTS }
+enum What { GO_ON, GAME_PLAN, SYSTEM, REMATCH, TEAMS, LEAVE, RECORDS, HIGHLIGHTS, NEXT_HIGHLIGHT, END_HIGHLIGHTS, SIDES, CAMERA }
 enum Kind { PAUSE, BREAK, RESULT }
 enum Part { RECORD, TIMELINE, RATINGS, WINS, ATTACK }
 # PES's pages over each panel, the one it opens with first (its pictures: pause three, full time four; INF: half-time's).
@@ -53,18 +53,21 @@ const CARD := 1
 
 const TEXT_NEXT := {2: 0xA0115, 4: 0xA0113, 6: 0xA0113, 8: 0xB0124}  # what "go on" is called in a break: the second half, extra time, the shoot-out
 const TEXT_HIGHLIGHTS := 0xB0016
+const TEXT_SIDES := 0x1F9003D
 const TEXT_NEXT_HIGHLIGHT := 0x1B0000
 const PAD_MENU := "\uE008"  # the pad's "≡"
 const SONG_TICKS := 31 + 145  # the bar's way in (its film's frames), then 2,416 ms at 60 a second
 const TEXTS := {What.GAME_PLAN: 0x100025, What.SYSTEM: 0x3A2000D, What.REMATCH: 0xC008B, What.TEAMS: 0x21001A, What.LEAVE: 0x3A20039, What.RECORDS: 0xA0040,
-		What.HIGHLIGHTS: TEXT_HIGHLIGHTS}
+		What.HIGHLIGHTS: TEXT_HIGHLIGHTS, What.SIDES: TEXT_SIDES, What.CAMERA: 0xC0087}
 const ICONS_OF := {What.GO_ON: "proceed", What.GAME_PLAN: "gamePlan", What.SYSTEM: "generalSetting", What.REMATCH: "proceed",
-		What.TEAMS: "toTeamSelect", What.LEAVE: "toTopmenu", What.RECORDS: "playerRecord", What.HIGHLIGHTS: "highlight"}
-# PES's buttons in its order (its pictures).
-const CHOICES := {Kind.PAUSE: [What.GAME_PLAN, What.SYSTEM, What.LEAVE],
+		What.TEAMS: "toTeamSelect", What.LEAVE: "toTopmenu", What.RECORDS: "playerRecord", What.HIGHLIGHTS: "highlight", What.SIDES: "sideSetting",
+		What.CAMERA: "cameraSetting"}
+# PES's buttons in its order (its pictures). Its pause has two more: Help behind Select Sides, Replay behind Game Plan.
+const CHOICES := {Kind.PAUSE: [What.SIDES, What.GAME_PLAN, What.CAMERA, What.SYSTEM, What.LEAVE],
 		Kind.BREAK: [What.HIGHLIGHTS, What.RECORDS, What.GO_ON, What.GAME_PLAN, What.LEAVE],
 		Kind.RESULT: [What.HIGHLIGHTS, What.RECORDS, What.REMATCH, What.TEAMS, What.LEAVE]}
 const BUTTONS := {3: "pauseMenuSelect3", 4: "pauseMenuSelect4", 5: "pauseMenuSelect4"}  # 3 and any other number (0x1404E61FB)
+const FIRST_CHOSEN := {Kind.PAUSE: What.GAME_PLAN, Kind.BREAK: What.GO_ON, Kind.RESULT: What.REMATCH}
 const FIRST_BUTTON := 2  # the film's clip c_button_2 is the first that shows
 # INF: by PES's picture of its pause menu.
 const STATS_SCALE := 0.786  # the heights of the film's boxes
@@ -75,6 +78,7 @@ const SCORE_SCALE := 1.9
 const EVENTS_SHOWN := 5  # rows of the course's film
 
 var emblem := ""  # the competition's, on the statistics; "": none
+var has_sides := false  # Select Sides is a page of the menus before a match: without them the pause has no button for it
 var _match: Object  # PesMatch
 var _team: Callable       # a side's number of its team
 var _team_name: Callable
@@ -132,7 +136,7 @@ func _tick() -> void:
 func open(kind: Kind, statistics := true) -> void:
 	_kind = kind
 	if statistics:
-		_at = CHOICES[kind].find(What.GO_ON) if kind == Kind.BREAK else CHOICES[kind].find(What.REMATCH) if kind == Kind.RESULT else 0
+		_at = _choices().find(FIRST_CHOSEN[kind])
 	_page = 0
 	_first_event = 0
 	_first_rating = 0
@@ -158,8 +162,11 @@ func watch_highlights() -> void:
 func _part() -> Part:
 	return PARTS_OF[_kind][_page]
 
+func _choices() -> Array:
+	return CHOICES[_kind].filter(func(what: What) -> bool: return what != What.SIDES or has_sides)
+
 func _buttons() -> String:
-	return BUTTONS[CHOICES[_kind].size()]
+	return BUTTONS[_choices().size()]
 
 func _title(hud: Dictionary) -> int:
 	if _kind == Kind.PAUSE:
@@ -216,7 +223,7 @@ func _open_statistics() -> bool:
 func _show_panel(on: bool) -> void:
 	if not _licence.is_empty() and on:
 		_menu.show_film(STATS, false)
-	var choices: Array = CHOICES[_kind]
+	var choices := _choices()
 	for film: String in [BUTTONS[3], BUTTONS[4]]:
 		_menu.show_film(film, on and film == _buttons())
 	_menu.show_film("info", on)
@@ -355,7 +362,7 @@ func _fill_event(row: String, event: Dictionary) -> void:
 	_menu.set_text("timeline", "playerName_1", other, align, 1.0, PES, row, _colours[WHITE])
 
 func _fill_buttons() -> void:
-	var choices: Array = CHOICES[_kind]
+	var choices := _choices()
 	var film := _buttons()
 	for i in choices.size():
 		var button := "c_button_%d" % (FIRST_BUTTON + i)
@@ -370,7 +377,7 @@ func _move(across: int, down: int) -> void:
 	if _statistics:
 		return
 	if across:
-		_go_to(posmod(_at + across, CHOICES[_kind].size()))
+		_go_to(posmod(_at + across, _choices().size()))
 	elif _part() == Part.TIMELINE:
 		_first_event += down
 		_fill_timeline()
@@ -404,8 +411,8 @@ func _confirm() -> void:
 		_statistics = false
 		_show_panel(true)
 	else:
-		var what: What = CHOICES[_kind][_at]
-		if what in [What.GAME_PLAN, What.SYSTEM, What.RECORDS]:
+		var what: What = _choices()[_at]
+		if what in [What.GAME_PLAN, What.SYSTEM, What.RECORDS, What.SIDES, What.CAMERA]:
 			step_aside()
 		chosen.emit(what)
 
@@ -418,7 +425,7 @@ func _return() -> void:
 		chosen.emit(What.GO_ON)
 
 func _button_under(at: Vector2) -> int:
-	for i in CHOICES[_kind].size():
+	for i in _choices().size():
 		if _menu.box_of(_buttons(), "rect", "c_button_%d" % (FIRST_BUTTON + i)).has_point(at):
 			return i
 	return -1

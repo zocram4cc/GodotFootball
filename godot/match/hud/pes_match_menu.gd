@@ -7,6 +7,7 @@ signal chosen(order: String)  # for PesMatch.order
 signal left  # without a choice
 signal plan_asked  # the game plan of the two teams chosen
 signal system_asked  # the system settings, which are not a match's
+signal sides_left  # from Select Sides over a match that stands still
 
 const Choice := preload("res://match/hud/pes_match_choice.gd")
 const Models := preload("res://match/hud/pes_menu_models.gd")
@@ -85,6 +86,8 @@ var _side := 0                    # whose list the keys turn
 var _row := {Page.MATCH: KICK_OFF, Page.STRIPS: 0, Page.STADIUM: 0, Page.SETTINGS: 0}  # the row or button the keys are on
 var _in_teams := true
 var _over_a_match := false        # it can be left without a choice
+var sides_alone := false          # Select Sides out of the pause: that page only, over the pitch
+var _beside := ColorRect.new()    # black beside the stage, in a window of another shape
 
 ## program: what `pes_match STATE IMAGE --menu` prints.
 var _file: PesSystemFile
@@ -112,12 +115,11 @@ func setup(library: PesLibrary, program: String, file: PesSystemFile, kept: Dict
 	_add_stadium_page()
 	_add_settings_page()
 	_menu.add_film("footer", FOLDER % COMPOSITE, "cmnFooter")
-	var black := ColorRect.new()  # beside the stage, in a window of another shape
-	black.color = Color.BLACK
-	black.set_anchors_preset(Control.PRESET_FULL_RECT)
-	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(black)
-	move_child(black, 0)
+	_beside.color = Color.BLACK
+	_beside.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_beside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_beside)
+	move_child(_beside, 0)
 	add_child(_models)
 	_models.setup(library, _lists)
 	return OK
@@ -125,6 +127,7 @@ func setup(library: PesLibrary, program: String, file: PesSystemFile, kept: Dict
 ## Opens on these two teams (0: the first there is). over_a_match: Return on the first page closes it.
 func open(home: int, away: int, over_a_match := false) -> void:
 	_over_a_match = over_a_match
+	_show_background(true)
 	_side = 0
 	for side in 2:
 		_stand_on(side, home if side == 0 else away)
@@ -134,6 +137,28 @@ func open(home: int, away: int, over_a_match := false) -> void:
 	_enter_page()
 	_menu.play("footer", "frameInProceed")
 	visible = true
+
+## PES's Select Sides out of the pause: this page alone, over the pitch.
+func open_sides() -> void:
+	sides_alone = true
+	_show_background(false)
+	for page: int in FILMS:
+		_menu.show_film(FILMS[page], page == Page.SIDES)
+	_menu.show_film("match background", false)
+	_in_teams = true
+	_page = Page.SIDES
+	_enter_page()
+	_menu.play("footer", "frameInProceed")
+	visible = true
+
+func _leave_sides() -> void:
+	close()
+	sides_alone = false
+	sides_left.emit()
+
+func _show_background(on: bool) -> void:
+	_beside.visible = on
+	_menu.show_film("background", on)
 
 func team_name(number: int) -> String:
 	return _choice.teams.get(number, {}).get("name", "")
@@ -562,7 +587,10 @@ func _confirm() -> void:
 	match _page:
 		Page.SIDES:
 			sounded.emit(SOUND_CONFIRM)
-			_turn_to(Page.TEAMS, false)
+			if sides_alone:
+				_leave_sides()
+			else:
+				_turn_to(Page.TEAMS, false)
 		Page.TEAMS:
 			sounded.emit(SOUND_CONFIRM)
 			_confirm_team()
@@ -571,10 +599,13 @@ func _confirm() -> void:
 func _return() -> void:
 	match _page:
 		Page.SIDES:
-			if not _over_a_match:
+			if sides_alone:
+				_leave_sides()
+			elif not _over_a_match:
 				return
-			close()
-			left.emit()
+			else:
+				close()
+				left.emit()
 		Page.TEAMS: _return_from_teams()
 		Page.MATCH:
 			_take_step(1, Step.TEAM)
