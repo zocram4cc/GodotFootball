@@ -356,8 +356,8 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
 
 int main(int argc, char** argv) {
   Options options = ParseOptions(argc, argv);
+  if (!os::KeepClear(argv)) Die("cannot fix the address layout");  // may start the program anew
   TakeSystemFile(options);
-  if (!os::KeepClear(argv)) Die("cannot fix the address layout");
   os::OnTrouble(OnTrouble);
   LoadState(options.state_dir, options.image);
 #ifdef PES_READS
