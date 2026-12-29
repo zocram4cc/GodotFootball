@@ -193,8 +193,8 @@ camera equals the native run's bit for bit on the 2,024 frames compared.
     with two balls these times show them one after the other.
   - The match's ball has the same switch (`match::Match +0x7B0` `match::BallControl`, `+0x20` the sim ball, `+0x2B8` its `draw::Ball`; set
     each frame by `0x14086D570`, at the sim ball's `+0x64`, which is where the frame has it too). Read in eight matches: while a scene shows
-    its own ball PES leaves this switch on and puts the match's ball at z = 100 m, off the pitch. In one time-up scene both were switched on
-    on the pitch for one logic frame, the one before the match's ball moves away.
+    its own ball PES leaves this switch on and puts the match's ball at z = 100 m, off the pitch. In one time-up scene both were
+    on and on the pitch for one logic frame, the one before the match's ball moves away.
   - The frame holds the match's ball with its switch, and each scene ball PES shows.
 - **Other objects without a skeleton** (the tunnel, standing staff, and what hangs on a man or object: a bottle, a TV camera, a cup, a
   notebook) are placed the same way: PES draws their `draw::DemoObject` (`+0xB8`) at `*(+0x88)`, turned by `*(+0xA0)`, while its switch
