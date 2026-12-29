@@ -2,6 +2,7 @@
 //   pes_teams SAVE                 lists the save's teams
 //   pes_teams SAVE NUMBER [FILE]   writes one team, to FILE or to the screen
 //   pes_teams --check FILE         reads a team file and says what is wrong with it
+//   pes_teams --export SAVE FOLDER [--force]   writes every team into FOLDER/teams/ (--force: over the files that are there)
 
 #include <cstdio>
 #include <filesystem>
@@ -30,15 +31,28 @@ bool Slurp(const std::filesystem::path& path, std::string* out) {
 
 int main(int argc, char** argv) {
   const std::vector<std::string> args(argv + 1, argv + argc);
-  if (args.empty() || args.size() > 3 || (args[0] == "--check" && args.size() != 2))
-    return Fail("usage: pes_teams SAVE [NUMBER [FILE.team]] | pes_teams --check FILE.team");
+  const bool exports = !args.empty() && args[0] == "--export";
+  const bool force = exports && args.size() == 4 && args[3] == "--force";
+  if (args.empty() || (exports ? args.size() != (force ? 4u : 3u) : args.size() > 3) || (args[0] == "--check" && args.size() != 2))
+    return Fail("usage: pes_teams SAVE [NUMBER [FILE.team]] | pes_teams --check FILE.team | pes_teams --export SAVE FOLDER [--force]");
   std::string text, error;
+  if (exports) {
+    if (!Slurp(args[1], &text)) return Fail("cannot read " + args[1]);
+    const auto save = pes::saves::OpenSave({reinterpret_cast<const uint8_t*>(text.data()), text.size()}, &error);
+    if (!save) return Fail(args[1] + ": " + error);
+    if (!pes::saves::ExportTeams(*save, args[2], force, &error)) return Fail(error);
+    std::printf("PES %d, %zu teams written to %s\n", 2000 + save->version, save->teams.size(), args[2].c_str());
+    return 0;
+  }
   if (args[0] == "--check") {
     if (!Slurp(args[1], &text)) return Fail("cannot read " + args[1]);
-    const auto team = pes::saves::ReadTeamFile(text, &error);
-    if (!team) return Fail(args[1] + ": " + error);
-    std::printf("team %u %s, %zu players: fine\n", team->number, team->name.c_str(), team->players.size());
-    return 0;
+    std::vector<std::string> errors, warnings;
+    const std::vector<pes::saves::Team> teams = pes::saves::ReadTeamFiles(text, &errors, &warnings);
+    for (const std::string& warning : warnings) std::fprintf(stderr, "%s: %s\n", args[1].c_str(), warning.c_str());
+    for (const std::string& wrong : errors) std::fprintf(stderr, "%s: %s\n", args[1].c_str(), wrong.c_str());
+    for (const auto& team : teams)
+      std::printf("team %u %s, %zu players: fine\n", team.number, team.name.c_str(), team.players.size());
+    return errors.empty() ? 0 : 1;
   }
   if (!Slurp(args[0], &text)) return Fail("cannot read " + args[0]);
   const auto save = pes::saves::OpenSave({reinterpret_cast<const uint8_t*>(text.data()), text.size()}, &error);

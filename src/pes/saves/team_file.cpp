@@ -4,13 +4,18 @@
 #include <algorithm>
 #include <charconv>
 #include <map>
+#include <set>
 
+#include "pes/player_skills/names.hpp"
+#include "pes/saves/format.hpp"
 #include "pes/saves/team.hpp"
 
 namespace pes::saves {
 namespace {
 
-using Names = std::span<const std::string_view>;
+using player_skills::kCelebrated, player_skills::kPesCelebrations;
+constexpr auto& kOurSkills = player_skills::kNames;  // on from PES's 41, bit for bit
+constexpr std::string_view kStar = "Star";
 
 constexpr std::string_view kPositions[] = {"GK", "CB", "LB", "RB", "DMF", "CMF", "LMF", "RMF", "AMF", "LWF", "RWF", "SS", "CF"};
 // In Ability's order: the short name of a column.
@@ -62,6 +67,7 @@ constexpr std::string_view kTakers[] = {"long free kick", "short free kick", "2n
 constexpr uint8_t Tactics::* kTakerFields[] = {&Tactics::free_kick_long, &Tactics::free_kick_short, &Tactics::free_kick_second,
                                               &Tactics::corner_left,    &Tactics::corner_right,    &Tactics::penalty,
                                               &Tactics::captain};
+constexpr size_t kMostCelebration = kPesCelebrations + std::size(kCelebrated);
 constexpr size_t kMostPlayers = 40;    // PES21's squad
 constexpr size_t kMostExceptions = 5;  // more abilities than this apart from the common one, and a man gets his row of numbers
 constexpr size_t kMostName = 61, kMostTeamName = 70, kMostShortName = 4;  // bytes, as the saves' fields hold
@@ -69,47 +75,7 @@ constexpr size_t kMostName = 61, kMostTeamName = 70, kMostShortName = 4;  // byt
 // The abilities a version's saves have: PES 17 to 19 know no tight possession and no aggression.
 bool Has(int pes, size_t ability) { return pes < 17 || pes > 19 || (ability != kTightPossession && ability != kAggression); }
 
-std::string Lower(std::string_view s) {
-  std::string out(s);
-  for (char& c : out)
-    if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
-  return out;
-}
-
 // --- writing ---
-
-// How many bytes the UTF-8 character at `s` takes, 0 when the bytes are not one.
-size_t Utf8Bytes(std::string_view s) {
-  const uint8_t first = uint8_t(s[0]);
-  const size_t n = first < 0x80 ? 1 : (first & 0xE0) == 0xC0 ? 2 : (first & 0xF0) == 0xE0 ? 3 : (first & 0xF8) == 0xF0 ? 4 : 0;
-  if (n > s.size()) return 0;
-  for (size_t i = 1; i < n; ++i)
-    if ((uint8_t(s[i]) & 0xC0) != 0x80) return 0;
-  return n;
-}
-
-std::string Quoted(std::string_view s) {
-  constexpr char kHex[] = "0123456789abcdef";
-  std::string out = "\"";
-  for (size_t i = 0; i < s.size();) {
-    const uint8_t c = uint8_t(s[i]);
-    const size_t n = Utf8Bytes(s.substr(i));
-    if (c == '"' || c == '\\') {
-      out += '\\';
-      out += char(c);
-    } else if (c < 0x20 || c == 0x7F || n == 0) {
-      out += "\\x";
-      out += kHex[c >> 4];
-      out += kHex[c & 15];
-    } else {
-      out.append(s.substr(i, n));
-      i += n;
-      continue;
-    }
-    ++i;
-  }
-  return out + '"';
-}
 
 size_t Width(std::string_view s) {
   return size_t(std::count_if(s.begin(), s.end(), [](char c) { return (uint8_t(c) & 0xC0) != 0x80; }));
@@ -201,12 +167,15 @@ void WriteSkills(const Team& team, std::string& out) {
     names = std::max(names, Width(Quoted(p.name)));
     styles = std::max(styles, Width(Word(p.style, kStyles)));
   }
-  out += "\nskills    # number, name, playing style | skills | com playing styles | also plays (A, B or no)\n";
+  out += "\nskills    # number, name, playing style | skills | com playing styles | also plays (A, B or no) | goal celebrations\n";
   for (size_t i = 0; i < team.players.size(); ++i) {
     const Player& p = team.players[i];
     std::string skills;
     for (size_t k = 0; k < std::size(kSkills); ++k)
       if (p.skills >> k & 1) skills += (skills.empty() ? "" : ", ") + std::string(kSkills[k]);
+    for (size_t k = 0; k < std::size(kOurSkills); ++k)
+      if (p.skills >> (std::size(kSkills) + k) & 1) skills += (skills.empty() ? "" : ", ") + std::string(kOurSkills[k]);
+    if (p.star) skills += (skills.empty() ? "" : ", ") + std::string(kStar);
     std::string line = "  " + Pad(Man(team, i), 3) + " " + Pad(Quoted(p.name), names) + "  " + Pad(Word(p.style, kStyles), styles) +
                        " | " + (skills.empty() ? "-" : skills);
     std::string com;
@@ -219,6 +188,15 @@ void WriteSkills(const Team& team, std::string& out) {
       if (p.ratings[k] != usual) also += (also.empty() ? "" : ", ") + std::string(kPositions[k]) + " " + Word(p.ratings[k], kRatings);
     }
     if (!also.empty()) line += " | also " + also;
+    if (p.celebrations[0] || p.celebrations[1]) {
+      const auto number = [](uint8_t c) { return c ? std::to_string(c) : std::string("-"); };
+      line += " | celebration " + number(p.celebrations[0]) + (p.celebrations[1] ? ", " + number(p.celebrations[1]) : "");
+      std::string whose;  // of those that are a player's own
+      for (const uint8_t c : p.celebrations)
+        if (c > kPesCelebrations && c <= kMostCelebration)
+          whose += (whose.empty() ? "  # " : ", ") + std::to_string(c) + " is player " + std::to_string(kCelebrated[c - kPesCelebrations - 1]) + "'s";
+      line += whose;
+    }
     out += line + "\n";
   }
 }
@@ -232,6 +210,33 @@ void WriteLooks(const Team& team, std::string& out) {
     out += "  " + Pad(Man(team, i), 3) + " skin " + std::to_string(l.skin) + "  boots " + Pad(std::to_string(l.boots), 4) +
            " gloves " + Pad(std::to_string(l.gloves), 4) + " sleeves " + std::to_string(l.sleeves) + "  inners " +
            std::to_string(l.inners) + "  socks " + std::to_string(l.socks) + "  untucked " + (l.untucked ? "yes" : "no") + "\n";
+  }
+}
+
+// The bytes of each man's record that have no name: its size, then each run that is not zero as place:bytes, in hex.
+void WriteRest(const Team& team, std::string& out) {
+  if (std::all_of(team.players.begin(), team.players.end(), [](const Player& p) { return p.rest.empty(); })) return;
+  out += "\nrest      # what a man's record holds that has no name yet: its size, then place:bytes in hex. Leave it as it is.\n";
+  constexpr char kHex[] = "0123456789abcdef";
+  for (size_t i = 0; i < team.players.size(); ++i) {
+    const std::vector<uint8_t>& rest = team.players[i].rest;
+    if (rest.empty()) continue;
+    out += "  " + Pad(Man(team, i), 3) + " " + std::to_string(rest.size());
+    for (size_t at = 0; at < rest.size();) {
+      if (!rest[at]) {
+        ++at;
+        continue;
+      }
+      std::string run;
+      const size_t from = at;
+      for (size_t last = at; at < rest.size() && at - last < 4; ++at)  // a gap of three zeros does not end a run
+        if (rest[at]) last = at;
+      size_t end = at;
+      while (!rest[end - 1]) --end;
+      for (size_t k = from; k < end; ++k) run += {kHex[rest[k] >> 4], kHex[rest[k] & 15]};
+      out += " " + std::to_string(from) + ":" + run;
+    }
+    out += "\n";
   }
 }
 
@@ -299,17 +304,20 @@ void WritePreset(const Team& team, size_t n, std::string& out) {
 
 // --- reading ---
 
-struct Token {
-  std::string text;
-  bool quoted = false;
-};
-
+// One team: its lines from the 'team' line on.
 class Reader {
  public:
-  std::optional<Team> Read(std::string_view text, std::string* error);
+  explicit Reader(std::vector<std::string>* warnings) : warnings_(warnings) {}
+  void Take(const Tokens& t, size_t line, const std::string& mistake) {
+    line_ = line;
+    if (Failed()) return;
+    if (!mistake.empty()) return Fail(mistake);
+    Line(t);
+    if (section_ == Section::kPreset) formation_rows_[preset_] = rows_;
+  }
+  std::optional<Team> Done(std::string* error);
 
  private:
-  using Tokens = std::vector<Token>;
   using Span = std::span<const Token>;
 
   void Fail(const std::string& what) {
@@ -317,46 +325,20 @@ class Reader {
   }
   bool Failed() const { return !error_.empty(); }
 
-  Tokens Split(std::string_view line);
+  void Warn(const std::string& what) { warnings_->push_back("line " + std::to_string(line_) + ": " + what); }
   void Line(const Tokens& t);
   void TeamLine(Span t);
+  void ModelsLine(Span t);
   void PlayerLine(Span t);
   void SkillLine(Span t);
   void LookLine(Span t);
+  void RestLine(Span t);
   void PresetHeader(Span t);
   void PresetLine(Span t);
   void FormationHeader(Span t);
   void FormationLine(Span t);
   void Entries(Span t, bool takers);
   void Finish();
-
-  // The words of `t` joined, lower case.
-  static std::string Words(Span t) {
-    std::string out;
-    for (const Token& token : t) out += (out.empty() ? "" : " ") + Lower(token.text);
-    return out;
-  }
-  // The pieces of `t` between the separator tokens.
-  static std::vector<Span> Cut(Span t, std::string_view separator) {
-    std::vector<Span> out;
-    size_t from = 0;
-    for (size_t i = 0; i <= t.size(); ++i)
-      if (i == t.size() || (!t[i].quoted && t[i].text == separator)) {
-        out.push_back(t.subspan(from, i - from));
-        from = i + 1;
-      }
-    return out;
-  }
-  // The number of words of `key` when `t` begins with them, else 0.
-  static size_t Begins(Span t, std::string_view key) {
-    size_t words = 0;
-    for (size_t at = 0; at <= key.size(); ++words) {
-      const size_t end = std::min(key.find(' ', at), key.size());
-      if (words >= t.size() || t[words].quoted || Lower(t[words].text) != Lower(key.substr(at, end - at))) return 0;
-      at = end + 1;
-    }
-    return words;
-  }
 
   uint32_t Number(const std::string& text, uint32_t low, uint32_t high, const std::string& what) {
     uint32_t v = 0;
@@ -379,7 +361,7 @@ class Reader {
     std::string choices;
     for (const std::string_view name : names)
       if (!name.empty()) choices += (choices.empty() ? "" : ", ") + std::string(name);
-    Fail("unknown " + what + " '" + word + "'; it can be: " + choices);
+    Fail("unknown " + what + " '" + word + "'" + Meant(word, {names}) + " It can be: " + choices);
     return 0;
   }
   bool OnOff(const std::string& word, const std::string& what, std::string_view on = "on", std::string_view off = "off") {
@@ -405,16 +387,15 @@ class Reader {
     return found == 1 ? uint8_t(place) : kNobody;
   }
 
-  enum class Section { kNone, kPlayers, kSkills, kLooks, kPreset, kTakers, kAuto };
+  enum class Section { kNone, kPlayers, kSkills, kLooks, kRest, kPreset, kTakers, kAuto, kUnknown };
 
   Team team_;
   std::string error_;
   size_t line_ = 0;
   Section section_ = Section::kNone;
-  bool seen_team_ = false;
   size_t players_line_ = 0;           // of the 'players' heading; 0 not seen
   std::array<size_t, 3> preset_line_{};  // of each preset's heading; 0 not seen
-  uint64_t with_skills_ = 0, with_look_ = 0;  // the places that have their line
+  uint64_t with_skills_ = 0, with_look_ = 0, with_rest_ = 0;  // the places that have their line
   // What of each preset has been said, by key; a preset that is a copy has all.
   size_t preset_ = 0;
   std::array<std::map<std::string, size_t>, 3> said_;
@@ -422,56 +403,23 @@ class Reader {
   std::array<std::optional<size_t>, 3> columns_{};  // of the formation being read: where each formation's cells come from
   size_t rows_ = 0;                                  // of it
   std::map<std::string, size_t> entries_;            // of "set pieces" and "auto"
+  std::array<size_t, 3> formation_rows_{};            // of each preset's formation table
+  std::vector<std::string>* warnings_;
 };
 
-Reader::Tokens Reader::Split(std::string_view line) {
-  Tokens out;
-  const auto hex = [](char c) {
-    return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
-  };
-  for (size_t i = 0; i < line.size();) {
-    const char c = line[i];
-    if (c == '#') break;
-    if (c == ' ' || c == '\t' || c == '\r') {
-      ++i;
-    } else if (c == ',' || c == '|') {
-      out.push_back({std::string(1, c)});
-      ++i;
-    } else if (c == '"') {
-      Token t{"", true};
-      for (++i; i < line.size() && line[i] != '"'; ++i) {
-        if (line[i] != '\\') {
-          t.text += line[i];
-        } else if (i + 1 < line.size() && (line[i + 1] == '"' || line[i + 1] == '\\')) {
-          t.text += line[++i];
-        } else if (i + 3 < line.size() && line[i + 1] == 'x' && hex(line[i + 2]) >= 0 && hex(line[i + 3]) >= 0) {
-          t.text += char(hex(line[i + 2]) * 16 + hex(line[i + 3]));
-          i += 3;
-        } else {
-          Fail("after \\ comes \" or \\ or x and two hex digits");
-        }
-      }
-      if (i >= line.size()) Fail("a \" is not closed");
-      ++i;
-      out.push_back(std::move(t));
-    } else {
-      const size_t end = std::min(line.find_first_of(" \t\r,|#\"", i), line.size());
-      out.push_back({std::string(line.substr(i, end - i))});
-      i = end;
-    }
-  }
-  return out;
-}
-
 void Reader::TeamLine(Span t) {
-  if (seen_team_) return Fail("there is a second 'team' line");
-  seen_team_ = true;
   if (t.size() < 5 || Lower(t[3].text) != "short" || (t.size() != 5 && (t.size() != 7 || Lower(t[5].text) != "pes")))
     return Fail("expected: team NUMBER \"NAME\" short \"SHORT\" [pes YEAR]");
   team_.number = Number(t[1].text, 0, UINT32_MAX, "the team's number");
   team_.name = Name(t[2], kMostTeamName, "the team's name");
   team_.short_name = Name(t[4], kMostShortName, "the short name");
   if (t.size() == 7) team_.pes = int(Number(t[6].text, 2017, 2021, "pes") - 2000);
+}
+
+void Reader::ModelsLine(Span t) {
+  if (team_.models) return Fail("there is a second 'models' line");
+  if (t.size() != 3 || Lower(t[1].text) != "pes") return Fail("expected: models pes YEAR");
+  team_.models = int(Number(t[2].text, 2014, 2021, "models pes") - 2000);
 }
 
 void Reader::PlayerLine(Span t) {
@@ -508,9 +456,13 @@ void Reader::PlayerLine(Span t) {
       if (Lower(rest[2].text) != "but") return Fail("after 'all " + rest[1].text + "' comes nothing, or 'but spd 80, fin 99'");
       for (const Span one : Cut(rest.subspan(3), ",")) {
         if (one.size() != 2) return Fail("after 'but' come pairs like: spd 80, fin 99");
-        const uint16_t which = Value(Lower(one[0].text), kColumns, "ability");
-        if (which >= kAbilityCount) return Fail("unknown ability '" + one[0].text + "'");
-        p.abilities[which] = ability(kColumns[which], one[1].text);
+        const std::string label = Lower(one[0].text);
+        const int which = Find(label, kColumns);
+        if (which < 0) {
+          Warn("unknown ability '" + label + "' skipped" + Meant(label, {kColumns}));
+          continue;
+        }
+        p.abilities[size_t(which)] = ability(kColumns[which], one[1].text);
       }
     }
   } else {
@@ -533,28 +485,50 @@ void Reader::SkillLine(Span t) {
   if (parts.size() < 2) return Fail("a skills line is: number \"name\" playing style | skills | com ... | also ...");
   p.style = Value(Words(parts[0]), kStyles, "playing style");
   p.skills = 0;
+  p.star = false;
+  p.com_styles = 0;
+  p.celebrations = {};
   if (Words(parts[1]) != "-")
     for (const Span one : Cut(parts[1], ",")) {
-      const uint16_t k = Value(Words(one), kSkills, "skill");
-      if (k >= std::size(kSkills)) return Fail("unknown skill '" + Words(one) + "'");
-      p.skills |= uint64_t{1} << k;
+      const std::string word = Words(one);
+      if (const int k = Find(word, kSkills); k >= 0)
+        p.skills |= uint64_t{1} << k;
+      else if (const int ours = Find(word, kOurSkills); ours >= 0)
+        p.skills |= uint64_t{1} << (std::size(kSkills) + size_t(ours));
+      else if (word == Lower(kStar))
+        p.star = true;
+      else
+        Warn("unknown skill '" + word + "' skipped" + Meant(word, {kSkills, kOurSkills}));
     }
   for (size_t i = 2; i < parts.size(); ++i) {
     const Span part = parts[i];
     const std::string label = part.empty() ? "" : Lower(part[0].text);
-    if (label != "com" && label != "also") return Fail("after the skills come 'com ...' and 'also ...'");
-    for (const Span one : Cut(part.subspan(1), ",")) {
-      if (label == "com") {
-        const uint16_t k = Value(Words(one), kComStyles, "com playing style");
-        if (k >= std::size(kComStyles)) return Fail("unknown com playing style '" + Words(one) + "'");
-        p.com_styles |= uint8_t(1u << k);
-      } else {
+    if (label == "com") {
+      for (const Span one : Cut(part.subspan(1), ",")) {
+        const std::string word = Words(one);
+        if (const int k = Find(word, kComStyles); k >= 0)
+          p.com_styles |= uint8_t(1u << k);
+        else
+          Warn("unknown com playing style '" + word + "' skipped" + Meant(word, {kComStyles}));
+      }
+    } else if (label == "also") {
+      for (const Span one : Cut(part.subspan(1), ",")) {
         if (one.size() != 2) return Fail("after 'also' come pairs like: CF B, SS A");
         const uint16_t position = Value(Lower(one[0].text), kPositions, "position");
         const uint16_t rating = Value(Lower(one[1].text), kRatings, "rating");
         if (position >= p.ratings.size()) return Fail("unknown position '" + one[0].text + "'");
         p.ratings[position] = uint8_t(rating >= kUnknown ? rating - kUnknown : rating);
       }
+    } else if (label == "celebration") {
+      const std::vector<Span> values = Cut(part.subspan(1), ",");
+      if (values.size() > p.celebrations.size()) return Fail("a player has two goal celebrations at most");
+      for (size_t k = 0; k < values.size(); ++k) {
+        if (values[k].size() != 1) return Fail("a goal celebration is a number, or - for none");
+        const std::string& word = values[k][0].text;
+        p.celebrations[k] = word == "-" ? 0 : uint8_t(Number(word, 0, uint32_t(kMostCelebration), "celebration"));
+      }
+    } else {
+      Warn("'" + (label.empty() ? std::string("|") : label) + "' on a skills line is not known here; skipped");
     }
   }
 }
@@ -581,6 +555,29 @@ void Reader::LookLine(Span t) {
   l.socks = uint8_t(Number(v[5], 0, 3, "socks"));
   l.untucked = OnOff(v[6], "untucked", "yes", "no");
   team_.players[place].look = l;
+}
+
+void Reader::RestLine(Span t) {
+  const uint8_t place = ManAt(t[0].text);
+  if (Failed()) return;
+  if (place == kNobody) return Fail("a rest line begins with a player's number");
+  if (with_rest_ >> place & 1) return Fail("this player has two rest lines");
+  with_rest_ |= uint64_t{1} << place;
+  if (t.size() < 2) return Fail("a rest line is: number size place:bytes ...");
+  std::vector<uint8_t>& rest = team_.players[place].rest;
+  rest.assign(Number(t[1].text, 1, 4096, "the size of a record"), 0);
+  for (size_t i = 2; i < t.size(); ++i) {
+    const std::string& word = t[i].text;
+    const size_t colon = word.find(':');
+    if (colon == std::string::npos || (word.size() - colon - 1) % 2) return Fail("expected place:bytes, found '" + word + "'");
+    size_t at = Number(word.substr(0, colon), 0, uint32_t(rest.size() - 1), "a place in the record");
+    for (size_t k = colon + 1; k < word.size(); k += 2, ++at) {
+      uint8_t byte = 0;
+      const auto [end, problem] = std::from_chars(&word[k], &word[k] + 2, byte, 16);
+      if (problem != std::errc{} || end != &word[k] + 2 || at >= rest.size()) return Fail("'" + word + "' is not bytes within the record");
+      rest[at] = byte;
+    }
+  }
 }
 
 void Reader::PresetHeader(Span t) {
@@ -614,7 +611,7 @@ void Reader::PresetLine(Span t) {
   for (const std::string_view name : {"support range", "defensive line", "compactness", "numbers in attack", "numbers in defence",
                                       "fluid formation", "attack 1", "attack 2", "defence 1", "defence 2", "man marking"})
     is(name);
-  if (!words) return Fail("unknown setting '" + Words(t) + "'");
+  if (!words) return Warn("unknown setting '" + Words(t) + "' skipped" + Meant(Lower(t[0].text), {}));
   if (t.size() == words) return Fail("'" + key + "' wants a value");
   if (!said_[preset_].emplace(key, line_).second) return Fail("'" + key + "' is said twice");
   const Span value = t.subspan(words);
@@ -719,7 +716,10 @@ void Reader::Entries(Span t, bool takers) {
                                           "switch preset tactics", "lineup select"})
         is(name);
     }
-    if (!words) return Fail("unknown setting '" + Words(one) + "'");
+    if (!words) {
+      Warn("unknown setting '" + Words(one) + "' skipped");
+      continue;
+    }
     if (!entries_.emplace(key, line_).second) return Fail("'" + key + "' is said twice");
     const Span value = one.subspan(words);
     if (value.size() != (key == "join attack" ? 3u : 1u))
@@ -750,36 +750,47 @@ void Reader::Line(const Tokens& tokens) {
   Span t = tokens;
   const std::string first = t[0].quoted ? "" : Lower(t[0].text);
   if (first == "team") return TeamLine(t);
-  if (!seen_team_) return Fail("the file begins with: team NUMBER \"NAME\" short \"SHORT\"");
+  if (first == "models") return ModelsLine(t);
   if (first == "players" && t.size() == 1) {
     if (players_line_) return Fail("there is a second 'players' list");
     players_line_ = line_;
     section_ = Section::kPlayers;
     return;
   }
-  const bool skills = first == "skills" && t.size() == 1, looks = first == "looks" && t.size() == 1,
+  const bool skills = first == "skills" && t.size() == 1, looks = first == "looks" && t.size() == 1, rest = first == "rest" && t.size() == 1,
              takers = Begins(t, "set pieces"), automatic = first == "auto";
-  if (skills || looks || takers || automatic || first == "preset") {
+  if (skills || looks || rest || takers || automatic || first == "preset") {
     if (!players_line_) return Fail("the 'players' list comes first");
-    section_ = skills ? Section::kSkills : looks ? Section::kLooks : takers ? Section::kTakers : automatic ? Section::kAuto : Section::kPreset;
+    section_ = skills      ? Section::kSkills
+               : looks     ? Section::kLooks
+               : rest      ? Section::kRest
+               : takers    ? Section::kTakers
+               : automatic ? Section::kAuto
+                           : Section::kPreset;
     if (first == "preset") return PresetHeader(t);
     if (takers) return Entries(t.subspan(2), true);
     if (automatic) return Entries(t.subspan(1), false);
     return;
+  }
+  // A heading this version does not know: its whole block is skipped.
+  if (t.size() == 1 && !t[0].quoted && std::all_of(first.begin(), first.end(), [](char c) { return c >= 'a' && c <= 'z'; })) {
+    section_ = Section::kUnknown;
+    return Warn("'" + first + "' is not known here; its block is skipped");
   }
   switch (section_) {
     case Section::kNone: return Fail("expected 'players'");
     case Section::kPlayers: return PlayerLine(t);
     case Section::kSkills: return SkillLine(t);
     case Section::kLooks: return LookLine(t);
+    case Section::kRest: return RestLine(t);
     case Section::kPreset: return PresetLine(t);
     case Section::kTakers: return Entries(t, true);
     case Section::kAuto: return Entries(t, false);
+    case Section::kUnknown: return;
   }
 }
 
 void Reader::Finish() {
-  if (!seen_team_) return Fail("there is no 'team' line");
   if (!players_line_) return Fail("there is no 'players' list");
   if (!team_.players.empty() && team_.players.size() < 11) {
     line_ = players_line_;
@@ -803,22 +814,11 @@ void Reader::Finish() {
     if (!entries_.count(key)) return Fail("there is no '" + std::string(key) + "' in 'set pieces' or 'auto'");
 }
 
-std::optional<Team> Reader::Read(std::string_view text, std::string* error) {
-  std::array<size_t, 3> rows{};  // of each preset's formation table
-  if (text.starts_with("\xEF\xBB\xBF")) text.remove_prefix(3);  // some editors put this mark first
-  for (size_t at = 0; at < text.size() && !Failed();) {
-    const size_t end = std::min(text.find('\n', at), text.size());
-    ++line_;
-    const Tokens tokens = Split(text.substr(at, end - at));
-    at = end + 1;
-    if (Failed() || tokens.empty()) continue;
-    Line(tokens);
-    if (section_ == Section::kPreset) rows[preset_] = rows_;
-  }
+std::optional<Team> Reader::Done(std::string* error) {
   for (size_t n = 0; n < 3 && !Failed(); ++n)
-    if (preset_line_[n] && !copied_[n] && rows[n] != 11) {
+    if (preset_line_[n] && !copied_[n] && formation_rows_[n] != 11) {
       line_ = preset_line_[n];
-      Fail("preset " + std::to_string(n + 1) + " has " + std::to_string(rows[n]) + " formation lines; it needs eleven");
+      Fail("preset " + std::to_string(n + 1) + " has " + std::to_string(formation_rows_[n]) + " formation lines; it needs eleven");
     }
   if (!Failed()) Finish();
   if (Failed()) {
@@ -828,24 +828,89 @@ std::optional<Team> Reader::Read(std::string_view text, std::string* error) {
   return std::move(team_);
 }
 
+void WriteTeam(const Team& team, std::string& out);
+
 }  // namespace
 
-std::optional<Team> ReadTeamFile(std::string_view text, std::string* error) { return Reader().Read(text, error); }
+std::vector<Team> ReadTeamFiles(std::string_view text, std::vector<std::string>* errors, std::vector<std::string>* warnings) {
+  std::vector<Team> teams;
+  std::set<uint32_t> numbers;
+  std::optional<Reader> reader;
+  size_t line = 0, team_line = 0;
+  const auto fail = [&](size_t at, const std::string& what) { errors->push_back("line " + std::to_string(at) + ": " + what); };
+  const auto finish = [&] {
+    if (!reader) return;
+    std::string error;
+    if (std::optional<Team> team = reader->Done(&error)) {
+      if (numbers.insert(team->number).second)
+        teams.push_back(std::move(*team));
+      else
+        fail(team_line, "there is a second team " + std::to_string(team->number));
+    } else {
+      errors->push_back(error);
+    }
+    reader.reset();
+  };
+  HeaderReader header("team");
+  EachLine(text, [&](size_t number, const Tokens& tokens, const std::string& mistake) {
+    line = number;
+    std::string wrong;
+    if (header.Takes(tokens, &wrong)) {
+      if (!wrong.empty()) fail(line, wrong);
+      return wrong.empty();
+    }
+    if (!tokens.empty() && !tokens[0].quoted && Lower(tokens[0].text) == "team") {
+      finish();
+      reader.emplace(warnings);
+      team_line = line;
+    } else if (!reader) {
+      fail(line, "after the header comes: team NUMBER \"NAME\" short \"SHORT\"");
+      return false;
+    }
+    reader->Take(tokens, line, mistake);
+    return true;
+  });
+  finish();
+  if (errors->empty()) {
+    if (const std::string wrong = header.Unfinished(); !wrong.empty()) fail(line, wrong);
+    else if (teams.empty()) fail(line, "there is no 'team' line");
+  }
+  return teams;
+}
 
-std::string WriteTeamFile(const Team& team) {
-  std::string out =
+std::optional<Team> ReadTeamFile(std::string_view text, std::string* error, std::vector<std::string>* warnings) {
+  std::vector<std::string> errors, unheard;
+  std::vector<Team> teams = ReadTeamFiles(text, &errors, warnings ? warnings : &unheard);
+  if (!errors.empty()) {
+    *error = errors.front();
+  } else if (teams.size() != 1) {
+    *error = "the file holds " + std::to_string(teams.size()) + " teams; one is wanted";
+  } else {
+    return std::move(teams.front());
+  }
+  return std::nullopt;
+}
+
+namespace {
+
+void WriteTeam(const Team& team, std::string& out) {
+  out +=
       "# A team for GodotFootball: change it in any text editor (docs/team-files.md). '#' starts a comment.\n"
       "# A man is named by his shirt number, or @3 for the third of the list; '-' is nobody.\n"
       "# A name in the skills list or behind '#' is only a help: the numbers and the order of the players count.\n";
   if (team.pes >= 17 && team.pes <= 19)
     out += "# PES 20" + std::to_string(team.pes) + " has no tight possession (tig) and no aggression (agg)" +
-           (team.pes < 19 ? ", and no 'switch preset tactics'." : ".") + "\n";
+           (team.pes < 19 ? ", and no 'switch preset tactics'." : ".") + " In a match a number is made up\n"
+           "# for the two abilities; write your own to set them.\n";
   out += "team " + std::to_string(team.number) + " " + Quoted(team.name) + " short " + Quoted(team.short_name);
   if (team.pes) out += " pes " + std::to_string(2000 + team.pes);
   out += "\n";
+  if (team.models)
+    out += "models pes " + std::to_string(2000 + team.models) + "   # whose install the models, kits, boots and gloves come from\n";
   WritePlayers(team, out);
   WriteSkills(team, out);
   WriteLooks(team, out);
+  WriteRest(team, out);
   for (size_t n = 0; n < 3; ++n) WritePreset(team, n, out);
 
   const Tactics& t = team.tactics;
@@ -860,7 +925,19 @@ std::string WriteTeamFile(const Team& team) {
          onoff(t.auto_attack_level);
   if (t.switch_presets) out += ", switch preset tactics " + onoff(*t.switch_presets);
   out += ", lineup select " + level(t.auto_lineup) + "\n";
+}
+
+}  // namespace
+
+std::string WriteTeamFiles(std::span<const Team> teams) {
+  std::string out = FileHeader("team");
+  for (const Team& team : teams) {
+    out += '\n';
+    WriteTeam(team, out);
+  }
   return out;
 }
+
+std::string WriteTeamFile(const Team& team) { return WriteTeamFiles({&team, 1}); }
 
 }  // namespace pes::saves

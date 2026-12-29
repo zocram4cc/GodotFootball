@@ -1,11 +1,12 @@
 // pes_match: PES's own match, run by the translated C++, one pes::MatchFrame per logic frame on the standard output.
 //
-//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--skills FILE]
+//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--edit FOLDER]
 //
 // --home-file, --away-file: a team file whose squad, players and tactics stand in place of the install's team of its number (docs/team-files.md).
+// --system FILE: the match's settings that no option gives are taken from this system.conf (docs/system-file.md).
 // --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --menu: the same for the menus before a match (pes_match_teams.hpp). --plan: both teams' game plans in place of a match (docs/ports/pes-port-CoachMode.md 9a). --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
 // --order TEXT, with --plan: a coach's order for the teams' plans, as before a match; may repeat.
-// --skills: who has which player skill of ours (src/pes/player_skills/README.md).
+// --edit: an EDIT folder (docs/team-files.md): the sides' teams come from it when it has them, else from the install.
 // PES_ROOT: the game's directory, for the files the match reads while it plays (a goal's scenes). Without it PES waits for them and goes on.
 // STATE_DIR holds the match's memory: native_maps.txt and native_ctx.bin (native_replay.py writes both), mem.bin, and start.txt, whose lines are
 //   set ADDRESS VALUE   a 4-byte word the state did not hold, both hex
@@ -40,6 +41,7 @@
 #include "pes/cutscenes/chosen.hpp"
 #include "pes/match_frame.hpp"
 #include "pes/player_skills/give.hpp"
+#include "pes/player_skills/names.hpp"
 #include "pes_match_addresses.hpp"
 #include "pes_match_answers.hpp"
 #include "pes_match_boot.hpp"
@@ -61,6 +63,7 @@
 #include "pes_match_system.hpp"
 #include "pes_match_team_file.hpp"
 #include "pes_match_teams.hpp"
+#include "pes/saves/system_file.hpp"
 #include "pes/vfs.hpp"
 
 namespace {
@@ -73,8 +76,8 @@ constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a 
 constexpr int kNoMatch = 3;  // what --teams and --menu exit with for such a state
 
 constexpr const char* kUsage =
-    "usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--one-match] [--skills FILE]\n"
-    "       [--home-file TEAM_FILE] [--away-file TEAM_FILE]\n"
+    "usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--one-match] [--edit FOLDER]\n"
+    "       [--home-file TEAM_FILE] [--away-file TEAM_FILE] [--system SYSTEM_CONF]\n"
     "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--ball N] [--night 0|1] [--weather 0|1|2] [--season 0|1] [--grass 0|1|2] [--pitch 0|1|2]\n"
     "       [--level N] [--injuries 0|1] [--substitutions N] [--extra-substitutions N] [--home-condition N] [--away-condition N] [--home-kit N] [--away-kit N]";
 
@@ -88,10 +91,11 @@ struct Options {
   MatchSettings settings;
   bool one_match = false, teams_only = false, for_menus = false;
   bool plans_only = false;          // both teams' pes::MatchCoach on the standard output, in place of a match
-  const char* skills_file = nullptr;
+  const char* edit_folder = nullptr;
   const char* team_files[2] = {};  // --home-file, --away-file: that side's team in place of the install's of its number
   std::vector<std::string> orders;  // --order: the coaches' orders the plans are to hold
   const char* light_file = nullptr;  // only work out the light of --stadium, for --night, --weather and --season, into this file
+  const char* system_file = nullptr;
 };
 
 Options ParseOptions(int argc, char** argv) {
@@ -111,12 +115,13 @@ Options ParseOptions(int argc, char** argv) {
       options.plans_only = true, plain = std::min(plain, i);
       continue;
     }
-    if (option == "--stadium-light" || option == "--skills" || option == "--home-file" || option == "--away-file") {
+    if (option == "--stadium-light" || option == "--edit" || option == "--home-file" || option == "--away-file" || option == "--system") {
       plain = std::min(plain, i);
       if (++i == argc) break;
-      (option == "--skills"      ? options.skills_file
+      (option == "--edit"        ? options.edit_folder
        : option == "--home-file" ? options.team_files[0]
        : option == "--away-file" ? options.team_files[1]
+       : option == "--system"    ? options.system_file
                                  : options.light_file) = argv[i];
       continue;
     }
@@ -139,6 +144,23 @@ Options ParseOptions(int argc, char** argv) {
   options.game_root = argc > 3 ? argv[3] : nullptr;
   options.reads_game_files = plain == 4;
   return options;
+}
+
+// The settings and the EDIT folder of system.conf, under those the command line gives.
+void TakeSystemFile(Options& options) {
+  const char* const path = options.system_file;
+  if (!path) return;
+  std::ifstream file(path);
+  if (!file) Die("cannot read the system file");
+  const std::string text(std::istreambuf_iterator<char>(file), {});
+  std::vector<std::string> told;
+  const pes::saves::SystemFile system = pes::saves::SystemFile::Read(text, &told);
+  for (const std::string& line : told) std::fprintf(stderr, "pes_match: %s, %s\n", path, line.c_str());
+  for (const SettingName& setting : kSettingNames)
+    if (!(options.settings.*setting.value))
+      if (const std::optional<std::string> value = system.Value(setting.name)) options.settings.*setting.value = uint32_t(std::strtoul(value->c_str(), nullptr, 10));
+  static const std::optional<std::string> edit = system.Value("edit");  // the options point into it for the run
+  if (!options.edit_folder && edit) options.edit_folder = edit->c_str();
 }
 
 void OnTrouble(const char* what, uint64_t at, bool time_ran_out) {
@@ -189,12 +211,80 @@ void TakeOrders(Orders& orders) {
   orders.skip |= AskedSkip();
 }
 
-void CarryOutOrders(Orders& orders) {
+// What a team file gives a man that PES's record cannot hold: our skills, Star and a player's own goal celebration.
+void GiveOurs(const pes::saves::Player& player) {
+  uint32_t celebrated = 0;
+  for (const uint8_t c : player.celebrations)
+    if (!celebrated && c > pes::player_skills::kPesCelebrations &&
+        c <= pes::player_skills::kPesCelebrations + std::size(pes::player_skills::kCelebrated))
+      celebrated = pes::player_skills::kCelebrated[c - pes::player_skills::kPesCelebrations - 1];
+  pes::player_skills::Give(player.id, player.skills & ~pes::player_skills::kPesSkills, celebrated, player.star);
+}
+
+// A file's team into the install's records, which keep it for every match of this run.
+void PutOwnTeam(const pes::saves::Team& team, const char* from) {
+  std::string error;
+  if (!PutTeamFile(CallPes, team, &error)) {
+    std::fprintf(stderr, "pes_match: %s, team %u: %s\n", from, team.number, error.c_str());
+    Die("cannot take a team file");
+  }
+  for (const pes::saves::Player& player : team.players) GiveOurs(player);
+}
+
+// --home-file, --away-file: those files' teams. Their numbers, so that the EDIT folder does not go over them.
+uint32_t g_file_teams[2] = {};
+void PutTeamFiles(const Options& options) {
+  for (int side = 0; side < 2; ++side) {
+    const char* path = options.team_files[side];
+    if (!path) continue;
+    std::ifstream file(path);
+    if (!file) Die("cannot read a team file");
+    const std::string text(std::istreambuf_iterator<char>(file), {});
+    std::string error;
+    std::vector<std::string> warnings;
+    const std::optional<pes::saves::Team> team = pes::saves::ReadTeamFile(text, &error, &warnings);
+    for (const std::string& warning : warnings) std::fprintf(stderr, "pes_match: %s: %s\n", path, warning.c_str());
+    if (!team) {
+      std::fprintf(stderr, "pes_match: %s: %s\n", path, error.c_str());
+      Die("cannot take a team file");
+    }
+    const uint32_t asked = side ? options.away : options.home;
+    if (asked && team->number != asked)
+      std::fprintf(stderr, "pes_match: %s holds team %u, and team %u was asked for\n", path, team->number, asked);
+    PutOwnTeam(*team, path);
+    g_file_teams[side] = team->number;
+  }
+}
+
+// --edit: the folder's teams of these two numbers, or all of them for 0 and 0. A team without a squad stays the install's.
+void PutFromEdit(const char* folder, uint32_t home, uint32_t away) {
+  static std::vector<pes::saves::Team> teams;
+  static std::vector<std::string> errors;
+  static bool read = false;
+  if (!folder) return;
+  if (!read) {
+    std::vector<std::string> warnings;
+    teams = pes::saves::ReadEditFolder(folder, &errors, &warnings);
+    for (const std::string& what : warnings) std::fprintf(stderr, "pes_match: %s\n", what.c_str());
+    for (const std::string& what : errors) std::fprintf(stderr, "pes_match: %s\n", what.c_str());
+    read = true;
+  }
+  for (const uint32_t asked : {home, away})  // a broken file may be the one that holds a side's team
+    if (asked && !errors.empty() && std::none_of(teams.begin(), teams.end(), [&](const auto& t) { return t.number == asked; }))
+      Die("the EDIT folder has files that cannot be read, and a side's team is in none of the others");
+  for (const pes::saves::Team& team : teams) {
+    const bool wanted = (!home && !away) || team.number == home || team.number == away;
+    if (wanted && !team.players.empty() && team.number != g_file_teams[0] && team.number != g_file_teams[1]) PutOwnTeam(team, folder);
+  }
+}
+
+void CarryOutOrders(Orders& orders, const char* edit_folder) {
   if (orders.skip) orders.skip = !SkipWalkIn();
   if (orders.leaving) SkipWalkIn();  // PES leaves a match from its kick-off on
   if (orders.leaving && MatchRuns()) SendToMatch(kLeaveMatch);
   orders.leaving = orders.leaving && !MatchRuns() && !NoMatchStands();
   if (orders.teams_wait && NoMatchStands()) {
+    PutFromEdit(edit_folder, orders.home, orders.away);
     if (!PutTeams(CallPes, orders.home, orders.away, orders.settings)) Die("the install lacks a team, or both");
     OrdersIntoTheTeams();
     StartMatch(CallPes);
@@ -209,36 +299,6 @@ void SolveLight(const Options& options) {
   const MatchSettings& settings = options.settings;
   const StadiumLightWish wish{int(settings.stadium.value_or(0)), int(settings.season.value_or(0)), settings.night.value_or(0) != 0, settings.weather.value_or(0) != 0};
   if (!vfs.Mount(options.game_root, &error) || !SolveStadiumLight(g_cpu, vfs, wish, options.light_file, &error)) Die(error.c_str());
-}
-
-pes::player_skills::SkillList ReadSkills(const char* path) {
-  if (!path) return {};
-  std::ifstream file(path);
-  if (!file) Die("cannot read the file of player skills");
-  const std::string text(std::istreambuf_iterator<char>(file), {});
-  pes::player_skills::SkillList list = pes::player_skills::ReadSkillList(text);
-  for (const std::string& problem : list.problems) std::fprintf(stderr, "pes_match: player skills, %s\n", problem.c_str());
-  return list;
-}
-
-// --home-file, --away-file: the files' teams into the install's records, which keep them for every match of this run.
-void PutTeamFiles(const Options& options) {
-  for (int side = 0; side < 2; ++side) {
-    const char* path = options.team_files[side];
-    if (!path) continue;
-    std::ifstream file(path);
-    if (!file) Die("cannot read a team file");
-    const std::string text(std::istreambuf_iterator<char>(file), {});
-    std::string error;
-    const std::optional<pes::saves::Team> team = pes::saves::ReadTeamFile(text, &error);
-    const uint32_t asked = side ? options.away : options.home;
-    if (team && asked && team->number != asked)
-      std::fprintf(stderr, "pes_match: %s holds team %u, and team %u was asked for\n", path, team->number, asked);
-    if (!team || !PutTeamFile(CallPes, *team, &error)) {
-      std::fprintf(stderr, "pes_match: %s: %s\n", path, error.c_str());
-      Die("cannot take a team file");
-    }
-  }
 }
 
 // --plan: how the two teams would come into a match.
@@ -267,7 +327,7 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
 #endif
     script.Apply(g_frame_number);
     TakeOrders(orders);
-    CarryOutOrders(orders);
+    CarryOutOrders(orders, options.edit_folder);
     SetCamera();
     AnswerLightPackages();
     StopMovies();
@@ -295,7 +355,8 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
 }  // namespace
 
 int main(int argc, char** argv) {
-  const Options options = ParseOptions(argc, argv);
+  Options options = ParseOptions(argc, argv);
+  TakeSystemFile(options);
   if (!os::KeepClear(argv)) Die("cannot fix the address layout");
   os::OnTrouble(OnTrouble);
   LoadState(options.state_dir, options.image);
@@ -313,7 +374,6 @@ int main(int argc, char** argv) {
   g_seed = seed ? *seed : ClockMs();
   std::fprintf(stderr, "pes_match: a match loaded in this run has the seed %llu\n", static_cast<unsigned long long>(g_seed));
 
-  pes::player_skills::HandOut(ReadSkills(options.skills_file));
   SetUpCpu();
 #ifdef PES_EMULATE
   if (std::getenv("PES_BOOT")) return SetInstall(options.game_root), BootPes(options.state_dir), 0;
@@ -323,6 +383,8 @@ int main(int argc, char** argv) {
     GoOnFromOwnStart(options.state_dir, script.own_clock_ms);
   }
   PutTeamFiles(options);
+  if (options.for_menus) PutFromEdit(options.edit_folder, 0, 0);
+  else if (options.home) PutFromEdit(options.edit_folder, options.home, options.away);
   if (options.for_menus) return ListForMenus(CallPes), NoMatchStands() ? kNoMatch : 0;
   if (options.plans_only) return WritePlans(options), 0;
   if (g_capture.entry != kGraphRun) Die("the state is not one of a frame about to run its graph", g_capture.entry);

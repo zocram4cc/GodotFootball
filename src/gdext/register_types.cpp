@@ -17,6 +17,7 @@
 #include "gdext/pes_movie.hpp"
 #include "gdext/pes_model.hpp"
 #include "gdext/pes_staff.hpp"
+#include "gdext/pes_system_file.hpp"
 #include "gdext/pes_turf.hpp"
 #include "gdext/pes_lighting.hpp"
 
@@ -53,6 +54,7 @@ static void initialize_module(ModuleInitializationLevel level) {
   GDREGISTER_CLASS(PesAudio);
   GDREGISTER_CLASS(PesMovie);
   GDREGISTER_CLASS(PesBoardFilm);
+  GDREGISTER_CLASS(PesSystemFile);
 }
 
 static void uninitialize_module(ModuleInitializationLevel) {}

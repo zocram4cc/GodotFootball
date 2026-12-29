@@ -70,8 +70,6 @@ const MORE_SETTINGS := "settings/more"
 const MORE_ICONS: Array[String] = ["icon_numSubs", "icon_matchLevel"]
 const ROW_HEIGHT := 45.0
 const OFF_STAGE := Vector2(0, 4000)
-const CUTSCENE_FILE := "user://cutscenes.cfg"
-const CUTSCENE_SECTION := "cutscenes"
 const WEATHER_PICTURE := "general/matchMenuStadium_tex/matchMenuStadium_%s"
 const WEATHERS: Array[String] = ["random", "sun", "cloud", "rain", "snow"]  # down the picture (0x140ABA5D0)
 
@@ -89,12 +87,14 @@ var _in_teams := true
 var _over_a_match := false        # it can be left without a choice
 
 ## program: what `pes_match STATE IMAGE --menu` prints.
-func setup(library: PesLibrary, program: String) -> Error:
+var _file: PesSystemFile
+
+func setup(library: PesLibrary, program: String, file: PesSystemFile, kept: Dictionary) -> Error:
+	_file = file
 	var err := _open_films(library)
 	if err != OK:
 		return err
-	_choice.setup(_lists, program)
-	_recall_cutscenes()
+	_choice.setup(_lists, program, kept)
 	if _choice.leagues.is_empty():
 		return ERR_DOES_NOT_EXIST
 	err = _menu.add_film("background", FOLDER % "system/systemBgAnime", "systemBgAnime")
@@ -421,7 +421,7 @@ func _confirm_button() -> void:
 		return
 	sounded.emit(SOUND_KICK_OFF)
 	close()
-	_keep_cutscenes()
+	_keep_choices()
 	chosen.emit(_choice.order())
 
 # --- strips
@@ -481,17 +481,11 @@ func _add_settings_page() -> void:
 	_menu.move_clip(MORE_SETTINGS, "helpBoxBall", OFF_STAGE)
 	_add_rows(MORE_SETTINGS, MORE_ICONS, true, SETTING_ICONS.size())
 
-func _recall_cutscenes() -> void:
-	var file := ConfigFile.new()
-	if file.load(CUTSCENE_FILE) == OK:
-		_choice.choose_cutscenes(PackedStringArray([file.get_value(CUTSCENE_SECTION, "entrance", ""), file.get_value(CUTSCENE_SECTION, "ending", "")]))
-
-func _keep_cutscenes() -> void:
-	var file := ConfigFile.new()
-	var names := _choice.cutscenes()
-	file.set_value(CUTSCENE_SECTION, "entrance", names[0])
-	file.set_value(CUTSCENE_SECTION, "ending", names[1])
-	file.save(CUTSCENE_FILE)
+func _keep_choices() -> void:
+	var values := _choice.changed()
+	for key: String in values:
+		if _file.put(key, values[key]) != OK:
+			push_warning("system.conf is not written: %s %s" % [key, values[key]])
 
 func _fill_settings() -> void:
 	var at: int = _row[Page.SETTINGS]

@@ -16,15 +16,47 @@ pes_teams --check my.team                       # reads the file and says what i
 
 `pes_teams` is built into `build/apps/`.
 
+## A whole save as an EDIT folder
+
+```sh
+pes_teams --export path/to/EDIT00000000 my-edit
+```
+
+writes every team of the save into `my-edit/teams/`, one file a team, named by its number and name (`702-a.team`). Add
+`--force` to write over files that are there; without it nothing is written when one of the teams is.
+
+Start a match with `--edit my-edit`: each side's team comes from the folder when it has it, else from the installed
+game. A team without players stays the game's. `--home-file` and `--away-file` take one file each and go before the
+folder. The files are yours alone: the game reads them and never writes them.
+
+In the folder the number at the start of a file's name counts and the rest is for you; the team inside must have that
+number. Two files with the same team are refused.
+
 ## The file
 
 `#` starts a comment. The file is read from the top, in this order.
 
 ```text
+version  v1alpha1
+kind     team
+```
+
+Every file begins with these two lines. The format may still change; the version says which one a file is written in,
+and a file of another version or kind is refused.
+
+```text
 team 711 "Example FC" short "EXF" pes 2019
 ```
 
-The team's number, name and short name. `pes 2019` says which game it came from.
+The team's number, name and short name. `pes 2019` says which game it came from. A file may hold several teams, each
+beginning with its `team` line.
+
+```text
+models pes 2019
+```
+
+Which install the team's models, kits, boots and gloves come from, PES 2014 to 2021. A team taken out of a save names
+the save's own game; change it if your models are in another one.
 
 ```text
 players
@@ -58,8 +90,17 @@ skills
 ```
 
 The man's number, his name (only there for you to read), his playing style (`-` for none), his skills, then, if he has
-any, the computer's playing styles (`com`) and the other positions he can play (`also`, `A` or `B`). At his own position
-he is an `A` without saying.
+any, the computer's playing styles (`com`), the other positions he can play (`also`, `A` or `B`) and his goal
+celebrations (`celebration 12, 163`). At his own position he is an `A` without saying.
+
+Our own skills stand in the same list as PES's: All Out, Sweeper Keeper, Feint Artist, Lurker, Storming Full Back,
+Thunder Free Kick, Joga Bonito, Step Master, Cut-in Touch, Curl Master, Show Fall, Sole Trap, Roulette Touch, Chapeau
+Touch, Sombrero Touch, Turning Lean, Raw Strike, Box Crosser, Eighth Move, Switch Turn, Nedved Drive, Outside Touch and
+Robben Drive. `Star` makes the crowd greet him as it does PES's stars.
+[What they do](../src/pes/player_skills/README.md).
+
+A goal celebration is a number: 1 to 162 are the ones PES's editor offers, `-` is none. On from 163 come the
+celebrations PES keeps for single players; the game writes behind `#` whose each one is.
 
 ```text
 looks
@@ -67,6 +108,15 @@ looks
 ```
 
 What he wears, by the game's own numbers. Skin 7 is no skin.
+
+```text
+rest
+  9 312 4:ab01 84:504c414345
+```
+
+What a man's record in the save holds that has no name here yet (motions, the face editor's settings): the record's
+size, then, for each stretch that is not zero, its place and its bytes in hex. The game keeps it so that nothing is
+lost. Leave it as it is; a man without such a line has nothing there.
 
 ```text
 preset 1
@@ -125,9 +175,17 @@ Capitals do not matter. The names of settings, skills, playing styles and instru
 menu uses, taken from its `all.str` text file. A save can hold a value that has no name. Such a value stands as a
 number, and the file keeps it as it is.
 
+## What the game does not know
+
+A word or a line this version does not know is skipped, and you are told with its line number. So is a skill that is
+spelled wrong: the message gives the nearest name. A value that cannot be read, such as a slider of 19 or an unknown
+position, is refused: that team is not taken.
+
 ## What older games lack
 
-A team keeps only what its game had. Nothing is filled in from a later game.
+A team keeps only what its game had. Nothing is filled in from a later game. In a match, a man without tight possession
+or aggression gets his one number if all his abilities are the same, and otherwise his dribbling and ball winning; write
+your own into the file to choose others.
 
 | game | it has no |
 |---|---|

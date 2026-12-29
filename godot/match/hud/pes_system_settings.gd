@@ -1,14 +1,11 @@
 extends Node
 ## The player's own settings: picture, sound, and what PES's match screen shows, in PES's list of settings (pes_setting_list.gd). They are kept in
-## user://settings.cfg and count at once. PES sets the window outside its game, so the words for that are ours.
+## system.conf (PesSystemFile) and count at once. PES sets the window outside its game, so the words for that are ours.
 
 signal left
 signal sounded(cue: String)
 
 const List := preload("res://match/hud/pes_setting_list.gd")
-const FILE := "user://settings.cfg"
-const SECTION := "settings"
-
 # PES's texts, by number.
 const TEXT_TITLE := 0x3A2000D
 const TEXT_OFF := 0x6C000B
@@ -72,21 +69,21 @@ var _scene: Node
 var _list := List.new()
 var _lists := PesMatchLists.new()
 var _values := {}
-var _saved := false  # until the player changes something the window stays as Godot was told to open it
+var _file: PesSystemFile
 var _page := 0  # the title of the open one; 0: the first page, with the others' names
 
 func _init() -> void:
 	for page: Dictionary in PAGES.values():
 		for setting: String in page:
 			_values[setting] = FIRST.get(setting, VOLUME_MOST if page[setting][1] is int else 1)
-	var file := ConfigFile.new()
-	_saved = file.load(FILE) == OK
-	if _saved:
-		for setting: String in _values:
-			_values[setting] = clampi(int(file.get_value(SECTION, setting, _values[setting])), 0, _most(setting))
 
-func setup(library: PesLibrary, scene: Node) -> Error:
+func setup(library: PesLibrary, scene: Node, file: PesSystemFile) -> Error:
 	_scene = scene
+	_file = file
+	for setting: String in _values:
+		var said := file.value(setting)
+		if not said.is_empty():
+			_values[setting] = int(said)
 	add_child(_list)
 	var err := _list.setup(library)
 	if err == OK:
@@ -153,17 +150,21 @@ func _go_back() -> void:
 
 func _change(row: Dictionary) -> void:
 	_values[row["setting"]] = row["at"]
-	_saved = true
 	apply(row["setting"])
-	var file := ConfigFile.new()
-	for setting: String in _values:
-		file.set_value(SECTION, setting, _values[setting])
-	file.save(FILE)
+	if _file.put(row["setting"], str(row["at"])) != OK:
+		push_warning("system.conf is not written: %s stays for this run only" % row["setting"])
 
 ## All of them, once what they are for stands.
 func apply_all() -> void:
 	for setting: String in _values:
 		apply(setting)
+	if _drawn_for_a_player():
+		Engine.max_fps = int(_file.value("frame-limit"))  # "" and 0: none
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED if _file.value("vsync") == "0" else DisplayServer.VSYNC_ENABLED)
+
+# A film or a run without a window keeps Godot's own.
+func _drawn_for_a_player() -> bool:
+	return DisplayServer.get_name() != "headless" and not OS.has_feature("movie")
 
 func apply(setting: String) -> void:
 	var window := _scene.get_window()
@@ -183,7 +184,7 @@ func camera_order() -> String:
 	return "camera %d %d %d %d" % [CAMERAS.keys()[_values["camera"]], _values["camera-zoom"], _values["camera-height"], _values["camera-angle"]]
 
 func _shape_window(window: Window) -> void:
-	if not _saved or DisplayServer.get_name() == "headless" or OS.has_feature("movie"):
+	if not _drawn_for_a_player():
 		return
 	window.mode = Window.MODE_FULLSCREEN if on("full-screen") else Window.MODE_WINDOWED
 	if not on("full-screen"):

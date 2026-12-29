@@ -5,6 +5,7 @@ extends Node3D
 ## Args (after `--`): --pes21-root DIR [--pes-state DIR] (else $PES_STATE, else PES's own start makes one) [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
 ##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers, without the menus; [--seed N] the same match again;
 ##   [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] the match's length and what follows a draw
+##   [--system FILE] the settings no option gives (docs/system-file.md); else system.conf of --edit FOLDER, else of the user's folder
 ##   [--home-looks ROOT] [--away-looks ROOT] that side's faces, kits, boots and gloves from a PES 2014 to 2017 install at ROOT
 ## [--home-kit N --away-kit N] [--stadium N] [--ball N] [--night 0|1] and the other settings of MATCH_OPTIONS [--edit-save FILE] [--follow MAN (0-24)] [--follow-scale S]
 ## [--camera-pose px,py,pz,fx,fy,fz,fovdeg]: pins the camera there. --still N: the match stands from its frame N on, the picture goes on (its exposure settles).
@@ -32,6 +33,9 @@ const PLAYERS := 22  # then the referee and his two assistants
 const REFEREE := 22
 const SIDE := 11
 const LOOKS_OPTIONS: PackedStringArray = ["home-looks", "away-looks"]
+const FILE_OPTIONS: PackedStringArray = ["home-file", "away-file"]
+const PATH_KEYS: Array[String] = ["pes21-root", "pes-image", "edit"]
+const SYSTEM_FILE := "user://system.conf"
 # PES's FieldInfo +0x00 and +0x08 (docs/ports/pes-port-MatchInfo.md, G+0x2AA8): the lines' outer edges.
 const PITCH_HALF_LENGTH_M := 52.56
 const PITCH_HALF_WIDTH_M := 34.06
@@ -46,6 +50,7 @@ const MAX_STEPS_PER_PICTURE := 2
 
 var args := {}
 var library: PesLibrary
+var system := PesSystemFile.new()
 var _side_libraries: Array[PesLibrary] = [null, null]  # home's, away's: an older install's when its looks come from one
 var pes_match: PesMatch
 var players: Array[Node3D] = []
@@ -110,6 +115,7 @@ func _ready() -> void:
 	set_process(false)  # until everything stands
 	if args.is_empty():
 		args = _parse_args(OS.get_cmdline_user_args())
+	_read_system_file()
 	if not args.has("pes-state"):
 		args["pes-state"] = OS.get_environment("PES_STATE")
 	var made_here := String(args["pes-state"]).is_empty()
@@ -147,7 +153,7 @@ func _ready() -> void:
 	_add_curtain()
 	_sound.start(self)
 	add_child(_settings)
-	if _settings.setup(library, self) != OK:
+	if _settings.setup(library, self, system) != OK:
 		push_error("PES's list of settings did not load")
 	_settings.sounded.connect(_sound.menu_sound)
 	add_child(_plan)
@@ -192,10 +198,10 @@ func _ready() -> void:
 	_add_pages()
 	var overlay := preload("res://match/hud/pes_debug_overlay.gd").new()
 	add_child(overlay)
-	overlay.setup(pes_match, args.has("debug"))
+	overlay.setup(pes_match, args.has("debug"), _key("key-debug", KEY_F3))
 	var coach := preload("res://match/hud/pes_coach.gd").new()
 	add_child(coach)
-	coach.setup(pes_match)
+	coach.setup(pes_match, system)
 	_add_kept_picture()
 	_show_frame(0.0)
 	set_process(true)
@@ -287,7 +293,7 @@ func _add_menu() -> int:
 	_menu.plan_asked.connect(_offer_plan)
 	_plan.left.connect(_menu.come_back)
 	_settings.left.connect(_menu.come_back)
-	var err: Error = _menu.setup(library, listed[0])
+	var err: Error = _menu.setup(library, listed[0], system, _kept_choices())
 	if err != OK:
 		push_error("PES's menus did not load: %s" % error_string(err))
 		_menu.queue_free()
@@ -300,8 +306,8 @@ func _offer_plan() -> void:
 	var rolled: int = randi() if _offer == null or _offer.teams != teams else _offer.condition_seed
 	var run: PackedStringArray = PackedStringArray([args["pes-state"], _image(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1]),
 			"--condition-seed", str(rolled)]) + _menu.conditions()
-	if args.has("skills"):
-		run.append_array(["--skills", str(args["skills"])])
+	if args.has("edit"):
+		run.append_array(["--edit", str(args["edit"])])
 	if _offer == null or _offer.teams != teams or _offer.run != run:
 		var plans := func(orders: Array[String]) -> Array:
 			var words := run.duplicate()
@@ -420,14 +426,56 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo or pes_match == null:
 		return
-	if key.physical_keycode == KEY_SPACE:
+	if key.physical_keycode == _key("key-skip", KEY_SPACE):
 		pes_match.order("skip")
 	elif _in_menu or _loading or _report.is_up():
 		return
-	elif key.physical_keycode == KEY_ESCAPE and _team(0) != 0:
+	elif key.physical_keycode == _key("key-pause", KEY_ESCAPE) and _team(0) != 0:
 		_open_pause()
-	elif key.physical_keycode == KEY_F2 and _menu:
+	elif key.physical_keycode == _key("key-menu", KEY_F2) and _menu:
 		_open_menu()
+
+# system.conf: --system FILE, else beside the teams of --edit FOLDER, else in the user's own folder. What no option gives is taken
+# from it (option, then file, then PES's own).
+func _read_system_file() -> void:
+	var path := String(args.get("system", ""))
+	if path.is_empty():
+		var folder := String(args.get("edit", ""))
+		path = folder.path_join("system.conf") if not folder.is_empty() else ProjectSettings.globalize_path(SYSTEM_FILE)
+	if system.open(path) != OK:
+		push_warning("%s cannot be read or made; the defaults count" % path)
+		return
+	for line in system.problems():
+		push_warning("%s, %s" % [path, line])
+	for key in MATCH_OPTIONS + PackedStringArray(PATH_KEYS):
+		var said := system.value(key)
+		if not args.has(key) and not said.is_empty():
+			args[key] = said
+	# A team file's 'models pes 20NN' takes that side's looks from the install of that version.
+	for side in 2:
+		if args.has(LOOKS_OPTIONS[side]) or not args.has(FILE_OPTIONS[side]):
+			continue
+		var version := system.team_models(args[FILE_OPTIONS[side]])
+		if version == 0 or version == 21:
+			continue
+		var root := system.value("pes%d-root" % version)
+		if root.is_empty():
+			push_warning("%s: no folder of PES 20%d under 'paths'; its team is drawn from PES 2021" % [path, version])
+		else:
+			args[LOOKS_OPTIONS[side]] = root
+
+func _key(name: String, otherwise: Key) -> Key:
+	var said := system.value(name)
+	return otherwise if said.is_empty() else OS.find_keycode_from_string(said)
+
+# What the file says of the match menu's rows.
+func _kept_choices() -> Dictionary:
+	var kept := {}
+	for key in MATCH_OPTIONS:
+		var said := system.value(key)
+		if not said.is_empty():
+			kept[key] = int(said)
+	return kept
 
 # --- what the player's settings are for (pes_system_settings.gd)
 
@@ -512,7 +560,7 @@ func _add_weather() -> void:
 # What the scene hands on to the match program as it stands.
 const MATCH_OPTIONS: PackedStringArray = ["home", "away", "seed", "minutes", "extra-time", "shoot-out", "stadium", "ball", "night", "weather", "season",
 		"grass", "pitch", "level", "injuries", "substitutions", "extra-substitutions", "home-condition", "away-condition", "home-kit", "away-kit",
-		"condition-seed", "skills", "home-file", "away-file", "entrance-scene", "entrance-cup", "entrance-stage", "ending-scene", "ending-cup", "ending-stage"]
+		"condition-seed", "edit", "home-file", "away-file", "entrance-scene", "entrance-cup", "entrance-stage", "ending-scene", "ending-cup", "ending-stage"]
 
 func _start_match() -> bool:
 	var options := PackedStringArray()

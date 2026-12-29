@@ -67,27 +67,26 @@ For Lurker and Storming Full Back we looked for one in more than ten matches eac
 
 ## Giving a skill to a player
 
-1. Write a text file with one line for each player: his number, a colon, and his skills with commas between them. Capitals do not matter, and a `#` starts a comment.
+1. Take the team out of your save as a team file ([team files](../../../docs/team-files.md)), or export the whole save as an
+   EDIT folder.
+2. In its `skills` list, write our skills beside PES's:
 
    ```
-   # number: skills
-   115894: All Out
-   70220: Lurker, Curl Master
+   skills
+     20  "Some Name"  Goal Poacher | Heading, Lurker, Curl Master
    ```
 
-   The number is the player's in PES's database. In the 4chan Cup teams it is the team's number followed by two digits: 70220 is player 20 of team 702.
-2. Start the match with the file:
+3. Start the match with the folder or the file:
 
    ```
-   tools/godot.sh res://match/pes_match.tscn -- --pes21-root DIR --home 757 --away 721 --skills /path/to/skills.txt
+   tools/godot.sh res://match/pes_match.tscn -- --pes21-root DIR --home 702 --away 721 --edit /path/to/my-edit
+   tools/godot.sh res://match/pes_match.tscn -- --pes21-root DIR --home 702 --away 721 --home-file /path/to/702.team
    ```
 
-If the game cannot read something in the file, it says so in the terminal and leaves that part out. Your EDIT save is not changed.
+Your EDIT save is not changed.
 
-A player's line can also hold two things that are not skills:
-
-- `Celebration of 1631`: he celebrates his goals like player 1631. PES has personal celebrations for 35 players; their numbers are in `skills.cpp`, under `kCelebrated`.
-- `Star`: the crowd greets him as one of PES's stars. In PES's program this happens only before a penalty shoot-out. We have not seen it yet.
+The same list can also hold `Star`: the crowd greets him as one of PES's stars. In PES's program this happens only before a
+penalty shoot-out. We have not seen it yet. A player's own goal celebration is chosen with `celebration` on the same line.
 
 ## For developers: how it works
 
@@ -96,7 +95,7 @@ PES keeps its 41 skills as one bit each in a player's row; ours take the bits it
 
 | file | holds |
 |---|---|
-| `skills.hpp`, `skills.cpp` | the skills, their names and the file |
+| `skills.hpp`, `skills.cpp`, `names.hpp` | the skills, their names, and which man has which |
 | `give.hpp`, `pes_adapter.cpp` | adds the bits when PES makes a man's row of the squad (`0x141FE9B00`); PES itself carries them on to the pitch and to who comes on; the rules |
 
 So they count from the next match PES loads. A match that already stands, from a saved state, keeps the men it has.

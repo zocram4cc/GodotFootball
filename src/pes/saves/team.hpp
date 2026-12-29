@@ -13,6 +13,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
@@ -52,10 +53,15 @@ struct Player {
   uint8_t form = 4;                    // 1 to 8
   uint8_t injury_resistance = 1;       // 1 to 3
   std::array<std::optional<uint8_t>, kAbilityCount> abilities{};
-  uint64_t skills = 0;                 // bit n: skill n as PES21's match numbers it, 0 scissors feint to 40 through passing
+  uint64_t skills = 0;                 // bit n: skill n as PES21's match numbers it, 0 to 40; 41 on are ours (player_skills/names.hpp)
+  bool star = false;                   // the crowd greets him as it does PES's own stars (ours; no save holds it)
+  std::array<uint8_t, 2> celebrations{};  // his goal celebrations: 0 none, 1 to 162 EDIT's, on from there ours (player_skills/names.hpp)
   uint16_t style = 0;                  // playing style, PES21's number; 0 none
   uint8_t com_styles = 0;              // bits: trickster, mazing run, speeding bullet, incisive run, long ball expert, early cross, long ranger
   std::optional<Look> look;
+  // His record in the save with every value above blanked out: what has no name here yet (motions, face settings, ...). Empty when all
+  // of it is zero; else 188 bytes (PES 17 to 19) or 312 (PES 20 and 21, whose layout Pes21PlayerEntry lays it under).
+  std::vector<uint8_t> rest;
   bool operator==(const Player&) const = default;
 };
 
@@ -105,6 +111,7 @@ struct Tactics {
 
 struct Team {
   int pes = 0;  // the PES version it was saved by, 17 to 21; 0 not said
+  int models = 0;  // the install its models, kits, boots and gloves come from, 14 to 21 (line 'models pes 2017'); 0 not said
   uint32_t number = 0;
   std::string name, short_name;
   std::vector<Player> players;  // none, or eleven and the bench
@@ -120,13 +127,24 @@ struct Save {
 // An EDIT00000000 of PES 17 to 21. Empty, and `error` says why, when the file is not one.
 std::optional<Save> OpenSave(std::span<const uint8_t> file, std::string* error);
 
-// The team file. Empty, and `error` names the line and what was expected.
-std::optional<Team> ReadTeamFile(std::string_view text, std::string* error);
+// Team files (docs/team-files.md). A file holds one team or more. A team with a value that cannot be read is left out and `errors` says why,
+// naming the line; so is the whole file when it is not a team file of a version read here. `warnings` gets what was skipped: words and
+// lines this version does not know.
+std::vector<Team> ReadTeamFiles(std::string_view text, std::vector<std::string>* errors, std::vector<std::string>* warnings);
+// The team of a file that holds exactly one.
+std::optional<Team> ReadTeamFile(std::string_view text, std::string* error, std::vector<std::string>* warnings = nullptr);
 std::string WriteTeamFile(const Team& team);
+std::string WriteTeamFiles(std::span<const Team> teams);
+
+// The EDIT folder: teams/NUMBER-name.team, one file a team or several teams a file. Errors and warnings name the file and the line;
+// a team that cannot be read, or that a file before it holds already, is left out.
+std::vector<Team> ReadEditFolder(const std::filesystem::path& folder, std::vector<std::string>* errors, std::vector<std::string>* warnings);
+// Every team of the save into the folder. Without `force` nothing is written when one of them is there already.
+bool ExportTeams(const Save& save, const std::filesystem::path& folder, bool force, std::string* error);
 
 // What PES21's own loaders take. A player: the 0x138 bytes of a PES21 save's player entry (player, then his appearance at +0xF0, whose
-// id is set only when he has a look), holding what `player` says and zeros elsewhere. Tactics: bytes 0x004 to 0x21C of a PES21 save's
-// tactics record, the line-up being the squad in order.
+// id is set only when he has a look), holding what `player` says, his `rest` when it is a PES 20 or 21 one, and zeros elsewhere.
+// Tactics: bytes 0x004 to 0x21C of a PES21 save's tactics record, the line-up being the squad in order.
 std::array<uint8_t, 0x138> Pes21PlayerEntry(const Player& player);
 std::array<uint8_t, 0x218> Pes21TacticsBytes(const Tactics& tactics);
 
