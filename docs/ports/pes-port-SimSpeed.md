@@ -30,17 +30,75 @@ were running; no build, match or film. Match 701 against 702, seed 3, teams and 
 
 ### PES's own machine code (the first bound)
 
-A capture of the running game (not the match above), 3,000 frames, PES's code and the layer on the same memory
-(`native_replay.cpp`, three runs):
+A capture of the running game (not the match above). PES's code and both forms of the layer run the same 3,000 frames on the same
+memory (`native_replay.cpp`, one core, five runs each in turn, the median of the five).
 
-| | ms a frame | times PES | instructions, whole process |
-|---|---|---|---|
-| PES's own code | 1.62 | 1 | 39 thousand million |
-| the layer as before (with the program's wraps only) | 11.2 | 6.9 | 376 |
-| `--locals --identity-memory -O3 -march=native` | 5.95 | 3.7 | 100 |
+| ms a frame | median | mean | worst 1% | spread of the run medians | times PES (median) |
+|---|---|---|---|---|---|
+| PES's own code | 1.29 | 1.64 | 2.99 | 1.28 to 1.53 | 1 |
+| the default form | 3.10 | 4.01 | 7.57 | 3.09 to 3.13 | 2.4 |
+| the old form | 9.12 | 11.31 | 19.86 | 9.08 to 9.34 | 7.1 |
 
-The default -O2 form runs these frames too; it was not timed on them. Memory afterwards: it, the -O3 form and the old layer all
-differ from PES's code in the same 28 words, so the new form adds no difference. PES's code does not run on a start of PES's own (the Windows functions there are the program's stand-ins).
+| counters, whole process (thousand million) | cycles | instructions | per cycle | branch misses | L1 data misses | L2 misses | data TLB misses |
+|---|---|---|---|---|---|---|---|
+| PES's own code | 23.6 | 39.3 | 1.66 | 0.155 | 0.662 | 0.815 | 0.017 |
+| the default form | 55.1 | 106.5 | 1.93 | 0.217 | 0.759 | 2.138 | 0.021 |
+| the old form | 150.3 | 375.7 | 2.50 | 0.294 | 0.741 | 2.462 | 0.019 |
+
+Both sides use the runner's own stand-ins for Windows, and the layer borrows three functions from PES (0x141217400, 0x14147F6D0,
+0x14149B870). Afterwards both forms' memory differs from PES's in the same 28 words. PES's code does not run on a start of PES's own,
+so this capture is the bound.
+
+### Where the default form's time over PES's lies
+
+From samples of the cycles. Of 2.3 ms a frame more than PES (mean):
+- 1.8 ms is inside PES's functions (PES 1.31, default 3.14). The 30 functions below hold 0.79 of it; the rest is spread thinly.
+- 0.45 ms more is outside them. Finding the function for a call through a table takes 0.44 ms (`pes_dispatch_lookup` 0.24, the
+  runner's wrapper in front of it 0.19). `pes_match` has its own, shorter lookup (section 4), so this part is the runner's.
+
+For each function: the instructions PES has and the ones ours compiles to, and two shares of ours, counted in the compiled code and
+not timed. "Registers" are loads and stores of the saved registers and flags around calls; "16-byte moves" are copies of 16 bytes,
+many of which are the same vector registers, so the two shares overlap. "Calls (table)" are the call instructions, and how many of
+them look the function up.
+
+| # | function | module (INF) | default ms | PES ms | over | instr PES | instr ours | register/flag traffic | 16-byte moves | calls (table) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 0x140A92C80 | math | 0.091 | 0.009 | 0.082 | 44 | 75 | 28% | 15% | 0 (0) |
+| 2 | 0x140458B20 | match | 0.096 | 0.017 | 0.079 | 976 | 4053 | 50% | 36% | 95 (0) |
+| 3 | 0x1407132D0 | math | 0.079 | 0.010 | 0.069 | 1426 | 9494 | 45% | 45% | 133 (21) |
+| 4 | 0x140A92DC0 | math | 0.056 | 0.003 | 0.053 | 45 | 76 | 17% | 18% | 0 (0) |
+| 5 | 0x1423A53E0 | fox::anim | 0.047 | 0.005 | 0.043 | 153 | 863 | 39% | 6% | 8 (0) |
+| 6 | 0x1415C30E0 | fox::anim | 0.093 | 0.054 | 0.039 | 225 | 483 | 11% | 35% | 0 (0) |
+| 7 | 0x140A92D40 | math | 0.045 | 0.009 | 0.036 | 32 | 138 | 50% | 19% | 2 (0) |
+| 8 | 0x1423BAEB0 | fox::anim | 0.051 | 0.017 | 0.035 | 281 | 871 | 41% | 18% | 4 (0) |
+| 9 | 0x14212E490 | match::ai | 0.032 | 0.006 | 0.026 | 264 | 1041 | 51% | 37% | 21 (0) |
+| 10 | 0x14239C240 | fox::anim | 0.028 | 0.003 | 0.025 | 684 | 2253 | 43% | 16% | 36 (0) |
+| 11 | 0x140A90D80 | math | 0.025 | 0.002 | 0.023 | 76 | 175 | 45% | 26% | 1 (0) |
+| 12 | 0x1404F8C70 | match::ai | 0.029 | 0.007 | 0.022 | 1032 | 3725 | 46% | 38% | 61 (0) |
+| 13 | 0x140A8F7C0 | match | 0.025 | 0.004 | 0.021 | 23 | 75 | 49% | 28% | 4 (0) |
+| 14 | 0x140439E50 | match | 0.026 | 0.005 | 0.021 | 44 | 261 | 39% | 9% | 8 (0) |
+| 15 | 0x1423A2260 | fox::fox | 0.027 | 0.007 | 0.020 | 37 | 805 | 46% | 0% | 7 (2) |
+| 16 | 0x140A715D0 | cobra::rd | 0.022 | 0.004 | 0.018 | 27 | 42 | 29% | 12% | 0 (0) |
+| 17 | 0x1406F19F0 | math | 0.022 | 0.004 | 0.018 | 2795 | 16596 | 46% | 46% | 274 (44) |
+| 18 | 0x14239B440 | fox::anim | 0.019 | 0.001 | 0.017 | 197 | 1486 | 46% | 0% | 10 (0) |
+| 19 | 0x14046F260 | match | 0.020 | 0.005 | 0.015 | 43 | 260 | 38% | 12% | 8 (0) |
+| 20 | 0x140A900E0 | match | 0.020 | 0.005 | 0.015 | 59 | 100 | 29% | 29% | 0 (0) |
+| 21 | 0x1423A5750 | fox::anim | 0.020 | 0.006 | 0.015 | 123 | 295 | 43% | 1% | 4 (0) |
+| 22 | 0x140923690 | cobra::jobgraph | 0.014 | 0.000 | 0.014 | 213 | 212 | 6% | 41% | 0 (0) |
+| 23 | 0x1406F9350 | math | 0.016 | 0.002 | 0.014 | 366 | 2591 | 47% | 46% | 48 (10) |
+| 24 | 0x14239F210 | fox::fox | 0.016 | 0.004 | 0.012 | 446 | 2724 | 44% | 15% | 34 (0) |
+| 25 | 0x1423BC840 | fox::anim | 0.015 | 0.006 | 0.009 | 1065 | 2241 | 17% | 4% | 3 (0) |
+| 26 | 0x1406EB030 | math | 0.012 | 0.003 | 0.009 | 49 | 159 | 56% | 37% | 8 (0) |
+| 27 | 0x1406B7560 | match::anime | 0.012 | 0.003 | 0.009 | 782 | 6958 | 45% | 46% | 137 (32) |
+| 28 | 0x1423BA9D0 | fox::anim | 0.032 | 0.023 | 0.009 | 303 | 470 | 9% | 10% | 2 (0) |
+| 29 | 0x141B16140 | cobra::And | 0.016 | 0.007 | 0.009 | 1020 | 5806 | 47% | 46% | 81 (11) |
+| 30 | 0x140654E60 | match::ai | 0.010 | 0.001 | 0.009 | 440 | 1874 | 56% | 44% | 63 (0) |
+
+- The large functions compile to 4 to 7 times PES's instructions, about half of them register and flag traffic (0x140458B20,
+  0x1407132D0, 0x1406F19F0): the price of writing everything back around every call.
+- The small leaf functions of `math` (0x140A92C80, 0x140A92DC0) are only 1.7 times as long and make no call, yet cost 9 to 17 times
+  as much as PES's (measured). The cause is not shown. Inferred: the caller stores their arguments into the saved registers and they
+  load them again, and vector values cross that path.
 
 ### Where the time goes
 
@@ -54,25 +112,6 @@ In base the top entries are the memory calls (`Read`, `Write`, `rd128`: about 45
 PES's functions: 0x140458B20 6.3%, 0x14212E490 4.1%, 0x1423BAEB0 2.5%; by module (inferred from run-time type names) math 15%,
 match::ai 13%, match 12%, cobra::jobgraph 11%, fox::anim 7%. The new lookup itself: 1.8%. The files are in the lane's scratch
 folder, `results/perf-*`.
-
-### Against PES's own code, by module
-
-The same capture and frames, instructions counted by sampling (every millionth), inside PES's functions only: PES 28 thousand
-million, the default form 82, a ratio of 2.9. Module names are inferred from PES's run-time type names.
-
-| module | PES, millions | default form, millions | times PES |
-|---|---|---|---|
-| math | 5,293 | 16,565 | 3.1 |
-| fox::anim | 3,966 | 11,274 | 2.8 |
-| match | 2,238 | 9,486 | 4.2 |
-| cobra::jobgraph | 2,713 | 6,324 | 2.3 |
-| match::ai | 2,113 | 6,100 | 2.9 |
-| match::registry | 1,033 | 3,162 | 3.1 |
-| cobra::And | 1,681 | 3,098 | 1.8 |
-| fox::fox | 1,029 | 2,896 | 2.8 |
-
-Counts by single function are not to be trusted yet: the compiler puts a small function's body into its caller, so the caller's
-count holds the callee's work. The files are `results/floor-*` in the lane's scratch folder.
 
 ## 1. What a translated function costs (read from the code)
 
