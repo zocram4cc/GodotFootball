@@ -5,7 +5,11 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "os/program.hpp"
 #include "pes_dispatch.hpp"
+#include "pes_match_refused.hpp"
+
+PES_LINKS_THE_LAYER  // pes_match and its development builds
 
 CapturedContext g_capture;
 PesState g_cpu;
@@ -15,6 +19,21 @@ uint64_t g_seed = 0;
 void Die(const char* what, unsigned long long at) {
   std::fprintf(stderr, "pes_match: %s (%#llx)\n", what, at);
   std::_Exit(1);
+}
+
+namespace {
+const char* g_refused_path;  // null without PES_REFUSED
+RefusedAccesses g_refused;
+void NoteRefused(uint64_t address, unsigned bytes, bool write, const void* site) {
+  g_refused.Add(address, bytes, write, uint64_t(static_cast<const char*>(site) - os::ProgramStart()), g_frame_number);
+}
+}  // namespace
+
+void ListenForRefused() {
+  if ((g_refused_path = std::getenv("PES_REFUSED"))) PesMem::miss = NoteRefused, WriteRefused();
+}
+void WriteRefused() {
+  if (g_refused_path) g_refused.Write(g_refused_path);
 }
 
 void CopyText(uint64_t string, char* to, size_t room) {

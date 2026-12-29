@@ -5,6 +5,7 @@
 // comparisons set flags like COMISS/UCOMISS (NaN -> ZF=PF=CF=1).
 #pragma once
 #include <cpuid.h>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -394,51 +395,15 @@ static inline uint64_t ro_rd(const uint8_t* t, uint64_t len, uint64_t off, unsig
   return v;
 }
 
-struct PesState {
+// The registers and flags, and what reads or writes them alone: PesState keeps them for the whole machine, PesRegs (pes_regs.hpp)
+// keeps a function's own.
+struct PesCpu {
   uint64_t gpr[16] = {};
-  // The GS segment base (the thread environment block). gs:-relative operands read at gs_base + disp. The caller sets
-  // it: the snapshot diff main from the same TEB the harness maps; the game's runtime sets the thread's TEB.
-  uint64_t gs_base = 0;
-  // The native allocator behind the services windows (pes_native.hpp PesHeap::Attach sets it); the dispatch table's
-  // native targets (pes_native_heap_*) allocate through it. Null when no heap is attached.
-  struct PesHeap* heap = nullptr;
   // XMM as raw u128: u64[2]; lane views reinterpreted per op.
   uint64_t xmm[16][2] = {};
   bool zf = false, pf = false, cf = false, sf = false, of = false;
-  PesMem mem;
-  // Emitted-code memory shorthands (forward to mem).
-  uint64_t rd(uint64_t a, unsigned n) const { return mem.rd(a, n); }
-  void wr(uint64_t a, uint64_t v, unsigned n) { mem.wr(a, v, n); }
-  void fill(uint64_t a, uint8_t c, uint64_t n) { mem.wfill(a, c, n); }
-  void copy(uint64_t dst, uint64_t src, uint64_t n, bool down = false) { mem.wcopy(dst, src, n, down); }
-  float rdf(uint64_t a) const { return mem.rdf(a); }
-  void wrf(uint64_t a, float f) { mem.wrf(a, f); }
-  double rdd(uint64_t a) const { return mem.rdd(a); }
-  void wrd(uint64_t a, double d) { mem.wrd(a, d); }
-  // One lookup when a remembered span holds all 16 bytes; otherwise the two halves, each looked up on its own.
-  [[gnu::noinline]] unsigned __int128 rd128(uint64_t a) const {
-    if (const uint8_t* p = mem.Near(a); p && !mem.readLog) [[likely]] {
-      unsigned __int128 v;
-      std::memcpy(&v, p, sizeof v);
-      return v;
-    }
-    const void* site = __builtin_return_address(0);
-    return ((unsigned __int128)mem.ReadAnywhere(a + 8, 8, site) << 64) | mem.ReadAnywhere(a, 8, site);
-  }
-  [[gnu::noinline]] void wr128(uint64_t a, unsigned __int128 v) {
-    if (uint8_t* p = mem.Near(a); p && !mem.wlog) [[likely]] {
-      std::memcpy(p, &v, sizeof v);
-      return;
-    }
-    const void* site = __builtin_return_address(0);
-    mem.WriteAnywhere(a, (uint64_t)v, 8, site);
-    mem.WriteAnywhere(a + 8, (uint64_t)(v >> 64), 8, site);
-  }
-  void push(uint64_t v) { gpr[4] -= 8; wr(gpr[4], v, 8); }
-  uint64_t pop() { const uint64_t v = rd(gpr[4], 8); gpr[4] += 8; return v; }
   __m128i v(int x) const { return _mm_loadu_si128((const __m128i*)xmm[x]); }
   void setv(int x, __m128i value) { _mm_storeu_si128((__m128i*)xmm[x], value); }
-  void wrv(uint64_t a, __m128i value) { wr128(a, (unsigned __int128)value); }
   static __m128i vec(unsigned __int128 value) { return _mm_set_epi64x((long long)(value >> 64), (long long)value); }
   static __m128i vec64(uint64_t value) { return _mm_set_epi64x(0, (long long)value); }
   static __m128i vec32(uint64_t value) { return _mm_set_epi64x(0, (long long)(uint32_t)value); }
@@ -525,6 +490,73 @@ struct PesState {
   }
   [[gnu::always_inline]] bool cond(const char* cc) const;  // cc is a literal: folds to its flags
 };
+
+struct PesState : PesCpu {
+  // The GS segment base (the thread environment block). gs:-relative operands read at gs_base + disp. The caller sets
+  // it: the snapshot diff main from the same TEB the harness maps; the game's runtime sets the thread's TEB.
+  uint64_t gs_base = 0;
+  // The native allocator behind the services windows (pes_native.hpp PesHeap::Attach sets it); the dispatch table's
+  // native targets (pes_native_heap_*) allocate through it. Null when no heap is attached.
+  struct PesHeap* heap = nullptr;
+  PesMem mem;
+  // Emitted-code memory shorthands (forward to mem).
+  uint64_t rd(uint64_t a, unsigned n) const { return mem.rd(a, n); }
+  void wr(uint64_t a, uint64_t v, unsigned n) { mem.wr(a, v, n); }
+  void fill(uint64_t a, uint8_t c, uint64_t n) { mem.wfill(a, c, n); }
+  void copy(uint64_t dst, uint64_t src, uint64_t n, bool down = false) { mem.wcopy(dst, src, n, down); }
+  float rdf(uint64_t a) const { return mem.rdf(a); }
+  void wrf(uint64_t a, float f) { mem.wrf(a, f); }
+  double rdd(uint64_t a) const { return mem.rdd(a); }
+  void wrd(uint64_t a, double d) { mem.wrd(a, d); }
+  // One lookup when a remembered span holds all 16 bytes; otherwise the two halves, each looked up on its own.
+  [[gnu::noinline]] unsigned __int128 rd128(uint64_t a) const {
+    if (const uint8_t* p = mem.Near(a); p && !mem.readLog) [[likely]] {
+      unsigned __int128 v;
+      std::memcpy(&v, p, sizeof v);
+      return v;
+    }
+    const void* site = __builtin_return_address(0);
+    return ((unsigned __int128)mem.ReadAnywhere(a + 8, 8, site) << 64) | mem.ReadAnywhere(a, 8, site);
+  }
+  [[gnu::noinline]] void wr128(uint64_t a, unsigned __int128 v) {
+    if (uint8_t* p = mem.Near(a); p && !mem.wlog) [[likely]] {
+      std::memcpy(p, &v, sizeof v);
+      return;
+    }
+    const void* site = __builtin_return_address(0);
+    mem.WriteAnywhere(a, (uint64_t)v, 8, site);
+    mem.WriteAnywhere(a + 8, (uint64_t)(v >> 64), 8, site);
+  }
+  void wrv(uint64_t a, __m128i value) { wr128(a, (unsigned __int128)value); }
+  void push(uint64_t v) { gpr[4] -= 8; wr(gpr[4], v, 8); }
+  uint64_t pop() { const uint64_t v = rd(gpr[4], 8); gpr[4] += 8; return v; }
+};
+
+// The layout above is what a library of the layer was compiled with, and one made earlier (GF_PES_FRAME_LAYER) may hold another: the
+// program would then write beside the fields without a word. So the library holds a name with the layout's number (pes_native.cpp)
+// and whatever links it asks for that name (PES_LINKS_THE_LAYER). With an old library the link ends at "pes_layer_layout_N":
+// build the library again (cmake --build build --target pes_layer, or tools/build_pes_layer.sh).
+// After a change of PesCpu, PesState, PesMem or what they hold: raise the number and set the sizes and offsets below.
+#define PES_LAYER_LAYOUT pes_layer_layout_2
+extern "C" const char PES_LAYER_LAYOUT;
+#define PES_LINKS_THE_LAYER [[gnu::used]] static const char* const kPesLayerLayout = &PES_LAYER_LAYOUT;
+
+// A layer as build_layer.py builds it by default reads and writes PES's addresses themselves: PesMem records nothing and answers no
+// window or segment. What needs the record or regions of its own says so here, and then only a library built with --by-lookup links.
+extern "C" const char pes_layer_built_with_by_lookup;
+#define PES_LINKS_A_LAYER_BY_LOOKUP [[gnu::used]] static const char* const kPesLayerByLookup = &pes_layer_built_with_by_lookup;
+
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Winvalid-offsetof"  // PesState has fields of its own and of PesCpu; GCC and clang answer for it
+static_assert(sizeof(PesState) == 944 && offsetof(PesState, gpr) == 0 && offsetof(PesState, xmm) == 128 && offsetof(PesState, zf) == 384 &&
+                  offsetof(PesState, of) == 388 && offsetof(PesState, gs_base) == 392 && offsetof(PesState, heap) == 400 &&
+                  offsetof(PesState, mem) == 408,
+              "PesState's layout changed: raise PES_LAYER_LAYOUT and set these");
+static_assert(sizeof(PesMem) == 536 && offsetof(PesMem, img) == 0 && offsetof(PesMem, flat) == 56 && offsetof(PesMem, snap) == 80 &&
+                  offsetof(PesMem, wlog) == 88 && offsetof(PesMem, window) == 96 && offsetof(PesMem, services) == 128 &&
+                  offsetof(PesMem, spans) == 152,
+              "PesMem's layout changed: raise PES_LAYER_LAYOUT and set these");
+#pragma GCC diagnostic pop
 
 // Canonical translated-function signature. Reads entry gpr/xmm, runs, leaves
 // results in gpr[0] (rax) / xmm[0] lane 0, like hardware.

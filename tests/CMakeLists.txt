@@ -82,6 +82,11 @@ if(NOT WIN32)
   gtest_discover_tests(pes_match_coach_test)
 endif()
 
+add_executable(pes_match_objects_test pes_match_objects_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_objects.cpp)
+target_include_directories(pes_match_objects_test PRIVATE ${CMAKE_SOURCE_DIR}/apps ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/pes/translated)
+target_link_libraries(pes_match_objects_test PRIVATE GTest::gtest_main)
+gtest_discover_tests(pes_match_objects_test)
+
 add_executable(pes_fdc_test pes_fdc_test.cpp)
 target_link_libraries(pes_fdc_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_fdc_test)
@@ -162,6 +167,11 @@ add_executable(pes_match_abilities_test pes_match_abilities_test.cpp ${CMAKE_SOU
 target_include_directories(pes_match_abilities_test PRIVATE ${CMAKE_SOURCE_DIR}/apps)
 target_link_libraries(pes_match_abilities_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_match_abilities_test)
+add_executable(pes_match_calls_test pes_match_calls_test.cpp)
+target_include_directories(pes_match_calls_test PRIVATE ${CMAKE_SOURCE_DIR}/apps ${CMAKE_SOURCE_DIR}/src/pes/translated)
+target_compile_definitions(pes_match_calls_test PRIVATE PES_LAYER_ADDRESSES="${CMAKE_SOURCE_DIR}/tools/dev/translate/layer_addresses.txt")
+target_link_libraries(pes_match_calls_test PRIVATE GTest::gtest_main)
+gtest_discover_tests(pes_match_calls_test)
 
 add_executable(pes_exe_test pes_exe_test.cpp)
 target_link_libraries(pes_exe_test PRIVATE pesfmt GTest::gtest_main)
@@ -269,6 +279,19 @@ add_test(NAME translate_image_reads_test
   COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
 \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_image_reads.py'")
 set_tests_properties(translate_image_reads_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+
+# The translator's form with local registers (xlate.py --locals, pes_regs.hpp) leaves the plain form's registers, flags and memory:
+# a synthetic image, translated both ways, compiled with clang++ and run. Without GF_DIFF_PYTHON the test skips (77).
+add_test(NAME translate_local_registers_test
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
+\"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_local_registers.py'")
+set_tests_properties(translate_local_registers_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+
+# A listed entry behind a ret of its .pdata range is translated from there: synthetic image. Without GF_DIFF_PYTHON the test skips (77).
+add_test(NAME translate_entry_behind_ret_test
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
+\"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_entry_behind_ret.py'")
+set_tests_properties(translate_entry_behind_ret_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
 # synth.py: one spec on a small fixture writes byte-identical states twice, perturbs only its fields, retargets "as", and refuses
 # an unknown key. Plain python3 (the static path needs no harness Python).
@@ -395,9 +418,9 @@ add_test(NAME translate_insn_check
 set_tests_properties(translate_insn_check PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800)
 
 # The functions of the layer pes_match is linked with, against the same functions of the user's own image in an emulator, case by case. Skips
-# without a built layer (cmake --build build --target pes_layer), PES_EXE and GF_DIFF_PYTHON.
+# without that library (cmake --build build --target pes_layer_check), PES_EXE and GF_DIFF_PYTHON.
 add_test(NAME pes_layer_answers_like_pes
-  COMMAND ${CMAKE_SOURCE_DIR}/tools/dev/translate/check_layer.sh "${_pes_frame_layer}" ${CMAKE_BINARY_DIR}/layer-check)
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/dev/translate/check_layer.sh "${_pes_check_layer}" ${CMAKE_BINARY_DIR}/layer-check)
 set_tests_properties(pes_layer_answers_like_pes PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 14400 LABELS layer)
 # The native heap under PES's own allocator, vector growth and FixDemo evaluator. They are in the layer, so this exists once cmake has seen one.
 if(_pes_frame_layer AND EXISTS "${_pes_frame_layer}")

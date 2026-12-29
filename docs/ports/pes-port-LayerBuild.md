@@ -15,9 +15,31 @@ or through CMake, which runs the same command first:
 cmake -S . -B build -G Ninja && CMAKE_BUILD_PARALLEL_LEVEL=5 cmake --build build --target pes_match
 ```
 
+A link that ends at `undefined reference to pes_layer_layout_N` has a library made before `PesState`'s layout changed: build the
+library again.
+
 The CMake target `pes_layer` exists when `PES_EXE` is given and `GF_PES_FRAME_LAYER` is empty; a plain `cmake --build build` builds neither it
 nor `pes_match`. `GF_PES_FRAME_LAYER=FILE` links a library that is already made, and `pes_match` is then part of a plain build, as before.
 The default job count is `CMAKE_BUILD_PARALLEL_LEVEL`, else every core.
+
+## The two forms of the library
+
+By default the library is built for speed: a function keeps the registers in its own variables, and reads and writes PES's addresses
+directly (`-O2`). That needs the match's memory to lie at PES's addresses, as it does in `pes_match` and `pes_match_emulate`.
+
+The check builds need to see what is read and written, so they use a second library, built with `--by-lookup`: every access goes
+through a lookup that records it. A match runs about three times as slow with it (`pes-port-SimSpeed.md`, section 0).
+
+| program | library | CMake builds it as |
+|---|---|---|
+| `pes_match`, `pes_match_emulate`, the heap and weather tests | default | `pes_layer` |
+| `pes_match_check`, `pes_match_reads`, `pes_ball_flight_check`, the test `pes_layer_answers_like_pes` | `--by-lookup` | `pes_layer_check` |
+
+CMake builds `pes_layer_check` only when one of these is asked for. A library you already have is named with
+`GF_PES_FRAME_LAYER=FILE`, or `GF_PES_CHECK_LAYER=FILE` for the second form. A link that ends at
+`undefined reference to pes_layer_built_with_by_lookup` gave a check program the default library.
+
+`--cxxflags=FLAGS` adds compiler flags, for measurements.
 
 ## What it does
 

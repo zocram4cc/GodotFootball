@@ -8,6 +8,8 @@
 
 #include "pes_state.hpp"
 
+PES_LINKS_THE_LAYER
+
 void pes_fn_140A3F590(PesState& s);  // rain
 void pes_fn_140A3F5D0(PesState& s);  // it falls
 void pes_fn_140A3F5E0(PesState& s);  // over after a goal

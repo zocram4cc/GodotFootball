@@ -163,9 +163,9 @@ def diff_python():
         (VENV_PY if os.path.exists(VENV_PY) else sys.executable)
 
 
-def translate_one(va, asm_text, image, pilot, stubs=None):
+def translate_one(va, asm_text, image, pilot, stubs=None, locals_form=False):
     import xlate
-    return xlate.translate_one(image, asm_text, va, pilot, stubs=stubs)
+    return xlate.translate_one(image, asm_text, va, pilot, stubs=stubs, locals_form=locals_form)
 
 
 # Every build models MODEL_MAP (abort traps included: a mid-closure CALL to one must be loud, never OUT-OF-SET zero).
@@ -733,7 +733,8 @@ def layer_check(results, args, pool):
         tus.append(tu)
     main_p = os.path.join(gen, "layer_main.cpp")
     with open(main_p, "w") as f:
-        f.write("#include <cstring>\n%s\nstatic const struct { const char* va; int (*check)(int, char**); } kChecks[] = {\n%s\n};\n"
+        f.write("#include <cstring>\n#include \"pes_state.hpp\"\nPES_LINKS_THE_LAYER\nPES_LINKS_A_LAYER_BY_LOOKUP\n%s\n"
+                "static const struct { const char* va; int (*check)(int, char**); } kChecks[] = {\n%s\n};\n"
                 "int main(int argc, char** argv) {\n"
                 "  for (const auto& c : kChecks)\n"
                 "    if (argc > 1 && std::strcmp(argv[1], c.va) == 0) return c.check(argc - 1, argv + 1);\n"

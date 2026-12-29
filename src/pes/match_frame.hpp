@@ -285,10 +285,21 @@ inline uint32_t SceneHidden(const uint8_t (&record)[kShownBytes]) {
     if (!(record[kAt[flag].byte] & (kAt[flag].bit ? kAt[flag].bit : 0xFF))) hidden |= 1u << flag;
   return hidden;
 }
+// A ball of the scene's own, which PES draws with a draw::Ball the scene's object has beside the match's: in a scorer's hands, on the spot,
+// at a kicker's foot (FixDemoObject's update, 0x141F828F0). Only those PES shows are told.
+struct SceneBall {
+  uint32_t slot = 0;  // its number in the cut
+  float position[3] = {};
+  float rotation[4] = {};  // x, y, z, w
+};
+// The most balls one cut holds (goal_s_pickupball02, pk_00_intro_c1_s_common). Their display times take turns.
+inline constexpr int kSceneBalls = 2;
 struct MatchObjects {
   uint32_t hidden = 0;  // a bit per MatchShown flag the scene switches off
   uint32_t count = 0;
+  uint32_t balls = 0;
   MatchObject object[kMatchObjects];
+  SceneBall ball[kSceneBalls];
 };
 
 // What a scene moves by a skeleton: the cup, flags, the press and its cameras, people. The fullest of PES's 4,925 cuts
@@ -345,7 +356,8 @@ struct MatchCues {
 struct MatchFrame {
   uint32_t magic = 0;   // kMatchFrameMagic
   uint32_t number = 0;  // from 1
-  float ball[3] = {};
+  float ball[3] = {};  // the match's ball
+  uint32_t ball_shown = 0;  // 1: PES draws it (its draw::Ball's switch); a scene with a ball of its own may have it off
   MatchMan men[kMatchMen];
   MatchHud hud;
   MatchPeople people;

@@ -17,6 +17,10 @@
 #include "pes_native.hpp"
 #include "pes_state.hpp"
 #include "pes_stubs.hpp"
+
+PES_LINKS_THE_LAYER  // the --lib it is linked with
+extern "C" [[gnu::weak]] const char pes_layer_built_with_by_lookup;  // check mode needs it, the other modes run either form
+
 #include <asm/prctl.h>
 #include <fcntl.h>
 #include <linux/filter.h>
@@ -25,6 +29,7 @@
 #include <set>
 #include <stddef.h>
 #include <string>
+#include <vector>
 #include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/syscall.h>
@@ -142,6 +147,18 @@ void ReadAll(const std::string& path, T& out) {
   close(fd);
 }
 
+// A state pes_match saved (its start.txt names the frame) was taken after a frame, not inside one: its first frame too is PES's whole
+// frame (pes_match.cpp PlayFrames).
+bool SavedBetweenFrames(const std::string& dir) {
+  FILE* f = fopen((dir + "/start.txt").c_str(), "r");
+  if (!f) return false;
+  char line[128];
+  bool saved = false;
+  while (!saved && fgets(line, sizeof line, f)) saved = !strncmp(line, "frame ", 6);
+  fclose(f);
+  return saved;
+}
+
 void MapSnapshot(const std::string& dir) {
   FILE* f = fopen((dir + "/native_maps.txt").c_str(), "r");
   if (!f) Die("no native_maps.txt: run native_replay.py");
@@ -200,7 +217,9 @@ constexpr uint64_t kArena = 0x3000000000, kArenaBytes = 0x100000000;
 // The system calls a frame may make, answered as import_stubs.json models them: a new lock is a zeroed one, and memory is this process's.
 // (Wine's own code would enter the kernel for both.) Both copies of the import table are filled.
 void AnswerTheSystem() {
-  g_arena = mmap((void*)kArena, kArenaBytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) == (void*)kArena;
+  // A state pes_match saved holds the arena already, with what the match had asked for: MapSnapshot has laid it down.
+  for (const Run& run : g_runs) g_arena |= run.va == kArena && run.size == kArenaBytes;
+  g_arena = g_arena || mmap((void*)kArena, kArenaBytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) == (void*)kArena;
   if (!g_arena) Die("the memory arena's range is taken in this process");
   using Any = void*;
   constexpr uint32_t kMemReset = 0x80000, kMemReserve = 0x2000;
@@ -802,6 +821,7 @@ int main(int argc, char** argv) {
   if (argc < 5) Die("usage: native_replay SNAPSHOT_DIR IMAGE run|check|watch RETURN_SLOT(hex, 0: the call's own) [N [ADDRESS=VALUE|?ADDRESS|!ADDRESS...]]");
   const std::string dir = argv[1], mode = argv[3];
   const int n = argc > 5 ? atoi(argv[5]) : 1;
+  if (mode == "check" && !&pes_layer_built_with_by_lookup) Die("check needs a library built without --identity-memory (build_layer.py --by-lookup)");
   ReadAll(dir + "/native_ctx.bin", g_ctx);
   g_mem_fd = open((dir + "/mem.bin").c_str(), O_RDONLY);
   g_image_fd = open(argv[2], O_RDONLY);
@@ -935,6 +955,11 @@ int main(int argc, char** argv) {
     g_in = in;
     g_target = g_ctx.entry;
   };
+  const bool between_frames = SavedBetweenFrames(dir);
+  // PES_FRAME_TIMES=1: a line `FRAME_US <us>` for each frame of a run, printed when the run is over.
+  std::vector<double> frame_at;
+  const bool timed = getenv("PES_FRAME_TIMES") != nullptr;
+  if (timed) frame_at.reserve(size_t(times) + 1);
   const double t0 = Now();
   if (sigsetjmp(g_stop, 1)) {
     alarm(0);
@@ -944,6 +969,7 @@ int main(int argc, char** argv) {
     if (mode != "check") return 1;
   } else {
     for (int i = 0; i < times; ++i) {
+      if (timed) frame_at.push_back(Now());
       g_in = in;
       g_frame = i + 1;
       if ((mode == "watch" || mode == "check") && g_frame >= g_watch_from) g_flags |= kTrapFlag;
@@ -961,7 +987,7 @@ int main(int argc, char** argv) {
         if (state < kWaitsRead || state > kWaitsDecode) g_handles.erase(g_handles.begin() + (long)k);
         else ++k;
       }
-      if (i && g_ctx.entry == kGraphRun) {
+      if ((i || between_frames) && g_ctx.entry == kGraphRun) {
         g_target = kKernelFrame;
         *(uint32_t*)(in.gpr[1] + kGraphWorkers) = 0;  // one frame's setting: the graph takes it and leaves "all workers"
         g_in.gpr[1] = in.gpr[3];  // rcx, rdx: its two arguments, which it holds in rbx and rdi when it calls the graph
@@ -988,6 +1014,10 @@ int main(int argc, char** argv) {
         if (now != w.value) printf("FRAME %d %#llx %016llx\n", i + 1, (unsigned long long)w.va, (unsigned long long)now);
         w.value = now;
       }
+    }
+    if (timed) {
+      frame_at.push_back(Now());
+      for (size_t i = 1; i < frame_at.size(); ++i) printf("FRAME_US %.1f\n", (frame_at[i] - frame_at[i - 1]) * 1e6);
     }
     printf("returned rax %016llx xmm0 %016llx%016llx rsp %+lld in %.1f us\n", (unsigned long long)g_out.gpr[0], (unsigned long long)g_out.xmm[0][1],
            (unsigned long long)g_out.xmm[0][0], (long long)(g_out.gpr[4] - slot), (Now() - t0) * 1e6);

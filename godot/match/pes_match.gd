@@ -56,7 +56,8 @@ var _models := {}  # team number: the PES version its models come from, as the t
 var _older := {}  # a version: the library of its install, or PES 2021's when there is none
 var pes_match: PesMatch
 var players: Array[Node3D] = []
-var ball: Node3D
+var ball: Node3D  # the match's ball
+var _scene_balls: Array[Node3D] = []  # a scene's own, drawn as the match's is
 var _ball_id := -1  # the ball it was built from
 var _skeletons: Array[Skeleton3D] = []
 var _camera: Camera3D
@@ -372,7 +373,11 @@ func _open_menu() -> void:
 	_run_match(false)
 	_menu.open(_team(0), _team(1), not pes_match.over())
 
+# The menus open over play only: in a scene or a replay the button skips it, as in PES.
 func _open_pause() -> void:
+	if not pes_match.play_camera():
+		pes_match.order("skip")
+		return
 	_run_match(false, true)
 	_report.open(_report.Kind.PAUSE)
 
@@ -434,7 +439,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	elif key.physical_keycode == _key("key-pause", KEY_ESCAPE) and _team(0) != 0:
 		_open_pause()
-	elif key.physical_keycode == _key("key-menu", KEY_F2) and _menu:
+	elif key.physical_keycode == _key("key-menu", KEY_F2) and _menu and pes_match.play_camera():
 		_open_menu()
 
 # system.conf: --system FILE, else beside the teams of --edit FOLDER, else in the user's own folder. What no option gives is taken
@@ -722,7 +727,8 @@ func _show_frame(alpha: float) -> void:
 	_show_stands()
 	if _staff:
 		_staff.update(_crowd_clock, ball.global_position, pes_match.scene_hidden())
-	ball.visible = pes_match.stadium_shown() and pes_match.ball_known()
+	ball.visible = pes_match.stadium_shown() and pes_match.ball_known() and pes_match.ball_shown()
+	_show_scene_balls(alpha)
 	_show_camera(alpha)
 	if _lamp_shadows:
 		_lamp_shadows.update(_skeletons, _camera)
@@ -967,6 +973,21 @@ func _build_ball() -> void:
 	for old in ball.get_children():
 		old.queue_free()
 	ball.add_child(model)
+	for extra in _scene_balls:  # of the old ball
+		extra.queue_free()
+	_scene_balls.clear()
+
+# A scene's own balls (in a scorer's hands, on the spot, at a kicker's foot), where PES draws them. They are the match's ball to look at.
+func _show_scene_balls(alpha: float) -> void:
+	var places: Array = pes_match.scene_balls(alpha)
+	while _scene_balls.size() < places.size():
+		var another: Node3D = ball.duplicate()
+		add_child(another)
+		_scene_balls.append(another)
+	for i in _scene_balls.size():
+		_scene_balls[i].visible = i < places.size()
+		if i < places.size():
+			_scene_balls[i].transform = places[i]
 
 # PES's own stadium: its scene, its pitch, both goals with their nets and the
 # corner flags, each model where PES's fox2 places it (pes::LoadStadiumScene).

@@ -2389,22 +2389,37 @@ def ro_decls(em):
     return decls
 
 
+# A call of anything that takes the machine's state, in the generated text.
+STATE_CALL = re.compile(r"(?<![\w.])(pes_\w+|_d\.fn)\(s(?=[,)])")
+
+
+def with_local_registers(body):
+    """The body of a function whose registers and flags are its own locals (pes_regs.hpp): the same statements on a PesRegs named `s`,
+    which lends the state to every call of something that takes it."""
+    return (["  PesRegs regs(s);", "  {", "  PesRegs& s = regs;"] + [STATE_CALL.sub(r"\1(s.lend()", line) for line in body] + ["  }"])
+
+
 def translate_one(image_path, asm_text, va, pilot, capstone_fallback=True,
-                  stubs=None):
+                  stubs=None, locals_form=False):
     img = Image(image_path)
     lines = parse_lines(asm_text)
     v = va if isinstance(va, int) else int(va, 16)
     start = v  # the function the decoded body belongs to
+    label = None  # v, where the walk from the function's first byte does not come to it
     if not lines and capstone_fallback:
         lines = capstone_decode(image_path, v)
         if not lines:
             lines, start = body_holding(image_path, v), pdata_of(image_path).containing(v)
+            label = v
+        elif not any(a == v for a, _, _ in lines):  # a second entry behind a ret (14016D490)
+            label = v
+            lines = capstone_decode(image_path, v, v)
     if not lines:
         return None, ["// EMPTY: no instructions at %s" % va]
     lines = resolve_rip(lines, image_path, start)
     if capstone_fallback and not asm_text:
         import pdata
-        lines = with_falls(lines, pdata.falls(decoded(image_path, start, v if start != v else None)))
+        lines = with_falls(lines, pdata.falls(decoded(image_path, start, label)))
     labels, jmpreg = prepass(lines, img)
     # The body is emitted in address order: an entry that is not its lowest address (a chunk below the function, a label) is
     # jumped to (1440D2670's switch table is a chained chunk below it, so the body began with the table's bytes).
@@ -2443,7 +2458,11 @@ def translate_one(image_path, asm_text, va, pilot, capstone_fallback=True,
         entry.append("  const uint64_t _slot = s.gpr[4];")
     if any("_slot" in l for l in entry):
         head.insert(head.index('#include "pes_dispatch.hpp"') + 1, '#include "pes_packed.hpp"')
-    src = head + ["", "void pes_fn_%s(PesState& s) {" % va[2:]] + entry + body + ["}"]
+    body = entry + body
+    if locals_form:
+        head.insert(head.index('#include "pes_dispatch.hpp"') + 1, '#include "pes_regs.hpp"')
+        body = with_local_registers(body)
+    src = head + ["", "void pes_fn_%s(PesState& s) {" % va[2:]] + body + ["}"]
     return src, []
 
 

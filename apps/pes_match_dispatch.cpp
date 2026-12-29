@@ -6,6 +6,7 @@
 
 #include "os/program.hpp"
 #include "pes/guarded/guarded.hpp"
+#include "pes_match_answered.hpp"
 #include "pes_match_answers.hpp"
 #include "pes_match_emulate.hpp"
 #include "pes_match_light.hpp"
@@ -13,10 +14,6 @@
 #include "pes_match_nets.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_system.hpp"
-
-#ifdef PES_EMULATE
-[[gnu::weak]] void (*PesStandIn(uint64_t va))(PesState&);
-#endif
 
 extern "C++" {
 #ifdef _WIN32  // an address is a `long long` there
@@ -35,15 +32,18 @@ namespace {
 constexpr uint64_t kSkippedListeners[] = {0x141217400};
 void ReturnZero(PesState& s) { s.gpr[RAX] = 0; }
 
-PesDispatch Known(uint64_t va) {
-  if (const auto written = pes::GuardedFunction(va)) return {written};
-#ifdef PES_EMULATE
-  if (const auto stand_in = PesStandIn ? PesStandIn(va) : nullptr) return {stand_in};
+// What answers only while something holds: asked at every call. No other list below holds these addresses.
+PesDispatch WhileItHolds(uint64_t va) {
   if (const auto corner = NetCorner(va)) return {corner};
-#endif
-  if (const auto math = NetMath(va)) return {math};
   if (const auto light = LightService(va)) return {light};
-  if (const auto listener = AnswerListener(va)) return {listener};
+  return {AnswerListener(va)};
+}
+
+// What answers the same for as long as the program runs: asked once an address.
+PesDispatch ForGood(uint64_t va) {
+  if (const auto written = pes::GuardedFunction(va)) return {written};
+  if (const auto stand_in = PesStandIn(va)) return {stand_in};
+  if (const auto math = NetMath(va)) return {math};
   for (uint64_t skipped : kSkippedListeners)
     if (va == skipped) return {ReturnZero};
 #ifdef PES_EMULATE  // PES_FORGET=ADDRESS: the emulator's own check, functions from there on count as missing
@@ -54,6 +54,16 @@ PesDispatch Known(uint64_t va) {
   if (d.fn) return d;
   if (const auto runtime = RuntimeModel(va)) return {runtime};
   return {nullptr};
+}
+
+AnsweredCalls g_answered;
+
+PesDispatch Known(uint64_t va) {
+  if (const PesDispatch d = WhileItHolds(va); d.fn) return d;
+  if (const auto kept = g_answered.Find(va)) return {kept};
+  const PesDispatch d = ForGood(va);
+  if (d.fn) g_answered.Keep(va, d.fn);
+  return d;
 }
 
 // The stack's words that look like return addresses into PES's code: the way the frame came to a missing function.

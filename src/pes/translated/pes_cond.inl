@@ -3,7 +3,7 @@
 // Jcc/CMOVcc/SETcc mnemonic first: jna->be, jae->nc, jnge->l, ...).
 // Signedness is the opcode's: l/ge/le/g read SF/OF, a/be read CF/ZF,
 // c=CF, p=PF (the UCOMISS NaN path sets ZF=PF=CF=1).
-inline bool PesState::cond(const char* cc) const {
+inline bool PesCpu::cond(const char* cc) const {
   if (!cc[1]) {
     switch (cc[0]) {
       case 'z':

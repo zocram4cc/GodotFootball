@@ -13,6 +13,8 @@
 #include "pes/ball_flight/flight.hpp"
 #include "pes/pes_replace.hpp"
 
+PES_LINKS_THE_LAYER
+
 void pes_fn_140876360(PesState& s);
 void pes_fn_140876020(PesState& s);
 void pes_fn_140876200(PesState& s);

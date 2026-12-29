@@ -96,6 +96,7 @@ set_target_properties(godotfootball PROPERTIES
 # from the user's own image (PES_EXE) by tools/build_pes_layer.sh: `cmake --build build --target pes_match` runs that first (the first time
 # takes long, so neither is part of a plain build). GF_PES_FRAME_LAYER names a library that is already made instead.
 # Static and position-independent: its addresses must stay clear of the match's.
+# A library made for another layout of PesState ends the link at "pes_layer_layout_N": build the library again (pes_state.hpp).
 set(GF_PES_FRAME_LAYER "" CACHE FILEPATH "libpestranslated.a holding every function of a PES frame (empty: pes_layer builds it from PES_EXE)")
 set(PES_EXE "$ENV{PES_EXE}" CACHE FILEPATH "the dump of the running game (tools/pes21_import/README.md)")
 set(_pes_frame_layer "${GF_PES_FRAME_LAYER}")
@@ -103,6 +104,17 @@ if(NOT _pes_frame_layer AND PES_EXE)
   set(_pes_frame_layer ${CMAKE_BINARY_DIR}/pes_layer/libpestranslated.a)
   add_custom_target(pes_layer COMMAND ${CMAKE_SOURCE_DIR}/tools/build_pes_layer.sh --exe ${PES_EXE} --out ${CMAKE_BINARY_DIR}/pes_layer $<$<BOOL:${WIN32}>:--windows>
                     BYPRODUCTS ${_pes_frame_layer} USES_TERMINAL VERBATIM COMMAND_EXPAND_LISTS)
+endif()
+# The check builds compare what is read and written, which only the slower form of the layer records (build_layer.py --by-lookup).
+# GF_PES_CHECK_LAYER names such a library that is already made; else pes_layer_check builds one when a check build asks for it.
+set(GF_PES_CHECK_LAYER "" CACHE FILEPATH "libpestranslated.a built with --by-lookup, for pes_match_check and the like")
+set(_pes_check_layer "${GF_PES_CHECK_LAYER}")
+if(NOT _pes_check_layer AND PES_EXE)
+  set(_pes_check_layer ${CMAKE_BINARY_DIR}/pes_layer_check/libpestranslated.a)
+  add_custom_target(pes_layer_check COMMAND ${CMAKE_SOURCE_DIR}/tools/build_pes_layer.sh --exe ${PES_EXE} --out ${CMAKE_BINARY_DIR}/pes_layer_check --by-lookup $<$<BOOL:${WIN32}>:--windows>
+                    BYPRODUCTS ${_pes_check_layer} USES_TERMINAL VERBATIM COMMAND_EXPAND_LISTS)
+elseif(NOT _pes_check_layer)
+  set(_pes_check_layer "${_pes_frame_layer}")  # does not link if it is of the plain form
 endif()
 if(_pes_frame_layer)
   # What stands in the place of translated functions, written by hand (src/pes/pes_replace.hpp). Bit for bit PES's arithmetic: no fused steps.
@@ -216,6 +228,7 @@ if(_pes_frame_layer)
        src/pes/trap_permission/permission.cpp src/pes/trap_permission/pes_adapter.cpp)
   set_source_files_properties(${_pes_by_hand} ${_pes_by_hand_unproven} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
   add_executable(pes_match apps/pes_match.cpp apps/pes_match_answers.cpp apps/pes_match_builds.cpp apps/pes_match_camera.cpp apps/pes_match_crt.cpp apps/pes_match_dispatch.cpp apps/pes_match_files.cpp apps/pes_match_flow.cpp apps/pes_match_frame.cpp apps/pes_match_heap.cpp apps/pes_match_hud.cpp apps/pes_match_men.cpp apps/pes_match_overrides.cpp apps/pes_match_people.cpp apps/pes_match_process.cpp apps/pes_match_state.cpp apps/pes_match_streams.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_jobs.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_light.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_abilities.cpp apps/pes_match_team_file.cpp apps/pes_match_teams.cpp src/pes/editsave.cpp src/pes/saves/save.cpp src/pes/saves/team_file.cpp src/pes/saves/format.cpp src/pes/saves/edit_folder.cpp src/pes/saves/system_file.cpp src/pes/vfs.cpp src/pes/vfs_sider.cpp src/pes/cpk.cpp src/pes/lighting.cpp src/pes/atsh.cpp src/pes/sun_sky.cpp src/pes/fox2.cpp src/pes/fpk.cpp src/pes/strcode.cpp src/pes/sound_bank.cpp src/pes/hca.cpp src/pes/sound_mix.cpp src/pes/match_report.cpp
+                 apps/pes_match_boot.cpp apps/pes_match_boot_folders.cpp apps/pes_match_boot_nets.cpp apps/pes_match_no_graphics.cpp src/pes/fmdl.cpp
                  ${GF_OS_MATCH} ${_pes_by_hand})
   if(TARGET pes_layer)
     set_target_properties(pes_match PROPERTIES EXCLUDE_FROM_ALL ON)
@@ -268,7 +281,7 @@ if(_pes_frame_layer)
   find_path(UNICORN_INCLUDE_DIR unicorn/unicorn.h HINTS ${_unicorn}/include)
   find_library(UNICORN_LIBRARY NAMES libunicorn.a unicorn HINTS ${_unicorn}/lib)
   if(UNICORN_INCLUDE_DIR AND UNICORN_LIBRARY)
-    add_executable(pes_match_emulate EXCLUDE_FROM_ALL ${_sources} apps/pes_match_emulate.cpp apps/pes_match_boot.cpp apps/pes_match_boot_folders.cpp apps/pes_match_boot_nets.cpp apps/pes_match_no_graphics.cpp src/pes/fmdl.cpp)
+    add_executable(pes_match_emulate EXCLUDE_FROM_ALL ${_sources} apps/pes_match_emulate.cpp)
     target_compile_definitions(pes_match_emulate PRIVATE PES_EMULATE)
     target_include_directories(pes_match_emulate PRIVATE ${UNICORN_INCLUDE_DIR})
     target_link_options(pes_match_emulate PRIVATE ${_link_options})
@@ -288,10 +301,17 @@ if(_pes_frame_layer)
   foreach(_program pes_match_check ${_pes_match_emulate} pes_match_reads pes_ball_flight_check)
     target_include_directories(${_program} PRIVATE src src/pes/translated ${CMAKE_BINARY_DIR}/commit)
     add_dependencies(${_program} build_commit)
-    if(TARGET pes_layer)
-      add_dependencies(${_program} pes_layer)
+    if(_program STREQUAL "pes_match_emulate")  # it runs the match, so the match's library
+      set(_layer "${_pes_frame_layer}")
+      set(_layer_target pes_layer)
+    else()
+      set(_layer "${_pes_check_layer}")
+      set(_layer_target pes_layer_check)
     endif()
-    target_link_libraries(${_program} PRIVATE ${_pes_frame_layer})
+    if(TARGET ${_layer_target})
+      add_dependencies(${_program} ${_layer_target})
+    endif()
+    target_link_libraries(${_program} PRIVATE ${_layer})
     set_target_properties(${_program} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
   endforeach()
 endif()
