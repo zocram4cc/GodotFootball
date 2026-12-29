@@ -6,16 +6,17 @@ Players, ball, referee, team tactics and cameras are PES's own program. It is tr
 each moment of the match with PES's models, textures, animations and sounds, read straight from your PES folder. No PES file is in this repository; the
 reports in `docs/` quote numbers and names from the game as evidence.
 
-**This is a developer build, not a finished game.** It has been tried on one PC and with one copy of PES. A match starts from two pictures of the memory of
-your own PES, which you take once.
+**This is a developer build, not a finished game.** It has been tried on one PC and with one copy of PES. It is built from a picture of the memory of your
+own PES, which you take once.
 
-## What works (26 December 2026)
+## What works (29 December 2026)
 
 - Any two teams of your PES folder, chosen in PES's own menus together with strips, stadium, ball, time of day, season, weather and match settings: from the
   walk-in to the final whistle, and then the next match. Whole matches have ended properly by day and night, in rain and snow, and with extra time and a
   penalty shoot-out.
 - Your tactics: PES's game plan before the match, at half-time and when you stop play, with substitutions. Two people can also give the two teams' orders from
   the keyboard while the match runs.
+- The highlights, at half-time and after the match.
 - On the screen: the players in their kits with their own body shapes, the officials, the people round the pitch, ball, stadium, 3D grass, corner flags, crowd,
   PES's on-screen displays, its cameras and replays.
 - Sound: the ball and the crowd.
@@ -24,7 +25,7 @@ your own PES, which you take once.
 
 - You cannot steer a player: both teams are the computer's.
 - If the match program meets a piece of PES that has not been translated, or crashes, the match starts over.
-- The game plan lacks some of PES's pages, among them Auto Lineup Select and player ratings, and no highlights play at half-time.
+- The menus before a match lack PES's camera button and the choice of the kick-off side.
 - Picture: no fan banners and no boards on the wall round the track; pitch and track are darker and duller than in PES; puddles do not mirror; name tags are
   missing or misplaced and long names are cut off; the crowd is not dressed in blocks of the team's colours; faces do not move; a player without a face pack
   in your PES folder wears a team mate's head.
@@ -63,9 +64,12 @@ get the source, take a picture of your running PES's memory once, build the matc
 |---|---|
 | `Space` | skips the scene on the screen: the walk-in, a celebration, a replay, the ceremony |
 | `Escape` | stops the match: game plan, statistics, the course of the match, system settings, or back to the menus. During a scene it skips, like `Space` |
+| `X` | in a goal's replay: PES's Replay Control, the next of four cameras. The arrow keys move it, `Z` and `C` pick another player |
 | `F1` | shows the keys for coaching both teams while the match runs |
 | `F2` | opens the menus for another match |
 | `F3` | shows debug information |
+
+On a controller, `A` is Replay Control, the sticks move the camera, `LT` and `RT` pick a player, and `Start` skips or stops.
 
 The same screens come by themselves at half-time and after the match. In the game plan, `Page Down` turns to the other team, `V` steps through a fluid
 formation, `C` shows condition and stamina, and `Y` opens a player's pages. Camera, picture, sound and on-screen settings, and saved game plans, are kept in
@@ -75,7 +79,7 @@ To start a match without the menus, add `--home` and `--away` with PES's team nu
 
 ## Looking at players without a match
 
-This needs only the plain `cmake --build build` of [the install guide](docs/install.md#5-build), not the memory pictures. `gamescope` draws the pictures without
+This needs only the plain `cmake --build build` of [the install guide](docs/install.md#5-build), not the memory picture. `gamescope` draws the pictures without
 opening a window.
 
 ```bash

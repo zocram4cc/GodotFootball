@@ -209,6 +209,9 @@ func _ready() -> void:
 	var coach := preload("res://match/hud/pes_coach.gd").new()
 	add_child(coach)
 	coach.setup(pes_match, system)
+	var replay_pad := preload("res://match/pes_replay_pad.gd").new()
+	add_child(replay_pad)
+	replay_pad.setup(pes_match, _key, _replay_is_steered)
 	_add_kept_picture()
 	_show_frame(0.0)
 	set_process(true)
@@ -441,6 +444,10 @@ func _leave_report(what: int) -> void:
 func _leave_menu() -> void:
 	_run_match(true)
 	_setup_lighting()
+
+# In a goal's replay the controller and PES's keys are PES's (pes_replay_pad.gd).
+func _replay_is_steered() -> bool:
+	return pes_match != null and pes_match.replays() and not (_in_menu or _loading or _highlights or _report.is_up())
 
 # A controller's button for a cutscene's end, and the one for the pause.
 func _unhandled_input(event: InputEvent) -> void:

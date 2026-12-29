@@ -16,6 +16,7 @@
 #include "os/program.hpp"
 #include "pes_match_camera.hpp"
 #include "pes_match_memory.hpp"
+#include "pes_match_pads.hpp"
 #include "pes_match_process.hpp"
 #include "pes_state.hpp"
 #include "pes/player_skills/give.hpp"
@@ -554,6 +555,7 @@ bool Take(const std::string& text) {
   if (text == "continue") return g_continue = true;
   if (text == "breaks wait") return g_breaks_wait = true;
   if (text.starts_with("camera ")) return TakeCameraOrder(text);
+  if (text.starts_with("pad ")) return TakePadOrder(text);
   if (text == "leave" || text.starts_with("match ")) g_computer_changes[0] = g_computer_changes[1] = 1;  // the next match starts anew
   if (text == "leave") return g_match_comes.reset(), g_next_match = NextMatch{}, true;
   if (text.starts_with("match ")) return TakeMatchOrder(text) && (g_before_the_match.clear(), g_match_ordered = true);
