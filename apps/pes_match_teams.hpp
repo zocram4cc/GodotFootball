@@ -54,8 +54,6 @@ inline constexpr SettingName kSettingNames[] = {
 // The program's generator is made once, long before a state is saved, and every state brings the same one along: the men's condition for the day
 // comes from it. This makes it anew from a seed, as 0x1415870F0 does.
 void SeedProgram(uint64_t seed);
-// Called before each match of a run is begun: a later one starts with the generator as the first one found it.
-void ProgramRandomAsAtFirstMatch();
 bool AllStylesCount();  // the setting all_styles of the match that was put last
 // The setting of that name, or null.
 std::optional<uint32_t>* Setting(MatchSettings& settings, std::string_view name);

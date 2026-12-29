@@ -291,21 +291,10 @@ void ApplySettings(PesCall call, uint64_t teams, const MatchSettings& settings) 
 
 bool AllStylesCount() { return g_all_styles; }
 
-namespace {
-constexpr uint64_t kProgramRandomSlot = 0x1437066A8;  // the program's xorshift128, four words
-}
-
-void ProgramRandomAsAtFirstMatch() {
-  static std::optional<std::array<uint32_t, 4>> first;
-  const uint64_t generator = At<uint64_t>(kProgramRandomSlot);
-  if (!generator) return;
-  if (first) std::memcpy(reinterpret_cast<void*>(generator), first->data(), sizeof *first);
-  else std::memcpy(first.emplace().data(), reinterpret_cast<const void*>(generator), sizeof *first);
-}
-
 void SeedProgram(uint64_t seed) {
+  constexpr uint64_t kSlot = 0x1437066A8;
   const uint32_t start[] = {uint32_t(seed), 362436069, 521288629, 88675123};  // the other three words of an xorshift128
-  if (const uint64_t generator = At<uint64_t>(kProgramRandomSlot)) std::memcpy(reinterpret_cast<void*>(generator), start, sizeof start);
+  if (const uint64_t generator = At<uint64_t>(kSlot)) std::memcpy(reinterpret_cast<void*>(generator), start, sizeof start);
 }
 
 bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& settings, bool roll) {
