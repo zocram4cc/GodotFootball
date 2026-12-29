@@ -22,10 +22,10 @@ inline constexpr uint32_t kCelebrated[] = {
     970,     // 166 Francesco Totti
     1631,    // 167 Ronaldinho
     2089,    // 168 Rafael van der Vaart
-    2380,    // 169 no name known
+    2380,    // 169 Frank Rijkaard
     2453,    // 170 Diego Maradona
     2586,    // 171 Zlatan Ibrahimović
-    2826,    // 172 no name known
+    2826,    // 172 Paul Gascoigne
     3497,    // 173 Diego Forlán
     4251,    // 174 Xabi Alonso
     7511,    // 175 Lionel Messi
@@ -42,12 +42,12 @@ inline constexpr uint32_t kCelebrated[] = {
     130523,  // 186 Ronaldinho
     133704,  // 187 Ronaldinho
     134567,  // 188 Xavi
-    134583,  // 189 no name known
-    134622,  // 190 no name known
-    134632,  // 191 no name known
-    134666,  // 192 no name known
-    134671,  // 193 no name known
-    134684,  // 194 no name known
+    134583,  // 189 Pep Guardiola
+    134622,  // 190 Rafael van der Vaart
+    134632,  // 191 Frank Rijkaard
+    134666,  // 192 Jan Koller
+    134671,  // 193 Guti
+    134684,  // 194 Zlatan Ibrahimović, inferred: the same scene as 171
     136057,  // 195 Pep Guardiola
     136067,  // 196 Frank Rijkaard
     136074,  // 197 Xavi

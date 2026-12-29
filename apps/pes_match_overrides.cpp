@@ -149,6 +149,32 @@ void __wrap_stands(PesState& s) {
   __real_stands(s);
 }
 
+// The match's orders to the stadium's screens, on their way to its drawing side: what a screen is to show (0x141EAD690: screen, mode), with every change of
+// view (0x141E9DC70), and the score (0x141EAD610: home, away; from 0x140453AB0).
+namespace {
+pes::MatchScreens g_screens;
+}
+const pes::MatchScreens& Screens() { return g_screens; }
+
+extern "C++" {
+void __real_screen_mode(PesState& s) __asm__("__real__Z16pes_fn_141EAD690R8PesState");
+void __wrap_screen_mode(PesState& s) __asm__("__wrap__Z16pes_fn_141EAD690R8PesState");
+void __real_screen_score(PesState& s) __asm__("__real__Z16pes_fn_141EAD610R8PesState");
+void __wrap_screen_score(PesState& s) __asm__("__wrap__Z16pes_fn_141EAD610R8PesState");
+}
+void __wrap_screen_mode(PesState& s) {
+  const uint32_t screen = uint32_t(s.gpr[RCX]), mode = uint32_t(s.gpr[RDX]);
+  // The stadium's drawing passes on no order for screens 1 and 3 (0x1419B0B8A), and the screens take modes below 8 (0x1419ECB70).
+  if (screen < pes::MatchScreens::kScreens && ((screen - 1) & ~2u) != 0 && mode < 8) g_screens.mode[screen] = pes::MatchScreens::Mode(mode);
+  __real_screen_mode(s);
+}
+void __wrap_screen_score(PesState& s) {
+  constexpr uint32_t kMostShown = 99;
+  g_screens.goals[0] = uint8_t(std::min(uint32_t(s.gpr[RCX]), kMostShown));
+  g_screens.goals[1] = uint8_t(std::min(uint32_t(s.gpr[RDX]), kMostShown));
+  __real_screen_score(s);
+}
+
 namespace {
 bool g_scene_exposure = false;
 }

@@ -17,7 +17,9 @@ const WORK_TILE := 8      # the local size of reduce, compose and screen
 const SCREEN_SIZE := Vector2i(480, 270)  # the picture for the stadium's screens
 const LAW_THREADS := 256  # law kernel's local size, one group
 
-## Whether the stadium has screens: they show the picture as pes_screen.
+## The picture before this one, small, for the stadium's screens while they show the live picture.
+var screen_texture := Texture2DRD.new()
+## Whether a screen shows the live picture now.
 var shows_on_screens := false:
 	set(on):
 		shows_on_screens = on
@@ -35,7 +37,6 @@ var exposure_ev := 0.0  ## of the picture some frames ago, to compare with PES's
 
 var _rd: RenderingDevice
 var _screen := RID()
-var _screen_texture := Texture2DRD.new()
 var _compiled := false
 var _shader := {}
 var _pipeline := {}
@@ -188,8 +189,7 @@ func _ensure_base() -> void:
 
 
 func _hang_screen() -> void:
-	_screen_texture.texture_rd_rid = _screen
-	RenderingServer.global_shader_parameter_set(&"pes_screen", _screen_texture)
+	screen_texture.texture_rd_rid = _screen
 
 
 func _create_targets(size: Vector2i, color: RID, depth: RID) -> void:
