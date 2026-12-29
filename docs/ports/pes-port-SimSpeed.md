@@ -52,7 +52,7 @@ so this capture is the bound.
 ### Where the default form's time over PES's lies
 
 From samples of the cycles. Of 2.3 ms a frame more than PES (mean):
-- 1.8 ms is inside PES's functions (PES 1.31, default 3.14). The 30 functions below hold 0.79 of it; the rest is spread thinly.
+- 1.8 ms is inside PES's functions (PES 1.31, default 3.14). The 30 functions below hold 0.72 of it; the rest is spread thinly.
 - 0.45 ms more is outside them. Finding the function for a call through a table takes 0.44 ms (`pes_dispatch_lookup` 0.24, the
   runner's wrapper in front of it 0.19). `pes_match` has its own, shorter lookup (section 4), so this part is the runner's.
 
@@ -63,14 +63,14 @@ them look the function up.
 
 | # | function | module (INF) | default ms | PES ms | over | instr PES | instr ours | register/flag traffic | 16-byte moves | calls (table) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 0x140A92C80 | math | 0.091 | 0.009 | 0.082 | 44 | 75 | 28% | 15% | 0 (0) |
-| 2 | 0x140458B20 | match | 0.096 | 0.017 | 0.079 | 976 | 4053 | 50% | 36% | 95 (0) |
-| 3 | 0x1407132D0 | math | 0.079 | 0.010 | 0.069 | 1426 | 9494 | 45% | 45% | 133 (21) |
-| 4 | 0x140A92DC0 | math | 0.056 | 0.003 | 0.053 | 45 | 76 | 17% | 18% | 0 (0) |
-| 5 | 0x1423A53E0 | fox::anim | 0.047 | 0.005 | 0.043 | 153 | 863 | 39% | 6% | 8 (0) |
-| 6 | 0x1415C30E0 | fox::anim | 0.093 | 0.054 | 0.039 | 225 | 483 | 11% | 35% | 0 (0) |
-| 7 | 0x140A92D40 | math | 0.045 | 0.009 | 0.036 | 32 | 138 | 50% | 19% | 2 (0) |
-| 8 | 0x1423BAEB0 | fox::anim | 0.051 | 0.017 | 0.035 | 281 | 871 | 41% | 18% | 4 (0) |
+| 1 | 0x140458B20 | match | 0.096 | 0.017 | 0.079 | 976 | 4053 | 50% | 36% | 95 (0) |
+| 2 | 0x1407132D0 | math | 0.079 | 0.010 | 0.069 | 1426 | 9494 | 45% | 45% | 133 (21) |
+| 3 | 0x140A92C80 | math | 0.091 | 0.040 | 0.051 | 44 | 75 | 28% | 15% | 0 (0) |
+| 4 | 0x1423A53E0 | fox::anim | 0.047 | 0.005 | 0.043 | 153 | 863 | 39% | 6% | 8 (0) |
+| 5 | 0x1415C30E0 | fox::anim | 0.093 | 0.054 | 0.039 | 225 | 483 | 11% | 35% | 0 (0) |
+| 6 | 0x140A92D40 | math | 0.045 | 0.009 | 0.036 | 32 | 138 | 50% | 19% | 2 (0) |
+| 7 | 0x1423BAEB0 | fox::anim | 0.051 | 0.017 | 0.035 | 281 | 871 | 41% | 18% | 4 (0) |
+| 8 | 0x140A92DC0 | math | 0.056 | 0.027 | 0.030 | 45 | 76 | 17% | 18% | 0 (0) |
 | 9 | 0x14212E490 | match::ai | 0.032 | 0.006 | 0.026 | 264 | 1041 | 51% | 37% | 21 (0) |
 | 10 | 0x14239C240 | fox::anim | 0.028 | 0.003 | 0.025 | 684 | 2253 | 43% | 16% | 36 (0) |
 | 11 | 0x140A90D80 | math | 0.025 | 0.002 | 0.023 | 76 | 175 | 45% | 26% | 1 (0) |
@@ -84,34 +84,22 @@ them look the function up.
 | 19 | 0x14046F260 | match | 0.020 | 0.005 | 0.015 | 43 | 260 | 38% | 12% | 8 (0) |
 | 20 | 0x140A900E0 | match | 0.020 | 0.005 | 0.015 | 59 | 100 | 29% | 29% | 0 (0) |
 | 21 | 0x1423A5750 | fox::anim | 0.020 | 0.006 | 0.015 | 123 | 295 | 43% | 1% | 4 (0) |
-| 22 | 0x140923690 | cobra::jobgraph | 0.014 | 0.000 | 0.014 | 213 | 212 | 6% | 41% | 0 (0) |
-| 23 | 0x1406F9350 | math | 0.016 | 0.002 | 0.014 | 366 | 2591 | 47% | 46% | 48 (10) |
-| 24 | 0x14239F210 | fox::fox | 0.016 | 0.004 | 0.012 | 446 | 2724 | 44% | 15% | 34 (0) |
-| 25 | 0x1423BC840 | fox::anim | 0.015 | 0.006 | 0.009 | 1065 | 2241 | 17% | 4% | 3 (0) |
+| 22 | 0x1406F9350 | math | 0.016 | 0.002 | 0.014 | 366 | 2591 | 47% | 46% | 48 (10) |
+| 23 | 0x14239F210 | fox::fox | 0.016 | 0.004 | 0.012 | 446 | 2724 | 44% | 15% | 34 (0) |
+| 24 | 0x1423BC840 | fox::anim | 0.015 | 0.006 | 0.009 | 1065 | 2241 | 17% | 4% | 3 (0) |
+| 25 | 0x1406B7560 | match::anime | 0.012 | 0.003 | 0.009 | 782 | 6958 | 45% | 46% | 137 (32) |
 | 26 | 0x1406EB030 | math | 0.012 | 0.003 | 0.009 | 49 | 159 | 56% | 37% | 8 (0) |
-| 27 | 0x1406B7560 | match::anime | 0.012 | 0.003 | 0.009 | 782 | 6958 | 45% | 46% | 137 (32) |
-| 28 | 0x1423BA9D0 | fox::anim | 0.032 | 0.023 | 0.009 | 303 | 470 | 9% | 10% | 2 (0) |
-| 29 | 0x141B16140 | cobra::And | 0.016 | 0.007 | 0.009 | 1020 | 5806 | 47% | 46% | 81 (11) |
-| 30 | 0x140654E60 | match::ai | 0.010 | 0.001 | 0.009 | 440 | 1874 | 56% | 44% | 63 (0) |
+| 27 | 0x1423BA9D0 | fox::anim | 0.032 | 0.023 | 0.009 | 303 | 470 | 9% | 10% | 2 (0) |
+| 28 | 0x141B16140 | cobra::And | 0.016 | 0.007 | 0.009 | 1020 | 5806 | 47% | 46% | 81 (11) |
+| 29 | 0x140654E60 | match::ai | 0.010 | 0.001 | 0.009 | 440 | 1874 | 56% | 44% | 63 (0) |
+| 30 | 0x140677700 | match::ai_selector | 0.010 | 0.002 | 0.009 | 907 | 4160 | 53% | 37% | 92 (0) |
 
 - The large functions compile to 4 to 7 times PES's instructions, about half of them register and flag traffic (0x140458B20,
   0x1407132D0, 0x1406F19F0): the price of writing everything back around every call.
-- The small leaf functions of `math` (0x140A92C80, 0x140A92DC0) are only 1.7 times as long and make no call, yet cost 9 to 17 times
-  as much as PES's (measured). The cause is not shown. Inferred: the caller stores their arguments into the saved registers and they
-  load them again, and vector values cross that path.
-
-### Where the time goes
-
-| build | functions holding 50% / 90% / 95% of the samples |
-|---|---|
-| base | 6 / 237 / 627 |
-| -O2 form | 89 / 1,052 / 1,655 |
-| -O3 -march=native form | 42 / 787 / 1,342 |
-
-In base the top entries are the memory calls (`Read`, `Write`, `rd128`: about 45%) and `PesStandIn`. In the -O3 form they are
-PES's functions: 0x140458B20 6.3%, 0x14212E490 4.1%, 0x1423BAEB0 2.5%; by module (inferred from run-time type names) math 15%,
-match::ai 13%, match 12%, cobra::jobgraph 11%, fox::anim 7%. The new lookup itself: 1.8%. The files are in the lane's scratch
-folder, `results/perf-*`.
+- The small leaf functions of `math` take 2.3 (0x140A92C80) and 2.1 (0x140A92DC0) times PES's time in the frame. Called alone in
+  a loop (2 million chained calls) they take 1.35 and 1.5 times PES's cycles: 72 against 54, and 59 against 39. Called from a
+  translated caller they take no longer. So passing the vector registers through the saved state costs them nothing to speak of.
+  (An earlier version of this table gave 9 to 17 times. That was an error in the script that sorts PES's samples by function.)
 
 ## 1. What a translated function costs (read from the code)
 
