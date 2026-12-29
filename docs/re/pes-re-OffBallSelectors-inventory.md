@@ -41,7 +41,7 @@ Method. Literal-offset search over the `.text` section of `pes_full.bin` (disp32
 | field | readers decoded | PES writer(s) | status | GF |
 |---|---|---|---|---|
 | P+0x5d0 action state (PASS_GET = 5, 0x2b, 0x59) | PASS_GET test, Counter stop, PostPlay gates | about 89 store candidates; not validated | not verified | partial (PassGetReceiver for 5) |
-| P+0x48 skill mask u64 (low dword read by `FUN_140a64030`) | skill vetoes (PostPlay, Diagonal, Chance) | PES in-match block (not traced) | reader verified | PlayerSkills (existing), SuitsRole |
+| block+0x48 playing-style mask u32 (read by `FUN_140a64030`; corrected 29-12-26: not the skill mask) | style vetoes (PostPlay, Diagonal, Chance) | PES in-match block (not traced) | reader verified | PlayerSkills (existing), SuitsRole |
 | P+0x55c/+0x564 position, +0x574/+0x57c velocity, +0x554 facing | everywhere | motion system | reader verified | existing |
 | P+0xc0 AI class; P+0xc4 pad flag | stop tests | copies of +0x40 (+0xc4 setter not traced) | reader verified | aiClass = role stand-in; pad flag never set (no pad player in gfsim) |
 | G+(id+0xa5)·0x28 + 1: action byte | `FUN_140a6e340` (bit 16), `FUN_140a6e580` (bit 6), `FUN_140a6e150` | not traced | not verified | missing (carrier clause stand-in) |
