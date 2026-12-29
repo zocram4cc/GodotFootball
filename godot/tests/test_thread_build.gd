@@ -1,6 +1,7 @@
 extends SceneTree
 ## A thread builds what stands in the stadium without waiting for the main thread's pictures: what asks the renderer for an answer gets it once a picture,
 ## as copying a material by Resource.duplicate() does, and at 60 pictures a second that made the loading page last half a minute.
+## What it built leaves no node behind when it is freed.
 ## Exit 0 pass, 1 fail, 77 skipped.
 
 const SKIP := 77
@@ -11,6 +12,7 @@ const MOST_PICTURES := 100  # ten seconds: the build takes one or two, and waite
 
 var _task := -1
 var _from := 0
+var _orphans := 0.0  # before the thread built
 var _failed := false
 var _built: Array[Node] = []
 
@@ -28,6 +30,7 @@ func _init() -> void:
 		return
 	preload("res://match/pes_scene_objects.gd").new().setup(library)  # loads the shaders, as the match does before a thread builds
 	Engine.max_fps = PICTURES_A_SECOND
+	_orphans = Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	_task = WorkerThreadPool.add_task(_build.bind(library))
 
 
@@ -62,5 +65,9 @@ func _process(_delta: float) -> bool:
 			_failed = true
 		if node != null:
 			node.free()
+	var left := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) - _orphans
+	if left > 0:
+		_failed = true
+		printerr("FAIL: %d nodes left behind" % left)
 	quit(1 if _failed else 0)
 	return false

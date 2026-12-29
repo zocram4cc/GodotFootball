@@ -578,12 +578,12 @@ func _build_surroundings() -> void:
 	_nets.clear()
 	_crowd = null
 	_staff = null
-	var before := get_child_count()
+	var before := get_children()  # not their number: what is queued to be freed goes while a thread builds
 	await _build_stadium()
 	preload("res://match/pes_grass.gd").new().start(self)
 	await _add_audience()
 	await _add_staff()
-	for node in get_children().slice(before):
+	for node in get_children().filter(func(child: Node) -> bool: return child not in before):
 		if node is Node3D:
 			_stadium_parts.append(node)
 			for net in ["goal2L_net.fmdl", "goal2R_net.fmdl"]:
