@@ -17,6 +17,9 @@
 #include "pes_native.hpp"
 #include "pes_state.hpp"
 #include "pes_stubs.hpp"
+
+PES_LINKS_THE_LAYER  // the --lib it is linked with
+
 #include <asm/prctl.h>
 #include <fcntl.h>
 #include <linux/filter.h>

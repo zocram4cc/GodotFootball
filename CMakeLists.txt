@@ -96,6 +96,7 @@ set_target_properties(godotfootball PROPERTIES
 # from the user's own image (PES_EXE) by tools/build_pes_layer.sh: `cmake --build build --target pes_match` runs that first (the first time
 # takes long, so neither is part of a plain build). GF_PES_FRAME_LAYER names a library that is already made instead.
 # Static and position-independent: its addresses must stay clear of the match's.
+# A library made for another layout of PesState ends the link at "pes_layer_layout_N": build the library again (pes_state.hpp).
 set(GF_PES_FRAME_LAYER "" CACHE FILEPATH "libpestranslated.a holding every function of a PES frame (empty: pes_layer builds it from PES_EXE)")
 set(PES_EXE "$ENV{PES_EXE}" CACHE FILEPATH "the dump of the running game (tools/pes21_import/README.md)")
 set(_pes_frame_layer "${GF_PES_FRAME_LAYER}")

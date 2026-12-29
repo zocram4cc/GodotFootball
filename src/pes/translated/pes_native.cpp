@@ -15,6 +15,8 @@
 #include <cstring>
 #include <string>
 
+const char PES_LAYER_LAYOUT = 0;  // the library's side of pes_state.hpp's check
+
 namespace {
 
 // The objects' places in the arena (offsets from kArenaVa); blocks start at kBlocksOff.

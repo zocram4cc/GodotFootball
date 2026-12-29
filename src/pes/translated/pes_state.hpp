@@ -5,6 +5,7 @@
 // comparisons set flags like COMISS/UCOMISS (NaN -> ZF=PF=CF=1).
 #pragma once
 #include <cpuid.h>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -530,6 +531,27 @@ struct PesState : PesCpu {
   void push(uint64_t v) { gpr[4] -= 8; wr(gpr[4], v, 8); }
   uint64_t pop() { const uint64_t v = rd(gpr[4], 8); gpr[4] += 8; return v; }
 };
+
+// The layout above is what a library of the layer was compiled with, and one made earlier (GF_PES_FRAME_LAYER) may hold another: the
+// program would then write beside the fields without a word. So the library holds a name with the layout's number (pes_native.cpp)
+// and whatever links it asks for that name (PES_LINKS_THE_LAYER). With an old library the link ends at "pes_layer_layout_N":
+// build the library again (cmake --build build --target pes_layer, or tools/build_pes_layer.sh).
+// After a change of PesCpu, PesState, PesMem or what they hold: raise the number and set the sizes and offsets below.
+#define PES_LAYER_LAYOUT pes_layer_layout_2
+extern "C" const char PES_LAYER_LAYOUT;
+#define PES_LINKS_THE_LAYER [[gnu::used]] static const char* const kPesLayerLayout = &PES_LAYER_LAYOUT;
+
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Winvalid-offsetof"  // PesState has fields of its own and of PesCpu; GCC and clang answer for it
+static_assert(sizeof(PesState) == 944 && offsetof(PesState, gpr) == 0 && offsetof(PesState, xmm) == 128 && offsetof(PesState, zf) == 384 &&
+                  offsetof(PesState, of) == 388 && offsetof(PesState, gs_base) == 392 && offsetof(PesState, heap) == 400 &&
+                  offsetof(PesState, mem) == 408,
+              "PesState's layout changed: raise PES_LAYER_LAYOUT and set these");
+static_assert(sizeof(PesMem) == 536 && offsetof(PesMem, img) == 0 && offsetof(PesMem, flat) == 56 && offsetof(PesMem, snap) == 80 &&
+                  offsetof(PesMem, wlog) == 88 && offsetof(PesMem, window) == 96 && offsetof(PesMem, services) == 128 &&
+                  offsetof(PesMem, spans) == 152,
+              "PesMem's layout changed: raise PES_LAYER_LAYOUT and set these");
+#pragma GCC diagnostic pop
 
 // Canonical translated-function signature. Reads entry gpr/xmm, runs, leaves
 // results in gpr[0] (rax) / xmm[0] lane 0, like hardware.

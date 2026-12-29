@@ -9,6 +9,8 @@
 #include "pes_dispatch.hpp"
 #include "pes_match_refused.hpp"
 
+PES_LINKS_THE_LAYER  // pes_match and its development builds
+
 CapturedContext g_capture;
 PesState g_cpu;
 int g_frame_number = 0;
