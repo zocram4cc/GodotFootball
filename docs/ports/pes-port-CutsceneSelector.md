@@ -38,7 +38,7 @@ Branch `CutsceneSelector`, from `origin/main` 32d1b44d6. The owner's order: two 
 ## Traps
 
 - **Merging needs a new translated layer.** The four wrapped functions must be weak in the layer, or the link fails with `undefined reference to pes_generated_1423F0AE0`. The prebuilt layers (`GF_PES_FRAME_LAYER`) do not have them. `tools/dev/translate/layer_addresses.txt` also grew.
-- Every competition number read 0x22 (AFC Champions League), from a stub in the image; mended on 29-12-26, so "Normal" no longer walks in with the Asian choreography (`docs/re/pes-re-cutscenes.md` 9.1).
+- Every match counts as competition 0x22, the AFC Champions League, so "Normal" walks in with the Asian choreography. The 4chan Cup's version of PES is made that way (`docs/re/pes-re-cutscenes.md` 9.1).
 - The ending picker also runs for half-time and full-time scenes (`0x600xx`): replace only `0x70001`, `0x70002`, `0x70027`. Replacing by `<= 0x70002` made half time play a ceremony and crash.
 - The two goal numbers in `*(*0x1436F3DC8+0x310)+0x18` are the shoot-out's kicks, 0:0 at full time.
 - A rematch skips the walk-in: test with new matches.
