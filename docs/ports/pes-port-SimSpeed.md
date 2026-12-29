@@ -481,7 +481,9 @@ bytes of room for the jump, and calls to it move every register. Two checks fail
 The functions `PES_BOOT_SKIP` names (a tool for exploring PES's start) are known only when the program runs, so the library has to
 be built with the same variable set.
 
-**Not yet built or run.**
+**Checked so far**, on the default form (no profile, no ThinLTO): `check_hooks.py` passes, the match 701 v 702 gives the same 65,546
+frames as main's, and no call of a patched function is missing from a caller that can reach it, apart from one in a packed function,
+which cannot be checked. The other matches and the C++ suite have not been run.
 
 ### What it costs to build
 
