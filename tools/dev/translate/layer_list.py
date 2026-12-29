@@ -27,9 +27,9 @@ PAGE = full_snapshot.PAGE
 
 
 def image_id(exe):
-    """The hash of what every dump of the same game holds alike: all sections but .data (the game's variables) and .impdata (the packer writes
-    a few bytes into some hundred of its pages at every start), the sites the game patches in itself and its tables of Windows' functions
-    taken as zero (image_hashes.json's masks)."""
+    """The hash of what PES2021.exe and every dump of the same game hold alike: all sections but .data (the game's variables) and .impdata (the
+    packer writes a few bytes into some hundred of its pages at every start), the sites the game patches in itself, two flags it sets as it runs
+    and its tables of Windows' functions taken as zero (image_hashes.json's masks)."""
     with open(os.path.join(IMPORT_DIR, "image_hashes.json")) as f:
         masks = {name: [(int(va, 16), size) for va, size in s.get("mask", ())] for name, s in json.load(f)["sections"].items()}
     whole = hashlib.sha256()
@@ -42,11 +42,11 @@ def image_id(exe):
 def check_image(exe, made_for):
     """Ends the program with one sentence unless exe is the image whose image_id is made_for; made_for None takes any image. Returns its id."""
     if not os.path.isfile(exe):
-        raise SystemExit("there is no file %s: --exe takes the dump of the running game (tools/pes21_import/README.md)" % exe)
+        raise SystemExit("there is no file %s: --exe takes your PES2021.exe, or a dump of the running game (tools/pes21_import/README.md)" % exe)
     try:
         found = image_id(exe)
-    except (SystemExit, struct.error):  # verify_image's words for a file that is short or has no PE header
-        raise SystemExit("%s is not an image of the running game: make one with tools/pes21_import/dump_image.py" % exe) from None
+    except (SystemExit, struct.error, ValueError):  # verify_image's words for a file that is short or has no PE header
+        raise SystemExit("%s is neither PES2021.exe nor a dump of it (tools/pes21_import/dump_image.py)" % exe) from None
     if made_for not in (None, found):
         raise SystemExit("%s is another image than the one the address list was made for: its hash is %s, the list's is %s" % (exe, found, made_for))
     return found

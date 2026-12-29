@@ -20,19 +20,22 @@ import os
 import struct
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pes_image  # noqa: E402
+
 BASE = 0x140000000
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHUNK = 1 << 22
 
 
 def section_bounds(image):
-    """(name, va, vsz) from the dump's own PE section table."""
-    with open(image, "rb") as f:
+    """(name, va, vsz) from the image's own PE section table."""
+    with pes_image.Image(image) as f:
         dos = f.read(0x40)
     if dos[:2] != b"MZ":
         raise SystemExit("verify_image: %s has no MZ header" % image)
     (e_lfanew,) = struct.unpack_from("<I", dos, 0x3C)
-    with open(image, "rb") as f:
+    with pes_image.Image(image) as f:
         f.seek(e_lfanew)
         coff = f.read(24)
         if coff[:4] != b"PE\0\0":
@@ -57,7 +60,7 @@ def section_bounds(image):
 def hash_range(image, va, size, mask=()):
     """SHA-256 of [va, va+size) with every masked [mva, mva+len) zeroed."""
     h = hashlib.sha256()
-    with open(image, "rb") as f:
+    with pes_image.Image(image) as f:
         rem, off = size, va - BASE
         while rem > 0:
             n = min(CHUNK, rem)

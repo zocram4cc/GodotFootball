@@ -47,12 +47,24 @@
    "vsz": "0x3bcc"
   },
   ".rsrc": {
-   "sha256": "28fb91bb7620c5f978c2586731b748235861c0fa149e7b8335e3b8f81159dbf8",
+   "mask": [
+    [
+     "0x15b957010",
+     1
+    ]
+   ],
+   "sha256": "02230a2408ca2f35f54b64e592949d79b702bc77d92a74bd836b89ee770664f7",
    "va": "0x15b957000",
    "vsz": "0x14"
   },
   ".sbss": {
-   "sha256": "8a8b6450ba83daca529b91d0461a4b11dfc08995557bdad1daa4ad9c0e5e23f4",
+   "mask": [
+    [
+     "0x15b95f000",
+     1
+    ]
+   ],
+   "sha256": "7dc5badc7a05374f0dace62689e124d7331a6674dfba77f789ddd523afcd632a",
    "va": "0x15b95f000",
    "vsz": "0x61"
   },

@@ -1,6 +1,7 @@
 #include "os/file.hpp"
 
 #ifdef _WIN32
+#include <fcntl.h>
 #include <io.h>
 #include <windows.h>
 #include <winioctl.h>
@@ -24,6 +25,15 @@ bool SetFileSize(std::FILE* file, uint64_t bytes) { return std::fflush(file) == 
 void LetHoles(std::FILE* file) {
   DWORD n = 0;
   DeviceIoControl(reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(file))), FSCTL_SET_SPARSE, nullptr, 0, nullptr, 0, &n, nullptr);
+}
+
+std::FILE* TempFile() {
+  wchar_t folder[MAX_PATH + 1], name[MAX_PATH + 1];
+  if (!GetTempPathW(MAX_PATH + 1, folder) || !GetTempFileNameW(folder, L"gf", 0, name)) return nullptr;
+  const HANDLE file = CreateFileW(name, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_DELETE, nullptr, CREATE_ALWAYS,
+                                  FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+  if (file == INVALID_HANDLE_VALUE) return nullptr;
+  return _fdopen(_open_osfhandle(reinterpret_cast<intptr_t>(file), _O_BINARY | _O_RDWR), "w+b");
 }
 
 FilePart MapFilePart(std::FILE* file, uint64_t offset, uint64_t size) {
@@ -52,6 +62,11 @@ uint64_t FileSize(std::FILE* file) {
 
 bool SetFileSize(std::FILE* file, uint64_t bytes) { return std::fflush(file) == 0 && ftruncate(fileno(file), off_t(bytes)) == 0; }
 void LetHoles(std::FILE*) {}
+
+std::FILE* TempFile() {
+  const int file = memfd_create("gf", MFD_CLOEXEC);
+  return file < 0 ? nullptr : fdopen(file, "w+b");
+}
 
 FilePart MapFilePart(std::FILE* file, uint64_t offset, uint64_t size) {
   const uint64_t begin = offset & ~uint64_t(sysconf(_SC_PAGESIZE) - 1), room = offset + size - begin;

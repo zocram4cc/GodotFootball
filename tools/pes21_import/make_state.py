@@ -3,8 +3,9 @@
 
 Usage: make_state.py PES_ROOT IMAGE STATE_DIR [--program build/apps/pes_match_emulate]
 
-PES_ROOT: your PES 2021 folder. IMAGE: dump_image.py's. STATE_DIR gets PES waiting in its menu before a match, with your own teams from
-Documents/KONAMI (only read). A state that is newer than your saves and the program stays as it is. Takes about a minute and 4 GB.
+PES_ROOT: your PES 2021 folder. IMAGE: its PES2021.exe, or a dump of the running game (dump_image.py). STATE_DIR gets PES waiting in its menu before
+a match, with your own teams from Documents/KONAMI (only read). A state that is newer than your saves and the program stays as it is. Takes about a
+minute and 4 GB.
 
 First a blank state is laid down: the image gives everything but the program's variables; those come from PES2021.exe, as Windows lays them down
 (.data, its tail zero). Beside them stand one thread's block, its thread-local variables and an empty stack. The program then runs PES's start on it.
@@ -16,7 +17,9 @@ import struct
 import subprocess
 import sys
 
-IMAGE_BASE = 0x140000000
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pes_image import IMAGE_BASE, Image  # noqa: E402
+
 PAGE = 0x1000
 DATA = b".data"
 IMPORT_DIRECTORY, TLS_DIRECTORY = 1, 9  # their numbers among the data directories of the file's header
@@ -43,27 +46,17 @@ def up(value):
     return (value + PAGE - 1) // PAGE * PAGE
 
 
-class File:
-    def __init__(self, path):
-        self.raw = open(path, "rb").read()
-        self.pe = struct.unpack_from("<I", self.raw, 0x3C)[0]
-        count, optional = struct.unpack_from("<H", self.raw, self.pe + 6)[0], struct.unpack_from("<H", self.raw, self.pe + 20)[0]
-        self.sections = []
-        for i in range(count):
-            at = self.pe + 24 + optional + 40 * i
-            size, va, raw_size, offset = struct.unpack_from("<4I", self.raw, at + 8)
-            self.sections.append((self.raw[at:at + 8].rstrip(b"\0"), va, size, raw_size, offset))
+class File(Image):
+    """PES2021.exe as in memory, with what the start needs of its headers."""
 
     def at(self, va, size):
-        for _, start, room, raw_size, offset in self.sections:
-            if start <= va - IMAGE_BASE < start + room:
-                begin = va - IMAGE_BASE - start
-                held = self.raw[offset + begin:offset + min(begin + size, raw_size)]
-                return held + bytes(size - len(held))
-        raise SystemExit("the file has nothing at %#x" % va)
+        held = self.pread(size, va - IMAGE_BASE)
+        if len(held) != size:
+            raise SystemExit("the file has nothing at %#x" % va)
+        return held
 
     def directory(self, number):
-        return IMAGE_BASE + struct.unpack_from("<I", self.raw, self.pe + 24 + 112 + 8 * number)[0]
+        return IMAGE_BASE + struct.unpack("<I", self.pread(4, self.optional + 112 + 8 * number))[0]
 
     def text(self, va):
         most = 512
@@ -91,11 +84,10 @@ class File:
 
 
 def lay_down_blank(exe_file, image, to):
-    exe = File(exe_file)
+    exe, held = File(exe_file), Image(image)
     os.makedirs(to)
-    _, va, size, raw_size, offset = next(s for s in exe.sections if s[0] == DATA)
-    data = bytearray(exe.raw[offset:offset + min(size, raw_size)])
-    data += bytes(up(size) - len(data))
+    _, va, size = next(s for s in exe.sections if s[0] == DATA)
+    data = bytearray(exe.at(IMAGE_BASE + va, up(size)))
     data_at = IMAGE_BASE + va
     variables, index = exe.tls()
     struct.pack_into("<I", data, index - data_at, 0)
@@ -112,7 +104,7 @@ def lay_down_blank(exe_file, image, to):
     with open(to + "/mem.bin", "wb") as mem:
         mem.write(data)
         mem.write(thread)
-    end = os.path.getsize(image) // PAGE * PAGE
+    end = held.size // PAGE * PAGE
     with open(to + "/native_maps.txt", "w") as maps:
         maps.write("%x %x %x 1\n" % (IMAGE_BASE, va, 0))
         maps.write("%x %x %x 0\n" % (data_at, len(data), 0))
@@ -124,10 +116,9 @@ def lay_down_blank(exe_file, image, to):
     with open(to + "/native_ctx.bin", "wb") as ctx:  # CapturedContext: entry, ret, teb, flags, mxcsr, 16 registers, 16 of 128 bits
         ctx.write(struct.pack("<5Q", 0, 0, teb, FLAGS_START, MXCSR_START) + struct.pack("<16Q", *registers) + bytes(16 * 16))
     open(to + "/start.txt", "w").close()
-    with open(image, "rb") as held, open(os.path.join(to, IMPORTS), "w") as imports:
+    with open(os.path.join(to, IMPORTS), "w") as imports:
         for slot, name in exe.imports():
-            held.seek(slot - IMAGE_BASE)
-            imports.write("%x %x %s\n" % (slot, struct.unpack("<Q", held.read(8))[0], name))
+            imports.write("%x %x %s\n" % (slot, struct.unpack("<Q", held.pread(8, slot - IMAGE_BASE))[0], name))
 
 
 def documents():

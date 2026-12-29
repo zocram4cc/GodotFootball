@@ -19,6 +19,7 @@ Usage: translate.py --image IMG --asm FILE --va 0xVA --out OUT.cpp
 """
 import json
 import argparse
+import functools
 import os
 import re
 import struct
@@ -27,6 +28,8 @@ import sys
 import flow
 import pdata
 import stubs as stub_table
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../pes21_import"))
+import pes_image  # noqa: E402
 
 NATIVE_TARGETS = frozenset("0x%X" % v for v in stub_table.natives())
 
@@ -136,12 +139,19 @@ def is_imm(s):
     except (ValueError, AttributeError):
         return False
 
+@functools.lru_cache(None)
+def written_at_run_time():
+    """(address, bytes) of image_hashes.json's masks."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../pes21_import/image_hashes.json")) as f:
+        return [(int(va, 16), size) for section in json.load(f)["sections"].values() for va, size in section.get("mask", ())]
+
+
 class Image:
-    """Byte source: the user's unpacked image. Records every read VA."""
+    """Byte source: the program as in memory (pes_image.py). Records every read VA."""
     def __init__(self, path):
         self.path = path
-        self.f = open(path, "rb")
-        self.size = os.fstat(self.f.fileno()).st_size
+        self.f = pes_image.Image(path)
+        self.size = self.f.size
         self._secs = None
 
     def read(self, va, n):
@@ -155,7 +165,9 @@ class Image:
         return blob
 
     def writable(self, va):
-        """True if the VA lives in a writable image section (.data etc).
+        """True if the VA lives in a writable image section (.data etc), or is one of the places image_hashes.json masks: there the
+        running program writes into a read-only section (the addresses of Windows' functions, above all), so PES2021.exe and a dump of the
+        running game hold different words, and neither's is the one the program reads later.
 
         Reads the section table from the image itself (no bridge). The
         unpacked dump keeps the packed layout's section table, so VAs
@@ -191,6 +203,8 @@ class Image:
             except OSError:
                 pass
         from full_snapshot import IMPDATA_VOLATILE_RVA
+        if any(at <= va < at + size for at, size in written_at_run_time()):
+            return True
         for sva, ssize, wr, imp in self._secs:
             if sva <= va < sva + ssize:
                 return wr and not (imp and (va - BASE) & ~0xFFF not in IMPDATA_VOLATILE_RVA)
@@ -1934,7 +1948,7 @@ def pdata_of(image_path):
     from pdata import Pdata
     cache = _PDATA.__dict__.setdefault("by_image", {})
     if image_path not in cache:
-        cache[image_path] = Pdata(open(image_path, "rb"))  # kept open: decode reads the image
+        cache[image_path] = Pdata(pes_image.Image(image_path))  # kept open: decode reads the image
     return cache[image_path]
 
 

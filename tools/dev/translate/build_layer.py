@@ -206,7 +206,8 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False):
     unknown = replaced - set(addresses)
     if unknown:
         raise SystemExit("pes_match replaces functions that are not in the address list: %s" % " ".join(sorted(unknown)))
-    made_by = digest(image, *contents(sources + [os.path.join(HERE, "function_starts.txt")]), *(["locals"] if locals_form else []))
+    # The file's size tells PES2021.exe from a dump of the running game: their image ids are alike, some functions of theirs are not.
+    made_by = digest(image, str(os.path.getsize(exe)), *contents(sources + [os.path.join(HERE, "function_starts.txt")]), *(["locals"] if locals_form else []))
     key = digest(made_by, *addresses, *sorted(wrapped), " ".join(sorted(replaced)))
     listing = os.path.join(out, "units.txt")
     if os.path.exists(listing):
@@ -249,7 +250,7 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--exe", required=True, help="the dump of the running game (tools/pes21_import/README.md)")
+    ap.add_argument("--exe", required=True, help="your PES2021.exe, or a dump of the running game (tools/pes21_import/README.md)")
     ap.add_argument("--out", required=True, help="the directory of the library and everything it is made from")
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or os.cpu_count()))
     ap.add_argument("--windows", action="store_true", help="for a pes_match.exe, compiled here with MinGW-w64's headers")

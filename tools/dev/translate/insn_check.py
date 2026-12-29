@@ -28,6 +28,7 @@ import buildcache  # noqa: E402
 import driver  # noqa: E402
 import layer_list  # noqa: E402
 import xlate  # noqa: E402
+import pes_image  # noqa: E402  (xlate puts its folder on the path)
 
 MAIN_CPP = os.path.join(HERE, "insn_check_main.cpp")
 # Control flow and system instructions: no register-level effect a straight-line comparison can show, or not repeatable.
@@ -117,7 +118,7 @@ def group(image, texts):
     md = Cs(CS_ARCH_X86, CS_MODE_64)
     md.detail = True
     samples, counts = {}, collections.Counter()
-    with open(image, "rb") as f:
+    with pes_image.Image(image) as f:
         for va, address, n in texts:
             f.seek(address - xlate.BASE)
             ins = next(md.disasm(f.read(16), address))

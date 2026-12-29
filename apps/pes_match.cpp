@@ -14,7 +14,7 @@
 //   post FRAME MESSAGE  a message PES's menus send into the match, sent in that frame
 //   call FIRST LAST FUNCTION RCX   a function of PES's called before each of these frames
 //   changes SIDE VALUE  the computer's changes of men on a side (order "auto changes"), as a saved state has it
-// IMAGE is the unpacked game image.
+// IMAGE is PES2021.exe, or a dump of the running game (tools/pes21_import/dump_image.py).
 //
 // The memory sits at the addresses it had in the game, which only a process of its own can promise. No page of it is executable: every
 // instruction that runs is this program's. The pipe is the clock: a frame is computed as soon as there is room for it, so the match stays a
@@ -367,7 +367,7 @@ int main(int argc, char** argv) {
   GuardState();
 #endif
   if (options.teams_only) return ListTeams(), NoMatchStands() ? kNoMatch : 0;
-  ReadRuntimeSlots(options.image);
+  ReadRuntimeSlots();
   if (options.reads_game_files) {  // a layer without the scenes' functions plays on without their files
     if (LayerHolds(kSceneCameraKey)) g_files.Mount(options.game_root);
     else std::fprintf(stderr, "pes_match: the layer holds no goal scenes; they are not played\n");

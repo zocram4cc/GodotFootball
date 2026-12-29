@@ -98,7 +98,7 @@ set_target_properties(godotfootball PROPERTIES
 # Static and position-independent: its addresses must stay clear of the match's.
 # A library made for another layout of PesState ends the link at "pes_layer_layout_N": build the library again (pes_state.hpp).
 set(GF_PES_FRAME_LAYER "" CACHE FILEPATH "libpestranslated.a holding every function of a PES frame (empty: pes_layer builds it from PES_EXE)")
-set(PES_EXE "$ENV{PES_EXE}" CACHE FILEPATH "the dump of the running game (tools/pes21_import/README.md)")
+set(PES_EXE "$ENV{PES_EXE}" CACHE FILEPATH "your PES2021.exe (a dump of the running game, tools/pes21_import/dump_image.py, does too)")
 set(_pes_frame_layer "${GF_PES_FRAME_LAYER}")
 if(NOT _pes_frame_layer AND PES_EXE)
   set(_pes_frame_layer ${CMAKE_BINARY_DIR}/pes_layer/libpestranslated.a)
@@ -298,6 +298,7 @@ if(_pes_frame_layer)
   # The same check on random balls, without a match: pes_ball_flight_check "$PES_EXE".
   add_executable(pes_ball_flight_check EXCLUDE_FROM_ALL tests/pes_ball_flight_check.cpp ${_pes_by_hand} src/pes/pes_check.cpp)
   target_compile_definitions(pes_ball_flight_check PRIVATE PES_CHECK)
+  target_link_libraries(pes_ball_flight_check PRIVATE pesfmt)
   foreach(_program pes_match_check ${_pes_match_emulate} pes_match_reads pes_ball_flight_check)
     target_include_directories(${_program} PRIVATE src src/pes/translated ${CMAKE_BINARY_DIR}/commit)
     add_dependencies(${_program} build_commit)

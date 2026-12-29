@@ -1,16 +1,17 @@
 // The ball's flight written by hand against PES's functions on random balls, grounds and constants (pes_replace.hpp's check). It needs the
-// layer and the user's image, no match: `pes_ball_flight_check IMAGE [CASES]`. Exit 0: every case left the same bits.
-#include <fcntl.h>
+// layer and PES2021.exe or a dump of it, no match: `pes_ball_flight_check IMAGE [CASES]`. Exit 0: every case left the same bits.
 #include <sys/mman.h>
-#include <sys/stat.h>
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <random>
+#include <string>
 #include <vector>
 
+#include "os/file.hpp"
 #include "pes/ball_flight/flight.hpp"
+#include "pes/exe.hpp"
 #include "pes/pes_replace.hpp"
 
 PES_LINKS_THE_LAYER
@@ -66,10 +67,11 @@ void Randomise(BallState& ball) {
 int main(int argc, char** argv) {
   if (argc < 2) return std::fprintf(stderr, "usage: pes_ball_flight_check IMAGE [CASES]\n"), 2;
   const int cases = argc > 2 ? std::atoi(argv[2]) : 200000;
-  const int file = open(argv[1], O_RDONLY);
-  struct stat size;
-  if (file < 0 || fstat(file, &size) != 0) return std::perror(argv[1]), 2;
-  if (mmap(reinterpret_cast<void*>(kImageBase), size_t(size.st_size), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED_NOREPLACE, file, 0) == MAP_FAILED)
+  std::string error;
+  std::FILE* const image = pes::OpenInMemory(argv[1], &error);
+  if (!image) return std::fprintf(stderr, "%s\n", error.c_str()), 2;
+  if (mmap(reinterpret_cast<void*>(kImageBase), size_t(os::FileSize(image)), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED_NOREPLACE, fileno(image), 0) ==
+      MAP_FAILED)
     return std::perror("the image's place in memory"), 2;
 
   // What the ball's code follows out of the image: the match's setting and the constants' registry.
