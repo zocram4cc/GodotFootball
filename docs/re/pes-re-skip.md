@@ -3,7 +3,7 @@
 PES has no pause over a film. Pressing its button during one ends the film, where PES allows it. The order `skip` does the same
 (`apps/pes_match_flow.cpp`, `SkipScene`).
 
-Everything here was read from the image. None of it has been run yet.
+The reading is from the image. Headless matches show that so far only the walk-in ends on the order: see "What the runs showed".
 
 ## How PES reads the button
 
@@ -48,8 +48,20 @@ for the films that poll at that frame and is then dropped, as a button's press i
 
 The highlights shown at a break have orders of their own, next and end, which this change does not touch.
 
+## What the runs showed
+
+Two matches of 711 against 701 at stadium 29 (a draw with extra time and a shoot-out; ten minutes with seven goals), each played with no
+`skip`, with one `skip` into each kind of film, and with one before every frame:
+
+- Without `skip` both matches are equal to main's in every frame.
+- With `skip` both run to their end with the same score.
+- The walk-in is cut from 6,773 frames to 104.
+- No other film ends sooner: goals, half time, full time and the shoot-out's films take as many frames as without the order. The table
+  above says what PES's code allows, not what the order does yet.
+
 ## Open
 
-- Which films PES lets be skipped, and when. A run that sends `skip` into each kind of film and logs what follows would show it.
+- Which condition refuses the films after the walk-in: the permission check, the goal flag, `+0x4B` or a load bit of `+0x21C` (set by
+  `0x141F571D0`). Logging each of them for every player that polls would show it.
 - Whether a replay ends with its film when the button is pressed, or also needs the replay's own order (`0x141FDB520`).
 - When `+0x88` of a goal film's holder is set.
