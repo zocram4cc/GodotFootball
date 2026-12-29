@@ -98,7 +98,7 @@ kinds 1, 2, 8, 17, 18 and 23 only.
 **Without a name:** the celebrations 2380, 2826, 134583, 134622, 134632, 134666, 134671 and 134684; the stars 114585 to 114588 (INF: Iniesta, as
 114584 is); 134448, who has Beckham's long kick (INF: Beckham). None of them is in the lists above.
 
-PES 5 and 6 number their players differently (Ronaldinho is 1044 there, not 1631), so their lists do not help.
+PES 6 numbers its players differently: Ronaldinho is 1044 there and 1631 later, Valdés 3133 and 4072, Villa 4041 and 7444. Its lists do not help.
 
 ## 1. A curled long-kick swap for five players (FUN_14071E570)
 `FUN_14071E570(player, row, column, flag)` picks a kick clip from the table (FUN_1406ABB30). If the player id
