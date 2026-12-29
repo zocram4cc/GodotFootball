@@ -85,8 +85,10 @@ Read from the code and tried in a match on 29-12-26.
 
 **What it is.** A goal's replay asks its pad for button 1, A, in every frame (`0x1420B74FC`). Each press puts the next of four cameras of
 PES's in place: `CameraLow`, `CameraUp`, `CameraPlay`, `CameraWalk`, then the first again. The byte `+0x64C` holds the number of the camera
-that runs, the replay's own one too (`0x141B39020`); from any number above 3 the press leads to `CameraLow`. The replay ends or is skipped as
-any other.
+that runs, the replay's own one too (`0x141B39020`); from any number above 3 the press leads to `CameraLow`.
+
+After one press of A the replay no longer ends by itself: a replay that ended after 1,212 frames without it still ran after 140,000. The skip
+button ends it. The other buttons leave its end as it is.
 
 **What steers a camera.** The cameras' own code, `0x142174000` to `0x142180000`, reads the pad:
 
@@ -152,5 +154,7 @@ INF: the scorers' side.
 
 Start, Space and Escape still skip.
 
-**Tried** with one goal's replay (teams 711 and 701, seed 3, 6,400 frames): each A put another camera in place, the stick moved it, and RT
-and the right stick were pressed too. Without a press the frames were the same as before the change, with a controller at rest and with none.
+**Tried.** Each A put another camera in place, the stick moved it, LT and RT chose another man, seen in the game. Without a press a whole match
+is the same, frame by frame, as before the change. Four whole matches with random buttons in every replay (27 goals), each replay ended by the
+skip button, came to their end in `pes_match` and were the same as in `pes_match_emulate`. The first version on `main` had been tried in the emulator
+build only and stopped at every goal's replay: `pes_match` lacked the functions behind the pads, the cameras and the replay's bar.

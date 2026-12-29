@@ -54,8 +54,8 @@ void MakeRow(PesState& s) {
 // --- The places where PES asks for one player
 
 constexpr uint32_t kBeckham = 815, kInzaghi = 972, kRobertoCarlos = 1624, kRomario = 1630, kRonaldinho = 1631, kCristiano = 4522, kFigo = 840,
-                   kNoName = 2344, kNeuer = 33185, kDiegoSouza = 34873, kMarcelo = 34908, kNeymar = 40352, kInsigne = 46235, kIniesta = 114584,
-                   kNedved = 990, kOutsideKicker = 3582, kRobben = 3997;
+                   kBaggio = 2344, kNeuer = 33185, kDiegoSouza = 34873, kMarcelo = 34908, kNeymar = 40352, kInsigne = 46235, kIniesta = 114584,
+                   kNedved = 990, kVanPersie = 3582, kRobben = 3997;
 
 // A call, the player PES made the rule behind it for, and the skill that now counts like him. In the order of the addresses.
 struct Place {
@@ -84,7 +84,7 @@ constexpr Place kPlaces[] = {
     P(0x140823A60, kCristiano, kStepMaster),     P(0x14082E625, kRonaldinho, kJogaBonito),     P(0x14084D939, kDiegoSouza, kSombreroTouch),
     P(0x1408505B5, kRonaldinho, kJogaBonito),    P(0x14085068E, kCristiano, kStepMaster),      P(0x140850899, kRonaldinho, kJogaBonito),
     P(0x1408508C4, kMarcelo, kSoleTrap),         P(0x1408509CF, kIniesta, kRouletteTouch),     P(0x140850BF7, kRonaldinho, kJogaBonito),
-    P(0x14085168A, kInsigne, kChapeauTouch),     P(0x14085EE49, kNoName, kRawStrike),          P(0x14095C5C5, kInzaghi, kLurker),
+    P(0x14085168A, kInsigne, kChapeauTouch),     P(0x14085EE49, kBaggio, kRawStrike),          P(0x14095C5C5, kInzaghi, kLurker),
     P(0x14096010E, kInzaghi, kLurker),           P(0x140983ABD, kInzaghi, kLurker),            P(0x140985835, kInzaghi, kLurker),
     P(0x140988A9C, kInzaghi, kLurker),           P(0x14098EDD0, kInzaghi, kLurker),            P(0x1409945C0, kRobertoCarlos, kStormingFullBack),
     P(0x140995195, kRobertoCarlos, kStormingFullBack), P(0x1409AE211, kInzaghi, kLurker),      P(0x1409CD4E6, kInzaghi, kLurker),
@@ -158,7 +158,7 @@ struct Namesake {
   uint32_t number;
 };
 constexpr Namesake kMotionsOf[] = {{Skill::kCurlMaster, kBeckham},   {Skill::kJogaBonito, kRonaldinho}, {Skill::kStepMaster, kCristiano},
-                                   {Skill::kFeintArtist, kNeymar},   {Skill::kNedvedDrive, kNedved},    {Skill::kOutsideTouch, kOutsideKicker},
+                                   {Skill::kFeintArtist, kNeymar},   {Skill::kNedvedDrive, kNedved},    {Skill::kOutsideTouch, kVanPersie},
                                    {Skill::kRobbenDrive, kRobben}};
 
 void OwnMotion(PesState& s) {
