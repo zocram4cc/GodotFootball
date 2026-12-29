@@ -501,23 +501,23 @@ files the change touches are compiled again (inferred, not timed).
 
 ### A second match in one run
 
-A match left in its middle and a second one started in the same run: that second match was not the match it would be if played
-first, so it could not be repeated. The cause, read from the program's frames, the loader's steps and the seeding calls:
+Every match of a run gets a seed of its own: the first the one asked for or the computer's clock, each further one the next number. `pes_match` prints it. So a
+rematch is another match, as in PES. A first match is unchanged: 701 v 702 (65,546 frames) and a cup final (74,292) equal main's to the end.
 
-| what carried over | whose it is | now |
-|---|---|---|
-| the clock the seeds are read from was the number of frames since the run began | ours | a later match reads it as the first one did |
-| the program's random generator went on from where the first match left it | ours (PES's generator, never reseeded by us) | each match starts from it as the first one found it |
-| two loading packages stay loaded (the exhibition match menu's is one), so the match begins 11 frames sooner | PES's own code; whether the real PES keeps them was not checked, since it loads its menus before a first match too (inferred) | kept |
+Started alone with `--seed` and that number, a later match should be the same match again. What it took, and what is missing:
 
-A first match is unchanged by this. With it, the second match agrees with the same match played alone in ball, players and score for
-the first 6,600 frames after its seeding, and wherever the second match is begun in the first one (frame 3,000, 4,000 or 6,000) it
-is the same second match.
+| what a match left behind | now |
+|---|---|
+| the clock the seeds are read from counts the frames since the run began | the seeding calls get the time at which the first match reached them |
+| the program's random generator went on from where the first match left it | made anew from the match's seed before the teams are put |
+| something not found | open |
 
-**Still not equal.** After those 6,600 frames the two go different ways. Camera, hands, sound cues and a few scene objects differ
-from early on. Something else is carried over, and it has not been found. Ruled out: the loading time, the seeds' clock, the
-program's generator, the frame number itself and how long the first match ran. So until it is found, a match file can repeat a
-later match only by playing the same matches before it.
+With both, a rematch and the same match alone seed at the same distances with the same values, 30 calls each, and roll the same forms. The kick-off is the
+same frame. Of two pairs, one had the ball and the men equal for all 453 frames looked at after the kick-off; in the other the men parted after 117 frames and the
+ball after 183. So a match file can repeat a later match only by playing the matches before it.
+
+An earlier version of this page said the seeds' clock was dealt with. It was not: that version changed the frame number around `0x141B34AD0`, which reads
+no clock but turns the ticks it is given into milliseconds.
 
 ### What it costs to build
 

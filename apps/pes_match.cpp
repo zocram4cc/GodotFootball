@@ -282,7 +282,8 @@ void PutFromEdit(const char* folder, uint32_t home, uint32_t away) {
   }
 }
 
-// Every match of a run is another one, as in PES, and each can be repeated alone with --seed and the number told here.
+// Every match of a run is another one, as in PES. Played alone with --seed and the number told here, a later one gets the same random numbers; that it is
+// not always the same match to its end is open (docs/ports/pes-port-SimSpeed.md).
 void NextSeed() {
   static bool first = true;
   if (!std::exchange(first, false)) {

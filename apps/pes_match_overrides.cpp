@@ -65,12 +65,12 @@ void pes_fn_141489930(PesState& s) {}
 // PES's clock, in ticks of 0.1 us (0x141B34AD0 makes milliseconds of them): the time of the match's frames, so that a run repeats. Its timers wait by
 // it, the crowd's cheer 250 ms after a goal among them.
 constexpr uint64_t kClockTicksPerS = 10'000'000, kClockFramesPerS = 60;
-void pes_fn_141B34A30(PesState& s) { s.gpr[RAX] = uint64_t(g_frame_number) * kClockTicksPerS / kClockFramesPerS; }
+uint64_t ClockTicks(int frame) { return uint64_t(frame) * kClockTicksPerS / kClockFramesPerS; }
+void pes_fn_141B34A30(PesState& s) { s.gpr[RAX] = ClockTicks(g_frame_number); }
 // The match's random numbers start from the clock's milliseconds in these calls, so in PES no two matches are the same: the match's own (0x140441FC0,
 // 0x1404357E0, 0x140504100, 0x14051E400), every player's (0x1406EB670; his kicks scatter by it) and the program's (0x1415870F0). Here the seed is added
-// to the time of the match's frames: the computer's clock, one value a run, or the one asked for. So a second match of a run is another one too.
-// A later match of a run is to be the match it would be if played first, so these calls read the clock as if it were: PES keeps packages loaded from
-// one match to the next, so a later match gets here sooner or later than the first did (11 frames sooner, measured).
+// to the time of the match's frames: the computer's clock or the one asked for, and one more for each further match of a run (NextSeed).
+// A later match of a run is to get the random numbers it would get if played first, so these calls get the time the first match got here at.
 constexpr uint64_t kSeedReturns[] = {0x14043581A, 0x1404422A7, 0x140504311, 0x14051E501, 0x1406EBAC9, 0x14158713C};
 void pes_generated_141B34AD0(PesState& s);
 void pes_fn_141B34AD0(PesState& s) {
@@ -80,9 +80,8 @@ void pes_fn_141B34AD0(PesState& s) {
     if (!first) first = g_frame_number;
     ahead = g_frame_number - first;
   }
-  g_frame_number -= ahead;
+  s.gpr[RCX] -= ClockTicks(g_frame_number) - ClockTicks(g_frame_number - ahead);  // the ticks to be made milliseconds
   pes_generated_141B34AD0(s);
-  g_frame_number += ahead;
   s.gpr[RAX] += g_seed;
 }
 // The layer's service stands for 0x141AEB7C0, which makes the animation's own system, and with it fox::ph::Daemon, the physics' one, where there is none
