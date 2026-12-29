@@ -438,7 +438,7 @@ Node3D* PesAudienceBuilder::build(const Ref<PesLibrary>& library, int stadium_id
   material->set_shader_parameter("team_colours", Row15(vfs, kits));
   materials_.clear();
   for (int b = 0; b < kBandCount; ++b) {
-    Ref<ShaderMaterial> of = material->duplicate();
+    Ref<ShaderMaterial> of = CopyMaterial(material);
     of->set_shader_parameter("level_from", kBands[b].from);
     of->set_shader_parameter("level_to", kBands[b].to);
     if (b >= kBodyBands) {

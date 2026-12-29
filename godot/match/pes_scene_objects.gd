@@ -24,9 +24,11 @@ var _built := {}  # what it built so far; the thread's until it is done
 func setup(library: PesLibrary) -> void:
 	_library = library
 	# A shader's first load in a thread waits for the main thread's queue, and the main thread may be waiting for that thread (_take_built): both for ever.
+	var builder := PesModelBuilder.new()
 	for file in ResourceLoader.list_directory(SHADERS):
 		if file.ends_with(".gdshader"):
 			_shaders.append(load(SHADERS.path_join(file)))
+			builder.know_shader(_shaders.back())  # for copies of materials, which would else wait a picture each in a thread
 
 ## PES opens a scene's cut files seconds before it plays them: their models are built meanwhile.
 func expect(cuts: PackedStringArray) -> void:
