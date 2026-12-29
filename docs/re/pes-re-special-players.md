@@ -28,9 +28,11 @@ kinds 1, 2, 8, 17, 18 and 23 only.
 | 2089 | Rafael van der Vaart | goal celebration | PES 2011, 2012, 2017, 2019, 2021 |
 | 2311 | Juan Román Riquelme | special moves 15 and 21 | PES 2011, 2012, 2017 |
 | 2344 | Roberto Baggio | a rule in the code | pesdb.net (PES 2016) |
+| 2380 | Frank Rijkaard | goal celebration | pes-files.com, faces of 408 legends |
 | 2453 | Diego Maradona | goal celebration | PES 2017, 2019, 2020, 2021 |
 | 2560 | John Terry | special move 2 | PES 2011, 2012, 2016, 2017, 2019 |
 | 2586 | Zlatan Ibrahimović | goal celebration | PES 2011, 2012, 2016, 2017, 2021 |
+| 2826 | Paul Gascoigne | goal celebration | pesmaster.com |
 | 3497 | Diego Forlán | goal celebration | PES 2011, 2012 |
 | 3582 | Robin van Persie | motions of his own, special move 23 | PES 2011, 2012, 2016, 2017, 2019, 2020 |
 | 3712 | Carlos Tévez | special move 10 | PES 2011, 2012, 2016, 2017, 2019, 2020, 2021 |
@@ -89,14 +91,20 @@ kinds 1, 2, 8, 17, 18 and 23 only.
 | 125740 | Krzysztof Piątek | goal celebration | PES 2020, 2021 |
 | 130523 | Ronaldinho | goal celebration, motions of his own | PES 2020, 2021 |
 | 133704 | Ronaldinho | goal celebration | pesdb.net (PES 2020) |
+| 134448 | David Beckham | a rule in the code | pes-files.ru, commentary names V8 |
 | 134563 | David Beckham | a rule in the code | pesdb.net |
 | 134567 | Xavi | goal celebration | pesdb.net |
+| 134583 | Pep Guardiola | goal celebration | pes-files.ru, commentary names V8 |
+| 134622 | Rafael van der Vaart | goal celebration | pes-files.ru, commentary names V8 |
+| 134632 | Frank Rijkaard | goal celebration | pes-files.ru, commentary names V8 |
+| 134666 | Jan Koller | goal celebration | pes-files.ru, commentary names V8 |
+| 134671 | Guti | goal celebration | pes-files.ru, commentary names V8 |
 | 136057 | Pep Guardiola | goal celebration | PES 2021 |
 | 136067 | Frank Rijkaard | goal celebration | PES 2021 |
 | 136074 | Xavi | goal celebration | PES 2021 |
 
-**Without a name:** the celebrations 2380, 2826, 134583, 134622, 134632, 134666, 134671 and 134684; the stars 114585 to 114588 (INF: Iniesta, as
-114584 is); 134448, who has Beckham's long kick (INF: Beckham). None of them is in the lists above.
+**Without a name:** the celebration 134684 and the stars 114585 to 114588 (INF: Iniesta, as 114584 is). None of them is in the lists
+above.
 
 PES 6 numbers its players differently: Ronaldinho is 1044 there and 1631 later, Valdés 3133 and 4072, Villa 4041 and 7444. Its lists do not help.
 
@@ -144,8 +152,7 @@ owner can map ids to players. ID 7511 has no compare anywhere.
 ## 5. What each does (21-10-26; the names of all stand at the top)
 |id|player|site behaviour (§1-§4)|
 |---|---|---|
-|815, 118718, 134563|D. Beckham (three cards; pesdb)|the beckham_2002 curled long kick (§1)|
-|123447, 134448|not in either 2021 database [INF: further Beckham cards, by their place in the same compare chain]|same; 134448 also in FUN_1406B3560|
+|815, 118718, 123447, 134448, 134563|D. Beckham (five cards)|the beckham_2002 curled long kick (§1); 134448 also in FUN_1406B3560|
 |33185|M. Neuer (pesdb)|six branches incl. two keeper-positioning sites reading the team point (§3): the sweeper keeper|
 |972|F. Inzaghi (pesdb)|six team-AI sites (A62D90), not decoded|
 |1624|R. Carlos (pesdb)|six sites, not decoded|
