@@ -75,11 +75,14 @@ func _place(kind: Array, at: Transform3D, used: Dictionary) -> Node3D:
 	model.visible = true
 	return model
 
-func _take_built() -> void:
-	# The thread may itself be waiting for the renderer to make a texture, which this thread does: serve it until the models stand.
-	while not WorkerThreadPool.is_task_completed(_task):
+# A thread may itself be waiting for the renderer to make a texture, which this thread does: serve it until the task is done.
+static func wait_for(task: int) -> void:
+	while not WorkerThreadPool.is_task_completed(task):
 		RenderingServer.force_sync()
-	WorkerThreadPool.wait_for_task_completion(_task)
+	WorkerThreadPool.wait_for_task_completion(task)
+
+func _take_built() -> void:
+	wait_for(_task)
 	_task = NO_TASK
 	for kind: Array in _built:
 		_stand(kind, _built[kind])

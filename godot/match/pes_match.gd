@@ -43,6 +43,8 @@ const NO_MATCH_IN_STATE := 3  # pes_match --teams
 const GLASS_LAYER := -1
 const CURTAIN_LAYER := 80  # above PES's HUD, below our own lists
 const COACH_LOG := "user://coach_orders.txt"
+const NO_TASK := -1
+const OWN_LIGHT := "OwnLight"  # the node of a stadium's precomputed light
 # A picture takes in at most this many of PES's frames: enough for real time down to 27 pictures a second. Behind that, or when PES has
 # not finished its next frame, the match runs late: the picture holds the last frame, and nothing is waited for or caught up. A film
 # (--write-movie) is not watched as it is made: there each picture waits for its frames, and the same match makes the same film.
@@ -97,6 +99,8 @@ var _uncovers := false  # the match stands, and the two are going: the page firs
 var _black_goes_s := 0.0
 var _loading := false  # PES loads the ordered match and sends no pictures; the scene does not wait for one
 var _old_gone := true  # the match before it has left PES's frames
+var _task := NO_TASK  # a thread builds something of what stands behind the loading page
+var _built: Variant  # what it built; the thread's until the task is done
 var _sound := preload("res://match/audio/pes_audio.gd").new()
 # PES's wipe (fade::Wipe, docs/ports/pes-port-MatchCamera.md 11). ponytail: a cup has a film of its own there; this is PES's default one.
 const WIPE_FILM := "movie/fade/WEPESwipe_hd.usm"
@@ -187,18 +191,18 @@ func _ready() -> void:
 	if not _start_match():
 		_tell("The match program did not start:\n%s" % _program())
 		return
-	_loading_page.open()
-	await _loading_page.stands  # PES loads meanwhile; what is built from here on stops the picture
-	_build_players()
 	add_child(_scene_objects)
-	_scene_objects.setup(library)
+	_scene_objects.setup(library)  # it loads every shader, which must be done before a thread builds
+	_loading_page.open()
+	await _loading_page.stands  # PES loads meanwhile
+	await _build_players()
 	_camera = $Camera3D
 	_set_fixed_camera()
-	_build_surroundings()
+	await _build_surroundings()
 	ball = Node3D.new()
 	add_child(ball)
 	_build_ball()
-	_add_pages()
+	await _add_pages()
 	var overlay := preload("res://match/hud/pes_debug_overlay.gd").new()
 	add_child(overlay)
 	overlay.setup(pes_match, args.has("debug"), _key("key-debug", KEY_F3))
@@ -223,20 +227,38 @@ func _name_of_team(side: int) -> String:
 
 # PES's pages over a match that stands still.
 func _add_pages() -> void:
+	await _behind_page(_set_up_pages)
 	add_child(_report)
-	if _report.setup(library, pes_match, _team, _name_of_team) != OK:
-		push_error("PES's pages over a match did not load")
 	_report.sounded.connect(_sound.menu_sound)
 	_sound.highlights.song.connect(_report.show_song)
 	_report.chosen.connect(_leave_report)
 	_settings.left.connect(_report.come_back)
 	_plan.left.connect(_report.come_back)
 	add_child(_records)
-	if _records.setup(library, pes_match, _team, _name_of_team) != OK:
-		push_error("PES's individual records did not load")
 	_records.sounded.connect(_sound.menu_sound)
 	_records.left.connect(_report.come_back)
 	_settings.apply_all()
+
+func _set_up_pages() -> void:
+	if _report.setup(library, pes_match, _team, _name_of_team) != OK:
+		push_error("PES's pages over a match did not load")
+	if _records.setup(library, pes_match, _team, _name_of_team) != OK:
+		push_error("PES's individual records did not load")
+
+# Does `work` and gives what it gives. While the loading page is up a thread does it, so that the page's ball goes on turning, and the match takes
+# no step until it has. One thing at a time: a group of threads that built the men hung the quit that came while they ran (branch Smoothness-wip).
+# Without the page, and in a film, whose pictures are counted, it is done at once.
+func _behind_page(work: Callable) -> Variant:
+	if _filming or not _curtain.visible or _uncovers:
+		return work.call()
+	_task = WorkerThreadPool.add_task(func() -> void: _built = work.call(), false, "PES loading")
+	while not WorkerThreadPool.is_task_completed(_task):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = NO_TASK
+	var built: Variant = _built
+	_built = null
+	return built
 
 func _add_curtain() -> void:
 	_black.color = Color.BLACK
@@ -422,7 +444,7 @@ func _leave_menu() -> void:
 
 # A controller's button for a cutscene's end, and the one for the pause.
 func _unhandled_input(event: InputEvent) -> void:
-	if event is not InputEventJoypadButton or not event.pressed or pes_match == null or _in_menu or _loading or _report.is_up():
+	if event is not InputEventJoypadButton or not event.pressed or pes_match == null or _in_menu or _loading or _still_building() or _report.is_up():
 		return
 	if event.button_index == JOY_BUTTON_A:
 		pes_match.order("skip")
@@ -435,12 +457,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if key.physical_keycode == _key("key-skip", KEY_SPACE):
 		pes_match.order("skip")
-	elif _in_menu or _loading or _report.is_up():
+	elif _in_menu or _loading or _still_building() or _report.is_up():
 		return
 	elif key.physical_keycode == _key("key-pause", KEY_ESCAPE) and _team(0) != 0:
 		_open_pause()
 	elif key.physical_keycode == _key("key-menu", KEY_F2) and _menu and pes_match.play_camera():
 		_open_menu()
+
+# Whether pages and parts of the match scene are still missing: nothing may open over it.
+func _still_building() -> bool:
+	return _task != NO_TASK or not is_processing()
 
 # system.conf: --system FILE, else beside the teams of --edit FOLDER, else in the user's own folder. What no option gives is taken
 # from it (option, then file, then PES's own).
@@ -534,17 +560,18 @@ func _build_surroundings() -> void:
 	_stadium_for = _surroundings()
 	args["home-team"] = _team(0)
 	args["away-team"] = _team(1)
-	_loading = false
 	for part in _stadium_parts:
 		remove_child(part)
 		part.queue_free()
 	_stadium_parts.clear()
 	_nets.clear()
+	_crowd = null
+	_staff = null
 	var before := get_child_count()
-	_build_stadium()
+	await _build_stadium()
 	preload("res://match/pes_grass.gd").new().start(self)
-	_add_audience()
-	_add_staff()
+	await _add_audience()
+	await _add_staff()
 	for node in get_children().slice(before):
 		if node is Node3D:
 			_stadium_parts.append(node)
@@ -554,8 +581,10 @@ func _build_surroundings() -> void:
 						_nets.append(member.find_children("*", "MeshInstance3D", true, false)[0].mesh)
 						break
 	_find_stands()
+	await _behind_page($PesLighting.prepare.bind(library, _stadium_id(), pes_match.weather()))
 	_setup_lighting()
 	_add_weather()
+	_loading = false
 
 func _add_weather() -> void:
 	if _air:
@@ -598,6 +627,8 @@ func _process(delta: float) -> void:
 	if pes_match == null or _in_menu:
 		return
 	_accumulator += delta
+	if _task != NO_TASK:
+		return
 	for taken in MAX_STEPS_PER_PICTURE:
 		if args.has("still") and pes_match.frame_number() >= int(args["still"]):
 			break
@@ -623,6 +654,8 @@ func _process(delta: float) -> void:
 	_accumulator = minf(_accumulator, TICK_S)  # what is left over is not caught up: the match runs late by it
 	if not _hud_added and pes_match.frame_number() > 0:  # the first frame names the scoreboard's licence
 		_add_hud()
+		if _task != NO_TASK:
+			return
 	if _curtain.visible and not _uncovers and not _stadium_for.is_empty() and _men_stand():
 		_uncovers = true
 		_loading_page.close()
@@ -644,6 +677,8 @@ func _process(delta: float) -> void:
 		else:
 			_report.close()
 	_build_surroundings()
+	if _task != NO_TASK:
+		return
 	_build_ball()
 	_show_frame(_accumulator / TICK_S)
 	_update_audience(delta)
@@ -657,15 +692,20 @@ func _stadium_id() -> int:
 var _staff: PesStaff
 
 func _add_staff() -> void:
-	_staff = PesStaff.new()
-	if not _staff.build(library, _stadium_id()):
-		_staff.free()
-		_staff = null
+	_staff = await _behind_page(_build_staff.bind(_stadium_id(), pes_match.banner_teams(), pes_match.banner_colours(), pes_match.banner_slogans()))
+	if _staff == null:
 		return
 	print("staff: %d placed" % _staff.get_meta("placed"))
-	_staff.add_banners(library, _stadium_id(), pes_match.banner_teams(), pes_match.banner_colours(), pes_match.banner_slogans())
 	print("banners: %d walls" % _staff.get_meta("banners", 0))
 	add_child(_staff)
+
+func _build_staff(stadium_id: int, teams: PackedInt32Array, colours: PackedColorArray, slogans: PackedInt32Array) -> PesStaff:
+	var staff := PesStaff.new()
+	if not staff.build(library, stadium_id):
+		staff.free()
+		return null
+	staff.add_banners(library, stadium_id, teams, colours, slogans)
+	return staff
 
 # PES's crowd on the stadium's seats; its colours are the two kits', and PES's goal gets both sides reacting.
 var _crowd: PesAudienceBuilder
@@ -676,12 +716,12 @@ func _crowd_kits() -> PackedInt32Array:
 	return PackedInt32Array([_team(0), pes_match.man_kit(0), _team(1), pes_match.man_kit(SIDE)])
 
 func _add_audience() -> void:
-	_crowd = PesAudienceBuilder.new()
-	var crowd: Node3D = _crowd.build(library, _stadium_id(), pes_match.season(), pes_match.weather(), _crowd_kits())
+	var builder := PesAudienceBuilder.new()
+	var crowd: Node3D = await _behind_page(builder.build.bind(library, _stadium_id(), pes_match.season(), pes_match.weather(), _crowd_kits()))
 	if crowd == null:
 		push_warning("no PES crowd for stadium %d" % _stadium_id())
-		_crowd = null
 		return
+	_crowd = builder
 	print("crowd: %d people" % crowd.get_meta("people"))
 	add_child(crowd)
 
@@ -700,12 +740,17 @@ func _audience_cues(cues: PackedStringArray) -> void:
 
 func _add_hud() -> void:
 	_hud_added = true
-	_hud = PesMatchHud.new()
-	add_child(_hud)
-	if _hud.setup(library, pes_match, Vector2(PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M)) != OK:
+	_hud = await _behind_page(_build_hud)
+	if _hud:
+		add_child(_hud)
+
+func _build_hud() -> PesMatchHud:
+	var hud := PesMatchHud.new()
+	if hud.setup(library, pes_match, Vector2(PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M)) != OK:
 		push_error("PES's HUD did not load")
-		_hud.queue_free()
-		_hud = null
+		hud.free()
+		return null
+	return hud
 
 func _show_frame(alpha: float) -> void:
 	if _on_pes_camera() and pes_match.kept_picture() > 0.0 and _kept_amount == 0.0:
@@ -870,7 +915,7 @@ func _build_players() -> void:
 		players.append(place)
 		_skeletons.append(null)
 		_dressed.append([])
-	_dress_men()
+	await _dress_men()
 
 # Who stands in a place and in what: another match may bring the same man in another kit.
 func _dress(i: int) -> Array:
@@ -886,19 +931,20 @@ func _men_stand() -> bool:
 	return true
 
 # Another man took a place (a substitution), or a new match began.
-# While the loading page stands one of them a picture, so that it goes on; else
-# ponytail: built in the picture that needs him, 0.15-0.5 s; threads built them without stopping the picture, but hung the quit that
-# came while they ran (branch Smoothness-wip).
+# While the loading page is up one of them at a time, behind it.
+# ponytail: else built in the picture that needs him, 0.15-0.5 s: a substitution in a match stops the picture that long.
 func _dress_men() -> void:
 	for i in pes_match.man_count():
 		if pes_match.man_id(i) != 0 and _dress(i) != _dressed[i]:  # 0: PES has nobody there now, as while it sets a new match's men up
-			_replace_player(i)
-			if _curtain.visible and not _uncovers:
+			var one_only := _curtain.visible and not _uncovers
+			await _replace_player(i)
+			if one_only:
 				return
 
 func _replace_player(i: int) -> void:
 	var id := pes_match.man_id(i)
-	var body: Node3D = _build_official(i) if i >= PLAYERS else _build_player(i)
+	var dress := _dress(i)
+	var body: Node3D = await _behind_page((_build_official if i >= PLAYERS else _build_player).bind(i))
 	if body == null:
 		push_error("man %d failed to build" % id)
 		body = Node3D.new()
@@ -907,7 +953,7 @@ func _replace_player(i: int) -> void:
 	players[i] = body
 	_skeletons[i] = body.get_node_or_null("Skeleton")
 	pes_match.rest_hands(_skeletons[i], i > REFEREE)
-	_dressed[i] = _dress(i)
+	_dressed[i] = dress
 
 func _build_official(i: int) -> Node3D:
 	return PesCharacterBuilder.new().build_official(library, pes_match.man_id(i), pes_match.official_kit(), i != REFEREE)
@@ -934,6 +980,13 @@ func _build_player(i: int) -> Node3D:
 	return body
 
 func _exit_tree() -> void:
+	if _task != NO_TASK:  # left or quit while it still builds
+		preload("res://match/pes_scene_objects.gd").wait_for(_task)
+		if _built is Node:
+			_built.free()
+	for page: Node in [_report, _records]:  # set up by a thread, or not at all, and not yet in the tree
+		if not page.is_inside_tree():
+			page.free()
 	_free_kept()
 
 func _set_fixed_camera() -> void:
@@ -996,7 +1049,7 @@ func _show_scene_balls(alpha: float) -> void:
 func _build_stadium() -> void:
 	var stadium_id := _stadium_id()
 	var builder := PesModelBuilder.new()
-	var stadium: Node3D = builder.build_stadium(library, stadium_id, pes_match.weather(), pes_match.night() != 0, int(args["home-team"]))
+	var stadium: Node3D = await _behind_page(_load_stadium.bind(builder, stadium_id, pes_match.weather(), pes_match.night() != 0, pes_match.season()))
 	if stadium == null:
 		push_error("stadium %d missing from this install; fallback plane drawn" % stadium_id)
 		var plane := PlaneMesh.new()
@@ -1011,12 +1064,22 @@ func _build_stadium() -> void:
 	add_child(stadium)
 	var has_screens := stadium.get_children().any(func(placed: Node) -> bool: return "/tv_st" in String(placed.get_meta("pes_member", "")))
 	_exposure.shows_on_screens = has_screens
-	builder.light_stadium(stadium, PackedByteArray())
+	var light := stadium.get_node_or_null(OWN_LIGHT)
+	if light:
+		light.work_out([_program(), args["pes-state"], _image(), args["pes21-root"]])
+
+# The stadium with its light, not yet in the tree.
+func _load_stadium(builder: PesModelBuilder, stadium_id: int, weather: int, night: bool, season: int) -> Node3D:
+	var stadium: Node3D = builder.build_stadium(library, stadium_id, weather, night, int(args["home-team"]))
+	if stadium == null:
+		return null
+	builder.light_stadium(stadium, PackedByteArray())  # the open sky, until the stadium's own light is there
 	if builder.has_own_light(stadium):
 		var light: Node = preload("res://match/pes_stadium_light.gd").new()
+		light.name = OWN_LIGHT
 		stadium.add_child(light)
-		light.start(stadium, stadium_id, pes_match.night() != 0, pes_match.season(), pes_match.weather(),
-				[_program(), args["pes-state"], _image(), args["pes21-root"]])
+		light.read(stadium, stadium_id, night, season, weather)
+	return stadium
 
 # One PES face per GF slot, in folder order: real/<team><NN>.
 # ponytail: squad order and shirt numbers are not read yet (PES team/squad db).
