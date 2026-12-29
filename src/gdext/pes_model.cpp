@@ -588,6 +588,7 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
   // two of its members are placed, and every material in it loads its textures
   // through StaticBuild's cache.
   std::unordered_map<std::string, Node3D*> meshed;  // pack member path -> its meshes
+  std::vector<Node3D*> packs;  // what those are children of: in no tree, so freed here
   const auto precomputed = pes::LoadStadiumLight(library->vfs(), stadium_id);
   LightPlaces light;
   if (precomputed) {
@@ -620,6 +621,7 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
           // so every placement of one member re-uses the same subtree.
           StaticBuild build(library->vfs());
           group = MeshMembers(build, *fpk, *pack, m.fpk.substr(m.fpk.find_last_of('/') + 1), {}, light);
+          if (group != nullptr) packs.push_back(group);
           if (group != nullptr)
             for (int i = 0; i < group->get_child_count(); ++i) {
               Node3D* c = Object::cast_to<Node3D>(group->get_child(i));
@@ -645,6 +647,7 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
     if (m.className == "BillModel") PlayFilm(library, m, weather, night, placed);
     root->add_child(placed);
   }
+  for (Node3D* pack : packs) memdelete(pack);  // every placement has its own copy
   return root;
 }
 

@@ -231,7 +231,8 @@ PesPicture LoadPesPicture(const pes::PesVfs& vfs, const std::string& path, std::
     const PackedByteArray pixels = Pixels(image)->get_data();
     held.minAlpha = 255, held.maxAlpha = 0;
     const uint8_t* const p = pixels.ptr();
-    for (int64_t i = kAlpha; i < pixels.size(); i += kChannels) held.minAlpha = std::min<int>(held.minAlpha, p[i]), held.maxAlpha = std::max<int>(held.maxAlpha, p[i]);
+    const int64_t bytes = pixels.size();  // a call into Godot: not once a pixel
+    for (int64_t i = kAlpha; i < bytes; i += kChannels) held.minAlpha = std::min<int>(held.minAlpha, p[i]), held.maxAlpha = std::max<int>(held.maxAlpha, p[i]);
   }
   held.texture = ObjectID(picture.gpu->get_instance_id());
   picture.minAlpha = held.minAlpha, picture.maxAlpha = held.maxAlpha;
