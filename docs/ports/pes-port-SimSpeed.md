@@ -414,7 +414,7 @@ Across the rows: **writing the heaviest functions by hand** (`PES_REPLACE`). By 
 instruction counts. Before section 10 the 30 heaviest functions held 0.72 ms of the 1.8 ms that PES's functions took longer in our
 form. Each function costs its own work and a check against PES's own result, so this can stop after any one of them.
 
-## 12. A layer trained on a match (tried, not part of the build yet)
+## 12. A layer trained on a match (tried, not used by a build unless asked)
 
 Clang can build the layer with counters in it, have a match fill them, and then build it again, knowing from the counts what runs
 often (profile-guided optimisation). This layer was trained on one match, 705 v 712 with seed 11, and checked on two others.
@@ -426,32 +426,60 @@ often (profile-guided optimisation). This layer was trained on one match, 705 v 
 
 "Equal" is to the untrained layer, on every byte of every frame but its measured time and the program's commit.
 
-ThinLTO lets the compiler inline small functions across the library's files. Both its matches ended in a segmentation fault (at
-address 0xa0) while the match was being taken down, after the last frame. The cause has not been looked for, so this form is not
-usable.
+Timed on a quiet PC, on the same 3,000 frames as section 0 (median, ms a frame): PES 1.271, the untrained layer 2.910, trained
+2.554, trained with ThinLTO 2.245.
 
-Neither has been timed on a quiet PC yet.
+ThinLTO lets the compiler inline small functions across the library's files. Both its matches ended in a segmentation fault while
+the match was being taken down, after the last frame: 0x142310248 reads through the global 0x143AAC518, which is null. It is reached
+from the release of a sound cue sheet (0x1422EE878). Why the other layers get through that release is **not known yet**, so this
+form is not usable.
 
-### What a user would need
+### How it is used
 
-A file in the repository, and still only one build. Whoever maintains the project trains once and commits the profile, which is
-22 MB as text and 1.2 MB compressed. For each of the 20,895 functions that ran in the training match it holds:
+The profile is in the repository, `tools/dev/translate/layer_profile.txt.xz` (1.2 MB), and is used when asked for:
 
-- the function's name, which is its address in PES;
-- a checksum of the shape of its code;
-- how often each path ran;
-- which functions its calls through a table went to.
+```
+tools/build_pes_layer.sh --exe PES_EXE --out DIR --profile tools/dev/translate/layer_profile.txt.xz
+```
 
-It holds no code, data or text of PES, and no paths of the PC it was made on.
+For each of the 20,895 functions that ran in the training match it holds its name (which is its address in PES), a checksum of the
+shape of its code, how often each path ran, and which functions its calls through a table went to. It holds no code, data or text of
+PES, and no paths of the PC it was made on.
 
-The build on the user's PC would turn the file into clang's own format with `llvm-profdata`, a tool of LLVM, and compile with it, which takes
-about as long as a build does now. A function that is new, or whose translation has changed since the training, is built as it is
-without a profile, so an old profile still builds and only gains less (inferred). A new training took about half an hour here.
+A clang that cannot read the profile builds without it and says so in one line. A function that is new, or whose translation has
+changed since the training, is built as it is without a profile (inferred).
 
-Not known:
+The maintainer makes it again with one command, which takes about half an hour:
 
+```
+python3 tools/dev/translate/train_layer.py --exe PES_EXE --pes PES_FOLDER --state STATE_DIR --work DIR
+```
+
+`train_layer.py` has not been run as a whole yet. The committed file was made by the same steps in a script of the lane, from the code
+before the merge of 29-12-26's half-time change.
+
+### Hooks and inlining
+
+`pes_match` takes over 311 functions: 291 it defines itself and 20 it wraps (`--wrap`). The library marks the first kind weak and the
+second never inlined, and writes the list into `hooks.txt` beside itself. Before `pes_match` is linked, `check_hooks.py` fails the
+build if a hook is not on that list. No match has yet shown that the hooks act in a ThinLTO build.
+
+### What it costs to build
+
+Measured once each on the same PC:
+
+| | the layer today | trained | trained, with ThinLTO |
+|---|---|---|---|
+| the library | 163 MB | 175 MB | 508 MB |
+| `pes_match` | 167 MB | 177 MB | 165 MB |
+| linking `pes_match`, also after a change in `apps/` | 0.9 s | 0.9 s | 194 s |
+
+The linker's memory with ThinLTO has not been measured, nor has a ThinLTO cache, which should shorten a relink after a small change
+(inferred). A library built without `-flto=thin` links as fast as today.
+
+### Other compilers
+
+- **GCC:** the library is compiled with clang in any case, so the profile works for a program built with GCC. With ThinLTO the
+  program has to be linked with lld (`-fuse-ld=lld`), which worked with GCC 16.
+- **Older clang:** not tried, none is on this PC.
 - **Windows:** one of the library's files compiled for Windows accepted the profile without a warning. Nothing was linked or run.
-- **Other versions of clang than 23:** not tried.
-
-Not done: `build_layer.py` does not use a profile yet, the file is not in the repository, and the training script (`pgo.sh`) is in
-the lane's scratch folder.

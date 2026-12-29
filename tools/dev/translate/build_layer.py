@@ -19,6 +19,7 @@ import functools
 import glob
 import hashlib
 import json
+import lzma
 import os
 import re
 import shutil
@@ -119,6 +120,37 @@ def replaceable(text, replaced):
     """text with the functions of replaced weak symbols: the program's own definition is then everybody's. Weak from the compiler on, not by
     objcopy afterwards: clang++ would have inlined it into its callers in the unit, or dropped a call it saw does nothing."""
     return re.sub(r"^void (?=pes_fn_(%s)\(PesState& s\) \{)" % "|".join(sorted(replaced)), "[[gnu::weak]] void ", text, flags=re.M) if replaced else text
+
+
+def kept_apart(text, wrapped):
+    """text with the wrapped functions never inlined: a call inlined into another function cannot be redirected by --wrap."""
+    return re.sub(r"^void (?=pes_fn_(%s)\(PesState& s\) \{)" % "|".join(sorted(wrapped)), "[[gnu::noinline]] void ", text, flags=re.M) if wrapped else text
+
+
+def hooks():
+    """The addresses (hex) of the functions pes_match takes over: its own definitions and the wrapped ones. A layer built without knowing
+    of one may have inlined it, and then the hook does nothing."""
+    return replaced_functions() | wrapped_functions()
+
+
+def profile_flags(profile, out):
+    """The flags that build the layer as trained by `profile` (train_layer.py's file), or none, with one line that says why."""
+    with lzma.open(profile) as f:
+        text = f.read()
+    indexed = os.path.join(out, "profile-%s.profdata" % digest(text.decode()))
+    flag = "-fprofile-use=" + indexed
+    try:
+        if not os.path.exists(indexed):
+            tool = subprocess.run([COMPILE[0], "-print-prog-name=llvm-profdata"], capture_output=True, text=True, check=True).stdout.strip()
+            subprocess.run([tool, "merge", "-o", indexed + ".new", "-"], input=text, capture_output=True, check=True)
+            os.replace(indexed + ".new", indexed)
+        subprocess.run([COMPILE[0], flag, "-Werror", "-x", "c++", "-c", os.devnull, "-o", os.devnull], capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError) as why:
+        said = getattr(why, "stderr", None) or str(why)
+        said = said.decode(errors="replace") if isinstance(said, bytes) else said
+        print("building without the profile %s: %s" % (os.path.basename(profile), said.strip().splitlines()[0]), flush=True)
+        return []
+    return [flag]
 
 
 def load_translator(exe, held):
@@ -260,7 +292,7 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False):
         for run, (name, result, _) in zip(runs, results):
             names.add(name)
             failed += [why for _, why in result if why]
-            unit(replaceable("".join(text for text, _ in result if text), replaced))
+            unit(kept_apart(replaceable("".join(text for text, _ in result if text), replaced), wrapped))
             originals += [text.replace("\nvoid pes_fn_%s(PesState& s) {" % va, "\nvoid pes_generated_%s(PesState& s) {" % va)
                           for va, (text, _) in zip(run, result) if va in replaced and text]
     if failed:
@@ -281,6 +313,7 @@ def main():
     ap.add_argument("--windows", action="store_true", help="for a pes_match.exe, compiled here with MinGW-w64's headers")
     ap.add_argument("--cxxflags", default="", help="more flags for the compiler, after the build's own (a later -O wins)")
     ap.add_argument("--by-lookup", action="store_true", help="every access through PesMem, for the check builds (slower)")
+    ap.add_argument("--profile", help="a training match's counts (train_layer.py): a faster layer; left out if this clang cannot read it")
     args = ap.parse_args()
     target_flags, archiver = (FOR_WINDOWS, "x86_64-w64-mingw32-ar") if args.windows else ([], "ar")
     more = (BY_LOOKUP_FLAGS if args.by_lookup else PLAIN_FLAGS) + args.cxxflags.split()
@@ -292,6 +325,9 @@ def main():
     for d in ("units", "obj", "runs"):
         os.makedirs(os.path.join(out, d), exist_ok=True)
 
+    if args.profile and not args.by_lookup:
+        more += profile_flags(args.profile, out)
+    put(os.path.join(out, "hooks.txt"), "".join(va + "\n" for va in sorted(hooks())))
     units = translated_units(exe, made_for, addresses, out, args.jobs, not args.by_lookup)
     with open(os.path.join(RUNTIME, "pes_native.cpp")) as f:
         native = f.read()
