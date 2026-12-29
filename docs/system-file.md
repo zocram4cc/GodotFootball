@@ -51,4 +51,4 @@ under `paths`, as `pes17` (`pes16`, `pes15`, `pes14`). `--home-looks` and `--awa
 The two teams, their kits, the seed, and which controller stands on which side belong to one match and are asked each time. A pad's
 buttons are PES's own.
 
-PES 2021's own settings (`SYSTEM00000000`, beside its `EDIT00000000`) are not read yet.
+PES 2021's own settings (`SYSTEM00000000`, beside its `EDIT00000000`) are not read yet ([why](re/pes-re-system-save.md)).
