@@ -4,7 +4,8 @@ register, every flag and every byte of memory, the stack's included.
 
 The functions are assembled into a synthetic PE image, and they break the Windows x64 rule as PES's do: the caller keeps r10 and xmm4
 over a call, its callee reads and changes r10 and leaves a carry the caller reads, and the call through memory and the tail jump go on
-in what the callee left. Each form is translated, compiled with clang++ and run from the same state.
+in what the callee left. A second callee shifts by a count of 0, which writes no flag, and then reads the carry: it is the one its caller
+set before the call. Each form is translated, compiled with clang++ and run from the same state.
 Usage: GF_DIFF_PYTHON=<venv python> python3 test_local_registers.py
 """
 import os
@@ -24,8 +25,8 @@ import regsets  # noqa: E402
 import xlate  # noqa: E402
 
 BASE = pdata.IMAGE_BASE
-FN, CALLEE, TAIL, VIRTUAL, RESTORES, READS = (BASE + 0x1000 + 0x100 * i for i in range(6))
-FUNCTIONS = (FN, CALLEE, TAIL, VIRTUAL, RESTORES, READS)
+FN, CALLEE, TAIL, VIRTUAL, RESTORES, READS, SHIFTS = (BASE + 0x1000 + 0x100 * i for i in range(7))
+FUNCTIONS = (FN, CALLEE, TAIL, VIRTUAL, RESTORES, READS, SHIFTS)
 UNWIND = 0x600
 
 # rcx: a buffer of 0x60 bytes (four numbers, two vectors, the results, at +0x50 the address of VIRTUAL); edx: how many numbers.
@@ -58,6 +59,9 @@ next:
   call start + 0x100
   mov dword ptr [rsi + 0x58], r11d
   mov dword ptr [rsi + 0x30], r9d
+  stc
+  call start + 0x600
+  setc byte ptr [rsi + 0x49]
   mov rcx, rsi
   call qword ptr [rsi + 0x50]
   add rsp, 0x28
@@ -99,6 +103,11 @@ over:
   mov eax, esi
   ret
   .org start + 0x600, 0xcc
+  mov ecx, 0
+  shl edx, cl
+  setc byte ptr [rsi + 0x4a]
+  ret
+  .org start + 0x700, 0xcc
 """
 
 # Both memory forms of the program's two worlds see one address space: every address is itself, as in pes_match.

@@ -351,24 +351,31 @@ chained chunk (0x14016D490). The next round of the start then ran into a piece o
 6. Speed, not started: the store-forwarding stall (write a vector register in one 16-byte store), -O3 and the instruction levels
    without `-march=native` (`go2.sh`), PGO and LTO, matches at once on 8 cores.
 
-## 10. Narrower write-backs around direct calls (unfinished, off: `build_layer.py --call-sets`)
+## 10. Narrower write-backs around direct calls (off until timed: `build_layer.py --call-sets`)
 
 A direct call stores only the registers its callee may read before writing, or writes on some paths only, and loads again only what
-it may write (`tools/dev/translate/regsets.py`, read from the generated C++). Calls through a table, wrapped, replaced and packed
-functions move everything. Counted over the 30 heaviest functions (each place once, not per execution): 47% fewer moves. Estimated,
-not measured: 0.3 to 0.6 ms of the capture's 4.0 ms mean.
+it may write. `tools/dev/translate/regsets.py` works these sets out from the generated C++. Calls through a table, wrapped, replaced
+and packed functions move everything. Counted over the 30 heaviest functions (each place once, not per execution): 47% fewer moves.
+Estimated, not measured: 0.3 to 0.6 ms of the capture's 4.0 ms mean.
 
-Proven so far: `translate_local_registers_test` (a made-up program). With `-DPES_REGS_POISON` (every skipped register filled with
-rubbish during the call, and checked after it) one match ran 31,136 of the reference's 65,999 frames, all equal, with no trap and no
-refused access; it was stopped for time. A second run of the layer build with the sets but without the filling did not finish:
-**0 frames** compared, and the C++ suite was not run. The pass that works out the sets is one Python process and took more than
-5 minutes of processor time without ending, on 75,888 functions.
+**Equal to main's form** (main at 70f076637 built from a clean checkout; every byte of every frame but its measured time and the program's commit):
 
-**Not done:** the rest of the match, a second match, a build without the filling, the suite, any timing.
+| whole match | frames | with the sets | with the sets and the filling |
+|---|---|---|---|
+| teams 701 v 702, seed 3 | 65,546 | all equal | all equal |
+| a cup final with its entrance and ending ceremony, 711 v 701, seed 5 | 74,292 | all equal | not run |
 
-Next step: make `regsets.summaries` fast enough (or find whether it ends at all: it did in the filled build), then
-`sets.sh poison --cxxflags=-DPES_REGS_POISON` to the end of the match, then `sets.sh callsets` (the lane's scratch folder; it
-passes `--call-sets`), then a timing on the capture.
+No run had a refused memory access. "The filling" is `-DPES_REGS_POISON`: every register a call skips is filled with rubbish during
+the call and checked after it, so a set that is wrong but harmless in this match stops it too; none did. The C++ suite, built on
+the layer with the sets: 438 of 438 pass, 89 of them skipped for lack of game data.
+
+`translate_local_registers_test` checks the rules for the sets on a made-up program; breaking any of four rules on purpose makes it fail.
+
+Working out the sets adds about 10 s to a layer build. The first version took 342 s, because one cycle of 807 functions that call
+each other holds 327,000 instructions and it solved whole functions again for every change. It now solves one instruction at a
+time, and gives the same sets for all 75,888 functions.
+
+**Not done:** the timing. Until it shows a gain, the sets stay off.
 
 After that, not started: inlining the small callees into their callers. A call of a small `math` function costs our code 20 cycles
 more than PES's (72 against 54 for 0x140A92C80) plus about 11 for a level of calls; inlining could bring some 0.1 to 0.3 ms

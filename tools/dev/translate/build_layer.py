@@ -281,7 +281,7 @@ def main():
     ap.add_argument("--cxxflags", default="", help="more flags for the compiler, after the build's own (a later -O wins)")
     ap.add_argument("--by-lookup", action="store_true", help="every access through PesMem, for the check builds (slower)")
     ap.add_argument("--call-sets", action="store_true",
-                    help="unfinished (regsets.py): a direct call moves only what its callee needs; not for --by-lookup")
+                    help="not yet timed (regsets.py): a direct call moves only what its callee needs; not for --by-lookup")
     args = ap.parse_args()
     target_flags, archiver = (FOR_WINDOWS, "x86_64-w64-mingw32-ar") if args.windows else ([], "ar")
     more = (BY_LOOKUP_FLAGS if args.by_lookup else PLAIN_FLAGS) + args.cxxflags.split()

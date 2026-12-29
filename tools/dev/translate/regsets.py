@@ -148,62 +148,120 @@ def facts(lines, texts, jmpreg, label_of):
     return rows
 
 
-def _solve(rows, entry, summary):
-    """(read before written, written on every path, written on some) of one function, its callees as `summary` has them."""
-    n = len(rows)
-    live, every, may = [0] * n, [ALL] * n, 0
-    calls = [summary(row[2]) if row[2] is not None else (0, 0, 0) for row in rows]
-    for row, call in zip(rows, calls):
-        may |= row[6] | call[2]
-    changed = True
-    while changed:
-        changed = False
-        for i in range(n - 1, -1, -1):
-            successors, leaves, callee, conditional, reads, must, _ = rows[i]
-            read_by_call, written_by_call, _ = calls[i]
-            after_live, after_every = 0, ALL
-            for j in successors:
-                after_live |= live[j]
-                after_every &= every[j]
-            if conditional:  # a taken branch leaves through the call, the other path goes on without it
-                if leaves:
-                    after_every &= written_by_call if callee is not None else 0
-                written_by_call = 0
-            elif leaves:
-                after_every = 0 if not successors and callee is None else after_every if successors else 0
-            new_live = reads | (read_by_call & ~must) | (after_live & ~(must | written_by_call))
-            new_every = must | written_by_call | after_every
-            if new_live != live[i] or new_every != every[i]:
-                live[i], every[i], changed = new_live, new_every, True
-    return live[entry], every[entry] if n else 0, may
+def _components(functions):
+    """The strongly connected components of the call graph (Tarjan, without recursion), callees before their callers."""
+    calls = {va: [row[2] for row in rows or () if row[2] in functions] for va, (rows, _) in functions.items()}
+    order, low, stack, on = {}, {}, [], set()
+    for root in functions:
+        if root in order:
+            continue
+        work = [(root, iter(calls[root]))]
+        order[root] = low[root] = len(order)
+        stack.append(root)
+        on.add(root)
+        while work:
+            va, rest = work[-1]
+            for callee in rest:
+                if callee not in order:
+                    order[callee] = low[callee] = len(order)
+                    stack.append(callee)
+                    on.add(callee)
+                    work.append((callee, iter(calls[callee])))
+                    break
+                if callee in on:
+                    low[va] = min(low[va], order[callee])
+            else:
+                work.pop()
+                if work:
+                    low[work[-1][0]] = min(low[work[-1][0]], low[va])
+                if low[va] == order[va]:
+                    component = []
+                    while not component or component[-1] != va:
+                        component.append(stack.pop())
+                        on.discard(component[-1])
+                    yield component
+
+
+def _settle(values, step, dependents):
+    """values[i] = step(i) until nothing changes; dependents[i] are the rows to look at again when values[i] does."""
+    todo = list(range(len(values)))  # popped from the end: a function's rows mostly go on to later ones
+    queued = bytearray([1]) * len(values)
+    while todo:
+        i = todo.pop()
+        queued[i] = 0
+        new = step(i)
+        if new != values[i]:
+            values[i] = new
+            for j in dependents[i]:
+                if not queued[j]:
+                    queued[j] = 1
+                    todo.append(j)
 
 
 def summaries(functions):
     """{address: (read before written, written on every path, written on some)} for {address: (rows, entry)}, to a fixed point
-    over the calls. A callee the dictionary lacks, or one whose rows are None, takes everything."""
+    over the calls. A callee the dictionary lacks, or one whose rows are None, takes everything.
+
+    One cycle of the call graph at a time, callees first, and one instruction at a time inside it: a cycle of this game's holds
+    hundreds of functions, and solving whole functions again for every change in it takes many minutes."""
     full = (ALL, 0, ALL)
-    out = {va: (full if body[0] is None else (0, ALL, 0)) for va, body in functions.items()}
-    callers = {}
-    for va, (rows, _) in functions.items():
-        for row in rows or ():
-            if isinstance(row[2], int):
-                callers.setdefault(row[2], set()).add(va)
+    out = {va: full for va, (rows, _) in functions.items() if rows is None}
+    for component in _components(functions):
+        if component[0] in out:
+            continue
+        rows, entries = [], {}  # all the component's rows, successors as indices into this one list
+        for va in component:
+            own, entry = functions[va]
+            base = len(rows)
+            entries[va] = base + entry
+            rows.extend(([base + j for j in row[0]], *row[1:]) for row in own)
+        dependents = [[] for _ in rows]
+        some = 0  # what any member may write, any member may write: they all reach each other
+        for i, row in enumerate(rows):
+            for j in row[0]:
+                dependents[j].append(i)
+            callee = row[2]
+            some |= row[6]
+            if callee in entries:
+                dependents[entries[callee]].append(i)
+            elif callee is not None:
+                some |= out.get(callee, full)[2]
 
-    def summary(callee):
-        return out.get(callee, full)
+        every = [ALL] * len(rows)
 
-    todo = [va for va, body in functions.items() if body[0] is not None]
-    queued = set(todo)
-    while todo:
-        va = todo.pop()
-        queued.discard(va)
-        new = _solve(*functions[va], summary)
-        if new != out[va]:
-            out[va] = new
-            for caller in callers.get(va, ()):
-                if caller not in queued:
-                    queued.add(caller)
-                    todo.append(caller)
+        def written(callee):
+            entry = entries.get(callee)
+            return every[entry] if entry is not None else out.get(callee, full)[1]
+
+        def on_every_path(i):
+            successors, leaves, callee, conditional, _, must, _ = rows[i]
+            after = ALL
+            for j in successors:
+                after &= every[j]
+            call = written(callee) if callee is not None else 0
+            if conditional:  # a taken branch leaves through the call, the other path goes on without it
+                return must | (after & call if leaves else after)
+            if leaves and not successors:
+                after = 0
+            return must | call | after
+
+        _settle(every, on_every_path, dependents)
+        live = [0] * len(rows)
+
+        def read_first(i):
+            successors, _, callee, conditional, reads, must, _ = rows[i]
+            after = 0
+            for j in successors:
+                after |= live[j]
+            if callee is None:
+                return reads | (after & ~must)
+            entry = entries.get(callee)
+            read = live[entry] if entry is not None else out.get(callee, full)[0]
+            return reads | (read & ~must) | (after & ~(must if conditional else must | written(callee)))
+
+        _settle(live, read_first, dependents)
+        for va in component:
+            out[va] = (live[entries[va]], every[entries[va]], some)
     return out
 
 
