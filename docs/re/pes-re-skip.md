@@ -81,20 +81,27 @@ replays: each cut goes through the cup's wipe as usual, and the pause menu stays
 
 ## Replay Control
 
-Not built yet. Read from the code on 29-12-26; no run has shown it.
+Read from the code on 29-12-26. No match has run with it yet.
 
-**How it starts.** The goal's replay reads button 19 (`0x1420B79E3`) and keeps the answer in `+0x669`; its vtable slot 1 (`0x1420B6980`)
-hands it out. In every frame of a replay the match's owner (state `0x11`, `0x141FDB520`) asks that slot. On a yes he calls `0x14142D1E0`,
-which looks at neither the pad nor the number he gives it and always answers yes. Then he sets the word that says how the replay is steered
-to 1 (`0x140A86570`) and goes to step 5. No menu page has to answer.
+**What it is.** A goal's replay asks its pad for button 1, A, in every frame (`0x1420B74FC`). Each press puts the next of four cameras of
+PES's in place: `CameraLow`, `CameraUp`, `CameraPlay`, `CameraWalk`, then the first again. The byte `+0x64C` holds the number of the camera
+that runs, the replay's own one too (`0x141B39020`); from any number above 3 the press leads to `CameraLow`. The replay ends or is skipped as
+any other.
 
-**Who steers.** A module of its own, `0x142174000` to `0x142180000`, reads the pads while that word is set:
+**What steers a camera.** The cameras' own code, `0x142174000` to `0x142180000`, reads the pad:
 
 | read | where | what for |
 |---|---|---|
 | axis 1, buttons 12 and 13 | `0x142178F0E`, `0x142179872`, `0x14217B28C`, `0x14217C2B7` | one value: the stick, or the two buttons for its ends |
 | axes 2 and 3 | `0x142179EEB`, `0x142179F45`, `0x14217BABA` | the camera's two directions (INF) |
 | buttons 3, 4, 5, 7, 10, 11 | `0x1421741BF`, `0x14217B21A`, `0x14217BA0C` to `0x14217BA9A`, `0x14217C3F6` | not traced one by one |
+
+In the first three, LT and RT also choose a man (`+0x64D`), back and forward, and pass over those who are not there (`0x1420B7806`). INF: the
+man the camera follows.
+
+**X saves the replay.** That is button 19 (`0x1420B79E3`). The match's owner then goes to step 5 (`0x141FDB6F0`), which opens a page of PES's
+save system (`savesystem::ListSaveFlow`); the bar on the screen calls it `text_save`. While the word at `0x140A86560` is not 0, as during that
+page, the replay and its cameras take no buttons.
 
 **Which button is which.** PES numbers the buttons itself, and a text says what each number stands for: `B19B14` is "number 19 is the
 controller's button 14". The kinds are `B` a button, `A` an analog one, `M` and `P` the ends of a stick, `K` a key of the keyboard
@@ -114,30 +121,16 @@ controller's button 14". The kinds are `B` a button, `A` an analog one, `M` and 
 | 4, 5 | LT, RT | 14, 15 | left, right |
 | 6, 7 | LB, RB | 16, 17 | B and A again |
 
-The controller's own order is taken to be that of XInput's bits (INF). Then PES's skip button, 8, is Start, and **Replay Control is X**.
+The controller's own order is taken to be that of XInput's bits (INF). It fits: 8, which skips, is Start, and 1 is A, as PES's prompt shows.
 
-**The keyboard is part of pad 1.** For the first pad `0x140402660` adds the keys of the user's settings to the text, and `B16K1` and
-`B17K28`, by DirectInput's codes Escape for "back" and Enter for "confirm". The settings in the saved match `st_net` have `A` for 0 and 19, `X` for 1,
-`D` for 2, `W` for 3 and `V` for 8. So on that keyboard `A` is Replay Control and `V` skips.
+Our saved matches have the smaller text, so their pads have 18 buttons. All that Replay Control asks for is among them. The save button is
+not, and it stays so: its page has not been tried here. The larger text comes when the byte `+0xBA` of the game's root (`0x14149A470`) changes to 1.
 
-**What is missing here.** Two things:
+**The keyboard is part of pad 1.** For the first pad `0x140402660` adds the keys of the user's settings to the text. The settings in the saved
+match `st_net` have `X` for A, `A` for X, `D` for B, `W` for Y and `V` for Start. The arrow keys are the left stick.
 
-- **The larger text.** `0x140402660` works only when the byte `+0xBA` of the game's root (`0x14149A470`) differs from the one it kept at
-  `0x1436F0288`. In a running PES the kept one is 1. In our saved matches both are 0, so it never ran: their pads have 18 buttons, and a pad
-  answers "not pressed" for any number beyond its own (`0x141B526C0`). Button 19 cannot come.
-- **The input.** `ControllerState` in `apps/pes_match_boot.cpp` stands for `XInputGetState` and shows two pads at rest. `NoInputDevices` says
-  that there is no keyboard. `LookForPads`, the round in which PES reads its controllers, runs only in PES's own start, not in a match.
+**How the input gets there.** PES reads the controllers in a thread of its own (`0x141B5C880`), which does not run here. Its input step,
+`0x140402D80`, then lets the pad manager take over what was read (`0x141B53060`). That is a job of every frame (`0x140406EF0`) and runs in our
+matches too: a match of ours saved at frame 12,000 has counted 12,000 of these steps (`+0x13C` of the root). So only the reading is missing.
 
-To build it:
-
-1. Set `+0xBA` to 1 and call `0x140402D80`, PES's own way to renew the texts.
-2. Godot sends the buttons and sticks, from the keyboard or a controller.
-3. `ControllerState` hands them to PES, in replays alone. At any other time both pads stay at rest, or the match would take a press for a
-   coach's.
-4. The match calls `LookForPads` once a frame.
-
-INF: PES then steers its replay itself. To be seen in the first run: that the pads in a saved match take the new text and new input.
-
-**Open.** Which button leaves Replay Control: the owner goes on to step 6 when the replay says it is over (`0x1420B2B70`). What A, LT and RT
-change while nobody steers: A moves the replay through up to four settings (`+0x64C`). Until this is built, A sends `skip` here; in PES it
-does not.
+**What is written** is on the branch `ReplayControl`, until a match has run with it.
