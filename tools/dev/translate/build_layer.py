@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """build_layer.py: libpestranslated.a, every function of layer_addresses.txt translated from the user's image and compiled.
 
-Usage: tools/build_pes_layer.sh --exe PES_EXE --out DIR [--jobs N] [--windows] [--cxxflags FLAGS] [--locals] [--identity-memory]
+Usage: tools/build_pes_layer.sh --exe PES_EXE --out DIR [--jobs N] [--windows] [--by-lookup] [--cxxflags FLAGS]
 
-The last three are for speed measurements and off by default: more compiler flags; each function's registers as its own locals;
-and with --locals, memory as plain loads and stores (pes_regs.hpp says which programs may link that).
+By default a function's registers are its own locals and memory is plain loads and stores, at -O2 (pes_regs.hpp). --by-lookup builds
+the slower form at -O1, every access through PesMem, for the check builds, which compare what is read and written. --cxxflags adds
+compiler flags, for speed measurements.
 
 DIR/units holds the generated C++ (several functions a file), DIR/obj an object for each, both named by the hash of what they are made
 from; DIR/runs keeps the translation of each group of functions with what it asked of the list. So a second run translates only the groups a
@@ -30,7 +31,8 @@ import layer_list  # noqa: E402
 
 REPO = os.path.join(HERE, "..", "..", "..")
 RUNTIME = os.path.join(REPO, "src", "pes", "translated")  # the headers the generated code includes, and pes_native.cpp
-COMPILE = ["clang++", "-std=c++20", "-O1", "-fPIE", "-w", "-I" + RUNTIME, "-c"]
+COMPILE = ["clang++", "-std=c++20", "-fPIE", "-w", "-I" + RUNTIME, "-c"]
+PLAIN_FLAGS, BY_LOOKUP_FLAGS = ["-O2", "-DPES_IDENTITY_MEMORY"], ["-O1"]
 FOR_WINDOWS = ["--target=x86_64-w64-mingw32"]  # with MinGW-w64's headers
 UNIT_FUNCTIONS, UNIT_MAX = 64, 256
 
@@ -252,13 +254,10 @@ def main():
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or os.cpu_count()))
     ap.add_argument("--windows", action="store_true", help="for a pes_match.exe, compiled here with MinGW-w64's headers")
     ap.add_argument("--cxxflags", default="", help="more flags for the compiler, after the build's own (a later -O wins)")
-    ap.add_argument("--locals", action="store_true", help="each function's registers and flags as its own locals (pes_regs.hpp)")
-    ap.add_argument("--identity-memory", action="store_true", help="with --locals: memory as plain loads and stores")
+    ap.add_argument("--by-lookup", action="store_true", help="every access through PesMem, for the check builds (slower)")
     args = ap.parse_args()
-    if args.identity_memory and not args.locals:
-        ap.error("--identity-memory is a form of --locals")
     target_flags, archiver = (FOR_WINDOWS, "x86_64-w64-mingw32-ar") if args.windows else ([], "ar")
-    more = args.cxxflags.split() + (["-DPES_IDENTITY_MEMORY"] if args.identity_memory else [])
+    more = (BY_LOOKUP_FLAGS if args.by_lookup else PLAIN_FLAGS) + args.cxxflags.split()
     made_for, addresses = layer_list.read()
     layer_list.check_image(args.exe, made_for)
     if not shutil.which(COMPILE[0]):
@@ -267,7 +266,7 @@ def main():
     for d in ("units", "obj", "runs"):
         os.makedirs(os.path.join(out, d), exist_ok=True)
 
-    units = translated_units(exe, made_for, addresses, out, args.jobs, args.locals)
+    units = translated_units(exe, made_for, addresses, out, args.jobs, not args.by_lookup)
     with open(os.path.join(RUNTIME, "pes_native.cpp")) as f:
         native = f.read()
     units.append(digest(native))
@@ -281,7 +280,7 @@ def main():
 
     @functools.lru_cache(None)
     def with_headers(names):
-        return digest(compiler, *COMPILE[1:5], *target_flags, *more, *contents(included(names)))
+        return digest(compiler, *COMPILE[1:4], *target_flags, *more, *contents(included(names)))
 
     objects = {u: "%s-%s.o" % (u, built_with(u)) for u in units}
     todo = [u for u in units if not os.path.exists(os.path.join(out, "obj", objects[u]))]

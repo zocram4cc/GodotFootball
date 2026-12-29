@@ -11,6 +11,7 @@
 //   0x1403FB410 allocator(uint* pool, size, align): pool 0 is pool 1; an empty pool answers 0.
 
 #include <gtest/gtest.h>
+#include <sys/mman.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -38,16 +39,24 @@ constexpr uint64_t kVecVa = kScratchVa, kValVa = kScratchVa + 0x40, kPoolIdVa = 
 constexpr uint64_t kCtxFlagOff = 0x2A22;
 constexpr uint64_t kShadowBytes = 0x20;  // the Win64 home area: stack argument 5 is at entry rsp + 0x28 (+8: return address)
 
-// One machine: host-owned stack, ctx and scratch, plus the heap's windows. Translated functions are called as the
-// dispatch does: a return address pushed (the callee's [rsp] is it).
+// The stack, ctx and scratch lie at their addresses in this process, zeroed for each machine: a layer built with plain loads reads
+// them there, one built to look memory up finds them as windows.
+void LayAt(PesState& s, uint64_t va, uint64_t bytes) {
+  void* const there = mmap(reinterpret_cast<void*>(va), bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
+  if (there != reinterpret_cast<void*>(va)) std::abort();
+  s.mem.services.push_back({va, bytes, nullptr, static_cast<uint8_t*>(there)});
+}
+
+// One machine: that memory plus the heap's windows. Translated functions are called as the dispatch does: a return address pushed
+// (the callee's [rsp] is it).
 struct Machine {
   PesHeap heap;
   PesState s;
   explicit Machine(uint64_t arenaBytes = PesHeap::kDefaultArenaBytes) : heap(arenaBytes) {
     heap.Attach(s);
-    s.mem.segs.push_back({kStackVa, std::vector<uint8_t>(kStackBytes)});
-    s.mem.segs.push_back({kCtxVa, std::vector<uint8_t>(kCtxBytes)});
-    s.mem.segs.push_back({kScratchVa, std::vector<uint8_t>(kScratchBytes)});
+    LayAt(s, kStackVa, kStackBytes);
+    LayAt(s, kCtxVa, kCtxBytes);
+    LayAt(s, kScratchVa, kScratchBytes);
     s.gpr[4] = kStackVa + kStackBytes - 0x100;
   }
   void Call(void (*fn)(PesState&)) {

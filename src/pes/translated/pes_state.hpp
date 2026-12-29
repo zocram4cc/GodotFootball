@@ -541,6 +541,11 @@ struct PesState : PesCpu {
 extern "C" const char PES_LAYER_LAYOUT;
 #define PES_LINKS_THE_LAYER [[gnu::used]] static const char* const kPesLayerLayout = &PES_LAYER_LAYOUT;
 
+// A layer as build_layer.py builds it by default reads and writes PES's addresses themselves: PesMem records nothing and answers no
+// window or segment. What needs the record or regions of its own says so here, and then only a library built with --by-lookup links.
+extern "C" const char pes_layer_built_with_by_lookup;
+#define PES_LINKS_A_LAYER_BY_LOOKUP [[gnu::used]] static const char* const kPesLayerByLookup = &pes_layer_built_with_by_lookup;
+
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Winvalid-offsetof"  // PesState has fields of its own and of PesCpu; GCC and clang answer for it
 static_assert(sizeof(PesState) == 944 && offsetof(PesState, gpr) == 0 && offsetof(PesState, xmm) == 128 && offsetof(PesState, zf) == 384 &&

@@ -19,6 +19,7 @@
 #include "pes_stubs.hpp"
 
 PES_LINKS_THE_LAYER  // the --lib it is linked with
+extern "C" [[gnu::weak]] const char pes_layer_built_with_by_lookup;  // check mode needs it, the other modes run either form
 
 #include <asm/prctl.h>
 #include <fcntl.h>
@@ -819,6 +820,7 @@ int main(int argc, char** argv) {
   if (argc < 5) Die("usage: native_replay SNAPSHOT_DIR IMAGE run|check|watch RETURN_SLOT(hex, 0: the call's own) [N [ADDRESS=VALUE|?ADDRESS|!ADDRESS...]]");
   const std::string dir = argv[1], mode = argv[3];
   const int n = argc > 5 ? atoi(argv[5]) : 1;
+  if (mode == "check" && !&pes_layer_built_with_by_lookup) Die("check needs a library built without --identity-memory (build_layer.py --by-lookup)");
   ReadAll(dir + "/native_ctx.bin", g_ctx);
   g_mem_fd = open((dir + "/mem.bin").c_str(), O_RDONLY);
   g_image_fd = open(argv[2], O_RDONLY);

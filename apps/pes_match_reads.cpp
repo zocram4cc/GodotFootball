@@ -21,6 +21,8 @@
 
 extern "C" const char __executable_start, etext;  // the linker's: this program's code lies between them
 
+PES_LINKS_A_LAYER_BY_LOOKUP  // it reads PesMem's record of reads
+
 namespace {
 
 constexpr uint64_t kWord = 4;                     // accesses are told apart to this many bytes

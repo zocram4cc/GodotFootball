@@ -15,7 +15,10 @@
 #include <cstring>
 #include <string>
 
-const char PES_LAYER_LAYOUT = 0;  // the library's side of pes_state.hpp's check
+const char PES_LAYER_LAYOUT = 0;  // the library's side of pes_state.hpp's checks
+#ifndef PES_IDENTITY_MEMORY
+const char pes_layer_built_with_by_lookup = 0;
+#endif
 
 namespace {
 
@@ -42,12 +45,14 @@ void PesHeap::Store64(uint8_t* mem, uint64_t off, uint64_t v) { std::memcpy(mem 
 
 namespace {
 // An anonymous private mapping of `bytes` zero bytes, committed as the heap touches it (the arena reads as zero until PES uses it).
-uint8_t* MapZeroed(uint64_t bytes) {
+// At `va` when that is free: a layer with plain loads (pes_regs.hpp) reads PES's addresses themselves.
+uint8_t* MapZeroed(uint64_t bytes, uint64_t va) {
 #ifdef _WIN32
-  void* const p = VirtualAlloc(nullptr, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+  void* p = VirtualAlloc(reinterpret_cast<void*>(va), bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+  if (!p) p = VirtualAlloc(nullptr, bytes, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
   if (!p) Die("cannot map a heap of bytes", bytes);
 #else
-  void* p = ::mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  void* p = ::mmap(reinterpret_cast<void*>(va), bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   if (p == MAP_FAILED) Die("cannot map a heap of bytes", bytes);
 #endif
   return static_cast<uint8_t*>(p);
@@ -63,7 +68,7 @@ void Unmap(uint8_t* p, [[maybe_unused]] uint64_t bytes) {
 }  // namespace
 
 PesHeap::PesHeap(uint64_t arenaBytes)
-    : page_(MapZeroed(kPageBytes)), arena_(MapZeroed(arenaBytes)), arenaBytes_(arenaBytes), top_(kBlocksOff) {
+    : page_(MapZeroed(kPageBytes, kPageVa)), arena_(MapZeroed(arenaBytes, kArenaVa)), arenaBytes_(arenaBytes), top_(kBlocksOff) {
   if (arenaBytes <= kBlocksOff) Die("arena too small:", arenaBytes);
   const uint64_t heapObj = kArenaVa + kHeapObjOff, fwdObj = kArenaVa + kFwdObjOff;
   Store64(arena_, kHeapObjOff, kArenaVa + kHeapVtOff);
@@ -85,7 +90,7 @@ PesHeap::PesHeap(uint64_t arenaBytes)
 }
 
 PesHeap::PesHeap(uint64_t arenaBytes, Adopt)
-    : page_(MapZeroed(kPageBytes)), arena_(MapZeroed(arenaBytes)), arenaBytes_(arenaBytes), top_(kBlocksOff) {
+    : page_(MapZeroed(kPageBytes, kPageVa)), arena_(MapZeroed(arenaBytes, kArenaVa)), arenaBytes_(arenaBytes), top_(kBlocksOff) {
   if (arenaBytes <= kBlocksOff) Die("arena too small:", arenaBytes);
 }
 
