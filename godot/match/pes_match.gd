@@ -56,7 +56,8 @@ var _models := {}  # team number: the PES version its models come from, as the t
 var _older := {}  # a version: the library of its install, or PES 2021's when there is none
 var pes_match: PesMatch
 var players: Array[Node3D] = []
-var ball: Node3D
+var ball: Node3D  # the match's ball
+var _scene_balls: Array[Node3D] = []  # a scene's own, drawn as the match's is
 var _ball_id := -1  # the ball it was built from
 var _skeletons: Array[Skeleton3D] = []
 var _camera: Camera3D
@@ -726,7 +727,8 @@ func _show_frame(alpha: float) -> void:
 	_show_stands()
 	if _staff:
 		_staff.update(_crowd_clock, ball.global_position, pes_match.scene_hidden())
-	ball.visible = pes_match.stadium_shown() and pes_match.ball_known()
+	ball.visible = pes_match.stadium_shown() and pes_match.ball_known() and pes_match.ball_shown()
+	_show_scene_balls(alpha)
 	_show_camera(alpha)
 	if _lamp_shadows:
 		_lamp_shadows.update(_skeletons, _camera)
@@ -971,6 +973,21 @@ func _build_ball() -> void:
 	for old in ball.get_children():
 		old.queue_free()
 	ball.add_child(model)
+	for extra in _scene_balls:  # of the old ball
+		extra.queue_free()
+	_scene_balls.clear()
+
+# A scene's own balls (in a scorer's hands, on the spot, at a kicker's foot), where PES draws them. They are the match's ball to look at.
+func _show_scene_balls(alpha: float) -> void:
+	var places: Array = pes_match.scene_balls(alpha)
+	while _scene_balls.size() < places.size():
+		var another: Node3D = ball.duplicate()
+		add_child(another)
+		_scene_balls.append(another)
+	for i in _scene_balls.size():
+		_scene_balls[i].visible = i < places.size()
+		if i < places.size():
+			_scene_balls[i].transform = places[i]
 
 # PES's own stadium: its scene, its pitch, both goals with their nets and the
 # corner flags, each model where PES's fox2 places it (pes::LoadStadiumScene).

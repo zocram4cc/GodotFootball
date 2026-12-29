@@ -58,8 +58,10 @@ class PesMatch : public RefCounted {
   PackedInt32Array banner_teams() const { return {int32_t(now_.people.team[0]), int32_t(now_.people.team[1])}; }
   PackedInt32Array banner_slogans() const { return {int32_t(now_.people.banner_slogans[0]), int32_t(now_.people.banner_slogans[1])}; }
   PackedColorArray banner_colours() const;
-  Vector3 ball_position(double alpha) const;
+  Vector3 ball_position(double alpha) const;  // the match's ball
   Quaternion ball_rotation(double alpha) const;
+  bool ball_shown() const { return now_.ball_shown != 0; }  // PES draws the match's ball
+  Array scene_balls(double alpha) const;  // of Transform3D: the balls of the scene's own that PES shows
   std::vector<pes::MatchCue> take_cues() { return std::exchange(soundCues_, {}); }  // what PES's sound did since this was last asked
   PackedStringArray take_opened_cuts() { return std::exchange(cuts_, {}); }  // PES's cut files, opened since this was last asked
   void shape_net(const Ref<ArrayMesh>& mesh, int net, double alpha);  // the net's cloth as PES has it; the goal at -x is 0
