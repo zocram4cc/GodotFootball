@@ -270,6 +270,13 @@ add_test(NAME translate_image_reads_test
 \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_image_reads.py'")
 set_tests_properties(translate_image_reads_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
+# The translator's form with local registers (xlate.py --locals, pes_regs.hpp) leaves the plain form's registers, flags and memory:
+# a synthetic image, translated both ways, compiled with clang++ and run. Without GF_DIFF_PYTHON the test skips (77).
+add_test(NAME translate_local_registers_test
+  COMMAND bash -c "[ -n \"$GF_DIFF_PYTHON\" ] || exit 77; \
+\"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_local_registers.py'")
+set_tests_properties(translate_local_registers_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+
 # synth.py: one spec on a small fixture writes byte-identical states twice, perturbs only its fields, retargets "as", and refuses
 # an unknown key. Plain python3 (the static path needs no harness Python).
 add_test(NAME translate_synth_test

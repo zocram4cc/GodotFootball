@@ -163,9 +163,9 @@ def diff_python():
         (VENV_PY if os.path.exists(VENV_PY) else sys.executable)
 
 
-def translate_one(va, asm_text, image, pilot, stubs=None):
+def translate_one(va, asm_text, image, pilot, stubs=None, locals_form=False):
     import xlate
-    return xlate.translate_one(image, asm_text, va, pilot, stubs=stubs)
+    return xlate.translate_one(image, asm_text, va, pilot, stubs=stubs, locals_form=locals_form)
 
 
 # Every build models MODEL_MAP (abort traps included: a mid-closure CALL to one must be loud, never OUT-OF-SET zero).

@@ -394,51 +394,15 @@ static inline uint64_t ro_rd(const uint8_t* t, uint64_t len, uint64_t off, unsig
   return v;
 }
 
-struct PesState {
+// The registers and flags, and what reads or writes them alone: PesState keeps them for the whole machine, PesRegs (pes_regs.hpp)
+// keeps a function's own.
+struct PesCpu {
   uint64_t gpr[16] = {};
-  // The GS segment base (the thread environment block). gs:-relative operands read at gs_base + disp. The caller sets
-  // it: the snapshot diff main from the same TEB the harness maps; the game's runtime sets the thread's TEB.
-  uint64_t gs_base = 0;
-  // The native allocator behind the services windows (pes_native.hpp PesHeap::Attach sets it); the dispatch table's
-  // native targets (pes_native_heap_*) allocate through it. Null when no heap is attached.
-  struct PesHeap* heap = nullptr;
   // XMM as raw u128: u64[2]; lane views reinterpreted per op.
   uint64_t xmm[16][2] = {};
   bool zf = false, pf = false, cf = false, sf = false, of = false;
-  PesMem mem;
-  // Emitted-code memory shorthands (forward to mem).
-  uint64_t rd(uint64_t a, unsigned n) const { return mem.rd(a, n); }
-  void wr(uint64_t a, uint64_t v, unsigned n) { mem.wr(a, v, n); }
-  void fill(uint64_t a, uint8_t c, uint64_t n) { mem.wfill(a, c, n); }
-  void copy(uint64_t dst, uint64_t src, uint64_t n, bool down = false) { mem.wcopy(dst, src, n, down); }
-  float rdf(uint64_t a) const { return mem.rdf(a); }
-  void wrf(uint64_t a, float f) { mem.wrf(a, f); }
-  double rdd(uint64_t a) const { return mem.rdd(a); }
-  void wrd(uint64_t a, double d) { mem.wrd(a, d); }
-  // One lookup when a remembered span holds all 16 bytes; otherwise the two halves, each looked up on its own.
-  [[gnu::noinline]] unsigned __int128 rd128(uint64_t a) const {
-    if (const uint8_t* p = mem.Near(a); p && !mem.readLog) [[likely]] {
-      unsigned __int128 v;
-      std::memcpy(&v, p, sizeof v);
-      return v;
-    }
-    const void* site = __builtin_return_address(0);
-    return ((unsigned __int128)mem.ReadAnywhere(a + 8, 8, site) << 64) | mem.ReadAnywhere(a, 8, site);
-  }
-  [[gnu::noinline]] void wr128(uint64_t a, unsigned __int128 v) {
-    if (uint8_t* p = mem.Near(a); p && !mem.wlog) [[likely]] {
-      std::memcpy(p, &v, sizeof v);
-      return;
-    }
-    const void* site = __builtin_return_address(0);
-    mem.WriteAnywhere(a, (uint64_t)v, 8, site);
-    mem.WriteAnywhere(a + 8, (uint64_t)(v >> 64), 8, site);
-  }
-  void push(uint64_t v) { gpr[4] -= 8; wr(gpr[4], v, 8); }
-  uint64_t pop() { const uint64_t v = rd(gpr[4], 8); gpr[4] += 8; return v; }
   __m128i v(int x) const { return _mm_loadu_si128((const __m128i*)xmm[x]); }
   void setv(int x, __m128i value) { _mm_storeu_si128((__m128i*)xmm[x], value); }
-  void wrv(uint64_t a, __m128i value) { wr128(a, (unsigned __int128)value); }
   static __m128i vec(unsigned __int128 value) { return _mm_set_epi64x((long long)(value >> 64), (long long)value); }
   static __m128i vec64(uint64_t value) { return _mm_set_epi64x(0, (long long)value); }
   static __m128i vec32(uint64_t value) { return _mm_set_epi64x(0, (long long)(uint32_t)value); }
@@ -524,6 +488,47 @@ struct PesState {
     return (int64_t)d;
   }
   [[gnu::always_inline]] bool cond(const char* cc) const;  // cc is a literal: folds to its flags
+};
+
+struct PesState : PesCpu {
+  // The GS segment base (the thread environment block). gs:-relative operands read at gs_base + disp. The caller sets
+  // it: the snapshot diff main from the same TEB the harness maps; the game's runtime sets the thread's TEB.
+  uint64_t gs_base = 0;
+  // The native allocator behind the services windows (pes_native.hpp PesHeap::Attach sets it); the dispatch table's
+  // native targets (pes_native_heap_*) allocate through it. Null when no heap is attached.
+  struct PesHeap* heap = nullptr;
+  PesMem mem;
+  // Emitted-code memory shorthands (forward to mem).
+  uint64_t rd(uint64_t a, unsigned n) const { return mem.rd(a, n); }
+  void wr(uint64_t a, uint64_t v, unsigned n) { mem.wr(a, v, n); }
+  void fill(uint64_t a, uint8_t c, uint64_t n) { mem.wfill(a, c, n); }
+  void copy(uint64_t dst, uint64_t src, uint64_t n, bool down = false) { mem.wcopy(dst, src, n, down); }
+  float rdf(uint64_t a) const { return mem.rdf(a); }
+  void wrf(uint64_t a, float f) { mem.wrf(a, f); }
+  double rdd(uint64_t a) const { return mem.rdd(a); }
+  void wrd(uint64_t a, double d) { mem.wrd(a, d); }
+  // One lookup when a remembered span holds all 16 bytes; otherwise the two halves, each looked up on its own.
+  [[gnu::noinline]] unsigned __int128 rd128(uint64_t a) const {
+    if (const uint8_t* p = mem.Near(a); p && !mem.readLog) [[likely]] {
+      unsigned __int128 v;
+      std::memcpy(&v, p, sizeof v);
+      return v;
+    }
+    const void* site = __builtin_return_address(0);
+    return ((unsigned __int128)mem.ReadAnywhere(a + 8, 8, site) << 64) | mem.ReadAnywhere(a, 8, site);
+  }
+  [[gnu::noinline]] void wr128(uint64_t a, unsigned __int128 v) {
+    if (uint8_t* p = mem.Near(a); p && !mem.wlog) [[likely]] {
+      std::memcpy(p, &v, sizeof v);
+      return;
+    }
+    const void* site = __builtin_return_address(0);
+    mem.WriteAnywhere(a, (uint64_t)v, 8, site);
+    mem.WriteAnywhere(a + 8, (uint64_t)(v >> 64), 8, site);
+  }
+  void wrv(uint64_t a, __m128i value) { wr128(a, (unsigned __int128)value); }
+  void push(uint64_t v) { gpr[4] -= 8; wr(gpr[4], v, 8); }
+  uint64_t pop() { const uint64_t v = rd(gpr[4], 8); gpr[4] += 8; return v; }
 };
 
 // Canonical translated-function signature. Reads entry gpr/xmm, runs, leaves
