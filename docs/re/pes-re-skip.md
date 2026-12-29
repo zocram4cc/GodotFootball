@@ -81,7 +81,25 @@ replays: each cut goes through the cup's wipe as usual, and the pause menu stays
 
 ## Replay Control
 
-- INF: Replay Control is button 19. The goal's replay reads it at `0x1420B79E3` into `+0x669`, and the replay's vtable slot 1
-  (`0x1420B6980`) hands it out. Who asks for it, and what follows, was not traced.
-- Which button of a controller 8 and 19 are is not known. PES's own prompt shows A for Replay Control. Here A sends `skip` until Replay
-  Control is built.
+Not built yet. Read from the code on 29-12-26; no run has shown it.
+
+**How it starts.** The goal's replay reads button 19 (`0x1420B79E3`) and keeps the answer in `+0x669`; its vtable slot 1 (`0x1420B6980`)
+hands it out. In every frame of a replay the match's owner (state `0x11`, `0x141FDB520`) asks that slot. On a yes he asks the menus for their
+page 13 (`0x14142D1E0`), sets the word that says how the replay is steered to 1 (`0x140A86570`), and goes to step 5.
+
+**Who steers.** A module of its own, `0x142174000` to `0x142180000`, reads the pads while that word is set:
+
+| read | where | what for |
+|---|---|---|
+| axis 1, buttons 12 and 13 | `0x142178F0E`, `0x142179872`, `0x14217B28C`, `0x14217C2B7` | one value: the stick, or the two buttons for its ends |
+| axes 2 and 3 | `0x142179EEB`, `0x142179F45`, `0x14217BABA` | the camera's two directions (INF) |
+| buttons 3, 4, 5, 7, 10, 11 | `0x1421741BF`, `0x14217B21A`, `0x14217BA0C` to `0x14217BA9A`, `0x14217C3F6` | not traced one by one |
+
+**What is missing here.** INF: `pes_match` has no pads, so the pad manager (`0x1437F0A58`) hands out none and nothing above ever gets an
+answer. The way to build it is one pad of ours behind that manager, with the slots PES calls: `+0x18` (is it there), `+0x38` (held), `+0x40` (pressed)
+and `+0x60` (an axis). Godot fills it in every frame. PES then steers its replay itself. That pad must answer in replays alone, or the
+match would take it for a player's.
+
+**Open.** Which button of a controller each number is: PES's prompt shows A for Replay Control, and the key file of the install may say the
+rest. How the page leads back into the match: if page 13 is `Match/MatchReplay.json` (INF), it has one way out, "finish", back to the pause
+menu. Until this is built, A sends `skip`.
