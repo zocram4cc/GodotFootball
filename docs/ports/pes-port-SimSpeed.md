@@ -481,9 +481,22 @@ bytes of room for the jump, and calls to it move every register. Two checks fail
 The functions `PES_BOOT_SKIP` names (a tool for exploring PES's start) are known only when the program runs, so the library has to
 be built with the same variable set.
 
-**Checked so far**, on the default form (no profile, no ThinLTO): `check_hooks.py` passes, the match 701 v 702 gives the same 65,546
-frames as main's, and no call of a patched function is missing from a caller that can reach it, apart from one in a packed function,
-which cannot be checked. The other matches and the C++ suite have not been run.
+To add a jump, add its line to `kWrittenAnew` as the others are written, `{0x<address>, pes_fn_<address>, <stand-in>},`, with the
+weak declaration above. There is no second list to edit. The library has to be built again: building `pes_match` does that by
+itself, unless `GF_PES_FRAME_LAYER` names a library already made, in which case the build of `pes_match` stops and says so. Only the
+files the change touches are compiled again (inferred, not timed).
+
+**Checked**, on the default form (no profile, no ThinLTO), against main at babbebda:
+
+- `check_hooks.py` passes, and no call of a patched function is missing from a caller that can reach it, apart from one in a packed
+  function, which cannot be checked.
+- These give main's frames: 701 v 702 (65,546), the cup final (74,292), a match with all playing styles in every position, and one
+  whose scenes are skipped.
+- The C++ suite passes (438 of 438, 89 of them skipped for lack of game data).
+- A match left in its middle and a second one started in the same run give main's frames too.
+
+**Open, and main does the same:** that second match is not the match it would be if played alone. Ball and players match for about
+5,400 frames of play and then differ; camera, hands and sound cues differ from the start. The cause has not been looked for.
 
 ### What it costs to build
 
