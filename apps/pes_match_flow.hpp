@@ -14,7 +14,7 @@ void RunFrame(const Call& frame);  // one logic frame of PES's
 void WithFades(const std::function<void()>& frame);  // the same round a frame that is called otherwise
 bool MatchRuns();                  // from the kick-off until it is taken down
 void StopMovies();
-bool SkipWalkIn();                 // false: PES still loads the match, and the button waits
+bool SkipScene(bool walk_in_only = false);  // PES's skip button, for whatever film it plays; false: PES still loads the match, and the button waits
 bool InBreak();                    // between two periods, or behind the match: the owner loads or shows the scene of the menu
 bool WaitsAtBreak();               // at the menu of a break, until somebody goes on
 bool WaitsAfterTheMatch();         // at the menu behind the whole match and its replays

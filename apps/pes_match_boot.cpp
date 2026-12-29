@@ -1870,7 +1870,7 @@ void BootPes(const std::string& dir) {
     const bool in_match = At<uint64_t>(kMatchOwner) && !NoMatchStands();  // or on the way into one: then what the match program does around each of its frames is due here too
     if (in_match) SetPopupFrame(g_frame_number), SetSoundFrame(g_frame_number), SetCamera(), AnswerLightPackages();
     static bool walked_in = !std::getenv("PES_BOOT_SKIP_WALK_IN");
-    if (in_match && !walked_in) walked_in = SkipWalkIn();  // as the program does when it is asked to skip it
+    if (in_match && !walked_in) walked_in = SkipScene(true);  // as the program does when it is asked to skip it
     ReadCoach(g_frame_number);
     WithFades([] { CallPes(kFrame, {}), RunGameFrame(); });
     if (in_match) StepNets(g_cpu, kDrawStep_s), StepSounds(), PressContinue();

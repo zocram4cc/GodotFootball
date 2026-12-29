@@ -3,16 +3,14 @@
 #include <algorithm>
 #include <cstring>
 
+#include "pes_match_addresses.hpp"
 #include "pes_match_memory.hpp"
 #include "build_commit.h"
 
 namespace {
 
-constexpr uint64_t kOwner = 0x1437F89E0, kDirector = 0x1436F3F88;                 // game_mode::MatchListener*; the scenes' director*
-constexpr uint64_t kOwnerState = 0x28, kOwnerStep = 0x29, kOwnerReplay = 0x138;   // bytes; match::Replay* while there is one
-constexpr uint64_t kReplayState = 0x08, kReplayAngle = 0x0C, kReplayScene = 0x350;  // bytes: +0x0C counts 0, 1, 2 over a goal's three angles
-constexpr uint64_t kDirectorScene = 0x1E0;
-constexpr uint64_t kSceneStep = 0x1D8, kReplaySceneFile = 0x2B0;                  // both kinds of scene; text, the replay's only
+constexpr uint64_t kReplayState = 0x08, kReplayAngle = 0x0C;       // bytes: +0x0C counts 0, 1, 2 over a goal's three angles
+constexpr uint64_t kSceneStep = 0x1D8, kReplaySceneFile = 0x2B0;  // both kinds of scene; text, the replay's only
 
 
 template <size_t N>
@@ -36,7 +34,7 @@ void ReadDebug(const MatchRun& run, pes::MatchDebug& out) {
     out.scene_step = At<uint32_t>(scene + kSceneStep);
     Put(out.scene_file, run.scene_file.c_str());
   }
-  const uint64_t owner = At<uint64_t>(kOwner);
+  const uint64_t owner = At<uint64_t>(kMatchOwner);
   if (!owner) return;
   out.owner_state = At<uint8_t>(owner + kOwnerState);
   out.owner_step = At<uint8_t>(owner + kOwnerStep);

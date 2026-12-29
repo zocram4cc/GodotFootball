@@ -281,8 +281,8 @@ void PutFromEdit(const char* folder, uint32_t home, uint32_t away) {
 }
 
 void CarryOutOrders(Orders& orders, const char* edit_folder) {
-  if (orders.skip) orders.skip = !SkipWalkIn();
-  if (orders.leaving) SkipWalkIn();  // PES leaves a match from its kick-off on
+  if (orders.skip) orders.skip = !SkipScene();
+  if (orders.leaving) SkipScene(true);  // PES leaves a match from its kick-off on
   if (orders.leaving && MatchRuns()) SendToMatch(kLeaveMatch);
   orders.leaving = orders.leaving && !MatchRuns() && !NoMatchStands();
   if (orders.teams_wait && NoMatchStands()) {

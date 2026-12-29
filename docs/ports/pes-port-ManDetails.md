@@ -21,7 +21,7 @@ Proof:
 - Over 110 frames on the ground the ball turns about up x velocity (cosine 0.998, median) and by velocity / radius (0.991, median).
 - The other 42,984 bytes of each of 1,000 frames from seq28042 on are what they were (not compared: the overlay's time in ms and build name).
 
-OPEN: a scene's own ball (the third call) is not in the frame, neither its place nor its rotation.
+A scene's own balls go in the frame beside the match's ball, each with its place and rotation (`pes-port-MatchCamera.md` 11).
 
 ## 2. The hands (C)
 

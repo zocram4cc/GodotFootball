@@ -3,8 +3,13 @@
 #include <algorithm>
 #include <cstring>
 
+#include "pes_match_addresses.hpp"
 #include "pes_match_memory.hpp"
+#include "pes_match_process.hpp"
 namespace {
+
+// The match's ball as drawn: match::BallControl, the sim ball it holds, that one's draw::Ball (0x1404249D0, 0x14086D570).
+constexpr uint64_t kMatchBallControl = 0x7B0, kBallControlVtable = 0x1425988B0, kControlSimBall = 0x20, kSimBallDrawn = 0x2B8;
 
 // FixDemoMain: its FixDemoCutFile*, and the std::map of its parameters' object records (slot -> record).
 constexpr uint64_t kCutFile = 0x10, kRecords = 0xB48;
@@ -16,8 +21,12 @@ constexpr uint64_t kKey = 0x20, kValue = 0x28;
 constexpr uint64_t kRecordShown = 0x32, kRecordModel = 0x50, kRecordSkeleton = 0xD0;
 constexpr uint64_t kRecordKind = 0x1D8;  // u8: 2 is a ball (its object owns a draw::Ball at +0xC8)
 constexpr uint8_t kBall = 2;
-constexpr uint64_t kDataObject = 0x38;                         // ObjectData: FixDemoObject* (0x142BB13F0) once it is loaded
-constexpr uint64_t kObjectPosition = 0x08, kObjectRotation = 0x14;  // FixDemoObject: metres; quaternion x, y, z, w
+constexpr uint64_t kDataObject = 0x38;  // ObjectData: FixDemoObject* (0x142BB13F0) once it is loaded
+// What draws an object without a skeleton: a ball's draw::Ball, another's draw::DemoObject, each with a switch (0x141EBE000, 0x1423E27F0).
+constexpr uint64_t kObjectBall = 0xC8, kObjectModel = 0xB8, kDemoObjectShown = 0x14;
+// Where PES draws them, which the object's update works out from the record's place, the man or object it hangs on, the scene's offset and its
+// own animation (0x141F3D820, 0x141F828F0). Each points to the value: metres; quaternion x, y, z, w. FixDemoObject +0x08 is only the record's.
+constexpr uint64_t kPlace = 0x88, kTurn = 0xA0;
 // One with a skeleton: where it is drawn, its draw::DemoCharacter and the animation that moves that (0x141F82F10, 0x1423E2A90).
 constexpr uint64_t kDrawnPosition = 0x68, kDrawnRotation = 0x74, kCharacter = 0xC0, kAnimation = 0xD0;
 constexpr uint64_t kCharacterPoses = 0x08, kCharacterShown = 0x2C;                              // the ring of its poses; a byte
@@ -57,22 +66,43 @@ void ReadMoved(uint32_t slot, uint64_t record, uint64_t object, pes::MatchMoved&
   }
 }
 
+void CopyPlace(uint64_t object, float (&position)[3], float (&rotation)[4]) {
+  std::memcpy(position, reinterpret_cast<const void*>(At<uint64_t>(object + kPlace)), sizeof position);
+  std::memcpy(rotation, reinterpret_cast<const void*>(At<uint64_t>(object + kTurn)), sizeof rotation);
+}
+
+// A scene's ball is shown by its draw::Ball's switch alone: PES sets it from the record, the cut's start and end and its display times.
+void ReadBall(uint32_t slot, uint64_t object, pes::MatchObjects& out) {
+  const uint64_t ball = At<uint64_t>(object + kObjectBall);
+  if (!ball || !At<uint8_t>(ball + kDrawBallShown) || out.balls == uint32_t(pes::kSceneBalls)) return;
+  pes::SceneBall& to = out.ball[out.balls++];
+  to.slot = slot;
+  CopyPlace(object, to.position, to.rotation);
+}
+
+// An object that stands still or hangs on a man or another object, by its draw::DemoObject's switch.
+void ReadRigid(uint64_t record, uint64_t object, pes::MatchObjects& out) {
+  const uint64_t drawn = At<uint64_t>(object + kObjectModel);
+  if (!drawn || !At<uint8_t>(drawn + kDemoObjectShown) || out.count == uint32_t(pes::kMatchObjects)) return;
+  pes::MatchObject& to = out.object[out.count++];
+  std::memcpy(to.model, reinterpret_cast<const void*>(record + kRecordModel), sizeof to.model - 1);
+  CopyPlace(object, to.position, to.rotation);
+}
+
 void Read(uint64_t node, uint64_t records, pes::MatchFrame& frame) {
   pes::MatchObjects& out = frame.objects;
   if (IsEnd(node)) return;
   Read(At<uint64_t>(node + kNodeLeft), records, frame);
   const uint64_t record = Find(records, At<uint16_t>(node + kKey)), object = At<uint64_t>(At<uint64_t>(node + kValue) + kDataObject);
-  const bool shown = record && object && At<uint16_t>(record + kRecordShown), moves = shown && At<char>(record + kRecordSkeleton);
-  if (moves) {  // ponytail: a moving ball leaves the match's own in place, which lies there too
-    if (At<char>(record + kRecordModel)) ReadMoved(At<uint16_t>(node + kKey), record, object, frame.moved);
-  } else if (shown && !At<char>(record + kRecordModel)) {
-    if (At<uint8_t>(record + kRecordKind) == kBall)
-      std::memcpy(frame.ball, reinterpret_cast<const void*>(object + kObjectPosition), sizeof frame.ball);
-  } else if (shown && out.count < uint32_t(pes::kMatchObjects)) {
-    pes::MatchObject& to = out.object[out.count++];
-    std::memcpy(to.model, reinterpret_cast<const void*>(record + kRecordModel), sizeof to.model - 1);
-    std::memcpy(to.position, reinterpret_cast<const void*>(object + kObjectPosition), sizeof to.position);
-    std::memcpy(to.rotation, reinterpret_cast<const void*>(object + kObjectRotation), sizeof to.rotation);
+  if (record && object) {
+    if (At<uint8_t>(record + kRecordKind) == kBall) {
+      ReadBall(At<uint16_t>(node + kKey), object, out);
+    } else if (At<char>(record + kRecordModel)) {
+      if (!At<char>(record + kRecordSkeleton))
+        ReadRigid(record, object, out);
+      else if (At<uint16_t>(record + kRecordShown))
+        ReadMoved(At<uint16_t>(node + kKey), record, object, frame.moved);
+    }
   }
   Read(At<uint64_t>(node + kNodeRight), records, frame);
 }
@@ -84,6 +114,14 @@ uint64_t FinishedSet(uint64_t manager, uint64_t back) {
   if (!sets) return 0;
   const uint64_t count = (At<uint64_t>(ring + kRingSetsEnd) - sets) / 8;
   return At<uint64_t>(sets + 8 * ((At<uint32_t>(ring + kRingNext) + count - back) % count));
+}
+
+bool MatchBallShown(uint64_t match) {
+  const uint64_t control = match ? At<uint64_t>(match + kMatchBallControl) : 0;
+  if (!control) return false;
+  if (At<uint64_t>(control) != kBallControlVtable) Die("the match's ball has no control", control);
+  const uint64_t ball = At<uint64_t>(control + kControlSimBall), drawn = ball ? At<uint64_t>(ball + kSimBallDrawn) : 0;
+  return drawn && At<uint8_t>(drawn + kDrawBallShown);
 }
 
 void ReadObjects(uint64_t player, pes::MatchFrame& frame) {
