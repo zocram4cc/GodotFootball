@@ -21,11 +21,12 @@ constexpr uint64_t kKey = 0x20, kValue = 0x28;
 constexpr uint64_t kRecordShown = 0x32, kRecordModel = 0x50, kRecordSkeleton = 0xD0;
 constexpr uint64_t kRecordKind = 0x1D8;  // u8: 2 is a ball (its object owns a draw::Ball at +0xC8)
 constexpr uint8_t kBall = 2;
-// A ball's object: its draw::Ball, and where PES draws it, which its update works out from the record's place, the man or object it hangs on,
-// the scene's offset and its own animation (0x141F3D820, 0x141F828F0). Each points to the value.
-constexpr uint64_t kObjectBall = 0xC8, kBallPlace = 0x88, kBallTurn = 0xA0;
-constexpr uint64_t kDataObject = 0x38;                         // ObjectData: FixDemoObject* (0x142BB13F0) once it is loaded
-constexpr uint64_t kObjectPosition = 0x08, kObjectRotation = 0x14;  // FixDemoObject: metres; quaternion x, y, z, w
+constexpr uint64_t kDataObject = 0x38;  // ObjectData: FixDemoObject* (0x142BB13F0) once it is loaded
+// What draws an object without a skeleton: a ball's draw::Ball, another's draw::DemoObject, each with a switch (0x141EBE000, 0x1423E27F0).
+constexpr uint64_t kObjectBall = 0xC8, kObjectModel = 0xB8, kDemoObjectShown = 0x14;
+// Where PES draws them, which the object's update works out from the record's place, the man or object it hangs on, the scene's offset and its
+// own animation (0x141F3D820, 0x141F828F0). Each points to the value: metres; quaternion x, y, z, w. FixDemoObject +0x08 is only the record's.
+constexpr uint64_t kPlace = 0x88, kTurn = 0xA0;
 // One with a skeleton: where it is drawn, its draw::DemoCharacter and the animation that moves that (0x141F82F10, 0x1423E2A90).
 constexpr uint64_t kDrawnPosition = 0x68, kDrawnRotation = 0x74, kCharacter = 0xC0, kAnimation = 0xD0;
 constexpr uint64_t kCharacterPoses = 0x08, kCharacterShown = 0x2C;                              // the ring of its poses; a byte
@@ -65,14 +66,27 @@ void ReadMoved(uint32_t slot, uint64_t record, uint64_t object, pes::MatchMoved&
   }
 }
 
+void CopyPlace(uint64_t object, float (&position)[3], float (&rotation)[4]) {
+  std::memcpy(position, reinterpret_cast<const void*>(At<uint64_t>(object + kPlace)), sizeof position);
+  std::memcpy(rotation, reinterpret_cast<const void*>(At<uint64_t>(object + kTurn)), sizeof rotation);
+}
+
 // A scene's ball is shown by its draw::Ball's switch alone: PES sets it from the record, the cut's start and end and its display times.
 void ReadBall(uint32_t slot, uint64_t object, pes::MatchObjects& out) {
   const uint64_t ball = At<uint64_t>(object + kObjectBall);
   if (!ball || !At<uint8_t>(ball + kDrawBallShown) || out.balls == uint32_t(pes::kSceneBalls)) return;
   pes::SceneBall& to = out.ball[out.balls++];
   to.slot = slot;
-  std::memcpy(to.position, reinterpret_cast<const void*>(At<uint64_t>(object + kBallPlace)), sizeof to.position);
-  std::memcpy(to.rotation, reinterpret_cast<const void*>(At<uint64_t>(object + kBallTurn)), sizeof to.rotation);
+  CopyPlace(object, to.position, to.rotation);
+}
+
+// An object that stands still or hangs on a man or another object, by its draw::DemoObject's switch.
+void ReadRigid(uint64_t record, uint64_t object, pes::MatchObjects& out) {
+  const uint64_t drawn = At<uint64_t>(object + kObjectModel);
+  if (!drawn || !At<uint8_t>(drawn + kDemoObjectShown) || out.count == uint32_t(pes::kMatchObjects)) return;
+  pes::MatchObject& to = out.object[out.count++];
+  std::memcpy(to.model, reinterpret_cast<const void*>(record + kRecordModel), sizeof to.model - 1);
+  CopyPlace(object, to.position, to.rotation);
 }
 
 void Read(uint64_t node, uint64_t records, pes::MatchFrame& frame) {
@@ -80,16 +94,15 @@ void Read(uint64_t node, uint64_t records, pes::MatchFrame& frame) {
   if (IsEnd(node)) return;
   Read(At<uint64_t>(node + kNodeLeft), records, frame);
   const uint64_t record = Find(records, At<uint16_t>(node + kKey)), object = At<uint64_t>(At<uint64_t>(node + kValue) + kDataObject);
-  const bool shown = record && object && At<uint16_t>(record + kRecordShown), moves = shown && At<char>(record + kRecordSkeleton);
-  if (record && object && At<uint8_t>(record + kRecordKind) == kBall) {
-    ReadBall(At<uint16_t>(node + kKey), object, out);
-  } else if (moves) {
-    if (At<char>(record + kRecordModel)) ReadMoved(At<uint16_t>(node + kKey), record, object, frame.moved);
-  } else if (shown && At<char>(record + kRecordModel) && out.count < uint32_t(pes::kMatchObjects)) {
-    pes::MatchObject& to = out.object[out.count++];
-    std::memcpy(to.model, reinterpret_cast<const void*>(record + kRecordModel), sizeof to.model - 1);
-    std::memcpy(to.position, reinterpret_cast<const void*>(object + kObjectPosition), sizeof to.position);
-    std::memcpy(to.rotation, reinterpret_cast<const void*>(object + kObjectRotation), sizeof to.rotation);
+  if (record && object) {
+    if (At<uint8_t>(record + kRecordKind) == kBall) {
+      ReadBall(At<uint16_t>(node + kKey), object, out);
+    } else if (At<char>(record + kRecordModel)) {
+      if (!At<char>(record + kRecordSkeleton))
+        ReadRigid(record, object, out);
+      else if (At<uint16_t>(record + kRecordShown))
+        ReadMoved(At<uint16_t>(node + kKey), record, object, frame.moved);
+    }
   }
   Read(At<uint64_t>(node + kNodeRight), records, frame);
 }
