@@ -36,6 +36,7 @@ class PesLibrary : public RefCounted {
   std::span<const pes::SklBone> rest_pose() const { return restPose_; }
   String mount_report() const;
   PackedStringArray list(const String& prefix) const;
+  PackedByteArray read(const String& path) const;  // a file of the install, empty when it lacks it
   TypedArray<PackedStringArray> cut_models(const String& cut_file) const;  // of each object of a cut file (.fdc): its model, and the skeleton that moves it, if one does
   // The user's EDIT00000000: each player's appearance as the game shows it.
   // Without it, players fall back to PlayerAppearance.bin, as in the game.

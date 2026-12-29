@@ -134,6 +134,7 @@ void ReadNews(int number, float frame_ms, pes::MatchFrame& frame) {
   frame.objects.hidden = frame.objects.count = frame.objects.balls = 0;
   frame.moved.count = frame.moved.joints = 0;
   frame.stadium = At<uint32_t>(At<uint64_t>(kPreReadStadium) + kStadiumId);
+  frame.screens = Screens();
   ReadSurroundings(frame);
   frame.over = WaitsAfterTheMatch();
   frame.at_break = WaitsAtBreak() && !frame.over;

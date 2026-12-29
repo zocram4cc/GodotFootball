@@ -72,6 +72,7 @@ var _glass: CanvasLayer  # over the picture, below everything 2D: PES's vignette
 var _stadium_parts: Array[Node3D] = []  # stadium, pitch, crowd: hidden while a scene plays in a set of its own
 var _stadium_for: Array = []  # what they were built from: _surroundings()
 var _scene_objects := preload("res://match/pes_scene_objects.gd").new()
+var _screens: Node  # pes_screens.gd, of a stadium with screens
 var _own_faces: Array[int] = []  # PES's own players, looked up when first needed
 var _dressed: Array[Array] = []  # what each man was built from: _dress()
 var _hud: PesMatchHud
@@ -742,6 +743,8 @@ func _show_frame(alpha: float) -> void:
 	ball.visible = pes_match.stadium_shown() and pes_match.ball_known() and pes_match.ball_shown()
 	_show_scene_balls(alpha)
 	_show_camera(alpha)
+	if is_instance_valid(_screens):
+		_screens.update(pes_match.screens(), [_team(0), _team(1)] as Array[int])
 	if _lamp_shadows:
 		_lamp_shadows.update(_skeletons, _camera)
 	_exposure.in_scene = pes_match.scene_exposure()
@@ -1020,8 +1023,12 @@ func _build_stadium() -> void:
 		add_child(ground)
 		return
 	add_child(stadium)
-	var has_screens := stadium.get_children().any(func(placed: Node) -> bool: return "/tv_st" in String(placed.get_meta("pes_member", "")))
-	_exposure.shows_on_screens = has_screens
+	_exposure.shows_on_screens = false
+	_screens = null
+	if stadium.has_meta("pes_screens"):
+		_screens = preload("res://match/pes_screens.gd").new()
+		stadium.add_child(_screens)
+		_screens.setup(library, stadium_id, stadium.get_meta("pes_screens"), _exposure)
 	builder.light_stadium(stadium, PackedByteArray())
 	if builder.has_own_light(stadium):
 		var light: Node = preload("res://match/pes_stadium_light.gd").new()

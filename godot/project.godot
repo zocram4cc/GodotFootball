@@ -73,20 +73,15 @@ pes_lamp_strength={
 "type": "float",
 "value": 1.0
 }
-; How bright the stadium's light rig wants the hoardings, the advertising ring and the screens, set by PesLighting.
+; How bright the stadium's light rig wants the hoardings, the advertising ring and the screens (large, long), set by PesLighting.
 pes_board_intensity={
-"type": "vec3",
-"value": Vector3(0, 0, 0)
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
 }
 ; The same of the hoardings that show a film.
 pes_film_intensity={
 "type": "float",
 "value": 0.0
-}
-; The picture before this one, small, for the stadium's screens, set by PesPostEffect.
-pes_screen={
-"type": "sampler2D",
-"value": ""
 }
 ; The light probes of a stadium that brings them, set by PesModelBuilder.light_probes.
 pes_probe_cell={
