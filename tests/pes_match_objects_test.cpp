@@ -115,6 +115,25 @@ TEST_F(SceneBalls, OfTwoThatTakeTurnsOnlyTheOnePesShowsIsTold) {
   EXPECT_FLOAT_EQ(frame.objects.ball[0].position[1], hand[1]);
 }
 
+// A bottle in a man's hand: its record holds the offset from the hand, its draw::DemoObject the switch.
+TEST_F(SceneBalls, AnObjectThatHangsOnAManIsToldWherePesDrawsIt) {
+  const float offset[3] = {0.02f, -0.05f, 0}, hand[3] = {-20.5f, 1.3f, 30};
+  Object bottle = Ball(80, offset, hand, false);
+  Store<uint8_t>(bottle.record + 0x30 + 0x1A8, 0);  // no ball
+  std::strcpy(reinterpret_cast<char*>(bottle.record + 0x30 + 0x20), "petbottle.fpk");
+  const uint64_t drawn = New(0x18);
+  Store(bottle.object + 0xB8, drawn);
+  Store<uint8_t>(drawn + 0x14, 1);
+  const pes::MatchFrame& frame = Read({bottle});
+  ASSERT_EQ(frame.objects.count, 1u);
+  EXPECT_STREQ(frame.objects.object[0].model, "petbottle.fpk");
+  EXPECT_FLOAT_EQ(frame.objects.object[0].position[0], hand[0]);
+  EXPECT_FLOAT_EQ(frame.objects.object[0].position[1], hand[1]);
+  EXPECT_FLOAT_EQ(frame.objects.object[0].rotation[1], 0.7071068f);
+  Store<uint8_t>(drawn + 0x14, 0);
+  EXPECT_EQ(Read({bottle}).objects.count, 0u) << "PES keeps it off";
+}
+
 // match::Match +0x7B0: match::BallControl, +0x20 the sim ball, +0x2B8 its draw::Ball, +0x14 the switch.
 TEST_F(SceneBalls, TheMatchsBallIsShownWhilePesDrawsIt) {
   const uint64_t match = New(0x7C0), control = New(0x28), ball = New(0x2C0), drawn = New(0x40);

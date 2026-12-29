@@ -192,8 +192,12 @@ camera equals the native run's bit for bit on the 2,024 frames compared.
   - Shown: `draw::Ball +0x14`. PES sets it at the cut's start and end and by the cut's display times (timing type 0x16). In the six cuts
     with two balls these times show them one after the other.
   - The match's ball has the same switch (`match::Match +0x7B0` `match::BallControl`, `+0x20` the sim ball, `+0x2B8` its `draw::Ball`; set
-    each frame by `0x14086D570`). OPEN until a match is read: that the switch is off while a scene shows a ball of its own.
+    each frame by `0x14086D570`). Read in eight matches: while a scene shows its own ball PES mostly leaves this switch on and puts the
+    match's ball at z = 100 m, off the pitch. In one time-up scene it was still on the pitch in the first such frame logged.
   - The frame holds the match's ball with its switch, and each scene ball PES shows.
+- **Other objects without a skeleton** (the tunnel, standing staff, and what hangs on a man or object: a bottle, a TV camera, a cup, a
+  notebook) are placed the same way: PES draws their `draw::DemoObject` (`+0xB8`) at `*(+0x88)`, turned by `*(+0xA0)`, while its switch
+  (`+0x14`, `0x1423E27F0`) is on.
 - Textures of these objects: `/Assets/pes16/demo/...` in a model is `common/demo/...` in the install.
 - The match's clock runs on under it, because this capture is in the middle of a half.
 
