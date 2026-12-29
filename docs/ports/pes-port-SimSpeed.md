@@ -318,7 +318,7 @@ chained chunk (0x14016D490). The next round of the start then ran into a piece o
    start states yet, because they call stand-ins for Windows that only `pes_match` has.
 2. The two differences `pes_match_check` reports, in `0x140682770` (`line_places`) and `0x142112A50` (`keeper_save`). Both were
    reported the same way on 26-12, before this work.
-3. The new form on Windows: it compiles, no match has run in it.
+3. The new form on Windows: one unit of 64 functions compiles; the whole library has not been built and no match has run in it.
 4. Making a start state still needs `pes_match_emulate` (section 8).
 5. A match saved from a start of PES's own lacks `imports.txt`, so it cannot be loaded as it is.
 6. Speed, not started: the store-forwarding stall (write a vector register in one 16-byte store), -O3 and the instruction levels
