@@ -76,7 +76,7 @@ The panel's pages, in PES's order: pause: statistics, ball winning, attacking; f
 
 - **Pause:** Godot stops asking for frames, so PES's match, clock and sound stand still.
 - **Half-time:** the program waits in PES's own break. The order `breaks wait` makes it wait for `continue`; without it a break ends by itself after 600 logic frames, so
-  `--one-match` and runs nobody watches go on as before.
+  `--one-match` and runs nobody watches go on as before. The game always gives it, except while it records a film.
   PES's own order (`0x141FBF060`, the owner's messages): 0x105001C "a period is over", the menus answer 0x105001E; 0x105001F "ready", and only when the menu
   is closed do they answer 0x1050020, which sets the owner's step to 3. Until 25-12-26 our stand-in for the menus sent that last answer at once, so PES went
   through the break in four frames. It is now sent by "continue" (`PressContinue`).
