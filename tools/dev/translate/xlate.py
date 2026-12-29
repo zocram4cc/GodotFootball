@@ -19,6 +19,7 @@ Usage: translate.py --image IMG --asm FILE --va 0xVA --out OUT.cpp
 """
 import json
 import argparse
+import functools
 import os
 import re
 import struct
@@ -136,6 +137,13 @@ def is_imm(s):
     except (ValueError, AttributeError):
         return False
 
+@functools.lru_cache(None)
+def written_at_run_time():
+    """(address, bytes) of image_hashes.json's masks."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../pes21_import/image_hashes.json")) as f:
+        return [(int(va, 16), size) for section in json.load(f)["sections"].values() for va, size in section.get("mask", ())]
+
+
 class Image:
     """Byte source: the user's unpacked image. Records every read VA."""
     def __init__(self, path):
@@ -155,7 +163,9 @@ class Image:
         return blob
 
     def writable(self, va):
-        """True if the VA lives in a writable image section (.data etc).
+        """True if the VA lives in a writable image section (.data etc), or is one of the places image_hashes.json masks: there the
+        running program writes into a read-only section (the addresses of Windows' functions, above all), and the dump's word is that of
+        the PC and the start it was taken from.
 
         Reads the section table from the image itself (no bridge). The
         unpacked dump keeps the packed layout's section table, so VAs
@@ -191,6 +201,8 @@ class Image:
             except OSError:
                 pass
         from full_snapshot import IMPDATA_VOLATILE_RVA
+        if any(at <= va < at + size for at, size in written_at_run_time()):
+            return True
         for sva, ssize, wr, imp in self._secs:
             if sva <= va < sva + ssize:
                 return wr and not (imp and (va - BASE) & ~0xFFF not in IMPDATA_VOLATILE_RVA)
