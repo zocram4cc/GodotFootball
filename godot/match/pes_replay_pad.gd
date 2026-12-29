@@ -11,7 +11,7 @@ const BUTTONS := {JOY_BUTTON_DPAD_UP: 0x1, JOY_BUTTON_DPAD_DOWN: 0x2, JOY_BUTTON
 const STICKS: Array[JoyAxis] = [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y]
 const UPWARDS: Array[int] = [1, -1, 1, -1]  # XInput counts up as positive, Godot down
 # PES 2021's keys, as its settings have them: system.conf's name, the key, the button.
-const KEYS: Array = [["key-replay-x", KEY_A, JOY_BUTTON_X], ["key-replay-a", KEY_X, JOY_BUTTON_A], ["key-replay-b", KEY_D, JOY_BUTTON_B],
+const KEYS: Array = [["key-replay-a", KEY_X, JOY_BUTTON_A], ["key-replay-x", KEY_A, JOY_BUTTON_X], ["key-replay-b", KEY_D, JOY_BUTTON_B],
 	["key-replay-y", KEY_W, JOY_BUTTON_Y], ["key-replay-lb", KEY_Q, JOY_BUTTON_LEFT_SHOULDER], ["key-replay-rb", KEY_E, JOY_BUTTON_RIGHT_SHOULDER],
 	["key-replay-back", KEY_B, JOY_BUTTON_BACK]]
 const TRIGGER_KEYS: Array = [["key-replay-lt", KEY_Z], ["key-replay-rt", KEY_C]]
