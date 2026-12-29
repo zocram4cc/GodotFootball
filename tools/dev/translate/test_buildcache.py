@@ -167,7 +167,7 @@ class CorpusEntry(unittest.TestCase):
 
     def test_translator_modules_are_value_covered_so_they_are_not_file_dependencies(self):
         files = self.record()["files"]
-        for name in ("xlate.py", "flow.py", "pdata.py"):
+        for name in ("xlate.py", "flow.py", "pdata.py", "regsets.py"):
             self.assertFalse(any(os.path.basename(p) == name for p in files), name)
 
     def test_a_sys_exit_message_is_printed_and_exits_as_a_direct_run_does(self):
@@ -462,7 +462,7 @@ class StubsJsonEntriesThatRecordsUse(unittest.TestCase):
         self.run_dir = os.path.join(self.tmp.name, "run")
         os.makedirs(self.checkout)
         os.makedirs(os.path.join(self.run_dir, "gen"))
-        for name in ("buildcache.py", "xlate.py", "flow.py", "pdata.py", "stubs.py", "stubs.json"):
+        for name in ("buildcache.py", "xlate.py", "flow.py", "pdata.py", "regsets.py", "stubs.py", "stubs.json"):
             shutil.copy(os.path.join(HERE, name), self.checkout)
         self.cbc = load_copy(os.path.join(self.checkout, "buildcache.py"))
 
