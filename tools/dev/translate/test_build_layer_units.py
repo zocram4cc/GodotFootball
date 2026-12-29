@@ -72,7 +72,7 @@ def translated_again():
             for held in ({"0x140001010"}, {"0x140001010", "0x140001000"}, {"0x140001010", "0x140001000", "0x140001020"}):
                 build_layer.hold(frozenset(held))
                 before = len(done)
-                _, result = build_layer.kept_run("", d, "translator", ["140001010"])
+                _, result, _ = build_layer.kept_run("", d, "translator", ["140001010"])
                 out.append((len(done) - before, result[0][0]))
     finally:
         build_layer.translate_run, build_layer.load_translator = kept

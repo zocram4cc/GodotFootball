@@ -3,9 +3,10 @@
 
 Usage: tools/build_pes_layer.sh --exe PES_EXE --out DIR [--jobs N] [--windows] [--by-lookup] [--cxxflags FLAGS]
 
-By default a function's registers are its own locals and memory is plain loads and stores, at -O2 (pes_regs.hpp). --by-lookup builds
-the slower form at -O1, every access through PesMem, for the check builds, which compare what is read and written. --cxxflags adds
-compiler flags, for speed measurements.
+By default a function's registers are its own locals and memory is plain loads and stores, at -O2 (pes_regs.hpp), and a direct call
+moves only the registers its callee needs (regsets.py). --by-lookup builds the slower form at -O1, every access through PesMem and
+every register moved, for the check builds, which compare what is read and written. --cxxflags adds compiler flags, for speed
+measurements.
 
 DIR/units holds the generated C++ (several functions a file), DIR/obj an object for each, both named by the hash of what they are made
 from; DIR/runs keeps the translation of each group of functions with what it asked of the list. So a second run translates only the groups a
@@ -28,6 +29,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import layer_list  # noqa: E402
+import regsets  # noqa: E402
 
 REPO = os.path.join(HERE, "..", "..", "..")
 RUNTIME = os.path.join(REPO, "src", "pes", "translated")  # the headers the generated code includes, and pes_native.cpp
@@ -174,21 +176,40 @@ def hold(held, locals_form=False):
     listed, in_locals = held, locals_form
 
 
+def facts_of(run):
+    """What regsets needs of each function of the run just translated (in_locals)."""
+    if not in_locals:
+        return [None] * len(run)
+    import xlate
+    return [xlate.FACTS.pop(int(va, 16), None) for va in run]
+
+
 def kept_run(exe, runs_dir, made_by, run):
-    """(name, translate_run's result), from runs_dir if this translator made it and the list still answers what it asked as it did then."""
+    """(name, translate_run's result, facts_of(run)), from runs_dir if this translator made it and the list still answers what it asked as it did then."""
     name = digest(made_by, *run) + ".json"
     path = os.path.join(runs_dir, name)
     if os.path.exists(path):
         with open(path) as f:
             kept = json.load(f)
         if all((va in listed) == answer for va, answer in kept["asked"].items()):
-            return name, [(text, None) for text in kept["texts"]]
+            return name, [(text, None) for text in kept["texts"]], kept["facts"]
     asked = Asked(listed)
     load_translator(exe, asked)
     result = translate_run(exe, run)
+    facts = facts_of(run)
     if not any(why for _, why in result):
-        put(path, json.dumps({"asked": asked.answers, "texts": [text for text, _ in result]}))
-    return name, result
+        put(path, json.dumps({"asked": asked.answers, "texts": [text for text, _ in result], "facts": facts}))
+    return name, result, facts
+
+
+def narrowed(results, runs, full):
+    """The results with every direct call moving only what its callee needs (regsets). full: the addresses (hex) that take all."""
+    functions = {}
+    for run, (_, _, facts) in zip(runs, results):
+        for va, fact in zip(run, facts):
+            functions[int(va, 16)] = (None, 0) if fact is None or va in full else tuple(fact)
+    found = regsets.summaries(functions)
+    return [(name, [(text and regsets.narrow(text, found), why) for text, why in result], facts) for name, result, facts in results]
 
 
 def put(path, text):
@@ -228,15 +249,20 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False):
     runs_dir, names = os.path.join(out, "runs"), set()
     with concurrent.futures.ProcessPoolExecutor(jobs, initializer=hold, initargs=(held, locals_form)) as pool:
         runs = list(groups(addresses, wrapped))
-        for run, (name, result) in zip(runs, pool.map(functools.partial(kept_run, exe, runs_dir, made_by), runs)):
+        results = []
+        for run, result in zip(runs, pool.map(functools.partial(kept_run, exe, runs_dir, made_by), runs)):
+            results.append(result)
+            done += len(run)
+            if len(results) % 50 == 0:
+                print("translated %d of %d functions" % (done, len(addresses)), flush=True)
+        if locals_form:
+            results = narrowed(results, runs, replaced | {"%X" % int(w, 16) for w in wrapped})
+        for run, (name, result, _) in zip(runs, results):
             names.add(name)
             failed += [why for _, why in result if why]
             unit(replaceable("".join(text for text, _ in result if text), replaced))
             originals += [text.replace("\nvoid pes_fn_%s(PesState& s) {" % va, "\nvoid pes_generated_%s(PesState& s) {" % va)
                           for va, (text, _) in zip(run, result) if va in replaced and text]
-            done += len(result)
-            if len(units) % 50 == 0:
-                print("translated %d of %d functions" % (done, len(addresses)), flush=True)
     if failed:
         raise SystemExit("%d listed functions cannot be in the layer:\n%s" % (len(failed), "\n".join(failed[:20])))
     unit("".join(originals))  # PES's side of the check build (pes_replace.hpp)

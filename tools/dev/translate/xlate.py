@@ -26,6 +26,7 @@ import struct
 import threading
 import sys
 import flow
+import regsets
 import pdata
 import stubs as stub_table
 
@@ -974,6 +975,8 @@ def import_model_lines(op, jump, ret=0):
 # function VA -> {(site VA, image VA)}: the live reads of read-only image bytes each translated function still carries
 # (Emitter.note_live_ro). gen_translated fails the generation on any: the GF runtime maps no image, so such a read returns 0.
 LIVE_RO = {}
+# The --locals form's facts by address, for regsets.summaries.
+FACTS = {}
 
 # Declared read-only tables (ro_tables.json): the extent of each table a register-formed read walks without a guard the
 # translator can bound (a loop pointer, a parameter-driven index). Each is baked whole, so the read is the image's bytes.
@@ -2279,6 +2282,7 @@ def emit_function(em, va, lines, labels, jmpreg, pilot, stubs=None):
     trace_pc = bool(os.environ.get("GF_XLATE_TRACE"))  # lockstep: one GF_TRACE_PC per instruction (snapdiff build only)
     body = []
     em.lines, em.labels, em.guards = lines, labels, find_guards(lines)
+    em.texts = []  # the C++ of each instruction (regsets.py)
     for info in jmpreg.values():
         em.sw_tabs.update(info.get("tabs", {}))
     em.defs = reaching_defs(lines, jmpreg)
@@ -2350,6 +2354,7 @@ def emit_function(em, va, lines, labels, jmpreg, pilot, stubs=None):
         if out is None:
             out = ["/*UNHANDLED %s %s*/(void)0;" % (m, ", ".join(ops))]
         body.extend(loud_unhandled(l) for l in out)
+        em.texts.append("\n".join(out))
     if len(lines) > 1 and lines[-1][1].upper() not in ("RET", "JMP", "INT3", "UD2"):
         # Code that runs off the decoded body: PES continues in an entry the decode does not hold, or a call never returns. Returning
         # here would leave the caller's stack pointer in the callee's frame (0x140023B40, before pdata joined its epilogue).
@@ -2443,6 +2448,10 @@ def translate_one(image_path, asm_text, va, pilot, capstone_fallback=True,
     if enter:
         body.insert(0, "goto L_%X;" % v)
     LIVE_RO[va] = em.live_ro
+    if locals_form:  # what a call to this function and its own calls have to move; the packer's code is not bound to be read this way
+        entry_at = next((i for i, (a, _, _) in enumerate(lines) if a == v), 0)
+        rows = None if is_packed(v) else regsets.facts(lines, em.texts, jmpreg, lambda o: imm_val(o) if is_imm(o) else None)
+        FACTS[v] = (rows, entry_at)
     # tail jumps to in-set VAs: fill from the sibling set
     out = []
     for b in body:
