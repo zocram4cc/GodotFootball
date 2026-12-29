@@ -23,9 +23,10 @@ const CAMERAS := {12: 0xE0022, 13: 0xE0023, 7: 0xE001E, 5: 0xE0020, 6: 0xE0021, 
 		9: 0xE0006, 4: 0x50030}
 const DYNAMIC_WIDE := 3
 const CAMERA_STEPS := 10
+const CAMERA_PAGE := 0xC0087  # Camera Settings
 const CAMERA_SETTINGS: Array[String] = ["camera", "camera-zoom", "camera-height", "camera-angle"]
 const PAGES := {
-	0xC0087: {  # Camera Settings; the three bars count for the kinds named "custom", as in PES
+	CAMERA_PAGE: {  # the three bars count for the kinds named "custom", as in PES
 		"camera": [0xE0000, []],
 		"camera-zoom": [0xE000C, CAMERA_STEPS],
 		"camera-height": [0x1D0150, CAMERA_STEPS],
@@ -71,6 +72,7 @@ var _lists := PesMatchLists.new()
 var _values := {}
 var _file: PesSystemFile
 var _page := 0  # the title of the open one; 0: the first page, with the others' names
+var _first := 0  # the page it was opened on, which leads back out
 
 func _init() -> void:
 	for page: Dictionary in PAGES.values():
@@ -95,8 +97,9 @@ func setup(library: PesLibrary, scene: Node, file: PesSystemFile) -> Error:
 	_list.sounded.connect(sounded.emit)
 	return err
 
-func open() -> void:
-	_open_page(0)
+func open(page := 0) -> void:
+	_first = page
+	_open_page(page)
 
 func on(setting: String) -> bool:
 	return _values[setting] == 1
@@ -142,8 +145,8 @@ func _words(choice: Variant, among: Array) -> String:
 	return "%d%%" % choice if among == SCALES else _lists.text(choice)
 
 func _go_back() -> void:
-	if _page != 0:
-		_open_page(0)
+	if _page != _first:
+		_open_page(_first)
 		return
 	_list.close()
 	left.emit()

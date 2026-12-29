@@ -137,7 +137,7 @@ shown for the three in the table at the top only.
 
 **On the player page** (seen, skills given by file): ours stand first, because the page has ten lines and a man can have more skills. What a card does stands beside its name, in the column PES keeps for a second man.
 
-**Eighth Move:** no reader of its mark was found. The names of the cards for players without a name (2344, 2560, 43297, 9612, 3582) are ours. **Traps:** `0x1425EC290` and its neighbours hold
+**Eighth Move:** no reader of its mark was found. The names of the cards for Baggio 2344, Terry 2560, Jefferson 43297, Valdivia 9612 and van Persie 3582 are ours. **Traps:** `0x1425EC290` and its neighbours hold
 motion numbers, and several equal player numbers (1630, 1631): a compare with `+0x90` or `+0x48` of an object is a motion, not a player.
 
 ## Open
