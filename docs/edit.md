@@ -292,46 +292,46 @@ A player has up to two. Write them at the end of his `skills` line:
 single players; with these numbers any player can have them. If a player is given two from 163 on, only the first counts. PES does not
 show a player's celebration after every goal.
 
-The last column names the player where we know him; the middle one is his number in PES's database. What each celebration looks like is
-not written down yet.
+The middle column is the player's number in PES's database. PES has some players more than once, for different times of their career,
+so a name can stand here twice. What each celebration looks like is not written down yet.
 
 | celebration | PES player number | player |
 |---|---|---|
-| 163 | 815 |  |
-| 164 | 857 |  |
-| 165 | 866 |  |
-| 166 | 970 |  |
+| 163 | 815 | David Beckham |
+| 164 | 857 | Pep Guardiola |
+| 165 | 866 | Xavi |
+| 166 | 970 | Francesco Totti |
 | 167 | 1631 | Ronaldinho |
-| 168 | 2089 |  |
-| 169 | 2380 |  |
-| 170 | 2453 |  |
-| 171 | 2586 |  |
-| 172 | 2826 |  |
-| 173 | 3497 |  |
-| 174 | 4251 |  |
-| 175 | 7511 | Messi |
-| 176 | 8639 |  |
-| 177 | 36714 |  |
-| 178 | 42641 |  |
-| 179 | 113370 |  |
-| 180 | 115976 |  |
-| 181 | 117559 |  |
-| 182 | 118718 |  |
-| 183 | 121864 |  |
-| 184 | 123447 |  |
-| 185 | 125740 |  |
+| 168 | 2089 | Rafael van der Vaart |
+| 169 | 2380 | not known yet |
+| 170 | 2453 | Diego Maradona |
+| 171 | 2586 | Zlatan Ibrahimović |
+| 172 | 2826 | not known yet |
+| 173 | 3497 | Diego Forlán |
+| 174 | 4251 | Xabi Alonso |
+| 175 | 7511 | Lionel Messi |
+| 176 | 8639 | Gerard Piqué |
+| 177 | 36714 | Arturo Vidal |
+| 178 | 42641 | Philippe Coutinho |
+| 179 | 113370 | Jan Koller |
+| 180 | 115976 | Guti |
+| 181 | 117559 | Diego Maradona |
+| 182 | 118718 | David Beckham |
+| 183 | 121864 | Takefusa Kubo |
+| 184 | 123447 | David Beckham |
+| 185 | 125740 | Krzysztof Piątek |
 | 186 | 130523 | Ronaldinho |
-| 187 | 133704 |  |
-| 188 | 134567 |  |
-| 189 | 134583 |  |
-| 190 | 134622 |  |
-| 191 | 134632 |  |
-| 192 | 134666 |  |
-| 193 | 134671 |  |
-| 194 | 134684 |  |
-| 195 | 136057 |  |
-| 196 | 136067 |  |
-| 197 | 136074 |  |
+| 187 | 133704 | Ronaldinho |
+| 188 | 134567 | Xavi |
+| 189 | 134583 | not known yet |
+| 190 | 134622 | not known yet |
+| 191 | 134632 | not known yet |
+| 192 | 134666 | not known yet |
+| 193 | 134671 | not known yet |
+| 194 | 134684 | not known yet |
+| 195 | 136057 | Pep Guardiola |
+| 196 | 136067 | Frank Rijkaard |
+| 197 | 136074 | Xavi |
 
 ## SYSTEM: the game's settings
 

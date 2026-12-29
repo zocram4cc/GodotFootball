@@ -68,13 +68,13 @@ Their branch (`0x1421306EE` to `0x1421307A6`) needs a value `+0x38` of 0 and a m
 | Chapeau Touch | Insigne | two flick-over motions on a flick trap | NO (INF) | a flick trap: trick 1 or 2, `0x1407A0220` | 0/0/0/0 |
 | Sombrero Touch | Diego Souza | counts as having Sombrero in one trap choice | NO (INF) | trick 2, `0x14084D877` | 0/0/0/0 |
 | Turning Lean | Figo | leaning while he turns | YES, CONFIRMED (answers) | none | not traced |
-| Raw Strike | 2344 | his first touch has no error when another touched the ball last | YES, CONFIRMED (answers) | another man touched last, `0x14085EE66` | not traced |
-| Box Crosser | 2560 | throws himself in front of a shot in the box | the question YES, CONFIRMED; the dive OPEN (not counted) | a shot not yet struck, and a low block to the side in the box, `0x14072C080`, `0x140728831` | 2316/2555/2167/2580 |
-| Eighth Move | 43297 | a mark on his motions that nothing found reads | the question YES, CONFIRMED | none, `0x14074D41B` | 18110/10088/9071/8040 |
-| Switch Turn | 9612 | two turns of his own | RARELY, CONFIRMED | command 0x0C and a free motion, `0x1407DB017` | asks 0/0/5/8 |
+| Raw Strike | Baggio 2344 | his first touch has no error when another touched the ball last | YES, CONFIRMED (answers) | another man touched last, `0x14085EE66` | not traced |
+| Box Crosser | Terry 2560 | throws himself in front of a shot in the box | the question YES, CONFIRMED; the dive OPEN (not counted) | a shot not yet struck, and a low block to the side in the box, `0x14072C080`, `0x140728831` | 2316/2555/2167/2580 |
+| Eighth Move | Jefferson 43297 | a mark on his motions that nothing found reads | the question YES, CONFIRMED | none, `0x14074D41B` | 18110/10088/9071/8040 |
+| Switch Turn | Valdivia 9612 | two turns of his own | RARELY, CONFIRMED | command 0x0C and a free motion, `0x1407DB017` | asks 0/0/5/8 |
 | Nedved Drive | Nedved | his curled long kick | YES, CONFIRMED | motion 2380 picked | asks 49/38/66/29 |
-| Outside Touch | 3582 | his short pass with the outside of the foot | YES, CONFIRMED | motion 2747, `0x14071E667` | 737/606/419/429 |
-| Robben Drive | 3997 | his instep long kick | RARELY (never seen) | the kick table giving motion 2401, `0x14071E667` | 0/0/0/0 |
+| Outside Touch | van Persie 3582 | his short pass with the outside of the foot | YES, CONFIRMED | motion 2747, `0x14071E667` | 737/606/419/429 |
+| Robben Drive | Robben 3997 | his instep long kick | RARELY (never seen) | the kick table giving motion 2401, `0x14071E667` | 0/0/0/0 |
 | Star | (PES's stars) | the crowd greets him | RARELY, CONFIRMED (read) | a match level after extra time, `0x14045076A` | 0/0/0/0 |
 | Celebration of NUMBER | 35 players | his goal celebration | YES, CONFIRMED (seen on film) | bit 18 of his flags clear, `0x14047826F` | asks 6/4/1/3 |
 
@@ -157,7 +157,7 @@ kicks with flag 0 (`0x14071E606` to `0x14071E62E`), else his list entries (curle
 CONFIRMED.**
 
 ### Nedved Drive, Outside Touch, Robben Drive
-His motion instead of PES's, `0x1406B3560(lists, number, motion, list)`. Nedved: list 1, motion 2380. Outside Touch (3582) and Robben (3997): list 3, asked
+His motion instead of PES's, `0x1406B3560(lists, number, motion, list)`. Nedved (990): list 1, motion 2380. Outside Touch (van Persie 3582) and Robben (3997): list 3, asked
 only at `0x14071E667`, and only if the motion table marks the clip as having variants (`0x1406B2080`, `0x14071E63F`). Ours tries Curl Master, Joga Bonito,
 Step Master, Feint Artist and Nedved first, and takes the first that changes the motion. Nedved and Outside: **YES, CONFIRMED.** Robben, motion 2401 → 2409:
 list 3 was asked with motions 2365, 2398, 2408, 2520 and 2747, never 2401, and no card answer in sixteen matches. Nothing in it is a pad's; how often the

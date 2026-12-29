@@ -74,6 +74,12 @@ The panel's pages, in PES's order: pause: statistics, ball winning, attacking; f
 `src/pes/match_report.*` reads the record, `MatchFrame::report` carries it, `PesMatch.report()` hands it to `godot/match/hud/pes_match_report.gd` (the screens).
 `pes_menu_page.gd` holds what all of PES's pages share, `pes_setting_list.gd` is PES's list of settings, `pes_system_settings.gd` says what is in it and what a change does.
 
+- **The pause's buttons**, in PES's order (a picture of the running game): Select Sides, Help, Game Plan, Replay, Camera Settings, System Settings. Game
+  Plan is chosen first. The icons stand in a table at `0x1425BA520`. Here Select Sides is the page of the menus before a match, over the pitch, and Camera
+  Settings a page of the system settings. Missing: Help (PES's command list, for steering a man) and Replay (`Match/MatchReplay`, the play so far). Top Menu
+  stands last.
+- **Compared with pictures of PES** (29-12-26): the pause's and the half-time's panels have the same places, sizes, rows and texts. The competition's emblem
+  on the half-time statistics was not seen here, as the match tried had no competition.
 - **Pause:** Godot stops asking for frames, so PES's match, clock and sound stand still.
 - **Half-time:** the program waits in PES's own break. The order `breaks wait` makes it wait for `continue`; without it a break ends by itself after 600 logic frames, so
   `--one-match` and runs nobody watches go on as before. The game always gives it, except while it records a film.
