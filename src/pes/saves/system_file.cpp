@@ -43,6 +43,7 @@ constexpr SystemSetting KeyOf(std::string_view name, std::string_view key, std::
 }
 
 constexpr long kBig = 65534;
+constexpr long kLastScene = 0xFFFFFF;  // a scene is its category (1 to 8 are known) above bit 16, its number below
 
 constexpr SystemSetting kSettings[] = {
     Choice("match", "level", "level", kLevels, kDefault, "how good the computer is"),
@@ -63,10 +64,10 @@ constexpr SystemSetting kSettings[] = {
     Choice("stadium", "pitch", "pitch", kPitches, kDefault, "how wet"),
     Number("stadium", "ball", "ball", 0, kBig, kDefault, "PES's number of the ball"),
 
-    Number("cutscenes", "entrance scene", "entrance-scene", 0, kBig, kDefault, "the match menu writes these; scene 0 leaves it to PES"),
+    Number("cutscenes", "entrance scene", "entrance-scene", 0, kLastScene, kDefault, "the match menu writes these; scene 0 leaves it to PES"),
     Number("cutscenes", "entrance cup", "entrance-cup", 0, kBig, kDefault, {}),
     Number("cutscenes", "entrance stage", "entrance-stage", 0, kBig, kDefault, {}),
-    Number("cutscenes", "ending scene", "ending-scene", 0, kBig, kDefault, {}),
+    Number("cutscenes", "ending scene", "ending-scene", 0, kLastScene, kDefault, {}),
     Number("cutscenes", "ending cup", "ending-cup", 0, kBig, kDefault, {}),
     Number("cutscenes", "ending stage", "ending-stage", 0, kBig, kDefault, {}),
 
