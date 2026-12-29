@@ -59,19 +59,15 @@ Two matches of 711 against 701 at stadium 29 (a draw with extra time and a shoot
 - No other film ends sooner: goals, half time, full time and the shoot-out's films take as many frames as without the order. The table
   above says what PES's code allows, not what the order does yet.
 
-## Why the films ran on (seen 29-12-26), and the untested mend
+## Why the films run on (seen 29-12-26)
 
 A probe of every condition showed one that refused every film after the walk-in: the player is deaf (`+0x4E`). `0x141F60890` (a match's
 film) sets it for every scene but the ceremonies (`0x70001` to `0x7001B`, and `0x7001F` on), `0x141F621A0` (a result's) always, and so
 does the common set-up `0x141F5C9F0` when the context's `+0x522F` is set. INF: PES presses such a film from outside; the code that does
-was not found. The order now presses them after PES's other conditions, deaf or not.
+was not found, so the order leaves a deaf film alone.
 
 The goal's replay does not use its film's button. `0x1420B4180` reads button 8 itself, after PES's permission check, and its callers end
-the replay on a yes. `pes_match` answers it with a yes while the order stands (`pes_fn_1420B4180`).
-
-**Not proven.** The first build with this mend (layer built from source, current main merged in) played the ten-minute match with no
-`skip` at all to 87,460 frames and a score of 217 to 129, where the build before it gave 74,197 frames and 0 to 7. The cause is not known:
-the replaced replay function, or something in main's from-source layer.
+the replay on a yes.
 
 ## Skip and Replay Control
 
@@ -81,3 +77,11 @@ the replaced replay function, or something in main's from-source layer.
   (`0x1420B6980`) hands it out. Who asks, and which state follows, was not traced.
 - Which pad button 8 and 19 are was not established. PES's own prompt shows A for Replay Control, so the order `skip` should stay off A:
   Start on the pad, Space or Escape on the keyboard. Replay Control, when built: A, and the key C (no coach key uses it).
+
+## Open
+
+- The goal's replay: while `skip` is pending, set button 8 in the pad that `0x1420B4180` reads (`0x141B524C0`, the pad manager at
+  `0x1437F0A58`), for that frame alone. Whether a pad stands there in `pes_match` was not seen.
+- The films that are deaf: who presses them in PES.
+- Tried and taken out, not proven: pressing deaf films, and answering `0x1420B4180` by hand. The one build with both, with main's layer
+  built from source, played the ten-minute match without any `skip` to 217:129 where it had been 0:7. Which of them did it is not known.
