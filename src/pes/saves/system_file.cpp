@@ -51,6 +51,7 @@ constexpr SystemSetting kSettings[] = {
     Switch("match", "extra time", "extra-time", kDefault),
     Switch("match", "penalties", "shoot-out", kDefault),
     Switch("match", "injuries", "injuries", kDefault),
+    Switch("match", "all playing styles", "all-styles", kDefault, "on: every playing style works in every position, such as a goal poacher at centre-back"),
     Number("match", "substitutions", "substitutions", 0, 23, kDefault, "for each team"),
     Number("match", "extra substitutions", "extra-substitutions", 0, 23, kDefault, "more allowed in extra time"),
     Number("match", "home condition", "home-condition", 0, 4, kDefault, "PES's menu choices, counted from 0; random: each player his own", "random", 5),

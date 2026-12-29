@@ -32,6 +32,7 @@ struct MatchSettings {
   std::optional<uint32_t> grass, pitch;                    // the grass's length and the pitch's condition, 0 to 2, 1 normal
   std::optional<uint32_t> ball;                            // its number in Ball.bin; the install's default ball when there is no such one
   std::optional<uint32_t> level, injuries;                 // the computer's, from 0; 0 or 1
+  std::optional<uint32_t> all_styles;                      // 1: every playing style works in every position
   std::optional<uint32_t> substitutions, extra_substitutions;  // a side's, and how many more in extra time
     std::optional<uint32_t> home_condition, away_condition;  // of all the side's men; 5: each man's own at random
     std::optional<uint32_t> condition_seed;                  // the men's conditions are rolled from it, so that a plan and its match agree
@@ -45,7 +46,7 @@ inline constexpr SettingName kSettingNames[] = {
     {"minutes", &MatchSettings::minutes}, {"extra-time", &MatchSettings::extra_time}, {"shoot-out", &MatchSettings::shoot_out},
     {"stadium", &MatchSettings::stadium}, {"night", &MatchSettings::night}, {"weather", &MatchSettings::weather}, {"season", &MatchSettings::season},
     {"grass", &MatchSettings::grass}, {"pitch", &MatchSettings::pitch}, {"ball", &MatchSettings::ball}, {"level", &MatchSettings::level},
-    {"injuries", &MatchSettings::injuries}, {"substitutions", &MatchSettings::substitutions}, {"extra-substitutions", &MatchSettings::extra_substitutions},
+    {"injuries", &MatchSettings::injuries}, {"all-styles", &MatchSettings::all_styles}, {"substitutions", &MatchSettings::substitutions}, {"extra-substitutions", &MatchSettings::extra_substitutions},
     {"home-condition", &MatchSettings::home_condition}, {"away-condition", &MatchSettings::away_condition},
     {"home-kit", &MatchSettings::home_kit}, {"away-kit", &MatchSettings::away_kit}, {"condition-seed", &MatchSettings::condition_seed},
     {"entrance-scene", &MatchSettings::entrance_scene}, {"entrance-cup", &MatchSettings::entrance_cup}, {"entrance-stage", &MatchSettings::entrance_stage},

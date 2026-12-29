@@ -146,6 +146,9 @@ A line holds, in this order:
 
 His own position is always an `A`.
 
+A playing style works only in the positions PES allows it in, so a centre-back with `Goal Poacher` plays as if he had none.
+To make every style work everywhere, set `all playing styles  on` under `match` in [`system.conf`](system-file.md).
+
 See [Skills](#skills) and [goal celebrations](#goal-celebrations) below.
 
 ```text
