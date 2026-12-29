@@ -18,12 +18,11 @@ void Show(const PadInput& input) {
   if (std::exchange(g_shown.pad, input) != input) ++g_shown.packet;
 }
 
-// PES's larger text for its pads, with the button of Replay Control (19). The game puts it in place when the byte +0xBA of its root changes to 1,
-// which the start of our saved matches never did.
+// PES's larger text for its pads, with the button of Replay Control (19). PES's input step (0x140402D80), a job of every frame, puts it in place when
+// the byte +0xBA of the root changes to 1, which the start of our saved matches never did.
 void GivePadsAllButtons() {
-  constexpr uint64_t kRoot = 0x14149A470, kLargerText = 0xBA, kRenewTexts = 0x140402D80;
+  constexpr uint64_t kRoot = 0x14149A470, kLargerText = 0xBA;
   Store(CallPes(kRoot, {}) + kLargerText, uint8_t{1});
-  CallPes(kRenewTexts, {});
 }
 
 // Reads the controllers that are plugged in. PES's whole round (0x141B5DB50) would ask DirectInput too.

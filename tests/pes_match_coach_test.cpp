@@ -46,7 +46,7 @@ uint64_t CallPes(uint64_t va, std::initializer_list<uint64_t> arguments) {
   const uint64_t* const a = arguments.begin();
   if (va == 0x141523430) Word<uint8_t>(a[0] + 0x21 * a[2] + 1) = uint8_t(100 + a[1]);
   if (va == 0x14149A470) return g_root;
-  if (va == 0x140402D80 || va == 0x141B5DFA0) g_pad_calls.push_back(va);
+  if (va == 0x141B5DFA0) g_pad_calls.push_back(va);
   return 0;
 }
 
@@ -131,7 +131,7 @@ class Coach : public testing::Test {
 };
 
 TEST_F(Coach, AReplayAloneSeesTheController) {
-  constexpr uint64_t kDevicesPage = 0x1437F0000, kDevicesSlot = 0x1437F0AF8, kRenew = 0x140402D80, kRead = 0x141B5DFA0;
+  constexpr uint64_t kDevicesPage = 0x1437F0000, kDevicesSlot = 0x1437F0AF8, kRead = 0x141B5DFA0;
   constexpr uint16_t kX = 0x4000;
   ASSERT_EQ(mmap(reinterpret_cast<void*>(kDevicesPage), 0x1000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0),
             reinterpret_cast<void*>(kDevicesPage));
@@ -157,7 +157,7 @@ TEST_F(Coach, AReplayAloneSeesTheController) {
 
   Word<uint8_t>(owner_ + 0x2D) = 0;
   FeedReplay();
-  EXPECT_EQ(g_pad_calls, (std::vector<uint64_t>{kRenew, kRead}));
+  EXPECT_EQ(g_pad_calls, std::vector<uint64_t>{kRead});
   EXPECT_EQ(Word<uint8_t>(g_root + 0xBA), 1);
   const PadState held = PadShown(0);
   EXPECT_EQ(held.pad, (PadInput{kX, {0, 255}, {-32768, 32767, 0, 1}}));
