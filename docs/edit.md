@@ -36,15 +36,10 @@ It says `fine`, or names the line that is wrong.
 
 ## Get the folder from a save
 
-First the game must be installed as [the install guide](install.md) says. The tool that reads saves is not part of that
-guide's build; build it once, in the game's folder:
+First the game must be installed as [the install guide](install.md) says. The save is the file `EDIT00000000` in the PES
+game's `save` folder under `Documents/KONAMI`. Saves of PES 2017, 2018, 2019, 2020 and 2021 can be read.
 
-```sh
-cmake --build build --target pes_teams
-```
-
-The commands here are for Linux. The save is the file `EDIT00000000` in the PES game's `save` folder under
-`Documents/KONAMI`. Saves of PES 2017, 2018, 2019, 2020 and 2021 can be read. Put your own paths in:
+Type these commands in the game's folder, with your own paths. They are for Linux:
 
 ```sh
 build/apps/pes_teams --export "/path/to/EDIT00000000" "$HOME/my-edit"     # every team of the save
@@ -75,10 +70,11 @@ To play one file without a folder, use `--home-file FILE` or `--away-file FILE`.
 **A number at the start of a file's name** must be the number of the team inside; the rest of the name is for you. A
 second file with the same team is refused. The game never writes your team files.
 
-**Models of older games.** A team's line `models pes 2017` (or 2014 to 2021) says whose faces, kits, boots and gloves it
-wears. For PES 2014 to 2017, name that game's folder in `system.conf` under `paths`, as `pes17` (`pes16`, `pes15`,
-`pes14`); without it the team is drawn from PES 2021. For one start, `--home-looks FOLDER` and `--away-looks FOLDER` give
-one side's folder, whatever the team file says.
+**Models of older games.** A team's line `models pes 2017` says from which game its faces, kits, boots and gloves come. PES
+2014, 2015, 2016, 2017 and 2021 work. For the older four, write that game's folder into `system.conf` under `paths`, as
+`pes14`, `pes15`, `pes16` or `pes17`. Without a folder, and for PES 2018 to 2020, the team is drawn from PES 2021.
+
+For one start, `--home-looks FOLDER` and `--away-looks FOLDER` give one side's folder, whatever the team file says.
 
 ## The team file
 
@@ -103,8 +99,8 @@ beginning with its `team` line.
 models pes 2017
 ```
 
-The game whose faces, kits, boots and gloves the team wears, PES 2014 to 2021 ([more](#play-with-it)). A team taken out
-of a save names the save's game; change it if your models are in another.
+The game whose faces, kits, boots and gloves the team wears ([which ones work](#play-with-it)). A team taken out of a
+save names the save's game; change it if your models are in another.
 
 ```text
 players
@@ -165,9 +161,9 @@ rest
   9 312 4:ab01 84:504c414345
 ```
 
-What a player's record in the save holds that has no name here yet (motions, the face editor's settings): the record's
-size, then, for each stretch that is not zero, its place and its bytes in hex. Leave it as it is: the game keeps it so
-that nothing is lost. A player without such a line has nothing there.
+The parts of a player's record that we have no names for yet, such as his motions and the face editor's settings. They are
+kept so that nothing from your save is lost; leave these lines as they are. Each gives the size of the record, then the
+place and the bytes, in hex, of every part that is not zero.
 
 ```text
 preset 1
@@ -207,9 +203,9 @@ The advanced instructions are:
   Centring Targets, False Winger, Defensive, Anchoring
 - in defence: `off`, Swarm the Box, Deep Defensive Line, Gegenpress, Tight Marking, Counter Target, Wing Back
 
-Defensive, Anchoring and Counter Target are for one of your
-players: write that player's shirt number behind them. Tight Marking is about an opponent: its number is PES's own for
-him, not a shirt number. Leave it as your save had it, or write `-` for nobody.
+Defensive, Anchoring and Counter Target are for one of your players: write his shirt number behind them. Tight Marking is
+about an opponent, and its number is PES's own for him, not a shirt number. Leave it as your save had it, or write `-` for
+nobody.
 
 ```text
 set pieces   long free kick 9, short free kick 9, 2nd taker 1, left corner 9, right corner 9
@@ -228,8 +224,7 @@ Where the file asks for a player, write his shirt number. If two wear the same n
 ## Words and numbers
 
 Capitals do not matter. The names of settings, skills, playing styles and instructions are the ones PES 2021's English
-menu uses. A save can hold a value that has no name. Such a value stands as a
-number, and the file keeps it as it is.
+menu uses. A value without a name stands as a number, and the file keeps it as it is.
 
 ## Mistakes in a file
 
@@ -274,8 +269,7 @@ skills
   9  "Some Name"  Goal Poacher | Heading, Lurker, Curl Master
 ```
 
-Our 23 extra skills go in the same list: All Out, Sweeper Keeper, Feint
-Artist, Lurker, Storming Full Back, Thunder Free Kick, Joga Bonito, Step Master, Cut-in Touch, Curl Master, Show Fall,
+Our 23 extra skills go in the same list: All Out, Sweeper Keeper, Feint Artist, Lurker, Storming Full Back, Thunder Free Kick, Joga Bonito, Step Master, Cut-in Touch, Curl Master, Show Fall,
 Sole Trap, Roulette Touch, Chapeau Touch, Sombrero Touch, Turning Lean, Raw Strike, Box Crosser, Eighth Move, Switch
 Turn, Nedved Drive, Outside Touch and Robben Drive. [What each does, and whether you will see it](../src/pes/player_skills/README.md).
 

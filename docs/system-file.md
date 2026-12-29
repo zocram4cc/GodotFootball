@@ -1,12 +1,12 @@
 # system.conf: the game's settings
 
-`system.conf` holds the game's settings in plain words. The game makes it on the first start, with every
-setting in it and its choices beside it. Change it in any text editor, or in the game's menus: a menu rewrites only the value you
-changed, and keeps your lines, their order and your comments.
+`system.conf` holds the game's settings in plain words. The game makes it on the first start, with every setting in it and its
+choices beside it. Change it in any text editor, or in the game's menus: a menu rewrites only the value you changed, and keeps
+your lines, their order and your comments.
 
 ## Where it is
 
-The first of these that applies:
+The game uses the first of these that there is:
 
 1. the file given with `--system FILE`;
 2. `system.conf` in the folder given with `--edit FOLDER`;
@@ -44,7 +44,7 @@ skipped, and the message names the nearest one; a value out of range leaves its 
 
 ## Not in the file
 
-The two teams, their kits, the seed, and which controller stands on which side belong to one match and are asked each time. A pad's
-buttons are PES's own.
+The two teams, their kits and which controller plays for which side belong to one match, so they are chosen each time. The buttons
+of a controller are PES's own and cannot be changed yet.
 
 PES 2021's own settings (`SYSTEM00000000`, beside its `EDIT00000000`) are not read yet ([why](re/pes-re-system-save.md)).
