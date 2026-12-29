@@ -1,11 +1,15 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "os/file.hpp"
 #include "pes/exe.hpp"
 #include "pes/mtar.hpp"
 #include "pes/strcode.hpp"
@@ -54,6 +58,34 @@ TEST(PeImage, MapsVirtualAddressesThroughSections) {
   EXPECT_EQ(pe->ReadU64(BASE + 0x1000), strVa);
   EXPECT_EQ(pe->ReadCString(strVa), "run_3_3");
   EXPECT_FALSE(pe->ReadU64(BASE + 0x5000));  // outside every section
+}
+
+// The exe's file and the program in memory: a dump of the running game is the latter, and must come through unchanged.
+TEST(PeImage, LaysTheExeOutAsInMemoryAndTakesADumpAsItIs) {
+  auto exe = OneSectionPe(0x140000000);
+  Put<uint32_t>(exe, 0x80 + 24 + 56, 0x2000);       // SizeOfImage
+  Put<uint32_t>(exe, 0x80 + 24 + 60, 0x200);        // SizeOfHeaders
+  Put<uint32_t>(exe, 0x80 + 24 + 0xF0 + 8, 0x100);  // the section: shorter in memory than in the file
+  std::fill(exe.begin() + 0x400, exe.end(), uint8_t{0x5A});
+  std::vector<uint8_t> in_memory(0x2000, 0);
+  std::copy_n(exe.begin(), 0x200, in_memory.begin());
+  std::fill_n(in_memory.begin() + 0x1000, 0x100, uint8_t{0x5A});
+
+  const auto folder = std::filesystem::temp_directory_path() / ("pes_exe_test_" + std::to_string(::testing::UnitTest::GetInstance()->random_seed()));
+  std::filesystem::create_directories(folder);
+  for (const auto& content : {exe, in_memory}) {
+    const std::string path = os::Utf8Of(folder / "image");
+    std::ofstream(os::PathOf(path), std::ios::binary).write(reinterpret_cast<const char*>(content.data()), std::streamsize(content.size()));
+    std::string err;
+    std::FILE* const file = pes::OpenInMemory(path, &err);
+    ASSERT_TRUE(file) << err;
+    std::vector<uint8_t> got(size_t(os::FileSize(file)));
+    ASSERT_TRUE(os::SeekFile(file, 0));
+    EXPECT_EQ(std::fread(got.data(), 1, got.size(), file), got.size());
+    std::fclose(file);
+    EXPECT_EQ(got, in_memory);
+  }
+  std::filesystem::remove_all(folder);
 }
 
 TEST(PeImage, RejectsNonPe) {

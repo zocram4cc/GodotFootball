@@ -280,6 +280,10 @@ add_test(NAME translate_image_reads_test
 \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_image_reads.py'")
 set_tests_properties(translate_image_reads_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
+# PES2021.exe reads as the program lies in memory, as a dump of the running game does (src/pes/exe.hpp and tools/pes21_import/pes_image.py).
+add_test(NAME pes_image_test
+  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/pes21_import/test_pes_image.py)
+
 # The translator's form with local registers (xlate.py --locals, pes_regs.hpp) leaves the plain form's registers, flags and memory:
 # a synthetic image, translated both ways, compiled with clang++ and run. Without GF_DIFF_PYTHON the test skips (77).
 add_test(NAME translate_local_registers_test
