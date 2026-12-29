@@ -35,7 +35,7 @@ So the most a chance can gain from abilities is 45 points, and one playing style
 
 | grade | made of | good from | best from |
 |---|---|---|---|
-| Dribbling | the mean of dribbling, speed and acceleration, 2 less if dribbling or speed is under 82; 1 for each of Scissors, Flip Flap, Marseille Turn, Sole Control, Double Touch, Cut Behind & Turn, 3 at most | 83 | 88 |
+| Dribbling | the mean of dribbling, speed and acceleration, 2 less if dribbling or speed is under 82; 1 for each of Scissors, Flip Flap, Marseille Turn, Sole Control, Double Touch, Cross Over Turn, 3 at most | 83 | 88 |
 | Long passes | lofted pass; 2 for Weighted Pass, 2 for Pinpoint Crossing, 1 for Low Lofted Pass | 83 (82 for goalkeepers, centre backs and forwards) | 88 |
 
 **The team's setting Build Up** counts in the long ball and the cross: with Long Pass everybody counts as a crosser, and crosses without waiting.
