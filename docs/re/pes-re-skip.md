@@ -81,7 +81,7 @@ replays: each cut goes through the cup's wipe as usual, and the pause menu stays
 
 ## Replay Control
 
-Not built yet. Read from the code on 29-12-26; no run has shown it.
+Read from the code and written on 29-12-26. No match has run with it yet.
 
 **How it starts.** The goal's replay reads button 19 (`0x1420B79E3`) and keeps the answer in `+0x669`; its vtable slot 1 (`0x1420B6980`)
 hands it out. In every frame of a replay the match's owner (state `0x11`, `0x141FDB520`) asks that slot. On a yes he calls `0x14142D1E0`,
@@ -125,19 +125,25 @@ The controller's own order is taken to be that of XInput's bits (INF). Then PES'
 - **The larger text.** `0x140402660` works only when the byte `+0xBA` of the game's root (`0x14149A470`) differs from the one it kept at
   `0x1436F0288`. In a running PES the kept one is 1. In our saved matches both are 0, so it never ran: their pads have 18 buttons, and a pad
   answers "not pressed" for any number beyond its own (`0x141B526C0`). Button 19 cannot come.
-- **The input.** `ControllerState` in `apps/pes_match_boot.cpp` stands for `XInputGetState` and shows two pads at rest. `NoInputDevices` says
-  that there is no keyboard. `LookForPads`, the round in which PES reads its controllers, runs only in PES's own start, not in a match.
+- **The input.** `ControllerState` in `apps/pes_match_boot.cpp` stands for `XInputGetState` and showed two pads at rest. A saved match did not
+  read them again: PES does that in a thread of its own (`0x141B5C880`), which does not run here.
 
-To build it:
+**What is written.**
 
-1. Set `+0xBA` to 1 and call `0x140402D80`, PES's own way to renew the texts.
-2. Godot sends the buttons and sticks, from the keyboard or a controller.
-3. `ControllerState` hands them to PES, in replays alone. At any other time both pads stay at rest, or the match would take a press for a
-   coach's.
-4. The match calls `LookForPads` once a frame.
+1. `godot/match/pes_replay_pad.gd` gathers what the controllers and the keyboard hold and sends it as the order `pad`. The keys are those of
+   the saved match; `system.conf` can change those of the buttons. Meanwhile they do nothing for the coaches.
+2. `apps/pes_match_pads.cpp` shows that to PES in a goal's replay alone. At any other time both pads are at rest, or the match would take a
+   press for a coach's.
+3. With the first order of a replay it sets `+0xBA` to 1 and calls `0x140402D80`, PES's own way to renew the texts.
+4. Before each frame of the replay it calls `0x141B5DFA0`, which reads the controllers. PES's whole round (`0x141B5DB50`) would ask
+   DirectInput too, which has no devices here.
 
-INF: PES then steers its replay itself. To be seen in the first run: that the pads in a saved match take the new text and new input.
+Without a `pad` order nothing of this runs. Godot sends the first one at the start of every goal's replay, pressed or not. Start, Space and
+Escape still skip.
+
+**To be seen in the first run.** That the pads in a saved match take the new text and new input; that PES passes on what they read to the
+replay (`0x141B53060`, whose caller was not found); that PES then steers its replay itself; that a match in which nobody presses anything
+stays the same.
 
 **Open.** Which button leaves Replay Control: the owner goes on to step 6 when the replay says it is over (`0x1420B2B70`). What A, LT and RT
-change while nobody steers: A moves the replay through up to four settings (`+0x64C`). Until this is built, A sends `skip` here; in PES it
-does not.
+change while nobody steers: A moves the replay through up to four settings (`+0x64C`).

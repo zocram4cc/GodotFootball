@@ -31,6 +31,7 @@
 #include "pes_match_coach.hpp"
 #include "pes_match_files.hpp"
 #include "pes_match_no_graphics.hpp"
+#include "pes_match_pads.hpp"
 #include "pes_match_addresses.hpp"
 #include "pes_match_flow.hpp"
 #include "pes_match_heap.hpp"
@@ -411,13 +412,12 @@ void StartThread(PesState& s) {
   s.gpr[RAX] = 0;
 }
 
-// Two controllers are plugged in, one for each coach, and nobody touches them: without them PES stops a running match, asks for the sides again and takes
-// the coaches off. The packet's number never changes, as with a pad at rest.
+// Two controllers are plugged in, one for each coach: without them PES stops a running match, asks for the sides again and takes the coaches off. Nobody
+// touches them but in a replay (pes_match_pads.hpp).
 constexpr uint32_t kControllers = 2, kNotConnected = 1167;  // ERROR_DEVICE_NOT_CONNECTED
 void ControllerState(PesState& s) {  // XInputGetState(which, state)
-  constexpr size_t kStateBytes = 0x10;
   const bool there = uint32_t(s.gpr[RCX]) < kControllers;
-  if (there) std::memset(reinterpret_cast<void*>(s.gpr[RDX]), 0, kStateBytes);
+  if (there) Store(s.gpr[RDX], PadShown(uint32_t(s.gpr[RCX])));
   s.gpr[RAX] = there ? 0 : kNotConnected;
 }
 void ControllerAbilities(PesState& s) {  // XInputGetCapabilities(which, flags, abilities): an Xbox 360 pad's

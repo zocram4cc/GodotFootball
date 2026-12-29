@@ -53,6 +53,7 @@
 #include "pes_match_frame.hpp"
 #include "pes_match_light.hpp"
 #include "pes_match_nets.hpp"
+#include "pes_match_pads.hpp"
 #include "pes_match_popups.hpp"
 #include "pes_match_process.hpp"
 #ifdef PES_READS
@@ -330,6 +331,7 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
     script.Apply(g_frame_number);
     TakeOrders(orders);
     CarryOutOrders(orders, options.edit_folder);
+    FeedReplay();
     SetCamera();
     AnswerLightPackages();
     StopMovies();

@@ -97,6 +97,7 @@ class PesMatch : public RefCounted {
   bool hidden_stands_cast() const { return !now_.camera.stands.no_shadow; }
   bool scene_exposure() const { return now_.camera.scene_exposure; }
   bool play_camera() const { return now_.debug.owner_state == pes::kOwnerPlays && !now_.debug.scene; }  // the match's own camera, no scene's or replay's
+  bool replays() const { return now_.debug.owner_state == pes::kOwnerReplays; }  // a goal's replay, or the highlights
   int64_t scene_hidden() const { return now_.objects.hidden; }  // a bit per pes::MatchShown flag
   Array moved_objects(double alpha) const;  // of {model, skeleton, transform}: those a skeleton moves
   void pose_scene_object(int index, Skeleton3D* skeleton, double alpha) const;  // the bones of moved_objects()[index]
