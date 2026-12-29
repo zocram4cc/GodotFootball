@@ -1639,6 +1639,7 @@ static void PutIn(void (*theirs)(PesState&), void (*ours)(PesState&), uint64_t v
   constexpr uint8_t kJump = 0xE9;  // and 32 bits, from behind them
   const auto from = reinterpret_cast<uint64_t>(theirs);
   const int32_t way = int32_t(reinterpret_cast<uint64_t>(ours) - (from + 5));
+  if (!pes_layer_kept_apart(va)) Die("a function written over may be inlined into its callers: build the layer knowing of it (build_layer.py)", va);
   if (!os::OpenCode(from, 1 + sizeof way)) Die("a function of the layer stays closed", va);
   Store(from, kJump);
   Store(from + 1, way);

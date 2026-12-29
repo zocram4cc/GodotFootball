@@ -430,9 +430,8 @@ Timed on a quiet PC, on the same 3,000 frames as section 0 (median, ms a frame):
 2.554, trained with ThinLTO 2.245.
 
 ThinLTO lets the compiler inline small functions across the library's files. Both its matches ended in a segmentation fault while
-the match was being taken down, after the last frame: 0x142310248 reads through the global 0x143AAC518, which is null. It is reached
-from the release of a sound cue sheet (0x1422EE878). Why the other layers get through that release is **not known yet**, so this
-form is not usable.
+the match was being taken down. The cause (read, not yet shown by a fixed build): `pes_match` writes a jump over the entry of some
+functions when it starts, and the inlined copy of such a function never reaches the jump, so PES's own code runs.
 
 ### How it is used
 
@@ -460,9 +459,29 @@ before the merge of 29-12-26's half-time change.
 
 ### Hooks and inlining
 
-`pes_match` takes over 311 functions: 291 it defines itself and 20 it wraps (`--wrap`). The library marks the first kind weak and the
-second never inlined, and writes the list into `hooks.txt` beside itself. Before `pes_match` is linked, `check_hooks.py` fails the
-build if a hook is not on that list. No match has yet shown that the hooks act in a ThinLTO build.
+`pes_match` takes functions of the library over in three ways. It defines some itself (291), it wraps some at link time (20,
+`--wrap`), and when it starts it writes a jump over the entry of others (610: those `kWrittenAnew` lists and the scrambled
+functions of the network's code, in `apps/pes_match_boot.cpp`).
+
+The third way was not handled, in any form of the library, today's included:
+
+- **Bypassed hooks.** The compiler inlines or drops small functions inside one file even without ThinLTO. In today's library 47
+  patched functions can be reached from a caller that no longer calls them (48 counting one packed caller that cannot be checked).
+  There PES's own code runs in place of ours. Whether a match gets to any of these calls is not known.
+- **Registers not moved.** The narrower write-backs of section 10 treated a patched function like any other, so 623 call sites move
+  only what PES's own body needs, not what our stand-in reads and writes. No compared match showed a difference.
+
+Now `build_layer.py` reads the lists from the sources and the image, and builds each function `pes_match` takes over so that the
+compiler cannot get round the hook. A patched one is never inlined, its callers learn nothing from its body, its entry has five
+bytes of room for the jump, and calls to it move every register. Two checks fail loudly instead of leaving a hook idle:
+
+- before `pes_match` is linked, `check_hooks.py` fails the build if the sources name a hook the library was built without;
+- when `pes_match` starts, it refuses to write a jump into a function the library did not keep apart, whichever list named it.
+
+The functions `PES_BOOT_SKIP` names (a tool for exploring PES's start) are known only when the program runs, so the library has to
+be built with the same variable set.
+
+**Not yet built or run.**
 
 ### What it costs to build
 

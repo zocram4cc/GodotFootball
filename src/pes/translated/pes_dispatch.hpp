@@ -16,6 +16,9 @@ struct PesDispatch {
 };
 
 PesDispatch pes_dispatch_lookup(uint64_t t);
+// Whether the library was built leaving this function's entry alone for a jump written there at run time: never inlined, never
+// looked into by a caller, and with room for the jump (build_layer.py, whose library defines this).
+bool pes_layer_kept_apart(uint64_t va);
 // Returns only in a GF_PES_SURVEY run (pes_survey.hpp); otherwise it aborts.
 void pes_dispatch_missing(uint64_t t);
 
