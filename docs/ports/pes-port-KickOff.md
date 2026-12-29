@@ -34,9 +34,8 @@ PES takes the captured match down, loads the new one and walks both teams out. I
 | 206 to 6465 | 0xE, 7 | the entrance (104 s) |
 | 6467 to | 0xF, 0x10 | the kick-off's state |
 
-**Skipping the entrance.** The scenes hang at owner `+0x18F38`. Their player `0x141F59380` (step at `+0x1D8`; 6 = a scene runs, 7 = the end) looks at `+0x56`, "a button was
-pressed": with everything loaded (`+0x21C` = 0x1F) and `+0x4B` ("may be skipped", which the owner sets) it sets `+0x55`, and all scenes end. `pes_match` writes `+0x56` for the
-order `skip`, and by itself while a match waits to be left, because the owner takes `0x1050005` only from state 0x10 on.
+**Skipping the entrance.** The order `skip` presses PES's button for the walk-in's film once it plays; PES ends the film if it may be
+skipped. It is the same for every film of a match: `docs/re/pes-re-skip.md`.
 
 What PES waited for that is not here, and what answers it now (`apps/pes_match.cpp`):
 

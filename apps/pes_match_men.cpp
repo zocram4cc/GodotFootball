@@ -19,7 +19,7 @@ constexpr uint64_t kJointStride = 16;
 constexpr uint64_t kHumanModel = 0x148, kHumanBones = 0x150;  // cobra::rc::scene::CharacterImpl; the ring of his finished poses
 constexpr uint64_t kModelShown = 0x25;                        // CharacterImpl: a byte
 constexpr uint64_t kFaceHandsHands = 0x48;  // its ring of hands: the left and the right one after the other
-constexpr uint64_t kDirector = 0x1436F3F88, kDirectorScene = 0x1E0, kReplayScene = 0x350, kOwnerEntrance = 0x18F38, kOwnerEnding = 0x18F40, kSceneMain = 0xE0, kMainMen = 0xC70, kMainMenEnd = 0xC78;
+constexpr uint64_t kSceneMain = 0xE0, kMainMen = 0xC70, kMainMenEnd = 0xC78;
 constexpr uint64_t kSceneManPosition = 0x08, kSceneManHeading_deg = 0x14, kSceneManId = 0x374, kSceneManPlays = 0x41A;
 constexpr float kRadPerDegree = 3.14159265f / 180;
 constexpr uint64_t kBonesJoints = kSetJoints;            // CharacterBonesRotTrans: every joint but the body

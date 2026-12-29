@@ -82,17 +82,50 @@ void StopMovies() {
   }
 }
 
-// A button during the walk-in: its scenes' player (0x141F59380) sees this byte at its next step and ends them all, once everything is loaded and as
-// long as PES lets them be skipped.
-// False: PES still loads the match, and the button waits.
-bool SkipWalkIn() {
+namespace {
+
+// Every film PES plays in a match, the walk-in, a goal's, a card's, a substitution's, a break's, the end's and a replay's, is a fox FixDemo
+// player, and each looks for its button itself while it plays (step 6), in vtable slot 13 (0x141F57440): no for a player that does not listen
+// (+0x4E), no unless slot 20 (0x141F59DC0) says this film may be skipped now, no for a goal's scene whose holder says so (+0x1B0, its
+// object's +0x88), and then the pads' button 8. There are no pads here, so the order goes through the same conditions and does what the
+// button's press does (slot 9, 0x141F18CC0: the bytes +0x54 and +0x56). The player ends its film at that step if it may (+0x4B) and all is
+// loaded. docs/re/pes-re-skip.md.
+bool HeldBack(uint64_t player) {
+  constexpr uint64_t kHolder = 0x1B0, kObjectOfHolder = 0x14041B640, kHolderAllows = 0x88, kFilms = 0x08, kFilmsEnd = 0x10;
+  constexpr uint32_t kFirstGoalScene = 0x30001, kGoalScenes = 0x1B5;
+  const uint64_t holder = At<uint64_t>(player + kHolder), object = holder ? CallPes(kObjectOfHolder, {holder}) : 0;
+  return object && !At<uint8_t>(object + kHolderAllows) && At<uint64_t>(player + kFilms) != At<uint64_t>(player + kFilmsEnd) &&
+         At<uint32_t>(At<uint64_t>(player + kFilms)) - kFirstGoalScene < kGoalScenes;
+}
+
+// Whether the player looks for its button now; if it does and PES's conditions hold, it is pressed.
+bool PressSkip(uint64_t player) {
+  constexpr uint64_t kPoll = 0x141F57440, kPollSlot = 13 * 8, kMaySlot = 20 * 8, kStep = 0x1D8, kDeaf = 0x4E, kPressed = 0x54, kByButton = 0x56;
+  constexpr uint32_t kPlays = 6;
+  if (!player) return false;
+  const uint64_t table = At<uint64_t>(player);
+  if (At<uint64_t>(table + kPollSlot) != kPoll || At<uint32_t>(player + kStep) != kPlays) return false;
+  if (!At<uint8_t>(player + kDeaf) && uint8_t(CallPes(At<uint64_t>(table + kMaySlot), {player, 1})) && !HeldBack(player)) {
+    Store(player + kPressed, uint8_t{1});
+    Store(player + kByButton, uint8_t{1});
+  }
+  return true;
+}
+
+}  // namespace
+
+bool SkipScene(bool walk_in_only) {
   constexpr uint8_t kWalkIn = 0x0E, kWalkInRuns = 7;
-  constexpr uint64_t kScenes = 0x18F38, kSkipPressed = 0x56;
   const uint64_t owner = At<uint64_t>(kMatchOwner);
   if (!owner || At<uint8_t>(owner + kOwnerState) < kWalkIn) return false;
-  if (At<uint8_t>(owner + kOwnerState) > kWalkIn) return true;
-  if (At<uint8_t>(owner + kOwnerStep) < kWalkInRuns) return false;
-  if (const uint64_t scenes = At<uint64_t>(owner + kScenes)) *reinterpret_cast<uint8_t*>(scenes + kSkipPressed) = 1;
+  const bool walk_in = At<uint8_t>(owner + kOwnerState) == kWalkIn;
+  if (walk_in && At<uint8_t>(owner + kOwnerStep) < kWalkInRuns) return false;
+  if (walk_in) return PressSkip(At<uint64_t>(owner + kOwnerEntrance));  // the button waits for the walk-in's film
+  if (walk_in_only) return true;
+  const uint64_t director = At<uint64_t>(kDirector), replay = At<uint64_t>(owner + kOwnerReplay);
+  for (const uint64_t player : {director ? At<uint64_t>(director + kDirectorScene) : 0, replay ? At<uint64_t>(replay + kReplayScene) : 0,
+                                At<uint64_t>(owner + kOwnerEntrance), At<uint64_t>(owner + kOwnerEnding)})
+    PressSkip(player);
   return true;
 }
 
