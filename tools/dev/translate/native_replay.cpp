@@ -215,7 +215,9 @@ constexpr uint64_t kArena = 0x3000000000, kArenaBytes = 0x100000000;
 // The system calls a frame may make, answered as import_stubs.json models them: a new lock is a zeroed one, and memory is this process's.
 // (Wine's own code would enter the kernel for both.) Both copies of the import table are filled.
 void AnswerTheSystem() {
-  g_arena = mmap((void*)kArena, kArenaBytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) == (void*)kArena;
+  // A state pes_match saved holds the arena already, with what the match had asked for: MapSnapshot has laid it down.
+  for (const Run& run : g_runs) g_arena |= run.va == kArena && run.size == kArenaBytes;
+  g_arena = g_arena || mmap((void*)kArena, kArenaBytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) == (void*)kArena;
   if (!g_arena) Die("the memory arena's range is taken in this process");
   using Any = void*;
   constexpr uint32_t kMemReset = 0x80000, kMemReserve = 0x2000;

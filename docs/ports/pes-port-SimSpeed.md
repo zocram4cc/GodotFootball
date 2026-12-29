@@ -1,8 +1,54 @@
 # SimSpeed: what a translated function costs, and the form that costs less
 
-State: the preparation and the byte comparisons (section 7). **No time was measured**: every number below is a count of instructions (taken from the
-processor's own counter or from the compiled objects) or of cache lines (computed). Whether fewer instructions are less time, and
-by how much, is for the measurement runs on a quiet PC.
+State: **measured** (section 0). Sections 1 to 6 are counts of instructions and cache lines from the preparation; 7 is byte
+equality, 8 the pure start.
+
+## 0. Measured (29-12-26)
+
+Ryzen 7 5800X3D, one core, clock not fixed (governor `performance`, boost on). Desktop programs (system monitor, browser, chat)
+were running; no build, match or film. Match 701 against 702, seed 3, teams and settings as the menu gives them.
+
+| build | ms a frame of play (median) | times real time (frame of 1/60 s) | the whole match, 65,999 frames | 3,000 frames of play, median / mean / worst 1% |
+|---|---|---|---|---|
+| before (base) | 16.1 | 1.0 | 13.3 min | 16.16 / 16.47 / 27.7 |
+| + one lookup at calls through a table | | | not timed | 13.10 / 13.35 / 24.2 |
+| + `--locals --identity-memory`, **-O2** | **4.8** | **3.5** | not timed | 4.81 / 4.91 / 9.0 |
+| the same, -O3 -march=native | 7.2 | 2.3 | 5.6 min | 7.37 / 7.69 / 18.5 |
+
+- Matches at once on 8 cores: **not measured**.
+- Whole matches: one run each. Stretch: three runs each, medians within 0.2 ms of each other.
+- All builds are `pes_match_emulate`. Its base walks the start's stand-ins at every call through a table (14.5% of its samples);
+  `pes_match` never did. So base in `pes_match` would be nearer 13.5 ms (inferred), and the lookup's gain there smaller.
+- **-O3 -march=native is slower than -O2**, with about the same instructions (110 and 116 thousand million) and the same cache
+  misses: 104 against 66 thousand million cycles. The cause is not measured. Inferred: 32-byte register copies next to the old
+  SSE instructions of the translated code (section 6). `go2.sh` times -O3 without `-march` and the two levels.
+
+### PES's own machine code (the first bound)
+
+A capture of the running game (not the match above), 3,000 frames, PES's code and the layer on the same memory
+(`native_replay.cpp`, three runs):
+
+| | ms a frame | times PES | instructions, whole process |
+|---|---|---|---|
+| PES's own code | 1.62 | 1 | 39 thousand million |
+| the layer as before (with the program's wraps only) | 11.2 | 6.9 | 376 |
+| `--locals --identity-memory -O3 -march=native` | 5.95 | 3.7 | 100 |
+
+The -O2 form was not run here. Memory afterwards: both layers differ from PES's code in the same 28 words, so the new form adds
+no difference. PES's code does not run on a start of PES's own (the Windows functions there are the program's stand-ins).
+
+### Where the time goes
+
+| build | functions holding 50% / 90% / 95% of the samples |
+|---|---|
+| base | 6 / 237 / 627 |
+| -O2 form | 89 / 1,052 / 1,655 |
+| -O3 -march=native form | 42 / 787 / 1,342 |
+
+In base the top entries are the memory calls (`Read`, `Write`, `rd128`: about 45%) and `PesStandIn`. In the -O3 form they are
+PES's functions: 0x140458B20 6.3%, 0x14212E490 4.1%, 0x1423BAEB0 2.5%; by module (inferred from run-time type names) math 15%,
+match::ai 13%, match 12%, cobra::jobgraph 11%, fox::anim 7%. The new lookup itself: 1.8%. The files are in the lane's scratch
+folder, `results/perf-*`.
 
 ## 1. What a translated function costs (read from the code)
 
@@ -195,8 +241,8 @@ So nothing so far asks for more than the plain x86-64 build; `go2.sh` times the 
 
 ## Worth doing next (inferred from the counts)
 
-1. `--identity-memory` with `--locals`, if the run shows less time (section 7: frames equal, no refused access).
-2. Only then -O2/-O3 and LTO: they act on what is left.
+1. Make `--locals --identity-memory` at -O2 the way the layer is built: 4.8 against 16.1 ms, frames equal, no refused access.
+2. Find why -O3 -march=native loses, then PGO/LTO on what is left.
 
 ## The measurement runs (not run)
 
