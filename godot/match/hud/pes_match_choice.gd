@@ -43,11 +43,13 @@ const MUCH := 2          # rain that leaves the pitch wet
 const WET := 2
 const ONLY_AT_NIGHT := 80  # the stadium that is always played in by floodlight
 
-enum { LEVEL, TIME, EXTRA_TIME, SHOOT_OUT, SUBSTITUTION, HOME_CONDITION, AWAY_CONDITION, INJURIES, BALL, ENTRANCE, ENDING }
-const PES_SETTINGS := ENTRANCE  # so many rows are PES's own; the two of cutscenes behind them are not, and PES has no words for them
+enum { LEVEL, TIME, EXTRA_TIME, SHOOT_OUT, SUBSTITUTION, HOME_CONDITION, AWAY_CONDITION, INJURIES, BALL, ENTRANCE, ENDING, ALL_STYLES }
+const PES_SETTINGS := ENTRANCE  # so many rows are PES's own; those behind them are not, and PES has no words for them
 const Cutscenes := preload("res://match/hud/pes_cutscene_list.gd")
 const CUTSCENE_ROWS := {"entrance": ["Cutscenes : Entrance", "Choose which competition's entrance scenes to play."],
 		"ending": ["Cutscenes : Full Time", "Choose which scenes to play when a team wins."]}
+const STYLES_LABEL := "Playing Styles : All Positions"
+const STYLES_HELP := "On: every playing style works in every position. Off: only where PES allows it."
 enum { STADIUM, DAYTIME, WEATHER, GRASS, PITCH }
 
 var teams := {}  # by number: name, kits [{number, colours}], stadium, strength [FW, MF, DF, half stars]
@@ -257,6 +259,7 @@ func _add_settings(had: Dictionary) -> void:
 		settings.append(_row(labels[settings.size()], helps[settings.size()], options, had))
 	for which: String in CUTSCENE_ROWS:
 		settings.append(_row(CUTSCENE_ROWS[which][0], CUTSCENE_ROWS[which][1], Cutscenes.options(which), had))
+	settings.append(_row(STYLES_LABEL, STYLES_HELP, _named(_texts(OFF_ON_INJURIES, 2), "all-styles"), had))
 
 func _add_surroundings(had: Dictionary) -> void:
 	var labels := _texts(STADIUM_LABELS, 5)

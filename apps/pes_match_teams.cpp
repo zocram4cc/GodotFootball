@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "pes_match_memory.hpp"
-#include "pes_state.hpp"
 
 using namespace pes_records;
 
@@ -290,20 +289,7 @@ void ApplySettings(PesCall call, uint64_t teams, const MatchSettings& settings) 
 
 }  // namespace
 
-// 0x1408CB0B0(a man's record, a playing style, his position's class): has he the style, and does it work there? PES asks a table for the second,
-// 0x142613D20, ten words of bits, goalkeeper first. The 4chan Cup's ALLSTYLEPES2021.exe has kAllStyles in all ten, which is this without the table;
-// the table itself is part of the translated function, so changing it in PES's memory does nothing.
-extern "C++" {
-void __real_style_counts(PesState& s) __asm__("__real__Z16pes_fn_1408CB0B0R8PesState");
-void __wrap_style_counts(PesState& s) __asm__("__wrap__Z16pes_fn_1408CB0B0R8PesState");
-}
-void __wrap_style_counts(PesState& s) {
-  constexpr uint64_t kStyles = 0x48;
-  constexpr uint32_t kAllStyles = 0x1FFFFF, kShiftBits = 31;
-  if (!g_all_styles) return __real_style_counts(s);
-  const uint32_t his = At<uint32_t>(s.gpr[RCX] + kStyles) & kAllStyles;
-  s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | (his >> (s.gpr[RDX] & kShiftBits) & 1);
-}
+bool AllStylesCount() { return g_all_styles; }
 
 void SeedProgram(uint64_t seed) {
   constexpr uint64_t kSlot = 0x1437066A8;

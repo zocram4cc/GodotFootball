@@ -8,6 +8,7 @@
 #include "pes_match_addresses.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_system.hpp"
+#include "pes_match_teams.hpp"
 
 // The linker sends the layer's calls of these here (CMakeLists.txt: --wrap).
 extern "C++" {
@@ -97,6 +98,21 @@ void __wrap_anime(PesState& s) {
 // 0x141481FD0: is the sound still busy loading a match's banks? The match's owner waits for it (its state 0xD). The banks are the sound middleware's, which
 // does not run here: Godot plays the sounds, and nobody would ever say they are there.
 void pes_fn_141481FD0(PesState& s) { s.gpr[RAX] = 0; }
+
+// 0x1408CB0B0(a man's record, a playing style, his position's class): has he the style, and does it work there? PES asks a table for the second,
+// 0x142613D20, ten words of bits, goalkeeper first. The 4chan Cup's ALLSTYLEPES2021.exe has kAllStyles in all ten, which is this without the table;
+// the table itself is part of the translated function, so changing it in PES's memory does nothing.
+extern "C++" {
+void __real_style_counts(PesState& s) __asm__("__real__Z16pes_fn_1408CB0B0R8PesState");
+void __wrap_style_counts(PesState& s) __asm__("__wrap__Z16pes_fn_1408CB0B0R8PesState");
+}
+void __wrap_style_counts(PesState& s) {
+  constexpr uint64_t kStyles = 0x48;
+  constexpr uint32_t kAllStyles = 0x1FFFFF, kShiftBits = 31;
+  if (!AllStylesCount()) return __real_style_counts(s);
+  const uint32_t his = uint32_t(s.rd(s.gpr[RCX] + kStyles, 4)) & kAllStyles;
+  s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | (his >> (s.gpr[RDX] & kShiftBits) & 1);
+}
 
 namespace {
 pes::MatchStands g_stands;
