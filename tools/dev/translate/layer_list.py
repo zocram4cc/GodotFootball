@@ -46,7 +46,7 @@ def check_image(exe, made_for):
     try:
         found = image_id(exe)
     except (SystemExit, struct.error, ValueError):  # verify_image's words for a file that is short or has no PE header
-        raise SystemExit("%s is neither PES2021.exe nor a dump of it (tools/pes21_import/dump_image.py)" % exe) from None
+        raise SystemExit("%s is not an image of PES: --exe takes PES2021.exe or a dump of the running game (tools/pes21_import/dump_image.py)" % exe) from None
     if made_for not in (None, found):
         raise SystemExit("%s is another image than the one the address list was made for: its hash is %s, the list's is %s" % (exe, found, made_for))
     return found
