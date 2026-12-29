@@ -29,6 +29,7 @@ extern "C" [[gnu::weak]] const char pes_layer_built_with_by_lookup;  // check mo
 #include <set>
 #include <stddef.h>
 #include <string>
+#include <vector>
 #include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/syscall.h>
@@ -955,6 +956,10 @@ int main(int argc, char** argv) {
     g_target = g_ctx.entry;
   };
   const bool between_frames = SavedBetweenFrames(dir);
+  // PES_FRAME_TIMES=1: a line `FRAME_US <us>` for each frame of a run, printed when the run is over.
+  std::vector<double> frame_at;
+  const bool timed = getenv("PES_FRAME_TIMES") != nullptr;
+  if (timed) frame_at.reserve(size_t(times) + 1);
   const double t0 = Now();
   if (sigsetjmp(g_stop, 1)) {
     alarm(0);
@@ -964,6 +969,7 @@ int main(int argc, char** argv) {
     if (mode != "check") return 1;
   } else {
     for (int i = 0; i < times; ++i) {
+      if (timed) frame_at.push_back(Now());
       g_in = in;
       g_frame = i + 1;
       if ((mode == "watch" || mode == "check") && g_frame >= g_watch_from) g_flags |= kTrapFlag;
@@ -1008,6 +1014,10 @@ int main(int argc, char** argv) {
         if (now != w.value) printf("FRAME %d %#llx %016llx\n", i + 1, (unsigned long long)w.va, (unsigned long long)now);
         w.value = now;
       }
+    }
+    if (timed) {
+      frame_at.push_back(Now());
+      for (size_t i = 1; i < frame_at.size(); ++i) printf("FRAME_US %.1f\n", (frame_at[i] - frame_at[i - 1]) * 1e6);
     }
     printf("returned rax %016llx xmm0 %016llx%016llx rsp %+lld in %.1f us\n", (unsigned long long)g_out.gpr[0], (unsigned long long)g_out.xmm[0][1],
            (unsigned long long)g_out.xmm[0][0], (long long)(g_out.gpr[4] - slot), (Now() - t0) * 1e6);
