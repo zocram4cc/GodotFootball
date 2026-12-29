@@ -5,11 +5,9 @@
 #include <cstring>
 
 #include "../pes_call.hpp"
-#include "../pes_replace.hpp"
 #include "chosen.hpp"
 
 void pes_fn_141E554B0(PesState& s);  // (competition) -> the family PES's cuts name it by
-void pes_fn_141F51180(PesState& s);  // (context, competition id): PES's number and family of it, into the context
 void pes_generated_1423F0AE0(PesState& s);
 void pes_generated_141F608F0(PesState& s);
 void pes_generated_141F4D2F0(PesState& s);
@@ -21,13 +19,13 @@ using pes::At;
 using pes::Call;
 using pes::cutscenes::Scene;
 
-enum { RAX = 0, RCX = 1, RDI = 7, R8 = 8, R9 = 9 };
+enum { RAX = 0, RCX = 1, R8 = 8, R9 = 9 };
 
 Scene g_entrance, g_ending;
 uint32_t g_winner = 2;  // of the match a chosen ceremony plays after: 0 home, 1 away
 
 // fixdemo's context, what the pickers read the match from (0x141F500D0).
-constexpr uint64_t kContextSlot = 0x1437F5D50, kCompetitionId = 0x516E, kCompetition = 0x5170, kFamily = 0x5174, kRound = 0x5179, kPlayersSide = 0x51D8;
+constexpr uint64_t kContextSlot = 0x1437F5D50, kCompetition = 0x5170, kFamily = 0x5174, kRound = 0x5179, kPlayersSide = 0x51D8;
 constexpr uint32_t kEntranceCategory = 1, kEndingCategory = 7;
 
 // Entrances: 0x10001 is the loading screen's scene, 0x10033 PES's "none".
@@ -94,18 +92,7 @@ uint32_t Winner(bool shootout) {
   return home == away ? 2 : home > away ? 0 : 1;
 }
 
-// 0x14252E6F0 writes PES's number of the match's competition into the context (rdi) and leaves it in ecx. The image holds only a stub of
-// it that answers 0x22, the AFC Champions League, for every match: every walk-in had that cup's arch, mat and flags. PES's own setter,
-// 0x141F51180, gives the number of the competition the context already holds (+0x516E, from PES's start).
-void SetCompetition(PesState& s) {
-  const uint64_t context = s.gpr[RDI];
-  pes::Call(s, pes_fn_141F51180, context, At<uint16_t>(context + kCompetitionId));
-  s.gpr[RCX] = At<uint32_t>(context + kCompetition);
-}
-
 }  // namespace
-
-PES_REPLACE_ORDERS(14252E6F0, SetCompetition, {0, 0})
 
 namespace pes::cutscenes {
 
