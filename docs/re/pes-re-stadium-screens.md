@@ -91,8 +91,15 @@ The port takes the rig's two values; the draw_parameter's are **not** read.
 
 The match program records the two orders (`apps/pes_match_overrides.cpp`) and sends them with each frame (`pes::MatchScreens`);
 `godot/match/pes_screens.gd` draws the templates from the install and hangs them on the materials the stadium's fox2 binds. Mode 1 shows the picture
-before this one, small (`godot/post/pes_post_effect.gd`), which is made only while a screen is live. No picture of a screen showing crests and score has
-been looked at yet.
+before this one, small (`godot/post/pes_post_effect.gd`), which is made only while a screen is live.
+
+Seen in pictures (stadium 29 after a goal and in the last celebration, stadium 62's large and long screens): home crest left, away crest right, the
+score between them, upright and not mirrored. A PES photo of a long screen at half-time shows the same layout; how bright PES's is has not been
+compared.
+
+A match's frames are main's (70,000 compared, byte for byte, apart from what each frame now carries for the screens). With a screen filling the view, a picture takes the graphics
+card about 0.07 ms less than on main, which made the live picture every time (medians of three runs of 600 pictures each: 4.34 ms main, 4.27 ms
+now); the script that watches PES's orders takes 0.006 ms.
 
 Not ported: the hide flags of 0x1419B17B0 (they blank crests and background when a stadium model has a material named by 0xF5C545C6BA62 or
 0x7F93A272718C; no screen of this install has one), and the half-texel inset of crests of kind 1 and 2 (0x1419ECC20).
