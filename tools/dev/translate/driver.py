@@ -733,7 +733,7 @@ def layer_check(results, args, pool):
         tus.append(tu)
     main_p = os.path.join(gen, "layer_main.cpp")
     with open(main_p, "w") as f:
-        f.write("#include <cstring>\n#include \"pes_state.hpp\"\nPES_LINKS_THE_LAYER\n%s\n"
+        f.write("#include <cstring>\n#include \"pes_state.hpp\"\nPES_LINKS_THE_LAYER\nPES_LINKS_A_LAYER_BY_LOOKUP\n%s\n"
                 "static const struct { const char* va; int (*check)(int, char**); } kChecks[] = {\n%s\n};\n"
                 "int main(int argc, char** argv) {\n"
                 "  for (const auto& c : kChecks)\n"

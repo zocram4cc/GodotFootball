@@ -1,15 +1,85 @@
 # SimSpeed: what a translated function costs, and the form that costs less
 
-State: the preparation and the byte comparisons (section 7). **No time was measured**: every number below is a count of instructions (taken from the
-processor's own counter or from the compiled objects) or of cache lines (computed). Whether fewer instructions are less time, and
-by how much, is for the measurement runs on a quiet PC.
+Where sections 0 to 8 write `--locals --identity-memory`, or "the new form", they mean what `tools/build_pes_layer.sh` now builds
+by default. Those two flags no longer exist. "Today's" or "the old" form is what `--by-lookup` builds now.
+
+State: **measured** (section 0). Sections 1 to 6 are counts of instructions and cache lines from the preparation; 7 is byte
+equality, 8 the pure start.
+
+## 0. Measured (29-12-26)
+
+Ryzen 7 5800X3D, one core, clock not fixed (governor `performance`, boost on). Desktop programs (system monitor, browser, chat)
+were running; no build, match or film. Match 701 against 702, seed 3, teams and settings as the menu gives them.
+
+| build | ms a frame of play (median) | times real time (frame of 1/60 s) | the whole match, 65,999 frames | 3,000 frames of play, median / mean / worst 1% |
+|---|---|---|---|---|
+| before (base) | 16.1 | 1.0 | 13.3 min | 16.16 / 16.47 / 27.7 |
+| + one lookup at calls through a table | | | not timed | 13.10 / 13.35 / 24.2 |
+| + `--locals --identity-memory`, **-O2** | **4.8** | **3.5** | not timed | 4.81 / 4.91 / 9.0 |
+| the same, -O3 -march=native | 7.2 | 2.3 | 5.6 min | 7.37 / 7.69 / 18.5 |
+
+- Matches at once on 8 cores: **not measured**.
+- Whole matches: one run each. Stretch: three runs each, medians within 0.2 ms of each other.
+- All builds are `pes_match_emulate`. Its base walks the start's stand-ins at every call through a table (14.5% of its samples);
+  `pes_match` never did. So base in `pes_match` would be nearer 13.5 ms (inferred), and the lookup's gain there smaller.
+- **-O3 -march=native is slower than -O2** with about the same instructions and cache misses. It has about half as many again of one
+  stall: a load that has to wait because it cannot take its bytes straight from a store just before it ("store forwarding" failed,
+  counter `ls_bad_status2.stli_other`, 3,000 frames: 2.45 thousand million against 1.63). The samples of that counter point only
+  roughly at instructions; what recurs is a 16-byte load of a saved vector register behind narrower stores. Only 5% sit behind a
+  32-byte load, so 32-byte copies are not the main part. Whether the stall explains all of the difference is not shown.
+
+### PES's own machine code (the first bound)
+
+A capture of the running game (not the match above), 3,000 frames, PES's code and the layer on the same memory
+(`native_replay.cpp`, three runs):
+
+| | ms a frame | times PES | instructions, whole process |
+|---|---|---|---|
+| PES's own code | 1.62 | 1 | 39 thousand million |
+| the layer as before (with the program's wraps only) | 11.2 | 6.9 | 376 |
+| `--locals --identity-memory -O3 -march=native` | 5.95 | 3.7 | 100 |
+
+The default -O2 form runs these frames too; it was not timed on them. Memory afterwards: it, the -O3 form and the old layer all
+differ from PES's code in the same 28 words, so the new form adds no difference. PES's code does not run on a start of PES's own (the Windows functions there are the program's stand-ins).
+
+### Where the time goes
+
+| build | functions holding 50% / 90% / 95% of the samples |
+|---|---|
+| base | 6 / 237 / 627 |
+| -O2 form | 89 / 1,052 / 1,655 |
+| -O3 -march=native form | 42 / 787 / 1,342 |
+
+In base the top entries are the memory calls (`Read`, `Write`, `rd128`: about 45%) and `PesStandIn`. In the -O3 form they are
+PES's functions: 0x140458B20 6.3%, 0x14212E490 4.1%, 0x1423BAEB0 2.5%; by module (inferred from run-time type names) math 15%,
+match::ai 13%, match 12%, cobra::jobgraph 11%, fox::anim 7%. The new lookup itself: 1.8%. The files are in the lane's scratch
+folder, `results/perf-*`.
+
+### Against PES's own code, by module
+
+The same capture and frames, instructions counted by sampling (every millionth), inside PES's functions only: PES 28 thousand
+million, the default form 82, a ratio of 2.9. Module names are inferred from PES's run-time type names.
+
+| module | PES, millions | default form, millions | times PES |
+|---|---|---|---|
+| math | 5,293 | 16,565 | 3.1 |
+| fox::anim | 3,966 | 11,274 | 2.8 |
+| match | 2,238 | 9,486 | 4.2 |
+| cobra::jobgraph | 2,713 | 6,324 | 2.3 |
+| match::ai | 2,113 | 6,100 | 2.9 |
+| match::registry | 1,033 | 3,162 | 3.1 |
+| cobra::And | 1,681 | 3,098 | 1.8 |
+| fox::fox | 1,029 | 2,896 | 2.8 |
+
+Counts by single function are not to be trusted yet: the compiler puts a small function's body into its caller, so the caller's
+count holds the callee's work. The files are `results/floor-*` in the lane's scratch folder.
 
 ## 1. What a translated function costs (read from the code)
 
 A translated function works on a `PesState` in memory (`src/pes/translated/pes_state.hpp`): 16 registers, 16 vector registers and
 five flags.
 
-| PES | the layer, as built (`clang++ -O1`) |
+| PES | the layer in the old form (`clang++ -O1`) |
 |---|---|
 | a register | a load or a store in `PesState`; the compiler cannot keep it in a processor register over any call, and a memory access is a call |
 | the flags | each compare or arithmetic instruction that something later reads writes its flags as bytes; a float compare tests for NaN and writes five |
@@ -51,21 +121,23 @@ Read from the table:
 - 0x1403FB410 stays at six times PES: about 194 of its 255 instructions are the one lookup of the call through a table. In
   `pes_match` that lookup is section 4's now.
 
-## The switch
+## The new form, now the default
 
-`tools/dev/translate/build_layer.py`, all off by default. With `--locals` off the generated text of the five functions is the same
-to the byte as before and as in an already built layer.
+`tools/build_pes_layer.sh` builds it unless told `--by-lookup` (`pes-port-LayerBuild.md`, "The two forms of the library").
 
-- `--locals`: a function's registers and flags are its own locals (`src/pes/translated/pes_regs.hpp`). The statements are
-  unchanged. What the function changed is written back before every call and at the return, all of it is read again after the call.
-  Unknown callers and callees need nothing else: the form leaves what the plain form leaves, whatever PES does with its registers.
-- `--identity-memory` (only with `--locals`): a read or write is a plain load or store at PES's address.
-- `--cxxflags=...`: more compiler flags, written with the `=`.
+- A function's registers and flags are its own variables (`src/pes/translated/pes_regs.hpp`). What it changed is written back before
+  every call and at its return, and all of it is read again after the call. So it leaves what the old form leaves, whatever PES does
+  with its registers.
+- A read or write is a plain load or store at PES's address (`-DPES_IDENTITY_MEMORY`).
+- Compiled with `-O2`.
 
-Checked: `tools/dev/translate/test_local_registers.py` (in ctest as `translate_local_registers_test`) translates functions that
-break the calling rule, compiles all three forms and compares registers, flags and memory; it fails when the write before a call,
-the read after it or the write at the return is taken out. All 75,841 listed functions translate in the form; a sample of 379 that
-holds every kind of call and helper compiles. **Not done:** the whole layer was not compiled in the new form, and no match ran in it.
+`--by-lookup` is the old form: every access through `PesMem`, `-O1`. The generated text of the five functions of section 2 is the same
+to the byte as before this work.
+
+Checked: `translate_local_registers_test` translates functions that break the calling rule, compiles the old form and the new one
+with and without plain memory, and compares registers, flags and memory. It fails when the write before a call, the read after it or
+the write at the return is taken out. The heap and weather tests pass with both forms (their memory now lies at the addresses it
+names). `native_replay check` with the default form ends at once with one line that says why.
 
 ## 3. What stands in the way of a shorter form
 
@@ -193,15 +265,10 @@ The programs are given away, so `-march=native` (the owner's 5800X3D) is for mea
 
 So nothing so far asks for more than the plain x86-64 build; `go2.sh` times the levels.
 
-## Worth doing next (inferred from the counts)
+## The measurement scripts (`go1.sh` run, `go2.sh` not)
 
-1. `--identity-memory` with `--locals`, if the run shows less time (section 7: frames equal, no refused access).
-2. Only then -O2/-O3 and LTO: they act on what is left.
-
-## The measurement runs (not run)
-
-Two scripts in the lane's scratch folder, for a quiet PC; the times are estimates.
-- `go1.sh`, about an hour: builds of the branch's starting point, of the branch, and of the new form at -O2 and at -O3 with
+Two scripts in the lane's scratch folder, for a quiet PC. `go1.sh` gave section 0.
+- `go1.sh`, about half an hour: builds of the branch's starting point, of the branch, and of the new form at -O2 and at -O3 with
   `-march=native`; the refused accesses; the stretch of 3,000 frames three times each; `perf stat` and `perf record` by function and
   by PES's module (modules inferred from the run-time type names); PES's own machine code on the stretch's state as the first bound;
   one whole match of each build, compared byte for byte.
@@ -209,9 +276,8 @@ Two scripts in the lane's scratch folder, for a quiet PC; the times are estimate
   of every build over a whole match, and five timed whole matches of the base and of the best form.
 
 Both run `pes_match_emulate` for every build, the base included, whose `pes_match` cannot go on from a start of PES's own. Its
-chain of lookups was longer than `pes_match`'s, so the gain of section 4 there overstates the one in `pes_match`. The first bound
-uses `native_replay.cpp`, which now runs a saved state's first frame as PES's whole frame; it was never tried on a saved state and
-may fail there.
+chain of lookups was longer than `pes_match`'s, so the gain of section 4 there overstates the one in `pes_match`. The first bound uses
+`native_replay.cpp` on a capture of the running game: it cannot run a start of PES's own.
 
 6.6 ms against 13 ms is **not explained**. One thing is in an old run's log: its first 6,000 frames took 30 s (5 ms a frame), the
 next 6,000 took 76 s (13 ms), so the part of the match a median covers matters. The scripts split play from the rest, run three
@@ -245,3 +311,15 @@ PES's own code, 317 among the packer's), because the list was only ever grown fr
 they call, 11,138 addresses) the layer builds, after the translator was mended for a function entered behind the `ret` of its
 chained chunk (0x14016D490). The next round of the start then ran into a piece of the packer's code that is not listed as PES's own
 (0x1449B9EA4); the start stops there on purpose, for a person to decide. The growth was not kept.
+
+## 9. Open
+
+1. **PES's own code on a start of PES's own.** The bound above is from a capture of the running game. PES's code cannot run on our
+   start states yet, because they call stand-ins for Windows that only `pes_match` has.
+2. The two differences `pes_match_check` reports, in `0x140682770` (`line_places`) and `0x142112A50` (`keeper_save`). Both were
+   reported the same way on 26-12, before this work.
+3. The new form on Windows: one unit of 64 functions compiles; the whole library has not been built and no match has run in it.
+4. Making a start state still needs `pes_match_emulate` (section 8).
+5. A match saved from a start of PES's own lacks `imports.txt`, so it cannot be loaded as it is.
+6. Speed, not started: the store-forwarding stall (write a vector register in one 16-byte store), -O3 and the instruction levels
+   without `-march=native` (`go2.sh`), PGO and LTO, matches at once on 8 cores.

@@ -9,6 +9,8 @@
 
 #include "pes_replace.hpp"
 
+PES_LINKS_A_LAYER_BY_LOOKUP  // it compares what PES and ours write
+
 namespace pes {
 namespace {
 

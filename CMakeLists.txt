@@ -105,6 +105,17 @@ if(NOT _pes_frame_layer AND PES_EXE)
   add_custom_target(pes_layer COMMAND ${CMAKE_SOURCE_DIR}/tools/build_pes_layer.sh --exe ${PES_EXE} --out ${CMAKE_BINARY_DIR}/pes_layer $<$<BOOL:${WIN32}>:--windows>
                     BYPRODUCTS ${_pes_frame_layer} USES_TERMINAL VERBATIM COMMAND_EXPAND_LISTS)
 endif()
+# The check builds compare what is read and written, which only the slower form of the layer records (build_layer.py --by-lookup).
+# GF_PES_CHECK_LAYER names such a library that is already made; else pes_layer_check builds one when a check build asks for it.
+set(GF_PES_CHECK_LAYER "" CACHE FILEPATH "libpestranslated.a built with --by-lookup, for pes_match_check and the like")
+set(_pes_check_layer "${GF_PES_CHECK_LAYER}")
+if(NOT _pes_check_layer AND PES_EXE)
+  set(_pes_check_layer ${CMAKE_BINARY_DIR}/pes_layer_check/libpestranslated.a)
+  add_custom_target(pes_layer_check COMMAND ${CMAKE_SOURCE_DIR}/tools/build_pes_layer.sh --exe ${PES_EXE} --out ${CMAKE_BINARY_DIR}/pes_layer_check --by-lookup $<$<BOOL:${WIN32}>:--windows>
+                    BYPRODUCTS ${_pes_check_layer} USES_TERMINAL VERBATIM COMMAND_EXPAND_LISTS)
+elseif(NOT _pes_check_layer)
+  set(_pes_check_layer "${_pes_frame_layer}")  # does not link if it is of the plain form
+endif()
 if(_pes_frame_layer)
   # What stands in the place of translated functions, written by hand (src/pes/pes_replace.hpp). Bit for bit PES's arithmetic: no fused steps.
   # No check run has proven these: PES's own stay in pes_match.
@@ -290,10 +301,17 @@ if(_pes_frame_layer)
   foreach(_program pes_match_check ${_pes_match_emulate} pes_match_reads pes_ball_flight_check)
     target_include_directories(${_program} PRIVATE src src/pes/translated ${CMAKE_BINARY_DIR}/commit)
     add_dependencies(${_program} build_commit)
-    if(TARGET pes_layer)
-      add_dependencies(${_program} pes_layer)
+    if(_program STREQUAL "pes_match_emulate")  # it runs the match, so the match's library
+      set(_layer "${_pes_frame_layer}")
+      set(_layer_target pes_layer)
+    else()
+      set(_layer "${_pes_check_layer}")
+      set(_layer_target pes_layer_check)
     endif()
-    target_link_libraries(${_program} PRIVATE ${_pes_frame_layer})
+    if(TARGET ${_layer_target})
+      add_dependencies(${_program} ${_layer_target})
+    endif()
+    target_link_libraries(${_program} PRIVATE ${_layer})
     set_target_properties(${_program} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
   endforeach()
 endif()

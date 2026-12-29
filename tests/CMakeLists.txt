@@ -418,9 +418,9 @@ add_test(NAME translate_insn_check
 set_tests_properties(translate_insn_check PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800)
 
 # The functions of the layer pes_match is linked with, against the same functions of the user's own image in an emulator, case by case. Skips
-# without a built layer (cmake --build build --target pes_layer), PES_EXE and GF_DIFF_PYTHON.
+# without that library (cmake --build build --target pes_layer_check), PES_EXE and GF_DIFF_PYTHON.
 add_test(NAME pes_layer_answers_like_pes
-  COMMAND ${CMAKE_SOURCE_DIR}/tools/dev/translate/check_layer.sh "${_pes_frame_layer}" ${CMAKE_BINARY_DIR}/layer-check)
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/dev/translate/check_layer.sh "${_pes_check_layer}" ${CMAKE_BINARY_DIR}/layer-check)
 set_tests_properties(pes_layer_answers_like_pes PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 14400 LABELS layer)
 # The native heap under PES's own allocator, vector growth and FixDemo evaluator. They are in the layer, so this exists once cmake has seen one.
 if(_pes_frame_layer AND EXISTS "${_pes_frame_layer}")

@@ -19,6 +19,7 @@
 #include "pes_stubs.hpp"
 
 PES_LINKS_THE_LAYER  // the --lib it is linked with
+extern "C" [[gnu::weak]] const char pes_layer_built_with_by_lookup;  // check mode needs it, the other modes run either form
 
 #include <asm/prctl.h>
 #include <fcntl.h>
@@ -215,7 +216,9 @@ constexpr uint64_t kArena = 0x3000000000, kArenaBytes = 0x100000000;
 // The system calls a frame may make, answered as import_stubs.json models them: a new lock is a zeroed one, and memory is this process's.
 // (Wine's own code would enter the kernel for both.) Both copies of the import table are filled.
 void AnswerTheSystem() {
-  g_arena = mmap((void*)kArena, kArenaBytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) == (void*)kArena;
+  // A state pes_match saved holds the arena already, with what the match had asked for: MapSnapshot has laid it down.
+  for (const Run& run : g_runs) g_arena |= run.va == kArena && run.size == kArenaBytes;
+  g_arena = g_arena || mmap((void*)kArena, kArenaBytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) == (void*)kArena;
   if (!g_arena) Die("the memory arena's range is taken in this process");
   using Any = void*;
   constexpr uint32_t kMemReset = 0x80000, kMemReserve = 0x2000;
@@ -817,6 +820,7 @@ int main(int argc, char** argv) {
   if (argc < 5) Die("usage: native_replay SNAPSHOT_DIR IMAGE run|check|watch RETURN_SLOT(hex, 0: the call's own) [N [ADDRESS=VALUE|?ADDRESS|!ADDRESS...]]");
   const std::string dir = argv[1], mode = argv[3];
   const int n = argc > 5 ? atoi(argv[5]) : 1;
+  if (mode == "check" && !&pes_layer_built_with_by_lookup) Die("check needs a library built without --identity-memory (build_layer.py --by-lookup)");
   ReadAll(dir + "/native_ctx.bin", g_ctx);
   g_mem_fd = open((dir + "/mem.bin").c_str(), O_RDONLY);
   g_image_fd = open(argv[2], O_RDONLY);
