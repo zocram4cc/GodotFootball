@@ -95,15 +95,18 @@ and with everybody on one spot. A team file of nonsense (`--home-file`) was play
 **A match file repeats a freehand match:** the recorded match of 10 centre-forwards against a backwards 4-4-2 (3:5) repeated as the same match
 (`--repeat`).
 
-## Not yet known
+## The goalkeeper dragged away
 
-What a goalkeeper's spot does in play is not measured: a match with him dragged to a far corner is still to be played. With all eleven on one spot
-24.5 m out, the player in place 0, a GK, averaged 8.6 m from his goal line.
+His spot shows on the plan and changes nothing in play. In a match of ten minutes (/a/ against /k/, seed 7) the player in place 0, still a GK, was
+dragged to the far corner of the plan (depth 47, width 99). He averaged 8.7 m from the middle of his goal line, the same as in that match with freehand
+off and him left in goal. An order during the match (a slider, at frame 12,000) did not lose his spot: at full time the plan still had him in the
+corner, and he had averaged 8.9 m.
 
 ## Known gap
 
 The spot of the player in place 0 is kept in the program's memory, because PES's sheet has no room for it. A match resumed from a saved state (not
-tested) would show him on the goalkeeper's point again, and might put him there the next time the plan is shut, until he is placed anew.
+tested) would show him on the goalkeeper's point again. We expect the plan to show him right again the next time it is shut, because PES's own record of
+the plan, which the saved state holds, keeps his spot.
 
 ## What stays odd
 
