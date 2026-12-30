@@ -1,0 +1,141 @@
+# How a computer player decides
+
+What PES 2021 itself does when a player of the computer's makes up his mind: when he thinks, which part decides what, and what goes into it. For readers who
+know football and some C++. Addresses are PES's and are only there to find the code.
+
+Verdicts: **C** read in PES's program, **INF** inferred (mostly the meaning of a value), **OPEN** not understood.
+
+## In short
+
+- Every logic frame (54 a second in the program's data) PES asks each of the 22 men: **think now, or go on with your last order?** A man near the action thinks
+  every frame; one far from it every second or third; a goalkeeper with the ball far away about five times a second. (C)
+- **Off the ball a man hardly decides anything himself.** His team's side hands him an order (press, mark, run, hold your place...) and he takes it. With no
+  order he marks his man or goes to his place. (C)
+- **On the ball he decides for himself:** he looks at the passes, sets himself a plan, lists what he could do in the order the plan suggests, and does the first
+  thing no rule forbids. There are no points. (C)
+- A man who has just been surprised by the ball **waits before he changes what he does**: up to a fifth of a second longer with poor awareness. (C for the
+  wait, INF for the awareness term)
+- The answer is one **action** out of 127 named ones (BASE_POSITION, PRESS, SHORT_PASS, ...), turned into a **command** (where to, how fast, which kick) that
+  the man's body then carries out. (C)
+
+## The chain, from the frame to the command
+
+```
+each logic frame, each man                                                    0x140925470 > 0x140928FC0 > 0x1409257B0
+└─ his think                                                                  0x140929A00
+   ├─ does he think this frame?                                               0x140928710
+   │    no: the last order stays                                              0x14092A010
+   └─ yes: act                                                                0x14092A340
+        ├─ dead ball, restart, training: a scripted action
+        ├─ which action?                                                      0x14092C9F0
+        │    ├─ goalkeeper: his own brain                                     0x142104C90
+        │    ├─ a human pressed a button: that
+        │    └─ anybody else: the three thinkers                              0x1421019D0
+        │         ├─ the man at the ball                                      0x142110D30
+        │         │    └─ passes, attack, plan, list, choice                  0x14211D710, 0x1421111B0, 0x14210F110
+        │         ├─ or: without it, his side attacking                       0x142111DB0
+        │         └─ or: without it, his side defending                       0x1421128D0
+        ├─ must he still wait (reaction delay)?  then WAIT_TIMER
+        ├─ a few actions are changed on the way (MATCH_UP, PRESS, TACKLE, FEINT)
+        └─ action > command                                                   0x1409F5240
+```
+
+| part | what it decides | state |
+|---|---|---|
+| `0x140929A00` | whether there is a think at all (only while all 22 are on, INF); calls the rest; the goalkeeper's marks on a ball that comes at him | translated |
+| `0x140928710` | whether this man thinks this frame | translated |
+| `0x14092A010` | keeping the last order, and clearing it when his motion has moved on | translated |
+| `0x14092A340` | the scripted cases, the reaction delay, the last changes, making the command | translated |
+| `0x14092C9F0` | which of the brains speaks, and when the current action is kept until it is finished | translated |
+| `0x1421019D0` | which of the three thinkers | translated |
+| `0x142110D30` | the man at the ball: the order of the steps below | translated |
+| `0x14211D710` | his senses into plans | translated |
+| `0x14211E2D0` | which plan | [readable](../src/pes/carrier_plan/README.md) |
+| `0x1421111B0` | the order in which he thinks of things | [readable](../src/pes/carrier_list/README.md) |
+| `0x14210F110` | which of them he does | [readable](../src/pes/carrier_choice/README.md) |
+| the thoughts themselves | shot, pass forward, into space, in front of goal, one-two; what he sees of each pass | [shot](../src/pes/carrier_shot/README.md), [forward](../src/pes/carrier_forward/README.md), [space](../src/pes/carrier_space/README.md), [in front](../src/pes/carrier_in_front/README.md), [one-two](../src/pes/carrier_one_two/README.md), [passes](../src/pes/carrier_passes/README.md) |
+| the other thoughts | safe pass, long ball, crosses, clearance, dribble, feint, the keeper's passes | translated |
+| `0x142111DB0`, `0x1421128D0` | the man without the ball | translated |
+| `0x142104C90` | the goalkeeper | translated; [rushing out](../src/pes/keeper_rush/README.md) and [saves](../src/pes/keeper_save/README.md) are readable |
+| `0x14210DD60` | the man in the middle of a kick | translated |
+| `0x1406295A0` | what MATCH_UP (facing the carrier) becomes | translated |
+
+## When a man thinks
+
+`0x140928710` answers for every man, every frame. Where he thinks every n-th frame, the frame and his number in the match decide it (`frame % n == man % n`),
+so the 22 do not all think at once. (C)
+
+**A man a human steers** thinks every frame, unless he presses or delays and still has a reaction delay. (C)
+
+**Anybody else** thinks every frame when the ball is dead (some stoppages), in the first frame of play (outfield), on the first call of all, and while he has a
+reaction delay (outfield). Otherwise, for a man of the field the first of these that fits:
+
+| he | how often |
+|---|---|
+| has a new order he is not yet following, or no order and is not yet going to his place | every frame |
+| waits for a pass, breaks the line, delays or presses | every 2nd frame |
+| marks | every 3rd frame |
+| is ordered to delay, press, mark or face the carrier; or is the side's man for the ball | every frame |
+| does anything else | every 3rd frame |
+
+and for a goalkeeper:
+
+| the situation | how often |
+|---|---|
+| he throws or punts the ball out; or in a save, a shot, the ball within a few metres | every frame |
+| the ball is in his third | every frame or every 2nd, by how long the ball needs to him (INF) |
+| the ball is elsewhere | every 10th frame; every 9th in some states |
+
+A frame without a think keeps the last command (`0x14092A010`). (C)
+
+## Who decides what
+
+| situation | decided by |
+|---|---|
+| He has the ball, or is about to | the man at the ball (`0x142110D30`): he decides himself |
+| Receiving a pass | his action PASS_GET comes from his side (INF); how he takes the ball is [first touch](../src/pes/trap_target/README.md) and [its permission](../src/pes/trap_permission/README.md) |
+| His side has the ball | his side's order, else BASE_POSITION (`0x142111DB0`) |
+| The other side has it | his side's order; with none, MARK if he has a man to mark, else BASE_POSITION (`0x1421128D0`) |
+| Goalkeeper | his own brain (`0x142104C90`). What it says wins over the thinkers above, except where they say PASS_GET or PRESS (and two of the keeper's own) |
+| Dead ball | scripted actions for the taker and the others, see [restarts](../src/pes/restart/README.md) and [set pieces](../src/pes/set_pieces/README.md) |
+| A human's man | the button pressed, mapped to an action |
+
+The **orders** of a side come from the team's side of the AI, which is partly readable: [who presses](../src/pes/defender_press/README.md),
+[the three lines](../src/pes/team_lines/README.md), [their width](../src/pes/line_width/README.md), [places in them](../src/pes/line_places/README.md),
+[support](../src/pes/support/README.md). Which of them writes which order is **OPEN**.
+
+## What goes in
+
+| input | where it enters | what it changes | verdict |
+|---|---|---|---|
+| Ball: place, speed, events | think cadence; passes; plans; reaction delay | a man near it thinks more often; every new ball event starts a delay | C |
+| All 22: place and speed | passes, space, shot, tackle | which passes are open, whether a shot has a free way | C |
+| His motion and animation | `0x14092C9F0` | a kick, save or fall under way is finished first | C |
+| His side's order | the thinkers without the ball | what he does without the ball | C |
+| Attributes | [plan](../src/pes/carrier_plan/README.md), [shot](../src/pes/carrier_shot/README.md), [passes](../src/pes/carrier_passes/README.md) | chance of a plan, how wide the close range is, how far opponents reach a pass | C |
+| Offensive / Defensive Awareness | reaction delay (`0x1405027A0`) | up to 0.2 s of waiting | INF |
+| Skills | plan, shot, choice | which plans he may start, which passes and shots | C |
+| Playing style | plan, [pass forward](../src/pes/carrier_forward/README.md) | a plan's chance; who is passed to first | C |
+| Team settings (Build Up, Attacking Area, attack level) | plan, space pass, one-two | long balls and crosses, wings or middle, how many run | C |
+| Team level (0 to 6, the difficulty) | [list](../src/pes/carrier_list/README.md), choice, shot | how long a thought takes (1 s down to none), no curled or chip shots at low levels | C |
+| Stamina | [running](../src/pes/running/README.md), [tackle](../src/pes/defender_tackle/README.md) | top speed; when a man of the computer's slides. Nothing on the ball found | C, OPEN |
+| Chance | [plan](../src/pes/carrier_plan/README.md), shot | see below | C |
+
+## Chance
+
+The man at the ball draws little. Plans need luck, but **the draw is made from the moment and the plan**, not from a running generator: the same situation gives
+the same draw. Whether he shoots is never drawn; which shot it is (knuckle, volley) uses a number PES draws for the moment. No draw was found in the parts
+without the ball. (C for the thinkers read; OPEN for the goalkeeper's brain)
+
+## What comes out
+
+An action id (names at `0x1434A4D50`, for example 1 BASE_POSITION, 17 WAIT_TIMER, 22 SHORT_PASS, 52 PRESS, 54 MARK) and from it a command: target place,
+speed class, kick kind and receiver. The command goes to the man's movement, which picks motions for it ([footwork](../src/pes/footwork/README.md),
+[running](../src/pes/running/README.md)) and plays the kick ([kick speed](../src/pes/kick_speed/README.md), [error](../src/pes/kick_error/README.md)).
+
+## Open
+
+1. Which team module writes which order, and the meaning of each order's extra data.
+2. The goalkeeper's brain `0x142104C90`.
+3. MATCH_UP (`0x1406295A0`).
+4. The other kinds of thought: safe pass, long ball, crosses, clearance, dribble, feint.
