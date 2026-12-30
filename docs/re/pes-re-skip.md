@@ -155,7 +155,16 @@ INF: the scorers' side.
 Start, Space and Escape still skip.
 
 **The bar.** The game now draws PES's replay bar (`game2dReplay`) whenever PES shows it, and hides or shows it on Back. In the pause's replay PES
-shows it. In a goal's replay it did not, in the first 85 frames of one with no button pressed; whether a press brings it up there was not looked at.
+shows it at once, in a goal's replay after the first press of A (seen, 30-12-26). It stands in the lower third in both.
+
+**Which replays take buttons** (C, read from `PES2021.exe` and measured in matches). `0x1420B6AB0` turns the replay's event (byte `+0x0F`) into its kind
+(byte `+0x0A`), and `0x1420B8270` runs each kind in its own way. The bar follows the byte `+0x668`, which only the hand-steered replay `0x1420B5740` sets.
+
+| kind | seen for | buttons and bar |
+|---|---|---|
+| 1 | a goal (event 1) | after A |
+| 4 | a shot that missed (event 6) | none; it ends by itself |
+| 10 | the pause's replay | from the start |
 
 **Tried.** Each A put another camera in place, the stick moved it, LT and RT chose another man, seen in the game. Without a press a whole match
 is the same, frame by frame, as before the change. Four whole matches with random buttons in every replay (27 goals), each replay ended by the
