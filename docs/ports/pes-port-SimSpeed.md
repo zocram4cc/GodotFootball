@@ -438,7 +438,9 @@ first 70,000 frames), and goal replays with every button held and ended by hand.
 **It is the default for players.** `cmake --build build --target pes_match` builds the trained library with ThinLTO where `ld.lld` is installed, and the trained one
 without it otherwise. It was off for a day: PES's own start (`pes_match_emulate`, run by `make_state.py`) failed on a fresh install, and the library was blamed.
 The cause was unicorn 2.1.4, which `pip install unicorn` had put into that install; with 2.1.1 the start reaches the menu with the plain, the trained and the
-ThinLTO library. A library named with `GF_PES_FRAME_LAYER` is taken as it is, so development keeps the quick form. Windows keeps the plain one.
+ThinLTO library. A second fault was real and belonged to every form: PES's start recurses so deep that it needs about 8 MB of stack, all that Linux gives, and
+the trained library's larger frames ran over when the game started it. `pes_match` now raises its limit to 64 MB. A library named with `GF_PES_FRAME_LAYER` is
+taken as it is, so development keeps the quick form. Windows keeps the plain one.
 
 ### How it is used
 
