@@ -321,31 +321,35 @@ kick, and Robben 3997, an instep kick (none yet). The decode document's line for
 The goal celebration table is a map from number to scene, in the object at `0x1436F4FB8`, `+0x438`, read by `0x140478190`. Read from two saved states, both the
 same: 35 numbers, 23 scenes.
 
-| scene | player | numbers | in a team file |
-|---|---|---|---|
-| 196801 | Diego Maradona | 117559 | 181 |
-| 196802 | Diego Maradona | 2453 | 170 |
-| 196803 | David Beckham | 123447 | 184 |
-| 196804 | David Beckham | 815 | 163 |
-| 196805 | David Beckham | 118718 | 182 |
-| 196807 | Arturo Vidal | 36714 | 177 |
-| 196808 | Krzysztof Piątek | 125740 | 185 |
-| 196809 | Jan Koller | 113370, 134666 | 179, 192 |
-| 196810 | Rafael van der Vaart | 2089, 134622 | 168, 190 |
-| 196811 | Guti | 115976, 134671 | 180, 193 |
-| 196812 | Pep Guardiola | 857, 134583, 136057 | 164, 189, 195 |
-| 196813 | Zlatan Ibrahimović | 2586, 134684 | 171, 194 |
-| 196814 | Paul Gascoigne | 2826 | 172 |
-| 196815 | Xabi Alonso | 4251 | 174 |
-| 196816 | Diego Forlán | 3497 | 173 |
-| 196893 | Lionel Messi | 7511 | 175 |
-| 196894 | Takefusa Kubo | 121864 | 183 |
-| 196931 | Philippe Coutinho | 42641 | 178 |
-| 196932 | Gerard Piqué | 8639 | 176 |
-| 196933 | Francesco Totti | 970 | 166 |
-| 196934 | Ronaldinho | 1631, 130523, 133704 | 167, 186, 187 |
-| 196935 | Frank Rijkaard | 2380, 134632, 136067 | 169, 191, 196 |
-| 196936 | Xavi | 866, 134567, 136074 | 165, 188, 197 |
+| scene | its name in `table_goal.bin` | player | numbers | in a team file |
+|---|---|---|---|---|
+| 196801 | `GOAL_CELEBRATE_0005` | Diego Maradona | 117559 | 181 |
+| 196802 | `GOAL_CELEBRATE_0033` | Diego Maradona | 2453 | 170 |
+| 196803 | `GOAL_CELEBRATE_0023` | David Beckham | 123447 | 184 |
+| 196804 | `GOAL_CELEBRATE_0024` | David Beckham | 815 | 163 |
+| 196805 | `GOAL_CELEBRATE_0237` | David Beckham | 118718 | 182 |
+| 196807 | `GOAL_CELEBRATE_0264` | Arturo Vidal | 36714 | 177 |
+| 196808 | `GOAL_CELEBRATE_0037` | Krzysztof Piątek | 125740 | 185 |
+| 196809 | `GOAL_CELEBRATE_0041` | Jan Koller | 113370, 134666 | 179, 192 |
+| 196810 | `GOAL_CELEBRATE_0044` | Rafael van der Vaart | 2089, 134622 | 168, 190 |
+| 196811 | `GOAL_CELEBRATE_0049` | Guti | 115976, 134671 | 180, 193 |
+| 196812 | `GOAL_CELEBRATE_0050` | Pep Guardiola | 857, 134583, 136057 | 164, 189, 195 |
+| 196813 | `GOAL_CELEBRATE_0039` | Zlatan Ibrahimović | 2586, 134684 | 171, 194 |
+| 196814 | `GOAL_CELEBRATE_0043` | Paul Gascoigne | 2826 | 172 |
+| 196815 | `GOAL_CELEBRATE_0048` | Xabi Alonso | 4251 | 174 |
+| 196816 | `GOAL_CELEBRATE_0312` | Diego Forlán | 3497 | 173 |
+| 196893 | `GOAL_CELEBRATE_0278` | Lionel Messi | 7511 | 175 |
+| 196894 | `GOAL_CELEBRATE_0283` | Takefusa Kubo | 121864 | 183 |
+| 196931 | `GOAL_CELEBRATE_0032` | Philippe Coutinho | 42641 | 178 |
+| 196932 | `GOAL_CELEBRATE_0025` | Gerard Piqué | 8639 | 176 |
+| 196933 | `GOAL_CELEBRATE_0034` | Francesco Totti | 970 | 166 |
+| 196934 | `GOAL_CELEBRATE_0275` | Ronaldinho | 1631, 130523, 133704 | 167, 186, 187 |
+| 196935 | `GOAL_CELEBRATE_0045` | Frank Rijkaard | 2380, 134632, 136067 | 169, 191, 196 |
+| 196936 | `GOAL_CELEBRATE_0313` | Xavi | 866, 134567, 136074 | 165, 188, 197 |
+
+**All 23 seen in our game** (30 December, one film each; what the man does stands in `docs/edit.md`). For the films a changed program put the asked player's number
+at `0x14047826F` and `0x1404782DB`, and held the scorer's mode (`+0x48` of his record) at 2, his own celebration. That confirms mode 2. PES opens the files of all 35 at the start
+of a match, not after the goal.
 
 Numbers that share a scene are always the same man wherever both have a name. That is why 134684 is taken for Ibrahimović.
 
