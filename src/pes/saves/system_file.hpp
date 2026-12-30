@@ -29,8 +29,8 @@ class SystemFile {
  public:
   // The file's settings. `told` gets one line for everything that is not taken: the setting then has its default.
   static SystemFile Read(std::string_view text, std::vector<std::string>* told);
-  // A file that names every setting, with its choices.
-  static SystemFile New();
+  // A file that names every setting, with its choices; `note`, when there is one, is one more line of its head.
+  static SystemFile New(std::string_view note = {});
 
   // What the file says, in the game's terms: the word's place or the number, or the text. Empty when it says nothing or "default".
   std::optional<std::string> Value(std::string_view key) const;
