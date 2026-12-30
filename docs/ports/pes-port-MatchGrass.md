@@ -22,6 +22,10 @@ own (TurfFins 1.2); the mowing stripes are in `pitch_grain_alp` R and G and reac
 Not ported: the runtime mask (t1, taken as empty), PES's planar shadow (t5, Godot's shadows instead), the drop of tiles
 in a nearly unseen disc (the camera's planes do it).
 
+PES draws every tile whole. We leave out of a tile 6 m or more from the middle of the disc the blades that have sunk wholly under the
+ground there (`TURF_BAND_FROM_M`, `src/pes/turf.hpp`), draw the tiles from near to far, and work out each corner of a tile once. The
+picture is the same, and [pes-render-Smoothness.md](../render/pes-render-Smoothness.md) has what this saves.
+
 Paint on the blades, and the rim: `pes-port-MatchGround.md`.
 
 Frame time, 1920x1080, RX 6900 XT, 300 frames, one run each on a shared machine (`--frame-stats`, `--no-grass`):
