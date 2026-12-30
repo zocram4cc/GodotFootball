@@ -166,6 +166,8 @@ struct EditRow {
   std::array<uint8_t, kRosterRowBytes> image{};
 };
 EditRow DecodeEditRow(const EditPlayerRecord& rec);
+// The way back: a save record that yields `image` as its row. What the row does not hold (id, names, appearance) is zero.
+EditPlayerRecord RecordOfRow(std::span<const uint8_t, kRosterRowBytes> image);
 
 // The save file's container, the same from PES 17 to 21: the SHA-512 of the title's name keys the header, the header says how long the
 // four blocks are, each with its own key. Empty, and `error` says why, when no title's key opens it or the file is not as long as its

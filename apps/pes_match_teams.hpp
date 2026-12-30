@@ -1,6 +1,7 @@
 // Two other teams of the install for the match PES is about to load (docs/ports/pes-port-AnyTeams.md).
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
@@ -23,6 +24,7 @@ constexpr uint64_t kShirts = 0x29A;   // u16 a man
 constexpr uint64_t kPlayerStride = 0x17C;
 constexpr uint64_t kFormations = 0xC4CA0C, kFormationCount = 0xD0BCF0, kFormationStride = 0x258, kFormationTeam = 0x04;  // 0x1414BC780
 constexpr uint64_t kLineUp = 0x220;   // of a formation: the squad index of the man at each place
+constexpr uint64_t kDatabaseLooks = 0x60, kLooksTable = 0x50910;  // *(*kDatabaseSlot + kDatabaseLooks) + kLooksTable: the appearances, by number
 }  // namespace pes_records
 
 // What PES's settings menus choose for a match (docs/ports/pes-port-AnyTeams.md 5). What is not given stays as the state has it.
@@ -64,6 +66,13 @@ void Update(MatchSettings& settings, const MatchSettings& with);
 // while no match is loaded: PES's loading takes everything about a team from there. roll: the menus also give every man a condition for the day at random;
 // without it each has the one his record in the install holds. False, and nothing changed, when the install lacks one of the teams.
 bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& settings, bool roll = true);
+
+// Every setting as the match that PutTeams has laid down is played with it: what was asked, else what PES left there. A scene and the condition seed
+// are as asked; the ball stays unnamed while PES has not chosen one.
+MatchSettings SettingsInUse(const MatchSettings& asked);
+// The referee and his assistants of that match, PES's numbers: its own pick, made before the match, is in the state.
+std::array<uint32_t, 3> Officials();
+void SetOfficials(const std::array<uint32_t, 3>& officials);
 
 // The install's teams, "NUMBER<tab>NAME" a line.
 void ListTeams();

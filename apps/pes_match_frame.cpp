@@ -187,23 +187,28 @@ uint64_t Ball() {
   return copy ? At<uint64_t>(copy + kBallData) : 0;
 }
 
-void SendFrame(int number, float frame_ms) {
+const pes::MatchFrame* SendFrame(int number, float frame_ms) {
   static pes::MatchFrame frame{.magic = pes::kMatchFrameMagic};
-  if (!MatchStands()) return;
+  if (!MatchStands()) return nullptr;
   ReadNews(number, frame_ms, frame);
   const uint64_t replay = ReplayOnScreen();
   // The replay's view is up one frame before its camera and people hold a picture; PES's wipe covers that frame. The last one stays.
   if (replay && !At<uint64_t>(At<uint64_t>(replay + kReplayMen) + kReplayManBones)) {
     frame.camera.moved = 1;
     frame.camera.kept = KeptPicture();
-    return Write(frame);
+    Write(frame);
+    return &frame;
   }
   // PES has put the match's men away before the pause's replay has a picture, and no wipe covers it here as after a goal: the last picture stays.
-  if (!replay && InPauseReplay()) return Write(frame);
+  if (!replay && InPauseReplay()) {
+    Write(frame);
+    return &frame;
+  }
   if (replay) ReadReplay(replay, frame);
   else ReadPlay(frame);
   ReadBuilds(frame);
   ReadPeople(frame, frame.people);
   ReadCamera(frame.camera);
   Write(frame);
+  return &frame;
 }

@@ -322,4 +322,23 @@ EditRow DecodeEditRow(const EditPlayerRecord& rec) {
   return row;
 }
 
+EditPlayerRecord RecordOfRow(std::span<const uint8_t, kRosterRowBytes> image) {
+  EditPlayerRecord record{};
+  const auto put = [&](size_t bit, size_t width, uint32_t value) {
+    for (size_t i = 0; i < width; ++i) record[(bit + i) / 8] |= uint8_t((value >> i & 1u) << ((bit + i) % 8));
+  };
+  for (const EditRowField& f : kEditRowFields) put(f.bit, f.width, image[f.row]);
+  uint64_t skills = 0;
+  uint32_t styles = 0, flags = 0;
+  std::memcpy(&skills, &image[kRowSkills], sizeof skills);
+  std::memcpy(&styles, &image[kRowStyleMask], sizeof styles);
+  std::memcpy(&flags, &image[kRowFlagMask], sizeof flags);
+  for (size_t k = 0; k < std::size(kEditSkillBit); ++k) put(kEditSkillFirstBit + k, 1, uint32_t(skills >> kEditSkillBit[k] & 1));
+  // The save's style whose mask bit the row's word has; none set: style 0.
+  for (uint32_t style = 0; style < std::size(kEditStyleLive); ++style)
+    if (const int bit = kEditStyleMaskBit[kEditLiveStyle[kEditStyleLive[style]]]; bit >= 0 && styles >> bit & 1) put(kEditStyleBit, kEditStyleWidth, style);
+  for (size_t k = 0; k < std::size(kEditFlagMaskBit); ++k) put(kEditFlagFirstBit + k, 1, flags >> kEditFlagMaskBit[k] & 1);
+  return record;
+}
+
 }  // namespace pes

@@ -21,6 +21,7 @@ namespace {
 enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };  // PesState::gpr
 uint64_t g_order_at = 0;  // where PES's tick looks for its coach's order
 std::vector<std::array<int, 2>> g_seen;
+int g_input = -1;  // the writing end of the program's standard input
 std::vector<std::array<uint32_t, 3>> g_queued;
 std::vector<uint64_t> g_pad_calls;  // PES's functions about the pads, as they were called
 uint64_t g_root = 0;                // PES's own root object
@@ -71,6 +72,10 @@ const bool g_log = [] {
   const bool written = write(file, text.data(), text.size()) == ssize_t(text.size());
   close(file);
   setenv("PES_COACH_PLAY", path, 1);
+  // Orders that come in while a match runs: the tests write them here.
+  int in[2];
+  if (pipe(in) || dup2(in[0], STDIN_FILENO) != STDIN_FILENO) return false;
+  g_input = in[1];
   return written;
 }();
 
@@ -214,6 +219,32 @@ TEST_F(Coach, AChangeIsAskedByTheMensNumbers) {
   Word<uint64_t>(game_ + 0x1928 - 8) = 0;  // a match being made
   ReadCoachBoard(board);
   EXPECT_EQ(board[0].men, 0);
+}
+
+TEST_F(Coach, ARepeatTakesItsOwnOrdersAndNoneThatComeIn) {
+  const auto come_in = [](const char* line) { ASSERT_EQ(write(g_input, line, strlen(line)), ssize_t(strlen(line))); };
+  RepeatOrders({{1000, "breaks wait"}, {1002, "skip"}}, 1002);
+  come_in("continue\n");
+  EXPECT_EQ(ReadCoach(1000), std::vector<std::string>{"breaks wait"});
+  come_in("continue\n");
+  EXPECT_TRUE(ReadCoach(1001).empty());
+  EXPECT_EQ(ReadCoach(1002), std::vector<std::string>{"skip"});
+  EXPECT_FALSE(AskedContinue());
+  EXPECT_TRUE(AskedSkip());
+  come_in("continue\n");
+  EXPECT_EQ(ReadCoach(1003), std::vector<std::string>{"continue"});  // past the file's end the match is played again
+  EXPECT_TRUE(AskedContinue());
+}
+
+// Once a repeat is another match, a break may come when the file's "continue" is long gone: the player's must count again.
+TEST_F(Coach, ARepeatThatPartedTakesThePlayersOrdersToo) {
+  RepeatOrders({{2001, "skip"}}, 9000);
+  ReleaseRepeat();
+  ASSERT_EQ(write(g_input, "continue\n", 9), 9);
+  EXPECT_EQ(ReadCoach(2000), std::vector<std::string>{"continue"});
+  EXPECT_EQ(ReadCoach(2001), std::vector<std::string>{"skip"});  // the file's are still given
+  EXPECT_TRUE(AskedContinue());
+  EXPECT_TRUE(AskedSkip());
 }
 
 TEST_F(Coach, AMatchIsOrderedWithItsSettings) {
