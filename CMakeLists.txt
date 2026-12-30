@@ -93,12 +93,12 @@ set_target_properties(godotfootball PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/godot/bin)  # where Windows' .dll counts
 
 # PES's own match in a process of its own (src/gdext/pes_match.hpp reads it). It needs the translated layer of the whole frame, which is made
-# from the user's own image (PES_EXE) by tools/build_pes_layer.sh: `cmake --build build --target pes_match` runs that first (the first time
+# from the user's own PES2021.exe (PES_EXE) by tools/build_pes_layer.sh: `cmake --build build --target pes_match` runs that first (the first time
 # takes long, so neither is part of a plain build). GF_PES_FRAME_LAYER names a library that is already made instead.
 # Static and position-independent: its addresses must stay clear of the match's.
 # A library made for another layout of PesState ends the link at "pes_layer_layout_N": build the library again (pes_state.hpp).
 set(GF_PES_FRAME_LAYER "" CACHE FILEPATH "libpestranslated.a holding every function of a PES frame (empty: pes_layer builds it from PES_EXE)")
-set(PES_EXE "$ENV{PES_EXE}" CACHE FILEPATH "the dump of the running game (tools/pes21_import/README.md)")
+set(PES_EXE "$ENV{PES_EXE}" CACHE FILEPATH "your PES2021.exe")
 set(_pes_frame_layer "${GF_PES_FRAME_LAYER}")
 if(NOT _pes_frame_layer AND PES_EXE)
   set(_pes_frame_layer ${CMAKE_BINARY_DIR}/pes_layer/libpestranslated.a)
@@ -236,12 +236,12 @@ if(_pes_frame_layer)
       src/pes/match_periods/pes_adapter.cpp
       src/pes/match_steps/stoppages.cpp
       src/pes/match_steps/pes_adapter.cpp)
-  list(APPEND _pes_by_hand src/pes/dice/pes_adapter.cpp src/pes/trap_error/error.cpp src/pes/trap_error/pes_adapter.cpp
+  list(APPEND _pes_by_hand src/pes/packed_makers/pes_adapter.cpp src/pes/packed_makers/not_in_the_exe.cpp src/pes/dice/pes_adapter.cpp src/pes/trap_error/error.cpp src/pes/trap_error/pes_adapter.cpp
        src/pes/trap_target/target.cpp src/pes/trap_target/pes_adapter.cpp
        src/pes/ball_owner/owner.cpp src/pes/ball_owner/pes_adapter.cpp
        src/pes/trap_permission/permission.cpp src/pes/trap_permission/pes_adapter.cpp)
   set_source_files_properties(${_pes_by_hand} ${_pes_by_hand_unproven} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-  add_executable(pes_match apps/pes_match.cpp apps/pes_match_answers.cpp apps/pes_match_builds.cpp apps/pes_match_camera.cpp apps/pes_match_crt.cpp apps/pes_match_dispatch.cpp apps/pes_match_files.cpp apps/pes_match_flow.cpp apps/pes_match_frame.cpp apps/pes_match_heap.cpp apps/pes_match_hud.cpp apps/pes_match_men.cpp apps/pes_match_overrides.cpp apps/pes_match_pads.cpp apps/pes_match_people.cpp apps/pes_match_process.cpp apps/pes_match_state.cpp apps/pes_match_streams.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_jobs.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_light.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_abilities.cpp apps/pes_match_team_file.cpp apps/pes_match_teams.cpp apps/pes_match_record.cpp src/pes/saves/match_file.cpp src/pes/editsave.cpp src/pes/saves/save.cpp src/pes/saves/team_file.cpp src/pes/saves/format.cpp src/pes/saves/edit_folder.cpp src/pes/saves/system_file.cpp src/pes/vfs.cpp src/pes/vfs_sider.cpp src/pes/cpk.cpp src/pes/lighting.cpp src/pes/atsh.cpp src/pes/sun_sky.cpp src/pes/fox2.cpp src/pes/fpk.cpp src/pes/strcode.cpp src/pes/sound_bank.cpp src/pes/hca.cpp src/pes/sound_mix.cpp src/pes/match_report.cpp
+  add_executable(pes_match apps/pes_match.cpp apps/pes_match_answers.cpp apps/pes_match_builds.cpp apps/pes_match_camera.cpp apps/pes_match_crt.cpp apps/pes_match_dispatch.cpp apps/pes_match_files.cpp apps/pes_match_flow.cpp apps/pes_match_frame.cpp apps/pes_match_heap.cpp apps/pes_match_hud.cpp apps/pes_match_men.cpp apps/pes_match_overrides.cpp apps/pes_match_pads.cpp apps/pes_match_people.cpp apps/pes_match_process.cpp apps/pes_match_state.cpp apps/pes_match_streams.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_jobs.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_light.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_abilities.cpp apps/pes_match_team_file.cpp apps/pes_match_teams.cpp apps/pes_match_record.cpp src/pes/saves/match_file.cpp src/pes/editsave.cpp src/pes/saves/save.cpp src/pes/saves/team_file.cpp src/pes/saves/format.cpp src/pes/saves/edit_folder.cpp src/pes/saves/system_file.cpp src/pes/vfs.cpp src/pes/vfs_sider.cpp src/pes/cpk.cpp src/pes/lighting.cpp src/pes/atsh.cpp src/pes/sun_sky.cpp src/pes/fox2.cpp src/pes/fpk.cpp src/pes/strcode.cpp src/pes/exe.cpp src/pes/mtar.cpp src/pes/sound_bank.cpp src/pes/hca.cpp src/pes/sound_mix.cpp src/pes/match_report.cpp
                  apps/pes_match_boot.cpp apps/pes_match_boot_folders.cpp apps/pes_match_boot_nets.cpp apps/pes_match_no_graphics.cpp src/pes/fmdl.cpp
                  ${GF_OS_MATCH} ${_pes_by_hand})
   if(TARGET pes_layer)
@@ -325,6 +325,7 @@ if(_pes_frame_layer)
   # The same check on random balls, without a match: pes_ball_flight_check "$PES_EXE".
   add_executable(pes_ball_flight_check EXCLUDE_FROM_ALL tests/pes_ball_flight_check.cpp ${_pes_by_hand} src/pes/pes_check.cpp)
   target_compile_definitions(pes_ball_flight_check PRIVATE PES_CHECK)
+  target_link_libraries(pes_ball_flight_check PRIVATE pesfmt)
   foreach(_program pes_match_check ${_pes_match_emulate} pes_match_reads pes_ball_flight_check)
     target_include_directories(${_program} PRIVATE src src/pes/translated ${CMAKE_BINARY_DIR}/commit)
     add_dependencies(${_program} build_commit)

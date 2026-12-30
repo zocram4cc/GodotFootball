@@ -312,6 +312,10 @@ add_test(NAME translate_image_reads_test
 \"$GF_DIFF_PYTHON\" '${CMAKE_SOURCE_DIR}/tools/dev/translate/test_image_reads.py'")
 set_tests_properties(translate_image_reads_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 
+# PES2021.exe reads as the program lies in memory, as a dump of the running game does (src/pes/exe.hpp and tools/pes21_import/pes_image.py).
+add_test(NAME pes_image_test
+  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/pes21_import/test_pes_image.py)
+
 # The translator's form with local registers (xlate.py --locals, pes_regs.hpp) leaves the plain form's registers, flags and memory:
 # a synthetic image, translated both ways, compiled with clang++ and run. Without GF_DIFF_PYTHON the test skips (77).
 add_test(NAME translate_local_registers_test
@@ -394,14 +398,6 @@ add_executable(pes_registry_test pes_registry_test.cpp ${CMAKE_SOURCE_DIR}/src/p
 target_include_directories(pes_registry_test PRIVATE ${CMAKE_SOURCE_DIR}/src/pes/translated)
 target_link_libraries(pes_registry_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_registry_test)
-
-# Image check: the user's dump must be the image the translator's facts were taken from. verify_image.py hashes the stable sections (image_hashes.json) and
-# fails naming any section that differs. Skips (77) without PES_EXE, and the
-# gate counts a skipped diff test as red when PES_EXE is set.
-add_test(NAME diff_image_verify
-  COMMAND bash -c "[ -n \"$PES_EXE\" ] && [ -f \"$PES_EXE\" ] || exit 77; \
-python3 '${CMAKE_SOURCE_DIR}/tools/pes21_import/verify_image.py' --image \"$PES_EXE\"")
-set_tests_properties(diff_image_verify PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
 
 # The stub table's native services and the dispatch table gen_dispatch.py emits for them (stdlib only).
 add_test(NAME translate_native_services

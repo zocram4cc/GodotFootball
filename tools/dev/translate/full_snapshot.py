@@ -38,6 +38,8 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import seed  # noqa: E402  GVA: the G global
+sys.path.append(os.path.join(HERE, "../../pes21_import"))
+import pes_image  # noqa: E402
 
 PAGE = 0x1000
 MI_OFF, PLAY_OFF, PER_OFF, FRAME_OFF = 0x270, 0x116C, 0x1168, 0x1198
@@ -229,8 +231,8 @@ class PeImage:
     it) and the import address table (the loader writes it with that launch's DLL addresses)."""
 
     def __init__(self, path):
-        self.fd = os.open(path, os.O_RDONLY)
-        head = os.pread(self.fd, PAGE, 0)
+        self.file = pes_image.Image(path)
+        head = self.file.pread(PAGE, 0)
         e = struct.unpack_from("<I", head, 0x3C)[0]
         if head[e:e + 4] != b"PE\0\0":
             raise SystemExit("%s: not a PE image" % path)
@@ -277,7 +279,7 @@ class PeImage:
         return False
 
     def read(self, rva, n):
-        return os.pread(self.fd, n, rva)
+        return self.file.pread(n, rva)
 
 
 class SnapMem:

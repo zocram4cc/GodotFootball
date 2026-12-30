@@ -14,6 +14,8 @@
 // The program's version and the system it runs on, as a match file names them.
 std::string ProgramName();
 std::string SystemName();
+// The file the match that runs is being recorded in; "" without one.
+std::string RecordedIn();
 
 // Every match of the run into a file of its own in `folder`, of which the newest stay. Each line is out as soon as it is known.
 class MatchRecorder {

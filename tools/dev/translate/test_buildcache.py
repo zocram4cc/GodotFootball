@@ -464,6 +464,9 @@ class StubsJsonEntriesThatRecordsUse(unittest.TestCase):
         os.makedirs(os.path.join(self.run_dir, "gen"))
         for name in ("buildcache.py", "xlate.py", "flow.py", "pdata.py", "regsets.py", "stubs.py", "stubs.json"):
             shutil.copy(os.path.join(HERE, name), self.checkout)
+        reader = os.path.join(self.tmp.name, "tools", "pes21_import")
+        os.makedirs(reader)
+        shutil.copy(os.path.join(HERE, "../../pes21_import/pes_image.py"), reader)
         self.cbc = load_copy(os.path.join(self.checkout, "buildcache.py"))
 
     def tearDown(self):

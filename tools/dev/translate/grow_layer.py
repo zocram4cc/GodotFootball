@@ -96,7 +96,7 @@ def main():
     ap.add_argument("vas", nargs="+", metavar="VA")
     args = ap.parse_args()
     made_for, listed = layer_list.read()
-    layer_list.check_image(args.exe, made_for)
+    layer_list.check_exe(args.exe, made_for)
     listed = {"0x" + va for va in listed}
     found = closure(args.exe, ["0x%X" % int(va, 16) for va in args.vas], listed)
     new = layer_list.add(args.exe, {va[2:] for va in found})

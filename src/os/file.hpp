@@ -23,6 +23,8 @@ uint64_t FileSize(std::FILE* file);
 bool SetFileSize(std::FILE* file, uint64_t bytes);
 // What is skipped in this file from here on takes no room on the disk, where the disk can do that.
 void LetHoles(std::FILE* file);
+// A new file without a name, for reading and writing, gone when it is closed; in memory where the system allows. nullptr: none can be made.
+std::FILE* TempFile();
 
 // A part of a file as memory, read only; `keep` holds it. Without one: it cannot be mapped.
 struct FilePart {

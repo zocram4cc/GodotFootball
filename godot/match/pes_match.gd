@@ -2,7 +2,7 @@ extends Node3D
 ## PES's own match: every man, his pose and the ball come from PES's code (PesMatch, apps/pes_match), and this scene draws them. Which 22
 ## men play comes from the match too: a PES player number is his team's number times 100 plus his own.
 ## With a state that holds no match it opens PES's menus before one (match/hud/pes_match_menu.gd), and again after each match.
-## Args (after `--`): --pes21-root DIR [--pes-state DIR] (else $PES_STATE, else PES's own start makes one) [--pes-program FILE] [--pes-image FILE] (else $PES_EXE)
+## Args (after `--`): --pes21-root DIR [--pes-state DIR] (else $PES_STATE, else PES's own start makes one) [--pes-program FILE]
 ##   [--home TEAM --away TEAM] two teams of the install, by PES's numbers, without the menus; [--seed N] the same match again;
 ##   [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] the match's length and what follows a draw
 ##   [--system FILE] the settings no option gives (docs/system-file.md); else system.conf of --edit FOLDER, else of the user's folder
@@ -34,7 +34,7 @@ const REFEREE := 22
 const SIDE := 11
 const LOOKS_OPTIONS: PackedStringArray = ["home-looks", "away-looks"]
 const FILE_OPTIONS: PackedStringArray = ["home-file", "away-file"]
-const PATH_KEYS: Array[String] = ["pes21-root", "pes-image", "edit"]
+const PATH_KEYS: Array[String] = ["pes21-root", "edit"]
 const SYSTEM_FILE := "user://system.conf"
 # PES's FieldInfo +0x00 and +0x08 (docs/ports/pes-port-MatchInfo.md, G+0x2AA8): the lines' outer edges.
 const PITCH_HALF_LENGTH_M := 52.56
@@ -136,7 +136,7 @@ func _ready() -> void:
 	var made_here := String(args["pes-state"]).is_empty()
 	if made_here:
 		args["pes-state"] = ProjectSettings.globalize_path(STATE)
-	var trouble := StartTrouble.of(String(args.get("pes21-root", "")), "" if made_here else String(args["pes-state"]), _image(), _program(made_here))
+	var trouble := StartTrouble.of(String(args.get("pes21-root", "")), "" if made_here else String(args["pes-state"]), _program(made_here))
 	if not trouble and made_here:
 		trouble = await _make_state()
 	if trouble:
@@ -162,7 +162,7 @@ func _ready() -> void:
 				return
 	if args.has("repeat"):
 		var told: Array = []
-		if OS.execute(_program(), [args["pes-state"], _image(), "--repeat", str(args["repeat"]), "--check"], told, true) != 0:
+		if OS.execute(_program(), [args["pes-state"], _exe(), "--repeat", str(args["repeat"]), "--check"], told, true) != 0:
 			var lines := String(told[0]).strip_edges().split("\n")
 			_tell("The match cannot be played again:\n%s" % lines[-1])
 			return
@@ -190,7 +190,7 @@ func _ready() -> void:
 	_loading_page.gone.connect(_uncover)
 	var listed := _add_menu()
 	if listed != 0 and listed != NO_MATCH_IN_STATE:
-		_tell(StartTrouble.told_by(_program(), args["pes-state"], _image()))
+		_tell(StartTrouble.told_by(_program(), args["pes-state"], _exe()))
 		return
 	if listed == NO_MATCH_IN_STATE and not args.has("home") and not args.has("repeat"):
 		if _menu == null:
@@ -336,7 +336,7 @@ func _program(own_start := false) -> String:
 
 ## PES's own start, which leaves the state every match begins from; at once when the last one is newer than the saves. "" or what went wrong.
 func _make_state() -> String:
-	var maker := OS.create_process("python" if OS.has_feature("windows") else "python3", [ProjectSettings.globalize_path(STATE_MAKER), args["pes21-root"], _image(), args["pes-state"],
+	var maker := OS.create_process("python" if OS.has_feature("windows") else "python3", [ProjectSettings.globalize_path(STATE_MAKER), args["pes21-root"], args["pes-state"],
 			"--program", _program(true)])
 	if maker < 0:
 		return "PES's start needs Python 3, which was not found."
@@ -348,12 +348,12 @@ func _make_state() -> String:
 	notice.queue_free()
 	return "" if OS.get_process_exit_code(maker) == 0 else "PES's own start failed; this file says how far it came:\n%s.log" % args["pes-state"]
 
-func _image() -> String:
-	return String(args.get("pes-image", OS.get_environment("PES_EXE")))
+func _exe() -> String:
+	return String(args["pes21-root"]).path_join(StartTrouble.EXE)
 
 func _add_menu() -> int:
 	var listed: Array = []
-	var asked: Array = [args["pes-state"], _image(), "--menu"]
+	var asked: Array = [args["pes-state"], _exe(), "--menu"]
 	for option in ["home-file", "away-file"]:
 		if args.has(option):
 			asked.append_array(["--" + option, str(args[option])])
@@ -381,7 +381,7 @@ func _add_menu() -> int:
 func _offer_plan() -> void:
 	var teams := _menu.teams() as Array[int]
 	var rolled: int = randi() if _offer == null or _offer.teams != teams else _offer.condition_seed
-	var run: PackedStringArray = PackedStringArray([args["pes-state"], _image(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1]),
+	var run: PackedStringArray = PackedStringArray([args["pes-state"], _exe(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1]),
 			"--condition-seed", str(rolled)]) + _menu.conditions()
 	if args.has("edit"):
 		run.append_array(["--edit", str(args["edit"])])
@@ -702,7 +702,7 @@ func _start_match() -> bool:
 				options.append_array(["--" + option, str(int(args[option]) + _later_matches if option == "seed" else args[option])])
 		if not _filming:  # a film is nobody's match
 			options.append_array(["--record", ProjectSettings.globalize_path(MATCHES)])
-	if pes_match.start(library, _program(), args["pes-state"], _image(), options) != OK:
+	if pes_match.start(library, _program(), args["pes-state"], _exe(), options) != OK:
 		push_error("PES's match did not start")
 		return false
 	if not args.has("repeat"):  # a repeat has the file's orders
@@ -1172,7 +1172,7 @@ func _build_stadium() -> void:
 		_screens.setup(library, stadium_id, stadium.get_meta("pes_screens"), _exposure)
 	var light := stadium.get_node_or_null(OWN_LIGHT)
 	if light:
-		light.work_out([_program(), args["pes-state"], _image(), args["pes21-root"]])
+		light.work_out([_program(), args["pes-state"], _exe(), args["pes21-root"]])
 
 # The stadium with its light, not yet in the tree.
 func _load_stadium(builder: PesModelBuilder, stadium_id: int, weather: int, night: bool, season: int) -> Node3D:

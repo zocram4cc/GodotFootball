@@ -1,4 +1,4 @@
-// The match file (src/pes/saves/match_file.hpp): what is written comes back, a file cut off plays up to there, the wrong image and state are
+// The match file (src/pes/saves/match_file.hpp): what is written comes back, a file cut off plays up to there, the wrong exe and state are
 // refused, a repeat is told from another match, and only our own old files go.
 #include <gtest/gtest.h>
 
@@ -23,7 +23,7 @@ MatchFile Example() {
   MatchFile m;
   m.program = "1a2b3c4+";
   m.system = "linux glibc 2.42";
-  m.image = 0x0123456789abcdef;
+  m.exe = 0x0123456789abcdef;
   m.start = {true, 647, 0x968e1, 0};
   m.seed = 18446744073709551615ull;
   m.officials = {1, 10, 23};
@@ -110,20 +110,20 @@ TEST(MatchFile, AnotherKindOrVersionIsRefused) {
   EXPECT_FALSE(ReadMatchFile(later, &error));
 }
 
-TEST(MatchFile, AWrongImageOrStateIsRefusedInOneLine) {
+TEST(MatchFile, AWrongExeOrStateIsRefusedInOneLine) {
   const MatchFile m = Example();
-  EXPECT_EQ(MatchRefusal(m, m.image, {true, 9999, 1, 0}), "");  // another of PES's own starts: its frame and clock come from the file
-  const std::string image = MatchRefusal(m, m.image + 1, m.start);
-  const std::string state = MatchRefusal(m, m.image, {false, 0, 0, 5});
-  EXPECT_NE(image.find("image"), std::string::npos) << image;
+  EXPECT_EQ(MatchRefusal(m, m.exe, {true, 9999, 1, 0}), "");  // another of PES's own starts: its frame and clock come from the file
+  const std::string exe = MatchRefusal(m, m.exe + 1, m.start);
+  const std::string state = MatchRefusal(m, m.exe, {false, 0, 0, 5});
+  EXPECT_NE(exe.find("PES2021.exe"), std::string::npos) << exe;
   EXPECT_NE(state.find("state"), std::string::npos) << state;
-  EXPECT_EQ(image.find('\n'), std::string::npos);
+  EXPECT_EQ(exe.find('\n'), std::string::npos);
   EXPECT_EQ(state.find('\n'), std::string::npos);
   MatchFile saved = m;
   saved.start = {false, 0, 0, 5};
-  EXPECT_EQ(MatchRefusal(saved, saved.image, {false, 0, 0, 5}), "");
-  EXPECT_NE(MatchRefusal(saved, saved.image, {false, 0, 0, 6}), "");
-  EXPECT_NE(MatchRefusal(saved, saved.image, {true, 647, 1, 0}), "");
+  EXPECT_EQ(MatchRefusal(saved, saved.exe, {false, 0, 0, 5}), "");
+  EXPECT_NE(MatchRefusal(saved, saved.exe, {false, 0, 0, 6}), "");
+  EXPECT_NE(MatchRefusal(saved, saved.exe, {true, 647, 1, 0}), "");
 }
 
 TEST(MatchFile, AnotherProgramOrSystemIsToldButPlayed) {
@@ -133,7 +133,7 @@ TEST(MatchFile, AnotherProgramOrSystemIsToldButPlayed) {
   ASSERT_EQ(notes.size(), 2u);
   EXPECT_NE(notes[0].find(m.program), std::string::npos);
   EXPECT_NE(notes[1].find(m.system), std::string::npos);
-  EXPECT_EQ(MatchRefusal(m, m.image, m.start), "");
+  EXPECT_EQ(MatchRefusal(m, m.exe, m.start), "");
 }
 
 TEST(MatchFile, TheRepeatIsToldFromAnotherMatch) {
@@ -245,45 +245,15 @@ TEST_F(Folder, KeepsTheNewestAndTouchesOnlyItsOwn) {
   EXPECT_TRUE(fs::exists(dir / "notes.txt"));
 }
 
-// A dump of PES as far as ImageId reads it: its header and two sections.
-std::vector<uint8_t> Image() {
-  std::vector<uint8_t> image(0x4000);
-  const auto put = [&](size_t at, uint32_t value) { std::memcpy(&image[at], &value, sizeof value); };
-  image[0] = 'M', image[1] = 'Z';
-  put(0x3C, 0x80);
-  std::memcpy(&image[0x80], "PE\0\0", 4);
-  image[0x86] = 3;                       // sections
-  image[0x94] = 0x20;                    // the optional header's size
-  const size_t table = 0x80 + 24 + 0x20;
-  const char* names[] = {".trace", ".rdata", ".data"};
-  for (int i = 0; i < 3; ++i) {
-    std::memcpy(&image[table + 40 * i], names[i], std::strlen(names[i]));
-    put(table + 40 * i + 8, 0x100);              // its size in memory
-    put(table + 40 * i + 12, 0x1000 * (i + 1));  // where it lies: a flat dump holds it there
-  }
-  for (size_t i = 0x1000; i < image.size(); ++i) image[i] = uint8_t(i * 7);
-  return image;
-}
-
-TEST_F(Folder, TheImageIsWhatItsStableSectionsHold) {
-  const auto id = [&](const std::vector<uint8_t>& image) {
-    Put("image.bin", std::string(image.begin(), image.end()));
-    return ImageId(dir / "image.bin");
-  };
-  const std::vector<uint8_t> image = Image();
-  const uint64_t stock = id(image);
-  EXPECT_NE(stock, 0u);
-  std::vector<uint8_t> live = image;
-  live[0x3000] ^= 1;  // .data: the game's variables, another in every dump
-  EXPECT_EQ(id(live), stock);
-  std::vector<uint8_t> changed = image;
-  changed[0x2010] ^= 1;  // .rdata: the game's constants
-  EXPECT_NE(id(changed), stock);
-  changed = image;
-  changed[0x1010] ^= 1;
-  EXPECT_NE(id(changed), stock);
-  Put("image.bin", "nothing");
-  EXPECT_EQ(ImageId(dir / "image.bin"), 0u);
+TEST_F(Folder, AnExeWithOneOtherByteIsAnotherExe) {
+  std::string exe((1 << 20) + 5, 'x');  // more than is read at a time
+  Put("PES2021.exe", exe);
+  const uint64_t id = ExeId(dir / "PES2021.exe");
+  EXPECT_NE(id, 0u);
+  exe.back() = 'y';
+  Put("PES2021.exe", exe);
+  EXPECT_NE(ExeId(dir / "PES2021.exe"), id);
+  EXPECT_EQ(ExeId(dir / "absent.exe"), 0u);
 }
 
 TEST_F(Folder, AStateOfPesOwnStartOrASavedOne) {

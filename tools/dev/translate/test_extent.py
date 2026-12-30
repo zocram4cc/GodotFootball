@@ -25,6 +25,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "diffharness"))
 import pdata  # noqa: E402
 import xlate  # noqa: E402
+import pes_image  # noqa: E402  (xlate puts its folder on the path)
 
 BASE = pdata.IMAGE_BASE
 H, C1, C2, G = BASE + 0x1200, BASE + 0x1230, BASE + 0x1235, BASE + 0x1300
@@ -93,7 +94,7 @@ class SyntheticExtent(unittest.TestCase):
         cls.dir = tempfile.TemporaryDirectory()
         cls.image = os.path.join(cls.dir.name, "img.bin")
         build_image(cls.image)
-        cls.f = open(cls.image, "rb")
+        cls.f = pes_image.Image(cls.image)
         cls.p = pdata.Pdata(cls.f)
 
     @classmethod
@@ -195,7 +196,7 @@ class RealExtent(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pdata.KNOWN = None  # the ledger's function starts (tools/dev/ledger/universe.json)
-        cls.f = open(REAL, "rb")
+        cls.f = pes_image.Image(REAL)
         cls.p = pdata.Pdata(cls.f)
 
     @classmethod

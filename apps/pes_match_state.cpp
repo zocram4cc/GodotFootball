@@ -9,6 +9,7 @@
 
 #include "os/file.hpp"
 #include "os/fixed_memory.hpp"
+#include "pes/exe.hpp"
 #include "pes_match_answers.hpp"
 #include "pes_match_boot.hpp"
 #include "pes_match_coach.hpp"
@@ -50,8 +51,7 @@ void BackStack() {
     if (os::LayZeros(p, kPage)) g_ranges.push_back({p, kPage, 0});
 }
 
-// Whether the file is the image dump_image.py makes, byte for byte as the program lies in memory, and of the version translated: PES2021.exe itself has
-// this record's name elsewhere.
+// Whether the program in memory is of the version translated: another has this record's name elsewhere.
 bool IsImage(std::FILE* exe) {
   constexpr uint64_t kName = 0x14259CB98;
   constexpr char kText[] = "CAMERASETTINGS";
@@ -60,14 +60,16 @@ bool IsImage(std::FILE* exe) {
 }
 
 void Map(const std::string& dir, const char* image) {
-  std::FILE *const ctx = std::fopen((dir + "/native_ctx.bin").c_str(), "rb"), *const mem = std::fopen((dir + "/mem.bin").c_str(), "rb"),
-            *const exe = std::fopen(image, "rb");
+  std::FILE *const ctx = std::fopen((dir + "/native_ctx.bin").c_str(), "rb"), *const mem = std::fopen((dir + "/mem.bin").c_str(), "rb");
   if (!ctx || std::fread(&g_capture, sizeof g_capture, 1, ctx) != 1) Die("the state has no native_ctx.bin");
   std::fclose(ctx);
   if (!mem) Die("the state has no mem.bin");
-  if (!exe) Die("the image cannot be opened");
-  if (!IsImage(exe)) Die("the image is not the one tools/pes21_import/dump_image.py takes from the PES 2021 this was translated from");
+  std::string error;
+  std::FILE* const exe = pes::OpenInMemory(image, &error);
+  if (!exe) Die(error.c_str());
+  if (!IsImage(exe)) Die("this is not the PES2021.exe the match was built from");
   MapRanges(dir, mem, exe);
+  std::fclose(exe);  // what is mapped of it stays
   g_mem = mem;
   BackStack();
   if (!os::LayZeros(kOsArena, kOsArenaBytes)) Die("the system memory's range is taken in this process", kOsArena);

@@ -5,7 +5,8 @@ PES's program does the playing and Godot does the drawing. PES's code is transla
 
 Words used here:
 
-- **image**: a dump of `PES2021.exe` as it stands in memory while it runs. The file on disk will not do as it is: Windows fills in the addresses of its own functions when it loads the program. `PES_EXE` points at the image.
+- **image**: the program of `PES2021.exe` as it lies in memory: its sections, each at its address (`src/pes/exe.hpp`, `tools/pes21_import/pes_image.py`).
+  `PES_EXE` names the file.
 - **start state**: the memory of a PES that has started and waits in its menu before a match. PES's own start makes it here; a match starts from it.
 - **VA**: an address in the image, e.g. `0x141B4F730`. PES's functions are named by it.
 - **logic frame**: one step of the match, 1/54 s of play.
@@ -13,7 +14,7 @@ Words used here:
 
 ```mermaid
 flowchart LR
-  PES[PES 2021 running] -->|dump_image.py| IMG[image]
+  PES[PES2021.exe] -->|its sections laid out| IMG[image]
   IMG -->|make_state.py: PES's own start| STATE[start state]
   IMG -->|translator| LIB[libpestranslated.a]
   LIB --> PM[pes_match program]
@@ -37,8 +38,8 @@ What that code needs from its surroundings, such as PES's memory heap, is in `sr
 
 ## The layer
 
-`tools/dev/translate/layer_addresses.txt` lists every function a frame of a PES match needs, about 76,000. Its first line is a hash of the image the
-addresses belong to; another image is refused.
+`tools/dev/translate/layer_addresses.txt` lists every function a frame of a PES match needs, about 76,000. Its first line is the hash of the
+`PES2021.exe` the addresses belong to; another is refused.
 
 `tools/build_pes_layer.sh --exe "$PES_EXE" --out DIR [--jobs N]` translates every listed function, compiles the C++ with `clang++` and packs it into
 `DIR/libpestranslated.a`. CMake runs it before `pes_match` when `PES_EXE` is set; `-DGF_PES_FRAME_LAYER=FILE` links a library that is already made instead.
@@ -50,7 +51,7 @@ Some of those functions have been rewritten by hand and take the translated ones
 ## The match program: `apps/pes_match*.cpp`
 
 ```
-pes_match STATE_DIR IMAGE [PES_ROOT]
+pes_match STATE_DIR PES_EXE [PES_ROOT]
 ```
 
 It maps the captured memory and the image at the addresses they had in the game, which is why it is a program of its own: inside Godot, some library might
@@ -82,7 +83,7 @@ again. 600 frames played after loading equalled the unbroken run.
 `tools/pes21_import/take_state.py` writes all four. A state saved by `pes_match` also has `heap.txt`, and `sounds.txt` with the sounds that are playing; one
 saved before PES's sound ran in this program lacks it, and its match is silent.
 
-**Any two teams.** `pes_match STATE_DIR IMAGE PES_ROOT --home TEAM --away TEAM` lets PES end the match the state holds, then loads the two teams of
+**Any two teams.** `pes_match STATE_DIR PES_EXE PES_ROOT --home TEAM --away TEAM` lets PES end the match the state holds, then loads the two teams of
 your install and plays from the walk-out on. The numbers are PES's team numbers. `--seed N` repeats a match; without it PES's random numbers start from the
 computer's clock. A state taken in the main menu holds no match, so it loads the teams at once. You can also make such a state from one with a match in it:
 run with `PES_SAVE="90 DIR"` from a state whose `start.txt` has the line `post 1 1050005` ("leave the match"). What is known of the way a match is loaded:
@@ -92,12 +93,11 @@ run with `PES_SAVE="90 DIR"` from a state whose `start.txt` has the line `post 1
 
 | what | from | may be shared |
 |---|---|---|
-| the PES 2021 folder: `Data/*.cpk`, and `download/` if there | your own install; only read | no |
-| the image (`pes_full.bin`) | your running PES, once: `sudo python3 tools/pes21_import/dump_image.py IMAGE` | no |
-| the start state | PES's own start, run by `tools/pes21_import/make_state.py PES_ROOT IMAGE STATE_DIR`; the Godot scene calls it | no |
-| `build/apps/pes_match` | built here from your image | no: it is PES's code, translated |
+| the PES 2021 folder: `PES2021.exe`, `Data/*.cpk`, and `download/` if there | your own install; only read | no |
+| the start state | PES's own start, run by `tools/pes21_import/make_state.py PES_ROOT STATE_DIR`; the Godot scene calls it | no |
+| `build/apps/pes_match` | built here from your `PES2021.exe` | no: it is PES's code, translated |
 
-PES does not need to run any more. The image must be of the same version of PES as the project's list of functions. With a state from the main menu,
+PES does not need to run. `PES2021.exe` must be the one the project's list of functions was made from. With a state from the main menu,
 `--home` and `--away` are required, as no match is in it (the Godot scene opens PES's menus instead).
 
 ## The frame record
@@ -124,7 +124,6 @@ Arguments after `--`:
 |---|---|
 | `--pes21-root DIR` | your PES folder (required) |
 | `--pes-state DIR` | the start state; default `$PES_STATE`, else the scene makes one in Godot's user folder |
-| `--pes-image FILE` | the image; default `$PES_EXE` |
 | `--pes-program FILE` | another match program than `build/apps/pes_match` |
 | `--home TEAM --away TEAM` | two teams without the menus |
 | `--seed N` | the same match again |

@@ -2,6 +2,7 @@
 
 #include "os/file.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <fstream>
 #include <memory>
@@ -14,7 +15,7 @@ namespace {
 constexpr size_t PE_HEADER_POINTER = 0x3C;
 constexpr uint32_t PE_SIGNATURE = 0x00004550;  // "PE\0\0"
 constexpr size_t COFF_SECTION_COUNT = 6, COFF_OPTIONAL_SIZE = 20, COFF_BYTES = 24;
-constexpr size_t OPTIONAL_IMAGE_BASE = 24;  // PE32+
+constexpr size_t OPTIONAL_IMAGE_BASE = 24, OPTIONAL_IMAGE_SIZE = 56, OPTIONAL_HEADERS_SIZE = 60;  // PE32+
 constexpr size_t SECTION_BYTES = 40, SECTION_VSIZE = 8, SECTION_RVA = 12, SECTION_RAW_SIZE = 16, SECTION_RAW = 20;
 constexpr size_t MAX_CSTRING = 256;
 
@@ -34,7 +35,7 @@ std::optional<PeImage> PeImage::FromReader(Reader read, std::string* error) {
     return std::nullopt;
   }
   const uint32_t pe = Load<uint32_t>(head + PE_HEADER_POINTER);
-  uint8_t coff[COFF_BYTES + OPTIONAL_IMAGE_BASE + 8];
+  uint8_t coff[COFF_BYTES + OPTIONAL_HEADERS_SIZE + 4] = {};
   if (!read(pe, sizeof coff, coff) || Load<uint32_t>(coff) != PE_SIGNATURE) {
     *error = "not a PE image (no PE signature)";
     return std::nullopt;
@@ -48,10 +49,13 @@ std::optional<PeImage> PeImage::FromReader(Reader read, std::string* error) {
   }
   PeImage img;
   img.read_ = std::move(read);
+  img.base_ = base;
+  img.image_bytes_ = Load<uint32_t>(coff + COFF_BYTES + OPTIONAL_IMAGE_SIZE);
+  img.header_bytes_ = Load<uint32_t>(coff + COFF_BYTES + OPTIONAL_HEADERS_SIZE);
   for (uint16_t i = 0; i < count; ++i) {
     const uint8_t* s = &table[size_t(i) * SECTION_BYTES];
     img.sections_.push_back({base + Load<uint32_t>(s + SECTION_RVA), Load<uint32_t>(s + SECTION_RAW_SIZE),
-                             Load<uint32_t>(s + SECTION_RAW)});
+                             Load<uint32_t>(s + SECTION_RAW), Load<uint32_t>(s + SECTION_VSIZE)});
   }
   return img;
 }
@@ -81,6 +85,33 @@ std::optional<PeImage> PeImage::Open(const std::string& path, std::string* error
         return f->gcount() == std::streamsize(n);
       },
       error);
+}
+
+bool PeImage::WriteAsInMemory(std::FILE* to) const {
+  if (!os::SetFileSize(to, image_bytes_)) return false;
+  std::vector<uint8_t> chunk(1 << 20);
+  const auto copy = [&](uint64_t from, uint64_t place, uint64_t bytes) {
+    if (!os::SeekFile(to, place)) return false;
+    for (uint64_t done = 0; done < bytes; done += chunk.size()) {
+      const size_t n = size_t(std::min<uint64_t>(chunk.size(), bytes - done));
+      if (!read_(from + done, n, chunk.data()) || std::fwrite(chunk.data(), 1, n, to) != n) return false;
+    }
+    return true;
+  };
+  if (!copy(0, 0, header_bytes_)) return false;
+  for (const Section& s : sections_)
+    if (!copy(s.raw, s.va - base_, std::min(s.size, s.room))) return false;
+  return std::fflush(to) == 0;  // the program maps the file, past the stream's buffer
+}
+
+std::FILE* OpenInMemory(const std::string& path, std::string* error) {
+  const auto pe = PeImage::Open(path, error);
+  if (!pe) return nullptr;
+  std::FILE* const laid = os::TempFile();
+  if (laid && pe->WriteAsInMemory(laid)) return laid;
+  if (laid) std::fclose(laid);
+  *error = "cannot lay " + path + " out as in memory";
+  return nullptr;
 }
 
 bool PeImage::ReadVa(uint64_t va, size_t n, uint8_t* out) const {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""build_layer.py: libpestranslated.a, every function of layer_addresses.txt translated from the user's image and compiled.
+"""build_layer.py: libpestranslated.a, every function of layer_addresses.txt translated from the user's PES2021.exe and compiled.
 
 Usage: tools/build_pes_layer.sh --exe PES_EXE --out DIR [--jobs N] [--windows] [--by-lookup] [--cxxflags FLAGS]
 
@@ -30,6 +30,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import layer_list  # noqa: E402
+import pes_image  # noqa: E402  (layer_list puts its folder on the path)
 import regsets  # noqa: E402
 
 REPO = os.path.join(HERE, "..", "..", "..")
@@ -110,6 +111,7 @@ def replaced_functions():
     or by PES_GUARDED (src/pes/guarded/guarded.hpp)."""
     out = set()
     for path in glob.glob(os.path.join(REPO, "apps", "*.cpp")) + glob.glob(os.path.join(REPO, "src", "pes", "*", "pes_adapter.cpp")) + \
+            glob.glob(os.path.join(REPO, "src", "pes", "packed_makers", "not_in_the_exe.cpp")) + \
             glob.glob(os.path.join(REPO, "src", "pes", "guarded", "*.cpp")):
         with open(path) as f:
             out |= {a or b for a, b in OWN_FUNCTION.findall(f.read())}
@@ -142,9 +144,9 @@ def written_over():
 def scrambled(exe, ranges):
     """The scrambled functions of the ranges, and where each jumps to, as Network() finds them in the image."""
     low, high, out = 0x143A00000, 0x15B952000, set()  # ScrambledAt, kPesCodeHigh
-    with open(exe, "rb") as f:
+    with pes_image.Image(exe) as f:
         for first, end in ranges:
-            f.seek(first - 0x140000000)  # the flat image: a file offset is an address from its base
+            f.seek(first - 0x140000000)  # as in memory: a place is an address from the image's base
             code = f.read(end - first + 5)
             for at in range(0, min(end - first, len(code) - 4), 16):
                 if code[at] == 0xE9:
@@ -373,7 +375,7 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--exe", required=True, help="the dump of the running game (tools/pes21_import/README.md)")
+    ap.add_argument("--exe", required=True, help="your PES2021.exe")
     ap.add_argument("--out", required=True, help="the directory of the library and everything it is made from")
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or os.cpu_count()))
     ap.add_argument("--windows", action="store_true", help="for a pes_match.exe, compiled here with MinGW-w64's headers")
@@ -384,7 +386,7 @@ def main():
     target_flags, archiver = (FOR_WINDOWS, "x86_64-w64-mingw32-ar") if args.windows else ([], "ar")
     more = (BY_LOOKUP_FLAGS if args.by_lookup else PLAIN_FLAGS) + args.cxxflags.split()
     made_for, addresses = layer_list.read()
-    layer_list.check_image(args.exe, made_for)
+    layer_list.check_exe(args.exe, made_for)
     if not shutil.which(COMPILE[0]):
         raise SystemExit("there is no %s in PATH: the layer is compiled with it" % COMPILE[0])
     exe, out = os.path.abspath(args.exe), os.path.abspath(args.out)
