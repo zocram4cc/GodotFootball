@@ -196,7 +196,7 @@ class RealExtent(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pdata.KNOWN = None  # the ledger's function starts (tools/dev/ledger/universe.json)
-        cls.f = open(REAL, "rb")
+        cls.f = pes_image.Image(REAL)
         cls.p = pdata.Pdata(cls.f)
 
     @classmethod

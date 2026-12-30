@@ -19,8 +19,10 @@ import inspect
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -221,7 +223,11 @@ def main():
         f.write("\n".join(codes) + "\nstatic const Case kCases[] = {\n" + "\n".join(table) + "\n};\n")
     exe = os.path.join(args.out_dir, "insn_check")
     subprocess.run([args.cxx, "-std=c++20", "-O1", "-w", "-I", driver.TRANSLATED_DIR, "-I", args.out_dir, "-o", exe, MAIN_CPP], check=True)
-    ran = subprocess.run([exe, args.image, str(args.trials)], capture_output=True, text=True)
+    with tempfile.NamedTemporaryFile(dir=args.out_dir) as laid:  # the check maps the program as it lies in memory
+        with pes_image.Image(args.image) as f:
+            shutil.copyfileobj(f, laid)
+        laid.flush()
+        ran = subprocess.run([exe, laid.name, str(args.trials)], capture_output=True, text=True)
     print(ran.stdout, end="")
     if ran.stderr:
         print(ran.stderr[-2000:], file=sys.stderr)
