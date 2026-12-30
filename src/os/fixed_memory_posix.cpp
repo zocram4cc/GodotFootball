@@ -1,6 +1,7 @@
 #ifndef _WIN32
 #include <sys/mman.h>
 #include <sys/personality.h>
+#include <sys/resource.h>
 #include <sys/uio.h>
 #include <unistd.h>
 
@@ -40,6 +41,15 @@ bool OpenCode(uint64_t va, size_t bytes) {
 }
 
 bool KeepClear(char** argv) {
+  // PES recurses some 17,500 deep in its own start (0x1400C4A12), and a translated frame is some 480 bytes: 8 MB, all of the usual stack. Linux
+  // grows the main stack as far as the limit allows at that moment, so raising it here is enough. 64 MB, as the Windows programs have.
+  constexpr rlim_t kStack = 64u << 20;
+  rlimit stack{};
+  if (getrlimit(RLIMIT_STACK, &stack) != 0) return false;
+  if (stack.rlim_cur < kStack) {
+    stack.rlim_cur = stack.rlim_max < kStack ? stack.rlim_max : kStack;
+    if (setrlimit(RLIMIT_STACK, &stack) != 0) return false;
+  }
   constexpr unsigned long kAskOnly = 0xFFFFFFFF;
   const int now = personality(kAskOnly);
   if (now & ADDR_NO_RANDOMIZE) return true;

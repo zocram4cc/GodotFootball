@@ -24,7 +24,8 @@ bool TryRead(uint64_t va, void* to, size_t bytes);
 // Lets this program change its own code there.
 bool OpenCode(uint64_t va, size_t bytes);
 
-// Before the first LayZeros: this program itself out of the way. Linux starts it once more for that, with the arguments `argv`. False: refused.
+// Before the first LayZeros: this program itself out of the way, and its stack as deep as PES's translated functions need. Linux starts it once
+// more for that, with the arguments `argv`. False: refused.
 bool KeepClear(char** argv);
 
 }  // namespace os
