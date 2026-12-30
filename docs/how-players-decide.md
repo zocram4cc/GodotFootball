@@ -7,8 +7,9 @@ Verdicts: **C** read in PES's program, **INF** inferred (mostly the meaning of a
 
 ## In short
 
-- Every logic frame (54 a second in the program's data) PES asks each of the 22 men: **think now, or go on with your last order?** A man near the action thinks
-  every frame; one far from it every second or third; a goalkeeper with the ball far away about five times a second. (C)
+- Every logic frame (54 a second in the program's data) PES asks each of the 22 men: **think now, or go on with your last order?** The man at the ball, and a
+  man with a new order, think every frame; a man pressing or waiting for a pass every second frame; most others every third; a goalkeeper with the ball far
+  away about five times a second. (C)
 - **Off the ball a man hardly decides anything himself.** His team's side hands him an order (press, mark, run, hold your place...) and he takes it. With no
   order he marks his man or goes to his place. (C)
 - **On the ball he decides for himself:** he looks at the passes, sets himself a plan, lists what he could do in the order the plan suggests, and does the first
@@ -42,7 +43,7 @@ each logic frame, each man                                                    0x
 
 | part | what it decides | state |
 |---|---|---|
-| `0x140929A00` | whether there is a think at all (only while all 22 are on, INF); calls the rest; the goalkeeper's marks on a ball that comes at him | translated |
+| `0x140929A00` | whether there is a think at all (a counter of the match, `+0x11B0`, must be 22; what it counts is OPEN); calls the rest; the goalkeeper's marks on a ball that comes at him | translated |
 | `0x140928710` | whether this man thinks this frame | translated |
 | `0x14092A010` | keeping the last order, and clearing it when his motion has moved on | translated |
 | `0x14092A340` | the scripted cases, the reaction delay, the last changes, making the command | translated |
@@ -72,6 +73,7 @@ reaction delay (outfield). Otherwise, for a man of the field the first of these 
 
 | he | how often |
 |---|---|
+| is the man at the ball (his brain for the ball is on) | every frame |
 | has a new order he is not yet following, or no order and is not yet going to his place | every frame |
 | waits for a pass, breaks the line, delays or presses | every 2nd frame |
 | marks | every 3rd frame |
@@ -123,9 +125,13 @@ The **orders** of a side come from the team's side of the AI, which is partly re
 
 ## Chance
 
-The man at the ball draws little. Plans need luck, but **the draw is made from the moment and the plan**, not from a running generator: the same situation gives
-the same draw. Whether he shoots is never drawn; which shot it is (knuckle, volley) uses a number PES draws for the moment. No draw was found in the parts
-without the ball. (C for the thinkers read; OPEN for the goalkeeper's brain)
+The man at the ball draws little. Plans need luck, but the draw is not taken anew each time he thinks. PES draws one number a frame for the whole match
+(`0x140435EF0`, from the match's generator, stream 2). When a man's brain for the ball starts, he **keeps the number of that frame** (`0x14063A490`), and each
+plan's draw is made from his number and the plan's own seed. So while he stays at the ball a plan gets the same answer every time; two men, or the same man on
+another occasion, hold different numbers, and two situations that look alike can be decided differently. (C)
+
+Whether he shoots is never drawn; which shot it is (knuckle, volley) uses another number of the frame's draw. No draw was found in the parts without the ball.
+(C for the thinkers read; OPEN for the goalkeeper's brain)
 
 ## What comes out
 
@@ -135,7 +141,8 @@ speed class, kick kind and receiver. The command goes to the man's movement, whi
 
 ## Open
 
-1. Which team module writes which order, and the meaning of each order's extra data.
-2. The goalkeeper's brain `0x142104C90`.
-3. MATCH_UP (`0x1406295A0`).
-4. The other kinds of thought: safe pass, long ball, crosses, clearance, dribble, feint.
+1. What the match's counter at `+0x11B0` counts: a man thinks only while it is 22. The restart's placing step compares the same byte with 20 (`0x14044A2D2`).
+2. Which team module writes which order, and the meaning of each order's extra data.
+3. The goalkeeper's brain `0x142104C90`.
+4. MATCH_UP (`0x1406295A0`).
+5. The other kinds of thought: safe pass, long ball, crosses, clearance, dribble, feint.
