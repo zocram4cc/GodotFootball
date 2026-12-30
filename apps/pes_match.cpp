@@ -1,8 +1,12 @@
 // pes_match: PES's own match, run by the translated C++, one pes::MatchFrame per logic frame on the standard output.
 //
 //   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--edit FOLDER]
+//   pes_match STATE_DIR IMAGE [PES_ROOT] --repeat MATCH_FILE [--check]
 //
 // --home-file, --away-file: a team file whose squad, players and tactics stand in place of the install's team of its number (docs/edit.md).
+// --record FOLDER: every match the run plays is written into a file of its own there; the newest 20 stay (docs/match-file.md).
+// --repeat FILE: plays such a file's match again, teams, settings, seed and orders, and says at its recorded end whether it was the same match.
+// It takes no orders until then, or until the match is seen to be another one. Refused, with 2, when the image or the state is not the file's; --check asks only that.
 // --system FILE: the match's settings that no option gives are taken from this system.conf (docs/system-file.md).
 // --teams: lists the install's teams by number, and exits with 3 when no match runs in the state. --menu: the same for the menus before a match (pes_match_teams.hpp). --plan: both teams' game plans in place of a match (docs/ports/pes-port-CoachMode.md 9a). --home, --away: the numbers of two of them. PES takes the state's match down and loads theirs (docs/ports/pes-port-AnyTeams.md).
 // --order TEXT, with --plan: a coach's order for the teams' plans, as before a match; may repeat.
@@ -22,7 +26,7 @@
 //
 // Its parts, each in pes_match_NAME.cpp: state (the state directory), heap, files, crt and streams (the system PES calls), overrides
 // (PES functions written out), dispatch (which code a call runs), answers (in place of the menus), flow (the match's course), frame,
-// men, hud and people (what Godot is told), and coach, sound, popups, teams, light, nets, objects, drawing, debug, emulate.
+// men, hud and people (what Godot is told), and coach, sound, popups, teams, record (match files), light, nets, objects, drawing, debug, emulate.
 //
 // The state is PES's own start's (tools/pes21_import/make_state.py), or was taken out of a running PES.
 #include <algorithm>
@@ -32,6 +36,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -41,6 +46,7 @@
 #include "os/program.hpp"
 #include "pes/cutscenes/chosen.hpp"
 #include "pes/match_frame.hpp"
+#include "pes/saves/match_file.hpp"
 #include "pes/player_skills/give.hpp"
 #include "pes/player_skills/names.hpp"
 #include "pes_match_addresses.hpp"
@@ -57,6 +63,7 @@
 #include "pes_match_pads.hpp"
 #include "pes_match_popups.hpp"
 #include "pes_match_process.hpp"
+#include "pes_match_record.hpp"
 #ifdef PES_READS
 #include "pes_match_reads.hpp"
 #endif
@@ -76,10 +83,11 @@ constexpr unsigned kFrameLimit_s = 20;  // a frame takes milliseconds, the first
 constexpr uint64_t kSceneCameraKey = 0x14213A180;  // the first function only a goal's scene reaches: a camera key between two others
 
 constexpr int kNoMatch = 3;  // what --teams and --menu exit with for such a state
+constexpr int kRefused = 2;  // --repeat: this match file is not to be played here
 
 constexpr const char* kUsage =
     "usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--one-match] [--edit FOLDER]\n"
-    "       [--home-file TEAM_FILE] [--away-file TEAM_FILE] [--system SYSTEM_CONF]\n"
+    "       [--home-file TEAM_FILE] [--away-file TEAM_FILE] [--system SYSTEM_CONF] [--record FOLDER] | --repeat MATCH_FILE [--check]\n"
     "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--ball N] [--night 0|1] [--weather 0|1|2] [--season 0|1] [--grass 0|1|2] [--pitch 0|1|2]\n"
     "       [--level N] [--injuries 0|1] [--all-styles 0|1] [--substitutions N] [--extra-substitutions N] [--home-condition N] [--away-condition N] [--home-kit N] [--away-kit N]";
 
@@ -98,6 +106,9 @@ struct Options {
   std::vector<std::string> orders;  // --order: the coaches' orders the plans are to hold
   const char* light_file = nullptr;  // only work out the light of --stadium, for --night, --weather and --season, into this file
   const char* system_file = nullptr;
+  const char* record_folder = nullptr;  // --record: where the match files go
+  const char* repeat_file = nullptr;    // --repeat: the match file to play again
+  bool check_only = false;              // --check: only whether it can be
 };
 
 Options ParseOptions(int argc, char** argv) {
@@ -105,8 +116,8 @@ Options ParseOptions(int argc, char** argv) {
   int plain = argc;  // the arguments before the first option
   for (int i = 1; i < argc; ++i) {
     const std::string_view option = argv[i];
-    if (option == "--one-match") {
-      options.one_match = true, plain = std::min(plain, i);
+    if (option == "--one-match" || option == "--check") {
+      (option == "--check" ? options.check_only : options.one_match) = true, plain = std::min(plain, i);
       continue;
     }
     if (option == "--teams" || option == "--menu") {
@@ -117,13 +128,16 @@ Options ParseOptions(int argc, char** argv) {
       options.plans_only = true, plain = std::min(plain, i);
       continue;
     }
-    if (option == "--stadium-light" || option == "--edit" || option == "--home-file" || option == "--away-file" || option == "--system") {
+    if (option == "--stadium-light" || option == "--edit" || option == "--home-file" || option == "--away-file" || option == "--system" ||
+        option == "--record" || option == "--repeat") {
       plain = std::min(plain, i);
       if (++i == argc) break;
       (option == "--edit"        ? options.edit_folder
        : option == "--home-file" ? options.team_files[0]
        : option == "--away-file" ? options.team_files[1]
        : option == "--system"    ? options.system_file
+       : option == "--record"    ? options.record_folder
+       : option == "--repeat"    ? options.repeat_file
                                  : options.light_file) = argv[i];
       continue;
     }
@@ -140,7 +154,7 @@ Options ParseOptions(int argc, char** argv) {
     else if (option == "--seed") options.seed = value;
     else (option == "--home" ? options.home : options.away) = uint32_t(value);
   }
-  if ((plain != 3 && plain != 4) || !options.home != !options.away || (options.plans_only && !options.home)) Die(kUsage);
+  if ((plain != 3 && plain != 4) || !options.home != !options.away || (options.plans_only && !options.home) || (options.check_only && !options.repeat_file)) Die(kUsage);
   options.state_dir = argv[1];
   options.image = argv[2];
   options.game_root = argc > 3 ? argv[3] : nullptr;
@@ -194,13 +208,22 @@ struct Orders {
   bool leaving = false, skip = false, left = false;
 };
 
+// --record's files, and --repeat's match until it has begun and ended.
+struct Session {
+  std::optional<MatchRecorder> recorder;
+  std::optional<pes::saves::MatchFile> repeated;
+  std::optional<pes::saves::MatchComparison> comparison;
+  bool repeat_begins = false;  // the next match laid down is the file's
+};
+
 void ChooseCutscenes(const MatchSettings& settings) {
   pes::cutscenes::Choose({settings.entrance_scene.value_or(0), settings.entrance_cup.value_or(0), settings.entrance_stage.value_or(0)},
                          {settings.ending_scene.value_or(0), settings.ending_cup.value_or(0), settings.ending_stage.value_or(0)});
 }
 
-void TakeOrders(Orders& orders) {
-  ReadCoach(g_frame_number);
+void TakeOrders(Orders& orders, Session& session) {
+  for (const std::string& order : ReadCoach(g_frame_number))
+    if (session.recorder) session.recorder->Order(g_frame_number, order);
   if (const auto next = AskedMatch()) {
     orders.home = next->home, orders.away = next->away, Update(orders.settings, next->settings), orders.teams_wait = orders.home != 0, orders.leaving = true,
     orders.left = !orders.teams_wait;
@@ -225,8 +248,12 @@ void GiveOurs(const pes::saves::Player& player) {
   pes::player_skills::Give(player.id, player.skills & ~pes::player_skills::kPesSkills, celebrated, player.star);
 }
 
+// The teams that files have given, by number, as a match file holds them.
+std::map<uint32_t, std::string> g_given_teams;
+
 // A file's team into the install's records, which keep it for every match of this run.
 void PutOwnTeam(const pes::saves::Team& team, const char* from) {
+  g_given_teams[team.number] = pes::saves::MatchTeamText(team);
   std::string error;
   if (!PutTeamFile(CallPes, team, &error)) {
     std::fprintf(stderr, "pes_match: %s, team %u: %s\n", from, team.number, error.c_str());
@@ -282,6 +309,25 @@ void PutFromEdit(const char* folder, uint32_t home, uint32_t away) {
   }
 }
 
+// A team of the match as it is played: the file's that gave it, else the install's as its records hold it.
+pes::saves::MatchTeam TeamOfTheMatch(uint32_t number) {
+  if (const auto given = g_given_teams.find(number); given != g_given_teams.end()) return {true, given->second};
+  return {false, pes::saves::MatchTeamText(ReadTeamRecords(CallPes, number))};
+}
+
+// The match file's teams into the records, where the install here does not hold them as they are.
+void PutRepeatedTeams(const pes::saves::MatchFile& match) {
+  for (const pes::saves::MatchTeam& team : match.teams) {
+    std::string error;
+    const std::optional<pes::saves::Team> read = pes::saves::ReadMatchTeam(team.text, &error);
+    if (!team.from_file) {
+      if (pes::saves::MatchTeamText(ReadTeamRecords(CallPes, read->number)) == team.text) continue;
+      std::fprintf(stderr, "pes_match: team %u of this PES install differs from the match file's: the file's team plays, and it may not be the same match\n", read->number);
+    }
+    PutOwnTeam(*read, "the match file");
+  }
+}
+
 // Every match of a run is another one, as in PES. Played alone with --seed and the number told here, a later one gets the same random numbers; that it is
 // not always the same match to its end is open (docs/ports/pes-port-SimSpeed.md).
 void NextSeed() {
@@ -293,20 +339,62 @@ void NextSeed() {
   SeedProgram(g_seed);
 }
 
-void CarryOutOrders(Orders& orders, const char* edit_folder) {
+void CarryOutOrders(Orders& orders, const char* edit_folder, Session& session) {
   if (orders.skip) orders.skip = !SkipScene();
   if (orders.leaving) SkipScene(true);  // PES leaves a match from its kick-off on
   if (orders.leaving && MatchRuns()) SendToMatch(kLeaveMatch);
   orders.leaving = orders.leaving && !MatchRuns() && !NoMatchStands();
   if (orders.teams_wait && NoMatchStands()) {
     PutFromEdit(edit_folder, orders.home, orders.away);
+    if (session.repeat_begins) PutRepeatedTeams(*session.repeated);
     NextSeed();
+    std::array<pes::saves::MatchTeam, 2> teams;
+    if (session.recorder) teams = {TeamOfTheMatch(orders.home), TeamOfTheMatch(orders.away)};
     if (!PutTeams(CallPes, orders.home, orders.away, orders.settings)) Die("the install lacks a team, or both");
+    if (std::exchange(session.repeat_begins, false)) SetOfficials(session.repeated->officials);
     OrdersIntoTheTeams();
     StartMatch(CallPes);
+    if (session.recorder) session.recorder->Begin(SettingsInUse(orders.settings), g_seed, std::move(teams), Officials());
     g_match_is_new = true;
     orders.teams_wait = false;
   }
+}
+
+// --repeat: the file, if its match can be played with this image and state; its settings, teams and seed in place of the options'.
+void TakeMatchFile(Options& options, Session& session) {
+  const auto refuse = [&](const std::string& why) {
+    std::fprintf(stderr, "pes_match: %s: %s\n", options.repeat_file, why.c_str());
+    std::_Exit(kRefused);
+  };
+  std::ifstream file(options.repeat_file, std::ios::binary);
+  if (!file) refuse("cannot be read");
+  const std::string text(std::istreambuf_iterator<char>(file), {});
+  std::string error;
+  session.repeated = pes::saves::ReadMatchFile(text, &error);
+  if (!session.repeated) refuse(error);
+  const pes::saves::MatchFile& match = *session.repeated;
+  if (const std::string why = pes::saves::MatchRefusal(match, pes::saves::ImageId(options.image), pes::saves::StateOf(options.state_dir)); !why.empty())
+    refuse(why);
+  MatchSettings settings;
+  for (const auto& [name, value] : match.settings)
+    if (std::optional<uint32_t>* const setting = Setting(settings, name)) *setting = value;
+    else refuse("this version has no setting " + name);
+  uint32_t teams[2] = {};
+  for (int side = 0; side < 2; ++side) {
+    const std::optional<pes::saves::Team> team = pes::saves::ReadMatchTeam(match.teams[side].text, &error);
+    if (!team) refuse("a team cannot be read: " + error);
+    teams[side] = team->number;
+  }
+  for (const std::string& note : pes::saves::MatchNotes(match, ProgramName(), SystemName())) std::fprintf(stderr, "pes_match: %s\n", note.c_str());
+  if (!match.end && match.checks.empty()) std::fprintf(stderr, "pes_match: the file ends before there is anything to compare the match with\n");
+  options.settings = settings;
+  options.home = teams[0], options.away = teams[1];
+  options.seed = match.seed;
+  options.edit_folder = nullptr;
+  options.team_files[0] = options.team_files[1] = nullptr;
+  session.comparison.emplace(match);
+  session.repeat_begins = true;
+  RepeatOrders(match.orders, session.comparison->LastFrame());
 }
 
 // --stadium-light: the light of the asked stadium into the file, in place of a match.
@@ -330,7 +418,7 @@ void WritePlans(const Options& options) {
 }
 
 // One logic frame after another until the reader goes, each sent to it.
-int PlayFrames(const Options& options, const StartScript& script, Orders& orders) {
+int PlayFrames(const Options& options, const StartScript& script, Orders& orders, Session& session) {
   const uint64_t graph = g_capture.gpr[RCX];
   const Call whole_frame = {kKernelFrame, g_capture.gpr[RBX], g_capture.gpr[RDI]};  // its two arguments, which it held there when it called the graph
   Call frame = g_frame_number ? whole_frame : Call{kGraphRun, graph, g_capture.gpr[RDX]};  // the capture was taken inside a frame, a saved state after one
@@ -343,8 +431,8 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
     GuardStateAgain();
 #endif
     script.Apply(g_frame_number);
-    TakeOrders(orders);
-    CarryOutOrders(orders, options.edit_folder);
+    TakeOrders(orders, session);
+    CarryOutOrders(orders, options.edit_folder, session);
     FeedReplay();
     SetCamera();
     AnswerLightPackages();
@@ -368,7 +456,13 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
     TraceOwner();
 #endif
     WriteRefused();  // before the frame goes: the reader may end the program by leaving
-    SendFrame(g_frame_number, frame_ms);
+    if (const pes::MatchFrame* const sent = SendFrame(g_frame_number, frame_ms)) {
+      if (session.recorder) session.recorder->Frame(*sent);
+      if (session.comparison) {
+        if (const std::optional<std::string> told = session.comparison->At(pes::saves::MarkOf(*sent))) std::fprintf(stderr, "pes_match: %s\n", told->c_str());
+        if (session.comparison->Parted()) ReleaseRepeat();
+      }
+    }
   }
 }
 
@@ -378,6 +472,9 @@ int main(int argc, char** argv) {
   Options options = ParseOptions(argc, argv);
   if (!os::KeepClear(argv)) Die("cannot fix the address layout");  // may start the program anew
   TakeSystemFile(options);
+  static Session session;
+  if (options.repeat_file) TakeMatchFile(options, session);
+  if (options.check_only) return 0;
   os::OnTrouble(OnTrouble);
   LoadState(options.state_dir, options.image);
 #ifdef PES_READS
@@ -390,8 +487,15 @@ int main(int argc, char** argv) {
     else std::fprintf(stderr, "pes_match: the layer holds no goal scenes; they are not played\n");
   }
   std::optional<uint64_t> seed = options.seed;
-  const StartScript script = ReadStartScript(options.state_dir, seed);
+  StartScript script = ReadStartScript(options.state_dir, seed);
   g_seed = seed ? *seed : ClockMs();
+  // PES's own start: a repeat goes on from the file's frame and clock, so that any such start gives the same match.
+  if (session.repeated && session.repeated->start.pes) g_frame_number = int(session.repeated->start.frame), script.own_clock_ms = session.repeated->start.clock;
+  if (options.record_folder && !session.repeated) {
+    pes::saves::MatchStart start = pes::saves::StateOf(options.state_dir);
+    if (start.pes) start.frame = uint32_t(g_frame_number), start.clock = script.own_clock_ms;
+    session.recorder.emplace(options.record_folder, pes::saves::ImageId(options.image), start);
+  }
   std::fprintf(stderr, "pes_match: a match loaded in this run has the seed %llu\n", static_cast<unsigned long long>(g_seed));
 
   SetUpCpu();
@@ -407,5 +511,5 @@ int main(int argc, char** argv) {
   ChooseCutscenes(orders.settings);
   if (!options.light_file && (!orders.teams_wait && NoMatchStands())) Die("no match runs in this state: name two teams with --home and --away");
   if (orders.teams_wait && !NoMatchStands()) SendToMatch(kLeaveMatch);
-  return PlayFrames(options, script, orders);
+  return PlayFrames(options, script, orders, session);
 }

@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "pes/editsave.hpp"
 #include "pes_match_abilities.hpp"
 #include "pes_match_memory.hpp"
 
@@ -180,7 +181,59 @@ class Changes {
   Records before_;
 };
 
+constexpr uint64_t kBuildRow = 0x141FE9B00;  // (-, row, player record, 0): the 0x50 bytes the match plays him by
+constexpr uint64_t kCommentaryId = 0x34, kPrintedName = 0x38, kShirtName = 0x75;  // of a player's record; the names are 61 bytes each
+constexpr size_t kNameBytes = 61;
+// Where those stand in a PES 21 player entry (pes/saves/save.cpp).
+constexpr size_t kEntryCommentaryId = 4, kEntryName = 54, kEntryShirtName = 115, kEntryAppearance = 0xF0;
+
+// A player's record as a PES 21 save would hold him: what the match reads of him, by PES's own row of him.
+std::array<uint8_t, 0x138> PlayerEntry(PesCall call, uint64_t install, uint32_t id) {
+  std::array<uint8_t, 0x138> entry{};
+  const uint64_t found = Record(install + kPlayerKey + 4, kPlayerStride, id);
+  if (!found) return entry;
+  const uint64_t record = found - 4 - kPlayerKey;
+  alignas(16) std::array<uint8_t, pes::kRosterRowBytes> row{};
+  call(kBuildRow, {0, reinterpret_cast<uint64_t>(row.data()), record, 0});
+  entry = pes::RecordOfRow(row);
+  std::memcpy(entry.data(), &id, sizeof id);
+  std::memcpy(entry.data() + kEntryCommentaryId, reinterpret_cast<const void*>(record + kCommentaryId), sizeof id);
+  std::memcpy(entry.data() + kEntryName, reinterpret_cast<const void*>(record + kPrintedName), kNameBytes);
+  std::memcpy(entry.data() + kEntryShirtName, reinterpret_cast<const void*>(record + kShirtName), kNameBytes);
+  const uint64_t looks = At<uint64_t>(At<uint64_t>(kDatabaseSlot) + kDatabaseLooks) + kLooksTable;
+  if (const uint64_t look = Record(looks, pes::kAppearanceRecordBytes, id))
+    std::memcpy(entry.data() + kEntryAppearance, reinterpret_cast<const void*>(look), pes::kAppearanceRecordBytes);
+  return entry;
+}
+
 }  // namespace
+
+pes::saves::Team ReadTeamRecords(PesCall call, uint32_t number) {
+  const uint64_t install = Install();
+  const uint64_t record = call(kFindTeam, {install, uint64_t(number) << kTeamShift});
+  if (!record) return {};
+  std::array<uint32_t, kSquadRoom> ids{};
+  std::array<uint16_t, kSquadRoom> shirts{};
+  for (size_t slot = 0; slot < kSquadRoom; ++slot) {
+    ids[slot] = uint32_t(At<uint64_t>(record + kSquad + 8 * slot) >> 32);
+    shirts[slot] = At<uint16_t>(record + kShirts + 2 * slot);
+  }
+  std::array<uint8_t, kFormationStride - kTactics> tactics{};
+  for (uint64_t i = 0, formation = install + kFormations; i < At<uint32_t>(install + kFormationCount); ++i, formation += kFormationStride)
+    if (At<uint32_t>(formation + kFormationTeam) == number) {
+      std::memcpy(tactics.data(), reinterpret_cast<const void*>(formation + kTactics), tactics.size());
+      break;
+    }
+  const auto text = [&](uint64_t at, size_t room) {
+    const char* const from = reinterpret_cast<const char*>(record + at);
+    return std::string(from, strnlen(from, room));
+  };
+  pes::saves::Team team = pes::saves::Pes21Team(number, text(kName, kNameRoom), text(kShortName, kShortRoom), ids, shirts, tactics,
+                                                [&](uint32_t id) { return PlayerEntry(call, install, id); });
+  for (pes::saves::Player& man : team.players)
+    if (!Record(At<uint64_t>(At<uint64_t>(kDatabaseSlot) + kDatabaseLooks) + kLooksTable, pes::kAppearanceRecordBytes, man.id)) man.look.reset();
+  return team;
+}
 
 bool PutTeamFile(PesCall call, const pes::saves::Team& file, std::string* error) {
   pes::saves::Team team = file;

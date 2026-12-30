@@ -671,10 +671,28 @@ void AskForChanges(PesState& s, uint32_t side, uint64_t team) {
 
 }  // namespace
 
-void ReadCoach(int frame) {
+namespace {
+std::vector<pes::saves::MatchOrder> g_repeated;
+int g_repeat_last = -1;
+bool g_repeat_only = true;  // what comes in is not taken meanwhile
+}  // namespace
+
+void RepeatOrders(std::vector<pes::saves::MatchOrder> orders, int last) { g_repeated = std::move(orders), g_repeat_last = last, g_repeat_only = true; }
+void ReleaseRepeat() { g_repeat_only = false; }
+
+std::vector<std::string> ReadCoach(int frame) {
   static const std::vector<Line> again = ReadLog(std::getenv("PES_COACH_PLAY"));
   static FILE* log = std::getenv("PES_COACH_LOG") ? std::fopen(std::getenv("PES_COACH_LOG"), "w") : nullptr;
-  std::vector<std::string> lines = ArrivedLines();
+  std::vector<std::string> lines = ArrivedLines(), taken;
+  if (frame <= g_repeat_last) {
+    static bool told = false;
+    if (g_repeat_only) {
+      if (!lines.empty() && !std::exchange(told, true)) std::fprintf(stderr, "pes_match: frame %d: the match is being repeated; orders are not taken\n", frame);
+      lines.clear();
+    }
+    for (const pes::saves::MatchOrder& order : g_repeated)
+      if (order.frame == frame) lines.push_back(order.text);
+  }
   for (const Line& l : again)
     if (l.frame == frame) lines.push_back(l.text);
   if (SidesStand())
@@ -682,11 +700,16 @@ void ReadCoach(int frame) {
       if (!Take(line)) std::fprintf(stderr, "pes_match: frame %d: no such order: %s\n", frame, line.c_str());
   for (std::string& line : lines) {
     line.erase(line.find_last_not_of("\r\n ") + 1);
-    if (!Take(line)) std::fprintf(stderr, "pes_match: frame %d: no such order: %s\n", frame, line.c_str());
-    else if (log) std::fprintf(log, "%d %s\n", frame, line.c_str()), std::fflush(log);
+    if (!Take(line)) {
+      std::fprintf(stderr, "pes_match: frame %d: no such order: %s\n", frame, line.c_str());
+      continue;
+    }
+    if (log) std::fprintf(log, "%d %s\n", frame, line.c_str()), std::fflush(log);
+    taken.push_back(line);
   }
   if (lines.empty() && g_match_comes) g_next_match = std::exchange(g_match_comes, std::nullopt);
   TickPlan(frame);
+  return taken;
 }
 
 bool CoachPlanOpen() {

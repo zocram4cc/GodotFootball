@@ -102,8 +102,8 @@ Orders are lines on the standard input of `pes_match`, when that is a pipe or a 
 [pes-re-match-report.md](../re/pes-re-match-report.md) 4.)
 The program computes ahead of the picture as far as the pipe holds, so an order shows some tenths of a second later.
 
-`PES_COACH_LOG=FILE` writes every order with its frame, `PES_COACH_PLAY=FILE` gives such a file's orders again: state and log are the same match. The scene writes
-`user://coach_orders.txt` (`--coach-log FILE`) and plays `--coach-play FILE`. A match is not saved (`PES_SAVE`) while an order is on its way.
+`PES_COACH_LOG=FILE` writes every order with its frame, `PES_COACH_PLAY=FILE` gives such a file's orders again: state and log are the same match. The scene passes
+them on as `--coach-log FILE` and `--coach-play FILE`. Every match the game plays has its orders in a [match file](../match-file.md) too, with all else that repeats it. A match is not saved (`PES_SAVE`) while an order is on its way.
 
 Two orders are for the match: `leave` ends it (`0x1050005`, the menus' word; PES then stands without a match) and `match HOME AWAY` loads the next one
 after that, or at once when there is none. They wait while a match is loading.
