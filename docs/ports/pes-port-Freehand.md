@@ -2,11 +2,12 @@
 
 The setting `freehand` lets any player play any of PES's 13 positions on any spot of the half a formation is laid out on: ten centre-forwards, eleven
 goalkeepers, no goalkeeper, all eleven on one spot. PES allows none of this, so this is our own addition. It is off unless asked for, and with it off a
-match is PES's: a whole match of 45,353 frames was equal in every frame to the program before this work (same start, same seed).
+match is PES's: a whole match of 45,353 frames was equal in every frame to main's program without this work (`fd6ca69e6`, same start, same seed).
 
-How to switch it on: `--freehand 1` for `pes_match`, `freehand formations  on` under `match` in [`system.conf`](../system-file.md), or the order
-`match HOME AWAY freehand 1`. With it on, the game plan moves players ([below](#the-game-plan)); [team files](../edit.md) hold such formations.
-Below, "place 0" is the first player of the line-up, whom PES keeps in goal.
+How to switch it on: the row `Formations : Freehand` in the match settings, `freehand formations  on` under `match` in
+[`system.conf`](../system-file.md), `--freehand 1` for `pes_match`, or the order `match HOME AWAY freehand 1`. With it on, the game plan moves
+players ([below](#the-game-plan)); [team files](../edit.md) hold such formations. Below, "place 0" is the first player of the line-up, whom PES
+keeps in goal.
 
 Verdicts: **C** read in PES2021.exe's instructions; **SEEN** observed in a running match; **INF** concluded from the two; **OPEN** not known.
 
@@ -39,19 +40,19 @@ PES allows.
 | seen | cause | now |
 |---|---|---|
 | a segfault as the line-up screen showed, with ten forwards | `0x14150EE70` sorts the eleven for the line-up graphic into goalkeeper, defenders, midfielders and forwards, six places each; a seventh of one kind overwrites the next, and past the last the function's own frame (C) | no graphic of its own ("unknown formation", 27) and the men in their order |
-| the program stopped on a read past a table, with eleven goalkeepers or eleven forwards in place 0's company | `0x140A40CA0` lists a side by class of position; its order table goes to ten of one class (C, SEEN) | all eleven of one class: listed in the squad's order. PES would read the zeros behind the table and, INF, list one man eleven times |
+| the program stopped on a read past a table, with all eleven of one class, such as eleven goalkeepers or eleven forwards | `0x140A40CA0` lists a side by class of position; its order table goes to ten of one class (C, SEEN) | all eleven of one class: listed in the squad's order. PES would read the zeros behind the table and, INF, list one man eleven times |
 | an endless loop at frame 8,617 with 22 goalkeepers | `0x1408C31C0` walks the list of what a man's body has touched. Its nodes come from a pool PES hands out anew each physics step; the list of man 21 was never emptied (34 entries, no call of `0x141B97700`), so it took a node it already had and became a ring (SEEN with watchpoints) | such a ring is emptied before it is read, as PES empties the list |
 | "function the layer does not hold" `0x14189FFE0` later in the same match | a physics path no match had reached | added to `tools/dev/translate/layer_addresses.txt`; the layer has to be built again |
 
 ## The game plan
 
-On the team sheet, with freehand on: **hold Confirm** on a player (PES's own "Hold down A to edit his position") or **drag him with the mouse**. The page is
-then "Edit Position":
+On the team sheet, before a match or during it, with freehand on: **hold Confirm** on a player (PES's own "Hold down A to edit his position") or
+**drag him with the mouse**. The page is then "Edit Position":
 
 - arrows or d-pad move him, one step of depth or two of width a press;
 - the mouse drags him, or puts him where you click;
 - Y (the pad's X), the wheel, or "Select Position" at the foot turns through PES's 13 positions, GK included;
-- Confirm or Return keep it.
+- Confirm or Return keeps it.
 
 The goalkeeper is dragged like anybody else. A short Confirm takes a player up to swap him, as before. Players on one spot are reached in turn with the arrows. The formation's name counts the rows as
 PES does ("0-10", "7-1-1", "0-0" for eleven goalkeepers). With a fluid formation the phase shown is moved; without, all three.
@@ -78,7 +79,7 @@ had moved up.
 | 11 goalkeepers v 11 forwards | 0:19 | saves 16, 42 shots |
 | all on one spot v 7-1-1 | 0:0 | |
 | 4-4-2 backwards v 10 centre-backs | 0:0 | 7 % possession for the backwards side |
-| 22 goalkeepers, five minutes, extra time, penalties | 0:0, penalties 2:0 | not one shot; everybody kicks, the player in place 0 keeps |
+| 22 goalkeepers, five minutes, extra time, penalties | 0:0, penalties 2:0 | not one shot; the player in place 0 stood in goal for the shoot-out |
 
 Other whole matches: a change of preset tactics to another nonsense, substitutions, two sendings-off on one side (one the goalkeeper, whose position PES
 gives to another player) and one on the other (red cards through a test switch that is not committed). Extra time and shoot-outs ran with 22 goalkeepers
@@ -87,12 +88,17 @@ and with everybody on one spot. A team file of nonsense (`--home-file`) was play
 **Who does what** (SEEN):
 
 - Several goalkeepers: the player in place 0 takes goal kicks and stands in goal at a shoot-out.
-- No goalkeeper: the player in place 0 takes the goal kicks, and at a penalty nobody stands in goal.
+- No goalkeeper: the player in place 0 takes the goal kicks. At the one penalty seen, nobody stood in goal.
 - Kick-offs: the forwards, as ever; with 11 goalkeepers, the player in place 10.
 - Whether more than one player uses his hands in open play is OPEN: PES counts 19 saves for a side of eleven goalkeepers, not who made them.
 
 **A match file repeats a freehand match:** the recorded match of 10 centre-forwards against a backwards 4-4-2 (3:5) repeated as the same match
 (`--repeat`).
+
+## Not yet known
+
+What a goalkeeper's spot does in play is not measured: a match with him dragged to a far corner is still to be played. With all eleven on one spot
+24.5 m out, the player in place 0, a GK, averaged 8.6 m from his goal line.
 
 ## Known gap
 

@@ -201,9 +201,10 @@ towards theirs (up to 52). Line 1 is the first player in the list, line 2 the se
 is the same as one to its left is not written again: its head says `= kick-off` or `= in possession`. A preset that is
 the same as an earlier one is one line, `preset 2 = preset 1`.
 
-PES keeps line 1 in goal and wants one goalkeeper, two to five defenders, one to six midfielders and one to five forwards: a match moves
-positions about until a formation is so. With `freehand formations  on` under `match` in [`system.conf`](system-file.md) a match plays the formation
-as you write it: any position on any line and any spot, such as ten centre-forwards, no goalkeeper or all eleven on one spot.
+PES keeps line 1 in goal and wants one goalkeeper, two to five defenders, one to six midfielders and one to five forwards, so a match changes
+positions until your formation fits. To have it played as you write it, switch on `Formations : Freehand` in the match settings, or set
+`freehand formations  on` under `match` in [`system.conf`](system-file.md). Any line then takes any position and any spot: ten centre-forwards,
+no goalkeeper, or all eleven on one spot.
 
 You can set such a formation in the game plan too. With the setting on, hold Enter (the pad's A) on a player on the team sheet, or drag him with the
 mouse. Move him with the arrows, change his position with Y (the pad's X) or the mouse wheel, and press Enter to keep it.
