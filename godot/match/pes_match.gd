@@ -10,8 +10,8 @@ extends Node3D
 ## [--home-kit N --away-kit N] [--stadium N] [--ball N] [--night 0|1] and the other settings of MATCH_OPTIONS [--edit-save FILE] [--follow MAN (0-24)] [--follow-scale S]
 ## [--camera-pose px,py,pz,fx,fy,fz,fovdeg]: pins the camera there. --still N: the match stands from its frame N on, the picture goes on (its exposure settles).
 ## --debug: the debug overlay from the start (F3 switches it). F1: the coaches' keys. F2: the menus for another match. Space: ends the walk-in. --next-match "FRAME HOME AWAY": orders it
-## then, for tests and captures. --coach-log FILE: where the match writes the coaches' orders
-## (else user://coach_orders.txt); --coach-play FILE: gives such a file's orders again.
+## then, for tests and captures. --coach-log FILE: where the match also writes the coaches' orders; --coach-play FILE: gives such a file's orders again.
+## Every match played is written to a file in user://matches, the newest 20 (docs/match-file.md). --repeat FILE: plays such a file's match again.
 
 const TICK_S := 1.0 / 54.0      # one of PES's logic frames
 const BALL_PACK_FORMAT := "Asset/model/ball/ball%03d/#Win/ball.fpk"
@@ -42,7 +42,7 @@ const PITCH_HALF_WIDTH_M := 34.06
 const NO_MATCH_IN_STATE := 3  # pes_match --teams
 const GLASS_LAYER := -1
 const CURTAIN_LAYER := 80  # above PES's HUD, below our own lists
-const COACH_LOG := "user://coach_orders.txt"
+const MATCHES := "user://matches"  # the match files, beside system.conf
 const NO_TASK := -1
 const OWN_LIGHT := "OwnLight"  # the node of a stadium's precomputed light
 const LOADING_PICTURES_A_SECOND := 30
@@ -94,6 +94,7 @@ var turf_on := true
 var _break_answered := false  # PES takes some frames to go on
 var _highlights := false      # PES shows them; it comes back to the break's panel
 var _order := ""  # of the menus; none when the match came from the command line, which nobody need watch
+var _later_matches := 0  # ordered after the first one
 var _curtain := CanvasLayer.new()  # black until the match stands
 var _black := ColorRect.new()
 var _loading_page := preload("res://match/hud/pes_loading_page.gd").new()  # over it
@@ -156,8 +157,15 @@ func _ready() -> void:
 			if _side_libraries[side].open_older(root, library) != OK:
 				_tell("This older PES cannot be read:\n%s" % root)
 				return
+	if args.has("repeat"):
+		var told: Array = []
+		if OS.execute(_program(), [args["pes-state"], _image(), "--repeat", str(args["repeat"]), "--check"], told, true) != 0:
+			var lines := String(told[0]).strip_edges().split("\n")
+			_tell("The match cannot be played again:\n%s" % lines[-1])
+			return
 	# The program inherits them (apps/pes_match_coach.hpp).
-	OS.set_environment("PES_COACH_LOG", String(args.get("coach-log", ProjectSettings.globalize_path(COACH_LOG))))
+	if args.has("coach-log"):
+		OS.set_environment("PES_COACH_LOG", String(args["coach-log"]))
 	if args.has("coach-play"):
 		OS.set_environment("PES_COACH_PLAY", String(args["coach-play"]))
 	pes_match = PesMatch.new()
@@ -181,7 +189,7 @@ func _ready() -> void:
 	if listed != 0 and listed != NO_MATCH_IN_STATE:
 		_tell(StartTrouble.told_by(_program(), args["pes-state"], _image()))
 		return
-	if listed == NO_MATCH_IN_STATE and not args.has("home"):
+	if listed == NO_MATCH_IN_STATE and not args.has("home") and not args.has("repeat"):
 		if _menu == null:
 			_tell("PES 2021's menus did not load from this folder:\n%s" % args["pes21-root"])
 			return
@@ -392,7 +400,7 @@ func _give_planned_orders() -> void:
 			pes_match.order(order)
 	_offer = null
 
-# "match HOME AWAY NAME VALUE ...": should the program stop, it starts over with these.
+# "match HOME AWAY NAME VALUE ...": the next start of the program gets them.
 func _take_order(order: String) -> void:
 	_order = order
 	var words := order.split(" ")
@@ -404,16 +412,20 @@ func _take_order(order: String) -> void:
 	if _offer and _offer.teams == ([int(words[1]), int(words[2])] as Array[int]):
 		args["condition-seed"] = str(_offer.condition_seed)  # the men as the game plan showed them
 
+# Every match is the first of its program's run, so that its match file repeats it (docs/match-file.md). The loading page hides the start.
 func _play_next(order: String) -> void:
 	_report.emblem = _menu.competition_emblem() if _menu else ""
 	_take_order(order)
-	pes_match.order("breaks wait")
-	pes_match.order(order + (" condition-seed %s" % args["condition-seed"] if args.has("condition-seed") else ""))
-	_give_planned_orders()
+	args.erase("repeat")
+	_later_matches += 1
 	_loading = true
 	_old_gone = false
 	_cover()
 	_stadium_for = []  # it is built anew, and lit: the menus' men have a light of their own
+	if not _start_match():
+		pes_match = null
+		_tell("The match program did not start:\n%s" % _program())
+		return
 	_run_match(true)
 
 # seen: its picture stays while it stands still.
@@ -655,18 +667,24 @@ const MATCH_OPTIONS: PackedStringArray = ["home", "away", "seed", "minutes", "ex
 
 func _start_match() -> bool:
 	var options := PackedStringArray()
-	for option in MATCH_OPTIONS:
-		if args.has(option):
-			options.append_array(["--" + option, str(args[option])])
-	if pes_match.start(library, _program(), args["pes-state"], _image(), options) == OK:
+	if args.has("repeat"):  # everything comes from the file
+		options = ["--repeat", str(args["repeat"])]
+	else:
+		for option in MATCH_OPTIONS:
+			if args.has(option):  # a given seed: the next match takes the next one, or a rematch would be the same match
+				options.append_array(["--" + option, str(int(args[option]) + _later_matches if option == "seed" else args[option])])
+		if not _filming:  # a film is nobody's match
+			options.append_array(["--record", ProjectSettings.globalize_path(MATCHES)])
+	if pes_match.start(library, _program(), args["pes-state"], _image(), options) != OK:
+		push_error("PES's match did not start")
+		return false
+	if not args.has("repeat"):  # a repeat has the file's orders
 		pes_match.order(_settings.camera_order())
 		if not _filming:  # in a film nobody goes on from a break
 			pes_match.order("breaks wait")
 		if _order:
 			_give_planned_orders()
-		return true
-	push_error("PES's match did not start")
-	return false
+	return true
 
 func _process(delta: float) -> void:
 	if pes_match == null or _in_menu:

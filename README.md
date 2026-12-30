@@ -55,6 +55,7 @@ get the source, take a picture of your running PES's memory once, build the matc
   tactics, skills and goal celebrations in any text editor, and start the game with `--edit FOLDER`: [your own teams](docs/edit.md).
 - **SYSTEM**: `system.conf`, the game's settings in plain words. The game makes it on the first start:
   [system.conf](docs/system-file.md).
+- **Match files**: every match you play is written to a file that plays it again, on this PC or another: [match files](docs/match-file.md).
 - **Older models**: a team can wear its faces, kits, boots and gloves from PES 2014, 2015, 2016 or 2017, taken from your own copy
   of that game.
 

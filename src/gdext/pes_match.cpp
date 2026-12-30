@@ -118,6 +118,8 @@ Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, con
   }
   now_ = before_ = {};
   got_ = 0;
+  soundCues_.clear();  // of the program before this one, not yet heard
+  cuts_.clear();
   return OK;
 }
 

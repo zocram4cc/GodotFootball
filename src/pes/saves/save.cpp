@@ -5,6 +5,7 @@
 // and PES21's player fields, which come from the table the exe is checked against (editsave.hpp).
 
 #include <algorithm>
+#include <functional>
 #include <cstring>
 #include <unordered_map>
 
@@ -251,6 +252,27 @@ Tactics ReadTactics(const uint8_t* t, const Version& v, const std::array<uint8_t
   return out;
 }
 
+// The squad in line-up order: the line-up's slots, then any man it leaves out. Of each slot, where its man stands; kNobody for an empty one.
+std::array<uint8_t, 40> LineUpPlaces(const uint8_t* line_up, const std::array<uint32_t, 40>& ids, size_t slots) {
+  std::array<uint8_t, 40> place;
+  place.fill(kNobody);
+  uint8_t men = 0;
+  const auto take = [&](uint8_t slot) {
+    if (slot < slots && ids[slot] && place[slot] == kNobody) place[slot] = men++;
+  };
+  for (size_t i = 0; i < slots; ++i) take(line_up[i]);
+  for (size_t i = 0; i < slots; ++i) take(uint8_t(i));
+  return place;
+}
+
+// The men of the slots, each where `place` puts him.
+std::vector<Player> Squad(const std::array<uint8_t, 40>& place, size_t slots, const std::function<Player(uint8_t slot)>& man) {
+  std::vector<Player> players(slots - size_t(std::count(place.begin(), place.begin() + slots, kNobody)));
+  for (size_t slot = 0; slot < slots; ++slot)
+    if (place[slot] != kNobody) players[place[slot]] = man(uint8_t(slot));
+  return players;
+}
+
 }  // namespace
 
 std::optional<std::vector<Team>> TeamsFromData(int version, std::span<const uint8_t> data, std::string* error) {
@@ -298,28 +320,18 @@ std::optional<std::vector<Team>> TeamsFromData(int version, std::span<const uint
       *error = "EDIT save: team " + std::to_string(team.number) + " has no squad or no tactics";
       return std::nullopt;
     }
-    // The squad in line-up order: the line-up's slots, then any man it leaves out.
     std::array<uint32_t, 40> ids{};
-    std::array<uint8_t, 40> place;
-    place.fill(kNobody);
     for (size_t i = 0; i < v.squad_slots; ++i) ids[i] = Bits(roster->second + kRosterIdsAt + 4 * i, 0, 32);
-    std::vector<uint8_t> order;
-    const auto take = [&](uint8_t slot) {
-      if (slot >= v.squad_slots || !ids[slot] || place[slot] != kNobody) return;
-      place[slot] = uint8_t(order.size());
-      order.push_back(slot);
-    };
-    for (size_t i = 0; i < v.squad_slots; ++i) take(sheet->second[kLineUpAt + i]);
-    for (size_t i = 0; i < v.squad_slots; ++i) take(uint8_t(i));
     const uint8_t* numbers = roster->second + kRosterIdsAt + 4 * v.squad_slots;  // a byte each in PES 17 and 18, then two
-    for (const uint8_t slot : order) {
+    const std::array<uint8_t, 40> place = LineUpPlaces(sheet->second + kLineUpAt, ids, v.squad_slots);
+    team.players = Squad(place, v.squad_slots, [&](uint8_t slot) {
       const auto record_of = player_of.find(ids[slot]);
       Player p;
       if (record_of != player_of.end()) p = ReadPlayer(record_of->second, *v.player, v.styles);
       p.id = ids[slot];
       p.shirt = v.version <= 18 ? numbers[slot] : uint16_t(numbers[2 * slot] | numbers[2 * slot + 1] << 8);
-      team.players.push_back(std::move(p));
-    }
+      return p;
+    });
     team.tactics = ReadTactics(sheet->second, v, place);
     out.push_back(std::move(team));
   }
@@ -333,6 +345,29 @@ std::optional<Save> OpenSave(std::span<const uint8_t> file, std::string* error) 
   std::optional<std::vector<Team>> teams = TeamsFromData(container->version, container->blocks[kDataBlock], error);
   if (!teams) return std::nullopt;
   return Save{container->version, std::move(*teams)};
+}
+
+Player Pes21Player(const std::array<uint8_t, 0x138>& entry) { return ReadPlayer(entry.data(), kPlayer21, kStyles21); }
+
+Team Pes21Team(uint32_t number, std::string name, std::string short_name, const std::array<uint32_t, 40>& ids, const std::array<uint16_t, 40>& shirts,
+               const std::array<uint8_t, 0x218>& tactics, const std::function<std::array<uint8_t, 0x138>(uint32_t)>& player) {
+  const Version& v = kVersions[std::size(kVersions) - 1];  // PES 21
+  std::array<uint8_t, kTacticsBytes> sheet{};
+  std::copy(tactics.begin(), tactics.end(), sheet.begin() + kPresetAt);
+  Team team;
+  team.pes = v.version;
+  team.number = number;
+  team.name = std::move(name);
+  team.short_name = std::move(short_name);
+  const std::array<uint8_t, 40> place = LineUpPlaces(sheet.data() + kLineUpAt, ids, v.squad_slots);
+  team.players = Squad(place, v.squad_slots, [&](uint8_t slot) {
+    Player p = Pes21Player(player(ids[slot]));
+    p.id = ids[slot];
+    p.shirt = shirts[slot];
+    return p;
+  });
+  team.tactics = ReadTactics(sheet.data(), v, place);
+  return team;
 }
 
 std::array<uint8_t, 0x138> Pes21PlayerEntry(const Player& p) {

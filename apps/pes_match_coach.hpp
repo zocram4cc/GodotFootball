@@ -2,9 +2,11 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "pes/match_frame.hpp"
+#include "pes/saves/match_file.hpp"
 #include "pes_match_teams.hpp"
 
 // The coach's input for both teams while PES's match runs (docs/ports/pes-port-CoachMode.md). A command is a line of text,
@@ -39,8 +41,12 @@
 // TEAM 1 is the home side, 2 the away side; what is ordered for them behind `match` is in its game plan from the start. Lines come in on the standard input, when that is a pipe or a socket, and count for the frame about
 // to run. PES_COACH_LOG=FILE: each one is written there behind its frame's number. PES_COACH_PLAY=FILE gives such a file's commands again.
 
-// Takes the commands for this logic frame; before it runs.
-void ReadCoach(int frame);
+// Takes the commands for this logic frame; before it runs. Returns those it took.
+std::vector<std::string> ReadCoach(int frame);
+// --repeat: up to frame `last` a match file's commands are taken at their frames and none that come in; after it, as ever.
+void RepeatOrders(std::vector<pes::saves::MatchOrder> orders, int last);
+// The repeat is another match than the file's: what comes in is taken again, along with the file's.
+void ReleaseRepeat();
 // What PES's menus would send the match's owner for him, at the mode controller's next tick.
 std::vector<uint32_t> CoachMessages();
 // The last `match` or `leave` since the call before.
