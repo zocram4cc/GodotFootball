@@ -127,15 +127,16 @@ Error PesHud::add_textures(const String& container) {
 
 Error PesHud::add_screen(const String& container, const String& movie, const String& layout, const String& place) {
   if (library_.is_null()) return ERR_UNCONFIGURED;
-  const Loaded *from = Load(container), *places = Load(layout);
-  if (!from || !places) return ERR_CANT_OPEN;
+  const Loaded *from = Load(container), *places = layout.is_empty() ? nullptr : Load(layout);
+  if (!from || (!places && !layout.is_empty())) return ERR_CANT_OPEN;
   const auto found = from->data.movies.find(FromGd(movie));
   if (found == from->data.movies.end()) return ERR_DOES_NOT_EXIST;
   auto screen = std::make_unique<Screen>();
-  bool placed = false;
-  for (const auto& [name, plan] : places->data.movies)
-    for (const auto& p : plan.root.frames[0])
-      if (p.name == FromGd(place) && p.matrix) screen->place = {1, 0, 0, 1, p.matrix->tx, p.matrix->ty}, placed = true;  // its scale is the screen's size
+  bool placed = !places;  // without a layout the movie stands as it was drawn: PES's replay bar is a whole screen of its own
+  if (places)
+    for (const auto& [name, plan] : places->data.movies)
+      for (const auto& p : plan.root.frames[0])
+        if (p.name == FromGd(place) && p.matrix) screen->place = {1, 0, 0, 1, p.matrix->tx, p.matrix->ty}, placed = true;  // its scale is the screen's size
   if (!placed) return ERR_DOES_NOT_EXIST;
   screen->from = from;
   screen->player = std::make_unique<Player>(found->second);

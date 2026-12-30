@@ -1,4 +1,4 @@
-// The player's controller, for PES's Replay Control (docs/re/pes-re-skip.md). PES sees it in a goal's replay only, as the pad that replay listens to:
+// The player's controller, for PES's Replay Control (docs/re/pes-re-skip.md). PES sees it in a replay only (a goal's or the pause's), as the pad that replay listens to:
 // in the match its presses would count as a coach's.
 #pragma once
 #include <cstdint>
@@ -20,5 +20,5 @@ static_assert(sizeof(PadState) == 0x10);
 bool TakePadOrder(const std::string& text);
 // What XInputGetState tells PES of a controller, 0 the first.
 PadState PadShown(uint32_t which);
-// Before a frame: lets PES read the controller while a goal's replay runs, and once more behind it, at rest. Nothing before the first order.
+// Before a frame: lets PES read the controller while a replay runs, and once more behind it, at rest. Nothing before the first order.
 void FeedReplay();

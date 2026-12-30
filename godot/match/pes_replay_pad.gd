@@ -1,6 +1,9 @@
 extends Node
-## Hands PES the controllers and the keyboard while a goal's replay runs, for its Replay Control (docs/re/pes-re-skip.md). What a button does
-## there is PES's. The keys are PES's own; what they mean to the coaches rests meanwhile.
+## Hands PES the controllers and the keyboard while a replay runs, a goal's or the pause's, for its Replay Control (docs/re/pes-re-skip.md,
+## docs/re/pes-re-match-replay.md). What a button does there is PES's, except Back, which hides the replay bar here. The keys are PES's own; what
+## they mean to the coaches rests meanwhile.
+
+signal display_toggled  # Back: PES's "Toggle Display" of the replay bar, a press each
 
 const TRIGGER_MOST := 255
 const STICK_MOST := 32767
@@ -41,11 +44,15 @@ func _input(event: InputEvent) -> void:
 		if not (_keys.has(key) or key in _triggers or STICK_KEYS.has(key)):
 			return
 		if event.pressed:
+			if _keys.get(key) == JOY_BUTTON_BACK and not event.echo:
+				display_toggled.emit()
 			_held[key] = true
 		else:
 			_held.erase(key)
 	elif event is not InputEventJoypadButton or not BUTTONS.has(event.button_index):
 		return
+	elif event.button_index == JOY_BUTTON_BACK and event.pressed:
+		display_toggled.emit()
 	get_viewport().set_input_as_handled()
 
 func _process(_delta: float) -> void:

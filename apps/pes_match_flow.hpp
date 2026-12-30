@@ -19,4 +19,6 @@ bool InBreak();                    // between two periods, or behind the match: 
 bool WaitsAtBreak();               // at the menu of a break, until somebody goes on
 bool WaitsAfterTheMatch();         // at the menu behind the whole match and its replays
 void PressContinue();              // at a break, after it was shown for a while
+void PlayReplay();                 // once a frame: the pause's replay of the play so far, when it is asked for
+bool InPauseReplay();              // the owner loads, shows or leaves that replay
 void TraceOwner();                 // prints every change of the owner's state and step, and of the match's load step
