@@ -88,7 +88,7 @@ PES_FOUND=found.txt build/apps/pes_match_emulate STATE "$PES_EXE" "$PES21_ROOT" 
 cmake --build build --target pes_match
 ```
 
-The target exists when CMake finds unicorn: in the Python that `GF_DIFF_PYTHON` names (`pip install unicorn`) or in the system. `grow_layer.py`
+The target exists when CMake finds unicorn: in the Python that `GF_DIFF_PYTHON` names (`pip install unicorn==2.1.1`) or in the system. `grow_layer.py`
 adds the addresses and all they need: what they call and jump to, the tables in data they go through, a label's body, and the packed addresses a
 function ending in one of the packer's computed rets loads. It takes a single address from the `untranslated` line as well.
 
