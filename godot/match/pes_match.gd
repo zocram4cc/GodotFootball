@@ -267,7 +267,7 @@ func _task_done() -> void:
 	_task = NO_TASK
 
 # A thread gets Godot's renderer for a texture only between the main thread's holds of it, and with vsync the main thread holds it while it waits
-# for the screen: a stadium's textures then took a picture each. Behind the loading page pictures are handed over without waiting (no tearing).
+# for the screen: a stadium's textures then took a picture each. With fewer pictures a second the main thread sleeps between two instead, and lets go of it.
 func _pace_for_loading(on: bool) -> void:
 	if _filming or on != _players_pacing.is_empty():
 		return
