@@ -9,7 +9,8 @@ const FILE := "common/render/%s"
 # The films hold no stop, so a clip PES never plays runs to its last label. PES darkens the shoot-out's left lamps itself and leaves the right ones to this
 # (0x1420EAA50; both rows are grey in the game at 0-0). ponytail: PesHud rests such clips on their first picture; only this film shows the difference.
 const RUN_OUT := {"game2d_pkScore": "lamp_off"}
-const PLACES := {"game2dCompeWinner": "game2d_compeWinner", "game2d_card": "game2d_stats", "game2d_memberChange": "game2d_stats", "game2d_goal": "game2d_stats"}
+const PLACES := {"game2dCompeWinner": "game2d_compeWinner", "game2d_card": "game2d_stats", "game2d_memberChange": "game2d_stats", "game2d_goal": "game2d_stats",
+		"game2dReplay": "game2d_replay"}
 const NEW_TICKS := 4  # a screen whose last label is older than this was up before we looked
 
 var _hud: PesHud
@@ -28,8 +29,7 @@ func setup(hud: PesHud, of: PesMatch, sources: Array) -> void:
 	_sources = sources
 	for source: Array in sources:  # read now: the first screen of one stopped the picture while it was
 		for container: String in source:
-			if container:
-				_hud.preload(container)
+			_hud.preload(container)
 
 func update() -> void:
 	var frame := _match.frame_number()
