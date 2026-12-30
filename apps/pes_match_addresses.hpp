@@ -13,6 +13,7 @@ constexpr uint64_t kMatchCameraListener = 0x7A0, kListenerWorld = 0x40, kReferen
 // The screen fades that keep a picture (their drawing: 0x141F17B70, 0x141F17110). state 2: the kept picture alone; 3: it goes (0x141F162D0).
 constexpr uint64_t kCrossFadeVtable = 0x142B9EB50, kWipeVtable = 0x142B9E938;
 constexpr uint64_t kFadeState = 0x08, kFadeLasts_s = 0x0C, kFadeElapsed_s = 0x10, kFadeAhead_s = 0x14;
+constexpr int32_t kFadeKeeps = 2, kFadeGoes = 3;  // states: the screen is covered, the cover goes
 // The switch of a draw::Ball, set by 0x141EBE000: whether PES draws it. The match, a replay and a scene each have their own balls.
 constexpr uint64_t kDrawBallShown = 0x14;
 // The replay (docs/ports/pes-port-MatchCamera.md): its people and ball are objects of its own, played from the recorder's buffer.

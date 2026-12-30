@@ -93,6 +93,8 @@ var _settings := preload("res://match/hud/pes_system_settings.gd").new()
 var turf_on := true
 var _break_answered := false  # PES takes some frames to go on
 var _highlights := false      # PES shows them; it comes back to the break's panel
+enum Replay { NONE, ASKED, SHOWN }
+var _pause_replay := Replay.NONE  # the pause's Replay: the pause comes back when PES has shown it
 var _order := ""  # of the menus; none when the match came from the command line, which nobody need watch
 var _later_matches := 0  # ordered after the first one
 var _curtain := CanvasLayer.new()  # black until the match stands
@@ -225,6 +227,9 @@ func _ready() -> void:
 	var replay_pad := preload("res://match/pes_replay_pad.gd").new()
 	add_child(replay_pad)
 	replay_pad.setup(pes_match, _key, _replay_is_steered)
+	replay_pad.display_toggled.connect(func() -> void:
+		if _hud:
+			_hud.toggle_replay_bar())
 	_add_kept_picture()
 	_show_frame(0.0)
 	set_process(true)
@@ -468,6 +473,11 @@ func _leave_report(what: int) -> void:
 			pes_match.order("highlights end")
 			_sound.highlights.play(false)
 			_report.close()
+		_report.What.REPLAY:
+			_report.close()
+			_run_match(true)
+			pes_match.order("replay")
+			_pause_replay = Replay.ASKED
 		_report.What.GAME_PLAN:
 			_plan.look_at(pes_match, _team, _name_of_team)
 			_plan.open(0)
@@ -490,7 +500,17 @@ func _leave_menu() -> void:
 	_run_match(true)
 	_setup_lighting()
 
-# In a goal's replay the controller and PES's keys are PES's (pes_replay_pad.gd).
+# The pause comes back behind PES's replay of the play. A scene that begins before the replay does takes its place.
+func _return_from_replay() -> void:
+	if pes_match.replays():
+		_pause_replay = Replay.SHOWN
+	elif _pause_replay == Replay.SHOWN:
+		_pause_replay = Replay.NONE
+		_open_pause()
+	elif not pes_match.play_camera():
+		_pause_replay = Replay.NONE
+
+# In a goal's replay, and in the pause's, the controller and PES's keys are PES's (pes_replay_pad.gd).
 func _replay_is_steered() -> bool:
 	return pes_match != null and pes_match.replays() and not (_in_menu or _loading or _highlights or _report.is_up())
 
@@ -748,6 +768,8 @@ func _process(delta: float) -> void:
 	_update_audience(delta)
 	if _hud:
 		_hud.update(delta, _accumulator / TICK_S)
+	if _pause_replay != Replay.NONE:  # behind the picture, so the pause stands over the match and not over the replay
+		_return_from_replay()
 
 func _stadium_id() -> int:
 	return pes_match.stadium()

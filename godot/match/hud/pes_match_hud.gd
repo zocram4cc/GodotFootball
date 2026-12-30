@@ -6,7 +6,7 @@ extends CanvasLayer
 const STAGE := Vector2(1920, 1080)  # the size PES lays its HUD out for
 const MOVIE_HZ := 60.0
 const FONTS := {0: "common/menu/font/pes_fnt.bin", 21: "common/menu/font/matchBold_fnt.bin",
-		29: "common/menu/font/numMatch_fnt.bin"}  # by PES's number for them
+		29: "common/menu/font/numMatch_fnt.bin", -1: "common/menu/font/ext_fnt.bin"}  # by PES's number; -1: the pad's buttons, in any font's text
 const GENERAL := "common/menu/general/game2d%s.bin"
 const LICENCE := "common/menu/licence/game2d%s%s.bin"
 const TEXTURES := "common/menu/licence/licenceTexture%s.bin"
@@ -79,9 +79,9 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 		return err
 	# A pack can put PES's own pictures into another competition's textures and leave that one's banner, which then finds none of its own (4cc's England).
 	var winners := "Pes" if _hud.has_image("hudTexPes_plate_1") else shared
-	# Enter holds the titles before the match (match card, commentators, line-ups), Pk the shoot-out's, CompeWinner a ceremony's.
+	# Enter holds the titles before the match (match card, commentators, line-ups), Pk the shoot-out's, CompeWinner a ceremony's, Replay PES's replay bar.
 	_popups.setup(_hud, of, [[LICENCE % [LICENCES[licence], ""], layout], [general, general_layout], [LICENCE % [shared, "Enter"], layout], [LICENCE % [shared, "Pk"], layout],
-			[LICENCE % [winners, "CompeWinner"], layout]])
+			[LICENCE % [winners, "CompeWinner"], layout], [GENERAL % "Replay", ""]])
 	_hud.play(SCORE, "title_pes")
 	_hud.play(SCORE, "scoreTime_losstime_off")
 	_hud.play(SCORE, "scoreTime_aggregate_off")
@@ -95,6 +95,9 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 	for movie: String in [SCORE, RADAR] + PLATES:
 		_hud.finish(movie)
 	return OK
+
+func toggle_replay_bar() -> void:
+	_popups.replay_bar_hidden = not _popups.replay_bar_hidden
 
 # alpha: how far the picture is from the match's last frame but one to its last.
 func update(delta: float, alpha := 1.0) -> void:

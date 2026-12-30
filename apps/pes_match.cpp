@@ -448,6 +448,7 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
     StepNets(g_cpu, kDrawStep_s);
     StepSounds();
     PressContinue();
+    PlayReplay();
     SaveStateIfAsked();
     const float frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
     os::EndAfter(0);  // waiting for the reader is not looping

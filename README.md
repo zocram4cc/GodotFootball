@@ -64,13 +64,17 @@ get the source, take a picture of your running PES's memory once, build the matc
 | key | does |
 |---|---|
 | `Space` | skips the scene on the screen: the walk-in, a celebration, a replay, the ceremony |
-| `Escape` | stops the match: statistics, sides, game plan, camera and system settings, or back to the menus. During a scene it skips, like `Space` |
-| `X` | in a goal's replay: PES's Replay Control, the next of four cameras. The arrow keys move it, `Z` and `C` pick another player. The replay then runs until you end it with `Space` |
+| `Escape` | stops the match: statistics, sides, game plan, replay, camera and system settings, or back to the menus. During a scene it skips, like `Space` |
+| `X` | in a replay: PES's Replay Control, the next of four cameras. The arrow keys move it, `Z` and `C` pick another player. A goal's replay then runs until you end it with `Space`. The pause's Replay always waits for `Space`, which takes you back to the pause |
+| `D` | in the pause's Replay: stops and plays |
+| keypad `4` and `6` | in the pause's Replay: moves slowly back and forward |
+| `B` | in the pause's Replay: hides or shows PES's replay bar |
 | `F1` | shows the keys for coaching both teams while the match runs |
 | `F2` | opens the menus for another match |
 | `F3` | shows debug information |
 
-On a controller, `A` is Replay Control, the sticks move the camera, `LT` and `RT` pick a player, and `Start` skips or stops.
+On a controller, `A` is Replay Control, the sticks move the camera, `LT` and `RT` pick a player, and `Start` skips or stops. In the pause's Replay, `B`
+stops and plays, the d-pad and the right stick move back and forward through it, and `Back` hides the bar.
 
 The same screens come by themselves at half-time and after the match. In the game plan, `Page Down` turns to the other team, `V` steps through a fluid
 formation, `C` shows condition and stamina, and `Y` opens a player's pages. Camera, picture, sound and on-screen settings, and saved game plans, are kept in
