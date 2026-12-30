@@ -343,6 +343,9 @@ The type/low-word split is INF med.
 | +0x1b4 | u8[4] | parentKind (NONE/HUMAN/OBJECT), parentNo, parentPosBone, parentRotBone |
 | +0x1b8 | | parentRotUpdateOnce + pad |
 
+A record that names a skeleton is not always drawn with one. The television camera of `goal_celebrate_0278` hangs on its man, and PES gives it the `draw::DemoObject` of a rigid
+object (`FixDemoObject +0xB8`) and no `draw::DemoCharacter` (`+0xC0`). Which of the two an object has decides how to read it.
+
 The fields from +0x1a4 on are INF med.
 
 **Camera (type 6, 284 B)**, in DemoPlayCameraData order:
@@ -470,7 +473,7 @@ records (7):
    - Unless the period is 9 or certain team checks fail, the per-side celebration mode `goal-ctx[0x54 + side*4]` decides:
      - 0: the scorer's edit setting 1 → `goalEditScene[b−1]`;
      - 1: setting 2;
-     - 2: `FUN_14047a2c0(...,2,1)`, INF the signature celebration: the draw below returns the same 2 for it;
+     - 2: `FUN_14047a2c0(...,2,1)`, the signature celebration (seen: with the mode held at 2 all 23 came);
      - 3/4/5: random generic;
      - 7: `FUN_1404ba3d0`;
      - 8: special path. It has golazo variants `GOAL_S_GOLAZO_2019/2020` (0x3013b/c), chosen by `rand(100) > 49` or alternation. It retries `FUN_140471280` / `FUN_14047a2c0`, and with `rand(10000)/100 > 29` it may fall to random generic.

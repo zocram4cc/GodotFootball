@@ -98,7 +98,8 @@ void Read(uint64_t node, uint64_t records, pes::MatchFrame& frame) {
     if (At<uint8_t>(record + kRecordKind) == kBall) {
       ReadBall(At<uint16_t>(node + kKey), object, out);
     } else if (At<char>(record + kRecordModel)) {
-      if (!At<char>(record + kRecordSkeleton))
+      // A record may name a skeleton and PES still draw the model as a rigid one: the television camera of goal_celebrate_0278, on its man's shoulder.
+      if (!At<char>(record + kRecordSkeleton) || !At<uint64_t>(object + kCharacter))
         ReadRigid(record, object, out);
       else if (At<uint16_t>(record + kRecordShown))
         ReadMoved(At<uint16_t>(node + kKey), record, object, frame.moved);
