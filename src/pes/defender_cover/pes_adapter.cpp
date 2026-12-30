@@ -132,8 +132,12 @@ using pes::At;
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr uint64_t kFifthArgument = 0x28;
 
-// (record, context, working copy of the team)
-void Run(PesState& s) { Covering(s, At<const Context>(s.gpr[RDX])).Run(At<CoverMemory>(s.gpr[RCX]), s.gpr[R8]); }
+// (record, context, working copy of the team). The arguments are taken before anything of PES's is asked: a call changes the registers.
+void Run(PesState& s) {
+  const uint64_t record = s.gpr[RCX], working = s.gpr[R8];
+  const Context context = At<const Context>(s.gpr[RDX]);
+  Covering(s, context).Run(At<CoverMemory>(record), working);
+}
 
 // (teams, constants, side, player, whether he was well placed)
 void IsWellPlaced(PesState& s) {
