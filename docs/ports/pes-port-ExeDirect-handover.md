@@ -169,5 +169,7 @@ functions; some of these words may only be scratch space of the protection's cod
 - A match recorded with the replay of the pause and a change of men, then repeated from its file: "the same match as recorded, 2-1" (C).
 - A match through the game itself (Godot, without a window): the game made its start state from the exe, played to 2-0, and the match repeated from its
   file was the same (C).
-- Open: no match has reached the 20 functions that stop with a message. If one does, the message names it.
+- After the picture was taken out: the shoot-out and the 10-minute match again, 128,977 frames, no difference; 475 tests pass; `pes_match.exe` and
+  `pes_match_emulate.exe` build (not run) (C).
+- Open: no match has reached the 23 functions that stop with a message (three of them pieces of the two we replaced). If one does, the message names it.
 - Match files written before this change name the program by another number and are refused.
