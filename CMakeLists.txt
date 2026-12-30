@@ -102,16 +102,16 @@ set(PES_EXE "$ENV{PES_EXE}" CACHE FILEPATH "the dump of the running game (tools/
 set(_pes_frame_layer "${GF_PES_FRAME_LAYER}")
 if(NOT _pes_frame_layer AND PES_EXE)
   set(_pes_frame_layer ${CMAKE_BINARY_DIR}/pes_layer/libpestranslated.a)
-  # The layer players get is trained by a counted match (docs/ports/pes-port-SimSpeed.md). ThinLTO makes it faster still, for a link of some two minutes
-  # and 2.4 GB of memory the first time, but PES's own start (pes_match_emulate) does not end with it, so a new player would get no match: off.
-  # Neither is tried for Windows, which keeps the plain layer.
-  option(GF_PES_THIN_LTO "link PES's match with ThinLTO (PES's own start hangs with it); needs lld" OFF)
+  # GF_PES_FAST_LAYER: the layer trained by a counted match and, where lld is there to link it, with ThinLTO (docs/ports/pes-port-SimSpeed.md); that
+  # link takes some two minutes and 2.4 GB of memory the first time. Off: PES's own start (pes_match_emulate) mostly does not end with the trained
+  # layer, with ThinLTO or without, so a new player would get no match. Not tried for Windows.
+  option(GF_PES_FAST_LAYER "build the trained layer (PES's own start hangs with it)" OFF)
   if(WIN32)
     set(_pes_layer_form --windows)
-  else()
+  elseif(GF_PES_FAST_LAYER)
     set(_pes_layer_form --profile ${CMAKE_SOURCE_DIR}/tools/dev/translate/layer_profile.txt.xz)
-    if(GF_PES_THIN_LTO)
-      find_program(PES_LLD ld.lld REQUIRED)
+    find_program(PES_LLD ld.lld)
+    if(PES_LLD)
       list(APPEND _pes_layer_form --cxxflags=-flto=thin)
       set(_pes_layer_link -fuse-ld=lld LINKER:--thinlto-cache-dir=${CMAKE_BINARY_DIR}/pes_layer/thinlto)
     endif()
