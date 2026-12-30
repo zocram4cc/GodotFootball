@@ -45,6 +45,7 @@ const CURTAIN_LAYER := 80  # above PES's HUD, below our own lists
 const COACH_LOG := "user://coach_orders.txt"
 const NO_TASK := -1
 const OWN_LIGHT := "OwnLight"  # the node of a stadium's precomputed light
+const LOADING_PICTURES_A_SECOND := 30
 # A picture takes in at most this many of PES's frames: enough for real time down to 27 pictures a second. Behind that, or when PES has
 # not finished its next frame, the match runs late: the picture holds the last frame, and nothing is waited for or caught up. A film
 # (--write-movie) is not watched as it is made: there each picture waits for its frames, and the same match makes the same film.
@@ -101,7 +102,9 @@ var _black_goes_s := 0.0
 var _loading := false  # PES loads the ordered match and sends no pictures; the scene does not wait for one
 var _old_gone := true  # the match before it has left PES's frames
 var _task := NO_TASK  # a thread builds something of what stands behind the loading page
+var _sky_task := NO_TASK  # a second one works out the sky's table meanwhile
 var _built: Variant  # what it built; the thread's until the task is done
+var _players_pacing := []  # the vsync mode and most pictures a second to go back to after the loading page; empty outside it
 var _sound := preload("res://match/audio/pes_audio.gd").new()
 # PES's wipe (fade::Wipe, docs/ports/pes-port-MatchCamera.md 11). ponytail: a cup has a film of its own there; this is PES's default one.
 const WIPE_FILM := "movie/fade/WEPESwipe_hd.usm"
@@ -195,6 +198,7 @@ func _ready() -> void:
 	add_child(_scene_objects)
 	_scene_objects.setup(library)  # it loads every shader, which must be done before a thread builds
 	_loading_page.open()
+	_pace_for_loading(true)
 	await _loading_page.stands  # PES loads meanwhile
 	await _build_players()
 	_camera = $Camera3D
@@ -242,6 +246,9 @@ func _add_pages() -> void:
 	_records.sounded.connect(_sound.menu_sound)
 	_records.left.connect(_report.come_back)
 	_settings.apply_all()
+	if _players_pacing:  # still behind the loading page: apply_all() has put the player's own pacing back
+		_players_pacing = []
+		_pace_for_loading(true)
 
 func _set_up_pages() -> void:
 	if _report.setup(library, pes_match, _team, _name_of_team) != OK:
@@ -249,17 +256,37 @@ func _set_up_pages() -> void:
 	if _records.setup(library, pes_match, _team, _name_of_team) != OK:
 		push_error("PES's individual records did not load")
 
-# Does `work` and gives what it gives. While the loading page is up a thread does it, so that the page's ball goes on turning, and the match takes
-# no step until it has. One thing at a time: a group of threads that built the men hung the quit that came while they ran (branch Smoothness-wip).
-# Without the page, and in a film, whose pictures are counted, it is done at once.
-func _behind_page(work: Callable) -> Variant:
-	if _filming or not _curtain.visible or _uncovers:
-		return work.call()
-	_task = WorkerThreadPool.add_task(func() -> void: _built = work.call(), false, "PES loading")
+# Whether the loading page hides what is built, so that a thread may build it. Not in a film, whose pictures are counted.
+func _page_hides() -> bool:
+	return not _filming and _curtain.visible and not _uncovers
+
+func _task_done() -> void:
 	while not WorkerThreadPool.is_task_completed(_task):
 		await get_tree().process_frame
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = NO_TASK
+
+# A thread gets Godot's renderer for a texture only between the main thread's holds of it, and with vsync the main thread holds it while it waits
+# for the screen: a stadium's textures then took a picture each. Behind the loading page pictures are handed over without waiting (no tearing).
+func _pace_for_loading(on: bool) -> void:
+	if _filming or on != _players_pacing.is_empty():
+		return
+	if on:
+		_players_pacing = [DisplayServer.window_get_vsync_mode(), Engine.max_fps]
+		Engine.max_fps = LOADING_PICTURES_A_SECOND
+	else:
+		DisplayServer.window_set_vsync_mode(_players_pacing[0])
+		Engine.max_fps = _players_pacing[1]
+		_players_pacing = []
+
+# Does `work` and gives what it gives. While the loading page is up a thread does it, so that the page's ball goes on turning, and the match takes
+# no step until it has. One thing at a time: a group of threads that built the men hung the quit that came while they ran (branch Smoothness-wip).
+# Without the page, and in a film, whose pictures are counted, it is done at once.
+func _behind_page(work: Callable) -> Variant:
+	if not _page_hides():
+		return work.call()
+	_task = WorkerThreadPool.add_task(func() -> void: _built = work.call(), false, "PES loading")
+	await _task_done()
 	var built: Variant = _built
 	_built = null
 	return built
@@ -276,6 +303,7 @@ func _cover() -> void:
 	_black.modulate.a = 1.0
 	_curtain.visible = true
 	_loading_page.open()
+	_pace_for_loading(true)
 
 func _uncover() -> void:
 	_black_goes_s = BLACK_GOES_S
@@ -579,6 +607,8 @@ func _build_surroundings() -> void:
 	_nets.clear()
 	_crowd = null
 	_staff = null
+	if _page_hides():  # most of what lighting the stadium takes, and it needs nothing of the stadium or the renderer
+		_sky_task = WorkerThreadPool.add_task($PesLighting.prepare.bind(library, _stadium_id(), pes_match.weather()), false, "PES sky")
 	var before := get_children()  # not their number: what is queued to be freed goes while a thread builds
 	await _build_stadium()
 	preload("res://match/pes_grass.gd").new().start(self)
@@ -593,7 +623,10 @@ func _build_surroundings() -> void:
 						_nets.append(member.find_children("*", "MeshInstance3D", true, false)[0].mesh)
 						break
 	_find_stands()
-	await _behind_page($PesLighting.prepare.bind(library, _stadium_id(), pes_match.weather()))
+	if _sky_task != NO_TASK:
+		_task = _sky_task
+		_sky_task = NO_TASK
+		await _task_done()
 	_setup_lighting()
 	_add_weather()
 	_loading = false
@@ -671,6 +704,7 @@ func _process(delta: float) -> void:
 	if _curtain.visible and not _uncovers and not _stadium_for.is_empty() and _men_stand():
 		_uncovers = true
 		_loading_page.close()
+		_pace_for_loading(false)
 	if _black_goes_s > 0.0:
 		_black_goes_s -= delta
 		_black.modulate.a = maxf(_black_goes_s / BLACK_GOES_S, 0.0)
@@ -945,22 +979,24 @@ func _men_stand() -> bool:
 	return true
 
 # Another man took a place (a substitution), or a new match began.
-# While the loading page is up one of them at a time, behind it.
+# While the loading page is up, those PES has named are built behind it, one after the other in one task.
 # ponytail: else built in the picture that needs him, 0.15-0.5 s: a substitution in a match stops the picture that long.
 func _dress_men() -> void:
-	for i in pes_match.man_count():
-		if pes_match.man_id(i) != 0 and _dress(i) != _dressed[i]:  # 0: PES has nobody there now, as while it sets a new match's men up
-			var one_only := _curtain.visible and not _uncovers
-			await _replace_player(i)
-			if one_only:
-				return
+	var men := range(pes_match.man_count()).filter(  # 0: PES has nobody there now, as while it sets a new match's men up
+			func(i: int) -> bool: return pes_match.man_id(i) != 0 and _dress(i) != _dressed[i])
+	if men.is_empty():
+		return
+	var dresses := men.map(_dress)
+	var bodies: Array = await _behind_page(_build_men.bind(men))
+	for k in men.size():
+		_stand_man(men[k], bodies[k], dresses[k])
 
-func _replace_player(i: int) -> void:
-	var id := pes_match.man_id(i)
-	var dress := _dress(i)
-	var body: Node3D = await _behind_page((_build_official if i >= PLAYERS else _build_player).bind(i))
+func _build_men(men: Array) -> Array:
+	return men.map(func(i: int) -> Node3D: return _build_official(i) if i >= PLAYERS else _build_player(i))
+
+func _stand_man(i: int, body: Node3D, dress: Array) -> void:
 	if body == null:
-		push_error("man %d failed to build" % id)
+		push_error("man %d failed to build" % pes_match.man_id(i))
 		body = Node3D.new()
 	players[i].queue_free()
 	add_child(body)
@@ -994,10 +1030,13 @@ func _build_player(i: int) -> Node3D:
 	return body
 
 func _exit_tree() -> void:
-	if _task != NO_TASK:  # left or quit while it still builds
-		preload("res://match/pes_scene_objects.gd").wait_for(_task)
-		if _built is Node:
-			_built.free()
+	for task: int in [_sky_task, _task]:  # left or quit while it still builds
+		if task != NO_TASK:
+			preload("res://match/pes_scene_objects.gd").wait_for(task)
+	if _task != NO_TASK:
+		for built: Variant in _built if _built is Array else [_built]:  # the men come together
+			if built is Node:
+				built.free()
 	for page: Node in [_report, _records]:  # set up by a thread, or not at all, and not yet in the tree
 		if not page.is_inside_tree():
 			page.free()
