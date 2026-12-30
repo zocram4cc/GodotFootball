@@ -14,13 +14,18 @@ struct Answer {  // what he will do
 };
 static_assert(offsetof(Answer, order) == 0x08 && offsetof(Answer, rival) == 0x10);
 
-struct Thinks {  // what he knows
+struct Thinks {  // what he knows: made anew each frame by 0x140928FC0, and handed to every part of any man's think
   uint32_t frame, player;
   uint8_t unknown_08[0x20];
   uint64_t order;  // of somebody at a pad
   uint64_t tables, teams, motions;
+  uint8_t keeper_on_guard;  // a goalkeeper without the ball who takes no restart
+  uint8_t takes_part;       // INF: 0 only when a training drill leaves him out
+  uint8_t drill_decides;    // INF
+  uint8_t shootout_waits;   // INF: he waits out a shoot-out
+  uint8_t unknown_4C, ball_in_play;
 };
-static_assert(offsetof(Thinks, order) == 0x28 && offsetof(Thinks, teams) == 0x38 && offsetof(Thinks, motions) == 0x40);
+static_assert(offsetof(Thinks, order) == 0x28 && offsetof(Thinks, teams) == 0x38 && offsetof(Thinks, motions) == 0x40 && offsetof(Thinks, ball_in_play) == 0x4D);
 
 // In his own memory.
 inline constexpr uint64_t kMemoryCatchWorkedOut = 0x1304;  // the frame of that
@@ -36,7 +41,7 @@ inline constexpr int kOffensiveKeeper = 19, kDefensiveKeeper = 20;
 
 inline constexpr uint64_t kAnalysisFromTheBall = 0x247D4, kAnalysisBallInBox = 0x251FA;  // the last INF
 inline constexpr uint64_t kFieldHalfAcross = 0x04, kFieldGoalHalfWidth = 0x08, kFieldBarHeight = 0x0C, kFieldGoalAreaLine = 0x10;  // 34.06, 3.66, 2.44, 47.06 m
-inline constexpr int8_t kPreJump = 0x47;
+inline constexpr int8_t kPreJump = defence::kKeeperPreJump;
 
 // Somebody at a pad has him: PES looks for the first pad with his number.
 inline bool HasAPad(uint32_t player) {

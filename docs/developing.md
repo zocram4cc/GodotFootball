@@ -64,7 +64,11 @@ definition wins when the program is linked. `src/pes/ball_flight` (gravity, drag
    "PES also writes" means PES's function changes memory you did not name in `PES_REPLACE`: name it, or your function leaves something out. Memory
    it takes from the heap and gives back itself does not count.
 
-   After a wanted change they differ, of course.
+   **A rewritten function is taken in only when it is 1:1 with the machine translation:** 0 differ in at least two different matches, every line of it run
+   in a comparison (what no match reaches, with made-up situations), and a whole match the same in every frame, byte for byte. The module's README gives
+   the numbers.
+
+   After a wanted change they differ, of course. Such a change is a setting of its own, and with the setting off the match is PES's.
 
 ## Add functions the layer lacks
 

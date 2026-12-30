@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "carrier_memory.hpp"
+#include "pes_names.hpp"
 
 namespace pes::defence {
 
@@ -12,26 +13,12 @@ using namespace pes::carrier;
 
 inline constexpr uint32_t kNobody = 255;
 
-// What a man is ordered to do or is doing; the numbers and names are PES's (table at 0x1434A4D50).
-enum Order : int32_t {
-  kNothing = 0x00, kFreeRun = 0x02, kWaitTimer = 0x11, kClear = 0x15, kSliding = 0x30, kTackle = 0x31, kCover = 0x32, kDelay = 0x33, kPress = 0x34, kSandwich = 0x35, kMark = 0x36, kDelayMark = 0x37,
-  kBlock = 0x38, kContact = 0x39, kMatchUp = 0x3A, kGoalCover = 0x3C, kPassCourseCut = 0x3D, kKeeperPress = 0x3E,
-  kKeeperCatches = 0x43
-};
-// The motion he is in (names at 0x1434A54D8, from 0x0D on).
-enum Motion : int8_t {
-  kMovesNot = 0x00, kLongPass = 0x08, kShortPass = 0x09, kShoots = 0x0A, kSlides = 0x0B, kSlidesAndKeeps = 0x0C, kTackles = 0x0D, kBlocks = 0x0E, kFallsDown = 0x11, kOvertaken = 0x14, kDodges = 0x15,
-  kFallsInContact = 0x50, kTired = 0x52, kIsHurt = 0x57
-};
-inline bool IsOutOfIt(int8_t motion) { return motion == kFallsDown || motion == kOvertaken || motion == kFallsInContact || motion == kTired || motion == kIsHurt; }
-
 // What a motion is (PES's table at 0x1426484F0).
 inline bool Dribbles(int8_t motion) { return motion >= 0x04 && motion <= 0x06; }
 inline bool Traps(int8_t motion) { return motion == 0x07; }
 inline bool Kicks(int8_t motion) { return motion == kLongPass || motion == kShortPass || motion == kShoots; }
 inline bool Slides(int8_t motion) { return motion == kSlides || motion == kSlidesAndKeeps; }
 inline bool Staggers(int8_t motion) { return motion == 0x10 || motion == kFallsDown; }
-inline bool IsAKeepersSave(int8_t motion) { return (motion >= 0x38 && motion <= 0x3D) || motion == 0x45; }
 
 // The orders the owner of a team can give besides the tactics, at most four at once (docs/re/pes-re-tactics.md, 5).
 enum Instruction : int { kGegenpress = 13, kTightMarking = 14, kCounterTarget = 15 };
@@ -54,7 +41,8 @@ inline constexpr int kMostAggressive = 3, kAllForward = 3, kHighestLevel = 6;
 
 // Of the match and the ball.
 inline constexpr uint64_t kMatchPlay = 0x116C, kMatchFrame = 0x1198, kMatchRestart = 0x1554, kMatchOnThePitch = 0x1748, kMatchKind = 0x1775;
-inline constexpr int kInPlay = 1, kSetPiece = 3, kFreeKick = 5;
+inline constexpr uint64_t kMatchPeriod = 0x1168, kMatchPlayedFrames = 0x119C;
+inline constexpr int kInPlay = 1, kStopped = 2, kSetPiece = 3, kFreeKick = 5;
 inline constexpr uint64_t kMainPads = 0x180;
 inline constexpr uint64_t kAnalysisBall = 0x2482C;       // where the ball is, or will be met
 inline constexpr uint64_t kAnalysisNearest = 0x22E4C, kNearestBytes = 200;  // both teams by their distance to a man
