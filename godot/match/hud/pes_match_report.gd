@@ -450,8 +450,10 @@ func _button_under(at: Vector2) -> int:
 	return -1
 
 func _point(at: Vector2) -> void:
-	if not _statistics and _button_under(at) >= 0:
-		_go_to(_button_under(at))
+	var button := _button_under(at)
+	# a cut-off button is taken by a click only: under a resting pointer the row would slide on and on
+	if not _statistics and button >= 0 and button - _first_button in range(BUTTONS_SHOWN):
+		_go_to(button)
 
 func _click_at(at: Vector2) -> void:
 	if _statistics:
