@@ -6,7 +6,7 @@ extends "res://match/hud/pes_menu_page.gd"
 
 signal chosen(what: What)
 
-enum What { GO_ON, GAME_PLAN, SYSTEM, REMATCH, TEAMS, LEAVE, RECORDS, HIGHLIGHTS, NEXT_HIGHLIGHT, END_HIGHLIGHTS, SIDES, CAMERA, REPLAY }
+enum What { GO_ON, GAME_PLAN, SYSTEM, REMATCH, TEAMS, LEAVE, RECORDS, HIGHLIGHTS, NEXT_HIGHLIGHT, END_HIGHLIGHTS, SIDES, CAMERA, REPLAY, HELP }
 enum Kind { PAUSE, BREAK, RESULT }
 enum Part { RECORD, TIMELINE, RATINGS, WINS, ATTACK }
 # PES's pages over each panel, the one it opens with first (its pictures: pause three, full time four; INF: half-time's).
@@ -55,19 +55,25 @@ const TEXT_NEXT := {2: 0xA0115, 4: 0xA0113, 6: 0xA0113, 8: 0xB0124}  # what "go 
 const TEXT_HIGHLIGHTS := 0xB0016
 const TEXT_SIDES := 0x1F9003D
 const TEXT_REPLAY := 0xC001D  # INF: among the match pause's texts (0xC0086 "Pause Menu", 0xC0087 "Camera Settings")
+const TEXT_HELP := 0x6C0030   # INF: the title of the page it opens
 const TEXT_NEXT_HIGHLIGHT := 0x1B0000
 const PAD_MENU := "\uE008"  # the pad's "≡"
 const SONG_TICKS := 31 + 145  # the bar's way in (its film's frames), then 2,416 ms at 60 a second
 const TEXTS := {What.GAME_PLAN: 0x100025, What.SYSTEM: 0x3A2000D, What.REMATCH: 0xC008B, What.TEAMS: 0x21001A, What.LEAVE: 0x3A20039, What.RECORDS: 0xA0040,
-		What.HIGHLIGHTS: TEXT_HIGHLIGHTS, What.SIDES: TEXT_SIDES, What.CAMERA: 0xC0087, What.REPLAY: TEXT_REPLAY}
+		What.HIGHLIGHTS: TEXT_HIGHLIGHTS, What.SIDES: TEXT_SIDES, What.CAMERA: 0xC0087, What.REPLAY: TEXT_REPLAY, What.HELP: TEXT_HELP}
 const ICONS_OF := {What.GO_ON: "proceed", What.GAME_PLAN: "gamePlan", What.SYSTEM: "generalSetting", What.REMATCH: "proceed",
 		What.TEAMS: "toTeamSelect", What.LEAVE: "toTopmenu", What.RECORDS: "playerRecord", What.HIGHLIGHTS: "highlight", What.SIDES: "sideSetting",
-		What.CAMERA: "cameraSetting", What.REPLAY: "replay"}
-# PES's buttons in its order (its pictures). Its pause has one more: Help behind Select Sides.
-const CHOICES := {Kind.PAUSE: [What.SIDES, What.GAME_PLAN, What.REPLAY, What.CAMERA, What.SYSTEM, What.LEAVE],
+		What.CAMERA: "cameraSetting", What.REPLAY: "replay", What.HELP: "operationList"}
+# PES's buttons in its order (its pictures).
+const CHOICES := {Kind.PAUSE: [What.SIDES, What.HELP, What.GAME_PLAN, What.REPLAY, What.CAMERA, What.SYSTEM, What.LEAVE],
 		Kind.BREAK: [What.HIGHLIGHTS, What.RECORDS, What.GO_ON, What.GAME_PLAN, What.LEAVE],
 		Kind.RESULT: [What.HIGHLIGHTS, What.RECORDS, What.REMATCH, What.TEAMS, What.LEAVE]}
-const BUTTONS := {3: "pauseMenuSelect3", 4: "pauseMenuSelect4", 5: "pauseMenuSelect4", 6: "pauseMenuSelect4"}  # 3 and any other number (0x1404E61FB)
+const BUTTONS := {3: "pauseMenuSelect3", 4: "pauseMenuSelect4", 5: "pauseMenuSelect4", 6: "pauseMenuSelect4",
+		7: "pauseMenuSelect4"}  # 3 and any other number (0x1404E61FB)
+const COUNT_LABELS := 5  # the film has "setNumChoices_1" to "_5", and "_more"
+const BUTTONS_SHOWN := 5  # whole, from the chosen places of PES's picture; INF: the row moves on when the cursor passes them
+const BUTTON_PLACES := 9  # the film's clips c_button_0 to c_button_8
+const AWAY := Vector2(0, 100000)  # a place without a button shows nothing, as in PES's picture
 const FIRST_CHOSEN := {Kind.PAUSE: What.GAME_PLAN, Kind.BREAK: What.GO_ON, Kind.RESULT: What.REMATCH}
 const FIRST_BUTTON := 2  # the film's clip c_button_2 is the first that shows
 # INF: by PES's picture of its pause menu.
@@ -87,6 +93,7 @@ var _kind := Kind.PAUSE
 var _statistics := false  # the full picture's, before the panel
 var _page := 0  # of PARTS_OF
 var _at := 0
+var _first_button := 0  # the choice in the first whole place
 var _first_event := 0
 var _first_rating := 0
 var _licence := ""
@@ -138,6 +145,7 @@ func open(kind: Kind, statistics := true) -> void:
 	_kind = kind
 	if statistics:
 		_at = _choices().find(FIRST_CHOSEN[kind])
+		_first_button = 0
 	_page = 0
 	_first_event = 0
 	_first_rating = 0
@@ -233,7 +241,7 @@ func _show_panel(on: bool) -> void:
 	if not on:
 		return
 	_menu.play(_buttons(), "ready_off", "groupButton")
-	_menu.play(_buttons(), "setNumChoices_%d" % choices.size(), "buttonGroup_0")
+	_menu.play(_buttons(), "setNumChoices_%d" % choices.size() if choices.size() <= COUNT_LABELS else "setNumChoices_more", "buttonGroup_0")
 	_menu.play(_buttons(), "scroll_stop")
 	for film: String in FILMS_OF.values():
 		_menu.play(film, "show")
@@ -365,8 +373,17 @@ func _fill_event(row: String, event: Dictionary) -> void:
 func _fill_buttons() -> void:
 	var choices := _choices()
 	var film := _buttons()
-	for i in choices.size():
-		var button := "c_button_%d" % (FIRST_BUTTON + i)
+	var first := clampi(_first_button, maxi(0, _at - BUTTONS_SHOWN + 1), mini(_at, maxi(0, choices.size() - BUTTONS_SHOWN)))
+	if first != _first_button:
+		_menu.play(film, "scroll_left" if first > _first_button else "scroll_right")
+		_first_button = first
+	for place in BUTTON_PLACES:
+		var button := "c_button_%d" % place
+		var i := place - FIRST_BUTTON + _first_button
+		var there := i >= 0 and i < choices.size()
+		_menu.move_clip(film, button, Vector2.ZERO if there else AWAY, "buttonGroup_1")
+		if not there:
+			continue
 		var text: int = TEXT_NEXT.get(int(_match.hud()["period"]), TEXT_NEXT[2]) if choices[i] == What.GO_ON else TEXTS[choices[i]]
 		_menu.play(film, "cursorOver" if i == _at else "cursorOut", button)
 		_menu.set_text(film, "itemName", _lists.text(text), CENTRE, 1.0, PES, button, _colours[CHOSEN if i == _at else DARK])
@@ -413,7 +430,7 @@ func _confirm() -> void:
 		_show_panel(true)
 	else:
 		var what: What = _choices()[_at]
-		if what in [What.GAME_PLAN, What.SYSTEM, What.RECORDS, What.SIDES, What.CAMERA]:
+		if what in [What.GAME_PLAN, What.SYSTEM, What.RECORDS, What.SIDES, What.CAMERA, What.HELP]:
 			step_aside()
 		chosen.emit(what)
 
@@ -427,13 +444,16 @@ func _return() -> void:
 
 func _button_under(at: Vector2) -> int:
 	for i in _choices().size():
-		if _menu.box_of(_buttons(), "rect", "c_button_%d" % (FIRST_BUTTON + i)).has_point(at):
+		var place := FIRST_BUTTON + i - _first_button
+		if place >= 0 and place < BUTTON_PLACES and _menu.box_of(_buttons(), "rect", "c_button_%d" % place).has_point(at):
 			return i
 	return -1
 
 func _point(at: Vector2) -> void:
-	if not _statistics and _button_under(at) >= 0:
-		_go_to(_button_under(at))
+	var button := _button_under(at)
+	# a cut-off button is taken by a click only: under a resting pointer the row would slide on and on
+	if not _statistics and button >= 0 and button - _first_button in range(BUTTONS_SHOWN):
+		_go_to(button)
 
 func _click_at(at: Vector2) -> void:
 	if _statistics:

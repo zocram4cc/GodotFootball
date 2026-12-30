@@ -63,7 +63,7 @@ get the source, take a picture of your running PES's memory once, build the matc
 | key | does |
 |---|---|
 | `Space` | skips the scene on the screen: the walk-in, a celebration, a replay, the ceremony |
-| `Escape` | stops the match: statistics, sides, game plan, replay, camera and system settings, or back to the menus. During a scene it skips, like `Space` |
+| `Escape` | stops the match: statistics, sides, help, game plan, replay, camera and system settings, or back to the menus. During a scene it skips, like `Space` |
 | `X` | in a replay: PES's Replay Control, the next of four cameras. The arrow keys move it, `Z` and `C` pick another player. A goal's replay then runs until you end it with `Space`. The pause's Replay always waits for `Space`, which takes you back to the pause |
 | `D` | in the pause's Replay: stops and plays |
 | keypad `4` and `6` | in the pause's Replay: moves slowly back and forward |
