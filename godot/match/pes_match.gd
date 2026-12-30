@@ -986,6 +986,8 @@ func _dress_men() -> void:
 			func(i: int) -> bool: return pes_match.man_id(i) != 0 and _dress(i) != _dressed[i])
 	if men.is_empty():
 		return
+	if _filming and _curtain.visible and not _uncovers:
+		men = men.slice(0, 1)  # a film's pictures are counted: one man a picture, as ever
 	var dresses := men.map(_dress)
 	var bodies: Array = await _behind_page(_build_men.bind(men))
 	for k in men.size():
