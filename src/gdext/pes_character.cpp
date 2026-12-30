@@ -498,7 +498,7 @@ Ref<Material> Build::MakeTechniqueMaterial(const pes::Fmdl& m, const pes::FmdlMa
   if (!baseOverride.empty()) mat->set_shader_parameter(BASE_ROLE, LayeredTexture(baseOverride));
   if (editFace_) DressEditFace(mat.ptr(), fm);
   if (ts->shader == HAIR_SHADER) {
-    Ref<ShaderMaterial> thin = mat->duplicate();
+    Ref<ShaderMaterial> thin = CopyMaterial(mat);
     thin->set_shader(ResourceLoader::get_singleton()->load(HAIR_BLEND_SHADER));
     mat->set_next_pass(thin);
   }

@@ -1,9 +1,13 @@
 #pragma once
 
+#include <utility>
+
+#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 
 #include "gdext/pes_library.hpp"
+#include "pes/lighting.hpp"
 
 namespace godot {
 
@@ -25,11 +29,19 @@ class PesLighting : public Node3D {
   bool setup(const Ref<PesLibrary>& library, int stadium_id, int weather, int time_zone,
              int season, int hour, int minute);
 
+  // Works out the table of the sky of this stadium and weather, which is most of setup()'s work, for setup() to find. It
+  // touches no node, so a thread may do it, as long as setup() waits for it.
+  void prepare(const Ref<PesLibrary>& library, int stadium_id, int weather);
+
  protected:
   static void _bind_methods();
 
  private:
+  Ref<ImageTexture> SkyTable(int stadium_id, bool rain, const pes::Atmosphere& atmosphere);
+
   Array mirrors_;  // the probes' cubemaps and their places, alive while the shaders read them
+  Ref<ImageTexture> sky_table_;  // the last one worked out
+  std::pair<int, bool> sky_table_of_ = {-1, false};  // its stadium and rain: all its atmosphere comes from
 };
 
 }  // namespace godot

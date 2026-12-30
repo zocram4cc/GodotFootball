@@ -69,14 +69,54 @@ switched once, at 30 m.
   (534 of 2M pixels off by more than 32, against 65 between two pictures of one build), but only 0.2 ms: 7.59 to 7.39 ms a picture at the
   median, both in turn in one run, play camera at night (load 10). The bodies' texture reads cost about what the bones' did.
 
+## The loading page (30 December)
+
+The page with its turning ball stood still for 3 to 4 seconds while the stadium was built. Now a thread builds behind it: the pause pages, the
+scoreboard, the players and officials, the stadium, the crowd, the staff and the sky. A second thread works out the sky's table meanwhile. The match
+takes no step while they build. A film, and a player who comes on during a match, are built at once, as before.
+
+Stadium 29 at 1920x1080, three runs each, on a shared machine. "Before" is the same match without the threads:
+
+| vsync | | first picture of the match | page stands | pictures over 50 ms | longest |
+|---|---|---|---|---|---|
+| 60 Hz | before | 11.65 to 11.74 s | 8.5 s | 21 | 3.3 s |
+| 60 Hz | now | 11.72 to 11.84 s | 8.9 to 9.1 s | 5 | 0.22 to 0.27 s |
+| off | before | 11.30 to 11.39 s | 8.1 to 8.2 s | 16 | 3.2 s |
+| off | now | 11.62 to 11.81 s | 8.8 to 9.1 s | 5 or 6 | 0.21 to 0.25 s |
+
+The page's time grew by more than the first picture's delay because the page now comes up about 0.4 s sooner. After it goes, no picture took over
+33 ms.
+
+Three traps for a thread that builds Godot objects:
+
+- Some calls are answered by the renderer only once a picture: `Material.duplicate()`, `Node.duplicate()` of a mesh and `Texture2D.get_image()`.
+  The builders use `CopyMaterial`, `CopyModel` and `LoadPesImage` instead. `godot_thread_build_test` catches such calls, but not the vsync trap below,
+  because it runs without a renderer.
+- With vsync, the main thread holds the renderer while it waits for the screen, and the thread then gets about one texture per picture: the first
+  picture came at 18.2 s. The loading page is therefore drawn at 30 pictures a second. The player's own settings, applied while it stands, must not
+  undo this.
+- After an `await`, do not find new child nodes by counting: nodes queued to be freed have gone meanwhile, and the stadium stayed visible round the
+  tunnel scene.
+
+Each stadium built also left its template models behind. Six stadiums built and freed in turn used to keep 2,367 nodes and 1,057 MB of Godot's
+memory; they now keep no node and 45 MB.
+
+Still over 50 ms, and not solved:
+
+- one picture of 0.21 to 0.27 s while one player is built. Every worker thread is busy inside Godot, whose program has no function names here, so a
+  Godot build with symbols is the next step;
+- one of about 0.1 s at the match's first frames, where the main thread builds a scene's objects (seen in `perf`);
+- three of 50 to 80 ms once the stadium, crowd and staff stand and the other players come in.
+
+A second match in one run has a picture of 1.3 s on its loading page, before as well as now.
+
 ## Open, in order
 
 1. The rest of the menu (about 4 ms of the 12 unloaded): the menu screens' update, `0x140E93AB0` and `0x140E93C80` under DrawListener
    `0x140E934F0`. Wrapping both away changes frames from number 872 on (the popups), so the match's screens must be told from the menu's.
 2. A substitution costs one picture of 0.15 to 0.5 s (a man is built on the main thread, 40 to 70 ms even with textures cached: kit table,
-   `common_package.fpk` and marking are read and composed again each time). Threaded builds worked for the picture but a quit while they ran
-   hung in the wait loop (`force_sync` until `is_group_task_completed`); branch `Smoothness-wip` (commit `dcc0a93b3`) has them. `pes_scene_objects.gd`
-   waits the same way for its own thread.
+   `common_package.fpk` and marking are read and composed again each time). A group of threads that built men hung a quit that came while they
+   ran (branch `Smoothness-wip`, commit `dcc0a93b3`). One thread, as behind the loading page, did not hang in 20 quits, and could serve here too.
 3. GPU: crowd and grass. Main holds the crowd's shader.
 4. The keep-picture time after the change; scene objects watched.
 5. A quiet-machine table: day, night, night rain, crowd close-up, entrance, a 4cc stadium (`4cc_30_stadiums.cpk` brings st009), a whole

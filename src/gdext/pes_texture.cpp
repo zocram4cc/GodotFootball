@@ -231,7 +231,8 @@ PesPicture LoadPesPicture(const pes::PesVfs& vfs, const std::string& path, std::
     const PackedByteArray pixels = Pixels(image)->get_data();
     held.minAlpha = 255, held.maxAlpha = 0;
     const uint8_t* const p = pixels.ptr();
-    for (int64_t i = kAlpha; i < pixels.size(); i += kChannels) held.minAlpha = std::min<int>(held.minAlpha, p[i]), held.maxAlpha = std::max<int>(held.maxAlpha, p[i]);
+    const int64_t bytes = pixels.size();  // a call into Godot: not once a pixel
+    for (int64_t i = kAlpha; i < bytes; i += kChannels) held.minAlpha = std::min<int>(held.minAlpha, p[i]), held.maxAlpha = std::max<int>(held.maxAlpha, p[i]);
   }
   held.texture = ObjectID(picture.gpu->get_instance_id());
   picture.minAlpha = held.minAlpha, picture.maxAlpha = held.maxAlpha;
@@ -316,6 +317,44 @@ void SetMaterialPresets(const pes::PesVfs& vfs, ShaderMaterial* material, const 
   }
   material->set_shader_parameter("preset_f0s", f0s);
   material->set_shader_parameter("preset_tints", tints);
+}
+
+namespace {
+
+std::mutex g_shaders;  // never held while the renderer is asked: the main thread may want it, which is who answers
+std::map<uint64_t, std::vector<std::string>> g_uniforms;  // of each shader, by its instance
+
+std::vector<std::string> Uniforms(const Ref<Shader>& shader) {
+  {
+    const std::lock_guard<std::mutex> lock(g_shaders);
+    if (const auto known = g_uniforms.find(shader->get_instance_id()); known != g_uniforms.end()) return known->second;
+  }
+  std::vector<std::string> names;
+  const Array uniforms = shader->get_shader_uniform_list();
+  for (int i = 0; i < uniforms.size(); ++i) names.push_back(String(Dictionary(uniforms[i])["name"]).utf8().get_data());
+  const std::lock_guard<std::mutex> lock(g_shaders);
+  return g_uniforms[shader->get_instance_id()] = names;
+}
+
+}  // namespace
+
+void KnowShader(const Ref<Shader>& shader) {
+  if (shader.is_valid()) Uniforms(shader);
+}
+
+Ref<ShaderMaterial> CopyMaterial(const Ref<ShaderMaterial>& of) {
+  Ref<ShaderMaterial> copy;
+  copy.instantiate();
+  copy->set_name(of->get_name());
+  copy->set_render_priority(of->get_render_priority());
+  copy->set_next_pass(of->get_next_pass());
+  copy->set_shader(of->get_shader());
+  if (of->get_shader().is_null()) return copy;
+  for (const std::string& name : Uniforms(of->get_shader())) {
+    const StringName parameter(name.c_str());
+    if (const Variant value = of->get_shader_parameter(parameter); value.get_type() != Variant::NIL) copy->set_shader_parameter(parameter, value);
+  }
+  return copy;
 }
 
 }  // namespace godot
