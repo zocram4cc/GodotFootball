@@ -64,6 +64,9 @@ Vec4 NameScale(const KitConfig& kit, float glyphWidthSum);
 // takes the kit's ShirtPattern as z; pants and socks keep the fmdl's x/y/w and
 // take their pattern rows.
 enum class ClothPart { ShirtFamily, Pants, Socks };
+// Which part a cloth material is. The technique picks PES's shader, so socks are socks by it, whatever a pack calls them ("uni_socks.000").
+// The models of PES 14 to 17 get that technique for all their cloth (old_model/mtl.cpp): there the name says it.
+ClothPart ClothPartOf(std::string_view material, std::string_view technique, bool older);
 Vec4 ClothRepetition(ClothPart part, int shirtPattern, Vec4 fmdlRepetition);
 // BlendNormalX as the engine writes it: the shirt family's wrinkle slice (its .y) is 2.
 Vec4 ClothBlendNormalX(ClothPart part, Vec4 fmdlBlendNormalX);

@@ -626,6 +626,22 @@ TEST(RealUni, DecodesMarkingFields) {
 // The shirt family's weave tiling is the engine's own table (live 25 x 50), and
 // its z is the kit's ShirtPattern row; the fmdl's default (80, 0.8, 1.25) is
 // overwritten, so it must not leak through.
+// Packs carry Blender's names; read as a shirt, socks lose their mesh, because PES's plain sock normal does not fit the shirts' array.
+TEST(ClothPartOf, TheTechniqueMakesSocksWhateverTheirName) {
+  using pes::ClothPart;
+  EXPECT_EQ(pes::ClothPartOf("uni_socks", "pes3DDF_Uniform", false), ClothPart::Socks);
+  EXPECT_EQ(pes::ClothPartOf("uni_socks.000", "pes3DDF_Uniform", false), ClothPart::Socks);
+  EXPECT_EQ(pes::ClothPartOf("uni_pants.001", "pes_3ddf_pants_nb", false), ClothPart::Pants);
+  EXPECT_EQ(pes::ClothPartOf("uni_collar", "pes_3ddf_collar", false), ClothPart::ShirtFamily);
+}
+
+TEST(ClothPartOf, OlderModelsGoByTheName) {
+  using pes::ClothPart;
+  EXPECT_EQ(pes::ClothPartOf("uni_shirts", "pes3DDF_Uniform", true), ClothPart::ShirtFamily);
+  EXPECT_EQ(pes::ClothPartOf("uni_pants", "pes3DDF_Uniform", true), ClothPart::Pants);
+  EXPECT_EQ(pes::ClothPartOf("uni_socks", "pes3DDF_Uniform", true), ClothPart::Socks);
+}
+
 TEST(ClothRepetition, ShirtFamilyTilesTheWeaveWithTheKitPattern) {
   const pes::Vec4 fmdl{80.0f, 0.8f, 1.25f, 0.0f};
   const pes::Vec4 r = pes::ClothRepetition(pes::ClothPart::ShirtFamily, 3, fmdl);

@@ -12,6 +12,7 @@
 #include <godot_cpp/classes/skeleton3d.hpp>
 #include <godot_cpp/classes/skin.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
+#include <godot_cpp/classes/texture2d_array.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -56,8 +57,6 @@ constexpr const char* THIGH_MATERIAL = "thigh_mat";
 constexpr const char* EYE_SHADE_TECHNIQUE = "pes3DFW_EyeOcclusion";
 constexpr const char* COLLAR_SHADE_TECHNIQUE = "pes3DDC_Adjust";  // a face pack's collar_ao: the collar's shade on the neck
 constexpr const char* COLLAR_SHADE_TEXTURE = "Asset/model/character/uniform/nocloth/#windx11/collar_%03d_alp.ftex";  // 0x141960A70
-constexpr const char* SOCKS_MATERIAL = "uni_socks";
-constexpr const char* PANTS_MATERIAL_PREFIX = "uni_pants";
 constexpr const char* SLEEVE_MATERIAL = "uni_sleeve";  // badges, not markings
 constexpr const char* SLEEVE_INNER_MATERIAL = "uni_sleeve_inner";  // pes3DDF_SleeveInner_NrmUV_NC, no weave
 constexpr const char* REFEREE_SLEEVE_MATERIAL = "uni_referee_sleeve";
@@ -576,7 +575,8 @@ Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMate
       if (k == name) return Vector4(v.x, v.y, v.z, v.w);
     return fallback;
   };
-  const bool socks = fm.name == SOCKS_MATERIAL;
+  const pes::ClothPart part = pes::ClothPartOf(fm.name, fm.technique, older_);
+  const bool socks = part == pes::ClothPart::Socks;
   mat->set_shader_parameter("is_socks", socks);
   mat->set_shader_parameter("kit_atlas", gpu(kitAtlasPath_));
   if (!older_) {  // the older versions' kits have no _srm
@@ -587,9 +587,6 @@ Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMate
     }
   }
   mat->set_shader_parameter("pattern", gpu(std::string(COMMON_TEXTURE_DIR) + "uni_pattern.ftex"));
-  const pes::ClothPart part = socks ? pes::ClothPart::Socks
-                              : fm.name.rfind(PANTS_MATERIAL_PREFIX, 0) == 0 ? pes::ClothPart::Pants
-                                                                        : pes::ClothPart::ShirtFamily;
   SetMaterialPreset(vfs_, mat.ptr(), part == pes::ClothPart::Socks   ? SOCKS_PRESET
                                      : part == pes::ClothPart::Pants ? PANTS_PRESET
                                                                      : SHIRT_PRESET);
@@ -624,12 +621,13 @@ Ref<Material> Build::MakeUniformMaterial(const pes::Fmdl& m, const pes::FmdlMate
   }
   if (Ref<Texture> t = gpu(normal); t.is_valid()) {
     if (socks) mat->set_shader_parameter("socks_normal", t);
-    else mat->set_shader_parameter("wrinkles", t), mat->set_shader_parameter("has_wrinkles", true);
+    else if (Object::cast_to<Texture2DArray>(*t))  // a pack may name a plain picture; bound to the array, the renderer would not draw the mesh
+      mat->set_shader_parameter("wrinkles", t), mat->set_shader_parameter("has_wrinkles", true);
   }
   // Markings (pes-re-markings.md; placement pes-kit-assembly.md 8.7).
   if (kit_) {
     auto v4 = [](pes::Vec4 v) { return Vector4(v.x, v.y, v.z, v.w); };
-    const bool pants = fm.name.rfind(PANTS_MATERIAL_PREFIX, 0) == 0;
+    const bool pants = part == pes::ClothPart::Pants;
     if (pants && legNumber_.is_valid()) {
       mat->set_shader_parameter("Number_Tex_LIN", legNumber_);
       mat->set_shader_parameter("has_number", true);

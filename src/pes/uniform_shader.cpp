@@ -58,6 +58,12 @@ constexpr float SHIRT_WEAVE_REPEAT_X = 25.0f, SHIRT_WEAVE_REPEAT_Y = 50.0f;
 // Pattern rows of pants and socks, written as constants by the engine (uniform-params 2).
 constexpr float PANTS_PATTERN_ROW = 7.0f, SOCKS_PATTERN_ROW = 8.0f;
 
+ClothPart ClothPartOf(std::string_view material, std::string_view technique, bool older) {
+  constexpr std::string_view kSocks = "uni_socks", kPants = "uni_pants", kSocksTechnique = "pes3DDF_Uniform";
+  if (older ? material.starts_with(kSocks) : technique == kSocksTechnique) return ClothPart::Socks;
+  return material.starts_with(kPants) ? ClothPart::Pants : ClothPart::ShirtFamily;
+}
+
 Vec4 ClothRepetition(ClothPart part, int shirtPattern, Vec4 fmdl) {
   if (part == ClothPart::ShirtFamily) return {SHIRT_WEAVE_REPEAT_X, SHIRT_WEAVE_REPEAT_Y, float(shirtPattern), 0.0f};
   fmdl.z = part == ClothPart::Pants ? PANTS_PATTERN_ROW : SOCKS_PATTERN_ROW;
