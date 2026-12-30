@@ -429,13 +429,14 @@ often (profile-guided optimisation). This layer was trained on one match, 705 v 
 Timed on a quiet PC, on the same 3,000 frames as section 0 (median, ms a frame): PES 1.271, the untrained layer 2.910, trained
 2.554, trained with ThinLTO 2.245.
 
-ThinLTO lets the compiler inline small functions across the library's files. Both of those matches ended in a segmentation fault
-while the match was being taken down, because `pes_match` writes a jump over the entry of some functions when it starts and an
-inlined copy never reaches the jump.
+ThinLTO lets the compiler inline small functions across the library's files. Its first two matches ended in a segmentation fault while the match was being taken
+down, because `pes_match` writes a jump over the entry of some functions when it starts, and an inlined copy never reaches the jump. With the hooks kept apart (below) that is over.
 
-With the hooks kept apart (below) and built again, the layer of main at 312e9cd32 with ThinLTO ran the match 701 v 702 to its end,
-with main's frames and no crash. Its cup final was stopped for quiet before it ended. A second match in the same run has not been
-tried in this form.
+**Both forms were tried whole on 30-12-26**, at 1c4ddf126, against the usual form: 701 v 702 (65,546 frames), a cup final with an EDIT folder (74,292), three matches in one run (the
+first 70,000 frames), and goal replays with every button held and ended by hand. Every frame was equal, and every match ended without a fault.
+
+**It is the default for players now.** `cmake --build build --target pes_match` builds the trained library with ThinLTO where `ld.lld` is installed, and the trained one without it
+otherwise. A library named with `GF_PES_FRAME_LAYER` is taken as it is, so development keeps the quick form. Windows keeps the untrained library: nothing faster was tried there.
 
 ### How it is used
 
@@ -529,8 +530,8 @@ Measured once each on the same PC:
 | `pes_match` | 167 MB | 177 MB | 165 MB |
 | linking `pes_match`, also after a change in `apps/` | 0.9 s | 0.9 s | 194 s |
 
-With a ThinLTO cache (`-Wl,--thinlto-cache-dir=DIR`), a link that found the cache filled took 7 s and 1.2 GB of memory. A relink
-after a change of one line has not been timed. A library built without `-flto=thin` links as fast as today.
+With a ThinLTO cache, which the build keeps in `build/pes_layer/thinlto`: the first link takes 106 s and 2.4 GB of memory in one process, with four threads 205 s and 1.8 GB; after a
+change in one file of `apps/` it is 5 s. From nothing to `pes_match`, twelve jobs: 8.3 minutes, 3.1 GB in the largest process, 2.9 GB on the disk.
 
 ### Other compilers
 
