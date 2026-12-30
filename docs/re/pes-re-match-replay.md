@@ -82,24 +82,33 @@ All in `pes_match`, /3/ against /cgl/, seed 7, five-minute matches, compared fie
 - **Without the order** a whole match of 33,214 frames equals that of `main` (`045d85470`).
 - **Random buttons.** Three whole matches opened the replay 33 times between them, with every button but Start pressed at random inside, and left it by
   the skip button. All ran to their end, and no function was missing from the layer.
-- **One replay**, over 4,600 frames: the ball is equal in every frame. The players' joints differ in 10 frames, by up to 1.6 cm. Camera, scoreboard,
+- **One replay**, over 4,600 frames: the ball is equal in every frame. The players' joints differ in 10 frames, by up to 1.6 cm (see below). Camera, scoreboard,
   popups and sounds differ too, and the nets by under 1 mm.
 
-### A match with two replays takes another course (OPEN)
+### After a replay the match can take another course
 
-Replays asked for at frames 5,000 and 26,000 of one match, the replays' own frames left out:
+It can, and PES's own code makes it so. It depends on the moment the replay is opened, not on how many there are.
 
-- after the first return, joints differ for 9 frames, by up to 1.6 cm; after the second, for 9 frames, by up to 0.5 cm;
-- about 750 frames after the second return the match parts from the one without replays and stays apart to its end.
+- **The cause (C).** PES moves its men with animations and, at times, a man's body with its physics (`fox::ph::RigidBodyCore`) as well. When the match's
+  owner goes into state `0x11` (any replay) or out of it, `0x141FD5200` switches those bodies off and on by `0x141AEA140`. Nothing but the state decides it
+  (`0x141FD5246` to `0x141FD52B2`). Switching off sets their speed to zero (`0x1418820A0`, seen in the replay's first frame).
+- **What follows (C).** A man whose body the physics was moving comes back without his speed. His joints differ by up to 1.6 cm at first, and by nothing
+  about ten frames later. His body keeps differences in the last digits. They show again when the physics next needs them: in the match below, some 755 frames after the return.
+- **At other moments it may leave no trace (C, two tried).** After a replay asked for at frame 26,000 of the same match, ball and men were equal to its end.
+- **PES does the same (INF).** The code above is PES's and has no other condition. PES itself was not watched doing it.
 
-Ruled out:
+| replay in the match above | against the match without one |
+|---|---|
+| at 5,000 | ten frames of small differences, then ball and men equal to the end |
+| at 26,000 | equal to the end |
+| at 25,663 | parts some 755 frames after the return |
+| at 5,000 and at 26,000 | parts in the same way: the first replay had moved the second onto that same moment |
 
-- **The stop and the resume.** The same two stops and resumes without a replay leave ball, players and statistics equal over the whole match. Camera,
-  scoreboard, popups and sounds differ there too, so those differences come from the stop.
-- **The program's random generator** (`0x1437066A8`): equal after a first return, checked on an earlier build. The match's and the players' own
-  generators were not compared.
+Goal replays later in the match may show other clips and take longer or shorter; why was not looked into.
 
-What the replay changes is not known, and neither is whether PES does the same. PES itself would have to play one match twice, with and without a replay.
+A saved match keeps every replay and skip with its frame, so repeating it gives the same match (`docs/match-file.md`).
+
+The bodies were found by putting single words of the memory after a replay into the memory of the same match without one, and playing on.
 
 ## 6. Seen, not looked into
 
