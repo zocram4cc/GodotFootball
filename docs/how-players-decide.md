@@ -43,20 +43,21 @@ each logic frame, each man                                                    0x
 
 | part | what it decides | state |
 |---|---|---|
-| `0x140929A00` | whether there is a think at all (a counter of the match, `+0x11B0`, must be 22; what it counts is OPEN); calls the rest; the goalkeeper's marks on a ball that comes at him | translated |
-| `0x140928710` | whether this man thinks this frame | translated |
-| `0x14092A010` | keeping the last order, and clearing it when his motion has moved on | translated |
-| `0x14092A340` | the scripted cases, the reaction delay, the last changes, making the command | translated |
-| `0x14092C9F0` | which of the brains speaks, and when the current action is kept until it is finished | translated |
-| `0x1421019D0` | which of the three thinkers | translated |
-| `0x142110D30` | the man at the ball: the order of the steps below | translated |
-| `0x14211D710` | his senses into plans | translated |
+| `0x140929A00` | whether there is a think at all (a counter of the match, `+0x11B0`, must be 22; what it counts is OPEN); calls the rest; the goalkeeper's marks on a ball that comes at him | [readable](../src/pes/think/README.md) |
+| `0x140928710` | whether this man thinks this frame | [readable](../src/pes/think_cadence/README.md) |
+| `0x14092A010` | keeping the last order, and clearing it when his motion has moved on | [readable](../src/pes/think_cadence/README.md) |
+| `0x14092A340` | the scripted cases, the reaction delay, the last changes, making the command | [readable](../src/pes/think/README.md) |
+| `0x14092C9F0` | which of the brains speaks, and when the current action is kept until it is finished | [readable](../src/pes/think/README.md) |
+| `0x1421019D0` | which of the three thinkers | [readable](../src/pes/ai_brain/README.md) |
+| `0x142110D30` | the man at the ball: the order of the steps below | [readable](../src/pes/carrier_think/README.md) |
+| `0x14211D710` | his senses into plans | [readable](../src/pes/carrier_think/README.md) |
 | `0x14211E2D0` | which plan | [readable](../src/pes/carrier_plan/README.md) |
 | `0x1421111B0` | the order in which he thinks of things | [readable](../src/pes/carrier_list/README.md) |
 | `0x14210F110` | which of them he does | [readable](../src/pes/carrier_choice/README.md) |
 | the thoughts themselves | shot, pass forward, into space, in front of goal, one-two; what he sees of each pass | [shot](../src/pes/carrier_shot/README.md), [forward](../src/pes/carrier_forward/README.md), [space](../src/pes/carrier_space/README.md), [in front](../src/pes/carrier_in_front/README.md), [one-two](../src/pes/carrier_one_two/README.md), [passes](../src/pes/carrier_passes/README.md) |
 | the other thoughts | safe pass, long ball, crosses, clearance, dribble, feint, the keeper's passes | translated |
-| `0x142111DB0`, `0x1421128D0` | the man without the ball | translated |
+| `0x1421128D0` | the man without the ball, the other side having it | [readable](../src/pes/without_ball/README.md) |
+| `0x142111DB0` | the man without the ball, his side having it; the goalkeeper's throw and kick | translated |
 | `0x142104C90` | the goalkeeper | translated; [rushing out](../src/pes/keeper_rush/README.md) and [saves](../src/pes/keeper_save/README.md) are readable |
 | `0x14210DD60` | the man in the middle of a kick | translated |
 | `0x1406295A0` | what MATCH_UP (facing the carrier) becomes | translated |
@@ -98,7 +99,7 @@ A frame without a think keeps the last command (`0x14092A010`). (C)
 | Receiving a pass | his action PASS_GET comes from his side (INF); how he takes the ball is [first touch](../src/pes/trap_target/README.md) and [its permission](../src/pes/trap_permission/README.md) |
 | His side has the ball | his side's order, else BASE_POSITION (`0x142111DB0`) |
 | The other side has it | his side's order; with none, MARK if he has a man to mark, else BASE_POSITION (`0x1421128D0`) |
-| Goalkeeper | his own brain (`0x142104C90`). What it says wins over the thinkers above, except where they say PASS_GET or PRESS (and two of the keeper's own) |
+| Goalkeeper | his own brain (`0x142104C90`). What it says wins over the thinkers above; only when it says no more than PASS_GET, PRESS, KP_PRESS or KP_BASE_POSITION do they have their way |
 | Dead ball | scripted actions for the taker and the others, see [restarts](../src/pes/restart/README.md) and [set pieces](../src/pes/set_pieces/README.md) |
 | A human's man | the button pressed, mapped to an action |
 
@@ -141,7 +142,9 @@ speed class, kick kind and receiver. The command goes to the man's movement, whi
 
 ## Open
 
-1. What the match's counter at `+0x11B0` counts: a man thinks only while it is 22. The restart's placing step compares the same byte with 20 (`0x14044A2D2`).
+1. What the match's counter at `+0x11B0` counts: a man thinks only while it is 22. It is not the number of men on the pitch: with all 22 on it read 20, then
+   21, then 22 while the match was stopped before a kick-off (a run of the check, 30-12-26). The restart's placing step compares the same byte with 20
+   (`0x14044A2D2`).
 2. Which team module writes which order, and the meaning of each order's extra data.
 3. The goalkeeper's brain `0x142104C90`.
 4. MATCH_UP (`0x1406295A0`).

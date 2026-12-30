@@ -7,6 +7,7 @@
 #include "angles.hpp"
 #include "carrier_memory.hpp"
 #include "pes_call.hpp"
+#include "pes_names.hpp"
 
 #define PES_FUNCTIONS(X) \
   X(140A48A10) X(140A48A30) X(140A8F890) X(14063DE20) X(140477130) X(140458740) X(14063C560) X(140698CC0) X(140698D10) X(142139650) X(141E532D0) X(141E532E0)
@@ -20,7 +21,7 @@ namespace pes::carrier {
 inline constexpr uint32_t kNobody = 255;
 inline constexpr uint64_t kMotionFacing = 0x554, kMotionVelocity = 0x574, kMotionAction = 0x5D0;  // the velocity in metres a tick
 inline constexpr uint64_t kFieldHalfLength = 0x00, kFieldGoalAreaHalfWidth = 0x14, kFieldBoxLine = 0x18, kFieldSpotLine = 0x20;  // 52.56, 9.16, 36.14 and 41.56 m
-enum Action : int32_t { kSpaceRunChance = 0x1E, kOneTwoRun = 0x25 };  // PES's names (docs/re/pes-re-live-farchase.md)
+using pes::defence::kSpaceRunChance, pes::defence::kOneTwoRun;
 
 // His answer: what to do, with whom and how.
 struct Answer {
@@ -30,16 +31,6 @@ struct Answer {
 static_assert(sizeof(Answer) == 28);
 inline constexpr int kPass = 2;
 enum How { kToFeet = 0, kHigh = 1, kThrough = 3 };
-
-// The opponents in some part of the pitch.
-struct Found {
-  uint32_t looked_at = kNobody, count = 0;
-  struct {
-    uint32_t player = kNobody;
-    float squared_distance = 0;  // INF
-  } man[kTeamSize];
-};
-static_assert(sizeof(Found) == 0x60);
 
 inline float Squared(float x, float z) { return z * z + x * x; }
 
