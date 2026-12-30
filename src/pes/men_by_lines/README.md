@@ -24,4 +24,11 @@ line. This module is that step, written by hand in place of the translated funct
 
 ## Proof
 
-`pes_match_check` runs both functions of PES and these on the same state at every call.
+- `pes_match_check`, both functions beside PES's at every call, 0 differ: two ordinary matches (711-701 seed 5, 701-702 seed 3) and two with
+  `--freehand 1` and nonsense formations (eleven forwards and no goalkeeper against ten defenders; eleven on one spot against eleven goalkeepers).
+  4268, 4268, 3772 and 3678 sorts; 277970, 275691, 366084 and 169527 comparisons. Lines of every size from none to eleven occurred.
+- What matches do not reach (made-up kinds below 0 and above 9, men off the pitch, places that are level or not a number, the unwritten bytes) was
+  reached by a harness, not kept in the tree: beside every real call, the same call on made-up men, both sides compared, everything put back.
+  As many calls again in each of the four matches, 0 differ.
+- Whole matches (711-701 seed 5, 35772 frames; 701-702 seed 3, 62397 frames) played by `pes_match` with these functions and by the binary before
+  give identical frame signatures (ball, players, officials).
