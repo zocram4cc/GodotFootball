@@ -6,12 +6,13 @@ extends "res://match/hud/pes_menu_page.gd"
 signal chosen(order: String)  # for PesMatch.order
 signal left  # without a choice
 signal plan_asked  # the game plan of the two teams chosen
-signal system_asked  # the system settings, which are not a match's
+signal system_asked(page: int)  # the system settings, which are not a match's; 0: their first page
 signal sides_left  # from Select Sides over a match that stands still
 
 const Choice := preload("res://match/hud/pes_match_choice.gd")
 const Models := preload("res://match/hud/pes_menu_models.gd")
 const Sides := preload("res://match/hud/pes_sides.gd")
+const SystemSettings := preload("res://match/hud/pes_system_settings.gd")
 const EMBLEM := "common/render/symbol/emblemLc/emb_%04d_ll.png"
 const CREST := "common/render/symbol/flag/e_%06d_r_ll.png"
 const FLAG := "common/render/symbol/flag/flag_%03d_ll.png"
@@ -26,7 +27,8 @@ const TEXT_STADIUM := 0x12C0214
 const TEXT_PLAN := 0x12C0216
 const TEXT_KICK_OFF := 0x12C0215
 const TEXT_SETTINGS := 0x12C0217
-const TEXT_SYSTEM := 0x3A2000D
+const TEXT_CAMERA := 0xC0091
+const TEXT_SYSTEM := 0x3A200E8
 const TEXT_KEEPER := 0x650001
 const TEXT_LINES: Array[int] = [0x65001F, 0x650011, 0x650003]  # FW, MF, DF
 const TEXT_OK := 0x6C0019
@@ -54,13 +56,17 @@ const BOX := "sides/box_%d"
 const PLACES := 3
 const OWN_NAME := "P%d"  # INF: PES writes its users' names there
 
-# The match menu's buttons, left to right; PES has the camera among them, which is not here.
-const BUTTONS: Array[int] = [TEXT_STRIPS, TEXT_STADIUM, TEXT_KICK_OFF, TEXT_PLAN, TEXT_SETTINGS, TEXT_SYSTEM]
-const BUTTON_PAGES: Array[int] = [Page.STRIPS, Page.STADIUM, -1, -1, Page.SETTINGS, -1]
+# The match menu's buttons, left to right, as in PES's table (0x1434AB280, 0x48 bytes each); text only, its film has no place for icons.
+const BUTTONS: Array[int] = [TEXT_STRIPS, TEXT_STADIUM, TEXT_KICK_OFF, TEXT_PLAN, TEXT_SETTINGS, TEXT_CAMERA, TEXT_SYSTEM]
+const BUTTON_PAGES: Array[int] = [Page.STRIPS, Page.STADIUM, -1, -1, Page.SETTINGS, -1, -1]
 const KICK_OFF := 2
 const PLAN := 3
-const SYSTEM := 5
-const FIRST_BUTTON := 2  # the film's clip c_button_2 is the first that shows
+const CAMERA := 5
+const SYSTEM := 6
+# The film has nine buttons (c_button_0 to 8), of which five stand whole on the screen: c_button_2 to 6 (0x140EA6220).
+const BUTTON_CLIPS := 9
+const FIRST_BUTTON := 2
+const BUTTONS_SEEN := 5
 
 const STRIP_ICONS: Array[String] = ["icon_home", "icon_away"]
 const STADIUM_ICONS: Array[String] = ["icon_stadium", "icon_time", "icon_weather", "icon_grassLength", "icon_pitchCondition"]
@@ -84,6 +90,8 @@ var _league: Array[int] = [0, 0]  # which of the choice's leagues
 var _at: Array[int] = [0, 0]      # which entry of the list is open
 var _side := 0                    # whose list the keys turn
 var _row := {Page.MATCH: KICK_OFF, Page.STRIPS: 0, Page.STADIUM: 0, Page.SETTINGS: 0}  # the row or button the keys are on
+var _first_seen := 0    # the button at the left of the five
+var _sliding := 0       # frames until the buttons stand still again
 var _in_teams := true
 var _over_a_match := false        # it can be left without a choice
 var sides_alone := false          # Select Sides out of the pause: that page only, over the pitch
@@ -168,6 +176,10 @@ func close() -> void:
 	_models.clear()
 
 func _tick() -> void:
+	if _sliding > 0:
+		_sliding -= 1
+		if _sliding == 0:
+			_menu.play("match", "scroll_stop")
 	for side in 2:
 		if _turning[side] > 0:
 			_turning[side] -= 1
@@ -364,6 +376,7 @@ func _confirm_team() -> void:
 				_go_on_to_side(1)
 			else:
 				_row[Page.MATCH] = KICK_OFF
+				_first_seen = 0
 				_turn_to(Page.MATCH, false)
 
 func _return_from_teams() -> void:
@@ -380,7 +393,8 @@ func _return_from_teams() -> void:
 
 func _add_match_page() -> void:
 	_menu.add_film("match", FOLDER % "general/matchMenu", "matchMenu")
-	for label: String in ["emblemCompe_on", "coach_off", "ready_off", "setNumChoices_%d" % BUTTONS.size(), "scroll_stop", "playerModel_show"]:
+	# PES has a label for up to five buttons; more of them slide (0x140EA5970).
+	for label: String in ["emblemCompe_on", "coach_off", "ready_off", "setNumChoices_more", "scroll_stop", "playerModel_show"]:
 		_menu.play("match", label)
 
 func _fill_match_page() -> void:
@@ -397,11 +411,25 @@ func _fill_match_page() -> void:
 			if i == _choice.captain(side):
 				words += " (C)"
 			_menu.set_text("match", "playerName_" + SIDES[side], words, CENTRE, 1.0, PES, "c_lineup_%d" % i, _colours[WHITE])
-	for i in BUTTONS.size():
-		var button := "c_button_%d" % (FIRST_BUTTON + i)
+	for clip in BUTTON_CLIPS:
+		var button := "c_button_%d" % clip
+		var i := _first_seen + clip - FIRST_BUTTON
+		var there := i >= 0 and i < BUTTONS.size()  # PES shows nothing before the first and behind the last (0x140EA5D50)
+		_menu.move_clip("match", button, Vector2.ZERO if there else OFF_STAGE)
+		if not there:
+			continue
 		var on: bool = i == _row[Page.MATCH]
 		_menu.play("match", "cursorOver" if on else "cursorOut", button)
 		_menu.set_text("match", "itemName", _lists.text(BUTTONS[i]), CENTRE, 1.0, PES, button, _colours[CHOSEN if on else DARK])
+
+# PES's five slide along the row by one as the keys leave them (0x140EA5BAA, 0x140EA5C8A); they do not go round.
+func _bring_into_sight(button: int) -> void:
+	var first := clampi(_first_seen, button - BUTTONS_SEEN + 1, button)
+	if first == _first_seen:
+		return
+	_menu.play("match", "scroll_left" if first > _first_seen else "scroll_right")
+	_sliding = TURN_FRAMES
+	_first_seen = first
 
 # Its background stays behind the page it makes room for.
 func step_aside() -> void:
@@ -432,13 +460,13 @@ func kit_colours() -> Array[Color]:
 
 func _confirm_button() -> void:
 	var at: int = _row[Page.MATCH]
-	if at in [PLAN, SYSTEM]:
+	if at in [PLAN, CAMERA, SYSTEM]:
 		sounded.emit(SOUND_CONFIRM)
 		step_aside()
 		if at == PLAN:
 			plan_asked.emit()
 		else:
-			system_asked.emit()
+			system_asked.emit(SystemSettings.CAMERA_PAGE if at == CAMERA else 0)
 		return
 	if at != KICK_OFF:
 		sounded.emit(SOUND_CONFIRM)
@@ -549,7 +577,7 @@ func _move(across: int, down: int) -> void:
 				_turn_list(down)
 		Page.MATCH:
 			if across:
-				_go_to_row(posmod(_row[_page] + across, BUTTONS.size()))
+				_go_to_row(clampi(_row[_page] + across, 0, BUTTONS.size() - 1))
 		_:
 			if across:
 				_change_choice(across)
@@ -563,6 +591,8 @@ func _go_to_row(row: int) -> void:
 	if row == _row[_page]:
 		return
 	_row[_page] = row
+	if _page == Page.MATCH:
+		_bring_into_sight(row)
 	sounded.emit(SOUND_MOVE)
 	_refill()
 
@@ -616,12 +646,13 @@ func _return() -> void:
 func _point(at: Vector2) -> void:
 	if _page not in [Page.SIDES, Page.TEAMS]:
 		var row := _row_under(at)
-		if row >= 0:
+		# a cut-off button is taken by a click only: under a resting pointer the row would slide on and on
+		if row >= 0 and (_page != Page.MATCH or row - _first_seen in range(BUTTONS_SEEN)):
 			_go_to_row(row)
 
 func _row_under(at: Vector2) -> int:
 	for i in _row_count():
-		if _page == Page.MATCH and _menu.box_of(FILMS[_page], "rect", "c_button_%d" % (FIRST_BUTTON + i)).has_point(at) \
+		if _page == Page.MATCH and _menu.box_of(FILMS[_page], "rect", "c_button_%d" % (FIRST_BUTTON + i - _first_seen)).has_point(at) \
 				or _page != Page.MATCH and _box_in_row(i, "rect").has_point(at):
 			return i
 	return -1

@@ -16,6 +16,7 @@
 #include "os/program.hpp"
 #include "pes_match_heap.hpp"
 #include "pes_match_process.hpp"
+#include "pes_match_qsort.hpp"
 #include "pes_match_streams.hpp"
 #include "pes_match_system.hpp"
 
@@ -98,50 +99,16 @@ void Stricmp(PesState& s) { s.gpr[RAX] = uint32_t(::strcasecmp(Text(s.gpr[RCX]),
 void Strnicmp(PesState& s) { s.gpr[RAX] = uint32_t(::strncasecmp(Text(s.gpr[RCX]), Text(s.gpr[RDX]), s.gpr[R8])); }
 void Wcslen(PesState& s) { s.gpr[RAX] = std::char_traits<char16_t>::length(reinterpret_cast<const char16_t*>(s.gpr[RCX])); }
 void No(PesState& s) { s.gpr[RAX] = 0; }
-// qsort(base, count, width, compare), compare a function of PES's. ucrtbase's own steps (a quicksort around the middle of three, short stretches by choosing
-// the greatest), because the order in which equal entries end up depends on them.
-struct Sorter {
-  PesState& s;
-  uint64_t width, compare;
-  int Compare(uint64_t a, uint64_t b) { return int(uint32_t(CallBack(s, compare, a, b))); }
-  void Swap(uint64_t a, uint64_t b) {
-    if (a != b) std::swap_ranges(reinterpret_cast<char*>(a), reinterpret_cast<char*>(a) + width, reinterpret_cast<char*>(b));
-  }
-  void Sort(uint64_t lo, uint64_t hi) {  // the first and the last entry
-    constexpr uint64_t kShort = 8;
-    const uint64_t count = (hi - lo) / width + 1;
-    if (count <= kShort) {
-      for (; hi > lo; hi -= width) {
-        uint64_t greatest = lo;
-        for (uint64_t p = lo + width; p <= hi; p += width)
-          if (Compare(p, greatest) > 0) greatest = p;
-        Swap(greatest, hi);
-      }
-      return;
-    }
-    uint64_t mid = lo + count / 2 * width;
-    if (Compare(lo, mid) > 0) Swap(lo, mid);
-    if (Compare(lo, hi) > 0) Swap(lo, hi);
-    if (Compare(mid, hi) > 0) Swap(mid, hi);
-    uint64_t low = lo, high = hi;
-    for (;;) {
-      if (mid > low) do low += width; while (low < mid && Compare(low, mid) <= 0);
-      if (mid <= low) do low += width; while (low <= hi && Compare(low, mid) <= 0);
-      do high -= width; while (high > mid && Compare(high, mid) > 0);
-      if (high < low) break;
-      Swap(low, high);
-      if (mid == high) mid = low;
-    }
-    high += width;
-    if (mid < high) do high -= width; while (high > mid && Compare(high, mid) == 0);
-    if (mid >= high) do high -= width; while (high > lo && Compare(high, mid) == 0);
-    if (lo < high) Sort(lo, high);
-    if (low < hi) Sort(low, hi);
-  }
-};
+// qsort(base, count, width, compare), compare a function of PES's.
 void Qsort(PesState& s) {
-  const uint64_t base = s.gpr[RCX], count = s.gpr[RDX], width = s.gpr[R8];
-  if (count > 1 && width) Sorter{s, width, s.gpr[R9]}.Sort(base, base + width * (count - 1));
+  const uint64_t base = s.gpr[RCX], count = s.gpr[RDX], width = s.gpr[R8], compare = s.gpr[R9];
+  if (!width) return;
+  const auto entry = [&](int64_t i) { return base + uint64_t(i) * width; };
+  ucrt::Qsort(
+      int64_t(count), [&](int64_t a, int64_t b) { return int(uint32_t(CallBack(s, compare, entry(a), entry(b)))); },
+      [&](int64_t a, int64_t b) {
+        std::swap_ranges(reinterpret_cast<char*>(entry(a)), reinterpret_cast<char*>(entry(a)) + width, reinterpret_cast<char*>(entry(b)));
+      });
 }
 void Ldexp(PesState& s) { s.set_x_f64(0, std::ldexp(s.x_f64(0), int(uint32_t(s.gpr[RDX])))); }
 // Of these the last bit can differ from ucrtbase's; none has been asked for in a match so far.
