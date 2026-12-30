@@ -200,7 +200,10 @@ const pes::MatchFrame* SendFrame(int number, float frame_ms) {
     return &frame;
   }
   // PES has put the match's men away before the pause's replay has a picture, and no wipe covers it here as after a goal: the last picture stays.
-  if (!replay && InPauseReplay()) return Write(frame);
+  if (!replay && InPauseReplay()) {
+    Write(frame);
+    return &frame;
+  }
   if (replay) ReadReplay(replay, frame);
   else ReadPlay(frame);
   ReadBuilds(frame);
