@@ -2,12 +2,16 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <system_error>
 #include <tuple>
 
+#include "os/file.hpp"
+#include "pes/exe.hpp"
 #include "pes/saves/format.hpp"
 
 namespace pes::saves {
@@ -257,15 +261,15 @@ std::optional<std::string> MatchComparison::At(const MatchEnd& here) {
 }
 
 uint64_t ImageId(const std::filesystem::path& image) {
-  // The sections that two dumps of the same game hold alike, and the few places PES changes in them while it runs, zeroed
+  // The sections that stay as they are while PES runs, and the few places it changes in them, zeroed
   // (tools/pes21_import/image_hashes.json; .tls$ is such a place as a whole).
   static constexpr std::string_view kStable[] = {".bss",  ".data1",  ".edata", ".idata", ".pdata", ".rdata", ".reloc", ".rsrc",
                                                  ".sbss", ".sxdata", ".text1", ".tls",   ".trace", ".xcode", ".xtext", ".xtls"};
-  static constexpr std::pair<uint32_t, uint32_t> kChanged[] = {{0x252f000, 6240}, {0x2647c64, 8}, {0x447e79, 3}};  // RVA, bytes
-  std::ifstream file(image, std::ios::binary);
-  const auto read = [&](uint64_t at, void* to, size_t size) {
-    return file.seekg(std::streamoff(at)).read(static_cast<char*>(to), std::streamsize(size)).good();
-  };
+  static constexpr std::pair<uint32_t, uint32_t> kChanged[] = {{0x252f000, 6240}, {0x2647c64, 8}, {0x447e79, 3}, {0x1b957010, 1}, {0x1b95f000, 1}};  // RVA, bytes
+  std::string error;
+  const std::unique_ptr<std::FILE, int (*)(std::FILE*)> file(OpenInMemory(os::Utf8Of(image), &error), std::fclose);
+  if (!file) return 0;
+  const auto read = [&](uint64_t at, void* to, size_t size) { return os::SeekFile(file.get(), at) && std::fread(to, 1, size, file.get()) == size; };
   char magic[2];
   uint32_t pe = 0;
   uint16_t sections = 0, optional = 0;
@@ -280,7 +284,7 @@ uint64_t ImageId(const std::filesystem::path& image) {
     const std::string_view named(name, strnlen(name, sizeof name));
     if (std::find(std::begin(kStable), std::end(kStable), named) == std::end(kStable)) continue;
     bytes.resize(size);
-    if (!read(va, bytes.data(), size)) return 0;  // a dump holds the program as it lies in memory
+    if (!read(va, bytes.data(), size)) return 0;
     for (const auto& [from, length] : kChanged)
       if (const uint64_t start = std::max(from, va), end = std::min<uint64_t>(from + length, uint64_t(va) + size); start < end)
         std::memset(bytes.data() + (start - va), 0, end - start);

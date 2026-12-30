@@ -6,12 +6,12 @@ No memory picture (`dump_image.py`). (C) marks what was measured, (INF) what is 
 ## 1. Where it stands
 
 - **A match plays from `PES2021.exe` alone (C)**: library, start state and match, with the picture hidden from the start and the match.
-- **It is the picture's match (C)**: six runs, 347,065 frames, no difference. Section 4b.
+- **It is the picture's match (C)**: eight cases, 420,408 frames, no difference, nothing left out. Section 4b.
 - What it took: two small functions of our own (`src/pes/packed_makers/pes_adapter.cpp`). No bytes of the picture are in them or anywhere in the
   repository, and nothing unpacks or runs the protection.
 - It no longer stops anywhere we have tried.
-- **Not proven:** 33 of the 50 differing functions, and 124 of the 183 other functions that read a differing word, ran in none of our tests. If a
-  match ever reaches one, it may go wrong. `dump_image.py` and the install steps for the picture are still there.
+- Functions the exe does not hold and no match has reached end the match with a message (`src/pes/packed_makers/not_in_the_exe.cpp`). Section 3a.
+- Still there: `dump_image.py`, its messages and the install steps for the picture.
 
 ## 2. How to reproduce
 
@@ -92,6 +92,20 @@ may be mixed, which tells the two apart.
 | `0x15B17879C` | .impdata | address: `0x143F0826D` | instructions | start no / match no | not read | **open: never ran in any test** |
 | `0x15B42757C` | .impdata | address: `0x143F24070`, `0x143F546F0`, `0x14402FDA0` +13 | instructions | start no / match no | not read | **open: never ran in any test** |
 
+### 3a. Which of them matter
+
+Each differing value was followed through the exe's own translation on every path, until it is overwritten or used.
+
+- **38 constants:** 32 are overwritten before any use or not used at all; `0x143F3D5F0` overwrites its answer in the end. `0x14417D0C0`, `0x1442D8390`,
+  `0x144AED900` and `0x15B00C820` only put the value into another word of `.impdata`. `0x1444C7C10` tests it and does not use the result (INF; it runs
+  in PES's start, whose memory is equal). `0x1441350D2` uses it and is part of a maker we replaced.
+- **12 changed "functions":** seven are memory cells that other code reads and writes, and are off the address list (`0x143FE1E94`, `0x14415B6EE`,
+  `0x14445F7EC`, `0x14EA7B09D`, `0x15AEAF114`, `0x15B42757C`, `0x15B17879C`). `0x144132308` and `0x143F0826D` are pieces of the replaced makers.
+  `0x14252E758`, `0x15AB9A0F0` and `0x15B123375` are really other code; nothing has reached them, and they stop with a message.
+- **The other readers of a differing word:** in most the value is overwritten or goes into another such word. 16 load the value at `0x14ED0C930` and
+  `0x15B173910` uses two others; none has ever run, and they stop with a message. `0x143F20000` and `0x1448C21A0` use one in arithmetic, run in
+  matches, and change nothing there (C).
+
 Run counts (C): each of these functions carried a counter in a library built from the picture; "≥n" is the last power of two reached. Runs: PES's own
 start, a 10-minute match, a cup final with goals, two drawn matches with and without a shoot-out, and two matches in one run. 17 of the 50 run: 12 in
 matches, 5 only in PES's start. Of another 183 functions that read a differing word of `.impdata`, 58 run.
@@ -121,9 +135,12 @@ Each case was played twice at the same time, from the picture and from the exe a
 | 703 v 705, seed 11 | 43,506 | 0 |
 | 701 v 702, seed 12 | 47,232 | 0 |
 | two matches in one run, seed 7 (cut off at 90,000) | 90,000 | 0 |
+| 821 v 881, seed 21, rain, stadium 5 (`pes_match`) | 34,542 | 0 |
+| 761 v 823, seed 22, snow by day in winter, stadium 12 (`pes_match`) | 38,801 | 0 |
+| 701 v 702, seed 3, 10 minutes, once more (`pes_match`) | 65,546 | 0 |
 
 **The officials.** PES picks them in its own start, before any match, and that start takes its seed from the PC's clock. So two start states have
-different officials, whatever they are made from. For the last five cases both states were made with a fixed seed, and the officials are equal too.
+different officials, whatever they are made from. For all cases but the first both states were made with a fixed seed, and the officials are equal too.
 
 **The memory.** The two seeded start states hold the same heap and the same variables. After frame 62,000 of the shoot-out match the heap, the stack
 and the lists of sounds are the same. Of PES's variables three words differ: two addresses of Windows functions and one of a function in our own
@@ -150,6 +167,4 @@ functions; some of these words may only be scratch space of the protection's cod
 
 ## 6. Next step
 
-1. The 33 differing functions that never ran: end the program with a clear message instead of running wrong code.
-2. More matches, so that more of the 124 readers are reached.
-3. Then take the picture out: `dump_image.py`, its messages and the install steps.
+The test suite and a match through the game itself, both from the exe alone; then `dump_image.py`, its messages and the install steps go.
