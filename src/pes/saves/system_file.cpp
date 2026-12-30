@@ -51,6 +51,7 @@ constexpr SystemSetting kSettings[] = {
     Switch("match", "extra time", "extra-time", kDefault),
     Switch("match", "penalties", "shoot-out", kDefault),
     Switch("match", "injuries", "injuries", kDefault),
+    Switch("match", "all playing styles", "all-styles", kDefault, "on: every playing style works in every position, such as a goal poacher at centre-back"),
     Number("match", "substitutions", "substitutions", 0, 23, kDefault, "for each team"),
     Number("match", "extra substitutions", "extra-substitutions", 0, 23, kDefault, "more allowed in extra time"),
     Number("match", "home condition", "home-condition", 0, 4, kDefault, "PES's menu choices, counted from 0; random: each player his own", "random", 5),
@@ -104,6 +105,15 @@ constexpr SystemSetting kSettings[] = {
     KeyOf("debug", "key-debug", "F3"),
     KeyOf("skip walk in", "key-skip", "Space"),
     KeyOf("pause", "key-pause", "Escape"),
+    KeyOf("replay a", "key-replay-a", "X", "in a goal's replay, a controller's buttons as in PES; A is Replay Control, the next camera"),
+    KeyOf("replay x", "key-replay-x", "A"),
+    KeyOf("replay b", "key-replay-b", "D"),
+    KeyOf("replay y", "key-replay-y", "W"),
+    KeyOf("replay lt", "key-replay-lt", "Z"),
+    KeyOf("replay rt", "key-replay-rt", "C"),
+    KeyOf("replay lb", "key-replay-lb", "Q"),
+    KeyOf("replay rb", "key-replay-rb", "E"),
+    KeyOf("replay back", "key-replay-back", "B"),
     KeyOf("team 1 up", "key-1-up", "W", "attack level; up in a list"),
     KeyOf("team 1 down", "key-1-down", "S"),
     KeyOf("team 1 back", "key-1-back", "A", "preset tactics"),
@@ -344,11 +354,12 @@ SystemFile SystemFile::Read(std::string_view text, std::vector<std::string>* tol
   return file;
 }
 
-SystemFile SystemFile::New() {
+SystemFile SystemFile::New(std::string_view note) {
   std::string text =
       "# GodotFootball's settings. Change them here or in the game's menus, which keep your lines and comments.\n"
-      "# An option on the command line takes priority over this file.\n\n" +
-      FileHeader(kKind);
+      "# An option on the command line takes priority over this file.\n";
+  if (!note.empty()) text += "# " + std::string(note) + "\n";
+  text += "\n" + FileHeader(kKind);
   for (const auto& [section, help] : kSections) {
     text += "\n# " + std::string(help) + "\n" + std::string(section) + "\n";
     for (const SystemSetting& s : kSettings)

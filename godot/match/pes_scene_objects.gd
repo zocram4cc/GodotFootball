@@ -24,9 +24,11 @@ var _built := {}  # what it built so far; the thread's until it is done
 func setup(library: PesLibrary) -> void:
 	_library = library
 	# A shader's first load in a thread waits for the main thread's queue, and the main thread may be waiting for that thread (_take_built): both for ever.
+	var builder := PesModelBuilder.new()
 	for file in ResourceLoader.list_directory(SHADERS):
 		if file.ends_with(".gdshader"):
 			_shaders.append(load(SHADERS.path_join(file)))
+			builder.know_shader(_shaders.back())  # for copies of materials, which would else wait a picture each in a thread
 
 ## PES opens a scene's cut files seconds before it plays them: their models are built meanwhile.
 func expect(cuts: PackedStringArray) -> void:
@@ -75,11 +77,14 @@ func _place(kind: Array, at: Transform3D, used: Dictionary) -> Node3D:
 	model.visible = true
 	return model
 
-func _take_built() -> void:
-	# The thread may itself be waiting for the renderer to make a texture, which this thread does: serve it until the models stand.
-	while not WorkerThreadPool.is_task_completed(_task):
+# A thread may itself be waiting for the renderer to make a texture, which this thread does: serve it until the task is done.
+static func wait_for(task: int) -> void:
+	while not WorkerThreadPool.is_task_completed(task):
 		RenderingServer.force_sync()
-	WorkerThreadPool.wait_for_task_completion(_task)
+	WorkerThreadPool.wait_for_task_completion(task)
+
+func _take_built() -> void:
+	wait_for(_task)
 	_task = NO_TASK
 	for kind: Array in _built:
 		_stand(kind, _built[kind])

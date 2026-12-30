@@ -25,7 +25,7 @@ class PesHud : public RefCounted {
   bool has_image(const String& image) const;  // among the textures added
   Error preload(const String& container);       // read and cut before a screen of it shows: add_screen then takes no time
   Error add_font(int number, const String& path);
-  // movie of container, placed where the layout file has `place`.
+  // movie of container, placed where the layout file has `place`; with no layout file, as it was drawn.
   Error add_screen(const String& container, const String& movie, const String& layout, const String& place);
 
   void remove_screen(const String& movie);

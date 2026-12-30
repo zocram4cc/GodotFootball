@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -146,6 +147,12 @@ bool ExportTeams(const Save& save, const std::filesystem::path& folder, bool for
 // id is set only when he has a look), holding what `player` says, his `rest` when it is a PES 20 or 21 one, and zeros elsewhere.
 // Tactics: bytes 0x004 to 0x21C of a PES21 save's tactics record, the line-up being the squad in order.
 std::array<uint8_t, 0x138> Pes21PlayerEntry(const Player& player);
+// The way back from a PES 21 player entry.
+Player Pes21Player(const std::array<uint8_t, 0x138>& entry);
+// A PES 21 team from what its records hold: the squad and shirts by slot (id 0: an empty one), and the tactics as Pes21TacticsBytes lays
+// them out, naming men by their slot. `player`: the entry of a player of the squad.
+Team Pes21Team(uint32_t number, std::string name, std::string short_name, const std::array<uint32_t, 40>& ids, const std::array<uint16_t, 40>& shirts,
+               const std::array<uint8_t, 0x218>& tactics, const std::function<std::array<uint8_t, 0x138>(uint32_t)>& player);
 std::array<uint8_t, 0x218> Pes21TacticsBytes(const Tactics& tactics);
 
 }  // namespace pes::saves

@@ -111,8 +111,8 @@ void PesStaff::add_banners(const Ref<PesLibrary>& library, int stadium_id, const
   const auto& vfs = library->vfs();
   std::string err;
   const pes::BannerPictures load = [&](const std::string& name) {
-    const Ref<Texture2D> t = LoadPesTexture(vfs, "Asset/model/bg/common/cheer/sourceimages/#windx11/" + name + ".ftex", &err);
-    return t.is_valid() ? Pixels(t->get_image()) : pes::Picture();
+    const Ref<Image> image = LoadPesImage(vfs, "Asset/model/bg/common/cheer/sourceimages/#windx11/" + name + ".ftex", &err);
+    return image.is_valid() ? Pixels(image) : pes::Picture();
   };
   std::array<pes::BannerTeam, 2> sides;
   for (int s = 0; s < 2; ++s) {
@@ -263,7 +263,7 @@ void PesStaff::Add(const Ref<PesLibrary>& library, const std::string& path, uint
     man.flag = flag == pes::kShownFlags ? FlagOf(m) : flag;
     man.node = memnew(Node3D);
     man.node->set_transform(man.placed);
-    man.node->add_child(model->duplicate());
+    man.node->add_child(CopyModel(model));
     if (pose >= 0) {
       const NodePath skeleton = NodePath("../../../Pose" + String::num_int64(pose));
       const TypedArray<Node> meshes = man.node->find_children("*", "MeshInstance3D", true, false);

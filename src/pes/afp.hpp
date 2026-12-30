@@ -127,8 +127,9 @@ struct Glyph {
   std::vector<uint8_t> coverage;                              // 0 to 255, width * height; empty when it has colours
   std::vector<uint8_t> rgba;
 };
-// A text may carry colours: the byte 0x11, 'c' and eight hexadecimal digits, RRGGBBAA, colour what follows. INF: read off the names of the install's
-// players ("fc94afFF" before "Pink Fluffy Leader"); PES's own reader of the tag is not decoded.
+// A text may carry colours and buttons of the pad. The byte 0x11, 'c' and eight hexadecimal digits, RRGGBBAA, colour what follows. INF: read off the
+// names of the install's players ("fc94afFF" before "Pink Fluffy Leader"). The byte 0x11, 'j' and a letter are a button, which Runs writes as its
+// glyph in ext_fnt.bin (afp_font.cpp). PES's own reader of the tags is not decoded.
 struct Run {
   std::string text;
   std::optional<Colour> colour;  // none: the text's own

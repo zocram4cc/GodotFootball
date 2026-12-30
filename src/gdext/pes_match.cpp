@@ -92,8 +92,10 @@ void PesMatch::_bind_methods() {
   ClassDB::bind_method(D_METHOD("scene_objects", "alpha"), &PesMatch::scene_objects);
   ClassDB::bind_method(D_METHOD("stadium_shown"), &PesMatch::stadium_shown);
   ClassDB::bind_method(D_METHOD("play_camera"), &PesMatch::play_camera);
+  ClassDB::bind_method(D_METHOD("replays"), &PesMatch::replays);
   ClassDB::bind_method(D_METHOD("scene_exposure"), &PesMatch::scene_exposure);
   ClassDB::bind_method(D_METHOD("stands"), &PesMatch::stands);
+  ClassDB::bind_method(D_METHOD("screens"), &PesMatch::screens);
   ClassDB::bind_method(D_METHOD("stand_shown", "stand"), &PesMatch::stand_shown);
   ClassDB::bind_method(D_METHOD("hidden_stands_cast"), &PesMatch::hidden_stands_cast);
   ClassDB::bind_method(D_METHOD("scene_hidden"), &PesMatch::scene_hidden);
@@ -116,6 +118,8 @@ Error PesMatch::start(const Ref<PesLibrary>& library, const String& program, con
   }
   now_ = before_ = {};
   got_ = 0;
+  soundCues_.clear();  // of the program before this one, not yet heard
+  cuts_.clear();
   return OK;
 }
 
@@ -674,6 +678,15 @@ void PesMatch::place_camera(Camera3D* camera, double alpha) const {
   const real_t t = real_t(alpha);
   camera->look_at_from_position(V(from.eye).lerp(V(to.eye), t), V(from.target).lerp(V(to.target), t), V(from.up).lerp(V(to.up), t));
   camera->set_perspective(Math::rad_to_deg(Math::lerp(from.fov_rad, to.fov_rad, float(t))), to.near_m, to.far_m);
+}
+
+Dictionary PesMatch::screens() const {
+  PackedInt32Array modes;
+  for (const pes::MatchScreens::Mode mode : now_.screens.mode) modes.push_back(int(mode));
+  Dictionary d;
+  d["modes"] = modes;
+  d["goals"] = Vector2i(now_.screens.goals[0], now_.screens.goals[1]);
+  return d;
 }
 
 PackedInt32Array PesMatch::stands() const {

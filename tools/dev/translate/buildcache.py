@@ -35,8 +35,8 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # run.py reaches the translator only through xlate.capstone_decode and xlate.CCMAP (both recorded by value and recomputed
-# on reuse), so xlate.py, and the flow.py and pdata.py modules it imports, are not file dependencies.
-VALUE_COVERED = frozenset(os.path.join(HERE, n) for n in ("xlate.py", "flow.py", "pdata.py"))
+# on reuse), so xlate.py, and the flow.py, pdata.py and regsets.py modules it imports, are not file dependencies.
+VALUE_COVERED = frozenset(os.path.join(HERE, n) for n in ("xlate.py", "flow.py", "pdata.py", "regsets.py"))
 # run.py reads stubs.json only for its models (stub_models), so the file is not a dependency of its own.
 STUBS_JSON = os.path.join(HERE, "stubs.json")
 # Read, but no part of an answer: stubs.py loads the models (compared by value), pdata.py takes function_starts.txt into the

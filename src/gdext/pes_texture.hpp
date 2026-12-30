@@ -37,4 +37,11 @@ void SetMaterialPreset(const pes::PesVfs& vfs, ShaderMaterial* material, int ind
 // The same from the fmdl's own parameters, and for the _4MT and _3MT techniques the rows their MatParamMap picks between.
 void SetMaterialPresets(const pes::PesVfs& vfs, ShaderMaterial* material, const pes::FmdlMaterial& fm);
 
+
+// Reads once which parameters a shader has. The renderer answers that to a thread only once a picture, so this is done on the main
+// thread for every shader before a thread copies materials.
+void KnowShader(const Ref<Shader>& shader);
+// Material.duplicate(), without asking the renderer for a shader KnowShader has read.
+Ref<ShaderMaterial> CopyMaterial(const Ref<ShaderMaterial>& of);
+
 }  // namespace godot

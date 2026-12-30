@@ -32,7 +32,6 @@ constexpr uint64_t kViews = 0x1437F4A08, kViewCount = 0x1437F4A10;            //
 constexpr uint64_t kNodeBefore = 0x08, kNodeView = 0x10, kViewCamera = 0x10;  // view: its cobra::rc::camera::CameraImpl
 constexpr uint64_t kCameraEye = 0x10, kCameraTarget = 0x1C, kCameraUp = 0x28, kCameraNear = 0x34, kCameraFar = 0x38, kCameraFov = 0x40;
 constexpr uint64_t kCameraMoved = 0x58;  // a byte, by 0x141EAF630: 0 when the eye went 4 m or more in this frame, or its owner says it cut
-constexpr int32_t kFadeKeeps = 2, kFadeGoes = 3;
 constexpr uint64_t kReplayView = 0x20, kReplayBall = 0x170, kReplayMen = 0x178;        // match::ReplayBall, 25 match::ReplayHuman in the men's order
 constexpr uint64_t kReplayBallPosition = 0x20, kReplayBallRotation = 0x2C;  // 0x14217C9B0 turns it between two recorded ones
 constexpr uint64_t kReplayBallDrawn = 0x18;                                 // its draw::Ball (0x14217C870)
@@ -134,6 +133,7 @@ void ReadNews(int number, float frame_ms, pes::MatchFrame& frame) {
   frame.objects.hidden = frame.objects.count = frame.objects.balls = 0;
   frame.moved.count = frame.moved.joints = 0;
   frame.stadium = At<uint32_t>(At<uint64_t>(kPreReadStadium) + kStadiumId);
+  frame.screens = Screens();
   ReadSurroundings(frame);
   frame.over = WaitsAfterTheMatch();
   frame.at_break = WaitsAtBreak() && !frame.over;
@@ -187,16 +187,22 @@ uint64_t Ball() {
   return copy ? At<uint64_t>(copy + kBallData) : 0;
 }
 
-void SendFrame(int number, float frame_ms) {
+const pes::MatchFrame* SendFrame(int number, float frame_ms) {
   static pes::MatchFrame frame{.magic = pes::kMatchFrameMagic};
-  if (!MatchStands()) return;
+  if (!MatchStands()) return nullptr;
   ReadNews(number, frame_ms, frame);
   const uint64_t replay = ReplayOnScreen();
   // The replay's view is up one frame before its camera and people hold a picture; PES's wipe covers that frame. The last one stays.
   if (replay && !At<uint64_t>(At<uint64_t>(replay + kReplayMen) + kReplayManBones)) {
     frame.camera.moved = 1;
     frame.camera.kept = KeptPicture();
-    return Write(frame);
+    Write(frame);
+    return &frame;
+  }
+  // PES has put the match's men away before the pause's replay has a picture, and no wipe covers it here as after a goal: the last picture stays.
+  if (!replay && InPauseReplay()) {
+    Write(frame);
+    return &frame;
   }
   if (replay) ReadReplay(replay, frame);
   else ReadPlay(frame);
@@ -204,4 +210,5 @@ void SendFrame(int number, float frame_ms) {
   ReadPeople(frame, frame.people);
   ReadCamera(frame.camera);
   Write(frame);
+  return &frame;
 }

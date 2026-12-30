@@ -93,10 +93,12 @@ class PesMatch : public RefCounted {
   bool stadium_shown() const { return !(now_.objects.hidden & 1u << pes::kShownStadium); }
   // Which parts of the stadium PES draws now, to compare with the last picture's; and whether one is among them: `stand` is its fox2 kind and direction.
   PackedInt32Array stands() const;
+  Dictionary screens() const;  // what PES has told the stadium's screens: "modes" (pes::MatchScreens), "goals" home and away
   bool stand_shown(Vector2i stand) const;
   bool hidden_stands_cast() const { return !now_.camera.stands.no_shadow; }
   bool scene_exposure() const { return now_.camera.scene_exposure; }
   bool play_camera() const { return now_.debug.owner_state == pes::kOwnerPlays && !now_.debug.scene; }  // the match's own camera, no scene's or replay's
+  bool replays() const { return now_.debug.owner_state == pes::kOwnerReplays; }  // a goal's replay, or the highlights
   int64_t scene_hidden() const { return now_.objects.hidden; }  // a bit per pes::MatchShown flag
   Array moved_objects(double alpha) const;  // of {model, skeleton, transform}: those a skeleton moves
   void pose_scene_object(int index, Skeleton3D* skeleton, double alpha) const;  // the bones of moved_objects()[index]

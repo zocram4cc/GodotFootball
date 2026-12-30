@@ -14,6 +14,7 @@
 #include "pes/edit_face.hpp"
 #include "pes/vfs.hpp"
 #include "pes/editsave.hpp"
+#include "pes/saves/team.hpp"
 #include "pes/exe.hpp"
 
 namespace {
@@ -379,6 +380,81 @@ TEST(EditRow, SpeedJumpHeightFootInjuryAndFormComeFromTheirDecodedBits) {
   EXPECT_EQ(row.byte[pes::kRowStrongerFoot], 1);
   EXPECT_EQ(row.byte[pes::kRowForm], 6);
   EXPECT_EQ(row.byte[pes::kRowInjuryResistance], 1);
+}
+
+// The match file takes an install's player from his roster row (apps/pes_match_team_file.cpp): what the row holds must come back as it was.
+TEST(EditRow, TheRecordOfARowReadsAsThePlayerItWasMadeFrom) {
+  pes::saves::Player player;
+  player.position = 12;
+  for (size_t i = 0; i < player.ratings.size(); ++i) player.ratings[i] = uint8_t(i % 3);
+  player.age = 33, player.height_cm = 201, player.weight_kg = 96, player.left_footed = true;
+  player.weak_foot_usage = 4, player.weak_foot_accuracy = 3, player.form = 8, player.injury_resistance = 3;
+  for (size_t i = 0; i < pes::saves::kAbilityCount; ++i) player.abilities[i] = uint8_t(40 + i * 2);
+  player.celebrations = {7, 162};
+  for (int skills = 0; skills < 2; ++skills) {
+    player.skills = skills ? 0x0AAAAAAAAAAull : 0x15555555555ull;
+    for (const uint16_t style : {0, 1, 4, 7, 13, 21}) {
+      player.style = style;
+      for (const uint8_t com : {0, 0x55, 0x2A}) {
+        player.com_styles = com;
+        const pes::EditRow row = pes::DecodeEditRow(pes::saves::Pes21PlayerEntry(player));
+        const pes::EditPlayerRecord record = pes::RecordOfRow(row.image);
+        pes::saves::Player read = pes::saves::Pes21Player(record);
+        EXPECT_EQ(read.position, player.position);
+        EXPECT_EQ(read.ratings, player.ratings);
+        EXPECT_EQ(read.age, player.age);
+        EXPECT_EQ(read.height_cm, player.height_cm);
+        EXPECT_EQ(read.weight_kg, player.weight_kg);
+        EXPECT_EQ(read.left_footed, player.left_footed);
+        EXPECT_EQ(read.weak_foot_usage, player.weak_foot_usage);
+        EXPECT_EQ(read.weak_foot_accuracy, player.weak_foot_accuracy);
+        EXPECT_EQ(read.form, player.form);
+        EXPECT_EQ(read.injury_resistance, player.injury_resistance);
+        EXPECT_EQ(read.abilities, player.abilities);
+        EXPECT_EQ(read.skills, player.skills);
+        EXPECT_EQ(read.style, player.style) << style;
+        EXPECT_EQ(read.com_styles, player.com_styles);
+        EXPECT_EQ(read.celebrations, player.celebrations);
+        // And the match reads from what was read back the row it read before.
+        EXPECT_EQ(pes::DecodeEditRow(pes::saves::Pes21PlayerEntry(read)).image, row.image);
+      }
+    }
+  }
+}
+
+// The match file takes an install's team from PES's records, which keep a man in any of 40 slots and name men by their slot.
+TEST(Pes21Team, TheSquadStandsInLineUpOrderAndMenAreNamedByTheirPlace) {
+  constexpr uint8_t kSlotOf[] = {5, 0, 9, 1, 2, 3, 4, 6, 7, 8, 10, 30, 11};  // where the line-up's n-th man sits
+  std::array<uint32_t, 40> ids{};
+  std::array<uint16_t, 40> shirts{};
+  for (size_t n = 0; n < std::size(kSlotOf); ++n) ids[kSlotOf[n]] = 7000100 + uint32_t(n), shirts[kSlotOf[n]] = uint16_t(n + 1);
+  pes::saves::Tactics by_slot;
+  by_slot.captain = kSlotOf[10], by_slot.penalty = kSlotOf[1], by_slot.corner_left = kSlotOf[11];
+  by_slot.presets[0].formations[0][0] = {0, 52, 3};
+  by_slot.presets[1].defensive_line = 9;
+  by_slot.presets[0].attack[0] = {15, kSlotOf[2]};  // counter target: a man of the squad
+  auto bytes = pes::saves::Pes21TacticsBytes(by_slot);
+  std::copy_n(kSlotOf, std::size(kSlotOf), bytes.begin() + 0x1E0);  // the line-up, by slot
+  const pes::saves::Team team = pes::saves::Pes21Team(701, "Some Team", "SOM", ids, shirts, bytes, [](uint32_t id) {
+    pes::saves::Player player;
+    player.id = id, player.height_cm = uint8_t(150 + id % 100);
+    return pes::saves::Pes21PlayerEntry(player);
+  });
+  EXPECT_EQ(team.number, 701u);
+  EXPECT_EQ(team.name, "Some Team");
+  EXPECT_EQ(team.short_name, "SOM");
+  ASSERT_EQ(team.players.size(), std::size(kSlotOf));
+  for (size_t n = 0; n < team.players.size(); ++n) {
+    EXPECT_EQ(team.players[n].id, 7000100 + n);
+    EXPECT_EQ(team.players[n].shirt, n + 1);
+    EXPECT_EQ(team.players[n].height_cm, 150 + n);
+  }
+  EXPECT_EQ(team.tactics.captain, 10);
+  EXPECT_EQ(team.tactics.penalty, 1);
+  EXPECT_EQ(team.tactics.corner_left, 11);
+  EXPECT_EQ(team.tactics.presets[0].formations[0][0], (pes::saves::Spot{0, 52, 3}));
+  EXPECT_EQ(team.tactics.presets[1].defensive_line, 9);
+  EXPECT_EQ(team.tactics.presets[0].attack[0], (pes::saves::Instruction{15, 2}));
 }
 
 TEST(EditRow, AFieldOutsideItsDescriptorRangeIsNotApplied) {

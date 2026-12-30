@@ -40,4 +40,4 @@ func _measure() -> void:
 		print("frame-stats: frame %.2f ms, GPU %.2f ms, primitives %d, tiles %d, size %s" % [
 			(Time.get_ticks_usec() - _start_us) / 1000.0 / STATS_FRAMES, _gpu_ms / STATS_FRAMES,
 			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
-			multimesh.visible_instance_count if multimesh != null and visible else 0, get_viewport().get_visible_rect().size])
+			tiles() if visible else 0, get_viewport().get_visible_rect().size])

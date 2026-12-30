@@ -2,9 +2,11 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "pes/match_frame.hpp"
+#include "pes/saves/match_file.hpp"
 #include "pes_match_teams.hpp"
 
 // The coach's input for both teams while PES's match runs (docs/ports/pes-port-CoachMode.md). A command is a line of text,
@@ -32,14 +34,19 @@
 //   breaks wait                          from now on a break between two periods lasts until "continue"; before that the program ends it by itself
 //   camera KIND ZOOM HEIGHT ANGLE        PES's kind of camera, 0 to 13, and its three steps, 0 to 10; for this match and those after it
 //   continue                             the next period
+//   pad BUTTONS LT RT LX LY RX RY        what a controller holds from now on, in XInput's numbers; PES sees it in a goal's replay only
 //   leave                                it is over: PES takes it down and stands without one
 //   match HOME AWAY [NAME VALUE]...      the same, then the match of these two teams is loaded; from no match too. NAME: a setting of
 //                                        pes_match_teams.hpp, "stadium 29 ball 4"; one that is not named stays as it was
 // TEAM 1 is the home side, 2 the away side; what is ordered for them behind `match` is in its game plan from the start. Lines come in on the standard input, when that is a pipe or a socket, and count for the frame about
 // to run. PES_COACH_LOG=FILE: each one is written there behind its frame's number. PES_COACH_PLAY=FILE gives such a file's commands again.
 
-// Takes the commands for this logic frame; before it runs.
-void ReadCoach(int frame);
+// Takes the commands for this logic frame; before it runs. Returns those it took.
+std::vector<std::string> ReadCoach(int frame);
+// --repeat: up to frame `last` a match file's commands are taken at their frames and none that come in; after it, as ever.
+void RepeatOrders(std::vector<pes::saves::MatchOrder> orders, int last);
+// The repeat is another match than the file's: what comes in is taken again, along with the file's.
+void ReleaseRepeat();
 // What PES's menus would send the match's owner for him, at the mode controller's next tick.
 std::vector<uint32_t> CoachMessages();
 // The last `match` or `leave` since the call before.
@@ -49,6 +56,8 @@ std::optional<NextMatch> AskedMatch();
 bool AskedSkip();
 // "continue": since the last call? And whether a break waits for it.
 bool AskedContinue();
+// "replay", the pause's button: since the last call?
+bool AskedReplay();
 // The orders "highlights" (PES shows them from a break's menu), "highlights next" and "highlights end" (its two buttons while they play).
 enum class Highlights : uint8_t { kNone, kShow, kNext, kEnd };
 Highlights AskedHighlights();

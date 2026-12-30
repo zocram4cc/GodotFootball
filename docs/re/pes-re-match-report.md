@@ -74,9 +74,15 @@ The panel's pages, in PES's order: pause: statistics, ball winning, attacking; f
 `src/pes/match_report.*` reads the record, `MatchFrame::report` carries it, `PesMatch.report()` hands it to `godot/match/hud/pes_match_report.gd` (the screens).
 `pes_menu_page.gd` holds what all of PES's pages share, `pes_setting_list.gd` is PES's list of settings, `pes_system_settings.gd` says what is in it and what a change does.
 
+- **The pause's buttons**, in PES's order (a picture of the running game): Select Sides, Help, Game Plan, Replay, Camera Settings, System Settings. Game
+  Plan is chosen first. The icons stand in a table at `0x1425BA520`. Here Select Sides is the page of the menus before a match, over the pitch, and Camera
+  Settings a page of the system settings. Replay is PES's own replay of the play so far, and Help is PES's command list
+  ([pes-re-match-replay.md](pes-re-match-replay.md)). Top Menu stands last. Five whole buttons fit; the row moves on past them (INF).
+- **Compared with pictures of PES** (29-12-26): the pause's and the half-time's panels have the same places, sizes, rows and texts. The competition's emblem
+  on the half-time statistics was not seen here, as the match tried had no competition.
 - **Pause:** Godot stops asking for frames, so PES's match, clock and sound stand still.
 - **Half-time:** the program waits in PES's own break. The order `breaks wait` makes it wait for `continue`; without it a break ends by itself after 600 logic frames, so
-  `--one-match` and runs nobody watches go on as before.
+  `--one-match` and runs nobody watches go on as before. The game always gives it, except while it records a film.
   PES's own order (`0x141FBF060`, the owner's messages): 0x105001C "a period is over", the menus answer 0x105001E; 0x105001F "ready", and only when the menu
   is closed do they answer 0x1050020, which sets the owner's step to 3. Until 25-12-26 our stand-in for the menus sent that last answer at once, so PES went
   through the break in four frames. It is now sent by "continue" (`PressContinue`).
@@ -92,7 +98,6 @@ The panel's pages, in PES's order: pause: statistics, ball winning, attacking; f
 
 Not here, or different:
 
-- Buttons without a page of ours are left out: sides, help, replay, camera.
 - **The highlights' music** (C for the files, seen 26-12-26): PES's `Playlist.xml` has a list `Highlight` beside `Menu`, with `OffsetStart`: each song begins at its
   `Offset`. The bar with title and artist is the film `cmnBgmBar` of `system/cmnPartsHud.bin`; it flies in, stays 2,416 ms and leaves (`0x140E7E9D0`). Ours keeps
   the list's order from any song on (INF: PES's order is not read). Seen at half time (/vrpg/ against VGL 23, seed 917242457, two shots): the clips, their captions,

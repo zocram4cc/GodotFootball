@@ -1,7 +1,8 @@
 # SimSpeed: what a translated function costs, and the form that costs less
 
 Where sections 0 to 8 write `--locals --identity-memory`, or "the new form", they mean what `tools/build_pes_layer.sh` now builds
-by default. Those two flags no longer exist. "Today's" or "the old" form is what `--by-lookup` builds now.
+by default. Those two flags no longer exist. "Today's" or "the old" form is what `--by-lookup` builds now. Since then the default
+also writes back less around direct calls (section 10). Of the measurements in sections 0 to 8, only the second timing in section 0 has that in it.
 
 State: **measured** (section 0). Sections 1 to 6 are counts of instructions and cache lines from the preparation; 7 is byte
 equality, 8 the pure start.
@@ -49,9 +50,17 @@ Both sides use the runner's own stand-ins for Windows, and the layer borrows thr
 0x14149B870). Afterwards both forms' memory differs from PES's in the same 28 words. PES's code does not run on a start of PES's own,
 so this capture is the bound.
 
+Timed again on a quiet PC with the narrower write-backs of section 10, now the default (same 3,000 frames, five runs each in turn):
+
+| ms a frame | median | mean | worst 1% | spread of the run medians | times PES (median) |
+|---|---|---|---|---|---|
+| PES's own code | 1.235 | 1.619 | 2.73 | 1.232 to 1.250 | 1 |
+| the layer before section 10 | 3.077 | 3.952 | 7.01 | 3.067 to 3.126 | 2.5 |
+| the layer now | 2.869 | 3.729 | 6.52 | 2.840 to 2.924 | 2.3 |
+
 ### Where the default form's time over PES's lies
 
-From samples of the cycles. Of 2.3 ms a frame more than PES (mean):
+Before section 10; section 11 sorts the gap as it is now. From samples of the cycles. Of 2.3 ms a frame more than PES (mean):
 - 1.8 ms is inside PES's functions (PES 1.31, default 3.14). The 30 functions below hold 0.72 of it; the rest is spread thinly.
 - 0.45 ms more is outside them. Finding the function for a call through a table takes 0.44 ms (`pes_dispatch_lookup` 0.24, the
   runner's wrapper in front of it 0.19). `pes_match` has its own, shorter lookup (section 4), so this part is the runner's.
@@ -153,8 +162,8 @@ Read from the table:
 `tools/build_pes_layer.sh` builds it unless told `--by-lookup` (`pes-port-LayerBuild.md`, "The two forms of the library").
 
 - A function's registers and flags are its own variables (`src/pes/translated/pes_regs.hpp`). What it changed is written back before
-  every call and at its return, and all of it is read again after the call. So it leaves what the old form leaves, whatever PES does
-  with its registers.
+  a call and at its return, and read again after the call: all of it at a call through a table, only what the callee needs at a
+  direct call (section 10). So it leaves what the old form leaves, whatever PES does with its registers.
 - A read or write is a plain load or store at PES's address (`-DPES_IDENTITY_MEMORY`).
 - Compiled with `-O2`.
 
@@ -200,8 +209,8 @@ everything again. That also covers the rest:
 - **`-march=native`** allows fused multiply-add in C++ expressions. The translated float instructions are single SSE instructions
   and are not affected; the frames have to be compared all the same.
 
-A shorter form than this one would need each function's true inputs and outputs, found across the whole program. The counts above
-are what that analysis would have to get right.
+A shorter form than writing everything needs each function's true inputs and outputs, found across the whole program. The counts
+above are what that analysis has to get right. Section 10 does it, from the C++ the translator wrote rather than from PES's code.
 
 ## 4. Calls through a table: one lookup (on by default)
 
@@ -349,4 +358,185 @@ chained chunk (0x14016D490). The next round of the start then ran into a piece o
 4. Making a start state still needs `pes_match_emulate` (section 8).
 5. A match saved from a start of PES's own lacks `imports.txt`, so it cannot be loaded as it is.
 6. Speed, not started: the store-forwarding stall (write a vector register in one 16-byte store), -O3 and the instruction levels
-   without `-march=native` (`go2.sh`), PGO and LTO, matches at once on 8 cores.
+   without `-march=native` (`go2.sh`), matches at once on 8 cores. PGO and LTO have since been tried (section 12).
+
+## 10. Narrower write-backs around direct calls (on by default, not in `--by-lookup`)
+
+A direct call stores only the registers its callee may read before writing, or writes on some paths only, and loads again only what
+it may write. `tools/dev/translate/regsets.py` works these sets out from the generated C++. Calls through a table, wrapped, replaced
+and packed functions move everything. That is 7% less time a frame (median 3.077 to 2.869 ms, mean 3.952 to 3.729, section 0).
+
+**Its frames equal those of the layer without the sets** (main at 70f076637, built from a clean checkout). Every byte of every
+frame was compared, except the measured time and the program's commit.
+
+| whole match | frames | with the sets | with the sets and the filling |
+|---|---|---|---|
+| teams 701 v 702, seed 3 | 65,546 | all equal | all equal |
+| a cup final with its entrance and ending ceremony, 711 v 701, seed 5 | 74,292 | all equal | not run |
+
+No run had a refused memory access. "The filling" is `-DPES_REGS_POISON`, which fills every register a call skips with rubbish
+during the call and checks it afterwards, so that a set which is wrong but harmless in this match would still stop it. None did. The
+C++ suite, built on the layer with the sets, passes (438 of 438, 89 of them skipped for lack of game data).
+
+`translate_local_registers_test` checks the rules for the sets on a made-up program; breaking any of four rules on purpose makes it fail.
+
+Working out the sets adds about 10 s to a layer build.
+
+## 11. Where the time over PES's lies now, by cause
+
+Cycle samples of PES's own code and of the layer (with section 10) on the same 3,000 frames, each sample sorted by the kind of
+instruction it hit and scaled to the measured means of section 0: **3.729 ms a frame against 1.619, 2.11 ms more**. The medians
+differ by 1.63 ms. A sample can land an instruction or two late, so the split between neighbouring kinds is rough (inferred).
+
+The first row belongs to the timing program, not to the game: `native_replay` looks a table call up the long way, `pes_match` has
+the short lookup of section 4. In the game that row is nearer 0.1 ms (inferred from 62 instructions against 339), and the gap
+nearer 1.75 ms.
+
+Every figure under "could bring" is a guess made before anything here was tried. Since then, section 12 has tried the
+trained build and inlining.
+
+| cause | ms over PES | what could be done | could bring, ms | what it costs, and the risk |
+|---|---|---|---|---|
+| finding the function of a table call (timing program only) | 0.43 | give `native_replay` the lookup of section 4 | 0 in the game; about 0.35 off the measurement | small; only the timing program changes |
+| saved registers stored and loaded at a function's entry and return | 0.37 | at a return, write only what some caller reads afterwards (section 10, the other way round) | 0.1 to 0.2 | medium: the same analysis turned round; a function called through a table still writes everything. A wrong set shows only where a match reaches it |
+| the compiler's own spills to its stack (16 of PES's registers and 5 flags do not fit) | 0.31 | profile-guided build (train on a match, build again) | unknown, maybe 0.1 to 0.3 for the whole program | small to try; the library takes two builds and a match |
+| saved registers around direct calls | 0.25 | inline small callees into callers | 0.1 to 0.2, with part of the call row | medium: wrapped and replaced functions have to stay apart; build time and size grow |
+| memory reads and writes | 0.14 | leave out the return address written at each call | under 0.05 | unsafe: nothing here shows that the address is never read |
+| branches | 0.12 | fewer tests for NaN and fewer flag branches | under 0.05 | small to medium |
+| float arithmetic | 0.11 | none known; why it takes twice PES's time is not shown | little | - |
+| integer work, flags worked out | 0.11 | nothing single | - | - |
+| vector arithmetic, lane moves and shuffles (PES's code is SSE already, and wider vectors shortened only the register copies, section 6) | 0.10 | keep vector registers as one 16-byte value instead of two 8-byte halves | up to 0.1, and some spills | large: the text of every vector instruction changes |
+| calls, returns, stack frames | 0.09 | inlining, as above | counted above | - |
+| saved registers around table calls | 0.07 | know the possible targets of each call | under 0.05 | large, and a wrong target list is a silent error |
+| hand-written code, libraries, the rest | 0.01 | - | - | - |
+
+Across the rows: **writing the heaviest functions by hand** (`PES_REPLACE`). By hand, the five functions of section 2 came near PES's
+instruction counts. Before section 10 the 30 heaviest functions held 0.72 ms of the 1.8 ms that PES's functions took longer in our
+form. Each function costs its own work and a check against PES's own result, so this can stop after any one of them.
+
+## 12. A layer trained on a match (tried, not used by a build unless asked)
+
+Clang can build the layer with counters in it, have a match fill them, and then build it again, knowing from the counts what runs
+often (profile-guided optimisation). This layer was trained on one match, 705 v 712 with seed 11, and checked on two others.
+
+| layer | 701 v 702, seed 3 (65,546 frames) | cup final 711 v 701, seed 5 (74,292 frames) | C++ suite |
+|---|---|---|---|
+| trained | all equal | all equal | 438 of 438 pass, 89 of them skipped |
+| trained, with ThinLTO | all equal, then a crash | all equal, then a crash | not run |
+
+"Equal" is to the untrained layer, on every byte of every frame but its measured time and the program's commit.
+
+Timed on a quiet PC, on the same 3,000 frames as section 0 (median, ms a frame): PES 1.271, the untrained layer 2.910, trained
+2.554, trained with ThinLTO 2.245.
+
+ThinLTO lets the compiler inline small functions across the library's files. Its first two matches ended in a segmentation fault while the match was being taken
+down, because `pes_match` writes a jump over the entry of some functions when it starts, and an inlined copy never reaches the jump. With the hooks kept apart (below) that is over.
+
+**Both forms were tried whole on 30-12-26**, at 1c4ddf126, against the usual form: 701 v 702 (65,546 frames), a cup final with an EDIT folder (74,292), three matches in one run (the
+first 70,000 frames), and goal replays with every button held and ended by hand. Every frame was equal, and every match ended without a fault.
+
+**It is not the default.** It was for a day: PES's own start (`pes_match_emulate`, run by `make_state.py`) then hung in most tries, with ThinLTO and with the trained
+library alone, so a new player got no match. The cause is open. Players get the plain library; `-DGF_PES_FAST_LAYER=ON` builds the trained one, with ThinLTO
+where `ld.lld` is installed. Once a start state exists, `pes_match` runs with either.
+
+### How it is used
+
+The profile is in the repository, `tools/dev/translate/layer_profile.txt.xz` (1.2 MB), and is used when asked for:
+
+```
+tools/build_pes_layer.sh --exe PES_EXE --out DIR --profile tools/dev/translate/layer_profile.txt.xz
+```
+
+For each of the 20,895 functions that ran in the training match it holds its name (which is its address in PES), a checksum of the
+shape of its code, how often each path ran, and which functions its calls through a table went to. It holds no code, data or text of
+PES, and no paths of the PC it was made on.
+
+A clang that cannot read the profile builds without it and says so in one line. A function that is new, or whose translation has
+changed since the training, is built as it is without a profile (inferred).
+
+The maintainer makes it again with one command, which takes about half an hour:
+
+```
+python3 tools/dev/translate/train_layer.py --exe PES_EXE --pes PES_FOLDER --state STATE_DIR --work DIR
+```
+
+`train_layer.py` has not been run as a whole yet. The committed file was made by the same steps in a script of the lane, from the code
+before the merge of 29-12-26's half-time change.
+
+### Hooks and inlining
+
+`pes_match` takes functions of the library over in three ways. It defines some itself (291), it wraps some at link time (20,
+`--wrap`), and when it starts it writes a jump over the entry of others (610: those `kWrittenAnew` lists and the scrambled
+functions of the network's code, in `apps/pes_match_boot.cpp`).
+
+The third way was not handled, in any form of the library, today's included:
+
+- **Bypassed hooks.** The compiler inlines or drops small functions inside one file even without ThinLTO. In today's library 47
+  patched functions can be reached from a caller that no longer calls them (48 counting one packed caller that cannot be checked).
+  There PES's own code runs in place of ours. Whether a match gets to any of these calls is not known.
+- **Registers not moved.** The narrower write-backs of section 10 treated a patched function like any other, so 623 call sites move
+  only what PES's own body needs, not what our stand-in reads and writes. No compared match showed a difference.
+
+Now `build_layer.py` reads the lists from the sources and the image, and builds each function `pes_match` takes over so that the
+compiler cannot get round the hook. A patched one is never inlined, its callers learn nothing from its body, its entry has five
+bytes of room for the jump, and calls to it move every register. Two checks fail loudly instead of leaving a hook idle:
+
+- before `pes_match` is linked, `check_hooks.py` fails the build if the sources name a hook the library was built without;
+- when `pes_match` starts, it refuses to write a jump into a function the library did not keep apart, whichever list named it.
+
+The functions `PES_BOOT_SKIP` names (a tool for exploring PES's start) are known only when the program runs, so the library has to
+be built with the same variable set.
+
+To add a jump, add its line to `kWrittenAnew` as the others are written, `{0x<address>, pes_fn_<address>, <stand-in>},`, with the
+weak declaration above. There is no second list to edit. The library has to be built again: building `pes_match` does that by
+itself, unless `GF_PES_FRAME_LAYER` names a library already made, in which case the build of `pes_match` stops and says so. Only the
+files the change touches are compiled again (inferred, not timed).
+
+**Checked**, on the default form (no profile, no ThinLTO), against main at babbebda:
+
+- `check_hooks.py` passes, and no call of a patched function is missing from a caller that can reach it, apart from one in a packed
+  function, which cannot be checked.
+- These give main's frames: 701 v 702 (65,546), the cup final (74,292), a match with all playing styles in every position, and one
+  whose scenes are skipped.
+- The C++ suite passes (438 of 438, 89 of them skipped for lack of game data).
+- A match left in its middle and a second one started in the same run give main's frames too.
+
+### A second match in one run
+
+Every match of a run gets a seed of its own: the first the one asked for or the computer's clock, each further one the next number. `pes_match` prints it. So a
+rematch is another match, as in PES. A first match is unchanged: 701 v 702 (65,546 frames) and a cup final (74,292) equal main's to the end.
+
+Started alone with `--seed` and that number, a later match should be the same match again. What it took, and what is missing:
+
+| what a match left behind | now |
+|---|---|
+| the clock the seeds are read from counts the frames since the run began | the seeding calls get the time at which the first match reached them |
+| the program's random generator went on from where the first match left it | made anew from the match's seed before the teams are put |
+| something not found | open |
+
+With both, a rematch and the same match alone seed at the same distances with the same values, 30 calls each, and roll the same forms. The kick-off is the
+same frame. Of two pairs, one had the ball and the men equal for all 453 frames looked at after the kick-off; in the other the men parted after 117 frames and the
+ball after 183. So a match file can repeat a later match only by playing the matches before it.
+
+An earlier version of this page said the seeds' clock was dealt with. It was not: that version changed the frame number around `0x141B34AD0`, which reads
+no clock but turns the ticks it is given into milliseconds.
+
+### What it costs to build
+
+Measured once each on the same PC:
+
+| | the layer today | trained | trained, with ThinLTO |
+|---|---|---|---|
+| the library | 163 MB | 175 MB | 508 MB |
+| `pes_match` | 167 MB | 177 MB | 165 MB |
+| linking `pes_match`, also after a change in `apps/` | 0.9 s | 0.9 s | 194 s |
+
+With a ThinLTO cache, which the build keeps in `build/pes_layer/thinlto`: the first link takes 106 s and 2.4 GB of memory in one process, with four threads 205 s and 1.8 GB; after a
+change in one file of `apps/` it is 5 s. From nothing to `pes_match`, twelve jobs: 8.3 minutes, 3.1 GB in the largest process, 2.9 GB on the disk.
+
+### Other compilers
+
+- **GCC:** the library is compiled with clang in any case, so the profile works for a program built with GCC. With ThinLTO the
+  program has to be linked with lld (`-fuse-ld=lld`), which worked with GCC 16.
+- **Older clang:** not tried, none is on this PC.
+- **Windows:** one of the library's files compiled for Windows accepted the profile without a warning. Nothing was linked or run.

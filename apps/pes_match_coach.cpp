@@ -16,6 +16,7 @@
 #include "os/program.hpp"
 #include "pes_match_camera.hpp"
 #include "pes_match_memory.hpp"
+#include "pes_match_pads.hpp"
 #include "pes_match_process.hpp"
 #include "pes_state.hpp"
 #include "pes/player_skills/give.hpp"
@@ -138,7 +139,7 @@ int NumberOf(const Word* from, const Word* to, const std::string& name) {
 }
 
 std::optional<NextMatch> g_next_match, g_match_comes;  // the second: until a frame brings no more lines, for the orders that follow it
-bool g_skip = false, g_continue = false, g_breaks_wait = false;
+bool g_skip = false, g_continue = false, g_breaks_wait = false, g_replay = false;
 Highlights g_highlights = Highlights::kNone;
 
 // "match HOME AWAY [NAME VALUE]..."
@@ -552,8 +553,10 @@ bool Take(const std::string& text) {
   if (text == "highlights next") return g_highlights = Highlights::kNext, true;
   if (text == "highlights end") return g_highlights = Highlights::kEnd, true;
   if (text == "continue") return g_continue = true;
+  if (text == "replay") return g_replay = true;
   if (text == "breaks wait") return g_breaks_wait = true;
   if (text.starts_with("camera ")) return TakeCameraOrder(text);
+  if (text.starts_with("pad ")) return TakePadOrder(text);
   if (text == "leave" || text.starts_with("match ")) g_computer_changes[0] = g_computer_changes[1] = 1;  // the next match starts anew
   if (text == "leave") return g_match_comes.reset(), g_next_match = NextMatch{}, true;
   if (text.starts_with("match ")) return TakeMatchOrder(text) && (g_before_the_match.clear(), g_match_ordered = true);
@@ -668,10 +671,28 @@ void AskForChanges(PesState& s, uint32_t side, uint64_t team) {
 
 }  // namespace
 
-void ReadCoach(int frame) {
+namespace {
+std::vector<pes::saves::MatchOrder> g_repeated;
+int g_repeat_last = -1;
+bool g_repeat_only = true;  // what comes in is not taken meanwhile
+}  // namespace
+
+void RepeatOrders(std::vector<pes::saves::MatchOrder> orders, int last) { g_repeated = std::move(orders), g_repeat_last = last, g_repeat_only = true; }
+void ReleaseRepeat() { g_repeat_only = false; }
+
+std::vector<std::string> ReadCoach(int frame) {
   static const std::vector<Line> again = ReadLog(std::getenv("PES_COACH_PLAY"));
   static FILE* log = std::getenv("PES_COACH_LOG") ? std::fopen(std::getenv("PES_COACH_LOG"), "w") : nullptr;
-  std::vector<std::string> lines = ArrivedLines();
+  std::vector<std::string> lines = ArrivedLines(), taken;
+  if (frame <= g_repeat_last) {
+    static bool told = false;
+    if (g_repeat_only) {
+      if (!lines.empty() && !std::exchange(told, true)) std::fprintf(stderr, "pes_match: frame %d: the match is being repeated; orders are not taken\n", frame);
+      lines.clear();
+    }
+    for (const pes::saves::MatchOrder& order : g_repeated)
+      if (order.frame == frame) lines.push_back(order.text);
+  }
   for (const Line& l : again)
     if (l.frame == frame) lines.push_back(l.text);
   if (SidesStand())
@@ -679,11 +700,16 @@ void ReadCoach(int frame) {
       if (!Take(line)) std::fprintf(stderr, "pes_match: frame %d: no such order: %s\n", frame, line.c_str());
   for (std::string& line : lines) {
     line.erase(line.find_last_not_of("\r\n ") + 1);
-    if (!Take(line)) std::fprintf(stderr, "pes_match: frame %d: no such order: %s\n", frame, line.c_str());
-    else if (log) std::fprintf(log, "%d %s\n", frame, line.c_str()), std::fflush(log);
+    if (!Take(line)) {
+      std::fprintf(stderr, "pes_match: frame %d: no such order: %s\n", frame, line.c_str());
+      continue;
+    }
+    if (log) std::fprintf(log, "%d %s\n", frame, line.c_str()), std::fflush(log);
+    taken.push_back(line);
   }
   if (lines.empty() && g_match_comes) g_next_match = std::exchange(g_match_comes, std::nullopt);
   TickPlan(frame);
+  return taken;
 }
 
 bool CoachPlanOpen() {
@@ -989,6 +1015,7 @@ void SetComputerChanges(int side, uint32_t when) { g_computer_changes[side] = st
 
 void OrderBeforeTheMatch(const std::string& line) { g_before_the_match.push_back(line); }
 bool AskedContinue() { return std::exchange(g_continue, false); }
+bool AskedReplay() { return std::exchange(g_replay, false); }
 bool BreaksWait() { return g_breaks_wait; }
 bool AskedSkip() { return std::exchange(g_skip, false); }
 Highlights AskedHighlights() { return std::exchange(g_highlights, Highlights::kNone); }

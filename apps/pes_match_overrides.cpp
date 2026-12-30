@@ -1,6 +1,7 @@
 // Functions of PES's that this program answers itself, because what they ask (the renderer, the sound middleware, the clock, the
 // stadium packs) is not here or is done another way.
 #include <algorithm>
+#include <utility>
 #include <cstring>
 #include <iterator>
 
@@ -8,6 +9,7 @@
 #include "pes_match_addresses.hpp"
 #include "pes_match_process.hpp"
 #include "pes_match_system.hpp"
+#include "pes_match_teams.hpp"
 
 // The linker sends the layer's calls of these here (CMakeLists.txt: --wrap).
 extern "C++" {
@@ -63,16 +65,24 @@ void pes_fn_141489930(PesState& s) {}
 // PES's clock, in ticks of 0.1 us (0x141B34AD0 makes milliseconds of them): the time of the match's frames, so that a run repeats. Its timers wait by
 // it, the crowd's cheer 250 ms after a goal among them.
 constexpr uint64_t kClockTicksPerS = 10'000'000, kClockFramesPerS = 60;
-void pes_fn_141B34A30(PesState& s) { s.gpr[RAX] = uint64_t(g_frame_number) * kClockTicksPerS / kClockFramesPerS; }
+uint64_t ClockTicks(int frame) { return uint64_t(frame) * kClockTicksPerS / kClockFramesPerS; }
+void pes_fn_141B34A30(PesState& s) { s.gpr[RAX] = ClockTicks(g_frame_number); }
 // The match's random numbers start from the clock's milliseconds in these calls, so in PES no two matches are the same: the match's own (0x140441FC0,
 // 0x1404357E0, 0x140504100, 0x14051E400), every player's (0x1406EB670; his kicks scatter by it) and the program's (0x1415870F0). Here the seed is added
-// to the time of the match's frames: the computer's clock, one value a run, or the one asked for. So a second match of a run is another one too.
+// to the time of the match's frames: the computer's clock or the one asked for, and one more for each further match of a run (NextSeed).
+// A later match of a run is to get the random numbers it would get if played first, so these calls get the time the first match got here at.
 constexpr uint64_t kSeedReturns[] = {0x14043581A, 0x1404422A7, 0x140504311, 0x14051E501, 0x1406EBAC9, 0x14158713C};
 void pes_generated_141B34AD0(PesState& s);
 void pes_fn_141B34AD0(PesState& s) {
-  const bool seeds = std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) != std::end(kSeedReturns);
+  if (std::ranges::find(kSeedReturns, At<uint64_t>(s.gpr[RSP])) == std::end(kSeedReturns)) return pes_generated_141B34AD0(s);
+  static int first = 0, ahead = 0;  // the frame of the first match's first such call, and how many frames later than that this match's came
+  if (std::exchange(g_match_is_new, false)) {
+    if (!first) first = g_frame_number;
+    ahead = g_frame_number - first;
+  }
+  s.gpr[RCX] -= ClockTicks(g_frame_number) - ClockTicks(g_frame_number - ahead);  // the ticks to be made milliseconds
   pes_generated_141B34AD0(s);
-  if (seeds) s.gpr[RAX] += g_seed;
+  s.gpr[RAX] += g_seed;
 }
 // The layer's service stands for 0x141AEB7C0, which makes the animation's own system, and with it fox::ph::Daemon, the physics' one, where there is none
 // (0x141AEACBE). The service leaves that out: a match that was taken down whole took it along, and the next one's nets and flags ask for it.
@@ -98,6 +108,21 @@ void __wrap_anime(PesState& s) {
 // does not run here: Godot plays the sounds, and nobody would ever say they are there.
 void pes_fn_141481FD0(PesState& s) { s.gpr[RAX] = 0; }
 
+// 0x1408CB0B0(a man's record, a playing style, his position's class): has he the style, and does it work there? PES asks a table for the second,
+// 0x142613D20, ten words of bits, goalkeeper first. The 4chan Cup's ALLSTYLEPES2021.exe has kAllStyles in all ten, which is this without the table;
+// the table itself is part of the translated function, so changing it in PES's memory does nothing.
+extern "C++" {
+void __real_style_counts(PesState& s) __asm__("__real__Z16pes_fn_1408CB0B0R8PesState");
+void __wrap_style_counts(PesState& s) __asm__("__wrap__Z16pes_fn_1408CB0B0R8PesState");
+}
+void __wrap_style_counts(PesState& s) {
+  constexpr uint64_t kStyles = 0x48;
+  constexpr uint32_t kAllStyles = 0x1FFFFF, kShiftBits = 31;
+  if (!AllStylesCount()) return __real_style_counts(s);
+  const uint32_t his = uint32_t(s.rd(s.gpr[RCX] + kStyles, 4)) & kAllStyles;
+  s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | (his >> (s.gpr[RDX] & kShiftBits) & 1);
+}
+
 namespace {
 pes::MatchStands g_stands;
 }
@@ -121,6 +146,32 @@ void __wrap_stands(PesState& s) {
   g_stands.no_shadow = (At<uint32_t>(asked + kShadows) & ~kSet) != 0;
   if (const uint32_t scene = At<uint32_t>(asked + kSceneParts)) g_stands.in_scenes = (scene & ~kSet) == 0;
   __real_stands(s);
+}
+
+// The match's orders to the stadium's screens, on their way to its drawing side: what a screen is to show (0x141EAD690: screen, mode), with every change of
+// view (0x141E9DC70), and the score (0x141EAD610: home, away; from 0x140453AB0).
+namespace {
+pes::MatchScreens g_screens;
+}
+const pes::MatchScreens& Screens() { return g_screens; }
+
+extern "C++" {
+void __real_screen_mode(PesState& s) __asm__("__real__Z16pes_fn_141EAD690R8PesState");
+void __wrap_screen_mode(PesState& s) __asm__("__wrap__Z16pes_fn_141EAD690R8PesState");
+void __real_screen_score(PesState& s) __asm__("__real__Z16pes_fn_141EAD610R8PesState");
+void __wrap_screen_score(PesState& s) __asm__("__wrap__Z16pes_fn_141EAD610R8PesState");
+}
+void __wrap_screen_mode(PesState& s) {
+  const uint32_t screen = uint32_t(s.gpr[RCX]), mode = uint32_t(s.gpr[RDX]);
+  // The stadium's drawing passes on no order for screens 1 and 3 (0x1419B0B8A), and the screens take modes below 8 (0x1419ECB70).
+  if (screen < pes::MatchScreens::kScreens && ((screen - 1) & ~2u) != 0 && mode < 8) g_screens.mode[screen] = pes::MatchScreens::Mode(mode);
+  __real_screen_mode(s);
+}
+void __wrap_screen_score(PesState& s) {
+  constexpr uint32_t kMostShown = 99;
+  g_screens.goals[0] = uint8_t(std::min(uint32_t(s.gpr[RCX]), kMostShown));
+  g_screens.goals[1] = uint8_t(std::min(uint32_t(s.gpr[RDX]), kMostShown));
+  __real_screen_score(s);
 }
 
 namespace {

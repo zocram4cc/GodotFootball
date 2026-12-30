@@ -1,6 +1,7 @@
 // Two other teams of the install for the match PES is about to load (docs/ports/pes-port-AnyTeams.md).
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
@@ -23,6 +24,7 @@ constexpr uint64_t kShirts = 0x29A;   // u16 a man
 constexpr uint64_t kPlayerStride = 0x17C;
 constexpr uint64_t kFormations = 0xC4CA0C, kFormationCount = 0xD0BCF0, kFormationStride = 0x258, kFormationTeam = 0x04;  // 0x1414BC780
 constexpr uint64_t kLineUp = 0x220;   // of a formation: the squad index of the man at each place
+constexpr uint64_t kDatabaseLooks = 0x60, kLooksTable = 0x50910;  // *(*kDatabaseSlot + kDatabaseLooks) + kLooksTable: the appearances, by number
 }  // namespace pes_records
 
 // What PES's settings menus choose for a match (docs/ports/pes-port-AnyTeams.md 5). What is not given stays as the state has it.
@@ -32,6 +34,7 @@ struct MatchSettings {
   std::optional<uint32_t> grass, pitch;                    // the grass's length and the pitch's condition, 0 to 2, 1 normal
   std::optional<uint32_t> ball;                            // its number in Ball.bin; the install's default ball when there is no such one
   std::optional<uint32_t> level, injuries;                 // the computer's, from 0; 0 or 1
+  std::optional<uint32_t> all_styles;                      // 1: every playing style works in every position
   std::optional<uint32_t> substitutions, extra_substitutions;  // a side's, and how many more in extra time
     std::optional<uint32_t> home_condition, away_condition;  // of all the side's men; 5: each man's own at random
     std::optional<uint32_t> condition_seed;                  // the men's conditions are rolled from it, so that a plan and its match agree
@@ -45,7 +48,7 @@ inline constexpr SettingName kSettingNames[] = {
     {"minutes", &MatchSettings::minutes}, {"extra-time", &MatchSettings::extra_time}, {"shoot-out", &MatchSettings::shoot_out},
     {"stadium", &MatchSettings::stadium}, {"night", &MatchSettings::night}, {"weather", &MatchSettings::weather}, {"season", &MatchSettings::season},
     {"grass", &MatchSettings::grass}, {"pitch", &MatchSettings::pitch}, {"ball", &MatchSettings::ball}, {"level", &MatchSettings::level},
-    {"injuries", &MatchSettings::injuries}, {"substitutions", &MatchSettings::substitutions}, {"extra-substitutions", &MatchSettings::extra_substitutions},
+    {"injuries", &MatchSettings::injuries}, {"all-styles", &MatchSettings::all_styles}, {"substitutions", &MatchSettings::substitutions}, {"extra-substitutions", &MatchSettings::extra_substitutions},
     {"home-condition", &MatchSettings::home_condition}, {"away-condition", &MatchSettings::away_condition},
     {"home-kit", &MatchSettings::home_kit}, {"away-kit", &MatchSettings::away_kit}, {"condition-seed", &MatchSettings::condition_seed},
     {"entrance-scene", &MatchSettings::entrance_scene}, {"entrance-cup", &MatchSettings::entrance_cup}, {"entrance-stage", &MatchSettings::entrance_stage},
@@ -53,6 +56,7 @@ inline constexpr SettingName kSettingNames[] = {
 // The program's generator is made once, long before a state is saved, and every state brings the same one along: the men's condition for the day
 // comes from it. This makes it anew from a seed, as 0x1415870F0 does.
 void SeedProgram(uint64_t seed);
+bool AllStylesCount();  // the setting all_styles of the match that was put last
 // The setting of that name, or null.
 std::optional<uint32_t>* Setting(MatchSettings& settings, std::string_view name);
 // What `with` gives, over what `settings` has.
@@ -62,6 +66,13 @@ void Update(MatchSettings& settings, const MatchSettings& with);
 // while no match is loaded: PES's loading takes everything about a team from there. roll: the menus also give every man a condition for the day at random;
 // without it each has the one his record in the install holds. False, and nothing changed, when the install lacks one of the teams.
 bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& settings, bool roll = true);
+
+// Every setting as the match that PutTeams has laid down is played with it: what was asked, else what PES left there. A scene and the condition seed
+// are as asked; the ball stays unnamed while PES has not chosen one.
+MatchSettings SettingsInUse(const MatchSettings& asked);
+// The referee and his assistants of that match, PES's numbers: its own pick, made before the match, is in the state.
+std::array<uint32_t, 3> Officials();
+void SetOfficials(const std::array<uint32_t, 3>& officials);
 
 // The install's teams, "NUMBER<tab>NAME" a line.
 void ListTeams();

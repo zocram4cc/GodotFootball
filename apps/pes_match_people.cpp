@@ -18,7 +18,6 @@ constexpr uint64_t kOfficialKitPick = 0x14152B2C0;                           // 
 constexpr const char* kOfficialKitPath = "common/character0/model/character/uniform/team/referee/referee";
 constexpr uint64_t kDatabaseSlot = 0x143705E10;                              // the edit data: +0x48 players and teams, +0x60 appearances
 constexpr uint64_t kDatabasePlayers = 0x48, kPlayersTable = 0x30, kPlayerStride = 0x17C, kPlayerPrintName = 0x45, kPrintNameMax = 61;
-constexpr uint64_t kDatabaseLooks = 0x60, kLooksTable = 0x50910;
 constexpr uint64_t kManNumber = 0x7C;                                        // match::Player: shirt number
 // The match's copy of the teams (docs/re/pes-re-pitch-people.md 5): a record's key (team number above 14 bits) and, at +0x444,
 // its two colours. The slogan sets are two of its environment's numbers, 3 and 3 in every capture read: INF, their writer
@@ -92,7 +91,7 @@ void ReadPeople(const pes::MatchFrame& frame, pes::MatchPeople& out) {
     std::memset(out.look[i], 0, sizeof out.look[i]);
     if (const uint64_t player = Record(At<uint64_t>(database + kDatabasePlayers) + kPlayersTable, kPlayerStride, id))
       std::strncpy(out.name[i], Text(player + kPlayerPrintName), kPrintNameMax);
-    if (const uint64_t look = Record(At<uint64_t>(database + kDatabaseLooks) + kLooksTable, sizeof out.look[i], id))
+    if (const uint64_t look = Record(At<uint64_t>(database + pes_records::kDatabaseLooks) + pes_records::kLooksTable, sizeof out.look[i], id))
       std::memcpy(out.look[i], reinterpret_cast<const void*>(look), sizeof out.look[i]);
   }
 }

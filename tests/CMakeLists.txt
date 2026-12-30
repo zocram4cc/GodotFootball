@@ -74,8 +74,12 @@ add_executable(pes_match_camera_test pes_match_camera_test.cpp ${CMAKE_SOURCE_DI
 target_include_directories(pes_match_camera_test PRIVATE ${CMAKE_SOURCE_DIR}/apps ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(pes_match_camera_test PRIVATE GTest::gtest_main)
 gtest_discover_tests(pes_match_camera_test)
+add_executable(pes_match_qsort_test pes_match_qsort_test.cpp)
+target_include_directories(pes_match_qsort_test PRIVATE ${CMAKE_SOURCE_DIR}/apps)
+target_link_libraries(pes_match_qsort_test PRIVATE GTest::gtest_main)
+gtest_discover_tests(pes_match_qsort_test)
 if(NOT WIN32)
-  add_executable(pes_match_coach_test pes_match_coach_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_camera.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_coach.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_teams.cpp ${CMAKE_SOURCE_DIR}/src/os/program_posix.cpp ${CMAKE_SOURCE_DIR}/src/pes/player_skills/skills.cpp)
+  add_executable(pes_match_coach_test pes_match_coach_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_camera.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_coach.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_pads.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_teams.cpp ${CMAKE_SOURCE_DIR}/src/os/program_posix.cpp ${CMAKE_SOURCE_DIR}/src/pes/player_skills/skills.cpp)
   target_include_directories(pes_match_coach_test PRIVATE ${CMAKE_SOURCE_DIR}/apps ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/pes/translated)
   target_link_options(pes_match_coach_test PRIVATE LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState)
   target_link_libraries(pes_match_coach_test PRIVATE GTest::gtest_main)
@@ -114,12 +118,27 @@ set_tests_properties(godot_player_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 12
 add_test(NAME godot_textures_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_textures.gd)
 set_tests_properties(godot_textures_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+add_test(NAME godot_screens_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_screens.gd)
+set_tests_properties(godot_screens_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+add_test(NAME godot_pes_help_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_pes_help.gd)
+set_tests_properties(godot_pes_help_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
 add_test(NAME godot_scene_objects_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_scene_objects.gd)
 set_tests_properties(godot_scene_objects_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+add_test(NAME godot_lighting_prepare_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_lighting_prepare.gd)
+set_tests_properties(godot_lighting_prepare_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+add_test(NAME godot_thread_build_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_thread_build.gd)
+set_tests_properties(godot_thread_build_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300 RUN_SERIAL TRUE)  # it counts pictures while a thread builds
 add_test(NAME godot_pes_coach_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_coach.gd)
 set_tests_properties(godot_pes_coach_test PROPERTIES TIMEOUT 120)
+add_test(NAME godot_pes_replay_pad_test
+  COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_replay_pad.gd)
+set_tests_properties(godot_pes_replay_pad_test PROPERTIES TIMEOUT 120)
 add_test(NAME godot_pes_system_file_test
   COMMAND ${CMAKE_SOURCE_DIR}/tools/godot.sh --headless --script res://tests/test_pes_system_file.gd)
 set_tests_properties(godot_pes_system_file_test PROPERTIES TIMEOUT 120)
@@ -163,6 +182,10 @@ gtest_discover_tests(pes_saves_test)
 add_executable(pes_system_file_test pes_system_file_test.cpp)
 target_link_libraries(pes_system_file_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_system_file_test)
+
+add_executable(pes_match_file_test pes_match_file_test.cpp)
+target_link_libraries(pes_match_file_test PRIVATE pesfmt GTest::gtest_main)
+gtest_discover_tests(pes_match_file_test)
 add_executable(pes_match_abilities_test pes_match_abilities_test.cpp ${CMAKE_SOURCE_DIR}/apps/pes_match_abilities.cpp)
 target_include_directories(pes_match_abilities_test PRIVATE ${CMAKE_SOURCE_DIR}/apps)
 target_link_libraries(pes_match_abilities_test PRIVATE pesfmt GTest::gtest_main)

@@ -40,7 +40,7 @@ int main() { PesState s{}; pes_fn_140001020(s); }
 def replaced():
     """What a program prints that defines two functions the unit holds and calls a third, which calls them."""
     with tempfile.TemporaryDirectory() as d:
-        for name, text in (("unit.cc", build_layer.replaceable(UNIT, {"140001000", "140001010"})), ("program.cc", PROGRAM)):
+        for name, text in (("unit.cc", build_layer.kept_apart(UNIT, {"140001000", "140001010"}, set(), set())), ("program.cc", PROGRAM)):
             with open(os.path.join(d, name), "w") as f:
                 f.write(text)
         subprocess.run([*build_layer.COMPILE, "unit.cc"], cwd=d, check=True)
@@ -72,7 +72,7 @@ def translated_again():
             for held in ({"0x140001010"}, {"0x140001010", "0x140001000"}, {"0x140001010", "0x140001000", "0x140001020"}):
                 build_layer.hold(frozenset(held))
                 before = len(done)
-                _, result = build_layer.kept_run("", d, "translator", ["140001010"])
+                _, result, _ = build_layer.kept_run("", d, "translator", ["140001010"])
                 out.append((len(done) - before, result[0][0]))
     finally:
         build_layer.translate_run, build_layer.load_translator = kept

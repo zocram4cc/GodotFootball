@@ -56,7 +56,7 @@ target_include_directories(pesfmt PUBLIC src)
 target_link_libraries(pesfmt PUBLIC ZLIB::ZLIB)
 
 # Teams of PES 17 to 21, from their EDIT saves and from team files (docs/edit.md).
-target_sources(pesfmt PRIVATE src/pes/saves/save.cpp src/pes/saves/team_file.cpp src/pes/saves/format.cpp src/pes/saves/edit_folder.cpp src/pes/saves/system_file.cpp)
+target_sources(pesfmt PRIVATE src/pes/saves/save.cpp src/pes/saves/team_file.cpp src/pes/saves/format.cpp src/pes/saves/edit_folder.cpp src/pes/saves/system_file.cpp src/pes/saves/pes_system.cpp src/pes/saves/match_file.cpp)
 add_executable(pes_teams apps/pes_teams.cpp)
 target_link_libraries(pes_teams PRIVATE pesfmt)
 set_target_properties(pes_teams PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
@@ -102,7 +102,21 @@ set(PES_EXE "$ENV{PES_EXE}" CACHE FILEPATH "your PES2021.exe (a dump of the runn
 set(_pes_frame_layer "${GF_PES_FRAME_LAYER}")
 if(NOT _pes_frame_layer AND PES_EXE)
   set(_pes_frame_layer ${CMAKE_BINARY_DIR}/pes_layer/libpestranslated.a)
-  add_custom_target(pes_layer COMMAND ${CMAKE_SOURCE_DIR}/tools/build_pes_layer.sh --exe ${PES_EXE} --out ${CMAKE_BINARY_DIR}/pes_layer $<$<BOOL:${WIN32}>:--windows>
+  # GF_PES_FAST_LAYER: the layer trained by a counted match and, where lld is there to link it, with ThinLTO (docs/ports/pes-port-SimSpeed.md); that
+  # link takes some two minutes and 2.4 GB of memory the first time. Off: PES's own start (pes_match_emulate) mostly does not end with the trained
+  # layer, with ThinLTO or without, so a new player would get no match. Not tried for Windows.
+  option(GF_PES_FAST_LAYER "build the trained layer (PES's own start hangs with it)" OFF)
+  if(WIN32)
+    set(_pes_layer_form --windows)
+  elseif(GF_PES_FAST_LAYER)
+    set(_pes_layer_form --profile ${CMAKE_SOURCE_DIR}/tools/dev/translate/layer_profile.txt.xz)
+    find_program(PES_LLD ld.lld)
+    if(PES_LLD)
+      list(APPEND _pes_layer_form --cxxflags=-flto=thin)
+      set(_pes_layer_link -fuse-ld=lld LINKER:--thinlto-cache-dir=${CMAKE_BINARY_DIR}/pes_layer/thinlto)
+    endif()
+  endif()
+  add_custom_target(pes_layer COMMAND ${CMAKE_SOURCE_DIR}/tools/build_pes_layer.sh --exe ${PES_EXE} --out ${CMAKE_BINARY_DIR}/pes_layer ${_pes_layer_form}
                     BYPRODUCTS ${_pes_frame_layer} USES_TERMINAL VERBATIM COMMAND_EXPAND_LISTS)
 endif()
 # The check builds compare what is read and written, which only the slower form of the layer records (build_layer.py --by-lookup).
@@ -227,7 +241,7 @@ if(_pes_frame_layer)
        src/pes/ball_owner/owner.cpp src/pes/ball_owner/pes_adapter.cpp
        src/pes/trap_permission/permission.cpp src/pes/trap_permission/pes_adapter.cpp)
   set_source_files_properties(${_pes_by_hand} ${_pes_by_hand_unproven} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-  add_executable(pes_match apps/pes_match.cpp apps/pes_match_answers.cpp apps/pes_match_builds.cpp apps/pes_match_camera.cpp apps/pes_match_crt.cpp apps/pes_match_dispatch.cpp apps/pes_match_files.cpp apps/pes_match_flow.cpp apps/pes_match_frame.cpp apps/pes_match_heap.cpp apps/pes_match_hud.cpp apps/pes_match_men.cpp apps/pes_match_overrides.cpp apps/pes_match_people.cpp apps/pes_match_process.cpp apps/pes_match_state.cpp apps/pes_match_streams.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_jobs.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_light.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_abilities.cpp apps/pes_match_team_file.cpp apps/pes_match_teams.cpp src/pes/editsave.cpp src/pes/saves/save.cpp src/pes/saves/team_file.cpp src/pes/saves/format.cpp src/pes/saves/edit_folder.cpp src/pes/saves/system_file.cpp src/pes/vfs.cpp src/pes/vfs_sider.cpp src/pes/cpk.cpp src/pes/lighting.cpp src/pes/atsh.cpp src/pes/sun_sky.cpp src/pes/fox2.cpp src/pes/fpk.cpp src/pes/strcode.cpp src/pes/exe.cpp src/pes/mtar.cpp src/pes/sound_bank.cpp src/pes/hca.cpp src/pes/sound_mix.cpp src/pes/match_report.cpp
+  add_executable(pes_match apps/pes_match.cpp apps/pes_match_answers.cpp apps/pes_match_builds.cpp apps/pes_match_camera.cpp apps/pes_match_crt.cpp apps/pes_match_dispatch.cpp apps/pes_match_files.cpp apps/pes_match_flow.cpp apps/pes_match_frame.cpp apps/pes_match_heap.cpp apps/pes_match_hud.cpp apps/pes_match_men.cpp apps/pes_match_overrides.cpp apps/pes_match_pads.cpp apps/pes_match_people.cpp apps/pes_match_process.cpp apps/pes_match_state.cpp apps/pes_match_streams.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_jobs.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_light.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_abilities.cpp apps/pes_match_team_file.cpp apps/pes_match_teams.cpp apps/pes_match_record.cpp src/pes/saves/match_file.cpp src/pes/editsave.cpp src/pes/saves/save.cpp src/pes/saves/team_file.cpp src/pes/saves/format.cpp src/pes/saves/edit_folder.cpp src/pes/saves/system_file.cpp src/pes/vfs.cpp src/pes/vfs_sider.cpp src/pes/cpk.cpp src/pes/lighting.cpp src/pes/atsh.cpp src/pes/sun_sky.cpp src/pes/fox2.cpp src/pes/fpk.cpp src/pes/strcode.cpp src/pes/exe.cpp src/pes/mtar.cpp src/pes/sound_bank.cpp src/pes/hca.cpp src/pes/sound_mix.cpp src/pes/match_report.cpp
                  apps/pes_match_boot.cpp apps/pes_match_boot_folders.cpp apps/pes_match_boot_nets.cpp apps/pes_match_no_graphics.cpp src/pes/fmdl.cpp
                  ${GF_OS_MATCH} ${_pes_by_hand})
   if(TARGET pes_layer)
@@ -247,16 +261,24 @@ if(_pes_frame_layer)
     set(_address m)
     set(_place -static-pie)
   endif()
-  target_link_options(pes_match PRIVATE ${_place} LINKER:--wrap=_Z19pes_dispatch_lookup${_address} LINKER:--wrap=_Z20pes_dispatch_missing${_address} LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
+  target_link_options(pes_match PRIVATE ${_place} ${_pes_layer_link} LINKER:--wrap=_Z19pes_dispatch_lookup${_address} LINKER:--wrap=_Z20pes_dispatch_missing${_address} LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState LINKER:--wrap=_Z16pes_fn_14167E480R8PesState LINKER:--wrap=_Z16pes_fn_14167E6B0R8PesState
                       LINKER:--wrap=_Z16pes_fn_141EAE180R8PesState LINKER:--wrap=_Z16pes_fn_141EAE080R8PesState LINKER:--wrap=_Z16pes_fn_14195D080R8PesState LINKER:--wrap=_Z16pes_fn_141E9D2F0R8PesState LINKER:--wrap=_Z16pes_fn_1419C9320R8PesState
-                      LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState LINKER:--wrap=_Z16pes_fn_141B3BD20R8PesState LINKER:--wrap=_Z16pes_fn_140445E90R8PesState
+                      LINKER:--wrap=_Z16pes_fn_141EAD690R8PesState LINKER:--wrap=_Z16pes_fn_141EAD610R8PesState
+                      LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState LINKER:--wrap=_Z16pes_fn_141B3BD20R8PesState LINKER:--wrap=_Z16pes_fn_140445E90R8PesState LINKER:--wrap=_Z16pes_fn_1408CB0B0R8PesState
                       LINKER:--wrap=_Z16pes_fn_140E5A870R8PesState LINKER:--wrap=_Z16pes_fn_140E8FAF0R8PesState LINKER:--wrap=_Z16pes_fn_140E508C0R8PesState LINKER:--wrap=_Z16pes_fn_140E534E0R8PesState LINKER:--wrap=_Z16pes_fn_140E8E920R8PesState
                       LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState LINKER:--wrap=_Z16pes_fn_14038E6F0R8PesState
                       LINKER:--wrap=_Z24pes_service_fs_op_createR8PesState LINKER:--wrap=_Z25pes_service_fs_op_destroyR8PesState
                       LINKER:--wrap=_Z27pes_service_anime_singletonR8PesState
                       LINKER:--wrap=_Z16pes_fn_14001DC20R8PesState)
   set_target_properties(pes_match PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/apps)
+  # A layer that does not know of a hook may have inlined the function, and the hook would do nothing without a word.
+  find_package(Python3 COMPONENTS Interpreter REQUIRED)
+  add_custom_target(pes_hooks_check COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/dev/translate/check_hooks.py ${_pes_frame_layer} VERBATIM)
+  if(TARGET pes_layer)
+    add_dependencies(pes_hooks_check pes_layer)
+  endif()
+  add_dependencies(pes_match pes_hooks_check)
 endif()
 # Two development builds of it.
 # pes_match_emulate: what the layer lacks runs in a CPU emulator, and PES_FOUND names the file its addresses go to. Needs unicorn (pip install

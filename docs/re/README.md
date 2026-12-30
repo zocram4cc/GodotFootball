@@ -422,6 +422,7 @@ Reports:
 - [the camera settings of the options menu](pes-re-camera-settings.md)
 - [what the match camera looks at](pes-re-camera-target.md)
 - [stadium, pitch, crowd and the match camera](pes-re-stadium-camera.md)
+- [what the stadium's big screens show, and when](pes-re-stadium-screens.md)
 
 ## Sound and crowd
 
@@ -490,6 +491,7 @@ Reports:
 - [the on-screen elements of a match](pes-re-hud-ui.md)
 - [real PES: weather pictures and menu screens](pes-re-live-captures.md)
 - [the screens during and after a match: statistics, menus](pes-re-match-report.md)
+- [the pause's Replay: opening, steering and leaving it, and what is open](pes-re-match-replay.md)
 - [the menus before a match](pes-re-prematch-menu.md)
 
 ## Tuning values

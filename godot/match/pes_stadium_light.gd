@@ -7,17 +7,24 @@ const LOOK_EVERY_S := 0.5
 
 var _path: String
 var _stadium: Node3D
+var _wanted: PackedStringArray  # pes_match's options that say which light
+var _shown := false
 
-## `program` is pes_match's file and its first three arguments: state, image, PES folder.
-func start(stadium: Node3D, stadium_id: int, night: bool, season: int, weather: int, program: PackedStringArray) -> void:
+## Takes the light already worked out, if there is one. The stadium need not stand in the tree yet, so a thread may do it.
+func read(stadium: Node3D, stadium_id: int, night: bool, season: int, weather: int) -> void:
 	_stadium = stadium
 	# ponytail: a stadium pack that changes under the same number keeps its old light; delete the folder then
 	_path = FOLDER.path_join("st%03d_%s_%d_%s.light" % [stadium_id, "night" if night else "day", season, "wet" if weather != 0 else "fine"])
-	if _show():
+	_wanted = PackedStringArray(["--stadium", str(stadium_id), "--night", str(int(night)), "--weather", str(weather), "--season", str(season)])
+	_shown = _show()
+
+## In the tree: starts pes_match on a light that was missing, and shows it when it is done. `program` is pes_match's file and its first three
+## arguments: state, image, PES folder.
+func work_out(program: PackedStringArray) -> void:
+	if _shown:
 		return
 	DirAccess.make_dir_recursive_absolute(FOLDER)
-	OS.create_process(program[0], program.slice(1) + PackedStringArray(["--stadium-light", ProjectSettings.globalize_path(_path),
-			"--stadium", str(stadium_id), "--night", str(int(night)), "--weather", str(weather), "--season", str(season)]))
+	OS.create_process(program[0], program.slice(1) + PackedStringArray(["--stadium-light", ProjectSettings.globalize_path(_path)]) + _wanted)
 	var timer := Timer.new()
 	add_child(timer)
 	timer.timeout.connect(func() -> void: if _show(): timer.queue_free())

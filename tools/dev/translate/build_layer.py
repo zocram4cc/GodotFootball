@@ -3,9 +3,10 @@
 
 Usage: tools/build_pes_layer.sh --exe PES_EXE --out DIR [--jobs N] [--windows] [--by-lookup] [--cxxflags FLAGS]
 
-By default a function's registers are its own locals and memory is plain loads and stores, at -O2 (pes_regs.hpp). --by-lookup builds
-the slower form at -O1, every access through PesMem, for the check builds, which compare what is read and written. --cxxflags adds
-compiler flags, for speed measurements.
+By default a function's registers are its own locals and memory is plain loads and stores, at -O2 (pes_regs.hpp), and a direct call
+moves only the registers its callee needs (regsets.py). --by-lookup builds the slower form at -O1, every access through PesMem and
+every register moved, for the check builds, which compare what is read and written. --cxxflags adds compiler flags, for speed
+measurements.
 
 DIR/units holds the generated C++ (several functions a file), DIR/obj an object for each, both named by the hash of what they are made
 from; DIR/runs keeps the translation of each group of functions with what it asked of the list. So a second run translates only the groups a
@@ -18,6 +19,7 @@ import functools
 import glob
 import hashlib
 import json
+import lzma
 import os
 import re
 import shutil
@@ -28,6 +30,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import layer_list  # noqa: E402
+import regsets  # noqa: E402
 
 REPO = os.path.join(HERE, "..", "..", "..")
 RUNTIME = os.path.join(REPO, "src", "pes", "translated")  # the headers the generated code includes, and pes_native.cpp
@@ -113,10 +116,105 @@ def replaced_functions():
     return frozenset(out)
 
 
-def replaceable(text, replaced):
-    """text with the functions of replaced weak symbols: the program's own definition is then everybody's. Weak from the compiler on, not by
-    objcopy afterwards: clang++ would have inlined it into its callers in the unit, or dropped a call it saw does nothing."""
-    return re.sub(r"^void (?=pes_fn_(%s)\(PesState& s\) \{)" % "|".join(sorted(replaced)), "[[gnu::weak]] void ", text, flags=re.M) if replaced else text
+
+BOOT = os.path.join(REPO, "apps", "pes_match_boot.cpp")
+BOOT_EFFECTS = os.path.join(REPO, "apps", "pes_match_boot_effects.def")
+WRITTEN = re.compile(r"\{0x([0-9A-F]{9}), pes_fn_([0-9A-F]{9}),")
+EFFECT = re.compile(r"^EFFECT\(([0-9A-F]{9}), ([0-9A-F]{9}),", re.M)
+NETWORK = re.compile(r"\bkCode\[\] = \{((?:\{0x[0-9A-F]+, 0x[0-9A-F]+\},? ?)+)\}")
+
+
+def written_over():
+    """What pes_match_boot.cpp names of the functions whose entry PutInOurs writes a jump over: the addresses (hex) of kWrittenAnew
+    and its effects, and the address ranges whose scrambled functions Network() takes."""
+    with open(BOOT) as f:
+        boot = f.read()
+    with open(BOOT_EFFECTS) as f:
+        effects = EFFECT.findall(f.read())
+    listed = [theirs for va, theirs in WRITTEN.findall(boot)]
+    ranges = NETWORK.search(boot)
+    if not listed or not effects or not ranges:
+        raise SystemExit("build_layer.py no longer reads the lists of pes_match_boot.cpp (kWrittenAnew, its effects, Network's kCode)")
+    ranges = [(int(low, 16), int(high, 16)) for low, high in re.findall(r"\{0x([0-9A-F]+), 0x([0-9A-F]+)\}", ranges[1])]
+    return frozenset(listed) | frozenset(va for pair in effects for va in pair), ranges
+
+
+def scrambled(exe, ranges):
+    """The scrambled functions of the ranges, and where each jumps to, as Network() finds them in the image."""
+    low, high, out = 0x143A00000, 0x15B952000, set()  # ScrambledAt, kPesCodeHigh
+    with open(exe, "rb") as f:
+        for first, end in ranges:
+            f.seek(first - 0x140000000)  # the flat image: a file offset is an address from its base
+            code = f.read(end - first + 5)
+            for at in range(0, min(end - first, len(code) - 4), 16):
+                if code[at] == 0xE9:
+                    to = first + at + 5 + int.from_bytes(code[at + 1:at + 5], "little", signed=True)
+                    if low <= to < high:
+                        out |= {"%X" % (first + at), "%X" % to}
+    return out
+
+
+def patched_functions(exe):
+    """The addresses (hex) whose entry is written over at run time. With PES_BOOT_SKIP, the file of functions a start of PES's own
+    skips, its addresses too."""
+    listed, ranges = written_over()
+    skip, path = set(), os.environ.get("PES_BOOT_SKIP")
+    if path:
+        with open(path) as f:
+            skip = {"%X" % int(line.split()[0], 16) for line in f if line.strip()}
+    return listed | scrambled(exe, ranges) | skip
+
+
+def hooks(exe=None):
+    """Every function pes_match takes over, one word each: its own definitions, the wrapped ones, the ones it writes a jump over. A
+    layer built without knowing of one may have inlined it into its callers, and then the hook does nothing. Without the image the
+    ranges of Network() stand for its functions."""
+    listed, ranges = written_over()
+    named = replaced_functions() | wrapped_functions() | listed
+    return named | ({"%X-%X" % r for r in ranges} | (patched_functions(exe) if exe else set()))
+
+
+# A patched function: never inlined, nothing learnt from its body by a caller, and five bytes at its entry for the jump.
+PATCHED = "gnu::noinline, clang::optnone, gnu::patchable_function_entry(5)"
+
+
+def kept_apart(text, replaced, wrapped, patched):
+    """text with the hooked functions out of the compiler's reach. Replaced ones are weak symbols, so the program's own definition is
+    everybody's: weak from the compiler on, not by objcopy afterwards, or clang++ would have inlined it into its callers in the unit,
+    or dropped a call it saw does nothing. A call of a wrapped one that was inlined cannot be redirected by --wrap."""
+    attributes = {}
+    for functions, what in ((replaced, "gnu::weak"), (wrapped, "gnu::noinline"), (patched, PATCHED)):
+        for va in functions:
+            attributes.setdefault(va, []).append(what)
+    return re.sub(r"^void (?=pes_fn_([0-9A-F]{9})\(PesState& s\) \{)",
+                  lambda m: "[[%s]] void " % ", ".join(attributes[m[1]]) if m[1] in attributes else m[0], text, flags=re.M)
+
+
+def kept_table(addresses):
+    """The unit that tells the program which functions were kept apart: PutIn asks before it writes a jump."""
+    return ("#include <algorithm>\n#include <cstdint>\n#include <iterator>\nbool pes_layer_kept_apart(uint64_t va) {\n"
+            "  static constexpr uint64_t kKept[] = {%s};\n  return std::binary_search(std::begin(kKept), std::end(kKept), va);\n}\n"
+            % ", ".join("0x%XULL" % va for va in sorted(int(a, 16) for a in addresses)))
+
+
+def profile_flags(profile, out):
+    """The flags that build the layer as trained by `profile` (train_layer.py's file), or none, with one line that says why."""
+    with lzma.open(profile) as f:
+        text = f.read()
+    indexed = os.path.join(out, "profile-%s.profdata" % digest(text.decode()))
+    flag = "-fprofile-use=" + indexed
+    try:
+        if not os.path.exists(indexed):
+            tool = subprocess.run([COMPILE[0], "-print-prog-name=llvm-profdata"], capture_output=True, text=True, check=True).stdout.strip()
+            subprocess.run([tool, "merge", "-o", indexed + ".new", "-"], input=text, capture_output=True, check=True)
+            os.replace(indexed + ".new", indexed)
+        subprocess.run([COMPILE[0], flag, "-Werror", "-x", "c++", "-c", os.devnull, "-o", os.devnull], capture_output=True, check=True)
+    except (OSError, subprocess.CalledProcessError) as why:
+        said = getattr(why, "stderr", None) or str(why)
+        said = said.decode(errors="replace") if isinstance(said, bytes) else said
+        print("building without the profile %s: %s" % (os.path.basename(profile), said.strip().splitlines()[0]), flush=True)
+        return []
+    return [flag]
 
 
 def load_translator(exe, held):
@@ -174,21 +272,40 @@ def hold(held, locals_form=False):
     listed, in_locals = held, locals_form
 
 
+def facts_of(run):
+    """What regsets needs of each function of the run just translated (in_locals)."""
+    if not in_locals:
+        return [None] * len(run)
+    import xlate
+    return [xlate.FACTS.pop(int(va, 16), None) for va in run]
+
+
 def kept_run(exe, runs_dir, made_by, run):
-    """(name, translate_run's result), from runs_dir if this translator made it and the list still answers what it asked as it did then."""
+    """(name, translate_run's result, facts_of(run)), from runs_dir if this translator made it and the list still answers what it asked as it did then."""
     name = digest(made_by, *run) + ".json"
     path = os.path.join(runs_dir, name)
     if os.path.exists(path):
         with open(path) as f:
             kept = json.load(f)
         if all((va in listed) == answer for va, answer in kept["asked"].items()):
-            return name, [(text, None) for text in kept["texts"]]
+            return name, [(text, None) for text in kept["texts"]], kept["facts"]
     asked = Asked(listed)
     load_translator(exe, asked)
     result = translate_run(exe, run)
+    facts = facts_of(run)
     if not any(why for _, why in result):
-        put(path, json.dumps({"asked": asked.answers, "texts": [text for text, _ in result]}))
-    return name, result
+        put(path, json.dumps({"asked": asked.answers, "texts": [text for text, _ in result], "facts": facts}))
+    return name, result, facts
+
+
+def narrowed(results, runs, full):
+    """The results with every direct call moving only what its callee needs (regsets). full: the addresses (hex) that take all."""
+    functions = {}
+    for run, (_, _, facts) in zip(runs, results):
+        for va, fact in zip(run, facts):
+            functions[int(va, 16)] = (None, 0) if fact is None or va in full else tuple(fact)
+    found = regsets.summaries(functions)
+    return [(name, [(text and regsets.narrow(text, found), why) for text, why in result], facts) for name, result, facts in results]
 
 
 def put(path, text):
@@ -207,8 +324,9 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False):
     if unknown:
         raise SystemExit("pes_match replaces functions that are not in the address list: %s" % " ".join(sorted(unknown)))
     # The file's size tells PES2021.exe from a dump of the running game: their image ids are alike, some functions of theirs are not.
+    patched = patched_functions(exe)
     made_by = digest(image, str(os.path.getsize(exe)), *contents(sources + [os.path.join(HERE, "function_starts.txt")]), *(["locals"] if locals_form else []))
-    key = digest(made_by, *addresses, *sorted(wrapped), " ".join(sorted(replaced)))
+    key = digest(made_by, *addresses, *sorted(wrapped), " ".join(sorted(replaced)), " ".join(sorted(patched)))
     listing = os.path.join(out, "units.txt")
     if os.path.exists(listing):
         with open(listing) as f:
@@ -229,18 +347,24 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False):
     runs_dir, names = os.path.join(out, "runs"), set()
     with concurrent.futures.ProcessPoolExecutor(jobs, initializer=hold, initargs=(held, locals_form)) as pool:
         runs = list(groups(addresses, wrapped))
-        for run, (name, result) in zip(runs, pool.map(functools.partial(kept_run, exe, runs_dir, made_by), runs)):
+        results = []
+        for run, result in zip(runs, pool.map(functools.partial(kept_run, exe, runs_dir, made_by), runs)):
+            results.append(result)
+            done += len(run)
+            if len(results) % 50 == 0:
+                print("translated %d of %d functions" % (done, len(addresses)), flush=True)
+        if locals_form:
+            results = narrowed(results, runs, replaced | wrapped | patched)
+        for run, (name, result, _) in zip(runs, results):
             names.add(name)
             failed += [why for _, why in result if why]
-            unit(replaceable("".join(text for text, _ in result if text), replaced))
+            unit(kept_apart("".join(text for text, _ in result if text), replaced, wrapped, patched))
             originals += [text.replace("\nvoid pes_fn_%s(PesState& s) {" % va, "\nvoid pes_generated_%s(PesState& s) {" % va)
                           for va, (text, _) in zip(run, result) if va in replaced and text]
-            done += len(result)
-            if len(units) % 50 == 0:
-                print("translated %d of %d functions" % (done, len(addresses)), flush=True)
     if failed:
         raise SystemExit("%d listed functions cannot be in the layer:\n%s" % (len(failed), "\n".join(failed[:20])))
     unit("".join(originals))  # PES's side of the check build (pes_replace.hpp)
+    unit(kept_table(replaced | wrapped | patched))
     for name in set(os.listdir(runs_dir)) - names:
         os.remove(os.path.join(runs_dir, name))
     put(listing, "\n".join([key] + units) + "\n")
@@ -256,6 +380,7 @@ def main():
     ap.add_argument("--windows", action="store_true", help="for a pes_match.exe, compiled here with MinGW-w64's headers")
     ap.add_argument("--cxxflags", default="", help="more flags for the compiler, after the build's own (a later -O wins)")
     ap.add_argument("--by-lookup", action="store_true", help="every access through PesMem, for the check builds (slower)")
+    ap.add_argument("--profile", help="a training match's counts (train_layer.py): a faster layer; left out if this clang cannot read it")
     args = ap.parse_args()
     target_flags, archiver = (FOR_WINDOWS, "x86_64-w64-mingw32-ar") if args.windows else ([], "ar")
     more = (BY_LOOKUP_FLAGS if args.by_lookup else PLAIN_FLAGS) + args.cxxflags.split()
@@ -267,6 +392,9 @@ def main():
     for d in ("units", "obj", "runs"):
         os.makedirs(os.path.join(out, d), exist_ok=True)
 
+    if args.profile and not args.by_lookup:
+        more += profile_flags(args.profile, out)
+    put(os.path.join(out, "hooks.txt"), "".join(va + "\n" for va in sorted(hooks(exe))))
     units = translated_units(exe, made_for, addresses, out, args.jobs, not args.by_lookup)
     with open(os.path.join(RUNTIME, "pes_native.cpp")) as f:
         native = f.read()

@@ -27,7 +27,8 @@ has been rewritten by hand.
 | [developing.md](developing.md) | changing the code: where things are, replacing a PES function, finding why a match stops, tests |
 | [edit.md](edit.md) | your own teams: changing a line-up, taking teams out of PES 2017 to 2021 saves, skills and goal celebrations |
 | [system-file.md](system-file.md) | the game's settings in plain words: `system.conf` |
-| [../tools/pes21_import/README.md](../tools/pes21_import/README.md) | taking the two memory pictures of PES and checking them |
+| [match-file.md](match-file.md) | match files: watching a match again, on this PC or another |
+| [../tools/pes21_import/README.md](../tools/pes21_import/README.md) | taking the memory picture of PES and checking it |
 | [../tools/dev/README.md](../tools/dev/README.md) | checking the translation, playing many matches unattended, other development tools |
 | [../tools/dev/rendezvous/README.md](../tools/dev/rendezvous/README.md) | capturing a running PES |
 | [../tools/dev/diffharness/README.md](../tools/dev/diffharness/README.md) | comparing single functions with PES's own in an emulator |

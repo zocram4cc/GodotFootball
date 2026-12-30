@@ -146,6 +146,10 @@ A line holds, in this order:
 
 His own position is always an `A`.
 
+A playing style works only in the positions PES allows it in, so a centre-back with `Goal Poacher` plays as if he had none.
+To make every style work everywhere, switch on `Playing Styles : All Positions` in the game's match settings, or set
+`all playing styles  on` under `match` in [`system.conf`](system-file.md).
+
 See [Skills](#skills) and [goal celebrations](#goal-celebrations) below.
 
 ```text
@@ -274,7 +278,7 @@ Sole Trap, Roulette Touch, Chapeau Touch, Sombrero Touch, Turning Lean, Raw Stri
 Turn, Nedved Drive, Outside Touch and Robben Drive. [What each does, and whether you will see it](../src/pes/player_skills/README.md).
 
 `Star`, written in the same list, makes the crowd greet him as it does PES's stars. In PES this happens only before a
-penalty shoot-out; we have not seen it yet.
+penalty shoot-out: it picks the first taker who is a star or a very good finisher.
 
 ## Goal celebrations
 
@@ -285,49 +289,51 @@ A player has up to two. Write them at the end of his `skills` line:
 ```
 
 `1` to `162` are the celebrations PES's editor offers, `-` is none. From `163` on come the 35 celebrations PES keeps for
-single players; with these numbers any player can have them. If a player is given two from 163 on, only the first counts. PES does not
-show a player's celebration after every goal.
+single players; with these numbers any player can have them. If a player is given two from 163 on, only the first counts.
 
-The last column names the player where we know him; the middle one is his number in PES's database. What each celebration looks like is
-not written down yet.
+PES does not show a player's celebration after every goal. There is no button for it: in Coach Mode the computer chooses, and one from 163 on usually comes after one goal in four, or fewer.
 
-| celebration | PES player number | player |
-|---|---|---|
-| 163 | 815 |  |
-| 164 | 857 |  |
-| 165 | 866 |  |
-| 166 | 970 |  |
-| 167 | 1631 | Ronaldinho |
-| 168 | 2089 |  |
-| 169 | 2380 |  |
-| 170 | 2453 |  |
-| 171 | 2586 |  |
-| 172 | 2826 |  |
-| 173 | 3497 |  |
-| 174 | 4251 |  |
-| 175 | 7511 | Messi |
-| 176 | 8639 |  |
-| 177 | 36714 |  |
-| 178 | 42641 |  |
-| 179 | 113370 |  |
-| 180 | 115976 |  |
-| 181 | 117559 |  |
-| 182 | 118718 |  |
-| 183 | 121864 |  |
-| 184 | 123447 |  |
-| 185 | 125740 |  |
-| 186 | 130523 | Ronaldinho |
-| 187 | 133704 |  |
-| 188 | 134567 |  |
-| 189 | 134583 |  |
-| 190 | 134622 |  |
-| 191 | 134632 |  |
-| 192 | 134666 |  |
-| 193 | 134671 |  |
-| 194 | 134684 |  |
-| 195 | 136057 |  |
-| 196 | 136067 |  |
-| 197 | 136074 |  |
+The middle column is the player's number in PES's database. PES has some players more than once, for different times of their career,
+so a name can stand here twice. The celebration is then the same one, except for Beckham's three and Maradona's two: 23 different ones in all.
+The last column says what we saw in one film of each.
+
+| celebration | PES player number | player | what he does |
+|---|---|---|---|
+| 163 | 815 | David Beckham | runs and blows kisses with both hands |
+| 164 | 857 | Pep Guardiola | claps above his head and puts his hands to his mouth |
+| 165 | 866 | Xavi | puts a hand to his mouth, points up, then raises both arms |
+| 166 | 970 | Francesco Totti | holds his belly as he runs, kneels at the boards and leans far back |
+| 167 | 1631 | Ronaldinho | runs and waves a hand beside his head |
+| 168 | 2089 | Rafael van der Vaart | puts a hand to his mouth, raises both arms, then punches the air |
+| 169 | 2380 | Frank Rijkaard | jumps with both arms up, then shakes his fists with his team-mates |
+| 170 | 2453 | Diego Maradona | runs up to the camera until his face fills the picture |
+| 171 | 2586 | Zlatan Ibrahimović | stops and stands with his arms spread wide |
+| 172 | 2826 | Paul Gascoigne | spreads his arms, leans his head back, then bows forward |
+| 173 | 3497 | Diego Forlán | bends down, then jumps and punches the air |
+| 174 | 4251 | Xabi Alonso | jumps and punches the air |
+| 175 | 7511 | Lionel Messi | leans over the boards to a television camera, his hands at his face |
+| 176 | 8639 | Gerard Piqué | runs and puts a hand to his mouth, then his team-mates hug him |
+| 177 | 36714 | Arturo Vidal | runs with arms spread and holds a hand across his face |
+| 178 | 42641 | Philippe Coutinho | runs with arms spread, puts a hand to his mouth, then lifts both fists |
+| 179 | 113370 | Jan Koller | runs along the boards with arms spread, then lifts an arm to the crowd |
+| 180 | 115976 | Guti | puts a hand to his mouth, throws both arms up and punches the air |
+| 181 | 117559 | Diego Maradona | drops to his knees, hands over his face, then raises both arms to the sky |
+| 182 | 118718 | David Beckham | runs with arms spread until his team-mates catch him |
+| 183 | 121864 | Takefusa Kubo | runs with his head down and swings his arms, then a hug by the stands |
+| 184 | 123447 | David Beckham | runs with arms spread, stops with his legs apart and raises both arms |
+| 185 | 125740 | Krzysztof Piątek | slides on his knees, his forearms crossed in front of him |
+| 186 | 130523 | Ronaldinho | as 167 |
+| 187 | 133704 | Ronaldinho | as 167 |
+| 188 | 134567 | Xavi | as 165 |
+| 189 | 134583 | Pep Guardiola | as 164 |
+| 190 | 134622 | Rafael van der Vaart | as 168 |
+| 191 | 134632 | Frank Rijkaard | as 169 |
+| 192 | 134666 | Jan Koller | as 179 |
+| 193 | 134671 | Guti | as 180 |
+| 194 | 134684 | Zlatan Ibrahimović (most likely) | as 171 |
+| 195 | 136057 | Pep Guardiola | as 164 |
+| 196 | 136067 | Frank Rijkaard | as 169 |
+| 197 | 136074 | Xavi | as 165 |
 
 ## SYSTEM: the game's settings
 

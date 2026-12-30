@@ -125,6 +125,21 @@ void PesLighting::_bind_methods() {
   ClassDB::bind_method(D_METHOD("setup", "library", "stadium_id", "weather", "time_zone",
                                 "season", "hour", "minute"),
                        &PesLighting::setup);
+  ClassDB::bind_method(D_METHOD("prepare", "library", "stadium_id", "weather"), &PesLighting::prepare);
+}
+
+Ref<ImageTexture> PesLighting::SkyTable(int stadium_id, bool rain, const pes::Atmosphere& atmosphere) {
+  if (sky_table_.is_null() || sky_table_of_ != std::pair(stadium_id, rain)) {
+    sky_table_ = SkyTableTexture(atmosphere);
+    sky_table_of_ = {stadium_id, rain};
+  }
+  return sky_table_;
+}
+
+void PesLighting::prepare(const Ref<PesLibrary>& library, int stadium_id, int weather) {
+  if (library.is_null()) return;
+  std::string err;  // setup() says what is wrong
+  if (const auto rig = pes::LoadLightRig(library->vfs(), stadium_id, weather != 0, &err)) SkyTable(stadium_id, weather != 0, rig->atmosphere);
 }
 
 // The probes' own baked cubemaps of this time span, for the surfaces that mirror sharply (pes_mirror.gdshaderinc): PES's
@@ -347,7 +362,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
       skyMat->set_shader_parameter("beta_mie_cloudy", Vector3(a.mieScatteringOfCloudySky.x, a.mieScatteringOfCloudySky.y, a.mieScatteringOfCloudySky.z));
       skyMat->set_shader_parameter("height_rayleigh_cloudy", pes::CLOUDY_HEIGHT_RAYLEIGH);
       skyMat->set_shader_parameter("height_mie_cloudy", pes::CLOUDY_HEIGHT_MIE);
-      skyMat->set_shader_parameter("sky_table", SkyTableTexture(a));
+      skyMat->set_shader_parameter("sky_table", SkyTable(stadium_id, rain, a));
       // The sky's sun and moon/airglow intensities are lux·π·skyColorSunScale (sun-radiance §1.6: the live
       // moon slot reads 0.6283 = moonLux·π·0.2); the span's skyLightSunScale is not in them.
       const pes::SkyIntensities radiance = pes::SkyRadianceScales(s, a, pes::SunToDirection(a, useHour, useMinute));
@@ -411,7 +426,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   }
   // Exposure and the grading pair belong to the post chain: the PesPostEffect
   // on the camera's compositor takes the rig's values (godot/post/pes_post_effect.gd).
-  RenderingServer::get_singleton()->global_shader_parameter_set("pes_board_intensity", Vector3(s.modelIntensityBillNormal, s.modelIntensityAd, s.modelIntensityTvBox));
+  RenderingServer::get_singleton()->global_shader_parameter_set("pes_board_intensity", Vector4(s.modelIntensityBillNormal, s.modelIntensityAd, s.modelIntensityTvBox, s.modelIntensityTvLine));
   RenderingServer::get_singleton()->global_shader_parameter_set("pes_film_intensity", s.modelIntensityBillMovie);
   Camera3D* camera = parent ? Object::cast_to<Camera3D>(parent->get_node_or_null("Camera3D")) : nullptr;
   if (camera && camera->get_compositor().is_valid()) {

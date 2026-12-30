@@ -25,6 +25,13 @@ struct Fox2Entity;
 // A model entity's placement: its TransformEntity, or the identity when it names none.
 Transform FoxTransform(const Fox2File& file, const Fox2Entity& model);
 
+// A material of a screen's model that PES fills with one of its four screen pictures: the fox2's StadiumTexture binds it to TV_BOX00, TV_BOX01, TV_LINE00 or
+// TV_LINE01, numbered 0 to 3 as PES's own list of their names (0x143517540).
+struct ScreenMaterial {
+  std::string material;
+  int screen = 0;
+};
+
 // One model a stadium's fox2 files place: a fmdl inside a sibling .fpk with a
 // transform. fpk is the VFS path of the .fpk; member is the FpkEntry::path of
 // the .fmdl inside it (the modelFile FilePtr, leading '/' stripped).
@@ -38,6 +45,7 @@ struct PlacedModel {
   uint32_t direction = 0;  // fox2 "direction" (0..4 compass)
   uint32_t flags = 0;      // fox2 "flags"
   std::string guid;        // fox2 "guid", what the stadium's precomputed light calls it (StadiumLight::places)
+  std::vector<ScreenMaterial> screens;
 };
 
 // One row of common/etc/pesdb/Stadium.bin: the stadium id. Its content folder

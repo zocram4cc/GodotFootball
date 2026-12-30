@@ -81,7 +81,83 @@ replays: each cut goes through the cup's wipe as usual, and the pause menu stays
 
 ## Replay Control
 
-- INF: Replay Control is button 19. The goal's replay reads it at `0x1420B79E3` into `+0x669`, and the replay's vtable slot 1
-  (`0x1420B6980`) hands it out. Who asks for it, and what follows, was not traced.
-- Which button of a controller 8 and 19 are is not known. PES's own prompt shows A for Replay Control. Here A sends `skip` until Replay
-  Control is built.
+Read from the code and tried in a match on 29-12-26.
+
+**What it is.** A goal's replay asks its pad for button 1, A, in every frame (`0x1420B74FC`). Each press puts the next of four cameras of
+PES's in place: `CameraLow`, `CameraUp`, `CameraPlay`, `CameraWalk`, then the first again. The byte `+0x64C` holds the number of the camera
+that runs, the replay's own one too (`0x141B39020`); from any number above 3 the press leads to `CameraLow`.
+
+After one press of A the replay no longer ends by itself: a replay that ended after 1,212 frames without it still ran after 140,000. The skip
+button ends it. The other buttons leave its end as it is.
+
+**What steers a camera.** The cameras' own code, `0x142174000` to `0x142180000`, reads the pad:
+
+| read | where | what for |
+|---|---|---|
+| axis 1, buttons 12 and 13 | `0x142178F0E`, `0x142179872`, `0x14217B28C`, `0x14217C2B7` | one value: the stick, or the two buttons for its ends |
+| axes 2 and 3 | `0x142179EEB`, `0x142179F45`, `0x14217BABA` | the camera's two directions (INF) |
+| buttons 3, 4, 5, 7, 10, 11 | `0x1421741BF`, `0x14217B21A`, `0x14217BA0C` to `0x14217BA9A`, `0x14217C3F6` | not traced one by one |
+
+In the first three, LT and RT also choose a man (`+0x64D`), back and forward, and pass over those who are not there (`0x1420B7806`). INF: the
+man the camera follows.
+
+**X saves the replay.** That is button 19 (`0x1420B79E3`). The match's owner then goes to step 5 (`0x141FDB6F0`), which opens a page of PES's
+save system (`savesystem::ListSaveFlow`); the bar on the screen calls it `text_save`. While the word at `0x140A86560` is not 0, as during that
+page, the replay and its cameras take no buttons.
+
+**Which button is which.** PES numbers the buttons itself, and a text says what each number stands for: `B19B14` is "number 19 is the
+controller's button 14". The kinds are `B` a button, `A` an analog one, `M` and `P` the ends of a stick, `K` a key of the keyboard
+(`0x14258F8B0`). There are two such texts for an Xbox controller:
+
+| text | numbers | when |
+|---|---|---|
+| `0x142AC5CC0` | 0 to 17 | what the pads' library gives a new pad |
+| `0x14258F640` | 0 to 51 | what the game puts in its place (`0x140402660`) |
+
+| number | button | number | button |
+|---|---|---|---|
+| 0, 19 | X | 8, 27 | Start |
+| 1, 20 | A | 9, 28 | Back |
+| 2, 21 | B | 10, 11 | left, right stick pressed |
+| 3, 22 | Y | 12, 13 | up, down |
+| 4, 5 | LT, RT | 14, 15 | left, right |
+| 6, 7 | LB, RB | 16, 17 | B and A again |
+
+The controller's own order is taken to be that of XInput's bits (INF). It fits: 8, which skips, is Start, and 1 is A, as PES's prompt shows.
+
+Our saved matches have the smaller text, so their pads have 18 buttons. All that Replay Control asks for is among them. The save button is
+not, and it stays so: its page has not been tried here. The larger text comes when the byte `+0xBA` of the game's root (`0x14149A470`) changes to 1.
+
+**The keyboard is part of pad 1.** For the first pad `0x140402660` adds the keys of the user's settings to the text. The settings in the saved
+match `st_net` have `X` for A, `A` for X, `D` for B, `W` for Y and `V` for Start. The arrow keys are the left stick.
+
+**How the input gets there.** PES reads the controllers in a thread of its own (`0x141B5C880`), which does not run here. Its input step,
+`0x140402D80`, a job of every frame, takes over what was read. Two questions about windows stand in between, and `pes_match` has no window:
+
+- Is the game's window in front? The byte `+0xB8` of the game's root says so. While it is 0, the input step holds all pads at rest
+  (`+0xAC` of the pad manager). In the running PES it is 1.
+- Is the replay's bar the menus' window in front (`0x1420C2E60`)? If not, the owner sets the word at `0x140A86560` to 2, and the replay takes
+  no buttons.
+
+**Whose controller.** The replay listens to one pad, the number in its byte `+9`. In the match tried, the away team's goal named the second pad.
+INF: the scorers' side.
+
+**How it is done here.**
+
+1. `godot/match/pes_replay_pad.gd` gathers what the controllers and the keyboard hold and sends it as the order `pad`. The keys are those
+   above; `system.conf` can change those of the buttons. Meanwhile they do nothing for the coaches.
+2. `apps/pes_match_pads.cpp` shows that to PES in a replay alone, a goal's or [the pause's](pes-re-match-replay.md), as the pad the replay listens
+   to. At any other time both pads are at rest, or the match would take a press for a coach's.
+3. Before each frame of the replay it calls `0x141B5DFA0`, which reads the controllers. PES's whole round (`0x141B5DB50`) would ask
+   DirectInput too, which has no devices here.
+4. For the length of the replay the byte `+0xB8` is 1. `0x1420C2E60` always answers yes.
+
+Start, Space and Escape still skip.
+
+**The bar.** The game now draws PES's replay bar (`game2dReplay`) whenever PES shows it, and hides or shows it on Back. In the pause's replay PES
+shows it. In a goal's replay it did not, in the first 85 frames of one with no button pressed; whether a press brings it up there was not looked at.
+
+**Tried.** Each A put another camera in place, the stick moved it, LT and RT chose another man, seen in the game. Without a press a whole match
+is the same, frame by frame, as before the change. Four whole matches with random buttons in every replay (27 goals), each replay ended by the
+skip button, came to their end in `pes_match` and were the same as in `pes_match_emulate`. The first version on `main` had been tried in the emulator
+build only and stopped at every goal's replay: `pes_match` lacked the functions behind the pads, the cameras and the replay's bar.

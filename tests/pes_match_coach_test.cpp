@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "pes_match_coach.hpp"
+#include "pes_match_pads.hpp"
 #include "pes_state.hpp"
 
 void team_tick(PesState& s) __asm__("__wrap__Z16pes_fn_1404F6C30R8PesState");  // what PES calls
@@ -20,7 +21,10 @@ namespace {
 enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };  // PesState::gpr
 uint64_t g_order_at = 0;  // where PES's tick looks for its coach's order
 std::vector<std::array<int, 2>> g_seen;
+int g_input = -1;  // the writing end of the program's standard input
 std::vector<std::array<uint32_t, 3>> g_queued;
+std::vector<uint64_t> g_pad_calls;  // PES's functions about the pads, as they were called
+uint64_t g_root = 0;                // PES's own root object
 
 template <class T>
 T& Word(uint64_t at) { return *reinterpret_cast<T*>(at); }
@@ -42,6 +46,8 @@ void pes_fn_140A3EFA0(PesState& s) {
 uint64_t CallPes(uint64_t va, std::initializer_list<uint64_t> arguments) {
   const uint64_t* const a = arguments.begin();
   if (va == 0x141523430) Word<uint8_t>(a[0] + 0x21 * a[2] + 1) = uint8_t(100 + a[1]);
+  if (va == 0x14149A470) return g_root;
+  if (va == 0x141B5DFA0) g_pad_calls.push_back(va);
   return 0;
 }
 
@@ -66,6 +72,10 @@ const bool g_log = [] {
   const bool written = write(file, text.data(), text.size()) == ssize_t(text.size());
   close(file);
   setenv("PES_COACH_PLAY", path, 1);
+  // Orders that come in while a match runs: the tests write them here.
+  int in[2];
+  if (pipe(in) || dup2(in[0], STDIN_FILENO) != STDIN_FILENO) return false;
+  g_input = in[1];
   return written;
 }();
 
@@ -125,6 +135,55 @@ class Coach : public testing::Test {
   uint64_t game_, pads_, commands_, owner_, plan_, stack_, shown_, squad_[2], team_[2];
 };
 
+TEST_F(Coach, AReplayAloneSeesTheController) {
+  constexpr uint64_t kDevicesPage = 0x1437F0000, kDevicesSlot = 0x1437F0AF8, kRead = 0x141B5DFA0;
+  constexpr uint16_t kX = 0x4000;
+  ASSERT_EQ(mmap(reinterpret_cast<void*>(kDevicesPage), 0x1000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0),
+            reinterpret_cast<void*>(kDevicesPage));
+  const uint64_t replay = New(0x10);
+  g_root = New(0x200), Word<uint64_t>(kDevicesSlot) = New(0x300), Word<uint64_t>(owner_ + 0x138) = replay;
+  Word<uint8_t>(replay + 9) = 1;  // the away team scored
+  g_pad_calls.clear();
+
+  FeedReplay();
+  EXPECT_TRUE(g_pad_calls.empty()) << "nobody has given an order";
+  for (const char* wrong : {"pad", "pad 1 2 3", "pad 65536 0 0 0 0 0 0", "pad 0 256 0 0 0 0 0", "pad 0 0 0 40000 0 0 0", "pad 0 0 0 0 0 0 0 0", "pad x 0 0 0 0 0 0"})
+    EXPECT_FALSE(TakePadOrder(wrong)) << wrong;
+  FeedReplay();
+  EXPECT_TRUE(g_pad_calls.empty()) << "a line that is no order";
+
+  ASSERT_TRUE(TakePadOrder("pad 16384 0 255 -32768 32767 0 1"));
+  Word<uint8_t>(owner_ + 0x28) = 0x10;  // play
+  FeedReplay();
+  EXPECT_TRUE(g_pad_calls.empty());
+  EXPECT_EQ(PadShown(0).pad, PadInput{}) << "in play it is no coach's press";
+
+  Word<uint8_t>(owner_ + 0x28) = 0x11, Word<uint8_t>(owner_ + 0x2D) = 2;
+  FeedReplay();
+  EXPECT_TRUE(g_pad_calls.empty()) << "the highlights have orders of their own";
+
+  Word<uint8_t>(owner_ + 0x2D) = 0;
+  FeedReplay();
+  EXPECT_EQ(g_pad_calls, std::vector<uint64_t>{kRead});
+  EXPECT_EQ(Word<uint8_t>(g_root + 0xB8), 1) << "PES takes no input while its window is behind";
+  const PadState held = PadShown(1);
+  EXPECT_EQ(held.pad, (PadInput{kX, {0, 255}, {-32768, 32767, 0, 1}}));
+  EXPECT_EQ(PadShown(0).pad, PadInput{}) << "the other coach's stays at rest";
+  FeedReplay();
+  EXPECT_EQ(PadShown(1).packet, held.packet) << "nothing changed";
+
+  Word<uint8_t>(owner_ + 0x28) = 0x10;
+  g_pad_calls.clear();
+  FeedReplay();
+  EXPECT_EQ(g_pad_calls, std::vector<uint64_t>{kRead}) << "PES hears once that everything is let go";
+  EXPECT_EQ(Word<uint8_t>(g_root + 0xB8), 0);
+  EXPECT_EQ(PadShown(1).pad, PadInput{});
+  EXPECT_NE(PadShown(1).packet, held.packet);
+  FeedReplay();
+  EXPECT_EQ(g_pad_calls.size(), 1u);
+  munmap(reinterpret_cast<void*>(kDevicesPage), 0x1000);
+}
+
 TEST_F(Coach, OneTickOfHisSideSeesAnOrder) {
   ReadCoach(9);
   Tick(1);
@@ -160,6 +219,32 @@ TEST_F(Coach, AChangeIsAskedByTheMensNumbers) {
   Word<uint64_t>(game_ + 0x1928 - 8) = 0;  // a match being made
   ReadCoachBoard(board);
   EXPECT_EQ(board[0].men, 0);
+}
+
+TEST_F(Coach, ARepeatTakesItsOwnOrdersAndNoneThatComeIn) {
+  const auto come_in = [](const char* line) { ASSERT_EQ(write(g_input, line, strlen(line)), ssize_t(strlen(line))); };
+  RepeatOrders({{1000, "breaks wait"}, {1002, "skip"}}, 1002);
+  come_in("continue\n");
+  EXPECT_EQ(ReadCoach(1000), std::vector<std::string>{"breaks wait"});
+  come_in("continue\n");
+  EXPECT_TRUE(ReadCoach(1001).empty());
+  EXPECT_EQ(ReadCoach(1002), std::vector<std::string>{"skip"});
+  EXPECT_FALSE(AskedContinue());
+  EXPECT_TRUE(AskedSkip());
+  come_in("continue\n");
+  EXPECT_EQ(ReadCoach(1003), std::vector<std::string>{"continue"});  // past the file's end the match is played again
+  EXPECT_TRUE(AskedContinue());
+}
+
+// Once a repeat is another match, a break may come when the file's "continue" is long gone: the player's must count again.
+TEST_F(Coach, ARepeatThatPartedTakesThePlayersOrdersToo) {
+  RepeatOrders({{2001, "skip"}}, 9000);
+  ReleaseRepeat();
+  ASSERT_EQ(write(g_input, "continue\n", 9), 9);
+  EXPECT_EQ(ReadCoach(2000), std::vector<std::string>{"continue"});
+  EXPECT_EQ(ReadCoach(2001), std::vector<std::string>{"skip"});  // the file's are still given
+  EXPECT_TRUE(AskedContinue());
+  EXPECT_TRUE(AskedSkip());
 }
 
 TEST_F(Coach, AMatchIsOrderedWithItsSettings) {

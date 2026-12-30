@@ -23,7 +23,7 @@ uniform vec3 ball_to;     // cb4[4]
 
 const vec2 TURF_SPAN_M = vec2(139.82, 78.91);  // cb4[1]
 const vec2 TILING = vec2(32.0, 24.0);
-const float BLADE_M = 0.06;                    // how far a blade can sink
+const float BLADE_M = 0.06;                    // how far a blade can sink (TURF_BLADE_M, src/pes/turf.hpp)
 const vec3 DRIED = vec3(0.145098045, 0.321568638, 0.0352941193);
 const vec3 BROWN = vec3(0.270588249, 0.301960796, 0.227450982);
 const vec3 REPAIR = vec3(0.312435001, 0.40170899, 0.0);
@@ -47,7 +47,7 @@ void vertex() {
 	float push = max(dot(path, path) * 0.3 + 0.0125440005 - 0.5 * (dot(a, a) + dot(b, b)), 0.0) * (p.y + 10.0) * 16.0;
 	vec2 bend = (p.xz - 0.5 * (ball_from + ball_to).xz) * push;
 	// The blades sink into the ground towards the disc's edge, off the pitch and where the turf is worn.
-	vec2 r = (p.xz - focus) / 12.0;
+	vec2 r = (p.xz - focus) / 12.0;  // TURF_SINK_M
 	float d2 = dot(r, r);
 	vec2 muv = p.xz / TURF_SPAN_M + 0.5;
 	vec4 pitch = textureLod(Base_Tex_SRGB, muv, 0.0);

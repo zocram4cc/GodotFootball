@@ -1,7 +1,112 @@
 # PES21 hard-coded player IDs (Main, 21-10-26)
 
 Found by scanning the image for the player IDs as 32-bit immediates (capstone decode of each hit), then decompiling the
-sites. IDs from the owner; names are not asserted here.
+sites. The names stand in the first table.
+
+## Every special player by name (29 December)
+
+All numbers that PES treats in a way of their own, from its code and its three tables. The names come from the player lists of the games
+themselves: `Player.bin` in `dt10` of PES 2016, 2017, 2019, 2020 and 2021, and the lists of PES 2011 and 2012. A number means the same player in every
+one of them. Where a website is named, the number is in none of these lists.
+
+PES has some players several times, for different times of their career. "Special move" is the kind in `Definedatatable.bin`; the code asks for
+kinds 1, 2, 8, 17, 18 and 23 only.
+
+| number | player | what PES has for him | name from |
+|---|---|---|---|
+| 815 | David Beckham | goal celebration, motions of his own | PES 2019, 2020, 2021 |
+| 840 | Luís Figo | a rule in the code | PES 2019, 2020, 2021 |
+| 857 | Pep Guardiola | goal celebration | pesdb.net |
+| 865 | Carles Puyol | special move 4 | PES 2011, 2012, 2017 |
+| 866 | Xavi | goal celebration | PES 2011, 2012, 2016, 2017 |
+| 970 | Francesco Totti | goal celebration | PES 2011, 2012, 2016, 2017, 2020, 2021 |
+| 972 | Filippo Inzaghi | a rule in the code | PES 2011, 2012 |
+| 990 | Pavel Nedvěd | motions of his own | PES 2019, 2020, 2021 |
+| 1624 | Roberto Carlos | a rule in the code | PES 2011, 2012, 2019, 2020, 2021 |
+| 1630 | Romário | a rule in the code | PES 2019, 2020, 2021 |
+| 1631 | Ronaldinho | goal celebration, motions of his own | PES 2011, 2017, 2019, 2020, 2021 |
+| 2089 | Rafael van der Vaart | goal celebration | PES 2011, 2012, 2017, 2019, 2021 |
+| 2311 | Juan Román Riquelme | special moves 15 and 21 | PES 2011, 2012, 2017 |
+| 2344 | Roberto Baggio | a rule in the code | pesdb.net (PES 2016) |
+| 2380 | Frank Rijkaard | goal celebration | pes-files.com, faces of 408 legends |
+| 2453 | Diego Maradona | goal celebration | PES 2017, 2019, 2020, 2021 |
+| 2560 | John Terry | special move 2 | PES 2011, 2012, 2016, 2017, 2019 |
+| 2586 | Zlatan Ibrahimović | goal celebration | PES 2011, 2012, 2016, 2017, 2021 |
+| 2826 | Paul Gascoigne | goal celebration | pesmaster.com |
+| 3497 | Diego Forlán | goal celebration | PES 2011, 2012 |
+| 3582 | Robin van Persie | motions of his own, special move 23 | PES 2011, 2012, 2016, 2017, 2019, 2020 |
+| 3712 | Carlos Tévez | special move 10 | PES 2011, 2012, 2016, 2017, 2019, 2020, 2021 |
+| 3997 | Arjen Robben | motions of his own, special move 23 | PES 2011, 2012, 2016, 2017, 2020 |
+| 4073 | Andrés Iniesta | the crowd's cue for a star | PES 2011, 2012, 2016, 2017, 2019 |
+| 4251 | Xabi Alonso | goal celebration | PES 2011, 2012, 2016 |
+| 4522 | Cristiano Ronaldo | motions of his own, a rule in the code, special move 22 | PES 2011, 2012, 2016, 2017, 2019, 2020, 2021 |
+| 6337 | Philipp Lahm | special move 7 | PES 2011, 2012, 2016 |
+| 7329 | Sergio Ramos | special move 3 | PES 2011, 2012, 2016, 2017, 2019, 2020, 2021 |
+| 7511 | Lionel Messi | goal celebration | PES 2011, 2012, 2016, 2017, 2019, 2020, 2021 |
+| 8639 | Gerard Piqué | goal celebration | PES 2011, 2012, 2016, 2017, 2019, 2020, 2021 |
+| 8707 | Bafétimbi Gomis | special move 13 | PES 2011, 2012, 2016, 2017, 2019 |
+| 8822 | Giuseppe Rossi | special move 23 | PES 2011, 2012, 2016, 2017, 2019 |
+| 9612 | Jorge Valdivia | special move 18 | PES 2011, 2012, 2016, 2019, 2020 |
+| 15320 | Shinji Kagawa | the crowd's cue for a star, special move 20 | PES 2011, 2012, 2017, 2019, 2020, 2021 |
+| 33185 | Manuel Neuer | a rule in the code | PES 2011, 2012, 2016, 2017, 2019, 2020, 2021 |
+| 34873 | Diego Souza | a rule in the code | PES 2020 |
+| 34908 | Marcelo | a rule in the code | PES 2011, 2012, 2016, 2017, 2019, 2020, 2021 |
+| 36714 | Arturo Vidal | goal celebration | PES 2011, 2012, 2016, 2017, 2019, 2020, 2021 |
+| 36718 | Alexis Sánchez | the crowd's cue for a star | PES 2011, 2012, 2016, 2017, 2019, 2020, 2021 |
+| 38051 | Stevan Jovetić | special move 12 | PES 2011, 2012, 2016, 2017, 2019, 2020, 2021 |
+| 38240 | Mesut Özil | special move 9 | PES 2011, 2012, 2016, 2017, 2019, 2020, 2021 |
+| 38937 | Gaël Kakuta | special move 23 | PES 2011, 2012, 2016, 2019, 2020, 2021 |
+| 40323 | Pierre-Emerick Aubameyang | the crowd's cue for a star | PES 2011, 2012, 2017, 2019, 2020, 2021 |
+| 40352 | Neymar | motions of his own, a rule in the code, special moves 1 and 17 | PES 2012, 2016, 2017, 2019, 2020, 2021 |
+| 41083 | Eduardo Salvio | special move 23 | PES 2011, 2016, 2017, 2019, 2020, 2021 |
+| 41737 | R. Mora | special move 0 | PES 2011, 2012, 2016, 2017, 2019 |
+| 42316 | Antoine Griezmann | special move 11 | PES 2011, 2012, 2016, 2017, 2019, 2020, 2021 |
+| 42641 | Philippe Coutinho | goal celebration | PES 2012, 2016, 2017, 2019, 2020, 2021 |
+| 42838 | André | special move 19 | PES 2012, 2017, 2020 |
+| 43076 | Raphaël Varane | special move 5 | PES 2012, 2016, 2017, 2019, 2020, 2021 |
+| 43099 | Ryo Miyaichi | special move 16 | PES 2012, 2016 |
+| 43297 | Jefferson | special move 8 | PES 2012, 2016 |
+| 45640 | Dedé | special move 6 | PES 2016, 2017, 2019, 2020 |
+| 46037 | Bernard | special move 14 | PES 2019, 2020, 2021 |
+| 46235 | Lorenzo Insigne | a rule in the code | PES 2016, 2017, 2019, 2020, 2021 |
+| 55224 | R. Tsushima | special move 0 | PES 2016 |
+| 55252 | F. Sahnoune | special move 0 | PES 2016, 2017, 2019, 2020, 2021 |
+| 55280 | I. Generelo | special move 0 | PES 2016, 2017, 2019, 2020, 2021 |
+| 55282 | A. Lobato | special move 23 | PES 2016, 2017, 2019, 2020, 2021 |
+| 56297 | K. Shigeta | special move 0 | PES 2016, 2017, 2019, 2020, 2021 |
+| 58759 | Gabriel Barbosa | the crowd's cue for a star | PES 2016, 2017, 2020 |
+| 61327 | Ronaldo (Brazil) | a rule in the code | PES 2021 |
+| 102618 | Hachim Mastour | a rule in the code | PES 2016, 2017 |
+| 104488 | Ronaldo (Brazil) | a rule in the code | PES 2020, 2021 |
+| 109566 | Ronaldo (Brazil) | a rule in the code | PES 2020, 2021 |
+| 110562 | Ronaldo (Brazil) | a rule in the code | PES 2017, 2019, 2020, 2021 |
+| 113370 | Jan Koller | goal celebration | PES 2017, 2021 |
+| 114584 | Andrés Iniesta | the crowd's cue for a star | PES 2020, 2021 |
+| 115894 | Usain Bolt | a rule in the code | pesmaster.com (PES 2018) |
+| 115976 | Guti | goal celebration | pesdb.net |
+| 117559 | Diego Maradona | goal celebration | PES 2019, 2020, 2021 |
+| 118718 | David Beckham | goal celebration, motions of his own | PES 2019, 2020, 2021 |
+| 121864 | Takefusa Kubo | goal celebration | PES 2021 |
+| 123447 | David Beckham | goal celebration, motions of his own | PES 2019 |
+| 125740 | Krzysztof Piątek | goal celebration | PES 2020, 2021 |
+| 130523 | Ronaldinho | goal celebration, motions of his own | PES 2020, 2021 |
+| 133704 | Ronaldinho | goal celebration | pesdb.net (PES 2020) |
+| 134448 | David Beckham | a rule in the code | pes-files.ru, commentary names V8 |
+| 134563 | David Beckham | a rule in the code | pesdb.net |
+| 134567 | Xavi | goal celebration | pesdb.net |
+| 134583 | Pep Guardiola | goal celebration | pes-files.ru, commentary names V8 |
+| 134622 | Rafael van der Vaart | goal celebration | pes-files.ru, commentary names V8 |
+| 134632 | Frank Rijkaard | goal celebration | pes-files.ru, commentary names V8 |
+| 134666 | Jan Koller | goal celebration | pes-files.ru, commentary names V8 |
+| 134671 | Guti | goal celebration | pes-files.ru, commentary names V8 |
+| 134684 | Zlatan Ibrahimović (INF) | goal celebration | none; he shares his scene with 2586, see "All places, scanned again (26 December)" |
+| 136057 | Pep Guardiola | goal celebration | PES 2021 |
+| 136067 | Frank Rijkaard | goal celebration | PES 2021 |
+| 136074 | Xavi | goal celebration | PES 2021 |
+
+**Without a name:** the stars 114585 to 114588 (INF: Iniesta, as 114584 is). They are in none of the lists above.
+
+PES 6 numbers its players differently: Ronaldinho is 1044 there and 1631 later, Valdés 3133 and 4072, Villa 4041 and 7444. Its lists do not help.
 
 ## 1. A curled long-kick swap for five players (FUN_14071E570)
 `FUN_14071E570(player, row, column, flag)` picks a kick clip from the table (FUN_1406ABB30). If the player id
@@ -44,11 +149,10 @@ owner can map ids to players. ID 7511 has no compare anywhere.
 |115894|0x1406CC720 (A62D90)|in MOVESTEP's band: jumps to LAB_1406CCA88 for him|
 |33185 and the five kick ids|§1, §3||
 
-## 5. Names (looked up 21-10-26: pesdb.net/pes2021?id=N, pesmaster.com player pages)
+## 5. What each does (21-10-26; the names of all stand at the top)
 |id|player|site behaviour (§1-§4)|
 |---|---|---|
-|815, 118718, 134563|D. Beckham (three cards; pesdb)|the beckham_2002 curled long kick (§1)|
-|123447, 134448|not in either 2021 database [INF: further Beckham cards, by their place in the same compare chain]|same; 134448 also in FUN_1406B3560|
+|815, 118718, 123447, 134448, 134563|D. Beckham (five cards)|the beckham_2002 curled long kick (§1); 134448 also in FUN_1406B3560|
 |33185|M. Neuer (pesdb)|six branches incl. two keeper-positioning sites reading the team point (§3): the sweeper keeper|
 |972|F. Inzaghi (pesdb)|six team-AI sites (A62D90), not decoded|
 |1624|R. Carlos (pesdb)|six sites, not decoded|
@@ -60,7 +164,7 @@ owner can map ids to players. ID 7511 has no compare anywhere.
 |40352|Neymar (pesmaster)|forces action kind 0x93/0x94|
 |34873|Diego Souza (pesmaster, PES 2020)|one site|
 |115894|U. Bolt (pesmaster, PES 2018)|a jump inside MOVESTEP's band (0x1406CC720): a locomotion special case|
-|2344|not found in either database; GUESS (owner, unverified): Roberto Baggio|one site|
+|2344|Roberto Baggio|one site|
 
 ## 6. Bolt (115894), read in full (Main, 21-10-26)
 - The id occurs exactly once in the whole image: `cmp eax, 0x1C4B6` at 0x1406CC720, inside FUN_1406CBF70 (a MOVESTEP helper: it writes the rate word req[0x4A] and, in kind 3, issues a clip from DAT_1425DDCF0 at [style req[0x50]·0x10 + band]). No data table holds the id.
@@ -126,8 +230,8 @@ missed its 17 callers:
 | 1631 Ronaldinho | `1407AC95D`; four in `0x1407D9570`; `1407DA269`; `1407DA873`, `1407DAB3B`; `1407DDFAC`; `14082E625`; `1408505B5`, `140850899`, `140850BF7` |
 | 4522 C. Ronaldo | `14085068E` |
 | 34908 Marcelo | `1408508C4` |
-| 114584 (not looked up) | `1408509CF` |
-| 46235 (not looked up) | `14085168A` |
+| 114584 Iniesta | `1408509CF` |
+| 46235 Insigne | `14085168A` |
 
 Seen, in `0x1407D9570`, which turns the kind of a feint into another: for Ronaldinho, or for everybody while the owner's setting `test_personal_feint` of `feint.o` is 1,
 the kinds 0x35, 0x36, 0x49 and 0x4A become 0x4C, 0x4B, 0x4D and 0x4E. **Four feints are his alone**, and no skill opens them.
@@ -192,8 +296,8 @@ tables). They rest on this (inferred): the computer's think units build feint an
 | Iniesta 114584 | `1408509CF` | roulette on the first touch | COM | none yet |
 | Insigne 46235 | `14085168A` | two `feint_chapeau` motions | COM | none yet |
 | Diego Souza 34873 | `14084D93E` | counts as having Sombrero in one trap choice | COM | none yet |
-| 2344 (no name) | `14085EE4E` | his first touch gets no error (`1408614C0` is left out) unless he touched the ball last | COM | Raw Strike |
-| 40323, 4073, 15320, 36718, 58759, 114584 to 114588 | `14048A774` on | chooses the crowd's cue for a "star" | sound | none (not a skill) |
+| Roberto Baggio 2344 | `14085EE4E` | his first touch gets no error (`1408614C0` is left out) unless he touched the ball last | COM | Raw Strike |
+| Aubameyang 40323, Iniesta 4073 and 114584, Kagawa 15320, A. Sánchez 36718, Gabriel Barbosa 58759, 114585 to 114588 | `14048A774` on | chooses the crowd's cue for a "star" | sound | none (not a skill) |
 
 ### By a list of single players (data tables)
 
@@ -201,23 +305,53 @@ tables). They rest on this (inferred): the computer's think units build feint an
 
 | kind | players | asked at | acts on | card |
 |---|---|---|---|---|
-| 1 | 40352 | `1407D994E`, `1407D99DB` (feints 0x69, 0x6A) | pad | none yet |
-| 2 | 2560 | `14072C080`: the block of a shot in the box as a dive (`blockside_3_0_y02_fishdive`) | COM | Box Crosser |
-| 8 | 43297 | `14074D41B`: flag 0x20 in a motion request; no reader found | COM | Eighth Move |
-| 17 | 40352 | `1407AC9B2`, `1407BFC15`, `1407DC6BB` (one way of falling) | COM | none yet |
-| 18 | 9612 | `1407DB017`, `1407DB60D` (turns 0x67, 0x68) | COM | none yet |
-| 23 | 3582, 3997, 8822, 8937, 38937, 41083, 55282 | `1407DAE05`, `1407DB3F5` (the cut) | COM | Cut-in Touch |
+| 1 | Neymar 40352 | `1407D994E`, `1407D99DB` (feints 0x69, 0x6A) | pad | none yet |
+| 2 | Terry 2560 | `14072C080`: the block of a shot in the box as a dive (`blockside_3_0_y02_fishdive`) | COM | Box Crosser |
+| 8 | Jefferson 43297 | `14074D41B`: flag 0x20 in a motion request; no reader found | COM | Eighth Move |
+| 17 | Neymar 40352 | `1407AC9B2`, `1407BFC15`, `1407DC6BB` (one way of falling) | COM | none yet |
+| 18 | Valdivia 9612 | `1407DB017`, `1407DB60D` (turns 0x67, 0x68) | COM | none yet |
+| 23 | van Persie 3582, Robben 3997, G. Rossi 8822, Kakuta 38937, Salvio 41083, A. Lobato 55282 | `1407DAE05`, `1407DB3F5` (the cut) | COM | Cut-in Touch |
 
 Kinds 0, 3 to 7, 9 to 16 and 19 to 22 stand in the file (C. Ronaldo has 22) and no code asks for them.
 
 `Derivationdatatable.bin` (motions of his own): Neymar, 8 sole feints (pad; none yet); Nedved 990, curled long kick (none yet); Ronaldinho 1631 and 130523,
-kick, free kick, penalty (Joga Bonito); Beckham, kick and free kick (Curl Master); C. Ronaldo, two instep kicks (Step Master); 3582, an outside kick, and 3997,
-an instep kick (none yet). The decode document's line for player 1632 is wrong: the file has no entry for him.
+kick, free kick, penalty (Joga Bonito); Beckham, kick and free kick (Curl Master); C. Ronaldo, two instep kicks (Step Master); van Persie 3582, an outside
+kick, and Robben 3997, an instep kick (none yet). The decode document's line for player 1632 is wrong: the file has no entry for him.
 
-The goal celebration table (in the object at `0x1436F4FB8`, `+0x438`, number to scene; read by `0x140478190`), 35 entries, from the menu state:
-815, 857, 866, 970, 1631, 2089, 2380, 2453, 2586, 2826, 3497, 4251, 7511 (Messi), 8639, 36714, 42641, 113370, 115976, 117559, 118718, 121864, 123447,
-125740, 130523, 133704, 134567, 134583, 134622, 134632, 134666, 134671, 134684, 136057, 136067, 136074. About twenty different scenes: **not carded**, and a
-card cannot say whose celebration; the owner or Main has to decide.
+The goal celebration table is a map from number to scene, in the object at `0x1436F4FB8`, `+0x438`, read by `0x140478190`. Read from two saved states, both the
+same: 35 numbers, 23 scenes.
+
+| scene | its name in `table_goal.bin` | player | numbers | in a team file |
+|---|---|---|---|---|
+| 196801 | `GOAL_CELEBRATE_0005` | Diego Maradona | 117559 | 181 |
+| 196802 | `GOAL_CELEBRATE_0033` | Diego Maradona | 2453 | 170 |
+| 196803 | `GOAL_CELEBRATE_0023` | David Beckham | 123447 | 184 |
+| 196804 | `GOAL_CELEBRATE_0024` | David Beckham | 815 | 163 |
+| 196805 | `GOAL_CELEBRATE_0237` | David Beckham | 118718 | 182 |
+| 196807 | `GOAL_CELEBRATE_0264` | Arturo Vidal | 36714 | 177 |
+| 196808 | `GOAL_CELEBRATE_0037` | Krzysztof Piątek | 125740 | 185 |
+| 196809 | `GOAL_CELEBRATE_0041` | Jan Koller | 113370, 134666 | 179, 192 |
+| 196810 | `GOAL_CELEBRATE_0044` | Rafael van der Vaart | 2089, 134622 | 168, 190 |
+| 196811 | `GOAL_CELEBRATE_0049` | Guti | 115976, 134671 | 180, 193 |
+| 196812 | `GOAL_CELEBRATE_0050` | Pep Guardiola | 857, 134583, 136057 | 164, 189, 195 |
+| 196813 | `GOAL_CELEBRATE_0039` | Zlatan Ibrahimović | 2586, 134684 | 171, 194 |
+| 196814 | `GOAL_CELEBRATE_0043` | Paul Gascoigne | 2826 | 172 |
+| 196815 | `GOAL_CELEBRATE_0048` | Xabi Alonso | 4251 | 174 |
+| 196816 | `GOAL_CELEBRATE_0312` | Diego Forlán | 3497 | 173 |
+| 196893 | `GOAL_CELEBRATE_0278` | Lionel Messi | 7511 | 175 |
+| 196894 | `GOAL_CELEBRATE_0283` | Takefusa Kubo | 121864 | 183 |
+| 196931 | `GOAL_CELEBRATE_0032` | Philippe Coutinho | 42641 | 178 |
+| 196932 | `GOAL_CELEBRATE_0025` | Gerard Piqué | 8639 | 176 |
+| 196933 | `GOAL_CELEBRATE_0034` | Francesco Totti | 970 | 166 |
+| 196934 | `GOAL_CELEBRATE_0275` | Ronaldinho | 1631, 130523, 133704 | 167, 186, 187 |
+| 196935 | `GOAL_CELEBRATE_0045` | Frank Rijkaard | 2380, 134632, 136067 | 169, 191, 196 |
+| 196936 | `GOAL_CELEBRATE_0313` | Xavi | 866, 134567, 136074 | 165, 188, 197 |
+
+**All 23 seen in our game** (30 December, one film each; what the man does stands in `docs/edit.md`). For the films a changed program put the asked player's number
+at `0x14047826F` and `0x1404782DB`, and held the scorer's mode (`+0x48` of his record) at 2, his own celebration. That confirms mode 2. PES opens the files of all 35 at the start
+of a match, not after the goal.
+
+Numbers that share a scene are always the same man wherever both have a name. That is why 134684 is taken for Ibrahimović.
 
 Ronaldo (R9: 61327, 104488, 109566, 110562): no rule in the code and no entry in the three tables.
 

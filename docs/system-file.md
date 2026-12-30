@@ -4,6 +4,27 @@
 choices beside it. Change it in any text editor, or in the game's menus: a menu rewrites only the value you changed, and keeps
 your lines, their order and your comments.
 
+## Your PES 2021 settings
+
+If you have played PES 2021 on this PC, the new file starts with your settings from it:
+
+- the settings you last had for an exhibition match: level, length, extra time, penalties, injuries, substitutions, condition,
+  stadium, weather, grass, pitch and ball;
+- the camera you use in exhibition matches;
+- radar, player plates, player names and score;
+- the seven volumes.
+
+The game reads the `SYSTEM00000000` of the account that played last, in `Documents/KONAMI/eFootball PES 2021 SEASON UPDATE`, and
+never writes to it. If your save is elsewhere, set the `PES_SAVES` environment variable to the folder that holds it before the
+first start. The top of the file names the save it used. If the game cannot read your save, it says so in the terminal and the
+file starts with the usual settings.
+
+A setting keeps the new file's usual value where PES leaves it to chance (a random stadium, say) or where `system.conf` has no
+such choice (PES's Player camera). PES's picture settings and your keys are not taken.
+
+A `system.conf` that is already there is never changed by this. To take your PES settings again, rename or delete `system.conf`;
+your own changes to it go with it.
+
 ## Where it is
 
 The game uses the first of these that there is:
@@ -47,4 +68,4 @@ skipped, and the message names the nearest one; a value out of range leaves its 
 The two teams, their kits and which controller plays for which side belong to one match, so they are chosen each time. The buttons
 of a controller are PES's own and cannot be changed yet.
 
-PES 2021's own settings (`SYSTEM00000000`, beside its `EDIT00000000`) are not read yet ([why](re/pes-re-system-save.md)).
+Which of PES's settings the game takes, and which it has no setting for: [PES's SYSTEM save](re/pes-re-system-save.md).

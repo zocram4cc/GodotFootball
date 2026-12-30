@@ -20,6 +20,7 @@
 
 #include "pes/editsave.hpp"
 #include "pes/player_skills/names.hpp"
+#include "pes/saves/pes_system.hpp"
 #include "pes/saves/save_data.hpp"
 
 namespace {
@@ -680,6 +681,112 @@ TEST(Pes21, APlayersEntryReadsBackThroughThePes21Reader) {
   EXPECT_EQ(look.skin, 7);
   EXPECT_EQ(look.socks, 2);
   EXPECT_TRUE(look.shirtTailOut);
+}
+
+// --- PES 2021's SYSTEM save (docs/re/pes-re-system-save.md): 0x50 bytes of its own, then the head of PES's record of settings.
+
+constexpr size_t kRecordAt = 0x50, kRecordBytes = 0x35960;
+
+std::vector<uint8_t> SystemData(const std::vector<std::pair<size_t, std::vector<uint8_t>>>& record) {
+  std::vector<uint8_t> data(kRecordAt + kRecordBytes, 0);
+  const uint32_t head[] = {0x10, uint32_t(kRecordAt), uint32_t(kRecordBytes), 10100};
+  std::memcpy(data.data(), head, sizeof head);
+  for (const auto& [at, bytes] : record) std::copy(bytes.begin(), bytes.end(), data.begin() + ptrdiff_t(kRecordAt + at));
+  return data;
+}
+
+std::vector<uint8_t> SystemSave(const std::vector<uint8_t>& data) { return Container(u"eFootball PES 2021 SEASON UPDATE", 0xD0, data); }
+
+TEST(PesSystem, FillsSystemConfFromAnExhibitionMatchesSettings) {
+  const std::vector<uint8_t> save = SystemSave(SystemData({
+      {0x13040, {7, 0, 9, 9, 9}},                                    // another way of playing: its camera does not count
+      {0x13040 + 6 * 14, {6, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9}},         // Dynamic Wide Custom: its own three
+      {0x130A4, {2, 25, 0, 1, 5, 1, 0, 7, 3}},                       // level, minutes, injuries, conditions, ET, shoot-out, substitutions
+      {0x13100, {0xFF, 0xFF, 2, 3, 0, 2, 1, 1, 18, 0, 1, 1, 0, 1, 2, 0}},  // an empty place, then the stadium last played in
+      {0x13158, {22, 0}},
+      {0x1300C, {2}}, {0x13010, {1}}, {0x13012, {0}}, {0x13014, {1}},
+      {0x1301A, {1, 2, 3, 4, 5, 6, 15}},
+  }));
+  std::string why;
+  const auto file = NewFromPesSystem(save, "/saves/SYSTEM00000000", &why);
+  ASSERT_TRUE(file) << why;
+  std::vector<std::string> told;
+  const SystemFile read = SystemFile::Read(file->Text(), &told);  // as the next start reads it
+  EXPECT_TRUE(told.empty()) << told.front();
+  const std::pair<const char*, const char*> wanted[] = {
+      {"camera", "4"}, {"camera-zoom", "4"}, {"camera-height", "5"}, {"camera-angle", "6"},
+      {"level", "2"}, {"minutes", "25"}, {"injuries", "0"}, {"home-condition", "1"}, {"away-condition", "5"},
+      {"extra-time", "1"}, {"shoot-out", "0"}, {"substitutions", "7"}, {"extra-substitutions", "3"},
+      {"stadium", "18"}, {"night", "1"}, {"weather", "1"}, {"season", "1"}, {"grass", "2"}, {"pitch", "0"}, {"ball", "22"},
+      {"radar", "0"}, {"plates", "0"}, {"names", "1"}, {"score", "0"},
+      {"menu-sounds", "1"}, {"music", "2"}, {"commentary", "3"}, {"crowd", "4"}, {"announcer", "5"}, {"stadium-music", "6"},
+      {"pitch-sounds", "15"},
+  };
+  for (const auto& [key, value] : wanted) EXPECT_EQ(read.Value(key), std::optional<std::string>(value)) << key;
+  EXPECT_NE(file->Text().find("from /saves/SYSTEM00000000\n"), std::string::npos);
+}
+
+TEST(PesSystem, LeavesWhatPesLeavesToChanceOrWeLackAsANewFileHasIt) {
+  const std::vector<uint8_t> save = SystemSave(SystemData({
+      {0x13040 + 6 * 14, {10, 0, 11, 11, 11}},                  // PES's Player camera, which we lack, and steps out of range
+      {0x13100, {0xFE, 0xFF, 2, 3, 0, 2, 1, 1}},                // random stadium, time, weather and season
+      {0x13158, {0xFD, 0xFF}},                                  // random ball
+      {0x1301A, {16}},
+  }));
+  std::string why;
+  const auto file = NewFromPesSystem(save, "x", &why);
+  ASSERT_TRUE(file) << why;
+  const SystemFile fresh = SystemFile::New();
+  for (const char* key : {"camera", "camera-zoom", "camera-height", "camera-angle", "stadium", "night", "weather", "season", "ball", "menu-sounds"})
+    EXPECT_EQ(file->Value(key), fresh.Value(key)) << key;
+  EXPECT_EQ(file->Value("grass"), std::optional<std::string>("1"));
+}
+
+TEST(PesSystem, AStadiumCameraTakesTheStepsOfItsCustomCamera) {
+  const std::vector<uint8_t> save = SystemSave(SystemData({{0x13040 + 6 * 14, {12, 0, 1, 1, 1, 2, 2, 2, 7, 8, 9}}}));
+  std::string why;
+  const auto file = NewFromPesSystem(save, "x", &why);
+  ASSERT_TRUE(file) << why;
+  EXPECT_EQ(file->Value("camera"), std::optional<std::string>("0"));
+  EXPECT_EQ(file->Value("camera-zoom"), std::optional<std::string>("7"));
+  EXPECT_EQ(file->Value("camera-angle"), std::optional<std::string>("9"));
+}
+
+TEST(PesSystem, ReadsNothingFromACutSaveAnotherVersionOrAnotherLayout) {
+  const std::vector<uint8_t> data = SystemData({});
+  std::vector<uint8_t> cut = SystemSave(data);
+  cut.resize(cut.size() - 1000);
+  std::vector<uint8_t> moved = data;
+  moved[12] += 1;
+  const struct {
+    std::vector<uint8_t> save;
+    const char* said;
+  } broken[] = {{cut, "cut off"},
+                {std::vector<uint8_t>(235984, 0), "not a PES 2021 SYSTEM save"},
+                {Container(u"eFootball PES 2020", 0xD0, data), "PES 2020"},
+                {SystemSave(moved), "does not know"}};
+  for (const auto& b : broken) {
+    std::string why;
+    EXPECT_FALSE(NewFromPesSystem(b.save, "x", &why)) << b.said;
+    EXPECT_NE(why.find(b.said), std::string::npos) << why;
+    EXPECT_EQ(why.find('\n'), std::string::npos) << why;
+  }
+}
+
+TEST(PesSystem, TakesTheSavesOfTheAccountThatPlayedLast) {
+  if (std::getenv("PES_SAVES")) GTEST_SKIP() << "PES_SAVES names the folder";
+  const std::filesystem::path documents = std::filesystem::temp_directory_path() / "gf_pes_saves_folder_test";
+  const std::filesystem::path game = documents / "KONAMI" / "eFootball PES 2021 SEASON UPDATE";
+  std::filesystem::remove_all(documents);
+  EXPECT_TRUE(PesSavesFolder(documents).empty());
+  const auto now = std::filesystem::file_time_type::clock::now();
+  for (const auto& [account, age] : {std::pair{"1", 2}, std::pair{"2", 1}, std::pair{"3", 3}}) {
+    std::filesystem::create_directories(game / account / "save");
+    std::ofstream(game / account / "save" / "SYSTEM00000000") << 'x';
+    std::filesystem::last_write_time(game / account / "save" / "SYSTEM00000000", now - std::chrono::hours(age));
+  }
+  EXPECT_EQ(PesSavesFolder(documents), game / "2" / "save");
+  std::filesystem::remove_all(documents);
 }
 
 }  // namespace

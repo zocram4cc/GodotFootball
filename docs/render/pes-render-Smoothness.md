@@ -69,18 +69,114 @@ switched once, at 30 m.
   (534 of 2M pixels off by more than 32, against 65 between two pictures of one build), but only 0.2 ms: 7.59 to 7.39 ms a picture at the
   median, both in turn in one run, play camera at night (load 10). The bodies' texture reads cost about what the bones' did.
 
+## The loading page (30 December)
+
+The page with its turning ball stood still for 3 to 4 seconds while the stadium was built. Now a thread builds behind it: the pause pages, the
+scoreboard, the players and officials, the stadium, the crowd, the staff and the sky. A second thread works out the sky's table meanwhile. The match
+takes no step while they build. A film, and a player who comes on during a match, are built at once, as before.
+
+Stadium 29 at 1920x1080, three runs each, on a shared machine. "Before" is the same match without the threads:
+
+| vsync | | first picture of the match | page stands | pictures over 50 ms | longest |
+|---|---|---|---|---|---|
+| 60 Hz | before | 11.65 to 11.74 s | 8.5 s | 21 | 3.3 s |
+| 60 Hz | now | 11.72 to 11.84 s | 8.9 to 9.1 s | 5 | 0.22 to 0.27 s |
+| off | before | 11.30 to 11.39 s | 8.1 to 8.2 s | 16 | 3.2 s |
+| off | now | 11.62 to 11.81 s | 8.8 to 9.1 s | 5 or 6 | 0.21 to 0.25 s |
+
+The page's time grew by more than the first picture's delay because the page now comes up about 0.4 s sooner. After it goes, no picture took over
+33 ms.
+
+Three traps for a thread that builds Godot objects:
+
+- Some calls are answered by the renderer only once a picture: `Material.duplicate()`, `Node.duplicate()` of a mesh and `Texture2D.get_image()`.
+  The builders use `CopyMaterial`, `CopyModel` and `LoadPesImage` instead. `godot_thread_build_test` catches such calls, but not the vsync trap below,
+  because it runs without a renderer.
+- With vsync, the main thread holds the renderer while it waits for the screen, and the thread then gets about one texture per picture: the first
+  picture came at 18.2 s. The loading page is therefore drawn at 30 pictures a second. The player's own settings, applied while it stands, must not
+  undo this.
+- After an `await`, do not find new child nodes by counting: nodes queued to be freed have gone meanwhile, and the stadium stayed visible round the
+  tunnel scene.
+
+Each stadium built also left its template models behind. Six stadiums built and freed in turn used to keep 2,367 nodes and 1,057 MB of Godot's
+memory; they now keep no node and 45 MB.
+
+Still over 50 ms, and not solved:
+
+- one picture of 0.21 to 0.27 s while one player is built. Every worker thread is busy inside Godot, whose program has no function names here, so a
+  Godot build with symbols is the next step;
+- one of about 0.1 s at the match's first frames, where the main thread builds a scene's objects (seen in `perf`);
+- three of 50 to 80 ms once the stadium, crowd and staff stand and the other players come in.
+
+A second match in one run has a picture of 1.3 s on its loading page, before as well as now.
+
+## Grass in close shots (30 December)
+
+PES draws 3D grass only when the camera is near the ground, never at the TV camera. The grass is a round patch, 12.5 m from its middle to
+its edge, made of one tile of 2,314 blades repeated every 0.5 m. PES draws every tile with all its blades and lets them sink into the ground
+towards the edge of the patch ([pes-port-MatchGrass.md](../ports/pes-port-MatchGrass.md)). The install has no lighter tile for the distance.
+
+The slowest views of the grass were picked from two whole matches at stadium 29, by night and by day, logged picture by picture at
+1920x1080 while the PC was busy with other work, so those logs only pick the views and the times below were taken afterwards. In the first
+three views of the table below, the grass is 3.9 to 4.5 million triangles, drawn twice a picture (depth pre-pass and main pass; it casts no
+shadow). It cost 3.4 to 4.4 ms of the picture there:
+
+- lighting its pixels took 1.4 to 1.6 ms;
+- working out the corners of the triangles (colour, mowing stripes, lamp light, paint) took 0.9 to 1.3 ms;
+- the rest, 1.2 to 1.5 ms, was drawing the triangles and cutting the blade shapes out of them. Where grass shows, 3 to 5 blades lie over one
+  another, and 11 to 21 are tested before the cut-out is known.
+
+Three changes make it cheaper and leave the picture as it was:
+
+- A tile 6 m or more from the middle is now drawn without the blades that have sunk wholly under the ground there. This saves 0.2 to 0.55 ms.
+- The tiles are now drawn from near to far, so a blade behind another is often dropped before its pixel is worked out.
+- The triangles of a tile are now ordered so that each corner is worked out once: 6,944 a tile instead of 9,250.
+
+GPU ms a picture before and after, on a quiet PC, each the median of 80 renderings of the same frozen moment. "Grass" is the picture's time
+less the time of the same picture without grass.
+
+| view | picture | grass |
+|---|---|---|
+| replay from inside the goal net | 8.26 to 6.88 | 3.44 to 2.04 |
+| walk-in, the teams in a line | 7.76 to 6.33 | 3.82 to 2.40 |
+| replay from above the centre circle | 7.70 to 5.45 | 4.40 to 2.81 |
+| replay, long lens over the centre circle (day) | 7.48 to 5.89 | 3.81 to 2.23 |
+| replay low over the pitch from one end (day) | 7.41 to 6.16 | 2.77 to 1.52 |
+| replay of the goalmouth from high at the side (day) | 7.25 to 6.07 | 3.44 to 2.26 |
+| replay of the goalmouth from high behind the centre | 7.22 to 5.34 | 4.82 to 2.95 |
+| replay of the goalmouth from the stand (day) | 7.05 to 5.92 | 3.20 to 2.07 |
+| replay, long lens along the touchline | 7.00 to 5.51 | 3.54 to 2.03 |
+| a goalmouth that PES's wipe covers during the match | 6.78 to 5.48 | 4.48 to 3.17 |
+| play camera (no grass) | 2.65 to 2.65 | |
+
+In these views, and in 160 pictures of a close shot from a turning camera, before and after look the same. In the views, fewer than 4 in
+1,000 of the pixels showing grass differ by more than 8 of 255. The large differences lie on the advert boards, which change with time.
+
+### The 22 to 25 ms pictures under PES's wipe
+
+The match logs also held pictures of 22 to 25 ms, with and without grass. By night, 1,133 of the 1,209 pictures over 10 ms lay under PES's
+wipe (the film that sweeps across the screen around a replay) or the still picture it holds while it changes camera. They come from the way
+the log was made: it played two logic frames a picture, as fast as it could, so the wipe film (1920x1080, 60 pictures a second) had to run
+several times faster than in a match, and every picture waited for the film to be decoded. In a match at its own pace one of those wipes took
+8.2 ms a picture at the median and 10.5 at worst.
+
+Over a frozen picture, the wipe film or the still picture standing on it added nothing (7.60 and 7.61 ms against 7.58). With the film running
+as fast as in the log, two film pictures a picture, a picture took 22 ms. The GPU's timer then read 11 ms at the median and 25 at the 90th
+percentile, although the scene had not changed, so its readings cannot be trusted while pictures wait for something else.
+
 ## Open, in order
 
 1. The rest of the menu (about 4 ms of the 12 unloaded): the menu screens' update, `0x140E93AB0` and `0x140E93C80` under DrawListener
    `0x140E934F0`. Wrapping both away changes frames from number 872 on (the popups), so the match's screens must be told from the menu's.
 2. A substitution costs one picture of 0.15 to 0.5 s (a man is built on the main thread, 40 to 70 ms even with textures cached: kit table,
-   `common_package.fpk` and marking are read and composed again each time). Threaded builds worked for the picture but a quit while they ran
-   hung in the wait loop (`force_sync` until `is_group_task_completed`); branch `Smoothness-wip` (commit `dcc0a93b3`) has them. `pes_scene_objects.gd`
-   waits the same way for its own thread.
-3. GPU: crowd and grass. Main holds the crowd's shader.
+   `common_package.fpk` and marking are read and composed again each time). A group of threads that built men hung a quit that came while they
+   ran (branch `Smoothness-wip`, commit `dcc0a93b3`). One thread, as behind the loading page, did not hang in 20 quits, and could serve here too.
+3. GPU: the crowd, whose shader Main holds, and the pixels of the grass.
 4. The keep-picture time after the change; scene objects watched.
 5. A quiet-machine table: day, night, night rain, crowd close-up, entrance, a 4cc stadium (`4cc_30_stadiums.cpk` brings st009), a whole
    match each; three matches in a row for leaks (Godot prints leaked RIDs at exit; not yet counted against a single match).
+6. The wipe film is decoded at about 90 pictures a second on this PC and needs 60. A much slower processor would hold the picture up
+   under every wipe; not measured.
 
 ## Without load (25 December, 11:45, load 1 to 3; merged version with the new stadium materials, rain effects and lamp glow)
 

@@ -275,7 +275,7 @@ class StaticBuild {
     }
     bool hasAlpha = false;
     if (Ref<Texture2D> t2 = tex; t2.is_valid()) {
-      Ref<Image> img = t2->get_image();
+      Ref<Image> img = LoadPesImage(vfs_, path, &err);  // from the file again: reading the texture back makes a thread wait a picture
       if (img.is_valid()) {
         if (img->is_compressed()) img->decompress();
         hasAlpha = img->detect_alpha() != Image::ALPHA_NONE;
@@ -309,7 +309,7 @@ void LayPaintOnGrass(const std::vector<pes::FmdlMaterial>& of, const std::vector
 // What a mesh's own flags change in its material: it gets a copy.
 Ref<ShaderMaterial> ForMesh(const Ref<ShaderMaterial>& mat, const pes::FmdlMaterial& fm, const pes::FmdlMesh& mesh) {
   if (fm.technique == PITCH_TECHNIQUE) {
-    Ref<ShaderMaterial> own = mat->duplicate();
+    Ref<ShaderMaterial> own = CopyMaterial(mat);
     own->set_shader_parameter("alpha_tested", mesh.TestsAlpha());
     own->set_shader_parameter("fixed_test", mesh.TestsFixedAlpha());
     return own;
@@ -318,14 +318,14 @@ Ref<ShaderMaterial> ForMesh(const Ref<ShaderMaterial>& mat, const pes::FmdlMater
   const bool surface_shader = ShaderFor(fm.technique) == SurfaceShader(fm.technique, false), see_through = mat->get_shader_parameter("alpha_tested");
   // A lit surface flagged blended (the pipes painted for a tunnel's wall) is laid over what lies behind by its alpha, as a decal is.
   if (surface_shader && see_through && (mesh.alphaFlags & pes::FmdlMesh::BLENDED)) {
-    Ref<ShaderMaterial> laid = mat->duplicate();
+    Ref<ShaderMaterial> laid = CopyMaterial(mat);
     laid->set_shader(ResourceLoader::get_singleton()->load(fm.technique.starts_with("fox3DDF_GGX") ? GGX_DECAL_SHADER : BLIN_DECAL_SHADER));
     laid->set_shader_parameter("two_sided", two_sided);
     return laid;
   }
   const bool own_test = surface_shader && see_through && (!mesh.TestsAlpha() || mesh.TestsFixedAlpha());
   if (!(two_sided || added || own_test)) return mat;
-  Ref<ShaderMaterial> copy = mat->duplicate();
+  Ref<ShaderMaterial> copy = CopyMaterial(mat);
   if (own_test) {
     copy->set_shader_parameter("alpha_tested", mesh.TestsAlpha());
     copy->set_shader_parameter("fixed_test", mesh.TestsFixedAlpha());
@@ -477,6 +477,20 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
   return root;
 }
 
+// The materials of a screen model that the stadium's fox2 binds to one of PES's screen pictures learn which, and are listed in `bound` for pes_screens.gd.
+void BindScreens(Node3D* model, const std::vector<pes::ScreenMaterial>& screens, Array* bound) {
+  const TypedArray<Node> meshes = model->find_children("*", "MeshInstance3D", true, false);
+  for (int i = 0; i < meshes.size(); ++i) {
+    const Ref<ShaderMaterial> mat = Object::cast_to<MeshInstance3D>(meshes[i])->get_mesh()->surface_get_material(0);
+    if (mat.is_null()) continue;
+    for (const pes::ScreenMaterial& s : screens)
+      if (mat->get_name() == ToGd(s.material)) {
+        mat->set_shader_parameter("screen", s.screen);
+        if (!bound->has(mat)) bound->push_back(mat);
+      }
+  }
+}
+
 // The film of a pack of hoardings on every mesh that shows one.
 void PlayFilm(const Ref<PesLibrary>& library, const pes::PlacedModel& model, int weather, bool night, Node3D* placed) {
   PesBoardFilm* film = nullptr;
@@ -499,11 +513,30 @@ void PlayFilm(const Ref<PesLibrary>& library, const pes::PlacedModel& model, int
 
 }  // namespace
 
+// Node.duplicate() of a model, without the list of properties it asks a MeshInstance3D for, which the renderer answers to a thread only once
+// a picture.
+Node3D* CopyModel(const Node3D* model) {
+  Node3D* copy = nullptr;
+  if (const auto* mesh = Object::cast_to<MeshInstance3D>(model)) {
+    MeshInstance3D* instance = memnew(MeshInstance3D);
+    instance->set_mesh(mesh->get_mesh());
+    instance->set_cast_shadows_setting(mesh->get_cast_shadows_setting());
+    copy = instance;
+  } else {
+    copy = memnew(Node3D);
+  }
+  copy->set_name(model->get_name());
+  if (model->has_meta("pes_member")) copy->set_meta("pes_member", model->get_meta("pes_member"));
+  for (int i = 0; i < model->get_child_count(); ++i) copy->add_child(CopyModel(Object::cast_to<Node3D>(model->get_child(i))));
+  return copy;
+}
+
 void PesModelBuilder::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build_moved", "library", "fpk_path", "skeleton_path"), &PesModelBuilder::build_moved);
   ClassDB::bind_method(D_METHOD("build_model", "library", "fpk_path", "member", "bones"), &PesModelBuilder::build_model, DEFVAL(PackedStringArray()));
   ClassDB::bind_method(D_METHOD("build_stadium", "library", "stadium_id", "weather", "night", "home_team"), &PesModelBuilder::build_stadium, DEFVAL(-1));
   ClassDB::bind_method(D_METHOD("has_own_light", "stadium"), &PesModelBuilder::has_own_light);
+  ClassDB::bind_method(D_METHOD("know_shader", "shader"), &PesModelBuilder::know_shader);
   ClassDB::bind_method(D_METHOD("light_stadium", "stadium", "file"), &PesModelBuilder::light_stadium);
 }
 
@@ -569,6 +602,7 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
   // two of its members are placed, and every material in it loads its textures
   // through StaticBuild's cache.
   std::unordered_map<std::string, Node3D*> meshed;  // pack member path -> its meshes
+  std::vector<Node3D*> packs;  // what those are children of: in no tree, so freed here
   const auto precomputed = pes::LoadStadiumLight(library->vfs(), stadium_id);
   LightPlaces light;
   if (precomputed) {
@@ -580,6 +614,7 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
       if (const auto it = precomputed->places.find(m.guid); it != precomputed->places.end()) light.of[m.member] = &it->second;
   }
   if (light.normals.is_valid()) root->set_meta("pes_light_normal", light.normals);
+  Array screens;
   for (const auto& m : *models) {
     // A MobCharacterModel carries sklFile (docs/re/pes-re-fox2-format.md 191):
     // the cornerflag rig is a skinned model PES positions at runtime, so its
@@ -601,6 +636,7 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
           // so every placement of one member re-uses the same subtree.
           StaticBuild build(library->vfs());
           group = MeshMembers(build, *fpk, *pack, m.fpk.substr(m.fpk.find_last_of('/') + 1), {}, light);
+          if (group != nullptr) packs.push_back(group);
           if (group != nullptr)
             for (int i = 0; i < group->get_child_count(); ++i) {
               Node3D* c = Object::cast_to<Node3D>(group->get_child(i));
@@ -610,8 +646,9 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
       }
       it = meshed.emplace(m.member, group).first;
     }
+    if (it->second != nullptr && !m.screens.empty()) BindScreens(it->second, m.screens, &screens);
     Node3D* placed = memnew(Node3D);
-    if (it->second != nullptr) placed->add_child(it->second->duplicate());
+    if (it->second != nullptr) placed->add_child(CopyModel(it->second));
     // The fox2 TransformEntity is the model's whole placement in Fox space,
     // which is Godot's space: scale, then the (x,y,z,w) rotation, then the
     // translation, composed as translation * rotation * scale.
@@ -626,8 +663,12 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
     if (m.className == "BillModel") PlayFilm(library, m, weather, night, placed);
     root->add_child(placed);
   }
+  for (Node3D* pack : packs) memdelete(pack);  // every placement has its own copy
+  if (!screens.is_empty()) root->set_meta("pes_screens", screens);
   return root;
 }
+
+void PesModelBuilder::know_shader(const Ref<Shader>& shader) const { KnowShader(shader); }
 
 bool PesModelBuilder::has_own_light(Node* stadium) const { return stadium->has_meta("pes_light_normal"); }
 
