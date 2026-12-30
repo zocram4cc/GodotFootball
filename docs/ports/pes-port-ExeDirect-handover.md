@@ -6,11 +6,13 @@ No memory picture (`dump_image.py`). (C) marks what was measured, (INF) what is 
 ## 1. Where it stands
 
 - Works from the exe alone (C): laying the program out in memory, translating all listed functions, linking `pes_match`, PES's own start up to its menu.
-- Does not work (C): playing a match. With the library and the start state from the exe it dies of a segmentation fault in match frame 767.
-- Cause (INF): 50 functions translate differently from the exe than from the picture, and words of the section `.impdata` hold other values in the
-  running game than in the file. `.impdata` belongs to the copy protection, which writes it while the game runs.
-- Not allowed, and not tried: unpacking, decrypting or running the protection to get those bytes. The way is our own C++ for the parts a match needs.
-- Exact stop: see section 4a.
+- Does not work (C): playing a match from the exe alone.
+- What is missing is down to (C, one match: 701 v 702, seed 3): **three functions of the library** (`0x144132308`, `0x143F0826D`, `0x1441350D2`)
+  and **four bytes of memory at `0x15B17879C`**. All lie in `.impdata`, the copy protection's section, and the running game holds other bytes there
+  than the file.
+- Exact stop (C): library from the exe except those three, start state from the exe → segmentation fault in match frame 1235, reading
+  `0x255f2ce7dc`, an address that is nowhere mapped. The call chain is in section 4a.
+- Not allowed, and not tried: unpacking, decrypting or running the protection to get bytes. The way is our own C++ for what the match needs.
 
 ## 2. How to reproduce
 
@@ -28,7 +30,8 @@ python3 tools/pes21_import/make_state.py "$PES_ROOT" "$PES_EXE" "$WORK/state" --
   --season 0 --weather 0 --injuries 1 --substitutions 3 --stadium 29 --one-match > "$WORK/frames.bin"
 ```
 
-Expected: `make_state.py` ends without output and leaves `$WORK/state`; the match writes `pes_match: frame 767: Segmentation fault at ...` and stops.
+Expected: `make_state.py` ends without output and leaves `$WORK/state`; the match writes `pes_match: frame N: Segmentation fault at ...` and stops
+(with the three functions of section 1 taken from the picture, N is 1235).
 Teams 701 and 702 are the 4chan Cup's; any two teams of your install will do for reproducing the fault.
 
 To compare with the picture (a test reference only): build with `PES_EXE` set to the picture and make a second state from it. Library and state
@@ -102,6 +105,19 @@ Not worked out yet. Section 3 says which functions run; this section follows for
 ## 4a. The exact stop
 
 Being measured again on the current branch (`origin/main` was merged in on 30-12-26).
+
+## 4b. Test builds since 30-12-26 (the picture as test reference only)
+
+"Three from the picture" is a library translated from the exe in which the three functions of section 1 are the picture's translation.
+
+| library | start state | result |
+|---|---|---|
+| three from the picture | picture | all 65,546 frames equal the reference (C). So none of the other 47 differing functions changes this match, though several run in it. Which of the three is needed on its own: not yet tried |
+| three from the picture | exe (PES's start runs and reaches its menu) | fault in frame 1235 (C) |
+| three from the picture | exe, with the picture's bytes in all 555 places of `.impdata` that differ | passes frame 2,000 (C) |
+| three from the picture | exe, narrowed down place by place to the fewest that pass frame 2,000 | only the 4 bytes at `0x15B17879C` (C). Not yet played to the end |
+
+The only translated function that names `0x15B17879C` is `0x143F0826D`: it loads the address into a register. Who reads the four bytes is not known yet.
 
 ## 5. What was tried
 
