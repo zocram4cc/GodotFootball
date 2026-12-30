@@ -269,6 +269,7 @@ Array PlansOf(const pes::MatchCoach (&of)[2]) {
     side["changes_left"] = c.changes_left;
     side["changes_allowed"] = c.changes_allowed;
     side["changes_used"] = c.changes_used;
+    side["freehand"] = c.freehand != 0;
     side["auto_changes"] = c.auto_changes;
     side["auto_level"] = c.auto_level != 0;
     side["auto_preset"] = c.auto_preset != 0;

@@ -236,6 +236,7 @@ struct MatchCoach {
   uint8_t pad_preset = 0;                                                           // PES's "Switch Preset Tactics"
   uint8_t lineup = 0;  // before a match, PES's "Auto Lineup Select": 0 unedited, 1 by ability, 2 no preference, 3 by form
   uint8_t changes_allowed = 0, changes_used = 0;
+  uint8_t freehand = 0;  // 1: the setting freehand: any position at any place
 };
 
 inline constexpr uint8_t kOwnerPlays = 0x10;

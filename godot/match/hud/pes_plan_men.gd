@@ -39,6 +39,12 @@ const AREA_COUNT := 12
 const AREAS_OF_POSITION := 0x142619FB8
 const POSITIONS := 13
 const SHADE := Color(0, 0, 0, 0.6)  # INF: by PES's picture
+# Freehand's moving of a man: PES's "Edit Position" (0x110003), entered as PES enters it, by holding confirm down (0x107001C), or by dragging him.
+const TEXT_EDIT_POSITION := 0x110003
+const HOLD_TICKS := 24  # INF: PES's time is not read; 0.4 s
+const DRAG_FROM := 8.0  # the mouse moved so far with its button down drags the man
+const DEPTH_STEP := 1
+const WIDTH_STEP := 2
 
 var _title: Callable
 var _taken: Callable  # with a place
@@ -49,6 +55,12 @@ var _phase := 0
 var _at := 0
 var _held := -1
 var _is_sheet := false
+var _edit := -1  # the man being moved about
+var _as_he_stood: Array = []  # his position, depth and width before
+var _holding := 0  # ticks left until a held confirm moves the man instead
+var _grab := Vector2.INF  # where the mouse button went down, while it is down
+var _dragged := false
+var _grip := Vector2.ZERO  # of a man dragged, from the pointer
 
 static func sheet() -> RefCounted:
 	var page := new()
@@ -100,7 +112,8 @@ func fill() -> void:
 	var bench := PlanSide.Beside.BENCH if _with_bench else PlanSide.Beside.NOTHING
 	_frame_men()
 	plan.half().turned_about = _of_other and _side_shown() != plan.side
-	plan.show_side(plan.lists.text(TEXT_SHEET) if _is_sheet else _title.call(), bench, _phase, not _with_bench, _side_shown())
+	var title: String = plan.lists.text(TEXT_EDIT_POSITION if editing() else TEXT_SHEET) if _is_sheet else _title.call()
+	plan.show_side(title, bench, _phase, not _with_bench, _side_shown())
 	plan.half().framed = {}
 	plan.half().duty = -1
 	plan.half().turned_about = false
@@ -132,6 +145,8 @@ func _formation() -> Dictionary:
 func _frame_men() -> void:
 	if _frame:
 		_frame.call()
+	if editing():
+		plan.half().framed[_edit] = "selected"
 	if _held < 0:
 		return
 	var position := _position(_held)
@@ -159,10 +174,10 @@ func _hand_place(at: int) -> Vector2:
 		return _pitch_corner() + (PlanSide.turned(place) if _of_other else place) + HAND_ON_PITCH
 	return BENCH_CORNER + Vector2(0, ROW_HEIGHT * (at - ON_PITCH)) + HAND_AT_ROW
 
-# While a man is held the areas of the pitch where he does not play are dark.
+# While a man is held the areas of the pitch where he does not play are dark. None is while freehand moves him: he may stand anywhere.
 func _shade_pitch() -> void:
 	var film: String = plan.half().film() + "/" + DARK
-	var shaded := _held >= 0 and _held < ON_PITCH
+	var shaded := not editing() and _held >= 0 and _held < ON_PITCH
 	plan.menu.show_film(film, shaded)
 	if not shaded:
 		return
@@ -241,25 +256,33 @@ func _would_play(at: int, other: int) -> int:
 # --- keys and mouse
 
 func move(across: int, down: int) -> void:
+	if editing():
+		var now := _stands()
+		_move_to(Vector2i(clampi(now[1] - down * DEPTH_STEP, 0, 52), clampi(now[2] + across * WIDTH_STEP, 0, 104)))
+		return
 	var to := _next(Vector2(across, down))
 	if to != _at:
 		_at = to
 		plan.sound(Page.SOUND_MOVE)
 		fill()
 
-# The nearest man that way: what lies aside counts double.
+# The nearest man that way: what lies aside counts double. Men on one spot, as freehand may put them, are gone through in their order first.
 func _next(way: Vector2) -> int:
 	var from := _hand_place(_at)
 	var best := _at
 	var least := INF
+	var onwards := way.x + way.y > 0
 	for at in range(_count()).filter(_may_stand_at):
 		var off := _hand_place(at) - from
 		var ahead := off.dot(way)
-		if ahead > 1.0:
-			var far := ahead + 2.0 * absf(off.dot(way.orthogonal()))
-			if far < least:
-				least = far
-				best = at
+		if at != _at and off.length_squared() < 1.0:
+			ahead = 0.001 * (at - _at) * (1 if onwards else -1)
+		elif ahead <= 1.0:
+			continue
+		var far := ahead + 2.0 * absf(off.dot(way.orthogonal()))
+		if ahead > 0 and (far < least or (far == least and not onwards)):
+			least = far
+			best = at
 	return best
 
 func _may_stand_at(_at_man: int) -> bool:
@@ -273,6 +296,11 @@ func man_at_hand() -> int:
 	return _at
 
 func confirm() -> void:
+	if editing():
+		commit()
+		plan.sound(Page.SOUND_CONFIRM)
+		plan.refill()
+		return
 	if not _is_sheet:
 		plan.sound(Page.SOUND_CONFIRM)
 		_taken.call(_at)
@@ -290,6 +318,11 @@ func confirm() -> void:
 	fill()
 
 func back() -> bool:
+	if editing():
+		commit()
+		plan.sound(Page.SOUND_RETURN)
+		plan.refill()
+		return true
 	if _held < 0:
 		return false
 	_held = -1
@@ -298,6 +331,16 @@ func back() -> bool:
 	return true
 
 func point(at: Vector2) -> void:
+	if _grab != Vector2.INF and not _dragged and at.distance_to(_grab) > DRAG_FROM:
+		if not editing():
+			start_edit()
+		_dragged = true
+		_grip = PlanSide.place(_formation(), _edit) - (_grab - _pitch_corner())
+	if _dragged:
+		_move_to(PlanSide.spot_at(at - _pitch_corner() + _grip))
+		return
+	if editing():
+		return
 	var under := _under(at)
 	if under >= 0 and under != _at:
 		_at = under
@@ -305,9 +348,95 @@ func point(at: Vector2) -> void:
 		fill()
 
 func click(at: Vector2) -> void:
-	if _under(at) >= 0:
-		point(at)
+	var on_pitch := Rect2(_pitch_corner() + PlanSide.AREA.position, PlanSide.AREA.size).grow(HAND_ON_PITCH.x).has_point(at)
+	if editing():
+		if not on_pitch:
+			confirm()
+			return
+		_grab = at  # put there, and dragged on from there
+		_dragged = true
+		_grip = Vector2.ZERO
+		_move_to(PlanSide.spot_at(at - _pitch_corner()))
+		return
+	if _under(at) < 0:
+		return
+	point(at)
+	if press():
+		_grab = at  # confirmed when the button is let go, unless he is dragged
+	else:
 		confirm()
+
+# --- freehand: moving a man
+
+func can_edit() -> bool:
+	return _is_sheet and plan.orders.freehand(plan.side) and not editing() and _held < 0 and _at < mini(ON_PITCH, _men().size())
+
+func editing() -> bool:
+	return _edit >= 0
+
+func press() -> bool:
+	if not can_edit():
+		return false
+	_holding = HOLD_TICKS
+	return true
+
+func lift() -> void:
+	_grab = Vector2.INF
+	if _dragged:
+		commit()
+		plan.sound(Page.SOUND_CONFIRM)
+		plan.refill()
+	elif _holding > 0:
+		_holding = 0
+		confirm()
+
+func tick() -> void:
+	if _holding > 0:
+		_holding -= 1
+		if _holding == 0:
+			start_edit()
+
+func start_edit() -> void:
+	_holding = 0
+	_edit = _at
+	_as_he_stood = _stands()
+	plan.sound(Page.SOUND_CONFIRM)
+	plan.refill()
+
+func turn(by: int) -> void:
+	if not editing():
+		return
+	var now := _stands()
+	plan.orders.stand(plan.side, _edit, _phase_to(), posmod(now[0] + by, POSITIONS), now[1], now[2])
+	plan.sound(Page.SOUND_VALUE)
+	fill()
+
+func commit() -> void:
+	_holding = 0
+	_grab = Vector2.INF
+	_dragged = false
+	if not editing():
+		return
+	var now := _stands()
+	if now != _as_he_stood:
+		plan.orders.place(plan.side, _edit, _phase_to(), now[0], now[1], now[2])
+	_edit = -1
+
+# His position, depth and width in the formation shown.
+func _stands() -> Array:
+	var formation := _formation()
+	return [formation["position"][_edit], formation["depth"][_edit], formation["width"][_edit]]
+
+# Of a fluid formation the phase shown is moved, else all three.
+func _phase_to() -> int:
+	return _phase if plan.orders.preset(plan.side)["fluid"] else -1
+
+func _move_to(to: Vector2i) -> void:
+	var now := _stands()
+	if now[1] == to.x and now[2] == to.y:
+		return
+	plan.orders.stand(plan.side, _edit, _phase_to(), now[0], to.x, to.y)
+	fill()
 
 func _under(at: Vector2) -> int:
 	for i in range(_count() - 1, -1, -1):

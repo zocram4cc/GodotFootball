@@ -9,6 +9,7 @@ const NOBODY := Orders.NOBODY
 
 class Match:
 	var given: Array[String] = []
+	var freehand := false
 	func order(text: String) -> void:
 		given.append(text)
 	func coach() -> Array:
@@ -17,11 +18,90 @@ class Match:
 		var phase := {"position": PackedByteArray([0, 1, 1, 3, 2, 4, 5, 11, 11, 8, 12]), "depth": PackedByteArray([3, 11, 11, 13, 13, 19, 21, 47, 40, 33, 47]),
 				"width": PackedByteArray([52, 64, 40, 88, 16, 61, 41, 61, 52, 51, 44])}
 		var preset := {"phases": [phase, phase.duplicate(true), phase.duplicate(true)], "fluid": false, "styles": PackedByteArray([0, 0, 0, 0, 0, 0, 0]),
-				"sliders": PackedByteArray([5, 0, 5, 5, 0])}
+				"sliders": PackedByteArray([5, 0, 5, 5, 0]), "instructions": PackedByteArray([0, 0, 0, 0]), "instruction_men": PackedByteArray([255, 255, 255, 255])}
 		return [{"men": men, "presets": [preset, preset.duplicate(true), preset.duplicate(true)], "plan": 0, "changes_left": 1, "captain": 0,
-				"place_of": PackedByteArray(range(11)), "takers": PackedByteArray([0, 8, 9, 0, 0, 0])}]
+				"place_of": PackedByteArray(range(11)), "takers": PackedByteArray([0, 8, 9, 0, 0, 0]), "freehand": freehand}]
 
 var failures := 0
+
+# pes_plan_men.gd's page as the game plan would hold it, without PES's films: what keys and mouse do there.
+class Sheet extends "res://match/hud/pes_plan_men.gd":
+	func fill() -> void:
+		pass
+	func _under(at: Vector2) -> int:
+		for i in range(10, -1, -1):
+			if (_pitch_corner() + PlanSide.place(_formation(), i)).distance_to(at) < 5.0:
+				return i
+		return -1
+
+class Plan:
+	var side := 0
+	var phase := 0
+	var orders: Orders
+	func sound(_cue: String) -> void:
+		pass
+	func refill() -> void:
+		pass
+	func on_top(_page: RefCounted) -> bool:
+		return false
+
+func _sheet(played: Match) -> Sheet:
+	var page := Sheet.new()
+	page._is_sheet = true
+	page._with_bench = true
+	page.plan = Plan.new()
+	page.plan.orders = Orders.new(played)
+	return page
+
+func _hold(page: Sheet) -> void:  # as pes_game_plan.gd does with a confirm that is held
+	if not page.press():
+		page.confirm()
+		return
+	for tick in page.HOLD_TICKS:
+		page.tick()
+	page.lift()
+
+# The setting freehand: the man in place 0 moves like any other, any man takes any position, and a man goes where the keys or the mouse put him.
+# Without it a held or dragged man stays where he is.
+func _freehand() -> void:
+	var played := Match.new()
+	played.freehand = true
+	var page := _sheet(played)
+	_hold(page)
+	page.move(0, -1)
+	page.move(1, 0)
+	page.turn(-1)  # GK back to CF
+	page.confirm()
+	check(played.given, ["1 in 1 place #0 12 4 54"] as Array[String], "the keeper moved and made a centre-forward")
+	played.given.clear()
+	var corner: Vector2 = page._pitch_corner()
+	page.click(corner + PlanSide.place(page._formation(), 10))
+	var to := PlanSide.spot(10, 20)
+	page.point(corner + to)
+	page.lift()
+	check(played.given, ["1 in 1 place #10 12 10 20"] as Array[String], "dragged by the mouse to where it was let go")
+	played.given.clear()
+	page.click(corner + PlanSide.place(page._formation(), 0))
+	page.point(corner + PlanSide.spot(47, 99))
+	page.lift()
+	check(played.given, ["1 in 1 place #0 12 47 99"] as Array[String], "the first man, in goal at the start, is dragged to the far corner too")
+	played.given.clear()
+	page.click(corner + PlanSide.place(page._formation(), 10))
+	page.lift()
+	check(page._held, 10, "a click without a drag takes him up as before")
+	check(played.given, [] as Array[String], "and moves nobody")
+
+	var kept := _sheet(Match.new())
+	_hold(kept)
+	check(kept._held, 0, "without freehand a confirm takes him up, however long it is held")
+	kept.move(0, -1)
+	check(kept.editing(), false, "and nothing moves him")
+
+	var whole := Match.new()
+	whole.freehand = true
+	var orders := Orders.new(whole)
+	orders.take_presets(0, orders.sides[0]["presets"].duplicate(true))
+	check(whole.given.has("1 in 1 place #0 0 3 52 kick-off"), true, "a saved plan moves the first man too")
 
 func check(got: Variant, wanted: Variant, what: String) -> void:
 	if got != wanted:
@@ -29,6 +109,7 @@ func check(got: Variant, wanted: Variant, what: String) -> void:
 		printerr("FAIL: %s: %s, not %s" % [what, got, wanted])
 
 func _initialize() -> void:
+	_freehand()
 	var played := Match.new()
 	var phase: Dictionary = played.coach()[0]["presets"][0]["phases"][0]
 	check(PlanSide.name_of(phase["position"]), "4-2-1-3", "a formation's name")

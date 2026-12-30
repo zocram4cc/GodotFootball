@@ -123,6 +123,78 @@ void __wrap_style_counts(PesState& s) {
   s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | (his >> (s.gpr[RDX] & kShiftBits) & 1);
 }
 
+// Two tables of PES's that its limits on a formation keep it inside (0x141FC1590), and that freehand's formations leave.
+
+// 0x14150EE70(eleven men: number and more, the position at +8; 16 bytes each): sorts them for the line-up's graphic into goalkeeper, defenders,
+// midfielders and forwards, six places each, and answers which of its 27 graphics shows such a formation, 27 for none. With more than six of one kind
+// the places run over into the next, and past the last into the frame of the function (ten forwards: a wild pointer in the line-up, 0x1420D9A90).
+// Then: no graphic of its own, and the men stay in their order.
+extern "C++" {
+void __real_line_up_rows(PesState& s) __asm__("__real__Z16pes_fn_14150EE70R8PesState");
+void __wrap_line_up_rows(PesState& s) __asm__("__wrap__Z16pes_fn_14150EE70R8PesState");
+}
+void __wrap_line_up_rows(PesState& s) {
+  constexpr uint64_t kMen = 11, kStride = 0x10, kPosition = 0x08;
+  constexpr uint32_t kPlaces = 6, kNoGraphic = 27, kLastOfKind[] = {0, 3, 8, 12};  // GK; CB to RB; DMF to AMF; LWF to CF
+  uint32_t of_kind[std::size(kLastOfKind)] = {};
+  for (uint64_t man = 0; man < kMen; ++man) {
+    const uint32_t position = At<uint32_t>(s.gpr[RCX] + kStride * man + kPosition);
+    size_t kind = 0;
+    while (kind + 1 < std::size(kLastOfKind) && position > kLastOfKind[kind]) ++kind;
+    if (++of_kind[kind] > kPlaces) {
+      s.gpr[RAX] = kNoGraphic;
+      return;
+    }
+  }
+  __real_line_up_rows(s);
+}
+
+// 0x140A40CA0(a team, out: a count and eleven men, the side, by class or by position): the side's men in the order of their classes, those of one
+// class in the order PES's table gives for that many. The table goes to ten; with all eleven in one (ten forwards in front of a goalkeeper who is one
+// too) PES reads past it, and the translated code stops there. Then: the men in the order of the squad.
+extern "C++" {
+void __real_men_by_class(PesState& s) __asm__("__real__Z16pes_fn_140A40CA0R8PesState");
+void __wrap_men_by_class(PesState& s) __asm__("__wrap__Z16pes_fn_140A40CA0R8PesState");
+}
+void __wrap_men_by_class(PesState& s) {
+  constexpr uint64_t kClasses = 0x3FB8;  // a word a man
+  constexpr uint32_t kMen = 11;
+  const uint64_t team = s.gpr[RCX], out = s.gpr[RDX];
+  const uint32_t side = uint32_t(s.gpr[R8]);
+  const bool by_class = (s.gpr[R9] & 0xFF) != 0;
+  // Its own reading of the word (0x140A40D40): 1 and 2 are one class, 3 and 4, 5 and 6, 7 to 9; all else is the first.
+  const auto kind = [&](uint32_t man) {
+    const uint32_t word = At<uint32_t>(team + kClasses + 4 * man);
+    return !by_class ? word : word == 0 || word > 9 ? 0 : word < 3 ? 1 : word < 5 ? 3 : word < 7 ? 6 : 9;
+  };
+  for (uint32_t man = 1; man < kMen; ++man)
+    if (kind(man) != kind(0)) return __real_men_by_class(s);
+  Store(out, kMen);
+  for (uint32_t man = 0; man < kMen; ++man) Store(out + 4 + 4 * man, side * kMen + man);
+  s.gpr[RAX] = out;
+}
+
+// 0x1408C48C0(a man's reckoning; his body at +0x7D8): among other things reads the list of what his body has touched (+0x3AA0 of the body: head at
+// +0x20, count at +0x28; the next of a node at +0x10). Its nodes come from a pool that PES hands out anew at each of its physics steps, and the list
+// is emptied by that step (0x141B97700). With both teams all goalkeepers a man's list is never emptied: it takes a node it already has, becomes a
+// ring, and the reading (0x1408C31C0) does not end (seen: frame 8,617, the man 21, 34 entries, no emptying). Such a ring is emptied as PES empties
+// the list.
+extern "C++" {
+void __real_read_touches(PesState& s) __asm__("__real__Z16pes_fn_1408C48C0R8PesState");
+void __wrap_read_touches(PesState& s) __asm__("__wrap__Z16pes_fn_1408C48C0R8PesState");
+}
+void __wrap_read_touches(PesState& s) {
+  constexpr uint64_t kBody = 0x7D8, kTouches = 0x3AA0, kHead = 0x20, kCount = 0x28, kNext = 0x10;
+  constexpr uint32_t kPoolNodes = 400;  // 0x141B985F9: no list is longer than the pool
+  const uint64_t body = At<uint64_t>(s.gpr[RCX] + kBody), touches = body ? At<uint64_t>(body + kTouches) : 0;
+  if (touches) {
+    uint64_t node = At<uint64_t>(touches + kHead);
+    for (uint32_t n = 0; node && n < kPoolNodes; ++n) node = At<uint64_t>(node + kNext);
+    if (node) Store(touches + kHead, uint64_t{0}), Store(touches + kCount, uint32_t{0});
+  }
+  __real_read_touches(s);
+}
+
 namespace {
 pes::MatchStands g_stands;
 }

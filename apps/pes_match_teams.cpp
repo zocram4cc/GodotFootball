@@ -237,8 +237,6 @@ bool NoMatchStands() {
   return owner && At<uint8_t>(owner + kOwnerState) == kOwnerIdle && !At<uint64_t>(owner + kOwnerMatch);
 }
 
-namespace {
-
 // PES's game plan of the match, made anew from the teams just put. Loading fills it only when there is none (0x141FE3A31), and PES's own start leaves the
 // one of the menu's first two teams; PES's menu fills it again itself once the teams are chosen (0x140AA52F4).
 void RefillPlan(PesCall call) {
@@ -251,6 +249,8 @@ void RefillPlan(PesCall call) {
   call(kFill, {plan});
 }
 
+namespace {
+
 // One side of the next match: its men's condition, team, formation, men and kits.
 void PutSide(PesCall call, uint64_t teams, uint64_t side, uint64_t key, const MatchSettings& settings, bool roll) {
   const uint32_t condition = (side ? settings.away_condition : settings.home_condition).value_or(kAtRandom);
@@ -262,7 +262,7 @@ void PutSide(PesCall call, uint64_t teams, uint64_t side, uint64_t key, const Ma
   call(kSetKeeperKit, {teams, side, key | kKeeper});
 }
 
-bool g_all_styles = false;
+bool g_all_styles = false, g_freehand = false;
 
 // What was asked of the match itself; what was not stays as PES left it.
 void ApplySettings(PesCall call, uint64_t teams, const MatchSettings& settings) {
@@ -287,11 +287,14 @@ void ApplySettings(PesCall call, uint64_t teams, const MatchSettings& settings) 
   if (settings.ball) Store(teams + kBall, uint16_t(*settings.ball));
   if (settings.injuries) Store(teams + kInjuries, uint8_t(*settings.injuries));
   g_all_styles = settings.all_styles.value_or(0) != 0;
+  SetFreehand(settings.freehand.value_or(0) != 0);
 }
 
 }  // namespace
 
 bool AllStylesCount() { return g_all_styles; }
+bool Freehand() { return g_freehand; }
+void SetFreehand(bool on) { g_freehand = on; }
 
 void SeedProgram(uint64_t seed) {
   constexpr uint64_t kSlot = 0x1437066A8;
@@ -322,6 +325,7 @@ MatchSettings SettingsInUse(const MatchSettings& asked) {
   if (const uint16_t ball = At<uint16_t>(teams + kBall); ball < kNoBallChosen) used.ball = ball;
   used.injuries = At<uint8_t>(teams + kInjuries);
   used.all_styles = AllStylesCount();
+  used.freehand = Freehand();
   used.home_condition = At<uint32_t>(teams + kCondition);
   used.away_condition = At<uint32_t>(teams + kCondition + 4);
   used.home_kit = asked.home_kit.value_or(0);

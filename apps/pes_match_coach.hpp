@@ -69,8 +69,9 @@ void SetComputerChanges(int side, uint32_t when);
 bool CoachWaits();
 // PES hides its HUD behind the game plan's menu, which is not here: the HUD's last frame stays while the coach's edits go through it. Asked once a frame.
 bool CoachPlanOpen();
-// The held orders of the game plan into the data PutTeams has laid down, before the match is loaded from them.
-void OrdersIntoTheTeams();
+// The held orders of the game plan into the data PutTeams has laid down, before the match is loaded from them. True: there were any, and PES's
+// game plan has to be made from the data again (RefillPlan).
+bool OrdersIntoTheTeams();
 // An order for a side of the match that is to be loaded, as OrdersIntoTheTeams takes it.
 void OrderBeforeTheMatch(const std::string& line);
 // Both teams' men and game plans as PutTeams has laid them down, while no match runs; no conditions: they are rolled for each match.

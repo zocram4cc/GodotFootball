@@ -20,6 +20,7 @@ const POSITION_LABELS: Array[String] = ["GK", "CB", "LSB", "RSB", "DMF", "CMF", 
 # and width 5 to 99 fill the rectangle (0x1434A1560; and in PES's own pictures, to the pixel).
 const AREA := Rect2(40.5, 66, 399, 438)
 const KEEPER := Vector2(239, 537)
+const KEEPERS_SPOT: Array[int] = [3, 52]  # depth, width of the man in place 0 in all of PES's formations (0x143508980)
 const MIDDLE := Vector2(162, 0)  # from "locatorUpperPlateGameFieldLeft" to "...Center"
 # Of a square around a man: "gmPlanSquareCursor" in gmPlanMainChoicePlayerSetting, "gmPlanSquareCursorMini" in ...Substitution.
 const FRAME_PLACE := Vector2(-37.5, -84)
@@ -259,11 +260,16 @@ static func rating(man: Dictionary, position: int) -> String:
 	var rating: int = man["rating"][position] if position >= 0 else 0
 	return str(rating) if rating else ""
 
-## The place of a man on the pitch's film, from its corner.
+## The place of a man on the pitch's film, from its corner. The first man stands on the keeper's point unless freehand has moved him.
 static func place(formation: Dictionary, i: int) -> Vector2:
-	if i == 0:
+	if i == 0 and formation["depth"][i] == KEEPERS_SPOT[0] and formation["width"][i] == KEEPERS_SPOT[1]:
 		return KEEPER
 	return spot(formation["depth"][i], formation["width"][i])
+
+## The depth and width at a point of the pitch's film: spot() turned round, within the pitch's half that a formation is laid out on.
+static func spot_at(at: Vector2) -> Vector2i:
+	var share := (at - AREA.position) / AREA.size
+	return Vector2i(clampi(roundi(lerpf(FARTHEST, NEAREST, share.y)), 0, 52), clampi(roundi(lerpf(LEFTMOST, RIGHTMOST, share.x)), 0, 104))
 
 ## The same place of the other side, who come towards us.
 static func turned(at: Vector2) -> Vector2:

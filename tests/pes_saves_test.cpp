@@ -136,6 +136,18 @@ Team AwkwardTeam() {
 
 TEST(TeamFile, KeepsEveryValue) { ExpectRoundTrip(AwkwardTeam()); }
 
+// The setting freehand plays such a formation: eleven goalkeepers in the first preset; no goalkeeper, a man on each corner of the half and all on one
+// spot in the second.
+TEST(TeamFile, KeepsAnyPositionOnAnySpot) {
+  Team team = AwkwardTeam();
+  for (Formation& formation : team.tactics.presets[0].formations) formation.fill({0, 104, 52});
+  for (Formation& formation : team.tactics.presets[1].formations) {
+    formation.fill({12, 52, 24});
+    formation[0] = {12, 0, 0}, formation[1] = {1, 104, 52};
+  }
+  ExpectRoundTrip(team);
+}
+
 TEST(TeamFile, KeepsAPes21TeamAndASwitchOnlyLaterVersionsHave) {
   Team team = AwkwardTeam();
   team.pes = 21;

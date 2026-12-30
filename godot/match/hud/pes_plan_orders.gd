@@ -81,14 +81,28 @@ func formation(side: int, phase: int, which: int, shape: Dictionary) -> void:
 	preset(side)["phases"][phase] = shape.duplicate(true)
 	_order(side, "%s formation %d %s" % [_in(side), which, PHASES[phase]])
 
+## phase -1: all three.
 func place(side: int, at: int, phase: int, position: int, depth: int, width: int) -> void:
-	var formation: Dictionary = preset(side)["phases"][phase]
+	stand(side, at, phase, position, depth, width)
+	_order(side, "%s place #%d %d %d %d%s" % [_in(side), at, position, depth, width, "" if phase < 0 else " " + PHASES[phase]])
+
+## As place(), here alone: a man while he is being moved.
+func stand(side: int, at: int, phase: int, position: int, depth: int, width: int) -> void:
 	var row: int = sides[side]["place_of"][at]
-	for value: Array in [["position", position], ["depth", depth], ["width", width]]:
-		var bytes: PackedByteArray = formation[value[0]]
-		bytes[row] = value[1]
-		formation[value[0]] = bytes
-	_order(side, "%s place #%d %d %d %d %s" % [_in(side), at, position, depth, width, PHASES[phase]])
+	for of in range(PHASES.size()) if phase < 0 else [phase]:
+		var formation: Dictionary = preset(side)["phases"][of]
+		for value: Array in [["position", position], ["depth", depth], ["width", width]]:
+			var bytes: PackedByteArray = formation[value[0]]
+			bytes[row] = value[1]
+			formation[value[0]] = bytes
+
+## The setting freehand: any man in any position anywhere. PES else keeps the man in place 0 in goal and moves only the others.
+func freehand(side: int) -> bool:
+	return sides[side].get("freehand", false)
+
+## The places a whole formation is put to, man by man.
+func movable(side: int) -> Array:
+	return range(0 if freehand(side) else 1, ON_PITCH)
 
 func style(side: int, which: int, value: int) -> void:
 	_set_byte(preset(side), "styles", which, value)
@@ -112,7 +126,7 @@ func take_presets(side: int, presets: Array) -> void:
 		fluid(side, new["fluid"])
 		for phase in PHASES.size() if new["fluid"] else 1:
 			var shape: Dictionary = new["phases"][phase]
-			for at in range(1, ON_PITCH):
+			for at: int in movable(side):
 				var row: int = sides[side]["place_of"][at]
 				place(side, at, phase, shape["position"][row], shape["depth"][row], shape["width"][row])
 		for which in STYLES.size():

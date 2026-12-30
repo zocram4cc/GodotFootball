@@ -47,6 +47,7 @@ camera
   zoom                  2               # 0 to 10; zoom, height and angle count for the custom cameras
 match
   minutes               default         # 1 to 30 | default; of the whole match
+  freehand formations   default         # on | off | default; on: any player in any position anywhere, such as ten centre-forwards or no goalkeeper
 paths
   pes17                 "/games/PES 2017"
 ```

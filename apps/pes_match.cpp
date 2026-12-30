@@ -89,7 +89,7 @@ constexpr const char* kUsage =
     "usage: pes_match STATE_DIR PES_EXE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--one-match] [--edit FOLDER]\n"
     "       [--home-file TEAM_FILE] [--away-file TEAM_FILE] [--system SYSTEM_CONF] [--record FOLDER] | --repeat MATCH_FILE [--check]\n"
     "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--ball N] [--night 0|1] [--weather 0|1|2] [--season 0|1] [--grass 0|1|2] [--pitch 0|1|2]\n"
-    "       [--level N] [--injuries 0|1] [--all-styles 0|1] [--substitutions N] [--extra-substitutions N] [--home-condition N] [--away-condition N] [--home-kit N] [--away-kit N]";
+    "       [--level N] [--injuries 0|1] [--all-styles 0|1] [--freehand 0|1] [--substitutions N] [--extra-substitutions N] [--home-condition N] [--away-condition N] [--home-kit N] [--away-kit N]";
 
 struct Options {
   const char* state_dir = nullptr;
@@ -352,7 +352,7 @@ void CarryOutOrders(Orders& orders, const char* edit_folder, Session& session) {
     if (session.recorder) teams = {TeamOfTheMatch(orders.home), TeamOfTheMatch(orders.away)};
     if (!PutTeams(CallPes, orders.home, orders.away, orders.settings)) Die("the install lacks a team, or both");
     if (std::exchange(session.repeat_begins, false)) SetOfficials(session.repeated->officials);
-    OrdersIntoTheTeams();
+    if (OrdersIntoTheTeams()) RefillPlan(CallPes);
     StartMatch(CallPes);
     if (session.recorder) session.recorder->Begin(SettingsInUse(orders.settings), g_seed, std::move(teams), Officials());
     g_match_is_new = true;

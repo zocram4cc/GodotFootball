@@ -31,7 +31,10 @@ const BELOW := {
 const TEXT_PHASE := 0x3E0020  # "Variant Formation": the right stick pressed, here V
 const TEXT_ICONS := 0x3E001F  # "Switch Player Icons": the triggers, here C
 const TEXT_DETAILS := 0x3C0052
+const TEXT_EDIT_POSITION := 0x110003
+const TEXT_SELECT_POSITION := 0x3F0006
 const PAD_DETAILS := "\uE003"
+const PAD_HELD := "Hold " + PAD_CONFIRM  # PES: "Hold down A to edit his position" (0x107001C)
 const PAD_ICONS := "LT RT"
 const PAD_PHASE := "RS"
 const KEYS_OTHER_SIDE := "PgUp"
@@ -106,6 +109,10 @@ func open(of_side: int) -> void:
 	visible = true
 
 func close() -> void:
+	for of in _piles.size():
+		side = of
+		if not _piles[of].is_empty():
+			_page().commit()
 	visible = false
 	if _match is Offer:
 		_match.keep(orders.sides)
@@ -141,6 +148,10 @@ func leave_page(with_sound := true) -> void:
 		left.emit()
 	else:
 		_fill()
+
+## Both halves and the foot drawn anew.
+func refill() -> void:
+	_fill()
 
 func on_top(page: PlanPage) -> bool:
 	return not _piles[side].is_empty() and _page() == page
@@ -189,10 +200,14 @@ func _fill() -> void:
 func _fill_foot() -> void:
 	var page := _page()
 	var entries := [[PAD_CONFIRM, TEXT_CONFIRM, _confirm], [PAD_RETURN, TEXT_RETURN, _return]]
+	if page.can_edit():
+		entries.append([PAD_HELD, TEXT_EDIT_POSITION, page.start_edit])
 	if orders.preset(side)["fluid"] and page.any_phase:
 		entries.append([PAD_PHASE, TEXT_PHASE, _press_other.bind(KEY_V)])
 	entries.append([PAD_ICONS, TEXT_ICONS, _press_other.bind(KEY_C)])
-	if page.man_at_hand() >= 0:
+	if page.editing():
+		entries.append([PAD_DETAILS, TEXT_SELECT_POSITION, _press_other.bind(KEY_Y)])
+	elif page.man_at_hand() >= 0:
 		entries.append([PAD_DETAILS, TEXT_DETAILS, _press_other.bind(KEY_Y)])
 	entries.append([KEYS_OTHER_SIDE, _team_name.call(1 - side), _press_other.bind(KEY_PAGEUP)])
 	_fill_footer(entries)
@@ -212,10 +227,44 @@ func _return() -> void:
 	if not _page().back():
 		leave_page()
 
+func _press(key: Key, held: bool) -> bool:
+	if key in [KEY_ENTER, KEY_KP_ENTER] and not held and _page().press():
+		return true
+	return super(key, held)
+
+func _lift(key: Key) -> void:
+	if key in [KEY_ENTER, KEY_KP_ENTER]:
+		_page().lift()
+
+func _lift_at(_at: Vector2) -> void:
+	_page().lift()
+
+func _lift_by_pad(pad: int, key: Key) -> void:
+	if sides.boxes() > 1:
+		if sides.team_of(pad) < 0:
+			return
+		_work_on(sides.team_of(pad))
+	_lift(key)
+
+func _tick() -> void:
+	var worked_on := side
+	for of in _piles.size():
+		side = of
+		if not _piles[of].is_empty():
+			_page().tick()
+	side = worked_on
+
+func _turn_wheel(by: int) -> void:
+	_page().turn(by)
+
 func _press_other(key: Key) -> bool:
 	if key in [KEY_PAGEUP, KEY_PAGEDOWN]:
+		_page().commit()
 		_work_on(1 - side)
 		sound(SOUND_MOVE)
+		return true
+	if key == KEY_Y and _page().editing():
+		_page().turn(1)
 		return true
 	if key == KEY_Y and _page().man_at_hand() >= 0:
 		sound(SOUND_CONFIRM)
@@ -227,6 +276,7 @@ func _press_other(key: Key) -> bool:
 		_fill()
 		return true
 	if key == KEY_V and orders.preset(side)["fluid"] and _page().any_phase:
+		_page().commit()
 		phase = (phase + 1) % Orders.PHASES.size()
 		sound(SOUND_FORMATION)
 		_fill()
@@ -234,11 +284,13 @@ func _press_other(key: Key) -> bool:
 	return false
 
 func _point(at: Vector2) -> void:
-	_work_on(int(at.x >= STAGE.x / 2))
+	if not _page().editing():  # a man being moved stays his side's
+		_work_on(int(at.x >= STAGE.x / 2))
 	_page().point(at)
 
 func _click_at(at: Vector2) -> void:
-	_work_on(int(at.x >= STAGE.x / 2))
+	if not _page().editing():
+		_work_on(int(at.x >= STAGE.x / 2))
 	_page().click(at)
 
 func _input(event: InputEvent) -> void:

@@ -135,6 +135,12 @@ func _click_at(_at: Vector2) -> void:
 func _turn_wheel(_by: int) -> void:
 	pass
 
+func _lift(_key: Key) -> void:  # a key or a button that answers is let go
+	pass
+
+func _lift_at(_at: Vector2) -> void:  # the left mouse button is let go
+	pass
+
 # --- the stage and the foot
 
 func _stage() -> Transform2D:
@@ -240,15 +246,23 @@ func _input(event: InputEvent) -> void:
 		var key: Key = event.physical_keycode if event.physical_keycode else event.keycode
 		if event.pressed:
 			_press(key, event.echo)
+		else:
+			_lift(key)
 		if key < KEY_F1 or key > KEY_F12:  # nothing under the page answers to its keys
 			get_viewport().set_input_as_handled()
-	elif event is InputEventJoypadButton and event.pressed and _keys_of_pad().has(event.button_index):
-		_press_by_pad(event.device, _keys_of_pad()[event.button_index])
+	elif event is InputEventJoypadButton and _keys_of_pad().has(event.button_index):
+		if event.pressed:
+			_press_by_pad(event.device, _keys_of_pad()[event.button_index])
+		else:
+			_lift_by_pad(event.device, _keys_of_pad()[event.button_index])
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		_point(_stage().affine_inverse() * event.position)
-	elif event is InputEventMouseButton and event.pressed:
-		_click(event.button_index, _stage().affine_inverse() * event.position)
+	elif event is InputEventMouseButton:
+		if event.pressed:
+			_click(event.button_index, _stage().affine_inverse() * event.position)
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			_lift_at(_stage().affine_inverse() * event.position)
 		get_viewport().set_input_as_handled()
 
 func _keys_of_pad() -> Dictionary:
@@ -256,6 +270,9 @@ func _keys_of_pad() -> Dictionary:
 
 func _press_by_pad(_pad: int, key: Key) -> void:
 	_press(key, false)
+
+func _lift_by_pad(_pad: int, key: Key) -> void:
+	_lift(key)
 
 func _press(key: Key, held: bool) -> bool:
 	match key:

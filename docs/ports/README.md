@@ -16,6 +16,7 @@ today; "open" names what it left undone.
 | report | covers | state |
 |---|---|---|
 | [the match program and the Godot scene](pes-port-MatchInGf.md) | how the match gets on the screen | current; fingers, spin and faces continue in the player details below |
+| [freehand formations](pes-port-Freehand.md) | any player in any position anywhere, our own addition; what PES's limits are and where the engine broke without them | current |
 | [building PES's code](pes-port-LayerBuild.md) | turning the whole frame into C++ with one command | current |
 | [starting without the captured menu state](pes-port-StartWithoutState.md) | what a match takes from it, who made that, and how far PES's own start gets | list done, not built |
 | [our own code cut into readable parts](pes-port-CleanOwnCode.md) | where the code of the match program moved | current |

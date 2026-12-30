@@ -18,13 +18,18 @@
 #include "pes_match_memory.hpp"
 #include "pes_match_pads.hpp"
 #include "pes_match_process.hpp"
+#include "pes_match_teams.hpp"
 #include "pes_state.hpp"
 #include "pes/player_skills/give.hpp"
 
 extern "C++" {
 void pes_fn_140A3EFA0(PesState& s);
+void pes_fn_140A3B000(PesState& s);
+void pes_fn_14051B3F0(PesState& s);
 void __real_team_tick(PesState& s) __asm__("__real__Z16pes_fn_1404F6C30R8PesState");
 void __wrap_team_tick(PesState& s) __asm__("__wrap__Z16pes_fn_1404F6C30R8PesState");
+void __real_give_plan(PesState& s) __asm__("__real__Z16pes_fn_141FC1590R8PesState");
+void __wrap_give_plan(PesState& s) __asm__("__wrap__Z16pes_fn_141FC1590R8PesState");
 }
 
 namespace {
@@ -80,6 +85,7 @@ constexpr uint32_t kChangesMost = 3;  // late, usual, early (src/pes/computer_co
 uint32_t g_computer_changes[2] = {1, 1};
 constexpr uint64_t kSheetPlacesOf = 0x147C;  // a byte a man on the pitch: his place in the formation; positions and marks go by man, depth and width by place
 constexpr uint64_t kSheetDepth = 0x1B4, kSheetWidth = 0x268, kSheetMarks = 0x844, kSheetFluid = 0x1469;
+constexpr uint64_t kSheetMetres = 0xA54;  // three floats a man, preset and phase: his place in the formation on the pitch (0x1408C5E30)
 constexpr uint64_t kSheetCaptain = 0x1438, kSheetTakers = 0x143C, kSheetJoiners = 0x1454, kSheetAutoTrap = 0x1464, kSheetAutoPreset = 0x1465, kSheetAutoLevel = 0x1466, kSheetPadPreset = 0x1468;
 constexpr uint64_t kInstructionMen = 4, kInstructionOpponent = 0x2C;  // of an instruction: a byte a man of the side; the opponent, 0 to 21
 constexpr uint32_t kChangeByCoach = 1;  // the kind PES's own screen for quick changes gives (0x1420ECD40); 2 to 6 are the computer's reasons
@@ -131,6 +137,19 @@ enum class Plan { kNone, kOpening, kClosing, kLeaving } g_plan = Plan::kNone;
 std::vector<uint32_t> g_messages;
 
 struct Line { int frame; std::string text; };
+
+// A call of one of PES's functions from inside a frame, below the running function's stack; what it answered. The registers come back as they were.
+uint64_t CallInside(PesState& s, void (*function)(PesState&), uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
+  constexpr uint64_t kCall_bytes = 0x40;
+  const PesState before = s;
+  s.gpr[RSP] -= kCall_bytes;
+  s.wr(s.gpr[RSP], 0, 8);  // the return address
+  s.gpr[RCX] = a, s.gpr[RDX] = b, s.gpr[R8] = c, s.gpr[R9] = d;
+  function(s);
+  const uint64_t answer = s.gpr[RAX];
+  s = before;
+  return answer;
+}
 
 int NumberOf(const Word* from, const Word* to, const std::string& name) {
   for (; from != to; ++from)
@@ -379,14 +398,15 @@ Writes SwapOrder(int team, int one, int other) {
   };
 }
 
-// MAN POSITION DEPTH WIDTH [PHASE]; not for the keeper, who has place 0.
+// MAN POSITION DEPTH WIDTH [PHASE]. PES's page moves no man to or from goalkeeper, position 0, and not the man in place 0; freehand does.
 Writes PlaceOrder(Target target, std::istringstream& words) {
-  const int man = ManIn(words, target.team), position = NumberIn(words, 1, kPositions - 1), depth = NumberIn(words, 0, kDepthMost), width = NumberIn(words, 0, kWidthMost);
+  const int man = ManIn(words, target.team), position = NumberIn(words, Freehand() ? 0 : 1, kPositions - 1), depth = NumberIn(words, 0, kDepthMost),
+            width = NumberIn(words, 0, kWidthMost);
   uint64_t from, to;
   if (man < 0 || position < 0 || depth < 0 || width < 0 || !PhasesIn(words, from, to)) return {};
   return [=](const PlanView& plan) {
     const int place = PlaceOf(plan, target.team, man);
-    if (place < 1) return false;
+    if (place < (Freehand() ? 0 : 1)) return false;
     for (uint64_t phase = from; phase < to; ++phase) {
       uint8_t* const at = PresetAt(plan, target) + kPhaseStride * phase;
       at[place] = uint8_t(position);
@@ -631,18 +651,37 @@ std::vector<std::string> ArrivedLines() {
   return lines;
 }
 
-// A call of one of PES's functions from inside a frame, below the running function's stack; the registers come back as they were.
-void CallInside(PesState& s, void (*function)(PesState&), uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
-  constexpr uint64_t kCall_bytes = 0x40;
-  const PesState before = s;
-  s.gpr[RSP] -= kCall_bytes;
-  s.wr(s.gpr[RSP], 0, 8);  // the return address
-  s.gpr[RCX] = a, s.gpr[RDX] = b, s.gpr[R8] = c, s.gpr[R9] = d;
-  function(s);
-  s = before;
-}
-
 bool MayComeOn(uint64_t man) { return At<uint8_t>(man + kManAvailable) && !At<uint8_t>(man + kManChanged); }
+
+// Freehand's formations: the record's, put on a side's sheet as they stand. The sheet keeps a place on the pitch for the men in places 1 to 10 only
+// (0x1408C5D50, depth up to 48) and, for each man, that place in metres, which for the man in place 0 PES always makes his goal line (0x141FC1954).
+// Where that man was put is kept here for the boards.
+std::optional<std::array<uint8_t, 2>> g_first_spot[2][kPlans][kPhases];  // by side, preset, phase: depth, width
+
+void PutFreehand(PesState& s, uint64_t contexts, uint64_t sheet, uint64_t pitch, uint64_t record, int side) {
+  const uint64_t of_side = record + kPlanSides + kPlanSideStride * uint64_t(side), context = At<uint64_t>(contexts + sizeof context * uint64_t(side));
+  for (uint64_t preset = 0; preset < kPlans; ++preset) {
+    const bool fluid = At<uint8_t>(sheet + kSheetFluid + preset);
+    for (uint64_t place = 0; place < kOnPitch; ++place) {
+      const uint64_t man = CallInside(s, pes_fn_140A3B000, context, At<uint8_t>(of_side + kPlaces + place), 0, 0) & 0xFFFFFFFF;
+      if (man >= kOnPitch) continue;
+      for (uint64_t phase = 0; phase < kPhases; ++phase) {
+        const uint64_t formation = of_side + kPresets + kPresetStride * preset + kPhaseStride * (fluid ? phase : 0), spot = formation + kPhasePlaces + 2 * place;
+        const uint64_t row = kPhases * (kOnPitch * preset + man) + phase;
+        Store(sheet + kSheetPositions + 4 * row, uint32_t(At<uint8_t>(formation + place)));
+        if (place) {
+          const uint64_t at = 2 * (kPhases * ((kOnPitch - 1) * preset + place - 1) + phase);
+          Store(sheet + kSheetDepth + at, uint16_t(At<uint8_t>(spot))), Store(sheet + kSheetWidth + at, uint16_t(At<uint8_t>(spot + 1)));
+        } else {
+          static float metres[3];
+          CallInside(s, pes_fn_14051B3F0, reinterpret_cast<uint64_t>(metres), pitch, spot, 0);
+          std::memcpy(Bytes(sheet + kSheetMetres + sizeof metres * row), metres, sizeof metres);
+          g_first_spot[side][preset][phase] = {At<uint8_t>(spot), At<uint8_t>(spot + 1)};
+        }
+      }
+    }
+  }
+}
 
 void AskForChanges(PesState& s, uint32_t side, uint64_t team) {
   const uint64_t squad = At<uint64_t>(At<uint64_t>(kGameSlot) + kSquads + kReferenceStride * side);
@@ -733,8 +772,8 @@ uint8_t InstructionMan(uint64_t instruction) {
   return he == men + kOnPitch ? pes::kNobody : uint8_t(he - men);
 }
 
-void ReadBoardPreset(uint64_t sheet, uint64_t plan, pes::CoachPreset& preset) {
-  constexpr uint8_t kKeeperDepth = 3, kKeeperWidth = 52;  // the sheet has none for him; in all of PES's formations it is this (0x143508980)
+void ReadBoardPreset(uint64_t sheet, int side, uint64_t plan, pes::CoachPreset& preset) {
+  constexpr std::array<uint8_t, 2> kKeeper = {3, 52};  // the sheet has none for him; in all of PES's formations it is this (0x143508980)
   for (uint64_t man = 0; man < kOnPitch; ++man) {
     const uint64_t place = At<uint8_t>(sheet + kSheetPlacesOf + man), row = kOnPitch * plan + man;
     for (uint64_t phase = 0; phase < pes::kPlanPhases; ++phase) {
@@ -742,7 +781,8 @@ void ReadBoardPreset(uint64_t sheet, uint64_t plan, pes::CoachPreset& preset) {
       f.position[man] = At<uint8_t>(sheet + kSheetPositions + 4 * (kPhases * row + phase));
       const uint64_t at = 2 * (kPhases * ((kOnPitch - 1) * plan + place - 1) + phase);
       const bool in_field = place >= 1 && place < kOnPitch;
-      f.depth[man] = in_field ? At<uint8_t>(sheet + kSheetDepth + at) : kKeeperDepth, f.width[man] = in_field ? At<uint8_t>(sheet + kSheetWidth + at) : kKeeperWidth;
+      const std::array<uint8_t, 2> first = Freehand() ? g_first_spot[side][plan][phase].value_or(kKeeper) : kKeeper;
+      f.depth[man] = in_field ? At<uint8_t>(sheet + kSheetDepth + at) : first[0], f.width[man] = in_field ? At<uint8_t>(sheet + kSheetWidth + at) : first[1];
     }
     const uint32_t opponent = At<uint32_t>(sheet + kSheetMarks + 4 * row);
     preset.mark[man] = opponent < kOnPitch ? uint8_t(opponent) : pes::kNobody;
@@ -756,9 +796,9 @@ void ReadBoardPreset(uint64_t sheet, uint64_t plan, pes::CoachPreset& preset) {
   }
 }
 
-void ReadBoardSheet(uint64_t sheet, pes::MatchCoach& board) {
+void ReadBoardSheet(uint64_t sheet, int side, pes::MatchCoach& board) {
   board.plan = uint8_t(std::min<uint32_t>(At<uint32_t>(sheet), kPlans - 1));
-  for (uint64_t plan = 0; plan < pes::kPlanPresets; ++plan) ReadBoardPreset(sheet, plan, board.preset[plan]);
+  for (uint64_t plan = 0; plan < pes::kPlanPresets; ++plan) ReadBoardPreset(sheet, side, plan, board.preset[plan]);
   std::memcpy(board.place_of, Bytes(sheet + kSheetPlacesOf), sizeof board.place_of);
   const pes::CoachPreset& used = board.preset[board.plan];
   std::memcpy(board.slider, used.slider, sizeof board.slider), std::memcpy(board.style, used.style, sizeof board.style);
@@ -911,8 +951,8 @@ void ReadPlanMen(uint64_t data, int side, const uint8_t* men, bool conditions_ro
 
 }  // namespace
 
-void OrdersIntoTheTeams() {
-  if (g_before_the_match.empty()) return;
+bool OrdersIntoTheTeams() {
+  if (g_before_the_match.empty()) return false;
   const uint64_t data = At<uint64_t>(At<uint64_t>(kDataSlot) + kDataTeams);
   PlanView plan = {};
   g_brought.emplace();
@@ -957,6 +997,7 @@ void OrdersIntoTheTeams() {
     if (!writes || !writes(plan)) std::fprintf(stderr, "pes_match: the teams' plans do not take: %s\n", line.c_str());
   }
   g_brought.reset();
+  return true;
 }
 
 void ReadPlansBeforeTheMatch(pes::MatchCoach (&out)[2], bool conditions_rolled) {
@@ -984,6 +1025,7 @@ void ReadPlansBeforeTheMatch(pes::MatchCoach (&out)[2], bool conditions_rolled) 
     board.pad_preset = Bytes(plan(side) + kPlanPadPreset)[0];
     board.lineup = LineupOption(Bytes(plan(side) + kPlanLineup)[0]);
     board.changes_allowed = board.changes_left = At<uint8_t>(data + kTeamsChanges);
+    board.freehand = Freehand();
     ReadFormations(data + kTeamsTactics + kTeamsTacticsStride * uint64_t(side), board.standard);
   }
 }
@@ -997,11 +1039,12 @@ void ReadCoachBoard(pes::MatchCoach (&out)[2]) {
     const uint64_t team = RecordBetweenFrames(kTeams, kTeamHead, side), squad = RecordBetweenFrames(kSquads, kSquadHead, side), sheet = team + kSheet;
     if (!team || !squad) continue;
     board.changes_left = At<uint8_t>(team + kChangesLeft);
+    board.freehand = Freehand();
     if (const uint64_t setting = RecordBetweenFrames(kMatchSetting, kSettingHead, 0)) {
       board.changes_allowed = At<uint8_t>(setting + kSettingChanges);
       board.changes_used = uint8_t(std::max(board.changes_allowed - board.changes_left, 0));
     }
-    ReadBoardSheet(sheet, board);
+    ReadBoardSheet(sheet, side, board);
     uint8_t place_of[kSquadMost] = {};
     ReadBoardSquad(squad, side, board, place_of);
     ReadBoardDuties(sheet, place_of, board);
@@ -1023,6 +1066,20 @@ Highlights AskedHighlights() { return std::exchange(g_highlights, Highlights::kN
 std::optional<NextMatch> AskedMatch() { return std::exchange(g_next_match, std::nullopt); }
 std::vector<uint32_t> CoachMessages() { return std::exchange(g_messages, {}); }
 bool CoachWaits() { return g_match_comes || !g_before_the_match.empty() || !g_orders[0].empty() || !g_orders[1].empty() || !g_changes[0].empty() || !g_changes[1].empty() || !g_edits.empty() || g_plan != Plan::kNone; }
+
+// 0x141FC1590(the sides' contexts, a side's team data, the pitch, -, the game plan's record, flags, the side): puts the record's formations on the
+// side's team sheet (+0x8E08 of the team data) and then holds each to PES's limits, changing positions until it has one goalkeeper, the man in place
+// 0; two to five defenders (CB, LB, RB); one to six midfielders (DMF to AMF); one to five forwards (LWF to CF). Freehand puts the record's formations
+// back over that.
+void __wrap_give_plan(PesState& s) {
+  const uint64_t contexts = s.gpr[RCX], team = s.gpr[RDX], pitch = s.gpr[R8], fourth = s.gpr[R9];
+  const uint64_t record = At<uint64_t>(s.gpr[RSP] + 0x28), flags = At<uint64_t>(s.gpr[RSP] + 0x30);
+  const uint32_t side = At<uint32_t>(s.gpr[RSP] + 0x38);
+  __real_give_plan(s);
+  // what it returns without doing anything for
+  if (!Freehand() || !contexts || !At<uint64_t>(contexts) || !At<uint64_t>(contexts + 8) || !team || !pitch || !fourth || !record || !flags || side > 1) return;
+  PutFreehand(s, contexts, team + kSheet, pitch, record, int(side));
+}
 
 // match::ai::Team's tick (brain, context, team data): the side's next order stands where its coach's pad would have put it, for this tick only.
 void __wrap_team_tick(PesState& s) {

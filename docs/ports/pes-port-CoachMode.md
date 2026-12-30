@@ -47,7 +47,7 @@ the sides what stands in it when the menu closes. We send what the menu sends, a
 | message | what the owner does | its step `+0x110` afterwards |
 |---|---|---|
 | 0x1050012 | `0x141FCE150`: the record `*0x1436F38A0` from both sides' sheets, squads and waiting changes | 2 |
-| 0x1050013 | `0x141FCEAD0`: the sheets from the record (`0x141FC1590`, which also keeps the positions within PES's limits, e.g. 2 to 5 defenders) | 4, then 6 |
+| 0x1050013 | `0x141FCEAD0`: the sheets from the record (`0x141FC1590`, which also keeps the positions within PES's limits, e.g. 2 to 5 defenders; [freehand](pes-port-Freehand.md) lifts them) | 4, then 6 |
 | 0x1050015 | `0x141FCEC10`: back to the match | 0 |
 
 **Hurt men, and changes the coach does not order** (C, seen). PES's setting "automatic changes" is the word `+0x1460` of a side's sheet (`0x1408C4FF0`; 0 off). We
@@ -83,7 +83,7 @@ of 8 bytes `+0x6C` (number, whose at `+4`); five sliders `+0x8C`. Which slider i
 | `TEAM style attack\|build-up\|area\|positioning\|defence\|containment\|pressure V` | 0 or 1, as listed in pes-re-tactics.md 2 |
 | `TEAM instruction N WHICH [SHIRT]` | N 1 and 2 in attack (numbers 1 to 10), 3 and 4 in defence (11 to 16); 0 none; 8, 10, 15 need an own man's shirt, 14 an opponent's |
 | `TEAM swap SHIRT SHIRT` | two men on the pitch change places. Seen: 757, shirts 7 and 6, mean place against the team's middle over 2,500 and 6,300 frames: (-5.2, -1.5) and (-2.5, 9.5) before, (-0.9, 8.8) and (-4.4, -0.1) after |
-| `TEAM place SHIRT POSITION DEPTH WIDTH` | position 1 to 12 (CB LB RB DMF CMF LMF RMF AMF LWF RWF SS CF), depth 0 to 52, width 0 (left) to 104 |
+| `TEAM place SHIRT POSITION DEPTH WIDTH` | position 1 to 12 (CB LB RB DMF CMF LMF RMF AMF LWF RWF SS CF; [freehand](pes-port-Freehand.md) also 0, GK), depth 0 to 52, width 0 (left) to 104 |
 
 ## 4. Changes of men (C)
 
@@ -303,7 +303,7 @@ out: the one in use. A line that is not taken is named on the error output and c
 | `TEAM [in N] slider support\|line\|compactness 1..10` | |
 | `TEAM [in N] style NAME 0\|1` | names in section 3 |
 | `TEAM [in N] instruction 1..4 WHICH [MAN]` | WHICH 0: none |
-| `TEAM [in N] place MAN POSITION DEPTH WIDTH [PHASE]` | position 1 to 12, depth 0 to 52, width 0 to 104 |
+| `TEAM [in N] place MAN POSITION DEPTH WIDTH [PHASE]` | position 1 to 12, depth 0 to 52, width 0 to 104; not the goalkeeper's place. With [freehand](pes-port-Freehand.md): position 0 to 12, any man |
 | `TEAM [in N] fluid on\|off` | three formations by phase, or the kick-off's for all |
 | `TEAM [in N] formation WHICH [PHASE]` | 1 to 14 of PES's list, 0 PES's default |
 | `TEAM [in N] mark MAN MAN\|none` | own man, opponent |

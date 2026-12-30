@@ -133,7 +133,7 @@ func _formations(phase: int) -> Rows:
 		if row.has("which"):
 			_orders().formation(_plan.side, phase, row["which"], row["formation"])
 		else:
-			for place in range(1, Orders.ON_PITCH):
+			for place: int in _orders().movable(_plan.side):
 				var row_of: int = _side()["place_of"][place]
 				_orders().place(_plan.side, place, phase, row["formation"]["position"][row_of], row["formation"]["depth"][row_of], row["formation"]["width"][row_of])
 		_plan.leave_page(false))

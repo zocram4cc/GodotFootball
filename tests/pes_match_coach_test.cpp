@@ -12,6 +12,7 @@
 
 #include "pes_match_coach.hpp"
 #include "pes_match_pads.hpp"
+#include "pes_match_teams.hpp"
 #include "pes_state.hpp"
 
 void team_tick(PesState& s) __asm__("__wrap__Z16pes_fn_1404F6C30R8PesState");  // what PES calls
@@ -41,6 +42,11 @@ void pes_fn_140A3EFA0(PesState& s) {
   Word<uint32_t>(entry) = uint32_t(s.gpr[RDX]), Word<uint32_t>(entry + 4) = uint32_t(s.gpr[R9]), Word<uint32_t>(entry + 8) = uint32_t(s.gpr[R8]);
 }
 
+// PES's functions that only freehand's formations ask for, when the game plan is given back: the match program's own runs cover them.
+void pes_fn_141FC1590(PesState&) {}
+void pes_fn_140A3B000(PesState&) {}
+void pes_fn_14051B3F0(PesState&) {}
+
 // PES's functions the coach asks for: a man's values, a listed formation, the presets as the team brought them.
 [[noreturn]] void Die(const char* what, unsigned long long) { std::abort(); }
 uint64_t CallPes(uint64_t va, std::initializer_list<uint64_t> arguments) {
@@ -68,7 +74,8 @@ const bool g_log = [] {
       "90 match 701 702\n90 1 swap 4 21\n90 1 plan 2\n90 1 slider line 7\n"
       "80 1 mark 2 9\n80 1 mark 3 9\n80 1 mark 4 9\n80 1 mark 5 9\n80 1 mark 5 9\n80 1 captain 21\n"
       "70 match 701 702\n70 1 captain 5\n"
-      "60 1 slider line 3\n60 1 plan 2\n60 1 slider line 4\n";
+      "60 1 slider line 3\n60 1 plan 2\n60 1 slider line 4\n"
+      "100 1 place #0 12 40 10\n100 1 place #1 0 30 50\n";
   const bool written = write(file, text.data(), text.size()) == ssize_t(text.size());
   close(file);
   setenv("PES_COACH_PLAY", path, 1);
@@ -348,6 +355,28 @@ TEST_F(CoachPlan, AtMostThreeMarkOneOpponent) {
   EXPECT_TRUE(marking(0) && marking(2) && marking(5)) << "shirts 2, 4 and the fourth to come, 5";
   EXPECT_FALSE(marking(3)) << "the last place among the three before him";
   EXPECT_EQ(Word<uint8_t>(home + 0x215), 0) << "no captain from the bench";
+}
+
+// Line 100 makes the man in place 0 a centre-forward up the pitch and a field man goalkeeper: PES's page allows neither.
+TEST_F(CoachPlan, AFieldManInGoalAndTheFirstManUpFrontOnlyInFreehand) {
+  const uint64_t first = plan_ + 0x14 + 4;  // preset 1 of the home side, at kick-off: the positions by place, then the places
+  const auto position = [&](int place) { return int(Word<uint8_t>(first + uint64_t(place))); };
+  const auto spot = [&](int place) {
+    return std::array<int, 2>{Word<uint8_t>(first + 0x0B + 2 * uint64_t(place)), Word<uint8_t>(first + 0x0B + 2 * uint64_t(place) + 1)};
+  };
+  Word<uint8_t>(first + 1) = 1;
+  Through(100);
+  EXPECT_EQ(position(0), 0) << "PES's rules: the first man stays in goal";
+  EXPECT_EQ(spot(0), (std::array<int, 2>{0, 0})) << "and where he stands";
+  EXPECT_EQ(position(1), 1) << "and no field man goes in goal";
+  EXPECT_EQ(spot(1), (std::array<int, 2>{0, 0}));
+  SetFreehand(true);
+  Through(100);
+  SetFreehand(false);
+  EXPECT_EQ(position(0), 12);
+  EXPECT_EQ(spot(0), (std::array<int, 2>{40, 10}));
+  EXPECT_EQ(position(1), 0);
+  EXPECT_EQ(spot(1), (std::array<int, 2>{30, 50}));
 }
 
 TEST_F(CoachPlan, OrdersForTheNextMatchWaitForIt) {
