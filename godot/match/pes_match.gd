@@ -360,7 +360,7 @@ func _add_menu() -> int:
 	add_child(_menu)
 	_menu.sounded.connect(_sound.menu_sound)
 	_menu.visibility_changed.connect(func() -> void: _sound.menu_music(_menu.visible and not _menu.sides_alone))
-	_menu.system_asked.connect(_settings.open)
+	_menu.system_asked.connect(_settings.open)  # its camera button asks for that page alone
 	_menu.plan_asked.connect(_offer_plan)
 	_plan.left.connect(_menu.come_back)
 	_settings.left.connect(_menu.come_back)
