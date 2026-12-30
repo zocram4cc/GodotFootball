@@ -654,7 +654,9 @@ Array Build::SkinnedSurface(const pes::FmdlMesh& mesh, const std::vector<int>& j
   for (int64_t i = 0; i < n; ++i) {
     // Merge influences that resolve to the same rig joint, strongest first.
     std::vector<std::pair<int, float>> inf;
-    float authored = 0;  // PES takes the weights as they stand: a sum of 0.4 draws the vertex at 0.4 of the size, from the man's place on the ground
+    // PES takes the weights as they stand (its vertex shader fox3ddf_blin adds up the four matrices and divides by nothing): a sum of 0.4 draws the
+    // vertex at 0.4 of the size, from the man's place on the ground.
+    float authored = 0;
     if (size_t(i) < mesh.joints.size() && size_t(i) < mesh.weights.size()) {
       const float w[MAX_INFLUENCES] = {mesh.weights[i].x, mesh.weights[i].y, mesh.weights[i].z, mesh.weights[i].w};
       for (int k = 0; k < MAX_INFLUENCES; ++k) {

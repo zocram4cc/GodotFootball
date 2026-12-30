@@ -22,3 +22,17 @@ TEST(PesTurf, NoGrassWhenTheBottomEdgeMissesTheGround) {
   const float s = std::sqrt(0.5f);
   EXPECT_FALSE(pes::TurfFocus({0, 1, 0}, {0, s, -s}, {0, s, s}, 0.2f));
 }
+
+// A blade a far tile is drawn without would have been wholly under the ground: PES's VS sinks each corner by
+// 0.06 m x (its distance from the focus / 12 m)^2, and the corners lie within 0.43 m of the tile's centre.
+TEST(PesTurf, FarTilesLoseOnlyBladesThatAreUnderTheGround) {
+  constexpr float CORNER_M = 0.43f;
+  for (int cm = 0; cm < 1285; ++cm) {
+    const float centre = cm * 0.01f;
+    const float tallest_left_out = pes::TurfSunk(pes::TurfBand(centre));
+    const float nearest = std::max(centre - CORNER_M, 0.0f) / 12.0f;
+    EXPECT_LE(tallest_left_out, 0.06f * nearest * nearest) << "tile " << centre << " m from the focus";
+  }
+  // and the farthest tiles do lose most of a blade's height
+  EXPECT_GT(pes::TurfSunk(pes::TurfBand(12.4f)), 0.05f);
+}
