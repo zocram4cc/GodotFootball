@@ -43,13 +43,14 @@ const MUCH := 2          # rain that leaves the pitch wet
 const WET := 2
 const ONLY_AT_NIGHT := 80  # the stadium that is always played in by floodlight
 
-enum { LEVEL, TIME, EXTRA_TIME, SHOOT_OUT, SUBSTITUTION, HOME_CONDITION, AWAY_CONDITION, INJURIES, BALL, ENTRANCE, ENDING, ALL_STYLES }
+enum { LEVEL, TIME, EXTRA_TIME, SHOOT_OUT, SUBSTITUTION, HOME_CONDITION, AWAY_CONDITION, INJURIES, BALL, ENTRANCE, ENDING, ALL_STYLES, REFEREE, ASSISTANT_1, ASSISTANT_2 }
 const PES_SETTINGS := ENTRANCE  # so many rows are PES's own; those behind them are not, and PES has no words for them
 const Cutscenes := preload("res://match/hud/pes_cutscene_list.gd")
 const CUTSCENE_ROWS := {"entrance": ["Cutscenes : Entrance", "Choose which competition's entrance scenes to play."],
 		"ending": ["Cutscenes : Full Time", "Choose which scenes to play when a team wins."]}
 const STYLES_LABEL := "Playing Styles : All Positions"
 const STYLES_HELP := "On: every playing style works in every position. Off: only where PES allows it."
+const Officials := preload("res://match/hud/pes_officials.gd")
 enum { STADIUM, DAYTIME, WEATHER, GRASS, PITCH }
 
 var teams := {}  # by number: name, kits [{number, colours}], stadium, strength [FW, MF, DF, half stars]
@@ -109,6 +110,18 @@ func captain(side: int) -> int:
 func step(row: Dictionary, by: int) -> void:
 	row["chosen"] = true
 	pick(row, posmod(row["at"] + by, row["options"].size()))
+	while by and _serves_elsewhere(row):
+		pick(row, posmod(row["at"] + signi(by), row["options"].size()))
+
+# Whether the official a row shows has another row's place in the match already.
+func _serves_elsewhere(row: Dictionary) -> bool:
+	var rows := settings.slice(REFEREE, ASSISTANT_2 + 1)
+	return row in rows and official(row) != Officials.RANDOM and rows.any(func(other: Dictionary) -> bool:
+		return not is_same(other, row) and official(other) == official(row))
+
+## The number of the official a row shows; Officials.RANDOM when PES draws him.
+func official(row: Dictionary) -> int:
+	return row["options"][row["at"]]["set"].values()[0]
 
 ## What the rows the player stepped along say now, by the program's names, for system.conf; "" for a random one and for the home
 ## team's own ground, which no number of a file stands for.
@@ -260,6 +273,8 @@ func _add_settings(had: Dictionary) -> void:
 	for which: String in CUTSCENE_ROWS:
 		settings.append(_row(CUTSCENE_ROWS[which][0], CUTSCENE_ROWS[which][1], Cutscenes.options(which), had))
 	settings.append(_row(STYLES_LABEL, STYLES_HELP, _named(_texts(OFF_ON_INJURIES, 2), "all-styles"), had))
+	for post: String in Officials.POSTS:
+		settings.append(_row(Officials.POSTS[post], Officials.HELP, Officials.options(post, _lists.text(TEXT_RANDOM)), had))
 
 func _add_surroundings(had: Dictionary) -> void:
 	var labels := _texts(STADIUM_LABELS, 5)

@@ -1,4 +1,4 @@
-# Handover: building and playing from `PES2021.exe` alone (branch `ExeDirect-wip`)
+# Building and playing from `PES2021.exe` alone
 
 The goal (owner, 30-12-26): `PES2021.exe` as it is on disk is the only program file the build, `make_state.py`, `pes_match` and our analysis use.
 No memory picture (`dump_image.py`). (C) marks what was measured, (INF) what is inferred.
@@ -15,7 +15,7 @@ No memory picture (`dump_image.py`). (C) marks what was measured, (INF) what is 
 
 ## 2. How to reproduce
 
-Variables: `REPO` (a checkout of branch `ExeDirect-wip`), `PES_ROOT` (the PES 2021 folder), `PYENV` (a Python with `capstone` and `unicorn`),
+Variables: `REPO` (a checkout of this project), `PES_ROOT` (the PES 2021 folder), `PYENV` (a Python with `capstone` and `unicorn`),
 `WORK` (a folder with a few GB free).
 
 ```bash
@@ -140,6 +140,9 @@ Each case was played twice at the same time, from the picture and from the exe a
 
 **The officials.** PES picks them in its own start, before any match, and that start takes its seed from the PC's clock. So two start states have
 different officials, whatever they are made from. For all cases but the first both states were made with a fixed seed, and the officials are equal too.
+
+Since the evening of 30-12-26 the officials are drawn before every match, from its seed
+([the officials' draw](../re/pes-re-officials-pick.md)): then the start state no longer decides who they are.
 
 **The memory.** The two seeded start states hold the same heap and the same variables. After frame 62,000 of the shoot-out match the heap, the stack
 and the lists of sounds are the same. Of PES's variables three words differ: two addresses of Windows functions and one of a function in our own

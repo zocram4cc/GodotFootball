@@ -108,7 +108,8 @@ Still over 50 ms, and not solved:
 - one of about 0.1 s at the match's first frames, where the main thread builds a scene's objects (seen in `perf`);
 - three of 50 to 80 ms once the stadium, crowd and staff stand and the other players come in.
 
-A second match in one run has a picture of 1.3 s on its loading page, before as well as now.
+A second match in one run had a picture of 1.3 s on its loading page. Since every match has a program of its own it is gone: in four runs the longest
+pictures there took 0.07, 0.10, 0.13 and 0.48 s. The cause of the 0.48 s, seen once, is not known.
 
 ## Grass in close shots (30 December)
 
