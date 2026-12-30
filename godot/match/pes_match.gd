@@ -86,6 +86,7 @@ var _filming := OS.has_feature("movie")
 var _report := preload("res://match/hud/pes_match_report.gd").new()  # PES's screens at a break and after the match
 var _records := preload("res://match/hud/pes_match_records.gd").new()  # PES's individual match records
 var _plan := preload("res://match/hud/pes_game_plan.gd").new()
+var _help := preload("res://match/hud/pes_help.gd").new()  # PES's page Help, from the pause
 const StartTrouble := preload("res://match/pes_start_trouble.gd")
 const PlanOffer := preload("res://match/hud/pes_plan_offer.gd")
 var _offer: PlanOffer  # the plan made in the menu for the match to come
@@ -258,6 +259,9 @@ func _add_pages() -> void:
 	add_child(_records)
 	_records.sounded.connect(_sound.menu_sound)
 	_records.left.connect(_report.come_back)
+	add_child(_help)
+	_help.sounded.connect(_sound.menu_sound)
+	_help.left.connect(_report.come_back)
 	_settings.apply_all()
 	if _players_pacing:  # still behind the loading page: apply_all() has put the player's own pacing back
 		_players_pacing = []
@@ -266,6 +270,8 @@ func _add_pages() -> void:
 func _set_up_pages() -> void:
 	if _report.setup(library, pes_match, _team, _name_of_team) != OK:
 		push_error("PES's pages over a match did not load")
+	if _help.setup(library) != OK:
+		push_error("PES's Help page did not load")
 	if _records.setup(library, pes_match, _team, _name_of_team) != OK:
 		push_error("PES's individual records did not load")
 
@@ -460,6 +466,7 @@ func _leave_report(what: int) -> void:
 		_report.What.CAMERA: _settings.open(_settings.CAMERA_PAGE)
 		_report.What.SIDES: _menu.open_sides()
 		_report.What.RECORDS: _records.open()
+		_report.What.HELP: _help.open(int(_settings.camera_order().get_slice(" ", 1)))
 		_report.What.HIGHLIGHTS:
 			_highlights = true
 			_break_answered = true
