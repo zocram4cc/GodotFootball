@@ -354,11 +354,12 @@ SystemFile SystemFile::Read(std::string_view text, std::vector<std::string>* tol
   return file;
 }
 
-SystemFile SystemFile::New() {
+SystemFile SystemFile::New(std::string_view note) {
   std::string text =
       "# GodotFootball's settings. Change them here or in the game's menus, which keep your lines and comments.\n"
-      "# An option on the command line takes priority over this file.\n\n" +
-      FileHeader(kKind);
+      "# An option on the command line takes priority over this file.\n";
+  if (!note.empty()) text += "# " + std::string(note) + "\n";
+  text += "\n" + FileHeader(kKind);
   for (const auto& [section, help] : kSections) {
     text += "\n# " + std::string(help) + "\n" + std::string(section) + "\n";
     for (const SystemSetting& s : kSettings)

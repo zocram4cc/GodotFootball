@@ -1,13 +1,48 @@
 #include "gdext/pes_system_file.hpp"
 
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 
 #include "gdext/pes_library.hpp"
+#include "pes/saves/pes_system.hpp"
 #include "pes/saves/team.hpp"
 
 namespace godot {
+namespace {
+
+// The user's documents, as make_state.py finds them: Windows keeps the folder where the user has put it.
+std::filesystem::path Documents() {
+#ifdef _WIN32
+  const std::string folder = FromGd(OS::get_singleton()->get_system_dir(OS::SYSTEM_DIR_DOCUMENTS));
+  return std::filesystem::path(std::u8string(folder.begin(), folder.end()));
+#else
+  const char* home = std::getenv("HOME");
+  return std::filesystem::path(home ? home : ".") / "Documents";
+#endif
+}
+
+// The system.conf of a first start: with PES 2021's own settings where the user has a save of them.
+pes::saves::SystemFile FirstFile() {
+  const std::filesystem::path save = pes::saves::PesSavesFolder(Documents()) / "SYSTEM00000000";
+  std::ifstream in(save, std::ios::binary);
+  if (!in) return pes::saves::SystemFile::New();
+  const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+  const std::u8string name = save.u8string();
+  const std::string from(name.begin(), name.end());
+  std::string why;
+  if (std::optional<pes::saves::SystemFile> file = pes::saves::NewFromPesSystem(bytes, from, &why)) return *std::move(file);
+  UtilityFunctions::push_warning(ToGd("PES 2021's settings were not taken from " + from + ": " + why + "; system.conf starts with the usual ones"));
+  return pes::saves::SystemFile::New();
+}
+
+}  // namespace
 
 void PesSystemFile::_bind_methods() {
   ClassDB::bind_method(D_METHOD("open", "path"), &PesSystemFile::open);
@@ -35,7 +70,7 @@ Error PesSystemFile::open(const String& path) {
   path_ = path;
   problems_.clear();
   if (!FileAccess::file_exists(path)) {
-    file_ = pes::saves::SystemFile::New();
+    file_ = FirstFile();
     return Save();
   }
   const Ref<FileAccess> in = FileAccess::open(path, FileAccess::READ);

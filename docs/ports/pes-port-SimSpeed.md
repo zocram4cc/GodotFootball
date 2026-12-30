@@ -435,8 +435,9 @@ down, because `pes_match` writes a jump over the entry of some functions when it
 **Both forms were tried whole on 30-12-26**, at 1c4ddf126, against the usual form: 701 v 702 (65,546 frames), a cup final with an EDIT folder (74,292), three matches in one run (the
 first 70,000 frames), and goal replays with every button held and ended by hand. Every frame was equal, and every match ended without a fault.
 
-**It is the default for players now.** `cmake --build build --target pes_match` builds the trained library with ThinLTO where `ld.lld` is installed, and the trained one without it
-otherwise. A library named with `GF_PES_FRAME_LAYER` is taken as it is, so development keeps the quick form. Windows keeps the untrained library: nothing faster was tried there.
+**It is not the default.** It was for a day: PES's own start (`pes_match_emulate`, run by `make_state.py`) then hung in most tries, with ThinLTO and with the trained
+library alone, so a new player got no match. The cause is open. Players get the plain library; `-DGF_PES_FAST_LAYER=ON` builds the trained one, with ThinLTO
+where `ld.lld` is installed. Once a start state exists, `pes_match` runs with either.
 
 ### How it is used
 

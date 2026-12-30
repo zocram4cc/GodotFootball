@@ -52,6 +52,7 @@ func empty_team(number: int, pes: int) -> String:
 
 func _initialize() -> void:
 	var path := OS.get_cache_dir().path_join("pes_system_file_test_%d.conf" % OS.get_process_id())
+	OS.set_environment("PES_SAVES", path + ".none")  # no PES save: the first start's file is the same on every PC
 	var first := PesSystemFile.new()
 	check(first.open(path), OK, "the first start makes the file")
 	check(first.value("crowd"), "15", "with PES's own volumes")
