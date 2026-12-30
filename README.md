@@ -25,7 +25,6 @@ own PES, which you take once.
 
 - You cannot steer a player: both teams are the computer's.
 - If the match program meets a piece of PES that has not been translated, or crashes, the match starts over.
-- The menus before a match lack PES's camera button and the choice of the kick-off side.
 - Picture: no fan banners and no boards on the wall round the track; pitch and track are darker and duller than in PES; puddles do not mirror; name tags are
   missing or misplaced and long names are cut off; the crowd is not dressed in blocks of the team's colours; faces do not move; a player without a face pack
   in your PES folder wears a team mate's head.
