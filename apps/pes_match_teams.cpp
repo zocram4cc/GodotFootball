@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "pes_match_memory.hpp"
+#include "pes_match_qsort.hpp"
 
 using namespace pes_records;
 
@@ -182,12 +183,12 @@ void ListLineUps(uint64_t database, uint64_t install) {
   for (uint64_t i = 0, record = install + kTable; i < At<uint32_t>(install + kCount); ++i, record += kTeamStride) {
     const auto formation = formations.find(At<uint32_t>(record) >> kTeamShift);
     if (formation == formations.end()) continue;
-    // By position, as PES's match menu lists them. ponytail: it sorts with qsort, which leaves two of one position in an order of its own.
+    // By position, as PES's match menu lists them (0x140AA9960): ucrtbase's qsort over the eleven places, comparing their positions (0x140AA5FD0).
     std::array<uint8_t, kEleven> places;
     std::iota(places.begin(), places.end(), uint8_t(0));
-    std::stable_sort(places.begin(), places.end(), [&](uint8_t a, uint8_t b) {
-      return At<uint8_t>(formation->second + kPositions + a) < At<uint8_t>(formation->second + kPositions + b);
-    });
+    const auto position = [&](int64_t i) { return int(At<uint8_t>(formation->second + kPositions + places[size_t(i)])); };
+    ucrt::Qsort(
+        kEleven, [&](int64_t a, int64_t b) { return position(a) - position(b); }, [&](int64_t a, int64_t b) { std::swap(places[size_t(a)], places[size_t(b)]); });
     const auto in_squad = [&](uint8_t place) { return At<uint8_t>(formation->second + kLineUp + place); };
     const auto captain = std::find_if(places.begin(), places.end(), [&](uint8_t place) { return in_squad(place) == At<uint8_t>(formation->second + kCaptain); });
     std::printf("men\t%u\t%d", formation->first, captain == places.end() ? 255 : int(captain - places.begin()));

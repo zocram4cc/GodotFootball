@@ -72,6 +72,10 @@ Nine rows, texts at `0x14267A658`, number of choices at `0x14267A6A8`, help text
 | injuries | off, on | `+0x1D` |
 | ball | the competition's balls, a random one | `+0x36`, u16 |
 
+**Kick-off side: PES has no such setting** (C). The table of the rows ends after these nine, the picture of the running game shows the nine, and `all.str` has no
+text for it. In a match of the normal kind (the byte `+0x1775` of the match info is 0) the home side always kicks off first: `0x14050C490` leaves the side at 0 (`0x14050C540`,
+`xor edx, edx`) and hands it to the routine that stops play (`0x14050E770`) with the reason "match begins" (the call at `0x14050CBA2`). Ours does the same, as it runs that code.
+
 The setters of injuries and ball run obfuscated code; the getters beside them (`0x1414C1980`, `0x1414C0AB0`) are plain. The owner makes the ball's number good in its
 state 8 (`0x141FBA4FD`: 1,000 and above become the default ball) and keeps it at owner `+0x18EB8`.
 
@@ -124,10 +128,20 @@ The team select shows it at the team step (`0x140C96B10`): FW, MF, DF (`0x141513
   Then (it, at least 50, at most 100, less 20) x 1.2857.
 - Stars: one, and a half for each of eight steps (65, 69, 72, 74, 76, 79, 81, 86) the team's rating reaches, five at most.
 
-## 8. The match menu's line-ups (C)
+## 8. The match menu's buttons and line-ups (C)
 
-`0x140AA9960`: the eleven sorted by position (the formation's record `+0x40`), "(GK)" behind the keeper, "(C)" behind the captain. PES sorts with `qsort`, which leaves two men of
-one position in an order of its own; ours keeps the line-up's.
+**Buttons**: a table from `0x1434AB280`, 0x48 bytes a button, the text number first (filled at `0x1401C35C6`): strips, stadium, kick off, game plan, match
+settings, camera (`0xC0091`), system settings (`0x3A200E8`). They are text only: the film's button has a plate and `itemName`, no icon. Five stand whole on
+the screen, in `c_button_2` to `6` of the film's nine. Keys past them slide the row by one, `scroll_left` or `scroll_right` (`0x140EA5BAA`, `0x140EA5C8A`); it
+does not go round, and nothing stands before the first button or behind the last (`0x140EA5D50`). The camera button opens the pause's Camera Settings.
+
+**Line-ups** (`0x140AA9960`): the eleven sorted by position (the formation's record `+0x40`), "(GK)" behind the keeper, "(C)" behind the captain. PES calls
+`qsort` (`0x1425306F8`, ucrtbase's) over the eleven places with the comparer `0x140AA5FD0` (the difference of the positions). That sort keeps no order among
+two of one position, so ours takes its steps (`apps/pes_match_qsort.hpp`, also what the match program answers PES's own calls of `qsort` with).
+
+Checked (30-12-26): PES's comparer under the ucrtbase of Wine, Proton 8.0 and Proton Experimental gives our order for all 212 line-ups tried (210 of the
+install, 2 of the owner's team files), and for 200,000 random arrays of 1 to 40. The two line-ups in the picture of the running game (/w/ and /p/) stand in
+the same order in ours. Microsoft's own ucrtbase was not tried.
 
 ## 9. Orders
 
@@ -146,7 +160,8 @@ image when it runs.
 It opens when the start state holds no match, with `F2` over a running one, and when a match and its replays are over (the owner's state 0x13, step 2, period 10: the frame's
 `over`). Where it differs from PES's:
 
-- No camera among the buttons (it is in the system settings), no kick-off side, no user data, no Live Update.
+- No user data, no Live Update.
+- In PES's picture a small round icon of a man in a suit stands beside each crest; ours has none.
 - The start of the match menu on `Kick Off`, and the help text's margin and line height, are PES 2017's: no picture of 2021 shows them.
 - PES's pad buttons stand at the foot although keys and mouse work it (Enter, Escape, R); a click on them works too.
 - Real cloth and skin are about half as bright as in PES's picture and have a grey sheen PES's lack (OPEN); drawn men match it. Each of the ten is as likely. Fingers rest.
