@@ -383,9 +383,9 @@ func _offer_plan() -> void:
 	var rolled: int = randi() if _offer == null or _offer.teams != teams else _offer.condition_seed
 	var run: PackedStringArray = PackedStringArray([args["pes-state"], _exe(), args["pes21-root"], "--plan", "--home", str(teams[0]), "--away", str(teams[1]),
 			"--condition-seed", str(rolled)])
-	if args.has("freehand"):  # system.conf or the command line; the menu's row, among its conditions, comes after and counts
+	if args.has("freehand"):  # system.conf or the command line; the menu's row comes after and counts
 		run.append_array(["--freehand", str(args["freehand"])])
-	run.append_array(_menu.conditions())
+	run.append_array(_menu.plan_options())
 	if args.has("edit"):
 		run.append_array(["--edit", str(args["edit"])])
 	if _offer == null or _offer.teams != teams or _offer.run != run:

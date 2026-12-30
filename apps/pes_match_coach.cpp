@@ -656,6 +656,8 @@ bool MayComeOn(uint64_t man) { return At<uint8_t>(man + kManAvailable) && !At<ui
 // Freehand's formations: the record's, put on a side's sheet as they stand. The sheet keeps a place on the pitch for the men in places 1 to 10 only
 // (0x1408C5D50, depth up to 48) and, for each man, that place in metres, which for the man in place 0 PES always makes his goal line (0x141FC1954).
 // Where that man was put is kept here for the boards.
+// ponytail: in the program's memory only, so a match resumed from a saved state shows him on the keeper's point again, and the next shut of the plan may
+// put him there, until he is placed anew; to keep it, it would have to go into the state's start.txt.
 std::optional<std::array<uint8_t, 2>> g_first_spot[2][kPlans][kPhases];  // by side, preset, phase: depth, width
 
 void PutFreehand(PesState& s, uint64_t contexts, uint64_t sheet, uint64_t pitch, uint64_t record, int side) {

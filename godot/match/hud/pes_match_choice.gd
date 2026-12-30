@@ -43,7 +43,7 @@ const MUCH := 2          # rain that leaves the pitch wet
 const WET := 2
 const ONLY_AT_NIGHT := 80  # the stadium that is always played in by floodlight
 
-enum { LEVEL, TIME, EXTRA_TIME, SHOOT_OUT, SUBSTITUTION, HOME_CONDITION, AWAY_CONDITION, INJURIES, BALL, ENTRANCE, ENDING, ALL_STYLES, REFEREE, ASSISTANT_1, ASSISTANT_2 }
+enum { LEVEL, TIME, EXTRA_TIME, SHOOT_OUT, SUBSTITUTION, HOME_CONDITION, AWAY_CONDITION, INJURIES, BALL, ENTRANCE, ENDING, ALL_STYLES, REFEREE, ASSISTANT_1, ASSISTANT_2, FREEHAND }
 const PES_SETTINGS := ENTRANCE  # so many rows are PES's own; those behind them are not, and PES has no words for them
 const Cutscenes := preload("res://match/hud/pes_cutscene_list.gd")
 const CUTSCENE_ROWS := {"entrance": ["Cutscenes : Entrance", "Choose which competition's entrance scenes to play."],
@@ -51,6 +51,8 @@ const CUTSCENE_ROWS := {"entrance": ["Cutscenes : Entrance", "Choose which compe
 const STYLES_LABEL := "Playing Styles : All Positions"
 const STYLES_HELP := "On: every playing style works in every position. Off: only where PES allows it."
 const Officials := preload("res://match/hud/pes_officials.gd")
+const FREEHAND_LABEL := "Formations : Freehand"
+const FREEHAND_HELP := "On: any player in any position, on any spot of the plan. Off: PES's limits, such as one goalkeeper."
 enum { STADIUM, DAYTIME, WEATHER, GRASS, PITCH }
 
 var teams := {}  # by number: name, kits [{number, colours}], stadium, strength [FW, MF, DF, half stars]
@@ -160,12 +162,12 @@ func order() -> String:
 		words.append_array([name, str(chosen[name])])
 	return " ".join(words)
 
-## The settings the men's conditions come from, as the match program's options: a plan made before the match has to take the same.
-func conditions() -> PackedStringArray:
+## The settings a game plan made before the match has to take too, as the match program's options: the men's conditions, and freehand.
+func plan_options() -> PackedStringArray:
 	var out := PackedStringArray()
 	for row in settings:
 		var values: Dictionary = row["options"][row["at"]].get("set", {})
-		for name: String in ["home-condition", "away-condition"]:
+		for name: String in ["home-condition", "away-condition", "freehand"]:
 			if values.has(name):
 				out.append_array(["--" + name, str(values[name])])
 	return out
@@ -275,6 +277,7 @@ func _add_settings(had: Dictionary) -> void:
 	settings.append(_row(STYLES_LABEL, STYLES_HELP, _named(_texts(OFF_ON_INJURIES, 2), "all-styles"), had))
 	for post: String in Officials.POSTS:
 		settings.append(_row(Officials.POSTS[post], Officials.HELP, Officials.options(post, _lists.text(TEXT_RANDOM)), had))
+	settings.append(_row(FREEHAND_LABEL, FREEHAND_HELP, _named(_texts(OFF_ON_INJURIES, 2), "freehand"), had))
 
 func _add_surroundings(had: Dictionary) -> void:
 	var labels := _texts(STADIUM_LABELS, 5)

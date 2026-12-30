@@ -71,7 +71,7 @@ const BUTTONS_SEEN := 5
 const STRIP_ICONS: Array[String] = ["icon_home", "icon_away"]
 const STADIUM_ICONS: Array[String] = ["icon_stadium", "icon_time", "icon_weather", "icon_grassLength", "icon_pitchCondition"]
 const SETTING_ICONS: Array[String] = ["icon_matchLevel", "icon_matchTime", "icon_ExtraTime", "icon_PK", "icon_numSubs", "icon_conditionHome", "icon_conditionAway",
-		"icon_injury", "icon_ball", "icon_numSubs", "icon_matchLevel", "icon_conditionHome", "icon_matchTime", "icon_conditionHome", "icon_conditionAway"]  # by row
+		"icon_injury", "icon_ball", "icon_numSubs", "icon_matchLevel", "icon_conditionHome", "icon_matchTime", "icon_conditionHome", "icon_conditionAway", "icon_conditionHome"]  # by row
 # PES's film has nine rows: more stand below them, out of the same film hung into it again. So many fit the screen; a longer list slides.
 const FILM_ROWS := 9
 const MORE_SETTINGS := "settings/more"
@@ -453,8 +453,8 @@ func _show_match_page(on: bool) -> void:
 func teams() -> Array[int]:
 	return _choice.team
 
-func conditions() -> PackedStringArray:
-	return _choice.conditions()
+func plan_options() -> PackedStringArray:
+	return _choice.plan_options()
 
 func competition_emblem() -> String:
 	return EMBLEM % _choice.leagues[_league[0]]["competition"]
@@ -552,12 +552,13 @@ func _fill_settings() -> void:
 	var seen := _choice.settings.slice(_first_setting, _first_setting + SETTINGS_SEEN)
 	_fill_rows("settings", seen.slice(0, FILM_ROWS), at - _first_setting)
 	_fill_rows(MORE_SETTINGS, seen.slice(FILM_ROWS), at - _first_setting - FILM_ROWS)
-	var official := _choice.official(_choice.settings[at]) if at >= Choice.REFEREE else Choice.Officials.RANDOM
+	var posted := at >= Choice.REFEREE and at <= Choice.ASSISTANT_2  # an official's row
+	var official := _choice.official(_choice.settings[at]) if posted else Choice.Officials.RANDOM
 	_menu.play("settings", "help_ball" if at == Choice.BALL or official != Choice.Officials.RANDOM else "help_text")
 	_menu.set_text("settings/help", "text", broken(_choice.settings[at]["help"]), LEFT, 1.0, PES, "", _colours[WHITE])
 	var balls: Dictionary = _choice.settings[Choice.BALL]
 	var ball: Dictionary = balls["options"][balls["at"]]
-	var counted: Dictionary = _choice.settings[at] if at >= Choice.REFEREE else balls
+	var counted: Dictionary = _choice.settings[at] if posted else balls
 	_set_count("settings", "d_count", counted["at"], counted["options"].size())
 	_menu.set_texture("settings", "loaderTex", _models.official(official) if official != Choice.Officials.RANDOM else null)
 	if official != Choice.Officials.RANDOM:

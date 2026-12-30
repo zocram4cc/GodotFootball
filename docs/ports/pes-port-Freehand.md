@@ -94,6 +94,11 @@ and with everybody on one spot. A team file of nonsense (`--home-file`) was play
 **A match file repeats a freehand match:** the recorded match of 10 centre-forwards against a backwards 4-4-2 (3:5) repeated as the same match
 (`--repeat`).
 
+## Known gap
+
+The spot of the player in place 0 is kept in the program's memory, because PES's sheet has no room for it. A match resumed from a saved state (not
+tested) would show him on the goalkeeper's point again, and might put him there the next time the plan is shut, until he is placed anew.
+
 ## What stays odd
 
 - Positions decide how a player behaves far more than spots do. A "centre-back" drawn up front plays as a centre-back.

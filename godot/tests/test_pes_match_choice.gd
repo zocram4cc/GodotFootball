@@ -118,6 +118,15 @@ func _initialize() -> void:
 	for i in 7:
 		staff.step(staff.settings[Choice.ASSISTANT_1], -1)
 	check(_setting(staff.order(), "assistant-1"), "0", "two may both be random")
+	check([_setting(choice.order(), "freehand"), choice.plan_options().has("--freehand")], ["0", true], "PES's limits on formations hold unless asked")
+	var free := Choice.new()
+	free.setup(Lists.new(), PROGRAM)
+	free.set_team(0, 701)
+	free.set_team(1, 702)
+	free.step(free.settings[Choice.FREEHAND], 1)
+	var for_the_plan := free.plan_options()
+	check([_setting(free.order(), "freehand"), for_the_plan[for_the_plan.find("--freehand") + 1], free.changed()], ["1", "1", {"freehand": "1"}],
+			"switched on in the menu: for the match, for the plan made before it, and written")
 	for which: String in ["entrance", "ending"]:
 		var names := Choice.Cutscenes.options(which).map(func(o: Dictionary) -> String: return o["text"])
 		check(names.size(), Array(names).reduce(func(seen: Array, n: String) -> Array: return seen if n in seen else seen + [n], []).size(), "no name twice: " + which)
