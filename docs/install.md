@@ -48,14 +48,14 @@ For Windows, go to [Windows](#windows).
 On Arch, Garuda, EndeavourOS, Manjaro and CachyOS:
 
 ```bash
-sudo pacman -S --needed base-devel cmake ninja clang lld zlib python git curl unzip
+sudo pacman -S --needed base-devel cmake ninja clang zlib python git curl unzip
 ```
 
 On Ubuntu, Debian and Mint (the names exist in Ubuntu 24.04; the build itself has **not been tried** there):
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake ninja-build clang lld zlib1g-dev python3 python3-venv git curl unzip
+sudo apt install build-essential cmake ninja-build clang zlib1g-dev python3 python3-venv git curl unzip
 ```
 
 You type your password (nothing shows while you type) and answer `Y` if asked. It ends without a line that starts with `error` or `E:`. Then:
