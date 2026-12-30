@@ -246,7 +246,8 @@ The second line is needed once only.
 3. The match. `Space` skips a scene, such as the walk-in or a celebration, and `Escape` stops the match; [the other keys](../README.md#during-the-match). After the match the menus come back.
 
 Godot's user folder is `$HOME/.local/share/godot/app_userdata/GodotFootball` on Linux and `%APPDATA%\Godot\app_userdata\GodotFootball` on Windows. In it,
-[`system.conf`](system-file.md) holds the game's settings, and the folder `matches` gets a [file of every match](match-file.md) you play.
+[`system.conf`](system-file.md) holds the game's settings, at first [the ones you have in PES](system-file.md#your-pes-2021-settings), and the folder `matches`
+gets a [file of every match](match-file.md) you play.
 
 To play again later, type the same lines; the Windows line with `--import` is not needed.
 
