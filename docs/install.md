@@ -14,8 +14,8 @@ them their tactics.
 - A PC with a 64-bit Intel or AMD processor (x86_64), Linux or Windows, and a graphics card with Vulkan.
 - **Your own PES 2021 (PC)**, running on this PC (on Linux under Proton or Wine). Its `PES2021.exe` must be the same version as the one this project was made
   from; another is refused. Its folder is only read, never written.
-- About 9 GB of free disk space: 3.4 GB for the build, 4.5 GB for two copies of PES's memory, 0.4 GB for Godot (the program that draws the match; it is
-  downloaded for you on Linux), and the source.
+- About 11 GB of free disk space: 5 GB for the build, 4 GB for two copies of PES's memory, and under 1 GB for the source and Godot (the program that draws the
+  match; it is downloaded for you on Linux).
 - A network connection while you install.
 - On Linux, your password for `sudo` (running one command as administrator).
 - Time: the long step of the build took 19 minutes on a Ryzen 7 5800X3D with four jobs, and 8 minutes with twelve. Its last part needs up to 3.5 GB of free
@@ -48,14 +48,14 @@ For Windows, go to [Windows](#windows).
 On Arch, Garuda, EndeavourOS, Manjaro and CachyOS:
 
 ```bash
-sudo pacman -S --needed base-devel cmake ninja clang lld zlib python git curl unzip
+sudo pacman -S --needed base-devel cmake ninja clang zlib python git curl unzip
 ```
 
 On Ubuntu, Debian and Mint (the names exist in Ubuntu 24.04; the build itself has **not been tried** there):
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake ninja-build clang lld zlib1g-dev python3 python3-venv git curl unzip
+sudo apt install build-essential cmake ninja-build clang zlib1g-dev python3 python3-venv git curl unzip
 ```
 
 You type your password (nothing shows while you type) and answer `Y` if asked. It ends without a line that starts with `error` or `E:`. Then:
@@ -97,11 +97,12 @@ The script only reads PES's memory. You can close PES now; you do not need to do
 
 ### 4. Get two Python libraries
 
-`capstone` is needed to build, `unicorn` to run the parts of PES's start that are not translated. They go into a folder of their own, `gf-venv`:
+`capstone` is needed to build, `unicorn` to run the parts of PES's start that are not translated. They go into a folder of their own, `gf-venv`. Type the
+version of `unicorn` as shown: with a newer one (2.1.4) PES's start never ends.
 
 ```bash
 python3 -m venv $HOME/gf-venv
-$HOME/gf-venv/bin/pip install capstone unicorn
+$HOME/gf-venv/bin/pip install capstone unicorn==2.1.1
 ```
 
 Near the end there is a line that starts `Successfully installed` (a notice about a newer `pip` after it does not matter).
@@ -204,11 +205,24 @@ Copy the whole folder `GodotFootball`, with what you built, into your Windows us
 
 ### On Linux
 
+The game reads your PES saves (your teams and settings) and never writes them. PES under Proton or Wine usually keeps them not in your `Documents`, but in a folder
+that Proton or Wine made for it. Find them:
+
+```bash
+find "$HOME" -name SYSTEM00000000 -path '*eFootball PES 2021*' -printf '%TY-%Tm-%Td  %h\n' 2>/dev/null | sort
+```
+
+Each line shows a date and a folder. Take the folder on the last line, the one you played last. If nothing is shown, your Steam library may be on another disk: put
+that disk's folder in place of `"$HOME"`. Then start the game, with that folder after `PES_SAVES=`:
+
 ```bash
 cd "$HOME/GodotFootball"
 export PES_EXE=$HOME/pes_full.bin GF_DIFF_PYTHON=$HOME/gf-venv/bin/python
+export PES_SAVES="/path/to/eFootball PES 2021 SEASON UPDATE/1234567890/save"
 tools/godot.sh res://match/pes_match.tscn -- --pes21-root "/path/to/PES 2021"
 ```
+
+If the folder is in your own `Documents/KONAMI`, the game finds it by itself and you can leave the `PES_SAVES` line out.
 
 Give the places in full (starting with `/` or `$HOME`). The first time, Godot 4.8 is downloaded and checked and reads the project, which can take a few minutes. Some
 lines starting `ERROR:` may go by while it reads; they do not matter if the game's window opens.
@@ -228,9 +242,13 @@ The second line is needed once only.
 ### What you see
 
 1. A window. The first time it says `PES 2021 starts for the first time, or your saves have changed.`: PES's own start runs for a minute or two and leaves the
-   **start state** every match begins from (3.5 GB in Godot's user folder), with your teams from `Documents/KONAMI`, which is only read.
+   **start state** every match begins from (3.5 GB in Godot's user folder), with the teams of your PES saves.
 2. PES's own menus. Choose the teams and the rest with the arrow keys, `Enter` and `Escape`, or the mouse (`R` picks a random team), then **Kick Off**.
 3. The match. `Space` skips a scene, such as the walk-in or a celebration, and `Escape` stops the match; [the other keys](../README.md#during-the-match). After the match the menus come back.
+
+Godot's user folder is `$HOME/.local/share/godot/app_userdata/GodotFootball` on Linux and `%APPDATA%\Godot\app_userdata\GodotFootball` on Windows. In it,
+[`system.conf`](system-file.md) holds the game's settings, at first [the ones you have in PES](system-file.md#your-pes-2021-settings), and the folder `matches`
+gets a [file of every match](match-file.md) you play.
 
 To play again later, type the same lines; the Windows line with `--import` is not needed.
 
@@ -252,7 +270,7 @@ The game shows these on a black screen; any key closes it. The page also names t
 | `The match program is not built yet:` | Do the build. If the name below ends in `pes_match_emulate`, `unicorn` was missing: do Linux step 4, then in step 5 the `export` line, `cmake -S . -B build -G Ninja` and the line with `pes_match_emulate`. |
 | `The match program cannot start from this state and image:` | The line below says why. `the image is not the one tools/pes21_import/dump_image.py takes from the PES 2021 this was translated from`: `PES_EXE` is not the image (`PES2021.exe` itself is not), or your PES is another version. `the state has no ...`: delete the folder `pes_start` (below) and start again. |
 | `PES's start needs Python 3, which was not found.` | Install Python 3 so that `python3` (Windows: `python`) works in a terminal. |
-| `PES's own start failed; this file says how far it came:` | Read the last lines of the named file. Delete the folder `pes_start` (below) and try once more. If it fails again, report it with that file. |
+| `PES's own start failed; this file says how far it came:` | Read the last lines of the named file. If it says `PES 2021's saves were not found`, set `PES_SAVES` as under [Starting a match](#starting-a-match). If not, delete the folder `pes_start` (below) and try once more, and if it fails again, report it with that file. |
 | `PES 2021's data cannot be read from this folder:` or `PES 2021's menus did not load from this folder:` | The PES folder is incomplete or changed. Check that PES itself still runs; in Steam you can let it verify the game's files. |
 | `This edit save cannot be read:` | The place after `--edit-save` must be your `EDIT00000000` file. |
 | `The match program did not start:` | The named program cannot be run. Build again. |
@@ -270,6 +288,7 @@ Its log is `pes_start.log` beside it.
 | `dump_image: Windows refuses to read process ... run this as administrator` | Right-click Command Prompt, "Run as administrator", and run the line again. |
 | `dump_image: ... exists (use --force to overwrite)` | There is an image already. Use it, or add `--force` to take it anew. |
 | `ninja: error: unknown target 'pes_match'` | `PES_EXE` was not set at the first `cmake -S` line, and setting it later is not noticed. Type the `export` line, then `cmake -S . -B build -G Ninja -DPES_EXE="$PES_EXE"` (for Windows: `build-windows`), and build again. |
+| `unicorn ...: PES's own start does not end with it.` | Run the command the message names, then the `cmake -S` line again. If you had built before, delete `build/apps/pes_match_emulate` and build again. |
 | `ninja: error: unknown target 'pes_match_emulate'` | `unicorn` was not found. Do Linux step 4, type the `export` line, then `cmake -S . -B build -G Ninja` and build again. |
 | `... listed functions cannot be in the layer:` with `ModuleNotFoundError("No module named 'capstone'")` below | Type the `export` line (`GF_DIFF_PYTHON`) in this terminal and do step 4, then build again. |
 | `there is no clang++ in PATH: the layer is compiled with it` | Install `clang` (step 1). |
