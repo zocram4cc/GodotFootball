@@ -206,6 +206,10 @@ if(_pes_frame_layer)
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
       src/pes/defender_press/pes_adapter.cpp
+      src/pes/defender_cover/when.cpp
+      src/pes/defender_cover/places.cpp
+      src/pes/defender_cover/men.cpp
+      src/pes/defender_cover/pes_adapter.cpp
       src/pes/footwork/direction.cpp
       src/pes/footwork/pes_adapter.cpp
       src/pes/carrier_in_front/pes_adapter.cpp
