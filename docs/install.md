@@ -48,14 +48,14 @@ For Windows, go to [Windows](#windows).
 On Arch, Garuda, EndeavourOS, Manjaro and CachyOS:
 
 ```bash
-sudo pacman -S --needed base-devel cmake ninja clang zlib python git curl unzip
+sudo pacman -S --needed base-devel cmake ninja clang lld zlib python git curl unzip
 ```
 
 On Ubuntu, Debian and Mint (the names exist in Ubuntu 24.04; the build itself has **not been tried** there):
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake ninja-build clang zlib1g-dev python3 python3-venv git curl unzip
+sudo apt install build-essential cmake ninja-build clang lld zlib1g-dev python3 python3-venv git curl unzip
 ```
 
 You type your password (nothing shows while you type) and answer `Y` if asked. It ends without a line that starts with `error` or `E:`. Then:
@@ -98,7 +98,7 @@ The script only reads PES's memory. You can close PES now; you do not need to do
 ### 4. Get two Python libraries
 
 `capstone` is needed to build, `unicorn` to run the parts of PES's start that are not translated. They go into a folder of their own, `gf-venv`. Type the
-version of `unicorn` as shown: with a newer one (2.1.4) PES's start never ends.
+version of `unicorn` as shown: with the newer ones (2.1.2 to 2.1.4) PES's own start fails.
 
 ```bash
 python3 -m venv $HOME/gf-venv
@@ -288,7 +288,7 @@ Its log is `pes_start.log` beside it.
 | `dump_image: Windows refuses to read process ... run this as administrator` | Right-click Command Prompt, "Run as administrator", and run the line again. |
 | `dump_image: ... exists (use --force to overwrite)` | There is an image already. Use it, or add `--force` to take it anew. |
 | `ninja: error: unknown target 'pes_match'` | `PES_EXE` was not set at the first `cmake -S` line, and setting it later is not noticed. Type the `export` line, then `cmake -S . -B build -G Ninja -DPES_EXE="$PES_EXE"` (for Windows: `build-windows`), and build again. |
-| `unicorn ...: PES's own start does not end with it.` | Run the command the message names, then the `cmake -S` line again. If you had built before, delete `build/apps/pes_match_emulate` and build again. |
+| `unicorn ...: PES's own start fails with it.` | Run the command the message names, then the `cmake -S` line again. If you had built before, delete `build/apps/pes_match_emulate` and build again. |
 | `ninja: error: unknown target 'pes_match_emulate'` | `unicorn` was not found. Do Linux step 4, type the `export` line, then `cmake -S . -B build -G Ninja` and build again. |
 | `... listed functions cannot be in the layer:` with `ModuleNotFoundError("No module named 'capstone'")` below | Type the `export` line (`GF_DIFF_PYTHON`) in this terminal and do step 4, then build again. |
 | `there is no clang++ in PATH: the layer is compiled with it` | Install `clang` (step 1). |
