@@ -103,6 +103,13 @@ add_executable(pes_clip_pose_test pes_clip_pose_test.cpp)
 target_link_libraries(pes_clip_pose_test PRIVATE pesrig GTest::gtest_main)
 gtest_discover_tests(pes_clip_pose_test)
 
+# Started with the stack a Linux shell gives (8 MB).
+if(NOT WIN32)
+  add_executable(pes_deep_stack_test pes_deep_stack_test.cpp ${CMAKE_SOURCE_DIR}/src/os/fixed_memory_posix.cpp)
+  target_include_directories(pes_deep_stack_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
+  add_test(NAME pes_deep_stack_test COMMAND bash -c "ulimit -S -s 8192 && exec '$<TARGET_FILE:pes_deep_stack_test>'")
+endif()
+
 add_executable(pes_vsprintf_model_test pes_vsprintf_model_test.cpp ${CMAKE_SOURCE_DIR}/src/pes/translated/pes_native.cpp)
 target_include_directories(pes_vsprintf_model_test PRIVATE ${CMAKE_SOURCE_DIR}/src/pes/translated)
 target_link_libraries(pes_vsprintf_model_test PRIVATE pesfmt GTest::gtest_main)

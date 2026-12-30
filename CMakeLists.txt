@@ -103,9 +103,9 @@ set(_pes_frame_layer "${GF_PES_FRAME_LAYER}")
 if(NOT _pes_frame_layer AND PES_EXE)
   set(_pes_frame_layer ${CMAKE_BINARY_DIR}/pes_layer/libpestranslated.a)
   # GF_PES_FAST_LAYER: the layer trained by a counted match and, where lld is there to link it, with ThinLTO (docs/ports/pes-port-SimSpeed.md); that
-  # link takes some two minutes and 2.4 GB of memory the first time. Off: PES's own start (pes_match_emulate) mostly does not end with the trained
-  # layer, with ThinLTO or without, so a new player would get no match. Not tried for Windows.
-  option(GF_PES_FAST_LAYER "build the trained layer (PES's own start hangs with it)" OFF)
+  # link takes some two minutes and 2.4 GB of memory the first time. It is what players get. It was off for a day, blamed for a hang of PES's own
+  # start whose cause was unicorn 2.1.4 in pes_match_emulate (below). Not tried for Windows.
+  option(GF_PES_FAST_LAYER "build the trained layer, with ThinLTO where lld is installed" ON)
   if(WIN32)
     set(_pes_layer_form --windows)
   elseif(GF_PES_FAST_LAYER)
@@ -282,7 +282,7 @@ if(_pes_frame_layer)
 endif()
 # Two development builds of it.
 # pes_match_emulate: what the layer lacks runs in a CPU emulator, and PES_FOUND names the file its addresses go to. Needs unicorn (pip install
-# unicorn for GF_DIFF_PYTHON, or the system's package); without it there is no such target.
+# unicorn==2.1.1 for GF_DIFF_PYTHON, or the system's package); without it there is no such target.
 # pes_match_check: every function written by hand runs beside PES's on the same state, and what they leave is compared.
 if(_pes_frame_layer)
   get_target_property(_sources pes_match SOURCES)
@@ -301,8 +301,8 @@ if(_pes_frame_layer)
                     OUTPUT_VARIABLE _unicorn OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
     execute_process(COMMAND $ENV{GF_DIFF_PYTHON} -c "from importlib.metadata import version; print(version('unicorn'))"
                     OUTPUT_VARIABLE _unicorn_version OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-    if(_unicorn_version VERSION_GREATER 2.1.1)  # with 2.1.4, PES's own start never ends
-      message(FATAL_ERROR "unicorn ${_unicorn_version}: PES's own start does not end with it. Run: $ENV{GF_DIFF_PYTHON} -m pip install unicorn==2.1.1")
+    if(_unicorn_version VERSION_GREATER 2.1.1)  # 2.1.2 to 2.1.4: PES's own start falls or does not end
+      message(FATAL_ERROR "unicorn ${_unicorn_version}: PES's own start fails with it. Run: $ENV{GF_DIFF_PYTHON} -m pip install unicorn==2.1.1")
     endif()
   endif()
   find_path(UNICORN_INCLUDE_DIR unicorn/unicorn.h HINTS ${_unicorn}/include)

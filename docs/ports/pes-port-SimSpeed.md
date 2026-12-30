@@ -435,9 +435,12 @@ down, because `pes_match` writes a jump over the entry of some functions when it
 **Both forms were tried whole on 30-12-26**, at 1c4ddf126, against the usual form: 701 v 702 (65,546 frames), a cup final with an EDIT folder (74,292), three matches in one run (the
 first 70,000 frames), and goal replays with every button held and ended by hand. Every frame was equal, and every match ended without a fault.
 
-**It is not the default.** It was for a day: PES's own start (`pes_match_emulate`, run by `make_state.py`) then hung in most tries, with ThinLTO and with the trained
-library alone, so a new player got no match. The cause is open. Players get the plain library; `-DGF_PES_FAST_LAYER=ON` builds the trained one, with ThinLTO
-where `ld.lld` is installed. Once a start state exists, `pes_match` runs with either.
+**It is the default for players.** `cmake --build build --target pes_match` builds the trained library with ThinLTO where `ld.lld` is installed, and the trained one
+without it otherwise. It was off for a day: PES's own start (`pes_match_emulate`, run by `make_state.py`) failed on a fresh install, and the library was blamed.
+The cause was unicorn 2.1.4, which `pip install unicorn` had put into that install; with 2.1.1 the start reaches the menu with the plain, the trained and the
+ThinLTO library. A second fault was real and belonged to every form: PES's start recurses so deep that it needs about 8 MB of stack, all that Linux gives, and
+the trained library's larger frames ran over when the game started it. `pes_match` now raises its limit to 64 MB. A library named with `GF_PES_FRAME_LAYER` is
+taken as it is, so development keeps the quick form. Windows keeps the plain one.
 
 ### How it is used
 

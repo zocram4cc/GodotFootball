@@ -127,6 +127,9 @@ Mechanics (C):
 | same | `game2d_memberChange` | substitution (0x1420E4D90) | not in this match |
 | `Message`, `SetplayTactics`, `Strategy`, `TacticsIconPlate` | `game2d_message` ... | a user's calls | made, not raised |
 
+The cup's pack has a `game2d_demoTitle` of its own: PES's word "Replay" lies 1973 pixels above the picture, unseen, and the cup's logo stands at the upper right in
+its place (C, the film; seen). So no word shows in its replays.
+
 `Event` waits while the scoreboard is hidden or a scene stands. The big score at a kick-off is taken away by PES 72 frames after the whistle (19148 and 19220 of the longer run), when the ball already rolls.
 Added time is the scoreboard's own panel (1; seen from frame 17854 of the longer run, "+1"), offside a line in the world (`ModelOffside`, not drawn).
 
