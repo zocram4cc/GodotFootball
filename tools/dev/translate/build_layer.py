@@ -30,6 +30,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import layer_list  # noqa: E402
+import pes_image  # noqa: E402  (layer_list puts its folder on the path)
 import regsets  # noqa: E402
 
 REPO = os.path.join(HERE, "..", "..", "..")
@@ -142,9 +143,9 @@ def written_over():
 def scrambled(exe, ranges):
     """The scrambled functions of the ranges, and where each jumps to, as Network() finds them in the image."""
     low, high, out = 0x143A00000, 0x15B952000, set()  # ScrambledAt, kPesCodeHigh
-    with open(exe, "rb") as f:
+    with pes_image.Image(exe) as f:
         for first, end in ranges:
-            f.seek(first - 0x140000000)  # the flat image: a file offset is an address from its base
+            f.seek(first - 0x140000000)  # as in memory: a place is an address from the image's base
             code = f.read(end - first + 5)
             for at in range(0, min(end - first, len(code) - 4), 16):
                 if code[at] == 0xE9:
