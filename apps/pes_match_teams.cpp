@@ -37,12 +37,13 @@ constexpr uint64_t kSeason = 0x0C, kGrass = 0x74, kPitch = 0x78;
 // the getters are plain (0x1414C0AB0, 0x1414C1980).
 constexpr uint64_t kSetLevel = 0x1421B29B0, kSetSubstitutions = 0x140E29980, kSetExtraSubstitutions = 0x1414C1D20;
 constexpr uint64_t kBall = 0x36, kInjuries = 0x1D, kCondition = 0x130;  // u16; u8; u32 a side
+constexpr uint64_t kOfficials = 0x58;  // of the teams: the referee's and the two assistants' numbers, u32 each (docs/match-file.md)
 // Where those setters leave them, and what the stadium menu's was left at (0x140C4F840; the environment above is made of it).
 constexpr uint64_t kLevel = 0x18, kMinutes = 0x1C, kExtraTime = 0x2C, kShootOut = 0x2F, kSubstitutions = 0x31, kExtraSubstitutions = 0x32;
 constexpr uint64_t kChosenStadium = 0x34, kChosenNight = 0x38, kChosenWeather = 0x3C, kChosenSeason = 0x44, kChosenGrass = 0x48, kChosenPitch = 0x4C;
 // The owner makes the ball's number good in its state 8 (0x141FBA4FD): the default ball's for one the menu left open.
 constexpr uint64_t kOwnerBall = 0x18EB8;
-constexpr uint32_t kNoBall = 0xFFFF;
+constexpr uint32_t kNoBall = 0xFFFF, kNoBallChosen = 0xFF00;
 constexpr uint64_t kKits = 10;
 
 // A kit of the team's by number, or its first.
@@ -296,6 +297,39 @@ void SeedProgram(uint64_t seed) {
   const uint32_t start[] = {uint32_t(seed), 362436069, 521288629, 88675123};  // the other three words of an xorshift128
   if (const uint64_t generator = At<uint64_t>(kSlot)) std::memcpy(reinterpret_cast<void*>(generator), start, sizeof start);
 }
+
+namespace {
+uint64_t Teams() { return At<uint64_t>(At<uint64_t>(kDatabaseSlot) + kMatchData) + kTeams; }
+}  // namespace
+
+MatchSettings SettingsInUse(const MatchSettings& asked) {
+  const uint64_t teams = Teams(), environment = teams + kEnvironment;
+  MatchSettings used = asked;
+  used.minutes = At<uint8_t>(teams + kMinutes);
+  used.extra_time = At<uint8_t>(teams + kExtraTime);
+  used.shoot_out = At<uint8_t>(teams + kShootOut);
+  used.stadium = At<uint32_t>(environment + kStadium);
+  used.night = At<uint32_t>(environment + kNight);
+  used.weather = At<uint32_t>(environment + kWeather);
+  used.season = At<uint32_t>(environment + kSeason);
+  used.grass = At<uint32_t>(environment + kGrass);
+  used.pitch = At<uint32_t>(environment + kPitch);
+  used.level = At<uint32_t>(teams + kLevel);
+  used.substitutions = At<uint8_t>(teams + kSubstitutions);
+  used.extra_substitutions = At<uint8_t>(teams + kExtraSubstitutions);
+  // PES's marks for "no ball chosen" are the top numbers (0xFFFD in its own start): then none is named, and PES chooses as it did.
+  if (const uint16_t ball = At<uint16_t>(teams + kBall); ball < kNoBallChosen) used.ball = ball;
+  used.injuries = At<uint8_t>(teams + kInjuries);
+  used.all_styles = AllStylesCount();
+  used.home_condition = At<uint32_t>(teams + kCondition);
+  used.away_condition = At<uint32_t>(teams + kCondition + 4);
+  used.home_kit = asked.home_kit.value_or(0);
+  used.away_kit = asked.away_kit.value_or(0);
+  return used;
+}
+
+std::array<uint32_t, 3> Officials() { return At<std::array<uint32_t, 3>>(Teams() + kOfficials); }
+void SetOfficials(const std::array<uint32_t, 3>& officials) { Store(Teams() + kOfficials, officials); }
 
 bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& settings, bool roll) {
   if (settings.condition_seed) SeedProgram(*settings.condition_seed), roll = true;

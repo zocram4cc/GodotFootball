@@ -4,7 +4,8 @@
 
 #include "pes/match_frame.hpp"
 
-void SendFrame(int number, float frame_ms);  // to the standard output; nothing while no match stands
+// The frame to the standard output, and back to the caller; null, and nothing sent, while no match stands.
+const pes::MatchFrame* SendFrame(int number, float frame_ms);
 
 // Its parts.
 uint64_t Ball();  // the memory of the ball's record; 0 when there is none
