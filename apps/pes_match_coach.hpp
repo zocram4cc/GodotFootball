@@ -50,6 +50,8 @@ std::optional<NextMatch> AskedMatch();
 bool AskedSkip();
 // "continue": since the last call? And whether a break waits for it.
 bool AskedContinue();
+// "replay", the pause's button: since the last call?
+bool AskedReplay();
 // The orders "highlights" (PES shows them from a break's menu), "highlights next" and "highlights end" (its two buttons while they play).
 enum class Highlights : uint8_t { kNone, kShow, kNext, kEnd };
 Highlights AskedHighlights();

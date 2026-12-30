@@ -28,6 +28,12 @@ TEST(PesFont, AGlyphsLeftPixelIsTheByteUpperHalf) {
   EXPECT_EQ(font->Find('a')->coverage, (std::vector<uint8_t>{0x11, 0xFF, 0x88}));
 }
 
+// The replay bar's "Jump to Start/End" keys: PES writes each button as a tag, and the glyphs are ext_fnt.bin's Y, LB and RB.
+TEST(PesFont, AButtonTagIsThePadsGlyph) {
+  EXPECT_EQ(pes::afp::Plain("\x11" "jc + \x11" "jg/\x11" "jh"), "\uE002 + \uE006/\uE004");
+  EXPECT_EQ(pes::afp::Plain("\x11" "j"), "\x11" "j");
+}
+
 // The names of a real squad: "\x11cfc94afFFPink Fluffy Leader". What only looks like a tag stays text.
 TEST(PesFont, AColourTagColoursWhatFollows) {
   const auto runs = pes::afp::Runs("11  \x11" "cfc94afFFPink \x11" "c00ff0080Leader");

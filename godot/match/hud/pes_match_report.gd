@@ -6,7 +6,7 @@ extends "res://match/hud/pes_menu_page.gd"
 
 signal chosen(what: What)
 
-enum What { GO_ON, GAME_PLAN, SYSTEM, REMATCH, TEAMS, LEAVE, RECORDS, HIGHLIGHTS, NEXT_HIGHLIGHT, END_HIGHLIGHTS, SIDES, CAMERA }
+enum What { GO_ON, GAME_PLAN, SYSTEM, REMATCH, TEAMS, LEAVE, RECORDS, HIGHLIGHTS, NEXT_HIGHLIGHT, END_HIGHLIGHTS, SIDES, CAMERA, REPLAY }
 enum Kind { PAUSE, BREAK, RESULT }
 enum Part { RECORD, TIMELINE, RATINGS, WINS, ATTACK }
 # PES's pages over each panel, the one it opens with first (its pictures: pause three, full time four; INF: half-time's).
@@ -54,19 +54,20 @@ const CARD := 1
 const TEXT_NEXT := {2: 0xA0115, 4: 0xA0113, 6: 0xA0113, 8: 0xB0124}  # what "go on" is called in a break: the second half, extra time, the shoot-out
 const TEXT_HIGHLIGHTS := 0xB0016
 const TEXT_SIDES := 0x1F9003D
+const TEXT_REPLAY := 0xC001D  # INF: among the match pause's texts (0xC0086 "Pause Menu", 0xC0087 "Camera Settings")
 const TEXT_NEXT_HIGHLIGHT := 0x1B0000
 const PAD_MENU := "\uE008"  # the pad's "≡"
 const SONG_TICKS := 31 + 145  # the bar's way in (its film's frames), then 2,416 ms at 60 a second
 const TEXTS := {What.GAME_PLAN: 0x100025, What.SYSTEM: 0x3A2000D, What.REMATCH: 0xC008B, What.TEAMS: 0x21001A, What.LEAVE: 0x3A20039, What.RECORDS: 0xA0040,
-		What.HIGHLIGHTS: TEXT_HIGHLIGHTS, What.SIDES: TEXT_SIDES, What.CAMERA: 0xC0087}
+		What.HIGHLIGHTS: TEXT_HIGHLIGHTS, What.SIDES: TEXT_SIDES, What.CAMERA: 0xC0087, What.REPLAY: TEXT_REPLAY}
 const ICONS_OF := {What.GO_ON: "proceed", What.GAME_PLAN: "gamePlan", What.SYSTEM: "generalSetting", What.REMATCH: "proceed",
 		What.TEAMS: "toTeamSelect", What.LEAVE: "toTopmenu", What.RECORDS: "playerRecord", What.HIGHLIGHTS: "highlight", What.SIDES: "sideSetting",
-		What.CAMERA: "cameraSetting"}
-# PES's buttons in its order (its pictures). Its pause has two more: Help behind Select Sides, Replay behind Game Plan.
-const CHOICES := {Kind.PAUSE: [What.SIDES, What.GAME_PLAN, What.CAMERA, What.SYSTEM, What.LEAVE],
+		What.CAMERA: "cameraSetting", What.REPLAY: "replay"}
+# PES's buttons in its order (its pictures). Its pause has one more: Help behind Select Sides.
+const CHOICES := {Kind.PAUSE: [What.SIDES, What.GAME_PLAN, What.REPLAY, What.CAMERA, What.SYSTEM, What.LEAVE],
 		Kind.BREAK: [What.HIGHLIGHTS, What.RECORDS, What.GO_ON, What.GAME_PLAN, What.LEAVE],
 		Kind.RESULT: [What.HIGHLIGHTS, What.RECORDS, What.REMATCH, What.TEAMS, What.LEAVE]}
-const BUTTONS := {3: "pauseMenuSelect3", 4: "pauseMenuSelect4", 5: "pauseMenuSelect4"}  # 3 and any other number (0x1404E61FB)
+const BUTTONS := {3: "pauseMenuSelect3", 4: "pauseMenuSelect4", 5: "pauseMenuSelect4", 6: "pauseMenuSelect4"}  # 3 and any other number (0x1404E61FB)
 const FIRST_CHOSEN := {Kind.PAUSE: What.GAME_PLAN, Kind.BREAK: What.GO_ON, Kind.RESULT: What.REMATCH}
 const FIRST_BUTTON := 2  # the film's clip c_button_2 is the first that shows
 # INF: by PES's picture of its pause menu.

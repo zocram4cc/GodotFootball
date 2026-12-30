@@ -20,6 +20,11 @@ constexpr int kBreakShown_frames = 10 * 60;  // ours, for a run nobody watches (
 constexpr uint32_t kShowHighlights = 0x1050037;
 constexpr uint8_t kReplay = 0x11, kHighlightsKind = 2, kNextClip = 1, kEndReplay = 6;
 constexpr uint64_t kOwnerReplayKind = 0x2D, kOwnerReplayEnds = 0x2C;
+// The pause's Replay (docs/re/pes-re-match-replay.md). PES's menu sends the owner kReplayOfPlay (0x1404D75D0); the owner plays the frames its
+// recorder keeps and, once they are ended, sends the match on by itself (0x141FDB4A9).
+constexpr uint32_t kReplayOfPlay = 0x105000A, kStopPlay = 0x1050004, kResumePlay = 0x1050003;
+constexpr uint8_t kPlayState = 0x10, kPauseReplayKind = 0;
+constexpr uint64_t kScreens = 0x1437F5CA8, kFadesOfScreen = 0x18;
 
 bool g_skip_pressed = false;  // the skip button is down for the scene of the match that plays, until the driver below has read it
 
@@ -33,13 +38,27 @@ bool InBreak() {
 bool WaitsAtBreak() { return InBreak() && At<uint8_t>(At<uint64_t>(kMatchOwner) + kOwnerStep) == kBreakWaits; }
 
 Fades ScreenFades() {
-  constexpr uint64_t kScreens = 0x1437F5CA8, kFades = 0x18;
   constexpr size_t kKinds = 5;
   Fades fades{};
   if (const uint64_t screens = At<uint64_t>(kScreens))
-    for (size_t i = 0; i < fades.size(); ++i) fades[i] = At<uint64_t>(At<uint64_t>(screens + i / kKinds * 8) + kFades + i % kKinds * 8);
+    for (size_t i = 0; i < fades.size(); ++i) fades[i] = At<uint64_t>(At<uint64_t>(screens + i / kKinds * 8) + kFadesOfScreen + i % kKinds * 8);
   return fades;
 }
+
+namespace {
+
+// The replay fades the match's screen out when it ends (0x1420B33B0) and leaves it so for whoever comes next to fade it in. After a goal that is the
+// next scene's film; after the pause's replay it is PES's menu, which is not here: 0x141F15F00's work, with the half second PES gives its own
+// replay's end (0x141FBF3DA). Left out, a later scene of the match runs a frame longer than it would.
+void FadeMatchScreenIn() {
+  constexpr uint64_t kMatchScreen = 1, kKindShown = 0x04, kFadeInSlot = 3 * 8, kHalfSecond = 0x142565600;
+  const uint64_t screens = At<uint64_t>(kScreens);
+  if (!screens) return;
+  const uint64_t screen = At<uint64_t>(screens + kMatchScreen * 8), fade = At<uint64_t>(screen + kFadesOfScreen + At<uint32_t>(screen + kKindShown) * 8);
+  if (At<int32_t>(fade + kFadeState) == kFadeKeeps) Run({At<uint64_t>(At<uint64_t>(fade) + kFadeInSlot), fade, g_capture.gpr[RDX], At<float>(kHalfSecond)});
+}
+
+}  // namespace
 
 // One frame of PES's. Its drawing (0x141F17B70) ticks the cross-fades; one tick more than PES's would halve them and bare a new scene's first frames.
 // Ticked here: a wipe, which PES holds until its film has played (it does not play in this program; the replay waits for the end), and a fade PES
@@ -61,9 +80,26 @@ void RunFrame(const Call& frame) {
 
 // From the kick-off's state to the last one before a match is taken down (0x15): there its owner takes kLeaveMatch.
 bool MatchRuns() {
-  constexpr uint8_t kPlay = 0x10, kDown = 0x15;
+  constexpr uint8_t kDown = 0x15;
   const uint64_t owner = At<uint64_t>(kMatchOwner);
-  return owner && At<uint8_t>(owner + kOwnerState) >= kPlay && At<uint8_t>(owner + kOwnerState) < kDown;
+  return owner && At<uint8_t>(owner + kOwnerState) >= kPlayState && At<uint8_t>(owner + kOwnerState) < kDown;
+}
+
+bool InPauseReplay() {
+  const uint64_t owner = At<uint64_t>(kMatchOwner);
+  return owner && At<uint8_t>(owner + kOwnerState) == kReplay && At<uint8_t>(owner + kOwnerReplayKind) == kPauseReplayKind;
+}
+
+// PES's pause has stopped the match when its Replay is chosen; ours only stops asking for frames, so the match is stopped here first. Stopped in the
+// frame the replay is asked, the ball runs a frame more than the men, and the match goes on otherwise than it would have.
+void PlayReplay() {
+  static bool stopped = false, shown = false;
+  const uint64_t owner = At<uint64_t>(kMatchOwner);
+  const uint8_t state = owner ? At<uint8_t>(owner + kOwnerState) : 0;
+  const bool replays = InPauseReplay();
+  if (std::exchange(shown, replays) && !replays) FadeMatchScreenIn();
+  if (std::exchange(stopped, false)) SendToMatch(state == kPlayState ? kReplayOfPlay : kResumePlay);
+  else if (AskedReplay() && state == kPlayState) stopped = true, SendToMatch(kStopPlay);
 }
 // PES's video thread (0x141B6C6F0) carries out what the game asks of a movie's player. It is not here and no movie is decoded, but a player asked to
 // stop has to say so: before the owner loads a match it waits until every movie of sys::MovieManager is closed (0x14149D1D0).

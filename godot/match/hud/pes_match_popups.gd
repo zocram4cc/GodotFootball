@@ -18,6 +18,8 @@ var _sources: Array
 var _played := {}  # by movie: the frame of the last label played
 var _unknown := {}
 var _frame := -1
+# PES's "Toggle Display" (0x1420EBB47 turns a byte of its own for button 28, which the pads' short table lacks): the replay bar stands or not.
+var replay_bar_hidden := false
 
 ## sources: pairs of the containers a movie and its place are looked for in, the first that has both.
 func setup(hud: PesHud, of: PesMatch, sources: Array) -> void:
@@ -26,7 +28,8 @@ func setup(hud: PesHud, of: PesMatch, sources: Array) -> void:
 	_sources = sources
 	for source: Array in sources:  # read now: the first screen of one stopped the picture while it was
 		for container: String in source:
-			_hud.preload(container)
+			if container:
+				_hud.preload(container)
 
 func update() -> void:
 	var frame := _match.frame_number()
@@ -36,6 +39,8 @@ func update() -> void:
 	var up := {}
 	for screen: Dictionary in _match.popups():
 		var movie: String = screen["movie"]
+		if movie == "game2dReplay" and replay_bar_hidden:
+			continue
 		if _played.has(movie) or _add(movie):
 			up[movie] = true
 			_show(movie, screen)
@@ -72,4 +77,7 @@ func _show(movie: String, screen: Dictionary) -> void:
 		elif field["file"]:
 			_hud.set_picture(movie, field["name"], FILE % field["text"], field["in"])
 		else:
-			_hud.set_text(movie, field["name"], field["text"], field["align"], field["scale"], field["font"], field["in"], field["colour"])
+			var text: String = field["text"]
+			if field["name"] == "text_save":  # the replay bar's "X Save Replay  <times>": nothing is saved here, so only the times stand
+				text = text.substr(text.find("  ") + 2)
+			_hud.set_text(movie, field["name"], text, field["align"], field["scale"], field["font"], field["in"], field["colour"])
