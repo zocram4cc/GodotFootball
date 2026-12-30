@@ -146,13 +146,16 @@ INF: the scorers' side.
 
 1. `godot/match/pes_replay_pad.gd` gathers what the controllers and the keyboard hold and sends it as the order `pad`. The keys are those
    above; `system.conf` can change those of the buttons. Meanwhile they do nothing for the coaches.
-2. `apps/pes_match_pads.cpp` shows that to PES in a goal's replay alone, as the pad the replay listens to. At any other time both pads are at
-   rest, or the match would take a press for a coach's.
+2. `apps/pes_match_pads.cpp` shows that to PES in a replay alone, a goal's or [the pause's](pes-re-match-replay.md), as the pad the replay listens
+   to. At any other time both pads are at rest, or the match would take a press for a coach's.
 3. Before each frame of the replay it calls `0x141B5DFA0`, which reads the controllers. PES's whole round (`0x141B5DB50`) would ask
    DirectInput too, which has no devices here.
 4. For the length of the replay the byte `+0xB8` is 1. `0x1420C2E60` always answers yes.
 
 Start, Space and Escape still skip.
+
+**The bar.** The game now draws PES's replay bar (`game2dReplay`) whenever PES shows it, and hides or shows it on Back. In the pause's replay PES
+shows it. In a goal's replay it did not, in the first 85 frames of one with no button pressed; whether a press brings it up there was not looked at.
 
 **Tried.** Each A put another camera in place, the stick moved it, LT and RT chose another man, seen in the game. Without a press a whole match
 is the same, frame by frame, as before the change. Four whole matches with random buttons in every replay (27 goals), each replay ended by the

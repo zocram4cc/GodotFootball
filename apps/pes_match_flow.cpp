@@ -48,8 +48,8 @@ Fades ScreenFades() {
 namespace {
 
 // The replay fades the match's screen out when it ends (0x1420B33B0) and leaves it so for whoever comes next to fade it in. After a goal that is the
-// next scene's film; after the pause's replay it is PES's menu, which is not here: 0x141F15F00's work, with the half second PES gives its own
-// replay's end (0x141FBF3DA). Left out, a later scene of the match runs a frame longer than it would.
+// next scene's film; after the pause's replay it is PES's menu, which is not here: 0x141F15F00's work, with the half second the owner gives the fade
+// in at a break (0x141FBF3DA; INF for the menu). Left out, a later scene of the match runs a frame longer than it would.
 void FadeMatchScreenIn() {
   constexpr uint64_t kMatchScreen = 1, kKindShown = 0x04, kFadeInSlot = 3 * 8, kHalfSecond = 0x142565600;
   const uint64_t screens = At<uint64_t>(kScreens);

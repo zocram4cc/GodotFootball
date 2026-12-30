@@ -76,8 +76,8 @@ The panel's pages, in PES's order: pause: statistics, ball winning, attacking; f
 
 - **The pause's buttons**, in PES's order (a picture of the running game): Select Sides, Help, Game Plan, Replay, Camera Settings, System Settings. Game
   Plan is chosen first. The icons stand in a table at `0x1425BA520`. Here Select Sides is the page of the menus before a match, over the pitch, and Camera
-  Settings a page of the system settings. Missing: Help (PES's command list, for steering a man) and Replay (`Match/MatchReplay`, the play so far). Top Menu
-  stands last.
+  Settings a page of the system settings. Replay is PES's own replay of the play so far ([pes-re-match-replay.md](pes-re-match-replay.md)). Missing: Help
+  (PES's command list, for steering a man). Top Menu stands last.
 - **Compared with pictures of PES** (29-12-26): the pause's and the half-time's panels have the same places, sizes, rows and texts. The competition's emblem
   on the half-time statistics was not seen here, as the match tried had no competition.
 - **Pause:** Godot stops asking for frames, so PES's match, clock and sound stand still.
@@ -98,7 +98,7 @@ The panel's pages, in PES's order: pause: statistics, ball winning, attacking; f
 
 Not here, or different:
 
-- Buttons without a page of ours are left out: sides, help, replay, camera.
+- Help has no page of ours, so its button is left out.
 - **The highlights' music** (C for the files, seen 26-12-26): PES's `Playlist.xml` has a list `Highlight` beside `Menu`, with `OffsetStart`: each song begins at its
   `Offset`. The bar with title and artist is the film `cmnBgmBar` of `system/cmnPartsHud.bin`; it flies in, stays 2,416 ms and leaves (`0x140E7E9D0`). Ours keeps
   the list's order from any song on (INF: PES's order is not read). Seen at half time (/vrpg/ against VGL 23, seed 917242457, two shots): the clips, their captions,

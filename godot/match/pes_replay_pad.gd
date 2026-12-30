@@ -1,6 +1,7 @@
 extends Node
-## Hands PES the controllers and the keyboard while a goal's replay runs, for its Replay Control (docs/re/pes-re-skip.md). What a button does
-## there is PES's. The keys are PES's own; what they mean to the coaches rests meanwhile.
+## Hands PES the controllers and the keyboard while a replay runs, a goal's or the pause's, for its Replay Control (docs/re/pes-re-skip.md,
+## docs/re/pes-re-match-replay.md). What a button does there is PES's, except Back, which hides the replay bar here. The keys are PES's own; what
+## they mean to the coaches rests meanwhile.
 
 signal display_toggled  # Back: PES's "Toggle Display" of the replay bar, a press each
 
