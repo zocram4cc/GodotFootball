@@ -71,10 +71,11 @@ const BUTTONS_SEEN := 5
 const STRIP_ICONS: Array[String] = ["icon_home", "icon_away"]
 const STADIUM_ICONS: Array[String] = ["icon_stadium", "icon_time", "icon_weather", "icon_grassLength", "icon_pitchCondition"]
 const SETTING_ICONS: Array[String] = ["icon_matchLevel", "icon_matchTime", "icon_ExtraTime", "icon_PK", "icon_numSubs", "icon_conditionHome", "icon_conditionAway",
-		"icon_injury", "icon_ball"]
-# PES's film has nine rows: ours stand below them, out of the same film hung into it again.
+		"icon_injury", "icon_ball", "icon_numSubs", "icon_matchLevel", "icon_conditionHome", "icon_matchTime", "icon_conditionHome", "icon_conditionAway"]  # by row
+# PES's film has nine rows: more stand below them, out of the same film hung into it again. So many fit the screen; a longer list slides.
+const FILM_ROWS := 9
 const MORE_SETTINGS := "settings/more"
-const MORE_ICONS: Array[String] = ["icon_numSubs", "icon_matchLevel", "icon_conditionHome"]
+const SETTINGS_SEEN := 14
 const ROW_HEIGHT := 45.0
 const OFF_STAGE := Vector2(0, 4000)
 const WEATHER_PICTURE := "general/matchMenuStadium_tex/matchMenuStadium_%s"
@@ -91,6 +92,7 @@ var _at: Array[int] = [0, 0]      # which entry of the list is open
 var _side := 0                    # whose list the keys turn
 var _row := {Page.MATCH: KICK_OFF, Page.STRIPS: 0, Page.STADIUM: 0, Page.SETTINGS: 0}  # the row or button the keys are on
 var _first_seen := 0    # the button at the left of the five
+var _first_setting := 0  # the row at the top of the match settings
 var _sliding := 0       # frames until the buttons stand still again
 var _in_teams := true
 var _over_a_match := false        # it can be left without a choice
@@ -191,6 +193,8 @@ func _turn_to(page: Page, back: bool) -> void:
 	_menu.turn_film(FILMS[_page], "returnOut" if back else "frameOut")
 	_menu.turn_film(FILMS[page], "returnIn" if back else "frameIn")
 	_page = page
+	if page == Page.SETTINGS:
+		_models.expect_official()
 	_enter_page()
 
 func _enter_page() -> void:
@@ -526,13 +530,13 @@ func _add_settings_page() -> void:
 	_menu.add_film_in("settings", "helpBox", "", "settings/help", FOLDER % PARTS, "cmnHelpBox", true)
 	_menu.move_clip("settings/help", "text", HELP_TEXT_MOVED)
 	_add_plate("settings", "plate", "cmnPlateHelpBox", "helpBoxBall")
-	_add_rows("settings", SETTING_ICONS)
+	_add_rows("settings", SETTING_ICONS.slice(0, FILM_ROWS))
 	_menu.add_film_in("settings", "headline", "", MORE_SETTINGS, FOLDER % "general/matchMenuSettingList", "matchMenuSettingList", false)  # a clip there is once
-	var down := Vector2(0, ROW_HEIGHT * SETTING_ICONS.size()) - _menu.box_of("settings", "headline").position
-	for i in SETTING_ICONS.size():
-		_menu.move_clip(MORE_SETTINGS, "choice_%d" % i, down if i < MORE_ICONS.size() else OFF_STAGE)
+	var down := Vector2(0, ROW_HEIGHT * FILM_ROWS) - _menu.box_of("settings", "headline").position
+	for i in FILM_ROWS:
+		_menu.move_clip(MORE_SETTINGS, "choice_%d" % i, down if i < SETTINGS_SEEN - FILM_ROWS else OFF_STAGE)
 	_menu.move_clip(MORE_SETTINGS, "helpBoxBall", OFF_STAGE)
-	_add_rows(MORE_SETTINGS, MORE_ICONS, true, SETTING_ICONS.size())
+	_add_rows(MORE_SETTINGS, SETTING_ICONS.slice(FILM_ROWS, SETTINGS_SEEN), true, FILM_ROWS)
 
 func _keep_choices() -> void:
 	var values := _choice.changed()
@@ -542,14 +546,22 @@ func _keep_choices() -> void:
 
 func _fill_settings() -> void:
 	var at: int = _row[Page.SETTINGS]
-	_fill_rows("settings", _choice.settings.slice(0, SETTING_ICONS.size()), at)
-	_fill_rows(MORE_SETTINGS, _choice.settings.slice(SETTING_ICONS.size()), at - SETTING_ICONS.size())
-	_menu.play("settings", "help_ball" if at == Choice.BALL else "help_text")
+	_first_setting = clampi(_first_setting, at - SETTINGS_SEEN + 1, at)
+	for i in SETTINGS_SEEN:
+		_menu.play("settings" if i < FILM_ROWS else MORE_SETTINGS, SETTING_ICONS[_first_setting + i], "choice_%d" % (i % FILM_ROWS))
+	var seen := _choice.settings.slice(_first_setting, _first_setting + SETTINGS_SEEN)
+	_fill_rows("settings", seen.slice(0, FILM_ROWS), at - _first_setting)
+	_fill_rows(MORE_SETTINGS, seen.slice(FILM_ROWS), at - _first_setting - FILM_ROWS)
+	var official := _choice.official(_choice.settings[at]) if at >= Choice.REFEREE else Choice.Officials.RANDOM
+	_menu.play("settings", "help_ball" if at == Choice.BALL or official != Choice.Officials.RANDOM else "help_text")
 	_menu.set_text("settings/help", "text", broken(_choice.settings[at]["help"]), LEFT, 1.0, PES, "", _colours[WHITE])
 	var balls: Dictionary = _choice.settings[Choice.BALL]
 	var ball: Dictionary = balls["options"][balls["at"]]
-	_set_count("settings", "d_count", balls["at"], balls["options"].size())
-	_menu.set_texture("settings", "loaderTex", null)
+	var counted: Dictionary = _choice.settings[at] if at >= Choice.REFEREE else balls
+	_set_count("settings", "d_count", counted["at"], counted["options"].size())
+	_menu.set_texture("settings", "loaderTex", _models.official(official) if official != Choice.Officials.RANDOM else null)
+	if official != Choice.Officials.RANDOM:
+		return
 	_menu.set_picture("settings", "loaderTex", BALL_PICTURE % ball["set"]["ball"] if ball.has("set") else BALL_RANDOM)
 
 # --- the men in the strips
@@ -658,8 +670,12 @@ func _row_under(at: Vector2) -> int:
 	return -1
 
 func _box_in_row(row: int, clip: String) -> Rect2:
-	if _page == Page.SETTINGS and row >= SETTING_ICONS.size():
-		return _menu.box_of(MORE_SETTINGS, clip, "choice_%d" % (row - SETTING_ICONS.size()))
+	if _page == Page.SETTINGS:
+		row -= _first_setting
+		if row not in range(SETTINGS_SEEN):
+			return Rect2()
+		if row >= FILM_ROWS:
+			return _menu.box_of(MORE_SETTINGS, clip, "choice_%d" % (row - FILM_ROWS))
 	return _menu.box_of(FILMS[_page], clip, "choice_%d" % row)
 
 func _press_other(key: Key) -> bool:

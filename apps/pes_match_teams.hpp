@@ -38,6 +38,7 @@ struct MatchSettings {
   std::optional<uint32_t> substitutions, extra_substitutions;  // a side's, and how many more in extra time
     std::optional<uint32_t> home_condition, away_condition;  // of all the side's men; 5: each man's own at random
     std::optional<uint32_t> condition_seed;                  // the men's conditions are rolled from it, so that a plan and its match agree
+  std::optional<uint32_t> referee, assistant_1, assistant_2;  // 1 to 35; 0 or none: PES's draw (pes/officials/draw.hpp)
   std::optional<uint32_t> home_kit, away_kit;              // a team's kits from 0; the first when it has no such one
   // The cutscenes of General Settings (pes/cutscenes/chosen.hpp); a scene of 0 leaves them to PES.
   std::optional<uint32_t> entrance_scene, entrance_cup, entrance_stage, ending_scene, ending_cup, ending_stage;
@@ -50,6 +51,7 @@ inline constexpr SettingName kSettingNames[] = {
     {"grass", &MatchSettings::grass}, {"pitch", &MatchSettings::pitch}, {"ball", &MatchSettings::ball}, {"level", &MatchSettings::level},
     {"injuries", &MatchSettings::injuries}, {"all-styles", &MatchSettings::all_styles}, {"substitutions", &MatchSettings::substitutions}, {"extra-substitutions", &MatchSettings::extra_substitutions},
     {"home-condition", &MatchSettings::home_condition}, {"away-condition", &MatchSettings::away_condition},
+    {"referee", &MatchSettings::referee}, {"assistant-1", &MatchSettings::assistant_1}, {"assistant-2", &MatchSettings::assistant_2},
     {"home-kit", &MatchSettings::home_kit}, {"away-kit", &MatchSettings::away_kit}, {"condition-seed", &MatchSettings::condition_seed},
     {"entrance-scene", &MatchSettings::entrance_scene}, {"entrance-cup", &MatchSettings::entrance_cup}, {"entrance-stage", &MatchSettings::entrance_stage},
     {"ending-scene", &MatchSettings::ending_scene}, {"ending-cup", &MatchSettings::ending_cup}, {"ending-stage", &MatchSettings::ending_stage}};
@@ -70,9 +72,11 @@ bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& s
 // Every setting as the match that PutTeams has laid down is played with it: what was asked, else what PES left there. A scene and the condition seed
 // are as asked; the ball stays unnamed while PES has not chosen one.
 MatchSettings SettingsInUse(const MatchSettings& asked);
-// The referee and his assistants of that match, PES's numbers: its own pick, made before the match, is in the state.
+// The referee and his assistants of that match, PES's numbers.
 std::array<uint32_t, 3> Officials();
 void SetOfficials(const std::array<uint32_t, 3>& officials);
+// Those the settings name, the others drawn as PES draws them before every match. The program's generator is left alone: the match's numbers come from it.
+void AppointOfficials(const MatchSettings& settings, uint64_t seed);
 
 // The install's teams, "NUMBER<tab>NAME" a line.
 void ListTeams();

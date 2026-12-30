@@ -104,6 +104,20 @@ func _initialize() -> void:
 	check(_setting(styles.order(), "all-styles"), "1", "the file's choice stands in the menu")
 	styles.step(styles.settings[Choice.ALL_STYLES], 1)
 	check([_setting(styles.order(), "all-styles"), styles.changed()], ["0", {"all-styles": "0"}], "switched off in the menu, and written")
+	check([_setting(choice.order(), "referee"), _setting(choice.order(), "assistant-2")], ["0", "0"], "PES draws the officials unless asked")
+	var staff := Choice.new()
+	staff.setup(Lists.new(), PROGRAM, {"referee": 8})
+	staff.set_team(0, 701)
+	staff.set_team(1, 702)
+	check([_setting(staff.order(), "referee"), staff.settings[Choice.REFEREE]["options"].size()], ["8", 36], "the file's referee stands in the menu, one of 35 or a random one")
+	for i in 8:
+		staff.step(staff.settings[Choice.ASSISTANT_1], 1)
+	check(_setting(staff.order(), "assistant-1"), "9", "nobody serves twice: the referee is stepped over")
+	staff.step(staff.settings[Choice.ASSISTANT_1], -1)
+	check([_setting(staff.order(), "assistant-1"), staff.changed()], ["7", {"assistant-1": "7"}], "backwards too, and written")
+	for i in 7:
+		staff.step(staff.settings[Choice.ASSISTANT_1], -1)
+	check(_setting(staff.order(), "assistant-1"), "0", "two may both be random")
 	for which: String in ["entrance", "ending"]:
 		var names := Choice.Cutscenes.options(which).map(func(o: Dictionary) -> String: return o["text"])
 		check(names.size(), Array(names).reduce(func(seen: Array, n: String) -> Array: return seen if n in seen else seen + [n], []).size(), "no name twice: " + which)

@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "pes/officials/draw.hpp"
 #include "pes_match_memory.hpp"
 #include "pes_match_qsort.hpp"
 
@@ -38,7 +39,7 @@ constexpr uint64_t kSeason = 0x0C, kGrass = 0x74, kPitch = 0x78;
 // the getters are plain (0x1414C0AB0, 0x1414C1980).
 constexpr uint64_t kSetLevel = 0x1421B29B0, kSetSubstitutions = 0x140E29980, kSetExtraSubstitutions = 0x1414C1D20;
 constexpr uint64_t kBall = 0x36, kInjuries = 0x1D, kCondition = 0x130;  // u16; u8; u32 a side
-constexpr uint64_t kOfficials = 0x58;  // of the teams: the referee's and the two assistants' numbers, u32 each (docs/match-file.md)
+constexpr uint64_t kOfficials = 0x58;  // of the teams: five numbers, u32 each: the referee, his two assistants, two more for the scenes
 // Where those setters leave them, and what the stadium menu's was left at (0x140C4F840; the environment above is made of it).
 constexpr uint64_t kLevel = 0x18, kMinutes = 0x1C, kExtraTime = 0x2C, kShootOut = 0x2F, kSubstitutions = 0x31, kExtraSubstitutions = 0x32;
 constexpr uint64_t kChosenStadium = 0x34, kChosenNight = 0x38, kChosenWeather = 0x3C, kChosenSeason = 0x44, kChosenGrass = 0x48, kChosenPitch = 0x4C;
@@ -331,6 +332,10 @@ MatchSettings SettingsInUse(const MatchSettings& asked) {
 
 std::array<uint32_t, 3> Officials() { return At<std::array<uint32_t, 3>>(Teams() + kOfficials); }
 void SetOfficials(const std::array<uint32_t, 3>& officials) { Store(Teams() + kOfficials, officials); }
+void AppointOfficials(const MatchSettings& settings, uint64_t seed) {
+  const auto asked = [](std::optional<uint32_t> id) { return id && *id <= pes::kOfficialCount ? *id : pes::kRandomOfficial; };
+  Store(Teams() + kOfficials, pes::ChooseOfficials(seed, {asked(settings.referee), asked(settings.assistant_1), asked(settings.assistant_2)}));
+}
 
 bool PutTeams(PesCall call, uint32_t home, uint32_t away, const MatchSettings& settings, bool roll) {
   if (settings.condition_seed) SeedProgram(*settings.condition_seed), roll = true;

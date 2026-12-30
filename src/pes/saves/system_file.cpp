@@ -56,6 +56,9 @@ constexpr SystemSetting kSettings[] = {
     Number("match", "extra substitutions", "extra-substitutions", 0, 23, kDefault, "more allowed in extra time"),
     Number("match", "home condition", "home-condition", 0, 4, kDefault, "PES's menu choices, counted from 0; random: each player his own", "random", 5),
     Number("match", "away condition", "away-condition", 0, 4, kDefault, {}, "random", 5),
+    Number("match", "referee", "referee", 1, 35, kDefault, "the officials' numbers in PES, which the menu shows; random: PES draws anew for every match", "random", 0),
+    Number("match", "assistant referee 1", "assistant-1", 1, 35, kDefault, {}, "random", 0),
+    Number("match", "assistant referee 2", "assistant-2", 1, 35, kDefault, {}, "random", 0),
 
     Number("stadium", "stadium", "stadium", 0, kBig, kDefault, "PES's number of the stadium"),
     Choice("stadium", "time", "night", kTimes, kDefault, {}),

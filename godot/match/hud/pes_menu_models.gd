@@ -22,9 +22,19 @@ const STRIP_PICTURE := Vector2i(341, 675)
 
 const FACE := "Asset/model/character/face/real/%d/"
 
+# An official's picture on the settings page: head and shoulders, in place of the ball's.
+const OFFICIAL_PICTURE := Vector2i(512, 512)
+const OFFICIAL_KIT := "common/character0/model/character/uniform/team/referee/referee_DEF_1.bin"
+const OFFICIAL_EYE := Vector3(0.45, 1.65, 2.4)
+const OFFICIAL_LOOKS_AT := Vector3(0, 1.6, 0)
+const OFFICIAL_FOV_DEG := 18.0
+
+const NO_TASK := -1
+
 class Man:
 	var viewport := SubViewport.new()
 	var camera := Camera3D.new()
+	var light := PesLighting.new()
 	var body: Node3D
 	var worn := []
 	var pose: PesAnimation
@@ -33,6 +43,8 @@ class Man:
 var _library: PesLibrary
 var _lists: PesMatchLists
 var _stages := {}  # by "on the strips page", side: a Man. A picture of each size keeps a viewport of its own: PesPostEffect's follow the first one's
+var _official: Man
+var _official_light := NO_TASK
 var _picks: Array[Dictionary] = [{}, {}]  # by side: the team, which of its men, which of the poses
 
 func setup(library: PesLibrary, lists: PesMatchLists) -> void:
@@ -40,8 +52,14 @@ func setup(library: PesLibrary, lists: PesMatchLists) -> void:
 	_lists = lists
 
 func _add_stage(side: int, on_strips: bool) -> Man:
+	var man := _new_stage(STRIP_PICTURE if on_strips else PICTURE)
+	_light(man, STRIPS_RIG if on_strips else MENU_RIG)
+	_stages[[on_strips, side]] = man
+	return man
+
+func _new_stage(size: Vector2i) -> Man:
 	var man := Man.new()
-	man.viewport.size = STRIP_PICTURE if on_strips else PICTURE
+	man.viewport.size = size
 	man.viewport.own_world_3d = true
 	man.viewport.transparent_bg = true
 	man.viewport.msaa_3d = Viewport.MSAA_4X
@@ -54,14 +72,47 @@ func _add_stage(side: int, on_strips: bool) -> Man:
 	man.camera.compositor = Compositor.new()
 	man.camera.compositor.compositor_effects = [PesPostEffect.new()]
 	man.viewport.add_child(man.camera)
-	var light := PesLighting.new()
-	light.name = "PesLighting"
-	man.viewport.add_child(light)
-	light.setup(_library, STRIPS_RIG if on_strips else MENU_RIG, 0, 0, 0, -1, 0)
-	world.environment.background_mode = Environment.BG_CLEAR_COLOR
-	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
-	_stages[[on_strips, side]] = man
+	man.light.name = "PesLighting"
+	man.viewport.add_child(man.light)
 	return man
+
+# The light puts a sky behind him, which a menu has none of.
+func _light(man: Man, rig: int) -> void:
+	man.light.setup(_library, rig, 0, 0, 0, -1, 0)
+	var environment: Environment = man.viewport.get_node("WorldEnvironment").environment
+	environment.background_mode = Environment.BG_CLEAR_COLOR
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+
+## Has a thread work out most of the officials' light, some 0.9 s, before the first of them is asked for.
+func expect_official() -> void:
+	if _official == null:
+		_official = _new_stage(OFFICIAL_PICTURE)
+		_official_light = WorkerThreadPool.add_task(_official.light.prepare.bind(_library, STRIPS_RIG, 0), false, "PES officials' light")
+
+func _official_lit() -> void:
+	if _official_light != NO_TASK:
+		WorkerThreadPool.wait_for_task_completion(_official_light)
+		_official_light = NO_TASK
+
+## The official of this number as he stands there; null when he cannot be built.
+func official(id: int) -> Texture2D:
+	expect_official()
+	_official_lit()
+	if _official.pose == null:
+		_light(_official, STRIPS_RIG)
+		_official.camera.fov = OFFICIAL_FOV_DEG
+		_official.camera.look_at_from_position(OFFICIAL_EYE, OFFICIAL_LOOKS_AT)
+		_official.pose = PesAnimation.new()
+		_official.pose.load(_library, MOTION % STRIP_POSES[0])
+	if _official.worn != [id]:
+		_official.worn = [id]
+		if _official.body:
+			_official.body.queue_free()
+		_official.body = PesCharacterBuilder.new().build_official(_library, id, OFFICIAL_KIT, false)
+		if _official.body:
+			_official.viewport.add_child(_official.body)
+			_official.pose.apply(_official.body.get_node("Skeleton"), 0.0, false)
+	return _official.viewport.get_texture() if _official.body else null
 
 ## The side's man for a page, the strips' or the match menu, as a picture that moves; null when he cannot be built. men: the side's eleven, the keeper first.
 func picture(side: int, team: int, kit: int, men: Array, on_strips: bool) -> Texture2D:
@@ -116,8 +167,15 @@ func _process(delta: float) -> void:
 			var length := man.pose.length_seconds()  # 0 for the strips page's, which are still
 			man.pose.apply(man.body.get_node("Skeleton"), fmod(man.clock, length) if length > 0.0 else 0.0, false)
 
+func _exit_tree() -> void:
+	_official_lit()
+
 func clear() -> void:
 	for man: Man in _stages.values():
 		man.viewport.queue_free()
 	_stages.clear()
+	if _official:
+		_official_lit()
+		_official.viewport.queue_free()
+		_official = null
 	_picks = [{}, {}]

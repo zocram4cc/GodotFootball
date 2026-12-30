@@ -689,7 +689,7 @@ func _add_weather() -> void:
 
 # What the scene hands on to the match program as it stands.
 const MATCH_OPTIONS: PackedStringArray = ["home", "away", "seed", "minutes", "extra-time", "shoot-out", "stadium", "ball", "night", "weather", "season",
-		"grass", "pitch", "level", "injuries", "all-styles", "substitutions", "extra-substitutions", "home-condition", "away-condition", "home-kit", "away-kit",
+		"grass", "pitch", "level", "injuries", "all-styles", "substitutions", "extra-substitutions", "home-condition", "away-condition", "referee", "assistant-1", "assistant-2", "home-kit", "away-kit",
 		"condition-seed", "edit", "home-file", "away-file", "entrance-scene", "entrance-cup", "entrance-stage", "ending-scene", "ending-cup", "ending-stage"]
 
 func _start_match() -> bool:

@@ -26,6 +26,16 @@ Which pool is used depends on the mode and the competition:
 **Weighting:** none. Fisher–Yates (`std::shuffle`) gives a uniform random ordered 5-subset of the pool, so the
 chief is uniform over the pool (1/25 in the exhibition case) and all 5 ids are distinct.
 
+## What this game does (30-12-26)
+
+- **Random** is PES's draw for a match outside its own competitions, made anew for every match (`src/pes/officials/draw.cpp`). In 200 runs of
+  `0x141551080` ours drew the same five men in the same order (C).
+- It starts from the match's seed, so the same seed gives the same officials on every PC. PES starts its generator from the PC's clock.
+- The match's own random numbers are left alone. A whole match with other officials was equal in ball and players in all 62,397 frames (C).
+- **Chosen** officials keep their posts, and the rest are drawn around them. The menu offers all 35, so also the ten PES never draws: 11 to 15 and 26 to 30.
+- The names in the menu are this game's own (`godot/match/hud/pes_officials.gd`); PES has none.
+- A pack may give several officials one face, and each of them counts in the draw. The 4chan Cup's pack of February 2023 gives all 35 the same one.
+
 ## 1. Writer chain (all OBS)
 
 ```
