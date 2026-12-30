@@ -126,7 +126,7 @@ struct Bands {
   Band line[kLines];
 };
 static_assert(sizeof(Bands) == 0x3C);
-inline constexpr uint64_t kTeamDrawnPlaces = 0x3A9C, kTeamBands = 0x7B10;
+inline constexpr uint64_t kTeamDrawnPlaces = 0x3A9C, kTeamPlacesMoved = 0x3BA4 /* as drawn, after men have changed places */, kTeamBands = 0x7B10;
 inline Bands& BandsOf(uint64_t team_copy, const Shape& shape) { return At<Bands[2]>(team_copy + kTeamBands)[shape.with_the_ball]; }
 
 // By what a man is in the formation (kinds 1 to 9; INF 3 to 6 midfielders, 7 to 9 forwards).
