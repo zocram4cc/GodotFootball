@@ -180,4 +180,5 @@ No picture of PES's page is at hand. These are INF:
 - the line height (45), where a long line breaks, one line for each press when a text scrolls, and the dark letters on the light plate;
 - the thumb of the scroll bar, at the film's own length;
 - that the pause's button carries the page's title, text `0x6C0030`; its picture is `matchMenuIcon_operationList`;
-- that the pause's row of buttons, seven of them now, moves on when the chosen one passes the fifth.
+- that the pause's row of buttons, seven of them now, moves along by one when the chosen one passes the fifth. PES's row before a match does so
+  ([pes-re-prematch-menu.md](pes-re-prematch-menu.md)); the pause's was not read.
