@@ -162,7 +162,8 @@ Handlers `0x1420fbf20` (attack/defence), `0x1420fc8b0` (control line).
 
 `text_save`, `name_str`, `text_timeCurrent`, `text_timeStart`, `text_timeEnd`, `text_x10`,
 `text_fastFoward`, `text_fastFoward_x10`, `text_playLast`, `btnSave`, `pad_inactive`,
-`nameBarVisible_on/off`, `setValue`. Handler `0x1420eb0c0`–`0x1420eb4bb`.
+`nameBarVisible_on/off`, `setValue`. Handler `0x1420eb0c0`–`0x1420eb4bb`. Its place in `game2dLayout.bin` is
+`game2d_replay`: 105, 865 on 1920 by 1080.
 
 ### 3.12 World-space 2D quads — `Asset/model/game2d/d2_*` (OBS, VFS)
 
