@@ -9,6 +9,7 @@
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/classes/surface_tool.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/plane.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -33,7 +34,8 @@ constexpr float PAINT_UV_TOLERANCE = 1e-3f;
 constexpr const char* PITCH_ROLES[] = {"Base_Tex_SRGB", "NormalMap_Tex_NRM", "Base_Tex_2_SRGB", "SlopeTable_Tex_LIN",
                                        "Grain_Tex_LIN"};
 constexpr int INSTANCE_FLOATS = 12;            // a 3x4 transform
-constexpr float TILE_REACH_M = 0.45f;          // the fin tile's corner (0.319, 0.288) from its centre
+// A tile's centre is at most this far from the focus snapped to the tile grid (0x141A3725A).
+constexpr float SNAP_REACH_M = pes::TURF_TILE_M * 0.70710678f;
 constexpr int GRID_X = 281, GRID_Z = 159;      // 0x141A34860: slots of the turn table over the turf
 constexpr int GRID_MID_X = 140, GRID_MID_Z = 79;
 
@@ -84,6 +86,44 @@ std::optional<Vector4> GroundToUv(const Surface& decal) {
 
 float SnapToTile(float v) { return std::floor(2.0f * v + pes::TURF_TILE_M) * pes::TURF_TILE_M; }  // 0x141A3725A
 
+// The tile's mesh with the blades of `idx` that stand above `sunk`, ordered so that no corner is shaded twice.
+Ref<ArrayMesh> BladeMesh(const PackedVector3Array& pos, const PackedVector2Array& uv, const PackedInt32Array& idx, float sunk) {
+  PackedInt32Array standing;
+  for (int i = 0; i + 2 < idx.size(); i += 3)
+    if (std::max({pos[idx[i]].y, pos[idx[i + 1]].y, pos[idx[i + 2]].y}) > sunk)
+      for (int c = 0; c < 3; ++c) standing.push_back(idx[i + c]);
+  Array arrays;
+  arrays.resize(Mesh::ARRAY_MAX);
+  arrays[Mesh::ARRAY_VERTEX] = pos;
+  arrays[Mesh::ARRAY_TEX_UV] = uv;
+  arrays[Mesh::ARRAY_INDEX] = standing;
+  Ref<SurfaceTool> order;
+  order.instantiate();
+  order->create_from_arrays(arrays);
+  order->optimize_indices_for_cache();
+  Ref<ArrayMesh> mesh;
+  mesh.instantiate();
+  mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, order->commit_to_arrays());
+  return mesh;
+}
+
+// The most tiles band `band` can hold, wherever the focus is between two tile centres.
+int BandRoom(int band) {
+  const int bands = int(pes::TURF_BAND_FROM_M.size());
+  int n = 0;
+  for (int j = 0; j < pes::TURF_TILES; ++j) {
+    for (int i = 0; i < pes::TURF_TILES; ++i) {
+      const float dx = (i - pes::TURF_TILES / 2) * pes::TURF_TILE_M, dz = (j - pes::TURF_TILES / 2) * pes::TURF_TILE_M;
+      if (dx * dx + dz * dz >= pes::TURF_RADIUS_SQ_M2) continue;
+      const float d = std::sqrt(dx * dx + dz * dz);
+      if (d + SNAP_REACH_M >= pes::TURF_BAND_FROM_M[band] &&
+          (band + 1 == bands || d - SNAP_REACH_M < pes::TURF_BAND_FROM_M[band + 1]))
+        ++n;
+    }
+  }
+  return n;
+}
+
 pes::Vec3 ToPes(const Vector3& v) { return {float(v.x), float(v.y), float(v.z)}; }
 
 }  // namespace
@@ -123,15 +163,6 @@ Error PesTurf::build(const Ref<PesLibrary>& library, Node* stadium) {
       if (blades.insert(blade).second) for (const int c : at) idx.push_back(c);
     }
   }
-  Array arrays;
-  arrays.resize(Mesh::ARRAY_MAX);
-  arrays[Mesh::ARRAY_VERTEX] = pos;
-  arrays[Mesh::ARRAY_TEX_UV] = uv;
-  arrays[Mesh::ARRAY_INDEX] = idx;
-  Ref<ArrayMesh> mesh;
-  mesh.instantiate();
-  mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
-
   Ref<ShaderMaterial> mat;
   mat.instantiate();
   mat->set_shader(ResourceLoader::get_singleton()->load(TURF_SHADER));
@@ -146,19 +177,29 @@ Error PesTurf::build(const Ref<PesLibrary>& library, Node* stadium) {
       UtilityFunctions::push_warning("PES pitch paint is not laid flat over the ground: the grass stays unpainted");
     }
   }
-  mesh->surface_set_material(0, mat);
 
-  Ref<MultiMesh> mm;
-  mm.instantiate();
-  mm->set_transform_format(MultiMesh::TRANSFORM_3D);
-  mm->set_mesh(mesh);
-  mm->set_instance_count(pes::TURF_TILES * pes::TURF_TILES);
-  mm->set_visible_instance_count(0);
-  set_multimesh(mm);
-  set_cast_shadows_setting(SHADOW_CASTING_SETTING_OFF);
-  set_custom_aabb(AABB(Vector3(-pes::TURF_LENGTH_M, -1, -pes::TURF_WIDTH_M) * 0.5f,
-                       Vector3(pes::TURF_LENGTH_M, 2, pes::TURF_WIDTH_M)));
-  buffer_.resize(pes::TURF_TILES * pes::TURF_TILES * INSTANCE_FLOATS);
+  for (int b = 0; b < int(bands_.size()); ++b) {
+    const Ref<ArrayMesh> mesh = BladeMesh(pos, uv, idx, pes::TurfSunk(b));
+    mesh->surface_set_material(0, mat);
+    const int room = BandRoom(b);
+    Ref<MultiMesh> mm;
+    mm.instantiate();
+    mm->set_transform_format(MultiMesh::TRANSFORM_3D);
+    mm->set_mesh(mesh);
+    mm->set_instance_count(room);
+    mm->set_visible_instance_count(0);
+    Band& band = bands_[b];
+    band.node = this;
+    if (b > 0) {
+      band.node = memnew(MultiMeshInstance3D);
+      add_child(band.node);
+    }
+    band.node->set_multimesh(mm);
+    band.node->set_cast_shadows_setting(SHADOW_CASTING_SETTING_OFF);
+    band.node->set_custom_aabb(AABB(Vector3(-pes::TURF_LENGTH_M, -1, -pes::TURF_WIDTH_M) * 0.5f,
+                                    Vector3(pes::TURF_LENGTH_M, 2, pes::TURF_WIDTH_M)));
+    band.buffer.resize(room * INSTANCE_FLOATS);
+  }
   // PES fills the turns from its running random generator (0x141A34909), so no particular pattern is its own.
   std::minstd_rand rng;
   turns_.resize(GRID_X * GRID_Z);
@@ -169,6 +210,7 @@ Error PesTurf::build(const Ref<PesLibrary>& library, Node* stadium) {
 void PesTurf::update(Camera3D* camera, const Vector3& ball) {
   Ref<MultiMesh> mm = get_multimesh();
   if (mm.is_null() || camera == nullptr) return;
+  // The blades' material is the same one in every band.
   const Transform3D view = camera->get_global_transform();
   const float tanHalf = std::tan(Math::deg_to_rad(float(camera->get_fov())) * 0.5f);
   const auto focus = pes::TurfFocus(ToPes(view.origin), ToPes(-view.basis.get_column(2)), ToPes(view.basis.get_column(1)), tanHalf);
@@ -187,10 +229,17 @@ void PesTurf::update(Camera3D* camera, const Vector3& ball) {
   const int sideCount = std::min<int>(6, planes.size());
   for (int i = 0; i < sideCount; ++i) sides[i] = planes[i];
   const float cx = SnapToTile(focus->x), cz = SnapToTile(focus->z);
-  float* out = buffer_.ptrw();
-  int n = 0;
-  for (int j = 0; j < pes::TURF_TILES; ++j) {
-    for (int i = 0; i < pes::TURF_TILES; ++i) {
+  std::array<float*, pes::TURF_BAND_FROM_M.size()> out;
+  std::array<int, pes::TURF_BAND_FROM_M.size()> n{};
+  for (size_t b = 0; b < bands_.size(); ++b) out[b] = bands_[b].buffer.ptrw();
+  // Near tiles first, so the depth test drops the blades behind them before their pixel shader runs.
+  const Vector3 ahead = -view.basis.get_column(2);
+  const bool alongX = std::fabs(ahead.x) > std::fabs(ahead.z);
+  const float major = alongX ? ahead.x : ahead.z, minor = alongX ? ahead.z : ahead.x;
+  for (int u = 0; u < pes::TURF_TILES; ++u) {
+    for (int v = 0; v < pes::TURF_TILES; ++v) {
+      const int along = major > 0 ? u : pes::TURF_TILES - 1 - u, across = minor > 0 ? v : pes::TURF_TILES - 1 - v;
+      const int i = alongX ? along : across, j = alongX ? across : along;
       const float dx = (i - pes::TURF_TILES / 2) * pes::TURF_TILE_M, dz = (j - pes::TURF_TILES / 2) * pes::TURF_TILE_M;
       if (dx * dx + dz * dz >= pes::TURF_RADIUS_SQ_M2) continue;
       const float x = cx + dx, z = cz + dz;
@@ -198,22 +247,35 @@ void PesTurf::update(Camera3D* camera, const Vector3& ball) {
           std::fabs(z) >= (pes::TURF_WIDTH_M + pes::TURF_TILE_M) * 0.5f)
         continue;
       const Vector3 at(x, 0, z);
-      if (std::any_of(sides, sides + sideCount, [&](const Plane& p) { return p.distance_to(at) > TILE_REACH_M; })) continue;
+      if (std::any_of(sides, sides + sideCount, [&](const Plane& p) { return p.distance_to(at) > pes::TURF_TILE_REACH_M; }))
+        continue;
+      const int b = pes::TurfBand(std::hypot(x - focus->x, z - focus->z));
       const int slot = std::clamp(int(std::lround(z / pes::TURF_TILE_M)) + GRID_MID_Z, 0, GRID_Z - 1) * GRID_X +
                        std::clamp(int(std::lround(x / pes::TURF_TILE_M)) + GRID_MID_X, 0, GRID_X - 1);
       constexpr float COS[4] = {1, 0, -1, 0}, SIN[4] = {0, 1, 0, -1};
       const float c = COS[turns_[slot]], s = SIN[turns_[slot]];
       const float row[INSTANCE_FLOATS] = {c, 0, s, x, 0, 1, 0, 0, -s, 0, c, z};
-      std::copy(row, row + INSTANCE_FLOATS, out + n++ * INSTANCE_FLOATS);
+      std::copy(row, row + INSTANCE_FLOATS, out[b] + n[b]++ * INSTANCE_FLOATS);
     }
   }
-  mm->set_buffer(buffer_);
-  mm->set_visible_instance_count(n);
+  for (size_t b = 0; b < bands_.size(); ++b) {
+    const Ref<MultiMesh> band = bands_[b].node->get_multimesh();
+    if (n[b] > 0) band->set_buffer(bands_[b].buffer);
+    band->set_visible_instance_count(n[b]);
+  }
+}
+
+int PesTurf::tiles() const {
+  int n = 0;
+  for (const Band& band : bands_)
+    if (band.node != nullptr) n += band.node->get_multimesh()->get_visible_instance_count();
+  return n;
 }
 
 void PesTurf::_bind_methods() {
   ClassDB::bind_method(D_METHOD("build", "library", "stadium"), &PesTurf::build);
   ClassDB::bind_method(D_METHOD("update", "camera", "ball"), &PesTurf::update);
+  ClassDB::bind_method(D_METHOD("tiles"), &PesTurf::tiles);
 }
 
 }  // namespace godot
