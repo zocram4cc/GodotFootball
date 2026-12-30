@@ -426,7 +426,7 @@ bool PesLighting::setup(const Ref<PesLibrary>& library, int stadium_id, int weat
   }
   // Exposure and the grading pair belong to the post chain: the PesPostEffect
   // on the camera's compositor takes the rig's values (godot/post/pes_post_effect.gd).
-  RenderingServer::get_singleton()->global_shader_parameter_set("pes_board_intensity", Vector3(s.modelIntensityBillNormal, s.modelIntensityAd, s.modelIntensityTvBox));
+  RenderingServer::get_singleton()->global_shader_parameter_set("pes_board_intensity", Vector4(s.modelIntensityBillNormal, s.modelIntensityAd, s.modelIntensityTvBox, s.modelIntensityTvLine));
   RenderingServer::get_singleton()->global_shader_parameter_set("pes_film_intensity", s.modelIntensityBillMovie);
   Camera3D* camera = parent ? Object::cast_to<Camera3D>(parent->get_node_or_null("Camera3D")) : nullptr;
   if (camera && camera->get_compositor().is_valid()) {

@@ -35,6 +35,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "os/fixed_memory.hpp"
 #include "os/program.hpp"
@@ -281,6 +282,17 @@ void PutFromEdit(const char* folder, uint32_t home, uint32_t away) {
   }
 }
 
+// Every match of a run is another one, as in PES. Played alone with --seed and the number told here, a later one gets the same random numbers; that it is
+// not always the same match to its end is open (docs/ports/pes-port-SimSpeed.md).
+void NextSeed() {
+  static bool first = true;
+  if (!std::exchange(first, false)) {
+    ++g_seed;
+    std::fprintf(stderr, "pes_match: the next match has the seed %llu\n", static_cast<unsigned long long>(g_seed));
+  }
+  SeedProgram(g_seed);
+}
+
 void CarryOutOrders(Orders& orders, const char* edit_folder) {
   if (orders.skip) orders.skip = !SkipScene();
   if (orders.leaving) SkipScene(true);  // PES leaves a match from its kick-off on
@@ -288,9 +300,11 @@ void CarryOutOrders(Orders& orders, const char* edit_folder) {
   orders.leaving = orders.leaving && !MatchRuns() && !NoMatchStands();
   if (orders.teams_wait && NoMatchStands()) {
     PutFromEdit(edit_folder, orders.home, orders.away);
+    NextSeed();
     if (!PutTeams(CallPes, orders.home, orders.away, orders.settings)) Die("the install lacks a team, or both");
     OrdersIntoTheTeams();
     StartMatch(CallPes);
+    g_match_is_new = true;
     orders.teams_wait = false;
   }
 }
@@ -391,7 +405,6 @@ int main(int argc, char** argv) {
   Orders orders{options.home, options.away, options.settings, options.one_match, options.home != 0};
   ChooseCutscenes(orders.settings);
   if (!options.light_file && (!orders.teams_wait && NoMatchStands())) Die("no match runs in this state: name two teams with --home and --away");
-  if (orders.teams_wait) SeedProgram(g_seed);
   if (orders.teams_wait && !NoMatchStands()) SendToMatch(kLeaveMatch);
   return PlayFrames(options, script, orders);
 }

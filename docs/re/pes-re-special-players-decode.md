@@ -652,7 +652,7 @@ sub-value**. CONFIRMED.
 
 **=> for the player with id 2344, the function compares the anime player's own value (the
 `vt+0x8` of the `+0xAB8` interface) with the field at `R12+0x290C` and branches away when they
-differ.** The player's *name* is still unknown (not in either 2021 database). `+0x290C` is the ball's last
+differ.** He is Roberto Baggio (pesdb.net, PES 2016). `+0x290C` is the ball's last
 toucher; what is left out is the error of a first touch, `0x1408614C0` (pes-re-card-triggers).
 
 **Bolt (115894)** — one site, `0x1406CC720` (fn `0x1406CBF70`):
@@ -755,7 +755,7 @@ The doc is right to list one.
    band-value test) but the lane the special branch selects is **OPEN**.
 2. **Neuer's six branches' full rules** — the gates and the effects are decoded; the *complete*
    rule of each (what the flag then drives) is **OPEN**.
-3. **The player's name for id 2344** — still not in either 2021 database; and what `R12+0x290C`
+3. What the field `R12+0x290C` beside id 2344 (Roberto Baggio)
    holds is **OPEN**.
 4. **The list file's loader** — the file is identified by its name (in the exe at `0x1425DC952`)
    and by its content (the six lengths and the Beckham ids), but the code that reads it was not

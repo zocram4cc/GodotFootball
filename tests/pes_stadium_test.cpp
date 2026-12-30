@@ -4,7 +4,9 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "pes/fmdl.hpp"
@@ -147,6 +149,27 @@ TEST(StadiumInstall, AssemblesStadiumTwoWithPitchAndTwoGoals) {
   EXPECT_EQ(goals, 2) << "expected two goal posts";
   EXPECT_EQ(shadow, 2) << "expected two goal shadows";
   EXPECT_TRUE(goal180) << "one goal is authored at -X and mirrored 180 deg about Y";
+}
+
+// The stadium's screens: its fox2 binds a material of a screen model to one of PES's four screen pictures (StadiumTexture, textureAlias TV_BOX00, TV_BOX01,
+// TV_LINE00, TV_LINE01). A screen whose material has no picture bound shows nothing of the match.
+TEST(StadiumInstall, ScreenMaterialsNameTheScreenPictureThatFillsThem) {
+  const pes::PesVfs* vfs = Vfs();
+  if (!vfs) GTEST_SKIP() << "PES21_ROOT not set or mount failed";
+  const auto screens_of = [&](int stadium) {
+    std::string err;
+    auto models = pes::LoadStadiumScene(*vfs, stadium, pes::kWeatherFine, true, &err);
+    EXPECT_TRUE(models.has_value()) << err;
+    std::set<std::pair<std::string, int>> bound;
+    for (const auto& m : models.value_or(std::vector<pes::PlacedModel>{})) {
+      if (m.fpk.find("/tv/") == std::string::npos) EXPECT_TRUE(m.screens.empty()) << m.fpk;
+      for (const auto& s : m.screens) bound.insert({s.material, s.screen});
+    }
+    return bound;
+  };
+  using Bound = std::set<std::pair<std::string, int>>;
+  EXPECT_EQ(screens_of(29), (Bound{{"tv_large_c", 0}}));                     // two large screens
+  EXPECT_EQ(screens_of(62), (Bound{{"tv_large_c", 0}, {"tv_small_c", 2}}));  // a large one and a long one
 }
 
 // Weather-only layers. Stadium 29's scene pack places a puddle decal (member

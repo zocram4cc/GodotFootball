@@ -477,6 +477,20 @@ Node3D* MeshMembers(StaticBuild& build, const pes::FpkArchive& fpk, std::span<co
   return root;
 }
 
+// The materials of a screen model that the stadium's fox2 binds to one of PES's screen pictures learn which, and are listed in `bound` for pes_screens.gd.
+void BindScreens(Node3D* model, const std::vector<pes::ScreenMaterial>& screens, Array* bound) {
+  const TypedArray<Node> meshes = model->find_children("*", "MeshInstance3D", true, false);
+  for (int i = 0; i < meshes.size(); ++i) {
+    const Ref<ShaderMaterial> mat = Object::cast_to<MeshInstance3D>(meshes[i])->get_mesh()->surface_get_material(0);
+    if (mat.is_null()) continue;
+    for (const pes::ScreenMaterial& s : screens)
+      if (mat->get_name() == ToGd(s.material)) {
+        mat->set_shader_parameter("screen", s.screen);
+        if (!bound->has(mat)) bound->push_back(mat);
+      }
+  }
+}
+
 // The film of a pack of hoardings on every mesh that shows one.
 void PlayFilm(const Ref<PesLibrary>& library, const pes::PlacedModel& model, int weather, bool night, Node3D* placed) {
   PesBoardFilm* film = nullptr;
@@ -600,6 +614,7 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
       if (const auto it = precomputed->places.find(m.guid); it != precomputed->places.end()) light.of[m.member] = &it->second;
   }
   if (light.normals.is_valid()) root->set_meta("pes_light_normal", light.normals);
+  Array screens;
   for (const auto& m : *models) {
     // A MobCharacterModel carries sklFile (docs/re/pes-re-fox2-format.md 191):
     // the cornerflag rig is a skinned model PES positions at runtime, so its
@@ -631,6 +646,7 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
       }
       it = meshed.emplace(m.member, group).first;
     }
+    if (it->second != nullptr && !m.screens.empty()) BindScreens(it->second, m.screens, &screens);
     Node3D* placed = memnew(Node3D);
     if (it->second != nullptr) placed->add_child(CopyModel(it->second));
     // The fox2 TransformEntity is the model's whole placement in Fox space,
@@ -648,6 +664,7 @@ Node3D* PesModelBuilder::build_stadium(const Ref<PesLibrary>& library, int stadi
     root->add_child(placed);
   }
   for (Node3D* pack : packs) memdelete(pack);  // every placement has its own copy
+  if (!screens.is_empty()) root->set_meta("pes_screens", screens);
   return root;
 }
 

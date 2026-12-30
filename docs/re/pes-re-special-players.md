@@ -28,9 +28,11 @@ kinds 1, 2, 8, 17, 18 and 23 only.
 | 2089 | Rafael van der Vaart | goal celebration | PES 2011, 2012, 2017, 2019, 2021 |
 | 2311 | Juan Román Riquelme | special moves 15 and 21 | PES 2011, 2012, 2017 |
 | 2344 | Roberto Baggio | a rule in the code | pesdb.net (PES 2016) |
+| 2380 | Frank Rijkaard | goal celebration | pes-files.com, faces of 408 legends |
 | 2453 | Diego Maradona | goal celebration | PES 2017, 2019, 2020, 2021 |
 | 2560 | John Terry | special move 2 | PES 2011, 2012, 2016, 2017, 2019 |
 | 2586 | Zlatan Ibrahimović | goal celebration | PES 2011, 2012, 2016, 2017, 2021 |
+| 2826 | Paul Gascoigne | goal celebration | pesmaster.com |
 | 3497 | Diego Forlán | goal celebration | PES 2011, 2012 |
 | 3582 | Robin van Persie | motions of his own, special move 23 | PES 2011, 2012, 2016, 2017, 2019, 2020 |
 | 3712 | Carlos Tévez | special move 10 | PES 2011, 2012, 2016, 2017, 2019, 2020, 2021 |
@@ -89,14 +91,20 @@ kinds 1, 2, 8, 17, 18 and 23 only.
 | 125740 | Krzysztof Piątek | goal celebration | PES 2020, 2021 |
 | 130523 | Ronaldinho | goal celebration, motions of his own | PES 2020, 2021 |
 | 133704 | Ronaldinho | goal celebration | pesdb.net (PES 2020) |
+| 134448 | David Beckham | a rule in the code | pes-files.ru, commentary names V8 |
 | 134563 | David Beckham | a rule in the code | pesdb.net |
 | 134567 | Xavi | goal celebration | pesdb.net |
+| 134583 | Pep Guardiola | goal celebration | pes-files.ru, commentary names V8 |
+| 134622 | Rafael van der Vaart | goal celebration | pes-files.ru, commentary names V8 |
+| 134632 | Frank Rijkaard | goal celebration | pes-files.ru, commentary names V8 |
+| 134666 | Jan Koller | goal celebration | pes-files.ru, commentary names V8 |
+| 134671 | Guti | goal celebration | pes-files.ru, commentary names V8 |
+| 134684 | Zlatan Ibrahimović (INF) | goal celebration | none; he shares his scene with 2586, see "All places, scanned again (26 December)" |
 | 136057 | Pep Guardiola | goal celebration | PES 2021 |
 | 136067 | Frank Rijkaard | goal celebration | PES 2021 |
 | 136074 | Xavi | goal celebration | PES 2021 |
 
-**Without a name:** the celebrations 2380, 2826, 134583, 134622, 134632, 134666, 134671 and 134684; the stars 114585 to 114588 (INF: Iniesta, as
-114584 is); 134448, who has Beckham's long kick (INF: Beckham). None of them is in the lists above.
+**Without a name:** the stars 114585 to 114588 (INF: Iniesta, as 114584 is). They are in none of the lists above.
 
 PES 6 numbers its players differently: Ronaldinho is 1044 there and 1631 later, Valdés 3133 and 4072, Villa 4041 and 7444. Its lists do not help.
 
@@ -144,8 +152,7 @@ owner can map ids to players. ID 7511 has no compare anywhere.
 ## 5. What each does (21-10-26; the names of all stand at the top)
 |id|player|site behaviour (§1-§4)|
 |---|---|---|
-|815, 118718, 134563|D. Beckham (three cards; pesdb)|the beckham_2002 curled long kick (§1)|
-|123447, 134448|not in either 2021 database [INF: further Beckham cards, by their place in the same compare chain]|same; 134448 also in FUN_1406B3560|
+|815, 118718, 123447, 134448, 134563|D. Beckham (five cards)|the beckham_2002 curled long kick (§1); 134448 also in FUN_1406B3560|
 |33185|M. Neuer (pesdb)|six branches incl. two keeper-positioning sites reading the team point (§3): the sweeper keeper|
 |972|F. Inzaghi (pesdb)|six team-AI sites (A62D90), not decoded|
 |1624|R. Carlos (pesdb)|six sites, not decoded|
@@ -311,10 +318,40 @@ Kinds 0, 3 to 7, 9 to 16 and 19 to 22 stand in the file (C. Ronaldo has 22) and 
 kick, free kick, penalty (Joga Bonito); Beckham, kick and free kick (Curl Master); C. Ronaldo, two instep kicks (Step Master); van Persie 3582, an outside
 kick, and Robben 3997, an instep kick (none yet). The decode document's line for player 1632 is wrong: the file has no entry for him.
 
-The goal celebration table (in the object at `0x1436F4FB8`, `+0x438`, number to scene; read by `0x140478190`), 35 entries, from the menu state:
-815, 857, 866, 970, 1631, 2089, 2380, 2453, 2586, 2826, 3497, 4251, 7511 (Messi), 8639, 36714, 42641, 113370, 115976, 117559, 118718, 121864, 123447,
-125740, 130523, 133704, 134567, 134583, 134622, 134632, 134666, 134671, 134684, 136057, 136067, 136074. About twenty different scenes: **not carded**, and a
-card cannot say whose celebration; the owner or Main has to decide.
+The goal celebration table is a map from number to scene, in the object at `0x1436F4FB8`, `+0x438`, read by `0x140478190`. Read from two saved states, both the
+same: 35 numbers, 23 scenes.
+
+| scene | its name in `table_goal.bin` | player | numbers | in a team file |
+|---|---|---|---|---|
+| 196801 | `GOAL_CELEBRATE_0005` | Diego Maradona | 117559 | 181 |
+| 196802 | `GOAL_CELEBRATE_0033` | Diego Maradona | 2453 | 170 |
+| 196803 | `GOAL_CELEBRATE_0023` | David Beckham | 123447 | 184 |
+| 196804 | `GOAL_CELEBRATE_0024` | David Beckham | 815 | 163 |
+| 196805 | `GOAL_CELEBRATE_0237` | David Beckham | 118718 | 182 |
+| 196807 | `GOAL_CELEBRATE_0264` | Arturo Vidal | 36714 | 177 |
+| 196808 | `GOAL_CELEBRATE_0037` | Krzysztof Piątek | 125740 | 185 |
+| 196809 | `GOAL_CELEBRATE_0041` | Jan Koller | 113370, 134666 | 179, 192 |
+| 196810 | `GOAL_CELEBRATE_0044` | Rafael van der Vaart | 2089, 134622 | 168, 190 |
+| 196811 | `GOAL_CELEBRATE_0049` | Guti | 115976, 134671 | 180, 193 |
+| 196812 | `GOAL_CELEBRATE_0050` | Pep Guardiola | 857, 134583, 136057 | 164, 189, 195 |
+| 196813 | `GOAL_CELEBRATE_0039` | Zlatan Ibrahimović | 2586, 134684 | 171, 194 |
+| 196814 | `GOAL_CELEBRATE_0043` | Paul Gascoigne | 2826 | 172 |
+| 196815 | `GOAL_CELEBRATE_0048` | Xabi Alonso | 4251 | 174 |
+| 196816 | `GOAL_CELEBRATE_0312` | Diego Forlán | 3497 | 173 |
+| 196893 | `GOAL_CELEBRATE_0278` | Lionel Messi | 7511 | 175 |
+| 196894 | `GOAL_CELEBRATE_0283` | Takefusa Kubo | 121864 | 183 |
+| 196931 | `GOAL_CELEBRATE_0032` | Philippe Coutinho | 42641 | 178 |
+| 196932 | `GOAL_CELEBRATE_0025` | Gerard Piqué | 8639 | 176 |
+| 196933 | `GOAL_CELEBRATE_0034` | Francesco Totti | 970 | 166 |
+| 196934 | `GOAL_CELEBRATE_0275` | Ronaldinho | 1631, 130523, 133704 | 167, 186, 187 |
+| 196935 | `GOAL_CELEBRATE_0045` | Frank Rijkaard | 2380, 134632, 136067 | 169, 191, 196 |
+| 196936 | `GOAL_CELEBRATE_0313` | Xavi | 866, 134567, 136074 | 165, 188, 197 |
+
+**All 23 seen in our game** (30 December, one film each; what the man does stands in `docs/edit.md`). For the films a changed program put the asked player's number
+at `0x14047826F` and `0x1404782DB`, and held the scorer's mode (`+0x48` of his record) at 2, his own celebration. That confirms mode 2. PES opens the files of all 35 at the start
+of a match, not after the goal.
+
+Numbers that share a scene are always the same man wherever both have a name. That is why 134684 is taken for Ibrahimović.
 
 Ronaldo (R9: 61327, 104488, 109566, 110562): no rule in the code and no entry in the three tables.
 

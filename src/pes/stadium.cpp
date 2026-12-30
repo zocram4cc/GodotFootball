@@ -6,7 +6,10 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
+#include <map>
 #include <regex>
+#include <string_view>
 
 #include "pes/fpk.hpp"
 #include "pes/fox2.hpp"
@@ -53,6 +56,29 @@ const FpkEntry* MemberFor(const FpkArchive& fpk, const Fox2Value& modelFile) {
   return nullptr;
 }
 
+// Which materials of which models show a screen's picture, by the model entity's address: every StadiumTexture whose textureAlias is one of PES's four.
+std::map<uint64_t, std::vector<ScreenMaterial>> ScreensByModel(const Fox2File& file) {
+  static constexpr std::string_view kAliases[] = {"TV_BOX00", "TV_BOX01", "TV_LINE00", "TV_LINE01"};  // 0x143517540
+  std::map<uint64_t, std::vector<ScreenMaterial>> out;
+  for (const auto& ent : file.entities) {
+    const Fox2Property* alias = ent.className == "StadiumTexture" ? ent.Find("textureAlias") : nullptr;
+    const Fox2Property* materials = ent.Find("materialNames");
+    const Fox2Property* models = ent.Find("models");
+    if (!alias || alias->values.empty() || !materials || !models) continue;
+    const auto screen = std::find(std::begin(kAliases), std::end(kAliases), alias->values[0].s);
+    if (screen == std::end(kAliases)) continue;  // bottles and staff are bound the same way
+    for (const auto& model : models->values)
+      for (const auto& material : materials->values) {
+        if (material.s.empty()) continue;  // the list is padded with the empty name
+        auto& bound = out[model.u];
+        // ponytail: one material bound to two screens (st080: BOX00 and BOX01) takes the first; PES gives BOX01 no picture at all (0x1419B0B8A).
+        if (std::none_of(bound.begin(), bound.end(), [&](const ScreenMaterial& s) { return s.material == material.s; }))
+          bound.push_back({material.s, int(screen - std::begin(kAliases))});
+      }
+  }
+  return out;
+}
+
 // Adds every placed model from one data source: the .fpkd (the fox2) and its
 // sibling .fpk (the fmdl pack). A missing source is skipped (PES did not ship
 // it for this stadium); a corrupt fpkd/fox2 is an error. An empty (48-byte)
@@ -85,6 +111,7 @@ bool AddSource(const PesVfs& vfs, const std::string& fpkdPath,
     if (!parsed) return false;
     fpk = std::move(*parsed);
   }
+  const auto screens = ScreensByModel(*file);
   for (const auto& ent : file->entities) {
     const Fox2Property* mf = ent.Find("modelFile");
     if (!mf || mf->values.empty()) continue;
@@ -105,6 +132,7 @@ bool AddSource(const PesVfs& vfs, const std::string& fpkdPath,
       if (!p->values.empty()) m.flags = static_cast<uint32_t>(p->values[0].u);
     if (const Fox2Property* p = ent.Find("guid"))
       if (!p->values.empty()) m.guid = p->values[0].s;
+    if (const auto bound = screens.find(ent.address); bound != screens.end()) m.screens = bound->second;
     out->push_back(std::move(m));
   }
   return true;
