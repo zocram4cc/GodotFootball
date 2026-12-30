@@ -111,6 +111,7 @@ def replaced_functions():
     or by PES_GUARDED (src/pes/guarded/guarded.hpp)."""
     out = set()
     for path in glob.glob(os.path.join(REPO, "apps", "*.cpp")) + glob.glob(os.path.join(REPO, "src", "pes", "*", "pes_adapter.cpp")) + \
+            glob.glob(os.path.join(REPO, "src", "pes", "packed_makers", "not_in_the_exe.cpp")) + \
             glob.glob(os.path.join(REPO, "src", "pes", "guarded", "*.cpp")):
         with open(path) as f:
             out |= {a or b for a, b in OWN_FUNCTION.findall(f.read())}

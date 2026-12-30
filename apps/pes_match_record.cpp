@@ -25,6 +25,9 @@ std::string SystemName() {
 #endif
 }
 
+static std::string g_recorded_in;
+std::string RecordedIn() { return g_recorded_in; }
+
 MatchRecorder::MatchRecorder(std::filesystem::path folder, uint64_t image, const pes::saves::MatchStart& start) : folder_(std::move(folder)) {
   head_.program = ProgramName();
   head_.system = SystemName();
@@ -78,6 +81,7 @@ void MatchRecorder::Begin(MatchSettings used, uint64_t seed, std::array<pes::sav
   }
   Put(pes::saves::MatchFileHead(match));
   for (const pes::saves::MatchOrder& order : std::exchange(pending_, {})) Put(pes::saves::MatchFileLine(order));
+  g_recorded_in = path.string();
   std::fprintf(stderr, "pes_match: the match is recorded in %s\n", path.string().c_str());
 }
 
