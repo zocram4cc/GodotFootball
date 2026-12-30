@@ -31,4 +31,4 @@ line. This module is that step, written by hand in place of the translated funct
   reached by a harness, not kept in the tree: beside every real call, the same call on made-up men, both sides compared, everything put back.
   As many calls again in each of the four matches, 0 differ.
 - Whole matches (711-701 seed 5, 35772 frames; 701-702 seed 3, 62397 frames) played by `pes_match` with these functions and by the binary before
-  give identical frame signatures (ball, players, officials).
+  are the same in every byte of every frame, but for the time the frame took and the program's commit (`MatchDebug`).
