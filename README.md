@@ -35,7 +35,7 @@ own PES, which you take once.
 
 ## What you need
 
-- Linux or Windows on x86_64, a graphics card with Vulkan, and about 9 GB of free disk space.
+- Linux or Windows on x86_64, a graphics card with Vulkan, and about 11 GB of free disk space.
 - Your own PES 2021 (PC), running on this PC, in the version this project was made from.
 
 Windows has only been tried under Wine, never on a real Windows PC.

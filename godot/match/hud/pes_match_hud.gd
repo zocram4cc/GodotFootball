@@ -81,7 +81,7 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 	var winners := "Pes" if _hud.has_image("hudTexPes_plate_1") else shared
 	# Enter holds the titles before the match (match card, commentators, line-ups), Pk the shoot-out's, CompeWinner a ceremony's, Replay PES's replay bar.
 	_popups.setup(_hud, of, [[LICENCE % [LICENCES[licence], ""], layout], [general, general_layout], [LICENCE % [shared, "Enter"], layout], [LICENCE % [shared, "Pk"], layout],
-			[LICENCE % [winners, "CompeWinner"], layout], [GENERAL % "Replay", ""]])
+			[LICENCE % [winners, "CompeWinner"], layout], [GENERAL % "Replay", general_layout]])
 	_hud.play(SCORE, "title_pes")
 	_hud.play(SCORE, "scoreTime_losstime_off")
 	_hud.play(SCORE, "scoreTime_aggregate_off")

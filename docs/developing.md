@@ -72,7 +72,7 @@ The match program ends with `frame N reaches a function the layer does not hold`
 
 - One address: `"$GF_DIFF_PYTHON" tools/dev/translate/grow_layer.py --exe "$PES_EXE" VA` (a Python that has `capstone`) adds it and everything it
   calls to `layer_addresses.txt`; build again.
-- All of a run's at once: `cmake --build build --target pes_match_emulate` (needs unicorn, `pip install unicorn`), run the scene with
+- All of a run's at once: `cmake --build build --target pes_match_emulate` (needs unicorn, `pip install unicorn==2.1.1`), run the scene with
   `PES_FOUND=found.txt` set and `--pes-program "$PWD/build/apps/pes_match_emulate"`: it runs what is missing in an emulator and names it in the file.
   Then `grow_layer.py --exe "$PES_EXE" $(sort -u found.txt)` and build again.
 

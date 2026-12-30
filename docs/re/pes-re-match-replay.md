@@ -37,7 +37,8 @@ The button numbers are PES's own ([the table](pes-re-skip.md#replay-control)).
 The stick and the d-pad leave the playback stopped. The replay did not end by itself: in a run without a press it still held its last picture after
 10,000 frames (C, seen).
 
-**The bar** is the film `common/menu/general/game2dReplay.bin`, filled by `0x1420EB0C0`. Its texts name a button by the byte `0x11`, `j` and a letter:
+**The bar** is the film `common/menu/general/game2dReplay.bin`, filled by `0x1420EB0C0`. It stands in the lower third of the picture: its place is
+`game2d_replay` in `game2dLayout.bin`, 105 from the left and 865 down on a screen of 1920 by 1080 (C, the file). Its texts name a button by the byte `0x11`, `j` and a letter:
 
 | letter | field | button | verdict |
 |---|---|---|---|

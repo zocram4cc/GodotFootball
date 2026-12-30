@@ -299,6 +299,11 @@ if(_pes_frame_layer)
   elseif(DEFINED ENV{GF_DIFF_PYTHON})
     execute_process(COMMAND $ENV{GF_DIFF_PYTHON} -c "import os, unicorn; print(os.path.dirname(unicorn.__file__))"
                     OUTPUT_VARIABLE _unicorn OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    execute_process(COMMAND $ENV{GF_DIFF_PYTHON} -c "from importlib.metadata import version; print(version('unicorn'))"
+                    OUTPUT_VARIABLE _unicorn_version OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(_unicorn_version VERSION_GREATER 2.1.1)  # with 2.1.4, PES's own start never ends
+      message(FATAL_ERROR "unicorn ${_unicorn_version}: PES's own start does not end with it. Run: $ENV{GF_DIFF_PYTHON} -m pip install unicorn==2.1.1")
+    endif()
   endif()
   find_path(UNICORN_INCLUDE_DIR unicorn/unicorn.h HINTS ${_unicorn}/include)
   find_library(UNICORN_LIBRARY NAMES libunicorn.a unicorn HINTS ${_unicorn}/lib)

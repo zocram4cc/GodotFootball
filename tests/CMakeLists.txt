@@ -260,6 +260,8 @@ add_test(NAME godot_post_meter_test
   COMMAND flock ${GF_GPU_LOCK} gamescope --backend headless -W 1280 -H 720 -- ${CMAKE_SOURCE_DIR}/tools/godot.sh --path ${CMAKE_SOURCE_DIR}/godot -s res://tests/test_post_meter.gd)
 set_tests_properties(godot_post_meter_test PROPERTIES PASS_REGULAR_EXPRESSION "post meter: 0 failure" FAIL_REGULAR_EXPRESSION "FAIL:;SCRIPT ERROR" TIMEOUT 900)
 
+add_test(NAME make_state_test COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/pes21_import/test_make_state.py)
+
 # Recorded-call emulator entry (frame_trace.run_recorded): synthetic snapshots, emulated with unicorn in the
 # harness Python. Without GF_DIFF_PYTHON (with unicorn), or without the image (PES_EXE), the test skips (77).
 add_test(NAME translate_recorded_call_test
