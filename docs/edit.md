@@ -278,7 +278,7 @@ Sole Trap, Roulette Touch, Chapeau Touch, Sombrero Touch, Turning Lean, Raw Stri
 Turn, Nedved Drive, Outside Touch and Robben Drive. [What each does, and whether you will see it](../src/pes/player_skills/README.md).
 
 `Star`, written in the same list, makes the crowd greet him as it does PES's stars. In PES this happens only before a
-penalty shoot-out; we have not seen it yet.
+penalty shoot-out: it picks the first taker who is a star or a very good finisher.
 
 ## Goal celebrations
 

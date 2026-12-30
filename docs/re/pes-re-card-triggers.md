@@ -248,4 +248,4 @@ Open:
 2. Robben Drive: when the kick table gives motion 2401.
 3. Chapeau and Sombrero Touch: which gate of `0x1407A0410` holds, and that `0x140A75BE0`'s history is a pad's only (INF now).
 4. Joga Bonito's feints, turns and fall: how often the named branches come in longer or other matches.
-5. A penalty shoot-out match would show Star's ask; none was played.
+5. Star's ask was seen in a penalty shoot-out on 30-12-26 (`docs/ports/pes-port-PlayerSkills.md`).

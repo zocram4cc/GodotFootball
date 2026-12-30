@@ -113,7 +113,9 @@ are Feint Artist, his fall is Show Fall, Marcelo's sharp turn is part of Sole Tr
 **Celebration, seen** (`pes_match_emulate`, 701-702, 6 minutes, temporary prints): scorer 70201, seed 4, given 7511: PES asks, is answered 7511 and stores
 scene 196893; seed 2, given 1631: scene 196934; without a celebration the stored scene is 0. On film (28-12-26, seed 2 from the game's own start): scorer 70220, given 1631, plays
 another scene at the same goal than without. Not seen: a comparison with PES's picture.
-**Star, never seen:** no run reached `0x14048A76C`; its crowd cue belongs to a match level after extra time, `0x14045076A`. Marcelo's turn: only read.
+**Star, seen** (30-12-26, 711 v 701, seed 4, five minutes, 1-1, shoot-out without extra time): `0x14048A580` goes through one team's penalty takers in their order and gives back the
+first who has 82 or more in ability 5, the best of them, or whose number is a star's. With every man of 711 marked `Star` PES asked for 71103 and took him; without the mark the match is the same up to
+frame 22,636, in the shoot-out, and another one from there. What the crowd does then was not listened to. Marcelo's turn: only read.
 
 Counted in sixteen whole matches of the computer against itself (ten minutes each): how often a card gave the answer where PES asks. PES may have answered the same without it, and
 an answer is not yet something one sees in play. In the first eight every man had sixteen cards and one of the seven with motions of their own; in the other eight every man had the

@@ -86,7 +86,7 @@ For Lurker and Storming Full Back we looked for one in more than ten matches eac
 Your EDIT save is not changed.
 
 The same list can also hold `Star`: the crowd greets that player as one of PES's stars. In PES this happens only before a
-penalty shoot-out. We have not seen it yet. A player's own goal celebration is chosen with `celebration` on the same line.
+penalty shoot-out, for the first taker who is a star or a very good finisher. A player's own goal celebration is chosen with `celebration` on the same line.
 
 ## For developers: how it works
 
