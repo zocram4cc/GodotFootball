@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 #include "os/program.hpp"
+#include "pes/saves/pes_system.hpp"
 #include "pes_dispatch.hpp"
 #include "pes_match_boot.hpp"
 #include "pes_match_process.hpp"
@@ -77,20 +78,6 @@ std::u16string Plain(std::u16string path) {
   return plain;
 }
 
-// PES 2021 keeps the user's saves in Documents\\KONAMI\\<this>\\<account>\\save.
-constexpr const char* kGame = "eFootball PES 2021 SEASON UPDATE";
-std::filesystem::path SavesFolder() {
-  if (const char* wished = std::getenv("PES_SAVES")) return wished;
-  std::filesystem::path newest;
-  std::filesystem::file_time_type when = std::filesystem::file_time_type::min();
-  std::error_code none;
-  for (const auto& account : std::filesystem::directory_iterator(os::Documents() / "KONAMI" / kGame, none)) {
-    const auto folder = account.path() / "save";
-    const auto written = std::filesystem::last_write_time(folder / "SYSTEM00000000", none);
-    if (!none && written > when) newest = folder, when = written;
-  }
-  return newest;
-}
 // Whatever PES calls the folder of its saves (the account's number is in the name), the first time it does: the user's files are in it.
 void MountSaves(const std::u16string& path) {
   static std::u16string mounted;
@@ -101,7 +88,7 @@ void MountSaves(const std::u16string& path) {
   mounted = path.substr(0, at + kSaves.size());
   for (size_t cut = 0; (cut = mounted.find(u'\\', cut + 1)) != mounted.npos;) g_entries[mounted.substr(0, cut)].folder = true;
   g_entries[mounted].folder = true;
-  const auto real = SavesFolder();
+  const auto real = pes::saves::PesSavesFolder(os::Documents());
   for (const char* name : {"EDIT00000000", "SYSTEM00000000"})
     if (std::filesystem::exists(real / name)) {
       g_entries[mounted + u'\\' + Plain(std::u16string(name, name + std::strlen(name)))].real = real / name;
