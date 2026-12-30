@@ -40,56 +40,60 @@ may be mixed, which tells the two apart.
 
 | function | section | named by | differs in | runs: start / match (first frame) | what it does | state |
 |---|---|---|---|---|---|---|
-| `0x14252E758` | .trace | none found | instructions | not measured yet | not read yet | open |
-| `0x143F0826D` | .impdata | none found | instructions | not measured yet | not read yet | open |
-| `0x143F230A0` | .impdata | none found | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x143F3D5F0` | .impdata | none found | constant from `0x14EC029BB` | not measured yet | not read yet | open |
-| `0x143F56560` | .impdata | none found | constant from `0x1442B6534` | not measured yet | not read yet | open |
-| `0x143FB5E20` | .impdata | none found | constant from `0x14EB21DFC` | not measured yet | not read yet | open |
-| `0x143FE1E94` | .impdata | address: `0x14415B290`, `0x15B00C820`, `0x15B099D90` +3 | instructions | not measured yet | not read yet | open |
-| `0x1440ECF40` | .impdata | address: `0x14420CBCB` | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1440F35F0` | .impdata | none found | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x144132308` | .impdata | none found | instructions | not measured yet | not read yet | open |
-| `0x1441350D2` | .impdata | none found | constant from `0x14406C150`, `0x15B6E4BC3` | not measured yet | not read yet | open |
-| `0x14415B6EE` | .impdata | address: `0x143F28320`, `0x1440C63B0`, `0x144614910` +12 | instructions | not measured yet | not read yet | open |
-| `0x14416D060` | .impdata | none found | constant from `0x1442B6534` | not measured yet | not read yet | open |
-| `0x14417D0C0` | .impdata | none found | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1442D8390` | .impdata | none found | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x14445F7EC` | .impdata | address: `0x1448FB5A0`, `0x1448FB609`, `0x1448FB623` +6 | instructions | not measured yet | not read yet | open |
-| `0x1444C7C10` | .impdata | none found | constant from `0x14EC029BB` | not measured yet | not read yet | open |
-| `0x144612E20` | .impdata | none found | constant from `0x15B5574C9` | not measured yet | not read yet | done: `pes_match` writes over its entry |
-| `0x144841ED0` | .impdata | none found | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1448FC840` | .impdata | none found | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1448FC8C7` | .impdata | address: `0x1448FC840`, `0x1448FC8F8`, `0x1448FC909` +7 | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1448FC8F8` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC909` +7 | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1448FC909` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1448FC90E` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1448FC930` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1448FC9C2` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1448FC9D7` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1448FCA2E` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1448FCA4D` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1448FCA73` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x144946050` | .impdata | none found | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x144946084` | .impdata | address: `0x144946050` | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x144946144` | .impdata | address: `0x144946050` | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x144946166` | .impdata | address: `0x144946050`, `0x144946144` | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x144946172` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x144946179` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +1 | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1449461A7` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +2 | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1449461AE` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +3 | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x1449461E1` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +4 | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x144A61270` | .impdata | none found | constant from `0x15B5574C9` | not measured yet | not read yet | open |
-| `0x144A994A0` | .impdata | none found | constant from `0x1442B6534` | not measured yet | not read yet | open |
-| `0x144AC9EF0` | .impdata | none found | constant from `0x1442B6534` | not measured yet | not read yet | open |
-| `0x144AED900` | .impdata | none found | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x14EA7B09D` | .impdata | address: `0x1448F2FE0`, `0x1448F302E`, `0x1448F3061` +3 | instructions | not measured yet | not read yet | open |
-| `0x15AB9A0F0` | .impdata | address: `0x15595BAF0` | instructions | not measured yet | not read yet | open |
-| `0x15AEAF114` | .impdata | address: `0x143F667C0`, `0x144903170`, `0x144903203` | instructions | not measured yet | not read yet | open |
-| `0x15B00C820` | .impdata | none found | constant from `0x1449BBCB0` | not measured yet | not read yet | open |
-| `0x15B123375` | .impdata | address: `0x144132308` | instructions | not measured yet | not read yet | open |
-| `0x15B17879C` | .impdata | address: `0x143F0826D` | instructions | not measured yet | not read yet | open |
-| `0x15B42757C` | .impdata | address: `0x143F24070`, `0x143F546F0`, `0x14402FDA0` +13 | instructions | not measured yet | not read yet | open |
+| `0x14252E758` | .trace | none found | instructions | start no / match no | not read yet | open |
+| `0x143F0826D` | .impdata | none found | instructions | start no / match ≥2 (first final frame 1235; 4 of 5 runs) | not read yet | open |
+| `0x143F230A0` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥1 (first final frame 30535; 3 of 5 runs) | not read yet | open |
+| `0x143F3D5F0` | .impdata | none found | constant from `0x14EC029BB` | start no / match no | not read yet | open |
+| `0x143F56560` | .impdata | none found | constant from `0x1442B6534` | start no / match ≥4 (first final frame 8843; 4 of 5 runs) | not read yet | open |
+| `0x143FB5E20` | .impdata | none found | constant from `0x14EB21DFC` | start no / match ≥2 (first final frame 34439; 4 of 5 runs) | not read yet | open |
+| `0x143FE1E94` | .impdata | address: `0x14415B290`, `0x15B00C820`, `0x15B099D90` +3 | instructions | start no / match no | not read yet | open |
+| `0x1440ECF40` | .impdata | address: `0x14420CBCB` | constant from `0x1449BBCB0` | start no / match ≥128 (first so2 frame 52744; 2 of 5 runs) | not read yet | open |
+| `0x1440F35F0` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥128 (first so2 frame 52744; 2 of 5 runs) | not read yet | open |
+| `0x144132308` | .impdata | none found | instructions | start no / match ≥2 (first final frame 767; 4 of 5 runs) | not read yet | open |
+| `0x1441350D2` | .impdata | none found | constant from `0x14406C150`, `0x15B6E4BC3` | start no / match ≥2 (first final frame 767; 4 of 5 runs) | not read yet | open |
+| `0x14415B6EE` | .impdata | address: `0x143F28320`, `0x1440C63B0`, `0x144614910` +12 | instructions | start no / match no | not read yet | open |
+| `0x14416D060` | .impdata | none found | constant from `0x1442B6534` | start no / match ≥4 (first final frame 6979; 4 of 5 runs) | not read yet | open |
+| `0x14417D0C0` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥2 (first final frame 1279; 4 of 5 runs) | not read yet | open |
+| `0x1442D8390` | .impdata | none found | constant from `0x1449BBCB0` | start ≥2 / match no | not read yet | open |
+| `0x14445F7EC` | .impdata | address: `0x1448FB5A0`, `0x1448FB609`, `0x1448FB623` +6 | instructions | start no / match no | not read yet | open |
+| `0x1444C7C10` | .impdata | none found | constant from `0x14EC029BB` | start ≥1 / match no | not read yet | open |
+| `0x144612E20` | .impdata | none found | constant from `0x15B5574C9` | start no / match no | not read yet | done: `pes_match` writes over its entry |
+| `0x144841ED0` | .impdata | none found | constant from `0x1449BBCB0` | start ≥1 / match no | not read yet | open |
+| `0x1448FC840` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥2 (first two frame 28268; 1 of 5 runs) | not read yet | open |
+| `0x1448FC8C7` | .impdata | address: `0x1448FC840`, `0x1448FC8F8`, `0x1448FC909` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x1448FC8F8` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC909` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x1448FC909` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x1448FC90E` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x1448FC930` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x1448FC9C2` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x1448FC9D7` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x1448FCA2E` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x1448FCA4D` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x1448FCA73` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x144946050` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥1 (first so1 frame 34121; 1 of 5 runs) | not read yet | open |
+| `0x144946084` | .impdata | address: `0x144946050` | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x144946144` | .impdata | address: `0x144946050` | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x144946166` | .impdata | address: `0x144946050`, `0x144946144` | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x144946172` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x144946179` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +1 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x1449461A7` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +2 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x1449461AE` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +3 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x1449461E1` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +4 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x144A61270` | .impdata | none found | constant from `0x15B5574C9` | start ≥2 / match no | not read yet | open |
+| `0x144A994A0` | .impdata | none found | constant from `0x1442B6534` | start ≥2 / match no | not read yet | open |
+| `0x144AC9EF0` | .impdata | none found | constant from `0x1442B6534` | start no / match no | not read yet | open |
+| `0x144AED900` | .impdata | none found | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x14EA7B09D` | .impdata | address: `0x1448F2FE0`, `0x1448F302E`, `0x1448F3061` +3 | instructions | start no / match no | not read yet | open |
+| `0x15AB9A0F0` | .impdata | address: `0x15595BAF0` | instructions | start no / match no | not read yet | open |
+| `0x15AEAF114` | .impdata | address: `0x143F667C0`, `0x144903170`, `0x144903203` | instructions | start no / match no | not read yet | open |
+| `0x15B00C820` | .impdata | none found | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
+| `0x15B123375` | .impdata | address: `0x144132308` | instructions | start no / match no | not read yet | open |
+| `0x15B17879C` | .impdata | address: `0x143F0826D` | instructions | start no / match no | not read yet | open |
+| `0x15B42757C` | .impdata | address: `0x143F24070`, `0x143F546F0`, `0x14402FDA0` +13 | instructions | start no / match no | not read yet | open |
+
+Run counts (C): each of these functions carried a counter in a library built from the picture; "≥n" is the last power of two reached. Runs: PES's own
+start, a 10-minute match, a cup final with goals, two drawn matches with and without a shoot-out, and two matches in one run. 17 of the 50 run: 12 in
+matches, 5 only in PES's start. Of another 183 functions that read a differing word of `.impdata`, 58 run.
 
 ## 4. What the match needs from each open function
 
@@ -109,8 +113,8 @@ Being measured again on the current branch (`origin/main` was merged in on 30-12
 | library from the exe plus only the 12 changed functions, or only the 38 constant readers, from the picture | still faults (C) | either group alone is enough |
 | an earlier trial: a whole match from the exe equal to the picture's | wrong reading: its start state held all of its own memory, so the exe's bytes were hardly used (C) | |
 
-A correction to the report of 29-12-26: "a match runs two of the 12" was measured with debugger breakpoints, which miss a function the compiler
-has put inside its caller. It is being measured again with a mark inside each function.
+Checked again (C): two of the 12 changed functions run, `0x143F0826D` (first in frame 1235, where the match with the exe's library faults) and
+`0x144132308` (first in frame 767, where the match with the exe's library and state faults).
 
 Findings that hold (C): the two builds translate 76,721 functions; 50 differ, 38 only in constants and 12 in instructions. `pes_match` writes over the
 entry of one of the 50 (`0x144612E20`) with its own code in both builds. 25 words of `.impdata` that differ are read at a fixed address, by 185
@@ -118,4 +122,4 @@ functions; some of these words may only be scratch space of the protection's cod
 
 ## 6. Next step
 
-Run PES's start and whole matches with a mark in each of those functions and count which run; then write our own C++ for the ones that do.
+Read the 17 that run and write our own C++ for them, starting with `0x144132308` and `0x143F0826D`; then the readers that run.
