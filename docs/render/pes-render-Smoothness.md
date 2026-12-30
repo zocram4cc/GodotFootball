@@ -117,8 +117,9 @@ its edge, made of one tile of 2,314 blades repeated every 0.5 m. PES draws every
 towards the edge of the patch ([pes-port-MatchGrass.md](../ports/pes-port-MatchGrass.md)). The install has no lighter tile for the distance.
 
 The slowest views of the grass were picked from two whole matches at stadium 29, by night and by day, logged picture by picture at
-1920x1080. In the first three views of the table below, the grass is 3.9 to 4.5 million triangles, drawn twice a picture (depth pre-pass and
-main pass; it casts no shadow). It cost 3.4 to 4.4 ms of the picture there:
+1920x1080 while the PC was busy with other work, so those logs only pick the views and the times below were taken afterwards. In the first
+three views of the table below, the grass is 3.9 to 4.5 million triangles, drawn twice a picture (depth pre-pass and main pass; it casts no
+shadow). It cost 3.4 to 4.4 ms of the picture there:
 
 - lighting its pixels took 1.4 to 1.6 ms;
 - working out the corners of the triangles (colour, mowing stripes, lamp light, paint) took 0.9 to 1.3 ms;
