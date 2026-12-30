@@ -107,13 +107,6 @@ bool PeImage::WriteAsInMemory(std::FILE* to) const {
 std::FILE* OpenInMemory(const std::string& path, std::string* error) {
   const auto pe = PeImage::Open(path, error);
   if (!pe) return nullptr;
-  std::FILE* const file = os::OpenFile(path, "rb");
-  if (!file) {
-    *error = "cannot open " + path;
-    return nullptr;
-  }
-  if (os::FileSize(file) >= pe->ImageBytes()) return file;
-  std::fclose(file);
   std::FILE* const laid = os::TempFile();
   if (laid && pe->WriteAsInMemory(laid)) return laid;
   if (laid) std::fclose(laid);

@@ -1,7 +1,7 @@
 // pes_match: PES's own match, run by the translated C++, one pes::MatchFrame per logic frame on the standard output.
 //
-//   pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--edit FOLDER]
-//   pes_match STATE_DIR IMAGE [PES_ROOT] --repeat MATCH_FILE [--check]
+//   pes_match STATE_DIR PES_EXE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--edit FOLDER]
+//   pes_match STATE_DIR PES_EXE [PES_ROOT] --repeat MATCH_FILE [--check]
 //
 // --home-file, --away-file: a team file whose squad, players and tactics stand in place of the install's team of its number (docs/edit.md).
 // --record FOLDER: every match the run plays is written into a file of its own there; the newest 20 stay (docs/match-file.md).
@@ -18,7 +18,7 @@
 //   post FRAME MESSAGE  a message PES's menus send into the match, sent in that frame
 //   call FIRST LAST FUNCTION RCX   a function of PES's called before each of these frames
 //   changes SIDE VALUE  the computer's changes of men on a side (order "auto changes"), as a saved state has it
-// IMAGE is PES2021.exe, or a dump of the running game (tools/pes21_import/dump_image.py).
+// PES_EXE is PES2021.exe.
 //
 // The memory sits at the addresses it had in the game, which only a process of its own can promise. No page of it is executable: every
 // instruction that runs is this program's. The pipe is the clock: a frame is computed as soon as there is room for it, so the match stays a
@@ -86,7 +86,7 @@ constexpr int kNoMatch = 3;  // what --teams and --menu exit with for such a sta
 constexpr int kRefused = 2;  // --repeat: this match file is not to be played here
 
 constexpr const char* kUsage =
-    "usage: pes_match STATE_DIR IMAGE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--one-match] [--edit FOLDER]\n"
+    "usage: pes_match STATE_DIR PES_EXE [PES_ROOT] [--teams | --menu | [--plan] --home TEAM --away TEAM] [--seed N] [--one-match] [--edit FOLDER]\n"
     "       [--home-file TEAM_FILE] [--away-file TEAM_FILE] [--system SYSTEM_CONF] [--record FOLDER] | --repeat MATCH_FILE [--check]\n"
     "       the next match's settings: [--minutes N] [--extra-time 0|1] [--shoot-out 0|1] [--stadium N] [--ball N] [--night 0|1] [--weather 0|1|2] [--season 0|1] [--grass 0|1|2] [--pitch 0|1|2]\n"
     "       [--level N] [--injuries 0|1] [--all-styles 0|1] [--substitutions N] [--extra-substitutions N] [--home-condition N] [--away-condition N] [--home-kit N] [--away-kit N]";
@@ -373,7 +373,7 @@ void TakeMatchFile(Options& options, Session& session) {
   session.repeated = pes::saves::ReadMatchFile(text, &error);
   if (!session.repeated) refuse(error);
   const pes::saves::MatchFile& match = *session.repeated;
-  if (const std::string why = pes::saves::MatchRefusal(match, pes::saves::ImageId(options.image), pes::saves::StateOf(options.state_dir)); !why.empty())
+  if (const std::string why = pes::saves::MatchRefusal(match, pes::saves::ExeId(options.image), pes::saves::StateOf(options.state_dir)); !why.empty())
     refuse(why);
   MatchSettings settings;
   for (const auto& [name, value] : match.settings)
@@ -494,7 +494,7 @@ int main(int argc, char** argv) {
   if (options.record_folder && !session.repeated) {
     pes::saves::MatchStart start = pes::saves::StateOf(options.state_dir);
     if (start.pes) start.frame = uint32_t(g_frame_number), start.clock = script.own_clock_ms;
-    session.recorder.emplace(options.record_folder, pes::saves::ImageId(options.image), start);
+    session.recorder.emplace(options.record_folder, pes::saves::ExeId(options.image), start);
   }
   std::fprintf(stderr, "pes_match: a match loaded in this run has the seed %llu\n", static_cast<unsigned long long>(g_seed));
 

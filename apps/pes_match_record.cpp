@@ -31,7 +31,7 @@ std::string RecordedIn() { return g_recorded_in; }
 MatchRecorder::MatchRecorder(std::filesystem::path folder, uint64_t image, const pes::saves::MatchStart& start) : folder_(std::move(folder)) {
   head_.program = ProgramName();
   head_.system = SystemName();
-  head_.image = image;
+  head_.exe = image;
   head_.start = start;
 }
 

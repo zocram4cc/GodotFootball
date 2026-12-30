@@ -54,7 +54,7 @@ struct MatchEnd {
 
 struct MatchFile {
   std::string program, system;  // the program's version; the system and its mathematics
-  uint64_t image = 0;           // ImageId
+  uint64_t exe = 0;             // ExeId
   MatchStart start;
   uint64_t seed = 0;
   std::array<uint32_t, 3> officials{};  // the referee and his assistants
@@ -76,8 +76,8 @@ std::string MatchFileLine(const MatchEnd& end);
 // line was cut off and is left out.
 std::optional<MatchFile> ReadMatchFile(std::string_view text, std::string* error);
 
-// Why `match` cannot be repeated with this image and state, in one line; "" when it can.
-std::string MatchRefusal(const MatchFile& match, uint64_t image, const MatchStart& state);
+// Why `match` cannot be repeated with this PES2021.exe and state, in one line; "" when it can.
+std::string MatchRefusal(const MatchFile& match, uint64_t exe, const MatchStart& state);
 // What differs and may change the match, a line each.
 std::vector<std::string> MatchNotes(const MatchFile& match, std::string_view program, std::string_view system);
 
@@ -97,8 +97,8 @@ class MatchComparison {
   bool told_ = false;
 };
 
-// The image by the sections that are the same in every dump of the game (tools/pes21_import/image_hashes.json); 0 when the file is no image.
-uint64_t ImageId(const std::filesystem::path& image);
+// PES2021.exe by its bytes; 0 when it cannot be read.
+uint64_t ExeId(const std::filesystem::path& exe);
 // A state directory: PES's own start's (tools/pes21_import/make_state.py writes imports.txt), else what its lists hold.
 MatchStart StateOf(const std::filesystem::path& state);
 // Where the ball and every man stand.

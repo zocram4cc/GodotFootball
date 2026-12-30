@@ -11,7 +11,6 @@
 #include <tuple>
 
 #include "os/file.hpp"
-#include "pes/exe.hpp"
 #include "pes/saves/format.hpp"
 
 namespace pes::saves {
@@ -94,7 +93,7 @@ bool TakeFact(std::string_view name, std::string_view value, MatchFile& m) {
   if (name == "program") m.program = value;
   else if (name == "system") m.system = value;
   else if (name == "note") m.note = value;
-  else if (name == "image") return Number(value, m.image, 16);
+  else if (name == "exe") return Number(value, m.exe, 16);
   else if (name == "seed") return Number(value, m.seed);
   else if (name == "officials") return std::all_of(m.officials.begin(), m.officials.end(), [&](uint32_t& id) { return Number(Word(value), id); });
   else if (name == "start") {
@@ -136,7 +135,7 @@ bool TakeFramed(std::string_view line, MatchFile& m) {
 std::string MatchFileHead(const MatchFile& m) {
   std::string out = FileHeader("match") +
                     "# A match played in GodotFootball. Start the game with --repeat and this file to watch it again (docs/match-file.md).\n\nmatch\n";
-  out += Line("program", m.program) + Line("system", m.system) + Line("image", Hex(m.image, 16));
+  out += Line("program", m.program) + Line("system", m.system) + Line("exe", Hex(m.exe, 16));
   out += Line("start", m.start.pes ? "pes " + std::to_string(m.start.frame) + " " + Hex(m.start.clock) : "saved " + Hex(m.start.state, 16));
   out += Line("seed", std::to_string(m.seed));
   out += Line("officials", std::to_string(m.officials[0]) + " " + std::to_string(m.officials[1]) + " " + std::to_string(m.officials[2]));
@@ -212,12 +211,12 @@ std::optional<MatchFile> ReadMatchFile(std::string_view text, std::string* error
   }
   number = 0;
   if (at != kOrders) return fail(header.Unfinished().empty() ? "the file ends before the match began" : header.Unfinished());
-  if (m.teams[0].text.empty() || m.teams[1].text.empty() || m.image == 0) return fail("the file lacks a team or the image");
+  if (m.teams[0].text.empty() || m.teams[1].text.empty() || m.exe == 0) return fail("the file lacks a team or the hash of PES2021.exe");
   return m;
 }
 
-std::string MatchRefusal(const MatchFile& match, uint64_t image, const MatchStart& state) {
-  if (image != match.image) return "it was played with another PES program image";
+std::string MatchRefusal(const MatchFile& match, uint64_t exe, const MatchStart& state) {
+  if (exe != match.exe) return "it was played with another PES2021.exe";
   if (match.start.pes && !state.pes) return "it was played from PES's own start, and this state is a saved one";
   if (!match.start.pes && (state.pes || state.state != match.start.state)) return "it was played from a saved state, and this is not that state";
   return "";
@@ -260,38 +259,12 @@ std::optional<std::string> MatchComparison::At(const MatchEnd& here) {
   return "the same match as recorded" + (end ? ", " + Told(here.score, here.shoot_out) : far);
 }
 
-uint64_t ImageId(const std::filesystem::path& image) {
-  // The sections that stay as they are while PES runs, and the few places it changes in them, zeroed
-  // (tools/pes21_import/image_hashes.json; .tls$ is such a place as a whole).
-  static constexpr std::string_view kStable[] = {".bss",  ".data1",  ".edata", ".idata", ".pdata", ".rdata", ".reloc", ".rsrc",
-                                                 ".sbss", ".sxdata", ".text1", ".tls",   ".trace", ".xcode", ".xtext", ".xtls"};
-  static constexpr std::pair<uint32_t, uint32_t> kChanged[] = {{0x252f000, 6240}, {0x2647c64, 8}, {0x447e79, 3}, {0x1b957010, 1}, {0x1b95f000, 1}};  // RVA, bytes
-  std::string error;
-  const std::unique_ptr<std::FILE, int (*)(std::FILE*)> file(OpenInMemory(os::Utf8Of(image), &error), std::fclose);
+uint64_t ExeId(const std::filesystem::path& exe) {
+  const std::unique_ptr<std::FILE, int (*)(std::FILE*)> file(os::OpenFile(os::Utf8Of(exe), "rb"), std::fclose);
   if (!file) return 0;
-  const auto read = [&](uint64_t at, void* to, size_t size) { return os::SeekFile(file.get(), at) && std::fread(to, 1, size, file.get()) == size; };
-  char magic[2];
-  uint32_t pe = 0;
-  uint16_t sections = 0, optional = 0;
-  if (!read(0, magic, 2) || std::memcmp(magic, "MZ", 2) || !read(0x3C, &pe, 4) || !read(pe + 6, &sections, 2) || !read(pe + 20, &optional, 2)) return 0;
   Hash hash;
-  std::vector<uint8_t> bytes;
-  for (uint16_t i = 0; i < sections; ++i) {
-    char name[8] = {};
-    uint32_t size = 0, va = 0;
-    const uint64_t header = uint64_t(pe) + 24 + optional + 40 * i;
-    if (!read(header, name, 8) || !read(header + 8, &size, 4) || !read(header + 12, &va, 4)) return 0;
-    const std::string_view named(name, strnlen(name, sizeof name));
-    if (std::find(std::begin(kStable), std::end(kStable), named) == std::end(kStable)) continue;
-    bytes.resize(size);
-    if (!read(va, bytes.data(), size)) return 0;
-    for (const auto& [from, length] : kChanged)
-      if (const uint64_t start = std::max(from, va), end = std::min<uint64_t>(from + length, uint64_t(va) + size); start < end)
-        std::memset(bytes.data() + (start - va), 0, end - start);
-    hash.Add(named);
-    hash.Add(&size, sizeof size);
-    hash.Add(bytes.data(), bytes.size());
-  }
+  std::vector<uint8_t> bytes(1 << 20);
+  for (size_t n; (n = std::fread(bytes.data(), 1, bytes.size(), file.get()));) hash.Add(bytes.data(), n);
   return hash.Value();
 }
 

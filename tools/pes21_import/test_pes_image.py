@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pes_image.Image: PES2021.exe as on disk reads as the program lies in memory, and a dump of the running game reads as it is.
+"""pes_image.Image: PES2021.exe as on disk reads as the program lies in memory.
 
 Usage: python3 tools/pes21_import/test_pes_image.py"""
 import os
@@ -49,11 +49,10 @@ class ImageTest(unittest.TestCase):
         self.addCleanup(image.close)
         return image
 
-    def test_exe_and_dump_read_alike(self):
-        for content in (exe(), in_memory()):
-            image = self.open(content)
-            self.assertEqual(image.size, IN_MEMORY)
-            self.assertEqual(image.read(), in_memory())
+    def test_the_whole_program(self):
+        image = self.open(exe())
+        self.assertEqual(image.size, IN_MEMORY)
+        self.assertEqual(image.read(), in_memory())
 
     def test_reads_across_sections_and_gaps(self):
         image, want = self.open(exe()), in_memory()

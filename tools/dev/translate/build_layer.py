@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""build_layer.py: libpestranslated.a, every function of layer_addresses.txt translated from the user's image and compiled.
+"""build_layer.py: libpestranslated.a, every function of layer_addresses.txt translated from the user's PES2021.exe and compiled.
 
 Usage: tools/build_pes_layer.sh --exe PES_EXE --out DIR [--jobs N] [--windows] [--by-lookup] [--cxxflags FLAGS]
 
@@ -325,9 +325,8 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False):
     unknown = replaced - set(addresses)
     if unknown:
         raise SystemExit("pes_match replaces functions that are not in the address list: %s" % " ".join(sorted(unknown)))
-    # The file's size tells PES2021.exe from a dump of the running game: their image ids are alike, some functions of theirs are not.
     patched = patched_functions(exe)
-    made_by = digest(image, str(os.path.getsize(exe)), *contents(sources + [os.path.join(HERE, "function_starts.txt")]), *(["locals"] if locals_form else []))
+    made_by = digest(image, *contents(sources + [os.path.join(HERE, "function_starts.txt")]), *(["locals"] if locals_form else []))
     key = digest(made_by, *addresses, *sorted(wrapped), " ".join(sorted(replaced)), " ".join(sorted(patched)))
     listing = os.path.join(out, "units.txt")
     if os.path.exists(listing):
@@ -376,7 +375,7 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--exe", required=True, help="your PES2021.exe, or a dump of the running game (tools/pes21_import/README.md)")
+    ap.add_argument("--exe", required=True, help="your PES2021.exe")
     ap.add_argument("--out", required=True, help="the directory of the library and everything it is made from")
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or os.cpu_count()))
     ap.add_argument("--windows", action="store_true", help="for a pes_match.exe, compiled here with MinGW-w64's headers")
@@ -387,7 +386,7 @@ def main():
     target_flags, archiver = (FOR_WINDOWS, "x86_64-w64-mingw32-ar") if args.windows else ([], "ar")
     more = (BY_LOOKUP_FLAGS if args.by_lookup else PLAIN_FLAGS) + args.cxxflags.split()
     made_for, addresses = layer_list.read()
-    layer_list.check_image(args.exe, made_for)
+    layer_list.check_exe(args.exe, made_for)
     if not shutil.which(COMPILE[0]):
         raise SystemExit("there is no %s in PATH: the layer is compiled with it" % COMPILE[0])
     exe, out = os.path.abspath(args.exe), os.path.abspath(args.out)

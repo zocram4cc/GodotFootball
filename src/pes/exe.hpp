@@ -37,9 +37,8 @@ class PeImage {
   uint64_t base_ = 0, image_bytes_ = 0, header_bytes_ = 0;
 };
 
-// The program as it lies in memory (file offset = address - 0x140000000), from PES2021.exe as it is on disk, or from a dump of the running game
-// (tools/pes21_import/dump_image.py), which is that already: it has the exe's headers and is SizeOfImage long, which the exe's file is not.
-// tools/pes21_import/pes_image.py reads both by the same rule. nullptr with `error`: it is neither.
+// PES2021.exe's program as it lies in memory (file offset = address - 0x140000000), in a file without a name.
+// tools/pes21_import/pes_image.py reads it by the same rule. nullptr with `error`: it is no program.
 std::FILE* OpenInMemory(const std::string& path, std::string* error);
 
 // The motion name table: entry motionNo names that body clip. Its length is the

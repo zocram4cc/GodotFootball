@@ -1,6 +1,5 @@
-"""PES 2021's program as it lies in memory (file offset = address - 0x140000000), read from PES2021.exe as it is on disk or from a dump of the
-running game (dump_image.py), which lies so already: it has the exe's headers and is SizeOfImage long, which the exe's file is not.
-src/pes/exe.hpp (OpenInMemory) reads both by the same rule. Only the file's headers and sections are read, as they are."""
+"""PES 2021's program as it lies in memory (file offset = address - 0x140000000), read from PES2021.exe as it is on disk: its headers and sections,
+as they are. src/pes/exe.hpp (OpenInMemory) reads it by the same rule."""
 import bisect
 import mmap
 import struct
@@ -31,7 +30,7 @@ class Image:
             room, start, raw_size, raw = struct.unpack_from("<4I", self._file, at + 8)
             self.sections.append((self._file[at:at + 8].rstrip(b"\0"), start, room))
             held.append((start, raw, min(room, raw_size)))
-        if self.size >= in_memory:
+        if self.size >= in_memory:  # the tests' small programs lie in their files as in memory
             return
         self.size = in_memory
         self._parts = [(0, 0, headers)] + sorted(held)

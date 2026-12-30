@@ -25,8 +25,8 @@ tools/godot.sh res://match/pes_match.tscn -- --pes21-root "/path/to/PES 2021" --
 The match runs by itself. What you press does not change it; skipping, too, happens where it happened the first time. After the match you go on as usual.
 Should it turn out not to be the same match, your buttons work again from then on, so that no break waits for ever.
 
-Without the game's window, the match program does the same: `pes_match STATE_FOLDER PES_IMAGE PES_FOLDER --repeat FILE`. `STATE_FOLDER` is
-`pes_start` in the game's user folder.
+Without the game's window, the match program does the same: `pes_match STATE_FOLDER PES_EXE PES_FOLDER --repeat FILE`. `PES_EXE` is
+your `PES2021.exe`, and `STATE_FOLDER` is `pes_start` in the game's user folder.
 
 At the end of the recorded match, one line in the terminal says whether it was the same one:
 
@@ -42,7 +42,6 @@ To tell, the game compares the score, and, about once a minute of play, where th
 That PC needs:
 
 - the same PES 2021, with the same mods and packs;
-- the program image (`pes_full.bin`) of that same PES;
 - GodotFootball, set up as in [install.md](install.md);
 - PES 2021 started there once, so that its settings are in `Documents/KONAMI`;
 - the match file.
@@ -56,7 +55,7 @@ The file holds or checks all of this:
 
 | | what | if the other PC differs |
 |---|---|---|
-| image | the PES program image | the game refuses |
+| exe | `PES2021.exe` | the game refuses |
 | start | PES's own start, or a saved state | the game refuses another kind of state, or another saved state |
 | teams | both teams in full: players, abilities, skills, tactics | the file's teams play |
 | settings | minutes, stadium, weather, level and the rest, as the match really used them | the file's are used |
@@ -80,7 +79,7 @@ kind     match
 match
   program               045d854
   system                linux glibc 2.44
-  image                 0e52bdf697b4e067
+  exe                   0e52bdf697b4e067
   start                 pes 647 968e1
   seed                  7
   officials             1 10 23

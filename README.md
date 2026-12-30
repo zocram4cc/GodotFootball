@@ -46,7 +46,7 @@ The programs to install and the details are in [the install guide](docs/install.
 
 [The install guide](docs/install.md) takes you from nothing to a running match on [Linux](docs/install.md#linux) or [Windows](docs/install.md#windows), even if
 you have never built a program: what to type, what you should see, and [what each error message means](docs/install.md#when-something-goes-wrong). In short, you
-get the source, take a picture of your running PES's memory once, build the match from it, and [start the game](docs/install.md#starting-a-match).
+get the source, build the match from your `PES2021.exe`, and [start the game](docs/install.md#starting-a-match).
 
 ## Your own teams and settings
 
@@ -83,7 +83,7 @@ To start a match without the menus, add `--home` and `--away` with PES's team nu
 
 ## Looking at players without a match
 
-This needs only the plain `cmake --build build` of [the install guide](docs/install.md#5-build), not the memory picture. `gamescope` draws the pictures without
+This needs only the plain `cmake --build build` of [the install guide](docs/install.md#4-build), not the long step of building the match. `gamescope` draws the pictures without
 opening a window.
 
 ```bash

@@ -146,7 +146,6 @@ constexpr SystemSetting kSettings[] = {
     Path("paths", "pes16", "pes16-root", {}),
     Path("paths", "pes15", "pes15-root", {}),
     Path("paths", "pes14", "pes14-root", {}),
-    Path("paths", "program image", "pes-image", "the program image (the install guide, step 3)"),
     Path("paths", "edit folder", "edit", "your EDIT folder, the one that holds teams/"),
 };
 

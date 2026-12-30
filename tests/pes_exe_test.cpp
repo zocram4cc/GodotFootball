@@ -60,8 +60,7 @@ TEST(PeImage, MapsVirtualAddressesThroughSections) {
   EXPECT_FALSE(pe->ReadU64(BASE + 0x5000));  // outside every section
 }
 
-// The exe's file and the program in memory: a dump of the running game is the latter, and must come through unchanged.
-TEST(PeImage, LaysTheExeOutAsInMemoryAndTakesADumpAsItIs) {
+TEST(PeImage, LaysTheExeOutAsInMemory) {
   auto exe = OneSectionPe(0x140000000);
   Put<uint32_t>(exe, 0x80 + 24 + 56, 0x2000);       // SizeOfImage
   Put<uint32_t>(exe, 0x80 + 24 + 60, 0x200);        // SizeOfHeaders
@@ -73,18 +72,16 @@ TEST(PeImage, LaysTheExeOutAsInMemoryAndTakesADumpAsItIs) {
 
   const auto folder = std::filesystem::temp_directory_path() / ("pes_exe_test_" + std::to_string(::testing::UnitTest::GetInstance()->random_seed()));
   std::filesystem::create_directories(folder);
-  for (const auto& content : {exe, in_memory}) {
-    const std::string path = os::Utf8Of(folder / "image");
-    std::ofstream(os::PathOf(path), std::ios::binary).write(reinterpret_cast<const char*>(content.data()), std::streamsize(content.size()));
-    std::string err;
-    std::FILE* const file = pes::OpenInMemory(path, &err);
-    ASSERT_TRUE(file) << err;
-    std::vector<uint8_t> got(size_t(os::FileSize(file)));
-    ASSERT_TRUE(os::SeekFile(file, 0));
-    EXPECT_EQ(std::fread(got.data(), 1, got.size(), file), got.size());
-    std::fclose(file);
-    EXPECT_EQ(got, in_memory);
-  }
+  const std::string path = os::Utf8Of(folder / "image");
+  std::ofstream(os::PathOf(path), std::ios::binary).write(reinterpret_cast<const char*>(exe.data()), std::streamsize(exe.size()));
+  std::string err;
+  std::FILE* const file = pes::OpenInMemory(path, &err);
+  ASSERT_TRUE(file) << err;
+  std::vector<uint8_t> got(size_t(os::FileSize(file)));
+  ASSERT_TRUE(os::SeekFile(file, 0));
+  EXPECT_EQ(std::fread(got.data(), 1, got.size(), file), got.size());
+  std::fclose(file);
+  EXPECT_EQ(got, in_memory);
   std::filesystem::remove_all(folder);
 }
 

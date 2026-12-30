@@ -93,12 +93,12 @@ set_target_properties(godotfootball PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/godot/bin)  # where Windows' .dll counts
 
 # PES's own match in a process of its own (src/gdext/pes_match.hpp reads it). It needs the translated layer of the whole frame, which is made
-# from the user's own image (PES_EXE) by tools/build_pes_layer.sh: `cmake --build build --target pes_match` runs that first (the first time
+# from the user's own PES2021.exe (PES_EXE) by tools/build_pes_layer.sh: `cmake --build build --target pes_match` runs that first (the first time
 # takes long, so neither is part of a plain build). GF_PES_FRAME_LAYER names a library that is already made instead.
 # Static and position-independent: its addresses must stay clear of the match's.
 # A library made for another layout of PesState ends the link at "pes_layer_layout_N": build the library again (pes_state.hpp).
 set(GF_PES_FRAME_LAYER "" CACHE FILEPATH "libpestranslated.a holding every function of a PES frame (empty: pes_layer builds it from PES_EXE)")
-set(PES_EXE "$ENV{PES_EXE}" CACHE FILEPATH "your PES2021.exe (a dump of the running game, tools/pes21_import/dump_image.py, does too)")
+set(PES_EXE "$ENV{PES_EXE}" CACHE FILEPATH "your PES2021.exe")
 set(_pes_frame_layer "${GF_PES_FRAME_LAYER}")
 if(NOT _pes_frame_layer AND PES_EXE)
   set(_pes_frame_layer ${CMAKE_BINARY_DIR}/pes_layer/libpestranslated.a)

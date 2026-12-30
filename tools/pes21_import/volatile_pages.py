@@ -6,7 +6,7 @@ a live process except for a few state words and self-patched bytes, which sit on
 `.impdata` pages; tools/dev/translate/full_snapshot.py serves them from the image except these pages
 (IMPDATA_VOLATILE_RVA). Regenerate that constant after a new image dump or a new game build:
 
-    python3 volatile_pages.py --image pes_full.bin CAPTURE_DIR [CAPTURE_DIR ...]
+    python3 volatile_pages.py --image PES2021.exe CAPTURE_DIR [CAPTURE_DIR ...]
 
 CAPTURE_DIR is a full capture (index.json + mem.bin with the `.impdata` mapping present, not deferred). Prints the
 union of differing pages as sorted image RVAs (VA - 0x140000000), plus how many pages each capture differed in. Read-only.
@@ -16,6 +16,8 @@ import json
 import os
 import struct
 import sys
+
+from pes_image import Image
 
 PAGE = 0x1000
 IMAGE_BASE = 0x140000000
@@ -50,10 +52,10 @@ def differing_pages(img, rva, size, cap_dir):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
-    ap.add_argument("--image", required=True, help="pes_full.bin")
+    ap.add_argument("--image", required=True, help="PES2021.exe")
     ap.add_argument("captures", nargs="+")
     args = ap.parse_args(argv)
-    with open(args.image, "rb") as img:
+    with Image(args.image) as img:
         rva, size = impdata_extent(img)
         union = set()
         for d in args.captures:

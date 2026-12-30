@@ -67,7 +67,7 @@ void Map(const std::string& dir, const char* image) {
   std::string error;
   std::FILE* const exe = pes::OpenInMemory(image, &error);
   if (!exe) Die(error.c_str());
-  if (!IsImage(exe)) Die("the image is neither PES2021.exe nor a dump of it, of the PES 2021 this was translated from");
+  if (!IsImage(exe)) Die("this is not the PES2021.exe the match was built from");
   MapRanges(dir, mem, exe);
   std::fclose(exe);  // what is mapped of it stays
   g_mem = mem;

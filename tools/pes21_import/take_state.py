@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The start state of a match program: the memory of your own running PES 2021, taken as it begins a frame.
 
-Usage: sudo python3 take_state.py STATE_DIR IMAGE.bin [--pid PID]        IMAGE.bin: dump_image.py's, of the same PES
+Usage: sudo python3 take_state.py STATE_DIR PES2021.exe [--pid PID]        PES2021.exe: the running game's
 
 PES must be up, past its title screen. Every thread gets a hardware breakpoint on the frame function; the thread that reaches it is the
 game's own, and all stand still while the memory is read (some seconds). Then PES goes on as if nothing had been. Nothing of PES is
@@ -10,14 +10,14 @@ written, neither its memory nor a file. STATE_DIR gets mem.bin (sparse), native_
 """
 import argparse
 import ctypes
-import mmap
 import os
 import signal
 import struct
+import subprocess
 import sys
 import time
 
-from dump_image import find_pid
+from pes_image import Image
 
 IMAGE_BASE = 0x140000000
 FRAME = 0x141B4F730  # PES's whole frame, called once a frame by its logic thread; rcx is the job graph
@@ -155,11 +155,17 @@ def ranges(pid):
                 yield begin, end
 
 
+def find_pid():
+    found = subprocess.run(["pgrep", "-x", "PES2021.exe"], capture_output=True, text=True).stdout.split()
+    if not found:
+        raise SystemExit("take_state: PES2021.exe does not run")
+    return int(found[0])
+
+
 def write_memory(pid, image_path, out):
     """mem.bin and native_maps.txt: runs of (va, size, offset, source), source 1 for pages that are the image file's."""
     zero, runs, at = bytes(PAGE), [], 0
-    with open("/proc/%d/mem" % pid, "rb", 0) as mem, open(image_path, "rb") as f, open(os.path.join(out, "mem.bin"), "wb") as to:
-        image = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+    with open("/proc/%d/mem" % pid, "rb", 0) as mem, Image(image_path) as image, open(os.path.join(out, "mem.bin"), "wb") as to:
         for begin, end in ranges(pid):
             for start in range(begin, end, CHUNK):
                 size = min(CHUNK, end - start)
@@ -170,7 +176,7 @@ def write_memory(pid, image_path, out):
                     continue
                 for i in range(0, len(block), PAGE):
                     va, page, rva = start + i, block[i:i + PAGE], start + i - IMAGE_BASE
-                    if 0 <= rva < len(image) and page == image[rva:rva + PAGE]:
+                    if 0 <= rva < image.size and page == image.pread(PAGE, rva):
                         source, offset = 1, rva
                     else:
                         source, offset = 0, at

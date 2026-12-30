@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """The start state of the match program, made by PES's own start: no running PES is needed.
 
-Usage: make_state.py PES_ROOT IMAGE STATE_DIR [--program build/apps/pes_match_emulate]
+Usage: make_state.py PES_ROOT STATE_DIR [--program build/apps/pes_match_emulate]
 
-PES_ROOT: your PES 2021 folder. IMAGE: its PES2021.exe, or a dump of the running game (dump_image.py). STATE_DIR gets PES waiting in its menu before
+PES_ROOT: your PES 2021 folder, the one with PES2021.exe. STATE_DIR gets PES waiting in its menu before
 a match, with your own teams from Documents/KONAMI (only read). A state that is newer than your saves and the program stays as it is. Takes about a
 minute and 4 GB.
 
-First a blank state is laid down: the image gives everything but the program's variables; those come from PES2021.exe, as Windows lays them down
-(.data, its tail zero). The slots of the program's imports get an address a function, where the image holds none. Beside them stand one thread's
+First a blank state is laid down: PES2021.exe as Windows lays it down in memory, with an address of ours for each
+Windows function in the slots of its imports. Beside them stand one thread's
 block, its thread-local variables and an empty stack. The program then runs PES's start on it.
 """
 import argparse
@@ -24,10 +24,10 @@ from pes_image import IMAGE_BASE, Image  # noqa: E402
 PAGE = 0x1000
 DATA = b".data"
 IMPORT_DIRECTORY, TLS_DIRECTORY = 1, 9  # their numbers among the data directories of the file's header
-# PES's own import table, in .rdata, with its slots at 0x14252F000. The header names another, whose slots are in .tls$. In the running game both
-# hold the same addresses; in PES2021.exe each slot holds its own function's name.
+# PES's own import table, in .rdata, with its slots at 0x14252F000. The header names another, whose slots are in .tls$. Each slot
+# holds its function's name.
 OWN_IMPORTS = 0x143394CD8
-# Where the addresses begin of the functions no Windows has given one: no code lies there, and the match program's own such addresses are elsewhere.
+# Where our addresses of Windows' functions begin: no code lies there, and the match program's own such addresses are elsewhere.
 STAND_INS = 0x6FFD00000000
 # Windows holds each of these as one function, and the match program knows it under the second name.
 SAME_FUNCTION = {
@@ -97,22 +97,18 @@ class File(Image):
         return self.at(begin, end - begin) + bytes(zeros), index
 
 
-def bind(exe, held):
-    """(slot, address, name) of every slot the program takes a Windows function through. A dump of the running game holds Windows' addresses; in
-    PES2021.exe a slot holds its function's name or number, and gets an address of ours, one for each function."""
+def bind(exe):
+    """(slot, address, name) of every slot the program takes a Windows function through, with an address of ours for each function."""
     addresses, slots = {}, []
     for table in (OWN_IMPORTS, exe.directory(IMPORT_DIRECTORY)):  # of two names for one address, the program takes the later: the header's table
         for slot, name in exe.imports(table):
-            value = struct.unpack("<Q", held.pread(8, slot - IMAGE_BASE))[0]
-            function = SAME_FUNCTION.get(name, name)
-            if not 1 << 32 <= value < 1 << 63:  # an address in memory is above the 4 GB a name's place lies in, and under an ordinal's mark
-                value = addresses.setdefault(function, STAND_INS + 16 * len(addresses))
+            value = addresses.setdefault(SAME_FUNCTION.get(name, name), STAND_INS + 16 * len(addresses))
             slots.append((slot, value, name))
     return slots
 
 
-def lay_down_blank(exe_file, image, to):
-    exe, held = File(exe_file), Image(image)
+def lay_down_blank(exe_file, to):
+    exe = File(exe_file)
     os.makedirs(to)
     _, va, size = next(s for s in exe.sections if s[0] == DATA)
     data = bytearray(exe.at(IMAGE_BASE + va, up(size)))
@@ -129,14 +125,14 @@ def lay_down_blank(exe_file, image, to):
     struct.pack_into("<Q", thread, pointers - THREAD, block)
     thread[block - THREAD:block - THREAD + len(variables)] = variables
 
-    slots = bind(exe, held)
+    slots = bind(exe)
     ours = {data_at: data}  # the image's pages the state holds itself, by their addresses
     for page in sorted({slot // PAGE * PAGE for slot, _, _ in slots}):
-        ours[page] = bytearray(held.pread(PAGE, page - IMAGE_BASE))
+        ours[page] = bytearray(exe.pread(PAGE, page - IMAGE_BASE))
     for slot, value, _ in slots:
         struct.pack_into("<Q", ours[slot // PAGE * PAGE], slot % PAGE, value)
 
-    end = IMAGE_BASE + held.size // PAGE * PAGE
+    end = IMAGE_BASE + exe.size // PAGE * PAGE
     with open(to + "/mem.bin", "wb") as mem, open(to + "/native_maps.txt", "w") as maps:
         at = IMAGE_BASE
         for start, pages in sorted(ours.items()) + [(end, b"")]:
@@ -178,12 +174,12 @@ def saves_folder():
 
 def main():
     parser = argparse.ArgumentParser(usage=__doc__)
-    parser.add_argument("root"), parser.add_argument("image"), parser.add_argument("state")
+    parser.add_argument("root"), parser.add_argument("state")
     parser.add_argument("--program", default=PROGRAM)
     a = parser.parse_args()
     exe, saves, state = os.path.join(a.root, EXE), saves_folder(), a.state.rstrip("/")
     made = os.path.join(state, "start.txt")
-    sources = [exe, a.image, a.program] + [os.path.join(saves, f) for f in SAVE_FILES if saves]
+    sources = [exe, a.program] + [os.path.join(saves, f) for f in SAVE_FILES if saves]
     if os.path.exists(made) and os.path.getmtime(made) > max(os.path.getmtime(f) for f in sources if os.path.exists(f)):
         return
     if os.path.exists(state) and not os.path.exists(os.path.join(state, IMPORTS)):
@@ -197,10 +193,10 @@ def main():
     blank, new = state + ".blank", state + ".new"
     for left in (blank, new):
         shutil.rmtree(left, ignore_errors=True)
-    lay_down_blank(exe, a.image, blank)
+    lay_down_blank(exe, blank)
     ways = dict(os.environ, PES_BOOT="1", PES_BOOT_SAVE=new, PES_BOOT_FRAMES=str(FRAMES_MOST), PES_PLAIN=PLAIN_PLACES, PES_FOUND=os.devnull)
     with open(state + ".log", "w") as log:
-        subprocess.run([a.program, blank, a.image, a.root], env=ways, stdout=subprocess.DEVNULL, stderr=log, timeout=SECONDS_MOST)
+        subprocess.run([a.program, blank, exe, a.root], env=ways, stdout=subprocess.DEVNULL, stderr=log, timeout=SECONDS_MOST)
     if not os.path.exists(os.path.join(new, "start.txt")):
         raise SystemExit("PES's start did not reach its menu before a match: %s.log says how far it came" % state)
     shutil.move(os.path.join(blank, IMPORTS), new)

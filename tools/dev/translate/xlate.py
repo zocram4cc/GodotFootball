@@ -19,7 +19,6 @@ Usage: translate.py --image IMG --asm FILE --va 0xVA --out OUT.cpp
 """
 import json
 import argparse
-import functools
 import os
 import re
 import struct
@@ -140,11 +139,9 @@ def is_imm(s):
     except (ValueError, AttributeError):
         return False
 
-@functools.lru_cache(None)
-def written_at_run_time():
-    """(address, bytes) of image_hashes.json's masks."""
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../pes21_import/image_hashes.json")) as f:
-        return [(int(va, 16), size) for section in json.load(f)["sections"].values() for va, size in section.get("mask", ())]
+# (address, bytes) of what the running program writes into its read-only sections: the two tables of Windows' functions, a word, a site it
+# patches in itself and two flags.
+WRITTEN_AT_RUN_TIME = ((0x14252F000, 6240), (0x15B960000, 7024), (0x142647C64, 8), (0x140447E79, 3), (0x15B957010, 1), (0x15B95F000, 1))
 
 
 class Image:
@@ -166,9 +163,8 @@ class Image:
         return blob
 
     def writable(self, va):
-        """True if the VA lives in a writable image section (.data etc), or is one of the places image_hashes.json masks: there the
-        running program writes into a read-only section (the addresses of Windows' functions, above all), so PES2021.exe and a dump of the
-        running game hold different words, and neither's is the one the program reads later.
+        """True if the VA lives in a writable image section (.data etc), or is one of WRITTEN_AT_RUN_TIME: the word in
+        PES2021.exe is then not the one the program reads.
 
         Reads the section table from the image itself (no bridge). The
         unpacked dump keeps the packed layout's section table, so VAs
@@ -204,7 +200,7 @@ class Image:
             except OSError:
                 pass
         from full_snapshot import IMPDATA_VOLATILE_RVA
-        if any(at <= va < at + size for at, size in written_at_run_time()):
+        if any(at <= va < at + size for at, size in WRITTEN_AT_RUN_TIME):
             return True
         for sva, ssize, wr, imp in self._secs:
             if sva <= va < sva + ssize:

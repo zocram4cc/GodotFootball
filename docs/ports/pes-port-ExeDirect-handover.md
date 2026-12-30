@@ -11,7 +11,7 @@ No memory picture (`dump_image.py`). (C) marks what was measured, (INF) what is 
   repository, and nothing unpacks or runs the protection.
 - It no longer stops anywhere we have tried.
 - Functions the exe does not hold and no match has reached end the match with a message (`src/pes/packed_makers/not_in_the_exe.cpp`). Section 3a.
-- Still there: `dump_image.py`, its messages and the install steps for the picture.
+- The picture is gone from the build, the start state, the match, the game, the tests and the install guide. `PES2021.exe` is known by its hash.
 
 ## 2. How to reproduce
 
@@ -24,7 +24,7 @@ export PES_EXE="$PES_ROOT/PES2021.exe" GF_DIFF_PYTHON="$PYENV/bin/python"
 cmake -S . -B build -G Ninja -DPES_EXE="$PES_EXE"
 cmake --build build
 cmake --build build --target pes_match pes_match_emulate
-python3 tools/pes21_import/make_state.py "$PES_ROOT" "$PES_EXE" "$WORK/state" --program "$REPO/build/apps/pes_match_emulate"
+python3 tools/pes21_import/make_state.py "$PES_ROOT" "$WORK/state" --program "$REPO/build/apps/pes_match_emulate"
 ./build/apps/pes_match_emulate "$WORK/state" "$PES_EXE" "$PES_ROOT" --home 701 --away 702 --seed 3 --level 5 --minutes 10 --night 1 \
   --season 0 --weather 0 --injuries 1 --substitutions 3 --stadium 29 --one-match > "$WORK/frames.bin"
 ```
@@ -32,8 +32,7 @@ python3 tools/pes21_import/make_state.py "$PES_ROOT" "$PES_EXE" "$WORK/state" --
 Expected: `make_state.py` ends without output and leaves `$WORK/state`; the match ends 0:1 after 65,546 frames with
 `pes_match: frame 66880: the match is taken down`. Teams 701 and 702 are the 4chan Cup's; with others the match is another.
 
-To compare with the picture (a test reference only): build with `PES_EXE` set to the picture and make a second state from it. Library and state
-may be mixed, which tells the two apart.
+To compare with the picture again, take the commit `c7ab93f31`: the last that reads both.
 
 ## 3. The functions that differ
 
@@ -165,6 +164,10 @@ Findings that hold (C): the two builds translate 76,721 functions; 50 differ, 38
 entry of one of the 50 (`0x144612E20`) with its own code in both builds. 25 words of `.impdata` that differ are read at a fixed address, by 185
 functions; some of these words may only be scratch space of the protection's code (INF).
 
-## 6. Next step
+## 6. More checks, and what is open
 
-The test suite and a match through the game itself, both from the exe alone; then `dump_image.py`, its messages and the install steps go.
+- A match recorded with the replay of the pause and a change of men, then repeated from its file: "the same match as recorded, 2-1" (C).
+- A match through the game itself (Godot, without a window): the game made its start state from the exe, played to 2-0, and the match repeated from its
+  file was the same (C).
+- Open: no match has reached the 20 functions that stop with a message. If one does, the message names it.
+- Match files written before this change name the program by another number and are refused.
