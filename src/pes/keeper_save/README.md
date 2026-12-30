@@ -48,5 +48,7 @@ A whole match, 39,270 frames, is the same with PES's functions and with ours (de
 byte by byte.
 
 In a whole match the first call differs in twelve bytes of `0x1436F3314` and `0x14350B358`: PES builds a table there on its first use, which whoever reads it next does as well.
+A call in which the goalkeeper may pick the ball up differs too: PES's function `1406B4580` takes a lock and fills a work buffer, neither of them the
+keeper's own. Ours calls the same function and left the same bytes in all 100 places (five calls, 30-12-26).
 
 Evidence: [pes-re-goalkeeper](../../../docs/re/pes-re-goalkeeper.md), sections 11 and 12.

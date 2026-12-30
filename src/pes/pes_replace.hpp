@@ -57,3 +57,6 @@ inline void HeapGivenBack(uint64_t) {}
 #define PES_REPLACE_ORDERS(va, ours, ...) PES_REPLACE(va, ours)
 #define PES_REPLACE_ANSWERS_A_FLOAT(va, ours, ...) PES_REPLACE(va, ours)
 #endif
+// For a function PES2021.exe does not hold as it runs: there is no PES's to compare with, so ours alone runs in the check build too.
+#define PES_REPLACE_MISSING(va, ours) \
+  void pes_fn_##va(PesState& s) { ours(s); }

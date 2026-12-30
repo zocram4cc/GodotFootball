@@ -25,7 +25,7 @@ struct Ball {
   float reference_x, reference_z;  // the same as the lines have it: at a dead ball the place the team lines up by
 };
 
-// The men of a line where they are, along the pitch in the team's frame: on average, none farther than some metres from `line` counting.
+// The men of a line where they are, along the pitch: on average, none farther than some metres from `line` counting.
 float WhereTheMenAre(std::span<const float> men, float line);
 // The lines never ask the back line to drop faster than its men do: all three move up with them.
 void StayWithTheMen(Lines& lines, float defenders_are, float ball_goes_to, bool by_hand);

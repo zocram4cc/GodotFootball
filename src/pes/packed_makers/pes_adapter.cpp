@@ -7,7 +7,6 @@
 namespace {
 
 enum { RAX = 0, RCX = 1 };
-constexpr uint64_t kObjectBytes = 0x28;
 
 // 0x143EFF170, called through 0x140456070 by 0x1404248F0 for a block of 0x28 bytes it has just taken: everything empty. The bytes between
 // the fields are left as they were.
@@ -46,5 +45,5 @@ void MakeSeven(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(143EFF170, MakeHeld, 8, {s.gpr[RCX], kObjectBytes})
-PES_REPLACE_ANSWERS(14412DD20, MakeSeven, 8, {s.gpr[RCX], kObjectBytes})
+PES_REPLACE_MISSING(143EFF170, MakeHeld)
+PES_REPLACE_MISSING(14412DD20, MakeSeven)

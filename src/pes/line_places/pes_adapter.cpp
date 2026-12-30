@@ -116,9 +116,9 @@ class Placing {
   // Along the pitch, not in the team's frame. PES notes it, and the same for the midfielders.
   float DefendersAre() {
     const float back_line = bands_.line[kDefenders].rear;
-    const float defenders = MenAre(kDefenders, direction_ * At<float>(shape_.analysis + kOffsideLines + kLinesBytes * shape_.side));
+    const float defenders = MenAre(kDefenders, At<float>(shape_.analysis + kOffsideLines + kLinesBytes * shape_.side));
     At<float>(copy_ + kDefendersAre) = defenders;
-    At<float>(copy_ + kMidfieldersAre) = MenAre(kMidfielders, std::abs(bands_.line[kMidfielders].front - back_line) + direction_ * defenders);
+    At<float>(copy_ + kMidfieldersAre) = MenAre(kMidfielders, direction_ * std::abs(bands_.line[kMidfielders].front - back_line) + defenders);
     return defenders;
   }
 
@@ -127,9 +127,9 @@ class Placing {
     int n = 0;
     for (int i = 0; i < kTeamSize; ++i)
       if (At<int32_t>(copy_ + kKindsNow + 4 * i) != 0 && At<LineAndIndex>(copy_ + kLineAndIndex + sizeof(LineAndIndex) * i).line == line)
-        men[n++] = direction_ * At<float>(shape_.men[shape_.Player(i)] + kManPosition);
+        men[n++] = At<float>(shape_.men[shape_.Player(i)] + kManPosition);
     if (n == 0) return bands_.line[line].rear;  // PES forgets to turn it to the pitch
-    return direction_ * places::WhereTheMenAre({men.data(), size_t(n)}, where);
+    return places::WhereTheMenAre({men.data(), size_t(n)}, where);
   }
 
   uint64_t Opponents() { return Call<uint64_t>(s_, pes_fn_140A48A30, Main(), Other(shape_.side)); }
