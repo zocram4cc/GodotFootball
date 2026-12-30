@@ -18,7 +18,8 @@ them their tactics.
   downloaded for you on Linux), and the source.
 - A network connection while you install.
 - On Linux, your password for `sudo` (running one command as administrator).
-- Time: the long step of the build took 19 minutes on a Ryzen 7 5800X3D with four jobs, with at most 2.5 GB of memory in use.
+- Time: the long step of the build took 19 minutes on a Ryzen 7 5800X3D with four jobs, and 8 minutes with twelve. Its last part needs up to 3.5 GB of free
+  memory for a few minutes.
 
 This is a developer build. It has been tried on one PC and with one copy of PES, with GCC 16, clang 23 and Python 3.14.
 
@@ -47,14 +48,14 @@ For Windows, go to [Windows](#windows).
 On Arch, Garuda, EndeavourOS, Manjaro and CachyOS:
 
 ```bash
-sudo pacman -S --needed base-devel cmake ninja clang zlib python git curl unzip
+sudo pacman -S --needed base-devel cmake ninja clang lld zlib python git curl unzip
 ```
 
 On Ubuntu, Debian and Mint (the names exist in Ubuntu 24.04; the build itself has **not been tried** there):
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake ninja-build clang zlib1g-dev python3 python3-venv git curl unzip
+sudo apt install build-essential cmake ninja-build clang lld zlib1g-dev python3 python3-venv git curl unzip
 ```
 
 You type your password (nothing shows while you type) and answer `Y` if asked. It ends without a line that starts with `error` or `E:`. Then:

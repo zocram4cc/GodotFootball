@@ -102,7 +102,21 @@ set(PES_EXE "$ENV{PES_EXE}" CACHE FILEPATH "the dump of the running game (tools/
 set(_pes_frame_layer "${GF_PES_FRAME_LAYER}")
 if(NOT _pes_frame_layer AND PES_EXE)
   set(_pes_frame_layer ${CMAKE_BINARY_DIR}/pes_layer/libpestranslated.a)
-  add_custom_target(pes_layer COMMAND ${CMAKE_SOURCE_DIR}/tools/build_pes_layer.sh --exe ${PES_EXE} --out ${CMAKE_BINARY_DIR}/pes_layer $<$<BOOL:${WIN32}>:--windows>
+  # The layer players get is the fast one (docs/ports/pes-port-SimSpeed.md): trained by a counted match and, where lld is there to link it, with ThinLTO. That
+  # link takes some two minutes and 2.4 GB of memory the first time, seconds with its cache. Not tried for Windows, which keeps the plain layer.
+  if(WIN32)
+    set(_pes_layer_form --windows)
+  else()
+    set(_pes_layer_form --profile ${CMAKE_SOURCE_DIR}/tools/dev/translate/layer_profile.txt.xz)
+    find_program(PES_LLD ld.lld)
+    if(PES_LLD)
+      list(APPEND _pes_layer_form --cxxflags=-flto=thin)
+      set(_pes_layer_link -fuse-ld=lld LINKER:--thinlto-cache-dir=${CMAKE_BINARY_DIR}/pes_layer/thinlto)
+    else()
+      message(STATUS "lld is not installed: PES's match is built without link-time optimisation and runs somewhat slower")
+    endif()
+  endif()
+  add_custom_target(pes_layer COMMAND ${CMAKE_SOURCE_DIR}/tools/build_pes_layer.sh --exe ${PES_EXE} --out ${CMAKE_BINARY_DIR}/pes_layer ${_pes_layer_form}
                     BYPRODUCTS ${_pes_frame_layer} USES_TERMINAL VERBATIM COMMAND_EXPAND_LISTS)
 endif()
 # The check builds compare what is read and written, which only the slower form of the layer records (build_layer.py --by-lookup).
@@ -247,7 +261,7 @@ if(_pes_frame_layer)
     set(_address m)
     set(_place -static-pie)
   endif()
-  target_link_options(pes_match PRIVATE ${_place} LINKER:--wrap=_Z19pes_dispatch_lookup${_address} LINKER:--wrap=_Z20pes_dispatch_missing${_address} LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
+  target_link_options(pes_match PRIVATE ${_place} ${_pes_layer_link} LINKER:--wrap=_Z19pes_dispatch_lookup${_address} LINKER:--wrap=_Z20pes_dispatch_missing${_address} LINKER:--wrap=_Z21pes_native_heap_allocR8PesState
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState LINKER:--wrap=_Z16pes_fn_14167E480R8PesState LINKER:--wrap=_Z16pes_fn_14167E6B0R8PesState
                       LINKER:--wrap=_Z16pes_fn_141EAE180R8PesState LINKER:--wrap=_Z16pes_fn_141EAE080R8PesState LINKER:--wrap=_Z16pes_fn_14195D080R8PesState LINKER:--wrap=_Z16pes_fn_141E9D2F0R8PesState LINKER:--wrap=_Z16pes_fn_1419C9320R8PesState
                       LINKER:--wrap=_Z16pes_fn_141EAD690R8PesState LINKER:--wrap=_Z16pes_fn_141EAD610R8PesState
