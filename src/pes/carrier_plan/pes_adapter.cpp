@@ -30,19 +30,6 @@ constexpr uint64_t kTeamAttackRuns = 0xB6E0, kTeamFlag = 0xB8A2;
 constexpr uint64_t kInfoGifts = 0x70, kManListedGifts = 0x30 + 0x08;  // the same block twice: abilities a byte each, then what he has
 constexpr uint64_t kGiftSkills = 0x40, kGiftStyles = 0x48, kGiftComStyles = 0x4C;
 
-struct TeamPlan {  // INF
-  int32_t unknown_00, mode, unknown_08[2], crosser, unknown_14, long_passer, unknown_1C[4];
-  uint32_t clock_a, clock_b;
-};
-static_assert(offsetof(TeamPlan, clock_a) == 0x2C);
-struct PlanThought {
-  uint64_t teams;
-  const Himself* he;
-  const Senses* senses;
-  uint64_t view, attack;
-  const TeamPlan* team;
-};
-
 struct Zone {  // where something may happen: a box on the pitch if its shape is 0
   int32_t shape;
   float x, z, length, width;
