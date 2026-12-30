@@ -5,14 +5,13 @@ No memory picture (`dump_image.py`). (C) marks what was measured, (INF) what is 
 
 ## 1. Where it stands
 
-- Works from the exe alone (C): laying the program out in memory, translating all listed functions, linking `pes_match`, PES's own start up to its menu.
-- Does not work (C): playing a match from the exe alone.
-- What is missing is down to (C, one match: 701 v 702, seed 3): **three functions of the library** (`0x144132308`, `0x143F0826D`, `0x1441350D2`)
-  and **four bytes of memory at `0x15B17879C`**. All lie in `.impdata`, the copy protection's section, and the running game holds other bytes there
-  than the file.
-- Exact stop (C): library from the exe except those three, start state from the exe → segmentation fault in match frame 1235, reading
-  `0x255f2ce7dc`, an address that is nowhere mapped. The call chain is in section 4a.
-- Not allowed, and not tried: unpacking, decrypting or running the protection to get bytes. The way is our own C++ for what the match needs.
+- **A match plays from `PES2021.exe` alone (C)**: library, start state and match, with the picture hidden from the start and the match.
+- **It is the picture's match (C)**: six runs, 347,065 frames, no difference. Section 4b.
+- What it took: two small functions of our own (`src/pes/packed_makers/pes_adapter.cpp`). No bytes of the picture are in them or anywhere in the
+  repository, and nothing unpacks or runs the protection.
+- It no longer stops anywhere we have tried.
+- **Not proven:** 33 of the 50 differing functions, and 124 of the 183 other functions that read a differing word, ran in none of our tests. If a
+  match ever reaches one, it may go wrong. `dump_image.py` and the install steps for the picture are still there.
 
 ## 2. How to reproduce
 
@@ -30,9 +29,8 @@ python3 tools/pes21_import/make_state.py "$PES_ROOT" "$PES_EXE" "$WORK/state" --
   --season 0 --weather 0 --injuries 1 --substitutions 3 --stadium 29 --one-match > "$WORK/frames.bin"
 ```
 
-Expected: `make_state.py` ends without output and leaves `$WORK/state`; the match writes `pes_match: frame N: Segmentation fault at ...` and stops
-(with the three functions of section 1 taken from the picture, N is 1235).
-Teams 701 and 702 are the 4chan Cup's; any two teams of your install will do for reproducing the fault.
+Expected: `make_state.py` ends without output and leaves `$WORK/state`; the match ends 0:1 after 65,546 frames with
+`pes_match: frame 66880: the match is taken down`. Teams 701 and 702 are the 4chan Cup's; with others the match is another.
 
 To compare with the picture (a test reference only): build with `PES_EXE` set to the picture and make a second state from it. Library and state
 may be mixed, which tells the two apart.
@@ -43,81 +41,95 @@ may be mixed, which tells the two apart.
 
 | function | section | named by | differs in | runs: start / match (first frame) | what it does | state |
 |---|---|---|---|---|---|---|
-| `0x14252E758` | .trace | none found | instructions | start no / match no | not read yet | open |
-| `0x143F0826D` | .impdata | none found | instructions | start no / match ≥2 (first final frame 1235; 4 of 5 runs) | not read yet | open |
-| `0x143F230A0` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥1 (first final frame 30535; 3 of 5 runs) | not read yet | open |
-| `0x143F3D5F0` | .impdata | none found | constant from `0x14EC029BB` | start no / match no | not read yet | open |
-| `0x143F56560` | .impdata | none found | constant from `0x1442B6534` | start no / match ≥4 (first final frame 8843; 4 of 5 runs) | not read yet | open |
-| `0x143FB5E20` | .impdata | none found | constant from `0x14EB21DFC` | start no / match ≥2 (first final frame 34439; 4 of 5 runs) | not read yet | open |
-| `0x143FE1E94` | .impdata | address: `0x14415B290`, `0x15B00C820`, `0x15B099D90` +3 | instructions | start no / match no | not read yet | open |
-| `0x1440ECF40` | .impdata | address: `0x14420CBCB` | constant from `0x1449BBCB0` | start no / match ≥128 (first so2 frame 52744; 2 of 5 runs) | not read yet | open |
-| `0x1440F35F0` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥128 (first so2 frame 52744; 2 of 5 runs) | not read yet | open |
-| `0x144132308` | .impdata | none found | instructions | start no / match ≥2 (first final frame 767; 4 of 5 runs) | not read yet | open |
-| `0x1441350D2` | .impdata | none found | constant from `0x14406C150`, `0x15B6E4BC3` | start no / match ≥2 (first final frame 767; 4 of 5 runs) | not read yet | open |
-| `0x14415B6EE` | .impdata | address: `0x143F28320`, `0x1440C63B0`, `0x144614910` +12 | instructions | start no / match no | not read yet | open |
-| `0x14416D060` | .impdata | none found | constant from `0x1442B6534` | start no / match ≥4 (first final frame 6979; 4 of 5 runs) | not read yet | open |
-| `0x14417D0C0` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥2 (first final frame 1279; 4 of 5 runs) | not read yet | open |
-| `0x1442D8390` | .impdata | none found | constant from `0x1449BBCB0` | start ≥2 / match no | not read yet | open |
-| `0x14445F7EC` | .impdata | address: `0x1448FB5A0`, `0x1448FB609`, `0x1448FB623` +6 | instructions | start no / match no | not read yet | open |
-| `0x1444C7C10` | .impdata | none found | constant from `0x14EC029BB` | start ≥1 / match no | not read yet | open |
-| `0x144612E20` | .impdata | none found | constant from `0x15B5574C9` | start no / match no | not read yet | done: `pes_match` writes over its entry |
-| `0x144841ED0` | .impdata | none found | constant from `0x1449BBCB0` | start ≥1 / match no | not read yet | open |
-| `0x1448FC840` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥2 (first two frame 28268; 1 of 5 runs) | not read yet | open |
-| `0x1448FC8C7` | .impdata | address: `0x1448FC840`, `0x1448FC8F8`, `0x1448FC909` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x1448FC8F8` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC909` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x1448FC909` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x1448FC90E` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x1448FC930` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x1448FC9C2` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x1448FC9D7` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x1448FCA2E` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x1448FCA4D` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x1448FCA73` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x144946050` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥1 (first so1 frame 34121; 1 of 5 runs) | not read yet | open |
-| `0x144946084` | .impdata | address: `0x144946050` | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x144946144` | .impdata | address: `0x144946050` | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x144946166` | .impdata | address: `0x144946050`, `0x144946144` | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x144946172` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x144946179` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +1 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x1449461A7` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +2 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x1449461AE` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +3 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x1449461E1` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +4 | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x144A61270` | .impdata | none found | constant from `0x15B5574C9` | start ≥2 / match no | not read yet | open |
-| `0x144A994A0` | .impdata | none found | constant from `0x1442B6534` | start ≥2 / match no | not read yet | open |
-| `0x144AC9EF0` | .impdata | none found | constant from `0x1442B6534` | start no / match no | not read yet | open |
-| `0x144AED900` | .impdata | none found | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x14EA7B09D` | .impdata | address: `0x1448F2FE0`, `0x1448F302E`, `0x1448F3061` +3 | instructions | start no / match no | not read yet | open |
-| `0x15AB9A0F0` | .impdata | address: `0x15595BAF0` | instructions | start no / match no | not read yet | open |
-| `0x15AEAF114` | .impdata | address: `0x143F667C0`, `0x144903170`, `0x144903203` | instructions | start no / match no | not read yet | open |
-| `0x15B00C820` | .impdata | none found | constant from `0x1449BBCB0` | start no / match no | not read yet | open |
-| `0x15B123375` | .impdata | address: `0x144132308` | instructions | start no / match no | not read yet | open |
-| `0x15B17879C` | .impdata | address: `0x143F0826D` | instructions | start no / match no | not read yet | open |
-| `0x15B42757C` | .impdata | address: `0x143F24070`, `0x143F546F0`, `0x14402FDA0` +13 | instructions | start no / match no | not read yet | open |
+| `0x14252E758` | .trace | none found | instructions | start no / match no | not read | **open: never ran in any test** |
+| `0x143F0826D` | .impdata | none found | instructions | start no / match ≥2 (first final frame 1235; 4 of 5 runs) | part of the packed maker `0x143EFF170`; not entered any more | done: `src/pes/packed_makers` |
+| `0x143F230A0` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥1 (first final frame 30535; 3 of 5 runs) | result masked with the constant is not used afterwards as far as read (INF) | runs from the exe; no effect found in the comparison |
+| `0x143F3D5F0` | .impdata | none found | constant from `0x14EC029BB` | start no / match no | not read | **open: never ran in any test** |
+| `0x143F56560` | .impdata | none found | constant from `0x1442B6534` | start no / match ≥4 (first final frame 8843; 4 of 5 runs) | chooses one of a few numbered cases from a record and the ball; the constant only changes a register that is overwritten | runs from the exe; no effect found in the comparison |
+| `0x143FB5E20` | .impdata | none found | constant from `0x14EB21DFC` | start no / match ≥2 (first final frame 34439; 4 of 5 runs) | direction between two neighbouring points of a track, scaled; the constant is loaded and rbx is then restored | runs from the exe; no effect found in the comparison |
+| `0x143FE1E94` | .impdata | address: `0x14415B290`, `0x15B00C820`, `0x15B099D90` +3 | instructions | start no / match no | not read | **open: never ran in any test** |
+| `0x1440ECF40` | .impdata | address: `0x14420CBCB` | constant from `0x1449BBCB0` | start no / match ≥128 (first so2 frame 52744; 2 of 5 runs) | not read; compared by its effect only | runs from the exe; no effect found in the comparison |
+| `0x1440F35F0` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥128 (first so2 frame 52744; 2 of 5 runs) | not read; compared by its effect only | runs from the exe; no effect found in the comparison |
+| `0x144132308` | .impdata | none found | instructions | start no / match ≥2 (first final frame 767; 4 of 5 runs) | part of the packed maker `0x14412DD20`; not entered any more | done: `src/pes/packed_makers` |
+| `0x1441350D2` | .impdata | none found | constant from `0x14406C150`, `0x15B6E4BC3` | start no / match ≥2 (first final frame 767; 4 of 5 runs) | part of the packed maker `0x14412DD20`; not entered any more | done: `src/pes/packed_makers` |
+| `0x14415B6EE` | .impdata | address: `0x143F28320`, `0x1440C63B0`, `0x144614910` +12 | instructions | start no / match no | not read | **open: never ran in any test** |
+| `0x14416D060` | .impdata | none found | constant from `0x1442B6534` | start no / match ≥4 (first final frame 6979; 4 of 5 runs) | copies the newest fitting record of 0x64 bytes out of a ring of eight; the constant only changes a register that is overwritten | runs from the exe; no effect found in the comparison |
+| `0x14417D0C0` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥2 (first final frame 1279; 4 of 5 runs) | sorts 40 numbers at +0x1A8 into kinds at +0x248; the constant only goes into a byte at `0x15B798077` | runs from the exe; no effect found in the comparison |
+| `0x1442D8390` | .impdata | none found | constant from `0x1449BBCB0` | start ≥2 / match no | not read; compared by its effect only | runs from the exe; no effect found in the comparison |
+| `0x14445F7EC` | .impdata | address: `0x1448FB5A0`, `0x1448FB609`, `0x1448FB623` +6 | instructions | start no / match no | not read | **open: never ran in any test** |
+| `0x1444C7C10` | .impdata | none found | constant from `0x14EC029BB` | start ≥1 / match no | not read; compared by its effect only | runs from the exe; no effect found in the comparison |
+| `0x144612E20` | .impdata | none found | constant from `0x15B5574C9` | start no / match no | not read | done: `pes_match` writes over its entry |
+| `0x144841ED0` | .impdata | none found | constant from `0x1449BBCB0` | start ≥1 / match no | makes a table of pointers larger; the constant is loaded and overwritten | runs from the exe; no effect found in the comparison |
+| `0x1448FC840` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥2 (first two frame 28268; 1 of 5 runs) | not read; compared by its effect only | runs from the exe; no effect found in the comparison |
+| `0x1448FC8C7` | .impdata | address: `0x1448FC840`, `0x1448FC8F8`, `0x1448FC909` +7 | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x1448FC8F8` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC909` +7 | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x1448FC909` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x1448FC90E` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x1448FC930` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x1448FC9C2` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x1448FC9D7` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x1448FCA2E` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x1448FCA4D` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x1448FCA73` | .impdata | address: `0x1448FC840`, `0x1448FC8C7`, `0x1448FC8F8` +7 | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x144946050` | .impdata | none found | constant from `0x1449BBCB0` | start no / match ≥1 (first so1 frame 34121; 1 of 5 runs) | not read; compared by its effect only | runs from the exe; no effect found in the comparison |
+| `0x144946084` | .impdata | address: `0x144946050` | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x144946144` | .impdata | address: `0x144946050` | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x144946166` | .impdata | address: `0x144946050`, `0x144946144` | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x144946172` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x144946179` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +1 | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x1449461A7` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +2 | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x1449461AE` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +3 | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x1449461E1` | .impdata | address: `0x144946050`, `0x144946144`, `0x144946166` +4 | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x144A61270` | .impdata | none found | constant from `0x15B5574C9` | start ≥2 / match no | empties a table of records; the constant is loaded and rbx is then restored | runs from the exe; no effect found in the comparison |
+| `0x144A994A0` | .impdata | none found | constant from `0x1442B6534` | start ≥2 / match no | puts pointers in order by the 16-bit number they point at (a sort's choice of the middle); the constant is added to a register that is then restored | runs from the exe; no effect found in the comparison |
+| `0x144AC9EF0` | .impdata | none found | constant from `0x1442B6534` | start no / match no | not read | **open: never ran in any test** |
+| `0x144AED900` | .impdata | none found | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x14EA7B09D` | .impdata | address: `0x1448F2FE0`, `0x1448F302E`, `0x1448F3061` +3 | instructions | start no / match no | not read | **open: never ran in any test** |
+| `0x15AB9A0F0` | .impdata | address: `0x15595BAF0` | instructions | start no / match no | not read | **open: never ran in any test** |
+| `0x15AEAF114` | .impdata | address: `0x143F667C0`, `0x144903170`, `0x144903203` | instructions | start no / match no | not read | **open: never ran in any test** |
+| `0x15B00C820` | .impdata | none found | constant from `0x1449BBCB0` | start no / match no | not read | **open: never ran in any test** |
+| `0x15B123375` | .impdata | address: `0x144132308` | instructions | start no / match no | not read | **open: never ran in any test** |
+| `0x15B17879C` | .impdata | address: `0x143F0826D` | instructions | start no / match no | not read | **open: never ran in any test** |
+| `0x15B42757C` | .impdata | address: `0x143F24070`, `0x143F546F0`, `0x14402FDA0` +13 | instructions | start no / match no | not read | **open: never ran in any test** |
 
 Run counts (C): each of these functions carried a counter in a library built from the picture; "≥n" is the last power of two reached. Runs: PES's own
 start, a 10-minute match, a cup final with goals, two drawn matches with and without a shoot-out, and two matches in one run. 17 of the 50 run: 12 in
 matches, 5 only in PES's start. Of another 183 functions that read a differing word of `.impdata`, 58 run.
 
-## 4. What the match needs from each open function
+## 4. The two functions of our own
 
-Not worked out yet. Section 3 says which functions run; this section follows for those that do.
+Both make a small object for a caller in the open code. The protection has moved them into its section and rewritten them, and the exe does not hold
+them as they run. Neither checks anything: each fills 0x28 bytes and answers with their address. So they are game code, not the protection's own.
+What they write was found by filling the object with a known value before the call and looking at it afterwards.
 
-## 4a. The exact stop
+| function | called by | gets | leaves |
+|---|---|---|---|
+| `0x143EFF170` | `0x1404248F0` through `0x140456070`, when a match is made (frame 1235) | rcx: a block of 0x28 bytes just taken | zero at +0, +8, +0x10 (one byte), +0x14 (four), +0x18, +0x20 (four); rax = rcx |
+| `0x14412DD20` | `0x140A0C580` through `0x140A131F0`, for its member at +0x1B0 (frame 767) | rcx: the member | the class's table `0x1426407F0`, seven times 0xFF ("none", INF), a count of 0; rax = rcx |
 
-Being measured again on the current branch (`origin/main` was merged in on 30-12-26).
+The four bytes at `0x15B17879C` were read only inside `0x143EFF170`, so they are not needed any more.
 
-## 4b. Test builds since 30-12-26 (the picture as test reference only)
+## 4b. The proof
 
-"Three from the picture" is a library translated from the exe in which the three functions of section 1 are the picture's translation.
+Each case was played twice at the same time, from the picture and from the exe alone, and compared frame by frame.
 
-| library | start state | result |
+| case | frames | that differ |
 |---|---|---|
-| three from the picture | picture | all 65,546 frames equal the reference (C). So none of the other 47 differing functions changes this match, though several run in it. Which of the three is needed on its own: not yet tried |
-| three from the picture | exe (PES's start runs and reaches its menu) | fault in frame 1235 (C) |
-| three from the picture | exe, with the picture's bytes in all 555 places of `.impdata` that differ | passes frame 2,000 (C) |
-| three from the picture | exe, narrowed down place by place to the fewest that pass frame 2,000 | only the 4 bytes at `0x15B17879C` (C). Not yet played to the end |
+| 701 v 702, seed 3, 10 minutes | 65,546 | 0, the officials' numbers left out |
+| 701 v 701, seed 2, extra time and shoot-out | 63,431 | 0 |
+| cup final, seed 5 | 37,350 | 0 |
+| 703 v 705, seed 11 | 43,506 | 0 |
+| 701 v 702, seed 12 | 47,232 | 0 |
+| two matches in one run, seed 7 (cut off at 90,000) | 90,000 | 0 |
 
-The only translated function that names `0x15B17879C` is `0x143F0826D`: it loads the address into a register. Who reads the four bytes is not known yet.
+**The officials.** PES picks them in its own start, before any match, and that start takes its seed from the PC's clock. So two start states have
+different officials, whatever they are made from. For the last five cases both states were made with a fixed seed, and the officials are equal too.
+
+**The memory.** The two seeded start states hold the same heap and the same variables. After frame 62,000 of the shoot-out match the heap, the stack
+and the lists of sounds are the same. Of PES's variables three words differ: two addresses of Windows functions and one of a function in our own
+program. All else that differs is in the import slots, `.impdata`, the gaps between sections and two flags.
+
+So the differing functions and words that run have no effect on these matches. For those that never ran, nothing is shown.
 
 ## 5. What was tried
 
@@ -138,4 +150,6 @@ functions; some of these words may only be scratch space of the protection's cod
 
 ## 6. Next step
 
-Read the 17 that run and write our own C++ for them, starting with `0x144132308` and `0x143F0826D`; then the readers that run.
+1. The 33 differing functions that never ran: end the program with a clear message instead of running wrong code.
+2. More matches, so that more of the 124 readers are reached.
+3. Then take the picture out: `dump_image.py`, its messages and the install steps.
