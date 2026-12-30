@@ -161,6 +161,12 @@ def main():
         return
     if os.path.exists(state) and not os.path.exists(os.path.join(state, IMPORTS)):
         raise SystemExit("%s is there and was not made by this script" % state)
+    if not os.path.exists(os.path.join(saves, SAVE_FILES[0])):  # without them PES's start waits in its first-run menus
+        said = ("PES 2021's saves were not found (%s in %s). Set PES_SAVES to the save folder of your PES, the one that holds "
+                "that file: docs/install.md, \"Starting a match\"." % (SAVE_FILES[0], saves or os.path.join(documents(), SAVES)))
+        with open(state + ".log", "w") as log:
+            log.write(said + "\n")
+        raise SystemExit(said)
     blank, new = state + ".blank", state + ".new"
     for left in (blank, new):
         shutil.rmtree(left, ignore_errors=True)
