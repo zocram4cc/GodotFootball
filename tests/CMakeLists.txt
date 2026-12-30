@@ -95,6 +95,14 @@ target_include_directories(pes_match_objects_test PRIVATE ${CMAKE_SOURCE_DIR}/ap
 target_link_libraries(pes_match_objects_test PRIVATE GTest::gtest_main)
 gtest_discover_tests(pes_match_objects_test)
 
+if(NOT WIN32)
+  add_executable(pes_check_test pes_check_test.cpp ${CMAKE_SOURCE_DIR}/src/pes/pes_check.cpp)
+  target_include_directories(pes_check_test PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/pes/translated)
+  target_compile_definitions(pes_check_test PRIVATE PES_CHECK)
+  target_link_libraries(pes_check_test PRIVATE GTest::gtest_main)
+  gtest_discover_tests(pes_check_test)
+endif()
+
 add_executable(pes_fdc_test pes_fdc_test.cpp)
 target_link_libraries(pes_fdc_test PRIVATE pesfmt GTest::gtest_main)
 gtest_discover_tests(pes_fdc_test)
