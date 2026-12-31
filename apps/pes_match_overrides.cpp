@@ -10,6 +10,7 @@
 #include "pes_match_process.hpp"
 #include "pes_match_system.hpp"
 #include "pes_match_teams.hpp"
+#include "../src/pes/pes_call.hpp"
 
 // The linker sends the layer's calls of these here (CMakeLists.txt: --wrap).
 extern "C++" {
@@ -134,6 +135,31 @@ void __wrap_side_level(PesState& s) {
   constexpr uint32_t kOneLevel = 100;
   s.gpr[RDX] = MatchLevel() * kOneLevel;
   __real_side_level(s);
+}
+
+// 0x14092AF10(a man's body, his record): what his condition of the day makes of his abilities, each frame. A Legend team's men all get the best condition,
+// and those of a lower team that plays against one a worse one. With PES's Super Star for coached sides neither ever happened to them; here each man keeps
+// his own condition at Legend too (owner, 31-12-26), so the two teams are Super Star while PES works it out.
+extern "C++" {
+void __real_condition(PesState& s) __asm__("__real__Z16pes_fn_14092AF10R8PesState");
+void __wrap_condition(PesState& s) __asm__("__wrap__Z16pes_fn_14092AF10R8PesState");
+void pes_fn_140A48A30(PesState& s);  // (the match, side) -> the team
+}
+void __wrap_condition(PesState& s) {
+  constexpr uint32_t kLegend = 6, kSuperStarTimes100 = 500;
+  constexpr uint64_t kTeamLevel = 0xA294;
+  if (MatchLevel() != kLegend) return __real_condition(s);
+  uint64_t gpr[std::size(s.gpr)];
+  std::copy(std::begin(s.gpr), std::end(s.gpr), gpr);
+  uint32_t* level[2];
+  uint32_t was[2];
+  for (int side = 0; side < 2; ++side) {
+    level[side] = &pes::At<uint32_t>(pes::Call<uint64_t>(s, pes_fn_140A48A30, At<uint64_t>(kGameSlot), side) + kTeamLevel);
+    was[side] = std::exchange(*level[side], kSuperStarTimes100);
+  }
+  std::copy(std::begin(gpr), std::end(gpr), s.gpr);
+  __real_condition(s);
+  for (int side = 0; side < 2; ++side) *level[side] = was[side];
 }
 
 // Two tables of PES's that its limits on a formation keep it inside (0x141FC1590), and that freehand's formations leave.

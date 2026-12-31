@@ -22,6 +22,7 @@ namespace {
 using namespace pes::restart;
 using pes::At;
 using pes::Call;
+using pes::CallFromPesFrame;
 using pes::PendingFoul;
 
 enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
@@ -121,7 +122,7 @@ void ForThisMatch(PesState& s, uint64_t judge, Stoppage& stop) {
   if (kind < 18 || kind > 22) stop.restart = Restart::kKickOff;
 }
 
-// Returns the side it gave the restart to.
+// Returns what PES's leaves in rdx, which the whistle's packer keeps: the side it gave the restart to, or without a restart the kind of match.
 int Stop(PesState& s, uint64_t judge, Stoppage stop) {
   if (!At<uint64_t>(judge + kJudgeTeams)) return stop.side;
   ForThisMatch(s, judge, stop);
@@ -140,7 +141,7 @@ int Stop(PesState& s, uint64_t judge, Stoppage stop) {
   }
   At<uint32_t>(judge + kJudgeAdvantage) = At<uint32_t>(judge + kJudgeHold) = 0;
   At<uint8_t>(judge + kJudgePending) = 0;
-  return stop.side;
+  return stop.restart == Restart::kNone ? At<uint8_t>(Match() + kMatchKind) : stop.side;
 }
 
 // (judge, side, restart, reason, spot, foul's kind, fouler, victim)
@@ -213,22 +214,29 @@ void ThrowIn(PesState& s) {
   Stop(s, judge, {.side = side, .restart = Restart::kThrowIn, .reason = Reason::kBallOut});
 }
 
-// The goal and what led to it, for the scorers and the replay. PES makes both events on its stack: bytes it never sets go into the record with them.
+// The goal and what led to it, for the scorers and the replay. PES makes both events on its stack: bytes it never sets go into the record with them,
+// so they are made where PES's function has them.
+struct PesFrame {
+  uint64_t bytes, goal;  // below the return address; of the goal's event above the frame's end
+};
+constexpr PesFrame kGoalFrame{0x1B8, 0x40}, kOffsideGoalFrame{0x198, 0x30};
+
 class GoalEvents {
  public:
-  GoalEvents(PesState& s, uint64_t judge) : s_(s), judge_(judge), rsp_(s.gpr[RSP]), goal(s.gpr[RSP] = (rsp_ - kBytes) & ~uint64_t{15}) {
-    Call(s, pes_fn_140A6CD70, goal);
-    Call(s, pes_fn_14050CDA0, goal, At<uint64_t>(judge + kJudgeTeams));
+  GoalEvents(PesState& s, uint64_t judge, const PesFrame& frame) : s_(s), judge_(judge), rsp_(s.gpr[RSP]), goal(rsp_ - frame.bytes + frame.goal) {
+    s.gpr[RSP] = rsp_ - frame.bytes;
+    CallFromPesFrame(s, pes_fn_140A6CD70, goal);
+    CallFromPesFrame(s, pes_fn_14050CDA0, goal, At<uint64_t>(judge + kJudgeTeams));
   }
   ~GoalEvents() { s_.gpr[RSP] = rsp_; }
   uint64_t Scorer() const { return goal + kEventPlayer; }  // his side, his place in the squad
   void MakeAssist(bool look) {
-    Call(s_, pes_fn_140A6CD70, Assist());
+    CallFromPesFrame(s_, pes_fn_140A6CD70, Assist());
     if (!look) return;
     const uint64_t teams = TeamsOf(judge_);
-    const int scorer = Call<int32_t>(s_, pes_fn_140A62EA0, teams, At<uint64_t>(Scorer()));
-    const uint64_t who = Call<uint64_t>(s_, pes_fn_140A62FE0, teams, scorer);
-    Call(s_, pes_fn_140A3CED0, Assist(), Assist() + kRoom, At<uint64_t>(teams + kTeamsBallEvents), who);
+    const int scorer = CallFromPesFrame<int32_t>(s_, pes_fn_140A62EA0, teams, At<uint64_t>(Scorer()));
+    const uint64_t who = CallFromPesFrame<uint64_t>(s_, pes_fn_140A62FE0, teams, scorer);
+    CallFromPesFrame(s_, pes_fn_140A3CED0, Assist(), Assist() + kRoom, At<uint64_t>(teams + kTeamsBallEvents), who);
   }
   void Write(int side) const {
     const uint64_t record = At<uint64_t>(judge_ + kJudgeRecord);
@@ -238,7 +246,7 @@ class GoalEvents {
   }
 
  private:
-  static constexpr uint64_t kRoom = 0x70, kBytes = 3 * kRoom;
+  static constexpr uint64_t kRoom = 0x70;
   uint64_t Assist() const { return goal + kRoom; }
   PesState& s_;
   uint64_t judge_, rsp_;
@@ -254,7 +262,7 @@ void Goal(PesState& s) {
   RecordOf(judge).goal_line = 1;
   if (At<uint8_t>(Match() + kMatchKind)) return BallOverTheGoalLine(s, judge);
   {
-    GoalEvents events(s, judge);
+    GoalEvents events(s, judge, kGoalFrame);
     events.MakeAssist(At<int32_t>(events.Scorer()) == side);  // no assist to an own goal
     events.Write(side);
   }
@@ -267,8 +275,8 @@ void OffsideGoal(PesState& s) {
   constexpr int kOffside = 1;
   const PendingFoul& foul = At<PendingFoul>(judge + kJudgeFoul);
   if (foul.kind != kOffside) return;
-  GoalEvents events(s, judge);
-  if (At<uint64_t>(events.Scorer()) != Call<uint64_t>(s, pes_fn_140A62FE0, TeamsOf(judge), foul.fouler)) return;
+  GoalEvents events(s, judge, kOffsideGoalFrame);
+  if (At<uint64_t>(events.Scorer()) != CallFromPesFrame<uint64_t>(s, pes_fn_140A62FE0, TeamsOf(judge), foul.fouler)) return;
   events.MakeAssist(true);
   events.Write(SideOf(foul.fouler));
   RecordOf(judge).offside_goal = 1;

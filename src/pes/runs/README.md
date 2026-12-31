@@ -16,7 +16,8 @@ manager calls them as PES does.
   - one post play;
   - the coach's Tiki-Taka leaves no second-line run and nobody pulling away, and one chance run;
   - the team's flag `+0xB6EA` (OPEN) makes the counter runs 5;
-  - the difficulty (`0x140A604D0`) can take away second-line and chance runs, counter runs, diagonal runs, and line breaks with pulling away.
+  - the match's level (`0x140A604D0`, table `0x142645A40`, rows `0x0E` to `0x11`) takes away second-line and chance runs, counter runs, diagonal runs,
+    and line breaks with pulling away; counter runs come from Professional on.
 - **Timers** of each man: 2 s from the moment he sets off, counted down once he has stopped, forgotten when the ball is coming to him; 0.3 s for one
   who has pulled away.
 - **Stopping**: each kind, for the men doing it: off the pitch or steered by hand, he stops; else the kind's own test (`+0x18`) says whether he goes
