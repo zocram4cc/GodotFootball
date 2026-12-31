@@ -3,7 +3,7 @@
 #include "marking.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                                  \
-  X(140529C20) X(140A48A30) X(140A48A10) X(140A40BD0) X(140A604D0) X(14052F460) X(140A533A0) X(1405350D0) X(141E532E0) X(141E53540)       \
+  X(140529C20) X(140A48A30) X(140A48A10) X(14052F460) X(140A533A0) X(1405350D0) X(141E532E0) X(141E53540)                                 \
   X(1405346E0) X(140A40000) X(140A42940) X(140A40820) X(140A42A40) X(140A42A30)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
@@ -23,7 +23,6 @@ constexpr uint64_t kQueuedPoint = 4, kQueuedByte = 0x10;
 constexpr uint64_t kMainSettings = 0x2C0, kSettingsNoMarking = 0x16;  // INF
 constexpr uint64_t kMatchStoppedPlaced = 0x11D4, kMatchStoppedStage = 0x11B0;
 constexpr int kStoppedStages = 21;             // stopped play is marked through the first stages of its placing
-constexpr int kLevelMarks = 3;                 // what 0x140A604D0 is asked of the team's level
 constexpr int kKickOff = 1, kThrowIn = 2, kCorner = 4;  // restarts, restart/restart.hpp
 constexpr int kSupportsTheThrow = 0x23;        // an order
 constexpr uint64_t kComparator = 0x140533C70;  // greatest key first
@@ -57,11 +56,8 @@ void Mark(PesState& s, Marking& marking, const Side& side, uint64_t team, bool t
     marking.unknown_1F24[k] = kNoMan;
   }
 
-  // A team of a level that does not mark, or a moment at which nobody is marked: every MARK is taken back.
+  // A moment at which nobody is marked: every MARK is taken back. (PES asks the team's level too, but every level marks: its table.)
   const auto clear = [&] { pes::Call(s, pes_fn_14052F460, AddressOf(side), team); };
-  int32_t level;
-  pes::Call(s, pes_fn_140A40BD0, real_team(ours), AddressOf(level));
-  if (!pes::Call<bool>(s, pes_fn_140A604D0, AddressOf(level), kLevelMarks)) return clear();
   if (At<uint8_t>(At<uint64_t>(Main() + kMainSettings) + kSettingsNoMarking) == 1) return clear();
   const uint64_t now = At<uint64_t>(Main() + kMainMatch);
   const int play = At<int32_t>(now + kMatchPlay);
@@ -72,7 +68,7 @@ void Mark(PesState& s, Marking& marking, const Side& side, uint64_t team, bool t
   // With the ball won: the marks of a set piece being taken are held.
   if (At<uint8_t>(team + kTeamHasTheBall) != 0 && (pes::Call<bool>(s, pes_fn_140A533A0, side.teams, 0) || marking.set_piece_marks_held != 0)) {
     pes::Call(s, pes_fn_1405350D0, AddressOf(side), team, int(marking.set_piece_marks_held));
-    if (!pes::Call<bool>(s, pes_fn_140A533A0, side.teams, 0) || At<int32_t>(match + kMatchPlay) == kInPlay) return;
+    if (!pes::Call<bool>(s, pes_fn_140A533A0, side.teams, 0)) return;  // never yes while play goes on
     marking.set_piece_marks_held = 1;
     for (int k = 0; k < kTeamSize; ++k) {
       if (IsPlayer(At<uint32_t>(team + kTeamMarks + 4 * k)))

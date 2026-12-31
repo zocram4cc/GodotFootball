@@ -57,7 +57,7 @@ void HandOver(PesState& s, Marking& marking, const Side& side, uint64_t team, ui
       if (const int wait = Wait(s, side, team, k); wait >= 0) {
         // Who marked this opponent before: a man who keeps his own man is not made to wait.
         int before = 0;  // PES takes the team's first man for "nobody"
-        if (target < kTeamSize && IsPlayer(marking.marker_before[target])) before = int(marking.marker_before[target] % kTeamSize);
+        if (IsPlayer(marking.marker_before[target])) before = int(marking.marker_before[target] % kTeamSize);
         if (before != k) {
           if (marking.pending[k] != target) {
             marking.pending[k] = target;
