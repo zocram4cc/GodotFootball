@@ -15,8 +15,6 @@ on each).
 
 ## 1. Defensive cover (`pes-re-defensive-shape.md` §15 open list)
 
-§1.1 to §1.5: the cover pass was read again for its rewrite; where [pes-re-defensive-shape](pes-re-defensive-shape.md) §16 disagrees, §16 holds.
-
 ### 1.1 `FUN_14062ade0` — CLOSED (OBS raw + decompile `dl1.c`)
 
 The >7 s branch of `FUN_14062acf0` (§15.6: lane-start line used by the cover

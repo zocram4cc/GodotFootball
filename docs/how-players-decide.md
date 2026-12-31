@@ -47,7 +47,7 @@ each logic frame, each man                                                    0x
 | `0x140928710` | whether this man thinks this frame | translated |
 | `0x14092A010` | keeping the last order, and clearing it when his motion has moved on | translated |
 | `0x14092A340` | the scripted cases, the reaction delay, the last changes, making the command | translated |
-| `0x14092C9F0` | which of the brains speaks, and when the current action is kept until it is finished | [readable](../src/pes/think/README.md) |
+| `0x14092C9F0` | which of the brains speaks, and when the current action is kept until it is finished | translated |
 | `0x1421019D0` | which of the three thinkers | translated |
 | `0x142110D30` | the man at the ball: the order of the steps below | [readable](../src/pes/carrier_think/README.md) |
 | `0x14211D710` | the step that makes his plan, and whether his way there is open | [readable](../src/pes/carrier_think/README.md) |
