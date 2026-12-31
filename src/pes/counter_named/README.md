@@ -17,3 +17,10 @@ pressed (`0x1404C8E60` of him, OPEN what it measures), the ball low and at least
 free of opponents, is named who is nearest to their line at that touch line and has no better-placed team-mate.
 
 ## Proof
+
+- `pes_match_check`, 0 differ: 711-701 seed 5 and 701-702 seed 3 at `--level 5` (first 9000 frames), 1087 and 1086 calls of each search. At levels 0
+  and 2 (701-702 seed 3, and the freehand match 702-732 seed 7) the difficulty allows no counter run and neither search is asked.
+- Every line and both ways of every condition ran in a comparison (gcov), with a harness, not kept in the tree, making up the situation and the other
+  functions' answers: 217400 and 217200 calls of each, 0 differ.
+- Whole matches in every byte of every frame, `pes_match` against one built from OldPes `160d541ed`: 711-701 seed 5 (51398 frames) and 701-702 seed 3
+  (45336 frames). Only the frame's computing time and the commit in `MatchDebug` differ.
