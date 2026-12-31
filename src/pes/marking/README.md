@@ -2,9 +2,9 @@
 
 Without the ball a computer team pairs its men with opponents and orders them to MARK. PES does it in passes. Written by hand here: the run that gives the
 orders (`0x140534A20`, every frame), the step inside it (`0x1405346E0`) that calls the passes and hands an opponent from one man to another, the back line's
-depth (`0x140531260`), the list of who needs a marker (`0x1405325E0`), the plan's man marks (`0x14052F4F0`), the set pieces (`0x140530320`) and the two passes
-that pair the other listed opponents (`0x14052F720`, `0x140532F70`). The man at the carrier is [defender_press](../defender_press/README.md). **Still
-translated**: the first pass, which of ours may mark at all (`0x140531490`).
+depth (`0x140531260`), who may mark at all (`0x140531490`), the list of who needs a marker (`0x1405325E0`), the plan's man marks (`0x14052F4F0`), the set
+pieces (`0x140530320`) and the two passes that pair the other listed opponents (`0x14052F720`, `0x140532F70`). The man at the carrier is
+[defender_press](../defender_press/README.md). With it, every pass of the marking is written by hand.
 
 | file | holds |
 |---|---|
@@ -12,6 +12,7 @@ translated**: the first pass, which of ours may mark at all (`0x140531490`).
 | `orders.cpp` | the run: forget, order the opponents, have them paired, give the orders |
 | `handover.cpp` | the passes in their order, then the wait for a change |
 | `needs.cpp` | how deep the back line stands, and which opponents need a man |
+| `may_mark.cpp` | which of ours may be given a man |
 | `plan.cpp` | the men the plan sets to man marking |
 | `set_pieces.cpp` | who takes whom at a corner or a free kick by our box |
 | `continuity.cpp` | a listed opponent goes back to the man who had him, or to a nearer free one |
@@ -23,6 +24,10 @@ translated**: the first pass, which of ours may mark at all (`0x140531490`).
 
 - Nobody is marked with marking switched off in the settings, out of open play before a kick-off, and late in a stoppage's placing: every mark is taken back.
 - With the ball ours, only a set piece being taken keeps marks, those the set piece names.
+- **Who may mark:** a man of ours on the pitch, not the keeper, without a mark already this frame, unless he stands in a free kick's wall, is left up for the
+  counter by the plan, covers the goal, is held by a stoppage or by his motion (a fall, a tumble), takes the throw-in or the free kick, is kept up at a free
+  kick in our half, or has been told to pass and go. With the ball ours only the centre backs and full backs may, and at our goal kick not one within 5 m of his
+  place in the formation (7 m if he marked last time).
 - **Who needs a marker** (the most advanced first): men near the way from the ball to our goal when far up from the last line (far up, only with a press or
   tight marking); nobody farther across from the ball than twice (half the box's width and 4 m), about 48 m, but near our box or tightly marked; a man
   well behind the back of the man on the ball is left while few are pressing. A man marked before is held on to longer (deeper, wider, more angle). What each `defenceMark.o` setting does:
@@ -62,8 +67,9 @@ history and places and the marks.
 - Five matches, 0 differ: teams 711 against 701, seed 5, 9000 frames (level 6, and again with `--level 0`), 701 against 702, seed 3, 20000 frames (level 6,
   and again with `--level 5`), and seed 7, 9000 frames with `--level 2`: `0x140534A20` 2762, 2525, 13397, 12994 and 2762 calls, each of the passes 2053, 1106,
   8848, 8735 and 2053.
-- Made-up situations put into the same matches (marks and orders, waits, the record, the match's state and last event, positions, lines, the men's motion,
-  pads, ratings, the marking table, free kicks, corners and restarts): 30888 calls of `0x140534A20`, 0 differ, with the passes compared inside; and 34584 calls
-  each of `0x14052F4F0` and `0x140530320` alone, with the list, the record, the plan's bits and the set piece's men made up, 0 differ. With them every line ran
-  (gcov: `orders.cpp` 80 of 80, `handover.cpp` 46 of 46, `needs.cpp` 130 of 130, `plan.cpp` 26 of 26, `set_pieces.cpp` 135 of 135, `continuity.cpp` 149 of 149,
-  `pairing.cpp` 128 of 128, `pes_adapter.cpp` all; the headers hold no code). The harness is not kept in the repository.
+- Made-up situations put into four of those matches (marks and orders, waits, the record, the match's state and last event, positions, lines, the men's
+  motion, pads, ratings, the marking table, free kicks, corners and restarts): 17496 calls of `0x140534A20`, 0 differ, with the passes compared inside; and
+  20128 calls each of `0x140531490`, `0x14052F4F0` and `0x140530320` alone, with the record, the list, orders, roles, restarts, the plan's bits and the set
+  piece's men made up, 0 differ. With them every line ran (gcov: `orders.cpp` 80 of 80, `handover.cpp` 46 of 46, `needs.cpp` 130 of 130, `may_mark.cpp` 38 of
+  38, `plan.cpp` 26 of 26, `set_pieces.cpp` 135 of 135, `continuity.cpp` 149 of 149, `pairing.cpp` 128 of 128, `pes_adapter.cpp` all; the headers hold no
+  code). The harness is not kept in the repository.
