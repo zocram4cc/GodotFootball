@@ -43,4 +43,22 @@ Result Call(PesState& s, void (*function)(PesState&), Arguments... arguments) {
   else if constexpr (!std::is_void_v<Result>) return Result(s.gpr[0]);
 }
 
+
+// As Call, for a function written by hand that keeps PES's stack: s.gpr[rsp] is what PES's is at its call, and the callee runs where PES's would.
+// What a translated function leaves on the stack is read again by some that do not set all of a record before they use it.
+template <typename Result = void, typename... Arguments>
+Result CallFromPesFrame(PesState& s, void (*function)(PesState&), Arguments... arguments) {
+  constexpr int kRsp = 4, kInRegisters = 4;
+  constexpr uint64_t kBelow = (kInRegisters + (sizeof...(Arguments) > kInRegisters ? sizeof...(Arguments) - kInRegisters : 0)) * sizeof(uint64_t);
+  s.gpr[kRsp] += kBelow;  // Call lays the home slots and the further arguments below the pointer
+  if constexpr (std::is_void_v<Result>) {
+    Call(s, function, arguments...);
+    s.gpr[kRsp] -= kBelow;
+  } else {
+    const Result answer = Call<Result>(s, function, arguments...);
+    s.gpr[kRsp] -= kBelow;
+    return answer;
+  }
+}
+
 }  // namespace pes

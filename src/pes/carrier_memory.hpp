@@ -79,6 +79,22 @@ inline const Pressed& PressureOn(uint64_t view, int number) {
 }
 inline const Pressed& PressureOnTheCarrier(uint64_t view) { return PressureOn(view, At<int32_t>(view + kViewPressure)); }
 
+// Who steers a player: 24 entries at +0x180 of PES's match.
+struct Controller {
+  uint8_t unknown_00[0x0D];
+  bool is_computer;
+  uint8_t unknown_0E[0x20 - 0x0E];
+  uint32_t player;
+  uint8_t unknown_24[0x68 - 0x24];
+  uint8_t unknown_68[3];
+  int8_t pass_help;   // 0: none
+  uint8_t unknown_6C;
+  uint8_t shooting;   // kManualShooting
+  uint8_t unknown_6E[0x74 - 0x6E];
+};
+static_assert(sizeof(Controller) == 0x74 && offsetof(Controller, player) == 0x20 && offsetof(Controller, pass_help) == 0x6B && offsetof(Controller, shooting) == 0x6D);
+inline constexpr int kControllers = 24;
+
 // His plans, and what the chosen one says of the next step.
 struct Plans {
   struct Each {
@@ -103,6 +119,31 @@ struct Thought {
   const Plans* plans;
 };
 static_assert(sizeof(Thought) == 0x40);
+
+struct TeamPlan {  // INF
+  int32_t unknown_00, mode, unknown_08[2], crosser, unknown_14, long_passer, unknown_1C[4];
+  uint32_t clock_a, clock_b;
+};
+static_assert(offsetof(TeamPlan, clock_a) == 0x2C);
+
+// What his plans are given (made by 0x14211D710).
+struct PlanThought {
+  uint64_t teams;
+  const Himself* he;
+  const Senses* senses;
+  uint64_t view, attack;
+  const TeamPlan* team;
+};
+
+// The opponents in some part of the pitch.
+struct Found {
+  uint32_t looked_at = 255, count = 0;  // 255: nobody
+  struct {
+    uint32_t player = 255;
+    float squared_distance = 0;  // INF
+  } man[kTeamSize];
+};
+static_assert(sizeof(Found) == 0x60);
 
 // What he makes of a pass to one mate at one place (carrier_passes).
 struct PassTo {
