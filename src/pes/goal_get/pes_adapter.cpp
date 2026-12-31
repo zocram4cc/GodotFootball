@@ -74,7 +74,7 @@ constexpr uint64_t kPitchHalfLength = 0x00, kPitchGoalHalfWidth = 0x08, kPitchGo
 constexpr float kMarked = 49.0f, kAlone = 784.0f, kFarFromAll = 1444.0f;
 constexpr float kShadow = 1.8f;
 constexpr float kTurn_deg = 360.0f, kHalfTurn_deg = 180.0f, kTurn_rad = 6.2831854820251465f, kDegreesPerRadian = 57.2957763671875f;
-constexpr float kShortOfGoalLine_m = 3.0f, kOffTheAim_deg = 35.0f, kBestAim = 500.0f, kBestAimSlack = 10.0f;
+constexpr float kShortOfGoalLine_m = 3.0f, kOffTheAim_deg = 35.0f;
 constexpr float kInsideGoalMouth_m = 8.0f, kShotCone_deg = 90.0f, kShotCone_m = 6.5f;
 constexpr float kRun_m = 12.9f, kRunOver = 100.0f, kLate_s = 0.5f, kBallBeside_m = 3.0f;
 constexpr int kQuickFrom_fps = 12, kQuickTo_fps = 6, kCandidates = 3, kMostAtOnce = 2;
@@ -158,8 +158,7 @@ class GoalGet {
       const float off = std::fabs(Shortest(way - aim));
       if (off > kOffTheAim_deg) continue;
       if (Shadowed(player) || BallFirst(player)) continue;
-      // PES keeps the best aim so far, from 500, and takes one only well under it: the first that passes.
-      if (kBestAim > off && std::fabs(kBestAim - off) > kBestAimSlack && player < kPlayers) SetOff(orders, NumberOf(player));
+      SetOff(orders, NumberOf(player));  // PES keeps a best aim, from 500: the first that passes is under it
       return;
     }
   }
