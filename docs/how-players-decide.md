@@ -43,7 +43,7 @@ each logic frame, each man                                                    0x
 
 | part | what it decides | state |
 |---|---|---|
-| `0x140929A00` | whether there is a think at all (a counter of the match, `+0x11B0`, must be 22; what it counts is OPEN); calls the rest; the goalkeeper's marks on a ball that comes at him | translated |
+| `0x140929A00` | whether there is a think at all (a counter of the match, `+0x11B0`, must be 22; what it counts is OPEN); calls the rest; the goalkeeper's marks on a ball that comes at him | [readable](../src/pes/think/README.md) |
 | `0x140928710` | whether this man thinks this frame | translated |
 | `0x14092A010` | keeping the last order, and clearing it when his motion has moved on | translated |
 | `0x14092A340` | the scripted cases, the reaction delay, the last changes, making the command | [readable](../src/pes/think/README.md) |
