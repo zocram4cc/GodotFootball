@@ -59,10 +59,10 @@ enum class Reason {
   kWrongSideForTheCross,
   kPlaceWiderThanTheBall,
   kStandingInCover,
-  kThereBeforeGoal,
+  kOpenForTheSquarePass,
   kCoveredAheadOfTheBall,
   kWaitedBehindAShutWay,       // takes whether a ball to him is cut off
-  kTouchTakesTheBallAway,
+  kOutWideWhenTheBallIsReached,
   kAnotherCounterRunnerHasIt,
   kDribblerSprintsAway,         // takes whether a ball to him is cut off
   kWaitedTooLongShutOff,       // takes whether a ball to him is cut off

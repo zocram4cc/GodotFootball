@@ -12,8 +12,6 @@ constexpr int kBusy = 3;                             // of ThinkGoing: this or m
 
 float SignOf(float angle) { return 0.0f > angle ? -1.0f : 1.0f; }
 
-float Length(const Vec3& v) { return std::sqrt(v.y * v.y + v.x * v.x + v.z * v.z); }
-
 }  // namespace
 
 // No when: less than a second into the run, think state 9, the line from the ball to him more than 22° off his team's way, he more than 0.8 m short
@@ -74,7 +72,7 @@ bool OpponentRunsWithHim(Match& match) {
 // or when 0x140695110 says yes (OPEN); else over when the nearest opponent is within 5 m.
 bool StraightBeyondTheBall(Match& match) {
   constexpr float kStraight_deg = 22.0f, kNotStraight_deg = 4.0f, kBeyondTheLine_m = -3.0f, kRadius_m = 5.0f, kCone_deg = 60.0f;
-  constexpr float kAlong_m = 8.0f, kFarAlong_m = 15.0f, kMarked2 = 12.25f, kFree2 = 25.0f;  // 3.5 m, 5 m
+  constexpr float kNearBallCone_deg = 90.0f, kNearBallReach_m = 3.0f, kAlong_m = 8.0f, kFarAlong_m = 15.0f, kMarked2 = 12.25f, kFree2 = 25.0f;  // 3.5 m, 5 m
   const uint32_t man = match.Man();
   const Vec3 at = match.Position(man), ball = match.Ball();
   const float from_ball = WayTo(match, ball, at);
@@ -96,7 +94,7 @@ bool StraightBeyondTheBall(Match& match) {
     const bool in_the_way = match.OpponentInCone(man, to_place, kCone_deg, reach);
     if (!near && !in_the_way) return false;
   }
-  if (std::fabs(at.x - ball.x) > kAlong_m && match.OpponentOnTheBallsSide(goal)) return true;
+  if (std::fabs(at.x - ball.x) > kAlong_m && match.OpponentInConeFrom(kPlayers, goal, kNearBallCone_deg, kNearBallReach_m, 0.0f)) return true;
   if (kFarAlong_m > std::fabs(at.x - ball.x)) return false;
   const Near opponent = match.NearestOfOtherSide();
   if (opponent.player >= kPlayers || match.IsMarkedMan()) return false;
