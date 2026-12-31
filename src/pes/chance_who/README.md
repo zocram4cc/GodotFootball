@@ -28,6 +28,8 @@ on the pitch:
 ## Proof
 
 - `pes_match_check`, 0 differ: 711-701 seed 5 (2221 calls), 701-702 seed 3 (2221), 702-732 seed 7 with `--freehand 1` and nonsense formations (1973).
+- A check match is cut after its first 9000 frames, so every match of the same length gives the same number of calls.
+- With `--level 5` (both matches) and `--level 0` (711-701): 2221 real and 333150 made-up calls each, 0 differ.
 - Every line and both ways of every condition ran in a comparison (gcov). A harness, not kept in the tree, made up the answers of the searches and the
   situation (150 calls beside every real one: 333150, 333150 and 295950), 0 differ.
 - Whole matches in every byte of every frame, `pes_match` against the binary of `be51d8a55`: 711-701 seed 5 (35772 frames) and 701-702 seed 3
