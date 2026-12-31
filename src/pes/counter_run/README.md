@@ -33,3 +33,5 @@ with other runs (`0x140688C00`) decides, or he is too near the goal line.
   each). Mask 1681, 2171 and 1466 calls; worth 19013, 24844 and 16568; stop 250 in the second (matches do not ask it in the others).
 - Every line ran in a comparison (gcov), with a harness, not kept in the tree, making up the searches' answers and the situation: 0 differ. Untaken
   is only the guard for a player number past the 22nd.
+- Whole matches in every byte of every frame, `pes_match` against one built from the OldPes commit this is based on (`8be2cd8cf`): 711-701 seed 5
+  (51398 frames) and 701-702 seed 3 (45336 frames). Only the frame's computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
