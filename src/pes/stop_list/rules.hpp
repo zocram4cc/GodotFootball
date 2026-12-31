@@ -1,5 +1,5 @@
-// The first ten rules of the last list of the run stop rule (run_stop): may this man's run go on? Each answers whether it is over. No address of
-// PES's here: the match is asked through Match (pes_adapter.cpp).
+// The first ten rules of the last list of the run stop rule (run_stop): each answers yes when this man's run is over, no to go on to the next rule.
+// No address of PES's here: the match is asked through Match (pes_adapter.cpp).
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -41,7 +41,7 @@ class Match {
   virtual Vec3 Aim(uint32_t player) = 0;          // where his motion takes him
   virtual Vec3 NextPoint(uint32_t player) = 0;    // the point of his way he makes for
   virtual float Course(uint32_t player) = 0;      // where he runs, or looks if he is slower than 0.69 m a second
-  virtual Vec3 Velocity(uint32_t player) = 0;     // metres a second
+  virtual Vec3 Velocity(uint32_t player) = 0;     // metres a tick, INF
   virtual Vec3 Ahead(uint32_t player, int ticks, float speed) = 0;  // where his motion has him then
 
   virtual uint32_t ManOnTheBall() = 0;

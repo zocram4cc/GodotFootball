@@ -16,8 +16,9 @@ float Length(const Vec3& v) { return std::sqrt(v.y * v.y + v.x * v.x + v.z * v.z
 
 }  // namespace
 
-// Over: a second into the run an opponent is within 4 m, he runs within 22° of the line from the ball to him, 8.5 m or more along from it, and the
-// man on the ball is not turned his way (nobody on it, or a kick: over; turned 40° or more both as he faces and as he goes).
+// No when: less than a second into the run, think state 9, the line from the ball to him more than 22° off his team's way, he more than 0.8 m short
+// of the offside line, less than 8.5 m along from the ball, or no opponent within 4 m. Then over when nobody of his side is on the ball or that man
+// is kicking; else over when that man faces 40° or more off the line from the ball to him and his motion takes him 40° or more off it too.
 bool ManOnTheBallLooksElsewhere(Match& match) {
   constexpr float kAlongHisWay_deg = 22.0f, kOnside_m = -0.8f, kAlong_m = 8.5f, kOpponentNear2 = 16.0f, kTurnedAway_deg = 40.0f;
   const uint32_t man = match.Man();
@@ -38,8 +39,9 @@ bool ManOnTheBallLooksElsewhere(Match& match) {
   return kTurnedAway_deg <= std::fabs(TurnFromTo(going, from_ball));
 }
 
-// Over: the nearest opponent goes with him. He is 14 m or more ahead of the ball and 12 m from it, runs, turns and looks within 22° of his team's
-// way, the opponent stands goalward of him, within half a metre along and 2 m across, and runs that way too at no lower speed, or barely lower.
+// No when: more than 3 m short of the offside line; not 14 m ahead of the ball; the line from the ball to him, the way he runs or the next point of
+// his way more than 22° off his team's way; no nearest opponent, or one behind him, less than 0.5 m along or more than 2 m across from him, or
+// running more than 22° off that way. Then over when the opponent is as fast as he is or faster, or no more than 10 km/h slower.
 bool OpponentRunsWithHim(Match& match) {
   constexpr float kOnside_m = -3.0f, kAheadOfTheBall_m = 14.0f, kWithTheWay_deg = 22.0f, kNearTheBall2 = 144.0f;
   constexpr float kAlongBeside_m = 0.5f, kAcrossBeside_m = 2.0f, kAsFast_km_h = 10.0f;
@@ -65,8 +67,11 @@ bool OpponentRunsWithHim(Match& match) {
   return std::fabs(mine - his) <= match.PerTick(kAsFast_km_h);
 }
 
-// Over: he is straight between the ball and the goal (within 22°) two seconds into the run, not held back, beyond the line: with opponents about
-// the place he makes for, he is over once he is far beyond the ball and no opponent covers the way, or an opponent is near him.
+// No when: the line from the ball to him is more than 22° off the way his side attacks, he is busy (ThinkGoing 3 or more), his order is of kind 1,
+// less than 2 s into the run, or he is more than 3 m short of the line. More than 4° off, also no unless an opponent is within 5 m of the place found
+// for him or in a 60° cone from him towards it (as far as the place, 5 m at least). Then over when he is more than 8 m along from the ball and an
+// opponent is within 3 m of the ball in a 90° cone towards goal (0x140A4FEA0, INF); else no when less than 15 m along, with no opponent in his list,
+// or when 0x140695110 says yes (OPEN); else over when the nearest opponent is within 5 m.
 bool StraightBeyondTheBall(Match& match) {
   constexpr float kStraight_deg = 22.0f, kNotStraight_deg = 4.0f, kBeyondTheLine_m = -3.0f, kRadius_m = 5.0f, kCone_deg = 60.0f;
   constexpr float kAlong_m = 8.0f, kFarAlong_m = 15.0f, kMarked2 = 12.25f, kFree2 = 25.0f;  // 3.5 m, 5 m
@@ -100,9 +105,11 @@ bool StraightBeyondTheBall(Match& match) {
   return nearest2 <= kFree2;
 }
 
-// Over: the man on the ball, within 11 m of him and 32 m of their goal with the goal straight ahead and nobody before him, may shoot, and he stands,
-// seen from the ball, between the goal's middle and a post. Not while he is busy at his place, nor farther than 13 m from the ball with no opponent
-// within 5 m; and not when he runs off to the side the man on the ball is turned from.
+// No when: nobody has the ball, he is more than 11 m from the man who has it, the ball 32 m or more from the middle of their goal, the line to that
+// middle more than 47° off his team's way, an opponent in the man on the ball's 50°, 4.5 m cone towards it, he busy at his place, or more than 13 m
+// from the ball with no opponent within 5 m. No also when he runs off (a second on, more than 35° off the way and 8 m from the ball), unless the man
+// on the ball's motion heads 15° or more off the way to the same side. Then over when, seen from the ball, he lies between the goal's middle and a
+// post (taken 0.5 m outside it).
 bool InTheWayToGoal(Match& match) {
   constexpr float kBeside2 = 121.0f, kShootingRange2 = 1024.0f, kGoalAhead_deg = 47.0f, kCone_deg = 50.0f, kConeReach_m = 4.5f;
   constexpr float kFromBall2 = 169.0f, kOpponent2 = 25.0f, kRunsOff_deg = 35.0f, kOffFromBall2 = 64.0f, kGoesAhead_deg = 15.0f, kPost_m = 0.5f;

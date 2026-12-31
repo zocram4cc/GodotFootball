@@ -5,8 +5,9 @@
 
 namespace pes::stop_list {
 
-// Over: his side is about to cross and he may go for it, but fewer men are going than wanted (those told to go for the cross, and the three first of
-// PES's ranking who stand within the goal area's width), or one of the men told to go waits on him. Not for a man on a chance run of order kind 10.
+// No when he may not go for a cross (0x1405A8290 and 0x1406940F0 both say no), his side is not about to cross, the cross is not open to him, or he is
+// on a chance run of order kind 10. Then over when fewer men go for it than wanted (those with the order to, and the three first of PES's ranking who
+// stand within the goal area's width and can take part), or when one with the order, not held for something else, waits on him; else no.
 bool CrossNeedsMen(Match& match) {
   constexpr int kChance = 0x1E, kCenteringGet = 0x26, kKindThatStays = 10, kBestRanked = 3;
   if (!match.MayGoForACross() && !match.IsNamedForTheCross()) return false;
