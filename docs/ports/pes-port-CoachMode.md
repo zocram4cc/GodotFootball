@@ -20,6 +20,11 @@ What a side with a coach means to PES (`0x140A55CF0` is true for it):
 - **its level is Super Star**, whatever the menu's "Match Level" says: where PES makes the match (`0x141FBA473`) and where it takes over a changed plan (`0x141FCF3E3`) it asks for
   level 5 for a side with a controller. Both of ours have one, so the row did nothing. **We changed that (owner, 31-12-26):** `0x140A424E0`, the one place where a team's level is
   written (team `+0xA294`, level times 100), gets the match level for both sides (`apps/pes_match_overrides.cpp`), 0 Beginner to 6 Legend. At Super Star the match is PES's own.
+- **At Legend each man keeps his own condition (owner, 31-12-26).** PES gives a Legend team's men the best condition whatever was set, and the men of a lower team against it one step
+  less (`0x14092AF10`, by the team's level `== 6`). In PES's coach mode neither can happen, because of the level above. The other checks for Legend stay: he answers sooner
+  (`0x1405027A0`), help at the carrier is wanted (`0x140633940`), the man facing the carrier presses (`0x1406295A0`), and three more (`0x14096A4F0`, `0x1409677C0`, `0x142128C10`).
+  No reader of a team's level takes 6 for another level: PES's table of abilities (`0x142645A40`) has a column for it, and the converter that has none (`0x141FC09D0`) runs only in
+  training and behind a record such a match does not have.
 
 No other flag has to be set. `*(0x14149A470() + 0x12C)`, which skips menus, is 0 in this match: PES asks the menus.
 

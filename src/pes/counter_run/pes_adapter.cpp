@@ -64,7 +64,8 @@ constexpr uint64_t kMatchPlay = 0x116C, kMatchSinceBall = 0x11A0 /* INF: frames 
                    kRanksOfMen = 0xB2, kPitchWidthLine = 0x14, kPitchFar = 0x18, kPitchWingLine = 0x1C, kPitchRunsStop = 0x20;
 constexpr uint64_t kRegistryRuns = 0xC3, kRunsMark = 0x90, kRunsLine = 0xA0, kRunsForTheGood = 4;  // spaceRun.o
 constexpr uint64_t kGiftsReaction = 0x14;  // an ability (OPEN which) that says how soon after the ball is won he sets off
-constexpr int kCapability = 0x19, kInPlay = 1, kUnderWayAboveLevel = 2, kHighestLevel = 4;
+constexpr int kRunSwitch = 0x19;  // handed to 0x140CA1A50, which answers yes to anything in the finished game
+constexpr int kInPlay = 1, kUnderWayAboveLevel = 2, kHighestLevel = 4;
 // How many men deep in the queue may still go: by the attack level, more with the flag.
 constexpr uint8_t kRankLow = 4, kRankHigh = 6, kRankFlag = 7;
 // The wait after winning the ball: none beyond the first ability, a third of a second at the second.
@@ -83,7 +84,7 @@ class Mask {
   Mask(PesState& s, uint64_t run, uint64_t ctx_at, uint64_t team) : s_(s), run_(run), ctx_at_(ctx_at), c_(At<Context>(ctx_at)), team_(team) {}
 
   uint32_t Men() {
-    if (!Call<bool>(s_, pes_fn_140CA1A50, kCapability)) return 0;
+    if (!Call<bool>(s_, pes_fn_140CA1A50, kRunSwitch)) return 0;
     const uint64_t match_main = At<uint64_t>(Main() + kMainMatch);
     if (At<int32_t>(match_main + kMatchPlay) != kInPlay) At<uint32_t>(run_ + kNamed) = kNobody;
     if (!At<uint8_t>(c_.team + kTeamHasTheBall)) {
