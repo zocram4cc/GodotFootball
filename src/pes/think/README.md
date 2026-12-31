@@ -1,4 +1,19 @@
-# Which action a man takes
+# A think's action and its command
+
+Once a man is asked to think (`act.hpp`, PES's function `0x14092A340`):
+
+1. **Scripted cases** come first, without any thinking: a training drill holds him; he takes no part (a goalkeeper may throw); a drill decides;
+   a shoot-out waits for the next goalkeeper; a dead ball (run free by a human's pad, an order of the scene, or the pause of a stopped ball).
+2. A man already told what to do is left alone.
+3. He chooses an action (below).
+4. **His reaction delay:** while it runs, what he chose becomes a wait, unless the ball was struck away from his side and nothing tells him to
+   look up at once, or it is something that cannot wait (a run on a pass-and-go, a human's long ball or tackle...).
+5. **Last changes:** standing turned away with the ball becomes a feint; a tackle PES forbids becomes nothing; "match up" and "press" may become
+   a delay.
+6. The action becomes the command, and the man's order of this think is kept for the next one. A man the ball has just reached in his feet, with a
+   pad on his side, has his pace for the next touch set as well.
+
+## Which action a man takes
 
 Each time a man thinks he first gets an **action**: what he is doing now (run free, press, dribble on, a goalkeeper's save...). `choose.hpp` is
 PES's rules for it (function `0x14092C9F0`); `choose_adapter.hpp` shows the match to them.
@@ -16,7 +31,9 @@ PES's rules for it (function `0x14092C9F0`); `choose_adapter.hpp` shows the matc
 
 ## Proof
 
-`pes_match_check`, 0 differ in two matches (711v701 seed 5: 161,198 calls, 701v702 seed 3: 129,801), every line run. A match of the computer
+The command (`0x14092A340`): PENDING.
+
+The choice (`0x14092C9F0`): `pes_match_check`, 0 differ in two matches (711v701 seed 5: 161,198 calls, 701v702 seed 3: 129,801), every line run. A match of the computer
 against itself has no button, no human at a dead ball and few of the goalkeeper's states, so those were made up in the match's memory (some 2,700
 situations); they found two faults no whole match would have shown: the button handed as an argument was read from the turn, and the rule for
 which pad may take a dead ball was wrong. Two whole matches (35,772 and 62,397 frames) with it are the translated ones in every byte of every
@@ -25,4 +42,7 @@ frame but the clock of the frame and the build's commit (31-12-26).
 ## Open
 
 - `0x1409F5360` and `0x1409F5260` (the corrections for the restart and the goalkeeper) are translated code.
+- In the dead-ball case PES also asks whether the ball is stopped and in play for him, and would then only keep the last order; after the tests
+  before it that cannot happen, so the rules leave it out.
+- What makes the command of an action (`0x1409F5240`) is translated code.
 - PES asks "does someone hold the ball" in step 6 by testing for anybody but man 0; surely meant anybody. It is kept as PES does it.

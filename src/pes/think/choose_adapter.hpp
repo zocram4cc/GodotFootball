@@ -25,6 +25,8 @@ inline constexpr uint64_t kBallState = 0x2920, kKeeperBrain = 0x968, kKeeperBrai
 inline constexpr uint64_t kBrainAnswered = 0x4BDA, kTurnUnknown14 = 0x14, kEventUnknown2D = 0x2D, kInfoUnknown4 = 0x04;
 inline constexpr uint64_t kMotionNextByte = 0x03, kPadUnknown06 = 0x06, kPadCount = 0x68;
 inline constexpr int kPadCountNotHis = 2;  // from this count on a pad counts only for its own man
+inline constexpr int kBallHeld = 4;         // INF: PES's state of a ball a goalkeeper holds
+inline constexpr uint8_t kNoButtonFrom = 0xF8, kButtonCodeBits = 0x7F;  // a button's byte: codes from the first on are none; the top bit is no part of one
 inline constexpr uint64_t kAssertKeeperMotion = 0x142632B78;  // PES's text for its log
 
 // The man in one think, as choose.hpp asks about him.
@@ -57,7 +59,7 @@ class Chooser : public Match {
   bool ButtonIsPressed() const { return turn_.order != 0 && Code(turn_.order) != 0; }
   int ActionOfTheButton() { return CallFromPesFrame<int>(s_, pes_fn_140A65C80, Code(button_)); }
   bool HasCaughtTheBall() const {
-    return At<uint8_t>(analysis_ + kAnalysisKeeperHolds + side_) != 0 && At<int32_t>(ball_ + kBallState) == 4;
+    return At<uint8_t>(analysis_ + kAnalysisKeeperHolds + side_) != 0 && At<int32_t>(ball_ + kBallState) == kBallHeld;
   }
   bool HasAPad() const { return n_ < kPlayers && PadOf(n_); }
   void NoteThePad() { Note(CallFromPesFrame<int>(s_, pes_fn_14043B870, Pads(), n_)); }
@@ -134,7 +136,7 @@ class Chooser : public Match {
   const Running& Running_() const { return At<Running>(motion_); }
   static uint8_t Code(uint64_t button) {  // of a button PES's controls report
     const uint8_t code = At<uint8_t>(button);
-    return code < 0xF8 ? code & 0x7F : 0;
+    return code < kNoButtonFrom ? code & kButtonCodeBits : 0;
   }
   // A pad of his side that may take it: the first one that is either his, or whose count at +0x68 is below 2 (OPEN: what it counts).
   bool HasAPadThatMayTake() {
