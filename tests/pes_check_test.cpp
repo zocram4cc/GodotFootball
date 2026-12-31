@@ -35,6 +35,14 @@ void UsesALocal(PesState& s) {
   Theirs(s);
 }
 void CallsAChecked(PesState& s) { pes::CheckReplaced(s, "inner", Theirs, Theirs, {{AddressOf(&answer), sizeof answer}}); }
+// The same by hand, straight into what each is named to write: no log sees it.
+void ByHand(PesState&) {
+  cache += 1;
+  answer = cache * 10;
+}
+void CallsOneByHand(PesState& s) {
+  pes::CheckReplaced(s, "by hand", Theirs, ByHand, {{AddressOf(&answer), sizeof answer}, {AddressOf(&cache), sizeof cache}});
+}
 
 // The calls that differed in one check of `ours` against Theirs, with `answer` alone named.
 uint64_t Differ(const char* name, void (*ours)(PesState&)) {
@@ -56,6 +64,7 @@ TEST(PesCheck, TakesAStoreBeyondTheNamedMemoryThatOursMakesToo) {
   EXPECT_EQ(cache, 6u);  // PES's count was put back before ours ran: counted once
   EXPECT_EQ(Differ("local", UsesALocal), 0u);
   EXPECT_EQ(Differ("nested", CallsAChecked), 0u);
+  EXPECT_EQ(Differ("nested by hand", CallsOneByHand), 0u);
 }
 
 TEST(PesCheck, ReportsAStoreOursLeavesOut) { EXPECT_EQ(Differ("left out", LeavesTheCacheOut), 1u); }

@@ -53,6 +53,9 @@ struct Stray {
 };
 uint8_t& Byte(uint64_t at) { return *reinterpret_cast<uint8_t*>(at); }
 HeapUse* g_heap_use = nullptr;  // of the call that is watched
+// While the ours of a check runs: what the functions written by hand that it calls are named to write. Theirs stored that through PesMem;
+// ours may store it straight through At<T>(), which no log sees.
+std::vector<Written>* g_named_below = nullptr;
 bool g_in_theirs = false;       // PES's side of a check runs
 
 void Report() {
@@ -162,7 +165,19 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   size_t k = 0;
   for (const Written& w : written) std::memcpy(reinterpret_cast<void*>(w.at), memory_before[k++].data(), w.bytes);
   for (const Stray& w : strays) Byte(w.at) = w.before;
+  std::vector<Written> below, *const outer_below = g_named_below;
+  g_named_below = &below;
   const HeapUse our_heap = watched(ours, our_stores);
+  g_named_below = outer_below;
+  if (outer_below) {
+    outer_below->insert(outer_below->end(), written.begin(), written.end());
+    outer_below->insert(outer_below->end(), below.begin(), below.end());
+  }
+  const auto named_below = [&](uint64_t at) {
+    for (const Written& w : below)
+      if (at - w.at < w.bytes) return true;
+    return false;
+  };
 
   for (size_t n = 0; n < our_stores.size(); ++n) {
     const auto [at, value] = our_stores[n];
@@ -172,7 +187,7 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
     else if (!named(at) && !IntoOwnBlock(our_heap, at, n)) differ("ours alone writes", at, 0, value);
   }
   for (const Stray& w : strays)
-    if (!w.ours) differ("PES also writes", w.at, w.after, Byte(w.at));
+    if (!w.ours && !named_below(w.at)) differ("PES also writes", w.at, w.after, Byte(w.at));
     else if (Byte(w.at) != w.after) differ("another value at", w.at, w.after, Byte(w.at));
   if (outer)  // the check around this one sees what ours stored, but not where only this call could look
     for (size_t n = 0; n < our_stores.size(); ++n)
@@ -205,7 +220,8 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   tally.differ += differs;
 }
 
-void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char*, std::initializer_list<Written>) {
+void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char*, std::initializer_list<Written> written) {
+  if (!g_in_theirs && g_named_below) g_named_below->insert(g_named_below->end(), written.begin(), written.end());
   g_in_theirs ? theirs(s) : ours(s);
 }
 
