@@ -123,8 +123,7 @@ void Mark(PesState& s, Marking& marking, const Side& side, uint64_t team, bool t
   pes::Call(s, pes_fn_1405346E0, AddressOf(marking), AddressOf(side), team, AddressOf(listed[0]));
 
   for (int k = 0; k < kTeamSize; ++k) {
-    if (IsPlayer(At<uint32_t>(team + kTeamMarks + 4 * k))) {
-      if (At<uint8_t>(team + kTeamHasTheBall) != 0) continue;
+    if (IsPlayer(At<uint32_t>(team + kTeamMarks + 4 * k))) {  // PES asks here again whether the ball is ours; it was not, above
       if (pes::Call<bool>(s, pes_fn_140A40000, order_of(team, k), int(kMark), ours * kTeamSize + k, team)) pes::Call(s, pes_fn_140A42940, team, k, int(kMark));
       continue;
     }
