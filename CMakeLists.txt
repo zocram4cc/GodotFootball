@@ -212,6 +212,7 @@ if(_pes_frame_layer)
       src/pes/defender_press/pes_adapter.cpp
       src/pes/marking/orders.cpp
       src/pes/marking/handover.cpp
+      src/pes/marking/needs.cpp
       src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp

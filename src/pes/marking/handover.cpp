@@ -37,15 +37,15 @@ int Wait(PesState& s, const Side& side, uint64_t team, int number) {
 
 void HandOver(PesState& s, Marking& marking, const Side& side, uint64_t team, uint64_t order_of_opponents) {
   const uint64_t record = AddressOf(marking), who = AddressOf(side);
-  uint8_t set_piece = 0;  // what the pass that lists the men to mark tells the later ones
+  uint8_t count = 0;  // of the opponents listed to be marked
   pes::CallFromPesFrame(s, pes_fn_140531490, record, who, team, order_of_opponents);
   pes::CallFromPesFrame(s, pes_fn_140531810, record, who, team);
   pes::CallFromPesFrame(s, pes_fn_140531260, record, who, team);
-  pes::CallFromPesFrame(s, pes_fn_1405325E0, record, who, team, order_of_opponents, AddressOf(set_piece));
+  pes::CallFromPesFrame(s, pes_fn_1405325E0, record, who, team, order_of_opponents, AddressOf(count));
   pes::CallFromPesFrame(s, pes_fn_14052F4F0, record, who, team);
-  pes::CallFromPesFrame(s, pes_fn_140530320, record, who, team, int(set_piece));
-  pes::CallFromPesFrame(s, pes_fn_14052F720, record, who, team, int(set_piece));
-  pes::CallFromPesFrame(s, pes_fn_140532F70, record, who, team, int(set_piece));
+  pes::CallFromPesFrame(s, pes_fn_140530320, record, who, team, int(count));
+  pes::CallFromPesFrame(s, pes_fn_14052F720, record, who, team, int(count));
+  pes::CallFromPesFrame(s, pes_fn_140532F70, record, who, team, int(count));
 
   const uint64_t match = At<uint64_t>(Main() + kMainMatch);
   const int now = At<int32_t>(match + kMatchFrame);
