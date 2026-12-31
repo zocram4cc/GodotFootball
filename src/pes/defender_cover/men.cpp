@@ -203,7 +203,8 @@ uint32_t Covering::Search(const CoverMemory& memory, const Cover& cover, int i) 
     const float from_body = Length(body.x - spot.x, body.z - spot.z);
     float score = from_place;
     if (man == partner && favoured && n.close_to_point > score && n.close_to_point > from_body) score += n.close_bonus;
-    const float ball_frames = Length(body.x - ball.x, body.z - ball.z) / per_frame, his_frames = from_body / per_frame;
+    // The ball's way to the place against his.
+    const float ball_frames = Length(spot.x - ball.x, spot.z - ball.z) / per_frame, his_frames = from_body / per_frame;
     const float head_start = memory.last.men[i] == k ? FpsAsFloat() / n.head_start_divisor : 0.0f;
     bool in_time = true;
     if (head_start + ball_frames > his_frames) in_time = !(std::abs(his_frames - ball_frames) > FpsAsFloat() / n.arrive_divisor - head_start);

@@ -84,8 +84,7 @@ bool Covering::HighBallAtOurGoal(int line) {
 // The least depth a place may have.
 float Covering::FloorOfCover(const Cover& cover) {
   const Places& n = kPes.places;
-  const int behind = cover.line == kMidfield ? kBackLine : cover.line == kForwardLine ? kMidfield : cover.line;
-  float floor = behind == kBackLine ? At<float>(team_ + kTeamBackLineRear) : Block(behind).front;
+  float floor = cover.line == kForwardLine ? Block(kMidfield).front : At<float>(team_ + kTeamBackLineRear);
   if (cover.line == kBackLine) {
     if (HighBallAtOurGoal(kBackLine)) {
       floor += n.high_ball_floor;
@@ -97,7 +96,7 @@ float Covering::FloorOfCover(const Cover& cover) {
     constexpr float kPercent = 100;
     float keeps = (back - middle) * Set().mf_limit_rate / kPercent + middle;
     if (n.lines_apart > float(std::abs(int32_t(keeps - back)))) keeps = back + n.lines_apart;
-    if (!(floor < keeps)) floor = keeps;
+    floor = middle < keeps ? middle : keeps;  // here the line's rear above does not count
   }
   const float deepest = -Field(kFieldGoalAreaLine) - n.behind_goal_area;
   float most = forward_ * cover.seed.x - n.below_the_seed;
@@ -137,7 +136,7 @@ Vec3 Covering::Place(const Cover& cover, bool first) {
       bool played = IsPlayer(LastTouch());
       if (!played) {
         const uint32_t next = At<uint32_t>(analysis_ + kAnalysisNextMan);
-        played = IsPlayer(next) && n.holder_near > DistanceToBall(next);
+        played = IsPlayer(next) && n.next_man_near_squared > At<Distances>(analysis_ + kAnalysisBallDistances).Squared(next);
       }
       if (played) {
         if (pes::Call<uint32_t>(s_, pes_fn_140A74EC0, Events(), match_) < uint32_t(Fps() * n.after_kick_off_seconds)) {

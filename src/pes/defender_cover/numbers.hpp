@@ -83,7 +83,7 @@ struct Places {
   Band own_area{-10, 2};                              // about the box's line: how far "back" turns to the goal
   Band wide{10, 5};                                   // |z| from, to half width less this: coverAdjustAngle
   float goal_front_half_width_adds = 5;               // the ball so near the middle
-  float holder_near = 25;                             // or its next man so near it
+  float next_man_near_squared = 25;                   // m2: or the man next at it within 5 m
   int after_kick_off_seconds = 6;
   Band beaten{40, 75};                                // degrees between the first man's bearing and coverDfAngle2: how far the man side opens
   Band far_out{1, 11};                                // of f: metres in front of the own area's line

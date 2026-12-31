@@ -47,3 +47,9 @@ The counting of the lines (`14063FA70`), who is on the ball's side of his line (
 ## Proof
 
 Evidence: [pes-re-defensive-shape](../../../docs/re/pes-re-defensive-shape.md) 4, 15 and 16; the settings in [the atlas](../../../docs/atlas/defenceCover.md).
+
+`pes_match_check` runs PES's own code and these functions on the same state and compares answer, registers, every written byte and the dice.
+
+- Two matches, 0 differ: `0x1406315B0` 540 and 2228 calls, `0x14062ACF0` 60221 and 177079, `0x140630150` 10 and 287.
+- Made-up situations put into a running match (ball, lines, men, orders, settings, the pass's memory) reach what no match reaches: 40500 calls of
+  `0x1406315B0`, 0 differ. With them every line of the four `.cpp` files ran in a comparison (gcov).
