@@ -57,7 +57,7 @@ constexpr uint64_t kMatchPlay = 0x116C, kMatchFrame = 0x1198, kMainMatch = 0x270
                    kAnalysisBall = 0x2482C, kRanksOfMen = 0xB2, kBodyPlace = 0x55C, kBodyFacing = 0x554, kPitchRunsStop = 0x20,
                    kRecordPassing = 0x24, kRecordSkills = 0x48, kRegistryRuns = 0xC3, kRunsMargin = 0x74;
 constexpr int kInPlay = 1;
-constexpr int kCapability = 0x17;                  // of the match's level: without it no chance runs at all (0x140CA1A50)
+constexpr int kRunSwitch = 0x17;                   // handed to 0x140CA1A50, which answers yes to anything in the finished game
 constexpr uint32_t kWeightedPass = 13;                        // a skill, by its bit: it adds to the passer's number
 constexpr int kHolePlayer = 9, kDefensiveFullBack = 17;       // playing styles, by their bit (docs/re/pes-re-playing-styles.md)
 
@@ -84,7 +84,7 @@ class Mask {
   Mask(PesState& s, uint64_t run, const Context& c, uint64_t team) : s_(s), run_(run), c_(c), team_(team) {}
 
   uint32_t Men() {
-    if (!Call<bool>(s_, pes_fn_140CA1A50, kCapability)) return 0;
+    if (!Call<bool>(s_, pes_fn_140CA1A50, kRunSwitch)) return 0;
     if (!At<uint8_t>(c_.team + kTeamHasTheBall) || At<int32_t>(Match() + kMatchPlay) != kInPlay) ForgetWhoSetOff();
     for (uint64_t note = kByTheFirstSearch; note < kNotesEnd; note += 4) Note(note) = kNobody;  // noted anew each time
     if (At<int32_t>(c_.team + kTeamUnknownA508) == 0) return 0;
