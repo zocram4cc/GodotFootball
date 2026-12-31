@@ -162,6 +162,7 @@ if(_pes_frame_layer)
       src/pes/carrier_asked_for/pes_adapter.cpp
       src/pes/carrier_long_ball/pes_adapter.cpp
       src/pes/carrier_early_cross/pes_adapter.cpp
+      src/pes/carrier_change_sides/pes_adapter.cpp
       src/pes/carrier_passes/passes.cpp
       src/pes/carrier_passes/pes_adapter.cpp
       src/pes/carrier_list/list.cpp
