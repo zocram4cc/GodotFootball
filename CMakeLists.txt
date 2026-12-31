@@ -370,7 +370,3 @@ if(WIN32)  # the layer is clang's and the rest GCC's: what both make of an inlin
 endif()
 enable_testing()
 add_subdirectory(tests)
-
-# TEMPORARY coverage of one adapter
-set_property(SOURCE src/pes/counter_run/pes_adapter.cpp APPEND PROPERTY COMPILE_OPTIONS --coverage)
-target_link_options(pes_match_check PRIVATE --coverage)
