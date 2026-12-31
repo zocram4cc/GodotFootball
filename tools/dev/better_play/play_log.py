@@ -23,6 +23,7 @@ KINDS = ("shoot clear in_front into_space forward change_sides safe cross early_
          "keeper_short keeper_pass coached pattern k24 nothing").split()
 KICK = "tick kind sub side man up across play restart period chose ago room near open stage".split()
 PASSES, CLEARANCE, SHOT = (1, 2, 3, 16), 4, 5  # of a kick; also 6 a touch on the run, 7 a ball taken (each man's sums were compared with PES's own)
+HALVES = (1, 3)  # of the periods; behind them come extra time and the shoot-out
 LENGTH, BOX_LINE = 105.0, 36.0  # metres; from halfway to the edge of the box
 
 MAN = ["match", "side", "id", "minutes", "motm", "rating", "dribbled_m", "speed_kmh"] + ROWS + [w + "_of" for w in WITH_PART] + STOOD + ["think_" + k for k in KINDS]
@@ -108,7 +109,7 @@ def attacks(packed):
     kicks = [dict(zip(KICK, map(float, line.split()))) for line in zlib.decompress(packed).decode().splitlines()]
     out, now = [], []
     for kick in kicks:
-        if kick["side"] not in (0, 1):
+        if kick["side"] not in (0, 1) or kick["period"] not in HALVES:
             continue
         if now and (kick["side"] != now[-1]["side"] or kick["period"] != now[-1]["period"]):
             last = now[-1]
