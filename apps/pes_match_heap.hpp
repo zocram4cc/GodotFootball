@@ -15,6 +15,7 @@ class Heap {
   uint64_t Alloc(uint64_t size, uint64_t align);  // a block of zeros, as PesHeap::Alloc's contract has it
   uint64_t Resize(uint64_t va, uint64_t size);
   void Free(uint64_t va);                         // a block of the state's is left alone
+  void TakeAgain(uint64_t va);                    // the last Free of this block undone (the check build)
   static bool Holds(uint64_t va) { return va >= PesHeap::kArenaVa && va < PesHeap::kArenaVa + kBytes; }
   uint64_t Used() const { return next_ - PesHeap::kArenaVa; }
   void Write(FILE* to) const;  // heap.txt of a saved state: where it ends, then the free blocks
