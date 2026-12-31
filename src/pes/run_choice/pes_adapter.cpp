@@ -5,6 +5,7 @@
 
 #include "../pes_replace.hpp"
 #include "../runs/memory.hpp"
+#include "../runs/runs.hpp"
 #include "../team_shape.hpp"
 
 #define PES_FUNCTIONS(X) X(140A85AA0) X(141E53540) X(140601D80) X(1405AC450) X(140A429A0) X(140A42A30) X(140A42A40) X(140A40820)
@@ -20,6 +21,7 @@ using pes::Call;
 using pes::runs::Context;
 using pes::runs::kSelectorAction;
 using pes::runs::kTeamStates;
+using enum pes::runs::Run;
 using pes::shape::AddressOf;
 using pes::shape::kPlayers;
 using pes::shape::kTeamSize;
@@ -27,8 +29,6 @@ using pes::shape::Vec3;
 
 enum { RAX = 0, RCX = 1, RDX = 2, R8 = 8 };
 
-// PES's numbers of the runs that need their own words here.
-constexpr int kChance = 0x1E, kCounter = 0x1F, kLineBreak = 0x20;
 constexpr uint32_t kChanceAlways = 0xD, kChanceOneOnly = 0xE;  // kinds of chance run (OPEN what they are): taken without the test, one a time
 
 // A kind of run (an object in the manager): the men it weighs, best first once sorted, and what it knows of each.
