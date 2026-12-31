@@ -58,5 +58,6 @@ Evidence: [pes-re-defensive-shape](../../../docs/re/pes-re-defensive-shape.md) 4
 - Two matches, 0 differ: `0x1406315B0` 540 and 2228 calls, `0x14062ACF0` 60221 and 177079, `0x140630150` 10 and 287.
 - Made-up situations put into a running match (ball, lines, men, orders, settings, the pass's memory) reach what no match reaches: 40500 and 41700 calls of
   `0x1406315B0` in the two matches, 0 differ. With them every line of the module ran in a comparison (gcov: `when.cpp` 98 of 98, `places.cpp` 305 of 305,
-  `men.cpp` 235 of 235, `pes_adapter.cpp` 95 of 95).
+  `men.cpp` 235 of 235, `pes_adapter.cpp` 95 of 95, `cover.hpp` 14 of 14; `numbers.hpp` holds no code). The situations are made by a harness in the check
+  build that is not kept in the repository.
 - The two matches: teams 711 against 701, seed 5, 9000 frames; 701 against 702, seed 3, 20000 frames. Between them they ask `0x1406315B0` 2768 times.

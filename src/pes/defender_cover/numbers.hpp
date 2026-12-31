@@ -36,10 +36,14 @@ inline constexpr uint64_t kMaxWaitTime = 0x8C;        // steps of this pass (doc
 
 // The rest is written in the program.
 
+// With more men than this on the pitch in the back line, the one on the ball's side is let be: he need not give ground, keep the middle
+// or keep within the box's width.
+inline constexpr int kBackThree = 3;
+
 // Until when the team covers at all (0x140632210, 0x14062ACF0, 0x14062ADE0).
 struct When {
   float carrier_near_the_covered = 25;  // the man covered must be so near the ball
-  float line_hysteresis = 1;            // once covering, the ball may be so far beyond the line
+  float line_hysteresis = 1;            // once covering, the line is so much nearer our goal
   int settled_seconds = 7;              // after a kick-off the line below is the goal line; later the coach's Defensive Line
   float slider_steps = 10;
   float frontline_low = 20, all_out_low = -8, all_out_high = 22;  // the line from slider 0 to 10; Frontline Pressure ends at the goal line
@@ -68,7 +72,7 @@ struct Placed {
 // The point the places are measured from (0x14062EF30).
 struct Seed {
   float carrier_ahead_seconds = 0.8f;
-  Band carrier_from_our_goal{20, 30};  // nearer, the seed is the carrier; farther, the covered man ahead of him
+  Band carrier_from_our_goal{20, 30};  // nearer, the seed is the carrier a moment ahead; farther, the covered man's side or depth comes in
 };
 
 // The two places (0x140631DE0, 0x14062F2B0, 0x14062EDC0, 0x14062D790, 0x14062FE40).
