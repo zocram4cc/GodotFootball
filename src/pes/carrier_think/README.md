@@ -10,8 +10,8 @@ What the computer's man with the ball does each time he thinks, in PES's order. 
 3. **He looks around:** which parts of the think are due this frame, what he sees of every man ([carrier_passes](../carrier_passes/README.md)),
    how far the attack is, his plan step (below) and what he sees of each pass.
 4. If he is in the middle of a kick, he goes through with it; nothing else is thought of.
-5. Otherwise he forgets his last choice and, unless a human steers him, keeps a dribble (a goalkeeper: a pass) ready, so that there is always
-   something to do.
+5. Otherwise he forgets his last choice and, unless a human steers him, keeps a carry ready, so that there is always something to do: a dribble,
+   and his side's goalkeeper a choice of his own in its place (number 19; what it makes him do is not read).
 6. For 0.1 s after his own kick he thinks of nothing new.
 7. When due, he puts his thoughts in order by his plan ([carrier_list](../carrier_list/README.md)), thinks them through, and takes the first
    one no rule forbids ([carrier_choice](../carrier_choice/README.md)).
@@ -39,4 +39,4 @@ other leftovers on the stack and one float of the brain came out different ([how
 ## Open
 
 - The last value PES gives its cone (1) has no known meaning.
-- What makes a keeper pass rather than a dribble the thing kept ready (PES's function `0x140A638C0`).
+- What the goalkeeper's own carry (choice 19) makes him do.
