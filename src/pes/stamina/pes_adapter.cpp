@@ -93,8 +93,7 @@ void Fill(PesState& s) {
 float Speed_kmh(PesState& s, const Player& player, float ticks_per_second) {
   const uint64_t motion = Call<uint64_t>(s, pes_fn_140A48A10, Main(), player.Number());
   float room[4] = {};
-  s.set_x_f32(2, kSlowest_mPerS / ticks_per_second);  // the third argument, a float
-  const float* v = &At<float>(Call<uint64_t>(s, pes_fn_140A6C6D0, motion, reinterpret_cast<uint64_t>(room)));  // metres a tick
+  const float* v = &At<float>(Call<uint64_t>(s, pes_fn_140A6C6D0, motion, reinterpret_cast<uint64_t>(room), kSlowest_mPerS / ticks_per_second));  // metres a tick
   return ticks_per_second * 60.0f * 60.0f / 1000.0f * std::sqrt(v[1] * v[1] + v[0] * v[0] + v[2] * v[2]);
 }
 
