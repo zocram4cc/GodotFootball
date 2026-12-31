@@ -44,7 +44,7 @@ Verdict (CONFIRMED structure, INF on the corridor geometry): **4** = shoot-zone 
 
 ## 3. T+0x87CD: the table and what 1/2/3 are (CONFIRMED structure; INF on the class meaning)
 
-Function `FUN_1405F9CD0(this, side, B, rec)` (bridge decompile `dec_1405F9CD0.c`; the loop at `0x1405F9E20..E68` is in this body, `int3` pad at `0x1405F9CC7`-ish, the head is `0x1405F9CD0`).
+Function `FUN_1405F9CD0(this, set, B, rec)` (`set`: 0 in play, 1 at a stoppage; the side is `this+0x110`) (bridge decompile `dec_1405F9CD0.c`; the loop at `0x1405F9E20..E68` is in this body, `int3` pad at `0x1405F9CC7`-ish, the head is `0x1405F9CD0`).
 
 - Loop over the team's 11 slots (`iVar11 = 0..10`, slot class `iVar4 = *(this+0x128 + 4·slot)`). Group `lVar6 = 0` (class ∉ 3..9 or 0), `1` (classes 3–6), `2` (classes 7–9). Each slot appends a 8-byte entry to `rec[group]` (count byte `+0x58`); if the slot is on pitch (`MI+0x1748 + side·11 + slot`, flag `bVar14`), the on-pitch count byte `+0x59` is incremented too.
 - Output: for `k = 0..2`, `*(B + 20·k + 60·r9 + 0x7B20) = rec[k][+0x58]` (total in group) and `*(B + 0x7B21 + 20·k + 60·r9) = rec[k][+0x59]` (**on-pitch in group**), with `r9 = [this+0x10C]`.
@@ -163,7 +163,7 @@ The copier `FUN_140AC0280` (VA `0x140AC0280`, 50 lines) writes `bp+0xE6` (= K+0x
 
 Chain (decompile + asm):
 
-- `FUN_1405F9CD0(this, side, B, rec)` writes `B+0x7B20 + 20k + 60·r9` (total) and `B+0x7B21 + 20k + 60·r9` (on-pitch), with `r9 = byte(this+0x10C)` (`0x1405F9E20`). **T+0x87CD = on-pitch count of group k=2 when r9 = 1** (`B+0x7B85`, `B = T+0xC48`).
+- `FUN_1405F9CD0(this, set, B, rec)` writes `B+0x7B20 + 20k + 60·r9` (total) and `B+0x7B21 + 20k + 60·r9` (on-pitch), with `r9 = byte(this+0x10C)` (`0x1405F9E20`). **T+0x87CD = on-pitch count of group k=2 when r9 = 1** (`B+0x7B85`, `B = T+0xC48`).
 - `this+0x10C` is stored by `FUN_1405EBFA0(ctx, p2, team, sel)` (`dec` line 43: `*(char*)(ctx+0x10C) = param_4`; VA `0x1405EBFA0`), called by `FUN_1405EC600(…, side, T, sel, …)` (`dec` line 116), called by `FUN_14051D9E0(param_1, p2, sel, p4, p5)` (VA `0x14051D9E0`, the role-rebuild routine; `FUN_1405EC600(param_1, 0/1, p2, sel)` for each side).
 - Init: `FUN_14051F490` writes `+0x10C = 2` (`0x14051F5A7`, `movl $2`), so `r9 = 2` (rows 6–8) until the first build.
 - **Selector values** (the four callers of `FUN_14051D9E0`, bridge decompiles):

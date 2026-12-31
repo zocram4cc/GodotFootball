@@ -46,7 +46,8 @@ definition wins when the program is linked. `src/pes/ball_flight` (gravity, drag
    ```
 
    PES follows the Windows x64 convention: arguments in `rcx`, `rdx`, `r8`, `r9` (`s.gpr[1]`, `[2]`, `[8]`, `[9]`), floats in `xmm0` to `xmm3`,
-   further ones on the stack above the return address and four empty slots.
+   further ones on the stack above the return address and four empty slots. Take every argument out of `s` before anything calls into PES, also
+   from a constructor: a call changes these registers. The check does not see a store that then goes to a wrong place through `At<>`.
 4. Add your `.cpp` files to `_pes_by_hand` in `CMakeLists.txt`. They compile with `-ffp-contract=off`: PES's arithmetic is reproduced to the last bit
    only with `float` and the same order of operations.
 5. `cmake --build build --target pes_match` (the set of replaced functions changed, so the layer is translated again). Do not link a library made
