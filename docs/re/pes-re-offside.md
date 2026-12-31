@@ -241,20 +241,21 @@ and the ball is never offered the ball.** Note this is the carrier's own line, n
 
 ### 4.2 What does NOT read the flags (OBS decompiles, 2026-10-14)
 
-The off-ball run selectors' stop tests were checked for the same block and read none of it:
+The off-ball run selectors' stop tests were checked for the same block. The own stop tests below read none of it, but the common test they share
+does read the referee's offside line (corrected 31-12-26 from the code: `0x140688C00`, `src/pes/run_stop/README.md`):
 
 | function | role | offside reads |
 |---|---|---|
-| `FUN_140688c00` (0x140688c00) | common run stop test | none (open-play, possession, carrier/PASS_GET, loose-ball, target reached, `s·x > F[4]+2.5`, last pass) |
+| `FUN_140688c00` (0x140688c00) | common run stop test | `MA+0x44+0x14·(other)` through `FUN_140a4c9a0` (margins +0.7, −10, −8 and others) and `FUN_1405951b0` (+1.5, +0.7, −2.5 and others; a loose ball or its receiver moves the line out) |
 | `FUN_140607a60` (0x140607a60) | Chance stop test | none (pad-controlled, carrier, PASS_GET, 11-frame minimum, then the common test) |
 | `FUN_140612830` (0x140612830) | LineBreak stop test | the ball line only: `FUN_140a4c720(MA+0x2482c, runner.x, team+0x254, −1.8 @0x1425cdbe0)` |
 | `FUN_140620900` (0x140620900) | PostPlay stop test | the ball line only: `FUN_140a4c720(runner.x, MA+0x2482c, team+0x254, −2.5 @0x1425c74d0)` |
 | `FUN_14059ba60` (0x14059ba60) | the Chance target search behind the score of `spaceRun.o` | no `MA+0x44` / no flag words |
 
-⇒ **PES's attackers do not hold a run because of offside.** A run is stopped by the ball line
-(±1.8–2.5 m), not by the offside line; PES runs a player offside and lets the referee's flag stop the
-play. The `spaceRun.o` key `checkOffsideLineDistX 12` is listed in pes-re-off-ball.md §1.5 but no reader
-among the run selectors uses it — open item O3 of that report still stands.
+⇒ **PES does end a run for offside, but not at the line itself**: the common test ends it when the man is beyond the line by a margin while the
+other conditions of the rule hold (for instance 1.5 m once he has reached his place, 0.7 m after 0.8 s with his side's man soon at the ball). The
+`spaceRun.o` key `checkOffsideLineDistX 12` is listed in pes-re-off-ball.md §1.5 but no reader among the run selectors uses it — open item O3 of
+that report still stands.
 
 ---
 

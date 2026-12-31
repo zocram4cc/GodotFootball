@@ -107,6 +107,9 @@ The **orders** of a side come from the team's side of the AI, which is partly re
 [the three lines](../src/pes/team_lines/README.md), [their width](../src/pes/line_width/README.md), [places in them](../src/pes/line_places/README.md),
 [support](../src/pes/support/README.md), [runs](../src/pes/runs/README.md). Which of them writes which order is **OPEN**.
 
+A run without the ball ends by one rule four kinds of run share, [run_stop](../src/pes/run_stop/README.md): the ball coming to him, the line, the
+man on the ball turning from him, another man doing the same job.
+
 ## What goes in
 
 | input | where it enters | what it changes | verdict |
