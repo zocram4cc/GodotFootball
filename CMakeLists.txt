@@ -207,6 +207,8 @@ if(_pes_frame_layer)
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
       src/pes/defender_press/pes_adapter.cpp
+      src/pes/match_up/match_up.cpp
+      src/pes/match_up/pes_adapter.cpp
       src/pes/footwork/direction.cpp
       src/pes/footwork/pes_adapter.cpp
       src/pes/carrier_in_front/pes_adapter.cpp
