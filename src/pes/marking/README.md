@@ -38,7 +38,9 @@ depth (`0x140531260`) and the list of who needs a marker (`0x1405325E0`). The fi
 PES's own functions and these run on the same state in `pes_match_check`, which compares every written byte of the marking record, the team's orders, their
 history and places and the marks.
 
-- Two matches, 0 differ: teams 711 against 701, seed 5, 9000 frames, and 701 against 702, seed 3, 20000 frames: `0x140534A20` 2762 and 12994 calls.
-- Made-up situations put into the same matches (marks and orders, waits, the record, the match's state, positions and ratings): 8280 and 9744 calls of
-  `0x140534A20`, 0 differ; `0x1405346E0` inside them 5973 and 13191. With them every line ran (gcov: `orders.cpp` 80 of 80, `handover.cpp` 46 of 46,
-  `pes_adapter.cpp` 16 of 16; the headers hold no code) and every branch went both ways. The harness is not kept in the repository.
+- Four matches, 0 differ: teams 711 against 701, seed 5, 9000 frames (level 6, and again with `--level 0`), 701 against 702, seed 3, 20000 frames, and seed
+  7, 9000 frames with `--level 2`: `0x140534A20` 2076, 2525, 11195 and 2762 calls.
+- Made-up situations put into the same matches (marks and orders, waits, the record, the match's state, positions, lines, ratings, the marking table, free
+  kicks and restarts): 4152, 2520, 5592 and 2760 calls of `0x140534A20`, 0 differ, with the passes compared inside (`0x1405325E0` 3001, 1955, 8881 and 3251
+  calls). With them every line ran (gcov: `orders.cpp` 80 of 80, `handover.cpp` 46 of 46, `needs.cpp` 130 of 130, `pes_adapter.cpp` 37 of 37; the headers
+  hold no code). The harness is not kept in the repository.
