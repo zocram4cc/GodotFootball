@@ -56,7 +56,8 @@ each logic frame, each man                                                    0x
 | `0x14210F110` | which of them he does | [readable](../src/pes/carrier_choice/README.md) |
 | the thoughts themselves | shot, pass forward, into space, in front of goal, one-two; what he sees of each pass | [shot](../src/pes/carrier_shot/README.md), [forward](../src/pes/carrier_forward/README.md), [space](../src/pes/carrier_space/README.md), [in front](../src/pes/carrier_in_front/README.md), [one-two](../src/pes/carrier_one_two/README.md), [passes](../src/pes/carrier_passes/README.md) |
 | the other thoughts | safe pass, long ball, crosses, clearance, dribble, feint, the keeper's passes | translated |
-| `0x142111DB0`, `0x1421128D0` | the man without the ball | translated |
+| `0x142111DB0` | the man while his side has the ball | [readable](../src/pes/side_has_ball/README.md) |
+| `0x1421128D0` | the man while the other side has it | [readable](../src/pes/without_ball/README.md) |
 | `0x142104C90` | the goalkeeper | translated; [rushing out](../src/pes/keeper_rush/README.md) and [saves](../src/pes/keeper_save/README.md) are readable |
 | `0x14210DD60` | the man in the middle of a kick | translated |
 | `0x1406295A0` | what MATCH_UP (facing the carrier) becomes | translated |
@@ -96,7 +97,7 @@ A frame without a think keeps the last command (`0x14092A010`). (C)
 |---|---|
 | He has the ball, or is about to | the man at the ball (`0x142110D30`): he decides himself |
 | Receiving a pass | his action PASS_GET comes from his side (INF); how he takes the ball is [first touch](../src/pes/trap_target/README.md) and [its permission](../src/pes/trap_permission/README.md) |
-| His side has the ball | his side's order, else BASE_POSITION (`0x142111DB0`) |
+| His side has the ball | a man of the field: his side's order, else BASE_POSITION. The goalkeeper: where he waits, and whom he throws or punts to ([side_has_ball](../src/pes/side_has_ball/README.md)) |
 | The other side has it | his side's order; with none, MARK if he has a man to mark, else BASE_POSITION (`0x1421128D0`) |
 | Goalkeeper | his own brain (`0x142104C90`). What it says wins over the thinkers above, except where they say PASS_GET or PRESS (and two of the keeper's own) |
 | Dead ball | scripted actions for the taker and the others, see [restarts](../src/pes/restart/README.md) and [set pieces](../src/pes/set_pieces/README.md) |
