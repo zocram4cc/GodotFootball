@@ -676,6 +676,8 @@ Exact per-slot rule (lateral spacing, the line-1 depth choice) remains open.
 
 ## 15. Third pass (DefensiveCoverRE): the port's open items — cover drop, Pass Course Cut, Delay/Press, in-possession line
 
+The cover pass (§4, §15.2 to §15.11) was read again for its rewrite: where §16 disagrees, §16 holds.
+
 Scratch: the DefensiveCoverRE scratch dir (`cv.c` = `FUN_1406315b0` + `FUN_14062f2b0` + `FUN_140631cb0` +
 `FUN_140631b60`; `dech.c`/`dech2.c`; `covercheck.py` live checks on the DefensiveShape2RE `live2.bin` sample,
 1975 in-play untorn records × 2 teams at 20 Hz; `p3.py` raw disassembler over the image).
@@ -1180,6 +1182,33 @@ Builds the phase-1 (in-possession) bands `S+0x7b14/0x7b38+0x3c·phase`. Stopped-
 | EV-DEF-0038 | Second presser: per-slot filters, 22/15/13 m timer/plan radii, 60° chase, situation-code 7/1/4 writes, `T+0xb88c` reason | High (raw) | 0x140633940 |
 | EV-DEF-0039 | fb6f0: `x = (8a−4) + (F[6]+7−(8a−4))·w`, back = x − 38.2, `[−F[6], 2.0]`; 20 m kick-off hold-back 5→8 s (code-only, no kick-off in sample) | High (raw) / Fitted (bands) | 0x1405fb6f0; `live2.bin` phase-1 |
 | EV-DEF-0040 | Composition map for the port (drop insertion point, phase-1 omission safe, new-state writers) | INF(high) | §15.17 |
+
+## 16. The cover pass read again for its rewrite (30-12-26)
+
+`src/pes/defender_cover` is `0x1406315B0` and the functions only it calls in C++, compared with PES's in `pes_match_check`; where this section and an
+older one disagree, this one holds (all CONFIRMED, from the program's instructions and that comparison).
+
+| older | what the program does |
+|---|---|
+| §15.6, EV-DEF-0028: the gate wants the seed point within 25 m of the covering man | `0x140632210` wants the ball within 25 m of the man covered (the ball distances at analysis `+0x2470C`); the body it fetches it throws away. Nothing about the seed |
+| §15.2: without a man in `MATCH_UP` the highest slot on the pitch is covered | the fallback is the man who goes for the ball (`T+0x78`) |
+| §15.11: a changed man with a running counter keeps the old cover | the record takes the new man at once; only his order waits until the counter is out, and the orders of the turn before are already taken back: that place stands empty |
+| §15.7.1: against a high ball the floor rises 9 m | it drops 9 m (own frame, -9), and it is never deeper than a metre behind the goal area's line nor higher than the seed less 3 m |
+| §1.2 of the leftovers: feasibility compares the place | `0x14062FF60` compares the seed, not the place |
+| §15.10.2: a man already covering scores a flat 7 | he gets 0.7 m off his distance; 7 and 5 are the metres he may stand ahead of his own line, by what his body does |
+| §4, §15.2: CPU team only; a person's team gets only the clear path | after the clear `0x1406315B0` stops on: the switch `0x13`, play not running, our keeper's restart with the ball in our area (record kept), or byte `+0x255` of the working copy (record emptied). It asks nothing else about who plays the team (its caller was not read for this) |
+| §15.3: `0x140630150` says whether the covered man can be covered at all | it says whether he is well placed: cover happens either way, a beaten man gets the two places close behind him. The point it tests is the covered man's (run toward the receiver when nobody has the ball), not the carrier's |
+| §15.4: both arms give the same seed point | its depth is the deeper of the ball and the covered man either way; its side is the ball's when he is beaten, his own when he is well placed |
+| §15.5: the ball's depth between the team's bands picks the line | it starts from the covered man's own line. A back-line cover moves to the midfield unless the ball is deeper than both the front and middle values; a midfield one moves back when the first midfielder on the list is upfield of the ball (if that is the covered man, the next one by over 2 m); any line becomes the back line when the ball is no more than 5 m ahead of the back value (7 m if the line was the back line before); a forward line with the seed less than 3 m into their half becomes the midfield. The head count applies only under the match switch `0x141F9C3B0` asks |
+| §15.7: a forward-line place is held under the back line's front `T+0x8758`; the second point gets -5 m | it is held under the midfield's front `T+0x876C` plus `limitDistXMfLine`; the -5 m goes to the place outside the flank man when the covered man's own midfield line is the one covered |
+| §15.7.1: the back-line floor is raised up to 6 m toward `ball.x - 8` | it is lowered by up to 6 m when `ball.x - 8` is deeper than the line. The midfield floor is also never above `T+0x888C`. `0x14062FE40` can only be true for the back line |
+| §15.8: `0x14062C5A0` scores candidates when the ball is high (14 m) | it picks nobody: it turns the inner place when the ball is wide (14 to 17 m across), behind a covered man at the end of his line who is near his own place, toward `baseAngleCutSide0/1` (200 or 340 degrees when beaten), and pulls it in by `adjustDistDelay`, not under `minCoverDist` |
+| §15.9: the angle of each point and any team-mate near it close a place | three things close one: the covered man ends his line (the outer place); the seed, seen from our goal, is more than 55 degrees off straight out (50 to open again), on the seed's side; the covered man himself holds it (within 4 m of his formation place or not running back to it, and the point within 2.7 m of that place) |
+| §15.10: a filled slot above 10 is redone by the fallback | every place still empty goes to `0x14062D9A0`, a closed one too, for which only the men `0x140630880` lets through are asked |
+| §15.10.1, leftovers §1.5: nearest enrolled man with an arrival race and angle windows | each man is weighed by the way from his formation place to the point, less bonuses (at most `checkDistBaseToCover`); one who can be there in time must also be within `checkDistTransToCover` of it (2 m if he faces wrong behind a beaten man); +5 for a back-line man across from the ball, +15 for not running; least wins, under 200. His line must be the line covered, not the covered man's, when the cover can wait (`0x14062FF60`). The start value of the nearest-place search is 10000 (`0x14259D634`), not 250000 |
+| leftovers §1.2: `0x14062FF60` is a feasibility of arrival with an open depth value `pitch+0x18` | it asks whether the cover can wait for the pass: the seed (`rec+4`) no deeper than 5 m in front of our box line (`pitch+0x18`, 36.14 m), not the outer place of a midfield end man, and not (midfield value ahead of the ball with the first man beaten) |
+| §15.10.3: the vetoes | `0x1406309A0` says whether the second search may take a man whose place is across the seed (`isNearPlayerAssign`); `0x140630880` who may take a closed place (not of the covered line, on the place's side, seed near the middle); `0x140630D50`: with the seed within 10 m of the touchline (12 for a man already covering) the covered man's line-mates of that line do NOT take the outer place; `0x140630780` is a 5 m penalty, not a veto, and wants the seed in our own half |
+| §15.11: a counter in frames, seeded when the covered slot changes | it counts runs of the pass (every fourth frame). It is cleared when the covered man changes and set when a place gets another man, by how that man and the covered one play together |
 
 ## 17. What the order to face the carrier becomes — `0x1406295A0` (31-12-26)
 

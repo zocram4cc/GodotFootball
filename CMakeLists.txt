@@ -193,6 +193,7 @@ if(_pes_frame_layer)
       src/pes/line_width/pes_adapter.cpp
       src/pes/line_width/width.cpp
       src/pes/men_by_lines/pes_adapter.cpp
+      src/pes/side_has_ball/pes_adapter.cpp
       src/pes/team_lines/corrections.cpp
       src/pes/team_lines/pes_adapter.cpp
       src/pes/team_lines/with_the_ball.cpp
@@ -207,6 +208,10 @@ if(_pes_frame_layer)
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
       src/pes/defender_press/pes_adapter.cpp
+      src/pes/defender_cover/when.cpp
+      src/pes/defender_cover/places.cpp
+      src/pes/defender_cover/men.cpp
+      src/pes/defender_cover/pes_adapter.cpp
       src/pes/match_up/match_up.cpp
       src/pes/match_up/pes_adapter.cpp
       src/pes/footwork/direction.cpp
