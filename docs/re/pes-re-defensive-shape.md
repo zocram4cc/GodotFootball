@@ -1209,3 +1209,28 @@ older one disagree, this one holds (all CONFIRMED, from the program's instructio
 | leftovers §1.2: `0x14062FF60` is a feasibility of arrival with an open depth value `pitch+0x18` | it asks whether the cover can wait for the pass: the seed (`rec+4`) no deeper than 5 m in front of our box line (`pitch+0x18`, 36.14 m), not the outer place of a midfield end man, and not (midfield value ahead of the ball with the first man beaten) |
 | §15.10.3: the vetoes | `0x1406309A0` says whether the second search may take a man whose place is across the seed (`isNearPlayerAssign`); `0x140630880` who may take a closed place (not of the covered line, on the place's side, seed near the middle); `0x140630D50`: with the seed within 10 m of the touchline (12 for a man already covering) the covered man's line-mates of that line do NOT take the outer place; `0x140630780` is a 5 m penalty, not a veto, and wants the seed in our own half |
 | §15.11: a counter in frames, seeded when the covered slot changes | it counts runs of the pass (every fourth frame). It is cleared when the covered man changes and set when a place gets another man, by how that man and the covered one play together |
+
+## 17. What the order to face the carrier becomes — `0x1406295A0` (31-12-26)
+
+`src/pes/match_up` is this function in C++, compared with PES's in `pes_match_check`: all below is CONFIRMED from its instructions and that comparison.
+`0x14092A340` asks it, for a man whose action is `MATCH_UP`, every frame he thinks; it writes nothing and answers with an action. Its argument is what the man
+knows (`+4` his number, `+0x38` the teams). The older reading of it as a team pass is wrong: it decides for one man. The module's README has the rules in
+words; the fields it reads that no older note names:
+
+| where | what it is (verdict) |
+|---|---|
+| team `+0x78` | while it holds a man, the thinking man stands off (DELAY) |
+| team `+0x140` | 1: he presses within 5 m of the z of his point `think+0x1414`, else goes to his place (what sets it: OPEN) |
+| team `+0xB716`, `+0xB70C` | press; stand off (INF) |
+| team `+0xB8A2` | all out attack (`+0xB8A4` = 4): the first three of the side go |
+| team `+0xB8C4+n` | a byte a man that keeps him back (INF) |
+| team `+0xB8D0` | an opponent the team goes for (INF) |
+| analysis `+0x259CC` | over 2 s of frames and the ball within 3 m: go (what it counts: OPEN) |
+| analysis `+0x24C68+side` | with the ball 3 m past him, stand off (INF) |
+| analysis `+0x229B4` / `+0x22B9C` | the two lists along the pitch; this takes `+0x22B9C` with `team+0x254` > 0, where the cover pass (§16) takes `+0x229B4` |
+| think `+0x1404` | a press that goes on (INF) |
+| man `+0x6B8` | a press shorter than half a second is kept (INF: the frames of his order) |
+| main `+0x3B0` | a tutorial's object; `+0x9C` on, `+0xA0+0xE4BC` its `playersAction` |
+
+Its two switches of the program's (`0x140CA1A50`, 0xC and 0xD) are constant (`mov al,1`). The angle between the two men's courses, the cover's line
+(`0x14062ACF0`) and a few more values are worked out and not used.

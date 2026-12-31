@@ -60,7 +60,7 @@ each logic frame, each man                                                    0x
 | `0x1421128D0` | the man while the other side has it | [readable](../src/pes/without_ball/README.md) |
 | `0x142104C90` | the goalkeeper | translated; [rushing out](../src/pes/keeper_rush/README.md) and [saves](../src/pes/keeper_save/README.md) are readable |
 | `0x14210DD60` | the man in the middle of a kick | translated |
-| `0x1406295A0` | what MATCH_UP (facing the carrier) becomes | translated |
+| `0x1406295A0` | what MATCH_UP (facing the carrier) becomes: stand off or go at him | [readable](../src/pes/match_up/README.md) |
 
 ## When a man thinks
 
@@ -145,5 +145,4 @@ speed class, kick kind and receiver. The command goes to the man's movement, whi
 1. What the match's counter at `+0x11B0` counts: a man thinks only while it is 22. The restart's placing step compares the same byte with 20 (`0x14044A2D2`).
 2. Which team module writes which order, and the meaning of each order's extra data.
 3. The goalkeeper's brain `0x142104C90`.
-4. MATCH_UP (`0x1406295A0`).
-5. The other kinds of thought: safe pass, long ball, crosses, clearance, dribble, feint.
+4. The other kinds of thought: safe pass, long ball, crosses, clearance, dribble, feint.
