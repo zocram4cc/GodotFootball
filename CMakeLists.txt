@@ -193,6 +193,7 @@ if(_pes_frame_layer)
       src/pes/line_width/pes_adapter.cpp
       src/pes/line_width/width.cpp
       src/pes/men_by_lines/pes_adapter.cpp
+      src/pes/runs/pes_adapter.cpp
       src/pes/side_has_ball/pes_adapter.cpp
       src/pes/team_lines/corrections.cpp
       src/pes/team_lines/pes_adapter.cpp
