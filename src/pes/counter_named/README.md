@@ -5,7 +5,7 @@ and is worth 200.
 
 ## The free corner (`0x14060BDD0`)
 
-In the first 3 s after the ball is won (and unless the team's tactic 1 is on), with the ball within 22 m of their back line and still in our half:
+In the first 3 s after the ball is won (and unless the team's tactic 1 is on), with the ball within 22 m of their back line and at least 20 m back in our half:
 if no opponent stands within 12 m along and 16.5 m across of the corner of their line on the ball's side (a centre-back who keeps to the middle does
 not count), the nearest second striker, winger or striker to that spot is named. Not a Fox in the Box, not a man the coach has given a task.
 

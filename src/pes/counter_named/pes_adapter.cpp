@@ -54,6 +54,7 @@ constexpr float kSoSoonAfterTheBall_s = 3.0f;
 constexpr float kNearTheirLine_m = 22.0f;                               // the ball to their back line
 constexpr float kCornerDeep_m = 12.0f, kCornerWide_m = 16.5f;           // the corner counts as covered with an opponent in this box about it
 constexpr float kNoneFound = 1000000.0f;
+constexpr float kDeepInOurHalf_m = -20.0f;  // the ball at least so far back, and the runner so free
 // --- the man down the side (0x14060B590)
 constexpr float kAtOnce_s = 3.2f, kLate_s = 5.0f, kLateOnlyDeep_m = 15.0f;  // later than the first, only from deep in the own half, up to the second
 constexpr float kBeyondGoalLine_m = 1.0f, kBallInAir_m = 1.0f, kBallDeep_m = -14.0f, kTheirLineHigh_m = 15.0f, kBallToTheirLine_m = -15.0f;
@@ -125,7 +126,7 @@ class FreeCorner : public Search {
     }
     const float line = TheirLine();
     if (!Call<bool>(s_, pes_fn_140A4C720, ball.x, line, forward_, kNearTheirLine_m)) return;
-    if (Forward() * ball.x > 0.0f) return;
+    if (Forward() * ball.x > kDeepInOurHalf_m) return;
     const float side = 0.0f > ball.z ? -1.0f : 1.0f;
     const Vec3 corner{line, 0.0f, side * At<float>(Pitch(kPitchHalfWidth))};
     if (Covered(corner)) return;
@@ -166,7 +167,7 @@ class FreeCorner : public Search {
       if (Call<bool>(s_, pes_fn_140A64030, player, kFoxInTheBox, object, c_.team)) continue;
       if (!Call<bool>(s_, pes_fn_140596470, c_.match_ai, player, AddressOf(corner))) continue;
       if (!Call<bool>(s_, pes_fn_140593430, c_.match_ai, c_.team, player, int(kCounter))) continue;
-      if (!Free(player, 0.0f)) continue;
+      if (!Free(player, kDeepInOurHalf_m)) continue;
       if (!Call<bool>(s_, pes_fn_140593BD0, c_.match_ai, player)) continue;
       if (!MayRunOn(player, man)) continue;
       if (At<uint32_t>(c_.team + kTeamRoleOfTheCoach + 4 * man) != kNoRole) continue;
