@@ -19,6 +19,7 @@ constexpr uint64_t kTeamThrower = 0x4B10, kTeamFreeKickTaker = 0x4B3C;  // INF, 
 constexpr uint64_t kTeamStoppageMan = 0x4B14;  // INF, of the team as ordered: a man a stoppage has other work for
 constexpr uint64_t kTeamRoleGiven = 0xB748;    // a word a man: what he was given to do beside his order
 constexpr int kStoppage = 2;                   // of the match's state of play
+constexpr int kOrderUnknown6D = 0x6D;          // an order of ours that keeps a man from marking (which one: OPEN)
 constexpr int kThrowIn = 2, kGoalKick = 3, kFreeKick = 5;
 
 }  // namespace
@@ -38,7 +39,7 @@ void WhoMayMark(PesState& s, Marking& marking, const Side& side, uint64_t team) 
     if (pes::CallFromPesFrame<bool>(s, pes_fn_140A3C9B0, match, man)) continue;  // in the wall at a free kick
     if (pes::CallFromPesFrame<bool>(s, pes_fn_140A63950, teams, ours, int(kCounterTarget), man)) continue;
     const int order = At<int32_t>(team + kTeamOrders + 4 * k);
-    if (order == kGoalCover || order == 0x6D) continue;
+    if (order == kGoalCover || order == kOrderUnknown6D) continue;
     if (At<int32_t>(match + kMatchPlay) == kStoppage && At<uint32_t>(team + kTeamStoppageMan) == man) continue;
     const auto role = Role(At<int32_t>(real + kTeamPositions + 4 * k));
     if (role == Role::kGoalkeeper || IsPlayer(At<uint32_t>(team + kTeamMarks + 4 * k))) continue;
