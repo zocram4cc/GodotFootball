@@ -29,3 +29,11 @@ for a midfielder or deeper within 18 m of the ball, or far out on the ball's sid
 Two are sent at once; a third waits until the one behind him is known, so a better one further on takes his place.
 
 ## Proof
+
+- `pes_match_check`, 0 differ, stock values: 711-701 seed 5 level 5 (1738 calls), 701-702 seed 3 level 0 (2221), 702-732 seed 7 level 2 with
+  `--freehand 1` and nonsense formations (1586), 701-702 seed 3 level 5 (2218) and level 3 (1852).
+- Every line ran in a comparison (gcov), with a harness, not kept in the tree, making up the other functions' answers and the situation: about 100000
+  calls a match, 0 differ. Untaken are only guards that cannot fail (the list of four is full only when nobody more is wanted; player numbers past the
+  22nd).
+- Whole matches in every byte of every frame, `pes_match` against one built from 8941d4f7d: 711-701 seed 5 (44490 frames) and 701-702 seed 3 (43695
+  frames). Only the frame's computing time (`+0x2115c`) differs.

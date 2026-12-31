@@ -15,3 +15,10 @@ or 9 from the carrier or the man at the ball) or the way to him is free (`0x1405
   box.
 
 ## Proof
+
+- `pes_match_check`, 0 differ, stock values: 701-702 seed 3 level 0 (315 calls), 702-732 seed 7 level 2 with `--freehand 1` and nonsense formations
+  (19), 701-702 seed 3 level 5 (15) and level 3 (185); 711-701 seed 5 does not ask it.
+- Every line ran in a comparison (gcov), with a harness, not kept in the tree, making up the other functions' answers and the situation: 945000 calls in
+  one match, 0 differ. Untaken are only guards for a player number past the 22nd.
+- Whole matches in every byte of every frame, `pes_match` against one built from 8941d4f7d: 711-701 seed 5 (44490 frames) and 701-702 seed 3 (43695
+  frames). Only the frame's computing time (`+0x2115c`) differs.
