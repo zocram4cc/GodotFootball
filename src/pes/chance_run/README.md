@@ -1,7 +1,22 @@
-# The chance run: what it is worth, and when it stops
+# The chance run: where to, what it is worth, when it stops
 
-A chance run is PES's forward run into space (action `0x1E`), one of the runs the [manager](../runs/README.md) offers. Two of its four functions are
-written by hand here; who may make one (`0x140606CD0`) and where to (`0x140602600`) are still translated.
+A chance run is PES's forward run into space (action `0x1E`), one of the runs the [manager](../runs/README.md) offers. Three of its four functions are
+written by hand here; who may make one (`0x140606CD0`) is still translated.
+
+## Where he goes, and which kind of run it is (`0x140602600`)
+
+A tree over builders of places (still translated); the first that finds one wins and notes the kind:
+
+1. a first case of its own (`0x14060A750`);
+2. the man who already set off goes on; three named men stay as they are;
+3. with the limit of chance runs full, only one search that may put a runner out;
+4. two named men have places of their own, one of them beside the ball, 6 m across to the ball's side;
+5. a man who is pulling away, then a few special searches; the general search (for a place scoring enough, `spaceRun.o`) unless
+   `0x14060A4D0` says no;
+6. by one byte of the analysis (`+0x24D38`, OPEN): further kinds, among them one for a ball out wide and one for a ball in the middle, and two
+   with no place at all, each for one man at a time.
+
+With nothing found the man has nowhere to go and is worth nothing.
 
 ## Who sets off first (`0x140606060`)
 
@@ -19,6 +34,9 @@ while he takes a pass. Else he goes on for at least 0.2 s from the start, and go
 shared with the counter, second-line and line-break runs decides (`0x140688C00`, still translated).
 
 ## Proof
+
+- Where he goes: 0 differ, 582, 909 and 1256 calls; all its lines and both ways of its conditions ran, with the builders' answers made up by a
+  harness (34920, 54540 and 75360 calls, 0 differ). The other two below were proven before it was added.
 
 - `pes_match_check`, 0 differ: 711-701 seed 5, 701-702 seed 3 and 702-732 seed 7 with `--freehand 1` and nonsense formations. Worth 582, 909 and
   1256 calls; stop 167, 377 and 276.
