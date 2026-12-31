@@ -1,7 +1,8 @@
-// Where PES asks for a man's action and command; what is replaced by the parts beside this file.
+// Where PES asks for a man's think, its action and its command; what is replaced by the three parts beside this file.
 #include "../pes_replace.hpp"
 #include "act_adapter.hpp"
 #include "choose_adapter.hpp"
+#include "think_adapter.hpp"
 
 namespace {
 
@@ -11,6 +12,7 @@ constexpr uint64_t kManRecordBytes = 0x1AC50, kWhyBytes = 4, kSixthArgument = 0x
 
 }  // namespace
 
+PES_REPLACE(140929A00, pes::think::Ponder, {s.gpr[RCX], kManRecordBytes}, {s.gpr[R9] + kRecordWritten, kRecordWrittenBytes})
 PES_REPLACE(14092A340, pes::think::Perform, {s.gpr[RCX], kManRecordBytes}, {s.gpr[R9] + kRecordWritten, kRecordWrittenBytes})
 PES_REPLACE_ANSWERS(14092C9F0, pes::think::Choose, 4, {s.gpr[RCX], kManRecordBytes}, {s.gpr[RDX], kWhyBytes},
                     {*reinterpret_cast<const uint64_t*>(s.gpr[RSP] + kSixthArgument) + kRecordWritten, kRecordWrittenBytes})
