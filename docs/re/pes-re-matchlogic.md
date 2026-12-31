@@ -484,7 +484,11 @@ The drain formula itself, i.e. how the A5 multiplier follows from these, is not 
 BallPlayer tier = difficulty 0..6 (human teams forced to 5).
 - Duration tables @**0x142BEF098** = 60, 40, 30, 20, 10, 0, 0 and @**0x142BEF0B8** = 40, 30, 20, 10, 5, 0, 0. Both OBS. The values are "think" frames scaled by `gameSpeed/60`.
 - Gates at tier > 1 / ≥ 2 / > 2 / ≥ 3 / ≥ 4 / ≥ 5 / == 6; the full list is in Aoba.
-- Mod targets: the two tables; the `sub_141FC09D0` missing-case-6 bug (Legend → Regular on tactical change, EXT).
+- Mod targets: the two tables; the converter `0x141FC09D0`, whose case for 6 is missing: Legend (6) comes out as 2, Regular (C, 31-12-26: its jump table holds 0 to 5,
+  anything above goes to the 2 it starts with). **It does not touch a match with both sides coached** (seen in a debugger, level 6, 5 and 2; one change of tactics in play each at 6
+  and 5): PES sets both teams to 500, Super Star, when the match is made (`0x141FBA482`) and again when the changed plan is taken over (`0x141FCF3F2`), because both sides have a
+  controller; the converter was never called. It is called from `0x141FCDA30` only behind a record at the match's `+0x1AFF8` that such a match does not have (INF: a training drill's),
+  and from `0x141FBA600`. For a side without a controller both places take the level from the match's own record, unconverted (C, read; not tried).
 
 ---
 

@@ -16,8 +16,13 @@ struct Written {  // memory a function writes for its caller
 };
 
 // The check build (target pes_match_check): PES's function and ours one after the other on the same state. They have to leave the same
-// memory and the registers a caller relies on; PES's may write nothing but `written`, its own stack and blocks of the heap it takes and gives
-// back within the call (a block is zeroed when it is taken, so nobody finds them there). The match goes on with ours.
+// memory and the registers a caller relies on. `written` is what the function writes for its caller, and is compared as a whole. Whatever
+// else PES's stores (the functions it calls write caches and scratch of their own) is put back before ours runs, and ours has to store it
+// too, with the same value at the end; neither may store anywhere the other does not, but on a stack and in a block of the heap it takes and
+// gives back within the call (a block is zeroed when it is taken, so nobody finds them there). The match goes on with ours.
+// Only stores through PesMem are seen (the translated code's, and s.wr): a store of ours straight through At<T>() outside `written` is neither
+// logged nor reported. A whole match compared with the translated one is what catches that. A function written by hand that ours calls stores
+// its `written` that way: those bytes count as stored by ours, and have to hold what PES's left there.
 void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written,
                    int answer_bytes = 0);
 // For a function that gives orders to the rest of the match (starts a film, sends a message, writes the next step): carried out twice they would

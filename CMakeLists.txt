@@ -216,6 +216,8 @@ if(_pes_frame_layer)
       src/pes/defender_cover/places.cpp
       src/pes/defender_cover/men.cpp
       src/pes/defender_cover/pes_adapter.cpp
+      src/pes/match_up/match_up.cpp
+      src/pes/match_up/pes_adapter.cpp
       src/pes/footwork/direction.cpp
       src/pes/footwork/pes_adapter.cpp
       src/pes/carrier_in_front/pes_adapter.cpp
@@ -248,6 +250,7 @@ if(_pes_frame_layer)
       src/pes/match_steps/pes_adapter.cpp
       src/pes/ai_brain/pes_adapter.cpp
       src/pes/carrier_think/pes_adapter.cpp
+      src/pes/think/pes_adapter.cpp
       src/pes/think_cadence/pes_adapter.cpp
       src/pes/without_ball/pes_adapter.cpp)
   list(APPEND _pes_by_hand src/pes/packed_makers/pes_adapter.cpp src/pes/packed_makers/not_in_the_exe.cpp src/pes/dice/pes_adapter.cpp src/pes/trap_error/error.cpp src/pes/trap_error/pes_adapter.cpp
