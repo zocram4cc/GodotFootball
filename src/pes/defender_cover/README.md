@@ -13,21 +13,26 @@ triangle. PES's own rules, written by hand in place of `0x1406315B0` with `0x140
 
 **The man covered** is the one with the order to face the carrier, or else the one who goes for the ball.
 
-**When.** The ball is in their own half, or no farther upfield than a line set by the attack level and (7 s after a kick-off and later) the coach's Defensive
-Line; and the man covered is within 25 m of the ball. A man ordered to stay up for the counter never covers.
+**When.** The ball is in our own half, or no farther upfield than a line set by the attack level and (7 s after a kick-off and later) the coach's Defensive
+Line (once covering, a metre less); and the man covered is within 25 m of the ball. A man ordered to stay up for the counter never covers.
 
-**Where.** The places are measured from a point behind the man covered, which is the ball itself within 20 m of our goal. Each stands to one side of the line
-straight back (turned toward the goal near our box), some metres away (`coverDist`, more far from our goal and against a high ball).
+**Where.** The places are measured from the deeper of the ball and the man covered, both 0.8 s ahead; within 20 m of our goal it is the ball itself. Each
+stands to one side of the line straight back (turned toward the goal near our box), some metres away (`coverDist`, more far from our goal and against a high
+ball).
 
 - Is the first man between ball and goal, as he will be in a moment? Then the two stand wide (`coverDfAngle` to `coverAngle`). If he is beaten they close up
   behind him (`coverDfAngle2`).
 - With the ball wide the inner man stands wider still, and behind the end man of a line he turns toward the touchline (`baseAngleCutSide0`, `...1`).
 - A carrier running across at 11 to 16 km/h pulls both the way he goes (`adjustZ`).
-- A place is left empty if it is more than 55 degrees round seen from the goal, or if the first man's own place in the formation already holds it.
+- A place is left empty when the point it is measured from is more than 55 degrees round, seen from our goal, on that place's side; when the first man is the
+  end of his line (the outer place); or when his own place in the formation already holds it.
+- Before the order goes out the place is corrected: it keeps the width of a man already inside it, a back-line man gives ground back toward his line and by our
+  goal line keeps the middle, and with the ball well ahead the place slides toward the man's own width.
 
 **Who.** The man whose place in the formation is nearest the point (no farther than `checkDistBaseToCover`), counting against him: running is for free,
-standing costs 15 m; a back-line man does not leave the box's width, a man on his way home is not turned round, a forward does not drop to a back-line place.
-If nobody fits and `isNearPlayerAssign` is on, the nearest man takes it after all. A man already marking finishes his mark first.
+standing costs 15 m; a back-line man does not leave the box's width; where the cover can wait for the pass, only the line covered is asked. A place still
+empty is looked over again by where the men are now: that search never takes a forward or turns round a man on his way home, and `isNearPlayerAssign` lets it
+take a man whose formation place is on the other side. A man already marking finishes his mark first.
 
 **A change is slow in a team that does not fit.** A newly chosen man gets the order only after `maxWaitTime` turns, less the better he plays with the man he
 covers, none at a fit of 50; meanwhile nobody covers from that place.
@@ -52,4 +57,7 @@ Evidence: [pes-re-defensive-shape](../../../docs/re/pes-re-defensive-shape.md) 4
 
 - Two matches, 0 differ: `0x1406315B0` 540 and 2228 calls, `0x14062ACF0` 60221 and 177079, `0x140630150` 10 and 287.
 - Made-up situations put into a running match (ball, lines, men, orders, settings, the pass's memory) reach what no match reaches: 40500 and 41700 calls of
-  `0x1406315B0` in the two matches, 0 differ. With them every line of the four `.cpp` files ran in a comparison (gcov).
+  `0x1406315B0` in the two matches, 0 differ. With them every line of the module ran in a comparison (gcov: `when.cpp` 98 of 98, `places.cpp` 305 of 305,
+  `men.cpp` 235 of 235, `pes_adapter.cpp` 95 of 95, `cover.hpp` 14 of 14; `numbers.hpp` holds no code). The situations are made by a harness in the check
+  build that is not kept in the repository.
+- The two matches: teams 711 against 701, seed 5, 9000 frames; 701 against 702, seed 3, 20000 frames. Between them they ask `0x1406315B0` 2768 times.

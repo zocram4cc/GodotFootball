@@ -54,7 +54,7 @@ bool Covering::MayTakeAClosedPlace(const Cover& cover, uint32_t player, int i) {
   return i == 0 ? his < seed : !(seed > his);
 }
 
-// With the man covered out by the touchline, the place on that side is for his own line-mates of the line protected only.
+// With the man covered out by the touchline, his own line-mates of the line protected do not take the place on that side.
 bool Covering::IsOutsideAWideMan(const Cover& cover, uint32_t player, int i) {
   const pes::defender_cover::Who& n = kPes.who;
   const int number = int(NumberOf(player));
@@ -71,7 +71,7 @@ bool Covering::IsTooWideForTheBackLine(const Cover& cover, const Cover& last, ui
   const pes::defender_cover::Who& n = kPes.who;
   const int number = int(NumberOf(player));
   if (LineOf(number) != kBackLine) return false;
-  if (Block(kBackLine).on_the_pitch > 3 && IsOnTheBallSide(number, true)) return false;
+  if (Block(kBackLine).on_the_pitch > kBackThree && IsOnTheBallSide(number, true)) return false;
   const float box_half = Field(kFieldBoxHalfWidth);
   const Vec3& ball = BallToMeet();
   if (n.upfield_of_box - Field(kFieldBoxLine) > forward_ * ball.x && std::abs(ball.z) > box_half) return true;

@@ -61,6 +61,8 @@ inline constexpr int kBlockAcross = 2;
 inline constexpr uint64_t kTeamShape = 0xC48;     // what PES hands its questions about the lines
 inline constexpr uint64_t kTeamFormationPlaces = 0x4B4C;  // where each man's formation wants him, in the world
 inline constexpr uint64_t kAnalysisNextMan = 0x2483C;  // who is next at a loose ball
+// Beside kAnalysisOffsideLines (the depth of each team's back line) and as far apart: of its front and middle lines.
+inline constexpr uint64_t kAnalysisFrontLines = 0x38, kAnalysisMiddleLines = 0x3C;
 inline constexpr uint64_t kThinksPlace = 0x12B0;  // where his formation wants him
 inline constexpr uint64_t kEventRestartKind = 0x1C, kEventType = 0x00;
 inline constexpr uint64_t kFieldHalfAcross = 0x04, kFieldGoalAreaLine = 0x10;  // 34.06, 47.06 m
@@ -127,9 +129,9 @@ class Covering : protected pes::defence::Match {
   const Vec3& FormationPlace(int number) const { return At<Vec3>(team_ + kTeamFormationPlaces + sizeof(Vec3) * number); }
   int RoleOf(int number) const { return At<int32_t>(team_ + pes::defence::kTeamPositions + 4 * number); }  // 0 the goalkeeper
   // Analysis of this team: the depth of its front, middle and back lines, in the world.
-  float ShapeFront() const { return At<float>(analysis_ + 0x38 + 0x14 * side_); }
-  float ShapeMiddle() const { return At<float>(analysis_ + 0x3C + 0x14 * side_); }
-  float ShapeBack() const { return At<float>(analysis_ + 0x40 + 0x14 * side_); }
+  float ShapeFront() const { return At<float>(analysis_ + kAnalysisFrontLines + pes::defence::kOffsideLineBytes * side_); }
+  float ShapeMiddle() const { return At<float>(analysis_ + kAnalysisMiddleLines + pes::defence::kOffsideLineBytes * side_); }
+  float ShapeBack() const { return At<float>(analysis_ + pes::defence::kAnalysisOffsideLines + pes::defence::kOffsideLineBytes * side_); }
   float DistanceToBall(uint32_t player) const;
   float RawBearing(float from_x, float from_z, float to_x, float to_z);  // 0 to 360, 0 if both are one point
   bool IsOnTheBallSide(int number, bool strict);                          // of his line (0x1406405C0)

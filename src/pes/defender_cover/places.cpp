@@ -355,7 +355,7 @@ void Covering::StayByTheLine(Cover& cover, int i) {
   const Correct& n = kPes.correct;
   const int man = cover.men[i];
   Vec3& spot = cover.places[i];
-  if (LineOf(man) == kBackLine && (Block(kBackLine).on_the_pitch <= 3 || !IsOnTheBallSide(man, true))) {
+  if (LineOf(man) == kBackLine && (Block(kBackLine).on_the_pitch <= kBackThree || !IsOnTheBallSide(man, true))) {
     const float stood = At<float>(team_ + kTeamBackLineStood);
     if (spot.x > stood) {
       const float box_line = Field(kFieldBoxLine);
@@ -377,7 +377,7 @@ void Covering::StayByTheLine(Cover& cover, int i) {
 void Covering::StayInTheMiddle(uint32_t player, Vec3& spot) {
   const int number = int(NumberOf(player));
   if (LineOf(number) != kBackLine) return;
-  if (Block(kBackLine).on_the_pitch > 3 && IsOnTheBallSide(number, false)) return;
+  if (Block(kBackLine).on_the_pitch > kBackThree && IsOnTheBallSide(number, false)) return;
   const Vec3& ball = BallToMeet();
   if (Field(kFieldBoxHalfWidth) > std::abs(ball.z)) return;
   const float box_line = Field(kFieldBoxLine), deep = forward_ * ball.x;
