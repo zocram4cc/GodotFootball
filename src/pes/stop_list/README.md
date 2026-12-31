@@ -35,8 +35,9 @@ angle, so the comparison always holds; it is left out here. "In the way to goal"
 
 ## Proof
 
-The first ten, against PES's translated functions at commit `a8da49a46` (later commits change only words and names); **the second ten are not yet
-proven** (written from the code, not yet compared).
+### The first ten
+
+Against PES's translated functions, commit `a8da49a46` (later commits change only words and names).
 
 - `pes_match_check`, 0 differ in all ten: 711-701 seed 5 (13,217 calls), 701-702 seed 3 (12,604), 702-732 seed 7 with `--freehand 1` (10,569) at
   `--level 5`, and 701-702 seed 3 at `--level 2` (13,236). At `--level 0` no run asked them.
@@ -47,3 +48,16 @@ proven** (written from the code, not yet compared).
 - Whole matches in every byte of every frame, `pes_match` with these ten against the same tree with PES's own: 711-701 seed 5 (35,772 frames) and
   701-702 seed 3 (62,397), `--level 5`. Only the frame's computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
 - `tools/dev/translate/check_calls.py`: no call of this module or of run_stop leaves an argument out.
+
+### The second ten
+
+Against PES's translated functions, the code of commit `2d8e2785b`, with stock game values.
+
+- `pes_match_check`, 0 differ in all ten: 711-701 seed 5, 701-702 seed 3 and 702-732 seed 7 with `--freehand 1` at `--level 5`, 701-702 seed 3 at
+  `--level 2`, and 711-701 seed 5 at `--level 0`.
+- Made-up situations (a harness, not kept in the tree): 90,000 calls, 0 differ, and the questions faked there were asked alike in every call. Every
+  one of the ten answered both ways (the rarest yes 14 times).
+- Every line of `ahead.cpp`, `shut.cpp` and `wide.cpp` ran in a comparison, and every branch (gcov).
+- Whole matches in every byte of every frame, `pes_match` with all twenty against the same tree with PES's own: 711-701 seed 5 (45,727 frames) and
+  701-702 seed 3 (38,821), `--level 5`. Only the frame's computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
+- `tools/dev/translate/check_calls.py`: 0 calls with an argument missing.
