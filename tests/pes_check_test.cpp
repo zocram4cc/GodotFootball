@@ -44,8 +44,23 @@ void CallsOneByHand(PesState& s) {
   pes::CheckReplaced(s, "by hand", Theirs, ByHand, {{AddressOf(&answer), sizeof answer}, {AddressOf(&cache), sizeof cache}});
 }
 
+// A heap of one block, taken and given back as the match's tells the check.
+uint32_t block[2];
+void Keep(PesState& s, uint32_t value) {
+  pes::HeapTaken(AddressOf(block), sizeof block);
+  block[0] = 0;
+  Store(s, block[0], value);
+  Theirs(s);
+}
+void KeepsABlock(PesState& s) { Keep(s, 1); }
+void KeepsAnotherBlock(PesState& s) { Keep(s, 2); }
+void GivesBack(PesState& s) {
+  pes::HeapGivenBack(AddressOf(block));
+  Theirs(s);
+}
+
 // The calls that differed in one check of `ours` against Theirs, with `answer` alone named.
-uint64_t Differ(const char* name, void (*ours)(PesState&)) {
+uint64_t Differ(const char* name, void (*ours)(PesState&), void (*theirs)(PesState&) = Theirs) {
   static std::vector<uint8_t> stack(2 << 20);  // PES's: the check takes the 1 MiB below the stack pointer for it
   PesState s{};
   s.mem.flat = reinterpret_cast<uint8_t*>(1);
@@ -55,7 +70,7 @@ uint64_t Differ(const char* name, void (*ours)(PesState&)) {
   answer = untouched = 0;
   cache = 5;
   const uint64_t before = pes::ReplacedDiffer();
-  pes::CheckReplaced(s, name, Theirs, ours, {{AddressOf(&answer), sizeof answer}});
+  pes::CheckReplaced(s, name, theirs, ours, {{AddressOf(&answer), sizeof answer}});
   return pes::ReplacedDiffer() - before;
 }
 
@@ -65,6 +80,17 @@ TEST(PesCheck, TakesAStoreBeyondTheNamedMemoryThatOursMakesToo) {
   EXPECT_EQ(Differ("local", UsesALocal), 0u);
   EXPECT_EQ(Differ("nested", CallsAChecked), 0u);
   EXPECT_EQ(Differ("nested by hand", CallsOneByHand), 0u);
+}
+
+TEST(PesCheck, WantsTheBlocksPesKeepsWithTheirBytes) {
+  pes::g_heap_give_back = [](uint64_t) {};
+  pes::g_heap_take_again = [](uint64_t) {};
+  EXPECT_EQ(Differ("keeps", KeepsABlock, KeepsABlock), 0u);
+  EXPECT_EQ(Differ("keeps other bytes", KeepsAnotherBlock, KeepsABlock), 1u);
+  EXPECT_EQ(Differ("keeps none", Theirs, KeepsABlock), 1u);
+  EXPECT_EQ(Differ("gives back", GivesBack, GivesBack), 0u);
+  EXPECT_EQ(Differ("keeps what PES gives back", Theirs, GivesBack), 1u);
+  pes::g_heap_give_back = nullptr;
 }
 
 TEST(PesCheck, ReportsAStoreOursLeavesOut) { EXPECT_EQ(Differ("left out", LeavesTheCacheOut), 1u); }
