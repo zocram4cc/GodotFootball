@@ -108,7 +108,7 @@ if n < cap(ctx+0x24) or id == 0x1e (Chance):
 ### 1.4 How many may run at once (OBS: `FUN_140600e40`, `FUN_140a4f520`, data `selectorVision.o`)
 `cap(id)` = byte from registry object 0xc2 = `team/selectorVision.json` (`constant_team.bin`, mod 4cc_06_gameplay winner 1513 B; stock 1354 B in `Data/dt18_all.cpk`; live
 struct = file + 8 with the lists inlined, 5 × i32 each), indexed by `L = T+0xb8a4` (attack level 0..4), `L += 1` (max 4)
-when the ref player has instruction 8 (`FUN_140a64030(ref, 8)`, INF DEFENSIVE) or, for Chance only, `FUN_140a63680(ref)`:
+when the ref player has playing style bit 8 active at his position (`FUN_140a64030(ref, 8)`; INF Classic No. 10) or, for Chance only, `FUN_140a63680(ref)`:
 
 | key (struct off) | run | L=0 | 1 | 2 | 3 | 4 | gate (difficulty capability `FUN_140a604d0`) |
 |---|---|---|---|---|---|---|---|
