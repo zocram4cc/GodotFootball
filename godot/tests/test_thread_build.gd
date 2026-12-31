@@ -8,7 +8,7 @@ const SKIP := 77
 const STADIUM := 29
 const OFFICIAL_KIT := "common/character0/model/character/uniform/team/referee/referee_DEF_1.bin"
 const PICTURES_A_SECOND := 10
-const MOST_PICTURES := 100  # ten seconds: the build takes one or two, and waited 1700 pictures with a copy by duplicate()
+const MOST_PICTURES := 400  # the build takes one or two, on a PC with twice as many jobs as cores over 100; with a copy by duplicate() it waited 1700
 
 var _task := -1
 var _from := 0

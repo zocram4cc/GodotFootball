@@ -17,6 +17,10 @@ What a side with a coach means to PES (`0x140A55CF0` is true for it):
   "automatic": bytes and word at `+0x1466`, `+0x1465` and `+0x1460` of the sheet, all 0 here (we set the last, 3);
 - its orders are read from the coach's pad (`0x140A66F50`), a goal by the computer's strategy word is not.
 
+- **its level is Super Star**, whatever the menu's "Match Level" says: where PES makes the match (`0x141FBA473`) and where it takes over a changed plan (`0x141FCF3E3`) it asks for
+  level 5 for a side with a controller. Both of ours have one, so the row did nothing. **We changed that (owner, 31-12-26):** `0x140A424E0`, the one place where a team's level is
+  written (team `+0xA294`, level times 100), gets the match level for both sides (`apps/pes_match_overrides.cpp`), 0 Beginner to 6 Legend. At Super Star the match is PES's own.
+
 No other flag has to be set. `*(0x14149A470() + 0x12C)`, which skips menus, is 0 in this match: PES asks the menus.
 
 ## 2. The orders (C)

@@ -29,7 +29,6 @@ const TEXT_HOME_GROUND := 0x260036
 const TEXT_MINUTES := 0x2040025  # "%d min."
 
 const LEVEL_COUNT := 6
-const LEGEND := 6  # PES shows it when it is reached; ponytail: known by the level it was left at
 const MINUTE_CHOICES := 14
 const SUBSTITUTION_CHOICES := 8
 const CONDITION_CHOICES := 6  # 0 to 4, and each man's own at random
@@ -257,8 +256,7 @@ func _add_settings(had: Dictionary) -> void:
 	var labels := _texts(SETTING_LABELS, 9)
 	var helps := _texts(HELPS, 8) + [""]
 	var levels := _texts(LEVELS, LEVEL_COUNT)
-	if had.get("level") == LEGEND:
-		levels.append(_lists.text(TEXT_LEGEND))
+	levels.append(_lists.text(TEXT_LEGEND))
 	var minutes := Array(_lists.words(MINUTES, MINUTE_CHOICES)).map(func(n: int) -> Dictionary:
 		return {"text": _lists.text(TEXT_MINUTES).replace("%d", str(n)), "set": {"minutes": n}})
 	var men: PackedInt32Array = _lists.words(SUBSTITUTIONS, SUBSTITUTION_CHOICES)

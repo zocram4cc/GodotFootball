@@ -220,6 +220,8 @@ if(_pes_frame_layer)
       src/pes/defender_cover/places.cpp
       src/pes/defender_cover/men.cpp
       src/pes/defender_cover/pes_adapter.cpp
+      src/pes/match_up/match_up.cpp
+      src/pes/match_up/pes_adapter.cpp
       src/pes/footwork/direction.cpp
       src/pes/footwork/pes_adapter.cpp
       src/pes/carrier_in_front/pes_adapter.cpp
@@ -252,6 +254,7 @@ if(_pes_frame_layer)
       src/pes/match_steps/pes_adapter.cpp
       src/pes/ai_brain/pes_adapter.cpp
       src/pes/carrier_think/pes_adapter.cpp
+      src/pes/think/pes_adapter.cpp
       src/pes/think_cadence/pes_adapter.cpp
       src/pes/without_ball/pes_adapter.cpp)
   list(APPEND _pes_by_hand src/pes/packed_makers/pes_adapter.cpp src/pes/packed_makers/not_in_the_exe.cpp src/pes/dice/pes_adapter.cpp src/pes/trap_error/error.cpp src/pes/trap_error/pes_adapter.cpp
@@ -283,7 +286,7 @@ if(_pes_frame_layer)
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState LINKER:--wrap=_Z16pes_fn_14167E480R8PesState LINKER:--wrap=_Z16pes_fn_14167E6B0R8PesState
                       LINKER:--wrap=_Z16pes_fn_141EAE180R8PesState LINKER:--wrap=_Z16pes_fn_141EAE080R8PesState LINKER:--wrap=_Z16pes_fn_14195D080R8PesState LINKER:--wrap=_Z16pes_fn_141E9D2F0R8PesState LINKER:--wrap=_Z16pes_fn_1419C9320R8PesState
                       LINKER:--wrap=_Z16pes_fn_141EAD690R8PesState LINKER:--wrap=_Z16pes_fn_141EAD610R8PesState
-                      LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState LINKER:--wrap=_Z16pes_fn_141FC1590R8PesState LINKER:--wrap=_Z16pes_fn_14150EE70R8PesState LINKER:--wrap=_Z16pes_fn_140A40CA0R8PesState LINKER:--wrap=_Z16pes_fn_1408C48C0R8PesState LINKER:--wrap=_Z16pes_fn_141B3BD20R8PesState LINKER:--wrap=_Z16pes_fn_140445E90R8PesState LINKER:--wrap=_Z16pes_fn_1408CB0B0R8PesState
+                      LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState LINKER:--wrap=_Z16pes_fn_141FC1590R8PesState LINKER:--wrap=_Z16pes_fn_14150EE70R8PesState LINKER:--wrap=_Z16pes_fn_140A40CA0R8PesState LINKER:--wrap=_Z16pes_fn_1408C48C0R8PesState LINKER:--wrap=_Z16pes_fn_141B3BD20R8PesState LINKER:--wrap=_Z16pes_fn_140445E90R8PesState LINKER:--wrap=_Z16pes_fn_1408CB0B0R8PesState LINKER:--wrap=_Z16pes_fn_140A424E0R8PesState
                       LINKER:--wrap=_Z16pes_fn_140E5A870R8PesState LINKER:--wrap=_Z16pes_fn_140E8FAF0R8PesState LINKER:--wrap=_Z16pes_fn_140E508C0R8PesState LINKER:--wrap=_Z16pes_fn_140E534E0R8PesState LINKER:--wrap=_Z16pes_fn_140E8E920R8PesState
                       LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState LINKER:--wrap=_Z16pes_fn_14038E6F0R8PesState
                       LINKER:--wrap=_Z24pes_service_fs_op_createR8PesState LINKER:--wrap=_Z25pes_service_fs_op_destroyR8PesState
