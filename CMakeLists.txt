@@ -158,6 +158,7 @@ if(_pes_frame_layer)
       src/pes/carrier_choice/pes_adapter.cpp
       src/pes/carrier_dribble/pes_adapter.cpp
       src/pes/carrier_safe_pass/pes_adapter.cpp
+      src/pes/carrier_to_target/pes_adapter.cpp
       src/pes/carrier_passes/passes.cpp
       src/pes/carrier_passes/pes_adapter.cpp
       src/pes/carrier_list/list.cpp
