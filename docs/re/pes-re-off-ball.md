@@ -189,23 +189,19 @@ _Corrected 19-10-26 (stock dt18): `spaceRun.o` from `Data/dt18_all.cpk` at the b
 | PostPlay `0x140620900` | — | not open play; `t > int(fps·3.5+0.5)` = **189 f**; no ref/receiver; lane 1: ball > 20 m away, ball past `F[6]+3`, ball `|z| < F[7]+2`; lane 2: ball > 40 m; lane 0: ball-line test −2.5 (`FUN_140a4c720(runner.x, MA+0x2482c, team+0x254, −2.5 @0x1425c74d0)`, OBS 0x140620a7f; **not the offside line** — the constant is applied to the ball x, verified OffsideAwarenessPort 2026-10-14), keeper-distance table > 20.25 m² or > 2.25, ball > 20 m; ≥ 16 m² from ball and not the event target: after `fps+0.5` f stop if the angle to the receiver > 110° |
 | GoalGet `0x14061e810`, CenteringGet `0x14061a640`, Overlap `0x1406013d0`, OverlapCB `0x14061e590` | — | see attack-decisions §3.6–3.8 (bodies there are these stop tests) |
 
-**Common stop test `FUN_140688c00(ctx, id, run, arg)` (head OBS b3a.c:438–530):** stop when not open play
+**Common stop test `FUN_140688c00(ctx, id, run, arg)`:** read in full and written by hand in `src/pes/run_stop/` (31-12-26); its README lists the
+rules in PES's order and is the reference. The older head below (OBS b3a.c:438–530) stands except where it differs: stop when not open play
 (`MI+0x116c ≠ 1` and `MI+0x11d4 ≠ 2`); team lost the possession flag `T+0x255`; the runner is the carrier or in
 PASS_GET; slot record kind ≠ 7 and a loose-ball/opponent-control test (`FUN_140a62690`, `FUN_140a53f90`, player `+1`
 not 'A'/'B'); **target reached** (AI class 1 and `|pos − AI target (+0x12b0/+0x12b8)| < 1 m` and `FUN_1405951b0(.,1.5)`,
 not for PullAway); `s·x > F[4] + 2.5` = **49.56 m** (near the goal line); **the last ball event is a pass to him**: a
 non-through pass → stop now; a through pass (type 2, or type 3 sub 3/4) → stop `fps/3` = **18 f** after the kick.
-The rest of the cascade (b3a.c:534–1251; `FUN_1405a7fe0/7be0` lane-free → keep, the 0.15·fps random-free clip
-window, `FUN_14068f600`, `FUN_14068bd90`, distance ramps 4→10 m, 40 m, 6.25, 70°, 130°/169 m², 289 m², 45°/80°/24 m,
-27→15 m angle ramp `95 + 35·k`, `FUN_14068dba0/de30/e300`, 43) is listed but not reduced (open O4).
+The rest of the cascade: `src/pes/run_stop/README.md`.
 
-**No offside input in any run stop test (OBS decompiles, OffsideAwarenessPort 2026-10-14).** `FUN_140688c00`,
-`FUN_140607a60` (Chance), `FUN_140612830` (LineBreak), `FUN_140620900` (PostPlay) and the Chance target search
-`FUN_14059ba60` were all decompiled against the flag words (`MA+0x253c4+0x10·a+4·c`) and the referee's offside line
-(`MA+0x44+0x14·t`): none reads either. The only longitudinal stop input is the **ball line**
-(`FUN_140a4c720`, −1.8 m for LineBreak and −2.5 m for PostPlay's lane 0). ⇒ **a run is never held, delayed or checked
-because of offside; PES runs the player offside and the referee's flag stops the play.** Details in
-`pes-re-offside.md` §4.2.
+**Offside and the run stop tests (corrected 31-12-26).** The common test `FUN_140688c00` does read the referee's offside line
+(`MA+0x44+0x14·(other)`) through `FUN_140a4c9a0` and `FUN_1405951b0`, so chance, counter, second-line and line-break runs can end for it. The own
+tests of Chance (`FUN_140607a60`), LineBreak (`FUN_140612830`) and PostPlay (`FUN_140620900`) and the Chance target search `FUN_14059ba60` read
+neither the line nor the flag words; their longitudinal input is the ball line (`FUN_140a4c720`). Details in `pes-re-offside.md` §4.2.
 
 ### 2.3 Re-run block (OBS)
 `A[s]` = 108 manager ticks after a slot leaves a run state; ticks are every other frame → **216 frames ≈ 4 s**; read by
