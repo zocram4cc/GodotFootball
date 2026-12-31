@@ -1,10 +1,13 @@
 // Where PES chooses between the things the man on the ball could do: reads what choice.hpp asks for out of PES's match. Everything here knows PES's
 // calling convention and addresses; nothing else in this directory does. What is known of them: docs/re/pes-re-carrier-ai.md 3.2, 4.2, 4.3.
+#include <algorithm>
 #include <cmath>
 
 #include "../angles.hpp"
+#include "../better_play.hpp"
 #include "../carrier_memory.hpp"
 #include "../pes_replace.hpp"
+#include "../play_log.hpp"
 #include "choice.hpp"
 #include "thoughts.hpp"
 
@@ -58,6 +61,13 @@ class Choice {
       if (instead != kNothing) return instead;
     }
     return otherwise;
+  }
+
+  void Note(int kind) const {
+    const Pressed& pressed = PressureOnHim();
+    int open = 0;
+    for (int mate = 0; mate < kTeamSize; ++mate) open = std::max({open, MatesPasses().to_feet[mate].openness, MatesPasses().into_space[mate].openness});
+    pes::play_log::Chose(int(Me()), {.kind = kind, .tick = int32_t(At<uint32_t>(match_ + kMatchFrame)), .room = pressed.room, .near = int32_t(pressed.within[0]), .open = open, .stage = Attack()});
   }
 
  private:
@@ -142,7 +152,8 @@ class Choice {
                                                expected.y >= n.ball_in_the_air,
                             .came_from_a_mate = LastTouchIsAPass() && LastTouchIsOurs()};
     if (ClearsAHighBall(at)) return kind;
-    if (IsInTrouble(at)) {
+    const bool stays_calm = pes::better_play::Has(pes::better_play::kCalmBuildUp) && !in_own_box;
+    if (IsInTrouble(at) && !stays_calm) {
       const float x = he.x - expected.x, z = he.z - expected.z;
       const uint64_t bearings = analysis + kAnalysisBearings + (me_.player < kPlayers ? me_.player * int64_t(kBearingsOfAMan) : 0) + kBearings;
       const bool opponent_is_there = AngleBetween(At<float>(bearings + 4 * opponent), to_ball) < n.opponent_comes &&
@@ -265,7 +276,10 @@ class Choice {
 // (the man, {.., the teams}) -> what he does, PES's number
 void Choose(PesState& s) {
   const uint64_t context = s.gpr[RDX];
-  s.gpr[RAX] = uint32_t(Choice(s, s.gpr[RCX], At<uint64_t>(context + 0x08)).Make());
+  Choice choice(s, s.gpr[RCX], At<uint64_t>(context + 0x08));
+  const int kind = choice.Make();
+  if (pes::play_log::IsOn()) choice.Note(kind);
+  s.gpr[RAX] = uint32_t(kind);
 }
 
 }  // namespace

@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "pes/better_play.hpp"
 #include "pes/officials/draw.hpp"
 #include "pes_match_memory.hpp"
 #include "pes_match_qsort.hpp"
@@ -289,6 +290,7 @@ void ApplySettings(PesCall call, uint64_t teams, const MatchSettings& settings) 
   if (settings.injuries) Store(teams + kInjuries, uint8_t(*settings.injuries));
   g_all_styles = settings.all_styles.value_or(0) != 0;
   SetFreehand(settings.freehand.value_or(0) != 0);
+  pes::better_play::g_steps = settings.better_play.value_or(0);
 }
 
 }  // namespace
@@ -329,6 +331,7 @@ MatchSettings SettingsInUse(const MatchSettings& asked) {
   used.injuries = At<uint8_t>(teams + kInjuries);
   used.all_styles = AllStylesCount();
   used.freehand = Freehand();
+  used.better_play = pes::better_play::g_steps;
   used.home_condition = At<uint32_t>(teams + kCondition);
   used.away_condition = At<uint32_t>(teams + kCondition + 4);
   used.home_kit = asked.home_kit.value_or(0);

@@ -36,6 +36,7 @@ struct MatchSettings {
   std::optional<uint32_t> level, injuries;                 // the computer's, from 0; 0 or 1
   std::optional<uint32_t> all_styles;                      // 1: every playing style works in every position
   std::optional<uint32_t> freehand;                        // 1: a formation stands as the coach sets it, without PES's limits on positions and places
+  std::optional<uint32_t> better_play;                     // the steps of src/pes/better_play.hpp, a bit each; 0: PES's own play
   std::optional<uint32_t> substitutions, extra_substitutions;  // a side's, and how many more in extra time
     std::optional<uint32_t> home_condition, away_condition;  // of all the side's men; 5: each man's own at random
     std::optional<uint32_t> condition_seed;                  // the men's conditions are rolled from it, so that a plan and its match agree
@@ -51,6 +52,7 @@ inline constexpr SettingName kSettingNames[] = {
     {"stadium", &MatchSettings::stadium}, {"night", &MatchSettings::night}, {"weather", &MatchSettings::weather}, {"season", &MatchSettings::season},
     {"grass", &MatchSettings::grass}, {"pitch", &MatchSettings::pitch}, {"ball", &MatchSettings::ball}, {"level", &MatchSettings::level},
     {"injuries", &MatchSettings::injuries}, {"all-styles", &MatchSettings::all_styles}, {"freehand", &MatchSettings::freehand},
+    {"better-play", &MatchSettings::better_play},
     {"substitutions", &MatchSettings::substitutions}, {"extra-substitutions", &MatchSettings::extra_substitutions},
     {"home-condition", &MatchSettings::home_condition}, {"away-condition", &MatchSettings::away_condition},
     {"referee", &MatchSettings::referee}, {"assistant-1", &MatchSettings::assistant_1}, {"assistant-2", &MatchSettings::assistant_2},

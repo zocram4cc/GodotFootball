@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "../defence_match.hpp"
+#include "../play_log.hpp"
 #include "../think_memory.hpp"
 #include "think.hpp"
 
@@ -140,6 +141,7 @@ inline void Ponder(PesState& s) {
   constexpr uint64_t kFrame = 0x128;
   const uint64_t entry = s.gpr[RSP];
   Thinker he(s, s.gpr[RCX], s.gpr[RDX], s.gpr[R8], s.gpr[R9]);
+  if (pes::play_log::IsOn()) pes::play_log::Tick(At<Turn>(s.gpr[RDX]).teams);
   s.gpr[RSP] = entry - kFrame;
   Think(he);
   s.gpr[RSP] = entry;
