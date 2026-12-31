@@ -19,7 +19,8 @@ struct Written {  // memory a function writes for its caller
 // memory and the registers a caller relies on. `written` is what the function writes for its caller, and is compared as a whole. Whatever
 // else PES's stores (the functions it calls write caches and scratch of their own) is put back before ours runs, and ours has to store it
 // too, with the same value at the end; neither may store anywhere the other does not, but on a stack and in a block of the heap it takes and
-// gives back within the call (a block is zeroed when it is taken, so nobody finds them there). The match goes on with ours.
+// gives back within the call (a block is zeroed when it is taken, so nobody finds them there). A block the function keeps is given back after
+// PES's side; ours has to keep the same blocks with the same bytes, and to give back the same older ones. The match goes on with ours.
 // Only stores through PesMem are seen (the translated code's, and s.wr): a store of ours straight through At<T>() outside `written` is neither
 // logged nor reported. A whole match compared with the translated one is what catches that. A function written by hand that ours calls stores
 // its `written` that way: those bytes count as stored by ours, and have to hold what PES's left there.
@@ -30,6 +31,10 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
 void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char* name, std::initializer_list<Written> written);
 inline constexpr int kAnswersAFloat = -1;  // instead of answer_bytes: the answer is a float in xmm0
 uint64_t ReplacedDiffer();  // the calls so far that left something else
+// Set by the match's heap, so that the check can put it back as it was between the two sides: what PES's side kept is given back, what it gave
+// back of older blocks is taken again.
+inline void (*g_heap_give_back)(uint64_t at) = nullptr;
+inline void (*g_heap_take_again)(uint64_t at) = nullptr;
 #ifdef PES_CHECK
 void HeapTaken(uint64_t at, uint64_t bytes);  // the match's heap tells the check
 void HeapGivenBack(uint64_t at);
