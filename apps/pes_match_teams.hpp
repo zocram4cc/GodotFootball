@@ -62,6 +62,7 @@ inline constexpr SettingName kSettingNames[] = {
 void SeedProgram(uint64_t seed);
 bool AllStylesCount();  // the setting all_styles of the match that was put last
 bool Freehand();        // the setting freehand of the match that was put last
+uint32_t MatchLevel();  // the match level, 0 to 6, of the match that was put last
 void SetFreehand(bool on);  // as PutTeams does from its settings
 // PES's game plan of the match made anew from the teams' data, as PutTeams does; to be called again when those data change before the match loads.
 void RefillPlan(PesCall call);
