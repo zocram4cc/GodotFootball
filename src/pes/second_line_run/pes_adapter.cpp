@@ -70,7 +70,7 @@ constexpr uint64_t kBodyFacing = 0x554, kPitchHalfWidth = 0x04, kPitchFar = 0x18
 constexpr int kRunSwitch = 0x1B;          // handed to 0x140CA1A50, which answers yes to anything in the finished game
 constexpr int kOrchestrator = 13, kHolePlayer = 9;  // playing styles by their bits
 constexpr float kSettled_s = 3.0f;        // the ball won, and the sides as they are, at least so long
-constexpr float kBallBack = -5.5f, kBallBackUrged = -15.5f;  // the ball no farther back than this; urged when 0x140A50250 counts above 0
+constexpr float kBallBack = -5.5f, kBallBackGraded = -15.5f;  // the ball no farther back than this; the second when our man on the ball has a grade above 0 (0x140A50250)
 constexpr float kLineSlack = -5.0f, kTurnedAway_deg = 140.0f, kCrowdAtLine_m = 7.0f;
 constexpr int kCrowdEnough = 5;
 constexpr float kBehindBall = -12.0f;
@@ -80,7 +80,7 @@ constexpr float kOwnShadow = -13.0f, kBesideBall_squared = 324.0f, kFacingAway_d
 constexpr float kRunAgain_s = 3.0f, kPastLine_m = -5.0f;
 constexpr float kNarrower_m = 10.0f, kWider_m = 20.0f, kMarkedBehind_deg = 110.0f;
 constexpr float kShortOfLine_m = -7.0f, kAheadOfBall_m = 10.0f, kBetweenLines_m = 7.0f;
-constexpr float kCorridor_m = 30.0f, kMatesAhead = 2, kMarkedSquared = 36.0f, kTowardGoal_deg = 52.0f;
+constexpr float kCorridor_m = 30.0f, kMarkedSquared = 36.0f, kTowardGoal_deg = 52.0f;
 constexpr float kTurn_rad = 6.2831854820251465f, kDegreesPerRadian = 57.2957763671875f, kTurn_deg = 360.0f;
 constexpr float kFifthWide_m = 20.0f, kSetUpBeside_m = 4.0f, kFarAlong_m = 10000.0f, kBonus = 14.0f;
 constexpr float kNowhere = -1.0f;
@@ -108,7 +108,8 @@ class Asked {  // what the mask and the place share
     const uint64_t object = Call<uint64_t>(s_, pes_fn_140A489D0, Main(), c_.side);
     return Call<bool>(s_, pes_fn_140A64030, player, style, object, c_.team);
   }
-  int Urged() { return Call<int>(s_, pes_fn_140A50250, c_.match_ai, c_.side, 2); }
+  // Of our man on the ball, or the one who goes for it: a grade in his record (+0xE4, OPEN which).
+  int CarriersGrade() { return Call<int>(s_, pes_fn_140A50250, c_.match_ai, c_.side, 2); }
   bool Past(float a, float b, uint8_t forward, float slack) { return Call<bool>(s_, pes_fn_140A4C720, a, b, forward, slack); }
 
   PesState& s_;
@@ -136,8 +137,8 @@ class Mask : public Asked {
     match_ = match;
     ball_ = Analysis() + kAnalysisBall;
     forward_ = At<uint8_t>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamForward);
-    urged_ = Urged();
-    const float back = urged_ > 0 ? kBallBackUrged : kBallBack;
+    grade_ = CarriersGrade();
+    const float back = grade_ > 0 ? kBallBackGraded : kBallBack;
     if (back > Forward() * BallX()) return 0;
 
     const bool set_up = Call<bool>(s_, pes_fn_140611CE0, ctx_at_);
@@ -206,8 +207,8 @@ class Mask : public Asked {
     if (!Call<bool>(s_, pes_fn_140A40000, state, int(kSecondLine), player, team_arg_)) return false;
     if (Styled(player, kOrchestrator)) return false;
     const bool hole_player = Styled(player, kHolePlayer);
-    const bool urged_hole_player = hole_player && urged_ > 0;
-    if (!urged_hole_player && !(At<int32_t>(c_.team + kTeamMayRun) >> man & 1)) return false;
+    const bool free_hole_player = hole_player && grade_ > 0;
+    if (!free_hole_player && !(At<int32_t>(c_.team + kTeamMayRun) >> man & 1)) return false;
     if (state == kPassSupport) {
       const uint64_t latest = Call<uint64_t>(s_, pes_fn_140A401C0, c_.team + kTeamHistory + kHistoryBytes * man, 0);
       const uint32_t age = At<uint32_t>(latest + kHistoryNow) - At<uint32_t>(latest + kHistorySince);
@@ -216,11 +217,11 @@ class Mask : public Asked {
     const uint8_t rank = At<uint8_t>(Call<uint64_t>(s_, pes_fn_140A714E0, Analysis(), forward_) + player + kRanksOfMen);
     bool near = false;  // excused from most of what follows
     if (level_ <= kLevelThatMayBeNear && !Past(BallX(), At<float>(he), forward_, kBehindBall) && rank <= kNearRank) near = true;
-    else if (hole_player) near = urged_ > 0;
+    else if (hole_player) near = grade_ > 0;
 
     if (!may_go_) {
       if (!hole_player) return false;
-      if (!urged_hole_player && !Call<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, player, kOwnShadow)) return false;
+      if (!free_hole_player && !Call<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, player, kOwnShadow)) return false;
     }
     if (!hole_player) {
       if (Call<bool>(s_, pes_fn_140A534A0, c_.match_ai, player)) {
@@ -244,17 +245,17 @@ class Mask : public Asked {
     const float z = At<float>(he + 8), ball_z = At<float>(ball_ + 8);
     if (std::fabs(ball_z - z) > across) return false;
     const float dx = At<float>(he) - BallX(), dz = z - ball_z;
-    const float reach = allow.reach + (urged_hole_player ? kWider_m : 0.0f);
+    const float reach = allow.reach + (free_hole_player ? kWider_m : 0.0f);
     if (dz * dz + dx * dx > reach * reach) return false;
     const float behind_him = At<float>(Analysis() + kAnalysisFacingOfMen + 4 * uint64_t(player));
     if (std::fabs(Call<float>(s_, pes_fn_14043A0A0, facing_, behind_him)) > kMarkedBehind_deg) return false;
     if (Call<bool>(s_, pes_fn_1405A2F40, c_.match_ai, player)) return false;
-    if (!urged_hole_player) {
+    if (!free_hole_player) {
       if (Call<int>(s_, pes_fn_140A4D2C0, c_.match_ai, he, forward_) != 0) return false;
       if (Past(their_line_, At<float>(he), forward_, kShortOfLine_m)) return false;
       if (Past(BallX(), At<float>(he), forward_, kAheadOfBall_m)) return false;
     }
-    if (!urged_hole_player && kBetweenLines_m > std::fabs(At<float>(he) - own_line_) && kBetweenLines_m > std::fabs(their_line_ - At<float>(he)))
+    if (!free_hole_player && kBetweenLines_m > std::fabs(At<float>(he) - own_line_) && kBetweenLines_m > std::fabs(their_line_ - At<float>(he)))
       return false;
     if (!near && !Past(their_line_, At<float>(he), forward_, -allow.lines_slack)) return false;
     if (Call<uint8_t>(s_, pes_fn_140A4EAF0, c_.match_ai, player, heading_, allow.corridor, kCorridor_m, 0, 1) > allow.most_in_corridor) return false;
@@ -305,7 +306,7 @@ class Mask : public Asked {
   const uint64_t team_arg_;
   uint64_t match_ = 0, ball_ = 0;
   uint8_t forward_ = 0, level_ = 0;
-  int urged_ = 0;
+  int grade_ = 0;
   bool crowded_ = false, may_go_ = true;
   float heading_ = 0, facing_ = 0, own_line_ = 0, their_line_ = 0;
 };
@@ -333,16 +334,16 @@ class Target : public Asked {
     } else {
       aim.z = z;
     }
-    if (!Search(aim, to, allow.search_kind, allow.search_step) || (!UrgedHolePlayer() && Call<bool>(s_, pes_fn_1405A3080, c_.match_ai, player_, AddressOf(to), 1, 1)))
+    if (!Search(aim, to, allow.search_kind, allow.search_step) || (!FreeHolePlayer() && Call<bool>(s_, pes_fn_1405A3080, c_.match_ai, player_, AddressOf(to), 1, 1)))
       to.y = kNowhere;
     return to;
   }
 
  private:
-  bool UrgedHolePlayer() {  // both are asked, whatever the first says
+  bool FreeHolePlayer() {  // both are asked, whatever the first says
     const bool hole_player = Styled(player_, kHolePlayer);
-    const int urged = Urged();
-    return hole_player && urged > 0;
+    const int grade = CarriersGrade();
+    return hole_player && grade > 0;
   }
   bool Is(uint64_t which) const { return At<uint32_t>(run_ + which) == player_; }
   bool Search(const Vec3& aim, Vec3& to, uint8_t kind, uint8_t step) {
@@ -399,8 +400,8 @@ void SecondLineWorth(PesState& s) {
   else {
     const uint64_t object = Call<uint64_t>(s, pes_fn_140A489D0, Main(), c.side);
     const bool hole_player = Call<bool>(s, pes_fn_140A64030, player, kHolePlayer, object, c.team);
-    const int urged = Call<int>(s, pes_fn_140A50250, c.match_ai, c.side, 2);
-    if (!(hole_player && urged > 0) && !Call<bool>(s, pes_fn_14060CB50, run, ctx_at, player, place)) return s.set_x_f32(0, 0.0f);
+    const int grade = Call<int>(s, pes_fn_140A50250, c.match_ai, c.side, 2);
+    if (!(hole_player && grade > 0) && !Call<bool>(s, pes_fn_14060CB50, run, ctx_at, player, place)) return s.set_x_f32(0, 0.0f);
     if (At<uint32_t>(run + kFirstMan) == player) record(kKindFirst);
     else if (At<uint32_t>(run + kSecondMan) == player) {
       record(kKindSecond);

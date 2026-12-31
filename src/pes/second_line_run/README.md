@@ -9,14 +9,14 @@ but for the searches it asks: four particular cases, the set-up whose whole side
 [manager](../runs/README.md)'s limits, table `0x142645A40` row `0x0E`: at level 0 our matches never ask.)
 
 Not until the ball has been won and the sides have settled for 3 s, and not with the ball more than 5.5 m on our own side of halfway (15.5 m when
-`0x140A50250` says the side is being urged on). A set piece of its own (`0x140611CE0`) answers for everyone. Then four special cases
+our man on the ball has a certain grade above 0: `0x140A50250`, his record `+0xE4`, OPEN which). A set piece of its own (`0x140611CE0`) answers for everyone. Then four special cases
 (`0x140611140`, `0x14060FE20`, `0x140610A30`, `0x1406121E0`): the first that applies is the whole answer. Otherwise, nobody may if one of ours is
 already on such a run, or five of us are within 7 m of the deeper line, or our man on the ball faces away from the goal behind our own line.
 
 Then, man by man:
 
 - only midfielders: central, side and attacking;
-- the team allows him to run, or he is a Hole Player and the side is being urged on; never an Orchestrator;
+- the team allows him to run, or he is a Hole Player and the man on the ball has that grade; never an Orchestrator;
 - close behind the ball and near the front of the analysis' queue (levels up to 3), much of what follows is excused;
 - not within 3 s of his last run past their line, not before his own wait is over, not while supporting a pass for too short a time;
 - within a distance behind the ball and across from it (10 m across when the side is crowded), and in front of nobody's shadow;
@@ -29,11 +29,11 @@ Then, man by man:
 
 A man named by the special cases goes to the spot noted for him: the first of them on along his line as far as their line, the others straight to
 it. In the set-up, 4 m beside the ball on his own side. Else the point the search finds near their line at his height across; where it finds none,
-or (unless he is a Hole Player urged on) the spot is in somebody's way (`0x1405A3080`), he is given no place.
+or (unless he is a Hole Player and the man on the ball has the grade) the spot is in somebody's way (`0x1405A3080`), he is given no place.
 
 ## What it is worth (`0x14060D210`)
 
-Nothing without a place. Nothing unless `0x14060CB50` approves it, except a Hole Player urged on, the set-up and one named man. Else the analysis'
+Nothing without a place. Nothing unless `0x14060CB50` approves it, except a Hole Player with such a man on the ball, the set-up and one named man. Else the analysis'
 measure for him by his rank, plus 14 if a playing style of his runs this run.
 
 ## When it stops (`0x1406118E0`)
