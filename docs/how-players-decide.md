@@ -113,11 +113,11 @@ man on the ball turning from him, another man doing the same job.
 ### Who marks whom
 
 Every frame a computer team without the ball pairs its men with theirs (`0x140534A20`). The passes run in this order, and a later one only places who is still
-free or still unmarked; C except where a part is translated.
+free or still unmarked. (C)
 
 | | pass | what it does |
 |---|---|---|
-| 1 | `0x140531490` | which of ours may mark at all (translated) |
+| 1 | `0x140531490` | which of ours may mark at all |
 | 2 | `0x140531810` | the man on the ball gets somebody to face him, and the team sheet's man-marks ([who presses](../src/pes/defender_press/README.md)) |
 | 3 | `0x140531260` | how deep the back line stands |
 | 4 | `0x1405325E0` | which of their men need a marker, the most advanced first |

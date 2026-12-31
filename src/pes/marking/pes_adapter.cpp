@@ -47,6 +47,16 @@ void ListThoseToMark(PesState& s) {
   s.gpr[RSP] += kBelowTheReturnAddress;
 }
 
+// (marking, side, team, their order)
+void MayMark(PesState& s) {
+  constexpr uint64_t kBelowTheReturnAddress = 0xD8;  // eight registers and 0x98 bytes
+  Marking& marking = At<Marking>(s.gpr[RCX]);
+  const Side& side = At<const Side>(s.gpr[RDX]);
+  const uint64_t team = s.gpr[R8];
+  s.gpr[RSP] -= kBelowTheReturnAddress;
+  WhoMayMark(s, marking, side, team);
+  s.gpr[RSP] += kBelowTheReturnAddress;
+}
 // (marking, side, team)
 void Plan(PesState& s) {
   constexpr uint64_t kBelowTheReturnAddress = 0x48;  // five registers and 0x20 bytes
@@ -101,6 +111,7 @@ constexpr uint64_t kOrdersBytes = 4 * pes::defence::kTeamSize, kHistoriesBytes =
 PES_REPLACE(140534A20, Orders, THE_MARKING)
 PES_REPLACE(1405346E0, PassesAndHandOver, THE_MARKING)
 PES_REPLACE(140531260, DepthOfTheBackLine, {s.gpr[RCX], sizeof(Marking)})
+PES_REPLACE(140531490, MayMark, {s.gpr[RCX], sizeof(Marking)})
 PES_REPLACE(14052F4F0, Plan, {s.gpr[RCX], sizeof(Marking)})
 PES_REPLACE(140530320, SetPiece, {s.gpr[RCX], sizeof(Marking)})
 PES_REPLACE(14052F720, HandBack, {s.gpr[RCX], sizeof(Marking)})
