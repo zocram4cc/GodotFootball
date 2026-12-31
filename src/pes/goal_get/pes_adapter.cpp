@@ -125,7 +125,7 @@ class GoalGet {
       int set = 0;
       for (int i = 0; i < kCandidates; ++i) {
         const uint32_t player = ours[i].player;
-        if (!May(player, carrier) || BallFirst(player)) continue;
+        if (!May(orders, player, carrier) || BallFirst(player)) continue;
         SetOff(orders, NumberOf(player));
         if (++set >= kMostAtOnce) break;
       }
@@ -147,7 +147,7 @@ class GoalGet {
     }
     for (int i = 0; i < kCandidates; ++i) {
       const uint32_t player = ours[i].player;
-      if (!May(player, carrier)) continue;
+      if (!May(orders, player, carrier)) continue;
       // Not so soon after a man was first wanted, the slower he is.
       const float ability = At<uint8_t>(Call<uint64_t>(s_, pes_fn_14124DAD0, Call<uint64_t>(s_, pes_fn_140A489F0, Main(), player)) + kGiftsReaction);
       const float slowness = Slowness(ability);
@@ -223,7 +223,7 @@ class GoalGet {
     }
     if (!LeftToHimself(NumberOf(player))) return;
     if (At<int32_t>(c_.team + kTeamStates + 4 * man) == kGoalGet) return;
-    if (!May(player, carrier) || BallFirst(player)) return;
+    if (!May(orders, player, carrier) || BallFirst(player)) return;
     if (motion == kMotion33) {
       const int length = int(At<uint16_t>(Motion(carrier) + kMotionTo)) - int(At<uint16_t>(Motion(carrier) + kMotionFrom));
       if (length > int(int64_t(Call<float>(s_, pes_fn_141E532D0) * kMotionLasts_s + kRounding))) return;
@@ -234,10 +234,10 @@ class GoalGet {
   }
 
   // On the pitch, not the carrier, not busy with something that counts for more, and with room: neither marked nor far from everybody.
-  bool May(uint32_t player, uint32_t carrier) {
+  bool May(uint64_t orders, uint32_t player, uint32_t carrier) {
     if (!OnThePitch(At<uint64_t>(Main() + kMainMatch), player) || player == carrier) return false;
     const int32_t state = At<int32_t>(c_.team + kTeamStates + 4 * NumberOf(player));
-    const int priority = Call<int>(s_, pes_fn_140A40110, state, player);
+    const int priority = Call<int>(s_, pes_fn_140A40110, state, player, orders);
     if (priority < Call<int>(s_, pes_fn_140A40050, kGoalGet)) return false;
     if (state == kState21) return false;
     const float room = MeasureOf(Call<uint64_t>(s_, pes_fn_140A714A0, Analysis(), At<uint8_t>(c_.team + kTeamForward)), player);
