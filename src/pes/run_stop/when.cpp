@@ -7,7 +7,7 @@
 namespace pes::run_stop {
 namespace {
 
-constexpr int kRoleThatPlaysOn = 2;            // of the tactics' roles, OPEN which: the keeper's ball does not stop him
+constexpr int kWordThatPlaysOn = 2;            // of the coach's words, OPEN which: the keeper's ball does not stop him
 constexpr int kKindThatPlaysOn = 7;            // of the orders' kinds, OPEN which: the same
 constexpr int kThinksAtHisPlace = 1, kThinksHeld = 6;
 constexpr int kKindHeld = 10;
@@ -17,7 +17,7 @@ constexpr int kKindBehind = 1;                 // an order that ends once the ba
 // His own keeper has the ball in his hands and is not yet sending it out.
 bool KeeperKeepsTheBall(Runner& r) {
   Match& match = r.match;
-  if (match.Role() == kRoleThatPlaysOn || match.HisOrder().kind == kKindThatPlaysOn) return false;
+  if (match.CoachsWord() == kWordThatPlaysOn || match.HisOrder().kind == kKindThatPlaysOn) return false;
   const uint32_t keeper = match.Keeper();
   if (keeper >= kPlayers || !match.KeeperHoldsIt(keeper)) return false;
   const int motion = match.KickOf(keeper).motion;
@@ -40,7 +40,7 @@ bool StruckAwayByTheOtherSide(Runner& r, int kind) {
 
 bool HoldsHim(Runner& r) {
   const Order order = r.match.HisOrder();
-  return order.holds && (r.match.HasARole() || r.think == kThinksHeld || order.kind == kKindHeld);
+  return order.holds && (r.match.HasTheCoachsWord() || r.think == kThinksHeld || order.kind == kKindHeld);
 }
 
 bool OverForAKicker(Runner& r) {

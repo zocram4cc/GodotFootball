@@ -44,8 +44,8 @@ constexpr uint64_t kEventFor = 0x38;  // of the ball's event: side and place of 
 constexpr uint64_t kFieldHalfWidth = 0x04, kFieldGoalAreaLine = 0x10;
 // Of a team.
 constexpr uint64_t kOrderKind = 0x20, kOrderHolds = 0x30, kOrderLocks = 0x37;  // in an order's place (kTeamOrderPlaces)
-constexpr uint64_t kTeamRoleOfMan = 0xB748;
-constexpr int kNoRole = 0x30;
+constexpr uint64_t kTeamRoleOfTheCoach = 0xB748;  // the coach's word for each man
+constexpr int kNoWord = 0x30;
 // Of a man's think (0x140A489F0).
 constexpr uint64_t kAskedMotion = 0x14, kAskedTarget = 0x1C, kThinksPlace = 0x12B0, kPassTarget = 0x1490, kThinkTick = 0x14A8;
 constexpr uint64_t kManTarget = 0x5EC;  // of his motion: where it takes him
@@ -143,8 +143,8 @@ class Asked : public pes::run_stop::Match {
   bool HisSideHasTheBall() const override { return At<uint8_t>(team_ + pes::touch::kTeamHasTheBall) != 0; }
   float Forward() const override { return At<int8_t>(team_ + pes::touch::kTeamForward); }
   float TeamHeading() const override { return At<float>(team_ + pes::touch::kTeamHeading); }
-  bool HasARole() const override { return Role() != kNoRole; }
-  int Role() const override { return At<int32_t>(team_ + kTeamRoleOfMan + 4 * number_); }
+  bool HasTheCoachsWord() const override { return CoachsWord() != kNoWord; }
+  int CoachsWord() const override { return At<int32_t>(team_ + kTeamRoleOfTheCoach + 4 * number_); }
   Order HisOrder() const override {
     const uint64_t at = team_ + pes::defence::kTeamOrderPlaces + pes::defence::kOrderPlaceBytes * number_;
     return {At<int32_t>(at + kOrderKind), At<uint8_t>(at + kOrderHolds) != 0, At<uint8_t>(at + kOrderLocks) != 0};

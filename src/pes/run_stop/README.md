@@ -21,7 +21,7 @@ The run ends (**over**) or goes on (**on**) at the first line that holds.
 | 1 | not open play (play state not 1, and not the restart step 2) | over | `0x140688C2B` |
 | 2 | his side does not have the ball | over | `0x140688CA2` |
 | 3 | he has the ball, or is taking a pass (order 5) | over | `0x140688CDB` |
-| 4 | his keeper has the ball in his hands and is not punting or throwing it (unless his role is 2 or his order's kind 7) | over | `0x140688D2E` |
+| 4 | his keeper has the ball in his hands and is not punting or throwing it (unless the coach's word for him, `+0xB748`, is 2 or his order's kind 7) | over | `0x140688D2E` |
 | 5 | think state 1, within 1 m of where his formation wants him, more than 1.5 m beyond the line (not a pull-away run) | over | `0x140688E36` |
 | 6 | more than 2.5 m past the goal-area line (49.56 m from halfway) | over | `0x140688EB6` |
 | 7 | the ball's last event is a pass or shot to him: a through ball (kind 2, or kind 3 of sub-kind 3 or 4) keeps him on for a third of a second, any other ends at once | on, then over | `0x140688EE7` |
@@ -29,10 +29,10 @@ The run ends (**over**) or goes on (**on**) at the first line that holds.
 | 9 | the man on the ball is past the first 0.15 s of a kick, or has struck it, and it goes to him (`0x1405A7D10`) | over | `0x140688FCB` |
 | 10 | the man on the ball has him as pass target and his kick is struck or within 0.15 s of it | on | `0x140689040` |
 | 11 | he is no more than 0.7 m beyond the offside line and within 0.3 s of a tick his think noted (`+0x14A8`, OPEN) | on | `0x1406890D0` |
-| 12 | he is at the goal line (`0x14068F600`), or another man without a role already runs to the same depth (`0x14068BD90`) | over | `0x14068914E` |
+| 12 | he is at the goal line (`0x14068F600`), or another man without a word from the coach already runs to the same depth (`0x14068BD90`) | over | `0x14068914E` |
 | 13 | a ball event of kind 4 by the other side, he more than 3.9 m from the ball (kind: INF a clearance) | over | `0x140689184` |
 
-From here `held` means his order holds him to the run: the order's flag `+0x30` (OPEN) and he has a role, or think state 6, or order kind 10.
+From here `held` means his order holds him to the run: the order's flag `+0x30` (OPEN) and the coach has a word for him, or think state 6, or order kind 10.
 
 | # | | | where |
 |---|---|---|---|

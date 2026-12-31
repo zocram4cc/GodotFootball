@@ -121,8 +121,8 @@ class Match {
   virtual bool HisSideHasTheBall() const = 0;
   virtual float Forward() const = 0;                // +1 or -1 along the pitch: the way his side attacks
   virtual float TeamHeading() const = 0;            // the bearing of that way
-  virtual bool HasARole() const = 0;                // of the team's tactics (+0xB748)
-  virtual int Role() const = 0;
+  virtual bool HasTheCoachsWord() const = 0;        // the coach's word for the man (+0xB748), not his role in the formation
+  virtual int CoachsWord() const = 0;
   virtual Order HisOrder() const = 0;
   virtual int Doing() const = 0;                    // the order he carries out
   virtual int ThinkState() const = 0;               // of his think (+0xC0), OPEN
