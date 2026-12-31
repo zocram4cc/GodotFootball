@@ -18,10 +18,8 @@ using namespace pes::defence;
 namespace {
 
 constexpr uint64_t kTeamBusy = 0xB88C;                             // INF; a word a man
-constexpr uint64_t kMatchPlacing = 0x14C4;                         // INF: a step of a restart's placing
 constexpr uint64_t kTeamStaysUp = 0x4B48;                          // INF: a man left up front
-constexpr uint64_t kTeamShape = 0xC48;                             // what PES hands its questions about the lines
-constexpr uint64_t kShapeLines = 0x7B88, kShapePlaces = 0x3F04, kShapeSetMan = 0x7D60;  // the man's line, formation place; INF
+constexpr uint64_t kShapeLines = 0x7B88, kShapeSetMan = 0x7D60;    // in the team's shape, a man's line and whether he is set to a place; INF
 constexpr int kFreeKick = 5, kGoalKick = 3, kForwardLine = 2;
 constexpr uint32_t kNoMan = 255;
 
@@ -75,7 +73,7 @@ void PairTheRest(PesState& s, Marking& marking, const Side& side, uint64_t team,
       if (At<uint8_t>(real + kTeamHasTheBall) != 0 && marking.marks[mine] != int32_t(kNoMan)) continue;
       if (pes::CallFromPesFrame<bool>(s, pes_fn_14052A190, AddressOf(side), man)) continue;
       // At a goal kick a man stays where the formation wants him, unless the opponent is near that place.
-      if (At<int32_t>(now + kMatchRestart) == kGoalKick && At<int32_t>(now + kMatchPlacing) == 0 &&
+      if (At<int32_t>(now + kMatchRestart) == kGoalKick && At<int32_t>(now + kMatchGoalKickKind) == 0 &&
           At<int32_t>(shape + kShapeLines + 8 * mine) != kForwardLine &&
           pes::CallFromPesFrame<bool>(s, pes_fn_140A4C720, At<float>(shape + kShapePlaces + 12 * mine), there.x, forward, n.goal_kick_keeps))
         continue;
