@@ -98,10 +98,10 @@ class Asked : public pes::run_stop::Match {
       case Reason::kWrongSideForTheCross: return Ask(pes_fn_140690630);
       case Reason::kPlaceWiderThanTheBall: return Ask(pes_fn_140690400);
       case Reason::kStandingInCover: return Ask(pes_fn_140690CF0);
-      case Reason::kThereBeforeGoal: return Ask(pes_fn_140694650);
+      case Reason::kOpenForTheSquarePass: return Ask(pes_fn_140694650);
       case Reason::kCoveredAheadOfTheBall: return Ask(pes_fn_140693A20);
       case Reason::kWaitedBehindAShutWay: return Ask(pes_fn_140693730, uint8_t(with));
-      case Reason::kTouchTakesTheBallAway: return Ask(pes_fn_14068B6E0);
+      case Reason::kOutWideWhenTheBallIsReached: return Ask(pes_fn_14068B6E0);
       case Reason::kAnotherCounterRunnerHasIt: return Ask(pes_fn_14068C680);
       case Reason::kDribblerSprintsAway: return Ask(pes_fn_14068E660, uint8_t(with));
       case Reason::kWaitedTooLongShutOff: return Ask(pes_fn_14068B440, uint8_t(with));

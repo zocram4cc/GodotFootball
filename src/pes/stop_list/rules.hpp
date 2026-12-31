@@ -1,4 +1,4 @@
-// The first ten rules of the last list of the run stop rule (run_stop): each answers yes when this man's run is over, no to go on to the next rule.
+// The first twenty rules of the last list of the run stop rule (run_stop): each answers yes when this man's run is over, no to go on to the next rule.
 // No address of PES's here: the match is asked through Match (pes_adapter.cpp).
 #pragma once
 #include <cmath>
@@ -16,7 +16,7 @@ inline constexpr uint32_t kPlayers = 22, kTeamSize = 11;  // a man's number from
 
 // The pitch, from the middle, metres.
 struct Pitch {
-  float half_length, goal_half_width, goal_area_line, goal_area_half_width, box_line, penalty_mark;
+  float half_length, goal_half_width, goal_area_line, goal_area_half_width, box_line, box_half_width, penalty_mark;
 };
 
 // Somebody as PES's lists by distance have him.
@@ -76,9 +76,24 @@ class Match {
   virtual void FindPlace() = 0;
   virtual Vec3 Place() const = 0;
   virtual int OpponentsNearThePlace(float radius_m) = 0;
-  virtual bool OpponentOnTheBallsSide(float bearing) = 0;     // 0x140A4FEA0: an opponent near the ball towards the goal, INF
+  // A cone from a point on the ground, the ball's place (`point` 22) or where a man stands: `bearing`, `cone_deg` wide, `reach_m` long, and from
+  // `inner_m` (PES's third distance, INF).
+  virtual bool OpponentInConeFrom(uint32_t point, float bearing, float cone_deg, float reach_m, float inner_m) = 0;  // any of them (0x140A4FEA0)
+  virtual bool IsInConeFrom(uint32_t player, uint32_t point, float bearing, float cone_deg, float reach_m, float inner_m) = 0;  // 0x140A53DA0
   virtual bool IsMarkedMan() = 0;                              // 0x140695110, OPEN
   virtual float PerTick(float km_h) = 0;                       // 0x1404C8DC0, INF: km/h into metres a tick
+
+  virtual float Distance(uint32_t a, uint32_t b) = 0;          // metres, from PES's table
+  virtual float DistanceSquaredToBall(uint32_t player) = 0;
+  virtual Vec3 FormationPlace(uint32_t number) = 0;            // +0x4B4C of the team, INF
+  virtual Vec3 PlannedPlace(uint32_t number) = 0;              // +0x46E4 of the team, INF
+  virtual int OpponentsNearHim(float radius_m) = 0;            // 0x140A4E250
+  virtual uint32_t OpponentByDistance(uint32_t rank) = 0;      // the other side's `rank`th nearest to the man
+  virtual uint32_t MateByForwardness(uint32_t rank) = 0;       // his side's `rank`th man in PES's ranking the way it attacks
+  virtual Vec3 MovePerTick(uint32_t player) = 0;               // +0x574 of his motion
+  virtual float FramesUntilAtBall(uint32_t player) = 0;
+  virtual bool IsBeyondOffsideLineFor(uint32_t player, float margin) = 0;
+  virtual bool AnotherHasTheCounter() = 0;                     // 0x14068CB80, INF
 
   // The cross: who else goes for it.
   virtual bool MayGoForACross() = 0;                           // 0x1405A8290
@@ -107,6 +122,9 @@ inline float Apart2(const Vec3& a, const Vec3& b) {
 // Whether `b` is more than `margin` farther than `a` the way his side attacks (0x140A4C720).
 inline bool IsFarther(float forward, float a, float b, float margin) { return forward * b > (forward * margin + a) * forward; }
 
+// The length of a vector, summed as PES sums it.
+inline float Length(const Vec3& v) { return std::sqrt(v.y * v.y + v.x * v.x + v.z * v.z); }
+
 // out_wide.cpp
 bool NextToTheBallOutWide(Match& match);
 bool BallLevelWithHim(Match& match);
@@ -120,5 +138,19 @@ bool StraightBeyondTheBall(Match& match);
 bool InTheWayToGoal(Match& match);
 // cross.cpp
 bool CrossNeedsMen(Match& match);
+
+// shut.cpp
+bool WayFromTheBallIsShut(Match& match);
+bool StandingInCover(Match& match);
+bool CoveredAheadOfTheBall(Match& match);
+bool WaitedBehindAShutWay(Match& match, bool cut_off);
+// wide.cpp
+bool WideOfABallInTheMiddle(Match& match);
+bool WrongSideForTheCross(Match& match);
+bool PlaceWiderThanTheBall(Match& match);
+// ahead.cpp
+bool OpenForTheSquarePass(Match& match);
+bool OutWideWhenTheBallIsReached(Match& match);
+bool AnotherCounterRunnerHasIt(Match& match);
 
 }  // namespace pes::stop_list
