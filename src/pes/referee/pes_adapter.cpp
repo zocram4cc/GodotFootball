@@ -25,8 +25,9 @@ namespace {
 using namespace pes::referee;
 using pes::At;
 using pes::Call;
+using pes::CallFromPesFrame;
 
-enum { RCX = 1 };
+enum { RCX = 1, RSP = 4 };
 
 constexpr uint64_t kMatchMain = 0x1436F3DC8, kMainBall = 0x40, kMainMatch = 0x270, kMainShootOut = 0x310, kMainField = 0x2AA8;
 constexpr uint64_t kMatchPeriod = 0x1168, kMatchFrame = 0x1198, kMatchOnPitch = 0x1748;
@@ -371,7 +372,7 @@ struct Tick {
   uint32_t& hold = At<uint32_t>(judge.at + kJudgeHoldLeft);
 
   void Whistle(const Foul& foul) {
-    Call(s, pes_fn_14050EC90, judge.at, foul.at);
+    CallFromPesFrame(s, pes_fn_14050EC90, judge.at, foul.at);
     At<uint8_t>(record + kRecordCalledBack) = foul.at == waved_on.at;
   }
   void Forget() { advantage = hold = 0, is_pending = 0; }
@@ -379,33 +380,33 @@ struct Tick {
   // The ball went over a side's goal line; a goal for the fouled side beats the foul.
   void OverTheGoalLine() {
     if (const uint64_t shoot_out = At<uint64_t>(Main() + kMainShootOut); shoot_out && Match() && At<int32_t>(Match() + kMatchPeriod) == kPeriodShootOut) {
-      if (const uint32_t side = Call<uint32_t>(s, pes_fn_140A6A3B0, shoot_out); side < 2) Call(s, pes_fn_14050E110, judge.at, side);
+      if (const uint32_t side = CallFromPesFrame<uint32_t>(s, pes_fn_140A6A3B0, shoot_out); side < 2) CallFromPesFrame(s, pes_fn_14050E110, judge.at, side);
       return;
     }
     const auto attacked_by = [&](int side) {
       return !(AttacksTowards(s, side) * At<float>(Ball() + kBallCrossedAt) <= At<float>(At<uint64_t>(Main() + kMainField) + kFieldHalfLength));
     };
-    if (!advantage && !is_pending) return Call(s, pes_fn_14050E110, judge.at, int(!attacked_by(0)));
+    if (!advantage && !is_pending) return CallFromPesFrame(s, pes_fn_14050E110, judge.at, int(!attacked_by(0)));
     const bool offside = !advantage && pending.Kind() == FoulKind::kOffside;  // asked now: the whistle clears the advantage
     const Foul& foul = advantage ? waved_on : pending;
     const int side = !foul.Side();
     if (attacked_by(side)) {
-      Call(s, pes_fn_14050E110, judge.at, side);
+      CallFromPesFrame(s, pes_fn_14050E110, judge.at, side);
       return Forget();
     }
     Whistle(foul);
-    if (offside) Call(s, pes_fn_14050B2D0, judge.at);
+    if (offside) CallFromPesFrame(s, pes_fn_14050B2D0, judge.at);
   }
 
   void Out(void (*restart)(PesState&)) {
     if (advantage) Whistle(waved_on);
     else if (is_pending) Whistle(pending);
-    else Call(s, restart, judge.at);
+    else CallFromPesFrame(s, restart, judge.at);
   }
 
   void InPlay() {
-    Call(s, pes_fn_1405B89F0, judge.at);  // a dive
-    Call(s, pes_fn_14050DF20, judge.at);  // an offside
+    CallFromPesFrame(s, pes_fn_1405B89F0, judge.at);  // a dive
+    CallFromPesFrame(s, pes_fn_14050DF20, judge.at);  // an offside
     const uint32_t ticks_per_second = Call<uint32_t>(s, pes_fn_141E532E0);
     bool just_waved_on = false;
     if (is_pending) {
@@ -414,7 +415,7 @@ struct Tick {
         is_pending = 1;
       } else if (PlaysAdvantage(s, judge)) {
         advantage = ticks_per_second * kLasts_s;
-        Call(s, pes_fn_14050B0E0, waved_on.at, pending.at);
+        CallFromPesFrame(s, pes_fn_14050B0E0, waved_on.at, pending.at);
         hold = 0, is_pending = 0;
         just_waved_on = true;
       }
@@ -446,7 +447,9 @@ struct Tick {
 
 // (judge)
 void Update(PesState& s) {
+  constexpr uint64_t kBelowTheReturnAddress = 0x38;  // three registers and 0x20 bytes: a goal's record keeps what lies on the stack (restart)
   Tick tick{s, {s.gpr[RCX]}};
+  s.gpr[RSP] -= kBelowTheReturnAddress;
   uint32_t& ball_out = At<uint32_t>(tick.judge.at + kJudgeBallOut);
   enum { kGoalLine = 1, kBehindTheGoalLine = 2, kTouchLine = 3 };
   switch (ball_out) {
@@ -455,6 +458,7 @@ void Update(PesState& s) {
     case kTouchLine: tick.Out(pes_fn_14050E320); break;
     default: tick.InPlay();
   }
+  s.gpr[RSP] += kBelowTheReturnAddress;
   ball_out = 0;
 }
 
