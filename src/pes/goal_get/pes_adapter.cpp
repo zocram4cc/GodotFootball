@@ -7,6 +7,7 @@
 
 #include "../defence_memory.hpp"
 #include "../pes_replace.hpp"
+#include "../player_skills/on_the_pitch.hpp"
 #include "../runs/memory.hpp"
 #include "../runs/runs.hpp"
 #include "../team_shape.hpp"
@@ -57,10 +58,10 @@ constexpr uint64_t kSince = 0x08;  // of the object the manager keeps for this k
 // The match, its analysis, the team.
 constexpr uint64_t kMainMatch = 0x270, kMainBall = 0x40, kMainPitch = 0x2AA8, kAnalysisOfMatchAi = 0x18, kEventsOfMatchAi = 0xE0,
                    kAnalysisManOnTheBall = 0x2483C, kTeamHeading = 0x250, kTeamManForTheBall = 0x78;
-constexpr uint64_t kTeamUnknown8828 = 0x8828;  // eight bytes a man, by his number (OPEN what): 2 lets him go early, or keeps him back
+constexpr uint64_t kTeamUnknown8828 = 0x8828;  // eight bytes a man, by his number (OPEN what): 2 lets a Lurker go early, and keeps the test of the ball's way off him
 constexpr uint64_t kTeamUnknown8828Bytes = 8;
 constexpr int kUnknown8828 = 2;
-constexpr uint32_t kSituation3CC = 0x3CC;  // what 0x140A62D90 answers of a man (OPEN which situation)
+constexpr uint32_t kInzaghi = 972;  // the player PES made the early start for; the skill Lurker counts like him
 // The latest ball event (0x140A3E190).
 constexpr uint64_t kEventKind = 0x00, kEventWho = 0x04, kEventFrame = 0x10, kEventUnknown1C = 0x1C, kEventUnknown2C = 0x2C;
 constexpr int kEvent5 = 5;
@@ -193,7 +194,11 @@ class GoalGet {
   static bool OnThePitch(uint64_t match, uint32_t player) { return player < kPlayers && At<uint8_t>(match + kMatchOnPitch + player) != 0; }
   static void Forget(uint64_t self) { At<uint32_t>(self + kSince) = 0; }
   void SetOff(uint64_t orders, uint32_t man) { Call(s_, pes_fn_140A42940, orders, man, kGoalGet); }
-  bool KeptAway(uint32_t man) { return At<int32_t>(Team() + kTeamUnknown8828 + kTeamUnknown8828Bytes * man) == kUnknown8828; }
+  bool IsALurker(uint32_t player) {  // PES asks the man's number
+    return Call<uint32_t>(s_, pes_fn_140A62D90, c_.match_ai, player, 0) == kInzaghi ||
+           pes::player_skills::HasOnThePitch(s_, player, pes::player_skills::Skill::kLurker);
+  }
+  bool LeftToHimself(uint32_t man) { return At<int32_t>(Team() + kTeamUnknown8828 + kTeamUnknown8828Bytes * man) == kUnknown8828; }
 
   static float Wrap(float deg) { return 0.0f > deg ? deg + kTurn_deg : deg >= kTurn_deg ? deg - kTurn_deg : deg; }
   static float Shortest(float deg) {
@@ -207,7 +212,7 @@ class GoalGet {
     return way * kDegreesPerRadian;
   }
 
-  // A man in one situation, whom the team's preference lets, goes before the others are asked.
+  // Inzaghi, or a Lurker, may go before the others are asked, if his side's setting for him is 2.
   void Early(uint64_t orders, uint32_t carrier) {
     const int motion = At<int8_t>(Motion(carrier) + kMotionCode);
     int man = 0;
@@ -215,9 +220,9 @@ class GoalGet {
     for (;; ++man) {
       if (man >= kTeamSize) return;
       player = uint32_t(c_.side * kTeamSize + man);
-      if (Call<uint32_t>(s_, pes_fn_140A62D90, c_.match_ai, player, 0) == kSituation3CC) break;
+      if (IsALurker(player)) break;
     }
-    if (!KeptAway(NumberOf(player))) return;
+    if (!LeftToHimself(NumberOf(player))) return;
     if (At<int32_t>(c_.team + kTeamStates + 4 * man) == kGoalGet) return;
     if (!May(player, carrier) || BallFirst(player)) return;
     if (motion == kMotion33) {
@@ -265,7 +270,7 @@ class GoalGet {
 
   // He would be where his way to their goal crosses the ball's way well before the ball, or the ball passes right by him.
   bool BallFirst(uint32_t player) {
-    if (Call<uint32_t>(s_, pes_fn_140A62D90, c_.match_ai, player, 0) == kSituation3CC && KeptAway(NumberOf(player))) return false;
+    if (IsALurker(player) && LeftToHimself(NumberOf(player))) return false;
     if (At<int32_t>(Event() + kEventKind) != kEvent5) return false;
     const uint64_t ball = At<uint64_t>(Main() + kMainBall);
     const uint64_t now = Call<uint64_t>(s_, pes_fn_140A57800, ball);
