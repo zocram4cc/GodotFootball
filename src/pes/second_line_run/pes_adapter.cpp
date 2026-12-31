@@ -358,8 +358,7 @@ class Target : public Asked {
       way *= kDegreesPerRadian;
     }
     Vec3 far = At<Vec3>(he);
-    if (0.0f > way) way += kTurn_deg;
-    else if (way >= kTurn_deg) way -= kTurn_deg;
+    if (way >= kTurn_deg) way -= kTurn_deg;  // a whisker short of a full turn rounds up to one
     Call(s_, pes_fn_140A8F7C0, AddressOf(far), AddressOf(way), kFarAlong_m);
     const float wide = At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchHalfWidth);
     const Vec3 one{line, 0.0f, wide}, other{line, 0.0f, -wide};
