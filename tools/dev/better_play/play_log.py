@@ -22,7 +22,7 @@ STOOD = "role ticks_with ticks_without up_with across_with metres_with up_withou
 KINDS = ("shoot clear in_front into_space forward change_sides safe cross early_cross long one_two first_time k12 to_target k14 k15 dribble feint keeper_clears k19 "
          "keeper_short keeper_pass coached pattern k24 nothing").split()
 KICK = "tick kind sub side man up across play restart period chose ago room near open stage".split()
-PASSES, SHOT, IN_PLAY = (1, 2, 3, 16), 5, 1
+PASSES, CLEARANCE, SHOT = (1, 2, 3, 16), 4, 5  # of a kick; also 6 a touch on the run, 7 a ball taken (each man's sums were compared with PES's own)
 LENGTH, BOX_LINE = 105.0, 36.0  # metres; from halfway to the edge of the box
 
 MAN = ["match", "side", "id", "minutes", "motm", "rating", "dribbled_m", "speed_kmh"] + ROWS + [w + "_of" for w in WITH_PART] + STOOD + ["think_" + k for k in KINDS]
@@ -112,7 +112,7 @@ def attacks(packed):
             continue
         if now and (kick["side"] != now[-1]["side"] or kick["period"] != now[-1]["period"]):
             last = now[-1]
-            how = "shot" if last["kind"] == SHOT else "cleared" if last["chose"] == 1 and 0 <= last["ago"] < 60 else "pass lost" if last["kind"] in PASSES else "ball lost"
+            how = "shot" if last["kind"] == SHOT else "cleared" if last["kind"] == CLEARANCE else "pass lost" if last["kind"] in PASSES else "ball lost"
             out.append((int(last["side"]), now, how, last))
             now = []
         now.append(kick)
