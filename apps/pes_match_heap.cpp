@@ -11,6 +11,8 @@ Heap g_heap;
 
 void Heap::Reserve() {
   if (!os::LayZeros(PesHeap::kArenaVa, kBytes)) Die("the heap's range is taken in this process", PesHeap::kArenaVa);
+  pes::g_heap_give_back = [](uint64_t va) { g_heap.Free(va); };
+  pes::g_heap_take_again = [](uint64_t va) { g_heap.TakeAgain(va); };
 }
 
 uint64_t Heap::Alloc(uint64_t size, uint64_t align) {
@@ -41,6 +43,16 @@ uint64_t Heap::Resize(uint64_t va, uint64_t size) {
   if (va) std::memcpy(reinterpret_cast<void*>(to), reinterpret_cast<const void*>(va), std::min(size, At<uint64_t>(va - kUnit)));
   Free(va);
   return to;
+}
+
+void Heap::TakeAgain(uint64_t va) {
+  if (!Holds(va)) return;
+  std::vector<uint64_t>& free = free_[At<uint64_t>(va - kUnit)];
+  for (size_t i = free.size(); i-- > 0;)
+    if (free[i] == va) {
+      free.erase(free.begin() + i);
+      return;
+    }
 }
 
 void Heap::Free(uint64_t va) {

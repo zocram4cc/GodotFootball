@@ -46,7 +46,7 @@ each logic frame, each man                                                    0x
 | `0x140929A00` | whether there is a think at all (a counter of the match, `+0x11B0`, must be 22; what it counts is OPEN); calls the rest; the goalkeeper's marks on a ball that comes at him | translated |
 | `0x140928710` | whether this man thinks this frame | translated |
 | `0x14092A010` | keeping the last order, and clearing it when his motion has moved on | translated |
-| `0x14092A340` | the scripted cases, the reaction delay, the last changes, making the command | translated |
+| `0x14092A340` | the scripted cases, the reaction delay, the last changes, making the command | [readable](../src/pes/think/README.md) |
 | `0x14092C9F0` | which of the brains speaks, and when the current action is kept until it is finished | [readable](../src/pes/think/README.md) |
 | `0x1421019D0` | which of the three thinkers | translated |
 | `0x142110D30` | the man at the ball: the order of the steps below | [readable](../src/pes/carrier_think/README.md) |
@@ -149,3 +149,8 @@ speed class, kick kind and receiver. The command goes to the man's movement, whi
 2. Which team module writes which order, and the meaning of each order's extra data.
 3. The goalkeeper's brain `0x142104C90`.
 4. The other kinds of thought: safe pass, long ball, crosses, clearance, dribble, feint.
+5. **A flag PES never sets.** The thought "pass into space" (`0x142131810`) writes two words and one flag of its answer, but not the byte before the flag
+   (byte 8 of the record it hands `0x142119E00`); the command giver (`0x14210E880`) copies that byte into the command (`+0x3B`). So the flag is whatever
+   lay on the stack there. What reads it is not traced. Two bytes of padding after it are only carried along. It matters for the rewrite: a function
+   written by hand that runs earlier on the same stack leaves other things there, and no check of that function or of the pass shows it; only a whole
+   match does. That is why the rewritten spine calls translated functions at PES's own stack depth.

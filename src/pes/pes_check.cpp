@@ -35,7 +35,7 @@ struct Block {
 };
 struct HeapUse {
   std::vector<Block> blocks;
-  uint64_t not_its_own = 0;      // a block given back that was taken before the call
+  std::vector<uint64_t> older;     // blocks given back that were taken before the call
   const Stores* stores = nullptr;  // of the side that is watched
 };
 // Whether the side's store number n went into a block of the heap that it held at that moment.
@@ -96,8 +96,10 @@ void HeapGivenBack(uint64_t at) {
       b.to = g_heap_use->stores->size();
       return;
     }
-  g_heap_use->not_its_own = at;
+  g_heap_use->older.push_back(at);
 }
+
+void ReportReplaced() { Report(); }
 
 uint64_t ReplacedDiffer() {
   uint64_t n = 0;
@@ -159,6 +161,20 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
 
   const Registers their_registers = RegistersOf(s);
   const auto their_memory = Copy(written);
+  struct Kept {
+    uint64_t at;
+    std::vector<uint8_t> bytes;
+  };
+  std::vector<Kept> their_kept;
+  for (const Block& b : their_heap.blocks)
+    if (b.to == SIZE_MAX) their_kept.push_back({b.at, {&Byte(b.at), &Byte(b.at) + b.bytes}});
+  if (g_heap_give_back) {  // the heap as it was: in the order that lets ours take the same blocks again
+    HeapUse* const outer_use = g_heap_use;
+    g_heap_use = nullptr;
+    for (size_t i = their_kept.size(); i-- > 0;) g_heap_give_back(their_kept[i].at);
+    for (size_t i = their_heap.older.size(); i-- > 0;) g_heap_take_again(their_heap.older[i]);
+    g_heap_use = outer_use;
+  }
 
   std::memcpy(s.gpr, before.gpr, sizeof before.gpr);
   std::memcpy(s.xmm, before.xmm, sizeof before.xmm);
@@ -192,11 +208,19 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   if (outer)  // the check around this one sees what ours stored, but not where only this call could look
     for (size_t n = 0; n < our_stores.size(); ++n)
       if (const uint64_t at = our_stores[n].first; !on_a_stack(at) && !IntoOwnBlock(our_heap, at, n)) outer->push_back(our_stores[n]);
-  for (const HeapUse* use : {&their_heap, &our_heap}) {
-    for (const Block& b : use->blocks)
-      if (b.to == SIZE_MAX) differ("a block kept", b.at, use == &their_heap ? b.bytes : 0, use == &our_heap ? b.bytes : 0);
-    if (use->not_its_own) differ("a block given back", use->not_its_own, use == &their_heap, use == &our_heap);
+  size_t kept = 0;
+  for (const Block& b : our_heap.blocks) {
+    if (b.to != SIZE_MAX) continue;
+    if (kept >= their_kept.size() || their_kept[kept].at != b.at || their_kept[kept].bytes.size() != b.bytes ||
+        std::memcmp(their_kept[kept].bytes.data(), &Byte(b.at), b.bytes) != 0)
+      differ("a block ours keeps", b.at, kept < their_kept.size() ? their_kept[kept].at : 0, b.bytes);
+    ++kept;
+    if (g_heap_use) g_heap_use->blocks.push_back({b.at, b.bytes, outer ? outer->size() : 0});  // the check around this one keeps it too
   }
+  if (kept < their_kept.size()) differ("a block PES keeps", their_kept[kept].at, their_kept[kept].bytes.size(), 0);
+  if (our_heap.older != their_heap.older || (!g_heap_give_back && !their_heap.older.empty()))
+    differ("an older block given back", their_heap.older.empty() ? 0 : their_heap.older[0], their_heap.older.size(), our_heap.older.size());
+  for (const uint64_t at : our_heap.older) HeapGivenBack(at);  // the check around this one sees it given back
 
   for (int r : kKeptGpr)
     if (s.gpr[r] != their_registers.gpr[r]) differ("register", r, their_registers.gpr[r], s.gpr[r]);
