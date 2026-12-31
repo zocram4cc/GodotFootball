@@ -20,7 +20,6 @@ using namespace pes::defence;
 
 namespace {
 
-constexpr uint64_t kTeamShape = 0xC48;
 // In the team's shape, men the set piece has other work for (INF).
 constexpr uint64_t kShapeManOut = 0x3ECC, kShapeManLast = 0x3ED0, kShapeBitsOut = 0x7CC4;  // two men, and a bit a man
 constexpr uint64_t kMainMode = 0x3B0;    // an object; while it says so (INF), threat and ranks are read from the analysis instead of the abilities
@@ -73,7 +72,7 @@ void MarkAtSetPiece(PesState& s, Marking& marking, const Side& side, uint8_t cou
   Ranking markers = Empty(), threats = Empty();
   for (int k = 0; k < kTeamSize; ++k) {
     const uint32_t man = uint32_t(ours * kTeamSize + k);
-    if (!IsPlayer(man) || !on_pitch(man) || marking.available[k] == 0 || marking.marks[k] != 255) continue;
+    if (!on_pitch(man) || marking.available[k] == 0 || marking.marks[k] != 255) continue;
     if (At<uint32_t>(shape + kShapeManOut) == man || kept_up(man) || (At<uint32_t>(shape + kShapeBitsOut) >> k & 1)) {
       marking.marked_by[k] = 255;  // PES's own slip: the record of their k-th man, not of ours
       continue;

@@ -276,13 +276,15 @@ void NotesHisHighestPace(PesState& s) {
 // (runner, wanted pace, pace now)
 void PaceAfterATick(PesState& s) {
   const Runner he = RunnerOf(s.gpr[RCX]);
-  Answer(s, pes::running::PaceAfterATick(s.x_f32(1), s.x_f32(2), Man(s, he).LegsWith(he.HighestPace()), TicksPerSecond(s)));
+  const float wanted = s.x_f32(1), now = s.x_f32(2);  // before the calls, which use these registers
+  Answer(s, pes::running::PaceAfterATick(wanted, now, Man(s, he).LegsWith(he.HighestPace()), TicksPerSecond(s)));
 }
 
 // (speed interface, wanted pace, pace now, highest pace)
 void SecondsToChange(PesState& s) {
+  const Runner he = RunnerOfSpeedInterface(s.gpr[RCX]);  // before the calls, which use these registers
   const float wanted = s.x_f32(1), now = s.x_f32(2), highest = s.x_f32(3);
-  Answer(s, pes::running::SecondsToChange(wanted, now, Man(s, RunnerOfSpeedInterface(s.gpr[RCX])).LegsWith(highest), TicksPerSecond(s)));
+  Answer(s, pes::running::SecondsToChange(wanted, now, Man(s, he).LegsWith(highest), TicksPerSecond(s)));
 }
 
 // (speed interface, by Defensive Awareness)
@@ -309,7 +311,9 @@ void PlayingATurn(PesState& s) { Answer(s, pes::running::PlayingATurn(RunnerOfSp
 // (body interface, at ease, pace, turn)
 void BendsBy(PesState& s) {
   const Runner he = RunnerOfBodyInterface(s.gpr[RCX]);
-  Answer(s, pes::running::BendsBy(s.x_f32(3), s.x_f32(2), he.HighestPace(), uint8_t(s.gpr[RDX]), TicksPerSecond(s)));
+  const float turn = s.x_f32(3), pace = s.x_f32(2);  // before the call, which uses these registers
+  const bool at_ease = uint8_t(s.gpr[RDX]);
+  Answer(s, pes::running::BendsBy(turn, pace, he.HighestPace(), at_ease, TicksPerSecond(s)));
 }
 
 }  // namespace

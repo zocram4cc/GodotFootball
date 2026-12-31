@@ -44,7 +44,7 @@ constexpr uint64_t kMask = 0x20, kWorth = 0x28, kTarget = 0x30;
 constexpr uint64_t kComparison = 0x140602040;  // handed to PES's sort
 // The team.
 constexpr uint64_t kTeamStampsOfRuns = 0x4C, kTeamByRank = 0xC060, kRankBytes = 8;
-constexpr uint64_t kTeamBytes = 0xC200;
+using pes::runs::kTeamBytes;
 constexpr int kLastRankPicked = 10;
 
 class Choice {

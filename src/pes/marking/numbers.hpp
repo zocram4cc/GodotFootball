@@ -38,6 +38,9 @@ struct Numbers {
   float on_top_of_him_squared = 0.49f;            // 0.7 m
   float steal_cooldown_seconds = 0.1f;
 
+  // Who may mark at all: at a goal kick a man this close to his place in the formation stays there.
+  float by_his_place = 5, by_his_place_marked = 7;  // m; the second for one who marked last time
+
   // At a set piece.
   float rated_last = 100;                         // off the aerial rating of one man of ours
   float farthest = 1e6f;                          // squared distance past which nobody is taken
