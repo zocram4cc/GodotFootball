@@ -6,6 +6,7 @@
 #include "../defence_memory.hpp"
 #include "../pes_replace.hpp"
 #include "../runs/memory.hpp"
+#include "../runs/runs.hpp"
 #include "../team_shape.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                                             \
@@ -23,6 +24,7 @@ using pes::Call;
 using pes::defence::NumberOf;
 using pes::runs::Context;
 using pes::runs::kTeamStates;
+using enum pes::runs::Run;
 using pes::shape::AddressOf;
 using pes::shape::kPlayers;
 using pes::shape::kTeamSize;
@@ -31,7 +33,6 @@ using pes::shape::Vec3;
 
 enum { RAX = 0, RCX = 1, RDX = 2, R8 = 8, R9 = 9 };
 
-constexpr int kChance = 0x1E;
 constexpr float kWorth = 100.0f;                  // of every kind of chance run but the one-at-a-time, before how far forward
 constexpr float kKeptAtLeast_s = 0.2f;            // a run is not stopped by the common rule so long after it began
 constexpr float kRounding = 0.5f;                 // of seconds into frames
@@ -55,7 +56,7 @@ constexpr uint8_t kFlagsMarkedFirst[8] = {0, 1, 1, 0, 1, 1, 1, 0}, kFlagsPlain[8
 // The team and the men.
 constexpr uint64_t kTeamHistory = 0xA2CC, kHistoryBytes = 0x34, kHistorySince = 0x04, kHistoryNow = 0x08, kTeamManRuns = 0x288, kTeamManStride = 0x40,
                    kTeamForward = 0x254, kBodyX = 0x55C, kBodyAction = 0x5D0, kMatchFrame = 0x1198, kMainTeams = 0x270 /* the match */;
-constexpr uint32_t kPullAway = 0x2F, kPassGet = 5;
+constexpr uint32_t kPassGet = 5;
 constexpr uint8_t kPulledBehind = 5;  // OPEN: the byte a pulling-away man leaves
 constexpr uint32_t kThinkShielded = 0x13;  // OPEN: with this in his think (+0xC0) the common rule does not stop him
 
@@ -95,7 +96,7 @@ class Worth {
       Write({.kind = 0x12, .unknown_08 = 2}, kFlagsPlain);
     } else if (Is(kTheMan[5]) || Is(kTheMan[6]) || Is(kTheMan[7])) {
       Write({.kind = Is(kTheMan[5]) ? 0x14 : Is(kTheMan[6]) ? 0x15 : 0x16, .unknown_0C = 1}, kFlagsPlain);
-    } else if (At<uint32_t>(team_ + kTeamStates + 4 * man_) == kPullAway && At<uint8_t>(team_ + kTeamManRuns + kTeamManStride * man_) == kPulledBehind) {
+    } else if (At<int32_t>(team_ + kTeamStates + 4 * man_) == kPullAway && At<uint8_t>(team_ + kTeamManRuns + kTeamManStride * man_) == kPulledBehind) {
       Write({}, kFlagsPlain);  // no kind: PES leaves the first half of the record empty
     }
     const float forward = float(At<int8_t>(c_.team + kTeamForward));
@@ -137,7 +138,7 @@ bool Stops(PesState& s, const Context& c, uint32_t player) {
   const uint32_t age = At<uint32_t>(latest + kHistoryNow) - At<uint32_t>(latest + kHistorySince);
   if (age < uint32_t(int64_t(Call<float>(s, pes_fn_141E532D0) * kKeptAtLeast_s + kRounding))) return false;
   if (Call<uint8_t>(s, pes_fn_140A580A0, think()) == kThinkShielded) return false;
-  return Call<bool>(s, pes_fn_140688C00, c.match_ai, player, kChance, c.registry);  // the rule shared with three other runs
+  return Call<bool>(s, pes_fn_140688C00, c.match_ai, player, int(kChance), c.registry);  // the rule shared with three other runs
 }
 
 // (the run, what the manager handed out, the man) -> true: he stops
