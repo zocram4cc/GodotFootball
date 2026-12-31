@@ -385,6 +385,8 @@ set_tests_properties(readset_windows_test PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT
 # The list of the functions the PES frame's library holds (layer_list.py), tools/build_pes_layer.sh's refusal of another image, and its units.
 add_test(NAME translate_layer_list_test
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_layer_list.py)
+add_test(NAME translate_check_calls_test
+  COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_check_calls.py)
 add_test(NAME translate_build_layer_image_test
   COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/dev/translate/test_build_layer_image.py)
 add_test(NAME translate_build_layer_units_test

@@ -198,6 +198,7 @@ if(_pes_frame_layer)
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
       src/pes/second_line_run/pes_adapter.cpp
+      src/pes/goal_get/pes_adapter.cpp
       src/pes/run_choice/pes_adapter.cpp
       src/pes/run_stop/away.cpp
       src/pes/run_stop/pass.cpp
@@ -232,6 +233,7 @@ if(_pes_frame_layer)
       src/pes/marking/needs.cpp
       src/pes/marking/continuity.cpp
       src/pes/marking/pairing.cpp
+      src/pes/marking/may_mark.cpp
       src/pes/marking/plan.cpp
       src/pes/marking/set_pieces.cpp
       src/pes/marking/pes_adapter.cpp

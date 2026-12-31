@@ -9,6 +9,9 @@
 namespace pes::marking {
 
 constexpr uint64_t kMatchTaker = 0x173C, kMatchSecondTaker = 0x1740;  // of the match: who takes a restart, and the second man by the ball
+constexpr uint64_t kMatchGoalKickKind = 0x14C4, kMatchSpot = 0x155C;  // of the match: as team_shape.hpp names them
+constexpr uint64_t kTeamShape = 0xC48;       // of the match's team: what PES hands its questions about the lines
+constexpr uint64_t kShapePlaces = 0x3F04;    // in it, twelve bytes a man: his place in the formation
 
 using pes::At;
 using pes::carrier::AddressOf;
@@ -57,6 +60,7 @@ void Mark(PesState& s, Marking& marking, const Side& side, uint64_t team, bool t
 void HandOver(PesState& s, Marking& marking, const Side& side, uint64_t team, uint64_t order_of_opponents);
 void BackLine(PesState& s, Marking& marking, const Side& side, uint64_t team);
 void WhoNeedsAMarker(PesState& s, Marking& marking, const Side& side, uint64_t team, uint64_t order_of_opponents, uint8_t& count);
+void WhoMayMark(PesState& s, Marking& marking, const Side& side, uint64_t team);
 void MarkByPlan(PesState& s, Marking& marking, const Side& side, uint64_t team);
 void MarkAtSetPiece(PesState& s, Marking& marking, const Side& side, uint8_t count);
 void GiveBackOrHandOn(PesState& s, Marking& marking, const Side& side, uint64_t team, uint8_t count);

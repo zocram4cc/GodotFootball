@@ -173,7 +173,7 @@ class Target {
   }
   void BesideTheBall() {
     Vec3 aim{};
-    aim.x = Call<float>(s_, pes_fn_140599D90, c_.match_ai);
+    aim.x = Call<float>(s_, pes_fn_140599D90, c_.match_ai, c_.side);
     aim.z = (0.0f > At<float>(Analysis() + kAnalysisBallAcross) ? -1.0f : 1.0f) * kBeside_m;
     Call<bool>(s_, pes_fn_14059ED10, c_.match_ai, player_, AddressOf(aim), out_, 0xFF, 0, 4, 1);
   }
