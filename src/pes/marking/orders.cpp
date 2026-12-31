@@ -26,6 +26,7 @@ constexpr int kStoppedStages = 21;             // stopped play is marked through
 constexpr int kKickOff = 1, kThrowIn = 2, kCorner = 4;  // restarts, restart/restart.hpp
 constexpr int kSupportsTheThrow = 0x23;        // an order
 constexpr uint64_t kComparator = 0x140533C70;  // greatest key first
+constexpr uint64_t kMotionVelocity = 0x574;    // metres a frame
 
 }  // namespace
 
@@ -36,10 +37,10 @@ void Mark(PesState& s, Marking& marking, const Side& side, uint64_t team, bool t
   const auto order_of = [&](uint64_t of, int k) { return At<int32_t>(of + kTeamOrders + 4 * k); };
 
   pes::Call(s, pes_fn_140529C20, AddressOf(marking));
-  marking.unknown_1E94[0] = 0;
-  marking.unknown_1E98 = 0;
+  marking.back_men = 0;
+  marking.back_line_x = 0;
   marking.unknown_1EA0 = 0;
-  marking.unknown_1EA4 = 0;
+  marking.set_piece_men = 0;
 
   const uint64_t real = real_team(ours);
   const uint64_t match = At<uint64_t>(Main() + kMainMatch);
@@ -96,11 +97,11 @@ void Mark(PesState& s, Marking& marking, const Side& side, uint64_t team, bool t
     if (At<int32_t>(match + kMatchPlay) == kInPlay || restart != kCorner) {
       const uint64_t body = pes::Call<uint64_t>(s, pes_fn_140A48A10, Main(), man);
       const uint32_t ahead = uint32_t(pes::Call<int>(s, pes_fn_141E532E0)) / uint32_t(n.look_ahead_divides_second);
-      const float depth = float(ahead) * At<float>(body + 0x574) + At<float>(body + 0x55C);
+      const float depth = float(ahead) * At<float>(body + kMotionVelocity) + At<float>(body + kMotionPosition);
       listed[k].key = int(float(At<int8_t>(team + kTeamForward)) * -1.0f * depth);
       if (restart == kThrowIn && order_of(real_team(opponents), k) == kSupportsTheThrow)
         listed[k].key = n.throw_in_supporter_first -
-                        int(At<float>(pes::Call<uint64_t>(s, pes_fn_140A48A10, Main(), man) + 0x55C)) * At<int8_t>(team + kTeamForward);
+                        int(At<float>(pes::Call<uint64_t>(s, pes_fn_140A48A10, Main(), man) + kMotionPosition)) * At<int8_t>(team + kTeamForward);
     }
     At<uint32_t>(team + kTeamMarks + 4 * k) = kNoMan;
   }

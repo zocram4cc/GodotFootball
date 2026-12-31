@@ -26,6 +26,27 @@ void PassesAndHandOver(PesState& s) {
   s.gpr[RSP] += kBelowTheReturnAddress;
 }
 
+void DepthOfTheBackLine(PesState& s) {
+  constexpr uint64_t kBelowTheReturnAddress = 0x88;  // three registers and 0x70 bytes
+  Marking& marking = At<Marking>(s.gpr[RCX]);
+  const Side& side = At<const Side>(s.gpr[RDX]);
+  const uint64_t team = s.gpr[R8];
+  s.gpr[RSP] -= kBelowTheReturnAddress;
+  BackLine(s, marking, side, team);
+  s.gpr[RSP] += kBelowTheReturnAddress;
+}
+// (marking, side, team, order of the opponents, count of the listed)
+void ListThoseToMark(PesState& s) {
+  constexpr uint64_t kBelowTheReturnAddress = 0x188, kFifthArgument = 0x28;  // seven registers and 0x150 bytes
+  Marking& marking = At<Marking>(s.gpr[RCX]);
+  const Side& side = At<const Side>(s.gpr[RDX]);
+  const uint64_t team = s.gpr[R8], listed = s.gpr[R9];
+  uint8_t& count = At<uint8_t>(At<uint64_t>(s.gpr[RSP] + kFifthArgument));
+  s.gpr[RSP] -= kBelowTheReturnAddress;
+  WhoNeedsAMarker(s, marking, side, team, listed, count);
+  s.gpr[RSP] += kBelowTheReturnAddress;
+}
+
 constexpr uint64_t kOrdersBytes = 4 * pes::defence::kTeamSize, kHistoriesBytes = pes::defence::kOrderHistoryBytes * pes::defence::kTeamSize,
                    kPlacesBytes = pes::defence::kOrderPlaceBytes * pes::defence::kTeamSize;
 
@@ -37,3 +58,5 @@ constexpr uint64_t kOrdersBytes = 4 * pes::defence::kTeamSize, kHistoriesBytes =
 
 PES_REPLACE(140534A20, Orders, THE_MARKING)
 PES_REPLACE(1405346E0, PassesAndHandOver, THE_MARKING)
+PES_REPLACE(140531260, DepthOfTheBackLine, {s.gpr[RCX], sizeof(Marking)})
+PES_REPLACE(1405325E0, ListThoseToMark, {s.gpr[RCX], sizeof(Marking)}, {pes::At<uint64_t>(s.gpr[RSP] + 0x28), 1})
