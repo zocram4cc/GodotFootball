@@ -1,8 +1,8 @@
 # Where a marker stands
 
 After [the marking](../marking/README.md) has given each man of a computer team an opponent, `0x140628400` finds, every frame, the place he goes to. Written by
-hand here: that run and the four functions under it that look, remember, follow and keep. **The choice of the place against a man in view (`0x140623750` and
-what it calls) is still translated.**
+hand here: that run, the choice of the place (`0x140623750`) and the four functions beside it that look, remember, follow and keep. **Still translated**: the
+rate (`0x1406216A0`) and the two blends with the formation place (`0x140625E00`, `0x1406276B0`).
 
 ## The rules
 
@@ -15,6 +15,15 @@ what it calls) is still translated.**
   to at most square with the way we attack, standing if slow, and never more than 2 m beyond the team's line or the depth he kept.
 - When the man marked changes, his order differs from the match's, or it is not the same man as last frame, what was kept is thrown away, and he and everybody
   after him are placed at once.
+
+## The place
+
+- **The man** is taken where he will be in a fifth of a second (where he stands, if he does not go where he faces).
+- **Room goal side of him:** 6 m upfield down to 2 m near our goal; less for our last man on the line, more or less by the instructions, by how open the man on
+  the ball is, by the level, for a fast man making for our goal and for a slower marker; 1.2 m when he is to be stuck to.
+- **A man in a line** does not drop behind it: he stands where the way from the ball to his man crosses the line.
+- **At a set piece** he stands 0.65 to 2.4 m goal side; at a corner nobody stands within 10 m of the kick.
+- The point is blended with his place in the formation, kept inside the pitch and 6 m off our keeper in his area.
 
 ## Proof
 

@@ -27,6 +27,19 @@ void Place(PesState& s) {
   PlaceMarkers(s, marking, side, team, period, phase);
   s.gpr[RSP] += kBelow;
 }
+// (record, place, side, team, man) -> place
+void ChoosePlace(PesState& s) {
+  constexpr uint64_t kBelow = 0x288;  // eight registers and 0x248 bytes
+  Marking& marking = At<Marking>(s.gpr[RCX]);
+  const uint64_t out = s.gpr[RDX];
+  const Side& side = At<const Side>(s.gpr[R8]);
+  const uint64_t team = s.gpr[R9];
+  const uint32_t man = uint32_t(s.rd(s.gpr[RSP] + kFifth, 4));
+  s.gpr[RSP] -= kBelow;
+  pes::mark_place::Choose(s, marking, side, team, man, At<Vec3>(out));
+  s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = out;
+}
 // (record, side, team, man, target) -> whether seen
 void See(PesState& s) {
   constexpr uint64_t kBelow = 0x88;  // three registers and 0x70 bytes
@@ -74,6 +87,8 @@ void Keeping(PesState& s) {
 }  // namespace
 
 PES_REPLACE(140628400, Place, {s.gpr[RCX], sizeof(Marking)}, {s.gpr[R8] + kTeamPlaces, kPlacesBytes}, {s.gpr[R8] + kTeamSeen, kSeenBytes})
+PES_REPLACE_ANSWERS(140623750, ChoosePlace, 8, {s.gpr[RCX], sizeof(Marking)}, {s.gpr[RDX], sizeof(Vec3)}, {s.gpr[R9] + 0x613, 11},
+                    {s.gpr[R9] + 0xB8C4, 11}, {s.gpr[R9] + 0xB834, 44})
 PES_REPLACE_ANSWERS(140625BF0, See, 1, {s.gpr[R8] + kTeamSeen, kSeenBytes})
 PES_REPLACE(1406291F0, Keep, {s.gpr[RCX], sizeof(Marking)})
 PES_REPLACE(140628980, Follow, {s.gpr[R8] + kTeamPlaces, kPlacesBytes})
