@@ -37,6 +37,15 @@ struct Numbers {
   float goal_kick_keeps = 7;                      // m in front of the formation place he keeps at a goal kick
   float on_top_of_him_squared = 0.49f;            // 0.7 m
   float steal_cooldown_seconds = 0.1f;
+
+  // At a set piece.
+  float rated_last = 100;                         // off the aerial rating of one man of ours
+  float farthest = 1e6f;                          // squared distance past which nobody is taken
+  float man_out = 10000, held_back = 10000;       // added to the squared distance: a man with other work, and one of the best in the air
+  float set_aside = 2500;                         // the same, smaller
+  int best_held_back = 4;                         // of ours in the air
+  float tight_marked = 100;                       // added to the rating of an opponent tight marking names
+  int taker_place = 3;                            // the set piece's taker among their threats: fourth, or last
 };
 inline constexpr Numbers kPes;
 

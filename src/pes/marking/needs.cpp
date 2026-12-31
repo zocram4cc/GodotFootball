@@ -24,7 +24,6 @@ constexpr uint64_t kAnalysisOffsideLine = 0x44;  // a team's, kOffsideLineBytes 
 constexpr uint64_t kAnalysisNextMan = 0x2483C;   // who is next at a loose ball
 constexpr uint64_t kBallFlags = 0x2798;          // of the ball; one bit, INF: it is on the far side of the play
 constexpr uint32_t kBallFarSide = 0x1000;
-constexpr uint64_t kMatchSpecialMan = 0x173C;    // INF: an opponent the match singles out
 constexpr uint64_t kTeamBackLineRear = 0x875C;
 constexpr int kMarkTable = 0xBC;                 // constant_team.bin, defenceMark.o
 constexpr int kGoalKick = 3, kCorner = 4, kFreeKick = 5, kPenalty = 6;  // restarts, restart/restart.hpp
@@ -100,8 +99,8 @@ void WhoNeedsAMarker(PesState& s, Marking& marking, const Side& side, uint64_t t
   if (At<int32_t>(now + kMatchPlay) != kInPlay && At<int32_t>(now + kMatchRestart) == kFreeKick) attack = attack > 2 ? 2 : attack < 0 ? 0 : attack;
   const bool presses = attack >= kAllForward || gegenpress;
 
-  // The man the match singles out stays listed with the marker he had, even while he takes a set piece.
-  const uint32_t special = At<uint32_t>(now + kMatchSpecialMan);
+  // The man taking the restart stays listed with the marker he had, even while he takes it.
+  const uint32_t special = At<uint32_t>(now + kMatchTaker);
   const uint32_t his_marker = marking.marker_before[IsPlayer(special) ? special % kTeamSize : 0];
   const bool keeps_special = pes::CallFromPesFrame<bool>(s, pes_fn_14052C720, AddressOf(side), special, his_marker);
 
