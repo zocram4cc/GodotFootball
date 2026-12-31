@@ -307,6 +307,8 @@ namespace {
 uint64_t Teams() { return At<uint64_t>(At<uint64_t>(kDatabaseSlot) + kMatchData) + kTeams; }
 }  // namespace
 
+uint32_t MatchLevel() { return At<uint32_t>(Teams() + kLevel); }
+
 MatchSettings SettingsInUse(const MatchSettings& asked) {
   const uint64_t teams = Teams(), environment = teams + kEnvironment;
   MatchSettings used = asked;

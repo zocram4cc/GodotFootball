@@ -118,6 +118,12 @@ func _initialize() -> void:
 	for i in 7:
 		staff.step(staff.settings[Choice.ASSISTANT_1], -1)
 	check(_setting(staff.order(), "assistant-1"), "0", "two may both be random")
+	var easier := Choice.new()
+	easier.setup(Lists.new(), PROGRAM.replace("level\t6", "level\t5"))
+	easier.set_team(0, 701)
+	easier.set_team(1, 702)
+	easier.step(easier.settings[Choice.LEVEL], 1)
+	check(_setting(easier.order(), "level"), "6", "Legend is offered whatever the level was before")
 	check([_setting(choice.order(), "freehand"), choice.plan_options().has("--freehand")], ["0", true], "PES's limits on formations hold unless asked")
 	var free := Choice.new()
 	free.setup(Lists.new(), PROGRAM)
