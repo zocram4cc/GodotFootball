@@ -48,7 +48,7 @@ constexpr uint64_t kLimitCount = 0x1F8, kRows = 0x1FC, kLimitsBytes = kRows + kR
 constexpr uint32_t kLimitCountValue = 10;  // PES writes it; nothing of a run reads it
 // The team.
 constexpr uint64_t kTeamPlayer = 0x78, kTeamRole = 0xB748, kTeamRoleAction = 0xB774, kTeamFlagB6EA = 0xB6EA;
-constexpr uint64_t kTeamBytes = 0xC200;
+using pes::runs::kTeamBytes;
 constexpr uint32_t kNoRole = 0x30, kRoleKeepsHim = 0x22;  // OPEN: the team's two words of a man; he keeps his run with the second unless the first
 constexpr uint64_t kAnalysisOfCtx = 0x18, kAnalysisBallMan = 0x2483C;
 constexpr uint64_t kMainTeams = 0x270 /* the match */, kRegistryVision = 0xC2;
