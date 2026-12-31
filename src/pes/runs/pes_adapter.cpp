@@ -1,12 +1,12 @@
 // The run manager of a team (0x140525530) and the limits it builds (0x140600E40): every other logic frame for each team, it stops the runs that are
 // over and lets each kind of run pick its men, in PES's order. The kinds of run themselves are still translated; they are called as PES calls them,
 // through their tables. See README.md.
-#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
 #include "../pes_replace.hpp"
 #include "../team_shape.hpp"
+#include "memory.hpp"
 #include "runs.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                                             \
@@ -47,26 +47,13 @@ constexpr uint64_t kPrepare = 0x08, kSelect = 0x10, kStops = 0x18;
 constexpr uint64_t kLimitCount = 0x1F8, kRows = 0x1FC, kLimitsBytes = kRows + kRuns * kPriorityRow;
 constexpr uint32_t kLimitCountValue = 10;  // PES writes it; nothing of a run reads it
 // The team.
-constexpr uint64_t kTeamPlayer = 0x78, kTeamStates = 0xA2A0, kTeamRole = 0xB748, kTeamRoleAction = 0xB774, kTeamFlagB6EA = 0xB6EA;
+constexpr uint64_t kTeamPlayer = 0x78, kTeamRole = 0xB748, kTeamRoleAction = 0xB774, kTeamFlagB6EA = 0xB6EA;
 constexpr uint64_t kTeamBytes = 0xC200;
 constexpr uint32_t kNoRole = 0x30, kRoleKeepsHim = 0x22;  // OPEN: the team's two words of a man; he keeps his run with the second unless the first
 constexpr uint64_t kAnalysisOfCtx = 0x18, kAnalysisBallMan = 0x2483C;
 constexpr uint64_t kMainTeams = 0x270 /* the match */, kRegistryVision = 0xC2;
 constexpr uint32_t kAttackingFullBacks = 4, kTikiTaka = 6, kWholeTeam = 0xFF;  // the coach's orders
 constexpr uint32_t kPlaymakerStyle = 8;  // a playing style by its bit (Classic No. 10, INF), counted where it is active
-
-// What the manager hands its selectors.
-struct Context {
-  uint64_t match_ai, team, registry;
-  int32_t side;
-  uint32_t reference;  // the man on the ball, or whom the team plays around
-  uint8_t has_carrier;
-  int32_t limit;       // of the run that is picking
-  uint8_t unknown_28;
-  uint64_t priorities, run_timers, pull_timers;
-};
-static_assert(offsetof(Context, side) == 0x18 && offsetof(Context, has_carrier) == 0x20 && offsetof(Context, limit) == 0x24 &&
-              offsetof(Context, priorities) == 0x30 && offsetof(Context, pull_timers) == 0x40);
 
 class Manager {
  public:
