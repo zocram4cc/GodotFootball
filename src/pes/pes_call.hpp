@@ -24,6 +24,11 @@ Result Call(PesState& s, void (*function)(PesState&), Arguments... arguments) {
   constexpr uint64_t kHomeBytes = kInRegisters * kSlot;  // the callee's own slots; the fifth argument lies above them
   constexpr uint64_t kOnStack = sizeof...(Arguments) > kInRegisters ? sizeof...(Arguments) - kInRegisters : 0;
   const uint64_t rsp = s.gpr[kRsp], frame = (rsp - kHomeBytes - kOnStack * kSlot) & ~uint64_t{15};  // aligned at the call
+#ifdef PES_CHECK
+  // An argument left out, or handed over as the wrong kind, must show: PES's function then finds this and not what happened to be there.
+  constexpr uint64_t kNotGiven = 0xDEADBEEFDEADBEEF;  // no address, and no sensible number
+  for (int k = 0; k < kInRegisters; ++k) s.gpr[kArgument[k]] = s.xmm[k][0] = s.xmm[k][1] = kNotGiven;
+#endif
   int n = 0;
   const auto pass = [&](auto argument) {
     const int k = n++;
