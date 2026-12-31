@@ -84,4 +84,16 @@ referee's line of the other team (`analysis + 0x44 + 0x14 × team`, through `0x1
 
 ## Proof
 
-PENDING
+Against PES's translated `0x140688C00`, at commit `ed512603e` (the later commit is this text):
+
+- `pes_match_check`, 0 differ: 711-701 seed 5 (913 calls), 701-702 seed 3 (2154), 702-732 seed 7 with `--freehand 1` (726), and 701-702 seed 3
+  at `--level 2` (1522). At `--level 0` no run asked the rule.
+- Made-up situations, 0 differ: 90,620 calls on top of the real ones of four matches, from a harness (not kept in the tree) that changed places,
+  orders, motions, events, ages and lines in the running match.
+- Every line of the module ran in a comparison (gcov; 410 of 410). Of the 67 rules asked of PES's own functions, all answered no and 53 also yes.
+  These fourteen were never seen to answer yes, so that each is asked in the right place with the right arguments rests on the reading alone:
+  another runs that depth, the pass would be cut out, straight beyond the ball, the man on the ball looks elsewhere, an opponent runs with him,
+  standing in cover, the ball played elsewhere, waited behind a shut way, the dribbler comes level, too far from the ball, no cross can reach him,
+  tiki-taka calls him back, not needed for the cross, the pass will not reach him.
+- Whole matches in every byte of every frame, `pes_match` with this module against the same tree with PES's own rule: 711-701 seed 5 (51,398
+  frames) and 701-702 seed 3 (45,336). Only the frame's computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
