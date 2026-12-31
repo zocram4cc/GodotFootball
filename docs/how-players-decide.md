@@ -105,7 +105,7 @@ A frame without a think keeps the last command (`0x14092A010`). (C)
 
 The **orders** of a side come from the team's side of the AI, which is partly readable: [who presses](../src/pes/defender_press/README.md),
 [the three lines](../src/pes/team_lines/README.md), [their width](../src/pes/line_width/README.md), [places in them](../src/pes/line_places/README.md),
-[support](../src/pes/support/README.md), [runs](../src/pes/runs/README.md) ([chance](../src/pes/chance_run/README.md), [who may](../src/pes/chance_who/README.md), [counter](../src/pes/counter_run/README.md), [the named](../src/pes/counter_named/README.md), [second line](../src/pes/second_line_run/README.md), [goal get](../src/pes/goal_get/README.md)), [who marks whom](../src/pes/marking/README.md). Which of them writes which order is **OPEN**.
+[support](../src/pes/support/README.md), [runs](../src/pes/runs/README.md) ([chance](../src/pes/chance_run/README.md), [who may](../src/pes/chance_who/README.md), [counter](../src/pes/counter_run/README.md), [the named](../src/pes/counter_named/README.md), [second line](../src/pes/second_line_run/README.md), [goal get](../src/pes/goal_get/README.md), [centering get](../src/pes/centering_get_choose/README.md) and [its stop](../src/pes/centering_get_stop/README.md)), [who marks whom](../src/pes/marking/README.md). Which of them writes which order is **OPEN**.
 
 A run without the ball ends by one rule four kinds of run share, [run_stop](../src/pes/run_stop/README.md): the ball coming to him, the line, the
 man on the ball turning from him, another man doing the same job.
