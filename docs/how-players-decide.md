@@ -47,7 +47,7 @@ each logic frame, each man                                                    0x
 | `0x140928710` | whether this man thinks this frame | translated |
 | `0x14092A010` | keeping the last order, and clearing it when his motion has moved on | translated |
 | `0x14092A340` | the scripted cases, the reaction delay, the last changes, making the command | translated |
-| `0x14092C9F0` | which of the brains speaks, and when the current action is kept until it is finished | translated |
+| `0x14092C9F0` | which of the brains speaks, and when the current action is kept until it is finished | [readable](../src/pes/think/README.md) |
 | `0x1421019D0` | which of the three thinkers | translated |
 | `0x142110D30` | the man at the ball: the order of the steps below | [readable](../src/pes/carrier_think/README.md) |
 | `0x14211D710` | the step that makes his plan, and whether his way there is open | [readable](../src/pes/carrier_think/README.md) |
@@ -60,7 +60,7 @@ each logic frame, each man                                                    0x
 | `0x1421128D0` | the man while the other side has it | [readable](../src/pes/without_ball/README.md) |
 | `0x142104C90` | the goalkeeper | translated; [rushing out](../src/pes/keeper_rush/README.md) and [saves](../src/pes/keeper_save/README.md) are readable |
 | `0x14210DD60` | the man in the middle of a kick | translated |
-| `0x1406295A0` | what MATCH_UP (facing the carrier) becomes | translated |
+| `0x1406295A0` | what MATCH_UP (facing the carrier) becomes: stand off or go at him | [readable](../src/pes/match_up/README.md) |
 
 ## When a man thinks
 
@@ -105,7 +105,7 @@ A frame without a think keeps the last command (`0x14092A010`). (C)
 
 The **orders** of a side come from the team's side of the AI, which is partly readable: [who presses](../src/pes/defender_press/README.md),
 [the three lines](../src/pes/team_lines/README.md), [their width](../src/pes/line_width/README.md), [places in them](../src/pes/line_places/README.md),
-[support](../src/pes/support/README.md). Which of them writes which order is **OPEN**.
+[support](../src/pes/support/README.md), [runs](../src/pes/runs/README.md). Which of them writes which order is **OPEN**.
 
 ## What goes in
 
@@ -145,5 +145,4 @@ speed class, kick kind and receiver. The command goes to the man's movement, whi
 1. What the match's counter at `+0x11B0` counts: a man thinks only while it is 22. The restart's placing step compares the same byte with 20 (`0x14044A2D2`).
 2. Which team module writes which order, and the meaning of each order's extra data.
 3. The goalkeeper's brain `0x142104C90`.
-4. MATCH_UP (`0x1406295A0`).
-5. The other kinds of thought: safe pass, long ball, crosses, clearance, dribble, feint.
+4. The other kinds of thought: safe pass, long ball, crosses, clearance, dribble, feint.

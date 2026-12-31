@@ -1,4 +1,5 @@
 // The check build's comparison of a function written by hand with PES's (pes_replace.hpp).
+#include <algorithm>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -26,7 +27,7 @@ struct Tally {
 };
 std::map<std::string, Tally> g_tally;
 int g_reports = 0;
-std::vector<std::pair<uint64_t, uint8_t>> g_stores;  // what PES's function wrote, in its order
+using Stores = std::vector<std::pair<uint64_t, uint8_t>>;  // (address, byte) of every store of one side, in its order
 
 struct Block {
   uint64_t at, bytes;
@@ -34,9 +35,27 @@ struct Block {
 };
 struct HeapUse {
   std::vector<Block> blocks;
-  uint64_t not_its_own = 0;  // a block given back that was taken before the call
+  uint64_t not_its_own = 0;      // a block given back that was taken before the call
+  const Stores* stores = nullptr;  // of the side that is watched
 };
+// Whether the side's store number n went into a block of the heap that it held at that moment.
+bool IntoOwnBlock(const HeapUse& use, uint64_t at, size_t n) {
+  for (const Block& b : use.blocks)
+    if (at - b.at < b.bytes && n >= b.from && n < b.to) return true;
+  return false;
+}
+// A byte PES's function wrote that neither is named nor lies on a stack or in its own heap: ours has to write it too, with the same value
+// at the end.
+struct Stray {
+  uint64_t at;
+  uint8_t before, after;
+  bool ours = false;
+};
+uint8_t& Byte(uint64_t at) { return *reinterpret_cast<uint8_t*>(at); }
 HeapUse* g_heap_use = nullptr;  // of the call that is watched
+// While the ours of a check runs: what the functions written by hand that it calls are named to write. Theirs stored that through PesMem;
+// ours may store it straight through At<T>(), which no log sees.
+std::vector<Written>* g_named_below = nullptr;
 bool g_in_theirs = false;       // PES's side of a check runs
 
 void Report() {
@@ -68,13 +87,13 @@ Registers RegistersOf(const PesState& s) {
 }  // namespace
 
 void HeapTaken(uint64_t at, uint64_t bytes) {
-  if (g_heap_use) g_heap_use->blocks.push_back({at, bytes, g_stores.size()});
+  if (g_heap_use) g_heap_use->blocks.push_back({at, bytes, g_heap_use->stores->size()});
 }
 void HeapGivenBack(uint64_t at) {
   if (!g_heap_use) return;
   for (Block& b : g_heap_use->blocks)
     if (b.at == at && b.to == SIZE_MAX) {
-      b.to = g_stores.size();
+      b.to = g_heap_use->stores->size();
       return;
     }
   g_heap_use->not_its_own = at;
@@ -102,26 +121,42 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
 
   const Registers before = RegistersOf(s);
   const uint64_t rsp = before.gpr[kRsp];
+  const uint64_t host = reinterpret_cast<uint64_t>(__builtin_frame_address(0));
+  // What either side leaves on a stack is nobody's business: PES's below the caller, or this program's below the check (a function written
+  // by hand hands translated functions its C++ locals).
+  const auto on_a_stack = [&](uint64_t at) { return at - (rsp - kStackBytes) < kStackBytes + kHomeBytes || at - (host - kStackBytes) < kStackBytes; };
+  const auto named = [&](uint64_t at) {
+    for (const Written& w : written)
+      if (at - w.at < w.bytes) return true;
+    return false;
+  };
   const auto memory_before = Copy(written);
-  const auto watched = [&](void (*function)(PesState&)) {
-    HeapUse use, *const outer = g_heap_use;
+  Stores* const outer = s.mem.wlog;  // of the ours of a check around this one
+  const auto watched = [&](void (*function)(PesState&), Stores& stores) {
+    HeapUse use, *const outer_use = g_heap_use;
+    use.stores = &stores;
     g_heap_use = &use;
+    s.mem.wlog = &stores;
     function(s);
-    g_heap_use = outer;
+    s.mem.wlog = outer;
+    g_heap_use = outer_use;
     return use;
   };
-  g_stores.clear();
-  s.mem.wlog = &g_stores;
-  const HeapUse their_heap = watched(theirs);
-  s.mem.wlog = nullptr;
+  Stores their_stores, our_stores;
+  std::vector<uint8_t> overwritten;
+  s.mem.wold = &overwritten;
+  const HeapUse their_heap = watched(theirs, their_stores);
+  s.mem.wold = nullptr;
   g_in_theirs = false;  // what ours calls is checked in its turn
-  for (size_t n = 0; n < g_stores.size(); ++n) {
-    const auto [at, value] = g_stores[n];
-    bool expected = at - (rsp - kStackBytes) < kStackBytes + kHomeBytes;
-    for (const Written& w : written) expected |= at - w.at < w.bytes;
-    for (const Block& b : their_heap.blocks) expected |= at - b.at < b.bytes && n >= b.from && n < b.to;
-    if (!expected) differ("PES also writes", at, value, 0);
-  }
+
+  std::vector<Stray> strays;
+  for (size_t n = 0; n < their_stores.size(); ++n)
+    if (const uint64_t at = their_stores[n].first; !on_a_stack(at) && !named(at) && !IntoOwnBlock(their_heap, at, n)) strays.push_back({at, overwritten[n], 0});
+  const auto by_address = [](const Stray& a, const Stray& b) { return a.at < b.at; };
+  std::stable_sort(strays.begin(), strays.end(), by_address);  // the first store of an address knows what it held before the call
+  strays.erase(std::unique(strays.begin(), strays.end(), [](const Stray& a, const Stray& b) { return a.at == b.at; }), strays.end());
+  for (Stray& w : strays) w.after = Byte(w.at);
+
   const Registers their_registers = RegistersOf(s);
   const auto their_memory = Copy(written);
 
@@ -129,7 +164,34 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   std::memcpy(s.xmm, before.xmm, sizeof before.xmm);
   size_t k = 0;
   for (const Written& w : written) std::memcpy(reinterpret_cast<void*>(w.at), memory_before[k++].data(), w.bytes);
-  const HeapUse our_heap = watched(ours);
+  for (const Stray& w : strays) Byte(w.at) = w.before;
+  std::vector<Written> below, *const outer_below = g_named_below;
+  g_named_below = &below;
+  const HeapUse our_heap = watched(ours, our_stores);
+  g_named_below = outer_below;
+  if (outer_below) {
+    outer_below->insert(outer_below->end(), written.begin(), written.end());
+    outer_below->insert(outer_below->end(), below.begin(), below.end());
+  }
+  const auto named_below = [&](uint64_t at) {
+    for (const Written& w : below)
+      if (at - w.at < w.bytes) return true;
+    return false;
+  };
+
+  for (size_t n = 0; n < our_stores.size(); ++n) {
+    const auto [at, value] = our_stores[n];
+    if (on_a_stack(at)) continue;
+    const auto stray = std::lower_bound(strays.begin(), strays.end(), Stray{at, 0, 0}, by_address);
+    if (stray != strays.end() && stray->at == at) stray->ours = true;
+    else if (!named(at) && !IntoOwnBlock(our_heap, at, n)) differ("ours alone writes", at, 0, value);
+  }
+  for (const Stray& w : strays)
+    if (!w.ours && !named_below(w.at)) differ("PES also writes", w.at, w.after, Byte(w.at));
+    else if (Byte(w.at) != w.after) differ("another value at", w.at, w.after, Byte(w.at));
+  if (outer)  // the check around this one sees what ours stored, but not where only this call could look
+    for (size_t n = 0; n < our_stores.size(); ++n)
+      if (const uint64_t at = our_stores[n].first; !on_a_stack(at) && !IntoOwnBlock(our_heap, at, n)) outer->push_back(our_stores[n]);
   for (const HeapUse* use : {&their_heap, &our_heap}) {
     for (const Block& b : use->blocks)
       if (b.to == SIZE_MAX) differ("a block kept", b.at, use == &their_heap ? b.bytes : 0, use == &our_heap ? b.bytes : 0);
@@ -158,7 +220,8 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   tally.differ += differs;
 }
 
-void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char*, std::initializer_list<Written>) {
+void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char*, std::initializer_list<Written> written) {
+  if (!g_in_theirs && g_named_below) g_named_below->insert(g_named_below->end(), written.begin(), written.end());
   g_in_theirs ? theirs(s) : ours(s);
 }
 

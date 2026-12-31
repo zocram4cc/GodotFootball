@@ -38,7 +38,7 @@ constexpr uint64_t kAction = 0x08, kIsOn = 0x10, kDueFlags = 0x14, kDueNow = 0x1
                    kUnknown41CC = 0x41CC, kCarry = 0x4204, kKickFrame = 0x4224;
 constexpr uint64_t kSensesTicks = 0x08, kSensesBall = 0x40, kInfoAskedMotion = 0x14;
 constexpr uint64_t kAnswerBytes = 0x1C, kBrainBytes = 0x4260;
-constexpr uint64_t kKeeperPassOfNoChoice = 19;  // INF: what he keeps ready instead of a carry when 0x140A638C0 says so
+constexpr uint64_t kKeepersCarry = 19;  // INF: the choice a goalkeeper keeps ready instead of a dribble (0x140A638C0: is he his side's goalkeeper)
 constexpr uint64_t kLogChoice = 0x142BEE810, kLogCommand = 0x142BEE830;  // PES's format strings for its log
 
 // The brain of the man at the ball in one think, as think.hpp asks about it.
@@ -73,7 +73,7 @@ class Brain : public Match {
   }
   bool IsSteeredByHuman() const { return At<int32_t>(at_ + kSenses) != 0; }
   void KeepACarryReady() {
-    const int kind = CallFromPesFrame<bool>(s_, pes_fn_140A638C0, teams_, uint32_t(he_.player)) ? int(kKeeperPassOfNoChoice) : int(kDribble);
+    const int kind = CallFromPesFrame<bool>(s_, pes_fn_140A638C0, teams_, uint32_t(he_.player)) ? int(kKeepersCarry) : int(kDribble);
     CallFromPesFrame(s_, pes_fn_1421102D0, at_, kind, AddressOf(*thought_), at_ + kCarry);
     std::memcpy(reinterpret_cast<void*>(at_ + kAnswer), reinterpret_cast<const void*>(at_ + kCarry), kAnswerBytes);
     At<int32_t>(at_ + kChoice) = kDribble;
@@ -85,7 +85,6 @@ class Brain : public Match {
   bool IsDue(int part) { return CallFromPesFrame<bool>(s_, pes_fn_142117350, at_ + kDueFlags, part); }
   void PutHisThoughtsInOrder() { CallFromPesFrame(s_, pes_fn_1421111B0, at_, AddressOf(*thought_)); }
   void ThinkHisThoughts() { CallFromPesFrame(s_, pes_fn_142110370, at_, AddressOf(*thought_)); }
-  bool IsToChoose() const { return (At<uint8_t>(at_ + kDueNow) & 0x10) != 0; }
   void Choose() {
     const int kind = CallFromPesFrame<int>(s_, pes_fn_14210F110, at_, AddressOf(*thought_));
     const uint64_t name = CallFromPesFrame<uint64_t>(s_, pes_fn_14063C980, kind);

@@ -90,6 +90,12 @@ struct PesMem {
   // otherwise. The write log (the diff main) records every byte a store writes, in order; null otherwise.
   SnapView* snap = nullptr;
   std::vector<std::pair<uint64_t, uint8_t>>* wlog = nullptr;
+  // With the write log on, what each store is about to overwrite, a byte for every entry of the log (the check build puts it back). Not a
+  // field: the layer's units hold PesState's layout.
+  static inline std::vector<uint8_t>* wold = nullptr;
+  void keep_old(const uint8_t* now, uint64_t n) {
+    if (wlog && wold) wold->insert(wold->end(), now, now + n);
+  }
   void log_bytes(uint64_t addr, uint64_t v, unsigned n) {
     if (wlog)
       for (unsigned i = 0; i < n; ++i) wlog->push_back({addr + i, (uint8_t)(v >> (8 * i))});
@@ -201,6 +207,7 @@ struct PesMem {
       uint8_t* p = WriteSpan(addr, len);
       const uint64_t k = std::min(len, n);
       if (p) {
+        keep_old(p, k);
         std::memset(p, c, k);
         if (wlog)
           for (uint64_t i = 0; i < k; ++i) wlog->push_back({addr + i, c});
@@ -337,6 +344,7 @@ struct PesMem {
   [[gnu::noinline]] void WriteAnywhere(uint64_t addr, uint64_t v, unsigned n, const void* site) {
     if (uint8_t* p = service_at(addr, n)) {
       Remember(addr);
+      keep_old(p, n);
       std::memcpy(p, &v, n);
       log_bytes(addr, v, n);
       return;
@@ -344,12 +352,14 @@ struct PesMem {
     if (snap) {
       for (unsigned i = 0; i < n; ++i)
         if (uint8_t* b = snap->at(addr + i)) {
+          keep_old(b, 1);
           *b = (uint8_t)(v >> (8 * i));
           log_bytes(addr + i, v >> (8 * i), 1);
         }
       return;
     }
     if (uint8_t* p = wfind(addr, n)) {
+      keep_old(p, n);
       std::memcpy(p, &v, n);
       log_bytes(addr, v, n);
       Remember(addr);

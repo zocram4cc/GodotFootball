@@ -28,4 +28,12 @@ inline constexpr uint64_t kManBody = 0x7D8, kMotionClip = 0x18;
 inline constexpr int kThrowInRestart = 2, kPenaltyRestart = 6;
 inline constexpr int kShot = 5, kShootOutPeriod = 9;
 
+// The first of the 24 controllers that steers him or stands for him, or none.
+inline const pes::carrier::Controller* PadOf(uint32_t player) {
+  const uint64_t pads = At<uint64_t>(Main() + kMainPads);
+  for (int i = 0; i < pes::carrier::kControllers; ++i)
+    if (const auto& pad = At<pes::carrier::Controller>(pads + i * sizeof(pes::carrier::Controller)); pad.player == player) return &pad;
+  return nullptr;
+}
+
 }  // namespace pes::think

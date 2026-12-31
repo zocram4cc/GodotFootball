@@ -13,6 +13,7 @@ inline int FieldMan(int order) { return order != kNothing ? order : kBasePositio
 
 // With the ball in his hands.
 inline constexpr uint32_t kHeldAtMost_s = 5;       // in play: then he punts it
+inline constexpr uint32_t kWaitsWhileOut_s = 2;    // with play stopped: so long before he picks a man
 inline constexpr float kNobodyNear_m = 20.0f;      // the nearest opponent farther: he may put it at his feet instead
 inline constexpr float kFacingItAway_deg = 30.0f;  // out for a goal kick's sake (stop reason 5): turned less than this from it, he throws at once
 // Looking for a man to give it to.
