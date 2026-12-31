@@ -48,3 +48,6 @@ The three picks are still translated; `docs/atlas/gk.md` describes them.
 - Every line and both ways of every condition ran in a comparison. What matches do not reach was reached by a harness, not kept in the tree: beside
   every real call three more on made-up situations (positions, orders, motion, events, flags, skills, places of the men, the keeper's list), both
   sides compared, everything put back: 29214, 20841 and 11616 calls, 0 differ. Counted with gcov.
+- Whole matches in every byte of every frame, `pes_match` with this function against the binary before: 711-701 seed 5 (35772 frames) and 701-702
+  seed 3 (62397 frames). Only the frame's computing time (`+0x2115c`, which differs between two runs of one binary) and the commit in `MatchDebug`
+  differ.
