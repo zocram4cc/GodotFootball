@@ -35,3 +35,5 @@ manager calls them as PES does.
 - Every line and both ways of every condition ran in a comparison (gcov). What matches do not reach was reached by a harness, not kept in the tree:
   beside every real call, two more of the manager and forty of the limits on made-up orders, levels, styles, difficulty, timers, states, roles, men off
   the pitch or steered by hand, missing selectors; both sides compared, everything put back: 0 differ in all three matches.
+- Whole matches in every byte of every frame, `pes_match` with these functions (and the tree's others) against the binary of `be51d8a55`: 711-701
+  seed 5 (35772 frames) and 701-702 seed 3 (62397 frames). Only the frame's computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
