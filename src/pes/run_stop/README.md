@@ -51,7 +51,7 @@ From here `held` means his order holds him to the run: the order's flag `+0x30` 
 | 25 | the pass to him would be cut out (`0x1405A1CC0`) | over | `0x14068A00B` |
 | 26 | not counter: the man on the ball is in a passing motion, within 0.1 s of the strike, asking for that motion to him | over | `0x14068A01D` |
 
-Then PES's last list, in order (`reasons.cpp`; "n" = not when held, "c" = not in a counter run, "C" = only in one, and the age from which it is asked):
+Then PES's last list, in order (the first ten written here by hand, [stop_list](../stop_list/README.md); `reasons.cpp`; "n" = not when held, "c" = not in a counter run, "C" = only in one, and the age from which it is asked):
 
 `0x140694320` men are missing for the cross · `0x14068EFC0` (c) straight beyond the ball towards goal · `0x14068E900` (nc) the man on the ball looks elsewhere ·
 `0x14068EC50` (nc) an opponent runs with him · `0x14068D920` (3 s) another man is the nearer choice · `0x14068B1A0` (n, 0.5 s) a team-mate crowds
