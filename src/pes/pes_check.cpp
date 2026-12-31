@@ -35,7 +35,7 @@ struct Block {
 };
 struct HeapUse {
   std::vector<Block> blocks;
-  uint64_t not_its_own = 0;      // a block given back that was taken before the call
+  std::vector<uint64_t> older;     // blocks given back that were taken before the call
   const Stores* stores = nullptr;  // of the side that is watched
 };
 // Whether the side's store number n went into a block of the heap that it held at that moment.
@@ -96,7 +96,7 @@ void HeapGivenBack(uint64_t at) {
       b.to = g_heap_use->stores->size();
       return;
     }
-  g_heap_use->not_its_own = at;
+  g_heap_use->older.push_back(at);
 }
 
 uint64_t ReplacedDiffer() {
@@ -166,10 +166,11 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   std::vector<Kept> their_kept;
   for (const Block& b : their_heap.blocks)
     if (b.to == SIZE_MAX) their_kept.push_back({b.at, {&Byte(b.at), &Byte(b.at) + b.bytes}});
-  if (g_heap_give_back) {  // in the order that lets ours take the same blocks again
+  if (g_heap_give_back) {  // the heap as it was: in the order that lets ours take the same blocks again
     HeapUse* const outer_use = g_heap_use;
     g_heap_use = nullptr;
     for (size_t i = their_kept.size(); i-- > 0;) g_heap_give_back(their_kept[i].at);
+    for (size_t i = their_heap.older.size(); i-- > 0;) g_heap_take_again(their_heap.older[i]);
     g_heap_use = outer_use;
   }
 
@@ -215,8 +216,9 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
     if (g_heap_use) g_heap_use->blocks.push_back({b.at, b.bytes, outer ? outer->size() : 0});  // the check around this one keeps it too
   }
   if (kept < their_kept.size()) differ("a block PES keeps", their_kept[kept].at, their_kept[kept].bytes.size(), 0);
-  for (const HeapUse* use : {&their_heap, &our_heap})
-    if (use->not_its_own) differ("a block given back", use->not_its_own, use == &their_heap, use == &our_heap);
+  if (our_heap.older != their_heap.older || (!g_heap_give_back && !their_heap.older.empty()))
+    differ("an older block given back", their_heap.older.empty() ? 0 : their_heap.older[0], their_heap.older.size(), our_heap.older.size());
+  for (const uint64_t at : our_heap.older) HeapGivenBack(at);  // the check around this one sees it given back
 
   for (int r : kKeptGpr)
     if (s.gpr[r] != their_registers.gpr[r]) differ("register", r, their_registers.gpr[r], s.gpr[r]);

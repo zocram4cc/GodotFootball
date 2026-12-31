@@ -54,6 +54,10 @@ void Keep(PesState& s, uint32_t value) {
 }
 void KeepsABlock(PesState& s) { Keep(s, 1); }
 void KeepsAnotherBlock(PesState& s) { Keep(s, 2); }
+void GivesBack(PesState& s) {
+  pes::HeapGivenBack(AddressOf(block));
+  Theirs(s);
+}
 
 // The calls that differed in one check of `ours` against Theirs, with `answer` alone named.
 uint64_t Differ(const char* name, void (*ours)(PesState&), void (*theirs)(PesState&) = Theirs) {
@@ -80,9 +84,12 @@ TEST(PesCheck, TakesAStoreBeyondTheNamedMemoryThatOursMakesToo) {
 
 TEST(PesCheck, WantsTheBlocksPesKeepsWithTheirBytes) {
   pes::g_heap_give_back = [](uint64_t) {};
+  pes::g_heap_take_again = [](uint64_t) {};
   EXPECT_EQ(Differ("keeps", KeepsABlock, KeepsABlock), 0u);
   EXPECT_EQ(Differ("keeps other bytes", KeepsAnotherBlock, KeepsABlock), 1u);
   EXPECT_EQ(Differ("keeps none", Theirs, KeepsABlock), 1u);
+  EXPECT_EQ(Differ("gives back", GivesBack, GivesBack), 0u);
+  EXPECT_EQ(Differ("keeps what PES gives back", Theirs, GivesBack), 1u);
   pes::g_heap_give_back = nullptr;
 }
 
