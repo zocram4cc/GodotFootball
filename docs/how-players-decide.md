@@ -44,23 +44,45 @@ each logic frame, each man                                                    0x
 | part | what it decides | state |
 |---|---|---|
 | `0x140929A00` | whether there is a think at all (a counter of the match, `+0x11B0`, must be 22; what it counts is OPEN); calls the rest; the goalkeeper's marks on a ball that comes at him | [readable](../src/pes/think/README.md) |
-| `0x140928710` | whether this man thinks this frame | translated |
-| `0x14092A010` | keeping the last order, and clearing it when his motion has moved on | translated |
+| `0x140928710` | whether this man thinks this frame | [readable](../src/pes/think_cadence/README.md) |
+| `0x14092A010` | keeping the last order, and clearing it when his motion has moved on | [readable](../src/pes/think_cadence/README.md) |
 | `0x14092A340` | the scripted cases, the reaction delay, the last changes, making the command | [readable](../src/pes/think/README.md) |
 | `0x14092C9F0` | which of the brains speaks, and when the current action is kept until it is finished | [readable](../src/pes/think/README.md) |
-| `0x1421019D0` | which of the three thinkers | translated |
+| `0x1421019D0` | which of the three thinkers | [readable](../src/pes/ai_brain/README.md) |
 | `0x142110D30` | the man at the ball: the order of the steps below | [readable](../src/pes/carrier_think/README.md) |
 | `0x14211D710` | the step that makes his plan, and whether his way there is open | [readable](../src/pes/carrier_think/README.md) |
 | `0x14211E2D0` | which plan | [readable](../src/pes/carrier_plan/README.md) |
 | `0x1421111B0` | the order in which he thinks of things | [readable](../src/pes/carrier_list/README.md) |
 | `0x14210F110` | which of them he does | [readable](../src/pes/carrier_choice/README.md) |
-| the thoughts themselves | shot, pass forward, into space, in front of goal, one-two; what he sees of each pass | [shot](../src/pes/carrier_shot/README.md), [forward](../src/pes/carrier_forward/README.md), [space](../src/pes/carrier_space/README.md), [in front](../src/pes/carrier_in_front/README.md), [one-two](../src/pes/carrier_one_two/README.md), [passes](../src/pes/carrier_passes/README.md) |
-| the other thoughts | safe pass, long ball, crosses, clearance, dribble, feint, the keeper's passes | translated |
+| the thoughts themselves | shot, pass forward, into space, in front of goal, what he sees of each pass | [shot](../src/pes/carrier_shot/README.md), [forward](../src/pes/carrier_forward/README.md), [space](../src/pes/carrier_space/README.md), [in front](../src/pes/carrier_in_front/README.md), [passes](../src/pes/carrier_passes/README.md) |
+| more thoughts | [carry](../src/pes/carrier_dribble/README.md), [safe pass](../src/pes/carrier_safe_pass/README.md), [to the man aimed for](../src/pes/carrier_to_target/README.md), [who asks for it](../src/pes/carrier_asked_for/README.md), [long ball](../src/pes/carrier_long_ball/README.md), [early cross](../src/pes/carrier_early_cross/README.md), [side change](../src/pes/carrier_change_sides/README.md), [one-two](../src/pes/carrier_one_two_pass/README.md), [clearance](../src/pes/carrier_clear/README.md), [feint](../src/pes/carrier_feint/README.md) |
+| the other thoughts | the cross, a high ball first time, one without a name (kind 24), the keeper's passes | translated |
 | `0x142111DB0` | the man while his side has the ball | [readable](../src/pes/side_has_ball/README.md) |
 | `0x1421128D0` | the man while the other side has it | [readable](../src/pes/without_ball/README.md) |
 | `0x142104C90` | the goalkeeper | translated; [rushing out](../src/pes/keeper_rush/README.md) and [saves](../src/pes/keeper_save/README.md) are readable |
 | `0x14210DD60` | the man in the middle of a kick | translated |
 | `0x1406295A0` | what MATCH_UP (facing the carrier) becomes: stand off or go at him | [readable](../src/pes/match_up/README.md) |
+
+## What they choose, counted
+
+Counted by temporary counters in the code by hand, never committed: four whole matches of 5 minutes (teams 711 v 701 seed 5 and 701 v 702 seed 3 at
+level 5, 711 v 701 seed 5 at levels 0 and 2), one count per think of a man (summed over the four):
+
+| action | thinks | | action | thinks |
+|---|---|---|---|---|
+| BASE_POSITION | 372k | | COVER | 13k |
+| MARK | 135k | | SPACE_RUN_CHANCE | 6.7k |
+| DRIBBLE (with the ball) | 61k | | PASS_COURSE_CUT (level 5 only) | 5.9k |
+| MATCH_UP | 60k | | CENTERING_GET | 3.5k |
+| KP_BASE_POSITION | 36k | | ONE_TWO_PASS_RUN | 2.8k |
+| NOTHING | 29k | | anything else | 2.7k or less each |
+
+Whose brain answered: the three of the men of the field 740k times (attacking without the ball 351k, defending 389k), the goalkeeper's 44k.
+
+The man on the ball made 59.5k lists of thoughts. What he picked from them: nothing 58k times (he keeps the carry he holds ready), a pass to his
+target 392, a thought without a name (kind 24) 239, a safe pass 200, a pass forward 130, a feint 82, a one-two 64, a shot 60, a clearance 48; the
+rest less often. So almost everything he does with the ball is the [carry](../src/pes/carrier_dribble/README.md), and a shot or a pass is a rare
+moment.
 
 ## When a man thinks
 
