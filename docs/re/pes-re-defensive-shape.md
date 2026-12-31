@@ -1180,3 +1180,28 @@ Builds the phase-1 (in-possession) bands `S+0x7b14/0x7b38+0x3c·phase`. Stopped-
 | EV-DEF-0038 | Second presser: per-slot filters, 22/15/13 m timer/plan radii, 60° chase, situation-code 7/1/4 writes, `T+0xb88c` reason | High (raw) | 0x140633940 |
 | EV-DEF-0039 | fb6f0: `x = (8a−4) + (F[6]+7−(8a−4))·w`, back = x − 38.2, `[−F[6], 2.0]`; 20 m kick-off hold-back 5→8 s (code-only, no kick-off in sample) | High (raw) / Fitted (bands) | 0x1405fb6f0; `live2.bin` phase-1 |
 | EV-DEF-0040 | Composition map for the port (drop insertion point, phase-1 omission safe, new-state writers) | INF(high) | §15.17 |
+
+## 17. What the order to face the carrier becomes — `0x1406295A0` (31-12-26)
+
+`src/pes/match_up` is this function in C++, compared with PES's in `pes_match_check`: all below is CONFIRMED from its instructions and that comparison.
+`0x14092A340` asks it, for a man whose action is `MATCH_UP`, every frame he thinks; it writes nothing and answers with an action. Its argument is what the man
+knows (`+4` his number, `+0x38` the teams). The older reading of it as a team pass is wrong: it decides for one man. The module's README has the rules in
+words; the fields it reads that no older note names:
+
+| where | what it is (verdict) |
+|---|---|
+| team `+0x78` | while it holds a man, the thinking man stands off (DELAY) |
+| team `+0x140` | 1: he presses within 5 m of the z of his point `think+0x1414`, else goes to his place (what sets it: OPEN) |
+| team `+0xB716`, `+0xB70C` | press; stand off (INF) |
+| team `+0xB8A2` | all out attack (`+0xB8A4` = 4): the first three of the side go |
+| team `+0xB8C4+n` | a byte a man that keeps him back (INF) |
+| team `+0xB8D0` | an opponent the team goes for (INF) |
+| analysis `+0x259CC` | over 2 s of frames and the ball within 3 m: go (what it counts: OPEN) |
+| analysis `+0x24C68+side` | with the ball 3 m past him, stand off (INF) |
+| analysis `+0x229B4` / `+0x22B9C` | the two lists along the pitch; this takes `+0x22B9C` with `team+0x254` > 0, where the cover pass (§16) takes `+0x229B4` |
+| think `+0x1404` | a press that goes on (INF) |
+| man `+0x6B8` | a press shorter than half a second is kept (INF: the frames of his order) |
+| main `+0x3B0` | a tutorial's object; `+0x9C` on, `+0xA0+0xE4BC` its `playersAction` |
+
+Its two switches of the program's (`0x140CA1A50`, 0xC and 0xD) are constant (`mov al,1`). The angle between the two men's courses, the cover's line
+(`0x14062ACF0`) and a few more values are worked out and not used.

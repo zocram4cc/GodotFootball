@@ -7,8 +7,7 @@
 
 #define PES_FUNCTIONS(X)                                                                                                                       \
   X(14062AC40) X(140A40BD0) X(140A604D0) X(140A602E0) X(140A74DB0) X(140A74EC0) X(140A6CE10) X(140A55D40) X(14062AEC0) X(140A71540)            \
-  X(14043A020) X(140481B00) X(140439F50) X(14042D470) X(140A6C6D0) X(140A51D50) X(140A6E050) X(140A6E1C0) X(140A6E150) X(140A6E5E0)            \
-  X(140A6E340) X(140A6E3F0)
+  X(14043A020) X(140481B00) X(140439F50) X(14042D470) X(140A6C6D0) X(140A51D50) X(140A6E050) X(140A6E1C0) X(140A6E3F0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -91,16 +90,14 @@ std::optional<Order> FacingTheCarrier::Drill() const {
 
 // His motion reaches for the ball and has not got there.
 bool FacingTheCarrier::IsStillToTouchTheBall(const Running& does) {
-  const int motion = does.motion;
-  return pes::Call<bool>(s_, pes_fn_140A6E150, motion) || (pes::Call<bool>(s_, pes_fn_140A6E5E0, motion) && !TouchIsDone(does)) ||
-         (pes::Call<bool>(s_, pes_fn_140A6E340, motion) && !KickIsDone(does));
+  return Dribbles(does.motion) || (Traps(does.motion) && !TouchIsDone(does)) || (Kicks(does.motion) && !KickIsDone(does));
 }
 
 // A team-mate about to touch the ball holds him; one who already presses near it is remembered.
 std::optional<Order> FacingTheCarrier::Teammates() {
   for (int k = 0; k < kTeamSize; ++k) {
     const uint32_t man = Man(k);
-    if (!IsPlayer(man) || !IsOnThePitch(man) || man == me_) continue;
+    if (!IsOnThePitch(man) || man == me_) continue;
     const Running& does = MotionOf(man);
     if (IsStillToTouchTheBall(does)) {
       const uint32_t began = uint32_t(Now()) - does.frame;
@@ -225,10 +222,9 @@ std::optional<Order> FacingTheCarrier::Chances() {
   if (MyOrder() == kPress) margin -= Frames(kPes.box_seconds);
   if (high_ball) margin = std::max(margin, Frames(kPes.box_seconds));
 
+  // PES asks here for a kick not yet made, too: no motion of this kind is one (its table, 0x1426484F0).
   const Running& his = MotionOf(carrier_);
-  const int motion = his.motion;
-  if ((pes::Call<bool>(s_, pes_fn_140A6E150, motion) || pes::Call<bool>(s_, pes_fn_140A6E3F0, motion)) &&
-      !(pes::Call<bool>(s_, pes_fn_140A6E5E0, motion) && !TouchIsDone(his)) && !(pes::Call<bool>(s_, pes_fn_140A6E340, motion) && !KickIsDone(his))) {
+  if ((Dribbles(his.motion) || pes::Call<bool>(s_, pes_fn_140A6E3F0, int(his.motion))) && !(Traps(his.motion) && !TouchIsDone(his))) {
     const float facing = pes::Call<float>(s_, pes_fn_140481B00, body_ + kMotionFacing, pes::Call<float>(s_, pes_fn_140439F50, analysis_, me_));
     if (kPes.facing_him > facing && lead > margin) return kPress;
   }
@@ -281,7 +277,7 @@ bool FacingTheCarrier::Covers(int number, int32_t order) const {
 Order FacingTheCarrier::IsCovered() {
   for (int k = 0; k < kTeamSize; ++k) {
     const uint32_t man = Man(k);
-    if (!IsPlayer(man) || !IsOnThePitch(man) || man == me_) continue;
+    if (!IsOnThePitch(man) || man == me_) continue;
     if (std::sqrt(NearestTo(me_).Squared(man)) >= kPes.cover_near) continue;
     const uint64_t body = Body(man);
     const int32_t order = At<int32_t>(body + kMotionAction);
@@ -315,7 +311,8 @@ int32_t FacingTheCarrier::Answer() {
   if (queued == kDelay || queued == kPress) return queued;
 
   if (const auto order = Teammates()) return *order;
-  if (!IsPlayer(At<uint32_t>(team_ + kTeamGoesForTheBall))) return kDelay;
+  // While his side has a man going for the ball he stands off.
+  if (IsPlayer(At<uint32_t>(team_ + kTeamGoesForTheBall))) return kDelay;
   if (const auto order = CarrierCaught()) return *order;
   if (At<uint8_t>(team_ + kTeamMustPress)) return kPress;
   if (At<uint8_t>(team_ + kTeamMustHold)) return kDelay;
