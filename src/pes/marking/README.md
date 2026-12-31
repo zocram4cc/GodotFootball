@@ -19,7 +19,8 @@ depth (`0x140531260`) and the list of who needs a marker (`0x1405325E0`). The fi
 - Nobody is marked with marking switched off in the settings, out of open play before a kick-off, and late in a stoppage's placing: every mark is taken back.
 - With the ball ours, only a set piece being taken keeps marks, those the set piece names.
 - **Who needs a marker** (the most advanced first): men near the way from the ball to our goal when far up from the last line (far up, only with a press or
-  tight marking); nobody wider than the box and 4 m either side of the ball, but near our box or tightly marked; a man well behind the back of the man on the
+  tight marking); nobody farther across from the ball than twice (half
+  the box's width and 4 m), about 48 m, but near our box or tightly marked; a man well behind the back of the man on the
   ball is left while few are pressing. A man marked before is held on to longer (deeper, wider, more angle). What each `defenceMark.o` setting does:
   [the atlas](../../../docs/atlas/defenceMark.md).
 - The opponents are taken in order of how far they are toward our goal a sixth of a second on; at a corner as they are numbered; a man who comes short for a
