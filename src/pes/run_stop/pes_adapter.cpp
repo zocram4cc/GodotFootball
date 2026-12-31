@@ -2,6 +2,7 @@
 // every question of stop.hpp that PES answers with a function of its own is asked of that function.
 #include <cstdint>
 
+#include "../defence_memory.hpp"
 #include "../pes_replace.hpp"
 #include "../runs/memory.hpp"
 #include "../touch_memory.hpp"
@@ -40,10 +41,9 @@ enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr uint64_t kMatchRestartStep = 0x11D4;  // 2: the restart step that counts as open play
 constexpr int kRestartStepInPlay = 2;
 constexpr uint64_t kEventFor = 0x38;  // of the ball's event: side and place of the man it was meant for
-constexpr uint64_t kFieldHalfLength = 0x00, kFieldHalfWidth = 0x04, kFieldGoalAreaLine = 0x10;
+constexpr uint64_t kFieldHalfWidth = 0x04, kFieldGoalAreaLine = 0x10;
 // Of a team.
-constexpr uint64_t kTeamOrderPlaces = 0x26C, kOrderPlaceBytes = 0x40, kOrderKind = 0x20, kOrderHolds = 0x30, kOrderLocks = 0x37;
-constexpr uint64_t kTeamHistory = 0xA2CC, kHistoryBytes = 0x34, kHistorySince = 0x04, kHistoryNow = 0x08;
+constexpr uint64_t kOrderKind = 0x20, kOrderHolds = 0x30, kOrderLocks = 0x37;  // in an order's place (kTeamOrderPlaces)
 constexpr uint64_t kTeamRoleOfMan = 0xB748;
 constexpr int kNoRole = 0x30;
 // Of a man's think (0x140A489F0).
@@ -146,15 +146,16 @@ class Asked : public pes::run_stop::Match {
   bool HasARole() const override { return Role() != kNoRole; }
   int Role() const override { return At<int32_t>(team_ + kTeamRoleOfMan + 4 * number_); }
   Order HisOrder() const override {
-    const uint64_t at = team_ + kTeamOrderPlaces + kOrderPlaceBytes * number_;
+    const uint64_t at = team_ + pes::defence::kTeamOrderPlaces + pes::defence::kOrderPlaceBytes * number_;
     return {At<int32_t>(at + kOrderKind), At<uint8_t>(at + kOrderHolds) != 0, At<uint8_t>(at + kOrderLocks) != 0};
   }
   int Doing() const override { return MotionOf(man_).order; }
   int ThinkState() const override { return CallFromPesFrame<int32_t>(s_, pes_fn_140A580A0, Think(man_)); }
   bool BodySaysGoOn() const override { return Body(man_).flags >> 21 & 1; }
   int RunAge() const override {
-    const uint64_t entry = CallFromPesFrame<uint64_t>(s_, pes_fn_140A401C0, team_ + kTeamHistory + kHistoryBytes * number_, 0);
-    return int(At<uint32_t>(entry + kHistoryNow) - At<uint32_t>(entry + kHistorySince));
+    const uint64_t entry = CallFromPesFrame<uint64_t>(s_, pes_fn_140A401C0,
+                                                  team_ + pes::runs::kTeamHistory + pes::runs::kHistoryBytes * number_, 0);
+    return int(At<uint32_t>(entry + pes::runs::kHistoryNow) - At<uint32_t>(entry + pes::runs::kHistorySince));
   }
 
   uint32_t ManOnTheBall() override { return CallFromPesFrame<uint32_t>(s_, pes_fn_140A627E0, teams_, 0); }
@@ -195,7 +196,7 @@ class Asked : public pes::run_stop::Match {
   Vec3 Ball() const override { return At<Vec3>(analysis_ + pes::touch::kAnalysisBall); }
 
   float GoalAreaLine() const override { return Field(kFieldGoalAreaLine); }
-  float HalfLength() const override { return Field(kFieldHalfLength); }
+  float HalfLength() const override { return Field(pes::defence::kFieldHalfLength); }
   float HalfWidth() const override { return Field(kFieldHalfWidth); }
   float LineOfHisSide() override { return CallFromPesFrame<float>(s_, pes_fn_140599D90, teams_, side_); }
   bool IsBeyondTheLine(float margin) override { return Ask(pes_fn_1405951B0, margin); }
