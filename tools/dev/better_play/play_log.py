@@ -41,6 +41,10 @@ def plain(name):
     return re.sub(r"<[^>]*>|\$[0-9a-fA-F]{6}", "", name).strip().lower()
 
 
+def number(word):
+    return float(word) if "." in word else int(word)
+
+
 def insert(db, table, values):
     db.execute("insert or replace into %s (%s) values (%s)" % (table, ",".join(values), ",".join("?" * len(values))), list(values.values()))
 
@@ -69,21 +73,21 @@ def add(path, variant, home, away, seed, level, name):
     for r in report:
         if r[0] != "squad":
             continue
-        side, number, shirt, position, own, condition, style, skills = map(int, r[1:9])
-        insert(db, "player", dict(team=teams[side], id=number, name=r[-1], shirt=shirt, position=position, own_position=own, style=style, skills=skills, abilities=" ".join(r[9:-1])))
-        men[side, number] = dict(match=match, side=side, id=number, condition=condition)
-        by_shirt[side, shirt].append((number, plain(r[-1])))
+        side, who, shirt, position, own, condition, style, skills = map(int, r[1:9])
+        insert(db, "player", dict(team=teams[side], id=who, name=r[-1], shirt=shirt, position=position, own_position=own, style=style, skills=skills, abilities=" ".join(r[9:-1])))
+        men[side, who] = dict(match=match, side=side, id=who, condition=condition)
+        by_shirt[side, shirt].append((who, plain(r[-1])))
     for r in report:
         if r[0] != "record":
             continue
         side, shirt = int(r[1]), int(r[2])
         same = by_shirt[side, shirt]
-        number = next((n for n, called in same if called == plain(r[-1])), same[0][0] if len(same) == 1 else None)
-        if number is None:
+        who = next((n for n, called in same if called == plain(r[-1])), same[0][0] if len(same) == 1 else None)
+        if who is None:
             print("%s: no man for %s" % (name, r[-1]), file=sys.stderr)
             continue
         figures = [int(v) for v in r[9:9 + 2 * len(ROWS)]]
-        men[side, number].update(motm=int(r[4]), minutes=int(r[5]), rating=float(r[6]), dribbled_m=float(r[7]), speed_kmh=float(r[8]), **dict(zip(ROWS, figures[::2])),
+        men[side, who].update(motm=int(r[4]), minutes=int(r[5]), rating=float(r[6]), dribbled_m=float(r[7]), speed_kmh=float(r[8]), **dict(zip(ROWS, figures[::2])),
                                  **{w + "_of": figures[2 * ROWS.index(w) + 1] for w in WITH_PART})
     with open(name + ".men") as f:
         for line in f:
@@ -91,8 +95,8 @@ def add(path, variant, home, away, seed, level, name):
             if words[0] == "lines":
                 insert(db, "lines", dict(zip(("match", "side", "zone", "ticks", "back", "middle", "front"), [match] + words[1:])))
                 continue
-            side, number = int(words[1]), int(words[2])
-            men.setdefault((side, number), dict(match=match, side=side, id=number)).update(zip(STOOD + ["think_" + k for k in KINDS], words[4:]))
+            side, who = int(words[1]), int(words[2])
+            men.setdefault((side, who), dict(match=match, side=side, id=who)).update(zip(STOOD + ["think_" + k for k in KINDS], map(number, words[4:])))
     for man in men.values():
         if len(man) > 4:  # he was on the pitch
             insert(db, "man", man)
