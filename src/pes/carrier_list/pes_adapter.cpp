@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "../carrier_choice/thoughts.hpp"
+#include "../better_play.hpp"
 #include "../carrier_memory.hpp"
 #include "../pes_replace.hpp"
 #include "list.hpp"
@@ -53,7 +54,8 @@ Moment MomentOf(PesState& s, uint64_t man, const Thought& t) {
           .before_the_box = senses.ball.x * he.forward < FieldAt(kFieldBoxLine) - kPes.cut_back_until,
           .attack = At<int32_t>(man + kManAttack + kAttackStage),
           .plays_long = At<int32_t>(t.team_plan + kTeamPlanMode) == kWantsLongBalls && senses.has_the_ball,
-          .needs_a_way_out = plans.may_cross_or_play_safe || plans.unknown_C4 == kNoWayOn};
+          .needs_a_way_out = plans.may_cross_or_play_safe || plans.unknown_C4 == kNoWayOn,
+          .shorter_if_not_long = pes::better_play::Has(pes::better_play::kLongOnlyToAFreeMan) && senses.ball.x * he.forward < 0};
 }
 
 // (the man, his thought)

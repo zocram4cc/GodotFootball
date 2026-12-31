@@ -30,7 +30,7 @@ void ThinkOfALongBall(Man& he, const Numbers& n = kPes) {
   }
   if (!he.HasAMateInMind()) return;
   if (he.MateIsOpenEnoughForHisFeet()) he.PassToFeet();
-  else he.PassHigh();
+  else if (he.MayGoHigh()) he.PassHigh();
 }
 
 }  // namespace pes::carrier_long_ball

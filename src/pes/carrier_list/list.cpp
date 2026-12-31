@@ -58,6 +58,7 @@ List OrderOf(const Moment& at) {
       if (at.attack != kThroughOnGoal) add(kPassForward);
   }
   if (at.plays_long) add(kLongPass);
+  if (at.shorter_if_not_long && list.Has(kLongPass)) add(kPassIntoSpace, kOneTwo, kPassForward, kSafePass);
   if (at.needs_a_way_out) add(kCross, kSafePass);
   return list;
 }

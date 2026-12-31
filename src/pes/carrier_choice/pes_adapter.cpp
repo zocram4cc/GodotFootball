@@ -153,7 +153,7 @@ class Choice {
                                                expected.y >= n.ball_in_the_air,
                             .came_from_a_mate = LastTouchIsAPass() && LastTouchIsOurs()};
     if (ClearsAHighBall(at)) return kind;
-    const bool stays_calm = pes::better_play::Has(pes::better_play::kCalmBuildUp) && !in_own_box;
+    const bool stays_calm = pes::better_play::Has(pes::better_play::kCalmUnderPressure) && !in_own_box;
     if (IsInTrouble(at) && !stays_calm) {
       const float x = he.x - expected.x, z = he.z - expected.z;
       const uint64_t bearings = analysis + kAnalysisBearings + (me_.player < kPlayers ? me_.player * int64_t(kBearingsOfAMan) : 0) + kBearings;

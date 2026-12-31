@@ -2,8 +2,10 @@
 #include <cstdint>
 #include <cstring>
 
+#include "../better_play.hpp"
 #include "../carrier_man.hpp"
 #include "../pes_replace.hpp"
+#include "../touch_memory.hpp"
 #include "long_ball.hpp"
 
 #define PES_FUNCTIONS(X) X(142128A20) X(1421240B0) X(142118C90)
@@ -42,6 +44,12 @@ class Long {
     constexpr int kShortPassing = 1, kOpenForShortPassing = 3, kOpenForLongPassing = 4;
     const uint64_t pass = CallFromPesFrame<uint64_t>(s_, pes_fn_142118C90, t_.view + kViewPasses, mate_ % kTeamSize);
     return At<PassTo>(pass).openness >= (t_.he->build_up == kShortPassing ? kOpenForShortPassing : kOpenForLongPassing);
+  }
+  // Always in PES. With the step of BetterPlay, from his own half and out of danger, only to a man nobody is near.
+  bool MayGoHigh() const {
+    if (!pes::better_play::Has(pes::better_play::kLongOnlyToAFreeMan) || IsInDanger() || t_.senses->ball.x * t_.he->forward >= 0) return true;
+    const uint64_t near_him = At<uint64_t>(t_.teams + kTeamsAnalysis) + pes::touch::kAnalysisDistances + pes::touch::kDistancesBytes * mate_;
+    return At<pes::touch::Ranking>(near_him).men[t_.he->side == 0][0].value >= pes::better_play::kFreeFor_m * pes::better_play::kFreeFor_m;
   }
   void PassToFeet() { Pass(kToFeet); }
   void PassHigh() {
