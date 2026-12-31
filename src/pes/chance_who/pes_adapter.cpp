@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 
+#include "../pes_names.hpp"
 #include "../pes_replace.hpp"
 #include "../runs/memory.hpp"
 #include "../runs/runs.hpp"
@@ -23,6 +24,12 @@ namespace {
 
 using pes::At;
 using pes::Call;
+using pes::defence::kCenteringGet;
+using pes::defence::kMoveOnPass;
+using pes::runs::kDefensiveMidfielder;
+using pes::runs::kFirstWideKind;
+using pes::runs::kLeftBack;
+using pes::runs::kSecondWideKind;
 using pes::runs::Context;
 using pes::runs::kTeamStates;
 using enum pes::runs::Run;
@@ -166,9 +173,9 @@ class Mask {
 
     // What he is doing has to give way to a chance run; an overlap does.
     if (!Call<bool>(s_, pes_fn_140A40000, state, int(kChance), player, team_) && state != kOverlap) return false;
-    if (after_restart_ && state == 0x10) return false;
+    if (after_restart_ && state == kMoveOnPass) return false;
     if (Call<bool>(s_, pes_fn_1405A7FE0, c_.match_ai, player, 1) || Call<bool>(s_, pes_fn_1405A7BE0, c_.match_ai, player))
-      if (state == kDiagonal || state == 0x26 || state == kOverlap) return false;
+      if (state == kDiagonal || state == kCenteringGet || state == kOverlap) return false;
 
     // Searches that take a man whatever follows.
     if (Call<bool>(s_, pes_fn_14060A750, AddressOf(c_), player)) return true;
@@ -181,7 +188,7 @@ class Mask {
     if (Note(kStarter) >= kPlayers) {
       uint8_t kind = 0;
       if (Call<bool>(s_, pes_fn_140608AC0, c_.match_ai, player, AddressOf(kind))) {
-        Note(kWideKinds + 4 * (kind == 0x14 ? 0 : kind == 0x15 ? 1 : 2)) = player;
+        Note(kWideKinds + 4 * (kind == kFirstWideKind ? 0 : kind == kSecondWideKind ? 1 : 2)) = player;
         return true;
       }
     }
@@ -200,9 +207,9 @@ class Mask {
       return false;
 
     const int position = At<int32_t>(c_.team + kTeamPositions + 4 * man);
-    if (At<uint8_t>(c_.team + kTeamEverybodyBack) && position <= 4) return false;
-    const bool without_style = position == 2 && !Call<bool>(s_, pes_fn_140A64030, player, kStyleBit17, side_object_, c_.team);
-    const bool forward_man = level_ <= 3 && (position >= 4 || without_style);
+    if (At<uint8_t>(c_.team + kTeamEverybodyBack) && position <= kDefensiveMidfielder) return false;
+    const bool without_style = position == kLeftBack && !Call<bool>(s_, pes_fn_140A64030, player, kStyleBit17, side_object_, c_.team);
+    const bool forward_man = level_ <= 3 && (position >= kDefensiveMidfielder || without_style);
     if (!forward_man && !WithinReach(player, he, certain)) return false;
 
     if (Across(he) > kFarAcross_m) return false;
@@ -233,10 +240,10 @@ class Mask {
   bool OnTheWay(uint32_t player, const Vec3& he, int position, bool alone, float margin) {
     const float bearing = Call<float>(s_, pes_fn_140439EF0, ball_, AddressOf(he));
     const float x = At<float>(ball_) - he.x, z = At<float>(ball_ + 8) - he.z;
-    if (position > 3 && Call<float>(s_, pes_fn_14043A020, bearing, AddressOf(facing_)) <= kFacingHim_deg &&
+    if (position >= kDefensiveMidfielder && Call<float>(s_, pes_fn_14043A020, bearing, AddressOf(facing_)) <= kFacingHim_deg &&
         !Call<bool>(s_, pes_fn_140A4E720, c_.match_ai, player, heading_, kWayLength_m, kWayWidth_m, alone, 1, 0.0f) && z * z + x * x >= kNearSquared)
       return true;
-    const float lag = special_ && (position >= 4 || position == 2) ? -kLineLag_m : 0.0f;
+    const float lag = special_ && (position >= kDefensiveMidfielder || position == kLeftBack) ? -kLineLag_m : 0.0f;
     return Call<bool>(s_, pes_fn_140A4C720, their_line_, he.x, forward_, -margin - lag);
   }
 

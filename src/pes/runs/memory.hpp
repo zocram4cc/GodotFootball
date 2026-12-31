@@ -8,6 +8,19 @@ namespace pes::runs {
 inline constexpr uint64_t kTeamStates = 0xA2A0;  // what each man of the team is doing, by his number in it
 inline constexpr uint64_t kSelectorAction = 0x11C;  // of a kind of run: the action it gives
 
+// What a run is told to do, by each man's number in the team: the history of his actions; and his body.
+inline constexpr uint64_t kTeamHistory = 0xA2CC, kHistoryBytes = 0x34, kHistorySince = 0x04, kHistoryNow = 0x08, kBodyX = 0x55C, kBodyAction = 0x5D0;
+inline constexpr uint32_t kPassGet = 5;
+
+// What goes with a run's worth into the run's record of the man: its kind, two words, and eight flags (OPEN what each says; the movement reads them).
+struct Record {
+  int32_t kind, unknown_04, unknown_08, unknown_0C;
+  uint8_t flags[8];
+  uint64_t unknown_18;
+};
+inline constexpr uint64_t kRecordBytes = 0x20;
+static_assert(sizeof(Record) == kRecordBytes);
+
 // What the manager hands a kind of run.
 struct Context {
   uint64_t match_ai, team, registry;

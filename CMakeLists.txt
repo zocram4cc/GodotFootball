@@ -195,6 +195,7 @@ if(_pes_frame_layer)
       src/pes/men_by_lines/pes_adapter.cpp
       src/pes/chance_run/pes_adapter.cpp
       src/pes/chance_who/pes_adapter.cpp
+      src/pes/counter_run/pes_adapter.cpp
       src/pes/run_choice/pes_adapter.cpp
       src/pes/runs/pes_adapter.cpp
       src/pes/side_has_ball/pes_adapter.cpp
@@ -369,3 +370,7 @@ if(WIN32)  # the layer is clang's and the rest GCC's: what both make of an inlin
 endif()
 enable_testing()
 add_subdirectory(tests)
+
+# TEMPORARY coverage of one adapter
+set_property(SOURCE src/pes/counter_run/pes_adapter.cpp APPEND PROPERTY COMPILE_OPTIONS --coverage)
+target_link_options(pes_match_check PRIVATE --coverage)

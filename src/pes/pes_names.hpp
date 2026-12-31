@@ -7,7 +7,7 @@ namespace pes::defence {
 
 // What a man is ordered to do or is doing; the numbers and names are PES's (table at 0x1434A4D50).
 enum Order : int32_t {
-  kNothing = 0x00, kBasePosition = 0x01, kFreeRun = 0x02, kDribbleOn = 0x03, kPassGet = 0x05, kMoveStopGoal = 0x0A, kWaitTimer = 0x11, kKickFeint = 0x1A, kFeint = 0x1B,
+  kNothing = 0x00, kBasePosition = 0x01, kFreeRun = 0x02, kDribbleOn = 0x03, kPassGet = 0x05, kMoveOnPass = 0x10, kMoveStopGoal = 0x0A, kWaitTimer = 0x11, kKickFeint = 0x1A, kFeint = 0x1B,
   // the kicks
   kPlayLongPass = 0x12, kPlayCross = 0x13, kPlayEarlyCross = 0x14, kClear = 0x15, kPlayShortPass = 0x16, kPlayLayOff = 0x17, kPlayThroughPass = 0x18, kPlayShot = 0x19,
   kPlaySwitchOfPlay = 0x1C,

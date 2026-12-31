@@ -14,7 +14,13 @@ inline constexpr int kRuns = 0x7E;  // the limits are kept by action number, for
 inline constexpr float kNoRunAgain_s = 2.0f;        // a man who sets off may not be picked for a second-line run so long after it ends
 inline constexpr float kAfterPullingAway_s = 0.3f;  // the second timer, of a man who has pulled away
 inline constexpr float kRounding = 0.5f;            // of seconds into frames
+inline constexpr float kKeptAtLeast_s = 0.2f;       // the chance and counter runs' own rule does not end them so long after they began
 inline int Frames(float per_second, float seconds) { return int(int64_t(per_second * seconds + kRounding)); }
+
+// Positions, PES's numbers: 0 goalkeeper, 1 centre-back, 2 and 3 the full backs, 4 defensive midfielder.
+inline constexpr int kLeftBack = 2, kDefensiveMidfielder = 4;
+// Kinds of chance run that the run's object notes one man each for (0x140608AC0 says which of the three).
+inline constexpr int kFirstWideKind = 0x14, kSecondWideKind = 0x15, kThirdWideKind = 0x16;
 
 inline constexpr int kPostPlayAtOnce = 1;  // not in the file
 inline constexpr int kCounterWithFlag = 5;  // the team's flag +0xB6EA (OPEN what sets it)
