@@ -47,6 +47,28 @@ void ListThoseToMark(PesState& s) {
   s.gpr[RSP] += kBelowTheReturnAddress;
 }
 
+// (marking, side, team, count of the listed)
+void HandBack(PesState& s) {
+  constexpr uint64_t kBelowTheReturnAddress = 0x138;  // seven registers and 0x100 bytes
+  Marking& marking = At<Marking>(s.gpr[RCX]);
+  const Side& side = At<const Side>(s.gpr[RDX]);
+  const uint64_t team = s.gpr[R8];
+  const uint8_t count = uint8_t(s.gpr[R9]);
+  s.gpr[RSP] -= kBelowTheReturnAddress;
+  GiveBackOrHandOn(s, marking, side, team, count);
+  s.gpr[RSP] += kBelowTheReturnAddress;
+}
+void Pair(PesState& s) {
+  constexpr uint64_t kBelowTheReturnAddress = 0x198;  // seven registers and 0x160 bytes
+  Marking& marking = At<Marking>(s.gpr[RCX]);
+  const Side& side = At<const Side>(s.gpr[RDX]);
+  const uint64_t team = s.gpr[R8];
+  const uint8_t count = uint8_t(s.gpr[R9]);
+  s.gpr[RSP] -= kBelowTheReturnAddress;
+  PairTheRest(s, marking, side, team, count);
+  s.gpr[RSP] += kBelowTheReturnAddress;
+}
+
 constexpr uint64_t kOrdersBytes = 4 * pes::defence::kTeamSize, kHistoriesBytes = pes::defence::kOrderHistoryBytes * pes::defence::kTeamSize,
                    kPlacesBytes = pes::defence::kOrderPlaceBytes * pes::defence::kTeamSize;
 
@@ -59,4 +81,6 @@ constexpr uint64_t kOrdersBytes = 4 * pes::defence::kTeamSize, kHistoriesBytes =
 PES_REPLACE(140534A20, Orders, THE_MARKING)
 PES_REPLACE(1405346E0, PassesAndHandOver, THE_MARKING)
 PES_REPLACE(140531260, DepthOfTheBackLine, {s.gpr[RCX], sizeof(Marking)})
+PES_REPLACE(14052F720, HandBack, {s.gpr[RCX], sizeof(Marking)})
+PES_REPLACE(140532F70, Pair, {s.gpr[RCX], sizeof(Marking)})
 PES_REPLACE(1405325E0, ListThoseToMark, {s.gpr[RCX], sizeof(Marking)}, {pes::At<uint64_t>(s.gpr[RSP] + 0x28), 1})

@@ -39,7 +39,7 @@ void Mark(PesState& s, Marking& marking, const Side& side, uint64_t team, bool t
   pes::Call(s, pes_fn_140529C20, AddressOf(marking));
   marking.back_men = 0;
   marking.back_line_x = 0;
-  marking.unknown_1EA0 = 0;
+  marking.set_piece_bits = 0;
   marking.set_piece_men = 0;
 
   const uint64_t real = real_team(ours);
@@ -54,7 +54,7 @@ void Mark(PesState& s, Marking& marking, const Side& side, uint64_t team, bool t
     if (!counts_down) marking.cooldown[k] = 0;
     marking.unknown_1F7C[k] = kNoMan;
     marking.unknown_1F50[k] = kNoMan;
-    marking.unknown_1F24[k] = kNoMan;
+    marking.stolen_by[k] = kNoMan;
   }
 
   // A moment at which nobody is marked: every MARK is taken back. (PES asks the team's level too, but every level marks: its table.)
