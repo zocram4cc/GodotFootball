@@ -16,6 +16,8 @@ PES_FUNCTIONS(DECLARE)
 
 namespace pes::think {
 
+using pes::CallFromPesFrame;
+
 inline constexpr uint64_t kMatchCounter = 0x11B0;
 inline constexpr uint64_t kManState = 0xC718, kManStateTicks = 0xC724, kBodyUnknown2459 = 0x2459;
 inline constexpr uint64_t kAnalysisNamedSide = 0x24F40, kToldMovement = 0x8D4, kEventUnknown20 = 0x20;
@@ -32,10 +34,10 @@ class Thinker : public Match {
     const uint32_t n = turn_.player;
     const Controller* pad = n < kPlayers ? PadOf(n) : nullptr;
     const bool human = pad && !pad->is_computer;
-    return Call<bool>(s_, pes_fn_140928710, self_, turn_at_, int(human));
+    return CallFromPesFrame<bool>(s_, pes_fn_140928710, self_, turn_at_, int(human));
   }
-  void Act() { Call(s_, pes_fn_14092A340, self_, turn_at_, told_, record_); }
-  void GoOn() { Call(s_, pes_fn_14092A010, self_, turn_at_, told_); }
+  void Act() { CallFromPesFrame(s_, pes_fn_14092A340, self_, turn_at_, told_, record_); }
+  void GoOn() { CallFromPesFrame(s_, pes_fn_14092A010, self_, turn_at_, told_); }
 
   bool HesitatesLongerThan(double seconds) {
     return At<uint8_t>(self_ + kManState) == kState7 && double(At<uint32_t>(self_ + kManStateTicks)) > double(uint32_t(Fps())) * seconds;
@@ -64,22 +66,22 @@ class Thinker : public Match {
     float bearing_deg = 0;
     if (next.z != him.z || next.x != him.x) {
       constexpr float kTurn = 6.28318548f, kDegrees = 57.2957764f;
-      float radians = Call<float>(s_, pes_fn_140A92D40, next.x - him.x, next.z - him.z);
+      float radians = CallFromPesFrame<float>(s_, pes_fn_140A92D40, next.x - him.x, next.z - him.z);
       if (radians < 0) radians += kTurn;
       bearing_deg = radians * kDegrees;
     }
     const bool snaps = int8_t(motion.motion) == kKeeperSnapUnderMotion;
-    if (Call<float>(s_, pes_fn_140481B00, body_ + kMotionFacing, bearing_deg) > n.turned_away_deg || snaps) {
+    if (CallFromPesFrame<float>(s_, pes_fn_140481B00, body_ + kMotionFacing, bearing_deg) > n.turned_away_deg || snaps) {
       constexpr uint32_t kJustNow = 2, kNoSide = 2;
       if (uint32_t(now_ - At<int32_t>(event_ + kEventFrame)) < kJustNow && At<uint32_t>(event_ + kEventBy) != kNoSide &&
           At<uint32_t>(turn_at_ + offsetof(Turn, player)) ==
-              Call<uint32_t>(s_, pes_fn_140A62E40, Call<uint64_t>(s_, pes_fn_140A489D0, Main(), At<uint32_t>(event_ + kEventBy)), At<uint64_t>(event_ + kEventBy)))
+              CallFromPesFrame<uint32_t>(s_, pes_fn_140A62E40, CallFromPesFrame<uint64_t>(s_, pes_fn_140A489D0, Main(), At<uint32_t>(event_ + kEventBy)), At<uint64_t>(event_ + kEventBy)))
         Mark(kMovement27);
     }
     if (At<uint8_t>(At<uint64_t>(self_ + kManBody) + kBodyUnknown2459) != kUnknown72) return;
     const uint32_t kind = At<uint32_t>(event_ + kEventUnknown20);
     if (kind - 7 <= 4 || kind == 15) Mark(kMovement27);
-    if (Call<float>(s_, pes_fn_14044E0D0, analysis_, At<uint32_t>(self_ + kManPlayer)) > n.far_from_him) Mark(kMovement27);
+    if (CallFromPesFrame<float>(s_, pes_fn_14044E0D0, analysis_, At<uint32_t>(self_ + kManPlayer)) > n.far_from_him) Mark(kMovement27);
   }
 
   void MarkAsTheBallLeaves(const ThinkNumbers& n) {
@@ -90,7 +92,7 @@ class Thinker : public Match {
     constexpr int8_t kMove = 2;
     if (const int8_t motion = int8_t(At<Running>(anim_).motion); motion != kMove && motion != kStepMove) return;
     const uint64_t field = At<uint64_t>(Main() + kMainField);
-    if (!(double(std::abs(At<float>(Call<uint64_t>(s_, pes_fn_140A6CF70, ball_, 0) + 8))) >
+    if (!(double(std::abs(At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A6CF70, ball_, 0) + 8))) >
           double(At<float>(field + kFieldGoalHalfWidth)) + double(n.out_wide_of_the_goal_m)))
       return;
     const float line = At<float>(field + kFieldHalfLength) + n.at_the_goal_line_m;
@@ -101,7 +103,7 @@ class Thinker : public Match {
   void MarkByButton() {
     int way = -1;
     if (const uint64_t button = turn_.order; button && At<uint8_t>(button) < 0xF8 && (At<uint8_t>(button) & 0x7F) == kButtonCode) {
-      const int which = Call<uint8_t>(s_, pes_fn_140A6E6B0, button);
+      const int which = CallFromPesFrame<uint8_t>(s_, pes_fn_140A6E6B0, button);
       if (which >= 1 && which <= 4) way = which - 1;
     }
     if (turn_.shootout_waits != 0) way = -1;

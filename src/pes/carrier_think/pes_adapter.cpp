@@ -1,5 +1,5 @@
-// Between PES's match and think.hpp: a think of the man at the ball (0x142110D30) and the step of it that makes his plan (0x14211D710). Both lay
-// their local records where PES lays them on the stack: what they call may keep an address.
+// Between PES's match and think.hpp and plan_step.hpp: a think of the man at the ball (0x142110D30) and the step of it that makes his plan
+// (0x14211D710). Both lay their local records where PES lays them on the stack: what they call may keep an address.
 #include <cstdint>
 #include <cstring>
 
@@ -9,6 +9,7 @@
 #include "../defence_match.hpp"
 #include "../pes_replace.hpp"
 #include "../think_memory.hpp"
+#include "plan_step.hpp"
 #include "think.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                                        \
@@ -24,7 +25,8 @@ namespace {
 
 using namespace pes::think;
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
+using pes::carrier::AddressOf;
 using pes::carrier_choice::kDribble;
 using pes::carrier_choice::kNothing;
 
@@ -38,7 +40,6 @@ constexpr uint64_t kSensesTicks = 0x08, kSensesBall = 0x40, kInfoAskedMotion = 0
 constexpr uint64_t kAnswerBytes = 0x1C, kBrainBytes = 0x4260;
 constexpr uint64_t kKeeperPassOfNoChoice = 19;  // INF: what he keeps ready instead of a carry when 0x140A638C0 says so
 constexpr uint64_t kLogChoice = 0x142BEE810, kLogCommand = 0x142BEE830;  // PES's format strings for its log
-constexpr uint64_t kPlanPlace = 0xB4, kPlanOpponentsAhead = 0xDC;
 
 // The brain of the man at the ball in one think, as think.hpp asks about it.
 class Brain : public Match {
@@ -50,30 +51,30 @@ class Brain : public Match {
 
   void Prepare(pes::carrier::Thought* thought) { thought_ = thought; }
 
-  bool HasTouchedTheBallWithAKick() { return (motion_.flags & 1) && Call<bool>(s_, pes_fn_140A6E320, int(motion_.motion)); }
+  bool HasTouchedTheBallWithAKick() { return (motion_.flags & 1) && CallFromPesFrame<bool>(s_, pes_fn_140A6E320, int(motion_.motion)); }
   void NoteTheKick() { At<int32_t>(at_ + kKickFrame) = Now(); }
   bool IsOn() const { return At<uint8_t>(at_ + kIsOn) != 0; }
   void LookAround() {
-    const bool fresh = At<int32_t>(at_ + kSenses + kSensesTicks) == 0 || !Call<bool>(s_, pes_fn_142119DF0, at_ + kAnswer);
-    Call(s_, pes_fn_142117370, at_ + kDueFlags, turn_, int(fresh));
-    Call(s_, pes_fn_142119390, at_ + kView, teams_, at_ + kHimself, at_ + kSenses, team_, At<uint32_t>(at_ + kDueNow));
-    Call(s_, pes_fn_1421197B0, at_ + kAttack, teams_, at_ + kHimself, at_ + kSenses, at_ + kView, team_);
-    Call(s_, pes_fn_14211D710, at_ + kPlans, teams_, at_ + kHimself, at_ + kSenses, at_ + kView, at_ + kAttack, team_, at_ + kCarry);
-    Call(s_, pes_fn_14211ED10, AddressOf(*thought_), turn_, at_ + kHimself, at_ + kSenses, at_ + kView, at_ + kAttack, at_ + kPlans, team_);
+    const bool fresh = At<int32_t>(at_ + kSenses + kSensesTicks) == 0 || !CallFromPesFrame<bool>(s_, pes_fn_142119DF0, at_ + kAnswer);
+    CallFromPesFrame(s_, pes_fn_142117370, at_ + kDueFlags, turn_, int(fresh));
+    CallFromPesFrame(s_, pes_fn_142119390, at_ + kView, teams_, at_ + kHimself, at_ + kSenses, team_, At<uint32_t>(at_ + kDueNow));
+    CallFromPesFrame(s_, pes_fn_1421197B0, at_ + kAttack, teams_, at_ + kHimself, at_ + kSenses, at_ + kView, team_);
+    CallFromPesFrame(s_, pes_fn_14211D710, at_ + kPlans, teams_, at_ + kHimself, at_ + kSenses, at_ + kView, at_ + kAttack, team_, at_ + kCarry);
+    CallFromPesFrame(s_, pes_fn_14211ED10, AddressOf(*thought_), turn_, at_ + kHimself, at_ + kSenses, at_ + kView, at_ + kAttack, at_ + kPlans, team_);
   }
   bool IsKicking() {
-    return Call<bool>(s_, pes_fn_140A6E320, int(motion_.motion)) || Call<bool>(s_, pes_fn_140A6E320, At<int32_t>(info_ + kInfoAskedMotion));
+    return CallFromPesFrame<bool>(s_, pes_fn_140A6E320, int(motion_.motion)) || CallFromPesFrame<bool>(s_, pes_fn_140A6E320, At<int32_t>(info_ + kInfoAskedMotion));
   }
-  void GoThroughWithTheKick() { Call(s_, pes_fn_14210DD60, at_, AddressOf(*thought_)); }
+  void GoThroughWithTheKick() { CallFromPesFrame(s_, pes_fn_14210DD60, at_, AddressOf(*thought_)); }
 
   void ForgetHisChoice() {
     At<int32_t>(at_ + kChoice) = kNothing;
-    Call(s_, pes_fn_142119D20, at_ + kAnswer);
+    CallFromPesFrame(s_, pes_fn_142119D20, at_ + kAnswer);
   }
   bool IsSteeredByHuman() const { return At<int32_t>(at_ + kSenses) != 0; }
   void KeepACarryReady() {
-    const int kind = Call<bool>(s_, pes_fn_140A638C0, teams_, uint32_t(he_.player)) ? int(kKeeperPassOfNoChoice) : int(kDribble);
-    Call(s_, pes_fn_1421102D0, at_, kind, AddressOf(*thought_), at_ + kCarry);
+    const int kind = CallFromPesFrame<bool>(s_, pes_fn_140A638C0, teams_, uint32_t(he_.player)) ? int(kKeeperPassOfNoChoice) : int(kDribble);
+    CallFromPesFrame(s_, pes_fn_1421102D0, at_, kind, AddressOf(*thought_), at_ + kCarry);
     std::memcpy(reinterpret_cast<void*>(at_ + kAnswer), reinterpret_cast<const void*>(at_ + kCarry), kAnswerBytes);
     At<int32_t>(at_ + kChoice) = kDribble;
   }
@@ -81,17 +82,17 @@ class Brain : public Match {
     const uint32_t ago = uint32_t(Now() - At<int32_t>(at_ + kKickFrame));
     return ago <= uint32_t(int64_t(FpsAsFloat() * seconds + 0.5f));
   }
-  bool IsDue(int part) { return Call<bool>(s_, pes_fn_142117350, at_ + kDueFlags, part); }
-  void PutHisThoughtsInOrder() { Call(s_, pes_fn_1421111B0, at_, AddressOf(*thought_)); }
-  void ThinkHisThoughts() { Call(s_, pes_fn_142110370, at_, AddressOf(*thought_)); }
+  bool IsDue(int part) { return CallFromPesFrame<bool>(s_, pes_fn_142117350, at_ + kDueFlags, part); }
+  void PutHisThoughtsInOrder() { CallFromPesFrame(s_, pes_fn_1421111B0, at_, AddressOf(*thought_)); }
+  void ThinkHisThoughts() { CallFromPesFrame(s_, pes_fn_142110370, at_, AddressOf(*thought_)); }
   bool IsToChoose() const { return (At<uint8_t>(at_ + kDueNow) & 0x10) != 0; }
   void Choose() {
-    const int kind = Call<int>(s_, pes_fn_14210F110, at_, AddressOf(*thought_));
-    const uint64_t name = Call<uint64_t>(s_, pes_fn_14063C980, kind);
-    Call(s_, pes_fn_1405CE4E0, uint32_t(he_.player), kLogChoice, name);
+    const int kind = CallFromPesFrame<int>(s_, pes_fn_14210F110, at_, AddressOf(*thought_));
+    const uint64_t name = CallFromPesFrame<uint64_t>(s_, pes_fn_14063C980, kind);
+    CallFromPesFrame(s_, pes_fn_1405CE4E0, uint32_t(he_.player), kLogChoice, name);
     if (kind == kNothing) return;
     At<int32_t>(at_ + kChoice) = kind;
-    const uint64_t answer = Call<uint64_t>(s_, pes_fn_14211EF20, at_ + kThoughts, kind);
+    const uint64_t answer = CallFromPesFrame<uint64_t>(s_, pes_fn_14211EF20, at_ + kThoughts, kind);
     std::memcpy(reinterpret_cast<void*>(at_ + kAnswer), reinterpret_cast<const void*>(answer), kAnswerBytes);
   }
 
@@ -120,11 +121,11 @@ class Brain : public Match {
   }
   bool HasChosen() const { return At<int32_t>(at_ + kChoice) != kNothing; }
   void GiveTheCommand() {
-    Call(s_, pes_fn_14210E790, at_ + kCommand, at_ + kAnswer, AddressOf(*thought_));
+    CallFromPesFrame(s_, pes_fn_14210E790, at_ + kCommand, at_ + kAnswer, AddressOf(*thought_));
     At<int32_t>(at_ + kLastChoice) = At<int32_t>(at_ + kChoice);
     std::memcpy(reinterpret_cast<void*>(at_ + kBallThen), reinterpret_cast<const void*>(at_ + kSenses + kSensesBall), sizeof(Vec3));
-    const uint64_t name = Call<uint64_t>(s_, pes_fn_140A85E80, At<int32_t>(at_ + kCommandAction));
-    Call(s_, pes_fn_1405CE4E0, uint32_t(he_.player), kLogCommand, name);
+    const uint64_t name = CallFromPesFrame<uint64_t>(s_, pes_fn_140A85E80, At<int32_t>(at_ + kCommandAction));
+    CallFromPesFrame(s_, pes_fn_1405CE4E0, uint32_t(he_.player), kLogCommand, name);
     At<float>(at_ + kUnknown41CC) = -1;
   }
   bool HasACommand() {
@@ -142,7 +143,6 @@ class Brain : public Match {
 
 // PES's frame: what it pushes and its locals, under the return address.
 constexpr uint64_t kThinkFrame = 0xD8, kThinkThought = 0x50;
-constexpr uint64_t kPlanFrame = 0x168, kPlanCone = 0x50, kPlanThoughtAt = 0x70, kPlanFound = 0xB0;
 
 // (the brain, his turn) -> whether he has a command
 void ThinkAtTheBall(PesState& s) {
@@ -155,6 +155,10 @@ void ThinkAtTheBall(PesState& s) {
   s.gpr[RAX] = has;
 }
 
+constexpr uint64_t kPlanPlace = 0xB4, kPlanOpponentsAhead = 0xDC;  // in his plans
+// PES's frame: what it pushes and its locals, under the return address.
+constexpr uint64_t kPlanFrame = 0x168, kPlanCone = 0x50, kPlanThoughtAt = 0x70, kPlanFound = 0xB0;
+
 // The man at the ball as his plan is made.
 class Planner : public Match {
  public:
@@ -163,15 +167,15 @@ class Planner : public Match {
         plans_(plans), himself_(himself), senses_(senses), view_(view), attack_(attack), team_(team), carry_(carry) {}
 
   bool IsSteeredByHuman() const { return At<int32_t>(senses_) != 0; }
-  void PreparePlans() { Call(s_, pes_fn_14211D9C0, plans_, teams_, himself_, senses_, view_, attack_, team_, carry_); }
+  void PreparePlans() { CallFromPesFrame(s_, pes_fn_14211D9C0, plans_, teams_, himself_, senses_, view_, attack_, team_, carry_); }
   void ChooseThePlan() {
     At<pes::carrier::PlanThought>(Scratch(kPlanThoughtAt)) = {teams_, &At<pes::carrier::Himself>(himself_), &At<pes::carrier::Senses>(senses_), view_, attack_,
                                                              &At<pes::carrier::TeamPlan>(team_)};
-    Call(s_, pes_fn_14211E2D0, plans_, Scratch(kPlanThoughtAt));
+    CallFromPesFrame(s_, pes_fn_14211E2D0, plans_, Scratch(kPlanThoughtAt));
   }
   void FollowThePlan() {
-    Call(s_, pes_fn_14211E210, plans_, Scratch(kPlanThoughtAt));
-    Call(s_, pes_fn_14211E650, plans_, Scratch(kPlanThoughtAt));
+    CallFromPesFrame(s_, pes_fn_14211E210, plans_, Scratch(kPlanThoughtAt));
+    CallFromPesFrame(s_, pes_fn_14211E650, plans_, Scratch(kPlanThoughtAt));
   }
   uint32_t OpponentsInTheCone(const pes::carrier_think::Cone& cone) {
     const uint32_t n = uint32_t(At<pes::carrier::Himself>(himself_).player);
@@ -182,10 +186,10 @@ class Planner : public Match {
       float way, reach, angle, unknown;
     };
     Look& look = At<Look>(Scratch(kPlanCone));
-    const float to_the_place = Call<float>(s_, pes_fn_140A8F860, body + kMotionPosition, plans_ + kPlanPlace);
+    const float to_the_place = CallFromPesFrame<float>(s_, pes_fn_140A8F860, body + kMotionPosition, plans_ + kPlanPlace);
     look.reach = pes::carrier_think::ReachOfTheCone(to_the_place, cone);
     float way;
-    look.way = At<float>(Call<uint64_t>(s_, pes_fn_140474C40, body + kMotionPosition, AddressOf(way), plans_ + kPlanPlace));
+    look.way = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140474C40, body + kMotionPosition, AddressOf(way), plans_ + kPlanPlace));
     look.from = PositionOf(body);
     look.angle = cone.angle_deg;
     look.unknown = cone.unknown;
@@ -193,12 +197,12 @@ class Planner : public Match {
     found = pes::carrier::Found{};
     const int side = At<pes::carrier::Himself>(himself_).side;
     const int other = side >= 0 && side <= 1 ? side == 0 : 0;
-    Call(s_, pes_fn_14063CD90, AddressOf(found), teams_, n, other, AddressOf(look), uint8_t{0}, 0, uint8_t{0}, 0xFFFFFFFFu);
+    CallFromPesFrame(s_, pes_fn_14063CD90, AddressOf(found), teams_, n, other, AddressOf(look), uint8_t{0}, 0, uint8_t{0}, 0xFFFFFFFFu);
     At<uint32_t>(plans_ + kPlanOpponentsAhead) = found.count;
     return found.count;
   }
   uint32_t OpponentsOnHim() const { return pes::carrier::PressureOnTheCarrier(view_).within[0]; }
-  bool IsJostled() { return Call<bool>(s_, pes_fn_140A6E300, int(motion_->motion)); }
+  bool IsJostled() { return CallFromPesFrame<bool>(s_, pes_fn_140A6E300, int(motion_->motion)); }
   bool HasTheMiddleShotPlan() const { return At<pes::carrier::Plans>(plans_).chosen == pes::carrier_plan::kMiddleShot; }
   bool IsPlacedForTheShot() const { return pes::carrier::GoalOf(view_).IsInRange() && pes::carrier::GoalOf(view_).IsInFront(); }
   void SetWayOpen(bool open) { At<uint8_t>(plans_ + offsetof(pes::carrier::Plans, holds_target)) = open; }

@@ -36,30 +36,4 @@ bool Think(Brain& he) {
   return he.HasACommand();
 }
 
-// The way ahead of him on his plan: looked at in a cone from him towards the plan's place.
-struct Cone {
-  float reach_part = 3, shortest_m = 6, longest_m = 15;  // as long as a third of the way to the place, within these
-  float angle_deg = 60;
-  float unknown = 1;  // OPEN: the last value PES gives its cone
-};
-inline constexpr Cone kCone;
-inline constexpr int kTooManyInTheWay = 2, kTooManyOnHim = 2;  // opponents
-
-inline float ReachOfTheCone(float to_the_place_m, const Cone& cone = kCone) {
-  const float part = to_the_place_m / cone.reach_part;
-  if (part > cone.longest_m) return cone.longest_m;
-  return part > cone.shortest_m ? part : cone.shortest_m;
-}
-
-// His plan for this think (a human's man makes none), and whether his way to its place is open.
-template <class Brain>
-void MakeHisPlan(Brain& he) {
-  if (he.IsSteeredByHuman()) return;
-  he.PreparePlans();
-  he.ChooseThePlan();  // carrier_plan
-  he.FollowThePlan();  // where it takes him
-  he.SetWayOpen(he.OpponentsInTheCone(kCone) < kTooManyInTheWay && he.OpponentsOnHim() < kTooManyOnHim && !he.IsJostled() &&
-                !(he.HasTheMiddleShotPlan() && he.IsPlacedForTheShot()));
-}
-
 }  // namespace pes::carrier_think

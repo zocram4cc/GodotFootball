@@ -20,6 +20,8 @@ struct Written {  // memory a function writes for its caller
 // else PES's stores (the functions it calls write caches and scratch of their own) is put back before ours runs, and ours has to store it
 // too, with the same value at the end; neither may store anywhere the other does not, but on a stack and in a block of the heap it takes and
 // gives back within the call (a block is zeroed when it is taken, so nobody finds them there). The match goes on with ours.
+// Only stores through PesMem are seen (the translated code's, and s.wr): a store of ours straight through At<T>() outside `written` is neither
+// logged nor reported. A whole match compared with the translated one is what catches that.
 void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written,
                    int answer_bytes = 0);
 // For a function that gives orders to the rest of the match (starts a film, sends a message, writes the next step): carried out twice they would

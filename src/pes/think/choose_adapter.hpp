@@ -17,6 +17,8 @@ PES_FUNCTIONS(DECLARE)
 
 namespace pes::think {
 
+using pes::CallFromPesFrame;
+
 inline constexpr uint64_t kMainDrillOfTheThrow = 0x400, kMatchKindAt = 0x1775;
 inline constexpr uint64_t kTeamUnknownF2 = 0xF2, kTeamUnknown6E7 = 0x6E7, kAnalysisKeeperHolds = 0x251F8, kAnalysisAfterTheKick = 0x2600C;
 inline constexpr uint64_t kBallState = 0x2920, kKeeperBrain = 0x968, kKeeperBrainAction = 0x970, kManUnknownC6BC = 0xC6BC;
@@ -37,11 +39,11 @@ class Chooser : public Match {
   // The goalkeeper's brain.
   bool IsKeeperOnGuard() const { return turn_.keeper_on_guard != 0; }
   int AskTheKeepersBrain() {
-    Call(s_, pes_fn_142104C90, self_ + kKeeperBrain, turn_at_, told_, record_);
+    CallFromPesFrame(s_, pes_fn_142104C90, self_ + kKeeperBrain, turn_at_, told_, record_);
     return At<int32_t>(self_ + kKeeperBrainAction);
   }
   int ReactionDelay() const { return At<int32_t>(team_ + kTeamReactionDelay + 4 * NumberOf(n_)); }
-  bool ActsDespiteTheDelay(int& action) { return Call<bool>(s_, pes_fn_140509D30, turn_at_, AddressOf(action)); }
+  bool ActsDespiteTheDelay(int& action) { return CallFromPesFrame<bool>(s_, pes_fn_140509D30, turn_at_, AddressOf(action)); }
   bool SideUnknownF2() const { return At<uint8_t>(team_ + kTeamUnknownF2) != 0; }
   bool HumanGivesTheOrder() const { return PadOf(turn_.player) && turn_.order != 0; }
   bool NextMotionIsAPreJump() const { return At<uint8_t>(motion_ + kMotionNextByte) == kKeeperPreJump; }
@@ -49,14 +51,14 @@ class Chooser : public Match {
 
   // A human's button.
   bool HasAButton() const { return turn_.order != 0; }
-  void DropTheBrainForTheBall() { Call(s_, pes_fn_142101910, self_ + kManBallBrain); }
+  void DropTheBrainForTheBall() { CallFromPesFrame(s_, pes_fn_142101910, self_ + kManBallBrain); }
   bool ButtonIsPressed() const { return turn_.order != 0 && Button() != 0; }
-  int ActionOfTheButton() { return Call<int>(s_, pes_fn_140A65C80, Button()); }
+  int ActionOfTheButton() { return CallFromPesFrame<int>(s_, pes_fn_140A65C80, Button()); }
   bool HasCaughtTheBall() const {
     return At<uint8_t>(analysis_ + kAnalysisKeeperHolds + side_) != 0 && At<int32_t>(ball_ + kBallState) == 4;
   }
   bool HasAPad() const { return n_ < kPlayers && PadOf(n_); }
-  void NoteThePad() { Note(Call<int>(s_, pes_fn_14043B870, Pads(), n_)); }
+  void NoteThePad() { Note(CallFromPesFrame<int>(s_, pes_fn_14043B870, Pads(), n_)); }
 
   // A dead ball he takes for a human.
   bool IsAHumanTakingADeadBall() {
@@ -64,17 +66,17 @@ class Chooser : public Match {
     const Controller* own = PadOf(turn_.player);
     const bool alone = !MateStands();
     const uint64_t drill = At<uint64_t>(Main() + kMainDrillOfTheThrow);
-    if (drill && Call<bool>(s_, pes_fn_141F9C3B0, drill) && !Call<bool>(s_, pes_fn_140A59AF0, drill, turn_.player)) return false;
+    if (drill && CallFromPesFrame<bool>(s_, pes_fn_141F9C3B0, drill) && !CallFromPesFrame<bool>(s_, pes_fn_140A59AF0, drill, turn_.player)) return false;
     return takes && !(own && own->is_computer) && alone;
   }
   bool IsAThrowInHeTakes() {
-    return At<int32_t>(match_ + kMatchRestart) == kThrowInRestart && Call<bool>(s_, pes_fn_140A3C8F0, match_, turn_.player);
+    return At<int32_t>(match_ + kMatchRestart) == kThrowInRestart && CallFromPesFrame<bool>(s_, pes_fn_140A3C8F0, match_, turn_.player);
   }
 
   // His brain.
   int AskHisBrain() {
-    Call(s_, pes_fn_1421019D0, self_ + kManBallBrain, turn_at_, At<uint8_t>(team_ + kTeamHasTheBall) != 0, record_);
-    return Call<int>(s_, pes_fn_142101930, self_ + kManBallBrain);
+    CallFromPesFrame(s_, pes_fn_1421019D0, self_ + kManBallBrain, turn_at_, At<uint8_t>(team_ + kTeamHasTheBall) != 0, record_);
+    return CallFromPesFrame<int>(s_, pes_fn_142101930, self_ + kManBallBrain);
   }
   bool TheBrainForTheBallAnswered() const { return At<uint8_t>(self_ + kBrainAnswered) != 0; }
 
@@ -87,10 +89,10 @@ class Chooser : public Match {
     return pad && !pad->is_computer;
   }
   int Order() const { return NumberOf(turn_.player) < kTeamSize ? At<int32_t>(team_ + kTeamOrders + 4 * NumberOf(turn_.player)) : int(kNothing); }
-  bool IsKicking() { return Call<bool>(s_, pes_fn_140A6E340, int(Motion())); }
+  bool IsKicking() { return CallFromPesFrame<bool>(s_, pes_fn_140A6E340, int(Motion())); }
   int Frame() const { return Running_().frame; }
   int ContactFrame() const { return Running_().contact_frame; }
-  bool WouldKick(int action) { return Call<bool>(s_, pes_fn_140A6E320, Call<int>(s_, pes_fn_140A6D420, teams_, turn_.player, action)); }
+  bool WouldKick(int action) { return CallFromPesFrame<bool>(s_, pes_fn_140A6E320, CallFromPesFrame<int>(s_, pes_fn_140A6D420, teams_, turn_.player, action)); }
 
   // His motion.
   int8_t Motion() const { return int8_t(Running_().motion); }
@@ -98,27 +100,27 @@ class Chooser : public Match {
   bool MotionFlag() const { return At<uint8_t>(motion_ + kMotionUnknown145) != 0; }
   bool MayStillChange() {
     const int doing = Action(), motion = Motion();
-    return Call<bool>(s_, pes_fn_140509E50, AddressOf(doing), AddressOf(motion), 1);
+    return CallFromPesFrame<bool>(s_, pes_fn_140509E50, AddressOf(doing), AddressOf(motion), 1);
   }
-  bool MotionUnknownTest() { return Call<bool>(s_, pes_fn_140A6E220, motion_); }
-  bool MotionUnknownTest2() { return Call<bool>(s_, pes_fn_140A6E1E0, int(Motion())); }
-  void Complain() { Call(s_, pes_fn_140A64680, kAssertKeeperMotion); }
-  bool PreSaveMayEnd() { return Call<bool>(s_, pes_fn_1406EBF80, At<uint64_t>(self_ + kManBody)); }
+  bool MotionUnknownTest() { return CallFromPesFrame<bool>(s_, pes_fn_140A6E220, motion_); }
+  bool MotionUnknownTest2() { return CallFromPesFrame<bool>(s_, pes_fn_140A6E1E0, int(Motion())); }
+  void Complain() { CallFromPesFrame(s_, pes_fn_140A64680, kAssertKeeperMotion); }
+  bool PreSaveMayEnd() { return CallFromPesFrame<bool>(s_, pes_fn_1406EBF80, At<uint64_t>(self_ + kManBody)); }
   int LastTouchFrame() {
     const uint32_t clip = At<uint16_t>(motion_ + kMotionClip);
-    const uint32_t touches = Call<uint32_t>(s_, pes_fn_1406B0250, Call<uint64_t>(s_, pes_fn_1406B0ED0), clip, 0);
+    const uint32_t touches = CallFromPesFrame<uint32_t>(s_, pes_fn_1406B0250, CallFromPesFrame<uint64_t>(s_, pes_fn_1406B0ED0), clip, 0);
     constexpr float kRate = 1;
-    return Call<int>(s_, pes_fn_1406B03D0, Call<uint64_t>(s_, pes_fn_1406B0ED0), uint32_t(At<uint16_t>(motion_ + kMotionClip)), kRate, touches - 1, uint8_t{0});
+    return CallFromPesFrame<int>(s_, pes_fn_1406B03D0, CallFromPesFrame<uint64_t>(s_, pes_fn_1406B0ED0), uint32_t(At<uint16_t>(motion_ + kMotionClip)), kRate, touches - 1, uint8_t{0});
   }
   void NoteTheChange() { At<int32_t>(self_ + kManUnknownC6BC) = Now(); }
   bool IsAPenaltyBeingTaken() const { return Play() == kSetPiece && At<int32_t>(match_ + kMatchRestart) == kPenaltyRestart; }
   bool LastBallEventIsOfAPenalty() { return At<int32_t>(Event(0) + kEventRestart) == kPenaltyRestart; }
 
   // The last corrections.
-  int AdjustForTheRestart(int action) { return Call<int>(s_, pes_fn_1409F5360, action, turn_at_); }
+  int AdjustForTheRestart(int action) { return CallFromPesFrame<int>(s_, pes_fn_1409F5360, action, turn_at_); }
   bool IsKeeper() const { return At<int32_t>(team_ + kTeamPositions + 4 * NumberOf(n_)) == 0; }
-  int AdjustForTheKeeper(int action) { return Call<int>(s_, pes_fn_1409F5260, action, turn_at_, turn_.order); }
-  bool WaitsInALoop() { return Call<bool>(s_, pes_fn_140A6E470, int(Motion())); }
+  int AdjustForTheKeeper(int action) { return CallFromPesFrame<int>(s_, pes_fn_1409F5260, action, turn_at_, turn_.order); }
+  bool WaitsInALoop() { return CallFromPesFrame<bool>(s_, pes_fn_140A6E470, int(Motion())); }
   bool LastBallEventFlag2D() { return At<uint8_t>(Event(0) + kEventUnknown2D) != 0; }
   bool IsInPlay() const { return Play() == kInPlay; }
   bool IsTheManAfterTheKick() const { return At<uint32_t>(analysis_ + kAnalysisAfterTheKick) == turn_.player; }
@@ -138,7 +140,7 @@ class Chooser : public Match {
     for (int i = 0; i < kControllers; ++i) {
       const auto& pad = At<Controller>(pads + i * sizeof(Controller));
       if (At<uint8_t>(AddressOf(pad) + kPadUnknown06) != 0 || pad.player >= kPlayers || SideOf(pad.player) != SideOf(turn_.player)) continue;
-      if (Call<int>(s_, pes_fn_141F9C3B0, AddressOf(pad) + kPadStick) >= 2 && pad.player == turn_.player) return true;
+      if (CallFromPesFrame<int>(s_, pes_fn_141F9C3B0, AddressOf(pad) + kPadStick) >= 2 && pad.player == turn_.player) return true;
     }
     return false;
   }
