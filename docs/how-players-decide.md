@@ -44,18 +44,18 @@ each logic frame, each man                                                    0x
 | part | what it decides | state |
 |---|---|---|
 | `0x140929A00` | whether there is a think at all (a counter of the match, `+0x11B0`, must be 22; what it counts is OPEN); calls the rest; the goalkeeper's marks on a ball that comes at him | [readable](../src/pes/think/README.md) |
-| `0x140928710` | whether this man thinks this frame | translated |
-| `0x14092A010` | keeping the last order, and clearing it when his motion has moved on | translated |
+| `0x140928710` | whether this man thinks this frame | [readable](../src/pes/think_cadence/README.md) |
+| `0x14092A010` | keeping the last order, and clearing it when his motion has moved on | [readable](../src/pes/think_cadence/README.md) |
 | `0x14092A340` | the scripted cases, the reaction delay, the last changes, making the command | [readable](../src/pes/think/README.md) |
 | `0x14092C9F0` | which of the brains speaks, and when the current action is kept until it is finished | [readable](../src/pes/think/README.md) |
-| `0x1421019D0` | which of the three thinkers | translated |
+| `0x1421019D0` | which of the three thinkers | [readable](../src/pes/ai_brain/README.md) |
 | `0x142110D30` | the man at the ball: the order of the steps below | [readable](../src/pes/carrier_think/README.md) |
 | `0x14211D710` | the step that makes his plan, and whether his way there is open | [readable](../src/pes/carrier_think/README.md) |
 | `0x14211E2D0` | which plan | [readable](../src/pes/carrier_plan/README.md) |
 | `0x1421111B0` | the order in which he thinks of things | [readable](../src/pes/carrier_list/README.md) |
 | `0x14210F110` | which of them he does | [readable](../src/pes/carrier_choice/README.md) |
-| the thoughts themselves | shot, pass forward, into space, in front of goal, one-two; what he sees of each pass | [shot](../src/pes/carrier_shot/README.md), [forward](../src/pes/carrier_forward/README.md), [space](../src/pes/carrier_space/README.md), [in front](../src/pes/carrier_in_front/README.md), [one-two](../src/pes/carrier_one_two/README.md), [passes](../src/pes/carrier_passes/README.md) |
-| the other thoughts | safe pass, long ball, crosses, clearance, dribble, feint, the keeper's passes | translated |
+| the thoughts themselves | shot, pass forward, into space, in front of goal, what he sees of each pass | [shot](../src/pes/carrier_shot/README.md), [forward](../src/pes/carrier_forward/README.md), [space](../src/pes/carrier_space/README.md), [in front](../src/pes/carrier_in_front/README.md), [passes](../src/pes/carrier_passes/README.md) |
+| the other thoughts | safe pass, long ball, crosses, clearance, dribble, feint, one-two (only its [two tests](../src/pes/carrier_one_two/README.md) are readable), the keeper's passes | translated |
 | `0x142111DB0` | the man while his side has the ball | [readable](../src/pes/side_has_ball/README.md) |
 | `0x1421128D0` | the man while the other side has it | [readable](../src/pes/without_ball/README.md) |
 | `0x142104C90` | the goalkeeper | translated; [rushing out](../src/pes/keeper_rush/README.md) and [saves](../src/pes/keeper_save/README.md) are readable |
