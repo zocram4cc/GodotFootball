@@ -217,6 +217,8 @@ if(_pes_frame_layer)
       src/pes/marking/orders.cpp
       src/pes/marking/handover.cpp
       src/pes/marking/needs.cpp
+      src/pes/marking/continuity.cpp
+      src/pes/marking/pairing.cpp
       src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp
