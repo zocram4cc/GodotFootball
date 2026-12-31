@@ -62,6 +62,27 @@ each logic frame, each man                                                    0x
 | `0x14210DD60` | the man in the middle of a kick | translated |
 | `0x1406295A0` | what MATCH_UP (facing the carrier) becomes: stand off or go at him | [readable](../src/pes/match_up/README.md) |
 
+## What they choose, counted
+
+Counted by temporary counters in the code by hand, never committed: four whole matches of 5 minutes (teams 711 v 701 seed 5 and 701 v 702 seed 3 at
+level 5, 711 v 701 seed 5 at levels 0 and 2), one count per think of a man (summed over the four):
+
+| action | thinks | | action | thinks |
+|---|---|---|---|---|
+| BASE_POSITION | 372k | | COVER | 13k |
+| MARK | 135k | | SPACE_RUN_CHANCE | 6.7k |
+| DRIBBLE (with the ball) | 61k | | PASS_COURSE_CUT (level 5 only) | 5.9k |
+| MATCH_UP | 60k | | CENTERING_GET | 3.5k |
+| KP_BASE_POSITION | 36k | | ONE_TWO_PASS_RUN | 2.8k |
+| NOTHING | 29k | | anything else | 2.7k or less each |
+
+Whose brain answered: the three of the men of the field 740k times (attacking without the ball 351k, defending 389k), the goalkeeper's 44k.
+
+The man on the ball made 59.5k lists of thoughts. What he picked from them: nothing 58k times (he keeps the carry he holds ready), a pass to his
+target 392, a thought without a name (kind 24) 239, a safe pass 200, a pass forward 130, a feint 82, a one-two 64, a shot 60, a clearance 48; the
+rest less often. So almost everything he does with the ball is the [carry](../src/pes/carrier_dribble/README.md), and a shot or a pass is a rare
+moment.
+
 ## When a man thinks
 
 `0x140928710` answers for every man, every frame. Where he thinks every n-th frame, the frame and his number in the match decide it (`frame % n == man % n`),
