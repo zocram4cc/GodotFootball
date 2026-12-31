@@ -69,7 +69,7 @@ local_458 = RBP−0x80 (`LEA RCX,[RBP-0x80]`, 0x1405EC6F6), so F = [RBP+0x8C] an
 
 - The wrapper's list builder, FUN_140682320 (0x14068210B), places slot k's entry at list position ctx[+0x5C+8k] in its line list (`pbVar12 = param_1+0x5C`, decompile l.40–79). Count at +0x58, active at +0x59 (of each line record).
 - The pull scans that list for slot k and takes the index it finds (l.480–482). That index is the rank stored at 0x140683818.
-- EC600's own rank (BL, 0x1405ECBBE) comes from FUN_1405F9CD0's list, which appends in slot order and sorts with FUN_141E53540 by a float key (comparator LAB_1405F6380, not decoded).
+- EC600's own rank (BL, 0x1405ECBBE) comes from FUN_1405F9CD0's list, which appends in slot order and sorts with FUN_141E53540 by a float key (the key is the man's place across less the line's left edge, ascending; level men by kind; comparator 0x1405F6380, `src/pes/men_by_lines/README.md`).
 - The rank byte ctx+0x5C+8k: writers are the copy path (B-rank → A-rank, CE4F0 l.59–60) and FUN_1405CC1A0 (decrement, CONFIRMED). **The recompute path's A-rank writer is OPEN**: CE4F0's own code does not store it, and the A-rank stores of the post-steps were not checked.
 - The docs' "rank = team-sheet order" and pesforward's "rank = slot order" are not confirmed. The rank is the list position written at ctx+0x5C+8k.
 

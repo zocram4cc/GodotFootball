@@ -5,6 +5,7 @@
 
 #include "../angles.hpp"
 #include "../ball_flight/flight.hpp"
+#include "../carrier_memory.hpp"
 #include "../kick_memory.hpp"
 #include "../pes_replace.hpp"
 #include "pes_errors.hpp"
@@ -23,6 +24,7 @@ namespace pes::kick_error {
 namespace {
 
 using namespace kick;
+using pes::carrier::Controller;
 
 enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 
@@ -31,20 +33,6 @@ constexpr int8_t kJostle = 72;
 constexpr uint64_t kMainMatch = 0x270, kMatchFrame = 0x1198;
 constexpr uint64_t kMotionPushedBy = 0x610, kMotionPush = 0x63C, kMotionPushedAt = 0x658;  // INF
 
-// Who steers a player: 24 entries at +0x180 of PES's match.
-struct Controller {
-  uint8_t unknown_00[0x0D];
-  bool is_computer;
-  uint8_t unknown_0E[0x20 - 0x0E];
-  uint32_t player;
-  uint8_t unknown_24[0x68 - 0x24];
-  uint8_t unknown_68[3];
-  int8_t pass_help;   // 0: none
-  uint8_t unknown_6C;
-  uint8_t shooting;   // kManualShooting
-  uint8_t unknown_6E[0x74 - 0x6E];
-};
-static_assert(sizeof(Controller) == 0x74 && offsetof(Controller, player) == 0x20 && offsetof(Controller, pass_help) == 0x6B && offsetof(Controller, shooting) == 0x6D);
 constexpr uint8_t kManualShooting = 2;
 
 const Controller* UserOf(uint32_t player) {

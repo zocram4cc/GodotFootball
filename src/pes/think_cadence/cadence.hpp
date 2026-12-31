@@ -73,7 +73,7 @@ int KeeperThinksEvery(Man& he, const Numbers& n) {
   if ((0 > x ? -1.0f : 1.0f) == he.Forward()) return far;
   if (he.LastBallEventIsAShot()) return kEveryFrame;
   if (n.ball_near > he.FromTheBallAhead()) return kEveryFrame;
-  return float(he.TicksASecond() * n.ball_wait_s) <= he.BallTimeToHim() ? 2 : kEveryFrame;
+  return float(he.TicksASecond() * n.ball_wait_s) <= he.BallTimeToHim() ? n.ball_a_while_away_every : kEveryFrame;
 }
 
 // Every how many frames he thinks: 0 not at all, 1 every frame.

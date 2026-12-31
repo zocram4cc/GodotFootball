@@ -30,7 +30,6 @@ constexpr int kLineDown = 0x22, kLineUp = 0x23, kRetreatBlock = 0x25;
 constexpr uint64_t kTeamRetreats = 0xC12A;  // INF
 
 // In the copy of the team PES works on. Of the drawn places it keeps two, one a phase of the match: in play and stopped.
-constexpr uint64_t kPlacesMoved = 0x3BA4;                       // as drawn, after men have changed places
 constexpr uint64_t kKindsMoved = 0x3F8C, kKindsNow = 0x3FB8;    // what each man is in the formation, by both
 constexpr uint64_t kLineAndIndex = 0x7B88, kBackLineAsked = 0x7C40, kMidfieldAsked = 0x7C44, kDefendersAre = 0x7D58, kMidfieldersAre = 0x7D5C;
 struct LineAndIndex {
@@ -170,7 +169,7 @@ class Placing {
     for (DrawnLine& line : drawn_lines_)
       std::stable_sort(line.man.begin(), line.man.begin() + line.men, [&](int a, int b) { return DrawnPlace(a).z < DrawnPlace(b).z; });
   }
-  const Vec3& DrawnPlace(int i) const { return At<Vec3[2][kTeamSize]>(copy_ + kPlacesMoved)[!shape_.InPlay()][i]; }
+  const Vec3& DrawnPlace(int i) const { return At<Vec3[2][kTeamSize]>(copy_ + kTeamPlacesMoved)[!shape_.InPlay()][i]; }
 
   bool ReadMan(int i, int leader, places::Man& man) {
     const Line which = LineOf(shape_.kinds[i]);
