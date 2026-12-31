@@ -5,8 +5,9 @@
 
 ## The rules
 
-The whole side is ruled out when the match's level has no chance runs, without the ball, or with nobody to pass (`0x1405969B0`). Then, for each man
-on the pitch:
+The whole side is ruled out without the ball or with nobody to pass (`0x1405969B0`). PES also asks a switch of its own here (`0x140CA1A50`), which
+always answers yes in the finished game (`mov al,1; ret`). The match's level does not rule out chance runs here but in the [manager](../runs/README.md)'s
+limits. Then, for each man on the pitch:
 
 1. What he is doing must give way to a chance run (an overlap does); after one kind of restart with the ball moved more than 4 m, one action keeps
    him; some actions keep him while he is tied to the play (`0x1405A7FE0`, `0x1405A7BE0`).
