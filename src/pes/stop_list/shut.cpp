@@ -17,17 +17,17 @@ uint32_t Frames(Match& match, float seconds) { return uint32_t(int64_t(match.Fps
 
 }  // namespace
 
-// No when: he is busy (ThinkGoing 3 or more), less than 13 m along from the ball, more than 5 m inside the box's width, or more than 10 m short of
+// No when: he is busy (ThinkGoing 3 or more), less than 13 m across from the ball, more than 5 m inside the box's width, or more than 10 m short of
 // the box line. Over when nobody of his side is on the ball. Else over only when that man is turned 55° or more from him and no more than 135° off
 // the team's way, his formation place is within the goal area's width, within 12 m across of the ball and more than 3 m ahead of it, the nearest
 // opponent is within 14 m of him, and an opponent stands in the 80° cone from the man on the ball towards him, up to 5 m beyond him.
 bool WayFromTheBallIsShut(Match& match) {
-  constexpr float kAlong_m = 13.0f, kInsideTheBox_m = 5.0f, kShortOfTheBox_m = 10.0f, kTurnedFromHim_deg = 55.0f, kTurnedFromTheWay_deg = 135.0f;
+  constexpr float kAcross_m = 13.0f, kInsideTheBox_m = 5.0f, kShortOfTheBox_m = 10.0f, kTurnedFromHim_deg = 55.0f, kTurnedFromTheWay_deg = 135.0f;
   constexpr float kPlaceAcross_m = 12.0f, kPlaceAhead_m = 3.0f, kOpponent2 = 196.0f, kBeyondHim_m = 5.0f, kCone_deg = 80.0f;
   const uint32_t man = match.Man();
   if (match.ThinkGoing(man) >= kBusy) return false;
   const Vec3 ball = match.Ball(), at = match.Position(man);
-  if (kAlong_m > std::fabs(ball.x - at.x)) return false;
+  if (kAcross_m > std::fabs(ball.z - at.z)) return false;
   const Pitch pitch = match.ThePitch();
   if (pitch.box_half_width - kInsideTheBox_m > std::fabs(at.z)) return false;
   const float forward = match.Forward();
