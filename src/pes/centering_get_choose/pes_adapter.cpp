@@ -117,7 +117,7 @@ class Choose {
   }
 
  private:
-  void Said() { At<int32_t>(self_ + kState) = kSaid; }
+  void Said() { At<int64_t>(self_ + kState) = kSaid; }  // PES writes eight bytes
   uint64_t Event() { return Call<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(c_.match_ai + kEventsOfMatchAi), 0); }
   uint64_t Body(uint32_t player) { return Call<uint64_t>(s_, pes_fn_140A48A10, Main(), player); }
   float Pitch(uint64_t line) const { return At<float>(pitch_ + line); }
@@ -331,4 +331,4 @@ void CenteringGetChoose(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE(14061CCC0, CenteringGetChoose, {s.gpr[RCX] + kState, 4}, {s.gpr[RDX], pes::runs::kTeamBytes})
+PES_REPLACE(14061CCC0, CenteringGetChoose, {s.gpr[RCX] + kState, 8}, {s.gpr[RDX], pes::runs::kTeamBytes})
