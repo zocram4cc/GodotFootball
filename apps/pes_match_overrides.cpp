@@ -123,6 +123,19 @@ void __wrap_style_counts(PesState& s) {
   s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | (his >> (s.gpr[RDX] & kShiftBits) & 1);
 }
 
+// 0x140A424E0(team, level times 100, side): the level a side plays at. PES has the match level for a side of the computer's, but Super Star for any side
+// with a controller, and in our matches both have a coach's (0x141FBA473, 0x141FCF3E3): the row "Match Level" changed nothing. Here it counts for both.
+// At Super Star the match is PES's own.
+extern "C++" {
+void __real_side_level(PesState& s) __asm__("__real__Z16pes_fn_140A424E0R8PesState");
+void __wrap_side_level(PesState& s) __asm__("__wrap__Z16pes_fn_140A424E0R8PesState");
+}
+void __wrap_side_level(PesState& s) {
+  constexpr uint32_t kOneLevel = 100;
+  s.gpr[RDX] = MatchLevel() * kOneLevel;
+  __real_side_level(s);
+}
+
 // Two tables of PES's that its limits on a formation keep it inside (0x141FC1590), and that freehand's formations leave.
 
 // 0x14150EE70(eleven men: number and more, the position at +8; 16 bytes each): sorts them for the line-up's graphic into goalkeeper, defenders,

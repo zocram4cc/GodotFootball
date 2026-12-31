@@ -46,7 +46,7 @@ constexpr long kBig = 65534;
 constexpr long kLastScene = 0xFFFFFF;  // a scene is its category (1 to 8 are known) above bit 16, its number below
 
 constexpr SystemSetting kSettings[] = {
-    Choice("match", "level", "level", kLevels, kDefault, "how good the computer is"),
+    Choice("match", "level", "level", kLevels, kDefault, "how well the men of both teams think and play; you coach them, they play"),
     Number("match", "minutes", "minutes", 1, 30, kDefault, "of the whole match"),
     Switch("match", "extra time", "extra-time", kDefault),
     Switch("match", "penalties", "shoot-out", kDefault),

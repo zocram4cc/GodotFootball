@@ -481,7 +481,7 @@ The drain formula itself, i.e. how the A5 multiplier follows from these, is not 
 
 ### 3.7 Difficulty → AI capability (EXT, tables verified)
 
-BallPlayer tier = difficulty 0..6 (human teams forced to 5).
+BallPlayer tier = difficulty 0..6 (human teams forced to 5; not in our matches since 31-12-26, `docs/ports/pes-port-CoachMode.md` 1).
 - Duration tables @**0x142BEF098** = 60, 40, 30, 20, 10, 0, 0 and @**0x142BEF0B8** = 40, 30, 20, 10, 5, 0, 0. Both OBS. The values are "think" frames scaled by `gameSpeed/60`.
 - Gates at tier > 1 / ≥ 2 / > 2 / ≥ 3 / ≥ 4 / ≥ 5 / == 6; the full list is in Aoba.
 - Mod targets: the two tables; the converter `0x141FC09D0`, whose case for 6 is missing: Legend (6) comes out as 2, Regular (C, 31-12-26: its jump table holds 0 to 5,

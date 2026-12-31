@@ -212,6 +212,9 @@ if(_pes_frame_layer)
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
       src/pes/defender_press/pes_adapter.cpp
+      src/pes/marking/orders.cpp
+      src/pes/marking/handover.cpp
+      src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp
       src/pes/defender_cover/men.cpp
@@ -282,7 +285,7 @@ if(_pes_frame_layer)
                       LINKER:--wrap=_Z20pes_native_heap_freeR8PesState LINKER:--wrap=_Z16pes_fn_14195D010R8PesState LINKER:--wrap=_Z16pes_fn_14167E480R8PesState LINKER:--wrap=_Z16pes_fn_14167E6B0R8PesState
                       LINKER:--wrap=_Z16pes_fn_141EAE180R8PesState LINKER:--wrap=_Z16pes_fn_141EAE080R8PesState LINKER:--wrap=_Z16pes_fn_14195D080R8PesState LINKER:--wrap=_Z16pes_fn_141E9D2F0R8PesState LINKER:--wrap=_Z16pes_fn_1419C9320R8PesState
                       LINKER:--wrap=_Z16pes_fn_141EAD690R8PesState LINKER:--wrap=_Z16pes_fn_141EAD610R8PesState
-                      LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState LINKER:--wrap=_Z16pes_fn_141FC1590R8PesState LINKER:--wrap=_Z16pes_fn_14150EE70R8PesState LINKER:--wrap=_Z16pes_fn_140A40CA0R8PesState LINKER:--wrap=_Z16pes_fn_1408C48C0R8PesState LINKER:--wrap=_Z16pes_fn_141B3BD20R8PesState LINKER:--wrap=_Z16pes_fn_140445E90R8PesState LINKER:--wrap=_Z16pes_fn_1408CB0B0R8PesState
+                      LINKER:--wrap=_Z16pes_fn_1404F6C30R8PesState LINKER:--wrap=_Z16pes_fn_141FC1590R8PesState LINKER:--wrap=_Z16pes_fn_14150EE70R8PesState LINKER:--wrap=_Z16pes_fn_140A40CA0R8PesState LINKER:--wrap=_Z16pes_fn_1408C48C0R8PesState LINKER:--wrap=_Z16pes_fn_141B3BD20R8PesState LINKER:--wrap=_Z16pes_fn_140445E90R8PesState LINKER:--wrap=_Z16pes_fn_1408CB0B0R8PesState LINKER:--wrap=_Z16pes_fn_140A424E0R8PesState
                       LINKER:--wrap=_Z16pes_fn_140E5A870R8PesState LINKER:--wrap=_Z16pes_fn_140E8FAF0R8PesState LINKER:--wrap=_Z16pes_fn_140E508C0R8PesState LINKER:--wrap=_Z16pes_fn_140E534E0R8PesState LINKER:--wrap=_Z16pes_fn_140E8E920R8PesState
                       LINKER:--wrap=_Z16pes_fn_1414A8790R8PesState LINKER:--wrap=_Z16pes_fn_14038E6F0R8PesState
                       LINKER:--wrap=_Z24pes_service_fs_op_createR8PesState LINKER:--wrap=_Z25pes_service_fs_op_destroyR8PesState
