@@ -114,9 +114,9 @@ class Log {
       for (int player = event.side * kTeamSize; known && player < (event.side + 1) * kTeamSize; ++player)
         if (Slot(player) == event.slot) chosen = last_[player];
       const float way = known ? Forward(event.side) : 1;
-      std::fprintf(kicks_, "%u %d %d %d %u %.1f %.1f %d %d %d %d %d %d %d %d %d\n", event.tick, event.kind, At<int32_t>(list.Back(k) + Events::kSub), event.side,
+      std::fprintf(kicks_, "%u %d %d %d %u %.1f %.1f %d %d %d %d %d %d %d %d %d %d\n", event.tick, event.kind, At<int32_t>(list.Back(k) + Events::kSub), event.side,
                    known ? At<uint32_t>(Record(event.side, event.slot) + kManId) : 0, ball.x * way, ball.z * way, play, restart, period, chosen.kind,
-                   chosen.kind < 0 ? -1 : int(event.tick) - chosen.tick, chosen.room, chosen.near, chosen.open, chosen.stage);
+                   chosen.kind < 0 ? -1 : int(event.tick) - chosen.tick, chosen.room, chosen.near, chosen.open, chosen.stage, chosen.plan);
     }
     newest_ = Name(list.Back(0));
     std::fflush(kicks_);

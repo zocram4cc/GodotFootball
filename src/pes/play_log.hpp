@@ -10,7 +10,7 @@ namespace pes::play_log {
 struct Chosen {
   int32_t kind = -1, tick = 0;            // carrier_choice's Kind
   int32_t room = 0, near = 0, open = 0;   // Pressed::room, 0 pressed to 3 free; opponents in the first ring; the most open mate, 0 to 5
-  int32_t stage = 0;                      // of the attack
+  int32_t stage = 0, plan = -1;           // of the attack; the plan he follows, by carrier_plan's numbers
 };
 
 bool IsOn();

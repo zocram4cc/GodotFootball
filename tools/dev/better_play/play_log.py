@@ -21,7 +21,10 @@ WITH_PART = ("shots", "passes", "fouls", "tackles", "shots_faced")  # on target,
 STOOD = "role ticks_with ticks_without up_with across_with metres_with up_without across_without metres_without sprinted".split()
 KINDS = ("shoot clear in_front into_space forward change_sides safe cross early_cross long one_two first_time k12 to_target k14 k15 dribble feint keeper_clears k19 "
          "keeper_short keeper_pass coached pattern k24 nothing").split()
-KICK = "tick kind sub side man up across play restart period chose ago room near open stage".split()
+KICK = "tick kind sub side man up across play restart period chose ago room near open stage plan".split()
+# Of a side: PES's sliders and styles as the plan has them (build_up 0: long passes), its instructions that are on, the attack level late in the first half.
+TACTICS = ("support slider2 line compactness slider5 attacking build_up area positioning defence containment pressure instruction1 instruction2 instruction3 instruction4 "
+           "attack_level").split()
 PASSES, CLEARANCE, SHOT = (1, 2, 3, 16), 4, 5  # of a kick; also 6 a touch on the run, 7 a ball taken (each man's sums were compared with PES's own)
 HALVES = (1, 3)  # of the periods; behind them come extra time and the shoot-out
 LENGTH, BOX_LINE = 105.0, 36.0  # metres; from halfway to the edge of the box
@@ -32,8 +35,9 @@ create table if not exists match (id integer primary key, variant text, home int
   unique (variant, home, away, seed, level));
 create table if not exists player (team int, id int, name text, shirt int, position int, own_position int, style int, skills int, abilities text, primary key (team, id));
 create table if not exists man (%s, condition int, primary key (match, side, id)) without rowid;
+create table if not exists tactics (match int, side int, %s, primary key (match, side)) without rowid;
 create table if not exists lines (match int, side int, zone int, ticks int, back real, middle real, front real, primary key (match, side, zone)) without rowid;
-""" % (", ".join("%s%d int" % (c, s) for s in (0, 1) for c in ["possession"] + COUNTS), ", ".join(MAN))
+""" % (", ".join("%s%d int" % (c, s) for s in (0, 1) for c in ["possession"] + COUNTS), ", ".join(MAN), ", ".join(TACTICS))
 
 
 def plain(name):
@@ -69,6 +73,9 @@ def add(path, variant, home, away, seed, level, name):
     insert(db, "match", values)
     match = db.execute("select last_insert_rowid()").fetchone()[0]
 
+    for r in report:
+        if r[0] == "tactics":
+            insert(db, "tactics", dict(match=match, side=int(r[1]), **dict(zip(TACTICS, map(int, r[2:])))))
     men, by_shirt = {}, collections.defaultdict(list)
     for r in report:
         if r[0] != "squad":

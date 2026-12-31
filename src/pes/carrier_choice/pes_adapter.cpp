@@ -40,7 +40,7 @@ constexpr int kOneTouchShoot = 11, kOneTouchPass = 12, kPinpointCrossing = 14, k
 constexpr int kEverybodyPlaysFirstTime = 20;  // of the things a team's level allows
 
 // Where the parts of PES's thinking man lie that this choice reads.
-constexpr uint64_t kManHimself = 0x1C, kManSenses = 0x78, kManView = 0xEC, kManAttack = 0x32B0, kManCourse = 0x3380, kManThoughts = 0x3E20, kManDoing = 0x41E4,
+constexpr uint64_t kManHimself = 0x1C, kManSenses = 0x78, kManView = 0xEC, kManAttack = 0x32B0, kManCourse = 0x3380, kManThoughts = 0x3E20, kManDoing = 0x41E4, kManPlans = 0x32C0,
                    kManDribble = 0x4204;
 constexpr uint64_t kViewInDanger = 0x31C1;
 
@@ -67,7 +67,8 @@ class Choice {
     const Pressed& pressed = PressureOnHim();
     int open = 0;
     for (int mate = 0; mate < kTeamSize; ++mate) open = std::max({open, MatesPasses().to_feet[mate].openness, MatesPasses().into_space[mate].openness});
-    pes::play_log::Chose(int(Me()), {.kind = kind, .tick = int32_t(At<uint32_t>(match_ + kMatchFrame)), .room = pressed.room, .near = int32_t(pressed.within[0]), .open = open, .stage = Attack()});
+    pes::play_log::Chose(int(Me()), {.kind = kind, .tick = int32_t(At<uint32_t>(match_ + kMatchFrame)), .room = pressed.room, .near = int32_t(pressed.within[0]), .open = open, .stage = Attack(),
+                                    .plan = At<Plans>(at_ + kManPlans).chosen});
   }
 
  private:
