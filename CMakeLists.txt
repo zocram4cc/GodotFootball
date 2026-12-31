@@ -211,6 +211,9 @@ if(_pes_frame_layer)
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
       src/pes/defender_press/pes_adapter.cpp
+      src/pes/marking/orders.cpp
+      src/pes/marking/handover.cpp
+      src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp
       src/pes/defender_cover/men.cpp
