@@ -9,6 +9,8 @@ harness=$here/../diffharness
 layer=${1:?usage: check_layer.sh LAYER [OUT_DIR]} out=${2:-$(dirname "$1")/check}
 [ -f "$layer" ] && [ -f "${PES_EXE:-}" ] && [ -n "${GF_DIFF_PYTHON:-}" ] || { echo "needs a built layer, PES_EXE and GF_DIFF_PYTHON"; exit 77; }
 "$GF_DIFF_PYTHON" -c 'import unicorn' 2>/dev/null || { echo "needs unicorn in GF_DIFF_PYTHON"; exit 77; }
+kind=$(cd "$harness" && "$GF_DIFF_PYTHON" -c 'import sys, run; print(run.image_kind(sys.argv[1]))' "$PES_EXE") || { echo "$PES_EXE cannot be read"; exit 1; }
+[ "$kind" = flat ] || { echo "PES_EXE is the packed exe, which the emulator cannot run"; exit 77; }
 failed=0
 for set in $(grep -v '^#' "$harness/recorded.txt" | cut -d' ' -f1 | sort -u); do
   bank=()
