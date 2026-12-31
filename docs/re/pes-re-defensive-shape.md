@@ -1180,3 +1180,17 @@ Builds the phase-1 (in-possession) bands `S+0x7b14/0x7b38+0x3c·phase`. Stopped-
 | EV-DEF-0038 | Second presser: per-slot filters, 22/15/13 m timer/plan radii, 60° chase, situation-code 7/1/4 writes, `T+0xb88c` reason | High (raw) | 0x140633940 |
 | EV-DEF-0039 | fb6f0: `x = (8a−4) + (F[6]+7−(8a−4))·w`, back = x − 38.2, `[−F[6], 2.0]`; 20 m kick-off hold-back 5→8 s (code-only, no kick-off in sample) | High (raw) / Fitted (bands) | 0x1405fb6f0; `live2.bin` phase-1 |
 | EV-DEF-0040 | Composition map for the port (drop insertion point, phase-1 omission safe, new-state writers) | INF(high) | §15.17 |
+
+## 16. The cover pass read again for its rewrite (30-12-26)
+
+`src/pes/defender_cover` is `0x1406315B0` and the functions only it calls in C++, compared with PES's in `pes_match_check`; where this section and an
+older one disagree, this one holds (all CONFIRMED, from the program's instructions and that comparison).
+
+| older | what the program does |
+|---|---|
+| §15.6, EV-DEF-0028: the gate wants the seed point within 25 m of the covering man | `0x140632210` wants the ball within 25 m of the man covered (the ball distances at analysis `+0x2470C`); the body it fetches it throws away. Nothing about the seed |
+| §15.2: without a man in `MATCH_UP` the highest slot on the pitch is covered | the fallback is the man who goes for the ball (`T+0x78`) |
+| §15.11: a changed man with a running counter keeps the old cover | the record takes the new man at once; only his order waits until the counter is out, and the orders of the turn before are already taken back: that place stands empty |
+| §15.7.1: against a high ball the floor rises 9 m | it drops 9 m (own frame, -9), and it is never deeper than a metre behind the goal area's line nor higher than the seed less 3 m |
+| §1.2 of the leftovers: feasibility compares the place | `0x14062FF60` compares the seed, not the place |
+| §15.10.2: a man already covering scores a flat 7 | he gets 0.7 m off his distance; 7 and 5 are the metres he may stand ahead of his own line, by what his body does |
