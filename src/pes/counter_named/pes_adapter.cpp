@@ -82,7 +82,7 @@ class Search {
     const int other = uint32_t(c_.side) <= 1 ? c_.side == 0 : 0;
     return At<float>(Analysis() + kAnalysisLines + kAnalysisLineBytes * other);
   }
-  bool IsOnThePitch(uint32_t player) const { return player < kPlayers && At<uint8_t>(match_ + kMatchOnPitch + player) != 0; }
+  bool IsOnThePitch(uint32_t player) const { return At<uint8_t>(match_ + kMatchOnPitch + player) != 0; }
   float Forward() const { return float(int8_t(forward_)); }
   Role RoleOf(int man) const { return At<Role>(c_.team + kTeamRoles + 4 * man); }
   // Whether what he is doing gives way to a counter run.
@@ -159,7 +159,7 @@ class FreeCorner : public Search {
     uint32_t best = kNobody;
     float best_distance = kNoneFound;
     for (uint8_t nth = 0; nth < kTeamSize; ++nth) {
-      const uint32_t player = At<uint32_t>(list + 8 * (c_.side < 2 ? c_.side * kTeamSize + nth : 0));
+      const uint32_t player = At<uint32_t>(list + 8 * (c_.side * kTeamSize + nth));
       if (player >= kPlayers) continue;
       const int man = int(player % kTeamSize);
       if (RoleOf(man) < Role::kSecondStriker) continue;
