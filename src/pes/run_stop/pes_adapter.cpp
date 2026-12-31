@@ -83,7 +83,7 @@ class Asked : public pes::run_stop::Match {
       case Reason::kMateCanTakeThePass: return CallFromPesFrame<bool>(s_, pes_fn_1405A4830, teams_, of, uint8_t{0}, uint8_t{1});
       case Reason::kNoWayToHisPlace: return Ask(pes_fn_1405A40A0);
       case Reason::kPassWouldBeCutOut: return Ask(pes_fn_1405A1CC0);
-      case Reason::kTooManyGoThere: return Ask(pes_fn_140694320);
+      case Reason::kCrossNeedsMen: return Ask(pes_fn_140694320);
       case Reason::kStraightBeyondTheBall: return Ask(pes_fn_14068EFC0);
       case Reason::kManOnTheBallLooksElsewhere: return Ask(pes_fn_14068E900);
       case Reason::kOpponentRunsWithHim: return Ask(pes_fn_14068EC50);

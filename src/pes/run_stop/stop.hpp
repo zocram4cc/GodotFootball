@@ -43,7 +43,7 @@ enum class Reason {
   kNoWayToHisPlace,
   kPassWouldBeCutOut,
   // The last list, in PES's order.
-  kTooManyGoThere,
+  kCrossNeedsMen,
   kStraightBeyondTheBall,
   kManOnTheBallLooksElsewhere,
   kOpponentRunsWithHim,

@@ -17,7 +17,7 @@ struct Last {
 };
 
 constexpr Last kList[] = {
-    {Reason::kTooManyGoThere},
+    {Reason::kCrossNeedsMen},
     {Reason::kStraightBeyondTheBall, kNotCounter},
     {Reason::kManOnTheBallLooksElsewhere, kNotCounter | kNotHeld},
     {Reason::kOpponentRunsWithHim, kNotCounter | kNotHeld},
