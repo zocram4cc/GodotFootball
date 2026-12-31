@@ -12,7 +12,8 @@ using ball_flight::Vec3;
 
 inline constexpr uint32_t kPlayers = 22;  // a man's number from here on: nobody
 
-// The rules still PES's own, by what they ask. The words say what each one's code tests; what PES means by it is INF (README.md has the tests).
+// The rules still PES's own, by what they ask. Each name is a short label from one reading of its code: INF, both what it tests and what PES means
+// by it, until the rule is written by hand (stop_list has the written ones, with their tests in its README.md).
 // "keeps": yes means he goes on. All others: yes means the run is over.
 enum class Reason {
   // The man on the ball is about to play him.
@@ -20,7 +21,7 @@ enum class Reason {
   kLongBallToHim,              // keeps
   kPassGoesToHim,
   // Where he is.
-  kAtTheGoalLine,
+  kAtTheGoalAreaLine,
   kAnotherRunsThatDepth,
   kSupportStillNeeded,         // no: the run is over
   // The pass of the last second.
@@ -43,7 +44,7 @@ enum class Reason {
   kNoWayToHisPlace,
   kPassWouldBeCutOut,
   // The last list, in PES's order.
-  kTooManyGoThere,
+  kCrossNeedsMen,
   kStraightBeyondTheBall,
   kManOnTheBallLooksElsewhere,
   kOpponentRunsWithHim,
@@ -54,20 +55,20 @@ enum class Reason {
   kBallLevelWithHim,
   kInTheWayToGoal,
   kWayFromTheBallIsShut,
-  kTooFarFromAWideBall,
+  kWideOfABallInTheMiddle,
   kWrongSideForTheCross,
-  kBallAtTheByline,
+  kPlaceWiderThanTheBall,
   kStandingInCover,
-  kThereBeforeGoal,
-  kBallPlayedElsewhere,
+  kOpenForTheSquarePass,
+  kCoveredAheadOfTheBall,
   kWaitedBehindAShutWay,       // takes whether a ball to him is cut off
-  kTouchTakesTheBallAway,
+  kOutWideWhenTheBallIsReached,
   kAnotherCounterRunnerHasIt,
-  kDribblerComesLevel,         // takes whether a ball to him is cut off
+  kDribblerSprintsAway,         // takes whether a ball to him is cut off
   kWaitedTooLongShutOff,       // takes whether a ball to him is cut off
   kTooFarFromTheBall,          // takes the registry of the runs
   kNoCrossCanReachHim,
-  kBallWideBehindTheBox,
+  kRunningWideOfTheBox,
   kTikiTakaCallsHimBack,
   kSecondLineRunSpent,
   kSecondLineRunPastTheLine,

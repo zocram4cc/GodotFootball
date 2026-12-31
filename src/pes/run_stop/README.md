@@ -29,7 +29,7 @@ The run ends (**over**) or goes on (**on**) at the first line that holds.
 | 9 | the man on the ball is past the first 0.15 s of a kick, or has struck it, and it goes to him (`0x1405A7D10`) | over | `0x140688FCB` |
 | 10 | the man on the ball has him as pass target and his kick is struck or within 0.15 s of it | on | `0x140689040` |
 | 11 | he is no more than 0.7 m beyond the offside line and within 0.3 s of a tick his think noted (`+0x14A8`, OPEN) | on | `0x1406890D0` |
-| 12 | he is at the goal line (`0x14068F600`), or another man without a word from the coach already runs to the same depth (`0x14068BD90`) | over | `0x14068914E` |
+| 12 | he is at the goal-area line (`0x14068F600`), or, he having no word from the coach, another man without one already runs to the same depth (`0x14068BD90`) | over | `0x14068914E` |
 | 13 | a ball event of kind 4 by the other side, he more than 3.9 m from the ball (kind: INF a clearance) | over | `0x140689184` |
 
 From here `held` means his order holds him to the run: the order's flag `+0x30` (OPEN) and the coach has a word for him, or think state 6, or order kind 10.
@@ -51,17 +51,18 @@ From here `held` means his order holds him to the run: the order's flag `+0x30` 
 | 25 | the pass to him would be cut out (`0x1405A1CC0`) | over | `0x14068A00B` |
 | 26 | not counter: the man on the ball is in a passing motion, within 0.1 s of the strike, asking for that motion to him | over | `0x14068A01D` |
 
-Then PES's last list, in order (`reasons.cpp`; "n" = not when held, "c" = not in a counter run, "C" = only in one, and the age from which it is asked):
+Then PES's last list, in order (the first twenty written here by hand, [stop_list](../stop_list/README.md); `reasons.cpp`; "n" = not when held, "c" = not in a counter run, "C" = only in one, and the age from which it is asked):
+The words for a rule not yet written by hand are a short label from one reading of its code (INF); the written ones have their tests in stop_list.
 
-`0x140694320` too many go there · `0x14068EFC0` (c) straight beyond the ball towards goal · `0x14068E900` (nc) the man on the ball looks elsewhere ·
+`0x140694320` men are missing for the cross · `0x14068EFC0` (c) straight beyond the ball towards goal · `0x14068E900` (nc) the man on the ball looks elsewhere ·
 `0x14068EC50` (nc) an opponent runs with him · `0x14068D920` (3 s) another man is the nearer choice · `0x14068B1A0` (n, 0.5 s) a team-mate crowds
 him · `0x14068B070` (n) next to the ball out wide · `0x140692C50` (n) the pass goes away across · `0x14068B920` (n) the ball is level with him ·
-`0x140691EF0` (n) in the way to goal · `0x140692FE0` (nc, 2 s) the way from the ball is shut · `0x140690B90` too far from a wide ball ·
-`0x140690630` (n) on the wrong side for the cross · `0x140690400` (n) the ball is at the byline · `0x140690CF0` standing still in cover ·
-`0x140694650` already there before goal · `0x140693A20` (n) the ball is played elsewhere · `0x140693730` waited behind a shut way ·
-`0x14068B6E0` (n) the touch takes the ball away · `0x14068C680` (nC) another counter runner has it · `0x14068E660` (n) the dribbler comes level ·
+`0x140691EF0` (n) in the way to goal · `0x140692FE0` (nc, 2 s) the way from the ball is shut · `0x140690B90` wide of a ball in the middle ·
+`0x140690630` (n) on the wrong side for the cross · `0x140690400` (n) his place is wider than the ball · `0x140690CF0` standing still in cover ·
+`0x140694650` open for the square pass · `0x140693A20` (n) covered ahead of the ball · `0x140693730` waited behind a shut way ·
+`0x14068B6E0` (n) out wide when the ball is reached · `0x14068C680` (nC) another counter runner has it · `0x14068E660` (n) the man on the ball sprints away from him ·
 `0x14068B440` (n) waited too long shut off · `0x14068C050` (n) too far from the ball (38 m after 2.5 s) · `0x140693340` (n) no cross can reach him ·
-`0x140692EA0` (n) the ball wide behind the box · `0x140694BC0` (1 s) tiki-taka calls him back · `0x140691A80` (n) the second-line run is spent ·
+`0x140692EA0` (n) running wide of the box · `0x140694BC0` (1 s) tiki-taka calls him back · `0x140691A80` (n) the second-line run is spent ·
 `0x140691D10` (n) the second-line run is past the line · `0x14068FA10` (n, 1 s) not needed for the cross · `0x14068D0B0` no cross is coming ·
 `0x140691300` (n) another chance runner has it · `0x140690960` (n) the chance run is too late · `0x14068AEB0` (n, 2 s) the pass will not reach him.
 
