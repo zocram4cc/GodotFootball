@@ -91,7 +91,8 @@ void MarkAtSetPiece(PesState& s, Marking& marking, const Side& side, uint8_t cou
     marking.marked_by[number] = marker;
     marking.marks[marker] = number;
   };
-  // The man of ours nearest the opponent; poor and set-aside markers count as farther. Also free of last time's man, if asked.
+  // The man of ours nearest the opponent. Men with other work count as farther, and so do the best in the air, held for the best of theirs.
+  // Asked for, only a man who marked nobody last time will do.
   const auto nearest = [&](uint32_t his, bool without_history) {
     uint32_t best = 255;
     float best_value = n.farthest;
@@ -103,7 +104,7 @@ void MarkAtSetPiece(PesState& s, Marking& marking, const Side& side, uint8_t cou
       const Ranking& near = At<Ranking>(At<uint64_t>(teams + kTeamsAnalysis) + kAnalysisNearest + kNearestBytes * uint64_t(man));
       float value = near.of[his >= uint32_t(kTeamSize)][near.rank[his]].value;
       if (At<uint32_t>(shape + kShapeManOut) == man) value += n.man_out;
-      if (markers.rank[man] >= n.good_markers) value += n.poor_marker;
+      if (markers.rank[man] < n.best_held_back) value += n.held_back;
       if (kept_up(man)) continue;
       if ((At<uint32_t>(shape + kShapeBitsOut) >> k & 1) || At<uint32_t>(shape + kShapeManLast) == man) value += n.set_aside;
       if (best_value > value) {
@@ -126,7 +127,7 @@ void MarkAtSetPiece(PesState& s, Marking& marking, const Side& side, uint8_t cou
     }
     int marker;
     if (const uint32_t before = marking.marker_before[number]; before != 255) {
-      marker = IsPlayer(before) ? int(before % kTeamSize) : 0;
+      marker = int(before % kTeamSize);
     } else {
       const uint32_t best = nearest(his, false);
       if (!IsPlayer(best)) continue;
@@ -140,7 +141,7 @@ void MarkAtSetPiece(PesState& s, Marking& marking, const Side& side, uint8_t cou
     const int number = int(carrier % kTeamSize);
     int marker = -1;
     if (const uint32_t before = marking.marker_before[number]; before != 255)
-      marker = IsPlayer(before) ? int(before % kTeamSize) : 0;
+      marker = int(before % kTeamSize);
     else if (const uint32_t best = nearest(carrier, true); IsPlayer(best))
       marker = int(best % kTeamSize);
     if (marker >= 0) {
@@ -179,7 +180,7 @@ void MarkAtSetPiece(PesState& s, Marking& marking, const Side& side, uint8_t cou
     int32_t our_side = side.side;
     const int list = pes::CallFromPesFrame<int>(s, pes_fn_140456EA0, AddressOf(our_side));
     for (int j = 0; j < kTeamSize; ++j) {
-      const uint32_t his = (list < 2 ? threats.of[list][j] : threats.of[0][0]).player;
+      const uint32_t his = threats.of[list][j].player;
       if (!IsPlayer(his) || At<uint32_t>(At<uint64_t>(Main() + kMainMatch) + kMatchTaker) != his) continue;
       auto* of = threats.of[theirs];
       const int place = threats.count[theirs] > n.taker_place ? n.taker_place : threats.count[theirs] - 1;
@@ -195,16 +196,16 @@ void MarkAtSetPiece(PesState& s, Marking& marking, const Side& side, uint8_t cou
   // Best against best.
   uint8_t next = 0;
   for (uint8_t j = 0; j < threats.count[opponents()]; ++j) {
-    const uint32_t his = (j < kTeamSize ? threats.of[opponents()][j] : threats.of[0][0]).player;
+    const uint32_t his = threats.of[opponents()][j].player;
     if (!IsPlayer(his)) break;
     while (true) {
-      const uint32_t man = (side.side < 2 && next < kTeamSize ? markers.of[side.side][next] : markers.of[0][0]).player;
+      const uint32_t man = markers.of[side.side][next].player;
       if (!IsPlayer(man)) break;
       const int marker = int(man % kTeamSize);
       ++next;
       if (given >> marker & 1) continue;
       pair(marker, int(his % kTeamSize));
-      if (j < kTeamSize) marking.to_mark[j] = 255;  // PES clears the list by the threat's place, not the opponent's
+      marking.to_mark[j] = 255;  // PES clears the list by the threat's place, not the opponent's
       break;
     }
   }

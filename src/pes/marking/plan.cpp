@@ -38,7 +38,7 @@ void MarkByPlan(PesState& s, Marking& marking, const Side& side, uint64_t team) 
       give(marking.marks_before[k]);
       continue;
     }
-    const uint64_t list = At<uint64_t>(side.teams + kTeamsAnalysis) + kAnalysisNearest + (IsPlayer(man) ? kNearestBytes * man : 0);
+    const uint64_t list = At<uint64_t>(side.teams + kTeamsAnalysis) + kAnalysisNearest + kNearestBytes * uint64_t(man);
     for (int i = 0; i < kTeamSize; ++i) {
       const int opponents = side.side <= 1 ? side.side == 0 : 0;
       const uint32_t other = At<Nearest>(list + sizeof(Nearest) * (opponents * kTeamSize + i)).player;

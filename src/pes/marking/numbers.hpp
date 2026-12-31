@@ -41,9 +41,9 @@ struct Numbers {
   // At a set piece.
   float rated_last = 100;                         // off the aerial rating of one man of ours
   float farthest = 1e6f;                          // squared distance past which nobody is taken
-  float man_out = 10000, poor_marker = 10000;     // added to the squared distance: a man with other work, and one not among the best markers
+  float man_out = 10000, held_back = 10000;       // added to the squared distance: a man with other work, and one of the best in the air
   float set_aside = 2500;                         // the same, smaller
-  int good_markers = 4;                           // of ours in the air
+  int best_held_back = 4;                         // of ours in the air
   float tight_marked = 100;                       // added to the rating of an opponent tight marking names
   int taker_place = 3;                            // the set piece's taker among their threats: fourth, or last
 };
