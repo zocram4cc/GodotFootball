@@ -207,6 +207,10 @@ if(_pes_frame_layer)
       src/pes/run_stop/pes_adapter.cpp
       src/pes/run_stop/reasons.cpp
       src/pes/run_stop/when.cpp
+      src/pes/stop_list/cross.cpp
+      src/pes/stop_list/out_wide.cpp
+      src/pes/stop_list/pes_adapter.cpp
+      src/pes/stop_list/towards_goal.cpp
       src/pes/runs/pes_adapter.cpp
       src/pes/side_has_ball/pes_adapter.cpp
       src/pes/team_lines/corrections.cpp

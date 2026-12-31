@@ -1,0 +1,124 @@
+// The first ten rules of the last list of the run stop rule (run_stop): each answers yes when this man's run is over, no to go on to the next rule.
+// No address of PES's here: the match is asked through Match (pes_adapter.cpp).
+#pragma once
+#include <cmath>
+#include <cstdint>
+
+#include "../angles.hpp"
+#include "../ball_flight/pes_memory.hpp"
+#include "../vectors.hpp"
+
+namespace pes::stop_list {
+
+using ball_flight::Vec3;
+
+inline constexpr uint32_t kPlayers = 22, kTeamSize = 11;  // a man's number from 22 on: nobody
+
+// The pitch, from the middle, metres.
+struct Pitch {
+  float half_length, goal_half_width, goal_area_line, goal_area_half_width, box_line, penalty_mark;
+};
+
+// Somebody as PES's lists by distance have him.
+struct Near {
+  uint32_t player;
+  float distance2;
+};
+
+class Match {
+ public:
+  virtual uint32_t Man() const = 0;
+  int Side() const { return Man() >= kTeamSize && Man() < kPlayers; }
+  uint32_t Number() const { return Man() < kPlayers ? Man() % kTeamSize : 0; }
+
+  virtual float Forward() = 0;                    // +1 or -1 along the pitch: the way his side attacks
+  virtual float Heading() = 0;                    // the bearing of that way
+  virtual Pitch ThePitch() const = 0;
+  virtual Vec3 Ball() const = 0;
+  virtual Vec3 BallNow() = 0;                     // the ball object's own
+  virtual Vec3 Position(uint32_t player) = 0;
+  virtual float Facing(uint32_t player) = 0;
+  virtual Vec3 Aim(uint32_t player) = 0;          // where his motion takes him
+  virtual Vec3 NextPoint(uint32_t player) = 0;    // the point of his way he makes for
+  virtual float Course(uint32_t player) = 0;      // where he runs, or looks if he is slower than 0.69 m a second
+  virtual Vec3 Velocity(uint32_t player) = 0;     // metres a tick, INF
+  virtual Vec3 Ahead(uint32_t player, int ticks, float speed) = 0;  // where his motion has him then
+
+  virtual uint32_t ManOnTheBall() = 0;
+  virtual uint32_t SidesManOnTheBall(int side) = 0;
+  virtual int TouchKind() = 0;                    // of the ball's last event
+  virtual bool IsOnThePitch(uint32_t player) = 0;
+  virtual bool CanTakePart(uint32_t player) = 0;
+  virtual uint32_t NearestOpponent() = 0;         // PES's own answer for the man, may be nobody
+  virtual Near NearestOfOtherSide() = 0;          // by the man's list
+  virtual float DistanceSquared(uint32_t a, uint32_t b) = 0;
+  virtual float BearingBetween(uint32_t from, uint32_t to) = 0;
+
+  virtual int State(uint32_t number) = 0;         // the order each man of his side carries out, by number
+  virtual int OrderKind(uint32_t number) = 0;
+  virtual int ThinkState(uint32_t player) = 0;
+  virtual int ThinkGoing(uint32_t player) = 0;    // OPEN, 0x140A58320
+  virtual int RunAge() = 0;                       // ticks since his order began
+  virtual int Fps() = 0;
+  virtual float FpsAsFloat() = 0;
+  virtual int DoingNow(uint32_t player) = 0;      // the motion of his body
+  virtual bool IsAKick(int motion) = 0;
+
+  virtual uint32_t AreaBits(float x, float z) = 0;            // bit 12: PES's area for a cross, INF
+  virtual bool IsInTheFirstArea(const Vec3& at) = 0;         // 0x140A4F1E0 answers 0
+  virtual bool BallAtTheByline() = 0;
+  virtual bool IsBeyondOffsideLine(float margin) = 0;
+  virtual bool IsBeyondTheLine(float margin) = 0;
+  virtual float Bearing(const Vec3& from, const Vec3& to) = 0;
+  virtual float Atan2(float along_x, float along_z) = 0;
+  virtual bool OpponentInCone(uint32_t of, float bearing, float cone_deg, float reach_m) = 0;
+  virtual float GoalBearing() = 0;                             // of the way his side attacks, from the engine's own table
+  virtual void FindPlace() = 0;
+  virtual Vec3 Place() const = 0;
+  virtual int OpponentsNearThePlace(float radius_m) = 0;
+  virtual bool OpponentOnTheBallsSide(float bearing) = 0;     // 0x140A4FEA0: an opponent near the ball towards the goal, INF
+  virtual bool IsMarkedMan() = 0;                              // 0x140695110, OPEN
+  virtual float PerTick(float km_h) = 0;                       // 0x1404C8DC0, INF: km/h into metres a tick
+
+  // The cross: who else goes for it.
+  virtual bool MayGoForACross() = 0;                           // 0x1405A8290
+  virtual bool IsNamedForTheCross() = 0;                       // 0x1406940F0, INF
+  virtual bool SideIsCrossing() = 0;                           // 0x140643A30
+  virtual bool CrossIsOpenToHim() = 0;                         // 0x140642810
+  virtual uint8_t MenWantedForTheCross() = 0;                  // 0x140642D00
+  virtual int CrossRank(uint32_t player) = 0;                  // PES's ranking of the side's men
+  virtual bool WaitsOn(uint32_t player, uint32_t* whom) = 0;   // 0x1406431E0: true: held for something else; else whom he waits on
+};
+
+// The bearing from `from` to `to` over the ground as these rules work it out: 0 where they meet, else from 0 to 360.
+inline float WayTo(Match& match, const Vec3& from, const Vec3& to) {
+  if (to.z == from.z && to.x == from.x) return 0.0f;
+  float way = match.Atan2(to.x - from.x, to.z - from.z);
+  if (0.0f > way) way += kFullTurn_rad;
+  return way * kDegreesPerRadian;
+}
+
+// Squared, on the ground, z first as PES sums it.
+inline float Apart2(const Vec3& a, const Vec3& b) {
+  const float x = a.x - b.x, z = a.z - b.z;
+  return z * z + x * x;
+}
+
+// Whether `b` is more than `margin` farther than `a` the way his side attacks (0x140A4C720).
+inline bool IsFarther(float forward, float a, float b, float margin) { return forward * b > (forward * margin + a) * forward; }
+
+// out_wide.cpp
+bool NextToTheBallOutWide(Match& match);
+bool BallLevelWithHim(Match& match);
+bool AnotherIsTheNearerChoice(Match& match);
+bool TeamMateCrowdsHim(Match& match);
+bool PassGoesAcrossAway(Match& match);
+// towards_goal.cpp
+bool ManOnTheBallLooksElsewhere(Match& match);
+bool OpponentRunsWithHim(Match& match);
+bool StraightBeyondTheBall(Match& match);
+bool InTheWayToGoal(Match& match);
+// cross.cpp
+bool CrossNeedsMen(Match& match);
+
+}  // namespace pes::stop_list
