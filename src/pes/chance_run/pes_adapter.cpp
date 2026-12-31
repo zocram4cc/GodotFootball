@@ -1,5 +1,6 @@
-// Two parts of the chance run (a forward run into space, action 0x1E): what one is worth, which decides who sets off first (0x140606060), and when
-// one under way is stopped (0x140607A60). Who may make one and where to is in its other two functions, still translated. See README.md.
+// The chance run (a forward run into space, action 0x1E): where a man would go and what kind of run that is (0x140602600), what it is worth, which
+// decides who sets off first (0x140606060), and when one under way is stopped (0x140607A60). Who may make one is still translated. See README.md.
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -10,8 +11,10 @@
 #include "../team_shape.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                                             \
-  X(140609970) X(1406065B0) X(140A48A10) X(140A48910) X(140A489F0) X(14050F560) X(140A627E0) X(140A6E340) X(140A51320) X(140A401C0) X(141E532D0) \
-  X(140A580A0) X(140688C00)
+  X(140609970) X(1406065B0) X(140A48A10) X(140A48910) X(140A489F0) X(14050F560) X(140A627E0) X(140A6E340) X(140A51320) X(140A401C0) X(141E532D0)   \
+  X(140A580A0) X(140688C00) X(141E5D4C0) X(1405C0F00) X(14060A4D0) X(14060A750) X(14059ED10) X(14059F9A0) X(14059BA60) X(1406067C0) X(140599D90) \
+  X(140A48A30) X(140606860) X(140602B20) X(140603D00) X(140608430) X(1406049B0) X(14059DC20) X(140673AD0) X(1406725F0) X(1406718F0) X(140603830) \
+  X(140604490)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -38,7 +41,8 @@ constexpr float kKeptAtLeast_s = 0.2f;            // a run is not stopped by the
 constexpr float kRounding = 0.5f;                 // of seconds into frames
 
 // The run's object: what the mask found out about the men.
-constexpr uint64_t kTargets = 0x60, kRecords = 0x120, kRecordBytes = 0x20, kStartedFrame = 0x29C, kStarter = 0x2B8;
+constexpr uint64_t kTargets = 0x60, kRecords = 0x120, kRecordBytes = 0x20, kMayBeDropped = 0x280, kStartedFrame = 0x29C, kStarted = 0x2A0,
+                   kStarter = 0x2B8, kNotes = 0x280, kNotesBytes = 0x48;
 constexpr uint64_t kMarkedMen[] = {0x288, 0x28C, 0x290, 0x294};  // a bit a man
 constexpr uint64_t kSingled = 0x298;                             // a bit a man: the one-at-a-time kind
 constexpr uint64_t kTheMan[] = {0x2A4, 0x2A8, 0x2AC, 0x2B0, 0x2B4, 0x2BC, 0x2C0, 0x2C4};  // one player each
@@ -58,7 +62,130 @@ constexpr uint64_t kTeamHistory = 0xA2CC, kHistoryBytes = 0x34, kHistorySince = 
                    kTeamForward = 0x254, kBodyX = 0x55C, kBodyAction = 0x5D0, kMatchFrame = 0x1198, kMainTeams = 0x270 /* the match */;
 constexpr uint32_t kPassGet = 5;
 constexpr uint8_t kPulledBehind = 5;  // OPEN: the byte a pulling-away man leaves
+constexpr uint64_t kPitch = 0x2AA8, kPitchWideBeyond = 0x1C;  // OPEN: how far off the middle line counts as out wide
+constexpr uint64_t kAnalysisOfMatchAi = 0x18, kAnalysisBallAcross = 0x24834, kAnalysisUnknown24D38 = 0x24D38;  // OPEN the second
+constexpr uint64_t kRegistryRuns = 0xC3, kRunsScore = 0x1C, kRunsScoreGood = 0x20;  // spaceRun.o: the score a place must have (INF)
+constexpr float kNowhere = -100.0f;                                             // as the target's height: there is none
+constexpr float kBeside_m = 6.0f;                                               // across, to the ball's side
 constexpr uint32_t kThinkShielded = 0x13;  // OPEN: with this in his think (+0xC0) the common rule does not stop him
+
+// Where the man would run, asked in PES's order of one builder of places after another; the first that finds one also says what kind of run it is, by
+// the note it leaves in the run's object. All the builders are still translated.
+class Target {
+ public:
+  Target(PesState& s, uint64_t run, uint64_t out, const Context& c, uint32_t player)
+      : s_(s), run_(run), out_(out), c_(c), player_(player), man_(NumberOf(player)) {}
+
+  void Find() {
+    At<uint64_t>(out_) = 0;
+    At<uint32_t>(out_ + 8) = 0;
+    const uint64_t runs = Call<uint64_t>(s_, pes_fn_141E5D4C0, c_.registry, kRegistryRuns);
+    const bool good = Call<bool>(s_, pes_fn_1405C0F00, c_.match_ai, player_, int(kChance));
+    const uint32_t least_score = At<uint32_t>(runs + (good ? kRunsScoreGood : kRunsScore));
+    for (uint64_t marked : kMarkedMen) Unmark(marked);
+    Unmark(kSingled);
+
+    const bool keeps_off = Call<bool>(s_, pes_fn_14060A4D0, AddressOf(c_), player_);
+    if (Call<bool>(s_, pes_fn_14060A750, AddressOf(c_), player_)) {
+      const uint64_t here = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), player_) + kBodyX;
+      if (Call<bool>(s_, pes_fn_14059ED10, c_.match_ai, player_, here, out_, 0xFF, 0x46, 1, 1)) return;
+    }
+    if (At<uint32_t>(run_ + kStarter) == player_) {  // he has set off: the same man goes on
+      PlainPlace();
+      At<uint32_t>(run_ + kStarted) = player_;
+      return;
+    }
+    if (Is(kTheMan[5]) || Is(kTheMan[6]) || Is(kTheMan[7])) return;
+
+    if (UnderWay() >= c_.limit) {  // no room for more: only the search that may put one of them out
+      if (!Search(uint8_t(100), 0xFF, 1)) Nowhere();
+      return;
+    }
+    if (Is(kTheMan[0])) {
+      Call(s_, pes_fn_1406067C0, c_.match_ai, player_, out_);
+      return;
+    }
+    if (Is(kTheMan[1])) {
+      BesideTheBall();
+      return;
+    }
+
+    const uint64_t team = Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side);
+    const int32_t state = At<int32_t>(team + kTeamStates + 4 * man_);
+    if (state == kPullAway && Call<bool>(s_, pes_fn_140606860, c_.match_ai, player_, out_)) return;
+    if (Call<bool>(s_, pes_fn_140602B20, AddressOf(c_), player_, out_)) return Mark(kMarkedMen[3]);
+    if (!keeps_off && Search(uint8_t(least_score), 0xFF, 0)) return;
+    if (state == kPullAway) return Nowhere();
+
+    const bool other_way = At<uint8_t>(Analysis() + kAnalysisUnknown24D38) != 0;
+    if (Call<bool>(s_, pes_fn_140603D00, AddressOf(c_), player_)) return Mark(kSingled);
+    if (!other_way) {
+      if (Call<bool>(s_, pes_fn_14059DC20, c_.match_ai, player_, out_)) {
+        At<uint32_t>(run_ + kTheMan[4]) = player_;
+        return;
+      }
+      if (Call<bool>(s_, pes_fn_140673AD0, c_.match_ai, c_.registry, player_, out_)) return Mark(kMarkedMen[0]);
+    }
+    if (Call<bool>(s_, pes_fn_140608430, run_, AddressOf(c_)) && Call<bool>(s_, pes_fn_1406049B0, AddressOf(c_), player_, uint8_t(other_way))) {
+      PlainPlace();
+      return;
+    }
+    if (other_way) return Nowhere();
+
+    const float across = std::fabs(At<float>(Analysis() + kAnalysisBallAcross));
+    const float wide = At<float>(At<uint64_t>(Main() + kPitch) + kPitchWideBeyond);
+    if (Call<bool>(s_, across > wide ? &pes_fn_1406725F0 : &pes_fn_1406718F0, c_.match_ai, player_, out_)) return Mark(kMarkedMen[2]);
+    // Two kinds with no place of their own, each for one man at a time.
+    if (At<uint32_t>(run_ + kTheMan[2]) >= uint32_t(kPlayers) && Call<bool>(s_, pes_fn_140603830, AddressOf(c_), player_)) {
+      At<uint32_t>(run_ + kTheMan[2]) = player_;
+      return;
+    }
+    if (At<uint32_t>(run_ + kTheMan[3]) >= uint32_t(kPlayers) && Call<bool>(s_, pes_fn_140604490, AddressOf(c_), player_)) {
+      At<uint32_t>(run_ + kTheMan[3]) = player_;
+      return;
+    }
+    Nowhere();
+  }
+
+ private:
+  uint64_t Analysis() const { return At<uint64_t>(c_.match_ai + kAnalysisOfMatchAi); }
+  bool Is(uint64_t which) const { return At<uint32_t>(run_ + which) == player_; }
+  void Mark(uint64_t which) { At<uint32_t>(run_ + which) |= 1u << man_; }
+  void Unmark(uint64_t which) { At<uint32_t>(run_ + which) &= ~(1u << man_); }
+  void Nowhere() { At<float>(out_ + 4) = kNowhere; }
+  // The place of a run already decided on, and its mark.
+  void PlainPlace() {
+    Call(s_, pes_fn_14059F9A0, c_.match_ai, player_, out_, 0.0f);
+    Mark(kMarkedMen[1]);
+  }
+  bool Search(uint8_t least_score, int unknown, int may_replace) {
+    return Call<bool>(s_, pes_fn_14059BA60, c_.match_ai, c_.registry, player_, out_, run_ + kMayBeDropped, least_score, unknown, may_replace);
+  }
+  int UnderWay() const {
+    uint8_t n = 0;
+    for (int man = 0; man < kTeamSize; ++man)
+      if (At<int32_t>(c_.team + kTeamStates + 4 * man) == kChance) ++n;
+    return n;
+  }
+  void BesideTheBall() {
+    Vec3 aim{};
+    aim.x = Call<float>(s_, pes_fn_140599D90, c_.match_ai);
+    aim.z = (0.0f > At<float>(Analysis() + kAnalysisBallAcross) ? -1.0f : 1.0f) * kBeside_m;
+    Call<bool>(s_, pes_fn_14059ED10, c_.match_ai, player_, AddressOf(aim), out_, 0xFF, 0, 4, 1);
+  }
+
+  PesState& s_;
+  const uint64_t run_, out_;
+  const Context& c_;
+  const uint32_t player_, man_;
+};
+
+// (the run, the place to fill, what the manager handed out, the man) -> the place
+void ChanceTarget(PesState& s) {
+  const uint64_t out = s.gpr[RDX];
+  Target(s, s.gpr[RCX], out, At<Context>(s.gpr[R8]), uint32_t(s.gpr[R9])).Find();
+  s.gpr[RAX] = out;
+}
 
 class Worth {
  public:
@@ -153,3 +280,4 @@ void ChanceStops(PesState& s) {
 PES_REPLACE_ANSWERS_A_FLOAT(140606060, ChanceWorth, {s.gpr[RCX] + kRecords, 11 * kRecordBytes}, {s.gpr[RCX] + kStartedFrame, 4},
                             {s.gpr[RCX] + kStarter, 4})
 PES_REPLACE_ANSWERS(140607A60, ChanceStops, 1)
+PES_REPLACE_ANSWERS(140602600, ChanceTarget, 8, {s.gpr[RDX], sizeof(Vec3)}, {s.gpr[RCX] + kNotes, kNotesBytes})
