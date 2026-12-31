@@ -194,6 +194,8 @@ if(_pes_frame_layer)
       src/pes/line_width/width.cpp
       src/pes/men_by_lines/pes_adapter.cpp
       src/pes/chance_run/pes_adapter.cpp
+      src/pes/chance_who/pes_adapter.cpp
+      src/pes/counter_run/pes_adapter.cpp
       src/pes/run_choice/pes_adapter.cpp
       src/pes/run_stop/away.cpp
       src/pes/run_stop/pass.cpp
@@ -216,6 +218,10 @@ if(_pes_frame_layer)
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
       src/pes/defender_press/pes_adapter.cpp
+      src/pes/marking/orders.cpp
+      src/pes/marking/handover.cpp
+      src/pes/marking/needs.cpp
+      src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp
       src/pes/defender_cover/men.cpp
