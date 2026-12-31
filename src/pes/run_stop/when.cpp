@@ -80,7 +80,7 @@ bool Stops(Match& match) {
   if (match.ManOnTheBall() < kPlayers && !match.IsBeyondOffsideLine(kOnside_m) &&
       int(std::fabs(float(match.Now() - match.ThinkTick()))) < Frames(match, kAfterHisThink_s))
     return false;
-  if (match.Says(Reason::kAtTheGoalLine)) return true;
+  if (match.Says(Reason::kAtTheGoalAreaLine)) return true;
   match.FindPlace();
   if (match.Says(Reason::kAnotherRunsThatDepth)) return true;
 
