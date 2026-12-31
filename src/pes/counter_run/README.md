@@ -8,7 +8,7 @@ particular man for it (`0x14060BDD0`, `0x14060B590`). It has no place of its own
 The two searches first. Then, only while the team's flag `+0xB6E0` is set, the team has the ball and `0x1405938A0` lets the run be:
 
 - nothing more if too many are setting off at once already: 2 at attack level 0 up to 6 at level 4;
-- men in the analysis' order, not the goalkeeper, a centre-back or the left back;
+- men in the analysis' order, not the goalkeeper, a centre-back or a full back;
 - not deeper in the queue than rank 4 (levels 0 and 1) or 6, 7 with flag `+0xB6EA`, unless well placed ahead of the ball;
 - **the wait after winning the ball**: a man sets off only so many frames after it: a third of a second for an ability (gifts `+0x14`, OPEN which) of
   40 or less, falling to none at 99;
@@ -19,8 +19,8 @@ The two searches first. Then, only while the team's flag `+0xB6E0` is set, the t
 
 ## What it is worth (`0x14060A8D0`)
 
-A man the searches named: 200. Else the analysis' measure for him by his rank, plus 8 for a goalkeeper to defensive midfielder, times 1.3 if a playing
-style of his runs this run, times 1.2 if he is on the side of the pitch the team attacks down (its Attacking Area).
+A man the searches named: 200. Else the analysis' measure for him by his rank, plus 8 for every role up to the central midfielders, times 1.3 if a
+playing style of his runs this run, times 1.2 if he is on the side of the pitch the team attacks down (its Attacking Area).
 
 ## When it stops (`0x14060B410`)
 

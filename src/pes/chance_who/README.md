@@ -14,15 +14,15 @@ on the pitch:
    the starter.
 3. An overlapping man goes no further. The others need: the team's word for him that he may run (`+0xB8B8`) and none that holds him back
    (`+0xC128`), not beyond a line near the goal (pitch `+0x20`), and the match's AI letting the side run at all (`0x1405938A0`).
-4. With everybody back, nobody up to position 4 goes.
-5. **How far ahead of the ball he may be**, unless he is a forward or midfield man (position 4 and above, or position 2 without playing style 18, INF
-   Build Up) while `0x140A4F230` says 3 or less: 21 m (15 m with the coach's tactic 1), 5 m more if he is within 12 m of the ball across the pitch
+4. With everybody back, nobody goes but side and attacking midfielders and the forwards.
+5. **How far ahead of the ball he may be**, unless he is a central midfielder or plays farther forward, or is a full back without the style Defensive
+   Full-back, while `0x140A4F230` says 3 or less: 21 m (15 m with the coach's tactic 1), 5 m more if he is within 12 m of the ball across the pitch
    (fading out to nothing at 30 m), at least 24 m when `0x140A50250` counts above 0, 26 m if `0x1405A5B20`; then more for **the passer**: up to 18 m as
-   his number at record `+0x24` goes from 75 to 95 (10 more with skill bit 13, INF Weighted Pass), and the same bonus again after the limits of 37 m
+   his number at record `+0x24` goes from 75 to 95 (10 more with the skill Weighted Pass), and the same bonus again after the limits of 37 m
    (and at least 22, 24 or 35 m in some cases).
 6. Never more than 42 m from the ball across the pitch.
 7. A man deeper in the queue (rank above 1) without one of the excuses must have an open way: facing within 45 degrees of him, nobody in an 80 m by 30 m
-   corridor, at least 20 m away (positions above 3), or be level enough with the other side's line.
+   corridor, at least 20 m away (central midfielders and farther forward), or be level enough with the other side's line.
 8. At the end nothing may bar him: among other things, being far from the ball and crowded.
 
 ## Proof

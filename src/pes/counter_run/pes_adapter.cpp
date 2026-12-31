@@ -6,6 +6,7 @@
 
 #include "../defence_memory.hpp"
 #include "../pes_replace.hpp"
+#include "../role.hpp"
 #include "../runs/memory.hpp"
 #include "../runs/runs.hpp"
 #include "../team_shape.hpp"
@@ -23,12 +24,11 @@ namespace {
 
 using pes::At;
 using pes::Call;
+using pes::Role;
 using pes::defence::NumberOf;
 using pes::runs::Context;
 using pes::runs::kBodyAction;
 using pes::runs::kBodyX;
-using pes::runs::kDefensiveMidfielder;
-using pes::runs::kLeftBack;
 using pes::runs::kHistoryBytes;
 using pes::runs::kHistoryNow;
 using pes::runs::kHistorySince;
@@ -145,7 +145,7 @@ class Mask {
       const uint32_t player = At<uint32_t>(analysis_ + kAnalysisOrderOfMen + 8 * (c_.side * kTeamSize + nth));  // the men in the analysis' order
       if (player >= kPlayers || !IsOnThePitch(player) || player == At<uint32_t>(run_ + kNamed)) continue;
       const uint32_t man = player % kTeamSize;
-      if (At<int32_t>(team + kTeamPositions + 4 * man) <= kLeftBack) continue;  // not the goalkeeper, a centre-back or the left back
+      if (At<Role>(team + kTeamPositions + 4 * man) <= Role::kFullBack) continue;
       const uint64_t he = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), player) + kBodyX;
       if (Open(player, man, he, team, level) && Alone(mask, under_way, player, man, he, across_most)) mask |= 1u << man;
     }
@@ -235,12 +235,12 @@ void CounterWorth(PesState& s) {
     At<Record>(run + kRecords + kRecordBytes * man) = record;
     return s.set_x_f32(0, kWorthOfTheNamed);
   }
-  // The nearer to the line of the other side by the analysis' measure the better; more for the defensive positions, for a playing style that runs
+  // The nearer to the line of the other side by the analysis' measure the better; more up to the central midfielders, for a playing style that runs
   // this run, and for being on the side of the pitch the team attacks down.
   const uint64_t measures = Call<uint64_t>(s, pes_fn_140A71500, At<uint64_t>(c.match_ai + kAnalysisOfMatchAi), At<uint8_t>(c.team + kTeamForward));
   float worth = 0.0f;
   if (player < kPlayers) worth = At<float>(measures + 4 + 8 * (At<uint8_t>(measures + kRanksOfMen + player) + (player >= kTeamSize ? kTeamSize : 0)));
-  if (At<int32_t>(c.team + kTeamPositions + 4 * man) <= kDefensiveMidfielder) worth -= kDefensiveManBonus;
+  if (At<Role>(c.team + kTeamPositions + 4 * man) <= Role::kCentralMidfielder) worth -= kDefensiveManBonus;
   if (Call<bool>(s, pes_fn_1405C0F00, c.match_ai, player, int(kCounter))) worth *= kStyleBonus;
   const uint64_t body = Call<uint64_t>(s, pes_fn_140A48A10, Main(), player);
   const uint64_t pitch = At<uint64_t>(Main() + kMainPitch);

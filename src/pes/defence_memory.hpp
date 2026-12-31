@@ -31,7 +31,7 @@ inline constexpr uint64_t kTeamMarks = 0x558;            // whom each of them ma
 inline constexpr uint64_t kTeamOrders = 0xA2A0, kTeamOrderHistory = 0xA2CC, kOrderHistoryBytes = 0x34;
 inline constexpr uint64_t kTeamOrderPlaces = 0x26C, kOrderPlaceBytes = 0x40;  // where the order sends him
 inline constexpr uint64_t kTeamLines = 0x87D0, kLineBytes = 8;  // 0 defence, 1 midfield, 2 attack
-inline constexpr uint64_t kTeamPositions = 0x4C00;       // 0 goalkeeper, 1 centre-back, ...
+inline constexpr uint64_t kTeamPositions = 0x4C00;       // each man's role, role.hpp; not the 13 positions of the line-up
 inline constexpr uint64_t kTeamSheet = 0x8E08;
 inline constexpr uint64_t kTeamLevel = 0xA294, kTeamLevelIsOff = 0xA29C;  // the level times 100
 inline constexpr uint64_t kTeamDefends = 0xA298;         // 3 the most aggressive

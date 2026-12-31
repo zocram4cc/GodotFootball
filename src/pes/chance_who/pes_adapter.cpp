@@ -6,6 +6,7 @@
 
 #include "../pes_names.hpp"
 #include "../pes_replace.hpp"
+#include "../role.hpp"
 #include "../runs/memory.hpp"
 #include "../runs/runs.hpp"
 #include "../team_shape.hpp"
@@ -24,11 +25,10 @@ namespace {
 
 using pes::At;
 using pes::Call;
+using pes::Role;
 using pes::defence::kCenteringGet;
 using pes::defence::kMoveOnPass;
-using pes::runs::kDefensiveMidfielder;
 using pes::runs::kFirstWideKind;
-using pes::runs::kLeftBack;
 using pes::runs::kSecondWideKind;
 using pes::runs::Context;
 using pes::runs::kTeamStates;
@@ -58,8 +58,8 @@ constexpr uint64_t kMatchPlay = 0x116C, kMatchFrame = 0x1198, kMainMatch = 0x270
                    kRecordPassing = 0x24, kRecordSkills = 0x48, kRegistryRuns = 0xC3, kRunsMargin = 0x74;
 constexpr int kInPlay = 1;
 constexpr int kCapability = 0x17;                  // of the match's level: without it no chance runs at all (0x140CA1A50)
-constexpr uint32_t kSkillBit13 = 13;               // a skill that adds to the passer's number (INF Weighted Pass)
-constexpr int kStyleBit9 = 9, kStyleBit17 = 17;    // playing styles by their bit (INF Hole Player, Build Up)
+constexpr uint32_t kWeightedPass = 13;                        // a skill, by its bit: it adds to the passer's number
+constexpr int kHolePlayer = 9, kDefensiveFullBack = 17;       // playing styles, by their bit (docs/re/pes-re-playing-styles.md)
 
 // How far ahead of the ball a man may be and still be picked, metres along the pitch.
 constexpr float kReachTactic_m = 15.0f, kReachNoTactic_m = 21.0f;       // by the team's tactic 1
@@ -149,7 +149,7 @@ class Mask {
         return Call<uint64_t>(s_, pes_fn_141B59E20, Call<uint64_t>(s_, pes_fn_140A3AF90, object, passer_));
       };
       uint8_t passing = At<uint8_t>(record() + kRecordPassing);
-      if (At<uint32_t>(record() + kRecordSkills) >> kSkillBit13 & 1) passing += kSkillAdds;
+      if (At<uint32_t>(record() + kRecordSkills) >> kWeightedPass & 1) passing += kSkillAdds;
       passing_bonus_ = Ramp(float(passing), kPassingFrom, kPassingFull, kPassingSpan) * kPassingBonus_m;
     }
 
@@ -206,15 +206,15 @@ class Mask {
     if (rank >= 2 && count68_ != 0 && count60_ > 1 && !alone && !Call<bool>(s_, pes_fn_140A4C6E0, ball_, AddressOf(he), forward_, kBehindMargin_m))
       return false;
 
-    const int position = At<int32_t>(c_.team + kTeamPositions + 4 * man);
-    if (At<uint8_t>(c_.team + kTeamEverybodyBack) && position <= kDefensiveMidfielder) return false;
-    const bool without_style = position == kLeftBack && !Call<bool>(s_, pes_fn_140A64030, player, kStyleBit17, side_object_, c_.team);
-    const bool forward_man = level_ <= 3 && (position >= kDefensiveMidfielder || without_style);
+    const Role role = At<Role>(c_.team + kTeamPositions + 4 * man);
+    if (At<uint8_t>(c_.team + kTeamEverybodyBack) && role <= Role::kCentralMidfielder) return false;
+    const bool full_back_who_goes = role == Role::kFullBack && !Call<bool>(s_, pes_fn_140A64030, player, kDefensiveFullBack, side_object_, c_.team);
+    const bool forward_man = level_ <= 3 && (role >= Role::kCentralMidfielder || full_back_who_goes);
     if (!forward_man && !WithinReach(player, he, certain)) return false;
 
     if (Across(he) > kFarAcross_m) return false;
     if (!forward_man && rank > 1 && !alone &&
-        !Call<bool>(s_, pes_fn_140A64030, player, kStyleBit9, side_object_, c_.team) && !OnTheWay(player, he, position, alone, margin))
+        !Call<bool>(s_, pes_fn_140A64030, player, kHolePlayer, side_object_, c_.team) && !OnTheWay(player, he, role, alone, margin))
       return false;
     return IsOpen(player, he);
   }
@@ -237,13 +237,13 @@ class Mask {
   }
 
   // A man behind the others gets through only if the way to him is open.
-  bool OnTheWay(uint32_t player, const Vec3& he, int position, bool alone, float margin) {
+  bool OnTheWay(uint32_t player, const Vec3& he, Role role, bool alone, float margin) {
     const float bearing = Call<float>(s_, pes_fn_140439EF0, ball_, AddressOf(he));
     const float x = At<float>(ball_) - he.x, z = At<float>(ball_ + 8) - he.z;
-    if (position >= kDefensiveMidfielder && Call<float>(s_, pes_fn_14043A020, bearing, AddressOf(facing_)) <= kFacingHim_deg &&
+    if (role >= Role::kCentralMidfielder && Call<float>(s_, pes_fn_14043A020, bearing, AddressOf(facing_)) <= kFacingHim_deg &&
         !Call<bool>(s_, pes_fn_140A4E720, c_.match_ai, player, heading_, kWayLength_m, kWayWidth_m, alone, 1, 0.0f) && z * z + x * x >= kNearSquared)
       return true;
-    const float lag = special_ && (position >= kDefensiveMidfielder || position == kLeftBack) ? -kLineLag_m : 0.0f;
+    const float lag = special_ && (role >= Role::kCentralMidfielder || role == Role::kFullBack) ? -kLineLag_m : 0.0f;
     return Call<bool>(s_, pes_fn_140A4C720, their_line_, he.x, forward_, -margin - lag);
   }
 
