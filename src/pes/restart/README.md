@@ -22,6 +22,7 @@ who assisted: [goal](../goal/README.md).
 Proof: `pes_match_check` ([developing](../../../docs/developing.md)) with a development harness (not in the repository) that puts random situations
 into a running match's memory: 0 of 73,500 differ, among them 8,909 goals, 22,040 whistles and 18,404 stoppages with every restart. Every line here
 ran but the two for one kind of training (PES's number 24). Four stretches of play, 9,000 frames with two goals and a whistled foul, are the same with
-PES's judge and with ours, byte for byte. Left out of the comparison: the bytes between the fields of a ball event (+0x2F, +0x61 to +0x63), which PES
-copies from its stack without setting them.
+PES's judge and with ours, byte for byte. The bytes between the fields of a ball event (+0x2F, +0x61 to +0x63) PES copies from its stack without setting
+them; so the goal and the judge's tick call at PES's depth and find what PES's do (31-12-26: with other calls below, one goal in a match at Beginner
+differed there, and nobody reads those bytes).
 Evidence: [pes-re-duels-fouls](../../../docs/re/pes-re-duels-fouls.md), sections 2.1 and 2.7.

@@ -25,6 +25,18 @@ struct Numbers {
   float left_from = 10, left_from_line = 8;       // metres from the man on the ball, and from our back line
   float in_his_view = 135;                        // degrees from the way he faces
   float before_the_box = 5;                       // m short of the box's line a wide man is taken
+
+  // Handing back and pairing.
+  float after_contact_seconds = 0.2f;             // a kick's ball still counts as in play between them
+  float ball_in_the_air = 1;                      // m
+  int fresh_frames = 3;                           // of the ball's last event
+  float nearer_by = 3;                            // at a corner or free kick a man this much nearer is waited for
+  int forward_seconds = 7, just_after_seconds = 3;  // since the ball changed: forwards and everybody reach farther
+  float reach_more = 20, reach_a_little_more = 5;   // m
+  int urgent_men = 3;                             // the nearest of ours reach farther for an urgent opponent
+  float goal_kick_keeps = 7;                      // m in front of the formation place he keeps at a goal kick
+  float on_top_of_him_squared = 0.49f;            // 0.7 m
+  float steal_cooldown_seconds = 0.1f;
 };
 inline constexpr Numbers kPes;
 
