@@ -191,7 +191,7 @@ class Side : public Match {
         }
       }
       if (Call<bool>(s_, pes_fn_140A6E450, kind)) return;
-    } else if (SinceTheBallsLastEvent() < uint32_t(Fps()) * 2) {
+    } else if (SinceTheBallsLastEvent() < uint32_t(Fps()) * kWaitsWhileOut_s) {
       return;
     }
     const uint32_t man = Call<uint32_t>(s_, pes_fn_14050A4A0, turn_at_);
