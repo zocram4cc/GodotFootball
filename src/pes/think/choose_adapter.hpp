@@ -26,7 +26,6 @@ inline constexpr uint64_t kBrainAnswered = 0x4BDA, kTurnUnknown14 = 0x14, kEvent
 inline constexpr uint64_t kMotionNextByte = 0x03, kPadUnknown06 = 0x06, kPadCount = 0x68;
 inline constexpr int kPadCountNotHis = 2;  // from this count on a pad counts only for its own man
 inline constexpr int kBallHeld = 4;         // INF: PES's state of a ball a goalkeeper holds
-inline constexpr uint8_t kNoButtonFrom = 0xF8, kButtonCodeBits = 0x7F;  // a button's byte: codes from the first on are none; the top bit is no part of one
 inline constexpr uint64_t kAssertKeeperMotion = 0x142632B78;  // PES's text for its log
 
 // The man in one think, as choose.hpp asks about him.
