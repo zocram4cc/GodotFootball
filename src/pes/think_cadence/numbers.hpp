@@ -14,6 +14,7 @@ struct Numbers {
   // The goalkeeper.
   int far_times_a_second = 5;         // the ball away from him: so often he thinks (PES divides its ticks a second by this)
   int far_in_a_save_every = 9;        // in a save or a jump, the ball 30 m or more away
+  int ball_a_while_away_every = 2;    // in his third, the ball ball_wait_s or more from him
   float his_third = 3;                // the ball is in his third if it is farther up its half than 1 / this of the half
   float ball_near = 5;                // m: every frame
   float ball_in_reach_squared = 42.25f;   // 6.5 m, squared, in a save or a jump: every frame
