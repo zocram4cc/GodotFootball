@@ -195,6 +195,11 @@ if(_pes_frame_layer)
       src/pes/men_by_lines/pes_adapter.cpp
       src/pes/chance_run/pes_adapter.cpp
       src/pes/run_choice/pes_adapter.cpp
+      src/pes/run_stop/away.cpp
+      src/pes/run_stop/pass.cpp
+      src/pes/run_stop/pes_adapter.cpp
+      src/pes/run_stop/reasons.cpp
+      src/pes/run_stop/when.cpp
       src/pes/runs/pes_adapter.cpp
       src/pes/side_has_ball/pes_adapter.cpp
       src/pes/team_lines/corrections.cpp
