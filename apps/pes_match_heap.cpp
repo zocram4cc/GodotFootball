@@ -11,6 +11,7 @@ Heap g_heap;
 
 void Heap::Reserve() {
   if (!os::LayZeros(PesHeap::kArenaVa, kBytes)) Die("the heap's range is taken in this process", PesHeap::kArenaVa);
+  pes::g_heap_give_back = [](uint64_t va) { g_heap.Free(va); };
 }
 
 uint64_t Heap::Alloc(uint64_t size, uint64_t align) {

@@ -159,6 +159,19 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
 
   const Registers their_registers = RegistersOf(s);
   const auto their_memory = Copy(written);
+  struct Kept {
+    uint64_t at;
+    std::vector<uint8_t> bytes;
+  };
+  std::vector<Kept> their_kept;
+  for (const Block& b : their_heap.blocks)
+    if (b.to == SIZE_MAX) their_kept.push_back({b.at, {&Byte(b.at), &Byte(b.at) + b.bytes}});
+  if (g_heap_give_back) {  // in the order that lets ours take the same blocks again
+    HeapUse* const outer_use = g_heap_use;
+    g_heap_use = nullptr;
+    for (size_t i = their_kept.size(); i-- > 0;) g_heap_give_back(their_kept[i].at);
+    g_heap_use = outer_use;
+  }
 
   std::memcpy(s.gpr, before.gpr, sizeof before.gpr);
   std::memcpy(s.xmm, before.xmm, sizeof before.xmm);
@@ -192,11 +205,18 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   if (outer)  // the check around this one sees what ours stored, but not where only this call could look
     for (size_t n = 0; n < our_stores.size(); ++n)
       if (const uint64_t at = our_stores[n].first; !on_a_stack(at) && !IntoOwnBlock(our_heap, at, n)) outer->push_back(our_stores[n]);
-  for (const HeapUse* use : {&their_heap, &our_heap}) {
-    for (const Block& b : use->blocks)
-      if (b.to == SIZE_MAX) differ("a block kept", b.at, use == &their_heap ? b.bytes : 0, use == &our_heap ? b.bytes : 0);
-    if (use->not_its_own) differ("a block given back", use->not_its_own, use == &their_heap, use == &our_heap);
+  size_t kept = 0;
+  for (const Block& b : our_heap.blocks) {
+    if (b.to != SIZE_MAX) continue;
+    if (kept >= their_kept.size() || their_kept[kept].at != b.at || their_kept[kept].bytes.size() != b.bytes ||
+        std::memcmp(their_kept[kept].bytes.data(), &Byte(b.at), b.bytes) != 0)
+      differ("a block ours keeps", b.at, kept < their_kept.size() ? their_kept[kept].at : 0, b.bytes);
+    ++kept;
+    if (g_heap_use) g_heap_use->blocks.push_back({b.at, b.bytes, outer ? outer->size() : 0});  // the check around this one keeps it too
   }
+  if (kept < their_kept.size()) differ("a block PES keeps", their_kept[kept].at, their_kept[kept].bytes.size(), 0);
+  for (const HeapUse* use : {&their_heap, &our_heap})
+    if (use->not_its_own) differ("a block given back", use->not_its_own, use == &their_heap, use == &our_heap);
 
   for (int r : kKeptGpr)
     if (s.gpr[r] != their_registers.gpr[r]) differ("register", r, their_registers.gpr[r], s.gpr[r]);
