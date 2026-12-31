@@ -99,6 +99,8 @@ void HeapGivenBack(uint64_t at) {
   g_heap_use->not_its_own = at;
 }
 
+void ReportReplaced() { Report(); }
+
 uint64_t ReplacedDiffer() {
   uint64_t n = 0;
   for (const auto& [name, t] : g_tally) n += t.differ;

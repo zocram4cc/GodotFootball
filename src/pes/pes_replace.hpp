@@ -33,7 +33,9 @@ uint64_t ReplacedDiffer();  // the calls so far that left something else
 #ifdef PES_CHECK
 void HeapTaken(uint64_t at, uint64_t bytes);  // the match's heap tells the check
 void HeapGivenBack(uint64_t at);
+void ReportReplaced();  // every function's calls and differences, to stderr: for an end that runs no atexit
 #else
+inline void ReportReplaced() {}
 inline void HeapTaken(uint64_t, uint64_t) {}
 inline void HeapGivenBack(uint64_t) {}
 #endif

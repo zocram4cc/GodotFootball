@@ -48,6 +48,7 @@
 #include "pes/match_frame.hpp"
 #include "pes/saves/match_file.hpp"
 #include "pes/player_skills/give.hpp"
+#include "pes/pes_replace.hpp"
 #include "pes/player_skills/names.hpp"
 #include "pes_match_addresses.hpp"
 #include "pes_match_answers.hpp"
@@ -233,6 +234,7 @@ void TakeOrders(Orders& orders, Session& session) {
   if (orders.one_match && orders.left && NoMatchStands()) {  // left at its end, or by the order "leave"; without the option the program waits for another match
     std::fprintf(stderr, "pes_match: frame %d: the match is taken down\n", g_frame_number);
     WriteRefused();
+    pes::ReportReplaced();
     std::_Exit(0);
   }
   if (orders.one_match && !orders.left && WaitsAfterTheMatch()) orders.leaving = orders.left = true;  // its replays are over; nobody will come and leave
