@@ -5,6 +5,9 @@ particular man for it (`0x14060BDD0`, `0x14060B590`). It has no place of its own
 
 ## Who may make one (`0x14060AB00`)
 
+(PES asks a switch of its own first, `0x140CA1A50`, which always answers yes in the finished game. The match's level takes counter runs away in the
+[manager](../runs/README.md)'s limits, not here: they come from Professional on.)
+
 The two searches first. Then, only while the team's flag `+0xB6E0` is set, the team has the ball and `0x1405938A0` lets the run be:
 
 - nothing more if too many are setting off at once already: 2 at attack level 0 up to 6 at level 4;
