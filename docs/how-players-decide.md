@@ -43,7 +43,7 @@ each logic frame, each man                                                    0x
 
 | part | what it decides | state |
 |---|---|---|
-| `0x140929A00` | whether there is a think at all (a counter of the match, `+0x11B0`, must be 22; what it counts is OPEN); calls the rest; the goalkeeper's marks on a ball that comes at him | translated |
+| `0x140929A00` | whether there is a think at all (a counter of the match, `+0x11B0`, must be 22; what it counts is OPEN); calls the rest; the goalkeeper's marks on a ball that comes at him | [readable](../src/pes/think/README.md) |
 | `0x140928710` | whether this man thinks this frame | translated |
 | `0x14092A010` | keeping the last order, and clearing it when his motion has moved on | translated |
 | `0x14092A340` | the scripted cases, the reaction delay, the last changes, making the command | [readable](../src/pes/think/README.md) |
@@ -105,7 +105,28 @@ A frame without a think keeps the last command (`0x14092A010`). (C)
 
 The **orders** of a side come from the team's side of the AI, which is partly readable: [who presses](../src/pes/defender_press/README.md),
 [the three lines](../src/pes/team_lines/README.md), [their width](../src/pes/line_width/README.md), [places in them](../src/pes/line_places/README.md),
-[support](../src/pes/support/README.md), [runs](../src/pes/runs/README.md) ([chance](../src/pes/chance_run/README.md), [who may](../src/pes/chance_who/README.md), [counter](../src/pes/counter_run/README.md), [the named](../src/pes/counter_named/README.md), [second line](../src/pes/second_line_run/README.md), [goal get](../src/pes/goal_get/README.md)). Which of them writes which order is **OPEN**.
+[support](../src/pes/support/README.md), [runs](../src/pes/runs/README.md) ([chance](../src/pes/chance_run/README.md), [who may](../src/pes/chance_who/README.md), [counter](../src/pes/counter_run/README.md), [the named](../src/pes/counter_named/README.md), [second line](../src/pes/second_line_run/README.md), [goal get](../src/pes/goal_get/README.md)), [who marks whom](../src/pes/marking/README.md). Which of them writes which order is **OPEN**.
+
+A run without the ball ends by one rule four kinds of run share, [run_stop](../src/pes/run_stop/README.md): the ball coming to him, the line, the
+man on the ball turning from him, another man doing the same job.
+
+### Who marks whom
+
+Every frame a computer team without the ball pairs its men with theirs (`0x140534A20`). The passes run in this order, and a later one only places who is still
+free or still unmarked; C except where a part is translated.
+
+| | pass | what it does |
+|---|---|---|
+| 1 | `0x140531490` | which of ours may mark at all (translated) |
+| 2 | `0x140531810` | the man on the ball gets somebody to face him, and the team sheet's man-marks ([who presses](../src/pes/defender_press/README.md)) |
+| 3 | `0x140531260` | how deep the back line stands |
+| 4 | `0x1405325E0` | which of their men need a marker, the most advanced first |
+| 5 | `0x14052F4F0` | the men the plan sets to man marking take the nearest |
+| 6 | `0x140530320` | at a corner or a free kick by our box: the best of ours in the air against theirs |
+| 7 | `0x14052F720` | last time's marker keeps his man, or a nearer free one takes him over |
+| 8 | `0x140532F70` | everybody left gets the nearest of ours, who may be taken off another man |
+
+A man given a new opponent may be told only after a wait of up to 60 frames, the shorter the better he plays with the captain (`0x1405346E0`).
 
 ## What goes in
 

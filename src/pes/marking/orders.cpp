@@ -84,7 +84,7 @@ void Mark(PesState& s, Marking& marking, const Side& side, uint64_t team, bool t
     const uint32_t target = At<uint32_t>(team + kTeamMarks + 4 * k);
     if (IsPlayer(target))
       marking.marker_before[target % kTeamSize] = uint32_t(ours * kTeamSize + k);
-    marking.unknown_2C[k] = IsPlayer(target) ? target : kNoMan;
+    marking.marks_before[k] = IsPlayer(target) ? target : kNoMan;
   }
 
   // The opponents, by how far they are toward our goal a moment on; at a corner as numbered; a man who comes to a throw first of all.
