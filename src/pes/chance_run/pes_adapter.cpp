@@ -27,6 +27,20 @@ using pes::Call;
 using pes::defence::NumberOf;
 using pes::runs::Context;
 using pes::runs::kTeamStates;
+using pes::runs::kBodyX;
+using pes::runs::kFirstWideKind;
+using pes::runs::kSecondWideKind;
+using pes::runs::kThirdWideKind;
+using pes::runs::kBodyAction;
+using pes::runs::kHistoryNow;
+using pes::runs::kHistorySince;
+using pes::runs::kHistoryBytes;
+using pes::runs::kKeptAtLeast_s;
+using pes::runs::kPassGet;
+using pes::runs::kRecordBytes;
+using pes::runs::kRounding;
+using pes::runs::kTeamHistory;
+using pes::runs::Record;
 using enum pes::runs::Run;
 using pes::shape::AddressOf;
 using pes::shape::kPlayers;
@@ -37,30 +51,20 @@ using pes::shape::Vec3;
 enum { RAX = 0, RCX = 1, RDX = 2, R8 = 8, R9 = 9 };
 
 constexpr float kWorth = 100.0f;                  // of every kind of chance run but the one-at-a-time, before how far forward
-constexpr float kKeptAtLeast_s = 0.2f;            // a run is not stopped by the common rule so long after it began
-constexpr float kRounding = 0.5f;                 // of seconds into frames
 
 // The run's object: what the mask found out about the men.
-constexpr uint64_t kTargets = 0x60, kRecords = 0x120, kRecordBytes = 0x20, kMayBeDropped = 0x280, kStartedFrame = 0x29C, kStarted = 0x2A0,
+constexpr uint64_t kTargets = 0x60, kRecords = 0x120, kMayBeDropped = 0x280, kStartedFrame = 0x29C, kStarted = 0x2A0,
                    kStarter = 0x2B8, kNotes = 0x280, kNotesBytes = 0x48;
 constexpr uint64_t kMarkedMen[] = {0x288, 0x28C, 0x290, 0x294};  // a bit a man
 constexpr uint64_t kSingled = 0x298;                             // a bit a man: the one-at-a-time kind
 constexpr uint64_t kTheMan[] = {0x2A4, 0x2A8, 0x2AC, 0x2B0, 0x2B4, 0x2BC, 0x2C0, 0x2C4};  // one player each
 
-// What goes into a man's record with the worth: its kind, two words, and eight flags (OPEN what each says; the movement reads them).
-struct Record {
-  int32_t kind, unknown_04, unknown_08, unknown_0C;
-  uint8_t flags[8];
-  uint64_t unknown_18;
-};
-static_assert(sizeof(Record) == kRecordBytes);
 constexpr uint8_t kFlagsMarkedFirst[8] = {0, 1, 1, 0, 1, 1, 1, 0}, kFlagsPlain[8] = {0, 1, 0, 0, 1, 1, 1, 0}, kFlagsBehind[8] = {1, 1, 0, 0, 1, 1, 1, 0},
                   kFlagsNamed[8] = {1, 0, 0, 0, 1, 0, 1, 0};
 
 // The team and the men.
-constexpr uint64_t kTeamHistory = 0xA2CC, kHistoryBytes = 0x34, kHistorySince = 0x04, kHistoryNow = 0x08, kTeamManRuns = 0x288, kTeamManStride = 0x40,
-                   kTeamForward = 0x254, kBodyX = 0x55C, kBodyAction = 0x5D0, kMatchFrame = 0x1198, kMainTeams = 0x270 /* the match */;
-constexpr uint32_t kPassGet = 5;
+constexpr uint64_t kTeamManRuns = 0x288, kTeamManStride = 0x40,
+                   kTeamForward = 0x254, kMatchFrame = 0x1198, kMainTeams = 0x270 /* the match */;
 constexpr uint8_t kPulledBehind = 5;  // OPEN: the byte a pulling-away man leaves
 constexpr uint64_t kPitch = 0x2AA8, kPitchWideBeyond = 0x1C;  // OPEN: how far off the middle line counts as out wide
 constexpr uint64_t kAnalysisOfMatchAi = 0x18, kAnalysisBallAcross = 0x24834, kAnalysisUnknown24D38 = 0x24D38;  // OPEN the second
@@ -222,7 +226,7 @@ class Worth {
     } else if (Is(kTheMan[4])) {
       Write({.kind = 0x12, .unknown_08 = 2}, kFlagsPlain);
     } else if (Is(kTheMan[5]) || Is(kTheMan[6]) || Is(kTheMan[7])) {
-      Write({.kind = Is(kTheMan[5]) ? 0x14 : Is(kTheMan[6]) ? 0x15 : 0x16, .unknown_0C = 1}, kFlagsPlain);
+      Write({.kind = Is(kTheMan[5]) ? kFirstWideKind : Is(kTheMan[6]) ? kSecondWideKind : kThirdWideKind, .unknown_0C = 1}, kFlagsPlain);
     } else if (At<int32_t>(team_ + kTeamStates + 4 * man_) == kPullAway && At<uint8_t>(team_ + kTeamManRuns + kTeamManStride * man_) == kPulledBehind) {
       Write({}, kFlagsPlain);  // no kind: PES leaves the first half of the record empty
     }

@@ -27,7 +27,7 @@ inline constexpr uint32_t kWaitsForTheNear_s = 4;   // a near man is not thrown 
 inline constexpr float kNearThrow_squared = 1024.0f;  // 32 m
 // The man who is shown for it (the side's own asking).
 inline constexpr float kThrowReach_m = 30.0f, kLongThrowReach_m = 40.0f;  // the second with the skill GK Long Throw
-inline constexpr int kForwardPositions = 7;                              // from left wing... of the positions, the ones a punt is aimed at
+inline constexpr int kForwardPositions = 7;                              // from second striker up, role.hpp: the ones a punt is aimed at
 inline constexpr float kHigherThanThis_loses = 180.0f;  // of the best forward's ability: below it the Low Punt's kick is taken (OPEN which ability)
 
 // Skills, by PES's number of them.
