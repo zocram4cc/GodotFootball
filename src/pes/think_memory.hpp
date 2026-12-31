@@ -36,4 +36,7 @@ inline const pes::carrier::Controller* PadOf(uint32_t player) {
   return nullptr;
 }
 
+// A button's byte as PES's controls report it: codes from the first on are none; the top bit is no part of one.
+inline constexpr uint8_t kNoButtonFrom = 0xF8, kButtonCodeBits = 0x7F;
+
 }  // namespace pes::think

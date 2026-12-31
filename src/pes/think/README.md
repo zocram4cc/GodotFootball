@@ -1,6 +1,18 @@
-# A think's action and its command
+# A man's think
 
-Once a man is asked to think (`act.hpp`, PES's function `0x14092A340`):
+## The whole of it
+
+Each time PES asks a man to think (`think.hpp`, PES's function `0x140929A00`):
+
+1. While the match's counter is 22 (what it counts is not known): is it his turn to think this frame ([think_cadence](../think_cadence/README.md))?
+   If so he acts (below); if not, the order he has is kept ([think_cadence](../think_cadence/README.md)).
+2. A man who has hesitated for more than 0.2 s with the ball in his own half is marked to move differently.
+3. **A goalkeeper** on guard is told how to move for a ball that comes at him: after a touch he made, as a ball goes out past his post, and by a
+   human's button against a penalty.
+
+## Action and command
+
+Once he acts (`act.hpp`, PES's function `0x14092A340`):
 
 1. **Scripted cases** come first, without any thinking: a training drill holds him; he takes no part (a goalkeeper may throw); a drill decides;
    a shoot-out waits for the next goalkeeper; a dead ball (run free by a human's pad, an order of the scene, or the pause of a stopped ball).
@@ -30,6 +42,10 @@ PES's rules for it (function `0x14092C9F0`); `choose_adapter.hpp` shows the matc
 6. Last corrections: for the restart, for the goalkeeper, the man who goes after a penalty, and the celebration pause of a stopped match.
 
 ## Proof
+
+The whole think (`0x140929A00`): `pes_match_check`, 0 differ in four matches, at levels 5 (420,388 and 363,969 calls), 0 (342,812) and 2
+(294,648), every line run with made-up situations. Two whole matches (35,772
+and 62,397 frames, level 5) with it are the translated ones but for the clock of the frame and the build's commit (31-12-26).
 
 The command (`0x14092A340`): `pes_match_check`, 0 differ in four matches, at levels 5 (711v701 seed 5: 190,016 calls; 701v702 seed 3: 170,736),
 0 (173,819) and 2 (154,410), every line run with made-up situations. Two whole matches (35,772 and 62,397 frames, level 5) with it are the
