@@ -30,3 +30,5 @@ on the pitch:
 - `pes_match_check`, 0 differ: 711-701 seed 5 (2221 calls), 701-702 seed 3 (2221), 702-732 seed 7 with `--freehand 1` and nonsense formations (1973).
 - Every line and both ways of every condition ran in a comparison (gcov). A harness, not kept in the tree, made up the answers of the searches and the
   situation (150 calls beside every real one: 333150, 333150 and 295950), 0 differ.
+- Whole matches in every byte of every frame, `pes_match` against the binary of `be51d8a55`: 711-701 seed 5 (35772 frames) and 701-702 seed 3
+  (62397 frames). Only the frame's computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
