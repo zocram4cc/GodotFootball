@@ -222,6 +222,7 @@ if(_pes_frame_layer)
       src/pes/near_the_ball_gate/pes_adapter.cpp
       src/pes/press_choice/pes_adapter.cpp
       src/pes/receiver_freedom/pes_adapter.cpp
+      src/pes/side_step_point/pes_adapter.cpp
       src/pes/centering_get_stop/pes_adapter.cpp
       src/pes/centering_get_choose/pes_adapter.cpp
       src/pes/run_choice/pes_adapter.cpp
