@@ -47,8 +47,8 @@ int Part(PesState& s, uint64_t man_at, uint8_t beside) {
   if (restart == 1) {
     if (first != man) part = At<uint32_t>(rules + kSecondListed) == man && by_his_side() == 1 ? kSecond : kOther;
   } else if (restart == 4) {
-    const int slot = man <= 21 ? int(man % 11) : -1;
-    if (slot >= 0 && At<uint32_t>(team + kTeamStates + 4 * slot) == kActionAtFour && At<uint32_t>(team + kTeamsNamed) != man)
+    const int slot = man <= 21 ? int(man % 11) : 0;
+    if (At<uint32_t>(team + kTeamStates + 4 * slot) == kActionAtFour && At<uint32_t>(team + kTeamsNamed) != man)
       part = kPartAtFour;
   } else if (restart == 5) {
     if (At<uint32_t>(rules + kSecondListed) == man)
