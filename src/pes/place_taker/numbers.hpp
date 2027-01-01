@@ -23,6 +23,8 @@ struct Numbers {
   float clearly_better = 3;                 // scores closer than this: the man whose spot is nearer the place,
   float spot_slack = 2.5f;                  // unless it is no more than this further
 
+  float wider_than_goal_area = 6;           // m, of 0x140630880: a place further out than this is nobody's from another line
+
   // 0x140630E60: when a man who does not stay back is refused a place (it answers that he may not be refused by saying no).
   float holder_room = 1.5f, holder_angle = 4;  // for the man who had it
   float too_near = 12;                      // m from the place

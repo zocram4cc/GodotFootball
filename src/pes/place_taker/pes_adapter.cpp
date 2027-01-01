@@ -27,7 +27,7 @@ constexpr uint64_t kTeamRole = 0x4C00, kTeamSpot = 0x4B4C, kTeamUnknown4B48 = 0x
 constexpr uint64_t kManNumber = 0x0, kManForward = 0x4, kManAcross = 0xC, kManLine = 0x10, kManNotA = 0x14, kManNotB = 0x18, kManPlaces = 0x1C,
                    kManSlots = 0x34, kManClosed = 0x37;
 constexpr uint64_t kPickedList = 0x14, kPickedHolder = 0x28;
-constexpr uint64_t kAnalysisDeepLine = 0x40;
+constexpr uint64_t kAnalysisDeepLine = 0x40, kGoalAreaHalfWidth = 0x14;
 
 class Taker {
  public:
@@ -224,6 +224,30 @@ void AskPlaceOutOfHisWay(PesState& s) {
   s.gpr[0] = out;
 }
 
+// 0x140630880: may a man of another line take a wide place that the man does not open to him: for the first place from one side of it,
+// for the second from the other.
+bool MayComeAcross(PesState& s, uint64_t ctx, uint64_t man, uint32_t him, int32_t slot) {
+  if (!(std::abs(At<float>(man + kManAcross)) <= At<float>(At<uint64_t>(Main() + kPitch) + kGoalAreaHalfWidth) + kPes.wider_than_goal_area)) return false;
+  const uint32_t nth = him < kPlayers ? him % 11 : 0;
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), At<uint32_t>(ctx + kCtxSide));
+  if (At<int32_t>(team + kTeamStay + nth * 8) == At<int32_t>(man + kManLine)) return false;
+  const uint64_t motion = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), him);
+  const float way = float(At<int8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), At<uint32_t>(ctx + kCtxSide)) + kTeamWay));
+  const float place = way * At<float>(man + kManAcross), his = way * At<float>(motion + kPlace + 8);
+  return slot != 0 ? !(place > his) : his < place;
+}
+
+void AskMayComeAcross(PesState& s) {
+  constexpr uint64_t kFrameOfIt = 0x28;  // one push and 0x20
+  const uint64_t ctx = s.gpr[1], man = s.gpr[2], stack = s.gpr[4];
+  const uint32_t him = uint32_t(s.gpr[8]);
+  const int32_t slot = int32_t(s.gpr[9]);
+  s.gpr[4] = stack - kFrameOfIt;
+  const bool may = MayComeAcross(s, ctx, man, him, slot);
+  s.gpr[4] = stack;
+  s.gpr[0] = may;
+}
+
 // (what is picked, the thought, the man of a line, which of his two places)
 void TakeAPlace(PesState& s) {
   const uint64_t picked = s.gpr[1], ctx = s.gpr[2], man = s.gpr[8], stack = s.gpr[4];
@@ -238,3 +262,4 @@ void TakeAPlace(PesState& s) {
 
 PES_REPLACE_ANSWERS(14062D9A0, TakeAPlace, 4, {s.gpr[4] + 8, 0x20, true})
 PES_REPLACE_ANSWERS(140630E60, AskPlaceOutOfHisWay, 1, {s.gpr[4] + 8, 0x20, true})
+PES_REPLACE_ANSWERS(140630880, AskMayComeAcross, 1, {s.gpr[4] + 8, 0x20, true})
