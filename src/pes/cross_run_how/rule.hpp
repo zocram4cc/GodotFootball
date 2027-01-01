@@ -1,5 +1,5 @@
-// How a man runs in for a cross (0x140619000): 0 towards the ball's side, 2 away from it. With a mate already nearer the
-// ball across the pitch than he is, he takes the other way.
+// How a man runs in for a cross (0x140619000): 0 towards the ball's side, 2 away from it. The start is by which side of the
+// ball across the pitch. Sent far, he goes near after all if he is at least as near it as a listed mate at his depth.
 #pragma once
 
 #include <cmath>
