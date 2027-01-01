@@ -89,6 +89,14 @@ struct Numbers {
   float way_beyond_m = 5.0f;            // m past the place
   int order_byte_a = 95;                // OPEN: passed to 0x14059ED10
   int order_byte_b = 2;                 // OPEN
+
+  // Meeting a ball in a penalty area (meet_in_area.hpp).
+  uint32_t last_ball_tick = 250;        // ticks of the ball's forecast
+  float past_area_line_m = 0.5f;        // m beyond the area's front line
+  float high_share = 1.8f;              // times the man's size: the lower bound when only high balls are asked for
+  float size_unit = 180.0f;             // what the man's size byte is divided by (cm, OPEN)
+  int height_kind = 2;                  // OPEN: what 0x140A6D400 is asked
+  int touch_action = 57;                // OPEN: passed to 0x1405912D0
 };
 inline constexpr Numbers kNumbers{};
 
