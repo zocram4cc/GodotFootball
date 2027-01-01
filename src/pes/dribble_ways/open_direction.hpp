@@ -6,18 +6,12 @@
 #include <cmath>
 
 #include "../carrier_memory.hpp"
+#include "angle.hpp"
 #include "numbers.hpp"
 
 namespace pes::dribble_ways {
 
 using carrier::Vec3;
-
-// an angle in degrees, brought one turn back into [0, 360)
-inline float OneTurn(const Numbers& n, float angle) {
-  if (0.f > angle) return angle + n.full_circle;
-  if (!(angle < n.full_circle)) return angle + -n.full_circle;
-  return angle;
-}
 
 // The lean is worked out once: it is his course, unless a man is about to run across it. Then it turns two thirds of the way to
 // one of two points, by the side the man crosses to.
@@ -30,7 +24,7 @@ void LeanAwayFromTheManRunningAcross(He& he, const Numbers& n, float course) {
   if (!(he.CrossingManSpeed() > n.crossing_speed)) return;
   if (!(n.facing_his_course > he.HisFacingApartFrom(course))) return;
 
-  float angle = OneTurn(n, course);
+  float angle = OneTurnOf(n, course);
   Vec3 mine = he.Place(), ahead = mine;
   he.Move(ahead, angle, n.path_ahead);
   Vec3 theirs = he.CrossingManPlace();
@@ -45,7 +39,7 @@ void LeanAwayFromTheManRunningAcross(He& he, const Numbers& n, float course) {
   float lean = he.Turn(course, toward);
   lean = lean * n.lean_twice;
   lean = lean / n.lean_thirds + he.Lean();
-  he.SetLean(OneTurn(n, lean));
+  he.SetLean(OneTurnOf(n, lean));
   he.SetLeanWorkedOut();
 }
 
@@ -56,7 +50,7 @@ float LeanCost(He& he, const Numbers& n, float weight, float angle, float distan
   const float cost = weight * n.lean_cost;
   float back = 0.f;
   if (distance > n.standing_point) {
-    float off = angle - OneTurn(n, he.Lean());
+    float off = angle - OneTurnOf(n, he.Lean());
     if (std::fabs(off) > n.half_circle) off = off - (0.f <= off ? 1.f : -1.f) * n.full_circle;
     back = he.Sine(off + n.quarter_circle, distance) * cost / -n.falloff_length;
   }
@@ -74,7 +68,7 @@ void FindTheLeastDangerousDirection(He& he, const Numbers& n, float course, floa
   he.SetBestDirection(-1.f);
   float best = 3.4028234663852886e+38f;
   for (int direction = 0; direction < n.directions; ++direction) {
-    const float angle = OneTurn(n, float(direction) * n.full_circle / float(n.directions));
+    const float angle = OneTurnOf(n, float(direction) * n.full_circle / float(n.directions));
     float danger = 0.f;
     for (int point = 0; point < n.steps; ++point) {
       const float out = float(point + 1) * n.step;

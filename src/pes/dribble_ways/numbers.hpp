@@ -33,6 +33,22 @@ struct Numbers {
   float crossing_to = 150.f;           // and below this it is a crossing
   float lean_twice = 2.f;              // the lean goes two thirds of the way to the side point
   float lean_thirds = 3.f;
+
+  // --- the list of opponents where they will be
+  float notice_easy = 1.f;             // how alert he is to opponents at level 0, and with the least of the ability
+  float notice_full = 3.f;             // at the higher levels, and with the most of it
+  float notice_level_three = 2.5f;     // at level 3
+  float half = 0.5f;                   // the range of the ability is its centre and half its width each way
+  float notice_length = 10.f;          // metres: a man this far plus these over his alertness is looked at
+  float sleepy = 1.f;                  // metres more instead, for a man flagged out of it
+  float watched = 5.f;                 // metres more instead, for a man 0x140A638C0 names
+  float lead_length = 10.f;            // metres: a man this far away is led by all the frames asked for
+  float in_front = 90.f;               // degrees: only a man this near the attacking direction can be in the way
+  float way_length = 10.f;             // metres of the way looked along
+  float circle_per_metre = 0.4f;       // radius of the circle round a man, per metre of his distance
+  float circle_least = 2.f;            // metres
+  float behind_allowed = -0.3f;        // a share of the way: a circle may reach this far behind him
+  float beside = 1.f;                  // metres to the side of his place, when no way round the circle is found
 };
 
 }  // namespace pes::dribble_ways

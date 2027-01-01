@@ -18,3 +18,9 @@ Called by `carrier_dribble`. PES's `0x14212EC20` is written here; the danger of 
 ## Proof
 
 UNPROVEN: not built, not compared.
+
+## The opponents where they will be (`opponents.hpp`, `0x14212DC80`)
+
+Near opponents are led by their velocity (all the frames asked for from 10 m on, fewer when near). Of those within 90 degrees of the
+attacking direction, the one whose circle (0.4 of his distance, at least 2 m) the next 10 m enter first is kept, with a point to pass
+him on either side. How far away a man is still noticed depends on the level and, at levels 1 and 2, on an ability.
