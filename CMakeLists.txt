@@ -179,6 +179,7 @@ if(_pes_frame_layer)
       src/pes/spot_at_man/pes_adapter.cpp
       src/pes/empty_ten/pes_adapter.cpp
       src/pes/watch_of_man/pes_adapter.cpp
+      src/pes/ball_across_goal/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
