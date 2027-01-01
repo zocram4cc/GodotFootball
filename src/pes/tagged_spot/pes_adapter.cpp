@@ -32,8 +32,8 @@ void Full(PesState& s) {
   constexpr uint64_t kBelow = 0x48;  // one register and 0x40 bytes
   const uint64_t at = s.gpr[RCX], spot = s.gpr[RDX];
   const float first = Argument(s, 2), second = Argument(s, 3);
-  const float fourth = std::bit_cast<float>(uint32_t(s.rd(s.gpr[RSP] + 0x30, 4)));
-  const float third = std::bit_cast<float>(uint32_t(s.rd(s.gpr[RSP] + 0x38, 4)));
+  const float third = std::bit_cast<float>(uint32_t(s.rd(s.gpr[RSP] + 0x30, 4)));
+  const float fourth = std::bit_cast<float>(uint32_t(s.rd(s.gpr[RSP] + 0x28, 4)));
   Record& record = At<Record>(at);
   record.kind = Numbers{}.kind_full;
   s.gpr[RSP] -= kBelow;
