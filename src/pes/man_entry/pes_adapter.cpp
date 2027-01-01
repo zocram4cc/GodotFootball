@@ -28,7 +28,8 @@ void EntryOfTheMan(PesState& s) {
     return;
   }
   uint64_t entry = table;
-  if (At<uint32_t>(table + kTableSide) == uint32_t(player >= uint32_t(kTeamSize))) {  // the other side's men get the first
+  // A man of the other side than the table.s gets the first entry.
+  if (At<uint32_t>(table + kTableSide) == uint32_t(player >= uint32_t(kTeamSize))) {
     const uint32_t which = At<uint32_t>(table + kTableEntryOfSlot + 4 * (player % kTeamSize));
     if (which < kNumbers.entries) entry += which * kNumbers.entry_bytes;
   }
