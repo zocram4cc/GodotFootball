@@ -34,7 +34,9 @@ Result Ask(PesState& s, void (*function)(PesState&), Arguments... arguments) {
 // (-, the record, who, the place, its bearing*, its squared distance*, a word*, the ticks there are*, the ticks to spare*, extra) -> whether
 void InTime(PesState& s) {
   namespace time = pes::there_in_time;
-  const time::Numbers& n = time::kPes;
+  // PES keeps two of its numbers in writable memory, so they are read there.
+  time::Numbers n = time::kPes;
+  n.turned_within = At<float>(0x143449FA0), n.angle_within = At<float>(0x143449FA4);
   const uint64_t entry = s.gpr[RSP], record = s.gpr[RDX], who = s.gpr[R8], place = s.gpr[R9], stack = entry - kFrame;
   const uint64_t heading = At<uint64_t>(entry + 0x28), squared = At<uint64_t>(entry + 0x30), word = At<uint64_t>(entry + 0x38),
                  ticks_there = At<uint64_t>(entry + 0x40), to_spare = At<uint64_t>(entry + 0x48);
@@ -60,9 +62,9 @@ void InTime(PesState& s) {
       answer = float(At<uint8_t>(card + kCardReachPercent)) / 100.0f > height;
   }
   if (!answer) {
-    float reach = time::ReachFor(height, other_action && extra);
+    float reach = time::ReachFor(height, other_action && extra, n);
     if (n.angle_within > At<float>(squared))
-      reach *= time::ShareByAngle(Ask<float>(s, pes_fn_1404583B0, Ask<uint64_t>(s, pes_fn_140A57710, ball), heading));
+      reach *= time::ShareByAngle(Ask<float>(s, pes_fn_1404583B0, Ask<uint64_t>(s, pes_fn_140A57710, ball), heading), n);
     if (At<float>(squared) > reach * reach) {
       const auto wrap = [](float d) { return 0 > d ? d + 360.0f : !(d < 360.0f) ? d - 360.0f : d; };
       At<float>(stack + kBearing) = wrap(wrap(At<float>(heading) + 180.0f));
