@@ -165,6 +165,7 @@ if(_pes_frame_layer)
       src/pes/pass_checks/pes_adapter.cpp
       src/pes/line_circle/pes_adapter.cpp
       src/pes/motion_touch/pes_adapter.cpp
+      src/pes/thoughts_due/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
       src/pes/carrier_keeper_carry/pes_adapter.cpp
       src/pes/carrier_cross/pes_adapter.cpp
