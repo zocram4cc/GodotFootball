@@ -253,7 +253,7 @@ class Presser {
     KeepTheAttackDirection();
     At<carrier::Vec3>(bp_ - 0x10) = At<carrier::Vec3>(man_ + kManPlace);
     CallFromPesFrame(s_, pes_fn_14063D2F0, bp_, teams_, At<uint32_t>(himself_), OtherTeam(), bp_ - 0x10, bp_ - 0x80,
-                     At<float>(field_) * n.lane_share_of_field, n.lane_angle, n.lane_margin, 0, 0, 0, uint32_t(-1));
+                     At<float>(field_) * n.lane_share_of_field, n.lane_angle, n.first_there_extra, 0, 0, 0, uint32_t(-1));
     return Count() == 0;
   }
   uint32_t Minutes() {
@@ -291,7 +291,7 @@ class Presser {
   int KindOfTeams() const { return kind_; }
   bool JustGotIt() {
     const uint32_t since = At<uint32_t>(senses_ + 0x10);
-    return !(CallFromPesFrame<uint32_t>(s_, pes_fn_141E532E0) * 2 > since);
+    return CallFromPesFrame<uint32_t>(s_, pes_fn_141E532E0) * 2 > since;
   }
   void Write(int level) { At<int32_t>(out_ + kLevelOfTime) = level; }
 
