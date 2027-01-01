@@ -258,6 +258,7 @@ if(_pes_frame_layer)
       src/pes/ring_man/pes_adapter.cpp
       src/pes/head_reach/pes_adapter.cpp
       src/pes/key_frames/pes_adapter.cpp
+      src/pes/motion_mark/pes_adapter.cpp
       src/pes/stop_list/ahead.cpp
       src/pes/stop_list/another.cpp
       src/pes/stop_list/cross.cpp
