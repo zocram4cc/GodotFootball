@@ -5,7 +5,7 @@
 
 namespace pes::wide_ball {
 
-inline bool NearTheirBox(float box_line, float towards_their_goal) { return box_line - kNumbers.short_of_box_m <= towards_their_goal; }
-inline bool BallIsWide(float box_half_width, float ball_off_middle) { return box_half_width + kNumbers.outside_box_m <= ball_off_middle; }
+inline bool NearTheirBox(float box_line, float towards_their_goal) { return !(box_line - kNumbers.short_of_box_m > towards_their_goal); }
+inline bool BallIsWide(float box_half_width, float ball_off_middle) { return !(box_half_width + kNumbers.outside_box_m > ball_off_middle); }
 
 }  // namespace pes::wide_ball
