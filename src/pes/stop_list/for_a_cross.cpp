@@ -14,7 +14,7 @@ constexpr int kNoWord = 0x30, kWordStaysBack = 0x0E;  // of the coach's words, I
 // No unless the coach has no word for him, he is 3.5 m or more outside the goal area's width, past a line 1 m short of the penalty mark, less than
 // 5 m short of the offside line or past it, no wider than the ball and on its side, and his side is about to cross. Then over when he and the ball
 // are both less than 2.5 m short of the goal area's line or past it. Else no unless he is past a line 40% of the way from the mark to that line; then
-// over when an opponent on the pitch, of those +0x4C00 marks, can cut a ball of 75 km/h from the ball to him, aimed 4 m along the team's way.
+// over when an opponent on the pitch, other than the goalkeeper, can cut a ball of 75 km/h from the ball to him, aimed 4 m along the team's way.
 bool NoCrossCanReachHim(Match& match) {
   constexpr float kOutsideTheGoalArea_m = 3.5f, kShortOfTheMark_m = 1.0f, kShortOfTheLine_m = -5.0f, kShortOfTheGoalArea_m = 2.5f;
   constexpr float kShare = 40.0f, kWhole = 100.0f, kAhead_m = 4.0f, kCross_mps = 75.0f / 3.6f;
@@ -34,7 +34,7 @@ bool NoCrossCanReachHim(Match& match) {
   match.AimAhead(Wrapped(match.Heading()), kAhead_m);
   const uint32_t first = uint32_t(match.Side() ^ 1) * kTeamSize;
   for (uint32_t rank = 0; rank < kTeamSize; ++rank) {
-    if (!match.IsOnThePitch(first + rank) || !match.IsOpponentFlagged(rank)) continue;
+    if (!match.IsOnThePitch(first + rank) || !match.IsOpponentOutfield(rank)) continue;
     if (match.FramesToCutBall(first + rank, kCross_mps) >= 0.0f) return true;
   }
   return false;

@@ -31,7 +31,7 @@ uint32_t MateToPlayTo(Man& he, const Numbers& n) {
   for (int i = 0; i < 11; ++i) {
     const uint32_t mate = he.NthMate(i);
     if (!he.IsAnotherMan(mate)) continue;
-    if (!he.TakesPart(mate) || !he.CanGetIt(mate) || !he.HasAPassToHisFeet(mate)) continue;
+    if (he.IsGoalkeeper(mate) || !he.CanGetIt(mate) || !he.HasAPassToHisFeet(mate)) continue;
     const float from_goal = he.SquaredFromTheirGoal(mate);
     if (n.mate_from_their_goal_m * n.mate_from_their_goal_m > from_goal) continue;
     if (n.marked_within_from_goal_m * n.marked_within_from_goal_m > from_goal && he.HasAnOpponentNear(mate, n.free_of_opponents_m)) continue;

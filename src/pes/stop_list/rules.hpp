@@ -108,7 +108,7 @@ class Match {
   virtual float TeamFramesUntilAtBall(uint32_t player) = 0;    // by the team's own table (+0xC060)
   virtual uint32_t SideTarget() = 0;                           // 0x140A63020 of his side, INF: the man the ball is for
   virtual Near OpponentAtRank(uint32_t rank) = 0;              // by the man's list of distances
-  virtual bool IsOpponentFlagged(uint32_t rank) = 0;           // +0x4C00 of the other team, OPEN
+  virtual bool IsOpponentOutfield(uint32_t rank) = 0;          // his position (+0x4C00 of the other team) is not the goalkeeper's
   // The way of `length_m` on `heading` kept on the pitch (0x140A544D0, 2.5 m), and whether opponent `of` can cut a ball of `speed_mps` to the man
   // along it: frames, below 0 where he cannot (0x14069CD40).
   virtual void AimAhead(float heading, float length_m) = 0;

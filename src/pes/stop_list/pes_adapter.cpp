@@ -37,7 +37,7 @@ constexpr uint64_t kFieldHalfLength = 0x00, kFieldGoalHalfWidth = 0x08, kFieldGo
                    kFieldPenaltyMark = 0x20;
 constexpr uint64_t kOrderKind = 0x28C, kOrderStride = 0x40;  // of a team, by a man's number
 constexpr uint64_t kFormationPlace = 0x4B4C, kPlannedPlace = 0x46E4, kPlaceStride = 12;  // of a team, by a man's number
-constexpr uint64_t kCoachsWords = 0xB748, kOpponentFlags = 0x4C00, kOwnSoonest = 0xC060;  // of a team
+constexpr uint64_t kCoachsWords = 0xB748, kOwnSoonest = 0xC060;  // of a team
 constexpr uint64_t kAnalysisLines = 0x68;                    // a whole x in metres, one a side
 constexpr uint64_t kHeadingAt = 0x90, kWayAt = 0xA0, kSpeedAt = 0xB0;
 constexpr uint64_t kMotionMove = 0x574;                      // of a man's motion: what it moves him by in a tick
@@ -183,7 +183,9 @@ class Asked : public pes::stop_list::Match {
     if (number >= kPlayers) return {number, 0.0f};
     return {number, (&nearest.men[0][0])[nearest.place[number] + (number < pes::stop_list::kTeamSize ? 0 : pes::stop_list::kTeamSize)].value};
   }
-  bool IsOpponentFlagged(uint32_t rank) override { return At<uint32_t>(pes::touch::TeamOf(s_, Side() ^ 1) + kOpponentFlags + 4 * rank) != 0; }
+  bool IsOpponentOutfield(uint32_t rank) override {
+    return At<int32_t>(pes::touch::TeamOf(s_, Side() ^ 1) + pes::touch::kTeamPlaceKinds + 4 * rank) != pes::touch::kGoalkeeper;
+  }
   void AimAhead(float heading, float length_m) override {
     constexpr float kInsideThePitch_m = -2.5f;
     At<float>(Slot(kHeadingAt)) = heading;
