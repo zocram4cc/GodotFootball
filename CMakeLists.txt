@@ -224,6 +224,7 @@ if(_pes_frame_layer)
       src/pes/near_touch/pes_adapter.cpp
       src/pes/mark_pick/pes_adapter.cpp
       src/pes/stoppage_place/pes_adapter.cpp
+      src/pes/merge_chunks/pes_adapter.cpp
       src/pes/chance_who/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
