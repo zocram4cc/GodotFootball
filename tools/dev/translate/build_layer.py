@@ -360,7 +360,7 @@ def translated_units(exe, image, addresses, out, jobs, locals_form=False):
             names.add(name)
             failed += [why for _, why in result if why]
             unit(kept_apart("".join(text for text, _ in result if text), replaced, wrapped, patched))
-            originals += [text.replace("\nvoid pes_fn_%s(PesState& s) {" % va, "\nvoid pes_generated_%s(PesState& s) {" % va)
+            originals += [text.replace("pes_fn_%s(" % va, "pes_generated_%s(" % va)  # where it calls itself too
                           for va, (text, _) in zip(run, result) if va in replaced and text]
     if failed:
         raise SystemExit("%d listed functions cannot be in the layer:\n%s" % (len(failed), "\n".join(failed[:20])))
