@@ -14,7 +14,7 @@ struct Numbers {
   int down_motion = 0x57;            // a motion of the opponent's body that rules it out (OPEN which)
   float opponent_off_course = 100;   // the opponent at most so far off where he is going, seen from him
   float ball_of_him_squared = 2.25f; // he within 1.5 m of the ball
-  float ball_low_again = 0.40868f;
+  float ball_low_again = 0.408685952f;
   float running_as_headed = 45;      // he runs within this of his course and of where he faces
   float his_least_kmh = 3;
   float opponent_least_kmh = 10;
