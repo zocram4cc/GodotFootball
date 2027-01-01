@@ -8,7 +8,7 @@
 #include "../role.hpp"
 #include "../runs/memory.hpp"
 #include "../team_shape.hpp"
-#include "rules.hpp"
+#include "reading.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                                              \
   X(140A48A30) X(140A489D0) X(140A48A10) X(140A48910) X(140A489F0) X(140A41B30) X(140A64030) X(140A63950) X(140A4C9A0) X(1405969B0) X(140A4C720)     \
@@ -34,18 +34,9 @@ using pes::shape::kTeamSize;
 using pes::shape::Main;
 using namespace pes::chance_search;
 
-enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8 };
-
-// The team.
-constexpr uint64_t kTeamHeading = 0x250, kTeamForward = 0x254, kTeamPositions = 0x4C00, kTeamStateSince = 0xA2CC, kTeamStateSinceBytes = 0x34,
-                   kTeamPlaces = 0x46EC, kTeamPlaceBytes = 12;  // OPEN: a vector a man; only the side of the first number is looked at
+constexpr uint64_t kTeamPlaces = 0x46EC, kTeamPlaceBytes = 12;  // OPEN: a vector a man; only the side of the first number is looked at
 constexpr int32_t kPullingAway = 0x2F;                          // the man's state
-// The match and what is looked at.
-constexpr uint64_t kMainMatch = 0x270, kMainBall = 0x40, kMainPitch = 0x2AA8, kPitchBox = 0x14 /* OPEN: a distance across */,
-                   kPitchHalfLength = 0x18, kPitchHalfWidth = 0x1C, kMatchFrame = 0x1198, kAnalysisOfMatchAi = 0x18, kEventsOfMatchAi = 0xE0,
-                   kEventMan = 0x04, kEventFrame = 0x10, kEventBallData = 0x50, kAnalysisLines = 0x44, kAnalysisLineBytes = 0x14,
-                   kAnalysisBall = 0x2482C, kBodyFacing = 0x554, kBodyPlace = 0x55C, kBodyVelocity = 0x574, kRecordAction = 0x01,
-                   kRecordFlags = 0x08, kRecordFacing = 0x124, kBallHeight = 4;
+constexpr uint64_t kEventBallData = 0x50, kRecordAction = 0x01, kRecordFlags = 0x08, kRecordFacing = 0x124;
 constexpr uint32_t kRecordFlag = 27;      // OPEN
 constexpr uint8_t kRecordActionKind = 0x48;  // OPEN
 // Playing styles by their bit (docs/re/pes-re-playing-styles.md).
@@ -55,20 +46,9 @@ constexpr int kOutsideConcept = 3, kPoachConcept = 8;  // OPEN: what 0x140A41B30
 // The kinds 0x140608AC0 answers.
 constexpr uint8_t kKindByTheBall = 0x16, kKindSecond = 0x14, kKindThird = 0x15;
 
-// PES's stack below its caller's, for each function: what it calls runs there.
-class Frame {
+class Search : Reading {
  public:
-  Frame(PesState& s, uint64_t bytes) : s_(s), entry_(s.gpr[RSP]) { s.gpr[RSP] = entry_ - bytes; }
-  ~Frame() { s_.gpr[RSP] = entry_; }
-
- private:
-  PesState& s_;
-  const uint64_t entry_;
-};
-
-class Search {
- public:
-  explicit Search(PesState& s) : s_(s) {}
+  explicit Search(PesState& s) : Reading(s) {}
 
   // 0x1406087A0. A prolific winger near the touchline, off the man on the ball who is a goal poacher, with no order to aim crosses at him.
   bool WideManOutside(uint64_t matchAi, uint32_t player) {
@@ -361,31 +341,6 @@ class Search {
     return true;
   }
 
- private:
-  template <typename Result = uint64_t, typename... Arguments>
-  Result Run(void (*function)(PesState&), Arguments... arguments) {
-    return pes::CallFromPesFrame<Result>(s_, function, arguments...);
-  }
-  template <typename... Arguments>
-  bool Ask(void (*function)(PesState&), Arguments... arguments) {
-    return pes::CallFromPesFrame<bool>(s_, function, arguments...);
-  }
-
-  static int SideOf(uint32_t player) { return player >= uint32_t(kTeamSize) && player < kPlayers; }
-  static int ManOf(uint32_t player) { return player < kPlayers ? int(player % kTeamSize) : 0; }
-  static float Forward(uint64_t team) { return float(At<int8_t>(team + kTeamForward)); }
-  static float Pitch(uint64_t which) { return At<float>(At<uint64_t>(Main() + kMainPitch) + which); }
-  static const Vec3& Ball(uint64_t matchAi) { return At<Vec3>(At<uint64_t>(matchAi + kAnalysisOfMatchAi) + kAnalysisBall); }
-  static float TheirLine(uint64_t matchAi, int other) {
-    return At<float>(At<uint64_t>(matchAi + kAnalysisOfMatchAi) + kAnalysisLines + kAnalysisLineBytes * other);
-  }
-  uint64_t Team(int side) { return Run(pes_fn_140A48A30, Main(), side); }
-  uint64_t SideObject(int side) { return Run(pes_fn_140A489D0, Main(), side); }
-  uint64_t Body(uint32_t player) { return Run(pes_fn_140A48A10, Main(), player); }
-  bool HasStyle(uint32_t player, int style, int side, uint64_t team) { return Ask(pes_fn_140A64030, player, style, SideObject(side), team); }
-  float FrameRate() { return Run<float>(pes_fn_141E532D0); }
-
-  PesState& s_;
 };
 
 void Outside(PesState& s) {

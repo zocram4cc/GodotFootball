@@ -32,4 +32,6 @@ OPEN: the team's concepts 3 and 8 (`0x140A41B30`), the event's types 1 and 3, th
 
 ## Proof
 
+Seven more (`bars_adapter.cpp`): `0x140609B40`, `0x14060A100`, `0x140608570`, `0x1405AAF00`, `0x1405A5400`, `0x1405A0D20`, `0x1405A5B20`.
+
 UNPROVEN: not built, not compared.
