@@ -261,6 +261,8 @@ if(_pes_frame_layer)
       src/pes/group_code/pes_adapter.cpp
       src/pes/foul_chance/chance.cpp
       src/pes/foul_chance/pes_adapter.cpp
+      src/pes/man_record/record.cpp
+      src/pes/man_record/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
