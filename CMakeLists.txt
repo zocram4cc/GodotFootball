@@ -170,6 +170,7 @@ if(_pes_frame_layer)
       src/pes/way_to_target/pes_adapter.cpp
       src/pes/run_into_the_middle/pes_adapter.cpp
       src/pes/free_to_break/pes_adapter.cpp
+      src/pes/weigh_the_runner/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
