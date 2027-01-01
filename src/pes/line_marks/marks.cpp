@@ -29,7 +29,7 @@ Mark Judge(Man& man, int8_t forward, float line, const Vec3& now, Vec3& out) {
   const float from_line = std::fabs(out.x - line);
   const float allowance = high ? kAllowanceHigh : kAllowance;
   const float f = float(forward);
-  if (!(f * out.x + slack <= f * line + allowance)) {
+  if (f * out.x + slack > f * line + allowance) {
     if (kAtTheLine_m > from_line) return kPastAtLine;
     return from_line <= kByTheLine_m ? kPastNear : kPastFar;
   }

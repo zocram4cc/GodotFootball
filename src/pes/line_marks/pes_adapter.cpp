@@ -62,7 +62,7 @@ void Marks(PesState& s) {
       At<uint64_t>(s.gpr[RSP] + kEventAt) = latest;
       for (int k = 0; k < 11; ++k) {
         const uint32_t man = uint32_t(side * 11 + k);
-        const uint64_t object = At<uint64_t>(At<uint64_t>(sides + int64_t(side) * 8));
+        const uint64_t object = At<uint64_t>(sides + int64_t(side) * 8);
         At<uint64_t>(s.gpr[RSP] + kNameAt) = CallFromPesFrame<uint64_t>(s, pes_fn_140A62F20, object, man);
         if (CallFromPesFrame<bool>(s, pes_fn_140A60300, s.gpr[RSP] + kNameAt, s.gpr[RSP] + kEventAt)) continue;
         if (man > 21 || At<uint8_t>(match + kOnPitch + int64_t(side) * 11 + k) == 0) continue;
@@ -72,9 +72,9 @@ void Marks(PesState& s) {
         const Vec3 now = At<Vec3>(At<uint64_t>(bodies + slot) + kBody);
         const auto mark = pes::line_marks::Judge(asked, int8_t(forward), line, now, best);
         if (mark != pes::line_marks::kNone) At<uint32_t>(record + kMasks + (int64_t(side) * 4 + mark) * 4) |= 1u << (man & 31);
-        if (side >= 0) At<Vec3>(record + kPlaces + int64_t(side) * 132 + 12 * k) = best;
+        At<Vec3>(record + kPlaces + int64_t(side) * 132 + 12 * k) = best;
       }
-      if (side >= 0) At<float>(record + kLinesUsed + 4 * side) = line;
+      At<float>(record + kLinesUsed + int64_t(side) * 4) = line;
     }
   }
   s.gpr[RSP] += kBelow;
