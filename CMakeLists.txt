@@ -271,6 +271,8 @@ if(_pes_frame_layer)
       src/pes/run_side/pes_adapter.cpp
       src/pes/turn_to_place/turn.cpp
       src/pes/turn_to_place/pes_adapter.cpp
+      src/pes/men_around_ball/around.cpp
+      src/pes/men_around_ball/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
