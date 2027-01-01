@@ -243,6 +243,8 @@ if(_pes_frame_layer)
       src/pes/number_set/pes_adapter.cpp
       src/pes/touch_choice/choose.cpp
       src/pes/touch_choice/pes_adapter.cpp
+      src/pes/two_deepest/pes_adapter.cpp
+      src/pes/two_deepest/two.cpp
       src/pes/stop_list/ahead.cpp
       src/pes/stop_list/another.cpp
       src/pes/stop_list/cross.cpp
