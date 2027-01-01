@@ -266,6 +266,7 @@ if(_pes_frame_layer)
       src/pes/run_choice/even_so_adapter.cpp
       src/pes/opponents_near/pes_adapter.cpp
       src/pes/marking_reach/pes_adapter.cpp
+      src/pes/side_man/listed_adapter.cpp
       src/pes/side_man/pes_adapter.cpp
       src/pes/diagonal_run/diagonal.cpp
       src/pes/diagonal_run/search.cpp
