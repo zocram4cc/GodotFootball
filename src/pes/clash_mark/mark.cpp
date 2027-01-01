@@ -76,12 +76,12 @@ uint8_t Mark(Asks& ask, const Numbers& numbers) {
 
   uint8_t turned = 0;
   if (ask.IsMyEvent6Or7()) turned = ForHisTurn(ask, numbers);
-  if (uint8_t(ask.MyAction() - 16) > 1) mark += seventeen ? turned : uint8_t(turned >> 1);
+  if (uint8_t(action - 16) > 1) mark += seventeen ? turned : uint8_t(turned >> 1);  // his action, not mine
   if (ask.His44() != 3) return mark;
 
   const float apart = ask.HisPlaceToBall_m();
   float far = 0.0f;
-  if (!(numbers.ball_from_m >= apart)) far = apart < numbers.ball_to_m ? apart - numbers.ball_from_m : 1.0f;
+  if (!(numbers.ball_from_m >= apart)) far = !(apart >= numbers.ball_to_m) ? apart - numbers.ball_from_m : 1.0f;
   return uint8_t(int64_t(far * numbers.far_from_ball + float(mark)));
 }
 

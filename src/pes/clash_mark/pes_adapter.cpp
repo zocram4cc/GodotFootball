@@ -17,7 +17,7 @@ PES_FUNCTIONS(DECLARE)
 namespace {
 
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
 using pes::shape::AddressOf;
 using pes::shape::Main;
 namespace clash = pes::clash_mark;
@@ -30,8 +30,8 @@ constexpr uint64_t kCtxOwner = 0x3B8, kEventsOfMatchAi = 0xE0, kTeamForward = 0x
 class Ask final : public clash::Asks {
  public:
   Ask(PesState& s, uint64_t ctx, int man, int other) : s_(s), ctx_(ctx), man_(man), other_(other) {
-    mine_ = Call<uint64_t>(s_, pes_fn_140A48910, Main(), man);
-    his_ = Call<uint64_t>(s_, pes_fn_140A48910, Main(), other);
+    mine_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48910, Main(), man);
+    his_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48910, Main(), other);
   }
   int HisAction() override { return At<int8_t>(his_ + kRecordAction); }
   int MyAction() override { return At<int8_t>(mine_ + kRecordAction); }
@@ -41,33 +41,33 @@ class Ask final : public clash::Asks {
   int His44() override { return At<int8_t>(his_ + kRecord44); }
   void AskBeforeTheHold() override {
     const int side = man_ >= 11 && man_ < 22;
-    forward_ = At<uint8_t>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), side) + kTeamForward);
+    forward_ = At<uint8_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), side) + kTeamForward);
     const uint64_t pitch = At<uint64_t>(Main() + kMainPitch);
-    pad_ = Call<uint64_t>(s_, pes_fn_140A489F0, Main(), other_);
+    pad_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A489F0, Main(), other_);
     float out[4] = {};
-    Call(s_, pes_fn_1405B6870, AddressOf(out), MatchAi(), man_, other_);
-    Call(s_, pes_fn_140A72E70, pitch, out[0], out[2], AddressOf(forward_));
+    CallFromPesFrame(s_, pes_fn_1405B6870, AddressOf(out), MatchAi(), man_, other_);
+    CallFromPesFrame(s_, pes_fn_140A72E70, pitch, out[0], out[2], AddressOf(forward_));
   }
-  bool PadAnswers() override { return Call<bool>(s_, pes_fn_140A58830, pad_); }
-  bool IsHeld() override { return Call<bool>(s_, pes_fn_1405B7390, MatchAi(), man_, other_); }
+  bool PadAnswers() override { return CallFromPesFrame<bool>(s_, pes_fn_140A58830, pad_); }
+  bool IsHeld() override { return CallFromPesFrame<bool>(s_, pes_fn_1405B7390, MatchAi(), man_, other_); }
   bool IsMyEvent6Or7() override {
-    const uint64_t event = Call<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(MatchAi() + kEventsOfMatchAi), 0);
+    const uint64_t event = CallFromPesFrame<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(MatchAi() + kEventsOfMatchAi), 0);
     uint64_t who = At<uint64_t>(event + kEventWho);
     int man = 255;
-    if (Call<bool>(s_, pes_fn_140A60530, AddressOf(who)))
-      man = Call<int>(s_, pes_fn_140A62EE0, MatchAi(), uint32_t(who), uint32_t(who >> 32));
+    if (CallFromPesFrame<bool>(s_, pes_fn_140A60530, AddressOf(who)))
+      man = CallFromPesFrame<int>(s_, pes_fn_140A62EE0, MatchAi(), uint32_t(who), uint32_t(who >> 32));
     return uint32_t(At<int32_t>(event) - 6) <= 1 && man == man_;
   }
   float HisTurnFromBall_deg() override {
-    body_ = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
-    Call(s_, pes_fn_140A48A10, Main(), other_);  // PES asks for his body here and uses nothing of it
-    const uint64_t ball = Call<uint64_t>(s_, pes_fn_140A57710, At<uint64_t>(Main() + kMainBall));
-    return Call<float>(s_, pes_fn_1404583B0, his_ + kRecordTurn, ball);
+    body_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
+    CallFromPesFrame(s_, pes_fn_140A48A10, Main(), other_);  // PES asks for his body here and uses nothing of it
+    const uint64_t ball = CallFromPesFrame<uint64_t>(s_, pes_fn_140A57710, At<uint64_t>(Main() + kMainBall));
+    return CallFromPesFrame<float>(s_, pes_fn_1404583B0, his_ + kRecordTurn, ball);
   }
-  float HisTurnFromMe_deg() override { return Call<float>(s_, pes_fn_1404583B0, his_ + kRecordTurn, body_ + kBodyTurn); }
+  float HisTurnFromMe_deg() override { return CallFromPesFrame<float>(s_, pes_fn_1404583B0, his_ + kRecordTurn, body_ + kBodyTurn); }
   float HisPlaceToBall_m() override {
     const float x = At<float>(his_ + kRecordPlace), z = At<float>(his_ + kRecordPlace + 8);
-    const uint64_t ball = Call<uint64_t>(s_, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall));
+    const uint64_t ball = CallFromPesFrame<uint64_t>(s_, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall));
     const float dz = z - At<float>(ball + 8), dx = x - At<float>(ball);
     return std::sqrt(dz * dz + dx * dx);
   }
