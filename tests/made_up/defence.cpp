@@ -240,7 +240,11 @@ MADE_UP_AT(1421373A0, 142135C50) { c.CallAsGiven(); }
 
 // No object is named by these: a chaser of one side, and a dial object.
 // GUESS: the arguments are read off the caller's call site or assumed; made-up memory stands in for what lies on its stack.
-MADE_UP_AT(14050F580, 14062ACF0) { c.Call(c.Arg(1), c.Int(0, 1), c.Int(0, 1)); }
+MADE_UP_AT(14050F580, 14062ACF0) {
+  const uint64_t holder = c.Room(16, 0);  // PES hands it an object (0x14050FF50's +0x3B8) whose first pointer leads to the teams' object
+  c.Poke(holder, c.Arg(1));
+  c.Call(holder, c.Int(0, 1), c.Int(0, 1));
+}
 
 MADE_UP(1406996C0) {
   const uint64_t view = c.Room(0x1A0);
