@@ -14,7 +14,7 @@ struct Numbers {
   float ahead_of_him_m = 8;        // the runner must be ahead of him by less than this
   float other_deep_m = 5;          // past the box line, when PES's own test of the other passes
   float beyond_line_m = 20;        // the runner may be this far beyond the side's line
-  float other_very_deep_m = 10;
+  float other_very_deep_m = 10, across_short_of_very_deep_m = 5;  // and central by this much, not by across_short_m
   float quick_share = 0.8f, slower_share = 0.9f;  // of a jog
   int class_of_slow_other = 4;
   int action_that_needs_no_test = 39, action_of_a_slow_other = 1;  // OPEN names
@@ -45,7 +45,7 @@ bool IsOneToGoWith(Run& run, const Numbers& n = kPes) {
   if (!(runner_up > his_up) || !(his_up + n.ahead_of_him_m > runner_up)) return false;
   if (run.TestOfTheOther() && n.other_deep_m - run.BoxLine() > sign * run.OtherUp()) return false;
   if (!(sign * run.SidesLine() + n.beyond_line_m > runner_up)) return false;
-  if (run.BoxHalfWidth() - n.across_short_m > std::fabs(run.OtherAcross()) && n.other_very_deep_m - run.BoxLine() > sign * run.OtherUp() &&
+  if (run.BoxHalfWidth() - n.across_short_of_very_deep_m > std::fabs(run.OtherAcross()) && n.other_very_deep_m - run.BoxLine() > sign * run.OtherUp() &&
       run.OtherOffAheadByPes() < n.heading_deg)
     return false;
 

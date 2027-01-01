@@ -98,6 +98,7 @@ void OpponentInCone(PesState& s) {
   const uint32_t of = uint32_t(s.gpr[RDX]);
   const float bearing = Into0To360(s.x_f32(2)), cone = Into0To360(s.x_f32(3)), reach = At<float>(ArgumentAt(s, 5)), more = At<float>(ArgumentAt(s, 8));
   const uint8_t one = At<uint8_t>(ArgumentAt(s, 6)), two = At<uint8_t>(ArgumentAt(s, 7));
+  const StackRoom room(s, 0x48);
   CallFromPesFrame(s, pes_fn_140A4E3F0, ai, of, AddressOf(bearing), AddressOf(cone), reach, one, two, more);
 }
 // (AI, of whom, bearing, cone, reach, two switches)
@@ -106,6 +107,7 @@ void MateInCone(PesState& s) {
   const uint32_t of = uint32_t(s.gpr[RDX]);
   const float bearing = Into0To360(s.x_f32(2)), cone = Into0To360(s.x_f32(3)), reach = At<float>(ArgumentAt(s, 5));
   const uint8_t one = At<uint8_t>(ArgumentAt(s, 6)), two = At<uint8_t>(ArgumentAt(s, 7));
+  const StackRoom room(s, 0x48);
   CallFromPesFrame(s, pes_fn_140A4E7C0, ai, of, AddressOf(bearing), AddressOf(cone), reach, one, two);
 }
 void TurnWay(Place& way, float degrees) {
@@ -162,6 +164,7 @@ void WhoIsInTheLaneTo(PesState& s) {
   const uint8_t a = At<uint8_t>(ArgumentAt(s, 9)), c = At<uint8_t>(ArgumentAt(s, 11));
   const uint32_t b = At<uint32_t>(ArgumentAt(s, 10)), d = At<uint32_t>(ArgumentAt(s, 12));
   const Lane lane = LaneTo(s, At<uint64_t>(ArgumentAt(s, 5)), At<uint64_t>(ArgumentAt(s, 6)), At<float>(ArgumentAt(s, 7)), At<float>(ArgumentAt(s, 8)));
+  const StackRoom room(s, 0x78);
   CallFromPesFrame(s, pes_fn_14063CD90, one, two, three, four, AddressOf(lane), a, b, c, d);
 }
 // The same with the bearing and the length given.
@@ -171,6 +174,7 @@ void WhoIsInTheLane(PesState& s) {
   const uint32_t b = At<uint32_t>(ArgumentAt(s, 11)), d = At<uint32_t>(ArgumentAt(s, 13));
   const Lane lane{At<Place>(At<uint64_t>(ArgumentAt(s, 5))), At<float>(At<uint64_t>(ArgumentAt(s, 6))), At<float>(ArgumentAt(s, 7)), At<float>(ArgumentAt(s, 8)),
                   At<float>(ArgumentAt(s, 9))};
+  const StackRoom room(s, 0x78);
   CallFromPesFrame(s, pes_fn_14063CD90, one, two, three, four, AddressOf(lane), a, b, c, d);
 }
 // Is the lane to a place free (0x14063DC10)? (AI, whose, from, to, two widths, four of its own)
@@ -179,6 +183,7 @@ void IsTheLaneToFree(PesState& s) {
   const uint32_t whose = uint32_t(s.gpr[RDX]), b = At<uint32_t>(ArgumentAt(s, 8)), d = At<uint32_t>(ArgumentAt(s, 10));
   const uint8_t a = At<uint8_t>(ArgumentAt(s, 7)), c = At<uint8_t>(ArgumentAt(s, 9));
   const Lane lane = LaneTo(s, from, to, At<float>(ArgumentAt(s, 5)), At<float>(ArgumentAt(s, 6)));
+  const StackRoom room(s, 0x68);
   CallFromPesFrame(s, pes_fn_14063DC10, ai, whose, AddressOf(lane), a, b, c, d);
 }
 
@@ -245,6 +250,7 @@ void FramesToAPlaceInPass(PesState& s) {
   const uint64_t first = s.gpr[RCX], place = s.gpr[R8];
   const uint32_t man = uint32_t(s.gpr[RDX]);
   const uint8_t with = uint8_t(s.gpr[R9]);
+  const StackRoom room(s, 0x68);
   const uint64_t motion = MotionOfMan(s, man);
   const uint32_t frames = CallFromPesFrame<uint32_t>(s, pes_fn_140653480, first, man);
   Place moved{}, stops{};

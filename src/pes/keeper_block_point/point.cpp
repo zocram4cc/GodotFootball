@@ -26,7 +26,8 @@ using namespace pes::defence;
 
 namespace {
 
-constexpr uint64_t kAskerMan = 0x04, kAskerTeams = 0x38, kAskerMotions = 0x40, kAskerHasFrame = 0x1329, kAskerFrame = 0x132C;
+constexpr uint64_t kAskerMan = 0x04, kAskerTeams = 0x38, kAskerMotions = 0x40;
+constexpr uint64_t kCardHasFrame = 0x1329, kCardFrame = 0x132C;  // of his card (0x140A489F0), not of the asker: PES holds both in one register in turn
 constexpr uint64_t kTeamForward = 0x254;
 constexpr uint64_t kBallManOfAnalysis = 0x2483C, kListOfAnalysis = 0x24840, kListBytes = 0x58;  // of the analysis (OPEN)
 constexpr uint64_t kFieldHalfLength = 0x00, kFieldGoalHalfWidth = 0x08, kFieldBarHeight = 0x0C;
@@ -119,7 +120,8 @@ bool Find(PesState& s, int32_t& frames, uint64_t asker, Vec3& point, uint8_t& to
 
   const float ability = float(At<uint8_t>(a.Gifts(uint32_t(man)) + kGiftsBlock));
   const float skill = n.skill_from >= ability ? 0.0f : ability >= n.skill_full ? 1.0f : (ability - n.skill_from) / 59.0f;
-  const float height = float(At<uint8_t>(a.Gifts(uint32_t(man)) + kGiftsHeight)) / n.height_scale;
+  const uint64_t card = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A489F0, Main(), man);
+  const float height = float(At<uint8_t>(pes::CallFromPesFrame<uint64_t>(s, pes_fn_14124DAD0, card) + kGiftsHeight)) / n.height_scale;
   to_the_ball = 0;
   to_a_spot = 0;
 
@@ -166,7 +168,7 @@ bool Find(PesState& s, int32_t& frames, uint64_t asker, Vec3& point, uint8_t& to
         }
       }
     }
-    if (!shot_coming) from_behind = carrier_side == side || At<uint8_t>(asker + kAskerHasFrame) != 0;
+    if (!shot_coming) from_behind = carrier_side == side || At<uint8_t>(card + kCardHasFrame) != 0;
   } else {
     carrier = At<uint32_t>(analysis + kListOfAnalysis + kListBytes * uint64_t(side ^ 1));
   }
@@ -180,8 +182,8 @@ bool Find(PesState& s, int32_t& frames, uint64_t asker, Vec3& point, uint8_t& to
     const float turned = a.Turned(facing, ball_way);
     if (std::fabs(turned) > 120.0f) {
       uint32_t at = eighth;
-      if (At<uint8_t>(asker + kAskerHasFrame) != 0) {
-        at = At<uint8_t>(asker + kAskerFrame);
+      if (At<uint8_t>(card + kCardHasFrame) != 0) {
+        at = At<uint8_t>(card + kCardFrame);
         const float to_ball = pes::CallFromPesFrame<float>(s, pes_fn_140439EF0, body + kMotionPosition,
                                                            pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A6CF70, a.ball, at));
         if (0.0f > a.Turned(facing, to_ball) * turned && uint8_t(at) < 0xFA) {  // the first frame the ball is on his side
