@@ -33,6 +33,7 @@ constexpr int kReportsEach = 3;                                  // differences 
 
 struct Tally {
   uint64_t calls = 0, differ = 0, by_itself = 0;
+  uint64_t unset = 0;  // calls that differ only in what PES itself leaves unset (IsUnsetByPes)
   int reported = 0;
 };
 std::map<std::string, Tally> g_tally;
@@ -134,8 +135,8 @@ const bool g_tells_where = [] {
 
 void Report() {
   for (const auto& [name, t] : g_tally)
-    std::fprintf(stderr, "check %s: %llu calls, %llu differ%s\n", name.c_str(), static_cast<unsigned long long>(t.calls), static_cast<unsigned long long>(t.differ),
-                 t.by_itself ? ", by itself" : "");
+    std::fprintf(stderr, "check %s: %llu calls, %llu differ%s%s\n", name.c_str(), static_cast<unsigned long long>(t.calls), static_cast<unsigned long long>(t.differ),
+                 t.by_itself ? ", by itself" : "", t.unset ? (", " + std::to_string(t.unset) + " more only in what PES leaves unset").c_str() : "");
 }
 // The match's reader ends it by closing the pipe.
 const bool g_reports_at_end = (std::signal(SIGPIPE, [](int) { Report(); std::_Exit(0); }), std::atexit(Report) == 0);
@@ -206,12 +207,22 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
     return;
   }
   g_in_theirs = true;
-  bool differs = false;
+  struct Difference {
+    const char* what;
+    uint64_t at, theirs, ours;
+  };
+  std::vector<Difference> differences;
+  std::vector<uint64_t> differing_bytes;
+  bool is_only_bytes = true;  // both sides wrote the same places and differ in what they wrote there
   const auto differ = [&](const char* what, uint64_t at, uint64_t their_value, uint64_t our_value) {
-    differs = true;
-    if (tally.reported++ < kReportsEach)
-      std::fprintf(stderr, "check %s, call %llu: %s %#llx: PES %#llx, ours %#llx\n", name, static_cast<unsigned long long>(tally.calls), what,
-                   static_cast<unsigned long long>(at), static_cast<unsigned long long>(their_value), static_cast<unsigned long long>(our_value));
+    if (differences.size() < kReportsEach) differences.push_back({what, at, their_value, our_value});
+    is_only_bytes = false;
+  };
+  const auto differ_in_byte = [&](const char* what, uint64_t said, uint64_t at, uint64_t their_value, uint64_t our_value) {
+    const bool still = is_only_bytes;
+    differ(what, said, their_value, our_value);
+    is_only_bytes = still;
+    differing_bytes.push_back(at);
   };
 
   const Registers before = RegistersOf(s);
@@ -300,7 +311,7 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   }
   for (const Stray& w : strays)
     if (!w.ours && !named_below(w.at)) differ("PES also writes", w.at, w.after, Byte(w.at));
-    else if (Byte(w.at) != w.after) differ("another value at", w.at, w.after, Byte(w.at));
+    else if (Byte(w.at) != w.after) differ_in_byte("another value at", w.at, w.at, w.after, Byte(w.at));
   if (outer)  // the check around this one sees what ours stored, but not where only this call could look
     for (size_t n = 0; n < our_stores.size(); ++n)
       if (const uint64_t at = our_stores[n].first; !on_a_stack(at) && !IntoOwnBlock(our_heap, at, n)) outer->push_back(our_stores[n]);
@@ -331,12 +342,64 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   for (const Written& w : written) {
     const auto* our_memory = reinterpret_cast<const uint8_t*>(w.at);
     for (uint64_t b = 0; b < w.bytes && !w.scratch; ++b)
-      if (our_memory[b] != their_memory[k][b]) {
-        differ("byte", b, their_memory[k][b], our_memory[b]);
-        break;
-      }
+      if (our_memory[b] != their_memory[k][b]) differ_in_byte("byte", b, w.at + b, their_memory[k][b], our_memory[b]);
     ++k;
   }
+  // Some of PES's functions hand on bytes they never set: what an earlier call left on the stack. Ours leaves other things there. To tell those from mistakes,
+  // PES's side runs once more on a stack full of another pattern: a byte that comes out differently then was never set.
+  const auto are_unset_by_pes = [&] {
+    if (!is_only_bytes || !their_heap.blocks.empty() || !their_heap.older.empty() || !our_heap.blocks.empty() || !our_heap.older.empty()) return false;
+    constexpr uint64_t kBelow = 1 << 16;  // as far as the pattern goes
+    constexpr uint8_t kPattern = 0xA5;
+    const Registers ours_after = RegistersOf(s);
+    const auto our_memory_after = Copy(written);
+    std::vector<uint8_t> our_bytes;
+    for (const Stray& w : strays) our_bytes.push_back(Byte(w.at));
+    uint8_t* const below_rsp = &Byte(rsp - kBelow);
+    const std::vector<uint8_t> our_stack(below_rsp, below_rsp + kBelow);
+    size_t n = 0;
+    for (const Written& w : written) std::memcpy(reinterpret_cast<void*>(w.at), memory_before[n++].data(), w.bytes);
+    for (const Stray& w : strays) Byte(w.at) = w.before;
+    std::memset(below_rsp, kPattern, kBelow);
+    std::memcpy(s.gpr, before.gpr, sizeof before.gpr);
+    std::memcpy(s.xmm, before.xmm, sizeof before.xmm);
+    std::vector<uint8_t> first;
+    for (const uint64_t at : differing_bytes) {
+      const auto stray = std::lower_bound(strays.begin(), strays.end(), Stray{at, 0, 0}, by_address);
+      if (stray != strays.end() && stray->at == at) {
+        first.push_back(stray->after);
+        continue;
+      }
+      n = 0;
+      for (const Written& w : written) {
+        if (at - w.at < w.bytes) first.push_back(their_memory[n][at - w.at]);
+        if (at - w.at < w.bytes) break;
+        ++n;
+      }
+    }
+    Stores again;
+    g_in_theirs = true;
+    const HeapUse heap_again = watched(theirs, again);
+    g_in_theirs = false;
+    bool all = first.size() == differing_bytes.size() && heap_again.blocks.empty() && heap_again.older.empty();
+    for (size_t i = 0; i < first.size() && all; ++i) all = Byte(differing_bytes[i]) != first[i];
+    // What the second run wrote elsewhere, on the strength of another unset byte, would stay: then it is no matter of bytes alone.
+    for (const auto& [at, value] : again)
+      if (!on_a_stack(at) && !named(at) && !std::binary_search(strays.begin(), strays.end(), Stray{at, 0, 0}, by_address)) all = false;
+    n = 0;
+    for (const Written& w : written) std::memcpy(reinterpret_cast<void*>(w.at), our_memory_after[n++].data(), w.bytes);
+    for (size_t i = 0; i < strays.size(); ++i) Byte(strays[i].at) = our_bytes[i];
+    std::memcpy(below_rsp, our_stack.data(), kBelow);
+    std::memcpy(s.gpr, ours_after.gpr, sizeof ours_after.gpr);
+    std::memcpy(s.xmm, ours_after.xmm, sizeof ours_after.xmm);
+    return all;
+  };
+  bool differs = !differences.empty();
+  if (differs && are_unset_by_pes()) differs = false, ++tally.unset;
+  for (const Difference& d : differences)
+    if (differs && tally.reported++ < kReportsEach)
+      std::fprintf(stderr, "check %s, call %llu: %s %#llx: PES %#llx, ours %#llx\n", name, static_cast<unsigned long long>(tally.calls), d.what,
+                   static_cast<unsigned long long>(d.at), static_cast<unsigned long long>(d.theirs), static_cast<unsigned long long>(d.ours));
   tally.differ += differs;
   if (differs && g_differences == differences_before) ++tally.by_itself;  // not because of one it called
   g_differences += differs;
