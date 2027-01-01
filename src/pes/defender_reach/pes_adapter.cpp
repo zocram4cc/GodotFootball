@@ -149,10 +149,7 @@ bool SlideCatches(PesState& s, uint64_t teams, int32_t man, bool longer) {
 
   float back = Wrapped(Wrapped(At<float>(analysis + uint64_t(carrier) * 4 + kAnalysisManAngles) + 180.0f)) - At<float>(him + kMotionFacing);
   if (std::fabs(back) > 180.0f) back -= (0.0f <= back ? 1.0f : -1.0f) * 360.0f;
-  if (!(kPes.runs_straight_deg > std::fabs(back))) {
-    // PES answers no both when it is 10 or more and when it is not a number.
-    return false;
-  }
+  if (!(kPes.runs_straight_deg > std::fabs(back))) return false;
   if (!(kPes.faces_alike_deg > CallFromPesFrame<float>(s, pes_fn_1404583B0, him + kMotionFacing, me + kMotionFacing))) return false;
   if (turns(me)) return false;
 
