@@ -17,7 +17,7 @@ float Worth(World& he, int man, const Numbers& n = {}) {
   const int motion = he.ClipMotion();
   const bool by_table = motion < n.motions_in_table && (he.MotionBits(motion) & n.table_bits) != 0;
   if (!by_table && (he.ClipBits() & n.clip_bit) == 0) return n.still;
-  return he.VectorSquared() <= n.at_rest ? n.still : n.moving;
+  return he.VectorSquared() > n.at_rest ? n.moving : n.still;
 }
 
 }  // namespace pes::touch_worth
