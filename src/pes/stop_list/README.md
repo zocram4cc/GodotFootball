@@ -71,3 +71,17 @@ Against PES's translated functions, the code of commit `2d8e2785b`, with stock g
 - Whole matches in every byte of every frame, `pes_match` with all twenty against the same tree with PES's own: 711-701 seed 5 (45,727 frames) and
   701-702 seed 3 (38,821), `--level 5`. Only the frame's computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
 - `tools/dev/translate/check_calls.py`: 0 calls with an argument missing.
+
+### The third ten
+
+Against PES's translated functions, the code of commit `4425a7b31` with `origin/main` of 073f1f246 merged in, with stock game values.
+
+- `pes_match_check`, 0 differ in all ten: 711-701 seed 5, 701-702 seed 3 and 702-732 seed 7 with `--freehand 1` at `--level 5`, 701-702 seed 3 at
+  `--level 2`, and 711-701 seed 5 at `--level 0`.
+- Made-up situations (a harness, not kept in the tree): 165,000 calls, 0 differ, and the questions faked there were asked alike in every call. Nine of
+  the ten answered both ways; "too far from the ball" never says yes.
+- The made-up situations found one wrong reading the matches had not: the analysis keeps the line at `+0x68` as a whole number, not a float.
+- Every line of `spent.cpp` and `for_a_cross.cpp` ran in a comparison, and every branch (gcov).
+- Whole matches in every byte of every frame, `pes_match` with all thirty against the same tree with PES's own: 711-701 seed 5 (45,727 frames) and
+  701-702 seed 3 (38,821), `--level 5`. Only the frame's computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
+- `tools/dev/translate/check_calls.py`: 0 calls with an argument missing.
