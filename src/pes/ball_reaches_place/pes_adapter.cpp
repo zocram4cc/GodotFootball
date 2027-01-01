@@ -48,7 +48,7 @@ bool Asked(PesState& s, uint64_t frame_out, uint64_t outside, uint64_t place, ui
   }
   const float x = std::abs(At<float>(place));
   const uint64_t field = At<uint64_t>(At<uint64_t>(kMain) + 0x2AA8);
-  if (At<float>(field + 0x18) > x || !(std::abs(At<float>(place + 8)) <= At<float>(field + 0x1C))) At<uint8_t>(outside) = 1;
+  if (At<float>(field + 0x18) > x || std::abs(At<float>(place + 8)) > At<float>(field + 0x1C)) At<uint8_t>(outside) = 1;
   return false;
 }
 
