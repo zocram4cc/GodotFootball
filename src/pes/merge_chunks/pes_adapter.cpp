@@ -15,7 +15,7 @@ namespace {
 
 using pes::At;
 
-enum Register { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
+enum Register { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr int64_t kEntry = 24;
 
 void Release(PesState& s, uint64_t held) {
@@ -63,6 +63,38 @@ void MergeChunks(PesState& s) {
   s.gpr[RSP] += kBelow;
 }
 
+// (first, last, first2, last2, dest end, ?, keep): merges two sorted runs of {4 bytes, float} from the back, highest float last; of equals the
+// second run's goes further back. With `keep` set, what is left of the first run is not moved (0x140A78480).
+void MergeBack(PesState& s) {
+  const uint64_t first = s.gpr[RCX], first2 = s.gpr[R8];
+  uint64_t last = s.gpr[RDX], last2 = s.gpr[R9];
+  uint64_t to = s.rd(s.gpr[RSP] + 0x28, 8);
+  const bool keep = uint8_t(s.rd(s.gpr[RSP] + 0x38, 1)) != 0;
+  if (first != last && first2 != last2) {
+    for (;;) {
+      to -= 8;
+      if (At<float>(last - 4) > At<float>(last2 - 4)) {
+        last -= 8;
+        At<uint64_t>(to) = At<uint64_t>(last);
+        if (last == first) break;
+      } else {
+        last2 -= 8;
+        At<uint64_t>(to) = At<uint64_t>(last2);
+        if (last2 == first2) break;
+      }
+    }
+  }
+  to -= last2 - first2;
+  std::memmove(reinterpret_cast<void*>(to), reinterpret_cast<const void*>(first2), last2 - first2);
+  if (!keep) {
+    to -= last - first;
+    std::memmove(reinterpret_cast<void*>(to), reinterpret_cast<const void*>(first), last - first);
+  }
+  s.gpr[RAX] = to;
+}
+
 }  // namespace
 
+PES_REPLACE(140A78480, MergeBack,
+            {s.rd(s.gpr[RSP] + 0x28, 8) - ((s.gpr[RDX] - s.gpr[RCX]) + (s.gpr[R9] - s.gpr[R8])), (s.gpr[RDX] - s.gpr[RCX]) + (s.gpr[R9] - s.gpr[R8])})
 PES_REPLACE_ORDERS(14063BC10, MergeChunks)
