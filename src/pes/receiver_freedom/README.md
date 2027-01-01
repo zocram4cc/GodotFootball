@@ -4,4 +4,6 @@
 the list's two points are seen from the place (full from 50 degrees) is narrowed by every listed defender in whose cone the place lies, and from
 25 m on capped down to nothing at 50 m. Who makes the list (`0x142138CF0`) is translated.
 
+`0x1421376B0` (`empty_list.hpp`) empties the list of eleven men that score starts with.
+
 **UNPROVEN: not built, not compared.**

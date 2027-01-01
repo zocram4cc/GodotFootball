@@ -4,6 +4,7 @@
 
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
+#include "empty_list.hpp"
 #include "rules.hpp"
 
 #define PES_FUNCTIONS(X) X(140A8F890) X(140474C40) X(14043A0A0)
@@ -18,7 +19,7 @@ using pes::At;
 using pes::CallFromPesFrame;
 using namespace pes::receiver_freedom;
 
-enum { RSP = 4, R8 = 8, R9 = 9 };
+enum { RAX = 0, RCX = 1, RSP = 4, R8 = 8, R9 = 9 };
 constexpr uint64_t kFrame = 0x100, kBearingAt = 0x60, kOtherBearingAt = 0x70;  // PES's stack below its caller's, and what it lends on it
 
 uint64_t AddressOf(const Point& p) { return reinterpret_cast<uint64_t>(&p); }
@@ -55,6 +56,12 @@ float HowFree(PesState& s, uint64_t place, const List& list) {
   return CappedByDistance(open, from_origin);
 }
 
+// (a list of men) -> the same list, empty
+void EmptyTheList(PesState& s) {
+  Empty(At<Men>(s.gpr[RCX]));
+  s.gpr[RAX] = s.gpr[RCX];
+}
+
 void AskedHowFree(PesState& s) {
   const uint64_t entry = s.gpr[RSP], place = s.gpr[R8];
   const List& list = At<List>(s.gpr[R9]);
@@ -67,3 +74,4 @@ void AskedHowFree(PesState& s) {
 }  // namespace
 
 PES_REPLACE_ANSWERS(142139080, AskedHowFree, pes::kAnswersAFloat)
+PES_REPLACE_ANSWERS(1421376B0, EmptyTheList, 8, {s.gpr[RCX], sizeof(pes::receiver_freedom::Men)})
