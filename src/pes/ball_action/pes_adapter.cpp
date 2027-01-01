@@ -32,6 +32,7 @@ struct TriesInPes : Tries {
   PesState& s;
   uint64_t ctx = 0, out = 0, fourth = 0, fifth = 0, sixth = 0, seventh = 0, eighth = 0;
   uint64_t body = 0;
+  uint64_t play = 0, ball = 0;  // the context's +0x38 as it is on entry, and the match's ball as it is before 0x14058BCF0
   // what PES keeps on its stack for the tries
   int32_t first = 0, second = 0, early = 0;
   uint8_t b28 = 0, b27 = 0, b40 = 0, at21 = 0, second67 = 0;
@@ -64,6 +65,7 @@ struct TriesInPes : Tries {
     b40 = 0;
     (in_record ? b27 : b28) = 0;
     second67 = in_record ? 0 : 1;
+    if (!in_record) ball = At<uint64_t>(Data() + kDataBall);
     const uint64_t a = AddressOf(in_record ? b40 : b28), b = AddressOf(in_record ? b27 : b40);
     return pes::CallFromPesFrame<bool>(s, pes_fn_14058BCF0, AddressOf(first), AddressOf(second), eighth, fifth, sixth, a, b, ctx, out, 0);
   }
@@ -80,7 +82,7 @@ struct TriesInPes : Tries {
   bool OtherBodyIs4() override { return At<uint8_t>(Body(At<uint32_t>(seventh)) + kBodyMotion) == 4; }
   bool Try58F600() override { return pes::CallFromPesFrame<bool>(s, pes_fn_14058F600, ctx, out, eighth); }
   bool Refused58F430() override {
-    const bool refused = pes::CallFromPesFrame<bool>(s, pes_fn_14058F430, At<uint64_t>(ctx + kCtxPlay), Man(), uint32_t(uint8_t(first)));
+    const bool refused = pes::CallFromPesFrame<bool>(s, pes_fn_14058F430, play, Man(), uint32_t(uint8_t(first)));
     b27 = refused;
     return refused;
   }
@@ -92,7 +94,7 @@ struct TriesInPes : Tries {
     return yes;
   }
   float BallHeight() override {
-    return At<float>(pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A57800, At<uint64_t>(Data() + kDataBall)) + 4);
+    return At<float>(pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A57800, ball) + 4);
   }
   bool Try58E680() override {
     return pes::CallFromPesFrame<bool>(s, pes_fn_14058E680, AddressOf(first), eighth, fifth, sixth, ctx, out, AddressOf(b40));
@@ -168,6 +170,7 @@ void ChooseAction(PesState& s) {
   const uint64_t answer = s.gpr[RCX];
   tries.action = &At<int32_t>(answer + kAnswerAction);
   tries.ctx = s.gpr[RDX], tries.out = s.gpr[R8], tries.fourth = s.gpr[R9];
+  tries.play = At<uint64_t>(tries.ctx + kCtxPlay);
   tries.fifth = s.rd(s.gpr[RSP] + 0x28, 8), tries.sixth = s.rd(s.gpr[RSP] + 0x30, 8);
   tries.seventh = s.rd(s.gpr[RSP] + 0x38, 8), tries.eighth = s.rd(s.gpr[RSP] + 0x40, 8);
   s.gpr[RSP] -= kBelow;
