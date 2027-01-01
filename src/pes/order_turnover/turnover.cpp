@@ -19,7 +19,7 @@ void TakeIn(Asks& ask, const Numbers& numbers) {
   const bool clear = ask.HasASlot() && !ask.SlotByteSet();
   ask.MarkTheSlot(clear);
   if (!clear) return;
-  if (0.0f <= ask.SourceFloat898()) return;
+  if (!(0.0f > ask.SourceFloat898())) return;
   if (ask.BodyAction() == numbers.action_that_keeps_its_target && ask.ActionAnswers320()) ask.AimAtHisTarget();
 }
 

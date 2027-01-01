@@ -49,7 +49,7 @@ void AimForKind4(Asks& ask, Order& order, const Numbers& numbers) {
   const float to_him = ask.Bearing(ask.Mine(), his);
   const float apart = std::fabs(ask.Difference(to_ball, to_him));
   float angle = ask.Toward(to_ball, to_him, apart * numbers.turn_share);
-  const float middle = ask.Spot().z <= 0.0f ? 180.0f : 0.0f;
+  const float middle = 0.0f < ask.Spot().z ? 0.0f : 180.0f;
   if (std::fabs(ask.Difference(middle, angle)) > numbers.widest_deg) angle = ask.Toward(middle, angle, numbers.widest_deg);
   order.aim = ask.Mine();
   ask.Along2(order.aim, angle, numbers.step_m);
@@ -135,7 +135,7 @@ void AimByWay(Asks& ask, Order& order, const Numbers& numbers) {
       return;
     }
   }
-  if (0.0f <= order.aim.y) return;  // the float at +0x18
+  if (!(0.0f > order.aim.y)) return;  // the float at +0x18
   const Point step = ask.Step(numbers.piece / ask.FramesASecond());
   const Point me = ask.Mine();
   const float x = step.x * numbers.pieces + me.x, z = step.z * numbers.pieces + me.z;
