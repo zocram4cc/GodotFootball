@@ -69,7 +69,6 @@ class Match {
   virtual bool IsCrowdedOut(uint32_t player) = 0;     // 0x140615380 (OPEN)
   virtual bool IsShutOut(uint32_t player) = 0;        // 0x140617480 (OPEN)
   virtual bool HasTheLine(uint32_t player) = 0;       // 0x140612FC0 (OPEN)
-  virtual bool HasTheLane(uint32_t player) = 0;       // 0x140613620 (OPEN)
   virtual Vec3 PlaceHeRunsTo(uint32_t player) = 0;    // 0x1406962C0 then 0x140695D60
   virtual bool IsTakenAlready(uint32_t player, const Vec3& place) = 0;  // 0x1405A3080 (OPEN)
   virtual bool BallInConeTo(uint32_t player, float cone, float reach) = 0;  // 0x140A53DA0 at the ball
@@ -145,6 +144,9 @@ class Match {
   virtual bool PassLooksOn(uint32_t player) = 0;      // 0x140615AC0
   virtual void Sort(Ranking& list) = 0;               // 0x140A79640
   virtual int StrongFoot(uint32_t player) = 0;        // 0 right, 1 left
+  virtual float SpeedSquared(uint32_t player) = 0;    // along the ground
+  virtual float Course(uint32_t player) = 0;          // the bearing he runs
+  virtual float PerTickToo(float kmh) = 0;            // 0x1404C8DC0
   virtual float Forward() = 0;                        // 1 or -1: the goal we attack
   virtual uint32_t ManARunToAPointIsOff() = 0;        // 0x140A63020 (OPEN)
   virtual float CrowdValue(uint32_t player) = 0;      // the analysis' measure at +0x2470C (OPEN)
@@ -163,6 +165,8 @@ class Match {
 uint32_t ManOnTheBall(Match& m);
 // The ball is not in front of him, up our attack, unless he is an outlet by role (3, 4, 6, 9) anyway.
 bool HasNoBallInFront(Match& m, uint32_t player, const Numbers& n);
+// The man on the ball is out towards a line with time and pace to play it along the run, looking that way.
+bool HasTheLane(Match& m, const Numbers& n);
 // The worth of a man's run: his distance short of the other side's line, or 0. `how` is what the run keeps about him.
 float Worth(Match& m, uint32_t player, uint8_t& how, const Numbers& n);
 // The run is over: too far from the ball, off his place, past the lines, turned away from, or no longer running at it.

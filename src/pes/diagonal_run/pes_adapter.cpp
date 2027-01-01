@@ -15,7 +15,7 @@
   X(141E532D0) X(141E5D4C0) X(140A401C0) X(140A63020) X(140599D90) X(140A714E0) X(140A40000) X(140A40050) X(140A4E120) X(1405A7FE0)   \
   X(1406966A0) X(140A580A0) X(1405A4830) X(140593BD0) X(140A58320) X(140A6C6D0) X(1404C8DC0) X(140A62850) X(140A4C9A0)   \
   X(140596C30) X(14059A1F0) X(140A92D40) X(140A4E720) X(140615AC0) X(140A79640) X(140A6C780) X(14046F230) X(140A6CF70) X(14042D470) X(1404AB8E0)   \
-  X(140A6E340) X(14124DAD0) X(140A53460) X(14050F560) X(140A76240) X(140439FE0) X(140A4C720) X(14043C430) X(140696E70) X(140A489D0) X(140A64030) X(1406171C0) X(140696BA0) X(1405C0F00) X(140A57450) X(140439F90) X(140A8F7C0) X(140439E50) X(140615380) X(140617480) X(140612FC0) X(140613620) X(1406962C0) X(140695D60) X(1405A3080) X(140612D70) X(1404C8EA0) X(140A63950)
+  X(140A6E340) X(14124DAD0) X(140A53460) X(14050F560) X(140A76240) X(140439FE0) X(140A4C720) X(14043C430) X(140696E70) X(140A489D0) X(140A64030) X(1406171C0) X(140696BA0) X(1405C0F00) X(140A57450) X(140439F90) X(140A8F7C0) X(140439E50) X(140615380) X(140617480) X(140612FC0) X(140458740) X(1406962C0) X(140695D60) X(1405A3080) X(140612D70) X(1404C8EA0) X(140A63950)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -128,6 +128,18 @@ class PesMatch : public Match {
     const Vec3 v = At<Vec3>(Call<uint64_t>(s_, pes_fn_140A6C6D0, body, AddressOf(out), per));
     return std::sqrt(v.z * v.z + v.x * v.x);
   }
+  float SpeedSquared(uint32_t player) override {
+    const uint64_t body = Body(player);
+    const float per = kVelocity / FpsAsFloat();
+    Vec3 out{};
+    const Vec3 v = At<Vec3>(Call<uint64_t>(s_, pes_fn_140A6C6D0, body, AddressOf(out), per));
+    return v.z * v.z + v.x * v.x;
+  }
+  float Course(uint32_t player) override {
+    const uint64_t body = Body(player);
+    return Call<float>(s_, pes_fn_140458740, body, kVelocity / FpsAsFloat());
+  }
+  float PerTickToo(float kmh) override { return Call<float>(s_, pes_fn_1404C8DC0, kmh); }
   float PerTick(float kmh) override { return Call<float>(s_, pes_fn_1404C8DC0, kmh); }
   uint32_t MarkerOf(uint32_t player) override { return Call<uint32_t>(s_, pes_fn_140A62850, c_.match_ai, player); }
   bool HasTimeOnTheBall(uint32_t player) override { return Call<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, player, 0.0f); }
@@ -212,7 +224,6 @@ class PesMatch : public Match {
   bool IsCrowdedOut(uint32_t player) override { return Call<bool>(s_, pes_fn_140615380, AddressOf(c_), player); }
   bool IsShutOut(uint32_t player) override { return Call<bool>(s_, pes_fn_140617480, AddressOf(c_), player); }
   bool HasTheLine(uint32_t player) override { return Call<bool>(s_, pes_fn_140612FC0, AddressOf(c_), player); }
-  bool HasTheLane(uint32_t player) override { return Call<bool>(s_, pes_fn_140613620, AddressOf(c_), player); }
   Vec3 PlaceHeRunsTo(uint32_t player) override {
     const float far = Call<float>(s_, pes_fn_1406962C0, c_.match_ai, settings_first_, player);
     Vec3 out{};
@@ -349,6 +360,13 @@ void DiagonalWorth(PesState& s) {
   s.set_x_f32(0, worth);
 }
 
+// (what the manager handed out) -> true: the man on the ball can play it along a run
+void DiagonalHasTheLane(PesState& s) {
+  const Context& c = At<Context>(s.gpr[RCX]);
+  PesMatch m(s, c, c.team);
+  s.gpr[RAX] = HasTheLane(m, Numbers{});
+}
+
 // (what the manager handed out) -> the man the run is made off
 void DiagonalManOnTheBall(PesState& s) {
   const Context& c = At<Context>(s.gpr[RCX]);
@@ -397,6 +415,7 @@ PES_REPLACE_ANSWERS(140695800, DiagonalMustEnd, 1)
 PES_REPLACE_ANSWERS(140615090, DiagonalStops, 1)
 PES_REPLACE_ANSWERS(1406138B0, DiagonalManOnTheBall, 4)
 PES_REPLACE_ANSWERS_A_FLOAT(140613910, DiagonalWorth, {s.gpr[RCX] + kRunHow, kTeamSize})
+PES_REPLACE_ANSWERS(140613620, DiagonalHasTheLane, 1)
 PES_REPLACE_ANSWERS(140615180, DiagonalFitToBreakAway, 1)
 PES_REPLACE_ANSWERS(140615770, DiagonalAtAPoint, 1)
 PES_REPLACE_ANSWERS(1406134C0, DiagonalNoBallInFront, 1)

@@ -151,6 +151,25 @@ bool HasNoBallInFront(Match& m, uint32_t player, const Numbers& n) {
   return m.BallInHisCone(player, n.ball_cone, n.ball_reach);
 }
 
+bool HasTheLane(Match& m, const Numbers& n) {
+  if (std::fabs(m.BallAcross()) > m.PitchGoalAreaHalfWidth()) return false;
+  if (m.Forward() * m.BallPlace().x > m.PitchBoxLine() - n.lane_short_of_box) return false;
+  const uint32_t carrier = m.Carrier();
+  if (carrier >= kPlayers) return false;
+  const float speed2 = m.SpeedSquared(carrier);
+  const float fast = n.lane_fast_m_per_hour / (m.FpsAsFloat() * 3600.0f);
+  if (fast * fast > speed2) {
+    const float moves = m.PerTickToo(n.lane_moves);
+    if (moves * moves > speed2 || m.Tracked(carrier) < n.tracked_least) return false;
+  }
+  const float to_the_line = m.BallPlace().z > 0.0f ? 180.0f : 0.0f, course = m.Course(carrier);
+  if (std::fabs(m.Turn(to_the_line, course)) > n.lane_to_line) return false;
+  const float facing = m.Facing(carrier);
+  if (std::fabs(m.Turn(to_the_line, facing)) > n.lane_to_line) return false;
+  const float heading = m.AttackHeading();
+  return !(std::fabs(m.Turn(heading, course)) > n.lane_from_attack) && !(std::fabs(m.Turn(heading, facing)) > n.lane_from_attack);
+}
+
 float Worth(Match& m, uint32_t player, uint8_t& how, const Numbers& n) {
   if (player >= kPlayers || !m.IsOnThePitch(player) || m.IsTheReference(player) || m.IsDown(player) || !MayRunDiagonally(m, player, n))
     return 0.0f;
@@ -190,7 +209,7 @@ float Worth(Match& m, uint32_t player, uint8_t& how, const Numbers& n) {
   if (m.IsCrowdedOut(player) || m.IsShutOut(player)) return 0.0f;
   if (!fit && !HasNoBallInFront(m, player, n)) return 0.0f;
   if (m.AskBeforeSheet(player, n.asked) && std::fabs(m.SheetAcross(number) - him.z) > n.carrier_sheet) return 0.0f;
-  if (!m.HasTheLine(player) || !m.HasTheLane(player)) return 0.0f;
+  if (!m.HasTheLine(player) || !HasTheLane(m, n)) return 0.0f;
   const Vec3 to = m.PlaceHeRunsTo(player);
   if (m.IsTakenAlready(player, to)) return 0.0f;
   if (n.close_to_ball > distance2) {

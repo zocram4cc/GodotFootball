@@ -73,6 +73,11 @@ struct Numbers {
   float beaten_cone = 60, beaten_reach = 7.5f;
   float carrier_sheet = 2;
 
+  // The lane (0x140613620).
+  float lane_short_of_box = 10;
+  float lane_fast_m_per_hour = 18000, lane_moves = 10;  // from the first he needs nothing more; km/h
+  float lane_to_line = 55, lane_from_attack = 115;
+
   // When it stops.
   float lasts = 0.2f;              // not before
 };
