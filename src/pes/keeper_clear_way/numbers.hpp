@@ -34,7 +34,7 @@ struct ClearNumbers {
   float turn_limit_deg = 120.0f, turn_limit_slow_deg = 70.0f, turn_limit_other_deg = 90.0f;
   int body_kind_slow = 4;             // what 0x140A58320 answers; OPEN: its name
   float off_kick_way_deg = 40.0f;
-  Course at_man_own{35.0f, 2.0f, 6.0f}, at_man_theirs{35.0f, 2.0f, 6.0f}, past_man{35.0f, 20.0f, 15.0f};
+  Course at_man_own{35.0f, 2.0f, 6.0f}, at_man_theirs{35.0f, 2.0f, 6.0f}, past_man{35.0f, 20.0f, 30.0f};
   float past_man_m = 20.0f;
   // The two corners of a line just short of the other goal line.
   float short_of_line_m = 5.0f;
