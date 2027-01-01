@@ -1,4 +1,4 @@
-// 0x140A4C610: how many seconds ago the analysis noted its event (+0x25930 whether, +0x2593C the frame), if it has.
+// 0x140A4C610: how many seconds until the frame the analysis noted (+0x25930 whether, +0x2593C the frame), if it is still to come.
 #include "../carrier_memory.hpp"
 #include "../pes_replace.hpp"
 
@@ -10,7 +10,7 @@ constexpr uint64_t kTeamsAnalysis = 0x18, kNoted = 0x25930, kNotedFrame = 0x2593
 constexpr uint64_t kEntryBelow = 0x38;  // one register and 0x30 bytes
 
 // (teams, out seconds) -> whether
-void SinceNoted(PesState& s) {
+void UntilNoted(PesState& s) {
   using pes::At;
   enum Register { RAX = 0, RCX = 1, RDX = 2, RSP = 4 };
   const uint64_t analysis = At<uint64_t>(s.gpr[RCX] + kTeamsAnalysis), out = s.gpr[RDX];
@@ -30,4 +30,4 @@ void SinceNoted(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140A4C610, SinceNoted, 1, {s.gpr[2], 4})
+PES_REPLACE_ANSWERS(140A4C610, UntilNoted, 1, {s.gpr[2], 4})
