@@ -3,6 +3,7 @@
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "../team_shape.hpp"
+#include "after_event.hpp"
 #include "air_target.hpp"
 #include "cross_striker.hpp"
 #include "goal_aim.hpp"
@@ -22,7 +23,8 @@
   X(141E532E0) X(140481B00) X(1405969B0) X(140A4E250) \
   X(140A4F210) X(140A4E720) X(140458740) \
   X(1405A4790) X(140A76240) X(140A4C720) X(140A57800) \
-  X(140A43110)
+  X(140A43110) X(140A63950) \
+  X(140A3E940) X(140A62960) X(140A58550)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -397,6 +399,47 @@ void AimInTheGoal(PesState& s) {
   s.gpr[RAX] = out;
 }
 
+// (the teams, a man, his team's record or 0): al
+void AfterTheEvent(PesState& s) {
+  const uint64_t teams = s.gpr[RCX];
+  const int man = int32_t(s.gpr[RDX]);
+  uint64_t team = s.gpr[R8];
+  constexpr uint64_t kMainSheets = 0x180, kSheets = 24, kSheetBytes = 116, kSheetMan = 0x20, kSheetMayByte = 0xD;
+  constexpr uint64_t kTeamHasTheBall = 0x255, kTeamPlaceRoles = 0x558, kTeamChances = 0x224, kMatchFrame = 0x1198, kTeamsEvents = 0xE0;
+  constexpr uint64_t kAbilityByte = 0x15, kFlags = 0x40;
+  constexpr uint32_t kSpecialFlag = 23, kEvent = 12, kNobodysInstruction = 13, kPlaceInstruction = 14;
+  const Frame frame(s, 0x48);
+  const auto answer = [&](bool does) { s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(does); };
+  const uint64_t match = At<uint64_t>(Main() + kMainMatch);
+  if (At<int32_t>(match + kMatchPlay) != kInPlay) return answer(false);
+  const uint64_t sheets = At<uint64_t>(Main() + kMainSheets);
+  if (uint32_t(man) <= 21)
+    for (uint64_t k = 0; k < kSheets; ++k)
+      if (At<int32_t>(sheets + k * kSheetBytes + kSheetMan) == man) {
+        if (At<uint8_t>(sheets + k * kSheetBytes + kSheetMayByte) == 0) return answer(false);
+        break;
+      }
+  const int side = place::TeamOfMan(man);
+  if (team == 0) team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
+  if (man == At<int32_t>(team + kTeamChaser) || At<uint8_t>(team + kTeamHasTheBall) != 0) return answer(false);
+  if (CallFromPesFrame<bool>(s, pes_fn_140A63950, teams, side, kNobodysInstruction, 255)) return answer(false);
+  const int in_team = uint32_t(man) <= 21 ? man % kTeamSize : 0;
+  if (CallFromPesFrame<bool>(s, pes_fn_140A63950, teams, side, kPlaceInstruction, At<uint32_t>(team + kTeamPlaceRoles + 4 * in_team))) return answer(false);
+  const uint64_t event = CallFromPesFrame<uint64_t>(s, pes_fn_140A3E940, At<uint64_t>(teams + kTeamsEvents), kEvent);
+  const uint32_t since = At<uint32_t>(match + kMatchFrame) - At<uint32_t>(event + 4);
+  const uint32_t window = uint32_t(int64_t(CallFromPesFrame<float>(s, pes_fn_141E532D0) * place::kSecondsAfter + 0.5f));
+  if (window < since) return answer(false);
+
+  const uint64_t info = CallFromPesFrame<uint64_t>(s, pes_fn_140A489F0, Main(), uint32_t(man));
+  float ability = At<uint8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_14124DAD0, info) + kAbilityByte);
+  const uint64_t sheet = CallFromPesFrame<uint64_t>(s, pes_fn_14124DAD0, info);
+  if ((At<uint32_t>(sheet + kFlags) >> kSpecialFlag & 1) != 0 &&
+      CallFromPesFrame<uint32_t>(s, pes_fn_140A62960, teams, side) == uint32_t(man))
+    ability = 99.0f;
+  const float other = float(uint8_t(CallFromPesFrame<uint64_t>(s, pes_fn_140A58550, info)));
+  answer(At<float>(team + kTeamChances + 4 * in_team) < place::ChanceAfterTheEvent(ability, other));
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -412,3 +455,4 @@ PES_REPLACE_ANSWERS(1406613F0, ShortBallHeFaces, 1)
 PES_REPLACE_ANSWERS(1405A5240, WayForwardOpen, 1)
 PES_REPLACE_ANSWERS(140644650, OpenWayAhead, 1)
 PES_REPLACE_ANSWERS(142134A40, AimInTheGoal, 8, {s.gpr[RDX], 12})
+PES_REPLACE_ANSWERS(140A54220, AfterTheEvent, 1)
