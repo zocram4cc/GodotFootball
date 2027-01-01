@@ -241,6 +241,8 @@ if(_pes_frame_layer)
       src/pes/box_man/choose.cpp
       src/pes/box_man/pes_adapter.cpp
       src/pes/number_set/pes_adapter.cpp
+      src/pes/touch_choice/choose.cpp
+      src/pes/touch_choice/pes_adapter.cpp
       src/pes/stop_list/ahead.cpp
       src/pes/stop_list/another.cpp
       src/pes/stop_list/cross.cpp
