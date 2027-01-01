@@ -233,6 +233,8 @@ if(_pes_frame_layer)
       src/pes/second_line_search/wide_spot_adapter.cpp
       src/pes/feint_at_man/at_man.cpp
       src/pes/feint_at_man/pes_adapter.cpp
+      src/pes/way_points/step.cpp
+      src/pes/way_points/pes_adapter.cpp
       src/pes/second_line_search/set_up.cpp
       src/pes/second_line_search/wide.cpp
       src/pes/second_line_search/pes_adapter.cpp
