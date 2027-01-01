@@ -40,6 +40,9 @@ struct Numbers {
   float ahead_of_line_m = 12.0f;        // m ahead of the line: this far ahead of it he counts too
   float never_behind_m = 12.0f;         // m behind the ball: further back a man never counts
   float most_across_m = 52.0f;          // m across from the ball
+
+  // Putting two lists of men in order (rank_lists.hpp).
+  uint32_t no_place = 10;               // the place noted for a man in neither list
 };
 inline constexpr Numbers kNumbers{};
 
