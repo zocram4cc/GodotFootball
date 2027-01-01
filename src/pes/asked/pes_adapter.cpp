@@ -21,6 +21,7 @@ namespace {
 
 using pes::At;
 using pes::CallFromPesFrame;
+using pes::StackRoom;
 using namespace pes::touch;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
@@ -58,6 +59,7 @@ void IsInstructed(PesState& s) {
 }
 // One of seven tactics of the side's plan, asked with 3 (OPEN what 0x1408C5030 does with it). (the match's AI, side, tactic)
 void HasTactic(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr int kTactics = 7;
   constexpr uint64_t kPlan = 0x8E08;
   const int side = int32_t(s.gpr[RDX]), tactic = int32_t(s.gpr[R8]);
@@ -82,6 +84,7 @@ void NearestTo(PesState& s) {
 }
 // The man of that side nearest a place. (the match's AI, side, the place, a switch)
 void NearestToPlace(PesState& s) {
+  const StackRoom room(s, 0x38);
   const uint64_t ai = s.gpr[RCX];
   const int side = int32_t(s.gpr[RDX]);
   const Place at = At<Place>(s.gpr[R8]);
@@ -90,6 +93,7 @@ void NearestToPlace(PesState& s) {
 }
 // The man on the ball now, or n touches ago; 255 for nobody. (the match's AI, how many back)
 void ManOnTheBall(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr uint64_t kNow = 0x2601C;
   const uint64_t ai = s.gpr[RCX];
   const int back = int32_t(s.gpr[RDX]);
@@ -112,9 +116,13 @@ uint32_t GoalkeeperOf(PesState& s, int side) {
   return number == kNobody ? kNobody : uint32_t(side * int(kTeamSize)) + number;
 }
 // (the match's AI, side)
-void Goalkeeper(PesState& s) { s.gpr[RAX] = GoalkeeperOf(s, int32_t(s.gpr[RDX])); }
+void Goalkeeper(PesState& s) {
+  const StackRoom room(s, 0x28);
+  s.gpr[RAX] = GoalkeeperOf(s, int32_t(s.gpr[RDX]));
+}
 // (the match's AI, man)
 void IsGoalkeeper(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint32_t man = uint32_t(s.gpr[RDX]);
   AnswerYes(s, man <= kLastPlayer && GoalkeeperOf(s, SideOfPlayer(int32_t(man))) == man);
 }
@@ -132,6 +140,7 @@ void SpeedLevel(PesState& s) {
 void ViewAngle(PesState& s) { AnswerFloat(s, At<float>(s.gpr[RCX] + 0x128)); }
 // One byte of his card: an ability, his height ... (the match's AI, man, which)
 void OfHisCard(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint32_t man = uint32_t(s.gpr[RDX]);
   const int64_t which = int32_t(s.gpr[R8]);
   if (man > kLastPlayer) return AnswerYes(s, false);
@@ -144,6 +153,7 @@ uint64_t SheetOf(PesState& s, uint32_t man) {
 }
 // Has he this skill? (the match's AI, man, the skill's number)
 void HasSkill(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr uint64_t kSkills = 0x48;
   const uint32_t man = uint32_t(s.gpr[RDX]);
   const int skill = int32_t(s.gpr[R8]);
@@ -151,6 +161,7 @@ void HasSkill(PesState& s) {
 }
 // Does he play in this style, in the position he has now? (the match's AI, man, the style)
 void PlaysInStyle(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint32_t man = uint32_t(s.gpr[RDX]);
   const int style = int32_t(s.gpr[R8]);
   if (man > kLastPlayer) return AnswerYes(s, false);
@@ -161,6 +172,7 @@ void PlaysInStyle(PesState& s) {
 }
 // Is he in one of the motions of a man who is down or otherwise out of it (INF)? (the match's AI, man)
 void IsDown(PesState& s) {
+  const StackRoom room(s, 0x28);
   const int motion = At<int8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48910, TheMain(), uint32_t(s.gpr[RDX])) + 1);
   constexpr int kOne = 87, kTwo = 17, kFirstOfFour = 0x50, kThree = 15;
   AnswerYes(s, motion == kOne || motion == kTwo || unsigned(motion - kFirstOfFour) <= 3 || motion == kThree);
@@ -192,9 +204,10 @@ void IsFartherUp(PesState& s) {
 void IsInHisOwnHalf(PesState& s) {
   const uint64_t ai = s.gpr[RCX];
   const uint32_t man = uint32_t(s.gpr[RDX]);
+  StackRoom room(s, 0x28);
   const uint64_t motion = man <= kLastPlayer ? CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, TheMain(), man) : 0;
   if (!motion) return AnswerYes(s, false);
-  AnswerYes(s, CallFromPesFrame<bool>(s, pes_fn_140A4C930, ai, man, At<float>(motion + kMotionPosition)));
+  AnswerYes(s, room.JumpTo<bool>(pes_fn_140A4C930, ai, man, At<float>(motion + kMotionPosition)));
 }
 // The lane a place lies in: 0 the middle, 1 and 2 the wings, as the side that attacks this way sees them. (the match's AI, the place, the way)
 void LaneOf(PesState& s) {
@@ -221,12 +234,14 @@ void ToOwnGoal(PesState& s) { AnswerFloat(s, std::sqrt(SquaredToOwnGoal(s))); }
 
 // km/h as metres a tick.
 void KmhPerTick(PesState& s) {
+  const StackRoom room(s, 0x38);
   constexpr float kMetres = 1000, kSeconds = 3600;
   const float kmh = s.x_f32(0);
   AnswerFloat(s, kmh * kMetres / (CallFromPesFrame<float>(s, pes_fn_141E532D0) * kSeconds));
 }
 // A hundred metres in so many seconds, as metres a tick.
 void HundredMetresPerTick(PesState& s) {
+  const StackRoom room(s, 0x38);
   constexpr float kHundred_m = 100;
   const float seconds = s.x_f32(0);
   AnswerFloat(s, kHundred_m / (CallFromPesFrame<float>(s, pes_fn_141E532D0) * seconds));
@@ -239,6 +254,7 @@ void StraightUp(PesState& s) {
 }
 // (a step, room for the answer) -> its bearing in the same room
 void BearingOfStep(PesState& s) {
+  const StackRoom room(s, 0x38);
   const Place step = At<Place>(s.gpr[RCX]);
   const uint64_t out = s.gpr[RDX];
   CallFromPesFrame(s, pes_fn_14046F260, out, 0.0f, 0.0f, step.along, step.across);
@@ -257,6 +273,7 @@ void IsAFreeKickComing(PesState& s) {
 }
 // Ticks since play began again after a restart; -1 while it does not go on, or when the last such event is another. (the events, the match)
 void TicksSinceTheRestart(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr int kRestarted = 5, kNoEvent = 55;
   constexpr uint64_t kDetail = 0x18;
   const uint64_t events = s.gpr[RCX], match = s.gpr[RDX];

@@ -55,6 +55,7 @@ void BearingOfNumbers(PesState& s) {
 }
 // (from, to) -> degrees, not brought below 360
 void SumOfBearingFromTo(PesState& s) {
+  const pes::StackRoom room(s, 0x28);
   const Place &from = At<Place>(s.gpr[RCX]), &to = At<Place>(s.gpr[RDX]);
   Answer(s, SumOfBearing(from.along, from.across, to.along, to.across));
 }
@@ -86,6 +87,7 @@ void SquaredApart(PesState& s) {
 
 // Where he is going, or looking while he stands: degrees. (the motion, metres a tick below which he stands)
 void WayOfMotion(PesState& s) {
+  const pes::StackRoom room(s, 0x48);
   const uint64_t motion = s.gpr[RCX];
   const float stands_below = s.x_f32(1);
   Place moved{};
@@ -94,6 +96,7 @@ void WayOfMotion(PesState& s) {
 }
 // His speed, km/h. (the motion)
 void SpeedOfMotion(PesState& s) {
+  const pes::StackRoom room(s, 0x78);
   const uint64_t motion = s.gpr[RCX];
   Place moved{};
   const float stands_below = kStandsBelow_mPerS / Call<float>(s, pes_fn_141E532D0);
@@ -113,6 +116,7 @@ void BearingBetweenMen(PesState& s) {
 }
 // From a man straight away from the goal his side attacks. (the analysis, the way a side attacks, the man)
 void BearingAwayFromGoal(PesState& s) {
+  const pes::StackRoom room(s, 0x28);
   constexpr uint64_t kOfThePositiveWay = 0x22C64, kOfTheOther = 0x22A7C;
   constexpr uint8_t kPositive = 1;
   const float kept = At<float>(s.gpr[RCX] + (uint8_t(s.gpr[RDX]) == kPositive ? kOfThePositiveWay : kOfTheOther) + int64_t(int32_t(s.gpr[R8])) * 4);
