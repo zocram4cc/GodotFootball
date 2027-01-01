@@ -19,10 +19,10 @@ struct Numbers {
 };
 inline constexpr Numbers kPes{};
 
-// 0 up to `from`, 1 from `to` on.
+// 0 up to `from`, 1 from `to` on. A value or an end that is not a number goes on to the slope, as PES's jumps do.
 inline float Ramp(float value, float from, float to, float span) {
-  if (!(from < value)) return 0.0f;
-  if (!(value < to)) return 1.0f;
+  if (from >= value) return 0.0f;
+  if (value >= to) return 1.0f;
   return (value - from) / span;
 }
 
