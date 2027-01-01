@@ -14,7 +14,7 @@ The man on the ball always keeps a carry ready: each time he decides, before any
 1. His pauses count down (after a move on the spot he makes none for 4 thoughts).
 2. The opponents are listed where they will be in 0.3 s, or at the moment his clip touches the ball (PES's `0x14212DC80`, translated).
 3. **The answer of before stays** for 0.2 s, if it was one, his motion is not a move on the spot, and the clip's touch is near (0.1 s before or after).
-4. Else: may the ball just run on (`0x142131810`, translated)? Else a way is chosen against the listed opponents (`0x14212EC20`, translated).
+4. Else: may the ball just run on (`0x142131810`, translated)? Else a way is chosen against the listed opponents (`../dribble_ways`).
 5. **Room.** Unless the goal is in front of him and close: a way that turns him more than 60 degrees is checked.
    - An opponent within 3 to 6 m (less the farther up the pitch): if he is on the side of the turn (or the turn is beyond 135 degrees) and at
      most 30 degrees outside it, the way is turned 100 degrees from where he faces, away from him.

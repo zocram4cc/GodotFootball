@@ -1,0 +1,20 @@
+# Which way does the man on the ball carry it?
+
+Called by `carrier_dribble`. PES's `0x14212EC20` is written here; the danger of one point (`0x14212E490`) stays translated.
+
+## The direction of least danger (`open_direction.hpp`)
+
+1. **Lean.** Once for each thought he picks the direction he would rather go: his course. One exception: a man is about to run across him.
+   That needs all of: he faces within 60 degrees of his course, the other man runs faster than 15 km/h, that man's next half second
+   crosses the next 5 m of the course, and the two runs meet at 30 to 150 degrees. Then the lean turns two thirds of the way from the
+   course to one of two points, chosen by the side the man crosses to (what the two points are: OPEN).
+2. **72 directions**, 5 degrees apart, **15 points** along each, from his place out to 10 m.
+3. A point costs PES's danger there, plus `0.6 w`, minus `0.06 w` for every metre it lies toward the lean (`w` is the weight the caller
+   gives). A point within 0.5 m of a line, or beyond it, costs at least 100.
+4. Near points count most: a cost counts `(1 - d/10)^p`, `p` from 3 (`w` up to 0.5) to 6 (`w` of 1 or more). `d` is the distance
+   of the point before it, so the first counts in full.
+5. The direction with the smallest sum wins.
+
+## Proof
+
+UNPROVEN: not built, not compared.
