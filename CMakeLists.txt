@@ -246,6 +246,8 @@ if(_pes_frame_layer)
       src/pes/defender_tackle/pes_adapter.cpp
       src/pes/keeper_save/save.cpp
       src/pes/keeper_save/pes_adapter.cpp
+      src/pes/keeper_block_point/point.cpp
+      src/pes/keeper_block_point/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
