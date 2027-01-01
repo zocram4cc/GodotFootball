@@ -216,6 +216,8 @@ if(_pes_frame_layer)
       src/pes/overlap_run/overlap.cpp
       src/pes/post_play_run/pes_adapter.cpp
       src/pes/post_play_run/post_play.cpp
+      src/pes/ahead_stop/stop.cpp
+      src/pes/ahead_stop/pes_adapter.cpp
       src/pes/shot_aim/aim.cpp
       src/pes/shot_aim/pes_adapter.cpp
       src/pes/centering_get_stop/pes_adapter.cpp
