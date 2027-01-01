@@ -261,6 +261,8 @@ if(_pes_frame_layer)
       src/pes/marking/may_mark.cpp
       src/pes/marking/plan.cpp
       src/pes/marking/set_pieces.cpp
+      src/pes/gauge_light/gauge.cpp
+      src/pes/gauge_light/pes_adapter.cpp
       src/pes/marking_needs/other_marker.cpp
       src/pes/marking_needs/may_leave.cpp
       src/pes/marking_needs/may_swap.cpp
