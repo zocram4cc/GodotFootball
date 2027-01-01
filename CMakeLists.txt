@@ -271,6 +271,7 @@ if(_pes_frame_layer)
       src/pes/cross_mate/pes_adapter.cpp
       src/pes/spot_worth/pes_adapter.cpp
       src/pes/singled_out/pes_adapter.cpp
+      src/pes/runner_served/pes_adapter.cpp
       src/pes/diagonal_run/diagonal.cpp
       src/pes/diagonal_run/search.cpp
       src/pes/diagonal_run/tests.cpp
