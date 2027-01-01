@@ -248,6 +248,7 @@ class Passer {
     return slot;
   }
   Vec3 BallAfter(uint32_t ticks) { return At<Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A6CF70, ball_, ticks)); }
+  Vec3& RoomForTheLane() { return At<Vec3>(bp_ - 0x58); }
   void LookAtTheBall() { CallFromPesFrame(s_, pes_fn_140A57710, ball_); }
   float OtherHeading(float walking) {
     const float limit = walking / TicksPerSecond();
@@ -296,9 +297,11 @@ class Passer {
     At<float>(SlotAt(slot) + 4) = angle;
     CallFromPesFrame(s_, pes_fn_142119E00, AddressOf(out_), SlotAt(slot));
   }
-  void AnswerRunOn(int way) {  // the third number of the answer is what the dribble remembers of the course
+  void BeginRunOn() {
     out_.what = 3;
     CallFromPesFrame(s_, pes_fn_142119D80, AddressOf(out_.way));
+  }
+  void AnswerRunOn(int way) {  // the angle is the course the dribble remembers
     out_.way = way;
     out_.angle = At<float>(AddressOf(self_) + kTrickCourse);
   }

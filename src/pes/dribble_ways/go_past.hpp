@@ -33,7 +33,8 @@ void GoPastHim(He& he, const Numbers& n, float course) {
   (void)heading;  // PES asks for it and does not use it
   const float side = he.SignedFromCourse(course, he.Angle(ball, now));
 
-  Vec3 lane_end = ball;
+  Vec3& lane_end = he.RoomForTheLane();  // PES builds it where it later builds its first answer
+  lane_end = ball;
   he.MoveAlongCourse(lane_end, n.lane);
   const Vec3 meet = he.WhereTheyMeet(ball, lane_end, now, later);
   bool turn_to_second = 0.f <= side;
@@ -80,6 +81,7 @@ void MayHeGoPastHim(He& he, const Numbers& n, float course) {
   // a run just begun is carried on
   if (he.Latest().kind == n.feint_kind && he.Latest().step == n.feint_step && he.Latest().detail == n.feint_detail &&
       !he.LatestTwoAlike()) {
+    he.BeginRunOn();
     he.AnswerRunOn(he.ChooseAWay(course, course, n.carry_weight));
     return;
   }
