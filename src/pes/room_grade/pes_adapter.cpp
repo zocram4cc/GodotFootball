@@ -39,7 +39,7 @@ void RoomGrade(PesState& s) {
   } else {
     At<uint8_t>(out + kOutRoom) = 100;
   }
-  At<uint8_t>(out + kOutOther) = Call<uint8_t>(s, pes_fn_140923FB0, At<uint64_t>(self + kSelfAi), At<uint32_t>(self + kSelfMan));
+  At<uint8_t>(out + kOutOther) = Call<uint8_t>(s, pes_fn_140923FB0, At<uint32_t>(self + kSelfMan), At<uint64_t>(self + kSelfAi));
 }
 
 }  // namespace

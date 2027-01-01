@@ -56,7 +56,7 @@ struct TriesInPes : Tries {
     const bool in = InARecord();
     int32_t& into = in ? first : early;
     into = 0;
-    return pes::CallFromPesFrame<bool>(s, pes_fn_140587EC0, AddressOf(&into), eighth, ctx);
+    return pes::CallFromPesFrame<bool>(s, pes_fn_140587EC0, AddressOf(into), eighth, ctx);
   }
   bool Try58BCF0(bool in_record) override {
     second = At<int32_t>(fifth);
@@ -64,8 +64,8 @@ struct TriesInPes : Tries {
     b40 = 0;
     (in_record ? b27 : b28) = 0;
     second67 = in_record ? 0 : 1;
-    const uint64_t a = AddressOf(in_record ? &b40 : &b28), b = AddressOf(in_record ? &b27 : &b40);
-    return pes::CallFromPesFrame<bool>(s, pes_fn_14058BCF0, AddressOf(&first), AddressOf(&second), eighth, fifth, sixth, a, b, ctx, out, 0);
+    const uint64_t a = AddressOf(in_record ? b40 : b28), b = AddressOf(in_record ? b27 : b40);
+    return pes::CallFromPesFrame<bool>(s, pes_fn_14058BCF0, AddressOf(first), AddressOf(second), eighth, fifth, sixth, a, b, ctx, out, 0);
   }
   int32_t First() override { return first; }
   bool HisMotionIs62() override {
@@ -75,7 +75,7 @@ struct TriesInPes : Tries {
     uint8_t& into = from_tail ? b27 : b28;
     into = 0;
     at21 = from_tail ? 1 : 0;
-    return pes::CallFromPesFrame<bool>(s, pes_fn_140585020, ctx, eighth, fifth, AddressOf(&into));
+    return pes::CallFromPesFrame<bool>(s, pes_fn_140585020, ctx, eighth, fifth, AddressOf(into));
   }
   bool OtherBodyIs4() override { return At<uint8_t>(Body(At<uint32_t>(seventh)) + kBodyMotion) == 4; }
   bool Try58F600() override { return pes::CallFromPesFrame<bool>(s, pes_fn_14058F600, ctx, out, eighth); }
@@ -86,7 +86,7 @@ struct TriesInPes : Tries {
   }
   bool ByteOf6th() override { return At<uint8_t>(sixth) != 0; }
   bool Try58C870(bool& other) override {
-    const bool yes = pes::CallFromPesFrame<bool>(s, pes_fn_14058C870, AddressOf(&first), AddressOf(&b27), AddressOf(&b40), eighth, fifth,
+    const bool yes = pes::CallFromPesFrame<bool>(s, pes_fn_14058C870, AddressOf(first), AddressOf(b27), AddressOf(b40), eighth, fifth,
                                                  sixth, ctx, out, 0);
     other = b27 != 0;
     return yes;
@@ -95,9 +95,9 @@ struct TriesInPes : Tries {
     return At<float>(pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A57800, At<uint64_t>(Data() + kDataBall)) + 4);
   }
   bool Try58E680() override {
-    return pes::CallFromPesFrame<bool>(s, pes_fn_14058E680, AddressOf(&first), eighth, fifth, sixth, ctx, out, AddressOf(&b40));
+    return pes::CallFromPesFrame<bool>(s, pes_fn_14058E680, AddressOf(first), eighth, fifth, sixth, ctx, out, AddressOf(b40));
   }
-  bool Try5879E0() override { return pes::CallFromPesFrame<bool>(s, pes_fn_1405879E0, AddressOf(&first), eighth, ctx); }
+  bool Try5879E0() override { return pes::CallFromPesFrame<bool>(s, pes_fn_1405879E0, AddressOf(first), eighth, ctx); }
   bool ByteOf4th() override {
     b27 = 0;
     return At<uint8_t>(fourth) != 0;
@@ -106,8 +106,8 @@ struct TriesInPes : Tries {
   bool Try588B60() override {
     b28 = 0, b40 = 0, b27 = 0, first = 0;
     std::memset(place, 0, 12);
-    return pes::CallFromPesFrame<bool>(s, pes_fn_140588B60, AddressOf(&first), eighth, ctx, AddressOf(place), AddressOf(&b28),
-                                       AddressOf(&b40), AddressOf(&b27), 0);
+    return pes::CallFromPesFrame<bool>(s, pes_fn_140588B60, AddressOf(first), eighth, ctx, AddressOf(place), AddressOf(b28),
+                                       AddressOf(b40), AddressOf(b27), 0);
   }
   bool MotionIsTurning() override {
     body = Body(Man());

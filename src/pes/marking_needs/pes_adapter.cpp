@@ -209,7 +209,7 @@ struct LeaveInPes : LeaveQuestions {
   uint32_t Opponent(uint32_t place) override {
     uint32_t marked = uint32_t(marking.marks[place]);
     int32_t mine = side.side;
-    const uint32_t other = pes::CallFromPesFrame<uint32_t>(s, pes_fn_140456EA0, AddressOf(&mine));
+    const uint32_t other = pes::CallFromPesFrame<uint32_t>(s, pes_fn_140456EA0, AddressOf(mine));
     return other * 11 + marked;
   }
   int32_t FramesIn(float seconds) override {
@@ -625,7 +625,7 @@ struct RestartInPes : RestartQuestions {
       Entry of[2][11];
       uint8_t count[2];
     } list{};
-    pes::CallFromPesFrame(s, pes_fn_1404567E0, AddressOf(&list));
+    pes::CallFromPesFrame(s, pes_fn_1404567E0, AddressOf(list));
     for (uint32_t i = 0; i < 11; ++i) {
       const uint64_t now = At<uint64_t>(Data() + kDataMatch);
       const uint32_t number = uint32_t(side.side) * 11 + i;
@@ -638,7 +638,7 @@ struct RestartInPes : RestartQuestions {
       list.of[to][list.count[to]] = {int32_t(number), z * z + x * x};
       ++list.count[to];
     }
-    pes::CallFromPesFrame(s, pes_fn_140A79640, AddressOf(&list), 0);
+    pes::CallFromPesFrame(s, pes_fn_140A79640, AddressOf(list), 0);
     const uint32_t first = uint32_t(list.of[side.side < 2 ? side.side : 0][0].man);
     if (first > 21) return false;
     man_place = first % 11;
@@ -892,7 +892,7 @@ struct RoleInPes : RoleQuestions {
     const float z = At<float>(analysis + kAnalysisBallZ), x = At<float>(analysis + kAnalysisBallX);
     uint8_t way = At<uint8_t>(of + kTeamForward);
     const uint64_t field = At<uint64_t>(Data() + kDataField);
-    return (pes::CallFromPesFrame<uint32_t>(s, pes_fn_140A72E70, field, x, z, AddressOf(&way)) >> 10) & 1;
+    return (pes::CallFromPesFrame<uint32_t>(s, pes_fn_140A72E70, field, x, z, AddressOf(way)) >> 10) & 1;
   }
   bool IsNamed4B14() override { return At<uint32_t>(team + kTeamNamed4B14) == man; }
   bool HasSetPieceState() override { return At<int32_t>(Team() + kTeamSetPieceState) != 0; }
@@ -925,7 +925,7 @@ struct GoalSideInPes : GoalSideQuestions {
   float DegreesToGoal() override {
     alignas(16) float goal[4] = {goal_x, 0.0f, 0.0f, 0.0f};
     float out = 0.0f;
-    pes::CallFromPesFrame(s, pes_fn_140439E50, AddressOf(&out), him_at, AddressOf(goal));
+    pes::CallFromPesFrame(s, pes_fn_140439E50, AddressOf(out), him_at, AddressOf(goal));
     return out;
   }
   float Apart(float a, float b) override { return pes::CallFromPesFrame<float>(s, pes_fn_14043A0A0, a, b); }
@@ -1012,7 +1012,7 @@ struct OutInPes : OutQuestions {
   }
   uint8_t Asks53F90() override {
     uint32_t nobody = 0xFF;
-    return pes::CallFromPesFrame<uint8_t>(s, pes_fn_140A53F90, side.teams, AddressOf(&nobody));
+    return pes::CallFromPesFrame<uint8_t>(s, pes_fn_140A53F90, side.teams, AddressOf(nobody));
   }
   bool Motion65() override { return At<uint8_t>(Body() + kBodyMotion) == 65; }
   bool FarPastOurLineOrBall(float metres) override {

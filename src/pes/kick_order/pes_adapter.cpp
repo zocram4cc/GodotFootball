@@ -49,7 +49,7 @@ struct OrderInPes : Questions {
     field = At<uint64_t>(Data() + kDataField);
     records = At<uint64_t>(Data() + kDataRecords);
     forward = At<uint8_t>(team + kTeamForward);
-    return pes::CallFromPesFrame<uint32_t>(s, pes_fn_140A72E70, field, At<float>(asked), At<float>(asked + 8), AddressOf(&forward));
+    return pes::CallFromPesFrame<uint32_t>(s, pes_fn_140A72E70, field, At<float>(asked), At<float>(asked + 8), AddressOf(forward));
   }
   void AimInRegion(int kind) override {
     const uint64_t to = pes::CallFromPesFrame<uint64_t>(s, pes_fn_14050D250, AddressOf(given), kind, field, asked);

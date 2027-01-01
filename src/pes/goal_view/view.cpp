@@ -20,12 +20,12 @@ void Clear(PesState& s, View& view) {
   view.flags = 0;
   constexpr float kSet[8] = {11, 12, 18, 24, 16, 22, 15, 40};
   for (int i = 0; i < 8; ++i) view.unknown_180[i] = kSet[i];
-  for (Slot& slot : view.slots) pes::CallFromPesFrame(s, pes_fn_140698910, AddressOf(&slot));
+  for (Slot& slot : view.slots) pes::CallFromPesFrame(s, pes_fn_140698910, AddressOf(slot));
 }
 
 void Make(PesState& s, View& view) {
-  for (Slot& slot : view.slots) pes::CallFromPesFrame(s, pes_fn_140698320, AddressOf(&slot));
-  pes::CallFromPesFrame(s, pes_fn_140699610, AddressOf(&view));
+  for (Slot& slot : view.slots) pes::CallFromPesFrame(s, pes_fn_140698320, AddressOf(slot));
+  pes::CallFromPesFrame(s, pes_fn_140699610, AddressOf(view));
 }
 
 }  // namespace pes::goal_view

@@ -38,8 +38,10 @@ inline void (*g_heap_take_again)(uint64_t at) = nullptr;
 #ifdef PES_CHECK
 void HeapTaken(uint64_t at, uint64_t bytes);  // the match's heap tells the check
 void HeapGivenBack(uint64_t at);
+void TellWhichOfOurs();  // the function written by hand that runs now, for a crash
 void ReportReplaced();  // every function's calls and differences, to stderr: for an end that runs no atexit
 #else
+inline void TellWhichOfOurs() {}
 inline void ReportReplaced() {}
 inline void HeapTaken(uint64_t, uint64_t) {}
 inline void HeapGivenBack(uint64_t) {}

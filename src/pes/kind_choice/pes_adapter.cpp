@@ -24,13 +24,13 @@ constexpr uint64_t kKind = 0x11B0, kAnswered = 0x7C9, kCleared = 0x7CB, kCleared
 bool Handle(PesState& s, uint64_t object, uint64_t record, uint64_t third, uint64_t fourth) {
   switch (pes::kind_choice::Of(At<uint8_t>(record + kKind))) {
     case Handler::k927360: CallFromPesFrame(s, pes_fn_140927360, object, record, third, fourth); break;
-    case Handler::k926E40: CallFromPesFrame(s, pes_fn_140926E40, object, record, fourth); break;
-    case Handler::k926EF0: CallFromPesFrame(s, pes_fn_140926EF0, object, record, third); break;
-    case Handler::k926690: CallFromPesFrame(s, pes_fn_140926690, object, fourth, third); break;
-    case Handler::k926C90: CallFromPesFrame(s, pes_fn_140926C90, object, record, third); break;
-    case Handler::k9266E0: CallFromPesFrame(s, pes_fn_1409266E0, object, record, fourth); break;
+    case Handler::k926E40: CallFromPesFrame(s, pes_fn_140926E40, object, record, fourth, fourth); break;
+    case Handler::k926EF0: CallFromPesFrame(s, pes_fn_140926EF0, object, record, third, fourth); break;
+    case Handler::k926690: CallFromPesFrame(s, pes_fn_140926690, object, fourth, third, fourth); break;
+    case Handler::k926C90: CallFromPesFrame(s, pes_fn_140926C90, object, record, third, fourth); break;
+    case Handler::k9266E0: CallFromPesFrame(s, pes_fn_1409266E0, object, record, fourth, fourth); break;
     case Handler::k9270F0:
-      if (CallFromPesFrame<bool>(s, pes_fn_1409270F0, object, record, third)) break;
+      if (CallFromPesFrame<bool>(s, pes_fn_1409270F0, object, record, third, fourth)) break;
       At<uint8_t>(object + kCleared) = 0;
       At<uint8_t>(object + kClearedToo) = 0;
       At<uint8_t>(object + kAnswered) = 1;

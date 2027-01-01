@@ -4,9 +4,17 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <map>
 #include <string>
+#include <unordered_set>
+#include <utility>
 #include <vector>
+
+#include <execinfo.h>
+#include <unistd.h>
+
+extern "C" const char __executable_start;
 
 #include "pes_replace.hpp"
 
@@ -23,7 +31,7 @@ constexpr uint64_t kHomeBytes = 0x28;                           // the return ad
 constexpr int kReportsMax = 20;
 
 struct Tally {
-  uint64_t calls = 0, differ = 0;
+  uint64_t calls = 0, differ = 0, by_itself = 0;
 };
 std::map<std::string, Tally> g_tally;
 int g_reports = 0;
@@ -57,10 +65,55 @@ HeapUse* g_heap_use = nullptr;  // of the call that is watched
 // ours may store it straight through At<T>(), which no log sees.
 std::vector<Written>* g_named_below = nullptr;
 bool g_in_theirs = false;       // PES's side of a check runs
+uint64_t g_differences = 0;
+const char* g_ours_now = nullptr;  // the function of ours that runs
+
+// PES_LEAVE names a file of functions (addresses) that stay PES's: to look at the others while one of ours is known to be wrong.
+bool IsLeftToPes(const char* name) {
+  static const std::unordered_set<std::string> left = [] {
+    std::unordered_set<std::string> names;
+    const char* const file = std::getenv("PES_LEAVE");
+    std::ifstream in(file ? file : "");
+    for (std::string one; in >> one;) names.insert(one);
+    return names;
+  }();
+  return !left.empty() && left.contains(name);
+}
+
+}  // namespace
+void TellWhichOfOurs() {
+  const char* const name = g_ours_now ? g_ours_now : g_in_theirs ? "PES's side" : "none of ours";
+  for (const char* part : {"check: ended in ", name, "\n"})
+    if (write(2, part, std::strlen(part)) < 0) break;
+  void* frames[40];
+  const int depth = backtrace(frames, 40);
+  std::fputs("check: at", stderr);
+  for (int i = 0; i < depth; ++i) std::fprintf(stderr, " %#lx", static_cast<unsigned long>(static_cast<const char*>(frames[i]) - &__executable_start));  // for addr2line
+  std::fputs("\n", stderr);
+}
+namespace {
+
+// A crash says in which function of ours it was. SIGTERM too, for one that does not come back.
+void TellWhere(int signal) {
+  TellWhichOfOurs();
+  std::signal(signal, SIG_DFL);
+  std::raise(signal);
+}
+const bool g_tells_where = [] {
+  static char stack[65536];
+  const stack_t other{stack, 0, sizeof stack};
+  sigaltstack(&other, nullptr);
+  struct sigaction on_end{};
+  on_end.sa_handler = TellWhere;
+  on_end.sa_flags = SA_ONSTACK | SA_NODEFER;
+  for (const int signal : {SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGTERM}) sigaction(signal, &on_end, nullptr);
+  return true;
+}();
 
 void Report() {
   for (const auto& [name, t] : g_tally)
-    std::fprintf(stderr, "check %s: %llu calls, %llu differ\n", name.c_str(), static_cast<unsigned long long>(t.calls), static_cast<unsigned long long>(t.differ));
+    std::fprintf(stderr, "check %s: %llu calls, %llu differ%s\n", name.c_str(), static_cast<unsigned long long>(t.calls), static_cast<unsigned long long>(t.differ),
+                 t.by_itself ? ", by itself" : "");
 }
 // The match's reader ends it by closing the pipe.
 const bool g_reports_at_end = (std::signal(SIGPIPE, [](int) { Report(); std::_Exit(0); }), std::atexit(Report) == 0);
@@ -109,7 +162,7 @@ uint64_t ReplacedDiffer() {
 
 void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written,
                    int answer_bytes) {
-  if (g_in_theirs) return theirs(s);  // called by PES's side of a check
+  if (g_in_theirs || IsLeftToPes(name)) return theirs(s);  // called by PES's side of a check, or named in PES_LEAVE
   g_in_theirs = true;
   Tally& tally = g_tally[name];
   ++tally.calls;
@@ -183,7 +236,10 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   for (const Stray& w : strays) Byte(w.at) = w.before;
   std::vector<Written> below, *const outer_below = g_named_below;
   g_named_below = &below;
+  const char* const outer_name = std::exchange(g_ours_now, name);
+  const uint64_t differences_before = g_differences;
   const HeapUse our_heap = watched(ours, our_stores);
+  g_ours_now = outer_name;
   g_named_below = outer_below;
   if (outer_below) {
     outer_below->insert(outer_below->end(), written.begin(), written.end());
@@ -242,11 +298,16 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
     ++k;
   }
   tally.differ += differs;
+  if (differs && g_differences == differences_before) ++tally.by_itself;  // not because of one it called
+  g_differences += differs;
 }
 
-void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char*, std::initializer_list<Written> written) {
+void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char* name, std::initializer_list<Written> written) {
   if (!g_in_theirs && g_named_below) g_named_below->insert(g_named_below->end(), written.begin(), written.end());
-  g_in_theirs ? theirs(s) : ours(s);
+  if (g_in_theirs || IsLeftToPes(name)) return theirs(s);
+  const char* const outer_name = std::exchange(g_ours_now, name);
+  ours(s);
+  g_ours_now = outer_name;
 }
 
 }  // namespace pes

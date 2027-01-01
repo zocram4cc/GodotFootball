@@ -90,7 +90,7 @@ struct FlagsInPes : Questions {
   bool IsTeamChaser() override { return At<uint32_t>(team + kTeamChaser) == Man(); }
   bool FacingAway(float degrees) override {
     float unused = 0.0f;
-    pes::CallFromPesFrame(s, pes_fn_140439E50, AddressOf(&unused), player + kPlayerPosition, thing + kBodyPoint);
+    pes::CallFromPesFrame(s, pes_fn_140439E50, AddressOf(unused), player + kPlayerPosition, thing + kBodyPoint);
     const float to = At<float>(analysis + kAnalysisManAngles + 4 * int64_t(int32_t(Man())));
     const uint64_t at = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A57710, ball);
     return pes::CallFromPesFrame<float>(s, pes_fn_140481B00, at, to) > degrees;
