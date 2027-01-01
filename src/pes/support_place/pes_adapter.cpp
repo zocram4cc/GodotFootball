@@ -6,6 +6,7 @@
 #include "air_target.hpp"
 #include "cross_striker.hpp"
 #include "over_his_reach.hpp"
+#include "short_ball.hpp"
 #include "numbers.hpp"
 #include "support_place.hpp"
 
@@ -15,7 +16,7 @@
   X(1405DFC70) X(1405DFE40) X(140A489D0) \
   X(140A64030) X(140A61E00) \
   X(140A900E0) X(140A489F0) X(14124DAD0) X(140A6CF70) \
-  X(141E532E0)
+  X(141E532E0) X(140481B00)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -254,6 +255,28 @@ void BallOverHim(PesState& s) {
   s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(over);
 }
 
+// (the checker: 0x140A627E0 takes it, +0x18 what the choice knows; a man, unused; a point): al
+void ShortBallHeFaces(PesState& s) {
+  const uint64_t checker = s.gpr[RCX];
+  const Vec3& to = At<Vec3>(s.gpr[R8]);
+  constexpr uint64_t kKnows = 0x18, kFromX = 0x2482C, kFromZ = 0x24834;
+  const Frame frame(s, 0x28);
+  const uint32_t owner = CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, checker, 0);
+  bool may = false;
+  if (owner <= 21) {
+    const uint64_t match = At<uint64_t>(Main() + kMainMatch);
+    const bool dead_ball_taken = At<int32_t>(match + kMatchPlay) != kInPlay && At<int32_t>(match + kMatchRestartStep) == 2;
+    const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), owner);
+    const uint64_t knows = At<uint64_t>(checker + kKnows);
+    const place::Point from{At<float>(knows + kFromX), 0, At<float>(knows + kFromZ)}, point{to.x, 0, to.z};
+    const float bearing =
+        place::BearingDegrees(from, point, [&](float x, float z) { return CallFromPesFrame<float>(s, pes_fn_140A92D40, x, z); });
+    if (dead_ball_taken || place::FacesEnough(CallFromPesFrame<float>(s, pes_fn_140481B00, body + kBodyHeading, bearing)))
+      may = place::WithinShortBall(from, {to.x, 0, to.z});
+  }
+  s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(may);
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -265,3 +288,4 @@ PES_REPLACE_ANSWERS(1405A5FF0, StrikerForTheCross, 1)
 PES_REPLACE_ANSWERS(14061B590, AirTarget, 1)
 PES_REPLACE_ANSWERS(14052A080, MarkingLinesCross, 1)
 PES_REPLACE_ANSWERS(1405082D0, BallOverHim, 1)
+PES_REPLACE_ANSWERS(1406613F0, ShortBallHeFaces, 1)
