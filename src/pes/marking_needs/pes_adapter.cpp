@@ -6,6 +6,7 @@
 #include "../pes_replace.hpp"
 #include "among_set_men.hpp"
 #include "at_restart.hpp"
+#include "by_the_spot.hpp"
 #include "goal_side.hpp"
 #include "inside_ball.hpp"
 #include "left_alone.hpp"
@@ -1126,8 +1127,84 @@ void Pair(PesState& s) {
   s.gpr[RAX] = may;
 }
 
+// 0x14052C720's questions, answered from PES.
+struct AloneInPes : AloneQuestions {
+  PesState& s;
+  const Side& side;
+  const uint32_t man;
+  uint64_t analysis = 0;
+  AloneInPes(PesState& state, const Side& sd, uint32_t man_) : s(state), side(sd), man(man_) {}
+  bool NotThisRestart() override {
+    const uint64_t match = At<uint64_t>(s.rd(kData, 8) + kDataMatch);
+    if (At<int32_t>(match + kMatchPlay) == 1 || At<int32_t>(match + kMatchRestart) != 4 || man > 21) return true;
+    analysis = At<uint64_t>(side.teams + kTeamsAnalysis);
+    return false;
+  }
+  uint32_t Nearest(int rank) override {
+    const uint32_t other = side.side == 0 ? 1u : 0u;
+    return At<uint32_t>(analysis + kAnalysisSpotDistances - 4 + 8 * uint64_t(other * 11 + rank));
+  }
+  float MetresFromSpot(uint32_t number) override {
+    const uint32_t slot = At<uint8_t>(analysis + kAnalysisSpotSlot + number) + (number < 11 ? 0 : 11);
+    return pes::CallFromPesFrame<float>(s, pes_fn_1415A1780, At<float>(analysis + kAnalysisSpotDistances + 8 * uint64_t(slot)));
+  }
+};
+
+// (side, man, a man or none) -> whether one of theirs is alone by the spot
+void Alone(PesState& s) {
+  constexpr uint64_t kBelow = 0x38;  // one register and 0x30 bytes
+  const Side& side = At<const Side>(s.gpr[RCX]);
+  const uint32_t man = uint32_t(s.gpr[RDX]), given = uint32_t(s.gpr[R8]);
+  s.gpr[RSP] -= kBelow;
+  AloneInPes questions(s, side, man);
+  const bool alone = OneAloneByTheSpot(questions, Numbers{}, man, given);
+  s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = alone;
+}
+
+// 0x140529F60's questions, answered from PES.
+struct AreaInPes : AreaQuestions {
+  PesState& s;
+  const Side& side;
+  uint64_t field = 0, coming = 0;
+  int8_t forward = 0;
+  AreaInPes(PesState& state, const Side& sd) : s(state), side(sd) {}
+  uint64_t Data() { return s.rd(kData, 8); }
+  uint64_t Analysis() { return At<uint64_t>(side.teams + kTeamsAnalysis); }
+  bool NotThisBall() override {
+    const uint64_t record = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A3E190, At<uint64_t>(side.teams + kTeamsEvents), 0);
+    return At<int32_t>(record + kEventKind) != 5 || At<int32_t>(record) != 3;
+  }
+  void Read() override {
+    const uint64_t team = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Data(), side.side);
+    forward = At<int8_t>(team + kTeamForward);
+    field = At<uint64_t>(Data() + kDataField);
+    coming = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A57800, At<uint64_t>(Data() + kDataBall));
+  }
+  float Forward() override { return float(forward); }
+  float ComingX() override { return At<float>(coming); }
+  float ComingZ() override { return At<float>(coming + 8); }
+  float BallX() override { return At<float>(Analysis() + kAnalysisBallX); }
+  float BallZ() override { return At<float>(Analysis() + kAnalysisBallZ); }
+  float BoxLine() override { return At<float>(field + kFieldBoxLine); }
+  float BoxHalfWidth() override { return At<float>(field + kFieldBoxHalfWidth); }
+};
+
+// (side) -> whether the ball is for our area
+void Area(PesState& s) {
+  constexpr uint64_t kBelow = 0x48;  // one register and 0x40 bytes
+  const Side& side = At<const Side>(s.gpr[RCX]);
+  s.gpr[RSP] -= kBelow;
+  AreaInPes questions(s, side);
+  const bool coming = BallForOurArea(questions, Numbers{});
+  s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = coming;
+}
+
 }  // namespace
 
+PES_REPLACE_ANSWERS(14052C720, Alone, 1)
+PES_REPLACE_ANSWERS(140529F60, Area, 1)
 PES_REPLACE_ANSWERS(140527E10, Pair, 1)
 PES_REPLACE_ANSWERS(140529490, InsideBall, pes::kAnswersAFloat)
 PES_REPLACE_ANSWERS(140528070, Out, 1)

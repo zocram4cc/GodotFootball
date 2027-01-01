@@ -131,6 +131,13 @@ struct Numbers {
   // --- may this man be paired with that opponent (0x140527E10) ---
   // A man of kind 1 whose place is inside the box's width (by 2 m) leaves a wider opponent near the ball alone.
   float place_wide_m = 2.0f, ball_within_m = 20.0f;
+
+  // --- one of theirs alone by the spot at a restart of kind 4 (0x14052C720) ---
+  // The nearest is within 15 m, the second beyond 19; both 2 m closer to each other when a man is given.
+  float alone_first_m = 15.0f, alone_second_m = 19.0f, alone_given_m = 2.0f;
+
+  // --- the ball is in or going into our area (0x140529F60) ---
+  float area_front_m = 4.0f;  // metres past the field's +0x18 line
 };
 
 }  // namespace pes::marking_needs
