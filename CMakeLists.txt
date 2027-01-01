@@ -147,6 +147,7 @@ if(_pes_frame_layer)
       src/pes/avoidance/avoidance.cpp
       src/pes/avoidance/pes_adapter.cpp
       src/pes/asked/pes_adapter.cpp
+      src/pes/asked_more/pes_adapter.cpp
       src/pes/bearings/bearings.cpp
       src/pes/bearings/pes_adapter.cpp
       src/pes/ball_flight/flight.cpp
