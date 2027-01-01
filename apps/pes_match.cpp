@@ -50,6 +50,9 @@
 #include "pes/player_skills/give.hpp"
 #include "pes/pes_replace.hpp"
 #include "pes/player_skills/names.hpp"
+#ifdef PES_CHECK
+#include "../tests/made_up/made_up.hpp"
+#endif
 #include "pes_match_addresses.hpp"
 #include "pes_match_answers.hpp"
 #include "pes_match_boot.hpp"
@@ -185,6 +188,7 @@ void TakeSystemFile(Options& options) {
 
 void OnTrouble(const char* what, uint64_t at, bool time_ran_out) {
   char line[128];
+  pes::TellWhichOfOurs();
   std::snprintf(line, sizeof line, "pes_match: frame %d: %s at %#llx\n", g_frame_number, time_ran_out ? "loops" : what, static_cast<unsigned long long>(at));
   std::fputs(line, stderr);
   std::_Exit(1);
@@ -457,6 +461,10 @@ int PlayFrames(const Options& options, const StartScript& script, Orders& orders
     PressContinue();
     PlayReplay();
     SaveStateIfAsked();
+#ifdef PES_CHECK
+    StartFromCapture();
+    pes::made_up::AfterFrame(g_cpu, g_frame_number);
+#endif
     const float frame_ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
     os::EndAfter(0);  // waiting for the reader is not looping
 #ifdef PES_EMULATE

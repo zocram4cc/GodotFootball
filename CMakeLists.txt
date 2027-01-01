@@ -313,6 +313,20 @@ if(_pes_frame_layer)
        src/pes/trap_target/target.cpp src/pes/trap_target/pes_adapter.cpp
        src/pes/ball_owner/owner.cpp src/pes/ball_owner/pes_adapter.cpp
        src/pes/trap_permission/permission.cpp src/pes/trap_permission/pes_adapter.cpp)
+  # What PES's rules ask most: bearings, men, orders, records (src/pes/asked and the like).
+  list(APPEND _pes_by_hand src/pes/asked/pes_adapter.cpp
+       src/pes/asked_more/pes_adapter.cpp
+       src/pes/asked_of_men/pes_adapter.cpp
+       src/pes/asked_rest/pes_adapter.cpp
+       src/pes/bearings/bearings.cpp
+       src/pes/bearings/pes_adapter.cpp
+       src/pes/dribble_target/pes_adapter.cpp
+       src/pes/event_records/pes_adapter.cpp
+       src/pes/kept_thoughts/pes_adapter.cpp
+       src/pes/match_registry/pes_adapter.cpp
+       src/pes/order_traits/pes_adapter.cpp
+       src/pes/side_orders/pes_adapter.cpp
+       src/pes/small_records/pes_adapter.cpp)
   set_source_files_properties(${_pes_by_hand} ${_pes_by_hand_unproven} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
   add_executable(pes_match apps/pes_match.cpp apps/pes_match_answers.cpp apps/pes_match_builds.cpp apps/pes_match_camera.cpp apps/pes_match_crt.cpp apps/pes_match_dispatch.cpp apps/pes_match_files.cpp apps/pes_match_flow.cpp apps/pes_match_frame.cpp apps/pes_match_heap.cpp apps/pes_match_hud.cpp apps/pes_match_men.cpp apps/pes_match_overrides.cpp apps/pes_match_pads.cpp apps/pes_match_people.cpp apps/pes_match_process.cpp apps/pes_match_state.cpp apps/pes_match_streams.cpp apps/pes_match_coach.cpp apps/pes_match_debug.cpp apps/pes_match_drawing.cpp apps/pes_match_jobs.cpp apps/pes_match_objects.cpp apps/pes_match_nets.cpp apps/pes_match_light.cpp apps/pes_match_popups.cpp apps/pes_match_sound.cpp apps/pes_match_abilities.cpp apps/pes_match_team_file.cpp apps/pes_match_teams.cpp apps/pes_match_record.cpp src/pes/saves/match_file.cpp src/pes/editsave.cpp src/pes/saves/save.cpp src/pes/saves/team_file.cpp src/pes/saves/format.cpp src/pes/saves/edit_folder.cpp src/pes/saves/system_file.cpp src/pes/vfs.cpp src/pes/vfs_sider.cpp src/pes/stadium_pack.cpp src/pes/cpk.cpp src/pes/lighting.cpp src/pes/atsh.cpp src/pes/sun_sky.cpp src/pes/fox2.cpp src/pes/fpk.cpp src/pes/strcode.cpp src/pes/exe.cpp src/pes/mtar.cpp src/pes/sound_bank.cpp src/pes/hca.cpp src/pes/sound_mix.cpp src/pes/match_report.cpp
                  apps/pes_match_boot.cpp apps/pes_match_boot_folders.cpp apps/pes_match_boot_nets.cpp apps/pes_match_no_graphics.cpp src/pes/fmdl.cpp src/pes/officials/draw.cpp
@@ -360,9 +374,19 @@ endif()
 if(_pes_frame_layer)
   get_target_property(_sources pes_match SOURCES)
   get_target_property(_link_options pes_match LINK_OPTIONS)
-  add_executable(pes_match_check EXCLUDE_FROM_ALL ${_sources} ${_pes_by_hand_unproven} src/pes/pes_check.cpp)
+  file(GLOB _made_up CONFIGURE_DEPENDS tests/made_up/*.cpp)  # cases for what no match reaches (made_up.hpp)
+  add_executable(pes_match_check EXCLUDE_FROM_ALL ${_sources} ${_pes_by_hand_unproven} ${_made_up} src/pes/pes_check.cpp)
   target_compile_definitions(pes_match_check PRIVATE PES_CHECK)
   target_link_options(pes_match_check PRIVATE ${_link_options})
+  set(GF_PES_COUNT_LINES "" CACHE STRING "folders of src/pes whose lines pes_match_check counts for gcov, to see that every one of them has run")
+  foreach(_folder ${GF_PES_COUNT_LINES})
+    file(GLOB _counted src/pes/${_folder}/*.cpp)
+    set_property(SOURCE ${_counted} APPEND PROPERTY COMPILE_OPTIONS --coverage -O1)
+    target_link_options(pes_match_check PRIVATE --coverage)
+  endforeach()
+  if(GF_PES_COUNT_LINES)
+    set_property(SOURCE src/pes/pes_check.cpp APPEND PROPERTY COMPILE_DEFINITIONS PES_COUNTS_LINES)
+  endif()
   if(WIN32)  # the emulator's own package for Windows, whichever system builds
     FetchContent_Declare(unicorn DOWNLOAD_NAME unicorn.zip URL_HASH SHA256=3ed28682a80af74165e7536dc1407fb4cd21250ccea41c1930f66a91b5b0683c
       URL https://files.pythonhosted.org/packages/27/fa/5c8fc1725ca1c98eaefaf8f9ac27e1e5b4e919bf0862f26f3b8a14b6886e/unicorn-2.1.0-py2.py3-none-win_amd64.whl)
