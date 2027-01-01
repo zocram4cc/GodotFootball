@@ -33,7 +33,7 @@
   X(140A3B320) X(14043B870) X(141084130) \
   X(140A62FE0) X(140A3E190) X(140A60300) X(140A60530) X(140A6CBD0) X(140A62EA0) \
   X(1406405C0) X(140A63020) \
-  X(140456EA0) X(140A60340)
+  X(140456EA0) X(140A60340) X(1405082D0) X(140A4F720)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -640,6 +640,20 @@ void HowLongToWait(PesState& s) {
   s.gpr[RAX] = place::WaitFrames(sixtieths, CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0));
 }
 
+// (out: the flag, the asker: +4 his number, +0x38 what the choice knows; a point): al is always 0
+void IsThePointFree(PesState& s) {
+  const uint64_t flag = s.gpr[RCX], asker = s.gpr[RDX], point_at = s.gpr[R8];
+  const int man = At<int32_t>(asker + 4);
+  const uint64_t knows = At<uint64_t>(asker + 0x38);
+  const Frame frame(s, 0x38);
+  const uint32_t opponents = uint32_t(place::TeamOfMan(man)) ^ 1;
+  const bool over = CallFromPesFrame<bool>(s, pes_fn_1405082D0, asker);
+  const place::FreeAround free = place::HowFreeMustItBe(over);
+  const uint8_t ahead = free.ahead_quarter_seconds ? uint8_t(CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0) >> 2) : 0;
+  if (!CallFromPesFrame<bool>(s, pes_fn_140A4F720, knows, point_at, opponents, free.metres, ahead, uint16_t{0})) At<uint8_t>(flag) = 1;
+  s.gpr[RAX] = s.gpr[RAX] & ~uint64_t{0xFF};
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -661,3 +675,4 @@ PES_REPLACE_ANSWERS(14050D8C0, NeitherShotNorBackPass, 1)
 PES_REPLACE(140631420, NarrowHisPlace, {s.gpr[R8] + 8, 4})
 PES_REPLACE_ANSWERS(1405A5670, RoomAhead, 1)
 PES_REPLACE_ANSWERS(142110700, HowLongToWait, 4)
+PES_REPLACE_ANSWERS(140587920, IsThePointFree, 1, {s.gpr[RCX], 1})

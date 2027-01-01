@@ -19,3 +19,14 @@ bool BallGoesOver(float reach_metres, BallHeight ball_height, Step frames_betwee
 }
 
 }  // namespace pes::support_place
+
+namespace pes::support_place {
+
+// Asked for a point (0x14058E700): it is marked free when no opponent is within 9 m of it; if the ball goes over him, within 7 m a quarter second on.
+struct FreeAround {
+  float metres;
+  int ahead_quarter_seconds;
+};
+inline FreeAround HowFreeMustItBe(bool ball_goes_over_him) { return ball_goes_over_him ? FreeAround{7.0f, 1} : FreeAround{9.0f, 0}; }
+
+}  // namespace pes::support_place
