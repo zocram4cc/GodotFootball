@@ -183,6 +183,7 @@ void TakeSystemFile(Options& options) {
 
 void OnTrouble(const char* what, uint64_t at, bool time_ran_out) {
   char line[128];
+  pes::TellWhichOfOurs();
   std::snprintf(line, sizeof line, "pes_match: frame %d: %s at %#llx\n", g_frame_number, time_ran_out ? "loops" : what, static_cast<unsigned long long>(at));
   std::fputs(line, stderr);
   std::_Exit(1);
