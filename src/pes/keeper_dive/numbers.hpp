@@ -22,8 +22,8 @@ struct Numbers {
   float well_off_goalward_deg = 80, right_behind_deg = 150, near_the_attack_deg = 45;
   float heads_off_deg = 30, dive_heading_off_deg = 30, ball_from_behind_deg = 90;
   // Distances.
-  float under_him_squared_m2 = 0.49f;   // 0.7 m
-  float too_far_squared_m2 = 1.69f;     // 1.3 m
+  float under_him_squared_m2 = 0.7f * 0.7f;  // PES's last bit: a hair below 0.49f
+  float too_far_squared_m2 = 1.3f * 1.3f;    // likewise, below 1.69f
   float keeps_the_spot_squared_m2 = 0.5f;
   // His height against the usual.
   float metres_per_cm = 0.01f, usual_height_m = 1.8f;

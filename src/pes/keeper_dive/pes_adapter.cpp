@@ -96,6 +96,7 @@ class Match {
 class Preparing : public Match {
  public:
   static constexpr uint64_t kFrame = 0x1D8, kPlanAt = 0x180, kPointAt = 0x190, kVelocityAt = 0xF8, kFacingAt = 0x128;
+  static constexpr uint64_t kTakeCopyAt = 0x138;  // the second copy of the point, lent by the last of the three calls for a save
 
   Preparing(PesState& s)
       : Match(s), turn_(s.gpr[RCX]), told_(s.gpr[RDX]), record_(s.gpr[R8]), me_(At<uint32_t>(turn_ + kTurnPlayer)),
@@ -193,9 +194,10 @@ class Preparing : public Match {
     return std::abs(Ask<float>(pes_fn_14043A0A0, to_heads, to_where));
   }
 
-  void PlanTheSave(Plan& plan, const Vec3& take, uint32_t tick, uint32_t rest, float ratio) {
-    At<Vec3>(entry_ - kPointAt) = take;
-    Ask<void>(pes_fn_14210BE70, Address(plan), record_, turn_, told_, entry_ - kPointAt, tick, rest, ratio);
+  void PlanTheSave(Plan& plan, const Vec3& take, uint32_t tick, uint32_t rest, float ratio, bool from_second_copy) {
+    const uint64_t point = entry_ - (from_second_copy ? kTakeCopyAt : kPointAt);
+    At<Vec3>(point) = take;
+    Ask<void>(pes_fn_14210BE70, Address(plan), record_, turn_, told_, point, tick, rest, ratio);
   }
   void PlanRoundHim(Plan& plan, const Vec3& point, uint32_t tick, uint32_t rest) {
     At<Vec3>(entry_ - kPointAt) = point;
