@@ -24,7 +24,7 @@ using pes::CallFromPesFrame;
 using pes::touch::Main;
 
 enum { RCX = 1, RSP = 4 };
-constexpr uint64_t kFrame = 0x1C0, kOwnAt = 0x20, kSheetManAt = 0x40;  // of our stack
+constexpr uint64_t kFrame = 0x1C8, kOwnAt = 0x28, kSheetManAt = 0x50;  // PES's own room below its caller, and its places in it
 constexpr uint64_t kBenchSide = 0x08, kBenchTeams = 0x368, kSheetManBytes = 0x128;
 constexpr uint64_t kNoOwnMan = 0x14351AE30, kNoOwnManPad = 0x14351AE34;  // a uint16 and an int32: nobody
 constexpr uint64_t kSideStatistics = 366160;
@@ -77,8 +77,8 @@ class Memory : public pes::own_man::Bench {
     if (player >= pes::touch::kPlayers || At<uint8_t>(match_ + pes::touch::kMatchOnPitch + player) == 0) return -1;
     if (!Ask(pes_fn_140520350, team_, place, pads_)) return -1;
     const uint64_t at = Ask<uint64_t>(pes_fn_140A3AE30, team_, place);
-    if (CountOfPlace(at, 0, 5) >= 1) return -1;
-    if (CountOfPlace(at, 4, 5) >= 2) return -1;
+    if (CountOfPlace(at, 0, 5) >= 1u) return -1;
+    if (CountOfPlace(at, 4, 5) >= 2u) return -1;
     const uint64_t his = Ask<uint64_t>(pes_fn_141B59E20, Slot(kSheetManAt));
     if (!Ask(pes_fn_1408CAFA0, his + kRoleAt, man)) return -1;
     const uint64_t sheet = Ask<uint64_t>(pes_fn_140A3AF60, team_, place);
@@ -102,10 +102,10 @@ class Memory : public pes::own_man::Bench {
   R Ask(void (*fn)(PesState&), A... args) { return CallFromPesFrame<R>(s_, fn, args...); }
   uint64_t Slot(uint64_t at) { return s_.gpr[RSP] + at; }
   int GoalsOf(int side) { return Ask<uint8_t>(pes_fn_1408C9DF0, statistics_ + uint64_t(int64_t(side)) * kSideStatistics, kGoalsKind); }
-  int CountOfPlace(uint64_t at, int kind, int in_all) {
+  uint32_t CountOfPlace(uint64_t at, int kind, int in_all) {
     const uint64_t statistics = Ask<uint64_t>(pes_fn_140A3E8A0, events_);
     const uint64_t his = Ask<uint64_t>(pes_fn_1408C7210, statistics, side_, at);
-    return Ask<int32_t>(pes_fn_1408CA920, his, kind, in_all);
+    return Ask<uint32_t>(pes_fn_1408CA920, his, kind, in_all);
   }
 
   PesState& s_;
