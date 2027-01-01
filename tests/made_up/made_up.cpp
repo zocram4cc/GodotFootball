@@ -11,8 +11,6 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-extern "C" void __gcov_dump() __attribute__((weak));  // in a build that counts lines
-
 namespace pes::made_up {
 namespace {
 
@@ -52,7 +50,7 @@ int g_frame = 0;
     else if (by_itself) std::fprintf(stderr, "made up %s, frame %d: in it %s differs, by itself\n", one.name, g_frame, name);
   });
   std::fflush(stderr);
-  if (__gcov_dump) __gcov_dump();
+  KeepLineCounts();
   _exit(0);
 }
 
