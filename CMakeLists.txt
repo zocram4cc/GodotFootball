@@ -156,6 +156,7 @@ if(_pes_frame_layer)
       src/pes/foul/pes_adapter.cpp
       src/pes/carrier_choice/choice.cpp
       src/pes/carrier_choice/pes_adapter.cpp
+      src/pes/carrier_cross_behind/pes_adapter.cpp
       src/pes/carrier_cross/pes_adapter.cpp
       src/pes/carrier_high_ball/pes_adapter.cpp
       src/pes/carrier_restart_kick/pes_adapter.cpp
