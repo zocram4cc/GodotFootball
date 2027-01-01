@@ -12,7 +12,7 @@
 #define PES_FUNCTIONS(X)                                                                                                             \
   X(140A627E0) X(140439EF0) X(14043A0A0) X(1404C8EA0) X(1405A7D10) X(14068BD90) X(140A48A30) X(140A76240) X(140A4D2C0) X(140596C30) X(1404587B0) X(1405A4830)  \
   X(140A4C9A0) X(140A6C6D0) X(141E532D0) X(140A401C0) X(140A6CBD0) X(141E532E0) X(140692810) X(14068F600) X(140A4C720) X(140A92D40)  \
-  X(140A4E720) X(140A71500) X(140A53DA0) X(140692A00) X(140692580) X(140458740) X(1404C8DC0)
+  X(140A4E720) X(140A71500) X(140A53DA0) X(140692A00) X(140692580) X(140458740) X(1404C8DC0) X(14068A730) X(140A4E250)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -33,7 +33,7 @@ constexpr uint64_t kCoachsWords = 0xB748, kCoachsZone = 0xB824, kStaysInside = 0
 constexpr uint64_t kRunRecords = 0xA2CC, kRunRecordBytes = 52;  // of a team, by a man's number
 constexpr uint64_t kTouchPoint = 0x50;                          // of a ball event
 constexpr uint64_t kOrderKinds = 0x28C, kOrderStride = 0x40;    // of a team, by a man's number
-constexpr uint64_t kFieldGoalAreaLine = 0x10;
+constexpr uint64_t kFieldGoalAreaLine = 0x10, kFieldBoxLine = 0x18;
 constexpr float kSlowest_m_s = pes::stop_first::kNumbers.walking_kmh_in_m_s;
 constexpr uint64_t kKickHeading = 0x11C;  // of what a man's body does
 constexpr uint64_t kAskedMotion = 0x14, kAskedTarget = 0x1C, kPassTarget = 0x1490, kAfterPass = 0x1494;  // of his info
@@ -133,6 +133,9 @@ class Memory : public pes::stop_first::Match {
     return Ask<bool>(pes_fn_140A53DA0, teams_, opponent, AddressOf(MotionOf(man_).at), bearing, cone_deg, reach_m, 0.0f);
   }
 
+  bool OpponentWithin(float metres) override { return Ask<bool>(pes_fn_140A4E250, teams_, man_, metres, uint8_t{0}); }
+  float BoxLine() override { return At<float>(At<uint64_t>(Main() + pes::touch::kMainField) + kFieldBoxLine); }
+
  private:
   int OtherSide() const { return (man_ >= pes::stop_first::kTeamSize && man_ < pes::stop_first::kPlayers) ^ 1; }
   const pes::touch::Event& LastTouch() { return pes::touch::EventBack(s_, teams_, 0); }
@@ -179,6 +182,10 @@ void PassStopsShortOfHim(PesState& s) {
 void LongPassHeIsNotRunningOnTo(PesState& s) {
   Answer(s, [](Memory& m) { return pes::stop_first::LongPassHeIsNotRunningOnTo(m); });
 }
+void FreeNearTheBall(PesState& s) {
+  const int run = int32_t(s.gpr[R8]);
+  Answer(s, [&](Memory& m) { return pes::stop_first::FreeNearTheBall(m, run); });
+}
 
 }  // namespace
 
@@ -188,3 +195,4 @@ PES_REPLACE_ANSWERS(140692810, PassWentShortBehindHim, 1)
 PES_REPLACE_ANSWERS(14068F600, AtTheGoalAreaLine, 1)
 PES_REPLACE_ANSWERS(140692A00, PassStopsShortOfHim, 1)
 PES_REPLACE_ANSWERS(140692580, LongPassHeIsNotRunningOnTo, 1)
+PES_REPLACE_ANSWERS(14068A730, FreeNearTheBall, 1)

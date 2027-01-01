@@ -28,6 +28,15 @@ struct Numbers {
   float long_pass_squared = 100;  // m^2: from the ball to where the pass ends
   float running_on_deg = 90;      // degrees off his side's attack: more is not running on
   float too_slow_kmh = 10;        // km/h: slower is not running on either
+  // Free near the ball (0x14068A730)
+  int first_free_run = 29;           // INF: kinds of run 29, 30 and 31
+  float free_beyond_margin_m = -7;   // what 0x140A4C9A0 is asked with
+  float wide_from_m = 15;            // metres from the middle: this far out he is wide
+  float wide_reach_squared = 484;    // m^2 from the ball, out wide
+  float inside_across_m = 25;        // metres across from the ball, else
+  float inside_along_m = 12;         // metres along from it, or else he is past it
+  float free_space_m = 3.2f;         // metres: no opponent nearer (0x140A4E250)
+  float past_box_line_m = 2;         // metres past the box line at most
   // Another runs that depth (0x14068BD90)
   float same_depth_m = 10;             // metres across (z): two places this close are one run
   float walking_kmh_in_m_s = 0.6944444f;  // 2.5 km/h: PES's measure of a man who only stands, for his velocity

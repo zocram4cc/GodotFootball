@@ -69,6 +69,9 @@ class Match {
   virtual uint32_t OpponentByDepth(int at) = 0;  // INF: the other side's men in the order 0x140A71500 gives
   virtual bool OpponentInTheFan(uint32_t opponent, float bearing, float cone_deg, float reach_m) = 0;  // seen from him
 
+  virtual bool OpponentWithin(float metres) = 0;  // INF: 0x140A4E250
+  virtual float BoxLine() = 0;                    // metres from the halfway line
+
  protected:
   ~Match() = default;
 };
@@ -79,6 +82,8 @@ bool PassGoesToHim(Match& match, bool or_a_look);
 bool AnotherRunsThatDepth(Match& match);
 // 0x14068F600
 bool AtTheGoalAreaLine(Match& match);
+// 0x14068A730, `run` is the kind of run he is in
+bool FreeNearTheBall(Match& match, int run);
 // Nobody is on the ball, and it was passed since his run began, a second ago at most.
 bool APassSinceHisRunBegan(Match& match);
 // 0x140692A00
