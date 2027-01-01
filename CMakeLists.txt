@@ -284,6 +284,7 @@ if(_pes_frame_layer)
       src/pes/named_men/pes_adapter.cpp
       src/pes/cone_count/pes_adapter.cpp
       src/pes/spot_measure/pes_adapter.cpp
+      src/pes/spot_measure/flags_adapter.cpp
       src/pes/spot_measure/lanes.cpp
       src/pes/spot_measure/lanes_adapter.cpp
       src/pes/spot_measure/ruled_out.cpp
