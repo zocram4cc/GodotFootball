@@ -11,18 +11,18 @@ inline constexpr int kDecidedAlready = 8;  // the level handed in that asks for 
 
 enum class Next { kSettled, kByTheBall, kByWhatGoesOn };
 
-// Towards the ball when something may still happen to it: 2 to 5.
+// Towards the ball when something may still happen to it: 2 to 6.
 template <typename Man>
 int ByTheBall(Man& m, float d, const Numbers& n) {
   const uint32_t carried_by = m.BallCarrier();
   const bool close = (carried_by <= 21 && n.carried_near_squared >= d) || n.near_squared >= d;
   int level;
   if (close && m.TeamFlag()) level = 4;
-  else if (n.very_near_squared >= d) level = m.NearestOpponentSquared() > n.opponent_far_squared ? 3 : 4;
+  else if (n.very_near_squared >= d) level = m.NearestOpponentSquared() > n.opponent_far_squared ? 6 : 4;
   else {
     const bool flag = m.TeamFlag();
     if (flag && carried_by > 21 && n.loose_near_squared > d) level = 4;
-    else level = n.far_squared >= d || flag ? 5 : 3;
+    else level = n.far_squared >= d || flag ? 5 : 6;
   }
   if (m.IsUpFromHisOwnBox() || m.IsWiderThanTheBox() || !m.SideMayPress()) return 2;
   return m.BallHeight() > n.ball_up_m ? 2 : level;
@@ -50,7 +50,7 @@ int ByWhatGoesOn(Man& m, float d, const Numbers& n) {
   int result;
   if (n.still_below > d && m.IsInMove51Or52() && m.MatchStateIsOne()) result = 0;
   else if (still_to >= d) result = 1;
-  else result = two_to < d ? 3 : 2;
+  else result = !(two_to >= d) ? 3 : 2;
 
   bool urged = m.IsCalledOn();
   if (m.IsAManOnMove65()) urged = true;
@@ -74,7 +74,7 @@ int Judge(Man& m, const Numbers& n) {
   if (m.MatchByte1775() == 11) {
     if (n.still_squared >= d) return 0;
     if (n.walk_squared >= d) return 1;
-    return n.brisk_squared < d ? 3 : 2;
+    return !(n.brisk_squared >= d) ? 3 : 2;
   }
   const int handed = m.Handed();
   if (m.IsBusyElsewhere()) return ByWhatGoesOn(m, d, n);
