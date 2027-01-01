@@ -279,6 +279,7 @@ if(_pes_frame_layer)
       src/pes/men_in_sector/pes_adapter.cpp
       src/pes/first_markers/pes_adapter.cpp
       src/pes/marker_goes_along/pes_adapter.cpp
+      src/pes/carrier_stage/pes_adapter.cpp
       src/pes/diagonal_run/diagonal.cpp
       src/pes/diagonal_run/search.cpp
       src/pes/diagonal_run/tests.cpp
