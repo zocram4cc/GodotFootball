@@ -1,4 +1,5 @@
 // Between PES's match and match.hpp. 0x140587F40 is (frames out, what asks) -> yes or no.
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
@@ -62,12 +63,12 @@ class Asked : public pes::strike_frame::Match {
   bool Check539D0() override { return Ask<bool>(pes_fn_140A539D0, teams_, man_, 1.0f, uint8_t{1}); }
   float BallMeasure() override { return Ask<float>(pes_fn_140A57650, BallObject(), 0); }
   float BallHeading() override { return At<float>(Ask<uint64_t>(pes_fn_140A57710, BallObject())); }
-  Vec3 BallVelocity() override {
+  Vec3 BallDrift() override {
     Ask<void>(pes_fn_140A57450, BallObject(), Slot(kVectorAt), 0);
     Ask<void>(pes_fn_14046F230, Slot(kVectorAt), Slot(kOtherAt));
-    // PES measures the first of these for `SlowCourse`; the speed it tests is the ball object's.
-    return At<Vec3>(Ask<uint64_t>(pes_fn_140A57720, BallObject()));
+    return At<Vec3>(Slot(kVectorAt));
   }
+  Vec3 BallVelocity() override { return At<Vec3>(Ask<uint64_t>(pes_fn_140A57720, BallObject())); }
   Vec3 BallAhead(int frames) override { return At<Vec3>(Ask<uint64_t>(pes_fn_140A6CF70, BallObject(), frames)); }
   bool IsKick(int action) override { return Ask<bool>(pes_fn_140A6E340, action); }
   bool IsReceive(int action) override { return Ask<bool>(pes_fn_140A6E5E0, action); }
@@ -86,8 +87,7 @@ class Asked : public pes::strike_frame::Match {
   int Frames() override { return Ask<uint8_t>(pes_fn_140508280); }
   float BoxLine() override { return At<float>(Field() + kBoxLine); }
   float BoxHalfWidth() override { return At<float>(Field() + kBoxHalfWidth); }
-  Vec3 Position() override { return Motion().at; }
-  float Bearing(const Vec3&, const Vec3& to) override {
+  float BearingTo(const Vec3& to) override {
     At<Vec3>(Slot(kPointAt)) = to;
     return Ask<float>(pes_fn_140439EF0, body_ + offsetof(pes::touch::Motion, at), Slot(kPointAt));
   }

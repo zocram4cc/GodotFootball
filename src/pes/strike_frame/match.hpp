@@ -32,6 +32,7 @@ class Match {
   virtual bool Check539D0() = 0;                // OPEN
   virtual float BallMeasure() = 0;              // 0x140A57650
   virtual float BallHeading() = 0;
+  virtual Vec3 BallDrift() = 0;                // 0x140A57450 through 0x14046F230, OPEN
   virtual Vec3 BallVelocity() = 0;
   virtual Vec3 BallAhead(int frames) = 0;
   virtual bool IsKick(int action) = 0;          // 0x140A6E340
@@ -48,8 +49,7 @@ class Match {
   virtual int Frames() = 0;                     // 0x140508280
   virtual float BoxLine() = 0;
   virtual float BoxHalfWidth() = 0;
-  virtual Vec3 Position() = 0;
-  virtual float Bearing(const Vec3& from, const Vec3& to) = 0;
+  virtual float BearingTo(const Vec3& to) = 0;  // from where he stands
   virtual bool Refused(float value, const Vec3& at, int frame, int sector) = 0;  // 0x1405912D0
   virtual bool Allows(const Vec3& at, int frame, Kick& kick) = 0;               // 0x1406B4580
 };

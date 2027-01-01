@@ -64,7 +64,8 @@ bool FindStrikeFrame(Match& match, int32_t& frames, int side) {
     const float facing = match.Facing();
     if (!(kNumbers.sharp_deg <= Apart(facing, line)) && Apart(facing, head) > kNumbers.across_deg) return false;
   }
-  match.SlowCourse();
+  const Vec3 drift = match.BallDrift();
+  if (!(0.0f < std::sqrt(drift.y * drift.y + drift.x * drift.x + drift.z * drift.z))) match.SlowCourse();  // PES drops the answer
   const float course = match.Course();
   const Vec3 speed = match.BallVelocity();
   const float kmh = std::sqrt(speed.y * speed.y + speed.x * speed.x + speed.z * speed.z) * 3.6f;
@@ -83,10 +84,10 @@ bool FindStrikeFrame(Match& match, int32_t& frames, int side) {
     if (match.BoxLine() + kNumbers.past_box_line_m > std::abs(at.x)) continue;
     if (std::abs(at.z) > match.BoxHalfWidth()) continue;
     if (int(uint16_t(theirs_frames)) <= at_frame) return false;
-    const float off = Apart(match.Bearing(match.Position(), at), match.Facing());
+    const float off = Apart(match.BearingTo(at), match.Facing());
     const int sector = !(kNumbers.front_deg <= off) ? 1 : !(kNumbers.side_deg <= off) ? 2 : kNumbers.back_deg <= off ? 4 : 3;
     if (match.Refused(value, at, at_frame, sector)) continue;
-    const float to_ball = match.Bearing(match.Position(), at);
+    const float to_ball = match.BearingTo(at);
     if (!(pressure <= kNumbers.pressed) && Apart(course, to_ball) > kNumbers.course_deg) continue;
     Kick kick{};
     if (match.Allows(at, at_frame, kick)) {
