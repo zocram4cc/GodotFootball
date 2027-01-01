@@ -32,6 +32,8 @@ constexpr uint64_t kContextPlayer = 4, kContextAnalysisHolder = 0x38, kContextBo
 constexpr uint64_t kOutBall = 0x44, kOutFrom = 0x50, kOutVelocity = 0x5C, kOutHeading = 0x68, kOutWord6C = 0x6C, kOutFrameAt = 0x6E,
                    kOutWord70 = 0x70, kOutFlag79 = 0x79, kTeamManWord6A4 = 0x6A4, kMotionVelocity = 0x574, kMotionFacing = 0x554;
 
+constexpr uint64_t kHeldSlot = 0x48, kSideSlot = 0x60, kWaitingSlot = 0x70;  // from the entry stack pointer
+
 class Asked {
  public:
   Asked(PesState& s, uint64_t entry)
@@ -73,6 +75,9 @@ class Asked {
     const float ball_kmh = Ask<float>(pes_fn_141E532D0) * 60.0f * 60.0f / 1000.0f * per_tick;
     const int side = int32_t(me) >= 11 && int32_t(me) < 22;
     const int32_t held = At<int32_t>(pes::touch::TeamOf(s_, side) + kTeamManWord6A4 + 4 * uint64_t(me < 22 ? me % 11 : 0));
+    // PES keeps these in its caller's argument slots, which it has read by now.
+    At<uint32_t>(entry_ + kSideSlot) = uint32_t(side);
+    At<int32_t>(entry_ + kHeldSlot) = held;
 
     if (!(flags & 1) && probe_at_once && Probe(context, n.probe_at_once, out)) {
       const uint64_t moving = Ask<uint64_t>(pes_fn_140A57450, ball_, Slot(kVectorAt), 0);
@@ -135,6 +140,7 @@ class Asked {
     if (kept.frames < 0 || held > 0) return false;
     const int32_t counted = counter;
     const uint8_t was_waiting = waiting;
+    At<uint8_t>(entry_ + kWaitingSlot) = was_waiting;
     counter = frame - from_frame;
     waiting = 0;
     if (kept.frames > 1 || kept.word_10 != 0) {
@@ -233,4 +239,6 @@ void AskAboutTheFrame(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140584480, AskAboutTheFrame, 1, {s.gpr[R9] + 0x44, 0x36})
+PES_REPLACE_ANSWERS(140584480, AskAboutTheFrame, 1, {s.gpr[R9] + 0x44, 0x36}, {s.gpr[RCX], 1}, {s.gpr[RDX], 1},
+                    {At<uint64_t>(s.gpr[RSP] + 0x28), 4}, {At<uint64_t>(s.gpr[RSP] + 0x30), 1}, {s.gpr[RSP] + kHeldSlot, 4},
+                    {s.gpr[RSP] + kSideSlot, 4}, {s.gpr[RSP] + kWaitingSlot, 1})

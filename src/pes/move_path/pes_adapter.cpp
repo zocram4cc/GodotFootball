@@ -22,7 +22,7 @@ using pes::touch::Main;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 
-constexpr uint64_t kFrame = 0x100, kVectorAt = 0x30, kAngleAt = 0x40, kPlaceAt = 0x50, kLegAt = 0x60, kCourseAt = 0x70, kWantedAt = 0x78;
+constexpr uint64_t kFrame = 0x100, kVectorAt = 0x30, kAngleAt = 0x40, kPlaceAt = 0x50, kLegAt = 0x60, kCourseAt = 0x70;
 constexpr uint64_t kEventWhat = 0x38, kEventEnd = 0x50, kEventVelocity = 0x56, kFifthArgument = 0x28;
 constexpr int kRows = 20;
 constexpr uint64_t kRowLeast = 0x14, kRowSpeed = 0x18, kRowTurn = 0x20, kRowSecond = 0x2C;
@@ -66,8 +66,9 @@ class Memory : public pes::move_path::Match {
   }
   float Between(float course, float wanted, float turn) override {
     At<float>(Slot(kCourseAt)) = course;
-    At<float>(Slot(kWantedAt)) = wanted;
-    return At<float>(Ask<uint64_t>(pes_fn_140470D60, Slot(kCourseAt), Slot(kWantedAt), turn));
+    const uint64_t slot = Slot(kFrame + kFifthArgument);  // PES answers into its caller's fifth argument slot
+    At<float>(slot) = wanted;
+    return At<float>(Ask<uint64_t>(pes_fn_140470D60, Slot(kCourseAt), slot, turn));
   }
 
  private:
@@ -167,5 +168,5 @@ void MoveSixIsClear(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(14063D3C0, MovePath, 8, {s.gpr[RCX], 0x1C})
+PES_REPLACE_ANSWERS(14063D3C0, MovePath, 8, {s.gpr[RCX], 0x1C}, {s.gpr[RSP] + kFifthArgument, 4})
 PES_REPLACE_ANSWERS(14212E970, MoveSixIsClear, 1)

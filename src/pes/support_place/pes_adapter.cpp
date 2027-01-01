@@ -104,7 +104,7 @@ void HisLook(PesState& s) {
   if (place::TakerHasHisOwnLook(restart) && At<uint32_t>(match + kMatchTaker) == man)
     At<uint32_t>(out) = At<uint32_t>(body + kTakersLook);
   else {
-    const bool turning = At<uint8_t>(move + kMoveTurns) == 1;
+    const bool turning = At<uint8_t>(move + kMoveTurns) != 1;  // 1 holds the body's heading
     At<float>(out) = place::LooksTowards({.body_degrees = faces,
                                           .wanted_degrees = wanted,
                                           .turning = turning,

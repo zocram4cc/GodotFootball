@@ -137,7 +137,10 @@ void SetUpSearch(PesState& s) {
     const uint32_t man = NearestTheGoal(side.list, side.c.side, place);
     if (man >= pes::shape::kPlayers) continue;
     SetUpMan he(side, man);
-    if (search::GoesOnTheSetUp(he, numbers)) men |= 1u << NumberInTeam(man);
+    if (search::GoesOnTheSetUp(he, numbers)) {  // the first who goes is the only one
+      men = 1u << NumberInTeam(man);
+      break;
+    }
   }
   s.gpr[RAX] = men;
 }

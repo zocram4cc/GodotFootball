@@ -23,7 +23,7 @@ using pes::touch::Main;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr uint64_t kKeptPoint = 0x1414, kAnalysisMan = 0x24838, kTeamFlag = 0x6E7;
-constexpr uint64_t kFrame = 0x100, kBearingAt = 0x40, kPointAt = 0x50, kHeadingAt = 0x60, kArgumentFive = 0x28;
+constexpr uint64_t kFrame = 0x100, kBearingAt = 0x40, kPointAt = 0x50, kArgumentFive = 0x28, kHeadingSlot = 0x100 + kArgumentFive;  // the slot from our frame
 
 class Asked : public pes::ball_point::Match {
  public:
@@ -64,8 +64,8 @@ class Asked : public pes::ball_point::Match {
   float FpsAsFloat() override { return Ask<float>(pes_fn_141E532D0); }
   Vec3 Stepped(const Vec3& from, float heading, float length_m) override {
     At<Vec3>(Slot(kPointAt)) = from;
-    At<float>(Slot(kHeadingAt)) = heading;
-    Ask<void>(pes_fn_140A8F7C0, Slot(kPointAt), Slot(kHeadingAt), length_m);
+    At<float>(Slot(kHeadingSlot)) = heading;  // PES keeps it in its caller's fifth argument slot
+    Ask<void>(pes_fn_140A8F7C0, Slot(kPointAt), Slot(kHeadingSlot), length_m);
     return At<Vec3>(Slot(kPointAt));
   }
 
@@ -98,4 +98,4 @@ void Run(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140639100, Run, 8, {s.gpr[RCX], 12})
+PES_REPLACE_ANSWERS(140639100, Run, 8, {s.gpr[RCX], 12}, {s.gpr[RSP] + kArgumentFive, 4})
