@@ -5,6 +5,7 @@
 #include "../carrier_memory.hpp"
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
+#include "heading.hpp"
 #include "rounds.hpp"
 #include "time_left.hpp"
 #include "view.hpp"
@@ -16,7 +17,8 @@
   X(141E532E0) X(140A8F890) X(140699710) X(140A6CF70) X(14063DD20) X(140474C40) X(1404583B0) X(142117C30) X(14069A500)    \
   X(140699960) X(142118CB0) \
   X(140A62180) X(140699820) X(140A8F7C0) X(14063CD80) X(141587AA0) X(14063D2F0) X(1421B7D40) X(140A3E8A0) X(140A3C050)    \
-  X(140A6BD60) X(1408C9DF0) X(14063CD90)
+  X(140A6BD60) X(1408C9DF0) X(14063CD90) \
+  X(14211C610) X(14211CA80) X(14211CA50) X(140698930) X(14063C910) X(14211C380)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -332,8 +334,79 @@ void SetHowPressedHeIs(PesState& s) {
   s.gpr[RSP] = entry;
 }
 
+constexpr uint64_t kHeadFrame = 3 * 8 + 272;
+constexpr uint64_t kPlanSub = 0x58, kPlanSubKind = 0xA0, kPlanTarget = 0xB4, kPlanKind = 0xC4, kAreaOwn = 0x278, kAreaOther = 0x294;
+
+class Header {
+ public:
+  Header(PesState& s, uint64_t plans, uint64_t thought) : s_(s), plans_(plans), thought_(thought) {
+    field_ = At<uint64_t>(carrier::Main() + carrier::kMainField);
+  }
+  void LookUpHimAndHisSide() {  // neither answer is used
+    CallFromPesFrame(s_, pes_fn_140A48A10, carrier::Main(), At<uint32_t>(He_()));
+    CallFromPesFrame(s_, pes_fn_140A48A30, carrier::Main(), At<uint32_t>(He_() + 8));
+  }
+  Vec3 Position() const { return At<Vec3>(He_() + 0x18); }
+  float Forward() const { return At<float>(He_() + kHimselfAttack); }
+  Vec3 PlaceMadeForThePlan(const Vec3& spot) {
+    Vec3 out{};
+    CallFromPesFrame(s_, pes_fn_14211C610, carrier::AddressOf(out), thought_, carrier::AddressOf(spot), 0);
+    return out;
+  }
+  int Plan() const { return At<int32_t>(plans_ + kPlanKind); }
+  int PlanSubKind() const { return At<int32_t>(plans_ + kPlanSubKind); }
+  bool PlanFlag() const { return At<uint8_t>(plans_ + kPlanSub) != 0; }
+  float HalfLength() const { return At<float>(field_); }
+  float HalfWidth() const { return At<float>(field_ + 4); }
+  float AreaLength() const { return At<float>(field_ + 0x10); }
+  float AreaWidth() const { return At<float>(field_ + 0x14); }
+  Vec3 MiddleOfTheArea(bool first) {  // which areas of the view: OPEN
+    const auto area = CallFromPesFrame<uint64_t>(s_, pes_fn_140698930, At<uint64_t>(thought_ + 0x18) + (first ? kAreaOwn : kAreaOther));
+    Vec3 middle{};
+    CallFromPesFrame(s_, pes_fn_14063C910, area, carrier::AddressOf(middle));
+    return middle;
+  }
+  float SideOfHisGoal() { return CallFromPesFrame<float>(s_, pes_fn_14211CA50, He_()); }
+  bool PlaceOfThePlansMan(Vec3& place) {
+    const auto who = CallFromPesFrame<uint64_t>(s_, pes_fn_14211CA80, plans_, At<uint32_t>(plans_ + kPlanSubKind));
+    if (who == 0) return false;
+    const auto number = CallFromPesFrame<uint32_t>(s_, pes_dispatch_lookup(At<uint64_t>(At<uint64_t>(who) + 0x38)).fn, who);
+    if (number > 21) return false;
+    place = At<Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, carrier::Main(), number) + kManPlace);
+    return true;
+  }
+  float Direction(const Aim& aim) {
+    float angle = 0.f;
+    CallFromPesFrame(s_, pes_fn_14211C380, carrier::AddressOf(angle), He_(), At<uint64_t>(thought_), He_() + 0x18,
+                     carrier::AddressOf(aim.second), carrier::AddressOf(aim.first), carrier::AddressOf(aim.target), aim.share, 0);
+    return angle;
+  }
+  float AngleTo(const Vec3& to) {
+    float angle = 0.f;
+    return At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140474C40, He_() + 0x18, carrier::AddressOf(angle), carrier::AddressOf(to)));
+  }
+  void SetDirection(float angle) { At<float>(plans_ + kPlanAim) = angle; }
+  void SetTarget(const Vec3& to) { At<Vec3>(plans_ + kPlanTarget) = to; }
+
+ private:
+  uint64_t He_() const { return At<uint64_t>(thought_ + 8); }
+
+  PesState& s_;
+  uint64_t plans_, thought_, field_ = 0;
+};
+
+// (his plans, what he knows for them)
+void SetWhereThePlanHeads(PesState& s) {
+  const uint64_t plans = s.gpr[RCX], thought = s.gpr[RDX], entry = s.gpr[RSP];
+  s.gpr[RSP] = entry - kHeadFrame;
+  Header he(s, plans, thought);
+  HeadForThePlan(he, Numbers{});
+  s.gpr[RSP] = entry;
+}
+
 }  // namespace
 
+PES_REPLACE(14211E650, SetWhereThePlanHeads, {s.gpr[RCX] + kPlanTarget, 16})
 PES_REPLACE(1421197B0, SetHowPressedHeIs, {s.gpr[RCX] + kLevelOfTime, 4})
 PES_REPLACE(142119390, BuildHisView, {s.gpr[RCX] + kGoalOpen, 2})
 PES_REPLACE(142110370, ThinkTheRound, {s.gpr[RCX] + kNotRun, 25})

@@ -38,6 +38,15 @@ struct Numbers {
   int staff_value = 5;                 // argument of 0x1408C9DF0: OPEN
   float sector_angle = 90.f, sector_extra = 5.f, sector_length = 100.f;
   int side_value_below = 3, kind_of_teams = 1;  // both OPEN
+
+  // --- where a plan heads
+  float goal_line_short = 2.f;         // metres short of the goal line: the usual target
+  float third = 3.f;                   // a third of the half length
+  float ramp_full = 2.f;
+  float forward_metres = 20.f;         // plan 3: this far ahead of him
+  float first_mark_share = 0.1f;
+  float halve = 0.5f;
+  float deep_lean = 0.3f;              // plan 4
 };
 
 }  // namespace pes::carrier_rounds

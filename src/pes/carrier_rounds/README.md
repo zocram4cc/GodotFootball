@@ -14,3 +14,7 @@ A level from 1 (time) to 4 (none), 0 just after getting the ball: pressure, deep
 His surroundings are refreshed; within 30 m of goal a free lane or facing the goal near enough marks it open.
 
 UNPROVEN: not built, not compared.
+
+## Where the plan heads (`heading.hpp`, `0x14211E650`)
+
+Each of the eight kinds of plan picks a target (usually 2 m short of the goal line) and two marks; PES turns them into a direction.
