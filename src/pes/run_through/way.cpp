@@ -48,7 +48,8 @@ bool Open(PesState& s, uint64_t asker, int32_t man, uint64_t point) {
   const Vec3& velocity = At<Vec3>(pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A6C6D0, body, AddressOf(run), n.slow_run / fps()));
   const float vx = velocity.x, vz = velocity.z;
   const float moving = n.moving / (fps() * n.per_second);
-  if (!(moving * moving > vz * vz + vx * vx)) {
+  if (moving * moving > vz * vz + vx * vx) return false;  // as good as standing
+  {
     const float way = pes::CallFromPesFrame<float>(s, pes_fn_140458740, body, n.slow_run / fps());
     const float heading = At<float>(pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side) + kTeamHeadingDeg);
     if (std::fabs(pes::CallFromPesFrame<float>(s, pes_fn_14043A0A0, heading, way)) > n.off_their_way) return false;
