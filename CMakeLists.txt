@@ -255,6 +255,8 @@ if(_pes_frame_layer)
       src/pes/cross_receiver/pes_adapter.cpp
       src/pes/own_lane/lane.cpp
       src/pes/own_lane/pes_adapter.cpp
+      src/pes/line_count/lines.cpp
+      src/pes/line_count/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
