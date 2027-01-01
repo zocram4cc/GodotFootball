@@ -249,6 +249,8 @@ if(_pes_frame_layer)
       src/pes/match_snapshot/pes_adapter.cpp
       src/pes/their_man/their.cpp
       src/pes/their_man/pes_adapter.cpp
+      src/pes/none_of_theirs/none.cpp
+      src/pes/none_of_theirs/pes_adapter.cpp
       src/pes/second_line_search/set_up.cpp
       src/pes/second_line_search/wide.cpp
       src/pes/second_line_search/pes_adapter.cpp
