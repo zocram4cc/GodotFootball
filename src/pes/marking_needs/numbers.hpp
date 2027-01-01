@@ -76,6 +76,30 @@ struct Numbers {
   float marked_before_extra_m = 3.0f;
   // Squared metres from the spot within which he needs a man: kind 4 (0x1425C48DC), kind 5 (0x14259BE70).
   float near_spot_4_m2 = 324.0f, near_spot_5_m2 = 225.0f;
+
+  // --- may a man mark that opponent where he is (0x140528380); the reach starts as the zone's first number ---
+  // Reach times these: a defender and the like, a forward kept by the side once the team has 3 of 0x140529430, a team at +0xB8A3.
+  float reach_wider = 1.5f, reach_widest = 3.0f, reach_cut = 0.5f;
+  // Restart kind 2: metres around his place, the extra for the man the team's list names, and the spot's margins (4, 40 %).
+  float restart_2_reach_m = 8.0f, restart_2_named_m = 2.0f, restart_2_spot_m = 4.0f, restart_2_share = 40.0f, whole = 100.0f;
+  // Metres from a man in a record of data+0x180 within which he may mark (15 across, 225 squared).
+  float record_across_m = 15.0f, record_m2 = 225.0f;
+  // The share (of 100) the line of the man at +0x4B48 moves to the marking's back line, and the floor of that line, metres from the box line.
+  float line_blend = 80.0f, line_floor_m = 8.0f;
+  // The ball wide of the box: metres either side of the field's +0x1C over which it grows, and the metres it adds.
+  float wide_ramp_m = 2.0f, wide_extra_m = 5.0f;
+  // Metres added to the reach.
+  float asked_forward_m = 25.0f, asked_other_m = 2.0f, level_m = 5.0f, named_m = 5.0f, threat_line_m = 4.0f, ball_past_box_m = 20.0f,
+        fresh_m = 10.0f, held_reach_m = 2.0f, before_m = 2.0f;
+  // Seconds.
+  float events_s = 3.0f, look_ahead_s = 0.5f;
+  // Metres of the ball ahead of the man, of the box seen from our end, and the extra for the named man.
+  float ball_margin_m = 3.0f, deep_m = 15.0f, named_extra_m = 3.0f;
+  // Across the pitch from his place: metres an opponent may be before he is someone else's (15, 20 asked, 25 named; 1 for who had him).
+  float across_m = 15.0f, across_asked_m = 20.0f, across_named_m = 25.0f, across_before_m = 1.0f;
+  // The last look: analysis line to ball, metres; the ball's and the man's allowances.
+  float ball_near_line_m = 20.0f, short_of_box_m = 5.0f, ramp_divisor = -3.0f, ramp_extra_m = 8.0f, before_across_m = 3.0f,
+        across_least_m = 4.0f, kind_2_m = 5.0f, past_place_m = 5.0f;
 };
 
 }  // namespace pes::marking_needs
