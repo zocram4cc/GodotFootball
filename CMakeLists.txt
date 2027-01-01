@@ -264,6 +264,7 @@ if(_pes_frame_layer)
       src/pes/mark_place/place.cpp
       src/pes/runs/priorities_adapter.cpp
       src/pes/run_choice/even_so_adapter.cpp
+      src/pes/opponents_near/pes_adapter.cpp
       src/pes/diagonal_run/diagonal.cpp
       src/pes/diagonal_run/search.cpp
       src/pes/diagonal_run/tests.cpp
