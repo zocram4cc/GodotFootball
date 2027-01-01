@@ -27,14 +27,12 @@ Path MovePath(Match& match, uint32_t move, float wanted) {
   float course, speed_kmh = 0;
   int what = 0;
   if (match.BallIsOnItsWay()) {
-    from = match.Ball();
     what = match.TouchWhat();
     const Vec3 v = match.TouchVelocity();
     speed_kmh = std::sqrt(v.z * v.z + v.x * v.x) * kKmhPerMs;
     course = WithinATurn(match.AngleOf(match.TouchVelocity()));
     from = match.TouchEnd();
     if (match.TouchKind() == kEventOfKind6 && what == kEventOfKind6) {
-      what = match.TouchWhat();
       course = WithinATurn(match.HisFacing());
     }
   } else {
