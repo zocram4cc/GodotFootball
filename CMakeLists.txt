@@ -161,6 +161,7 @@ if(_pes_frame_layer)
       src/pes/keeper_asks/pes_adapter.cpp
       src/pes/thought_of_kind/pes_adapter.cpp
       src/pes/play_ticks/pes_adapter.cpp
+      src/pes/path_length/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
