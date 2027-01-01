@@ -3,17 +3,10 @@
 
 #include "numbers.hpp"
 #include "rules.hpp"
+#include "way_from_the_ball.hpp"
 
 namespace pes::stop_first {
 namespace {
-
-// The way from the ball to his planned place, degrees.
-float WayFromTheBall(Match& match, const Vec3& place, const Vec3& ball) {
-  if (place.z == ball.z && place.x == ball.x) return 0;
-  float way = match.Atan2(place.x - ball.x, place.z - ball.z);
-  if (0.0f > way) way += 6.2831854820251465f;
-  return way * 57.2957763671875f;
-}
 
 // Whether an opponent ahead of him, not farther across from the ball, stands between his course and the ball.
 bool AnOpponentBetween(Match& match, const Vec3& his, const Vec3& ball, float heading) {
@@ -44,7 +37,7 @@ bool AtTheGoalAreaLine(Match& match) {
   const float heading = match.Heading();
   const Vec3 place = match.PlannedPlace(man);
   if (kNumbers.faces_from_ball_deg > std::fabs(match.Turn(heading, WayFromTheBall(match, place, ball)))) return true;
-  if (match.OpponentInTheCone(heading, kNumbers.cone_deg, kNumbers.cone_reach_m)) return true;
+  if (match.OpponentInTheCone(man, heading, kNumbers.cone_deg, kNumbers.cone_reach_m, false)) return true;
   if (match.IsPast(ball.x, his.x, kNumbers.ball_barely_behind_m)) return true;
   return AnOpponentBetween(match, his, ball, heading);
 }

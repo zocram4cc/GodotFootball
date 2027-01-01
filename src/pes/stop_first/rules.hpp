@@ -64,13 +64,21 @@ class Match {
   virtual bool IsPast(float of, float than, float margin) = 0;  // 0x140A4C720, the way his side attacks
   virtual float Heading() = 0;       // degrees, of his side's attack
   virtual float Atan2(float along_x, float along_z) = 0;
-  virtual bool OpponentInTheCone(float bearing, float cone_deg, float reach_m) = 0;
+  virtual bool OpponentInTheCone(uint32_t of, float bearing, float cone_deg, float reach_m, bool flag) = 0;  // 0x140A4E720; OPEN: its flag
   virtual float BearingToBall(uint32_t from) = 0;
   virtual uint32_t OpponentByDepth(int at) = 0;  // INF: the other side's men in the order 0x140A71500 gives
   virtual bool OpponentInTheFan(uint32_t opponent, float bearing, float cone_deg, float reach_m) = 0;  // seen from him
 
   virtual bool OpponentWithin(float metres) = 0;  // INF: 0x140A4E250
   virtual float BoxLine() = 0;                    // metres from the halfway line
+
+  // Open before goal
+  virtual float GoalAreaHalfWidth() = 0;
+  virtual uint32_t SidesManOnTheBall(int side) = 0;
+  virtual float DistanceToBallSquared(uint32_t player) = 0;
+  virtual int OtherSideOf(int side) = 0;
+  virtual uint32_t NearestToHim(int side, int at) = 0;  // that side's men, nearest him first
+  virtual float BearingOf(uint32_t from, uint32_t to) = 0;  // 0x140439FE0
 
  protected:
   ~Match() = default;
@@ -82,6 +90,8 @@ bool PassGoesToHim(Match& match, bool or_a_look);
 bool AnotherRunsThatDepth(Match& match);
 // 0x14068F600
 bool AtTheGoalAreaLine(Match& match);
+// 0x14068A8C0, never for a man `held` to his run
+bool OpenBeforeGoal(Match& match, bool held);
 // 0x14068A730, `run` is the kind of run he is in
 bool FreeNearTheBall(Match& match, int run);
 // Nobody is on the ball, and it was passed since his run began, a second ago at most.

@@ -229,6 +229,7 @@ if(_pes_frame_layer)
       src/pes/stop_first/at_the_goal_area_line.cpp
       src/pes/stop_first/free_near_the_ball.cpp
       src/pes/stop_first/long_pass_not_run_onto.cpp
+      src/pes/stop_first/open_before_goal.cpp
       src/pes/stop_first/pass_goes_to_him.cpp
       src/pes/stop_first/pass_stops_short.cpp
       src/pes/stop_first/pass_went_short.cpp

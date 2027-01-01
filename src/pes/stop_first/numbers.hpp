@@ -37,6 +37,15 @@ struct Numbers {
   float inside_along_m = 12;         // metres along from it, or else he is past it
   float free_space_m = 3.2f;         // metres: no opponent nearer (0x140A4E250)
   float past_box_line_m = 2;         // metres past the box line at most
+  // Open before goal (0x14068A8C0)
+  float past_goal_area_side_m = 2;   // metres wider than the goal area, at most
+  float open_beyond_margin_m = -2;   // what 0x140A4C9A0 is asked with
+  float place_reach_squared = 729;   // m^2 from the ball to his planned place
+  float at_his_feet_squared = 12.25f;  // m^2 of the ball to the man with it
+  float pass_cone_deg = 80, pass_cone_reach_m = 6.5f;  // an opponent in the way of the pass
+  int markers_asked = 4;             // the opponents nearest him
+  float marker_reach_squared = 10.24000072479248f;  // m^2
+  float marker_ahead_deg = 82;       // degrees off his side's attack
   // Another runs that depth (0x14068BD90)
   float same_depth_m = 10;             // metres across (z): two places this close are one run
   float walking_kmh_in_m_s = 0.6944444f;  // 2.5 km/h: PES's measure of a man who only stands, for his velocity
