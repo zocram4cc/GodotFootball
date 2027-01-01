@@ -286,6 +286,7 @@ if(_pes_frame_layer)
       src/pes/meet_ball/pes_adapter.cpp
       src/pes/mate_around/pes_adapter.cpp
       src/pes/merge_by_key/pes_adapter.cpp
+      src/pes/copy_list/pes_adapter.cpp
       src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp
