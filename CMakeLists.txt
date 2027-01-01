@@ -263,6 +263,7 @@ if(_pes_frame_layer)
       src/pes/scene_dispatch/pes_adapter.cpp
       src/pes/move_pace/pes_adapter.cpp
       src/pes/merge_halves/pes_adapter.cpp
+      src/pes/action_refresh/pes_adapter.cpp
       src/pes/defender_tackle/tackle.cpp
       src/pes/defender_tackle/pes_adapter.cpp
       src/pes/keeper_save/save.cpp
