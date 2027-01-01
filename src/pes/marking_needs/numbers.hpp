@@ -100,6 +100,12 @@ struct Numbers {
   // The last look: analysis line to ball, metres; the ball's and the man's allowances.
   float ball_near_line_m = 20.0f, short_of_box_m = 5.0f, ramp_divisor = -3.0f, ramp_extra_m = 8.0f, before_across_m = 3.0f,
         across_least_m = 4.0f, kind_2_m = 5.0f, past_place_m = 5.0f;
+
+  // --- is he among the side's set men at a restart of kind 5 (0x14052A350) ---
+  // Metres past the team's second depth (+0x875C) he may stand: marked last time, or not.
+  float depth_past_marked_m = 5.0f, depth_past_m = 7.0f;
+  // Metres beyond the outermost set man across the pitch: marked last time, or not.
+  float width_past_marked_m = 3.0f, width_past_m = 5.0f;
 };
 
 }  // namespace pes::marking_needs

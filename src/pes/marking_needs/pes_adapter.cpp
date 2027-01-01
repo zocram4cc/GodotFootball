@@ -4,6 +4,7 @@
 
 #include "../marking/marking.hpp"
 #include "../pes_replace.hpp"
+#include "among_set_men.hpp"
 #include "at_restart.hpp"
 #include "left_alone.hpp"
 #include "may_mark_there.hpp"
@@ -16,7 +17,7 @@
   X(14052EAB0) X(140A63950) X(140A48910) X(140529D30) X(140456EA0) X(141E532D0) X(141E532E0) X(14052A820) X(140A900E0) \
   X(140A627E0) X(140A62140) X(140A57800) X(140A57720) X(14052BDA0) X(14052A700) X(140481B00) X(140A71500) X(140A74EC0) X(140A6CF70) X(1415A1780) \
   X(140A6C6D0) X(14052C4E0) X(140507740) X(140A3C9B0) X(140A62180) X(1404567E0) X(140A79640) X(14052A350) X(14052F370) \
-  X(140529E50) X(14062ACF0) X(140529430) X(14124DAD0) X(140A55D40) X(140479470) X(1405293E0) \
+  X(140529E50) X(14062ACF0) X(140529430) X(14124DAD0) X(140A55D40) X(140479470) X(1405293E0) X(140A63880) \
   X(140A489F0) X(140A489D0) X(1408C50A0) X(14052E310) X(14052DD90) X(140A4C720) X(14052C2A0) X(140622490) X(140A4F210) X(140439F90) X(14043A0A0) X(140527140)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
@@ -809,8 +810,56 @@ void MayThere(PesState& s) {
   s.gpr[RAX] = may;
 }
 
+constexpr uint64_t kTeamSetPieceState = 0xB8B0;
+
+// 0x14052A350's questions, answered from PES.
+struct SetMenInPes : SetMenQuestions {
+  PesState& s;
+  const Side& side;
+  const uint32_t him;
+  uint64_t match = 0, team = 0, player = 0;
+  int8_t forward = 0;
+
+  SetMenInPes(PesState& state, const Side& sd, uint32_t him_) : s(state), side(sd), him(him_) {}
+
+  uint64_t Data() { return s.rd(kData, 8); }
+  bool NotThisRestart() override {
+    match = At<uint64_t>(Data() + kDataMatch);
+    if (At<int32_t>(match + kMatchPlay) == 1 || At<int32_t>(match + kMatchRestart) != 5) return true;
+    team = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Data(), side.side);
+    if (At<uint8_t>(team + kTeamHasBall) != 0 || At<int32_t>(team + kTeamSetPieceState) != 1) return true;
+    return pes::CallFromPesFrame<bool>(s, pes_fn_140A63880, side.teams);
+  }
+  void ReadHim() override {
+    forward = At<int8_t>(team + kTeamForward);
+    player = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Data(), him);
+  }
+  float SecondDepth() override { return At<float>(team + kTeamDepth875C); }
+  float HisOn() override { return float(forward) * At<float>(player + kPlayerX); }
+  float HisZ() override { return At<float>(player + kPlayerZ); }
+  bool IsSetMan(uint32_t place) override {
+    const uint32_t number = uint32_t(side.side) * 11 + place;
+    return number <= 21 && At<uint8_t>(match + kMatchOnPitch + number) != 0 && ((At<int32_t>(team + kTeamExcluded) >> place) & 1);
+  }
+  float PlaceZ(uint32_t place) override { return At<float>(team + kTeamPlaceSpots + 8 + 12 * place); }
+};
+
+// (side, opponent, marked last time) -> whether he stands among the set men
+void SetMen(PesState& s) {
+  constexpr uint64_t kBelow = 0x48;  // four registers and 0x28 bytes
+  const Side& side = At<const Side>(s.gpr[RCX]);
+  const uint32_t him = uint32_t(s.gpr[RDX]);
+  const bool marked = uint8_t(s.gpr[R8]) != 0;
+  s.gpr[RSP] -= kBelow;
+  SetMenInPes questions(s, side, him);
+  const bool among = AmongTheSetMen(questions, Numbers{}, marked);
+  s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = among;
+}
+
 }  // namespace
 
+PES_REPLACE_ANSWERS(14052A350, SetMen, 1)
 PES_REPLACE_ANSWERS(140528380, MayThere, 1, {s.gpr[RCX], sizeof(Marking)})
 PES_REPLACE_ANSWERS(14052C8B0, AtRestart, 1, {s.gpr[RCX], sizeof(Marking)}, {s.rd(s.gpr[RSP] + kFifth, 8), 1})
 PES_REPLACE_ANSWERS(14052D350, Left, 1)
