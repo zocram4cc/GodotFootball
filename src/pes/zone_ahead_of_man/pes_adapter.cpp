@@ -50,7 +50,7 @@ class Man {
 };
 
 void ZoneAhead(PesState& s) {
-  const uint64_t entry = s.gpr[RSP], ticks = s.gpr[R8];
+  const uint64_t entry = s.gpr[RSP], ticks = uint32_t(s.gpr[R8]);
   Man he(s, entry - kFrame);
   s.gpr[RSP] = entry - kFrame;
   const uint64_t answer = AskTheZoneAhead(he, ticks);
