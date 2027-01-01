@@ -225,6 +225,7 @@ if(_pes_frame_layer)
       src/pes/run_spot/pes_adapter.cpp
       src/pes/line_depth/pes_adapter.cpp
       src/pes/cross_coming/pes_adapter.cpp
+      src/pes/target_close/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
       src/pes/second_line_run/pes_adapter.cpp
