@@ -106,6 +106,7 @@ struct Options {
   const char* edit_folder = nullptr;
   const char* team_files[2] = {};  // --home-file, --away-file: that side's team in place of the install's of its number
   std::vector<std::string> orders;  // --order: the coaches' orders the plans are to hold
+  const char* stadium_pack = nullptr;  // its light with the stadium of this folder or .cpk (pes/stadium_pack.hpp) in place of PES's
   const char* light_file = nullptr;  // only work out the light of --stadium, for --night, --weather and --season, into this file
   const char* system_file = nullptr;
   const char* record_folder = nullptr;  // --record: where the match files go
@@ -130,7 +131,7 @@ Options ParseOptions(int argc, char** argv) {
       options.plans_only = true, plain = std::min(plain, i);
       continue;
     }
-    if (option == "--stadium-light" || option == "--edit" || option == "--home-file" || option == "--away-file" || option == "--system" ||
+    if (option == "--stadium-light" || option == "--stadium-pack" || option == "--edit" || option == "--home-file" || option == "--away-file" || option == "--system" ||
         option == "--record" || option == "--repeat") {
       plain = std::min(plain, i);
       if (++i == argc) break;
@@ -140,6 +141,7 @@ Options ParseOptions(int argc, char** argv) {
        : option == "--system"    ? options.system_file
        : option == "--record"    ? options.record_folder
        : option == "--repeat"    ? options.repeat_file
+       : option == "--stadium-pack" ? options.stadium_pack
                                  : options.light_file) = argv[i];
       continue;
     }
@@ -407,7 +409,8 @@ void SolveLight(const Options& options) {
   std::string error;
   const MatchSettings& settings = options.settings;
   const StadiumLightWish wish{int(settings.stadium.value_or(0)), int(settings.season.value_or(0)), settings.night.value_or(0) != 0, settings.weather.value_or(0) != 0};
-  if (!vfs.Mount(options.game_root, &error) || !SolveStadiumLight(g_cpu, vfs, wish, options.light_file, &error)) Die(error.c_str());
+  const pes::StadiumPack pack{options.stadium_pack ? options.stadium_pack : "", wish.stadium, {}};
+  if (!vfs.Mount(options.game_root, &error) || (options.stadium_pack && !vfs.LayStadium(&pack, &error)) || !SolveStadiumLight(g_cpu, vfs, wish, options.light_file, &error)) Die(error.c_str());
 }
 
 // --plan: how the two teams would come into a match.

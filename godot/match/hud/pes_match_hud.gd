@@ -99,6 +99,9 @@ func setup(library: PesLibrary, of: PesMatch, half_pitch: Vector2) -> Error:
 func toggle_replay_bar() -> void:
 	_popups.replay_bar_hidden = not _popups.replay_bar_hidden
 
+func name_stadium(name: String) -> void:
+	_popups.stadium_name = name
+
 # alpha: how far the picture is from the match's last frame but one to its last.
 func update(delta: float, alpha := 1.0) -> void:
 	var now := _match.hud()

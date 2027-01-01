@@ -53,6 +53,10 @@ const FpkEntry* MemberFor(const FpkArchive& fpk, const Fox2Value& modelFile) {
   member.erase(0, member.find_first_not_of('/'));
   for (const auto& e : fpk.entries)
     if (e.path == member) return &e;
+  // A pack that was taken apart (stadium_pack.hpp) kept its files' names alone.
+  const std::string name = member.substr(member.find_last_of('/') + 1);
+  for (const auto& e : fpk.entries)
+    if (e.path == name) return &e;
   return nullptr;
 }
 

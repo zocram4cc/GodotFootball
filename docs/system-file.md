@@ -58,6 +58,23 @@ A name starts its line indented, under its section's name; the value follows aft
 The sections are `match`, `stadium`, `cutscenes`, `camera`, `screen`, `sound`, `picture`, `controls` and `paths`.
 `pes14` to `pes17` under `paths` are your older PES games, for [teams that wear their faces and kits](edit.md#play-with-it).
 
+## Your own stadiums
+
+Put stadium packs into a folder `stadiums` inside your EDIT folder, or name another folder under `paths`:
+
+```
+paths
+  stadium packs         "/games/my stadiums"
+```
+
+A pack is either a folder as its maker hands it out (`#Win`, `sourceimages` and the others in it, with a `note.txt`) or a `.cpk` file, which may hold
+several. Nothing has to be packed or converted first. `Name:` in the note is what the game calls the stadium, `Slot:` the stadium of PES it
+was made for. Without a note the folder's name and the number in the file names count.
+
+Each stadium appears by its name in the match menu, after those of PES. Packs made for the same slot do not get in each other's way, and PES's
+stadium of that slot stays as it is. What a pack lacks comes from PES's stadium of its slot, and so do the rules for rain and snow.
+A match file keeps PES's number only, so a match played back stands in PES's stadium.
+
 ## When something is wrong
 
 The game starts anyway and says in the terminal what it did not take, each with its line number. An unknown section or setting is

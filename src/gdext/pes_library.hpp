@@ -44,6 +44,11 @@ class PesLibrary : public RefCounted {
   // A PES texture as the matching Godot type (ImageTexture, Texture2DArray,
   // Cubemap); null when missing or unreadable.
   Ref<Texture> load_texture(const String& path) const;
+  // The stadium packs in a folder of the player's: name, slot (PES's stadium it stands in for), path (pes/stadium_pack.hpp).
+  TypedArray<Dictionary> stadium_packs(const String& folder) const;
+  // One of them, in front of the install's files of its slot until the next; an empty one: none.
+  Error lay_stadium(const Dictionary& pack);
+  Ref<Texture> stadium_pack_picture(const Dictionary& pack) const;  // the menus'; null without one
   // PES's home stadium for a PES team id: its Team.bin stadium when the match
   // resolver accepts it, else 29 (pes::TeamStadiumId).
   int team_stadium(int team_id) const;

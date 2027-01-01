@@ -34,7 +34,7 @@ const REFEREE := 22
 const SIDE := 11
 const LOOKS_OPTIONS: PackedStringArray = ["home-looks", "away-looks"]
 const FILE_OPTIONS: PackedStringArray = ["home-file", "away-file"]
-const PATH_KEYS: Array[String] = ["pes21-root", "edit"]
+const PATH_KEYS: Array[String] = ["pes21-root", "edit", "stadium-packs", "stadium-pack"]
 const SYSTEM_FILE := "user://system.conf"
 # PES's FieldInfo +0x00 and +0x08 (docs/ports/pes-port-MatchInfo.md, G+0x2AA8): the lines' outer edges.
 const PITCH_HALF_LENGTH_M := 52.56
@@ -370,7 +370,7 @@ func _add_menu() -> int:
 	_menu.plan_asked.connect(_offer_plan)
 	_plan.left.connect(_menu.come_back)
 	_settings.left.connect(_menu.come_back)
-	var err: Error = _menu.setup(library, listed[0], system, _kept_choices())
+	var err: Error = _menu.setup(library, listed[0], system, _kept_choices(), _stadium_packs())
 	if err != OK:
 		push_error("PES's menus did not load: %s" % error_string(err))
 		_menu.queue_free()
@@ -420,8 +420,9 @@ func _take_order(order: String) -> void:
 	var words := order.split(" ")
 	args["home"] = words[1]
 	args["away"] = words[2]
+	args.erase("stadium-pack")
 	for i in range(3, words.size() - 1, 2):
-		args[words[i]] = words[i + 1]
+		args[words[i]] = words[i + 1].uri_decode()
 	args.erase("condition-seed")
 	if _offer and _offer.teams == ([int(words[1]), int(words[2])] as Array[int]):
 		args["condition-seed"] = str(_offer.condition_seed)  # the men as the game plan showed them
@@ -600,6 +601,7 @@ func _kept_choices() -> Dictionary:
 		var said := system.value(key)
 		if not said.is_empty():
 			kept[key] = int(said)
+	kept["stadium-pack"] = system.value("stadium-pack")
 	return kept
 
 # --- what the player's settings are for (pes_system_settings.gd)
@@ -695,7 +697,32 @@ const MATCH_OPTIONS: PackedStringArray = ["home", "away", "seed", "minutes", "ex
 		"grass", "pitch", "level", "injuries", "all-styles", "freehand", "substitutions", "extra-substitutions", "home-condition", "away-condition", "referee", "assistant-1", "assistant-2", "home-kit", "away-kit",
 		"condition-seed", "edit", "home-file", "away-file", "entrance-scene", "entrance-cup", "entrance-stage", "ending-scene", "ending-cup", "ending-stage"]
 
+# The player's own stadiums.
+func _stadium_packs() -> Array:
+	var folder := String(args.get("stadium-packs", ""))
+	if folder.is_empty() and args.has("edit"):
+		folder = String(args["edit"]).path_join("stadiums")
+	return library.stadium_packs(folder) if not folder.is_empty() else []
+
+var _pack := {}  # the one of them that is played in
+
+func _lay_stadium() -> void:
+	_pack = {}
+	var name := String(args.get("stadium-pack", "")) if not args.has("repeat") else ""  # a match file says PES's number alone
+	if not name.is_empty():
+		var found := _stadium_packs().filter(func(pack: Dictionary) -> bool: return pack["name"] == name)
+		if found.is_empty():
+			push_warning("no stadium pack named '%s'; PES's own stadium stands" % name)
+		else:
+			_pack = found[0]
+			args["stadium"] = str(_pack["slot"])
+	if library.lay_stadium(_pack) != OK:
+		_pack = {}
+	if _hud:
+		_hud.name_stadium(_pack.get("name", ""))
+
 func _start_match() -> bool:
+	_lay_stadium()
 	var options := PackedStringArray()
 	if args.has("repeat"):  # everything comes from the file
 		options = ["--repeat", str(args["repeat"])]
@@ -837,6 +864,7 @@ func _audience_cues(cues: PackedStringArray) -> void:
 func _add_hud() -> void:
 	_hud_added = true
 	_hud = await _behind_page(_build_hud)
+	_hud.name_stadium(_pack.get("name", ""))
 	if _hud:
 		add_child(_hud)
 
@@ -1187,7 +1215,7 @@ func _load_stadium(builder: PesModelBuilder, stadium_id: int, weather: int, nigh
 		var light: Node = preload("res://match/pes_stadium_light.gd").new()
 		light.name = OWN_LIGHT
 		stadium.add_child(light)
-		light.read(stadium, stadium_id, night, season, weather)
+		light.read(stadium, stadium_id, night, season, weather, _pack)
 	return stadium
 
 # One PES face per GF slot, in folder order: real/<team><NN>.

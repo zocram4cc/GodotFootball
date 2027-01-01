@@ -1,7 +1,10 @@
 // The install's files as PES resolves them: the cpks of Data/ and download/, later ones over earlier ones. sider's live layer: vfs_sider.cpp.
 #include "pes/vfs.hpp"
 
+#include "pes/fpk.hpp"
+
 #include <algorithm>
+#include <mutex>
 #include <cstring>
 #include <filesystem>
 #include <regex>
@@ -33,6 +36,53 @@ std::string PesVfs::Fold(const std::string& path) {
 }
 
 void PesVfs::Add(const std::string& path, Source source) { index_[Fold(path)] = source; }
+
+bool PesVfs::LayStadium(const StadiumPack* pack, std::string* error) {
+  const std::unique_lock laying(*laying_);
+  for (; !covered_.empty(); covered_.pop_back()) {
+    auto& [path, below] = covered_.back();
+    if (below) index_[path] = *below;
+    else index_.erase(path);
+  }
+  if (archives_below_) archives_.erase(archives_.begin() + ptrdiff_t(archives_below_), archives_.end());
+  archives_below_ = archives_.size();
+  pack_files_.clear();
+  if (!pack) return true;
+  const auto lay = [&](const std::string& path, Source source) {
+    const std::string key = Fold(path);
+    const auto it = index_.find(key);
+    covered_.push_back({key, it == index_.end() ? std::nullopt : std::optional<Source>(it->second)});
+    index_[key] = source;
+  };
+  if (fs::is_directory(os::PathOf(pack->path))) {
+    pack_files_ = StadiumPackFiles(*pack);
+    for (uint32_t i = 0; i < pack_files_.size(); ++i) lay(pack_files_[i].path, {PACK_FILE, i});
+  } else {
+    const std::string folder = StadiumFolderName(pack->slot);
+    CpkArchive cpk;
+    if (!cpk.Open(pack->path, error)) return false;
+    const auto lay_all = [&](CpkArchive& from) {
+      for (uint32_t i = 0; i < from.Entries().size(); ++i)
+        if (Fold(from.Entries()[i].path).find(folder) != std::string::npos) lay(from.Entries()[i].path, {int32_t(archives_.size()), i});
+    };
+    std::optional<CpkEntry> own;
+    for (const CpkEntry& e : cpk.Entries())
+      if (e.size == e.extractSize && Fold(e.path).ends_with("/" + folder + ".cpk")) own = e;
+    lay_all(cpk);
+    archives_.push_back(std::move(cpk));
+    if (own) {
+      CpkArchive inner;
+      if (!inner.Open(pack->path, error, own->offset, own->size)) return false;
+      lay_all(inner);
+      archives_.push_back(std::move(inner));
+    }
+  }
+  if (covered_.empty()) {
+    *error = "no stadium " + std::to_string(pack->slot) + " in " + pack->path;
+    return false;
+  }
+  return true;
+}
 
 void PesVfs::MountCpk(const std::string& file, const std::string& label) {
   CpkArchive cpk;
@@ -143,12 +193,21 @@ bool PesVfs::Mount(const std::string& root, std::string* error, const VfsOptions
   return true;
 }
 
-bool PesVfs::Exists(const std::string& path) const { return index_.count(Fold(path)) != 0; }
+bool PesVfs::Exists(const std::string& path) const {
+  const std::shared_lock reading(*laying_);
+  return index_.count(Fold(path)) != 0;
+}
 
 std::optional<uint64_t> PesVfs::Size(const std::string& path) const {
+  const std::shared_lock reading(*laying_);
   auto it = index_.find(Fold(path));
   if (it == index_.end()) return std::nullopt;
   const Source& s = it->second;
+  if (s.archive == PACK_FILE) {
+    std::string error;
+    const auto whole = ReadNow(path, &error);
+    return whole ? std::optional<uint64_t>(whole->size()) : std::nullopt;
+  }
   if (s.archive != LOOSE) return archives_[s.archive].Entries()[s.entry].extractSize;
   std::error_code ec;
   const auto size = fs::file_size(os::PathOf(looseRoots_[looseRootOf_[s.entry]]) / os::PathOf(loose_[s.entry]), ec);
@@ -156,16 +215,34 @@ std::optional<uint64_t> PesVfs::Size(const std::string& path) const {
 }
 
 const std::string& PesVfs::OriginalPath(const Source& s) const {
-  return s.archive == LOOSE ? loose_[s.entry] : archives_[s.archive].Entries()[s.entry].path;
+  return s.archive == PACK_FILE ? pack_files_[s.entry].path : s.archive == LOOSE ? loose_[s.entry] : archives_[s.archive].Entries()[s.entry].path;
 }
 
 std::optional<std::vector<uint8_t>> PesVfs::Read(const std::string& path, std::string* error) const {
+  const std::shared_lock reading(*laying_);
+  return ReadNow(path, error);
+}
+
+std::optional<std::vector<uint8_t>> PesVfs::ReadNow(const std::string& path, std::string* error) const {
   auto it = index_.find(Fold(path));
   if (it == index_.end()) {
     *error = "not in PES VFS: " + path;
     return std::nullopt;
   }
   const Source& s = it->second;
+  if (s.archive == PACK_FILE) {
+    const auto& parts = pack_files_[s.entry].parts;
+    std::vector<PackedFile> members;
+    for (const auto& part : parts) {
+      const auto bytes = Slurp(part.file);
+      if (!bytes) {
+        *error = "cannot read " + os::Utf8Of(part.file.u8string());
+        return std::nullopt;
+      }
+      members.push_back({part.member, {bytes->begin(), bytes->end()}});
+    }
+    return parts.size() == 1 && parts[0].member.empty() ? std::move(members[0].bytes) : PackFpk(members);
+  }
   if (s.archive != LOOSE) return archives_[s.archive].Read(archives_[s.archive].Entries()[s.entry], error);
   auto bytes = Slurp(os::PathOf(looseRoots_[looseRootOf_[s.entry]]) / os::PathOf(loose_[s.entry]));
   if (!bytes) {
@@ -176,15 +253,17 @@ std::optional<std::vector<uint8_t>> PesVfs::Read(const std::string& path, std::s
 }
 
 std::optional<FileView> PesVfs::View(const std::string& path, std::string* error) const {
-  if (const auto it = index_.find(Fold(path)); it != index_.end() && it->second.archive != LOOSE)
+  const std::shared_lock reading(*laying_);
+  if (const auto it = index_.find(Fold(path)); it != index_.end() && it->second.archive >= 0)
     return archives_[it->second.archive].View(archives_[it->second.archive].Entries()[it->second.entry], error);
-  auto read = Read(path, error);
+  auto read = ReadNow(path, error);
   if (!read) return std::nullopt;
   const auto bytes = std::make_shared<const std::vector<uint8_t>>(std::move(*read));
   return FileView{bytes, *bytes};
 }
 
 std::vector<std::string> PesVfs::List(const std::string& prefix) const {
+  const std::shared_lock reading(*laying_);
   const std::string p = Fold(prefix);
   std::vector<std::string> out;
   for (const auto& [key, src] : index_)

@@ -37,7 +37,25 @@ func _setting(order: String, name: String) -> String:
 	var at := words.find(name)
 	return words[at + 1] if at >= 0 else ""
 
+func _check_packs() -> void:
+	var packs := [{"name": "The Bar & Lounge", "slot": 80, "path": "/p"}]
+	var choice := Choice.new()
+	choice.setup(Lists.new(), PROGRAM, {}, packs)
+	choice.set_team(0, 701)
+	choice.set_team(1, 703)
+	check([_setting(choice.order(), "stadium"), _setting(choice.order(), "stadium-pack")], ["29", ""], "PES's stadium without a pack")
+	for i in 3:
+		choice.step(choice.surroundings[Choice.STADIUM], 1)
+	var order := choice.order()
+	check([_setting(order, "stadium"), _setting(order, "stadium-pack").uri_decode()], ["80", "The Bar & Lounge"], "a pack stands in for PES's number 80")
+	check(order.split(" ").size() % 2, 1, "its name is one word of the order")
+	check(choice.changed()["stadium-pack"], "The Bar & Lounge", "it is kept by name")
+	choice = Choice.new()
+	choice.setup(Lists.new(), PROGRAM, {"stadium-pack": "The Bar & Lounge"}, packs)
+	check(choice.stadium(), 80, "the kept one is offered first")
+
 func _initialize() -> void:
+	_check_packs()
 	var choice := Choice.new()
 	choice.setup(Lists.new(), PROGRAM)
 	check(choice.leagues.map(func(l: Dictionary) -> Array: return l["teams"]), [[701, 702], [703]], "a league holds the teams PES has")

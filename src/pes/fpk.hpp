@@ -21,4 +21,11 @@ struct FpkArchive {
   std::optional<std::span<const uint8_t>> Fox2Member(std::span<const uint8_t> blob, std::string* error) const;
 };
 
+struct PackedFile {
+  std::string path;
+  std::vector<uint8_t> bytes;
+};
+// An .fpk of these, as Parse reads it.
+std::vector<uint8_t> PackFpk(const std::vector<PackedFile>& members);
+
 }  // namespace pes
