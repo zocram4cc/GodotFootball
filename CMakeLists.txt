@@ -234,6 +234,8 @@ if(_pes_frame_layer)
       src/pes/stop_second/turned_bearing.cpp
       src/pes/stop_second/turns_back.cpp
       src/pes/stop_second/ways.cpp
+      src/pes/ball_point/pes_adapter.cpp
+      src/pes/ball_point/point.cpp
       src/pes/stop_list/ahead.cpp
       src/pes/stop_list/another.cpp
       src/pes/stop_list/cross.cpp
