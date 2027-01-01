@@ -245,6 +245,8 @@ if(_pes_frame_layer)
       src/pes/man_ahead_side/pes_adapter.cpp
       src/pes/man_excused/excused.cpp
       src/pes/man_excused/pes_adapter.cpp
+      src/pes/match_snapshot/snapshot.cpp
+      src/pes/match_snapshot/pes_adapter.cpp
       src/pes/second_line_search/set_up.cpp
       src/pes/second_line_search/wide.cpp
       src/pes/second_line_search/pes_adapter.cpp
