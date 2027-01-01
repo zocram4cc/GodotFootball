@@ -68,7 +68,7 @@ int GradeTheMan(He& he, const Numbers& n, const Vec3& point) {
 
   const uint32_t flags = he.Flags();
   if (flags & n.high_flags) {
-    if (!near) return 6;
+    if (near) return 6;
     return grade > 2 ? 2 : grade;
   }
   if (flags & n.side_flag) {
@@ -85,7 +85,7 @@ int GradeTheMan(He& he, const Numbers& n, const Vec3& point) {
     if (near && close) return 6;
     return grade > 2 ? 2 : grade;
   }
-  if (near && (flags & n.turned_flag)) grade = 0;
+  if (!near && (flags & n.turned_flag)) grade = 0;
   if (he.CallersValue() > 0.f) ++grade;
   return grade;
 }
