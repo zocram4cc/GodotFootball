@@ -185,6 +185,7 @@ if(_pes_frame_layer)
       src/pes/ball_against_the_lines/pes_adapter.cpp
       src/pes/kit_gets_dirty/pes_adapter.cpp
       src/pes/orders_by_button/pes_adapter.cpp
+      src/pes/ways_round/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
       src/pes/carrier_keeper_carry/pes_adapter.cpp
       src/pes/carrier_cross/pes_adapter.cpp
