@@ -19,6 +19,7 @@ namespace {
 
 using pes::At;
 using pes::CallFromPesFrame;
+using pes::StackRoom;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr int kKinds = 25;  // and the number that stands for no thought
@@ -116,6 +117,7 @@ void ResetToIdle(PesState& s) { Reset(s.gpr[RCX], kIdle); }
 void AskAgain(PesState& s) { Reset(s.gpr[RCX], kAsked); }
 // Thinks it, if it was asked. (the thought, what he knows)
 void ThinkIfAsked(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr uint64_t kThink = 0x10, kScene = 0x20, kSceneFrame = 0x04, kSceneBall = 0x40;
   const uint64_t thought = s.gpr[RCX], knows = s.gpr[RDX];
   if (At<int32_t>(thought + kItsState) != kAsked) return;
@@ -141,27 +143,30 @@ void StartOfTick(PesState& s) {
   constexpr int kWithDetail = 27;
   constexpr uint32_t kFirst = 14;
   const uint64_t brain = s.gpr[RCX], knows = s.gpr[RDX], seen = At<uint64_t>(knows + 0x38);
+  StackRoom room(s, 0x28);
   CallFromPesFrame(s, pes_fn_14063C9F0, brain + kSeen, seen, At<uint32_t>(knows + 4));
   if (At<int32_t>(brain + kLastKind) == kWithDetail && At<uint32_t>(brain + kLastDetail) - kFirst > 2u) ClearAnswer(brain + kLastAnswer);
   const bool thinks = CallFromPesFrame<bool>(s, pes_fn_14210E200, knows, 0);
   At<uint8_t>(brain + kThinks) = thinks;
-  if (thinks) CallFromPesFrame(s, pes_fn_14063A490, brain + kPlan, At<uint64_t>(knows + 0x38), brain + kSeen);
-  else CallFromPesFrame(s, pes_fn_14210E5F0, brain);
+  if (thinks) room.JumpTo(pes_fn_14063A490, brain + kPlan, At<uint64_t>(knows + 0x38), brain + kSeen);
+  else room.JumpTo(pes_fn_14210E5F0, brain);
 }
 void StartOver(PesState& s) {
   constexpr uint64_t kRest = 0x4228;
   const uint64_t brain = s.gpr[RCX];
+  StackRoom room(s, 0x28);
   CallFromPesFrame(s, pes_fn_14210E5F0, brain);
-  CallFromPesFrame(s, pes_fn_142111DA0, brain + kRest);
+  room.JumpTo(pes_fn_142111DA0, brain + kRest);
 }
 // The order he decided on goes to where the game takes it from; without one, that place is emptied. (the brain, -, his record)
 void HandOverOrder(PesState& s) {
   constexpr uint64_t kDecided = 0x417C, kOrderPlace = 0x13A8;
   constexpr int kNoDetail = 151, kNobody = 255;
   const uint64_t decided = s.gpr[RCX] + kDecided, order = s.gpr[R8] + kOrderPlace;
+  StackRoom room(s, 0x28);
   CallFromPesFrame(s, pes_fn_140431710, order, decided);
   if (At<uint8_t>(decided) != 0) {
-    CallFromPesFrame(s, pes_fn_140431710, order, decided);
+    room.JumpTo(pes_fn_140431710, order, decided);
     return;
   }
   const auto clear = [&](uint64_t from, int bytes) { std::memset(reinterpret_cast<void*>(order + from), 0, bytes); };

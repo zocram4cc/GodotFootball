@@ -20,6 +20,7 @@ namespace {
 
 using pes::At;
 using pes::CallFromPesFrame;
+using pes::StackRoom;
 using namespace pes::touch;
 
 enum { RAX = 0, RCX = 1, RDX = 2, R8 = 8 };
@@ -109,6 +110,7 @@ void EmptyPlace(PesState& s) { Zero(s.gpr[RCX], 6); }
 // --- events
 
 void EmptyEvent(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr int kNoMan = 24, kNoNumber = 11;
   const uint64_t event = s.gpr[RCX];
   At<int32_t>(event) = 0;
@@ -143,6 +145,7 @@ void IsPastKickOffTime(PesState& s) {
 }
 // How many match minutes a real one is worth (INF). (the clock's settings)
 void ClockRate(PesState& s) {
+  const StackRoom room(s, 0x48);
   const uint64_t clock = s.gpr[RCX];
   const float parts = At<float>(clock + 0x5C), whole = At<float>(clock + 0x58);
   const float ticks = parts * (60.0f / CallFromPesFrame<float>(s, pes_fn_141E532D0));
@@ -153,9 +156,10 @@ void LastMinute(PesState& s) {
   constexpr uint64_t kPhase = 0x1168, kGoldenRules = 0x108DAC;
   const uint64_t ai = s.gpr[RCX], match = At<uint64_t>(At<uint64_t>(kMatchMain) + kMainMatch);
   if (At<uint32_t>(match + kPhase) - 8u > 2u) {
-    CallFromPesFrame(s, pes_fn_140A74DB0, match, ai);
+    StackRoom(s, 0).JumpTo(pes_fn_140A74DB0, match, ai);
     return;
   }
+  const StackRoom room(s, 0x28);
   const uint64_t rules = CallFromPesFrame<uint64_t>(s, pes_fn_140A3E8A0, At<uint64_t>(ai + kTeamsEvents));
   s.gpr[RAX] = (At<uint8_t>(rules + kGoldenRules) & 4) != 0 ? 120 : 90;
 }
@@ -196,6 +200,7 @@ void NoteMode(PesState& s) {
 constexpr uint64_t kClips = 0x3FC, kClipCount = 0x3F4;
 // One more place to run to, at 16 (INF, km/h). (his way, the place) -> which it is
 void AddPlace(PesState& s) {
+  const StackRoom room(s, 0x38);
   constexpr uint64_t kPlaces = 288;
   constexpr float kSpeed = 16;
   const uint64_t way = s.gpr[RCX];
@@ -229,6 +234,7 @@ void IsInAnotherState(PesState& s) {
   s.gpr[RAX] = !(wanted <= 1 && now == wanted);
 }
 void IsNeitherOfTheTwo(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint64_t of = s.gpr[RCX];
   const uint32_t man = uint32_t(s.gpr[RDX]);
   AnswerYes(s, CallFromPesFrame<uint32_t>(s, pes_fn_140A6A020, of) != man && CallFromPesFrame<uint32_t>(s, pes_fn_140A6A200, of) != man);

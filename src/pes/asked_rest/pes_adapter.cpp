@@ -120,6 +120,7 @@ void MenInStrip(PesState& s) {
   const Place& from = At<Place>(s.gpr[RDX]);
   const float bearing = s.x_f32(2), ahead = s.x_f32(3), half_width = At<float>(ArgumentAt(s, 5));
   const int side = At<int32_t>(ArgumentAt(s, 6));
+  const StackRoom room(s, 0x78);
   uint8_t men = 0;
   for (int number = 0; number < kPitchNumbers; ++number) {
     const Place& at = At<Place>(MotionOfMan(s, uint32_t(side * kPitchNumbers + number)) + kMotionPosition);
@@ -184,6 +185,7 @@ void IsTheLaneToFree(PesState& s) {
 
 // How he moves over the ground that moves with him (INF), metres a tick. (motion, room) -> the room
 void VelocityOnItsGround(PesState& s) {
+  const StackRoom room(s, 0x38);
   constexpr uint64_t kGround = 0x64C, kHasGround = 0x661;
   const uint64_t motion = s.gpr[RCX], out = s.gpr[RDX];
   At<Place>(out) = {};
@@ -270,6 +272,7 @@ void GoalkeepersNumber(PesState& s) {
 }
 // Has the side a midfielder (positions 3 and 4) who can take part (0x1405A4830)? (the side's part: AI, team, ..., side)
 void HasAMidfielderFree(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr int kFirst = 3;
   const uint64_t who = s.gpr[RCX], ai = At<uint64_t>(who), team = At<uint64_t>(who + 8);
   const int side = At<int32_t>(who + 0x18);
@@ -282,6 +285,7 @@ void HasAMidfielderFree(PesState& s) {
 }
 // Is somebody of the side on a chance run in this state (0x140A580A0)? (-, side, state)
 void IsSomebodyOnAChanceRun(PesState& s) {
+  const StackRoom room(s, 0x38);
   constexpr int kChanceRun = 30;
   const int side = int32_t(s.gpr[RDX]);
   const uint8_t state = uint8_t(s.gpr[R8]);
@@ -325,6 +329,7 @@ void AreInOneGroup(PesState& s) {
 }
 // The man has one of two playing styles (8, 11), or 0x140A63680 says yes (OPEN). (the match's AI, man)
 void HasAStyleOfThese(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr int kOne = 8, kOther = 11;
   const uint64_t ai = s.gpr[RCX];
   const uint32_t man = uint32_t(s.gpr[RDX]);
@@ -343,9 +348,10 @@ void IsASetPiece(PesState& s) {
   if (uint8_t(s.gpr[RDX]) == 0) {
     const uint64_t match = TheMatch();
     if (At<int32_t>(match + kMatchPlay) == kGoesOn) return AnswerYes(s, false);
-    CallFromPesFrame(s, pes_fn_140A532F0, ai, match + 0x155C, At<uint32_t>(match + kMatchRestarts), At<uint32_t>(match + 0x1554));
+    StackRoom(s, 0).JumpTo(pes_fn_140A532F0, ai, match + 0x155C, At<uint32_t>(match + kMatchRestarts), At<uint32_t>(match + 0x1554));
     return;
   }
+  const StackRoom room(s, 0x38);
   const uint64_t event = CallFromPesFrame<uint64_t>(s, pes_fn_140A3E150, At<uint64_t>(ai + kTeamsEvents), kRestarted, 0);
   if (At<int32_t>(event) == kNoEvent) return AnswerYes(s, false);
   const uint32_t kind = At<uint32_t>(event + 0x18);

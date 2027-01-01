@@ -66,4 +66,30 @@ Result CallFromPesFrame(PesState& s, void (*function)(PesState&), Arguments... a
   }
 }
 
+// PES's own room on the stack for a function written by hand, while this stands: its pushes and what it takes off rsp. PES's functions called meanwhile run
+// where they do in PES. That matters twice: with seven arguments or more, which would otherwise lie where the function's own caller keeps its numbers, and
+// because some of PES's functions hand on bytes they never set, which are what an earlier call left there (tools/dev/translate/check_depth.py).
+class StackRoom {
+ public:
+  StackRoom(PesState& s, uint64_t bytes) : s_(s), bytes_(bytes) { s_.gpr[kRsp] -= bytes_; }
+  ~StackRoom() { s_.gpr[kRsp] += bytes_; }
+  StackRoom(const StackRoom&) = delete;
+  StackRoom& operator=(const StackRoom&) = delete;
+
+  // The call PES makes by a jump, as its last act: the room is given back before, and the callee stands where this function stood.
+  template <typename Result = void, typename... Arguments>
+  Result JumpTo(void (*function)(PesState&), Arguments... arguments) {
+    s_.gpr[kRsp] += bytes_;
+    bytes_ = -kReturnAddress;  // put back by the destructor
+    s_.gpr[kRsp] += kReturnAddress;
+    return CallFromPesFrame<Result>(s_, function, arguments...);
+  }
+
+ private:
+  static constexpr int kRsp = 4;
+  static constexpr uint64_t kReturnAddress = 8;
+  PesState& s_;
+  uint64_t bytes_;
+};
+
 }  // namespace pes

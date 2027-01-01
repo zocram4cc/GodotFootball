@@ -54,6 +54,7 @@ float Into0To360(float a) { return 0.0f > a ? a + 360.0f : a >= 360.0f ? a - 360
 
 // Is the man beyond the other side's last line, as his side attacks, or less than -margin short of it? (the match's AI, man, margin)
 void IsBeyondTheirLastLine(PesState& s) {
+  const StackRoom room(s, 0x58);
   const uint64_t ai = s.gpr[RCX];
   const int32_t man = int32_t(s.gpr[RDX]);
   const float margin = s.x_f32(2);
@@ -64,6 +65,7 @@ void IsBeyondTheirLastLine(PesState& s) {
 }
 // The same against the offside line (0x140599D90).
 void IsBeyondTheOffsideLine(PesState& s) {
+  const StackRoom room(s, 0x48);
   const uint64_t ai = s.gpr[RCX];
   const int32_t man = int32_t(s.gpr[RDX]);
   const float margin = s.x_f32(2);
@@ -75,6 +77,7 @@ void IsBeyondTheOffsideLine(PesState& s) {
 }
 // Is a place this far along in the half of the man's own side? (the match's AI, man, x)
 void IsInHisSidesHalf(PesState& s) {
+  const StackRoom room(s, 0x38);
   const int32_t man = int32_t(s.gpr[RDX]);
   const float along = s.x_f32(2);
   const int8_t way = At<int8_t>(TeamOfSide(s, SideOfPlayer(man)) + kTeamForward);
@@ -82,6 +85,7 @@ void IsInHisSidesHalf(PesState& s) {
 }
 // Is the man by their box, and 15 m or more ahead of where the ball will be? (the match's AI, man)
 void IsFarAheadByTheirBox(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr float kShortOfTheBox_m = 15, kAhead_m = 15;
   const uint64_t ai = s.gpr[RCX];
   const int32_t man = int32_t(s.gpr[RDX]);
@@ -93,6 +97,7 @@ void IsFarAheadByTheirBox(PesState& s) {
 }
 // A place on their last line, 10 m to the ball's side of the ball as the man sees it. (the match's AI, man, room for the place)
 void PlaceOnTheirLine(PesState& s) {
+  const StackRoom room(s, 0x38);
   constexpr float kBeside_m = 10;
   const uint64_t ai = s.gpr[RCX], out = s.gpr[R8];
   const int32_t man = int32_t(s.gpr[RDX]);
@@ -104,6 +109,7 @@ void PlaceOnTheirLine(PesState& s) {
 }
 // 0x1405A3080 asked of where the man will run (0x140596C30), or, offside by less than 1.5 m, of the offside line where he stands. (the match's AI, man)
 void AsksAtTheOffsideLine(PesState& s) {
+  const StackRoom room(s, 0x48);
   constexpr float kShort_m = -1.5f;
   const uint64_t ai = s.gpr[RCX];
   const int32_t man = int32_t(s.gpr[RDX]);
@@ -224,6 +230,7 @@ void EntryOfMan(PesState& s) {
 void GradeOfTheManOnTheBall(PesState& s) {
   const uint64_t ai = s.gpr[RCX];
   const int side = int32_t(s.gpr[RDX]), which = int32_t(s.gpr[R8]);
+  StackRoom room(s, 0x28);
   uint32_t man = CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, ai, 0);
   const uint64_t team = TeamOfSide(s, side);
   if (man > kLastPlayer) man = At<uint32_t>(team + kTeamManForTheBall);
@@ -232,7 +239,8 @@ void GradeOfTheManOnTheBall(PesState& s) {
     return;
   }
   const uint64_t entry = CallFromPesFrame<uint64_t>(s, pes_fn_140A3AF90, CallFromPesFrame<uint64_t>(s, pes_fn_140A489D0, TheMain(), side), man);
-  CallFromPesFrame(s, pes_fn_1408C75C0, CallFromPesFrame<uint64_t>(s, pes_fn_141B59E20, entry), which);
+  const uint64_t card = CallFromPesFrame<uint64_t>(s, pes_fn_141B59E20, entry);
+  room.JumpTo(pes_fn_1408C75C0, card, which);
 }
 // In how many frames he can be at a place, from where he would come to a stop (INF). (-, man, the place, -, a switch)
 void FramesToAPlace(PesState& s) {
@@ -253,6 +261,7 @@ void FramesToAPlace(PesState& s) {
 constexpr uint64_t kBallVelocity = 0x2948;  // metres a second
 // Metres a tick, so many ticks on (248 at the most). (the ball, ticks)
 void BallSpeedIn(PesState& s) {
+  const StackRoom room(s, 0x38);
   constexpr uint32_t kLast = 248;
   const uint64_t ball = s.gpr[RCX];
   const uint32_t ticks = std::min(uint32_t(s.gpr[RDX]), kLast);
@@ -268,6 +277,7 @@ void BallSpeedIn(PesState& s) {
 }
 // (the ball, room for the answer, ticks) -> its step in that tick, in the same room
 void BallStepIn(PesState& s) {
+  const StackRoom room(s, 0x38);
   const uint64_t ball = s.gpr[RCX], out = s.gpr[RDX];
   const uint32_t ticks = uint32_t(s.gpr[R8]);
   Place step;
@@ -288,6 +298,7 @@ void BallStepIn(PesState& s) {
 
 // INF: does an event of this kind stop the play? (where its kind is kept, a switch, 0 or the event's detail)
 void StopsThePlay(PesState& s) {
+  const StackRoom room(s, 0x28);
   const int kind = At<int32_t>(s.gpr[RCX]);
   const uint64_t detail = s.gpr[R8];
   const bool is_switched = uint8_t(s.gpr[RDX]) != 0;
@@ -343,6 +354,7 @@ void LatestOfKind(PesState& s) {
 
 // Distances marking works with, by whether two things hold of the two men (0x14052C440, 0x1405C0F00 with 58, both OPEN). (room, who, man, the other)
 void MarkingDistances(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr int kTable = 188, kAsked = 58;
   const uint64_t out = s.gpr[RCX], who = s.gpr[RDX], other = s.gpr[R9];
   const uint32_t man = uint32_t(s.gpr[R8]);
@@ -356,6 +368,7 @@ void MarkingDistances(PesState& s) {
 }
 // At a set piece, or when told to, the marks are looked at again; with PES's switch 40 off, every sure mark is dropped. (the side's part, team, told)
 void RefreshMarks(PesState& s) {
+  const StackRoom room(s, 0x38);
   constexpr int kSwitch = 40;
   constexpr uint64_t kSure = 0x224, kMarked = 0x558;
   constexpr uint32_t kNobody = 255;
@@ -371,6 +384,7 @@ void RefreshMarks(PesState& s) {
 }
 // Thinks one of his thoughts anew and hands it over if it is old enough to act on. (his brain, which, what he knows, room for the answer)
 void ThinkAnew(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr uint64_t kFrame = 0x1C, kAnswerBytes = 28;
   const uint64_t brain = s.gpr[RCX], knows = s.gpr[R8], out = s.gpr[R9];
   const int which = int32_t(s.gpr[RDX]);
@@ -390,6 +404,7 @@ constexpr uint64_t kPadBytes = 116, kPadOff = 0x06, kPadSteers = 0x20, kPadButto
 constexpr uint32_t kPads = 24;
 // Is somebody of this man's side steered by a pad that does something (not 3, OPEN)? (what he knows)
 void DoesAPadOfHisSideAct(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr int kNothingPressed = 3;
   const uint64_t himself = At<uint64_t>(s.gpr[RCX]), pads = At<uint64_t>(TheMain() + kMainPads);
   for (uint32_t pad = 0; pad < kPads; ++pad) {
