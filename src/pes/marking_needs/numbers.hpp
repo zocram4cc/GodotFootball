@@ -127,6 +127,10 @@ struct Numbers {
   float ball_wide_from_m = 10.0f, ball_wide_to_m = 20.0f;
   // He counts fully to 30 m from the ball, not at all from 40.
   float ball_close_m = 30.0f, ball_far_m = 40.0f;
+
+  // --- may this man be paired with that opponent (0x140527E10) ---
+  // A man of kind 1 whose place is inside the box's width (by 2 m) leaves a wider opponent near the ball alone.
+  float place_wide_m = 2.0f, ball_within_m = 20.0f;
 };
 
 }  // namespace pes::marking_needs

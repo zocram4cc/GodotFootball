@@ -11,6 +11,7 @@
 #include "left_alone.hpp"
 #include "left_out.hpp"
 #include "may_mark_there.hpp"
+#include "may_pair.hpp"
 #include "may_leave.hpp"
 #include "may_swap.hpp"
 #include "other_marker.hpp"
@@ -1067,8 +1068,67 @@ void InsideBall(PesState& s) {
   s.xmm[0][1] = 0;
 }
 
+// 0x140527E10's questions, answered from PES.
+struct PairInPes : PairQuestions {
+  PesState& s;
+  const Side& side;
+  const uint64_t given_team;
+  const uint32_t him, man, man_place;
+  uint64_t team = 0, match = 0, player = 0;
+
+  PairInPes(PesState& state, const Side& sd, uint64_t given, uint32_t him_, uint32_t man_)
+      : s(state), side(sd), given_team(given), him(him_), man(man_), man_place(man_ < 22 ? man_ % 11 : 0) {}
+  uint64_t Data() { return s.rd(kData, 8); }
+  uint64_t Team() { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Data(), side.side); }
+  uint64_t Player() { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Data(), him); }
+  uint64_t Analysis() { return At<uint64_t>(side.teams + kTeamsAnalysis); }
+  void AskedAndNotUsed() override {
+    pes::CallFromPesFrame<uint64_t>(s, pes_fn_141E5D4C0, side.constants, kSettingsAsked);
+    pes::CallFromPesFrame<float>(s, pes_fn_141E532D0);
+    Player();
+  }
+  bool Unfit() override { return pes::CallFromPesFrame<bool>(s, pes_fn_140A3C9B0, match, man); }
+  bool Does6D() override { return At<int32_t>(given_team + kTeamActions + 4 * man_place) == 0x6D; }
+  int32_t Kind() override { return At<int32_t>(team + kTeamPlaceKinds + 4 * man_place); }
+  bool NobodyNeedsHim() override { return pes::CallFromPesFrame<bool>(s, pes_fn_14062C400, side.teams, him); }
+  bool Asks11() override {
+    Team();  // not used
+    return pes::CallFromPesFrame<bool>(s, pes_fn_140A63950, side.teams, side.side, 11, 0xFF);
+  }
+  bool StaysUp() override { return At<uint32_t>(team + kTeam4B40) == man; }
+  bool HeIsNamed() override { return At<uint32_t>(Team() + kTeamNamed) == him; }
+  float HisZ() override { return At<float>(player + kPlayerZ); }
+  float PlaceZ() override { return At<float>(team + kTeamPlaceSpots + 8 + 12 * man_place); }
+  float BoxHalfWidth() override { return At<float>(At<uint64_t>(Data() + kDataField) + kFieldBoxHalfWidth); }
+  float HisX() override { return At<float>(player + kPlayerX); }
+  float BallX() override { return At<float>(Analysis() + kAnalysisBallX); }
+  bool Threat() override { return pes::CallFromPesFrame<bool>(s, pes_fn_14052C440, AddressOf(side), him); }
+};
+
+// (record, side, team, opponent, man, his parked man, lone, urgent) -> whether they may be paired
+void Pair(PesState& s) {
+  constexpr uint64_t kBelow = 0x68;  // seven registers and 0x30 bytes
+  const Side& side = At<const Side>(s.gpr[RDX]);
+  const uint64_t given = s.gpr[R8];
+  const uint32_t him = uint32_t(s.gpr[R9]);
+  const uint32_t man = uint32_t(s.rd(s.gpr[RSP] + kFifth, 4));
+  const bool lone = uint8_t(s.rd(s.gpr[RSP] + kSeventh, 1)) != 0;
+  const bool urgent = uint8_t(s.rd(s.gpr[RSP] + kSeventh + 8, 1)) != 0;
+  s.gpr[RSP] -= kBelow;
+  PairInPes questions(s, side, given, him, man);
+  questions.team = questions.Team();
+  questions.match = At<uint64_t>(questions.Data() + kDataMatch);
+  const int32_t restart =
+      At<int32_t>(questions.match + kMatchPlay) == 1 ? 0 : At<int32_t>(questions.match + kMatchRestart);
+  questions.player = questions.Player();
+  const bool may = MayPair(questions, Numbers{}, lone, urgent, restart);
+  s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = may;
+}
+
 }  // namespace
 
+PES_REPLACE_ANSWERS(140527E10, Pair, 1)
 PES_REPLACE_ANSWERS(140529490, InsideBall, pes::kAnswersAFloat)
 PES_REPLACE_ANSWERS(140528070, Out, 1)
 PES_REPLACE_ANSWERS(140526430, GoalSideOff, pes::kAnswersAFloat)
