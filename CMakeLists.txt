@@ -143,6 +143,8 @@ if(_pes_frame_layer)
       src/pes/place_free/pes_adapter.cpp
       src/pes/place_zone/zone.cpp
       src/pes/place_zone/pes_adapter.cpp
+      src/pes/run_beside/run.cpp
+      src/pes/run_beside/pes_adapter.cpp
       src/pes/footwork/style.cpp
       src/pes/player_skills/pes_adapter.cpp
       src/pes/cutscenes/pes_adapter.cpp
