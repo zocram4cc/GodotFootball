@@ -3,6 +3,7 @@
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "../team_shape.hpp"
+#include "cross_striker.hpp"
 #include "numbers.hpp"
 #include "support_place.hpp"
 
@@ -171,6 +172,25 @@ void InZone(PesState& s) {
   }
 }
 
+constexpr uint64_t kTeamRoles = 0x4C00, kTeamStrikerChoice = 0x87CC;
+
+// (the teams, a man): al
+void StrikerForTheCross(PesState& s) {
+  const int man = int32_t(s.gpr[RDX]);
+  const int side = place::TeamOfMan(man);
+  const Frame frame(s, 0x28);
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
+  const int own = uint32_t(man) <= 21 ? man % kTeamSize : 0;  // nobody is judged by the first place's role
+  const auto role_at = [&](int which) { return At<pes::Role>(team + kTeamRoles + 4 * which); };
+  const auto on_pitch = [&](int which) {
+    const uint64_t match = At<uint64_t>(Main() + kMainMatch);
+    return At<uint8_t>(match + kMatchOnPitch + side * kTeamSize + which) != 0;
+  };
+  const auto choice = place::StrikerChoice{At<uint8_t>(team + kTeamStrikerChoice)};
+  const bool may = place::IsStrikerWhoMayGo(own, man - side * kTeamSize, choice, role_at, on_pitch);
+  s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(may);
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -178,3 +198,4 @@ PES_REPLACE_ANSWERS(1405DFC70, HisLook, 8, {s.gpr[RCX], 4})
 PES_REPLACE_ANSWERS(1405DFE40, HisSpot, 8, {s.gpr[RCX], 12})
 PES_REPLACE_ANSWERS(1405E0010, Wish, 4)
 PES_REPLACE_ANSWERS(140698950, InZone, 1)
+PES_REPLACE_ANSWERS(1405A5FF0, StrikerForTheCross, 1)
