@@ -261,6 +261,7 @@ if(_pes_frame_layer)
       src/pes/copy_record/pes_adapter.cpp
       src/pes/trail_update/pes_adapter.cpp
       src/pes/scene_dispatch/pes_adapter.cpp
+      src/pes/move_pace/pes_adapter.cpp
       src/pes/defender_tackle/tackle.cpp
       src/pes/defender_tackle/pes_adapter.cpp
       src/pes/keeper_save/save.cpp
