@@ -49,3 +49,5 @@ shared with the counter, second-line and line-break runs decides (`0x140688C00`,
 `loose_ball.hpp`, `loose_ball_adapter.cpp`: who runs onto the ball just played (`0x140602B20`). UNPROVEN: not built, not compared.
 
 `turning_carrier_adapter.cpp`: 0x140605180 by hand. UNPROVEN: not built, not compared.
+
+`plain_place_adapter.cpp`: 0x14059F9B0, the place of a run already decided on. UNPROVEN: not built, not compared.
