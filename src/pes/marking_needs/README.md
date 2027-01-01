@@ -1,5 +1,5 @@
 # What the marking asks
 
-The questions [marking](../marking/README.md) asks before it gives or moves an opponent: another marker (`0x140527140`), may he leave (`0x140526890`), may he be swapped (`0x14052EAB0`), does he need no marker (`0x14052D350`), is he settled at a restart (`0x14052C8B0`), may a man mark him where he is (`0x140528380`), does he stand among the set men (`0x14052A350`).
+The questions [marking](../marking/README.md) asks before it gives or moves an opponent: another marker (`0x140527140`), may he leave (`0x140526890`), may he be swapped (`0x14052EAB0`), does he need no marker (`0x14052D350`), is he settled at a restart (`0x14052C8B0`), may a man mark him where he is (`0x140528380`), does he stand among the set men (`0x14052A350`), has a man a set role (`0x14052A190`).
 Rules in the `.hpp/.cpp`, their metres and seconds in `numbers.hpp`, PES is read in `pes_adapter.cpp`.
 UNPROVEN: not built, not compared.

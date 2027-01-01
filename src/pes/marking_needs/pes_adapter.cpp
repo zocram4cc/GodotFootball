@@ -11,13 +11,14 @@
 #include "may_leave.hpp"
 #include "may_swap.hpp"
 #include "other_marker.hpp"
+#include "set_role.hpp"
 
 #define PES_FUNCTIONS(X) \
   X(14062C400) X(140A48A30) X(140A48A10) X(141E5D4C0) X(140510C10) X(140A40000) X(140533BC0) X(140528380) X(140529CF0) X(14052C440) X(14052A080) X(1405276C0) \
   X(14052EAB0) X(140A63950) X(140A48910) X(140529D30) X(140456EA0) X(141E532D0) X(141E532E0) X(14052A820) X(140A900E0) \
   X(140A627E0) X(140A62140) X(140A57800) X(140A57720) X(14052BDA0) X(14052A700) X(140481B00) X(140A71500) X(140A74EC0) X(140A6CF70) X(1415A1780) \
   X(140A6C6D0) X(14052C4E0) X(140507740) X(140A3C9B0) X(140A62180) X(1404567E0) X(140A79640) X(14052A350) X(14052F370) \
-  X(140529E50) X(14062ACF0) X(140529430) X(14124DAD0) X(140A55D40) X(140479470) X(1405293E0) X(140A63880) \
+  X(140529E50) X(14062ACF0) X(140529430) X(14124DAD0) X(140A55D40) X(140479470) X(1405293E0) X(140A63880) X(140A533A0) X(140A3E190) X(140A72E70) X(140A41CC0) \
   X(140A489F0) X(140A489D0) X(1408C50A0) X(14052E310) X(14052DD90) X(140A4C720) X(14052C2A0) X(140622490) X(140A4F210) X(140439F90) X(14043A0A0) X(140527140)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
@@ -857,8 +858,59 @@ void SetMen(PesState& s) {
   s.gpr[RAX] = among;
 }
 
+constexpr uint64_t kTeamNamed4B14 = 0x4B14, kTeamNamed4B18 = 0x4B18, kEventKind = 0x1C;
+
+// 0x14052A190's questions, answered from PES.
+struct RoleInPes : RoleQuestions {
+  PesState& s;
+  const Side& side;
+  const uint32_t man;
+  const int own;  // the man's side
+  const uint64_t team;
+
+  RoleInPes(PesState& state, const Side& sd, uint32_t man_)
+      : s(state), side(sd), man(man_), own(int32_t(man_) >= 11 && int32_t(man_) < 22), team(Team()) {}
+
+  uint64_t Data() { return s.rd(kData, 8); }
+  uint64_t Team() { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Data(), own); }
+  bool InPlay() override { return At<int32_t>(At<uint64_t>(Data() + kDataMatch) + kMatchPlay) == 1; }
+  bool Asks63880() override { return pes::CallFromPesFrame<bool>(s, pes_fn_140A63880, side.teams); }
+  bool Asks533A0() override { return pes::CallFromPesFrame<bool>(s, pes_fn_140A533A0, side.teams, 0); }
+  bool Asks510C10() override { return pes::CallFromPesFrame<bool>(s, pes_fn_140510C10, side.teams); }
+  bool ThrowLike() override {
+    const uint64_t record = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A3E190, At<uint64_t>(side.teams + kTeamsEvents), 0);
+    return At<int32_t>(record + kEventKind) == 4 && At<int32_t>(record) == 3;
+  }
+  bool BallInRegion() override {
+    const uint64_t analysis = At<uint64_t>(side.teams + kTeamsAnalysis);
+    const uint64_t of = Team();
+    const float z = At<float>(analysis + kAnalysisBallZ), x = At<float>(analysis + kAnalysisBallX);
+    uint8_t way = At<uint8_t>(of + kTeamForward);
+    const uint64_t field = At<uint64_t>(Data() + kDataField);
+    return (pes::CallFromPesFrame<uint32_t>(s, pes_fn_140A72E70, field, x, z, AddressOf(&way)) >> 10) & 1;
+  }
+  bool IsNamed4B14() override { return At<uint32_t>(team + kTeamNamed4B14) == man; }
+  bool HasSetPieceState() override { return At<int32_t>(Team() + kTeamSetPieceState) != 0; }
+  bool IsNamed4B18() override { return At<uint32_t>(team + kTeamNamed4B18) == man; }
+  bool Asks41CC0() override { return pes::CallFromPesFrame<bool>(s, pes_fn_140A41CC0, team + kTeamShape, side.teams, man); }
+  bool InSetMen() override { return (At<int32_t>(team + kTeamExcluded) >> (man <= 21 ? man % 11 : 0)) & 1; }
+};
+
+// (side, man) -> whether he has a set role
+void SetRole(PesState& s) {
+  constexpr uint64_t kBelow = 0x38;  // three registers and 0x20 bytes
+  const Side& side = At<const Side>(s.gpr[RCX]);
+  const uint32_t man = uint32_t(s.gpr[RDX]);
+  s.gpr[RSP] -= kBelow;
+  RoleInPes questions(s, side, man);
+  const bool has = HasSetRole(questions);
+  s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = has;
+}
+
 }  // namespace
 
+PES_REPLACE_ANSWERS(14052A190, SetRole, 1)
 PES_REPLACE_ANSWERS(14052A350, SetMen, 1)
 PES_REPLACE_ANSWERS(140528380, MayThere, 1, {s.gpr[RCX], sizeof(Marking)})
 PES_REPLACE_ANSWERS(14052C8B0, AtRestart, 1, {s.gpr[RCX], sizeof(Marking)}, {s.rd(s.gpr[RSP] + kFifth, 8), 1})
