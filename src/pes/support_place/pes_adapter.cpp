@@ -17,6 +17,7 @@
 #include "numbers.hpp"
 #include "support_place.hpp"
 #include "touch_history.hpp"
+#include "turn_side.hpp"
 #include "wait_length.hpp"
 #include "way_forward.hpp"
 
@@ -34,7 +35,8 @@
   X(140A3B320) X(14043B870) X(141084130) \
   X(140A62FE0) X(140A3E190) X(140A60300) X(140A60530) X(140A6CBD0) X(140A62EA0) \
   X(1406405C0) X(140A63020) \
-  X(140456EA0) X(140A60340) X(1405082D0) X(140A4F720)
+  X(140456EA0) X(140A60340) X(1405082D0) X(140A4F720) X(140A58310) \
+  X(140470D60) X(140439FE0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -666,6 +668,56 @@ void ThingIsDue(PesState& s) {
   s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(due);
 }
 
+// (-, the asker, his number's address, out: flag, and on the stack: the flag to test, out: a heading, out: which of the two)
+void TurningTheOtherWay(PesState& s) {
+  const uint64_t self = s.gpr[RDX], man_at = s.gpr[R8], flag_out = s.gpr[R9];
+  const uint64_t entry = s.gpr[RSP];
+  const uint64_t found = At<uint64_t>(entry + 0x28), heading_out = At<uint64_t>(entry + 0x30), which_out = At<uint64_t>(entry + 0x38);
+  constexpr uint64_t kMoveFlags = 8, kFrame = 0x1A, kFrames = 0x1C, kHeadingOfMove = 0x11C, kTurnOfMove = 0x60, kFacing = 0x554;
+  constexpr uint64_t kPlay = 0x40, kOfSelf = 8, kNumber = 0x60, kRecords = 0x228D4, kRecordBytes = 88, kByMan = 0x16A8;
+  constexpr uint32_t kTurnFlag = 11;
+  const uint64_t play = At<uint64_t>(self + kPlay), of_self = At<uint64_t>(self + kOfSelf);
+  s.gpr[RSP] = entry - 0xC8;
+  const uint64_t move = CallFromPesFrame<uint64_t>(s, pes_fn_140A48910, Main(), At<uint32_t>(man_at));
+  const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), At<uint32_t>(man_at));
+  const auto motion_way = [&] { return CallFromPesFrame<float>(s, pes_fn_140A58310, of_self); };
+  if (motion_way() > 0) {
+    float heading = 0;
+    // The two cases are the same test; they differ in where the heading and the direction of the play come from.
+    const auto test = [&](float direction, float body_to_move, uint32_t which) {
+      if (!place::TurnsTheOtherWay(place::Wrapped180(heading - direction), body_to_move)) return;
+      At<uint8_t>(found) = 1;
+      At<uint32_t>(which_out) = which;
+    };
+    if ((At<uint32_t>(move + kMoveFlags) >> kTurnFlag & 1) != 0) {
+      if (int(At<uint16_t>(move + kFrame)) >= int(At<uint16_t>(move + kFrames)) - 8) {
+        heading = At<float>(move + kHeadingOfMove);
+        const int64_t number = At<int32_t>(self + kNumber);
+        const uint64_t record = play + kRecords + (number < 22 ? number * kRecordBytes : 0);
+        const uint64_t direction_at = record + kByMan + 4 * int64_t(At<int32_t>(man_at));
+        const float direction = place::Heading360(At<float>(direction_at));
+        const float raw = At<float>(direction_at);
+        const float way = motion_way();
+        test(direction, CallFromPesFrame<float>(s, pes_fn_14043A0A0, raw, way), 4);
+      }
+    } else if (At<uint16_t>(move + kFrame) <= At<uint16_t>(move + kFrames) && 180.0f >= std::fabs(At<float>(move + kTurnOfMove))) {
+      heading = At<float>(CallFromPesFrame<uint64_t>(s, pes_fn_140470D60, body + kFacing, entry + 0x18));
+      const auto of_play = [&] {
+        return CallFromPesFrame<float>(s, pes_fn_140439FE0, play, At<uint32_t>(self + kNumber), At<uint32_t>(man_at));
+      };
+      const float direction = place::Heading360(of_play());
+      const float way = motion_way();
+      const float again = of_play();
+      test(direction, CallFromPesFrame<float>(s, pes_fn_14043A0A0, again, way), 5);
+    }
+    if (At<uint8_t>(found) != 0) {
+      At<uint8_t>(flag_out) = 1;
+      At<float>(heading_out) = heading;
+    }
+  }
+  s.gpr[RSP] = entry;
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -689,3 +741,5 @@ PES_REPLACE_ANSWERS(1405A5670, RoomAhead, 1)
 PES_REPLACE_ANSWERS(142110700, HowLongToWait, 4)
 PES_REPLACE_ANSWERS(140587920, IsThePointFree, 1, {s.gpr[RCX], 1})
 PES_REPLACE_ANSWERS(140699750, ThingIsDue, 1)
+PES_REPLACE(140679D00, TurningTheOtherWay, {s.gpr[R9], 1}, {At<uint64_t>(s.gpr[RSP] + 0x28), 1}, {At<uint64_t>(s.gpr[RSP] + 0x30), 4},
+            {At<uint64_t>(s.gpr[RSP] + 0x38), 4})
