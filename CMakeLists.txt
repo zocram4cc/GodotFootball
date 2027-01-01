@@ -220,6 +220,7 @@ if(_pes_frame_layer)
       src/pes/in_front_by_the_ball/pes_adapter.cpp
       src/pes/keeper_ball_frame/pes_adapter.cpp
       src/pes/man_score/pes_adapter.cpp
+      src/pes/marking_memory/pes_adapter.cpp
       src/pes/near_the_ball_gate/pes_adapter.cpp
       src/pes/press_choice/pes_adapter.cpp
       src/pes/receiver_freedom/pes_adapter.cpp
@@ -316,6 +317,7 @@ if(_pes_frame_layer)
   list(APPEND _pes_by_hand src/pes/packed_makers/pes_adapter.cpp src/pes/packed_makers/not_in_the_exe.cpp src/pes/dice/pes_adapter.cpp src/pes/trap_error/error.cpp src/pes/trap_error/pes_adapter.cpp
        src/pes/trap_target/target.cpp src/pes/trap_target/pes_adapter.cpp
        src/pes/ball_at_action_end/pes_adapter.cpp
+       src/pes/blank_record/pes_adapter.cpp
        src/pes/ball_owner/owner.cpp src/pes/ball_owner/pes_adapter.cpp
        src/pes/trap_permission/permission.cpp src/pes/trap_permission/pes_adapter.cpp)
   set_source_files_properties(${_pes_by_hand} ${_pes_by_hand_unproven} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
