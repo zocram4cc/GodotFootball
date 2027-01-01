@@ -20,6 +20,7 @@ namespace {
 
 using pes::At;
 using pes::CallFromPesFrame;
+using pes::StackRoom;
 using namespace pes::touch;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
