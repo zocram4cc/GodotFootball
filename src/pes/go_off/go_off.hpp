@@ -19,6 +19,8 @@ int Pick(Coach& coach) {
     const int list = role == kSecondRole ? 1 : role == kFirstRole ? 0 : role == kLastRole ? 2 : -1;
     if (list >= 0) places[list][count[list]++] = place;
   }
+  // One man up the pitch, or none, stays whatever he is worth.
+  if (count[0] + count[1] + count[2] <= 1) return kNobody;
   for (int list = 0; list < 3; ++list) {
     int chosen = kNobody, least = kWorthLimit;
     for (int k = 0; k < count[list]; ++k) {
