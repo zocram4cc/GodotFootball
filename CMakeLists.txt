@@ -215,6 +215,7 @@ if(_pes_frame_layer)
       src/pes/chance_worth/pes_adapter.cpp
       src/pes/counter_may/pes_adapter.cpp
       src/pes/receiver_room/pes_adapter.cpp
+      src/pes/goal_line_reach/pes_adapter.cpp
       src/pes/chance_who/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
