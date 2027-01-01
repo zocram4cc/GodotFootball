@@ -11,6 +11,7 @@
 #include "due.hpp"
 #include "goal_aim.hpp"
 #include "insertion_sort.hpp"
+#include "merge_runs.hpp"
 #include "narrow_at_back.hpp"
 #include "open_way.hpp"
 #include "over_his_reach.hpp"
@@ -39,7 +40,8 @@
   X(1406405C0) X(140A63020) \
   X(140456EA0) X(140A60340) X(1405082D0) X(140A4F720) X(140A58310) \
   X(140470D60) X(140439FE0) X(140A3AE30) \
-  X(140A3AC20) X(140A3F390) X(140520E50) X(14063BF40)
+  X(140A3AC20) X(140A3F390) X(140520E50) X(14063BF40) X(14063C5C0) \
+  X(14063C0F0) X(140227930)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -763,6 +765,43 @@ void SortFew(PesState& s) {
   s.gpr[RSP] = entry;
 }
 
+// (out: the destination handed back, first run, its end, second run, and on the stack: its end, the destination, the comparison, leave the second's rest)
+void MergeRuns(PesState& s) {
+  const uint64_t out = s.gpr[RCX];
+  auto* a = reinterpret_cast<place::SortedRecord*>(s.gpr[RDX]);
+  auto* a_end = reinterpret_cast<place::SortedRecord*>(s.gpr[R8]);
+  auto* b = reinterpret_cast<place::SortedRecord*>(s.gpr[R9]);
+  const uint64_t entry = s.gpr[RSP], base = entry - 0xA8;
+  auto* b_end = reinterpret_cast<place::SortedRecord*>(At<uint64_t>(entry + 0x28));
+  const uint64_t to = At<uint64_t>(entry + 0x30), comparison = At<uint64_t>(entry + 0x38);
+  const bool leave_seconds_rest = At<uint8_t>(entry + 0x40) != 0;
+  constexpr uint64_t kSink = 0x30, kSinkCount = 0x50, kReturned = 0x58, kCount = 0x20;
+  s.gpr[RSP] = base;
+  place::MergeWhileBoth(
+      a, a_end, b, b_end,
+      [&](const place::SortedRecord& x, const place::SortedRecord& y) {
+        return CallFromPesFrame<bool>(s, pes_dispatch_lookup(At<uint64_t>(comparison)).fn, AddressOf(x), AddressOf(y));
+      },
+      [&](const place::SortedRecord& record) { CallFromPesFrame<void>(s, pes_fn_14063C5C0, to, AddressOf(record)); });
+  const auto release = [&](uint64_t of) {
+    if (of != 0) CallFromPesFrame<void>(s, pes_fn_140227930, of);
+  };
+  const auto copy_rest = [&](place::SortedRecord* from, place::SortedRecord* end) {
+    for (int k = 0; k < 4; ++k) At<uint64_t>(base + kSink + 8 * k) = 0;
+    At<uint64_t>(base + kSinkCount) = At<uint64_t>(to + kCount);
+    const uint64_t got = CallFromPesFrame<uint64_t>(s, pes_fn_14063C0F0, base + kReturned, uint64_t(from), uint64_t(end), base + kSink);
+    At<uint64_t>(to + kCount) = At<uint64_t>(got + kCount);
+    release(At<uint64_t>(base + kReturned));
+  };
+  copy_rest(a, a_end);
+  if (!leave_seconds_rest) copy_rest(b, b_end);
+  for (int k = 0; k < 4; ++k) At<uint64_t>(out + 8 * k) = 0;
+  At<uint64_t>(out + kCount) = At<uint64_t>(to + kCount);
+  release(At<uint64_t>(to));
+  s.gpr[RSP] = entry;
+  s.gpr[RAX] = out;
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -790,3 +829,4 @@ PES_REPLACE(140679D00, TurningTheOtherWay, {s.gpr[R9], 1}, {At<uint64_t>(s.gpr[R
             {At<uint64_t>(s.gpr[RSP] + 0x38), 4})
 PES_REPLACE_ANSWERS(140521BB0, WhichDefenderToGiveUp, 4)
 PES_REPLACE(14063BD70, SortFew, {s.gpr[RCX], s.gpr[RDX] - s.gpr[RCX]})
+PES_REPLACE_ANSWERS(14063B450, MergeRuns, 8, {s.gpr[RCX], 40})
