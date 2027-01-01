@@ -271,6 +271,7 @@ if(_pes_frame_layer)
       src/pes/coach_may_change/pes_adapter.cpp
       src/pes/goal_view/view.cpp
       src/pes/goal_view/pes_adapter.cpp
+      src/pes/scene_glue/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
