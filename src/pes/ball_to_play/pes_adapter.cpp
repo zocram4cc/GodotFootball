@@ -21,7 +21,7 @@ using pes::CallFromPesFrame;
 using pes::ball_to_play::kStock;
 using pes::carrier::Vec3;
 
-enum { RAX = 0, RCX = 1, RSP = 4 };
+enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4 };
 
 constexpr uint64_t kTeamsAnalysis = 0x18, kTeamsBallEvents = 0xE0;
 constexpr uint64_t kAnalysisDepth = 0x247BE, kAnalysisRankDistance = 0x24710, kAnalysisStick = 0x247D4;
@@ -30,9 +30,9 @@ constexpr uint64_t kFrame = 0x58, kScratchVelocity = 0x20, kScratchHeading = 0x7
 
 class PesMatch final : public pes::ball_to_play::Match {
  public:
-  PesMatch(PesState& s, uint64_t teams) : s_(s), teams_(teams), analysis_(At<uint64_t>(teams + kTeamsAnalysis)) {}
+  PesMatch(PesState& s, uint64_t teams) : s_(s), teams_(teams), side_(s.gpr[RDX]), analysis_(At<uint64_t>(teams + kTeamsAnalysis)) {}
 
-  uint32_t Passer() override { return Ask<uint32_t>(pes_fn_140A63020, teams_); }
+  uint32_t Passer() override { return Ask<uint32_t>(pes_fn_140A63020, teams_, side_); }
   uint8_t Doing(uint32_t man) override { return At<uint8_t>(Ask<uint64_t>(pes_fn_140A48910, Main(), man) + 1); }
   float SquaredToBall(uint32_t man) override {
     const uint32_t index = At<uint8_t>(analysis_ + kAnalysisDepth + man) + (man >= 11 ? 11 : 0);
@@ -71,7 +71,7 @@ class PesMatch final : public pes::ball_to_play::Match {
   uint64_t Scratch(uint64_t offset) const { return s_.gpr[RSP] + offset; }
 
   PesState& s_;
-  uint64_t teams_, analysis_, motion_ = 0;
+  uint64_t teams_, side_, analysis_, motion_ = 0;
 };
 
 // (teams) -> al

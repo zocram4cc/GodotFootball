@@ -10,7 +10,7 @@ namespace {
 
 using pes::At;
 
-enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8 };
+enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr uint64_t kBarred = 0x78, kKind = 0x2D0, kShare = 0x2D8, kValue = 0x1C, kFlag = 0x20, kSecondValue = 0x24, kPointer = 0x30;
 constexpr float kShareNeeded = 0.5f;
 // The kinds (2..29) for which 0x1405FEE00 is asked at all, a bit each from kind 2 on. OPEN what the kinds are.
@@ -27,7 +27,7 @@ void Asked(PesState& s) {
     const uint32_t kind = At<uint32_t>(object + kKind) - 2;
     if (kind <= 27 && (kAskedKinds >> kind & 1)) {
       s.gpr[RSP] = entry - kStack;
-      answer = pes::CallFromPesFrame<bool>(s, pes_fn_1405FEE00, object);
+      answer = pes::CallFromPesFrame<bool>(s, pes_fn_1405FEE00, object, s.gpr[RDX], s.gpr[R8], s.gpr[R9]);  // PES passes these along
       s.gpr[RSP] = entry;
     }
   }

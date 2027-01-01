@@ -83,7 +83,7 @@ class PesMatch final : public pes::go_for_ball::Match {
     const float my_speed = Speed(motion_, kMyVelocity);
     Ask<void>(pes_fn_140A75740, motion_, frame_ + kMeThen, t, frame_ + kMeAt, my_speed, uint8_t(0));
     Keep(kBallThen, At<Vec3>(Ask<uint64_t>(pes_fn_140A6CF70, ball_, t)));
-    if (!Ask<bool>(pes_fn_140A4C750, Teams())) {
+    if (!Ask<bool>(pes_fn_140A4C750, Teams(), frame_ + kBallThen)) {
       stop = true;
       return false;
     }

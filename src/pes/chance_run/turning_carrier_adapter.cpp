@@ -34,7 +34,7 @@ constexpr float kOffLeast_deg = 5.0f, kOffMost_deg = 120.0f, kFacingOff_deg = 55
 bool Carries(PesState& s, const Context& c, uint32_t man) {
   const uint32_t holder = CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, c.match_ai, 0);
   if (holder > 21) return false;
-  const uint32_t had = CallFromPesFrame<uint32_t>(s, pes_fn_140A3E840, At<uint64_t>(c.match_ai + kEventsOfMatchAi));
+  const uint32_t had = CallFromPesFrame<uint32_t>(s, pes_fn_140A3E840, At<uint64_t>(c.match_ai + kEventsOfMatchAi), 0);  // rdx is still the 0 of the call before
   const auto fps = [&] { return CallFromPesFrame<float>(s, pes_fn_141E532D0); };
   if (had < uint32_t(int64_t(fps() + 0.5f))) return false;
   const float direction = float(At<int8_t>(c.team + kDirection));

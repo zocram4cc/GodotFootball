@@ -73,7 +73,7 @@ void Meet::Find(Vec3& out) {
   const float low_reach = Height(body, word) + kNumbers.reach_over_m;
   const uint32_t asked_kind = At<uint32_t>(about_ + kAboutKind);
   int32_t kind = asked_kind ? int32_t(asked_kind) : 4;
-  const float run = Ask<float>(pes_fn_140A756F0, 1u);
+  const float run = Ask<float>(pes_fn_140A756F0, 1u, uint32_t(kind));
   const float step = 100.0f / (Rate() * run);  // m a frame
   float aim = At<float>(Ask<uint64_t>(pes_fn_140A57710, ball));
   float speed = 0.0f, d2 = 0.0f;

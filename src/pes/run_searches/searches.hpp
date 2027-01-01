@@ -108,7 +108,7 @@ class Match {
   virtual int AreaOfBall(int8_t forward) = 0;  // 0x140A4F1E0
   virtual Vec3 EventEnd() = 0;                 // 0x140A6CBD0 of the event's +0x50
   virtual uint32_t CrossingMan(int side) = 0;     // 0x1405969B0
-  virtual uint32_t Excluded63020() = 0;           // 0x140A63020: the man who plays the ball in, OPEN name
+  virtual uint32_t Excluded63020(int side) = 0;   // 0x140A63020: the man who plays the ball in, OPEN name
   virtual Vec3 TargetOf596C30(uint32_t man) = 0;  // 0x140596C30
   virtual void TicksOf401C0(int side, uint32_t number, uint32_t& from, uint32_t& to) = 0;  // the man's record +4 and +8
   virtual int TicksToReach(uint32_t man, const Vec3& point) = 0;                          // 0x140655660

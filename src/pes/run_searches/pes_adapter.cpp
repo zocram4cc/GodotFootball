@@ -156,7 +156,7 @@ class PesMatch final : public pes::run_searches::Match {
     return At<Vec3>(Scratch(kScratchVector));
   }
   uint32_t CrossingMan(int side) override { return Ask<uint32_t>(pes_fn_1405969B0, teams_, side); }
-  uint32_t Excluded63020() override { return Ask<uint32_t>(pes_fn_140A63020, teams_); }
+  uint32_t Excluded63020(int side) override { return Ask<uint32_t>(pes_fn_140A63020, teams_, side); }
   Vec3 TargetOf596C30(uint32_t man) override {
     Ask<void>(pes_fn_140596C30, Scratch(kScratchVector), teams_, man);
     return At<Vec3>(Scratch(kScratchVector));

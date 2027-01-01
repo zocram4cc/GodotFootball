@@ -107,7 +107,7 @@ bool MayGoForACross(Match& m, const Numbers& n, int32_t man, bool wide_only) {
   if (!asked && !wide_only && !(box - n.short_of_box_unordered_m <= float(forward) * m.Ball().x) && !(box_half <= std::fabs(m.Ball().z)))
     return false;
 
-  const uint32_t passer = m.Excluded63020();
+  const uint32_t passer = m.Excluded63020(side);
   const uint8_t mates = MatesInTheMiddle(m, n, side, man, int32_t(passer), forward, box);
   if (m.PositionOf(side, number) != kPositionNotCrowded && mates >= n.crowd_of_mates && n.crowd_across_m > std::fabs(at.z - m.Ball().z)) {
     if (!room || !RoomInTheCrowd(m, n, side, man, forward, at)) return false;
