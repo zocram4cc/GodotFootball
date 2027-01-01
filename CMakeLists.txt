@@ -210,6 +210,7 @@ if(_pes_frame_layer)
       src/pes/goes_back/pes_adapter.cpp
       src/pes/slow_ball/pes_adapter.cpp
       src/pes/box_ahead/pes_adapter.cpp
+      src/pes/place_taker/pes_adapter.cpp
       src/pes/line_places/places.cpp
       src/pes/line_width/pes_adapter.cpp
       src/pes/line_width/width.cpp
@@ -265,6 +266,7 @@ if(_pes_frame_layer)
       src/pes/goes_back/pes_adapter.cpp
       src/pes/slow_ball/pes_adapter.cpp
       src/pes/box_ahead/pes_adapter.cpp
+      src/pes/place_taker/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
