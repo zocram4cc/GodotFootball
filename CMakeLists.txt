@@ -289,6 +289,7 @@ if(_pes_frame_layer)
       src/pes/restart_part/pes_adapter.cpp
       src/pes/restart_walk/pes_adapter.cpp
       src/pes/chance_run/turning_carrier_adapter.cpp
+      src/pes/restart_walk/facing_adapter.cpp
       src/pes/diagonal_run/diagonal.cpp
       src/pes/diagonal_run/search.cpp
       src/pes/diagonal_run/tests.cpp
