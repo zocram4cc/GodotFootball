@@ -76,7 +76,7 @@ uint64_t Placed(Case& c) {
 }  // namespace
 
 MADE_UP(1405FE590) { c.Call(NumberList(c)); }
-MADE_UP(1405FE5E0) { c.Call(NumberList(c), c.Int(0, 25)); }
+MADE_UP(1405FE5E0) { c.Call(NumberList(c), c.Int(0, 21)); }  // the callee looks the man up: the 22 on the pitch
 MADE_UP(1405ED220) {
   const uint64_t context = c.Room(0x120, 0), record = c.Room(0x7C00, 0), analysis = c.Room(0x80, 0), team = c.Room(0x260, 0);
   c.Poke(context + 0x10, team);
@@ -103,10 +103,10 @@ MADE_UP(140A78640) {
 MADE_UP(140A78700) {
   const int a = int(c.Int(0, 12)), b = int(c.Int(0, 12));
   const uint64_t first = Ranked(c, a, false), second = Ranked(c, b, false), out = c.Room(8 * 64);
-  const uint64_t list = c.Room(0x20, 0), appender = c.Room(8);
-  c.Poke(list + 8, out);
-  c.Poke(list + 16, out + 8 * c.Int(0, 30));
-  c.Poke(appender, list);
+  const uint64_t list = c.Room(0x20, 0), appender = c.Room(0x28, 0), entries = c.Room(8 * 64);
+  c.Poke(list + 8, entries);
+  c.Poke(list + 16, entries + 8 * c.Int(0, 30));
+  c.Poke(appender + 0x20, list);
   c.Call(out, first, first + 8 * a, second, second + 8 * b, appender, uint64_t(0), c.Int(0, 1));
 }
 

@@ -36,7 +36,7 @@ void Merge(PesState& s) {
 
   // Lays the run [from, to) into the buffer. The four halves of PES's record are kept as it keeps them.
   const auto put_aside = [&](uint64_t from, uint64_t to) {
-    alignas(16) uint64_t frame[8] = {};
+    alignas(16) uint64_t frame[10] = {};  // PES writes 40 bytes from +0x28
     const uint64_t at = reinterpret_cast<uint64_t>(frame);
     const uint64_t vector = At<uint64_t>(buffer + kBufferVector);
     At<uint64_t>(vector + 8) = At<uint64_t>(vector);
