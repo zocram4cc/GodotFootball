@@ -190,6 +190,7 @@ if(_pes_frame_layer)
       src/pes/near_the_goal/pes_adapter.cpp
       src/pes/injury_change/pes_adapter.cpp
       src/pes/alertness/pes_adapter.cpp
+      src/pes/reaction/pes_adapter.cpp
       src/pes/carrier_early_cross/pes_adapter.cpp
       src/pes/carrier_change_sides/pes_adapter.cpp
       src/pes/carrier_one_two_pass/pes_adapter.cpp
