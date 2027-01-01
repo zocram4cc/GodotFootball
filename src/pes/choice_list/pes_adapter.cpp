@@ -16,6 +16,8 @@ using pes::CallFromPesFrame;
 using pes::carrier::Main;
 
 constexpr uint64_t kOffered = 0x3E20, kBarred = 0xE7, kCounted = 0x32B0;  // of the object
+// the list 0x14211EE00 writes: how many, a place of 4 bytes an id, a byte an id; 25 ids
+constexpr uint64_t kOfferedBytes = 4 + 25 * 4 + 25;
 constexpr uint64_t kKindTable = 0x1421115E4, kImageBase = 0x140000000;    // PES's jump table by kind, read where PES reads it
 constexpr uint64_t kEntryBelow = 0x28;  // one register and 0x20 bytes
 
@@ -70,4 +72,4 @@ void OfferChoices(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE(1421112C0, OfferChoices, {s.gpr[1] + kOffered, 0x40})
+PES_REPLACE(1421112C0, OfferChoices, {s.gpr[1] + kOffered, kOfferedBytes})
