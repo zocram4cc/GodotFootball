@@ -7,6 +7,7 @@
 | `0x1405BEBD0` | Where will the ball be met? | `defender_tackle` |
 | `0x140A50E00` | Is there a man with the ball to go for, and who? | `defender_tackle` |
 | `0x140972870` | Does he slide at the carrier now? | `defender_tackle` |
+| `0x140531E00` | Which man faces the other side's carrier? | `defender_press` |
 
 `numbers.hpp` holds the distances and angles, `rules.hpp` the rules that need only numbers, `pes_adapter.cpp` the reading of PES.
 

@@ -7,6 +7,7 @@
 #include "../pes_names.hpp"
 #include "../pes_replace.hpp"
 #include "rules.hpp"
+#include "face_numbers.hpp"
 #include "slide_numbers.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                       \
@@ -15,6 +16,7 @@
   X(140A50E00) X(140A48910) X(140A6E150) X(140A6E5E0) X(140A6E320) X(140A57710) X(140A57800) X(140A92D40) X(141E5CA20)          \
   X(140A6C6D0) X(140A8FF10)          \
   X(140A489F0) X(140A62FE0) X(140A3E7D0) X(140A60300) X(140A3E840) X(140A4C7A0) X(140A6E340) X(14124DAD0) X(1408CAF60)          \
+  X(140A55D40) X(140A53F90) X(140A63950) X(140529430) X(140A4DB20) X(140529D30) X(140A53D30) X(140479470) X(140A4FBC0)          \
   X(1404583B0) X(140A6E3C0) X(140439EF0) X(14043A0A0) X(14043B8B0) X(140A4DD60) X(140581CE0) X(140591A10) X(140A4F160)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
@@ -462,10 +464,150 @@ void AskSlidesNow(PesState& s) {
   s.gpr[RAX] = slides;
 }
 
+// What the side's choice of a facing man is kept in.
+constexpr uint64_t kFacerOfCarrier = 0x84, kCarrierOfFacer = 0xB0, kFacerWeight = 0x1D34, kFacer = 0x1B4C;
+constexpr uint64_t kAnalysisForwardness = 0x2470C;  // INF: both sides' men, 11 entries of 8 bytes each
+
+float Distance(uint64_t ball, uint64_t body) {
+  const float dz = At<float>(ball + 8) - At<float>(body + kMotionPosition + 8), dx = At<float>(ball) - At<float>(body + kMotionPosition);
+  return std::sqrt(dz * dz + dx * dx);
+}
+
+// Which man of `side` is to face the other side's man with the ball. The one before stays unless he has dropped out; any man who fails the test
+// also drops him from being the fall-back.
+void ChooseFacingMan(PesState& s, uint64_t self, uint64_t context) {
+  uint32_t before = At<uint32_t>(self + kFacer);
+  const int32_t side = At<int32_t>(context + 0x10);
+  At<uint32_t>(self + kFacer) = kNobody;
+  const uint64_t pads = At<uint64_t>(At<uint64_t>(kMatchMain) + kMainPads);
+  const auto teams = [&] { return At<uint64_t>(context); };
+  const auto main = [] { return At<uint64_t>(kMatchMain); };
+  if (!CallFromPesFrame<bool>(s, pes_fn_140A55D40, pads, side)) return;
+  const uint64_t match = At<uint64_t>(main() + kMainMatch);
+  if (At<uint8_t>(match + kMatchPlay) != kInPlay) return;
+  uint32_t nobody = kNobody;
+  if (CallFromPesFrame<bool>(s, pes_fn_140A53F90, teams(), AddressOf(nobody))) return;
+  if (CallFromPesFrame<bool>(s, pes_fn_140A63950, teams(), side, kFace.gegenpress, kNobody)) return;
+  if (CallFromPesFrame<int32_t>(s, pes_fn_140529430, teams(), side) >= kFace.none_from_level) return;
+
+  uint32_t carrier = CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, teams(), 0);
+  if (carrier > 21) {
+    const uint32_t other = uint32_t(side) <= 1 ? side == 0 : 0;
+    carrier = At<uint32_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, main(), other) + kTeamGoesForTheBall);
+  }
+  if (carrier > 21 || int32_t(int32_t(carrier) >= 11) == side) return;
+
+  const uint64_t analysis = At<uint64_t>(teams() + kTeamsAnalysis);
+  const uint64_t ball = analysis + kAnalysisBall, list = analysis + kAnalysisForwardness;
+  const uint8_t forward = At<uint8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, main(), side) + kTeamForward);
+  float way[4] = {};  // degrees
+  CallFromPesFrame(s, pes_fn_140A4DB20, AddressOf(way), uint32_t(forward));
+
+  Vec3 goal{};
+  goal.x = At<float>(At<uint64_t>(main() + kMainField));
+  if (forward != 255) goal.x = -goal.x;
+  {
+    const float dz = 0.0f - At<float>(ball + 8), dx = goal.x - At<float>(ball);
+    if (kFace.goal_way_within_m2 > dx * dx + dz * dz) {
+      float room[4];
+      way[0] = At<float>(CallFromPesFrame<uint64_t>(s, pes_fn_140439E50, AddressOf(room), ball, AddressOf(goal)));
+    }
+  }
+
+  if (before <= 21) {
+    float range = kFace.keep_range;
+    const uint64_t move = CallFromPesFrame<uint64_t>(s, pes_fn_140A48910, main(), before);
+    if (CallFromPesFrame<bool>(s, pes_fn_140529D30, move) ||
+        !CallFromPesFrame<bool>(s, pes_fn_140A53D30, teams(), before, ball, AddressOf(way), AddressOf(range), kFace.keep_reach, 0.0f) ||
+        At<uint8_t>(match + kMatchPlay) != kInPlay || !CallFromPesFrame<bool>(s, pes_fn_140479470, pads, before))
+      before = kNobody;
+  }
+
+  const int8_t ahead = int8_t(forward);
+  const float fwd = float(ahead);
+  Vec3 spot = At<const Vec3>(ball);
+  spot.x = spot.x + fwd * kFace.spot_ahead_m;
+  float range = kFace.search_range;
+  CallFromPesFrame(s, pes_fn_140A4FBC0, teams(), side, AddressOf(spot), AddressOf(way), AddressOf(range), kFace.search_reach,
+                   kFace.search_slack, 1, 0);
+
+  // The further the ball is beyond the side's offside line, the wider the search.
+  const float line = fwd * At<float>(At<uint64_t>(teams() + kTeamsAnalysis) + uint64_t(int64_t(side)) * kOffsideLineBytes + 0x44);
+  const float along = fwd * At<float>(ball);
+  const float near = line + kFace.line_near_m, far = line + kFace.line_far_m;
+  float part = 0.0f;
+  if (!(near >= along)) part = !(along >= far) ? (along - near) / (far - near) : 1.0f;
+  range = range + part * kFace.range_more;
+  const float reach = part * kFace.reach_more + kFace.reach_base;
+
+  uint32_t kept = before;
+  uint32_t chosen = kNobody;
+  bool found = false;
+  for (uint32_t k = 0; k < 11; ++k) {
+    const uint64_t entry = side < 2 ? list + uint64_t(int64_t(side) * 11 + k) * 8 : list;
+    const int32_t man = At<int32_t>(entry);
+    if (uint32_t(man) > 21 || At<uint8_t>(match + kMatchOnThePitch + man) == 0) continue;
+    if (!CallFromPesFrame<bool>(s, pes_fn_140479470, pads, man)) continue;
+    if (CallFromPesFrame<bool>(s, pes_fn_140529D30, CallFromPesFrame<uint64_t>(s, pes_fn_140A48910, main(), man))) continue;
+    const uint64_t me = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, main(), man);
+    float worth = Distance(ball, me);
+    float direction = CallFromPesFrame<float>(s, pes_fn_140439EF0, ball, me + kMotionPosition);
+
+    float guard[4] = {way[0]};
+    Vec3 other_goal{};
+    const float dz = At<float>(ball + 8) - 0.0f;
+    other_goal.x = float(-int32_t(ahead)) * At<float>(At<uint64_t>(main() + kMainField));
+    const float dx = At<float>(ball) - other_goal.x;
+    if (kFace.aside_goal_m2 > dz * dz + dx * dx) {
+      float room[4];
+      guard[0] = At<float>(CallFromPesFrame<uint64_t>(s, pes_fn_140439E50, AddressOf(room), ball, AddressOf(other_goal)));
+    }
+    if (0.0f <= direction) {
+      if (!(direction < 360.0f)) direction -= 360.0f;
+    } else {
+      direction += 360.0f;
+    }
+    const float off = Between(guard[0] - direction);
+    float on_the_way = 1.0f;
+    if (!(kFace.full_deg >= off)) on_the_way = !(off >= kFace.none_deg) ? (off - kFace.none_deg) / kFace.per_deg : 0.0f;
+    worth -= on_the_way * kFace.worth_m;
+
+    if (!CallFromPesFrame<bool>(s, pes_fn_140A53D30, teams(), man, AddressOf(spot), AddressOf(guard), AddressOf(range), reach, kFace.loop_slack)) {
+      kept = kNobody;
+      continue;
+    }
+    if (before <= 21 && before != kept) {
+      const uint64_t him = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, main(), before);
+      if (worth + kFace.keeps_by_m > Distance(ball, him)) return;
+    }
+    chosen = uint32_t(man);
+    found = true;
+    break;
+  }
+  if (!found) chosen = kept;
+  if (chosen > 21) return;
+
+  const uint32_t mine = chosen % 11, his = carrier % 11;
+  At<uint32_t>(self + kFacerOfCarrier + his * 4) = mine;
+  if (mine <= 10) At<uint32_t>(self + kCarrierOfFacer + mine * 4) = his;
+  At<float>(self + kFacerWeight + mine * 4) = 1.0f;
+  At<uint32_t>(self + kFacer) = chosen;
+}
+// (self, context)
+void AskFacingMan(PesState& s) {
+  constexpr uint64_t kBelow = 0x198;  // five registers and 0x170 bytes
+  const uint64_t self = s.gpr[RCX], context = s.gpr[RDX];
+  s.gpr[RSP] -= kBelow;
+  ChooseFacingMan(s, self, context);
+  s.gpr[RSP] += kBelow;
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS(140697560, FindPointToCover, 8, {s.gpr[RCX], sizeof(PointToCover)})
 PES_REPLACE_ANSWERS(140A51D50, AskWayIsOpen, 1)
 PES_REPLACE_ANSWERS(140A50E00, AskManToGoFor, 4)
 PES_REPLACE_ANSWERS(140972870, AskSlidesNow, 1)
+PES_REPLACE(140531E00, AskFacingMan, {s.gpr[RCX] + kFacer, 4}, {s.gpr[RCX] + kFacerOfCarrier, 44}, {s.gpr[RCX] + kCarrierOfFacer, 44},
+            {s.gpr[RCX] + kFacerWeight, 44})
 PES_REPLACE(1405BEBD0, AskBallToMeet, {s.gpr[R9], sizeof(Vec3)}, {s.rd(s.gpr[RSP] + 0x30, 8), 1})
