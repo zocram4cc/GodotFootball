@@ -20,6 +20,7 @@
 #include "reaction_ticks.hpp"
 #include "run_ahead_of_ball.hpp"
 #include "stretched_man.hpp"
+#include "unit_vector.hpp"
 #include "up_with_the_ball.hpp"
 #include "wide_near_ball.hpp"
 #include "wide_place.hpp"
