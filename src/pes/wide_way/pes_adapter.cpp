@@ -38,7 +38,7 @@ bool GoesWide(PesState& s, uint64_t teams, int32_t man, uint64_t from, uint64_t 
   const float balls = std::abs(At<float>(block + kBallAcross));
   if (At<float>(field + 0x1C) > balls) return false;
   if (his > balls) return false;
-  return n.off_the_attack_deg <= std::abs(Call<float>(s, pes_fn_14043A0A0, At<float>(team + kTeamWay), way));
+  return !(n.off_the_attack_deg > std::abs(Call<float>(s, pes_fn_14043A0A0, At<float>(team + kTeamWay), way)));
 }
 
 void Asked(PesState& s) {
