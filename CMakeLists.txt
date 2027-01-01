@@ -262,6 +262,11 @@ if(_pes_frame_layer)
       src/pes/marking/plan.cpp
       src/pes/marking/set_pieces.cpp
       src/pes/mark_place/place.cpp
+      src/pes/diagonal_run/diagonal.cpp
+      src/pes/diagonal_run/search.cpp
+      src/pes/diagonal_run/tests.cpp
+      src/pes/diagonal_run/where.cpp
+      src/pes/diagonal_run/pes_adapter.cpp
       src/pes/mark_place/choose.cpp
       src/pes/mark_place/pes_adapter.cpp
       src/pes/marking/pes_adapter.cpp

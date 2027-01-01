@@ -1,7 +1,7 @@
 # Who runs without the ball: the manager
 
 Every other logic frame, for each team in turn, PES's run manager (`0x140525530`, called by the team's tick) stops the runs that are over and lets
-each kind of run pick its men. This module is that manager and the limits it builds (`0x140600E40`), written by hand. The kinds of run themselves
+each kind of run pick its men. The [diagonal run](../diagonal_run/README.md) is written by hand too. This module is that manager and the limits it builds (`0x140600E40`), written by hand. The kinds of run themselves
 (overlap, post play, diagonal run, ...) are still translated: each is an object in the manager with a table of functions, and the
 manager calls them as PES does.
 
