@@ -15,13 +15,18 @@ import sys
 import build_layer
 
 PLACE = {1: 0, 2: 1, 8: 2, 9: 3}  # rcx rdx r8 r9; a float goes in xmm0 to xmm3 by the same places
+BODY = 400  # letters of a function of the file's own in which its call is looked for
 DEEPEST = 12  # calls followed when a function hands its own arguments on
 FUNCTION = re.compile(r"^void pes_(?:fn|generated)_([0-9A-F]{9})\(PesState& s\) \{\n(.*?)^\}", re.S | re.M)
-CALL = re.compile(r"\bCall(?:FromPesFrame)?(?:<[\w:]+>)?\(\s*s_?\s*,\s*(?:[\w:]*::)?pes_fn_([0-9A-F]{9})\b")
+CALL = re.compile(r"\bCall(?:FromPesFrame)?(?:<[\w:]+>)?\(\s*[\w.]*\bs_?\s*,\s*(?:[\w:]*::)?pes_fn_([0-9A-F]{9})\b")
+# A function or lambda of the file's own that takes the PES function to call; its name and that of the parameter.
+OWN = re.compile(r"\b(\w+)(?: = \[&\])?\((?:[^(){};]*,\s*)?void \(\*(\w+)\)\(PesState&\)[^(){};]*\)[^(){};]*\{")
+NAMED = re.compile(r"\bpes_fn_([0-9A-F]{9})\b(?!\(PesState)")
+COMMENT = re.compile(r"//[^\n]*")
 CALLED = re.compile(r"\bpes_(?:fn|generated)_([0-9A-F]{9})\(s(?:\)|\.lend<)")  # build_layer.py lends registers to a callee
 CONVERTED = re.compile(r"(s\.setv\((\d+), PES_SSE\(\"cvt\w+\", )s\.v\(\2\)")  # of the register it goes to, only the upper part is kept
 SAVED = re.compile(r"\s*s\.(?:push\(|wr\(\(\(s\.gpr\[4\]\))")  # a register put on the stack is not a use of it
-ZEROED = re.compile(r"gpr\[(\d+)\]\)*\)? \^ .*gpr\[\1\]|xorp[sd]")
+ZEROED = re.compile(r"gpr\[(\d+)\](?: >> 0)?\)*\)? \^ .*gpr\[\1\]|xorp[sd]")
 LOW_BYTE = re.compile(r"s\.gpr\[(\d+)\] = \(s\.gpr\[\1\] & 0xFFFFFFFFFFFF(?:FF00|0000)(?:ULL)?\)")
 WRITES_GPR = re.compile(r"s\.gpr\[(\d+)\] = ")
 WRITES_XMM = re.compile(r"s\.xmm\[(\d+)\]\[\d\] = |s\.setv\((\d+),|s\.set_x_f(?:32|64)\((\d+),")
@@ -57,9 +62,9 @@ class Reads:
 
 
 def arguments(text, at):
-    """How many arguments follow the function's name, up to the bracket that ends the call."""
+    """How many arguments follow the function's name, up to the bracket that ends the call. "more..." counts for none."""
     depth, count, some = 1, 0, False
-    for c in text[at:]:
+    for i, c in enumerate(text[at:]):
         if c in "([{":
             depth += 1
         elif c in ")]}":
@@ -69,20 +74,45 @@ def arguments(text, at):
         if c == "," and depth == 1:
             count += some
             some = False
+        elif c == "." and text.startswith("...", at + i):
+            some = False
+            break
         elif not c.isspace():
             some = True
     return count + some
 
 
+def calls(text):
+    """[(start, PES function, arguments given)] of the calls whose form can be read."""
+    found = {m.start(1): (m.group(1), arguments(text, m.end())) for m in CALL.finditer(text)}
+    for own in OWN.finditer(text):
+        name, parameter = own.groups()
+        inner = re.compile(r"\b\w+(?:<[\w:]+>)?\((?:\s*[\w.]+\s*,)?\s*%s\b" % parameter).search(text, own.end(), own.end() + BODY)
+        if not inner:
+            continue
+        rest = text[inner.end():text.index(";", inner.end())]
+        adds, hands_on = arguments(text, inner.end()), "..." in rest
+        for m in re.finditer(r"\b%s(?:<[\w:]+>)?\((?:\s*[\w.]+\s*,)?\s*pes_fn_([0-9A-F]{9})\b" % name, text):
+            found.setdefault(m.start(1), (m.group(1), adds + (arguments(text, m.end()) if hands_on else 0)))
+    return [(at, *found[at]) for at in sorted(found)]
+
+def without_comments(text):
+    return COMMENT.sub("", text)
+
+def counted(sources):
+    """(calls looked at, calls in a form that cannot be read)"""
+    looked_at = sum(len(calls(without_comments(text))) for _, text in sources)
+    return looked_at, sum(len(NAMED.findall(without_comments(text))) for _, text in sources) - looked_at
+
 def short_calls(sources, reads):
     """[(file, line, function, given, [what is missing])]"""
     found = []
     for name, text in sources:
-        for call in CALL.finditer(text):
-            given = arguments(text, call.end())
-            missing = sorted((place, kind) for kind, place in reads.of(call.group(1)) if place >= given)
+        text = without_comments(text)
+        for at, function, given in calls(text):
+            missing = sorted((place, kind) for kind, place in reads.of(function) if place >= given)
             if missing:
-                found.append((name, text.count("\n", 0, call.start()) + 1, call.group(1), given, missing))
+                found.append((name, text.count("\n", 0, at) + 1, function, given, missing))
     return found
 
 
@@ -99,11 +129,11 @@ def main(layer):
         if os.sep + "translated" + os.sep not in name:
             with open(name) as f:
                 sources.append((os.path.relpath(name, build_layer.REPO), f.read()))
-    calls = sum(len(CALL.findall(text)) for _, text in sources)
+    looked_at, unread = counted(sources)
     found = short_calls(sources, Reads(bodies))
     for name, line, va, given, missing in found:
         print("%s:%d: 0x%s gets %d arguments, but reads also %s" % (name, line, va, given, ", ".join("number %d (%s)" % (p + 1, k) for p, k in missing)))
-    print("%d calls of PES's functions, %d with an argument missing" % (calls, len(found)))
+    print("%d calls of PES's functions, %d with an argument missing; %d more in a form this cannot read" % (looked_at, len(found), unread))
     return 1 if found else 0
 
 
