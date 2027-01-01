@@ -213,6 +213,8 @@ if(_pes_frame_layer)
       src/pes/men_by_lines/pes_adapter.cpp
       src/pes/chance_run/pes_adapter.cpp
       src/pes/chance_main/rules.cpp
+      src/pes/goes_near_ball/rules.cpp
+      src/pes/goes_near_ball/pes_adapter.cpp
       src/pes/chance_main/pes_adapter.cpp
       src/pes/chance_who/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
