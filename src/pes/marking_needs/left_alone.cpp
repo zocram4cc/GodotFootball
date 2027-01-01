@@ -68,7 +68,7 @@ bool LeftAlone(LeftQuestions& q, const Numbers& n, uint32_t man) {
     if (ours <= 21 && theirs <= 21 && theirs == man && (marker > 21 || marker == q.SideManNamed())) {
       if (way * q.XOf(ours) > way * q.HisX() && slow && !of_the_side) {
         if (!q.NearLine(q.BackLineX(), q.HisX(), -q.SettingD8())) return true;
-        if (!q.NearLine(q.OwnLine(), q.XOf(ours), -n.second_line_margin_m) && 0.0f > way * q.HisX() && q.SettledFor(n.settled_seconds))
+        if (!q.NearLine(q.XOf(ours), q.OwnLine(), -n.second_line_margin_m) && 0.0f > way * q.HisX() && q.SettledFor(n.settled_seconds))
           return true;
       }
     }

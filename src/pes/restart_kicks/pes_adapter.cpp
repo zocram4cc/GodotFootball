@@ -376,7 +376,7 @@ class FreeKickTaker : public MateLists {
                       Ask<bool>(pes_fn_140479470, pads_, At<uint32_t>(match_ + kMatchSecondTaker));
   }
   bool MayShoot() {
-    return !Ask<bool>(pes_fn_140A63940, At<uint32_t>(match_ + kMatch1588)) && Ask<uint8_t>(pes_fn_1406997E0, t_.view + kViewGoal) != 1 &&
+    return !Ask<bool>(pes_fn_140A63940, At<uint32_t>(match_ + kMatch1588)) && Ask<uint8_t>(pes_fn_1406997E0, t_.view + kViewGoal) == 1 &&
            At<uint8_t>(AddressOf(*t_.senses) + 0x71) == 0;
   }
   // The ball in the box of the block 37's +8 and +0xC before the other side's goal.

@@ -87,7 +87,7 @@ void FindPointToCover(PesState& s) {
   const uint32_t carrier = CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, teams, 0);
   const Vec3& from = At<const Vec3>(CallFromPesFrame<uint64_t>(s, pes_fn_140639100, AddressOf(found), teams, AddressOf(man), uint32_t(carrier > 21), 1));
   if (&from != &point) point = from;
-  int32_t angle_out = kind;
+  int32_t& angle_out = At<int32_t>(s.gpr[RSP] + kBelow + 0x28);  // PES lends the kind argument's place
   const int32_t& angle = At<const int32_t>(
       CallFromPesFrame<uint64_t>(s, pes_fn_140697050, AddressOf(angle_out), teams, man, receiver, AddressOf(point), kind));
   if (&out.angle != &angle) out.angle = angle;
@@ -381,25 +381,27 @@ bool SlidesNow(PesState& s, uint64_t self, uint64_t point, uint32_t carrier, int
     if (daring < 1 && (CallFromPesFrame<bool>(s, pes_fn_140A6E5E0, kind()) || CallFromPesFrame<bool>(s, pes_fn_140A6E340, kind()))) return false;
   }
 
-  // The wait after an event, the longer the less able the man.
-  const uint64_t event = CallFromPesFrame<uint64_t>(s, pes_fn_140A3E190, events, 0);
-  CallFromPesFrame(s, pes_fn_14124DAD0, player);
-  uint64_t full = 0, none = 0;
-  CallFromPesFrame(s, pes_fn_1408CAF60, AddressOf(full), AddressOf(none), kSlide.stat_of_the_wait);
-  const uint64_t ability = CallFromPesFrame<uint64_t>(s, pes_fn_14124DAD0, player);
-  const float lo = float(uint8_t(full)), hi = float(uint8_t(none)), stat = float(At<uint8_t>(ability + 0x15));
-  float part = 1.0f;
-  if (lo < stat) part = stat < hi ? (stat - hi) / (lo - hi) : 0.0f;
-  const uint32_t least = uint32_t(int64_t(float(CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0)) * kSlide.wait_s));
-  const float more = float(CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0)) * part * kSlide.wait_s;
-  const uint32_t wait = least + uint32_t(int64_t(more));
-  if (At<uint32_t>(match + kMatchFrame) - At<uint32_t>(event + 0x10) < wait) return false;
+  if (daring < 3) {
+    // The wait after an event, the longer the less able the man.
+    const uint64_t event = CallFromPesFrame<uint64_t>(s, pes_fn_140A3E190, events, 0);
+    CallFromPesFrame(s, pes_fn_14124DAD0, player);
+    uint64_t full = 0, none = 0;
+    CallFromPesFrame(s, pes_fn_1408CAF60, AddressOf(full), AddressOf(none), kSlide.stat_of_the_wait);
+    const uint64_t ability = CallFromPesFrame<uint64_t>(s, pes_fn_14124DAD0, player);
+    const float lo = float(uint8_t(full)), hi = float(uint8_t(none)), stat = float(At<uint8_t>(ability + 0x15));
+    float part = 1.0f;
+    if (lo < stat) part = stat < hi ? (stat - hi) / (lo - hi) : 0.0f;
+    const uint32_t least = uint32_t(int64_t(float(CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0)) * kSlide.wait_s));
+    const float more = float(CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0)) * part * kSlide.wait_s;
+    const uint32_t wait = least + uint32_t(int64_t(more));
+    if (At<uint32_t>(match + kMatchFrame) - At<uint32_t>(event + 0x10) < wait) return false;
 
-  if (CallFromPesFrame<bool>(s, pes_fn_140A6E150, kind()) || CallFromPesFrame<bool>(s, pes_fn_140A6E5E0, kind())) {
-    const uint16_t total = At<uint16_t>(move + kMoveFrames);
-    if (total != 0 && float(At<uint16_t>(move + kMoveFramesDone)) > float(total) * kSlide.move_part_done &&
-        CallFromPesFrame<float>(s, pes_fn_1404583B0, him + kMotionFacing, move + kMoveOtherAngle) >= kSlide.move_turned_deg)
-      return false;
+    if (CallFromPesFrame<bool>(s, pes_fn_140A6E150, kind()) || CallFromPesFrame<bool>(s, pes_fn_140A6E5E0, kind())) {
+      const uint16_t total = At<uint16_t>(move + kMoveFrames);
+      if (total != 0 && float(At<uint16_t>(move + kMoveFramesDone)) > float(total) * kSlide.move_part_done &&
+          CallFromPesFrame<float>(s, pes_fn_1404583B0, him + kMotionFacing, move + kMoveOtherAngle) >= kSlide.move_turned_deg)
+        return false;
+    }
   }
   if (CallFromPesFrame<bool>(s, pes_fn_140A6E3C0, move)) return false;
   if (At<int8_t>(move + kMoveKind) == kSlide.move_kind_never) return false;
@@ -482,7 +484,7 @@ void ChooseFacingMan(PesState& s, uint64_t self, uint64_t context) {
   const uint64_t pads = At<uint64_t>(At<uint64_t>(kMatchMain) + kMainPads);
   const auto teams = [&] { return At<uint64_t>(context); };
   const auto main = [] { return At<uint64_t>(kMatchMain); };
-  if (!CallFromPesFrame<bool>(s, pes_fn_140A55D40, pads, side)) return;
+  if (!CallFromPesFrame<bool>(s, pes_fn_140A55D40, pads, side, 3)) return;
   const uint64_t match = At<uint64_t>(main() + kMainMatch);
   if (At<uint8_t>(match + kMatchPlay) != kInPlay) return;
   uint32_t nobody = kNobody;
@@ -646,7 +648,7 @@ void AskWhereThePlayIs(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140697560, FindPointToCover, 8, {s.gpr[RCX], sizeof(PointToCover)})
+PES_REPLACE_ANSWERS(140697560, FindPointToCover, 8, {s.gpr[RCX], sizeof(PointToCover)}, {s.gpr[4] + 0x28, 4})
 PES_REPLACE_ANSWERS(140A51D50, AskWayIsOpen, 1)
 PES_REPLACE_ANSWERS(140A50E00, AskManToGoFor, 4)
 PES_REPLACE_ANSWERS(140972870, AskSlidesNow, 1)

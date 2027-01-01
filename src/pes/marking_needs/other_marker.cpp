@@ -51,7 +51,7 @@ uint32_t OtherMarker(Questions& q, const Numbers& n, uint32_t man, uint32_t his,
       continue;
     }
     // A back man down at the back line does not hand his opponent to a man from farther up.
-    const bool kept = !q.OfTheBackLine(other_place) && q.OfTheBackLine(man_place) && q.ManIsDownAtTheBackLine();
+    const bool kept = !q.OfTheBackLine(other_place) && q.OfTheBackLine(man_place) && q.HeIsDownAtTheBackLine(other);
     const bool may = !kept && Judged(q, other);
     q.Judge(man_place, his_place, other_place, may);
     if (may) return other;

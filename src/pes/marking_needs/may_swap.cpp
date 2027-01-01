@@ -61,7 +61,7 @@ bool MaySwap(SwapQuestions& q, const Numbers& n, uint32_t cur, uint32_t him) {
       if (!q.Says52C2A0(cur)) return Take(q);
     }
     if (q.Says52DD90(cur, him) && !q.Says52C2A0(cur)) {
-      if (!q.Threat(cur) || !q.Says622490(him)) return Take(q);
+      if (!q.Threat(cur) || q.Says622490(him)) return Take(q);
     }
   }
   if (q.Says52E310(cur, him) && !q.Says52C2A0(cur)) return Take(q);

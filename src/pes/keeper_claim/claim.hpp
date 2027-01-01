@@ -18,6 +18,7 @@ struct Asked {
   uint64_t from;     // Vec3: where he starts
   uint64_t facing;   // float: how he faces
   uint64_t high;     // int: 2 when the ball is too high
+  uint64_t asker_slot;  // the asker argument's place: PES keeps the frame limit in it
 };
 
 bool Gets(PesState& s, const Asked& ask);

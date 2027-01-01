@@ -92,4 +92,4 @@ void Sum(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS_A_FLOAT(14212E490, Sum)
+PES_REPLACE_ANSWERS_A_FLOAT(14212E490, Sum, {s.gpr[4] + 0x28, 4})  // the list argument's place, lent out

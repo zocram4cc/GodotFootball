@@ -110,7 +110,7 @@ void MovePaceReplaced(PesState& s) {
     got = ByThePlayer(s, entry, frame, self, first, second);
   } else {
     const uint64_t mover = self + kMover;
-    const uint8_t kind = uint8_t(Ask(s, mover, kAskKind));
+    const uint8_t kind = At<uint8_t>(Ask(s, mover, kAskKind));  // it answers with where the kind stands
     // PES asks the group anew for each it compares with
     const bool known = int32_t(Ask(s, mover, kAskGroup)) == kNumbers.group_a || int32_t(Ask(s, mover, kAskGroup)) == kNumbers.group_b ||
                        int32_t(Ask(s, mover, kAskGroup)) == kNumbers.group_c;

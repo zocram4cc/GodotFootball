@@ -46,7 +46,7 @@ bool IsGood(PesState& s, uint64_t self, uint32_t man, uint8_t slot, uint8_t valu
     const int8_t forward = At<int8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, At<uint64_t>(kMatchMain), side) + kTeamForward);
     const uint64_t field = At<uint64_t>(At<uint64_t>(kMatchMain) + kMainField);
     const float box = At<float>(field + 0x18), half_width = At<float>(field + 4);
-    const float x = CallFromPesFrame<float>(s, pes_fn_140599D90, self);
+    const float x = CallFromPesFrame<float>(s, pes_fn_140599D90, self, side);
     const float z = CallFromPesFrame<float>(s, pes_fn_140A71990, half_width, uint32_t(slot));
     if (float(forward) * x > box - kPes.box_short_m) {
       const uint64_t place = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, At<uint64_t>(kMatchMain), man) + kMotionPosition;

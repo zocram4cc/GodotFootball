@@ -47,7 +47,7 @@ float Bearing(PesState& s, const Vec3& from, const Vec3& to) {
   return radians * 57.295776f;
 }
 
-void Search(PesState& s, uint64_t asked, uint64_t flag, uint64_t who, uint64_t taker, uint64_t out) {
+void Search(PesState& s, uint64_t asked, uint64_t flag, uint64_t who, uint64_t taker, uint64_t out, uint64_t slot) {
   const Numbers& n = kPes;
   const uint64_t context = At<uint64_t>(who + 0x38);
   const auto byte = [&](uint64_t at) -> uint8_t& { return At<uint8_t>(out + at); };
@@ -180,7 +180,9 @@ void Search(PesState& s, uint64_t asked, uint64_t flag, uint64_t who, uint64_t t
     const uint64_t lists = analysis + kFirstOfTeam;
     urgency = At<float>(lists + 8 * uint64_t(At<uint8_t>(lists + m + kRankOf) + base) + 4);
   }
-  uint8_t again_first = 0, third_found = 0, again_second = 0;
+  uint8_t again_first = 0, again_second = 0;
+  uint8_t& third_found = At<uint8_t>(slot);  // PES keeps it in its fifth argument's place
+  third_found = 0;
   CallFromPesFrame<uint64_t>(s, pes_fn_1406B3C50, AddressOf(l.first));
   CallFromPesFrame<uint64_t>(s, pes_fn_140581B70, AddressOf(l.second));
   int32_t frames = At<int32_t>(asked);
@@ -343,10 +345,10 @@ void MeetTheBall(PesState& s) {
   const uint64_t asked = s.gpr[RCX], flag = s.gpr[RDX], who = s.gpr[R8], taker = s.gpr[R9];
   const uint64_t out = s.rd(s.gpr[RSP] + 0x28, 8);
   s.gpr[RSP] -= kEntryBelow;
-  Search(s, asked, flag, who, taker, out);
+  Search(s, asked, flag, who, taker, out, s.gpr[RSP] + kEntryBelow + 0x28);
   s.gpr[RSP] += kEntryBelow;
 }
 
 }  // namespace
 
-PES_REPLACE(140582E10, MeetTheBall, {s.rd(s.gpr[4] + 0x28, 8) + 0x1304, 0x90})
+PES_REPLACE(140582E10, MeetTheBall, {s.rd(s.gpr[4] + 0x28, 8) + 0x1304, 0x90}, {s.gpr[4] + 0x28, 1})

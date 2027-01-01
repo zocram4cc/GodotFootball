@@ -130,7 +130,7 @@ float Rate(PesState& s, const Side& side, uint64_t team, uint64_t man_cell, uint
     float box = At<float>(field + kBoxLine);
     const float half = At<float>(field + kBoxHalf);
     const uint32_t man = At<uint32_t>(man_cell);
-    if (pes::CallFromPesFrame<bool>(s, pes_fn_140A4C930, teams, man)) {
+    if (pes::CallFromPesFrame<bool>(s, pes_fn_140A4C930, teams, man, his_x)) {
       box -= n.rate_box_margin;
       if (std::fabs(his_x) > box && half > std::fabs(his_z)) return n.rate_percent;
     }
@@ -177,7 +177,8 @@ float Rate(PesState& s, const Side& side, uint64_t team, uint64_t man_cell, uint
   const bool carried = At<uint8_t>(call_team(side.side) + kTeamDeepMark) != 0
                            ? IsPlayer(pes::CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, teams, 0))
                            : IsPlayer(carrier);
-  if (cross && !told(kInstructionOwnLine, kNoMan) && carried) {  // the crosser turned away from him, and far off: less
+  // The man with the ball turned away from him, and far off: less. Not for a cross under the order to hold the line.
+  if (!(cross && told(kInstructionOwnLine, kNoMan)) && carried) {
     const float facing = At<float>(body(carrier) + kMotionFacing);
     const float to_him = Bearing(s, ball.x, ball.z, his_x, his_z);
     const float turned = Fall(std::fabs(pes::CallFromPesFrame<float>(s, pes_fn_14043A0A0, facing, to_him)), n.rate_facing_him,

@@ -32,7 +32,7 @@ struct Questions {
   // The team shape's line of that man is 0. INF: the back line.
   virtual bool OfTheBackLine(uint32_t place) = 0;
   // Enough back men give the back line a depth, and the man stands behind it (or less than the side's allowance ahead of it).
-  virtual bool ManIsDownAtTheBackLine() = 0;
+  virtual bool HeIsDownAtTheBackLine(uint32_t other) = 0;  // deeper than the line, by the settings' allowance
   virtual bool HeIsAThreat() = 0;        // 0x14052C440; the caller's other code reads it as "he has the ball or is about to"
   virtual bool MayTakeFrom(uint32_t other) = 0;  // 0x14052A080
   virtual bool Swap(uint32_t other) = 0;         // 0x1405276C0

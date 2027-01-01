@@ -92,4 +92,4 @@ void InTime(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140676B50, InTime, 1)
+PES_REPLACE_ANSWERS(140676B50, InTime, 1, {*reinterpret_cast<const uint64_t*>(s.gpr[4] + 0x48), 4})

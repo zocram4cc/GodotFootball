@@ -126,6 +126,7 @@ bool Better(PesState& s, Marking& marking, const Side& side, uint32_t one, uint3
 
     const uint64_t team_again = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side.side);
     const int8_t forward = At<int8_t>(team_again + kTeamForward);
+    At<int8_t>(s.gpr[4] + kEntryBelow + 0x28) = forward;  // PES keeps it in its fifth argument's place
     manner.fight = At<uint8_t>(team_again + kTeamFight) != 0;
     CallFromPesFrame<uint64_t>(s, pes_fn_140A489D0, Main(), side.side);
 
@@ -240,4 +241,4 @@ void WhoIsBetter(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(14052A820, WhoIsBetter, 1, {s.gpr[1] + kWays, 4 * 11 * 11 * 11}, {s.gpr[1] + kReaches, 4 * 11 * 11})
+PES_REPLACE_ANSWERS(14052A820, WhoIsBetter, 1, {s.gpr[1] + kWays, 4 * 11 * 11 * 11}, {s.gpr[1] + kReaches, 4 * 11 * 11}, {s.gpr[4] + 0x28, 1})

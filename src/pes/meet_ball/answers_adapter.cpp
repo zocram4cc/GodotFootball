@@ -73,7 +73,7 @@ void FourthRecord(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(14058BCF0, FirstWay, 1, {s.gpr[8] + kMade, 0x90})
-PES_REPLACE_ANSWERS(14058C870, SecondWay, 1, {s.gpr[9] + kMade, 0x90})
-PES_REPLACE_ANSWERS(14058E680, ThirdWay, 1, {s.gpr[2] + kMade, 0x90})
-PES_REPLACE_ANSWERS(14058EB90, FourthRecord, 1, {s.gpr[2] + kMade, 0x90})
+PES_REPLACE_ANSWERS(14058BCF0, FirstWay, 1, {s.gpr[8] + kMade, 0x90}, {s.gpr[1], 4}, {s.gpr[2], 4}, {s.rd(s.gpr[4] + 0x30, 8), 1}, {s.rd(s.gpr[4] + 0x38, 8), 1})
+PES_REPLACE_ANSWERS(14058C870, SecondWay, 1, {s.gpr[9] + kMade, 0x90}, {s.gpr[1], 4}, {s.gpr[2], 1}, {s.gpr[8], 1})
+PES_REPLACE_ANSWERS(14058E680, ThirdWay, 1, {s.gpr[2] + kMade, 0x90}, {s.gpr[1], 4})
+PES_REPLACE_ANSWERS(14058EB90, FourthRecord, 1, {s.gpr[2] + kMade, 0x90}, {s.gpr[1], 4})

@@ -80,7 +80,7 @@ struct TriesInPes : Tries {
   bool OtherBodyIs4() override { return At<uint8_t>(Body(At<uint32_t>(seventh)) + kBodyMotion) == 4; }
   bool Try58F600() override { return pes::CallFromPesFrame<bool>(s, pes_fn_14058F600, ctx, out, eighth); }
   bool Refused58F430() override {
-    const bool refused = pes::CallFromPesFrame<bool>(s, pes_fn_14058F430, At<uint64_t>(ctx + kCtxPlay), Man());
+    const bool refused = pes::CallFromPesFrame<bool>(s, pes_fn_14058F430, At<uint64_t>(ctx + kCtxPlay), Man(), uint32_t(uint8_t(first)));
     b27 = refused;
     return refused;
   }

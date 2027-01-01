@@ -73,4 +73,4 @@ void JustRefresh(PesState& s) { Refresh(s); }
 PES_REPLACE(14050CC40, Ask, )
 PES_REPLACE(14050D610, Refresh, {s.gpr[RCX] + 0x3B0, 2}, {s.gpr[RCX] + 0x3E0, 8})
 PES_REPLACE(14050CCE0, RefreshAndGo, )
-PES_REPLACE(14050CD40, JustRefresh, )
+PES_REPLACE(14050CD40, JustRefresh, {s.gpr[RCX] + 0x3B0, 2}, {s.gpr[RCX] + 0x3E0, 8})

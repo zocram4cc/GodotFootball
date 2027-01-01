@@ -13,7 +13,7 @@ uint64_t Stacked(PesState& s, int nth) { return s.rd(s.gpr[RSP] + 0x28 + 8 * uin
 void Claim(PesState& s) {
   constexpr uint64_t kBelow = 0xF8;  // seven registers and 0xC0 bytes
   const pes::keeper_claim::Asked ask{s.gpr[RCX],      s.gpr[RDX],      s.gpr[R8],       s.gpr[R9],       Stacked(s, 5),  Stacked(s, 6),
-                                     int32_t(Stacked(s, 7)), Stacked(s, 8), Stacked(s, 9), Stacked(s, 10), Stacked(s, 11)};
+                                     int32_t(Stacked(s, 7)), Stacked(s, 8), Stacked(s, 9), Stacked(s, 10), Stacked(s, 11), s.gpr[RSP] + 0x40};
   s.gpr[RSP] -= kBelow;
   const bool gets = pes::keeper_claim::Gets(s, ask);
   s.gpr[RSP] += kBelow;
@@ -22,4 +22,4 @@ void Claim(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140587100, Claim, 1, {s.gpr[RCX], 1}, {s.gpr[R8] + 0x44, 0x36}, {s.gpr[R9], 4}, {Stacked(s, 5), 1}, {Stacked(s, 11), 4})
+PES_REPLACE_ANSWERS(140587100, Claim, 1, {s.gpr[RCX], 1}, {s.gpr[R8] + 0x44, 0x36}, {s.gpr[R9], 4}, {Stacked(s, 5), 1}, {Stacked(s, 11), 4}, {s.gpr[RSP] + 0x40, 4})

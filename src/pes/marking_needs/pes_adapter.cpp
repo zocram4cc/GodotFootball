@@ -108,8 +108,8 @@ struct OtherMarkerInPes : Questions {
       At<uint8_t>(AddressOf(marking) + kVerdicts + (man_place * 11 + his_place) * 11 + other_place) = may;
   }
   bool OfTheBackLine(uint32_t place) override { return At<int32_t>(shape + kShapeLines + 8 * place) == 0; }
-  bool ManIsDownAtTheBackLine() override {
-    const uint64_t player = Player(man);
+  bool HeIsDownAtTheBackLine(uint32_t other) override {
+    const uint64_t player = Player(other);
     if (marking.back_men < Numbers{}.back_line_men) return false;
     const float way = float(forward);
     const float his_allowance = float(At<int32_t>(settings + kSettingsAhead));
@@ -1212,7 +1212,7 @@ struct OutletInPes : OutletQuestions {
   OutletInPes(PesState& state, uint64_t t, uint32_t man_) : s(state), teams(t), man(man_) {}
   uint64_t Data() { return s.rd(kData, 8); }
   bool NoSuchEvent() override {
-    event = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A3E150, At<uint64_t>(teams + kTeamsEvents), 5);
+    event = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A3E150, At<uint64_t>(teams + kTeamsEvents), 5, 0);
     return At<int32_t>(event) == 55 || At<int32_t>(event + kEventState) != 4;
   }
   bool TakerGone() override {

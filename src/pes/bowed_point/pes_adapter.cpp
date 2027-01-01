@@ -19,17 +19,17 @@ using namespace pes::bowed_point;
 using pes::At;
 using pes::CallFromPesFrame;
 
-enum { RAX = 0, RCX = 1, RSP = 4 };
+enum { RAX = 0, RCX = 1, RSP = 4, R9 = 9 };
 constexpr uint64_t kFrame = 0xC8;  // PES's stack below its caller's; the locals below lie where PES has them
 constexpr uint64_t kControlPoint = 0x20, kOnTheLine = 0x30;
 constexpr uint64_t kShare = 0x08, kFrom = 0x28, kTo = 0x30, kControl = 0x38, kRoundness = 0x40;  // from the entry
 
 void BowedPointReplaced(PesState& s) {
-  const uint64_t entry = s.gpr[RSP], frame = entry - kFrame, out = s.gpr[RCX];
+  const uint64_t entry = s.gpr[RSP], frame = entry - kFrame, out = s.gpr[RCX], fourth = s.gpr[R9];
   const uint64_t from = At<uint64_t>(entry + kFrom), to = At<uint64_t>(entry + kTo), control = At<uint64_t>(entry + kControl);
   s.gpr[RSP] = frame;
   At<float>(entry + kShare) = 0.f;
-  const bool projects = CallFromPesFrame<bool>(s, pes_fn_140A91120, entry + kShare, from, to);
+  const bool projects = CallFromPesFrame<bool>(s, pes_fn_140A91120, entry + kShare, from, to, fourth);
   float t = At<float>(entry + kShare);
   if (projects) {
     t = Kept(t);

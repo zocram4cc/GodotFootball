@@ -41,6 +41,7 @@ class PesMatch : public Match {
   Vec3 BallPlace() override { return At<Vec3>(Analysis() + kAnalysisBall); }
   float BearingFromBall(uint32_t player) override {
     const uint64_t body = Body(player);
+    At<uint64_t>(s_.gpr[4] + 0x28) = Analysis() + kAnalysisBall;  // PES keeps it in its fifth argument's place
     return Call<float>(s_, pes_fn_140439EF0, Analysis() + kAnalysisBall, body + kBodyX);
   }
   float Turn(float from, float to) override { return Call<float>(s_, pes_fn_14043A0A0, from, to); }
@@ -92,4 +93,4 @@ void AheadRunIsOver(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140670230, AheadRunIsOver, 1)
+PES_REPLACE_ANSWERS(140670230, AheadRunIsOver, 1, {s.gpr[4] + 0x28, 8})

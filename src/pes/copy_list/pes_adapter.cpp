@@ -48,6 +48,12 @@ void Assign(PesState& s, List& to, const List& from) {
   }
 }
 
+// The bytes that go into the block `to` already has: none when it takes a new one.
+uint64_t KeptBytes(uint64_t to, uint64_t from) {
+  const List &a = At<const List>(to), &b = At<const List>(from);
+  return to != from && (b.last - b.first) >> 1 <= (a.end - a.first) >> 1 ? b.last - b.first : 0;
+}
+
 // (to, from) -> to
 void CopyList(PesState& s) {
   enum Register { RAX = 0, RCX = 1, RDX = 2, RSP = 4 };
@@ -60,4 +66,4 @@ void CopyList(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140A77000, CopyList, 8, {s.gpr[1], 24})
+PES_REPLACE_ANSWERS(140A77000, CopyList, 8, {s.gpr[1], 24}, {pes::At<uint64_t>(s.gpr[1]), KeptBytes(s.gpr[1], s.gpr[2])})

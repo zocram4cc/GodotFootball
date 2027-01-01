@@ -32,7 +32,7 @@ class Man {
   Man(PesState& s, uint64_t self, uint64_t stack)
       : s_(s), self_(self), stack_(stack), teams_(At<uint64_t>(self + kManTeams)), me_(At<int32_t>(self + kManPlayer)) {
     const uint64_t analysis = At<uint64_t>(teams_ + kTeamsAnalysis);
-    scene_ = Ask<uint64_t>(pes_fn_140A489A0, Main());
+    scene_ = Ask<uint64_t>(pes_fn_140A489A0, Main(), me_);
     match_ = At<uint64_t>(Main() + kMainMatch);
     std::memcpy(reinterpret_cast<void*>(stack + kRecord), reinterpret_cast<const void*>(analysis + kAnalysisRecord), kRecordBytes);
   }

@@ -66,6 +66,7 @@ bool Gets(PesState& s, const Asked& ask) {
   const uint64_t team = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
   const int slot = uint32_t(man) <= 21 ? man % 11 : 0;
   const int32_t limit = At<int32_t>(team + kTeamFramesOfMan + 4 * uint64_t(slot));
+  At<int32_t>(ask.asker_slot) = limit;
 
   // The ball must be between the two posts, seen from him.
   {

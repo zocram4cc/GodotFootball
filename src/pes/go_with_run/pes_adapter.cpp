@@ -167,4 +167,4 @@ void GoWith(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(14052E310, GoWith, 1)
+PES_REPLACE_ANSWERS(14052E310, GoWith, 1, {s.gpr[1] + kPlanCache, 4 * 11 * 11})
