@@ -179,6 +179,7 @@ if(_pes_frame_layer)
       src/pes/advantage_on/pes_adapter.cpp
       src/pes/may_leave_his_man/pes_adapter.cpp
       src/pes/restart_deep_in_our_end/pes_adapter.cpp
+      src/pes/sorted_merge/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
       src/pes/carrier_keeper_carry/pes_adapter.cpp
       src/pes/carrier_cross/pes_adapter.cpp
