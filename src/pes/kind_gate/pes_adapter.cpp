@@ -50,7 +50,8 @@ class Gate {
     motion_ = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), Man());
     info_ = Call<uint64_t>(s_, pes_fn_140A489F0, Main(), Man());
     body_ = Call<uint64_t>(s_, pes_fn_140A48910, Main(), Man());
-    if (unit_ != 0) Rules();
+    if (unit_ == 0) return;  // PES leaves at once
+    Rules();
     Arm();
   }
 
@@ -180,14 +181,14 @@ class Gate {
     // The nearest of theirs to the ball.
     const Nearest& their = At<Distances>(block_ + kBallDistances).of[side_ ^ 1][0];
     const int theirs = int32_t(their.player);
-    if (uint32_t(theirs) > 21 || their.distance_squared <= n.near_squared_m) return false;
+    if (uint32_t(theirs) > 21 || !(their.distance_squared > n.near_squared_m)) return false;
     const uint64_t motion = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), theirs);
     const int me = Man();
     const float towards = Call<float>(s_, pes_fn_140439F50, block_, me);
     const float to_me = At<float>(block_ + kBearings + 88 * theirs + int64_t(4) * me);
     const float back = Opposite(to_me);
-    if (n.behind_deg <= Call<float>(s_, pes_fn_14043A020, towards, AddressOf(back))) return false;
-    if (Call<float>(s_, pes_fn_140477130, motion) <= n.slow_kmh) return false;
+    if (!(n.behind_deg > Call<float>(s_, pes_fn_14043A020, towards, AddressOf(back)))) return false;
+    if (!(Call<float>(s_, pes_fn_140477130, motion) > n.slow_kmh)) return false;
     const float per_frame = n.run_speed_mps / Rate();
     const float heading = Call<float>(s_, pes_fn_140458740, motion, per_frame);
     return n.runs_at_me_deg > std::abs(Call<float>(s_, pes_fn_14043A0A0, to_me, heading));
