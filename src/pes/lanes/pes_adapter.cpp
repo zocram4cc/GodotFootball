@@ -6,6 +6,7 @@
 #include "along_path.hpp"
 #include "callees.hpp"
 #include "cut_the_ball.hpp"
+#include "drop_entries.hpp"
 #include "in_marked_span.hpp"
 #include "line_drop.hpp"
 #include "man_in_range.hpp"
