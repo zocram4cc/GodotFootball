@@ -219,6 +219,7 @@ if(_pes_frame_layer)
       src/pes/goal_side_marker/pes_adapter.cpp
       src/pes/in_front_by_the_ball/pes_adapter.cpp
       src/pes/keeper_ball_frame/pes_adapter.cpp
+      src/pes/man_score/pes_adapter.cpp
       src/pes/near_the_ball_gate/pes_adapter.cpp
       src/pes/press_choice/pes_adapter.cpp
       src/pes/receiver_freedom/pes_adapter.cpp
