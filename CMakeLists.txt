@@ -283,6 +283,8 @@ if(_pes_frame_layer)
       src/pes/cover_point/pes_adapter.cpp
       src/pes/spot_in_zone/spot.cpp
       src/pes/spot_in_zone/pes_adapter.cpp
+      src/pes/forward_weight/weight.cpp
+      src/pes/forward_weight/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
