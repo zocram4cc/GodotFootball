@@ -315,6 +315,7 @@ if(_pes_frame_layer)
       src/pes/without_ball/pes_adapter.cpp)
   list(APPEND _pes_by_hand src/pes/packed_makers/pes_adapter.cpp src/pes/packed_makers/not_in_the_exe.cpp src/pes/dice/pes_adapter.cpp src/pes/trap_error/error.cpp src/pes/trap_error/pes_adapter.cpp
        src/pes/trap_target/target.cpp src/pes/trap_target/pes_adapter.cpp
+       src/pes/ball_at_action_end/pes_adapter.cpp
        src/pes/ball_owner/owner.cpp src/pes/ball_owner/pes_adapter.cpp
        src/pes/trap_permission/permission.cpp src/pes/trap_permission/pes_adapter.cpp)
   set_source_files_properties(${_pes_by_hand} ${_pes_by_hand_unproven} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
