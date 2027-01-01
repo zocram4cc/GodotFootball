@@ -213,6 +213,7 @@ if(_pes_frame_layer)
       src/pes/men_by_lines/pes_adapter.cpp
       src/pes/chance_run/pes_adapter.cpp
       src/pes/chance_main/rules.cpp
+      src/pes/record_frames/pes_adapter.cpp
       src/pes/kind38_asks/pes_adapter.cpp
       src/pes/small_asks/pes_adapter.cpp
       src/pes/merge_sort/pes_adapter.cpp
