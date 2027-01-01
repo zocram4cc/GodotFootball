@@ -2,6 +2,7 @@
 // PES_REPLACE lines and makes those functions, and only those, weak: the one defined here is then everybody's.
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <initializer_list>
 
 #include "translated/pes_dispatch.hpp"
@@ -30,6 +31,11 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
 // change the match. PES's runs where PES's side of another check asks for it, ours everywhere else, and nothing is compared.
 void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char* name, std::initializer_list<Written> written);
 inline constexpr int kAnswersAFloat = -1;  // instead of answer_bytes: the answer is a float in xmm0
+// For cases made up in the middle of a match (tests/made_up): told of every call that is about to be checked; the counts so far are forgotten; they are told.
+inline void (*g_before_call)(PesState& s, const char* name) = nullptr;
+void StartTallyAnew();
+void KeepLineCounts();  // in a build that counts lines (GF_PES_COUNT_LINES): writes them down; else nothing
+void ForTallies(const std::function<void(const char* name, uint64_t calls, uint64_t differ, uint64_t by_itself)>& told);
 uint64_t ReplacedDiffer();  // the calls so far that left something else
 // Set by the match's heap, so that the check can put it back as it was between the two sides: what PES's side kept is given back, what it gave
 // back of older blocks is taken again.
@@ -38,8 +44,10 @@ inline void (*g_heap_take_again)(uint64_t at) = nullptr;
 #ifdef PES_CHECK
 void HeapTaken(uint64_t at, uint64_t bytes);  // the match's heap tells the check
 void HeapGivenBack(uint64_t at);
+void TellWhichOfOurs();  // the function written by hand that runs now, for a crash
 void ReportReplaced();  // every function's calls and differences, to stderr: for an end that runs no atexit
 #else
+inline void TellWhichOfOurs() {}
 inline void ReportReplaced() {}
 inline void HeapTaken(uint64_t, uint64_t) {}
 inline void HeapGivenBack(uint64_t) {}

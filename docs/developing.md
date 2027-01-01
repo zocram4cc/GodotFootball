@@ -52,12 +52,18 @@ definition wins when the program is linked. `src/pes/ball_flight` (gravity, drag
    only with `float` and the same order of operations.
 5. `cmake --build build --target pes_match` (the set of replaced functions changed, so the layer is translated again). Do not link a library made
    before the change with `GF_PES_FRAME_LAYER`.
+   If your function calls PES's, do it from PES's depth of the stack: `pes::StackRoom room(s, BYTES)`, its pushes and what it takes off `rsp`. Some of PES's functions hand on a byte they
+   never set, which is what an earlier call left there; from another depth it is another byte, once in a hundred thousand calls. `tools/dev/translate/check_depth.py` lists functions to look at.
 6. Prove it equals PES's before you change behaviour. Both check builds run PES's function and yours on the same state and print where memory or
    registers differ:
    - on random states, without a match: `tests/pes_ball_flight_check.cpp` is the pattern
      (`cmake --build build --target pes_ball_flight_check && build/apps/pes_ball_flight_check "$PES_EXE"`, seconds);
    - in a match: `cmake --build build --target pes_match_check`, then run the scene with
      `--pes-program "$PWD/build/apps/pes_match_check"`; the call counts come when the match is closed.
+
+   What no match reaches is tried in a match all the same: a case in `tests/made_up/` calls the function in a copy of the running match, hundreds of times with arguments it makes up
+   (`PES_MADE_UP=3000` tries each case every 3000 frames; [made_up.hpp](../tests/made_up/made_up.hpp) says how to write one). `-DGF_PES_COUNT_LINES="folder;folder"` builds a
+   `pes_match_check` that counts the lines of these folders of `src/pes` for `gcov`, to see that every one has run.
 
    A function that gives orders (starts a film, sends a message, writes the next step) cannot be run twice on the same match: use
    `PES_REPLACE_ORDERS`, which compares nothing, and write into the module's README how it was proven.
