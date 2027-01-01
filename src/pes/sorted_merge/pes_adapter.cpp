@@ -1,4 +1,4 @@
-// The merge of two sorted runs of 24-byte entries, from the back (0x14063B090). See README.md.
+// Two steps of sorting 24-byte entries: the merge from the back (0x14063B090) and the rotation (0x14063C160). See README.md.
 #include <cstdint>
 
 #include "../pes_call.hpp"
@@ -6,6 +6,7 @@
 #include "numbers.hpp"
 
 void pes_fn_14063BF40(PesState& s);
+void pes_fn_14063C4B0(PesState& s);
 
 namespace {
 
@@ -54,6 +55,30 @@ void MergeFromTheBack(PesState& s) {
   s.gpr[RAX] = answer;
 }
 
+constexpr uint64_t kRotateFrameBytes = 0x28;
+
+// The entries of [from, to) in the other order.
+void Reverse(PesState& s, uint64_t from, uint64_t to) {
+  while (from != to) {
+    to -= kNumbers.entry_bytes;
+    if (from == to) break;
+    CallFromPesFrame(s, pes_fn_14063C4B0, from, to);  // swaps the two
+    from += kNumbers.entry_bytes;
+  }
+}
+
+// (begin, the entry that is to come first, end) -> where the old first entry now stands
+void Rotate(PesState& s) {
+  const uint64_t first = s.gpr[RCX], middle = s.gpr[RDX], end = s.gpr[R8];
+  s.gpr[RSP] -= kRotateFrameBytes;
+  Reverse(s, first, middle);
+  Reverse(s, middle, end);
+  Reverse(s, first, end);
+  s.gpr[RSP] += kRotateFrameBytes;
+  s.gpr[RAX] = first + uint64_t(int64_t(end - middle) / int64_t(kNumbers.entry_bytes)) * kNumbers.entry_bytes;
+}
+
 }  // namespace
 
 PES_REPLACE_ORDERS(14063B090, MergeFromTheBack)
+PES_REPLACE_ORDERS(14063C160, Rotate)
