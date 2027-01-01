@@ -9,7 +9,7 @@
 
 #define PES_FUNCTIONS(X)                                                                                                             \
   X(140A627E0) X(1405969B0) X(140A580A0) X(140A401C0) X(141E532D0) X(140458740) X(1404AB8E0) X(140439EF0) X(140439FE0) X(140A92D40) \
-  X(140A4C9A0) X(140A4C720) X(140A4E720) X(140596C30) X(140A714E0) X(140599FF0)
+  X(140A4C9A0) X(140A4C720) X(140A4E720) X(140596C30) X(140A714E0) X(140A6CBD0) X(141E532E0) X(140A510F0) X(140A57800) X(140A4F210) X(140439E50) X(140A3E190) X(140A62EA0) X(140599FF0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -27,6 +27,8 @@ enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8 };
 // Where the things handed to PES's functions lie on the stack, and how much stack that takes.
 constexpr uint64_t kFrame = 0x200, kWordAt = 0x40, kPlaceAt = 0x60, kAdjustedAt = 0x80;
 constexpr uint64_t kFieldBoxLine = 0x18, kForwardRanks = 0xB2;
+constexpr uint64_t kTeamState = 0xA50C, kEventPlace = 0x50, kInfoNamedMan = 0x1C;
+constexpr uint64_t kPointAt = 0xA0, kGoalAt = 0xB0, kBearingAt = 0xC0;
 
 class Asked : public pes::stop_second::Match {
  public:
@@ -37,7 +39,7 @@ class Asked : public pes::stop_second::Match {
   float Heading() override { return At<float>(Team() + pes::touch::kTeamHeading); }
   uint8_t ForwardByte() override { return At<uint8_t>(Team() + pes::touch::kTeamForward); }
   Vec3 Ball() override { return At<Vec3>(analysis_ + pes::touch::kAnalysisBall); }
-  Vec3 Position(uint32_t player) override { return Body(player).at; }
+  const Vec3& Position(uint32_t player) override { return Body(player).at; }
   float Facing(uint32_t player) override { return Body(player).facing; }
   float Course(uint32_t player) override {
     constexpr float kSlowest_m_s = 0.6944444f;
@@ -97,6 +99,32 @@ class Asked : public pes::stop_second::Match {
     return At<Vec3>(Slot(kAdjustedAt));
   }
 
+  uint8_t ForwardByteOf(int side) override { return At<uint8_t>(pes::touch::TeamOf(s_, side) + pes::touch::kTeamForward); }
+  uint32_t ManForTheBall(int side) override { return At<uint32_t>(pes::touch::TeamOf(s_, side) + pes::touch::kTeamManForTheBall); }
+  uint32_t AttackState(int side) override { return At<uint32_t>(pes::touch::TeamOf(s_, side) + kTeamState); }
+  uint32_t LastEventsPlayer() override { return pes::touch::PlayerOf(s_, teams_, pes::touch::EventBack(s_, teams_, 0)); }
+  pes::stop_second::Played EventAgo(int back) override {
+    const pes::touch::Event& event = pes::touch::EventBack(s_, teams_, back);
+    return {event.kind, event.tick, AddressOf(event)};
+  }
+  const Vec3& PlaceOf(const pes::stop_second::Played& played) override {
+    Ask<void>(pes_fn_140A6CBD0, played.record + kEventPlace, Slot(kPointAt));
+    return At<Vec3>(Slot(kPointAt));
+  }
+  uint32_t Tick() override { return At<uint32_t>(pes::touch::Match() + pes::touch::kMatchTick); }
+  int Fps() override { return Ask<int32_t>(pes_fn_141E532E0); }
+  int MotionAction(uint32_t player) override { return pes::touch::DoingOf(s_, player).action; }
+  uint32_t ManNamedBy(uint32_t player) override { return At<uint32_t>(pes::touch::InfoOf(s_, player) + kInfoNamedMan); }
+  int PlaceAnswer(int side, const Vec3& at, uint32_t state) override {
+    return Ask<int32_t>(pes_fn_140A510F0, teams_, side, AddressOf(at), state);
+  }
+  const Vec3& BallRecord() override { return At<Vec3>(analysis_ + pes::touch::kAnalysisBall); }
+  const Vec3& BallNow() override { return At<Vec3>(Ask<uint64_t>(pes_fn_140A57800, At<uint64_t>(pes::touch::Main() + pes::touch::kMainBall))); }
+  float GoalBearing(uint8_t forward) override { return At<float>(Ask<uint64_t>(pes_fn_140A4F210, Slot(kGoalAt), forward)); }
+  float BearingInTurn(const Vec3& from, const Vec3& to) override {
+    return At<float>(Ask<uint64_t>(pes_fn_140439E50, Slot(kBearingAt), AddressOf(from), AddressOf(to)));
+  }
+
  private:
   template <typename Result, typename... Arguments>
   Result Ask(void (*function)(PesState&), Arguments... arguments) {
@@ -136,6 +164,17 @@ void RunAt(PesState& s) {
   s.gpr[RAX] = yes;
 }
 
+// The cross rule is told a side.
+void RunForSide(PesState& s) {
+  const uint64_t teams = s.gpr[RCX], entry = s.gpr[RSP];
+  const int side = int(uint32_t(s.gpr[RDX]));
+  s.gpr[RSP] = entry - kFrame;
+  Asked match(s, teams, pes::stop_second::kPlayers);
+  const bool yes = pes::stop_second::CrossOnItsWay(match, side);
+  s.gpr[RSP] = entry;
+  s.gpr[RAX] = yes;
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS(140694D10, Run<pes::stop_second::RunningBesideTheBall>, 1)
@@ -143,3 +182,4 @@ PES_REPLACE_ANSWERS(14068DBA0, Run<pes::stop_second::BallTurnedAwayBehindHim>, 1
 PES_REPLACE_ANSWERS(14068E300, Run<pes::stop_second::ManOnTheBallTurnsBack>, 1)
 PES_REPLACE_ANSWERS(1405A4F40, RunAt<pes::stop_second::ManOnTheBallIsFree>, 1)
 PES_REPLACE_ANSWERS(14068DE30, Run<pes::stop_second::TheyGoDifferentWays>, 1)
+PES_REPLACE_ANSWERS(1405A4B90, RunForSide, 1)

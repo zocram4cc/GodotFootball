@@ -49,6 +49,12 @@ struct Numbers {
   float ways_offside_m = -4.0f;
   float ways_least_him_off_deg = 85.0f;   // the bearing to him off the other way
   float ways_not_facing_deg = 95.0f;      // the man on the ball's body off the place
+
+  // A cross is on its way (0x1405A4B90).
+  float cross_inside_box_line_m = 5.0f;  // the ball or man is no nearer the end than this much inside the box line
+  int cross_age_s = 2;                   // the pass is no older
+  float cross_least_flown2_m2 = 49.0f;   // squared
+  float cross_goal_deg = 50.0f;          // the goal off the line of the ball's way
 };
 
 inline constexpr Numbers kNumbers{};

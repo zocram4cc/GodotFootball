@@ -21,6 +21,13 @@ inline float Apart(float a, float b) { return std::abs(TurnFromTo(a, b)); }
 class Match;
 float TurnedBearing(Match& match, const Vec3& from, const Vec3& to);
 
+// One of the ball's events.
+struct Played {
+  int32_t kind;
+  uint32_t tick;
+  uint64_t record;
+};
+
 class Match {
  public:
   virtual uint32_t Man() const = 0;
@@ -30,7 +37,7 @@ class Match {
   virtual float Heading() = 0;                  // the bearing of the way his side attacks
   virtual uint8_t ForwardByte() = 0;            // +1 or -1 along the pitch, as the team has it
   virtual Vec3 Ball() = 0;
-  virtual Vec3 Position(uint32_t player) = 0;
+  virtual const Vec3& Position(uint32_t player) = 0;  // his own record
   virtual float Facing(uint32_t player) = 0;
   virtual float Course(uint32_t player) = 0;    // where he runs, or looks if he is slower than 0.69 m a second
   virtual float KickBearing(uint32_t player) = 0;
@@ -55,6 +62,23 @@ class Match {
   virtual float SquaredDistance(uint32_t from, uint32_t to) = 0;  // as from's list by distance has it
   virtual float BearingOfMen(uint32_t from, uint32_t to) = 0;     // from where the one stands to the other
   virtual Vec3 AdjustedPlace() = 0;             // finds his place, then PES's adjustment of it
+
+  // Asked by the cross rule, which is told a side and no man.
+  virtual uint8_t ForwardByteOf(int side) = 0;
+  virtual uint32_t ManForTheBall(int side) = 0;
+  virtual uint32_t AttackState(int side) = 0;                  // team +0xA50C, OPEN
+  virtual uint32_t LastEventsPlayer() = 0;
+  virtual Played EventAgo(int back) = 0;
+  virtual const Vec3& PlaceOf(const Played& played) = 0;       // where the ball was
+  virtual uint32_t Tick() = 0;
+  virtual int Fps() = 0;
+  virtual int MotionAction(uint32_t player) = 0;
+  virtual uint32_t ManNamedBy(uint32_t player) = 0;            // his record +0x1C, INF the man he kicks to
+  virtual int PlaceAnswer(int side, const Vec3& at, uint32_t state) = 0;  // 0x140A510F0
+  virtual const Vec3& BallRecord() = 0;                        // the analysis' ball
+  virtual const Vec3& BallNow() = 0;                           // the ball object's own
+  virtual float GoalBearing(uint8_t forward) = 0;
+  virtual float BearingInTurn(const Vec3& from, const Vec3& to) = 0;
 };
 
 }  // namespace pes::stop_second
