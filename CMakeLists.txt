@@ -185,6 +185,7 @@ if(_pes_frame_layer)
       src/pes/place_swap/pes_adapter.cpp
       src/pes/restart_motion/pes_adapter.cpp
       src/pes/run_for_carrier/pes_adapter.cpp
+      src/pes/two_places/pes_adapter.cpp
       src/pes/carrier_early_cross/pes_adapter.cpp
       src/pes/carrier_change_sides/pes_adapter.cpp
       src/pes/carrier_one_two_pass/pes_adapter.cpp
