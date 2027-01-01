@@ -26,8 +26,9 @@ void Flag(Questions& q, const Numbers& n) {
     } else if (q.FromBall2() > n.near_m2) {
       his = false;
     }
+    // Only of the chaser does PES ask the events.
+    if (ball_man > 21 && q.RecordSaysHim()) return;
   }
-  if (ball_man > 21 && q.RecordSaysHim()) return;
   if (his && q.MotionAllows()) q.Set(4, 1);
 }
 
