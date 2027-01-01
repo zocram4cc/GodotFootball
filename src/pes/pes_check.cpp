@@ -296,6 +296,9 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   size_t k = 0;
   for (const Written& w : written) std::memcpy(reinterpret_cast<void*>(w.at), memory_before[k++].data(), w.bytes);
   for (const Stray& w : strays) Byte(w.at) = w.before;
+  // The stack as PES's side found it: some functions hand on bytes of it they never set, and ours is to find the same ones there.
+  for (size_t n = their_stores.size(); n-- > 0;)
+    if (const uint64_t at = their_stores[n].first; at - (rsp - kStackBytes) < kStackBytes + kHomeBytes) Byte(at) = overwritten[n];
   std::vector<Written> below, *const outer_below = g_named_below;
   g_named_below = &below;
   const char* const outer_name = std::exchange(g_ours_now, name);
