@@ -4,7 +4,7 @@
 #include "../defence_match.hpp"
 #include "../pes_replace.hpp"
 
-#define PES_FUNCTIONS(X) X(140A72E70)
+#define PES_FUNCTIONS(X) X(140A72E70) X(140A4F1E0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -29,6 +29,23 @@ bool IsBallThere(PesState& s, uint64_t asked, int32_t side, uint32_t frames) {
   return (CallFromPesFrame<uint64_t>(s, pes_fn_140A72E70, pitch, place.x, place.z, AddressOf(way)) & kParts) != 0;
 }
 
+// 0x1405A09E0: a man inside the box's width, yes; wider than it, only while 0x140A4F1E0 says nothing of him.
+void IsCentralOrFree(PesState& s) {
+  constexpr uint64_t kFrameWide = 0x28, kPlace = 0x55C;  // one push and 0x20
+  const uint32_t me = uint32_t(s.gpr[2]);
+  const uint64_t stack = s.gpr[4];
+  s.gpr[4] = stack - kFrameWide;
+  bool yes = true;
+  const uint64_t my = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), me);
+  if (At<float>(At<uint64_t>(Main() + kPitch) + kBoxHalfWidth) <= std::abs(At<float>(my + kPlace + 8))) {
+    const int side = int32_t(me) >= 11 && int32_t(me) < 22;
+    const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
+    yes = CallFromPesFrame<uint64_t>(s, pes_fn_140A4F1E0, my + kPlace, At<uint8_t>(team + kTeamWay)) == 0;
+  }
+  s.gpr[4] = stack;
+  s.gpr[0] = yes;
+}
+
 void AskBoxAhead(PesState& s) {
   const uint64_t asked = s.gpr[1], stack = s.gpr[4];
   const int32_t side = int32_t(s.gpr[8]);
@@ -42,3 +59,4 @@ void AskBoxAhead(PesState& s) {
 }  // namespace
 
 PES_REPLACE_ANSWERS(140A7A7B0, AskBoxAhead, 1, {s.gpr[4] + 8, 0x18, true})
+PES_REPLACE_ANSWERS(1405A09E0, IsCentralOrFree, 1, {s.gpr[4] + 8, 8, true})
