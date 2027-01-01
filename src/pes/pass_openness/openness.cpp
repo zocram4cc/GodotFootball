@@ -17,13 +17,13 @@ float OffBy(float from, float to) {
 }
 
 int KindByTeamWay(float off, const Numbers& n) {
-  if (!(n.ahead < off)) return 0;
+  if (n.ahead >= off) return 0;  // NaN goes on
   return n.sideways >= off ? 2 : 1;
 }
 
 int KindByHisWay(float off, const Numbers& n) {
-  if (!(n.ahead < off)) return 3;
-  return n.sideways < off ? 5 : 4;
+  if (n.ahead >= off) return 3;
+  return n.sideways >= off ? 4 : 5;
 }
 
 float AgainstTheBall(float off, const Numbers& n) {
@@ -43,7 +43,7 @@ int Band(float open, const Numbers& n) {
   if (n.band2 > open) return 1;
   if (n.band3 > open) return 2;
   if (n.band4 > open) return 3;
-  return n.band5 <= open ? 5 : 4;
+  return n.band5 > open ? 4 : 5;
 }
 
 }  // namespace pes::pass_openness
