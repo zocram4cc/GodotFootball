@@ -224,6 +224,7 @@ if(_pes_frame_layer)
       src/pes/better_placed/pes_adapter.cpp
       src/pes/place_cost/pes_adapter.cpp
       src/pes/room_across/pes_adapter.cpp
+      src/pes/way_back/pes_adapter.cpp
       src/pes/goal_get/pes_adapter.cpp
       src/pes/centering_get_stop/pes_adapter.cpp
       src/pes/centering_get_choose/pes_adapter.cpp
