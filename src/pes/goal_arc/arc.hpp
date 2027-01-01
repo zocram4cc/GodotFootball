@@ -8,8 +8,8 @@ namespace pes::goal_arc {
 
 // 0 up to `from`, 1 from `to`, between them in a line.
 inline float Rises(float x, float from, float to) {
-  if (!(from < x)) return 0.0f;
-  return x < to ? (x - from) / (to - from) : 1.0f;
+  if (from >= x) return 0.0f;
+  return x >= to ? 1.0f : (x - from) / (to - from);
 }
 
 // The shorter way round.
@@ -27,7 +27,7 @@ inline float Radius(const Numbers& n, const Field& field, float side, float poin
   const float deep = Rises(side * point_x, field.half_length * n.deep_share, field.line_x - n.deep_margin_m);
   const float wide = Rises(std::fabs(point_z), field.post_z, field.wide_z);
   float turned = 0.0f;
-  if (0.0f < off_front) turned = off_front < most_deg ? off_front / most_deg : 1.0f;
+  if (!(0.0f >= off_front)) turned = off_front >= most_deg ? 1.0f : off_front / most_deg;
   float radius = turned * n.by_angle_m;
   radius += wide * n.by_width_m;
   radius += field.post_z;
@@ -37,8 +37,8 @@ inline float Radius(const Numbers& n, const Field& field, float side, float poin
 
 // How much of the turn towards the chosen side is taken: all of it in front, none from `none_deg` on.
 inline float TurnShare(float off_front, float none_deg) {
-  if (!(0.0f < off_front)) return 1.0f;
-  return off_front < none_deg ? (off_front - none_deg) / (0.0f - none_deg) : 0.0f;
+  if (0.0f >= off_front) return 1.0f;
+  return off_front >= none_deg ? 0.0f : (off_front - none_deg) / (0.0f - none_deg);
 }
 
 }  // namespace pes::goal_arc
