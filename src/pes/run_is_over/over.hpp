@@ -31,7 +31,7 @@ bool IsRunOver(He& he, const Numbers& n = kPes) {
   if (kind == kKindFive) {
     const uint32_t carrier = he.CarrierOrTheSidesMan();
     if (carrier >= kPlayersCount) return true;
-    if (!(he.SquaredFrom(carrier) < n.carrier_near_squared_m2)) return true;
+    if (he.SquaredFrom(carrier) >= n.carrier_near_squared_m2) return true;
   }
   const bool marked = he.IsMarked();
   if (he.Receiver() < kPlayersCount && he.Giver() < kPlayersCount) {
@@ -46,7 +46,9 @@ bool IsRunOver(He& he, const Numbers& n = kPes) {
       if (he.OwnFlag() == 0) return true;
     }
   }
-  if (length > he.TicksPerSecond() * n.patience_s && he.Receiver() < kPlayersCount && he.UnknownOfReceiver() > n.far_unknown) return true;
+  // Unsigned, as PES compares: a length below nothing counts as a long one.
+  if (uint32_t(length) > uint32_t(he.TicksPerSecond() * n.patience_s) && he.Receiver() < kPlayersCount && he.UnknownOfReceiver() > n.far_unknown)
+    return true;
   return false;
 }
 
