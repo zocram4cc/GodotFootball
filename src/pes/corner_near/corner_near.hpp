@@ -13,7 +13,7 @@ struct Spot {
 template <typename Him>
 Spot PlaceAtTheCorner(Him& he, const Numbers& n) {
   const float way = he.Way(), flank = 0 > he.BallZ() ? -1.f : 1.f;
-  const Spot near{way * n.near_up_m + he.BallX(), (he.LineUnknown1C() + n.near_beyond_m) * flank};
+  const Spot near{way * n.near_up_m + he.BallX(), (he.BoxHalfWidth() + n.near_beyond_m) * flank};
   if (!he.IsAMateThere(near.x, near.z, n.taken_within_m)) return near;
   const float x = way * n.other_up_m + he.BallX();
   const float side = 0 > he.BallZ() ? -1.f : 1.f;

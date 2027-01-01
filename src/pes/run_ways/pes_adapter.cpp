@@ -29,7 +29,7 @@ enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr uint64_t kFrameServed = 0x68, kFrameCross = 0x78, kFrameOpen = 0x88, kFramePlace = 0x68;  // PES's stacks below its callers'
 constexpr uint64_t kAiAnalysis = 0x18, kAnalysisRanking = 0xC060, kRankOfMan = 0xB2, kAnalysisBall = 0x2482C, kAnalysisWays = 0x24C6A;
 constexpr uint64_t kTeamHeading = 0x250, kTeamForward = 0x254, kTeamCoachWords = 0xB748;
-constexpr uint64_t kFieldGoalAreaLine = 0x10, kFieldBoxLine = 0x18, kFieldUnknown1C = 0x1C;
+constexpr uint64_t kFieldGoalAreaLine = 0x10, kFieldBoxLine = 0x18, kFieldBoxHalfWidth = 0x1C;
 constexpr int kNoWord = 0x30;
 constexpr float kDegreesPerRadian = 57.2957763671875f, kTwoPi = 6.2831854820251465f;
 
@@ -122,7 +122,7 @@ class Crosser {
   Crosser(PesState& s, uint64_t ai, uint32_t side) : s_(s), ai_(ai), side_(side), man_(Call<uint32_t>(s, pes_fn_1405969B0, ai, side)) {}
 
   bool IsFound() const { return man_ < kPlayers; }
-  float NarrowestBallForACross() const { return FieldAt(kFieldUnknown1C); }
+  float NarrowestBallForACross() const { return FieldAt(kFieldBoxHalfWidth); }
   float BallAcross() const { return At<Vec3>(At<uint64_t>(ai_ + kAiAnalysis) + kAnalysisBall).z; }
   void LooksAtHisTeam() {
     heading_ = At<float>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), side_) + kTeamHeading);

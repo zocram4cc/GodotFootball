@@ -18,7 +18,7 @@ using pes::At;
 using pes::Call;
 
 enum { RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
-constexpr uint64_t kFrame = 0x78, kAiSide = 0x10, kTeamForward = 0x254, kFieldUnknown1C = 0x1C, kFieldHalfWidth = 0x04;
+constexpr uint64_t kFrame = 0x78, kAiSide = 0x10, kTeamForward = 0x254, kFieldBoxHalfWidth = 0x1C, kFieldHalfWidth = 0x04;
 
 class Him {
  public:
@@ -29,7 +29,7 @@ class Him {
   float Way() const { return float(way_); }
   float BallX() const { return At<Vec3>(ball_).x; }
   float BallZ() const { return At<Vec3>(ball_).z; }
-  float LineUnknown1C() const { return FieldAt(kFieldUnknown1C); }
+  float BoxHalfWidth() const { return FieldAt(kFieldBoxHalfWidth); }
   float HalfWidth() const { return FieldAt(kFieldHalfWidth); }
   bool IsAMateThere(float x, float z, float within_m) {
     const Vec3 at{x, 0, z};
