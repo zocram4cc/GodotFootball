@@ -184,6 +184,7 @@ if(_pes_frame_layer)
       src/pes/mate_by_kind/pes_adapter.cpp
       src/pes/ask_the_line/pes_adapter.cpp
       src/pes/spot_records/pes_adapter.cpp
+      src/pes/flag_of_entry/pes_adapter.cpp
       src/pes/part_of_index/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
