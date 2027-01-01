@@ -215,6 +215,7 @@ if(_pes_frame_layer)
       src/pes/chance_way_far/pes_adapter.cpp
       src/pes/run_from_deep/pes_adapter.cpp
       src/pes/run_facing/pes_adapter.cpp
+      src/pes/run_mate_wide/pes_adapter.cpp
       src/pes/chance_who/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
