@@ -4,6 +4,7 @@
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "along_path.hpp"
+#include "append_record.hpp"
 #include "callees.hpp"
 #include "copy_record.hpp"
 #include "cut_the_ball.hpp"
