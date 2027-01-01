@@ -88,7 +88,7 @@ bool RunAheadOfBall(W& w, uint32_t man, const Numbers& n = kNumbers) {
     if (std::fabs(across) > n.listed_across_m) continue;
     if ((0.0f <= across || std::isunordered(0.0f, across) ? 1.0f : -1.0f) != sign) continue;
     if (!w.behind(position[0], at[0], n.listed_behind_m)) continue;
-    const float apart = std::fabs(w.turn(way, w.mate_to_man(other, mate)));
+    const float apart = std::fabs(w.turn(way, w.mate_to_man(mate, other)));
     if (n.blocks_degrees <= apart || std::isunordered(n.blocks_degrees, apart)) return false;
   }
   return true;
