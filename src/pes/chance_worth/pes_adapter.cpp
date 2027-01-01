@@ -90,7 +90,7 @@ bool LinePlace(PesState& s, uint64_t match_ai, int32_t player, uint64_t here, ui
     const float across = CallFromPesFrame<float>(s, pes_fn_140A71990, half_width, uint32_t(lane));
     const Vec3 place{At<float>(line), 0.0f, across};
     const uint64_t at = AddressOf(place);
-    const uint8_t open = At<uint8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A7B2C0, analysis + kAnalysisLanes, uint32_t(lane), uint32_t(lane)));
+    const uint8_t open = At<uint8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A7B2C0, analysis + kAnalysisLanes, uint32_t(other), uint32_t(lane)));
     const bool allowed = CallFromPesFrame<bool>(s, pes_fn_1405A4830, match_ai, player, 0, 1);
 
     // The ways in, asked in this order; the first that says yes makes the lane certain.
@@ -112,8 +112,7 @@ bool LinePlace(PesState& s, uint64_t match_ai, int32_t player, uint64_t here, ui
     if (worth > cap) worth = cap;
 
     if (any_way == 0) {
-      float bearing = 0.0f;
-      const float to = At<float>(CallFromPesFrame<uint64_t>(s, pes_fn_140439E50, AddressOf(bearing), position, at));
+      const float to = At<float>(CallFromPesFrame<uint64_t>(s, pes_fn_140439E50, entry + 0x28, position, at));  // in the mate's slot
       if (!pes::chance_worth::Faces(facing, to)) continue;
     }
     if (mate_goes && kNumbers.kept_off_mate_m > std::fabs(across - mate_across)) continue;
@@ -214,7 +213,7 @@ class BoxRunner {
       if (!(pes::chance_worth::Side(his) == pes::chance_worth::Side(Z(mine_) - ball_z))) continue;
       if (!(kNumbers.same_lane_m > std::fabs(his))) continue;
       if (!(Way() * X(mate) > Way() * X(mine_))) continue;
-      if (Ask<bool>(pes_fn_140A4C720, X(ball_), X(mate), uint32_t(int32_t(int8_t(forward_))), kNumbers.further_than_ball_m)) return true;
+      if (!Ask<bool>(pes_fn_140A4C720, X(ball_), X(mate), uint32_t(int32_t(int8_t(forward_))), kNumbers.further_than_ball_m)) return true;
     }
     return false;
   }
@@ -241,7 +240,7 @@ class BoxRunner {
       const uint32_t p = RankedMan(k);
       if (p > 21) break;
       const uint64_t mate = Ask<uint64_t>(pes_fn_140A48A10, Main(), p) + kBodyX;
-      if (Pitch(pes::shape::kPitchBox) + kNumbers.past_box_front_m > Way() * X(mate)) continue;
+      if (Pitch(pes::shape::kPitchBox) + kNumbers.past_box_front_m > Way() * X(mate)) break;  // from their goal on: the rest are further out
       if (std::fabs(Z(mate)) > kNumbers.waiting_across_m) continue;
       if (Ask<uint32_t>(pes_fn_140A72E70, pitch_, X(mate), Z(mate), AddressOf(forward_)) & kAreaBox) ++n;
     }
@@ -590,7 +589,7 @@ void ChanceFirstCase(PesState& s) {
 }  // namespace
 
 PES_REPLACE_ANSWERS(14059ED10, ChanceLinePlace, 1, {s.gpr[R9], sizeof(Vec3)}, {s.gpr[RSP] + 0x08, 4}, {s.gpr[RSP] + 0x10, 4},
-                    {s.gpr[RSP] + 0x18, 16}, {s.gpr[RSP] + 0x38, 1})
+                    {s.gpr[RSP] + 0x18, 16}, {s.gpr[RSP] + 0x28, 4}, {s.gpr[RSP] + 0x38, 1})
 PES_REPLACE_ANSWERS(140603D00, ChanceBoxRunner, 1)
 PES_REPLACE_ANSWERS(14060A750, ChanceFirstCase, 1)
 PES_REPLACE_ANSWERS(14059DC20, ChanceRunIn, 1, {s.gpr[R8], sizeof(Vec3)})

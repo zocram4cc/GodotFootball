@@ -447,10 +447,10 @@ void DiagonalWhereTo(PesState& s) {
   const uint32_t man = uint32_t(s.gpr[R9]);
   const Vec3 from = At<Vec3>(At<uint64_t>(s.gpr[RSP] + 0x28));
   const float side = At<float>(s.gpr[RSP] + 0x30);
+  const uint64_t entry = s.gpr[RSP];  // before Called moves it
   Called called(s);
   PesMatch m(s, match_ai);
   // PES saves two registers in the first two argument slots and turns the run's direction in the sixth, once read.
-  const uint64_t entry = s.gpr[RSP];
   At<uint64_t>(entry + 0x08) = s.gpr[12];
   At<uint64_t>(entry + 0x10) = s.gpr[15];
   m.bearing_slot = entry + 0x30;
