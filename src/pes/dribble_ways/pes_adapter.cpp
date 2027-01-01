@@ -120,7 +120,7 @@ void FindADirection(PesState& s) {
 
 constexpr uint64_t kThoughtNear = 0x28, kThoughtLevel = 0x30, kThoughtAim = 0x38, kAimDirection = 0xC0;
 constexpr uint64_t kWhoAbility = 0x24, kAbilityRange = 0x1EC, kInfoFlags = 8;
-constexpr uint64_t kListFrame = 0x180 + 4 * 8;  // OPEN until compared: PES's stack at its calls
+constexpr uint64_t kListFrame = 5 * 8 + 384;  // what PES's function has on the stack when it calls
 
 class Lister {
  public:
