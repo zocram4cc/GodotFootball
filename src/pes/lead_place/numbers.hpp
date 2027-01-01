@@ -4,7 +4,7 @@
 namespace pes::lead_place {
 
 struct Numbers {
-  float along_team_way_deg = 18.0f;  // a way this near the team's own is turned
+  float along_team_way_deg = 18.0f;  // a way further than this from the team's own is turned
   float turned_share = 0.4f;         // of the difference, with the ball on the other side of him from the point
   float lead_m = 7.0f;               // how far the point is moved on
 };

@@ -53,8 +53,8 @@ void LeadThePoint(PesState& s) {
   };
 
   if (0.0f > wanted || wanted == team_way) {
-    // Only a way near the team's own is changed.
-    if (!(std::fabs(ShortWay(team_way - way)) > kNumbers.along_team_way_deg)) {
+    // Only a way further than this from the team's own is changed.
+    if (std::fabs(ShortWay(team_way - way)) > kNumbers.along_team_way_deg) {
       if (!same_side()) {
         way = Sign(ShortWay(way - team_way)) * kNumbers.along_team_way_deg + team_way;
         way = Wrap(way);

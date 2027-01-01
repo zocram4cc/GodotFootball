@@ -38,7 +38,7 @@ float Reckon(PesState& s, uint64_t match_ai, uint32_t player) {
   const uint8_t forward = At<uint8_t>(team + kTeamForward);
   const uint64_t analysis = At<uint64_t>(match_ai + kAnalysisOfMatchAi);
   const uint32_t marker = CallFromPesFrame<uint32_t>(s, pes_fn_140A62850, match_ai, player);
-  const uint64_t list = CallFromPesFrame<uint64_t>(s, pes_fn_140507740, analysis, side);  // the players of each side, in PES's order
+  const uint64_t list = CallFromPesFrame<uint64_t>(s, pes_fn_140507740, analysis, player);  // his list: each side's players, by distance
 
   float room = 1.0f;
   for (int k = 0; k < kTeamSize; ++k) {

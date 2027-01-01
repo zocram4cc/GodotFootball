@@ -56,6 +56,8 @@ uint32_t NumberInTeam(uint32_t player) { return player <= 21 ? player % kTeam : 
 
 // `here` is where the search starts from, `out` gets the place. `mate` is a team-mate whose own place must be kept off (none past 21), `cap` the
 // most a lane counts, `reach` the lanes looked at to each side, `any_way` leaves out that he must face it.
+constexpr uint64_t kLinePlaceBytes = 0x158;  // PES's frame
+
 bool LinePlace(PesState& s, uint64_t match_ai, int32_t player, uint64_t here, uint64_t out, uint32_t mate, uint8_t cap, uint8_t reach, uint8_t any_way) {
   const int side = IsSecondTeam(player), other = side ^ 1;
   const uint64_t analysis = At<uint64_t>(match_ai + kAnalysisOfMatchAi);
@@ -73,6 +75,13 @@ bool LinePlace(PesState& s, uint64_t match_ai, int32_t player, uint64_t here, ui
     mate_across = At<float>(team + kTeamManPlace + kTeamManStride * (mate % kTeam) + 8);
     mate_goes = true;
   }
+  // PES keeps these in its caller's argument slots: its own in the first four, and "a mate goes" in the place of the reach, once read.
+  const uint64_t entry = s.gpr[4] + kLinePlaceBytes;
+  At<uint32_t>(entry + 0x08) = uint32_t(other);
+  At<uint32_t>(entry + 0x10) = lanes.last;
+  At<uint64_t>(entry + 0x18) = here;
+  At<uint64_t>(entry + 0x20) = out;
+  At<uint8_t>(entry + 0x38) = mate_goes;
   if (lanes.first > lanes.last) return false;
 
   const uint64_t line = analysis + pes::shape::kOffsideLines + uint64_t(other) * pes::shape::kLinesBytes;
@@ -532,7 +541,7 @@ bool FirstCase(PesState& s, const Context& c, uint32_t player) {
 }
 
 // PES's frames, so that what is still translated lies on the stack where PES's would.
-constexpr uint64_t kLinePlaceFrame = 0x158, kBoxRunnerFrame = 0xE8, kRunInFrame = 0x3F8, kFirstCaseFrame = 0x38;
+constexpr uint64_t kBoxRunnerFrame = 0xE8, kRunInFrame = 0x3F8, kFirstCaseFrame = 0x38;
 
 // (match AI, player, out)
 void ChanceRunIn(PesState& s) {
@@ -550,7 +559,7 @@ void ChanceLinePlace(PesState& s) {
   const int32_t player = int32_t(s.gpr[RDX]);
   const uint32_t mate = At<uint32_t>(rsp + 0x28);
   const uint8_t cap = At<uint8_t>(rsp + 0x30), reach = At<uint8_t>(rsp + 0x38), any_way = At<uint8_t>(rsp + 0x40);
-  s.gpr[RSP] = rsp - kLinePlaceFrame;
+  s.gpr[RSP] = rsp - kLinePlaceBytes;
   const bool found = LinePlace(s, match_ai, player, here, out, mate, cap, reach, any_way);
   s.gpr[RSP] = rsp;
   s.gpr[RAX] = found;
@@ -580,7 +589,8 @@ void ChanceFirstCase(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(14059ED10, ChanceLinePlace, 1, {s.gpr[R9], sizeof(Vec3)})
+PES_REPLACE_ANSWERS(14059ED10, ChanceLinePlace, 1, {s.gpr[R9], sizeof(Vec3)}, {s.gpr[RSP] + 0x08, 4}, {s.gpr[RSP] + 0x10, 4},
+                    {s.gpr[RSP] + 0x18, 16}, {s.gpr[RSP] + 0x38, 1})
 PES_REPLACE_ANSWERS(140603D00, ChanceBoxRunner, 1)
 PES_REPLACE_ANSWERS(14060A750, ChanceFirstCase, 1)
 PES_REPLACE_ANSWERS(14059DC20, ChanceRunIn, 1, {s.gpr[R8], sizeof(Vec3)})

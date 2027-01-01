@@ -43,4 +43,5 @@ void BlockLate(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE_ANSWERS(140588B60, BlockLate, 1, {s.gpr[RDX] + kAskedFrame, kKeptEnd - kAskedFrame}, {s.gpr[RCX], 4}, {s.gpr[R9], 12})
+PES_REPLACE_ANSWERS(140588B60, BlockLate, 1, {s.gpr[RDX] + kAskedFrame, kKeptEnd - kAskedFrame}, {s.gpr[RCX], 4}, {s.gpr[R9], 12}, {At<uint64_t>(s.gpr[RSP] + 0x28), 1},
+                    {At<uint64_t>(s.gpr[RSP] + 0x30), 1}, {At<uint64_t>(s.gpr[RSP] + 0x38), 1})

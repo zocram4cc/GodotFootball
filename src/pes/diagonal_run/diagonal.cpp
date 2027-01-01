@@ -86,11 +86,10 @@ uint32_t Choose(Match& m, Runners& runners) {
     return found;
   }
   const uint32_t holder = Holder(m);
-  if (holder <= 21) {
-    if (m.Position(holder) == 7) return 0;
-    const float facing = m.Facing_deg(holder);
-    if (std::fabs(m.Turn_deg(m.HandedForward_deg(), facing)) > 120.0f) return 0;
-  }
+  if (holder > 21) return 0;
+  if (m.Position(holder) == 7) return 0;
+  const float turned = m.Facing_deg(holder);
+  if (std::fabs(m.Turn_deg(m.HandedForward_deg(), turned)) > 120.0f) return 0;
   if (SecondSearch(m, runners.found)) {
     const uint32_t found = runners.found;
     runners.search = N::kByTheBall;

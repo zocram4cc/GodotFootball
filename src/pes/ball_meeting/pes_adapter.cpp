@@ -36,7 +36,11 @@ class PesMatch final : public pes::ball_meeting::Match {
   PesMatch(PesState& s, uint64_t who, uint32_t man)
       : s_(s), who_(who), teams_(At<uint64_t>(who + kWhoTeams)), ball_(At<uint64_t>(Main() + pes::carrier::kMainBall)), man_(man) {}
 
-  const Vec3& BallAt(uint32_t tick) override { return At<Vec3>(Ask<uint64_t>(pes_fn_140A6CF70, ball_, tick)); }
+  const Vec3& BallAt(uint32_t tick) override {
+    const uint64_t at = Ask<uint64_t>(pes_fn_140A6CF70, ball_, tick);
+    if (first_ball == 0) first_ball = at;
+    return At<Vec3>(at);
+  }
   float BallSpeedAt(uint32_t tick) override { return Ask<float>(pes_fn_140A57650, ball_, tick); }
   float TicksPerSecond() override { return Ask<float>(pes_fn_141E532D0); }
   uint32_t SecondOfTicks() override { return Ask<uint32_t>(pes_fn_141E532E0); }
@@ -50,7 +54,7 @@ class PesMatch final : public pes::ball_meeting::Match {
   float ToKmh(float metres_a_tick) override { return Ask<float>(pes_fn_14042D470, metres_a_tick); }
   float Line4C8DC0(float value) override { return Ask<float>(pes_fn_1404C8DC0, value); }
   int TeamValue6A4(int side, uint32_t number) override {
-    return At<int32_t>(Ask<uint64_t>(pes_fn_140A48A30, Main(), side) + kTeamValue6A4 + number * 4);
+    return team_value = At<int32_t>(Ask<uint64_t>(pes_fn_140A48A30, Main(), side) + kTeamValue6A4 + number * 4);
   }
   float OtherSideReach(int side) override { return At<float>(OtherSide(side) + 4); }
   int32_t OtherSideMan(int side) override { return At<int32_t>(OtherSide(side)); }
@@ -68,6 +72,9 @@ class PesMatch final : public pes::ball_meeting::Match {
   bool Find(Touch& touch, Found& found) override {
     return Ask<bool>(pes_fn_1406B4580, At<uint64_t>(who_ + kWhoAsks), 56, ball_, reinterpret_cast<uint64_t>(&touch), reinterpret_cast<uint64_t>(&found));
   }
+
+  uint64_t first_ball = 0;
+  int32_t team_value = 0;
 
  private:
   template <typename Result, typename... Arguments>
@@ -105,6 +112,10 @@ void MeetsTheBall(PesState& s) {
   const pes::ball_meeting::Answer out{At<uint8_t>(touched),  At<uint8_t>(now),    At<uint8_t>(forced_now), At<int32_t>(at_tick),
                                       At<int32_t>(after),    At<uint8_t>(later),  &At<uint16_t>(way)};
   const bool met = pes::ball_meeting::MeetsTheBall(match, kStock, asked, At<Touch>(touch_at), At<Found>(found_at), out);
+  // PES uses three of its caller's argument slots, once read, for its own: the pitch, the first ball place and the team's value.
+  At<uint64_t>(entry + 0x28) = At<uint64_t>(At<uint64_t>(pes::carrier::kMatchMain) + pes::carrier::kMainField);
+  At<uint64_t>(entry + 0x50) = match.first_ball;
+  At<int32_t>(entry + 0x58) = match.team_value;
   s.gpr[RSP] += kFrame;
   s.gpr[RAX] = met;
 }
@@ -113,4 +124,5 @@ void MeetsTheBall(PesState& s) {
 
 PES_REPLACE_ANSWERS(140581D40, MeetsTheBall, 1, {s.gpr[RCX], 1}, {s.gpr[RDX], 1}, {s.gpr[R8], 1}, {s.gpr[R9], sizeof(Found)},
                     {s.rd(s.gpr[RSP] + 0x28, 8), sizeof(Touch)}, {s.rd(s.gpr[RSP] + 0x30, 8), 4}, {s.rd(s.gpr[RSP] + 0x38, 8), 4},
-                    {s.rd(s.gpr[RSP] + 0x40, 8), 1}, {s.rd(s.gpr[RSP] + 0x48, 8), 6})
+                    {s.rd(s.gpr[RSP] + 0x40, 8), 1}, {s.rd(s.gpr[RSP] + 0x48, 8), 6},
+                    {s.gpr[RSP] + 0x28, 8}, {s.gpr[RSP] + 0x50, 8}, {s.gpr[RSP] + 0x58, 4})

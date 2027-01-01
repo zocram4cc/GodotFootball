@@ -276,9 +276,12 @@ class PesMatch : public Match {
     const uint64_t velocity = Ask<uint64_t>(pes_fn_140A57450, At<uint64_t>(Main() + kMainBallPath), Stack(kVelocityAt), 0);
     return At<float>(Ask<uint64_t>(pes_fn_14046F230, velocity, Stack(kAngleAt)));
   }
+  uint64_t bearing_slot = 0;  // where the next Move's angle is to lie
   void Move(Vec3& point, float bearing_deg, float by) override {
     const uint64_t at = Put(kPointAt, point);
-    Ask<void>(pes_fn_140A8F7C0, at, Put(kAngleAt, bearing_deg), by);
+    const uint64_t angle = bearing_slot != 0 ? bearing_slot : Put(kAngleAt, bearing_deg);
+    if (bearing_slot != 0) At<float>(angle) = bearing_deg, bearing_slot = 0;
+    Ask<void>(pes_fn_140A8F7C0, at, angle, by);
     point = At<Vec3>(at);
   }
   float BearingOfPoint(const Vec3& point, const Vec3& from) override {
@@ -446,6 +449,11 @@ void DiagonalWhereTo(PesState& s) {
   const float side = At<float>(s.gpr[RSP] + 0x30);
   Called called(s);
   PesMatch m(s, match_ai);
+  // PES saves two registers in the first two argument slots and turns the run's direction in the sixth, once read.
+  const uint64_t entry = s.gpr[RSP];
+  At<uint64_t>(entry + 0x08) = s.gpr[12];
+  At<uint64_t>(entry + 0x10) = s.gpr[15];
+  m.bearing_slot = entry + 0x30;
   Vec3 where;
   WhereTo(m, where, weights, man, from, side);
   At<Vec3>(to) = where;
@@ -471,5 +479,5 @@ PES_REPLACE_ANSWERS(140612FC0, OfContext<WayOpen>, 1)
 PES_REPLACE_ANSWERS(1406171C0, OfContext<MayLeaveSecondLine>, 1)
 PES_REPLACE_ANSWERS_A_FLOAT(1406962C0, DiagonalSide)
 PES_REPLACE_ANSWERS(140696BA0, OfMatch<ByTheBall>, 1)
-PES_REPLACE_ANSWERS(140695D60, DiagonalWhereTo, 8, {s.gpr[RCX], 12})
+PES_REPLACE_ANSWERS(140695D60, DiagonalWhereTo, 8, {s.gpr[RCX], 12}, {s.gpr[RSP] + 0x08, 16}, {s.gpr[RSP] + 0x30, 4})
 PES_REPLACE_ANSWERS(140695800, OfMatch<Over>, 1)
