@@ -228,6 +228,7 @@ if(_pes_frame_layer)
       src/pes/reach_the_ball/pes_adapter.cpp
       src/pes/wide_drift/pes_adapter.cpp
       src/pes/within_reach/pes_adapter.cpp
+      src/pes/holder_across_path/pes_adapter.cpp
       src/pes/goal_get/pes_adapter.cpp
       src/pes/centering_get_stop/pes_adapter.cpp
       src/pes/centering_get_choose/pes_adapter.cpp
