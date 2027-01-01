@@ -239,6 +239,7 @@ if(_pes_frame_layer)
       src/pes/between_him/pes_adapter.cpp
       src/pes/man_fit/pes_adapter.cpp
       src/pes/level_filter/pes_adapter.cpp
+      src/pes/unattended_count/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
       src/pes/second_line_run/pes_adapter.cpp
