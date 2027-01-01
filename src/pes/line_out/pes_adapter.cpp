@@ -43,7 +43,7 @@ void LineOut(PesState& s) {
   CallFromPesFrame(s, pes_fn_140A90FD0, met, from, far, bounds);
   const Vec3 hit = At<Vec3>(met);
   At<Vec3>(out) = Vec3{0.0f, -1.0f, 0.0f};
-  if (hit.y >= 0.0f && !(Square(At<Vec3>(from), At<Vec3>(place)) <= Square(At<Vec3>(from), hit))) At<Vec3>(out) = hit;
+  if (hit.y >= 0.0f && Square(At<Vec3>(from), At<Vec3>(place)) > Square(At<Vec3>(from), hit)) At<Vec3>(out) = hit;
   s.gpr[RSP] += kBelow;
   s.gpr[RAX] = out;
 }
