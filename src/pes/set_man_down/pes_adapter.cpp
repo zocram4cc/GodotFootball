@@ -48,7 +48,7 @@ void SetDown(PesState& s, uint64_t self, uint64_t given, float heading, uint64_t
   At<Vec3>(self + kPlaceKept) = place;
 
   float& kept = At<float>(self + kHeading);
-  if (!(0 <= heading)) {
+  if (0 > heading) {
     At<float>(entry + kNumberAbove) = At<float>(self + kNumber);
     At<uint8_t>(stack + kDirectionByte) = At<uint8_t>(team + kTeamDirection);
     const uint64_t other = At<uint64_t>(self + kUnknown7E0);
