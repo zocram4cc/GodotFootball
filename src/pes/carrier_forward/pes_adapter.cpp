@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "../angles.hpp"
+#include "../better_play.hpp"
 #include "../carrier_memory.hpp"
 #include "../pes_replace.hpp"
 #include "forward.hpp"
@@ -75,6 +76,13 @@ class Forward {
  private:
   static constexpr const Numbers& n_ = kPes;
 
+  static constexpr Numbers kLookingUp = [] {
+    Numbers numbers = kPes;
+    numbers.worth.off_his_course = pes::better_play::kLooksUpWithin_deg;
+    return numbers;
+  }();
+  bool LooksUp() const { return pes::better_play::Has(pes::better_play::kLooksUp) && he_.forward * senses_.ball.x >= 0; }
+
   uint64_t Motion(uint32_t player) { return Call<uint64_t>(s_, pes_fn_140A48A10, Main(), player); }
   uint64_t Gifted(uint32_t player) { return Call<uint64_t>(s_, pes_fn_140A489F0, Main(), player); }
   const Vec3& Place(uint32_t player) { return At<Vec3>(Motion(player) + kMotionPosition); }
@@ -95,7 +103,8 @@ class Forward {
     constexpr int kAnyValue = 255;
     const bool plays_short = Call<bool>(s_, pes_fn_140A63950, teams_, he_.side, n_.worth.team_instruction, kAnyValue);
     return IsWorthALook(Call<float>(s_, pes_fn_140A8F890, AddressOf(senses_.ball), AddressOf(pass.to)),
-                        {.to_mate = Bearing(senses_.ball, pass.to), .attack = he_.heading, .his = into_space ? he_.heading : plans_.course}, plays_short);
+                        {.to_mate = Bearing(senses_.ball, pass.to), .attack = he_.heading, .his = into_space ? he_.heading : plans_.course}, plays_short,
+                        !into_space && LooksUp() ? kLookingUp : n_);
   }
 
   // --- To his feet

@@ -12,10 +12,15 @@ enum Step : uint32_t {
   // In the other half a pass forward stands before the one-two on his list. PES has it behind, so that the one-two always wins: in 80 stock matches
   // a shot followed within five touches on 37 in 100 passes forward in the last third, on 19 in 100 one-twos.
   kForwardBeforeOneTwo = 1u << 2,
+  // In the other half he looks wider for a pass forward to the feet than his own course. In six stock matches, of 32,407 men ahead of him 128 were right for
+  // it, and 809 more were turned down for nothing but standing more than 30 degrees off his course.
+  kLooksUp = 1u << 3,
   kCalmUnderPressure = 1u << 1,  // pressed outside his own box, a man looks for a pass before he clears the ball
 };
 
 inline constexpr float kFreeFor_m = 6;  // provisional: no opponent nearer to a mate who is free for a long ball
+
+inline constexpr float kLooksUpWithin_deg = 60;  // provisional: of his course; PES 30
 
 inline uint32_t g_steps = 0;
 inline bool Has(Step step) { return (g_steps & step) != 0; }
