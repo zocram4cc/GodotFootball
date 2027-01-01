@@ -271,6 +271,7 @@ if(_pes_frame_layer)
       src/pes/run_searches/room.cpp
       src/pes/run_searches/may_go.cpp
       src/pes/run_searches/pes_adapter.cpp
+      src/pes/record_list/pes_adapter.cpp
       src/pes/steered_may/pes_adapter.cpp
       src/pes/kind_tests/pes_adapter.cpp
       src/pes/side_step/pes_adapter.cpp
