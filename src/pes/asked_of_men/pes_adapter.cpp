@@ -18,6 +18,7 @@ namespace {
 
 using pes::At;
 using pes::CallFromPesFrame;
+using pes::StackRoom;
 using namespace pes::touch;
 
 enum { RAX = 0, RCX = 1, RDX = 2, R8 = 8, R9 = 9 };
@@ -42,6 +43,7 @@ void AnswerYes(PesState& s, bool yes) { s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xF
 
 // (-, man, which)
 void OfHisSheet(PesState& s) {
+  const StackRoom room(s, 0x28);
   const int32_t man = int32_t(s.gpr[RDX]);
   const int64_t which = int32_t(s.gpr[R8]);
   const uint64_t sheet = CallFromPesFrame<uint64_t>(s, pes_fn_140A3B140, SquadOf(s, SideOfPlayer(man)), man);
@@ -50,17 +52,20 @@ void OfHisSheet(PesState& s) {
 uint64_t ConditionOf(PesState& s, uint64_t record) { return CallFromPesFrame<uint64_t>(s, pes_fn_14124DAD0, record); }
 // (his record, which)
 void OfHisRecord(PesState& s) {
+  const StackRoom room(s, 0x28);
   const int64_t which = int32_t(s.gpr[RDX]);
   s.gpr[RAX] = At<uint8_t>(ConditionOf(s, s.gpr[RCX]) + which);
 }
 // (-, side, number, which)
 void OfHisRecordByNumber(PesState& s) {
+  const StackRoom room(s, 0x28);
   const int man = int32_t(s.gpr[RDX]) * int(kTeamSize) + int32_t(s.gpr[R8]);
   const int64_t which = int32_t(s.gpr[R9]);
   s.gpr[RAX] = At<uint8_t>(ConditionOf(s, CallFromPesFrame<uint64_t>(s, pes_fn_140A489F0, TheMain(), man)) + which);
 }
 // The mean of two of them. (his record, one, the other)
 void MeanOfTwo(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint64_t of = s.gpr[RCX];
   const uint32_t one = uint32_t(s.gpr[RDX]), other = uint32_t(s.gpr[R8]);
   const uint32_t first = CallFromPesFrame<uint8_t>(s, pes_fn_140A61F40, of, one);
@@ -70,11 +75,13 @@ constexpr uint64_t kOne = 0x31, kOther = 0x2C;  // OPEN which two abilities
 // 0x140A6DE20 with two of his numbers. (man, -, what for)
 void FromTwoAbilities(PesState& s) {
   const uint32_t man = uint32_t(s.gpr[RCX]), what_for = uint32_t(s.gpr[R8]);
+  StackRoom room(s, 0x28);
   const uint64_t condition = ConditionOf(s, CallFromPesFrame<uint64_t>(s, pes_fn_140A489F0, TheMain(), man));
-  CallFromPesFrame(s, pes_fn_140A6DE20, float(int(At<uint8_t>(condition + kOne))), float(int(At<uint8_t>(condition + kOther))), what_for);
+  room.JumpTo(pes_fn_140A6DE20, float(int(At<uint8_t>(condition + kOne))), float(int(At<uint8_t>(condition + kOther))), what_for);
 }
 // The same less a hundredth of the first. (his record, what for)
 void FromTwoAbilitiesLess(PesState& s) {
+  const StackRoom room(s, 0x38);
   constexpr float kHundred = 100;
   const uint32_t what_for = uint32_t(s.gpr[RDX]);
   const uint64_t condition = ConditionOf(s, s.gpr[RCX]);
@@ -83,6 +90,7 @@ void FromTwoAbilitiesLess(PesState& s) {
 }
 // (man, which, squad): one of his 64 skills (INF)
 void HasSkill(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr uint64_t kSkills = 0x40;
   const uint32_t which = uint32_t(s.gpr[RDX]);
   const uint64_t sheet = CallFromPesFrame<uint64_t>(s, pes_fn_140A3B140, s.gpr[R8], uint32_t(s.gpr[RCX]));
@@ -92,12 +100,15 @@ void HasSkill(PesState& s) {
 void PlaysInStyle(PesState& s, int number) {
   const uint32_t style = uint32_t(s.gpr[RDX]);
   const uint32_t place_kind = At<uint32_t>(s.gpr[R9] + kTeamPlaceKinds + (number < int(kTeamSize) ? 4 * int64_t(number) : 0));
-  CallFromPesFrame(s, pes_fn_1408CB0B0, CallFromPesFrame<uint64_t>(s, pes_fn_140A3B110, s.gpr[R8], number), style, place_kind);
+  StackRoom room(s, 0x28);
+  const uint64_t sheet = CallFromPesFrame<uint64_t>(s, pes_fn_140A3B110, s.gpr[R8], number);
+  room.JumpTo(pes_fn_1408CB0B0, sheet, style, place_kind);
 }
 void NumberPlaysInStyle(PesState& s) { PlaysInStyle(s, int32_t(s.gpr[RCX])); }
 void ManPlaysInStyle(PesState& s) { PlaysInStyle(s, int(NumberOf(uint32_t(s.gpr[RCX])))); }
 // (-, man): 0 goalkeeper; 10 for nobody
 void PlaceKindOfMan(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr uint32_t kNone = 10;
   const uint32_t man = uint32_t(s.gpr[RDX]);
   s.gpr[RAX] = man > kLastPlayer ? kNone : At<uint32_t>(TeamOf(s, SideOfPlayer(int32_t(man))) + kTeamPlaceKinds + 4 * NumberOf(man));
@@ -112,6 +123,7 @@ uint32_t ManOfPlayer(PesState& s, Player player) { return player.side >= kSides 
 Player PlayerIn(uint64_t both) { return {int32_t(both), int32_t(both >> 32)}; }
 // (the squad, the player)
 void ManOfPlayerInSquad(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint64_t squad = s.gpr[RCX];
   uint64_t both = s.gpr[RDX];
   uint32_t man = kNoMan;
@@ -119,10 +131,24 @@ void ManOfPlayerInSquad(PesState& s) {
     man = ManOf(s, squad, PlayerIn(both).id);
   s.gpr[RAX] = man;
 }
-void ManOfIdInSquad(PesState& s) { s.gpr[RAX] = ManOf(s, s.gpr[RCX], int32_t(s.gpr[RDX])); }
-void ManOfPlayerGiven(PesState& s) { s.gpr[RAX] = ManOfPlayer(s, PlayerIn(s.gpr[RDX])); }
-void ManOfSideAndId(PesState& s) { s.gpr[RAX] = ManOfPlayer(s, {int32_t(s.gpr[RDX]), int32_t(s.gpr[R8])}); }
-void IsPlayerOnThePitch(PesState& s) { AnswerYes(s, ManOfPlayer(s, PlayerIn(s.gpr[RDX])) <= kLastPlayer); }
+void ManOfIdInSquad(PesState& s) {
+  const uint64_t squad = s.gpr[RCX];
+  s.gpr[RAX] = squad ? StackRoom(s, 0).JumpTo<uint32_t>(pes_fn_140A3B320, squad, int32_t(s.gpr[RDX])) : kNoMan;
+}
+void ManOfPlayerGiven(PesState& s) {
+  const StackRoom room(s, 0x28);
+  s.gpr[RAX] = ManOfPlayer(s, PlayerIn(s.gpr[RDX]));
+}
+void ManOfSideAndId(PesState& s) {
+  const int32_t side = int32_t(s.gpr[RDX]), id = int32_t(s.gpr[R8]);
+  StackRoom room(s, 0x28);
+  const uint64_t squad = side >= kSides ? 0 : SquadOf(s, side);
+  s.gpr[RAX] = squad ? room.JumpTo<uint32_t>(pes_fn_140A3B320, squad, id) : kNoMan;
+}
+void IsPlayerOnThePitch(PesState& s) {
+  const StackRoom room(s, 0x28);
+  AnswerYes(s, ManOfPlayer(s, PlayerIn(s.gpr[RDX])) <= kLastPlayer);
+}
 
 void NoPlayer(PesState& s) { CallFromPesFrame(s, pes_fn_140A60500); }
 // Which player a man on the pitch is. (the squad, the man)
@@ -136,22 +162,33 @@ void PlayerOfMan(PesState& s, uint64_t squad, int32_t man) {
   CallFromPesFrame(s, pes_fn_140A3D4F0, uint64_t(reinterpret_cast<uintptr_t>(&player)), side, place);
   s.gpr[RAX] = player;
 }
-void PlayerOfManInSquad(PesState& s) { PlayerOfMan(s, s.gpr[RCX], int32_t(s.gpr[RDX])); }
+void PlayerOfManInSquad(PesState& s) {
+  const StackRoom room(s, 0x28);
+  PlayerOfMan(s, s.gpr[RCX], int32_t(s.gpr[RDX]));
+}
 void PlayerOfManGiven(PesState& s, int32_t man) {
   if (uint32_t(man) > kLastPlayer) return NoPlayer(s);
   PlayerOfMan(s, SquadOf(s, SideOfPlayer(man)), man);
 }
-void PlayerOfManOnThePitch(PesState& s) { PlayerOfManGiven(s, int32_t(s.gpr[RDX])); }
-void PlayerOfNumber(PesState& s) { PlayerOfManGiven(s, int32_t(s.gpr[RDX]) * int(kTeamSize) + int32_t(s.gpr[R8])); }
+void PlayerOfManOnThePitch(PesState& s) {
+  const StackRoom room(s, 0x28);
+  PlayerOfManGiven(s, int32_t(s.gpr[RDX]));
+}
+void PlayerOfNumber(PesState& s) {
+  const StackRoom room(s, 0x28);
+  PlayerOfManGiven(s, int32_t(s.gpr[RDX]) * int(kTeamSize) + int32_t(s.gpr[R8]));
+}
 
 // (the match's AI, man, a switch): has he the ball?
 void IsTheManOnTheBall(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint64_t ai = s.gpr[RCX];
   const uint32_t man = uint32_t(s.gpr[RDX]), with = uint32_t(s.gpr[R8]);
   AnswerYes(s, man <= kLastPlayer && CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, ai, with) == man);
 }
 // 0x140A63DA0 when nobody wants what it writes down. (two of its own, a switch)
 void AskWithoutDetail(PesState& s) {
+  const StackRoom room(s, 0x28);
   uint64_t detail[2] = {};
   CallFromPesFrame(s, pes_fn_140A63DA0, s.gpr[RCX], s.gpr[RDX], uint64_t(reinterpret_cast<uintptr_t>(detail)), uint8_t(s.gpr[R8]));
 }
@@ -162,6 +199,7 @@ void AskWithoutDetail(PesState& s) {
 void SignOfSide(PesState& s) { AnswerFloat(s, int32_t(s.gpr[RCX]) == 0 ? -1.0f : int32_t(s.gpr[RCX]) == 1 ? 1.0f : 0.0f); }
 // (room, -, side)
 void OwnGoal(PesState& s) {
+  const StackRoom room(s, 0x38);
   const uint64_t out = s.gpr[RCX];
   const float half_length = At<float>(At<uint64_t>(TheMain() + kMainField));
   const float way = float(int(At<int8_t>(TeamOf(s, int32_t(s.gpr[R8])) + kTeamForward)));
@@ -170,6 +208,7 @@ void OwnGoal(PesState& s) {
 }
 // The side's man with order 58 (OPEN), 255 for none. (-, side)
 void ManWithOrder58(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr uint64_t kOrders = 0xA2A0;
   constexpr int kOrder = 58;
   const int side = int32_t(s.gpr[RDX]);

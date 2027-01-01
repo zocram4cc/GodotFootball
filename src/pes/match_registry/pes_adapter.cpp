@@ -13,6 +13,7 @@ namespace {
 
 using pes::At;
 using pes::CallFromPesFrame;
+using pes::StackRoom;
 using namespace pes::touch;
 
 enum { RAX = 0, RCX = 1, RDX = 2, R8 = 8 };
@@ -137,6 +138,7 @@ void KeepTwice(PesState& s) {
   At<Place>(s.gpr[RCX] + 0x14) = At<Place>(s.gpr[RCX] + 0x08) = place;
 }
 void SumOfTwoParts(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint64_t of = s.gpr[RCX];
   const float one = CallFromPesFrame<float>(s, pes_fn_140A3C070, of);
   s.set_x_f32(0, one + At<float>(of + 0xC));
@@ -186,11 +188,13 @@ void GivePlayer(PesState& s, uint64_t out, uint64_t player_at) {
 }
 // (the events, room, n)
 void WhoTouched(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint64_t event = EventOf(s.gpr[RCX], 1, uint32_t(s.gpr[R8]));
   GivePlayer(s, s.gpr[RDX], IsEvent(event) ? event + 0x1C : 0);
 }
 // Who has the ball in states 1 to 3 and 16. (the events, room)
 void WhoHasTheBall(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr uint64_t kWho = 0x1806D0;
   const uint32_t state = At<uint32_t>(s.gpr[RCX] + kNow);
   GivePlayer(s, s.gpr[RDX], state - 1u <= 2u || state == 16 ? s.gpr[RCX] + kWho : 0);

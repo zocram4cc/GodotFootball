@@ -18,6 +18,7 @@ namespace {
 
 using pes::At;
 using pes::CallFromPesFrame;
+using pes::StackRoom;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr int kTeam = 11;
@@ -116,6 +117,7 @@ void SpeedClassOfClipAt(PesState& s) {
 }
 // (the clips, the order he carries out)
 void SetKindOfClip(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint64_t clips = s.gpr[RCX], order = s.gpr[RDX];
   const int now = At<uint8_t>(clips + kClipNow);
   const int kind = CallFromPesFrame<bool>(s, pes_fn_140A6E150, order) ? 0 : CallFromPesFrame<bool>(s, pes_fn_140A6E540, order) ? 2 : 1;
@@ -199,6 +201,7 @@ void ForgetFourParts(PesState& s) {
   Zero(s.gpr[RCX] + 0x5C8, 32);
 }
 void ForgetTheScene(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint64_t scene = s.gpr[RCX];
   CallFromPesFrame(s, pes_fn_1421395F0, scene + 0x2B0);
   CallFromPesFrame(s, pes_fn_1421395C0, scene + 0x898);
@@ -209,6 +212,7 @@ void ForgetTheScene(PesState& s) {
 }
 // An empty list of eleven pairs.
 void EmptyPairs(PesState& s) {
+  const StackRoom room(s, 0x38);
   const uint64_t list = s.gpr[RCX];
   At<int32_t>(list) = 0;
   for (int i = 0; i < kTeam; ++i) CallFromPesFrame(s, pes_fn_14063CD80, list + 4 + 8 * i);
@@ -289,6 +293,7 @@ void HowWellAMotionFits(PesState& s) {
   q.at = At<Place>(At<uint64_t>(in + 0x28));
   q.is_mirrored = At<uint8_t>(in + 0x30), q.unknown_38 = At<uint32_t>(in + 0x38), q.unknown_3c = At<uint32_t>(in + 0x40);
   const uint64_t purpose = At<uint64_t>(in + 0x48);
+  const StackRoom room(s, 0x88);
   q.answer = CallFromPesFrame<uint64_t>(s, pes_fn_1406B0ED0, files);
   q.files = files, q.one = files ? files + 0xAB8 : 0, q.two = files ? files + 0xAC0 : 0, q.more = files + 0x3530;
   q.motion_class = given == 0 || given >= kClasses ? 1 : given;
@@ -317,12 +322,14 @@ void CellOfBoard(PesState& s) {
 }
 constexpr float kPesTicks_perS = 48;  // PES's own clock, whatever the rate the match runs at
 void CountDown(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint64_t clock = s.gpr[RCX];
   const float fps = CallFromPesFrame<float>(s, pes_fn_141E532D0);
   At<float>(clock) -= kPesTicks_perS / fps;
 }
 // (the clock, match ticks)
 void SetClock(PesState& s) {
+  const StackRoom room(s, 0x38);
   const uint64_t clock = s.gpr[RCX];
   const float ticks = float(int32_t(s.gpr[RDX])) * kPesTicks_perS;
   At<float>(clock) = ticks / float(CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0));

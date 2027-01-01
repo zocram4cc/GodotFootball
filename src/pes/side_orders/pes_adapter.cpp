@@ -66,9 +66,10 @@ void NoteOrder(PesState& s) {
 }
 uint64_t TargetOf(uint64_t team, int64_t number) { return team + kTargets + number * int64_t(kTargetBytes); }
 void GiveOrder(PesState& s, uint64_t team, int64_t number, int32_t order) {
+  StackRoom room(s, 0x28);
   At<int32_t>(team + kOrders + 4 * number) = order;
   CallFromPesFrame(s, pes_fn_140A40200, team + kHistories + number * int64_t(kHistoryBytes), order, At<uint32_t>(team + kFrame));
-  CallFromPesFrame(s, pes_fn_140A85AA0, TargetOf(team, number) + kDetail, order);
+  room.JumpTo(pes_fn_140A85AA0, TargetOf(team, number) + kDetail, order);
 }
 void SetOrder(PesState& s) { GiveOrder(s, s.gpr[RCX], int32_t(s.gpr[RDX]), int32_t(s.gpr[R8])); }
 // (the team, his number, the order, its detail)
@@ -130,6 +131,7 @@ void IsOneOfTwoNamed(PesState& s) {
 }
 // (the team, room)
 void KeptOrNothing(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint64_t team = s.gpr[RCX], out = s.gpr[RDX];
   if (At<uint8_t>(team + 0xA29C) == 0) At<uint32_t>(out) = At<uint32_t>(team + 0xA294);
   else CallFromPesFrame(s, pes_fn_140A602B0, out, 0);
@@ -142,6 +144,7 @@ void FlagOfMan(PesState& s) {
 }
 // Does one of two come before the other by 0x140A40110? (the other, one, two more of its own)
 void ComesBefore(PesState& s) {
+  const StackRoom room(s, 0x28);
   const uint64_t other = s.gpr[RCX], one = s.gpr[RDX], a = s.gpr[R8], b = s.gpr[R9];
   const int worth = CallFromPesFrame<int>(s, pes_fn_140A40110, other, a, b);
   AnswerYes(s, CallFromPesFrame<int>(s, pes_fn_140A40110, one, a, b) < worth);
@@ -201,6 +204,7 @@ void IsOnThePitch(PesState& s) {
   AnswerYes(s, !(std::fabs(place.along) > At<float>(field)) && !(std::fabs(place.across) > At<float>(field + 4)));
 }
 void IsBallInTheirHalf(PesState& s) {
+  const StackRoom room(s, 0x28);
   const float way = float(int(At<int8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, TheMain(), uint32_t(s.gpr[RDX])) + kTeamForward)));
   const uint64_t ball = CallFromPesFrame<uint64_t>(s, pes_fn_140A57800, At<uint64_t>(TheMain() + 0x40));
   s.gpr[RAX] = way * At<float>(ball) > way * 0.0f;
@@ -209,10 +213,12 @@ void IsBallInTheirHalf(PesState& s) {
 template <bool kByPes>
 void DistanceToPlace(PesState& s) {
   const uint32_t man = uint32_t(s.gpr[RDX]);
-  const uint64_t place = s.gpr[R8], motion = man <= kLastPlayer ? MotionOfMan(s, man) : 0;
+  const uint64_t place = s.gpr[R8];
+  StackRoom room(s, 0x28);
+  const uint64_t motion = man <= kLastPlayer ? MotionOfMan(s, man) : 0;
   if (!motion) return AnswerFloat(s, 0.0f);
   if (kByPes) {
-    CallFromPesFrame(s, pes_fn_140439EF0, motion + kMotionPosition, place);
+    room.JumpTo(pes_fn_140439EF0, motion + kMotionPosition, place);
     return;
   }
   const Place &at = At<Place>(motion + kMotionPosition), &to = At<Place>(place);
@@ -225,6 +231,7 @@ void NthNearestTo(PesState& s) {
   const int64_t side = int32_t(s.gpr[RDX]);
   const Place place{s.x_f32(2), 0.0f, s.x_f32(3)};
   const uint32_t nth = At<uint8_t>(s.gpr[RSP] + kFifth);
+  const StackRoom room(s, 0x118);
   uint64_t ranking[26] = {};
   CallFromPesFrame(s, pes_fn_140A794C0, AddressOf(ranking), ai, AddressOf(place), 0);
   s.gpr[RAX] = uint32_t(ranking[side >= 2 || nth >= kTeamSize ? 0 : side * int64_t(kTeamSize) + nth]);
@@ -276,9 +283,16 @@ void FinishStep(PesState& s, uint64_t him, uint64_t out) {
   CallFromPesFrame(s, pes_fn_14092F5B0, him, out, uint8_t(At<uint8_t>(him + kIsHeld) == 0));
   CallFromPesFrame(s, pes_fn_14092F320, him, out);
 }
-void StepAsHeIs(PesState& s) { FinishStep(s, s.gpr[RCX], s.gpr[RDX]); }
+void StepAsHeIs(PesState& s) {
+  const uint64_t him = s.gpr[RCX], out = s.gpr[RDX];
+  StackRoom room(s, 0x28);
+  CallFromPesFrame(s, pes_fn_14092E7E0, him, uint8_t{1});
+  CallFromPesFrame(s, pes_fn_14092F5B0, him, out, uint8_t(At<uint8_t>(him + kIsHeld) == 0));
+  room.JumpTo(pes_fn_14092F320, him, out);
+}
 // Moved by what a list holds for him. (him, the list, room)
 void StepByList(PesState& s) {
+  const StackRoom room(s, 0x38);
   constexpr int kFirst = 382;
   const uint64_t him = s.gpr[RCX], out = s.gpr[R8];
   const Place &at = At<Place>(him + kAt), &by = At<Place>(s.gpr[RDX] + (At<int32_t>(him + kMan) + int64_t{kFirst}) * int64_t(sizeof(Place)));
@@ -291,6 +305,7 @@ void StepTo(PesState& s, uint64_t him, const Place& to, uint64_t out) {
   FinishStep(s, him, out);
 }
 void StepInTheMatch(PesState& s) {
+  const StackRoom room(s, 0x38);
   const uint64_t him = s.gpr[RCX], out = s.gpr[R8];
   Place to = At<Place>(him + kAt);
   CallFromPesFrame(s, pes_fn_140A597D0, AddressOf(to), At<uint32_t>(him + kMan));
@@ -298,12 +313,14 @@ void StepInTheMatch(PesState& s) {
 }
 template <uint64_t kPart, void (*kPlace)(PesState&)>
 void StepInAScene(PesState& s) {
+  const StackRoom room(s, 0x38);
   const uint64_t him = s.gpr[RCX], out = s.gpr[R8], part = At<uint64_t>(TheMain() + kPart);
   Place to = At<Place>(him + kAt);
   if (part) CallFromPesFrame(s, kPlace, part, AddressOf(to), At<uint32_t>(him + kMan));
   StepTo(s, him, to, out);
 }
 void CloseStep(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr uint64_t kFlags = 0x2460, kSkips = 0x1400;
   constexpr uint32_t kOnce = 1u << 19;
   const uint64_t him = s.gpr[RCX], out = s.gpr[RDX];
@@ -326,6 +343,7 @@ void ChooseMotion(PesState& s) {
 }
 // Ten metres or more from the end of his way, and the way is long enough. (his choice, his way)
 void IsFarFromTheEnd(PesState& s) {
+  const StackRoom room(s, 0x28);
   constexpr float kFarSquared_m2 = 100;
   const uint64_t way = s.gpr[RDX], motion = MotionOfMan(s, At<uint32_t>(s.gpr[RCX] + 4));
   const Place &end = At<Place>(CallFromPesFrame<uint64_t>(s, pes_fn_140A76240, way + 0x68)), &at = At<Place>(motion + kMotionPosition);
@@ -333,6 +351,7 @@ void IsFarFromTheEnd(PesState& s) {
   AnswerYes(s, !(kFarSquared_m2 > up * up + along * along + across * across) && !(1.0f > At<float>(way + 0x5E4)));
 }
 void TakePlaceOfScene(PesState& s) {
+  const StackRoom below(s, 0x38);
   constexpr uint64_t kScene = 0xC718, kKept = 0x6C0;
   const uint64_t him = s.gpr[RCX];
   CallFromPesFrame(s, pes_fn_140A01BE0, him + kScene, At<uint32_t>(him + kMan), him + kAt, At<uint64_t>(him + 0x7E0));
@@ -345,6 +364,7 @@ void KeepInPart(PesState& s) {
 }
 // (him: +4 the man, +0x28 what happens)
 void MayBeDisturbed(PesState& s) {  // INF
+  const StackRoom room(s, 0x28);
   constexpr int kState = 5, kHappening = 74;
   const uint64_t him = s.gpr[RCX], happening = At<uint64_t>(him + 0x28);
   if (!happening) return AnswerYes(s, false);
