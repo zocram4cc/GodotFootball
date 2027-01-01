@@ -281,6 +281,7 @@ if(_pes_frame_layer)
       src/pes/position_by_side/pes_adapter.cpp
       src/pes/dead_ball_man/pes_adapter.cpp
       src/pes/path_of_points/pes_adapter.cpp
+      src/pes/mind_rest/pes_adapter.cpp
       src/pes/mark_place/place.cpp
       src/pes/mark_place/choose.cpp
       src/pes/mark_place/pes_adapter.cpp
