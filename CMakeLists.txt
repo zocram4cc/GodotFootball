@@ -173,6 +173,7 @@ if(_pes_frame_layer)
       src/pes/path_step/pes_adapter.cpp
       src/pes/send_command/pes_adapter.cpp
       src/pes/grid_line/pes_adapter.cpp
+      src/pes/set_play_count/pes_adapter.cpp
       src/pes/footwork/style.cpp
       src/pes/player_skills/pes_adapter.cpp
       src/pes/cutscenes/pes_adapter.cpp
