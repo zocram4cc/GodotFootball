@@ -5,6 +5,7 @@
 
 #include "../pes_replace.hpp"
 #include "../team_shape.hpp"
+#include "../vectors.hpp"
 #include "numbers.hpp"
 
 void pes_fn_140A48A10(PesState& s);
