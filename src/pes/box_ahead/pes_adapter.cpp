@@ -40,7 +40,7 @@ void IsCentralOrFree(PesState& s) {
   if (!(At<float>(At<uint64_t>(Main() + kPitch) + kBoxHalfWidth) > std::abs(At<float>(my + kPlace + 8)))) {
     const int side = int32_t(me) >= 11 && int32_t(me) < 22;
     const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
-    yes = CallFromPesFrame<uint64_t>(s, pes_fn_140A4F1E0, my + kPlace, At<uint8_t>(team + kTeamWay)) == 0;
+    yes = CallFromPesFrame<uint32_t>(s, pes_fn_140A4F1E0, my + kPlace, At<uint8_t>(team + kTeamWay)) == 0;
   }
   s.gpr[4] = stack;
   s.gpr[0] = yes;
