@@ -99,7 +99,7 @@ class Keeper {
     const uint64_t flight = CallFromPesFrame<uint64_t>(s_, pes_fn_140A57710, Ball());
     return Apart(into + 180.f, At<float>(flight));
   }
-  bool SomebodyReaches(float metres) {
+  bool OpponentIsThere(float metres) {
     return CallFromPesFrame<bool>(s_, pes_fn_140A4F720, match_, AddressOf(ball_), other_, metres, uint8_t(0), uint16_t(0));
   }
   uint32_t FramesTheyNeed() const { return Need(other_); }

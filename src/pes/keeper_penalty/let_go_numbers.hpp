@@ -30,10 +30,10 @@ struct LetGoNumbers {
   float near_him_m = 2.5f;           // m: near enough that his ability decides
   float clear_of_him = 1.55f;        // m of sideways room for each unit of the scaled ability
   float over_the_bar_m = 0.2f;       // m above the bar
-  float across_from_deg = 60.f;      // a flight this far off straight out of his end adds reach to the others
+  float across_from_deg = 60.f;      // a flight this far off straight out of his end widens the round for opponents
   float across_full_deg = 90.f;
-  float reach_m = 5.f;               // m, what 0x140A4F720 is asked about
-  float reach_more_m = 5.f;          // and more for a flight across
+  float reach_m = 5.f;               // m: an opponent this near the ball still counts
+  float reach_more_m = 5.f;          // and this much more for a flight across
   uint32_t third = 3;                // of a second: how long after the crossing nobody may be there
   float ball_radius = 0.10868593f;   // m
   float ball_across = 0.43474373f;   // m, twice two balls' radius

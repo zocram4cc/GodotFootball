@@ -103,10 +103,10 @@ bool LetsItGo(He& he, const LetGoNumbers& n, bool late, uint8_t frames) {
     if (i < from) continue;
     if (std::fabs(then.x) > std::fabs(ball.x)) continue;
 
-    // Somebody who reaches the ball where it is, the further the more it comes across the goal, asks for the next frame.
+    // An opponent by the ball (the wider the further it goes across the goal) sends the question on to the next frame.
     const float off = he.AngleOffTheGoal();
     const float widen = n.across_from_deg >= off ? 0.f : off >= n.across_full_deg ? 1.f : (off - n.across_from_deg) / (n.across_full_deg - n.across_from_deg);
-    if (he.SomebodyReaches(widen * n.reach_more_m + n.reach_m)) continue;
+    if (he.OpponentIsThere(widen * n.reach_more_m + n.reach_m)) continue;
 
     // The ball is out of everybody's reach here: the rest is decided in this frame.
     const uint32_t first = uint32_t(crossing_frame);
