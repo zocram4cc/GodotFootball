@@ -68,13 +68,13 @@ uint32_t Choose(PesState& s, uint64_t context) {
     const float distance = std::sqrt(dz * dz + dx * dx);
     const float direction = CallFromPesFrame<float>(s, pes_fn_140439EF0, me + kMotionPosition, record + 0xC);
     float cone = kPes.cone_deg;
-    if (!(CallFromPesFrame<float>(s, pes_fn_140477130, me) <= kPes.pressed_over)) {
+    if (CallFromPesFrame<float>(s, pes_fn_140477130, me) > kPes.pressed_over) {
       cone = kPes.cone_pressed_deg;
     } else if (kPes.close_m > distance ||
-               (!(kPes.middling_m <= distance) && At<uint8_t>(At<uint64_t>(context + 0x20) + 0x6C) == 0 && ability > kPes.ability_high)) {
+               (kPes.middling_m > distance && At<uint8_t>(At<uint64_t>(context + 0x20) + 0x6C) == 0 && ability > kPes.ability_high)) {
       cone = kPes.cone_wide_deg;
     }
-    if (!(CallFromPesFrame<float>(s, pes_fn_140481B00, At<uint64_t>(context + 0x20) + 56, direction) < cone)) continue;
+    if (CallFromPesFrame<float>(s, pes_fn_140481B00, At<uint64_t>(context + 0x20) + 56, direction) >= cone) continue;  // no number passes
 
     // The opponents by their distance to the spot: nearest first, then each man's place in that list.
     const int64_t theirs = CallFromPesFrame<int32_t>(s, pes_fn_140456EA0, AddressOf(side));
@@ -103,7 +103,7 @@ uint32_t Choose(PesState& s, uint64_t context) {
     }
     const uint64_t held = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, main(), chosen);
     const float held_wide = std::fabs(At<float>(held + kMotionPosition + 8)), wide = std::fabs(At<float>(him + kMotionPosition + 8));
-    if (!(wide <= held_wide) || held_wide > wide) chosen = man;  // PES: wider or narrower, either takes over
+    if (wide > held_wide || held_wide > wide) chosen = man;  // PES: wider or narrower, either takes over
   }
   return chosen;
 }
