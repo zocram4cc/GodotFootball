@@ -261,6 +261,14 @@ if(_pes_frame_layer)
       src/pes/team_wish/pes_adapter.cpp
       src/pes/slots_reset/reset.cpp
       src/pes/slots_reset/pes_adapter.cpp
+      src/pes/order_kinds/kinds.cpp
+      src/pes/order_kinds/pes_adapter.cpp
+      src/pes/turn_between/turn.cpp
+      src/pes/turn_between/pes_adapter.cpp
+      src/pes/emptied_record/empty.cpp
+      src/pes/emptied_record/pes_adapter.cpp
+      src/pes/offset_by_heading/offset.cpp
+      src/pes/offset_by_heading/pes_adapter.cpp
       src/pes/second_line_search/set_up.cpp
       src/pes/second_line_search/wide.cpp
       src/pes/second_line_search/pes_adapter.cpp
