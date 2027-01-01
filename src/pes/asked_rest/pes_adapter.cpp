@@ -58,7 +58,7 @@ struct GoalView {
 static_assert(offsetof(GoalView, along_class) == 0x17C);
 bool SeesTheGoal(const GoalView& v) {
   constexpr int kTooFar = 3;
-  if (v.unknown_170 < 0.0f) return false;
+  if (!(v.unknown_170 >= 0.0f)) return false;  // PES: no number is "not seen" too
   return (v.flags & 1) != 0 || (v.along_class < kTooFar && v.across_class < kTooFar);
 }
 void SeesItStraight(PesState& s) {
@@ -225,7 +225,8 @@ void SpeedClassOfClip(PesState& s) {
     return;
   }
   const float speed = At<float>(clip + kSpeeds + kSpeedBytes * At<uint8_t>(clip + kWhich));
-  s.gpr[RAX] = speed > kRuns_kmh ? 4 : speed > kJogs_kmh ? 3 : speed > kWalks_kmh ? 2 : speed > kStands ? 1 : 0;
+  // As PES asks: a speed that is no number counts as running.
+  s.gpr[RAX] = !(kJogs_kmh >= speed) ? (!(kRuns_kmh >= speed) ? 4 : 3) : kStands >= speed ? 0 : !(kWalks_kmh >= speed) ? 2 : 1;
 }
 // Is the motion one of these (PES's numbers, OPEN what they have in common)? (his info)
 void IsMotionOfThese(PesState& s) {
