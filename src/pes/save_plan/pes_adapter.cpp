@@ -215,7 +215,7 @@ struct Asked {
   uint64_t first_frame;  // int*: where on the ball's way the search starts
   uint64_t aimed_at;     // Vec3*
   uint64_t speed;        // Vec3*, in a frame
-  uint64_t way;          // float*, degrees
+  uint64_t way;          // float*, degrees: PES gets the value itself, this is its stack slot
   uint64_t kind;         // int*, OPEN
   uint64_t frames;       // unsigned*: how many are looked at
   uint64_t ninth, tenth;  // OPEN
@@ -359,7 +359,7 @@ bool SearchTheWay(PesState& s, const Asked& a) {
 
 void LooksAlongItsWay(PesState& s) {
   const auto stacked = [&](int nth) { return At<uint64_t>(s.gpr[RSP] + uint64_t(nth) * 8); };  // the fifth argument is nth 5
-  const Asked asked{s.gpr[RCX], s.gpr[RDX], s.gpr[R8],  s.gpr[R9],  stacked(5),  stacked(6), stacked(7),
+  const Asked asked{s.gpr[RCX], s.gpr[RDX], s.gpr[R8],  s.gpr[R9],  stacked(5),  s.gpr[RSP] + 6 * 8, stacked(7),
                     stacked(8), stacked(9), stacked(10), stacked(11), stacked(12), stacked(13)};
   Answer(s, SearchTheWay(s, asked));
 }

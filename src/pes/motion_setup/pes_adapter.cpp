@@ -112,7 +112,7 @@ void PassesItOn(PesState& s) {
     return;
   }
   s.gpr[RSP] -= 0x28;
-  const uint64_t object = CallFromPesFrame<uint64_t>(s, pes_fn_1406D9010, motions + kHolder);
+  const uint64_t object = CallFromPesFrame<uint64_t>(s, pes_fn_1406D9010, motions + kHolder, s.gpr[RDX]);
   s.gpr[RSP] += 0x28;
   const auto asks = pes_dispatch_lookup(At<uint64_t>(At<uint64_t>(object) + kVirtualAsks)).fn;
   s.gpr[RAX] = CallFromPesFrame<uint64_t>(s, asks, object, motions, kind);

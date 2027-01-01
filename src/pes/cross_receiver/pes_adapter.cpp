@@ -36,13 +36,13 @@ bool PlaceIsTaken(PesState& s, uint64_t asked, uint32_t me, uint64_t four) {
   const uint64_t analysis = At<uint64_t>(At<uint64_t>(asked + kAskContext) + kContextAnalysis);
   const uint64_t my_team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), At<uint32_t>(asked + kAskSide));
   const uint8_t direction = At<uint8_t>(my_team + kTeamDirection);
-  const auto takes = [&](uint32_t other) {
+  const auto takes = [&](uint32_t other, bool one_of_the_four) {
     const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), other);
-    return TakesMyPlace(At<float>(my_body + kBodyAcross), At<float>(body + kBodyAcross), At<float>(analysis + kAnalysisBallAcross));
+    return TakesMyPlace(At<float>(my_body + kBodyAcross), At<float>(body + kBodyAcross), At<float>(analysis + kAnalysisBallAcross), one_of_the_four);
   };
   for (int k = 0; k < 4; ++k) {
     const uint32_t other = At<uint32_t>(four + uint64_t(k) * 4);
-    if (other <= 21 && takes(other)) return true;
+    if (other <= 21 && takes(other, true)) return true;
   }
   for (uint32_t i = 0; i < 11; ++i) {
     const int32_t side = At<int32_t>(asked + kAskSide);
@@ -53,7 +53,7 @@ bool PlaceIsTaken(PesState& s, uint64_t asked, uint32_t me, uint64_t four) {
     const uint32_t number = other % 11;
     const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), At<uint32_t>(asked + kAskSide));
     if (At<int32_t>(team + kTeamJobs + number * 4) != n.far_post_job) continue;
-    if (takes(other)) return true;
+    if (takes(other, false)) return true;
   }
   return false;
 }

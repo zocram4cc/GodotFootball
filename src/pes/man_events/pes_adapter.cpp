@@ -17,7 +17,7 @@ using pes::CallFromPesFrame;
 enum { RAX = 0, RDX = 2, RSP = 4, R8 = 8 };
 constexpr uint64_t kFrame = 0x38;  // PES's stack below its caller's
 constexpr uint64_t kPlayers = 0x1436F3DC8, kPlayersMatch = 0x270, kStateFrame = 0x1198;
-constexpr uint64_t kTeamLatestKinds = 0xA2A0, kTeamEvents = 41676, kEventsBytes = 52, kEventFrame = 0x08;
+constexpr uint64_t kTeamEvents = 41676, kEventsBytes = 52, kEventFrame = 0x08;
 
 class Man {
  public:
@@ -30,8 +30,7 @@ class Man {
     team_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, At<uint64_t>(kPlayers), side);
     now_ = At<uint32_t>(At<uint64_t>(At<uint64_t>(kPlayers) + kPlayersMatch) + kStateFrame);
   }
-  // PES reads the newest kind from a list of its own.
-  uint32_t Kind(int k) { return k == 0 ? At<uint32_t>(team_ + kTeamLatestKinds + place_ * 4) : At<uint32_t>(Event(k)); }
+  uint32_t Kind(int k) { return At<uint32_t>(Event(k)); }
   uint32_t Frame(int k) { return At<uint32_t>(Event(k) + kEventFrame); }
   uint32_t Now() const { return now_; }
 

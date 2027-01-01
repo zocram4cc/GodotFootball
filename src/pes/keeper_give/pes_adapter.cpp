@@ -137,7 +137,7 @@ class FieldMan : Base {
 
  private:
   uint64_t Team() { return Ask<uint64_t>(pes_fn_140A48A30, Players(), side_); }
-  uint64_t Possession() { return Ask<uint64_t>(pes_fn_140A3E150, At<uint64_t>(match_ + kMatchTeams), 5u); }
+  uint64_t Possession() { return Ask<uint64_t>(pes_fn_140A3E150, At<uint64_t>(match_ + kMatchTeams), 5u, 0u); }
 
   const uint64_t match_;
   const uint32_t side_;

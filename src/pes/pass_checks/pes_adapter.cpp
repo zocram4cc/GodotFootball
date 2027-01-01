@@ -41,7 +41,7 @@ class LongBall {
   uint32_t Side() const { return side_; }
   bool PassesTheTests(uint32_t mate) {
     const uint8_t unasked = At<uint8_t>(t_.view + kViewUnknown31C1) == 0 ? uint8_t(At<uint8_t>(team_ + kTeamUnknownB8A2) == 0) : uint8_t(0);
-    return CallFromPesFrame<bool>(s_, pes_fn_1421240B0, t_at_, mate, first_, unasked, third_);
+    return CallFromPesFrame<bool>(s_, pes_fn_1421240B0, mate, t_at_, first_, unasked, third_);
   }
   bool PassesTheSecondTest(uint32_t mate) { return CallFromPesFrame<bool>(s_, pes_fn_1421225E0, t_at_, mate); }
   void FindHim(uint32_t mate) { Motion(mate); }

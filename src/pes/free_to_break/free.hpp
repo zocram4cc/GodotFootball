@@ -10,7 +10,7 @@ bool IsFreeToBreak(He& he, const Numbers& n = kPes) {
   if (he.SomebodyHasTheBall()) return false;
   if (!he.FindTheReceiver()) return false;  // 0x1405969B0
   he.LookAtHisSide();
-  if (he.IsAPlayer() && he.Grade() < n.grade_from) return false;
+  if (he.IsAPlayer() && he.Grade() > n.grade_most) return false;
   const float x = he.HisX();
   if (float(he.Direction()) * x > he.BoxLine() - n.short_of_line_m) return false;
   if (he.IsShortOf(he.TargetX(), x, n.target_behind_m)) return false;

@@ -39,7 +39,7 @@ void TheEntrysLast(PesState& s) {
   }
   uint64_t fresh[2] = {};
   s.gpr[RSP] = entry - kFrameFill;
-  Call(s, pes_fn_14063C410, reinterpret_cast<uint64_t>(fresh));
+  Call(s, pes_fn_14063C410, reinterpret_cast<uint64_t>(fresh), At<uint64_t>(kept + kEntryLast));
   s.gpr[RSP] = entry;
   for (uint64_t at : {0, 8, 16}) s.wr(At<uint64_t>(holder + kHolderEntry) + at, fresh[0], 8);
   s.wr(At<uint64_t>(holder + kHolderEntry) + kEntryLast, fresh[1], 8);

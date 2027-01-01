@@ -174,8 +174,7 @@ class Looker {
   }
   float ShotReach() const { return At<float>(view_ + kShotReach); }
   float FacingOffTheGoal() {  // PES writes the angle where its due flags came in
-    float angle = 0.f;
-    const auto to = CallFromPesFrame<uint64_t>(s_, pes_fn_140474C40, man_ + kManPlace, AddressOf(angle), bp_ - 0x39);
+    const auto to = CallFromPesFrame<uint64_t>(s_, pes_fn_140474C40, man_ + kManPlace, bp_ + 0x7F, bp_ - 0x39);
     return CallFromPesFrame<float>(s_, pes_fn_1404583B0, man_ + kManFacing, to);
   }
   bool SenseFlag(uint64_t at) const { return At<uint8_t>(senses_ + at) != 0; }
@@ -196,7 +195,6 @@ class Looker {
   void SetHurry() { At<uint8_t>(view_ + kViewHurry) = 1; }
 
  private:
-  static uint64_t AddressOf(const float& v) { return carrier::AddressOf(v); }
   uint32_t Number() const { return At<uint32_t>(himself_); }
   uint32_t Team() const { return At<uint32_t>(himself_ + 8); }
   // the middle of the goal he plays toward

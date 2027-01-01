@@ -475,5 +475,6 @@ void PlanHisSave(PesState& s) {
 }  // namespace
 
 PES_REPLACE(14210AAD0, PrepareHisDive, {s.gpr[R8] + kRecordPlan, sizeof(Plan)})
-PES_REPLACE(14210B890, PlanRoundHim, {s.gpr[RCX], sizeof(Plan)})
-PES_REPLACE(14210BE70, PlanHisSave, {s.gpr[RCX], sizeof(Plan)})
+// Both keep ticks and flags in the caller's slots of the fifth and sixth argument, above the home slots, which they have read by then.
+PES_REPLACE(14210B890, PlanRoundHim, {s.gpr[RCX], sizeof(Plan)}, {s.gpr[RSP] + 0x28, 8, true}, {s.gpr[RSP] + 0x30, 8, true})
+PES_REPLACE(14210BE70, PlanHisSave, {s.gpr[RCX], sizeof(Plan)}, {s.gpr[RSP] + 0x28, 8, true}, {s.gpr[RSP] + 0x30, 8, true})

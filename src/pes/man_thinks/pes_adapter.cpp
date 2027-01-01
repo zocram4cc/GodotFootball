@@ -28,7 +28,7 @@ enum { RCX = 1, RDX = 2, RSP = 4 };
 constexpr uint64_t kMain = 0x1436F3DC8;
 // of the mind
 constexpr uint64_t kMan = 0x18, kFirst = 0x7D8, kTeams = 0x7E0, kMemory = 0x950, kOwn = 0x4BD8, kTold = 0xACE8, kPlans = 0xAD38, kTiming = 0xC76C;
-constexpr uint64_t kWorkBytes = 0x874;
+constexpr uint64_t kWorkBytes = 0x874, kRoom = 0x40, kWork = 0x50;  // and where PES keeps them in its frame
 
 uint64_t Main() { return At<uint64_t>(kMain); }
 
@@ -61,12 +61,12 @@ void Gather(PesState& s, uint64_t mind, uint64_t command) {
   At<uint8_t>(told + 0x16) = 0;
   At<uint32_t>(told + 0x18) = 0;
 
-  alignas(16) uint8_t room[32] = {};
-  const uint64_t event = Call<uint64_t>(s, pes_fn_140A3E7D0, events, AddressOf(room), 0);
+  const uint64_t room = s.gpr[RSP] + kRoom;
+  const uint64_t event = Call<uint64_t>(s, pes_fn_140A3E7D0, events, room, 0);
   if (Call<bool>(s, pes_fn_140A60530, event)) {
     At<uint8_t>(mind + kTiming) = 0;
   } else if (record != 0 && At<uint8_t>(record) < 248 && (At<uint8_t>(record) & 127) == n.record_code &&
-             At<uint8_t>(Call<uint64_t>(s, pes_fn_140A65B80, record, AddressOf(room)) + 8) == n.nobody &&
+             At<uint8_t>(Call<uint64_t>(s, pes_fn_140A65B80, record, room) + 8) == n.nobody &&
              Call<bool>(s, pes_fn_140A6E5E0, int(At<int8_t>(body + 1)))) {
     At<uint8_t>(mind + kTiming) = Timing(At<uint8_t>(mind + kTiming), At<uint16_t>(body + 0x1A), At<uint16_t>(body + 0x1C));
   }
@@ -74,7 +74,8 @@ void Gather(PesState& s, uint64_t mind, uint64_t command) {
   At<uint64_t>(mind + 0xAD20) = At<uint64_t>(mind + kTeams);
   At<uint64_t>(mind + 0xAD28) = At<uint64_t>(mind + kFirst);
   At<uint8_t>(mind + 0xACFE) = At<uint8_t>(mind + kTiming);
-  const uint64_t place = Call<uint64_t>(s, pes_fn_1409F5530, AddressOf(room), mind + kMan, mind + 0xACB8);
+  const uint64_t place = Call<uint64_t>(s, pes_fn_1409F5530, room, mind + kMan, mind + 0xACB8,
+                                        At<uint64_t>(mind + kTeams));
   if (mind + 0xACF0 != place) At<Vec3>(mind + 0xACF0) = At<Vec3>(place);
   At<uint8_t>(mind + 0xACFC) = 0;
   Call(s, pes_fn_140927D50, mind + kMan, At<uint64_t>(mind + kTeams), mind + 0xAD31);
@@ -114,17 +115,18 @@ void Think(PesState& s, uint64_t mind, uint64_t command) {
   Gather(s, mind, command);
 
   Call(s, pes_fn_140921B20, mind + kPlans);
-  alignas(16) uint8_t work[kWorkBytes + 12] = {};
-  Call(s, pes_fn_140A85270, AddressOf(work));
-  At<uint64_t>(AddressOf(work) + 0x86C) = 0;
-  At<uint32_t>(AddressOf(work) + 0x868) = 0;
-  Call(s, pes_fn_140A85820, AddressOf(work));
-  std::memcpy(&At<uint8_t>(mind + 0xB5AC), work, kWorkBytes);
+  // In PES's own frame: the bytes nothing here sets are copied along, as PES copies them.
+  const uint64_t work = s.gpr[RSP] + kWork;
+  Call(s, pes_fn_140A85270, work);
+  At<uint64_t>(work + 0x86C) = 0;
+  At<uint32_t>(work + 0x868) = 0;
+  Call(s, pes_fn_140A85820, work);
+  std::memcpy(&At<uint8_t>(mind + 0xB5AC), &At<uint8_t>(work), kWorkBytes);
   At<uint64_t>(mind + 0xC6F8) = mind + 0xA368;
   At<uint64_t>(mind + 0xC700) = mind + 0xAC08;
   At<uint64_t>(mind + 0xC708) = mind + 0xAC50;
   At<uint64_t>(mind + 0xC710) = mind + 0x19E90;
-  Call(s, pes_fn_141794410, AddressOf(work));
+  Call(s, pes_fn_141794410, work);
 
   Call(s, pes_fn_1409257B0, mind, mind + kTold, mind + kPlans, command);
   Call(s, pes_fn_14092ED30, mind, command);

@@ -28,7 +28,8 @@ void AppendToTheList(PesState& s) {
   if (list.count >= Numbers{}.inline_capacity) kept = value;
   const uint16_t direct = value;
   Append(list, Numbers{}, list.count >= Numbers{}.inline_capacity ? kept : direct,
-         [&](Spill& spill) { CallFromPesFrame(s, pes_fn_140A7C5C0, reinterpret_cast<uint64_t>(&spill), 1); });
+         [&](Spill& spill) { CallFromPesFrame(s, pes_fn_140A7C5C0, reinterpret_cast<uint64_t>(&spill), 1); },
+         [&](uint16_t* at, uint16_t stored) { s.wr(reinterpret_cast<uint64_t>(at), stored, 2); });
   s.gpr[RSP] = entry;
 }
 

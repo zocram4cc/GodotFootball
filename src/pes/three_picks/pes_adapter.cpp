@@ -38,7 +38,7 @@ void PickAndHandle(PesState& s, uint64_t self) {
     CallFromPesFrame(s, pes_fn_14051F5F0, self, other, man, kFive);
     return;
   }
-  picked = CallFromPesFrame<int32_t>(s, pes_fn_1405204D0, At<uint64_t>(self + kAsks));
+  picked = CallFromPesFrame<int32_t>(s, pes_fn_1405204D0, At<uint64_t>(self + kAsks), man);
   ByKind(s, self, picked, picked);
 }
 

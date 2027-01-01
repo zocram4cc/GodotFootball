@@ -17,9 +17,9 @@ struct List {
   Spill spill;
 };
 
-// `grow` makes room for one more in the spill. A value that already lies in the spill is copied from its new place.
-template <typename Grow>
-void Append(List& list, const Numbers& n, const uint16_t& value, Grow grow) {
+// `grow` makes room for one more in the spill, `put` stores there. A value that already lies in the spill is copied from its new place.
+template <typename Grow, typename Put>
+void Append(List& list, const Numbers& n, const uint16_t& value, Grow grow, Put put) {
   if (list.count < n.inline_capacity) {
     list.own[list.count] = value;
     ++list.count;
@@ -30,7 +30,7 @@ void Append(List& list, const Numbers& n, const uint16_t& value, Grow grow) {
   const bool inside = !(from >= spill.end) && !(spill.begin > from);
   const int64_t index = inside ? from - spill.begin : 0;
   if (spill.end == spill.room) grow(spill);
-  if (spill.end != nullptr) *spill.end = inside ? spill.begin[index] : value;
+  if (spill.end != nullptr) put(spill.end, inside ? spill.begin[index] : value);
   ++spill.end;
 }
 

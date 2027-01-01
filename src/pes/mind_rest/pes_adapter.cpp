@@ -30,7 +30,9 @@ void Rest(PesState& s, uint64_t mind, uint64_t clock) {
   if (state == 2 || state == 4) {
     At<uint32_t>(mind + 0x1A480) = 0;
     At<uint64_t>(mind + 0x1A458) = kPlan;
-    At<uint32_t>(mind + 0x1A460) = 0;  // PES leaves the two upper bytes as its stack had them
+    const uint64_t word = s.gpr[RSP] + 0x28;  // in PES's frame: the two upper bytes are what its stack had there
+    At<uint16_t>(word) = 0;
+    At<uint32_t>(mind + 0x1A460) = At<uint32_t>(word);
     Call(s, pes_fn_14092AD40, mind, kPlan);
     Call(s, pes_fn_140924300, mind);
     Call(s, pes_fn_1408BFCB0, mind, mind + 0x1A474);
@@ -48,4 +50,4 @@ void InsteadOfAThink(PesState& s) {
 
 }  // namespace
 
-PES_REPLACE(140927360, InsteadOfAThink, {s.gpr[RCX] + 0x1A458, 10}, {s.gpr[RCX] + 0xACAC, 12}, {s.gpr[RCX] + 0x7C9, 5})
+PES_REPLACE(140927360, InsteadOfAThink, {s.gpr[RCX] + 0x1A458, 12}, {s.gpr[RCX] + 0x1A480, 4}, {s.gpr[RCX] + 0xACAC, 12}, {s.gpr[RCX] + 0x7C9, 5})

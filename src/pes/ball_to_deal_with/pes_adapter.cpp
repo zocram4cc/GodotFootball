@@ -27,11 +27,12 @@ constexpr uint64_t kAnalysisFromTheBall = 0x247D4, kAnalysisReach = 0x24840, kTe
 class Man {
  public:
   Man(PesState& s, uint64_t entry)
-      : s_(s), out_(s.gpr[RCX]), touches_(s.gpr[RDX]), second_(s.gpr[R8]), frames_(s.gpr[R9]), turn_(At<uint64_t>(entry + 0x28)),
+      : s_(s), entry_(entry), out_(s.gpr[RCX]), touches_(s.gpr[RDX]), second_(s.gpr[R8]), frames_(s.gpr[R9]), turn_(At<uint64_t>(entry + 0x28)),
         facing_(At<uint64_t>(entry + 0x40)), match_(At<uint64_t>(turn_ + kTurnMatch)), me_(At<uint32_t>(turn_ + kTurnPlayer)),
         side_(int32_t(me_) >= kTeamSize && int32_t(me_) < kPlayers) {}
 
   void LookAtTheBall() {
+    s_.wr(entry_ + 0x28, match_, 8);  // PES keeps the match in the slot of the fifth argument, over the turn it has already read
     ball_ = At<uint64_t>(Main() + kMainBall);
     then_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A6CF70, ball_, At<uint32_t>(frames_));
   }
@@ -69,7 +70,8 @@ class Man {
   float BallFlightBearing() {
     CallFromPesFrame(s_, pes_fn_140A57800, ball_);
     const uint64_t flight = CallFromPesFrame<uint64_t>(s_, pes_fn_140A57450, ball_, AddressOf(velocity_), 0);
-    return At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_14046F230, flight, AddressOf(bearing_)));
+    // PES has the answer written over the slot of the eighth argument, whose pointer it has already read.
+    return At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_14046F230, flight, entry_ + 0x40));
   }
   float WayOutOfHisEnd() {
     const uint8_t end = End();
@@ -89,10 +91,10 @@ class Man {
   uint8_t End() { return At<uint8_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), side_) + kTeamEnd); }
 
   PesState& s_;
-  const uint64_t out_, touches_, second_, frames_, turn_, facing_, match_;
+  const uint64_t entry_, out_, touches_, second_, frames_, turn_, facing_, match_;
   const uint32_t me_, side_;
   uint64_t ball_ = 0, then_ = 0, field_ = 0;
-  float spot_[4] = {}, velocity_[4] = {}, bearing_[2] = {};
+  float spot_[4] = {}, velocity_[4] = {};
 };
 
 void HasHeToDealWithIt(PesState& s) {

@@ -6,7 +6,7 @@ namespace pes::free_to_break {
 
 struct Numbers {
   int flag_above = 3;                // a number PES keeps for him (team +0x4C00): above this
-  uint8_t grade_from = 2;            // his grade in the analysis (0x140A714E0, +0xB2)
+  uint8_t grade_most = 2;            // his grade in the analysis (0x140A714E0, +0xB2)
   float short_of_line_m = 8;         // he is no further up than this short of the box's line
   float target_behind_m = -10;       // 0x140A4C720's slack: the ball is not meant for a place beyond him
   float target_of_theirs_m = 10;     // ... the place is by this near their number of the analysis

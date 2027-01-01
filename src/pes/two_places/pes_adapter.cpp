@@ -36,7 +36,7 @@ class Men {
   Point HisFormationPlace() { return At<Point>(Team() + kTeamFormationPlaces + 12 * int64_t(number_)); }
   Point Out() const { return At<Point>(out_); }
   Point Third() const { return At<Point>(record_ + kRecordThird); }
-  float Apart() { return Call<float>(s_, pes_fn_14062FE00, ai_); }
+  float Apart() { return Call<float>(s_, pes_fn_14062FE00, ai_, record_ + kRecordThird); }
   bool IsFarther() { return Call<bool>(s_, pes_fn_14062FE40, ai_, At<uint32_t>(record_ + kRecordThirdMan)); }  // OPEN
   void SetOutZ(float z) { Write(out_ + 8, z); }
   float BoxLine() const { return FieldAt(kFieldBoxLine); }

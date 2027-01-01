@@ -26,7 +26,7 @@ void Face(PesState& s, uint64_t man, uint64_t match, uint64_t team, uint64_t out
   const int32_t player = At<int32_t>(man + kManPlayer);
   const int side = player >= 11 && player < 22;
   if (At<int32_t>(match + kMatchMan) != side) return;
-  CallFromPesFrame(s, pes_fn_140927AB0, At<uint64_t>(man + kManTeams), team, match);
+  CallFromPesFrame(s, pes_fn_140927AB0, At<uint64_t>(man + kManTeams), team, match, uint32_t(player));
   float returned;  // what 0x140927AB0 leaves in xmm0 is the next call's fourth argument
   std::memcpy(&returned, &s.xmm[0][0], sizeof(returned));
 

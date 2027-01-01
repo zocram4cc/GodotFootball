@@ -36,10 +36,10 @@ class Keeper {
   // PES's opening question may settle the whole thing; the answer is then its own.
   bool IsSettledAtOnce(bool& answer) {
     s_.wr(out_, 0xFFFFFFFF, 4);
-    settled_ = 0;
-    const bool yes = Call<bool>(s_, pes_fn_140584EA0, out_, AddressOf(settled_), now_, keeper_);
+    s_.wr(Settled(), 0, 1);
+    const bool yes = Call<bool>(s_, pes_fn_140584EA0, out_, Settled(), now_, keeper_);
     answer = yes;
-    return settled_ != 0;
+    return IsSettled();
   }
 
   void LooksAtHimself() {
@@ -87,12 +87,12 @@ class Keeper {
   float Height(int kind) { return Call<float>(s_, pes_fn_140A6D400, kind, reach_); }
   bool IsWorthALook(uint8_t& kind) {
     kind_ = 0;
-    const bool worth = Call<bool>(s_, pes_fn_140583EB0, AddressOf(settled_), out_, AddressOf(kind_), AddressOf(tick_), keeper_, AddressOf(place_),
+    const bool worth = Call<bool>(s_, pes_fn_140583EB0, Settled(), out_, AddressOf(kind_), AddressOf(tick_), keeper_, AddressOf(place_),
                                   reach_, entry_ + kArg8);
     kind = kind_;
     return worth;
   }
-  bool IsSettled() const { return settled_ != 0; }
+  bool IsSettled() const { return At<uint8_t>(Settled()) != 0; }
   bool WasNear() const { return At<uint8_t>(near_) != 0; }
   void MarkNear() { s_.wr(near_, 1, 1); }
   bool IsNear(uint32_t tick) { return Call<bool>(s_, pes_fn_140508600, ai_, me_, tick); }
@@ -104,7 +104,7 @@ class Keeper {
   }
   bool Takes(bool& nothing_yet, uint8_t kind, uint8_t met) {
     uint8_t nothing = nothing_yet;
-    const bool takes = Call<bool>(s_, pes_fn_140584480, AddressOf(settled_), asked_, AddressOf(first_), AddressOf(second_), out_, AddressOf(nothing),
+    const bool takes = Call<bool>(s_, pes_fn_140584480, Settled(), asked_, AddressOf(first_), AddressOf(second_), out_, AddressOf(nothing),
                                   kind, near_, AddressOf(tick_), At<uint32_t>(now_), keeper_, At<uint64_t>(entry_ + kArg6),
                                   entry_ + kArg8, met);
     nothing_yet = nothing != 0;
@@ -112,6 +112,9 @@ class Keeper {
   }
 
  private:
+  // The "settled" byte: PES keeps it in the slot of the tenth argument, over the keeper's thought it has already read.
+  uint64_t Settled() const { return entry_ + kArg10; }
+
   PesState& s_;
   const uint64_t entry_, out_, asked_, near_, steps_, now_, keeper_;
   const Numbers& n_;
@@ -119,7 +122,7 @@ class Keeper {
   uint64_t sim_ = 0, ai_ = 0, at_ = 0;
   uint32_t me_ = 0, tick_ = 0;
   float reach_ = 0, highest_ = 0, lowest_ = 0, ranked_ = 0;
-  uint8_t settled_ = 0, kind_ = 0;
+  uint8_t kind_ = 0;
   alignas(16) uint8_t first_[0x70]{};
   alignas(16) uint8_t second_[0x200]{};
 };

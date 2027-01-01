@@ -67,7 +67,7 @@ class Dropping : public Asked {
   }
   float BallSpeed() {
     ball_ = Ball();
-    return Ask<float>(pes_fn_140A57650, ball_);
+    return Ask<float>(pes_fn_140A57650, ball_, 0u);
   }
   const Vec3& BallAt(uint32_t tick) {
     last_ = Ask<uint64_t>(pes_fn_140A6CF70, ball_, tick);
