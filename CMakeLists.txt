@@ -175,6 +175,7 @@ if(_pes_frame_layer)
       src/pes/approach_grade/pes_adapter.cpp
       src/pes/tracked_point/pes_adapter.cpp
       src/pes/spread_place/pes_adapter.cpp
+      src/pes/small_list/pes_adapter.cpp
       src/pes/carrier_safe_pass/pes_adapter.cpp
       src/pes/carrier_to_target/pes_adapter.cpp
       src/pes/carrier_asked_for/pes_adapter.cpp
