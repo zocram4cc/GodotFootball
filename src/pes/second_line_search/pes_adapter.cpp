@@ -5,12 +5,14 @@
 #include "../runs/memory.hpp"
 #include "../team_shape.hpp"
 #include "../types.hpp"
+#include "across.hpp"
 #include "set_up.hpp"
 #include "wide.hpp"
 
 #define PES_FUNCTIONS(X) \
   X(140A48A30) X(140A489D0) X(140A48A10) X(140A714E0) X(140611C20) X(140A40000) X(140A63FE0) X(140A4C720) X(14060CA60) \
-  X(140A50250) X(1405A4830) X(140596C30) X(140593430) X(140A64030)
+  X(140A50250) X(1405A4830) X(140596C30) X(140593430) X(140A64030) \
+  X(140A3E190) X(140A62EA0) X(141E532D0) X(140A6CBD0) X(140A92D40) X(14043A0A0) X(140611BD0) X(140A4C9A0) X(140439F90) X(14060D4D0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -37,6 +39,10 @@ constexpr uint64_t kMainMatch = 0x270, kMainPitch = 0x2AA8, kMatchOnPitch = 0x17
 // What the search writes: the man of the second-line run's notes it picked.
 constexpr uint64_t kRunWideMan = 0x29C;
 constexpr int kMayRunCheck = 0x7E;
+constexpr uint64_t kRunAcrossMan = 0x298, kRunAcrossSpot = 0x2A0;
+constexpr uint64_t kTeamHeading = 0x250, kTeamMayRun = 0xB8B8, kTeamRolesNow = 0x4C00, kEventsOfMatchAi = 0xE0, kMatchFrame = 0x1198,
+                   kEventKicker = 0x04, kEventFrame = 0x10, kEventTarget = 0x50, kAnalysisOwnLine = 0x38, kRanksOfMen = 0xB2;
+constexpr int32_t kKickEvent = 1;
 
 uint64_t NumberInTeam(uint32_t man) { return man % kTeamSize; }
 
@@ -214,7 +220,134 @@ void WideSearch(PesState& s) {
   }
 }
 
+class AcrossMoment final : public search::AcrossMoment {
+ public:
+  AcrossMoment(PesState& s, const Context& c) : s_(s), c_(c) {}
+
+  bool OurManHasKicked() override {
+    event_ = Call<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(c_.match_ai + kEventsOfMatchAi), 0);
+    if (At<int32_t>(event_) != kKickEvent) return false;
+    kicker_ = Call<uint32_t>(s_, pes_fn_140A62EA0, c_.match_ai, At<uint64_t>(event_ + kEventKicker));
+    return kicker_ < pes::shape::kPlayers && int(kicker_ >= kTeamSize) == c_.side;
+  }
+  int FramesSinceTheKick() override {
+    return int32_t(At<uint32_t>(At<uint64_t>(Main() + kMainMatch) + kMatchFrame) - At<uint32_t>(event_ + kEventFrame));
+  }
+  float FramesASecond() override { return Call<float>(s_, pes_fn_141E532D0); }
+  search::Spot PlayedTo() override {
+    if (!to_read_) {
+      Call(s_, pes_fn_140A6CBD0, event_ + kEventTarget, pes::shape::AddressOf(to_));
+      analysis_ = At<uint64_t>(c_.match_ai + kAnalysisOfMatchAi);
+      to_read_ = true;
+    }
+    return {to_.x, to_.z};
+  }
+  search::Spot Ball() override { return {At<float>(analysis_ + kAnalysisBall), At<float>(analysis_ + kAnalysisBall + 8)}; }
+  float Heading_deg() override {
+    if (!heading_read_) {
+      heading_ = At<float>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamHeading);
+      heading_read_ = true;
+    }
+    return heading_;
+  }
+  float BearingOf_rad(float x, float z) override { return Call<float>(s_, pes_fn_140A92D40, x, z); }
+  float Difference_deg(float one, float other) override { return Call<float>(s_, pes_fn_14043A0A0, one, other); }
+
+  uint32_t Kicker() const { return kicker_; }
+  uint64_t Analysis() const { return analysis_; }
+
+ private:
+  PesState& s_;
+  const Context& c_;
+  uint64_t event_ = 0, analysis_ = 0;
+  uint32_t kicker_ = 0;
+  pes::Vec3 to_{};
+  float heading_ = 0.0f;
+  bool to_read_ = false, heading_read_ = false;
+};
+
+// What the search reads once for the side.
+struct AcrossSide {
+  uint64_t analysis, list, ctx_at, team_arg, run;
+  float end, own_line;
+  uint8_t forward, held;
+};
+
+class AcrossMan final : public search::AcrossMan {
+ public:
+  AcrossMan(PesState& s, const Context& c, const AcrossSide& side, uint32_t man, uint32_t kicker)
+      : s_(s), c_(c), a_(side), man_(man), kicker_(kicker), slot_(NumberInTeam(man)) {}
+
+  bool IsTheKicker() override { return man_ == kicker_; }
+  bool MayRunAtAll() override { return Call<bool>(s_, pes_fn_140593430, c_.match_ai, c_.team, man_, kMayRunCheck); }
+  bool IsAmongThoseWhoMayRun() override { return (At<int32_t>(c_.team + kTeamMayRun) >> slot_) & 1; }
+  bool OrderLetsHimRun() override {
+    const uint32_t order = At<uint32_t>(c_.team + kTeamOrders + 4 * slot_);
+    return Call<bool>(s_, pes_fn_140A40000, order, kSecondLine, man_, a_.team_arg);
+  }
+  int RoleNumberNow() override { return At<int32_t>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamRolesNow + 4 * slot_); }
+  bool RolesThreeAndFourStay() override { return a_.held != 0; }
+  bool IsHeldBack() override { return Call<bool>(s_, pes_fn_140611BD0, a_.ctx_at, man_); }
+  bool HasPlayingStyle(int style) override {
+    const uint64_t styles = Call<uint64_t>(s_, pes_fn_140A489D0, Main(), c_.side);
+    return Call<bool>(s_, pes_fn_140A64030, man_, style, styles, c_.team);
+  }
+  search::Spot Place() override {
+    if (!body_) body_ = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
+    return {At<float>(body_ + kBodyPlace), At<float>(body_ + kBodyPlace + 8)};
+  }
+  float Forward() override { return float(int8_t(a_.forward)); }
+  float EndOfPitch() override { return At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchFar); }
+  bool Past(float line, float along, float slack) override { return Call<bool>(s_, pes_fn_140A4C720, line, along, a_.forward, slack); }
+  bool BehindTheBall(float slack) override { return Call<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, man_, slack); }
+  float TowardGoal_deg() override { return Call<float>(s_, pes_fn_140439F90, a_.analysis, a_.forward, man_); }
+  int Rank() override {
+    return At<uint8_t>(Call<uint64_t>(s_, pes_fn_140A714E0, a_.analysis, uint32_t(a_.forward)) + man_ + kRanksOfMen);
+  }
+  float OwnLine() override { return a_.own_line; }
+  bool TakesTheRun() override { return Call<bool>(s_, pes_fn_14060D4D0, c_.match_ai, man_, a_.run + kRunAcrossSpot); }
+
+ private:
+  PesState& s_;
+  const Context& c_;
+  const AcrossSide& a_;
+  const uint32_t man_, kicker_;
+  const uint64_t slot_;
+  uint64_t body_ = 0;
+};
+
+// (run, ctx, team, mask) -> true: this search answers, the mask holds its man
+void AcrossSearch(PesState& s) {
+  const uint64_t run = s.gpr[RCX], ctx_at = s.gpr[RDX], team_arg = s.gpr[R8], mask = s.gpr[R9];
+  const Context& c = At<Context>(ctx_at);
+  const search::Numbers numbers;
+  s.gpr[RAX] = 0;
+  AcrossMoment moment(s, c);
+  if (!search::IsPlayedAcross(moment, numbers)) return;
+  AcrossSide side{};
+  side.ctx_at = ctx_at;
+  side.team_arg = team_arg;
+  side.run = run;
+  side.forward = At<uint8_t>(c.team + kTeamForward);
+  side.end = At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchFar);
+  side.analysis = At<uint64_t>(c.match_ai + kAnalysisOfMatchAi);
+  side.list = Call<uint64_t>(s, pes_fn_140A714E0, side.analysis, uint32_t(side.forward));
+  side.held = Call<uint8_t>(s, pes_fn_140611C20, ctx_at);
+  side.own_line = At<float>(side.analysis + kAnalysisOwnLine + kAnalysisLineBytes * int64_t(c.side));
+  for (int place = 0; place < kTeamSize; ++place) {
+    const uint32_t man = NearestTheGoal(side.list, c.side, place);
+    if (man >= pes::shape::kPlayers) continue;
+    AcrossMan he(s, c, side, man, moment.Kicker());
+    if (!search::ComesInFromTheFarSide(he, moment, numbers)) continue;
+    At<uint32_t>(run + kRunAcrossMan) = man;
+    At<uint32_t>(mask) |= 1u << NumberInTeam(man);
+    s.gpr[RAX] = 1;
+    return;
+  }
+}
+
 }  // namespace
 
+PES_REPLACE_ANSWERS(140610A30, AcrossSearch, 1, {s.gpr[RCX] + kRunAcrossMan, 4}, {s.gpr[RCX] + kRunAcrossSpot, 12}, {s.gpr[R9], 4})
 PES_REPLACE_ANSWERS(1406121E0, WideSearch, 1, {s.gpr[RCX] + kRunWideMan, 4}, {s.gpr[R9], 4})
 PES_REPLACE_ANSWERS(14060F9F0, SetUpSearch, 4)

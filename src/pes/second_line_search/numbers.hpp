@@ -22,6 +22,23 @@ struct Numbers {
   float wide_man_short_of_end_m = 3.0f;      // and no farther forward than this short of the goal line
   float wide_other_side_m = 3.0f;            // across the pitch from the ball: at most this far beyond the middle
   float wide_wanted_inside_lane_m = 3.0f;    // where he is wanted: this far inside the lane, on the side of the ball
+
+  // The search while a pass of ours is played across (0x140610A30).
+  float across_after_the_kick_s = 0.15f;      // not before this long after the kick
+  float across_least_off_heading_deg = 55.0f; // the ball lies off the side's heading, seen from where it was played to, by at least this
+  float across_most_off_heading_deg = 125.0f; // and at most this
+  float across_most_to_target_m2 = 484.0f;    // squared metres from the ball to where it was played
+  float across_nearest_across_ball_m = 7.5f;  // his z differs from the ball's by at least this
+  float across_farthest_across_ball_m = 30.0f;// and at most this
+  float across_most_along_ball_m = 13.0f;     // his x differs from the ball's by at most this
+  float across_from_end_m = 18.0f;            // he is at most this far short of the goal line
+  float across_ball_slack_m = 12.0f;          // of the test against the ball
+  float across_not_slack_m = -5.0f;           // 0x140A4C9A0 must answer no with this
+  float across_yet_slack_m = -15.0f;          // and yes with this
+  float across_off_goal_deg = 15.0f;          // 0x140439F90 for him differs from the heading by at least this
+  float across_off_own_line_m = 7.0f;         // his x differs from the analysis' line (+0x38) by at least this
+  int across_least_role = 3;                  // roles below stay
+  int across_role_held_last = 4;              // when 0x140611C20 answers yes, roles up to this stay too
 };
 
 }  // namespace pes::second_line_search
