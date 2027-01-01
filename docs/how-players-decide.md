@@ -194,3 +194,7 @@ speed class, kick kind and receiver. The command goes to the man's movement, whi
    lay on the stack there. What reads it is not traced. Two bytes of padding after it are only carried along. It matters for the rewrite: a function
    written by hand that runs earlier on the same stack leaves other things there, and no check of that function or of the pass shows it; only a whole
    match does. That is why the rewritten spine calls translated functions at PES's own stack depth.
+
+Written by hand but not yet built or compared: [the keeper's questions](../src/pes/keeper_asks/README.md), [the open lanes](../src/pes/open_lanes/README.md),
+[the watch on a man](../src/pes/watch_of_man/README.md), [the ticks to run](../src/pes/ticks_to_run/README.md), [is a run over](../src/pes/run_is_over/README.md),
+[may he go there](../src/pes/may_go_there/README.md) and the smaller ones named in [the handover](../src/pes/keeper_dive/HANDOVER.md).

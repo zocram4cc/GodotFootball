@@ -50,3 +50,5 @@ A whole match, 39,270 frames, is the same with PES's functions and with ours (de
 byte by byte.
 
 Evidence: [pes-re-goalkeeper](../../../docs/re/pes-re-goalkeeper.md), sections 11 and 12. That report takes the number 33185 for a state of the ball; it is a player's.
+
+`1421153C0` and `1405083A0` are written by hand, unproven: [keeper_asks](../keeper_asks/README.md).
