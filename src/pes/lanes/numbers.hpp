@@ -43,6 +43,11 @@ struct Numbers {
 
   // Putting two lists of men in order (rank_lists.hpp).
   uint32_t no_place = 10;               // the place noted for a man in neither list
+
+  // Whether one opponent alone watches a place (only_him_near.hpp).
+  uint32_t least_level = 100;           // from this level byte up the answer is no, OPEN what it counts
+  float others_clear_m2 = 25.0f;        // m2: 5 m over the ground, no other opponent closer
+  float furthest_m2 = 1000000.0f;       // m2: the nearest is looked for within 1 km
 };
 inline constexpr Numbers kNumbers{};
 
