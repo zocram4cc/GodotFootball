@@ -250,6 +250,7 @@ if(_pes_frame_layer)
       src/pes/run_point/pes_adapter.cpp
       src/pes/offer_spot/pes_adapter.cpp
       src/pes/restart_stand/pes_adapter.cpp
+      src/pes/motion_step/pes_adapter.cpp
       src/pes/defender_tackle/tackle.cpp
       src/pes/defender_tackle/pes_adapter.cpp
       src/pes/keeper_save/save.cpp
