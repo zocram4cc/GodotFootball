@@ -40,3 +40,5 @@ other leftovers on the stack and one float of the brain came out different ([how
 
 - The last value PES gives its cone (1) has no known meaning.
 - What the goalkeeper's own carry (choice 19) makes him do.
+
+`plain_command_adapter.cpp`: 0x14210F090 by hand. UNPROVEN: not built, not compared.
