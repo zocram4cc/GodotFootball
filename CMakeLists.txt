@@ -235,6 +235,7 @@ if(_pes_frame_layer)
       src/pes/cover_sides/pes_adapter.cpp
       src/pes/coach_waiting/pes_adapter.cpp
       src/pes/restart_stand/pes_adapter.cpp
+      src/pes/bench_place/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
       src/pes/second_line_run/pes_adapter.cpp
