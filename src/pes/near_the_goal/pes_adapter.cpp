@@ -15,7 +15,7 @@ namespace {
 
 using namespace pes::carrier;
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8 };
 constexpr uint64_t kFrame = 0x38, kPickAi = 0x00, kPickSide = 0x10, kAiAnalysis = 0x18, kAnalysisBall = 0x2482C, kTeamForward = 0x254;
@@ -24,20 +24,20 @@ constexpr uint64_t kAnalysisRanking = 0x24710, kRankOfMan = 0xAE;
 class Him {
  public:
   Him(PesState& s, uint64_t pick, uint64_t nth) : s_(s), pick_(pick), nth_(nth), analysis_(At<uint64_t>(At<uint64_t>(pick) + kAiAnalysis)) {
-    way_ = At<uint8_t>(Call<uint64_t>(s, pes_fn_140A48A30, Main(), At<uint32_t>(pick + kPickSide)) + kTeamForward);
+    way_ = At<uint8_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), At<uint32_t>(pick + kPickSide)) + kTeamForward);
   }
-  float LineForTheBall() { return Call<float>(s_, pes_fn_14062ACF0, At<uint64_t>(pick_ + kPickAi), At<uint32_t>(pick_ + kPickSide)); }  // INF
+  float LineForTheBall() { return CallFromPesFrame<float>(s_, pes_fn_14062ACF0, At<uint64_t>(pick_ + kPickAi), At<uint32_t>(pick_ + kPickSide)); }  // INF
   float BallUp() const { return float(int8_t(way_)) * At<float>(analysis_ + kAnalysisBall); }
   float FromTheGoal() {
     const uint32_t man = At<uint32_t>(pick_ + kPickSide) * kTeamSize + At<uint32_t>(nth_);
-    Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man);
+    CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man);
     const uint64_t analysis = At<uint64_t>(At<uint64_t>(pick_ + kPickAi) + kAiAnalysis);
     float squared = 0;
     if (man <= 21) {
       const uint64_t rank = At<uint8_t>(analysis + kAnalysisRanking + kRankOfMan + man) + (int32_t(man) < kTeamSize ? 0 : kTeamSize);
       squared = At<float>(analysis + kAnalysisRanking + rank * 8);
     }
-    return Call<float>(s_, pes_fn_1415A1780, squared);
+    return CallFromPesFrame<float>(s_, pes_fn_1415A1780, squared);
   }
 
  private:
