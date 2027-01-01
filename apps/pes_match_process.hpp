@@ -38,6 +38,7 @@ struct Call {
   uint64_t va, rcx, rdx;
   float seconds = 0;
 };
+void StartFromCapture();  // the processor as the state was captured with, for a call from outside
 void Run(const Call& call);
 // The same with up to four whole-number arguments, and what comes back in rax.
 uint64_t CallPes(uint64_t va, std::initializer_list<uint64_t> arguments);
