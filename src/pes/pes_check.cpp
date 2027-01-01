@@ -13,6 +13,7 @@
 #include <vector>
 
 #include <execinfo.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 extern "C" const char __executable_start;
@@ -197,6 +198,8 @@ void ForTallies(const std::function<void(const char*, uint64_t, uint64_t, uint64
   for (const auto& [name, t] : g_tally)
     if (t.calls) told(name.c_str(), t.calls, t.differ, t.by_itself);
 }
+
+bool g_is_a_copy = false;
 
 uint64_t ReplacedDiffer() {
   uint64_t n = 0;
@@ -432,10 +435,67 @@ void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), voi
   g_differences += differs;
 }
 
+namespace {
+
+// PES_CHECK_ORDERS=N: so many calls of each function that gives orders are compared (kOrdersEach without it, none with 0).
+constexpr uint64_t kOrdersEach = 200;
+constexpr unsigned kCopyLimit_s = 600;
+// How a copy of the match ends, so that no other end is taken for one: kCompared and what it found.
+constexpr int kCompared = 64, kDiffers = 1, kByItself = 2, kUnset = 4;
+
+uint64_t OrdersCompared() {
+  static const uint64_t each = [] {
+    const char* const told = std::getenv("PES_CHECK_ORDERS");
+    const uint64_t n = told ? std::strtoull(told, nullptr, 10) : kOrdersEach;
+    return ComparedInFull() ? std::min(n, ComparedInFull()) : n;  // beyond that CheckReplaced leaves calls out
+  }();
+  return each;
+}
+
+// Orders (a message, a film, the next step) cannot be given twice in the match. In a copy of it they can: it runs PES's side and ours on this very call
+// and is thrown away. What goes to other threads or out of the program is not seen.
+void CompareInACopy(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written) {
+  Tally& tally = *KnownBy(name).tally;
+  std::fflush(stderr);
+  const pid_t copy = fork();
+  if (copy == 0) {
+    g_is_a_copy = true;
+    g_before_call = nullptr;
+    std::signal(SIGALRM, SIG_DFL);
+    alarm(kCopyLimit_s);
+    const Tally before = tally;
+    CheckReplaced(s, name, theirs, ours, written, 0);
+    std::fflush(stderr);
+    KeepLineCounts();
+    _exit(kCompared | (tally.differ > before.differ ? kDiffers : 0) | (tally.by_itself > before.by_itself ? kByItself : 0) | (tally.unset > before.unset ? kUnset : 0));
+  }
+  if (copy < 0) return;
+  int ended = 0;
+  while (waitpid(copy, &ended, 0) < 0) {}
+  ++tally.calls;
+  const int found = WIFEXITED(ended) ? WEXITSTATUS(ended) : 0;
+  if (!(found & kCompared)) {
+    std::fprintf(stderr, "check %s, call %llu: ENDED in its copy, %s %d\n", name, static_cast<unsigned long long>(tally.calls), WIFSIGNALED(ended) ? "signal" : "with",
+                 WIFSIGNALED(ended) ? WTERMSIG(ended) : found);
+    ++tally.differ, ++tally.by_itself;
+    return;
+  }
+  tally.unset += (found & kUnset) != 0;
+  if (!(found & kDiffers)) return;
+  ++tally.differ, ++tally.reported;
+  tally.by_itself += (found & kByItself) != 0;
+}
+
+}  // namespace
+
+// A function that gives orders: compared in a copy of the match, call by call; in a copy already, like any other.
 void CheckNothing(PesState& s, void (*theirs)(PesState&), void (*ours)(PesState&), const char* name, std::initializer_list<Written> written) {
-  if (!g_in_theirs && g_named_below) g_named_below->insert(g_named_below->end(), written.begin(), written.end());
   if (g_in_theirs) return RunWithinTheirs(s, theirs);
-  if (KnownBy(name).is_left) return theirs(s);
+  const Known& known = KnownBy(name);
+  if (known.is_left) return theirs(s);
+  if (g_is_a_copy) return CheckReplaced(s, name, theirs, ours, written, 0);
+  if (known.tally->calls < OrdersCompared()) CompareInACopy(s, name, theirs, ours, written);
+  if (g_named_below) g_named_below->insert(g_named_below->end(), written.begin(), written.end());
   const char* const outer_name = std::exchange(g_ours_now, name);
   ours(s);
   g_ours_now = outer_name;
