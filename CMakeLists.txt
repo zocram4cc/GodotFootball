@@ -173,6 +173,7 @@ if(_pes_frame_layer)
       src/pes/task_grade/pes_adapter.cpp
       src/pes/head_height_time/pes_adapter.cpp
       src/pes/target_ahead_empty/pes_adapter.cpp
+      src/pes/goal_view_ahead/pes_adapter.cpp
       src/pes/carrier_dribble/pes_adapter.cpp
       src/pes/carrier_kick/pes_adapter.cpp
       src/pes/carrier_safe_pass/pes_adapter.cpp
