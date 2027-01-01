@@ -149,6 +149,7 @@ void OneMansThink(PesState& s) {
   constexpr uint64_t kBelow = 0x918;  // seven registers and 0x8E0 bytes
   const uint64_t mind = s.gpr[RCX], command = s.gpr[RDX];
   s.gpr[RSP] -= kBelow;
+  At<uint64_t>(s.gpr[RSP] + 0x38) = uint64_t(-2);  // PES writes it in its frame; something below reads it
   Think(s, mind, command);
   s.gpr[RSP] += kBelow;
 }

@@ -86,6 +86,7 @@ void RunOneTick(PesState& s) {
   const uint64_t entry = s.gpr[RSP];
   Director he(s, entry - kFrame);
   s.gpr[RSP] = entry - kFrame;
+  At<uint64_t>(s.gpr[RSP] + 0x70) = uint64_t(-2);  // PES writes it in its frame; something below reads it
   Tick(he, Numbers{});
   s.gpr[RSP] = entry;
 }

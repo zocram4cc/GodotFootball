@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "../defence_memory.hpp"
+#include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "../runs/memory.hpp"
 #include "../runs/runs.hpp"
@@ -24,7 +25,7 @@ PES_FUNCTIONS(DECLARE)
 namespace {
 
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
 using pes::defence::kTeamForward;
 using pes::defence::kTeamHasTheBall;
 using pes::defence::NumberOf;
@@ -86,29 +87,29 @@ class Choose {
   Choose(PesState& s, uint64_t self, uint64_t orders, uint64_t ctx_at) : s_(s), self_(self), orders_(orders), ctx_at_(ctx_at), c_(At<Context>(ctx_at)) {}
 
   void Run() {
-    if (!Call<bool>(s_, pes_fn_140CA1A50, kRunSwitch)) return Said();
+    if (!CallFromPesFrame<bool>(s_, pes_fn_140CA1A50, kRunSwitch)) return Said();
     analysis_ = At<uint64_t>(c_.match_ai + kAnalysisOfMatchAi);
     pitch_ = At<uint64_t>(Main() + kMainPitch);
     if (At<uint8_t>(c_.team + kTeamHasTheBall) == 0 || At<int32_t>(At<uint64_t>(Main() + kMainMatch) + kMatchPlay) != kInPlay) return Said();
-    const uint32_t not_him = Call<uint32_t>(s_, pes_fn_140A63020, c_.match_ai, c_.side);
-    if (not_him >= kPlayers || !Call<bool>(s_, pes_fn_140A4CA60, c_.match_ai, c_.side)) return Said();
+    const uint32_t not_him = CallFromPesFrame<uint32_t>(s_, pes_fn_140A63020, c_.match_ai, c_.side);
+    if (not_him >= kPlayers || !CallFromPesFrame<bool>(s_, pes_fn_140A4CA60, c_.match_ai, c_.side)) return Said();
     const uint64_t event = Event();
     if (At<int32_t>(event + kEventUnknown1C) == kEventUnknown5 && At<int32_t>(event + kEventKind) == kEvent3) {
       const uint32_t played = At<uint32_t>(At<uint64_t>(Main() + kMainMatch) + kMatchTicksPlayed);
-      if (played < uint32_t(int64_t(Call<float>(s_, pes_fn_141E532D0) * kSettled_s + kRounding))) return Said();
+      if (played < uint32_t(int64_t(CallFromPesFrame<float>(s_, pes_fn_141E532D0) * kSettled_s + kRounding))) return Said();
     }
     match_ = At<uint64_t>(Main() + kMainMatch);
     const uint32_t clock = At<uint32_t>(match_ + kMatchFrame);
     const uint32_t kind = At<uint32_t>(event + kEventKind);
     if ((kind - 1 <= 2 || kind == kEvent16) && int(std::fabs(float(int32_t(clock - At<uint32_t>(event + kEventFrame))))) < kEventFresh) return Said();
 
-    Call(s_, pes_fn_14061C120, self_, ctx_at_, orders_);
-    Call(s_, pes_fn_14061BC50, self_, ctx_at_, orders_);
-    wanted_ = Call<uint8_t>(s_, pes_fn_140642D00, c_.match_ai, c_.side);
+    CallFromPesFrame(s_, pes_fn_14061C120, self_, ctx_at_, orders_);
+    CallFromPesFrame(s_, pes_fn_14061BC50, self_, ctx_at_, orders_);
+    wanted_ = CallFromPesFrame<uint8_t>(s_, pes_fn_140642D00, c_.match_ai, c_.side);
     CountThoseIn();
     if (At<int32_t>(self_ + kState) == kSaid) TellThoseIn();
     if (count_ >= wanted_) {
-      if (count_ <= 2) Call(s_, pes_fn_14061CB00, self_, ctx_at_, orders_);
+      if (count_ <= 2) CallFromPesFrame(s_, pes_fn_14061CB00, self_, ctx_at_, orders_);
       return;
     }
     const uint64_t latest = Event();
@@ -118,14 +119,14 @@ class Choose {
 
  private:
   void Said() { At<int64_t>(self_ + kState) = kSaid; }  // PES writes eight bytes
-  uint64_t Event() { return Call<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(c_.match_ai + kEventsOfMatchAi), 0); }
-  uint64_t Body(uint32_t player) { return Call<uint64_t>(s_, pes_fn_140A48A10, Main(), player); }
+  uint64_t Event() { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(c_.match_ai + kEventsOfMatchAi), 0); }
+  uint64_t Body(uint32_t player) { return CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), player); }
   float Pitch(uint64_t line) const { return At<float>(pitch_ + line); }
   float BallX() const { return At<float>(analysis_ + kAnalysisBall); }
   float BallZ() const { return At<float>(analysis_ + kAnalysisBall + 8); }
   float F() const { return float(int8_t(forward_)); }
-  bool Past(float a, float b, float slack) { return Call<bool>(s_, pes_fn_140A4C720, a, b, forward_, slack); }
-  bool Ordered(int what, uint32_t whom = kWholeTeam) { return Call<bool>(s_, pes_fn_140A63950, c_.match_ai, c_.side, what, whom); }
+  bool Past(float a, float b, float slack) { return CallFromPesFrame<bool>(s_, pes_fn_140A4C720, a, b, forward_, slack); }
+  bool Ordered(int what, uint32_t whom = kWholeTeam) { return CallFromPesFrame<bool>(s_, pes_fn_140A63950, c_.match_ai, c_.side, what, whom); }
   static bool SameSide(float a, float b) { return (0.0f > a) == (0.0f > b); }
   uint32_t ManStates(uint32_t man) const { return At<int32_t>(orders_ + kTeamStates + 4 * man); }
   uint8_t Note(uint64_t team, uint32_t man) const { return At<uint8_t>(team + kTeamRunNotes + kTeamRunNoteBytes * man); }
@@ -143,10 +144,10 @@ class Choose {
         listed_[listed_count_++] = player;
         continue;
       }
-      const uint64_t measures = Call<uint64_t>(s_, pes_fn_140A714E0, analysis_, forward_);
+      const uint64_t measures = CallFromPesFrame<uint64_t>(s_, pes_fn_140A714E0, analysis_, forward_);
       const uint8_t rank = player < kPlayers ? At<uint8_t>(measures + player + kRanksOfMen) : 0;
       const uint64_t body = Body(player);
-      if (rank < kBestRanks && width > std::fabs(At<float>(body + kBodyX + 8)) && Call<bool>(s_, pes_fn_1405A4830, c_.match_ai, player, 0, 1))
+      if (rank < kBestRanks && width > std::fabs(At<float>(body + kBodyX + 8)) && CallFromPesFrame<bool>(s_, pes_fn_1405A4830, c_.match_ai, player, 0, 1))
         ++count_;
     }
   }
@@ -158,30 +159,30 @@ class Choose {
       if (player >= kPlayers) continue;
       uint8_t how = Note(orders_, NumberOf(player));
       if (how != kNote6 && how != kNote7) {
-        how = Call<uint8_t>(s_, pes_fn_140617CA0, ctx_at_, player, AddressOf(listed_));
+        how = CallFromPesFrame<uint8_t>(s_, pes_fn_140617CA0, ctx_at_, player, AddressOf(listed_));
         player = listed_[i];
       }
-      Call(s_, pes_fn_140A42A30, orders_, NumberOf(player), how);
+      CallFromPesFrame(s_, pes_fn_140A42A30, orders_, NumberOf(player), how);
     }
   }
 
   // The men of the side in the analysis' order, each marked by how near the nearest opponent is and what counts for him; best first.
   void Mark(Marks& marks) {
-    const uint64_t measures = Call<uint64_t>(s_, pes_fn_140A714A0, analysis_, forward_);
+    const uint64_t measures = CallFromPesFrame<uint64_t>(s_, pes_fn_140A714A0, analysis_, forward_);
     for (auto& man : marks.men) man = {kWholeTeam, 0.0f};
     marks.count[0] = marks.count[1] = 0;
     for (uint8_t& rank : marks.ranks) rank = kUnranked;
-    Call(s_, pes_fn_140A50250, c_.match_ai, c_.side, 2);
-    const bool graded = Call<int>(s_, pes_fn_140A50250, c_.match_ai, c_.side, 2) > 0;
+    CallFromPesFrame(s_, pes_fn_140A50250, c_.match_ai, c_.side, 2);
+    const bool graded = CallFromPesFrame<int>(s_, pes_fn_140A50250, c_.match_ai, c_.side, 2) > 0;
     for (int i = 0; i < kTeamSize; ++i) {
       const uint32_t player = At<Ranked>(measures + sizeof(Ranked) * (c_.side * kTeamSize + i)).player;
       if (player >= kPlayers) continue;
       float mark = std::sqrt(MeasureOf(measures, player));
-      if (Call<bool>(s_, pes_fn_140644F10, c_.match_ai, player)) mark += kBetter;
-      if (Call<bool>(s_, pes_fn_140644210, c_.match_ai, player)) mark += kBetter;
-      if (graded && Call<bool>(s_, pes_fn_14061B590, ctx_at_, player)) mark += kBetter;
+      if (CallFromPesFrame<bool>(s_, pes_fn_140644F10, c_.match_ai, player)) mark += kBetter;
+      if (CallFromPesFrame<bool>(s_, pes_fn_140644210, c_.match_ai, player)) mark += kBetter;
+      if (graded && CallFromPesFrame<bool>(s_, pes_fn_14061B590, ctx_at_, player)) mark += kBetter;
       const uint32_t man = player % kTeamSize;
-      const Role role = RoleIn(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side), man);
+      const Role role = RoleIn(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side), man);
       const uint64_t he = Body(player) + kBodyX;
       const float hx = At<float>(he), hz = At<float>(he + 8);
       if (role < kSecondStriker) {
@@ -193,7 +194,7 @@ class Choose {
       marks.men[marks.count[team] + team * kTeamSize] = {player, mark};
       ++marks.count[team];
     }
-    Call(s_, pes_fn_140A79640, AddressOf(marks), 0);
+    CallFromPesFrame(s_, pes_fn_140A79640, AddressOf(marks), 0);
   }
 
   void SendMen(uint32_t not_him) {
@@ -205,25 +206,25 @@ class Choose {
     const bool wide_ball = F() * BallX() > box_edge && std::fabs(BallZ()) > Pitch(kPitchHalfWidth) - kInsideWide_m && six > std::fabs(BallZ());
     std::array<uint32_t, kMostListed> sent;
     sent.fill(kWholeTeam);
-    const uint32_t other_man = uint32_t(Call<int>(s_, pes_fn_140617A10, ctx_at_));
+    const uint32_t other_man = uint32_t(CallFromPesFrame<int>(s_, pes_fn_140617A10, ctx_at_));
     const float their_line = At<float>(analysis_ + kAnalysisTheirLine + kAnalysisLineBytes * (c_.side == 0));
-    const bool loose = Call<bool>(s_, pes_fn_140643F50, c_.match_ai, c_.side);
-    const float first_line = Call<float>(s_, pes_fn_140599D90, c_.match_ai, c_.side);
+    const bool loose = CallFromPesFrame<bool>(s_, pes_fn_140643F50, c_.match_ai, c_.side);
+    const float first_line = CallFromPesFrame<float>(s_, pes_fn_140599D90, c_.match_ai, c_.side);
     uint32_t pending = kWholeTeam;
     uint8_t near = 0;
     for (int i = 0; i < kTeamSize && count_ < wanted_; ++i) {
       const uint32_t player = marks.men[c_.side * kTeamSize + i].player;
       if (player >= kPlayers || At<uint8_t>(match_ + kMatchOnPitch + player) == 0 || player == not_him) continue;
       const uint32_t man = player % kTeamSize;
-      const bool kept = Call<bool>(s_, pes_fn_140A41B30, orders_, kConcept1, man) && !Call<bool>(s_, pes_fn_140A41B80, orders_, kConcept1, player);
+      const bool kept = CallFromPesFrame<bool>(s_, pes_fn_140A41B30, orders_, kConcept1, man) && !CallFromPesFrame<bool>(s_, pes_fn_140A41B80, orders_, kConcept1, player);
       if (!kept && !MayBeSent(player, man)) continue;
-      if (Call<bool>(s_, pes_fn_140A53460, c_.match_ai, player)) continue;
-      if (Call<bool>(s_, pes_fn_140A42210, orders_ + kTeamUnknownC48, player)) continue;
+      if (CallFromPesFrame<bool>(s_, pes_fn_140A53460, c_.match_ai, player)) continue;
+      if (CallFromPesFrame<bool>(s_, pes_fn_140A42210, orders_ + kTeamUnknownC48, player)) continue;
       if (Ordered(kInstruction8, player)) continue;
-      const bool free = Call<bool>(s_, pes_fn_140643A30, c_.match_ai, c_.side, player);
-      if (!free && !Call<bool>(s_, pes_fn_1405A8290, c_.match_ai, player, 0)) continue;
+      const bool free = CallFromPesFrame<bool>(s_, pes_fn_140643A30, c_.match_ai, c_.side, player);
+      if (!free && !CallFromPesFrame<bool>(s_, pes_fn_1405A8290, c_.match_ai, player, 0)) continue;
       if (At<uint16_t>(orders_ + kTeamKeptMen) >> man & 1) continue;
-      if (!Call<bool>(s_, pes_fn_140596240, c_.match_ai, orders_, player)) continue;
+      if (!CallFromPesFrame<bool>(s_, pes_fn_140596240, c_.match_ai, orders_, player)) continue;
       const uint64_t he = Body(player) + kBodyX;
       if (Past(first_line, At<float>(he), kFirstLine_m)) continue;
       if (!(loose && near <= 1) && !wide_ball) {
@@ -239,12 +240,12 @@ class Choose {
       if (!to_the_box && !kept && !(near <= wanted_ && role > kDefensiveMidfielder && free) && !InTheRightPlace(he, role, near, box, their_line)) continue;
       const int32_t state = int32_t(man < uint32_t(kTeamSize) ? ManStates(man) : 0);
       if (!kept) {
-        const int priority = Call<int>(s_, pes_fn_140A40110, state, player, orders_);
-        if (Call<int>(s_, pes_fn_140A40050, kCenteringGet) > priority) continue;
+        const int priority = CallFromPesFrame<int>(s_, pes_fn_140A40110, state, player, orders_);
+        if (CallFromPesFrame<int>(s_, pes_fn_140A40050, kCenteringGet) > priority) continue;
       }
       if (ManStates(man) == kCenteringGet) continue;
-      if (Call<bool>(s_, pes_fn_140645BA0, c_.match_ai, player)) continue;
-      if (Call<bool>(s_, pes_fn_140644320, c_.match_ai, player)) continue;
+      if (CallFromPesFrame<bool>(s_, pes_fn_140645BA0, c_.match_ai, player)) continue;
+      if (CallFromPesFrame<bool>(s_, pes_fn_140644320, c_.match_ai, player)) continue;
       if (Ordered(kInstruction1) && (box - kOffBall_m > F() * BallX() || !free) && Crowded(he, player, man, role, six)) continue;
 
       // Two may be sent; a third waits to see that a better one does not follow him.
@@ -254,12 +255,12 @@ class Choose {
         if (!Past(At<float>(other + kBodyX), At<float>(he), kBehindPending_m)) {
           add = pending;
           pending = kWholeTeam;
-        } else if (count_ < 2 && Call<bool>(s_, pes_fn_14061B830, ctx_at_, player, AddressOf(sent))) {
+        } else if (count_ < 2 && CallFromPesFrame<bool>(s_, pes_fn_14061B830, ctx_at_, player, AddressOf(sent))) {
           if (i < kTeamSize - 1 && marks.men[c_.side * kTeamSize + i + 1].player < kPlayers) continue;
           add = pending;
           pending = kWholeTeam;
         }
-      } else if (count_ < 2 && Call<bool>(s_, pes_fn_14061B830, ctx_at_, player, AddressOf(sent))) {
+      } else if (count_ < 2 && CallFromPesFrame<bool>(s_, pes_fn_14061B830, ctx_at_, player, AddressOf(sent))) {
         pending = player;
         continue;
       }
@@ -274,10 +275,10 @@ class Choose {
     for (int i = 0; i < wanted_; ++i) {
       const uint32_t player = sent[i];
       if (player >= kPlayers) continue;
-      const uint8_t how = Call<uint8_t>(s_, pes_fn_140617CA0, ctx_at_, player, AddressOf(listed_));
+      const uint8_t how = CallFromPesFrame<uint8_t>(s_, pes_fn_140617CA0, ctx_at_, player, AddressOf(listed_));
       const uint32_t man = player % kTeamSize;
-      Call(s_, pes_fn_140A42940, orders_, man, kCenteringGet);
-      Call(s_, pes_fn_140A42A30, orders_, man, how);
+      CallFromPesFrame(s_, pes_fn_140A42940, orders_, man, kCenteringGet);
+      CallFromPesFrame(s_, pes_fn_140A42A30, orders_, man, how);
       Said();
     }
   }
@@ -299,17 +300,17 @@ class Choose {
   bool BeyondTheBall(uint64_t he, float box) {
     if (!Past(BallX(), At<float>(he), kBehind_m)) return true;
     if (box - kShortOfBox_m > F() * BallX()) return false;
-    return Call<bool>(s_, pes_fn_140694EE0, c_.match_ai, c_.side, 0);
+    return CallFromPesFrame<bool>(s_, pes_fn_140694EE0, c_.match_ai, c_.side, 0);
   }
 
   // With instruction 1 given: not out on the far side from a spot of his, and no winger, side midfielder or second striker where 0x1406405C0 says no.
   bool Crowded(uint64_t he, uint32_t player, uint32_t man, Role role, float six) {
-    const uint64_t team = Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side);
+    const uint64_t team = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side);
     if (!SameSide(At<float>(he + 8), BallZ())) {
       const float spot = At<float>(team + kTeamSpotZ + kTeamSpotBytes * man);
       if (std::fabs(spot) > six && std::fabs(BallZ() - spot) > kFarAside_m) return true;
     }
-    if (!Call<bool>(s_, pes_fn_1406405C0, c_.match_ai, c_.team + kTeamUnknownC48, player, 0)) return false;
+    if (!CallFromPesFrame<bool>(s_, pes_fn_1406405C0, c_.match_ai, c_.team + kTeamUnknownC48, player, 0)) return false;
     if (role == kWinger || role == kSideMidfielder) return true;
     return role == kSecondStriker && std::fabs(At<float>(c_.team + kTeamSpotX + kTeamSpotBytes * man)) > six &&
            At<uint8_t>(c_.team + kTeamUnknown87CC) > 2;
@@ -325,8 +326,9 @@ class Choose {
 
 // (the kind's object, the team's orders, what the manager handed out): sets men off by itself, answers nothing
 void CenteringGetChoose(PesState& s) {
-  const uint64_t self = s.gpr[RCX], orders = s.gpr[RDX];
-  Choose(s, self, orders, s.gpr[R8]).Run();
+  const uint64_t self = s.gpr[RCX], orders = s.gpr[RDX], third = s.gpr[R8];
+  const pes::StackRoom room(s, 0x248);  // PES: five pushes and 0x220
+  Choose(s, self, orders, third).Run();
 }
 
 }  // namespace
