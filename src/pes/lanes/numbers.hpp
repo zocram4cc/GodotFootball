@@ -97,6 +97,11 @@ struct Numbers {
   float size_unit = 180.0f;             // what the man's size byte is divided by (cm, OPEN)
   int height_kind = 2;                  // OPEN: what 0x140A6D400 is asked
   int touch_action = 57;                // OPEN: passed to 0x1405912D0
+
+  // A mate near the ball (mate_near_ball.hpp).
+  uint32_t first_marked_kind = 3;       // OPEN: this kind and the next
+  float most_ahead_m = 4.0f;            // m along the direction of play
+  float mate_from_ball_m2 = 324.0f;     // m2: 18 m
 };
 inline constexpr Numbers kNumbers{};
 
