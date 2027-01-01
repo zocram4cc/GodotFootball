@@ -1,0 +1,115 @@
+// The diagonal run, PES's run through the defence away from the man on the ball. No address of PES's here: the match is asked through Match
+// (pes_adapter.cpp).
+#pragma once
+#include <cstdint>
+
+#include "../vectors.hpp"
+#include "numbers.hpp"
+
+namespace pes::diagonal_run {
+
+inline constexpr uint32_t kPlayers = 22, kTeamSize = 11;  // a man's number from 22 on: nobody
+inline constexpr int kDiagonalOrder = 0x21, kOtherOrder = 0x2F;  // OPEN what 0x2F is
+
+// A list of men by a value, as 0x140A79640 puts it in order: PES's own layout.
+struct Entry {
+  uint32_t player;
+  float value;
+};
+struct Ranking {
+  Entry men[2][kTeamSize];
+  uint8_t count[2], rank[kPlayers];
+};
+static_assert(sizeof(Ranking) == 0xC8);
+
+enum class Kind : uint8_t { kAnybody = 0, kBehindTheMarker = 2, kToAPoint = 3 };
+// What the mask leaves in the run: who, which kind, and the place of a run to a point.
+struct Chosen {
+  uint32_t men;
+  Kind kind;
+};
+
+// What is asked of the match for the side the manager works for.
+class Match {
+ public:
+  virtual int Side() const = 0;
+  virtual bool MustRunRegardless() = 0;               // the team block's +0xB6E0 (OPEN)
+  virtual float AngleBetween(float a, float b) = 0;   // 0x14043A020, unsigned degrees
+  virtual float LeastSpeedOfTheBallMan() = 0;         // km/h, PES's setting 0xBD +0x54
+  virtual Vec3 VelocityToo(uint32_t player) = 0;      // 0x140A6C780, metres a tick
+  virtual float BearingOf(const Vec3& going) = 0;     // 0x14046F230
+  virtual float BallUpIn(float seconds) = 0;          // PES's prediction, towards the goal we attack
+  virtual float UpOfTheLine() = 0;                    // the analysis' line of our side (OPEN), +(side+3)*20, up our attack
+  virtual float ToKmh(float a_tick) = 0;              // 0x14042D470
+  virtual float BodyBearing(uint32_t player) = 0;     // 0x1404AB8E0
+  virtual bool IsKicking(uint32_t player) = 0;        // 0x140A6E340 of his motion
+  virtual bool RunIsSwitchedOn() = 0;                 // 0x140CA1A50, yes in the finished game
+  virtual bool InPlay() = 0;
+  virtual bool WeHaveTheBall() = 0;
+  virtual uint32_t Carrier() = 0;                     // PES's own, may be nobody
+  virtual bool IsUrgedOn() = 0;                       // grade 0 of our man on the ball (OPEN), 0x140A50250
+  virtual uint32_t TeamsManForTheBall() = 0;          // the team block's +0x78 (OPEN)
+  virtual int RoleOf(uint32_t number) = 0;
+  virtual bool PassesTheRoleGate(uint32_t player) = 0;  // 0x1406405C0 over the team's +0xC48 (OPEN)
+  virtual float Across(uint32_t player) = 0;
+  virtual float BallAcross() = 0;
+  virtual float PitchGoalAreaHalfWidth() = 0;
+  virtual float PitchHalfWidth() = 0;                 // the pitch's +0x4
+  virtual bool BallInHisCone(uint32_t player, float cone, float reach) = 0;  // 0x140A53DA0 up our attack
+  virtual int Motion(uint32_t player) = 0;
+  virtual float Facing(uint32_t player) = 0;
+  virtual float AttackHeading() = 0;
+  virtual float Turn(float from, float to) = 0;       // signed degrees
+  virtual bool IsTheReference(uint32_t player) = 0;   // the manager's man on the ball
+  virtual uint32_t Reference() = 0;
+  virtual float FpsAsFloat() = 0;
+  virtual int RunAge(uint32_t number) = 0;
+  virtual bool MustEnd(uint32_t player) = 0;          // 0x140695800
+
+  virtual uint32_t LeftOutOfPoints() = 0;             // 0x140A63020 (OPEN)
+  virtual void AskBeforePoints() = 0;                 // 0x140599D90, its answer unused (OPEN)
+  virtual uint32_t InOrderOfRank(int nth) = 0;        // the analysis' men of our side
+  virtual float MeasureOf(uint32_t player) = 0;       // the analysis' value of a man there
+  virtual int Order(uint32_t number) = 0;             // in the block the search is asked with
+  virtual bool IsFree(uint32_t number_order, uint32_t player) = 0;  // the priority gate for a diagonal
+  virtual bool MotionFlag(uint32_t player, int bit) = 0;  // of his motion's flags at +8
+  virtual uint32_t SinceLast(uint32_t player, int order) = 0;  // ticks
+  virtual bool IsBusy(uint32_t player) = 0;           // 0x1405A7FE0 (OPEN)
+  virtual bool IsAtAPoint(uint32_t player) = 0;       // 0x140615770
+  virtual bool PointFor(uint32_t player, Vec3& point) = 0;  // 0x1406966A0
+  virtual int OrderGroup(int order) = 0;              // 0x140A40050
+  virtual bool HoldsBack(uint32_t number) = 0;        // our team block +0x8C1F + number (OPEN)
+  virtual int PositionClass(uint32_t player) = 0;     // 0x140A580A0 of his record
+  virtual bool MayStillTakePart(uint32_t player) = 0;
+  virtual bool IsNamed(uint32_t number) = 0;          // the analysis' flag word (OPEN), +0x24D38/+0x24D44
+  virtual bool IsReadyToRun(uint32_t player) = 0;     // 0x140615180
+  virtual bool MayRunBehind(uint32_t player) = 0;     // 0x140593BD0 (OPEN)
+  virtual int Tracked(uint32_t player) = 0;           // 0x140A58320 of his record (OPEN)
+  virtual float Speed(uint32_t player) = 0;           // along the ground, metres a tick
+  virtual float PerTick(float kmh) = 0;
+  virtual uint32_t MarkerOf(uint32_t player) = 0;
+  virtual bool HasTimeOnTheBall(uint32_t player) = 0; // OPEN, 0x140A4C9A0
+  virtual void PlaceToAimAt(uint32_t player, Vec3& place) = 0;  // 0x140596C30 (OPEN)
+  virtual float FarnessOfPlace(uint32_t player, const Vec3& place) = 0;  // 0x14059A1F0 (OPEN)
+  virtual Vec3 Place(uint32_t player) = 0;
+  virtual Vec3 BallPlace() = 0;
+  virtual float ArcTangent(float x, float z) = 0;     // radians
+  virtual bool OpponentInCone(uint32_t of, float bearing, float cone, float reach) = 0;  // 0x140A4E720
+  virtual bool PassLooksOn(uint32_t player) = 0;      // 0x140615AC0
+  virtual void Sort(Ranking& list) = 0;               // 0x140A79640
+};
+
+// The man the run is made off: PES's man on the ball, or, when PES names none and he is graded on, the team's.
+uint32_t ManOnTheBall(Match& m);
+// The ball is not in front of him, up our attack, unless he is an outlet by role (3, 4, 6, 9) anyway.
+bool HasNoBallInFront(Match& m, uint32_t player, const Numbers& n);
+bool Stops(Match& m, uint32_t player, const Numbers& n);
+
+// The first man of the side, in order, who can run to a point of his own: marks him, and says where.
+bool RunToAPoint(Match& m, uint32_t& men, Vec3& point, const Numbers& n);
+// The first, by the list with the men inside the ball put ahead, who can run behind his marker: marks him.
+bool RunBehindTheMarker(Match& m, uint32_t& men, const Numbers& n);
+// Who may, and of which kind; `point` is written only for a run to a point.
+Chosen WhoMay(Match& m, Vec3& point, const Numbers& n);
+
+}  // namespace pes::diagonal_run

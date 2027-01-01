@@ -1,0 +1,254 @@
+// The diagonal run (action 0x21) where PES asks it: what diagonal.hpp's Match asks, read out of PES's memory, and PES's functions.
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+
+#include "../defence_memory.hpp"
+#include "../pes_replace.hpp"
+#include "../runs/memory.hpp"
+#include "../runs/runs.hpp"
+#include "../team_shape.hpp"
+#include "diagonal.hpp"
+
+#define PES_FUNCTIONS(X)                                                                                                                             \
+  X(140CA1A50) X(140A48A30) X(140A48A10) X(140A489F0) X(140A48910) X(140A627E0) X(140A50250) X(1406405C0) X(140A53DA0) X(14043A0A0) X(14043A020)   \
+  X(141E532D0) X(141E5D4C0) X(140A401C0) X(140695800) X(140A63020) X(140599D90) X(140A714E0) X(140A40000) X(140A40050) X(140A4E120) X(1405A7FE0)   \
+  X(140615770) X(1406966A0) X(140A580A0) X(1405A4830) X(140615180) X(140593BD0) X(140A58320) X(140A6C6D0) X(1404C8DC0) X(140A62850) X(140A4C9A0)   \
+  X(140596C30) X(14059A1F0) X(140A92D40) X(140A4E720) X(140615AC0) X(140A79640) X(140A6C780) X(14046F230) X(140A6CF70) X(14042D470) X(1404AB8E0)   \
+  X(140A6E340)
+#define DECLARE(va) void pes_fn_##va(PesState& s);
+PES_FUNCTIONS(DECLARE)
+#undef DECLARE
+#undef PES_FUNCTIONS
+
+namespace {
+
+using pes::At;
+using pes::Call;
+using pes::Vec3;
+using pes::runs::Context;
+using pes::runs::kBodyX;
+using pes::shape::AddressOf;
+using pes::shape::Main;
+using namespace pes::diagonal_run;
+
+enum { RAX = 0, RCX = 1, RDX = 2, R8 = 8, R9 = 9 };
+
+constexpr uint64_t kMainMatch = 0x270, kMainPitch = 0x2AA8, kMainBall = 0x40, kAnalysisOfMatchAi = 0x18, kAnalysisBall = 0x2482C,
+                   kAnalysisNamedAny = 0x24D38, kAnalysisNamed = 0x24D44, kAnalysisLines = 20;
+constexpr uint64_t kTeamRoles = 0x4C00, kTeamRoleGate = 0xC48, kTeamManForTheBall = 0x78, kTeamMustRun = 0xB6E0, kTeamHoldsBack = 0x8C1F;
+constexpr uint64_t kBodyFacing = 0x554, kMotionCode = 0x01, kMotionFlags = 0x08, kSettingLeastSpeed = 0x54;
+constexpr int kRunSwitch = 0x1F, kLeastSpeedSetting = 0xBD;
+constexpr float kVelocity = 0.6944444444444444f;
+constexpr uint64_t kRunMen = 0x288, kRunKind = 0x28C, kRunPoint = 0x290;  // of the run's object
+
+class PesMatch : public Match {
+ public:
+  // team: the block the searches are asked with.
+  PesMatch(PesState& s, const Context& c, uint64_t team) : s_(s), c_(c), team_(team) {}
+
+  int Side() const override { return c_.side; }
+  bool RunIsSwitchedOn() override { return Call<bool>(s_, pes_fn_140CA1A50, kRunSwitch); }
+  bool InPlay() override { return At<int32_t>(At<uint64_t>(Main() + kMainMatch) + pes::shape::kMatchPlay) == pes::shape::kInPlay; }
+  bool WeHaveTheBall() override { return At<uint8_t>(Ours() + pes::defence::kTeamHasTheBall) != 0; }
+  bool MustRunRegardless() override { return At<uint8_t>(Ours() + kTeamMustRun) != 0; }
+  uint32_t Carrier() override { return Call<uint32_t>(s_, pes_fn_140A627E0, c_.match_ai, 0); }
+  bool IsUrgedOn() override { return Call<int>(s_, pes_fn_140A50250, c_.match_ai, c_.side, 0) > 0; }
+  uint32_t TeamsManForTheBall() override { return At<uint32_t>(Ours() + kTeamManForTheBall); }
+  int RoleOf(uint32_t number) override { return At<int32_t>(Ours() + kTeamRoles + 4 * number); }
+  bool PassesTheRoleGate(uint32_t player) override { return Call<bool>(s_, pes_fn_1406405C0, c_.match_ai, Ours() + kTeamRoleGate, player, 1); }
+  float Across(uint32_t player) override { return At<float>(Body(player) + kBodyX + 8); }
+  float BallAcross() override { return At<float>(Analysis() + kAnalysisBall + 8); }
+  float PitchGoalAreaHalfWidth() override { return At<float>(At<uint64_t>(Main() + kMainPitch) + 0x1C); }
+  float PitchHalfWidth() override { return At<float>(At<uint64_t>(Main() + kMainPitch) + 0x04); }
+  bool BallInHisCone(uint32_t player, float cone, float reach) override {
+    return Call<bool>(s_, pes_fn_140A53DA0, c_.match_ai, player, Analysis() + kAnalysisBall, At<float>(Ours() + pes::defence::kTeamAttackHeading), cone,
+                      reach, 0.0f);
+  }
+  int Motion(uint32_t player) override { return At<uint8_t>(MotionRecord(player) + kMotionCode); }
+  float Facing(uint32_t player) override { return At<float>(Body(player) + kBodyFacing); }
+  float AttackHeading() override { return At<float>(c_.team + pes::defence::kTeamAttackHeading); }
+  float Turn(float from, float to) override { return Call<float>(s_, pes_fn_14043A0A0, from, to); }
+  float AngleBetween(float a, float b) override {
+    const float other = b;
+    return Call<float>(s_, pes_fn_14043A020, a, AddressOf(other));
+  }
+  bool IsTheReference(uint32_t player) override { return c_.reference == player; }
+  uint32_t Reference() override { return c_.reference; }
+  float FpsAsFloat() override { return Call<float>(s_, pes_fn_141E532D0); }
+  int RunAge(uint32_t number) override {
+    const uint64_t latest = Call<uint64_t>(s_, pes_fn_140A401C0, Ours() + pes::runs::kTeamHistory + pes::runs::kHistoryBytes * number, 0);
+    return int(At<uint32_t>(latest + pes::runs::kHistoryNow) - At<uint32_t>(latest + pes::runs::kHistorySince));
+  }
+  bool MustEnd(uint32_t player) override { return Call<bool>(s_, pes_fn_140695800, c_.match_ai, player); }
+
+  uint32_t LeftOutOfPoints() override { return Call<uint32_t>(s_, pes_fn_140A63020, c_.match_ai, c_.side); }
+  void AskBeforePoints() override { Call(s_, pes_fn_140599D90, c_.match_ai, c_.side); }
+  uint32_t InOrderOfRank(int nth) override { return At<uint32_t>(Measures() + 8 * uint64_t(c_.side * int(kTeamSize) + nth)); }
+  float MeasureOf(uint32_t player) override { return pes::runs::MeasureOf(Measures(), player); }
+  int Order(uint32_t number) override { return At<int32_t>(team_ + pes::runs::kTeamStates + 4 * number); }
+  bool IsFree(uint32_t order, uint32_t player) override { return Call<bool>(s_, pes_fn_140A40000, order, kDiagonalOrder, player, team_); }
+  bool MotionFlag(uint32_t player, int bit) override { return (At<uint64_t>(MotionRecord(player) + kMotionFlags) >> bit) & 1; }
+  uint32_t SinceLast(uint32_t player, int order) override { return Call<uint32_t>(s_, pes_fn_140A4E120, c_.match_ai, player, order); }
+  bool IsBusy(uint32_t player) override { return Call<bool>(s_, pes_fn_1405A7FE0, c_.match_ai, player, 1); }
+  bool IsAtAPoint(uint32_t player) override { return Call<bool>(s_, pes_fn_140615770, AddressOf(c_), player); }
+  bool PointFor(uint32_t player, Vec3& point) override { return Call<bool>(s_, pes_fn_1406966A0, c_.match_ai, player, AddressOf(point)); }
+  int OrderGroup(int order) override { return Call<int>(s_, pes_fn_140A40050, order); }
+  bool HoldsBack(uint32_t number) override { return At<uint8_t>(c_.team + kTeamHoldsBack + number) != 0; }
+  int PositionClass(uint32_t player) override { return Call<uint8_t>(s_, pes_fn_140A580A0, Record(player)); }
+  bool MayStillTakePart(uint32_t player) override { return Call<bool>(s_, pes_fn_1405A4830, c_.match_ai, player, 0, 1); }
+  bool IsNamed(uint32_t number) override {
+    return At<uint8_t>(Analysis() + kAnalysisNamedAny) != 0 && ((At<int32_t>(Analysis() + kAnalysisNamed) >> number) & 1) != 0;
+  }
+  bool IsReadyToRun(uint32_t player) override { return Call<bool>(s_, pes_fn_140615180, AddressOf(c_), player); }
+  bool MayRunBehind(uint32_t player) override { return Call<bool>(s_, pes_fn_140593BD0, c_.match_ai, player); }
+  int Tracked(uint32_t player) override { return Call<int>(s_, pes_fn_140A58320, Record(player)); }
+  float Speed(uint32_t player) override {
+    const uint64_t body = Body(player);
+    const float per = kVelocity / FpsAsFloat();
+    Vec3 out{};
+    const Vec3 v = At<Vec3>(Call<uint64_t>(s_, pes_fn_140A6C6D0, body, AddressOf(out), per));
+    return std::sqrt(v.z * v.z + v.x * v.x);
+  }
+  float PerTick(float kmh) override { return Call<float>(s_, pes_fn_1404C8DC0, kmh); }
+  uint32_t MarkerOf(uint32_t player) override { return Call<uint32_t>(s_, pes_fn_140A62850, c_.match_ai, player); }
+  bool HasTimeOnTheBall(uint32_t player) override { return Call<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, player, 0.0f); }
+  void PlaceToAimAt(uint32_t player, Vec3& place) override { Call(s_, pes_fn_140596C30, AddressOf(place), c_.match_ai, player); }
+  float FarnessOfPlace(uint32_t player, const Vec3& place) override {
+    return Call<float>(s_, pes_fn_14059A1F0, c_.match_ai, player, AddressOf(place));
+  }
+  Vec3 Place(uint32_t player) override { return At<Vec3>(Body(player) + kBodyX); }
+  Vec3 BallPlace() override { return At<Vec3>(Analysis() + kAnalysisBall); }
+  float ArcTangent(float x, float z) override { return Call<float>(s_, pes_fn_140A92D40, x, z); }
+  bool OpponentInCone(uint32_t of, float bearing, float cone, float reach) override {
+    return Call<bool>(s_, pes_fn_140A4E720, c_.match_ai, of, bearing, cone, reach, uint8_t(0), uint8_t(0), 0.0f);
+  }
+  bool PassLooksOn(uint32_t player) override { return Call<bool>(s_, pes_fn_140615AC0, AddressOf(c_), player); }
+  void Sort(Ranking& list) override { Call(s_, pes_fn_140A79640, AddressOf(list), 0); }
+
+  float LeastSpeedOfTheBallMan() override {
+    return At<float>(Call<uint64_t>(s_, pes_fn_141E5D4C0, c_.registry, kLeastSpeedSetting) + kSettingLeastSpeed);
+  }
+  Vec3 VelocityToo(uint32_t player) override {
+    const uint64_t body = Body(player);
+    const float per = kVelocity / FpsAsFloat();
+    Vec3 out{};
+    Call(s_, pes_fn_140A6C780, body, AddressOf(out), per);
+    return out;
+  }
+  float BearingOf(const Vec3& going) override {
+    float out[4] = {};
+    Call(s_, pes_fn_14046F230, AddressOf(going), AddressOf(out));
+    return out[0];
+  }
+  float BallUpIn(float seconds) override {
+    const uint64_t ticks = uint64_t(int64_t(FpsAsFloat() * seconds + 0.5f));
+    return Forward() * At<float>(Call<uint64_t>(s_, pes_fn_140A6CF70, At<uint64_t>(Main() + kMainBall), ticks));
+  }
+  float UpOfTheLine() override { return Forward() * At<float>(Analysis() + kAnalysisLines * uint64_t(int64_t(c_.side) + 3)); }
+  float ToKmh(float a_tick) override { return Call<float>(s_, pes_fn_14042D470, a_tick); }
+  float BodyBearing(uint32_t player) override {
+    const uint64_t body = Body(player);
+    float out[4] = {};
+    return At<float>(Call<uint64_t>(s_, pes_fn_1404AB8E0, body, AddressOf(out)));
+  }
+  bool IsKicking(uint32_t player) override { return Call<bool>(s_, pes_fn_140A6E340, At<int8_t>(MotionRecord(player) + kMotionCode)); }
+
+ private:
+  uint64_t Ours() { return Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side); }
+  uint64_t Analysis() const { return At<uint64_t>(c_.match_ai + kAnalysisOfMatchAi); }
+  uint64_t Measures() { return Call<uint64_t>(s_, pes_fn_140A714E0, Analysis(), At<uint8_t>(team_ + pes::defence::kTeamForward)); }
+  float Forward() { return float(At<int8_t>(Ours() + pes::defence::kTeamForward)); }
+  uint64_t Body(uint32_t player) { return Call<uint64_t>(s_, pes_fn_140A48A10, Main(), player); }
+  uint64_t Record(uint32_t player) { return Call<uint64_t>(s_, pes_fn_140A489F0, Main(), player); }
+  uint64_t MotionRecord(uint32_t player) { return Call<uint64_t>(s_, pes_fn_140A48910, Main(), player); }
+
+  PesState& s_;
+  const Context& c_;
+  const uint64_t team_;
+};
+
+// (the run, what the manager handed out, the team) -> who may: a bit a man, or all
+void DiagonalMask(PesState& s) {
+  const uint64_t run = s.gpr[RCX];
+  const Context& c = At<Context>(s.gpr[RDX]);
+  PesMatch m(s, c, s.gpr[R8]);
+  At<uint32_t>(run + kRunMen) = 0;
+  Vec3 point{};
+  const Chosen chosen = WhoMay(m, point, Numbers{});
+  if (chosen.kind != Kind::kAnybody) {
+    At<uint32_t>(run + kRunMen) = chosen.men;
+    At<Kind>(run + kRunKind) = chosen.kind;
+    if (chosen.kind == Kind::kToAPoint) At<Vec3>(run + kRunPoint) = point;
+  }
+  s.gpr[RAX] = chosen.men;
+}
+
+// (the run, out, unused, the man) -> out: where a man of a run to a point goes, else nothing
+void DiagonalPoint(PesState& s) {
+  const uint64_t run = s.gpr[RCX], out = s.gpr[RDX];
+  const uint32_t player = uint32_t(s.gpr[R9]);
+  const uint32_t number = player < kPlayers ? player % kTeamSize : 0;
+  Vec3 point{};
+  if ((At<int32_t>(run + kRunMen) >> number) & 1) point = At<Vec3>(run + kRunPoint);
+  At<Vec3>(out) = point;
+  s.gpr[RAX] = out;
+}
+
+// (the run, what the manager handed out, the man) -> true: he stops
+void DiagonalStops(PesState& s) {
+  const Context& c = At<Context>(s.gpr[RDX]);
+  const uint32_t player = uint32_t(s.gpr[R8]);
+  PesMatch m(s, c, c.team);
+  s.gpr[RAX] = Stops(m, player, Numbers{});
+}
+
+// (what the manager handed out) -> the man the run is made off
+void DiagonalManOnTheBall(PesState& s) {
+  const Context& c = At<Context>(s.gpr[RCX]);
+  PesMatch m(s, c, c.team);
+  s.gpr[RAX] = ManOnTheBall(m);
+}
+
+// (what the manager handed out, the man) -> true: the ball is not in front of him
+void DiagonalNoBallInFront(PesState& s) {
+  const Context& c = At<Context>(s.gpr[RCX]);
+  const uint32_t player = uint32_t(s.gpr[RDX]);
+  PesMatch m(s, c, c.team);
+  s.gpr[RAX] = HasNoBallInFront(m, player, Numbers{});
+}
+
+// (the run, what the manager handed out, the team, the mask) -> true: a man was marked
+void DiagonalToAPoint(PesState& s) {
+  const uint64_t run = s.gpr[RCX], men = s.gpr[R9];
+  const Context& c = At<Context>(s.gpr[RDX]);
+  PesMatch m(s, c, s.gpr[R8]);
+  uint32_t bits = At<uint32_t>(men);
+  Vec3 point{};
+  const bool found = RunToAPoint(m, bits, point, Numbers{});
+  if (found) {
+    At<uint32_t>(men) = bits;
+    At<Vec3>(run + kRunPoint) = point;
+  }
+  s.gpr[RAX] = found;
+}
+
+void DiagonalBehindTheMarker(PesState& s) {
+  const uint64_t men = s.gpr[R9];
+  const Context& c = At<Context>(s.gpr[RDX]);
+  PesMatch m(s, c, s.gpr[R8]);
+  uint32_t bits = At<uint32_t>(men);
+  const bool found = RunBehindTheMarker(m, bits, Numbers{});
+  if (found) At<uint32_t>(men) = bits;
+  s.gpr[RAX] = found;
+}
+
+}  // namespace
+
+PES_REPLACE_ANSWERS(140614290, DiagonalMask, 4, {s.gpr[RCX] + kRunMen, 0x14})
+PES_REPLACE_ANSWERS(140612CF0, DiagonalPoint, 8, {s.gpr[RDX], 12})
+PES_REPLACE_ANSWERS(140615090, DiagonalStops, 1)
+PES_REPLACE_ANSWERS(1406138B0, DiagonalManOnTheBall, 4)
+PES_REPLACE_ANSWERS(1406134C0, DiagonalNoBallInFront, 1)
+PES_REPLACE_ANSWERS(140614610, DiagonalToAPoint, 1, {s.gpr[R9], 4}, {s.gpr[RCX] + kRunPoint, 12})
+PES_REPLACE_ANSWERS(140614810, DiagonalBehindTheMarker, 1, {s.gpr[R9], 4})
