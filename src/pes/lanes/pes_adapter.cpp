@@ -10,6 +10,7 @@
 #include "only_him_near.hpp"
 #include "pitch_parts.hpp"
 #include "rank_lists.hpp"
+#include "reaction_ticks.hpp"
 #include "up_with_the_ball.hpp"
 
 namespace {

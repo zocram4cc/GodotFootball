@@ -48,6 +48,31 @@ struct Numbers {
   uint32_t least_level = 100;           // from this level byte up the answer is no, OPEN what it counts
   float others_clear_m2 = 25.0f;        // m2: 5 m over the ground, no other opponent closer
   float furthest_m2 = 1000000.0f;       // m2: the nearest is looked for within 1 km
+
+  // Ticks before a man takes part again (reaction_ticks.hpp).
+  float near_m2 = 196.0f;               // m2: 14 m from the ball
+  float far_m2 = 676.0f;                // m2: 26 m
+  float reaction_near_s = 0.28f;        // s
+  float reaction_middle_s = 0.4f;       // s
+  float reaction_far_s = 0.6f;          // s
+  float reaction_extra_s = 0.1f;        // s: on every count
+  int action_turning = 4;               // OPEN: the record's action bytes
+  int action_counted = 7;               // OPEN
+  int action_with_ball = 40;            // OPEN
+  int state_timed_a = 5;                // OPEN: states of the man that run out
+  int state_timed_b = 7;                // OPEN
+  float state_most_s = 10.0f;           // s
+  float state_other_s = 0.3f;           // s
+  float turned_away_degrees = 140.0f;   // degrees: turned further than this, the count is doubled
+  float turn_far_m2 = 4.0f;             // m2
+  float meeting_speed = 12.9f;          // OPEN: the unit 0x14043C430 takes
+  float meeting_short_m = 2.0f;         // m
+  float ball_share = 0.8f;              // of the ball's speed
+  float km_h_per_mps = 3.6f;
+  float moving_ball_km_h = 18.0f;       // km/h
+  float speed_gap_km_h = 4.0f;          // km/h: the ball this much faster than the man
+  float speed_gap_full_km_h = 15.0f;    // km/h: the gap from which the whole addition counts
+  float late_extra_s = 0.2f;            // s
 };
 inline constexpr Numbers kNumbers{};
 
