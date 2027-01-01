@@ -259,6 +259,8 @@ if(_pes_frame_layer)
       src/pes/line_count/pes_adapter.cpp
       src/pes/furthest_line/line.cpp
       src/pes/furthest_line/pes_adapter.cpp
+      src/pes/square_ball/square.cpp
+      src/pes/square_ball/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
