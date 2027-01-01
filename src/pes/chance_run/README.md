@@ -47,3 +47,5 @@ shared with the counter, second-line and line-break runs decides (`0x140688C00`,
   computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
 
 `loose_ball.hpp`, `loose_ball_adapter.cpp`: who runs onto the ball just played (`0x140602B20`). UNPROVEN: not built, not compared.
+
+`turning_carrier_adapter.cpp`: 0x140605180 by hand. UNPROVEN: not built, not compared.
