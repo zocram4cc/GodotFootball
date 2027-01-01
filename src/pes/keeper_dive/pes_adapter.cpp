@@ -159,7 +159,7 @@ class Preparing : public Match {
   bool IsInHisPreJump() { return At<uint8_t>(Ask<uint64_t>(pes_fn_140A48910, Main(), me_) + kClipKind) == kPreJump; }
   float BoxLine() const { return At<float>(field_ + kFieldBoxLine); }
   float HalfLength() const { return At<float>(field_ + kFieldHalfLength); }
-  float PenaltyAreaWidth() const { return At<float>(field_ + kFieldGoalAreaHalfAcross); }
+  float GoalAreaHalfAcross() const { return At<float>(field_ + kFieldGoalAreaHalfAcross); }
   float BarHeight() const { return At<float>(field_ + kFieldBarHeight); }
 
   Vec3 BallNow() const { return At<Vec3>(now_); }

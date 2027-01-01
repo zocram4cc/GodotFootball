@@ -137,7 +137,7 @@ bool LookAlongTheFlight(He& he, Plan& plan, Vec3 ball, uint32_t rest, float past
     const float deep = std::abs(ball.x);
     if (past_box > deep) continue;
     const float line = he.HalfLength();
-    if (deep > line - n.before_the_line_m && he.PenaltyAreaWidth() > std::abs(ball.z)) {
+    if (deep > line - n.before_the_line_m && he.GoalAreaHalfAcross() > std::abs(ball.z)) {
       if (deep > he.HalfLength() && ball.y > he.BarHeight() + n.over_the_bar_m) {  // over the bar: he only goes there
         plan.where = ball;
         return true;

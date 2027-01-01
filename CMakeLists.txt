@@ -158,6 +158,7 @@ if(_pes_frame_layer)
       src/pes/carrier_choice/pes_adapter.cpp
       src/pes/keeper_think/pes_adapter.cpp
       src/pes/keeper_dive/pes_adapter.cpp
+      src/pes/keeper_asks/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
