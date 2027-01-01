@@ -277,6 +277,7 @@ if(_pes_frame_layer)
       src/pes/side_room/pes_adapter.cpp
       src/pes/candidate_order/pes_adapter.cpp
       src/pes/crossing_paths/pes_adapter.cpp
+      src/pes/point_for_man/pes_adapter.cpp
       src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp
