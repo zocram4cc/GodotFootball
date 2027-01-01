@@ -222,6 +222,7 @@ if(_pes_frame_layer)
       src/pes/mark_rate/pes_adapter.cpp
       src/pes/go_for_ball/pes_adapter.cpp
       src/pes/contest_ball/pes_adapter.cpp
+      src/pes/state_break/pes_adapter.cpp
       src/pes/wing_pair/pes_adapter.cpp
       src/pes/chance_who/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
