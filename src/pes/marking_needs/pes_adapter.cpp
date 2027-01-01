@@ -1,0 +1,401 @@
+// Between PES's match and the rules of this folder.
+#include <cmath>
+
+#include "../marking/marking.hpp"
+#include "../pes_replace.hpp"
+#include "may_leave.hpp"
+#include "may_swap.hpp"
+#include "other_marker.hpp"
+
+#define PES_FUNCTIONS(X) \
+  X(14062C400) X(140A48A30) X(140A48A10) X(141E5D4C0) X(140510C10) X(140A40000) X(140533BC0) X(140528380) X(140529CF0) X(14052C440) X(14052A080) X(1405276C0) \
+  X(14052EAB0) X(140A63950) X(140A48910) X(140529D30) X(140456EA0) X(141E532D0) X(141E532E0) X(14052A820) X(140A900E0) \
+  X(140A489F0) X(140A489D0) X(1408C50A0) X(14052E310) X(14052DD90) X(140A4C720) X(14052C2A0) X(140622490) X(140A4F210) X(140439F90) X(14043A0A0) X(140527140)
+#define DECLARE(va) void pes_fn_##va(PesState& s);
+PES_FUNCTIONS(DECLARE)
+#undef DECLARE
+#undef PES_FUNCTIONS
+
+namespace {
+
+using namespace pes::marking_needs;
+using pes::At;
+using pes::carrier::AddressOf;
+using pes::marking::Marking;
+using pes::marking::Side;
+
+enum Register { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
+constexpr uint64_t kFifth = 0x28, kSixth = 0x30;  // above the return address and the four home slots
+constexpr uint64_t kData = 0x1436F3DC8, kDataMatch = 0x270, kMatchOnPitch = 0x1748;
+constexpr uint64_t kTeamsAnalysis = 0x18, kAnalysisNearest = 0x22E4C, kNearestOfAMan = 200;
+constexpr uint64_t kTeamForward = 0x254, kTeamShape = 0xC48, kTeamActions = 0xA2A0;
+constexpr uint64_t kShapeLines = 0x7B88, kShapeExcluded = 0x7CC4;  // eight bytes a man, his line first; a bit a place
+constexpr uint64_t kPlayerX = 0x55C, kPlayerZ = 0x564;
+constexpr uint32_t kSettingsAsked = 0xBC;
+constexpr uint64_t kSettingsAhead = 0xD4;  // metres, whole
+constexpr int kMarkKind = 0x36;
+
+// 0x140527140's questions, answered from PES. The members are read where PES reads them.
+struct OtherMarkerInPes : Questions {
+  PesState& s;
+  Marking& marking;
+  const Side& side;
+  const uint32_t man, his;
+  const uint32_t zone_byte;
+  uint64_t analysis = 0, data = 0, match = 0, shape = 0, settings = 0, his_player = 0, man_player = 0;
+  int8_t forward = 0;
+
+  OtherMarkerInPes(PesState& state, Marking& m, const Side& sd, uint32_t man_, uint32_t his_, uint32_t zone)
+      : s(state), marking(m), side(sd), man(man_), his(his_), zone_byte(zone) {}
+
+  uint64_t Data() { return s.rd(kData, 8); }
+  uint64_t Team() { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Data(), side.side); }
+  uint64_t Player(uint32_t number) { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Data(), number); }
+
+  bool NobodyNeedsHim() override { return pes::CallFromPesFrame<bool>(s, pes_fn_14062C400, side.teams, his); }
+  float SquaredFromManToHim() override {
+    analysis = At<uint64_t>(side.teams + kTeamsAnalysis);
+    data = Data();
+    forward = At<int8_t>(Team() + kTeamForward);
+    shape = Team() + kTeamShape;
+    settings = pes::CallFromPesFrame<uint64_t>(s, pes_fn_141E5D4C0, side.constants, kSettingsAsked);
+    match = At<uint64_t>(data + kDataMatch);
+    his_player = Player(his);
+    man_player = Player(man);
+    const float z = At<float>(his_player + kPlayerZ) - At<float>(man_player + kPlayerZ);
+    const float x = At<float>(his_player + kPlayerX) - At<float>(man_player + kPlayerX);
+    return z * z + x * x;
+  }
+  bool ExcludedAreRead() override { return pes::CallFromPesFrame<bool>(s, pes_fn_140510C10, side.teams); }
+  Near Nearest(int rank) override {
+    uint64_t table = analysis + kAnalysisNearest + (his < 22 ? kNearestOfAMan * his : 0);
+    if (side.side < 2) table += uint64_t(side.side * 11 + rank) * sizeof(Near);
+    return At<const Near>(table);
+  }
+  bool OnThePitch(uint32_t other) override { return At<uint8_t>(match + kMatchOnPitch + other) != 0; }
+  int32_t TaskOf(uint32_t place) override { return At<int32_t>(Team() + kTeamActions + 4 * place); }
+  bool TaskLetsHimMark(int32_t task, uint32_t other) override {
+    const uint64_t team = Team();
+    return pes::CallFromPesFrame<bool>(s, pes_fn_140A40000, task, kMarkKind, other, team);
+  }
+  bool MayBeGiven(uint32_t place) override { return marking.available[place] != 0; }
+  bool Excluded(uint32_t place) override { return (At<int32_t>(shape + kShapeExcluded) >> place) & 1; }
+  bool ZoneAllows(uint32_t other) override {
+    alignas(16) float zone[4] = {};
+    pes::CallFromPesFrame(s, pes_fn_140533BC0, AddressOf(zone), AddressOf(side), other, his);
+    return pes::CallFromPesFrame<bool>(s, pes_fn_140528380, AddressOf(marking), AddressOf(side), his, other, zone_byte, AddressOf(zone));
+  }
+  uint8_t Verdict(uint32_t man_place, uint32_t his_place, uint32_t other_place) override {
+    return pes::CallFromPesFrame<uint8_t>(s, pes_fn_140529CF0, AddressOf(marking), man_place, his_place, other_place);
+  }
+  void Judge(uint32_t man_place, uint32_t his_place, uint32_t other_place, bool may) override {
+    if (man_place < 11 && his_place < 11 && other_place < 11)
+      At<uint8_t>(AddressOf(marking) + kVerdicts + (man_place * 11 + his_place) * 11 + other_place) = may;
+  }
+  bool OfTheBackLine(uint32_t place) override { return At<int32_t>(shape + kShapeLines + 8 * place) == 0; }
+  bool ManIsDownAtTheBackLine() override {
+    const uint64_t player = Player(man);
+    if (marking.back_men < Numbers{}.back_line_men) return false;
+    const float way = float(forward);
+    const float his_allowance = float(At<int32_t>(settings + kSettingsAhead));
+    return way * marking.back_line_x + his_allowance > way * At<float>(player + kPlayerX);
+  }
+  bool HeIsAThreat() override { return pes::CallFromPesFrame<bool>(s, pes_fn_14052C440, AddressOf(side), his); }
+  bool MayTakeFrom(uint32_t other) override {
+    return pes::CallFromPesFrame<bool>(s, pes_fn_14052A080, AddressOf(marking), AddressOf(side), man, his, other);
+  }
+  bool Swap(uint32_t other) override { return pes::CallFromPesFrame<bool>(s, pes_fn_1405276C0, AddressOf(side), man, his, other); }
+
+  static constexpr uint64_t kVerdicts = 0x14B;  // of the marking: a byte for each (man, him, other) by place
+};
+
+// (record, side, man, him, whether the zone is asked, what 0x140528380 is told) -> the other man, or 255
+void OtherMarkerOf(PesState& s) {
+  constexpr uint64_t kBelow = 0xC8;  // five registers and 0xA0 bytes
+  Marking& marking = At<Marking>(s.gpr[RCX]);
+  const Side& side = At<const Side>(s.gpr[RDX]);
+  const uint32_t man = uint32_t(s.gpr[R8]), his = uint32_t(s.gpr[R9]);
+  const bool ask_zone = uint8_t(s.rd(s.gpr[RSP] + kFifth, 1)) != 0;
+  const uint32_t zone_byte = uint8_t(s.rd(s.gpr[RSP] + kSixth, 1));
+  s.gpr[RSP] -= kBelow;
+  OtherMarkerInPes questions(s, marking, side, man, his, zone_byte);
+  const uint32_t other = OtherMarker(questions, Numbers{}, man, his, ask_zone);
+  s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = other;
+}
+
+// of the data, the field; of the match, the team and the analysis, what 0x140526890 reads
+constexpr uint64_t kDataField = 0x2AA8, kFieldBoxLine = 0x18, kFieldBoxHalfWidth = 0x1C;
+constexpr uint64_t kMatchPlay = 0x116C, kMatchFramesWithTheBall = 0x11A0, kMatchRestart = 0x1554;
+constexpr uint64_t kTeamStaysUp = 0x4B3C, kTeamPlaceKinds = 0x4C00, kTeamExcluded = 0x890C, kTeamWider = 0xA53C, kTeamBusyWords = 0xB88C;
+constexpr uint64_t kTeamLevel = 0xB8A4, kTeamHeldBack = 0xB8C4;
+constexpr uint64_t kSideLineOfCurrent = 0x3C, kSideLineOfNew = 0x44, kSideStride = 20, kBallAcross = 0x24834;
+constexpr uint64_t kMarkingHeld = 0x1D34, kMarkingCount = 0x1F16;
+constexpr uint64_t kPlayerRunX = 0x574, kPlayerRunZ = 0x57C;
+
+// 0x140526890's questions, answered from PES.
+struct LeaveInPes : LeaveQuestions {
+  PesState& s;
+  Marking& marking;
+  const Side& side;
+  const uint32_t cur, man, his, man_place;
+  const uint64_t waiting_at;
+  uint64_t team = 0, match = 0, analysis = 0;
+  int8_t forward = 0;
+
+  LeaveInPes(PesState& state, Marking& m, const Side& sd, uint32_t cur_, uint32_t man_, uint32_t his_, uint64_t waiting)
+      : s(state), marking(m), side(sd), cur(cur_), man(man_), his(his_), man_place(man_ < 22 ? man_ % 11 : 0), waiting_at(waiting) {
+    forward = At<int8_t>(Team() + kTeamForward);
+    team = Team();
+    match = At<uint64_t>(Data() + kDataMatch);
+    analysis = At<uint64_t>(side.teams + kTeamsAnalysis);
+  }
+
+  uint64_t Data() { return s.rd(kData, 8); }
+  uint64_t Team() { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Data(), side.side); }
+  uint64_t Player(uint32_t number) { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Data(), number); }
+  static float Float(uint64_t at) { return At<float>(at); }
+
+  bool MayGo() override {
+    return pes::CallFromPesFrame<bool>(s, pes_fn_14052EAB0, AddressOf(marking), AddressOf(side), man, cur, his,
+                                       uint32_t(uint16_t(marking.cooldown[man_place])), AddressOf(marking) + kMarkingCount + man_place);
+  }
+  bool TeamGoesWider() override { return At<uint8_t>(Team() + kTeamWider) != 0; }
+  int32_t Level() override {
+    int32_t level = At<int32_t>(Team() + kTeamLevel);
+    const uint64_t now = At<uint64_t>(Data() + kDataMatch);
+    if (At<int32_t>(now + kMatchPlay) != 1 && At<int32_t>(now + kMatchRestart) == 5) level = level > 2 ? 2 : level < 0 ? 0 : level;
+    return level;
+  }
+  bool Asks13() override { return pes::CallFromPesFrame<bool>(s, pes_fn_140A63950, side.teams, side.side, 13, 0xFF); }
+  int32_t RestartKind() override { return At<int32_t>(match + kMatchPlay) == 1 ? 0 : At<int32_t>(At<uint64_t>(Data() + kDataMatch) + kMatchRestart); }
+  Near NearestToCurrent(int rank) override {
+    uint64_t table = analysis + kAnalysisNearest + (int32_t(cur) < 22 ? kNearestOfAMan * cur : 0);
+    if (side.side < 2) table += uint64_t(side.side * 11 + rank) * sizeof(Near);
+    return At<const Near>(table);
+  }
+  int32_t PlaceKind(uint32_t place) override { return At<int32_t>(team + kTeamPlaceKinds + 4 * place); }
+  bool BodyBusy(uint32_t mate) override {
+    const uint64_t body = pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48910, Data(), mate);
+    return pes::CallFromPesFrame<bool>(s, pes_fn_140529D30, body);
+  }
+  bool StaysUpAtRestart(uint32_t mate) override {
+    return At<uint32_t>(team + kTeamStaysUp) == mate || ((At<int32_t>(team + kTeamExcluded) >> (mate % 11)) & 1);
+  }
+  float Forward() override { return float(forward); }
+  Body Of(uint32_t number) override {
+    const uint64_t p = Player(number);
+    return {Float(p + kPlayerX), Float(p + kPlayerZ), Float(p + kPlayerRunX), Float(p + kPlayerRunZ)};
+  }
+  bool HeldElsewhere(uint32_t place) override {
+    return At<float>(AddressOf(marking) + kMarkingHeld + 4 * place) != 0.0f || At<uint16_t>(team + kTeamBusyWords + 2 * place) != 0;
+  }
+  int32_t Marks(uint32_t place) override { return marking.marks[place]; }
+  uint32_t Opponent(uint32_t place) override {
+    uint32_t marked = uint32_t(marking.marks[place]);
+    int32_t mine = side.side;
+    const uint32_t other = pes::CallFromPesFrame<uint32_t>(s, pes_fn_140456EA0, AddressOf(&mine));
+    return other * 11 + marked;
+  }
+  int32_t FramesIn(float seconds) override {
+    const float fps = pes::CallFromPesFrame<float>(s, pes_fn_141E532D0);
+    return int32_t(uint32_t(int64_t(fps * seconds + 0.5f)));
+  }
+  bool Threat(uint32_t opponent) override { return pes::CallFromPesFrame<bool>(s, pes_fn_14052C440, AddressOf(side), opponent); }
+  float BoxLine() override { return At<float>(At<uint64_t>(Data() + kDataField) + kFieldBoxLine); }
+  float BoxHalfWidth() override { return At<float>(At<uint64_t>(Data() + kDataField) + kFieldBoxHalfWidth); }
+  bool PlaceHeldBack() override { return man_place < 11 && At<uint8_t>(team + kTeamHeldBack + man_place) != 0; }
+  float SideLineOfCurrent() override { return At<float>(analysis + kSideLineOfCurrent + kSideStride * int64_t(side.side)); }
+  bool BallFreshlyChanged(uint32_t seconds) override {
+    const uint32_t held = At<uint32_t>(At<uint64_t>(Data() + kDataMatch) + kMatchFramesWithTheBall);
+    return held < seconds * pes::CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0);
+  }
+  float SideLineOfNew() override {
+    return At<float>(At<uint64_t>(side.teams + kTeamsAnalysis) + kSideLineOfNew + kSideStride * int64_t(side.side));
+  }
+  float BallAcross() override { return At<float>(At<uint64_t>(side.teams + kTeamsAnalysis) + kBallAcross); }
+  bool SomebodyWaits(uint32_t& waiting) override {
+    waiting = At<uint32_t>(waiting_at);
+    return waiting < 22 && waiting != man;
+  }
+  void Asks14() override {
+    waiting_player = Player(At<uint32_t>(waiting_at));
+    man_player = Player(man);
+    pes::CallFromPesFrame<bool>(s, pes_fn_140A63950, side.teams, side.side, 14, his);
+  }
+  uint64_t waiting_player = 0, man_player = 0, cur_player = 0, his_player = 0;
+  bool ComesBefore(uint32_t waiting) override {
+    cur_player = Player(cur);
+    his_player = Player(his);
+    return pes::CallFromPesFrame<bool>(s, pes_fn_14052A820, AddressOf(marking), AddressOf(side), man, waiting, his);
+  }
+  bool RunsCross(uint32_t) override {
+    return pes::CallFromPesFrame<bool>(s, pes_fn_140A900E0, man_player + kPlayerX, cur_player + kPlayerX, waiting_player + kPlayerX,
+                                       his_player + kPlayerX);
+  }
+};
+
+// (record, side, his man's place, man, the new opponent, who waits) -> whether he may leave
+void MayLeave(PesState& s) {
+  constexpr uint64_t kBelow = 0x128;  // eight registers and 0xE8 bytes
+  Marking& marking = At<Marking>(s.gpr[RCX]);
+  const Side& side = At<const Side>(s.gpr[RDX]);
+  const uint32_t place = uint32_t(s.gpr[R8]), man = uint32_t(s.gpr[R9]);
+  const uint32_t his = uint32_t(s.rd(s.gpr[RSP] + kFifth, 4));
+  const uint64_t waiting = s.rd(s.gpr[RSP] + kSixth, 8);
+  const uint32_t cur = (side.side == 0 ? 11u : 0u) + place;
+  s.gpr[RSP] -= kBelow;
+  LeaveInPes questions(s, marking, side, cur, man, his, waiting);
+  const bool may = MayLeaveHisMan(questions, Numbers{}, cur, man, his);
+  s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = may;
+}
+
+constexpr uint64_t kTeamSheet = 0x8E08, kTeamHeading = 0x250, kTeamSetCount = 0xA544, kTeamNamed = 0xB8D0, kTeamLineOfMan = 0x87D0;
+constexpr uint64_t kFieldMiddleHalfWidth = 0x14, kAnalysisLine = 0x40, kMarkingStolenBy = 0x1F24, kMarkingWhom = 0x1F50, kMarkingBy = 0x1F7C;
+constexpr uint64_t kSeventh = 0x38;
+constexpr int kPlanMansMark = 3;
+
+// 0x14052EAB0's questions, answered from PES.
+struct SwapInPes : SwapQuestions {
+  PesState& s;
+  Marking& marking;
+  const Side& side;
+  const uint32_t man, cur, his, other_side, man_place;
+  const int16_t cooldown;
+  const uint64_t counter_at;
+  uint64_t analysis = 0, field = 0, match = 0, team = 0, him_player = 0, cur_player = 0;
+  int8_t forward = 0;
+  float line = 0, ball = 0;
+  int32_t line_of_man = 0;
+  Body old{}, fresh{};
+
+  SwapInPes(PesState& state, Marking& m, const Side& sd, uint32_t man_, uint32_t cur_, uint32_t his_, int16_t cooldown_, uint64_t counter)
+      : s(state), marking(m), side(sd), man(man_), cur(cur_), his(his_), other_side(sd.side == 0 ? 1 : 0),
+        man_place(man_ < 22 ? man_ % 11 : 0), cooldown(cooldown_), counter_at(counter) {
+    forward = At<int8_t>(Team(side.side) + kTeamForward);
+    pes::CallFromPesFrame<uint64_t>(s, pes_fn_141E5D4C0, side.constants, kSettingsAsked);  // the answer is not used
+    him_player = Player(his);
+    cur_player = Player(cur);
+    pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A489F0, Data(), cur);  // the answer is not used
+    analysis = At<uint64_t>(side.teams + kTeamsAnalysis);
+    const uint64_t data = Data();
+    field = At<uint64_t>(data + kDataField);
+    line = At<float>(analysis + kAnalysisLine + kSideStride * int64_t(side.side));
+    match = At<uint64_t>(data + kDataMatch);
+    pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A489D0, data, other_side);  // the answer is not used
+    team = Team(side.side);
+  }
+
+  uint64_t Data() { return s.rd(kData, 8); }
+  uint64_t Team(uint32_t which) { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Data(), which); }
+  uint64_t Player(uint32_t number) { return pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Data(), number); }
+  uint32_t MarkerBefore() { return marking.marker_before[his < 22 ? his % 11 : 0]; }
+  bool Ask(void (*fn)(PesState&), uint32_t first, uint32_t second) {
+    return pes::CallFromPesFrame<bool>(s, fn, AddressOf(marking), AddressOf(side), man, first, second);
+  }
+
+  bool PlanKeepsHim() override {
+    const int32_t n = pes::CallFromPesFrame<int32_t>(s, pes_fn_1408C50A0, team + kTeamSheet, man_place, kPlanMansMark);
+    const uint32_t number = other_side * 11 + uint32_t(n);
+    return number <= 21 && At<uint8_t>(match + kMatchOnPitch + number) != 0;
+  }
+  bool HeldElsewhere() override { return man_place < 11 && At<float>(AddressOf(marking) + kMarkingHeld + 4 * man_place) != 0.0f; }
+  bool Asks13() override { return pes::CallFromPesFrame<bool>(s, pes_fn_140A63950, side.teams, side.side, 13, 0xFF); }
+  int32_t Level() override {
+    int32_t level = At<int32_t>(Team(side.side) + kTeamLevel);
+    const uint64_t now = At<uint64_t>(Data() + kDataMatch);
+    if (At<int32_t>(now + kMatchPlay) != 1 && At<int32_t>(now + kMatchRestart) == 5) level = level > 2 ? 2 : level < 0 ? 0 : level;
+    return level;
+  }
+  bool MarkedHimBefore() override { return man == MarkerBefore(); }
+  bool NoMarkerBefore() override { return MarkerBefore() > 21; }
+  bool Threat(uint32_t opponent) override { return pes::CallFromPesFrame<bool>(s, pes_fn_14052C440, AddressOf(side), opponent); }
+  bool JustTakenOffThisMan() override { return cooldown > 0 && At<uint32_t>(AddressOf(marking) + kMarkingStolenBy + 4 * man_place) == man; }
+  bool Asks14(uint32_t opponent) override {
+    return pes::CallFromPesFrame<bool>(s, pes_fn_140A63950, side.teams, side.side, 14, opponent);
+  }
+  bool TeamNames(uint32_t opponent) override { return At<uint32_t>(team + kTeamNamed) == opponent; }
+  bool PlaceHeldBack() override { return man_place < 11 && At<uint8_t>(team + kTeamHeldBack + man_place) != 0; }
+  bool Says52E310(uint32_t first, uint32_t second) override { return Ask(pes_fn_14052E310, first, second); }
+  bool Says52DD90(uint32_t first, uint32_t second) override { return Ask(pes_fn_14052DD90, first, second); }
+  bool BehindTheLine(float margin) override {
+    return pes::CallFromPesFrame<uint8_t>(s, pes_fn_140A4C720, line, At<float>(him_player + kPlayerX), uint8_t(forward), margin) == 1;
+  }
+  bool TeamSettingEarly(float seconds) override {
+    if (At<uint8_t>(team + kTeamWider) == 0) return false;
+    const float fps = pes::CallFromPesFrame<float>(s, pes_fn_141E532D0);
+    return uint32_t(int64_t(fps * seconds + 0.5f)) < At<uint32_t>(team + kTeamSetCount);
+  }
+  bool Says52C2A0(uint32_t opponent) override {
+    return pes::CallFromPesFrame<bool>(s, pes_fn_14052C2A0, AddressOf(side), man, opponent);
+  }
+  bool Says622490(uint32_t opponent) override {
+    return pes::CallFromPesFrame<bool>(s, pes_fn_140622490, AddressOf(side), man, opponent);
+  }
+  void BeforeTheTurns() override {
+    line_of_man = At<int32_t>(team + kTeamLineOfMan + 8 * man_place);
+    alignas(16) float unused[4] = {};
+    pes::CallFromPesFrame(s, pes_fn_140A4F210, AddressOf(unused), uint8_t(forward));
+    ball = At<float>(analysis + kBallAcross);
+  }
+  int32_t LineOfMan() override { return line_of_man; }
+  static Body Where(uint64_t player) { return {At<float>(player + kPlayerX), At<float>(player + kPlayerZ), 0.0f, 0.0f}; }
+  void TurnsTo(float& to_cur, float& to_him) override {
+    pes::CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Data(), man);  // the answer is not used
+    old = Where(cur_player);
+    fresh = Where(him_player);
+    const uint64_t theirs = Team(other_side);
+    const uint8_t back = uint8_t(-forward);
+    const float heading = At<float>(theirs + kTeamHeading);
+    auto turn = [&](uint32_t opponent) {
+      const float way = pes::CallFromPesFrame<float>(s, pes_fn_140439F90, analysis, back, opponent);
+      return std::fabs(pes::CallFromPesFrame<float>(s, pes_fn_14043A0A0, heading, way));
+    };
+    to_cur = turn(cur);
+    to_him = turn(his);
+  }
+  float Forward() override { return float(forward); }
+  Body Old() override { return old; }
+  Body New() override { return fresh; }
+  float CurrentXNow() override { return At<float>(cur_player + kPlayerX); }
+  float CurrentZNow() override { return At<float>(cur_player + kPlayerZ); }
+  float BallAcross() override { return ball; }
+  float BoxLine() override { return At<float>(field + kFieldBoxLine); }
+  float BoxHalfWidth() override { return At<float>(field + kFieldBoxHalfWidth); }
+  float MiddleHalfWidth() override { return At<float>(field + kFieldMiddleHalfWidth); }
+  uint32_t OtherForCurrent() override {
+    return pes::CallFromPesFrame<uint32_t>(s, pes_fn_140527140, AddressOf(marking), AddressOf(side), man, cur, 0, 0);
+  }
+  bool IsMarkerBefore(uint32_t other) override { return other == MarkerBefore(); }
+  bool MayTakeFrom(uint32_t other) override {
+    return pes::CallFromPesFrame<bool>(s, pes_fn_14052A080, AddressOf(marking), AddressOf(side), man, his, other);
+  }
+  void Taken() override {
+    At<uint8_t>(counter_at) = 1;
+    At<uint32_t>(AddressOf(marking) + kMarkingWhom + 4 * man_place) = his;
+    At<uint32_t>(AddressOf(marking) + kMarkingBy + 4 * man_place) = man;
+  }
+};
+
+// (record, side, man, the opponent he has, the new one, his place's cooldown, his place's counter) -> whether he may be taken off
+void MaySwapOf(PesState& s) {
+  constexpr uint64_t kBelow = 0x148;  // seven registers and 0x110 bytes
+  Marking& marking = At<Marking>(s.gpr[RCX]);
+  const Side& side = At<const Side>(s.gpr[RDX]);
+  const uint32_t man = uint32_t(s.gpr[R8]), cur = uint32_t(s.gpr[R9]);
+  const uint32_t his = uint32_t(s.rd(s.gpr[RSP] + kFifth, 4));
+  const int16_t cooldown = int16_t(s.rd(s.gpr[RSP] + kSixth, 2));
+  const uint64_t counter = s.rd(s.gpr[RSP] + kSeventh, 8);
+  s.gpr[RSP] -= kBelow;
+  SwapInPes questions(s, marking, side, man, cur, his, cooldown, counter);
+  const bool may = MaySwap(questions, Numbers{}, cur, his);
+  s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = may;
+}
+
+}  // namespace
+
+PES_REPLACE_ANSWERS(14052EAB0, MaySwapOf, 1, {s.gpr[RCX], sizeof(Marking)}, {s.rd(s.gpr[RSP] + kSeventh, 8), 1})
+PES_REPLACE_ANSWERS(140526890, MayLeave, 1, {s.gpr[RCX], sizeof(Marking)})
+PES_REPLACE_ANSWERS(140527140, OtherMarkerOf, 4, {s.gpr[RCX], sizeof(Marking)})

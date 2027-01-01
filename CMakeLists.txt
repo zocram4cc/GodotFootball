@@ -261,6 +261,10 @@ if(_pes_frame_layer)
       src/pes/marking/may_mark.cpp
       src/pes/marking/plan.cpp
       src/pes/marking/set_pieces.cpp
+      src/pes/marking_needs/other_marker.cpp
+      src/pes/marking_needs/may_leave.cpp
+      src/pes/marking_needs/may_swap.cpp
+      src/pes/marking_needs/pes_adapter.cpp
       src/pes/mark_place/place.cpp
       src/pes/mark_place/choose.cpp
       src/pes/mark_place/pes_adapter.cpp

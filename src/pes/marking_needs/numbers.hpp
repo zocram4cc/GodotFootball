@@ -1,0 +1,54 @@
+#pragma once
+#include <cstdint>
+
+namespace pes::marking_needs {
+
+struct Numbers {
+  // Squared metres. The others are walked nearest the opponent first; one farther from him than the man himself by more than this, in squared
+  // distance, ends the walk (0x1425A2670).
+  float farther_squared_m2 = 400.0f;
+  // Back men the back line's depth must be taken from before a back man is held to it (0x140527595).
+  uint8_t back_line_men = 3;
+  // The two things a man does (the team's action of each man) with which he is taken without asking what he is doing; OPEN what they are.
+  int32_t free_task_a = 0x36, free_task_b = 0x3A;
+
+  // --- whether a man may leave the opponent he has for another (0x140526890) ---
+  // Metres around the opponent he has in which a team mate is looked for to have that one (0x14259BE0C), and the wider radius of a team with its
+  // own setting at +0xA53C (0x14259BE1C).
+  float cover_radius_m = 15.0f, cover_radius_wide_m = 20.0f;
+  // A mate farther up than the opponent by more than this cannot have him (0x14259BDF4).
+  float cover_ahead_m = 8.0f;
+  // Seconds ahead the opponents' places are looked at (0x142588200).
+  float ahead_s = 0.1f;
+  // Metres short of the line the field keeps at +0x18 that already count as there (0x14259BDF0).
+  float before_box_m = 7.0f;
+  // Seconds of the side's ball count under which a man past the field's +0x18 line counts (the 5 in 0x140526E81).
+  uint32_t fresh_seconds = 5;
+  // How far the new man may be behind the side's line at +0x44 (0x14259BE1C), metres.
+  float behind_line_m = 20.0f;
+  // The one he has is this much farther up than the new one: leave him (0x1425656C0).
+  float farther_up_m = 4.0f;
+  // Same side of the pitch, farther up and this much wider than the new one: leave him (0x14259222C).
+  float wider_m = 5.0f;
+
+  // --- may he be taken off him at all (0x14052EAB0) ---
+  // Degrees or radians as 0x14043A0A0 gives them (OPEN): what the one he has is credited when this man marked the new one before (0x142588210),
+  // and what the new one must beat, less for a threat (0x14259BE1C, 0x14259BE0C).
+  float marked_him_before_bonus = 10.0f, turn_margin = 20.0f, turn_margin_threat = 15.0f;
+  // The line 0x140A4C720 is asked about, metres (0x14259BE1C).
+  float line_margin_m = 20.0f;
+  // Seconds against the team's count at +0xA544 (0x1425656C0).
+  float early_seconds = 4.0f;
+  // Metres inside the field's half width at +0x1C that still count as the middle (0x14259222C).
+  float touchline_margin_m = 5.0f;
+  // Metres past the field's +0x18 line, our side of it, that the new man must be inside (the 20 in 0x14052F0E6).
+  float box_margin_m = 20.0f;
+  // The held-back man goes for one at most this much farther up; also the new one's extra width from the ball (0x14259222C).
+  float nearly_level_m = 5.0f;
+  // The one he has is wide and no more than this farther up than the new one (0x142588210).
+  float wide_level_m = 10.0f;
+  // Metres past the field's +0x14 that still count as the middle (0x14256AE1C).
+  float middle_extra_m = 1.0f;
+};
+
+}  // namespace pes::marking_needs
