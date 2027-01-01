@@ -33,7 +33,7 @@ void OfTheKinds(PesState& s) {
   constexpr uint32_t kKinds = 1u << 0 | 1u << 2 | 1u << 7 | 1u << 8 | 1u << 13 | 1u << 14 | 1u << 15 | 1u << 21;  // from kind 7
   bool yes = false;
   if (At<uint8_t>(action + 0x77) == 0 &&
-      (0.1599999964237213f > At<float>(action + 0x2D8) || At<float>(action + 0x2DC) > 0.5f || !(At<float>(action + 0x2E0) <= 0.5f))) {
+      (0.1599999964237213f > At<float>(action + 0x2D8) || At<float>(action + 0x2DC) > 0.5f || At<float>(action + 0x2E0) > 0.5f)) {
     const uint32_t k = At<uint32_t>(action + 0x2D0) - 7;
     if (k <= 21 && (kKinds >> k & 1)) {
       constexpr uint64_t kBelow = 0x28;
