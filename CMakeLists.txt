@@ -232,6 +232,7 @@ if(_pes_frame_layer)
       src/pes/thought_command/pes_adapter.cpp
       src/pes/long_ball_loose/pes_adapter.cpp
       src/pes/lone_opponent/pes_adapter.cpp
+      src/pes/cover_sides/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
       src/pes/second_line_run/pes_adapter.cpp
