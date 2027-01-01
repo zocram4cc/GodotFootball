@@ -137,6 +137,8 @@ if(_pes_frame_layer)
   set(_pes_by_hand
       src/pes/stamina/stamina.cpp
       src/pes/stamina/pes_adapter.cpp
+      src/pes/centering_who/who.cpp
+      src/pes/centering_who/pes_adapter.cpp
       src/pes/footwork/style.cpp
       src/pes/player_skills/pes_adapter.cpp
       src/pes/cutscenes/pes_adapter.cpp
