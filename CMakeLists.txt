@@ -255,6 +255,8 @@ if(_pes_frame_layer)
       src/pes/aim_point/pes_adapter.cpp
       src/pes/order_turnover/turnover.cpp
       src/pes/order_turnover/pes_adapter.cpp
+      src/pes/past_line_ball/reach.cpp
+      src/pes/past_line_ball/pes_adapter.cpp
       src/pes/second_line_search/set_up.cpp
       src/pes/second_line_search/wide.cpp
       src/pes/second_line_search/pes_adapter.cpp
