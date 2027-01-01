@@ -1,5 +1,7 @@
 # The overlap
 
+The rules are in `overlap.cpp`, their numbers in `numbers.hpp`, and `pes_adapter.cpp` alone reads PES.
+
 PES's run by a full back or wide man round the man on the ball (action `0x27`), one of the runs the [manager](../runs/README.md) offers. Written by hand
 with the searches it asks.
 
@@ -45,5 +47,5 @@ One more search is asked of the choice, `0x1406420B0`: it answers no whatever it
   formations, 701-702 seed 3 level 5 and level 3. Real choices 1586 to 2221 a match; the stop is asked only where a run happened (366 in the second).
 - Every line ran in a comparison (gcov), with a harness, not kept in the tree, making up the other functions' answers and the situation: over 17000
   choices, 4700 tests of fitness and 3000 to 4400 of each other function a match, 0 differ.
-- Whole matches in every byte of every frame, `pes_match` against one built from 12f868880: 711-701 seed 5 (44490 frames) and 701-702 seed 3 (43695
-  frames). Only the frame's computing time (`+0x2115c`) differs.
+- Whole matches in every byte of every frame, stock values, level 5, `pes_match` against one built from 12f868880: 711-701 seed 5 (45727 frames) and
+  701-702 seed 3 (38821 frames). Only the frame's computing time (`+0x2115c`) and the commit in `MatchDebug` differ.
