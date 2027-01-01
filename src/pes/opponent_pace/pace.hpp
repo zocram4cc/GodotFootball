@@ -18,7 +18,7 @@ bool Comes(World& he, const Numbers& n = {}) {
       if (he.IsTouch()) {  // PES asks twice; the second answer is the first again
         on_the_ball = he.IsMovedStepByStep();
       } else {
-        on_the_ball = he.IsExpected() && !(n.facing_within_deg <= he.OffHisForward());
+        on_the_ball = he.IsExpected() && n.facing_within_deg > he.OffHisForward();
       }
     }
   }
@@ -61,7 +61,7 @@ bool Comes(World& he, const Numbers& n = {}) {
     gait = 4;
   }
   float pace = gait == 3 ? n.pace_kmh_3 : gait == 4 ? n.pace_kmh_4 : n.pace_kmh_0;
-  if (!(pace * n.slow_share <= speed)) pace += n.slow_adds_kmh;
+  if (pace * n.slow_share > speed) pace += n.slow_adds_kmh;
   if (he.IsNoted()) {
     pace = n.noted_kmh;
   } else if (he.IsWaitedFor()) {
