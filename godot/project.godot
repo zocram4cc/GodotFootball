@@ -84,6 +84,14 @@ pes_film_intensity={
 "value": 0.0
 }
 ; The light probes of a stadium that brings them, set by PesModelBuilder.light_probes.
+pes_old_light={
+"type": "float",
+"value": 1.0
+}
+pes_old_sun={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 pes_probe_cell={
 "type": "float",
 "value": 0.0

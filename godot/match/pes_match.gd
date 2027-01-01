@@ -687,10 +687,12 @@ func _add_weather() -> void:
 	add_child(_glass)
 	_glow = Node3D.new()
 	add_child(_glow)
-	var effects: Dictionary = PesEffects.placement(library, _stadium_id(), pes_match.weather(), pes_match.night())
-	preload("res://effects/effect_entries.gd").build_entries(_air, _glass, library, effects.get("placed", []))
+	var placed: Array = PesEffects.placement(library, _stadium_id(), pes_match.weather(), pes_match.night()).get("placed", [])
+	if _pack.get("old_number", 0):  # its floodlights are not where those of the stadium are that it stands in for
+		placed = placed.filter(func(effect: Dictionary) -> bool: return not effect.has("lamps"))
+	preload("res://effects/effect_entries.gd").build_entries(_air, _glass, library, placed)
 	var sun: Node3D = $PesLighting.get_node_or_null("Sun") if pes_match.night() == 0 and pes_match.weather() == 0 else null
-	preload("res://effects/lamp_glow.gd").build(_glow, library, effects.get("placed", []), _stadium_id(), sun.global_basis.z if sun else Vector3.ZERO)
+	preload("res://effects/lamp_glow.gd").build(_glow, library, placed, _stadium_id(), sun.global_basis.z if sun else Vector3.ZERO)
 
 # What the scene hands on to the match program as it stands.
 const MATCH_OPTIONS: PackedStringArray = ["home", "away", "seed", "minutes", "extra-time", "shoot-out", "stadium", "ball", "night", "weather", "season",

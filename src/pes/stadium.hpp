@@ -40,6 +40,7 @@ struct PlacedModel {
   std::string className;   // e.g. "StadiumModel", "GoalnetData", "MobCharacterModel"
   std::string fpk;         // VFS path of the .fpk holding the fmdl
   std::string member;      // FpkEntry::path of the .fmdl inside it
+  std::string mtl;         // not empty: a .model of an old stadium (old_stadium.hpp) with this .mtl; fpk and member are both its path
   Transform transform;
   uint32_t kind = 0;       // fox2 "kind" (0 scene/center, 1 weather overlay, ...)
   uint32_t direction = 0;  // fox2 "direction" (0..4 compass)

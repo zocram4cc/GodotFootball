@@ -4,6 +4,7 @@
 #include "pes/fpk.hpp"
 
 #include <algorithm>
+#include <set>
 #include <mutex>
 #include <cstring>
 #include <filesystem>
@@ -47,6 +48,7 @@ bool PesVfs::LayStadium(const StadiumPack* pack, std::string* error) {
   if (archives_below_) archives_.erase(archives_.begin() + ptrdiff_t(archives_below_), archives_.end());
   archives_below_ = archives_.size();
   pack_files_.clear();
+  old_stadium_ = 0;
   if (!pack) return true;
   const auto lay = [&](const std::string& path, Source source) {
     const std::string key = Fold(path);
@@ -66,9 +68,27 @@ bool PesVfs::LayStadium(const StadiumPack* pack, std::string* error) {
         if (Fold(from.Entries()[i].path).find(folder) != std::string::npos) lay(from.Entries()[i].path, {int32_t(archives_.size()), i});
     };
     std::optional<CpkEntry> own;
-    for (const CpkEntry& e : cpk.Entries())
-      if (e.size == e.extractSize && Fold(e.path).ends_with("/" + folder + ".cpk")) own = e;
-    lay_all(cpk);
+    if (pack->old_number) {
+      // The old games load their .cpk files one over the other, and a stadium may be spread over several: what this one lacks is its neighbours'.
+      std::set<std::string> laid;
+      const auto lay_old = [&](const CpkArchive& from) {
+        for (uint32_t i = 0; i < from.Entries().size(); ++i)
+          if (const std::string at = OldStadiumPath(from.Entries()[i].path); !at.empty() && laid.insert(at).second) lay(at, {int32_t(archives_.size()), i});
+      };
+      lay_old(cpk);
+      for (const std::string& beside : CpksBeside(pack->path)) {
+        CpkArchive other;
+        std::string unreadable;
+        if (!other.Open(beside, &unreadable)) continue;
+        archives_.push_back(std::move(cpk));
+        cpk = std::move(other);
+        lay_old(cpk);
+      }
+    } else {
+      for (const CpkEntry& e : cpk.Entries())
+        if (e.size == e.extractSize && Fold(e.path).ends_with("/" + folder + ".cpk")) own = e;
+      lay_all(cpk);
+    }
     archives_.push_back(std::move(cpk));
     if (own) {
       CpkArchive inner;
@@ -81,6 +101,7 @@ bool PesVfs::LayStadium(const StadiumPack* pack, std::string* error) {
     *error = "no stadium " + std::to_string(pack->slot) + " in " + pack->path;
     return false;
   }
+  old_stadium_ = pack->old_number;
   // A scene of its own: what the time of day and the weather add to PES's scene (lit rooms, signs, glass) would hang in the air there.
   const auto is_laid = [&](const std::string& key) {
     const auto it = index_.find(key);

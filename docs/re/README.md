@@ -455,6 +455,7 @@ Reports:
 - [cloth and effects in the stadium: open points](pes-re-stadium-cloth-vfx-opens.md)
 - [cloth and effects in the stadium](pes-re-stadium-cloth-vfx.md)
 - [the stadium's precomputed light](pes-re-stadium-light.md)
+- [stadiums of PES 2015 to 2017](pes-old-stadium.md)
 - [one texture on the pitch](pes-re-unbound-texture.md)
 
 ## Players' looks: kits, faces and shading

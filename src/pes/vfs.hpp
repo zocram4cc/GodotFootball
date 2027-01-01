@@ -40,6 +40,7 @@ class PesVfs {
   // A stadium pack in front of the install's files of its slot, in place of the one laid before; null: none. What the pack lacks is still the
   // install's, but for what PES adds to its own scene by time of day and weather, when the pack has a scene of its own. Threads may be reading.
   bool LayStadium(const StadiumPack* pack, std::string* error);
+  int OldStadium() const { return old_stadium_; }  // the laid one's number in its own game, if it is of PES 2015 to 2017; else 0
   const std::string& MountReport() const { return report_; }
   const std::string& Root() const { return root_; }
   // The gameplay mod GameplayLoader.lua has selected for this mount ("No Mod" = none).
@@ -79,6 +80,7 @@ class PesVfs {
   std::vector<StadiumPackFile> pack_files_;  // of the laid stadium's folder
   std::vector<std::pair<std::string, std::optional<Source>>> covered_;  // what the laid stadium stands in front of, newest last
   std::unique_ptr<std::shared_mutex> laying_ = std::make_unique<std::shared_mutex>();
+  int old_stadium_ = 0;
   size_t archives_below_ = 0;  // how many there are without the laid stadium's
 };
 

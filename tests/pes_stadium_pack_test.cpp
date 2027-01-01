@@ -6,6 +6,7 @@
 
 #include "pes/fox2.hpp"
 #include "pes/fpk.hpp"
+#include "pes/old_stadium.hpp"
 #include "pes/vfs.hpp"
 
 namespace {
@@ -97,6 +98,59 @@ TEST_F(StadiumPacks, WithASceneOfItsOwnIsRidOfWhatPesAddsToIts) {
   ASSERT_TRUE(vfs.LayStadium(&packs[1], &error)) << error;
   EXPECT_EQ(Text(*vfs.Read(day, &error)), "PES");
   EXPECT_EQ(Text(*vfs.Read(night, &error)), "PES");
+}
+
+TEST_F(StadiumPacks, OfTheOldGamesStandInForTheDefaultStadium) {
+  const std::string bg = "hall/common/bg/model/bg/", hall = bg + "stadium/st045/";
+  Put("hall/note.txt", "Name: The Hall\n");
+  Put(hall + "st_df.xml", R"(<stadium>
+    <model material="./st_df.mtl" path="./model/front.model" type="bg_front_lower"/>
+    <model type="bg_game" path="model/bg/stadium/st001/model/lent.model" material="./st_df.mtl"/>
+    <model material="./st_df.mtl" path="./model/not_brought.model" type="bg_back_upper"/></stadium>)");
+  Put(hall + "st_dr.xml", "<stadium><irv path=\"x\"/></stadium>");  // no parts: fine weather's stand in the rain too
+  Put(hall + "tv_df.xml", R"(<stadium><model material="./tv_df.mtl" path="./model/tv.model" ratio="6.186"/></stadium>)");
+  Put(hall + "tv_df.mtl", R"(<materialset><material name="glass" shader="Basic_C"/><material shader="DigitalSignage" name="led">
+    <sampler name="LedMap" path="%TV_LINE00"/></material></materialset>)");
+  Put(hall + "etc/light_config_df.xml", R"(<config><Parallel><Direction X="-30" Y="0" Z="40"/><Color R="3.8" G="3.3" B="2.5" A="1"/><Intensity value="0.5"/></Parallel></config>)");
+  for (const char* part : {"st_df.mtl", "model/front.model", "model/tv.model"}) Put(hall + part, "x");
+  Put(bg + "stadium/st001/model/lent.model", "x");
+  Put(bg + "bill/config/config.xml", "the old game's hoardings");
+  Put(bg + "pitch/st045/pitch_s_df.xml", R"(<stadium><model material="./grass.mtl" path="./p.model"/><model material="./wood.mtl" path="./p.model"/></stadium>)");
+  Put(bg + "pitch/st045/grass.mtl", R"(<materialset><material name="a" shader="Turf_Day_G3"/></materialset>)");
+  Put(bg + "pitch/st045/wood.mtl", R"(<materialset><material name="a" shader="Turf_Day"/><material name="b" shader="Basic_C"/></materialset>)");
+  Put(bg + "pitch/st045/p.model", "x");
+  Put("emptied/model/bg/stadium/st003/st_df.xml", "<stadium></stadium>");
+  const auto packs = pes::FindStadiumPacks(folder_.string());
+  ASSERT_EQ(packs.size(), 1u);  // not the one without a part, nor the one that only lends
+  EXPECT_EQ(packs[0].name, "The Hall");
+  EXPECT_EQ(packs[0].slot, pes::kOldStadiumSlot);
+  EXPECT_EQ(packs[0].old_number, 45);
+  pes::PesVfs vfs;
+  std::string error;
+  ASSERT_TRUE(vfs.LayStadium(&packs[0], &error)) << error;
+  EXPECT_EQ(vfs.OldStadium(), 45);
+  EXPECT_FALSE(vfs.Exists("common/bg/model/bg/bill/config/config.xml"));
+  for (const int weather : {pes::kWeatherFine, pes::kWeatherRain}) {
+    const auto parts = pes::LoadOldStadium(vfs, 45, weather, false, &error);
+    ASSERT_TRUE(parts) << error;
+    ASSERT_EQ(parts->size(), 5u);
+    EXPECT_LT((*parts)[3].transform.translation.y, 0);  // under this game's grass
+    EXPECT_EQ((*parts)[3].className, "StadiumModel");
+    EXPECT_EQ((*parts)[4].className, pes::kOldPitchClass);  // in its place
+    EXPECT_EQ((*parts)[0].kind, 0u);       // the lower tier
+    EXPECT_EQ((*parts)[0].direction, 0u);  // of the front stand
+    EXPECT_EQ((*parts)[1].kind, 14u);      // in play alone
+    EXPECT_EQ((*parts)[1].member, "common/bg/model/bg/stadium/st001/model/lent.model");
+    ASSERT_EQ((*parts)[2].screens.size(), 1u);
+    EXPECT_EQ((*parts)[2].screens[0].material, "led");
+    EXPECT_EQ((*parts)[2].screens[0].screen, 2);
+  }
+  const pes::OldStadiumLight light = pes::LoadOldStadiumLight(vfs, 45, pes::kWeatherFine, false);
+  EXPECT_FLOAT_EQ(light.sun_travel.z, 0.8f);
+  EXPECT_FLOAT_EQ(light.sun_colour.x, 1.9f);
+  EXPECT_FLOAT_EQ(pes::LoadOldStadiumLight(vfs, 45, pes::kWeatherFine, true).sun_colour.x, 0);  // no file, no sun
+  ASSERT_TRUE(vfs.LayStadium(nullptr, &error));
+  EXPECT_EQ(vfs.OldStadium(), 0);
 }
 
 TEST(Fox2AsText, HoldsTheSameKindsOfValues) {

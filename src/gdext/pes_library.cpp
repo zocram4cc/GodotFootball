@@ -174,7 +174,7 @@ Ref<Texture> PesLibrary::load_texture(const String& path) const {
   return t;
 }
 
-static pes::StadiumPack PackOf(const Dictionary& pack) { return {FromGd(pack["path"]), int(pack["slot"]), FromGd(pack["name"])}; }
+static pes::StadiumPack PackOf(const Dictionary& pack) { return {FromGd(pack["path"]), int(pack["slot"]), FromGd(pack["name"]), int(pack.get("old_number", 0))}; }
 
 TypedArray<Dictionary> PesLibrary::stadium_packs(const String& folder) const {
   TypedArray<Dictionary> out;
@@ -182,6 +182,7 @@ TypedArray<Dictionary> PesLibrary::stadium_packs(const String& folder) const {
     Dictionary d;
     d["name"] = ToGd(pack.name);
     d["slot"] = pack.slot;
+    d["old_number"] = pack.old_number;
     d["path"] = ToGd(pack.path);
     out.push_back(d);
   }

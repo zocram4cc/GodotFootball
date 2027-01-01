@@ -68,7 +68,8 @@ paths
 ```
 
 A pack is either a folder as its maker hands it out (`#Win`, `sourceimages` and the others in it, with a `note.txt`) or a `.cpk` file, which may hold
-several. Nothing has to be packed or converted first. `Name:` in the note is what the game calls the stadium, `Slot:` the stadium of PES it
+several. Stadiums of PES 2016 and 2017 work as they are, too (PES 2015's should, being the same kind; none was tried): put their `.cpk` files in, all files of a set
+together, as one may hold what another lacks. They stand on the pitch of PES's default stadium. Nothing has to be packed or converted first. `Name:` in the note is what the game calls the stadium, `Slot:` the stadium of PES it
 was made for. Without a note the folder's name and the number in the file names count.
 
 Each stadium appears by its name in the match menu, after those of PES. Packs made for the same slot do not get in each other's way, and PES's
