@@ -29,7 +29,7 @@ inline void Dirtier(uint8_t& place, const Numbers& n) {
 // `came_down`: it is below the ground now and was not before.
 inline void Below(float ground, const Point& now, const Point& before, bool& below, bool& was_above) {
   below = ground > now.y;
-  was_above = below && !(before.y < ground);
+  was_above = below && before.y >= ground;  // as PES's jump: not from a place that cannot be ordered
 }
 
 }  // namespace pes::kit_gets_dirty
