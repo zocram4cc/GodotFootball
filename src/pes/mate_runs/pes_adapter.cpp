@@ -99,8 +99,8 @@ class MatesRun {
       if (0 > bearing) bearing += 6.2831855f;
       bearing *= 57.295776f;
     }
-    if (std::abs(Ask<float>(pes_fn_14043A0A0, facing, bearing)) <= kPes.carrier_faces) return true;
-    if (OffTheMotion(bearing, motion) <= kPes.carrier_faces) return true;
+    if (!(std::abs(Ask<float>(pes_fn_14043A0A0, facing, bearing)) > kPes.carrier_faces)) return true;
+    if (!(OffTheMotion(bearing, motion) > kPes.carrier_faces)) return true;
     const uint64_t clip = Clip(carrier);
     if (!Ask<bool>(pes_fn_140A6E150, int64_t(At<int8_t>(clip + kClipKind))) && !Ask<bool>(pes_fn_140A6E5E0, int64_t(At<int8_t>(clip + kClipKind)))) return false;
     return !(Ask<float>(pes_fn_14043A020, bearing, clip + kClipDirection) > kPes.carrier_motion_turn);
