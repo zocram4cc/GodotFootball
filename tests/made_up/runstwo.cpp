@@ -10,17 +10,6 @@ constexpr uint64_t kMainMatch = 0x270, kMatchPlay = 0x116C, kMatchRestart = 0x15
 
 }  // namespace
 
-// (an action): not held, under way by one of three numbers, of one of eight kinds, then 0x1405FFD60 decides.
-MADE_UP(140600620) {
-  const uint64_t action = c.Room(0x400, 0);
-  c.Poke(action + 0x77, uint8_t(c.Chance(0.15)));
-  c.Poke(action + 0x2D8, c.One<float>({0.0f, 0.1599999964237213f, 0.16f, 0.2f, 1.0f}));
-  c.Poke(action + 0x2DC, c.One<float>({0.0f, 0.5f, 0.51f, 1.0f}));
-  c.Poke(action + 0x2E0, c.One<float>({0.0f, 0.5f, 0.51f, 1.0f}));
-  c.Poke(action + 0x2D0, int32_t(c.Int(0, 30)));
-  c.Poke(action + 0x278, int32_t(c.Int(0, 3))), c.Poke(action + 0x24C, int32_t(c.Int(0, 3)));
-  c.Call(action, c.Int(0, 1), c.Int(0, 1), c.Int(0, 1));
-}
 // (record, what, a, b, c): the record made ready.
 MADE_UP(140600D30) { c.Call(c.Room(0x48), c.Int(0, 40), c.Room(8), c.Room(8), c.Room(8)); }
 // (126 words, which): the word, 0 past the last.
