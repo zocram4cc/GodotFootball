@@ -53,8 +53,10 @@ List OrderOf(const Moment& at) {
     case carrier_plan::kBehindTheLine: add(kToHisTarget); break;
     default:
       if (at.goes_on || at.close) break;
-      add(kPassInFrontOfGoal, kPassIntoSpace, kOneTwo);
+      add(kPassInFrontOfGoal, kPassIntoSpace);
       constexpr int kThroughOnGoal = 4;
+      if (at.forward_before_one_two && at.attack != kThroughOnGoal) add(kPassForward);
+      add(kOneTwo);
       if (at.attack != kThroughOnGoal) add(kPassForward);
   }
   if (at.plays_long) add(kLongPass);

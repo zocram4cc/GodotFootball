@@ -55,6 +55,7 @@ Moment MomentOf(PesState& s, uint64_t man, const Thought& t) {
           .attack = At<int32_t>(man + kManAttack + kAttackStage),
           .plays_long = At<int32_t>(t.team_plan + kTeamPlanMode) == kWantsLongBalls && senses.has_the_ball,
           .needs_a_way_out = plans.may_cross_or_play_safe || plans.unknown_C4 == kNoWayOn,
+          .forward_before_one_two = pes::better_play::Has(pes::better_play::kForwardBeforeOneTwo) && senses.ball.x * he.forward >= 0,
           .shorter_if_not_long = pes::better_play::Has(pes::better_play::kLongOnlyToAFreeMan) && senses.ball.x * he.forward < 0};
 }
 
