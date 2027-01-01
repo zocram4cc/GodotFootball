@@ -41,8 +41,23 @@ def main():
     check("its own reads, not what it saves or has written", reads.of("140000010"), {("int", 0), ("int", 2)})
     check("what it hands on, not what it has cleared", reads.of("140000020"), {("int", 0), ("int", 2), ("float", 0), ("float", 3)})
     check("nothing behind its first call", reads.of("140000030"), {("int", 0), ("int", 2)})
+    low_byte = "  { uint64_t _r = (uint64_t)(((uint64_t)(uint8_t)(s.gpr[9] >> 0))) ^ (uint64_t)(((uint64_t)(uint8_t)(s.gpr[9] >> 0))); s.gpr[9] = (s.gpr[9] & 0xFFFFFFFFFFFFFF00ULL) | _r; }\n"
+    check("a low byte it clears", check_calls.Reads({"140000040": low_byte}).of("140000040"), set())
     source = "\nx = Call<int>(s_, pes_fn_140000010, At(a, b), c);\ny = CallFromPesFrame(s, pes_fn_140000010, a, b, f({1, 2}));\n"
     check("the call that leaves one out", check_calls.short_calls([("f.cpp", source)], reads), [("f.cpp", 2, "140000010", 2, [(2, "int")])])
+    own = """
+  int Ask(void (*function)(PesState&), Arguments... arguments) {
+    return CallFromPesFrame<int>(s_, function, teams_, arguments...);
+  }
+  void HandOver(void (*function)(PesState&)) { Ask(function, thought_, out_, t_); }
+  const auto is = [&](void (*question)(PesState&)) { return Call<bool>(he.s_, question, f(a, b)); };
+  x = Ask(pes_fn_140000010, man), y = Ask<int>(pes_fn_140000010, man, 3);
+  HandOver(pes_fn_140000010), is(pes_fn_140000010), Call(he.s_, pes_fn_140000010);  // Ask(pes_fn_140000010)
+  s.gpr[1] = 0, pes_fn_140000010(s);
+"""
+    check("calls by a function of the file's own", check_calls.short_calls([("g.cpp", own)], reads),
+          [("g.cpp", 7, "140000010", 2, [(2, "int")]), ("g.cpp", 8, "140000010", 1, [(2, "int")]), ("g.cpp", 8, "140000010", 0, [(0, "int"), (2, "int")])])
+    check("looked at, and in a form it cannot read", check_calls.counted([("g.cpp", own)]), (5, 1))
     print("\n".join(failed) or "ok")
     return 1 if failed else 0
 
