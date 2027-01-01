@@ -157,6 +157,7 @@ if(_pes_frame_layer)
       src/pes/carrier_choice/choice.cpp
       src/pes/carrier_choice/pes_adapter.cpp
       src/pes/carrier_cross/pes_adapter.cpp
+      src/pes/carrier_high_ball/pes_adapter.cpp
       src/pes/carrier_dribble/pes_adapter.cpp
       src/pes/carrier_safe_pass/pes_adapter.cpp
       src/pes/carrier_to_target/pes_adapter.cpp
