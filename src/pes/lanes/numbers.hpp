@@ -188,6 +188,21 @@ struct Numbers {
 
   // Two men in range (man_in_range.hpp).
   float range_margin_m = 5.0f;          // m
+
+  // A run's point (run_point.hpp).
+  float run_deep_before_m = 10.0f;      // m before the area's front line
+  float run_deep_after_m = 2.0f;        // m past it
+  float run_heading_degrees = 270.0f;   // degrees
+  float percent = 100.0f;
+  float run_longer_m = 3.0f;            // m
+  float run_ball_across_m = 5.0f;       // m beyond the goal area's half width
+  float run_near_m2 = 25.0f;            // m2: OPEN unit of 0x1404C8E60
+  uint32_t run_possession_s = 6;        // s
+  float run_off_from_degrees = 40.0f;   // degrees
+  float run_off_full_degrees = 75.0f;   // degrees
+  float run_inside_m = 5.0f;            // m inside the touch line
+  float run_flank_from_m = 10.0f;       // m from the middle
+  uint32_t run_numbers = 187;           // PES's tuning record
   uint32_t out_of_range_answer = 5;     // OPEN: the answer when they are not
 };
 inline constexpr Numbers kNumbers{};
