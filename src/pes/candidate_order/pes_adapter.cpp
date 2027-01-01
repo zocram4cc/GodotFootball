@@ -1,4 +1,5 @@
 // Between PES's sort and order.hpp.
+#include "../carrier_memory.hpp"
 #include "../pes_replace.hpp"
 #include "order.hpp"
 
