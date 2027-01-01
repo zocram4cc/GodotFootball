@@ -186,6 +186,7 @@ if(_pes_frame_layer)
       src/pes/mark_copy/pes_adapter.cpp
       src/pes/opponent_pace/pes_adapter.cpp
       src/pes/pick_place/pes_adapter.cpp
+      src/pes/challenger/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
