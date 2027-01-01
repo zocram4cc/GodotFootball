@@ -62,6 +62,7 @@ List OrderOf(const Moment& at) {
   if (at.plays_long) add(kLongPass);
   if (at.shorter_if_not_long && list.Has(kLongPass)) add(kPassIntoSpace, kOneTwo, kPassForward, kSafePass);
   if (at.needs_a_way_out) add(kCross, kSafePass);
+  if (at.safe_pass_as_a_last_resort) add(kSafePass);
   return list;
 }
 

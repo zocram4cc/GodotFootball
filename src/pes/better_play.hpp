@@ -15,6 +15,9 @@ enum Step : uint32_t {
   // In the other half he looks wider for a pass forward to the feet than his own course. In six stock matches, of 32,407 men ahead of him 128 were right for
   // it, and 809 more were turned down for nothing but standing more than 30 degrees off his course.
   kLooksUp = 1u << 3,
+  // In the other half, an opponent right on him and no plan of his own, the safe pass is his last resort. PES leaves it off his list then, and he runs on
+  // into the tackle: in 80 stock matches 7.7 balls a match are lost at the feet in the last third, against 11.4 shots.
+  kPassesBeforeTheTackle = 1u << 4,
   kCalmUnderPressure = 1u << 1,  // pressed outside his own box, a man looks for a pass before he clears the ball
 };
 

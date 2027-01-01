@@ -28,6 +28,7 @@ struct Moment {
   bool plays_long = false;      // INF: his team wants long balls, and he has the ball at his feet
   bool needs_a_way_out = false;  // his plan allows a cross and a safe pass
   bool forward_before_one_two = false;  // BetterPlay
+  bool safe_pass_as_a_last_resort = false;  // BetterPlay
   bool shorter_if_not_long = false;  // BetterPlay: behind a long ball that finds no free man the shorter passes stand on his list
 };
 List OrderOf(const Moment& at);
