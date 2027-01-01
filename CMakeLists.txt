@@ -271,6 +271,8 @@ if(_pes_frame_layer)
       src/pes/run_searches/room.cpp
       src/pes/run_searches/may_go.cpp
       src/pes/run_searches/pes_adapter.cpp
+      src/pes/position_rating/rating.cpp
+      src/pes/position_rating/pes_adapter.cpp
       src/pes/named_men/pes_adapter.cpp
       src/pes/cone_count/pes_adapter.cpp
       src/pes/spot_measure/pes_adapter.cpp
