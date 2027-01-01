@@ -31,7 +31,7 @@ void BuildPath(PesState& s) {
   for (int i = 0; i < last; ++i) {
     const uint64_t here = points + 12 * int64_t(i);
     const float x = At<float>(here) - At<float>(here + 12), z = At<float>(here + 8) - At<float>(here + 20);
-    if (z * z + x * x < FLT_EPSILON) continue;
+    if (!(z * z + x * x >= FLT_EPSILON)) continue;
     Call(s, pes_fn_140A75030, path, here, kAsIs, 0);
     ++added;
   }
