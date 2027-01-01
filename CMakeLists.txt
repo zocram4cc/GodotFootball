@@ -185,6 +185,7 @@ if(_pes_frame_layer)
       src/pes/mates_in_sector/pes_adapter.cpp
       src/pes/into_the_field/pes_adapter.cpp
       src/pes/coach_keeper_off/pes_adapter.cpp
+      src/pes/either_side_of_him/pes_adapter.cpp
       src/pes/carrier_dribble/pes_adapter.cpp
       src/pes/carrier_kick/pes_adapter.cpp
       src/pes/carrier_safe_pass/pes_adapter.cpp
