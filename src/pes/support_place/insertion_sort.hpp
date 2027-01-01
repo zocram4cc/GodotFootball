@@ -28,3 +28,20 @@ void InsertionSort(SortedRecord* first, SortedRecord* last, SortedRecord& held, 
 }
 
 }  // namespace pes::support_place
+
+namespace pes::support_place {
+
+// The first record of a sorted run that `value` belongs before (0x14063B5D0 asks, of the same sort).
+template <typename Before>
+SortedRecord* FirstAfter(SortedRecord* first, SortedRecord* last, Before value_is_before) {
+  for (auto count = last - first; count > 0;) {
+    const auto half = count / 2;
+    if (value_is_before(first[half]))
+      count = half;
+    else
+      first += half + 1, count -= half + 1;
+  }
+  return first;
+}
+
+}  // namespace pes::support_place

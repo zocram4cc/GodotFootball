@@ -829,6 +829,17 @@ void CountHowHeWonIt(PesState& s) {
   s.gpr[RSP] = entry;
 }
 
+// (first, last, a value, the comparison): the first record the value belongs before
+void FindTheFirstAfter(PesState& s) {
+  auto* first = reinterpret_cast<place::SortedRecord*>(s.gpr[RCX]);
+  auto* last = reinterpret_cast<place::SortedRecord*>(s.gpr[RDX]);
+  const uint64_t value = s.gpr[R8], comparison = s.gpr[R9];
+  const Frame frame(s, 0x38);
+  s.gpr[RAX] = reinterpret_cast<uint64_t>(place::FirstAfter(first, last, [&](const place::SortedRecord& record) {
+    return CallFromPesFrame<bool>(s, pes_dispatch_lookup(At<uint64_t>(comparison)).fn, value, AddressOf(record));
+  }));
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
@@ -858,3 +869,4 @@ PES_REPLACE_ANSWERS(140521BB0, WhichDefenderToGiveUp, 4)
 PES_REPLACE(14063BD70, SortFew, {s.gpr[RCX], s.gpr[RDX] - s.gpr[RCX]})
 PES_REPLACE_ANSWERS(14063B450, MergeRuns, 8, {s.gpr[RCX], 40})
 PES_REPLACE(140923B40, CountHowHeWonIt, {s.gpr[R8] + 0x650, 4}, {s.gpr[R8] + 0x65C, 4})
+PES_REPLACE_ANSWERS(14063C360, FindTheFirstAfter, 8)
