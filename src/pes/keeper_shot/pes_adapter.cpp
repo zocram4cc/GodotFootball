@@ -116,7 +116,8 @@ class Shot {
   void KeepsMyTurn(float turn) { At<float>(stack_ + kMyTurn) = turn; }
   bool SomebodyHasTheBall() { return Ask<uint32_t>(pes_fn_140A627E0, teams_, 0) <= 21; }
   float BallHeight() { return At<Vec>(Ball()).y; }
-  float FirstTurn() const { return At<float>(shot_ + kShotEntryTick); }
+  // The first of the other side to get to it.
+  float FirstTurn() const { return At<float>(shot_ + uint64_t(my_side_ ^ 1) * 11 * kShotEntry + kShotEntryTick); }
   void ClearsThePoint() { At<Vec>(stack_ + kPoint) = {}; }
   void TakesThePointAt(uint32_t tick) {
     const uint64_t at = Predicted(tick);

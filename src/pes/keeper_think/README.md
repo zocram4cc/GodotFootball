@@ -36,5 +36,6 @@ every frame but the clock of the frame (1-1-27).
 
 ## Open
 
-What `0x142114940` (penalties), `0x14210AAD0` (preparing the dive), `0x140509D30` (whether the save answered), `0x140508600` (a shot in doubt) and
-the team's flag that sends him out are.
+What `0x142114940` (penalties), `0x14210AAD0` (preparing the dive) and
+the team's flag that sends him out are. Which action he acts on at once (`0x140509D30`) and whether a shot is in doubt (`0x140508600`) are in
+[keeper_shot](../keeper_shot/README.md).

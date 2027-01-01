@@ -6,4 +6,6 @@
   looked at. A man whose kick lands before the asked tick settles it; else he must stand in the shot's way, between ball and keeper, or run past
   him, and the ball must be low enough for him there.
 
-Called by `keeper_think` and `think`. Proof: see the numbers in the branch's last commit; until then unproven.
+Called by `keeper_think` and `think`. UNPROVEN: not built, not compared.
+
+UNPROVEN: not built, not compared.

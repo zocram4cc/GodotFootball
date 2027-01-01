@@ -7,4 +7,6 @@
   - else one of the two corners of a line 5 m short of the other goal line (a goalkeeper kicks at 45, others at 35);
   - else the open way of a half circle (20 looks, 9 degrees apart) that turns least from where he aimed.
 
-Called by `carrier_clear` and `carrier_keeper_clear`. Proof: see the branch's last commit.
+Called by `carrier_clear` and `carrier_keeper_clear`. UNPROVEN: not built, not compared.
+
+UNPROVEN: not built, not compared.

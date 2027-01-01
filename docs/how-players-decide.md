@@ -61,6 +61,7 @@ each logic frame, each man                                                    0x
 | `0x142111DB0` | the man while his side has the ball | [readable](../src/pes/side_has_ball/README.md) |
 | `0x1421128D0` | the man while the other side has it | [readable](../src/pes/without_ball/README.md) |
 | `0x142104C90` | the goalkeeper | [readable](../src/pes/keeper_think/README.md), with [rushing out](../src/pes/keeper_rush/README.md) and [saves](../src/pes/keeper_save/README.md) |
+| `0x140508600`, `0x142108630` | is a shot in doubt; which way a clearance goes | [shot](../src/pes/keeper_shot/README.md), [clearance](../src/pes/keeper_clear_way/README.md) |
 | `0x14210DD60` | the man in the middle of a kick | translated |
 | `0x1406295A0` | what MATCH_UP (facing the carrier) becomes: stand off or go at him | [readable](../src/pes/match_up/README.md) |
 
