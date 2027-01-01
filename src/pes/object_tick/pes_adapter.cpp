@@ -17,7 +17,8 @@ using pes::At;
 using pes::CallFromPesFrame;
 
 enum { RCX = 1, RSP = 4 };
-constexpr uint64_t kPlayState = 0x1168, kFrame = 0x40;
+constexpr uint64_t kPlayState = 0x1168;
+constexpr uint64_t kFrame = 0x28;  // PES's own room below its caller
 
 class Asked : public pes::object_tick::Match {
  public:
