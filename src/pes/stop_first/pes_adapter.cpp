@@ -11,7 +11,7 @@
 
 #define PES_FUNCTIONS(X)                                                                                                             \
   X(140A627E0) X(140439EF0) X(14043A0A0) X(1404C8EA0) X(1405A7D10) X(14068BD90) X(140A48A30) X(140A76240) X(140A4D2C0) X(140596C30) X(1404587B0) X(1405A4830)  \
-  X(140A4C9A0) X(140A6C6D0) X(141E532D0)
+  X(140A4C9A0) X(140A6C6D0) X(141E532D0) X(140A401C0) X(140A6CBD0) X(141E532E0) X(140692810)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -27,8 +27,10 @@ using pes::touch::Main;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 
-constexpr uint64_t kFrame = 0x200, kPlaceAt = 0x60, kVectorAt = 0x80;  // what is handed to PES's functions lies in it
+constexpr uint64_t kFrame = 0x200, kPlaceAt = 0x60, kVectorAt = 0x80, kPointAt = 0xA0;  // what is handed to PES's functions lies in it
 constexpr uint64_t kCoachsWords = 0xB748, kCoachsZone = 0xB824, kStaysInside = 0xB6F6;  // of a team
+constexpr uint64_t kRunRecords = 0xA2CC, kRunRecordBytes = 52;  // of a team, by a man's number
+constexpr uint64_t kTouchPoint = 0x50;                          // of a ball event
 constexpr float kSlowest_m_s = pes::stop_first::kNumbers.walking_kmh_in_m_s;
 constexpr uint64_t kKickHeading = 0x11C;  // of what a man's body does
 constexpr uint64_t kAskedMotion = 0x14, kAskedTarget = 0x1C, kPassTarget = 0x1490, kAfterPass = 0x1494;  // of his info
@@ -82,7 +84,25 @@ class Memory : public pes::stop_first::Match {
   }
   float FramesPerSecond() override { return Ask<float>(pes_fn_141E532D0); }
 
+  int LastTouchKind() override { return LastTouch().kind; }
+  int TicksSinceLastTouch() override {
+    const int ago = At<int32_t>(pes::touch::Match() + pes::touch::kMatchTick) - int32_t(LastTouch().tick);
+    return int(std::fabs(float(ago)));
+  }
+  int TicksHisRunHasLasted() override {
+    const uint64_t number = man_ < pes::stop_first::kPlayers ? man_ % pes::stop_first::kTeamSize : 0;
+    const uint64_t record = Ask<uint64_t>(pes_fn_140A401C0, Team() + kRunRecords + number * kRunRecordBytes, 0);
+    return At<int32_t>(record + 8) - At<int32_t>(record + 4);
+  }
+  Vec3 LastTouchGoesTo() override {
+    Ask<void>(pes_fn_140A6CBD0, AddressOf(LastTouch()) + kTouchPoint, Slot(kPointAt));
+    return At<Vec3>(Slot(kPointAt));
+  }
+  int WholeFramesPerSecond() override { return Ask<int32_t>(pes_fn_141E532E0); }
+  float Forward() override { return At<int8_t>(Team() + pes::touch::kTeamForward); }
+
  private:
+  const pes::touch::Event& LastTouch() { return pes::touch::EventBack(s_, teams_, 0); }
   uint64_t Team() { return pes::touch::TeamOf(s_, man_ >= pes::stop_first::kTeamSize && man_ < pes::stop_first::kPlayers); }
   uint64_t Slot(uint64_t at) { return s_.gpr[RSP] + at; }
   int Zone(uint64_t point) { return Ask<int32_t>(pes_fn_140A4D2C0, teams_, point, uint8_t(At<uint8_t>(Team() + pes::touch::kTeamForward))); }
@@ -114,8 +134,12 @@ void PassGoesToHim(PesState& s) {
 void AnotherRunsThatDepth(PesState& s) {
   Answer(s, [](Memory& m) { return pes::stop_first::AnotherRunsThatDepth(m); });
 }
+void PassWentShortBehindHim(PesState& s) {
+  Answer(s, [](Memory& m) { return pes::stop_first::PassWentShortBehindHim(m); });
+}
 
 }  // namespace
 
 PES_REPLACE_ANSWERS(1405A7D10, PassGoesToHim, 1)
 PES_REPLACE_ANSWERS(14068BD90, AnotherRunsThatDepth, 1)
+PES_REPLACE_ANSWERS(140692810, PassWentShortBehindHim, 1)

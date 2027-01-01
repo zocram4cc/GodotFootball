@@ -48,6 +48,14 @@ class Match {
   virtual float SpeedSquaredRoot() = 0;         // metres a tick
   virtual float FramesPerSecond() = 0;
 
+  // The last touch
+  virtual int LastTouchKind() = 0;            // pes::touch::Event::Kind
+  virtual int TicksSinceLastTouch() = 0;
+  virtual int TicksHisRunHasLasted() = 0;     // INF: of his run's record, +8 less +4
+  virtual Vec3 LastTouchGoesTo() = 0;         // INF: 0x140A6CBD0 of the event
+  virtual int WholeFramesPerSecond() = 0;
+  virtual float Forward() = 0;                // +1 or -1 along x
+
  protected:
   ~Match() = default;
 };
@@ -56,5 +64,7 @@ class Match {
 bool PassGoesToHim(Match& match, bool or_a_look);
 // 0x14068BD90: does another already run at the depth he would?
 bool AnotherRunsThatDepth(Match& match);
+// 0x140692810
+bool PassWentShortBehindHim(Match& match);
 
 }  // namespace pes::stop_first

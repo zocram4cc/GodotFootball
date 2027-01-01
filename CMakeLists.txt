@@ -227,6 +227,7 @@ if(_pes_frame_layer)
       src/pes/run_stop/when.cpp
       src/pes/stop_first/another_runs_that_depth.cpp
       src/pes/stop_first/pass_goes_to_him.cpp
+      src/pes/stop_first/pass_went_short.cpp
       src/pes/stop_first/pes_adapter.cpp
       src/pes/stop_list/ahead.cpp
       src/pes/stop_list/another.cpp
