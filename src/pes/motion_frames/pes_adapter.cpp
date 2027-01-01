@@ -26,15 +26,15 @@ uint32_t Frames(PesState& s, uint64_t table, uint32_t number, float speed) {
   if (description == 0) description = kNoDescription;
   const uint16_t length = (At<uint32_t>(description + 4) >> 10) & 1023;
   float rate = Call<float>(s, pes_fn_141E532D0);
-  if (!(0.f < speed)) speed = 1.f;
-  if (!(0.f < rate)) rate = Call<float>(s, pes_fn_141E532D0);
+  if (0.f >= speed) speed = 1.f;
+  if (0.f >= rate) rate = Call<float>(s, pes_fn_141E532D0);
   rate /= 60.f;
   float frames = float(length);
   frames += frames;
   frames /= speed;
   frames *= rate;
   frames += 0.5f;
-  return uint32_t(int64_t(frames));
+  return uint32_t(int32_t(frames));
 }
 
 void MotionFrames(PesState& s) {
