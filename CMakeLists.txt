@@ -166,6 +166,7 @@ if(_pes_frame_layer)
       src/pes/level_curve/pes_adapter.cpp
       src/pes/man_events/pes_adapter.cpp
       src/pes/line_spot/pes_adapter.cpp
+      src/pes/holder_ahead/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp

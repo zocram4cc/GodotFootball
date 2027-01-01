@@ -36,8 +36,7 @@ class Man {
   }
   void MovesPastTheLine(Vec&, float metres) {
     const uint64_t team = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Players(), side_);
-    const uint64_t way = CallFromPesFrame<uint64_t>(s_, pes_fn_140A4F210, stack_ + kWay, uint32_t(At<uint8_t>(team + kTeamDirection)));
-    static_cast<void>(way);
+    CallFromPesFrame(s_, pes_fn_140A4F210, stack_ + kWay, uint32_t(At<uint8_t>(team + kTeamDirection)));
     CallFromPesFrame(s_, pes_fn_140A8F7C0, stack_ + kSpot, stack_ + kWay, metres);
   }
   float HalfLength() const { return At<float>(At<uint64_t>(Players() + kPlayersField)); }
