@@ -25,7 +25,7 @@ PES_FUNCTIONS(DECLARE)
 namespace {
 
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
 using pes::shape::Main;
 using pes::shape::kTeamSize;
 using pes::runs::Context;
@@ -65,16 +65,16 @@ class SetUpSide {
     const int side = c.side;
     match = At<uint64_t>(Main() + kMainMatch);
     analysis = At<uint64_t>(c.match_ai + kAnalysisOfMatchAi);
-    team = Call<uint64_t>(s, pes_fn_140A48A30, Main(), side);
-    styles = Call<uint64_t>(s, pes_fn_140A489D0, Main(), side);
+    team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
+    styles = CallFromPesFrame<uint64_t>(s, pes_fn_140A489D0, Main(), side);
     forward = At<uint8_t>(team + kTeamForward);
     const int other = uint32_t(side) <= 1 ? side == 0 : 0;
     their_line = At<float>(analysis + kAnalysisTheirLine + kAnalysisLineBytes * other);
     named = At<uint32_t>(team + kTeamNamedMan);
     end = At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchFar);
     our_line = At<float>(analysis + kAnalysisLineX + kAnalysisLineBytes * int64_t(side));
-    held = Call<uint8_t>(s, pes_fn_140611C20, ctx_at);
-    list = Call<uint64_t>(s, pes_fn_140A714E0, analysis, uint32_t(forward));
+    held = CallFromPesFrame<uint8_t>(s, pes_fn_140611C20, ctx_at);
+    list = CallFromPesFrame<uint64_t>(s, pes_fn_140A714E0, analysis, uint32_t(forward));
   }
 
   PesState& s;
@@ -96,17 +96,17 @@ class SetUpMan final : public search::SetUpMan {
   bool HasNoTaskFromTheBench() override { return At<int32_t>(a_.team + kTeamTasks + 4 * slot_) == kNoTask; }
   bool OrderLetsHimRun() override {
     const uint32_t order = slot_ < kTeamSize ? At<uint32_t>(a_.c.team + kTeamOrders + 4 * slot_) : 0;
-    return Call<bool>(a_.s, pes_fn_140A40000, order, kSecondLine, man_, a_.team_arg);
+    return CallFromPesFrame<bool>(a_.s, pes_fn_140A40000, order, kSecondLine, man_, a_.team_arg);
   }
   bool HisRunTimerIsOver() override { return !(At<uint32_t>(a_.c.run_timers + 4 * slot_) > 0); }
   int RoleNumber() override {
-    const uint64_t team = Call<uint64_t>(a_.s, pes_fn_140A48A30, Main(), a_.c.side);
+    const uint64_t team = CallFromPesFrame<uint64_t>(a_.s, pes_fn_140A48A30, Main(), a_.c.side);
     return At<int32_t>(team + kTeamRoles + (slot_ < kTeamSize ? 4 * slot_ : 0));
   }
-  bool IsHolePlayer() override { return Call<bool>(a_.s, pes_fn_140A63FE0, uint32_t(slot_), kHolePlayer, a_.styles, a_.team); }
+  bool IsHolePlayer() override { return CallFromPesFrame<bool>(a_.s, pes_fn_140A63FE0, uint32_t(slot_), kHolePlayer, a_.styles, a_.team); }
   bool RolesThreeAndFourStay() override { return a_.held != 0; }
   search::Spot Place() override {
-    if (!body_) body_ = Call<uint64_t>(a_.s, pes_fn_140A48A10, Main(), man_);
+    if (!body_) body_ = CallFromPesFrame<uint64_t>(a_.s, pes_fn_140A48A10, Main(), man_);
     return {At<float>(body_ + kBodyPlace), At<float>(body_ + kBodyPlace + 8)};
   }
   search::Spot Ball() override { return {At<float>(a_.analysis + kAnalysisBall), At<float>(a_.analysis + kAnalysisBall + 8)}; }
@@ -114,10 +114,10 @@ class SetUpMan final : public search::SetUpMan {
   float EndOfPitch() override { return a_.end; }
   float TheirLine() override { return a_.their_line; }
   float OurLine() override { return a_.our_line; }
-  bool Past(float line, float along, float slack) override { return Call<bool>(a_.s, pes_fn_140A4C720, line, along, a_.forward, slack); }
+  bool Past(float line, float along, float slack) override { return CallFromPesFrame<bool>(a_.s, pes_fn_140A4C720, line, along, a_.forward, slack); }
   bool MayGoTo(const search::Spot& spot) override {
     const pes::Vec3 place{spot.x, 0.0f, spot.z};
-    return Call<bool>(a_.s, pes_fn_14060CA60, a_.c.match_ai, man_, pes::shape::AddressOf(place));
+    return CallFromPesFrame<bool>(a_.s, pes_fn_14060CA60, a_.c.match_ai, man_, pes::shape::AddressOf(place));
   }
 
  private:
@@ -127,9 +127,18 @@ class SetUpMan final : public search::SetUpMan {
   uint64_t body_ = 0;
 };
 
+// The stack pointer where PES's stands at its calls, for the life of one of these functions.
+struct Below {
+  PesState& s;
+  const uint64_t bytes;
+  Below(PesState& s, uint64_t bytes) : s(s), bytes(bytes) { s.gpr[4] -= bytes; }
+  ~Below() { s.gpr[4] += bytes; }
+};
+
 // (ctx, team) -> bit n: the side's man n goes
 void SetUpSearch(PesState& s) {
   const uint64_t ctx_at = s.gpr[RCX], team_arg = s.gpr[RDX];
+  const Below below(s, 0x138);
   SetUpSide side(s, ctx_at, team_arg);
   const search::Numbers numbers;
   uint32_t men = 0;
@@ -150,7 +159,7 @@ class WideMoment final : public search::WideMoment {
   WideMoment(PesState& s, const Context& c) : s_(s), c_(c) {}
 
   bool CarriersGradeIsAboveZero() override {
-    if (Call<int>(s_, pes_fn_140A50250, c_.match_ai, c_.side, 1) <= 0) return false;
+    if (CallFromPesFrame<int>(s_, pes_fn_140A50250, c_.match_ai, c_.side, 1) <= 0) return false;
     analysis_ = At<uint64_t>(c_.match_ai + kAnalysisOfMatchAi);
     pitch_ = At<uint64_t>(Main() + kMainPitch);
     return true;
@@ -164,9 +173,9 @@ class WideMoment final : public search::WideMoment {
     if (!match_) match_ = At<uint64_t>(Main() + kMainMatch);
     const uint32_t man = uint32_t(c_.side * kTeamSize + number);
     if (man >= pes::shape::kPlayers || At<uint8_t>(match_ + kMatchOnPitch + man) == 0) return false;
-    if (!Call<bool>(s_, pes_fn_1405A4830, c_.match_ai, man, 0, 1)) return false;
+    if (!CallFromPesFrame<bool>(s_, pes_fn_1405A4830, c_.match_ai, man, 0, 1)) return false;
     pes::Vec3 place{};
-    Call(s_, pes_fn_140596C30, pes::shape::AddressOf(place), c_.match_ai, man);
+    CallFromPesFrame(s_, pes_fn_140596C30, pes::shape::AddressOf(place), c_.match_ai, man);
     at = {place.x, place.z};
     return true;
   }
@@ -183,22 +192,22 @@ class WideMan final : public search::WideMan {
  public:
   WideMan(PesState& s, const Context& c, uint32_t man, uint64_t team_arg) : s_(s), c_(c), man_(man), team_arg_(team_arg) {}
 
-  bool MayRunAtAll() override { return Call<bool>(s_, pes_fn_140593430, c_.match_ai, c_.team, man_, kMayRunCheck); }
+  bool MayRunAtAll() override { return CallFromPesFrame<bool>(s_, pes_fn_140593430, c_.match_ai, c_.team, man_, kMayRunCheck); }
   bool HasPlayingStyle(int style) override {
-    const uint64_t styles = Call<uint64_t>(s_, pes_fn_140A489D0, Main(), c_.side);
-    return Call<bool>(s_, pes_fn_140A64030, man_, style, styles, c_.team);
+    const uint64_t styles = CallFromPesFrame<uint64_t>(s_, pes_fn_140A489D0, Main(), c_.side);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A64030, man_, style, styles, c_.team);
   }
   bool OrderLetsHimRun() override {
     const uint32_t order = At<uint32_t>(c_.team + kTeamOrders + 4 * NumberInTeam(man_));
-    return Call<bool>(s_, pes_fn_140A40000, order, kSecondLine, man_, team_arg_);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A40000, order, kSecondLine, man_, team_arg_);
   }
   search::Spot Place() override {
-    const uint64_t body = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
+    const uint64_t body = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
     return {At<float>(body + kBodyPlace), At<float>(body + kBodyPlace + 8)};
   }
   bool MayGoTo(const search::Spot& spot) override {
     const pes::Vec3 place{spot.x, 0.0f, spot.z};
-    return Call<bool>(s_, pes_fn_14060CA60, c_.match_ai, man_, pes::shape::AddressOf(place));
+    return CallFromPesFrame<bool>(s_, pes_fn_14060CA60, c_.match_ai, man_, pes::shape::AddressOf(place));
   }
 
  private:
@@ -218,12 +227,13 @@ struct AnswerOnReturn {
 // (run, ctx, team, mask) -> true: this search answers, the mask holds its man
 void WideSearch(PesState& s) {
   const uint64_t run = s.gpr[RCX], ctx_at = s.gpr[RDX], team_arg = s.gpr[R8], mask = s.gpr[R9];
+  const Below below(s, 0xE8);
   const Context& c = At<Context>(ctx_at);
   const search::Numbers numbers;
   AnswerOnReturn answered{s};
   WideMoment moment(s, c);
   if (!search::WideRunIsOn(moment, numbers)) return;
-  const uint64_t list = Call<uint64_t>(s, pes_fn_140A714E0, moment.Analysis(), uint32_t(At<uint8_t>(c.team + kTeamForward)));
+  const uint64_t list = CallFromPesFrame<uint64_t>(s, pes_fn_140A714E0, moment.Analysis(), uint32_t(At<uint8_t>(c.team + kTeamForward)));
   const search::Spot wanted = search::WideSpot(moment, numbers);
   for (int place = 0; place < kTeamSize; ++place) {
     const uint32_t man = NearestTheGoal(list, c.side, place);
@@ -242,18 +252,18 @@ class AcrossMoment final : public search::AcrossMoment {
   AcrossMoment(PesState& s, const Context& c) : s_(s), c_(c) {}
 
   bool OurManHasKicked() override {
-    event_ = Call<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(c_.match_ai + kEventsOfMatchAi), 0);
+    event_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A3E190, At<uint64_t>(c_.match_ai + kEventsOfMatchAi), 0);
     if (At<int32_t>(event_) != kKickEvent) return false;
-    kicker_ = Call<uint32_t>(s_, pes_fn_140A62EA0, c_.match_ai, At<uint64_t>(event_ + kEventKicker));
+    kicker_ = CallFromPesFrame<uint32_t>(s_, pes_fn_140A62EA0, c_.match_ai, At<uint64_t>(event_ + kEventKicker));
     return kicker_ < pes::shape::kPlayers && int(kicker_ >= kTeamSize) == c_.side;
   }
   int FramesSinceTheKick() override {
     return int32_t(At<uint32_t>(At<uint64_t>(Main() + kMainMatch) + kMatchFrame) - At<uint32_t>(event_ + kEventFrame));
   }
-  float FramesASecond() override { return Call<float>(s_, pes_fn_141E532D0); }
+  float FramesASecond() override { return CallFromPesFrame<float>(s_, pes_fn_141E532D0); }
   search::Spot PlayedTo() override {
     if (!to_read_) {
-      Call(s_, pes_fn_140A6CBD0, event_ + kEventTarget, pes::shape::AddressOf(to_));
+      CallFromPesFrame(s_, pes_fn_140A6CBD0, event_ + kEventTarget, pes::shape::AddressOf(to_));
       analysis_ = At<uint64_t>(c_.match_ai + kAnalysisOfMatchAi);
       to_read_ = true;
     }
@@ -262,13 +272,13 @@ class AcrossMoment final : public search::AcrossMoment {
   search::Spot Ball() override { return {At<float>(analysis_ + kAnalysisBall), At<float>(analysis_ + kAnalysisBall + 8)}; }
   float Heading_deg() override {
     if (!heading_read_) {
-      heading_ = At<float>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamHeading);
+      heading_ = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamHeading);
       heading_read_ = true;
     }
     return heading_;
   }
-  float BearingOf_rad(float x, float z) override { return Call<float>(s_, pes_fn_140A92D40, x, z); }
-  float Difference_deg(float one, float other) override { return Call<float>(s_, pes_fn_14043A0A0, one, other); }
+  float BearingOf_rad(float x, float z) override { return CallFromPesFrame<float>(s_, pes_fn_140A92D40, x, z); }
+  float Difference_deg(float one, float other) override { return CallFromPesFrame<float>(s_, pes_fn_14043A0A0, one, other); }
 
   uint32_t Kicker() const { return kicker_; }
   uint64_t Analysis() const { return analysis_; }
@@ -296,33 +306,33 @@ class AcrossMan final : public search::AcrossMan {
       : s_(s), c_(c), a_(side), man_(man), kicker_(kicker), slot_(NumberInTeam(man)) {}
 
   bool IsTheKicker() override { return man_ == kicker_; }
-  bool MayRunAtAll() override { return Call<bool>(s_, pes_fn_140593430, c_.match_ai, c_.team, man_, kMayRunCheck); }
+  bool MayRunAtAll() override { return CallFromPesFrame<bool>(s_, pes_fn_140593430, c_.match_ai, c_.team, man_, kMayRunCheck); }
   bool IsAmongThoseWhoMayRun() override { return (At<int32_t>(c_.team + kTeamMayRun) >> slot_) & 1; }
   bool OrderLetsHimRun() override {
     const uint32_t order = At<uint32_t>(c_.team + kTeamOrders + 4 * slot_);
-    return Call<bool>(s_, pes_fn_140A40000, order, kSecondLine, man_, a_.team_arg);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A40000, order, kSecondLine, man_, a_.team_arg);
   }
-  int RoleNumberNow() override { return At<int32_t>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamRolesNow + 4 * slot_); }
+  int RoleNumberNow() override { return At<int32_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamRolesNow + 4 * slot_); }
   bool RolesThreeAndFourStay() override { return a_.held != 0; }
-  bool IsHeldBack() override { return Call<bool>(s_, pes_fn_140611BD0, a_.ctx_at, man_); }
+  bool IsHeldBack() override { return CallFromPesFrame<bool>(s_, pes_fn_140611BD0, a_.ctx_at, man_); }
   bool HasPlayingStyle(int style) override {
-    const uint64_t styles = Call<uint64_t>(s_, pes_fn_140A489D0, Main(), c_.side);
-    return Call<bool>(s_, pes_fn_140A64030, man_, style, styles, c_.team);
+    const uint64_t styles = CallFromPesFrame<uint64_t>(s_, pes_fn_140A489D0, Main(), c_.side);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A64030, man_, style, styles, c_.team);
   }
   search::Spot Place() override {
-    if (!body_) body_ = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
+    if (!body_) body_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
     return {At<float>(body_ + kBodyPlace), At<float>(body_ + kBodyPlace + 8)};
   }
   float Forward() override { return float(int8_t(a_.forward)); }
   float EndOfPitch() override { return At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchFar); }
-  bool Past(float line, float along, float slack) override { return Call<bool>(s_, pes_fn_140A4C720, line, along, a_.forward, slack); }
-  bool BehindTheBall(float slack) override { return Call<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, man_, slack); }
-  float TowardGoal_deg() override { return Call<float>(s_, pes_fn_140439F90, a_.analysis, a_.forward, man_); }
+  bool Past(float line, float along, float slack) override { return CallFromPesFrame<bool>(s_, pes_fn_140A4C720, line, along, a_.forward, slack); }
+  bool BehindTheBall(float slack) override { return CallFromPesFrame<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, man_, slack); }
+  float TowardGoal_deg() override { return CallFromPesFrame<float>(s_, pes_fn_140439F90, a_.analysis, a_.forward, man_); }
   int Rank() override {
-    return At<uint8_t>(Call<uint64_t>(s_, pes_fn_140A714E0, a_.analysis, uint32_t(a_.forward)) + man_ + kRanksOfMen);
+    return At<uint8_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A714E0, a_.analysis, uint32_t(a_.forward)) + man_ + kRanksOfMen);
   }
   float OwnLine() override { return a_.own_line; }
-  bool TakesTheRun() override { return Call<bool>(s_, pes_fn_14060D4D0, c_.match_ai, man_, a_.run + kRunAcrossSpot); }
+  bool TakesTheRun() override { return CallFromPesFrame<bool>(s_, pes_fn_14060D4D0, c_.match_ai, man_, a_.run + kRunAcrossSpot); }
 
  private:
   PesState& s_;
@@ -336,6 +346,7 @@ class AcrossMan final : public search::AcrossMan {
 // (run, ctx, team, mask) -> true: this search answers, the mask holds its man
 void AcrossSearch(PesState& s) {
   const uint64_t run = s.gpr[RCX], ctx_at = s.gpr[RDX], team_arg = s.gpr[R8], mask = s.gpr[R9];
+  const Below below(s, 0x128);
   const Context& c = At<Context>(ctx_at);
   const search::Numbers numbers;
   AnswerOnReturn answered{s};
@@ -348,8 +359,8 @@ void AcrossSearch(PesState& s) {
   side.forward = At<uint8_t>(c.team + kTeamForward);
   side.end = At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchFar);
   side.analysis = At<uint64_t>(c.match_ai + kAnalysisOfMatchAi);
-  side.list = Call<uint64_t>(s, pes_fn_140A714E0, side.analysis, uint32_t(side.forward));
-  side.held = Call<uint8_t>(s, pes_fn_140611C20, ctx_at);
+  side.list = CallFromPesFrame<uint64_t>(s, pes_fn_140A714E0, side.analysis, uint32_t(side.forward));
+  side.held = CallFromPesFrame<uint8_t>(s, pes_fn_140611C20, ctx_at);
   side.own_line = At<float>(side.analysis + kAnalysisOwnLine + kAnalysisLineBytes * int64_t(c.side));
   for (int place = 0; place < kTeamSize; ++place) {
     const uint32_t man = NearestTheGoal(side.list, c.side, place);
@@ -368,11 +379,11 @@ class BeyondMoment final : public search::BeyondMoment {
   BeyondMoment(PesState& s, const Context& c) : s_(s), c_(c) {}
 
   bool ThereIsAManOnTheBall() override {
-    carrier_ = Call<uint32_t>(s_, pes_fn_140A627E0, c_.match_ai, 0);
+    carrier_ = CallFromPesFrame<uint32_t>(s_, pes_fn_140A627E0, c_.match_ai, 0);
     return carrier_ < pes::shape::kPlayers;
   }
   float BallHeight() override {
-    return At<float>(Call<uint64_t>(s_, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall)) + 4);
+    return At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall)) + 4);
   }
   float BallX() override {
     if (!analysis_) {
@@ -385,17 +396,17 @@ class BeyondMoment final : public search::BeyondMoment {
   float Forward() override { return float(int8_t(forward_byte())); }
   float EndOfPitch() override { return At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchFar); }
   void ReadDirections() override {
-    facing_ = At<float>(Call<uint64_t>(s_, pes_fn_140A48A10, Main(), carrier_) + kBodyFacing);
+    facing_ = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), carrier_) + kBodyFacing);
     float out[4] = {};
-    const uint64_t body = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), carrier_);
-    pointing_ = At<float>(Call<uint64_t>(s_, pes_fn_1404AB8E0, body, pes::shape::AddressOf(out)));
-    heading_ = At<float>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamHeading);
+    const uint64_t body = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), carrier_);
+    pointing_ = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_1404AB8E0, body, pes::shape::AddressOf(out)));
+    heading_ = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamHeading);
     around_ = At<uint64_t>(c_.match_ai + kAnalysisOfMatchAi) + kAnalysisAroundMen + kAroundBytes * (int64_t(int32_t(carrier_)) + 7);
   }
   float CarrierFacing_deg() override { return facing_; }
   float CarrierPointing_deg() override { return pointing_; }
   float Heading_deg() override { return heading_; }
-  float Difference_deg(float one, float other) override { return Call<float>(s_, pes_fn_14043A0A0, one, other); }
+  float Difference_deg(float one, float other) override { return CallFromPesFrame<float>(s_, pes_fn_14043A0A0, one, other); }
 
   // The forward byte: read with the ball.
   uint8_t forward_byte() {
@@ -418,10 +429,10 @@ class BeyondMoment final : public search::BeyondMoment {
 class BeyondMate final : public search::BeyondMate {
  public:
   BeyondMate(PesState& s, const Context& c, uint32_t man) : s_(s), c_(c), man_(man) {}
-  bool AnswersTheFlag() override { return Call<bool>(s_, pes_fn_1405A4830, c_.match_ai, man_, 0, 1); }
-  bool BehindTheBall(float slack) override { return Call<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, man_, slack); }
+  bool AnswersTheFlag() override { return CallFromPesFrame<bool>(s_, pes_fn_1405A4830, c_.match_ai, man_, 0, 1); }
+  bool BehindTheBall(float slack) override { return CallFromPesFrame<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, man_, slack); }
   search::Spot Place() override {
-    const uint64_t body = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
+    const uint64_t body = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
     return {At<float>(body + kBodyPlace), At<float>(body + kBodyPlace + 8)};
   }
 
@@ -436,33 +447,33 @@ class BeyondMan final : public search::BeyondMan {
   BeyondMan(PesState& s, uint64_t ctx_at, const Context& c, BeyondMoment& moment, uint32_t man, uint64_t team_arg, uint8_t held)
       : s_(s), ctx_at_(ctx_at), c_(c), moment_(moment), man_(man), team_arg_(team_arg), slot_(NumberInTeam(man)), held_(held) {}
 
-  bool MayRunAtAll() override { return Call<bool>(s_, pes_fn_140593430, c_.match_ai, c_.team, man_, kMayRunCheck); }
+  bool MayRunAtAll() override { return CallFromPesFrame<bool>(s_, pes_fn_140593430, c_.match_ai, c_.team, man_, kMayRunCheck); }
   bool IsAmongThoseWhoMayRun() override { return (At<int32_t>(c_.team + kTeamMayRun) >> slot_) & 1; }
   bool OrderLetsHimRun() override {
     const uint32_t order = At<uint32_t>(c_.team + kTeamOrders + 4 * slot_);
-    return Call<bool>(s_, pes_fn_140A40000, order, kSecondLine, man_, team_arg_);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A40000, order, kSecondLine, man_, team_arg_);
   }
-  int RoleNumberNow() override { return At<int32_t>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamRolesNow + 4 * slot_); }
+  int RoleNumberNow() override { return At<int32_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamRolesNow + 4 * slot_); }
   bool RolesThreeAndFourStay() override { return held_ != 0; }
-  bool IsHeldBack() override { return Call<bool>(s_, pes_fn_140611BD0, ctx_at_, man_); }
+  bool IsHeldBack() override { return CallFromPesFrame<bool>(s_, pes_fn_140611BD0, ctx_at_, man_); }
   bool HasPlayingStyle(int style) override {
-    const uint64_t styles = Call<uint64_t>(s_, pes_fn_140A489D0, Main(), c_.side);
-    return Call<bool>(s_, pes_fn_140A64030, man_, style, styles, c_.team);
+    const uint64_t styles = CallFromPesFrame<uint64_t>(s_, pes_fn_140A489D0, Main(), c_.side);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A64030, man_, style, styles, c_.team);
   }
   float X() override {
-    if (!body_) body_ = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
+    if (!body_) body_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
     return At<float>(body_ + kBodyPlace);
   }
   bool Past(float line, float along, float slack) override {
-    return Call<bool>(s_, pes_fn_140A4C720, line, along, moment_.forward_byte(), slack);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A4C720, line, along, moment_.forward_byte(), slack);
   }
-  bool BehindTheBall(float slack) override { return Call<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, man_, slack); }
-  float FromCarrier_m2() override { return Call<float>(s_, pes_fn_14044E020, moment_.Around(), man_); }
+  bool BehindTheBall(float slack) override { return CallFromPesFrame<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, man_, slack); }
+  float FromCarrier_m2() override { return CallFromPesFrame<float>(s_, pes_fn_14044E020, moment_.Around(), man_); }
   float FromCarrier_deg() override {
-    return Call<float>(s_, pes_fn_140439FE0, At<uint64_t>(c_.match_ai + kAnalysisOfMatchAi), moment_.Carrier(), man_);
+    return CallFromPesFrame<float>(s_, pes_fn_140439FE0, At<uint64_t>(c_.match_ai + kAnalysisOfMatchAi), moment_.Carrier(), man_);
   }
   bool HasAMateBeside(const search::Numbers& numbers) override {
-    const uint64_t list = Call<uint64_t>(s_, pes_fn_140507740, At<uint64_t>(c_.match_ai + kAnalysisOfMatchAi), man_);
+    const uint64_t list = CallFromPesFrame<uint64_t>(s_, pes_fn_140507740, At<uint64_t>(c_.match_ai + kAnalysisOfMatchAi), man_);
     for (int place = 0; place < kTeamSize; ++place) {
       const uint32_t other = NearestTheGoal(list, c_.side, place);
       const uint64_t match = At<uint64_t>(Main() + kMainMatch);
@@ -488,12 +499,13 @@ class BeyondMan final : public search::BeyondMan {
 // (run, ctx, team, mask) -> true: this search answers, the mask holds its man and the run his spot
 void BeyondSearch(PesState& s) {
   const uint64_t run = s.gpr[RCX], ctx_at = s.gpr[RDX], team_arg = s.gpr[R8], mask = s.gpr[R9];
+  const Below below(s, 0x148);
   const Context& c = At<Context>(ctx_at);
   const search::Numbers numbers;
   AnswerOnReturn answered{s};
   BeyondMoment moment(s, c);
   if (!search::RunBeyondIsOn(moment, numbers)) return;
-  const uint8_t held = Call<uint8_t>(s, pes_fn_140611C20, ctx_at);
+  const uint8_t held = CallFromPesFrame<uint8_t>(s, pes_fn_140611C20, ctx_at);
   pes::Vec3 spot{};
   int refused = 0;
   for (int place = 0; place < kTeamSize; ++place) {
@@ -501,8 +513,8 @@ void BeyondSearch(PesState& s) {
     if (man >= pes::shape::kPlayers) continue;
     BeyondMan he(s, ctx_at, c, moment, man, team_arg, held);
     if (!search::MayRunBeyond(he, moment, numbers)) continue;
-    if (!Call<bool>(s, pes_fn_14060CFF0, ctx_at, team_arg, man)) continue;
-    if (!Call<bool>(s, pes_fn_14060D960, ctx_at, man, pes::shape::AddressOf(spot))) {
+    if (!CallFromPesFrame<bool>(s, pes_fn_14060CFF0, ctx_at, team_arg, man)) continue;
+    if (!CallFromPesFrame<bool>(s, pes_fn_14060D960, ctx_at, man, pes::shape::AddressOf(spot))) {
       if (++refused >= numbers.beyond_most_refused) return;
       continue;
     }
@@ -520,10 +532,10 @@ class ThirdMoment final : public search::Moment {
   ThirdMoment(PesState& s, const Context& c) : s_(s), c_(c) {}
 
   bool ThereIsAPasser() override {
-    passer_ = Call<uint32_t>(s_, pes_fn_1405969B0, c_.match_ai, c_.side);
+    passer_ = CallFromPesFrame<uint32_t>(s_, pes_fn_1405969B0, c_.match_ai, c_.side);
     return passer_ < pes::shape::kPlayers;
   }
-  float BallHeight() override { return At<float>(Call<uint64_t>(s_, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall)) + 4); }
+  float BallHeight() override { return At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A57800, At<uint64_t>(Main() + kMainBall)) + 4); }
   search::Spot Ball() override {
     ReadSide();
     return {At<float>(ball_), At<float>(ball_ + 8)};
@@ -533,18 +545,18 @@ class ThirdMoment final : public search::Moment {
     return float(int8_t(forward_));
   }
   float EndOfPitch() override { return At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchFar); }
-  bool PasserAnswersTheFlag(float seconds) override { return Call<bool>(s_, pes_fn_140A4E250, c_.match_ai, passer_, seconds, 0); }
+  bool PasserAnswersTheFlag(float seconds) override { return CallFromPesFrame<bool>(s_, pes_fn_140A4E250, c_.match_ai, passer_, seconds, 0); }
   float Heading_deg() override { return heading_; }
   float PasserFacing_deg() override { return facing_; }
-  float Difference_deg(float one, float other) override { return Call<float>(s_, pes_fn_14043A0A0, one, other); }
+  float Difference_deg(float one, float other) override { return CallFromPesFrame<float>(s_, pes_fn_14043A0A0, one, other); }
   float PitchLine14() override { return line_14_; }
   float PitchLine1C() override { return At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchInsideLane); }
 
   // What is read once the moment holds.
   void ReadForTheTarget() {
-    heading_ = At<float>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamHeading);
+    heading_ = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamHeading);
     match_ = At<uint64_t>(Main() + kMainMatch);
-    facing_ = At<float>(Call<uint64_t>(s_, pes_fn_140A48A10, Main(), passer_) + kBodyFacing);
+    facing_ = At<float>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), passer_) + kBodyFacing);
     line_14_ = At<float>(At<uint64_t>(Main() + kMainPitch) + kPitchLine14);
   }
   void ReadSide() {
@@ -571,13 +583,13 @@ class PassOpponent final : public search::Opponent {
   PassOpponent(PesState& s, const ThirdMoment& moment, uint32_t man, uint64_t target_place)
       : s_(s), moment_(moment), man_(man), target_(target_place) {}
   search::Spot Place() override {
-    place_ = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man_) + kBodyPlace;
+    place_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man_) + kBodyPlace;
     return {At<float>(place_), At<float>(place_ + 8)};
   }
-  float BearingFromBall_deg() override { return Call<float>(s_, pes_fn_140439EF0, moment_.BallAt(), place_); }
+  float BearingFromBall_deg() override { return CallFromPesFrame<float>(s_, pes_fn_140439EF0, moment_.BallAt(), place_); }
   float Cuts(float speed) override {
     float pass_speed = speed;
-    return Call<float>(s_, pes_fn_14069CD40, moment_.BallAt(), target_, target_, place_, pes::shape::AddressOf(pass_speed), 1);
+    return CallFromPesFrame<float>(s_, pes_fn_14069CD40, moment_.BallAt(), target_, target_, place_, pes::shape::AddressOf(pass_speed), 1);
   }
 
  private:
@@ -595,22 +607,22 @@ class TargetMan final : public search::TargetMan {
 
   bool IsThePasser() override { return man_ == moment_.Passer(); }
   bool IsAmongThoseWhoMayRun() override { return (At<int32_t>(c_.team + kTeamMayRun) >> NumberInTeam(man_)) & 1; }
-  bool IsHeldBack() override { return Call<bool>(s_, pes_fn_140611BD0, ctx_at_, man_); }
+  bool IsHeldBack() override { return CallFromPesFrame<bool>(s_, pes_fn_140611BD0, ctx_at_, man_); }
   bool HasPlayingStyle(int style) override {
-    const uint64_t styles = Call<uint64_t>(s_, pes_fn_140A489D0, Main(), c_.side);
-    return Call<bool>(s_, pes_fn_140A64030, man_, style, styles, c_.team);
+    const uint64_t styles = CallFromPesFrame<uint64_t>(s_, pes_fn_140A489D0, Main(), c_.side);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A64030, man_, style, styles, c_.team);
   }
   search::Spot Place() override {
-    if (!place_) place_ = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man_) + kBodyPlace;
+    if (!place_) place_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man_) + kBodyPlace;
     return {At<float>(place_), At<float>(place_ + 8)};
   }
-  float BearingFromBall_deg() override { return bearing_ = Call<float>(s_, pes_fn_140439EF0, moment_.BallAt(), place_); }
+  float BearingFromBall_deg() override { return bearing_ = CallFromPesFrame<float>(s_, pes_fn_140439EF0, moment_.BallAt(), place_); }
   bool Past(float line, float along, float slack) override {
-    return Call<bool>(s_, pes_fn_140A4C720, line, along, moment_.ForwardByte(), slack);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A4C720, line, along, moment_.ForwardByte(), slack);
   }
-  bool BehindTheBall(float slack) override { return Call<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, man_, slack); }
+  bool BehindTheBall(float slack) override { return CallFromPesFrame<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, man_, slack); }
   bool PasserIsClosedOff(float bearing, const search::Numbers& numbers) override {
-    return Call<bool>(s_, pes_fn_140A4E720, c_.match_ai, moment_.Passer(), bearing, numbers.third_lane_cone_deg, numbers.third_lane_length_m, 0, 1, 0.0f);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A4E720, c_.match_ai, moment_.Passer(), bearing, numbers.third_lane_cone_deg, numbers.third_lane_length_m, 0, 1, 0.0f);
   }
   bool AnOpponentCutsThePass(const search::Numbers& numbers) override {
     const int other = uint32_t(c_.side) <= 1 ? c_.side == 0 : 0;
@@ -644,30 +656,30 @@ class RunningThirdMan final : public search::ThirdMan {
 
   bool IsThePasser() override { return man_ == moment_.Passer(); }
   bool IsTheTarget() override { return man_ == target_; }
-  bool MayRunAtAll() override { return Call<bool>(s_, pes_fn_140593430, c_.match_ai, c_.team, man_, kMayRunCheck); }
+  bool MayRunAtAll() override { return CallFromPesFrame<bool>(s_, pes_fn_140593430, c_.match_ai, c_.team, man_, kMayRunCheck); }
   bool HasPlayingStyle(int style) override {
-    const uint64_t team = Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side);
-    const uint64_t styles = Call<uint64_t>(s_, pes_fn_140A489D0, Main(), c_.side);
-    return Call<bool>(s_, pes_fn_140A64030, man_, style, styles, team);
+    const uint64_t team = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side);
+    const uint64_t styles = CallFromPesFrame<uint64_t>(s_, pes_fn_140A489D0, Main(), c_.side);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A64030, man_, style, styles, team);
   }
   bool OrderLetsHimRun() override {
     const uint32_t order = At<uint32_t>(c_.team + kTeamOrders + 4 * slot_);
-    return Call<bool>(s_, pes_fn_140A40000, order, kSecondLine, man_, team_arg_);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A40000, order, kSecondLine, man_, team_arg_);
   }
-  int RoleNumberNow() override { return At<int32_t>(Call<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamRolesNow + 4 * slot_); }
+  int RoleNumberNow() override { return At<int32_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A30, Main(), c_.side) + kTeamRolesNow + 4 * slot_); }
   bool RoleFourStays() override { return held_ != 0; }
   search::Spot Place() override {
-    if (!body_) body_ = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
+    if (!body_) body_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), man_);
     return {At<float>(body_ + kBodyPlace), At<float>(body_ + kBodyPlace + 8)};
   }
   search::Spot Target() override { return {At<float>(target_body_ + kBodyPlace), At<float>(target_body_ + kBodyPlace + 8)}; }
   bool Past(float line, float along, float slack) override {
-    return Call<bool>(s_, pes_fn_140A4C720, line, along, moment_.ForwardByte(), slack);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A4C720, line, along, moment_.ForwardByte(), slack);
   }
   float ToTarget_deg() override {
-    return Call<float>(s_, pes_fn_140439FE0, At<uint64_t>(c_.match_ai + kAnalysisOfMatchAi), man_, target_);
+    return CallFromPesFrame<float>(s_, pes_fn_140439FE0, At<uint64_t>(c_.match_ai + kAnalysisOfMatchAi), man_, target_);
   }
-  float FromTarget_m2() override { return Call<float>(s_, pes_fn_14044E020, list_, man_); }
+  float FromTarget_m2() override { return CallFromPesFrame<float>(s_, pes_fn_14044E020, list_, man_); }
 
  private:
   PesState& s_;
@@ -686,22 +698,22 @@ class ThirdSpot final : public search::SpotFinder {
 
   int Rating(const search::Point& point, int kind) override {
     const int other = uint32_t(c_.side) <= 1 ? c_.side == 0 : 0;
-    return Call<int>(s_, pes_fn_140A510F0, c_.match_ai, other, pes::shape::AddressOf(point), kind);
+    return CallFromPesFrame<int>(s_, pes_fn_140A510F0, c_.match_ai, other, pes::shape::AddressOf(point), kind);
   }
   search::Spot Man() override { return {At<float>(body_ + kBodyPlace), At<float>(body_ + kBodyPlace + 8)}; }
   search::Spot Target() override { return {At<float>(target_body_ + kBodyPlace), At<float>(target_body_ + kBodyPlace + 8)}; }
   bool Past(float line, float along, float slack) override {
-    return Call<bool>(s_, pes_fn_140A4C720, line, along, moment_.ForwardByte(), slack);
+    return CallFromPesFrame<bool>(s_, pes_fn_140A4C720, line, along, moment_.ForwardByte(), slack);
   }
   float BearingFromMan_deg(const search::Point& point) override {
-    return Call<float>(s_, pes_fn_140439EF0, body_ + kBodyPlace, pes::shape::AddressOf(point));
+    return CallFromPesFrame<float>(s_, pes_fn_140439EF0, body_ + kBodyPlace, pes::shape::AddressOf(point));
   }
   bool WayIsClosed(const search::Numbers& numbers) override {
-    return Call<bool>(s_, pes_fn_140A4E720, c_.match_ai, man_, moment_.Heading_deg(), numbers.third_way_cone_deg, numbers.third_way_length_m, 0, 0,
+    return CallFromPesFrame<bool>(s_, pes_fn_140A4E720, c_.match_ai, man_, moment_.Heading_deg(), numbers.third_way_cone_deg, numbers.third_way_length_m, 0, 0,
                       numbers.third_way_extra);
   }
   bool MayGoTo(const search::Point& point) override {
-    return Call<bool>(s_, pes_fn_14060CA60, c_.match_ai, man_, pes::shape::AddressOf(point));
+    return CallFromPesFrame<bool>(s_, pes_fn_14060CA60, c_.match_ai, man_, pes::shape::AddressOf(point));
   }
 
  private:
@@ -715,6 +727,7 @@ class ThirdSpot final : public search::SpotFinder {
 // (run, ctx, team, mask) -> true: the mask holds the third man, the run him, the target and his spot
 void ThirdManSearch(PesState& s) {
   const uint64_t run = s.gpr[RCX], ctx_at = s.gpr[RDX], team_arg = s.gpr[R8], mask = s.gpr[R9];
+  const Below below(s, 0x188);
   const Context& c = At<Context>(ctx_at);
   const search::Numbers numbers;
   AnswerOnReturn answered{s};
@@ -722,7 +735,7 @@ void ThirdManSearch(PesState& s) {
   if (!search::ThirdManIsOn(moment, numbers)) return;
   moment.ReadForTheTarget();
   const uint64_t ranked =
-      Call<uint64_t>(s, pes_fn_140A714E0, At<uint64_t>(c.match_ai + kAnalysisOfMatchAi), uint32_t(moment.ForwardByte()));
+      CallFromPesFrame<uint64_t>(s, pes_fn_140A714E0, At<uint64_t>(c.match_ai + kAnalysisOfMatchAi), uint32_t(moment.ForwardByte()));
 
   uint32_t target = 255;
   float best_off = 1000.0f;  // above any angle
@@ -739,17 +752,17 @@ void ThirdManSearch(PesState& s) {
   }
   if (target >= pes::shape::kPlayers) return;
 
-  const uint64_t target_body = Call<uint64_t>(s, pes_fn_140A48A10, Main(), target);
+  const uint64_t target_body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), target);
   const uint64_t analysis = At<uint64_t>(c.match_ai + kAnalysisOfMatchAi);
   const uint64_t around = analysis + kAnalysisAroundOurs + kAroundBytes * uint64_t(target);
-  const uint8_t held = Call<uint8_t>(s, pes_fn_140611C20, ctx_at);
+  const uint8_t held = CallFromPesFrame<uint8_t>(s, pes_fn_140611C20, ctx_at);
   for (int place = 0; place < kTeamSize; ++place) {
     const uint32_t man = NearestTheGoal(around, c.side, place);
     if (man >= pes::shape::kPlayers) return;
     RunningThirdMan he(s, c, moment, man, target, target_body, around, team_arg, held);
     if (!search::MayBeTheThirdMan(he, moment, numbers)) continue;
 
-    const uint64_t body = Call<uint64_t>(s, pes_fn_140A48A10, Main(), man);
+    const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), man);
     const uint64_t spots = At<uint64_t>(c.match_ai + kAnalysisOfMatchAi) + kAnalysisSpots;
     ThirdSpot finder(s, c, moment, man, body, target_body);
     search::Point chosen{0.0f, -1.0f, 0.0f, {}};  // a height below 0: none

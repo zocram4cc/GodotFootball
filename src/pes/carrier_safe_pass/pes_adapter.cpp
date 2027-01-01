@@ -265,7 +265,7 @@ class Feet : Man {
     if (Ask<bool>(pes_fn_140A4C8E0, teams_, Me()) &&
         Ask<float>(pes_fn_14043A020, At<float>(Team(SideOf(Me())) + pes::touch::kTeamHeading), AddressOf(senses_.facing)) > n.dribbler_turned) {
       const auto& to_the_ball = At<pes::touch::Ranking>(analysis_ + pes::touch::kAnalysisNearest);
-      if (!(n.ball_marked_squared < to_the_ball.men[Others()][0].value)) {
+      if (n.ball_marked_squared >= to_the_ball.men[Others()][0].value) {
         if (so_far.from_his_facing > pass.from_his_facing) return mate;
         return keeper == best ? mate : best;
       }

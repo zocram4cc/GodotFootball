@@ -18,7 +18,7 @@ PES_FUNCTIONS(DECLARE)
 namespace {
 
 using pes::At;
-using pes::Call;
+using pes::CallFromPesFrame;
 using pes::shape::AddressOf;
 using pes::shape::Main;
 namespace turn = pes::order_turnover;
@@ -38,20 +38,20 @@ class Ask final : public turn::Asks {
 
   void KeepTheOldOne() override {
     std::memcpy(&At<uint8_t>(buffer_), &At<uint8_t>(buffer_ + kCurrent), kBlock);
-    Call(s_, pes_fn_1409323D0, source_, ctx_, buffer_);
+    CallFromPesFrame(s_, pes_fn_1409323D0, source_, ctx_, buffer_);
   }
   bool SourceHasAnAction() override { return At<int32_t>(source_ + kAction) != 0; }
   void TakeTheNewOne() override {
     std::memcpy(&At<uint8_t>(buffer_ + kCurrent), &At<uint8_t>(source_ + kNew), kBlock);
     slots_ = At<uint64_t>(Main() + kMainSlots);
-    body_ = Call<uint64_t>(s_, pes_fn_140A48A10, Main(), At<int32_t>(ctx_ + kCtxMan));
+    body_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, Main(), At<int32_t>(ctx_ + kCtxMan));
   }
   int Kind() override { return At<int32_t>(buffer_ + kKind); }
   float AngleOfKind(bool second) override { return At<float>(buffer_ + (second ? kAngle2 : kAngle)); }
   void AimFromTheMan(float angle, float metres, bool second) override {
     At<pes::Vec3>(buffer_ + kAim) = At<pes::Vec3>(body_ + kBodyPlace);
-    if (second) Call(s_, pes_fn_140470EB0, buffer_ + kAim, angle, metres);
-    else Call(s_, pes_fn_140A8F7C0, buffer_ + kAim, AddressOf(angle), metres);
+    if (second) CallFromPesFrame(s_, pes_fn_140470EB0, buffer_ + kAim, angle, metres);
+    else CallFromPesFrame(s_, pes_fn_140A8F7C0, buffer_ + kAim, AddressOf(angle), metres);
   }
   bool HasASlot() override {
     const int32_t man = At<int32_t>(ctx_ + kCtxMan);
@@ -69,39 +69,39 @@ class Ask final : public turn::Asks {
   void MarkTheSlot(bool clear) override { At<uint8_t>(source_ + kMark) = clear; }
   float SourceFloat898() override { return At<float>(source_ + kFloat898); }
   int BodyAction() override { return At<int32_t>(body_ + kBodyAction); }
-  bool ActionAnswers320() override { return Call<bool>(s_, pes_fn_140A6E320, At<int32_t>(source_ + kAction)); }
+  bool ActionAnswers320() override { return CallFromPesFrame<bool>(s_, pes_fn_140A6E320, At<int32_t>(source_ + kAction)); }
   void AimAtHisTarget() override {
-    const uint64_t target = Call<uint64_t>(s_, pes_fn_140A76240, body_);
+    const uint64_t target = CallFromPesFrame<uint64_t>(s_, pes_fn_140A76240, body_);
     At<pes::Vec3>(source_ + kSourceAim) = At<pes::Vec3>(target);
   }
   void CarryTheRecords() override {
     Copy(source_ + kRecord8B0, buffer_);
-    Call(s_, pes_fn_1409307C0, source_, ctx_, buffer_);
+    CallFromPesFrame(s_, pes_fn_1409307C0, source_, ctx_, buffer_);
     Copy(source_ + kRecord2290, buffer_);
     Copy(buffer_, source_ + kRecord8B0);
-    Call(s_, pes_fn_1406E1D60, buffer_ + kCarried, source_ + kRecord5FC);
+    CallFromPesFrame(s_, pes_fn_1406E1D60, buffer_ + kCarried, source_ + kRecord5FC);
     At<uint8_t>(buffer_ + kByte19B9) = At<uint8_t>(source_ + kByte8A1);
   }
   bool ChooseTheLast() override {
-    const bool choose = Call<bool>(s_, pes_fn_140A06DD0, source_ + kChoice, ctx_, buffer_);
+    const bool choose = CallFromPesFrame<bool>(s_, pes_fn_140A06DD0, source_ + kChoice, ctx_, buffer_);
     Copy(source_ + kRecord3C70, buffer_);
     return choose;
   }
   void CarryTheLast(bool choose) override {
     if (!choose) return Copy(buffer_, source_ + kRecord2290);
-    if (Call<bool>(s_, pes_fn_140A6E090, At<int32_t>(source_ + kCheck44E8))) return Copy(buffer_, source_ + kRecord3C70);
-    if (Call<bool>(s_, pes_fn_140A6E340, At<int32_t>(source_ + kCheck2B08)) ||
-        Call<bool>(s_, pes_fn_140A6E1C0, At<int32_t>(source_ + kCheck2B08)))
+    if (CallFromPesFrame<bool>(s_, pes_fn_140A6E090, At<int32_t>(source_ + kCheck44E8))) return Copy(buffer_, source_ + kRecord3C70);
+    if (CallFromPesFrame<bool>(s_, pes_fn_140A6E340, At<int32_t>(source_ + kCheck2B08)) ||
+        CallFromPesFrame<bool>(s_, pes_fn_140A6E1C0, At<int32_t>(source_ + kCheck2B08)))
       return Copy(buffer_, source_ + kRecord2290);
     Copy(buffer_, source_ + kRecord3C70);
-    if (Call<bool>(s_, pes_fn_140A6E5E0, At<int32_t>(source_ + kCheck44E8)) &&
-        Call<bool>(s_, pes_fn_140A6E340, At<int32_t>(source_ + kAction)))
-      Call(s_, pes_fn_1406E1D60, buffer_ + kCarried, source_ + kRecord5FC);
+    if (CallFromPesFrame<bool>(s_, pes_fn_140A6E5E0, At<int32_t>(source_ + kCheck44E8)) &&
+        CallFromPesFrame<bool>(s_, pes_fn_140A6E340, At<int32_t>(source_ + kAction)))
+      CallFromPesFrame(s_, pes_fn_1406E1D60, buffer_ + kCarried, source_ + kRecord5FC);
   }
-  void Finish() override { Call(s_, pes_fn_1409322D0, source_, ctx_, buffer_); }
+  void Finish() override { CallFromPesFrame(s_, pes_fn_1409322D0, source_, ctx_, buffer_); }
 
  private:
-  void Copy(uint64_t to, uint64_t from) { Call(s_, pes_fn_140923690, to, from); }
+  void Copy(uint64_t to, uint64_t from) { CallFromPesFrame(s_, pes_fn_140923690, to, from); }
 
   PesState& s_;
   const uint64_t source_, ctx_, buffer_;
@@ -111,7 +111,11 @@ class Ask final : public turn::Asks {
 void TurnTheOrder(PesState& s) {
   Ask ask(s, s.gpr[RCX], s.gpr[RDX], s.gpr[R8]);
   const turn::Numbers numbers;
+  constexpr uint64_t kFrame = 0x58;  // PES's stack below its caller's: what it calls runs there
+  const uint64_t entry = s.gpr[4];
+  s.gpr[4] = entry - kFrame;
   turn::Turn(ask, numbers);
+  s.gpr[4] = entry;
 }
 
 }  // namespace
