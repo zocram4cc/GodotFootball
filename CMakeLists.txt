@@ -245,6 +245,8 @@ if(_pes_frame_layer)
       src/pes/team_lines/without_the_ball.cpp
       src/pes/support/pes_adapter.cpp
       src/pes/support/support.cpp
+      src/pes/support_place/support_place.cpp
+      src/pes/support_place/pes_adapter.cpp
       src/pes/defender_tackle/tackle.cpp
       src/pes/defender_tackle/pes_adapter.cpp
       src/pes/keeper_save/save.cpp

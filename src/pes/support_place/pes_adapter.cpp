@@ -1,0 +1,180 @@
+// Where PES asks support_place's rules: reads what they ask for out of PES's match. Only this file knows PES's calling convention and addresses.
+#include "../ball_flight/pes_memory.hpp"
+#include "../pes_call.hpp"
+#include "../pes_replace.hpp"
+#include "../team_shape.hpp"
+#include "numbers.hpp"
+#include "support_place.hpp"
+
+// PES's functions these call.
+#define PES_FUNCTIONS(X) \
+  X(140A48910) X(140A48A10) X(140A48A30) X(141E532D0) X(140A6C6D0) X(140A92D40) X(140A627E0) X(140A50250) X(140439E50) X(14063C910) X(140474C40) X(14043A0A0) \
+  X(1405DFC70) X(1405DFE40)
+#define DECLARE(va) void pes_fn_##va(PesState& s);
+PES_FUNCTIONS(DECLARE)
+#undef DECLARE
+
+namespace {
+
+namespace place = pes::support_place;
+using namespace pes::shape;
+using pes::At;
+using pes::CallFromPesFrame;
+using pes::ball_flight::Vec3;
+
+enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
+
+// Of a man's move (0x140A48910).
+constexpr uint64_t kMoveFrame = 0x1A, kMoveFrames = 0x1C, kMoveTurns = 0x40, kMoveHeading = 0x124;
+// Of a man's body (0x140A48A10).
+constexpr uint64_t kBodyHeading = 0x554, kTakersLook = 0x558, kBodyPosition = 0x55C, kVelocityX = 0x574, kVelocityZ = 0x57C;
+constexpr uint64_t kMainMatch = 0x270, kMatchTaker = 0x173C;
+constexpr float kPitchPaceForVelocity = 0.6944444f;  // 25/36, divided by the frames of a second: what 0x140A6C6D0 wants
+
+// While it lives, s.gpr[rsp] is what PES's is at the calls it makes: `depth` below the entry.
+class Frame {
+ public:
+  Frame(PesState& s, uint64_t depth) : s_(s), entry_(s.gpr[RSP]) { s.gpr[RSP] -= depth; }
+  ~Frame() { s_.gpr[RSP] = entry_; }
+
+ private:
+  PesState& s_;
+  const uint64_t entry_;
+};
+
+// (the map, column, row, layer): xmm0
+void ReadMap(PesState& s) {
+  s.set_x_f32(0, place::MapValue(&At<float>(s.gpr[RCX]), uint16_t(s.gpr[RDX]), uint16_t(s.gpr[R8]), int32_t(s.gpr[R9])));
+}
+
+// (out, the shape, a man): where he counts as looking, degrees. Answers out.
+void HisLook(PesState& s) {
+  const uint64_t out = s.gpr[RCX];
+  const Shape& shape = At<Shape>(s.gpr[RDX]);
+  const uint32_t man = uint32_t(s.gpr[R8]);
+  const Frame frame(s, 0x68);
+  const uint64_t move = CallFromPesFrame<uint64_t>(s, pes_fn_140A48910, Main(), man);
+  const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), man);
+  const float wanted = At<float>(move + kMoveHeading), faces = At<float>(body + kBodyHeading);
+  // A velocity and its bearing that PES works out and drops.
+  const float per_frame = kPitchPaceForVelocity / CallFromPesFrame<float>(s, pes_fn_141E532D0);
+  Vec3 buffer{};
+  const Vec3 velocity = At<Vec3>(CallFromPesFrame<uint64_t>(s, pes_fn_140A6C6D0, body, AddressOf(buffer), per_frame));
+  if (!(velocity.x == 0 && velocity.z == 0)) CallFromPesFrame(s, pes_fn_140A92D40, velocity.x, velocity.z);
+
+  const uint64_t match = At<uint64_t>(Main() + kMainMatch);
+  const int play = At<int32_t>(match + kMatchPlay);
+  const place::Restart restart{.play = play,
+                               .step = play == 2 ? At<int32_t>(match + kMatchRestartStep) : 0,
+                               .kind = play == 3 ? At<int32_t>(shape.match + kMatchRestart) : 0};
+  if (place::TakerHasHisOwnLook(restart) && At<uint32_t>(match + kMatchTaker) == man)
+    At<uint32_t>(out) = At<uint32_t>(body + kTakersLook);
+  else {
+    const bool turning = At<uint8_t>(move + kMoveTurns) == 1;
+    At<float>(out) = place::LooksTowards({.body_degrees = faces,
+                                          .wanted_degrees = wanted,
+                                          .turning = turning,
+                                          .frame = At<uint16_t>(move + kMoveFrame),
+                                          .frames = At<uint16_t>(move + kMoveFrames)});
+  }
+  s.gpr[RAX] = out;
+}
+
+// (out, the shape, a man): where he counts as standing, on the ground. Answers out.
+void HisSpot(PesState& s) {
+  const uint64_t out = s.gpr[RCX];
+  const Shape& shape = At<Shape>(s.gpr[RDX]);
+  const int man = int32_t(s.gpr[R8]);
+  const Frame frame(s, 0x58);
+  const uint64_t body = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A10, Main(), uint32_t(man));
+  Vec3& spot = At<Vec3>(out);
+  spot = {};
+  const Vec3& stands = At<Vec3>(body + kBodyPosition);
+  spot = stands;
+  CallFromPesFrame(s, pes_fn_140A627E0, shape.teams, 0);  // the answer is dropped
+  if (place::TeamOfMan(man) != shape.side) {
+    // An opponent is taken where he will be. PES first works it out with another velocity and then overwrites that.
+    CallFromPesFrame<float>(s, pes_fn_141E532D0);
+    const float per_frame = kPitchPaceForVelocity / CallFromPesFrame<float>(s, pes_fn_141E532D0);
+    Vec3 buffer{};
+    CallFromPesFrame(s, pes_fn_140A6C6D0, body, AddressOf(buffer), per_frame);
+    const float ahead = float(uint32_t(int64_t(CallFromPesFrame<float>(s, pes_fn_141E532D0) * place::kNumbers.opponent_seen_ahead_seconds + 0.5f)));
+    const float x = ahead * At<float>(body + kVelocityX) + stands.x;
+    const float z = ahead * At<float>(body + kVelocityZ) + stands.z;
+    spot.x = x;
+    spot.z = z;
+  }
+  spot.y = 0;
+  s.gpr[RAX] = out;
+}
+
+// (the shape, which of three wishes): what is wished of support for the man on the ball, 0 for nothing.
+void Wish(PesState& s) {
+  const Shape& shape = At<Shape>(s.gpr[RCX]);
+  const int which = int32_t(s.gpr[RDX]);
+  const Frame frame(s, 0x48);
+  float goal[3] = {At<float>(shape.pitch), 0, 0};  // the middle of a goal line
+  if (At<uint8_t>(shape.team + kTeamDirection) != 1) goal[0] = -goal[0];
+  uint32_t man = CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, shape.teams, 0);
+  if (man > 21) man = At<uint32_t>(CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), shape.side) + kTeamChaser);
+  s.gpr[RAX] = 0;
+  if (man > 21 || At<int32_t>(At<uint64_t>(Main() + kMainMatch) + kMatchPlay) != kInPlay) return;
+
+  float look = 0;
+  Vec3 spot{};
+  CallFromPesFrame(s, pes_fn_1405DFC70, AddressOf(look), AddressOf(shape), man);
+  CallFromPesFrame(s, pes_fn_1405DFE40, AddressOf(spot), AddressOf(shape), man);
+  CallFromPesFrame(s, pes_fn_140439E50, AddressOf(look), AddressOf(spot), AddressOf(goal[0]));  // the answer is dropped
+  const uint32_t wished = CallFromPesFrame<uint32_t>(s, pes_fn_140A50250, shape.teams, shape.side, which);
+  const float height = uint32_t(which) <= 2 ? At<float>(shape.ball + 4) : 0;
+  s.gpr[RAX] = place::WishHolds(which, height) ? wished : 0;
+}
+
+// A zone: what shape it is, what its centre hangs on, and its measures.
+constexpr uint64_t kZoneShape = 0, kZoneCentre = 4, kZoneMeasure = 0xC, kZoneSecond = 0x10, kZoneInner = 0x14, kZoneOuter = 0x18;
+
+// (the zone, a point): al, does the point lie in it
+void InZone(PesState& s) {
+  const uint64_t zone = s.gpr[RCX], at = s.gpr[RDX];
+  const Frame frame(s, 0x38);
+  Vec3 buffer{};
+  const auto centre = [&] { return CallFromPesFrame<uint64_t>(s, pes_fn_14063C910, zone + kZoneCentre, AddressOf(buffer)); };
+  const auto point = [](uint64_t from) { return At<place::Point>(from); };
+  const auto measure = [&](uint64_t which) { return At<float>(zone + which); };
+  const auto distance = [&] {
+    const uint64_t c = centre();
+    return place::SquaredDistance(point(at), point(c));
+  };
+  const auto answer = [&](bool inside) { s.gpr[RAX] = (s.gpr[RAX] & ~uint64_t{0xFF}) | uint64_t(inside); };
+
+  switch (At<uint32_t>(zone + kZoneShape)) {
+    case place::kRectangle:
+      centre();
+      return answer(place::InRectangle(point(AddressOf(buffer)), measure(kZoneMeasure), measure(kZoneSecond), point(at)));
+    case place::kCircle: {
+      const float squared = distance();
+      return answer(place::InCircle(squared, measure(kZoneMeasure)));
+    }
+    case place::kRingSector: {
+      if (place::BeyondRing(distance(), measure(kZoneOuter))) return answer(false);
+      if (measure(kZoneInner) > 0) {
+        const float squared = distance();
+        if (!place::OutsideHole(squared, measure(kZoneInner))) return answer(false);
+      }
+      float bearing_buffer = 0;
+      const uint64_t from = centre();
+      const uint64_t bearing = CallFromPesFrame<uint64_t>(s, pes_fn_140474C40, from, AddressOf(bearing_buffer), at);
+      const float off = CallFromPesFrame<float>(s, pes_fn_14043A0A0, measure(kZoneMeasure), At<float>(bearing));
+      return answer(place::InSector(off, measure(kZoneSecond)));
+    }
+    default: return answer(false);
+  }
+}
+
+}  // namespace
+
+PES_REPLACE_ANSWERS_A_FLOAT(140A716C0, ReadMap)
+PES_REPLACE_ANSWERS(1405DFC70, HisLook, 8, {s.gpr[RCX], 4})
+PES_REPLACE_ANSWERS(1405DFE40, HisSpot, 8, {s.gpr[RCX], 12})
+PES_REPLACE_ANSWERS(1405E0010, Wish, 4)
+PES_REPLACE_ANSWERS(140698950, InZone, 1)
