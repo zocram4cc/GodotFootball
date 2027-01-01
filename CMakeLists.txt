@@ -225,6 +225,7 @@ if(_pes_frame_layer)
       src/pes/run_stop/pes_adapter.cpp
       src/pes/run_stop/reasons.cpp
       src/pes/run_stop/when.cpp
+      src/pes/lanes/pes_adapter.cpp
       src/pes/stop_list/ahead.cpp
       src/pes/stop_list/another.cpp
       src/pes/stop_list/cross.cpp

@@ -1,0 +1,21 @@
+// The numbers behind the questions about a free way.
+#pragma once
+#include <cstdint>
+
+namespace pes::lanes {
+
+struct Numbers {
+  // Who stands in a way (men_in_the_way.hpp).
+  float turned_back_degrees = 180.0f;   // degrees: from the way's direction to straight back
+  float full_circle_degrees = 360.0f;   // degrees
+  float cone_share = 0.5f;              // of the way's opening: the half on one side
+  float cone_margin_degrees = 10.0f;    // degrees added to that half
+  float cone_least_degrees = 90.0f;     // degrees: never asked narrower than this of an opponent
+  uint32_t side_size = 11;              // men of a side
+  uint32_t last_man = 21;               // the highest index of a man on the pitch
+  uint32_t list_size = 11;              // entries the list holds
+  uint32_t nobody = 255;                // index: no man
+};
+inline constexpr Numbers kNumbers{};
+
+}  // namespace pes::lanes

@@ -1,0 +1,10 @@
+// The translated functions this module calls.
+#pragma once
+#include "../translated/pes_state.hpp"
+
+#define PES_FUNCTIONS(X) \
+  X(140A62690) X(140A48A10) X(14043C410) X(140474C40) X(140470D60) X(140A8F7C0) X(140A53DF0) X(140A90D80)
+#define DECLARE(va) void pes_fn_##va(PesState& s);
+PES_FUNCTIONS(DECLARE)
+#undef DECLARE
+#undef PES_FUNCTIONS
