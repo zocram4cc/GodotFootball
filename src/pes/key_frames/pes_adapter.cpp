@@ -2,6 +2,7 @@
 #include <cstdint>
 
 #include "../pes_replace.hpp"
+#include "../touch_memory.hpp"
 #include "frames.hpp"
 
 void pes_fn_141E532D0(PesState& s);
