@@ -252,6 +252,8 @@ if(_pes_frame_layer)
       src/pes/strike_frame/find.cpp
       src/pes/strike_frame/pes_adapter.cpp
       src/pes/take_spot/pes_adapter.cpp
+      src/pes/man_record/pes_adapter.cpp
+      src/pes/man_record/record.cpp
       src/pes/stop_list/ahead.cpp
       src/pes/stop_list/another.cpp
       src/pes/stop_list/cross.cpp
