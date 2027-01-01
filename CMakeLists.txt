@@ -294,6 +294,8 @@ if(_pes_frame_layer)
       src/pes/motion_share/pes_adapter.cpp
       src/pes/next_motion/pes_adapter.cpp
       src/pes/man_before_ball/pes_adapter.cpp
+      src/pes/between_the_edges/edges.cpp
+      src/pes/between_the_edges/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
