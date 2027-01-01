@@ -171,6 +171,7 @@ if(_pes_frame_layer)
       src/pes/room_on_line/room.cpp
       src/pes/room_on_line/pes_adapter.cpp
       src/pes/path_step/pes_adapter.cpp
+      src/pes/send_command/pes_adapter.cpp
       src/pes/footwork/style.cpp
       src/pes/player_skills/pes_adapter.cpp
       src/pes/cutscenes/pes_adapter.cpp
