@@ -130,7 +130,7 @@ class Pick {
 
     uint64_t mine = Motion(him) + kPlace;
     bool runs_at_him = false;
-    if (!Ask<bool>(pes_fn_140A51D50, t_.teams, OtherSide()) && !(Ask<float>(pes_fn_140477130, his_) <= kPes.runs_at_him_kmh) && plan == 6) {
+    if (!Ask<bool>(pes_fn_140A51D50, t_.teams, OtherSide()) && Ask<float>(pes_fn_140477130, his_) > kPes.runs_at_him_kmh && plan == 6) {
       const float course = Ask<float>(pes_fn_140458740, his_, 0.6944444f / Fps());
       float to_him = 0;
       Ask(pes_fn_140439E50, AddressOf(to_him), his_ + kPlace, mine);
@@ -146,7 +146,7 @@ class Pick {
     } else if (mode_ != 4) {
       reach = plan == 6 || chasing_plan ? kPes.reach_high : kPes.reach_low;
     }
-    if (!(distance <= reach) && !runs_at_him && !ordered_ && !(chasing && ChaseIsOld(chasing_since))) {
+    if (distance > reach && !runs_at_him && !ordered_ && !(chasing && ChaseIsOld(chasing_since))) {
       Ask<float>(pes_fn_140439EF0, mine, his_ + kPlace);
       return false;
     }
@@ -157,13 +157,13 @@ class Pick {
       const int32_t stay = At<int32_t>(team_ + kTeamStay + nth * 8);
       if (stay != wanted_stay_ && !ordered_) return false;
       if (stay == 0 || action == 60) return false;
-      if (!(Apart3(him, mine) >= (preferred ? kPes.line_degrees_preferred : kPes.line_degrees))) return false;
+      if ((preferred ? kPes.line_degrees_preferred : kPes.line_degrees) > Apart3(him, mine)) return false;
     } else if (mode_ == 4) {
       const float apart = Apart3(him, mine);
       if (!preferred && kPes.side_degrees > apart) return false;
       const float way = float(int8_t(way_));
       const float up = way * At<float>(mine) - kPes.ahead_of_spot;
-      if (!(up <= way * At<float>(team_ + kTeamSpot + nth * 12) + more_room)) return false;
+      if (up > way * At<float>(team_ + kTeamSpot + nth * 12) + more_room) return false;
     } else if (mode_ == 1) {
       OrderHisMark(him, nth, action);
     }
