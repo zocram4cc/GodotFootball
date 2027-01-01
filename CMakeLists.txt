@@ -160,6 +160,8 @@ if(_pes_frame_layer)
       src/pes/mark_may/may.cpp
       src/pes/mark_may/pes_adapter.cpp
       src/pes/just_happened/pes_adapter.cpp
+      src/pes/open_ahead/open.cpp
+      src/pes/open_ahead/pes_adapter.cpp
       src/pes/footwork/style.cpp
       src/pes/player_skills/pes_adapter.cpp
       src/pes/cutscenes/pes_adapter.cpp
