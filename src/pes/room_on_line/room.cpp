@@ -29,7 +29,7 @@ void Weigh(Match& match, const Case& c, Record& record, Places& p) {
     // Past the end of the stretch: only how far aside of the heading he is counts.
     const float off = match.OffRecordHeading(match.Bearing(p.near, p.kept));
     beside = 0.0f;
-    if (!(kBesideFrom_deg >= off)) beside = off < kBesideAll_deg ? (off - kBesideFrom_deg) / kBesideFrom_deg : 1.0f;
+    if (!(kBesideFrom_deg >= off)) beside = !(off >= kBesideAll_deg) ? (off - kBesideFrom_deg) / kBesideFrom_deg : 1.0f;
   }
   float along = Flat(c.point, p.near);
   const float past = Flat(p.kept, p.near);
@@ -44,12 +44,12 @@ void Weigh(Match& match, const Case& c, Record& record, Places& p) {
     beside *= beside;
     along *= beside;
   }
-  if (!(record.extra <= 1.0f)) along *= record.extra + 1.0f;
+  if (record.extra > 1.0f) along *= record.extra + 1.0f;
   float room = past - 1.0f;
   room = room > 0.0f ? room : 0.0f;
   room /= along;
   room *= kPerCent;
-  if (!(record.room <= room)) record.room = room;
+  if (record.room > room) record.room = room;
 }
 
 }  // namespace
