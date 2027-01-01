@@ -220,6 +220,8 @@ if(_pes_frame_layer)
       src/pes/side_ball_man/pes_adapter.cpp
       src/pes/late_block_memo/pes_adapter.cpp
       src/pes/target_lane/pes_adapter.cpp
+      src/pes/plan_clock/pes_adapter.cpp
+      src/pes/first_to_ball/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
       src/pes/second_line_run/pes_adapter.cpp
