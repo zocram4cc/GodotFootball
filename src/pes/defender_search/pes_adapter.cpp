@@ -602,12 +602,55 @@ void AskFacingMan(PesState& s) {
   s.gpr[RSP] += kBelow;
 }
 
+// Where the play is: the ball where it is or will be met, except for five frames after an event of kind 1 to 3 or 16, when it is where the
+// match has it at +0x27A0; and in the later part of the carrier's kick the ball carried 10 m along it (30 m for a short pass).
+Vec3 WhereThePlayIs(PesState& s, uint64_t teams) {
+  uint32_t man = CallFromPesFrame<uint32_t>(s, pes_fn_140A627E0, teams, 0);
+  if (man > 21) man = At<uint32_t>(At<uint64_t>(teams + kTeamsAnalysis) + 0x2483C);
+  uint64_t move = 0;
+  bool carried = false;
+  if (man <= 21) {
+    move = CallFromPesFrame<uint64_t>(s, pes_fn_140A48910, At<uint64_t>(kMatchMain), man);
+    const int32_t kind = At<int8_t>(move + kMoveKind);
+    if (CallFromPesFrame<bool>(s, pes_fn_140A6E340, kind)) {
+      const uint32_t tenth_of_a_second = CallFromPesFrame<uint32_t>(s, pes_fn_141E532E0) / 10;
+      carried = At<uint16_t>(move + kMoveFramesDone) > tenth_of_a_second;
+    }
+    if (carried) {
+      const uint64_t ball = At<uint64_t>(At<uint64_t>(kMatchMain) + kMainBall);
+      Vec3 at = At<const Vec3>(CallFromPesFrame<uint64_t>(s, pes_fn_140A57800, ball));
+      CallFromPesFrame(s, pes_fn_140A8F7C0, AddressOf(at), move + kMoveAngle, kind != 9 ? 10.0f : 30.0f);
+      return at;
+    }
+  }
+  const uint64_t events = At<uint64_t>(teams + kTeamsEvents), analysis = At<uint64_t>(teams + kTeamsAnalysis);
+  const uint64_t event = CallFromPesFrame<uint64_t>(s, pes_fn_140A3E190, events, 0);
+  const uint32_t kind = At<uint32_t>(event);
+  if (kind - 1 <= 2 || kind == 16) {
+    const uint64_t main = At<uint64_t>(kMatchMain);
+    const uint32_t since = At<uint32_t>(At<uint64_t>(main + kMainMatch) + kMatchFrame) - At<uint32_t>(event + 0x10);
+    const float frames = std::fabs(float(int32_t(since)));
+    if (!(int32_t(uint32_t(int64_t(frames))) > 5)) return At<const Vec3>(At<uint64_t>(main + kMainBall) + 0x27A0);
+  }
+  return At<const Vec3>(analysis + kAnalysisBall);
+}
+// (out, teams) -> out
+void AskWhereThePlayIs(PesState& s) {
+  constexpr uint64_t kBelow = 0x38;  // one register and 0x30 bytes
+  const uint64_t out = s.gpr[RCX], teams = s.gpr[RDX];
+  s.gpr[RSP] -= kBelow;
+  At<Vec3>(out) = WhereThePlayIs(s, teams);
+  s.gpr[RSP] += kBelow;
+  s.gpr[RAX] = out;
+}
+
 }  // namespace
 
 PES_REPLACE_ANSWERS(140697560, FindPointToCover, 8, {s.gpr[RCX], sizeof(PointToCover)})
 PES_REPLACE_ANSWERS(140A51D50, AskWayIsOpen, 1)
 PES_REPLACE_ANSWERS(140A50E00, AskManToGoFor, 4)
 PES_REPLACE_ANSWERS(140972870, AskSlidesNow, 1)
+PES_REPLACE_ANSWERS(14063FDC0, AskWhereThePlayIs, 8, {s.gpr[RCX], sizeof(Vec3)})
 PES_REPLACE(140531E00, AskFacingMan, {s.gpr[RCX] + kFacer, 4}, {s.gpr[RCX] + kFacerOfCarrier, 44}, {s.gpr[RCX] + kCarrierOfFacer, 44},
             {s.gpr[RCX] + kFacerWeight, 44})
 PES_REPLACE(1405BEBD0, AskBallToMeet, {s.gpr[R9], sizeof(Vec3)}, {s.rd(s.gpr[RSP] + 0x30, 8), 1})

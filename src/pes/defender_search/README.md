@@ -6,6 +6,7 @@
 | `0x140A51D50` | Has the man with the ball a free way? | `defender_press`, `match_up` |
 | `0x1405BEBD0` | Where will the ball be met? | `defender_tackle` |
 | `0x140A50E00` | Is there a man with the ball to go for, and who? | `defender_tackle` |
+| `0x14063FDC0` | Where is the play? | `defender_press`, `line_places` |
 | `0x140972870` | Does he slide at the carrier now? | `defender_tackle` |
 | `0x140531E00` | Which man faces the other side's carrier? | `defender_press` |
 
