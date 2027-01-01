@@ -40,3 +40,4 @@ other leftovers on the stack and one float of the brain came out different ([how
 
 - The last value PES gives its cone (1) has no known meaning.
 - What the goalkeeper's own carry (choice 19) makes him do.
+His view, how pressed he is, the round of his thoughts, whether he may wait and where his plan heads: `../carrier_rounds`.
