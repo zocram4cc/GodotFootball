@@ -273,6 +273,8 @@ if(_pes_frame_layer)
       src/pes/turn_to_place/pes_adapter.cpp
       src/pes/men_around_ball/around.cpp
       src/pes/men_around_ball/pes_adapter.cpp
+      src/pes/pass_openness/openness.cpp
+      src/pes/pass_openness/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
