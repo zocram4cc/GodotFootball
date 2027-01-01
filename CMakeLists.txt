@@ -227,6 +227,7 @@ if(_pes_frame_layer)
       src/pes/cross_coming/pes_adapter.cpp
       src/pes/target_close/pes_adapter.cpp
       src/pes/poacher_aim/pes_adapter.cpp
+      src/pes/partner_alongside/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
       src/pes/second_line_run/pes_adapter.cpp
