@@ -7,6 +7,7 @@
 #include "callees.hpp"
 #include "cut_the_ball.hpp"
 #include "in_marked_span.hpp"
+#include "line_drop.hpp"
 #include "mate_near_ball.hpp"
 #include "meet_in_area.hpp"
 #include "men_in_the_way.hpp"

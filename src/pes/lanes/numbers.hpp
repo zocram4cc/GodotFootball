@@ -154,6 +154,13 @@ struct Numbers {
   float target_turned_degrees = 50.0f;  // degrees
   float inside_line_m = 6.0f;           // m inside the touch line
   uint32_t kind_lasts_s = 2;            // s
+
+  // Pushing a line back (line_drop.hpp).
+  float fully_forward_degrees = 60.0f;  // degrees: off his side's way forward, up to which the whole push counts
+  float not_forward_degrees = 120.0f;   // degrees: from which none does
+  float line_ramp_m = 5.0f;             // m before the area's line: the push grows with the ball from here
+  float line_drop_m = 5.0f;             // m
+  float deep_share = 0.5f;              // of the push, for a line already as deep as the area's
 };
 inline constexpr Numbers kNumbers{};
 
