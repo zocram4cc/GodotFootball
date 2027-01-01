@@ -220,6 +220,7 @@ if(_pes_frame_layer)
       src/pes/pass_scores/pes_adapter.cpp
       src/pes/level_lean/pes_adapter.cpp
       src/pes/mark_rate/pes_adapter.cpp
+      src/pes/go_for_ball/pes_adapter.cpp
       src/pes/chance_who/pes_adapter.cpp
       src/pes/counter_named/pes_adapter.cpp
       src/pes/counter_run/pes_adapter.cpp
