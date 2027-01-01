@@ -284,10 +284,12 @@ if(_pes_frame_layer)
       src/pes/depth_by_count/pes_adapter.cpp
       src/pes/since_mark/pes_adapter.cpp
       src/pes/meet_ball/pes_adapter.cpp
+      src/pes/meet_ball/answers.cpp
       src/pes/mate_around/pes_adapter.cpp
       src/pes/merge_by_key/pes_adapter.cpp
       src/pes/copy_list/pes_adapter.cpp
       src/pes/action_tally/pes_adapter.cpp
+      src/pes/man_at_point/pes_adapter.cpp
       src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp
