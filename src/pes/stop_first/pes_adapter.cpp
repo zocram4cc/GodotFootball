@@ -12,7 +12,7 @@
 #define PES_FUNCTIONS(X)                                                                                                             \
   X(140A627E0) X(140439EF0) X(14043A0A0) X(1404C8EA0) X(1405A7D10) X(14068BD90) X(140A48A30) X(140A76240) X(140A4D2C0) X(140596C30) X(1404587B0) X(1405A4830)  \
   X(140A4C9A0) X(140A6C6D0) X(141E532D0) X(140A401C0) X(140A6CBD0) X(141E532E0) X(140692810) X(14068F600) X(140A4C720) X(140A92D40)  \
-  X(140A4E720) X(140A71500) X(140A53DA0) X(140692A00)
+  X(140A4E720) X(140A71500) X(140A53DA0) X(140692A00) X(140692580) X(140458740) X(1404C8DC0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -79,12 +79,16 @@ class Memory : public pes::stop_first::Match {
   int IndexInSide() override { return Ask<int32_t>(pes_fn_1404587B0, man_); }
   bool CanTakePart(uint32_t player) override { return Ask<bool>(pes_fn_1405A4830, teams_, player, uint8_t{0}, uint8_t{1}); }
   bool IsBeyond(float margin) override { return Ask<bool>(pes_fn_140A4C9A0, teams_, man_, margin); }
-  float SpeedSquaredRoot() override {
-    const pes::touch::Motion& motion = MotionOf(man_);
-    const float per_tick = kSlowest_m_s / FramesPerSecond();
-    const Vec3& v = At<Vec3>(Ask<uint64_t>(pes_fn_140A6C6D0, AddressOf(motion), Slot(kVectorAt), per_tick));
-    return std::sqrt(v.y * v.y + v.x * v.x + v.z * v.z);
+  float Course(uint32_t player) override {
+    const pes::touch::Motion& motion = MotionOf(player);
+    return Ask<float>(pes_fn_140458740, AddressOf(motion), kSlowest_m_s / FramesPerSecond());
   }
+  Vec3 Velocity(uint32_t player) override {
+    const pes::touch::Motion& motion = MotionOf(player);
+    const float per_tick = kSlowest_m_s / FramesPerSecond();
+    return At<Vec3>(Ask<uint64_t>(pes_fn_140A6C6D0, AddressOf(motion), Slot(kVectorAt), per_tick));
+  }
+  float PerTick(float kmh) override { return Ask<float>(pes_fn_1404C8DC0, kmh); }
   float FramesPerSecond() override { return Ask<float>(pes_fn_141E532D0); }
 
   int LastTouchKind() override { return LastTouch().kind; }
@@ -172,6 +176,9 @@ void AtTheGoalAreaLine(PesState& s) {
 void PassStopsShortOfHim(PesState& s) {
   Answer(s, [](Memory& m) { return pes::stop_first::PassStopsShortOfHim(m); });
 }
+void LongPassHeIsNotRunningOnTo(PesState& s) {
+  Answer(s, [](Memory& m) { return pes::stop_first::LongPassHeIsNotRunningOnTo(m); });
+}
 
 }  // namespace
 
@@ -180,3 +187,4 @@ PES_REPLACE_ANSWERS(14068BD90, AnotherRunsThatDepth, 1)
 PES_REPLACE_ANSWERS(140692810, PassWentShortBehindHim, 1)
 PES_REPLACE_ANSWERS(14068F600, AtTheGoalAreaLine, 1)
 PES_REPLACE_ANSWERS(140692A00, PassStopsShortOfHim, 1)
+PES_REPLACE_ANSWERS(140692580, LongPassHeIsNotRunningOnTo, 1)

@@ -24,6 +24,10 @@ struct Numbers {
   float ball_behind_him_m = 8;  // what 0x140A4C720 is asked with
   float short_forward_m = 7;    // metres up the pitch the pass goes: no more, and the rule says no
   float long_forward_m = 12;    // metres: this long says yes by itself
+  // A long pass he does not run on to (0x140692580)
+  float long_pass_squared = 100;  // m^2: from the ball to where the pass ends
+  float running_on_deg = 90;      // degrees off his side's attack: more is not running on
+  float too_slow_kmh = 10;        // km/h: slower is not running on either
   // Another runs that depth (0x14068BD90)
   float same_depth_m = 10;             // metres across (z): two places this close are one run
   float walking_kmh_in_m_s = 0.6944444f;  // 2.5 km/h: PES's measure of a man who only stands, for his velocity

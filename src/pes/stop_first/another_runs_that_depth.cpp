@@ -28,7 +28,8 @@ bool AnotherRunsThatDepth(Match& match) {
   }
   if (!somebody) return false;
   if (!match.CanTakePart(man) || !match.IsBeyond(kNumbers.beyond_margin_m)) return true;
-  const float speed = match.SpeedSquaredRoot();
+  const Vec3 v = match.Velocity(man);
+  const float speed = std::sqrt(v.y * v.y + v.x * v.x + v.z * v.z);
   return kNumbers.run_metres / (match.FramesPerSecond() * kNumbers.ticks_of_the_run) * kNumbers.run_share > speed;
 }
 

@@ -45,7 +45,9 @@ class Match {
   virtual int IndexInSide() = 0;                // 0x1404587B0
   virtual bool CanTakePart(uint32_t player) = 0;
   virtual bool IsBeyond(float margin) = 0;      // 0x140A4C9A0
-  virtual float SpeedSquaredRoot() = 0;         // metres a tick
+  virtual float Course(uint32_t player) = 0;   // degrees, the way he moves
+  virtual Vec3 Velocity(uint32_t player) = 0;  // metres a tick
+  virtual float PerTick(float kmh) = 0;        // INF: 0x1404C8DC0
   virtual float FramesPerSecond() = 0;
 
   // The last touch
@@ -81,6 +83,8 @@ bool AtTheGoalAreaLine(Match& match);
 bool APassSinceHisRunBegan(Match& match);
 // 0x140692A00
 bool PassStopsShortOfHim(Match& match);
+// 0x140692580
+bool LongPassHeIsNotRunningOnTo(Match& match);
 // 0x140692810
 bool PassWentShortBehindHim(Match& match);
 
