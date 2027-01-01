@@ -255,6 +255,7 @@ if(_pes_frame_layer)
       src/pes/choose_receiver/pes_adapter.cpp
       src/pes/run_crosses/pes_adapter.cpp
       src/pes/restart_spot/pes_adapter.cpp
+      src/pes/line_step/pes_adapter.cpp
       src/pes/defender_tackle/tackle.cpp
       src/pes/defender_tackle/pes_adapter.cpp
       src/pes/keeper_save/save.cpp
