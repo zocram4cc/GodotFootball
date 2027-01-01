@@ -21,7 +21,7 @@ float TurnBetween(float from, float to);
 // How far apart two bearings are, 0 to 180. Only the one named `other` is brought into 0 to 360 first.
 float Apart(float other, float bearing);
 
-// The step of `length` on `bearing` along x; the part across is that of bearing + 90. `sines` is PES's table of 513, for 0 to 90 degrees.
-float StepAlong(float bearing, float length, const float* sines);
+// The step of `length` on `bearing` along x; the part across is that of bearing + 90. By PES's sines, to six decimals.
+float StepAlong(float bearing, float length);
 
 }  // namespace pes::bearings

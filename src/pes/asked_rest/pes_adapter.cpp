@@ -28,7 +28,7 @@ enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr uint32_t kLastPlayer = 21;
 constexpr int kPitchNumbers = int(kTeamSize);
 constexpr uint64_t kMotionVelocity = 0x574, kMotionPosition = 0x55C, kMotionFacing = 0x554;
-constexpr uint64_t kSines = 0x142655950, kTeamOrders = 0xA2A0;
+constexpr uint64_t kTeamOrders = 0xA2A0;
 
 struct Place {
   float along, up, across;
@@ -108,8 +108,7 @@ void MateInCone(PesState& s) {
   CallFromPesFrame(s, pes_fn_140A4E7C0, ai, of, AddressOf(bearing), AddressOf(cone), reach, one, two);
 }
 void TurnWay(Place& way, float degrees) {
-  const float* const sines = &At<float>(kSines);
-  const float straight = bearings::StepAlong(degrees + 90.0f, 1.0f, sines), aside = bearings::StepAlong(degrees, 1.0f, sines);
+  const float straight = bearings::StepAlong(degrees + 90.0f, 1.0f), aside = bearings::StepAlong(degrees, 1.0f);
   const Place was = way;
   way.across = straight * was.across - aside * was.along;
   way.along = aside * was.across + straight * was.along;
@@ -211,8 +210,7 @@ void MeanVelocity(PesState& s) {
   Place mean{sum.along / float(kTicks), sum.up / float(kTicks), sum.across / float(kTicks)};
   if (below * below > mean.across * mean.across + mean.along * mean.along) {
     const float facing = At<float>(motion + kMotionFacing);
-    const float* const sines = &At<float>(kSines);
-    mean = {bearings::StepAlong(facing, below, sines) + 0.0f, 0.0f, bearings::StepAlong(facing + 90.0f, below, sines) + 0.0f};
+    mean = {bearings::StepAlong(facing, below) + 0.0f, 0.0f, bearings::StepAlong(facing + 90.0f, below) + 0.0f};
   }
   At<Place>(out) = mean;
   s.gpr[RAX] = out;

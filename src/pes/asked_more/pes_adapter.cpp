@@ -32,7 +32,6 @@ constexpr uint64_t kFifth = 0x28, kSixth = 0x30, kSeventh = 0x38;  // arguments 
 constexpr uint64_t kMotionVelocity = 0x574, kMotionPosition = 0x55C, kMotionMode = 0x5B0;
 constexpr uint64_t kBallExpected = 0x2482C;                 // of the analysis: where the ball will be
 constexpr uint64_t kLines = 0x44, kLineBytes = 0x14;        // of the analysis: x of each side's last line
-constexpr uint64_t kSines = 0x142655950;
 constexpr float kStandsBelow_mPerS = bearings::kStandsBelow_mPerS;
 
 struct Place {
@@ -145,9 +144,8 @@ void IsInCone(PesState& s) {
 }
 // Turned by so many degrees about the upright. (a step or way, degrees)
 void TurnWay(Place& way, float degrees) {
-  const float* const sines = &At<float>(kSines);
   const float by = Into0To360(degrees);
-  const float straight = bearings::StepAlong(by + 90.0f, 1.0f, sines), aside = bearings::StepAlong(by, 1.0f, sines);
+  const float straight = bearings::StepAlong(by + 90.0f, 1.0f), aside = bearings::StepAlong(by, 1.0f);
   const Place was = way;
   way.across = straight * was.across - aside * was.along;
   way.along = aside * was.across + straight * was.along;

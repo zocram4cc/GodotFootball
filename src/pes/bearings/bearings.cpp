@@ -1,9 +1,19 @@
 #include "bearings.hpp"
 
+#include <array>
+
 namespace pes::bearings {
 namespace {
 
 constexpr float kBeyondSmall = 0.4375f, kBeyondMiddle = 1.1875f, kBeyondLarge = 2.4375f;  // where the next stretch of the arc tangent begins
+
+// PES's table is the sine to six decimals, 0 to 90 degrees in 512 steps: made here, the same to the bit.
+const std::array<float, kSinesInAQuarterTurn + 1> kSines = [] {
+  std::array<float, kSinesInAQuarterTurn + 1> table{};
+  for (int i = 0; i <= kSinesInAQuarterTurn; ++i)
+    table[i] = float(std::round(std::sin(i * 3.14159265358979323846 / (2 * kSinesInAQuarterTurn)) * 1e6) / 1e6);
+  return table;
+}();
 
 float Into0To360(float degrees) {
   if (0.0f > degrees) return degrees + kFullTurn_deg;
@@ -48,7 +58,7 @@ float Bearing(float from_along, float from_across, float to_along, float to_acro
 float TurnBetween(float from, float to) { return Into180(Into0To360(to) - Into0To360(from)); }
 float Apart(float other, float bearing) { return std::fabs(Into180(bearing - Into0To360(other))); }
 
-float StepAlong(float bearing, float length, const float* sines) {
+float StepAlong(float bearing, float length) {
   // PES takes 0 as 360.
   bearing = 0.0f < bearing ? (bearing >= kFullTurn_deg ? bearing - kFullTurn_deg : bearing) : bearing + kFullTurn_deg;
   float sign = 1.0f;
@@ -59,7 +69,7 @@ float StepAlong(float bearing, float length, const float* sines) {
   const int step = int(place);
   if (unsigned(step) >= unsigned(kSinesInAQuarterTurn)) return signed_length;
   const float beyond = place - float(step);
-  return ((1.0f - beyond) * sines[step] + beyond * sines[step + 1]) * signed_length;
+  return ((1.0f - beyond) * kSines[step] + beyond * kSines[step + 1]) * signed_length;
 }
 
 }  // namespace pes::bearings

@@ -19,7 +19,6 @@ using pes::At;
 using pes::Call;
 
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8 };
-constexpr uint64_t kSines = 0x142655950;   // PES's table, 513 floats
 constexpr uint64_t kFifthArgument = 0x28;  // on the stack at entry
 constexpr uint32_t kPlayers = 22;
 
@@ -66,14 +65,14 @@ void ApartFromKept(PesState& s) { Answer(s, Apart(s.x_f32(0), At<float>(s.gpr[RD
 // (where a bearing is kept, another)
 void KeptApartFrom(PesState& s) { Answer(s, Apart(s.x_f32(1), At<float>(s.gpr[RCX]))); }
 
-void Step(PesState& s) { Answer(s, StepAlong(s.x_f32(0), s.x_f32(1), &At<float>(kSines))); }
+void Step(PesState& s) { Answer(s, StepAlong(s.x_f32(0), s.x_f32(1))); }
 // (a place, where a bearing is kept, metres): moves the place
 void Advance(PesState& s) {
   Place& place = At<Place>(s.gpr[RCX]);
   const uint64_t bearing = s.gpr[RDX];
   const float metres = s.x_f32(2);
-  place.along = StepAlong(At<float>(bearing), metres, &At<float>(kSines)) + place.along;
-  place.across = StepAlong(At<float>(bearing) + kQuarterTurn_deg, metres, &At<float>(kSines)) + place.across;
+  place.along = StepAlong(At<float>(bearing), metres) + place.along;
+  place.across = StepAlong(At<float>(bearing) + kQuarterTurn_deg, metres) + place.across;
 }
 
 // (a place, another) -> metres squared, on the ground

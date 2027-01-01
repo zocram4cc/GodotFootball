@@ -6,7 +6,7 @@ namespace pes::bearings {
 inline constexpr float kFullTurn_rad = 6.2831854820251465f, kHalfTurn_rad = 3.1415927410125732f, kQuarterTurn_rad = 1.5707963705062866f;
 inline constexpr float kDegreesPerRadian = 57.2957763671875f;
 inline constexpr float kFullTurn_deg = 360, kHalfTurn_deg = 180, kQuarterTurn_deg = 90;
-inline constexpr int kSinesInAQuarterTurn = 512;      // steps of PES's table of sines, 0 to 90 degrees
+inline constexpr int kSinesInAQuarterTurn = 512;      // steps of the table of sines, 0 to 90 degrees
 inline constexpr float kStandsBelow_mPerS = 0.6944444179534912f;  // 2.5 km/h: INF, a slower man counts as standing where his way is asked
 inline constexpr float kSecondsPerMinute = 60, kMinutesPerHour = 60, kMetresPerKilometre = 1000;
 
