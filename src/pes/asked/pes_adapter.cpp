@@ -76,7 +76,7 @@ void NearestTo(PesState& s) {
   const int64_t side = int32_t(s.gpr[RDX]);
   const int32_t man = int32_t(s.gpr[R8]);
   const uint32_t nth = uint8_t(s.gpr[R9]);
-  const uint64_t ranking = At<uint64_t>(s.gpr[RCX] + kTeamsAnalysis) + kAnalysisDistances + (man < kPlayers ? int64_t(man) * int64_t(kDistancesBytes) : 0);
+  const uint64_t ranking = At<uint64_t>(s.gpr[RCX] + kTeamsAnalysis) + kAnalysisDistances + (man < int32_t(kPlayers) ? int64_t(man) * int64_t(kDistancesBytes) : 0);
   const bool in_range = side < kSides && nth < uint32_t(kTeamSize);
   s.gpr[RAX] = At<uint32_t>(ranking + (in_range ? (side * int64_t(kTeamSize) + nth) * 8 : 0));
 }
@@ -231,10 +231,10 @@ void HundredMetresPerTick(PesState& s) {
   const float seconds = s.x_f32(0);
   AnswerFloat(s, kHundred_m / (CallFromPesFrame<float>(s, pes_fn_141E532D0) * seconds));
 }
-// The bearing straight up the pitch for a side that attacks this way: 90 or 270. (room for the answer, the way) -> the same room
+// The bearing straight up the pitch against the way handed in: 90 for -1, else 270. (room for the answer, the way) -> the same room
 void StraightUp(PesState& s) {
   constexpr float kTowardsPlus = 90, kTowardsMinus = 270;
-  At<float>(s.gpr[RCX]) = uint8_t(s.gpr[RDX]) == 0xFF ? kTowardsMinus : kTowardsPlus;
+  At<float>(s.gpr[RCX]) = uint8_t(s.gpr[RDX]) == 0xFF ? kTowardsPlus : kTowardsMinus;  // PES: the way -1 looks to 90
   s.gpr[RAX] = s.gpr[RCX];
 }
 // (a step, room for the answer) -> its bearing in the same room
