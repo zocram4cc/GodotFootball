@@ -96,6 +96,34 @@ struct Numbers {
   // The blend.
   float run_across_share = 0.8f;                      // of his run across that the blend across is given
 
+  // The blend along the pitch (0x140625E00): how far beyond his formation place he may be drawn.
+  float reach_ball_near = 25, reach_ball_far = 50;    // m the ball is beyond the back line: over which the reach grows
+  float reach_upfield = 4;                            // m for a man of no special role
+  float turned_little = 20, turned_much = 50;         // degrees the way to his man is turned from our goal: a centre back
+  float centre_ball_near = 10, centre_ball_far = 15, centre_pressing = 1.5f;  // m; the last is the least, and the reach while pressing
+  float centre_man_near = 10, centre_man_far = 15;    // m from his man: a centre back close to him takes all of it
+  float full_turned_little = 40, full_turned_much = 90;  // degrees: a full back
+  float full_man_near = 2, full_man_far = 5, full_base = 2, full_pressing = 3, wide_reach = 6;  // m
+  float most_reach = 10, tight_reach = 5;             // m, the second under the mark-tight instruction
+  float opposite_reach = 15;                          // m while the other side has a man at his place of the sheet (INF)
+  float press_ball_ahead = 2;                         // m the ball is past him
+  float press_near = 20, press_far = 35, press_push = 20;  // m: pressing draws him up by up to the last
+  int all_out_level = 4;                              // attack level at which pressing is full at once
+  float all_out_near = 10, all_out_far = 30;          // m
+  float keen_from = 2, keen_full = 4;                 // attack levels over which an attacking side leaves men higher
+  float full_back_up = 6;                             // m
+  float least_room = 3, full_back_room = 6, special_full_more = 2;  // m: centre back, full back
+  float special_centre_more = 1;                      // m
+  float man_reach = 30, own_line_reach = 10;          // m under the instructions
+  float throw_in_behind = 28, throw_in_back = 3, throw_in_other = 10;  // m
+  float behind_ball = 4, ball_margin = 2, goal_side_of_ball = 5, back_behind_ball = 8;  // m
+  float told_near = 5, told_far = 15, told_span = 10, told_line_near = 3, told_back = 3;  // m: a man stuck to is followed toward the ball
+  float held_near = 20, held_far = 40, held_line_near = 10;  // m: the same for the man singled out
+  float wide_margin = 2;                              // m inside the box's side
+  float behind_limit = 5;                             // m toward their goal of halfway a centre back goes at the most
+  float ahead_of_human = 8, settled_ahead = 3, under_ball = 7;  // m: a man of the last line off the ball; the first when a human plays his man
+  float kick_out = 5, kick_line = 18;                 // m at a goal kick
+
   // The limits.
   float past_goal_line = 0.62f;                       // m he may stand behind the goal line, and inside the touch line
   float keeper_room = 6;                              // m off our keeper in his area

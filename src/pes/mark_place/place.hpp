@@ -7,6 +7,9 @@ namespace pes::mark_place {
 
 // 0x140628400: every frame, after the marking. Nothing while the period's frame has not come.
 void PlaceMarkers(PesState& s, marking::Marking& marking, const marking::Side& side, uint64_t team, uint32_t period, uint32_t phase);
+// 0x140625E00: the x of the place, held between two depths. `ahead` and `flag_cell` are PES's own addresses of the man's way and of the flag.
+float BlendAlong(PesState& s, marking::Marking& marking, const marking::Side& side, uint64_t team, uint32_t man, uint64_t ahead, float rate, bool flag,
+                 uint64_t flag_cell, float spot, float place_x, float place_z);
 // 0x140623750: the place against his man.
 void Choose(PesState& s, marking::Marking& marking, const marking::Side& side, uint64_t team, uint32_t man, carrier::Vec3& out);
 // 0x140625BF0: whether he has the man he marks in view; if so it is noted for the team.

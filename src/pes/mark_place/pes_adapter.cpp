@@ -40,6 +40,25 @@ void ChoosePlace(PesState& s) {
   s.gpr[RSP] += kBelow;
   s.gpr[RAX] = out;
 }
+// (record, side, team, man, ahead, rate, flag, x, place x, place z, danger) -> x
+void Blend_(PesState& s) {
+  constexpr uint64_t kBelow = 0x168;  // one register and 0x160 bytes
+  constexpr uint64_t kSlot = 8;
+  Marking& marking = At<Marking>(s.gpr[RCX]);
+  const Side& side = At<const Side>(s.gpr[RDX]);
+  const uint64_t team = s.gpr[R8];
+  const uint32_t man = uint32_t(s.gpr[R9]);
+  const uint64_t stack = s.gpr[RSP];
+  const auto real = [&](int n) { return std::bit_cast<float>(uint32_t(s.rd(stack + kFifth + n * kSlot, 4))); };
+  const uint64_t ahead = s.rd(stack + kFifth, 8), flag_cell = stack + kFifth + 2 * kSlot;
+  const float rate = real(1), spot = real(3), place_x = real(4), place_z = real(5);
+  const bool flag = s.rd(flag_cell, 1) != 0;
+  s.gpr[RSP] -= kBelow;
+  const float x = pes::mark_place::BlendAlong(s, marking, side, team, man, ahead, rate, flag, flag_cell, spot, place_x, place_z);
+  s.gpr[RSP] += kBelow;
+  s.xmm[0][0] = std::bit_cast<uint32_t>(x);
+  s.xmm[0][1] = 0;
+}
 // (record, side, team, man, target) -> whether seen
 void See(PesState& s) {
   constexpr uint64_t kBelow = 0x88;  // three registers and 0x70 bytes
@@ -89,6 +108,7 @@ void Keeping(PesState& s) {
 PES_REPLACE(140628400, Place, {s.gpr[RCX], sizeof(Marking)}, {s.gpr[R8] + kTeamPlaces, kPlacesBytes}, {s.gpr[R8] + kTeamSeen, kSeenBytes})
 PES_REPLACE_ANSWERS(140623750, ChoosePlace, 8, {s.gpr[RCX], sizeof(Marking)}, {s.gpr[RDX], sizeof(Vec3)}, {s.gpr[R9] + 0x613, 11},
                     {s.gpr[R9] + 0xB8C4, 11}, {s.gpr[R9] + 0xB834, 44}, {s.gpr[RSP] + kFifth, 4, true})
+PES_REPLACE_ANSWERS_A_FLOAT(140625E00, Blend_, {s.gpr[RSP] + kFifth + 16, 8, true})
 PES_REPLACE_ANSWERS(140625BF0, See, 1, {s.gpr[R8] + kTeamSeen, kSeenBytes})
 PES_REPLACE(1406291F0, Keep, {s.gpr[RCX], sizeof(Marking)})
 // PES uses the place of the last argument up as room of its own.
