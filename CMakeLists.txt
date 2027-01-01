@@ -250,6 +250,8 @@ if(_pes_frame_layer)
       src/pes/keeper_block_point/pes_adapter.cpp
       src/pes/run_through/way.cpp
       src/pes/run_through/pes_adapter.cpp
+      src/pes/men_by_distance/men.cpp
+      src/pes/men_by_distance/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
