@@ -66,6 +66,16 @@ struct Numbers {
   uint32_t settled_seconds = 6;
   // How far short of the team's second depth (+0x875C) a back man's run must reach (0x142565604).
   float run_short_m = 2.0f;
+
+  // --- who needs a marker at a restart (0x14052C8B0) ---
+  // Seconds ahead his place is taken at (0x14259D5CC), from the speed 0x140A6C6D0 gives with 0.694444 m/s (0x14259BDD0).
+  float restart_ahead_s = 0.42f, pace_m_s = 0.694444f;
+  // Restart kind 3: metres short of the field's +0x18 line that count (0x14259BDF4).
+  float short_of_line_m = 8.0f;
+  // Restart kinds 4 and 5: metres the area is widened by for a man somebody marked last time (0x14258C264).
+  float marked_before_extra_m = 3.0f;
+  // Squared metres from the spot within which he needs a man: kind 4 (0x1425C48DC), kind 5 (0x14259BE70).
+  float near_spot_4_m2 = 324.0f, near_spot_5_m2 = 225.0f;
 };
 
 }  // namespace pes::marking_needs
