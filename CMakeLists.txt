@@ -269,6 +269,7 @@ if(_pes_frame_layer)
       src/pes/his_marker/pes_adapter.cpp
       src/pes/ball_to_point/pes_adapter.cpp
       src/pes/way_to_point/pes_adapter.cpp
+      src/pes/box_point/pes_adapter.cpp
       src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp
