@@ -269,6 +269,8 @@ if(_pes_frame_layer)
       src/pes/emptied_record/pes_adapter.cpp
       src/pes/offset_by_heading/offset.cpp
       src/pes/offset_by_heading/pes_adapter.cpp
+      src/pes/side_forward/forward.cpp
+      src/pes/side_forward/pes_adapter.cpp
       src/pes/second_line_search/set_up.cpp
       src/pes/second_line_search/wide.cpp
       src/pes/second_line_search/pes_adapter.cpp
