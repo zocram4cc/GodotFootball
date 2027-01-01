@@ -62,7 +62,6 @@ class Match {
   virtual int Ability(uint32_t player, int which) = 0;
   virtual float Pressure(uint32_t player) = 0;              // OPEN, 0x14044E020
 
-  virtual int Fps() = 0;
   virtual float FpsAsFloat() = 0;
   virtual float SpeedSquared(uint32_t player) = 0;          // along the ground, metres a tick
   virtual float PerTick(float kmh) = 0;                     // 0x14043C430

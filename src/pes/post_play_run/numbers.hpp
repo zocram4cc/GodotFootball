@@ -57,7 +57,7 @@ struct Numbers {
   float apart_across = 45;
   float from_halfway = 15;
   float apart_along = 15;
-  float pass = 20;
+  float pass_from = 20, pass_to = 47;  // how far from the man on the ball
 
   // When it stops.
   float lasts = 3.5f, at_least = 1;

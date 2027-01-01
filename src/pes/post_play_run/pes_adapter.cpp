@@ -11,7 +11,7 @@
 
 #define PES_FUNCTIONS(X)                                                                                                                             \
   X(1404C8E60) X(140593290) X(140A489D0) X(140A48A10) X(140A50250) X(140A627E0) X(140A64030) X(140A714E0) X(1405969B0) X(140A3E190) X(140A62EA0)   \
-  X(141E532D0) X(141E532E0) X(140A4C9A0) X(140A40050) X(140A4E120) X(140A4C720) X(140A62850) X(140458740) X(14043A0A0) X(140A6C6D0) X(14043C430)   \
+  X(141E532D0) X(140A4C9A0) X(140A40050) X(140A4E120) X(140A4C720) X(140A62850) X(140458740) X(14043A0A0) X(140A6C6D0) X(14043C430)   \
   X(1404C8DC0) X(140439EF0) X(140439FE0) X(140A53DA0) X(140A4E720) X(140A8FF10) X(140A62960) X(140A62690) X(140A48910) X(140A6E150)               \
   X(1405A4830) X(14044E020) X(140A40000) X(140A61E00) X(1404C8EA0) X(140A401C0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
@@ -101,7 +101,6 @@ class PesMatch : public Match {
   int Ability(uint32_t player, int which) override { return Call<uint8_t>(s_, pes_fn_140A61E00, c_.match_ai, player, which); }
   float Pressure(uint32_t player) override { return Call<float>(s_, pes_fn_14044E020, c_.team + kTeamPressure, player); }
 
-  int Fps() override { return Call<int>(s_, pes_fn_141E532E0); }
   float FpsAsFloat() override { return Call<float>(s_, pes_fn_141E532D0); }
   float SpeedSquared(uint32_t player) override {
     const Vec3 v = Velocity(player);
