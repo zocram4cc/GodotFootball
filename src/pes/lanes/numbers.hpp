@@ -172,6 +172,15 @@ struct Numbers {
   float close_full_m = 30.0f;           // m from the ball
   float close_none_m = 40.0f;           // m
   uint32_t count_asked = 5;             // OPEN: what 0x140A62180 is asked
+
+  // Near a holder with room (near_free_holder.hpp).
+  int32_t first_late_kind = 7;          // OPEN
+  float ball_not_past_m = 20.0f;        // m past the halfway line, the side's way
+  float holder_margin_m = -17.0f;       // m: passed to 0x140A4C720 and 0x140A4C9A0
+  float near_holder_m2 = 100.0f;        // m2: 10 m
+  float holder_forward_degrees = 85.0f;  // degrees
+  float holder_cone_degrees = 90.0f;    // degrees
+  float holder_clear_m = 4.5f;          // m
 };
 inline constexpr Numbers kNumbers{};
 
