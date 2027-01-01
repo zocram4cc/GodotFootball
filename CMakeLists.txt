@@ -176,6 +176,7 @@ if(_pes_frame_layer)
       src/pes/run_across_is_open/pes_adapter.cpp
       src/pes/somebody_cuts_it_out/pes_adapter.cpp
       src/pes/match_picture/pes_adapter.cpp
+      src/pes/spot_at_man/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
