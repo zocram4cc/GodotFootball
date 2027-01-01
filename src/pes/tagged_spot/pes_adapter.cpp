@@ -27,7 +27,7 @@ void SpotOfRecord(PesState& s) { s.gpr[RAX] = SpotOf(At<const Record>(s.gpr[RCX]
 
 float Argument(PesState& s, int xmm) { return std::bit_cast<float>(uint32_t(s.xmm[xmm][0])); }
 
-// (record, spot, first, second, -, fourth, third)
+// (record, spot, first, second, fourth, third)
 void Full(PesState& s) {
   constexpr uint64_t kBelow = 0x48;  // one register and 0x40 bytes
   const uint64_t at = s.gpr[RCX], spot = s.gpr[RDX];
