@@ -161,6 +161,7 @@ if(_pes_frame_layer)
       src/pes/keeper_clear_way/pes_adapter.cpp
       src/pes/keeper_clear_way/clear_adapter.cpp
       src/pes/keeper_give/pes_adapter.cpp
+      src/pes/hold_back/pes_adapter.cpp
       src/pes/carrier_keeper_clear/pes_adapter.cpp
       src/pes/carrier_keeper_short/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
