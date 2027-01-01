@@ -67,7 +67,7 @@ bool MustHe(He& he, const Numbers& n, const Spot& spot, float seconds) {
   }
   if (off_facing > n.far_round_deg) {
     if (!(off_facing > n.right_round_deg)) return false;
-    if (n.straight_deg <= facing_off) return false;
+    if (!(n.straight_deg > facing_off)) return false;
   }
   if (!(n.fast_kmh > speed)) return true;
 
