@@ -102,6 +102,13 @@ struct Numbers {
   uint32_t first_marked_kind = 3;       // OPEN: this kind and the next
   float most_ahead_m = 4.0f;            // m along the direction of play
   float mate_from_ball_m2 = 324.0f;     // m2: 18 m
+
+  // Within the span of marked places (in_marked_span.hpp).
+  float beyond_narrow_m = 5.0f;         // m past the side's line
+  float beyond_wide_m = 7.0f;           // m
+  float margin_narrow_m = 3.0f;         // m across
+  float margin_wide_m = 5.0f;           // m
+  float span_start_m = 100000.0f;       // m: before any marked place
 };
 inline constexpr Numbers kNumbers{};
 

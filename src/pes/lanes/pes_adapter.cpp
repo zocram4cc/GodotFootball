@@ -6,6 +6,7 @@
 #include "along_path.hpp"
 #include "callees.hpp"
 #include "cut_the_ball.hpp"
+#include "in_marked_span.hpp"
 #include "mate_near_ball.hpp"
 #include "meet_in_area.hpp"
 #include "men_in_the_way.hpp"
