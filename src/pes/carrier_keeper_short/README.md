@@ -1,5 +1,7 @@
 # The goalkeeper's short pass
 
+Which mate it is: [keeper_mate](../keeper_mate/README.md).
+
 One thought of the goalkeeper with the ball (PES's function `0x1421333F0`): with little room, or after a second with the ball at his feet, a pass to
 the feet of the mate PES finds (`0x142132660`, translated).
 

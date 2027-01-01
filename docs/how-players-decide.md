@@ -60,7 +60,7 @@ each logic frame, each man                                                    0x
 | the other thoughts | those of a coached move, of a pattern and one without a name (kind 12) | translated |
 | `0x142111DB0` | the man while his side has the ball | [readable](../src/pes/side_has_ball/README.md) |
 | `0x1421128D0` | the man while the other side has it | [readable](../src/pes/without_ball/README.md) |
-| `0x142104C90` | the goalkeeper | [readable](../src/pes/keeper_think/README.md), with [rushing out](../src/pes/keeper_rush/README.md) and [saves](../src/pes/keeper_save/README.md) |
+| `0x142104C90` | the goalkeeper | [readable](../src/pes/keeper_think/README.md), with [rushing out](../src/pes/keeper_rush/README.md), [saves](../src/pes/keeper_save/README.md), [whom he passes to](../src/pes/keeper_mate/README.md) and [penalties and letting the ball go](../src/pes/keeper_penalty/README.md) |
 | `0x14210DD60` | the man in the middle of a kick | translated |
 | `0x1406295A0` | what MATCH_UP (facing the carrier) becomes: stand off or go at him | [readable](../src/pes/match_up/README.md) |
 
