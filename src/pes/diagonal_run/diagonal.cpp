@@ -170,10 +170,24 @@ bool HasTheLane(Match& m, const Numbers& n) {
   return !(std::fabs(m.Turn(heading, course)) > n.lane_from_attack) && !(std::fabs(m.Turn(heading, facing)) > n.lane_from_attack);
 }
 
+bool IsLevelBesideTheBall(Match& m, uint32_t player, const Numbers& n) {
+  const Vec3 him = m.Place(player), ball = m.BallPlace();
+  if (std::fabs(him.x - ball.x) > n.beside_along) return false;
+  if (n.beside_across > std::fabs(him.z - ball.z)) return false;
+  if (m.BallIsBeyond(player, n.beside_ahead)) return false;
+  if (std::fabs(him.z - ball.z) > n.beside_wide && m.BallIsBeyond(player, 0.0f)) return false;
+  if (m.BallIsBeyond(player, 0.0f)) {
+    const float heading = m.AttackHeading(), course = m.Course(player), speed = m.SpeedInAll(player), sprint = m.SprintPerTick(n.sprint);
+    if (std::fabs(m.Turn(heading, course)) < n.beside_up_the_pitch && speed > sprint * n.beside_sprint_share) return false;
+  }
+  const float z = std::fabs(m.Place(player).z);
+  return !(z > m.PitchGoalAreaHalfWidth()) || !(z > std::fabs(m.BallPlace().z));
+}
+
 bool IsSetElsewhere(Match& m, uint32_t player, const Numbers& n) {
   if (uint32_t(m.Order(NumberOf(player))) > uint32_t(kAfterwards)) return false;
   const float heading = m.AttackHeading();
-  if (m.IsUnderWayMarked(player)) {
+  if (IsLevelBesideTheBall(m, player, n)) {
     const float course = m.Course(player), speed2 = m.SpeedSquared(player);
     const float least = n.set_speed / (m.FpsAsFloat() * n.set_speed_over);
     if (std::fabs(m.Turn(heading, course)) < n.set_up_the_pitch && std::sqrt(speed2) > least) return true;
@@ -236,7 +250,7 @@ float Worth(Match& m, uint32_t player, uint8_t& how, const Numbers& n) {
   if (player >= kPlayers || !m.IsOnThePitch(player) || m.IsTheReference(player) || m.IsDown(player) || !MayRunDiagonally(m, player, n))
     return 0.0f;
   const uint32_t number = NumberOf(player);
-  const bool marked = m.IsUnderWayMarked(player);
+  const bool marked = IsLevelBesideTheBall(m, player, n);
   const float ahead = m.Forward() * (m.Place(player).x - m.BallPlace().x);
   if ((marked ? n.ahead_least_marked : n.ahead_least) > ahead) return 0.0f;
   if (m.Up(player) > m.PitchOuterLine() - n.end_short) return 0.0f;

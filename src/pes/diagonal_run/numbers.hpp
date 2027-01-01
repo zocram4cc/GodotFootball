@@ -90,6 +90,10 @@ struct Numbers {
   // The side he runs to (0x1406962C0).
   float side_wide = 4, side_deep = 10;  // the man on the ball so wide and within this of the box line
 
+  // Level beside the ball (0x140696BA0).
+  float beside_along = 3, beside_across = 3, beside_ahead = 1, beside_wide = 6;
+  float beside_up_the_pitch = 75, beside_sprint_share = 0.8f;
+
   // When it stops.
   float lasts = 0.2f;              // not before
 };

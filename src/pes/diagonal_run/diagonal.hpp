@@ -60,7 +60,6 @@ class Match {
   virtual int Job(uint32_t number) = 0;               // our team block +0xB748 + number * 4 (OPEN); 0x30 may
   virtual bool HasStyle(uint32_t player, int style) = 0;
   virtual bool MayAnyway(uint32_t player) = 0;        // 0x1406171C0 (OPEN)
-  virtual bool IsUnderWayMarked(uint32_t player) = 0; // 0x140696BA0 (OPEN)
   virtual float UpOfTheirLine() = 0;                  // the analysis' line of the other side, up our attack
   virtual bool StylesAllowRuns() = 0;                 // the styles object +0x5D8 (OPEN)
   virtual bool IsToldTo(uint32_t player, int order) = 0;  // 0x1405C0F00
@@ -160,6 +159,7 @@ class Match {
   virtual float LeftToGo(uint32_t player) = 0;        // 0x140A760E0 from where he stands (OPEN)
   virtual float BearingFrom(const Vec3& from, const Vec3& to) = 0;  // 0x140439EF0
   virtual bool OpponentInConeClose(uint32_t of, float bearing, float cone, float reach) = 0;  // 0x140A4E720, its other flag
+  virtual bool BallIsBeyond(uint32_t player, float margin) = 0;  // 0x140A4C720, the ball against the man
   virtual float Forward() = 0;                        // 1 or -1: the goal we attack
   virtual uint32_t ManARunToAPointIsOff() = 0;        // 0x140A63020 (OPEN)
   virtual float CrowdValue(uint32_t player) = 0;      // the analysis' measure at +0x2470C (OPEN)
@@ -184,6 +184,8 @@ bool HasTheLane(Match& m, const Numbers& n);
 bool IsSetElsewhere(Match& m, uint32_t player, const Numbers& n);
 // Which side he runs to, 1 or -1 (the two last steps, 0x140695310 and 0x140695550, may change it).
 float RunSide(Match& m, uint32_t player, const Settings& s, const Numbers& n);
+// Level with the ball beside it: not ahead of him by what is asked, not sprinting up the pitch, not out wider than the ball in the wings.
+bool IsLevelBesideTheBall(Match& m, uint32_t player, const Numbers& n);
 // The worth of a man's run: his distance short of the other side's line, or 0. `how` is what the run keeps about him.
 float Worth(Match& m, uint32_t player, uint8_t& how, const Numbers& n);
 // The run is over: too far from the ball, off his place, past the lines, turned away from, or no longer running at it.

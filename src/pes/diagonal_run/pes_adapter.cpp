@@ -15,7 +15,7 @@
   X(141E532D0) X(141E5D4C0) X(140A401C0) X(140A63020) X(140599D90) X(140A714E0) X(140A40000) X(140A40050) X(140A4E120) X(1405A7FE0)   \
   X(1406966A0) X(140A580A0) X(1405A4830) X(140593BD0) X(140A58320) X(140A6C6D0) X(1404C8DC0) X(140A62850) X(140A4C9A0)   \
   X(140596C30) X(14059A1F0) X(140A92D40) X(140A4E720) X(140615AC0) X(140A79640) X(140A6C780) X(14046F230) X(140A6CF70) X(14042D470) X(1404AB8E0)   \
-  X(140A6E340) X(14124DAD0) X(140A53460) X(14050F560) X(140A76240) X(140439FE0) X(140A4C720) X(14043C430) X(140696E70) X(140A489D0) X(140A64030) X(1406171C0) X(140696BA0) X(1405C0F00) X(140A57450) X(140439F90) X(140A8F7C0) X(140439E50) X(140A6E6B0) X(140A760E0) X(140439EF0) X(140617480) X(140612FC0) X(140458740) X(140A71260) X(140695310) X(140695550) X(140695D60) X(1405A3080) X(140612D70) X(1404C8EA0) X(140A63950)
+  X(140A6E340) X(14124DAD0) X(140A53460) X(14050F560) X(140A76240) X(140439FE0) X(140A4C720) X(14043C430) X(140696E70) X(140A489D0) X(140A64030) X(1406171C0) X(1405C0F00) X(140A57450) X(140439F90) X(140A8F7C0) X(140439E50) X(140A6E6B0) X(140A760E0) X(140439EF0) X(140617480) X(140612FC0) X(140458740) X(140A71260) X(140695310) X(140695550) X(140695D60) X(1405A3080) X(140612D70) X(1404C8EA0) X(140A63950)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -175,6 +175,10 @@ class PesMatch : public Match {
     Call(s_, pes_fn_140695310, c_.match_ai, player, AddressOf(side));
     Call(s_, pes_fn_140695550, c_.match_ai, player, AddressOf(side));
   }
+  bool BallIsBeyond(uint32_t player, float margin) override {
+    return Call<bool>(s_, pes_fn_140A4C720, At<float>(Analysis() + kAnalysisBall), At<float>(Body(player) + kBodyX),
+                      At<uint8_t>(Ours() + pes::defence::kTeamForward), margin);
+  }
   float PerTick(float kmh) override { return Call<float>(s_, pes_fn_1404C8DC0, kmh); }
   uint32_t MarkerOf(uint32_t player) override { return Call<uint32_t>(s_, pes_fn_140A62850, c_.match_ai, player); }
   bool HasTimeOnTheBall(uint32_t player) override { return Call<bool>(s_, pes_fn_140A4C9A0, c_.match_ai, player, 0.0f); }
@@ -223,7 +227,6 @@ class PesMatch : public Match {
     return Call<bool>(s_, pes_fn_140A64030, player, style, styles_, c_.team);
   }
   bool MayAnyway(uint32_t player) override { return Call<bool>(s_, pes_fn_1406171C0, AddressOf(c_), player); }
-  bool IsUnderWayMarked(uint32_t player) override { return Call<bool>(s_, pes_fn_140696BA0, AddressOf(c_), player); }
   float UpOfTheirLine() override {
     return At<float>(Analysis() + kAnalysisTheirLine + kAnalysisLines * uint64_t(uint32_t(c_.side) <= 1 ? c_.side == 0 : 0)) * Forward();
   }
@@ -416,6 +419,14 @@ void DiagonalRunSide(PesState& s) {
   s.set_x_f32(0, RunSide(m, player, settings, Numbers{}));
 }
 
+// (what the manager handed out, the man) -> true: level with the ball beside it
+void DiagonalLevelBeside(PesState& s) {
+  const Context& c = At<Context>(s.gpr[RCX]);
+  const uint32_t player = uint32_t(s.gpr[RDX]);
+  PesMatch m(s, c, c.team);
+  s.gpr[RAX] = IsLevelBesideTheBall(m, player, Numbers{});
+}
+
 // (what the manager handed out) -> the man the run is made off
 void DiagonalManOnTheBall(PesState& s) {
   const Context& c = At<Context>(s.gpr[RCX]);
@@ -467,6 +478,7 @@ PES_REPLACE_ANSWERS_A_FLOAT(140613910, DiagonalWorth, {s.gpr[RCX] + kRunHow, kTe
 PES_REPLACE_ANSWERS(140613620, DiagonalHasTheLane, 1)
 PES_REPLACE_ANSWERS(140615380, DiagonalSetElsewhere, 1)
 PES_REPLACE_ANSWERS_A_FLOAT(1406962C0, DiagonalRunSide)
+PES_REPLACE_ANSWERS(140696BA0, DiagonalLevelBeside, 1)
 PES_REPLACE_ANSWERS(140615180, DiagonalFitToBreakAway, 1)
 PES_REPLACE_ANSWERS(140615770, DiagonalAtAPoint, 1)
 PES_REPLACE_ANSWERS(1406134C0, DiagonalNoBallInFront, 1)
