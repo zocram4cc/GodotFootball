@@ -179,7 +179,6 @@ if(_pes_frame_layer)
       src/pes/course_threat/pes_adapter.cpp
       src/pes/set_piece_near/pes_adapter.cpp
       src/pes/near_the_target/pes_adapter.cpp
-      src/pes/room_to_the_line/pes_adapter.cpp
       src/pes/coach_attack/pes_adapter.cpp
       src/pes/way_clear/pes_adapter.cpp
       src/pes/mates_in_sector/pes_adapter.cpp
