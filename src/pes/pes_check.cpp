@@ -176,6 +176,14 @@ void HeapGivenBack(uint64_t at) {
 
 void ReportReplaced() { Report(); }
 
+void StartTallyAnew() {
+  for (auto& [name, t] : g_tally) t = {};
+}
+void ForTallies(const std::function<void(const char*, uint64_t, uint64_t, uint64_t)>& told) {
+  for (const auto& [name, t] : g_tally)
+    if (t.calls) told(name.c_str(), t.calls, t.differ, t.by_itself);
+}
+
 uint64_t ReplacedDiffer() {
   uint64_t n = 0;
   for (const auto& [name, t] : g_tally) n += t.differ;
@@ -185,6 +193,7 @@ uint64_t ReplacedDiffer() {
 void CheckReplaced(PesState& s, const char* name, void (*theirs)(PesState&), void (*ours)(PesState&), std::initializer_list<Written> written,
                    int answer_bytes) {
   if (g_in_theirs) return theirs(s);  // called by PES's side of a check
+  if (g_before_call) g_before_call(s, name);
   Known& known = KnownBy(name);
   if (known.is_left) return theirs(s);
   Tally& tally = *known.tally;
