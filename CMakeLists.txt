@@ -168,6 +168,7 @@ if(_pes_frame_layer)
       src/pes/thoughts_due/pes_adapter.cpp
       src/pes/men_near/pes_adapter.cpp
       src/pes/good_in_the_air/pes_adapter.cpp
+      src/pes/line_or_deeper/pes_adapter.cpp
       src/pes/carrier_keeper_pass/pes_adapter.cpp
       src/pes/carrier_keeper_carry/pes_adapter.cpp
       src/pes/carrier_cross/pes_adapter.cpp
