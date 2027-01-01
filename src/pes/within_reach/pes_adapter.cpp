@@ -41,7 +41,7 @@ float HeadingSpeed(PesState& s) { return kNumbers.heading_speed / Ask<float>(s, 
 bool Steady(PesState& s, uint64_t body) {
   const float ticks_speed = HeadingSpeed(s);
   const float run = Ask<float>(s, pes_fn_140458740, body, ticks_speed);
-  return !(kNumbers.steady_deg <= Ask<float>(s, pes_fn_140481B00, body + kBodyHeading, run));
+  return kNumbers.steady_deg > Ask<float>(s, pes_fn_140481B00, body + kBodyHeading, run);
 }
 
 bool Reaches(PesState& s, uint64_t match_ai, int32_t player, bool stretched) {
@@ -62,8 +62,8 @@ bool Reaches(PesState& s, uint64_t match_ai, int32_t player, bool stretched) {
   };
   float off = wrap(wrap(direction)) - At<float>(him + kBodyHeading);
   if (std::fabs(off) > 180.0f) off -= (0.0f <= off ? 1.0f : -1.0f) * 360.0f;
-  if (kNumbers.steady_deg <= std::fabs(off)) return false;
-  if (kNumbers.same_way_max_deg <= Ask<float>(s, pes_fn_1404583B0, him + kBodyHeading, me + kBodyHeading)) return false;
+  if (!(kNumbers.steady_deg > std::fabs(off))) return false;
+  if (!(kNumbers.same_way_max_deg > Ask<float>(s, pes_fn_1404583B0, him + kBodyHeading, me + kBodyHeading))) return false;
   if (!Steady(s, me)) return false;
 
   Vec3 unused{};
