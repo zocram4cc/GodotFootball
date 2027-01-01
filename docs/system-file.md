@@ -72,7 +72,8 @@ several. Nothing has to be packed or converted first. `Name:` in the note is wha
 was made for. Without a note the folder's name and the number in the file names count.
 
 Each stadium appears by its name in the match menu, after those of PES. Packs made for the same slot do not get in each other's way, and PES's
-stadium of that slot stays as it is. What a pack lacks comes from PES's stadium of its slot, and so do the rules for rain and snow.
+stadium of that slot stays as it is. What a pack lacks comes from PES's stadium of its slot, and so do the rules for rain and snow. Only the lit rooms, signs and glass PES adds by time of day and
+weather are left out when a pack has a scene of its own.
 A match file keeps PES's number only, so a match played back stands in PES's stadium.
 
 ## When something is wrong

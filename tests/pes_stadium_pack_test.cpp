@@ -75,6 +75,30 @@ TEST_F(StadiumPacks, LieInFrontUntilTheNext) {
   EXPECT_TRUE(vfs.List("").empty());
 }
 
+TEST_F(StadiumPacks, WithASceneOfItsOwnIsRidOfWhatPesAddsToIts) {
+  const std::string in_game = "game/livecpk/Asset/model/bg/st043/", day = "Asset/model/bg/st043/#Win/st043_df.fpkd", night = "Asset/model/bg/st043/#Win/st043_nf.fpkd";
+  Put("game/sider.ini", "[sider]\nlivecpk.enabled = 1\ncpk.root = \".\\livecpk\"\n");
+  fs::create_directories(folder_ / "game/Data");
+  for (const char* file : {"#Win/st043.fpkd", "#Win/st043_df.fpkd", "#Win/st043_nf.fpkd", "pitch/#Win/pitch_st043.fpkd"}) Put(in_game + file, "PES");
+  Put("packs/scene/#Win/st043.fpkd", "pack");
+  Put("packs/scene/#Win/st043_nf.fpkd", "pack");
+  Put("packs/walls/#Win/readme_st043.txt", "only pictures");
+  Put("packs/walls/sourceimages/#windx11/wall.dds", "pack");
+  const auto packs = pes::FindStadiumPacks((folder_ / "packs").string());
+  ASSERT_EQ(packs.size(), 2u);
+  pes::PesVfs vfs;
+  std::string error;
+  ASSERT_TRUE(vfs.Mount((folder_ / "game").string(), &error, {.sider = true})) << error;
+  ASSERT_TRUE(vfs.Exists(day));
+  ASSERT_TRUE(vfs.LayStadium(&packs[0], &error)) << error;
+  EXPECT_FALSE(vfs.Exists(day));
+  EXPECT_EQ(Text(*vfs.Read(night, &error)), "pack");
+  EXPECT_TRUE(vfs.Exists("Asset/model/bg/st043/pitch/#Win/pitch_st043.fpkd"));
+  ASSERT_TRUE(vfs.LayStadium(&packs[1], &error)) << error;
+  EXPECT_EQ(Text(*vfs.Read(day, &error)), "PES");
+  EXPECT_EQ(Text(*vfs.Read(night, &error)), "PES");
+}
+
 TEST(Fox2AsText, HoldsTheSameKindsOfValues) {
   const std::string xml = R"(<?xml version="1.0"?><fox><entities>
     <entity class="StadiumModel" addr="0x00000800"><staticProperties>

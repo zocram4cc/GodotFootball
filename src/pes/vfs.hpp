@@ -38,7 +38,7 @@ class PesVfs {
   // Original-case paths of every file whose folded path starts with the folded prefix.
   std::vector<std::string> List(const std::string& prefix) const;
   // A stadium pack in front of the install's files of its slot, in place of the one laid before; null: none. What the pack lacks is still the
-  // install's. Threads may be reading.
+  // install's, but for what PES adds to its own scene by time of day and weather, when the pack has a scene of its own. Threads may be reading.
   bool LayStadium(const StadiumPack* pack, std::string* error);
   const std::string& MountReport() const { return report_; }
   const std::string& Root() const { return root_; }

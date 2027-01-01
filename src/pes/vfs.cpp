@@ -81,6 +81,19 @@ bool PesVfs::LayStadium(const StadiumPack* pack, std::string* error) {
     *error = "no stadium " + std::to_string(pack->slot) + " in " + pack->path;
     return false;
   }
+  // A scene of its own: what the time of day and the weather add to PES's scene (lit rooms, signs, glass) would hang in the air there.
+  const auto is_laid = [&](const std::string& key) {
+    const auto it = index_.find(key);
+    return it != index_.end() && (it->second.archive == PACK_FILE || it->second.archive >= int32_t(archives_below_));
+  };
+  const std::string scene = Fold("Asset/model/bg/" + StadiumFolderName(pack->slot) + "/#Win/" + StadiumFolderName(pack->slot));
+  if (!is_laid(scene + ".fpkd")) return true;
+  for (const char* condition : {"_df", "_dr", "_nf", "_nr"})
+    for (const char* ending : {".fpk", ".fpkd"})
+      if (const auto it = index_.find(scene + condition + ending); it != index_.end() && !is_laid(it->first)) {
+        covered_.push_back({it->first, it->second});
+        index_.erase(it);
+      }
   return true;
 }
 
