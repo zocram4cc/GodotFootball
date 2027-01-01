@@ -81,7 +81,7 @@ bool Run::Place(uint64_t out) {
   const uint32_t slot = player_ < kPlayers ? player_ % kTeamSize : 0;
   const int32_t kind = At<int32_t>(Team(team) + 0x4C00 + slot * 4);
   if (!far::KindGoes(kind)) return false;
-  if (Ask<bool>(pes_fn_140A63950, teams_, team, 7, 255) && kind != 9) return false;
+  if (Ask<bool>(pes_fn_140A63950, teams_, team, 7, 255) && kind == 9) return false;
   if (Ask<bool>(pes_fn_140A41B30, mine, 1, slot) && !Ask<bool>(pes_fn_140A41B80, mine, 1, player_)) return false;
   const auto has = [&](int skill) {
     const uint64_t squad = Squad(team);
