@@ -18,6 +18,7 @@ PES_FUNCTIONS(DECLARE)
 
 namespace {
 
+using pes::StackRoom;
 using pes::At;
 using pes::CallFromPesFrame;
 using namespace pes::touch;
