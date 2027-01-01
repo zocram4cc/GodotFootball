@@ -4,3 +4,9 @@ Called by `carrier_think` (PES's `0x142110370` and `0x14211D9C0`): which of the 
 carry turns, whether he has to act at once.
 
 UNPROVEN: not built, not compared.
+
+## What he sees (`view.hpp`, `0x142119390`)
+
+His surroundings are refreshed; within 30 m of goal a free lane or facing the goal near enough marks it open.
+
+UNPROVEN: not built, not compared.

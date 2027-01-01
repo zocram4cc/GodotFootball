@@ -6,10 +6,14 @@
 #include "../pes_call.hpp"
 #include "../pes_replace.hpp"
 #include "rounds.hpp"
+#include "view.hpp"
 
 #define PES_FUNCTIONS(X)                                                                                                     \
   X(142117350) X(14211EF40) X(1421105B0) X(142111610) X(142119D00) X(1408AEF50) X(14211EEC0) X(140A73E90) X(142110AC0)      \
-  X(14211F010) X(14211F050) X(142119DF0) X(140A48910) X(14043A020) X(141052E30) X(14069A3E0) X(140A6E300)
+  X(14211F010) X(14211F050) X(142119DF0) X(140A48910) X(14043A020) X(141052E30) X(14069A3E0) X(140A6E300) \
+  X(140A48A30) X(140A489F0) X(140A48A10) X(140A3E190) X(14063C670) X(140698340) X(142138220) X(142137F90) X(140698D10)    \
+  X(141E532E0) X(140A8F890) X(140699710) X(140A6CF70) X(14063DD20) X(140474C40) X(1404583B0) X(142117C30) X(14069A500)    \
+  X(140699960) X(142118CB0)
 #define DECLARE(va) void pes_fn_##va(PesState& s);
 PES_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -117,7 +121,104 @@ void SetWhetherHeMayWait(PesState& s) {
   s.gpr[RSP] = entry;
 }
 
+constexpr uint64_t kViewFrame = 7 * 8 + 160, kViewBase = 7 * 8 + 0x17;
+constexpr uint64_t kViewSurroundings = 0x10C, kViewPlayers = 0x2B0, kViewNear = 0x898, kViewAround = 0x9CC, kViewPasses = 0xB6C;
+constexpr uint64_t kShotReach = 0xB54, kGoalOpen = 0x31C0, kManPlace = 0x55C, kManVelocity = 0x574, kManFacing = 0x554;
+constexpr uint64_t kSensesPosition = 0x40, kHimselfAttack = 0x14, kTeamsDone = 0xE0;
+
+class Looker {
+ public:
+  Looker(PesState& s, uint64_t entry)
+      : s_(s), view_(s.gpr[RCX]), teams_(s.gpr[RDX]), himself_(s.gpr[R8]), senses_(s.gpr[R9]), bp_(entry - kViewBase) {}
+  void Begin() {
+    ball_ = At<uint64_t>(carrier::Main() + carrier::kMainBall);
+    field_ = At<uint64_t>(carrier::Main() + carrier::kMainField);
+    CallFromPesFrame(s_, pes_fn_140A48A30, carrier::Main(), Team());  // three of these answers are not used
+    CallFromPesFrame(s_, pes_fn_140A489F0, carrier::Main(), Number());
+    man_ = CallFromPesFrame<uint64_t>(s_, pes_fn_140A48A10, carrier::Main(), Number());
+    CallFromPesFrame(s_, pes_fn_140A48910, carrier::Main(), Number());
+    CallFromPesFrame(s_, pes_fn_140A3E190, At<uint64_t>(teams_ + kTeamsDone), 0);
+  }
+  void LookAtTheOpponents() {
+    const int other = Team() <= 1 ? int(Team() == 0) : 0;
+    CallFromPesFrame(s_, pes_fn_14063C670, view_, other, man_ + kManPlace, teams_);
+  }
+  void LookAtTheMen() {
+    CallFromPesFrame(s_, pes_fn_140698340, view_ + kViewSurroundings, teams_, himself_, 0);
+    CallFromPesFrame(s_, pes_fn_142138220, view_ + kViewPlayers, teams_, Team());
+    CallFromPesFrame(s_, pes_fn_142137F90, view_ + kViewNear, teams_, Team(), view_ + kViewPlayers);
+    CallFromPesFrame(s_, pes_fn_140698D10, view_ + kViewAround, teams_, himself_, senses_ + kSensesPosition, view_ + kViewSurroundings, 0);
+  }
+  void SetGoalOpen(uint8_t yes) { At<uint8_t>(view_ + kGoalOpen) = yes; }
+  float SquaredFromWhereHeWillBeToTheGoal(uint32_t divisor) {
+    PutTheGoal();
+    const float ticks = float(CallFromPesFrame<uint32_t>(s_, pes_fn_141E532E0) / divisor);
+    const carrier::Vec3 at = At<carrier::Vec3>(man_ + kManPlace), by = At<carrier::Vec3>(man_ + kManVelocity);
+    At<carrier::Vec3>(bp_ - 0x29) = {ticks * by.x + at.x, ticks * by.y + at.y, ticks * by.z + at.z};
+    return CallFromPesFrame<float>(s_, pes_fn_140A8F890, bp_ - 0x29, bp_ - 0x39);
+  }
+  bool AroundHimAllows() { return CallFromPesFrame<bool>(s_, pes_fn_140699710, view_ + kViewAround); }
+  bool LaneToGoalIsFree(const Numbers& n) {
+    PutTheGoal();
+    At<carrier::Vec3>(bp_ - 0x29) = At<carrier::Vec3>(bp_ - 0x39);
+    const uint32_t ahead = CallFromPesFrame<uint32_t>(s_, pes_fn_141E532E0) / n.ahead_divisor;
+    At<carrier::Vec3>(bp_ - 0x19) = At<carrier::Vec3>(CallFromPesFrame<uint64_t>(s_, pes_fn_140A6CF70, ball_, ahead));
+    const uint32_t half = CallFromPesFrame<uint32_t>(s_, pes_fn_141E532E0) >> 1;
+    return CallFromPesFrame<bool>(s_, pes_fn_14063DD20, teams_, Number(), bp_ - 0x19, bp_ - 0x29, n.lane_width, n.lane_margin, 0, half,
+                                  0, uint32_t(-1));
+  }
+  float ShotReach() const { return At<float>(view_ + kShotReach); }
+  float FacingOffTheGoal() {  // PES writes the angle where its due flags came in
+    float angle = 0.f;
+    const auto to = CallFromPesFrame<uint64_t>(s_, pes_fn_140474C40, man_ + kManPlace, AddressOf(angle), bp_ - 0x39);
+    return CallFromPesFrame<float>(s_, pes_fn_1404583B0, man_ + kManFacing, to);
+  }
+  bool SenseFlag(uint64_t at) const { return At<uint8_t>(senses_ + at) != 0; }
+  void LookAtThePasses(uint32_t due) {
+    CallFromPesFrame(s_, pes_fn_142117C30, view_ + kViewPasses, teams_, himself_, senses_, due, 255);
+  }
+  bool RecordIsEmpty() const { return At<uint32_t>(view_ + kViewWho) == 255; }
+  void UpdateTheRecord() {
+    CallFromPesFrame(s_, pes_fn_14069A500, view_ + kViewWho, teams_, himself_, senses_);
+    At<uint8_t>(view_ + kViewHurry) = uint8_t(CallFromPesFrame<int>(s_, pes_fn_140699960, view_ + kViewWho, teams_, himself_, senses_));
+  }
+  float HalfLength() const { return At<float>(field_); }
+  float AttackwardPosition() const { return At<float>(himself_ + kHimselfAttack) * At<float>(senses_ + kSensesPosition); }
+  uint32_t RecordValue() {
+    return At<uint32_t>(CallFromPesFrame<uint64_t>(s_, pes_fn_14069A3E0, view_ + kViewWho, 255) + 0x30);
+  }
+  bool HasAPass(int option) { return CallFromPesFrame<uint32_t>(s_, pes_fn_142118CB0, view_ + kViewPasses, option, 1) != 0; }
+  void SetHurry() { At<uint8_t>(view_ + kViewHurry) = 1; }
+
+ private:
+  static uint64_t AddressOf(const float& v) { return carrier::AddressOf(v); }
+  uint32_t Number() const { return At<uint32_t>(himself_); }
+  uint32_t Team() const { return At<uint32_t>(himself_ + 8); }
+  // the middle of the goal he plays toward
+  void PutTheGoal() {
+    const bool plus = uint8_t(int32_t(At<float>(himself_ + kHimselfAttack))) == 1;
+    const float length = At<float>(field_);
+    At<carrier::Vec3>(bp_ - 0x39) = {plus ? length : -length, 0.f, 0.f};
+  }
+
+  PesState& s_;
+  uint64_t view_, teams_, himself_, senses_, bp_;
+  uint64_t ball_ = 0, field_ = 0, man_ = 0;
+};
+
+// (his view, the teams, himself, his senses, the team's plan, the due flags)
+void BuildHisView(PesState& s) {
+  const uint64_t entry = s.gpr[RSP];
+  const uint32_t due = At<uint32_t>(entry + 0x30);
+  Looker he(s, entry);
+  s.gpr[RSP] = entry - kViewFrame;
+  he.Begin();
+  LookAround(he, Numbers{}, due);
+  s.gpr[RSP] = entry;
+}
+
 }  // namespace
 
+PES_REPLACE(142119390, BuildHisView, {s.gpr[RCX] + kGoalOpen, 2})
 PES_REPLACE(142110370, ThinkTheRound, {s.gpr[RCX] + kNotRun, 25})
 PES_REPLACE(14211D9C0, SetWhetherHeMayWait, {s.gpr[RCX] + kPlanTurn, 9})
