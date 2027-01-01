@@ -286,6 +286,8 @@ if(_pes_frame_layer)
       src/pes/forward_weight/weight.cpp
       src/pes/forward_weight/pes_adapter.cpp
       src/pes/always_no/pes_adapter.cpp
+      src/pes/angle_entry/entry.cpp
+      src/pes/angle_entry/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
