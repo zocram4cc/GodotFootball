@@ -141,6 +141,8 @@ if(_pes_frame_layer)
       src/pes/centering_who/pes_adapter.cpp
       src/pes/place_free/free.cpp
       src/pes/place_free/pes_adapter.cpp
+      src/pes/place_zone/zone.cpp
+      src/pes/place_zone/pes_adapter.cpp
       src/pes/footwork/style.cpp
       src/pes/player_skills/pes_adapter.cpp
       src/pes/cutscenes/pes_adapter.cpp
