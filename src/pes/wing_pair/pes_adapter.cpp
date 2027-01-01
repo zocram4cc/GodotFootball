@@ -23,7 +23,7 @@ using pes::shape::Main;
 enum { RAX = 0, RCX = 1, RDX = 2, RSP = 4, R8 = 8, R9 = 9 };
 constexpr uint64_t kFrame = 0x38;
 
-// (object {side at +0x10}, place {other man, +0xC across, +0x10 a word}, man, which side of the pitch: 0 one, 1 the other, else either's own)
+// (object {side at +0x10}, place {other man, +0xC across, +0x10 a word}, man, which side of the pitch: 0 one, 1 the other, else either)
 void OnTheSameWing(PesState& s) {
   using pes::wing_pair::kNumbers;
   constexpr uint64_t kPitch = 0x2AA8, kTeamStates = 0xA2A0, kTeamAttacks = 0x254, kTeamManWord = 0x87D0;  // OPEN the last
@@ -40,7 +40,7 @@ void OnTheSameWing(PesState& s) {
   bool so = false;
   if (!(touch - kNumbers.from_touch_line_m - more > std::fabs(across))) {
     const float way = 0.0f <= float(At<int8_t>(team + kTeamAttacks)) * across ? 1.0f : -1.0f;
-    const bool wing = mode == 0 ? way < 0.0f : mode == 1 ? !(0.0f > way) : way < 0.0f;
+    const bool wing = mode == 0 ? way < 0.0f : mode == 1 ? !(0.0f > way) : true;
     if (wing) {
       const uint32_t word = At<uint32_t>(team + kTeamManWord + 8 * uint64_t(man));
       so = word == At<uint32_t>(place + 0x10) && word == At<uint32_t>(team + kTeamManWord + 8 * int64_t(At<int32_t>(place)));
