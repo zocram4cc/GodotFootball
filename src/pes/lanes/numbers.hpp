@@ -203,6 +203,10 @@ struct Numbers {
   float run_inside_m = 5.0f;            // m inside the touch line
   float run_flank_from_m = 10.0f;       // m from the middle
   uint32_t run_numbers = 187;           // PES's tuning record
+
+  // Filling a man's next action (start_action.hpp).
+  float turn_too_far_degrees = 100.0f;  // degrees: a target further round than this drops the value of +0x5CC
+  float target_reach = 5.0f;            // OPEN unit: passed to 0x140470EB0
   uint32_t out_of_range_answer = 5;     // OPEN: the answer when they are not
 };
 inline constexpr Numbers kNumbers{};
