@@ -25,5 +25,13 @@ MADE_UP(140A79180) {
   c.Call(first, first + 8 * middle, first + 8 * count);
 }
 MADE_UP(1421224C0) { c.Call(c.Room(0x200)); }
+// A record of seventeen arguments; now and then the place handed in is the record's own.
+MADE_UP(14050EE40) {
+  const uint64_t record = c.Room(0x60), place = c.Chance(0.2) ? record + 0x34 : c.Room(16);
+  const auto any = [&c] { return uint32_t(c.Int(0, 0x7FFFFFFF)); };
+  c.Call(record, any(), any(), any(), any(), any(), place, any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
+}
+// An object built with its block from PES's heap.
+MADE_UP(1406AECF0) { c.Call(c.Room(0xE0)); }
 // A place of a lane, any lane.
 MADE_UP(14051C000) { c.Call(c.Room(16), c.Int(0, 255)); }
