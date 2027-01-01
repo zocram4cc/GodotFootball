@@ -190,7 +190,7 @@ bool ForALongBall(Match& m, uint32_t man, const Numbers& n) {
   if (std::fabs(z - m.Across(carrier)) > n.apart_across || std::fabs(z) > m.ThePitch().goal_area_half_width) return false;
   if (n.from_halfway > his || his > m.ThePitch().box_line || n.apart_along > std::fabs(his - up)) return false;
   const float pass2 = m.DistanceSquared(man, carrier);
-  return Squared(n.pass_from) <= pass2 && pass2 <= Squared(n.pass_to);
+  return !(Squared(n.pass_from) > pass2 || pass2 > Squared(n.pass_to));  // not a number passes, as PES's jumps let it
 }
 
 bool Stops(Match& m, uint32_t man, const Numbers& n) {
