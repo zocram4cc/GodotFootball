@@ -34,7 +34,7 @@ struct Numbers {
   struct Receiver {
     float before_box = 2;        // m: the ball at most so far before the box
     float line_beyond_box = 3;   // m: their offside line at least so far from the box line
-    float carrier_off = 65;      // degrees off the team's way: turned so far away from it
+    float carrier_off = 65;      // degrees off the team's way: running within this of it
     float carrier_kmh = 22.5f;   // and faster than this, no cross
     float ball_low = 0.8f;       // m
     float back_of_box = 15;      // m before the box a man may stand
