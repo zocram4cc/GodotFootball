@@ -47,7 +47,7 @@ bool MaySlide(PesState& s, uint64_t he, uint64_t point, int urgency) {
   const Distances& from = At<Distances>(Call<uint64_t>(s, pes_fn_140A714A0, block, direction));
   float squared = 0.f;
   if (uint32_t(man) <= 21) squared = from.of[man >= 11 ? 1 : 0][from.rank[man]].distance_squared;
-  if (!(n.least_from_goal_m < std::sqrt(squared))) return false;
+  if (std::sqrt(squared) <= n.least_from_goal_m) return false;
 
   const int32_t other = Call<int32_t>(s, pes_fn_140A4EE40, teams, side, point, 0);
   if (uint32_t(other) <= 21 && n.mate_has_it >= Call<float>(s, pes_fn_140A4DD60, teams, other, point)) return false;
@@ -69,7 +69,7 @@ bool MaySlide(PesState& s, uint64_t he, uint64_t point, int urgency) {
 
   const Vec3& speed = At<Vec3>(Call<uint64_t>(s, pes_fn_140A57720, ball));
   const float kmh = std::sqrt(speed.x * speed.x + speed.z * speed.z) * n.kmh_per_mps;
-  if (!(n.fast_ball_kmh <= kmh) && his > MostForASlowBall(urgency)) return false;
+  if (kmh < n.fast_ball_kmh && his > MostForASlowBall(urgency)) return false;
   const float to_him = Call<float>(s, pes_fn_140439F50, block, him);
   if (Call<float>(s, pes_fn_140481B00, his_motion + 0x554, to_him) > n.opponent_facing_deg) return false;
   if (Call<bool>(s, pes_fn_140A6E3C0, body)) return false;
