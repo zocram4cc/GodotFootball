@@ -21,7 +21,8 @@ using pes::CallFromPesFrame;
 using pes::touch::Main;
 
 enum { RAX = 0, RCX = 1, RSP = 4 };
-constexpr uint64_t kFrame = 0x140, kBenchSide = 0x08, kBenchKept = 0x20, kBenchTeams = 0x368;
+constexpr uint64_t kFrame = 0x148;  // PES's own room below its caller
+constexpr uint64_t kBenchSide = 0x08, kBenchKept = 0x20, kBenchTeams = 0x368;
 
 struct Coach {
   PesState& s;
@@ -53,7 +54,7 @@ struct Coach {
   int TiredWorth(int place) {
     const uint32_t man = uint32_t(At<int32_t>(bench + kBenchSide) * 11 + place);
     if (man > 21) return 0;
-    const uint8_t left = Ask<uint8_t>(pes_fn_140A58550, pes::touch::InfoOf(s, man));
+    const uint8_t left = Ask<uint8_t>(pes_fn_140A58550, Ask<uint64_t>(pes_fn_140A489F0, Main(), man));
     float share = float(left) / 100.0f;
     const uint64_t now = Ask<uint64_t>(pes_fn_140A489D0, Main(), At<int32_t>(bench + kBenchSide));
     const uint64_t sheet = Sheet(now, place);
@@ -71,7 +72,7 @@ void Pick(PesState& s) {
   s.gpr[RSP] = entry - kFrame;
   const int side = At<int32_t>(bench + kBenchSide);
   const uint64_t match = pes::touch::Match();
-  const uint64_t team = pes::touch::TeamOf(s, side);
+  const uint64_t team = CallFromPesFrame<uint64_t>(s, pes_fn_140A48A30, Main(), side);
   const uint64_t squad = CallFromPesFrame<uint64_t>(s, pes_fn_140A489D0, Main(), side);
   Coach coach{s, bench, match, side, team, squad, At<uint64_t>(Main() + pes::touch::kMainPads)};
   const int place = pes::go_off::Pick(coach);
