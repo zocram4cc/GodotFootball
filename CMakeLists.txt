@@ -257,6 +257,8 @@ if(_pes_frame_layer)
       src/pes/own_lane/pes_adapter.cpp
       src/pes/line_count/lines.cpp
       src/pes/line_count/pes_adapter.cpp
+      src/pes/furthest_line/line.cpp
+      src/pes/furthest_line/pes_adapter.cpp
       src/pes/keeper_rush/rush.cpp
       src/pes/keeper_rush/pes_adapter.cpp
       src/pes/defender_press/press.cpp
