@@ -290,6 +290,7 @@ if(_pes_frame_layer)
       src/pes/copy_list/pes_adapter.cpp
       src/pes/action_tally/pes_adapter.cpp
       src/pes/man_at_point/pes_adapter.cpp
+      src/pes/short_bits/pes_adapter.cpp
       src/pes/marking/pes_adapter.cpp
       src/pes/defender_cover/when.cpp
       src/pes/defender_cover/places.cpp
